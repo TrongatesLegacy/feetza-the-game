@@ -127,7 +127,8 @@ export class ShieldHolo {
     }
     if (n < was) {
       // a life lost: a glitch, swapping to the new count half way (the last one then collapses away)
-      this.glitchT = 0.42;
+      // (the last one, its dome already gone, glitches only briefly before it collapses)
+      this.glitchT = n === 0 ? 0.15 : 0.42;
       return;
     }
     // more lives (a shield topped up): the new count at once, with a little pulse

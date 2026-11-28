@@ -811,6 +811,9 @@ export class SerpentRig {
     this.dying = true;
     this.breath = null;
     const p: HeadPose = this.pose ? { ...this.pose } : { x: 960, y: this.edgeY + 400, gap: 960, face: -1, shown: false, masked: true, jaw: 0, inhale: 0, daze: 0, scale: 1, tilt: HEAD_TILT, boil: 0 };
+    // (beaten mid wind-up: the frost in his mouth goes out)
+    p.frost = 0;
+    this.frostT = 0;
     const t0 = this.t;
     let fell = false;
     const tick = (_t: number, ms: number) => {

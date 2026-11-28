@@ -221,13 +221,6 @@ def _():
                at(K('imp/impactPunch_medium_001', rate=0.8, db=-2), 0.16))
 
 
-@S('sfx_jormungandr_reflect', REF, 0.6, syn='a synthesized springy boing')
-def _():
-    boing = env(tone(0.45, lambda t: 180 + 60 * math.sin(2 * math.pi * 14 * t) * math.exp(-t * 6)), a=0.002, d=0.14)
-    return mix(K('imp/impactSoft_heavy_002', rate=1.1), K('cas/card-slide-3', rate=0.6, db=-6), gain(boing, -3),
-               at(K('imp/impactGeneric_light_002', rate=0.8, db=-4), 0.01))
-
-
 @S('sfx_jormungandr_constrict', MID, 1.2, syn='a synthesized squeeze creak')
 def _():
     cr = jitter_am(svf(tone(1.1, glide([(0, 85), (1.1, 60)]), 'saw'), 600, 2.5, 'bp'), 25, 0.85, seed=47)

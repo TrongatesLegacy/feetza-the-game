@@ -782,7 +782,7 @@ const GAPS = [330, 760, 1160, 1590];
 const FROST_UP = [3.6, 3.0, 2.6, 2.3, 2.0];
 const FROST_BLAST = 0.55;
 /** How much further back from its pizza the head stands to breathe than to bite (times STRIKE_DX). */
-const FROST_STANDOFF = 1.6;
+const FROST_STANDOFF = 1.25;
 const FROST_EVERY = 22;
 const FROST_FIRST = 10;
 /** Slices the frost breath takes, by heat (the bite takes 1; a shield takes a life instead, as from a stomp). */
@@ -924,6 +924,7 @@ const jormungandr = (): Brain => {
     // (a shield that stood up to it keeps the frost off too)
     if (p.dead || frozen.has(p) || p.shieldCharges < shielded) return;
     // (frozen here rather than through the arena's freezePerk: the hit's one line says it, not a second quip over it)
+    if (!p.root.active) return;
     p.freezePerk(15);
     p.holdFreeze();
     (a as unknown as { recompute(): void }).recompute();
@@ -931,7 +932,7 @@ const jormungandr = (): Brain => {
     const img = pizzaImg(p);
     const rime = a.sc.add.image(0, img.y + 2, 'p_frostcrust').setScale((p.radius * 2.04) / 400).setAlpha(0);
     p.root.addAt(rime, p.root.getIndex(img) + 1);
-    a.sc.tweens.add({ targets: rime, alpha: 0.95, duration: 260 });
+    a.sc.tweens.add({ targets: rime, alpha: 0.8, duration: 260 });
     frozen.set(p, rime);
     a.sfx('sfx_jormungandr_freeze');
   };
@@ -1040,7 +1041,6 @@ const jormungandr = (): Brain => {
         show: [
           { key: 'p_venom', label: 'Venom', hits: 1 },
           { key: 'p_serpenthead', label: 'Its head', hits: (h) => [2, 3, 3, 4, 4][h.rank] },
-          { key: 'p_frozenpizza', label: 'Frozen pizza', watch: true },
         ],
       },
     ],
@@ -1054,7 +1054,12 @@ const jormungandr = (): Brain => {
       for (const [p, rime] of frozen)
         if (p.dead || !p.perkFrozen || !p.root.active) {
           frozen.delete(p);
+          // (an eaten pizza lets go of the freeze he held, so one brought back comes back thawed)
+          if (p.dead && p.perkFrozenT > 0) p.perkFrozenT = 0.01;
           if (rime.active) a.sc.tweens.add({ targets: rime, alpha: 0, duration: 300, onComplete: () => rime.destroy() });
+        } else if (rime.active) {
+          // (the rime follows its pizza if it's resized or its pie moves)
+          rime.setY(pizzaImg(p).y + 2).setScale((p.radius * 2.04) / 400);
         }
       // squeezed pizza loses a slice every few seconds (Mild never takes its last)
       if (squeeze) {
@@ -1073,7 +1078,7 @@ const jormungandr = (): Brain => {
       }
     },
     update: (f, dt, a) => {
-      // (nothing happens until its art is ready: the coils are rising meanwhile)
+      // (nothing happens until its art is ready)
       if (!rig?.ready) return;
       const h = heat(a);
       const c = cycle;
@@ -1346,7 +1351,7 @@ const jormungandr = (): Brain => {
         a.sfx('sfx_jormungandr_death');
         a.shake(900, 0.012);
         for (let i = 0; i < 12; i++) a.fx.puff(100 + crand() * 1720, EDGE_Y - crand() * 30, 6);
-        // plates of stone hide fly off the head (it crashes back into the sea and the coils sink: SerpentRig.die)
+        // plates of stone hide fly off the head (it crashes back into the sea: SerpentRig.die)
         if (rig && H.up) shatter(a, H.x, H.y, 'jsr_chip', 9, { scale: 1, spread: 1000 });
       }
       bin.flush();

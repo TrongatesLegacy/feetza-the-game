@@ -286,8 +286,9 @@ export class Pizza {
     // the dome, clear of the face and the label; never smaller than reads on a phone)
     const barTop = -lift - PIZZA_R * TILT * s - 22 * Math.max(0.8, s * 1.1) - 4;
     const crown = -SHIELD_RY * ds;
-    // (the same size on every pizza: sized for a thin crust, so a deep dish's stands a little higher under the dome)
-    const hh = Math.max(32, barTop + (lift - SIDE * s) - crown - 6);
+    // (the same size on every pizza: sized for a thin crust, so a deep dish's stands a little higher under the dome;
+    // its top kept clear of the dome's rim line and glow)
+    const hh = Math.max(32, barTop + (lift - SIDE * s) - crown - 14);
     this.shieldHolo.place(barTop - 2 - hh * 0.5, hh);
     this.trapImg.setScale(s * 1.1).setPosition(-PIZZA_R * s * 1.02, 34 * s);
     this.label.setY((PIZZA_R + 40) * TILT * s + 14);
@@ -464,6 +465,7 @@ export class Pizza {
   /** Freeze the perk until the fight ends (after freezePerk: the boss thaws it when it's beaten, or the wave's end
    *  does). The badge shows no countdown. */
   holdFreeze(): void {
+    if (!this.root.active) return;
     this.perkFrozenT = HOLD_FREEZE;
     this.frostText?.setText(this.frostLabel());
   }

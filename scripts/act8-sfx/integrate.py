@@ -55,7 +55,6 @@ M = {
     'sfx_jormungandr_surface': 'the head rises from the water',
     'sfx_jormungandr_hiss': 'serpent hiss (tell)',
     'sfx_jormungandr_bite': 'snapping lunge',
-    'sfx_jormungandr_reflect': 'a smack bounces off the coils',
     'sfx_jormungandr_constrict': 'coils squeeze a pizza',
     'sfx_jormungandr_venom': 'venom spit',
     'sfx_jormungandr_dive': 'the head dives back under',
