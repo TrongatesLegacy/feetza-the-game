@@ -23,6 +23,7 @@ import Phaser from 'phaser';
 import { W } from '../config';
 import { drawFlour } from '../art/perkPropsLegend';
 import { doughCopy, drawBell, drawDoughJaw, drawFeather, drawGlassShard, drawLightShaft, drawPigeonFrame, drawRoseWindow, drawStoneChip, drawStoneRing, GLASS, PIGEON_FRAMES } from '../art/perkPropsLegend4';
+import { PIZZA_R, TILT } from '../art/pizzaArt';
 import { hashStr } from '../art/util';
 import { crand } from '../systems/cosmeticRandom';
 import type { Arena } from './arena';
@@ -348,11 +349,14 @@ export class Legends4View {
 
   // ════════════════════════════ Cathedral Crust ════════════════════════════
 
-  /** Where a pizza's stone ring sits: round its plate, under it. */
-  private ringAt(p: Pizza): [number, number, number] {
-    // (the ring's inner edge, 126 of its 320 px, just outside the plate)
-    const k = (p.radius * 1.12) / 126;
-    return [p.x, p.surfaceY + 4, k];
+  /** Where a pizza's stone ring sits: round its plate, centred on the plate (not the pie's raised top), and squashed
+   *  as the table is (TILT), so the plate sits in the middle of it. Gives x, y, the scale across and the scale down. */
+  private ringAt(p: Pizza): [number, number, number, number] {
+    // (the ring's inner edge, 126 × 38 of its 320 × 140 px, just outside the plate's rim: the plate is PIZZA_R + 40)
+    const k = ((PIZZA_R + 40) * p.s * 1.04) / 126;
+    const ky = k * ((126 * TILT) / 38);
+    // (the plate's centre is 6 px above the pizza's own y, at its scale; the ring's centre is 58 of its 140 px down)
+    return [p.x, p.y - 2 * p.s, k, ky];
   }
 
   /** A wave starts: each pizza settles into its ring of stone, dust rising, a grind of stone (once). */
@@ -360,10 +364,10 @@ export class Legends4View {
     const a = this.a;
     a.sfx('sfx_gargoyle_stone', { volume: light ? 0.3 : 0.45, rate: 0.8, throttle: 500 });
     for (const p of ps) {
-      const [x, y, k] = this.ringAt(p);
+      const [x, y, k, ky] = this.ringAt(p);
       const ring = this.ring(p);
-      ring.setPosition(x, y + 30).setScale(k, k * 0.6).setAlpha(0);
-      this.sc.tweens.add({ targets: ring, y, scaleY: k, alpha: 1, duration: 420, ease: 'Back.Out' });
+      ring.setPosition(x, y + 30).setScale(k, ky * 0.6).setAlpha(0);
+      this.sc.tweens.add({ targets: ring, y, scaleY: ky, alpha: 1, duration: 420, ease: 'Back.Out' });
       for (let i = 0; i < (light ? 2 : 4); i++) a.fx.puff(x + (crand() - 0.5) * p.radius * 2.2, y + 10, 2);
     }
   }
@@ -371,7 +375,7 @@ export class Legends4View {
   private ring(p: Pizza): Phaser.GameObjects.Image {
     let r = this.rings.get(p);
     if (!r || !r.active) {
-      r = this.img(p.x, p.surfaceY, 'pk_stonering', 'back');
+      r = this.img(p.x, p.y, 'pk_stonering', 'back').setOrigin(0.5, 58 / 140);
       this.rings.set(p, r);
     }
     return r;
@@ -392,8 +396,8 @@ export class Legends4View {
         continue;
       }
       if (this.sc.tweens.isTweening(r)) continue;
-      const [x, y, k] = this.ringAt(p);
-      r.setPosition(x, y).setScale(k).setAlpha(on ? 1 : 0.45);
+      const [x, y, k, ky] = this.ringAt(p);
+      r.setPosition(x, y).setScale(k, ky).setAlpha(on ? 1 : 0.45);
     }
   }
 
