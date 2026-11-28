@@ -15,6 +15,7 @@ import { DealRule, Trick, applyAll, Effect as Eff, Op, Phase, Stat, Unit, type E
 import { PIZZAS, PIZZA_BY_ID, enhancedText, type PizzaType } from '../data/pizzas';
 import { PIZZERIA_SPECIAL_CHANCE, pickByTier, rollTier } from '../data/pizzaRarity';
 import { perkWave, setPerkWave } from '../data/perkWave';
+import { COUNTER_PRICE, REHEAT_PRICE, waveGrowth } from '../data/prices';
 import { DmgTally } from '../game/dmgTally';
 import { buildView, topSrc, type BuildView, type Src, type TablePizza } from '../game/buildStats';
 import { ACT_COUNT, BOSS_CREW, BOSS_MINION, HEAT_UNLOCK_WAVE, MINI_ESCORT, JOURNEY_WAVES, actLabel, actName, actOf, actStartWave, isActEnd, isActStart, waveInJourney } from '../data/stages';
@@ -2488,17 +2489,21 @@ export class GameScene extends Phaser.Scene implements Arena {
   }
 
   // ——— Shop ———
-  /** A pizza at the counter: the counter's base (150 + 75 a pizza bought + 12 a wave) times its tier's (Common the
-   *  cheapest, Legendary the dearest); with no pizza, the base itself (Pizza Slots' pull). */
+  /** A pizza at the counter: the counter's base (COUNTER_PRICE in src/data/prices.ts: a base, so much a pizza bought
+   *  and so much a wave) times its tier's (Common the cheapest, Legendary the dearest); with no pizza, the base itself
+   *  (Pizza Slots' pull). */
   private pizzaPrice(p?: PizzaType): number {
-    const base = (150 + 75 * this.run.pizzasBought + 12 * this.run.wave) * (p ? RARITY_DEFS[p.rarity].pizza.counter : 1);
+    const c = COUNTER_PRICE;
+    const base = (c.base + c.perPizza * this.run.pizzasBought + waveGrowth(this.run.wave, c.perWave, c.latePerWave)) * (p ? RARITY_DEFS[p.rarity].pizza.counter : 1);
     return Math.round((base * (1 - this.run.stats.counterDiscount)) / 5) * 5;
   }
 
-  /** Reheating one pizza: by the freshness it's missing and the wave, so a top-up is cheap and a rescue isn't. */
+  /** Reheating one pizza: by the freshness it's missing and the wave (REHEAT_PRICE), so a top-up is cheap and a rescue
+   *  isn't. */
   private reheatCost(p: Pizza): number {
     const missing = Math.max(0, p.maxFresh - p.fresh);
-    return this.boughtOut(Math.max(5, Math.round(((4 + this.run.wave * 0.6) * missing) / 5) * 5));
+    const each = REHEAT_PRICE.base + waveGrowth(this.run.wave, REHEAT_PRICE.perWave, REHEAT_PRICE.latePerWave);
+    return this.boughtOut(Math.max(5, Math.round((each * missing) / 5) * 5));
   }
 
   /**

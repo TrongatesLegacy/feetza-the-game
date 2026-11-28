@@ -5,6 +5,8 @@
 // The names are the strings saves, CSS classes (`.card.epic`) and the golden snapshot already use ('epic'), so
 // nothing stored changes; code never types them: Rarity.Epic, Rarity.atLeast(r, Rarity.Epic), Rarity.next(r).
 
+import { Unit, type Amount, type PerWave } from '../effects/units';
+
 const NAMES = { Common: 'common', Rare: 'rare', Epic: 'epic', Legendary: 'legendary' } as const;
 export type Rarity = (typeof NAMES)[keyof typeof NAMES];
 
@@ -29,9 +31,11 @@ export interface RarityDef {
   weight: number;
   /** A topping card's colour (its frame, chips and tabs). */
   color: string;
-  /** A topping's base price in tips, plus `perWave` a wave (rarer toppings stay proportionally dearer all run). */
-  price: number;
-  perWave: number;
+  /** A topping's base price in tips, plus `perWave` a wave up to LATE_FROM and `latePerWave` a wave after it (rarer
+   *  toppings stay proportionally dearer all run), times the climb (src/data/prices.ts). */
+  price: Amount;
+  perWave: PerWave;
+  latePerWave: PerWave;
   /** The first shop (wave cleared) a topping of this rarity can be dealt in. */
   from: number;
   // ——— pizzas (docs/pizza-plan.md) ———
@@ -44,7 +48,7 @@ export interface RarityDef {
     crusts: [number, number];
     /** A Chef's Special's price band in tips before wave scaling. */
     tips: [number, number];
-    /** The counter's price for a pizza you own: times the counter's base (150 + 75 a pizza bought + 12 a wave). Common
+    /** The counter's price for a pizza you own: times the counter's base (COUNTER_PRICE in src/data/prices.ts). Common
      *  the cheapest, Epic the dearest of today's, Legendary dearer still; across today's 113 it averages about 1. */
     counter: number;
   };
@@ -57,8 +61,9 @@ export const RARITY_DEFS: Record<Rarity, RarityDef> = {
     label: 'Common',
     weight: 60,
     color: '#8fd16a',
-    price: 40,
-    perWave: 4,
+    price: Unit.Amount(40),
+    perWave: Unit.PerWave(4),
+    latePerWave: Unit.PerWave(2),
     from: 0,
     // plain wood: a warm board
     pizza: { look: { a: '#a8703c', b: '#e2b47a', edge: '#5a3518', gem: '#c48a50', label: '#f3dcb8', ink: '#4a2a10' }, weight: 60, crusts: [150, 300], tips: [40, 80], counter: 0.9 },
@@ -68,8 +73,9 @@ export const RARITY_DEFS: Record<Rarity, RarityDef> = {
     label: 'Rare',
     weight: 28,
     color: '#4cc9f0',
-    price: 90,
-    perWave: 6,
+    price: Unit.Amount(90),
+    perWave: Unit.PerWave(6),
+    latePerWave: Unit.PerWave(3),
     from: 0,
     // silver: cool polished metal (the sheen is CSS)
     pizza: { look: { a: '#8c99a8', b: '#f4f8fc', edge: '#3c4654', gem: '#d4dde8', label: '#e6edf5', ink: '#28323e' }, weight: 28, crusts: [350, 600], tips: [90, 160], counter: 1.05 },
@@ -79,8 +85,9 @@ export const RARITY_DEFS: Record<Rarity, RarityDef> = {
     label: 'Epic',
     weight: 10,
     color: '#b06bff',
-    price: 160,
-    perWave: 8,
+    price: Unit.Amount(160),
+    perWave: Unit.PerWave(8),
+    latePerWave: Unit.PerWave(4),
     // from the wave 5 boss shop
     from: 5,
     // purple and gold (the sparkles are CSS)
@@ -91,8 +98,9 @@ export const RARITY_DEFS: Record<Rarity, RarityDef> = {
     label: 'Legendary',
     weight: 2.5,
     color: '#ffbf1f',
-    price: 260,
-    perWave: 12,
+    price: Unit.Amount(260),
+    perWave: Unit.PerWave(12),
+    latePerWave: Unit.PerWave(6),
     from: 10,
     // gold, with a living border
     pizza: { look: { a: '#d08a08', b: '#fff0a0', edge: '#5e3a00', gem: '#ffbf1f', label: '#ffc93a', ink: '#3e2400' }, weight: 2, crusts: [1500, 3000], tips: [500, 800], counter: 1.6 },

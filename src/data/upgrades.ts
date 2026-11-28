@@ -11,6 +11,7 @@ import { SHOP_TOPPINGS } from './toppingsShop';
 import { WILD_TOPPINGS } from './toppingsWild';
 import { Effect, Op, Stat, Trick, Unit, effects, isAutoTrick, type DealRuleId, type EffectData, type Effects, type PriceId, type TrickId } from '../effects';
 import { RARITY_DEFS, Rarity } from './rarity';
+import { priceClimb, waveGrowth } from './prices';
 import { isTradeoff } from '../game/cardText';
 import { KitTopping, Topping } from './toppingDefs';
 
@@ -659,14 +660,14 @@ export function hasTrick(u: Upgrade, t: TrickId): boolean {
   return (u.effects ?? []).some((e) => e.kind === 'trick' && e.trick === t);
 }
 
-/** Price of the next level: the rarity's base + its price a wave (RARITY_DEFS), +35% for every level already owned (so
- * stacking one upgrade gets expensive and tips spread across the run); consumables are 30% cheaper, and trade-offs
- * (a card with a downside) 20%. */
+/** Price of the next level: the rarity's base + its price a wave (RARITY_DEFS), times the climb (src/data/prices.ts),
+ * +35% for every level already owned (so stacking one upgrade gets expensive and tips spread across the run);
+ * consumables are 30% cheaper, and trade-offs (a card with a downside) 20%. */
 export function upgradePrice(u: Upgrade, wave: number, owned = 0): number {
-  // tips per wave roughly triple from wave 10 to wave 30, so prices climb faster later on (×1.07 at 10, ×1.6 at 30, ×2.2 cap)
-  const late = 1 + Math.min(1.2, 0.6 * (wave / 30) ** 2);
+  // tips per wave roughly triple from wave 10 to wave 30, so prices climb faster then (×1.07 at 10, ×1.6 at 30, ×2.07
+  // at 40); after wave 40 tips a wave barely grow, so the climb eases back and the per-wave part slows
   const r = RARITY_DEFS[u.rarity];
-  const base = (r.price + r.perWave * wave) * late * (1 + 0.35 * owned);
+  const base = (r.price + waveGrowth(wave, r.perWave, r.latePerWave)) * priceClimb(wave) * (1 + 0.35 * owned);
   // consumables are one-use; trade-offs pay part of their price in the downside
   const k = (kindOf(u) === UpgradeKind.Consumable ? 0.7 : 1) * (isTradeoff(u) ? 0.8 : 1);
   return Math.round((base * k) / 5) * 5;

@@ -81,6 +81,30 @@ export interface WaveRow {
   autoDmg: number;
   /** The average automatic-damage multiplier from momentum while the wave was in play (1 = full). */
   momentum: number;
+  /** The shop after this wave, as it first opened, and what the bot did there (none: no shop that wave). */
+  shop?: ShopLog;
+}
+
+/** One shop as the bot first saw it: income against prices (late-game prices, src/data/prices.ts). */
+export interface ShopLog {
+  /** Tips gained since the bot left the last shop: the wave's income, less anything spent outside the shop (null for
+   *  the run's first shop, or when the last shop wasn't the wave before's). */
+  earned: number | null;
+  /** Tips held when the shop opened. */
+  held: number;
+  /** The topping cards dealt, at the price shown (free cards left out), Common to Legendary. */
+  cards: { rarity: Rarity; price: number }[];
+  /** The counter's pizzas, at the price shown: 'pizza' (one you own), 'special' or 'enhanced'. */
+  counter: { kind: string; cost: number }[];
+  /** Reheating each pizza that's lost freshness. */
+  reheat: number[];
+  /** Heal +2 every pizza; the reroll; the reorder. */
+  heal: number;
+  reroll: number;
+  reorder: number;
+  /** What the bot bought, in order: 'card:<rarity>:<id>', 'pizza:<id>', 'reheat', 'heal', 'rebake', 'reroll', with
+   *  what it paid (a pizza through the swap window once it's placed; a free last-stand pizza at 0). */
+  bought: { what: string; paid: number }[];
 }
 
 export interface SimResult {
@@ -499,6 +523,53 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
     };
   }
 
+  // the shop: income against prices when it first opens, and what the bot buys there
+  let shopLog: ShopLog | null = null;
+  let leftWith: { coins: number; wave: number } | null = null;
+  // a counter pizza bought through the swap window: paid for once it's placed (the main loop logs it then)
+  const pending: { pizza: { what: string; coins: number; bought: number } | null } = { pizza: null };
+  const spend = (name: string, what: (...a: any[]) => string) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    const fn = g![name];
+    g![name] = function (this: AnyScene, ...a: unknown[]) {
+      const before = this.run.coins;
+      const bought = this.run.pizzasBought;
+      const r = fn.apply(this, a);
+      const paid = Math.round(before - this.run.coins);
+      if (shopLog && paid > 0) shopLog.bought.push({ what: what(...a), paid });
+      else if (shopLog && name === 'shopBuyPizza') {
+        // (a free last-stand pizza is placed at once; one for a full table or a dead pizza's place waits for the swap)
+        if (this.run.pizzasBought > bought) shopLog.bought.push({ what: what(...a), paid: 0 });
+        else pending.pizza = { what: what(...a), coins: before, bought };
+      }
+      return r;
+    };
+  };
+  spend('shopBuy', (id: string) => `card:${UPGRADE_BY_ID[id]?.rarity}:${id}`);
+  spend('shopBuyPizza', (id: string) => `pizza:${id}`);
+  spend('shopReheat', () => 'reheat');
+  spend('shopHeal', () => 'heal');
+  spend('shopRebake', () => 'rebake');
+  spend('shopReroll', () => 'reroll');
+  const shopNext = g.shopNext;
+  g.shopNext = function (this: AnyScene, ...a: unknown[]) {
+    leftWith = { coins: Math.round(this.run.coins), wave: this.run.wave };
+    return shopNext.apply(this, a);
+  };
+  const logShop = (st: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    const held = Math.round(st.coins);
+    shopLog = {
+      earned: leftWith && leftWith.wave === st.wave - 1 ? held - leftWith.coins : null,
+      held,
+      cards: st.cards.filter((c: any) => !c.free).map((c: any) => ({ rarity: c.rarity, price: c.price })), // eslint-disable-line @typescript-eslint/no-explicit-any
+      counter: st.offers.map((o: any) => ({ kind: o.kind, cost: o.cost })), // eslint-disable-line @typescript-eslint/no-explicit-any
+      reheat: st.table.filter((p: any) => p.reheat?.need).map((p: any) => p.reheat.cost), // eslint-disable-line @typescript-eslint/no-explicit-any
+      heal: st.heal.cost,
+      reroll: Number(/\d+$/.exec(st.rerollLabel)?.[0] ?? 0) * (/free/.test(st.rerollLabel) ? 0 : 1),
+      reorder: st.reorder.cost,
+      bought: [],
+    };
+  };
+
   let actMs = 0;
   let checkMs = 0;
   let lastSig = '';
@@ -525,7 +596,10 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
       smackDmg: Math.round(wv.smack),
       autoDmg: Math.round(wv.auto),
       momentum: wv.moN ? Math.round((wv.mo / wv.moN) * 1000) / 1000 : 1,
+      ...(shopLog ? { shop: shopLog } : {}),
     });
+    shopLog = null;
+    pending.pizza = null;
     lostAtWave = g!.run.slicesLost ?? 0;
     Object.assign(wv, { hits: 0, smack: 0, auto: 0, mo: 0, moN: 0 });
   };
@@ -553,6 +627,12 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
       }
       // between waves (and now and then during one), let the page's own timers run and clear any windows
       if (g.inUpgrade || steps % 600 === 0) {
+        if (g.inUpgrade && g.shop?.state && !shopLog && g.shop.state.wave === wave) logShop(g.shop.state);
+        const pp = pending.pizza;
+        if (pp && g.run.pizzasBought > pp.bought) {
+          (shopLog as ShopLog | null)?.bought.push({ what: pp.what, paid: Math.round(pp.coins - g.run.coins) });
+          pending.pizza = null;
+        }
         if (!clearWindows(g) && g.inUpgrade && g.shop && actMs >= opts.rate) {
           actMs = 0;
           if (!shopOnce(g, opts.shop)) g.shopNext();

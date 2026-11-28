@@ -160,6 +160,53 @@ export function writeReport(dir, meta, results) {
       return [w, rs.length ? (rs.reduce((n, x) => n + x.autoDmg / (x.autoDmg + x.smackDmg), 0) / rs.length) * 100 : null];
     }),
   }));
+  // the shop against income (WaveRow.shop): a wave's tips earned over the median topping card dealt after it, all of
+  // a group's runs pooled, over 5 waves; and every 10 waves the numbers behind it
+  const shopAt = (g, w) => g.runs.map((r) => r.waves.find((x) => x.wave === w)?.shop).filter(Boolean);
+  const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  const earnedAt = (g, w) => mean(shopAt(g, w).map((s) => s.earned).filter((v) => v !== null));
+  const cardAt = (g, w) => median(shopAt(g, w).flatMap((s) => s.cards.map((c) => c.price)));
+  const ratio = shown.map((g) => ({
+    name: nm(g),
+    points: Array.from({ length: xMax }, (_, i) => {
+      const w = i + 1;
+      let e = 0;
+      let c = 0;
+      for (let k = w - 2; k <= w + 2; k++) {
+        const ek = earnedAt(g, k);
+        const ck = cardAt(g, k);
+        if (ek !== null && ck) {
+          e += ek;
+          c += ck;
+        }
+      }
+      return [w, c && shopAt(g, w).length ? e / c : null];
+    }),
+  }));
+  const hasShop = results.some((r) => r.waves?.some((w) => w.shop));
+  // what the bot bought, counted by kind: 'epic ×3 (4,200), reheat ×2 (310)'
+  const boughtOf = (ss) => {
+    const by = new Map();
+    for (const b of ss.flatMap((s) => s.bought)) {
+      const k = b.what.split(':')[b.what.startsWith('card:') ? 1 : 0];
+      const e = by.get(k) ?? { n: 0, paid: 0 };
+      e.n++;
+      e.paid += b.paid;
+      by.set(k, e);
+    }
+    return [...by.entries()].map(([k, e]) => `${k} ×${e.n} (${Math.round(e.paid).toLocaleString('en-GB')})`).join(', ');
+  };
+  const shopRows = gs.flatMap((g) => {
+    const out = [];
+    for (let w = 10; w <= xMax; w += 10) {
+      const ss = shopAt(g, w);
+      if (!ss.length) continue;
+      const cards = ss.flatMap((s) => s.cards.map((c) => c.price));
+      const f = (v) => (v === null || v === undefined ? '–' : String(Math.round(v)));
+      out.push(`<tr><td>${esc(nm(g, true))}</td><td class="n">${w}</td><td class="n">${f(earnedAt(g, w))}</td><td class="n">${f(mean(ss.map((s) => s.held)))}</td><td class="n">${cards.length ? Math.min(...cards) : '–'}</td><td class="n">${f(median(cards))}</td><td class="n">${f(median(ss.flatMap((s) => s.counter.filter((o) => o.kind === 'pizza').map((o) => o.cost))))}</td><td class="n">${f(median(ss.flatMap((s) => s.reheat)))}</td><td>${esc(boughtOf(ss))}</td></tr>`);
+    }
+    return out;
+  });
   const hasSplit = results.some((r) => r.split);
   const maxOf = (ser) => Math.max(1, ...ser.flatMap((s) => s.points.map((p) => p[1] ?? 0)));
   const nice = (v) => {
@@ -227,6 +274,7 @@ ${bad.length ? `<div class="alert"><b>${bad.length} run${bad.length === 1 ? '' :
 ${killerRows.length ? `<h3>Most deadly</h3><div class="scroll"><table><thead><tr><th>Ended during</th><th class="n">Runs</th><th>Heats</th></tr></thead><tbody>${killerRows.join('')}</tbody></table></div>` : ''}
 ${hasSplit ? `<h2>Smacks vs automatic damage</h2><p class="sub">Medians over each group's runs: shares of all damage dealt, waves cleared with no smack hits, and the average momentum multiplier on automatic damage while waves were in play.${meta.momentum && Object.keys(meta.momentum).length ? ` Momentum overrides: ${esc(Object.entries(meta.momentum).map(([k, v]) => `${k}=${v}`).join(', '))}.` : ''}</p><div class="scroll"><table><thead><tr><th>Heat · peel · bot</th><th class="n">Smacks</th><th class="n">Automatic</th><th class="n">Slam</th><th class="n">Other</th><th class="n">No-smack waves</th><th class="n">Momentum</th></tr></thead><tbody>${dmgRows.join('')}</tbody></table></div>
 <h3>Automatic share of smack + automatic damage, by wave</h3>${legend(autoShare)}${lineChart({ id: 'autoshare', series: autoShare, xMax, yMax: 100, yFmt: (v) => `${Math.round(v)}%`, yLabel: 'Automatic share', height: 220 })}` : ''}
+${hasShop ? `<h2>Shop prices against income</h2><p class="sub">A wave's tips earned over the median topping card dealt in the shop after it (at the price shown: levels owned and discounts included), all runs pooled, over 5 waves. 1 means a wave's income buys one typical card.</p>${legend(ratio)}${lineChart({ id: 'ratio', series: ratio, xMax, yMax: Math.max(2, nice(maxOf(ratio))), yFmt: (v) => v.toFixed(1), yLabel: 'Income over a typical card', height: 220 })}<h3>Every 10 waves</h3><div class="scroll"><table><thead><tr><th>Heat · peel</th><th class="n">Wave</th><th class="n">Earned</th><th class="n">Held</th><th class="n">Cheapest card</th><th class="n">Median card</th><th class="n">Counter pizza</th><th class="n">Reheat</th><th>Bought</th></tr></thead><tbody>${shopRows.join('')}</tbody></table></div>` : ''}
 <h2>Tips in hand</h2><p class="sub">Average tips after each wave's clear bonus, before shopping, over the runs that cleared it.</p>${legend(coins)}${lineChart({ id: 'coins', series: coins, xMax, yMax: nice(maxOf(coins)), yFmt: (v) => String(Math.round(v)), yLabel: 'Tips' })}
 <h2>Slices on the table</h2><p class="sub">Average slices left across all pizzas at the end of each wave.</p>${legend(slices)}${lineChart({ id: 'slices', series: slices, xMax, yMax: nice(maxOf(slices)), yFmt: (v) => String(Math.round(v)), yLabel: 'Slices' })}
 <h2>Slices lost per wave</h2>${legend(lost)}${lineChart({ id: 'lost', series: lost, xMax, yMax: nice(maxOf(lost)), yFmt: (v) => v.toFixed(v < 10 ? 1 : 0), yLabel: 'Slices lost', height: 200 })}
