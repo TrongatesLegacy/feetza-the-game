@@ -15,9 +15,10 @@ import type { Foot } from '../Foot';
 import type { Pizza } from '../Pizza';
 import { LOCATION_MUSIC, bossMusic, locationFor } from '../Run';
 import { Bin, laneFall } from './act2b';
-import { COIL, KELP, NECK_AT_HEAD, SK, SOCKET, WRAP, drawNeckAlong, paintCoil, paintHeadStill, paintKelpAt, paintWrap } from '../../content/art/jormungandr';
+import { KELP, NECK_AT_HEAD, SK, SOCKET, WRAP, drawNeckAlong, paintHeadStill, paintKelpAt, paintWrap } from '../../content/art/jormungandr';
+import { props as act8Props } from '../../content/props/act8';
 import { HEAD_TILT, SerpentRig, aimTilt, mouthOffset } from './jormRig';
-import { type Brain, type PhaseCard, type Prop, Every, heat, hitProp, mark, rnd, shield, takeLane, throwAtPeel } from './kit';
+import { type Brain, type PhaseCard, type Prop, Every, heat, heatScale, hitProp, mark, rnd, shield, takeLane, throwAtPeel } from './kit';
 import { crand } from '../../systems/cosmeticRandom';
 
 // ——— Act helpers ———
@@ -772,10 +773,23 @@ const thrym = (): Brain => {
 
 // ——— 31. JÖRMUNGANDR (mini-boss) ———
 
-/** The back edge of the table, where the serpent's body lies and its head surfaces. */
+/** The back edge of the table, where the serpent's head surfaces from the sea. */
 const EDGE_Y = 772;
-/** Gaps in the coils, where the head can surface. */
+/** Where along the back edge the head can surface. */
 const GAPS = [330, 760, 1160, 1590];
+/** The frost breath: the head's wind-up (it rears back, frost gathering in its mouth) by heat, the blast's length, and
+ * the seconds between breaths (heat-scaled by cooldown(); the first comes sooner). */
+const FROST_UP = [3.6, 3.0, 2.6, 2.3, 2.0];
+const FROST_BLAST = 0.55;
+/** How much further back from its pizza the head stands to breathe than to bite (times STRIKE_DX). */
+const FROST_STANDOFF = 1.6;
+const FROST_EVERY = 22;
+const FROST_FIRST = 10;
+/** Slices the frost breath takes, by heat (the bite takes 1; a shield takes a life instead, as from a stomp). */
+const frostSlices = (rank: number) => [1, 2, 2, 3, 3][rank];
+/** Game y the head's crown must stay below (the boss bar and its move line are above it). */
+const HEAD_TOP_Y = 470;
+const pizzaImg = (p: Pizza) => (p as unknown as { img: Phaser.GameObjects.Image }).img;
 /** Where the head stands when it's up (its middle, between the eyes and the nose), and where it waits under the sea. */
 const HEAD_UP = 480;
 const HEAD_DOWN = EDGE_Y + 420;
@@ -833,7 +847,26 @@ function jormCardArt(): Record<string, () => HTMLCanvasElement> {
         g.restore();
       });
     }),
-    p_coil: card(COIL.w, COIL.h, (g) => paintCoil(g, 0.2)),
+    // a pizza after the frost breath: rimed over, icicles off its crust (a plain pizza under it)
+    p_frozenpizza: card(440, 260, (g) => {
+      const ring = (rx: number, ry: number, fill: string) => {
+        g.beginPath();
+        g.ellipse(220, 124, rx, ry, 0, 0, Math.PI * 2);
+        g.fillStyle = fill;
+        g.fill();
+      };
+      ring(206, 108, '#8a4e22');
+      ring(200, 100, '#d08a40');
+      ring(184, 90, '#c8402a');
+      ring(168, 82, '#f2cf6a');
+      for (const [dx, dy] of [[-90, -10], [-30, -26], [40, -6], [100, -20], [-20, 18], [70, 22], [-120, 14]]) {
+        g.beginPath();
+        g.ellipse(220 + dx, 124 + dy, 15, 9, 0, 0, Math.PI * 2);
+        g.fillStyle = '#b3261e';
+        g.fill();
+      }
+      g.drawImage(act8Props.p_frostcrust(), 0, 12);
+    }),
     // the wrap round a pizza (a plain one, so the coil is what reads)
     p_constrict: card(WRAP.w, WRAP.h, (g) => {
       const ring = (rx: number, ry: number, fill: string) => {
@@ -862,23 +895,54 @@ const jormungandr = (): Brain => {
   let ready = false;
   let rig: SerpentRig | null = null;
   // the head: where it is (its middle), the gap it rises from, and how it looks
-  const H = { x: 960, y: HEAD_DOWN, gap: 960, face: -1, up: false, jaw: 0, inhale: 0, daze: 0, scale: 1, tilt: HEAD_TILT, boil: 0, plunged: true };
+  const H = { x: 960, y: HEAD_DOWN, gap: 960, face: -1, up: false, jaw: 0, inhale: 0, daze: 0, scale: 1, tilt: HEAD_TILT, boil: 0, frost: 0, plunged: true };
   /** Where the head stands over its gap (in front of its neck). */
   const homeX = () => H.gap + H.face * HEAD_FWD;
   // (the bite's strike: where the head starts, its line (tilt), and where it ends with its mouth on the pizza)
-  let cycle: { stage: 'wait' | 'tell' | 'rise' | 'up' | 'dazed' | 'bite' | 'dive'; t: number; p: Pizza | null; hits: number; venom: boolean; t0?: number; hx?: number; strike?: { x: number; y: number; tilt: number; tx: number; ty: number } } = { stage: 'wait', t: 2.2, p: null, hits: 0, venom: false };
+  // (frost: this surfacing is a frost breath, not a bite; roared: its wind-up has begun; landed: the blast has hit)
+  let cycle: { stage: 'wait' | 'tell' | 'rise' | 'up' | 'dazed' | 'bite' | 'breath' | 'dive'; t: number; p: Pizza | null; hits: number; venom: boolean; t0?: number; hx?: number; frost?: boolean; roared?: boolean; landed?: boolean; strike?: { x: number; y: number; tilt: number; tx: number; ty: number } } = { stage: 'wait', t: 2.2, p: null, hits: 0, venom: false };
   let lastGap = -1;
   let squeeze: { p: Pizza; img: Phaser.GameObjects.Image; t: number; tw: Phaser.Tweens.Tween } | null = null;
   const constrict = new Every(9, 6);
+  /** The frost breath: seconds to the next one (it waits for a surfacing), and the pizzas it has frozen (their rime). */
+  let frostCd: number | null = null;
+  const frozen = new Map<Pizza, Phaser.GameObjects.Image>();
 
   const need = (a: Arena) => [2, 3, 3, 4, 4][heat(a).rank];
 
-  const coilHit = (a: Arena) => {
+  /** Pizzas the frost breath may still target: alive and not frozen already (by him or anything else). */
+  const unfrozen = (a: Arena) => a.alivePizzas().filter((p) => !frozen.has(p) && !p.perkFrozen);
+
+  /** The breath lands: a stomp shield takes a life first; then the pizza freezes for the rest of the fight. */
+  const frostHit = (a: Arena, p: Pizza) => {
+    if (p.dead || !a.inWave()) return;
     const h = heat(a);
-    a.stunPeel(h.stun(1.2), 'REFLECTED!');
-    a.sfx('sfx_jormungandr_reflect');
-    const pp = a.peelPoint();
-    a.fx.ring(pp.x, pp.y, 0x7dffb0, 0.8, 0.8);
+    const shielded = p.shieldCharges;
+    a.hitPizza(p, frostSlices(h.rank), 'FROZEN! PERK OFF', '#bfe8ff', { shield: true });
+    a.shake(320, 0.009);
+    a.fx.frost(p.x, p.surfaceY - 20);
+    // (a shield that stood up to it keeps the frost off too)
+    if (p.dead || frozen.has(p) || p.shieldCharges < shielded) return;
+    // (frozen here rather than through the arena's freezePerk: the hit's one line says it, not a second quip over it)
+    p.freezePerk(15);
+    p.holdFreeze();
+    (a as unknown as { recompute(): void }).recompute();
+    // the rime on the pizza itself (under its face and label), sized to its crust
+    const img = pizzaImg(p);
+    const rime = a.sc.add.image(0, img.y + 2, 'p_frostcrust').setScale((p.radius * 2.04) / 400).setAlpha(0);
+    p.root.addAt(rime, p.root.getIndex(img) + 1);
+    a.sc.tweens.add({ targets: rime, alpha: 0.95, duration: 260 });
+    frozen.set(p, rime);
+    a.sfx('sfx_jormungandr_freeze');
+  };
+
+  /** Thaw what he froze (he's beaten, or the wave is over): the perks come back, the rime melts away. */
+  const thawAll = (a: Arena) => {
+    for (const [p, rime] of frozen) {
+      if (p.perkFrozenT > 0) p.perkFrozenT = 0.01;
+      a.sc.tweens.add({ targets: rime, alpha: 0, duration: 400, onComplete: () => rime.destroy() });
+    }
+    frozen.clear();
   };
 
   const setup = (f: Foot, a: Arena) => {
@@ -893,17 +957,6 @@ const jormungandr = (): Brain => {
     rig = r;
     // the foot's hit area is the head as drawn (its skull, or its jaw as far as it's dropped)
     (f as unknown as { distanceTo: Foot['distanceTo'] }).distanceTo = (px, py) => r.headDistance(px, py);
-    // the coils: anywhere on a hump's body (not the gaps, the hollow under an arch, or the head and neck in front)
-    a.addClickable({
-      x: 960,
-      y: EDGE_Y - 100,
-      r: 0,
-      priority: 2,
-      contains: (px, py) => r.coilContains(px, py),
-      alive: () => f.alive && ready,
-      hit: () => coilHit(a),
-      label: 'coil',
-    });
     a.sfx('sfx_jormungandr_enter');
     a.shake(900, 0.008);
     a.rumble(0.6, 600);
@@ -912,6 +965,7 @@ const jormungandr = (): Brain => {
       r.die();
       rig = null;
     });
+    bin.add(() => thawAll(a));
   };
 
   /** Put the head (and the foot's hit box) at H. */
@@ -920,7 +974,7 @@ const jormungandr = (): Brain => {
     const shown = H.up || cycle.stage === 'tell' || cycle.stage === 'rise' || cycle.stage === 'dive' || cycle.stage === 'bite' || cycle.stage === 'dazed';
     const masked = cycle.stage === 'tell' || cycle.stage === 'rise' || (cycle.stage === 'dive' && H.plunged) || cycle.stage === 'wait';
     rig.setFront(cycle.stage === 'bite');
-    rig.update(dt, { x: H.x, y: H.y, gap: H.gap, face: H.face, shown, masked, jaw: H.jaw, inhale: H.inhale, daze: H.daze, scale: H.scale, tilt: H.tilt, boil: H.boil });
+    rig.update(dt, { x: H.x, y: H.y, gap: H.gap, face: H.face, shown, masked, jaw: H.jaw, inhale: H.inhale, daze: H.daze, scale: H.scale, tilt: H.tilt, boil: H.boil, frost: H.frost });
     const fh = f.meta.footHeight * f.scale;
     f.x = H.x;
     f.y = H.y + fh * 0.5;
@@ -953,18 +1007,21 @@ const jormungandr = (): Brain => {
   return {
     names: ['THE WORLD SERPENT', 'CONSTRICT', 'VENOM'],
     info: [
-      'Its head surfaces at a gap in the coils and bites a pizza · smack the head before it bites, never the coils (they stun your peel)',
+      'Its head rises from the sea to bite a pizza, or rears back to breathe frost at one · smack the head before it bites or breathes',
       'A coil wraps a pizza and squeezes a slice off every few seconds · make the head recoil to free it',
       'It spits venom at your peel while it’s up · bat the venom away',
     ],
     cards: [
       {
-        what: 'Its head rises from a gap in the coils to bite a pizza',
-        hit: 'Smack the head before it bites, never the coils',
-        miss: 'The bite takes a slice; a coil smack stuns your peel',
+        what: 'Its head rises from the sea to bite a pizza, or rears back to breathe frost at one',
+        hit: 'Smack the head before it bites or breathes',
+        miss: (id) => {
+          const n = frostSlices(heatScale(id).rank);
+          return `The bite takes a slice; the frost breath takes ${n} ${n === 1 ? 'slice' : 'slices'} and freezes the pizza’s perk till he’s beaten (a shield blocks it)`;
+        },
         show: [
           { key: 'p_serpenthead', label: 'Its head', hits: (h) => [2, 3, 3, 4, 4][h.rank] },
-          { key: 'p_coil', label: 'Coils', watch: true },
+          { key: 'p_frozenpizza', label: 'Frozen pizza', watch: true },
         ],
       },
       {
@@ -983,7 +1040,7 @@ const jormungandr = (): Brain => {
         show: [
           { key: 'p_venom', label: 'Venom', hits: 1 },
           { key: 'p_serpenthead', label: 'Its head', hits: (h) => [2, 3, 3, 4, 4][h.rank] },
-          { key: 'p_coil', label: 'Coils', watch: true },
+          { key: 'p_frozenpizza', label: 'Frozen pizza', watch: true },
         ],
       },
     ],
@@ -993,6 +1050,12 @@ const jormungandr = (): Brain => {
       // its art is painted over the fight's first frames
       rig?.build();
       place(f, dt);
+      // a frozen pizza thawed by something else (the wave's end) or eaten: its rime goes
+      for (const [p, rime] of frozen)
+        if (p.dead || !p.perkFrozen || !p.root.active) {
+          frozen.delete(p);
+          if (rime.active) a.sc.tweens.add({ targets: rime, alpha: 0, duration: 300, onComplete: () => rime.destroy() });
+        }
       // squeezed pizza loses a slice every few seconds (Mild never takes its last)
       if (squeeze) {
         const s = squeeze;
@@ -1015,6 +1078,8 @@ const jormungandr = (): Brain => {
       const h = heat(a);
       const c = cycle;
       c.t -= dt;
+      frostCd ??= h.cooldown(FROST_FIRST);
+      frostCd -= dt;
       // the head's look eases towards what each stage wants
       let jaw = 0;
       let inhale = 0;
@@ -1029,8 +1094,12 @@ const jormungandr = (): Brain => {
         const g = rnd(choices) ?? 960;
         lastGap = GAPS.indexOf(g);
         H.gap = g;
-        // it turns towards the pizza nearest its gap (the one it will bite)
-        const near = a.alivePizzas().reduce<Pizza | null>((b, p) => (!b || Math.abs(p.x - g) < Math.abs(b.x - g) ? p : b), null);
+        // its frost breath is ready: this time it comes up to breathe at a pizza it hasn't frozen (never the same one
+        // twice; with every pizza frozen it only bites)
+        const cold = frostCd <= 0 ? unfrozen(a) : [];
+        c.frost = cold.length > 0;
+        // it turns towards the pizza nearest its gap (the one it will bite, or breathe on)
+        const near = (c.frost ? cold : a.alivePizzas()).reduce<Pizza | null>((b, p) => (!b || Math.abs(p.x - g) < Math.abs(b.x - g) ? p : b), null);
         H.face = near && near.x > g ? 1 : -1;
         // (if poising on that side of it would put the head, or the body arching behind it, off the screen, it comes
         // at the pizza from the other side)
@@ -1070,13 +1139,25 @@ const jormungandr = (): Brain => {
         if (c.t <= 0) {
           c.stage = 'up';
           H.up = true;
-          c.t = [3.2, 2.6, 2.2, 1.9, 1.7][h.rank];
-          c.t0 = c.t;
           c.hits = 0;
-          // it eyes the nearest pizza: that's the one it'll bite
-          const ps = a.alivePizzas();
+          // a frost breath: at the nearest pizza it hasn't frozen (if one is still left), with a longer wind-up
+          const cold = c.frost ? unfrozen(a) : [];
+          if (!cold.length) c.frost = false;
+          c.roared = false;
+          c.landed = false;
+          c.t = c.frost ? FROST_UP[h.rank] : [3.2, 2.6, 2.2, 1.9, 1.7][h.rank];
+          c.t0 = c.t;
+          // it eyes the nearest pizza: that's the one it'll bite (or breathe on)
+          const ps = c.frost ? cold : a.alivePizzas();
           c.p = ps.length ? ps.reduce((b, p) => (Math.abs(p.x - H.gap) < Math.abs(b.x - H.gap) ? p : b)) : null;
-          if (c.p) mark(a, 'p_reticle', c.p.x, c.p.surfaceY - 30, c.t, 0.7).setTint(0x7dffb0);
+          if (c.p && c.frost) {
+            // (the next breath is a while off whether this one lands or he's made to recoil first)
+            frostCd = h.cooldown(FROST_EVERY);
+            // the telegraph: an icy reticle on the pizza and frost creeping round its plate
+            mark(a, 'p_reticle', c.p.x, c.p.surfaceY - 30, c.t + FROST_BLAST, 0.8).setTint(0x9ae8ff);
+            a.fx.ring(c.p.x, c.p.surfaceY, 0x9ae8ff, 1.6, 0.6);
+            a.quip(c.p.x, c.p.surfaceY - 200, 'FROST BREATH!', '#bfe8ff', 42);
+          } else if (c.p) mark(a, 'p_reticle', c.p.x, c.p.surfaceY - 30, c.t, 0.7).setTint(0x7dffb0);
           // phase 3: venom at the peel
           if (f.phase >= 3 && !c.venom) {
             c.venom = true;
@@ -1094,23 +1175,45 @@ const jormungandr = (): Brain => {
       } else if (c.stage === 'up') {
         // poised over the curve of its neck, swaying, its snout aimed down at the pizza it means to bite; at the end it
         // draws a deep breath and cocks its head back (still aimed), its jaws gaping wide
-        const breath = Math.min(0.8, (c.t0 ?? 1) * 0.4);
+        // (a frost breath's wind-up is longer: he rears back, jaws parting, frost gathering in his mouth)
+        const breath = c.frost ? Math.min(1.8, (c.t0 ?? 1) * 0.65) : Math.min(0.8, (c.t0 ?? 1) * 0.4);
         const u = Math.max(0, 1 - c.t / breath);
         inhale = u;
-        jaw = 0.08 + Math.pow(u, 1.4) * 0.68;
+        jaw = c.frost ? 0.08 + Math.pow(u, 1.2) * 0.5 : 0.08 + Math.pow(u, 1.4) * 0.68;
         scale = 1 + u * 0.04;
+        if (c.frost) {
+          H.frost = u;
+          if (u > 0 && !c.roared) {
+            c.roared = true;
+            a.sfx('sfx_jormungandr_frostwindup');
+          }
+        }
         // (from where it surfaced it glides back and up from its pizza, its body swimming round behind it, until the
         // line it will strike along runs down through the pizza; it keeps its aim on it as it sways)
-        const want = c.p && !c.p.dead ? Math.max(HEAD_X_MIN, Math.min(HEAD_X_MAX, c.p.x - H.face * STRIKE_DX)) : homeX();
+        // (for a frost breath it stands further off, so the blast has a way to go across the table)
+        const want = c.p && !c.p.dead ? Math.max(HEAD_X_MIN, Math.min(HEAD_X_MAX, c.p.x - H.face * STRIKE_DX * (c.frost ? FROST_STANDOFF : 1))) : homeX();
         c.hx = ease(c.hx ?? H.x, want, 3, dt);
-        H.x = c.hx + Math.sin(a.now() * 2.6) * 30 * (1 - u * 0.7) - H.face * u * 60;
-        H.y = HEAD_UP + Math.sin(a.now() * 3.3) * 10 - u * 30;
+        // (rearing back for a frost breath: further back from the pizza and its snout raised, but never so high its
+        // crown reaches the boss bar)
+        const rear = c.frost ? u : 0;
+        H.x = c.hx + Math.sin(a.now() * 2.6) * 30 * (1 - u * 0.7) - H.face * u * (60 + rear * 70);
+        H.y = Math.max(HEAD_TOP_Y, HEAD_UP + Math.sin(a.now() * 3.3) * 10 - u * 30 - rear * 10);
         const [amx, amy] = mouthOffset(H.face, H.tilt, H.scale);
         const aim = c.p && !c.p.dead ? Math.max(0.35, Math.min(1.1, aimTilt(H.face, H.x + amx, H.y + amy, c.p.x, c.p.surfaceY))) : HEAD_TILT;
-        tilt = aim + Math.sin(a.now() * 2.1) * 0.03;
+        tilt = aim - rear * 0.3 + Math.sin(a.now() * 2.1) * 0.03 * (1 - rear);
         if (c.t <= 0) {
           if (!c.p || c.p.dead || !a.inWave()) {
             cycle = { stage: 'dive', t: 0.3, p: null, hits: 0, venom: false };
+            return;
+          }
+          if (c.frost) {
+            // the blast: from his mouth down onto the pizza, the frost spent
+            const [mx, my] = mouthOffset(H.face, aim, H.scale);
+            c.strike = { x: H.x, y: H.y, tilt: aim, tx: H.x + mx, ty: H.y + my };
+            c.stage = 'breath';
+            c.t = FROST_BLAST;
+            rig.breathe(c.p.x, c.p.surfaceY - 10, FROST_BLAST);
+            a.sfx('sfx_jormungandr_frostbreath');
             return;
           }
           // it strikes along the line from its mouth to the pizza, the neck uncoiling behind it
@@ -1121,6 +1224,27 @@ const jormungandr = (): Brain => {
           c.stage = 'bite';
           c.t = 0.22;
           a.sfx('sfx_jormungandr_bite');
+        }
+      } else if (c.stage === 'breath') {
+        // jaws wide, the frost pouring out of him down onto the pizza; it lands a moment in and he dives after
+        const p = c.p!;
+        const s = c.strike!;
+        const u = 1 - c.t / FROST_BLAST;
+        jaw = 0.95;
+        tilt = s.tilt + Math.sin(a.now() * 30) * 0.015;
+        tiltRate = 20;
+        scale = 1.04;
+        // (the blast pushes his head back a little)
+        H.x = s.x - H.face * 18 * Math.sin(Math.min(1, u * 2) * Math.PI * 0.5);
+        H.y = s.y;
+        H.frost = Math.max(0, 1 - u * 3);
+        if (!c.landed && u > 0.2) {
+          c.landed = true;
+          frostHit(a, p);
+        }
+        if (c.t <= 0) {
+          cycle = { stage: 'dive', t: 0.3, p: null, hits: 0, venom: false };
+          a.sfx('sfx_jormungandr_dive', { volume: 0.7 });
         }
       } else if (c.stage === 'dazed') {
         // reeling: it wobbles where it is, eyes rolling, the head sagging, the jaw slack; then dives
@@ -1186,12 +1310,12 @@ const jormungandr = (): Brain => {
       H.scale = ease(H.scale, scale, 12, dt);
       H.tilt = ease(H.tilt, tilt, tiltRate, dt);
       H.boil = ease(H.boil, boil, 4, dt);
+      if (c.stage !== 'breath' && !(c.stage === 'up' && c.frost)) H.frost = ease(H.frost, 0, 8, dt);
 
       // ——— Constrict: a coil wraps a pizza until the head recoils ———
       constrict.every = h.cooldown(10);
       if (f.phase >= 2 && !squeeze && constrict.tick(dt)) {
         const p = rnd(a.alivePizzas());
-        const r = rig;
         if (p) {
           const img = a.sc.add.image(p.x, p.surfaceY - 22, 'jsr_wrap').setOrigin(0.5, WRAP.cy / WRAP.h).setScale(p.radius / WRAP.A).setAlpha(0);
           a.fxLayer.add(img);
@@ -1201,24 +1325,13 @@ const jormungandr = (): Brain => {
           squeeze = { p, img, t: 1.4, tw };
           a.quip(p.x, p.surfaceY - 200, 'CONSTRICT!', '#7dffb0', 44);
           a.sfx('sfx_jormungandr_constrict');
-          // the wrapped coil is still a coil: smacking it reflects
-          a.addClickable({
-            x: p.x,
-            y: p.surfaceY + 34,
-            r: 0,
-            priority: 2,
-            contains: (px, py) => squeeze?.img === img && r.wrapContains(img, px, py),
-            alive: () => squeeze?.img === img,
-            hit: () => coilHit(a),
-            label: 'wrapped coil',
-          });
           bin.add(() => releaseSqueeze(a, true));
         }
       }
     },
     onSmacked: (f, a) => {
       // only the head counts, and only while it's up
-      if (!H.up && cycle.stage !== 'bite' && cycle.stage !== 'dazed') return true;
+      if (!H.up && cycle.stage !== 'bite' && cycle.stage !== 'breath' && cycle.stage !== 'dazed') return true;
       rig?.flash();
       cycle.hits++;
       if (cycle.stage === 'up' && cycle.hits >= need(a)) recoil(f, a);
@@ -1226,6 +1339,8 @@ const jormungandr = (): Brain => {
     },
     onDeath: (f, a) => {
       releaseSqueeze(a, true);
+      // beaten, his frost lets go of the pizzas
+      thawAll(a);
       if (a.inWave()) {
         a.dramatic(1.2);
         a.sfx('sfx_jormungandr_death');

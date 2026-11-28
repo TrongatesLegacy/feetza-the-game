@@ -7,17 +7,19 @@
 // the void, a rift high on the left where a wan, greenish sun shows through and lets shafts of light down onto the sea.
 // Under the deck, beyond the world's rim, the void itself, lit from far below by a cold violet light, the spray of the
 // endless fall billowing up out of it. The world-sea runs out to the rim across the whole view; on the right the edge
-// comes round towards us, the sea streaming to a glassy lip and tumbling over it, spray thrown up into the dark. Along
-// the rim, far off and hazed in the mist, the world serpent's coils break the surface (it lies in the ocean ringing the
-// world): blue-black scaled arches against the abyss's light, barnacles on their crowns. On the left,
+// comes round towards us, the sea streaming to a glassy lip and tumbling over it, spray thrown up into the dark. Out on
+// the sea, far off and hazed in the mist, the world serpent's body breaks the surface in loops that run away from us
+// on a long diagonal to the rim (it lies in the ocean ringing the world): blue-black scaled arches against the abyss's
+// light, barnacles on their crowns, rising and sinking slowly as he breathes; and on the horizon, against the void, his
+// tail stands up out of the sea, a vast shadowy hook, to show how far off the rest of him is and how big. On the left,
 // a tall rune-cut sea stack, a carved ring of the serpent biting its tail on its face, and at its foot a longship
 // wrecked on a skerry (its back broken, the dragon prow rearing, the torn sail and the shields still on the rail). On
 // the right, the last stack of Midgard stands on the brink with the old fishing line wrapped round it: a hawser that
 // runs down to a ledge where the great iron hook still lies through the ox-head bait of the old tale. The table is a
 // slab of that last rock: wet, dark slate, salt crusted, a tide pool or two, the serpent ring carved along its front.
 //
-// The strip behind the table (where the fight's coils lie and the head rises from the gaps) is dark, calm sea; every
-// backdrop coil is far out on the rim, small and hazed, never near the fight's own.
+// The strip behind the table (where the head rises in the fight) is dark, calm sea; the body and the tail are scenery,
+// far out and hazed, with nothing to hit.
 //
 // There are no waves here: the storm follows the fight (the serpent's phase, read from the game scene; on the stages
 // page waves 1–4 stand in for it): the sky darkens, the lightning comes oftener, the swell runs higher, the spray
@@ -30,13 +32,14 @@
 // - the sea surging: crests of swell (strips, scaled for their distance) running out to the rim; every big swell
 //   bursts white up the stacks (a painted burst of torn sheets and streaking drops, then drops with physics), and a
 //   stomp heaves the sea and bursts it up the rocks nearest;
-// - the far coils turning: each loop rolling through the sea (painted frames: its scales and spines running along it,
-//   water sheeting off it, white water churning where it breaks the surface), lightning (painted bolts) stabbing down
+// - the far body: each loop rolling through the sea (painted frames: its scales and spines running along it, water
+//   sheeting off it, white water churning where it breaks the surface) and rising and sinking in a slow swell that runs
+//   along him from near to far; lightning (painted bolts) stabbing down
 //   past the rim into the void, flashing the deck and the stacks' edges; at every stomp grit and spray fall off the
 //   stacks and the old line on the brink twitches.
 
 import Phaser from 'phaser';
-import { type Air, type Ctx, type PathFn, type R, TY, W, airMix, calmLanes, crevice, creviceV, glowAt, gradeAll, lightPool, polyPath, vfill, vignetteAll, within } from '../../art/scene/kit';
+import { type Air, type Ctx, type PathFn, type R, TY, W, airMix, boxOf, calmLanes, crevice, creviceV, glowAt, gradeAll, lightPool, polyPath, vfill, vignetteAll, within } from '../../art/scene/kit';
 import type { SceneSpec } from '../../art/scene/layers';
 import { foamLace, grain, tableFalloff, tableSeam, water } from '../../art/scene/materials';
 import { crack, drift, lay, noiseMask, softly, surface } from '../../art/scene/paint';
@@ -735,19 +738,141 @@ function lipFlow(c: Ctx, ph: number): void {
   c.restore();
 }
 
-// ——— the serpent's coils far out on the rim ———
+// ——— the serpent's body far out on the sea, and his tail on the horizon ———
 
 /** A coil's frame (CW×CH; its arch centred at CW/2, the waterline at CY). */
 const CW = 260;
 const CH = 120;
 const CY = 100;
-/** The coils along the rim: x, waterline y, scale, flipped, phase offset. (Kept clear of the columns over the fight's
- * gaps, where the head rises: x 330, 760, 1160, 1590.) */
+/** The loops of his body out on the sea, near to far, on a diagonal running away from us to the rim (and on to his
+ * tail on the horizon): x, waterline y, scale (from its distance), flipped, phase offset. */
 const COILS: [number, number, number, boolean, number][] = [
-  [520, RIM + 4, 0.5, false, 0.1],
-  [950, RIM + 5, 0.66, true, 0.45],
-  [1378, Math.round(edgeY(1378)) + 3, 0.7, false, 0.7],
+  [1290, 632, 0.98, false, 0.1],
+  [1130, 594, 0.78, true, 0.45],
+  [995, 566, 0.6, false, 0.7],
+  [890, 547, 0.46, true, 0.25],
+  [815, 533, 0.34, false, 0.55],
 ];
+/** How far each loop is (0 near … 1 at the rim), for its haze. */
+const coilDepth = (y: number) => clamp01((640 - y) / (640 - RIM));
+
+/** The tail on the horizon: where it leaves the sea at the rim, how tall it stands and how wide its root is. */
+const TAIL = { x: 750, base: RIM + 3, h: 260, w: 104 };
+const TAIL_BOX = { x: TAIL.x - 140, y: TAIL.base - TAIL.h - 40, w: 300, h: TAIL.h + 44 };
+
+/** His tail standing up out of the sea on the horizon, far beyond the loops of his body: a vast shadowy hook against
+ * the void's light, tapering to a point that curls over, a row of spines along its back, the wan sun's light on its
+ * upper edge, its foot lost in the spray off the rim; so hazed by the distance it's almost the colour of the air. */
+function tail(ctx: Ctx): void {
+  const { x, base, h, w } = TAIL;
+  // the centreline: up out of the sea leaning a little away, then hooking over to the left at the tip
+  const at = (t: number): Pt => {
+    const u = 1 - t;
+    const p0: Pt = [x, base + 6];
+    const p1: Pt = [x + 26, base - h * 0.45];
+    const p2: Pt = [x + 30, base - h * 1.05];
+    const p3: Pt = [x - 60, base - h * 0.88];
+    return [u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]];
+  };
+  const N = 40;
+  const back: Pt[] = [];
+  const belly: Pt[] = [];
+  const nrm: Pt[] = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const [x0, y0] = at(Math.max(0, t - 0.01));
+    const [x1, y1] = at(Math.min(1, t + 0.01));
+    const l = Math.hypot(x1 - x0, y1 - y0) || 1;
+    // (n: towards the left edge, the inside of the hook; its spined back is the right edge, the outside)
+    const nx = (y1 - y0) / l;
+    const ny = -(x1 - x0) / l;
+    const [cx, cy] = at(t);
+    const hw = (w / 2) * (1 - t) ** 0.85 + 0.6;
+    back.push([cx + nx * hw, cy + ny * hw]);
+    belly.push([cx - nx * hw, cy - ny * hw]);
+    nrm.push([nx, ny]);
+  }
+  const body = polyPath([...back, ...belly.slice().reverse()]);
+  const d = 0.66;
+  const col = (c: string) => airMix(c, d, AIR);
+  ctx.save();
+  // the spines along its back, smaller towards the tip
+  ctx.fillStyle = col('#10121e');
+  for (let i = 3; i < N - 4; i += 3) {
+    const [bx, by] = belly[i];
+    const [nx, ny] = [-nrm[i][0], -nrm[i][1]];
+    const sh = 20 * (1 - i / N) + 4;
+    const [tx, ty] = [-ny, nx];
+    ctx.beginPath();
+    ctx.moveTo(bx - tx * sh * 0.45, by - ty * sh * 0.45);
+    ctx.lineTo(bx + nx * sh - tx * sh * 0.35, by + ny * sh - ty * sh * 0.35);
+    ctx.lineTo(bx + tx * sh * 0.45, by + ty * sh * 0.45);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // the body: blue-black, darker low down where the water's on it
+  const bb = boxOf([...back, ...belly]);
+  const g = ctx.createLinearGradient(bb.x, bb.y, bb.x + bb.w * 0.6, bb.y + bb.h);
+  g.addColorStop(0, col('#2a2e46'));
+  g.addColorStop(0.55, col('#181b2e'));
+  g.addColorStop(1, col('#0c0e1a'));
+  body(ctx);
+  ctx.fillStyle = g;
+  ctx.fill();
+  within(ctx, body, () => {
+    // rings of plate across it, faint at this distance
+    for (let i = 2; i < N; i += 2) {
+      const [ax, ay] = back[i];
+      const [cx2, cy2] = belly[i];
+      ctx.strokeStyle = rgba(col('#3a4060'), 0.35);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.quadraticCurveTo((ax + cx2) / 2 + nrm[i][0] * 4, (ay + cy2) / 2 + nrm[i][1] * 4, cx2, cy2);
+      ctx.stroke();
+    }
+    // the void's violet light on its belly side, from below
+    vfill(ctx, bb.x, bb.y + bb.h * 0.55, bb.w, bb.h * 0.45, [[0, 'rgba(120,110,220,0)'], [1, 'rgba(120,110,220,0.22)']]);
+  });
+  // the wan sun's light along its left edge (the light is high on the left)
+  ctx.lineCap = 'round';
+  for (const [lw, a] of [[4, 0.16], [1.6, 0.5]] as const) {
+    ctx.strokeStyle = rgba('#d8dcff', a);
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    for (let i = 4; i <= N - 1; i++) {
+      const [px, py] = back[i];
+      if (i === 4) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  body(ctx);
+  ctx.strokeStyle = rgba(INK, 0.3);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  // its foot lost in the spray thrown up off the rim, and the white water round it
+  softly(ctx, TAIL_BOX, (sg) => {
+    const fg = sg.createLinearGradient(0, base - h * 0.45, 0, base + 4);
+    fg.addColorStop(0, 'rgba(110,108,180,0)');
+    fg.addColorStop(1, 'rgba(130,128,200,0.55)');
+    sg.fillStyle = fg;
+    sg.fillRect(x - 90, base - h * 0.45, 180, h * 0.45 + 4);
+  }, 0.25);
+  for (const [dx, rx, a] of [[-24, 26, 0.35], [22, 30, 0.3], [0, 46, 0.18]] as const) {
+    const rg = ctx.createRadialGradient(x + dx, base, 0, x + dx, base, rx);
+    rg.addColorStop(0, rgba('#e4e2ff', a));
+    rg.addColorStop(1, rgba('#e4e2ff', 0));
+    ctx.fillStyle = rg;
+    ctx.save();
+    ctx.translate(x + dx, base);
+    ctx.scale(1, 0.35);
+    ctx.translate(-(x + dx), -base);
+    ctx.fillRect(x + dx - rx, base - rx, rx * 2, rx * 2);
+    ctx.restore();
+  }
+  ctx.restore();
+}
 /** A loop of the world serpent arching up out of the sea at phase ph (0…1 loops), far off: a vast body seen against the
  * abyss's light, so a blue-black silhouette with a violet rim along its back, the sea showing under the arch; its
  * scales running along it as it rolls through, a row of small dark spines, barnacles on its crown, water sheeting off
@@ -907,16 +1032,19 @@ function coilFrame(c: Ctx, ph: number, d = 0.45): void {
 }
 
 function coilsStill(ctx: Ctx): void {
-  for (const [x, y, s, flip, ph] of COILS) {
+  for (const [x, y, s, flip, ph] of COILS.slice().reverse()) {
     const [c, g] = makeCanvas(CW, CH);
     coilFrame(g, ph);
     ctx.save();
+    ctx.globalAlpha = coilAlpha(y);
     ctx.translate(x, y);
     ctx.scale(flip ? -s : s, s);
     ctx.drawImage(c, -CW / 2, -CY);
     ctx.restore();
   }
 }
+/** A loop's opacity: the farther, the more the spray in the air swallows it. */
+const coilAlpha = (y: number) => 1 - coilDepth(y) * 0.5;
 
 // ——— carving and rope ———
 
@@ -2486,7 +2614,7 @@ function shadeOver(ctx: Ctx): void {
 const SKY_BOX = { x: 0, y: 0, w: W, h: VOID_BOT };
 const MIST_BOX = { x: 0, y: 290, w: W, h: VOID_BOT - 290 };
 const SEA_BOX = { x: 0, y: RIM - 4, w: W, h: SEA_BOT - RIM + 4 };
-const COIL_BOX = { x: 400, y: RIM - 96, w: 1100, h: 130 };
+const COIL_BOX = { x: 700, y: RIM - 40, w: 760, h: 150 };
 const DECK_BOX = { x: 0, y: 0, w: W, h: JG.deck + 40 };
 
 export const JORMUNGANDR: SceneSpec = {
@@ -2495,13 +2623,14 @@ export const JORMUNGANDR: SceneSpec = {
     name: 'Edge of the World',
     subtitle: 'Mini-boss: JÖRMUNGANDR',
     ambient: [],
-    // (the mist, the spray, the coils and the lightning are the live layer's)
+    // (the mist, the spray, the body's loops and the lightning are the live layer's)
     glows: [],
     light: '#b0b4e8',
     tableTint: '#e2e4f8',
   },
   layers: [
     { id: 'sky', box: SKY_BOX, draw: sky },
+    { id: 'tail', box: TAIL_BOX, draw: (c) => tail(c) },
     { id: 'mistStill', box: MIST_BOX, stillOnly: true, draw: (c) => mistStill(c) },
     { id: 'sea', box: SEA_BOX, draw: sea },
     { id: 'coilsStill', box: COIL_BOX, stillOnly: true, draw: (c) => coilsStill(c) },
@@ -2891,13 +3020,16 @@ registerKitScene(JORMUNGANDR, (k: KitLive, wave0: number) => {
     }
   };
 
-  // ——— hero: the far coils turning ———
+  // ——— hero: the far body, rolling through the sea and rising and sinking ———
   const coilKey = sheet(k, 'jg_coil', CW, CH, MN, (c, ph) => coilFrame(c, ph));
-  const coils = COILS.map(([x, y, s, flip, ph]) => {
-    const l = new Loop(k, coilKey, MN, x, y, { into: world, origin: [0.5, CY / CH], scale: s, fps: 0.9, phase: ph * MN });
-    l.each((im) => im.setFlipX(flip));
-    return { l, x, y, s, seed: crand() * 10 };
-  });
+  const coils = COILS.slice()
+    .reverse()
+    .map(([x, y, s, flip, ph], i, all) => {
+      const l = new Loop(k, coilKey, MN, x, y, { into: world, origin: [0.5, CY / CH], scale: s, fps: 0.9, phase: ph * MN });
+      l.each((im) => im.setFlipX(flip));
+      // (the swell runs along him from near to far: each loop a step behind the one nearer us)
+      return { l, x, y, s, a: coilAlpha(y), lag: (all.length - 1 - i) * 0.9, seed: crand() * 10 };
+    });
 
   // ——— the lightning ———
   const boltKey = sheet(k, 'jg_bolt', BOLT.w * BOLT.res, BOLT.h * BOLT.res, BOLT.n, (c, _ph, i) => {
@@ -3032,11 +3164,14 @@ registerKitScene(JORMUNGANDR, (k: KitLive, wave0: number) => {
         b.l.show(u * (SPRAY.n - 1.001));
       }
 
-      // the coils rolling through the sea, rising and settling
+      // the loops of his body rolling through the sea, rising and sinking slowly in a swell that runs along him
+      // (sinking, a loop's arch goes lower and narrower and its foot sinks under: it never quite goes)
       for (const c of coils) {
         c.l.step(dt, cm);
-        const rise = 0.82 + 0.18 * Math.sin(t * 0.17 + c.seed);
-        c.l.each((im) => im.setScale(c.s * (im.flipX ? 1 : 1), c.s * rise).setPosition(c.x + Math.sin(t * 0.05 + c.seed) * 6, c.y));
+        const up = 0.5 + 0.5 * Math.sin(t * 0.32 - c.lag + c.seed * 0.15);
+        const rise = 0.42 + 0.58 * up;
+        c.l.alpha = c.a * (0.75 + 0.25 * up);
+        c.l.each((im) => im.setScale(c.s * (0.82 + 0.18 * up), c.s * rise).setPosition(c.x + Math.sin(t * 0.05 + c.seed) * 6, c.y + (1 - up) * 6 * c.s));
       }
 
       // lightning

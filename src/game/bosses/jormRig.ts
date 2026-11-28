@@ -1,8 +1,8 @@
 // Jörmungandr's body in his fight (the brain is `jormungandr` in ./act8.ts; the art is src/content/art/jormungandr.ts):
-// the coils along the table's back edge, and the head on its neck rising out of the sea at a gap between them.
+// the head on its neck rising out of the sea behind the table (the rest of him is scenery: the parts of his body that
+// rise and sink far out on the sea, and his tail on the horizon, are the arena's, scene-jormungandr.ts).
 //
-// - Painted frames, built a few at a time on the fight's first frames (build()): the coils' roll (each hump heaving,
-//   its plates rolling forward and back, water sheeting off it, foam churning), the maw at seven openings, the eye
+// - Painted frames, built a few at a time on the fight's first frames (build()): the maw at seven openings, the eye
 //   (glaring, drawing breath, rolled up dazed), the stone lids' blink, three strands of kelp swaying, the foam collar
 //   round the neck, a splash, and the water pouring off the head as it surfaces.
 // - The head is a rig, in three-quarter view, turned towards the pizza it means to bite (flipped to face right): the
@@ -10,19 +10,20 @@
 //   lip), the eye under the skull so the brow and lids of stone overhang it, the skull, the kelp (hanging straight down
 //   whichever way the head points), the embers' glow. A smack knocks the snout up and it swings back on its neck.
 // - The body is ONE tube (a Rope: the hide strip laid along a spine, by arc length) from inside the back of the skull,
-//   through the neck's S, down into the sea behind the coils. Its last stretch runs along the head's own axis, so the
+//   through the neck's S, down into the sea. Its last stretch runs along the head's own axis, so the
 //   head always carries straight on out of it and points the way the body goes (a snake, not a head on a column). It
 //   is slimmest just behind the jaw and thickens into the body; its back is on the outside of the curves and its belly
 //   on the inside; where it bends tighter than it's thick its inner side is gathered in so it never folds. It comes
 //   out of the water behind the head, wherever the head has swum to, with a foam ring where it breaks the surface.
 //   Under the waterline the head and body are masked off, so they rise out of and sink into the sea. (Without WebGL,
 //   which a Rope needs, slices of the neck's tile are laid along the same spine.)
-// - Particles (steam from the nostrils, drawn in as he inhales; drips off the kelp and the chin) are its own.
+// - Particles (steam from the nostrils, drawn in as he inhales; drips off the kelp and the chin; frost drawn into his
+//   mouth and the frost breath's blast) are its own.
 //
 // Cosmetic randomness only through crand(); the fight's rules stay in the brain.
 
 import Phaser from 'phaser';
-import { CASCADE, COIL, COLLAR, EYE, FAR_EYE, HEAD_O, HINGE, JAW_MAX, KELP, KELP_F, MAW, MAW_N, BODY, MOUTH_PT, NECK, NECK_AT_HEAD, NOSES, SK, SOCKET, SPLASH, TUSK, WRAP, coilHit, headHit, jawTurn, lowLipY, paintCascade, paintChip, paintCoil, paintCollar, paintEye, paintGlow, paintKelp, paintLid, paintLowerJaw, paintLowerTeeth, paintMaw, paintNape, paintNeck, paintBodyStrip, paintSkull, paintSplash, paintTusk, paintWrap, wrapHit } from '../../content/art/jormungandr';
+import { CASCADE, COLLAR, EYE, FAR_EYE, HEAD_O, HINGE, JAW_MAX, KELP, KELP_F, MAW, MAW_N, BODY, MOUTH_PT, NECK, NECK_AT_HEAD, NOSES, SK, SOCKET, SPLASH, TUSK, FROST_CONE, headHit, jawTurn, lowLipY, paintCascade, paintChip, paintCollar, paintFrostCone, paintEye, paintGlow, paintKelp, paintLid, paintLowerJaw, paintLowerTeeth, paintMaw, paintNape, paintNeck, paintBodyStrip, paintSkull, paintSplash, paintTusk, paintWrap } from '../../content/art/jormungandr';
 import { makeCanvas, type Ctx } from '../../art/util';
 import { crand } from '../../systems/cosmeticRandom';
 import type { Arena } from '../arena';
@@ -57,9 +58,6 @@ export function mouthOffset(face: number, tilt: number, scale = 1): [number, num
 export function aimTilt(face: number, x: number, y: number, tx: number, ty: number): number {
   return Math.atan2(ty - y, Math.max(1, face * (tx - x)));
 }
-
-/** Coil centres along the back edge: midway between the gaps (330, 760, 1160, 1590) and out at the ends. */
-export const COIL_XS = [96, 545, 960, 1375, 1824];
 
 /** A frame loop played by cross-fading two images. */
 class Fade {
@@ -123,6 +121,8 @@ export interface HeadPose {
   tilt: number;
   /** The water at the gap boiling (the tell before it surfaces) 0…1. */
   boil: number;
+  /** Frost gathering in his mouth (the frost breath's wind-up) 0…1. */
+  frost?: number;
 }
 
 export class SerpentRig {
@@ -130,9 +130,8 @@ export class SerpentRig {
   private steps: (() => void)[] = [];
   private stepI = 0;
   ready = false;
-  private coilsUp = false;
-  coils: { f: Fade; ph: number; spd: number; flip: boolean; s: number; x: number }[] = [];
-  private coilRoot!: Phaser.GameObjects.Container;
+  /** Where the body and its foam collar go in the under layer (behind the head). */
+  private backRoot!: Phaser.GameObjects.Container;
   private neck: Phaser.GameObjects.TileSprite[] = [];
   /** The body: one tube from inside the back of the skull, through the neck's curve, down under the sea (WebGL). */
   private tube: Phaser.GameObjects.Rope | null = null;
@@ -173,8 +172,8 @@ export class SerpentRig {
     this.maskG.fillStyle(0xffffff);
     this.maskG.fillRect(-200, -2000, 2320, 2000 + edgeY - 4);
     this.mask = this.maskG.createGeometryMask();
-    this.coilRoot = this.sc.add.container(0, 0);
-    a.underLayer.add(this.coilRoot);
+    this.backRoot = this.sc.add.container(0, 0);
+    a.underLayer.add(this.backRoot);
     this.queue();
   }
 
@@ -218,9 +217,6 @@ export class SerpentRig {
   }
 
   private queue(): void {
-    // the coils first: they come up as the fight opens
-    this.sheet('jsr_coil', COIL.w, COIL.h, COIL.n, (g, i) => paintCoil(g, i / COIL.n));
-    this.steps.push(() => this.raiseCoils());
     this.still('jsr_skull', paintSkull);
     this.still('jsr_ljaw', paintLowerJaw);
     this.still('jsr_lteeth', paintLowerTeeth);
@@ -254,6 +250,11 @@ export class SerpentRig {
     const ch = Math.ceil((SK.h + 60) * CASCADE.k);
     this.sheet('jsr_cascade', cw, ch, CASCADE.n, (g, i) => paintCascade(g, i / (CASCADE.n - 1)), 3);
     this.still('jsr_wrap', paintWrap);
+    this.still('jsr_frostcone', () => {
+      const [c, g] = makeCanvas(FROST_CONE.w, FROST_CONE.h);
+      paintFrostCone(g);
+      return c;
+    });
     this.still('jsr_chip', () => {
       const [c, g] = makeCanvas(48, 36);
       paintChip(g, 48, 36, 7);
@@ -274,31 +275,13 @@ export class SerpentRig {
     return this.ready;
   }
 
-  /** The coils come up out of the sea along the back edge. */
-  private raiseCoils(): void {
-    if (this.coilsUp) return;
-    this.coilsUp = true;
-    COIL_XS.forEach((x, i) => {
-      const flip = i % 2 === 1;
-      const s = 0.9 + (i % 3) * 0.04;
-      const f = new Fade(this.sc, 'jsr_coil', this.coilRoot, x, this.edgeY + 200, COIL.cx / COIL.w, COIL.base / COIL.h);
-      f.each((im) => im.setScale(flip ? -s : s, s).setAlpha(0));
-      const c = { f, ph: crand() * COIL.n, spd: 2.6 + crand() * 0.8, flip, s, x };
-      this.coils.push(c);
-      // they heave up out of the water one after another
-      f.each((im) => this.sc.tweens.add({ targets: im, y: this.edgeY + 4, duration: 900, delay: 130 * i, ease: 'Back.Out' }));
-      this.sc.time.delayedCall(130 * i, () => this.splash(x, 1.1, 0.9));
-    });
-  }
-
   private makeHead(): void {
     const sc = this.sc;
     const root = this.a.underLayer;
     const ox = -HEAD_O.x;
     const oy = -HEAD_O.y;
-    // the body: one tube along its spine, behind the head and behind the coils (it rises out of the sea beyond them);
-    // without WebGL, slices of the neck's tile along it
-    const behind = root.getIndex(this.coilRoot);
+    // the body: one tube along its spine, behind the head; without WebGL, slices of the neck's tile along it
+    const behind = root.getIndex(this.backRoot);
     if (sc.sys.renderer.type === Phaser.WEBGL) {
       // (a count of points is a valid argument at run time, though the typings only allow an array)
       const tube = sc.add.rope(0, 0, 'jsr_body', undefined, BODY_N as unknown as Phaser.Types.Math.Vector2Like[]).setVisible(false);
@@ -313,8 +296,8 @@ export class SerpentRig {
         this.neck.push(n);
       }
     this.collar = new Fade(sc, 'jsr_collar', root, 0, 0, 0.5, COLLAR.y / COLLAR.h);
-    // (its foam ring is behind the coils too)
-    this.collar.each((im) => root.moveTo(im, root.getIndex(this.coilRoot)));
+    // (its foam ring is behind the head too)
+    this.collar.each((im) => root.moveTo(im, root.getIndex(this.backRoot)));
     this.collar.each((im) => im.setVisible(false));
     const head = sc.add.container(0, 0).setVisible(false);
     this.head = head;
@@ -353,6 +336,88 @@ export class SerpentRig {
     }
     this.partRoot = sc.add.container(0, 0);
     root.add(this.partRoot);
+    // the frost in his mouth (a cold light at the lips), and the breath's blast over the table
+    this.mouthGlow = sc.add.image(0, 0, this.fx, 'soft').setTint(0x6ad8ff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    this.mouthCore = sc.add.image(0, 0, this.fx, 'ember').setTint(0xeafcff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    this.frostRoot = sc.add.container(0, 0);
+    this.a.fxLayer.add(this.frostRoot);
+    this.cone = sc.add.image(0, 0, 'jsr_frostcone').setOrigin(0.02, 0.5).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    this.frostRoot.add([this.mouthGlow, this.mouthCore, this.cone]);
+  }
+
+  // ——— the frost breath ———
+
+  private mouthGlow!: Img;
+  private mouthCore!: Img;
+  private cone!: Img;
+  private frostRoot!: Phaser.GameObjects.Container;
+  private breath: { tx: number; ty: number; t: number; dur: number } | null = null;
+  private frostT = 0;
+
+  /** Where his mouth is on screen now (null while he's under). */
+  mouth(): [number, number] | null {
+    if (!this.pose?.shown || !this.head) return null;
+    return this.world(MOUTH_PT[0], MOUTH_PT[1]);
+  }
+
+  /** He breathes frost from his mouth at (tx, ty) for `dur` seconds: a cone of freezing air, frost driven along it. */
+  breathe(tx: number, ty: number, dur: number): void {
+    this.breath = { tx, ty, t: 0, dur };
+  }
+
+  /** The frost: gathering in his mouth (pose.frost), and the blast while he breathes. */
+  private frostFx(dt: number, p: HeadPose): void {
+    const m = this.mouth();
+    const fr = p.shown ? (p.frost ?? 0) : 0;
+    if (m) this.mouthGlow.setPosition(m[0], m[1]);
+    const glowPx = 40 + fr * 230 + (this.breath ? 160 : 0);
+    const flick = 0.85 + 0.15 * Math.sin(this.t * 30);
+    this.mouthGlow.setAlpha(Math.min(1, fr * 1.2 + (this.breath ? 0.9 : 0)) * flick).setScale(glowPx / 64);
+    if (m) this.mouthCore.setPosition(m[0], m[1]);
+    this.mouthCore.setAlpha(Math.min(1, fr * 1.4 + (this.breath ? 1 : 0)) * flick).setScale((24 + fr * 110) / 64);
+    // frost drawn in to his lips from the air round his head, faster as it builds
+    if (m && fr > 0.05) {
+      this.frostT -= dt;
+      while (this.frostT <= 0) {
+        this.frostT += 0.035 / (0.3 + fr);
+        const ang = crand() * Math.PI * 2;
+        const d = 130 + crand() * 170;
+        const life = 0.45 + crand() * 0.2;
+        const x = m[0] + Math.cos(ang) * d;
+        const y = m[1] + Math.sin(ang) * d * 0.7;
+        this.part(crand() < 0.6 ? 'spark' : 'soft', x, y, (m[0] - x) / life, (m[1] - y) / life, life, 16 + crand() * 22, 4, 0.85, 0, 0, crand() < 0.5 ? 0xffffff : 0xa8ecff, false, this.frostRoot);
+      }
+    }
+    const b = this.breath;
+    if (!b) {
+      this.cone.setAlpha(Math.max(0, this.cone.alpha - dt * 5));
+      return;
+    }
+    b.t += dt;
+    const u = b.t / b.dur;
+    if (u >= 1 || !m) {
+      this.breath = null;
+      return;
+    }
+    const dx = b.tx - m[0];
+    const dy = b.ty - m[1];
+    const dist = Math.hypot(dx, dy);
+    const ang = Math.atan2(dy, dx);
+    // the cone shoots out to the pizza in a tenth of a second, roars, and thins away
+    const reach = Math.min(1, b.t / 0.1);
+    const a = u < 0.75 ? 1 : 1 - (u - 0.75) / 0.25;
+    this.cone.setPosition(m[0], m[1]).setRotation(ang).setScale((Math.max(dist * 1.15, 260) * reach) / FROST_CONE.w, (0.9 + 0.12 * Math.sin(this.t * 40)) * Math.max(0.6, dist / FROST_CONE.w)).setAlpha(a * (0.8 + 0.2 * Math.sin(this.t * 55)));
+    // frost driven along it, billowing out where it hits
+    // (up close, as he often is, it's a billowing cloud of frost engulfing the pizza more than a beam)
+    const near = Math.max(0, 1 - dist / 500);
+    for (let i = 0; i < 6; i++) {
+      const sp = 900 + crand() * 700;
+      const sa = ang + (crand() - 0.5) * (0.3 + near * 0.6);
+      this.part(crand() < 0.3 ? 'spark' : 'soft', m[0], m[1], Math.cos(sa) * sp, Math.sin(sa) * sp, Math.max(0.18, (dist / sp) * (0.9 + crand() * 0.4)), 18, 90 + crand() * 70, 0.45 * a, 0, 0.6, crand() < 0.5 ? 0xffffff : 0xb8f0ff, false, this.frostRoot);
+    }
+    if (b.t > 0.08) {
+      for (let i = 0; i < 3; i++) this.part(crand() < 0.25 ? 'spark' : 'soft', b.tx + (crand() - 0.5) * 160, b.ty + (crand() - 0.5) * 50, (crand() - 0.5) * 420, -60 - crand() * 200, 0.9, 40, 170, 0.4 * a, 0, 1.4, crand() < 0.5 ? 0xe8faff : 0xa8e4ff, false, this.frostRoot);
+    }
   }
 
   // ——— the head's transform ———
@@ -406,25 +471,6 @@ export class SerpentRig {
     return Math.max(1, (Math.hypot(ex, ey) - 1) * 200 * k);
   }
 
-  /** Is a screen point on a coil's body (and not on the head in front of it; the body rises behind the coils)? */
-  coilContains(px: number, py: number): boolean {
-    if (this.headContains(px, py)) return false;
-    return this.coils.some((c) => {
-      const im = c.f.a;
-      if (!im.visible || im.alpha < 0.3) return false;
-      const lx = COIL.cx + (px - im.x) / (c.flip ? -c.s : c.s);
-      const ly = COIL.base + (py - im.y) / c.s;
-      return coilHit(lx, ly);
-    });
-  }
-
-  /** Is a screen point on a wrap image (it shows the frame WRAP)? */
-  wrapContains(img: Img, px: number, py: number): boolean {
-    if (this.headContains(px, py)) return false;
-    const k = img.scaleX;
-    return wrapHit(WRAP.cx + (px - img.x) / k, WRAP.cy + (py - img.y) / k);
-  }
-
   // ——— effects ———
 
   /** A splash at the waterline at x. */
@@ -473,10 +519,11 @@ export class SerpentRig {
   }
   private kickT = -1;
 
-  private part(frame: string, x: number, y: number, vx: number, vy: number, life: number, s0: number, s1: number, a: number, grav: number, drag: number, tint: number, water: boolean): void {
-    if (this.parts.length > 160 || !this.partRoot) return;
+  private part(frame: string, x: number, y: number, vx: number, vy: number, life: number, s0: number, s1: number, a: number, grav: number, drag: number, tint: number, water: boolean, into?: Phaser.GameObjects.Container): void {
+    if (this.parts.length > 220 || !this.partRoot) return;
     const img = this.sc.add.image(x, y, this.fx, frame).setTint(tint).setAlpha(0);
-    this.partRoot.add(img);
+    if (into) img.setBlendMode(Phaser.BlendModes.ADD);
+    (into ?? this.partRoot).add(img);
     this.parts.push({ x, y, vx, vy, life, age: 0, s0, s1, a, grav, drag, img, water });
   }
 
@@ -485,13 +532,6 @@ export class SerpentRig {
   update(dt: number, p: HeadPose): void {
     this.t += dt;
     this.pose = p;
-    // the coils: rolling, each at its own pace, breathing
-    for (const c of this.coils) {
-      c.ph += dt * c.spd;
-      c.f.show(c.ph, COIL.n, true, this.dying ? 1 : Math.min(1, c.f.a.alpha + dt * 3));
-      const br = 1 + 0.025 * Math.sin(this.t * 1.7 + c.x * 0.01);
-      c.f.each((im) => im.setScale((c.flip ? -c.s : c.s) * (1 + (br - 1) * 0.4), c.s * br));
-    }
     this.stepParts(dt);
     for (let i = this.splashes.length - 1; i >= 0; i--) {
       const s = this.splashes[i];
@@ -653,6 +693,7 @@ export class SerpentRig {
     this.collar.each((im) => im.setVisible(cAlpha > 0.01).setPosition(show ? wx : bx, this.edgeY - 4).setScale(HEAD_S * (show ? ww * 0.95 : 0.85 + 0.25 * p.boil)));
     this.collar.show(this.t * 9, COLLAR.n, true, cAlpha);
     if (p.boil > 0.05 && crand() < dt * 30 * p.boil) this.part('bubble', bx + (crand() - 0.5) * 200, this.edgeY - 6, (crand() - 0.5) * 30, -40 - crand() * 60, 0.6, 6, 12, 0.8, 0, 0.5, 0xd8e4ff, true);
+    if (this.mouthGlow) this.frostFx(dt, p);
     if (!p.shown) return;
     // the jaw swings round its hinge, the tusk riding on it; the maw opens behind it
     const jawRot = -JAW_MAX * p.jaw;
@@ -763,17 +804,15 @@ export class SerpentRig {
 
   private dying = false;
 
-  /** He's beaten: the head (if it's up) crashes back into the sea, jaws gaping, with a great splash, the coils sink
+  /** He's beaten: the head (if it's up) crashes back into the sea, jaws gaping, with a great splash
    * away one after another; then it all goes. Runs on its own (the brain is gone). */
   die(): void {
     if (this.dying) return;
     this.dying = true;
+    this.breath = null;
     const p: HeadPose = this.pose ? { ...this.pose } : { x: 960, y: this.edgeY + 400, gap: 960, face: -1, shown: false, masked: true, jaw: 0, inhale: 0, daze: 0, scale: 1, tilt: HEAD_TILT, boil: 0 };
     const t0 = this.t;
     let fell = false;
-    this.coils.forEach((c, i) =>
-      c.f.each((im) => this.sc.tweens.add({ targets: im, y: this.edgeY + 280, duration: 1000, delay: 250 + i * 110, ease: 'Sine.In', onStart: () => i % 2 || this.splash(c.x, 1.2, 0.9) })),
-    );
     const tick = (_t: number, ms: number) => {
       const dt = Math.min(0.05, ms / 1000);
       const u = this.t - t0;
@@ -807,9 +846,7 @@ export class SerpentRig {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
-    for (const c of this.coils) c.f.each((im) => im.destroy());
-    this.coils = [];
-    this.coilRoot.destroy();
+    this.backRoot.destroy();
     for (const s of this.splashes) s.img.destroy();
     this.splashes = [];
     for (const q of this.parts) q.img.destroy();
@@ -821,6 +858,7 @@ export class SerpentRig {
     this.tube = null;
     this.collar?.each((im) => im.destroy());
     this.partRoot?.destroy();
+    this.frostRoot?.destroy();
     this.maskG.destroy();
     this.head = null;
     SerpentRig.alive--;

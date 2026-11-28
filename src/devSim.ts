@@ -442,10 +442,10 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
   const lostBy: Record<string, number> = {};
   let label = '';
   const hitPizza = g.hitPizza;
-  g.hitPizza = function (this: AnyScene, p: any, n: number, l: string, c?: string) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  g.hitPizza = function (this: AnyScene, p: any, n: number, l: string, c?: string, o?: { shield?: boolean }) { // eslint-disable-line @typescript-eslint/no-explicit-any
     label = l;
     try {
-      return hitPizza.call(this, p, n, l, c);
+      return hitPizza.call(this, p, n, l, c, o);
     } finally {
       label = '';
     }

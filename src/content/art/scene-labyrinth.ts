@@ -79,7 +79,7 @@ export const LB = {
   drop: 0.3,
   away: 0.08,
   /** The braziers: (X, z) of their feet and their bowls' height. */
-  braziers: [[-1.45, 1.7], [1.45, 1.7], [-1.02, 3.95], [1.02, 3.95]] as Pt[],
+  braziers: [[-1.45, 1.85], [1.45, 1.85], [-1.02, 3.95], [1.02, 3.95]] as Pt[],
   bowlY: 1.05,
   /** The red columns at the passage's mouth (±X, z). */
   gate: { X: 1.82, z: 0.82 },
@@ -145,16 +145,17 @@ function mapToWall(ctx: Ctx, src: HTMLCanvasElement, s: number, z0: number, z1: 
 
 /** The horns of consecration in their own unit square (0…1 across, 0 at the foot … 1 at the tips). */
 export const HORNS: Pt[] = [[0, 0], [1, 0], [1, 0.16], [0.95, 0.3], [0.955, 0.55], [0.99, 0.8], [1.05, 1], [0.93, 0.97], [0.85, 0.72], [0.79, 0.47], [0.71, 0.32], [0.6, 0.255], [0.5, 0.24], [0.4, 0.255], [0.29, 0.32], [0.21, 0.47], [0.15, 0.72], [0.07, 0.97], [-0.05, 1], [0.01, 0.8], [0.045, 0.55], [0.05, 0.3], [0, 0.16]];
-/** Horns on a side wall's top at depth zc, facing down the passage (their width across the wall's thickness). They
- * stand wholly on the wall, from just past its inner edge outwards: centred on the edge, half of each pair hung over the
- * passage and, seen from below, floated in the sky clear of the wall. */
-const hornsOnWall = (s: number, zc: number, len: number, h: number, Y0 = WH): Pt[] => HORNS.map(([u, v]) => P(s * (XW + 0.03 + u * len), Y0 - 0.02 + v * h, zc));
+/** Horns on a side wall's top centred at depth zc, standing along the wall (their width runs down the passage with
+ * it, so they recede in perspective: the far ones smaller and closer together). They stand a little in from the wall's
+ * inner edge, so seen from below their feet go behind the coping's edge (the wall paints them clipped to the sky). */
+const HORN_IN = 0.06;
+const hornsOnWall = (s: number, zc: number, len: number, h: number, Y0 = WH): Pt[] => HORNS.map(([u, v]) => P(s * (XW + HORN_IN), Y0 - 0.01 + v * h, zc + (u - 0.5) * len));
 /** Horns on the façade's top, centred at X, `w` wide and `h` high. */
 const hornsOnFace = (Xc: number, w: number, h: number, Y0 = LB.farH, z = FZ): Pt[] => HORNS.map(([u, v]) => P(Xc + (u - 0.5) * w, Y0 + v * h, z));
 /** Where the horns stand along the wall tops (depths). */
-const HORNS_L = [1.62, 2.12, 2.72, 3.85];
-const HORNS_R = [1.5, 1.86, 2.78, 3.25, 3.75];
-const HORN_LEN = 0.3;
+const HORNS_L = [1.7, 2.1, 2.5, 2.88, 3.82];
+const HORNS_R = [1.62, 2.78, 3.18, 3.58, 3.98];
+const HORN_LEN = 0.26;
 const HORN_H = 0.24;
 const FACE_HORNS = [-1.25, 0, 1.25];
 
@@ -1264,7 +1265,7 @@ const segsOf = (s: number): Pt[] => {
   const g = s < 0 ? LB.gapL : LB.gapR;
   return [[LB.near, g[0]], [g[1], FZ]];
 };
-const segPath = (s: number, Y0 = -0.6, Y1 = WH) => (c: Ctx) => {
+const segPath = (s: number, Y0 = 0, Y1 = WH) => (c: Ctx) => {
   c.beginPath();
   for (const [z0, z1] of segsOf(s)) {
     const pts = [WP(s, Y0, z0), WP(s, Y1, z0), WP(s, Y1, z1), WP(s, Y0, z1)];
@@ -1282,7 +1283,7 @@ function gapView(ctx: Ctx, r: R, s: number): void {
   const x1 = Math.max(xa, xb) + 1;
   const [, yfl] = WP(s, 0, g1);
   ctx.save();
-  wallRect(s, g0, g1, -0.6, WH)(ctx);
+  wallRect(s, g0, g1, 0, WH)(ctx);
   ctx.clip();
   // the passage's far wall, face on (its top is level: the passage runs off sideways)
   const box = { x: x0, y: ytop, w: x1 - x0, h: yfl - ytop + 2 };
@@ -1431,12 +1432,12 @@ function wall(ctx: Ctx, r: R, s: number): void {
 
   // ——— the light ———
   ctx.save();
-  segPath(s, -0.6, WH)(ctx);
+  segPath(s, 0, WH)(ctx);
   ctx.clip();
   if (s < 0) {
     // all in the shade, lit by the sky; the sunlit right wall bounces gold back onto it, most strongly up high
     shadeWith(ctx, box, SHADE, (g) => {
-      segPath(s, -0.6, WH + 0.2)(g);
+      segPath(s, 0, WH + 0.2)(g);
       g.fill();
     });
     softly(ctx, box, (g) => {
@@ -1462,13 +1463,10 @@ function wall(ctx: Ctx, r: R, s: number): void {
       // the turning, plus the gate column's shadow
       polyPath([map(LB.near, -0.6), map(LB.near, sh), map(FZ, sh), map(FZ, -0.6)])(g);
       g.fill();
-      // (the horns stand edge-on to the sun: their shadows are thin spikes up from the line)
+      // (the horns stand broadside to the sun, along the wall top: each casts its whole shape up from the line)
       for (const zh of HORNS_L) {
-        for (const dz of [-0.035, 0.035]) {
-          const z = zh + off + dz;
-          polyPath([map(z - 0.012, sh - 0.02), map(z, sh + HORN_H * 0.9), map(z + 0.012, sh - 0.02)])(g);
-          g.fill();
-        }
+        polyPath(HORNS.map(([u, v]) => map(zh + off + (u - 0.5) * HORN_LEN, sh - 0.03 + v * HORN_H)))(g);
+        g.fill();
       }
       const gz = LB.gate.z + 0.006;
       polyPath([map(gz - 0.12, -0.6), map(gz - 0.12, 2.15), map(gz + 0.12, 2.15), map(gz + 0.12, -0.6)])(g);
@@ -1512,13 +1510,23 @@ function wall(ctx: Ctx, r: R, s: number): void {
     band(map, z0, z1, WH - COPE - 0.035, WH - COPE + 0.015)(ctx);
     ctx.fill();
   }
-  const hz = s < 0 ? HORNS_L : HORNS_R;
+  // the horns, far to near (their feet hidden behind the coping's edge: clipped to what's not the wall)
+  const hz = (s < 0 ? HORNS_L : HORNS_R).slice().sort((a, b) => b - a);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(box.x, box.y, box.w, box.h);
+  for (const [z0, z1] of segsOf(s)) {
+    [WP(s, 0, z0), WP(s, WH, z0), WP(s, WH, z1), WP(s, 0, z1)].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+  }
+  ctx.clip('evenodd');
   for (const zh of hz) {
     const pts = hornsOnWall(s, zh, HORN_LEN, HORN_H);
     const path = polyPath(pts);
     const bb = boxOfPts(pts);
     hornsPaint(ctx, path, bb, s > 0, lineW(zh), 0.016 * ppu(zh));
   }
+  ctx.restore();
   // the coping's top edge against the sky: the backlit left one rimmed in gold
   ctx.save();
   ctx.lineCap = 'round';
@@ -1941,7 +1949,78 @@ function shield(ctx: Ctx): void {
 
 // ——— the braziers ———
 
-/** A bronze tripod brazier at (X, z) on the floor: a shallow bowl with a beaded lip and a band of running spirals,
+/** The brazier's slab: half its width, its height. */
+const PLINTH = { a: 0.35, h: 0.07 };
+
+/** A squared limestone slab under a brazier at (X, z), set on the paving: its shadow and occlusion on the floor, its
+ * top, the front and the side that faces us (lit from the upper left, the brazier's fire warm on its top). Returns
+ * the height of its top. */
+function plinth(ctx: Ctx, X: number, z: number, lit: number): number {
+  const { a, h } = PLINTH;
+  const k = ppu(z);
+  const s = Math.sign(X) || 1;
+  const xs = X - s * a;
+  const foot: Pt[] = [P(X - a, 0, z - a), P(X + a, 0, z - a), P(X + a, 0, z + a), P(X - a, 0, z + a)];
+  const top: Pt[] = [P(X - a, h, z - a), P(X + a, h, z - a), P(X + a, h, z + a), P(X - a, h, z + a)];
+  const front: Pt[] = [foot[0], foot[1], top[1], top[0]];
+  const side: Pt[] = [P(xs, 0, z - a), P(xs, 0, z + a), P(xs, h, z + a), P(xs, h, z - a)];
+  // on the floor: the occlusion round its foot, and its soft shadow falling away from the light
+  const [cx] = P(X, 0, z);
+  const [, nearY] = foot[0];
+  const [, farY] = foot[3];
+  groundShadow(ctx, cx, (nearY + farY) / 2, (foot[1][0] - foot[0][0]) * 0.62, (nearY - farY) * 0.62, 0.55, '#0e0812');
+  const block = (c: Ctx) => {
+    c.beginPath();
+    for (const q of [foot, top, front]) {
+      q.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+      c.closePath();
+    }
+  };
+  castShadow(ctx, block, k * 0.08, k * 0.06, 0.55, '#0e0812');
+  // its faces: the side that faces us, the front, the top
+  const box = boxOfPts([...foot, ...top], 2);
+  // (the paving's limestone, in the walls' shade like the floor round it: the side away from the light darkest)
+  solid(ctx, polyPath(side), box, 'stone', s < 0 ? '#9a8466' : '#bea47c', { depth: 0.2, air: AIR, line: Math.max(1, k * 0.006), formSize: 3 });
+  solid(ctx, polyPath(front), box, 'stone', '#b09674', { depth: 0.2, air: AIR, line: Math.max(1, k * 0.006), formSize: 3 });
+  solid(ctx, polyPath(top), box, 'stone', '#d8c29c', { depth: 0.2, air: AIR, line: Math.max(1, k * 0.006), formSize: 4 });
+  shadeWith(ctx, box, SHADE_FLOOR, (g) => {
+    for (const q of [side, front, top]) {
+      polyPath(q)(g);
+      g.fill();
+    }
+  });
+  within(ctx, polyPath(top), () => {
+    // the fire's warmth on it, soot and a worn hollow where the legs stand
+    const g = ctx.createRadialGradient(cx, (top[0][1] + top[3][1]) / 2, 0, cx, (top[0][1] + top[3][1]) / 2, (top[1][0] - top[0][0]) * 0.6);
+    g.addColorStop(0, rgba('#ffa860', 0.22 * lit));
+    g.addColorStop(1, rgba('#ffa860', 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(box.x, box.y, box.w, box.h);
+    lay(ctx, noiseMask(14, Math.round(z * 37 + X * 11), { cover: 0.3, soft: 0.2, col: '#2a1c18', w: 48, h: 20 }), box, 0.25);
+  });
+  // its near arris catches the light; the joint with the floor in occlusion
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = rgba('#fff0d4', 0.35);
+  ctx.lineWidth = Math.max(0.8, k * 0.006);
+  ctx.beginPath();
+  ctx.moveTo(top[0][0], top[0][1] + 1);
+  ctx.lineTo(top[1][0], top[1][1] + 1);
+  ctx.stroke();
+  ctx.save();
+  ctx.filter = `blur(${Math.max(1, k * 0.008).toFixed(1)}px)`;
+  ctx.strokeStyle = rgba('#120a18', 0.5);
+  ctx.lineWidth = Math.max(1.5, k * 0.014);
+  ctx.beginPath();
+  ctx.moveTo(...side[1]);
+  ctx.lineTo(...side[0]);
+  ctx.lineTo(...(s < 0 ? foot[0] : foot[1]));
+  ctx.lineTo(...(s < 0 ? foot[1] : foot[0]));
+  ctx.stroke();
+  ctx.restore();
+  return h;
+}
+
+/** A bronze tripod brazier at (X, z) on its slab: a shallow bowl with a beaded lip and a band of running spirals,
  * three legs with lion's-paw feet, a ring bracing them; in the shade, its rim lit by its own fire (lit 0…1). */
 function brazier(ctx: Ctx, X: number, z: number, lit: number): void {
   const k = ppu(z);
@@ -1949,16 +2028,15 @@ function brazier(ctx: Ctx, X: number, z: number, lit: number): void {
   const R0 = 0.27;
   const legTop = Y - 0.26;
   const footR = 0.3;
-  // the floor's occlusion under it
-  const [fx, fy] = P(X, 0, z);
-  groundShadow(ctx, fx + k * 0.05, fy + k * 0.02, k * 0.4, k * 0.075, 0.75, '#0e0812');
+  // it stands on a squared limestone slab set on the paving
+  const ph = plinth(ctx, X, z, lit);
   const legs = [Math.PI * 0.5, Math.PI * 1.2, Math.PI * 1.8];
   const legPath = (a: number) => {
     const ca = Math.cos(a);
     const sa = Math.sin(a);
     const [tx, ty] = P(X + ca * 0.07, legTop, z + sa * 0.07);
     const [kx, ky] = P(X + ca * 0.13, 0.5, z + sa * 0.13);
-    const [bx, by] = P(X + ca * footR, 0.07, z + sa * footR);
+    const [bx, by] = P(X + ca * footR, ph + 0.07, z + sa * footR);
     const w = 0.03 * k;
     return (c: Ctx) => {
       c.beginPath();
@@ -1970,8 +2048,8 @@ function brazier(ctx: Ctx, X: number, z: number, lit: number): void {
     };
   };
   const paw = (a: number) => {
-    const [px, py] = P(X + Math.cos(a) * footR, 0.03, z + Math.sin(a) * footR);
-    groundShadow(ctx, px + 2, py + 2, k * 0.05, k * 0.016, 0.5, '#120a18');
+    const [px, py] = P(X + Math.cos(a) * footR, ph + 0.03, z + Math.sin(a) * footR);
+    groundShadow(ctx, px + k * 0.012, py + k * 0.016, k * 0.06, k * 0.018, 0.6, '#120a18');
     const p = (c: Ctx) => {
       c.beginPath();
       c.ellipse(px, py, k * 0.04, k * 0.03, 0, Math.PI, 0);
@@ -2074,7 +2152,7 @@ function brazier(ctx: Ctx, X: number, z: number, lit: number): void {
 
 export const BZ_NEAR = LB.braziers.slice(0, 2);
 export const BZ_FAR = LB.braziers.slice(2);
-const brazierBox = (X: number, z: number) => boxOfPts([P(X - 0.42, LB.bowlY + 0.1, z), P(X + 0.42, -0.08, z)], 6);
+const brazierBox = (X: number, z: number) => boxOfPts([P(X - 0.42, LB.bowlY + 0.1, z), P(X + 0.42, -0.08, z), P(X - PLINTH.a - 0.12, -0.02, z - PLINTH.a - 0.06), P(X + PLINTH.a + 0.16, -0.02, z - PLINTH.a - 0.06)], 6);
 
 /** The flames painted in the still (low in the afternoon light): the live layer's fires replace them. */
 function fireStill(ctx: Ctx): void {
@@ -2145,7 +2223,7 @@ function beamAir(ctx: Ctx, r: R): void {
 /** Everything in front of the sky, as one silhouette (for cutting the dusk and night skies to it). */
 function frontCut(g: Ctx): void {
   for (const s of [-1, 1]) {
-    segPath(s, -0.6, WH)(g);
+    segPath(s, 0, WH)(g);
     g.fill();
     for (const zh of s < 0 ? HORNS_L : HORNS_R) {
       polyPath(hornsOnWall(s, zh, HORN_LEN, HORN_H))(g);
@@ -2154,7 +2232,7 @@ function frontCut(g: Ctx): void {
     // the side passages' far walls through the turnings
     const [g0, g1] = s < 0 ? LB.gapL : LB.gapR;
     g.save();
-    wallRect(s, g0, g1, -0.6, WH)(g);
+    wallRect(s, g0, g1, 0, WH)(g);
     g.clip();
     const [, yt] = WP(s, WH, g1);
     g.fillRect(0, yt, W, TY);
@@ -2204,7 +2282,7 @@ function duskShade(ctx: Ctx): void {
     g.fill();
     faceRect(-XW, XW, 0, LB.farH - 0.25)(g);
     g.fill();
-    wallRect(-1, LB.gapL[0], LB.gapL[1], -0.6, WH)(g);
+    wallRect(-1, LB.gapL[0], LB.gapL[1], 0, WH)(g);
     g.fill();
     // the gate column's lit top on the right
     const X = LB.gate.X;
@@ -2258,7 +2336,7 @@ function fireLight(ctx: Ctx): void {
       // the wall beside it
       const s = Math.sign(X);
       ctx.save();
-      segPath(s, -0.6, WH)(ctx);
+      segPath(s, 0, WH)(ctx);
       ctx.clip();
       const [wx, wy] = WP(s, 1.25, z);
       const g = ctx.createRadialGradient(wx, wy, 0, wx, wy, k * 1.3);

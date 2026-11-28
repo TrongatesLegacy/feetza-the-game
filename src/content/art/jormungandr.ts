@@ -1636,6 +1636,75 @@ export function paintGlow(g: Ctx, s: number): void {
   g.fillRect(0, 0, s, s);
 }
 
+/** The frost breath's blast (FROST_CONE.w × h; from his mouth at the left middle to the pizza at the right): a cone of
+ * freezing air widening as it goes, a white-hot core, streaks of frost driven along it, ice crystals glinting in it,
+ * its edges ragged and soft. Drawn with additive light over the table. */
+export const FROST_CONE = { w: 640, h: 240 };
+export function paintFrostCone(g: Ctx): void {
+  const { w, h } = FROST_CONE;
+  const cy = h / 2;
+  const r = rngOf(4411);
+  const half = (x: number) => 10 + (x / w) ** 0.8 * (h / 2 - 18);
+  const cone = (k: number) => {
+    g.beginPath();
+    g.moveTo(0, cy - half(0) * k);
+    for (let x = 0; x <= w; x += 16) g.lineTo(x, cy - half(x) * k * (1 + Math.sin(x * 0.05) * 0.06));
+    for (let x = w; x >= 0; x -= 16) g.lineTo(x, cy + half(x) * k * (1 + Math.cos(x * 0.045) * 0.06));
+    g.closePath();
+  };
+  g.save();
+  g.filter = 'blur(6px)';
+  cone(1);
+  const lg = g.createLinearGradient(0, 0, w, 0);
+  lg.addColorStop(0, 'rgba(150,226,255,0.75)');
+  lg.addColorStop(0.7, 'rgba(110,200,255,0.5)');
+  lg.addColorStop(1, 'rgba(110,200,255,0)');
+  g.fillStyle = lg;
+  g.fill();
+  g.filter = 'blur(3px)';
+  cone(0.45);
+  const cg = g.createLinearGradient(0, 0, w, 0);
+  cg.addColorStop(0, 'rgba(255,255,255,0.95)');
+  cg.addColorStop(0.6, 'rgba(225,248,255,0.6)');
+  cg.addColorStop(1, 'rgba(225,248,255,0)');
+  g.fillStyle = cg;
+  g.fill();
+  g.restore();
+  // streaks of frost driven along it
+  g.save();
+  cone(0.95);
+  g.clip();
+  g.lineCap = 'round';
+  for (let i = 0; i < 60; i++) {
+    const x0 = r() * w * 0.85;
+    const len = 40 + r() * 140;
+    const v = (r() - 0.5) * 1.8;
+    const y0 = cy + v * half(x0);
+    const y1 = cy + v * half(x0 + len) * 1.05;
+    g.strokeStyle = `rgba(${r() < 0.5 ? '255,255,255' : '180,236,255'},${(0.2 + r() * 0.4) * (1 - x0 / w)})`;
+    g.lineWidth = 1 + r() * 3;
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.lineTo(x0 + len, y1);
+    g.stroke();
+  }
+  // ice crystals glinting in it
+  for (let i = 0; i < 40; i++) {
+    const x = r() * w * 0.95;
+    const y = cy + (r() - 0.5) * 1.7 * half(x);
+    const s = 1.5 + r() * 3.5;
+    g.fillStyle = `rgba(255,255,255,${0.5 + r() * 0.5})`;
+    g.beginPath();
+    g.moveTo(x - s * 2, y);
+    g.lineTo(x, y - s * 0.6);
+    g.lineTo(x + s * 2, y);
+    g.lineTo(x, y + s * 0.6);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+}
+
 // ——— the neck ———
 
 /** The neck's tile: NECK.w wide (the body NECK.r either side of NECK.cx, its dorsal ridge sticking out beyond the
@@ -1997,225 +2066,6 @@ export function paintKelp(g: Ctx, kind: number, ph: number): void {
   void r;
 }
 
-// ——— the coils ———
-
-/** A coil's frame: its size, the waterline, the arch's centre, the centreline's half width and height, the body's
- * thickness. */
-export const COIL = { w: 420, h: 290, base: 262, cx: 196, A: 118, B: 176, T: 104, n: 10, lean: 0.12 };
-const COIL_R = (COIL.A + COIL.B) / 2;
-
-/** Where a point of a coil's frame lies on its body: angle along the arch (0 the right foot … π the left), and the
- * offset across it (− towards the hollow under the arch, + its back). */
-function coilUV(x: number, y: number, B: number): [number, number] {
-  // (the arch leans: its crown is pushed over to the right)
-  const ex = (x - COIL.lean * (COIL.base - y) - COIL.cx) / COIL.A;
-  const ey = (COIL.base - y) / B;
-  const th = Math.atan2(ey, ex);
-  const rr = Math.hypot(ex, ey);
-  const rl = Math.hypot(COIL.A * Math.cos(th), B * Math.sin(th));
-  return [th, (rr - 1) * rl];
-}
-
-/** Is a point of a coil's frame on its body (above the water)? */
-export function coilHit(x: number, y: number): boolean {
-  if (y > COIL.base + 2) return false;
-  const [th, rho] = coilUV(x, y, COIL.B);
-  return th >= -0.05 && th <= Math.PI + 0.05 && Math.abs(rho) <= COIL.T / 2 + 3;
-}
-
-let coilPlates: Plate[] | null = null;
-
-/**
- * A coil frame at phase ph (0…1 loops): a hump of the world serpent's body arching out of the sea. Its back is stone
- * plates with barnacles and weed, its underside along the hollow the pale ribbed belly; it heaves (plates rolling
- * forward and back along it, bunching and spreading), breathes, sheds water down its flanks and drips from its belly,
- * and the sea churns white where it breaks the surface.
- */
-export function paintCoil(g: Ctx, ph: number): void {
-  const { w, h, base, cx, A, T } = COIL;
-  const TT = ph * P2;
-  const B = COIL.B * (1 + 0.022 * Math.sin(TT));
-  const roll = (u: number) => 7 * Math.sin(TT + u * 0.012);
-  coilPlates ??= layPlates(131, -30, -T / 2 - 12, Math.PI * COIL_R + 60, T + 24, (_u, v) => (v < -T * 0.12 ? 0 : (Math.sin(_u * 0.03) > 0.2 ? 54 : v > T * 0.3 ? 44 : 32)), { tries: 5000, lichen: 0.32 });
-  const lean = (c: Ctx) => c.transform(1, 0, -COIL.lean, 1, COIL.lean * base, 0);
-  const mask = maskOf(w, h, (m) => {
-    lean(m);
-    m.beginPath();
-    m.ellipse(cx, base, A + T / 2, B + T / 2, 0, Math.PI, 0);
-    m.lineTo(cx + A - T / 2, base);
-    m.ellipse(cx, base, A - T / 2, B - T / 2, 0, 0, Math.PI, true);
-    m.closePath();
-    m.fill();
-  });
-  const uv = (x: number, y: number, o: Pt) => {
-    const [th, rho] = coilUV(x, y, B);
-    const u = (Math.PI - th) * COIL_R;
-    o[0] = u + roll(u);
-    o[1] = rho;
-  };
-  const tmp: Pt = [0, 0];
-  paintHide(g, {
-    w,
-    h,
-    mask,
-    form: (x, y) => {
-      uv(x, y, tmp);
-      const k = Math.max(0, 1 - (tmp[1] / (T / 2)) ** 2);
-      return 58 * Math.sqrt(k);
-    },
-    uv,
-    plates: coilPlates,
-    box: { x: -30, y: -T / 2 - 12, w: Math.PI * COIL_R + 60, h: T + 24 },
-    cell: 32,
-    flesh: (_x, _y, _u, v) => smooth(-T * 0.2, -T * 0.32, v),
-    ribs: (_x, _y, u) => {
-      const f = (((u / 15) % 1) + 1) % 1;
-      return 2.5 * smooth(0, 0.85, f) - 1.2 * smooth(0.85, 1, f);
-    },
-    crevice: 1.4,
-    bevel: 6,
-    relief: 6,
-    shingle: 0.22,
-    exposure: 1.3,
-    gloss: 0.4,
-    seed: 53,
-    wetDark: (_x, y) => smooth(base - 60, base, y) * 0.9,
-  });
-  // the body's sun side and shade side, and the dark of the water it carries up
-  g.save();
-  g.globalCompositeOperation = 'source-atop';
-  const sh = g.createLinearGradient(cx - A - T / 2, 0, cx + A + T / 2, 0);
-  sh.addColorStop(0, 'rgba(255,255,255,0)');
-  sh.addColorStop(0.55, 'rgba(40,30,90,0.1)');
-  sh.addColorStop(1, 'rgba(30,20,80,0.4)');
-  g.fillStyle = sh;
-  g.fillRect(0, 0, w, h);
-  g.restore();
-  const at = (u: number, rho: number): Pt => {
-    const th = Math.PI - (u - roll(u)) / COIL_R;
-    const rl = Math.hypot(A * Math.cos(th), B * Math.sin(th));
-    const k = 1 + rho / rl;
-    const yy = base - B * Math.sin(th) * k;
-    return [cx + A * Math.cos(th) * k + COIL.lean * (base - yy), yy];
-  };
-  // the body is a shade darker and colder than the head (it lies low in the sea), so the head stands out
-  g.save();
-  g.globalCompositeOperation = 'source-atop';
-  g.fillStyle = 'rgba(40,30,90,0.24)';
-  g.fillRect(0, 0, w, h);
-  g.restore();
-  // a ridge of blunt stone spines along its back, riding with it
-  for (let u = 70; u < Math.PI * COIL_R - 60; u += 30) {
-    const [x0, y0] = at(u, T / 2 - 3);
-    const [x1, y1] = at(u + 1, T / 2 - 3);
-    const l = Math.hypot(x1 - x0, y1 - y0) || 1;
-    const nx = (y1 - y0) / l;
-    const ny = -(x1 - x0) / l;
-    const out = nx * (cx - x0) + ny * (base - y0) > 0 ? -1 : 1;
-    const len = 13 + 5 * Math.sin(u * 0.37);
-    const tx = x0 + nx * out * len;
-    const ty = y0 + ny * out * len;
-    const bx = (x1 - x0) / l;
-    const by = (y1 - y0) / l;
-    g.beginPath();
-    g.moveTo(x0 - bx * 9, y0 - by * 9);
-    g.quadraticCurveTo(tx - bx * 4, ty - by * 4, tx, ty);
-    g.quadraticCurveTo(tx + bx * 2, ty + by * 2, x0 + bx * 8, y0 + by * 8);
-    g.closePath();
-    const sg = g.createLinearGradient(x0, y0, tx, ty);
-    sg.addColorStop(0, '#3a4052');
-    sg.addColorStop(1, '#7a8282');
-    g.fillStyle = sg;
-    g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 2;
-    g.stroke();
-  }
-  // barnacles on its back, riding with the plates
-  const br = rngOf(141);
-  for (let i = 0; i < 5; i++) {
-    const u = 110 + br() * 260;
-    const [bx, by] = at(u, T * (0.18 + br() * 0.24));
-    barnacles(g, bx, by, 3 + Math.floor(br() * 3), 10, 4.5, 150 + i);
-  }
-  // weed draped over its crown, hanging down its sides
-  for (let i = 0; i < 4; i++) {
-    const u = 150 + i * 60 + (i % 2) * 14;
-    const [x0, y0] = at(u, T / 2 - 4);
-    const len = 40 + ((i * 37) % 30);
-    const side = u < (Math.PI * COIL_R) / 2 ? -1 : 1;
-    g.beginPath();
-    g.moveTo(x0, y0);
-    const sw = Math.sin(TT + i) * 4;
-    g.bezierCurveTo(x0 + side * 10, y0 + len * 0.3, x0 + side * 6 + sw, y0 + len * 0.7, x0 + side * 12 + sw, y0 + len);
-    g.strokeStyle = '#2e2810';
-    g.lineWidth = 7;
-    g.stroke();
-    g.strokeStyle = '#4e4620';
-    g.lineWidth = 4;
-    g.stroke();
-    g.strokeStyle = 'rgba(210,196,110,0.5)';
-    g.lineWidth = 1.2;
-    g.stroke();
-  }
-  // water streaming down its flanks
-  const wr = rngOf(171);
-  g.save();
-  g.lineCap = 'round';
-  for (let i = 0; i < 22; i++) {
-    const u0 = 60 + wr() * (Math.PI * COIL_R - 120);
-    const side = u0 < (Math.PI * COIL_R) / 2 ? -1 : 1;
-    const rho = (wr() - 0.3) * T * 0.8;
-    const q = (ph * 1.5 + wr()) % 1;
-    const len = 30 + wr() * 50;
-    const u1 = u0 + side * len * q;
-    const [x0, y0] = at(u0 + side * len * Math.max(0, q - 0.4), rho);
-    const [x1, y1] = at(u1, rho);
-    g.beginPath();
-    g.moveTo(x0, y0);
-    g.lineTo(x1, y1);
-    g.strokeStyle = `rgba(220,232,244,${0.4 * Math.sin(q * Math.PI)})`;
-    g.lineWidth = 1.6;
-    g.stroke();
-  }
-  // drips falling from its belly into the hollow
-  for (let i = 0; i < 5; i++) {
-    const u = 120 + i * 40;
-    const [x, y] = at(u, -T / 2 + 2);
-    const q = (ph * 2 + i * 0.37) % 1;
-    const dy = q * q * Math.max(10, base - y);
-    g.beginPath();
-    g.ellipse(x, y + dy, 1.6, 2.8, 0, 0, P2);
-    g.fillStyle = `rgba(226,236,250,${0.85 * (1 - q * 0.6)})`;
-    g.fill();
-  }
-  g.restore();
-  // the outline
-  g.save();
-  lean(g);
-  g.beginPath();
-  g.ellipse(cx, base, A + T / 2, B + T / 2, 0, Math.PI, 0);
-  g.moveTo(cx + A - T / 2, base);
-  g.ellipse(cx, base, A - T / 2, B - T / 2, 0, 0, Math.PI, true);
-  g.strokeStyle = INK;
-  g.lineWidth = 3.6;
-  g.stroke();
-  // the void's violet light along its back
-  g.beginPath();
-  g.ellipse(cx, base, A + T / 2 - 3, B + T / 2 - 3, 0, Math.PI * 1.08, Math.PI * 1.92);
-  g.strokeStyle = rgbaOf('#c0b4ff', 0.45);
-  g.lineWidth = 2.4;
-  g.stroke();
-  g.restore();
-  // the sea where it breaks the surface: a dark reflection under the arch, churning foam at both feet
-  const rf = g.createLinearGradient(0, base, 0, base + 22);
-  rf.addColorStop(0, 'rgba(6,8,20,0.5)');
-  rf.addColorStop(1, 'rgba(6,8,20,0)');
-  g.fillStyle = rf;
-  g.fillRect(cx - A - T / 2 - 10, base, (A + T / 2) * 2 + 20, 22);
-  for (const fx of [cx - A, cx + A]) foam(g, fx, base, T * 0.75, ph, fx < cx ? 1 : 2);
-}
-
 /** White water churning round something breaking the surface at (x, y), width wd, at phase ph. */
 export function foam(g: Ctx, x: number, y: number, wd: number, ph: number, seed: number): void {
   const r = rngOf(900 + seed);
@@ -2445,17 +2295,6 @@ export function paintCascade(g: Ctx, u: number): void {
 /** The constrict wrap: the front of a loop of the body bowing round a pizza (WRAP.w × WRAP.h; the pizza's middle at
  * cx, its rim along the band's top). */
 export const WRAP = { w: 460, h: 210, cx: 230, cy: 48, A: 196, B: 108, T: 86 };
-
-/** Is a point of the wrap's frame on the band? */
-export function wrapHit(x: number, y: number): boolean {
-  const ex = (x - WRAP.cx) / WRAP.A;
-  const ey = (y - WRAP.cy) / WRAP.B;
-  const rr = Math.hypot(ex, ey);
-  const th = Math.atan2(ey, ex);
-  if (th < 0.05 || th > Math.PI - 0.05) return false;
-  const rl = Math.hypot(WRAP.A * Math.cos(th), WRAP.B * Math.sin(th));
-  return Math.abs((rr - 1) * rl) <= WRAP.T / 2 + 3;
-}
 
 let wrapCache: HTMLCanvasElement | null = null;
 export function paintWrap(): HTMLCanvasElement {

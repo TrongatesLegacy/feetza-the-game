@@ -494,6 +494,8 @@ const SH_CX = 240;
 const SH_CY = 240;
 const SH_R = 222;
 const SH_RY = SH_R * 0.92;
+/** The shield dome's height over its base (texture px; the shield count floats under it: src/game/shieldHolo.ts). */
+export const SHIELD_RY = SH_RY;
 const SH_CR = 40; // a square base's corner radius (before the squash)
 
 /** The lid's outline over the top, left to right: a half ellipse, or a squarish arch (a superellipse) for the box. */

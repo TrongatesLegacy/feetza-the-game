@@ -1,5 +1,5 @@
 // Props for the Act 8 · Norse fights (src/game/bosses/act8.ts): Fenrir's chain Gleipnir, Thrym's ice
-// fortress and ice shells, Jörmungandr's venom, and Surtr's fire, fuse, sword and the
+// fortress and ice shells, Jörmungandr's venom and the frost his breath leaves on a pizza, and Surtr's fire, fuse, sword and the
 // counter rune. Same style as src/art/eventArt.ts: thick ink outlines, gradients, a sheen.
 import { type Ctx, ellipse, makeCanvas, rgba } from '../../art/util';
 
@@ -695,6 +695,118 @@ function swordArc(): HTMLCanvasElement {
   return c;
 }
 
+/** Jörmungandr's frost breath: the rime it leaves on a pizza for the rest of the fight (440 × 250; the pizza's top is
+ * the ellipse at (220, 112), 200 × 100): a crust of frost, thickest round the rim, fern-like ice feathers growing in
+ * from the edge, a crack or two, glints, and icicles hanging off the front of the crust. Not a shell to smash (that's
+ * Thrym's): it lies flat on the pizza. */
+function frostCrust(): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(440, 250);
+  const cx = 220;
+  const cy = 112;
+  const RX = 200;
+  const RY = 100;
+  const r = seeded(31);
+  // the rime over the whole top, whitest at the rim
+  ellipse(ctx, cx, cy, RX, RY);
+  const rg = ctx.createRadialGradient(cx, cy, 20, cx, cy, RX);
+  rg.addColorStop(0, rgba('#dff6ff', 0.32));
+  rg.addColorStop(0.7, rgba('#c4ecff', 0.45));
+  rg.addColorStop(1, rgba('#ffffff', 0.85));
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1, RY / RX);
+  ctx.translate(-cx, -cy);
+  ctx.fillStyle = rg;
+  ctx.fill();
+  ctx.restore();
+  ellipse(ctx, cx, cy, RX, RY);
+  ctx.fillStyle = rg;
+  ctx.save();
+  ctx.clip();
+  // ice feathers growing in from the rim
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 26; i++) {
+    const a = r() * Math.PI * 2;
+    let x = cx + Math.cos(a) * RX;
+    let y = cy + Math.sin(a) * RY;
+    let ang = a + Math.PI + (r() - 0.5) * 0.6;
+    const len = 40 + r() * 70;
+    ctx.strokeStyle = rgba('#ffffff', 0.55 + r() * 0.3);
+    ctx.lineWidth = 2.2;
+    for (let k = 0; k < 5; k++) {
+      const step = len / 5;
+      const nx = x + Math.cos(ang) * step;
+      const ny = y + Math.sin(ang) * step * (RY / RX);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(nx, ny);
+      ctx.stroke();
+      // the barbs either side
+      for (const sd of [-1, 1]) {
+        const ba = ang + sd * 0.8;
+        const bl = step * (0.9 - k * 0.12);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(nx, ny);
+        ctx.lineTo(nx + Math.cos(ba) * bl, ny + Math.sin(ba) * bl * (RY / RX));
+        ctx.stroke();
+        ctx.lineWidth = 2.2;
+      }
+      x = nx;
+      y = ny;
+      ang += (r() - 0.5) * 0.3;
+    }
+  }
+  // cracks through the crust
+  ctx.strokeStyle = rgba('#5a9cc8', 0.6);
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 3; i++) {
+    let x = cx + (r() - 0.5) * RX;
+    let y = cy + (r() - 0.5) * RY;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (let k = 0; k < 5; k++) {
+      x += (r() - 0.5) * 60;
+      y += (r() - 0.5) * 30;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  // glints
+  for (let i = 0; i < 30; i++) {
+    const x = cx + (r() - 0.5) * RX * 1.8;
+    const y = cy + (r() - 0.5) * RY * 1.8;
+    const s = 1.5 + r() * 3;
+    ctx.fillStyle = rgba('#ffffff', 0.6 + r() * 0.4);
+    poly(ctx, [[x - s * 2.2, y], [x, y - s * 0.7], [x + s * 2.2, y], [x, y + s * 0.7]]);
+    ctx.fill();
+  }
+  ctx.restore();
+  // the frosted rim and its cold edge
+  ellipse(ctx, cx, cy, RX, RY);
+  ctx.strokeStyle = rgba('#ffffff', 0.9);
+  ctx.lineWidth = 7;
+  ctx.stroke();
+  ellipse(ctx, cx, cy, RX + 3, RY + 3);
+  stroke(ctx, 3, '#2a6a9a');
+  // icicles hanging off the front of the crust
+  for (let i = 0; i < 15; i++) {
+    const t = 0.12 + (i / 14) * 0.76 + (r() - 0.5) * 0.03;
+    const a = Math.PI * t;
+    const x = cx - Math.cos(a) * RX;
+    const y = cy + Math.sin(a) * RY + 2;
+    const len = (14 + r() * 26) * Math.sin(a);
+    const w = 5 + r() * 4;
+    poly(ctx, [[x - w, y - 2], [x + w, y - 2], [x + 1, y + len]]);
+    ctx.fillStyle = lin(ctx, 0, y, 0, y + len, [[0, rgba('#ffffff', 0.95)], [1, rgba('#9ad8ff', 0.85)]]);
+    ctx.fill();
+    stroke(ctx, 1.6, '#2a6a9a');
+    shine(ctx, x - w * 0.3, y + len * 0.3, 1.2, len * 0.22, 0.8, 0);
+  }
+  shine(ctx, cx - 90, cy - 40, 30, 8, 0.45, -0.15);
+  return c;
+}
+
 export const props: Record<string, () => HTMLCanvasElement> = {
   p_gleipnir: gleipnir,
   p_chainlink: chainLink,
@@ -702,6 +814,7 @@ export const props: Record<string, () => HTMLCanvasElement> = {
   p_iceblock: iceBlock,
   p_icecrack: iceCrack,
   p_icecase: iceCase,
+  p_frostcrust: frostCrust,
   p_keystone: keystone,
   p_hail: hail,
   p_venom: venom,

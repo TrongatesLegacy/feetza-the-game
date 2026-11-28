@@ -335,9 +335,11 @@ const TRIM: Record<string, number> = {
   sfx_jormungandr_surface: 1.08, // -11.3 dB → -10.6: the head rises from the water
   sfx_jormungandr_hiss: 1.14, // -11.7 dB → -10.6: serpent hiss (tell)
   sfx_jormungandr_bite: 1.17, // -11.9 dB → -10.5: snapping lunge
-  sfx_jormungandr_reflect: 1.07, // -11.1 dB → -10.5: a smack bounces off the coils
   sfx_jormungandr_constrict: 1.11, // -12.9 dB → -12.0: coils squeeze a pizza
   sfx_jormungandr_venom: 1.1, // -12.9 dB → -12.1: venom spit
+  sfx_jormungandr_frostwindup: 1.22, // -12.7 dB → -11.0: frost gathering in his mouth (tell)
+  sfx_jormungandr_frostbreath: 1.29, // -11.7 dB → -9.5: the frost breath (signature hit)
+  sfx_jormungandr_freeze: 1.22, // -12.2 dB → -10.5: the pizza freezes over
   sfx_jormungandr_dive: 1.06, // -12.5 dB → -12.0: the head dives back under
   sfx_jormungandr_death: 1.05, // -9.9 dB → -9.5: fading roar and huge splash (death)
   // Surtr

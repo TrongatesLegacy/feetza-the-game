@@ -2,9 +2,9 @@
 
 import { clockOf } from '../core/clock';
 import Phaser from 'phaser';
-import { PIZZA_CANVAS_H, PIZZA_CANVAS_W, PIZZA_R, PIZZA_SIZE, TILT, renderPizza, sideFor, type Footprint } from '../art/pizzaArt';
+import { PIZZA_CANVAS_H, PIZZA_CANVAS_W, PIZZA_R, PIZZA_SIZE, SIDE, TILT, renderPizza, sideFor, type Footprint } from '../art/pizzaArt';
 import { makeCanvas } from '../art/util';
-import { SHIELD_GLINT_FRAMES } from '../art/sprites';
+import { SHIELD_GLINT_FRAMES, SHIELD_RY } from '../art/sprites';
 import { crand } from '../systems/cosmeticRandom';
 import { SEASONS, enhancedText, type PizzaPerk, type PizzaType } from '../data/pizzas';
 import { ensurePizzaArt, pizzaTops } from './assets';
@@ -12,12 +12,15 @@ import { borrowLine, borrowedPerk } from './pizzaPerks';
 import { declares } from './perkRules';
 import { Rule } from '../effects/rule';
 import { PizzaAlive, bakedTop } from './pizzaAlive';
+import { ShieldHolo } from './shieldHolo';
 // (the legendaries' auras and signatures plug into the living layer's hooks)
 import './legendAuras';
 import './legendAuras3';
 import './legendAuras4';
 
 let uid = 0;
+/** A perk freeze that lasts the fight (seconds; far beyond any wave). */
+const HOLD_FREEZE = 1e6;
 
 /** Told whenever slices grow back (heal, or a revive from dead), wherever it came from: hero goals count them. */
 export const pizzaHooks: { healed?: (p: Pizza, n: number) => void; revived?: (p: Pizza, slices: number) => void } = {};
@@ -68,14 +71,15 @@ export class Pizza {
   private tex: Phaser.Textures.CanvasTexture;
   private texKey: string;
   private shield: Phaser.GameObjects.Image;
-  /** The shield's glint (a band of light following the dome's curve over it, now and then) and its hits-left count. */
+  /** The shield's glint (a band of light following the dome's curve over it, now and then). */
   private shieldSweep: Phaser.GameObjects.Image;
   /** The glint: seconds to the next one, and the one passing (its progress, speed and direction). */
   private glintWait = 1 + crand() * 3;
   private glintT = -1;
   private glintSpeed = 1;
   private glintDir = 1;
-  private shieldPips: Phaser.GameObjects.Text;
+  /** The shield's lives, a hologram floating under the dome (./shieldHolo.ts). */
+  private shieldHolo: ShieldHolo;
   private shieldFlash = 0;
   private trapImg: Phaser.GameObjects.Image;
   private face: Phaser.GameObjects.Container;
@@ -120,8 +124,8 @@ export class Pizza {
     // pizza centre in canvas space
     this.img.setOrigin((10 + PIZZA_SIZE / 2) / PIZZA_CANVAS_W, (6 + (PIZZA_SIZE / 2) * TILT) / PIZZA_CANVAS_H);
     this.trapImg = scene.add.image(-PIZZA_R * 0.95, 30, 'trap').setVisible(false).setScale(0.9);
-    // the shield: a force-field dome over the pizza (standing on the plate), a shimmer sweeping it and a small
-    // count of the stomps it still blocks on its rim
+    // the shield: a force-field dome over the pizza (standing on the plate), a shimmer sweeping it and the count of
+    // the stomps it still blocks floating under it as a hologram
     this.shield = scene.add.image(0, -40, type.shape === 'square' ? 'shieldSquare' : 'shield').setOrigin(0.5, 240 / 366).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
     const glintKey = type.shape === 'square' ? 'shieldGlintSquare' : 'shieldGlint';
     const glintTex = scene.textures.get(glintKey);
@@ -130,10 +134,7 @@ export class Pizza {
       for (let i = 0; i < SHIELD_GLINT_FRAMES; i++) glintTex.add(String(i), 0, fw * i, 0, fw, glintTex.source[0].height);
     }
     this.shieldSweep = scene.add.image(0, -40, glintKey, '0').setOrigin(0.5, 240 / 366).setVisible(false).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
-    this.shieldPips = scene.add
-      .text(0, 0, '', { fontFamily: 'Lilita One, Fredoka, sans-serif', fontSize: '22px', color: '#e6fbff', stroke: '#0a3a52', strokeThickness: 5 })
-      .setOrigin(0.5)
-      .setVisible(false);
+    this.shieldHolo = new ShieldHolo(scene);
 
     this.face = scene.add.container(0, 0);
     for (const sx of [-1, 1]) {
@@ -160,7 +161,7 @@ export class Pizza {
     this.perkLabel = scene.add.text(0, 0, type.perkText, labelStyle).setOrigin(0.5, 0).setAlpha(0.92);
     this.strike = scene.add.graphics();
     this.freshBar = scene.add.graphics();
-    this.root.add([this.plate, this.trapImg, this.img, this.face, this.shield, this.shieldSweep, this.shieldPips, this.label, this.perkLabel, this.strike, this.freshBar]);
+    this.root.add([this.plate, this.trapImg, this.img, this.face, this.shield, this.shieldSweep, this.label, this.perkLabel, this.strike, this.freshBar, this.shieldHolo.obj]);
     this.makeFinish();
     this.life = new PizzaAlive(this, this.plate, this.img, this.face);
     this.applyScale();
@@ -281,8 +282,13 @@ export class Pizza {
     const ds = s;
     this.shield.setScale(ds).setY(0);
     this.shieldSweep.setScale(ds * 2).setY(0);
-    // (the count sits on the dome's rim, up and to the right, clear of the face)
-    this.shieldPips.setScale(Math.max(0.8, s)).setPosition(222 * ds * 0.72, -222 * 0.92 * ds * 0.7);
+    // (the count floats under the dome's crown, over the pizza's back edge: between the top of the freshness bar and
+    // the dome, clear of the face and the label; never smaller than reads on a phone)
+    const barTop = -lift - PIZZA_R * TILT * s - 22 * Math.max(0.8, s * 1.1) - 4;
+    const crown = -SHIELD_RY * ds;
+    // (the same size on every pizza: sized for a thin crust, so a deep dish's stands a little higher under the dome)
+    const hh = Math.max(32, barTop + (lift - SIDE * s) - crown - 6);
+    this.shieldHolo.place(barTop - 2 - hh * 0.5, hh);
     this.trapImg.setScale(s * 1.1).setPosition(-PIZZA_R * s * 1.02, 34 * s);
     this.label.setY((PIZZA_R + 40) * TILT * s + 14);
     this.fitLabel();
@@ -435,7 +441,8 @@ export class Pizza {
     // to its destroyed text threw inside Phaser's update and froze the game
     if (!this.root.active) return;
     // a second freeze extends it, up to 15 s left
-    this.perkFrozenT = Math.min(15, this.perkFrozenT > 0 ? this.perkFrozenT + sec : sec);
+    // (a freeze held for the fight stays held)
+    if (this.perkFrozenT < HOLD_FREEZE / 2) this.perkFrozenT = Math.min(15, this.perkFrozenT > 0 ? this.perkFrozenT + sec : sec);
     if (!this.frost) {
       this.frost = this.scene.add.image(0, -10, 'glow').setTint(0x9ad8ff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.55);
       this.root.add(this.frost);
@@ -450,8 +457,20 @@ export class Pizza {
     }
     this.frostBadge.setVisible(true).setScale(0.3);
     this.scene.tweens.add({ targets: this.frostBadge, scale: 1, duration: 260, ease: 'Back.Out' });
-    this.frostText?.setText(`${Math.ceil(this.perkFrozenT)}s`);
+    this.frostText?.setText(this.frostLabel());
     this.redraw();
+  }
+
+  /** Freeze the perk until the fight ends (after freezePerk: the boss thaws it when it's beaten, or the wave's end
+   *  does). The badge shows no countdown. */
+  holdFreeze(): void {
+    this.perkFrozenT = HOLD_FREEZE;
+    this.frostText?.setText(this.frostLabel());
+  }
+
+  /** The badge's line: the seconds left, or none for a freeze held till the fight ends. */
+  private frostLabel(): string {
+    return this.perkFrozenT >= HOLD_FREEZE / 2 ? '' : `${Math.max(1, Math.ceil(this.perkFrozenT))}s`;
   }
 
   /** Count the freeze down (game time). Returns true the moment it ends. */
@@ -460,7 +479,7 @@ export class Pizza {
     this.perkFrozenT -= dt;
     if (!this.root.active) return false;
     if (this.frost) this.frost.setAlpha(0.55 + Math.sin(this.bob * 4) * 0.2);
-    this.frostText?.setText(`${Math.max(1, Math.ceil(this.perkFrozenT))}s`);
+    this.frostText?.setText(this.frostLabel());
     if (this.perkFrozenT > 0) return false;
     this.perkFrozenT = 0;
     this.frost?.setVisible(false);
@@ -689,8 +708,8 @@ export class Pizza {
     const on = n > 0 && !this.dead;
     this.shield.setVisible(on);
     this.shieldSweep.setVisible(on);
-    // the hits it still blocks: a small count on its rim (×2…), none for a single one
-    this.shieldPips.setVisible(on && n > 1).setText(n > 1 ? `×${n}` : '');
+    // the hits it still blocks: the hologram under the dome (it glitches down a life at a time)
+    this.shieldHolo.set(Math.max(0, n), this.dead);
   }
 
   setTraps(n: number): void {
@@ -705,6 +724,8 @@ export class Pizza {
   update(dt: number, threatX: number | null, threat: number): void {
     this.fear = threat;
     this.bob += dt;
+    if (this.dead) this.shieldHolo.set(0, true);
+    this.shieldHolo.update(dt);
     this.life?.update(dt);
     if (this.dead) return;
     // eyes track the most threatening foot
