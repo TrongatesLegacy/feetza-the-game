@@ -112,6 +112,10 @@ export const MILESTONES: Milestone[] = [
   // crits (smacks that crit) landed in Act 8's waves (71–80, on any endless loop too), never on a boss's Ghost echo,
   // counted across runs as they land (save.pizzaGoals.act8Crits)
   { id: 'act8Crits', name: 'Land 500 crits in Act 8 on Hot or hotter', pizza: PizzaId.HammerFeast },
+  // Act 9 (section 21): the draft's "clear the Labyrinth on Hot", on Hot or hotter as every Legendary feat: the
+  // Labyrinth's boss wave (Medusa) beaten, the stage played from its first wave (as Tidal Tiki's Beach); the Hot Gates,
+  // standing in for it when King Leonidas is the run's peel, count for their own place, not this
+  { id: 'labyrinthHot', name: 'Clear the Labyrinth on Hot or hotter', pizza: PizzaId.AriadnesThread },
 ];
 
 export const MILESTONE_BY_PIZZA: Record<string, Milestone> = Object.fromEntries(MILESTONES.filter((m) => m.pizza).map((m) => [m.pizza!, m]));

@@ -28,7 +28,7 @@ import { passiveBoost } from './slamMode';
 import { DOUBLE_CAP, TIP_MULT_CAP } from './Run';
 import { total, type DmgTally, type TallySpan } from './dmgTally';
 import { tunaTips } from '../data/perkWave';
-import { ACT4, ACT5, ACT6, ACT7, ACT8, Custom } from './perkEffects';
+import { ACT4, ACT5, ACT6, ACT7, ACT8, ACT9, Custom } from './perkEffects';
 import { oneOff } from '../core/perkKit';
 import { nightStageAt } from '../core/legends7';
 import { nightStageList } from '../data/nightStages';
@@ -677,6 +677,21 @@ export function buildView(inp: BuildInput): BuildView {
     const every = [...new Set(hammers.map((p) => (p.enhanced ? ACT8.boltEvery.enhanced : ACT8.boltEvery.plain)))].join('th or ');
     dmgTiles.push({ label: 'Hammer lightning', num: r1(ACT8.bolt), fmt: 'x', icon: '⚡', tone: 'up', from: hammers.map(pzSrc), note: `every ${every}th smack${hammers.length > 1 ? ' on each' : ''}, through ${ACT8.boltHits} feet (${Math.round(ACT8.bolt * (inp.heat.legend ?? 1) * 100) / 100} smacks each on ${inp.heat.name}); ordinary feet stunned ${ACT8.boltStun}s; never crits` });
   }
+  // Act 9: Gorgon's Last Look's look (×3 to a foot that stomps it for 5 s, its extra × the pie's strength; ordinary
+  // feet turned to stone), Ariadne's Thread's chance a dive on it wanders off, Triple Crown's bark (×4 Legendary damage
+  // to 3 feet every 9 s ÷ the strength, ordinary feet stunned 2 s), from their declarations (ACT9)
+  const looks = inp.pizzas.filter((p) => p.perk === 'lastLook' && !p.dead && !p.stale && !p.frozen && !p.possessed);
+  if (looks.length) {
+    const most = Math.max(...looks.map((p) => p.pk));
+    dmgTiles.push({ label: 'Last look', num: r1(1 + (ACT9.look - 1) * most), fmt: 'x', icon: '🐍', tone: 'up', from: looks.map(pzSrc), note: `a foot whose stomp lands on ${looks.length > 1 ? 'one' : 'it'} takes this from everything for ${ACT9.lookFor}s; ordinary feet turned to stone for it, bosses and mini-bosses only cursed` });
+  }
+  const threads = inp.pizzas.filter((p) => p.perk === 'threadWander' && !p.dead && !p.stale && !p.frozen && !p.possessed);
+  if (threads.length) {
+    const most = Math.max(...threads.map((p) => p.pk));
+    dmgTiles.push({ label: 'Lost in the maze', num: Math.round(Math.min(1, ACT9.threadChance * most) * 100), fmt: 'pct', icon: '🧶', tone: 'up', from: threads.map(pzSrc), note: `of the dives on ${threads.length > 1 ? 'each' : 'it'}: the foot wanders off the table, a kill (never bosses, mini-bosses or friendly zombies)` });
+  }
+  const bark = inp.c('tripleBark');
+  if (bark > 0) dmgTiles.push({ label: 'Triple Crown bark', num: r1(ACT9.bark), fmt: 'x', icon: '🐕', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'tripleBark').map(pzSrc), note: `every ${r1(ACT9.barkEvery / bark)}s to ${ACT9.barkHeads} random feet (${Math.round(ACT9.bark * (inp.heat.legend ?? 1) * 100) / 100} smacks each on ${inp.heat.name}); ordinary feet stunned ${ACT9.barkStun}s` });
   // the Epic Pizzeria pizzas: Colossus Forge, Three-Headed Hound, Gorgon's Gaze, Ember Shade
   const forge = oneOff('forgeWaves', Custom.ForgeStrike).n;
   const [forgeMax, forgePct] = [pickEnh(forge.max, false), pickEnh(forge.pct, false)];

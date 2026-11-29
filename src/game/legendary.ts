@@ -12,7 +12,7 @@
 //
 // Later batches add their pizzas to src/content/pizzas/ with `act` set, a LEGEND_LOOK entry, an aura and signature
 // (src/game/legendAuras*.ts), their perk declared on the pizza (src/data/pizzaDefs.ts) and run in src/core/legends*.ts (its
-// looks in a view file of its own: src/game/legendView4.ts…legendView8.ts) and their peel's look (LEGEND_PEEL,
+// looks in a view file of its own: src/game/legendView4.ts…legendView9.ts) and their peel's look (LEGEND_PEEL,
 // src/content/art/legend-peels-p*.ts): the gates, the counter's and the reveal's moments and the card borders come
 // for free.
 
@@ -124,6 +124,10 @@ export const LEGEND_LOOK: Record<string, LegendLook> = {
   bifrostrainbow: { col: 0x9ae0ff, col2: 0xff8ad8, css: '#a8e6ff', css2: '#ffb0e4', confetti: ['#ff4a4a', '#ff9a2a', '#ffe04a', '#4ad86a', '#4aa8ff', '#6a5aff', '#c46aff'], line: 'The Bifröst, Heimdall’s bridge, Act 8' },
   hammerfeast: { col: 0x6ac8ff, col2: 0xe8f6ff, css: '#7ad0ff', css2: '#e0f4ff', confetti: ['#6ac8ff', '#e8f6ff', '#2a5ab8', '#ffe27a', '#b8c8d8'], line: 'Thor’s hammer, at Thrym’s feast in Jotunheim, Act 8' },
   valhallafeast: { col: 0xffc23a, col2: 0xfff0b8, css: '#ffc84a', css2: '#fff0c0', confetti: ['#ffc23a', '#fff0b8', '#c8782a', '#8a2a1a', '#ffffff'], line: 'The feast of the fallen, Valhalla, Act 8' },
+  // Act 9 (batch 9): Medusa's last look in the Labyrinth, Ariadne's golden thread, Cerberus at Tartarus's gate
+  gorgonlastlook: { col: 0x9dff6a, col2: 0xd8d2c0, css: '#a8ff7a', css2: '#e6e0d0', confetti: ['#9dff6a', '#d8d2c0', '#3a6a2a', '#c8a050', '#f4f0e6'], line: 'Medusa’s head, the Labyrinth, Act 9' },
+  ariadnethread: { col: 0xffcf4a, col2: 0xffeeb0, css: '#ffd35a', css2: '#fff0c0', confetti: ['#ffcf4a', '#fff0c0', '#a8322a', '#2a4a8a', '#f2e2c0'], line: 'Ariadne’s thread, out of the Labyrinth, Act 9' },
+  triplecrown: { col: 0xff6a2a, col2: 0xffc070, css: '#ff7a3a', css2: '#ffc890', confetti: ['#ff6a2a', '#5ad0ff', '#8aff5a', '#2a1a2a', '#ffc070'], line: 'Cerberus, at the gate of Tartarus, Act 9' },
   midnightslice: { col: 0xa88aff, col2: 0xfff2b8, css: '#b8a0ff', css2: '#fff2c0', confetti: ['#a88aff', '#fff2b8', '#1a1838', '#c8d8ff', '#ffffff'], line: 'Midnight over Goth-Ham, Act 7' },
 };
 

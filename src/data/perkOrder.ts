@@ -338,6 +338,18 @@ export const TRIGGER_ORDER: readonly (readonly [PizzaPerk, TriggerKindId])[] = [
   // (placed after its feast was held: its aura shows it spent)
   [PizzaPerk.ValhallaRegrow, TriggerKind.OnPlaced],
 
+  // ——— Act 9's Legendaries L23–L25 (step 5, batch 9; src/core/legends9.ts runs each one-off, its looks in
+  // src/game/legendView9.ts) ———
+  // Gorgon's Last Look: a stomp that landed on it (after every defence: a blocked one never meets her look) turns an
+  // ordinary foot to stone and curses every foot ×3; the looks wear off; what a foot under one takes
+  [PizzaPerk.LastLook, TriggerKind.OnStomp],
+  [PizzaPerk.LastLook, TriggerKind.EachFrame],
+  [PizzaPerk.LastLook, TriggerKind.PerHit],
+  // Ariadne's Thread: each dive on it is rolled once; a foot that loses its way wanders off the table
+  [PizzaPerk.ThreadWander, TriggerKind.EachFrame],
+  // Triple Crown: every 9 s three heads bark at three feet
+  [PizzaPerk.TripleBark, TriggerKind.Every],
+
   // ——— the rules the scene's own code reads (step 4: Effect.Rule, src/game/perkRules.ts), by the rule, never the
   // perk: a stomp's walls, slices and freshness, the feet over a pizza, the table's ———
   // a stomp's walls: Quattro Formaggi's shields, Bufala's light up when they block; Grandma Square's guard; Sicilian

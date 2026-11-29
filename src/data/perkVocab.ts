@@ -1,6 +1,6 @@
 // The names the pizzas' declarations share (docs/effects-plan.md, "Pizzas declared like toppings"): the kit's one-offs
 // (Custom), its looks (Look), per-hit factors (Factor) and flags (Flag), the conditions several pizzas use, and the
-// Legendaries' numbers (ACT4…ACT8), declared once for their pizzas, the kits and their STATS tiles. A leaf beside
+// Legendaries' numbers (ACT4…ACT9), declared once for their pizzas, the kits and their STATS tiles. A leaf beside
 // the effect vocabulary (it imports only src/effects), so the pizza files can import it.
 
 import { Cond, Enh, LookStyle, Unit } from '../effects';
@@ -141,6 +141,11 @@ export const Custom = {
   HammerBolt: 'hammerBolt',
   ValhallaFeast: 'valhallaFeast',
   ValhallaMark: 'valhallaMark',
+  // ——— the pizza plan's step 5, batch 9: Act 9's Legendaries (src/core/legends9.ts) ———
+  LastLook: 'lastLook',
+  LastLookTick: 'lastLookTick',
+  ThreadWatch: 'threadWatch',
+  TripleBark: 'tripleBark',
 } as const;
 export type CustomId = (typeof Custom)[keyof typeof Custom];
 
@@ -188,6 +193,8 @@ export const Factor = {
   Bridge: 'bridge',
   /** The Legendaries' boost now (Roar Roast's +30% for 4 s after its roar). */
   LegendRoar: 'legendRoar',
+  /** Gorgon's Last Look: a foot that met Medusa's last look takes ×3 while it lasts. */
+  LastLook: 'lastLook',
 } as const;
 export type FactorId = (typeof Factor)[keyof typeof Factor];
 
@@ -336,3 +343,44 @@ export const ACT8 = {
    *  Carbonara and Second Oven all bring theirs back 1.1 s on) */
   feastWait: Unit.Seconds(1.2),
 } as const;
+
+/** Act 9's Legendaries' numbers (docs/pizza-plan.md, section 21), declared once: their triggers, the kit
+ *  (src/core/legends9.ts) and their STATS tiles read them. */
+export const ACT9 = {
+  /** Gorgon's Last Look: a foot whose stomp lands on it (after every defence) meets Medusa's last look: an ordinary
+   *  foot is turned to stone for 5 s (Status.Stone), and every foot, bosses too, takes ×3 from everything for those
+   *  5 s (its extra × the stomped pie's strength: enhanced ×4). Bosses, mini-bosses, puppets and free feet aren't
+   *  stoned: their fights' moves stand. */
+  lookFor: Unit.Seconds(5),
+  look: Unit.Mult(3),
+  /** (what an enhanced one's card reads: its extra × 1.5) */
+  lookEnhanced: Unit.Mult(4),
+  /** (how far an ordinary foot recoils up off the pie as it sets, so the statue never stands over the pie's face) */
+  lookRecoil: Unit.Px(200),
+  /** Ariadne's Thread: each dive on it (a foot starting down at it) has a 50% chance (× the pie's strength: enhanced
+   *  75%) to lose its way: it turns from the dive and wanders off the table along her thread, 2.2 s on the game
+   *  clock (its place in its state), and it's a kill as it leaves (paid and counted, as the pigeon's carry-off). */
+  threadChance: Unit.Chance(50),
+  /** (what an enhanced one's card reads: its chance × 1.5) */
+  threadEnhanced: Unit.Chance(75),
+  wanderFor: Unit.Seconds(2.2),
+  /** (how far past the table's side it walks before it's gone) */
+  wanderOff: Unit.Px(260),
+  /** (its kill is paid this far in from the table's side, where the tips can be seen) */
+  edgePay: Unit.Px(90),
+  /** Triple Crown: every 9 s of feet on the table (÷ the table's strength: enhanced 6 s) Cerberus's three heads bark:
+   *  three different feet, picked at random, are each hit ×4 (a Legendary hit) and an ordinary one stunned 2 s;
+   *  bosses and mini-bosses take the hit and aren't stunned. */
+  barkEvery: Unit.Seconds(9),
+  /** (an enhanced one's: 9 s ÷ 1.5) */
+  barkEnhanced: Unit.Seconds(6),
+  barkHeads: Unit.Count(3),
+  bark: Unit.Mult(4),
+  barkStun: Unit.Seconds(2),
+  /** (the heads rise, then the first lunges; each head after the one before) */
+  barkWind: Unit.Seconds(0.25),
+  barkGap: Unit.Seconds(0.14),
+} as const;
+/** A foot Triple Crown's heads can bark at: on the table and hittable, not a friendly zombie, a puppet, a free foot,
+ *  one being carried off or one wandering off on Ariadne's thread. */
+export const Barkable = Cond.All(Cond.Alive, Cond.Hittable, Movable, Cond.Not(Cond.InPortal), Cond.Not(Cond.InTalons), Cond.Down(Unit.Px(60)));

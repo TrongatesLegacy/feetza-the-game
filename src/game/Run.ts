@@ -882,6 +882,7 @@ export function milestoneProgress(id: string): [number, number] {
     case 'milkshakeHot': return [g.milkshakeHot ? 1 : 0, 1];
     case 'redSoleHot': return [g.redSoleHot ? 1 : 0, 1];
     case 'act8Crits': return [Math.min(500, g.act8Crits ?? 0), 500];
+    case 'labyrinthHot': return [g.labyrinthHot ? 1 : 0, 1];
     default: return [0, 1];
   }
 }

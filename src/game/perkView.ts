@@ -140,6 +140,7 @@ export class PerkView implements PerkLook {
   }
 
   untint(f: FootState): void {
+    footPic(f).stone(false);
     footPic(f).clearTint();
   }
 
@@ -1132,6 +1133,7 @@ export class PerkView implements PerkLook {
       a.fxLayer.add(c);
       this.sc.tweens.add({ targets: c, x: c.x + Math.cos(ang) * 50, y: c.y + Math.sin(ang) * 40 + 40, alpha: 0, duration: 500, ease: 'Quad.Out', onComplete: () => c.destroy() });
     }
+    footPic(f).stone(true, 'gaze');
     const crack = this.sc.add.image(f.cx, this.stoneY(f), 'p9_crack2').setAlpha(0).setScale(0.95);
     a.fxLayer.add(crack);
     this.sc.tweens.add({ targets: crack, alpha: 0.95, duration: 200 });
@@ -1150,7 +1152,7 @@ export class PerkView implements PerkLook {
     // (a smack's flash clears the grey: it goes back on after)
     const f = footPic(fs);
     if (!f.flashing && now - L.tintAt > 0.2) {
-      f.tint(0x86847e);
+      f.tint(0xb4b0a4);
       L.tintAt = now;
     }
   }
@@ -1160,6 +1162,7 @@ export class PerkView implements PerkLook {
     const L = this.cracks.get(f);
     this.cracks.delete(f);
     if (L) this.dropImgs([L.crack]);
+    footPic(f).stone(false, 'gaze');
     if (!f.alive) return;
     if (f.stunT <= 0) footPic(f).clearTint();
     a.sfx('sfx_medusa_crumble', { volume: 0.35, throttle: 300 });
@@ -1256,7 +1259,10 @@ export class PerkView implements PerkLook {
     for (const so of this.sootClouds.values()) this.dropImgs(so.clouds, all);
     this.inkBlobs.clear();
     this.sootClouds.clear();
-    for (const st of this.cracks.values()) this.dropImgs([st.crack], all);
+    for (const [f, st] of this.cracks) {
+      this.dropImgs([st.crack], all);
+      if (!all && f.alive) footPic(f).stone(false, 'gaze');
+    }
     for (const m of this.mazes.values()) this.dropImgs([m], all);
     for (const w of this.whirls.values()) this.dropImgs([w.img], all);
     for (const e of this.emberLooks.values()) this.dropImgs([e.img, e.glow], all);

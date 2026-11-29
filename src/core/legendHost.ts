@@ -1,4 +1,4 @@
-// What the Legendaries' rules in the core (src/core/legends4.ts…legends8.ts; docs/core-split-plan.md, "Stage 4") reach
+// What the Legendaries' rules in the core (src/core/legends4.ts…legends9.ts; docs/core-split-plan.md, "Stage 4") reach
 // the game through: the field (LegendArena) and the kit's help (LegendHost: strengths, who grants a perk, a hit, a
 // kill). Plain state only: feet and pizzas as FootState and PizzaState, the game clock; what's drawn is each act's
 // Look (its view, src/game/legendView*.ts).
@@ -17,6 +17,7 @@ import type { Act5Legends } from './legends5';
 import type { Act6Legends } from './legends6';
 import type { Act7Legends } from './legends7';
 import type { Act8Legends } from './legends8';
+import type { Act9Legends } from './legends9';
 
 /** The field the rules look at. */
 export interface LegendArena {
@@ -56,7 +57,7 @@ export interface LegendHost {
   strike(f: FootState, perk: PizzaPerk, act: ActionData, k?: number): void;
 }
 
-/** The eight acts' Legendaries, as the perk kit (src/core/perkKit.ts) reaches them: each act's rules (with its view,
+/** The nine acts' Legendaries, as the perk kit (src/core/perkKit.ts) reaches them: each act's rules (with its view,
  *  built by src/game/pizzaLegends.ts), and the run and the scene going for all of them. */
 export interface LegendActs {
   readonly act1: Act1Legends;
@@ -67,6 +68,7 @@ export interface LegendActs {
   readonly act6: Act6Legends;
   readonly act7: Act7Legends;
   readonly act8: Act8Legends;
+  readonly act9: Act9Legends;
   runStart(): void;
   /** Every hit's multiplier from the Legendaries now (Roar Roast's +30%). */
   damageMult(): number;

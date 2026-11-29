@@ -2398,6 +2398,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     // Tidal Tiki's feat: the Beach cleared (its boss wave) on Hot or hotter, played from its first wave without losing
     // a pizza
     if (where === 'beach' && isBossWave(n) && legendHeatOk(this.run.heat) && this.stageSeen === Math.floor((n - 1) / WAVES_PER_STAGE) && !this.stageLost) save.pizzaGoals.beachHot = 1;
+    // Ariadne's Thread's feat: the Labyrinth cleared (its boss wave, Medusa) on Hot or hotter, played from its first wave
+    if (where === 'labyrinth' && isBossWave(n) && legendHeatOk(this.run.heat) && this.stageSeen === Math.floor((n - 1) / WAVES_PER_STAGE)) save.pizzaGoals.labyrinthHot = 1;
     for (const p of this.alivePizzas()) save.pizzaWaves[p.type.id] = (save.pizzaWaves[p.type.id] ?? 0) + 1;
     const eqId = this.peelId;
     save.peelBest[eqId] = Math.max(save.peelBest[eqId] ?? 0, n);

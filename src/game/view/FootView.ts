@@ -539,6 +539,29 @@ export class FootView implements FootLook {
     return this.img.isTinted ? this.img.tintTopLeft : null;
   }
 
+  /** Turned to stone (Gorgon's Gaze, Gorgon's Last Look): its colours drained to grey (a colour matrix on WebGL;
+   *  a tint alone can only darken skin to brown), so with a pale stone tint over it it reads as a statue.
+   *  Each stone that holds it (by) keeps it grey until the last one lets go, so Gorgon's Gaze crumbling never
+   *  un-greys a foot Gorgon's Last Look still holds; off with no `by` lets every one go. */
+  private stoneFx: [Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite, Phaser.FX.Controller][] = [];
+  private stoneBy = new Set<string>();
+  stone(on: boolean, by?: string): void {
+    if (on) this.stoneBy.add(by ?? 'stone');
+    else if (by === undefined) this.stoneBy.clear();
+    else this.stoneBy.delete(by);
+    if (on && this.stoneFx.length > 0) return;
+    if (!on && this.stoneBy.size > 0) return;
+    for (const [o, fx] of this.stoneFx) if (o.active) o.preFX?.remove(fx);
+    this.stoneFx = [];
+    if (!on) return;
+    for (const o of [this.img, this.leg, this.cuff, ...this.liveImgs]) {
+      const fx = o?.preFX?.addColorMatrix();
+      if (!o || !fx) continue;
+      fx.grayscale(1);
+      this.stoneFx.push([o, fx as unknown as Phaser.FX.Controller]);
+    }
+  }
+
   tint(color: number | null): void {
     for (const o of [this.img, this.leg, this.cuff, ...this.liveImgs]) {
       if (!o) continue;

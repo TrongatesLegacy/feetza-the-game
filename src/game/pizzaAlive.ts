@@ -215,6 +215,10 @@ const PERK_ELEMENT: Partial<Record<PizzaPerk, { el: Element; quip?: string; col?
   bifrostSplit: { el: 'rainbow', quip: 'BIFRÖST!', col: 0x9ae0ff },
   hammerBolt: { el: 'power', quip: 'HAMMER FEAST!', col: 0x6ac8ff },
   valhallaRegrow: { el: 'gold', quip: 'VALHALLA!', col: 0xffc23a },
+  // the pizza plan's step 5, batch 9: Act 9's Legendaries (their auras: src/game/legendAuras9.ts)
+  lastLook: { el: 'stone', quip: 'LAST LOOK!', col: 0x9dff6a },
+  threadWander: { el: 'gold', quip: 'LOST THE WAY!', col: 0xffcf4a },
+  tripleBark: { el: 'fire', quip: 'TRIPLE CROWN!', col: 0xff6a2a },
 };
 
 /** A perk's element: its own, else by its name, else by its pizza (a hot pie fire, a cold one frost), else power. */

@@ -724,6 +724,15 @@ const S: Record<string, Spec> = {
     dim: 0.1,
     emblem: 'pk_bifrostarch',
   },
+  // Medusa's Head: the light dims a little, her gorgoneion rises from below with its green glare, rings of her look
+  // roll out over every foot and stone chips rain on them
+  'pizza:gorgonlastlook': {
+    steps: [{ k: 'vignette', color: 0x10200a, alpha: 0.2, ms: 900 }, { k: 'show', tex: 'pk_gorgoneion', size: 300, from: 'below', glow: 0x9dff6a, ms: 900 }, { k: 'rings', color: 0x9dff6a, n: 3, gap: 120, t: 200 }, { k: 'rain', tex: ['crumb2', 'pk_gorgoneye'], n: 12, size: 40, t: 260 }],
+    sfx: [['sfx_medusa_gaze', 0, 0.6], ['sfx_medusa_petrify', 220, 0.6], ['sfx_medusa_hiss', 120, 0.45]],
+    weight: 0.9,
+    dim: 0.1,
+    emblem: 'pk_gorgoneion',
+  },
   // Eruption: the pizza erupts like a volcano, lava falling on every foot
   'pizza:volcano': {
     steps: [{ k: 'show', tex: 'pizza', size: 360, from: 'below', glow: RED, wiggle: true }, { k: 'rain', tex: ['p_fireball', 'flame'], n: 14, size: 90, trail: ORANGE, splash: ORANGE, t: 80 }],

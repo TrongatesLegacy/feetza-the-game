@@ -159,6 +159,10 @@ export class Foot extends FootState {
   tint(color: number | null): void {
     this.v.tint(color);
   }
+  /** Its picture drained to stone grey (or back). */
+  stone(on: boolean, by?: string): void {
+    this.v.stone(on, by);
+  }
   flash(color = 0xffffff, ms = 70): void {
     this.v.flash(color, ms);
   }

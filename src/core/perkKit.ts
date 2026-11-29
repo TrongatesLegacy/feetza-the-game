@@ -880,6 +880,11 @@ export class PizzaPerkKit {
       if (!pies.length && !own) return false;
       return this.legends.act8.lost(p, pies.some((q) => q.enhanced) || (own && p.enhanced), fire.perk as PizzaPerk);
     },
+    // ——— Act 9's Legendaries (src/core/legends9.ts) ———
+    [Custom.LastLook]: ({ foot, pizza, perk, k }) => !!foot && !!pizza && this.legends.act9.lastLook(foot, pizza, perk as PizzaPerk, k()),
+    [Custom.LastLookTick]: () => this.legends.act9.lookTick(),
+    [Custom.ThreadWatch]: ({ perk }) => this.legends.act9.threadWatch(perk as PizzaPerk),
+    [Custom.TripleBark]: ({ perk }) => this.legends.act9.bark(perk as PizzaPerk),
     [Custom.HalfStomp]: ({ foot, pizza, ev }, n) => {
       if (!foot || !pizza || !('dmg' in ev)) return false;
       ev.dmg = this.halfStomp(foot, pizza, ev.dmg, num(n, 'uses', pizza.enhanced));
@@ -1164,6 +1169,7 @@ export class PizzaPerkKit {
     [Factor.Stone]: ({ foot }) => (foot && this.stoneOn(foot) ? this.stoned.get(foot)!.mult! : 1),
     [Factor.Bridge]: ({ foot }) => (foot ? this.bridgeMult(foot) : 1),
     [Factor.LegendRoar]: () => this.legends.damageMult(),
+    [Factor.LastLook]: ({ foot }) => (foot ? this.legends.act9.lookMult(foot) : 1),
   };
 
   /** What the kit keeps that a condition can ask about (Cond.Flag). */

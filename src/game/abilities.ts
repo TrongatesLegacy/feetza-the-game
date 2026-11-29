@@ -4289,6 +4289,42 @@ export const ABILITIES: Record<string, Ability> = {
     Look.Heal(Colour.Gold),
   ),
 
+  // the pizza plan's step 5, batch 9: Act 9's Legendaries (src/content/pizzas/legendaries/act9.ts)
+  'pizza:gorgonlastlook': Ability(
+    "Medusa's Head",
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Stun(Unit.Seconds(3), Target.All),
+        Action.Mark(Unit.Mult(2), Unit.Seconds(5), Target.All),
+        Action.Damage(Unit.Mult(2), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Burst(Colour.Gorgon),
+  ),
+  'pizza:ariadnethread': Ability(
+    'Out of the Maze',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Knock(Unit.Amount(900), Target.Front(Unit.Count(1))),
+        Action.Stun(Unit.Seconds(1.5), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'pizza:triplecrown': Ability(
+    'Hound of Hades',
+    [
+      Effect.OnSmack(
+        Unit.Chance(12),
+        Action.Damage(Unit.Mult(3), Target.Smacked(Unit.Px(160))),
+        Action.Stun(Unit.Seconds(1), Target.Smacked(Unit.Px(160))),
+      ),
+    ],
+    Look.Fire(Colour.Ember),
+  ),
+
   // ——— Act 7 · Comics: places, bosses and villain feet ———
   'place:metropizza': Ability(
     'Searchlight',

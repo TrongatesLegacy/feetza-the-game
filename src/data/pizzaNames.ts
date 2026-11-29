@@ -81,6 +81,9 @@ export const PizzaId = {
   BifrostRainbow: 'bifrostrainbow',
   HammerFeast: 'hammerfeast',
   ValhallaFeast: 'valhallafeast',
+  GorgonsLastLook: 'gorgonlastlook',
+  AriadnesThread: 'ariadnethread',
+  TripleCrown: 'triplecrown',
   Pugliese: 'pugliese',
   HamMushroom: 'hammushroom',
   ChickenPesto: 'chickenpesto',
@@ -360,6 +363,9 @@ export const PizzaPerk = {
   BifrostSplit: 'bifrostSplit',
   HammerBolt: 'hammerBolt',
   ValhallaRegrow: 'valhallaRegrow',
+  LastLook: 'lastLook',
+  ThreadWander: 'threadWander',
+  TripleBark: 'tripleBark',
 } as const;
 export type PizzaPerk = (typeof PizzaPerk)[keyof typeof PizzaPerk];
 
