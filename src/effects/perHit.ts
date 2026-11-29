@@ -69,6 +69,9 @@ export interface HitQuery {
   golden: boolean;
   /** The wave it's for. */
   wave: number;
+  /** A kill paid as a boss's Ghost echo, or one of several of a boss while another stands (they pay a tenth):
+   *  Cond.NotEcho reads it. */
+  echo?: boolean;
 }
 
 export type GrowData = { g: 'add' | 'mul' | 'cut'; per: Percent } | { g: 'by'; factor: string };

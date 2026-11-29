@@ -116,6 +116,10 @@ export const MILESTONES: Milestone[] = [
   // Labyrinth's boss wave (Medusa) beaten, the stage played from its first wave (as Tidal Tiki's Beach); the Hot Gates,
   // standing in for it when King Leonidas is the run's peel, count for their own place, not this
   { id: 'labyrinthHot', name: 'Clear the Labyrinth on Hot or hotter', pizza: PizzaId.AriadnesThread },
+  // Act 10 (section 22): the draft's "beat the Sole Proprietor on Hot", on Hot or hotter as every Legendary feat: his
+  // first meeting, wave 95 in his office (the Oven Between Worlds' boss), beaten as his shift runs out (never a Ghost
+  // echo of him)
+  { id: 'solepropHot', name: 'Beat the Sole Proprietor on Hot or hotter', pizza: PizzaId.ProprietorsDeed },
 ];
 
 export const MILESTONE_BY_PIZZA: Record<string, Milestone> = Object.fromEntries(MILESTONES.filter((m) => m.pizza).map((m) => [m.pizza!, m]));

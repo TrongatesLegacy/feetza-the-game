@@ -78,6 +78,7 @@ const STAT_FAMILY: Partial<Record<StatKey, Role>> = {
   extraConsumable: Role.Shop,
   goldenDiscount: Role.Shop,
   freeTopping: Role.Shop,
+  freeItem: Role.Shop,
   eventMult: Role.Events,
   eventAlways: Role.Events,
   eventCount: Role.Events,
@@ -191,6 +192,7 @@ export const RULE_ROLE: Record<RuleId, Role | null> = {
   borrow: Role.Borrowers,
   mystery: Role.Borrowers,
   sink: Role.Borrowers,
+  worlds: Role.Borrowers,
 };
 
 /** Each per-hit number's role. */

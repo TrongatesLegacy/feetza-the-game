@@ -733,6 +733,15 @@ const S: Record<string, Spec> = {
     dim: 0.1,
     emblem: 'pk_gorgoneion',
   },
+  // Between Worlds: the light dims to the void's violet, the oven's mouth rises from below with its vortex turning in
+  // it, rings of the vortex's light roll out over every foot and sparks of other worlds rain on them
+  'pizza:ovenbetweenworlds': {
+    steps: [{ k: 'vignette', color: 0x1a0a2a, alpha: 0.25, ms: 900 }, { k: 'show', tex: 'pk_ovenarch', size: 320, from: 'below', glow: 0x9a6aff, ms: 900 }, { k: 'rings', color: 0xc8a8ff, n: 3, gap: 120, t: 200 }, { k: 'rain', tex: ['pk_portalspark', 'pk_ovenswirl'], n: 12, size: 44, t: 260 }],
+    sfx: [['sfx_thanfoot_portal', 0, 0.6], ['sfx_finale_warp', 200, 0.5], ['sfx_soleunbound_fire', 380, 0.4]],
+    weight: 0.9,
+    dim: 0.1,
+    emblem: 'pk_ovenarch',
+  },
   // Eruption: the pizza erupts like a volcano, lava falling on every foot
   'pizza:volcano': {
     steps: [{ k: 'show', tex: 'pizza', size: 360, from: 'below', glow: RED, wiggle: true }, { k: 'rain', tex: ['p_fireball', 'flame'], n: 14, size: 90, trail: ORANGE, splash: ORANGE, t: 80 }],

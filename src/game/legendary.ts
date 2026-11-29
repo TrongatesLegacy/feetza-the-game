@@ -12,7 +12,7 @@
 //
 // Later batches add their pizzas to src/content/pizzas/ with `act` set, a LEGEND_LOOK entry, an aura and signature
 // (src/game/legendAuras*.ts), their perk declared on the pizza (src/data/pizzaDefs.ts) and run in src/core/legends*.ts (its
-// looks in a view file of its own: src/game/legendView4.ts…legendView9.ts) and their peel's look (LEGEND_PEEL,
+// looks in a view file of its own: src/game/legendView4.ts…legendView10.ts) and their peel's look (LEGEND_PEEL,
 // src/content/art/legend-peels-p*.ts): the gates, the counter's and the reveal's moments and the card borders come
 // for free.
 
@@ -128,6 +128,10 @@ export const LEGEND_LOOK: Record<string, LegendLook> = {
   gorgonlastlook: { col: 0x9dff6a, col2: 0xd8d2c0, css: '#a8ff7a', css2: '#e6e0d0', confetti: ['#9dff6a', '#d8d2c0', '#3a6a2a', '#c8a050', '#f4f0e6'], line: 'Medusa’s head, the Labyrinth, Act 9' },
   ariadnethread: { col: 0xffcf4a, col2: 0xffeeb0, css: '#ffd35a', css2: '#fff0c0', confetti: ['#ffcf4a', '#fff0c0', '#a8322a', '#2a4a8a', '#f2e2c0'], line: 'Ariadne’s thread, out of the Labyrinth, Act 9' },
   triplecrown: { col: 0xff6a2a, col2: 0xffc070, css: '#ff7a3a', css2: '#ffc890', confetti: ['#ff6a2a', '#5ad0ff', '#8aff5a', '#2a1a2a', '#ffc070'], line: 'Cerberus, at the gate of Tartarus, Act 9' },
+  // Act 10 (batch 10): the Sole Proprietor's deed in his office, the Oven between the worlds, the First Pizzeria's dawn
+  proprietorsdeed: { col: 0xffd23f, col2: 0x8a6ad8, css: '#ffd84a', css2: '#c8b8ff', confetti: ['#ffd23f', '#fff3b0', '#2a1f4a', '#8a6ad8', '#b0202a'], line: 'The Sole Proprietor’s deed, the Oven Between Worlds, Act 10' },
+  ovenbetweenworlds: { col: 0x9a6aff, col2: 0xff9a3a, css: '#b08aff', css2: '#ffb070', confetti: ['#8a5aff', '#ff4ad8', '#4ae8ff', '#ff9a3a', '#f4eaff'], line: 'The great oven, between every world, Act 10' },
+  veryfirstslice: { col: 0xffb04a, col2: 0xfff0c8, css: '#ffc060', css2: '#fff2d0', confetti: ['#ffd27a', '#ff8a3a', '#ff5a4a', '#fff4d8', '#2e8a2e'], line: 'The first pizza of all, the First Pizzeria, Act 10' },
   midnightslice: { col: 0xa88aff, col2: 0xfff2b8, css: '#b8a0ff', css2: '#fff2c0', confetti: ['#a88aff', '#fff2b8', '#1a1838', '#c8d8ff', '#ffffff'], line: 'Midnight over Goth-Ham, Act 7' },
 };
 

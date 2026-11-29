@@ -98,6 +98,8 @@ export const Rule = {
   Mystery: 'mystery',
   /** Picks a bonus each wave (Kitchen Sink). */
   Sink: 'sink',
+  /** Borrows another Legendary's power, a new one each wave (Oven Between Worlds). */
+  Worlds: 'worlds',
 } as const;
 export type RuleId = (typeof Rule)[keyof typeof Rule];
 
@@ -155,6 +157,7 @@ export const RULE_DEFS: Record<RuleId, { by: RuleById; words: string; card?: ((a
   borrow: { by: RuleBy.Own, words: "borrows another pizza's perk" },
   mystery: { by: RuleBy.Own, words: 'a hidden big perk' },
   sink: { by: RuleBy.Own, words: 'picks a bonus each wave' },
+  worlds: { by: RuleBy.Own, words: "borrows another Legendary's power" },
 };
 
 export interface RuleData {

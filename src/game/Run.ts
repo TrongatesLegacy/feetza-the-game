@@ -564,8 +564,9 @@ export class Run {
     }
     this.perkCounts = counts;
     this.enhancedPerks = new Set(enhanced);
-    // (the pizzas declaring Napoletana's boost, Rule.Boost)
-    this.boosters = Object.assign({}, ...perksWith(Rule.Boost).map((k) => who[k] ?? {}));
+    // (the pizzas declaring Napoletana's boost, Rule.Boost: Napoletana's, The Very First Slice's; each with its own size)
+    this.boostedBy = perksWith(Rule.Boost).map((k) => [perkValue(k, Rule.Boost) ?? 0, who[k] ?? {}] as const);
+    this.boosters = Object.assign({}, ...this.boostedBy.map(([, w]) => w));
     const boost = boostOf(counts);
     const c = (p: PizzaPerk) => (counts[p] ?? 0) * boost;
     // Pepperoni's and the luck pizzas' tips: one sum, shared by their pizzas by what each adds
@@ -588,8 +589,10 @@ export class Run {
     return L;
   }
 
-  /** The Napoletanas on the table now (their ledger sources and weights): set by buildLedger. */
+  /** The Napoletanas (and Very First Slices) on the table now (their ledger sources and weights): set by buildLedger. */
   boosters: SourceShare = {};
+  /** The same, by the boost each declares (Napoletana's 5%, The Very First Slice's 25%). */
+  boostedBy: (readonly [number, SourceShare])[] = [];
 
   /** A perk's sources with Napoletana's share added: its boost is part of every other perk's strength, so it gets the
    *  part of each it adds (×1.05: 1/21 of the perk). src is weighted by strength before the boost. */
@@ -598,8 +601,7 @@ export class Run {
     if (!n) return src;
     const W = shareEntries(src).reduce((a, [, b]) => a + b, 0);
     const out = { ...src };
-    const pct = perkValue(perksWith(Rule.Boost)[0], Rule.Boost) ?? 0;
-    for (const [id, w] of shareEntries(this.boosters)) out[id] = (out[id] ?? 0) + W * pct * w;
+    for (const [pct, who] of this.boostedBy) for (const [id, w] of shareEntries(who)) out[id] = (out[id] ?? 0) + W * pct * w;
     return out;
   }
 
@@ -883,6 +885,7 @@ export function milestoneProgress(id: string): [number, number] {
     case 'redSoleHot': return [g.redSoleHot ? 1 : 0, 1];
     case 'act8Crits': return [Math.min(500, g.act8Crits ?? 0), 500];
     case 'labyrinthHot': return [g.labyrinthHot ? 1 : 0, 1];
+    case 'solepropHot': return [g.solepropHot ? 1 : 0, 1];
     default: return [0, 1];
   }
 }

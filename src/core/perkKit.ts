@@ -885,6 +885,29 @@ export class PizzaPerkKit {
     [Custom.LastLookTick]: () => this.legends.act9.lookTick(),
     [Custom.ThreadWatch]: ({ perk }) => this.legends.act9.threadWatch(perk as PizzaPerk),
     [Custom.TripleBark]: ({ perk }) => this.legends.act9.bark(perk as PizzaPerk),
+    // ——— Act 10's Legendaries (src/core/legends10.ts) ———
+    [Custom.DeedStamp]: ({ perk }) => this.legends.act10.deedStamp(perk as PizzaPerk),
+    // Oven Between Worlds borrows another Legendary's power each wave (its first as it's placed, so the shop shows it)
+    [Custom.OvenShift]: ({ pizza: p, ev }) => {
+      if (!p || !this.legends.act10.shift(p, 'wave' in ev ? ev.wave : this.wave(), false)) return false;
+      this.view.redraw(p);
+      this.changed = true;
+    },
+    [Custom.OvenFirst]: ({ ev }) => {
+      const p = pizzaOf(ev);
+      if (!p || p.flags.worlds !== undefined) return false;
+      this.legends.act10.shift(p, this.wave() + 1, true);
+    },
+    [Custom.FirstLight]: ({ perk }) => this.legends.act10.firstLight(perk as PizzaPerk),
+    [Custom.FirstSliceClear]: ({ ev }) => {
+      const p = pizzaOf(ev);
+      if (p) this.legends.act10.arm(p, false);
+    },
+    [Custom.FirstSliceArm]: ({ ev }) => {
+      const p = pizzaOf(ev);
+      if (p) this.legends.act10.arm(p, true);
+    },
+    [Custom.FirstSliceMark]: () => this.legends.act10.markSpent(),
     [Custom.HalfStomp]: ({ foot, pizza, ev }, n) => {
       if (!foot || !pizza || !('dmg' in ev)) return false;
       ev.dmg = this.halfStomp(foot, pizza, ev.dmg, num(n, 'uses', pizza.enhanced));
@@ -1152,8 +1175,9 @@ export class PizzaPerkKit {
     return this.hit(HitStat.WaveDamage, null, false, false, n);
   }
 
-  tipMult(f: FootState, golden: boolean): number {
-    return this.hit(HitStat.Tips, f, false, golden);
+  /** What a kill pays in tips (× every per-hit tip number); `echo`: a boss's Ghost echo or a twin (Cond.NotEcho). */
+  tipMult(f: FootState, golden: boolean, echo = false): number {
+    return this.bus.hit(HitStat.Tips, { foot: f, smack: false, golden, wave: this.wave(), echo });
   }
 
   scoreMult(f: FootState): number {

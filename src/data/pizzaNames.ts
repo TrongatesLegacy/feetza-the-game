@@ -84,6 +84,9 @@ export const PizzaId = {
   GorgonsLastLook: 'gorgonlastlook',
   AriadnesThread: 'ariadnethread',
   TripleCrown: 'triplecrown',
+  ProprietorsDeed: 'proprietorsdeed',
+  OvenBetweenWorlds: 'ovenbetweenworlds',
+  VeryFirstSlice: 'veryfirstslice',
   Pugliese: 'pugliese',
   HamMushroom: 'hammushroom',
   ChickenPesto: 'chickenpesto',
@@ -366,6 +369,9 @@ export const PizzaPerk = {
   LastLook: 'lastLook',
   ThreadWander: 'threadWander',
   TripleBark: 'tripleBark',
+  DeedTips: 'deedTips',
+  OvenWorlds: 'ovenWorlds',
+  FirstSlice: 'firstSlice',
 } as const;
 export type PizzaPerk = (typeof PizzaPerk)[keyof typeof PizzaPerk];
 

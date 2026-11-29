@@ -61,6 +61,8 @@ export interface RunSnapshot {
   legendBaked?: string[];
   /** Valhalla Feast: its once-a-run feast is spent. */
   legendFeast?: boolean;
+  /** The Very First Slice: its once-a-run last stand is spent. */
+  legendSlice?: boolean;
   /** Valhalla Feast: losses still waiting out their 1.2 s as the run was saved (their pies' places). */
   legendFeastWaiting?: { i: number; enhanced: boolean; perk: string }[];
   /** Tidal Tiki's feat (a stage cleared on Hot without losing a pizza): the stage seen from its first wave, and

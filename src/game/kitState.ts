@@ -13,6 +13,10 @@ export interface KitShop {
   restocked: boolean;
   /** Exclusive Menu: the guaranteed Epic-or-better card(s) this shop dealt (a reroll gives them up). */
   exclusive: string[];
+  /** The Proprietor's Deed (Stat.FreeItem): the card it makes free in this shop, and whether it's been taken (once a
+   *  shop: a reroll before then picks one of the new cards). */
+  deed?: string | null;
+  deedTaken?: boolean;
 }
 
 export interface KitState {

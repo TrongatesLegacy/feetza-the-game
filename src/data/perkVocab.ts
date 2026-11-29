@@ -1,6 +1,6 @@
 // The names the pizzas' declarations share (docs/effects-plan.md, "Pizzas declared like toppings"): the kit's one-offs
 // (Custom), its looks (Look), per-hit factors (Factor) and flags (Flag), the conditions several pizzas use, and the
-// Legendaries' numbers (ACT4…ACT9), declared once for their pizzas, the kits and their STATS tiles. A leaf beside
+// Legendaries' numbers (ACT4…ACT10), declared once for their pizzas, the kits and their STATS tiles. A leaf beside
 // the effect vocabulary (it imports only src/effects), so the pizza files can import it.
 
 import { Cond, Enh, LookStyle, Unit } from '../effects';
@@ -146,6 +146,14 @@ export const Custom = {
   LastLookTick: 'lastLookTick',
   ThreadWatch: 'threadWatch',
   TripleBark: 'tripleBark',
+  // ——— the pizza plan's step 5, batch 10: Act 10's Legendaries (src/core/legends10.ts) ———
+  DeedStamp: 'deedStamp',
+  OvenShift: 'ovenShift',
+  OvenFirst: 'ovenFirst',
+  FirstLight: 'firstLight',
+  FirstSliceClear: 'firstSliceClear',
+  FirstSliceArm: 'firstSliceArm',
+  FirstSliceMark: 'firstSliceMark',
 } as const;
 export type CustomId = (typeof Custom)[keyof typeof Custom];
 
@@ -384,3 +392,28 @@ export const ACT9 = {
 /** A foot Triple Crown's heads can bark at: on the table and hittable, not a friendly zombie, a puppet, a free foot,
  *  one being carried off or one wandering off on Ariadne's thread. */
 export const Barkable = Cond.All(Cond.Alive, Cond.Hittable, Movable, Cond.Not(Cond.InPortal), Cond.Not(Cond.InTalons), Cond.Down(Unit.Px(60)));
+
+/** Act 10's Legendaries' numbers (docs/pizza-plan.md, section 22), declared once: their triggers, the kit
+ *  (src/core/legends10.ts), the shop and their STATS tiles read them. */
+export const ACT10 = {
+  /** The Proprietor's Deed: every kill pays +50% tips (× the pie's strength: enhanced +75%; never a boss's Ghost echo
+   *  or one of several of a boss while another stands, who pay a tenth), and every shop has one topping card free
+   *  (Stat.FreeItem: one a shop whatever the copies; the shop picks it, src/core/legends10.ts deedPick). */
+  deedTips: Unit.Percent(50),
+  /** (what an enhanced one's card reads: its tips × 1.5) */
+  deedTipsEnhanced: Unit.Percent(75),
+  /** Oven Between Worlds: as each wave opens its oven borrows the power of a random other Legendary (a gameplay draw,
+   *  Math.random, never the same one twice running): it grants that Legendary's perk for the wave, at its own strength
+   *  (enhanced: the borrowed power enhanced). (the portal opens a moment after the wave's banner) */
+  ovenOpen: Unit.Seconds(0.9),
+  /** The Very First Slice: every other pizza's perk is 25% stronger (Rule.Boost, as Napoletana's: × its own strength,
+   *  enhanced 38%; the numbers that grow with a perk's strength grow, its counts and once-a-run moments don't)… */
+  firstBoost: Unit.Percent(25),
+  /** (what an enhanced one's card reads: 25% × 1.5, rounded) */
+  firstBoostEnhanced: Unit.Percent(38),
+  /** …and once a run, when the table's last pizza is lost and nothing else brings one back (Untouchable, the Pizza
+   *  Angel, Carbonara, Second Oven: all before it), every pizza on the table comes back on its very first slice
+   *  (enhanced 2), fully fresh, and every foot on the table is thrown back to the top. */
+  firstSlices: Enh(Unit.Count(1), Unit.Count(2)),
+  firstKnock: Unit.Amount(1400),
+} as const;

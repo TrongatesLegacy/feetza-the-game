@@ -22,13 +22,13 @@ import { cardLine, cardText } from './cardText';
 import { Better, Stack, STAT_DEFS, STAT_KEYS } from '../effects/stats';
 import { CAP_SOURCE, type Breakdown } from '../effects/ledger';
 import { Source, type SourceKey } from '../effects/source';
-import { PIZZA_BY_ID } from '../content/pizzaData';
+import { PIZZA_BY_ID, PIZZA_BY_PERK } from '../content/pizzaData';
 import type { PizzaPerk } from '../data/pizzaNames';
 import { passiveBoost } from './slamMode';
 import { DOUBLE_CAP, TIP_MULT_CAP } from './Run';
 import { total, type DmgTally, type TallySpan } from './dmgTally';
 import { tunaTips } from '../data/perkWave';
-import { ACT4, ACT5, ACT6, ACT7, ACT8, ACT9, Custom } from './perkEffects';
+import { ACT4, ACT5, ACT6, ACT7, ACT8, ACT9, ACT10, Custom } from './perkEffects';
 import { oneOff } from '../core/perkKit';
 import { nightStageAt } from '../core/legends7';
 import { nightStageList } from '../data/nightStages';
@@ -191,6 +191,8 @@ export interface BuildInput {
   forgeWaves: number;
   /** Valhalla Feast: its once-a-run feast is spent. */
   feastUsed?: boolean;
+  /** The Very First Slice: its once-a-run last stand is spent. */
+  sliceUsed?: boolean;
   /** Skald's Saga: bosses beaten this run (not mini-bosses). */
   skaldBosses: number;
   hero: { smack: number; all: number; reach: number; crit: boolean; meter: number };
@@ -692,6 +694,11 @@ export function buildView(inp: BuildInput): BuildView {
   }
   const bark = inp.c('tripleBark');
   if (bark > 0) dmgTiles.push({ label: 'Triple Crown bark', num: r1(ACT9.bark), fmt: 'x', icon: '🐕', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'tripleBark').map(pzSrc), note: `every ${r1(ACT9.barkEvery / bark)}s to ${ACT9.barkHeads} random feet (${Math.round(ACT9.bark * (inp.heat.legend ?? 1) * 100) / 100} smacks each on ${inp.heat.name}); ordinary feet stunned ${ACT9.barkStun}s` });
+  // Act 10: Oven Between Worlds: the Legendary whose power it holds this wave (that power's own tile shows its numbers)
+  for (const p of inp.pizzas.filter((q) => q.id === 'ovenbetweenworlds' && !q.dead)) {
+    const from = p.perk && p.perk !== 'ovenWorlds' ? PIZZA_BY_PERK[p.perk] : null;
+    dmgTiles.push({ label: 'Between worlds', num: 0, fmt: 'text', text: from ? 'BORROWING' : 'NOTHING YET', icon: '🌀', tone: from ? 'up' : 'flat', from: [pzSrc(p)], note: from ? `${inp.inWave ? 'this wave' : 'until the next wave opens'}: ${from.name}'s power${p.enhanced ? ', enhanced' : ''} (${p.line})` : 'it borrows a Legendary’s power as each wave opens' });
+  }
   // the Epic Pizzeria pizzas: Colossus Forge, Three-Headed Hound, Gorgon's Gaze, Ember Shade
   const forge = oneOff('forgeWaves', Custom.ForgeStrike).n;
   const [forgeMax, forgePct] = [pickEnh(forge.max, false), pickEnh(forge.pct, false)];
@@ -807,7 +814,12 @@ export function buildView(inp: BuildInput): BuildView {
   if (tunas.length) {
     const boost = inp.boost;
     eco.push({ label: 'Tuna Time', num: Math.round(tunas.reduce((t, p) => t + tunaTips(inp.wave, p.enhanced), 0) * boost), fmt: 'int', post: ' tips', icon: '🐟', tone: 'up', from: tunas.map(pzSrc), note: `at the end of wave ${inp.wave}` });
-  }
+  }  // Act 10: The Proprietor's Deed's tips (+50% on every kill, × the table's strength; never a boss's Ghost echo or a
+  // twin) and its free card a shop (Stat.FreeItem), from its declarations (ACT10)
+  const deed = inp.c('deedTips');
+  if (deed > 0) eco.push({ label: 'Proprietor’s tips', num: Math.round((1 + ACT10.deedTips * deed) * 100) / 100, fmt: 'x', icon: '📜', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'deedTips').map(pzSrc), note: 'every kill pays this much more (a boss’s Ghost echo or twin: only its tenth)' });
+  if (st.freeItem) eco.push({ label: 'Free card', num: 0, fmt: 'text', text: 'EVERY SHOP', icon: '🎁', tone: 'up', from: from('freeItem'), note: 'one topping card on the house in every shop (never the Exclusive Menu’s): bought, it’s gone for the shop' });
+
   // Golden Fleece: bosses and mini-bosses pay more
   const fleece = inp.c('goldenFleece');
   if (fleece > 0) eco.push({ label: 'Boss tips', num: pct(0.5 * fleece), fmt: 'pct', pre: '+', icon: '🐏', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'goldenFleece').map(pzSrc), note: 'from bosses and mini-bosses' });
@@ -923,6 +935,10 @@ export function buildView(inp: BuildInput): BuildView {
   }
   const feasts = live('valhallaRegrow');
   if (feasts.length) sus.push({ label: inp.feastUsed ? 'Valhalla feast (spent)' : 'Valhalla feast', num: inp.feastUsed ? 0 : 1, fmt: 'int', post: ' a run', icon: '🍖', tone: inp.feastUsed ? 'flat' : 'up', from: feasts.map(pzSrc), note: inp.feastUsed ? 'its feast has been held this run' : `when a pizza is lost for good, every other pizza regrows to full and is freshened${feasts.some((p) => p.enhanced) ? ', with a stomp shield each' : ''}` });
+  // Act 10: The Very First Slice's last stand (once a run) and the boost to every other perk (with Napoletana's)
+  const slices = inp.pizzas.filter((p) => p.id === 'veryfirstslice');
+  if (slices.length) sus.push({ label: inp.sliceUsed ? 'Last stand (spent)' : 'Last stand', num: inp.sliceUsed ? 0 : 1, fmt: 'int', post: ' a run', icon: '🌅', tone: inp.sliceUsed ? 'flat' : 'up', from: slices.map(pzSrc), note: inp.sliceUsed ? 'the table has survived its loss this run' : `the table's last loss: every pizza comes back on ${slices.some((p) => p.enhanced) ? ACT10.firstSlices.enhanced : ACT10.firstSlices.plain} slice${slices.some((p) => p.enhanced) ? 's' : ''}, fresh, and every foot is thrown back up (if it fell with its perk on)` });
+  if (inp.boost > 1.001) sus.push({ label: 'Every other perk', num: Math.round(inp.boost * 100) / 100, fmt: 'x', icon: '✨', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'firstSlice' || p.perk === 'perkBoost').map(pzSrc), note: 'every perk that grows with its strength (its amounts, chances and timers), not its counts or once-a-run moments' });
   // Act 5: Brain Freeze's freezes (one a wave for each pizza granting it)
   const freeze = inp.pizzas.filter((p) => p.perk === 'brainFreeze' && !p.dead && !p.stale && !p.frozen && !p.possessed);
   if (freeze.length) {

@@ -797,6 +797,8 @@ export class GameScene extends Phaser.Scene implements Arena {
       this.perkKit.forgeWaves = snap.forgeWaves ?? this.run.wave;
       this.perkKit.legends.act1.baked = new Set(snap.legendBaked ?? []);
       this.perkKit.legends.act8.feastUsed = !!snap.legendFeast;
+      this.perkKit.legends.act10.sliceUsed = !!snap.legendSlice;
+      this.perkKit.legends.act10.markSpent();
       this.perkKit.legends.act8.restoreFeasts(this.pizzas, (snap.legendFeastWaiting ?? []) as Parameters<typeof this.perkKit.legends.act8.restoreFeasts>[1]);
       this.stageSeen = snap.stageSeen ?? -1;
       this.stageLost = !!snap.stageLost;
@@ -1081,6 +1083,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       forgeWaves: this.perkKit.forgeWaves,
       legendBaked: [...this.perkKit.legends.act1.baked],
       legendFeast: this.perkKit.legends.act8.feastUsed,
+      legendSlice: this.perkKit.legends.act10.sliceUsed,
       legendFeastWaiting: this.perkKit.legends.act8.feastsWaiting(this.pizzas),
       stageSeen: this.stageSeen,
       stageLost: this.stageLost,
@@ -2768,6 +2771,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       }
       else if (this.run.stats.freeTopping && this.run.wave % every === every - 1 && cards.length) free = Phaser.Utils.Array.GetRandom(cards).id;
     }
+    if (!keepCards) this.pickDeed(cards, free, new Set());
     if (!keepCards) this.pickClearance(cards, free, new Set());
     const restored = this.restoredShop?.counter.length ? this.restoredShop.counter.map((o) => ({ ...o, kind: o.kind ?? (o.trial ? 'special' : 'pizza') }) as CounterOffer) : null;
     const counter = this.shop?.counter && this.shop.state.wave === this.run.wave ? this.shop.counter : restored ?? this.rollCounterOffers();
@@ -2818,14 +2822,26 @@ export class GameScene extends Phaser.Scene implements Arena {
   private pickClearance(cards: Upgrade[], free: string | null, sold: Set<string>): void {
     const k = this.run.kit.shop;
     if (!this.run.deal(DealRule.Clearance) || (k.clearance && k.clearance !== free && cards.some((u) => u.id === k.clearance))) return;
-    const pool = cards.filter((u) => u.id !== free && !sold.has(u.id));
+    const pool = cards.filter((u) => u.id !== free && u.id !== k.deed && !sold.has(u.id));
     k.clearance = pool.length ? Phaser.Utils.Array.GetRandom(pool).id : null;
+  }
+
+  /** The Proprietor's Deed (Stat.FreeItem): one card free in every shop, until it's taken (src/core/legends10.ts). */
+  private pickDeed(cards: Upgrade[], free: string | null, sold: Set<string>): void {
+    const k = this.run.kit.shop;
+    if (!this.run.stats.freeItem || k.deedTaken) {
+      if (!k.deedTaken) k.deed = null;
+      return;
+    }
+    if (k.deed && cards.some((u) => u.id === k.deed) && !sold.has(k.deed)) return;
+    k.deed = this.perkKit.legends.act10.deedPick(cards, { free, exclusive: k.exclusive, sold, clearance: k.clearance });
   }
 
   /** A card's price now, with the shop toppings (and free if it's on the house). */
   private cardPrice(u: Upgrade): { price: number; full: number; free: boolean } {
     const sh = this.shop;
-    const free = !!sh && (sh.free === u.id || freeLunchReady(this.run));
+    const deed = this.run.kit.shop;
+    const free = !!sh && (sh.free === u.id || (deed.deed === u.id && !deed.deedTaken && this.run.stats.freeItem) || freeLunchReady(this.run));
     const p = toppingPrice(this.run, u);
     // Act 10: the Sole Proprietor bought this shop out
     return { ...p, price: free ? 0 : this.boughtOut(p.price), free };
@@ -3027,6 +3043,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       ghosts: this.perkKit.ghostCount(),
       forgeWaves: this.perkKit.forgeWaves,
       feastUsed: this.perkKit.legends.act8.feastUsed,
+      sliceUsed: this.perkKit.legends.act10.sliceUsed,
       skaldBosses: this.perkKit.skaldBosses(),
       hero: { smack: hero.smack, all: hero.all, reach: this.heroes.reachMult(), crit: this.heroes.critAlways(), meter: this.heroes.meterMult() },
       waveMult: this.perkKit.waveDmgMult(wave),
@@ -3076,6 +3093,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.run.coins -= price;
     const k = this.run.kit;
     if (sh.free === id) sh.free = null;
+    // The Proprietor's Deed: its card this shop is taken
+    else if (k.shop.deed === id && !k.shop.deedTaken && this.run.stats.freeItem) k.shop.deedTaken = true;
     // Free Lunch: this one's on the house (until the next ten waves)
     else if (cp.free && freeLunchReady(this.run)) k.freeLunchAt = dealBlock(this.run.wave);
     sh.sold.add(id);
@@ -3300,6 +3319,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     sh.cards = [...placed, ...queue];
     this.tracker.emit('reroll', { rarities: fresh.map((u) => u.rarity) });
     if (sh.free && !sh.cards.some((u) => u.id === sh.free)) sh.free = null;
+    this.pickDeed(sh.cards, sh.free, sh.sold);
     this.pickClearance(sh.cards, sh.free, sh.sold);
     this.refreshShop();
   }
@@ -4297,7 +4317,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     let coins = Math.max(1, Math.round(f.type.coins * st.coinMult * (f.elite ? 2 : 1) * (midas ? 5 : 1) * this.run.heatDef.tips * echoCut * taper));
     if (f.type.id === 'mimic') coins *= 2;
     if (f.shiny) coins *= 3;
-    coins = Math.max(1, Math.round(coins * this.perkKit.tipMult(f, midas)));
+    coins = Math.max(1, Math.round(coins * this.perkKit.tipMult(f, midas, echoCut < 1)));
     // New York Slice: +1 tip per quick kill
     if (st.quickTips && this.clock.now - this.lastKillAt < 1) coins += st.quickTips;
     this.lastKillAt = this.clock.now;
@@ -4397,6 +4417,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (f.type.id === 'milkshake' && !f.brain.echo && legendHeatOk(this.run.heat)) save.pizzaGoals.milkshakeHot = 1;
     // Star-Spangled Crust's feat: the Red Sole beaten on Hot or hotter (Captain Pizzeria's nemesis; never a Ghost echo)
     if (f.type.id === 'redsole' && !f.brain.echo && legendHeatOk(this.run.heat)) save.pizzaGoals.redSoleHot = 1;
+    // The Proprietor's Deed's feat: the Sole Proprietor beaten on Hot or hotter (wave 95: his shift seen out; never an echo)
+    if (f.type.id === 'soleprop' && !f.brain.echo && legendHeatOk(this.run.heat)) save.pizzaGoals.solepropHot = 1;
     const firstKill = !save.bossesBeaten.includes(f.type.id);
     if (firstKill) {
       save.bossesBeaten.push(f.type.id);
@@ -4769,7 +4791,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     }
     if (!this.alivePizzas().length && !rises) {
       this.clock.after(1300, () => {
-        if (!this.alivePizzas().length) this.gameOver();
+        // The Very First Slice: once a run the table survives the loss that would end it (after everything else)
+        if (!this.alivePizzas().length && !this.perkKit.legends.act10.lastStand()) this.gameOver();
       });
     }
   }

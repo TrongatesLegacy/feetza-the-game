@@ -350,6 +350,23 @@ export const TRIGGER_ORDER: readonly (readonly [PizzaPerk, TriggerKindId])[] = [
   // Triple Crown: every 9 s three heads bark at three feet
   [PizzaPerk.TripleBark, TriggerKind.Every],
 
+  // ——— Act 10's Legendaries L28–L30 (step 5, batch 10; src/core/legends10.ts runs each one-off, its looks in
+  // src/game/legendView10.ts) ———
+  // The Proprietor's Deed: what a kill pays (after every other tip number); its deed stamped as a wave clears
+  [PizzaPerk.DeedTips, TriggerKind.PerHit],
+  [PizzaPerk.DeedTips, TriggerKind.WaveClear],
+  // Oven Between Worlds: a new Legendary's power as the wave opens (with Arcobaleno's colour: before every wave-start
+  // trigger, so the power it borrows sets up its wave), its first as it's placed
+  [PizzaPerk.OvenWorlds, TriggerKind.WaveOpen],
+  [PizzaPerk.OvenWorlds, TriggerKind.OnPlaced],
+  // The Very First Slice: its dawn light as the wave starts; destroyed, its last stand cleared then armed (with its
+  // perk on as it went)
+  [PizzaPerk.FirstSlice, TriggerKind.WaveStart],
+  [PizzaPerk.FirstSlice, TriggerKind.OnDestroyed],
+  [PizzaPerk.FirstSlice, TriggerKind.OnDestroyed],
+  // (placed after its last stand was spent: its aura shows it)
+  [PizzaPerk.FirstSlice, TriggerKind.OnPlaced],
+
   // ——— the rules the scene's own code reads (step 4: Effect.Rule, src/game/perkRules.ts), by the rule, never the
   // perk: a stomp's walls, slices and freshness, the feet over a pizza, the table's ———
   // a stomp's walls: Quattro Formaggi's shields, Bufala's light up when they block; Grandma Square's guard; Sicilian

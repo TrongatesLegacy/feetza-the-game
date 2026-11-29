@@ -219,6 +219,10 @@ const PERK_ELEMENT: Partial<Record<PizzaPerk, { el: Element; quip?: string; col?
   lastLook: { el: 'stone', quip: 'LAST LOOK!', col: 0x9dff6a },
   threadWander: { el: 'gold', quip: 'LOST THE WAY!', col: 0xffcf4a },
   tripleBark: { el: 'fire', quip: 'TRIPLE CROWN!', col: 0xff6a2a },
+  // the pizza plan's step 5, batch 10: Act 10's Legendaries (their auras: src/game/legendAuras10.ts)
+  deedTips: { el: 'gold', quip: 'ON THE HOUSE!', col: 0xffd23f },
+  ovenWorlds: { el: 'power', quip: 'BETWEEN WORLDS!', col: 0x9a6aff },
+  firstSlice: { el: 'fire', quip: 'FIRST LIGHT!', col: 0xffb04a },
 };
 
 /** A perk's element: its own, else by its name, else by its pizza (a hot pie fire, a cold one frost), else power. */

@@ -61,6 +61,7 @@ export const PIZZA_ORDER: readonly PizzaId[] = [
   PizzaId.DoomGauntlet, PizzaId.StarSpangledCrust, PizzaId.MidnightSlice,
   PizzaId.BifrostRainbow, PizzaId.HammerFeast, PizzaId.ValhallaFeast,
   PizzaId.GorgonsLastLook, PizzaId.AriadnesThread, PizzaId.TripleCrown,
+  PizzaId.ProprietorsDeed, PizzaId.OvenBetweenWorlds, PizzaId.VeryFirstSlice,
 ];
 
 /** Every pizza, in PIZZA_ORDER. */

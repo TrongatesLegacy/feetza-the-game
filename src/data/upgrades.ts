@@ -67,6 +67,8 @@ export interface Stats {
   miniWeak: number;
   stunVuln: number;
   freeTopping: boolean;
+  /** One topping card free in every shop (The Proprietor's Deed). */
+  freeItem: boolean;
   /** Feet health multiplier (trade-off toppings). */
   footHp: number;
   /** Chance a stomp takes an extra slice (trade-off toppings). */

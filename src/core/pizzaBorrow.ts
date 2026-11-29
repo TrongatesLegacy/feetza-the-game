@@ -12,8 +12,9 @@ import type { PizzaState } from './pizza';
 const BORROW_SKIP = new Set<PizzaPerk>([
   'rainbow', 'mystery', 'rotate', 'slices', 'bossRegrow', 'neverStale', 'staleHeal', 'riseOnce', 'refund',
   'bigStart', 'erupt', 'surviveOnce', 'firstBack', 'crustWaves', 'crustBonus', 'crustRun', 'echo',
-  // the Legendaries' once-a-run perks (The First Bake's slice over the top, Valhalla Feast's feast)
-  'firstBake', 'valhallaRegrow',
+  // the Legendaries' once-a-run perks (The First Bake's slice over the top, Valhalla Feast's feast, The Very First
+  // Slice's last stand), and Oven Between Worlds, a borrower (what it has borrowed is copied as itself)
+  'firstBake', 'valhallaRegrow', 'firstSlice', 'ovenWorlds',
 ]);
 /** Perks Arcobaleno never borrows besides those: the Legendaries' (they're kept scarce by their price and gates). */
 const LEGEND_PERKS = new Set<PizzaPerk>(PIZZAS.filter((p) => p.rarity === Rarity.Legendary).map((p) => p.perk));
@@ -42,17 +43,23 @@ export function echoPerk(p: PizzaState): PizzaPerk | null {
 }
 /** Arcobaleno's pool: every other pizza's perk. */
 export const BORROW_POOL: PizzaPerk[] = [...new Set(PIZZAS.map((p) => p.perk))].filter((k) => !BORROW_SKIP.has(k) && !LEGEND_PERKS.has(k));
+/** Oven Between Worlds' pool: every other Legendary's power, but the once-a-run ones and the borrowers' (BORROW_SKIP:
+ *  The First Bake, Valhalla Feast, The Very First Slice, itself). Which of these it can draw for a wave is the rules'
+ *  (src/core/legends10.ts: none that would do nothing that wave). In the pizzas' order. */
+export const WORLDS_POOL: PizzaPerk[] = [...LEGEND_PERKS].filter((k) => !BORROW_SKIP.has(k));
 /** Mystery Meat's big perks: strong on any table. */
 export const MYSTERY_POOL: PizzaPerk[] = ['damage', 'coins', 'crit', 'critDmg', 'double', 'execute', 'burnHits', 'explode', 'splash', 'radius', 'regenAll', 'meteor', 'timeStop', 'fireLane', 'orbitRing', 'ghostPass'];
 
 
-/** The perk a borrowing pizza (Arcobaleno, Mystery Meat) has right now, or null. */
+/** The perk a borrowing pizza (Arcobaleno, Mystery Meat, Oven Between Worlds) has right now, or null. */
 export function borrowedPerk(p: PizzaState): PizzaPerk | null {
   // Echo Slice: the perk of the pizza beside it (PizzaPerkKit.syncEchoes keeps it up to date)
   const own = p.type.perk;
   if (declares(own, Rule.Echo)) return echoPerk(p);
   if (declares(own, Rule.Borrow)) return p.flags.borrow === undefined ? null : BORROW_POOL[Number(p.flags.borrow) % BORROW_POOL.length];
   if (declares(own, Rule.Mystery)) return p.flags.mystery === undefined ? null : MYSTERY_POOL[Number(p.flags.mystery) % MYSTERY_POOL.length];
+  // Oven Between Worlds: the Legendary's power it has borrowed this wave
+  if (declares(own, Rule.Worlds)) return p.flags.worlds === undefined ? null : WORLDS_POOL[Number(p.flags.worlds) % WORLDS_POOL.length];
   return null;
 }
 

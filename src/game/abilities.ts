@@ -4325,6 +4325,40 @@ export const ABILITIES: Record<string, Ability> = {
     Look.Fire(Colour.Ember),
   ),
 
+  // the pizza plan's step 5, batch 10: Act 10's Legendaries (src/content/pizzas/legendaries/act10.ts)
+  'pizza:proprietorsdeed': Ability(
+    'Collection Day',
+    [
+      Effect.Every(
+        Unit.Seconds(9),
+        Action.Damage(Unit.Mult(2.5), Target.Toughest(Unit.Count(1))),
+        Action.Tips(Unit.Amount(6)),
+      ),
+    ],
+    Look.Gold(Colour.Coin),
+  ),
+  'pizza:ovenbetweenworlds': Ability(
+    'Between Worlds',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(4), Target.All).Knock(Unit.Amount(900)),
+        Action.Stun(Unit.Seconds(1.5), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Burst(Colour.Violet),
+  ),
+  'pizza:veryfirstslice': Ability(
+    'First Light',
+    [
+      Effect.WaveStart(
+        Action.Heal(Unit.Count(1), Target.EveryPizza),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Heal(Colour.Amber),
+  ),
+
   // ——— Act 7 · Comics: places, bosses and villain feet ———
   'place:metropizza': Ability(
     'Searchlight',
