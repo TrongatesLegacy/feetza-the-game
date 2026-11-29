@@ -268,8 +268,11 @@ export class Act3Legends {
     // the portal, behind the foot's middle (it's under the other effects: the foot is drawn into it)
     const ring = this.img(px, py, 'glow', true).setTint(look.col).setBlendMode(Phaser.BlendModes.ADD).setScale(0.2).setAlpha(0);
     const por = this.img(px, py, 'pk_portal', true).setScale(0.05).setAlpha(0);
-    this.sc.time.delayedCall(200, () => {
-      if (!por.active) return;
+    clockOf(this.sc).after(200, () => {
+      if (!por.active) {
+        f.brain.portal = 0;
+        return;
+      }
       this.sc.tweens.add({ targets: por, scale: 1.05, alpha: 1, duration: 220, ease: 'Back.Out' });
       this.sc.tweens.add({ targets: por, angle: -540, duration: 1100 });
       this.sc.tweens.add({ targets: ring, scale: 2.6, alpha: 0.6, duration: 220, ease: 'Quad.Out' });
@@ -296,7 +299,7 @@ export class Act3Legends {
       a.quip(px, Math.min(Math.max(150, py - 220) + 330, src.surfaceY - src.radius - 90), 'LOST IN SPACE!', '#bff6ff', 36);
     });
     // the snap shut
-    this.sc.time.delayedCall(760, () => {
+    clockOf(this.sc).after(760, () => {
       if (!por.active) return;
       a.sfx('sfx_cosmiccroc_holeclose', { volume: 0.6, throttle: 150 });
       a.fx.glint(px, py, light ? 3 : 6);
@@ -316,7 +319,7 @@ export class Act3Legends {
     this.croutonFly(src, px, py, 220);
     a.sfx('sfx_thanfoot_portal', { volume: 0.7, throttle: 150 });
     const por = this.img(px, py, 'pk_portal', true).setScale(0.05).setAlpha(0);
-    this.sc.time.delayedCall(200, () => {
+    clockOf(this.sc).after(200, () => {
       if (!por.active) return;
       this.sc.tweens.add({ targets: por, scale: 1.6, alpha: 0.95, duration: 220, ease: 'Back.Out' });
       this.sc.tweens.add({ targets: por, angle: -400, duration: 700 });
@@ -395,7 +398,7 @@ export class Act3Legends {
       const e = this.img(fx + Math.cos(ang) * d, fy + Math.sin(ang) * d * 0.7, 'pza_ember').setBlendMode(Phaser.BlendModes.ADD).setScale(1.2 + crand()).setAlpha(0.9);
       this.sc.tweens.add({ targets: e, x: fx, y: fy, scale: 0.4, alpha: 0.2, duration: 320, ease: 'Quad.In', onComplete: () => e.destroy() });
     }
-    this.sc.time.delayedCall(340, () => {
+    clockOf(this.sc).after(340, () => {
       // THE ROAR: the hearth's flame bursts up behind the pie, flickering, and dies back
       a.sfx('sfx_legendroar', { volume: light ? 0.6 : 0.8 });
       a.sfx('sfx_fire', { volume: 0.5 });
@@ -422,7 +425,7 @@ export class Act3Legends {
       const feet = a.allFeet().filter((f) => f.alive && f.hittable && f.y > 0 && !f.zombieHold);
       for (const f of feet) {
         const d = Math.hypot(f.cx - src.x, f.cy - src.surfaceY);
-        this.sc.time.delayedCall(Math.min(380, d * 0.25), () => this.reel(f, light));
+        clockOf(this.sc).after(Math.min(380, d * 0.25), () => this.reel(f, light));
       }
       // FIRED UP: +30% for 4 s
       this.roarUntil = a.now() + 4;

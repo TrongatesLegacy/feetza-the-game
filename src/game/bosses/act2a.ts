@@ -1,7 +1,7 @@
 // Boss brains, Stages 7–9: doughboy, nonna, pigeonking, gargoyle, jellyfish, kraken.
 // Shared helpers and the heat scaling live in ./kit.ts. Props are drawn in src/content/props/act2a.ts.
 
-import { clockOf } from '../../core/clock';
+import { type ClockTween, clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import type { Arena } from '../arena';
 import type { Foot } from '../Foot';
@@ -47,7 +47,7 @@ function drop(a: Arena, f: Foot, p: Pizza, key: string, sec: number, label: stri
   };
   a.sc.tweens.add({ targets: img, scale, duration: 220, ease: 'Back.Out' });
   a.sc.tweens.add({ targets: img, angle: { from: -14, to: 14 }, duration: 110, yoyo: true, repeat: Math.max(1, Math.round((warn * 1000) / 220) - 1) });
-  a.sc.time.delayedCall(warn * 1000, () => {
+  clockOf(a.sc).after(warn * 1000, () => {
     if (done) return;
     if (!f.alive || !a.inWave()) {
       finish();
@@ -101,7 +101,7 @@ function drop(a: Arena, f: Foot, p: Pizza, key: string, sec: number, label: stri
       a.sc.tweens.add({ targets: img, alpha: 0, scale: 0.2, y: img.y - 120, duration: 260, onComplete: () => img.destroy() });
     },
   });
-  a.sc.time.delayedCall((warn + fall) * 1000 + 50, () => {
+  clockOf(a.sc).after((warn + fall) * 1000 + 50, () => {
     if (!done) finish();
   });
 }
@@ -142,7 +142,7 @@ function counter(a: Arena, at: () => { x: number; y: number }, caption: string):
     box.setPosition(Phaser.Math.Clamp(p.x, 120, 1800), Phaser.Math.Clamp(p.y, 300, 940));
   };
   place();
-  const ev = a.sc.time.addEvent({ delay: 16, loop: true, callback: () => live && place() });
+  const ev = clockOf(a.sc).timer({ delay: 16, loop: true, callback: () => live && place() });
   let last = -1;
   return {
     set: (n) => {
@@ -168,9 +168,9 @@ function middlePizza(a: Arena): Pizza | null {
 }
 
 /** A frame ticker on the scene clock (keeps running while the boss is stunned or mid phase change). */
-function ticker(a: Arena, fn: (dt: number) => boolean | void): Phaser.Time.TimerEvent {
+function ticker(a: Arena, fn: (dt: number) => boolean | void): ClockTween {
   let last = a.now();
-  const ev = a.sc.time.addEvent({
+  const ev = clockOf(a.sc).timer({
     delay: 16,
     loop: true,
     callback: () => {
@@ -386,14 +386,14 @@ const nonna = (): Brain => {
     a.sfx('sfx_nonna_slippers');
     const gap = h.windup(0.85);
     ps.forEach((p, i) => {
-      a.sc.time.delayedCall(500 + i * gap * 1000, () => {
+      clockOf(a.sc).after(500 + i * gap * 1000, () => {
         if (!f.alive || !a.inWave() || p.dead) return;
         // starts under the boss bar's move line so the whole slipper is in view while it wobbles
         drop(a, f, p, 'p_bigslipper', 1.1, 'SLIPPERED!', { scale: 0.72, tint: 0xff9ad8, color: '#ff9ad8', top: 320, landSfx: 'sfx_nonna_slipper' });
       });
     });
     // the last slipper's warning and fall, then feet carry on
-    a.sc.time.delayedCall((0.5 + (ps.length - 1) * gap + 0.9 + 2.2 + 0.4) * 1000, () => {
+    clockOf(a.sc).after((0.5 + (ps.length - 1) * gap + 0.9 + 2.2 + 0.4) * 1000, () => {
       if (busy) done(f, h.cooldown(9));
     });
   };

@@ -18,6 +18,7 @@ import type { Foot } from '../Foot';
 import { heat, throwAtPeel } from '../bosses/kit';
 import { takeCentre } from './persians';
 import { crand } from '../../systems/cosmeticRandom';
+import { clockOf } from '../../core/clock';
 
 /** Seconds its armour stays up after a smack (0.7, was 1: with elephants common in Act 9 they outlasted the waves). */
 const ELEPHANT_GUARD = 0.7;
@@ -227,7 +228,7 @@ function throwShield(a: Arena, f: Foot): void {
   const stun = r <= 0 ? 0.6 : r >= 3 ? 1.3 : 1;
   a.sfx('sfx_whoosh', { volume: 0.9, rate: 0.75 });
   // (a throw that misses a peel that's moved lands nowhere: the badge settles on RAGE either way)
-  a.sc.time.delayedCall((flight + 0.1) * 1000, () => f.guardFx?.rage());
+  clockOf(a.sc).after((flight + 0.1) * 1000, () => f.guardFx?.rage());
   throwAtPeel(
     a,
     from.key,

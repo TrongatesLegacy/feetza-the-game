@@ -237,11 +237,15 @@ class Kit {
   }
 
   every(ms: number, fn: () => void): void {
-    this.timers.push(this.sc.time.addEvent({ delay: ms, loop: true, callback: fn }));
+    this.timers.push(this.sc.time.addEvent({ delay: ms, loop: true,
+      // visual-only: the live backdrop's own flashes and thunder (a look, on its frames)
+      callback: fn }));
   }
 
   later(ms: number, fn: () => void): void {
-    this.timers.push(this.sc.time.delayedCall(ms, fn));
+    this.timers.push(this.sc.time.delayedCall(ms,
+      // visual-only: the live backdrop's own flashes and thunder (a look, on its frames)
+      fn));
   }
 
   update(dt: number): void {

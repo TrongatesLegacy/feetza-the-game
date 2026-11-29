@@ -25,7 +25,7 @@ for (const n of NEMESES) if (n.peels.includes('hero:batpeel')) for (const id of 
 function half(k: HeroKit, from: { x: number; y: number }, f: Foot, delay: number): void {
   const img = k.img('t_wingrang', from.x, from.y, 0.32).setTint(0xfff0b0);
   img.setAlpha(0);
-  k.sc.time.delayedCall(delay, () => {
+  clockOf(k.sc).after(delay, () => {
     if (!img.active) return;
     img.setAlpha(1);
     const st = { t: 0 };

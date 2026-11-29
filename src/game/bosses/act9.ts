@@ -74,7 +74,7 @@ function laneGlow(a: Arena, at: () => number, color: number, top: number, bottom
       g.lineStyle(7, color, 0.95).strokePoints(pts, false);
     }
   };
-  const ev = a.sc.time.addEvent({ delay: 16, loop: true, callback: draw });
+  const ev = clockOf(a.sc).timer({ delay: 16, loop: true, callback: draw });
   draw();
   let ended = false;
   return {
@@ -113,7 +113,7 @@ function entrance(a: Arena, f: Foot, o: { sfx: string; quip: string; color: stri
       const sx = f.root.scaleX;
       const sy = f.root.scaleY;
       a.sc.tweens.add({ targets: f.root, scaleY: sy * 0.82, scaleX: sx * 1.12, duration: 110, yoyo: true, ease: 'Quad.Out', onComplete: () => f.root.setScale(sx, sy) });
-      a.sc.time.delayedCall(450, () => {
+      clockOf(a.sc).after(450, () => {
         f.puppet = false;
         f.shielded = was;
         o.onLanded?.();
@@ -278,7 +278,7 @@ const minotaur = (): Brain => {
     const steam = a.sc.time.addEvent({ delay: 220, repeat: Math.ceil(sec / 0.22), callback: () => a.fx.puff(f.x + (crand() - 0.5) * 80, f.y - 20, 2) });
     let t = 0;
     const tick = a.sc.time.addEvent({ delay: 16, loop: true, callback: () => glow.set(Math.min(1, (t += 0.016) / sec)) });
-    a.sc.time.delayedCall(sec * 1000, () => {
+    clockOf(a.sc).after(sec * 1000, () => {
       paw.remove();
       steam.remove();
       tick.remove();
@@ -348,7 +348,7 @@ const minotaur = (): Brain => {
         // dazed and soft for a moment
         const h = heat(a);
         f.vuln = 1.5;
-        a.sc.time.delayedCall(h.stun(3) * 1000 + 600, () => (f.vuln = 1));
+        clockOf(a.sc).after(h.stun(3) * 1000 + 600, () => (f.vuln = 1));
         clockOf(a.sc).tween({
           targets: f,
           x: x0,
@@ -374,7 +374,7 @@ const minotaur = (): Brain => {
     if (run > 0 && f.alive && a.inWave()) {
       // the next charge of the run comes quickly; in phase 3 the walls slide between charges
       if (f.phase >= 3) shift(a);
-      a.sc.time.delayedCall(450, () => f.alive && a.inWave() && charge(f, a, true));
+      clockOf(a.sc).after(450, () => f.alive && a.inWave() && charge(f, a, true));
       return;
     }
     busy = false;
@@ -461,7 +461,7 @@ const minotaur = (): Brain => {
     onDeath: (f, a) => {
       bin.flush();
       shatter(a, f, { burst: 0xffb070 });
-      a.sc.time.delayedCall(1200, () => leaveArena(a));
+      clockOf(a.sc).after(1200, () => leaveArena(a));
     },
   };
 };
@@ -590,7 +590,7 @@ const medusa = (): Brain => {
       a.sc.tweens.add({ targets: [img, refl, halo], alpha: 0, scale: 0.2, duration: 260, onComplete: () => [img, refl, halo].forEach((o) => o.destroy()) });
     };
     const forget = bin.add(end);
-    a.sc.time.delayedCall(sec * 1000, forget);
+    clockOf(a.sc).after(sec * 1000, forget);
     mirror = { img, refl, hits: 0, x, y, end: forget };
     a.addClickable({
       x,
@@ -685,7 +685,7 @@ const medusa = (): Brain => {
         for (const g of eyeGlows) g.setScale(0.35 + 0.2 * k + Math.sin(a.now() * 20) * 0.04);
       },
     });
-    a.sc.time.delayedCall(sec * 1000, () => {
+    clockOf(a.sc).after(sec * 1000, () => {
       draw.remove();
       forget();
       glowing = false;
@@ -778,7 +778,7 @@ const medusa = (): Brain => {
       if (ph === 2) {
         // the snakes pour out of her hair
         a.sfx('sfx_medusa_hiss');
-        for (let i = 0; i < heat(a).adds(1); i++) a.sc.time.delayedCall(300 * i, () => f.alive && a.spawn('gorgonsnake'));
+        for (let i = 0; i < heat(a).adds(1); i++) clockOf(a.sc).after(300 * i, () => f.alive && a.spawn('gorgonsnake'));
       }
       if (ph === 3) strike.t = 2;
     },
@@ -790,7 +790,7 @@ const medusa = (): Brain => {
         const free = shuffled(a.alivePizzas().filter((p) => !statues.has(p))).slice(0, 2);
         a.sfx('sfx_medusa_hiss');
         free.forEach((p, i) =>
-          a.sc.time.delayedCall(i * 350, () => {
+          clockOf(a.sc).after(i * 350, () => {
             if (!f.alive || p.dead) return;
             dropOn(a, f, p, 'p9_snakehead', h.windup(1.5), 'BITTEN!', { scale: 0.75, color: '#9dff6a', fallSfx: 'sfx_medusa_hiss', landSfx: 'sfx_squish' });
           }),
@@ -894,7 +894,7 @@ const cerberus = (): Brain => {
     t.flash(c.color, 260);
     a.sfx('sfx_cerberus_growl', { throttle: 200 });
     a.quip(t.x, Math.max(SAFE_TOP + 40, t.cy - 150), c.word, c.css, 36);
-    a.sc.time.delayedCall(650, () => {
+    clockOf(a.sc).after(650, () => {
       if (!t.alive || !f.alive || !a.inWave()) return;
       // (the arena's tripod of this temper roars: scene-cerberus.ts listens)
       a.sc.events.emit('cerberus-temper', hd.temper);
@@ -1085,7 +1085,7 @@ const cerberus = (): Brain => {
         a.sc.events.emit('cerberus-howl');
         alive().forEach((hd, i) => {
           hd.every.t = hd.every.every;
-          a.sc.time.delayedCall(400 + i * 380, () => f.alive && !hd.down && act(hd, f, a));
+          clockOf(a.sc).after(400 + i * 380, () => f.alive && !hd.down && act(hd, f, a));
         });
       }
     },
@@ -1099,7 +1099,7 @@ const cerberus = (): Brain => {
       for (const hd of alive()) if (hd.t.alive) shatter(a, hd.t, { burst: TEMPER[hd.temper].color, n: 6 });
       a.sfx('sfx_cerberus_howl', { rate: 0.8 });
       bin.flush();
-      a.sc.time.delayedCall(1200, () => leaveArena(a));
+      clockOf(a.sc).after(1200, () => leaveArena(a));
     },
   };
 };
@@ -1198,7 +1198,7 @@ const hades = (): Brain => {
       start(() => {
         brain.setPhases!(a.bossPhases());
         a.flash(500, 30, 50, 120);
-        entrance(a, f, { sfx: 'sfx_hades_toll', quip: 'WELCOME TO THE UNDERWORLD.', color: '#8fd8ff', flash: [80, 160, 255], delay: 500, onLanded: () => a.sc.time.delayedCall(900, () => f.alive && phaseStart(f, a, 1)) });
+        entrance(a, f, { sfx: 'sfx_hades_toll', quip: 'WELCOME TO THE UNDERWORLD.', color: '#8fd8ff', flash: [80, 160, 255], delay: 500, onLanded: () => clockOf(a.sc).after(900, () => f.alive && phaseStart(f, a, 1)) });
         bin.add(() => {
           banishTitan(f, a, false);
           hold?.release();
@@ -1220,7 +1220,7 @@ const hades = (): Brain => {
     onPhase: (f, ph, a) => {
       // a big hit can end a Titan phase early only by beating the Titan; the next phase frees the next one
       if (titan) banishTitan(f, a, true);
-      a.sc.time.delayedCall(900, () => f.alive && phaseStart(f, a, ph));
+      clockOf(a.sc).after(900, () => f.alive && phaseStart(f, a, ph));
     },
     update: (f, dt, a) => {
       // (a second time round the journey adds a phase past the plan: that one is Hades too)
@@ -1282,7 +1282,7 @@ const hades = (): Brain => {
     a.shake(900, 0.01);
     a.rumble(1, 600);
     // (the phase banner already names the Titan: no second banner over the action)
-    a.sc.time.delayedCall(700, () => {
+    clockOf(a.sc).after(700, () => {
       for (const c of chains) {
         a.sc.tweens.add({ targets: c, y: -420, angle: (crand() - 0.5) * 60, alpha: 0, duration: 500, ease: 'Quad.In', onComplete: () => c.destroy() });
       }
@@ -1387,7 +1387,7 @@ const hades = (): Brain => {
     a.quip(W / 2, SAFE_TOP + 70, 'THE TABLE TILTS!', '#9ad8ff', 46);
     const lean = a.sc.tweens.add({ targets: cam, rotation: side * 0.022, duration: sec * 1000, ease: 'Sine.In' });
     // the pizzas start to slide towards the low end, the far ones furthest
-    a.sc.time.delayedCall(sec * 400, () => {
+    clockOf(a.sc).after(sec * 400, () => {
       if (!tilted) return;
       a.sfx('sfx_hades_slide');
       for (const p of a.alivePizzas()) {
@@ -1417,7 +1417,7 @@ const hades = (): Brain => {
         a.shake(500, 0.014);
         a.sfx('sfx_bigfoot_pound', { volume: 0.8 });
         if (low) a.hitPizza(low, h.slices(1), 'SLID INTO HIS STOMP!', '#9ad8ff');
-        a.sc.time.delayedCall(700, () => level(a));
+        clockOf(a.sc).after(700, () => level(a));
       },
     });
     tt.bin.add(() => hand.destroy());
@@ -1441,11 +1441,11 @@ const hades = (): Brain => {
     a.sfx('sfx_hades_flare');
     mark(a, 'p_reticle', p.x, p.surfaceY - 30, 1.1, 0.6);
     a.quip(p.x, p.surfaceY - 180, 'SOLAR FLARE!', '#ffb040', 40);
-    a.sc.time.delayedCall(1100, () => {
+    clockOf(a.sc).after(1100, () => {
       if (!titan || titan !== tt || p.dead || !a.inWave()) return;
       burning.add(p);
       a.fx.explosion(p.x, p.surfaceY - 30, 90);
-      const burn = a.sc.time.addEvent({
+      const burn = clockOf(a.sc).timer({
         delay: 4000,
         loop: true,
         callback: () => {
@@ -1538,7 +1538,7 @@ const hades = (): Brain => {
         forget();
       },
     });
-    const ev = a.sc.time.addEvent({
+    const ev = clockOf(a.sc).timer({
       delay: 16,
       loop: true,
       callback: () => {

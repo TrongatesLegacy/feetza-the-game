@@ -365,6 +365,61 @@ run('no-gameplay-in-tweens', {
   ].map((c) => (typeof c === 'string' ? { code: c, errors: [{ messageId: 'call' }] } : c)),
 });
 
+// ——— no gameplay in timers (tools/eslint/timers.js) ———
+run('no-gameplay-in-timers', {
+  valid: [
+    // looks only: a sound, a puff, a bubble, a tint, a nested look tween
+    "a.sc.time.delayedCall(450, () => { a.sfx('sfx_x'); a.fx.puff(x, y, 4); img.clearTint(); a.sc.tweens.add({ targets: img, alpha: 0, duration: 200, onComplete: () => img.destroy() }); });",
+    "a.sc.time.addEvent({ delay: 260, loop: true, callback: () => img.active && a.fx.glint(img.x + crand() * 80, img.y) });",
+    // the game clock is where gameplay belongs
+    "clockOf(a.sc).after(300, () => a.hitPizza(p, 1, 'X'));",
+    'clockOf(a.sc).timer({ delay: 2500, loop: true, callback: () => !p.dead && a.freezePerk(p, 3) });',
+    'this.clock.after(90, () => f.alive && this.hitFoot(f, x + 12, y - 12));',
+    // listed as visual-only, with a reason (before the callback, or before its `callback:` key)
+    "this.sc.time.delayedCall(ms,\n  // visual-only: the live backdrop's thunder\n  fn);",
+    'this.sc.time.addEvent({ delay: ms, loop: true,\n  // visual-only: the live backdrop\'s flashes\n  callback: fn });',
+    // a page timer that only looks
+    "window.setTimeout(() => pill?.classList.remove('grabbed'), 1100);",
+    // the game clock's time, and an arena's now()
+    'const t = a.now() - t0;',
+    'const k = clock.now - start;',
+    // a real-time read that says why, on its line or the line before
+    'this.stoneUntil = sc.time.now + ms; // real-time: the stone tint\'s own time (a look)',
+    '// real-time: the build\'s time budget\nconst t0 = performance.now();',
+    // (writing a field called now, or calling a method called now, isn't reading a real-time clock)
+    'state.time.now = 0;',
+    'const n = host.time.now();',
+  ],
+  invalid: [
+    "a.sc.time.delayedCall(160, () => a.hitPizza(p, 1, 'X'));",
+    "sc.time.addEvent({ delay: 1000, loop: true, callback: () => { if (!p.dead && a.inWave()) a.hitSoft(p, 1, 'DRAINED!'); } });",
+    // a state change and a gameplay roll
+    { code: 'a.sc.time.delayedCall(900, () => { f.brain.ready = true; });', errors: [{ messageId: 'write' }] },
+    { code: 'k.sc.time.delayedCall(40, () => { f.x = home.x + (Math.random() - 0.5) * 30; });', errors: [{ messageId: 'write' }, { messageId: 'random' }] },
+    // a continuation a fight passed down, and a callback passed by name
+    'a.sc.time.delayedCall(warn * 1000, () => onLand());',
+    { code: 'a.sc.time.delayedCall(ms, fn);', errors: [{ messageId: 'named' }] },
+    { code: 'this.time.addEvent({ delay: 16, loop: true, callback: this.tick });', errors: [{ messageId: 'named' }] },
+    // the run's flow
+    'this.time.delayedCall(700, () => this.beginWave(n));',
+    'this.time.delayedCall(2400, () => this.victory());',
+    // a config made elsewhere
+    { code: 'a.sc.time.addEvent(cfg);', errors: [{ messageId: 'named' }] },
+    // a page timer is real time too
+    'window.setTimeout(() => this.killFoot(f), 400);',
+    { code: 'setTimeout(next, 50);', errors: [{ messageId: 'named' }] },
+    // a listing needs its reason
+    { code: 'a.sc.time.delayedCall(ms,\n  // visual-only\n  fn);', errors: [{ messageId: 'reason' }] },
+    // reads of a real-time clock
+    { code: 'const t0 = a.sc.time.now;', errors: [{ messageId: 'now' }] },
+    { code: 'const dt = Math.min(0.05, sc.game.loop.delta / 1000);', errors: [{ messageId: 'now' }] },
+    { code: 'if (performance.now() - t0 > 12) return;', errors: [{ messageId: 'now' }] },
+    { code: 'const stamp = Date.now();', errors: [{ messageId: 'now' }] },
+    { code: 'this.lastKillAt = this.nowT;', filename: 'src/scenes/GameScene.ts', errors: [{ messageId: 'now' }] },
+    { code: 'const t = performance.now(); // real-time', errors: [{ messageId: 'reason' }] },
+  ].map((c) => (typeof c === 'string' ? { code: c, errors: [{ messageId: 'call' }] } : c)),
+});
+
 // ——— all the rules together, over several fix passes (a list's fix first, then its calls') ———
 {
   const linter = new Linter({ configType: 'flat' });

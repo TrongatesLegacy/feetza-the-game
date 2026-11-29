@@ -233,7 +233,7 @@ const bunion = (): Brain => {
     const sx = f.root.scaleX;
     const sy = f.root.scaleY;
     a.sc.tweens.add({ targets: f.root, scaleX: sx * 1.12, scaleY: sy * 1.12, duration: 300, yoyo: true, repeat: 2, ease: 'Sine.InOut' });
-    a.sc.time.delayedCall(h.windup(2) * 1000, () => {
+    clockOf(a.sc).after(h.windup(2) * 1000, () => {
       surging = false;
       f.tint(null);
       a.sc.tweens.killTweensOf(f.root);
@@ -286,7 +286,7 @@ const bunion = (): Brain => {
             hitSoft(a, p, h.slices(1), 'VENOM SURGE!', '#7dff6a');
           }
           f.target = p;
-          a.sc.time.delayedCall(160, hop);
+          clockOf(a.sc).after(160, hop);
         } });
       } });
     };
@@ -423,7 +423,7 @@ const bunion = (): Brain => {
             const sy = f.root.scaleY;
             a.sc.tweens.add({ targets: f.root, scaleX: sx * 1.15, scaleY: sy * 0.82, duration: 120, yoyo: true, ease: 'Quad.Out' });
             a.sc.time.delayedCall(450, () => f.alive && bubble(a, 'NOBODY CARED WHO I WAS UNTIL I PUT ON THE BOOT.', f, 2600));
-            a.sc.time.delayedCall(700, () => {
+            clockOf(a.sc).after(700, () => {
               f.puppet = false;
               f.shielded = false;
             });
@@ -740,7 +740,7 @@ const jokester = (): Brain => {
         a.sc.tweens.add({ targets: img, alpha: 0, scaleY: s * 0.2, duration: 220, onComplete: () => img.destroy() });
       },
     });
-    a.sc.time.delayedCall(2600, () => {
+    clockOf(a.sc).after(2600, () => {
       if (done || !img.active) return;
       finish();
       a.sfx('sfx_jokester_gift');
@@ -771,7 +771,7 @@ const jokester = (): Brain => {
     // at least one bomb, at least one gift when there are two or more
     const bombs = ps.map((_, i) => (ps.length === 1 ? true : i === 0 ? true : i === 1 ? false : Math.random() < 0.5));
     bombs.sort(() => Math.random() - 0.5);
-    ps.forEach((p, i) => a.sc.time.delayedCall(i * 260, () => f.alive && a.inWave() && toss(a, f, p, bombs[i])));
+    ps.forEach((p, i) => clockOf(a.sc).after(i * 260, () => f.alive && a.inWave() && toss(a, f, p, bombs[i])));
   };
 
   // ——— laughing gas ———
@@ -789,7 +789,7 @@ const jokester = (): Brain => {
     a.quip(f.x, f.cy - 190, 'SMELL THE FLOWER!', '#c8a8ff', 36);
     for (const p of ps) {
       mark(a, 'p_reticle', p.x, p.surfaceY - 30, h.windup(0.8), 0.7);
-      a.sc.time.delayedCall(h.windup(800), () => {
+      clockOf(a.sc).after(h.windup(800), () => {
         if (!f.alive || !a.inWave()) return;
         const x = p.x;
         const y = 520;
@@ -1004,7 +1004,7 @@ const jokester = (): Brain => {
     const sec = h.windup(1.6);
     dropOn(a, f, p, 'p_gt_weight', sec, 'SQUASHED!', { scale: 0.75, color: '#c9cfd8', fallSfx: 'sfx_jokester_weight', landSfx: 'sfx_jokester_thud' });
     // dropOn reports nothing back: the pizza keeping its slices means it was smacked in time
-    a.sc.time.delayedCall((0.9 + sec + 1.1) * 1000 + 120, () => done(p.dead ? false : p.slices >= before));
+    clockOf(a.sc).after((0.9 + sec + 1.1) * 1000 + 120, () => done(p.dead ? false : p.slices >= before));
   };
 
   const gun: Trick = (a, _f, done) => {
@@ -1053,7 +1053,7 @@ const jokester = (): Brain => {
     a.sfx('sfx_jokester_laugh');
     bubble(a, rnd(['HERE COMES THE PUNCHLINE!', 'TRICK OR TREAT? TRICK!', 'AND FOR MY NEXT TRICK…'])!, f, 1600);
     list.slice(0, n).forEach((trick, i) =>
-      a.sc.time.delayedCall(800 + i * h.windup(2.2) * 1000, () => {
+      clockOf(a.sc).after(800 + i * h.windup(2.2) * 1000, () => {
         if (!f.alive || !a.inWave() || !round) return;
         trick(a, f, (ok) => {
           if (!round) return;
@@ -1124,7 +1124,7 @@ const jokester = (): Brain => {
           a.shake(200, 0.006);
           a.sc.tweens.add({ targets: box, angle: { from: -5, to: 5 }, duration: 120, yoyo: true, repeat: 6 });
         } });
-        a.sc.time.delayedCall(2000, () => {
+        clockOf(a.sc).after(2000, () => {
           a.sfx('sfx_jokester_enter');
           a.sc.events.emit('jokester-phase', 1);
           a.flash(180, 220, 200, 255);

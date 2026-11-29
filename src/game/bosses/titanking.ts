@@ -157,7 +157,7 @@ function counter(a: Arena, at: () => Pt | null, n: number, color = 0xffd23f) {
     badge.setPosition(bx, Math.max(p[1], bx > 470 && bx < 1450 ? 250 : 165));
   };
   place();
-  const ev = a.sc.time.addEvent({ delay: 16, loop: true, callback: place });
+  const ev = clockOf(a.sc).timer({ delay: 16, loop: true, callback: place });
   return {
     set(v: number) {
       txt.setText(String(Math.max(0, v)));
@@ -581,7 +581,7 @@ const titanking = (): Brain => {
       }
       pulls.length = 0;
     });
-    a.sc.time.delayedCall(1400, () => f.alive && p3?.part === 'enter' && beginPull(f, a));
+    clockOf(a.sc).after(1400, () => f.alive && p3?.part === 'enter' && beginPull(f, a));
   };
 
   const beginPull = (f: Foot, a: Arena) => {
@@ -705,7 +705,7 @@ const titanking = (): Brain => {
     a.sc.tweens.killTweensOf(f);
     clockOf(a.sc).tween({ targets: f, x: SEAT[0] - p.s * 46, duration: 160, yoyo: true, ease: 'Quad.Out', onComplete: () => (f.x = SEAT[0]) });
     bigQuip(a, f, pulls.every((q) => q.broken) ? 'NO! NOOO!' : 'GRRRAAH!', '#ff8a6a', 44);
-    if (pulls.every((q) => q.broken)) a.sc.time.delayedCall(700, () => f.alive && beginShield(f, a));
+    if (pulls.every((q) => q.broken)) clockOf(a.sc).after(700, () => f.alive && beginShield(f, a));
   };
 
   // ——— the walls crumble ———
@@ -886,7 +886,7 @@ const titanking = (): Brain => {
     // it breaks loose (wobbling down out of the roof), then drops
     a.sc.tweens.add({ targets: img, y: top, duration: warn * 1000, ease: 'Back.Out' });
     a.sc.tweens.add({ targets: img, angle: img.angle + 8, duration: 90, yoyo: true, repeat: 2 });
-    a.sc.time.delayedCall(warn * 1000, () => {
+    clockOf(a.sc).after(warn * 1000, () => {
       if (!live) return;
       a.sfx('sfx_titanking_rockfall', { throttle: 150 });
       a.sc.tweens.add({ targets: img, angle: img.angle + pm() * 160, duration: fall * 1000 });
@@ -936,7 +936,7 @@ const titanking = (): Brain => {
           if (fallTw?.isPlaying()) {
             fallTw.pause();
             a.sc.tweens.add({ targets: img, scale: { from: RS * 1.12, to: RS }, duration: 180 });
-            a.sc.time.delayedCall(450, () => live && fallTw?.resume());
+            clockOf(a.sc).after(450, () => live && fallTw?.resume());
           }
           return;
         }
@@ -994,7 +994,7 @@ const titanking = (): Brain => {
       const r0 = ringAt(f, p.s);
       p.run.lay(r0, [e.x, e.y], Math.max(0, 260 - Math.abs(e.y - r0[1]) * 0.2), 4);
     };
-    const ev = a.sc.time.addEvent({ delay: 16, loop: true, callback: tick });
+    const ev = clockOf(a.sc).timer({ delay: 16, loop: true, callback: tick });
     const forget = bin.add(() => {
       ev.remove();
       chunk.destroy();
@@ -1039,7 +1039,7 @@ const titanking = (): Brain => {
           },
           onComplete: () => {
             forget();
-            a.sc.time.delayedCall(2600, () => {
+            clockOf(a.sc).after(2600, () => {
               // a perk brought pizzas back: he takes up the chain and pulls again
               if (!f.alive || !a.inWave() || !a.alivePizzas().length || p3?.part !== 'A') return;
               a.quip(W / 2, SAFE_TOP + 120, 'AGAIN!', '#ffd27a', 50);
@@ -1084,7 +1084,7 @@ const titanking = (): Brain => {
     const x0 = SEAT[0];
     a.sc.tweens.killTweensOf(f);
     clockOf(a.sc).tween({ targets: f, x: { from: x0 - 14, to: x0 + 14 }, duration: 60, yoyo: true, repeat: 9, onComplete: () => (f.x = x0) });
-    a.sc.time.delayedCall(1000, () => {
+    clockOf(a.sc).after(1000, () => {
       if (!f.alive || p3?.part !== 'B') return;
       // the dome forms first (the moment to see), then the banner says what to do about it
       raiseShield(f, a);
@@ -1186,7 +1186,7 @@ const titanking = (): Brain => {
     const t0 = a.now();
     const ring = timerRing(a, () => (p3?.part === 'B' && !p3.shield && f.alive ? { x: f.x, y: f.cy } : null), 300, 0x7dff9a, () => 1 - (a.now() - t0) / 6);
     const forget = bin.add(ring);
-    a.sc.time.delayedCall(6000, forget);
+    clockOf(a.sc).after(6000, forget);
     a.sc.time.delayedCall(550, () => f.alive && p3?.part === 'B' && !p3.shield && a.quip(f.x, f.cy + 40, 'HIT HIM NOW!', '#7dff9a', 46));
   };
 
@@ -1234,7 +1234,7 @@ const titanking = (): Brain => {
       }
     };
     let tEv = 0;
-    const ev = a.sc.time.addEvent({
+    const ev = clockOf(a.sc).timer({
       delay: 16,
       loop: true,
       callback: () => {
@@ -1265,7 +1265,7 @@ const titanking = (): Brain => {
         const win = BLADE_WINDOW[h.rank];
         const t0 = a.now();
         ring = timerRing(a, () => (phase === 'hold' ? { x: mid()[0], y: mid()[1] } : null), 110, 0xffb070, () => 1 - (a.now() - t0) / win);
-        a.sc.time.delayedCall(win * 1000, () => {
+        clockOf(a.sc).after(win * 1000, () => {
           if (phase !== 'hold') return;
           a.quip(mid()[0], mid()[1] - 100, 'TOO SLOW!', '#ffb0a0', 34);
           // missed: another comes round soon, so a miss doesn't cost the whole window
@@ -1349,7 +1349,7 @@ const titanking = (): Brain => {
             dropShield(f, a, at);
           }
           // it's stuck for a moment, then wrenched back out
-          a.sc.time.delayedCall(650, () => phase === 'pierce' && out());
+          clockOf(a.sc).after(650, () => phase === 'pierce' && out());
         },
       });
     };
@@ -1530,7 +1530,7 @@ const titanking = (): Brain => {
       // the Titan king crumbles: stone shards, a flood of golden sand and his chains falling away
       shatter(a, f, { burst: 0xffd27a, tint: 0xe8dcc8, sfx: 'sfx_titanking_death', n: 12 });
       sandBurst(a, f.cx, f.cy, 40);
-      for (let i = 0; i < 4; i++) a.sc.time.delayedCall(i * 160, () => sandBurst(a, f.cx + pm() * 150, f.cy + pm() * 100, 14));
+      for (let i = 0; i < 4; i++) clockOf(a.sc).after(i * 160, () => sandBurst(a, f.cx + pm() * 150, f.cy + pm() * 100, 14));
       a.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 170), 'MY… TIME… IS… UP…', '#ffd27a', 40);
       leaveArena(a);
     },

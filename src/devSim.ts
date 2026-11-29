@@ -388,6 +388,9 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
   const loop = game.loop as unknown as Record<'delta' | 'rawDelta' | 'actualFps' | 'time' | 'now', number>;
   const loopBefore = { delta: loop.delta, rawDelta: loop.rawDelta, actualFps: loop.actualFps, time: loop.time, now: loop.now };
   const step = () => {
+    // the feet's pictures stay on their state (drawn between steps only for the eye)
+    const sc = game.scene.getScene('Game') as AnyScene | null;
+    if (sc) sc.lerpFeet = false;
     loop.delta = loop.rawDelta = opts.dt;
     loop.actualFps = 1000 / opts.dt;
     loop.time = loop.now = clock.now();

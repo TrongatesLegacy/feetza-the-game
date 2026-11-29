@@ -342,7 +342,7 @@ export function charybdis(a: Arena, rw: EventRewards): void {
   let t = 0;
   const bar = a.sc.add.graphics();
   a.fxLayer.add(bar);
-  const ticker = a.sc.time.addEvent({
+  const ticker = clockOf(a.sc).timer({
     delay: 16,
     loop: true,
     callback: () => {

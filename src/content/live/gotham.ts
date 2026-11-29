@@ -116,7 +116,9 @@ class Kit {
     } else this.fades.push({ o, to, speed });
   }
   later(ms: number, fn: () => void): void {
-    this.timers.push(this.sc.time.delayedCall(ms, fn));
+    this.timers.push(this.sc.time.delayedCall(ms,
+      // visual-only: the live backdrop's own flashes and thunder (a look, on its frames)
+      fn));
   }
   update(dt: number): void {
     this.t += dt;

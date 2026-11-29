@@ -81,7 +81,7 @@ const immortalbrute = (): Brain => {
     f.pinned = true;
     pauseT = 1.6 + n * 0.35;
     for (let i = 0; i < n; i++) {
-      a.sc.time.delayedCall(i * 350, () => {
+      clockOf(a.sc).after(i * 350, () => {
         if (!f.alive || !a.inWave()) return;
         const t = a.spawn('immortal', rnd(a.alivePizzas()) ?? null);
         if (t) horde.push(t);
@@ -215,7 +215,7 @@ const immortalbrute = (): Brain => {
       ring();
     });
     hooked = { victim, end };
-    a.sc.time.delayedCall(sec * 1000, () => {
+    clockOf(a.sc).after(sec * 1000, () => {
       if (!hooked || hooked.victim !== victim) return;
       end();
       if (!f.alive || !a.inWave()) return;
@@ -448,7 +448,7 @@ const xerxes = (): Brain => {
     bin.add(() => dark.destroy());
     const n = h.adds(2);
     for (let i = 0; i < n; i++) {
-      a.sc.time.delayedCall(700 + i * 900, () => {
+      clockOf(a.sc).after(700 + i * 900, () => {
         const p = rnd(a.alivePizzas());
         if (!p || !f.alive || !a.inWave()) return;
         dropOn(a, f, p, 'p_lx_volley', h.windup(1.1), 'ARROWED!', { scale: 0.55, color: '#ffd23f', tint: 0xffffff, fallSfx: 'sfx_xerxes_volley' });
@@ -539,7 +539,7 @@ const xerxes = (): Brain => {
     a.sc.events.emit('xerxes-elephants');
     const n = h.rank >= 3 ? 3 : 2;
     for (let i = 0; i < n; i++) {
-      a.sc.time.delayedCall(i * 500, () => {
+      clockOf(a.sc).after(i * 500, () => {
         if (!f.alive || !a.inWave()) return;
         const t = a.spawn('elephant', rnd(a.alivePizzas()) ?? null);
         if (t) elephants.push(t);
@@ -583,7 +583,7 @@ const xerxes = (): Brain => {
             // (I AM GENEROUS.: the pavilion's gold glints)
             a.sc.events.emit('xerxes-bribe');
             scatter(a, f.x, f.y - 60, 'confetti', 20, { scale: 1, tints: [0xffd23f, 0xc8102e, 0x7a1a3a] });
-            a.sc.time.delayedCall(900, () => (ready = true));
+            clockOf(a.sc).after(900, () => (ready = true));
           },
         });
       });

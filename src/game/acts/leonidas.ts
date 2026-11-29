@@ -14,6 +14,7 @@ import type { ActFx } from '../contentFx';
 import type { Foot } from '../Foot';
 import { registerMoves, registerPassives, type HeroKit, type Passive } from '../heroKit';
 import { laneObscured } from '../laneShade';
+import { clockOf } from '../../core/clock';
 
 const BRONZE = 0xc9873a;
 /** How far a shield fades in an obscured lane (to 18%). */
@@ -46,7 +47,7 @@ function throwSpears(k: HeroKit, n: number): void {
   const pick = busiestLanes(k, n);
   if (!pick.length) return;
   audio.sfx('sfx_hero_spear', { volume: 0.8, throttle: 80 });
-  pick.forEach((f, i) => k.sc.time.delayedCall(i * 140, () => f.alive && k.host.inWave() && k.host.throwAt(SPEAR, [f], BRONZE)));
+  pick.forEach((f, i) => clockOf(k.sc).after(i * 140, () => f.alive && k.host.inWave() && k.host.throwAt(SPEAR, [f], BRONZE)));
 }
 
 /** Where a shield of the wall stands at x: just above the pizza under it (following it up when a pizza is lifted),
@@ -98,7 +99,7 @@ function reforge(k: HeroKit, shields: Phaser.GameObjects.Image[]): void {
     });
     // the ripple: from the middle out, each shield lifts and slams back down into the line
     const delay = 250 + Math.abs(s.x - mid) * 0.55;
-    k.sc.time.delayedCall(delay, () => {
+    clockOf(k.sc).after(delay, () => {
       if (!s.active) return;
       const y0 = s.y;
       s.setData('slam', 1);
@@ -161,11 +162,11 @@ function shieldWall(k: HeroKit, sec: number, shove: boolean): void {
   const cur = walls.get(k);
   if (cur) {
     cur.renew(sec, shove);
-    k.sc.time.delayedCall(120, slam);
+    clockOf(k.sc).after(120, slam);
     return;
   }
   // (Hot Gates opens with the king's THIS IS SPARTA!: the phalanx answers it a beat later)
-  if (shove) k.sc.time.delayedCall(1500, () => chant(1, 0.95));
+  if (shove) clockOf(k.sc).after(1500, () => chant(1, 0.95));
   else chant(1);
   const shields: Phaser.GameObjects.Image[] = [];
   let landed = false;
@@ -176,8 +177,8 @@ function shieldWall(k: HeroKit, sec: number, shove: boolean): void {
     k.sc.tweens.add({ targets: s, y, alpha: 1, duration: 220, delay: i * 30, ease: 'Back.Out' });
     shields.push(s);
   }
-  k.sc.time.delayedCall(220 + shields.length * 30, () => (landed = true));
-  k.sc.time.delayedCall(380, slam);
+  clockOf(k.sc).after(220 + shields.length * 30, () => (landed = true));
+  clockOf(k.sc).after(380, slam);
   let total = sec;
   let t = 0;
   let done = false;

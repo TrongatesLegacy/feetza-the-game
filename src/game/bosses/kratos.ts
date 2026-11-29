@@ -187,7 +187,7 @@ const zeus = (): Brain => {
       () => {
         a.sfx('sfx_zeus_deflect');
         if (!f.alive) return;
-        a.sc.time.delayedCall(220, () => {
+        clockOf(a.sc).after(220, () => {
           if (!f.alive) return;
           strikeAt(a, f.cx, f.cy);
           a.damageFoot(f, f.maxHp * 0.025);
@@ -207,7 +207,7 @@ const zeus = (): Brain => {
     cameo(a, 'p_nz_medal_poseidon', side, SAFE_TOP + 120, 'POSEIDON!', '#7fe0ff', 'sfx_zeus_poseidon');
     // (the arena's cloud sea heaves)
     a.sc.events.emit('zeus-olympian', 'poseidon');
-    a.sc.time.delayedCall(800, () => {
+    clockOf(a.sc).after(800, () => {
       if (!f.alive || !a.inWave()) return;
       const x = side > 0 ? W - 250 : 250;
       const sec = h.windup(5.5);
@@ -284,7 +284,7 @@ const zeus = (): Brain => {
             onComplete: () => a.sc.tweens.add({ targets: wave, alpha: 0, duration: 300, onComplete: () => wave.destroy() }),
           });
           const near = [...a.alivePizzas()].sort((p, q) => Math.abs(p.x - x) - Math.abs(q.x - x)).slice(0, 2);
-          near.forEach((p, i) => a.sc.time.delayedCall(250 + i * 260, () => !p.dead && hitSoft(a, p, 1, 'SOAKED!', '#7fe0ff')));
+          near.forEach((p, i) => clockOf(a.sc).after(250 + i * 260, () => !p.dead && hitSoft(a, p, 1, 'SOAKED!', '#7fe0ff')));
         },
       });
       const ring = timerRing(a, () => (live ? { x, y: 600 } : null), 130, 0x7fe0ff, () => 1 - (a.now() - t0) / sec);
@@ -305,7 +305,7 @@ const zeus = (): Brain => {
     cameo(a, 'p_nz_medal_ares', side, SAFE_TOP + 120, 'ARES!', '#ff6a4a', 'sfx_zeus_ares');
     // (the arena's braziers flare red)
     a.sc.events.emit('zeus-olympian', 'ares');
-    a.sc.time.delayedCall(800, () => {
+    clockOf(a.sc).after(800, () => {
       if (!f.alive || !a.inWave()) return;
       const x = Phaser.Math.Clamp(f.x + side * 520, 260, W - 260);
       const y = SAFE_TOP + 230;
@@ -369,7 +369,7 @@ const zeus = (): Brain => {
     cameo(a, 'p_nz_medal_hera', side, SAFE_TOP + 120, 'HERA!', '#5fd0c0', 'sfx_zeus_hera');
     // (the arena's gold shimmers)
     a.sc.events.emit('zeus-olympian', 'hera');
-    a.sc.time.delayedCall(700, () => {
+    clockOf(a.sc).after(700, () => {
       if (!f.alive || !a.inWave() || crowned) return;
       shield(a, f, true);
       a.sc.events.emit('zeus-crown', 1);
@@ -463,7 +463,7 @@ const zeus = (): Brain => {
           delay: 500,
           onLanded: () => {
             strikeAt(a, f.x, f.y);
-            a.sc.time.delayedCall(900, () => {
+            clockOf(a.sc).after(900, () => {
               ready = true;
               giftT.t = 3;
             });
@@ -488,7 +488,7 @@ const zeus = (): Brain => {
       cloudT.every = h.cooldown(fast ? 4.2 : 7.5);
       if (clouds < (fast ? 3 : 2) && cloudT.tick(dt)) {
         cloud(f, a);
-        if (m === 'sky' && h.rank >= 3) a.sc.time.delayedCall(400, () => f.alive && a.inWave() && cloud(f, a));
+        if (m === 'sky' && h.rank >= 3) clockOf(a.sc).after(400, () => f.alive && a.inWave() && cloud(f, a));
       }
       boltT.every = h.cooldown(m === 'sky' ? 6 : 9);
       if (boltT.tick(dt)) hurl(f, a);
@@ -506,7 +506,7 @@ const zeus = (): Brain => {
       bin.flush();
       crowned = null;
       // the king of the gods falls: lightning flickers out of him, marble shards and gold fly
-      for (let i = 0; i < 6; i++) a.sc.time.delayedCall(i * 120, () => strikeAt(a, f.cx + (crand() - 0.5) * 300, f.cy + (crand() - 0.5) * 200));
+      for (let i = 0; i < 6; i++) clockOf(a.sc).after(i * 120, () => strikeAt(a, f.cx + (crand() - 0.5) * 300, f.cy + (crand() - 0.5) * 200));
       shatter(a, f, { burst: 0x9fd8ff, tint: 0xf4f0e8, sfx: 'sfx_zeus_death', n: 12 });
       scatter(a, f.cx, f.cy, 'shard', 14, { scale: 0.8, tints: [0xffd23f, 0xf4f0e8] });
       a.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 170), 'OLYMPUS… FALLS…', '#9fd8ff', 44);

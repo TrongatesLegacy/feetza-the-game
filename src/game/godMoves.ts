@@ -487,7 +487,7 @@ registerMoves({
         k.st.breaker = true;
         fx = flames(k);
         [...document.querySelectorAll('.hud .hero-bar:not(.out)')].pop()?.classList.add('flame');
-        k.sc.time.delayedCall(900, () => {
+        clockOf(k.sc).after(900, () => {
           if (!k.running || k.running.label !== 'ENRAGED' || !k.sc.cache.audio.exists('sfx_hero_rage')) return;
           loop = k.sc.sound.add('sfx_hero_rage', { loop: true, volume: save.settings.sfx * save.settings.master * 0.55 });
           loop.play();
@@ -987,7 +987,7 @@ registerMoves({
     sfx('hearth');
     title(k, 'HEARTH!', 0xff9a3a, 120);
     const warm = k.overlay({ kind: 'tint', color: 0xff9a3a, alpha: 0.2, blend: 'add' }, 400);
-    k.sc.time.delayedCall(1400, () => warm.end(800));
+    clockOf(k.sc).after(1400, () => warm.end(800));
     for (const p of alive(k)) {
       restore(k, p, 99, true);
       for (let i = 0; i < 6; i++) k.host.fx.burn(p.x + (crand() - 0.5) * p.radius * 1.6, p.surfaceY + 10);
@@ -1011,7 +1011,7 @@ registerMoves({
     }
     k.sc.tweens.add({ targets: crack, alpha: 0, delay: 1600, duration: 600, onComplete: () => crack.destroy() });
     const tint = k.overlay({ kind: 'tint', color: 0x2a1a4a, alpha: 0.35, blend: 'multiply' }, 200);
-    k.sc.time.delayedCall(1300, () => tint.end(600));
+    clockOf(k.sc).after(1300, () => tint.end(600));
     for (const f of k.host.live()) {
       if (!f.isBossLike && f.hp / f.maxHp < 0.3) {
         // dragged down: ghostly hands pull it under
@@ -1136,7 +1136,7 @@ registerMoves({
       k.sc.tweens.add({ targets: eye, alpha: 0, duration: 400, onComplete: () => eye.destroy() });
     });
     // two ravens fly out and mark every foot
-    k.sc.time.delayedCall(600, () => {
+    clockOf(k.sc).after(600, () => {
       if (!k.host.inWave()) return;
       const live = k.host.live();
       [0, 1].forEach((side) => {
@@ -1166,10 +1166,10 @@ registerMoves({
       });
     });
     // then Gungnir strikes the 4 toughest
-    k.sc.time.delayedCall(1900, () => {
+    clockOf(k.sc).after(1900, () => {
       if (!k.host.inWave()) return;
       for (const [i, f] of k.toughest(4).entries()) {
-        k.sc.time.delayedCall(i * 160, () => {
+        clockOf(k.sc).after(i * 160, () => {
           if (!f.alive) return;
           const sp = k.img('g_spear', f.cx, -200, 0.8).setAngle(90);
           clockOf(k.sc).tween({
@@ -1214,7 +1214,7 @@ registerMoves({
           k.host.runFx([{ e: 'chain', x: 2, jumps: 3, at: { to: 'hit' } }], { foot: f, x: f.cx, y: f.cy }, 0x9fd8ff);
         }
         k.sc.tweens.add({ targets: hm, alpha: 0, duration: 400, onComplete: () => hm.destroy() });
-        k.sc.time.delayedCall(700, () => sky.end(500));
+        clockOf(k.sc).after(700, () => sky.end(500));
       },
     );
   },
@@ -1551,12 +1551,12 @@ registerMoves({
     k.sc.time.delayedCall(2400, () => audio.duck(1, 800));
     title(k, 'DIVINE FEAST!', GOLD, 120);
     const light = k.overlay({ kind: 'tint', color: 0xfff2a0, alpha: 0.5, blend: 'add' }, 150);
-    k.sc.time.delayedCall(500, () => light.end(900));
+    clockOf(k.sc).after(500, () => light.end(900));
     // a great golden peel sweeps down from the heavens
     const big = k.sc.add.image(W / 2, -500, 'peel').setOrigin(0.5, 100 / 360).setScale(3.2).setAngle(0);
     k.host.layers.fx.add(big);
     k.sc.tweens.add({ targets: big, y: TABLE_Y - 220, duration: 360, ease: 'Quad.In', onComplete: () => k.sc.tweens.add({ targets: big, alpha: 0, scale: 3.6, duration: 500, onComplete: () => big.destroy() }) });
-    k.sc.time.delayedCall(360, () => {
+    clockOf(k.sc).after(360, () => {
       if (!k.host.inWave()) return;
       k.host.shake(600, 0.016);
       k.host.rumble(1, 500);
@@ -1574,7 +1574,7 @@ registerMoves({
     });
     // then the feast: a slice and tips every time, and the two shields once a wave (a fast meter used to stack them
     // up without end)
-    k.sc.time.delayedCall(1100, () => {
+    clockOf(k.sc).after(1100, () => {
       if (!k.host.inWave()) return;
       const shields = !k.wv.feastShields;
       k.wv.feastShields = 1;
@@ -1779,7 +1779,7 @@ registerPassives(
         if (f.type.boss) k.st.nike = Number(k.st.nike ?? 0) + 1;
         if (!on(k, 'nike')) return;
         // after the kill's own bookkeeping, so the combo it extends is the one still running
-        k.sc.time.delayedCall(0, () => k.host.holdCombo(1.5));
+        clockOf(k.sc).after(0, () => k.host.holdCombo(1.5));
         k.host.tips(1, f.cx, f.cy);
         k.host.fx.glint(f.cx, f.cy, 4);
       },

@@ -1,8 +1,10 @@
 // The game clock: the world's own time, the one the feet move on (GameScene.update's `dt`: real time slowed by
 // hit-stop, slow-mo and Speed Force). Gameplay that happens later, or over time, runs on it: a flying hit landing, a
-// boss's lunge, a foot being taken off the table at the end of its death. Phaser's tweens and timers run on clocks of
-// their own (tweens at `tweens.timeScale`, scene timers at none of the world's slow-downs), so nothing a player's run
-// depends on waits on them (docs/core-split-plan.md, stage 1; the lint rule `effects/no-gameplay-in-tweens`).
+// boss's lunge, a foot being taken off the table at the end of its death, a wind-up landing, a perk's `Later`. Phaser's
+// tweens and timers run on clocks of their own (tweens at `tweens.timeScale`, scene timers at none of the world's
+// slow-downs), so nothing a player's run depends on waits on them (docs/core-split-plan.md, stages 1 and 2; the lint
+// rules `effects/no-gameplay-in-tweens` and `effects/no-gameplay-in-timers`). Its `now` is the game's time: an arena's
+// `now()` reads it.
 //
 // Pure TypeScript, no Phaser: the game core (docs/core-split-plan.md) runs it in Node as it is. Its tweens take the
 // same config as Phaser's (targets, numeric props, duration, delay, ease, yoyo, hold, repeat, onStart / onUpdate /
@@ -132,6 +134,16 @@ export interface ClockTweenConfig {
   [prop: string]: unknown;
 }
 
+/** A repeating timer on the clock: Phaser's `time.addEvent` config (the parts the game uses). */
+export interface TimerConfig {
+  /** Milliseconds of game time between calls (the first comes after one delay). */
+  delay: number;
+  loop?: boolean;
+  repeat?: number;
+  callback: () => void;
+}
+const TIMER_KEYS = new Set(['delay', 'loop', 'repeat', 'callback']);
+
 interface Data {
   t: Target;
   key: string;
@@ -204,7 +216,14 @@ export class ClockTween {
     return this;
   }
 
-  remove(): this {
+  /** Stop it (a scene timer's remove: never with its callback). */
+  remove(fire?: false): this {
+    void fire;
+    return this.stop();
+  }
+
+  /** (A scene timer's name for it.) */
+  destroy(): this {
     return this.stop();
   }
 
@@ -333,9 +352,18 @@ export class GameClock {
     return tw;
   }
 
-  /** Run `fn` after `ms` milliseconds of game time. */
+  /** Run `fn` after `ms` milliseconds of game time (a scene timer's `delayedCall`, on the world's time). */
   after(ms: number, fn: () => void): ClockTween {
     return this.tween({ duration: Math.max(0, ms), onComplete: () => fn() });
+  }
+
+  /** A repeating timer, in the shape of a Phaser scene timer's config (`time.addEvent`): `callback` every `delay` ms
+   *  of game time, `repeat` more times after the first (so repeat + 1 calls), or for ever with `loop` (until it's
+   *  removed: `remove()` from inside the callback stops it there). */
+  timer(cfg: TimerConfig): ClockTween {
+    for (const key of Object.keys(cfg)) if (!TIMER_KEYS.has(key)) throw new Error(`[clock] the clock's timers don't support ${key}`);
+    const fn = cfg.callback;
+    return this.tween({ duration: Math.max(1, cfg.delay), repeat: cfg.loop ? -1 : (cfg.repeat ?? 0), onRepeat: () => fn(), onComplete: () => fn() });
   }
 
   /** Stop every tween moving `target` (or any of `targets`), as Phaser's killTweensOf. */

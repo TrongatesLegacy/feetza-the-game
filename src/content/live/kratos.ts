@@ -90,7 +90,9 @@ export class NzKit {
     return e;
   }
   later(ms: number, fn: () => void): void {
-    this.timers.push(this.sc.time.delayedCall(ms, fn));
+    this.timers.push(this.sc.time.delayedCall(ms,
+      // visual-only: the live backdrop's own flashes and thunder (a look, on its frames)
+      fn));
   }
   /** A fork of lightning across the sky with a flash over the scene and thunder a moment later. */
   strike(flash: Phaser.GameObjects.Rectangle, a: number, x0: number, x1: number, y = 0, scale = 1): void {

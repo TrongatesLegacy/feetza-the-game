@@ -1,7 +1,7 @@
 // Boss brains, Stages 4–6: shortorder, trex, iceskate, colossus, ufotoe, cosmiccroc.
 // Shared helpers and the heat scaling live in ./kit.ts.
 
-import { clockOf } from '../../core/clock';
+import { type ClockTween, clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { ui } from '../../ui/ui';
 import type { Arena } from '../arena';
@@ -106,20 +106,20 @@ const shortorder = (): Brain => {
       const dy = wy - shoulder.y;
       img.setPosition(shoulder.x, shoulder.y).setRotation(Math.atan2(dy, dx)).setDisplaySize(Math.max(1, Math.hypot(dx, dy)), 84);
     };
-    a.sc.time.delayedCall(warn * 1000, () => {
+    clockOf(a.sc).after(warn * 1000, () => {
       if (!f.alive || !a.inWave() || p.dead) {
         finish(f);
         return;
       }
       a.sfx('sfx_shortorder_grab');
-      const t0 = a.sc.time.now;
+      const t0 = a.now() * 1000;
       // the sleeve goes in first so the hand draws over its end
       sleeve = a.sc.add.image(shoulder.x, shoulder.y, 'p_order_sleeve').setOrigin(0, 0.5).setFlipY(!fromLeft);
       a.fxLayer.add(sleeve);
       /** A smack knocks the hand back a little (it recovers in a moment). */
       let jolt = 0;
       const at = () => {
-        const t = (a.sc.time.now - t0) / 1000;
+        const t = (a.now() * 1000 - t0) / 1000;
         jolt = Math.max(0, jolt - 0.016 / 0.2);
         const back = -dir * 46 * jolt;
         if (t < lunge) {
@@ -276,15 +276,15 @@ const trex = (): Brain => {
       const dir = fromLeft ? 1 : -1;
       const run = Math.abs(p.x - sx) / speed;
       const delay = i * 0.7;
-      a.sc.time.delayedCall(delay * 1000, () => {
+      clockOf(a.sc).after(delay * 1000, () => {
         if (!a.inWave() || p.dead || dead) return;
         // broadcast: the target first, then the dino pops in, flashes and pauses before it runs
         const ret = mark(a, 'p_reticle', p.x, p.surfaceY - 30, 0.5 + pause + run, 0.75);
         keep(ret);
         a.quip(p.x, p.surfaceY - 150, 'HUNGRY!', '#9cff6a', 38);
-        a.sc.time.delayedCall(500, () => {
+        clockOf(a.sc).after(500, () => {
           if (!a.inWave() || p.dead || dead) return;
-          const t0 = a.sc.time.now;
+          const t0 = a.now() * 1000;
           a.sfx('sfx_trex_dinosqueak', { throttle: 200 });
           // a ground shadow so it sits on the table on any backdrop, and a dashed run line to its pizza
           const shadow = a.sc.add.image(sx, feetY, 'p_ground_shadow').setScale(0.9).setAlpha(0);
@@ -310,7 +310,7 @@ const trex = (): Brain => {
             badgeDy: -112,
             sec: pause + run,
             follow: () => {
-              const now = a.sc.time.now;
+              const now = a.now() * 1000;
               const dt = (now - last) / 1000;
               last = now;
               const t = (now - t0) / 1000;
@@ -357,11 +357,11 @@ const trex = (): Brain => {
           me.img.setFlipX(!fromLeft);
           dinos.push(me);
           // the run line goes when the dino sets off, the shadow when the dino does
-          const tidy = a.sc.time.addEvent({
+          const tidy = clockOf(a.sc).timer({
             delay: 50,
             loop: true,
             callback: () => {
-              const t = (a.sc.time.now - t0) / 1000;
+              const t = (a.now() * 1000 - t0) / 1000;
               if (t > pause && arrow.active && arrow.alpha > 0 && !arrow.getData('going')) {
                 arrow.setData('going', true);
                 a.sc.tweens.killTweensOf(arrow);
@@ -375,7 +375,7 @@ const trex = (): Brain => {
             },
           });
           // flash white while it waits, then it's off
-          const blink = a.sc.time.addEvent({
+          const blink = clockOf(a.sc).timer({
             delay: 120,
             repeat: Math.max(1, Math.floor((pause * 1000) / 120) - 1),
             callback: () => {
@@ -384,7 +384,7 @@ const trex = (): Brain => {
               else me.img.setTintFill(0xffffff);
             },
           });
-          a.sc.time.delayedCall(pause * 1000, () => {
+          clockOf(a.sc).after(pause * 1000, () => {
             blink.remove();
             if (me.alive()) {
               me.img.clearTint();
@@ -421,7 +421,7 @@ const trex = (): Brain => {
     const follow = a.sc.time.addEvent({ delay: 16, loop: true, callback: () => (v.alive && ret.active ? ret.setPosition(v.x, v.y - vh * 0.45) : follow.remove()) });
     a.sfx('sfx_trex_growl');
     // the shake
-    const shake = a.sc.time.addEvent({ delay: 40, repeat: Math.floor((tell * 1000) / 40), callback: () => f.alive && (f.x = home.x + (Math.random() - 0.5) * 30) });
+    const shake = clockOf(a.sc).timer({ delay: 40, repeat: Math.floor((tell * 1000) / 40), callback: () => f.alive && (f.x = home.x + (Math.random() - 0.5) * 30) });
     const release = () => {
       tremble.remove();
       snacking = false;
@@ -432,7 +432,7 @@ const trex = (): Brain => {
         v.shielded = false;
       }
     };
-    a.sc.time.delayedCall(tell * 1000, () => {
+    clockOf(a.sc).after(tell * 1000, () => {
       shake.remove();
       if (!f.alive || !v.alive) {
         release();
@@ -476,7 +476,7 @@ const trex = (): Brain => {
               syncBar(a, f);
               // he stays over this lane: the move swung him across the table (he rises back to his hover)
               f.target = laneOf(a, f);
-              a.sc.time.delayedCall(350, () => {
+              clockOf(a.sc).after(350, () => {
                 snacking = false;
                 if (!f.alive) return;
                 f.puppet = false;
@@ -552,7 +552,7 @@ const trex = (): Brain => {
           if (extra.has(o)) continue;
           extra.add(o);
           const p = o.target;
-          a.sc.time.delayedCall(240, () => {
+          clockOf(a.sc).after(240, () => {
             if (!o.alive || !f.alive || !p || p.dead || !a.inWave()) return;
             clockOf(a.sc).tween({ targets: o, y: o.y - 50, duration: 80, yoyo: true, ease: 'Quad.Out' });
             a.hitPizza(p, 1, 'AGAIN!');
@@ -581,7 +581,7 @@ const trex = (): Brain => {
         // tell: a deep breath first, so there's time to get the slam ready
         a.quip(f.x, Math.max(f.y + 60, 340), 'DEEP BREATH…', '#ffb0a0', 46);
         a.sfx('sfx_trex_breath');
-        a.sc.time.delayedCall(1000, () => {
+        clockOf(a.sc).after(1000, () => {
           if (!f.alive || !a.inWave()) return;
           a.quip(f.x, Math.max(f.y + 60, 340), 'ROOOOAR!', '#ff4d3d', 64);
           a.quip(960, 430, 'EVERY STOMP LANDS TWICE!', '#ffb0a0', 40);
@@ -662,7 +662,7 @@ const iceskate = (): Brain => {
     a.fxLayer.add(sign);
     let live = false;
     let over = false;
-    let flakes: Phaser.Time.TimerEvent | null = null;
+    let flakes: ClockTween | null = null;
     const end = () => {
       if (over) return;
       over = true;
@@ -680,7 +680,7 @@ const iceskate = (): Brain => {
       } });
     };
     cleanup.push(end);
-    a.sc.time.delayedCall(warn * 1000, () => {
+    clockOf(a.sc).after(warn * 1000, () => {
       if (over) return;
       if (!f.alive || !a.inWave() || p.dead) {
         end();
@@ -695,7 +695,7 @@ const iceskate = (): Brain => {
       a.quip(p.x, top + 260, 'FROZEN LANE!', '#ffffff', 44);
       a.sfx('sfx_iceskate_freeze');
       const t0 = a.now();
-      flakes = a.sc.time.addEvent({
+      flakes = clockOf(a.sc).timer({
         delay: 70,
         loop: true,
         callback: () => {
@@ -727,7 +727,7 @@ const iceskate = (): Brain => {
           a.sfx('sfx_iceskate_frostbite', { throttle: 150 });
         },
       });
-      a.sc.time.delayedCall(dur * 1000, end);
+      clockOf(a.sc).after(dur * 1000, end);
     });
   };
 
@@ -927,7 +927,7 @@ const colossus = (): Brain => {
     a.sc.tweens.add({ targets: glintImg, scale: 2, angle: 90, duration: warn * 1000, ease: 'Sine.In' });
     a.quip(f.x, guardY(f) + 150, 'GLINT!', '#ffe14d', 50);
     a.sfx('sfx_colossus_glint');
-    a.sc.time.delayedCall(warn * 1000, () => {
+    clockOf(a.sc).after(warn * 1000, () => {
       glintImg?.destroy();
       glintImg = null;
       if (!f.alive || f.phase !== 2) return;
@@ -1047,7 +1047,7 @@ const colossus = (): Brain => {
     const hitX = f.x + to.side * f.meta.halfWidth * f.scale * 0.6;
     const blow = (i: number) => {
       a.sc.tweens.add({ targets: s.root, rotation: { from: to.side * 0.55, to: -to.side * 0.15 }, duration: 110, ease: 'Quad.In' });
-      a.sc.time.delayedCall(110, () => {
+      clockOf(a.sc).after(110, () => {
         a.fx.impact(hitX, s.y - 80, true);
         a.shake(110, 0.004 + i * 0.002);
         if (i === 1) {
@@ -1058,7 +1058,7 @@ const colossus = (): Brain => {
       });
     };
     blow(0);
-    a.sc.time.delayedCall(220, () => blow(1));
+    clockOf(a.sc).after(220, () => blow(1));
     s.setState('dying');
     s.shadow.setVisible(false);
     clockOf(a.sc).tween({ targets: s.root, y: -500, rotation: 0, duration: 700, delay: 520, ease: 'Back.In', onComplete: () => s.destroy() });
@@ -1307,7 +1307,7 @@ const ufotoe = (): Brain => {
       a.fx.impact(a.peelPoint().x, a.peelPoint().y, true);
       end(true);
     } });
-    a.sc.time.delayedCall(sec * 1000, () => {
+    clockOf(a.sc).after(sec * 1000, () => {
       if (!live) return;
       end(false);
       if (f.alive && !p.dead && a.inWave()) {
@@ -1337,7 +1337,7 @@ const ufotoe = (): Brain => {
     const beam = h.windup(2.6);
     const settle = 0.9;
     s.t = settle + beam + 0.6;
-    a.sc.time.delayedCall(settle * 1000, () => {
+    clockOf(a.sc).after(settle * 1000, () => {
       if (s.f.alive && a.inWave() && s.hold === p && !p.dead) fire(s, a, p, beam);
     });
   };
@@ -1546,7 +1546,7 @@ const cosmiccroc = (): Brain => {
     a.quip(p.x, HY + 150, 'BLACK HOLE!', '#c9a0ff', 44);
     let open = true;
     const pulled = new Set<Foot>();
-    let pull: Phaser.Time.TimerEvent | null = null;
+    let pull: ClockTween | null = null;
     const close = () => {
       if (!open) return;
       open = false;
@@ -1579,7 +1579,7 @@ const cosmiccroc = (): Brain => {
       },
     });
     // the pull: purple rings sink into it, and each foot it has hold of glows purple (no muddy tint)
-    pull = a.sc.time.addEvent({ delay: 100, loop: true, callback: () => {
+    pull = clockOf(a.sc).timer({ delay: 100, loop: true, callback: () => {
       if (!open || p.dead) return;
       a.fx.ring(p.x, HY, 0xb06bff, 0.5, 0.6);
       for (const o of a.allFeet()) {

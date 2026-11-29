@@ -156,7 +156,7 @@ export function mark(a: Arena, key: string, x: number, y: number, sec: number, s
   a.fxLayer.add(img);
   a.sc.tweens.add({ targets: img, alpha: 1, duration: 150 });
   a.sc.tweens.add({ targets: img, scale: scale * 1.12, duration: 300, yoyo: true, repeat: -1 });
-  a.sc.time.delayedCall(sec * 1000, () => img.destroy());
+  clockOf(a.sc).after(sec * 1000, () => img.destroy());
   return img;
 }
 
@@ -199,7 +199,7 @@ export function dropOn(a: Arena, f: Foot, p: Pizza, key: string, sec: number, la
   // wind-up: pops in and wobbles at the top of the lane
   a.sc.tweens.add({ targets: img, scale, duration: 220, ease: 'Back.Out' });
   a.sc.tweens.add({ targets: img, angle: { from: -14, to: 14 }, duration: 110, yoyo: true, repeat: Math.max(1, Math.round((warn * 1000) / 220) - 1) });
-  a.sc.time.delayedCall(warn * 1000, () => {
+  clockOf(a.sc).after(warn * 1000, () => {
     if (done) return;
     if (!f.alive || !a.inWave()) {
       finish();
@@ -254,7 +254,7 @@ export function dropOn(a: Arena, f: Foot, p: Pizza, key: string, sec: number, la
     },
   });
   // the wave ending (or the boss going down) clears it
-  a.sc.time.delayedCall((warn + fall) * 1000 + 50, () => {
+  clockOf(a.sc).after((warn + fall) * 1000 + 50, () => {
     if (!done) finish();
   });
 }
@@ -282,7 +282,7 @@ export function screenSplat(a: Arena, key: string, x: number, y: number, hits: n
       }
     },
   });
-  a.sc.time.delayedCall(9000, () => {
+  clockOf(a.sc).after(9000, () => {
     if (left > 0) {
       left = 0;
       a.sc.tweens.add({ targets: img, alpha: 0, duration: 600, onComplete: () => img.destroy() });
@@ -297,7 +297,7 @@ export function windup(a: Arena, f: Foot, key: string, sec: number, label: strin
   a.quip(f.x, f.cy - 160, label, '#ffd23f', 44);
   f.tint(0xffb0a0);
   a.sc.tweens.add({ targets: f.root, scaleY: f.root.scaleY * 0.88, duration: sec * 500, yoyo: true });
-  a.sc.time.delayedCall(sec * 1000, () => {
+  clockOf(a.sc).after(sec * 1000, () => {
     f.tint(null);
     const cancelled = !!f.brain.windupCancelled;
     f.brain.windup = 0;
@@ -461,7 +461,7 @@ export function hitProp(a: Arena, o: PropOpts): Prop {
   a.fxLayer.add(badge);
   let left = o.hits;
   let live = true;
-  const ticker = a.sc.time.addEvent({
+  const ticker = clockOf(a.sc).timer({
     delay: 16,
     loop: true,
     callback: () => {
@@ -482,7 +482,7 @@ export function hitProp(a: Arena, o: PropOpts): Prop {
     else img.destroy();
   };
   const timer = o.sec !== undefined
-    ? a.sc.time.delayedCall(o.sec * 1000, () => {
+    ? clockOf(a.sc).after(o.sec * 1000, () => {
         if (!live) return;
         end();
         o.onFail?.();

@@ -177,6 +177,11 @@ function bossSummons(boss: string): string[] {
  * early, on a small table), 2–4 otherwise. */
 const escortCount = (heat: string, wave: number): number => (heat === 'mild' || waveInJourney(wave) <= 10 ? 2 : 2 + Math.floor(Math.random() * 3));
 
+/** The world's fixed step: 60 a second (docs/core-split-plan.md, stage 2). */
+const STEP_SEC = 1 / 60;
+/** (a frame of exactly one step's time is one step, whatever its last bits) */
+const STEP_EPS = 1e-7;
+
 export class GameScene extends Phaser.Scene implements Arena {
   private run!: Run;
   private pizzas: Pizza[] = [];
@@ -269,10 +274,10 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.sweepT = 0;
     this.clickables = this.clickables.filter((c) => {
       if (c.alive()) {
-        this.clickSeen.set(c, this.nowT);
+        this.clickSeen.set(c, this.nowT); // real-time: sweeping long-dead targets is housekeeping, not play
         return true;
       }
-      return this.nowT - (this.clickSeen.get(c) ?? this.nowT) < 60;
+      return this.nowT - (this.clickSeen.get(c) ?? this.nowT) < 60; // real-time: sweeping long-dead targets is housekeeping, not play
     });
   }
   /** Dev: the hitbox overlay (src/game/smackLog.ts). */
@@ -354,6 +359,10 @@ export class GameScene extends Phaser.Scene implements Arena {
   /** Rebakes bought this run (the first is cheaper). */
   private rebakes = 0;
   private nowT = 0;
+  /** The frame's real time not yet stepped (under one fixed step). */
+  private stepAcc = 0;
+  /** Draw the feet between their last two steps (the sim turns it off: its pictures stay where the state is). */
+  lerpFeet = true;
   private currentBackdrop: BackdropId | null = null;
   private currentLocation: LocationId | null = null;
   private tutorial = false;
@@ -376,7 +385,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     return this;
   }
   now(): number {
-    return this.nowT;
+    return this.clock.now;
   }
   allFeet(): Foot[] {
     return this.feet;
@@ -476,7 +485,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   }
   addClickable(c: Clickable): void {
     this.clickables.push(c);
-    this.clickSeen.set(c, this.nowT);
+    this.clickSeen.set(c, this.nowT); // real-time: sweeping long-dead targets is housekeeping, not play
   }
   banner(big: string, small: string, kind: 'boss' | 'loc' | 'clear' | 'phase' = 'boss', desc?: string): void {
     // phase banners explain the move, so they stay up long enough to read (longer on Mild)
@@ -710,7 +719,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       under: this.underLayer,
       pizzas: () => this.alivePizzas(),
       bossFight: () => !!(this.bossFoot?.alive || this.miniFoot?.alive),
-      now: () => this.nowT,
+      now: () => this.clock.now,
       feet: () => this.feet.filter((f) => f.alive && !f.phased).map((f) => ({ x: f.cx, y: f.cy })),
       shake: (ms, k) => this.shake(ms, k),
       rumble: (k, ms) => this.rumble(k, ms),
@@ -889,24 +898,24 @@ export class GameScene extends Phaser.Scene implements Arena {
       if (snap.actPending && !rs) {
         // the victory screen was saved after the ending played: Continue goes straight back to it
         if (waveInJourney(snap.wave) === JOURNEY_WAVES) this.endingShown = true;
-        this.time.delayedCall(500, () => (waveInJourney(snap.wave) === JOURNEY_WAVES ? this.victory() : this.actComplete(snap.wave)));
-      } else this.time.delayedCall(500, () => this.openUpgrades(rs?.bossReward ?? isBossWave(snap.wave), keep, 'WELCOME BACK!'));
+        this.clock.after(500, () => (waveInJourney(snap.wave) === JOURNEY_WAVES ? this.victory() : this.actComplete(snap.wave)));
+      } else this.clock.after(500, () => this.openUpgrades(rs?.bossReward ?? isBossWave(snap.wave), keep, 'WELCOME BACK!'));
     } else if ((this.start.act2 || this.start.kit) && !this.start.boss) {
       const kw = this.kitWave();
       this.run.wave = kw - 1;
       this.showLocation(kw, true);
-      this.time.delayedCall(600, () => this.openUpgrades(isBossWave(kw - 1), undefined, `${actName(actOf(kw)).toUpperCase()} · STOCK UP`));
+      this.clock.after(600, () => this.openUpgrades(isBossWave(kw - 1), undefined, `${actName(actOf(kw)).toUpperCase()} · STOCK UP`));
     } else if (this.start.boss) {
       const id = this.start.boss.id;
       const t = FOOT_BY_ID[id];
       const wave = t?.minWave ?? 5;
-      this.time.delayedCall(700, () => this.beginWave(wave, this.start.boss));
+      this.clock.after(700, () => this.beginWave(wave, this.start.boss));
     } else {
       // the opening wave's feet start building now, in the moments before it begins (and the art the title screen
       // made that this stage won't use goes)
       this.evictArt(this.start.wave ?? 1);
       this.warmFeet(this.start.wave ?? 1);
-      this.time.delayedCall(700, () => this.beginWave(this.start.wave ?? 1));
+      this.clock.after(700, () => this.beginWave(this.start.wave ?? 1));
     }
   }
 
@@ -943,6 +952,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.currentLocation = null;
     this.hitStop = 0;
     this.slowMo = 0;
+    this.stepAcc = 0;
     this.slamHinted = false;
     this.bossBonusGiven = false;
     this.possessedPizza = null;
@@ -1265,7 +1275,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       feet: () => this.feet,
       alivePizzas: () => this.alivePizzas(),
       peelPos: () => this.peelPos,
-      now: () => this.nowT,
+      now: () => this.clock.now,
       inWave: () => this.waveActive && !this.over && !this.inUpgrade,
       planSize: () => this.planSize,
       damage: (f, x, o) => this.dealDamage(f, x * this.run.stats.damage, { source: o?.chain ? 'chain' : 'ability', knock: o?.knock ?? 80, quiet: o?.quiet, auto: true, tag: o?.tag ?? 'kit' }),
@@ -1441,7 +1451,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       if (t?.mini) {
         this.plan.mini = devBoss.id;
         // dev shortcut: the mini-boss arrives straight away
-        this.time.delayedCall(1500, () => {
+        this.clock.after(1500, () => {
           if (this.miniSpawned) return;
           this.spawnMini(devBoss.id);
           if (devBoss.hp && this.miniFoot) {
@@ -1505,11 +1515,11 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.eventStarted = false;
     this.event2Started = false;
     this.kit.waveStart(n);
-    this.heroT.wave = this.nowT;
+    this.heroT.wave = this.nowT; // real-time: the hero goals time the player, like the run timer
     this.heroes.waveStart();
     this.tracker.emit('waveStart', { boss, mini: isMiniWave(n) });
     // Batpeel's Signal: sometimes, on night stages, partway through the wave
-    this.time.delayedCall(6000 + Math.random() * 8000, () => this.waveActive && maybeSignal(this, backdropFor(n), () => this.peelToasts(checkPeelAchievements())));
+    this.clock.after(6000 + Math.random() * 8000, () => this.waveActive && maybeSignal(this, backdropFor(n), () => this.peelToasts(checkPeelAchievements())));
 
     const bd = backdropFor(n);
     const loc = locationFor(n);
@@ -1525,7 +1535,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       if (this.plan.band) this.banner('BOSS INCOMING!', FOOT_BY_ID[id]?.name ?? 'BOSS', 'boss', 'His Persian war band marches in ahead of him · take out the Satrap first');
       else ui.hud.banner('BOSS INCOMING!', FOOT_BY_ID[id]?.name ?? 'BOSS', 'boss');
       this.bossPending = true;
-      this.time.delayedCall(2600, () => this.spawnBoss(id, devBoss?.hp));
+      this.clock.after(2600, () => this.spawnBoss(id, devBoss?.hp));
       this.waveActive = true;
     } else {
       if (locChanged && n > 1) {
@@ -1533,8 +1543,8 @@ export class GameScene extends Phaser.Scene implements Arena {
         if (isActStart(n)) ui.hud.banner(actName(actOf(n)).toUpperCase(), `Act ${actOf(n)} · ${BACKDROPS[loc].name}`, 'loc');
         else ui.hud.banner(BACKDROPS[loc].name, 'NEW LOCATION', 'loc');
         audio.sfx('sfx_levelup', { volume: 0.6 });
-        this.time.delayedCall(2300, () => ui.hud.banner(`WAVE ${n}`, this.waveSubtitle(n)));
-        this.time.delayedCall(2300, () => (this.waveActive = true));
+        this.clock.after(2300, () => ui.hud.banner(`WAVE ${n}`, this.waveSubtitle(n)));
+        this.clock.after(2300, () => (this.waveActive = true));
         this.preloadNext(n);
         void bd;
         return;
@@ -1594,7 +1604,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (this.over) return;
     const target = Phaser.Utils.Array.GetRandom(this.alivePizzas());
     if (!target) {
-      this.time.delayedCall(500, () => this.spawnBoss(id, hpFrac));
+      this.clock.after(500, () => this.spawnBoss(id, hpFrac));
       return;
     }
     this.bossPending = false;
@@ -1603,7 +1613,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (hpFrac) f.hp = Math.round(f.maxHp * hpFrac);
     this.bossFoot = f;
     this.bossSummonT = 4;
-    this.heroT.boss = this.nowT;
+    this.heroT.boss = this.nowT; // real-time: the hero goals time the player, like the run timer
     this.heroT.bossSmacks = 0;
     this.heroT.stunned = false;
     this.heroT.abilityUsed = false;
@@ -1644,7 +1654,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       for (const e of come.slice(0, room)) this.spawnFoot(e, this.pickTarget(null));
       plan.queue.unshift(...come.slice(room).flatMap((e) => (e.traits.includes('swarm') ? [e.id, e.id, e.id] : [e.id])));
     }
-    this.heroT.boss = this.nowT;
+    this.heroT.boss = this.nowT; // real-time: the hero goals time the player, like the run timer
     this.heroT.bossSmacks = 0;
     this.heroT.stunned = false;
     this.heroT.abilityUsed = false;
@@ -2326,7 +2336,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.tally.endWave(this.run.wave);
     this.throws.clear();
     this.heroes.waveClear();
-    this.tracker.emit('waveClear', { boss: isBossWave(this.run.wave), mini: isMiniWave(this.run.wave), secs: this.nowT - this.heroT.wave, slicesLost: this.waveSlicesLost, stageEnd: isBossWave(this.run.wave) });
+    this.tracker.emit('waveClear', { boss: isBossWave(this.run.wave), mini: isMiniWave(this.run.wave), secs: this.nowT - this.heroT.wave, slicesLost: this.waveSlicesLost, stageEnd: isBossWave(this.run.wave) }); // real-time: the hero goals time the player, like the run timer
     this.lockedPizzas.clear();
     this.retreat(false);
     this.minionPool = null;
@@ -2405,11 +2415,11 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.checkMilestones();
     // the journey's end is the full victory (endless can keep going from it); every other act ends on ACT COMPLETE
     if (boss && waveInJourney(n) === JOURNEY_WAVES) {
-      this.time.delayedCall(2400, () => this.victory());
+      this.clock.after(2400, () => this.victory());
       return;
     }
     if (boss && isActEnd(n)) {
-      this.time.delayedCall(2400, () => this.actComplete(n));
+      this.clock.after(2400, () => this.actComplete(n));
       return;
     }
     this.afterEvents(boss ? 2400 : 1700, () => this.openUpgrades(boss));
@@ -2418,17 +2428,17 @@ export class GameScene extends Phaser.Scene implements Arena {
   /** After `ms`, run `then`, but give any wave event still on the table (a chest that dropped as the wave ended,
    *  a flyer still crossing) up to EVENT_GRACE_MS more to be smacked first. */
   private afterEvents(ms: number, then: () => void): void {
-    const t0 = this.nowT;
+    const t0 = this.clock.now;
     const wait = () => {
       const live = this.clickables.some((c) => c.event && c.alive());
-      if (live && this.nowT - t0 < (ms + EVENT_GRACE_MS) / 1000 && !this.over) {
-        this.time.delayedCall(200, wait);
+      if (live && this.clock.now - t0 < (ms + EVENT_GRACE_MS) / 1000 && !this.over) {
+        this.clock.after(200, wait);
         return;
       }
       this.clickables = this.clickables.filter((c) => !c.event);
       then();
     };
-    this.time.delayedCall(ms, wait);
+    this.clock.after(ms, wait);
   }
 
   /** Each wave every pizza loses a little freshness; one that runs out goes stale: it stays on the table with its
@@ -2641,7 +2651,7 @@ export class GameScene extends Phaser.Scene implements Arena {
    * cache, a decode rather than a redraw.
    */
   private evictArt(n: number): void {
-    const t0 = performance.now();
+    const t0 = performance.now(); // real-time: how long the eviction took (dev)
     const keep = new Set<string>();
     const start = (Math.ceil(n / WAVES_PER_STAGE) - 1) * WAVES_PER_STAGE + 1;
     for (let w = n; w < start + 2 * WAVES_PER_STAGE; w++) {
@@ -2669,7 +2679,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     evictShieldArt(this, keep, inUse);
     // (zombie feet only last a Zombie Loafer fight: their art goes whatever the next stage brings)
     evictZombieArt(this, inUse);
-    if (import.meta.env.DEV) ((window as unknown as { __evictions?: unknown[] }).__evictions ??= []).push({ wave: n, still, live, ms: Math.round(performance.now() - t0) });
+    if (import.meta.env.DEV) ((window as unknown as { __evictions?: unknown[] }).__evictions ??= []).push({ wave: n, still, live, ms: Math.round(performance.now() - t0) }); // real-time: how long the eviction took (dev)
   }
 
   private openUpgrades(bossReward: boolean, keepCards?: { cards: Upgrade[]; sold: Set<string>; free: string | null; goldenBought?: GoldenItem['id']; lastStand?: boolean }, title?: string): void {
@@ -2750,7 +2760,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       pause: () => this.togglePause(),
     });
     // a Pick or Peel Roulette bought before a reload is still waiting
-    if (this.run.kit.pendingPick) this.time.delayedCall(300, () => this.openPending());
+    if (this.run.kit.pendingPick) this.clock.after(300, () => this.openPending());
     if (cards.some((u) => kindOf(u) !== UpgradeKind.Permanent)) this.introCard('kinds');
     if (save.crusts >= 25 && this.shop.state.golden.some((g) => g.available)) this.introCard('golden');
     if (counter.some((o) => PIZZA_BY_ID[o.id] && PIZZA_BY_ID[o.id].rarity !== Rarity.Common)) this.introCard('tiers');
@@ -3692,7 +3702,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.inUpgrade = false;
     ui.setPlaying(true);
     audio.duck(1);
-    this.time.delayedCall(400, () => this.beginWave(this.run.wave + 1));
+    this.clock.after(400, () => this.beginWave(this.run.wave + 1));
   }
 
   /** The next act's backdrop is being decoded from its pack while the shop waits (shopNext). */
@@ -3760,7 +3770,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.pointer.x = p.worldX;
     this.pointer.y = p.worldY;
     this.pointer.touch = p.wasTouch;
-    this.pointer.lastMove = this.nowT;
+    this.pointer.lastMove = this.nowT; // real-time: the pointer's last move (input)
     if (this.peelSlowT <= 0) {
       this.peelPos.x = p.worldX;
       this.peelPos.y = p.worldY;
@@ -3772,7 +3782,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   private logSmack(x: number, y: number, blocked: string | undefined, result: string | undefined): void {
     if (!smackLog.on) return;
     record({
-      t: Math.round(this.nowT * 1000) / 1000,
+      t: Math.round(this.nowT * 1000) / 1000, // real-time: the smack log stamps real time
       wave: this.run.wave,
       pointer: [Math.round(this.pointer.x), Math.round(this.pointer.y)],
       peel: [Math.round(x), Math.round(y)],
@@ -3847,7 +3857,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     let first: Foot | null = null;
     for (const { f } of targets) {
       if (this.hitFoot(f, x, y) && !first) first = f;
-      if (Math.random() < double && f.alive) this.time.delayedCall(90, () => f.alive && this.hitFoot(f, x + 12, y - 12));
+      if (Math.random() < double && f.alive) this.clock.after(90, () => f.alive && this.hitFoot(f, x + 12, y - 12));
     }
     // once a swing (Three-Headed Hound counts smacks, not the feet one hits)
     if (first) this.perkKit.swung(first);
@@ -3925,8 +3935,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     // insulated boots (the delivery waiter's): burns, frost and lightning do nothing; a chain spends its jump on him
     // and goes on from there
     if (!smack && f.insulated && (o.element || o.source === 'burn' || o.source === 'chain')) {
-      if (this.nowT - Number(f.brain.insulT ?? -9) > 0.5) {
-        f.brain.insulT = this.nowT;
+      if (this.clock.now - Number(f.brain.insulT ?? -9) > 0.5) {
+        f.brain.insulT = this.clock.now;
         this.fx.ring(o.x ?? f.cx, o.y ?? f.cy, 0xffd23f, 0.4, 0.5);
         if (!o.quiet) this.fx.quip(f.x, f.cy - 110, 'INSULATED!', '#ffd23f', 30);
       }
@@ -4025,7 +4035,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     // multipliers: overheats and marks, boss hunters, big-health hunters, stunned near Okonomiyaki
     dmg *= f.vuln * this.kit.dmgMult(f) * heroFootDmg(f, smack);
     if (f.brain.marked) dmg *= Number(f.brain.marked) >= 3 ? 3 : 2;
-    if (f.markUntil > this.nowT) dmg *= f.markMult;
+    if (f.markUntil > this.clock.now) dmg *= f.markMult;
     if (f.isBossLike) dmg *= 1 + st.bossDmg;
     if (f.hp > f.maxHp * 0.5) dmg *= 1 + st.bigHurt;
     if (f.stunT > 0) {
@@ -4238,8 +4248,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (f.shiny) coins *= 3;
     coins = Math.max(1, Math.round(coins * this.perkKit.tipMult(f, midas)));
     // New York Slice: +1 tip per quick kill
-    if (st.quickTips && this.nowT - this.lastKillAt < 1) coins += st.quickTips;
-    this.lastKillAt = this.nowT;
+    if (st.quickTips && this.clock.now - this.lastKillAt < 1) coins += st.quickTips;
+    this.lastKillAt = this.clock.now;
     // a Thief gives back what it stole
     if (f.stolen) {
       coins += f.stolen;
@@ -4282,7 +4292,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       audio.sfx('sfx_ouch', { throttle: 250, rate: f.type.scale < 0.8 ? 1.5 : f.type.scale > 1.5 ? 0.7 : 1, jitter: 0.12 });
     }
     audio.sfx('sfx_whoosh', { volume: 0.7, throttle: 50 });
-    if (st.explodeDmg > 0 && source !== 'explode') this.time.delayedCall(60, () => this.explode(f.cx, f.cy, st.explodeDmg));
+    if (st.explodeDmg > 0 && source !== 'explode') this.clock.after(60, () => this.explode(f.cx, f.cy, st.explodeDmg));
     if (f.has('split')) {
       for (const dx of [-90, 90]) {
         const t = this.pickTarget(f);
@@ -4325,7 +4335,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (!mini) this.goldenSpawned = true;
     this.run.bossesBeaten.push(f.type.id);
     if (!mini) this.heroT.bosses++;
-    this.tracker.emit('bossDown', { foot: f, mini, secs: this.nowT - this.heroT.boss, smacks: this.heroT.bossSmacks, slicesLost: this.waveSlicesLost, peelStunned: this.heroT.stunned, abilityUsed: this.heroT.abilityUsed });
+    this.tracker.emit('bossDown', { foot: f, mini, secs: this.nowT - this.heroT.boss, smacks: this.heroT.bossSmacks, slicesLost: this.waveSlicesLost, peelStunned: this.heroT.stunned, abilityUsed: this.heroT.abilityUsed }); // real-time: the hero goals time the player, like the run timer
     // boss peels (after Act 1) need the win on Hot or hotter
     if (PEEL_HEATS.has(this.run.heat) && !(save.bossesBeatenHot ??= []).includes(f.type.id)) save.bossesBeatenHot.push(f.type.id);
     // Silver Service's feat: the Head Waiter beaten on Hot or hotter without a slice lost in his wave
@@ -4361,7 +4371,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       const pool = save.unlockedPizzas.filter((x) => !have.has(x) && PIZZA_BY_ID[x]);
       if (pool.length) {
         const pick = Phaser.Utils.Array.GetRandom(pool);
-        this.time.delayedCall(1600, () => !this.over && this.placeNewPizza(pick, `Boss bonus: ${PIZZA_BY_ID[pick].name}`));
+        this.clock.after(1600, () => !this.over && this.placeNewPizza(pick, `Boss bonus: ${PIZZA_BY_ID[pick].name}`));
       }
     }
     // Lahmacun regrows every slice after a boss; Pumpkin Spice freshens the table
@@ -4383,7 +4393,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     audio.sfx('sfx_crit');
     // the boss wave ends with its boss: the rest of its entourage flees
     if (this.plan) this.plan.queue = [];
-    for (const o of this.aliveFeet()) if (o !== f) this.time.delayedCall(400, () => o.alive && this.killFoot(o, 'slam'));
+    for (const o of this.aliveFeet()) if (o !== f) this.clock.after(400, () => o.alive && this.killFoot(o, 'slam'));
     // beating wave 30 unlocks the next heat; the act's last boss completes the act (ACT COMPLETE follows the wave)
     const w = this.run.wave;
     if (waveInJourney(w) === HEAT_UNLOCK_WAVE && !save.act1Cleared.includes(this.run.heat)) save.act1Cleared.push(this.run.heat);
@@ -4551,7 +4561,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       for (let i = 0; i < 4; i++) this.fx.sweatDrop(p.x + (crand() - 0.5) * 120, p.surfaceY - 20);
     }
     if (f.has('scorch') && !fireproof) {
-      this.time.delayedCall(2000, () => {
+      this.clock.after(2000, () => {
         if (p.dead || this.over || !this.waveActive) return;
         for (let i = 0; i < 6; i++) this.fx.burn(p.x + (crand() - 0.5) * 140, p.surfaceY);
         this.fx.quip(p.x, p.surfaceY - 150, 'SCORCHED!', '#ff8a3d', 40);
@@ -4569,11 +4579,11 @@ export class GameScene extends Phaser.Scene implements Arena {
           this.fx.quip(q.x, q.surfaceY - 130, 'STROMBOLI HOLDS!', '#e0a050', 32);
           continue;
         }
-        this.time.delayedCall(80, () => this.applyStomp(q, f, 1, false));
+        this.clock.after(80, () => this.applyStomp(q, f, 1, false));
       }
     }
     // the possessed Diavola sets your own pizza alight
-    if (p === this.possessedPizza && hasRule(p, Rule.HauntedFire)) this.time.delayedCall(600, () => !p.dead && this.hitPizza(p, 1, 'CURSED FIRE!', '#c9a8ff'));
+    if (p === this.possessedPizza && hasRule(p, Rule.HauntedFire)) this.clock.after(600, () => !p.dead && this.hitPizza(p, 1, 'CURSED FIRE!', '#c9a8ff'));
     // retaliation
     const burns = p !== this.possessedPizza ? ruleOf(p, Rule.StompBurn) : undefined;
     if (!f.type.traits.includes('immuneBurn') && (burns || st.stompBurn > 0)) {
@@ -4624,7 +4634,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     // Emergency Dough: a pizza down to its last slice regains 3, once
     if (!p.dead && p.slices === 1 && this.run.armedTrick(Trick.LastDough)) {
       this.run.consume(this.run.armedTrick(Trick.LastDough)!);
-      this.time.delayedCall(300, () => {
+      this.clock.after(300, () => {
         this.healPizza(p, 3);
         this.fx.quip(p.x, p.surfaceY - 160, 'EMERGENCY DOUGH!', '#f6e6c4', 42);
       });
@@ -4665,7 +4675,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     else if (this.run.armedTrick(Trick.GuardianAngel)) {
       this.run.consume(this.run.armedTrick(Trick.GuardianAngel)!);
       rises = true;
-      this.time.delayedCall(1100, () => {
+      this.clock.after(1100, () => {
         p.revive(4);
         this.fx.healBurst(p.x, p.surfaceY);
         this.fx.quip(p.x, p.surfaceY - 160, 'PIZZA ANGEL!', '#ffffff', 52);
@@ -4675,7 +4685,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     } else if (hasRule(p, Rule.Rise) && !p.flags.rose && !haunted) {
       p.flags.rose = true;
       rises = true;
-      this.time.delayedCall(1100, () => {
+      this.clock.after(1100, () => {
         p.revive(ruleOf(p, Rule.Rise) ?? 1);
         this.fx.healBurst(p.x, p.surfaceY);
         this.fx.quip(p.x, p.surfaceY - 160, 'CARBONARA RISES!', '#fff6c0', 48);
@@ -4687,7 +4697,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     // Second Oven: once a run, losing the last pizza brings every pizza back on 3 slices
     if (!this.alivePizzas().length && !rises && this.kit.secondOven()) {
       rises = true;
-      this.time.delayedCall(1100, () => {
+      this.clock.after(1100, () => {
         for (const q of this.pizzas) {
           q.revive(Math.min(3, q.maxSlices));
           this.fx.healBurst(q.x, q.surfaceY);
@@ -4700,7 +4710,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       });
     }
     if (!this.alivePizzas().length && !rises) {
-      this.time.delayedCall(1300, () => {
+      this.clock.after(1300, () => {
         if (!this.alivePizzas().length) this.gameOver();
       });
     }
@@ -4719,7 +4729,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       feet: () => this.feet,
       live: () => this.feet.filter((f) => f.hittable && !f.phased),
       pizzas: () => this.pizzas,
-      now: () => this.nowT,
+      now: () => this.clock.now,
       stats: () => this.run.stats,
       wave: () => this.run.wave,
       heat: () => this.run.heat,
@@ -4840,7 +4850,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.heroT.tick += real;
     if (this.heroT.tick < 0.25 || !this.waveActive) return;
     this.heroT.tick = 0;
-    this.tracker.emit('tick', { feet: this.feet, now: this.nowT });
+    this.tracker.emit('tick', { feet: this.feet, now: this.clock.now });
     bestGoal('crustPeak', save.crusts);
     // a foot knocked all the way back up to the top of its dive
     for (const f of this.feet) {
@@ -4930,10 +4940,10 @@ export class GameScene extends Phaser.Scene implements Arena {
       // its own visual (src/game/abilityFx.ts) plays once the effects below have picked their feet
       this.abilityHits = new Map();
       this.peelFx.emit(PeelFx.Named, { name: a.name, color, x: W / 2, y: 420, big: true });
-      this.lastSlam = this.nowT;
+      this.lastSlam = this.clock.now;
     } else if (big) {
       // hand-built moves stage their own moment
-      this.lastSlam = this.nowT;
+      this.lastSlam = this.clock.now;
     } else if (a.trigger.t === 'every' || a.trigger.t === 'wave') {
       this.peelFx.emit(PeelFx.Named, { name: a.name, color, x: ctx.x ?? this.peelPos.x, y: ctx.y ?? this.peelPos.y, big: false });
     }
@@ -5031,8 +5041,8 @@ export class GameScene extends Phaser.Scene implements Arena {
         break;
       case 'mark':
         for (const f of targets(e.at)) {
-          f.markMult = Math.max(f.markUntil > this.nowT ? f.markMult : 1, e.mult);
-          f.markUntil = this.nowT + e.sec;
+          f.markMult = Math.max(f.markUntil > this.clock.now ? f.markMult : 1, e.mult);
+          f.markUntil = this.clock.now + e.sec;
           this.peelFx.emit(PeelFx.Mark, { foot: f, color });
         }
         break;
@@ -5120,8 +5130,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     audio.sfx('sfx_whoosh', { volume: 1, rate: 0.7 });
     this.tweens.add({ targets: big, x: W + 400, angle: -70, duration: 520, ease: 'Sine.InOut', onComplete: () => big.destroy() });
     this.abilityFx.classic(big);
-    this.time.delayedCall(230, () => {
-      this.lastSlam = this.nowT;
+    this.clock.after(230, () => {
+      this.lastSlam = this.clock.now;
       audio.sfx('sfx_crit');
       audio.sfx('sfx_explosion', { volume: 0.8 });
       this.shake(420, 0.012);
@@ -5193,8 +5203,8 @@ export class GameScene extends Phaser.Scene implements Arena {
         for (const f of this.feet) {
           if (!f.hittable || f.distanceTo(cx, cy) > 30) continue;
           const cd = this.cutterCd.get(f) ?? 0;
-          if (cd > this.nowT) continue;
-          this.cutterCd.set(f, this.nowT + 0.35);
+          if (cd > this.clock.now) continue;
+          this.cutterCd.set(f, this.clock.now + 0.35);
           this.dealDamage(f, st.cutterDmg + st.damage * 0.4, { source: 'cutter', knock: 60, x: cx, y: cy });
           audio.sfx('sfx_slap_2', { volume: 0.35, rate: 1.6, throttle: 80 });
           this.fx.impact(cx, cy, false);
@@ -5274,7 +5284,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         }
       }
     }
-    for (const g of this.garlicAuras) g.setAlpha((0.18 + Math.sin(this.nowT * 3) * 0.07) * glow);
+    for (const g of this.garlicAuras) g.setAlpha((0.18 + Math.sin(this.nowT * 3) * 0.07) * glow); // real-time: the garlic aura's pulse (a look)
     for (const p of this.alivePizzas()) {
       const every = ruleOf(p, Rule.Regen);
       if (!every) continue;
@@ -5307,7 +5317,7 @@ export class GameScene extends Phaser.Scene implements Arena {
           this.pointer.y += (near.f.cy - this.pointer.y) * assist * 0.12;
         }
       }
-      this.pointer.lastMove = this.nowT;
+      this.pointer.lastMove = this.nowT; // real-time: the pointer's last move (input)
       this.pointer.touch = false;
       if (this.peelSlowT <= 0) Object.assign(this.peelPos, { x: this.pointer.x, y: this.pointer.y });
     } else if (ev.type === 'lane') {
@@ -5445,25 +5455,12 @@ export class GameScene extends Phaser.Scene implements Arena {
   }
 
   // ——— Frame ———
-  update(_time: number, deltaMs: number): void {
-    // dev: the hitbox overlay draws every live target's hit area and recent smacks
-    if (smackLog.overlay && !this.hitboxes) this.hitboxes = new HitboxOverlay(this);
-    this.hitboxes?.draw(this.clickables);
-    this.sweepClickables(Math.min(0.05, deltaMs / 1000));
+  /** One fixed step of the world: `real` seconds (1/60) of the frame's time, slowed by hit-stop, slow-mo and Speed
+   *  Force into the world's `dt` (the step the feet, the perks, the fights and the game clock move on). */
+  private worldStep(real: number): void {
+    // (the lane caches are per step)
     this.frameNo++;
-    const real = Math.min(0.05, deltaMs / 1000);
-    this.nowT += real;
-    this.backdrop.update(real);
-    contentFx.tick(this, real);
-    pad.poll(real);
-    ui.hud.setFps(this.game.loop.actualFps);
-    // the run clock: real time (not slow-mo), and the scene doesn't update while paused or with the tab hidden
-    if (!this.over && !this.timerStopped) {
-      // kept in whole microseconds (the frame's timestamp has sub-millisecond precision), shown to the millisecond
-      this.run.elapsedUs += Math.round(Math.min(250, deltaMs) * 1000);
-      this.run.elapsed = this.run.elapsedUs / 1e6;
-      ui.hud.setTime(this.run.elapsed);
-    }
+    for (const f of this.feet) f.beginStep();
     let scale = 1;
     if (this.hitStop > 0) {
       this.hitStop -= real;
@@ -5495,10 +5492,6 @@ export class GameScene extends Phaser.Scene implements Arena {
       this.peelPos.y = this.pointer.y;
     }
     if (this.hurryT > 0) this.hurryT -= dt;
-    const touchIdle = this.pointer.touch && this.nowT - this.pointer.lastMove > 0.5;
-    this.peel.setPosition(this.peelPos.x, this.peelPos.y).setVisible(!this.inUpgrade && !this.over && !touchIdle);
-    this.lookFx?.tick(real);
-    this.peelTrailTick();
     // the game clock moves with the world (between waves and after the run too, so what's in the air lands or goes)
     if (!this.paused) this.clock.tick(dt);
     if (!this.paused && !this.over && !this.inUpgrade) {
@@ -5533,6 +5526,43 @@ export class GameScene extends Phaser.Scene implements Arena {
       }
       this.checkWaveEnd();
     }
+  }
+
+  update(_time: number, deltaMs: number): void {
+    // dev: the hitbox overlay draws every live target's hit area and recent smacks
+    if (smackLog.overlay && !this.hitboxes) this.hitboxes = new HitboxOverlay(this);
+    this.hitboxes?.draw(this.clickables);
+    this.sweepClickables(Math.min(0.05, deltaMs / 1000));
+    const real = Math.min(0.05, deltaMs / 1000);
+    this.nowT += real;
+    this.backdrop.update(real);
+    contentFx.tick(this, real);
+    pad.poll(real);
+    ui.hud.setFps(this.game.loop.actualFps);
+    // the run clock: real time (not slow-mo), and the scene doesn't update while paused or with the tab hidden
+    if (!this.over && !this.timerStopped) {
+      // kept in whole microseconds (the frame's timestamp has sub-millisecond precision), shown to the millisecond
+      this.run.elapsedUs += Math.round(Math.min(250, deltaMs) * 1000);
+      this.run.elapsed = this.run.elapsedUs / 1e6;
+      ui.hud.setTime(this.run.elapsed);
+    }
+    // the world moves on whole fixed steps, 60 a second (docs/core-split-plan.md, stage 2: Tron's decision 1): the
+    // frame's real time goes into the accumulator and comes out as steps, so every machine (and the sim) plays the
+    // same steps whatever its frame rate. The feet are drawn between their last two steps.
+    for (const f of this.feet) f.endBetween();
+    this.stepAcc = Math.min(this.stepAcc + real, STEP_SEC * 4);
+    while (this.stepAcc >= STEP_SEC - STEP_EPS) {
+      this.stepAcc = Math.max(0, this.stepAcc - STEP_SEC);
+      this.worldStep(STEP_SEC);
+    }
+    if (this.lerpFeet) {
+      const k = Math.min(1, this.stepAcc / STEP_SEC);
+      for (const f of this.feet) f.drawBetween(k);
+    }
+    const touchIdle = this.pointer.touch && this.nowT - this.pointer.lastMove > 0.5; // real-time: the pointer's last move (input)
+    this.peel.setPosition(this.peelPos.x, this.peelPos.y).setVisible(!this.inUpgrade && !this.over && !touchIdle);
+    this.lookFx?.tick(real);
+    this.peelTrailTick();
     for (const p of this.pizzas) {
       let best: Foot | null = null;
       let threat = 0;
@@ -5731,7 +5761,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     audio.duck(1);
     ui.hud.banner('SECOND CHANCE', `Wave ${this.run.wave} again`, 'loc');
     const w = this.run.wave;
-    this.time.delayedCall(1800, () => this.beginWave(w));
+    this.clock.after(1800, () => this.beginWave(w));
     const loc = locationFor(w);
     audio.music(this, isBossWave(w) ? bossMusic(backdropFor(w) as ArenaId) : LOCATION_MUSIC[loc], 800);
   }
@@ -5900,7 +5930,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       audio.sfx('sfx_gameover');
       this.time.delayedCall(900, () => audio.sting('music_gameover', 0.9));
     } else audio.stop('music', 400);
-    for (const f of this.aliveFeet()) this.time.delayedCall(Math.random() * 600, () => f.alive && f.escape());
+    for (const f of this.aliveFeet()) this.clock.after(Math.random() * 600, () => f.alive && f.escape());
     const canSecond = !quit && !victory && !banked && this.run.heat !== 'inferno' && save.crusts >= this.secondChanceCost();
     const finish = () => {
       // the run really ends here, not before the Second Chance choice (taking it keeps the hero going)
@@ -5927,7 +5957,8 @@ export class GameScene extends Phaser.Scene implements Arena {
       return { crusts, newBest };
     };
     const secs = r.elapsed;
-    this.time.delayedCall(quit ? 200 : 2000, () => {
+    // the end-of-run screens come up in real time (the run is over: nothing here is play)
+    this.time.delayedCall(quit ? 200 : 2000, /* visual-only: the run summary and game-over screens (ui.gameOver is a DOM screen) */ () => {
       audio.duck(0.6);
       const restart = (data: GameStart) => {
         ui.closeAll();

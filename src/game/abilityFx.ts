@@ -36,6 +36,7 @@ import { peelCanvas } from './peels';
 import { specFor, type Spec, type Step, type TexRef } from './abilityFxSpecs';
 import type { Fx } from './Fx';
 import { PeelFx, type PeelFxBus } from './peelFxEvents';
+import { clockOf } from '../core/clock';
 
 export interface AfxHost {
   sc: Phaser.Scene;
@@ -177,7 +178,7 @@ class Play {
   /** Run `fn` after `ms` (cosmetic randomness inside). */
   at(ms: number, fn: () => void): void {
     if (ms <= 0) cosm(fn);
-    else this.sc.time.delayedCall(ms, () => cosm(fn));
+    else clockOf(this.sc).after(ms, () => cosm(fn));
   }
 
   own<T extends Phaser.GameObjects.GameObject>(o: T, under = false): T {
@@ -352,7 +353,7 @@ export class AbilityFx {
       if (!this.sc.textures.exists(k)) continue;
       const i = this.sc.add.image(4, 4, k).setScale(0.02).setAlpha(0.01);
       this.h.layer.add(i);
-      this.sc.time.delayedCall(80, () => i.destroy());
+      clockOf(this.sc).after(80, () => i.destroy());
     }
     audio.preload(this.sc, spec.sfx.map((s) => s[0]));
     this.ready.add(key);
@@ -395,7 +396,7 @@ export class AbilityFx {
         for (const r of hits) p.land(r, 0);
       });
     });
-    this.sc.time.delayedCall(LIFETIME, () => {
+    clockOf(this.sc).after(LIFETIME, () => {
       for (const o of [...p.objs]) o.destroy();
     });
   }
@@ -542,7 +543,7 @@ export class AbilityFx {
           }
       });
     });
-    this.sc.time.delayedCall(LIFETIME, () => {
+    clockOf(this.sc).after(LIFETIME, () => {
       for (const o of [...p.objs]) o.destroy();
     });
   }

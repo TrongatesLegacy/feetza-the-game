@@ -12,8 +12,8 @@
 //
 // "Gameplay", precisely (names are matched by spelling, as in the other rules):
 // - a call of a gameplay verb (GAMEPLAY_CALLS): damage and kills, slices and pizzas, a foot's state (stun, knock,
-//   setState…), the peel, spawns, lanes and the fight's flow, tips, score and the meter, and the continuations fights
-//   pass down (onLand, onHit, onClear, onFail…);
+//   setState…), the peel, spawns, lanes and the fight's flow, the run's flow (beginWave, spawnBoss, openUpgrades,
+//   gameOver…), tips, score and the meter, and the continuations fights pass down (onLand, onHit, onClear, onFail…);
 // - a draw from the gameplay random stream: Math.random(), rnd(…), Phaser.Math.Between / FloatBetween / RND.*,
 //   Phaser.Utils.Array.GetRandom / Shuffle (crand / cpick are the cosmetic stream, and allowed);
 // - a write to a gameplay field (GAMEPLAY_FIELDS: hp, puppet, shielded, target, laneX, burnT…), to anything under a
@@ -46,6 +46,8 @@ const GAMEPLAY_CALLS = new Set([
   // spawns, lanes and the fight's flow
   'spawn', 'spawnExtraBoss', 'relane', 'assignLane', 'lockLane', 'retreat', 'setMinions', 'pauseSpawns', 'order',
   'hurry', 'cancelHurry', 'takeLane', 'windup', 'hitProp', 'twin', 'shield',
+  // the run's flow (the scene's own steps: a wave, a boss, the shop, the end)
+  'beginWave', 'spawnBoss', 'spawnMini', 'spawnFoot', 'gameOver', 'victory', 'actComplete', 'openUpgrades', 'placeNewPizza', 'applyStomp',
   // tips, score and the meter
   'giveTips', 'addScore', 'addCoins', 'chargeMeter', 'recompute',
   // the continuations a fight passes down
@@ -64,11 +66,11 @@ const FOOT_NAMES = new Set(['f', 'foot', 'boss']);
 const LOOK_OBJECTS = new Set(['fx', 'audio', 'cameras', 'add', 'make', 'tweens', 'textures']);
 const RANDOM_MEMBERS = new Set(['Between', 'FloatBetween', 'RND', 'GetRandom', 'Shuffle']);
 
-const name = (n) => (n?.type === 'Identifier' ? n.name : n?.type === 'Literal' ? String(n.value) : null);
-const unwrap = (n) => (n?.type === 'ChainExpression' ? n.expression : n);
+export const name = (n) => (n?.type === 'Identifier' ? n.name : n?.type === 'Literal' ? String(n.value) : null);
+export const unwrap = (n) => (n?.type === 'ChainExpression' ? n.expression : n);
 
 /** The names along a member chain, outermost last: a.sc.fx.burn → ['a', 'sc', 'fx', 'burn']. */
-function chain(n) {
+export function chain(n) {
   n = unwrap(n);
   const out = [];
   while (n && n.type === 'MemberExpression') {
@@ -107,6 +109,50 @@ function precededByVisualOnly(sourceCode, node) {
   return comments.some((c) => /^\s*visual-only:\s*\S/.test(c.value));
 }
 
+/** The gameplay check over a callback's body (shared with effects/no-gameplay-in-timers): reports each gameplay call,
+ *  random draw and state write in `fn` (nested functions too) through `context`, with the messageIds 'call', 'random'
+ *  and 'write'. */
+export function gameplayChecker(context) {
+  const isFoot = footChecker(context);
+  return function check(fn) {
+    const visit = (n) => {
+      if (!n || typeof n.type !== 'string') return;
+      if (n.type === 'CallExpression') {
+        const c = chain(n.callee);
+        const last = c[c.length - 1];
+        const looks = c.slice(0, -1).some((x) => LOOK_OBJECTS.has(x));
+        if (c[0] === 'Math' && last === 'random') context.report({ node: n, messageId: 'random', data: { what: 'Math.random()' } });
+        else if (c.length === 1 && last === 'rnd') context.report({ node: n, messageId: 'random', data: { what: 'rnd()' } });
+        else if (c[0] === 'Phaser' && c.some((x) => RANDOM_MEMBERS.has(x))) context.report({ node: n, messageId: 'random', data: { what: c.join('.') } });
+        else if (!looks && GAMEPLAY_CALLS.has(last)) context.report({ node: n, messageId: 'call', data: { what: `${last}()` } });
+      }
+      if (n.type === 'AssignmentExpression' || n.type === 'UpdateExpression') {
+        const target = unwrap(n.type === 'AssignmentExpression' ? n.left : n.argument);
+        if (target.type === 'MemberExpression') {
+          const c = chain(target);
+          const field = c[c.length - 1];
+          const what = c.join('.');
+          if (GAMEPLAY_FIELDS.has(field) || c.slice(0, -1).includes('brain') || c.slice(0, -1).includes('run')) context.report({ node: n, messageId: 'write', data: { what } });
+          else if ((field === 'x' || field === 'y') && c.length === 2 && isFoot(c.slice(0, 1))) context.report({ node: n, messageId: 'write', data: { what } });
+        }
+      }
+      for (const k of Object.keys(n)) {
+        if (k === 'parent') continue;
+        const v = n[k];
+        if (Array.isArray(v)) v.forEach((x) => x && typeof x.type === 'string' && visit(x));
+        else if (v && typeof v.type === 'string') visit(v);
+      }
+    };
+    visit(fn.body ?? fn);
+  };
+}
+
+/** Is `c` (a member chain) a foot? (f, foot, boss; inside Foot.ts, `this` is the foot) */
+export function footChecker(context) {
+  const inFoot = /(^|[\\/])Foot\.ts$/.test(context.filename ?? '');
+  return (c) => c.length === 1 && (FOOT_NAMES.has(c[0]) || (inFoot && c[0] === 'this'));
+}
+
 const noGameplayInTweens = {
   meta: {
     type: 'problem',
@@ -122,40 +168,8 @@ const noGameplayInTweens = {
   },
   create(context) {
     const sourceCode = context.sourceCode;
-    // inside Foot.ts, `this` is the foot
-    const inFoot = /(^|[\\/])Foot\.ts$/.test(context.filename ?? '');
-    const isFoot = (c) => c.length === 1 && (FOOT_NAMES.has(c[0]) || (inFoot && c[0] === 'this'));
-    const check = (fn) => {
-      const visit = (n) => {
-        if (!n || typeof n.type !== 'string') return;
-        if (n.type === 'CallExpression') {
-          const c = chain(n.callee);
-          const last = c[c.length - 1];
-          const looks = c.slice(0, -1).some((x) => LOOK_OBJECTS.has(x));
-          if (c[0] === 'Math' && last === 'random') context.report({ node: n, messageId: 'random', data: { what: 'Math.random()' } });
-          else if (c.length === 1 && last === 'rnd') context.report({ node: n, messageId: 'random', data: { what: 'rnd()' } });
-          else if (c[0] === 'Phaser' && c.some((x) => RANDOM_MEMBERS.has(x))) context.report({ node: n, messageId: 'random', data: { what: c.join('.') } });
-          else if (!looks && GAMEPLAY_CALLS.has(last)) context.report({ node: n, messageId: 'call', data: { what: `${last}()` } });
-        }
-        if (n.type === 'AssignmentExpression' || n.type === 'UpdateExpression') {
-          const target = unwrap(n.type === 'AssignmentExpression' ? n.left : n.argument);
-          if (target.type === 'MemberExpression') {
-            const c = chain(target);
-            const field = c[c.length - 1];
-            const what = c.join('.');
-            if (GAMEPLAY_FIELDS.has(field) || c.slice(0, -1).includes('brain') || c.slice(0, -1).includes('run')) context.report({ node: n, messageId: 'write', data: { what } });
-            else if ((field === 'x' || field === 'y') && c.length === 2 && isFoot(c.slice(0, 1))) context.report({ node: n, messageId: 'write', data: { what } });
-          }
-        }
-        for (const k of Object.keys(n)) {
-          if (k === 'parent') continue;
-          const v = n[k];
-          if (Array.isArray(v)) v.forEach((x) => x && typeof x.type === 'string' && visit(x));
-          else if (v && typeof v.type === 'string') visit(v);
-        }
-      };
-      visit(fn.body ?? fn);
-    };
+    const isFoot = footChecker(context);
+    const check = gameplayChecker(context);
     const callback = (prop) => {
       const comments = sourceCode.getCommentsBefore(prop);
       const marked = comments.find((c) => /^\s*visual-only\b/.test(c.value));

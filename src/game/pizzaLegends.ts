@@ -52,6 +52,7 @@ import { Action, Hit, Unit, type ActionData } from '../effects';
 import { Act3Legends, LEGEND3_SFX } from './pizzaLegends3';
 import { Act4Legends, LEGEND4_SFX } from './pizzaLegends4';
 import { Legends4View } from './legendView4';
+import { clockOf } from '../core/clock';
 
 /** Sounds the Legendaries' perks play that aren't loaded at boot: Nonna's spoon and rolling pin, the Head Waiter's
  *  tray, wood and sauce smacks. All credited already. (The Legendaries' own synthesized sounds, sfx_legendbake,
@@ -199,7 +200,7 @@ export class LegendKit {
       p.addSlices(n);
       got.push(p);
     }
-    if (got.length) this.sc.time.delayedCall(900, () => this.bakeSlices(got, n, bakers[0]));
+    if (got.length) clockOf(this.sc).after(900, () => this.bakeSlices(got, n, bakers[0]));
   }
 
   /** The wave closes: the citadel's keep flies all its pennants again in the shop (ready for the next wave). */
@@ -273,7 +274,7 @@ export class LegendKit {
       a.sfx('sfx_nonna_spoon', { volume: 0.75, throttle: 200 });
       this.sc.tweens.add({ targets: lad, rotation: aim - dir * 0.08, scaleY: scale * 1.06, duration: 110, ease: 'Cubic.In' });
     });
-    this.sc.time.delayedCall(240, () => {
+    clockOf(this.sc).after(240, () => {
       // the THWACK: the ladle squashes against the foot, the ragù flies
       a.sfx('sfx_smack_wood_heavy', { volume: 0.85 });
       a.sfx('sfx_smack_sauce_heavy', { volume: 0.45 });
@@ -374,7 +375,7 @@ export class LegendKit {
       // (Sine.InOut: where along its run the tray is at each moment)
       const u = cross(f.cx);
       const t = (Math.acos(1 - 2 * u) / Math.PI) * ms;
-      this.sc.time.delayedCall(t, () => this.bat(f, light));
+      clockOf(this.sc).after(t, () => this.bat(f, light));
     }
     this.sc.time.delayedCall(ms - 120, () => a.sfx('sfx_headwaiter_trayclang', { volume: 0.4 }));
   }
@@ -420,7 +421,7 @@ export class LegendKit {
     for (let i = 0; i < 2; i++) this.sc.time.delayedCall(180 + i * 160, () => a.fx.ring(src.x, src.surfaceY - 10, look.col, 3 + i * 1.6, 0.28));
     a.quip(src.x, src.surfaceY - 300, 'THE FIRST BAKE: ALL FRESH!', look.css, 42);
     pies.forEach((p, i) => {
-      this.sc.time.delayedCall(260 + Math.abs(p.x - src.x) * 0.25 + i * 20, () => {
+      clockOf(this.sc).after(260 + Math.abs(p.x - src.x) * 0.25 + i * 20, () => {
         if (p.dead) return;
         for (let k = 0; k < (light ? 2 : 4); k++) {
           const s = this.img(p.x + (crand() - 0.5) * p.radius, p.surfaceY - 30, 'p_steam', true).setScale(0.25).setAlpha(0.8);
@@ -479,12 +480,12 @@ export class LegendKit {
     a.quip(src.x, src.surfaceY - 320, 'BIG TOP!', look.css, 50);
     this.sc.tweens.add({ targets: [cart, barrel], y: cy, alpha: 1, scale: k, duration: 260, ease: 'Back.Out' });
     // it swings round to aim (anticipation), squashes, and fires
-    this.sc.time.delayedCall(260, () => {
+    clockOf(this.sc).after(260, () => {
       if (!barrel.active) return;
       this.sc.tweens.add({ targets: barrel, rotation: aimAt(), duration: 220, ease: 'Sine.InOut' });
       this.sc.tweens.add({ targets: [cart, barrel], scaleY: k * 0.9, scaleX: k * 1.06, duration: 200, ease: 'Quad.In' });
     });
-    this.sc.time.delayedCall(500, () => {
+    clockOf(this.sc).after(500, () => {
       if (!barrel.active) return;
       const ang = barrel.rotation;
       const len = 300 * 0.84 * k;
@@ -558,7 +559,7 @@ export class LegendKit {
       this.h.strike(target, 'bigTopCannon', Action.Damage(Hit.Legend(Unit.Mult(8)), { knock: Unit.Amount(350) }));
       a.quip(target.x, target.cy - 200, 'CANNON PIE! ×8', legendLook('bigtoppie').css, 44);
     }
-    this.sc.time.delayedCall(220, () => this.laugh(light, target));
+    clockOf(this.sc).after(220, () => this.laugh(light, target));
   }
 
   /** Every foot on the table laughs: "HA!"s over them, a giggle, and they're stunned (bosses only giggle, slowed). */
@@ -628,7 +629,7 @@ export class LegendKit {
     if (!n) return;
     const a = this.a;
     const look = legendLook('sandcastlecitadel');
-    this.sc.time.delayedCall(700, () => {
+    clockOf(this.sc).after(700, () => {
       a.sfx('sfx_sandcastle_walls', { volume: 0.5, throttle: 300 });
       for (const c of this.citadel) {
         if (c.p.dead || c.p.type.perk !== c.perk) continue;
@@ -780,14 +781,14 @@ export class LegendKit {
       // (the crest runs 260 px ahead of the wave's middle)
       const u = cross(f.cx - dir * 260 * sc);
       const t = (Math.acos(1 - 2 * u) / Math.PI) * ms;
-      this.sc.time.delayedCall(t, () => this.wash(f, light));
+      clockOf(this.sc).after(t, () => this.wash(f, light));
     }
     // and as it passes each pizza, a slice back
     const n = pies.length;
     for (const p of a.alivePizzas()) {
       const u = cross(p.x - dir * 260 * sc);
       const t = (Math.acos(1 - 2 * u) / Math.PI) * ms;
-      this.sc.time.delayedCall(t, () => {
+      clockOf(this.sc).after(t, () => {
         if (p.dead) return;
         this.h.heal(p, n);
         a.fx.ring(p.x, p.surfaceY - 24, look.col, 2, 0.42);

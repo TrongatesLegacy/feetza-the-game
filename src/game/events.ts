@@ -239,7 +239,7 @@ function chest(a: Arena, mimic: boolean, rw: EventRewards): void {
     },
   });
   if (mimic) {
-    a.sc.time.delayedCall(7000, () => {
+    clockOf(a.sc).after(7000, () => {
       if (done) return;
       done = true;
       bar.destroy();
@@ -255,7 +255,7 @@ function chest(a: Arena, mimic: boolean, rw: EventRewards): void {
       rw.spawnMimic(x);
     });
   } else {
-    a.sc.time.delayedCall(14000, () => {
+    clockOf(a.sc).after(14000, () => {
       if (done) return;
       done = true;
       rw.missed?.('chest');

@@ -27,6 +27,7 @@ import type { Arena } from '../arena';
 import type { Foot } from '../Foot';
 import { clearLane, obscureLane } from '../laneShade';
 import type { Pizza } from '../Pizza';
+import { type ClockTween, clockOf } from '../../core/clock';
 
 type P2 = [number, number];
 
@@ -553,11 +554,13 @@ export function startDevour(a: Arena, o: DevourOpts): Devour {
   };
 
   let done = false;
+  // (it steps with the world: a ticker on the game clock, so the pull and the gulp land on the same steps at any frame rate)
+  let ticker: ClockTween | null = null;
   const finish = () => {
     if (done) return;
     done = true;
     live.on = false;
-    sc.events.off('postupdate', tick);
+    ticker?.remove();
     sc.events.off('pause', onPause);
     sc.events.off('resume', onResume);
     sc.events.off('shutdown', finish);
@@ -576,7 +579,7 @@ export function startDevour(a: Arena, o: DevourOpts): Devour {
   };
   sc.events.once('shutdown', finish);
 
-  // ——— each frame ———
+  // ——— each step (a ticker on the game clock) ———
   const t0 = a.now();
   let last = t0;
   let painted = true;
@@ -1041,6 +1044,6 @@ export function startDevour(a: Arena, o: DevourOpts): Devour {
       } else setSink(Math.min(T.sinkA, st.t));
     },
   };
-  sc.events.on('postupdate', tick);
+  ticker = clockOf(sc).timer({ delay: 16, loop: true, callback: tick });
   return dev;
 }

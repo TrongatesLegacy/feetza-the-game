@@ -202,7 +202,7 @@ export class Pizza {
   stoneFlash(ms = 650): void {
     if (!this.root.active || this.dead) return;
     const sc = this.scene;
-    this.stoneUntil = sc.time.now + ms - 10;
+    this.stoneUntil = sc.time.now + ms - 10; // real-time: the stone tint's own time (a look)
     this.img.setTint(0xb4ada0);
     this.plate.setTint(0xc8c2b6);
     const crack = sc.add.graphics();
@@ -607,7 +607,7 @@ export class Pizza {
     this.label.setColor(col).setAlpha(this.dead ? 0.75 : 0.92);
     // an enhanced perk reads in gold
     this.perkLabel.setColor(this.enhanced && !this.dead && !this.stale ? '#ffd23f' : col).setAlpha(this.dead ? 0.75 : this.stale ? 0.8 : this.enhanced ? 1 : 0.92);
-    if (this.scene.time.now < this.stoneUntil) this.img.setTint(0xb4ada0);
+    if (this.scene.time.now < this.stoneUntil) this.img.setTint(0xb4ada0); // real-time: the stone tint's own time (a look)
     else if (this.perkFrozen) this.img.setTint(0xb8e2ff);
     else if (this.stale) this.img.setTint(0xc8d4a0);
     else this.img.clearTint();

@@ -494,7 +494,7 @@ const thrym = (): Brain => {
       },
       onComplete: () => a.sc.tweens.add({ targets: streak, alpha: 0, duration: 300, onComplete: () => streak.destroy() }),
     });
-    a.sc.time.delayedCall(450, () => {
+    clockOf(a.sc).after(450, () => {
       if (!f.alive || !a.inWave() || sealed) return;
       const block = hitProp(a, {
         key: 'p_iceblock',
@@ -753,7 +753,7 @@ const thrym = (): Brain => {
         delete own.takeSlices;
         return [];
       };
-      a.sc.time.delayedCall(0, () => delete own.takeSlices);
+      clockOf(a.sc).after(0, () => delete own.takeSlices);
     },
     onDeath: (f, a) => {
       unseal(f, a, false);
@@ -1166,7 +1166,7 @@ const jormungandr = (): Brain => {
           // phase 3: venom at the peel
           if (f.phase >= 3 && !c.venom) {
             c.venom = true;
-            a.sc.time.delayedCall(500, () => {
+            clockOf(a.sc).after(500, () => {
               if (!f.alive || cycle.stage !== 'up') return;
               a.sfx('sfx_jormungandr_venom');
               const [mx, my] = mouthOffset(H.face, H.tilt, H.scale);
@@ -1498,7 +1498,7 @@ const surtr = (): Brain => {
     // embers gather first
     mark(a, 'p_reticle', p.x, p.surfaceY - 30, 0.9, 0.75).setTint(0xff7a1a);
     for (let i = 0; i < 6; i++) a.sc.time.delayedCall(i * 120, () => a.fx.burn(p.x + (crand() - 0.5) * 180, p.surfaceY - 10));
-    a.sc.time.delayedCall(900, () => f.alive && a.inWave() && ignite(a, p));
+    clockOf(a.sc).after(900, () => f.alive && a.inWave() && ignite(a, p));
   };
 
   const finishSword = (a: Arena) => {
@@ -1596,7 +1596,7 @@ const surtr = (): Brain => {
     a.shake(700, 0.016);
     a.rumble(1, 500);
     const spare = h.rank <= 1;
-    lanePizzas(a).forEach((p, i) => a.sc.time.delayedCall(80 + i * 110, () => f.alive && a.inWave() && hitSoft(a, p, SWEEP[h.rank], 'SWEPT!', '#ff7a1a', spare)));
+    lanePizzas(a).forEach((p, i) => clockOf(a.sc).after(80 + i * 110, () => f.alive && a.inWave() && hitSoft(a, p, SWEEP[h.rank], 'SWEPT!', '#ff7a1a', spare)));
   };
 
   return {
@@ -1631,7 +1631,7 @@ const surtr = (): Brain => {
         a.shake(900, 0.012);
         for (let i = 0; i < 24; i++) a.sc.time.delayedCall(i * 40, () => a.fx.burn(crand() * 1920, 760 + crand() * 60));
         a.quip(960, 330, 'RAGNARÖK HAS COME!', '#ffb24a', 50);
-        a.sc.time.delayedCall(1200, () => f.alive && lightOne(f, a));
+        clockOf(a.sc).after(1200, () => f.alive && lightOne(f, a));
       }
       if (vulnT > 0) {
         vulnT -= dt;

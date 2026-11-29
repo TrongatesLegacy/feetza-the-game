@@ -115,7 +115,7 @@ export function entrance(a: Arena, f: Foot, o: { sfx: string; quip: string; colo
       const sx = f.root.scaleX;
       const sy = f.root.scaleY;
       a.sc.tweens.add({ targets: f.root, scaleY: sy * 0.8, scaleX: sx * 1.14, duration: 120, yoyo: true, ease: 'Quad.Out', onComplete: () => f.root.setScale(sx, sy) });
-      a.sc.time.delayedCall(500, () => {
+      clockOf(a.sc).after(500, () => {
         f.puppet = false;
         f.shielded = was;
         o.onLanded?.();

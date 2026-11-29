@@ -13,6 +13,7 @@ import type { GuardSnap } from './guardShield';
 import type { Pizza } from './Pizza';
 import { mark } from './bosses/kit';
 import { crand } from '../systems/cosmeticRandom';
+import { clockOf } from '../core/clock';
 
 export interface TrayToss {
   /** Seconds it hangs at his side first (the tell), then its flight down to the pizza. */
@@ -75,12 +76,15 @@ export function tossTray(a: Arena, f: Foot, snap: GuardSnap, p: Pizza, o: TrayTo
     sc.tweens.add({ targets: img, alpha: 0, delay: 220, duration: 260, onComplete: () => img.destroy() });
   };
   const fade = () => sc.tweens.add({ targets: img, alpha: 0, scale: img.scaleX * 0.6, duration: 220, onComplete: () => img.destroy() });
-  const tick = sc.time.addEvent({
+  let last = a.now();
+  const tick = clockOf(sc).timer({
     delay: 16,
     loop: true,
     callback: () => {
-      // (the frame's real time, so a tray flies as fast at 30 fps as at 120)
-      const dt = Math.min(0.05, (sc.game.loop.delta / 1000) * sc.time.timeScale);
+      // (the game clock's time since the last tick: the tray flies at the world's pace)
+      const now = a.now();
+      const dt = Math.min(0.05, now - last);
+      last = now;
       if (over) return;
       if (!a.inWave()) {
         finish(false);

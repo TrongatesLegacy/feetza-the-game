@@ -36,6 +36,7 @@
 // item holds a template string over several lines (re-indenting it would change the string). Names are matched by
 // spelling: a local variable that shadows Effect, Op or Unit counts as them.
 
+import noGameplayInTimers from './timers.js';
 import noGameplayInTweens from './tweens.js';
 
 const ROOTS = new Set(['Effect', 'Op', 'Unit', 'Grows', 'Nth']);
@@ -595,5 +596,6 @@ export default {
     'no-perk-names': noPerkNames,
     'no-own-off-switch': noOwnOffSwitch,
     'no-gameplay-in-tweens': noGameplayInTweens,
+    'no-gameplay-in-timers': noGameplayInTimers,
   },
 };

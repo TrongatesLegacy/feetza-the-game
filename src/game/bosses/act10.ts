@@ -230,7 +230,7 @@ const mirrorpeel = (): Brain => {
     a.sfx('sfx_mirrorpeel_enter');
     a.quip(f.x, 300, 'YOU, BUT BETTER.', '#c8a8ff', 46);
     const ab = playerAbility(a);
-    a.sc.time.delayedCall(1400, () => f.alive && a.quip(f.x, 340, `IT KNOWS ${ab.name.toUpperCase()}!`, hexStr(ab.color), 38));
+    clockOf(a.sc).after(1400, () => f.alive && a.quip(f.x, 340, `IT KNOWS ${ab.name.toUpperCase()}!`, hexStr(ab.color), 38));
     // copycat: every smack of yours is noted (misses too) and copied back at your pizzas
     const sc = bits(a);
     orig = sc.smack;
@@ -289,7 +289,7 @@ const mirrorpeel = (): Brain => {
       charging = false;
       f.tint(null);
     });
-    a.sc.time.delayedCall(sec * 1000, () => {
+    clockOf(a.sc).after(sec * 1000, () => {
       const cancelled = !!f.brain.windupCancelled;
       f.brain.windup = 0;
       end();
@@ -387,7 +387,7 @@ const mirrorpeel = (): Brain => {
         if (copyCd.t <= 0 || copyCd.tick(0)) {
           copyCd.t = copyCd.every;
           copySmack(a, at);
-          if (f.phase >= 3 && h.rank >= 2) a.sc.time.delayedCall(350, () => f.alive && copySmack(a, { x: at.x + (Math.random() < 0.5 ? -400 : 400) }));
+          if (f.phase >= 3 && h.rank >= 2) clockOf(a.sc).after(350, () => f.alive && copySmack(a, { x: at.x + (Math.random() < 0.5 ? -400 : 400) }));
         }
       } else copyCd.t = Math.max(0, copyCd.t - dt);
     },
@@ -527,14 +527,14 @@ const soleprop = (): Brain => {
         // he talks once the phase banner has gone
         a.sc.time.delayedCall(4900, () => f.alive && say(a, f, 'SO. YOU\'RE THE ONE SMACKING MY STAFF.'));
         a.sc.time.delayedCall(7100, () => f.alive && say(a, f, 'I OWN EVERY PIZZERIA IN EVERY WORLD. NOW I OWN YOUR SHOP.'));
-        a.sc.time.delayedCall(9200, () => {
+        clockOf(a.sc).after(9200, () => {
           if (!f.alive) return;
           // the deed of sale, then the stamp
           const deed = a.sc.add.image(960, 560, 'p_contract').setScale(0).setAngle(-4);
           a.fxLayer.add(deed);
           a.sfx('sfx_soleprop_cash');
           a.sc.tweens.add({ targets: deed, scale: 1, duration: 360, ease: 'Back.Out' });
-          a.sc.time.delayedCall(900, () => {
+          clockOf(a.sc).after(900, () => {
             const stamp = a.sc.add.image(960, 600, 'p_sold').setScale(2.4).setAlpha(0);
             a.fxLayer.add(stamp);
             clockOf(a.sc).tween({
@@ -553,7 +553,7 @@ const soleprop = (): Brain => {
           });
         });
         a.sc.time.delayedCall(12300, () => f.alive && say(a, f, 'MY AGENTS WILL BE IN TOUCH.'));
-        a.sc.time.delayedCall(14200, () => {
+        clockOf(a.sc).after(14200, () => {
           if (!f.alive) return;
           a.sfx('sfx_soleprop_leave');
           screenGlitch(a.sc, 700, 0.9);
@@ -698,7 +698,7 @@ const ghostfuture = (): Brain => {
     const h = heat(a);
     const x = Phaser.Math.Clamp(at.x, 140, 1780);
     const y = Phaser.Math.Clamp(at.y, SAFE_TOP + 80, 900);
-    a.sc.time.delayedCall(delay * 1000, () => {
+    clockOf(a.sc).after(delay * 1000, () => {
       if (!f.alive || !a.inWave()) return;
       const tell = h.windup(1.05);
       const print = a.sc.add.image(x, y, 'p_futureprint').setScale(0.2).setAlpha(0);
@@ -724,7 +724,7 @@ const ghostfuture = (): Brain => {
         ringG.destroy();
         print.destroy();
       });
-      a.sc.time.delayedCall(tell * 1000, () => {
+      clockOf(a.sc).after(tell * 1000, () => {
         done();
         if (!f.alive || !a.inWave()) return;
         // the pale foot from the future lands
@@ -972,7 +972,7 @@ const soleunbound = (): Brain => {
         clearSfx: 'sfx_soleunbound_douse',
         onClear: () => a.fx.puff(hot.x, hot.surfaceY - 60, 12),
       });
-      const tick = a.sc.time.addEvent({
+      const tick = clockOf(a.sc).timer({
         delay: every * 1000,
         loop: true,
         callback: () => {
@@ -1037,7 +1037,7 @@ const soleunbound = (): Brain => {
       mirror.destroy();
       gazing = false;
     });
-    a.sc.time.delayedCall(tell * 1000, () => {
+    clockOf(a.sc).after(tell * 1000, () => {
       end();
       if (!f.alive || !a.inWave()) return;
       if (reflected) {
@@ -1114,7 +1114,7 @@ const soleunbound = (): Brain => {
     clockOf(a.sc).tween({ targets: f, x: lastOne ? lastOne.x : 960, y: 420, duration: 900, ease: 'Sine.InOut' });
     // he eats every pizza but one, one gulp at a time
     eaten.forEach((p, i) => {
-      a.sc.time.delayedCall(1000 + i * 650, () => {
+      clockOf(a.sc).after(1000 + i * 650, () => {
         if (!f.alive) return;
         p.flags.eaten = true;
         bits(a).recompute();
@@ -1125,7 +1125,7 @@ const soleunbound = (): Brain => {
         a.sc.tweens.add({ targets: p.root, x: f.cx, y: f.cy, scaleX: 0.1, scaleY: 0.1, alpha: 0, duration: 420, ease: 'Back.In', onComplete: () => p.root.setVisible(false) });
       });
     });
-    a.sc.time.delayedCall(1300 + eaten.length * 650, () => {
+    clockOf(a.sc).after(1300 + eaten.length * 650, () => {
       if (!f.alive) return;
       a.banner('THE LAST SLICE', 'Every peel on the wall lends you its power', 'phase');
       gather(f, a);
@@ -1182,7 +1182,7 @@ const soleunbound = (): Brain => {
     const picks = ids.slice(0, MONTAGE_MAX);
     a.dramatic(0.4);
     picks.forEach((id, i) => {
-      a.sc.time.delayedCall(i * MONTAGE_GAP * 1000, () => {
+      clockOf(a.sc).after(i * MONTAGE_GAP * 1000, () => {
         if (!f.alive) return;
         const ab = abilityFor(id);
         const from = wall.find((w) => w.id === id)?.img;
@@ -1203,7 +1203,7 @@ const soleunbound = (): Brain => {
         });
       });
     });
-    a.sc.time.delayedCall(picks.length * MONTAGE_GAP * 1000 + 500, () => {
+    clockOf(a.sc).after(picks.length * MONTAGE_GAP * 1000 + 500, () => {
       if (!f.alive) return;
       finale = 'smack';
       shield(a, f, false);
@@ -1419,7 +1419,7 @@ const soleunbound = (): Brain => {
       }
       eaten = [];
       bits(a).recompute();
-      a.sc.time.delayedCall(1300, () => {
+      clockOf(a.sc).after(1300, () => {
         a.layoutPizzas();
         a.quip(960, 380, 'THE PIZZAS ARE FREE!', '#ffd23f', 60);
       });

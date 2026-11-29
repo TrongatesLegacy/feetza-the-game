@@ -538,7 +538,7 @@ const headwaiter = (): Brain => {
     a.sfx('sfx_headwaiter_service');
     waiters = [];
     for (let i = 0; i < n; i++) {
-      a.sc.time.delayedCall(i * 380, () => {
+      clockOf(a.sc).after(i * 380, () => {
         if (!f.alive || !a.inWave() || !serving) return;
         // they come in from his side of the table and fan out to their lanes
         const side = f.x < W / 2 ? 1 : -1;
@@ -677,7 +677,7 @@ const headwaiter = (): Brain => {
       endHold();
       recall(f, a);
       // (the delivery waiters' still body without the tray, made for Animated feet off: once they've all gone)
-      a.sc.time.delayedCall(1500, () => {
+      clockOf(a.sc).after(1500, () => {
         if (a.sc.textures.exists('dw_body_bare') && !a.allFeet().some((o) => o.type.id === 'deliverywaiter' && o.state !== 'gone')) a.sc.textures.remove('dw_body_bare');
       });
       if (slowed) setSlow(f, false);
@@ -1157,7 +1157,7 @@ const sweep = (): Brain => {
           a.quip(f.x, f.cy - 150, 'SOOT CLOUD!', '#cfcfcf', 42);
           a.sfx('sfx_sweep_brush');
           for (let i = 0; i < 4; i++) a.sc.time.delayedCall(i * 150, () => a.fx.puff(p.x + (crand() - 0.5) * 120, 140 + i * 60, 10));
-          a.sc.time.delayedCall(700, () => {
+          clockOf(a.sc).after(700, () => {
             pending = false;
             if (!f.alive || p.dead || !a.inWave()) return;
             a.sfx('sfx_sweep_soot');
@@ -1431,7 +1431,7 @@ const ironheel = (): Brain => {
         a.sc.tweens.add({ targets: s, y: y - 70, alpha: 0, duration: 500, onComplete: () => s.destroy() });
       },
     });
-    a.sc.time.delayedCall(warn * 1000, () => {
+    clockOf(a.sc).after(warn * 1000, () => {
       wisps.remove();
       a.sc.tweens.killTweensOf(ring);
       ring.destroy();
@@ -1551,7 +1551,7 @@ const ironheel = (): Brain => {
         f.tint(0xff8060);
         a.quip(f.x, f.cy - 150, 'OVERHEATED: ARMOUR 0', '#ffd23f', 38);
         a.sfx('sfx_ironheel_vent');
-        a.sc.time.delayedCall(3000, () => {
+        clockOf(a.sc).after(3000, () => {
           if (!f.alive) return;
           f.armor = Number(f.brain.armorWas ?? 6);
           f.vuln = 1;
@@ -1583,7 +1583,7 @@ const ironheel = (): Brain => {
           a.fxLayer.add(puff);
           a.sc.tweens.add({ targets: puff, y: puff.y - 120, alpha: 0, scale: 1, duration: 1000, onComplete: () => puff.destroy() });
           a.sfx('sfx_ironheel_press');
-          a.sc.time.delayedCall(1000, () => {
+          clockOf(a.sc).after(1000, () => {
             if (!f.alive || s.lockT > 0) return;
             // Extra Hot and up raise in two steps of 65
             s.lift = deep ? Math.min(130, s.lift + 65) : s.lift > 0 ? -30 : Math.random() < 0.7 ? 130 : -30;
@@ -1601,7 +1601,7 @@ const ironheel = (): Brain => {
         }
         for (const p of targets) {
           mark(a, 'p_reticle', p.x, p.surfaceY - 30, 2);
-          a.sc.time.delayedCall(2000, () => {
+          clockOf(a.sc).after(2000, () => {
             if (!f.alive || f.stunT > 0 || !a.inWave()) return;
             a.fx.explosion(p.x, p.surfaceY, 160);
             a.sfx('sfx_explosion', { volume: 0.7 });
@@ -1682,7 +1682,7 @@ const sandcastle = (): Brain => {
         f.tint(0xffe0a0);
         const sy = Number(f.brain.baseSY ?? f.root.scaleY);
         a.sc.tweens.add({ targets: f.root, scaleY: { from: sy, to: sy * 0.9 }, duration: 220, yoyo: true, repeat: 1, onComplete: () => f.root.setScale(f.root.scaleX, sy) });
-        a.sc.time.delayedCall(800, () => {
+        clockOf(a.sc).after(800, () => {
           pending = false;
           f.tint(null);
           if (!f.alive || !a.inWave()) return;
@@ -1709,7 +1709,7 @@ const sandcastle = (): Brain => {
         const wu = hz.windup(1.3);
         mark(a, 'p_reticle', p.x, p.surfaceY - 30, wu, 0.7);
         // smacked out of it or not, he lets the lane go once the pour is over
-        a.sc.time.delayedCall(wu * 1000 + 450, endHold);
+        clockOf(a.sc).after(wu * 1000 + 450, endHold);
         windup(a, f, '', wu, 'HIGH TIDE!', 2, () => {
           if (p.dead || !a.inWave()) return;
           const s = a.sc.add.image(f.x, f.y, 'p_dough').setTint(0xf0d090).setScale(0.3);
@@ -1773,7 +1773,7 @@ function bigSplat(a: Arena, x: number, y: number, hits: number): void {
       }
     },
   });
-  a.sc.time.delayedCall(9000, () => {
+  clockOf(a.sc).after(9000, () => {
     if (left > 0) {
       left = 0;
       a.sc.tweens.add({ targets: img, alpha: 0, duration: 600, onComplete: () => img.destroy() });
@@ -1874,7 +1874,7 @@ const clownking = (): Brain => {
         trio = team;
         // they drop back in a random order, so the first one down tells you nothing
         Phaser.Utils.Array.Shuffle([...order]).forEach((o, k) => {
-          a.sc.time.delayedCall(250 + k * 330, () => {
+          clockOf(a.sc).after(250 + k * 330, () => {
             if (!o.alive) return;
             o.puppet = false;
             assign(a);
@@ -1900,7 +1900,7 @@ const clownking = (): Brain => {
     f.laneX = null;
     f.hoverY = null;
     f.setSize(1);
-    a.sc.time.delayedCall(300, () => {
+    clockOf(a.sc).after(300, () => {
       f.brain.baseSX = f.root.scaleX;
       f.brain.baseSY = f.root.scaleY;
     });

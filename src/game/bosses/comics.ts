@@ -30,7 +30,7 @@
 //   the brain emits 'cheetoe-pounce' (x), 'cheetoe-frenzy', 'cheetoe-hunt', 'cheetoe-found' (x, y), 'cheetoe-ambush'
 //   and 'cheetoe-hunt-end' (however the hunt ends) on the scene's events.
 
-import { clockOf } from '../../core/clock';
+import { type ClockTween, clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { NOM_MOUTH } from '../../content/art/comics';
 import { VL } from '../../content/art/scenes-comics';
@@ -160,7 +160,7 @@ const redsole = (): Brain => {
       turrets++;
       a.sfx('sfx_redsole_turret');
       let live = true;
-      let spray: Phaser.Time.TimerEvent | null = null;
+      let spray: ClockTween | null = null;
       const end = () => {
         if (!live) return;
         live = false;
@@ -187,14 +187,14 @@ const redsole = (): Brain => {
         onFail: end,
       });
       if (side > 0) prop.img.setFlipX(true);
-      spray = a.sc.time.addEvent({
+      spray = clockOf(a.sc).timer({
         delay: h.cooldown(4.5) * 1000,
         loop: true,
         callback: () => {
           if (!live || !a.inWave()) return;
           // a rattle first, then the jet arcs to the nearest pizza
           a.sc.tweens.add({ targets: prop.img, angle: { from: -6, to: 6 }, duration: 70, yoyo: true, repeat: 4 });
-          a.sc.time.delayedCall(600, () => {
+          clockOf(a.sc).after(600, () => {
             if (!live || !a.inWave()) return;
             const p = [...a.alivePizzas()].sort((q, r) => Math.abs(q.x - x) - Math.abs(r.x - x))[0];
             if (!p) return;
@@ -273,7 +273,7 @@ const redsole = (): Brain => {
             clockOf(a.sc).after(350, () => step(i + 1));
           });
           // a cancelled stomp halts the whole march
-          const watch = a.sc.time.addEvent({
+          const watch = clockOf(a.sc).timer({
             delay: 50,
             loop: true,
             callback: () => {
@@ -442,7 +442,7 @@ const venomnom = (): Brain => {
       }
       tip.setVisible(true).setPosition(tx, ty).setRotation(Math.atan2(ty - cy, tx - cx));
     };
-    const ticker = a.sc.time.addEvent({ delay: 16, loop: true, callback: draw });
+    const ticker = clockOf(a.sc).timer({ delay: 16, loop: true, callback: draw });
     const cleanup = () => {
       state = 'done';
       lashing = false;
@@ -456,7 +456,7 @@ const venomnom = (): Brain => {
       a.sc.tweens.killTweensOf(st);
       clockOf(a.sc).tween({ targets: st, u: 0, duration: ms, ease: 'Quad.In', onComplete: () => (forget(), after?.()) });
     };
-    a.sc.time.delayedCall(h.windup(1.1) * 1000, () => {
+    clockOf(a.sc).after(h.windup(1.1) * 1000, () => {
       if (state !== 'wait' || !f.alive || !a.inWave() || p.dead) return void forget();
       state = 'out';
       a.sfx('sfx_venomnom_tongue');
@@ -507,7 +507,7 @@ const venomnom = (): Brain => {
     a.sfx('sfx_venomnom_goo');
     a.sc.events.emit('venomnom-bind', p.x, p.surfaceY);
     a.quip(p.x, p.surfaceY - 200, 'BOUND!', '#b8b8ff', 40);
-    const drain = a.sc.time.addEvent({
+    const drain = clockOf(a.sc).timer({
       delay: h.cooldown(3.5) * 1000,
       loop: true,
       callback: () => {
@@ -516,7 +516,7 @@ const venomnom = (): Brain => {
         hitSoft(a, p, 1, 'DRAINED!', '#8a8aff');
       },
     });
-    const perk = a.sc.time.addEvent({ delay: 2500, loop: true, callback: () => !p.dead && a.freezePerk(p, 3) });
+    const perk = clockOf(a.sc).timer({ delay: 2500, loop: true, callback: () => !p.dead && a.freezePerk(p, 3) });
     a.freezePerk(p, 3);
     const end = () => {
       drain.remove();
@@ -568,7 +568,7 @@ const venomnom = (): Brain => {
         a.sc.events.emit('venomnom-emitter', i, false);
         pulse(f, a, e.x, e.y);
         // it recharges
-        const again = a.sc.time.delayedCall(12000, () => f.alive && a.inWave() && placeEmitter(f, a, i));
+        const again = clockOf(a.sc).after(12000, () => f.alive && a.inWave() && placeEmitter(f, a, i));
         bin.add(() => again.remove());
       },
     });
@@ -790,7 +790,7 @@ const cheetoe = (): Brain => {
       a.sfx('sfx_cheetoe_crouch');
       clockOf(a.sc).tween({ targets: f, y: (f.hoverY ?? HOVER_Y) + 30, duration: 300 });
       windup(a, f, '', h.windup(1.2), 'POUNCE!', h.hits(2), land);
-      const watch = a.sc.time.addEvent({
+      const watch = clockOf(a.sc).timer({
         delay: 50,
         loop: true,
         callback: () => {
@@ -833,13 +833,13 @@ const cheetoe = (): Brain => {
     draw(1);
     a.sc.tweens.add({ targets: tell, alpha: { from: 0.4, to: 1 }, duration: 120, yoyo: true, repeat: -1 });
     const forget = bin.add(() => tell.destroy());
-    a.sc.time.delayedCall(h.windup(0.9) * 1000, () => {
+    clockOf(a.sc).after(h.windup(0.9) * 1000, () => {
       forget();
       if (!a.inWave() || !f.alive) return;
       a.sc.events.emit('cheetoe-frenzy');
       let hitPeel = false;
       lines.forEach(([x0, y0, x1, y1], i) =>
-        a.sc.time.delayedCall(i * 90, () => {
+        clockOf(a.sc).after(i * 90, () => {
           a.sfx('sfx_cheetoe_slash', { throttle: 60 });
           const g = a.sc.add.graphics();
           a.fxLayer.add(g);

@@ -1136,6 +1136,49 @@ export class Foot {
     this.icons?.setAlpha(1);
   }
 
+  // ——— Drawn between steps (docs/core-split-plan.md, stage 2) ———
+  // The world moves on fixed steps (60 a second) and a frame can fall between two of them: the foot's picture is then
+  // drawn that far between where it was as the last step began and where it ended, so its motion stays smooth at any
+  // frame rate. Its place on the table (x, y) is the state's, always; only the picture (the root and the shadow) is
+  // moved, and it's put back before the next step, so gameplay never sees it. A picture something else has moved
+  // (a death's yank, a puppet hold, a jump of more than a short way) is left alone.
+
+  /** Where the last step began (NaN until the foot has stepped once). */
+  private stepFrom = { x: NaN, y: NaN };
+  /** The picture's offset from the state while it's drawn between steps. */
+  private between: { x: number; y: number; ox: number; oy: number; sx: number; osx: number } | null = null;
+
+  /** A step begins: the picture goes back to the state, and the state's place is kept to draw from. */
+  beginStep(): void {
+    this.endBetween();
+    this.stepFrom.x = this.x;
+    this.stepFrom.y = this.y;
+  }
+
+  /** Draw the picture `k` (0..1) of the way from where the last step began to where it ended. */
+  drawBetween(k: number): void {
+    this.endBetween();
+    if (!this.alive || !this.root.active || this.root.x !== this.x || this.root.y !== this.y) return;
+    const dx = (this.stepFrom.x - this.x) * (1 - k);
+    const dy = (this.stepFrom.y - this.y) * (1 - k);
+    if (!Number.isFinite(dx) || !Number.isFinite(dy) || (!dx && !dy) || Math.abs(dx) > 120 || Math.abs(dy) > 120) return;
+    const osx = this.shadow.x;
+    this.root.setPosition(this.x + dx, this.y + dy);
+    this.shadow.x += dx;
+    this.between = { x: this.root.x, y: this.root.y, ox: this.x, oy: this.y, sx: this.shadow.x, osx };
+  }
+
+  /** Put the picture back on the state (unless something else has moved it meanwhile). */
+  endBetween(): void {
+    const b = this.between;
+    if (!b) return;
+    this.between = null;
+    // (each axis on its own: a tween of the picture's y alone leaves its x to be put back)
+    if (this.root.active && this.root.x === b.x) this.root.x = b.ox;
+    if (this.root.active && this.root.y === b.y) this.root.y = b.oy;
+    if (this.shadow.active && this.shadow.x === b.sx) this.shadow.x = b.osx;
+  }
+
   render(dt: number): void {
     if (!this.alive) return;
     const lean = this.state === 'descend' ? Phaser.Math.Clamp(this.vy / 2400, -0.08, 0.08) : 0;
@@ -1283,7 +1326,7 @@ export class Foot {
     this.setState('dying');
     this.liveHost?.die();
     // the killing blow flashes white; make sure the flash clears since update() stops running now
-    this.scene.time.delayedCall(boss ? 140 : 70, () => {
+    clockOf(this.scene).after(boss ? 140 : 70, () => {
       this.flashT = 0;
       if (this.root.active) this.clearTint();
     });

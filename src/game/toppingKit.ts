@@ -123,7 +123,7 @@ export class ToppingKit {
     const now = this.h.now();
     // Spare Napkin: the first slices lost this wave grow back
     const back = this.napkinLost.filter((p) => !p.dead);
-    back.forEach((p, i) => this.h.sc.time.delayedCall(500 + i * 260, () => this.napkin(p)));
+    back.forEach((p, i) => clockOf(this.h.sc).after(500 + i * 260, () => this.napkin(p)));
     this.napkinLost = [];
     // Delivery Rush: a quick wave pays (big waves get a little longer)
     const rush = this.lv(Trick.DeliveryRush);
@@ -803,7 +803,7 @@ export class ToppingKit {
   }
 
   private later(ms: number, fn: () => void): void {
-    this.h.sc.time.delayedCall(ms, fn);
+    clockOf(this.h.sc).after(ms, fn);
   }
 
   /** End of the run or leaving: drop the drawn bits. */

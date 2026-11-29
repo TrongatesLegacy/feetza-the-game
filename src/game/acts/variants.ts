@@ -178,7 +178,7 @@ function portals(k: HeroKit): void {
       ring.lineStyle(6, 0xffb040, 0.7 * o.a).strokeEllipse(x, y, o.r * 2, o.r * 0.9);
     };
     k.sc.tweens.add({ targets: o, r: 70, duration: 300, delay: i * 90, ease: 'Back.Out', onUpdate: draw });
-    k.sc.time.delayedCall(420 + i * 110, () => {
+    clockOf(k.sc).after(420 + i * 110, () => {
       const f = targets[i];
       if (f?.alive && k.host.inWave()) {
         k.beam(x, y, f.cx, f.cy, 0xffd23f, 16, 300);
@@ -328,7 +328,7 @@ registerMoves({
   // ——— Odin Allfather Ascended: the eye's light stuns, and Gungnir strikes four more ———
   allfatherAscended: withBase('allfather', (k) => {
     audio.sfx('sfx_hero_ascended', { volume: 0.9 });
-    k.sc.time.delayedCall(500, () => {
+    clockOf(k.sc).after(500, () => {
       if (!k.host.inWave()) return;
       k.flashC(0xffe680, 260);
       for (const f of k.host.live()) {
@@ -336,10 +336,10 @@ registerMoves({
         k.host.fx.glint(f.cx, f.cy - 30);
       }
     });
-    k.sc.time.delayedCall(2500, () => {
+    clockOf(k.sc).after(2500, () => {
       if (!k.host.inWave()) return;
       for (const [i, f] of k.toughest(8).slice(4).entries()) {
-        k.sc.time.delayedCall(i * 160, () => {
+        clockOf(k.sc).after(i * 160, () => {
           if (!f.alive) return;
           const sp = k.img('g_spear', f.cx, -200, 0.8).setAngle(90).setTint(0xffe680);
           clockOf(k.sc).tween({
@@ -361,7 +361,7 @@ registerMoves({
 
   // ——— Zeus, King Unbound: after the storm, one colossal bolt through every foot ———
   wrathUnbound: withBase('wrathOlympus', (k) => {
-    k.sc.time.delayedCall(3300, () => {
+    clockOf(k.sc).after(3300, () => {
       if (!k.host.inWave()) return;
       audio.sfx('sfx_hero_unbound', { volume: 1 });
       k.shout('UNBOUND!', 0xc8a0ff, 120);
@@ -386,7 +386,7 @@ registerMoves({
     const t = k.front(1);
     if (!t.length) return;
     k.host.throwAt({ e: 'throw', prop: 'shield', how: 'ricochet', x: 3, more: Array(15).fill(3), at: { to: 'front', n: 1 } }, t, 0xffd23f);
-    k.sc.time.delayedCall(2600, () => {
+    clockOf(k.sc).after(2600, () => {
       if (!k.host.inWave()) return;
       const p = [...k.host.pizzas()].filter((q) => !q.dead).sort((a, b) => a.slices / a.maxSlices - b.slices / b.maxSlices)[0];
       if (!p) return;
@@ -444,7 +444,7 @@ registerMoves({
           k.stun(f, 2);
           k.host.hurt(f, 1, { quiet: true });
           k.host.fx.propBurst(f.cx, f.cy, 0x6a6aff, 0.8);
-          k.sc.time.delayedCall(2000, () => (f.brain.webbed = 0));
+          clockOf(k.sc).after(2000, () => (f.brain.webbed = 0));
         },
       });
     });
@@ -484,7 +484,7 @@ registerMoves({
 
 // ——— Endgame: each Avengers-style hero's own move, then the portals ———
 for (const base of ['binaryMode', 'awesomeMix', 'redLedger', 'trickQuiver', 'kinetic', 'timeStone', 'chaosHex', 'giantSize', 'stingSwarm', 'bigGun', 'iAmCrust']) {
-  registerMoves({ [`endgame_${base}`]: withBase(base, (k) => void k.sc.time.delayedCall(400, () => portals(k))) });
+  registerMoves({ [`endgame_${base}`]: withBase(base, (k) => void clockOf(k.sc).after(400, () => portals(k))) });
 }
 // the Bulk's has no button: the portals open as he hulks out
 registerMoves({ endgame_bulkSmash: withBase('bulkSmash', (k) => portals(k)) });

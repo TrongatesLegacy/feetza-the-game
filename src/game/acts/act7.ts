@@ -91,8 +91,8 @@ export function bubble(a: Arena, text: string, at: Foot | { x: number; y: number
   place();
   box.setScale(0.2).setAngle(-4 + crand() * 8);
   sc.tweens.add({ targets: box, scale: 1, duration: reduced() ? 1 : 220, ease: 'Back.Out' });
-  const ticker = sc.time.addEvent({ delay: 16, loop: true, callback: () => 'type' in at && at.alive && place() });
-  sc.time.delayedCall(ms, () => {
+  const ticker = clockOf(sc).timer({ delay: 16, loop: true, callback: () => 'type' in at && at.alive && place() });
+  clockOf(sc).after(ms, () => {
     ticker.remove();
     sc.tweens.add({
       targets: box,

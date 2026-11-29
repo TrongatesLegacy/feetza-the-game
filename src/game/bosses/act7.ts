@@ -96,7 +96,7 @@ function slamEntrance(a: Arena, f: Foot, word: string, line: string, sfx: string
       a.sfx(sfx);
       impactWord(a, f.x, f.cy - 60, 1.8, word);
       a.sc.time.delayedCall(450, () => f.alive && bubble(a, line, f, 2200));
-      a.sc.time.delayedCall(600, () => {
+      clockOf(a.sc).after(600, () => {
         f.puppet = false;
         f.shielded = false;
       });
@@ -209,7 +209,7 @@ const lexlugtoe = (): Brain => {
     const dropIn = h.windup(0.8);
     const ret = mark(a, 'p_reticle', p.x, p.surfaceY - 30, dropIn, 0.7);
     void ret;
-    a.sc.time.delayedCall(dropIn * 1000, () => {
+    clockOf(a.sc).after(dropIn * 1000, () => {
       if (!f.alive || p.dead || cases.has(p) || !a.inWave()) return;
       // the glass box (320 px of the 380 px art) spans the pizza; its plinth sits on the plate
       const scale = (p.radius * 2.5) / 320;
@@ -313,7 +313,7 @@ const lexlugtoe = (): Brain => {
         if (free.length > 1) {
           const n = Math.min(free.length - 1, f.phase >= 2 ? 2 : 1);
           const pick = [...free].sort(() => Math.random() - 0.5).slice(0, n);
-          pick.forEach((p, i) => a.sc.time.delayedCall(i * 350, () => f.alive && acquirePizza(a, f, p)));
+          pick.forEach((p, i) => clockOf(a.sc).after(i * 350, () => f.alive && acquirePizza(a, f, p)));
         }
       }
       // phase 3: his armour seals while any case stands
@@ -381,7 +381,7 @@ const doomstomp = (): Brain => {
     busy = true;
     a.sfx('sfx_doomstomp_roar');
     // the roar line waits for the RAMPAGE! callout to clear (they sat on top of each other)
-    a.sc.time.delayedCall(1100, () => f.alive && bubble(a, rnd(['DOOMSTOMP SMASH!', 'RAAAARGH!', 'MORE PIZZA FOR DOOMSTOMP!'])!, f, 1400));
+    clockOf(a.sc).after(1100, () => f.alive && bubble(a, rnd(['DOOMSTOMP SMASH!', 'RAAAARGH!', 'MORE PIZZA FOR DOOMSTOMP!'])!, f, 1400));
     f.tint(0xff9080);
     // the tell: he paws the table (spikes glow red); 4 smacks stop the charge
     windup(a, f, '', h.windup(1.6), 'RAMPAGE!', h.hits(4), () => {
@@ -417,13 +417,13 @@ const doomstomp = (): Brain => {
               a.hitPizza(p, h.slices(1), 'RAMPAGED!', '#ff6a4a');
             }
             f.target = p;
-            a.sc.time.delayedCall(140, hop);
+            clockOf(a.sc).after(140, hop);
           } });
         } });
       };
       hop();
     });
-    a.sc.time.delayedCall(h.windup(1.6) * 1000 + 20, () => {
+    clockOf(a.sc).after(h.windup(1.6) * 1000 + 20, () => {
       f.tint(null);
       if (f.brain.windupCancelled) busy = false;
     });
@@ -441,7 +441,7 @@ const doomstomp = (): Brain => {
       const warn = h.windup(0.9);
       mark(a, 'p_reticle', p.x, p.surfaceY - 20, warn, 0.8);
       // cracks open under the pizza first, then the spike bursts up behind it
-      a.sc.time.delayedCall(warn * 1000, () => {
+      clockOf(a.sc).after(warn * 1000, () => {
         if (!f.alive || p.dead || !a.inWave()) return;
         a.sfx('sfx_doomstomp_spike', { throttle: 120 });
         const prop = hitProp(a, {
@@ -467,7 +467,7 @@ const doomstomp = (): Brain => {
         bin.add(() => prop.destroy());
       });
     }
-    a.sc.time.delayedCall(800, () => (busy = false));
+    clockOf(a.sc).after(800, () => (busy = false));
   };
 
   /** A life lost: he keels over, stays down for a count, then gets up bigger. */
@@ -493,7 +493,7 @@ const doomstomp = (): Brain => {
     a.fxLayer.add(stars);
     a.sc.tweens.add({ targets: stars, angle: 360, duration: 900, repeat: 2 });
     a.sc.time.delayedCall(900, () => f.alive && bubble(a, 'DOOMSTOMP... NOT... DONE!', f, 1500));
-    a.sc.time.delayedCall(2500, () => {
+    clockOf(a.sc).after(2500, () => {
       stars?.destroy();
       stars = null;
       end();
@@ -510,7 +510,7 @@ const doomstomp = (): Brain => {
       a.shake(500, 0.012);
       impactWord(a, f.cx, f.cy - 120, 1.8, 'BIGGER!');
       a.quip(f.x, f.cy - 260, f.phase >= 3 ? 'LAST LIFE!' : 'LIFE 2 OF 3', '#ff6a4a', 44);
-      a.sc.time.delayedCall(420, () => {
+      clockOf(a.sc).after(420, () => {
         ko = false;
         f.puppet = false;
         f.shielded = false;
@@ -704,7 +704,7 @@ const ultoe = (): Brain => {
         label.setPosition(x, y - 36).setText(`UPLOADING… ${Math.round(k * 100)}%`);
       },
     });
-    a.sc.time.delayedCall(sec * 1000, () => {
+    clockOf(a.sc).after(sec * 1000, () => {
       kill();
       uploading = false;
       if (!f.alive || !a.inWave()) return;
@@ -805,7 +805,7 @@ const ultoe = (): Brain => {
         f.setVisualAlpha(0);
         a.sfx('sfx_ultoe_boot');
         let k = 0;
-        const ev = a.sc.time.addEvent({
+        const ev = clockOf(a.sc).timer({
           delay: 80,
           repeat: 12,
           callback: () => {
@@ -985,7 +985,7 @@ const thanfoot = (): Brain => {
     const glow = a.sc.add.image(f.cx, f.cy - 60, 'glow').setTint(0xffe08a).setBlendMode(Phaser.BlendModes.ADD).setScale(2).setAlpha(0.2);
     a.fxLayer.add(glow);
     a.sc.tweens.add({ targets: glow, scale: 5, alpha: 0.75, duration: sec * 1000 });
-    const ev = a.sc.time.delayedCall(sec * 1000, () => {
+    const ev = clockOf(a.sc).after(sec * 1000, () => {
       glow.destroy();
       if (!snapping || !f.alive || !a.inWave()) return;
       snapping = false;
@@ -1102,7 +1102,7 @@ const thanfoot = (): Brain => {
         const n = f.phase >= 3 ? 2 : 1;
         for (let k = 0; k < n; k++) {
           const i = nextStone();
-          if (i >= 0) a.sc.time.delayedCall(k * 400, () => f.alive && !sock[i] && fillSocket(a, f, i));
+          if (i >= 0) clockOf(a.sc).after(k * 400, () => f.alive && !sock[i] && fillSocket(a, f, i));
         }
       }
       // stone powers, while each stone stays in the sock
@@ -1151,7 +1151,7 @@ const thanfoot = (): Brain => {
       // one stone per phase: each new phase starts by pulling one in at once
       if (phase >= 2) {
         const i = nextStone();
-        if (i >= 0) a.sc.time.delayedCall(1200, () => f.alive && !sock[i] && fillSocket(a, f, i, true));
+        if (i >= 0) clockOf(a.sc).after(1200, () => f.alive && !sock[i] && fillSocket(a, f, i, true));
       }
     },
     onStomp(f, p, a) {

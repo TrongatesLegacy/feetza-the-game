@@ -322,7 +322,7 @@ export class PizzaPerkKit {
       damage: () => this.run.stats.damage,
       wave: () => this.wave(),
       boost: () => this.boost(),
-      later: (ms, fn) => void this.sc.time.delayedCall(ms, fn),
+      later: (ms, fn) => void clockOf(this.sc).after(ms, fn),
       // (Phantom Waltz's friendly ghost, or Second Rise's risen dough: src/game/pizzaLegends4.ts)
       summon: (ally, fire) => {
         if (!fire.foot) return;
@@ -464,7 +464,7 @@ export class PizzaPerkKit {
       const k = fire.k();
       const x = f.cx;
       const y = f.cy;
-      this.sc.time.delayedCall(120, () => this.meatball(x, y, t, k));
+      clockOf(this.sc).after(120, () => this.meatball(x, y, t, k));
     },
     [Custom.InkSpray]: ({ foot, pizzas }) => void (foot && this.inkSpray(foot, pizzas)),
     [Custom.Snowball]: ({ pizza }) => !!pizza && this.snowball(pizza),
@@ -487,7 +487,7 @@ export class PizzaPerkKit {
       p.perkFired({ quip: false });
       const dps = 10 * fire.k();
       const canBurn = !f.type.traits.includes('immuneBurn');
-      this.sc.time.delayedCall(f.isBossLike ? 100 : p.enhanced ? 2000 : 1500, () => {
+      clockOf(this.sc).after(f.isBossLike ? 100 : p.enhanced ? 2000 : 1500, () => {
         if (!f.alive || !canBurn) return;
         f.burnT = Math.max(f.burnT, 4);
         f.burnDps = Math.max(f.burnDps, dps);
@@ -501,7 +501,7 @@ export class PizzaPerkKit {
     [Custom.LossTipsQuip]: () => {
       if (!this.lossTipsOn()) return;
       const a = this.a;
-      this.sc.time.delayedCall(1200, () => {
+      clockOf(this.sc).after(1200, () => {
         const ps = this.with('lossTips');
         if (!ps.length) return;
         a.quip(ps[0].x, ps[0].surfaceY - 190, `SEASIDE FRITTO: +${Math.round(12 * this.c('lossTips'))}% TIPS`, '#8fe0ff', 30);
@@ -636,7 +636,7 @@ export class PizzaPerkKit {
       p.flags.borrow = next;
       p.redraw();
       this.changed = true;
-      this.sc.time.delayedCall(900, () => {
+      clockOf(this.sc).after(900, () => {
         if (p.dead) return;
         a.quip(p.x, p.surfaceY - 190, `RAINBOW: ${perkTextOf(BORROW_POOL[next], p.enhanced).toUpperCase()}`, '#ff9ae6', 26);
         p.perkFired({ quip: false });
@@ -650,7 +650,7 @@ export class PizzaPerkKit {
       p.redraw();
       this.changed = true;
       const line = borrowLine(p, p.enhanced) ?? '';
-      this.sc.time.delayedCall(1000, () => {
+      clockOf(this.sc).after(1000, () => {
         a.quip(p.x, p.surfaceY - 190, 'MYSTERY MEAT REVEALED!', '#c8a8ff', 34);
         p.perkFired({ quip: false });
         this.h.toast(p.type.id, 'MYSTERY MEAT REVEALED', line);
@@ -665,7 +665,7 @@ export class PizzaPerkKit {
         p.redraw();
         this.changed = true;
       }
-      this.sc.time.delayedCall(900, () => {
+      clockOf(this.sc).after(900, () => {
         if (p.dead) return;
         this.a.quip(p.x, p.surfaceY - 190, `KITCHEN SINK: +${sinkPct(this.pk(p))}% ${SINK_PICKS[Number(p.flags.sink) % 3].toUpperCase()}`, '#ffd23f', 28);
         p.perkFired({ quip: false });
@@ -743,7 +743,7 @@ export class PizzaPerkKit {
       if (!keeper || this.untouchUsed(perk)) return false;
       keeper.flags.untouchUsed = true;
       const full = keeper.enhanced;
-      this.sc.time.delayedCall(1100, () => {
+      clockOf(this.sc).after(1100, () => {
         p.revive(full ? p.maxSlices : Math.max(2, Math.ceil(p.maxSlices / 2)));
         a.fx.healBurst(p.x, p.surfaceY);
         a.fx.ring(p.x, p.surfaceY - 30, 0xffffff, 2.4, 0.45);
@@ -1819,7 +1819,7 @@ export class PizzaPerkKit {
       }
     }
     this.sc.time.delayedCall(560, () => a.sfx('sfx_sandcastle_sandland', { volume: 0.45 }));
-    this.sc.time.delayedCall(900, () => {
+    clockOf(this.sc).after(900, () => {
       const p = ps.find((q) => !q.dead);
       if (!p || !this.sandLeft) return;
       a.quip(p.x, p.surfaceY - 170, `SAND WALL: ${this.sandLeft} STOMPS`, '#ffd88a', 30);
@@ -2213,7 +2213,7 @@ export class PizzaPerkKit {
     this.sc.tweens.add({ targets: [beam, core], alpha: 0, scaleX: 0.1, delay: 620, duration: 320, onComplete: () => { beam.destroy(); core.destroy(); } });
     a.sfx('sfx_medusa_gaze', { volume: 0.55, throttle: 300 });
     p.perkFired({ quip: false });
-    this.sc.time.delayedCall(260, () => {
+    clockOf(this.sc).after(260, () => {
       if (!f.alive || this.stoned.has(f)) return;
       a.sfx('sfx_medusa_petrify', { volume: 0.5, throttle: 300 });
       f.knock(300);
@@ -2263,7 +2263,7 @@ export class PizzaPerkKit {
     const tints = [0xff8a3a, 0x9ad8ff, 0x9dff6a];
     const side = f.cx > 960 ? -1 : 1;
     heads.forEach((key, i) => {
-      this.sc.time.delayedCall(i * 120, () => {
+      clockOf(this.sc).after(i * 120, () => {
         if (!f.alive && i > 0) return;
         const x = f.cx + side * (60 - i * 50);
         const y = f.cy - 30 + (i % 2 ? 26 : -10);
@@ -2643,7 +2643,7 @@ export class PizzaPerkKit {
       const st = this.sc.add.image(f.cx, f.cy + 60, 'glow').setOrigin(0.5, 0).setTint(0xdfe4ff).setBlendMode(Phaser.BlendModes.ADD).setScale(0.1, 0.6).setAlpha(0.55);
       a.fxLayer.addAt(st, 0);
       this.sc.tweens.add({ targets: st, scaleY: 1.6, alpha: 0, duration: 420, ease: 'Quad.Out', onComplete: () => st.destroy() });
-      if (enhanced) this.sc.time.delayedCall(650, () => f.alive && !(f.stunT > 0 && f.frozen) && f.stun(1));
+      if (enhanced) clockOf(this.sc).after(650, () => f.alive && !(f.stunT > 0 && f.frozen) && f.stun(1));
     }
   }
 
@@ -2925,7 +2925,7 @@ export class PizzaPerkKit {
     this.h.giveTips(tips, chest.img.x, chest.img.y - 40);
     this.run.bank(crusts);
     a.quip(chest.img.x, chest.img.y - 150, `+${crusts} GOLDEN CRUST${crusts > 1 ? 'S' : ''}`, '#ffd23f', 40);
-    this.sc.time.delayedCall(1600, () => this.chest === chest && this.removeChest());
+    clockOf(this.sc).after(1600, () => this.chest === chest && this.removeChest());
   }
 
   /** The chest goes (sinks away if nobody opened it). */

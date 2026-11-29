@@ -62,6 +62,18 @@ export default tseslint.config(
     ignores: ['src/dev*.ts', 'src/trailer.ts'],
     rules: { 'effects/no-gameplay-in-tweens': 'error' },
   },
+  // stage 2 (one clock): no gameplay on a scene timer or a page timer, and no gameplay read of a real-time clock; both
+  // run on the game clock. The art painters and the asset loaders, the systems (audio, input, saves), the UI, the boot
+  // and the dev tools time their own work in real time and run no gameplay; nor do the cutscenes and the title screen's demo feet (not a run).
+  {
+    files: ['src/**/*.ts'],
+    ignores: [
+      'src/dev*.ts', 'src/trailer.ts', 'src/main.ts', 'src/systems/**', 'src/ui/**', 'src/art/**', 'src/scenes/BootScene.ts', 'src/scenes/MenuScene.ts',
+      'src/game/assets.ts', 'src/game/packs.ts', 'src/game/artCache.ts', 'src/game/zombieArt.ts', 'src/game/liveKit.ts', 'src/game/liveBackdrop.ts', 'src/game/smackLog.ts',
+      'src/game/ending.ts', 'src/game/finale.ts', 'src/game/lokiSecret.ts',
+    ],
+    rules: { 'effects/no-gameplay-in-timers': 'error' },
+  },
   // …and the perks' one-offs never check stale, frozen or possessed themselves: the trigger bus's off-switch does
   {
     files: ['src/game/pizzaPerks.ts', 'src/game/pizzaLegends.ts', 'src/game/pizzaLegends3.ts'],

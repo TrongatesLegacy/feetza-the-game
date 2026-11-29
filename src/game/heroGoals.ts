@@ -479,7 +479,7 @@ registerTrackers({
   }],
   edges: ['Smack feet at both screen edges within 1 second', {
     hit: (e, c) => {
-      const t = performance.now() / 1000;
+      const t = performance.now() / 1000; // real-time: the goal times the player's two smacks
       if (e.x < 320) c.st.l = t;
       else if (e.x > 1600) c.st.r = t;
       else return;

@@ -72,7 +72,7 @@ function timed(k: HeroKit, sec: number, tick: (dt: number, t: number) => void, s
 
 /** Run `fn` n times, `gap` seconds apart (stops if the wave ends). */
 function volley(k: HeroKit, n: number, gap: number, fn: (i: number) => void): void {
-  for (let i = 0; i < n; i++) k.sc.time.delayedCall(i * gap * 1000, () => k.host.inWave() && fn(i));
+  for (let i = 0; i < n; i++) clockOf(k.sc).after(i * gap * 1000, () => k.host.inWave() && fn(i));
 }
 
 /** A graphic that follows the peel while a transformation runs. */
@@ -375,7 +375,7 @@ registerMoves({
           k.slow(f, 0.4, 3);
           k.host.fx.propBurst(f.cx, f.cy, 0xf4f8ff, 1);
           k.host.quip(f.x, f.cy - 110, 'STUCK!', '#f4f8ff', 32);
-          k.sc.time.delayedCall(2000, () => (f.brain.webbed = 0));
+          clockOf(k.sc).after(2000, () => (f.brain.webbed = 0));
           sfx('web', 0.6);
         }
       },
@@ -508,7 +508,7 @@ registerMoves({
       sfx: 'sfx_hero_berserker',
       start: () => {
         k.onHit = (f) => {
-          k.sc.time.delayedCall(70, () => {
+          clockOf(k.sc).after(70, () => {
             if (!f.alive) return;
             k.host.hurt(f, 1, { knock: 100 });
             k.host.fx.propBurst(f.cx, f.cy, 0xc8102e, 0.6);
@@ -517,7 +517,7 @@ registerMoves({
           if (f.alive && !f.type.traits.includes('immuneBurn')) {
             k.burn(f, 1, 3);
             f.brain.bleed = 1;
-            k.sc.time.delayedCall(3000, () => (f.brain.bleed = 0));
+            clockOf(k.sc).after(3000, () => (f.brain.bleed = 0));
           }
         };
       },
@@ -676,7 +676,7 @@ registerMoves({
     for (const f of live) {
       k.host.fx.propBurst(f.cx, f.cy, PINK, 1);
       f.brain.hexed = 1;
-      k.sc.time.delayedCall(6000, () => (f.brain.hexed = 0));
+      clockOf(k.sc).after(6000, () => (f.brain.hexed = 0));
       if (f.isBossLike) {
         k.mark(f, 2, 6);
         continue;
@@ -688,7 +688,7 @@ registerMoves({
         const size = f.sizeMul;
         f.setSize(size * 0.65);
         k.mark(f, 1.5, 6);
-        k.sc.time.delayedCall(6000, () => f.alive && f.setSize(size));
+        clockOf(k.sc).after(6000, () => f.alive && f.setSize(size));
       } else if (roll === 1) k.stun(f, 2.5, true);
       else if (roll === 2) k.burn(f, 1.5, 4);
       else if (roll === 3) k.mark(f, 2, 6);
@@ -817,7 +817,7 @@ registerMoves({
     sfx('board');
     const rows = [260, 440, 620];
     rows.forEach((y, i) => {
-      k.sc.time.delayedCall(i * 520, () => {
+      clockOf(k.sc).after(i * 520, () => {
         if (!k.host.inWave()) return;
         const ltr = i % 2 === 0;
         const b = k.img('h_board', ltr ? -200 : W + 200, y, 1).setFlipX(!ltr);
@@ -894,7 +894,7 @@ registerMoves({
       gun.setPosition(q.x + 40, q.y - 40).setAngle(i % 2 ? -8 : 4);
       k.host.throwAt(TH('rocket', 'explode', 3, { r: 150, splash: 1 }), k.random(1), ORANGE);
     });
-    k.sc.time.delayedCall(1100, () => k.sc.tweens.add({ targets: gun, alpha: 0, duration: 250, onComplete: () => gun.destroy() }));
+    clockOf(k.sc).after(1100, () => k.sc.tweens.add({ targets: gun, alpha: 0, duration: 250, onComplete: () => gun.destroy() }));
   },
 
   // 26 · Star-Lard
@@ -1024,13 +1024,13 @@ registerMoves({
     );
     for (const f of victims) {
       if (f.isBossLike) {
-        k.sc.time.delayedCall(400, () => f.alive && k.host.hurt(f, 10, { knock: 400 }));
+        clockOf(k.sc).after(400, () => f.alive && k.host.hurt(f, 10, { knock: 400 }));
         continue;
       }
       if (f.puppet) continue;
       const size = f.sizeMul;
       f.puppet = true;
-      k.sc.time.delayedCall(300, () => {
+      clockOf(k.sc).after(300, () => {
         if (!f.alive) return;
         clockOf(k.sc).tween({
           targets: f,
@@ -1064,7 +1064,7 @@ registerMoves({
       sfx: 'sfx_hero_sidekick',
       start: () => {
         k.onHit = (f) => {
-          k.sc.time.delayedCall(120, () => {
+          clockOf(k.sc).after(120, () => {
             if (!f.alive) return;
             k.sc.tweens.add({ targets: buddy, angle: -60, duration: 60, yoyo: true });
             k.host.hurt(f, 0.5, { knock: 80 });
@@ -1319,7 +1319,7 @@ registerMoves({
     k.sc.tweens.add({ targets: t, alpha: 1, scale: { from: 2, to: 1 }, duration: 220, ease: 'Back.Out' });
     k.sc.tweens.add({ targets: t, alpha: 0, delay: 1000, duration: 300, onComplete: () => t.destroy() });
     const tint = k.overlay({ kind: 'tint', color: 0x8a5ad8, alpha: 0.2, blend: 'add' }, 120);
-    k.sc.time.delayedCall(700, () => tint.end(400));
+    clockOf(k.sc).after(700, () => tint.end(400));
     k.sc.tweens.add({ targets: k.host.peel(), angle: '+=360', duration: 500 });
     for (const f of k.host.live()) {
       k.host.fx.glint(f.cx, f.cy, 4);
@@ -1387,7 +1387,7 @@ registerMoves({
       start: () => {
         k.onHit = (f) => {
           for (let i = 1; i <= 2; i++)
-            k.sc.time.delayedCall(i * 90, () => {
+            clockOf(k.sc).after(i * 90, () => {
               if (!f.alive) return;
               k.host.hurt(f, 0.7, { knock: 120 });
               k.host.fx.propBurst(f.cx + (i % 2 ? 30 : -30), f.cy - 20, 0x3a8aff, 0.6);
@@ -1601,7 +1601,7 @@ registerMoves({
     k.host.layers.fx.add(g);
     feet.forEach((f, i) => {
       for (const n of [0, 1])
-        k.sc.time.delayedCall(i * 110 + n * 60, () => {
+        clockOf(k.sc).after(i * 110 + n * 60, () => {
           if (!f.alive) return;
           const p = k.host.peelPos();
           g.clear();
@@ -1614,14 +1614,14 @@ registerMoves({
           audio.slap(0.8);
         });
     });
-    k.sc.time.delayedCall(feet.length * 110 + 200, () => g.destroy());
+    clockOf(k.sc).after(feet.length * 110 + 200, () => g.destroy());
   },
 
   // 50 · Squirrel Gourmet
   nutParade: (k) => {
     sfx('squirrels');
     for (let i = 0; i < 20; i++) {
-      k.sc.time.delayedCall(i * 90, () => {
+      clockOf(k.sc).after(i * 90, () => {
         if (!k.host.inWave()) return;
         const f = k.random(1)[0];
         const s = k.img('h_squirrel', -80, TABLE_Y - 10, 0.5);
@@ -1902,7 +1902,7 @@ registerPassives({
         const size = f.sizeMul;
         f.setSize(size * 0.6);
         k.mark(f, 2, 5);
-        k.sc.time.delayedCall(5000, () => f.alive && f.setSize(size));
+        clockOf(k.sc).after(5000, () => f.alive && f.setSize(size));
       }
     },
   },

@@ -322,7 +322,7 @@ const milkshake = (): Brain => {
         a.sfx('sfx_milkshake_freeze');
         f.tint(0xa8dcff);
         if (bowl) a.sc.tweens.add({ targets: bowl, scale: 0.85, duration: 220, yoyo: true, repeat: Math.max(1, Math.round((sec * 1000) / 440) - 1) });
-        a.sc.time.delayedCall(sec * 1000, () => {
+        clockOf(a.sc).after(sec * 1000, () => {
           freezing = false;
           f.tint(null);
           if (!f.alive || !a.inWave()) return;
@@ -495,7 +495,7 @@ const rinkqueen = (): Brain => {
         for (const p of a.alivePizzas()) {
           for (let i = 0; i < 3; i++) a.fx.puff(p.x + (i - 1) * 80, p.y + 30, 2);
         }
-        a.sc.time.delayedCall(1000, () => {
+        clockOf(a.sc).after(1000, () => {
           if (!f.alive || !a.inWave()) return;
           // the pizzas trade places; lanes re-place themselves on the new x positions
           const ps = a.allPizzas();
@@ -515,7 +515,7 @@ const rinkqueen = (): Brain => {
         for (const p of line) mark(a, 'p_reticle', p.x, p.surfaceY - 20, sec, 0.7);
         a.sfx('sfx_whistle', { rate: 1.3 });
         windup(a, f, '', sec, 'SPEED DASH!', 3, () => {
-          for (const [i, p] of line.entries()) a.sc.time.delayedCall(i * 140, () => !p.dead && f.alive && a.inWave() && a.hitPizza(p, 1, 'DASHED!', '#ff4fd8'));
+          for (const [i, p] of line.entries()) clockOf(a.sc).after(i * 140, () => !p.dead && f.alive && a.inWave() && a.hitPizza(p, 1, 'DASHED!', '#ff4fd8'));
           a.sfx('sfx_rinkqueen_dash');
           dashStreak(a, line);
         });
@@ -579,7 +579,7 @@ const lumberjack = (): Brain => {
         a.sfx('sfx_lumberjack_timber');
         left = lanes.length;
         lanes.forEach((p, i) => {
-          a.sc.time.delayedCall((0.6 + i * h.windup(1.1)) * 1000, () => {
+          clockOf(a.sc).after((0.6 + i * h.windup(1.1)) * 1000, () => {
             if (!end) return;
             if (p.dead) return done();
             laneFall(a, p, {
@@ -613,7 +613,7 @@ const lumberjack = (): Brain => {
       const stay = h.windup(1.4) + gap + 0.5;
       visits.forEach((p, i) => {
         const at = (0.4 + i * stay) * 1000;
-        a.sc.time.delayedCall(at, () => {
+        clockOf(a.sc).after(at, () => {
           if (!end || p.dead) return;
           // move over the lane (he waits at the top of it), then let go
           f.target = p;
@@ -621,7 +621,7 @@ const lumberjack = (): Brain => {
           a.sfx('sfx_lumberjack_thunk', { volume: 0.6 });
         });
         for (const k of [0, 1]) {
-          a.sc.time.delayedCall(at + (1.2 + k * gap) * 1000, () => {
+          clockOf(a.sc).after(at + (1.2 + k * gap) * 1000, () => {
             if (!end) return;
             if (p.dead || !f.alive) return done();
             laneFall(a, p, {
@@ -744,7 +744,7 @@ const yeti = (): Brain => {
           }
         };
         order.forEach((p, i) => {
-          a.sc.time.delayedCall((1 + i * h.windup(0.8)) * 1000, () => {
+          clockOf(a.sc).after((1 + i * h.windup(0.8)) * 1000, () => {
             if (!end) return;
             if (p.dead) return done();
             laneFall(a, p, {
@@ -940,7 +940,7 @@ function trySpread(fi: LoaferFight, o: Foot, z: Zombie, a: Arena): void {
   z.look.windup(dir);
   a.quip(t.x, Math.max(300, t.cy - 140), 'INFECTION!', '#9be36a', 32);
   a.sfx('sfx_poltergeist_turn', { volume: 0.55, rate: 1.25, throttle: 300 });
-  a.sc.time.delayedCall(sec * 1000, () => {
+  clockOf(a.sc).after(sec * 1000, () => {
     t.brain.marked = false;
     o.brain.marked = false;
     fi.marks.delete(mk);
@@ -978,7 +978,7 @@ function morphIntoLoafer(fi: LoaferFight, o: Foot, a: Arena): void {
     endIfOver(fi, a);
   };
   // the infection takes it all, then it swells…
-  a.sc.time.delayedCall(650, () => {
+  clockOf(a.sc).after(650, () => {
     if (!o.alive || !a.inWave()) return finish();
     a.quip(o.x, Math.max(300, o.cy - 170), 'IT’S TURNING…', '#9be36a', 40);
     a.sfx('sfx_poltergeist_groan', { rate: 0.8 });
@@ -989,7 +989,7 @@ function morphIntoLoafer(fi: LoaferFight, o: Foot, a: Arena): void {
     a.sc.tweens.add({ targets: o.root, scaleX: o.root.scaleX * 1.45, scaleY: o.root.scaleY * 1.3, duration: 420, ease: 'Back.In' });
   });
   // …and bursts into a Loafer of its own
-  a.sc.time.delayedCall(1100, () => {
+  clockOf(a.sc).after(1100, () => {
     if (!o.alive || !a.inWave()) return finish();
     const L = a.spawnExtraBoss!('poltergeist', o.x, o.y, 0.5);
     if (!L) return finish();
@@ -1099,7 +1099,7 @@ const poltergeist = (): Brain => {
           z.armed = false;
           const p = z.p;
           if (p && !p.dead && p.slices < z.slices) {
-            a.sc.time.delayedCall(150, () => !p.dead && a.inWave() && a.hitPizza(p, 1, 'ZOMBIE BITE!', '#9be36a'));
+            clockOf(a.sc).after(150, () => !p.dead && a.inWave() && a.hitPizza(p, 1, 'ZOMBIE BITE!', '#9be36a'));
           }
         }
         z.spreadT -= dt;
@@ -1138,7 +1138,7 @@ const poltergeist = (): Brain => {
           a.quip(o.x, Math.max(300, o.cy - 140), 'BITE INCOMING!', '#9be36a', 36);
           a.quip(f.x, Math.max(280, f.cy - 170), 'BRAAAINS…', '#9be36a', 40);
           a.sfx('sfx_poltergeist_groan');
-          a.sc.time.delayedCall(h.windup(1.4) * 1000, () => {
+          clockOf(a.sc).after(h.windup(1.4) * 1000, () => {
             forget();
             if (!f.alive || !a.inWave()) return;
             if (!o.alive) {
@@ -1202,7 +1202,7 @@ const poltergeist = (): Brain => {
           mark(a, 'p_reticle', p.x, p.surfaceY - 30, sec, 0.7).setTint(ZOMBIE_GLOW);
           a.quip(f.x, Math.max(280, f.cy - 170), 'COUGH… COUGH…', '#9be36a', 42);
           f.tint(ZOMBIE_TINT);
-          a.sc.time.delayedCall(sec * 1000, () => {
+          clockOf(a.sc).after(sec * 1000, () => {
             coughing = false;
             f.tint(null);
             if (!f.alive || !a.inWave() || p.dead) return;
@@ -1289,7 +1289,7 @@ const echoWindup = (label: string, landLabel: string): EchoMove => (e, a) => {
   mark(a, 'p_reticle', p.x, p.surfaceY - 30, sec, 0.6);
   a.quip(e.x, Math.max(300, e.cy - 140), label, '#9ad8ff', 34);
   a.sc.tweens.add({ targets: e.root, scaleY: e.root.scaleY * 0.88, duration: sec * 500, yoyo: true });
-  a.sc.time.delayedCall(sec * 1000, () => {
+  clockOf(a.sc).after(sec * 1000, () => {
     if (!e.alive || p.dead || !a.inWave()) return;
     if (e.hp < hp0) {
       a.quip(e.x, Math.max(300, e.cy - 140), 'INTERRUPTED!', '#7dff9a', 36);
@@ -1459,7 +1459,7 @@ const phantomking = (): Brain => {
             a.sc.tweens.add({ targets: glow, alpha: { from: 0.7, to: 0.35 }, duration: 110, yoyo: true, repeat: 3, delay: 420 });
             a.quip(next.x, next.surfaceY - 200, 'THE CURSE STIRS…', '#c9a8ff', 34);
             a.sfx('sfx_phantomking_stir');
-            a.sc.time.delayedCall(1000, () => {
+            clockOf(a.sc).after(1000, () => {
               a.sc.tweens.killTweensOf(glow);
               a.sc.tweens.add({ targets: glow, alpha: 0, scaleX: 3, scaleY: 1.5, duration: 350, onComplete: () => glow.destroy() });
               hopping = false;
@@ -1475,7 +1475,7 @@ const phantomking = (): Brain => {
           f.stun(2.5);
           a.banner('EXORCISED!', 'The curse is broken', 'clear');
           a.sfx('sfx_phantomking_exorcise');
-          a.sc.time.delayedCall(9000, () => {
+          clockOf(a.sc).after(9000, () => {
             if (!f.alive || !a.inWave()) return;
             const p = rnd(a.alivePizzas());
             if (p) a.possess(p);

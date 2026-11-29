@@ -266,10 +266,11 @@ export class SerpentRig {
   /** Build the next piece (call every frame until ready); a piece is a frame or two, a few tens of ms. */
   build(): boolean {
     if (this.ready) return true;
+    // real-time: the rig's build is split over frames by a time budget
     const t0 = performance.now();
     while (this.stepI < this.steps.length) {
       this.steps[this.stepI++]();
-      if (performance.now() - t0 > 12) break;
+      if (performance.now() - t0 > 12) break; // real-time: the build's time budget
     }
     if (this.stepI >= this.steps.length) this.ready = true;
     return this.ready;
