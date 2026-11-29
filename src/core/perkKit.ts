@@ -216,7 +216,7 @@ export interface PerkLook {
   meatballGone: (b: Flight) => void;
   meatballHit: (t: FootState) => void;
   /** Volcano Calzone erupts (`slowMo`: its moment of slow motion, called where the eruption's looks always made it). */
-  erupt: (p: PizzaState, slowMo: () => void) => void;
+  erupt: (p: PizzaState) => void;
   lavaBomb: (b: Flight) => void;
   lavaAt: (b: Flight) => void;
   /** A lava bomb lands (its blast if the foot's still up, before the hit). */
@@ -329,8 +329,8 @@ export interface PerkLook {
   nonna: () => void;
   nonnaRing: (p: PizzaState) => void;
   chest: (c: Chest) => void;
-  /** The chest is smacked open: where its coins come from (its picture, bouncing on the table). */
-  chestOpen: (c: Chest, crusts: number) => { x: number; y: number };
+  /** The chest is smacked open (its coins come from where it sits). */
+  chestOpen: (c: Chest, crusts: number) => void;
   chestBanked: (c: Chest, crusts: number) => void;
   chestGone: (c: Chest, missed: boolean) => void;
   /** Every frame of a wave: the chest bobs. */
@@ -1349,7 +1349,9 @@ export class PizzaPerkKit {
   /** Volcano Calzone: ×10 to every foot on the screen, the lava bombs landing on the clock. */
   private erupt(p: PizzaState, hit: number): void {
     const dmg = this.run.stats.damage * hit;
-    this.view.erupt(p, () => this.a.dramatic(0.6));
+    this.view.erupt(p);
+    // (its moment of slow motion: the world's pace, the core's)
+    this.a.dramatic(0.6);
     // lava bombs arc out of the calzone onto every foot
     for (const f of this.a.allFeet()) {
       if (!f.hittable) continue;
@@ -2174,8 +2176,8 @@ export class PizzaPerkKit {
     const rich = this.c('treasure') > 1.2;
     const tips = Math.round((20 + this.wave() * 3) * (rich ? 1.5 : 1));
     const crusts = rich ? 2 : 1;
-    const at = this.view.chestOpen(chest, crusts);
-    this.h.giveTips(tips, at.x, at.y);
+    this.view.chestOpen(chest, crusts);
+    this.h.giveTips(tips, chest.x, chest.y - 40);
     this.run.bank(crusts);
     this.view.chestBanked(chest, crusts);
     this.clock.after(1600, () => this.chest === chest && this.removeChest());

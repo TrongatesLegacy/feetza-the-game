@@ -370,7 +370,6 @@ export class PerkView implements PerkLook {
     const hl = this.sc.add.image(halo.x, halo.y, 'glow').setTint(0x7ab8ff).setBlendMode(Phaser.BlendModes.ADD).setScale(1.1).setAlpha(0.8);
     a.fxLayer.add([hl, m]);
     this.flights.set(head, [m, hl]);
-    this.flights.set(halo, [hl]);
     a.sfx('sfx_cosmiccroc_meteor', { volume: 0.6, throttle: 200 });
     this.fired(pies);
     this.cometDir.set(head, dir);
@@ -425,12 +424,11 @@ export class PerkView implements PerkLook {
     a.quip(t.x, t.cy - 110, 'MEATBALL!', '#ff8a5a', 34);
   }
 
-  erupt(p: PizzaState, slowMo: () => void): void {
+  erupt(p: PizzaState): void {
     const a = this.a;
     a.flash(500, 255, 110, 30);
     a.shake(900, 0.016);
     a.rumble(1, 600);
-    slowMo();
     a.fx.explosion(p.x, p.surfaceY - 40, 420);
     a.quip(p.x, p.surfaceY - 220, 'ERUPTION!', '#ff5a1a', 72);
     pizzaPic(p).perkFired({ quip: false });
@@ -453,7 +451,8 @@ export class PerkView implements PerkLook {
 
   lavaHit(b: Flight, f: FootState): void {
     this.land(b);
-    if (f.alive) this.a.fx.explosion(f.cx, f.cy, 140);
+    // (where the bomb came down: its flight ends on the foot's place as it was thrown)
+    if (f.alive) this.a.fx.explosion(b.x, b.y, 140);
   }
 
   snowball(a: Arc, p: PizzaState): void {
@@ -1595,17 +1594,16 @@ export class PerkView implements PerkLook {
     a.sfx('sfx_levelup', { volume: 0.5, rate: 0.9 });
   }
 
-  chestOpen(c: Chest, _crusts: number): { x: number; y: number } {
+  chestOpen(c: Chest, _crusts: number): void {
     const a = this.a;
     const L = this.chests.get(c);
-    if (!L) return { x: c.x, y: c.y - 40 };
+    if (!L) return;
     L.img.setTexture('pk_chest_open');
     this.sc.tweens.add({ targets: L.img, scaleY: { from: 0.7, to: 0.9 }, duration: 300, ease: 'Back.Out' });
     a.fx.party(L.img.x, L.img.y - 40, 70);
     a.shake(160, 0.005);
     audio.sfx('sfx_coin');
     a.sfx('sfx_combo');
-    return { x: L.img.x, y: L.img.y - 40 };
   }
 
   chestBanked(c: Chest, crusts: number): void {

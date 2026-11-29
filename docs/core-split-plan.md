@@ -1,6 +1,6 @@
 # Core split plan: a game core in plain TypeScript, Phaser as its view
 
-Status: **approved (2026-11-28, with Tron): the order is this plan and stage 1, then the Act 4 Legendaries built under stage 1's rule, then the rest of the split between Legendary batches, and last the balance sim rewritten to run the core in Node. Stage 1 done (2026-11-28, branch core-1): the game clock, every gameplay tween moved onto it, the lint rule, and visual text off the gameplay random sequence. Stage 2 done (2026-11-29, branch core-2): one clock (scene timers and `now()` on the game clock), the fixed 60-a-second step with the feet drawn between steps, and the timers' lint rule. Stage 3 done (2026-11-29, branch core-3): `Foot` and `Pizza` split into a plain-TypeScript state in `src/core/` and a Phaser view, the clickables' places off their pictures, and the core's lint rule. Stage 4 started (2026-11-29, branch core-4): the pizza declarations brought in line with the toppings' first (typed names, one builder, each pizza's effects on it, card text generated), then the first part of the kits: the Act 4–6 Legendaries' rules in `src/core/`, their looks told through a `Look` interface each.** See "Stage 1: what was built", "Stage 2: what was built", "Stage 3: what was built" and "Stage 4: what was built (first part)" at the end.
+Status: **approved (2026-11-28, with Tron): the order is this plan and stage 1, then the Act 4 Legendaries built under stage 1's rule, then the rest of the split between Legendary batches, and last the balance sim rewritten to run the core in Node. Stage 1 done (2026-11-28, branch core-1): the game clock, every gameplay tween moved onto it, the lint rule, and visual text off the gameplay random sequence. Stage 2 done (2026-11-29, branch core-2): one clock (scene timers and `now()` on the game clock), the fixed 60-a-second step with the feet drawn between steps, and the timers' lint rule. Stage 3 done (2026-11-29, branch core-3): `Foot` and `Pizza` split into a plain-TypeScript state in `src/core/` and a Phaser view, the clickables' places off their pictures, and the core's lint rule. Stage 4 started (2026-11-29, branch core-4): the pizza declarations brought in line with the toppings' first (typed names, one builder, each pizza's effects on it, card text generated), then the first part of the kits: the Act 4–6 Legendaries' rules in `src/core/`, their looks told through a `Look` interface each. Stage 4's second part (2026-11-29, branch core-4b): the Act 1–3 Legendaries, the topping kit, Zombie Outbreak and the pizza perks' kit in the core, the one-offs' numbers on their pizzas with their card text generated; the hero and god kits are what's left of stage 4.** See "Stage 1: what was built", "Stage 2: what was built", "Stage 3: what was built", "Stage 4: what was built (first part)" and "Stage 4: what was built (second part)" at the end.
 
 ## The problem
 
@@ -411,15 +411,132 @@ Every pizza is declared with one builder, with typed names, and declares its per
 - **Screenshots** (desktop 1280×720, phone 844×390): the shop (Your Table's tiles with the longest generated texts, the counter), STATS' pizza perks, the Pizzeria's pizzas (168 tiles, none clipped) and the Pizzapedia; `F.contrast()` clean everywhere, `F.layout()` lists only the pizza tier tabs (by design).
 - **Review**: an independent review of the diff. It found nothing that changes play (it checked the order, the folds, the tips, the table loop and the Legendaries' move itself). Fixed from it: a trigger with no line in the moment order now fails the golden check (it would have run last, silently); the text audit checks each side against its own numbers (an enhanced text still showing the plain number is caught; it found Lahmacun's "6 slices" leaning on a coincidence), reads "2,700" as one number and fails an empty text; the rules' card percentages round like the rest of the card; the Look interfaces became strict (above); the indexes are built on first use, not at module load; the lint rule reads its names from the name modules; stale comments.
 
-### What's left of stage 4
+### What was left after the first part
 
-- **`src/game/pizzaPerks.ts`** (about 2,900 lines: the Epics' and older perks' one-offs, `CUSTOM` and `LOOKS`, with their props: rings, ghosts, splats, sand walls, embers, whirlpools, ink, soot, harpies, coils, the Gorgon, the maze), **`src/game/pizzaLegends.ts` and `pizzaLegends3.ts`** (the Act 1–3 Legendaries, their looks inline), **`toppingKit.ts`**, **`zombiePeel.ts`** and **`heroKit.ts` / `heroMoves.ts` / `godMoves.ts`**: their rules out of their looks as the Act 4–6 Legendaries' now are (a core file with a `Look` interface, its props as state objects). The Act 4–6 files are the pattern.
-- **Shared actions for the `Custom` one-offs that share a shape** (a flight: `Action.Fly(time, hit)`; a lane change): the projectiles land their hit when their flight's clock tween completes, so a shared action that lands them otherwise changes seeded runs; it needs its own deliberate change, with the sim before and after.
-- **The one-offs' numbers onto their pizzas**: 47 older pizzas' numbers live in the kit (their card text lists them in `scene`); declared on the pizza, as the Legendaries' are in their `ACTn` table, their text could be generated and checked against what plays.
-- **A runtime import from the core into the game**: `src/core/legends6.ts` reads `isBossWave` from `src/game/Run.ts` (plain, the lint passes); it moves with the run's rules in stage 5.
+The rest of the kits, the shared actions and the one-offs' numbers: see "Stage 4: what was built (second part)" below for what the second part did and what's still left.
 
-### What stage 5 starts from
+### What stage 5 started from (after the first part)
 
 - **The Act 4–6 Legendaries' rules are core** and need only a `LegendArena`, a `LegendHost` and a `Look`; stage 5's `Game` provides the first two from its own state, the view keeps the third.
 - **Every pizza's behaviour is data on the pizza** (its effects, in its moment order), read by the bus through `perkEffects()`; the Node sim of stage 7 loads them as plain modules (the dev tools already load the pizzas' registry, `src/content/pizzaData.ts`, and the indexes in Node through Vite's module loader).
 - **Every later stage must still give identical runs**: the same 32 parity tables (above) and the golden check.
+
+## Stage 4: what was built (second part, 2026-11-29, branch core-4b)
+
+Every kit except the heroes' and gods' now keeps its rules in `src/core/` (plain TypeScript under `effects/core-is-plain`) and its looks in a view. Each one tells its view what to draw through a strict `Look` interface (function properties, as in the first part), and keeps its props as plain state. This part is a pure refactor except for one deliberate fix, Night Shift, which has its own commit (below). As the brief allowed, the split is by whole kits: the hero and god kits are left as they are (below).
+
+### What moved
+
+- **The Act 1–3 Legendaries**: `src/core/legends1.ts` (Nonna's ladle, Silver Service, The First Bake), `legends2.ts` (Big Top Pie, Sandcastle Citadel, Tidal Tiki) and `legends3.ts` (Cosmic Crouton, Roar Roast, Black Olive Hole); their views are `src/game/legendView1/2/3.ts`.
+  - Their props are state: `Swat`, `TrayRun`, `Cannon`, `CitadelWall`, `Tide`, `Portal`, `Hole`, `Caught`.
+  - Two checks of a picture's `active` gated play (the cannon's barrel and the portal). Each is now the prop's `cut`, set when the scene goes, which was the only thing that destroyed those pictures early.
+  - `src/game/pizzaLegends.ts` only builds the seven acts with their views (`LegendKit implements LegendActs`). `pizzaLegends3.ts` is gone.
+- **The topping kit**: `src/core/toppingKit.ts` (`KitHost`, plain state and the game clock; `ToppingLook`), with its view in `src/game/toppingView.ts`.
+  - Wood-Fired's fireball and Spare Napkin's napkin fly as `Flier` states, on the clock tweens they always had.
+  - `Projectiles.ok` became `throwable` (`src/core/targets.ts`).
+- **Zombie Outbreak**: `src/core/outbreak.ts` (`OutbreakHost`, `OutbreakLook`), with its view in `src/game/outbreakView.ts`.
+  - `canZombify` moved to `src/core/zombify.ts`.
+  - A turn still waits for its look to be built, as it always has: the view's `turn` says whether it could build it.
+- **The pizza perks' kit**: `src/core/perkKit.ts` (was `src/game/pizzaPerks.ts`).
+  - It holds the bus's host, the one-offs (`CUSTOM`), the factors and flags, the table-shaped numbers and the scene's hooks. It reaches the game through a `PerkArena` and a `PerkHost`.
+  - Its view is `src/game/perkView.ts`: the named `LOOKS`, every one-off's pictures and the quips' spacing.
+  - Its props are state: `Flight`, `Arc`, `Ring`, `Ghost`, `Wander`, `Splat`, `Ember`, `Bridge`, `Chest`, `Held`, `Lost`.
+  - The flights (meteors, comets, meatballs, lava bombs, snowballs, Surtr's fireballs) are clock tweens of their state, with the same targets and props as the pictures they used to move. The clock calls `onUpdate` once per prop per target, so a look that draws on each update still draws as often.
+  - Each look is told at the point where the old kit drew it, in the same order against the hits and kills, so the cosmetic draws (`crand`) come in the same order as before.
+- **The effects vocabulary and the perk bus are typed on the core's state** (`FootState`, `PizzaState`). `src/effects/*` and `src/game/perkBus.ts` no longer name the game's `Foot` and `Pizza`. Where the scene needs a foot's or a pizza's picture, it gets it back through `footPic` / `pizzaPic`.
+
+### The one-offs' numbers on their pizzas, and their card text
+
+- **The numbers.** `Action.Custom` now takes the numbers its one-off runs on, for example `Action.Custom(Custom.Meteor, { hit: Unit.Mult(3) })`, with `Enh(plain, enhanced)` where the two differ.
+  - The kit reads them with `num(n, key, enhanced)`. The Forge's and the Saga's ledger bonuses read theirs through `numsOf`.
+  - The arithmetic is the same, in the same order, as the literals they replace. Where there was no factor there is now a ×1, and `Unit.Percent(n)` is `n/100`, which equals the old literal.
+- **The card words.** `src/game/customCard.ts` gives each one-off its card words, built from its numbers and its trigger's (an Every's seconds, a chance, an Nth). A one-off's words may also speak for a per-hit number declared beside it (`covers`).
+- **What moved: 117 pizzas now read generated text (76 before), and 54 keep a hand-written side.** Of the 41 pizzas that moved to generated text, 33 read exactly as before and 8 changed:
+
+| Pizza | Before | After |
+|---|---|---|
+| Ragnarok Roast | Stompers are frozen, then burned / Stompers frozen 2s, then burned hotter | Stompers frozen 1.5s, then burned 10/s / … 2s, then burned 15/s |
+| Rinkside Pretzel Pie (enhanced) | Smacks 8% faster for 3s after a kill | Smacks 7.5% faster for 3s after a kill (what it gives) |
+| Granite Crust (plain) | Once a wave a stomp on it turns to stone | Once a wave a stomp turns to stone: 1s |
+| Cream Pie Supreme (plain) | Kills leave a pie splat: next foot slips | Kills leave a pie splat: slips for 1s |
+| Colossus Forge (enhanced) | +1.5% damage a wave survived (max 60%) | +1.5% damage per wave survived (max 60%) |
+| Golden Fleece | Bosses and mini-bosses drop +50% tips | +50% tips from bosses and mini-bosses |
+| Frostbite | Chilled or frozen feet take +25% damage | +25% damage to chilled or frozen feet |
+| Serpent's Coil (plain) | Once a wave: first diver coiled, held 3s | First diver each wave: coiled 3s |
+
+- **Still hand-written among the old one-offs:**
+  - Pirate's Treasure, Arcobaleno, Mystery Meat, Untouchable and Phantom Waltz: their cards show no kit number.
+  - Kitchen Sink: its 5% is the borrowers' `sinkPct`, which its quip also uses.
+- Every card fits at desktop and phone size.
+
+### Night Shift (its own commit, 292e872: a deliberate fix)
+
+- **The change.** Night Shift now reads `Cond.NightStage` (`src/data/nightStages.ts`), and `Cond.Night` is gone.
+- **What moved.** Its +20% now also counts on waves 21–25, 61–65, 71–75, 86–90 and 96–100: the Alpine Lodge, Metropizza Rooftops, Jotunheim, Tartarus and the First Pizzeria, with their boss arenas and the nemesis places on them. No wave lost it.
+- **Golden and parity.** Golden shows no differences, because no golden build is on those waves, so nothing was re-recorded. The 15-wave parity tables don't reach those waves either.
+
+### `Action.Fly`: not done, a deliberate change of its own
+
+`Action.Fly(time, hit)` would be one shared flight, its hit landing through `Action.Damage`. It would replace the kits' own flights: the meteor, comet, meatball, lava bombs, snowball, Surtr's fire, the fireball, the napkin and the cannon pie. It would shift seeded runs, for two reasons:
+- its hits would go through the shared actions' damage path, with another source, knock and STATS tag;
+- the cannon pie would move onto the game clock.
+
+It needs its own change, with the sim run before and after.
+
+### Debt (gameplay that still leans on a view, each as it always was)
+
+- **Big Top Pie's ×8 lands as its picture's 360 ms Phaser tween ends** (`src/game/legendView2.ts`, `cannonFire`'s `land`).
+  - It is marked `// phaser-time debt:`, a new listing that the lint rule (`effects/no-gameplay-in-tweens`) accepts for exactly this case.
+  - The listing excuses the whole callback, so any new use must be listed here.
+  - It moves to the game clock with `Action.Fly`.
+- **The Garlic Dip pot's fall** is its picture's Phaser tween of `at` (`src/game/toppingView.ts`), left over from stage 3.
+- **Zombie Outbreak's turn waits for its look to be built**: the view's `turn` returns false if it can't build it.
+- **Some numbers are still written twice**:
+  - the STATS tab (`src/game/buildStats.ts`) writes some one-offs' numbers by hand: the meteor's ×3 and 15 s, the comet's, the Forge's 40, the Gorgon's ×2, the bridge's 40%, the Saga's 3 and Three Bites';
+  - Granite's view has its own stone-flash times;
+  - Seaside Fritto's and Old Town's quips have their own numbers.
+- **The core still imports these from the game** (plain modules, so the lint passes; stages 5 and 7 move them):
+  - `legends1.ts` reads `legendDmg` (`src/game/legendary.ts`, which reaches `save.ts`);
+  - `legends6.ts` reads `isBossWave`;
+  - `perkKit.ts` reads the bus (`src/game/perkBus.ts`), `perkEffects.ts`, `perkStats.ts` and `perkRules.ts`;
+  - `outbreak.ts` reads `ZOMBIE_PERK` (`abilities.ts`).
+- **A little memory per scene**: the Act 1–2 views keep a map entry for a ladle or cannon cut by the scene going.
+
+### Checks
+
+- **`npm run check`** passes: types, the lint rules' tests (2 new for `phaser-time debt`), the lint (the core rule included), and golden with no differences (the pizza text audit and fit included).
+- **`npm run sim:repeat`** passes.
+- **Parity.** Short sims (`--runs 2 --waves 15 --shop auto --workers 2`, under `nice`) were compared with origin/main (7eadaf6), every field. There are 44 tables:
+  - the 32 from the first part: default, every pizza perk family plain and enhanced, stats, L1–L18, zombie, hero and god;
+  - 12 new: the kit toppings (7 tables), the proc toppings (3), and heroes and gods on Regular.
+
+  Results:
+
+  | When | Tables | Result |
+  |---|---|---|
+  | after the Act 1–3 Legendaries, the topping kit and the outbreak moved | their own | identical |
+  | after the perk kit moved | all 44 (108 runs) | identical |
+  | after the numbers moved | the pizza families, stats, L1, L7, zombie, one kit and one proc table (48 runs) | identical |
+
+- **`?dev` play** used its own Vite on port 5686 (its own cache) and one headless Chrome on 9686.
+  - 19 scenarios were played by the bot: every pizza family, the Norse and odd one-offs, L1–L9 plain and enhanced, the kit toppings and the zombie peel.
+  - Every call into the converted views was counted: 168 different look moments played, across every converted kit.
+  - The console showed no errors.
+- **Review.** One independent review of the diff found nothing that changes play.
+  - Fixed from it:
+    - Volcano Calzone's slow motion is now called from the core (it was called from the view).
+    - The chest's tips come from its place, not its picture's.
+    - The lava blast is drawn where the bomb lands.
+    - A comet's halo no longer stays in the view's map.
+  - Noted, not changed: the debt above.
+
+### What's left of stage 4
+
+- **The hero and god kits** (`src/game/heroKit.ts`, `heroMoves.ts`, `godMoves.ts`): about 4,750 lines and 81 moves and passives, with their choreography inline. Their rules come out of their looks as the other kits' now have, in a part of its own.
+- **`Action.Fly`** (above), as its own deliberate change.
+
+### What stage 5 starts from
+
+- **Every pizza, topping, Legendary and the outbreak run in the core.** Each needs only its arena and host (plain state and the game clock) and its `Look`. Stage 5's `Game` provides the first two, and the view keeps the third. The heroes and gods still run in `src/game/`, with their looks inline.
+- **Every one-off's numbers are data on its pizza**, read by the kit and by its card words.
+- **Every later stage must still give identical runs**: the 44 parity tables above and the golden check.
