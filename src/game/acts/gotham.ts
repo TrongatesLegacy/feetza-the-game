@@ -1,6 +1,6 @@
 // Batpeel's Gotham (a nemesis stage, src/game/nemesis.ts): the game-side extras that ride along with it.
 // - Goth-Ham Rooftops and its two arenas are night stages: Batpeel's Signal shows there and Moon Knife's Moonlit
-//   counts them (their NIGHT set is built from the journey's stages, so the nemesis ones are added here).
+//   counts them (they're in the night list itself, src/data/nightStages.ts).
 // - The Dark Kneader (src/content/peels/nemesis.ts): Batpeel's upgraded variant. Night Falls lasts 18 s (Batpeel:
 //   12), the dark slows feet 35% (30%), a wing-boomerang flies every 1.6 s (2 s) and splits in two on impact, each
 //   half flying at the next foot for ×1.5. Its passive is Batpeel's Utility Belt.
@@ -14,13 +14,10 @@ import { Action, Flight, Prop, Target, Unit } from '../../effects';
 import type { ActFx } from '../contentFx';
 import type { Foot } from '../Foot';
 import { PASSIVES, registerMoves, registerPassives, type HeroKit } from '../heroKit';
-import { NIGHT } from '../heroMoves';
-import { NEMESES } from '../nemesis';
 import { crand } from '../../systems/cosmeticRandom';
 
 const GOLD = 0xffd23f;
 
-for (const n of NEMESES) if (n.peels.includes('hero:batpeel')) for (const id of [n.location, n.mini, n.boss]) if (id) NIGHT.add(id);
 
 /** A half of a split wing-boomerang, from where it burst to the next foot. */
 function half(k: HeroKit, from: { x: number; y: number }, f: Foot, delay: number): void {

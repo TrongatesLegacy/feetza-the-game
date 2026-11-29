@@ -23,13 +23,12 @@ import type { ActFx } from '../contentFx';
 import type { Foot } from '../Foot';
 import '../godMoves';
 import { MOVES, PASSIVES, registerMoves, registerPassives, type HeroKit, type MoveCtx, type Passive } from '../heroKit';
-import { NIGHT } from '../heroMoves';
 import { crand } from '../../systems/cosmeticRandom';
 import { Action, Flight, Hit, Prop, Target, Unit } from '../../effects';
 import type { Mult } from '../../effects/units';
 
-// the nemesis arenas on night stages (Tartarus, Metropizza Rooftops)
-for (const id of ['titanking', 'zeus', 'cheetoe']) NIGHT.add(id);
+// (the nemesis arenas on night stages, Tartarus's and Metropizza Rooftops', are in the night list itself:
+// src/data/nightStages.ts)
 
 /** Something that ticks for `sec` seconds then cleans up (stops with the wave). */
 export function timed(k: HeroKit, sec: number, tick: (dt: number, t: number) => void, stop: () => void = () => {}): void {

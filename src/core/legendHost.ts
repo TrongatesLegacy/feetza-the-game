@@ -1,4 +1,4 @@
-// What the Legendaries' rules in the core (src/core/legends4.ts…legends6.ts; docs/core-split-plan.md, "Stage 4") reach
+// What the Legendaries' rules in the core (src/core/legends4.ts…legends7.ts; docs/core-split-plan.md, "Stage 4") reach
 // the game through: the field (LegendArena) and the kit's help (LegendHost: strengths, who grants a perk, a hit, a
 // kill). Plain state only: feet and pizzas as FootState and PizzaState, the game clock; what's drawn is each act's
 // Look (its view, src/game/legendView*.ts).
@@ -20,6 +20,8 @@ export interface LegendArena {
   now(): number;
   /** The game clock (gameplay that waits or moves over time). */
   clock(): GameClock;
+  /** Where the player's peel is (its state: the pointer's place on the table, never its picture). */
+  peelPoint(): { x: number; y: number };
 }
 
 /** What the Epics' kit lends the Legendaries. */

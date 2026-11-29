@@ -86,6 +86,8 @@ function forWhat(c: CondData | undefined): string | null {
       return "on an act's first wave";
     case 'night':
       return 'on night stages';
+    case 'nightStage':
+      return 'on night stages';
     case 'afterBoss':
       return 'the wave after a boss';
     case 'fullFresh':

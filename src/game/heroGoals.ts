@@ -20,6 +20,7 @@ import { STAGES, WAVES_PER_STAGE, actWaves, waveInJourney } from '../data/stages
 import { persist, save } from '../systems/save';
 import type { Foot } from './Foot';
 import { Rarity } from '../data/rarity';
+import { NIGHT_STAGES } from '../data/nightStages';
 
 export type SightingId = 'bird' | 'comet' | 'visor' | 'cassette' | 'kid' | 'saucer' | 'tophat' | 'squirrels';
 export type SecretId = 'signal' | (string & {});
@@ -356,7 +357,7 @@ export function registerTrackers(list: Record<string, [string, Tracker]>): void 
 const HIGH: HeatId[] = ['hot', 'extrahot', 'inferno'];
 /** Night stages (by location; their boss arenas count too): Moon Knife's goal. Picked by their backdrops: a
  *  night sky (or no sky at all, deep underground). Indoor stages with a daytime or no view don't count. */
-export const NIGHT_STAGES = ['lodge', 'space', 'oldtown', 'cellar', 'metropizza', 'jotunheim', 'tartarus', 'firstpizzeria'];
+export { NIGHT_STAGES };
 /** A one-off feat in a run: true the first time `hit` is true, never again that run. */
 const once = (c: TrackCtx, hit: boolean): true | void => {
   if (c.st.done || !hit) return;

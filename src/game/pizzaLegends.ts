@@ -56,6 +56,8 @@ import { Act5Legends } from '../core/legends5';
 import { Legends5View, LEGEND5_SFX } from './legendView5';
 import { Act6Legends } from '../core/legends6';
 import { Legends6View, LEGEND6_SFX } from './legendView6';
+import { Act7Legends } from '../core/legends7';
+import { Legends7View, LEGEND7_SFX } from './legendView7';
 import { clockOf } from '../core/clock';
 import type { LegendArena } from '../core/legendHost';
 
@@ -78,6 +80,8 @@ export const LEGEND_SFX = [
   ...LEGEND5_SFX,
   // Act 6: src/core/legends6.ts (its looks: src/game/legendView6.ts)
   ...LEGEND6_SFX,
+  // Act 7: src/core/legends7.ts (its looks: src/game/legendView7.ts)
+  ...LEGEND7_SFX,
 ];
 
 /** What the Epics' kit lends the Legendaries. */
@@ -127,6 +131,8 @@ export class LegendKit {
   readonly act5: Act5Legends;
   /** Act 6's perks (src/core/legends6.ts) and their looks (src/game/legendView6.ts). */
   readonly act6: Act6Legends;
+  /** Act 7's perks (src/core/legends7.ts) and their looks (src/game/legendView7.ts). */
+  readonly act7: Act7Legends;
 
   constructor(arena: Arena, host: LegendHost) {
     this.a = arena;
@@ -151,10 +157,11 @@ export class LegendKit {
     for (const [k, draw] of tex) if (!this.sc.textures.exists(k)) this.sc.textures.addCanvas(k, draw());
     this.act3 = new Act3Legends(arena, host, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g));
     // (the core's view of the field: plain state and the game clock)
-    const field: LegendArena = { allFeet: () => arena.allFeet(), allPizzas: () => arena.allPizzas(), alivePizzas: () => arena.alivePizzas(), now: () => arena.now(), clock: () => clockOf(arena.sc) };
+    const field: LegendArena = { allFeet: () => arena.allFeet(), allPizzas: () => arena.allPizzas(), alivePizzas: () => arena.alivePizzas(), now: () => arena.now(), clock: () => clockOf(arena.sc), peelPoint: () => arena.peelPoint() };
     this.act4 = new Act4Legends(field, host, new Legends4View(arena, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g)));
     this.act5 = new Act5Legends(field, host, new Legends5View(arena, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g)));
     this.act6 = new Act6Legends(field, host, new Legends6View(arena, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g)));
+    this.act7 = new Act7Legends(field, host, new Legends7View(arena, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g)));
   }
 
   private get run(): Run {
@@ -193,6 +200,7 @@ export class LegendKit {
     this.act4.runStart();
     this.act5.runStart();
     this.act6.runStart();
+    this.act7.runStart();
   }
 
   /** A wave starts: Nonna's ladle has its swats again. */
@@ -855,6 +863,7 @@ export class LegendKit {
     this.act4.clear();
     this.act5.clear();
     this.act6.clear();
+    this.act7.clear();
     for (const o of [...this.live]) o.destroy();
     this.live.clear();
   }

@@ -282,6 +282,10 @@ export class FootState {
   /** Peel-ability mark: takes markMult damage until markUntil (scene time). */
   markUntil = 0;
   markMult = 1;
+  /** A pizza's mark (Midnight Slice's, held while its aura holds): heldMark damage until heldUntil (scene time). The
+   *  foot takes the stronger of the two marks (markOf, src/effects/status.ts). */
+  heldUntil = 0;
+  heldMark = 1;
   /** The state's own motions on the game clock that the picture follows: a blink's fade (1 → 0 → 1) and the yank off
    *  the table as it dies or escapes (stage 1: squash 0 → 1, and back for a foot; stage 2: rise 0 → 1). Killing the picture's tweens
    *  stops these too (the view aliases them to its root: core/clock.ts aliasTweens), as when they were its own. */

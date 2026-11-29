@@ -12,7 +12,7 @@
 //
 // Later batches add their pizzas to src/content/pizzas/ with `act` set, a LEGEND_LOOK entry, an aura and signature
 // (src/game/legendAuras*.ts), their perk declared on the pizza (src/data/pizzaDefs.ts) and run in src/core/legends*.ts (its
-// looks in a view file of its own: src/game/legendView4.ts, legendView5.ts, legendView6.ts) and their peel's look (LEGEND_PEEL,
+// looks in a view file of its own: src/game/legendView4.ts…legendView7.ts) and their peel's look (LEGEND_PEEL,
 // src/content/art/legend-peels-p*.ts): the gates, the counter's and the reveal's moments and the card borders come
 // for free.
 
@@ -117,6 +117,10 @@ export const LEGEND_LOOK: Record<string, LegendLook> = {
   hammyha: { col: 0xff6fb4, col2: 0xffd23f, css: '#ff7ab8', css2: '#ffe27a', confetti: ['#ff6fb4', '#ffd23f', '#ffffff', '#e8457e', '#fff0c0'], line: 'Charged up on the Slopes, Act 6' },
   witchinghour: { col: 0x9ad8ff, col2: 0xffd27a, css: '#a8e0ff', css2: '#ffe0a0', confetti: ['#9ad8ff', '#ffd27a', '#e8f6ff', '#6a5ab8', '#ffffff'], line: 'The Ghost of Feet Past’s clock, in the Cellar, Act 6' },
   yetiigloo: { col: 0xbfe6ff, col2: 0xffffff, css: '#c8ecff', css2: '#ffffff', confetti: ['#ffffff', '#bfe6ff', '#8ab8dc', '#e6f2fb', '#5a8ab0'], line: 'The Yeti’s igloo, on the Slopes, Act 6' },
+  // Act 7 (batch 7): Doomstomp's gauntlet, Captain Pizzeria's shield, Goth-Ham's midnight
+  doomgauntlet: { col: 0x6dff7a, col2: 0x2ed65a, css: '#7dff8a', css2: '#c4ffc8', confetti: ['#6dff7a', '#2ed65a', '#c4d2d0', '#1e6a3a', '#e6ffe0'], line: 'Doomstomp’s gauntlet, Metropizza, Act 7' },
+  starspangled: { col: 0xd8283a, col2: 0x6a8aff, css: '#ff5a6a', css2: '#a8bcff', confetti: ['#d8283a', '#f6f2ea', '#2a4ab8', '#ffd23f', '#ffffff'], line: 'Captain Pizzeria’s shield, the Doom Lab, Act 7' },
+  midnightslice: { col: 0xa88aff, col2: 0xfff2b8, css: '#b8a0ff', css2: '#fff2c0', confetti: ['#a88aff', '#fff2b8', '#1a1838', '#c8d8ff', '#ffffff'], line: 'Midnight over Goth-Ham, Act 7' },
 };
 
 const GOLD: LegendLook = { col: 0xffc83a, col2: 0xfff2a0, css: '#ffc83a', css2: '#fff2a0', confetti: ['#ffc83a', '#fff2a0', '#d08a08', '#ffffff'], line: 'Legendary' };

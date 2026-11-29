@@ -105,6 +105,9 @@ export const MILESTONES: Milestone[] = [
   // Act 5 (section 16): the draft's "survive an avalanche wave on Hot" (the game has no avalanche wave, and the Yeti
   // is Act 6's) became Act 5's Rink feat: Milkshake Max, whose BRAIN FREEZE the pizza is
   { id: 'milkshakeHot', name: 'Beat Milkshake Max on Hot or hotter', pizza: PizzaId.BrainFreeze },
+  // Act 7 (section 19): the Red Sole is Act 7's own, in the HYDRANT Bunker under the Doom Lab (wave 68), the mini-boss
+  // Captain Pizzeria's peel brings in Ultoe's place; the draft's "beat the Red Sole" on Hot or hotter, as the others
+  { id: 'redSoleHot', name: 'Beat the Red Sole on Hot or hotter (Captain Pizzeria’s nemesis, Act 7)', pizza: PizzaId.StarSpangledCrust },
 ];
 
 export const MILESTONE_BY_PIZZA: Record<string, Milestone> = Object.fromEntries(MILESTONES.filter((m) => m.pizza).map((m) => [m.pizza!, m]));

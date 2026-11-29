@@ -20,7 +20,7 @@
 import type { Foot } from '../game/Foot';
 import type { Pizza } from '../game/Pizza';
 import type { AnyEvent } from './events';
-import { applyStatus, pickEnh, SlowStack, type DpsData, type MaybeEnh, type SlowStackId, type StatusData } from './status';
+import { applyStatus, holdMark, pickEnh, SlowStack, type DpsData, type MaybeEnh, type SlowStackId, type StatusData } from './status';
 import { condTags, holdsCond, type CondCtx, type CondData } from './cond';
 import { Tag, type TagId } from './tags';
 import { withField } from './chain';
@@ -313,6 +313,8 @@ export interface ActionHost {
   actions?(list: readonly ActionData[], fire: Fire): void;
   /** The look an item gives an action kind (its `look`, src/effects/looks.ts), for the perk runner's view. */
   lookFor?(kind: ActionKindId): string | undefined;
+  /** The game clock's time in seconds (a pizza's mark: Action.Mark). */
+  now?(): number;
   /** The feet on the field, and the conditions' view of a moment (Action.Area). */
   feet?(): Foot[];
   cond?(ev: AnyEvent): CondCtx;
@@ -470,8 +472,15 @@ function runOne(a: ActionData, host: ActionHost, fire: Fire): boolean {
       });
       return true;
     }
+    case 'mark': {
+      // (a pizza's mark is held, kept apart from the peel's: holdMark; its extra grows with the strength, as a proc's
+      // mark grows with its level)
+      const f = momentFoot(a.at, fire);
+      if (!f || !f.alive || !host.now) return false;
+      holdMark(f, 1 + (a.mult - 1) * fire.k(), a.sec, host.now());
+      return true;
+    }
     // (the peel's runner's own: never declared on a pizza)
-    case 'mark':
     case 'chain':
     case 'execute':
     case 'shield':

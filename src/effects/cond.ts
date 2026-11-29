@@ -14,7 +14,7 @@ export type CondData =
   | { c: 'over' | 'hovering' | 'pierces' | 'fast' | 'bossKind' | 'mini' | 'undead' | 'cold' | 'goldenFoot' }
   | { c: 'stomping' | 'friendly' | 'pinned' | 'inPortal' | 'inTalons' }
   | { c: 'near' | 'full' | 'fullFresh' | 'haunted' | 'enhanced' }
-  | { c: 'smack' | 'fresh' | 'night' | 'autoSlam' | 'notByAbility' | 'ready' }
+  | { c: 'smack' | 'fresh' | 'night' | 'nightStage' | 'autoSlam' | 'notByAbility' | 'ready' }
   | { c: 'flag'; id: string }
   | { c: 'down'; y: Px }
   | { c: 'notEcho' | 'perfect' | 'earned' | 'bossWave' | 'afterBoss' | 'actStart' }
@@ -96,6 +96,9 @@ export const Cond = {
   Ready: { c: 'ready' } as CondData,
   /** A night location (the wave's). */
   Night: { c: 'night' } as CondData,
+  /** A night stage: the wave's backdrop is one of the game's night places (src/data/nightStages.ts: Batpeel's
+   *  Signal's, Moon Knife's and Midnight Slice's), its boss arena and the nemesis places standing in for one too. */
+  NightStage: { c: 'nightStage' } as CondData,
   /** Something the game keeps that holds now (typed names: src/game/perkEffects.ts Flag). */
   Flag: <F extends string>(id: F): CondData => ({ c: 'flag', id }),
   /** Further down the screen than y (on the table, not still coming in). */
@@ -132,6 +135,8 @@ export interface CondCtx {
   waveInStage(n: number): number;
   /** Is the wave's location a night one? */
   isNight?(n: number): boolean;
+  /** Is the wave on a night stage (Cond.NightStage)? */
+  isNightStage?(n: number): boolean;
   /** A flag the game keeps (Cond.Flag). */
   flag?(id: string): boolean;
 }
@@ -215,6 +220,8 @@ export function holdsCond(c: CondData, x: CondCtx, f: Foot | null = x.foot): boo
       return 'ready' in x.ev && !!x.ev.ready;
     case 'night':
       return !!x.isNight?.(x.wave());
+    case 'nightStage':
+      return !!x.isNightStage?.(x.wave());
     case 'flag':
       return !!x.flag?.(c.id);
     case 'notEcho':

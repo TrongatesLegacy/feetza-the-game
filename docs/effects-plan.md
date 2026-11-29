@@ -932,7 +932,7 @@ The same form (docs/pizza-plan.md, section 18): `Effect.OnStomp(Action.Slow(Unit
 
 ### Two runners, one vocabulary
 
-The perks' runner (`runAction`, `src/effects/actions.ts`) and the peel's (`GameScene.runEffects`: targets picked from the field, throws, marks, chains, moves) play the same action data, as the game always did: a trigger hands its actions whole to the host's `actions()` when it has one (the peel's bus), so actions that share a target hit the same feet ("…then burn them"); a delay (`Action.Later`) stays the bus's. A pizza never declares a peel-only action (`Mark`, `Chain`, `Execute`, `Shield`, `Freshen`, `Throw`, `Move`) and the peel runner no pizza one; the dev build logs either.
+The perks' runner (`runAction`, `src/effects/actions.ts`) and the peel's (`GameScene.runEffects`: targets picked from the field, throws, marks, chains, moves) play the same action data, as the game always did: a trigger hands its actions whole to the host's `actions()` when it has one (the peel's bus), so actions that share a target hit the same feet ("…then burn them"); a delay (`Action.Later`) stays the bus's. A pizza never declares a peel-only action (`Chain`, `Execute`, `Shield`, `Freshen`, `Throw`, `Move`) and the peel runner no pizza one; the dev build logs either. (Since the pizza plan's batch 7, `Mark` runs on both: a pizza's mark is held in its own slot on the foot, `holdMark`, and a foot takes its strongest mark, `markOf`; docs/pizza-plan.md, section 19.)
 
 ### Card and Peel Locker text
 

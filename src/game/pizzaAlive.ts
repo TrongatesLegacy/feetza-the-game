@@ -207,6 +207,10 @@ const PERK_ELEMENT: Partial<Record<PizzaPerk, { el: Element; quip?: string; col?
   hammyBeam: { el: 'power', quip: 'HA!', col: 0xff6fb4 },
   stompRewind: { el: 'time', quip: 'TIME REWOUND!', col: 0x9ad8ff },
   bossIgloo: { el: 'frost', quip: "YETI'S IGLOO!", col: 0xbfe6ff },
+  // the pizza plan's step 5, batch 7: Act 7's Legendaries (their auras: src/game/legendAuras7.ts)
+  doomShockwave: { el: 'power', quip: 'DOOM GAUNTLET!', col: 0x6dff7a },
+  shieldRicochet: { el: 'holy', quip: 'RICOCHET!', col: 0xd8283a },
+  nightMark: { el: 'moon', quip: 'MIDNIGHT!', col: 0xa88aff },
 };
 
 /** A perk's element: its own, else by its name, else by its pizza (a hot pie fire, a cold one frost), else power. */

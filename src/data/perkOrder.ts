@@ -311,6 +311,17 @@ export const TRIGGER_ORDER: readonly (readonly [PizzaPerk, TriggerKindId])[] = [
   [PizzaPerk.BossIgloo, TriggerKind.EachFrame],
   [PizzaPerk.BossIgloo, TriggerKind.WaveClose],
 
+  // ——— Act 7's Legendaries L16–L18 (step 5, batch 7; src/core/legends7.ts runs each one-off, its looks in
+  // src/game/legendView7.ts) ———
+  // Doom Gauntlet: whenever the peel's meter fires (the pizzas' Slam moment, after the peel's own ability) its
+  // shockwave goes out through every foot
+  [PizzaPerk.DoomShockwave, TriggerKind.Charged],
+  // Star-Spangled Crust: every 10 s of feet on the table the peel throws the shield, ricocheting between 5 feet
+  [PizzaPerk.ShieldRicochet, TriggerKind.Every],
+  // Midnight Slice: night falls as a night stage's wave starts (its showpiece); every frame of it every foot is marked
+  [PizzaPerk.NightMark, TriggerKind.WaveStart],
+  [PizzaPerk.NightMark, TriggerKind.Aura],
+
   // ——— the rules the scene's own code reads (step 4: Effect.Rule, src/game/perkRules.ts), by the rule, never the
   // perk: a stomp's walls, slices and freshness, the feet over a pizza, the table's ———
   // a stomp's walls: Quattro Formaggi's shields, Bufala's light up when they block; Grandma Square's guard; Sicilian

@@ -24,9 +24,8 @@ import { HeroKit, MOVES, PASSIVES, registerMoves, registerPassives, type DmgSour
 import type { Pizza } from './Pizza';
 // the god peels' moves and passives register themselves (src/game/godMoves.ts)
 import './godMoves';
-import { STAGES } from '../data/stages';
 import { UPGRADE_BY_ID } from '../content/toppingData';
-import { NIGHT_STAGES } from './heroGoals';
+import { NIGHT_PLACES } from '../data/nightStages';
 import { crand } from '../systems/cosmeticRandom';
 
 const RED = 0xff3a2a;
@@ -38,9 +37,10 @@ const PINK = 0xff7ad9;
 const ORANGE = 0xff9f1c;
 const WHITE = 0xffffff;
 
-/** Night stages (and their bosses' arenas): Batpeel's signal shows here; Moon Knife hits twice as hard.
- * The same night stages as Moon Knife's unlock (NIGHT_STAGES), so the passive and the goal agree. */
-export const NIGHT = new Set(STAGES.filter((st) => NIGHT_STAGES.includes(st.location)).flatMap((st) => [st.location, st.boss as string]));
+/** Night stages (and their bosses' arenas, and the nemesis places that stand in for them): Batpeel's signal shows
+ * here; Moon Knife hits twice as hard; Midnight Slice marks every foot. One list, src/data/nightStages.ts, the same as
+ * Moon Knife's unlock (NIGHT_STAGES), so the passive, the goal and the pizza agree. */
+export const NIGHT = NIGHT_PLACES;
 /** Outdoor stages: Stormy Weather brings rain. */
 const OUTDOOR = new Set(['rooftop', 'beach', 'oldtown', 'pier', 'slopes']);
 

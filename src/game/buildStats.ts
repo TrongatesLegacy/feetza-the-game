@@ -28,7 +28,9 @@ import { passiveBoost } from './slamMode';
 import { DOUBLE_CAP, TIP_MULT_CAP } from './Run';
 import { total, type DmgTally, type TallySpan } from './dmgTally';
 import { tunaTips } from '../data/perkWave';
-import { ACT4, ACT5, ACT6 } from './perkEffects';
+import { ACT4, ACT5, ACT6, ACT7 } from './perkEffects';
+import { nightStageAt } from '../core/legends7';
+import { nightStageList } from '../data/nightStages';
 
 export type Tone = 'up' | 'down' | 'flat';
 
@@ -641,6 +643,21 @@ export function buildView(inp: BuildInput): BuildView {
   // (ACT6)
   const beam = inp.c('hammyBeam');
   if (beam > 0) dmgTiles.push({ label: 'Hammy Ha beam', num: r1(ACT6.beam), fmt: 'x', icon: '🍖', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'hammyBeam').map(pzSrc), note: `every ${r1(ACT6.beamEvery / beam)}s, after a ${ACT6.charge}s charge, to every foot in its lane (${Math.round(ACT6.beam * (inp.heat.legend ?? 1) * 100) / 100} smacks on ${inp.heat.name}); ordinary feet sent back to the top` });
+  // Act 7: Doom Gauntlet's shockwave (×20 Legendary damage to every foot whenever the meter fires, × the table's
+  // strength), Star-Spangled Crust's shield (×3 to 5 feet every 10 s ÷ the strength) and Midnight Slice's mark (×1.5
+  // damage taken on night stages, its extra × the strength), from their declarations (ACT7)
+  const shock = inp.c('doomShockwave');
+  if (shock > 0) {
+    const noMeter = !!inp.ability && inp.ability.kind !== 'active' && inp.ability.kind !== 'auto';
+    dmgTiles.push({ label: 'Doom shockwave', num: r1(ACT7.shock * shock), fmt: 'x', icon: '🧤', tone: noMeter ? 'flat' : 'up', from: inp.pizzas.filter((p) => p.perk === 'doomShockwave').map(pzSrc), note: noMeter ? `only when the meter fires: ${inp.ability!.name} has no meter, so it never does` : `to every foot whenever your meter fires (the Peel Slam, or a meter ability) (${Math.round(ACT7.shock * shock * (inp.heat.legend ?? 1) * 10) / 10} smacks on ${inp.heat.name}); ordinary feet knocked back` });
+  }
+  const shield = inp.c('shieldRicochet');
+  if (shield > 0) dmgTiles.push({ label: 'Shield ricochet', num: r1(ACT7.shieldHit), fmt: 'x', icon: '🛡️', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'shieldRicochet').map(pzSrc), note: `every ${r1(ACT7.shieldEvery / shield)}s your peel's shield hits ${ACT7.shieldHits} feet in turn (${Math.round(ACT7.shieldHit * (inp.heat.legend ?? 1) * 100) / 100} smacks each on ${inp.heat.name}); never friendly zombies` });
+  const mark = inp.c('nightMark');
+  if (mark > 0) {
+    const night = nightStageAt(inp.wave);
+    dmgTiles.push({ label: night ? 'Midnight mark' : 'Midnight mark (not here)', num: r1(1 + (ACT7.nightMark - 1) * mark), fmt: 'x', icon: '🌙', tone: night ? 'up' : 'flat', from: inp.pizzas.filter((p) => p.perk === 'nightMark').map(pzSrc), note: `${night ? `${inp.inWave ? 'this' : 'the next'} wave is a night stage: every foot takes this` : `${inp.inWave ? 'this' : 'the next'} wave isn't on a night stage`} · night stages: ${nightStageList()} (Goth-Ham too); a foot takes its strongest mark` });
+  }
   // the Epic Pizzeria pizzas: Colossus Forge, Three-Headed Hound, Gorgon's Gaze, Ember Shade
   for (const p of inp.pizzas.filter((q) => q.perk === 'forgeWaves')) dmgTiles.push({ label: 'The Forge', num: r1(Math.min(40, inp.forgeWaves) * p.pk), fmt: 'pct', pre: '+', icon: '⚒️', tone: 'up', from: [pzSrc(p)], note: `${inp.forgeWaves} wave${inp.forgeWaves === 1 ? '' : 's'} survived · +${r1(p.pk)}% a wave, up to +${r1(40 * p.pk)}%` });
   for (const p of inp.pizzas.filter((q) => q.perk === 'tripleBite')) dmgTiles.push({ label: 'Three bites', num: p.enhanced ? 2 : 3, fmt: 'int', pre: 'every ', post: ' smacks', icon: '🐕', tone: 'up', from: [pzSrc(p)], note: 'the smack bites three times' });

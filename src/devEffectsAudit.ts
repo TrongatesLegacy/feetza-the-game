@@ -78,7 +78,7 @@ const doesSomething = (e: EffectData): boolean => !('actions' in e) || e.actions
 /** The action kinds each runner plays (src/effects/actions.ts runAction; GameScene.runEffects), and the pizza targets
  *  each reads: an item handing one the other's is a problem (it would do nothing, or not what it says). */
 const PEEL_KINDS = new Set<ActionData['a']>(['damage', 'burn', 'slow', 'stun', 'freeze', 'knock', 'mark', 'chain', 'execute', 'heal', 'shield', 'freshen', 'tips', 'throw', 'move']);
-const PERK_KINDS = new Set<ActionData['a']>(['damage', 'burn', 'slow', 'stun', 'freeze', 'stone', 'knock', 'heal', 'tips', 'reroll', 'meter', 'crust', 'summon', 'custom', 'announce', 'area', 'later', 'otherwise']);
+const PERK_KINDS = new Set<ActionData['a']>(['damage', 'burn', 'slow', 'stun', 'freeze', 'stone', 'knock', 'heal', 'tips', 'reroll', 'meter', 'crust', 'summon', 'custom', 'announce', 'area', 'later', 'otherwise', 'mark']);
 
 /** Every action an effect declares (a throw's riders and a shape's own too). */
 const actionsIn = (list: readonly ActionData[]): ActionData[] => list.flatMap((a) => [a, ...actionsIn(a.a === 'throw' ? (a.on ?? []) : a.a === 'area' || a.a === 'later' || a.a === 'otherwise' ? a.acts : [])]);

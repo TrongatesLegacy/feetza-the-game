@@ -67,6 +67,29 @@ export const ordinaryFoot = (f: FootState): boolean => f.alive && !f.isBossLike 
 /** Can a foot be turned to stone? Only an ordinary one. */
 export const stoneable = ordinaryFoot;
 
+/** Mark a foot (Action.Mark on the peel's runner, the heroes' marks): it takes `mult` damage until `now + sec` (on the
+ *  game clock); a stronger mark already on it keeps its number, and the time starts again. */
+export function markFoot(f: FootState, mult: number, sec: number, now: number): void {
+  f.markMult = Math.max(f.markUntil > now ? f.markMult : 1, mult);
+  f.markUntil = now + sec;
+}
+
+/** A pizza's mark (Action.Mark on the perks' runner: Midnight Slice's, held on every foot each frame its aura holds),
+ *  kept apart from the peel's so neither cuts the other's time short: a foot takes its strongest mark (markOf). Each
+ *  frame sets it afresh (the table's strength already sums every pizza granting it), so a copy going stale lowers it
+ *  at once. (A second pizza that holds marks would want a slot of its own.) */
+export function holdMark(f: FootState, mult: number, sec: number, now: number): void {
+  f.heldMark = mult;
+  f.heldUntil = now + sec;
+}
+
+/** The mark a foot takes damage by now: its strongest (the peel's, a hero's or a pizza's). Marks don't multiply each
+ *  other: Midnight Slice's ×1.5 on a foot a peel marked ×2 leaves it ×2. Nothing is immune: a mark is only the
+ *  damage it takes. */
+export function markOf(f: FootState, now: number): number {
+  return Math.max(f.markUntil > now ? f.markMult : 1, f.heldUntil > now ? f.heldMark : 1);
+}
+
 /** Put a status on f. k: the perk's strength; damage: your smack damage now. False when it didn't take (immune). */
 export function applyStatus(st: StatusData, f: Foot, o: { k: number; enhanced: boolean; damage: number }): boolean {
   if (!f.alive) return false;

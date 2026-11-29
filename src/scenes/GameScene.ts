@@ -51,7 +51,7 @@ import { passiveBoost, setSlamMode } from '../game/slamMode';
 import { guardAutoWear, guardHits, guardRearm, setRunHeat, slamSteps } from '../game/heatRules';
 import { evictShieldArt, shieldDefOf } from '../game/guardShield';
 import { abilityFor, abilityKindLabel, partOf, usesMeter, type Ability } from '../game/abilities';
-import { pickEnh } from '../effects/status';
+import { markFoot, markOf, pickEnh } from '../effects/status';
 import type { ActionData } from '../effects/actions';
 import type { FootTargetData } from '../effects/targets';
 import { styleFor, type LookData } from '../effects/looks';
@@ -4053,7 +4053,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     // multipliers: overheats and marks, boss hunters, big-health hunters, stunned near Okonomiyaki
     dmg *= f.vuln * this.kit.dmgMult(f) * heroFootDmg(f, smack);
     if (f.brain.marked) dmg *= Number(f.brain.marked) >= 3 ? 3 : 2;
-    if (f.markUntil > this.clock.now) dmg *= f.markMult;
+    dmg *= markOf(f, this.clock.now);
     if (f.isBossLike) dmg *= 1 + st.bossDmg;
     if (f.hp > f.maxHp * 0.5) dmg *= 1 + st.bigHurt;
     if (f.stunT > 0) {
@@ -4362,6 +4362,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (f.type.id === 'pigeonking' && !f.brain.echo && legendHeatOk(this.run.heat)) save.pizzaGoals.pigeonHot = 1;
     // Brain Freeze's feat: Milkshake Max beaten on Hot or hotter (the real one: never a Ghost echo)
     if (f.type.id === 'milkshake' && !f.brain.echo && legendHeatOk(this.run.heat)) save.pizzaGoals.milkshakeHot = 1;
+    // Star-Spangled Crust's feat: the Red Sole beaten on Hot or hotter (Captain Pizzeria's nemesis; never a Ghost echo)
+    if (f.type.id === 'redsole' && !f.brain.echo && legendHeatOk(this.run.heat)) save.pizzaGoals.redSoleHot = 1;
     const firstKill = !save.bossesBeaten.includes(f.type.id);
     if (firstKill) {
       save.bossesBeaten.push(f.type.id);
@@ -4860,6 +4862,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     // Act 9's home ground: off for a borrowed ability, back on when the god returns
     contentFx.abilityChanged(this);
     // a borrowed meter ability goes off straight away
+    // (the peel's bus only: a borrowed ability going off isn't the player's meter firing, so the pizzas don't answer)
     if (id && usesMeter(this.ability)) this.peelBus.emit(GameEvent.Slam, { auto: true }, [PeelGroup.Peel]);
   }
 
@@ -4896,7 +4899,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       this.run.super = 0;
       // (no momentum: it fires by itself, and kills by automatic damage charge the meter too, so an idle player's
       // toppings would keep refilling their own oven. Only a pressed slam or ability fills it, in peelSlam.)
-      this.peelBus.emit(GameEvent.Slam, { auto: true }, [PeelGroup.Peel]);
+      this.slamFired(true);
     }
     this.peelBus.emit(GameEvent.Tick, { dt }, [PeelGroup.Peel]);
     this.peelBus.emit(GameEvent.Tick, { dt, ready: this.feet.some((f) => f.hittable) }, [PeelGroup.Procs]);
@@ -5078,8 +5081,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         break;
       case 'mark':
         for (const f of targets(e.at)) {
-          f.markMult = Math.max(f.markUntil > this.clock.now ? f.markMult : 1, e.mult);
-          f.markUntil = this.clock.now + e.sec;
+          markFoot(f, e.mult, e.sec, this.clock.now);
           this.peelFx.emit(PeelFx.Mark, { foot: f, color });
         }
         break;
@@ -5154,6 +5156,13 @@ export class GameScene extends Phaser.Scene implements Arena {
     }
   }
 
+  /** The peel's meter ability goes off (pressed, or by itself when its meter fills): the peel's bus runs it, then the
+   *  pizzas answer it (Doom Gauntlet's shockwave). The Peel Slam's own answer comes as it lands (peelSlam). */
+  private slamFired(auto: boolean): void {
+    this.peelBus.emit(GameEvent.Slam, { auto }, [PeelGroup.Peel]);
+    this.perkKit.slammed(auto);
+  }
+
   private peelSlam(): void {
     if (this.run.super < 1 || !this.waveActive || this.over || this.paused || this.inUpgrade) return;
     if (this.ability) {
@@ -5161,7 +5170,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       if (this.ability.kind !== 'active') return;
       this.run.super = 0;
       this.momentum.hit(true);
-      this.peelBus.emit(GameEvent.Slam, { auto: false }, [PeelGroup.Peel]);
+      this.slamFired(false);
       return;
     }
     this.run.super = 0;
@@ -5174,6 +5183,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.abilityFx.classic(big);
     this.clock.after(230, () => {
       this.lastSlam = this.clock.now;
+      // (the pizzas' answer to a slam, as it lands: Doom Gauntlet's shockwave)
+      this.perkKit.slammed(false);
       audio.sfx('sfx_crit');
       audio.sfx('sfx_explosion', { volume: 0.8 });
       this.shake(420, 0.012);

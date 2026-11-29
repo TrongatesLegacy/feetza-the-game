@@ -1,6 +1,6 @@
 // The names the pizzas' declarations share (docs/effects-plan.md, "Pizzas declared like toppings"): the kit's one-offs
 // (Custom), its looks (Look), per-hit factors (Factor) and flags (Flag), the conditions several pizzas use, and the
-// Legendaries' numbers (ACT4…ACT6), declared once for their pizzas, the kits and their STATS tiles. A leaf beside
+// Legendaries' numbers (ACT4…ACT7), declared once for their pizzas, the kits and their STATS tiles. A leaf beside
 // the effect vocabulary (it imports only src/effects), so the pizza files can import it.
 
 import { Cond, Enh, LookStyle, Unit } from '../effects';
@@ -129,6 +129,10 @@ export const Custom = {
   IglooWall: 'iglooWall',
   IglooTick: 'iglooTick',
   IglooDown: 'iglooDown',
+  // ——— the pizza plan's step 5, batch 7: Act 7's Legendaries (src/core/legends7.ts) ———
+  DoomShock: 'doomShock',
+  ShieldThrow: 'shieldThrow',
+  NightFall: 'nightFall',
 } as const;
 export type CustomId = (typeof Custom)[keyof typeof Custom];
 
@@ -161,6 +165,9 @@ export const NamedLook = {
   DanceBreak: 'danceBreak',
   /** The dance break on one foot: its notes and its ring of light. */
   DanceNote: 'danceNote',
+  // ——— step 5, batch 7 ———
+  /** Midnight Slice's mark on a foot: the searchlight's reticle finds it (once a foot; the view keeps it on it). */
+  NightMark: 'nightMark',
 } as const;
 export type LookId = (typeof NamedLook)[keyof typeof NamedLook];
 export const Look = { ...LookStyle, ...NamedLook } as const;
@@ -266,3 +273,34 @@ export const ACT6 = {
 } as const;
 /** A foot Hammy Ha's beam is due for: one on the table it could reach. */
 export const Beamable = Cond.All(Cond.Alive, Cond.Hittable, Cond.Not(Cond.Friendly), Cond.Not(Cond.InPortal), Cond.Not(Cond.InTalons), Cond.Down(Unit.Px(60)));
+
+/** Act 7's Legendaries' numbers (docs/pizza-plan.md, section 19), declared once: their triggers, the kit
+ *  (src/core/legends7.ts) and their STATS tiles read them. */
+export const ACT7 = {
+  /** Doom Gauntlet: whenever the peel's meter fires (the Peel Slam as it lands, a pressed meter ability, one that goes
+   *  off by itself as its meter fills) Doomstomp's gauntlet sends a shockwave out from the peel through every foot on
+   *  the field: ×20 each (a Legendary hit, × the table's strength), reaching the furthest 0.45 s later. Ordinary feet
+   *  are knocked back; bosses only take the hit. */
+  shock: Unit.Mult(20),
+  shockFor: Unit.Seconds(0.45),
+  shockKnock: Unit.Amount(700),
+  /** Star-Spangled Crust: every 10 s of feet on the table (÷ the table's strength) the peel throws Captain Pizzeria's
+   *  shield, which ricochets between 5 feet (each the nearest not yet hit), ×3 each (a Legendary hit); ordinary feet
+   *  knocked back a little. */
+  shieldEvery: Unit.Seconds(10),
+  shieldHits: Unit.Count(5),
+  shieldHit: Unit.Mult(3),
+  shieldKnock: Unit.Amount(420),
+  /** Midnight Slice: on night stages every foot on the field is marked, ×1.5 damage taken (its extra × the table's
+   *  strength: enhanced ×1.75, two copies ×2), held while it holds (0.25 s past each frame). The strongest mark a foot
+   *  has counts: marks never multiply each other. */
+  nightMark: Unit.Mult(1.5),
+  /** (what an enhanced one's card reads: its extra × 1.5) */
+  nightMarkEnhanced: Unit.Mult(1.75),
+  markHeld: Unit.Seconds(0.25),
+} as const;
+/** A foot Star-Spangled Crust's shield can be thrown at: on the table and hittable, not a friendly zombie, a puppet, a
+ *  free foot or a foot being carried off. */
+export const Ricochetable = Cond.All(Cond.Alive, Cond.Hittable, Movable, Cond.Not(Cond.InPortal), Cond.Not(Cond.InTalons), Cond.Down(Unit.Px(60)));
+/** A foot Midnight Slice marks: any hittable one but a friendly zombie (bosses too: a mark is only the damage it takes). */
+export const Markable = Cond.All(Cond.Alive, Cond.Hittable, Cond.Not(Cond.Friendly));

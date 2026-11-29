@@ -22,6 +22,9 @@ export * from '../data/perkVocab';
 const NIGHT = new Set(['space', 'oldtown', 'cellar']);
 /** Is wave n at a night location? (Cond.Night) */
 export const isNight = (n: number): boolean => NIGHT.has(locationFor(n));
+/** Is wave n on a night stage (Cond.NightStage: the game's night places, src/data/nightStages.ts, by its backdrop:
+ *  a night stage's boss arena and the nemesis places standing in for one count too)? */
+export { nightStageAt as isNightStage } from '../core/legends7';
 
 /** The lines of TRIGGER_ORDER that name no trigger, and the triggers no line names (pizzaOrderProblems). */
 const problems: string[] = [];

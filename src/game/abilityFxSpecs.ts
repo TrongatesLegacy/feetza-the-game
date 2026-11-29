@@ -697,6 +697,24 @@ const S: Record<string, Spec> = {
     dim: 0.12,
     emblem: 'pk_ghostclock',
   },
+  // Doom Shockwave: Doomstomp's gauntlet punches up from the bottom, rings of green energy roll out over every foot
+  // and black krackle rains on them
+  'pizza:doomgauntlet': {
+    steps: [{ k: 'tint', color: 0x0a1a0e, alpha: 0.16, ms: 800 }, { k: 'show', tex: 'pk_gauntlet', size: 260, from: 'below', glow: 0x6dff7a, wiggle: true, ms: 700 }, { k: 'rings', color: 0x6dff7a, n: 3, gap: 110, t: 160 }, { k: 'rain', tex: ['pk_krackle'], n: 14, size: 50, add: true, t: 220 }],
+    sfx: [['sfx_thanfoot_power', 0, 0.7], ['sfx_doomstomp_quake', 160, 0.7], ['sfx_smack_metal_heavy', 260, 0.5]],
+    weight: 1,
+    dim: 0.1,
+    emblem: 'pk_gauntlet',
+  },
+  // Midnight Watch: night closes in at the edges, the moon comes down at the top with the signal on it, the searchlight
+  // picks out the feet and the crescent reticles find them
+  'pizza:midnightslice': {
+    steps: [{ k: 'vignette', color: 0x0c0a1e, alpha: 0.38, ms: 900 }, { k: 'show', tex: 'pk_nightmoon', size: 240, from: 'top', glow: 0xfff2b8, ms: 800 }, { k: 'beam', kind: 'light', color: 0xfff2b8, colors: [0xfff2b8, 0xa88aff], t: 160 }, { k: 'rain', tex: ['pk_nightreticle', 'pk_rainstreak'], n: 12, size: 56, t: 220 }],
+    sfx: [['sfx_hero_nightfalls', 0, 0.7], ['sfx_hero_radar', 260, 0.5], ['sfx_thunder', 380, 0.35]],
+    weight: 0.9,
+    dim: 0.12,
+    emblem: 'pk_nightmoon',
+  },
   // Eruption: the pizza erupts like a volcano, lava falling on every foot
   'pizza:volcano': {
     steps: [{ k: 'show', tex: 'pizza', size: 360, from: 'below', glow: RED, wiggle: true }, { k: 'rain', tex: ['p_fireball', 'flame'], n: 14, size: 90, trail: ORANGE, splash: ORANGE, t: 80 }],

@@ -259,6 +259,7 @@ export class PizzaPerkKit {
       wave: () => this.wave(),
       boost: () => this.boost(),
       later: (ms, fn) => void clockOf(this.sc).after(ms, fn),
+      now: () => clockOf(this.sc).now,
       // (Phantom Waltz's friendly ghost, or Second Rise's risen dough: src/core/legends4.ts)
       summon: (ally, fire) => {
         if (!fire.foot) return;
@@ -372,6 +373,8 @@ export class PizzaPerkKit {
       p.perkFired({ quip: false });
       this.a.fx.glint(p.x, p.surfaceY - 60, 8);
     },
+    // (Midnight Slice's mark on a foot: the searchlight's reticle finds it; once a foot, the view keeps it on)
+    [Look.NightMark]: ({ foot: f }) => void (f && this.legends.act7.view.nightMarked(f)),
   };
 
   /** The ported perks' one-offs (Action.Custom): each still the kit's own, with its look. False: it didn't happen. */
@@ -772,6 +775,10 @@ export class PizzaPerkKit {
     },
     [Custom.IglooTick]: ({ perk }) => this.legends.act6.iglooTick(perk as PizzaPerk),
     [Custom.IglooDown]: () => this.legends.act6.iglooDown(),
+    // ——— Act 7's Legendaries (src/core/legends7.ts) ———
+    [Custom.DoomShock]: ({ perk, k }) => this.legends.act7.shock(perk as PizzaPerk, k()),
+    [Custom.ShieldThrow]: ({ foot, perk }) => !!foot && this.legends.act7.throwShield(foot, perk as PizzaPerk),
+    [Custom.NightFall]: ({ perk }) => this.legends.act7.nightFall(perk as PizzaPerk),
     [Custom.HalfStomp]: ({ foot, pizza, ev }) => {
       if (!foot || !pizza || !('dmg' in ev)) return false;
       ev.dmg = this.halfStomp(foot, pizza, ev.dmg);
@@ -1071,6 +1078,12 @@ export class PizzaPerkKit {
     // (then Rainbow Bridge's and Frostbite's sparks on the smacks they strengthen, Roar Roast's embers and Cosmic
     // Crouton Supreme's portal: on the bus too)
     this.bus.emit(GameEvent.Smack, { foot: f, x });
+  }
+
+  /** The peel's meter ability went off (a Peel Slam as it lands, a pressed ability, one that went off by itself):
+   *  the pizzas that answer a slam (Effect.Charged on a pizza: Doom Gauntlet's shockwave). */
+  slammed(auto: boolean): void {
+    this.bus.emit(GameEvent.Slam, { auto });
   }
 
   /** A swing of the peel landed (once a swing, however many feet it hit; f: the foot it hit first): Three-Headed

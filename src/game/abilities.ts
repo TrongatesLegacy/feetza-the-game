@@ -4217,6 +4217,41 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Frost(Colour.Frost),
   ),
+  // the pizza plan's step 5, batch 7: Act 7's Legendaries (src/content/pizzas/legendaries/act7.ts)
+  'pizza:doomgauntlet': Ability(
+    'Doom Shockwave',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(7), Target.All),
+        Action.Knock(Unit.Amount(1100), Target.All),
+        Action.Stun(Unit.Seconds(1), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Zap(Colour.Lime),
+  ),
+  'pizza:starspangled': Ability(
+    'Shield Ricochet',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Throw(Prop.StarShield, Flight.Ricochet(Unit.Mult(2.5), Unit.Mult(2.5), Unit.Mult(2.5), Unit.Mult(2.5)), Unit.Mult(2.5), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    Look.Burst(Colour.Crimson),
+  ),
+  'pizza:midnightslice': Ability(
+    'Midnight Watch',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Mark(Unit.Mult(2), Unit.Seconds(6), Target.All),
+        Action.Damage(Unit.Mult(2), Target.All),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(3), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Ink(Colour.Indigo),
+  ),
 
   // ——— Act 7 · Comics: places, bosses and villain feet ———
   'place:metropizza': Ability(

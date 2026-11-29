@@ -75,6 +75,9 @@ export const PizzaId = {
   HammyHa: 'hammyha',
   TheWitchingHour: 'witchinghour',
   YetisIgloo: 'yetiigloo',
+  DoomGauntlet: 'doomgauntlet',
+  StarSpangledCrust: 'starspangled',
+  MidnightSlice: 'midnightslice',
   Pugliese: 'pugliese',
   HamMushroom: 'hammushroom',
   ChickenPesto: 'chickenpesto',
@@ -348,6 +351,9 @@ export const PizzaPerk = {
   HammyBeam: 'hammyBeam',
   StompRewind: 'stompRewind',
   BossIgloo: 'bossIgloo',
+  DoomShockwave: 'doomShockwave',
+  ShieldRicochet: 'shieldRicochet',
+  NightMark: 'nightMark',
 } as const;
 export type PizzaPerk = (typeof PizzaPerk)[keyof typeof PizzaPerk];
 

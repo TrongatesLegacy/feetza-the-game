@@ -20,6 +20,7 @@ import type { Pizza } from './Pizza';
 import { traced } from './packTrace';
 import '../ui/heroes.css';
 import { crand } from '../systems/cosmeticRandom';
+import { markFoot } from '../effects/status';
 
 export type DmgSource = 'smack' | 'ability' | 'direct' | 'burn' | 'chain' | 'other';
 
@@ -472,8 +473,7 @@ export class HeroKit {
   }
 
   mark(f: Foot, mult: number, sec: number): void {
-    f.markMult = Math.max(f.markUntil > this.host.now() ? f.markMult : 1, mult);
-    f.markUntil = this.host.now() + sec;
+    markFoot(f, mult, sec, this.host.now());
   }
 
   slow(f: Foot, pct: number, sec: number): void {
