@@ -554,7 +554,7 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
   at(19.5, () => {
     spawner.on = false;
     bot.on = false;
-    for (const f of g.core.feet.filter((x: any) => x.alive)) g.killFoot(f, 'slam');
+    for (const f of g.core.feet.filter((x: any) => x.alive)) g.core.combat.killFoot(f, 'slam');
     Object.assign(g.core.run.stats, { chainChance: 0, explodeDmg: 0, burnDps: 0, cutters: 0, doubleChance: 0 });
     g.syncCutters();
     healAll();

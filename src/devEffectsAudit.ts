@@ -142,7 +142,7 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
     }
   };
   const r = g.core.run;
-  const was = { owned: { ...r.owned }, armed: [...r.armed], ability: g.ability, table: g.core.pizzas.map((p: AnyScene) => p.type.id) };
+  const was = { owned: { ...r.owned }, armed: [...r.armed], ability: g.core.ability, table: g.core.pizzas.map((p: AnyScene) => p.type.id) };
   const peelsBefore = [...save.peels];
   const table = (ids: string[]) => {
     g.core.possessedPizza = null;
@@ -154,7 +154,7 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
   try {
     // ——— toppings ———
     table(['margherita', 'pepperoni', 'funghi']);
-    g.ability = null;
+    g.core.ability = null;
     for (const u of UPGRADES as Upgrade[]) {
       out.counts.toppings++;
       const list = u.effects ?? [];
@@ -204,14 +204,14 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
       if (!list.some(doesSomething)) out.noEffects.peels.push(id);
       out.runners.push(...runnerProblems(`peel ${id}`, a.effects, true));
       adapt(`peel ${id}`, list);
-      g.ability = a;
+      g.core.ability = a;
       const v: BuildView = g.statsView();
       if (!chipsOf(v).has('peel')) out.notShown.peels.push(id);
     }
   } finally {
     r.owned = was.owned;
     r.armed = was.armed;
-    g.ability = was.ability;
+    g.core.ability = was.ability;
     save.peels = peelsBefore;
     table(was.table);
     g.computeStats();

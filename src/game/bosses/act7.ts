@@ -23,7 +23,7 @@ import { SOCKETS } from '../../content/art/act7';
 import { STONES } from '../../content/props/act7';
 import { FOOT_BY_ID } from '../../data/feet';
 import { audio } from '../../systems/audio';
-import { usesMeter, type Ability } from '../abilities';
+import { usesMeter } from '../abilities';
 import { bubble, impactWord } from '../acts/act7';
 import type { Arena } from '../arena';
 import type { Foot } from '../Foot';
@@ -55,7 +55,6 @@ class Bin {
 type SceneBits = {
   /** The run's core (src/core/game.ts): the run, the field and the wave's state and rules. */
   core: Game<Foot, Pizza>;
-  ability: Ability | null;
   director: { phases: Map<Foot, number> };
 };
 const bits = (a: Arena) => a as unknown as SceneBits;
@@ -353,7 +352,7 @@ const doom = new WeakMap<Foot, { dazed: boolean; dazedT: number; lastDitch: numb
 export function doomSpare(a: Arena, f: Foot, source: string): boolean {
   const st = doom.get(f);
   if (!st || st.allow) return false;
-  const ab = bits(a).ability;
+  const ab = bits(a).core.ability;
   const signature = source === 'slam' || (source === 'ability' && (!ab || !usesMeter(ab) || a.now() - a.slammedAt() < 1.5));
   if (signature) return false;
   // he stays up on a sliver of health (any signature blow finishes him)

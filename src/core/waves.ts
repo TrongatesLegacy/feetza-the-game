@@ -277,7 +277,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
       speedMult: plan.speedMult * g.run.stats.speedMult,
       elite,
       hooks: {
-        onStomp: (ft) => g.host.onStomp(ft),
+        onStomp: (ft) => g.combat.onStomp(ft),
         pickTarget: (ft) => g.lanes.pickTarget(ft),
         onEscape: (ft) => g.look.escaped(ft),
         canDescend: (ft) => g.lanes.laneFor(ft),
@@ -498,7 +498,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
     g.run.coins += bonus;
     g.tipLog.push({ wave: n, earned: g.run.coins - g.coinsAtWaveStart, spent: Math.max(0, g.coinsAtLastClear - g.coinsAtWaveStart) });
     g.coinsAtLastClear = g.run.coins;
-    if (perfect) g.host.addScore(500 * n, false);
+    if (perfect) g.combat.addScore(500 * n, false);
     g.kit.waveEnd(boss);
     const crustNote = boss && g.lastBossCrusts ? ` · +${g.lastBossCrusts} Golden Crusts` : perfect ? ' · no slices lost' : '';
     g.lastBossCrusts = 0;

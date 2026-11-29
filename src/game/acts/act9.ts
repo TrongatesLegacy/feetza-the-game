@@ -32,7 +32,6 @@ interface SceneBits {
   tintGrade(hex: string, ms: number): void;
   /** The projectiles' blind list: a blinded foot's next stomp misses (src/game/projectiles.ts). */
   throws: { blind: Map<Foot, number>; clock: number };
-  ability: Ability | null;
 }
 export const bits = (a: Arena) => a as unknown as SceneBits;
 const hooksOf = (f: Foot) => (f as unknown as { hooks: { relane?(f: Foot): Pizza | null } }).hooks;
@@ -260,8 +259,8 @@ let homeLive: Ability | null = null;
 function applyHome(a: Arena, n: number): void {
   const sc = bits(a);
   // the scene still holds our boosted copy: start from its base; anything else is a new ability
-  const base = homeLive && sc.ability === homeLive ? homeBase : sc.ability;
-  const was = sc.ability;
+  const base = homeLive && sc.core.ability === homeLive ? homeBase : sc.core.ability;
+  const was = sc.core.ability;
   homeBase = homeLive = null;
   // only the god's own ability: a borrowed one (Shape-Shift) is another peel's
   if (base && base === abilityFor(sc.core.peelId)) {
@@ -271,8 +270,8 @@ function applyHome(a: Arena, n: number): void {
       homeLive = { ...base, acts };
     }
   }
-  sc.ability = homeLive ?? base;
-  if (sc.ability !== was) sc.recompute();
+  sc.core.ability = homeLive ?? base;
+  if (sc.core.ability !== was) sc.recompute();
 }
 
 export const actFx: Record<number, ActFx> = {
@@ -294,7 +293,7 @@ export const actFx: Record<number, ActFx> = {
     },
     leave: (a) => {
       const sc = bits(a);
-      if (homeLive && sc.ability === homeLive) sc.ability = homeBase;
+      if (homeLive && sc.core.ability === homeLive) sc.core.ability = homeBase;
       homeBase = homeLive = null;
     },
   },

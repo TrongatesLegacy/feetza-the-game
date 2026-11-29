@@ -136,7 +136,7 @@ export function goldenRun(g: AnyScene): Record<string, Record<string, number> & 
       save.meta = { ...(b.meta ?? {}) };
       save.peels = Array.from({ length: b.peels ?? 0 }, (_, n) => `golden:${n}`);
       g.core.perkKit.forgeWaves = b.forgeWaves ?? 0;
-      g.ability = b.peel ? ABILITIES[b.peel] : null;
+      g.core.ability = b.peel ? ABILITIES[b.peel] : null;
       // the table: the old pizzas go, the build's come (enhanced where marked)
       g.core.possessedPizza = null;
       for (const p of g.core.pizzas) p.destroy();

@@ -1,7 +1,8 @@
 import { bindClock, clockOf, tweenAliases } from '../core/clock';
 import { Game, type GameHost, type GameLook } from '../core/game';
 import { SUMMONED } from '../core/waves';
-import { labelOf, type Clickable } from '../core/clickables';
+import type { Clickable } from '../core/clickables';
+import { EVENT_CRUST_CAP, type DamageOpts } from '../core/combat';
 import Phaser from 'phaser';
 import { BACKDROPS, type ArenaId, type BackdropId } from '../art/backdrops';
 import { BASE_SLICES, COMBO_BASE_WINDOW, H, MAX_PIZZAS, PIZZA_Y, W } from '../config';
@@ -18,7 +19,7 @@ import { PIZZERIA_SPECIAL_CHANCE, pickByTier, rollTier } from '../data/pizzaRari
 import { setPerkWave } from '../data/perkWave';
 import { COUNTER_PRICE, REHEAT_PRICE, waveGrowth } from '../data/prices';
 import { buildView, topSrc, type BuildView, type Src, type TablePizza } from '../game/buildStats';
-import { ACT_COUNT, BOSS_CREW, BOSS_MINION, HEAT_UNLOCK_WAVE, MINI_ESCORT, JOURNEY_WAVES, actLabel, actName, actOf, actStartWave, isActEnd, waveInJourney } from '../data/stages';
+import { ACT_COUNT, BOSS_CREW, BOSS_MINION, MINI_ESCORT, JOURNEY_WAVES, actLabel, actName, actOf, actStartWave, waveInJourney } from '../data/stages';
 import { OnPick, RARITY_DEFS, Rarity, UpgradeKind, hasDeal, kindOf, onPickOf, procOf, type Stats, type Upgrade } from '../data/upgrades';
 import { ADDS_PIZZA, UPGRADES, UPGRADE_BY_ID } from '../content/toppingData';
 import { cardText, hasChainLightning, levelLine } from '../game/cardText';
@@ -36,7 +37,7 @@ import { Pizza, pizzaHooks } from '../game/Pizza';
 import { footPic, footPics, pizzaPic } from '../game/view/pictures';
 import { ALIVE_SFX, aliveHooks } from '../game/pizzaAlive';
 import { Projectiles } from '../game/projectiles';
-import { DOUBLE_CAP, endlessPlus, LOCATION_AMBIENCE, LOCATION_MUSIC, awardMilestones, milestoneProgress, backdropFor, bestRarity, rarityOpen, specialPrice, bossMusic, isBossWave, isMiniWave, locationFor, loopOf, waveInStage, planWave, footPool, type WavePlan, bossFor, miniFor } from '../game/Run';
+import { endlessPlus, LOCATION_AMBIENCE, LOCATION_MUSIC, awardMilestones, milestoneProgress, backdropFor, bestRarity, rarityOpen, specialPrice, bossMusic, isBossWave, isMiniWave, locationFor, loopOf, waveInStage, planWave, footPool, type WavePlan, bossFor, miniFor } from '../game/Run';
 import type { CounterSnap, RunSnapshot } from '../game/snapshot';
 import { audio, bossSfx, heroSfx } from '../systems/audio';
 import { setRunSmack } from '../game/smacks';
@@ -48,10 +49,10 @@ import { ui, fmtTime } from '../ui/ui';
 import { PEELS, PEEL_BY_ID, abilityPeel, applyPeelLook, hasPeel, lookPeel, checkPeelAchievements, grantShinyFoot, peelCanvas, peelFootId, peelThumbURL, placePeelReady, peelTrail, rollEventDrop, titleCase, type PeelDef } from '../game/peels';
 import { WAVES_PER_STAGE } from '../data/stages';
 import { passiveBoost, setSlamMode } from '../game/slamMode';
-import { guardAutoWear, setRunHeat, slamSteps } from '../game/heatRules';
+import { setRunHeat } from '../game/heatRules';
 import { evictShieldArt, shieldDefOf } from '../game/guardShield';
 import { abilityFor, abilityKindLabel, partOf, usesMeter, type Ability } from '../game/abilities';
-import { markFoot, markOf, pickEnh } from '../effects/status';
+import { markFoot, pickEnh } from '../effects/status';
 import type { ActionData } from '../effects/actions';
 import type { FootTargetData } from '../effects/targets';
 import { styleFor, type LookData } from '../effects/looks';
@@ -63,7 +64,7 @@ import { freshKitShop, loadKitState } from '../game/kitState';
 import { cardCount, counterFreebie, counterPrice, dealBlock, dealCards, freeLunchReady, goldenPrice, happyHour, movePrice, rerollPrice, shopCardTotal, toppingPrice, usualCards } from '../game/shopDeals';
 import { pickWindow, rouletteWindow, slotsPrizeWindow, type PickOption } from '../ui/pickWindows';
 import { abilityKey } from '../game/abilities';
-import { legendGate, legendHeat, legendHeatOk, legendSpecialOpen } from '../game/legendary';
+import { legendGate, legendHeat, legendSpecialOpen } from '../game/legendary';
 import { legendReveal } from '../ui/legendDeal';
 import { PizzaPerkKit } from '../core/perkKit';
 import { perkTextOf } from '../core/pizzaBorrow';
@@ -103,37 +104,12 @@ import { HitboxOverlay, describeNear, record, smackLog } from '../game/smackLog'
 import { cpick, crand } from '../systems/cosmeticRandom';
 import { Route } from '../data/pizzaNames';
 
-interface DamageOpts {
-  source: 'smack' | 'chain' | 'cutter' | 'olive' | 'slam' | 'explode' | 'garlic' | 'burn' | 'trap' | 'splash' | 'direct' | 'ability';
-  canCrit?: boolean;
-  knock?: number;
-  x?: number;
-  y?: number;
-  quiet?: boolean;
-  /** Damage a topping dealt on its own (a timed or triggered proc, the drone…): scaled by the heat's autoDmg. */
-  auto?: boolean;
-  /** Where the STATS tab's tally files it (a topping proc, a pizza perk, the drone…): the source when unset. */
-  tag?: string;
-  /** It fired by itself (a timed or on-hit peel ability, a hero's passive), not as the player's own move: it glances
-   * off a held guard shield like automatic damage, without the heat's automatic scaling. */
-  passive?: boolean;
-  /** A hero's passive (src/core/heroMoves.ts). */
-  hero?: boolean;
-  /** Fire, frost or lightning (a peel ability's fiery, frosty or zapping hit): insulated feet take none of it. */
-  element?: 'fire' | 'frost' | 'zap';
-}
-
-/** Damage sources that are always automatic: they hit without a smack (orbiting cutters, thrown toppings, the
- *  garlic aura, burns, traps). Smacks, the slam, the peel's ability and on-smack effects aren't. */
-export const AUTO_SOURCES = new Set<DamageOpts['source']>(['cutter', 'olive', 'garlic', 'burn', 'trap']);
 /** In `save.seenIntros`: the momentum tip has been shown (once per save). */
 const MOMENTUM_TIP = 'tip:momentum';
 /** The STATS tab's key for a topping proc's damage (a throwing peel's passive throw counts as the peel's ability). */
 const procTag = (id: string): string => (id === 'peel:also' ? 'ability' : `proc:${id}`);
 /** A peel ability's hit is elemental when it's fiery, frosty or zapping (insulated feet take none of it). */
 const elementOf = (vfx: Ability['vfx']): DamageOpts['element'] => (vfx === 'fire' || vfx === 'frost' || vfx === 'zap' ? vfx : undefined);
-/** How much of a smack's knock-on damage (chains, splashes, blasts) a raised guard shield soaks counts against it (a step per base smack's worth). */
-const GUARD_SOAK = 0.5;
 
 export interface GameStart {
   lineup?: string[];
@@ -158,7 +134,6 @@ export interface GameStart {
 /** A pizza at the shop counter (saved with the run). */
 type CounterOffer = CounterSnap & { kind: NonNullable<CounterSnap['kind']> };
 
-const EVENT_CRUST_CAP = 3;
 const FRESH_START = [10, 8, 6, 9, 7];
 /** A Pizza Slots pull paid in Golden Crusts. */
 const SLOTS_CRUSTS = 40;
@@ -203,8 +178,6 @@ export class GameScene extends Phaser.Scene implements Arena {
   private peelShiny = false;
   /** Set on the victory screen at the journey's end, so the clock stops (endless picks it up again). */
   private timerStopped = false;
-  /** The peel's ability, when it replaces the Peel Slam this run (null: the Peel Slam). */
-  private ability: Ability | null = null;
   /** Proc toppings owned this run (scaled by level), the peel's passive part last; their timers are on the peel bus. */
   /** The toppings' procs (at their levels) and the peel's passive part, as the peel's bus runs them. */
   private procs: { id: string; effects: EffectData[]; look: LookData }[] = [];
@@ -221,9 +194,6 @@ export class GameScene extends Phaser.Scene implements Arena {
   private abilityFx!: AbilityFx;
   /** While a meter ability's effects run: the feet they reach (for its visual). */
   private abilityHits: Map<Foot, HitRec> | null = null;
-  /** Automatic and all damage dealt this run (whether the momentum tip is worth showing). */
-  private autoDealt = 0;
-  private allDealt = 0;
   private lastPeelPos = { x: 0, y: 0 };
   private cutters: Phaser.GameObjects.Image[] = [];
   private cutterAngle = 0;
@@ -253,9 +223,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   private start: GameStart = {};
   private oliveT = 0;
   private garlicT = 0;
-  private hitStop = 0;
   private tweensBound = false;
-  private slowMo = 0;
   /** Normal tween speed (the dev bot's time warp raises it). */
   tweenBase = 1;
   /** Save & Menu is on its way out of the run. */
@@ -278,9 +246,6 @@ export class GameScene extends Phaser.Scene implements Arena {
   /** Draw the feet between their last two steps (the sim turns it off: its pictures stay where the state is). */
   lerpFeet = true;
   private slamHinted = false;
-  private smackCount = 0;
-  private lastKillAt = -9;
-  private bossBonusGiven = false;
   private shop: { el: HTMLElement; state: ShopState; cards: Upgrade[]; sold: Set<string>; free: string | null; bossReward: boolean; counter: CounterOffer[]; goldenBought?: GoldenItem['id']; lastStand: boolean; boughtOut?: boolean; slots?: { used: boolean; result: SlotsResult | null; table?: SlotsTable }; reorderPaid?: boolean; reordering?: boolean } | null = null;
   private keyHandler = (e: KeyboardEvent) => this.onKey(e);
   private visHandler = () => {
@@ -321,18 +286,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     return this.core.waves.spawn(id, target, x, o);
   }
   hitPizza(p: Pizza, slices: number, label: string, color = '#ff8a6a', o: { shield?: boolean } = {}): void {
-    if (p.dead || this.core.over) return;
-    // a hit a stomp shield stands up to (a chariot's chip): it takes a shield life first, like a stomp
-    if (o.shield && p.shieldCharges > 0) {
-      p.setShield(p.shieldCharges - 1);
-      this.fx.ring(p.x, p.surfaceY - 30, 0xc8f6ff, 1.6, 0.35);
-      this.fx.quip(p.x, p.surfaceY - 150, p.shieldCharges > 0 ? 'BLOCKED!' : 'SHIELD BROKEN!', '#8ff0ff', 40);
-      audio.sfx('sfx_shield', { throttle: 80 });
-      if (hasRule(p, Rule.ShieldGlow)) p.perkFired({ quip: false });
-      return;
-    }
-    this.fx.quip(p.x, p.surfaceY - 150, label, color, 40);
-    this.applyStomp(p, null, slices, true);
+    this.core.combat.hitPizza(p, slices, label, color, o);
   }
   stunPeel(sec: number, label: string): void {
     if (this.core.kit.peelGuard()) {
@@ -373,7 +327,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   }
   dramatic(sec: number): void {
     if (save.settings.reducedMotion) return;
-    this.slowMo = Math.max(this.slowMo, sec);
+    this.core.slowMo = Math.max(this.core.slowMo, sec);
   }
   quip(x: number, y: number, msg: string, color = '#ffffff', size = 40): void {
     this.fx.quip(x, y, msg, color, size);
@@ -475,8 +429,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     }
   }
   damageFoot(f: Foot, amount: number, label?: string): void {
-    if (label) this.fx.quip(f.x, f.cy - 130, label, '#7dff9a', 40);
-    this.dealDamage(f, amount, { source: 'direct', x: f.cx, y: f.cy });
+    this.core.combat.damageFoot(f, amount, label);
   }
 
   // ——— The core's host and look (src/core/game.ts) ———
@@ -489,12 +442,39 @@ export class GameScene extends Phaser.Scene implements Arena {
         afterDamage: (f, intro) => this.director.afterDamage(f, intro),
         phaseCount: (f) => this.director.phaseCount(f),
         moveOf: (f) => this.director.moveOf(f),
+        onSmacked: (f, x, y, dmg) => this.director.onSmacked(f, x, y, dmg),
+        brainOf: (f) => this.director.brainOf(f),
+        pierces: (f) => this.director.pierces(f),
+        onStomp: (f, p) => this.director.onStomp(f, p),
+      },
+      content: {
+        parry: (f) => contentFx.parry(this, f),
+        hit: (f, x, y, dealt, crit, source) => contentFx.hit(this, f, x, y, dealt, crit, source),
+        spare: (f, source) => contentFx.spare(this, f, source),
+        kill: (f) => contentFx.kill(this, f),
+        steal: (f, n) => contentFx.steal(this, f, n),
+        scorch: (f) => contentFx.scorch(this, f),
+      },
+      heroFootDmg: (f, smack) => heroFootDmg(f, smack),
+      heroFootStomp: (f, p) => heroFootStomp(this, f, p),
+      blindMiss: (f) => this.throws.blindMiss(f),
+      stunPeel: (sec, label) => this.stunPeel(sec, label),
+      slowPeel: (sec) => this.slowPeel(sec),
+      possess: (p) => this.possess(p),
+      rollDrop: (ev, x, y) => this.rollDrop(ev, x, y),
+      freeConsumable: () => this.freeConsumable(),
+      placeNewPizza: (id, label) => void this.placeNewPizza(id, label),
+      gameOver: () => this.gameOver(),
+      logSmack: (x, y, blocked, result) => this.logSmack(x, y, blocked, result),
+      peelAchievements: () => this.peelToasts(checkPeelAchievements()),
+      shinyPeel: (id) => {
+        const g = grantShinyFoot(id);
+        if (g) this.peelToasts([g]);
       },
       realNow: () => this.nowT, // real-time: the hero goals time the player, like the run timer
       makeFoot: (type, x, opts) => new Foot(this, this.feetLayer, this.shadowLayer, type, x, opts),
       shown: (f) => f.root.visible,
       footTick: (f, dt) => this.footTick(f, dt),
-      onStomp: (f) => this.onStomp(f),
       recompute: () => this.recompute(),
       wave: (n) => contentFx.wave(this, n),
       sightingChance: (st) => sightingChance(st),
@@ -506,7 +486,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         // the slow-down lands when the card appears (it waits for any centre banner first)
         if (save.settings.slowNewCards && !save.settings.reducedMotion && (this.core.run.heat === 'mild' || this.core.run.heat === 'regular')) {
           window.setTimeout(() => {
-            if (this.sys.isActive() && !this.core.over) this.slowMo = Math.max(this.slowMo, 0.6);
+            if (this.sys.isActive() && !this.core.over) this.core.slowMo = Math.max(this.core.slowMo, 0.6);
           }, wait);
         }
       },
@@ -520,7 +500,6 @@ export class GameScene extends Phaser.Scene implements Arena {
       evictArt: (n) => this.evictArt(n),
       warmFeet: (n, plan) => this.warmFeet(n, plan),
       clearThrows: () => this.throws.clear(),
-      addScore: (base, combo) => this.addScore(base, combo),
       checkMilestones: () => this.checkMilestones(),
       victory: () => this.victory(),
       actComplete: (n) => this.actComplete(n),
@@ -531,6 +510,21 @@ export class GameScene extends Phaser.Scene implements Arena {
   /** What the core tells the view: each moment drawn as the scene drew it, in the same order. */
   private gameLook(): GameLook<Foot, Pizza> {
     return {
+      // (the effects layer is made with each run: looked up as it's used)
+      fx: {
+        quip: (x, y, msg, color, size, angle) => this.fx.quip(x, y, msg, color, size, angle),
+        ring: (x, y, color, size, squash) => this.fx.ring(x, y, color, size, squash),
+        puff: (x, y, n) => this.fx.puff(x, y, n),
+        impact: (x, y, crit) => this.fx.impact(x, y, crit),
+        number: (x, y, value, kind) => this.fx.number(x, y, value, kind),
+        party: (x, y, n) => this.fx.party(x, y, n),
+        explosion: (x, y, r) => this.fx.explosion(x, y, r),
+        splat: (x, y, big) => this.fx.splat(x, y, big),
+        glint: (x, y, n) => this.fx.glint(x, y, n),
+        healBurst: (x, y) => this.fx.healBurst(x, y),
+        lightning: (x0, y0, x1, y1) => this.fx.lightning(x0, y0, x1, y1),
+        slice: (key, x, y, scale) => this.fx.slice(key, x, y, scale),
+      },
       quip: (x, y, msg, color, size, angle) => this.fx.quip(x, y, msg, color, size, angle),
       sfx: (key, opts) => audio.sfx(key, opts),
       banner: (big, small, kind, desc) => this.banner(big, small, kind, desc),
@@ -643,6 +637,42 @@ export class GameScene extends Phaser.Scene implements Arena {
         audio.sfx('sfx_stale');
         ui.hud.toast(pizzaPortraitURL(p.type.id), 'PIZZA WENT STALE', `${p.type.name}’s perk is off until you reheat it in the shop.`);
       },
+      footFlash: (f, color, ms) => f.flash(color, ms),
+      clearTint: (f) => f.clearTint(),
+      blush: (f, px, py) => this.fx.blush(f.root, (px - f.x) / f.root.scaleX, (py - f.y) / f.root.scaleY),
+      guardBlocked: (f) => {
+        // (a silver tray rings and sparks on its own: a flash of the whole foot would wipe out the silver)
+        if (shieldDefOf(f.type)?.material !== 'silver') f.flash(0x9ad8ff, 80);
+      },
+      slap: (k) => audio.slap(k),
+      critSmack: () => audio.critSmack(),
+      portrait: (kind, id) => (kind === 'pizza' ? pizzaPortraitURL(id) : footPortraitURL(id)),
+      tableImpact: (x, y, k) => this.backdrop.impact(x, y, k),
+      killTips: (f, coins, boss) => {
+        const flights = Math.min(coins, boss ? 12 : 6);
+        this.fx.coinFlight(f.cx, f.cy, flights, ui.hud.coinTarget(), () => {
+          this.displayCoins = Math.min(this.core.run.coins, this.displayCoins + coins / flights);
+          audio.sfx('sfx_coin', { throttle: 40, jitter: 0.15 });
+        });
+      },
+      killCallout: (f, boss, mini) => {
+        if (f.type.id === 'golden' || f.type.id === 'crusty') {
+          this.fx.quip(f.x, f.cy - 120, 'JACKPOT!', '#ffd23f', 64);
+          this.fx.party(f.cx, f.cy, 80);
+          audio.sfx('sfx_levelup', { volume: 0.7 });
+        } else if (crand() < (boss || mini ? 1 : 0.45)) {
+          this.fx.quip(f.x + (crand() - 0.5) * 60, f.cy - 110, cpick(OUCH), '#ffffff', boss ? 80 : 46);
+          audio.sfx('sfx_ouch', { throttle: 250, rate: f.type.scale < 0.8 ? 1.5 : f.type.scale > 1.5 ? 0.7 : 1, jitter: 0.12 });
+        }
+      },
+      tipsTaken: () => (this.displayCoins = Math.min(this.displayCoins, this.core.run.coins)),
+      soggy: (p) => {
+        for (let i = 0; i < 4; i++) this.fx.sweatDrop(p.x + (crand() - 0.5) * 120, p.surfaceY - 20);
+      },
+      scorched: (p) => {
+        for (let i = 0; i < 6; i++) this.fx.burn(p.x + (crand() - 0.5) * 140, p.surfaceY);
+        this.fx.quip(p.x, p.surfaceY - 150, 'SCORCHED!', '#ff8a3d', 40);
+      },
     };
   }
 
@@ -704,9 +734,9 @@ export class GameScene extends Phaser.Scene implements Arena {
         smack: () => this.core.run.stats.damage,
         damage: (f, x, kx, ky) => {
           const d = Math.hypot(f.cx - kx, f.cy - ky) || 1;
-          this.dealDamage(footPic(f), x, { source: 'ability', knock: 160 + 200 * Math.min(1, 120 / d), x: f.cx, y: f.cy });
+          this.core.combat.dealDamage(footPic(f), x, { source: 'ability', knock: 160 + 200 * Math.min(1, 120 / d), x: f.cx, y: f.cy });
         },
-        kill: (f) => this.killFoot(footPic(f), 'ability'),
+        kill: (f) => this.core.combat.killFoot(footPic(f), 'ability'),
         heal: (p, n) => {
           const was = p.slices;
           this.core.healPizza(pizzaPic(p), n);
@@ -719,7 +749,7 @@ export class GameScene extends Phaser.Scene implements Arena {
           this.peelToasts(checkPeelAchievements());
         },
       },
-      new OutbreakView({ sc: this, fx: this.fx, fxLayer: this.fxLayer, underLayer: this.underLayer, alivePizzas: () => this.alivePizzas(), shake: (ms, k) => this.shake(ms, k), zombieOn: () => !!this.ability?.zombie }),
+      new OutbreakView({ sc: this, fx: this.fx, fxLayer: this.fxLayer, underLayer: this.underLayer, alivePizzas: () => this.alivePizzas(), shake: (ms, k) => this.shake(ms, k), zombieOn: () => !!this.core.ability?.zombie }),
     );
     this.events.once('shutdown', () => this.core.outbreak.clear());
     // (the core kit sees plain state; every foot and pizza it hands back is the scene's, with its picture; its looks
@@ -739,17 +769,17 @@ export class GameScene extends Phaser.Scene implements Arena {
       },
       {
         run: () => this.core.run,
-        dealDamage: (f, amount, source, knock, tag) => this.dealDamage(footPic(f), amount, { source, knock, x: f.cx, y: f.cy, tag }),
+        dealDamage: (f, amount, source, knock, tag) => this.core.combat.dealDamage(footPic(f), amount, { source, knock, x: f.cx, y: f.cy, tag }),
         giveTips: (n, x, y) => this.core.giveTips(n, x, y),
         healPizza: (p, n) => this.core.healPizza(pizzaPic(p), n),
         // (Bifröst Rainbow's share of a stomp: as Pizza Party's shares land, with no foot)
-        shareStomp: (p, n) => this.applyStomp(pizzaPic(p), null, n, false),
+        shareStomp: (p, n) => this.core.combat.applyStomp(pizzaPic(p), null, n, false),
         neighbours: (p) => this.core.neighbours(pizzaPic(p)),
         recompute: () => this.recompute(),
         addReroll: () => this.core.freeRerollsLeft++,
         toast: (id, title, body) => ui.hud.toast(pizzaPortraitURL(id), title, body),
         relane: (f) => this.core.lanes.relane(footPic(f)),
-        kill: (f) => this.killFoot(footPic(f), 'explode'),
+        kill: (f) => this.core.combat.killFoot(footPic(f), 'explode'),
       },
       perkView,
       (host) => new LegendKit(this, host),
@@ -839,13 +869,13 @@ export class GameScene extends Phaser.Scene implements Arena {
     audio.preload(this, heroSfx(peelDef.id.startsWith('hero:')));
     // every peel but the Classic brings its ability (runs saved with the old Peel Slam switch keep their choice)
     const wantAbility = this.start.snapshot?.ability ?? true;
-    this.ability = wantAbility && peelDef.id !== 'classic' ? abilityFor(peelDef.id) : null;
+    this.core.ability = wantAbility && peelDef.id !== 'classic' ? abilityFor(peelDef.id) : null;
     this.syncPeelBus(true);
-    this.abilityFx.prepare(this.ability, peelDef.id);
-    if (this.ability?.zombie) audio.preload(this, OUTBREAK_SFX);
+    this.abilityFx.prepare(this.core.ability, peelDef.id);
+    if (this.core.ability?.zombie) audio.preload(this, OUTBREAK_SFX);
     // slam-related toppings and perks reword (and work) for the ability in use; meter boosts are only
     // useless for passives with no timer or chance to speed up
-    setSlamMode(this.ability);
+    setSlamMode(this.core.ability);
     this.events.once('shutdown', () => {
       this.throws.clear(false);
       this.core.kit.destroy();
@@ -856,10 +886,10 @@ export class GameScene extends Phaser.Scene implements Arena {
       this.lookFx?.destroy();
       this.lookFx = null;
     });
-    const t0 = this.ability?.kind;
+    const t0 = this.core.ability?.kind;
     // 'tank': a passive with no meter or timer, so a full meter at the start of a wave does nothing
-    this.core.run.slamless = { slam: false, meter: !!this.ability && (t0 === 'always' || t0 === 'wave' || t0 === 'stomp'), tank: !!this.ability && !usesMeter(this.ability) && t0 !== 'every' };
-    ui.hud.setSlamLabel(this.ability ? this.ability.name : null, this.ability ? abilityKindLabel(this.ability) : null);
+    this.core.run.slamless = { slam: false, meter: !!this.core.ability && (t0 === 'always' || t0 === 'wave' || t0 === 'stomp'), tank: !!this.core.ability && !usesMeter(this.core.ability) && t0 !== 'every' };
+    ui.hud.setSlamLabel(this.core.ability ? this.core.ability.name : null, this.core.ability ? abilityKindLabel(this.core.ability) : null);
     this.peel = this.add.image(W / 2, H / 2, 'peel').setOrigin(0.5, 100 / 360).setScale(0.62).setAngle(-28).setAlpha(0.95);
     if (this.peelShiny && peelsAnimated()) this.peel.preFX?.addShine(0.6, 0.4, 3.5);
     this.cursorLayer.add(this.peel);
@@ -978,8 +1008,6 @@ export class GameScene extends Phaser.Scene implements Arena {
 
   private resetState(): void {
     this.core.reset();
-    this.autoDealt = 0;
-    this.allDealt = 0;
     this.cutters = [];
     this.cutterCd = new WeakMap();
     this.garlicAuras = [];
@@ -990,11 +1018,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.displayCoins = 0;
     this.healCost = 30;
     this.rebakes = 0;
-    this.hitStop = 0;
-    this.slowMo = 0;
     this.stepAcc = 0;
     this.slamHinted = false;
-    this.bossBonusGiven = false;
     this.peelStunT = 0;
     this.peelSlowT = 0;
     this.shop = null;
@@ -1003,12 +1028,10 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.actEl = null;
     this.pickOpen = false;
     this.tweens.timeScale = 1;
-    // the rest of the per-run bookkeeping: the ending, the counters a smack or kill reads, and the shop a Continue
+    // the rest of the per-run bookkeeping: the ending, the slam's stamp, and the shop a Continue
     // resumed into (the core's own: Game.reset)
     this.endingShown = false;
     this.restoredShop = null;
-    this.smackCount = 0;
-    this.lastKillAt = -9;
     this.lastSlam = -99;
     this.procs = [];
   }
@@ -1086,9 +1109,9 @@ export class GameScene extends Phaser.Scene implements Arena {
       kit: JSON.parse(JSON.stringify(r.kit)),
       pizzas: this.core.pizzas.map((p) => ({ id: p.type.id, slices: p.slices, max: p.maxSlices, fresh: p.fresh, dead: p.dead, flags: { ...p.flags, possessed: false, eaten: false } })),
       counter: this.shop?.counter ?? this.restoredShop?.counter ?? [],
-      bossBonusGiven: this.bossBonusGiven,
+      bossBonusGiven: this.core.bossBonusGiven,
       peel: this.core.peelId,
-      ability: !!this.ability,
+      ability: !!this.core.ability,
       shop: this.shop
         ? { cards: this.shop.cards.map((u) => u.id), sold: [...this.shop.sold], free: this.shop.free, bossReward: this.shop.bossReward, freeRerolls: this.core.freeRerollsLeft, goldenBought: this.shop.goldenBought, lastStand: this.shop.lastStand, boughtOut: this.shop.boughtOut, slotsUsed: !!this.shop.slots?.used, reorderPaid: !!this.shop.reorderPaid }
         : this.restoredShop?.shop,
@@ -1137,7 +1160,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     r.startPeels = s.startPeels ? [...s.startPeels] : null;
     r.goalStart = { ...(s.goalStart ?? {}) };
     r.kit = loadKitState(s.kit);
-    this.bossBonusGiven = s.bossBonusGiven;
+    this.core.bossBonusGiven = s.bossBonusGiven;
     this.restoredShop = { counter: s.counter, shop: s.shop };
     for (const ps of s.pizzas) {
       if (!PIZZA_BY_ID[ps.id]) continue;
@@ -1199,7 +1222,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     const seats: TableSeat[] = live.map((p) => ({ perk: p.perk!, source: this.core.perkKit.srcOf(p), weight: 1 + (p.enhanced ? 0.5 : 0) + (ruleOf(p, Rule.Mystery) ?? 0) }));
     const enhanced = [...live.filter((p) => p.enhanced).map((p) => p.perk!), ...this.core.perkKit.bigPerks(live)];
     // always-on peel abilities (and a hero's always-on passive, its `also`) change stats before the caps
-    const peel = this.ability;
+    const peel = this.core.ability;
     const peelStats: PeelStats[] = [{ source: Source.Peel, effects: peelStatEffects(peel) }];
     const L = this.core.run.buildLedger(seats, peelStats, enhanced);
     this.core.kit.modifiers(L, this.alivePizzas().length);
@@ -1260,10 +1283,10 @@ export class GameScene extends Phaser.Scene implements Arena {
       .filter((x) => x.proc && x.lvl > 0)
       .map((x) => ({ id: x.u.id, effects: x.proc!.effects.map((e) => levelEffect(e, x.lvl)), look: x.proc!.look }));
     // a throwing peel's passive throw runs like a proc
-    const also = this.ability?.also;
+    const also = this.core.ability?.also;
     if (also?.effect) this.procs.push({ id: 'peel:also', effects: [
       also.effect,
-    ], look: this.ability!.look });
+    ], look: this.core.ability!.look });
     this.syncPeelBus(false);
     // (each keeps its timer while it's still owned)
     this.core.peelBus.set(PeelGroup.Procs, this.procs.map((pr): PeelSource => {
@@ -1281,7 +1304,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     const throwing = (acts: readonly ActionData[]) => acts.some((e) => e.a === 'throw');
     this.core.run.env = {
       otherPeels: this.rouletteOptions(99).length,
-      throws: !!this.ability && (throwing(this.ability.acts) || throwing(this.ability.also?.acts ?? [])) || this.procs.some((x) => x.effects.some((e) => 'actions' in e && throwing(e.actions))),
+      throws: !!this.core.ability && (throwing(this.core.ability.acts) || throwing(this.core.ability.also?.acts ?? [])) || this.procs.some((x) => x.effects.some((e) => 'actions' in e && throwing(e.actions))),
     };
   }
 
@@ -1297,8 +1320,8 @@ export class GameScene extends Phaser.Scene implements Arena {
       clock: () => this.core.clock,
       inWave: () => this.core.waveActive && !this.core.over && !this.core.inUpgrade,
       planSize: () => this.core.planSize,
-      damage: (f, x, o) => this.dealDamage(footPic(f), x * this.core.run.stats.damage, { source: o?.chain ? 'chain' : 'ability', knock: o?.knock ?? 80, quiet: o?.quiet, auto: true, tag: o?.tag ?? 'kit' }),
-      hitFoot: (f, x, y) => this.hitFoot(footPic(f), x, y),
+      damage: (f, x, o) => this.core.combat.dealDamage(footPic(f), x * this.core.run.stats.damage, { source: o?.chain ? 'chain' : 'ability', knock: o?.knock ?? 80, quiet: o?.quiet, auto: true, tag: o?.tag ?? 'kit' }),
+      hitFoot: (f, x, y) => this.core.combat.hitFoot(footPic(f), x, y),
       effects: (fx, ctx, color, vfx, tag) => this.runEffects(fx, ctx.foot ? { ...ctx, foot: footPic(ctx.foot) } : { x: ctx.x, y: ctx.y }, color, vfx, false, tag ?? 'kit', true),
       tips: (n, x, y) => this.core.giveTips(Math.round(n * this.core.run.heatDef.tips), x, y),
       heal: (p, n) => this.core.healPizza(pizzaPic(p), n),
@@ -1317,7 +1340,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   /** Charge the meter by a fraction (a timed passive comes round sooner instead). */
   private chargeMeter(frac: number): void {
     if (this.core.peelBus.charge(ChargeFrom.Meter, frac)) return;
-    if (!this.ability || usesMeter(this.ability)) this.core.run.super = Math.min(1, this.core.run.super + frac);
+    if (!this.core.ability || usesMeter(this.core.ability)) this.core.run.super = Math.min(1, this.core.run.super + frac);
   }
 
   /** The peel bus's view of the game: the perk kit's shared actions, the field, the run being on, the peel's flags and
@@ -1345,9 +1368,9 @@ export class GameScene extends Phaser.Scene implements Arena {
   /** Put the peel's ability (and Zombie Outbreak's moments) on the peel bus when it's changed. `fresh`: a new peel or a
    *  borrowed ability starts its clock again; anything else (Act 9's home ground) keeps it. */
   private syncPeelBus(fresh: boolean): void {
-    if (!fresh && this.peelBusFor === this.ability) return;
-    this.peelBusFor = this.ability;
-    const a = this.ability;
+    if (!fresh && this.peelBusFor === this.core.ability) return;
+    this.peelBusFor = this.core.ability;
+    const a = this.core.ability;
     const parts = a ? peelParts(a) : null;
     const boost = () => passiveBoost(this.core.run.stats.superGain);
     const peel: PeelSource[] = parts ? [{ key: 'peel', effects: parts.peel, run: (_fx, fire) => this.fireAbility(this.peelAt(fire.ev, false)), k: () => boost().chance, rate: () => boost().timer }] : [];
@@ -1364,8 +1387,6 @@ export class GameScene extends Phaser.Scene implements Arena {
     if ('wave' in ev) return { x: W / 2, y: 520 };
     return proc ? { x: this.peelPos.x, y: this.peelPos.y } : {};
   }
-
-
 
   /** Peel Roulette's choices: unlocked peels with a different ability from the one in use, one per ability. */
   private rouletteOptions(n: number): string[] {
@@ -1399,21 +1420,21 @@ export class GameScene extends Phaser.Scene implements Arena {
     // the hero passive (and its sounds) follow the new peel
     this.core.heroes.setPeel(id, peelTrail(def) ?? 0xffd23f);
     audio.preload(this, heroSfx(id.startsWith('hero:')));
-    this.ability = id !== 'classic' ? abilityFor(id) : null;
+    this.core.ability = id !== 'classic' ? abilityFor(id) : null;
     this.syncPeelBus(true);
     this.core.run.super = 0;
-    this.abilityFx.prepare(this.ability, id);
-    if (this.ability?.zombie) audio.preload(this, OUTBREAK_SFX);
-    setSlamMode(this.ability);
-    const t0 = this.ability?.kind;
-    const passive = !!this.ability && !usesMeter(this.ability);
-    this.core.run.slamless = { slam: false, meter: !!this.ability && (t0 === 'always' || t0 === 'wave' || t0 === 'stomp'), tank: passive && t0 !== 'every' };
-    ui.hud.setSlamLabel(this.ability ? this.ability.name : null, this.ability ? abilityKindLabel(this.ability) : null);
+    this.abilityFx.prepare(this.core.ability, id);
+    if (this.core.ability?.zombie) audio.preload(this, OUTBREAK_SFX);
+    setSlamMode(this.core.ability);
+    const t0 = this.core.ability?.kind;
+    const passive = !!this.core.ability && !usesMeter(this.core.ability);
+    this.core.run.slamless = { slam: false, meter: !!this.core.ability && (t0 === 'always' || t0 === 'wave' || t0 === 'stomp'), tank: passive && t0 !== 'every' };
+    ui.hud.setSlamLabel(this.core.ability ? this.core.ability.name : null, this.core.ability ? abilityKindLabel(this.core.ability) : null);
     this.recompute();
     // Act 9's home ground follows the new peel (on for a Greek god, off for anyone else)
     contentFx.abilityChanged(this);
-    this.fx.ring(W / 2, H / 2, this.ability?.color ?? 0xffd23f, 3, 1);
-    ui.hud.toast(peelThumbURL(id, 96), 'PEEL ROULETTE', `${def.name} · ${this.ability ? this.ability.name : 'Peel Slam'} for the rest of the run`);
+    this.fx.ring(W / 2, H / 2, this.core.ability?.color ?? 0xffd23f, 3, 1);
+    ui.hud.toast(peelThumbURL(id, 96), 'PEEL ROULETTE', `${def.name} · ${this.core.ability ? this.core.ability.name : 'Peel Slam'} for the rest of the run`);
   }
 
   private tintGrade(hex: string, ms: number): void {
@@ -1529,7 +1550,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       },
       slam: (frac) => {
         if (this.core.peelBus.charge(ChargeFrom.Event, frac)) return;
-        if (this.ability && !usesMeter(this.ability)) this.core.giveTips(15, W / 2, 300);
+        if (this.core.ability && !usesMeter(this.core.ability)) this.core.giveTips(15, W / 2, 300);
         else this.core.run.super = Math.min(1, this.core.run.super + frac);
       },
       crust: (n, x, y) => {
@@ -2015,7 +2036,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       yours: this.yourToppings(),
       golden,
       // bank already holds this run's boss and event crusts; only the end-of-run part is still to come
-      progress: { runCrusts: r.crustsEarned(this.figOnTable()), bank: save.crusts - r.bankedCrusts, next: next ? { name: next.name, cost: next.cost } : null },
+      progress: { runCrusts: r.crustsEarned(this.core.figOnTable()), bank: save.crusts - r.bankedCrusts, next: next ? { name: next.name, cost: next.cost } : null },
     };
   }
 
@@ -2039,7 +2060,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         case 'meta':
           return { key: 'meta', name: 'Pizzeria upgrades', icon: '🏪', tip: metas.map((m) => `${m.name} LV${save.meta[m.id]}`).join(' · ') };
         case 'peel':
-          return { key: 'peel', name: peelDef?.name ?? this.ability?.name ?? 'Peel', img: peelImg };
+          return { key: 'peel', name: peelDef?.name ?? this.core.ability?.name ?? 'Peel', img: peelImg };
         case 'ghost':
           return { key: 'ghost', name: 'The Ghost', icon: '👻', tip: `haunting ${this.core.possessedPizza?.type.name ?? 'a pizza'}: its perks are off, and its perk works against you` };
         default:
@@ -2076,7 +2097,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         .map((x) => ({ ...x, proc: x.u && procOf(x.u) }))
         .filter((x) => x.proc && x.lvl > 0)
         .map((x) => ({ id: x.u.id, part: partOf(levelEffect(x.proc!.effects[0], x.lvl)), color: styleFor(x.proc!.look, 'damage', { style: 'burst', colour: 0 }).colour, lvl: x.lvl })),
-      ability: this.ability,
+      ability: this.core.ability,
       peel: { id: this.core.peelId, name: peelDef?.name ?? 'Classic Peel', img: peelImg },
       pizzas,
       heat: { name: r.heatDef.name, autoDmg: r.heatDef.autoDmg, momentumFloor: r.heatDef.momentum.floor, tips: r.heatDef.tips, freshness: r.heatDef.freshness, legend: legendHeat(r.heat) },
@@ -2404,7 +2425,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   private slotsPays(): [SlotSymbol, string][] {
     const t = this.slotsTable();
     const cost = this.slotsCost();
-    const ab = this.ability;
+    const ab = this.core.ability;
     const slam = !ab ? 'A full Peel Slam meter' : ab.kind === 'every' ? `${ab.name} fires straight away` : usesMeter(ab) ? `A full ${ab.name} meter` : 'Your pull back';
     return [
       ['tips', `${(Math.round((cost * t.tips) / 5) * 5).toLocaleString('en-US')} tips`],
@@ -2542,8 +2563,8 @@ export class GameScene extends Phaser.Scene implements Arena {
       }
       case 'slam': {
         // a full Peel Slam meter (or the ability's timer run down); a peel with neither, or a full meter: the pull back
-        if (this.ability && this.core.peelBus.charge(ChargeFrom.Slots)) return `${this.ability.name} straight away`;
-        if (this.ability && !usesMeter(this.ability)) return refund();
+        if (this.core.ability && this.core.peelBus.charge(ChargeFrom.Slots)) return `${this.core.ability.name} straight away`;
+        if (this.core.ability && !usesMeter(this.core.ability)) return refund();
         if (this.core.run.super >= 1) return refund();
         this.core.run.super = 1;
         return 'A full Peel Slam meter';
@@ -2869,10 +2890,6 @@ export class GameScene extends Phaser.Scene implements Arena {
     return p;
   }
 
-  private figOnTable(): boolean {
-    return this.alivePizzas().some((p) => hasRule(p, Rule.CrustEarner));
-  }
-
   /** Award any milestones reached: each unlocks the pizza it names (or 50 crusts). */
   private checkMilestones(): void {
     for (const { m, pizza } of awardMilestones(this.core.run)) {
@@ -2929,371 +2946,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.peel.setAngle(-62).setScale(this.peelScale() * 1.12);
     this.tweens.add({ targets: this.peel, angle: -28, scale: this.peelScale(), duration: 180, ease: 'Back.Out' });
     this.lookFx?.smack(x, y);
-    const r = this.core.run.stats.radius * this.core.heroes.reachMult();
-    // Dare-Dough's Fearless: phasing feet can be hit too, but never a boss's own phasing (Jörmungandr
-    // submerged, a boss mid-move): that's the fight's answer, not a ghost foot
-    const fearless = this.core.heroes.fearless();
-    const hits = this.core.feet
-      .filter((f) => f.hittable || (fearless && f.alive && f.phased && f.y > -20 && !f.type.boss && !f.type.mini && !this.director.brainOf(f)))
-      .map((f) => ({ f, d: f.distanceTo(x, y) }))
-      .filter((o) => o.d <= r)
-      .sort((a, b) => a.d - b.d);
-    // boss props and wave events: a smack goes to them only when no foot is closer
-    // (targets that aren't live right now are skipped, not dropped: many become live later — a head that's still
-    // rising, a blade still swinging in, a piston that unlocks — and dropping them on the first smack while they
-    // weren't live made them unclickable for good. Long-dead ones are swept in sweepClickables.)
-    const click = this.core.clickables
-      .filter((c) => c.alive())
-      .map((c) => ({ c, d: c.contains ? (c.contains(x, y) ? 0 : 1) : Math.hypot(c.x - x, c.y - y) - c.r }))
-      .filter((o) => o.d <= 0)
-      .sort((a, b) => (b.c.priority ?? 0) - (a.c.priority ?? 0) || a.d - b.d)[0];
-    if (click && (!hits.length || (click.c.priority ?? 0) >= 2 || hits[0].d > 18)) {
-      this.logSmack(x, y, undefined, `target:${labelOf(click.c)}`);
-      // (any target counts on purpose: a boss's prop or a wave event's target is the player swinging, so it keeps the
-      // oven hot like a smack on a foot)
-      this.core.momentum.hit();
-      click.c.hit();
-      return;
-    }
-    this.logSmack(x, y, undefined, hits.length ? `foot:${hits[0].f.type.id}` : 'miss');
-    if (!hits.length) {
-      this.core.tracker.emit('smack', { hits: 0, x, y });
-      if (this.core.run.combo >= 3) this.fx.quip(x, y - 30, 'MISS', '#ffb0a0', 32, 0);
-      this.core.run.combo = 0;
-      this.fx.puff(x, y, 4);
-      audio.sfx('sfx_whoosh', { volume: 0.35, rate: 1.3, throttle: 60 });
-      this.core.kit.onMiss(x, y);
-      return;
-    }
-    if (this.core.tutorial) ui.hud.tutorial(false);
-    // a smack that connects keeps automatic damage hot (blocked, parried or guarded too: the player is swinging)
-    this.core.momentum.hit();
-    // Bigger Peel (and The Last Slice) hit every foot in range
-    const targets = this.core.heroes.smackHits(this.core.run.trick(Trick.AreaSmack) > 0 || this.core.kit.areaSmack() ? hits : hits.slice(0, 1));
-    this.core.tracker.emit('smack', { hits: targets.length, x, y });
-    if (this.core.waveActive) this.core.tally.wave.smacks++;
-    // Pizza Romana's extra is worked out once a smack, and the total stays under the cap
-    const double = Math.min(DOUBLE_CAP, this.core.run.stats.doubleChance + this.core.perkKit.extraDouble());
-    let first: Foot | null = null;
-    for (const { f } of targets) {
-      if (this.hitFoot(f, x, y) && !first) first = f;
-      if (Math.random() < double && f.alive) this.core.clock.after(90, () => f.alive && this.hitFoot(f, x + 12, y - 12));
-    }
-    // once a swing (Three-Headed Hound counts smacks, not the feet one hits)
-    if (first) this.core.perkKit.swung(first);
-  }
-
-
-  /** Returns whether the smack landed (not parried, guarded or dodged). */
-  private hitFoot(f: Foot, x: number, y: number): boolean {
-    const st = this.core.run.stats;
-    const hpBefore = f.hp;
-    // due to stomp within 0.3 s (Spider-Pan's goal)
-    const lastMoment = f.state === 'descend' && (f.stompY - f.y) / Math.max(1, f.vy) < 0.3;
-    if (f === this.core.bossFoot || f === this.core.miniFoot) this.core.heroT.bossSmacks++;
-    this.dealDamage(f, st.damage, { source: 'smack', canCrit: true, knock: st.knockback, x, y });
-    // smack abilities only when the smack landed (not parried, guarded or dodged)
-    const landed = !f.alive || f.hp < hpBefore;
-    // the peel's ability, the procs, Zombie Outbreak (it may turn the foot into a friendly zombie)
-    if (landed) this.core.peelBus.emit(GameEvent.Smack, { foot: f, x }, undefined, true);
-    if (landed) {
-      this.core.kit.onSmackLanded(f, x, y);
-      this.core.perkKit.smacked(f, x);
-      this.core.tracker.emit('hit', { foot: f, lastMoment, x });
-      this.core.heroes.hit(f, x, y);
-      // (Spartan Sandals: a hit in an opening slams the shield back up)
-      f.guardReact();
-    }
-    if (!f.alive) return landed;
-    if (f.has('pinch')) this.stunPeel(0.5, 'PINCHED!');
-    if (f.has('sticky')) {
-      this.slowPeel(1.4);
-      this.fx.quip(x, y - 70, 'STICKY!', '#7ad08a', 30);
-    }
-    if (f.has('invisible')) f.reveal(1.2);
-    // Marshmallow Mountain: the first smack each wave on a foot above it sends it back to the top
-    const t = f.target;
-    const bounces = t && !t.dead ? ruleOf(t, Rule.BounceTop) : undefined;
-    if (t && bounces && Number(t.flags.bounced ?? 0) < bounces && !f.isBossLike) {
-      t.flags.bounced = Number(t.flags.bounced ?? 0) + 1;
-      f.y = 140;
-      f.vy = 0;
-      f.setState('hover');
-      this.fx.quip(f.x, 220, 'BOUNCED TO THE TOP!', '#ffe0f0', 36);
-      audio.sfx('sfx_boing', { rate: 0.8 });
-    }
-    return landed;
-  }
-
-  private dealDamage(f: Foot, amount: number, o: DamageOpts): void {
-    if (!f.alive) return;
-    // a friendly zombie (Zombie Outbreak) takes nothing until it bursts
-    if (f.zombieHold) return;
-    // twins share one health bar: a hit on either one lands on the boss (unless this one is shielded)
-    if (f.link && f.link.alive && f.link !== f) {
-      if (f.shielded) {
-        this.fx.quip(f.x, f.cy - 110, 'BLOCKED', '#c7ccd4', 32);
-        audio.sfx('sfx_kit_shieldblock', { throttle: 150 });
-        return;
-      }
-      f.flash(0xffffff, 70);
-      this.dealDamage(f.link, amount, o);
-      return;
-    }
-    const st = this.core.run.stats;
-    const smack = o.source === 'smack';
-    // Ghost echoes and King Honk's decoys pop in one hit and hurt nothing
-    if (f.brain.decoy) {
-      this.fx.puff(f.cx, f.cy, 14);
-      this.fx.quip(f.x, f.cy - 110, 'DECOY!', '#b06bff', 40);
-      audio.sfx('sfx_boing', { rate: 1.5 });
-      f.die();
-      return;
-    }
-    // insulated boots (the delivery waiter's): burns, frost and lightning do nothing; a chain spends its jump on him
-    // and goes on from there
-    if (!smack && f.insulated && (o.element || o.source === 'burn' || o.source === 'chain')) {
-      if (this.core.clock.now - Number(f.brain.insulT ?? -9) > 0.5) {
-        f.brain.insulT = this.core.clock.now;
-        this.fx.ring(o.x ?? f.cx, o.y ?? f.cy, 0xffd23f, 0.4, 0.5);
-        if (!o.quiet) this.fx.quip(f.x, f.cy - 110, 'INSULATED!', '#ffd23f', 30);
-      }
-      return;
-    }
-    if (smack && f.glossy) {
-      f.glossy = false;
-      f.flash(0xff9fd0, 90);
-      f.knock(120);
-      this.fx.quip(f.x, f.cy - 110, 'SLIPPED!', '#ff7ab8', 40);
-      audio.sfx('sfx_boing', { volume: 0.5, rate: 1.6 });
-      return;
-    }
-    if (smack && f.has('parry') && f.parryReady && f.state === 'descend') {
-      f.parryReady = false;
-      f.flash(0xd9a441, 90);
-      this.fx.ring(o.x ?? f.cx, o.y ?? f.cy, 0xffd34d, 0.8, 1);
-      this.fx.quip(f.x, f.cy - 110, 'PARRIED!', '#ffd34d', 42);
-      if (!contentFx.parry(this, f)) audio.sfx('sfx_shield');
-      return;
-    }
-    // a raised guard shield blocks the smack and cracks (its badge's pips show what it can still take); the last
-    // one it can take shatters it (onTrait 'guardBreak'). Other damage and a hero's bypass go straight through.
-    if (smack && f.guardUp && !this.core.heroes.ignoreShields()) {
-      // (a silver tray rings and sparks on its own: a flash of the whole foot would wipe out the silver)
-      if (shieldDefOf(f.type)?.material !== 'silver') f.flash(0x9ad8ff, 80);
-      f.knock(80);
-      this.core.guardStats.blocked++;
-      // (no quip per crack: the badge's bar counts down, and quips piled up on quick smacks; one says it's nearly gone)
-      if (!f.guardBlock() && f.guardHp === 1) this.fx.quip(f.x, f.cy - 110, 'ONE MORE!', '#9ad8ff', 30);
-      return;
-    }
-    let dmg = amount;
-    const auto = o.auto || AUTO_SOURCES.has(o.source);
-    // topping damage that hits by itself is scaled down by the heat (autoDmg: 0.35 on Mild to 0.7 from Extra Hot), so
-    // smacking stays the main damage; a peel's own ability and hero passives aren't (`passive` only matters to shields).
-    // It also runs on momentum: full while the player keeps smacking, down to the heat's floor when they stop
-    // (src/game/momentum.ts). The guard-shield wear below is worked out from this, so it cools too.
-    if (auto) dmg *= this.core.run.heatDef.autoDmg * this.core.momentum.mult();
-    // a raised guard shield takes the rest too (a hero's bypass still goes straight through). What fires by itself
-    // (toppings, drones, procs, a peel's timed or on-hit ability, hero passives) and chain lightning only wear it down
-    // at the heat's rate (guardAutoWear) and never take its last step: only the player's own blow smashes a held
-    // shield. Burns glance off (a held shield is burn-proof). A Peel Slam or a meter ability's hit knocks a few steps
-    // off (slamSteps); the rest of what a smack sets off (splashes, blasts) is soaked at half strength, a step for every base smack's worth. Whatever smashes it carries its
-    // leftover through to the foot.
-    if (!smack && this.guardBlocks(f)) {
-      // (a chain's jump counts as automatic: it spends that jump on the shield and goes on from there)
-      if (auto || o.passive || o.source === 'chain') {
-        if (o.source === 'burn' || f.guardHp <= 1) return this.glance(f, o.x, o.y, o.quiet);
-        const was = f.guardHp;
-        const wear = dmg * guardAutoWear(this.core.run.heat);
-        this.core.guardStats.soaked += wear;
-        f.guardChip(wear, st.damage, 1);
-        this.core.guardStats.chipSteps += was - f.guardHp;
-        if (f.guardHp === was) f.guardFx?.deflected();
-        return;
-      }
-      const was = f.guardHp;
-      // (a passive or topping proc that goes through the ability path is automatic: it's soaked like the rest)
-      if (o.source === 'slam' || o.source === 'ability') {
-        const n = slamSteps(this.core.run.heat);
-        const unused = f.guardKnock(n);
-        this.core.guardStats.slamSteps += was - f.guardHp;
-        if (unused <= 0) return;
-        dmg *= unused / n;
-      } else {
-        this.core.guardStats.soaked += dmg * GUARD_SOAK;
-        const carry = f.guardChip(dmg * GUARD_SOAK, st.damage);
-        this.core.guardStats.chipSteps += was - f.guardHp;
-        if (carry <= 0) return;
-        dmg = carry;
-      }
-    }
-    let crit = false;
-    if (smack) {
-      this.smackCount++;
-      if (st.tenthCrit && this.smackCount % tableRule(this.core.run.enhancedPerks, Rule.TenthCrit) === 0) crit = true;
-    }
-    if (o.canCrit && (f.has('tender') || this.core.heroes.critAlways() || (smack && this.core.kit.forceCrit(f)))) crit = true;
-    else if (o.canCrit && Math.random() < st.critChance) crit = true;
-    if (crit) dmg *= st.critMult;
-    if (f.isBossLike && (smack || o.source === 'direct') && this.director.onSmacked(f, o.x ?? f.cx, o.y ?? f.cy, dmg)) {
-      f.flash(0xc7ccd4, 60);
-      if (smack) audio.slap(0.5);
-      ui.hud.setBoss(f.type.name, f.hp / f.maxHp, this.director.phaseCount(f), f.phase);
-      return;
-    }
-    if (f.shielded && !(smack && this.core.heroes.ignoreShields())) {
-      this.fx.quip(f.x, f.cy - 110, 'BLOCKED', '#c7ccd4', 32);
-      audio.sfx('sfx_kit_shieldblock', { throttle: 150 });
-      return;
-    }
-    // hero passives and transformations (Binary Mode, Moonlit, I can do this all day…)
-    dmg *= this.core.heroes.dmgMult(f, smack ? 'smack' : o.source === 'slam' || o.source === 'ability' ? 'ability' : o.source === 'chain' ? 'chain' : o.source === 'burn' ? 'burn' : o.source === 'direct' ? 'direct' : 'other');
-    if (o.source === 'chain') this.core.tracker.emit('chainHit', {});
-    // multipliers: overheats and marks, boss hunters, big-health hunters, stunned near Okonomiyaki
-    dmg *= f.vuln * this.core.kit.dmgMult(f) * heroFootDmg(f, smack);
-    if (f.brain.marked) dmg *= Number(f.brain.marked) >= 3 ? 3 : 2;
-    dmg *= markOf(f, this.core.clock.now);
-    if (f.isBossLike) dmg *= 1 + st.bossDmg;
-    if (f.hp > f.maxHp * 0.5) dmg *= 1 + st.bigHurt;
-    if (f.stunT > 0) {
-      const stunned = ruleOf(f.target, Rule.StunnedDmg);
-      if (stunned) dmg *= stunned;
-    }
-    dmg *= this.core.perkKit.damageMult(f, smack);
-    let executed = false;
-    if (smack && !f.isBossLike && st.execute > 0 && f.hp / f.maxHp <= st.execute) {
-      executed = true;
-      f.wool = 0;
-    }
-    if (smack && f.armor > 0 && this.core.heroes.breaksArmour()) {
-      f.armor = 0;
-      this.fx.quip(f.x + 60, f.cy - 60, 'ARMOUR BROKEN!', '#ffb040', 30);
-    }
-    const armourMult = o.source === 'burn' || o.source === 'garlic' || o.source === 'direct' ? 1 : 10 / (10 + Math.max(0, f.armor));
-    let dealt = executed ? f.hp : dmg * armourMult;
-    if (f.wool > 0) {
-      const absorbed = Math.min(f.wool, dealt);
-      f.wool -= absorbed;
-      dealt -= absorbed;
-      if (f.wool <= 0) this.fx.quip(f.x, f.cy - 110, 'WOOL GONE!', '#e9c46a', 38);
-      else if (smack) this.fx.puff(o.x ?? f.cx, o.y ?? f.cy, 3);
-    }
-    // (the STATS tab's tally: what it took off, a killing blow's overkill left out)
-    const took = Math.min(dealt, Math.max(0, f.hp));
-    this.core.tally.add(o.tag ?? o.source, took);
-    this.allDealt += took;
-    if (auto) this.autoDealt += took;
-    f.hp -= dealt;
-    if (dealt > 0) f.regenHold = 2;
-    // the player's own blow (a smack, the Peel Slam, a charged ability's hit), not what fires by itself: the Persian
-    // Elephant's armour answers only these (src/game/acts/gods.ts)
-    if (dealt > 0 && (smack || o.source === 'slam' || (o.source === 'ability' && !auto && !o.passive))) f.brain.blow = 1;
-    if (smack && f.has('crack') && f.armor > 0) {
-      f.armor--;
-      this.fx.quip(f.x + 60, f.cy - 60, 'CRACK!', '#c7ccd4', 30);
-    }
-    if (f.has('bulk') && smack && f.bulk > 0) {
-      f.armor -= f.bulk;
-      f.bulk = 0;
-    }
-    if (f.has('enrage') && !f.enraged && f.hp > 0 && f.hp < f.maxHp * 0.5) {
-      f.enraged = true;
-      this.fx.quip(f.x, f.cy - 130, "NOW I'M ANGRY!", '#ff4d3d', 40);
-      this.fx.puff(f.cx, f.cy - 60, 8);
-    }
-    f.hitOnce = true;
-    const px = o.x ?? f.cx;
-    const py = o.y ?? f.cy;
-    if (!o.quiet && save.settings.damageNumbers) this.fx.number(px, py - 30, dealt, crit ? 'crit' : o.source === 'chain' ? 'zap' : o.source === 'burn' ? 'burn' : 'normal');
-
-    if (smack) {
-      f.flash(crit ? 0xffe066 : 0xffffff, crit ? 110 : 70);
-      this.fx.impact(px, py, crit);
-      this.fx.blush(f.root, (px - f.x) / f.root.scaleX, (py - f.y) / f.root.scaleY);
-      if (crit) {
-        // T-Rex Ribs: a crit shakes the table
-        this.core.perkKit.crit(f);
-        // Hammer Feast's feat: crits landed in Act 8's waves on Hot or hotter (never on a boss's Ghost echo)
-        if (actOf(this.core.run.wave) === 8 && !f.brain.echo && legendHeatOk(this.core.run.heat)) save.pizzaGoals.act8Crits = (save.pizzaGoals.act8Crits ?? 0) + 1;
-        audio.critSmack();
-        this.hitStop = 0.07;
-        this.shake(120, 0.004);
-        this.rumble(0.35, 80);
-      } else audio.slap(0.8);
-      if (o.knock) f.knock(o.knock * (crit ? 1.4 : 1) * this.core.perkKit.knockMult(f));
-      this.core.run.combo++;
-      this.core.run.bestCombo = Math.max(this.core.run.bestCombo, this.core.run.combo);
-      this.core.run.comboTimer = COMBO_BASE_WINDOW + st.comboBonus;
-      if (this.core.run.combo % 10 === 0) {
-        audio.sfx('sfx_combo', { rate: 1 + Math.min(0.6, this.core.run.combo / 100) });
-        this.fx.quip(W / 2, 330, `${this.core.run.combo} COMBO!`, '#ffd23f', 56, 0);
-      }
-      this.core.run.super = Math.min(1, this.core.run.super + 0.018 * st.superGain * (this.ability ? this.ability.charge : 1) * this.core.heroes.meterMult());
-      if (st.burnDps > 0 && !f.type.traits.includes('immuneBurn')) {
-        f.burnFromAbility = false;
-        f.burnT = 3;
-        f.burnDps = Math.max(f.burnDps, st.burnDps);
-        audio.sfx('sfx_fire', { volume: 0.4, throttle: 300 });
-      }
-      if (st.slowPct > 0 && !f.type.traits.includes('immuneSlow')) {
-        f.slowT = 2;
-        f.slowPct = st.slowPct;
-        f.clearTint();
-      }
-      if (st.stunChance > 0 && Math.random() < st.stunChance && f.alive && !f.isBossLike) {
-        f.stun(1.2);
-        this.fx.quip(f.x, f.cy - 100, 'TICKLED!', '#ffb3c7', 34);
-      }
-      if (st.chainChance > 0 && Math.random() < st.chainChance) this.chain(f, amount * st.chainDmg);
-      if (st.splashDmg > 0) for (const q of this.core.feet) if (q !== f && q.hittable && Math.hypot(q.cx - f.cx, q.cy - f.cy) < 200) this.dealDamage(q, st.splashDmg, { source: 'splash', quiet: true });
-      const disarm = ruleOf(f.target, Rule.Disarm);
-      if (disarm && !f.isBossLike) f.disarmT = disarm;
-      if (f.hp > 0 && f.has('dodge') && Math.random() < 0.35) f.dodge();
-    } else if (o.source === 'slam' || o.source === 'trap' || o.source === 'olive' || o.source === 'cutter' || o.source === 'direct') {
-      f.flash(0xffffff, 60);
-      if (o.knock) f.knock(o.knock);
-    }
-    contentFx.hit(this, f, px, py, dealt, crit, o.source);
-    if (f.isBossLike) {
-      const phase = f.phase;
-      this.director.afterDamage(f);
-      if (f.phase > phase) this.core.kit.onPhase();
-    }
-    if (f.hp <= 0) this.killFoot(f, o.source);
-    else if (f === this.core.bossFoot || f === this.core.miniFoot) ui.hud.setBoss(f.type.name, f.hp / f.maxHp, this.director.phaseCount(f), f.phase);
-    else if (f === this.core.bossBar2) ui.hud.setBoss2(f.type.name, f.hp / f.maxHp, this.director.phaseCount(f), f.phase);
-  }
-
-  /** A raised guard shield in the way (a hero's bypass ignores it). */
-  private guardBlocks(f: Foot): boolean {
-    return f.guardUp && !this.core.heroes.ignoreShields();
-  }
-
-  /** Automatic damage or a chain's jump glancing off a raised guard shield: it does nothing, with a light ting and a
-   * small ring (throttled per shield). */
-  private glance(f: Foot, x?: number, y?: number, quiet?: boolean): void {
-    this.core.guardStats.deflected++;
-    if (f.guardFx?.deflected() && !quiet) this.fx.ring(x ?? f.cx, y ?? f.cy, 0x9ad8ff, 0.35, 0.5);
-  }
-
-  /** A smack's chain lightning: it jumps to the nearest feet in turn. A held guard shield takes one of its jumps (it
-   * only wears the shield down) and the chain goes on from there. */
-  private chain(from: Foot, dmg: number): void {
-    const targets = this.core.feet
-      .filter((o) => o !== from && o.hittable)
-      .map((o) => ({ o, d: Math.hypot(o.cx - from.cx, o.cy - from.cy) }))
-      .filter((x) => x.d < 650)
-      .sort((a, b) => a.d - b.d)
-      .slice(0, this.core.run.stats.chainCount);
-    if (!targets.length) return;
-    audio.sfx('sfx_zap', { throttle: 60 });
-    let prev = from;
-    for (const { o } of targets) {
-      this.fx.lightning(prev.cx, prev.cy, o.cx, o.cy);
-      this.dealDamage(o, dmg, { source: 'chain' });
-      prev = o;
-    }
+    this.core.combat.smack(x, y);
   }
 
   /** NEW PEEL toasts for freshly unlocked peels. */
@@ -3321,531 +2974,6 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (this.peelShiny && crand() < 0.35) this.fx.glint(x + (crand() - 0.5) * 40, y + (crand() - 0.5) * 40);
   }
 
-  private killFoot(f: Foot, source: DamageOpts['source']): void {
-    if (!f.alive) return;
-    // (the balance sim: how long a guard foot lasts on screen)
-    if (f.type.traits.includes('guard') && !f.brain.decoy) (this.core.guardStats.ttk[f.type.id] ??= []).push(Math.round(f.fleeAge * 10) / 10);
-    // King Honk's decoys are props: they pop without paying out (the cleanup after his death included)
-    if (f.brain.decoy) {
-      this.fx.puff(f.cx, f.cy, 12);
-      f.die();
-      return;
-    }
-    // content can spare a foot from a killing blow (Doomstomp's last life only ends with a signature move)
-    if (contentFx.spare(this, f, source)) return;
-    if (f.has('revive') && !f.reviveUsed) {
-      f.revive();
-      this.fx.quip(f.x, f.cy - 120, 'NOT DEAD YET!', '#7dff9a', 40);
-      audio.sfx('sfx_boing');
-      return;
-    }
-    contentFx.kill(this, f);
-    const st = this.core.run.stats;
-    const boss = !!f.type.boss;
-    const mini = !!f.type.mini;
-    if (!f.brain.echo) {
-      this.core.tracker.emit('kill', { foot: f, source });
-      this.core.heroes.kill(f);
-    }
-    this.core.run.feetSmacked++;
-    if (this.core.waveActive) this.core.tally.wave.kills++;
-    save.totalFeet++;
-    // achievements count real feet only, never a Ghost echo
-    if (!f.brain.echo) save.kills[f.type.id] = (save.kills[f.type.id] ?? 0) + 1;
-    // a zombie foot (the Zombie Loafer's, or one a zombie peel made, burst ones included) counts towards its zombie peel
-    if (f.zombified && !f.brain.echo) save.zombieKills[f.type.id] = (save.zombieKills[f.type.id] ?? 0) + 1;
-    const midas = !boss && !mini && f.type.id !== 'golden' && Math.random() < st.goldenTouch;
-    // Ghost echoes copy a boss's type but are a fraction of one: they pay a tenth; so does one of several of a boss
-    // while another still stands (the last of them pays for the fight)
-    const twin = boss || mini ? this.core.waves.bossTwin(f) : null;
-    const echoCut = f.brain.echo || twin ? 0.1 : 1;
-    const scoreGain = Math.round(f.type.score * (f.elite ? 2 : 1) * (midas ? 2 : 1) * echoCut * this.core.perkKit.scoreMult(f));
-    this.addScore(scoreGain, true);
-    // later waves bring far more feet, so each one pays a little less after wave 10 (×0.71 at 20, ×0.5 at 35)
-    const taper = 1 / (1 + Math.max(0, this.core.run.wave - 10) / 25);
-    let coins = Math.max(1, Math.round(f.type.coins * st.coinMult * (f.elite ? 2 : 1) * (midas ? 5 : 1) * this.core.run.heatDef.tips * echoCut * taper));
-    if (f.type.id === 'mimic') coins *= 2;
-    if (f.shiny) coins *= 3;
-    coins = Math.max(1, Math.round(coins * this.core.perkKit.tipMult(f, midas, echoCut < 1)));
-    // New York Slice: +1 tip per quick kill
-    if (st.quickTips && this.core.clock.now - this.lastKillAt < 1) coins += st.quickTips;
-    this.lastKillAt = this.core.clock.now;
-    // a Thief gives back what it stole
-    if (f.stolen) {
-      coins += f.stolen;
-      this.fx.quip(f.x, f.cy - 150, `+${f.stolen} RECOVERED`, '#ffd23f', 34);
-    }
-    this.core.run.coins += coins;
-    const flights = Math.min(coins, boss ? 12 : 6);
-    this.fx.coinFlight(f.cx, f.cy, flights, ui.hud.coinTarget(), () => {
-      this.displayCoins = Math.min(this.core.run.coins, this.displayCoins + coins / flights);
-      audio.sfx('sfx_coin', { throttle: 40, jitter: 0.15 });
-    });
-    // kills charge the Peel Slam, except kills by the slam itself (it would refill its own meter)
-    // the slam and abilities never refill their own meter (their burns included)
-    // (kills by automatic damage charge it on momentum too: fully while the player is smacking, at the heat's floor when
-    // they've gone idle, so toppings can't fill the slam for an idle player)
-    const autoKill = AUTO_SOURCES.has(source) ? this.core.momentum.mult() : 1;
-    if (source !== 'slam' && source !== 'ability' && !(source === 'burn' && f.burnFromAbility)) this.core.run.super = Math.min(1, this.core.run.super + 0.05 * autoKill * st.superGain * (this.ability ? this.ability.charge : 1) * this.core.heroes.meterMult());
-    // the peel's ability and the procs (never for the ability's own kill), Zombie Outbreak (a kill may heal a slice; its
-    // own bites and bursts heal by their own rule)
-    this.core.peelBus.emit(GameEvent.Kill, { foot: f, coins, echo: echoCut < 1, byAbility: source === 'ability', x: f.cx, y: f.cy });
-    this.core.perkKit.killed(f, coins, echoCut < 1, source === 'ability');
-    if (f.has('crusty')) {
-      const cap = Math.round(EVENT_CRUST_CAP * this.core.run.heatDef.crusts);
-      const got = Math.max(0, Math.min(1 + Math.floor(Math.random() * 3), cap - this.core.run.eventCrusts));
-      this.core.run.eventCrusts += got;
-      this.core.run.bank(got);
-      persist();
-      this.fx.quip(f.x, f.cy - 140, got ? `+${got} GOLDEN CRUST${got > 1 ? 'S' : ''}` : 'CRUST CAP REACHED', '#ffd23f', 42);
-    }
-    if (midas) {
-      this.fx.quip(f.x, f.cy - 120, 'GOLDEN TOUCH!', '#ffd23f', 44);
-      this.fx.party(f.cx, f.cy, 25);
-    }
-    if (f.type.id === 'golden' || f.type.id === 'crusty') {
-      this.fx.quip(f.x, f.cy - 120, 'JACKPOT!', '#ffd23f', 64);
-      this.fx.party(f.cx, f.cy, 80);
-      audio.sfx('sfx_levelup', { volume: 0.7 });
-    } else if (crand() < (boss || mini ? 1 : 0.45)) {
-      this.fx.quip(f.x + (crand() - 0.5) * 60, f.cy - 110, cpick(OUCH), '#ffffff', boss ? 80 : 46);
-      audio.sfx('sfx_ouch', { throttle: 250, rate: f.type.scale < 0.8 ? 1.5 : f.type.scale > 1.5 ? 0.7 : 1, jitter: 0.12 });
-    }
-    audio.sfx('sfx_whoosh', { volume: 0.7, throttle: 50 });
-    if (st.explodeDmg > 0 && source !== 'explode') this.core.clock.after(60, () => this.explode(f.cx, f.cy, st.explodeDmg));
-    if (f.has('split')) {
-      for (const dx of [-90, 90]) {
-        const t = this.core.lanes.pickTarget(f);
-        const baby = this.core.waves.spawnFoot(FOOT_BY_ID.baby, t, false, f.x + dx);
-        baby.y = Math.max(140, f.y - 100);
-        baby.setState('hover');
-      }
-    }
-    // echoes and decoys are boss-typed stand-ins: they never count as the boss going down
-    if ((boss || mini) && !f.brain.echo && !f.brain.decoy) {
-      if (twin) this.core.waves.bossHandOver(f, twin);
-      else this.bossDown(f);
-    }
-    this.core.kit.onKill(f, (ev) => this.rollDrop(ev, f.cx, f.cy));
-    if (f.shiny) {
-      this.fx.glint(f.cx, f.cy, 24);
-      this.fx.quip(f.x, f.cy - 170, 'SHINY DEFEATED!', '#fff6c0', 48);
-      // shiny peels are a Hot-or-hotter prize
-      const g = PEEL_HEATS.has(this.core.run.heat) ? grantShinyFoot(f.type.id) : null;
-      if (g) this.peelToasts([g]);
-    }
-    this.peelToasts(checkPeelAchievements());
-    f.die(boss);
-  }
-
-  private explode(x: number, y: number, dmg: number): void {
-    this.fx.explosion(x, y, 230);
-    audio.sfx('sfx_explosion', { throttle: 80, volume: 0.7 });
-    this.shake(160, 0.004);
-    for (const o of this.core.feet) if (o.hittable && Math.hypot(o.cx - x, o.cy - y) < 260) this.dealDamage(o, dmg, { source: 'explode', knock: 200 });
-  }
-
-  private bossDown(f: Foot): void {
-    const mini = !!f.type.mini;
-    if (f === this.core.bossFoot) this.core.bossFoot = null;
-    if (f === this.core.miniFoot) this.core.miniFoot = null;
-    this.core.bossBar2 = null;
-    ui.hud.setBoss(null);
-    // the wave ends with the boss: no golden foot arrives afterwards
-    if (!mini) this.core.goldenSpawned = true;
-    this.core.run.bossesBeaten.push(f.type.id);
-    if (!mini) this.core.heroT.bosses++;
-    this.core.tracker.emit('bossDown', { foot: f, mini, secs: this.nowT - this.core.heroT.boss, smacks: this.core.heroT.bossSmacks, slicesLost: this.core.waveSlicesLost, peelStunned: this.core.heroT.stunned, abilityUsed: this.core.heroT.abilityUsed }); // real-time: the hero goals time the player, like the run timer
-    // boss peels (after Act 1) need the win on Hot or hotter
-    if (PEEL_HEATS.has(this.core.run.heat) && !(save.bossesBeatenHot ??= []).includes(f.type.id)) save.bossesBeatenHot.push(f.type.id);
-    // Silver Service's feat: the Head Waiter beaten on Hot or hotter without a slice lost in his wave
-    if (f.type.id === 'headwaiter' && legendHeatOk(this.core.run.heat) && this.core.waveSlicesLost === 0) save.pizzaGoals.waiterHot = 1;
-    // Pigeon King's Catch's feat: the Pigeon King beaten on Hot or hotter (the real one: never a Ghost echo)
-    if (f.type.id === 'pigeonking' && !f.brain.echo && legendHeatOk(this.core.run.heat)) save.pizzaGoals.pigeonHot = 1;
-    // Brain Freeze's feat: Milkshake Max beaten on Hot or hotter (the real one: never a Ghost echo)
-    if (f.type.id === 'milkshake' && !f.brain.echo && legendHeatOk(this.core.run.heat)) save.pizzaGoals.milkshakeHot = 1;
-    // Star-Spangled Crust's feat: the Red Sole beaten on Hot or hotter (Captain Pizzeria's nemesis; never a Ghost echo)
-    if (f.type.id === 'redsole' && !f.brain.echo && legendHeatOk(this.core.run.heat)) save.pizzaGoals.redSoleHot = 1;
-    // The Proprietor's Deed's feat: the Sole Proprietor beaten on Hot or hotter (wave 95: his shift seen out; never an echo)
-    if (f.type.id === 'soleprop' && !f.brain.echo && legendHeatOk(this.core.run.heat)) save.pizzaGoals.solepropHot = 1;
-    const firstKill = !save.bossesBeaten.includes(f.type.id);
-    if (firstKill) {
-      save.bossesBeaten.push(f.type.id);
-      if (!mini) this.core.run.firstKills++;
-    }
-    // boss crusts go straight into the bank, where you can see them (and they're never lost)
-    // (shown on the BOSS DEFEATED / MINI-BOSS DOWN banner)
-    const crusts = this.core.run.bossCrusts(firstKill && !mini, this.figOnTable());
-    this.core.run.bank(crusts);
-    this.core.lastBossCrusts = crusts;
-    persist();
-    audio.sfx('sfx_coin', { rate: 0.8 });
-    if (firstKill && !mini) ui.hud.toast(footPortraitURL(f.type.id), 'FIRST KILL', `${f.type.name}: +${crusts} Golden Crusts, banked`);
-    if (mini) {
-      // mini-boss loot: a pile of tips and a free consumable, no separate loot screen
-      this.core.giveTips(Math.round(40 * this.core.run.heatDef.tips + this.core.run.wave * 2), f.cx, f.cy);
-      this.freeConsumable();
-      this.fx.party(f.cx, f.cy, 60);
-      audio.sfx('sfx_levelup', { volume: 0.8 });
-      ui.hud.banner('MINI-BOSS DOWN!', `${f.type.name} · +${crusts} Golden Crusts`, 'clear');
-      return;
-    }
-    // the first boss of every run brings a new pizza to a small table
-    if (!this.bossBonusGiven && this.core.pizzas.length < 4) {
-      this.bossBonusGiven = true;
-      const have = new Set(this.core.pizzas.map((p) => p.type.id));
-      const pool = save.unlockedPizzas.filter((x) => !have.has(x) && PIZZA_BY_ID[x]);
-      if (pool.length) {
-        const pick = Phaser.Utils.Array.GetRandom(pool);
-        this.core.clock.after(1600, () => !this.core.over && this.placeNewPizza(pick, `Boss bonus: ${PIZZA_BY_ID[pick].name}`));
-      }
-    }
-    // Lahmacun regrows every slice after a boss; Pumpkin Spice freshens the table
-    for (const p of this.alivePizzas()) {
-      if (hasRule(p, Rule.BossRegrow)) this.core.healPizza(p, p.maxSlices);
-    }
-    const freshen = this.alivePizzas().map((p) => ruleOf(p, Rule.BossFreshen) ?? 0);
-    const fr = Math.max(0, ...freshen);
-    if (fr > 0) for (const p of this.alivePizzas()) if (p.freshOn) p.setFresh(p.fresh + fr);
-    this.possess(null);
-    for (const p of this.core.pizzas) p.setLift(0);
-    this.slowMo = 1.4;
-    this.flash(300, 255, 240, 200);
-    this.shake(900, 0.012);
-    this.rumble(1, 600);
-    this.fx.party(f.cx, f.cy, 140);
-    this.fx.explosion(f.cx, f.cy, 380);
-    audio.sfx('sfx_explosion');
-    audio.sfx('sfx_crit');
-    // the boss wave ends with its boss: the rest of its entourage flees
-    if (this.core.plan) this.core.plan.queue = [];
-    for (const o of this.core.aliveFeet()) if (o !== f) this.core.clock.after(400, () => o.alive && this.killFoot(o, 'slam'));
-    // beating wave 30 unlocks the next heat; the act's last boss completes the act (ACT COMPLETE follows the wave)
-    const w = this.core.run.wave;
-    if (waveInJourney(w) === HEAT_UNLOCK_WAVE && !save.act1Cleared.includes(this.core.run.heat)) save.act1Cleared.push(this.core.run.heat);
-    if (isActEnd(w) && !save.actsCleared.includes(actOf(w))) save.actsCleared.push(actOf(w));
-    persist();
-  }
-
-  private addScore(base: number, combo: boolean): void {
-    const st = this.core.run.stats;
-    this.core.run.score += Math.round(base * st.scoreMult * (combo ? this.core.run.comboMult() : 1));
-  }
-
-  private onStomp(f: Foot): void {
-    const p = f.target;
-    if (!p || p.dead) return;
-    if (f.type.traits.includes('guard')) this.core.guardStats.stomps[f.type.id] = (this.core.guardStats.stomps[f.type.id] ?? 0) + 1;
-    const st = this.core.run.stats;
-    if (f.type.stompDmg <= 0) return;
-    if (this.throws.blindMiss(f)) return;
-    const blocked = (shield: boolean) => {
-      this.core.heroes.blocked(f, shield);
-      this.core.tracker.emit('stomp', { foot: f, blocked: shield ? 'shield' : 'other' });
-    };
-    // the early defences (piercing stomps too): the cream pie's slip, Pizza Fantasma's ghost pass, Oyster
-    // Rockefeller's shell, Nonna's ladle
-    if (this.core.perkKit.preStomp(f, p)) {
-      blocked(false);
-      return;
-    }
-    if (this.core.run.combo >= 5) this.fx.quip(W / 2, 200, 'COMBO LOST', '#ff8a6a', 40, 0);
-    this.core.run.combo = 0;
-    this.rumble(f.isBossLike ? 0.8 : 0.3, f.isBossLike ? 250 : 90);
-    this.backdrop.impact(p.x, p.surfaceY, f.isBossLike ? 1 : 0.45);
-    this.director.onStomp(f, p);
-    // hero passives can stop a stomp (Bracers, the Lasso of Truth)
-    if (this.core.heroes.stomp(f, p)) {
-      this.core.tracker.emit('stomp', { foot: f, blocked: 'other' });
-      return;
-    }
-    this.core.peelBus.emit(GameEvent.Stomp, { foot: f, pizza: p }, undefined, true);
-    // Graffiti Gina tags the pizza; the next foot on it stomps twice as hard
-    let tagged = false;
-    if (p.flags.tagged && !f.has('tag')) {
-      tagged = true;
-      p.flags.tagged = false;
-    }
-    if (f.has('tag')) {
-      p.flags.tagged = true;
-      this.fx.quip(p.x, p.surfaceY - 150, 'TAGGED!', '#ff4fd8', 40);
-    }
-    // a Thief swipes tips
-    if (f.has('thief')) {
-      const n = Math.min(this.core.run.coins, Math.max(5, Math.round(this.core.run.coins * 0.1)));
-      if (n > 0) {
-        this.core.run.coins -= n;
-        this.displayCoins = Math.min(this.displayCoins, this.core.run.coins);
-        f.stolen += n;
-        this.fx.quip(f.x, f.cy - 130, `-${n} TIPS STOLEN!`, '#ffd23f', 38);
-        if (!contentFx.steal(this, f, n)) audio.sfx('sfx_steal');
-      }
-    }
-    // Fruit Fly Fiona spoils freshness instead of eating slices
-    if (f.has('spoil') && p.freshOn) {
-      p.setFresh(p.fresh - 2);
-      this.fx.quip(p.x, p.surfaceY - 140, 'SPOILED: -2 FRESH', '#a0c060', 36);
-      if (p.stale) this.recompute();
-      return;
-    }
-    // defences (piercing stomps go straight through)
-    const pierce = f.has('pierce') || this.director.pierces(f);
-    if (pierce && (p.traps > 0 || p.shieldCharges > 0 || p.flags.grandma || Number(p.flags.igloo ?? 0) > 0)) this.fx.quip(f.x, p.surfaceY - 150, 'PIERCED!', '#ff4d6d', 40);
-    // Pizza Stone: the middle pizza's first stomp each wave
-    // the walls: Granite Crust (once a wave the stomp turns to stone), then Phantom Waltz's friendly ghost,
-    // Sandcastle Sundae's sand wall, Sandcastle Citadel's
-    if (!pierce && this.core.perkKit.wallStomp(f, p)) {
-      blocked(false);
-      return;
-    }
-    if (!pierce && this.core.kit.stoneBlock(p)) {
-      f.knock(700);
-      blocked(false);
-      return;
-    }
-    if (p.traps > 0 && !pierce) {
-      p.setTraps(p.traps - 1);
-      this.fx.quip(f.x, p.surfaceY - 120, 'SNAP!', '#ffd23f', 64);
-      audio.sfx('sfx_crit');
-      audio.sfx('sfx_shield', { volume: 0.6 });
-      this.dealDamage(f, 100, { source: 'trap' });
-      if (f.alive) f.stun(1.5);
-      this.shake(150, 0.005);
-      blocked(false);
-      return;
-    }
-    if (p.flags.grandma && !pierce) {
-      p.flags.grandma = false;
-      this.fx.ring(p.x, p.surfaceY - 30, 0xffb070, 2, 0.45);
-      this.fx.quip(f.x, p.surfaceY - 130, "GRANDMA'S GOT YOU!", '#ffb070', 40);
-      audio.sfx('sfx_shield');
-      f.knock(650);
-      blocked(false);
-      return;
-    }
-    if (p.shieldCharges > 0 && !pierce) {
-      p.setShield(p.shieldCharges - 1);
-      // the force field takes the stomp: a ripple from the impact and a flash of the dome
-      this.fx.ring(f.x, p.surfaceY - 60, 0x7fe8ff, 2.4, 0.5);
-      this.fx.ring(p.x, p.surfaceY - 30, 0xc8f6ff, 1.6, 0.35);
-      this.fx.quip(f.x, p.surfaceY - 130, p.shieldCharges > 0 ? 'BLOCKED!' : 'SHIELD BROKEN!', '#8ff0ff', 48);
-      audio.sfx('sfx_shield');
-      if (hasRule(p, Rule.ShieldGlow)) p.perkFired({ quip: false });
-      f.knock(700);
-      blocked(true);
-      return;
-    }
-    if (!pierce && Math.random() < st.shrugChance) {
-      this.fx.quip(f.x, p.surfaceY - 130, 'SHRUGGED IT OFF!', '#ffffff', 40);
-      audio.sfx('sfx_boing', { volume: 0.7 });
-      f.knock(500);
-      blocked(false);
-      return;
-    }
-    const big = f.isBossLike || f.type.stompDmg >= 2;
-    // Sicilian's thick crust (enhanced 45%); an enhanced Stromboli blocks 15% too
-    const thick = ruleOf(p, Rule.ThickCrust);
-    if (!pierce && thick && Math.random() < thick) {
-      this.fx.quip(f.x, p.surfaceY - 130, 'THICK CRUST!', '#e0a050', 40);
-      audio.sfx('sfx_boing', { volume: 0.6, rate: 0.8 });
-      p.perkFired({ quip: false });
-      f.knock(450);
-      blocked(false);
-      return;
-    }
-    // Stromboli shrugs off the second half of double stomps
-    if (hasRule(p, Rule.Sturdy) && f.has('double') && f.brain.stompedOnce) {
-      this.fx.quip(f.x, p.surfaceY - 130, 'STROMBOLI HOLDS!', '#e0a050', 36);
-      p.perkFired({ quip: false });
-      f.brain.stompedOnce = false;
-      return;
-    }
-    if (f.has('double')) f.brain.stompedOnce = !f.brain.stompedOnce;
-    let dmg = f.type.stompDmg + (f.elite ? 1 : 0) + (f.type.id === 'mimic' ? 1 : 0);
-    dmg = Math.max(1, dmg);
-    if (tagged) {
-      dmg *= 2;
-      this.fx.quip(p.x, p.surfaceY - 170, 'TAG HIT: DOUBLE!', '#ff4fd8', 38);
-    }
-    if (p.soggy) {
-      dmg++;
-      p.soggy = false;
-      this.fx.quip(p.x, p.surfaceY - 150, 'SOGGY!', '#8fd3ff', 38);
-    }
-    // Raclette Run's first stomp each wave takes only half a slice
-    dmg = this.core.perkKit.stompDmg(f, p, dmg);
-    if (dmg <= 0) this.fx.splat(p.x + (f.x - p.x) * 0.5, p.surfaceY, false);
-    this.core.tracker.emit('stomp', { foot: f, blocked: null });
-    const had = p.slices;
-    this.applyStomp(p, f, dmg, big);
-    // (the slices it took from this pizza: The Witching Hour rewinds them)
-    const took = Math.max(0, had - p.slices);
-    heroFootStomp(this, f, p);
-    // Pizza Bianca (enhanced: its neighbours too)
-    // Inferno Calzone is fireproof
-    const immune = hasRule(p, Rule.Immune) || this.core.neighbours(p).some((q) => !!ruleOf(q, Rule.Immune));
-    const fireproof = immune || hasRule(p, Rule.Fireproof);
-    if (f.has('soggy') && !p.dead && !immune) {
-      p.soggy = true;
-      for (let i = 0; i < 4; i++) this.fx.sweatDrop(p.x + (crand() - 0.5) * 120, p.surfaceY - 20);
-    }
-    if (f.has('scorch') && !fireproof) {
-      this.core.clock.after(2000, () => {
-        if (p.dead || this.core.over || !this.core.waveActive) return;
-        for (let i = 0; i < 6; i++) this.fx.burn(p.x + (crand() - 0.5) * 140, p.surfaceY);
-        this.fx.quip(p.x, p.surfaceY - 150, 'SCORCHED!', '#ff8a3d', 40);
-        if (!contentFx.scorch(this, f)) audio.sfx('sfx_fire', { volume: 0.6 });
-        const removed = p.takeSlices(1, p.x);
-        this.core.waveSlicesLost += removed.length;
-        this.core.run.slicesLost += removed.length;
-        if (p.dead) this.pizzaDestroyed(p);
-      });
-    }
-    if (f.type.boss) for (const q of this.alivePizzas()) if (q !== p) q.hurt();
-    if (f.has('wide')) {
-      for (const q of this.core.neighbours(p)) {
-        if (hasRule(q, Rule.Sturdy)) {
-          this.fx.quip(q.x, q.surfaceY - 130, 'STROMBOLI HOLDS!', '#e0a050', 32);
-          continue;
-        }
-        this.core.clock.after(80, () => this.applyStomp(q, f, 1, false));
-      }
-    }
-    // the possessed Diavola sets your own pizza alight
-    if (p === this.core.possessedPizza && hasRule(p, Rule.HauntedFire)) this.core.clock.after(600, () => !p.dead && this.hitPizza(p, 1, 'CURSED FIRE!', '#c9a8ff'));
-    // retaliation
-    const burns = p !== this.core.possessedPizza ? ruleOf(p, Rule.StompBurn) : undefined;
-    if (!f.type.traits.includes('immuneBurn') && (burns || st.stompBurn > 0)) {
-      f.burnT = 4;
-      f.burnDps = Math.max(f.burnDps, (burns ?? 0) + st.stompBurn);
-      this.fx.quip(f.x, f.cy - 100, 'HOT HOT HOT!', '#ff8a3d', 38);
-      audio.sfx('sfx_fire', { volume: 0.6 });
-      if (burns) p.perkFired({ quip: false });
-    }
-    this.core.perkKit.afterStomp(f, p, took);
-  }
-
-  private applyStomp(p: Pizza, f: Foot | null, dmg: number, big: boolean): void {
-    if (p.dead) return;
-    // trade-off toppings: a foot's stomp can take an extra slice
-    if (f && dmg > 0 && Math.random() < this.core.run.stats.stompExtra) {
-      dmg += 1;
-      this.fx.quip(p.x, p.surfaceY - 190, '+1 SLICE!', '#ff6b6b', 30);
-    }
-    // Nine Lives (Cat-Toe-Woman) saves a slice now and then
-    if (f && dmg > 0) dmg = this.core.heroes.slices(p, dmg);
-    if (dmg <= 0) return;
-    // Pizza Party: the stomp is shared out with the neighbours
-    const shares = f ? this.core.kit.share(p, dmg, this.core.neighbours(p)) : null;
-    if (shares) {
-      this.fx.splat(p.x + (f!.x - p.x) * 0.5, p.surfaceY, big);
-      this.fx.quip(p.x, p.surfaceY - 200, 'PIZZA PARTY: SHARED!', '#ff7ad9', 30);
-      for (const [q, n] of shares) if (n > 0) this.applyStomp(q, null, n, big && q === p);
-      return;
-    }
-    const removed = p.takeSlices(dmg, f?.x ?? p.x);
-    this.core.kit.noteLoss(p, removed.length);
-    this.core.waveSlicesLost += removed.length;
-    this.core.run.slicesLost += removed.length;
-    this.core.heroes.stomped(f, removed.length);
-    // (the Incredible Bulk counts them: his rage is the peel's Effect.OnLosses)
-    if (removed.length > 0) this.core.peelBus.emit(GameEvent.Losses, { n: removed.length }, [PeelGroup.Peel]);
-    if (removed.length) this.core.tracker.emit('slices', { n: removed.length });
-    const y = p.surfaceY;
-    this.fx.splat(p.x + ((f?.x ?? p.x) - p.x) * 0.5, y, big);
-    for (let i = 0; i < removed.length; i++) this.fx.slice(`slice_${p.type.id}`, p.x, y - 10, p.scale * 0.9);
-    audio.sfx('sfx_squish', { throttle: 60 });
-    if (big) {
-      audio.sfx('sfx_stomp', { throttle: 120 });
-      this.shake(f?.type.boss ? 420 : 220, f?.type.boss ? 0.014 : 0.007);
-    } else this.shake(140, 0.004);
-    this.fx.number(p.x, y - 90, removed.length, 'normal');
-    // Emergency Dough: a pizza down to its last slice regains 3, once
-    if (!p.dead && p.slices === 1 && this.core.run.armedTrick(Trick.LastDough)) {
-      this.core.run.consume(this.core.run.armedTrick(Trick.LastDough)!);
-      this.core.clock.after(300, () => {
-        this.core.healPizza(p, 3);
-        this.fx.quip(p.x, p.surfaceY - 160, 'EMERGENCY DOUGH!', '#f6e6c4', 42);
-      });
-    }
-    if (p.dead) this.pizzaDestroyed(p);
-  }
-
-  private pizzaDestroyed(p: Pizza): void {
-    // Mystic Shield (Doctor Strangeloaf): once a wave, a pizza is saved
-    if (this.core.heroes.destroyed(p) && !p.dead) {
-      this.recompute();
-      return;
-    }
-    // Olympian Feast stays standing; Untouchable brings the first loss back; Volcano Calzone erupts
-    const kit = this.core.perkKit.destroyed(p);
-    if (kit === 'survive') {
-      this.recompute();
-      return;
-    }
-    this.core.heroT.lost++;
-    this.core.stageLost = true;
-    this.core.tracker.emit('pizzaLost', {});
-    this.fx.puff(p.x, p.surfaceY, 14);
-    this.fx.splat(p.x, p.surfaceY, true);
-    this.fx.quip(p.x, p.surfaceY - 160, `${p.type.name.toUpperCase()} IS TOAST!`, '#ff6a4d', 40, 0);
-    audio.sfx('sfx_boing', { rate: 0.7 });
-    p.setShield(0);
-    p.setTraps(0);
-    // (a possessed pizza's perks are off to the end: Carbonara doesn't rise from the Ghost's hold)
-    const haunted = p.haunted;
-    if (p === this.core.possessedPizza) {
-      this.possess(null);
-      // (possess() does nothing while the scene isn't running: the Ghost lets go all the same)
-      if (this.core.possessedPizza === p) this.core.possessedPizza = null;
-    }
-    let rises = kit === 'rise';
-    if (rises) ui.hud.toast(pizzaPortraitURL(p.type.id), 'UNTOUCHABLE', `${p.type.name} comes back in a moment`);
-    else if (this.core.run.armedTrick(Trick.GuardianAngel)) {
-      this.core.run.consume(this.core.run.armedTrick(Trick.GuardianAngel)!);
-      rises = true;
-      this.core.clock.after(1100, () => {
-        p.revive(4);
-        this.fx.healBurst(p.x, p.surfaceY);
-        this.fx.quip(p.x, p.surfaceY - 160, 'PIZZA ANGEL!', '#ffffff', 52);
-        audio.sfx('sfx_heal');
-        this.recompute();
-      });
-    } else if (hasRule(p, Rule.Rise) && !p.flags.rose && !haunted) {
-      p.flags.rose = true;
-      rises = true;
-      this.core.clock.after(1100, () => {
-        p.revive(ruleOf(p, Rule.Rise) ?? 1);
-        this.fx.healBurst(p.x, p.surfaceY);
-        this.fx.quip(p.x, p.surfaceY - 160, 'CARBONARA RISES!', '#fff6c0', 48);
-        audio.sfx('sfx_heal');
-        this.recompute();
-      });
-    } else ui.hud.toast(null, 'PERK LOST', `${p.type.name}: ${p.type.perkText}`);
-    this.recompute();
-    // Second Oven: once a run, losing the last pizza brings every pizza back on 3 slices
-    if (!this.alivePizzas().length && !rises && this.core.kit.secondOven()) {
-      rises = true;
-      this.core.clock.after(1100, () => {
-        for (const q of this.core.pizzas) {
-          q.revive(Math.min(3, q.maxSlices));
-          this.fx.healBurst(q.x, q.surfaceY);
-        }
-        this.fx.quip(W / 2, 420, 'SECOND OVEN!', '#ff9f1c', 70, -3);
-        this.flash(250, 255, 160, 60);
-        audio.sfx('sfx_heal');
-        audio.sfx('sfx_levelup', { volume: 0.7 });
-        this.recompute();
-      });
-    }
-    if (!this.alivePizzas().length && !rises) {
-      this.core.clock.after(1300, () => {
-        // The Very First Slice: once a run the table survives the loss that would end it (after everything else)
-        if (!this.alivePizzas().length && !this.core.perkKit.legends.act10.lastStand()) this.gameOver();
-      });
-    }
-  }
-
   // ——— Hero peels (src/core/heroMoves.ts) ———
   /** The slice of the scene the hero moves may use. */
   private heroHost(): HeroHost {
@@ -3862,10 +2990,10 @@ export class GameScene extends Phaser.Scene implements Arena {
       location: () => this.core.location,
       backdrop: () => this.core.backdrop,
       inWave: () => this.core.waveActive && !this.core.over && !this.core.inUpgrade,
-      hurt: (f, x, o) => this.dealDamage(footPic(f), x * this.core.run.stats.damage, { source: o?.source ?? 'ability', knock: o?.knock ?? 120, x: f.cx, y: f.cy, quiet: o?.quiet, passive: this.core.heroes.passiveNow, hero: true }),
+      hurt: (f, x, o) => this.core.combat.dealDamage(footPic(f), x * this.core.run.stats.damage, { source: o?.source ?? 'ability', knock: o?.knock ?? 120, x: f.cx, y: f.cy, quiet: o?.quiet, passive: this.core.heroes.passiveNow, hero: true }),
       kill: (f) => {
         f.wool = 0;
-        this.killFoot(footPic(f), 'ability');
+        this.core.combat.killFoot(footPic(f), 'ability');
       },
       tips: (n, x, y) => this.core.giveTips(n, x, y),
       coins: () => this.core.run.coins,
@@ -3887,7 +3015,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         const hit =
           onHit ??
           ((f: Foot, x: number) => {
-            if (x > 0) this.dealDamage(f, x * this.core.run.stats.damage, { source: 'ability', knock: e.knock ?? 120, x: f.cx, y: f.cy, passive, hero: true });
+            if (x > 0) this.core.combat.dealDamage(f, x * this.core.run.stats.damage, { source: 'ability', knock: e.knock ?? 120, x: f.cx, y: f.cy, passive, hero: true });
             for (const r of e.on ?? []) this.applyAbilityEffect(r, { foot: f, x: f.cx, y: f.cy }, color, 'burst', undefined, false, undefined, passive);
           });
         this.throws.launch(e, [...footPics(feet)], color, (f, x) => this.core.heroes.asPassive(passive, () => hit(f, x)));
@@ -3963,24 +3091,24 @@ export class GameScene extends Phaser.Scene implements Arena {
 
   /** Shape-Shift (Martian Mozzarella): play as another peel for a while (null: back to the hero). */
   private swapAbility(id: string | null): void {
-    this.ability = id ? abilityFor(id) : abilityFor(this.core.peelId);
-    if (this.ability.zombie) audio.preload(this, OUTBREAK_SFX);
-    this.abilityFx.prepare(this.ability, id ?? this.core.peelId);
+    this.core.ability = id ? abilityFor(id) : abilityFor(this.core.peelId);
+    if (this.core.ability.zombie) audio.preload(this, OUTBREAK_SFX);
+    this.abilityFx.prepare(this.core.ability, id ?? this.core.peelId);
     if (id) {
       addCanvas(this, 'peel_shift', peelCanvas(id));
       this.peel.setTexture('peel_shift');
     } else this.peel.setTexture('peel');
     // the worn look's live effect rests while another peel's look is borrowed
     this.lookFx?.setActive(!id);
-    setSlamMode(this.ability);
-    ui.hud.setSlamLabel(this.ability.name, abilityKindLabel(this.ability));
+    setSlamMode(this.core.ability);
+    ui.hud.setSlamLabel(this.core.ability.name, abilityKindLabel(this.core.ability));
     this.syncPeelBus(true);
     this.recompute();
     // Act 9's home ground: off for a borrowed ability, back on when the god returns
     contentFx.abilityChanged(this);
     // a borrowed meter ability goes off straight away
     // (the peel's bus only: a borrowed ability going off isn't the player's meter firing, so the pizzas don't answer)
-    if (id && usesMeter(this.ability)) this.core.peelBus.emit(GameEvent.Slam, { auto: true }, [PeelGroup.Peel]);
+    if (id && usesMeter(this.core.ability)) this.core.peelBus.emit(GameEvent.Slam, { auto: true }, [PeelGroup.Peel]);
   }
 
   /** Every frame: the hero kit, then the goal trackers (four times a second). */
@@ -4011,7 +3139,7 @@ export class GameScene extends Phaser.Scene implements Arena {
    *  peel bus's frame for the ability (its charged clock) and for the procs (their timers look at the field once). */
   private peelTick(dt: number): void {
     if (!this.core.waveActive) return;
-    const a = this.ability;
+    const a = this.core.ability;
     if (a?.kind === 'auto' && this.core.run.super >= 1 && this.core.feet.some((f) => f.hittable)) {
       this.core.run.super = 0;
       // (no momentum: it fires by itself, and kills by automatic damage charge the meter too, so an idle player's
@@ -4065,7 +3193,7 @@ export class GameScene extends Phaser.Scene implements Arena {
 
   /** Run the peel's ability. ctx: the foot (and point) that set it off, for smack, kill and stomp triggers. */
   private fireAbility(ctx: { foot?: Foot; x?: number; y?: number } = {}): void {
-    const a = this.ability;
+    const a = this.core.ability;
     if (!a || this.core.over || this.core.inUpgrade) return;
     const st = this.core.run.stats;
     const color = a.color;
@@ -4145,9 +3273,9 @@ export class GameScene extends Phaser.Scene implements Arena {
         for (const f of targets(e.at)) {
           mark(f);
           // (its element is gameplay: the item's theme, never a look given to one kind of action)
-          this.dealDamage(f, e.hit.m * st.damage, { source: 'ability', knock: e.knock ?? 120, x: f.cx, y: f.cy, auto: !fromAbility, tag, passive, element: elementOf(look?.style ?? vfx) });
+          this.core.combat.dealDamage(f, e.hit.m * st.damage, { source: 'ability', knock: e.knock ?? 120, x: f.cx, y: f.cy, auto: !fromAbility, tag, passive, element: elementOf(look?.style ?? vfx) });
           // a passive ability's hits pick up Freeze Frame (chill) and Cajun Shrimp (sometimes stun)
-          if (fromAbility && f.alive && this.ability && !usesMeter(this.ability)) {
+          if (fromAbility && f.alive && this.core.ability && !usesMeter(this.core.ability)) {
             if (st.freezeSlam) {
               f.slowT = Math.max(f.slowT, 2);
               f.slowPct = Math.max(f.slowPct, 0.4);
@@ -4210,7 +3338,7 @@ export class GameScene extends Phaser.Scene implements Arena {
             .sort((a, b) => Math.hypot(a.cx - prev.cx, a.cy - prev.cy) - Math.hypot(b.cx - prev.cx, b.cy - prev.cy))[0];
           if (!next || Math.hypot(next.cx - prev.cx, next.cy - prev.cy) > 700) break;
           this.peelFx.emit(PeelFx.Chain, { x1: prev.cx, y1: prev.cy, x2: next.cx, y2: next.cy });
-          this.dealDamage(next, e.x * st.damage, { source: 'ability', tag, passive: passive || this.guardBlocks(next), element: 'zap' });
+          this.core.combat.dealDamage(next, e.x * st.damage, { source: 'ability', tag, passive: passive || this.core.combat.guardBlocks(next), element: 'zap' });
           done.add(next);
           prev = next;
         }
@@ -4221,7 +3349,7 @@ export class GameScene extends Phaser.Scene implements Arena {
           if (f.isBossLike || !f.alive || f.shielded || f.hp / f.maxHp > e.below) continue;
           this.peelFx.emit(PeelFx.Finished, { foot: f });
           f.wool = 0;
-          this.killFoot(f, 'ability');
+          this.core.combat.killFoot(f, 'ability');
         }
         break;
       case 'heal': {
@@ -4251,7 +3379,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       case 'throw':
         // Head Chef: one more prop with every throw
         this.throws.launch(e, this.core.kit.extraThrow(targets(e.at), this.core.feet), color, (f, x) => {
-          if (x > 0) this.dealDamage(f, x * st.damage, { source: 'ability', knock: e.knock ?? 120, x: f.cx, y: f.cy, tag, passive });
+          if (x > 0) this.core.combat.dealDamage(f, x * st.damage, { source: 'ability', knock: e.knock ?? 120, x: f.cx, y: f.cy, tag, passive });
           for (const r of e.on ?? []) {
             const rs = look ? styleFor(look, r.a, { style: vfx, colour: color }) : { style: vfx, colour: color };
             this.applyAbilityEffect(r, { foot: f, x: f.cx, y: f.cy }, rs.colour, rs.style, undefined, fromAbility, tag, passive, look);
@@ -4277,9 +3405,9 @@ export class GameScene extends Phaser.Scene implements Arena {
 
   private peelSlam(): void {
     if (this.core.run.super < 1 || !this.core.waveActive || this.core.over || this.core.paused || this.core.inUpgrade) return;
-    if (this.ability) {
+    if (this.core.ability) {
       // the peel's ability replaces the slam: only active ones are pressed
-      if (this.ability.kind !== 'active') return;
+      if (this.core.ability.kind !== 'active') return;
       this.core.run.super = 0;
       this.core.momentum.hit(true);
       this.slamFired(false);
@@ -4305,7 +3433,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       for (const f of this.core.aliveFeet()) {
         if (f.phased) continue;
         this.fx.impact(f.cx, f.cy, true);
-        this.dealDamage(f, 60 + st.damage * 4, { source: 'slam', knock: 1100 });
+        this.core.combat.dealDamage(f, 60 + st.damage * 4, { source: 'slam', knock: 1100 });
         if (st.freezeSlam && f.alive) {
           f.stun(3, true);
           this.fx.frost(f.cx, f.cy);
@@ -4370,7 +3498,7 @@ export class GameScene extends Phaser.Scene implements Arena {
           const cd = this.cutterCd.get(f) ?? 0;
           if (cd > this.core.clock.now) continue;
           this.cutterCd.set(f, this.core.clock.now + 0.35);
-          this.dealDamage(f, st.cutterDmg + st.damage * 0.4, { source: 'cutter', knock: 60, x: cx, y: cy });
+          this.core.combat.dealDamage(f, st.cutterDmg + st.damage * 0.4, { source: 'cutter', knock: 60, x: cx, y: cy });
           audio.sfx('sfx_slap_2', { volume: 0.35, rate: 1.6, throttle: 80 });
           this.fx.impact(cx, cy, false);
         }
@@ -4397,7 +3525,7 @@ export class GameScene extends Phaser.Scene implements Arena {
             onComplete: () => {
               o.destroy();
               if (f.alive) {
-                this.dealDamage(f, st.oliveDmg + st.damage * 0.5, { source: 'olive', knock: 140 });
+                this.core.combat.dealDamage(f, st.oliveDmg + st.damage * 0.5, { source: 'olive', knock: 140 });
                 this.fx.impact(f.cx, f.cy, false);
               }
             },
@@ -4418,10 +3546,10 @@ export class GameScene extends Phaser.Scene implements Arena {
       f.slowAbove = t && !t.dead ? (ruleOf(t, Rule.SlowAbove) ?? 0) : 0;
       if (tickGarlic && t && !t.dead && f.y > t.surfaceY - 300 && Math.abs(f.x - t.x) < t.radius * 1.1) {
         const dps = st.garlicDps + this.auraDps(t, f.state === 'hover');
-        if (dps > 0 && !f.phased) this.dealDamage(f, dps * 0.25, { source: 'garlic', quiet: true });
+        if (dps > 0 && !f.phased) this.core.combat.dealDamage(f, dps * 0.25, { source: 'garlic', quiet: true });
       }
       // a held guard shield is burn-proof: it snuffs a burn out (one that caught while it was down included)
-      if (f.burnT > 0 && f.alive && this.guardBlocks(f)) {
+      if (f.burnT > 0 && f.alive && this.core.combat.guardBlocks(f)) {
         f.burnT = 0;
         f.burnAcc = 0;
         if (f.guardFx?.deflected()) this.fx.puff(f.cx, f.cy, 6);
@@ -4432,7 +3560,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         if (f.burnAcc >= 4) {
           const d = f.burnAcc;
           f.burnAcc = 0;
-          this.dealDamage(f, d, { source: 'burn' });
+          this.core.combat.dealDamage(f, d, { source: 'burn' });
         }
       }
       if (f.alive && f.has('stink') && t && !t.dead && (f.state === 'hover' || f.state === 'descend')) {
@@ -4445,7 +3573,7 @@ export class GameScene extends Phaser.Scene implements Arena {
           const removed = t.takeSlices(1, t.x);
           this.core.waveSlicesLost += removed.length;
           this.core.run.slicesLost += removed.length;
-          if (t.dead) this.pizzaDestroyed(t);
+          if (t.dead) this.core.combat.pizzaDestroyed(t);
         }
       }
     }
@@ -4627,15 +3755,15 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.core.frameNo++;
     for (const f of this.core.feet) f.beginStep();
     let scale = 1;
-    if (this.hitStop > 0) {
-      this.hitStop -= real;
+    if (this.core.hitStop > 0) {
+      this.core.hitStop -= real;
       scale = 0.06;
     }
-    if (this.slowMo > 0) {
-      this.slowMo -= real;
+    if (this.core.slowMo > 0) {
+      this.core.slowMo -= real;
       scale = Math.min(scale, 0.3);
       this.tweens.timeScale = 0.4 * this.tweenBase;
-      if (this.slowMo <= 0) this.tweens.timeScale = this.tweenBase;
+      if (this.core.slowMo <= 0) this.tweens.timeScale = this.tweenBase;
     }
     // Speed Force (The Flashfoot) slows the world, not the peel
     if (!this.core.paused && !this.core.inUpgrade) scale = Math.min(scale, this.core.heroes.worldScale());
@@ -4756,7 +3884,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (this.displayCoins > r.coins) this.displayCoins = r.coins;
     ui.hud.setCoins(this.core.inUpgrade ? r.coins : Math.round(this.displayCoins));
     ui.hud.setCombo(r.combo, r.comboMult(), r.comboTimer / (COMBO_BASE_WINDOW + r.stats.comboBonus));
-    const ab = this.ability;
+    const ab = this.core.ability;
     if (!ab || usesMeter(ab)) ui.hud.setSuper(r.super);
     else ui.hud.setSuper(this.core.peelBus.clockFill() ?? 0);
     ui.hud.setMomentum(this.core.momentum.value);
@@ -4770,7 +3898,7 @@ export class GameScene extends Phaser.Scene implements Arena {
 
   /** The first time momentum runs low in a save (with automatic damage worth mentioning): a one-off tip. */
   private momentumTip(): void {
-    if (this.core.momentum.value >= MOMENTUM.tipBelow || this.autoDealt < 100 || this.autoDealt < this.allDealt * 0.1) return;
+    if (this.core.momentum.value >= MOMENTUM.tipBelow || this.core.autoDealt < 100 || this.core.autoDealt < this.core.allDealt * 0.1) return;
     if (save.seenIntros.includes(MOMENTUM_TIP)) return;
     save.seenIntros.push(MOMENTUM_TIP);
     persist();
@@ -4963,7 +4091,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       time: fmtTime(r.elapsed - from.elapsed),
       feet: r.feetSmacked - from.feet,
       slices: r.slicesLost - from.slices,
-      crusts: r.crustsEarned(this.figOnTable()),
+      crusts: r.crustsEarned(this.core.figOnTable()),
       nextLabel: actLabel(next),
       keepGoing: () => {
         if (!this.actEl || this.core.paused) return;
@@ -5007,7 +4135,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       feet: r.feetSmacked,
       bosses: r.bossesBeaten.length,
       heat: r.heatDef.name,
-      crusts: r.crustsEarned(this.figOnTable()),
+      crusts: r.crustsEarned(this.core.figOnTable()),
       legend: this.endingShown,
       bank: () => {
         this.actEl = null;
@@ -5090,7 +4218,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.director.clear();
     const r = this.core.run;
     if (!quit) {
-      this.slowMo = 1.2;
+      this.core.slowMo = 1.2;
       audio.stop('music', 600);
       audio.sfx('sfx_gameover');
       this.time.delayedCall(900, () => audio.sting('music_gameover', 0.9));
@@ -5102,12 +4230,12 @@ export class GameScene extends Phaser.Scene implements Arena {
       this.core.tracker.emit('runEnd', { victory });
       this.core.heroes.shutdown();
       // bosses and events were banked as they happened; the score and waves pay out now
-      const crusts = r.crustsEarned(this.figOnTable());
+      const crusts = r.crustsEarned(this.core.figOnTable());
       // records are per heat, by wave (to 100); the retired wave-31 starts (dev only now) don't write any
       const best = save.best[r.heat] ?? { score: 0, wave: 0 };
       const newBest = !r.act2Start && r.score > best.score;
       if (!r.act2Start) save.best[r.heat] = { score: Math.max(best.score, r.score), wave: Math.max(best.wave, r.wave) };
-      save.crusts += r.endCrusts(this.figOnTable());
+      save.crusts += r.endCrusts(this.core.figOnTable());
       save.runs++;
       this.core.perkKit.runEnd(victory);
       if (r.score > save.bestScore) save.bestScore = r.score;

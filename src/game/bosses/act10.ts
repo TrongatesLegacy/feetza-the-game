@@ -42,7 +42,6 @@ class Bin {
 interface Bits {
   /** The run's core (src/core/game.ts): the run, the field and the wave's state and rules. */
   core: Game<Foot, Pizza>;
-  ability: Ability | null;
   pointer: { x: number; y: number };
   peelPos: { x: number; y: number };
   smack(x: number, y: number): void;
@@ -59,7 +58,7 @@ const hexStr = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
 /** The ability the player is using (the Classic's Peel Slam when the peel has none). */
 function playerAbility(a: Arena): Ability {
-  return bits(a).ability ?? ABILITIES.classic;
+  return bits(a).core.ability ?? ABILITIES.classic;
 }
 
 /** Game y below the boss bar and its move line: anything the player must hit starts below this. */

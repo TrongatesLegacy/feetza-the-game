@@ -7,11 +7,15 @@
 // `F` and `P` are the feet and pizzas the view hands in (src/game/Foot.ts and Pizza.ts: the state with its picture);
 // the core only ever uses them as `FootState` and `PizzaState`. Feet are made by the host (the picture is the view's).
 //
-// What's here so far (stage 5's slices): waves, lanes and spawns (src/core/waves.ts, lanes.ts).
+// What's here so far (stage 5's slices): waves, lanes and spawns (src/core/waves.ts, lanes.ts); smacks, damage,
+// kills and stomps (src/core/combat.ts).
 
 import type { BackdropId, LocationId } from '../art/backdrops';
 import { setPerkWave, perkWave } from '../data/perkWave';
 import type { FootType } from '../data/feet';
+import type { Ability } from '../game/abilities';
+import { Rule } from '../effects/rule';
+import { hasRule } from '../game/perkRules';
 import type { Stats } from '../data/upgrades';
 import { DmgTally } from '../game/dmgTally';
 import type { HeroTracker } from '../game/heroGoals';
@@ -22,6 +26,7 @@ import type { Deal } from '../game/shopDeals';
 import type { EventId } from './waveEvents';
 import { GameClock } from './clock';
 import type { Clickable } from './clickables';
+import { Combat, type DamageOpts } from './combat';
 import type { FootHooksOf, FootState } from './foot';
 import type { HeroDirector } from './heroMoves';
 import { Lanes } from './lanes';
@@ -31,9 +36,26 @@ import type { PizzaState } from './pizza';
 import type { ToppingKit } from './toppingKit';
 import { Waves } from './waves';
 
+/** The effects layer's pictures (src/game/Fx.ts), as the rules name them. */
+export interface FxLook {
+  quip(x: number, y: number, msg: string, color?: string, size?: number, angle?: number): void;
+  ring(x: number, y: number, color?: number, size?: number, squash?: number): void;
+  puff(x: number, y: number, n?: number): void;
+  impact(x: number, y: number, crit: boolean): void;
+  number(x: number, y: number, value: number, kind?: 'normal' | 'crit' | 'burn' | 'zap' | 'heal' | 'coin'): void;
+  party(x: number, y: number, n?: number): void;
+  explosion(x: number, y: number, radius: number): void;
+  splat(x: number, y: number, big?: boolean): void;
+  glint(x: number, y: number, n?: number): void;
+  healBurst(x: number, y: number): void;
+  lightning(x0: number, y0: number, x1: number, y1: number): void;
+  slice(key: string, x: number, y: number, scale: number): void;
+}
+
 /** What the view is told as the rules run: pictures, words, sounds and the HUD. Nothing here changes the state. Each
  *  is called where the scene used to draw it, so the view's cosmetic draws come in the order they always did. */
 export interface GameLook<F extends FootState, P extends PizzaState> {
+  fx: FxLook;
   /** A quip over the table (Fx.quip). */
   quip(x: number, y: number, msg: string, color?: string, size?: number, angle?: number): void;
   sfx(key: string, opts?: { volume?: number; rate?: number; throttle?: number; jitter?: number }): void;
@@ -89,21 +111,84 @@ export interface GameLook<F extends FootState, P extends PizzaState> {
   tutorialDone(): void;
   /** A pizza went stale. */
   stale(p: P): void;
+  /** A foot's picture flashes (a hit), loses its tint (a chill takes over), blushes where it was hit. */
+  footFlash(f: F, color: number, ms: number): void;
+  clearTint(f: F): void;
+  blush(f: F, x: number, y: number): void;
+  /** A raised guard shield took a smack (a silver tray rings by itself; any other shield flashes the foot). */
+  guardBlocked(f: F): void;
+  /** The smack's sounds. */
+  slap(intensity?: number): void;
+  critSmack(): void;
+  /** A pizza's or a foot's portrait (for a toast). */
+  portrait(kind: 'pizza' | 'foot', id: string): string;
+  /** The scenery reacts to a stomp (strength 0…1). */
+  tableImpact(x: number, y: number, k: number): void;
+  /** A kill's tips fly to the counter. */
+  killTips(f: F, coins: number, boss: boolean): void;
+  /** A kill's words: JACKPOT for a golden foot, or now and then an OUCH (drawn from the view's own generator). */
+  killCallout(f: F, boss: boolean, mini: boolean): void;
+  /** Tips were taken from the counter (a Thief): it shows no more than there are. */
+  tipsTaken(): void;
+  /** A Sweaty Sock left a pizza soggy; a scorch took hold. */
+  soggy(p: P): void;
+  scorched(p: P): void;
 }
 
 /** The bosses' director (src/game/bosses.ts), as the core reaches it until stage 6 brings the fights in. */
-export interface GameDirector<F> {
+export interface GameDirector<F, P> {
   attach(f: F): void;
   afterDamage(f: F, intro?: boolean): void;
   phaseCount(f: F): number;
   moveOf(f: F): { name: string; info: string } | null | undefined;
+  /** A boss's own answer to a smack (true: it took it its way). */
+  onSmacked(f: F, x: number, y: number, dmg: number): boolean;
+  brainOf(f: F): unknown;
+  /** This boss's stomps go straight through a pizza's defences. */
+  pierces(f: F): boolean;
+  onStomp(f: F, p: P): void;
+}
+
+/** The content's own hooks into a hit, a kill and a stomp (src/game/contentFx.ts: the acts' looks and rules). */
+export interface ContentHooks<F> {
+  /** A parried smack: true if the content played its own sound. */
+  parry(f: F): boolean;
+  hit(f: F, x: number, y: number, dealt: number, crit: boolean, source: DamageOpts['source']): void;
+  /** True: the content spares the foot from a killing blow. */
+  spare(f: F, source: DamageOpts['source']): boolean;
+  kill(f: F): void;
+  steal(f: F, n: number): boolean;
+  scorch(f: F): boolean;
 }
 
 /** The parts of the game the core reaches that aren't in it yet: the bosses (stage 6), the projectiles, the wave
  *  events' flyers, the hero sightings, the content's hooks, and the scene's own flow that later slices of stage 5 move
  *  (the stats, the shop, the run's end). Each is named for what it does. */
 export interface GameHost<F extends FootState, P extends PizzaState> {
-  director: GameDirector<F>;
+  director: GameDirector<F, P>;
+  content: ContentHooks<F>;
+  /** The acts' hero feet (src/game/heroFeet.ts): a hit's multiplier, a stomp's own moment. */
+  heroFootDmg(f: F, smack: boolean): number;
+  heroFootStomp(f: F, p: P): void;
+  /** A blinded foot's stomp misses (src/game/projectiles.ts). */
+  blindMiss(f: F): boolean;
+  /** The peel stunned or slowed (a pinching or sticky foot). */
+  stunPeel(sec: number, label: string): void;
+  slowPeel(sec: number): void;
+  /** The Ghost takes a pizza, or lets go (null). */
+  possess(p: P | null): void;
+  /** A wave event's rare drop rolled (at x, y). */
+  rollDrop(ev: EventId, x: number, y: number): void;
+  /** A free consumable (a mini-boss's loot). */
+  freeConsumable(): void;
+  placeNewPizza(id: string, label: string): void;
+  gameOver(): void;
+  /** Dev: the smack log and the hitbox overlay (src/game/smackLog.ts). */
+  logSmack(x: number, y: number, blocked: string | undefined, result: string | undefined): void;
+  /** New peels unlocked (their toasts). */
+  peelAchievements(): void;
+  /** A shiny foot defeated: its shiny peel (on Hot or hotter). */
+  shinyPeel(footId: string): void;
   /** The page's real seconds: the hero goals time the player, like the run timer (never gameplay's clock). */
   realNow(): number;
   /** A foot with its picture, in the scene's layers. */
@@ -112,7 +197,6 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   shown(f: F): boolean;
   /** Per-step trait upkeep (magnets, medics, marks) and the content's and heroes' own per-foot hooks. */
   footTick(f: F, dt: number): void;
-  onStomp(f: F): void;
   /** The run's stats worked out again (the build, the peel bus's procs, the cutters and auras). */
   recompute(): void;
   /** The content's hooks for a wave's place (src/game/contentFx.ts). */
@@ -139,7 +223,6 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   warmFeet(n: number, plan?: WavePlan): void;
   /** Scene-side clean-up as a wave clears (the projectiles in the air). */
   clearThrows(): void;
-  addScore(base: number, combo: boolean): void;
   checkMilestones(): void;
   victory(): void;
   actComplete(n: number): void;
@@ -164,6 +247,7 @@ export class Game<F extends FootState, P extends PizzaState> {
   readonly clock = new GameClock();
   readonly lanes: Lanes<F, P>;
   readonly waves: Waves<F, P>;
+  readonly combat: Combat<F, P>;
 
   run!: Run;
   pizzas: P[] = [];
@@ -246,6 +330,22 @@ export class Game<F extends FootState, P extends PizzaState> {
   /** Step counter: lanes and boss-blocked lanes are worked out once per step. */
   frameNo = 0;
 
+  // ——— the peel and the world's pace ———
+  /** The peel's ability, when it replaces the Peel Slam this run (null: the Peel Slam). */
+  ability: Ability | null = null;
+  /** A crit's hit-stop and a slow-mo: seconds left (the world's step slows while they run). */
+  hitStop = 0;
+  slowMo = 0;
+
+  // ——— combat's counters ———
+  smackCount = 0;
+  lastKillAt = -9;
+  /** Automatic and all damage dealt this run (whether the momentum tip is worth showing). */
+  autoDealt = 0;
+  allDealt = 0;
+  /** The first boss of the run has brought its bonus pizza. */
+  bossBonusGiven = false;
+
   // ——— the run's flow ———
   over = false;
   paused = false;
@@ -256,6 +356,7 @@ export class Game<F extends FootState, P extends PizzaState> {
     this.look = look;
     this.lanes = new Lanes(this);
     this.waves = new Waves(this);
+    this.combat = new Combat(this);
   }
 
   /** A fresh run (the scene is reused between runs). The clock is cleared by the scene as it binds it. */
@@ -296,6 +397,13 @@ export class Game<F extends FootState, P extends PizzaState> {
     this.waveSlicesLost = 0;
     this.stageSeen = -1;
     this.stageLost = false;
+    this.hitStop = 0;
+    this.slowMo = 0;
+    this.smackCount = 0;
+    this.lastKillAt = -9;
+    this.autoDealt = 0;
+    this.allDealt = 0;
+    this.bossBonusGiven = false;
     this.lanes.reset();
   }
 
@@ -346,6 +454,11 @@ export class Game<F extends FootState, P extends PizzaState> {
   healPizza(p: P, n: number): void {
     const healed = p.heal(n);
     if (healed) this.look.healed(p, healed);
+  }
+
+  /** Fig & Prosciutto Rose is on the table (it earns Golden Crusts). */
+  figOnTable(): boolean {
+    return this.alivePizzas().some((p) => hasRule(p, Rule.CrustEarner));
   }
 
   hurry(mult: number, sec: number): void {

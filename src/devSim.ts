@@ -16,7 +16,8 @@ import { UpgradeKind, isAutoTopping, kindOf } from './data/upgrades';
 import { UPGRADE_BY_ID } from './content/toppingData';
 import { artBooted } from './game/assets';
 import { seedCosmetic } from './systems/cosmeticRandom';
-import { AUTO_SOURCES, GameScene } from './scenes/GameScene';
+import { GameScene } from './scenes/GameScene';
+import { AUTO_SOURCES } from './core/combat';
 import { PEELS, PEEL_BY_ID } from './game/peels';
 import { migrate, persist, phaseCardsMuted, save } from './systems/save';
 
@@ -448,8 +449,11 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
   const split = { smack: 0, auto: 0, slam: 0, other: 0 };
   // this wave's: smack hits, smack and automatic damage, and momentum sampled each step in play
   const wv = { hits: 0, smack: 0, auto: 0, mo: 0, moN: 0 };
-  const deal = g.dealDamage;
-  g.dealDamage = function (this: AnyScene, f: any, amount: number, o: any) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  // (the rules are the core's: src/core/combat.ts; its methods are wrapped on its own object, so its calls to itself
+  // go through the wrappers too, as the scene's did)
+  const combat = g.core.combat;
+  const deal = combat.dealDamage;
+  combat.dealDamage = function (this: unknown, f: any, amount: number, o: any) { // eslint-disable-line @typescript-eslint/no-explicit-any
     const before = f?.hp ?? 0;
     const r = deal.call(this, f, amount, o);
     const done = Math.max(0, before - Math.max(0, f?.hp ?? 0));
@@ -469,8 +473,8 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
   // callout (a boss's bite, a munch…), split by whether a boss or mini-boss was on the field at the time
   const lostBy: Record<string, number> = {};
   let label = '';
-  const hitPizza = g.hitPizza;
-  g.hitPizza = function (this: AnyScene, p: any, n: number, l: string, c?: string, o?: { shield?: boolean }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const hitPizza = combat.hitPizza;
+  combat.hitPizza = function (this: unknown, p: any, n: number, l: string, c?: string, o?: { shield?: boolean }) { // eslint-disable-line @typescript-eslint/no-explicit-any
     label = l;
     try {
       return hitPizza.call(this, p, n, l, c, o);
@@ -478,12 +482,12 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
       label = '';
     }
   };
-  const applyStomp = g.applyStomp;
+  const applyStomp = combat.applyStomp;
   // (a stomp shared out with the neighbours calls in again: count only the outer call)
   let depth = 0;
-  g.applyStomp = function (this: AnyScene, p: any, f: any, dmg: number, big: boolean) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  combat.applyStomp = function (this: unknown, p: any, f: any, dmg: number, big: boolean) { // eslint-disable-line @typescript-eslint/no-explicit-any
     if (depth) return applyStomp.call(this, p, f, dmg, big);
-    const before = (this.core.pizzas ?? []).reduce((n: number, q: any) => n + (q.dead ? 0 : (q.slices ?? 0)), 0); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const before = (g!.core.pizzas ?? []).reduce((n: number, q: any) => n + (q.dead ? 0 : (q.slices ?? 0)), 0); // eslint-disable-line @typescript-eslint/no-explicit-any
     depth++;
     let r;
     try {
@@ -491,9 +495,9 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
     } finally {
       depth--;
     }
-    const lost = before - (this.core.pizzas ?? []).reduce((n: number, q: any) => n + (q.dead ? 0 : (q.slices ?? 0)), 0); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const lost = before - (g!.core.pizzas ?? []).reduce((n: number, q: any) => n + (q.dead ? 0 : (q.slices ?? 0)), 0); // eslint-disable-line @typescript-eslint/no-explicit-any
     if (lost > 0) {
-      const boss = (this.core.feet ?? []).some((o: any) => o.alive && o.isBossLike); // eslint-disable-line @typescript-eslint/no-explicit-any
+      const boss = (g!.core.feet ?? []).some((o: any) => o.alive && o.isBossLike); // eslint-disable-line @typescript-eslint/no-explicit-any
       const k = `${boss ? 'boss' : 'wave'}|${f ? `${f.zombified ? 'zombie ' : ''}${f.type.id}` : label || 'other'}`;
       lostBy[k] = (lostBy[k] ?? 0) + lost;
     }

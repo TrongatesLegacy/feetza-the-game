@@ -18,7 +18,7 @@
 import type { HeatId } from '../data/difficulty';
 import { STAGES, WAVES_PER_STAGE, actWaves, waveInJourney } from '../data/stages';
 import { persist, save } from '../systems/save';
-import type { Foot } from './Foot';
+import type { FootState } from '../core/foot';
 import { Rarity } from '../data/rarity';
 import { NIGHT_STAGES } from '../data/nightStages';
 
@@ -277,10 +277,10 @@ export interface HeroEvents {
   /** A smack: hits = feet it hit (0 is a miss; smacks on a wave event aren't sent). */
   smack: { hits: number; x: number; y: number };
   /** A smack hit a foot. lastMoment: it was due to stomp within 0.3 s. */
-  hit: { foot: Foot; lastMoment: boolean; x: number };
-  kill: { foot: Foot; source: string };
+  hit: { foot: FootState; lastMoment: boolean; x: number };
+  kill: { foot: FootState; source: string };
   /** A foot came down on a pizza. blocked: what stopped it (null: it landed). */
-  stomp: { foot: Foot; blocked: 'shield' | 'other' | null };
+  stomp: { foot: FootState; blocked: 'shield' | 'other' | null };
   slices: { n: number };
   /** Slices grew back on a pizza (any heal, or the slices a revive brings back). */
   healed: { n: number };
@@ -290,15 +290,15 @@ export interface HeroEvents {
   ability: Record<string, never>;
   pizzaLost: Record<string, never>;
   peelStunned: Record<string, never>;
-  bossDown: { foot: Foot; mini: boolean; secs: number; smacks: number; slicesLost: number; peelStunned: boolean; abilityUsed: boolean };
+  bossDown: { foot: FootState; mini: boolean; secs: number; smacks: number; slicesLost: number; peelStunned: boolean; abilityUsed: boolean };
   eventDone: { id: string };
   eventMissed: { id: string };
   chainHit: Record<string, never>;
-  knockedTop: { foot: Foot };
+  knockedTop: { foot: FootState };
   /** A shop reroll dealt these rarities. */
   reroll: { rarities: Rarity[] };
   /** Four times a second while a wave is on. */
-  tick: { feet: Foot[]; now: number };
+  tick: { feet: FootState[]; now: number };
   runEnd: { victory: boolean };
 }
 
@@ -368,11 +368,11 @@ const once = (c: TrackCtx, hit: boolean): true | void => {
 const revivedPizza = new WeakMap<object, () => boolean>();
 /** The stage a wave belongs to. */
 const stageAt = (wave: number) => STAGES[Math.floor((waveInJourney(wave) - 1) / WAVES_PER_STAGE)];
-const FROZEN = (f: Foot) => f.alive && f.frozen && f.stunT > 0;
-const BURNING = (f: Foot) => f.alive && f.burnT > 0;
+const FROZEN = (f: FootState) => f.alive && f.frozen && f.stunT > 0;
+const BURNING = (f: FootState) => f.alive && f.burnT > 0;
 
 /** Distinct statuses on a foot (burn, slow, stun, freeze, mark, and the hero ones in brain). */
-export function statusesOf(f: Foot, now: number): string[] {
+export function statusesOf(f: FootState, now: number): string[] {
   const out: string[] = [];
   if (f.burnT > 0) out.push('burn');
   if (f.slowT > 0) out.push('slow');
