@@ -789,7 +789,7 @@ const FROST_FIRST = 10;
 const frostSlices = (rank: number) => [1, 2, 2, 3, 3][rank];
 /** Game y the head's crown must stay below (the boss bar and its move line are above it). */
 const HEAD_TOP_Y = 470;
-const pizzaImg = (p: Pizza) => (p as unknown as { img: Phaser.GameObjects.Image }).img;
+const pizzaImg = (p: Pizza) => p.v.img;
 /** Where the head stands when it's up (its middle, between the eyes and the nose), and where it waits under the sea. */
 const HEAD_UP = 480;
 const HEAD_DOWN = EDGE_Y + 420;

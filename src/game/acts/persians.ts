@@ -167,6 +167,8 @@ function loose(a: Arena, f: Foot): void {
   const h = heat(a);
   const from = { x: f.x + f.meta.legWidth * f.type.scale * 0.7, y: f.cy - footH(f) * 0.2 };
   const to = { ...a.peelPoint() };
+  // (where it is: state the smack reads; the picture follows it)
+  const at = { x: from.x, y: from.y };
   const img = a.sc.add.image(from.x, from.y, tex(a, 'pa_arrow')).setDisplaySize(120, 37);
   a.fxLayer.add(img);
   a.sfx('sfx_arrowloose', { volume: 0.7, throttle: 80 });
@@ -181,6 +183,8 @@ function loose(a: Arena, f: Foot): void {
     onUpdate: () => {
       const p = pos(st.k);
       const q = pos(Math.min(1, st.k + 0.02));
+      at.x = p.x;
+      at.y = p.y;
       img.setPosition(p.x, p.y).setRotation(Math.atan2(q.y - p.y, q.x - p.x));
     },
     onComplete: () => {
@@ -198,10 +202,10 @@ function loose(a: Arena, f: Foot): void {
   });
   a.addClickable({
     get x() {
-      return img.x;
+      return at.x;
     },
     get y() {
-      return img.y;
+      return at.y;
     },
     r: 72,
     priority: 2,

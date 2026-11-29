@@ -261,9 +261,9 @@ registerLive('ghostfuture', {
     });
     overheat(k, s.steam, dt, [CX - 90, 20, 180, 200], 0xdff8ff);
     // fade the live images with the art: the ghost's own alpha, and its fight shimmering it out of reach
-    const art = (f as unknown as { img: Phaser.GameObjects.Image }).img.alpha;
+    const art = (f as unknown as { v: { img: Phaser.GameObjects.Image } }).v.img.alpha;
     s.scan.setAlpha(scanA);
-    for (const img of (f as unknown as { liveImgs: Phaser.GameObjects.Image[] }).liveImgs) {
+    for (const img of (f as unknown as { v: { liveImgs: Phaser.GameObjects.Image[] } }).v.liveImgs) {
       if (img.blendMode === Phaser.BlendModes.ADD) img.setAlpha(img.alpha * art);
       else img.setAlpha(art);
     }

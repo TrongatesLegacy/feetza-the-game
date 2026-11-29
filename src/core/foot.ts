@@ -1,0 +1,923 @@
+// A foot's state and rules (docs/core-split-plan.md, stage 3): where it is, its state machine, health, statuses, lane,
+// guard and brain data, and how it moves each step. No Phaser and no DOM: the picture is src/game/view/FootView.ts,
+// told what happens through FootLook, and src/game/Foot.ts holds the two together for the scene and the kits.
+
+import { BASE_DESCEND, GUARD_FETCH, HOVER_Y } from '../config';
+import type { FootType } from '../data/feet';
+import type { GameClock } from './clock';
+import type { PizzaState } from './pizza';
+
+/** Where a foot is in its stomp: coming in, hovering, diving, stomping, lifting off, dying or gone. */
+export type FootMode = 'enter' | 'hover' | 'descend' | 'stomp' | 'lift' | 'dying' | 'gone';
+
+/** What the game hears from a foot (the scene's rules: src/scenes/GameScene.ts). `F` is the foot the hooks are given
+ *  (src/game/Foot.ts: the state with its picture), `P` the pizza. */
+export interface FootHooksOf<F, P> {
+  onStomp(foot: F): void;
+  pickTarget(foot: F): P | null;
+  onEscape(foot: F): void;
+  /** Ability callouts so the scene can show text/sound. */
+  onTrait?(foot: F, trait: 'switch' | 'clumsy' | 'hop' | 'surface' | 'reveal' | 'guardDown' | 'guardBreak' | 'guardRearm'): void;
+  /** Called every frame while alive (medic heals, magnet pull, roll targeting). */
+  onTick?(foot: F, dt: number): void;
+  /** Lane offset (px from pizza centre) if this foot may start its dive now, or null if the pizza's lanes are full. */
+  canDescend?(foot: F): number | null;
+  /** Move this foot to a free lane over a different pizza (switch, hop, teleport). Returns the new pizza, or null if none is free. */
+  relane?(foot: F): P | null;
+}
+
+/** The foot's size for its hit shape and heights (world px at scale 1): the drawn foot's metrics (src/game/assets.ts
+ *  FootMeta has them). */
+export interface FootShape {
+  readonly footHeight: number;
+  readonly halfWidth: number;
+  readonly legWidth: number;
+}
+
+/** A guard foot's shield piece as it leaves the foot whole (its texture and where it is on screen): handed to the
+ *  foot's own throw (FootState.guardCatch). */
+export interface GuardSnap {
+  key: string;
+  back: string;
+  x: number;
+  y: number;
+  scale: number;
+  rot: number;
+}
+
+/** The shield's picture and badge (src/game/guardShield.ts), as the rules see it: told what happens to the shield. */
+export interface GuardLook {
+  update(dt: number): void;
+  blocked(left: number, quiet?: boolean, steps?: number): void;
+  chipped(): void;
+  /** Automatic damage glanced off the raised shield: true if it showed (a ting and a shiver, throttled). */
+  deflected(): boolean;
+  broke(): void;
+  /** The shield leaves the foot whole (guardAway): where it is and how it looks, or null. */
+  away(): GuardSnap | null;
+  /** A new shield is handed over from (x, y) on screen (guardRestore), or just raised. */
+  receive(from?: { x: number; y: number; k?: number }): void;
+  /** A raging foot rears back with its shield (gods.ts), then throws it: where it leaves from, or null. */
+  windup(): void;
+  throwOff(): { key: string; x: number; y: number; scale: number } | null;
+  /** Done with shields: the badge says RAGE. */
+  rage(): void;
+  /** Hide its leg badge while another one stands in (a friendly zombie's: src/game/zombiePeel.ts). */
+  setBadgeVisible(v: boolean): void;
+  destroy(): void;
+}
+
+/** What the picture is told as the rules run (src/game/view/FootView.ts). Nothing here changes the state. */
+export interface FootLook {
+  /** A step begins: the picture's own timers (a hit's flash, its wobble). */
+  stepped(dt: number): void;
+  /** Draw it where the state is (the end of every step it's alive for). */
+  draw(dt: number): void;
+  /** A Mime's visibility (seen: it's committed to a stomp, revealed or lifting off). */
+  invisible(seen: boolean): void;
+  /** Gym Bro bulked up a step. */
+  bulked(): void;
+  /** A phasing foot's fade (on its cycle). */
+  phasing(phased: boolean): void;
+  /** Sandy, buried or out. */
+  buried(on: boolean): void;
+  /** A stun wearing off by `dt`. */
+  stunTicked(dt: number): void;
+  stunned(frozen: boolean): void;
+  stunEnded(): void;
+  /** A knock back while it dives. */
+  knocked(): void;
+  /** A blink to another lane: the picture's alpha now (1 → 0 → 1). */
+  blinked(alpha: number): void;
+  /** It's down: the yank off the table begins (its timing is the state's: FootState.anim). */
+  died(boss: boolean): void;
+  /** It runs away (golden feet). */
+  escaped(): void;
+  /** The yank's progress (anim.squash, anim.rise) or the escape's (anim.rise). */
+  leaving(): void;
+  revived(): void;
+  /** Held as a friendly zombie: fully there. */
+  heldAsZombie(): void;
+  /** It's going for good: its live art lets go (before the shield's badge goes). */
+  releasing(): void;
+  destroyed(): void;
+}
+
+/** Where feet wait while every foot is pulled back to the top (a boss set-piece). */
+const PINNED_Y = 150;
+/** Where a foot with no free lane waits, off the top of the screen. */
+const HELD_Y = -260;
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+export class FootState {
+  readonly type: FootType;
+  /** The hit shape's size (the drawn foot's metrics). */
+  readonly shape: FootShape;
+  /** The game clock (looked up when it's needed: the scene binds a new one each run). */
+  protected readonly clock: () => GameClock;
+  /** The picture, told what happens (null: no picture, as in the Node sim). */
+  look: FootLook | null = null;
+  // (typed loosely: the scene's hooks take the foot with its picture, src/game/Foot.ts)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  protected hooks: FootHooksOf<any, any>;
+  protected readonly baseScale: number;
+  /** Size multiplier on top of the type's scale (King Honk's shuffle shrinks his shoes so three fit). */
+  sizeMul = 1;
+  get scale(): number {
+    return this.baseScale * this.sizeMul;
+  }
+  /** Overrides where this foot hovers (contact y) before diving; null = the usual HOVER_Y. */
+  hoverY: number | null = null;
+
+  hp: number;
+  maxHp: number;
+  armor: number;
+  speedMul: number;
+  elite: boolean;
+  state: FootMode = 'enter';
+  target: PizzaState | null = null;
+  x: number;
+  y: number;
+  vy = 0;
+  stateT = 0;
+  age = 0;
+  hoverTime = 1;
+  /** Seconds of burn left (an insulated foot never catches: the setter keeps it at 0). */
+  get burnT(): number {
+    return this.burnLeft;
+  }
+  set burnT(v: number) {
+    this.burnLeft = v > 0 && this.insulated ? 0 : v;
+  }
+  private burnLeft = 0;
+  burnDps = 0;
+  burnAcc = 0;
+  /** The current burn came from a peel ability (its kills don't charge the meter). */
+  burnFromAbility = false;
+  /** Seconds of slow left (an insulated foot never slows: the setter keeps it at 0). */
+  get slowT(): number {
+    return this.slowLeft;
+  }
+  set slowT(v: number) {
+    this.slowLeft = v > 0 && this.insulated ? 0 : v;
+  }
+  private slowLeft = 0;
+  slowPct = 0;
+  stunT = 0;
+  frozen = false;
+  phased = false;
+  feinted = false;
+  reviveUsed = false;
+  stink = 0;
+  trapped = false;
+  hitOnce = false;
+  lastHitBy = 0;
+  /** Seconds before a regrowing boss starts to heal again after a hit (GameScene sets it on damage). */
+  regenHold = 0;
+  golden = false; // converted by Golden Touch
+  slowAbove = 0;
+  /** Speed boost from a nearby Jingle Toes (0..1). */
+  cheer = 0;
+  /** Horizontal lane offset from the target pizza's centre while diving. */
+  slot = 0;
+  /** A fixed screen x to hover over instead of the target pizza (King Honk's shuffle keeps each shoe in its own lane). */
+  laneX: number | null = null;
+  /** Unused by lanes (kept for queued boss stand-ins): waits higher up. */
+  waiting = false;
+  /** First lane this foot holds (index into the table's lanes), -1 = none. Set by the scene. */
+  laneSide = -1;
+  /** How many lanes it holds (wide feet take two). */
+  laneRow = 1;
+  /** The table layout its lane was picked for (the scene re-places it when the table changes). */
+  laneKey = '';
+  /** No free lane: waits off the top of the screen until one opens. */
+  held = false;
+  /** Pulled back to the top and paused (a boss set-piece is playing). */
+  pinned = false;
+  /** Hover time multiplier (the heat's crowd setting). */
+  hoverMul = 1;
+  /** Seconds actually on screen (not held or pinned). */
+  fleeAge = 0;
+  /** A twin that shares this foot's health: damage to this foot goes to `link` instead. */
+  link: FootState | null = null;
+  glossy: boolean;
+  wool: number;
+  parryReady = true;
+  enraged = false;
+  private switched = false;
+  private stompedTwice = false;
+  private phaseT = Math.random() * 2;
+  private burstT = 0;
+  private zigBase = 0;
+  /** A guard foot with a rhythm (Spartan Sandals): its shield is down for this much longer (on its beat, or just
+   * after a stomp). */
+  guardOpen = 0;
+  /** The rhythm: counts up to the next drop while hovering or diving. */
+  guardT = 0;
+  guardNext = 1;
+  /** The shield is about to drop (it trembles and its rim glows): set guardWarn seconds before each drop. */
+  guardWarned = false;
+  /** Blocked smacks the shield can still take (guardMax at full strength: GameScene sets both from the heat). */
+  guardHp = 6;
+  guardMax = 6;
+  /** Its shield shattered: unguarded until it re-arms. */
+  guardBroken = false;
+  /** Damage soaked by the raised shield, towards knocking its next step off (GameScene: guardChip). */
+  guardChipAcc = 0;
+  /** Its step's worth when it last soaked some (for the badge's filling step). */
+  guardChipStep = 1;
+  /** Done with shields for good (a raging Spartan threw its shield away): no rhythm, no new one. */
+  guardDone = false;
+  /** Seconds since the shield broke, and how long until a new one is raised (whatever happens meanwhile). */
+  guardIdle = 0;
+  guardRearmAfter = 9;
+  /** The new shield is being fetched (seconds into it, the last GUARD_FETCH of the wait): still unguarded. */
+  guardFetchT = -1;
+  /** No re-arm timer: once it's gone, a new shield comes only when a fight hands one over (guardRestore: the Head
+   * Waiter's tray, brought by a delivery waiter). */
+  guardManual = false;
+  /** A new shield on its way to a manual guard (0…1 of the way, for the badge's ring), or -1. */
+  guardIncoming = -1;
+  /** The shield left the foot whole (thrown: guardAway), not smashed or knocked off (the badge says so). */
+  guardThrown = false;
+  /** Takes a silver tray knocked off whole (its texture and where it is on screen) for the foot's own throw (Waiter
+   * Walt's fling, the Head Waiter's toss). Without one it just flies off. */
+  guardCatch: ((snap: GuardSnap) => void) | null = null;
+  /** The shield's moving piece and leg badge (src/game/guardShield.ts): the picture's, told what the shield does. */
+  guardFx: GuardLook | null = null;
+  /** Gym Bro: armour gained while unhit. */
+  bulk = 0;
+  private bulkT = 0;
+  private hopped = false;
+  /** Sandy: buried (untouchable) while hovering. */
+  buried = false;
+  /** Seconds the foot stays visible after being revealed (Mime). */
+  revealT = 0;
+  /** Tips stolen by a Thief, returned when it is smacked down. */
+  stolen = 0;
+  /** Greek perk: traits switched off for a few seconds. */
+  disarmT = 0;
+  /** Boss phase (1-based). */
+  phase = 1;
+  /** Extra state for boss brains. */
+  brain: Record<string, number | boolean> = {};
+  /** Damage-taken multiplier (overheat windows, marks). */
+  vuln = 1;
+  /** Hard invulnerability (stone form, decoys handled by brains). */
+  shielded = false;
+  /** A boss brain is moving this foot by hand: skip its own movement AI. */
+  puppet = false;
+  /** A zombie foot (the Zombie Loafer's bite, or the zombie peels' own): defeating one counts towards its zombie peel. */
+  zombified = false;
+  /** A friendly zombie the zombie peels made (src/game/zombiePeel.ts): it holds still, takes no damage and can't be
+   * smacked or targeted until it bursts. */
+  zombieHold = false;
+  /** The share of its health it gets back up with (the revive trait: half; a Zombie Loafer's zombie by heat). */
+  reviveFrac = 0.5;
+  /** Speed multiplier from boss roars, avalanches and enrages. */
+  hurry = 1;
+  /** A rare shiny: unlocks its shiny peel when defeated. */
+  shiny = false;
+  /** Peel-ability mark: takes markMult damage until markUntil (scene time). */
+  markUntil = 0;
+  markMult = 1;
+  /** The state's own motions on the game clock that the picture follows: a blink's fade (1 → 0 → 1) and the yank off
+   *  the table as it dies or escapes (stage 1: squash 0 → 1, and back for a foot; stage 2: rise 0 → 1). Killing the picture's tweens
+   *  stops these too (the view aliases them to its root: core/clock.ts aliasTweens), as when they were its own. */
+  readonly anim = { blink: 1, squash: 0, rise: 0, stage: 0 };
+
+  constructor(type: FootType, x: number, opts: { hpMult: number; speedMult: number; elite: boolean; hooks: FootHooksOf<unknown, unknown>; displayScale: number; shape: FootShape; clock: () => GameClock }) {
+    this.type = type;
+    this.shape = opts.shape;
+    this.clock = opts.clock;
+    this.hooks = opts.hooks;
+    this.elite = opts.elite;
+    this.baseScale = type.scale * opts.displayScale * (opts.elite ? 1.08 : 1);
+    this.maxHp = Math.round(type.hp * opts.hpMult * (opts.elite ? 1.8 : 1));
+    this.hp = this.maxHp;
+    this.armor = type.armor + (opts.elite ? 1 : 0);
+    this.speedMul = opts.speedMult;
+    this.x = x;
+    this.y = -80;
+    this.glossy = type.traits.includes('glossy');
+    // (a pair with a shield beat doesn't march in lockstep)
+    if (type.guard) this.guardT = Math.random() * type.guard.up[0];
+    this.wool = type.traits.includes('woolly') ? 15 : 0;
+    this.hoverTime = this.freshHoverTime(type.traits.includes('flee') ? 0.4 : 0.7 + Math.random() * 0.7);
+  }
+
+  has(t: FootType['traits'][number]): boolean {
+    if (this.disarmT > 0) return false;
+    return this.type.traits.includes(t) || this.extraTraits.has(t);
+  }
+
+  /** Traits a fight has given it on top of its type's (a zombie foot gets back up once). */
+  readonly extraTraits = new Set<FootType['traits'][number]>();
+
+  /** Insulated boots (the delivery waiter's): no burns, freezes, slows or lightning. */
+  get insulated(): boolean {
+    return this.type?.traits.includes('insulated') ?? false;
+  }
+
+  get isBossLike(): boolean {
+    return !!this.type.boss || !!this.type.mini;
+  }
+
+  private freshHoverTime(base: number): number {
+    if (this.has('rush')) return 0.12 * this.hoverMul;
+    return (base / Math.max(0.7, this.type.speed)) * this.hoverMul;
+  }
+
+  /** Set the heat's hover multiplier and re-roll the first hover with it. */
+  setHoverMul(m: number): void {
+    this.hoverMul = m;
+    this.hoverTime = this.freshHoverTime(this.type.traits.includes('flee') ? 0.4 : 0.7 + Math.random() * 0.7);
+  }
+
+  get alive(): boolean {
+    return this.state !== 'dying' && this.state !== 'gone';
+  }
+
+  get hittable(): boolean {
+    return this.alive && !this.phased && !this.buried && this.y > -20 && !this.zombieHold;
+  }
+
+  get stompY(): number {
+    return this.target ? this.target.surfaceY + 4 : 880;
+  }
+
+  /** Distance from point to this foot's body (foot + lower leg), in world px. */
+  distanceTo(px: number, py: number): number {
+    const s = this.scale;
+    const hw = this.shape.halfWidth * s * 0.92;
+    const fh = this.shape.footHeight * s;
+    const top = this.y - fh;
+    const dxFoot = Math.max(0, Math.abs(px - this.x) - hw);
+    const dyFoot = Math.max(0, top - py, py - this.y);
+    const dFoot = Math.hypot(dxFoot, dyFoot);
+    const lw = this.shape.legWidth * s * 0.45;
+    const legTop = top - 320;
+    const dxLeg = Math.max(0, Math.abs(px - this.x) - lw);
+    const dyLeg = Math.max(0, legTop - py, py - top);
+    return Math.min(dFoot, Math.hypot(dxLeg, dyLeg));
+  }
+
+  /** Centre of the foot body (for effects). */
+  get cx(): number {
+    return this.x;
+  }
+
+  get cy(): number {
+    return this.y - this.shape.footHeight * this.scale * 0.45;
+  }
+
+  /** Where it hovers: its own or the usual height, but a boss (big, often hovering high) always low enough that the
+   *  whole foot shows below the top of the screen. */
+  hoverAt(): number {
+    const hy = this.hoverY ?? HOVER_Y;
+    return this.isBossLike ? Math.max(hy, this.showAllY()) : hy;
+  }
+
+  /** Low enough that the whole foot shows below the top of the screen, but never lower than the Immortal Brute
+   *  needs (520 px tall): the biggest bosses (up to ~750 px) would otherwise hover over the pizzas, so they stay
+   *  partly cut off. */
+  showAllY(): number {
+    return Math.min(this.shape.footHeight * this.scale, 520) + 24;
+  }
+
+  /** The guard shield: up until it's smashed (Spartan Sandals alone lower and raise theirs on a rhythm: FootType.guard).
+   * Once broken, a fixed timer from the break (whatever happens meanwhile) brings a new one at full strength; the
+   * foot reaches back for it in its last GUARD_FETCH seconds. */
+  private guardTick(dt: number): void {
+    if (this.guardDone) return;
+    if (this.guardBroken) {
+      this.guardIdle += dt;
+      // (a manual guard waits for its fight to hand it a new one)
+      if (this.guardManual) return;
+      if (this.guardFetchT < 0 && this.guardIdle >= this.guardRearmAfter - GUARD_FETCH) this.guardFetchT = 0;
+      else if (this.guardFetchT >= 0) this.guardFetchT += dt;
+      if (this.guardIdle >= this.guardRearmAfter) this.guardRearm();
+      return;
+    }
+    const g = this.type.guard;
+    if (!g) return;
+    if (!this.has('guard') || this.guardOpen > 0 || (this.state !== 'hover' && this.state !== 'descend')) return;
+    this.guardT += dt;
+    if (!this.guardWarned && this.guardT >= this.guardNext - this.guardWarnTime) this.guardWarned = true;
+    if (this.guardT >= this.guardNext) {
+      this.guardT = 0;
+      this.guardNext = g.up[0] + Math.random() * (g.up[1] - g.up[0]);
+      this.guardWarned = false;
+      this.guardOpen = g.down;
+      this.hooks.onTrait?.(this, 'guardDown');
+    }
+  }
+
+  /** Seconds of warning before each drop. */
+  get guardWarnTime(): number {
+    return this.type.guard?.warn ?? 0.6;
+  }
+
+  /** The shield is up: a smack now is blocked (it cracks the shield). Down once it's broken (until a new one is
+   * raised) and while the foot is disarmed; a foot with a rhythm (Spartan Sandals) also lowers it on its beat, after
+   * a stomp and while stunned. */
+  get guardUp(): boolean {
+    return this.has('guard') && this.alive && !this.guardBroken && !this.guardDone && this.guardOpen <= 0 && !(this.type.guard && this.stunT > 0);
+  }
+
+  /** Seconds until the next drop on its rhythm (while the shield is up). */
+  get guardToDrop(): number {
+    return Math.max(0, this.guardNext - this.guardT);
+  }
+
+  /** A smack landed while its shield was down: a foot with `react` (Spartan Sandals) slams it straight back up and
+   * holds it for longer (one hit per opening). */
+  guardReact(): void {
+    const g = this.type.guard;
+    if (!g?.react || this.guardOpen <= 0 || this.guardBroken || this.guardDone || !this.has('guard') || this.stunT > 0 || !this.alive) return;
+    this.guardOpen = 0;
+    this.guardT = 0;
+    this.guardNext = g.up[0] * g.react;
+    this.guardWarned = false;
+  }
+
+  /** Damage soaked by the raised shield: every `step` of it knocks a step off, as a smack does, down to `floor` steps
+   * left when one is given. Returns what's left over past the step that breaks it (it carries through to the foot), or
+   * 0. */
+  guardChip(amount: number, step: number, floor = 0): number {
+    this.guardChipStep = Math.max(0.01, step);
+    this.guardChipAcc += amount;
+    this.guardFx?.chipped();
+    // (with a floor it stops there: what fires by itself never takes the last step)
+    if (floor > 0 && this.guardHp <= floor) this.guardChipAcc = Math.min(this.guardChipAcc, this.guardChipStep * 0.95);
+    while (this.guardChipAcc >= this.guardChipStep && !this.guardBroken) {
+      if (floor > 0 && this.guardHp <= floor) {
+        this.guardChipAcc = this.guardChipStep * 0.95;
+        break;
+      }
+      this.guardChipAcc -= this.guardChipStep;
+      // (what's past the breaking step: guardBlock clears the accumulator)
+      const left = this.guardChipAcc;
+      if (this.guardBlock(true)) return left;
+    }
+    return 0;
+  }
+
+  /** A blow worth n steps (a Peel Slam, an ability): returns the steps left unused if it smashed the shield, or 0. */
+  guardKnock(n: number): number {
+    const before = this.guardHp;
+    this.guardBlock(false, n);
+    return Math.max(0, n - before);
+  }
+
+  /** A smack bounced off the raised shield (or a blow worth n steps; or automatic damage soaked a step's worth:
+   * `quiet`): it cracks, and the last one it can take shatters it. True if it broke. */
+  guardBlock(quiet = false, n = 1): boolean {
+    this.guardHp = Math.max(0, this.guardHp - n);
+    if (this.guardHp > 0) {
+      this.guardFx?.blocked(this.guardHp, quiet, n);
+      return false;
+    }
+    this.guardChipAcc = 0;
+    this.guardBroken = true;
+    this.guardThrown = false;
+    this.guardIdle = 0;
+    this.guardFetchT = -1;
+    this.guardWarned = false;
+    this.guardOpen = 0;
+    this.guardFx?.broke();
+    this.hooks.onTrait?.(this, 'guardBreak');
+    return true;
+  }
+
+  /** The shield leaves the foot whole (the Head Waiter throws his tray): it's open as if the shield had gone, without a
+   * break. Returns where the piece was and how it looked (for the throw), or null if it had none up. */
+  guardAway(): GuardSnap | null {
+    if (!this.has('guard') || this.guardBroken || this.guardDone || !this.alive) return null;
+    this.guardChipAcc = 0;
+    this.guardBroken = true;
+    this.guardThrown = true;
+    this.guardIdle = 0;
+    this.guardFetchT = -1;
+    this.guardWarned = false;
+    this.guardOpen = 0;
+    return this.guardFx?.away() ?? null;
+  }
+
+  /** A new shield handed over (a delivery waiter's tray): at full strength at once, swung into place from `from` (a
+   * point on screen). */
+  guardRestore(from?: { x: number; y: number; k?: number }): void {
+    if (!this.guardBroken || this.guardDone || !this.alive) return;
+    this.guardRearm();
+    this.guardFx?.receive(from);
+  }
+
+  /** The new shield is raised: full strength, back on the usual rhythm. */
+  private guardRearm(): void {
+    this.guardBroken = false;
+    this.guardThrown = false;
+    this.guardIncoming = -1;
+    this.guardFetchT = -1;
+    this.guardIdle = 0;
+    this.guardHp = this.guardMax;
+    this.guardChipAcc = 0;
+    this.guardOpen = 0;
+    this.guardT = 0;
+    this.guardWarned = false;
+    const g = this.type.guard;
+    if (g) this.guardNext = g.up[0] + Math.random() * (g.up[1] - g.up[0]);
+    this.hooks.onTrait?.(this, 'guardRearm');
+  }
+
+  setState(s: FootMode): void {
+    this.state = s;
+    this.stateT = 0;
+    if (s === 'descend') this.parryReady = true;
+    if (s === 'lift') {
+      this.switched = false;
+      this.stompedTwice = false;
+    }
+  }
+
+  /** One step of the world: statuses wear off, and it moves by its state machine. */
+  update(dt: number, globalSlow: number): void {
+    this.age += dt;
+    this.stateT += dt;
+    // statuses
+    if (this.burnT > 0) this.burnT -= dt;
+    if (this.slowT > 0) this.slowT -= dt;
+    // (the picture's own timers: a hit's flash, its wobble)
+    this.look?.stepped(dt);
+    // a friendly zombie (src/game/zombiePeel.ts) is out of the fight until it bursts: none of its own abilities or
+    // timers run, only its looks (the scene's footTick keeps just the live layer going)
+    if (this.zombieHold) {
+      this.hooks.onTick?.(this, dt);
+      this.look?.draw(dt);
+      return;
+    }
+    if (this.disarmT > 0) this.disarmT -= dt;
+    if (this.guardOpen > 0) this.guardOpen -= dt;
+    if (this.type.traits.includes('guard') && this.alive) this.guardTick(dt);
+    if (this.revealT > 0) this.revealT -= dt;
+    // Mime: invisible (only its shadow shows) until it commits to a stomp or gets smacked
+    if (this.has('invisible') && this.alive) this.look?.invisible(this.state === 'stomp' || this.revealT > 0 || this.state === 'lift');
+    // Gym Bro: bulks up while nobody hits it
+    if (this.has('bulk') && this.alive) {
+      this.bulkT += dt;
+      if (this.bulkT > 1.5 && this.bulk < 6) {
+        this.bulkT = 0;
+        this.bulk++;
+        this.armor++;
+        this.look?.bulked();
+      }
+    }
+    this.hooks.onTick?.(this, dt);
+    if (this.type.traits.includes('phase') && this.alive) {
+      this.phaseT += dt;
+      const cycle = this.type.boss ? 3.2 : 2.6;
+      const t = this.phaseT % cycle;
+      this.phased = t > cycle - 0.9 && this.state !== 'stomp';
+      this.look?.phasing(this.phased);
+    }
+    // time on screen (golden feet flee after 7 s of it, not counting time spent waiting for a lane)
+    if (!this.held && !this.pinned) this.fleeAge += dt;
+    if (this.puppet) {
+      // a boss moved by hand still comes out of a stun
+      if (this.stunT > 0) {
+        this.stunT -= dt;
+        this.look?.stunTicked(dt);
+        if (this.stunT <= 0) this.endStun();
+      }
+      this.look?.draw(dt);
+      return;
+    }
+    // no free lane: wait off the top of the screen
+    if (this.held && this.alive) {
+      this.y += (HELD_Y - this.y) * Math.min(1, dt * 4);
+      if (this.state !== 'enter') this.setState('enter');
+      this.look?.draw(dt);
+      return;
+    }
+    // a boss set-piece: every foot backs off to the top of its lane and waits
+    if (this.pinned && this.alive) {
+      // stuns still wear off while pinned (a boss holding a lane can be frozen by a slam)
+      if (this.stunT > 0) {
+        this.stunT -= dt;
+        this.look?.stunTicked(dt);
+        if (this.stunT <= 0) this.endStun();
+      }
+      if (this.state !== 'hover') this.setState('hover');
+      this.stateT = 0;
+      this.vy = 0;
+      // bosses holding a lane stay near their usual hover height, clear of the boss bar
+      // …low enough that the whole foot shows, up to the ankle (a big boss held at the top used to be cut off)
+      const py = Math.max(this.isBossLike ? this.hoverAt() - 40 : PINNED_Y, this.showAllY());
+      this.y += (py - this.y) * Math.min(1, dt * 5);
+      const px = this.laneX ?? (this.target && !this.target.dead ? this.target.x : this.x);
+      this.x += (px - this.x) * Math.min(1, dt * 3);
+      this.look?.draw(dt);
+      return;
+    }
+    if (this.stunT > 0) {
+      this.stunT -= dt;
+      this.look?.stunTicked(dt);
+      if (this.stunT <= 0) this.endStun();
+      this.look?.draw(dt);
+      return;
+    }
+
+    if (this.regenHold > 0) this.regenHold -= dt;
+    // regrowing feet heal 4% a second; a boss (the Kraken) only 1%, and only between flurries of hits, so steady
+    // smacking always wins (at 4% its regrowth outpaced a whole Mild build and the fight could never end)
+    if (this.has('regen') && this.alive && this.hp < this.maxHp && !(this.isBossLike && this.regenHold > 0)) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * (this.isBossLike ? 0.01 : 0.04) * dt);
+    const slowF =
+      (this.slowT > 0 && !this.type.traits.includes('immuneSlow') ? 1 - this.slowPct : 1) *
+      globalSlow *
+      (1 - (this.insulated ? 0 : this.slowAbove)) *
+      (1 + this.cheer) *
+      (this.enraged ? 1.5 : 1) *
+      this.hurry;
+    const speed = BASE_DESCEND * this.type.speed * this.speedMul * slowF;
+    const target = this.target;
+
+    switch (this.state) {
+      case 'enter': {
+        const hy = this.hoverAt();
+        this.y += (hy - 20 - this.y) * Math.min(1, dt * 4);
+        if (this.laneX !== null) this.x += (this.laneX - this.x) * Math.min(1, dt * 3);
+        else if (target) this.x += (target.x + this.slot - this.x) * Math.min(1, dt * 3);
+        if (this.y > hy - 40) this.setState('hover');
+        break;
+      }
+      case 'hover': {
+        if (this.has('bury')) {
+          const was = this.buried;
+          this.buried = this.stateT < this.hoverTime * 0.9;
+          this.look?.buried(this.buried);
+          if (was && !this.buried) this.hooks.onTrait?.(this, 'surface');
+        }
+        if (!target || target.dead) {
+          this.target = this.hooks.pickTarget(this);
+          if (!this.target) break;
+        }
+        // each foot hovers in its own lane; a back-row foot waits higher up the same lane
+        let hoverX = this.laneX ?? this.target!.x + this.slot;
+        // bowling shoe: sways side to side in its lane before it dives
+        if (this.has('roll') && this.stateT < this.hoverTime) hoverX += Math.sin(this.age * 3.2) * 70;
+        this.x += (hoverX - this.x) * Math.min(1, dt * 3);
+        const hy = this.hoverAt();
+        this.y += ((this.waiting ? hy - 170 : hy) - this.y) * Math.min(1, dt * 3);
+        if (this.type.traits.includes('teleport') && this.stateT > this.hoverTime * 0.6 && Math.random() < dt * 0.8) {
+          const from = this.target;
+          const other = this.hooks.relane?.(this);
+          if (other && other !== from) this.blinkTo(other);
+        }
+        // a boss holds its hover for a moment as a phase begins, so the phase's first move gets its chance
+        if (this.stateT > this.hoverTime && !(Number(this.brain.holdHoverT ?? 0) > 0)) {
+          this.buried = false;
+          const lane = this.hooks.canDescend ? this.hooks.canDescend(this) : 0;
+          if (lane !== null) {
+            this.slot = lane;
+            this.vy = speed * 0.5;
+            this.setState('descend');
+          }
+        }
+        if (this.type.traits.includes('flee') && this.fleeAge > 7) this.escape();
+        break;
+      }
+      case 'descend': {
+        if (!target || target.dead) {
+          this.target = this.hooks.pickTarget(this);
+          if (!this.target) {
+            this.vy = -300;
+            this.setState('lift');
+            break;
+          }
+        }
+        const t = this.target!;
+        // a laned shoe sharing a pizza dives on its own side of it, never on top of another
+        const aimX = this.laneX !== null ? t.x + clamp(this.laneX - t.x, -t.radius * 0.8, t.radius * 0.8) : t.x + this.slot;
+        // zig-zag weave
+        if (this.type.traits.includes('zigzag')) {
+          this.zigBase += dt;
+          const weave = aimX + Math.sin(this.zigBase * 3.2) * (this.slot ? 45 : 70);
+          // a laned shoe eases into its weave instead of snapping across from its hover spot
+          this.x = this.laneX !== null ? this.x + (weave - this.x) * Math.min(1, dt * 6) : weave;
+        } else {
+          this.x += (aimX - this.x) * Math.min(1, dt * 2);
+        }
+        let want = speed;
+        if (this.type.traits.includes('burst')) {
+          this.burstT += dt;
+          const ph = this.burstT % 1.1;
+          want = ph < 0.3 ? speed * 3.4 : speed * 0.15;
+        }
+        const recover = this.type.traits.includes('flutter') ? 2400 : this.type.traits.includes('floaty') ? 420 : 1000;
+        if (this.vy < want) this.vy = Math.min(want, this.vy + recover * dt);
+        else this.vy += (want - this.vy) * Math.min(1, dt * 4);
+        this.y += this.vy * dt;
+        if (this.y < 110) {
+          this.y = 110;
+          this.vy = Math.max(this.vy, 0);
+        }
+        // striker: switch pizzas once, mid-dive
+        // (only into a free lane on another pizza, so it never lands on top of another foot)
+        if (this.has('switch') && !this.isBossLike && !this.switched && this.y > HOVER_Y + (this.stompY - HOVER_Y) * 0.4) {
+          this.switched = true;
+          if (this.hooks.relane?.(this)) this.hooks.onTrait?.(this, 'switch');
+        }
+        // pogo: bounces over to another pizza once, mid-dive
+        if (this.has('hop') && !this.hopped && this.y > HOVER_Y + (this.stompY - HOVER_Y) * 0.5) {
+          this.hopped = true;
+          if (this.hooks.relane?.(this)) {
+            this.vy = -420;
+            this.hooks.onTrait?.(this, 'hop');
+          }
+        }
+        // astronaut: floats back up partway through every dive
+        if (this.has('antigrav') && this.y > HOVER_Y + (this.stompY - HOVER_Y) * 0.55 && Math.random() < dt * 0.9) {
+          this.vy = -260;
+        }
+        // clumsy: occasionally trips and stumbles back up on its own
+        if (this.has('clumsy') && this.vy > 0 && Math.random() < dt * 0.35) {
+          this.vy = -380;
+          this.hooks.onTrait?.(this, 'clumsy');
+        }
+        // ballerina feint: fake out once at the halfway point
+        if (this.type.traits.includes('feint') && !this.feinted && this.y > (HOVER_Y + this.stompY) / 2) {
+          this.feinted = true;
+          this.vy = -520;
+        }
+        if (this.type.traits.includes('flee') && this.fleeAge > 7) this.escape();
+        if (this.y >= this.stompY) {
+          this.y = this.stompY;
+          this.vy = 0;
+          this.setState('stomp');
+          if (this.type.guard && this.has('guard') && !this.guardBroken && !this.guardDone) {
+            // (a foot with a shield rhythm lowers it for a moment after every stomp)
+            if (this.guardOpen <= 0) this.hooks.onTrait?.(this, 'guardDown');
+            this.guardOpen = Math.max(this.guardOpen, 1.2);
+            this.guardT = 0;
+            this.guardWarned = false;
+          }
+          this.hooks.onStomp(this);
+        }
+        break;
+      }
+      case 'stomp': {
+        // dino: a second stomp before lifting off
+        if (this.has('double') && !this.stompedTwice && this.stateT > 0.32) {
+          this.stompedTwice = true;
+          this.clock().tween({ targets: this, y: this.y - 60, duration: 90, yoyo: true, ease: 'Quad.Out' });
+          this.clock().after(180, () => this.alive && this.state === 'stomp' && this.hooks.onStomp(this));
+          this.stateT = 0.05;
+        }
+        if (this.stateT > 0.5) {
+          this.vy = -560;
+          this.setState('lift');
+        }
+        break;
+      }
+      case 'lift': {
+        this.vy += 700 * dt;
+        this.y += this.vy * dt;
+        if (this.vy >= 0 || this.y <= HOVER_Y) {
+          this.target = this.hooks.pickTarget(this);
+          this.feinted = false;
+          this.hopped = false;
+          this.hoverTime = this.freshHoverTime(0.4 + Math.random() * 0.6);
+          this.setState('hover');
+        }
+        break;
+      }
+      default:
+        break;
+    }
+    this.look?.draw(dt);
+  }
+
+  /** Show the foot regardless of invisibility (Mime) for a moment. */
+  reveal(sec: number): void {
+    this.revealT = Math.max(this.revealT, sec);
+  }
+
+  /** Hold it as a friendly zombie (src/game/zombiePeel.ts), or let it go: held, it's fully there (a phasing or
+   * invisible foot shows itself) and out of the fight. */
+  holdAsZombie(on: boolean): void {
+    this.zombieHold = on;
+    if (!on) return;
+    this.phased = false;
+    this.vy = 0;
+    this.look?.heldAsZombie();
+  }
+
+  /** Apply knockback (positive = upward impulse). */
+  knock(power: number): void {
+    if (this.state === 'stomp') {
+      this.setState('lift');
+      this.vy = -power * 1.2;
+      return;
+    }
+    if (this.state !== 'descend' && this.state !== 'hover') return;
+    let p = power;
+    if (this.type.traits.includes('heavy')) p *= 0.35;
+    if (this.type.traits.includes('floaty')) p *= 1.8;
+    if (this.isBossLike) p *= 0.4;
+    if (this.state === 'hover') {
+      this.y -= p * 0.12;
+      this.stateT = Math.min(this.stateT, this.hoverTime * 0.5);
+      return;
+    }
+    this.vy = Math.min(this.vy, 0) - p;
+    this.look?.knocked();
+  }
+
+  dodge(): void {
+    const dir = this.x < 960 ? 1 : -1;
+    const dx = dir * (90 + Math.random() * 60);
+    this.clock().tween({ targets: this, x: this.x + dx, duration: 180, ease: 'Quad.Out' });
+  }
+
+  stun(sec: number, frozen = false): void {
+    if (!this.alive) return;
+    // (insulated boots: frost slides off, the freeze never takes)
+    if (frozen && this.insulated) return;
+    this.stunT = Math.max(this.stunT, sec);
+    this.frozen = frozen;
+    this.look?.stunned(frozen);
+  }
+
+  private endStun(): void {
+    this.frozen = false;
+    this.look?.stunEnded();
+  }
+
+  private blinkTo(p: PizzaState): void {
+    this.target = p;
+    this.clock().tween({
+      targets: this.anim,
+      blink: { from: 1, to: 0 },
+      duration: 120,
+      yoyo: true,
+      onUpdate: () => this.look?.blinked(this.anim.blink),
+      onYoyo: () => {
+        // reappear in the lane relane() just gave it, not on the pizza's centre (on top of the foot there)
+        this.x = this.laneX ?? p.x + this.slot;
+      },
+    });
+  }
+
+  escape(): void {
+    if (!this.alive) return;
+    this.setState('dying');
+    this.look?.escaped();
+    this.guardFx?.destroy();
+    this.guardFx = null;
+    this.hooks.onEscape(this);
+    this.anim.rise = 0;
+    this.anim.stage = 2;
+    this.clock().tween({ targets: this.anim, rise: 1, duration: 700, ease: 'Back.In', onUpdate: () => this.look?.leaving(), onComplete: () => this.destroy() });
+  }
+
+  revive(): void {
+    this.reviveUsed = true;
+    this.hp = Math.round(this.maxHp * this.reviveFrac);
+    this.stun(1.4);
+    this.look?.revived();
+  }
+
+  /** Down: it's yanked off the table (a comic squash, then up and away), and gone when that ends. */
+  die(boss = false): void {
+    this.setState('dying');
+    this.look?.died(boss);
+    // (the shield's badge goes; the shield itself leaves with the foot)
+    this.guardFx?.destroy();
+    this.guardFx = null;
+    const a = this.anim;
+    a.squash = 0;
+    a.rise = 0;
+    a.stage = 1;
+    this.clock().tween({
+      targets: a,
+      squash: 1,
+      duration: boss ? 500 : 90,
+      yoyo: !boss,
+      ease: 'Quad.Out',
+      onUpdate: () => this.look?.leaving(),
+      onComplete: () => {
+        a.stage = 2;
+        this.clock().tween({ targets: a, rise: 1, duration: boss ? 900 : 380, ease: 'Back.In', onUpdate: () => this.look?.leaving(), onComplete: () => this.destroy() });
+      },
+    });
+  }
+
+  /** Off the field for good (its picture goes too). */
+  destroy(): void {
+    this.state = 'gone';
+    this.look?.releasing();
+    this.guardFx?.destroy();
+    this.guardFx = null;
+    this.look?.destroyed();
+  }
+}

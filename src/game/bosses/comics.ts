@@ -137,7 +137,8 @@ const redsole = (): Brain => {
         if (!p.dead) a.freezePerk(p, h.stun(4));
       },
     });
-    a.sc.tweens.add({ targets: prop.img, y: y - 12, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    // (its bob moves where it's hit: on Phaser's time still, as it always was; core-split-plan.md, stage 3's left-overs)
+    a.sc.tweens.add({ targets: prop.at, y: y - 12, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     const ring = timerRing(a, () => (live ? { x, y } : null), 110, 0x5fb8ff, () => 1 - (a.now() - t0) / sec);
     const forget = bin.add(() => {
       live = false;
@@ -419,6 +420,8 @@ const venomnom = (): Brain => {
     a.fxLayer.add(g);
     const tip = a.sc.add.image(0, 0, 'p_cm_tongue').setScale(0.6).setVisible(false);
     a.fxLayer.add(tip);
+    // (where the tongue's tip is: state the smack reads; the picture is drawn there)
+    const at = { x: 0, y: 0 };
     let state: 'wait' | 'out' | 'back' | 'done' = 'wait';
     const st = { u: 0 };
     const draw = () => {
@@ -427,6 +430,8 @@ const venomnom = (): Brain => {
       const m = mouth(f);
       const tx = m.x + (p.x - m.x) * st.u;
       const ty = m.y + (p.surfaceY - 40 - m.y) * st.u;
+      at.x = tx;
+      at.y = ty;
       const cx = (m.x + tx) / 2 + 80;
       const cy = Math.min(m.y, ty) - 60;
       for (const [w, c] of [[34, 0x2a1810], [26, 0xc8406a], [8, 0xff9ab8]] as const) {
@@ -478,10 +483,10 @@ const venomnom = (): Brain => {
     // smack the tongue to cut it short
     a.addClickable({
       get x() {
-        return tip.x;
+        return at.x;
       },
       get y() {
-        return tip.y;
+        return at.y;
       },
       r: 90,
       priority: 2,

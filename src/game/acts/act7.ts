@@ -571,6 +571,9 @@ function dropBomb(a: Arena, f: Foot, img: Phaser.GameObjects.Image): void {
   const x0 = m.tx;
   const y0 = m.ty;
   img.destroy();
+  // (where it is: state the smack reads; the picture follows it. It starts where the bomb hung on the goon's toe, as
+  // drawn: core-split-plan.md, stage 3's left-overs)
+  const at = { x: x0, y: y0 };
   const bomb = sc.add.image(x0, y0, 'p_a7_bomb').setScale(0.75);
   a.fxLayer.add(bomb);
   if (!p) {
@@ -592,8 +595,9 @@ function dropBomb(a: Arena, f: Foot, img: Phaser.GameObjects.Image): void {
     duration: fall * 1000,
     ease: 'Quad.In',
     onUpdate: () => {
-      bomb.x = x0 + (tx - x0) * st.k;
-      bomb.y = y0 + (ty - y0) * st.k;
+      at.x = x0 + (tx - x0) * st.k;
+      at.y = y0 + (ty - y0) * st.k;
+      bomb.setPosition(at.x, at.y);
       bomb.rotation += 0.12;
       if (crand() < 0.4) a.fx.burn(bomb.x + 30, bomb.y - 40);
     },
@@ -612,10 +616,10 @@ function dropBomb(a: Arena, f: Foot, img: Phaser.GameObjects.Image): void {
   });
   a.addClickable({
     get x() {
-      return bomb.x;
+      return at.x;
     },
     get y() {
-      return bomb.y;
+      return at.y;
     },
     r: 95,
     priority: 2,

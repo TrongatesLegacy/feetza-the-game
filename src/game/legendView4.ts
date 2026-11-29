@@ -353,10 +353,10 @@ export class Legends4View {
    *  as the table is (TILT), so the plate sits in the middle of it. Gives x, y, the scale across and the scale down. */
   private ringAt(p: Pizza): [number, number, number, number] {
     // (the ring's inner edge, 126 × 38 of its 320 × 140 px, just outside the plate's rim: the plate is PIZZA_R + 40)
-    const k = ((PIZZA_R + 40) * p.s * 1.04) / 126;
+    const k = ((PIZZA_R + 40) * p.scale * 1.04) / 126;
     const ky = k * ((126 * TILT) / 38);
     // (the plate's centre is 6 px above the pizza's own y, at its scale; the ring's centre is 58 of its 140 px down)
-    return [p.x, p.y - 2 * p.s, k, ky];
+    return [p.x, p.y - 2 * p.scale, k, ky];
   }
 
   /** A wave starts: each pizza settles into its ring of stone, dust rising, a grind of stone (once). */

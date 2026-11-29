@@ -8,15 +8,9 @@ import type { PizzaRarity } from '../data/pizzaRarity';
 import { EXTRA_COUNTS, EXTRA_ORDER, drawDrizzles, drawExtraTopping } from './toppingsExtra';
 import { type Ctx, blob, ellipse, grain, hashStr, makeCanvas, mix, rgba, rng, roundRect, shade } from './util';
 
-export const PIZZA_SIZE = 400; // top-down texture size
-export const PIZZA_R = 188;
-export const TILT = 0.5; // vertical squash for the table perspective
-export const SIDE = 20; // crust thickness in top-down units
-export const MAX_SIDE = 46;
-
-export function sideFor(shape: PizzaType['shape']): number {
-  return shape === 'deep' ? 46 : shape === 'square' ? 26 : shape === 'calzone' ? 30 : SIDE;
-}
+// (the pizza's size on the table is the core's: src/core/pizzaShape.ts)
+import { MAX_SIDE, PIZZA_R, PIZZA_SIZE, SIDE, TILT, sideFor } from '../core/pizzaShape';
+export { MAX_SIDE, PIZZA_R, PIZZA_SIZE, SIDE, TILT, sideFor };
 
 export const CALZONE_CY = PIZZA_SIZE / 2 - PIZZA_R * 0.36;
 

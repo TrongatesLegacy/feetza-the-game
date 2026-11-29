@@ -36,6 +36,7 @@
 // item holds a template string over several lines (re-indenting it would change the string). Names are matched by
 // spelling: a local variable that shadows Effect, Op or Unit counts as them.
 
+import corePlain from './core.js';
 import noGameplayInTimers from './timers.js';
 import noGameplayInTweens from './tweens.js';
 
@@ -597,5 +598,6 @@ export default {
     'no-own-off-switch': noOwnOffSwitch,
     'no-gameplay-in-tweens': noGameplayInTweens,
     'no-gameplay-in-timers': noGameplayInTimers,
+    'core-is-plain': corePlain,
   },
 };

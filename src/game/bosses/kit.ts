@@ -2,7 +2,7 @@
 // the heat scaling table, and the set-piece mechanics (lane takeover, retreat, hit-counter props,
 // shields, twins). Fights live in act1a/act1b/act2a/act2b.ts.
 
-import { clockOf } from '../../core/clock';
+import { aliasTweens, clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { type HeatId, heatRank } from '../../data/difficulty';
 import type { Arena } from '../arena';
@@ -105,6 +105,8 @@ export const rnd = <T>(a: T[]): T | undefined => a[Math.floor(Math.random() * a.
 /** A slow projectile thrown at the peel. Smack it to bat it away; let it land and it hits the peel. */
 export function throwAtPeel(a: Arena, key: string, from: { x: number; y: number }, sec: number, onLand: () => void, onSmack: () => void, spin = 6, look: { scale?: number; tint?: number } = {}): void {
   const to = { ...a.peelPoint() };
+  // (where it is: state the smack reads; the picture follows it)
+  const at = { x: from.x, y: from.y };
   const img = a.sc.add.image(from.x, from.y, key).setScale(look.scale ?? 1);
   if (look.tint !== undefined) img.setTint(look.tint);
   a.fxLayer.add(img);
@@ -117,8 +119,9 @@ export function throwAtPeel(a: Arena, key: string, from: { x: number; y: number 
     ease: 'Sine.In',
     onUpdate: () => {
       const k = st.t;
-      img.x = from.x + (to.x - from.x) * k;
-      img.y = from.y + (to.y - from.y) * k - Math.sin(k * Math.PI) * 160;
+      at.x = from.x + (to.x - from.x) * k;
+      at.y = from.y + (to.y - from.y) * k - Math.sin(k * Math.PI) * 160;
+      img.setPosition(at.x, at.y);
       img.rotation += spin * 0.016;
     },
     onComplete: () => {
@@ -131,10 +134,10 @@ export function throwAtPeel(a: Arena, key: string, from: { x: number; y: number 
   });
   a.addClickable({
     get x() {
-      return img.x;
+      return at.x;
     },
     get y() {
-      return img.y;
+      return at.y;
     },
     r: 70,
     priority: 2,
@@ -187,7 +190,11 @@ export function dropOn(a: Arena, f: Foot, p: Pizza, key: string, sec: number, la
   a.sc.tweens.add({ targets: col, alpha: { from: 0.5, to: 1 }, duration: 300, yoyo: true, repeat: -1 });
   a.quip(tx, ty - 150, '!', look.color ?? '#ff8a6a', 60);
   const scale = look.scale ?? 0.8;
+  // (where it is: state the smack reads, falling on the clock; the picture follows it, and stopping the picture's
+  // tweens stops its fall too)
+  const at = { x: tx, y: top };
   const img = a.sc.add.image(tx, top, key).setScale(0);
+  aliasTweens(img, at);
   if (look.tint !== undefined) img.setTint(look.tint);
   a.fxLayer.add(img);
   a.sfx('sfx_warning', { volume: 0.35, rate: 1.3, throttle: 200 });
@@ -207,17 +214,20 @@ export function dropOn(a: Arena, f: Foot, p: Pizza, key: string, sec: number, la
       return;
     }
     a.sfx(look.fallSfx ?? 'sfx_whoosh', look.fallSfx ? { throttle: 200 } : { volume: 0.5, rate: 0.7 });
+    // (its spin is a look, beside the fall)
+    const spin = clockOf(a.sc).tween({ targets: img, angle: 200, duration: fall * 1000, ease: 'Linear' });
     clockOf(a.sc).tween({
-      targets: img,
+      targets: at,
       y: ty,
-      angle: 200,
       duration: fall * 1000,
       ease: 'Linear',
       // the boss went down (or the wave ended) mid-fall: it goes too, instead of hanging over the pizza
       onUpdate: (tw) => {
+        if (!done) img.y = at.y;
         if (done || (f.alive && a.inWave())) return;
         finish();
         tw.stop();
+        spin.stop();
         a.sc.tweens.add({ targets: img, alpha: 0, scale: img.scale * 0.6, duration: 200, onComplete: () => img.destroy() });
       },
       onComplete: () => {
@@ -233,15 +243,15 @@ export function dropOn(a: Arena, f: Foot, p: Pizza, key: string, sec: number, la
   });
   a.addClickable({
     get x() {
-      return img.x;
+      return at.x;
     },
     get y() {
-      return img.y;
+      return at.y;
     },
     r: 120,
     priority: 2,
     // a forgiving box around the falling object: taller than wide, since it's moving down
-    contains: (x, y) => Math.abs(x - img.x) < 110 && Math.abs(y - img.y) < 140,
+    contains: (x, y) => Math.abs(x - at.x) < 110 && Math.abs(y - at.y) < 140,
     alive: () => !done,
     hit: () => {
       if (done) return;
@@ -406,6 +416,8 @@ export function retreat(a: Arena): () => void {
 
 export interface Prop {
   img: Phaser.GameObjects.Image;
+  /** Where it is: the smack's target (state). Move this, not the picture: the picture is drawn here every step. */
+  at: { x: number; y: number };
   /** Hits still needed. */
   left(): number;
   alive(): boolean;
@@ -446,6 +458,8 @@ export interface PropOpts {
 
 /** A whackable thing with a visible count of hits left. It fails into `onFail` if `sec` runs out first. */
 export function hitProp(a: Arena, o: PropOpts): Prop {
+  // (where it is: state the smack reads, following o.follow(); the picture is drawn there)
+  const at = { x: o.x, y: o.y };
   const img = a.sc.add.image(o.x, o.y, o.key).setScale(0);
   if (o.tint !== undefined) img.setTint(o.tint);
   (o.under ? a.underLayer : a.fxLayer).add(img);
@@ -466,11 +480,15 @@ export function hitProp(a: Arena, o: PropOpts): Prop {
     loop: true,
     callback: () => {
       if (!live) return;
-      const at = o.follow?.();
-      if (at) img.setPosition(at.x, at.y);
+      const to = o.follow?.();
+      if (to) {
+        at.x = to.x;
+        at.y = to.y;
+      }
+      img.setPosition(at.x, at.y);
       // the hit count stays on screen and clear of the top HUD and the boss bar, however high the prop rides
-      const bx = Phaser.Math.Clamp(img.x, 50, 1870);
-      const by = img.y + (o.badgeDy ?? -80) * (img.scale / scale || 1);
+      const bx = Phaser.Math.Clamp(at.x, 50, 1870);
+      const by = at.y + (o.badgeDy ?? -80) * (img.scale / scale || 1);
       badge.setPosition(bx, Math.max(by, bx > 470 && bx < 1450 ? 268 : 165));
     },
   });
@@ -490,10 +508,10 @@ export function hitProp(a: Arena, o: PropOpts): Prop {
     : null;
   a.addClickable({
     get x() {
-      return img.x;
+      return at.x;
     },
     get y() {
-      return img.y;
+      return at.y;
     },
     label: o.key.replace(/^p_(nz_)?/, ''),
     r: o.r ?? 90,
@@ -520,6 +538,7 @@ export function hitProp(a: Arena, o: PropOpts): Prop {
   });
   return {
     img,
+    at,
     left: () => left,
     alive: () => live,
     clear: () => {

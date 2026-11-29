@@ -10,7 +10,7 @@ import { clockOf } from '../core/clock';
 import Phaser from 'phaser';
 import { drawChest, drawDiscoBall, drawGhostRing, drawLightBeam, drawMeatball, drawMeteor, drawMusicNote, drawWaltzGhost, drawComet, drawSandWall, drawMaze, drawEmbers, drawFeather, drawFleece } from '../art/perkProps';
 import { drawBifrostBand, drawHowlingWolf, drawRuneStone, drawSerpentCoil } from '../art/perkPropsNorse';
-import { PIZZAS, enhancedText, type PizzaPerk } from '../data/pizzas';
+import { PIZZAS, type PizzaPerk } from '../data/pizzas';
 import { FOOT_BY_ID } from '../data/feet';
 import { HOVER_Y } from '../config';
 import { tunaTips } from '../data/perkWave';
@@ -39,44 +39,10 @@ import { Custom, Factor, Flag, Look, type CustomId, type FactorId, type FlagId, 
 import { pizzaOf } from '../effects/events';
 import { Rule } from '../effects/rule';
 import { boostOf, declares, hasRule, ruleOf } from './perkRules';
-import { Rarity } from '../data/rarity';
 
-/** Perks Arcobaleno can't borrow: set up when a pizza is placed, tied to its own type, or another borrower. */
-const BORROW_SKIP = new Set<PizzaPerk>([
-  'rainbow', 'mystery', 'rotate', 'slices', 'bossRegrow', 'neverStale', 'staleHeal', 'riseOnce', 'refund',
-  'bigStart', 'erupt', 'surviveOnce', 'firstBack', 'crustWaves', 'crustBonus', 'crustRun', 'echo',
-  // the Legendaries' once-a-run perks (The First Bake's slice over the top)
-  'firstBake',
-]);
-/** Perks Arcobaleno never borrows besides those: the Legendaries' (they're kept scarce by their price and gates). */
-const LEGEND_PERKS = new Set<PizzaPerk>(PIZZAS.filter((p) => p.rarity === Rarity.Legendary).map((p) => p.perk));
-/** Perks Echo Slice won't copy: the same as Arcobaleno's (set up when a pizza is placed, tied to its own type, once a
- *  run, the crust earners, the other borrowers) and itself. It does copy a Legendary's once-a-wave or timed perk
- *  (Nonna's ladle: one more swat a wave; Silver Service: the tray twice as often; Big Top Pie: the cannon twice as
- *  often; Sandcastle Citadel: 3 more stomps a wave; Tidal Tiki: one more slice from the tide; Cosmic Crouton Supreme:
- *  its 1% more; Roar Roast and Black Olive Hole: twice as often; Pigeon King's Catch: the pigeon twice as often;
- *  Second Rise: the risen bite twice as hard; Cathedral Crust: one more stone stomp on every pizza each wave; Queen's
- *  Glide: its glide twice as hard; Brain Freeze: one more freeze a wave; Kraken's Hoard: a hoard of its own, counting
- *  its own stomps), never
- *  a once-a-run one (The First Bake). It counts as a second copy of anything else, doing what two
- *  of that pizza would. */
-export const ECHO_SKIP = BORROW_SKIP;
-/** Every perk a pizza has, for Echo Slice's flag (it keeps its copy as an index: 1 + its place here; 0 nothing). */
-const ALL_PERKS: PizzaPerk[] = [...new Set(PIZZAS.map((p) => p.perk))];
-
-/** The pizza an Echo Slice is copying now, or null. */
-export function echoSource(p: Pizza): (typeof PIZZAS)[number] | null {
-  return PIZZAS[Number(p.flags.echoFrom ?? 0) - 1] ?? null;
-}
-
-/** The perk an Echo Slice copies now, or null (nothing beside it to copy). */
-export function echoPerk(p: Pizza): PizzaPerk | null {
-  return ALL_PERKS[Number(p.flags.echo ?? 0) - 1] ?? null;
-}
-/** Arcobaleno's pool: every other pizza's perk. */
-export const BORROW_POOL: PizzaPerk[] = [...new Set(PIZZAS.map((p) => p.perk))].filter((k) => !BORROW_SKIP.has(k) && !LEGEND_PERKS.has(k));
-/** Mystery Meat's big perks: strong on any table. */
-export const MYSTERY_POOL: PizzaPerk[] = ['damage', 'coins', 'crit', 'critDmg', 'double', 'execute', 'burnHits', 'explode', 'splash', 'radius', 'regenAll', 'meteor', 'timeStop', 'fireLane', 'orbitRing', 'ghostPass'];
+// (the borrowers' perks and lines are the pizza's state: src/core/pizzaBorrow.ts)
+import { ALL_PERKS, BORROW_POOL, ECHO_SKIP, MYSTERY_POOL, SINK_PICKS, borrowLine, echoPerk, perkTextOf, sinkPct } from '../core/pizzaBorrow';
+export { BORROW_POOL, ECHO_SKIP, MYSTERY_POOL, SINK_PICKS, borrowLine, borrowedPerk, echoPerk, echoSource, perkTextOf, sinkPct } from '../core/pizzaBorrow';
 
 /** Sounds the perks play that aren't loaded at boot (the scene loads them with the run): Granite Crust's stone,
  *  Disco Diner Pie's jukebox, Lodge Fondue Pie's cheese, and the Epic Chef's Specials' sounds from their bosses (the
@@ -102,41 +68,6 @@ export const PERK_SFX = [
   // the Legendaries (step 5): src/game/pizzaLegends.ts
   ...LEGEND_SFX,
 ];
-
-/** The perk a borrowing pizza (Arcobaleno, Mystery Meat) has right now, or null. */
-export function borrowedPerk(p: Pizza): PizzaPerk | null {
-  // Echo Slice: the perk of the pizza beside it (PizzaPerkKit.syncEchoes keeps it up to date)
-  const own = p.type.perk;
-  if (declares(own, Rule.Echo)) return echoPerk(p);
-  if (declares(own, Rule.Borrow)) return p.flags.borrow === undefined ? null : BORROW_POOL[Number(p.flags.borrow) % BORROW_POOL.length];
-  if (declares(own, Rule.Mystery)) return p.flags.mystery === undefined ? null : MYSTERY_POOL[Number(p.flags.mystery) % MYSTERY_POOL.length];
-  return null;
-}
-
-/** A perk's card line, plain or enhanced (from the first pizza that has it). */
-export function perkTextOf(perk: PizzaPerk, enhanced: boolean): string {
-  if (enhanced) return enhancedText(perk);
-  return PIZZAS.find((q) => q.perk === perk)?.perkText ?? perk;
-}
-
-/** Kitchen Sink's three picks: what it adds this wave (PizzaPerkKit.modifiers, below). */
-export const SINK_PICKS = ['smack damage', 'tips', 'crit chance'] as const;
-
-/** Kitchen Sink's bonus in whole percent at a strength (5% plain; enhanced 7.5% reads 8, as other perks round). */
-export function sinkPct(k: number): number {
-  return Math.round(5 * k);
-}
-
-/** The line a borrowing pizza shows on the table and its shop card (Kitchen Sink: this wave's pick). */
-export function borrowLine(p: Pizza, enhanced: boolean): string | null {
-  const own = p.type.perk;
-  if (declares(own, Rule.Sink)) return p.flags.sink === undefined ? null : `This wave: +${sinkPct(enhanced ? 1.5 : 1)}% ${SINK_PICKS[Number(p.flags.sink) % 3]}`;
-  if (declares(own, Rule.Mystery) && !p.flags.revealed) return enhanced ? enhancedText(own) : p.type.perkText;
-  // (the pizza it copies sits right beside it with its perk in full; the STATS tab spells the copy out)
-  if (declares(own, Rule.Echo)) return echoPerk(p) ? `Echoing ${echoSource(p)?.name ?? 'its neighbour'}` : 'Echoing nothing';
-  const b = borrowedPerk(p);
-  return b ? perkTextOf(b, enhanced || declares(own, Rule.Mystery)) : null;
-}
 
 /** What the scene lends the kit (its private parts, as callbacks). */
 export interface PerkHost {

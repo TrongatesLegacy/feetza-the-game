@@ -5,7 +5,7 @@
 // smacks, misses, kills, stomps, boss phases); the kit keeps its own drawn things (the Pizza Drone, laces,
 // cheese strings, dip pots, crumbs, the pizza stone, Sixth Sense glows) and its run state in run.kit.
 
-import { clockOf } from '../core/clock';
+import { aliasTweens, clockOf } from '../core/clock';
 import Phaser from 'phaser';
 import { HOVER_Y, TABLE_Y } from '../config';
 import { P, type Effect, type Vfx } from './abilities';
@@ -685,7 +685,7 @@ export class ToppingKit {
     const p = ps[Math.floor((ps.length - 1) / 2)];
     if (!p) return;
     this.stonePizza = p;
-    this.stone = this.h.sc.add.image(p.x, p.surfaceY + 10, 'tp_stone').setScale(p.s * 1.15).setAlpha(0);
+    this.stone = this.h.sc.add.image(p.x, p.surfaceY + 10, 'tp_stone').setScale(p.scale * 1.15).setAlpha(0);
     this.h.underLayer.add(this.stone);
     this.h.sc.tweens.add({ targets: this.stone, alpha: 1, duration: 400 });
   }
@@ -722,11 +722,15 @@ export class ToppingKit {
 
   /** Garlic Dip: a dip pot drops to the table; smack it for tips before it goes. */
   private dropDip(x: number, y: number): void {
+    // (where it is: state the smack reads; the picture follows it)
+    const at = { x, y };
     const pot = this.h.sc.add.image(x, y, 'tp_dip').setScale(0.5);
+    aliasTweens(pot, at);
     this.h.fxLayer.add(pot);
     const floor = TABLE_Y - 70;
     let done = false;
-    this.h.sc.tweens.add({ targets: pot, y: floor, duration: 520, ease: 'Bounce.Out' });
+    // (it lands on Phaser's time still, as it always has: core-split-plan.md, stage 3's left-overs)
+    this.h.sc.tweens.add({ targets: at, y: floor, duration: 520, ease: 'Bounce.Out', onUpdate: () => (pot.y = at.y) });
     this.h.sc.tweens.add({ targets: pot, scale: { from: 0.3, to: 0.5 }, duration: 260, ease: 'Back.Out' });
     const wob = this.h.sc.tweens.add({ targets: pot, angle: { from: -6, to: 6 }, duration: 260, yoyo: true, repeat: -1, delay: 600 });
     const gone = () => {
@@ -735,10 +739,10 @@ export class ToppingKit {
     };
     this.h.addClickable({
       get x() {
-        return pot.x;
+        return at.x;
       },
       get y() {
-        return pot.y;
+        return at.y;
       },
       r: 70,
       priority: 1,

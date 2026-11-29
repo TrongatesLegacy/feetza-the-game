@@ -52,7 +52,7 @@ interface Bits {
 const bits = (a: Arena) => a as unknown as Bits;
 
 /** The private sprite inside a foot or pizza. */
-const imgOf = (o: Foot | Pizza) => (o as unknown as { img: Phaser.GameObjects.Image }).img;
+const imgOf = (o: Foot | Pizza) => o.v.img;
 
 const hexStr = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
@@ -131,7 +131,7 @@ function laneDrop(a: Arena, p: Pizza, o: DropOpts, bin: Bin): void {
     y: top - 120,
     scale: o.scale,
     hits: o.hits,
-    contains: (px, py) => Math.abs(px - prop.img.x) < o.halfW && Math.abs(py - prop.img.y) < o.halfH,
+    contains: (px, py) => Math.abs(px - prop.at.x) < o.halfW && Math.abs(py - prop.at.y) < o.halfH,
     follow: () => ({ x: p.x, y: yAt() }),
     label: o.label,
     badgeDy: 0,
@@ -164,8 +164,8 @@ function laneDrop(a: Arena, p: Pizza, o: DropOpts, bin: Bin): void {
     onComplete: () => {
       tw = null;
       if (ended) return;
-      const x = prop.img.x;
-      const y = prop.img.y;
+      const x = prop.at.x;
+      const y = prop.at.y;
       forget();
       if (!a.inWave() || p.dead) return;
       a.fx.explosion(x, y, 100);

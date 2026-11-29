@@ -452,7 +452,7 @@ export class Finale {
       if (!f.alive || !f.type.art.kind.startsWith('echo')) continue;
       let st = this.echoFx.get(f);
       if (!st) {
-        const img = (f as unknown as { img: Piped }).img;
+        const img = f.v.img as unknown as Piped;
         st = { fx: glitchOn(this.sc, img), t: 0.5 + crand() * 2, burst: 0 };
         this.echoFx.set(f, st);
       }

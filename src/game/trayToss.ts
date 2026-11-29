@@ -45,6 +45,12 @@ export function tossTray(a: Arena, f: Foot, snap: GuardSnap, p: Pizza, o: TrayTo
   const sc = a.sc;
   const img = sc.add.image(snap.x, snap.y, snap.key).setScale(snap.scale).setRotation(snap.rot);
   a.fxLayer.add(img);
+  // where the tray is and how wide it's drawn (which face is up, its scale): state the smack reads, the picture follows
+  // it. It starts where the shield piece was drawn as it left him (guardAway's GuardSnap: a hand-off from the picture,
+  // docs/core-split-plan.md, stage 3's left-overs), and its faces' widths are their textures'.
+  const wide: Record<string, number> = { [snap.back]: sc.textures.getFrame(snap.back)?.realWidth ?? img.frame.realWidth, [snap.key]: img.frame.realWidth };
+  const at = { x: snap.x, y: snap.y, sx: snap.scale, face: snap.key };
+  const drawnW = () => Math.abs(at.sx * (wide[at.face] ?? 0));
   const shadow = sc.add.ellipse(p.x, p.surfaceY - 10, p.radius * 1.4, p.radius * 0.42, 0x1a0e08, 0).setScale(0.35);
   a.fxLayer.add(shadow);
   // shadow and reticle sit under the tray
@@ -96,21 +102,24 @@ export function tossTray(a: Arena, f: Foot, snap: GuardSnap, p: Pizza, o: TrayTo
         // it spins back up into him, fast, and clangs off
         spin += dt * 16;
         img.scaleY = img.scaleX * (0.16 + 0.6 * Math.abs(Math.cos(spin)));
-        img.setTexture(Math.cos(spin) >= 0 ? snap.key : snap.back);
+        at.face = Math.cos(spin) >= 0 ? snap.key : snap.back;
+        img.setTexture(at.face);
         img.rotation += dt * 6;
         if (!f.alive) {
           // he's gone: it sails on off the top
-          img.y -= 900 * dt;
-          if (img.y < -200) {
+          at.y -= 900 * dt;
+          img.y = at.y;
+          if (at.y < -200) {
             finish(false);
             img.destroy();
           }
           return;
         }
-        img.x += (f.x - img.x) * Math.min(1, dt * 7);
-        img.y += (f.cy - img.y) * Math.min(1, dt * 7);
-        if (Math.hypot(f.x - img.x, f.cy - img.y) < 60) {
-          a.fx.impact(img.x, img.y, true);
+        at.x += (f.x - at.x) * Math.min(1, dt * 7);
+        at.y += (f.cy - at.y) * Math.min(1, dt * 7);
+        img.setPosition(at.x, at.y);
+        if (Math.hypot(f.x - at.x, f.cy - at.y) < 60) {
+          a.fx.impact(at.x, at.y, true);
           a.sfx('sfx_crit');
           a.shake(120, 0.005);
           finish(true);
@@ -132,16 +141,18 @@ export function tossTray(a: Arena, f: Foot, snap: GuardSnap, p: Pizza, o: TrayTo
         const k = t / o.tell;
         const e = Phaser.Math.Easing.Back.Out(Math.min(1, k * 1.4));
         const slip = f.meta.footHeight * f.scale * 0.12;
-        img.setPosition(f.x + sx0, f.y + sy0 + slip * e);
+        at.x = f.x + sx0;
+        at.y = f.y + sy0 + slip * e;
+        img.setPosition(at.x, at.y);
         img.rotation = snap.rot + Math.sin(t * 22) * (0.04 + 0.1 * k);
         f.leanExtra = 0;
         shadow.setAlpha(0.08 + 0.12 * k).setScale(0.35);
-        from = { x: img.x, y: img.y };
+        from = { x: at.x, y: at.y };
         if (t + dt >= o.tell) {
           f.leanExtra = 0;
           // it's off: the shout goes up from the tray
           a.sfx(o.sfx?.toss ?? 'sfx_whoosh', { volume: 0.7, rate: 1.1 });
-          if (o.shout) a.quip(img.x, Math.max(200, img.y - 90), o.shout, '#ffffff', 40);
+          if (o.shout) a.quip(at.x, Math.max(200, at.y - 90), o.shout, '#ffffff', 40);
         }
         return;
       }
@@ -150,18 +161,21 @@ export function tossTray(a: Arena, f: Foot, snap: GuardSnap, p: Pizza, o: TrayTo
       spin += dt * 6;
       const c = Math.cos(spin);
       const s = snap.scale * (1 + (grow - 1) * k);
+      at.sx = s;
       img.setScale(s, s * (0.14 + 0.66 * Math.abs(c)));
-      img.setTexture(c >= 0 ? snap.key : snap.back);
+      at.face = c >= 0 ? snap.key : snap.back;
+      img.setTexture(at.face);
       img.rotation = Math.sin(spin * 0.5) * 0.22;
       const ty = p.surfaceY - 30;
-      img.x = from.x + (p.x - from.x) * k;
-      img.y = from.y + (ty - from.y) * k - Math.sin(k * Math.PI) * 60;
+      at.x = from.x + (p.x - from.x) * k;
+      at.y = from.y + (ty - from.y) * k - Math.sin(k * Math.PI) * 60;
+      img.setPosition(at.x, at.y);
       shadow.setPosition(p.x, p.surfaceY - 10).setScale(0.35 + 0.65 * k).setAlpha(0.1 + 0.35 * k);
       if (k >= 1) {
-        a.fx.impact(img.x, img.y, false);
+        a.fx.impact(at.x, at.y, false);
         a.sfx(o.sfx?.land ?? 'sfx_trayclatter');
         // (the room hears it: the Trattoria's oven flares and its lamps swing, src/content/art/scene-trattoria.ts)
-        sc.events.emit('tray-clang', img.x, img.y, 1);
+        sc.events.emit('tray-clang', at.x, at.y, 1);
         finish(false);
         clatter();
         if (!p.dead) a.hitPizza(p, o.slices, 'TRAYED!');
@@ -170,15 +184,15 @@ export function tossTray(a: Arena, f: Foot, snap: GuardSnap, p: Pizza, o: TrayTo
   });
   a.addClickable({
     get x() {
-      return img.x;
+      return at.x;
     },
     get y() {
-      return img.y;
+      return at.y;
     },
     r: Math.max(80, 110 * snap.scale),
     priority: 2,
     label: 'tray',
-    contains: (x, y) => Math.abs(x - img.x) < Math.max(90, img.displayWidth * 0.6) && Math.abs(y - img.y) < Math.max(70, img.displayWidth * 0.35),
+    contains: (x, y) => Math.abs(x - at.x) < Math.max(90, drawnW() * 0.6) && Math.abs(y - at.y) < Math.max(70, drawnW() * 0.35),
     alive: () => !over && !back,
     hit: () => {
       if (over || back) return;
@@ -188,10 +202,10 @@ export function tossTray(a: Arena, f: Foot, snap: GuardSnap, p: Pizza, o: TrayTo
       // a green flash: it's yours now
       img.setTintFill(0x9dffb0);
       sc.time.delayedCall(90, () => img.active && img.clearTint());
-      a.fx.impact(img.x, img.y, true);
+      a.fx.impact(at.x, at.y, true);
       a.sfx(o.sfx?.bat ?? 'sfx_hitclang');
-      sc.events.emit('tray-clang', img.x, img.y, 0.6);
-      a.quip(img.x, img.y - 70, 'BATTED!', '#7dff9a', 38);
+      sc.events.emit('tray-clang', at.x, at.y, 0.6);
+      a.quip(at.x, at.y - 70, 'BATTED!', '#7dff9a', 38);
     },
   });
   return {

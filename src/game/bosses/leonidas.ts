@@ -515,7 +515,9 @@ const xerxes = (): Brain => {
         });
       },
     });
-    a.sc.tweens.add({ targets: prop.img, y: y + 10, angle: { from: -4, to: 4 }, duration: 140, yoyo: true, repeat: -1 });
+    // (its jolt moves where it's hit: on Phaser's time still, as it always was; core-split-plan.md, stage 3's left-overs)
+    a.sc.tweens.add({ targets: prop.at, y: y + 10, duration: 140, yoyo: true, repeat: -1 });
+    a.sc.tweens.add({ targets: prop.img, angle: { from: -4, to: 4 }, duration: 140, yoyo: true, repeat: -1 });
     const ring = timerRing(a, () => (live ? { x, y } : null), 130, 0xff5a3a, () => 1 - (a.now() - t0) / sec);
     const end = () => {
       live = false;

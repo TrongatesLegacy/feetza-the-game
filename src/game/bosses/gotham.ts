@@ -22,7 +22,7 @@
 //   your peel (1 smack or a 1 s peel stun). When the round is over his guard drops for 6.5 s, dizzy (2 s more and
 //   a big hit if you beat every prop). Mild: 3 props, slower, never a pizza's last slice.
 
-import { clockOf } from '../../core/clock';
+import { aliasTweens, clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { BACKDROPS, type ArenaId, type BackdropId } from '../../art/backdrops';
 import { H, HOVER_Y, TABLE_Y, W } from '../../config';
@@ -713,8 +713,12 @@ const jokester = (): Brain => {
 
   const armGift = (a: Arena, p: Pizza, img: Phaser.GameObjects.Image, s: number) => {
     let done = false;
+    // (where it is: state the smack reads; the picture follows it)
+    const at = { x: img.x, y: img.y };
+    aliasTweens(img, at);
     const sparkle = a.sc.time.addEvent({ delay: 260, loop: true, callback: () => img.active && a.fx.glint(img.x + (crand() - 0.5) * 80 * s * 5, img.y - 30) });
-    a.sc.tweens.add({ targets: img, y: img.y - 10, duration: 400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    // (its bob moves where it's hit: on Phaser's time still, as it always was; core-split-plan.md, stage 3's left-overs)
+    a.sc.tweens.add({ targets: at, y: at.y - 10, duration: 400, yoyo: true, repeat: -1, ease: 'Sine.InOut', onUpdate: () => img.active && (img.y = at.y) });
     const finish = () => {
       done = true;
       sparkle.remove();
@@ -722,10 +726,10 @@ const jokester = (): Brain => {
     };
     a.addClickable({
       get x() {
-        return img.x;
+        return at.x;
       },
       get y() {
-        return img.y;
+        return at.y;
       },
       r: 80,
       priority: 2,

@@ -11,9 +11,9 @@ import { heroSighting } from './sightings';
 import { charybdis } from './acts/act9';
 import { crand } from '../systems/cosmeticRandom';
 
-export type EventId = 'balloon' | 'drone' | 'moth' | 'seagull' | 'chest' | 'mimic' | 'sighting'
-  // Act 9 · Greek myths
-  | 'charybdis';
+// (which events there are, their names and the roll: the core's, src/core/waveEvents.ts)
+import type { EventId } from '../core/waveEvents';
+export { eventName, rollEvent, type EventId } from '../core/waveEvents';
 
 export interface EventRewards {
   tips(n: number, x: number, y: number): void;
@@ -35,37 +35,6 @@ export interface EventRewards {
   missed?(id: EventId): void;
 }
 
-const EVENT_NAMES: Record<EventId, string> = {
-  balloon: 'TIP BALLOON',
-  drone: 'DELIVERY DRONE',
-  moth: 'PEPPER MOTH',
-  seagull: 'GOLDEN SEAGULL',
-  chest: 'PIZZA BOX CHEST',
-  mimic: 'PIZZA BOX CHEST',
-  sighting: 'HERO SIGHTING',
-  // Act 9 · Greek myths
-  charybdis: 'CHARYBDIS',
-};
-
-export function eventName(id: EventId): string {
-  return EVENT_NAMES[id];
-}
-
-/** Pick an event for this wave, or null. Never on boss or mini-boss waves.
- * sighting: this wave's chance of a hero sighting (src/game/sightings.ts), rolled first.
- * (Tartarus swaps some for Charybdis: src/game/acts/act9.ts.) */
-export function rollEvent(rate: number, sighting = 0): EventId | null {
-  if (sighting > 0 && Math.random() < sighting) return 'sighting';
-  if (Math.random() > rate) return null;
-  const r = Math.random();
-  if (r < 0.26) return 'balloon';
-  if (r < 0.46) return 'drone';
-  if (r < 0.62) return 'moth';
-  if (r < 0.67) return 'seagull';
-  if (r < 0.92) return 'chest';
-  return 'mimic';
-}
-
 /** Start an event; it runs itself (flight path, clicks, rewards) until it leaves or pays out. */
 export function startEvent(a: Arena, id: EventId, rw: EventRewards): void {
   rw.firstSighting(id);
@@ -81,6 +50,8 @@ export function startEvent(a: Arena, id: EventId, rw: EventRewards): void {
   const fromLeft = Math.random() < 0.5;
   const x0 = fromLeft ? -150 : W + 150;
   const x1 = fromLeft ? W + 150 : -150;
+  // (where it is: state the smack reads; the picture follows it)
+  const at = { x: x0, y: cfg.y };
   const img = a.sc.add.image(x0, cfg.y, cfg.key).setFlipX(!fromLeft && id !== 'balloon');
   a.fxLayer.add(img);
   a.sfx(cfg.sfx, { volume: 0.6 });
@@ -96,10 +67,11 @@ export function startEvent(a: Arena, id: EventId, rw: EventRewards): void {
     duration: (cfg.sec + (rw.flyerSec ?? 0)) * 1000,
     onUpdate: () => {
       const k = st.t;
-      img.x = x0 + (x1 - x0) * k;
+      at.x = x0 + (x1 - x0) * k;
       const wob = id === 'moth' ? Math.sin(k * 40) * 60 : id === 'balloon' ? Math.sin(k * 8) * 20 : Math.sin(k * 14) * 12;
-      img.y = cfg.y + wob;
-      sh.x = img.x;
+      at.y = cfg.y + wob;
+      img.setPosition(at.x, at.y);
+      sh.x = at.x;
       if (id === 'drone') img.rotation = Math.sin(k * 30) * 0.05;
     },
     onComplete: () => {
@@ -112,10 +84,10 @@ export function startEvent(a: Arena, id: EventId, rw: EventRewards): void {
   });
   a.addClickable({
     get x() {
-      return img.x;
+      return at.x;
     },
     get y() {
-      return img.y;
+      return at.y;
     },
     r: 90,
     event: true,
@@ -132,7 +104,7 @@ export function startEvent(a: Arena, id: EventId, rw: EventRewards): void {
         return;
       }
       done = true;
-      const { x, y } = img;
+      const { x, y } = at;
       rw.done(id, x, y);
       if (id === 'balloon') {
         a.sfx('sfx_pop');

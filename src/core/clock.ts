@@ -339,6 +339,23 @@ export class ClockTween {
   }
 }
 
+/** What a picture stands for on the clock (aliasTweens). */
+const ALIASES = new WeakMap<object, object[]>();
+
+/** Killing `picture`'s tweens (or asking if it's tweening) reaches `state`'s too: a foot's picture stands for its
+ *  state's own motions (a blink, the yank as it dies), which used to be tweens of the picture itself, so a fight that
+ *  stops the picture's tweens stops them as before (docs/core-split-plan.md, stage 3). */
+export function aliasTweens(picture: object, state: object): void {
+  const list = ALIASES.get(picture);
+  if (list) list.push(state);
+  else ALIASES.set(picture, [state]);
+}
+
+/** What `picture` stands for (aliasTweens): the scene's tween manager stops their Phaser tweens with the picture's. */
+export function tweenAliases(picture: object): readonly object[] {
+  return ALIASES.get(picture) ?? [];
+}
+
 /** The game clock: tweens and timers on the world's time. */
 export class GameClock {
   /** Game seconds since the clock began. */
@@ -366,14 +383,17 @@ export class GameClock {
     return this.tween({ duration: Math.max(1, cfg.delay), repeat: cfg.loop ? -1 : (cfg.repeat ?? 0), onRepeat: () => fn(), onComplete: () => fn() });
   }
 
-  /** Stop every tween moving `target` (or any of `targets`), as Phaser's killTweensOf. */
+  /** Stop every tween moving `target` (or any of `targets`), as Phaser's killTweensOf; and those of what each stands
+   *  for (aliasTweens). */
   killTweensOf(targets: object | readonly object[]): void {
     const set = new Set<unknown>(Array.isArray(targets) ? targets : [targets]);
+    for (const t of [...set]) for (const also of ALIASES.get(t as object) ?? []) set.add(also);
     for (const tw of this.list) if (tw.targets.some((t) => set.has(t))) tw.stop();
   }
 
   isTweening(target: object): boolean {
-    return this.list.some((tw) => !tw.done && tw.targets.includes(target as Target));
+    const also = ALIASES.get(target) ?? [];
+    return this.list.some((tw) => !tw.done && (tw.targets.includes(target as Target) || also.some((a) => tw.targets.includes(a as Target))));
   }
 
   /** Move the clock on by `sec` game seconds: every tween in the order it was added. One added meanwhile starts on

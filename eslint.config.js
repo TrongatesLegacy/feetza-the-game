@@ -74,6 +74,12 @@ export default tseslint.config(
     ],
     rules: { 'effects/no-gameplay-in-timers': 'error' },
   },
+  // stage 3 (state and view): the core (src/core/) imports nothing from Phaser, nothing that reaches it, and uses
+  // nothing of the page (tools/eslint/core.js)
+  {
+    files: ['src/core/**/*.ts'],
+    rules: { 'effects/core-is-plain': 'error' },
+  },
   // …and the perks' one-offs never check stale, frozen or possessed themselves: the trigger bus's off-switch does
   {
     files: ['src/game/pizzaPerks.ts', 'src/game/pizzaLegends.ts', 'src/game/pizzaLegends3.ts'],

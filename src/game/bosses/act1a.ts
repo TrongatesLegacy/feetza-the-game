@@ -1,7 +1,7 @@
 // Boss brains, Stages 1–3: headwaiter (and his delivery waiters), bigfoot, sweep, ironheel, sandcastle, clownking.
 // Shared helpers and the heat scaling live in ./kit.ts; the helpers below are only used by these six.
 
-import { clockOf } from '../../core/clock';
+import { aliasTweens, clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { HOVER_Y, W } from '../../config';
 import { FOOT_BY_ID } from '../../data/feet';
@@ -1073,7 +1073,7 @@ const sweep = (): Brain => {
   const hop = new Every(4.5, 3);
   const brick = new Every(3.5, 2);
   let pending = false;
-  let chimneys: { p: Pizza; img: Phaser.GameObjects.Image; bricks: number }[] = [];
+  let chimneys: { p: Pizza; img: Phaser.GameObjects.Image; bricks: number; at: { x: number; y: number } }[] = [];
   const BRICK = 30;
   const MAX_BRICKS = 5;
   const clearChimneys = () => {
@@ -1120,14 +1120,15 @@ const sweep = (): Brain => {
       for (const p of a.alivePizzas()) {
         const img = a.sc.add.image(p.x, p.y + 30, 'p_chimney').setOrigin(0.5, 0).setScale(p.radius / 154);
         a.underLayer.add(img);
-        const c = { p, img, bricks: 0 };
+        // (where it stands: state the smack reads; the picture is drawn there)
+        const c = { p, img, bricks: 0, at: { x: p.x, y: p.y + 30 } };
         chimneys.push(c);
         a.addClickable({
           get x() {
-            return img.x;
+            return c.at.x;
           },
           get y() {
-            return img.y + 60;
+            return c.at.y + 60;
           },
           r: 90,
           priority: 1,
@@ -1186,7 +1187,11 @@ const sweep = (): Brain => {
           c.img.destroy();
           return false;
         });
-        for (const c of chimneys) c.img.setPosition(c.p.x, c.p.y + 30);
+        for (const c of chimneys) {
+          c.at.x = c.p.x;
+          c.at.y = c.p.y + 30;
+          c.img.setPosition(c.at.x, c.at.y);
+        }
         brick.every = hz.cooldown(3.5);
         if (brick.tick(dt)) {
           for (const c of chimneys) {
@@ -1215,7 +1220,7 @@ const ironheel = (): Brain => {
   let blastT = 2.5;
   let rocketBusyUntil = 0;
   let blast: { end(): void; tick(dt: number): void } | null = null;
-  let pistons: { p: Pizza; col: Phaser.GameObjects.Image; valve: Phaser.GameObjects.Image; lift: number; lockT: number }[] = [];
+  let pistons: { p: Pizza; col: Phaser.GameObjects.Image; valve: Phaser.GameObjects.Image; lift: number; lockT: number; at: { x: number; y: number } }[] = [];
   const clearPistons = () => {
     for (const s of pistons) {
       s.col.destroy();
@@ -1301,11 +1306,12 @@ const ironheel = (): Brain => {
       clockOf(a.sc).tween({ targets: r, y: toY, duration: 380, ease: 'Quad.In', onComplete: () => (r.destroy(), onHit()) });
     };
     a.addClickable({
+      // (where the launcher is: the slide's state, lx and ly; the picture is drawn there)
       get x() {
-        return lnc.x;
+        return lx;
       },
       get y() {
-        return lnc.y;
+        return ly;
       },
       r: 120,
       // a foot right on top of it still takes the smack, so it never eats a save
@@ -1317,7 +1323,7 @@ const ironheel = (): Brain => {
         if (inLane) {
           // under his lane: it fires straight up at him and the blast fizzles
           over = true;
-          rocket(lnc.x, f.cy, () => {
+          rocket(lx, f.cy, () => {
             a.fx.explosion(f.x, f.y, 160);
             a.sfx('sfx_ironheel_blast', { volume: 0.7, rate: 1.2 });
             a.sfx('sfx_crit');
@@ -1330,7 +1336,7 @@ const ironheel = (): Brain => {
         // another lane: it clears the feet in that lane
         reload = 0.8;
         lnc.setTint(0x8a909a);
-        const x = lnc.x;
+        const x = lx;
         rocket(x, 0, () => {
           a.fx.explosion(x, 240, 90);
           for (const o of a.allFeet()) {
@@ -1505,14 +1511,15 @@ const ironheel = (): Brain => {
           a.underLayer.add(col);
           const valve = a.sc.add.image(p.x + p.radius * 0.95, p.baseY + 40, 'p_valve');
           a.fxLayer.add(valve);
-          const s = { p, col, valve, lift: 0, lockT: 0 };
+          // (where the valve is: state the smack reads; the picture is drawn there)
+          const s = { p, col, valve, lift: 0, lockT: 0, at: { x: p.x + p.radius * 0.95, y: p.baseY + 40 } };
           pistons.push(s);
           a.addClickable({
             get x() {
-              return valve.x;
+              return s.at.x;
             },
             get y() {
-              return valve.y;
+              return s.at.y;
             },
             r: 60,
             priority: 2,
@@ -1572,7 +1579,9 @@ const ironheel = (): Brain => {
           if (s.lockT <= 0) s.valve.clearTint();
         }
         s.col.setPosition(s.p.x, s.p.y + 30);
-        s.valve.setPosition(s.p.x + s.p.radius * 0.95, s.p.y + 40);
+        s.at.x = s.p.x + s.p.radius * 0.95;
+        s.at.y = s.p.y + 40;
+        s.valve.setPosition(s.at.x, s.at.y);
       }
       if (press.tick(dt)) {
         const free = pistons.filter((s) => s.lockT <= 0 && !s.p.dead);
@@ -1970,20 +1979,24 @@ const clownking = (): Brain => {
         const x = 340 + Math.random() * 1240;
         const y = 300 + Math.random() * 300;
         // it leaves from his toe, in view even while he hovers high
-        const img = a.sc.add.image(f.x, Math.max(f.cy, 240), 'p_pie2').setScale(0.45);
+        // (where it is: state the smack reads, flown on the clock; the picture follows it, and stopping the picture's
+        // tweens stops its flight too)
+        const at = { x: f.x, y: Math.max(f.cy, 240) };
+        const img = a.sc.add.image(at.x, at.y, 'p_pie2').setScale(0.45);
+        aliasTweens(img, at);
         a.fxLayer.add(img);
         a.sfx('sfx_clownking_pie');
         a.quip(f.x, f.cy - 160, 'PIE!', '#ffffff', 44);
         let blocked = false;
         // a slow lob that grows as it comes at the screen: there's time to smack it out of the air
+        clockOf(a.sc).tween({ targets: img, angle: 360, scale: 1.05, duration: 1150, ease: 'Quad.In' });
         clockOf(a.sc).tween({
-          targets: img,
+          targets: at,
           x,
           y,
-          angle: 360,
-          scale: 1.05,
           duration: 1150,
           ease: 'Quad.In',
+          onUpdate: () => img.setPosition(at.x, at.y),
           onComplete: () => {
             if (blocked) return;
             blocked = true;
@@ -1996,10 +2009,10 @@ const clownking = (): Brain => {
         });
         a.addClickable({
           get x() {
-            return img.x;
+            return at.x;
           },
           get y() {
-            return img.y;
+            return at.y;
           },
           r: 150,
           priority: 2,

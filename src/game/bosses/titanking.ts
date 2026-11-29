@@ -31,7 +31,7 @@
 //
 // Gameplay rolls use the game's seeded Math.random (rnd()); everything only for show uses crand().
 
-import { type ClockTween, clockOf } from '../../core/clock';
+import { type ClockTween, aliasTweens, clockOf } from '../../core/clock';
 import { FOOT_BY_ID } from '../../data/feet';
 import { warmLive } from '../liveKit';
 import Phaser from 'phaser';
@@ -850,7 +850,10 @@ const titanking = (): Brain => {
     const RS = TF.rock.px / TF.RES;
     // it cracks loose out of the roof's dark just under the HUD band, a hot rim round it
     const top = x > 440 && x < 1480 ? 300 : 210;
+    // (where it is: state the smack reads; the picture follows it, and stopping the picture's tweens stops its motion)
+    const at = { x, y: top - 90 };
     const img = a.sc.add.image(x, top - 90, 'tk_rock0').setScale(RS * 0.5).setAngle(pm() * 30).setAlpha(0);
+    aliasTweens(img, at);
     const rim = a.sc.add.image(x, top - 90, 'glow').setTint(0xff7a2a).setBlendMode(Phaser.BlendModes.ADD).setScale(0.9).setAlpha(0);
     a.fxLayer.add([rim, img]);
     a.sc.tweens.add({ targets: img, alpha: 1, scale: RS, duration: 260, ease: 'Back.Out' });
@@ -884,17 +887,19 @@ const titanking = (): Brain => {
       sh.destroy();
     });
     // it breaks loose (wobbling down out of the roof), then drops
-    a.sc.tweens.add({ targets: img, y: top, duration: warn * 1000, ease: 'Back.Out' });
+    // (it breaks loose on Phaser's time still, as it always has: core-split-plan.md, stage 3's left-overs)
+    a.sc.tweens.add({ targets: at, y: top, duration: warn * 1000, ease: 'Back.Out', onUpdate: () => (img.y = at.y) });
     a.sc.tweens.add({ targets: img, angle: img.angle + 8, duration: 90, yoyo: true, repeat: 2 });
     clockOf(a.sc).after(warn * 1000, () => {
       if (!live) return;
       a.sfx('sfx_titanking_rockfall', { throttle: 150 });
       a.sc.tweens.add({ targets: img, angle: img.angle + pm() * 160, duration: fall * 1000 });
       fallTw = clockOf(a.sc).tween({
-        targets: img,
+        targets: at,
         y: ty,
         duration: fall * 1000,
         ease: 'Quad.In',
+        onUpdate: () => (img.y = at.y),
         onComplete: () => {
           if (!live) return;
           end();
@@ -913,16 +918,16 @@ const titanking = (): Brain => {
     });
     a.addClickable({
       get x() {
-        return img.x;
+        return at.x;
       },
       get y() {
-        return img.y;
+        return at.y;
       },
       r: 0,
       priority: 2,
       label: 'falling rock',
       // a generous target: it's moving, and it's the point of the moment
-      contains: (px, py) => Math.abs(px - img.x) < 150 && Math.abs(py - img.y) < 160,
+      contains: (px, py) => Math.abs(px - at.x) < 150 && Math.abs(py - at.y) < 160,
       alive: () => live,
       hit: () => {
         if (!live) return;

@@ -698,7 +698,7 @@ export function startDevour(a: Arena, o: DevourOpts): Devour {
       land0 = k > 0.45 ? sat(1 - (k - 0.45) / 0.35) : 0;
       if (k > 0.8 && rootHome) homePizza();
     }
-    const rs = p.s * pz.s;
+    const rs = p.scale * pz.s;
     // the inhale: streaks of air and heat rush in; toppings and crumbs peel off the pizza
     if (suck > 0.05) {
       const nS = dt * 110 * suck;
@@ -995,7 +995,7 @@ export function startDevour(a: Arena, o: DevourOpts): Devour {
         case 'top':
         case 'crumb': {
           const img = b.img!;
-          const dsc = b.s0 ? lerp(1, (S_MOUTH / Math.max(0.3, b.s0 / p.s)) * 0.8 * (b.s0 / p.s), b.depth ?? 0) : 1;
+          const dsc = b.s0 ? lerp(1, (S_MOUTH / Math.max(0.3, b.s0 / p.scale)) * 0.8 * (b.s0 / p.scale), b.depth ?? 0) : 1;
           const sp = Math.hypot(b.vx, b.vy);
           const stretch = sp > 300 ? Math.min(0.6, sp / 3000) : 0;
           img.setPosition(b.x, b.y).setRotation(b.rot ?? 0).setScale(b.s * dsc * (1 + stretch) * (b.kind === 'crumb' ? 1 : 0.85), b.s * dsc * (1 - stretch * 0.4) * (b.kind === 'crumb' ? 1 : 0.85)).setAlpha(b.sucked ? 1 : 1 - ramp(k, 0.6, 1));

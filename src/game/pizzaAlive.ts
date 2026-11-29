@@ -726,7 +726,7 @@ export interface AliveHost {
   scene: Phaser.Scene;
   type: PizzaType;
   root: Phaser.GameObjects.Container;
-  s: number;
+  scale: number;
   dead: boolean;
   stale: boolean;
   perkFrozen: boolean;
@@ -847,7 +847,7 @@ export class PizzaAlive {
     }
     if (this.set.aura) {
       const make = AURAS[p.id] ?? testAura;
-      this.aura = make({ scene: this.sc, under: this.under, mid: this.mid, top: this.top, s: () => this.host.s, col: p.finish?.glow ?? 0xffc83a, square: this.sq, flags: () => this.host.flags ?? {} });
+      this.aura = make({ scene: this.sc, under: this.under, mid: this.mid, top: this.top, s: () => this.host.scale, col: p.finish?.glow ?? 0xffc83a, square: this.sq, flags: () => this.host.flags ?? {} });
     }
     // the peel's painted layers (from the art cache, else painted in idle time): its real points, light map and
     // hopping pieces
@@ -962,7 +962,7 @@ export class PizzaAlive {
 
   /** Where the pie is now (local): its middle, radii; the plate's. */
   private frame(): AuraFrame {
-    const s = this.host.s;
+    const s = this.host.scale;
     const lift = sideFor(this.host.type.shape) * s;
     const calz = this.host.type.shape === 'calzone';
     const cy = -lift + (calz ? (CALZONE_CY + PIZZA_R * 0.3 - PIZZA_SIZE / 2) * TILT * s : 0);
@@ -971,7 +971,7 @@ export class PizzaAlive {
 
   /** Art space (top-down px) to local. */
   private toLocal(ax: number, ay: number): [number, number] {
-    const s = this.host.s;
+    const s = this.host.scale;
     return [(ax - PIZZA_SIZE / 2) * s, -sideFor(this.host.type.shape) * s + (ay - PIZZA_SIZE / 2) * TILT * s];
   }
 
@@ -984,7 +984,7 @@ export class PizzaAlive {
 
   /** Lay the fixed pieces out for the pizza's size now (after a layout). */
   place(): void {
-    const s = this.host.s;
+    const s = this.host.scale;
     const f = this.frame();
     const lift = sideFor(this.host.type.shape) * s;
     const k = (PIZZA_SIZE * s) / 200;
@@ -1043,7 +1043,7 @@ export class PizzaAlive {
 
   private living(dt: number, life: number, basic: boolean, f: AuraFrame): void {
     const tr = this.tr;
-    const s = this.host.s;
+    const s = this.host.scale;
     // bubbles: blisters swell and pop on the cheese (or the sauce; a calzone's vents)
     if (tr.bubbles || tr.calzone) {
       const live = this.parts.filter((p) => p.bubble).length;
@@ -1098,7 +1098,7 @@ export class PizzaAlive {
         if (!this.onSlice(pts[j * 2], pts[j * 2 + 1])) continue;
         const [x, y] = this.toLocal(pts[j * 2], pts[j * 2 + 1]);
         if (this.onFace(x, y)) continue;
-        this.spawn(this.top, 'pza_glint', x, y, { life: 0.5 + crand() * 0.3, s0: 0.05, s1: (0.75 + crand() * 0.4) * this.host.s, a: 1, fade: 'inout', add: true, spin: 1.2 });
+        this.spawn(this.top, 'pza_glint', x, y, { life: 0.5 + crand() * 0.3, s0: 0.05, s1: (0.75 + crand() * 0.4) * this.host.scale, a: 1, fade: 'inout', add: true, spin: 1.2 });
       }
     const sw = this.sweep;
     if (!sw || !g || calm) return;
@@ -1139,7 +1139,7 @@ export class PizzaAlive {
 
   private idle(dt: number, f: AuraFrame, calm: boolean): void {
     const L = EL[this.el];
-    const s = this.host.s;
+    const s = this.host.scale;
     const k = calm ? 0.4 : 1;
     // orbiting motes, round the crust (behind the pie where they pass behind it)
     for (const o of this.orbit) {
@@ -1213,7 +1213,7 @@ export class PizzaAlive {
   stomp(worldX: number): void {
     if (this.destroyed || !this.sc.sys.settings.visible || aliveDev.off) return;
     const f = this.frame();
-    const s = this.host.s;
+    const s = this.host.scale;
     const calm = f.calm;
     const basic = f.basic;
     const n = calm ? 0.4 : basic ? 0.6 : 1;
@@ -1248,7 +1248,7 @@ export class PizzaAlive {
     if (!this.hops.length || !data) return;
     const al = this.host.alive;
     let any = false;
-    const s = this.host.s;
+    const s = this.host.scale;
     for (const h of this.hops) {
       const ok = al[sliceAt(this.host.type.shape, al.length, h.ax, h.ay)];
       // (pieces by the face stay put: one hopping would pass over it)
@@ -1274,7 +1274,7 @@ export class PizzaAlive {
   private stepHops(dt: number): void {
     if (this.hopT < 0) return;
     this.hopT += dt;
-    const s = this.host.s;
+    const s = this.host.scale;
     const g = this.strings!;
     g.clear();
     const stringy = this.tr.cheese >= 0.45;
@@ -1319,7 +1319,7 @@ export class PizzaAlive {
 
   /** Its element bursting out (stomped, Epic and up) or its named effect (its perk firing). */
   private burst(lx: number, f: AuraFrame, n: number, power: number): void {
-    const s = this.host.s;
+    const s = this.host.scale;
     const L = EL[this.el];
     const el = this.el;
     // a ring of its colour on the table round it
@@ -1363,7 +1363,7 @@ export class PizzaAlive {
     if (this.t - this.lastPop < 0.5) return;
     this.lastPop = this.t;
     const f = this.frame();
-    const s = this.host.s;
+    const s = this.host.scale;
     const calm = f.calm;
     const basic = f.basic;
     // a small pop of its colour: a ring on the table and a few motes
@@ -1397,7 +1397,7 @@ export class PizzaAlive {
   }
 
   private sigCtx(calm: boolean): SigCtx {
-    return { scene: this.sc, x: this.host.x, y: this.host.surfaceY, s: this.host.s, layer: aliveHooks.layer?.() ?? null, under: this.under, light: !!aliveHooks.bossFight?.(), calm };
+    return { scene: this.sc, x: this.host.x, y: this.host.surfaceY, s: this.host.scale, layer: aliveHooks.layer?.() ?? null, under: this.under, light: !!aliveHooks.bossFight?.(), calm };
   }
 
   /** Is an art-space point on a slice that's still there? */

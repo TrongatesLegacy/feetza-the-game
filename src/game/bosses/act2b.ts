@@ -35,7 +35,7 @@ export class Bin {
 }
 
 /** The private sprite inside a foot or pizza, for tints its own redraws would otherwise wipe. */
-const imgOf = (o: Foot | Pizza) => (o as unknown as { img: Phaser.GameObjects.Image }).img;
+const imgOf = (o: Foot | Pizza) => o.v.img;
 
 /** The scene is the Arena; the Arena has no call to end a brain freeze early, so the hot-water bowl
  * shortens the scene's peel-slow timer directly (it clears its own tint on the next tick). */
@@ -148,7 +148,7 @@ export function laneFall(a: Arena, p: Pizza, o: FallOpts, bin: Bin): void {
     y: top - 120,
     scale: o.scale,
     hits: o.hits ?? 1,
-    contains: (px, py) => Math.abs(px - prop.img.x) < o.halfW && Math.abs(py - prop.img.y) < o.halfH,
+    contains: (px, py) => Math.abs(px - prop.at.x) < o.halfW && Math.abs(py - prop.at.y) < o.halfH,
     follow: () => ({ x: p.x + (o.jitter ? (Math.random() - 0.5) * o.jitter : 0), y: yAt() }),
     label: o.label ?? 'SMASHED!',
     badgeDy: o.badgeDy ?? 0,
@@ -171,8 +171,8 @@ export function laneFall(a: Arena, p: Pizza, o: FallOpts, bin: Bin): void {
     onComplete: () => {
       tw = null;
       if (ended) return;
-      const x = prop.img.x;
-      const y = prop.img.y;
+      const x = prop.at.x;
+      const y = prop.at.y;
       forget();
       if (!a.inWave() || p.dead) return;
       a.fx.explosion(x, y, 100);
@@ -1328,7 +1328,7 @@ const ECHO_TINT = 0x9ad8ff;
 /** Turn a summoned boss into a spectral echo: its colours washed into ghostly blue (so a purple clown or
  * a green croc still reads as "not the real thing"), see-through and flickering, with a cold glow. */
 function ghostify(a: Arena, e: Foot): void {
-  const parts = e as unknown as { img: Phaser.GameObjects.Image; leg: Phaser.GameObjects.TileSprite; cuff?: Phaser.GameObjects.Image };
+  const parts = e.v;
   const objs = [parts.img, parts.leg, parts.cuff].filter((o): o is Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite => !!o);
   for (const o of objs) {
     const cm = o.preFX?.addColorMatrix();

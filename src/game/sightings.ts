@@ -5,7 +5,7 @@
 // Also here: Batpeel's Signal, a secret. On night stages a winged shape sometimes lights up the clouds for a
 // few seconds; smacking it counts towards Batpeel.
 
-import { clockOf } from '../core/clock';
+import { aliasTweens, clockOf } from '../core/clock';
 import Phaser from 'phaser';
 import { W } from '../config';
 import type { Stats } from '../data/upgrades';
@@ -62,6 +62,8 @@ export function heroSighting(a: Arena, rw: EventRewards): void {
   const x1 = ltr ? W + 200 : -200;
   const sc = a.sc;
   const key = sc.textures.exists(fb.key) ? fb.key : 'soft';
+  // (where it is: state the smack reads; the picture follows it)
+  const at = { x: x0, y: fb.y };
   const img = sc.add.image(x0, fb.y, key).setScale(ltr ? 0.9 : -0.9, 0.9);
   a.fxLayer.add(img);
   // the squirrels come as a conga line: four more follow the leader
@@ -87,15 +89,16 @@ export function heroSighting(a: Arena, rw: EventRewards): void {
     duration: 3500,
     onUpdate: () => {
       const k = st.t;
-      img.x = x0 + (x1 - x0) * k;
-      img.y = fb.y + fb.path(k);
+      at.x = x0 + (x1 - x0) * k;
+      at.y = fb.y + fb.path(k);
+      img.setPosition(at.x, at.y);
       fb.extra?.(a, img, k, dir);
       for (const f of followers) {
         const kk = Math.max(0, k - f.lag);
         f.img.x = x0 + (x1 - x0) * kk;
         f.img.y = fb.y + fb.path(kk + 0.5);
       }
-      if (id === 'tophat' && !done && Math.abs(k - 0.5) < 0.01) dropCard(a, img.x, img.y);
+      if (id === 'tophat' && !done && Math.abs(k - 0.5) < 0.01) dropCard(a, at.x, at.y);
     },
     onComplete: () => {
       if (!done) {
@@ -107,10 +110,10 @@ export function heroSighting(a: Arena, rw: EventRewards): void {
   });
   a.addClickable({
     get x() {
-      return img.x;
+      return at.x;
     },
     get y() {
-      return img.y;
+      return at.y;
     },
     r: id === 'squirrels' ? 150 : 100,
     priority: 1,
@@ -127,7 +130,7 @@ export function heroSighting(a: Arena, rw: EventRewards): void {
         return;
       }
       done = true;
-      const { x, y } = img;
+      const { x, y } = at;
       bumpGoal(`sighting:${id}`);
       a.sfx('sfx_hero_catch');
       a.quip(x, y + 90, 'CAUGHT!', '#ffd23f', 50);
@@ -155,17 +158,21 @@ export function maybeSignal(a: Arena, backdrop: string | null, found: () => void
   // behind the feet, in the sky
   a.underLayer.add(img);
   let done = false;
-  sc.tweens.add({ targets: img, alpha: 0.75, duration: 900, yoyo: true, hold: 4200, onComplete: () => !done && img.destroy() });
-  sc.tweens.add({ targets: img, x: x + 40, duration: 6000 });
+  // (where it is and how strongly it shows: state the smack reads; the picture follows it. Its fade and drift run on
+  // Phaser's time still, as they always have: docs/core-split-plan.md, stage 3's left-overs)
+  const at = { x, y, alpha: 0 };
+  aliasTweens(img, at);
+  sc.tweens.add({ targets: at, alpha: 0.75, duration: 900, yoyo: true, hold: 4200, onUpdate: () => img.active && img.setAlpha(at.alpha), onComplete: () => !done && img.destroy() });
+  sc.tweens.add({ targets: at, x: x + 40, duration: 6000, onUpdate: () => img.active && (img.x = at.x) });
   a.addClickable({
     get x() {
-      return img.x;
+      return at.x;
     },
     get y() {
-      return img.y;
+      return at.y;
     },
     r: 90,
-    alive: () => !done && img.alpha > 0.2,
+    alive: () => !done && at.alpha > 0.2,
     hit: () => {
       if (done) return;
       done = true;

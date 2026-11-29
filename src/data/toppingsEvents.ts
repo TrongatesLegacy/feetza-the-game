@@ -6,7 +6,7 @@ import type { Upgrade } from './upgrades';
 import { NeedsMeter } from './itemKinds';
 import { Rarity } from './rarity';
 import { Effect, Op, Stat, Trick, Unit } from '../effects';
-import { eventName, type EventId } from '../game/events';
+import { eventName, type EventId } from '../core/waveEvents';
 import { Topping } from './toppingDefs';
 
 /** The hero sighting event is being built separately: its toppings switch on once it exists. */

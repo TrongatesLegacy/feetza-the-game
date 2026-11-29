@@ -1,7 +1,7 @@
 // Boss brains, Stages 7–9: doughboy, nonna, pigeonking, gargoyle, jellyfish, kraken.
 // Shared helpers and the heat scaling live in ./kit.ts. Props are drawn in src/content/props/act2a.ts.
 
-import { type ClockTween, clockOf } from '../../core/clock';
+import { type ClockTween, aliasTweens, clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import type { Arena } from '../arena';
 import type { Foot } from '../Foot';
@@ -30,7 +30,11 @@ function drop(a: Arena, f: Foot, p: Pizza, key: string, sec: number, label: stri
   a.sc.tweens.add({ targets: col, alpha: { from: 0.5, to: 1 }, duration: 300, yoyo: true, repeat: -1 });
   a.quip(tx, ty - 150, '!', look.color ?? '#ff8a6a', 60);
   const scale = look.scale ?? 0.8;
+  // (where it is: state the smack reads, falling on the clock; the picture follows it, and stopping the picture's
+  // tweens stops its fall too)
+  const at = { x: tx, y: top };
   const img = a.sc.add.image(tx, top, key).setScale(0);
+  aliasTweens(img, at);
   if (look.tint !== undefined && key === 'p_snowball') img.setTint(look.tint);
   a.fxLayer.add(img);
   a.sfx('sfx_warning', { volume: 0.35, rate: 1.3, throttle: 200 });
@@ -55,17 +59,20 @@ function drop(a: Arena, f: Foot, p: Pizza, key: string, sec: number, label: stri
       return;
     }
     a.sfx('sfx_whoosh', { volume: 0.5, rate: 0.7 });
+    // (its spin is a look, beside the fall)
+    const spin = clockOf(a.sc).tween({ targets: img, angle: 200, duration: fall * 1000, ease: 'Linear' });
     clockOf(a.sc).tween({
-      targets: img,
+      targets: at,
       y: ty,
-      angle: 200,
       duration: fall * 1000,
       ease: 'Linear',
       // the boss went down (or the wave ended) mid-fall: it goes too, instead of hanging over the pizza
       onUpdate: (tw) => {
+        if (!done) img.y = at.y;
         if (done || (f.alive && a.inWave())) return;
         finish();
         tw.stop();
+        spin.stop();
         a.sc.tweens.add({ targets: img, alpha: 0, scale: img.scale * 0.6, duration: 200, onComplete: () => img.destroy() });
       },
       onComplete: () => {
@@ -82,14 +89,14 @@ function drop(a: Arena, f: Foot, p: Pizza, key: string, sec: number, label: stri
   });
   a.addClickable({
     get x() {
-      return img.x;
+      return at.x;
     },
     get y() {
-      return img.y;
+      return at.y;
     },
     r: 120,
     priority: 2,
-    contains: (x, y) => Math.abs(x - img.x) < 110 && Math.abs(y - img.y) < 140,
+    contains: (x, y) => Math.abs(x - at.x) < 110 && Math.abs(y - at.y) < 140,
     alive: () => !done,
     hit: () => {
       if (done) return;
@@ -303,7 +310,7 @@ const nonna = (): Brain => {
       hits: h.hits(4),
       sec: warn + travel,
       follow: () => ({ x: cx, y: st.y }),
-      contains: (x, y) => !!pin && Math.abs(x - pin.img.x) < 760 * scale && Math.abs(y - pin.img.y) < 110 * scale + 30,
+      contains: (x, y) => !!pin && Math.abs(x - pin.at.x) < 760 * scale && Math.abs(y - pin.at.y) < 110 * scale + 30,
       // the counter sits on the middle of the barrel (above it is the boss bar)
       badgeDy: 0,
       label: 'STOPPED!',
@@ -1250,6 +1257,8 @@ const kraken = (): Brain => {
     a.sfx('sfx_kraken_squirt');
     // squirted from under its toes (from its middle it was lost against its own purple)
     const from = { x: f.x, y: Math.max(300, f.y - 20) };
+    // (where the blob is: state the smack reads; the picture follows it)
+    const bat = { x: from.x, y: from.y };
     const blob = a.sc.add.image(from.x, from.y, 'p_inkblob').setScale(0.42);
     a.fxLayer.add(blob);
     let blocked = false;
@@ -1274,6 +1283,8 @@ const kraken = (): Brain => {
       onUpdate: () => {
         const at = pos(k.t);
         const ahead = pos(Math.min(1, k.t + 0.02));
+        bat.x = at.x;
+        bat.y = at.y;
         blob.setPosition(at.x, at.y).setScale(0.42 + k.t * 0.2);
         // the drop's point trails behind it along the arc
         if (Math.hypot(ahead.x - at.x, ahead.y - at.y) > 0.5) blob.setRotation(Math.atan2(-(ahead.x - at.x), ahead.y - at.y));
@@ -1307,10 +1318,10 @@ const kraken = (): Brain => {
     });
     a.addClickable({
       get x() {
-        return blob.x;
+        return bat.x;
       },
       get y() {
-        return blob.y;
+        return bat.y;
       },
       r: 90,
       priority: 2,

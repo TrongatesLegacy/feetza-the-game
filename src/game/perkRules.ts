@@ -9,7 +9,7 @@
 import type { PizzaPerk } from '../data/pizzas';
 import { Rule, RULE_DEFS, RuleBy, type RuleData, type RuleId } from '../effects/rule';
 import { pickEnh } from '../effects/status';
-import type { Pizza } from './Pizza';
+import type { PizzaState as Pizza } from '../core/pizza';
 import { PERK_EFFECTS } from './perkEffects';
 
 /** Each perk's rules, and the perks declaring each rule (in the order they're declared). */

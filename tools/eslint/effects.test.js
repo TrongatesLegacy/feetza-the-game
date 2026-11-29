@@ -420,6 +420,38 @@ run('no-gameplay-in-timers', {
   ].map((c) => (typeof c === 'string' ? { code: c, errors: [{ messageId: 'call' }] } : c)),
 });
 
+// ——— the core is plain (stage 3): no Phaser, no page ———
+{
+  const fx = (f) => new URL(`./fixtures/core-plain/${f}`, import.meta.url).pathname;
+  const at = fx('core/x.ts');
+  run('core-is-plain', {
+    valid: [
+      { code: "import { plain } from '../lib/plain';\nexport const a = plain;", filename: at },
+      { code: "import type { middle } from '../lib/middle';\nexport type M = typeof middle;", filename: at },
+      { code: "import type { far } from '../lib/far';\nexport type F = typeof far;", filename: at },
+      { code: 'const w = { window: 1 };\nexport const x = w.window + Math.max(1, 2);', filename: at },
+      { code: 'export function f(document: number): number {\n  return document + 1;\n}', filename: at },
+    ],
+    invalid: [
+      { code: "import Phaser from 'phaser';", filename: at, errors: [{ messageId: 'phaser' }] },
+      { code: "import type Phaser from 'phaser';", filename: at, errors: [{ messageId: 'phaser' }] },
+      { code: "import { view } from '../lib/view';", filename: at, errors: [{ messageId: 'phaser' }] },
+      { code: "import type { view } from '../lib/view';", filename: at, errors: [{ messageId: 'phaser' }] },
+      { code: "import { middle } from '../lib/middle';", filename: at, errors: [{ messageId: 'reaches' }] },
+      { code: "import { far } from '../lib/far';", filename: at, errors: [{ messageId: 'reaches' }] },
+      { code: "export { far } from '../lib/far';", filename: at, errors: [{ messageId: 'reaches' }] },
+      { code: "import { cycA } from '../lib/cycA';", filename: at, errors: [{ messageId: 'reaches' }] },
+      { code: 'const f = fetch;', filename: at, errors: [{ messageId: 'dom' }] },
+      { code: "const m = import('phaser');", filename: at, errors: [{ messageId: 'phaser' }] },
+      { code: 'const w = window.innerWidth;', filename: at, errors: [{ messageId: 'dom' }] },
+      { code: "const s = localStorage.getItem('k');", filename: at, errors: [{ messageId: 'dom' }] },
+      { code: 'requestAnimationFrame(() => 0);', filename: at, errors: [{ messageId: 'dom' }] },
+      { code: 'let c: HTMLCanvasElement | null = null;', filename: at, errors: [{ messageId: 'dom' }] },
+      { code: 'let s: Phaser.Scene | null = null;', filename: at, errors: [{ messageId: 'dom' }] },
+    ],
+  });
+}
+
 // ——— all the rules together, over several fix passes (a list's fix first, then its calls') ———
 {
   const linter = new Linter({ configType: 'flat' });

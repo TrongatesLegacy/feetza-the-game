@@ -1,4 +1,4 @@
-import { GameClock, bindClock, clockOf } from '../core/clock';
+import { GameClock, bindClock, clockOf, tweenAliases } from '../core/clock';
 import Phaser from 'phaser';
 import { BACKDROPS, type ArenaId, type BackdropId, type LocationId } from '../art/backdrops';
 import { BASE_SLICES, COMBO_BASE_WINDOW, H, MAX_PIZZAS, PIZZA_Y, W } from '../config';
@@ -633,7 +633,10 @@ export class GameScene extends Phaser.Scene implements Arena {
       const busy = tw.isTweening.bind(tw);
       tw.killTweensOf = (t: object | object[]) => {
         this.clock.killTweensOf(t);
-        return kill(t);
+        // (and what a picture stands for: core/clock.ts aliasTweens)
+        const all = Array.isArray(t) ? [...t] : [t];
+        for (const o of [...all]) all.push(...tweenAliases(o));
+        return kill(all.length === 1 ? all[0] : all);
       };
       tw.isTweening = (t: object) => this.clock.isTweening(t) || busy(t);
     }
@@ -4627,7 +4630,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (removed.length) this.tracker.emit('slices', { n: removed.length });
     const y = p.surfaceY;
     this.fx.splat(p.x + ((f?.x ?? p.x) - p.x) * 0.5, y, big);
-    for (let i = 0; i < removed.length; i++) this.fx.slice(`slice_${p.type.id}`, p.x, y - 10, p.s * 0.9);
+    for (let i = 0; i < removed.length; i++) this.fx.slice(`slice_${p.type.id}`, p.x, y - 10, p.scale * 0.9);
     audio.sfx('sfx_squish', { throttle: 60 });
     if (big) {
       audio.sfx('sfx_stomp', { throttle: 120 });

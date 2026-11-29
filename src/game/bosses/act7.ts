@@ -59,7 +59,7 @@ type SceneBits = {
 const bits = (a: Arena) => a as unknown as SceneBits;
 
 /** The private sprite inside a foot, for texture swaps. */
-const imgOf = (f: Foot) => (f as unknown as { img: Phaser.GameObjects.Image }).img;
+const imgOf = (f: Foot) => f.v.img;
 
 /** Mini-bosses bring their own music and hand the stage's back when they go. */
 function miniMusic(a: Arena, id: string): void {
@@ -915,7 +915,8 @@ const thanfoot = (): Brain => {
     a.fxLayer.add(comet);
     a.sfx('sfx_thanfoot_stone', { throttle: 150 });
     a.quip(f.x, 300, `THE ${s.name} STONE!`, s.color, 40);
-    sock[i] = { img: comet, left: () => 0, alive: () => true, clear: () => {}, destroy: () => comet.destroy() };
+    // (a stand-in, never smacked: its `at` is the socket, not kept up to date)
+    sock[i] = { img: comet, at: { x: at.x, y: at.y }, left: () => 0, alive: () => true, clear: () => {}, destroy: () => comet.destroy() };
     const fly = fast ? 0.5 : h.windup(1.1);
     let trailT = 0;
     clockOf(a.sc).tween({

@@ -165,7 +165,8 @@ const zeus = (): Brain => {
         hitSoft(a, p, h.slices(1), 'ZAPPED!', '#9fd8ff');
       },
     });
-    a.sc.tweens.add({ targets: prop.img, x: { from: x - 6, to: x + 6 }, duration: 90, yoyo: true, repeat: -1 });
+    // (its rattle moves where it's hit: on Phaser's time still, as it always was; core-split-plan.md, stage 3's left-overs)
+    a.sc.tweens.add({ targets: prop.at, x: { from: x - 6, to: x + 6 }, duration: 90, yoyo: true, repeat: -1 });
   };
 
   // ——— a thunderbolt hurled at the peel: smack it back at him ———

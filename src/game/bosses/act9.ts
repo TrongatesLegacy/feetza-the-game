@@ -36,7 +36,7 @@ class Bin {
 }
 
 /** The private sprite inside a foot or pizza (for tints and textures). */
-const imgOf = (o: Foot | Pizza) => (o as unknown as { img: Phaser.GameObjects.Image }).img;
+const imgOf = (o: Foot | Pizza) => o.v.img;
 
 /** Game y below the boss bar and its move line: anything the player must hit sits below this. */
 const SAFE_TOP = 260;
@@ -496,7 +496,7 @@ function petrify(a: Arena, p: Pizza): void {
   const need = r === 0 ? 4 : r >= 2 ? 2 : 3;
   // the stone sits on the pizza itself (under its face and label), sized to its crust
   const img = imgOf(p);
-  const k = (PIZZA_R * p.s * 2.06) / 280;
+  const k = (PIZZA_R * p.scale * 2.06) / 280;
   const stone = a.sc.add.image(0, img.y, 'p9_stone').setScale(k).setAlpha(0);
   const crack = a.sc.add.image(0, img.y, 'p9_crack1').setScale(k).setAlpha(0);
   p.root.addAt([stone, crack], p.root.getIndex(img) + 1);
