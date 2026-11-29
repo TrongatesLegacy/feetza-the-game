@@ -2949,6 +2949,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       pk: this.perkKit.pk(p),
       echo: hasRule(p, Rule.Echo),
       img: pizzaPortraitURL(p.type.id),
+      now: p.perk ? this.perkKit.perkNow(p) : null,
     }));
     const hero = this.heroes.flatDmgMult();
     return buildView({
@@ -4342,6 +4343,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (f.type.id === 'headwaiter' && legendHeatOk(this.run.heat) && this.waveSlicesLost === 0) save.pizzaGoals.waiterHot = 1;
     // Pigeon King's Catch's feat: the Pigeon King beaten on Hot or hotter (the real one: never a Ghost echo)
     if (f.type.id === 'pigeonking' && !f.brain.echo && legendHeatOk(this.run.heat)) save.pizzaGoals.pigeonHot = 1;
+    // Brain Freeze's feat: Milkshake Max beaten on Hot or hotter (the real one: never a Ghost echo)
+    if (f.type.id === 'milkshake' && !f.brain.echo && legendHeatOk(this.run.heat)) save.pizzaGoals.milkshakeHot = 1;
     const firstKill = !save.bossesBeaten.includes(f.type.id);
     if (firstKill) {
       save.bossesBeaten.push(f.type.id);

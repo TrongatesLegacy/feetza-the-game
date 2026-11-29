@@ -26,8 +26,8 @@ type NoStats = typeof none;
 
 /** The perks whose numbers PizzaPerkKit.modifiers works out from the whole table: each a declared Effect.Stat with a
  *  Grows value (Napoli DOC's variety, Peel Collector, Combo Champ, Speed Slice, the crust run, the Forge, the Saga,
- *  Kitchen Sink's pick). */
-export const TABLE_SHAPED = ['varietyDmg', 'peelDmg', 'comboLong', 'smackSpeed', 'crustRun', 'forgeWaves', 'skaldSaga', 'kitchenSink'] as const satisfies readonly PizzaPerk[];
+ *  Kitchen Sink's pick, Kraken's Hoard). */
+export const TABLE_SHAPED = ['varietyDmg', 'peelDmg', 'comboLong', 'smackSpeed', 'crustRun', 'forgeWaves', 'skaldSaga', 'kitchenSink', 'krakenHoard'] as const satisfies readonly PizzaPerk[];
 
 /** The perks that declare stat effects (here), Pepperoni's and the luck pizzas' tips, and the table-shaped ones: what
  *  the type rule in src/game/perkEffects.ts counts beside the triggers and rules. */
@@ -383,4 +383,7 @@ export const PERK_STATS = {
   pigeonCatch: none,
   doughRise: none,
   stoneFirst: none,
+  queenGlide: none,
+  brainFreeze: none,
+  krakenHoard: none,
 } satisfies Record<PizzaPerk, (c: number) => EffectData[]>;

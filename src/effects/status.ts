@@ -10,7 +10,8 @@
 // - Burn: immuneBurn feet never burn; a burn keeps the longer time and the hotter fire of the two.
 // - Slow: immuneSlow feet never slow. Stack.Refresh (Sticky, Hot Honey) restarts the time and keeps the stronger
 //   slow; Stack.Strongest (a dance beat, a snowball, a song) only takes when nothing stronger is on, so it never
-//   strengthens (or shortens) a slow already there: a boss's own slow is never made worse.
+//   strengthens (or shortens) a slow already there: a boss's own slow is never made worse. Stack.Untouched (Brain
+//   Freeze's chill on a boss) only takes on a foot with no slow or freeze on it at all.
 // - Stun and Freeze: the longer stun stands (Foot.stun); insulated boots shrug off a freeze.
 // - Stone: a stun that only takes on an ordinary foot. Bosses, mini-bosses (their Ghost echoes and twins too) and
 //   feet a fight moves by hand (puppets, free feet) are never turned to stone: their fights' scripts stand.
@@ -45,6 +46,9 @@ export const SlowStack = {
   Refresh: 'refresh',
   /** Take only when nothing stronger is on (never strengthen a slow already there). */
   Strongest: 'strongest',
+  /** Take only on a foot with no slow (or freeze) on it at all: a slow already there is never touched, stronger or
+   *  weaker (Brain Freeze's chill on a boss: its own slows stand as they are). */
+  Untouched: 'untouched',
 } as const;
 export type SlowStackId = (typeof SlowStack)[keyof typeof SlowStack];
 
@@ -65,8 +69,11 @@ export const Status = {
   Stone: (sec: MaybeEnh<Seconds>): StatusData => ({ s: 'stone', sec }),
 } as const;
 
-/** Can a foot be turned to stone? Only an ordinary one: never a boss or mini-boss, nor a foot a fight moves by hand. */
-export const stoneable = (f: Foot): boolean => f.alive && !f.isBossLike && !f.puppet && !f.brain.free;
+/** An ordinary foot: never a boss or mini-boss (their Ghost echoes and twins too), nor a foot a fight moves by hand
+ *  (a puppet, a free foot). What only takes on these (turned to stone, Brain Freeze's freeze) asks this. */
+export const ordinaryFoot = (f: Foot): boolean => f.alive && !f.isBossLike && !f.puppet && !f.brain.free;
+/** Can a foot be turned to stone? Only an ordinary one. */
+export const stoneable = ordinaryFoot;
 
 /** Put a status on f. k: the perk's strength; damage: your smack damage now. False when it didn't take (immune). */
 export function applyStatus(st: StatusData, f: Foot, o: { k: number; enhanced: boolean; damage: number }): boolean {
@@ -87,6 +94,12 @@ export function applyStatus(st: StatusData, f: Foot, o: { k: number; enhanced: b
       if (st.stack === SlowStack.Refresh) {
         f.slowT = sec;
         f.slowPct = Math.max(f.slowPct, pct);
+        return true;
+      }
+      if (st.stack === SlowStack.Untouched) {
+        if ((f.slowT > 0 && f.slowPct > 0) || (f.stunT > 0 && f.frozen)) return false;
+        f.slowPct = pct;
+        f.slowT = sec;
         return true;
       }
       if (f.slowT <= 0 || f.slowPct <= pct) {

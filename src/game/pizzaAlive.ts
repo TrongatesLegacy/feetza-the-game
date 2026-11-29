@@ -197,6 +197,10 @@ const PERK_ELEMENT: Partial<Record<PizzaPerk, { el: Element; quip?: string; col?
   pigeonCatch: { el: 'feather', quip: 'SNATCHED!', col: 0xffbe6a },
   doughRise: { el: 'cream', quip: 'SECOND RISE!', col: 0xffd08a },
   stoneFirst: { el: 'stone', quip: 'SET IN STONE!', col: 0xc0a0ff },
+  // the pizza plan's step 5, batch 5: Act 5's Legendaries (their auras: src/game/legendAuras5.ts)
+  queenGlide: { el: 'rainbow', quip: "QUEEN'S GLIDE!", col: 0xff5ab8 },
+  brainFreeze: { el: 'frost', quip: 'BRAIN FREEZE!', col: 0xff9cc0 },
+  krakenHoard: { el: 'gold', quip: "KRAKEN'S HOARD!", col: 0xffc83a },
 };
 
 /** A perk's element: its own, else by its name, else by its pizza (a hot pie fire, a cold one frost), else power. */

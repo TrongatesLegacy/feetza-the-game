@@ -52,6 +52,8 @@ import { Action, Hit, Unit, type ActionData } from '../effects';
 import { Act3Legends, LEGEND3_SFX } from './pizzaLegends3';
 import { Act4Legends, LEGEND4_SFX } from './pizzaLegends4';
 import { Legends4View } from './legendView4';
+import { Act5Legends, LEGEND5_SFX } from './pizzaLegends5';
+import { Legends5View } from './legendView5';
 import { clockOf } from '../core/clock';
 
 /** Sounds the Legendaries' perks play that aren't loaded at boot: Nonna's spoon and rolling pin, the Head Waiter's
@@ -69,6 +71,8 @@ export const LEGEND_SFX = [
   ...LEGEND3_SFX,
   // Act 4: src/game/pizzaLegends4.ts (its looks: src/game/legendView4.ts)
   ...LEGEND4_SFX,
+  // Act 5: src/game/pizzaLegends5.ts (its looks: src/game/legendView5.ts)
+  ...LEGEND5_SFX,
 ];
 
 /** What the Epics' kit lends the Legendaries. */
@@ -78,6 +82,8 @@ export interface LegendHost {
   c(perk: PizzaPerk): number;
   /** The pizzas granting a perk now (not stale, frozen or possessed). */
   granting(perk: PizzaPerk): Pizza[];
+  /** One pizza's strength (1, 1.5 enhanced, Mystery Meat's, × Napoletana's boost). */
+  pk(p: Pizza): number;
   bossFight(): boolean;
   dealDamage(f: Foot, amount: number, source: 'explode' | 'olive' | 'cutter' | 'direct', knock?: number, tag?: string): void;
   recompute(): void;
@@ -112,6 +118,8 @@ export class LegendKit {
   readonly act3: Act3Legends;
   /** Act 4's perks (src/game/pizzaLegends4.ts) and their looks (src/game/legendView4.ts). */
   readonly act4: Act4Legends;
+  /** Act 5's perks (src/game/pizzaLegends5.ts) and their looks (src/game/legendView5.ts). */
+  readonly act5: Act5Legends;
 
   constructor(arena: Arena, host: LegendHost) {
     this.a = arena;
@@ -136,6 +144,7 @@ export class LegendKit {
     for (const [k, draw] of tex) if (!this.sc.textures.exists(k)) this.sc.textures.addCanvas(k, draw());
     this.act3 = new Act3Legends(arena, host, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g));
     this.act4 = new Act4Legends(arena, host, new Legends4View(arena, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g)));
+    this.act5 = new Act5Legends(arena, host, new Legends5View(arena, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g)));
   }
 
   private get run(): Run {
@@ -172,6 +181,7 @@ export class LegendKit {
     this.ovenStage = -1;
     this.act3.runStart();
     this.act4.runStart();
+    this.act5.runStart();
   }
 
   /** A wave starts: Nonna's ladle has its swats again. */
@@ -832,6 +842,7 @@ export class LegendKit {
   clear(): void {
     this.act3.clear();
     this.act4.clear();
+    this.act5.clear();
     for (const o of [...this.live]) o.destroy();
     this.live.clear();
   }

@@ -129,6 +129,12 @@ export const Custom = {
   CathedralUp: 'cathedralUp',
   CathedralTick: 'cathedralTick',
   CathedralDown: 'cathedralDown',
+  // ——— the pizza plan's step 5, batch 5: Act 5's Legendaries (src/game/pizzaLegends5.ts) ———
+  QueenGlide: 'queenGlide',
+  FreezeReady: 'freezeReady',
+  FreezeWatch: 'freezeWatch',
+  HoardGrow: 'hoardGrow',
+  HoardLost: 'hoardLost',
 } as const;
 export type CustomId = (typeof Custom)[keyof typeof Custom];
 
@@ -226,6 +232,26 @@ const Catchable = Cond.All(Cond.Alive, Cond.Hittable, Movable, Cond.Not(Cond.Bos
  *  echoes or twins), not a friendly zombie, not one carried off or taken through a portal. */
 const Risable = Cond.All(Cond.NotEcho, Cond.Not(Cond.Boss), Cond.Not(Cond.Friendly), Cond.Not(Cond.InPortal));
 
+/** Act 5's Legendaries' numbers (docs/pizza-plan.md, section 16), declared once: their triggers below, the kit
+ *  (src/game/pizzaLegends5.ts), the table-shaped damage (PizzaPerkKit.modifiers) and their STATS tiles read them. */
+export const ACT5 = {
+  /** Queen's Glide: every smack glides on to the next foot in its lane (within 120 px across of the smacked foot) for
+   *  ×0.5 (a Legendary hit, × the table's strength: enhanced ×0.75, two copies ×1). */
+  glide: Unit.Mult(0.5),
+  lane: Unit.Px(120),
+  /** Brain Freeze: once a wave (one more for each copy), when a pizza drops to 3 slices or fewer, every foot is frozen
+   *  4 s (enhanced 6 s: Status.Freeze, ordinary feet only); bosses, mini-bosses and feet a fight moves by hand only
+   *  chill (30% for 2 s, SlowStack.Untouched: only when nothing is slowing them, so their own slows are never
+   *  touched). */
+  freezeAt: Unit.Count(3),
+  frozen: Enh(Unit.Seconds(4), Unit.Seconds(6)),
+  chillFor: Unit.Seconds(2),
+  chill: Unit.Percent(30),
+  /** Kraken's Hoard: +5% damage for every wave it goes unstomped (× its strength), up to 10 waves (+50%); a stomp on
+   *  it scatters the hoard. */
+  hoardPer: Unit.Percent(5),
+  hoardMax: Unit.Count(10),
+} as const;
 /** Every ported perk's trigger effects, in the order they run on each moment. */
 export const PERK_EFFECTS = [
   // ——— timers (the old update(): Meteorite Margherita, Disco Diner Pie, Steam Bun Pie, Comet Calzone, Siren's Song) ———
@@ -1251,6 +1277,45 @@ export const PERK_EFFECTS = [
     Effect.WaveClose(
       C(Custom.CathedralDown),
       { scope: Scope.Field, outlives: Outlives.TidyUp },
+    ),
+  ]],
+
+  // ——— Act 5's Legendaries L13–L15 (step 5, batch 5; src/game/pizzaLegends5.ts runs each one-off, its looks in
+  // src/game/legendView5.ts) ———
+  // Queen's Glide: every smack that lands glides on to the next foot in its lane (once a smack, at the table's
+  // strength; the glide is a Legendary hit, so it never crits, chains or sets off what a smack does)
+  ['queenGlide', [
+    Effect.OnSmack(
+      C(Custom.QueenGlide),
+      { scope: Scope.Table },
+    ),
+  ]],
+  // Brain Freeze: a wave's freezes are set as it starts (one for each pizza granting it); each frame it watches the
+  // table for a pizza dropping to 3 slices, whatever took them
+  ['brainFreeze', [
+    Effect.WaveStart(
+      C(Custom.FreezeReady),
+      { scope: Scope.Field, outlives: Outlives.TidyUp },
+    ),
+    Effect.EachFrame(
+      C(Custom.FreezeWatch),
+      { scope: Scope.Field },
+    ),
+  ]],
+  // Kraken's Hoard: a wave cleared without a stomp on it adds to its hoard (its damage: PizzaPerkKit.modifiers, a
+  // Grows value); a stomp on it scatters the hoard, whatever its state (a copy's own hoard too: Echo Slice)
+  ['krakenHoard', [
+    Effect.WaveClear(
+      C(Custom.HoardGrow),
+      { scope: Scope.Each },
+    ),
+    Effect.OnStomp(
+      C(Custom.HoardLost),
+      { scope: Scope.Target, evenIfDown: true },
+    ),
+    Effect.OnStomp(
+      C(Custom.HoardLost),
+      { scope: Scope.Own, outlives: Outlives.OwnMoment, evenIfDown: true },
     ),
   ]],
 

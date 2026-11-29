@@ -664,6 +664,23 @@ const S: Record<string, Spec> = {
     dim: 0.12,
     emblem: 'pk_bell',
   },
+  // Mirror Ball: the Queen of the Rink's mirror ball drops in at the top, her skates sweep the table and its coloured
+  // lights pick out every foot
+  'pizza:queensglide': {
+    steps: [{ k: 'show', tex: 'pk_disco', size: 240, from: 'top', glow: PINK, ms: 820 }, { k: 'sweep', tex: 'pk_skate', n: 3, gap: 80, size: 140, ms: 700, trail: 0x39f3ff, hop: 12, hops: 2, t: 120 }, { k: 'beam', kind: 'light', color: PINK, colors: [0xff3fa4, 0x39f3ff, 0xffd23f, 0xb43cff], t: 200 }],
+    sfx: [['sfx_rinkqueen_dash', 0, 0.8], ['sfx_rinkqueen_roll', 120, 0.7], ['sfx_smack_ice_heavy', 260, 0.6], ['sfx_iceskate_axel', 380, 0.6]],
+    weight: 0.9,
+    emblem: 'pk_disco',
+  },
+  // Milkshake Avalanche: Milkshake Max's cherry wobbles in at the top, the shake floods in at the sides in a pink
+  // blizzard, ice and cherries raining on every foot
+  'pizza:brainfreeze': {
+    steps: [{ k: 'tint', color: 0xffd6e8, alpha: 0.12, ms: 900 }, { k: 'show', tex: 'pk_cherry', size: 160, from: 'top', glow: 0xff9cc0, wiggle: true, ms: 700 }, { k: 'flood', kind: 'snow', tint: 0xffc0d8, t: 80 }, { k: 'rain', tex: ['pk_icechip', 'pk_snowflake', 'pk_cherry'], n: 14, size: 50, spin: true, t: 240 }],
+    sfx: [['sfx_milkshake_freeze', 0, 0.8], ['sfx_yeti_avalanche', 80, 0.6], ['sfx_milkshake_frozen', 360, 0.7], ['sfx_freeze', 420, 0.6]],
+    weight: 1,
+    dim: 0.1,
+    emblem: 'pk_cherry',
+  },
   // Eruption: the pizza erupts like a volcano, lava falling on every foot
   'pizza:volcano': {
     steps: [{ k: 'show', tex: 'pizza', size: 360, from: 'below', glow: RED, wiggle: true }, { k: 'rain', tex: ['p_fireball', 'flame'], n: 14, size: 90, trail: ORANGE, splash: ORANGE, t: 80 }],

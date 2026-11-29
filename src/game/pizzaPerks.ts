@@ -55,7 +55,9 @@ const LEGEND_PERKS = new Set<PizzaPerk>(PIZZAS.filter((p) => p.rarity === Rarity
  *  (Nonna's ladle: one more swat a wave; Silver Service: the tray twice as often; Big Top Pie: the cannon twice as
  *  often; Sandcastle Citadel: 3 more stomps a wave; Tidal Tiki: one more slice from the tide; Cosmic Crouton Supreme:
  *  its 1% more; Roar Roast and Black Olive Hole: twice as often; Pigeon King's Catch: the pigeon twice as often;
- *  Second Rise: the risen bite twice as hard; Cathedral Crust: one more stone stomp on every pizza each wave), never
+ *  Second Rise: the risen bite twice as hard; Cathedral Crust: one more stone stomp on every pizza each wave; Queen's
+ *  Glide: its glide twice as hard; Brain Freeze: one more freeze a wave; Kraken's Hoard: a hoard of its own, counting
+ *  its own stomps), never
  *  a once-a-run one (The First Bake). It counts as a second copy of anything else, doing what two
  *  of that pizza would. */
 export const ECHO_SKIP = BORROW_SKIP;
@@ -278,6 +280,7 @@ export class PizzaPerkKit {
       run: () => this.run,
       c: (perk) => this.c(perk),
       granting: (perk) => this.with(perk),
+      pk: (p) => this.pk(p),
       bossFight: () => this.bossOn(),
       dealDamage: (f, n, source, knock, tag) => host.dealDamage(f, n, source, knock, tag),
       recompute: () => host.recompute(),
@@ -812,6 +815,15 @@ export class PizzaPerkKit {
     [Custom.CathedralUp]: ({ perk }) => this.legends.act4.stoneUp(perk as PizzaPerk),
     [Custom.CathedralTick]: ({ perk }) => this.legends.act4.stoneTick(perk as PizzaPerk),
     [Custom.CathedralDown]: () => this.legends.act4.stoneDown(),
+    // ——— Act 5's Legendaries (src/game/pizzaLegends5.ts) ———
+    [Custom.QueenGlide]: (fire) => !!fire.foot && this.legends.act5.glide(fire.foot, fire.k(), fire.pizzas),
+    [Custom.FreezeReady]: () => this.legends.act5.freezeReady(),
+    [Custom.FreezeWatch]: ({ perk }) => this.legends.act5.freezeWatch(perk as PizzaPerk),
+    [Custom.HoardGrow]: ({ pizza }) => !!pizza && this.legends.act5.hoardGrow(pizza),
+    [Custom.HoardLost]: ({ ev }) => {
+      const p = pizzaOf(ev);
+      return !!p && this.legends.act5.hoardLost(p);
+    },
     [Custom.HalfStomp]: ({ foot, pizza, ev }) => {
       if (!foot || !pizza || !('dmg' in ev)) return false;
       ev.dmg = this.halfStomp(foot, pizza, ev.dmg);
@@ -989,6 +1001,14 @@ export class PizzaPerkKit {
           Op.Boost(Grows((x) => Unit.Percent(this.skaldPct(p, x.bosses)), (x) => `${many(x.bosses, 'boss', 'bosses')} beaten`)),
         ),
       ]);
+    // Kraken's Hoard: +5% damage for every wave it went unstomped (up to +50%; enhanced 7.5% and 75%), its own count
+    for (const p of this.with('krakenHoard'))
+      if (!skip.includes(p)) put(one(p), [
+        Effect.Stat(
+          Stat.Damage,
+          Op.Boost(Grows(() => Unit.Percent(this.legends.act5.hoardPct(p)), () => `${many(this.legends.act5.hoardWaves(p), 'wave', 'waves')} unstomped`)),
+        ),
+      ]);
     // Kitchen Sink: this wave's pick (tips and crits stay under their caps)
     for (const p of this.with('kitchenSink')) {
       if (p.flags.sink === undefined || skip.includes(p)) continue;
@@ -1038,7 +1058,7 @@ export class PizzaPerkKit {
   /** What a growing perk is worth right now, for its card's NOW tag: read from the run's ledger (the same growing
    *  values the stats use: Peel Collector's peels, the Forge's waves, the Saga's bosses, Napoli DOC's kinds), this
    *  pizza's part of it, worked out now. Null for perks with no running total, or while its perk is off. */
-  perkNow(p: Pizza): { total: string; why: string } | null {
+  perkNow(p: Pizza): { total: string; why: string; pct: number } | null {
     const L = this.run.ledger;
     if (!p.perk || !L) return null;
     const src = this.srcOf(p);
@@ -1052,7 +1072,7 @@ export class PizzaPerkKit {
       if (!part) continue;
       // (to one decimal; the nudge keeps a shared part on the same side of .x5 as the per-pizza sum it splits)
       const r1 = (n: number) => Math.round(n * 10 + 1e-7) / 10;
-      return { total: `+${r1(part.value * 100)}% ${STAT_DEFS[m.stat].short ?? STAT_DEFS[m.stat].label.toLowerCase()}`, why: part.why ?? '' };
+      return { total: `+${r1(part.value * 100)}% ${STAT_DEFS[m.stat].short ?? STAT_DEFS[m.stat].label.toLowerCase()}`, why: part.why ?? '', pct: r1(part.value * 100) };
     }
     return null;
   }

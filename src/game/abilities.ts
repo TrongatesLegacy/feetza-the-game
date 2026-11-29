@@ -782,6 +782,10 @@ export const ABILITIES: Record<string, Ability> = {
   'pizza:pigeoncatch': ab('Flock Call', act, [EX(0.35, front(3)), D(3, front(3)), K(1500, all), ST(1, all)], 0xc8ccf0, 'wind', 0.9),
   'pizza:secondrise': ab('Rising Dough', kill(0.35), [D(2.5, hit(260)), S(0.3, 2, hit(260))], 0xffd08a, 'heal'),
   'pizza:cathedralcrust': ab('Cathedral Bell', act, [ST(2, all), D(4, all), SH(1, 'all')], 0xc0a0ff, 'slam', 0.9),
+  // the pizza plan's step 5, batch 5: Act 5's Legendaries (src/content/pizzas/p12.ts)
+  'pizza:queensglide': ab('Mirror Ball', act, [D(3, all), M(1.5, 4, all), ST(1, all)], 0xff5ab8, 'zap', 0.9),
+  'pizza:brainfreeze': ab('Milkshake Avalanche', act, [FZ(2.5, all), D(3, all), S(0.3, 3, all)], 0xff9cc0, 'frost', 0.9),
+  'pizza:krakenshoard': ab('Tentacle Swat', every(9), [D(4, front(2)), K(900, front(2)), T(3)], 0xb07ae8, 'ink'),
 
   // ——— Act 7 · Comics: places, bosses and villain feet ———
   'place:metropizza': ab('Searchlight', every(6), [M(1.6, 4, tough(2)), D(2, tough(2))], GOLD, 'zap'),

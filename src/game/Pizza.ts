@@ -17,6 +17,7 @@ import { ShieldHolo } from './shieldHolo';
 import './legendAuras';
 import './legendAuras3';
 import './legendAuras4';
+import './legendAuras5';
 
 let uid = 0;
 /** A perk freeze that lasts the fight (seconds; far beyond any wave). */

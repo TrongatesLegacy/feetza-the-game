@@ -101,6 +101,9 @@ export const MILESTONES: Milestone[] = [
   { id: 'beachHot', name: 'Clear the Beach on Hot or hotter without losing a pizza', pizza: 'tidaltiki' },
   // Act 4 (section 15): the draft's "beat the Kraken on Hot" (the Kraken is Act 5's) became Act 4's Old Town feat
   { id: 'pigeonHot', name: 'Beat the Pigeon King on Hot or hotter', pizza: 'pigeoncatch' },
+  // Act 5 (section 16): the draft's "survive an avalanche wave on Hot" (the game has no avalanche wave, and the Yeti
+  // is Act 6's) became Act 5's Rink feat: Milkshake Max, whose BRAIN FREEZE the pizza is
+  { id: 'milkshakeHot', name: 'Beat Milkshake Max on Hot or hotter', pizza: 'brainfreeze' },
 ];
 
 export const MILESTONE_BY_PIZZA: Record<string, Milestone> = Object.fromEntries(MILESTONES.filter((m) => m.pizza).map((m) => [m.pizza!, m]));

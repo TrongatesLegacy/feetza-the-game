@@ -873,6 +873,7 @@ export function milestoneProgress(id: string): [number, number] {
     case 'waiterHot': return [g.waiterHot ? 1 : 0, 1];
     case 'beachHot': return [g.beachHot ? 1 : 0, 1];
     case 'pigeonHot': return [g.pigeonHot ? 1 : 0, 1];
+    case 'milkshakeHot': return [g.milkshakeHot ? 1 : 0, 1];
     default: return [0, 1];
   }
 }

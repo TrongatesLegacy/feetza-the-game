@@ -23,7 +23,7 @@ import { passiveBoost } from './slamMode';
 import { DOUBLE_CAP, TIP_MULT_CAP } from './Run';
 import { total, type DmgTally, type TallySpan } from './dmgTally';
 import { tunaTips } from '../data/perkWave';
-import { ACT4 } from './perkEffects';
+import { ACT4, ACT5 } from './perkEffects';
 
 export type Tone = 'up' | 'down' | 'flat';
 
@@ -149,6 +149,8 @@ export interface TablePizza {
   /** An Echo Slice (its perk is the one it's copying; its line says which). */
   echo?: boolean;
   img: string;
+  /** A growing perk's running total, read from the run's ledger (its card's NOW tag): Kraken's Hoard. */
+  now?: { total: string; why: string; pct: number } | null;
 }
 
 export interface BuildInput {
@@ -620,6 +622,12 @@ export function buildView(inp: BuildInput): BuildView {
   if (pigeon > 0) dmgTiles.push({ label: 'Pigeon catch', num: Math.round(ACT4.catchEvery / pigeon), fmt: 'sec', pre: 'every ', icon: '🐦', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'pigeonCatch').map(pzSrc), note: 'the diving foot nearest a pizza carried off the table (a kill); never a boss or mini-boss' });
   const rise = inp.c('doughRise');
   if (rise > 0) dmgTiles.push({ label: 'Risen dough', num: r1(ACT4.bite * rise), fmt: 'x', icon: '🥖', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'doughRise').map(pzSrc), note: `beaten feet rise for ${ACT4.riseFor}s and bite the nearest foot every ${ACT4.biteEvery}s, up to ${ACT4.risenMax} at once (${Math.round(ACT4.bite * rise * (inp.heat.legend ?? 1) * 100) / 100} smacks a bite on ${inp.heat.name})` });
+  // Act 5: Queen's Glide's glide (×0.5 Legendary damage on every smack) and Kraken's Hoard (its damage read from the
+  // run's ledger, as its NOW tag is), their numbers from their declarations (ACT5)
+  const glide = inp.c('queenGlide');
+  if (glide > 0) dmgTiles.push({ label: "Queen's glide", num: r1(ACT5.glide * glide), fmt: 'x', icon: '⛸️', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'queenGlide').map(pzSrc), note: `every smack glides on to the next foot in its lane (${Math.round(ACT5.glide * glide * (inp.heat.legend ?? 1) * 100) / 100} smacks on ${inp.heat.name}); it never crits or chains` });
+  // (p.perk is the perk granted now: a stale, frozen or possessed hoard grants nothing, and keeps its hoard for later)
+  for (const p of inp.pizzas.filter((q) => q.perk === 'krakenHoard' && !q.dead)) dmgTiles.push({ label: "Kraken's hoard", num: p.now?.pct ?? 0, fmt: 'pct', pre: '+', icon: '🪙', tone: 'up', from: [pzSrc(p)], note: `${p.now?.why ?? 'its hoard is kept while its perk is off'} · +${r1(ACT5.hoardPer * 100 * p.pk)}% a wave, up to +${r1(ACT5.hoardPer * 100 * ACT5.hoardMax * p.pk)}%; a stomp on it scatters it` });
   // the Epic Pizzeria pizzas: Colossus Forge, Three-Headed Hound, Gorgon's Gaze, Ember Shade
   for (const p of inp.pizzas.filter((q) => q.perk === 'forgeWaves')) dmgTiles.push({ label: 'The Forge', num: r1(Math.min(40, inp.forgeWaves) * p.pk), fmt: 'pct', pre: '+', icon: '⚒️', tone: 'up', from: [pzSrc(p)], note: `${inp.forgeWaves} wave${inp.forgeWaves === 1 ? '' : 's'} survived · +${r1(p.pk)}% a wave, up to +${r1(40 * p.pk)}%` });
   for (const p of inp.pizzas.filter((q) => q.perk === 'tripleBite')) dmgTiles.push({ label: 'Three bites', num: p.enhanced ? 2 : 3, fmt: 'int', pre: 'every ', post: ' smacks', icon: '🐕', tone: 'up', from: [pzSrc(p)], note: 'the smack bites three times' });
@@ -823,6 +831,12 @@ export function buildView(inp: BuildInput): BuildView {
   if (cath.length) {
     const n = cath.reduce((k, p) => k + (p.enhanced ? ACT4.stones.enhanced : ACT4.stones.plain), 0);
     sus.push({ label: 'Set in stone', num: n, fmt: 'int', post: n === 1 ? ' stomp a pizza' : ' stomps a pizza', icon: '⛪', tone: 'up', from: cath.map(pzSrc), note: `each wave, the first on every pizza blocked (piercing ones too); the foot turned to stone ${ACT4.stoned}s` });
+  }
+  // Act 5: Brain Freeze's freezes (one a wave for each pizza granting it)
+  const freeze = inp.pizzas.filter((p) => p.perk === 'brainFreeze' && !p.dead && !p.stale && !p.frozen && !p.possessed);
+  if (freeze.length) {
+    const secs = [...new Set(freeze.map((p) => (p.enhanced ? ACT5.frozen.enhanced : ACT5.frozen.plain)))].join('s or ');
+    sus.push({ label: 'Brain freeze', num: freeze.length, fmt: 'int', post: ' a wave', icon: '🥤', tone: 'up', from: freeze.map(pzSrc), note: `when a pizza drops to ${ACT5.freezeAt} slices, every foot is frozen ${secs}s; bosses only chill (${Math.round(ACT5.chill * 100)}% for ${ACT5.chillFor}s)` });
   }
   const waltz = inp.c('ghostAlly');
   if (waltz > 0) sus.push({ label: 'Friendly ghosts', num: pct(Math.min(0.6, 0.15 * waltz)), fmt: 'pct', icon: '👻', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'ghostAlly').map(pzSrc), note: `of kills rise; each blocks a stomp${inp.ghosts ? ` (${inp.ghosts} on guard)` : ''}` });

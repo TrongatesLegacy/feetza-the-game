@@ -114,7 +114,9 @@ export type PizzaPerk =
   // ——— the pizza plan's step 5, batch 3: Act 3's Legendaries (src/content/pizzas/p10.ts) ———
   | 'croutonPortal' | 'hearthRoar' | 'blackHole'
   // ——— the pizza plan's step 5, batch 4: Act 4's Legendaries (src/content/pizzas/p11.ts) ———
-  | 'pigeonCatch' | 'doughRise' | 'stoneFirst';
+  | 'pigeonCatch' | 'doughRise' | 'stoneFirst'
+  // ——— the pizza plan's step 5, batch 5: Act 5's Legendaries (src/content/pizzas/p12.ts) ———
+  | 'queenGlide' | 'brainFreeze' | 'krakenHoard';
 
 export interface PizzaType {
   id: string;
@@ -440,6 +442,10 @@ export const ENHANCED_PERK: Record<PizzaPerk, string | (() => string)> = {
   pigeonCatch: 'Every 7s a pigeon carries off a diver',
   doughRise: 'Beaten feet rise 6s as dough: bite ×0.75',
   stoneFirst: "Every pie's first 2 stomps a wave: stone",
+  // the pizza plan's step 5, batch 5: Act 5's Legendaries
+  queenGlide: 'Smacks glide on to the next foot: ×0.75',
+  brainFreeze: 'Once a wave, a pie at 3: all frozen 6s',
+  krakenHoard: '+7.5% damage a wave unstomped (max 75%)',
 };
 
 /** A perk's enhanced text. */
