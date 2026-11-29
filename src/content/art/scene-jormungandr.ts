@@ -3072,9 +3072,9 @@ registerKitScene(JORMUNGANDR, (k: KitLive, wave0: number) => {
 
   // ——— the fight ———
   // (in a run the storm follows the serpent's phase; on the stages page waves 1–4 stand in for it)
-  const sc = k.sc as unknown as { miniFoot?: Serpent | null; bossFoot?: Serpent | null; director?: { phaseCount?(f: unknown): number } };
+  const sc = k.sc as unknown as { core?: { miniFoot?: Serpent | null; bossFoot?: Serpent | null }; director?: { phaseCount?(f: unknown): number } };
   const serpent = (): Serpent | null => {
-    const f = sc.miniFoot ?? sc.bossFoot;
+    const f = sc.core?.miniFoot ?? sc.core?.bossFoot;
     return f && f.alive && f.type?.id === 'jormungandr' ? f : null;
   };
   const progressOf = (f: Serpent) => {

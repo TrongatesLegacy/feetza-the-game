@@ -19,7 +19,7 @@
 // view calls `land` as it ends (as it always did; moving it onto the game clock shifts seeded runs: docs/core-split-plan.md,
 // "Stage 4: what was built", the debt list).
 //
-// Gameplay randomness is Math.random (none is needed here), cosmetic crand (the view's); gameplay timing is on the
+// Gameplay randomness is rng.play (src/core/rng.ts; none is needed here), cosmetic crand (the view's); gameplay timing is on the
 // game clock, but for the pie's flight above.
 
 import { HOVER_Y, W } from '../config';

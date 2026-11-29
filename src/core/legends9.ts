@@ -20,12 +20,12 @@
 //   dies as any foot. Never a boss or mini-boss (their echoes and twins), a friendly zombie, a puppet, a free foot, a
 //   pinned foot, one waiting for a lane or one already being taken (a portal, the pigeon's talons).
 // - Triple Crown (tripleBark): every 9 s of feet on the table (÷ the table's strength) Cerberus's three heads bark:
-//   three different feet, picked at random (Math.random), each hit ×4 (a Legendary hit, scaled with the heat: it never
+//   three different feet, picked at random (rng.play), each hit ×4 (a Legendary hit, scaled with the heat: it never
 //   crits or chains) a head after the other; an ordinary foot is stunned 2 s, bosses and mini-bosses only take the hit.
 //   Never a friendly zombie, a puppet, a free foot or a foot being carried off or wandering; fewer than three feet
 //   out, a head for each.
 //
-// Gameplay randomness is Math.random (the thread's roll, the heads' picks), cosmetic crand (the view's); gameplay
+// Gameplay randomness is rng.play (src/core/rng.ts; the thread's roll, the heads' picks), cosmetic crand (the view's); gameplay
 // timing is on the game clock (clockOf), never a Phaser tween.
 
 import { W } from '../config';
@@ -37,6 +37,7 @@ import type { FootState } from './foot';
 import type { LegendArena, LegendHost } from './legendHost';
 import type { PizzaState } from './pizza';
 import { ACT9 } from '../data/perkVocab';
+import { rng } from './rng';
 
 /** Medusa's last look on a foot: until when, how hard it takes (×3, more with the strength), whether it's stone (an
  *  ordinary foot) or only cursed (a boss). */
@@ -190,7 +191,7 @@ export class Act9Legends {
       if (!p || !grantsPerk(p, perk)) continue;
       this.rolled.add(f);
       if (!this.wanderable(f)) continue;
-      if (Math.random() < Math.min(1, ACT9.threadChance * this.h.pk(p))) this.lose(f, p, perk);
+      if (rng.play() < Math.min(1, ACT9.threadChance * this.h.pk(p))) this.lose(f, p, perk);
     }
   }
 
@@ -275,7 +276,7 @@ export class Act9Legends {
     const pool = this.a.allFeet().filter((f) => this.barkable(f));
     if (!pool.length) return false;
     const heads: FootState[] = [];
-    while (heads.length < ACT9.barkHeads && pool.length) heads.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    while (heads.length < ACT9.barkHeads && pool.length) heads.push(pool.splice(Math.floor(rng.play() * pool.length), 1)[0]);
     const b: Bark = { perk, pies: this.h.granting(perk), heads, light: this.h.bossFight() };
     this.view.barkRise(b);
     heads.forEach((f, i) => {

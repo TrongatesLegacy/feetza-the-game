@@ -3,6 +3,7 @@
 // that breaks it into pieces of itself, a Mild-friendly pizza hit, and a timer ring for countdown props. The kit
 // itself (hitProp, takeLane, shield…) is in ./kit.ts.
 
+import type { Game } from '../../core/game';
 import { clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { BACKDROPS, type ArenaId, type BackdropId } from '../../art/backdrops';
@@ -38,10 +39,10 @@ export class Bin {
 
 /** Scene internals the set-pieces reach for (the Arena has no call for them). */
 interface SceneBits {
+  /** The run's core (src/core/game.ts): the run, the field and the wave's state and rules. */
+  core: Game<Foot, Pizza>;
   backdrop?: { show(id: BackdropId, fadeMs?: number): void };
   tintGrade(hex: string, ms: number): void;
-  currentBackdrop: BackdropId | null;
-  run: { wave: number };
 }
 const bits = (a: Arena) => a as unknown as SceneBits;
 
@@ -49,10 +50,10 @@ const bits = (a: Arena) => a as unknown as SceneBits;
 export function enterArena(a: Arena, id: ArenaId): void {
   const sc = bits(a);
   if (!sc.backdrop || !BACKDROPS[id]) return;
-  if (sc.currentBackdrop !== id) {
+  if (sc.core.backdrop !== id) {
     sc.backdrop.show(id, 1400);
     sc.tintGrade(BACKDROPS[id].light, 1400);
-    sc.currentBackdrop = id;
+    sc.core.backdrop = id;
   }
   void audio.music(a.sc, bossMusic(id), 1200);
 }
@@ -61,10 +62,10 @@ export function enterArena(a: Arena, id: ArenaId): void {
 export function leaveArena(a: Arena): void {
   const sc = bits(a);
   if (!a.inWave() || !sc.backdrop) return;
-  const loc = locationFor(sc.run.wave);
+  const loc = locationFor(sc.core.run.wave);
   sc.backdrop.show(loc, 1800);
   sc.tintGrade(BACKDROPS[loc].light, 1800);
-  sc.currentBackdrop = loc;
+  sc.core.backdrop = loc;
   void audio.music(a.sc, LOCATION_MUSIC[loc], 1800);
 }
 

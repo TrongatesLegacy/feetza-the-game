@@ -18,13 +18,14 @@
 // The turn waits on its look: a foot whose zombie art can't be built simply carries on as it was (never stuck immune),
 // as it always has (the view's `turn` says whether it could).
 //
-// Gameplay rolls use the game's random sequence (Math.random, seeded in the balance sim); everything cosmetic is the
+// Gameplay rolls use the game's random sequence (rng.play, seeded in the balance sim); everything cosmetic is the
 // view's (crand()).
 
 import { ZOMBIE_PERK } from '../game/abilities';
 import type { FootState } from './foot';
 import type { PizzaState } from './pizza';
 import { canZombify } from './zombify';
+import { rng } from './rng';
 
 /** What the outbreak may touch in the game (GameScene). */
 export interface OutbreakHost {
@@ -128,14 +129,14 @@ export class ZombieOutbreak {
   /** A smack landed on `f` (x: where the peel was). */
   smacked(f: FootState, x: number): void {
     if (!this.h.live() || !f.alive || !f.hittable || this.claimed.has(f) || !canZombify(f)) return;
-    if (Math.random() >= ZOMBIE_PERK.turn) return;
+    if (rng.play() >= ZOMBIE_PERK.turn) return;
     this.turn(f, x < f.x ? -1 : 1, { n: 0 });
   }
 
   /** A foot went down (any source). The bite and burst heal by their own rule. */
   killed(f: FootState): void {
     if (this.dealing || f.zombieHold) return;
-    if (Math.random() < ZOMBIE_PERK.killHeal && this.healOne(f.cx, f.cy)) this.stats.killHeals++;
+    if (rng.play() < ZOMBIE_PERK.killHeal && this.healOne(f.cx, f.cy)) this.stats.killHeals++;
   }
 
   /** Heal a slice on the weakest pizza, under the wave's cap. */

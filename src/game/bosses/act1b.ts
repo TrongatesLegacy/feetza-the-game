@@ -45,7 +45,7 @@ const regulars = (a: Arena): Foot[] => a.allFeet().filter((o) => o.alive && !o.i
 
 /** The run's base smack damage: anything well above it is a critical hit. */
 function bigHit(a: Arena, dmg: number): boolean {
-  const base = (a.sc as unknown as { run?: { stats?: { damage?: number } } }).run?.stats?.damage ?? 10;
+  const base = (a.sc as unknown as { core?: { run?: { stats?: { damage?: number } } } }).core?.run?.stats?.damage ?? 10;
   return dmg >= base * 1.6;
 }
 

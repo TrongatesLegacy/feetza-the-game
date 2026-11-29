@@ -397,6 +397,7 @@ run('no-gameplay-in-tweens', {
     // a gameplay roll
     { code: 'a.sc.tweens.add({ targets: img, y: 1, duration: 300, onComplete: () => a.quip(x, y, rnd(GROANS)) });', errors: [{ messageId: 'random' }] },
     { code: 'this.tweens.add({ targets: img, y: 1, duration: 300, onComplete: () => { img.y = Math.random() * 10; } });', errors: [{ messageId: 'random' }] },
+    { code: 'this.tweens.add({ targets: img, y: 1, duration: 300, onComplete: () => { img.y = rng.play() * 10; } });', errors: [{ messageId: 'random' }] },
     { code: 'a.sc.tweens.add({ targets: img, y: 1, duration: 300, onComplete: () => Phaser.Utils.Array.Shuffle(team) });', errors: [{ messageId: 'random' }] },
     // state: a foot's place, its brain, the run
     { code: 'a.sc.tweens.add({ targets: f, x: 9, duration: 300, onComplete: () => (f.x = SEAT[0]) });', errors: [{ messageId: 'target' }, { messageId: 'write' }] },

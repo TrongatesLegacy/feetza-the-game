@@ -270,14 +270,14 @@ function setProfile(o: SimOpts): void {
 
 /** What's in front of the bot right now (for stall reports). */
 function screenOf(g: AnyScene): string {
-  if (g.over) return 'game over';
+  if (g.core.over) return 'game over';
   if (document.querySelector('.pickwin')) return 'pick window';
   if (document.querySelector('.swap2')) return 'pizza swap';
   if (document.querySelector('.intro')) return 'intro card';
-  if (g.inUpgrade && g.shop) return 'shop';
-  if (g.inUpgrade && g.actEl) return 'act end';
-  if (g.inUpgrade) return 'between waves';
-  if (g.waveActive) return 'wave';
+  if (g.core.inUpgrade && g.shop) return 'shop';
+  if (g.core.inUpgrade && g.actEl) return 'act end';
+  if (g.core.inUpgrade) return 'between waves';
+  if (g.core.waveActive) return 'wave';
   return 'other';
 }
 
@@ -318,7 +318,7 @@ function clearWindows(g: AnyScene): boolean {
   if (click('.swap2 .swapfoot .btn.green')) return true;
   // the second chance offer: decline (it costs crusts the sim doesn't spend)
   if (click('.second .btn.cream')) return true;
-  if (g.inUpgrade && !g.shop && g.actEl) {
+  if (g.core.inUpgrade && !g.shop && g.actEl) {
     const b = g.actEl.querySelector('.v-choice .btn.green') as HTMLElement | null;
     if (b) return b.click(), true;
   }
@@ -326,10 +326,10 @@ function clearWindows(g: AnyScene): boolean {
 }
 
 function smack(g: AnyScene, accuracy: number): void {
-  const prop = (g.clickables ?? []).find((c: any) => c.alive() && (c.priority ?? 0) >= 2); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const prop = (g.core.clickables ?? []).find((c: any) => c.alive() && (c.priority ?? 0) >= 2); // eslint-disable-line @typescript-eslint/no-explicit-any
   // the lowest foot, skipping any with a guard up (as a player would) unless that's all there is: then it smacks the
   // raised shield, which cracks it and in the end breaks it (src/game/guardShield.ts)
-  const ts = (g.feet ?? []).filter((f: any) => f.hittable).sort((a: any, b: any) => b.y - a.y); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const ts = (g.core.feet ?? []).filter((f: any) => f.hittable).sort((a: any, b: any) => b.y - a.y); // eslint-disable-line @typescript-eslint/no-explicit-any
   // a foot a boss has marked for a move (the Zombie Loafer's bite, a zombie's spreading bite) first, as a player would;
   // with more than one of a boss up (a second Zombie Loafer), the weakest of them before the rest of the field
   const marked = ts.find((f: any) => f.brain?.marked && !f.shielded); // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -347,7 +347,7 @@ function smack(g: AnyScene, accuracy: number): void {
     g.peelPos.y = t.cy;
     g.smack(t.cx, t.cy);
   }
-  if (g.run?.super >= 1 && (Math.random() < 0.05 || (g.feet ?? []).some((f: any) => f.alive && f.brain?.swordWindow))) g.peelSlam(); // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (g.core.run?.super >= 1 && (Math.random() < 0.05 || (g.core.feet ?? []).some((f: any) => f.alive && f.brain?.swordWindow))) g.peelSlam(); // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
 /** The game's art is built (several tabs booting at once can take a while). */
@@ -410,7 +410,7 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
     game.scene.add('Game', GameScene, false);
     for (const k of game.scene.getScenes(true).map((x) => x.sys.settings.key)) if (k !== 'Game') game.scene.stop(k);
     start({ heat: opts.heat, intros: false, seed: opts.seed, ...(opts.from ? { wave: opts.from, kit: true } : opts.lineup?.length ? { lineup: opts.lineup } : {}) });
-    for (let i = 0; i < 600 && !(g?.run && (g.waveActive || g.inUpgrade)); i++) {
+    for (let i = 0; i < 600 && !(g?.core.run && (g.core.waveActive || g.core.inUpgrade)); i++) {
       step();
       g = game.scene.getScene('Game') as AnyScene;
       if (i % 30 === 0) await yieldNow();
@@ -419,22 +419,22 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
     clock.uninstall();
     throw e;
   }
-  if (!g?.run) {
+  if (!g?.core.run) {
     clock.uninstall();
     game.loop.wake();
     throw new Error('the game scene did not start');
   }
   g.scene.setVisible(false);
   if (opts.enhance) {
-    for (const p of g.pizzas ?? []) p.flags.enhanced = true;
+    for (const p of g.core.pizzas ?? []) p.flags.enhanced = true;
     g.recompute();
   }
   if (Object.keys(opts.toppings).length) {
     for (const [id, lvl] of Object.entries(opts.toppings)) {
       const u = UPGRADE_BY_ID[id];
       if (!u) continue;
-      if (kindOf(u) === UpgradeKind.Consumable) g.run.armed.push(id);
-      else g.run.owned[id] = lvl;
+      if (kindOf(u) === UpgradeKind.Consumable) g.core.run.armed.push(id);
+      else g.core.run.owned[id] = lvl;
     }
     g.recompute();
   }
@@ -483,7 +483,7 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
   let depth = 0;
   g.applyStomp = function (this: AnyScene, p: any, f: any, dmg: number, big: boolean) { // eslint-disable-line @typescript-eslint/no-explicit-any
     if (depth) return applyStomp.call(this, p, f, dmg, big);
-    const before = (this.pizzas ?? []).reduce((n: number, q: any) => n + (q.dead ? 0 : (q.slices ?? 0)), 0); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const before = (this.core.pizzas ?? []).reduce((n: number, q: any) => n + (q.dead ? 0 : (q.slices ?? 0)), 0); // eslint-disable-line @typescript-eslint/no-explicit-any
     depth++;
     let r;
     try {
@@ -491,9 +491,9 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
     } finally {
       depth--;
     }
-    const lost = before - (this.pizzas ?? []).reduce((n: number, q: any) => n + (q.dead ? 0 : (q.slices ?? 0)), 0); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const lost = before - (this.core.pizzas ?? []).reduce((n: number, q: any) => n + (q.dead ? 0 : (q.slices ?? 0)), 0); // eslint-disable-line @typescript-eslint/no-explicit-any
     if (lost > 0) {
-      const boss = (this.feet ?? []).some((o: any) => o.alive && o.isBossLike); // eslint-disable-line @typescript-eslint/no-explicit-any
+      const boss = (this.core.feet ?? []).some((o: any) => o.alive && o.isBossLike); // eslint-disable-line @typescript-eslint/no-explicit-any
       const k = `${boss ? 'boss' : 'wave'}|${f ? `${f.zombified ? 'zombie ' : ''}${f.type.id}` : label || 'other'}`;
       lostBy[k] = (lostBy[k] ?? 0) + lost;
     }
@@ -509,14 +509,14 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
   if (opts.trace) {
     const log = g.logSmack;
     g.logSmack = function (this: AnyScene, x: number, y: number, blocked?: string, result?: string) {
-      if (g?.run?.wave === opts.trace) frames.push(`${Math.round(gameMs)}|smack ${Math.round(x)},${Math.round(y)} ${blocked ?? ''} ${result ?? ''} r=${this.run.stats.radius}`);
+      if (g?.core.run?.wave === opts.trace) frames.push(`${Math.round(gameMs)}|smack ${Math.round(x)},${Math.round(y)} ${blocked ?? ''} ${result ?? ''} r=${this.core.run.stats.radius}`);
       return log.call(this, x, y, blocked, result);
     };
   }
   const seeded = Math.random;
   if (opts.trace) {
     Math.random = () => {
-      const w = g?.run?.wave ?? 0;
+      const w = g?.core.run?.wave ?? 0;
       draws[w] = (draws[w] ?? 0) + 1;
       if (w === opts.trace) {
         const at = (new Error().stack ?? '').split('\n').slice(2, 5).map((l) => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+\/src\//, '').replace(/\?t=\d+/, '').replace(/\)$/, '')).join(' < ');
@@ -535,14 +535,14 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
   const spend = (name: string, what: (...a: any[]) => string) => { // eslint-disable-line @typescript-eslint/no-explicit-any
     const fn = g![name];
     g![name] = function (this: AnyScene, ...a: unknown[]) {
-      const before = this.run.coins;
-      const bought = this.run.pizzasBought;
+      const before = this.core.run.coins;
+      const bought = this.core.run.pizzasBought;
       const r = fn.apply(this, a);
-      const paid = Math.round(before - this.run.coins);
+      const paid = Math.round(before - this.core.run.coins);
       if (shopLog && paid > 0) shopLog.bought.push({ what: what(...a), paid });
       else if (shopLog && name === 'shopBuyPizza') {
         // (a free last-stand pizza is placed at once; one for a full table or a dead pizza's place waits for the swap)
-        if (this.run.pizzasBought > bought) shopLog.bought.push({ what: what(...a), paid: 0 });
+        if (this.core.run.pizzasBought > bought) shopLog.bought.push({ what: what(...a), paid: 0 });
         else pending.pizza = { what: what(...a), coins: before, bought };
       }
       return r;
@@ -556,7 +556,7 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
   spend('shopReroll', () => 'reroll');
   const shopNext = g.shopNext;
   g.shopNext = function (this: AnyScene, ...a: unknown[]) {
-    leftWith = { coins: Math.round(this.run.coins), wave: this.run.wave };
+    leftWith = { coins: Math.round(this.core.run.coins), wave: this.core.run.wave };
     return shopNext.apply(this, a);
   };
   const logShop = (st: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -579,23 +579,23 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
   let lastSig = '';
   let stillMs = 0;
   let waveStartMs = 0;
-  let wave = g.run.wave;
-  let lostAtWave = g.run.slicesLost ?? 0;
+  let wave = g.core.run.wave;
+  let lostAtWave = g.core.run.slicesLost ?? 0;
   const rows: WaveRow[] = [];
   let outcome: SimResult['outcome'] | null = null;
   let stall: SimResult['stall'];
   let steps = 0;
 
   const row = (w: number) => {
-    const live = (g!.pizzas ?? []).filter((p: any) => !p.dead); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const live = (g!.core.pizzas ?? []).filter((p: any) => !p.dead); // eslint-disable-line @typescript-eslint/no-explicit-any
     rows.push({
       wave: w,
       t: Math.round(gameMs / 1000),
-      coins: Math.round(g!.run.coins ?? 0),
+      coins: Math.round(g!.core.run.coins ?? 0),
       slices: live.reduce((n: number, p: any) => n + (p.slices ?? 0), 0), // eslint-disable-line @typescript-eslint/no-explicit-any
       pizzas: live.length,
-      toppings: Object.values(g!.run.owned ?? {}).reduce((n: number, v) => n + Number(v), 0),
-      lost: (g!.run.slicesLost ?? 0) - lostAtWave,
+      toppings: Object.values(g!.core.run.owned ?? {}).reduce((n: number, v) => n + Number(v), 0),
+      lost: (g!.core.run.slicesLost ?? 0) - lostAtWave,
       smackHits: wv.hits,
       smackDmg: Math.round(wv.smack),
       autoDmg: Math.round(wv.auto),
@@ -604,7 +604,7 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
     });
     shopLog = null;
     pending.pizza = null;
-    lostAtWave = g!.run.slicesLost ?? 0;
+    lostAtWave = g!.core.run.slicesLost ?? 0;
     Object.assign(wv, { hits: 0, smack: 0, auto: 0, mo: 0, moN: 0 });
   };
 
@@ -620,24 +620,24 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
         outcome = 'reached';
         break;
       }
-      if (g.over) {
+      if (g.core.over) {
         // the second chance offer and the run-end screens: give the UI a moment, then call it
         clearWindows(g);
         await yieldNow();
-        if (g.over) {
+        if (g.core.over) {
           outcome = 'dead';
           break;
         }
       }
       // between waves (and now and then during one), let the page's own timers run and clear any windows
-      if (g.inUpgrade || steps % 600 === 0) {
-        if (g.inUpgrade && g.shop?.state && !shopLog && g.shop.state.wave === wave) logShop(g.shop.state);
+      if (g.core.inUpgrade || steps % 600 === 0) {
+        if (g.core.inUpgrade && g.shop?.state && !shopLog && g.shop.state.wave === wave) logShop(g.shop.state);
         const pp = pending.pizza;
-        if (pp && g.run.pizzasBought > pp.bought) {
-          (shopLog as ShopLog | null)?.bought.push({ what: pp.what, paid: Math.round(pp.coins - g.run.coins) });
+        if (pp && g.core.run.pizzasBought > pp.bought) {
+          (shopLog as ShopLog | null)?.bought.push({ what: pp.what, paid: Math.round(pp.coins - g.core.run.coins) });
           pending.pizza = null;
         }
-        if (!clearWindows(g) && g.inUpgrade && g.shop && actMs >= opts.rate) {
+        if (!clearWindows(g) && g.core.inUpgrade && g.shop && actMs >= opts.rate) {
           actMs = 0;
           if (!shopOnce(g, opts.shop)) g.shopNext();
         }
@@ -645,21 +645,21 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
       }
       step();
       // tracing: the field's state each step of the traced wave (finding a change that draws no random number)
-      if (opts.trace && g.run?.wave === opts.trace && frames.length < 20000)
-        frames.push(`${Math.round(gameMs)}|${(g.feet ?? []).map((f: any) => `${f.type.id}:${Math.round(f.x)},${Math.round(f.y)},${Math.round(f.hp * 10)},${f.state},${Math.round((f.slowT ?? 0) * 100)},${Math.round((f.stunT ?? 0) * 100)}`).join(';')}|${Math.round(g.run.coins)}`); // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (opts.trace && g.core.run?.wave === opts.trace && frames.length < 20000)
+        frames.push(`${Math.round(gameMs)}|${(g.core.feet ?? []).map((f: any) => `${f.type.id}:${Math.round(f.x)},${Math.round(f.y)},${Math.round(f.hp * 10)},${f.state},${Math.round((f.slowT ?? 0) * 100)},${Math.round((f.stunT ?? 0) * 100)}`).join(';')}|${Math.round(g.core.run.coins)}`); // eslint-disable-line @typescript-eslint/no-explicit-any
       if (clock.errors.length) errors.push(...clock.errors.splice(0));
       actMs += opts.dt;
       checkMs += opts.dt;
       steps++;
-      if (g.waveActive && !g.over && !g.inUpgrade && g.momentum) {
-        wv.mo += g.momentum.mult();
+      if (g.core.waveActive && !g.core.over && !g.core.inUpgrade && g.core.momentum) {
+        wv.mo += g.core.momentum.mult();
         wv.moN++;
       }
-      if (g.waveActive && !g.over && actMs >= actRate) {
+      if (g.core.waveActive && !g.core.over && actMs >= actRate) {
         actMs = 0;
         if (opts.bot !== 'idle' && (!opts.idleFrom || wave < opts.idleFrom)) smack(g, opts.accuracy);
       }
-      const w = g.run?.wave ?? wave;
+      const w = g.core.run?.wave ?? wave;
       if (w !== wave) {
         row(wave);
         wave = w;
@@ -672,9 +672,9 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
       // the watchdog: something must change every STALL_MS of game time
       if (checkMs >= 2000) {
         checkMs = 0;
-        const boss = (g.feet ?? []).find((f: any) => f.alive && f.isBossLike); // eslint-disable-line @typescript-eslint/no-explicit-any
-        peakZombies = Math.max(peakZombies, (g.feet ?? []).filter((f: any) => f.alive && f.zombified).length); // eslint-disable-line @typescript-eslint/no-explicit-any
-        const sig = [wave, g.run.feetSmacked, g.run.slicesLost, Math.round(g.run.coins ?? 0), (g.feet ?? []).filter((f: any) => f.alive).length, boss ? Math.round(boss.hp) : -1, screenOf(g)].join('|'); // eslint-disable-line @typescript-eslint/no-explicit-any
+        const boss = (g.core.feet ?? []).find((f: any) => f.alive && f.isBossLike); // eslint-disable-line @typescript-eslint/no-explicit-any
+        peakZombies = Math.max(peakZombies, (g.core.feet ?? []).filter((f: any) => f.alive && f.zombified).length); // eslint-disable-line @typescript-eslint/no-explicit-any
+        const sig = [wave, g.core.run.feetSmacked, g.core.run.slicesLost, Math.round(g.core.run.coins ?? 0), (g.core.feet ?? []).filter((f: any) => f.alive).length, boss ? Math.round(boss.hp) : -1, screenOf(g)].join('|'); // eslint-disable-line @typescript-eslint/no-explicit-any
         stillMs = sig === lastSig ? stillMs + 2000 : 0;
         lastSig = sig;
         const tooLong = gameMs - waveStartMs > WAVE_MS;
@@ -683,12 +683,12 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
           stall = {
             screen: tooLong ? `${screenOf(g)} (wave over ${WAVE_MS / 60000} min)` : real.now() - t0 > opts.maxRealMs ? `${screenOf(g)} (real-time cap)` : screenOf(g),
             detail: {
-              waveActive: g.waveActive,
-              inUpgrade: g.inUpgrade,
-              queue: g.plan?.queue?.length,
-              feet: (g.feet ?? []).filter((f: any) => f.alive).map((f: any) => `${f.type.id}:${f.state}${f.held ? ':held' : ''}${f.pinned ? ':pinned' : ''}${f.shielded ? ':shielded' : ''}${f.guardBroken ? ':guardbroken' : f.guardUp ? ':guardup' : ''}`), // eslint-disable-line @typescript-eslint/no-explicit-any
+              waveActive: g.core.waveActive,
+              inUpgrade: g.core.inUpgrade,
+              queue: g.core.plan?.queue?.length,
+              feet: (g.core.feet ?? []).filter((f: any) => f.alive).map((f: any) => `${f.type.id}:${f.state}${f.held ? ':held' : ''}${f.pinned ? ':pinned' : ''}${f.shielded ? ':shielded' : ''}${f.guardBroken ? ':guardbroken' : f.guardUp ? ':guardup' : ''}`), // eslint-disable-line @typescript-eslint/no-explicit-any
               windows: [...document.querySelectorAll('.screen:not(.leaving), .modal, .pickwin, .intro')].map((e) => e.className).slice(0, 8),
-              snapshot: g.inUpgrade ? save.run : null,
+              snapshot: g.core.inUpgrade ? save.run : null,
             },
           };
         }
@@ -702,7 +702,7 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
     clock.uninstall();
   }
 
-  const field = (g.feet ?? []).filter((f: any) => f.alive); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const field = (g.core.feet ?? []).filter((f: any) => f.alive); // eslint-disable-line @typescript-eslint/no-explicit-any
   const boss = field.find((f: any) => f.isBossLike); // eslint-disable-line @typescript-eslint/no-explicit-any
   const result: SimResult = {
     opts,
@@ -713,16 +713,16 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
     waves: rows,
     boss: boss?.type.id ?? null,
     field: field.map((f: any) => f.type.id), // eslint-disable-line @typescript-eslint/no-explicit-any
-    table: (g.pizzas ?? []).map((p: any) => `${p.type?.id}${p.dead ? ':dead' : ''}`), // eslint-disable-line @typescript-eslint/no-explicit-any
-    owned: { ...(g.run.owned ?? {}) },
-    crusts: Math.round(typeof g.run.crustsEarned === 'function' ? g.run.crustsEarned() : 0),
+    table: (g.core.pizzas ?? []).map((p: any) => `${p.type?.id}${p.dead ? ':dead' : ''}`), // eslint-disable-line @typescript-eslint/no-explicit-any
+    owned: { ...(g.core.run.owned ?? {}) },
+    crusts: Math.round(typeof g.core.run.crustsEarned === 'function' ? g.core.run.crustsEarned() : 0),
     error: errors[0],
     stall,
     damage: Object.fromEntries(Object.entries(dmgBy).map(([k, v]) => [k, Math.round(v)])),
     split: { smack: Math.round(split.smack), auto: Math.round(split.auto), slam: Math.round(split.slam), other: Math.round(split.other) },
     // (every row is a wave that was cleared: the one a run dies in gets none)
     noSmackWaves: rows.filter((r) => r.smackHits === 0).length,
-    guard: g.guardStats ? JSON.parse(JSON.stringify(g.guardStats)) : undefined,
+    guard: g.core.guardStats ? JSON.parse(JSON.stringify(g.core.guardStats)) : undefined,
     lostBy,
     peakZombies,
   };

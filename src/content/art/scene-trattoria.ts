@@ -3093,8 +3093,8 @@ registerKitScene(TRATTORIA, (k, wave0) => {
       const zDark = stutter > 0 && Math.sin(t * 31 + Math.sin(t * 7) * 2) > -0.2;
       zOff.setAlpha(zDark ? 1 : 0);
       // (while a boss's bar is up, the neon behind its title dims, so the title reads)
-      const sc = k.sc as unknown as { miniFoot?: { alive: boolean } | null; bossFoot?: { alive: boolean } | null };
-      const bossUp = !!(sc.miniFoot?.alive || sc.bossFoot?.alive);
+      const sc = k.sc as unknown as { core?: { miniFoot?: { alive: boolean } | null; bossFoot?: { alive: boolean } | null } };
+      const bossUp = !!(sc.core?.miniFoot?.alive || sc.core?.bossFoot?.alive);
       bossDim += ((bossUp ? 1 : 0) - bossDim) * Math.min(1, dt * 2);
       neonDim.setAlpha(bossDim * 0.55);
       neonWash.setAlpha((0.05 + shown * 0.13) * (zDark ? 0.82 : 1) * (1 + Math.sin(t * 2.1) * 0.03) * (1 - bossDim * 0.6));

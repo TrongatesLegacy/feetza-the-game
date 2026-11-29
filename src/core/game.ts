@@ -1,0 +1,355 @@
+// The game's core (docs/core-split-plan.md, stage 5): the run, the table, the field and the wave, as plain state, with
+// the rules that move them. No Phaser and no DOM. The scene (src/scenes/GameScene.ts) owns one `Game`, sends it the
+// player's input and draws what it holds: the core tells it what to show through `GameLook`, and reaches the parts of
+// the game that aren't in the core yet (the bosses and acts: stage 6; the projectiles; the scene's own flow still
+// being moved) through `GameHost`.
+//
+// `F` and `P` are the feet and pizzas the view hands in (src/game/Foot.ts and Pizza.ts: the state with its picture);
+// the core only ever uses them as `FootState` and `PizzaState`. Feet are made by the host (the picture is the view's).
+//
+// What's here so far (stage 5's slices): waves, lanes and spawns (src/core/waves.ts, lanes.ts).
+
+import type { BackdropId, LocationId } from '../art/backdrops';
+import { setPerkWave, perkWave } from '../data/perkWave';
+import type { FootType } from '../data/feet';
+import type { Stats } from '../data/upgrades';
+import { DmgTally } from '../game/dmgTally';
+import type { HeroTracker } from '../game/heroGoals';
+import { Momentum } from '../game/momentum';
+import type { PeelBus } from '../game/peelBus';
+import { Run, type WavePlan } from '../game/Run';
+import type { Deal } from '../game/shopDeals';
+import type { EventId } from './waveEvents';
+import { GameClock } from './clock';
+import type { Clickable } from './clickables';
+import type { FootHooksOf, FootState } from './foot';
+import type { HeroDirector } from './heroMoves';
+import { Lanes } from './lanes';
+import type { ZombieOutbreak } from './outbreak';
+import type { PizzaPerkKit } from './perkKit';
+import type { PizzaState } from './pizza';
+import type { ToppingKit } from './toppingKit';
+import { Waves } from './waves';
+
+/** What the view is told as the rules run: pictures, words, sounds and the HUD. Nothing here changes the state. Each
+ *  is called where the scene used to draw it, so the view's cosmetic draws come in the order they always did. */
+export interface GameLook<F extends FootState, P extends PizzaState> {
+  /** A quip over the table (Fx.quip). */
+  quip(x: number, y: number, msg: string, color?: string, size?: number, angle?: number): void;
+  sfx(key: string, opts?: { volume?: number; rate?: number; throttle?: number; jitter?: number }): void;
+  /** A banner across the HUD; a `desc` keeps it up long enough to read. */
+  banner(big: string, small: string, kind?: 'boss' | 'loc' | 'clear' | 'phase', desc?: string): void;
+  shake(ms: number, intensity: number): void;
+  flash(ms: number, r: number, g: number, b: number): void;
+  rumble(strength: number, ms: number): void;
+  toast(img: string | null, title: string, body: string): void;
+  /** The boss bars: the main one (null: hidden) and the slim second one. */
+  bossBar(f: F | null): void;
+  bossBar2(f: F | null): void;
+  /** The boss's current move and its answer, under the bar. */
+  bossMove(name: string, info: string): void;
+  /** A pizza's picture: redrawn, its perk line refreshed (it counts with the wave), its perk's moment, a wince. */
+  redraw(p: P): void;
+  perkLine(p: P): void;
+  perkFired(p: P, o?: { quip?: boolean }): void;
+  hurt(p: P): void;
+  /** A foot's picture: tinted (a mark). */
+  tint(f: F, color: number): void;
+  /** A rare shiny turned up (it's made shiny, and called out a moment later). */
+  shiny(f: F): void;
+  /** A foot's ability called out (switch, hop, a shield broken…). */
+  trait(f: F, trait: string): void;
+  /** It got away (golden feet). */
+  escaped(f: F): void;
+  /** The wave's place: its backdrop (`was`: the one showing), music and ambience (`wasLoc`: the place playing). */
+  location(n: number, bd: BackdropId, loc: LocationId, was: BackdropId | null, wasLoc: LocationId | null, immediate: boolean): void;
+  /** A boss wave is coming (its music, the warning, the banner). */
+  bossIncoming(id: string, band: boolean): void;
+  /** A new place opens the wave (`act`: a new act). */
+  newPlace(n: number, loc: LocationId, act: boolean): void;
+  waveBanner(n: number, sub: string): void;
+  /** The tutorial's first hint, a moment into wave 1. */
+  tutorialHint(): void;
+  /** Load the next wave's music and the fights' move sounds. */
+  preload(n: number): void;
+  /** A boss lands (its bar, the shake). */
+  bossArrived(f: F): void;
+  /** A mini-boss arrives (its sting, the bar). */
+  miniArrived(f: F): void;
+  /** A war band marches in. */
+  warBand(boss: boolean): void;
+  goldenFoot(p: P): void;
+  /** Tips fly to the counter (`n`, from x, y). */
+  tips(n: number, x: number, y: number): void;
+  /** Slices grew back on `p` (`n`). */
+  healed(p: P, n: number): void;
+  /** A wave is clear: its sound, banner (`bonus` tips, `note`) and tips' flight. */
+  waveCleared(boss: boolean, perfect: boolean, bonus: number, note: string): void;
+  /** The tutorial is over. */
+  tutorialDone(): void;
+  /** A pizza went stale. */
+  stale(p: P): void;
+}
+
+/** The bosses' director (src/game/bosses.ts), as the core reaches it until stage 6 brings the fights in. */
+export interface GameDirector<F> {
+  attach(f: F): void;
+  afterDamage(f: F, intro?: boolean): void;
+  phaseCount(f: F): number;
+  moveOf(f: F): { name: string; info: string } | null | undefined;
+}
+
+/** The parts of the game the core reaches that aren't in it yet: the bosses (stage 6), the projectiles, the wave
+ *  events' flyers, the hero sightings, the content's hooks, and the scene's own flow that later slices of stage 5 move
+ *  (the stats, the shop, the run's end). Each is named for what it does. */
+export interface GameHost<F extends FootState, P extends PizzaState> {
+  director: GameDirector<F>;
+  /** The page's real seconds: the hero goals time the player, like the run timer (never gameplay's clock). */
+  realNow(): number;
+  /** A foot with its picture, in the scene's layers. */
+  makeFoot(type: FootType, x: number, opts: { hpMult: number; speedMult: number; elite: boolean; hooks: FootHooksOf<F, P> }): F;
+  /** Is the foot's picture showing? (A lane read of the view, as it always was: stage 7's Node test finds it.) */
+  shown(f: F): boolean;
+  /** Per-step trait upkeep (magnets, medics, marks) and the content's and heroes' own per-foot hooks. */
+  footTick(f: F, dt: number): void;
+  onStomp(f: F): void;
+  /** The run's stats worked out again (the build, the peel bus's procs, the cutters and auras). */
+  recompute(): void;
+  /** The content's hooks for a wave's place (src/game/contentFx.ts). */
+  wave(n: number): void;
+  /** The odds of a hero sighting this wave, and whether a guaranteed one is due (src/game/sightings.ts). */
+  sightingChance(st: Stats): number;
+  sightingDue(st: Stats, since: number): boolean;
+  /** The Batpeel's Signal may light the night sky (src/game/sightings.ts). */
+  signal(n: number): void;
+  startWaveEvent(id: EventId): void;
+  /** The first sighting of a foot: its NEW FOOT card (and the slow-down as it shows). */
+  newFootCard(type: FootType): void;
+  /** A first-time card (`after` once it's closed). */
+  introCard(id: 'phases' | 'mini' | 'freshness', after?: () => void): void;
+  /** A boss phase's card the first time it's met (false: none to show). */
+  phaseCard(f: F, after: () => void): boolean;
+  phaseBanner(f: F, name: string, info: string): void;
+  /** New peels unlocked (their toasts) a moment after a wave clears, and the next place peel's window painted ahead
+   *  of its unlock. */
+  peelAchievementsSoon(): void;
+  placePeelNear(where: string): void;
+  /** The stage's art: let go of what the next stage won't use, warm what it will. */
+  evictArt(n: number): void;
+  warmFeet(n: number, plan?: WavePlan): void;
+  /** Scene-side clean-up as a wave clears (the projectiles in the air). */
+  clearThrows(): void;
+  addScore(base: number, combo: boolean): void;
+  checkMilestones(): void;
+  victory(): void;
+  actComplete(n: number): void;
+  openUpgrades(boss: boolean): void;
+}
+
+/** The hero goals' bookkeeping (src/game/heroGoals.ts): when the wave and the boss fight began, smacks on the boss, a
+ *  stunned peel, the plan and shop a hero showed early (Herald, From the Future). */
+export function freshHeroT() {
+  return { wave: 0, boss: 0, bossSmacks: 0, stunned: false, tick: 0, coins: 0, firstWave: 0, since: 0, bosses: 0, lost: 0, abilityUsed: false, plan: null as (WavePlan & { n: number }) | null, shop: null as Deal | null };
+}
+
+/** Guard shields this run: smacks blocked, shields broken, new ones raised (the balance sim reads it). */
+export function freshGuardStats() {
+  return { blocked: 0, broken: 0, rearmed: 0, soaked: 0, deflected: 0, chipSteps: 0, slamSteps: 0, ttk: {} as Record<string, number[]>, stomps: {} as Record<string, number> };
+}
+
+export class Game<F extends FootState, P extends PizzaState> {
+  readonly host: GameHost<F, P>;
+  readonly look: GameLook<F, P>;
+  /** The game clock: the world's time, which gameplay that waits or moves over time runs on (src/core/clock.ts). */
+  readonly clock = new GameClock();
+  readonly lanes: Lanes<F, P>;
+  readonly waves: Waves<F, P>;
+
+  run!: Run;
+  pizzas: P[] = [];
+  feet: F[] = [];
+  /** Boss props and wave events a smack can hit (src/core/clickables.ts). */
+  clickables: Clickable[] = [];
+
+  // the kits (core already: src/core/), made by the scene with their views
+  perkKit!: PizzaPerkKit;
+  kit!: ToppingKit;
+  outbreak!: ZombieOutbreak;
+  heroes!: HeroDirector;
+  /** The peel's trigger bus (src/game/peelBus.ts): its ability, the procs and Zombie Outbreak. */
+  peelBus!: PeelBus;
+  /** Hero and god goals (src/game/heroGoals.ts). */
+  tracker!: HeroTracker;
+  /** Damage dealt by source, the time feet were on the table and smacks landed (the STATS tab). */
+  tally = new DmgTally();
+  /** Momentum: automatic damage runs on the player's smacking (src/game/momentum.ts). */
+  momentum = new Momentum(() => this.run.heatDef.momentum);
+  heroT = freshHeroT();
+  guardStats = freshGuardStats();
+
+  // ——— the wave ———
+  plan: WavePlan | null = null;
+  planSize = 0;
+  spawnT = 0;
+  waveActive = false;
+  bossPending = false;
+  bossFoot: F | null = null;
+  miniFoot: F | null = null;
+  /** A second boss of the same fight (spawnExtraBoss): the slim second health bar follows it. */
+  bossBar2: F | null = null;
+  miniSpawned = false;
+  bossSummonT = 0;
+  goldenSpawned = false;
+  waveEvent: EventId | null = null;
+  eventStarted = false;
+  /** Grand Parade (or Second Look's comeback): a second event later in the wave. */
+  waveEvent2: EventId | null = null;
+  event2Started = false;
+  waveSlicesLost = 0;
+  /** Tidal Tiki's feat: the stage (its index on the journey, endless loops counted) seen from its first wave this run,
+   *  and whether a pizza has been lost in it. */
+  stageSeen = -1;
+  stageLost = false;
+  /** Crusts banked for the boss this wave, for the BOSS DEFEATED banner. */
+  lastBossCrusts = 0;
+  coinsAtWaveStart = 0;
+  coinsAtLastClear = 0;
+  /** Tips earned in each wave (wave clear bonus included), for balance tooling. */
+  tipLog: { wave: number; earned: number; spent: number }[] = [];
+  /** Rerolls the shop gives free (set as each wave begins). */
+  freeRerollsLeft = 0;
+  /** The first run of a save: wave 1's hints (no shiny feet meanwhile). */
+  tutorial = false;
+  /** The peel this run is played with (prestige goals count it). */
+  peelId = 'classic';
+  /** Dev: multiplies the shiny-foot chance. */
+  shinyBoost = 1;
+  /** The place and backdrop the run is in (they drive the fights' and heroes' rules: Act 9's home ground, the
+   *  Batpeel's night stages). */
+  location: LocationId | null = null;
+  backdrop: BackdropId | null = null;
+
+  // ——— the field ———
+  /** Short-Order Shoe: the pizzas the next feet go for. */
+  orders = new Map<P, number>();
+  /** Pizzas a boss has claimed for a move: no regular foot may use their lanes. */
+  lockedPizzas = new Set<P>();
+  /** True while a boss set-piece has every foot pulled back to the top. */
+  retreating = false;
+  /** While set, the only regular feet that spawn (a boss's own kind). */
+  minionPool: string[] | null = null;
+  /** A boss has stopped the wave's own feet coming in (Arena.pauseSpawns). */
+  spawnsPaused = false;
+  hurryT = 0;
+  hurryMult = 1;
+  private haunting: P | null = null;
+  /** Step counter: lanes and boss-blocked lanes are worked out once per step. */
+  frameNo = 0;
+
+  // ——— the run's flow ———
+  over = false;
+  paused = false;
+  inUpgrade = false;
+
+  constructor(host: GameHost<F, P>, look: GameLook<F, P>) {
+    this.host = host;
+    this.look = look;
+    this.lanes = new Lanes(this);
+    this.waves = new Waves(this);
+  }
+
+  /** A fresh run (the scene is reused between runs). The clock is cleared by the scene as it binds it. */
+  reset(): void {
+    this.run = new Run();
+    this.tally = new DmgTally();
+    this.momentum = new Momentum(() => this.run.heatDef.momentum);
+    this.tipLog = [];
+    this.pizzas = [];
+    this.feet = [];
+    this.clickables = [];
+    this.plan = null;
+    this.waveActive = false;
+    this.bossPending = false;
+    this.bossFoot = null;
+    this.miniFoot = null;
+    this.bossBar2 = null;
+    this.over = false;
+    this.paused = false;
+    this.inUpgrade = false;
+    this.location = null;
+    this.backdrop = null;
+    this.possessedPizza = null;
+    this.orders = new Map();
+    this.lockedPizzas = new Set();
+    this.retreating = false;
+    this.minionPool = null;
+    this.spawnsPaused = false;
+    this.hurryT = 0;
+    this.heroT = freshHeroT();
+    this.guardStats = freshGuardStats();
+    this.waveEvent = null;
+    this.waveEvent2 = null;
+    this.eventStarted = false;
+    this.event2Started = false;
+    this.goldenSpawned = false;
+    this.miniSpawned = false;
+    this.waveSlicesLost = 0;
+    this.stageSeen = -1;
+    this.stageLost = false;
+    this.lanes.reset();
+  }
+
+  /** The Ghost's pizza: kept in step with the pizza's own `haunted`, so its perks are off however it's set or cleared
+   *  (PizzaState.perk). */
+  get possessedPizza(): P | null {
+    return this.haunting;
+  }
+  set possessedPizza(p: P | null) {
+    if (this.haunting) this.haunting.haunted = false;
+    this.haunting = p;
+    if (p) p.haunted = true;
+  }
+
+  alivePizzas(): P[] {
+    // pizzas the Sole Proprietor Unbound has eaten are off the table (and their perks with them) until he lets them go
+    return this.pizzas.filter((p) => !p.dead && !p.flags.eaten);
+  }
+
+  aliveFeet(): F[] {
+    return this.feet.filter((f) => f.alive);
+  }
+
+  neighbours(p: P): P[] {
+    const sorted = [...this.pizzas].sort((a, b) => a.x - b.x);
+    const i = sorted.indexOf(p);
+    return [sorted[i - 1], sorted[i + 1]].filter((q): q is P => !!q && !q.dead);
+  }
+
+  /** A wave is being fought (Arena.inWave). */
+  inWave(): boolean {
+    return this.waveActive && !this.over;
+  }
+
+  /** Perk texts that count with the wave (Tuna & Sweetcorn) follow the wave the next payout is for. */
+  syncPerkWave(n: number): void {
+    if (perkWave() === n) return;
+    setPerkWave(n);
+    for (const p of this.pizzas) this.look.perkLine(p);
+  }
+
+  giveTips(n: number, x: number, y: number): void {
+    if (n <= 0) return;
+    this.run.coins += n;
+    this.look.tips(n, x, y);
+  }
+
+  healPizza(p: P, n: number): void {
+    const healed = p.heal(n);
+    if (healed) this.look.healed(p, healed);
+  }
+
+  hurry(mult: number, sec: number): void {
+    this.hurryMult = mult;
+    this.hurryT = sec;
+  }
+}

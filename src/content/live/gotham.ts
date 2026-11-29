@@ -165,7 +165,7 @@ function rainEmitter(k: Kit, freq: number, wind: number): Emitter {
 
 /** The run's wave within its stage (1–5), read off the game scene; 0 outside a run. */
 function runWave(sc: Phaser.Scene): number {
-  const g = sc as unknown as { run?: { wave?: number }; waveActive?: boolean };
+  const g = (sc as unknown as { core?: { run?: { wave?: number }; waveActive?: boolean } }).core ?? {};
   // between waves (the shop) the backdrop already shows the wave that's coming
   const n = (g.run?.wave ?? 0) + (g.waveActive ? 0 : 1);
   return n > 0 ? ((n - 1) % 5) + 1 : 0;

@@ -14,7 +14,7 @@
 // - a call of a gameplay verb (GAMEPLAY_CALLS): damage and kills, slices and pizzas, a foot's state (stun, knock,
 //   setState…), the peel, spawns, lanes and the fight's flow, the run's flow (beginWave, spawnBoss, openUpgrades,
 //   gameOver…), tips, score and the meter, and the continuations fights pass down (onLand, onHit, onClear, onFail…);
-// - a draw from the gameplay random stream: Math.random(), rnd(…), Phaser.Math.Between / FloatBetween / RND.*,
+// - a draw from the gameplay random stream: Math.random(), rng.play() (src/core/rng.ts), rnd(…), Phaser.Math.Between / FloatBetween / RND.*,
 //   Phaser.Utils.Array.GetRandom / Shuffle (crand / cpick are the cosmetic stream, and allowed);
 // - a write to a gameplay field (GAMEPLAY_FIELDS: hp, puppet, shielded, target, laneX, burnT…), to anything under a
 //   foot's `brain` or the `run`, or to a foot's x / y (`f.x =`, `foot.y +=`, `boss.x =`: the receiver's name; `this.x`
@@ -129,6 +129,7 @@ export function gameplayChecker(context) {
         const looks = c.slice(0, -1).some((x) => LOOK_OBJECTS.has(x));
         if (c[0] === 'Math' && last === 'random') context.report({ node: n, messageId: 'random', data: { what: 'Math.random()' } });
         else if (c.length === 1 && last === 'rnd') context.report({ node: n, messageId: 'random', data: { what: 'rnd()' } });
+        else if (c.length === 2 && c[0] === 'rng' && last === 'play') context.report({ node: n, messageId: 'random', data: { what: 'rng.play()' } });
         else if (c[0] === 'Phaser' && c.some((x) => RANDOM_MEMBERS.has(x))) context.report({ node: n, messageId: 'random', data: { what: c.join('.') } });
         else if (!looks && GAMEPLAY_CALLS.has(last)) context.report({ node: n, messageId: 'call', data: { what: `${last}()` } });
       }

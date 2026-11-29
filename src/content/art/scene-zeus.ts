@@ -3021,7 +3021,7 @@ registerKitScene(ZEUS, (k: KitLive) => {
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   /** In a fight (the game scene has its boss slots), or on the stages page. */
-  const inFight = 'miniFoot' in (sc as object);
+  const inFight = 'core' in (sc as object);
   let demo = 0;
   let demoCrown = 0;
 

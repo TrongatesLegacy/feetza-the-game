@@ -13,7 +13,7 @@
 //   shows it, and again as the next starts), and once a run each pizza gets one slice over its maximum (enhanced two),
 //   the first time it starts a wave whole. A slice over is eaten first and never grows back.
 //
-// Gameplay randomness is Math.random (none is needed here), cosmetic crand (the view's); gameplay timing is on the
+// Gameplay randomness is rng.play (src/core/rng.ts; none is needed here), cosmetic crand (the view's); gameplay timing is on the
 // game clock, never a Phaser tween.
 
 import { HOVER_Y, W } from '../config';

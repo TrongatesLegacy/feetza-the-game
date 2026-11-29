@@ -2115,9 +2115,9 @@ registerKitScene(FENRIR, (k: KitLive, wave0: number) => {
   // ——— the fight ———
   // (in a run the arena follows the wolf: its phase reddens the aurora, its breaking loose and being bound again are
   // the big moments; on the stages page waves 1–3 stand in for the phases and wave 4 shows him loose)
-  const sc = k.sc as unknown as { miniFoot?: Wolf | null; bossFoot?: Wolf | null; director?: { phaseCount?(f: unknown): number } };
+  const sc = k.sc as unknown as { core?: { miniFoot?: Wolf | null; bossFoot?: Wolf | null }; director?: { phaseCount?(f: unknown): number } };
   const wolf = (): Wolf | null => {
-    const f = sc.miniFoot ?? sc.bossFoot;
+    const f = sc.core?.miniFoot ?? sc.core?.bossFoot;
     return f && f.alive && f.type?.id === 'fenrir' ? f : null;
   };
   const progressOf = (f: Wolf) => {

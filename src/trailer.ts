@@ -391,22 +391,23 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
   game.scene.getScenes(true).forEach((s) => s.scene.stop());
   game.scene.start('Game', { lineup: ['pepperoni', 'margherita', 'diavola'] });
   const g = game.scene.getScene('Game') as any;
-  for (let i = 0; i < 80 && !g.plan; i++) await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 80 && !g.core.plan; i++) await new Promise((r) => setTimeout(r, 50));
   g.time.removeAllEvents();
   const { ui } = await import('./ui/ui');
   ui.showHud(false);
   ui.closeAll();
   ui.hud.tutorial(false);
   sm.stopAll();
-  Object.assign(g.plan, { queue: [], golden: false, maxAlive: 99, eliteChance: 0, speedMult: 1.55 });
-  Object.assign(g, { bossPending: true, waveActive: true, tutorial: false, slamHinted: true });
-  Object.assign(g.run.stats, { critChance: 0.28, knockback: 170 });
-  for (const f of g.feet) f.destroy();
+  Object.assign(g.core.plan, { queue: [], golden: false, maxAlive: 99, eliteChance: 0, speedMult: 1.55 });
+  Object.assign(g.core, { bossPending: true, waveActive: true, tutorial: false });
+  g.slamHinted = true;
+  Object.assign(g.core.run.stats, { critChance: 0.28, knockback: 170 });
+  for (const f of g.core.feet) f.destroy();
   const cam: Phaser.Cameras.Scene2D.Camera = g.cameras.main;
   const show = (id: BackdropId, fade: number) => {
     g.backdrop.show(id, fade);
     g.tintGrade(BACKDROPS[id].light, fade);
-    g.currentBackdrop = id;
+    g.core.backdrop = id;
   };
   show('trattoria', 0);
 
@@ -433,7 +434,7 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
   // 9:16 mode: the overlay still runs (same timeline) but the portrait compositor draws its own titles
   if (opts.vertical) {
     top.setVisible(false);
-    g.pizzas.forEach((p: any) => p.hideLabel()); // perk captions are unreadable at portrait size
+    g.core.pizzas.forEach((p: any) => p.hideLabel()); // perk captions are unreadable at portrait size
   }
   const vcaps: VCap[] = [];
   const vlocs: { name: string; t: number }[] = [];
@@ -456,10 +457,10 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
   // auto-player: the peel glides to the lowest foot and smacks it
   const bot = { on: false, gap: 170, cd: 0, minY: 600 };
   const spawner = { on: false, every: 420, next: 0, pool: [] as string[], max: 6 };
-  const healAll = () => g.pizzas.forEach((p: any) => p.heal(8));
+  const healAll = () => g.core.pizzas.forEach((p: any) => p.heal(8));
   const tick = (dms: number) => {
     if (bot.on) {
-      const tgt = g.feet.filter((f: any) => f.hittable && f.y > (f.type.boss ? 700 : bot.minY)).sort((a: any, b: any) => b.y - a.y)[0];
+      const tgt = g.core.feet.filter((f: any) => f.hittable && f.y > (f.type.boss ? 700 : bot.minY)).sort((a: any, b: any) => b.y - a.y)[0];
       if (tgt) {
         const k = Math.min(1, dms / 60);
         g.pointer.x += (tgt.cx - g.pointer.x) * k;
@@ -473,9 +474,9 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
     }
     if (spawner.on && vt * 1000 >= spawner.next) {
       spawner.next = vt * 1000 + spawner.every;
-      if (g.feet.filter((f: any) => f.alive).length < spawner.max) {
-        const t = g.pickTarget(null);
-        if (t) g.spawnFoot(FOOT_BY_ID[Phaser.Utils.Array.GetRandom(spawner.pool)], t, false);
+      if (g.core.feet.filter((f: any) => f.alive).length < spawner.max) {
+        const t = g.core.lanes.pickTarget(null);
+        if (t) g.core.waves.spawnFoot(FOOT_BY_ID[Phaser.Utils.Array.GetRandom(spawner.pool)], t, false);
       }
     }
   };
@@ -488,8 +489,8 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
   let boss: any;
 
   const loom = (id: string, pizza: number, y: number) => {
-    const f = g.spawnFoot(FOOT_BY_ID[id], g.pizzas[pizza], false);
-    f.x = g.pizzas[pizza].x;
+    const f = g.core.waves.spawnFoot(FOOT_BY_ID[id], g.core.pizzas[pizza], false);
+    f.x = g.core.pizzas[pizza].x;
     f.y = y;
     f.slot = 0;
     f.setState('descend');
@@ -545,7 +546,7 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
   at(17.0, () => {
     show('diner', 220);
     caption('WILD UPGRADES', '#7dff9a', 190, 1500);
-    Object.assign(g.run.stats, { chainChance: 0.7, chainCount: 3, explodeDmg: 45, burnDps: 14, cutters: 2, doubleChance: 0.35 });
+    Object.assign(g.core.run.stats, { chainChance: 0.7, chainCount: 3, explodeDmg: 45, burnDps: 14, cutters: 2, doubleChance: 0.35 });
     g.syncCutters();
     bot.gap = 130;
     bot.minY = 520;
@@ -553,8 +554,8 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
   at(19.5, () => {
     spawner.on = false;
     bot.on = false;
-    for (const f of g.feet.filter((x: any) => x.alive)) g.killFoot(f, 'slam');
-    Object.assign(g.run.stats, { chainChance: 0, explodeDmg: 0, burnDps: 0, cutters: 0, doubleChance: 0 });
+    for (const f of g.core.feet.filter((x: any) => x.alive)) g.killFoot(f, 'slam');
+    Object.assign(g.core.run.stats, { chainChance: 0, explodeDmg: 0, burnDps: 0, cutters: 0, doubleChance: 0 });
     g.syncCutters();
     healAll();
     show('bigfoot', 350);
@@ -565,10 +566,10 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
     caption('BOSS FIGHTS!', '#ff5a3d', 200, 1700, 140);
   });
   at(20.4, () => {
-    boss = g.spawnFoot(FOOT_BY_ID.bigfoot, g.pizzas[1], false);
+    boss = g.core.waves.spawnFoot(FOOT_BY_ID.bigfoot, g.core.pizzas[1], false);
     boss.maxHp = 260;
     boss.hp = 260;
-    g.bossFoot = boss;
+    g.core.bossFoot = boss;
     audio.sfx('sfx_stomp');
     cam.shake(600, 0.01);
   });
@@ -580,7 +581,7 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
   at(23.7, () => {
     spawner.on = false;
     if (boss?.alive) boss.hp = Math.min(boss.hp, 40);
-    g.run.super = 1;
+    g.core.run.super = 1;
     g.peelSlam();
   });
   at(26.0, () => {
@@ -633,7 +634,7 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
   let ti = 0;
   let si = 0;
   const view: VView = { full: false, cx: W / 2, since: 0 };
-  const nearestPizzaX = () => g.pizzas.map((p: any) => p.x).sort((a: number, b: number) => Math.abs(a - g.pointer.x) - Math.abs(b - g.pointer.x))[0] ?? W / 2;
+  const nearestPizzaX = () => g.core.pizzas.map((p: any) => p.x).sort((a: number, b: number) => Math.abs(a - g.pointer.x) - Math.abs(b - g.pointer.x))[0] ?? W / 2;
   for (let frame = 0; frame < total; frame++) {
     vt = frame / FPS;
     while (ti < timeline.length && timeline[ti][0] <= vt + 1e-6) timeline[ti++][1]();
@@ -651,7 +652,7 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
       const sh = VSHOTS[si];
       // 'follow' frames whichever pizza the peel is defending, gliding between them
       if (sh.full === 'follow') view.cx += (nearestPizzaX() - view.cx) * (1 - Math.exp(-dtMs / 260));
-      else if (sh.full !== undefined) view.cx = g.pizzas[sh.full]?.x ?? W / 2;
+      else if (sh.full !== undefined) view.cx = g.core.pizzas[sh.full]?.x ?? W / 2;
       out = comp(vt, vcaps, vlocs, view);
     }
     const blob = await new Promise<Blob | null>((r) => out.toBlob(r, 'image/jpeg', 0.92));

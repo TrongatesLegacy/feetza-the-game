@@ -127,7 +127,7 @@ export function goldenRun(g: AnyScene): Record<string, Record<string, number> & 
   try {
     builds.forEach((b, i) => {
       Math.random = rng(1000 + i);
-      const r = g.run;
+      const r = g.core.run;
       r.heat = b.heat ?? 'regular';
       setRunHeat(r.heat);
       r.wave = b.wave ?? 10;
@@ -135,24 +135,24 @@ export function goldenRun(g: AnyScene): Record<string, Record<string, number> & 
       r.bossesBeaten = [...(b.bosses ?? [])];
       save.meta = { ...(b.meta ?? {}) };
       save.peels = Array.from({ length: b.peels ?? 0 }, (_, n) => `golden:${n}`);
-      g.perkKit.forgeWaves = b.forgeWaves ?? 0;
+      g.core.perkKit.forgeWaves = b.forgeWaves ?? 0;
       g.ability = b.peel ? ABILITIES[b.peel] : null;
       // the table: the old pizzas go, the build's come (enhanced where marked)
-      g.possessedPizza = null;
-      for (const p of g.pizzas) p.destroy();
-      g.pizzas = [];
+      g.core.possessedPizza = null;
+      for (const p of g.core.pizzas) p.destroy();
+      g.core.pizzas = [];
       for (const id of b.table ?? [PizzaId.Margherita, PizzaId.Pepperoni, PizzaId.Funghi]) {
         const p = g.addPizza(id.replace('*', ''), 8, false, undefined, true);
         if (id.endsWith('*')) p.flags.enhanced = true;
       }
       g.layoutPizzas(false);
-      if (b.possess !== undefined) g.possessedPizza = g.pizzas[b.possess] ?? null;
+      if (b.possess !== undefined) g.core.possessedPizza = g.core.pizzas[b.possess] ?? null;
       const st: Stats = g.computeStats();
       out[b.name] = diff(st, base);
     });
   } finally {
     Math.random = realRandom;
-    g.possessedPizza = null;
+    g.core.possessedPizza = null;
     save.meta = metaBefore;
     save.peels = peelsBefore;
   }

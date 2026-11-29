@@ -2,6 +2,7 @@
 // whirlpool wave event) and the Greek god peels' home-ground bonus. The feet's stats live in
 // src/content/feet/act9.ts and the fights in src/game/bosses/act9.ts.
 
+import type { Game } from '../../core/game';
 import { clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { BACKDROPS, type ArenaId, type BackdropId, type LocationId } from '../../art/backdrops';
@@ -13,7 +14,7 @@ import type { ActionData } from '../../effects/actions';
 import type { Mult } from '../../effects/units';
 import type { Arena } from '../arena';
 import type { ActFx, FootFx } from '../contentFx';
-import type { EventId, EventRewards } from '../events';
+import type { EventRewards } from '../events';
 import type { Foot } from '../Foot';
 import { PEEL_BY_ID, type PeelDef } from '../peels';
 import type { Pizza } from '../Pizza';
@@ -23,18 +24,15 @@ import { crand } from '../../systems/cosmeticRandom';
 /** The scene behind the Arena: a few things the Arena has no call for (the pointer the peel follows,
  * the smack damage, a stat recompute, a foot's lane hooks). */
 interface SceneBits {
+  /** The run's core (src/core/game.ts): the run, the field and the wave's state and rules. */
+  core: Game<Foot, Pizza>;
   pointer: { x: number; y: number };
-  run: { stats: { damage: number }; wave: number };
   recompute(): void;
   backdrop?: { show(id: BackdropId, fadeMs?: number): void; setWave(w: number): void };
   tintGrade(hex: string, ms: number): void;
-  currentBackdrop: BackdropId | null;
   /** The projectiles' blind list: a blinded foot's next stomp misses (src/game/projectiles.ts). */
   throws: { blind: Map<Foot, number>; clock: number };
-  waveEvent: EventId | null;
-  eventStarted: boolean;
   ability: Ability | null;
-  peelId: string;
 }
 export const bits = (a: Arena) => a as unknown as SceneBits;
 const hooksOf = (f: Foot) => (f as unknown as { hooks: { relane?(f: Foot): Pizza | null } }).hooks;
@@ -266,8 +264,8 @@ function applyHome(a: Arena, n: number): void {
   const was = sc.ability;
   homeBase = homeLive = null;
   // only the god's own ability: a borrowed one (Shape-Shift) is another peel's
-  if (base && base === abilityFor(sc.peelId)) {
-    const acts = homeGroundActs(base.acts, sc.peelId, locationFor(n));
+  if (base && base === abilityFor(sc.core.peelId)) {
+    const acts = homeGroundActs(base.acts, sc.core.peelId, locationFor(n));
     if (acts !== base.acts) {
       homeBase = base;
       homeLive = { ...base, acts };
@@ -284,11 +282,11 @@ export const actFx: Record<number, ActFx> = {
       // the live backdrops' light and weather move with the wave of the stage
       sc.backdrop?.setWave(waveInStage(n));
       // Charybdis: in Tartarus, 40% of the wave events are the whirlpool
-      if (locationFor(n) === 'tartarus' && sc.waveEvent && !sc.eventStarted && !isBossWave(n) && !isMiniWave(n) && Math.random() < 0.4) sc.waveEvent = 'charybdis';
+      if (locationFor(n) === 'tartarus' && sc.core.waveEvent && !sc.core.eventStarted && !isBossWave(n) && !isMiniWave(n) && Math.random() < 0.4) sc.core.waveEvent = 'charybdis';
       // home ground: a Greek god peel's ability is 10% stronger in the Labyrinth and Tartarus
       applyHome(a, n);
     },
-    abilityChanged: (a) => applyHome(a, bits(a).run.wave),
+    abilityChanged: (a) => applyHome(a, bits(a).core.run.wave),
     hit: (a, f, x, y, dealt, _crit, source) => {
       if (source !== 'smack') return;
       if (f.type.id === 'cyclops') cyclopsSmack(f, a, x, y, dealt);
@@ -308,7 +306,7 @@ export function enterArena(a: Arena, id: ArenaId): void {
   if (!sc.backdrop || !BACKDROPS[id]) return;
   sc.backdrop.show(id, 1400);
   sc.tintGrade(BACKDROPS[id].light, 1400);
-  sc.currentBackdrop = id;
+  sc.core.backdrop = id;
   void audio.music(a.sc, bossMusic(id), 1200);
 }
 
@@ -316,10 +314,10 @@ export function enterArena(a: Arena, id: ArenaId): void {
 export function leaveArena(a: Arena): void {
   const sc = bits(a);
   if (!a.inWave() || !sc.backdrop) return;
-  const loc = locationFor(sc.run.wave);
+  const loc = locationFor(sc.core.run.wave);
   sc.backdrop.show(loc, 1800);
   sc.tintGrade(BACKDROPS[loc].light, 1800);
-  sc.currentBackdrop = loc;
+  sc.core.backdrop = loc;
   void audio.music(a.sc, LOCATION_MUSIC[loc], 1800);
 }
 
@@ -389,7 +387,7 @@ export function charybdis(a: Arena, rw: EventRewards): void {
     a.sfx('sfx_gulp');
     if (closed) {
       // it swallows the feet near it on the way down and spits out tips
-      const dmg = bits(a).run.stats.damage * 4;
+      const dmg = bits(a).core.run.stats.damage * 4;
       for (const f of a.allFeet()) if (f.alive && f.hittable && !f.isBossLike && Math.abs(f.x - CH.x) < 460) a.damageFoot(f, dmg);
       a.quip(CH.x, CH.y - 200, 'SWALLOWED!', '#8fe8ff', 52);
       a.fx.party(CH.x, CH.y - 40, 40);

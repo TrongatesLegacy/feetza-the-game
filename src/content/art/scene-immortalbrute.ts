@@ -2946,7 +2946,7 @@ registerKitScene(IMMORTALBRUTE, (k: KitLive) => {
   const moonGlow = k.glow(IB.moon.x, IB.moon.y, 170, 0xb8c8ff, 0.1, { into: top });
 
   // ——— the fight, heard (the immortalbrute brain, src/game/bosses/leonidas.ts) ———
-  const inFight = 'miniFoot' in (k.sc as object);
+  const inFight = 'core' in (k.sc as object);
   const onHorde = () => {
     surge = 1;
     waveS = 0;

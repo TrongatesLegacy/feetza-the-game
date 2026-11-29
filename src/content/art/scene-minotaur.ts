@@ -3230,9 +3230,9 @@ interface Beast {
 registerKitScene(MINOTAUR, (k: KitLive) => {
   const ADD = Phaser.BlendModes.ADD;
   const top = k.slot('top');
-  const sc = k.sc as unknown as { miniFoot?: Beast | null; bossFoot?: Beast | null };
+  const sc = k.sc as unknown as { core?: { miniFoot?: Beast | null; bossFoot?: Beast | null } };
   const beast = (): Beast | null => {
-    const f = sc.miniFoot ?? sc.bossFoot;
+    const f = sc.core?.miniFoot ?? sc.core?.bossFoot;
     return f && f.alive && f.type?.id === 'minotaur' ? f : null;
   };
 

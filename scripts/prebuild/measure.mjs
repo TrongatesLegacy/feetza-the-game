@@ -82,7 +82,7 @@ for (const mode of modes) {
       if (window.ui?.closeAll) ui.closeAll();
       const { ui: u } = await import('/src/ui/ui.ts');
       u.closeAll();
-      g.run.wave = 5;
+      g.core.run.wave = 5;
       const t0 = performance.now();
       g.openUpgrades(true);
       const has = () => F.game.textures.exists('bgk_rooftop_base');

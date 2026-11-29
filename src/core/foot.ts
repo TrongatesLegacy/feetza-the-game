@@ -6,6 +6,7 @@ import { BASE_DESCEND, GUARD_FETCH, HOVER_Y } from '../config';
 import type { FootType } from '../data/feet';
 import type { GameClock } from './clock';
 import type { PizzaState } from './pizza';
+import { rng } from './rng';
 
 /** Where a foot is in its stomp: coming in, hovering, diving, stomping, lifting off, dying or gone. */
 export type FootMode = 'enter' | 'hover' | 'descend' | 'stomp' | 'lift' | 'dying' | 'gone';
@@ -207,7 +208,7 @@ export class FootState {
   enraged = false;
   private switched = false;
   private stompedTwice = false;
-  private phaseT = Math.random() * 2;
+  private phaseT = rng.play() * 2;
   private burstT = 0;
   private zigBase = 0;
   /** A guard foot with a rhythm (Spartan Sandals): its shield is down for this much longer (on its beat, or just
@@ -306,9 +307,9 @@ export class FootState {
     this.y = -80;
     this.glossy = type.traits.includes('glossy');
     // (a pair with a shield beat doesn't march in lockstep)
-    if (type.guard) this.guardT = Math.random() * type.guard.up[0];
+    if (type.guard) this.guardT = rng.play() * type.guard.up[0];
     this.wool = type.traits.includes('woolly') ? 15 : 0;
-    this.hoverTime = this.freshHoverTime(type.traits.includes('flee') ? 0.4 : 0.7 + Math.random() * 0.7);
+    this.hoverTime = this.freshHoverTime(type.traits.includes('flee') ? 0.4 : 0.7 + rng.play() * 0.7);
   }
 
   has(t: FootType['traits'][number]): boolean {
@@ -336,7 +337,7 @@ export class FootState {
   /** Set the heat's hover multiplier and re-roll the first hover with it. */
   setHoverMul(m: number): void {
     this.hoverMul = m;
-    this.hoverTime = this.freshHoverTime(this.type.traits.includes('flee') ? 0.4 : 0.7 + Math.random() * 0.7);
+    this.hoverTime = this.freshHoverTime(this.type.traits.includes('flee') ? 0.4 : 0.7 + rng.play() * 0.7);
   }
 
   get alive(): boolean {
@@ -411,7 +412,7 @@ export class FootState {
     if (!this.guardWarned && this.guardT >= this.guardNext - this.guardWarnTime) this.guardWarned = true;
     if (this.guardT >= this.guardNext) {
       this.guardT = 0;
-      this.guardNext = g.up[0] + Math.random() * (g.up[1] - g.up[0]);
+      this.guardNext = g.up[0] + rng.play() * (g.up[1] - g.up[0]);
       this.guardWarned = false;
       this.guardOpen = g.down;
       this.hooks.onTrait?.(this, 'guardDown');
@@ -530,7 +531,7 @@ export class FootState {
     this.guardT = 0;
     this.guardWarned = false;
     const g = this.type.guard;
-    if (g) this.guardNext = g.up[0] + Math.random() * (g.up[1] - g.up[0]);
+    if (g) this.guardNext = g.up[0] + rng.play() * (g.up[1] - g.up[0]);
     this.hooks.onTrait?.(this, 'guardRearm');
   }
 
@@ -672,7 +673,7 @@ export class FootState {
         this.x += (hoverX - this.x) * Math.min(1, dt * 3);
         const hy = this.hoverAt();
         this.y += ((this.waiting ? hy - 170 : hy) - this.y) * Math.min(1, dt * 3);
-        if (this.type.traits.includes('teleport') && this.stateT > this.hoverTime * 0.6 && Math.random() < dt * 0.8) {
+        if (this.type.traits.includes('teleport') && this.stateT > this.hoverTime * 0.6 && rng.play() < dt * 0.8) {
           const from = this.target;
           const other = this.hooks.relane?.(this);
           if (other && other !== from) this.blinkTo(other);
@@ -740,11 +741,11 @@ export class FootState {
           }
         }
         // astronaut: floats back up partway through every dive
-        if (this.has('antigrav') && this.y > HOVER_Y + (this.stompY - HOVER_Y) * 0.55 && Math.random() < dt * 0.9) {
+        if (this.has('antigrav') && this.y > HOVER_Y + (this.stompY - HOVER_Y) * 0.55 && rng.play() < dt * 0.9) {
           this.vy = -260;
         }
         // clumsy: occasionally trips and stumbles back up on its own
-        if (this.has('clumsy') && this.vy > 0 && Math.random() < dt * 0.35) {
+        if (this.has('clumsy') && this.vy > 0 && rng.play() < dt * 0.35) {
           this.vy = -380;
           this.hooks.onTrait?.(this, 'clumsy');
         }
@@ -790,7 +791,7 @@ export class FootState {
           this.target = this.hooks.pickTarget(this);
           this.feinted = false;
           this.hopped = false;
-          this.hoverTime = this.freshHoverTime(0.4 + Math.random() * 0.6);
+          this.hoverTime = this.freshHoverTime(0.4 + rng.play() * 0.6);
           this.setState('hover');
         }
         break;
@@ -839,7 +840,7 @@ export class FootState {
 
   dodge(): void {
     const dir = this.x < 960 ? 1 : -1;
-    const dx = dir * (90 + Math.random() * 60);
+    const dx = dir * (90 + rng.play() * 60);
     this.clock().tween({ targets: this, x: this.x + dx, duration: 180, ease: 'Quad.Out' });
   }
 

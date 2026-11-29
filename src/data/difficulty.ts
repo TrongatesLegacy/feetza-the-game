@@ -111,3 +111,9 @@ export const HEAT_BY_ID: Record<HeatId, Heat> = Object.fromEntries(HEATS.map((h)
 export function heatRank(id: HeatId): number {
   return HEATS.findIndex((h) => h.id === id);
 }
+
+/** Heats on which boss and shiny peels can be earned. */
+export const PEEL_HEATS = new Set(['hot', 'extrahot', 'inferno']);
+
+/** A regular foot's chance to be a rare shiny (its shiny peel is a Hot-or-hotter prize: PEEL_HEATS). */
+export const SHINY_FOOT_CHANCE = 1 / 300;

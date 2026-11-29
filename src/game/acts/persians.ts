@@ -15,6 +15,7 @@
 // War bands (planWave in src/game/Run.ts) tag their feet with brain.band: elephants and the Satrap take the
 // middle lanes, cavalry the outer ones.
 
+import type { Game } from '../../core/game';
 import { clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { HOVER_Y, W } from '../../config';
@@ -33,10 +34,9 @@ import { cpick, crand } from '../../systems/cosmeticRandom';
 
 /** The scene behind the Arena: the projectiles (for batted arrows), the smack damage and the lane hooks. */
 interface SceneBits {
-  run: { stats: { damage: number } };
+  /** The run's core (src/core/game.ts): the run, the field and the wave's state and rules. */
+  core: Game<Foot, Pizza>;
   throws: { launch(e: ThrowFx, picks: Foot[], color: number, onHit: (f: Foot, smacks: number) => void): void };
-  assignLane(f: Foot, prefer?: Pizza | null): boolean;
-  laneCache: { key: string };
 }
 const bits = (a: Arena) => a as unknown as SceneBits;
 const persian = (f: Foot) => !!f.type.persian;
@@ -48,8 +48,8 @@ const free = (a: Arena, f: Foot) => f.alive && !f.held && !f.pinned && !a.isRetr
 function relaneTo(a: Arena, f: Foot, p: Pizza): boolean {
   const sc = bits(a);
   const before = f.target;
-  if (!sc.assignLane || !sc.assignLane(f, p)) return false;
-  f.laneKey = sc.laneCache.key;
+  if (!sc.core.lanes.assignLane(f, p)) return false;
+  f.laneKey = sc.core.lanes.key;
   return f.target !== before;
 }
 
@@ -220,7 +220,7 @@ function loose(a: Arena, f: Foot): void {
       a.quip(img.x, img.y - 60, 'BATTED BACK!', '#7dff9a', 34);
       a.sc.tweens.add({ targets: img, alpha: 0, scale: img.scale * 0.6, angle: img.angle + 180, duration: 160, onComplete: () => img.destroy() });
       // the peel sends it home: an arrow through the projectile system, at the archer if it can be hit
-      const dmg = bits(a).run.stats.damage;
+      const dmg = bits(a).core.run.stats.damage;
       bits(a).throws.launch(Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(2), Target.Struck), f.alive ? [f] : [], 0xe8402f, (ft, smacks) => {
         if (ft.alive) a.damageFoot(ft, smacks * dmg, ft === f ? 'RETURN TO SENDER!' : undefined);
       });

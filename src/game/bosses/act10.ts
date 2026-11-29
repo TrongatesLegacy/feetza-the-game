@@ -3,6 +3,7 @@
 // phases on every heat). Shared helpers and the heat scaling live in ./kit.ts; this act's props are drawn
 // in src/content/props/act10.ts, its runtime layers (glitch, wall of peels) in src/game/finale.ts, the ending in src/game/ending.ts.
 
+import type { Game } from '../../core/game';
 import { type ClockTween, clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { BOSS_MINION } from '../../data/stages';
@@ -39,11 +40,11 @@ class Bin {
 
 /** The scene's private parts these fights read (the scene is the Arena). */
 interface Bits {
+  /** The run's core (src/core/game.ts): the run, the field and the wave's state and rules. */
+  core: Game<Foot, Pizza>;
   ability: Ability | null;
-  peelId: string;
   pointer: { x: number; y: number };
   peelPos: { x: number; y: number };
-  run: { wave: number };
   smack(x: number, y: number): void;
   peelSlam(): void;
   /** Stats from the pizzas on the table (eaten ones drop out). */
@@ -69,7 +70,7 @@ function fightMusic(a: Arena, key: string): void {
   void audio.music(a.sc, [key, 'music_boss'], 900);
 }
 function stageMusic(a: Arena): void {
-  void audio.music(a.sc, LOCATION_MUSIC[locationFor(bits(a).run.wave)], 1400);
+  void audio.music(a.sc, LOCATION_MUSIC[locationFor(bits(a).core.run.wave)], 1400);
 }
 
 /** A comic-book impact word over a starburst (the Comics act's look). */
@@ -1178,7 +1179,7 @@ const soleunbound = (): Brain => {
     gold?.destroy();
     const wall = finaleOf(a.sc)?.wallImgs ?? [];
     // the equipped peel first, then the rest of the wall (capped so it stays a quick burst)
-    const ids = wall.length ? wall.map((w) => w.id) : [bits(a).peelId];
+    const ids = wall.length ? wall.map((w) => w.id) : [bits(a).core.peelId];
     const picks = ids.slice(0, MONTAGE_MAX);
     a.dramatic(0.4);
     picks.forEach((id, i) => {

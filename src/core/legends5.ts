@@ -21,7 +21,7 @@
 //   (PizzaPerkKit.modifiers), so its card's NOW tag and the STATS tab read the ledger. Each copy keeps its own hoard
 //   (an Echo Slice copying it too: its own stomps). The hoard is the pizza's (its flags, saved with the run).
 //
-// Gameplay randomness is Math.random (none is needed here), cosmetic crand (the view's); gameplay timing is on the
+// Gameplay randomness is rng.play (src/core/rng.ts; none is needed here), cosmetic crand (the view's); gameplay timing is on the
 // game clock (clockOf), never a Phaser tween.
 
 import type { PizzaPerk } from '../data/pizzaNames';

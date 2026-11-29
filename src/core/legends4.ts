@@ -21,7 +21,7 @@
 //   stone shatters on it; the foot is turned to stone, stunned 1.5 s (Action.Stone: bosses, mini-bosses and feet a
 //   fight moves by hand are only blocked). Never the Ghost's pizza.
 //
-// Gameplay randomness is Math.random (none is needed here), cosmetic crand (the view's); gameplay timing is on the
+// Gameplay randomness is rng.play (src/core/rng.ts; none is needed here), cosmetic crand (the view's); gameplay timing is on the
 // game clock (clockOf), never a Phaser tween.
 
 import { W } from '../config';

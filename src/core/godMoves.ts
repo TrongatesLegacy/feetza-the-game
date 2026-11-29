@@ -12,7 +12,7 @@
 // ribbon trail, fire rings where smacks land and a flame countdown bar; and the Spinning Blade passive, chained
 // blades that orbit the peel (one more each new act of the run, up to 5) and catch fire in the rage.
 //
-// Gameplay randomness is Math.random, cosmetic crand (the view's); gameplay timing is on the game clock or the kit's
+// Gameplay randomness is rng.play (src/core/rng.ts), cosmetic crand (the view's); gameplay timing is on the game clock or the kit's
 // frame.
 
 import { HOVER_Y, TABLE_Y, W } from '../config';
@@ -24,6 +24,7 @@ import type { FootState } from './foot';
 import { HeroKit, getRandom, registerMoves, registerPassives, shuffle, timed, type Passive } from './heroKit';
 import { NIGHT, type Flier, type Spell, type Timed } from './heroMoves';
 import type { PizzaState } from './pizza';
+import { rng } from './rng';
 
 const FIRE = 0xff6a1a;
 const GOLD = 0xffd23f;
@@ -533,7 +534,7 @@ registerMoves({
 
   sunChariot: (k) => {
     const G = k.gods;
-    const ltr = Math.random() < 0.5;
+    const ltr = rng.play() < 0.5;
     const s: Runner = { t: 0, x: ltr ? -300 : W + 300, y: 190, ltr };
     G.chariot(s);
     const sky = k.overlay({ kind: 'tint', color: 0xffb020, alpha: 0.18, blend: 'add' }, 300);
@@ -1246,7 +1247,7 @@ registerPassives(
 
     'hero:demeter': {
       waveClear: (k) => {
-        if (Math.random() >= 0.15) return;
+        if (rng.play() >= 0.15) return;
         const p = weakest(k);
         if (!p || p.slices >= p.maxSlices) return;
         k.host.heal(p, 1);
@@ -1414,7 +1415,7 @@ registerPassives(
 
     'hero:loki': {
       stomp: (k, f) => {
-        if (!on(k, 'loki') || f.isBossLike || Math.random() >= 0.3) return false;
+        if (!on(k, 'loki') || f.isBossLike || rng.play() >= 0.3) return false;
         k.gods.wrongPeel(f);
         f.knock(600);
         return true;

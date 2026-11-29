@@ -2812,7 +2812,7 @@ registerKitScene(JOKESTER, (k) => {
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   /** In a fight (the game scene has its boss slots), or on the stages page, where the funhouse plays its cues itself. */
-  const inFight = 'miniFoot' in (k.sc as object);
+  const inFight = 'core' in (k.sc as object);
   const DEMO: (() => void)[] = [onBomb, onBomb, onPhase, onBomb];
   let demoI = 0;
   let demoT = 5;

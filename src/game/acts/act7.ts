@@ -20,10 +20,11 @@
 // side; Goon Galoshes light a bomb and drop it on their pizza (smack it mid-air). Doomstomp's last life is
 // spared from every blow except a signature move (see src/game/bosses/act7.ts).
 
+import type { Game } from '../../core/game';
 import { clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { H, HOVER_Y, W } from '../../config';
-import { FOOT_BY_ID, type FootType } from '../../data/feet';
+import { FOOT_BY_ID } from '../../data/feet';
 import { backdropsAnimated } from '../../systems/graphics';
 import { save } from '../../systems/save';
 import { ui } from '../../ui/ui';
@@ -43,7 +44,7 @@ const FONT = 'Lilita One, Fredoka, sans-serif';
 const INK = 0x2a1810;
 
 /** The scene's own spawn and targeting, for gangs that bring their own members. */
-type SceneBits = { spawnFoot(t: FootType, p: Pizza | null, elite?: boolean, x?: number): Foot; pickTarget(f: Foot | null): Pizza | null; allFeet(): Foot[] };
+type SceneBits = { core: Game<Foot, Pizza>; allFeet(): Foot[] };
 const bits = (a: Arena) => a as unknown as SceneBits;
 
 const reduced = () => save.settings.reducedMotion;
@@ -520,7 +521,7 @@ const henchman: FootFx = {
     // the leader brings the rest of the gang (none during a boss fight, where they come one at a time)
     const type = FOOT_BY_ID.henchman;
     for (let i = 2; i <= 4; i++) {
-      const m = bits(a).spawnFoot(type, bits(a).pickTarget(null));
+      const m = bits(a).core.waves.spawnFoot(type, bits(a).core.lanes.pickTarget(null));
       m.brain.gangNo = i;
       m.y -= (i - 1) * 70;
     }
@@ -564,7 +565,7 @@ const jetpack: FootFx = {
 
 /** A goon's bomb: drops from the goon onto its pizza. Smack it mid-air to defuse it; if it lands, the pizza loses a slice. */
 function dropBomb(a: Arena, f: Foot, img: Phaser.GameObjects.Image): void {
-  const p = f.target && !f.target.dead ? f.target : bits(a).pickTarget(f);
+  const p = f.target && !f.target.dead ? f.target : bits(a).core.lanes.pickTarget(f);
   const sc = a.sc;
   // swap the bomb from the foot's rig to the fx layer at the same spot
   const m = img.getWorldTransformMatrix();

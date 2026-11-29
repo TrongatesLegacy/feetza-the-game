@@ -3268,7 +3268,7 @@ registerKitScene(SOLEPROP, (k: KitLive) => {
   const paperC = layer();
   const flashC = layer();
   const flashes = () => save.settings.flashes && !save.settings.reducedMotion;
-  const inFight = 'miniFoot' in (sc as object);
+  const inFight = 'core' in (sc as object);
 
   // ——— the void: the swirl winding round the far portal, its eye, the stars twinkling
   const swKey = sheet(k, 'sp_swirl', SW_S, SW_S, SW_N, (c, ph) => swirlFrame(c, SW_S, ph));

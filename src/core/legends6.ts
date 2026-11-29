@@ -24,7 +24,7 @@
 //   through shields. Its count is the pizza's own (flags.igloo), shown by the igloo's courses of snow, not in the
 //   shield's hologram (that counts the shield's charges only).
 //
-// Gameplay randomness is Math.random (none is needed here), cosmetic crand (the view's); gameplay timing is on the
+// Gameplay randomness is rng.play (src/core/rng.ts; none is needed here), cosmetic crand (the view's); gameplay timing is on the
 // game clock (clockOf), never a Phaser tween.
 
 import { HOVER_Y } from '../config';

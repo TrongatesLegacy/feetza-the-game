@@ -11,6 +11,7 @@ import { declares } from '../game/perkRules';
 import type { GameClock } from './clock';
 import { borrowLine, borrowedPerk, perkTextOf } from './pizzaBorrow';
 import { PIZZA_R, sideFor } from './pizzaShape';
+import { rng } from './rng';
 
 /** A perk freeze that lasts the fight (seconds; far beyond any wave). */
 export const HOLD_FREEZE = 1e6;
@@ -229,7 +230,7 @@ export class PizzaState {
     for (let k = 0; k < n; k++) {
       const idx = this.alive.map((a, i) => (a ? i : -1)).filter((i) => i >= 0);
       if (!idx.length) break;
-      const pick = idx[Math.floor(Math.random() * idx.length)];
+      const pick = idx[Math.floor(rng.play() * idx.length)];
       // The First Bake's slice over the top goes first, and doesn't grow back: the pie is back to its own slices
       if (this.overSlices > 0) {
         this.alive.splice(pick, 1);

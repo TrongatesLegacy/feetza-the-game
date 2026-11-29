@@ -119,9 +119,9 @@ export const finaleState = { buyout: false };
 
 /** The scene's own parts this module reaches into (all private on GameScene). */
 interface SceneBits {
-  feet: Foot[];
   backdrop: { bgA: Phaser.GameObjects.Image; glowLayer: Phaser.GameObjects.Container };
-  peelId: string;
+  // (the run's core: src/core/game.ts)
+  core: { feet: Foot[]; peelId: string };
 }
 
 const bits = (sc: Phaser.Scene) => sc as unknown as SceneBits;
@@ -359,7 +359,7 @@ export class Finale {
 
   /** Hang every peel the player owns on the wall (built a couple a frame, each one popping onto its peg). */
   private buildWall(): void {
-    const eq = bits(this.sc).peelId;
+    const eq = bits(this.sc).core.peelId;
     if (this.wall && this.wallFor === eq) return;
     this.clearWall(true);
     this.wallFor = eq;
@@ -448,7 +448,7 @@ export class Finale {
       if (this.memFx) this.memFx.amount = this.flickerOut > 0 ? 1 : 0.06 + Math.max(0, Math.sin(this.t * 1.7)) * 0.08;
     }
     // echoes glitch: a low hum of it all the time, with bursts
-    for (const f of bits(this.sc).feet) {
+    for (const f of bits(this.sc).core.feet) {
       if (!f.alive || !f.type.art.kind.startsWith('echo')) continue;
       let st = this.echoFx.get(f);
       if (!st) {

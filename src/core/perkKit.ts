@@ -10,7 +10,7 @@
 // "big" (counts half as much again). Run.perkCounts already sums the enhanced half, so table-wide perks read `c(perk)`;
 // perks tied to one pizza read `pk(p)`.
 //
-// Gameplay randomness is Math.random (rng.play in stage 5); everything cosmetic is the view's (crand()). Gameplay timing
+// Gameplay randomness is rng.play (src/core/rng.ts); everything cosmetic is the view's (crand()). Gameplay timing
 // is on the game clock; the flights below are clock tweens of their state, with the same targets and props as the
 // pictures they used to move (so a look that draws on each update draws as often as it did).
 
@@ -42,10 +42,11 @@ import type { FootState } from './foot';
 import type { LegendActs, LegendHost } from './legendHost';
 import type { PizzaState } from './pizza';
 import { ALL_PERKS, BORROW_POOL, ECHO_SKIP, MYSTERY_POOL, borrowLine, echoPerk, sinkPct } from './pizzaBorrow';
+import { rng } from './rng';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 /** One of a list, by the gameplay roll (Phaser.Utils.Array.GetRandom's draw). */
-const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+const pick = <T>(list: readonly T[]): T => list[Math.floor(rng.play() * list.length)];
 
 /** A number a one-off declares on its pizza (`Action.Custom(Custom.X, { key: … })`), its enhanced value if it has one. */
 const num = (n: CustomNums | undefined, key: string, enhanced = false): number => {
@@ -662,7 +663,7 @@ export class PizzaPerkKit {
     [Custom.RainbowShift]: ({ pizza: p }) => {
       if (!p) return false;
       const was = Number(p.flags.borrow ?? -1);
-      let next = Math.floor(Math.random() * BORROW_POOL.length);
+      let next = Math.floor(rng.play() * BORROW_POOL.length);
       if (next === was) next = (next + 1) % BORROW_POOL.length;
       p.flags.borrow = next;
       this.view.redraw(p);
@@ -688,7 +689,7 @@ export class PizzaPerkKit {
     [Custom.SinkWave]: ({ pizza: p }) => {
       if (!p) return false;
       if (p.flags.sink === undefined) {
-        p.flags.sink = Math.floor(Math.random() * 3);
+        p.flags.sink = Math.floor(rng.play() * 3);
         this.view.redraw(p);
         this.changed = true;
       }
@@ -712,17 +713,17 @@ export class PizzaPerkKit {
     [Custom.BorrowFirst]: ({ ev }) => {
       const p = pizzaOf(ev);
       if (!p || p.flags.borrow !== undefined) return false;
-      p.flags.borrow = Math.floor(Math.random() * BORROW_POOL.length);
+      p.flags.borrow = Math.floor(rng.play() * BORROW_POOL.length);
     },
     [Custom.MysteryFirst]: ({ ev }) => {
       const p = pizzaOf(ev);
       if (!p || p.flags.mystery !== undefined) return false;
-      p.flags.mystery = Math.floor(Math.random() * MYSTERY_POOL.length);
+      p.flags.mystery = Math.floor(rng.play() * MYSTERY_POOL.length);
     },
     [Custom.SinkFirst]: ({ ev }) => {
       const p = pizzaOf(ev);
       if (!p || p.flags.sink !== undefined) return false;
-      p.flags.sink = Math.floor(Math.random() * 3);
+      p.flags.sink = Math.floor(rng.play() * 3);
     },
     [Custom.CenturyGrow]: ({ ev }, n) => void pizzaOf(ev)?.addSlices(num(n, 'slices')),
     [Custom.CitadelPennant]: ({ ev }) => {
@@ -792,7 +793,7 @@ export class PizzaPerkKit {
     [Custom.EpicsAway]: () => this.clearEpics(false),
     [Custom.SinkNext]: ({ pizza: p }) => {
       if (!p) return false;
-      p.flags.sink = Math.floor(Math.random() * 3);
+      p.flags.sink = Math.floor(rng.play() * 3);
       this.view.redraw(p);
     },
     // ——— the Legendaries (src/core/legends*.ts) ———
@@ -1434,7 +1435,7 @@ export class PizzaPerkKit {
         targets: b,
         x: tx,
         y: ty,
-        duration: 420 + Math.random() * 200,
+        duration: 420 + rng.play() * 200,
         ease: 'Quad.In',
         onUpdate: () => this.view.lavaAt(b),
         onComplete: () => {
@@ -1539,8 +1540,8 @@ export class PizzaPerkKit {
     // it loses its lane (another, if there's one free) and can't dive till the ink wears off
     this.holdDive(f, sec);
     this.h.relane(f);
-    // (its wander is gameplay: Math.random)
-    const ink: Wander = { until: now + sec, bx: f.x, ph: Math.random() * 6 };
+    // (its wander is gameplay: rng.play)
+    const ink: Wander = { until: now + sec, bx: f.x, ph: rng.play() * 6 };
     this.inked.set(f, ink);
     this.view.inked(f, ink, pies);
   }
@@ -1716,9 +1717,9 @@ export class PizzaPerkKit {
   }
 
   private soot(f: FootState, t: PizzaState, sec: number): void {
-    // (its groping is gameplay: Math.random)
+    // (its groping is gameplay: rng.play)
     this.view.sootGust(f, t);
-    this.sooted.set(f, { until: this.a.now() + sec, bx: f.x, ph: Math.random() * 6 });
+    this.sooted.set(f, { until: this.a.now() + sec, bx: f.x, ph: rng.play() * 6 });
     this.view.sooted(f, t);
   }
 
@@ -2114,8 +2115,8 @@ export class PizzaPerkKit {
     for (const p of pies) {
       const free = lanes.filter((q) => !this.bridges.some((b) => b.lane === q));
       const pool = free.length ? free : lanes;
-      // (which lane is gameplay: Math.random)
-      const lane = pool[Math.floor(Math.random() * pool.length)];
+      // (which lane is gameplay: rng.play)
+      const lane = pool[Math.floor(rng.play() * pool.length)];
       const b: Bridge = { src: p, perk, lane, x: lane.x, r: Math.max(110, lane.radius * 1.2), k: this.pk(p), pct };
       this.bridges.push(b);
       this.view.bridgeUp(b, p);
@@ -2228,7 +2229,7 @@ export class PizzaPerkKit {
     if (!this.a.inWave() || this.chest) return;
     const ps = this.a.alivePizzas();
     if (!ps.length) return;
-    const chest: Chest = { x: pick(ps).x + (Math.random() - 0.5) * 160, y: 430, open: false };
+    const chest: Chest = { x: pick(ps).x + (rng.play() - 0.5) * 160, y: 430, open: false };
     this.chest = chest;
     this.view.chest(chest);
     this.a.addClickable({

@@ -9,7 +9,7 @@
 //   a shop, never the Exclusive Menu's guaranteed card, a card already free or one bought), and its moment as a wave
 //   clears (the deed stamped: the next shop's card is on the house).
 // - Oven Between Worlds (ovenWorlds): as each wave opens it borrows the power of a random other Legendary (Rule.Worlds:
-//   src/core/pizzaBorrow.ts WORLDS_POOL; a gameplay draw, Math.random), never the one it had and never one that
+//   src/core/pizzaBorrow.ts WORLDS_POOL; a gameplay draw, rng.play), never the one it had and never one that
 //   would do nothing in the wave ahead (Tidal Tiki off its tide waves, Yeti's Igloo off a boss wave, Midnight Slice
 //   off a night stage, Doom Gauntlet with no meter ability). It grants that perk for the wave at its own strength.
 // - The Very First Slice (firstSlice): every other pizza's perk is 25% stronger (Rule.Boost, as Napoletana's; its
@@ -18,7 +18,7 @@
 //   first slice (enhanced 2), fully fresh, and every foot on the table is thrown back up. It holds only if a Very
 //   First Slice fell with its perk on (armed as it went: not stale, frozen or the Ghost's).
 //
-// Gameplay randomness is Math.random (the deed's card, the oven's draw), cosmetic crand (the view's).
+// Gameplay randomness is rng.play (src/core/rng.ts; the deed's card, the oven's draw), cosmetic crand (the view's).
 
 import { PizzaPerk } from '../data/pizzaNames';
 import { PIZZA_BY_PERK } from '../content/pizzaData';
@@ -29,6 +29,7 @@ import type { PizzaState } from './pizza';
 import { WORLDS_POOL } from './pizzaBorrow';
 import { nightStageAt } from './legends7';
 import { ACT10 } from '../data/perkVocab';
+import { rng } from './rng';
 
 /** The deed stamped as a wave clears: the pies granting it. */
 export interface DeedStamp {
@@ -101,7 +102,7 @@ export class Act10Legends {
    *  card (that's the menu's), one already free (boss loot's, Birthday Cake's) or one bought. Null: none to give. */
   deedPick(cards: readonly DeedCard[], o: { free: string | null; exclusive: readonly string[]; sold: ReadonlySet<string>; clearance?: string | null }): string | null {
     const pool = cards.filter((u) => u.id !== o.free && u.id !== o.clearance && !o.exclusive.includes(u.id) && !o.sold.has(u.id));
-    return pool.length ? pool[Math.floor(Math.random() * pool.length)].id : null;
+    return pool.length ? pool[Math.floor(rng.play() * pool.length)].id : null;
   }
 
   /** A wave cleared (Effect.WaveClear): the deed is stamped, the next shop's card on the house. */
@@ -151,7 +152,7 @@ export class Act10Legends {
     // (placed in the shop, never The Proprietor's Deed: its free card would turn up mid-shop)
     const pool = WORLDS_POOL.map((_, i) => i).filter((i) => i !== was && this.usable(WORLDS_POOL[i], n, p.enhanced) && !(placed && WORLDS_POOL[i] === PizzaPerk.DeedTips));
     if (!pool.length) return false;
-    const next = pool[Math.floor(Math.random() * pool.length)];
+    const next = pool[Math.floor(rng.play() * pool.length)];
     p.flags.worlds = next;
     if (placed) p.flags.worldsKeep = 1;
     const borrowed = WORLDS_POOL[next];

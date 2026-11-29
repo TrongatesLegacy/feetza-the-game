@@ -3912,9 +3912,9 @@ registerKitScene(MEDUSA, (k: KitLive) => {
   const ADD = Phaser.BlendModes.ADD;
   const top = k.slot('top');
   const under = k.slot('under');
-  const sc = k.sc as unknown as { bossFoot?: Gorgon | null };
+  const sc = k.sc as unknown as { core?: { bossFoot?: Gorgon | null } };
   const gorgon = (): Gorgon | null => {
-    const f = sc.bossFoot;
+    const f = sc.core?.bossFoot;
     return f && f.alive && f.type?.id === 'medusa' ? f : null;
   };
 

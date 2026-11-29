@@ -3130,7 +3130,7 @@ registerKitScene(VENOMNOM, (k) => {
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   // in a fight the brain drives it; on the stages page the arena runs through the fight's moments by itself
-  const inFight = 'miniFoot' in (k.sc as object);
+  const inFight = 'core' in (k.sc as object);
   if (!inFight) {
     setLamp(0, true);
     setLamp(1, true);

@@ -177,7 +177,7 @@ export function installBossLab(game: Phaser.Game): void {
   /** The phase the boss on the field is in now, or the one last launched. */
   function livePhase(): number {
     const g = scene();
-    const f = g?.bossFoot?.alive ? g.bossFoot : g?.miniFoot?.alive ? g.miniFoot : null;
+    const f = g?.core.bossFoot?.alive ? g.core.bossFoot : g?.core.miniFoot?.alive ? g.core.miniFoot : null;
     if (f && last && f.type.id === last.id) return f.phase as number;
     return last?.phase ?? 1;
   }
@@ -253,7 +253,7 @@ export function installBossLab(game: Phaser.Game): void {
     wrap.remove();
     wrap = null;
     const g = scene();
-    if (pausedByLab && g?.sys.isPaused() && !g.paused) g.scene.resume();
+    if (pausedByLab && g?.sys.isPaused() && !g.core.paused) g.scene.resume();
     pausedByLab = false;
   }
 

@@ -72,7 +72,6 @@ export interface PeelDef {
   look: () => PeelLook;
 }
 
-export const SHINY_FOOT_CHANCE = 1 / 300;
 /** Cleared waves a pizza must sit on the table for its peel. */
 export const PIZZA_WAVES = 20;
 /** Wave to reach with a Crust peel equipped to master it. */
@@ -880,8 +879,6 @@ export function rollEventDrop(ev: EventId, roll: () => number = Math.random): Pe
   return null;
 }
 
-/** Heats on which boss and shiny peels can be earned. */
-export const PEEL_HEATS = new Set(['hot', 'extrahot', 'inferno']);
 export function buyPeel(id: string): boolean {
   const d = PEEL_BY_ID[id];
   if (!d?.cost || hasPeel(id) || save.crusts < d.cost) return false;

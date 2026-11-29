@@ -14,7 +14,7 @@
 //   wave does.
 // - The registries: MOVES (signature moves by id) and PASSIVES (always-on hooks by peel id).
 //
-// Gameplay randomness is Math.random, cosmetic crand (the views'); gameplay timing is on the game clock or the kit's
+// Gameplay randomness is rng.play (src/core/rng.ts), cosmetic crand (the views'); gameplay timing is on the game clock or the kit's
 // frame (the scene's real seconds, as it always was), never a Phaser tween.
 
 import type { HeatId } from '../data/difficulty';
@@ -27,6 +27,7 @@ import type { FootState } from './foot';
 import type { GodMovesLook } from './godMoves';
 import type { HeroMovesLook } from './heroMoves';
 import type { PizzaState } from './pizza';
+import { rng } from './rng';
 
 export type DmgSource = 'smack' | 'ability' | 'direct' | 'burn' | 'chain' | 'other';
 
@@ -282,10 +283,10 @@ export function volley(k: HeroKit, n: number, gap: number, fn: (i: number) => vo
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** Phaser.Utils.Array.Shuffle, draw for draw (Math.random: gameplay). */
+/** Phaser.Utils.Array.Shuffle, draw for draw (rng.play: gameplay). */
 export function shuffle<T>(a: T[]): T[] {
   for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng.play() * (i + 1));
     const t = a[i];
     a[i] = a[j];
     a[j] = t;
@@ -293,9 +294,9 @@ export function shuffle<T>(a: T[]): T[] {
   return a;
 }
 
-/** Phaser.Utils.Array.GetRandom, draw for draw (one Math.random; null for an empty list). */
+/** Phaser.Utils.Array.GetRandom, draw for draw (one rng.play; null for an empty list). */
 export function getRandom<T>(a: readonly T[]): T | null {
-  const v = a[Math.floor(Math.random() * a.length)];
+  const v = a[Math.floor(rng.play() * a.length)];
   return v === undefined ? null : v;
 }
 

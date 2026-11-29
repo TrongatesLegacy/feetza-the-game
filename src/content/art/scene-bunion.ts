@@ -2465,7 +2465,7 @@ registerKitScene(BUNION, (k) => {
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   /** In a fight (the game scene has its boss slots), or on the stages page, where the rig runs a cycle on its own. */
-  const inFight = 'miniFoot' in (k.sc as object);
+  const inFight = 'core' in (k.sc as object);
   const DEMO: (() => void)[] = [() => onPump(2), () => onPump(3), onSurge, onSpent, () => onPump(1), () => onDrain(0), () => onPump(1)];
   let demoI = 0;
   let demoT = 4;

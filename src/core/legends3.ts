@@ -20,7 +20,7 @@
 //   hit and a knock. Friendly zombies, feet a fight moves by hand, unreachable feet (phased, buried, off the top) and
 //   feet pinned by a set-piece are left alone. The pull holds a foot (it can't dive or stomp while it's caught).
 //
-// Gameplay randomness is Math.random (none is needed here), cosmetic crand (the view's); gameplay timing is on the
+// Gameplay randomness is rng.play (src/core/rng.ts; none is needed here), cosmetic crand (the view's); gameplay timing is on the
 // game clock.
 
 import { HOVER_Y, W } from '../config';

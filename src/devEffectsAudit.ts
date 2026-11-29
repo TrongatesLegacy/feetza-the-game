@@ -141,13 +141,13 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
       if (e.kind === 'rule' && RULE_DEFS[e.rule].by === RuleBy.Own) out.ownRules.push(`${who} ${e.rule}`);
     }
   };
-  const r = g.run;
-  const was = { owned: { ...r.owned }, armed: [...r.armed], ability: g.ability, table: g.pizzas.map((p: AnyScene) => p.type.id) };
+  const r = g.core.run;
+  const was = { owned: { ...r.owned }, armed: [...r.armed], ability: g.ability, table: g.core.pizzas.map((p: AnyScene) => p.type.id) };
   const peelsBefore = [...save.peels];
   const table = (ids: string[]) => {
-    g.possessedPizza = null;
-    for (const p of g.pizzas) p.destroy();
-    g.pizzas = [];
+    g.core.possessedPizza = null;
+    for (const p of g.core.pizzas) p.destroy();
+    g.core.pizzas = [];
     for (const id of ids) g.addPizza(id, 8, false, undefined, true);
     g.layoutPizzas(false);
   };

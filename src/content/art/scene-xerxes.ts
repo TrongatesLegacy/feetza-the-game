@@ -3430,7 +3430,7 @@ registerKitScene(XERXES, (k: KitLive) => {
   let bribe = 0;
 
   // ——— the fight, heard (the xerxes brain, src/game/bosses/leonidas.ts) ———
-  const inFight = 'bossFoot' in (k.sc as object);
+  const inFight = 'core' in (k.sc as object);
   let darkT = -1;
   let gutter = 0;
   const shake = (p: number) => {

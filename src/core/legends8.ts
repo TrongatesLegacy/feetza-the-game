@@ -26,7 +26,7 @@
 //   Shield keeps standing was never lost. Its own loss counts. Once a run whatever the copies (saved with the run;
 //   Echo Slice never copies it: ECHO_SKIP).
 //
-// Gameplay randomness is Math.random (none is needed here), cosmetic crand (the view's); gameplay timing is on the
+// Gameplay randomness is rng.play (src/core/rng.ts; none is needed here), cosmetic crand (the view's); gameplay timing is on the
 // game clock (clockOf), never a Phaser tween.
 
 import type { PizzaPerk } from '../data/pizzaNames';

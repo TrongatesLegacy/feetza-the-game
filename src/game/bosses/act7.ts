@@ -15,6 +15,7 @@
 //   A socketed stone takes 3 smacks to knock out and gives him its power while it stays in. Six at once and he
 //   snaps after a 3 s wind-up (knock one out to stop it): every pizza loses half its slices, and the sock empties.
 
+import type { Game } from '../../core/game';
 import { clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { HOVER_Y, W } from '../../config';
@@ -52,7 +53,8 @@ class Bin {
 
 /** Scene internals a few of these fights need (the run, the equipped ability, the boss director's phase counts). */
 type SceneBits = {
-  run: { wave: number; super: number };
+  /** The run's core (src/core/game.ts): the run, the field and the wave's state and rules. */
+  core: Game<Foot, Pizza>;
   ability: Ability | null;
   director: { phases: Map<Foot, number> };
 };
@@ -66,7 +68,7 @@ function miniMusic(a: Arena, id: string): void {
   void audio.music(a.sc, [`music_boss_${id}`, 'music_boss'], 900);
 }
 function stageMusic(a: Arena): void {
-  void audio.music(a.sc, LOCATION_MUSIC[locationFor(bits(a).run.wave)], 1800);
+  void audio.music(a.sc, LOCATION_MUSIC[locationFor(bits(a).core.run.wave)], 1800);
 }
 
 /** Design point (x, y) on a foot's art → screen, for props that sit on the foot. */
@@ -617,7 +619,7 @@ const doomstomp = (): Brain => {
           return true;
         }
         // smacks can't finish him, but they charge your meter
-        const r = bits(a).run;
+        const r = bits(a).core.run;
         r.super = Math.min(1, r.super + 0.07);
         a.fx.glint(f.cx + (crand() - 0.5) * 80, f.cy);
         return true;

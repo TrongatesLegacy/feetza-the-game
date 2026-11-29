@@ -9,7 +9,7 @@
 // One prop still moves on Phaser's time: the Garlic Dip pot's landing (its place, `at`, is tweened by its picture's
 // Phaser tween in the view, as it always was: docs/core-split-plan.md, stage 3's left-overs).
 //
-// Gameplay randomness is Math.random (rng.play in stage 5); gameplay timing is on the game clock.
+// Gameplay randomness is rng.play (src/core/rng.ts); gameplay timing is on the game clock.
 
 import { HOVER_Y } from '../config';
 import type { ActionData } from '../effects/actions';
@@ -22,6 +22,7 @@ import type { GameClock } from './clock';
 import type { FootState } from './foot';
 import type { PizzaState } from './pizza';
 import { throwable } from './targets';
+import { rng } from './rng';
 
 /** Something the peel can smack (a dip pot): its place, hit radius, and what a hit does. */
 export interface KitClickable {
@@ -140,7 +141,7 @@ export interface ToppingLook {
 const SHINY_CRUST_CAP = 100;
 const ticks = (l: number) => Math.max(0, l - 1);
 /** One of a list, by the gameplay roll (Phaser.Utils.Array.GetRandom's draw). */
-const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+const pick = <T>(list: readonly T[]): T => list[Math.floor(rng.play() * list.length)];
 
 export class ToppingKit {
   readonly view: ToppingLook;
@@ -273,7 +274,7 @@ export class ToppingKit {
   /** A smack missed every foot. */
   onMiss(x: number, y: number): void {
     const l = this.lv(Trick.NapkinNinja);
-    if (!l || Math.random() >= 0.2 + 0.1 * ticks(l)) return;
+    if (!l || rng.play() >= 0.2 + 0.1 * ticks(l)) return;
     const f = this.nearest(x, y, 900);
     if (!f) return;
     this.h.effects([Action.Throw(Prop.Napkin, Flight.Straight, Hit.None, Target.Struck, Action.Stun(Unit.Seconds(0.5), Target.Struck))], { foot: f }, 0xfff4e0, 'burst');
@@ -310,10 +311,10 @@ export class ToppingKit {
     if (wf && this.landed % (wf >= 2 ? 7 : 10) === 0 && f.alive) this.fireball(f);
     // Mozzarella Web
     const mw = this.lv(Trick.MozzWeb);
-    if (mw && Math.random() < 0.25 + 0.1 * ticks(mw)) this.web(f);
+    if (mw && rng.play() < 0.25 + 0.1 * ticks(mw)) this.web(f);
     // Echo Chamber: the same spot, half a second later
     const ec = this.lv(Trick.EchoChamber);
-    if (ec && Math.random() < 0.2 + 0.1 * ticks(ec)) this.echo(x, y);
+    if (ec && rng.play() < 0.2 + 0.1 * ticks(ec)) this.echo(x, y);
   }
 
   /** Doorbell: a foot's first smack after it arrives is a crit. */
@@ -379,9 +380,9 @@ export class ToppingKit {
     if (f.type.id === 'mimic' && st.mimicDrop > 0) rollDrop('mimic');
     if (f.isBossLike) return;
     const dip = this.lv(Trick.GarlicDip);
-    if (dip && Math.random() < 0.06 + 0.03 * ticks(dip)) this.dropDip(x, y);
+    if (dip && rng.play() < 0.06 + 0.03 * ticks(dip)) this.dropDip(x, y);
     const cc = this.lv(Trick.CrustCrumbs);
-    if (cc && Math.random() < 0.05 * cc) this.crumb(x, y);
+    if (cc && rng.play() < 0.05 * cc) this.crumb(x, y);
   }
 
   /** Pizza Stone: the middle pizza's first stomp each wave is blocked. */
@@ -454,9 +455,9 @@ export class ToppingKit {
       let e = rollEvent(i === 0 && st.eventAlways ? 1 : chance, out.includes('sighting') ? 0 : sighting);
       if (!e) continue;
       // Bird Feeder: chests mostly become flyers
-      if ((e === 'chest' || e === 'mimic') && st.flyerBias && Math.random() < 0.6) e = pick(['balloon', 'balloon', 'drone', 'drone', 'moth', 'seagull'] as EventId[]);
+      if ((e === 'chest' || e === 'mimic') && st.flyerBias && rng.play() < 0.6) e = pick(['balloon', 'balloon', 'drone', 'drone', 'moth', 'seagull'] as EventId[]);
       // Skeleton Key: fewer mimics
-      if (e === 'mimic' && Math.random() >= st.mimicMult) e = 'chest';
+      if (e === 'mimic' && rng.play() >= st.mimicMult) e = 'chest';
       // two events in a wave: never two chests (they'd land on the same spot)
       const box = (x: EventId) => x === 'chest' || x === 'mimic';
       if (box(e) && out.some(box)) e = pick(['balloon', 'drone', 'moth', 'seagull'] as EventId[]);
@@ -478,7 +479,7 @@ export class ToppingKit {
   dropRoll(ev: EventId): () => number {
     const st = this.run.stats;
     const k = (1 + st.dropAdd) * st.dropMult * (ev === 'mimic' && st.mimicDrop > 0 ? st.mimicDrop : 1);
-    return () => Math.random() / k;
+    return () => rng.play() / k;
   }
 
   /** Shiny-foot chance with the shiny toppings (never above 1 in 30). */

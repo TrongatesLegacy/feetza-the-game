@@ -3102,7 +3102,7 @@ registerKitScene(CHEETOE, (k) => {
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   // in a fight the brain drives it; on the stages page the arena runs through the fight's moments by itself
-  const inFight = 'miniFoot' in (k.sc as object);
+  const inFight = 'core' in (k.sc as object);
   const DEMO: [number, () => void][] = [
     [3, () => onPounce(700)],
     [7, onFrenzy],

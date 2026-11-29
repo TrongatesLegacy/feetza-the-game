@@ -2855,7 +2855,7 @@ registerKitScene(TITANKING, (k: KitLive) => {
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   /** In a fight (the game scene has its boss slots), or on the stages page. */
-  const inFight = 'miniFoot' in (k.sc as object);
+  const inFight = 'core' in (k.sc as object);
   let demo = 0;
   let demoPull = 0;
 

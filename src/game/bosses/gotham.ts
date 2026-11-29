@@ -22,6 +22,7 @@
 //   your peel (1 smack or a 1 s peel stun). When the round is over his guard drops for 6.5 s, dizzy (2 s more and
 //   a big hit if you beat every prop). Mild: 3 props, slower, never a pizza's last slice.
 
+import type { Game } from '../../core/game';
 import { aliasTweens, clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { BACKDROPS, type ArenaId, type BackdropId } from '../../art/backdrops';
@@ -57,12 +58,11 @@ class Bin {
 
 /** Scene internals a few set-pieces reach for (the Arena has no call for them). */
 interface SceneBits {
+  /** The run's core (src/core/game.ts): the run, the field and the wave's state and rules. */
+  core: Game<Foot, Pizza>;
   backdrop: { show(id: BackdropId, fadeMs?: number): void };
   tintGrade(hex: string, ms: number): void;
-  currentBackdrop: BackdropId | null;
-  run: { wave: number; super: number };
   director: { phases: Map<Foot, number> };
-  giveTips?(n: number, x: number, y: number): void;
 }
 const bits = (a: Arena) => a as unknown as SceneBits;
 
@@ -72,7 +72,7 @@ function enterArena(a: Arena, id: ArenaId): void {
   if (!sc.backdrop || !BACKDROPS[id]) return;
   sc.backdrop.show(id, 1400);
   sc.tintGrade(BACKDROPS[id].light, 1400);
-  sc.currentBackdrop = id;
+  sc.core.backdrop = id;
   void audio.music(a.sc, bossMusic(id), 1200);
 }
 
@@ -80,10 +80,10 @@ function enterArena(a: Arena, id: ArenaId): void {
 function leaveArena(a: Arena): void {
   const sc = bits(a);
   if (!a.inWave() || !sc.backdrop) return;
-  const loc = locationFor(sc.run.wave);
+  const loc = locationFor(sc.core.run.wave);
   sc.backdrop.show(loc, 1800);
   sc.tintGrade(BACKDROPS[loc].light, 1800);
-  sc.currentBackdrop = loc;
+  sc.core.backdrop = loc;
   void audio.music(a.sc, LOCATION_MUSIC[loc], 1800);
 }
 
@@ -759,7 +759,7 @@ const jokester = (): Brain => {
         p.setShield(p.shieldCharges + 1);
         a.quip(p.x, p.surfaceY - 150, 'A SHIELD!', '#5fd8ff', 34);
       }
-      bits(a).giveTips?.(5, p.x, p.surfaceY - 60);
+      bits(a).core.giveTips(5, p.x, p.surfaceY - 60);
     });
     bin.add(() => {
       if (!done) finish();

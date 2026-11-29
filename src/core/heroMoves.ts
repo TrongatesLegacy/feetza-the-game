@@ -15,7 +15,7 @@
 //   ability straight away, and swaps back when the transformation ends, the wave ends or the run ends. Hero peels
 //   are never picked, so one transformation never starts inside another.
 //
-// Gameplay randomness is Math.random, cosmetic crand (the view's); gameplay timing is on the game clock or the kit's
+// Gameplay randomness is rng.play (src/core/rng.ts), cosmetic crand (the view's); gameplay timing is on the game clock or the kit's
 // frame.
 
 import { H, HOVER_Y, TABLE_Y, W } from '../config';
@@ -27,6 +27,7 @@ import { HeroKit, MOVES, PASSIVES, getRandom, registerMoves, registerPassives, s
 import type { PizzaState } from './pizza';
 // the god peels' moves and passives register themselves (src/core/godMoves.ts)
 import './godMoves';
+import { rng } from './rng';
 
 const RED = 0xff3a2a;
 const GOLD = 0xffd23f;
@@ -855,7 +856,7 @@ registerMoves({
         k.mark(f, 2, 6);
         continue;
       }
-      const roll = Math.floor(Math.random() * 6);
+      const roll = Math.floor(rng.play() * 6);
       const label = ['SHRUNK', 'FROZEN', 'BURNING', 'MARKED', 'SWAPPED', 'GOLDEN'][roll];
       L.hexLabel(f, label);
       if (roll === 0) {
@@ -1580,7 +1581,7 @@ registerMoves({
         for (const f of k.host.live()) {
           if ((f.state !== 'hover' && f.state !== 'enter') || f.isBossLike) continue;
           f.stateT = 0;
-          k.clock.tween({ targets: f, x: f.x + (Math.random() < 0.5 ? -50 : 50), duration: 220, yoyo: true, ease: 'Sine.InOut' });
+          k.clock.tween({ targets: f, x: f.x + (rng.play() < 0.5 ? -50 : 50), duration: 220, yoyo: true, ease: 'Sine.InOut' });
           k.host.hurt(f, 0.5, { quiet: true });
           L.slid(f);
         }
@@ -1762,7 +1763,7 @@ registerPassives({
         f.knock(700);
         return true;
       }
-      if (!f.isBossLike && Math.random() < 0.15) {
+      if (!f.isBossLike && rng.play() < 0.15) {
         k.heroes.ping(f);
         f.knock(600);
         return true;
@@ -1929,7 +1930,7 @@ registerPassives({
       if (!k.st.heist) return;
       k.host.tips(3, f.cx, f.cy);
       // golden feet twice as often: an extra golden-touch roll at the same odds
-      if (!f.isBossLike && Math.random() < Math.max(0.05, k.host.stats().goldenTouch)) {
+      if (!f.isBossLike && rng.play() < Math.max(0.05, k.host.stats().goldenTouch)) {
         k.host.tips(Math.max(1, f.type.coins * 4), f.cx, f.cy);
         k.heroes.goldenHeist(f);
       }

@@ -101,7 +101,7 @@ try {
     await sleep(200);
   }
   await evalJs(`F.startGame({ heat: 'regular', intros: false, seed: 1 });
-    for (let i = 0; i < 200 && !F.scene('Game')?.run; i++) await new Promise((r) => setTimeout(r, 50));
+    for (let i = 0; i < 200 && !F.scene('Game')?.core?.run; i++) await new Promise((r) => setTimeout(r, 50));
     await new Promise((r) => setTimeout(r, 500)); return true`);
   const t0 = Date.now();
   out = await evalJs('return F.golden()');

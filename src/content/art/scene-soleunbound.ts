@@ -1447,7 +1447,7 @@ registerKitScene(SOLEUNBOUND, (k: KitLive, wave0: number) => {
   const ADD = Phaser.BlendModes.ADD;
   const sc = k.sc;
   /** In a fight (the game scene has its boss slots), or on the stages page. */
-  const inFight = 'miniFoot' in (sc as object);
+  const inFight = 'core' in (sc as object);
   const top = k.slot('fx');
   const layer = (into: Phaser.GameObjects.Container = top) => {
     const c = sc.add.container(0, 0);

@@ -8,7 +8,7 @@
 // marks each smack: green where it landed on something, red where it missed.
 
 import Phaser from 'phaser';
-import type { Clickable } from './arena';
+import { labelOf, type Clickable } from '../core/clickables';
 
 export interface SmackEntry {
   t: number;
@@ -30,15 +30,6 @@ export const smackLog = {
   entries: [] as SmackEntry[],
   pending: [] as SmackEntry[],
 };
-
-export function labelOf(c: Clickable): string {
-  const l = c.label;
-  if (l) return l;
-  // unlabelled: the first words of its hit handler are usually telling (a quip, a sound name)
-  const src = String(c.hit);
-  const m = src.match(/'([A-Z][A-Z !]{3,})'|sfx_[a-z_]+/);
-  return m ? m[0].replace(/'/g, '') : 'target';
-}
 
 export function describeNear(clickables: Clickable[], x: number, y: number): SmackEntry['near'] {
   return clickables

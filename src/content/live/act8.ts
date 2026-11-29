@@ -658,7 +658,7 @@ registerLegacyLive('surtr', (ctx: LiveCtx): LiveScene => {
       drift(smoke, dt);
       fires.update(k.t);
       sea.update(k.t + 3);
-      const boss = (k.sc as unknown as { bossFoot?: { alive: boolean; phase: number } | null }).bossFoot;
+      const boss = (k.sc as unknown as { core?: { bossFoot?: { alive: boolean; phase: number } | null } }).core?.bossFoot;
       if (boss && boss.alive) setPhase(Math.max(1, Math.min(4, boss.phase)));
       sky.setAlpha(Math.max(0, sky.alpha + Math.sin(k.t * 2.4) * 0.002));
     },

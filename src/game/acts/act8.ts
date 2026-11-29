@@ -12,6 +12,7 @@
 //   the berserker's rage, the shield's clang, which also tells its live layer to swing the shield).
 // It also tells the Norse backdrops which wave of the stage it is (see actFx at the end).
 
+import type { Game } from '../../core/game';
 import Phaser from 'phaser';
 import { heatRank } from '../../data/difficulty';
 import { FOOT_BY_ID } from '../../data/feet';
@@ -206,14 +207,15 @@ function sunCheck(a: Arena): void {
   a.sc.tweens.add({ targets: [s.g, s.hint, s.motes], alpha: 0, duration: 900, onComplete: () => [s.g, s.hint, s.motes].forEach((o) => o.destroy()) });
 }
 
-type LaneScene = { assignLane(f: Foot, prefer?: Pizza | null): boolean; laneCache: { key: string } };
+/** The run's core behind the Arena (src/core/game.ts): its lanes. */
+type LaneScene = { core: Game<Foot, Pizza> };
 
 /** Move a hovering troll to a lane over pizza p (if one is free there). */
 function relaneTo(a: Arena, f: Foot, p: Pizza): boolean {
   const sc = a as unknown as LaneScene;
   const before = f.target;
-  if (!sc.assignLane || !sc.assignLane(f, p)) return false;
-  f.laneKey = sc.laneCache.key;
+  if (!sc.core.lanes.assignLane(f, p)) return false;
+  f.laneKey = sc.core.lanes.key;
   return f.target !== before;
 }
 

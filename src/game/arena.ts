@@ -5,23 +5,7 @@ import type { Foot } from './Foot';
 import type { Fx } from './Fx';
 import type { Pizza } from './Pizza';
 import type { HeatId } from '../data/difficulty';
-
-export interface Clickable {
-  x: number;
-  y: number;
-  r: number;
-  /** Called when a smack lands on it. */
-  hit(): void;
-  /** Smacks prefer this over a foot at the same distance. */
-  priority?: number;
-  /** A custom hit shape (e.g. a tall beam) instead of the x/y/r circle. */
-  contains?(x: number, y: number): boolean;
-  alive(): boolean;
-  /** A wave event (a flyer or chest): it stays clickable for a moment after the wave ends. */
-  event?: boolean;
-  /** A name for the dev smack log (src/game/smackLog.ts). */
-  label?: string;
-}
+import type { Clickable } from '../core/clickables';
 
 export interface Arena {
   sc: Phaser.Scene;

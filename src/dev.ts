@@ -72,7 +72,7 @@ function botShop(g: AnyScene): void {
   const card = st.cards.filter((c: any) => !c.sold && (c.free || st.coins >= c.price)).sort((a: any, b: any) => rank[b.rarity] - rank[a.rarity])[0]; // eslint-disable-line @typescript-eslint/no-explicit-any
   if (card) return g.shopBuy(card.id);
   const dev = (window as unknown as { F: { log: Record<string, unknown>[] } }).F;
-  dev.log.push({ wave: st.wave, coins: st.coins, slices: st.table.reduce((n: number, p: any) => n + p.slices, 0), pizzas: st.table.filter((p: any) => !p.dead).length, owned: Object.keys(g.run.owned).length, crusts: st.progress.runCrusts, t: Math.round(g.run.elapsed) }); // eslint-disable-line @typescript-eslint/no-explicit-any
+  dev.log.push({ wave: st.wave, coins: st.coins, slices: st.table.reduce((n: number, p: any) => n + p.slices, 0), pizzas: st.table.filter((p: any) => !p.dead).length, owned: Object.keys(g.core.run.owned).length, crusts: st.progress.runCrusts, t: Math.round(g.core.run.elapsed) }); // eslint-disable-line @typescript-eslint/no-explicit-any
   g.shopNext();
 }
 
@@ -190,15 +190,15 @@ export function installDevTools(game: Phaser.Game): void {
       tier: async (t: import('./data/rarity').Rarity | null) => {
         const { aliveDev } = await import('./game/pizzaAlive');
         aliveDev.tier = t;
-        for (const p of (game.scene.getScene('Game') as AnyScene).pizzas ?? []) p.rebuildLife();
+        for (const p of (game.scene.getScene('Game') as AnyScene).core.pizzas ?? []) p.rebuildLife();
       },
-      stomp: (i?: number) => ((game.scene.getScene('Game') as AnyScene).pizzas as any[]).forEach((p, j) => (i === undefined || i === j) && p.takeSlices(1, p.x)), // eslint-disable-line @typescript-eslint/no-explicit-any
-      fire: (i?: number) => ((game.scene.getScene('Game') as AnyScene).pizzas as any[]).forEach((p, j) => (i === undefined || i === j) && p.perkFired()), // eslint-disable-line @typescript-eslint/no-explicit-any
+      stomp: (i?: number) => ((game.scene.getScene('Game') as AnyScene).core.pizzas as any[]).forEach((p, j) => (i === undefined || i === j) && p.takeSlices(1, p.x)), // eslint-disable-line @typescript-eslint/no-explicit-any
+      fire: (i?: number) => ((game.scene.getScene('Game') as AnyScene).core.pizzas as any[]).forEach((p, j) => (i === undefined || i === j) && p.perkFired()), // eslint-disable-line @typescript-eslint/no-explicit-any
       calm: () => {
         const g = game.scene.getScene('Game') as AnyScene;
-        g.spawnTick = () => {};
-        for (const f of g.feet) f.destroy();
-        g.feet = [];
+        g.core.waves.spawnTick = () => {};
+        for (const f of g.core.feet) f.destroy();
+        g.core.feet = [];
       },
     },
     startGame(opts?: string[] | Record<string, any>): void { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -261,12 +261,12 @@ export function installDevTools(game: Phaser.Game): void {
         g = game.scene.getScene('Game') as AnyScene;
       }
       const [{ playEnding }, { ui }] = await Promise.all([import('./game/ending'), import('./ui/ui')]);
-      const held = { inUpgrade: g.inUpgrade, timerStopped: g.timerStopped };
-      g.inUpgrade = true;
+      const held = { inUpgrade: g.core.inUpgrade, timerStopped: g.timerStopped };
+      g.core.inUpgrade = true;
       g.timerStopped = true;
       ui.setPlaying(false);
       playEnding(g, () => {
-        g.inUpgrade = held.inUpgrade;
+        g.core.inUpgrade = held.inUpgrade;
         g.timerStopped = held.timerStopped;
         ui.setPlaying(!held.inUpgrade);
       }, { preview: true, all: o.all ?? true });
@@ -288,11 +288,11 @@ export function installDevTools(game: Phaser.Game): void {
       const hold = !!g?.sys.isActive();
       if (hold) {
         g.scene.pause();
-        g.paused = true;
+        g.core.paused = true;
       }
       ui.phaseCard(c, () => {
         if (!hold) return;
-        g.paused = false;
+        g.core.paused = false;
         if (g.sys.isPaused()) g.scene.resume();
       });
       return `${c.bossName} · phase ${phase} · ${c.name}`;
@@ -307,7 +307,7 @@ export function installDevTools(game: Phaser.Game): void {
       },
       shinyBoost: (n: number) => {
         const g = game.scene.getScene('Game') as AnyScene;
-        if (g) g.shinyBoost = n;
+        if (g) g.core.shinyBoost = n;
       },
     },
     /**
@@ -364,7 +364,7 @@ export function installDevTools(game: Phaser.Game): void {
         }
 
         // warping: the steps drive the bot; otherwise (or in the shop, where the scene may be paused) the timer does
-        if (warp <= 1 || !g || g.inUpgrade || g.over || !game.scene.isActive('Game')) act(g);
+        if (warp <= 1 || !g || g.core.inUpgrade || g.core.over || !game.scene.isActive('Game')) act(g);
         else if (g && !botRender && g.sys.settings.visible) g.scene.setVisible(false);
         setTimeout(loop, warp > 1 ? 100 : rate);
       };
@@ -375,11 +375,11 @@ export function installDevTools(game: Phaser.Game): void {
         if (g && (game.scene.isActive('Game') || game.scene.isPaused('Game'))) {
           const intro = document.querySelector<HTMLElement>('.intro .btn, .second .btn.cream');
           if (intro) intro.click();
-          if (g.feet && !g.inUpgrade && !g.over) {
-            const prop = (g.clickables ?? []).find((c: any) => c.alive() && (c.priority ?? 0) >= 2); // eslint-disable-line @typescript-eslint/no-explicit-any
+          if (g.core.feet && !g.core.inUpgrade && !g.core.over) {
+            const prop = (g.core.clickables ?? []).find((c: any) => c.alive() && (c.priority ?? 0) >= 2); // eslint-disable-line @typescript-eslint/no-explicit-any
             // the lowest foot, skipping any with a guard up (as a player would) unless that's all there is: then it smacks the
             // raised shield, which cracks it and in the end breaks it (src/game/guardShield.ts)
-            const ts = g.feet.filter((f: any) => f.hittable).sort((a: any, b: any) => b.y - a.y); // eslint-disable-line @typescript-eslint/no-explicit-any
+            const ts = g.core.feet.filter((f: any) => f.hittable).sort((a: any, b: any) => b.y - a.y); // eslint-disable-line @typescript-eslint/no-explicit-any
             const t = ts.find((f: any) => !f.shielded && !f.guardUp) ?? ts.find((f: any) => !f.shielded) ?? ts[0]; // eslint-disable-line @typescript-eslint/no-explicit-any
             if (prop && Math.random() < accuracy) {
               g.pointer.x = prop.x;
@@ -393,14 +393,14 @@ export function installDevTools(game: Phaser.Game): void {
               g.smack(t.cx, t.cy);
             }
             // (and straight away when Surtr's sword window opens, as a player would)
-            if (g.run?.super >= 1 && (Math.random() < 0.05 || g.feet.some((f: any) => f.alive && f.brain?.swordWindow))) g.peelSlam(); // eslint-disable-line @typescript-eslint/no-explicit-any
+            if (g.core.run?.super >= 1 && (Math.random() < 0.05 || g.core.feet.some((f: any) => f.alive && f.brain?.swordWindow))) g.peelSlam(); // eslint-disable-line @typescript-eslint/no-explicit-any
           }
-          if (g.inUpgrade && g.shop) botShop(g);
+          if (g.core.inUpgrade && g.shop) botShop(g);
           // ACT COMPLETE (and an endless victory): keep going
-          else if (g.inUpgrade && g.actEl && !g.paused && !g.__botBusy) {
+          else if (g.core.inUpgrade && g.actEl && !g.core.paused && !g.__botBusy) {
             g.__botBusy = true;
             setTimeout(() => (g.__botBusy = false), 400);
-            api.log.push({ act: true, wave: g.run.wave, t: Math.round(g.run.elapsed), slices: g.run.slicesLost });
+            api.log.push({ act: true, wave: g.core.run.wave, t: Math.round(g.core.run.elapsed), slices: g.core.run.slicesLost });
             g.actEl.querySelector('.v-choice .btn.green')?.click();
           }
         }

@@ -5,6 +5,7 @@
 // The two mini-bosses take the stage over: their arena backdrop and music crossfade in when they
 // arrive and the location comes back when they go down.
 
+import type { Game } from '../../core/game';
 import { clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { BACKDROPS, type ArenaId, type BackdropId } from '../../art/backdrops';
@@ -25,10 +26,10 @@ import { crand } from '../../systems/cosmeticRandom';
 
 /** Scene internals a few set-pieces reach for (the Arena has no call for them). */
 interface SceneBits {
+  /** The run's core (src/core/game.ts): the run, the field and the wave's state and rules. */
+  core: Game<Foot, Pizza>;
   backdrop: { show(id: BackdropId, fadeMs?: number): void };
   tintGrade(hex: string, ms: number): void;
-  currentBackdrop: BackdropId | null;
-  run: { wave: number; super: number };
   ability: { trigger: { t: string } } | null;
   /** the one-time "PEEL SLAM READY!" toast has been shown */
   slamHinted: boolean;
@@ -41,7 +42,7 @@ function enterArena(a: Arena, id: ArenaId): void {
   if (!sc.backdrop || !BACKDROPS[id]) return;
   sc.backdrop.show(id, 1400);
   sc.tintGrade(BACKDROPS[id].light, 1400);
-  sc.currentBackdrop = id;
+  sc.core.backdrop = id;
   void audio.music(a.sc, bossMusic(id), 1200);
 }
 
@@ -49,10 +50,10 @@ function enterArena(a: Arena, id: ArenaId): void {
 function leaveArena(a: Arena): void {
   const sc = bits(a);
   if (!a.inWave() || !sc.backdrop) return;
-  const loc = locationFor(sc.run.wave);
+  const loc = locationFor(sc.core.run.wave);
   sc.backdrop.show(loc, 1800);
   sc.tintGrade(BACKDROPS[loc].light, 1800);
-  sc.currentBackdrop = loc;
+  sc.core.backdrop = loc;
   void audio.music(a.sc, LOCATION_MUSIC[loc], 1800);
 }
 
@@ -1547,8 +1548,8 @@ const surtr = (): Brain => {
     const sc = bits(a);
     const t = sc.ability?.trigger.t;
     const pressable = !sc.ability || t === 'active';
-    const charged = pressable && sc.run.super < 1;
-    if (charged) sc.run.super = 1;
+    const charged = pressable && sc.core.run.super < 1;
+    if (charged) sc.core.run.super = 1;
     // the caption says what the meter's for, so the one-time "PEEL SLAM READY!" toast would only pile on
     if (pressable) sc.slamHinted = true;
     const how = !pressable ? 'STRIKE THE RUNE WHEN THE SWORD FLASHES' : charged ? 'THE RUNES CHARGE YOUR PEEL: FIRE IT ON THE FLASH' : 'FIRE YOUR PEEL ON THE FLASH';

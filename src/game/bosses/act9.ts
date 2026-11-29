@@ -607,7 +607,7 @@ const medusa = (): Brain => {
         a.sc.tweens.add({ targets: [img, refl], angle: { from: -6, to: 6 }, duration: 60, yoyo: true });
         // the reflection hit lands on Medusa herself
         reflecting = true;
-        a.damageFoot(f, bits(a).run.stats.damage * 1.5);
+        a.damageFoot(f, bits(a).core.run.stats.damage * 1.5);
         reflecting = false;
         f.flash(0xffe9a0, 90);
         if (m.hits < 3) {
