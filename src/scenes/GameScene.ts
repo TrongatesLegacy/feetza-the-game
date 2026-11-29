@@ -4470,7 +4470,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     }
     // defences (piercing stomps go straight through)
     const pierce = f.has('pierce') || this.director.pierces(f);
-    if (pierce && (p.traps > 0 || p.shieldCharges > 0 || p.flags.grandma)) this.fx.quip(f.x, p.surfaceY - 150, 'PIERCED!', '#ff4d6d', 40);
+    if (pierce && (p.traps > 0 || p.shieldCharges > 0 || p.flags.grandma || Number(p.flags.igloo ?? 0) > 0)) this.fx.quip(f.x, p.surfaceY - 150, 'PIERCED!', '#ff4d6d', 40);
     // Pizza Stone: the middle pizza's first stomp each wave
     // the walls: Granite Crust (once a wave the stomp turns to stone), then Phantom Waltz's friendly ghost,
     // Sandcastle Sundae's sand wall, Sandcastle Citadel's
@@ -4556,7 +4556,10 @@ export class GameScene extends Phaser.Scene implements Arena {
     dmg = this.perkKit.stompDmg(f, p, dmg);
     if (dmg <= 0) this.fx.splat(p.x + (f.x - p.x) * 0.5, p.surfaceY, false);
     this.tracker.emit('stomp', { foot: f, blocked: null });
+    const had = p.slices;
     this.applyStomp(p, f, dmg, big);
+    // (the slices it took from this pizza: The Witching Hour rewinds them)
+    const took = Math.max(0, had - p.slices);
     heroFootStomp(this, f, p);
     // Pizza Bianca (enhanced: its neighbours too)
     // Inferno Calzone is fireproof
@@ -4599,7 +4602,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       audio.sfx('sfx_fire', { volume: 0.6 });
       if (burns) p.perkFired({ quip: false });
     }
-    this.perkKit.afterStomp(f, p);
+    this.perkKit.afterStomp(f, p, took);
   }
 
   private applyStomp(p: Pizza, f: Foot | null, dmg: number, big: boolean): void {

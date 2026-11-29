@@ -755,6 +755,21 @@ export class PizzaPerkKit {
       const p = pizzaOf(ev);
       return !!p && this.legends.act5.hoardLost(p);
     },
+    // ——— Act 6's Legendaries (src/game/pizzaLegends6.ts) ———
+    [Custom.HammyCharge]: ({ foot, perk }) => !!foot && this.legends.act6.charge(foot, perk as PizzaPerk),
+    [Custom.HammyDown]: () => this.legends.act6.chargesDown(),
+    [Custom.RewindReady]: ({ perk }) => this.legends.act6.rewindReady(perk as PizzaPerk),
+    [Custom.Rewind]: ({ foot, ev, perk }) => {
+      const p = pizzaOf(ev);
+      return !!p && 'took' in ev && this.legends.act6.rewind(foot, p, Number(ev.took ?? 0), perk as PizzaPerk);
+    },
+    [Custom.IglooUp]: ({ perk }) => this.legends.act6.iglooUp(perk as PizzaPerk),
+    [Custom.IglooWall]: ({ foot, ev, perk }) => {
+      const p = pizzaOf(ev);
+      return !!foot && !!p && this.legends.act6.iglooStomp(foot, p, perk as PizzaPerk);
+    },
+    [Custom.IglooTick]: ({ perk }) => this.legends.act6.iglooTick(perk as PizzaPerk),
+    [Custom.IglooDown]: () => this.legends.act6.iglooDown(),
     [Custom.HalfStomp]: ({ foot, pizza, ev }) => {
       if (!foot || !pizza || !('dmg' in ev)) return false;
       ev.dmg = this.halfStomp(foot, pizza, ev.dmg);
@@ -1236,9 +1251,9 @@ export class PizzaPerkKit {
   }
 
   /** A stomp landed on p: the stomper pays for it (the bus's stomp triggers: src/game/perkEffects.ts). */
-  afterStomp(f: Foot, p: Pizza): void {
+  afterStomp(f: Foot, p: Pizza, took = 0): void {
     this.lastStomp.set(p, this.a.now());
-    this.bus.emit(GameEvent.Stomp, { foot: f, pizza: p });
+    this.bus.emit(GameEvent.Stomp, { foot: f, pizza: p, took });
   }
 
   /** p has just been destroyed. 'survive': it's back on its feet (Olympian Feast); 'rise': it comes

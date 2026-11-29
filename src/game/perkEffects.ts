@@ -135,6 +135,15 @@ export const Custom = {
   FreezeWatch: 'freezeWatch',
   HoardGrow: 'hoardGrow',
   HoardLost: 'hoardLost',
+  // ——— the pizza plan's step 5, batch 6: Act 6's Legendaries (src/game/pizzaLegends6.ts) ———
+  HammyCharge: 'hammyCharge',
+  HammyDown: 'hammyDown',
+  RewindReady: 'rewindReady',
+  Rewind: 'rewind',
+  IglooUp: 'iglooUp',
+  IglooWall: 'iglooWall',
+  IglooTick: 'iglooTick',
+  IglooDown: 'iglooDown',
 } as const;
 export type CustomId = (typeof Custom)[keyof typeof Custom];
 
@@ -252,6 +261,27 @@ export const ACT5 = {
   hoardPer: Unit.Percent(5),
   hoardMax: Unit.Count(10),
 } as const;
+/** Act 6's Legendaries' numbers (docs/pizza-plan.md, section 17), declared once: their triggers below, the kit
+ *  (src/game/pizzaLegends6.ts) and their STATS tiles read them. */
+export const ACT6 = {
+  /** Hammy Ha: every 20 s of feet on the table (÷ the table's strength: enhanced every 13.3 s, two copies every 10 s)
+   *  it charges for 3 s ("OY… KAME… HAMMY…"), then "HA!": a beam up its lane (110 px either side of its middle) hits
+   *  every foot in it for ×6 (a Legendary hit) and sends the ordinary ones back up to the top (bosses only take the
+   *  hit). */
+  beamEvery: Unit.Seconds(20),
+  charge: Unit.Seconds(3),
+  beam: Unit.Mult(6),
+  beamHalf: Unit.Px(110),
+  /** The Witching Hour: once a wave (enhanced twice; one more for each copy), a stomp that lands and takes slices is
+   *  rewound 0.6 s later: the slices it took come back and the foot is sent back up to the top. */
+  rewinds: Enh(Unit.Count(1), Unit.Count(2)),
+  rewindAfter: Unit.Seconds(0.6),
+  /** Yeti's Igloo: on boss waves every pizza gets an igloo that blocks 2 stomps (enhanced 3; copies add), at the walls
+   *  (after the other walls, before Pizza Stone, traps and stomp shields). */
+  igloo: Enh(Unit.Count(2), Unit.Count(3)),
+} as const;
+/** A foot Hammy Ha's beam is due for: one on the table it could reach. */
+const Beamable = Cond.All(Cond.Alive, Cond.Hittable, Cond.Not(Cond.Friendly), Cond.Not(Cond.InPortal), Cond.Not(Cond.InTalons), Cond.Down(Unit.Px(60)));
 /** Every ported perk's trigger effects, in the order they run on each moment. */
 export const PERK_EFFECTS = [
   // ——— timers (the old update(): Meteorite Margherita, Disco Diner Pie, Steam Bun Pie, Comet Calzone, Siren's Song) ———
@@ -1316,6 +1346,55 @@ export const PERK_EFFECTS = [
     Effect.OnStomp(
       C(Custom.HoardLost),
       { scope: Scope.Own, outlives: Outlives.OwnMoment, evenIfDown: true },
+    ),
+  ]],
+
+  // ——— Act 6's Legendaries L27, L26, L22 (step 5, batch 6; src/game/pizzaLegends6.ts runs each one-off, its looks
+  // in src/game/legendView6.ts) ———
+  // Hammy Ha: every 20 s of feet on the table it charges, then fires the HA! beam up its lane; a charge still building
+  // as the wave closes fizzles out
+  ['hammyBeam', [
+    Effect.Every(
+      ACT6.beamEvery,
+      C(Custom.HammyCharge),
+      { tickIf: Cond.AnyFoot(FeetUp), at: Pick.Front(Beamable) },
+    ),
+    Effect.WaveClose(
+      C(Custom.HammyDown),
+      { scope: Scope.Field, outlives: Outlives.TidyUp },
+    ),
+  ]],
+  // The Witching Hour: a wave's rewinds are set as it starts (one for each copy, an enhanced one two); a stomp that
+  // got through every defence and took slices is rewound (never on the Ghost's pizza; the stomper may be down)
+  ['stompRewind', [
+    Effect.WaveStart(
+      C(Custom.RewindReady),
+      { scope: Scope.Field, outlives: Outlives.TidyUp },
+    ),
+    Effect.OnStomp(
+      C(Custom.Rewind),
+      { scope: Scope.Field, when: Cond.Not(Cond.Haunted), evenIfDown: true },
+    ),
+  ]],
+  // Yeti's Igloo: on a boss wave every pizza is packed into an igloo as it starts (its stomp wall: after the other
+  // walls, so a piercing stomp goes through it as through stomp shields); it melts away as the wave closes
+  ['bossIgloo', [
+    Effect.WaveStart(
+      C(Custom.IglooUp),
+      { scope: Scope.Field, outlives: Outlives.TidyUp },
+    ),
+    Effect.Defend(
+      Guard.Wall,
+      C(Custom.IglooWall),
+      { scope: Scope.Field, when: Cond.Not(Cond.Haunted), outlives: Outlives.Props },
+    ),
+    Effect.EachFrame(
+      C(Custom.IglooTick),
+      { scope: Scope.Field, outlives: Outlives.Props },
+    ),
+    Effect.WaveClose(
+      C(Custom.IglooDown),
+      { scope: Scope.Field, outlives: Outlives.TidyUp },
     ),
   ]],
 

@@ -12,7 +12,7 @@
 //
 // Later batches add their pizzas to src/content/pizzas/ with `act` set, a LEGEND_LOOK entry, an aura and signature
 // (src/game/legendAuras*.ts), their perk declared in src/game/perkEffects.ts and run in src/game/pizzaLegends*.ts (its
-// looks in a view file of its own: src/game/legendView4.ts, legendView5.ts) and their peel's look (LEGEND_PEEL,
+// looks in a view file of its own: src/game/legendView4.ts, legendView5.ts, legendView6.ts) and their peel's look (LEGEND_PEEL,
 // src/content/art/legend-peels-p*.ts): the gates, the counter's and the reveal's moments and the card borders come
 // for free.
 
@@ -112,6 +112,10 @@ export const LEGEND_LOOK: Record<string, LegendLook> = {
   queensglide: { col: 0xff4fb0, col2: 0x7ff6ff, css: '#ff5ab8', css2: '#a8f8ff', confetti: ['#ff3fa4', '#39f3ff', '#ffd23f', '#b43cff', '#ffffff'], line: 'The Queen of the Rink’s, Act 5' },
   brainfreeze: { col: 0xff9cc0, col2: 0xd8ecff, css: '#ff9cc0', css2: '#e0f0ff', confetti: ['#ff9cc0', '#ffffff', '#e5242f', '#bfe0ff', '#ffd6e4'], line: 'Milkshake Max’s brain freeze, Act 5' },
   krakenshoard: { col: 0xffc83a, col2: 0xb07ae8, css: '#ffc83a', css2: '#d0a8ff', confetti: ['#ffc83a', '#8a4fb8', '#ffffff', '#2ad08a', '#e0244c'], line: 'The Kraken’s hoard, under the Pier, Act 5' },
+  // Act 6 (batch 6): Hammy Ha's charge on the Slopes, the Phantom King's haunted clock in the Cellar, the Yeti's igloo
+  hammyha: { col: 0xff6fb4, col2: 0xffd23f, css: '#ff7ab8', css2: '#ffe27a', confetti: ['#ff6fb4', '#ffd23f', '#ffffff', '#e8457e', '#fff0c0'], line: 'Charged up on the Slopes, Act 6' },
+  witchinghour: { col: 0x9ad8ff, col2: 0xffd27a, css: '#a8e0ff', css2: '#ffe0a0', confetti: ['#9ad8ff', '#ffd27a', '#e8f6ff', '#6a5ab8', '#ffffff'], line: 'The Ghost of Feet Past’s clock, in the Cellar, Act 6' },
+  yetiigloo: { col: 0xbfe6ff, col2: 0xffffff, css: '#c8ecff', css2: '#ffffff', confetti: ['#ffffff', '#bfe6ff', '#8ab8dc', '#e6f2fb', '#5a8ab0'], line: 'The Yeti’s igloo, on the Slopes, Act 6' },
 };
 
 const GOLD: LegendLook = { col: 0xffc83a, col2: 0xfff2a0, css: '#ffc83a', css2: '#fff2a0', confetti: ['#ffc83a', '#fff2a0', '#d08a08', '#ffffff'], line: 'Legendary' };

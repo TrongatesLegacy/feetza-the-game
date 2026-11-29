@@ -67,7 +67,8 @@ export interface EventData {
   smack: { foot: Foot; x: number };
   swing: { foot: Foot };
   crit: { foot: Foot };
-  stomp: { foot: Foot; pizza: Pizza };
+  /** `took`: the slices the stomp took from the pizza (a landed stomp's; none from a peel's own stomp moment). */
+  stomp: { foot: Foot; pizza: Pizza; took?: number };
   waveStart: { wave: number };
   waveClear: { wave: number; perfect: boolean; earned: number };
   preStomp: { foot: Foot; pizza: Pizza; blocked: boolean };

@@ -786,6 +786,10 @@ export const ABILITIES: Record<string, Ability> = {
   'pizza:queensglide': ab('Mirror Ball', act, [D(3, all), M(1.5, 4, all), ST(1, all)], 0xff5ab8, 'zap', 0.9),
   'pizza:brainfreeze': ab('Milkshake Avalanche', act, [FZ(2.5, all), D(3, all), S(0.3, 3, all)], 0xff9cc0, 'frost', 0.9),
   'pizza:krakenshoard': ab('Tentacle Swat', every(9), [D(4, front(2)), K(900, front(2)), T(3)], 0xb07ae8, 'ink'),
+  // the pizza plan's step 5, batch 6: Act 6's Legendaries (src/content/pizzas/p13.ts)
+  'pizza:hammyha': ab('Kame Hammy Ha', act, [D(6, front(3)), K(1600, front(3)), ST(1, all)], 0xff6fb4, 'zap', 0.9),
+  'pizza:witchinghour': ab('Turn Back the Clock', act, [H(1, 'all'), K(1400, all), ST(1.5, all)], 0x9ad8ff, 'heal', 0.9),
+  'pizza:yetiigloo': ab('Snow Fort', wave, [SH(2, 'all'), H(1, 'weakest')], 0xbfe6ff, 'frost'),
 
   // ——— Act 7 · Comics: places, bosses and villain feet ———
   'place:metropizza': ab('Searchlight', every(6), [M(1.6, 4, tough(2)), D(2, tough(2))], GOLD, 'zap'),

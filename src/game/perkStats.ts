@@ -386,4 +386,7 @@ export const PERK_STATS = {
   queenGlide: none,
   brainFreeze: none,
   krakenHoard: none,
+  hammyBeam: none,
+  stompRewind: none,
+  bossIgloo: none,
 } satisfies Record<PizzaPerk, (c: number) => EffectData[]>;

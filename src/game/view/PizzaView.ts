@@ -17,6 +17,7 @@ import '../legendAuras';
 import '../legendAuras3';
 import '../legendAuras4';
 import '../legendAuras5';
+import '../legendAuras6';
 
 let uid = 0;
 

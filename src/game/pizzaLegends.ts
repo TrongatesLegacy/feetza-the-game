@@ -54,6 +54,8 @@ import { Act4Legends, LEGEND4_SFX } from './pizzaLegends4';
 import { Legends4View } from './legendView4';
 import { Act5Legends, LEGEND5_SFX } from './pizzaLegends5';
 import { Legends5View } from './legendView5';
+import { Act6Legends, LEGEND6_SFX } from './pizzaLegends6';
+import { Legends6View } from './legendView6';
 import { clockOf } from '../core/clock';
 
 /** Sounds the Legendaries' perks play that aren't loaded at boot: Nonna's spoon and rolling pin, the Head Waiter's
@@ -73,6 +75,8 @@ export const LEGEND_SFX = [
   ...LEGEND4_SFX,
   // Act 5: src/game/pizzaLegends5.ts (its looks: src/game/legendView5.ts)
   ...LEGEND5_SFX,
+  // Act 6: src/game/pizzaLegends6.ts (its looks: src/game/legendView6.ts)
+  ...LEGEND6_SFX,
 ];
 
 /** What the Epics' kit lends the Legendaries. */
@@ -120,6 +124,8 @@ export class LegendKit {
   readonly act4: Act4Legends;
   /** Act 5's perks (src/game/pizzaLegends5.ts) and their looks (src/game/legendView5.ts). */
   readonly act5: Act5Legends;
+  /** Act 6's perks (src/game/pizzaLegends6.ts) and their looks (src/game/legendView6.ts). */
+  readonly act6: Act6Legends;
 
   constructor(arena: Arena, host: LegendHost) {
     this.a = arena;
@@ -145,6 +151,7 @@ export class LegendKit {
     this.act3 = new Act3Legends(arena, host, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g));
     this.act4 = new Act4Legends(arena, host, new Legends4View(arena, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g)));
     this.act5 = new Act5Legends(arena, host, new Legends5View(arena, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g)));
+    this.act6 = new Act6Legends(arena, host, new Legends6View(arena, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g)));
   }
 
   private get run(): Run {
@@ -182,6 +189,7 @@ export class LegendKit {
     this.act3.runStart();
     this.act4.runStart();
     this.act5.runStart();
+    this.act6.runStart();
   }
 
   /** A wave starts: Nonna's ladle has its swats again. */
@@ -843,6 +851,7 @@ export class LegendKit {
     this.act3.clear();
     this.act4.clear();
     this.act5.clear();
+    this.act6.clear();
     for (const o of [...this.live]) o.destroy();
     this.live.clear();
   }

@@ -681,6 +681,22 @@ const S: Record<string, Spec> = {
     dim: 0.1,
     emblem: 'pk_cherry',
   },
+  // Kame Hammy Ha: the ki orb swells up at the bottom corner, then the pink-gold beam fires on the front feet
+  'pizza:hammyha': {
+    steps: [{ k: 'show', tex: 'pk_kiorb', size: 220, from: 'below', glow: 0xff6fb4, wiggle: true, ms: 700 }, { k: 'beam', kind: 'laser', color: 0xff6fb4, colors: [0xff6fb4, 0xffd23f, 0xfff6e8], w: 1.4, t: 160 }, { k: 'rain', tex: ['pk_hamspark'], n: 12, size: 46, add: true, t: 220 }],
+    sfx: [['sfx_mirrorpeel_charge', 0, 0.7], ['sfx_ironheel_charge', 60, 0.5, 1.3], ['sfx_hero_primebeam', 170, 0.8], ['sfx_hero_blast', 200, 0.6]],
+    weight: 1,
+    emblem: 'pk_kiorb',
+  },
+  // Turn Back the Clock: the Phantom King's clock comes down at the top, its hands spinning back, rings of ghostly
+  // light rolling out on every foot and wisps rising off them
+  'pizza:witchinghour': {
+    steps: [{ k: 'vignette', color: 0x1a2a50, alpha: 0.35, ms: 900 }, { k: 'show', tex: 'pk_ghostclock', size: 230, from: 'top', glow: 0x9ad8ff, spin: -2, ms: 800 }, { k: 'rings', color: 0x9ad8ff, n: 2, gap: 120, implode: true, t: 140 }, { k: 'rain', tex: ['pk_wisp', 'pk_sandgrain'], n: 12, size: 60, up: true, add: true, t: 220 }],
+    sfx: [['sfx_soleprop_clock', 0, 0.7], ['sfx_ghostfuture_rewind', 80, 0.8], ['sfx_hero_timestone', 260, 0.6]],
+    weight: 0.8,
+    dim: 0.12,
+    emblem: 'pk_ghostclock',
+  },
   // Eruption: the pizza erupts like a volcano, lava falling on every foot
   'pizza:volcano': {
     steps: [{ k: 'show', tex: 'pizza', size: 360, from: 'below', glow: RED, wiggle: true }, { k: 'rain', tex: ['p_fireball', 'flame'], n: 14, size: 90, trail: ORANGE, splash: ORANGE, t: 80 }],

@@ -23,7 +23,7 @@ import { passiveBoost } from './slamMode';
 import { DOUBLE_CAP, TIP_MULT_CAP } from './Run';
 import { total, type DmgTally, type TallySpan } from './dmgTally';
 import { tunaTips } from '../data/perkWave';
-import { ACT4, ACT5 } from './perkEffects';
+import { ACT4, ACT5, ACT6 } from './perkEffects';
 
 export type Tone = 'up' | 'down' | 'flat';
 
@@ -628,6 +628,10 @@ export function buildView(inp: BuildInput): BuildView {
   if (glide > 0) dmgTiles.push({ label: "Queen's glide", num: r1(ACT5.glide * glide), fmt: 'x', icon: '⛸️', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'queenGlide').map(pzSrc), note: `every smack glides on to the next foot in its lane (${Math.round(ACT5.glide * glide * (inp.heat.legend ?? 1) * 100) / 100} smacks on ${inp.heat.name}); it never crits or chains` });
   // (p.perk is the perk granted now: a stale, frozen or possessed hoard grants nothing, and keeps its hoard for later)
   for (const p of inp.pizzas.filter((q) => q.perk === 'krakenHoard' && !q.dead)) dmgTiles.push({ label: "Kraken's hoard", num: p.now?.pct ?? 0, fmt: 'pct', pre: '+', icon: '🪙', tone: 'up', from: [pzSrc(p)], note: `${p.now?.why ?? 'its hoard is kept while its perk is off'} · +${r1(ACT5.hoardPer * 100 * p.pk)}% a wave, up to +${r1(ACT5.hoardPer * 100 * ACT5.hoardMax * p.pk)}%; a stomp on it scatters it` });
+  // Act 6: Hammy Ha's beam (×6 Legendary damage up its lane, every 20 s ÷ the table's strength), from its declarations
+  // (ACT6)
+  const beam = inp.c('hammyBeam');
+  if (beam > 0) dmgTiles.push({ label: 'Hammy Ha beam', num: r1(ACT6.beam), fmt: 'x', icon: '🍖', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'hammyBeam').map(pzSrc), note: `every ${r1(ACT6.beamEvery / beam)}s, after a ${ACT6.charge}s charge, to every foot in its lane (${Math.round(ACT6.beam * (inp.heat.legend ?? 1) * 100) / 100} smacks on ${inp.heat.name}); ordinary feet sent back to the top` });
   // the Epic Pizzeria pizzas: Colossus Forge, Three-Headed Hound, Gorgon's Gaze, Ember Shade
   for (const p of inp.pizzas.filter((q) => q.perk === 'forgeWaves')) dmgTiles.push({ label: 'The Forge', num: r1(Math.min(40, inp.forgeWaves) * p.pk), fmt: 'pct', pre: '+', icon: '⚒️', tone: 'up', from: [pzSrc(p)], note: `${inp.forgeWaves} wave${inp.forgeWaves === 1 ? '' : 's'} survived · +${r1(p.pk)}% a wave, up to +${r1(40 * p.pk)}%` });
   for (const p of inp.pizzas.filter((q) => q.perk === 'tripleBite')) dmgTiles.push({ label: 'Three bites', num: p.enhanced ? 2 : 3, fmt: 'int', pre: 'every ', post: ' smacks', icon: '🐕', tone: 'up', from: [pzSrc(p)], note: 'the smack bites three times' });
@@ -831,6 +835,19 @@ export function buildView(inp: BuildInput): BuildView {
   if (cath.length) {
     const n = cath.reduce((k, p) => k + (p.enhanced ? ACT4.stones.enhanced : ACT4.stones.plain), 0);
     sus.push({ label: 'Set in stone', num: n, fmt: 'int', post: n === 1 ? ' stomp a pizza' : ' stomps a pizza', icon: '⛪', tone: 'up', from: cath.map(pzSrc), note: `each wave, the first on every pizza blocked (piercing ones too); the foot turned to stone ${ACT4.stoned}s` });
+  }
+  // Act 6: The Witching Hour's rewinds (one a wave for each pizza granting it, an enhanced one two) and Yeti's Igloo's
+  // blocks (each pizza's igloo on boss waves: 2 for each pizza granting it, an enhanced one 3)
+  const live = (perk: string) => inp.pizzas.filter((p) => p.perk === perk && !p.dead && !p.stale && !p.frozen && !p.possessed);
+  const clocks = live('stompRewind');
+  if (clocks.length) {
+    const n = clocks.reduce((k, p) => k + (p.enhanced ? ACT6.rewinds.enhanced : ACT6.rewinds.plain), 0);
+    sus.push({ label: 'Stomps rewound', num: n, fmt: 'int', post: ' a wave', icon: '⏳', tone: 'up', from: clocks.map(pzSrc), note: `a stomp that lands is turned back ${ACT6.rewindAfter}s later: its slices come back and the foot goes back up` });
+  }
+  const forts = live('bossIgloo');
+  if (forts.length) {
+    const n = forts.reduce((k, p) => k + (p.enhanced ? ACT6.igloo.enhanced : ACT6.igloo.plain), 0);
+    sus.push({ label: 'Yeti’s igloo', num: n, fmt: 'int', post: n === 1 ? ' stomp a pizza' : ' stomps a pizza', icon: '🧊', tone: 'up', from: forts.map(pzSrc), note: 'on boss waves, every pizza’s igloo blocks them before its stomp shields (piercing stomps go through)' });
   }
   // Act 5: Brain Freeze's freezes (one a wave for each pizza granting it)
   const freeze = inp.pizzas.filter((p) => p.perk === 'brainFreeze' && !p.dead && !p.stale && !p.frozen && !p.possessed);
