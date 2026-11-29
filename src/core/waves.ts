@@ -531,7 +531,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
     if (!g.run.act2Start && n > best.wave) save.best[g.run.heat] = { ...best, wave: n };
     if (n > save.bestWave) save.bestWave = n;
     persist();
-    g.host.checkMilestones();
+    g.shop.checkMilestones();
     // the journey's end is the full victory (endless can keep going from it); every other act ends on ACT COMPLETE
     if (boss && waveInJourney(n) === JOURNEY_WAVES) {
       g.clock.after(2400, () => g.host.victory());
@@ -541,7 +541,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
       g.clock.after(2400, () => g.host.actComplete(n));
       return;
     }
-    this.afterEvents(boss ? 2400 : 1700, () => g.host.openUpgrades(boss));
+    this.afterEvents(boss ? 2400 : 1700, () => g.shop.open(boss));
   }
 
   /** After `ms`, run `then`, but give any wave event still on the table (a chest that dropped as the wave ended,

@@ -275,7 +275,7 @@ function screenOf(g: AnyScene): string {
   if (document.querySelector('.pickwin')) return 'pick window';
   if (document.querySelector('.swap2')) return 'pizza swap';
   if (document.querySelector('.intro')) return 'intro card';
-  if (g.core.inUpgrade && g.shop) return 'shop';
+  if (g.core.inUpgrade && g.core.shop.cur) return 'shop';
   if (g.core.inUpgrade && g.actEl) return 'act end';
   if (g.core.inUpgrade) return 'between waves';
   if (g.core.waveActive) return 'wave';
@@ -286,22 +286,22 @@ function screenOf(g: AnyScene): string {
  *  affordable card; returns true when it did something (the bot comes back next action), false = next wave. */
 
 function shopOnce(g: AnyScene, mode: 'rarity' | 'auto' = 'rarity'): boolean {
-  const st = g.shop?.state;
+  const st = g.core.shop.cur?.state;
   if (!st) return false;
   const hurt = st.table.some((p: any) => !p.dead && p.slices <= p.max / 2); // eslint-disable-line @typescript-eslint/no-explicit-any
-  if (hurt && st.heal.can && st.coins >= st.heal.cost + 20) return g.shopHeal(), true;
+  if (hurt && st.heal.can && st.coins >= st.heal.cost + 20) return g.core.shop.heal(), true;
   const stale = st.table.findIndex((p: any) => p.reheat?.can && p.fresh <= 2); // eslint-disable-line @typescript-eslint/no-explicit-any
-  if (stale >= 0) return g.shopReheat(stale), true;
+  if (stale >= 0) return g.core.shop.reheat(stale), true;
   if (st.lastStand) {
     const free = st.offers.find((o: any) => o.cost <= st.coins); // eslint-disable-line @typescript-eslint/no-explicit-any
-    if (free) return g.shopBuyPizza(free.id), true;
+    if (free) return g.core.shop.buyPizza(free.id), true;
   }
   const dead = st.table.findIndex((p: any) => p.rebake?.can); // eslint-disable-line @typescript-eslint/no-explicit-any
-  if (dead >= 0) return g.shopRebake(dead), true;
+  if (dead >= 0) return g.core.shop.rebake(dead), true;
   // (rarer first: Common 1 up to Legendary 4, as before)
   const score = (c: any) => Rarity.rank(c.rarity) + 1 + (mode === 'auto' && UPGRADE_BY_ID[c.id] && isAutoTopping(UPGRADE_BY_ID[c.id]) ? 10 : 0); // eslint-disable-line @typescript-eslint/no-explicit-any
   const card = st.cards.filter((c: any) => !c.sold && (c.free || st.coins >= c.price)).sort((a: any, b: any) => score(b) - score(a))[0]; // eslint-disable-line @typescript-eslint/no-explicit-any
-  if (card) return g.shopBuy(card.id), true;
+  if (card) return g.core.shop.buy(card.id), true;
   return false;
 }
 
@@ -319,7 +319,7 @@ function clearWindows(g: AnyScene): boolean {
   if (click('.swap2 .swapfoot .btn.green')) return true;
   // the second chance offer: decline (it costs crusts the sim doesn't spend)
   if (click('.second .btn.cream')) return true;
-  if (g.core.inUpgrade && !g.shop && g.actEl) {
+  if (g.core.inUpgrade && !g.core.shop.cur && g.actEl) {
     const b = g.actEl.querySelector('.v-choice .btn.green') as HTMLElement | null;
     if (b) return b.click(), true;
   }
@@ -536,31 +536,34 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
   let leftWith: { coins: number; wave: number } | null = null;
   // a counter pizza bought through the swap window: paid for once it's placed (the main loop logs it then)
   const pending: { pizza: { what: string; coins: number; bought: number } | null } = { pizza: null };
+  // (the shop's commands are the core's: src/core/shop.ts; wrapped on its own object, so the screen's buttons and its
+  // own calls go through them)
+  const shop = g.core.shop;
   const spend = (name: string, what: (...a: any[]) => string) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-    const fn = g![name];
-    g![name] = function (this: AnyScene, ...a: unknown[]) {
-      const before = this.core.run.coins;
-      const bought = this.core.run.pizzasBought;
+    const fn = shop[name];
+    shop[name] = function (this: unknown, ...a: unknown[]) {
+      const before = g!.core.run.coins;
+      const bought = g!.core.run.pizzasBought;
       const r = fn.apply(this, a);
-      const paid = Math.round(before - this.core.run.coins);
+      const paid = Math.round(before - g!.core.run.coins);
       if (shopLog && paid > 0) shopLog.bought.push({ what: what(...a), paid });
-      else if (shopLog && name === 'shopBuyPizza') {
+      else if (shopLog && name === 'buyPizza') {
         // (a free last-stand pizza is placed at once; one for a full table or a dead pizza's place waits for the swap)
-        if (this.core.run.pizzasBought > bought) shopLog.bought.push({ what: what(...a), paid: 0 });
+        if (g!.core.run.pizzasBought > bought) shopLog.bought.push({ what: what(...a), paid: 0 });
         else pending.pizza = { what: what(...a), coins: before, bought };
       }
       return r;
     };
   };
-  spend('shopBuy', (id: string) => `card:${UPGRADE_BY_ID[id]?.rarity}:${id}`);
-  spend('shopBuyPizza', (id: string) => `pizza:${id}`);
-  spend('shopReheat', () => 'reheat');
-  spend('shopHeal', () => 'heal');
-  spend('shopRebake', () => 'rebake');
-  spend('shopReroll', () => 'reroll');
-  const shopNext = g.shopNext;
-  g.shopNext = function (this: AnyScene, ...a: unknown[]) {
-    leftWith = { coins: Math.round(this.core.run.coins), wave: this.core.run.wave };
+  spend('buy', (id: string) => `card:${UPGRADE_BY_ID[id]?.rarity}:${id}`);
+  spend('buyPizza', (id: string) => `pizza:${id}`);
+  spend('reheat', () => 'reheat');
+  spend('heal', () => 'heal');
+  spend('rebake', () => 'rebake');
+  spend('reroll', () => 'reroll');
+  const shopNext = shop.next;
+  shop.next = function (this: unknown, ...a: unknown[]) {
+    leftWith = { coins: Math.round(g!.core.run.coins), wave: g!.core.run.wave };
     return shopNext.apply(this, a);
   };
   const logShop = (st: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -635,15 +638,15 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
       }
       // between waves (and now and then during one), let the page's own timers run and clear any windows
       if (g.core.inUpgrade || steps % 600 === 0) {
-        if (g.core.inUpgrade && g.shop?.state && !shopLog && g.shop.state.wave === wave) logShop(g.shop.state);
+        if (g.core.inUpgrade && g.core.shop.cur?.state && !shopLog && g.core.shop.cur.state.wave === wave) logShop(g.core.shop.cur.state);
         const pp = pending.pizza;
         if (pp && g.core.run.pizzasBought > pp.bought) {
           (shopLog as ShopLog | null)?.bought.push({ what: pp.what, paid: Math.round(pp.coins - g.core.run.coins) });
           pending.pizza = null;
         }
-        if (!clearWindows(g) && g.core.inUpgrade && g.shop && actMs >= opts.rate) {
+        if (!clearWindows(g) && g.core.inUpgrade && g.core.shop.cur && actMs >= opts.rate) {
           actMs = 0;
-          if (!shopOnce(g, opts.shop)) g.shopNext();
+          if (!shopOnce(g, opts.shop)) g.core.shop.next();
         }
         await yieldNow();
       }

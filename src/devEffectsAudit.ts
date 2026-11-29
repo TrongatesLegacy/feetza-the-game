@@ -148,7 +148,7 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
     g.core.possessedPizza = null;
     for (const p of g.core.pizzas) p.destroy();
     g.core.pizzas = [];
-    for (const id of ids) g.addPizza(id, 8, false, undefined, true);
+    for (const id of ids) g.core.shop.addPizza(id, 8, false, undefined, true);
     g.layoutPizzas(false);
   };
   try {

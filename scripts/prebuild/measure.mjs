@@ -84,7 +84,7 @@ for (const mode of modes) {
       u.closeAll();
       g.core.run.wave = 5;
       const t0 = performance.now();
-      g.openUpgrades(true);
+      g.core.shop.open(true);
       const has = () => F.game.textures.exists('bgk_rooftop_base');
       for (let i = 0; i < 2400 && !has(); i++) await new Promise((r) => setTimeout(r, 20));
       await new Promise((r) => setTimeout(r, 300));

@@ -580,7 +580,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     if (mini) {
       // mini-boss loot: a pile of tips and a free consumable, no separate loot screen
       this.g.giveTips(Math.round(40 * this.g.run.heatDef.tips + this.g.run.wave * 2), f.cx, f.cy);
-      this.g.host.freeConsumable();
+      this.g.shop.freeConsumable();
       this.g.look.fx.party(f.cx, f.cy, 60);
       this.g.look.sfx('sfx_levelup', { volume: 0.8 });
       this.g.look.banner('MINI-BOSS DOWN!', `${f.type.name} · +${crusts} Golden Crusts`, 'clear');
@@ -593,7 +593,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
       const pool = save.unlockedPizzas.filter((x) => !have.has(x) && PIZZA_BY_ID[x]);
       if (pool.length) {
         const id = pick(pool);
-        this.g.clock.after(1600, () => !this.g.over && this.g.host.placeNewPizza(id, `Boss bonus: ${PIZZA_BY_ID[id].name}`));
+        this.g.clock.after(1600, () => !this.g.over && this.g.shop.placeNewPizza(id, `Boss bonus: ${PIZZA_BY_ID[id].name}`));
       }
     }
     // Lahmacun regrows every slice after a boss; Pumpkin Spice freshens the table

@@ -1,0 +1,1199 @@
+// The shop and the table (docs/core-split-plan.md, stage 5: the scene's rules into the core): a shop's deal (cards,
+// the free one, Clearance, the counter's pizzas, the Golden Menu, Pizza Slots), its prices, its commands (buy,
+// reroll, heal, rebake, reheat, reorder, buy a pizza, golden, slots, next) and the ShopState the shop's screen draws,
+// built from this state alone; the pizzas put on the table, swapped and laid out; the toppings' one-time effects as
+// they're bought; the milestones. Plain state; the screen and its windows are the view's (GameLook), called back
+// with these commands.
+
+import { BASE_SLICES, MAX_PIZZAS, PIZZA_Y, W } from '../config';
+import { ADDS_PIZZA, UPGRADES, UPGRADE_BY_ID } from '../content/toppingData';
+import { PIZZAS, PIZZA_BY_ID, enhancedText } from '../content/pizzaData';
+import type { PizzaType } from '../data/pizzaDefs';
+import { Route } from '../data/pizzaNames';
+import { PIZZERIA_SPECIAL_CHANCE, pickByTier, rollTier } from '../data/pizzaRarity';
+import { COUNTER_PRICE, REHEAT_PRICE, waveGrowth } from '../data/prices';
+import { WAVES_PER_STAGE } from '../data/stages';
+import { OnPick, RARITY_DEFS, Rarity, UpgradeKind, hasDeal, kindOf, onPickOf, type Upgrade } from '../data/upgrades';
+import { ChargeFrom, DealRule } from '../effects';
+import { Rule } from '../effects/rule';
+import { cardText, levelLine } from '../game/cardText';
+import { freshKitShop } from '../game/kitState';
+import { legendSpecialOpen } from '../game/legendary';
+import { hasRule, perkValue, ruleOf, tableRule } from '../game/perkRules';
+import { awardMilestones, backdropFor, bestRarity, rarityOpen, specialPrice } from '../game/Run';
+import { cardCount, counterFreebie, counterPrice, dealBlock, dealCards, freeLunchReady, goldenPrice, happyHour, movePrice, rerollPrice, toppingPrice, usualCards } from '../game/shopDeals';
+import { usesMeter } from '../game/abilities';
+import type { CounterSnap, RunSnapshot } from '../game/snapshot';
+import { markToppingsSeen, nextLockedPizza, persist, save } from '../systems/save';
+import type { GoldenItem, ShopCard, ShopOffer, ShopPizza, ShopState, SlotSymbol, SlotsResult, YourTopping } from '../ui/shopTypes';
+import type { PickOption } from '../ui/pickWindows';
+import type { FootState } from './foot';
+import type { Game } from './game';
+import type { PizzaState } from './pizza';
+import { pick, rng, shuffle } from './rng';
+
+/** A pizza at the shop counter (saved with the run). */
+export type CounterOffer = CounterSnap & { kind: NonNullable<CounterSnap['kind']> };
+
+/** A Pizza Slots pull paid in Golden Crusts. */
+export const SLOTS_CRUSTS = 40;
+/** One machine's prizes (each shop rolls its own). */
+interface SlotsTable {
+  tips: number;
+  slices: 'full' | 'four';
+  crusts: number;
+  legendary: boolean;
+}
+
+/** The shop that's open: its cards, what's sold, the counter, the Golden Menu pick, Pizza Slots, the reorder, and
+ *  the ShopState last drawn. */
+export interface ShopRun {
+  state: ShopState;
+  cards: Upgrade[];
+  sold: Set<string>;
+  free: string | null;
+  bossReward: boolean;
+  counter: CounterOffer[];
+  goldenBought?: GoldenItem['id'];
+  lastStand: boolean;
+  boughtOut?: boolean;
+  slots?: { used: boolean; result: SlotsResult | null; table?: SlotsTable };
+  reorderPaid?: boolean;
+  reordering?: boolean;
+}
+
+/** The windows the shop opens (the view's: src/ui/pickWindows.ts, src/ui/ui.ts), called back with the choice. */
+export interface PickWindowOpts {
+  title: string;
+  rarity: Upgrade['rarity'];
+  options: PickOption[];
+  onPick: (id: string) => void;
+}
+export interface SwapPickerOpts {
+  id: string;
+  name: string;
+  perk: string;
+  cost: number;
+  coins: number;
+  canAdd: boolean;
+  current: { id: string; name: string; perk: string; slices: number; max: number; dead: boolean; stale: boolean; fresh: number; freshOn: boolean }[];
+  /** -1: a new plate. */
+  onChoose: (index: number) => void;
+}
+
+export class Shop<F extends FootState, P extends PizzaState> {
+  private readonly g: Game<F, P>;
+  /** The shop that's open (null between shops). */
+  cur: ShopRun | null = null;
+  /** The shop a Continue resumes into (cards, purchases, counter). */
+  restored: { counter: RunSnapshot['counter']; shop: RunSnapshot['shop'] } | null = null;
+  healCost = 30;
+  /** Rebakes bought this run (the first is cheaper). */
+  rebakes = 0;
+  /** A Pick or Peel Roulette window is open. */
+  pickOpen = false;
+  /** A topping a Pizza Slots win is offering (set while the prize is drawn). */
+  private slotsOffer: NonNullable<SlotsResult['offer']> | null = null;
+
+  constructor(g: Game<F, P>) {
+    this.g = g;
+  }
+
+  /** A new run. */
+  reset(): void {
+    this.cur = null;
+    this.restored = null;
+    this.healCost = 30;
+    this.rebakes = 0;
+    this.pickOpen = false;
+  }
+
+  // ——— Pizzas ———
+  addPizza(id: string, slices: number, animate: boolean, fresh?: number, exact = false): P {
+    const type = PIZZA_BY_ID[id];
+    // Meat Feast's extra slices, Lahmacun's fewer (never below its floor)
+    const more = perkValue(type.perk, Rule.MoreSlices);
+    const fewer = perkValue(type.perk, Rule.FewerSlices);
+    let n = exact ? slices : more !== undefined ? slices + more : fewer !== undefined ? Math.max(perkValue(type.perk, Rule.FewerSlices, 'b') ?? 1, slices - fewer) : slices;
+    n = Math.max(1, n);
+    const p = this.g.host.makePizza(type, W / 2, PIZZA_Y, 0.8, n);
+    p.freshOn = this.g.run.heatDef.freshness > 0 && !hasRule(p, Rule.NeverStale);
+    p.maxFresh = 10 + (this.g.run.stats?.freshBonus ?? 0);
+    p.setFresh(fresh ?? p.maxFresh);
+    if (hasRule(p, Rule.Seasons) && p.flags.season === undefined) p.flags.season = 0;
+    this.g.perkKit.placed(p, !exact);
+    this.g.pizzas.push(p);
+    if (animate) this.g.look.pizzaArrives(p);
+    return p;
+  }
+
+  layoutPizzas(animate = true): void {
+    const n = this.g.pizzas.length;
+    // a full table pulls in a little so the end pizzas' captions clear the corner buttons
+    const spacing = Math.min(520, (n >= 5 ? 1560 : 1700) / n);
+    const s = Math.min(0.82, (spacing / 496) * 0.92);
+    this.g.pizzas.forEach((p, i) => {
+      p.x = W / 2 + (i - (n - 1) / 2) * spacing;
+      p.scale = s;
+      this.g.look.layout(p, animate);
+    });
+  }
+
+  // ——— Shop ———
+  /** A pizza at the counter: the counter's base (COUNTER_PRICE in src/data/prices.ts: a base, so much a pizza bought
+   *  and so much a wave) times its tier's (Common the cheapest, Legendary the dearest); with no pizza, the base itself
+   *  (P Slots' pull). */
+  pizzaPrice(p?: PizzaType): number {
+    const c = COUNTER_PRICE;
+    const base = (c.base + c.perPizza * this.g.run.pizzasBought + waveGrowth(this.g.run.wave, c.perWave, c.latePerWave)) * (p ? RARITY_DEFS[p.rarity].pizza.counter : 1);
+    return Math.round((base * (1 - this.g.run.stats.counterDiscount)) / 5) * 5;
+  }
+
+  /** Reheating one pizza: by the freshness it's missing and the wave (REHEAT_PRICE), so a top-up is cheap and a rescue
+   *  isn't. */
+  reheatCost(p: P): number {
+    const missing = Math.max(0, p.maxFresh - p.fresh);
+    const each = REHEAT_PRICE.base + waveGrowth(this.g.run.wave, REHEAT_PRICE.perWave, REHEAT_PRICE.latePerWave);
+    return this.boughtOut(Math.max(5, Math.round((each * missing) / 5) * 5));
+  }
+
+  /**
+   * Two pizzas from your unlocked pool, plus sometimes a Chef's Special: a locked pizza that's unlocked for good when
+   * bought. Everything is dealt by rarity (src/data/pizzaRarity.ts): the tier is rolled first (Common 60, Rare 28,
+   * Epic 10, Legendary 2, among the tiers there are to deal), then a pizza of it. The special's slot now and then deals
+   * a locked Common or Rare Pizzeria pizza instead, at a high tip price. Once every special is unlocked, that slot
+   * offers a pizza you own with its perk enhanced instead.
+   */
+  rollCounterOffers(): CounterOffer[] {
+    const alive = new Set(this.g.alivePizzas().map((p) => p.type.id));
+    const onTable = new Set(this.g.pizzas.map((p) => p.type.id));
+    const wave = this.g.run.wave;
+    const rarity = (id: string) => PIZZA_BY_ID[id].rarity;
+    // toast pizzas can come back; ones not on the table at all come first
+    const owned = save.unlockedPizzas.filter((id) => !alive.has(id) && PIZZA_BY_ID[id]);
+    const offers: CounterOffer[] = [];
+    for (let i = 0; i < 2; i++) {
+      const left = owned.filter((id) => !offers.some((o) => o.id === id));
+      const away = left.filter((id) => !onTable.has(id));
+      const id = pickByTier(away.length ? away : left, rarity);
+      if (!id) break;
+      const p = PIZZA_BY_ID[id];
+      offers.push({ id, name: p.name, perk: p.perkText, cost: this.pizzaPrice(p), kind: 'pizza' });
+    }
+    // Chef's Favourite: a Chef's Special is always on the counter
+    if (offers.length < 2 || rng.play() < 0.5 || this.g.run.deal(DealRule.ChefsSpecial)) {
+      const p = this.rollSpecial([]);
+      if (p) {
+        offers.push({ id: p.id, name: p.name, perk: p.perkText, cost: specialPrice(this.pizzaPrice(p), p, wave), kind: 'special' });
+        save.specialSeen[p.id] = (save.specialSeen[p.id] ?? 0) + 1;
+        persist();
+      } else {
+        const pool = save.unlockedPizzas.filter((id) => !alive.has(id) && PIZZA_BY_ID[id] && !offers.some((o) => o.id === id));
+        const e = pickByTier(pool, rarity);
+        if (e) {
+          const q = PIZZA_BY_ID[e];
+          offers.push({ id: q.id, name: q.name, perk: enhancedText(q.perk), cost: specialPrice(this.pizzaPrice(q), q, wave), kind: 'enhanced' });
+        }
+      }
+    }
+    return offers;
+  }
+
+  /**
+   * A Chef's Special for the counter (null when there's none left to deal): a locked special, by rarity. Epics turn up
+   * from the wave 5 boss shop, as epic toppings do; a legendary special only in its own act's stages, from the act's
+   * second stage on (src/game/legendary.ts).
+   * When the roll lands on Common or Rare, now and then a locked Pizzeria pizza of that tier comes instead.
+   */
+  rollSpecial(skip: string[]): PizzaType | null {
+    const wave = this.g.run.wave;
+    const locked = (route: PizzaType['route']) => PIZZAS.filter((p) => p.route === route && !save.unlockedPizzas.includes(p.id) && !skip.includes(p.id));
+    // (a Legendary only in its own act's stages, from the act's second stage on: src/game/legendary.ts)
+    const specials = locked('special').filter((p) => (p.rarity === Rarity.Legendary ? legendSpecialOpen(p, wave) : rarityOpen(p.rarity, wave)));
+    const pizzeria = locked('pizzeria').filter((p) => Rarity.atMost(p.rarity, Rarity.Rare));
+    const tier = rollTier([...specials, ...pizzeria].map((p) => p.rarity));
+    const fromPizzeria = pizzeria.filter((p) => p.rarity === tier);
+    if (fromPizzeria.length && rng.play() < PIZZERIA_SPECIAL_CHANCE) return pick(fromPizzeria);
+    // otherwise a real special: of the tier rolled, or (none of it left) the tier rolled again among the specials
+    return pickByTier(specials.filter((p) => p.rarity === tier).length ? specials.filter((p) => p.rarity === tier) : specials, (p) => p.rarity);
+  }
+
+  /** Last pizza standing: the shop opened with one pizza left and none has been added yet. */
+  lastStandOpen(): boolean {
+    return !!this.cur?.lastStand && this.g.alivePizzas().length < 2;
+  }
+
+  /** What a counter offer costs right now: at last pizza standing the regular pizzas are free and the special half price. */
+  offerPrice(o: CounterOffer): number {
+    // shop toppings: Premium Menu, Owner's Discount, Chef's Favourite, and the free pizzas
+    const cost = counterPrice(this.g.run, o.cost, o.kind);
+    if (!this.lastStandOpen()) return this.boughtOut(cost);
+    return o.kind === 'pizza' ? 0 : Math.round(cost / 2 / 5) * 5;
+  }
+
+  open(bossReward: boolean, keepCards?: { cards: Upgrade[]; sold: Set<string>; free: string | null; goldenBought?: GoldenItem['id']; lastStand?: boolean }, title?: string): void {
+    if (this.g.over) return;
+    // a new stage next: first let go of the art it won't need
+    if ((this.g.run.wave + 1 - 1) % WAVES_PER_STAGE === 0) this.g.host.evictArt(this.g.run.wave + 1);
+    this.g.host.warmFeet(this.g.run.wave + 1);
+    // the next stage's backdrop: build its live textures while the shop is up, not as its first wave starts
+    const nextBd = backdropFor(this.g.run.wave + 1);
+    // (decoded from its pre-built pack first when it has one: then nothing is painted)
+    if (nextBd !== this.g.backdrop) this.g.look.prepareStage(nextBd);
+    this.g.inUpgrade = true;
+    // the shop's perk texts count with the wave coming up (Tuna & Sweetcorn)
+    this.g.syncPerkWave(this.g.run.wave + 1);
+    this.g.look.shopEntered();
+    const tableFull = this.g.pizzas.length >= MAX_PIZZAS && !this.g.pizzas.some((p) => p.dead);
+    const exclude = tableFull ? [...ADDS_PIZZA] : [];
+    let cards = keepCards?.cards;
+    let free = keepCards?.free ?? null;
+    // From the Future (Booster Gouda) showed these as the wave began
+    const future = !bossReward ? this.g.heroT.shop : null;
+    this.g.heroT.shop = null;
+    // a new shop: its deals start over (a resumed shop keeps them, even one saved with no cards left)
+    if (!keepCards && !this.restored?.shop) this.g.run.kit.shop = freshKitShop();
+    if (!cards) {
+      // (a shop's first deal: Exclusive Menu's guaranteed card is in it, and kept with the shop's deals)
+      const deal = future ?? dealCards(this.g.run, { boss: bossReward, exclude });
+      cards = deal.cards;
+      this.g.run.kit.shop.exclusive = deal.exclusive;
+      // boss loot: the lowest-rarity pick dealt is free (a random one of them when several share it) ·
+      // Birthday Cake: every 5th wave a random card is free (enhanced: every 3rd)
+      const every = tableRule(this.g.run.enhancedPerks, Rule.FreeEvery);
+      if (bossReward && cards.length) {
+        const rank: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
+        const low = Math.min(...cards.map((u) => rank[u.rarity]));
+        free = pick(cards.filter((u) => rank[u.rarity] === low)).id;
+      }
+      else if (this.g.run.stats.freeTopping && this.g.run.wave % every === every - 1 && cards.length) free = pick(cards).id;
+    }
+    if (!keepCards) this.pickDeed(cards, free, new Set());
+    if (!keepCards) this.pickClearance(cards, free, new Set());
+    const restored = this.restored?.counter.length ? this.restored.counter.map((o) => ({ ...o, kind: o.kind ?? (o.trial ? 'special' : 'pizza') }) as CounterOffer) : null;
+    const counter = this.cur?.counter && this.cur.state.wave === this.g.run.wave ? this.cur.counter : restored ?? this.rollCounterOffers();
+    // a bought-out shop stays bought out through Save & Menu
+    const restoredBuyout = !!this.restored?.shop?.boughtOut;
+    const restoredSlots = !!this.restored?.shop?.slotsUsed;
+    // Your Table's reorder, paid for once a shop: kept through Save & Menu (and when the shop comes back after a pick)
+    const reorderPaid = (!!this.cur?.reorderPaid && this.cur.state?.wave === this.g.run.wave) || !!this.restored?.shop?.reorderPaid;
+    this.restored = null;
+    // one pizza left: a free one from the counter, and Next Wave waits for it
+    const lastStand = keepCards?.lastStand ?? (this.g.alivePizzas().length === 1 && counter.some((o) => o.kind === 'pizza'));
+    // the Sole Proprietor bought this shop out (wave 95): every price is doubled
+    const buyout = this.g.host.takeBuyout();
+    const boughtOut = !!this.cur?.boughtOut || buyout || restoredBuyout;
+    // Pizza Slots: one pull a shop, kept through Save & Menu (a resumed shop shows the machine as pulled)
+    const slotsUsed = !!this.cur?.slots?.used && this.cur.state?.wave === this.g.run.wave ? true : restoredSlots;
+    this.cur = { state: null as unknown as ShopState, cards, sold: keepCards?.sold ?? new Set(), free, bossReward, counter, goldenBought: keepCards?.goldenBought, lastStand, boughtOut, slots: slotsUsed ? { used: true, result: this.cur?.slots?.result ?? null } : undefined, reorderPaid };
+    if (boughtOut) title = title ?? 'BOUGHT OUT! EVERY PRICE ×2';
+    this.g.host.saveRun();
+    const state = this.shopState(title);
+    this.cur.state = state;
+    this.g.look.shopOpened(state);
+    // a Pick or Peel Roulette bought before a reload is still waiting
+    if (this.g.run.kit.pendingPick) this.g.clock.after(300, () => this.openPending());
+    if (cards.some((u) => kindOf(u) !== UpgradeKind.Permanent)) this.g.host.introCard('kinds');
+    if (save.crusts >= 25 && this.cur.state.golden.some((g) => g.available)) this.g.host.introCard('golden');
+    if (counter.some((o) => PIZZA_BY_ID[o.id] && PIZZA_BY_ID[o.id].rarity !== Rarity.Common)) this.g.host.introCard('tiers');
+    if (this.g.run.heatDef.rebake && this.g.pizzas.some((p) => p.dead)) this.g.host.introCard('rebake');
+  }
+
+  /** Clearance Rack: one card that isn't free is half price. */
+  pickClearance(cards: Upgrade[], free: string | null, sold: Set<string>): void {
+    const k = this.g.run.kit.shop;
+    if (!this.g.run.deal(DealRule.Clearance) || (k.clearance && k.clearance !== free && cards.some((u) => u.id === k.clearance))) return;
+    const pool = cards.filter((u) => u.id !== free && u.id !== k.deed && !sold.has(u.id));
+    k.clearance = pool.length ? pick(pool).id : null;
+  }
+
+  /** The Proprietor's Deed (Stat.FreeItem): one card free in every shop, until it's taken (src/core/legends10.ts). */
+  pickDeed(cards: Upgrade[], free: string | null, sold: Set<string>): void {
+    const k = this.g.run.kit.shop;
+    if (!this.g.run.stats.freeItem || k.deedTaken) {
+      if (!k.deedTaken) k.deed = null;
+      return;
+    }
+    if (k.deed && cards.some((u) => u.id === k.deed) && !sold.has(k.deed)) return;
+    k.deed = this.g.perkKit.legends.act10.deedPick(cards, { free, exclusive: k.exclusive, sold, clearance: k.clearance });
+  }
+
+  /** A card's price now, with the shop toppings (and free if it's on the house). */
+  cardPrice(u: Upgrade): { price: number; full: number; free: boolean } {
+    const sh = this.cur;
+    const deed = this.g.run.kit.shop;
+    const free = !!sh && (sh.free === u.id || (deed.deed === u.id && !deed.deedTaken && this.g.run.stats.freeItem) || freeLunchReady(this.g.run));
+    const p = toppingPrice(this.g.run, u);
+    // Act 10: the Sole Proprietor bought this shop out
+    return { ...p, price: free ? 0 : this.boughtOut(p.price), free };
+  }
+
+  /** The table as the shop draws it (and the enhance picker). */
+  shopPizzas(): ShopPizza[] {
+    const reheatOn = this.g.run.heatDef.freshness > 0;
+    const healOne = this.boughtOut(this.healOnePrice());
+    return this.g.pizzas.map((p) => {
+      const cost = this.reheatCost(p);
+      const needs = reheatOn && p.freshOn && !p.dead && p.fresh < p.maxFresh;
+      return {
+        id: p.type.id,
+        name: p.type.name,
+        perk: p.perkText,
+        now: p.dead || p.stale ? null : this.g.perkKit.perkNow(p),
+        basePerk: p.basePerkLine,
+        enhancedPerk: p.enhancedLine,
+        enhanced: p.enhanced && !p.dead,
+        slices: p.slices,
+        max: p.maxSlices - p.overSlices,
+        fresh: p.fresh,
+        maxFresh: p.maxFresh,
+        freshOn: p.freshOn,
+        stale: p.stale,
+        dead: p.dead,
+        reheat: reheatOn ? { cost, can: needs && this.g.run.coins >= cost, need: needs } : null,
+        rebake: p.dead && this.g.run.heatDef.rebake ? { cost: this.boughtOut(this.rebakePrice(p)), can: this.g.run.coins >= this.boughtOut(this.rebakePrice(p)) } : null,
+        rarity: p.type.rarity,
+        heal: { cost: healOne, can: !p.dead && p.slices < p.maxSlices && this.g.run.coins >= healOne, need: !p.dead && p.slices < p.maxSlices },
+        neverStale: hasRule(p, Rule.NeverStale),
+        freshness: reheatOn,
+      };
+    });
+  }
+
+  shopState(title?: string): ShopState {
+    const r = this.g.run;
+    const sh = this.cur!;
+    // every topping dealt counts as seen (the Pizzeria's Toppings tab)
+    markToppingsSeen(sh.cards.map((u) => u.id));
+    const happy = happyHour(r);
+    const cards: ShopCard[] = sh.cards.map((u) => {
+      const lvl = r.level(u.id);
+      const k = kindOf(u);
+      const cp = this.cardPrice(u);
+      const text = cardText(u, lvl + 1);
+      const tag = r.kit.shop.clearance === u.id ? 'HALF PRICE' : happy ? 'HAPPY HOUR' : cp.price < cp.full ? 'SALE' : null;
+      return {
+        id: u.id,
+        name: u.name,
+        icon: u.icon,
+        rarity: u.rarity,
+        kind: k,
+        desc: text.up,
+        downside: text.down,
+        lvl: levelLine(u, lvl),
+        price: cp.price,
+        was: cp.full,
+        free: cp.free,
+        tag: tag && !cp.free && cp.price < cp.full ? { text: tag, kind: 'sale' } : undefined,
+        exclusive: r.kit.shop.exclusive.includes(u.id),
+        sold: sh.sold.has(u.id),
+      };
+    });
+    const dead = this.g.pizzas.filter((p) => p.dead);
+    const next = nextLockedPizza(PIZZAS);
+    const used = (id: string) => r.goldenUsed[id] ?? 0;
+    // when it was bought (saves from before this have no wave)
+    const usedNote = (id: string) => (r.goldenAt[id] ? `Used at wave ${r.goldenAt[id]}` : 'Used this run');
+    const canEnhance = this.g.alivePizzas().some((p) => !p.enhanced);
+    const best = bestRarity(r.wave);
+    const legOpen = rarityOpen(Rarity.Legendary, r.wave);
+    const golden: GoldenItem[] = [
+      { id: 'rebake', name: 'Golden Rebake', desc: 'A destroyed pizza back with full slices', cost: 40, available: dead.length > 0 && used('rebake') < 1 && this.g.run.heat !== 'inferno', note: this.g.run.heat === 'inferno' ? 'Off on Inferno' : used('rebake') ? usedNote('rebake') : dead.length ? '' : 'No pizza lost' },
+      { id: 'enhance', name: 'Enhance a Pizza', desc: 'Pick a pizza: its perk gets about 50% stronger for the rest of the run. The price doubles each time.', cost: r.enhanceCost(), available: canEnhance, note: canEnhance ? '' : 'All enhanced' },
+      { id: 'reroll', name: 'Golden Reroll', desc: `Reroll with ${best === Rarity.Epic ? 'an' : 'a'} ${best} · ${2 - used('reroll')} left`, cost: 25, available: used('reroll') < 2, note: used('reroll') >= 2 ? 'Used twice' : '' },
+      { id: 'topping', name: 'Golden Topping', desc: 'A guaranteed legendary card', cost: 60, available: legOpen && used('topping') < 1, note: !legOpen ? `From wave ${RARITY_DEFS.legendary.from}` : used('topping') ? usedNote('topping') : '' },
+      { id: 'fresh', name: 'Fresh Batch', desc: 'Every pizza back to full freshness', cost: 30, available: used('fresh') < 1 && this.g.run.heatDef.freshness > 0, note: this.g.run.heatDef.freshness > 0 ? (used('fresh') ? usedNote('fresh') : '') : 'Freshness is off' },
+    ];
+    // Golden Ticket, Owner's Discount; Royal Wedding
+    for (const g of golden) g.cost = Math.max(1, Math.round(goldenPrice(r, g.cost) * this.g.perkKit.goldenMult()));
+    for (const g of golden) g.available = g.available && save.crusts >= g.cost;
+    // one Golden Menu pick per shop: once something is bought, the rest wait for the next shop
+    const picked = this.cur?.goldenBought;
+    if (picked) for (const g of golden) {
+      g.available = false;
+      g.note = g.id === picked ? 'Bought this shop' : 'One per shop';
+    }
+    const lastStand = this.lastStandOpen();
+    const offers: ShopOffer[] = sh.counter.map((o) => ({
+      id: o.id,
+      name: o.name,
+      perk: o.perk,
+      cost: this.offerPrice(o),
+      fullCost: o.cost,
+      kind: o.kind,
+      rarity: PIZZA_BY_ID[o.id]?.rarity ?? Rarity.Common,
+      fromPizzeria: o.kind === 'special' && PIZZA_BY_ID[o.id]?.route === Route.Pizzeria,
+      basePerk: o.kind === 'enhanced' ? PIZZA_BY_ID[o.id]?.perkText : undefined,
+    }));
+    return {
+      title: title ?? (lastStand ? 'ONE PIZZA LEFT' : this.cur?.bossReward ? 'BOSS LOOT!' : `WAVE ${r.wave} CLEARED!`),
+      sub: lastStand ? 'Add another pizza before the next wave: one is on the house' : sh.boughtOut ? 'The Sole Proprietor owns this shop now: everything costs double' : this.cur?.bossReward ? 'One pick is on the house' : 'Spend your tips on toppings and pizzas, or bank them',
+      wave: r.wave,
+      coins: r.coins,
+      crusts: save.crusts,
+      cards,
+      rerollLabel: this.g.freeRerollsLeft > 0 ? `REROLL · ${this.g.freeRerollsLeft} free` : `REROLL · ${this.rerollCost()}`,
+      // (nothing left to reroll once every card on the counter has been bought)
+      canReroll: sh.cards.some((u) => !sh.sold.has(u.id)) && (this.g.freeRerollsLeft > 0 || r.coins >= this.rerollCost()),
+      reorder: { cost: this.boughtOut(movePrice(r)), paid: !!sh.reorderPaid, on: !!sh.reordering, can: !!sh.reorderPaid || r.coins >= this.boughtOut(movePrice(r)) },
+      table: this.shopPizzas(),
+      tableFull: this.g.pizzas.length >= MAX_PIZZAS,
+      offers,
+      heal: { cost: this.boughtOut(this.healPrice()), can: this.g.alivePizzas().some((p) => p.slices < p.maxSlices) && r.coins >= this.boughtOut(this.healPrice()) },
+      slots: this.slotsShown() ? { cost: this.slotsCost(), can: !sh.slots?.used && r.coins >= this.slotsCost(), crustCost: SLOTS_CRUSTS, canCrusts: !sh.slots?.used && save.crusts >= SLOTS_CRUSTS, used: !!sh.slots?.used, result: sh.slots?.result ?? null, pays: this.slotsPays() } : null,
+      lastStand,
+      yours: this.yourToppings(),
+      golden,
+      // bank already holds this run's boss and event crusts; only the end-of-run part is still to come
+      progress: { runCrusts: r.crustsEarned(this.g.figOnTable()), bank: save.crusts - r.bankedCrusts, next: next ? { name: next.name, cost: next.cost } : null },
+    };
+  }
+
+  /** Every topping you own, armed consumables, and used ones waiting to come back. */
+  yourToppings(): YourTopping[] {
+    const r = this.g.run;
+    const out: YourTopping[] = Object.entries(r.owned)
+      .filter(([id, lvl]) => UPGRADE_BY_ID[id] && lvl > 0)
+      .map(([id, lvl]) => ({ id, lvl, armed: false, back: null, max: r.maxLevel(UPGRADE_BY_ID[id]) }));
+    for (const id of r.armed) if (UPGRADE_BY_ID[id]) out.push({ id, lvl: 1, armed: true, back: null });
+    for (const [id, w] of Object.entries(r.cooldowns)) if (UPGRADE_BY_ID[id] && w > r.wave && !r.armed.includes(id)) out.push({ id, lvl: 0, armed: false, back: w });
+    return out;
+  }
+
+
+  refresh(): void {
+    if (!this.cur) return;
+    this.cur.state = this.shopState(this.cur.state.title === 'WELCOME BACK!' || this.cur.state.title.endsWith('STOCK UP') ? this.cur.state.title : undefined);
+    this.g.look.shopChanged(this.cur.state);
+    this.g.host.saveRun();
+  }
+
+  buy(id: string): void {
+    const sh = this.cur;
+    const u = UPGRADE_BY_ID[id];
+    if (!sh || !u || sh.sold.has(id)) return;
+    const cp = this.cardPrice(u);
+    const price = cp.price;
+    if (this.g.run.coins < price) return;
+    this.g.run.coins -= price;
+    const k = this.g.run.kit;
+    if (sh.free === id) sh.free = null;
+    // The Proprietor's Deed: its card this shop is taken
+    else if (k.shop.deed === id && !k.shop.deedTaken && this.g.run.stats.freeItem) k.shop.deedTaken = true;
+    // Free Lunch: this one's on the house (until the next ten waves)
+    else if (cp.free && freeLunchReady(this.g.run)) k.freeLunchAt = dealBlock(this.g.run.wave);
+    sh.sold.add(id);
+    k.shop.bought++;
+    // the Toppings tab counts the runs each topping was bought in
+    if (!this.g.run.bought.includes(id)) {
+      this.g.run.bought.push(id);
+      save.toppingRuns[id] = (save.toppingRuns[id] ?? 0) + 1;
+      persist();
+    }
+    this.applyUpgrade(u, { paid: price });
+    // Stockroom Key: the first card bought in each shop is back on the shelf (or a fresh one in its place)
+    if (this.g.run.deal(DealRule.Restock) && !k.shop.restocked && !hasDeal(u, DealRule.Restock)) {
+      k.shop.restocked = true;
+      if (this.g.run.offerable(u, this.g.run.wave)) sh.sold.delete(id);
+      else {
+        // (a restock isn't a reroll: restocking Exclusive Menu's card deals another guaranteed one in its place)
+        const was = k.shop.exclusive.includes(id);
+        const fresh = dealCards(this.g.run, { n: 1, exclude: sh.cards.map((c) => c.id), guarantee: was }).cards[0];
+        if (fresh) {
+          sh.cards = sh.cards.map((c) => (c.id === id ? fresh : c));
+          if (was) k.shop.exclusive = k.shop.exclusive.map((x) => (x === id ? fresh.id : x));
+        }
+      }
+      this.g.look.toast(null, 'RESTOCKED', 'The Stockroom Key put a card back on the shelf');
+    }
+    this.refresh();
+  }
+
+  /** paid: what it cost (a Pick refunds it if there's nothing to pick) · bonus: Buy One Get One's free level (no one-time costs). */
+  applyUpgrade(u: Upgrade, o: { paid?: number; bonus?: boolean } = {}): void {
+    const k = kindOf(u);
+    if (!o.bonus) this.g.look.sfx('sfx_upgrade');
+    if (k !== UpgradeKind.Consumable) this.g.run.owned[u.id] = (this.g.run.owned[u.id] ?? 0) + 1;
+    const onPick = onPickOf(u);
+    if (onPick === OnPick.HealAll2) {
+      for (const p of this.g.alivePizzas()) this.g.healPizza(p, 2);
+      if (k === UpgradeKind.Consumable) this.g.run.consume(u.id);
+    }
+    if (onPick === OnPick.Arm) this.g.run.armed.push(u.id);
+    // a Pick or Peel Roulette waits (saved with the run) until its choice is made
+    if (onPick === OnPick.Pick) {
+      this.g.run.consume(u.id);
+      this.g.run.kit.pendingPick = { id: u.id, paid: o.paid ?? 0 };
+      this.openPending();
+    }
+    if (onPick === OnPick.Roulette) {
+      this.g.run.kit.pendingPick = { id: u.id, paid: o.paid ?? 0 };
+      this.openPending();
+    }
+    if (onPick === OnPick.Bogo) this.g.run.kit.bogo = 'ready';
+    if (onPick === OnPick.Crispy) {
+      // Extra Crispy: the pizza with the fewest slices to its name gets one more
+      const p = [...this.g.alivePizzas()].sort((a, b) => a.maxSlices - b.maxSlices)[0];
+      if (p) {
+        p.addSlices(1);
+        this.g.look.fx.healBurst(p.x, p.surfaceY - 20);
+        this.g.look.fx.quip(p.x, p.surfaceY - 160, 'EXTRA CRISPY! +1 SLICE', '#ffb070', 38);
+      }
+    }
+    if (onPick === OnPick.Fridge) for (const p of this.g.alivePizzas()) if (p.freshOn) p.setFresh(p.fresh + 4);
+    // trade-offs paid in freshness: a one-time hit to the pizzas on the table, never enough to make one stale
+    if (u.freshNow && !o.bonus) for (const p of this.g.alivePizzas()) if (p.freshOn && p.fresh > 1) p.setFresh(Math.max(1, p.fresh - u.freshNow));
+    // on Mild (no freshness) those trade-offs cost slices instead, never the last one
+    if (u.slicesNow && !o.bonus) for (const p of this.g.alivePizzas()) if (p.slices > 1) p.takeSlices(Math.min(u.slicesNow, p.slices - 1), p.x);
+    if (onPick === OnPick.ExtraPizza) {
+      if (this.g.pizzas.length >= MAX_PIZZAS) {
+        const dead = this.g.pizzas.find((p) => p.dead);
+        if (dead) {
+          this.g.pizzas.splice(this.g.pizzas.indexOf(dead), 1);
+          dead.destroy();
+        }
+      }
+      if (this.g.pizzas.length < MAX_PIZZAS) {
+        const have = new Set(this.g.pizzas.map((p) => p.type.id));
+        const pool = save.unlockedPizzas.filter((x) => !have.has(x) && PIZZA_BY_ID[x]);
+        const id = pick(pool.length ? pool : PIZZAS.map((p) => p.id));
+        this.placeNewPizza(id, PIZZA_BY_ID[id].name);
+      }
+    }
+    this.g.host.recompute();
+    // Buy One Get One: the next topping that levels up gets a second level, free
+    const kit = this.g.run.kit;
+    if (!o.bonus && kit.bogo === 'ready' && onPick !== OnPick.Bogo && k === UpgradeKind.Permanent && this.g.run.level(u.id) < this.g.run.maxLevel(u)) {
+      kit.bogo = 'used';
+      this.applyUpgrade(u, { bonus: true });
+      this.g.look.toast(null, 'BUY ONE GET ONE', `${u.name}: a free extra level (now LV ${this.g.run.level(u.id)})`);
+    }
+  }
+
+  /** Open the window a bought Pick or Peel Roulette is waiting on (again, after a reload). */
+  openPending(): void {
+    const pend = this.g.run.kit.pendingPick;
+    if (!pend || !this.cur || this.g.over || this.pickOpen) return;
+    const u = UPGRADE_BY_ID[pend.id];
+    if (!u) {
+      this.g.run.kit.pendingPick = null;
+      return;
+    }
+    if (onPickOf(u) === OnPick.Roulette) this.openRoulette(pend.paid);
+    else this.openPick(u, pend.paid);
+  }
+
+  /** A Pick topping: choose 1 of 3 random toppings of its rarity, free (never another Pick or Peel Roulette). */
+  openPick(u: Upgrade, paid: number): void {
+    if (!this.cur || this.g.over) return;
+    const tableFull = this.g.pizzas.length >= MAX_PIZZAS && !this.g.pizzas.some((p) => p.dead);
+    const pool = UPGRADES.filter((x) => x.rarity === u.pick && !x.pick && onPickOf(x) !== OnPick.Roulette && this.g.run.offerable(x, this.g.run.wave) && !(tableFull && onPickOf(x) === OnPick.ExtraPizza));
+    const picks = shuffle([...pool]).slice(0, 3);
+    if (!picks.length) {
+      // nothing left of that rarity: what it cost, back
+      this.g.run.kit.pendingPick = null;
+      this.g.run.coins += paid;
+      this.g.look.toast(null, u.name.toUpperCase(), `Nothing left to pick: +${paid} tips back`);
+      this.refresh();
+      return;
+    }
+    this.pickOpen = true;
+    markToppingsSeen(picks.map((x) => x.id));
+    const options: PickOption[] = picks.map((x) => {
+      const lvl = this.g.run.level(x.id);
+      const text = cardText(x, lvl + 1);
+      return { u: x, desc: text.up, downside: text.down, lvl: levelLine(x, lvl) };
+    });
+    this.g.look.pickWindow({
+      title: 'CHOOSE ONE, FREE',
+      rarity: u.pick!,
+      options,
+      onPick: (id) => {
+        this.pickOpen = false;
+        const got = UPGRADE_BY_ID[id];
+        if (!got || !this.cur) return;
+        this.g.run.kit.pendingPick = null;
+        if (!this.g.run.bought.includes(id)) {
+          this.g.run.bought.push(id);
+          save.toppingRuns[id] = (save.toppingRuns[id] ?? 0) + 1;
+          persist();
+        }
+        this.applyUpgrade(got);
+        this.g.look.toast(null, `${u.name.toUpperCase()}: ${got.name.toUpperCase()}`, cardText(got, this.g.run.level(id) || 1).up);
+        this.refresh();
+      },
+    });
+  }
+
+  /** Peel Roulette: choose 1 of 3 of your other peels for the rest of the run. */
+  openRoulette(paid: number): void {
+    if (!this.cur || this.g.over) return;
+    const options = this.g.host.rouletteOptions(3);
+    if (!options.length) {
+      this.g.run.kit.pendingPick = null;
+      this.g.run.coins += paid;
+      this.refresh();
+      return;
+    }
+    this.pickOpen = true;
+    this.g.look.rouletteWindow({ current: this.g.peelId, options, onPick: (id) => {
+      this.pickOpen = false;
+      this.g.run.kit.pendingPick = null;
+      this.g.host.swapPeel(id);
+      this.refresh();
+    } });
+  }
+
+  /** A reroll's price: the shop deals, then Gambeet's Gambler (1 less). */
+  /** Heal +2 a pizza: its climbing price plus the wave's (so it stays a real cost later on). */
+  healPrice(): number {
+    return Math.round((this.healCost + 3 * this.g.run.wave) / 5) * 5;
+  }
+
+  /** Rebaking a pizza: 1.5 times what it costs at the counter right now (its tier's price, at this wave) for the run's
+   *  first rebake, twice for every one after. */
+  rebakePrice(p: P): number {
+    return Math.round((this.pizzaPrice(p.type) * (this.rebakes ? 2 : 1.5)) / 5) * 5;
+  }
+
+  rerollCost(): number {
+    return this.boughtOut(Math.max(0, rerollPrice(this.g.run) - this.g.heroes.rerollDiscount()));
+  }
+
+  reroll(): void {
+    const sh = this.cur;
+    // (every card bought: nothing to reroll, and the key mustn't spend a reroll either)
+    if (!sh || !sh.cards.some((u) => !sh.sold.has(u.id))) return;
+    const cost = this.rerollCost();
+    if (this.g.freeRerollsLeft > 0) this.g.freeRerollsLeft--;
+    else if (this.g.run.coins >= cost) {
+      this.g.run.coins -= cost;
+      this.g.run.rerollCost = Math.round(this.g.run.rerollCost * 1.5 + 5);
+    } else return;
+    this.g.look.sfx('sfx_boing', { volume: 0.6 });
+    this.rerollCards(null);
+  }
+
+  /** Deal new cards; `best` guarantees one of that rarity (Golden Reroll: the rarest open at this wave). */
+  rerollCards(best: Rarity | null): void {
+    const sh = this.cur!;
+    // the base count: Mac & Cheese's extra one-use card is added on top by the deal (boss loot: as many as it dealt)
+    const count = sh.bossReward ? sh.cards.length : cardCount(this.g.run, usualCards());
+    const tableFull = this.g.pizzas.length >= MAX_PIZZAS && !this.g.pizzas.some((p) => p.dead);
+    const keep = sh.cards.filter((u) => sh.sold.has(u.id));
+    // a reroll never deals back the cards it replaced: roll from everything else first,
+    // and only top up with old cards if the pool has run that dry
+    const old = sh.cards.filter((u) => !sh.sold.has(u.id)).map((u) => u.id);
+    const base = [...keep.map((u) => u.id), ...(tableFull ? [...ADDS_PIZZA] : [])];
+    // (a reroll deals with normal odds: Exclusive Menu's guaranteed card is given up, unless it was bought)
+    const roll = (n: number, ex: string[]) => dealCards(this.g.run, { boss: sh.bossReward, n, exclude: ex, guarantee: false }).cards;
+    const k = this.g.run.kit.shop;
+    k.exclusive = k.exclusive.filter((id) => sh.sold.has(id));
+    let fresh = roll(count - keep.length, [...base, ...old]);
+    if (fresh.length < count - keep.length) fresh = [...fresh, ...roll(count - keep.length - fresh.length, [...base, ...fresh.map((u) => u.id)]).slice(0, count - keep.length - fresh.length)];
+    if (best && !fresh.some((u) => u.rarity === best)) {
+      const pool = UPGRADES.filter((u) => u.rarity === best && this.g.run.offerable(u, this.g.run.wave) && !keep.includes(u) && !fresh.includes(u) && !(tableFull && ADDS_PIZZA.includes(u.id)));
+      const newOnes = pool.filter((u) => !old.includes(u.id));
+      if (newOnes.length) pool.splice(0, pool.length, ...newOnes);
+      if (pool.length) fresh = [...fresh.slice(0, Math.max(0, fresh.length - 1)), pick(pool)];
+    }
+    // bought cards stay where they were: only the unbought slots are dealt new cards (in order), so a reroll never
+    // shuffles what you've already bought
+    const queue = [...fresh];
+    const placed = sh.cards.map((u) => (sh.sold.has(u.id) ? u : queue.shift())).filter((u): u is Upgrade => !!u);
+    sh.cards = [...placed, ...queue];
+    this.g.tracker.emit('reroll', { rarities: fresh.map((u) => u.rarity) });
+    if (sh.free && !sh.cards.some((u) => u.id === sh.free)) sh.free = null;
+    this.pickDeed(sh.cards, sh.free, sh.sold);
+    this.pickClearance(sh.cards, sh.free, sh.sold);
+    this.refresh();
+  }
+
+  /** The machine stands in the counter's third slot: shown when the counter dealt no special (or enhanced) pizza. */
+  slotsShown(): boolean {
+    const sh = this.cur;
+    if (!sh || sh.lastStand || sh.bossReward) return false;
+    return !sh.counter.some((o) => o.kind === 'special' || o.kind === 'enhanced') || !!sh.slots?.used;
+  }
+
+  /** This machine's prizes: each shop's machine rolls its own (shown behind its [?]). */
+  slotsTable(): SlotsTable {
+    const sh = this.cur!;
+    if (!sh.slots) sh.slots = { used: false, result: null };
+    if (!sh.slots.table) {
+      const one = <T,>(xs: readonly T[]) => xs[Math.floor(rng.play() * xs.length)];
+      sh.slots.table = {
+        tips: one([2, 2.5, 3]),
+        slices: one(['full', 'four'] as const),
+        crusts: one([50, 60, 80]),
+        legendary: this.g.run.wave >= 20 && rng.play() < 0.5,
+      };
+    }
+    return sh.slots.table;
+  }
+
+  /** What this machine's three-of-a-kinds pay, in words (the [?] panel), knowing the peel's ability. */
+  slotsPays(): [SlotSymbol, string][] {
+    const t = this.slotsTable();
+    const cost = this.slotsCost();
+    const ab = this.g.ability;
+    const slam = !ab ? 'A full Peel Slam meter' : ab.kind === 'every' ? `${ab.name} fires straight away` : usesMeter(ab) ? `A full ${ab.name} meter` : 'Your pull back';
+    return [
+      ['tips', `${(Math.round((cost * t.tips) / 5) * 5).toLocaleString('en-US')} tips`],
+      ['slices', t.slices === 'full' ? 'Every pizza back to full' : '+4 slices for your hungriest'],
+      ['slam', slam],
+      ['topping', 'A free rare topping'],
+      ['epic', t.legendary ? 'A free legendary topping' : 'A free epic topping'],
+      ['crust', `+${t.crusts} Golden Crusts`],
+      ['chef', "JACKPOT: a free Chef's Special"],
+    ];
+  }
+
+  /** A pull costs about 1¼ times a pizza at the counter. */
+  slotsCost(): number {
+    return this.boughtOut(Math.round((this.pizzaPrice() * 1.25) / 5) * 5);
+  }
+
+  slots(pay: 'tips' | 'crusts'): void {
+    const sh = this.cur;
+    if (!sh || sh.slots?.used || !this.slotsShown()) return;
+    const cost = this.slotsCost();
+    if (pay === 'tips') {
+      if (this.g.run.coins < cost) return;
+      this.g.run.coins -= cost;
+    } else {
+      if (save.crusts < SLOTS_CRUSTS) return;
+      save.crusts -= SLOTS_CRUSTS;
+      persist();
+    }
+    // the outcome is drawn first, then the reels are set to show it: a third of pulls land three of a kind
+    const SYMS: SlotSymbol[] = ['tips', 'slices', 'slam', 'topping', 'epic', 'crust', 'chef'];
+    const DROPS: [SlotSymbol, number][] = [['tips', 28], ['slices', 22], ['topping', 18], ['slam', 14], ['epic', 8], ['crust', 6], ['chef', 4]];
+    const win = rng.play() < 1 / 3;
+    let reels: [SlotSymbol, SlotSymbol, SlotSymbol];
+    let prize = '';
+    if (win) {
+      let roll = rng.play() * DROPS.reduce((n, d) => n + d[1], 0);
+      const sym = (DROPS.find((d) => (roll -= d[1]) < 0) ?? DROPS[0])[0];
+      reels = [sym, sym, sym];
+      prize = this.slotsPrize(sym, cost, pay);
+    } else {
+      // a miss: never three alike (two alike now and then, for the near miss)
+      const a = pick(SYMS);
+      const b = rng.play() < 0.4 ? a : pick(SYMS.filter((x) => x !== a));
+      const c = pick(SYMS.filter((x) => x !== a && x !== b));
+      reels = shuffle([a, b, c]) as [SlotSymbol, SlotSymbol, SlotSymbol];
+    }
+    sh.slots = { used: true, table: sh.slots?.table, result: { reels, win, prize, fresh: true, offer: this.slotsOffer ?? undefined } };
+    this.slotsOffer = null;
+    this.g.look.sfx('sfx_coin', { rate: 0.8 });
+    this.refresh();
+    // the reels stop one by one (ui.ts); the win lands with the last
+    // (real time: the scene may be paused behind the shop)
+    this.g.host.realTimer(1500, () => {
+      if (this.cur !== sh || !sh.slots?.result) return;
+      sh.slots.result.fresh = false;
+      const offer = sh.slots.result.offer;
+      if (win) {
+        this.g.look.sfx('sfx_combo', { rate: 1.2 });
+        // a topping: its card in a window, to add or sell; anything else is paid already
+        if (offer && !offer.taken && UPGRADE_BY_ID[offer.id]) {
+          const u = UPGRADE_BY_ID[offer.id];
+          const lvl = this.g.run.level(u.id);
+          const text = cardText(u, lvl + 1);
+          this.g.look.slotsPrizeWindow({ u, desc: text.up, downside: text.down, lvl: levelLine(u, lvl), sell: offer.sell, onChoose: (c) => this.slotsTake(c) });
+        } else this.g.look.toast(null, 'PIZZA SLOTS: THREE OF A KIND!', prize);
+      } else this.g.look.sfx('sfx_pop', { rate: 0.7 });
+      this.refresh();
+    });
+  }
+
+  /** Keep the topping Pizza Slots won, or sell it for half its usual price. */
+  slotsTake(choice: 'add' | 'sell'): void {
+    const o = this.cur?.slots?.result?.offer;
+    if (!o || o.taken) return;
+    const u = UPGRADE_BY_ID[o.id];
+    if (!u) return;
+    o.taken = choice;
+    if (choice === 'add') {
+      if (!this.g.run.bought.includes(u.id)) this.g.run.bought.push(u.id);
+      this.applyUpgrade(u);
+      this.g.look.toast(null, `PIZZA SLOTS: ${u.name.toUpperCase()}`, cardText(u, this.g.run.level(u.id) || 1).up);
+      this.cur!.slots!.result!.prize = `Added: ${u.name}`;
+    } else {
+      this.g.run.coins += o.sell;
+      this.g.look.sfx('sfx_coin', { rate: 1.1 });
+      this.cur!.slots!.result!.prize = `Sold ${u.name} for ${o.sell} tips`;
+    }
+    this.refresh();
+  }
+
+  /** Pay a Pizza Slots win; returns what it gave, in words. A prize that would do nothing pays the pull back (in
+   *  whatever it was paid with). `cost` is the pull's price in tips, which the tips prize scales from. */
+  slotsPrize(sym: SlotSymbol, cost: number, pay: 'tips' | 'crusts'): string {
+    const refund = () => {
+      if (pay === 'crusts') {
+        save.crusts += SLOTS_CRUSTS;
+        persist();
+        return `Your ${SLOTS_CRUSTS} Golden Crusts back`;
+      }
+      this.g.run.coins += cost;
+      return `Your ${cost} tips back`;
+    };
+    // a topping is offered, not applied: keep it or sell it for half its usual price (slotsTake)
+    const topping = (rarities: Rarity[]) => {
+      const pool = UPGRADES.filter((u) => rarities.includes(u.rarity) && !u.pick && this.g.run.offerable(u, this.g.run.wave));
+      const u = pool.length ? pick(pool) : null;
+      if (!u) return null;
+      this.slotsOffer = { id: u.id, name: u.name, rarity: u.rarity, sell: Math.max(5, Math.round(toppingPrice(this.g.run, u).full / 2 / 5) * 5) };
+      return `A ${u.rarity} topping: ${u.name}`;
+    };
+    switch (sym) {
+      case 'tips': {
+        const n = Math.round((cost * this.slotsTable().tips) / 5) * 5;
+        this.g.run.coins += n;
+        return `${n} tips`;
+      }
+      case 'slices': {
+        // every pizza back to full (or four slices to the hungriest); none missing a slice: the pull back
+        const hurt = () => this.g.alivePizzas().filter((p) => p.slices < p.maxSlices).sort((a, b) => a.slices / a.maxSlices - b.slices / b.maxSlices);
+        if (!hurt().length) return refund();
+        let n = 0;
+        if (this.slotsTable().slices === 'full') {
+          for (const p of hurt()) {
+            n += p.maxSlices - p.slices;
+            this.g.healPizza(p, p.maxSlices - p.slices);
+          }
+          return `Every pizza back to full (+${n} slice${n === 1 ? '' : 's'})`;
+        }
+        for (; n < 4 && hurt().length; n++) this.g.healPizza(hurt()[0], 1);
+        return `+${n} slice${n === 1 ? '' : 's'}`;
+      }
+      case 'slam': {
+        // a full Peel Slam meter (or the ability's timer run down); a peel with neither, or a full meter: the pull back
+        if (this.g.ability && this.g.peelBus.charge(ChargeFrom.Slots)) return `${this.g.ability.name} straight away`;
+        if (this.g.ability && !usesMeter(this.g.ability)) return refund();
+        if (this.g.run.super >= 1) return refund();
+        this.g.run.super = 1;
+        return 'A full Peel Slam meter';
+      }
+      case 'topping':
+        return topping([Rarity.Rare]) ?? topping([Rarity.Common]) ?? refund();
+      case 'epic':
+        // some machines (from wave 20) pay a legendary here
+        return (this.slotsTable().legendary ? topping([Rarity.Legendary]) : null) ?? topping([Rarity.Epic]) ?? topping([Rarity.Rare]) ?? refund();
+      case 'crust': {
+        // always more than a crust pull costs
+        const n = this.slotsTable().crusts;
+        save.crusts += n;
+        this.g.run.bankedCrusts += n;
+        persist();
+        return `+${n} Golden Crusts`;
+      }
+      case 'chef': {
+        // the jackpot: a Chef's Special on the house (or an enhanced pizza when every special is unlocked)
+        const sh = this.cur!;
+        const p = this.rollSpecial(sh.counter.map((o) => o.id));
+        if (p) {
+          sh.counter.push({ id: p.id, name: p.name, perk: p.perkText, cost: 0, kind: 'special' });
+          return `JACKPOT! ${p.name} is on the house at the counter`;
+        }
+        const alive = new Set(this.g.alivePizzas().map((x) => x.type.id));
+        const pool = save.unlockedPizzas.filter((id) => !alive.has(id) && PIZZA_BY_ID[id] && !sh.counter.some((o) => o.id === id));
+        if (pool.length) {
+          const e = PIZZA_BY_ID[pick(pool)];
+          sh.counter.push({ id: e.id, name: e.name, perk: enhancedText(e.perk), cost: 0, kind: 'enhanced' });
+          return `JACKPOT! An enhanced ${e.name} is on the house at the counter`;
+        }
+        this.g.run.coins += cost * 4;
+        return `JACKPOT! ${cost * 4} tips`;
+      }
+    }
+  }
+
+  /** Healing one pizza +2: about half the table-wide heal, climbing with use as it does. */
+  healOnePrice(): number {
+    return Math.max(5, Math.round((this.healPrice() * 0.5) / 5) * 5);
+  }
+
+  /** Your Table's reorder mode: paid for once a shop (then every move, and opening it again, is free there). */
+  reorder(on: boolean): void {
+    const sh = this.cur;
+    if (!sh) return;
+    if (on && !sh.reorderPaid) {
+      const cost = this.boughtOut(movePrice(this.g.run));
+      if (this.g.run.coins < cost) return;
+      this.g.run.coins -= cost;
+      sh.reorderPaid = true;
+      this.g.look.sfx('sfx_coin', { volume: 0.5 });
+    }
+    sh.reordering = on && this.g.pizzas.length > 1;
+    this.refresh();
+  }
+
+  /** In reorder mode: a pizza moves to another place on the table (its lane and its neighbours change with it). */
+  movePizza(from: number, to: number): void {
+    const n = this.g.pizzas.length;
+    if (!this.cur?.reordering || from === to || from < 0 || to < 0 || from >= n || to >= n) return;
+    const [p] = this.g.pizzas.splice(from, 1);
+    this.g.pizzas.splice(to, 0, p);
+    this.layoutPizzas(true);
+    this.g.host.recompute();
+    this.g.look.sfx('sfx_click', { volume: 0.4, throttle: 80 });
+    this.refresh();
+  }
+
+  healPizza(index: number): void {
+    const p = this.g.pizzas[index];
+    const cost = this.boughtOut(this.healOnePrice());
+    if (!p || p.dead || p.slices >= p.maxSlices || this.g.run.coins < cost) return;
+    this.g.run.coins -= cost;
+    this.healCost = Math.round(this.healCost * 1.45 + 10);
+    this.g.healPizza(p, 2);
+    this.refresh();
+  }
+
+  heal(): void {
+    if (this.g.run.coins < this.boughtOut(this.healPrice())) return;
+    this.g.run.coins -= this.boughtOut(this.healPrice());
+    this.healCost = Math.round(this.healCost * 1.45 + 10);
+    for (const p of this.g.alivePizzas()) this.g.healPizza(p, 2);
+    this.refresh();
+  }
+
+  /** Rebake a dead pizza (its tile's oven door in the shop): back with half its slices, fully fresh. Off on Inferno. */
+  rebake(index?: number): void {
+    const p = index === undefined ? this.g.pizzas.find((x) => x.dead) : this.g.pizzas[index];
+    if (!p || !p.dead || !this.g.run.heatDef.rebake) return;
+    const cost = this.boughtOut(this.rebakePrice(p));
+    if (this.g.run.coins < cost) return;
+    this.g.run.coins -= cost;
+    this.rebakes++;
+    p.revived = false;
+    p.revive(Math.ceil(p.maxSlices / 2));
+    p.setFresh(p.maxFresh);
+    this.g.look.fx.healBurst(p.x, p.surfaceY);
+    this.g.look.fx.quip(p.x, p.surfaceY - 150, 'REBAKED!', '#ffb070', 40);
+    this.g.look.sfx('sfx_reheat');
+    this.g.look.sfx('sfx_heal');
+    this.g.host.recompute();
+    this.refresh();
+  }
+
+  /** Reheat one pizza back to full freshness. */
+  reheat(index: number): void {
+    const p = this.g.pizzas[index];
+    if (!p || p.dead || !p.freshOn || p.fresh >= p.maxFresh || this.g.run.heatDef.freshness <= 0) return;
+    const cost = this.reheatCost(p);
+    if (this.g.run.coins < cost) return;
+    this.g.run.coins -= cost;
+    this.g.run.reheatUses++;
+    p.setFresh(p.maxFresh);
+    this.g.look.fx.healBurst(p.x, p.surfaceY);
+    this.g.look.sfx('sfx_reheat');
+    this.g.look.fx.quip(p.x, p.surfaceY - 150, 'REHEATED!', '#ffb070', 40);
+    this.g.host.recompute();
+    this.refresh();
+  }
+
+  buyPizza(id: string): void {
+    const sh = this.cur;
+    const off = sh?.counter.find((o) => o.id === id);
+    if (!sh || !off) return;
+    const cost = this.offerPrice(off);
+    if (this.g.run.coins < cost) return;
+    // Bottomless Pizza / Free Delivery made it free (last pizza standing's freebie doesn't use them up)
+    const freebie = cost === 0 && !this.lastStandOpen() ? counterFreebie(this.g.run, off.kind) : null;
+    const commit = (index: number) => {
+      if (this.g.run.coins < cost || !sh.counter.includes(off)) return;
+      this.g.run.coins -= cost;
+      if (freebie === DealRule.Bottomless) this.g.run.kit.bottomlessAt = dealBlock(this.g.run.wave);
+      if (freebie === DealRule.FreeDelivery) this.g.run.kit.freeDeliveryUsed = true;
+      this.g.run.pizzasBought++;
+      // its tier's moment at its card, before the shop redraws without it
+      this.g.look.pizzaBought(id, PIZZA_BY_ID[id].rarity);
+      sh.counter = sh.counter.filter((o) => o !== off);
+      const name = PIZZA_BY_ID[id].name;
+      const label = off.kind === 'special' ? `${name} (Chef's Special)` : off.kind === 'enhanced' ? `${name} (enhanced)` : name;
+      // (an Epic's or Legendary's sting stands in for the usual fanfare)
+      const p = this.placeNewPizza(id, label, index >= 0 ? index : undefined, Rarity.atLeast(PIZZA_BY_ID[id].rarity, Rarity.Epic));
+      if (p) {
+        p.flags.paid = cost;
+        if (off.kind === 'enhanced') this.enhance(p);
+      }
+      // a Chef's Special is yours for good
+      if (off.kind === 'special' && this.g.run.unlock(id, PIZZA_BY_ID[id].route === Route.Pizzeria ? 'Bought as a Pizzeria Special' : "Bought as a Chef's Special")) {
+        this.g.look.pizzaUnlocked(id, name);
+      }
+      this.refresh();
+    };
+    const full = this.g.pizzas.length >= MAX_PIZZAS;
+    if (!full && !this.g.pizzas.some((p) => p.dead)) {
+      commit(-1);
+      return;
+    }
+    // the swap window opens once its intro card is closed (straight away when that's been seen)
+    this.g.host.introCard('swap', () => this.g.look.swapPicker({
+      id,
+      name: off.name,
+      perk: off.perk,
+      cost,
+      coins: this.g.run.coins,
+      canAdd: !full,
+      current: this.g.pizzas.map((p) => ({ id: p.type.id, name: p.type.name, perk: p.perkText, slices: p.slices, max: p.maxSlices - p.overSlices, dead: p.dead, stale: p.stale, fresh: p.fresh, freshOn: p.freshOn })),
+      onChoose: commit,
+    }));
+  }
+
+  /** Enhance a pizza for the rest of the run: about +50% to its perk, or an upgraded effect. */
+  enhance(p: P): void {
+    if (p.enhanced) return;
+    p.flags.enhanced = true;
+    // Meat Feast and Lahmacun: two more slices
+    const more = ruleOf(p, Rule.EnhanceSlices);
+    if (more) p.addSlices(more);
+    this.g.perkKit.enhanced(p);
+    this.g.look.redraw(p);
+    this.g.look.enhanced(p);
+    this.g.host.recompute();
+  }
+
+  golden(id: GoldenItem['id']): void {
+    const sh = this.cur;
+    const g = sh?.state.golden.find((x) => x.id === id);
+    if (!sh || !g || !g.available || save.crusts < g.cost || sh.goldenBought) return;
+    const pay = () => {
+      save.crusts -= g.cost;
+      this.g.run.goldenUsed[id] = (this.g.run.goldenUsed[id] ?? 0) + 1;
+      this.g.run.goldenAt[id] = this.g.run.wave;
+      sh.goldenBought = id;
+      this.g.look.sfx('sfx_levelup', { volume: 0.7 });
+    };
+    if (id === 'enhance') {
+      // pay once a pizza is picked
+      this.g.look.enhancePicker({
+        cost: g.cost,
+        pizzas: this.shopPizzas(),
+        onPick: (i) => {
+          const p = this.g.pizzas[i];
+          if (!p || p.dead || p.enhanced || this.cur !== sh || sh.goldenBought || save.crusts < g.cost) return;
+          pay();
+          this.g.run.enhanceUses++;
+          this.enhance(p);
+          persist();
+          this.refresh();
+        },
+      });
+      return;
+    }
+    pay();
+    if (id === 'rebake') {
+      const p = this.g.pizzas.find((x) => x.dead);
+      if (p) {
+        p.revive(p.maxSlices);
+        p.setFresh(p.maxFresh);
+        this.g.look.fx.healBurst(p.x, p.surfaceY);
+      }
+    } else if (id === 'reroll') this.rerollCards(bestRarity(this.g.run.wave));
+    else if (id === 'topping') {
+      const leg = UPGRADES.filter((u) => u.rarity === Rarity.Legendary && this.g.run.offerable(u, this.g.run.wave) && !sh.cards.includes(u));
+      if (leg.length) sh.cards.push(pick(leg));
+    } else if (id === 'fresh') for (const p of this.g.alivePizzas()) if (p.freshOn) p.setFresh(p.maxFresh);
+    persist();
+    this.g.host.recompute();
+    this.refresh();
+  }
+
+  next(): void {
+    if (!this.cur) return;
+    // a topping won on Pizza Slots and not yet chosen: it's kept
+    const won = this.cur.slots?.result?.offer;
+    if (won && !won.taken) this.slotsTake('add');
+    // a bought Pick or Peel Roulette must be chosen first
+    if (this.g.run.kit.pendingPick) {
+      this.openPending();
+      return;
+    }
+    // last pizza standing: add a pizza first (the shop explains, and the counter pulses)
+    if (this.lastStandOpen()) {
+      this.g.look.sfx('sfx_boing', { volume: 0.5, rate: 0.7 });
+      this.g.look.nudgeCounter();
+      return;
+    }
+    // the next stage's backdrop still coming from its pack (a slow line, the last shop before an act): wait for it
+    // with a note, rather than paint it now
+    if (!this.g.host.stageReady(backdropFor(this.g.run.wave + 1), () => this.next())) return;
+    this.g.host.saveRun();
+    this.g.look.shopClosed();
+    this.cur = null;
+    this.g.inUpgrade = false;
+    this.g.look.shopLeft();
+    this.g.clock.after(400, () => this.g.waves.beginWave(this.g.run.wave + 1));
+  }
+
+  /** Put a new pizza on the table: into the given slot (swapping that pizza out), or a new plate. */
+  placeNewPizza(id: string, label: string, swapIndex?: number, quiet = false): P | null {
+    const slices = BASE_SLICES + (save.meta.pies ?? 0);
+    if (swapIndex !== undefined && this.g.pizzas[swapIndex]) {
+      const old = this.g.pizzas[swapIndex];
+      // Pizza al Taglio refunds half its price when it leaves (enhanced: three quarters)
+      const refund = ruleOf(old, Rule.Refund);
+      if (refund && old.flags.paid) {
+        const back = Math.round(Number(old.flags.paid) * refund);
+        this.g.run.coins += back;
+        this.g.look.toast(null, 'REFUND', `+${back} tips for the ${old.type.name}`);
+      }
+      if (old === this.g.possessedPizza) this.g.possessedPizza = null;
+      const fresh = this.addPizza(id, slices, true);
+      this.g.pizzas.pop();
+      this.g.pizzas.splice(swapIndex, 1, fresh);
+      this.g.look.fx.puff(old.x, old.surfaceY, 10);
+      old.destroy();
+      this.layoutPizzas(false);
+      this.g.look.pizzaArrives(fresh);
+      this.g.host.recompute();
+      if (!quiet) this.g.look.sfx('sfx_levelup', { volume: 0.6 });
+      this.g.look.toast(this.g.look.portrait('pizza', id), 'PIZZA SWAPPED', `${label} replaces ${old.type.name}`);
+      return fresh;
+    }
+    if (this.g.pizzas.length >= MAX_PIZZAS) {
+      const dead = this.g.pizzas.find((p) => p.dead);
+      if (!dead) return null;
+      this.g.pizzas.splice(this.g.pizzas.indexOf(dead), 1);
+      dead.destroy();
+    }
+    const p = this.addPizza(id, slices, true);
+    this.layoutPizzas(true);
+    this.g.host.recompute();
+    if (!quiet) this.g.look.sfx('sfx_levelup', { volume: 0.6 });
+    this.g.look.toast(this.g.look.portrait('pizza', id), 'NEW PIZZA ON THE TABLE', `${label}: ${PIZZA_BY_ID[id].perkText}`);
+    return p;
+  }
+
+  /** Award any milestones reached: each unlocks the pizza it names (or 50 crusts). */
+  checkMilestones(): void {
+    for (const { m, pizza } of awardMilestones(this.g.run)) {
+      // a Legendary won: its full-screen reveal (between waves: the milestones are checked as a wave clears)
+      this.g.look.milestone(m.name, pizza ?? null);
+    }
+    persist();
+  }
+
+  /** A price in a shop the Sole Proprietor bought out (doubled), or as it is. */
+  boughtOut(price: number): number {
+    return this.cur?.boughtOut ? price * 2 : price;
+  }
+
+  /** A free consumable: applied now if it's an instant one, otherwise armed. */
+  freeConsumable(): void {
+    // Picks open a window: they're shop-only
+    const cons = UPGRADES.filter((u) => kindOf(u) === UpgradeKind.Consumable && !u.pick && this.g.run.offerable(u, this.g.run.wave));
+    const u = cons.length ? pick(cons) : null;
+    if (!u) {
+      this.g.giveTips(30, W / 2, 400);
+      return;
+    }
+    this.applyUpgrade(u);
+    this.g.look.toast(null, 'FREE CONSUMABLE', `${u.name}: ${cardText(u, 1).up}`);
+  }
+}

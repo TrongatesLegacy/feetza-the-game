@@ -12,17 +12,14 @@ import { FEET, FOOT_BY_ID, OUCH } from '../data/feet';
 import { META, MILESTONES } from '../data/meta';
 import { readSource, Source, type SourceKey } from '../effects/source';
 import { GHOST_SOURCE, RUN_META, type PeelStats, type TableSeat } from '../game/Run';
-import { DealRule, Trick, applyAll, Effect as Eff, Op, Phase, Stat, Unit, type EffectData } from '../effects';
-import { PIZZAS, PIZZA_BY_ID, enhancedText } from '../content/pizzaData';
-import type { PizzaType } from '../data/pizzaDefs';
-import { PIZZERIA_SPECIAL_CHANCE, pickByTier, rollTier } from '../data/pizzaRarity';
+import { Trick, applyAll, Effect as Eff, Op, Phase, Stat, Unit, type EffectData } from '../effects';
+import { PIZZAS, PIZZA_BY_ID } from '../content/pizzaData';
 import { setPerkWave } from '../data/perkWave';
-import { COUNTER_PRICE, REHEAT_PRICE, waveGrowth } from '../data/prices';
 import { buildView, topSrc, type BuildView, type Src, type TablePizza } from '../game/buildStats';
 import { ACT_COUNT, BOSS_CREW, BOSS_MINION, MINI_ESCORT, JOURNEY_WAVES, actLabel, actName, actOf, actStartWave, waveInJourney } from '../data/stages';
-import { OnPick, RARITY_DEFS, Rarity, UpgradeKind, hasDeal, kindOf, onPickOf, procOf, type Stats, type Upgrade } from '../data/upgrades';
+import { Rarity, UpgradeKind, kindOf, procOf, type Stats } from '../data/upgrades';
 import { ADDS_PIZZA, UPGRADES, UPGRADE_BY_ID } from '../content/toppingData';
-import { cardText, hasChainLightning, levelLine } from '../game/cardText';
+import { hasChainLightning } from '../game/cardText';
 import type { Arena } from '../game/arena';
 import { evictFootArt, footPortraitURL, pizzaPortraitURL, setArtWarmBusy, textureURL, texturesInUse, warmFootArt } from '../game/assets';
 import { BackdropView } from '../game/BackdropView';
@@ -37,14 +34,14 @@ import { Pizza, pizzaHooks } from '../game/Pizza';
 import { footPic, footPics, pizzaPic } from '../game/view/pictures';
 import { ALIVE_SFX, aliveHooks } from '../game/pizzaAlive';
 import { Projectiles } from '../game/projectiles';
-import { endlessPlus, LOCATION_AMBIENCE, LOCATION_MUSIC, awardMilestones, milestoneProgress, backdropFor, bestRarity, rarityOpen, specialPrice, bossMusic, isBossWave, isMiniWave, locationFor, loopOf, waveInStage, planWave, footPool, type WavePlan, bossFor, miniFor } from '../game/Run';
-import type { CounterSnap, RunSnapshot } from '../game/snapshot';
+import { endlessPlus, LOCATION_AMBIENCE, LOCATION_MUSIC, milestoneProgress, backdropFor, bossMusic, isBossWave, isMiniWave, locationFor, loopOf, waveInStage, planWave, footPool, type WavePlan, bossFor, miniFor } from '../game/Run';
+import type { RunSnapshot } from '../game/snapshot';
 import { audio, bossSfx, heroSfx } from '../systems/audio';
 import { setRunSmack } from '../game/smacks';
 import { pad } from '../systems/gamepad';
-import { markToppingsSeen, nextLockedPizza, onSettingsChange, persist, save, updateSettings } from '../systems/save';
+import { nextLockedPizza, onSettingsChange, persist, save, updateSettings } from '../systems/save';
 import { backdropsAnimated, peelsAnimated } from '../systems/graphics';
-import type { GoldenItem, RunSummary, ShopCard, ShopOffer, ShopPizza, ShopState, SlotSymbol, SlotsResult, YourTopping } from '../ui/shopTypes';
+import type { RunSummary } from '../ui/shopTypes';
 import { ui, fmtTime } from '../ui/ui';
 import { PEELS, PEEL_BY_ID, abilityPeel, applyPeelLook, hasPeel, lookPeel, checkPeelAchievements, grantShinyFoot, peelCanvas, peelFootId, peelThumbURL, placePeelReady, peelTrail, rollEventDrop, titleCase, type PeelDef } from '../game/peels';
 import { WAVES_PER_STAGE } from '../data/stages';
@@ -60,11 +57,11 @@ import { levelEffect } from '../effects/procLevel';
 import { randomLineup } from './MenuScene';
 import { ToppingKit } from '../core/toppingKit';
 import { ToppingView } from '../game/toppingView';
-import { freshKitShop, loadKitState } from '../game/kitState';
-import { cardCount, counterFreebie, counterPrice, dealBlock, dealCards, freeLunchReady, goldenPrice, happyHour, movePrice, rerollPrice, shopCardTotal, toppingPrice, usualCards } from '../game/shopDeals';
-import { pickWindow, rouletteWindow, slotsPrizeWindow, type PickOption } from '../ui/pickWindows';
+import { loadKitState } from '../game/kitState';
+import { dealCards, shopCardTotal, usualCards } from '../game/shopDeals';
+import { pickWindow, rouletteWindow, slotsPrizeWindow } from '../ui/pickWindows';
 import { abilityKey } from '../game/abilities';
-import { legendGate, legendHeat, legendSpecialOpen } from '../game/legendary';
+import { legendGate, legendHeat } from '../game/legendary';
 import { legendReveal } from '../ui/legendDeal';
 import { PizzaPerkKit } from '../core/perkKit';
 import { perkTextOf } from '../core/pizzaBorrow';
@@ -89,7 +86,7 @@ import { PeelBus, PeelGroup, type PeelBusHost, type PeelSource } from '../game/p
 import { ChargeFrom, GameEvent } from '../effects';
 import type { AnyEvent } from '../effects/events';
 import { Rule } from '../effects/rule';
-import { hasRule, perkValue, ruleOf, tableRule } from '../game/perkRules';
+import { hasRule, ruleOf, tableRule } from '../game/perkRules';
 import type { HeroHost, HeroLooks } from '../core/heroKit';
 import { HeroTracker, bestGoal, type RunView } from '../game/heroGoals';
 import { maybeSignal, sightingChance, sightingDue } from '../game/sightings';
@@ -131,19 +128,7 @@ export interface GameStart {
   tips?: number;
 }
 
-/** A pizza at the shop counter (saved with the run). */
-type CounterOffer = CounterSnap & { kind: NonNullable<CounterSnap['kind']> };
-
 const FRESH_START = [10, 8, 6, 9, 7];
-/** A Pizza Slots pull paid in Golden Crusts. */
-const SLOTS_CRUSTS = 40;
-/** One machine's prizes (each shop rolls its own). */
-interface SlotsTable {
-  tips: number;
-  slices: 'full' | 'four';
-  crusts: number;
-  legendary: boolean;
-}
 
 /** Feet a boss or mini-boss brings on from outside the wave's pool: the ones its fight is known to call up (the
  * Phantom King's echoes, the Sole Proprietor's collection agents), its crew or escort (BOSS_CREW, MINI_ESCORT) and
@@ -185,8 +170,6 @@ export class GameScene extends Phaser.Scene implements Arena {
   private peelBusFor: Ability | null | undefined = undefined;
   /** Thrown props (peel abilities and topping procs). */
   private throws!: Projectiles;
-  /** A Pick or Peel Roulette window is open. */
-  private pickOpen = false;
   /** What the abilities and procs did, for their visuals to play (src/game/peelFxEvents.ts): a fresh one with each
    *  run's AbilityFx (the scene is reused, its old listeners must go with the old run). */
   private peelFx!: PeelFxBus;
@@ -235,18 +218,14 @@ export class GameScene extends Phaser.Scene implements Arena {
   private peelSlowT = 0;
   private lastSlam = -99;
   private displayCoins = 0;
-  /** The shop a Continue resumes into (cards, purchases, counter). */
-  private restoredShop: { counter: RunSnapshot['counter']; shop: RunSnapshot['shop'] } | null = null;
-  private healCost = 30;
-  /** Rebakes bought this run (the first is cheaper). */
-  private rebakes = 0;
   private nowT = 0;
   /** The frame's real time not yet stepped (under one fixed step). */
   private stepAcc = 0;
   /** Draw the feet between their last two steps (the sim turns it off: its pictures stay where the state is). */
   lerpFeet = true;
   private slamHinted = false;
-  private shop: { el: HTMLElement; state: ShopState; cards: Upgrade[]; sold: Set<string>; free: string | null; bossReward: boolean; counter: CounterOffer[]; goldenBought?: GoldenItem['id']; lastStand: boolean; boughtOut?: boolean; slots?: { used: boolean; result: SlotsResult | null; table?: SlotsTable }; reorderPaid?: boolean; reordering?: boolean } | null = null;
+  /** The shop's screen while it's up (its state is the core's: Shop.cur). */
+  private shopEl: HTMLElement | null = null;
   private keyHandler = (e: KeyboardEvent) => this.onKey(e);
   private visHandler = () => {
     if (document.hidden && this.core.waveActive && !this.core.paused && !this.core.over && !this.core.inUpgrade) this.togglePause(true);
@@ -389,6 +368,9 @@ export class GameScene extends Phaser.Scene implements Arena {
     }
     this.recompute();
   }
+  layoutPizzas(animate = true): void {
+    this.core.shop.layoutPizzas(animate);
+  }
   possessed(): Pizza | null {
     return this.core.possessedPizza;
   }
@@ -462,8 +444,6 @@ export class GameScene extends Phaser.Scene implements Arena {
       slowPeel: (sec) => this.slowPeel(sec),
       possess: (p) => this.possess(p),
       rollDrop: (ev, x, y) => this.rollDrop(ev, x, y),
-      freeConsumable: () => this.freeConsumable(),
-      placeNewPizza: (id, label) => void this.placeNewPizza(id, label),
       gameOver: () => this.gameOver(),
       logSmack: (x, y, blocked, result) => this.logSmack(x, y, blocked, result),
       peelAchievements: () => this.peelToasts(checkPeelAchievements()),
@@ -500,10 +480,38 @@ export class GameScene extends Phaser.Scene implements Arena {
       evictArt: (n) => this.evictArt(n),
       warmFeet: (n, plan) => this.warmFeet(n, plan),
       clearThrows: () => this.throws.clear(),
-      checkMilestones: () => this.checkMilestones(),
       victory: () => this.victory(),
       actComplete: (n) => this.actComplete(n),
-      openUpgrades: (boss) => this.openUpgrades(boss),
+      makePizza: (type, x, y, scale, slices) => new Pizza(this, this.pizzaLayer, type, x, y, scale, slices),
+      takeBuyout: () => {
+        const b = finaleState.buyout;
+        finaleState.buyout = false;
+        return b;
+      },
+      // (its one caller is Pizza Slots' reels stopping: the prize was paid as the pull was made)
+      realTimer: (ms, fn) => void window.setTimeout(/* visual-only: the slot reels' reveal on the shop's screen */ fn, ms),
+      stageReady: (bd, retry) => {
+        if (bd === this.core.backdrop || this.packGaveUp === bd || packedReady(this, bd)) return true;
+        if (this.packWait) return false;
+        const el = this.shopEl!;
+        const note = document.createElement('div');
+        note.className = 'pack-wait';
+        note.textContent = 'Loading the next stage…';
+        note.style.cssText = 'position:absolute;left:50%;bottom:14px;transform:translateX(-50%);padding:6px 14px;border-radius:10px;background:#1d1422e6;color:#ffe9c7;font:600 15px Fredoka,system-ui,sans-serif;z-index:5;pointer-events:none';
+        el.appendChild(note);
+        this.packWait = true;
+        void preparePacked(this, bd, 15000).then(() => {
+          this.packWait = false;
+          // (still not in after the wait: it's painted)
+          this.packGaveUp = bd;
+          note.remove();
+          if (this.shopEl === el) retry();
+        });
+        return false;
+      },
+      rouletteOptions: (n) => this.rouletteOptions(n),
+      swapPeel: (id) => this.swapPeel(id),
+      saveRun: () => this.saveRun(),
     };
   }
 
@@ -672,6 +680,73 @@ export class GameScene extends Phaser.Scene implements Arena {
       scorched: (p) => {
         for (let i = 0; i < 6; i++) this.fx.burn(p.x + (crand() - 0.5) * 140, p.surfaceY);
         this.fx.quip(p.x, p.surfaceY - 150, 'SCORCHED!', '#ff8a3d', 40);
+      },
+      pizzaArrives: (p) => {
+        p.root.setScale(0).setY(PIZZA_Y - 200);
+        this.tweens.add({ targets: p.root, scale: 1, y: PIZZA_Y, duration: 700, ease: 'Bounce.Out' });
+      },
+      layout: (p, animate) => p.v.layout(p.x, animate),
+      prepareStage: (bd) => this.time.delayedCall(500, () => this.core.inUpgrade && void preparePacked(this, bd).then(() => this.core.inUpgrade && prepareLive(this, bd))),
+      shopEntered: () => {
+        ui.setPlaying(false);
+        audio.duck(0.55);
+        this.displayCoins = this.core.run.coins;
+      },
+      shopOpened: (state) => {
+        const shop = this.core.shop;
+        // (each command looked up as it's sent: the balance sim's bot wraps them)
+        this.shopEl = ui.shop(state, {
+          buy: (id) => shop.buy(id),
+          reroll: () => shop.reroll(),
+          heal: () => shop.heal(),
+          slots: (pay) => shop.slots(pay),
+          slotsTake: (c) => shop.slotsTake(c),
+          rebake: (i) => shop.rebake(i),
+          reheat: (i) => shop.reheat(i),
+          healPizza: (i) => shop.healPizza(i),
+          movePizza: (from, to) => shop.movePizza(from, to),
+          reorder: (on) => shop.reorder(on),
+          toppings: () => this.shopToppings(),
+          buyPizza: (id) => shop.buyPizza(id),
+          golden: (id) => shop.golden(id),
+          next: () => shop.next(),
+          pause: () => this.togglePause(),
+        });
+      },
+      shopChanged: (state) => {
+        ui.updateShop(this.shopEl!, state);
+        ui.hud.setCoins(this.core.run.coins);
+        ui.hud.setOwned(this.core.run.owned);
+      },
+      shopClosed: () => {
+        ui.close(this.shopEl!);
+        this.shopEl = null;
+      },
+      shopLeft: () => {
+        ui.setPlaying(true);
+        audio.duck(1);
+      },
+      nudgeCounter: () => ui.nudgeCounter(this.shopEl!),
+      pickWindow: (o) => void pickWindow(o),
+      rouletteWindow: (o) => void rouletteWindow(o),
+      slotsPrizeWindow: (o) => void slotsPrizeWindow(o),
+      swapPicker: (o) => void ui.swapPicker(o),
+      enhancePicker: (o) => void ui.enhancePicker(o),
+      pizzaBought: (id, rarity) => ui.pizzaBought(id, rarity),
+      pizzaUnlocked: (id, name) => this.time.delayedCall(900, () => ui.hud.toast(pizzaPortraitURL(id), 'NEW PIZZA UNLOCKED', `${name} is on your menu for good`)),
+      enhanced: (p) => {
+        this.fx.healBurst(p.x, p.surfaceY - 20);
+        this.fx.ring(p.x, p.surfaceY - 30, 0xffc93a, 2.4, 0.5);
+        this.fx.quip(p.x, p.surfaceY - 160, 'ENHANCED!', '#ffd23f', 46);
+        this.tweens.add({ targets: p.root, scale: { from: 1.12, to: 1 }, duration: 520, ease: 'Back.Out' });
+        audio.sfx('sfx_levelup', { volume: 0.7 });
+      },
+      milestone: (name, pizza) => {
+        // a Legendary won: its full-screen reveal (between waves: the milestones are checked as a wave clears)
+        if (pizza?.rarity === Rarity.Legendary) legendReveal(pizza.id, `MILESTONE: ${name.toUpperCase()}`, 1600);
+        if (pizza) ui.hud.toast(pizzaPortraitURL(pizza.id), `MILESTONE: ${name.toUpperCase()}`, `${pizza.name} unlocked for free!`);
+        else ui.hud.toast(null, `MILESTONE: ${name.toUpperCase()}`, '+50 Golden Crusts');
+        audio.sfx('sfx_levelup', { volume: 0.7 });
       },
     };
   }
@@ -851,8 +926,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     else {
       const slices = BASE_SLICES + (save.meta.pies ?? 0);
       const ids = this.start.act2 || this.start.kit ? randomLineup(5) : this.start.lineup?.length ? this.start.lineup : randomLineup(save.meta.table ? 4 : 3);
-      ids.forEach((id, i) => this.addPizza(id, slices, false, FRESH_START[i % FRESH_START.length]));
-      this.layoutPizzas(false);
+      ids.forEach((id, i) => this.core.shop.addPizza(id, slices, false, FRESH_START[i % FRESH_START.length]));
+      this.core.shop.layoutPizzas(false);
     }
 
     // cursor peel
@@ -986,12 +1061,12 @@ export class GameScene extends Phaser.Scene implements Arena {
         // the victory screen was saved after the ending played: Continue goes straight back to it
         if (waveInJourney(snap.wave) === JOURNEY_WAVES) this.endingShown = true;
         this.core.clock.after(500, () => (waveInJourney(snap.wave) === JOURNEY_WAVES ? this.victory() : this.actComplete(snap.wave)));
-      } else this.core.clock.after(500, () => this.openUpgrades(rs?.bossReward ?? isBossWave(snap.wave), keep, 'WELCOME BACK!'));
+      } else this.core.clock.after(500, () => this.core.shop.open(rs?.bossReward ?? isBossWave(snap.wave), keep, 'WELCOME BACK!'));
     } else if ((this.start.act2 || this.start.kit) && !this.start.boss) {
       const kw = this.kitWave();
       this.core.run.wave = kw - 1;
       this.core.waves.showLocation(kw, true);
-      this.core.clock.after(600, () => this.openUpgrades(isBossWave(kw - 1), undefined, `${actName(actOf(kw)).toUpperCase()} · STOCK UP`));
+      this.core.clock.after(600, () => this.core.shop.open(isBossWave(kw - 1), undefined, `${actName(actOf(kw)).toUpperCase()} · STOCK UP`));
     } else if (this.start.boss) {
       const id = this.start.boss.id;
       const t = FOOT_BY_ID[id];
@@ -1016,22 +1091,18 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.cardOk = null;
     this.cardQueue = [];
     this.displayCoins = 0;
-    this.healCost = 30;
-    this.rebakes = 0;
     this.stepAcc = 0;
     this.slamHinted = false;
     this.peelStunT = 0;
     this.peelSlowT = 0;
-    this.shop = null;
+    this.shopEl = null;
     // a restart reuses the scene: the last run's victory clock stop and end-of-act screen go with it
     this.timerStopped = false;
     this.actEl = null;
-    this.pickOpen = false;
     this.tweens.timeScale = 1;
     // the rest of the per-run bookkeeping: the ending, the slam's stamp, and the shop a Continue
     // resumed into (the core's own: Game.reset)
     this.endingShown = false;
-    this.restoredShop = null;
     this.lastSlam = -99;
     this.procs = [];
   }
@@ -1070,9 +1141,9 @@ export class GameScene extends Phaser.Scene implements Arena {
       armed: [...r.armed],
       super: r.super,
       rerollCost: r.rerollCost,
-      healCost: this.healCost,
+      healCost: this.core.shop.healCost,
       reviveCost: 120,
-      rebakes: this.rebakes,
+      rebakes: this.core.shop.rebakes,
       reheatUses: r.reheatUses,
       bestCombo: r.bestCombo,
       feetSmacked: r.feetSmacked,
@@ -1098,7 +1169,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       endless: r.endless,
       endlessPlus: endlessPlus.on ? endlessPlus.seed : 0,
       actFrom: r.actFrom,
-      actPending: !!this.actEl && !this.shop,
+      actPending: !!this.actEl && !this.core.shop.cur,
       secondChances: r.secondChances,
       enhanceUses: r.enhanceUses,
       bought: [...r.bought],
@@ -1108,13 +1179,13 @@ export class GameScene extends Phaser.Scene implements Arena {
       goalStart: { ...r.goalStart },
       kit: JSON.parse(JSON.stringify(r.kit)),
       pizzas: this.core.pizzas.map((p) => ({ id: p.type.id, slices: p.slices, max: p.maxSlices, fresh: p.fresh, dead: p.dead, flags: { ...p.flags, possessed: false, eaten: false } })),
-      counter: this.shop?.counter ?? this.restoredShop?.counter ?? [],
+      counter: this.core.shop.cur?.counter ?? this.core.shop.restored?.counter ?? [],
       bossBonusGiven: this.core.bossBonusGiven,
       peel: this.core.peelId,
       ability: !!this.core.ability,
-      shop: this.shop
-        ? { cards: this.shop.cards.map((u) => u.id), sold: [...this.shop.sold], free: this.shop.free, bossReward: this.shop.bossReward, freeRerolls: this.core.freeRerollsLeft, goldenBought: this.shop.goldenBought, lastStand: this.shop.lastStand, boughtOut: this.shop.boughtOut, slotsUsed: !!this.shop.slots?.used, reorderPaid: !!this.shop.reorderPaid }
-        : this.restoredShop?.shop,
+      shop: this.core.shop.cur
+        ? { cards: this.core.shop.cur.cards.map((u) => u.id), sold: [...this.core.shop.cur.sold], free: this.core.shop.cur.free, bossReward: this.core.shop.cur.bossReward, freeRerolls: this.core.freeRerollsLeft, goldenBought: this.core.shop.cur.goldenBought, lastStand: this.core.shop.cur.lastStand, boughtOut: this.core.shop.cur.boughtOut, slotsUsed: !!this.core.shop.cur.slots?.used, reorderPaid: !!this.core.shop.cur.reorderPaid }
+        : this.core.shop.restored?.shop,
     };
   }
 
@@ -1130,9 +1201,9 @@ export class GameScene extends Phaser.Scene implements Arena {
     r.armed = [...s.armed];
     r.super = s.super;
     r.rerollCost = s.rerollCost;
-    this.healCost = s.healCost;
+    this.core.shop.healCost = s.healCost;
     // (saves from before per-pizza rebakes: the old climbing price shows whether one was bought)
-    this.rebakes = s.rebakes ?? (s.reviveCost > 120 ? 1 : 0);
+    this.core.shop.rebakes = s.rebakes ?? (s.reviveCost > 120 ? 1 : 0);
     r.reheatUses = s.reheatUses;
     r.bestCombo = s.bestCombo;
     r.feetSmacked = s.feetSmacked;
@@ -1161,51 +1232,21 @@ export class GameScene extends Phaser.Scene implements Arena {
     r.goalStart = { ...(s.goalStart ?? {}) };
     r.kit = loadKitState(s.kit);
     this.core.bossBonusGiven = s.bossBonusGiven;
-    this.restoredShop = { counter: s.counter, shop: s.shop };
+    this.core.shop.restored = { counter: s.counter, shop: s.shop };
     for (const ps of s.pizzas) {
       if (!PIZZA_BY_ID[ps.id]) continue;
-      const p = this.addPizza(ps.id, ps.max, false, ps.fresh, true);
+      const p = this.core.shop.addPizza(ps.id, ps.max, false, ps.fresh, true);
       p.alive = p.alive.map((_, i) => i < ps.slices);
       p.dead = ps.dead || ps.slices === 0;
       p.flags = { ...(ps.flags ?? {}) };
       p.redraw();
     }
-    this.layoutPizzas(false);
+    this.core.shop.layoutPizzas(false);
   }
 
   private saveRun(): void {
     save.run = this.snapshot();
     persist();
-  }
-
-  // ——— Pizzas ———
-  private addPizza(id: string, slices: number, animate: boolean, fresh?: number, exact = false): Pizza {
-    const type = PIZZA_BY_ID[id];
-    // Meat Feast's extra slices, Lahmacun's fewer (never below its floor)
-    const more = perkValue(type.perk, Rule.MoreSlices);
-    const fewer = perkValue(type.perk, Rule.FewerSlices);
-    let n = exact ? slices : more !== undefined ? slices + more : fewer !== undefined ? Math.max(perkValue(type.perk, Rule.FewerSlices, 'b') ?? 1, slices - fewer) : slices;
-    n = Math.max(1, n);
-    const p = new Pizza(this, this.pizzaLayer, type, W / 2, PIZZA_Y, 0.8, n);
-    p.freshOn = this.core.run.heatDef.freshness > 0 && !hasRule(p, Rule.NeverStale);
-    p.maxFresh = 10 + (this.core.run.stats?.freshBonus ?? 0);
-    p.setFresh(fresh ?? p.maxFresh);
-    if (hasRule(p, Rule.Seasons) && p.flags.season === undefined) p.flags.season = 0;
-    this.core.perkKit.placed(p, !exact);
-    this.core.pizzas.push(p);
-    if (animate) {
-      p.root.setScale(0).setY(PIZZA_Y - 200);
-      this.tweens.add({ targets: p.root, scale: 1, y: PIZZA_Y, duration: 700, ease: 'Bounce.Out' });
-    }
-    return p;
-  }
-
-  layoutPizzas(animate = true): void {
-    const n = this.core.pizzas.length;
-    // a full table pulls in a little so the end pizzas' captions clear the corner buttons
-    const spacing = Math.min(520, (n >= 5 ? 1560 : 1700) / n);
-    const s = Math.min(0.82, (spacing / 496) * 0.92);
-    this.core.pizzas.forEach((p, i) => p.layout(W / 2 + (i - (n - 1) / 2) * spacing, s, animate));
   }
 
   /** Toppings owned that add chain lightning (counted in recompute, read by every goal event). */
@@ -1562,7 +1603,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         if (got) this.fx.coinFlight(x, y, got * 3, ui.hud.coinTarget(), () => audio.sfx('sfx_coin', { throttle: 30 }));
         return got;
       },
-      consumable: () => this.freeConsumable(),
+      consumable: () => this.core.shop.freeConsumable(),
       spawnMimic: (x) => {
         const t = this.core.lanes.pickTarget(null);
         if (FOOT_BY_ID.mimic) {
@@ -1605,111 +1646,6 @@ export class GameScene extends Phaser.Scene implements Arena {
     }
     this.peelToasts([...(drop ? [drop] : []), ...checkPeelAchievements()]);
     persist();
-  }
-
-  /** A free consumable: applied now if it's an instant one, otherwise armed. */
-  private freeConsumable(): void {
-    // Picks open a window: they're shop-only
-    const cons = UPGRADES.filter((u) => kindOf(u) === UpgradeKind.Consumable && !u.pick && this.core.run.offerable(u, this.core.run.wave));
-    const u = cons.length ? Phaser.Utils.Array.GetRandom(cons) : null;
-    if (!u) {
-      this.core.giveTips(30, W / 2, 400);
-      return;
-    }
-    this.applyUpgrade(u);
-    ui.hud.toast(null, 'FREE CONSUMABLE', `${u.name}: ${cardText(u, 1).up}`);
-  }
-
-  // ——— Shop ———
-  /** A pizza at the counter: the counter's base (COUNTER_PRICE in src/data/prices.ts: a base, so much a pizza bought
-   *  and so much a wave) times its tier's (Common the cheapest, Legendary the dearest); with no pizza, the base itself
-   *  (Pizza Slots' pull). */
-  private pizzaPrice(p?: PizzaType): number {
-    const c = COUNTER_PRICE;
-    const base = (c.base + c.perPizza * this.core.run.pizzasBought + waveGrowth(this.core.run.wave, c.perWave, c.latePerWave)) * (p ? RARITY_DEFS[p.rarity].pizza.counter : 1);
-    return Math.round((base * (1 - this.core.run.stats.counterDiscount)) / 5) * 5;
-  }
-
-  /** Reheating one pizza: by the freshness it's missing and the wave (REHEAT_PRICE), so a top-up is cheap and a rescue
-   *  isn't. */
-  private reheatCost(p: Pizza): number {
-    const missing = Math.max(0, p.maxFresh - p.fresh);
-    const each = REHEAT_PRICE.base + waveGrowth(this.core.run.wave, REHEAT_PRICE.perWave, REHEAT_PRICE.latePerWave);
-    return this.boughtOut(Math.max(5, Math.round((each * missing) / 5) * 5));
-  }
-
-  /**
-   * Two pizzas from your unlocked pool, plus sometimes a Chef's Special: a locked pizza that's unlocked for good when
-   * bought. Everything is dealt by rarity (src/data/pizzaRarity.ts): the tier is rolled first (Common 60, Rare 28,
-   * Epic 10, Legendary 2, among the tiers there are to deal), then a pizza of it. The special's slot now and then deals
-   * a locked Common or Rare Pizzeria pizza instead, at a high tip price. Once every special is unlocked, that slot
-   * offers a pizza you own with its perk enhanced instead.
-   */
-  private rollCounterOffers(): CounterOffer[] {
-    const alive = new Set(this.alivePizzas().map((p) => p.type.id));
-    const onTable = new Set(this.core.pizzas.map((p) => p.type.id));
-    const wave = this.core.run.wave;
-    const rarity = (id: string) => PIZZA_BY_ID[id].rarity;
-    // toast pizzas can come back; ones not on the table at all come first
-    const owned = save.unlockedPizzas.filter((id) => !alive.has(id) && PIZZA_BY_ID[id]);
-    const offers: CounterOffer[] = [];
-    for (let i = 0; i < 2; i++) {
-      const left = owned.filter((id) => !offers.some((o) => o.id === id));
-      const away = left.filter((id) => !onTable.has(id));
-      const id = pickByTier(away.length ? away : left, rarity);
-      if (!id) break;
-      const p = PIZZA_BY_ID[id];
-      offers.push({ id, name: p.name, perk: p.perkText, cost: this.pizzaPrice(p), kind: 'pizza' });
-    }
-    // Chef's Favourite: a Chef's Special is always on the counter
-    if (offers.length < 2 || Math.random() < 0.5 || this.core.run.deal(DealRule.ChefsSpecial)) {
-      const p = this.rollSpecial([]);
-      if (p) {
-        offers.push({ id: p.id, name: p.name, perk: p.perkText, cost: specialPrice(this.pizzaPrice(p), p, wave), kind: 'special' });
-        save.specialSeen[p.id] = (save.specialSeen[p.id] ?? 0) + 1;
-        persist();
-      } else {
-        const pool = save.unlockedPizzas.filter((id) => !alive.has(id) && PIZZA_BY_ID[id] && !offers.some((o) => o.id === id));
-        const e = pickByTier(pool, rarity);
-        if (e) {
-          const q = PIZZA_BY_ID[e];
-          offers.push({ id: q.id, name: q.name, perk: enhancedText(q.perk), cost: specialPrice(this.pizzaPrice(q), q, wave), kind: 'enhanced' });
-        }
-      }
-    }
-    return offers;
-  }
-
-  /**
-   * A Chef's Special for the counter (null when there's none left to deal): a locked special, by rarity. Epics turn up
-   * from the wave 5 boss shop, as epic toppings do; a legendary special only in its own act's stages, from the act's
-   * second stage on (src/game/legendary.ts).
-   * When the roll lands on Common or Rare, now and then a locked Pizzeria pizza of that tier comes instead.
-   */
-  private rollSpecial(skip: string[]): PizzaType | null {
-    const wave = this.core.run.wave;
-    const locked = (route: PizzaType['route']) => PIZZAS.filter((p) => p.route === route && !save.unlockedPizzas.includes(p.id) && !skip.includes(p.id));
-    // (a Legendary only in its own act's stages, from the act's second stage on: src/game/legendary.ts)
-    const specials = locked('special').filter((p) => (p.rarity === Rarity.Legendary ? legendSpecialOpen(p, wave) : rarityOpen(p.rarity, wave)));
-    const pizzeria = locked('pizzeria').filter((p) => Rarity.atMost(p.rarity, Rarity.Rare));
-    const tier = rollTier([...specials, ...pizzeria].map((p) => p.rarity));
-    const fromPizzeria = pizzeria.filter((p) => p.rarity === tier);
-    if (fromPizzeria.length && Math.random() < PIZZERIA_SPECIAL_CHANCE) return Phaser.Utils.Array.GetRandom(fromPizzeria);
-    // otherwise a real special: of the tier rolled, or (none of it left) the tier rolled again among the specials
-    return pickByTier(specials.filter((p) => p.rarity === tier).length ? specials.filter((p) => p.rarity === tier) : specials, (p) => p.rarity);
-  }
-
-  /** Last pizza standing: the shop opened with one pizza left and none has been added yet. */
-  private lastStandOpen(): boolean {
-    return !!this.shop?.lastStand && this.alivePizzas().length < 2;
-  }
-
-  /** What a counter offer costs right now: at last pizza standing the regular pizzas are free and the special half price. */
-  private offerPrice(o: CounterOffer): number {
-    // shop toppings: Premium Menu, Owner's Discount, Chef's Favourite, and the free pizzas
-    const cost = counterPrice(this.core.run, o.cost, o.kind);
-    if (!this.lastStandOpen()) return this.boughtOut(cost);
-    return o.kind === 'pizza' ? 0 : Math.round(cost / 2 / 5) * 5;
   }
 
   /** The pre-built art packs (src/game/packs.ts): this act's now, the next act's quietly a few waves into this one
@@ -1804,242 +1740,6 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (import.meta.env.DEV) ((window as unknown as { __evictions?: unknown[] }).__evictions ??= []).push({ wave: n, still, live, ms: Math.round(performance.now() - t0) }); // real-time: how long the eviction took (dev)
   }
 
-  private openUpgrades(bossReward: boolean, keepCards?: { cards: Upgrade[]; sold: Set<string>; free: string | null; goldenBought?: GoldenItem['id']; lastStand?: boolean }, title?: string): void {
-    if (this.core.over) return;
-    // a new stage next: first let go of the art it won't need
-    if ((this.core.run.wave + 1 - 1) % WAVES_PER_STAGE === 0) this.evictArt(this.core.run.wave + 1);
-    this.warmFeet(this.core.run.wave + 1);
-    // the next stage's backdrop: build its live textures while the shop is up, not as its first wave starts
-    const nextBd = backdropFor(this.core.run.wave + 1);
-    // (decoded from its pre-built pack first when it has one: then nothing is painted)
-    if (nextBd !== this.core.backdrop) this.time.delayedCall(500, () => this.core.inUpgrade && void preparePacked(this, nextBd).then(() => this.core.inUpgrade && prepareLive(this, nextBd)));
-    this.core.inUpgrade = true;
-    // the shop's perk texts count with the wave coming up (Tuna & Sweetcorn)
-    this.core.syncPerkWave(this.core.run.wave + 1);
-    ui.setPlaying(false);
-    audio.duck(0.55);
-    this.displayCoins = this.core.run.coins;
-    const tableFull = this.core.pizzas.length >= MAX_PIZZAS && !this.core.pizzas.some((p) => p.dead);
-    const exclude = tableFull ? [...ADDS_PIZZA] : [];
-    let cards = keepCards?.cards;
-    let free = keepCards?.free ?? null;
-    // From the Future (Booster Gouda) showed these as the wave began
-    const future = !bossReward ? this.core.heroT.shop : null;
-    this.core.heroT.shop = null;
-    // a new shop: its deals start over (a resumed shop keeps them, even one saved with no cards left)
-    if (!keepCards && !this.restoredShop?.shop) this.core.run.kit.shop = freshKitShop();
-    if (!cards) {
-      // (a shop's first deal: Exclusive Menu's guaranteed card is in it, and kept with the shop's deals)
-      const deal = future ?? dealCards(this.core.run, { boss: bossReward, exclude });
-      cards = deal.cards;
-      this.core.run.kit.shop.exclusive = deal.exclusive;
-      // boss loot: the lowest-rarity pick dealt is free (a random one of them when several share it) ·
-      // Birthday Cake: every 5th wave a random card is free (enhanced: every 3rd)
-      const every = tableRule(this.core.run.enhancedPerks, Rule.FreeEvery);
-      if (bossReward && cards.length) {
-        const rank: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
-        const low = Math.min(...cards.map((u) => rank[u.rarity]));
-        free = Phaser.Utils.Array.GetRandom(cards.filter((u) => rank[u.rarity] === low)).id;
-      }
-      else if (this.core.run.stats.freeTopping && this.core.run.wave % every === every - 1 && cards.length) free = Phaser.Utils.Array.GetRandom(cards).id;
-    }
-    if (!keepCards) this.pickDeed(cards, free, new Set());
-    if (!keepCards) this.pickClearance(cards, free, new Set());
-    const restored = this.restoredShop?.counter.length ? this.restoredShop.counter.map((o) => ({ ...o, kind: o.kind ?? (o.trial ? 'special' : 'pizza') }) as CounterOffer) : null;
-    const counter = this.shop?.counter && this.shop.state.wave === this.core.run.wave ? this.shop.counter : restored ?? this.rollCounterOffers();
-    // a bought-out shop stays bought out through Save & Menu
-    const restoredBuyout = !!this.restoredShop?.shop?.boughtOut;
-    const restoredSlots = !!this.restoredShop?.shop?.slotsUsed;
-    // Your Table's reorder, paid for once a shop: kept through Save & Menu (and when the shop comes back after a pick)
-    const reorderPaid = (!!this.shop?.reorderPaid && this.shop.state?.wave === this.core.run.wave) || !!this.restoredShop?.shop?.reorderPaid;
-    this.restoredShop = null;
-    // one pizza left: a free one from the counter, and Next Wave waits for it
-    const lastStand = keepCards?.lastStand ?? (this.alivePizzas().length === 1 && counter.some((o) => o.kind === 'pizza'));
-    // the Sole Proprietor bought this shop out (wave 95): every price is doubled
-    const boughtOut = !!this.shop?.boughtOut || finaleState.buyout || restoredBuyout;
-    finaleState.buyout = false;
-    // Pizza Slots: one pull a shop, kept through Save & Menu (a resumed shop shows the machine as pulled)
-    const slotsUsed = !!this.shop?.slots?.used && this.shop.state?.wave === this.core.run.wave ? true : restoredSlots;
-    this.shop = { el: null as unknown as HTMLElement, state: null as unknown as ShopState, cards, sold: keepCards?.sold ?? new Set(), free, bossReward, counter, goldenBought: keepCards?.goldenBought, lastStand, boughtOut, slots: slotsUsed ? { used: true, result: this.shop?.slots?.result ?? null } : undefined, reorderPaid };
-    if (boughtOut) title = title ?? 'BOUGHT OUT! EVERY PRICE ×2';
-    this.saveRun();
-    const state = this.shopState(title);
-    this.shop.state = state;
-    this.shop.el = ui.shop(state, {
-      buy: (id) => this.shopBuy(id),
-      reroll: () => this.shopReroll(),
-      heal: () => this.shopHeal(),
-      slots: (pay) => this.shopSlots(pay),
-      slotsTake: (c) => this.slotsTake(c),
-      rebake: (i) => this.shopRebake(i),
-      reheat: (i) => this.shopReheat(i),
-      healPizza: (i) => this.shopHealPizza(i),
-      movePizza: (from, to) => this.shopMovePizza(from, to),
-      reorder: (on) => this.shopReorder(on),
-      toppings: () => this.shopToppings(),
-      buyPizza: (id) => this.shopBuyPizza(id),
-      golden: (id) => this.shopGolden(id),
-      next: () => this.shopNext(),
-      pause: () => this.togglePause(),
-    });
-    // a Pick or Peel Roulette bought before a reload is still waiting
-    if (this.core.run.kit.pendingPick) this.core.clock.after(300, () => this.openPending());
-    if (cards.some((u) => kindOf(u) !== UpgradeKind.Permanent)) this.introCard('kinds');
-    if (save.crusts >= 25 && this.shop.state.golden.some((g) => g.available)) this.introCard('golden');
-    if (counter.some((o) => PIZZA_BY_ID[o.id] && PIZZA_BY_ID[o.id].rarity !== Rarity.Common)) this.introCard('tiers');
-    if (this.core.run.heatDef.rebake && this.core.pizzas.some((p) => p.dead)) this.introCard('rebake');
-  }
-
-  /** Clearance Rack: one card that isn't free is half price. */
-  private pickClearance(cards: Upgrade[], free: string | null, sold: Set<string>): void {
-    const k = this.core.run.kit.shop;
-    if (!this.core.run.deal(DealRule.Clearance) || (k.clearance && k.clearance !== free && cards.some((u) => u.id === k.clearance))) return;
-    const pool = cards.filter((u) => u.id !== free && u.id !== k.deed && !sold.has(u.id));
-    k.clearance = pool.length ? Phaser.Utils.Array.GetRandom(pool).id : null;
-  }
-
-  /** The Proprietor's Deed (Stat.FreeItem): one card free in every shop, until it's taken (src/core/legends10.ts). */
-  private pickDeed(cards: Upgrade[], free: string | null, sold: Set<string>): void {
-    const k = this.core.run.kit.shop;
-    if (!this.core.run.stats.freeItem || k.deedTaken) {
-      if (!k.deedTaken) k.deed = null;
-      return;
-    }
-    if (k.deed && cards.some((u) => u.id === k.deed) && !sold.has(k.deed)) return;
-    k.deed = this.core.perkKit.legends.act10.deedPick(cards, { free, exclusive: k.exclusive, sold, clearance: k.clearance });
-  }
-
-  /** A card's price now, with the shop toppings (and free if it's on the house). */
-  private cardPrice(u: Upgrade): { price: number; full: number; free: boolean } {
-    const sh = this.shop;
-    const deed = this.core.run.kit.shop;
-    const free = !!sh && (sh.free === u.id || (deed.deed === u.id && !deed.deedTaken && this.core.run.stats.freeItem) || freeLunchReady(this.core.run));
-    const p = toppingPrice(this.core.run, u);
-    // Act 10: the Sole Proprietor bought this shop out
-    return { ...p, price: free ? 0 : this.boughtOut(p.price), free };
-  }
-
-  /** The table as the shop draws it (and the enhance picker). */
-  private shopPizzas(): ShopPizza[] {
-    const reheatOn = this.core.run.heatDef.freshness > 0;
-    const healOne = this.boughtOut(this.healOnePrice());
-    return this.core.pizzas.map((p) => {
-      const cost = this.reheatCost(p);
-      const needs = reheatOn && p.freshOn && !p.dead && p.fresh < p.maxFresh;
-      return {
-        id: p.type.id,
-        name: p.type.name,
-        perk: p.perkText,
-        now: p.dead || p.stale ? null : this.core.perkKit.perkNow(p),
-        basePerk: p.basePerkLine,
-        enhancedPerk: p.enhancedLine,
-        enhanced: p.enhanced && !p.dead,
-        slices: p.slices,
-        max: p.maxSlices - p.overSlices,
-        fresh: p.fresh,
-        maxFresh: p.maxFresh,
-        freshOn: p.freshOn,
-        stale: p.stale,
-        dead: p.dead,
-        reheat: reheatOn ? { cost, can: needs && this.core.run.coins >= cost, need: needs } : null,
-        rebake: p.dead && this.core.run.heatDef.rebake ? { cost: this.boughtOut(this.rebakePrice(p)), can: this.core.run.coins >= this.boughtOut(this.rebakePrice(p)) } : null,
-        rarity: p.type.rarity,
-        heal: { cost: healOne, can: !p.dead && p.slices < p.maxSlices && this.core.run.coins >= healOne, need: !p.dead && p.slices < p.maxSlices },
-        neverStale: hasRule(p, Rule.NeverStale),
-        freshness: reheatOn,
-      };
-    });
-  }
-
-  private shopState(title?: string): ShopState {
-    const r = this.core.run;
-    const sh = this.shop!;
-    // every topping dealt counts as seen (the Pizzeria's Toppings tab)
-    markToppingsSeen(sh.cards.map((u) => u.id));
-    const happy = happyHour(r);
-    const cards: ShopCard[] = sh.cards.map((u) => {
-      const lvl = r.level(u.id);
-      const k = kindOf(u);
-      const cp = this.cardPrice(u);
-      const text = cardText(u, lvl + 1);
-      const tag = r.kit.shop.clearance === u.id ? 'HALF PRICE' : happy ? 'HAPPY HOUR' : cp.price < cp.full ? 'SALE' : null;
-      return {
-        id: u.id,
-        name: u.name,
-        icon: u.icon,
-        rarity: u.rarity,
-        kind: k,
-        desc: text.up,
-        downside: text.down,
-        lvl: levelLine(u, lvl),
-        price: cp.price,
-        was: cp.full,
-        free: cp.free,
-        tag: tag && !cp.free && cp.price < cp.full ? { text: tag, kind: 'sale' } : undefined,
-        exclusive: r.kit.shop.exclusive.includes(u.id),
-        sold: sh.sold.has(u.id),
-      };
-    });
-    const dead = this.core.pizzas.filter((p) => p.dead);
-    const next = nextLockedPizza(PIZZAS);
-    const used = (id: string) => r.goldenUsed[id] ?? 0;
-    // when it was bought (saves from before this have no wave)
-    const usedNote = (id: string) => (r.goldenAt[id] ? `Used at wave ${r.goldenAt[id]}` : 'Used this run');
-    const canEnhance = this.alivePizzas().some((p) => !p.enhanced);
-    const best = bestRarity(r.wave);
-    const legOpen = rarityOpen(Rarity.Legendary, r.wave);
-    const golden: GoldenItem[] = [
-      { id: 'rebake', name: 'Golden Rebake', desc: 'A destroyed pizza back with full slices', cost: 40, available: dead.length > 0 && used('rebake') < 1 && this.core.run.heat !== 'inferno', note: this.core.run.heat === 'inferno' ? 'Off on Inferno' : used('rebake') ? usedNote('rebake') : dead.length ? '' : 'No pizza lost' },
-      { id: 'enhance', name: 'Enhance a Pizza', desc: 'Pick a pizza: its perk gets about 50% stronger for the rest of the run. The price doubles each time.', cost: r.enhanceCost(), available: canEnhance, note: canEnhance ? '' : 'All enhanced' },
-      { id: 'reroll', name: 'Golden Reroll', desc: `Reroll with ${best === Rarity.Epic ? 'an' : 'a'} ${best} · ${2 - used('reroll')} left`, cost: 25, available: used('reroll') < 2, note: used('reroll') >= 2 ? 'Used twice' : '' },
-      { id: 'topping', name: 'Golden Topping', desc: 'A guaranteed legendary card', cost: 60, available: legOpen && used('topping') < 1, note: !legOpen ? `From wave ${RARITY_DEFS.legendary.from}` : used('topping') ? usedNote('topping') : '' },
-      { id: 'fresh', name: 'Fresh Batch', desc: 'Every pizza back to full freshness', cost: 30, available: used('fresh') < 1 && this.core.run.heatDef.freshness > 0, note: this.core.run.heatDef.freshness > 0 ? (used('fresh') ? usedNote('fresh') : '') : 'Freshness is off' },
-    ];
-    // Golden Ticket, Owner's Discount; Royal Wedding
-    for (const g of golden) g.cost = Math.max(1, Math.round(goldenPrice(r, g.cost) * this.core.perkKit.goldenMult()));
-    for (const g of golden) g.available = g.available && save.crusts >= g.cost;
-    // one Golden Menu pick per shop: once something is bought, the rest wait for the next shop
-    const picked = this.shop?.goldenBought;
-    if (picked) for (const g of golden) {
-      g.available = false;
-      g.note = g.id === picked ? 'Bought this shop' : 'One per shop';
-    }
-    const lastStand = this.lastStandOpen();
-    const offers: ShopOffer[] = sh.counter.map((o) => ({
-      id: o.id,
-      name: o.name,
-      perk: o.perk,
-      cost: this.offerPrice(o),
-      fullCost: o.cost,
-      kind: o.kind,
-      rarity: PIZZA_BY_ID[o.id]?.rarity ?? Rarity.Common,
-      fromPizzeria: o.kind === 'special' && PIZZA_BY_ID[o.id]?.route === Route.Pizzeria,
-      basePerk: o.kind === 'enhanced' ? PIZZA_BY_ID[o.id]?.perkText : undefined,
-    }));
-    return {
-      title: title ?? (lastStand ? 'ONE PIZZA LEFT' : this.shop?.bossReward ? 'BOSS LOOT!' : `WAVE ${r.wave} CLEARED!`),
-      sub: lastStand ? 'Add another pizza before the next wave: one is on the house' : sh.boughtOut ? 'The Sole Proprietor owns this shop now: everything costs double' : this.shop?.bossReward ? 'One pick is on the house' : 'Spend your tips on toppings and pizzas, or bank them',
-      wave: r.wave,
-      coins: r.coins,
-      crusts: save.crusts,
-      cards,
-      rerollLabel: this.core.freeRerollsLeft > 0 ? `REROLL · ${this.core.freeRerollsLeft} free` : `REROLL · ${this.rerollCost()}`,
-      // (nothing left to reroll once every card on the counter has been bought)
-      canReroll: sh.cards.some((u) => !sh.sold.has(u.id)) && (this.core.freeRerollsLeft > 0 || r.coins >= this.rerollCost()),
-      reorder: { cost: this.boughtOut(movePrice(r)), paid: !!sh.reorderPaid, on: !!sh.reordering, can: !!sh.reorderPaid || r.coins >= this.boughtOut(movePrice(r)) },
-      table: this.shopPizzas(),
-      tableFull: this.core.pizzas.length >= MAX_PIZZAS,
-      offers,
-      heal: { cost: this.boughtOut(this.healPrice()), can: this.alivePizzas().some((p) => p.slices < p.maxSlices) && r.coins >= this.boughtOut(this.healPrice()) },
-      slots: this.slotsShown() ? { cost: this.slotsCost(), can: !sh.slots?.used && r.coins >= this.slotsCost(), crustCost: SLOTS_CRUSTS, canCrusts: !sh.slots?.used && save.crusts >= SLOTS_CRUSTS, used: !!sh.slots?.used, result: sh.slots?.result ?? null, pays: this.slotsPays() } : null,
-      lastStand,
-      yours: this.yourToppings(),
-      golden,
-      // bank already holds this run's boss and event crusts; only the end-of-run part is still to come
-      progress: { runCrusts: r.crustsEarned(this.core.figOnTable()), bank: save.crusts - r.bankedCrusts, next: next ? { name: next.name, cost: next.cost } : null },
-    };
-  }
-
   /** The STATS tab: the build worked out into numbers (src/game/buildStats.ts). */
   private statsView(): BuildView {
     const r = this.core.run;
@@ -2107,7 +1807,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       shopCards: (() => {
         // (the total the deal reads: src/game/shopDeals.ts dealCards. What this shop dealt: cards are dealt as the
         // shop opens, so a change bought here counts from the next one)
-        const sh = this.shop;
+        const sh = this.core.shop.cur;
         return { now: shopCardTotal(r), base: usualCards(), dealt: sh ? sh.cards.length : null };
       })(),
       extraDouble: this.core.perkKit.extraDouble(),
@@ -2130,777 +1830,17 @@ export class GameScene extends Phaser.Scene implements Arena {
     });
   }
 
-  /** Every topping you own, armed consumables, and used ones waiting to come back. */
-  private yourToppings(): YourTopping[] {
-    const r = this.core.run;
-    const out: YourTopping[] = Object.entries(r.owned)
-      .filter(([id, lvl]) => UPGRADE_BY_ID[id] && lvl > 0)
-      .map(([id, lvl]) => ({ id, lvl, armed: false, back: null, max: r.maxLevel(UPGRADE_BY_ID[id]) }));
-    for (const id of r.armed) if (UPGRADE_BY_ID[id]) out.push({ id, lvl: 1, armed: true, back: null });
-    for (const [id, w] of Object.entries(r.cooldowns)) if (UPGRADE_BY_ID[id] && w > r.wave && !r.armed.includes(id)) out.push({ id, lvl: 0, armed: false, back: w });
-    return out;
-  }
-
   private shopToppings(): void {
-    if (!this.shop) return;
-    ui.yourToppings(this.yourToppings(), this.core.run.wave, () => this.statsView());
-  }
-
-  private refreshShop(): void {
-    if (!this.shop) return;
-    this.shop.state = this.shopState(this.shop.state.title === 'WELCOME BACK!' || this.shop.state.title.endsWith('STOCK UP') ? this.shop.state.title : undefined);
-    ui.updateShop(this.shop.el, this.shop.state);
-    ui.hud.setCoins(this.core.run.coins);
-    ui.hud.setOwned(this.core.run.owned);
-    this.saveRun();
-  }
-
-  private shopBuy(id: string): void {
-    const sh = this.shop;
-    const u = UPGRADE_BY_ID[id];
-    if (!sh || !u || sh.sold.has(id)) return;
-    const cp = this.cardPrice(u);
-    const price = cp.price;
-    if (this.core.run.coins < price) return;
-    this.core.run.coins -= price;
-    const k = this.core.run.kit;
-    if (sh.free === id) sh.free = null;
-    // The Proprietor's Deed: its card this shop is taken
-    else if (k.shop.deed === id && !k.shop.deedTaken && this.core.run.stats.freeItem) k.shop.deedTaken = true;
-    // Free Lunch: this one's on the house (until the next ten waves)
-    else if (cp.free && freeLunchReady(this.core.run)) k.freeLunchAt = dealBlock(this.core.run.wave);
-    sh.sold.add(id);
-    k.shop.bought++;
-    // the Toppings tab counts the runs each topping was bought in
-    if (!this.core.run.bought.includes(id)) {
-      this.core.run.bought.push(id);
-      save.toppingRuns[id] = (save.toppingRuns[id] ?? 0) + 1;
-      persist();
-    }
-    this.applyUpgrade(u, { paid: price });
-    // Stockroom Key: the first card bought in each shop is back on the shelf (or a fresh one in its place)
-    if (this.core.run.deal(DealRule.Restock) && !k.shop.restocked && !hasDeal(u, DealRule.Restock)) {
-      k.shop.restocked = true;
-      if (this.core.run.offerable(u, this.core.run.wave)) sh.sold.delete(id);
-      else {
-        // (a restock isn't a reroll: restocking Exclusive Menu's card deals another guaranteed one in its place)
-        const was = k.shop.exclusive.includes(id);
-        const fresh = dealCards(this.core.run, { n: 1, exclude: sh.cards.map((c) => c.id), guarantee: was }).cards[0];
-        if (fresh) {
-          sh.cards = sh.cards.map((c) => (c.id === id ? fresh : c));
-          if (was) k.shop.exclusive = k.shop.exclusive.map((x) => (x === id ? fresh.id : x));
-        }
-      }
-      ui.hud.toast(null, 'RESTOCKED', 'The Stockroom Key put a card back on the shelf');
-    }
-    this.refreshShop();
-  }
-
-  /** paid: what it cost (a Pick refunds it if there's nothing to pick) · bonus: Buy One Get One's free level (no one-time costs). */
-  private applyUpgrade(u: Upgrade, o: { paid?: number; bonus?: boolean } = {}): void {
-    const k = kindOf(u);
-    if (!o.bonus) audio.sfx('sfx_upgrade');
-    if (k !== UpgradeKind.Consumable) this.core.run.owned[u.id] = (this.core.run.owned[u.id] ?? 0) + 1;
-    const pick = onPickOf(u);
-    if (pick === OnPick.HealAll2) {
-      for (const p of this.alivePizzas()) this.core.healPizza(p, 2);
-      if (k === UpgradeKind.Consumable) this.core.run.consume(u.id);
-    }
-    if (pick === OnPick.Arm) this.core.run.armed.push(u.id);
-    // a Pick or Peel Roulette waits (saved with the run) until its choice is made
-    if (pick === OnPick.Pick) {
-      this.core.run.consume(u.id);
-      this.core.run.kit.pendingPick = { id: u.id, paid: o.paid ?? 0 };
-      this.openPending();
-    }
-    if (pick === OnPick.Roulette) {
-      this.core.run.kit.pendingPick = { id: u.id, paid: o.paid ?? 0 };
-      this.openPending();
-    }
-    if (pick === OnPick.Bogo) this.core.run.kit.bogo = 'ready';
-    if (pick === OnPick.Crispy) {
-      // Extra Crispy: the pizza with the fewest slices to its name gets one more
-      const p = [...this.alivePizzas()].sort((a, b) => a.maxSlices - b.maxSlices)[0];
-      if (p) {
-        p.addSlices(1);
-        this.fx.healBurst(p.x, p.surfaceY - 20);
-        this.fx.quip(p.x, p.surfaceY - 160, 'EXTRA CRISPY! +1 SLICE', '#ffb070', 38);
-      }
-    }
-    if (pick === OnPick.Fridge) for (const p of this.alivePizzas()) if (p.freshOn) p.setFresh(p.fresh + 4);
-    // trade-offs paid in freshness: a one-time hit to the pizzas on the table, never enough to make one stale
-    if (u.freshNow && !o.bonus) for (const p of this.alivePizzas()) if (p.freshOn && p.fresh > 1) p.setFresh(Math.max(1, p.fresh - u.freshNow));
-    // on Mild (no freshness) those trade-offs cost slices instead, never the last one
-    if (u.slicesNow && !o.bonus) for (const p of this.alivePizzas()) if (p.slices > 1) p.takeSlices(Math.min(u.slicesNow, p.slices - 1), p.x);
-    if (pick === OnPick.ExtraPizza) {
-      if (this.core.pizzas.length >= MAX_PIZZAS) {
-        const dead = this.core.pizzas.find((p) => p.dead);
-        if (dead) {
-          this.core.pizzas.splice(this.core.pizzas.indexOf(dead), 1);
-          dead.destroy();
-        }
-      }
-      if (this.core.pizzas.length < MAX_PIZZAS) {
-        const have = new Set(this.core.pizzas.map((p) => p.type.id));
-        const pool = save.unlockedPizzas.filter((x) => !have.has(x) && PIZZA_BY_ID[x]);
-        const pick = Phaser.Utils.Array.GetRandom(pool.length ? pool : PIZZAS.map((p) => p.id));
-        this.placeNewPizza(pick, PIZZA_BY_ID[pick].name);
-      }
-    }
-    this.recompute();
-    // Buy One Get One: the next topping that levels up gets a second level, free
-    const kit = this.core.run.kit;
-    if (!o.bonus && kit.bogo === 'ready' && pick !== OnPick.Bogo && k === UpgradeKind.Permanent && this.core.run.level(u.id) < this.core.run.maxLevel(u)) {
-      kit.bogo = 'used';
-      this.applyUpgrade(u, { bonus: true });
-      ui.hud.toast(null, 'BUY ONE GET ONE', `${u.name}: a free extra level (now LV ${this.core.run.level(u.id)})`);
-    }
-  }
-
-  /** Open the window a bought Pick or Peel Roulette is waiting on (again, after a reload). */
-  private openPending(): void {
-    const pend = this.core.run.kit.pendingPick;
-    if (!pend || !this.shop || this.core.over || this.pickOpen) return;
-    const u = UPGRADE_BY_ID[pend.id];
-    if (!u) {
-      this.core.run.kit.pendingPick = null;
-      return;
-    }
-    if (onPickOf(u) === OnPick.Roulette) this.openRoulette(pend.paid);
-    else this.openPick(u, pend.paid);
-  }
-
-  /** A Pick topping: choose 1 of 3 random toppings of its rarity, free (never another Pick or Peel Roulette). */
-  private openPick(u: Upgrade, paid: number): void {
-    if (!this.shop || this.core.over) return;
-    const tableFull = this.core.pizzas.length >= MAX_PIZZAS && !this.core.pizzas.some((p) => p.dead);
-    const pool = UPGRADES.filter((x) => x.rarity === u.pick && !x.pick && onPickOf(x) !== OnPick.Roulette && this.core.run.offerable(x, this.core.run.wave) && !(tableFull && onPickOf(x) === OnPick.ExtraPizza));
-    const picks = Phaser.Utils.Array.Shuffle([...pool]).slice(0, 3);
-    if (!picks.length) {
-      // nothing left of that rarity: what it cost, back
-      this.core.run.kit.pendingPick = null;
-      this.core.run.coins += paid;
-      ui.hud.toast(null, u.name.toUpperCase(), `Nothing left to pick: +${paid} tips back`);
-      this.refreshShop();
-      return;
-    }
-    this.pickOpen = true;
-    markToppingsSeen(picks.map((x) => x.id));
-    const options: PickOption[] = picks.map((x) => {
-      const lvl = this.core.run.level(x.id);
-      const text = cardText(x, lvl + 1);
-      return { u: x, desc: text.up, downside: text.down, lvl: levelLine(x, lvl) };
-    });
-    pickWindow({
-      title: 'CHOOSE ONE, FREE',
-      rarity: u.pick!,
-      options,
-      onPick: (id) => {
-        this.pickOpen = false;
-        const got = UPGRADE_BY_ID[id];
-        if (!got || !this.shop) return;
-        this.core.run.kit.pendingPick = null;
-        if (!this.core.run.bought.includes(id)) {
-          this.core.run.bought.push(id);
-          save.toppingRuns[id] = (save.toppingRuns[id] ?? 0) + 1;
-          persist();
-        }
-        this.applyUpgrade(got);
-        ui.hud.toast(null, `${u.name.toUpperCase()}: ${got.name.toUpperCase()}`, cardText(got, this.core.run.level(id) || 1).up);
-        this.refreshShop();
-      },
-    });
-  }
-
-  /** Peel Roulette: choose 1 of 3 of your other peels for the rest of the run. */
-  private openRoulette(paid: number): void {
-    if (!this.shop || this.core.over) return;
-    const options = this.rouletteOptions(3);
-    if (!options.length) {
-      this.core.run.kit.pendingPick = null;
-      this.core.run.coins += paid;
-      this.refreshShop();
-      return;
-    }
-    this.pickOpen = true;
-    rouletteWindow({ current: this.core.peelId, options, onPick: (id) => {
-      this.pickOpen = false;
-      this.core.run.kit.pendingPick = null;
-      this.swapPeel(id);
-      this.refreshShop();
-    } });
-  }
-
-  /** A reroll's price: the shop deals, then Gambeet's Gambler (1 less). */
-  /** Heal +2 a pizza: its climbing price plus the wave's (so it stays a real cost later on). */
-  private healPrice(): number {
-    return Math.round((this.healCost + 3 * this.core.run.wave) / 5) * 5;
-  }
-
-  /** Rebaking a pizza: 1.5 times what it costs at the counter right now (its tier's price, at this wave) for the run's
-   *  first rebake, twice for every one after. */
-  private rebakePrice(p: Pizza): number {
-    return Math.round((this.pizzaPrice(p.type) * (this.rebakes ? 2 : 1.5)) / 5) * 5;
-  }
-
-  private rerollCost(): number {
-    return this.boughtOut(Math.max(0, rerollPrice(this.core.run) - this.core.heroes.rerollDiscount()));
-  }
-
-  private shopReroll(): void {
-    const sh = this.shop;
-    // (every card bought: nothing to reroll, and the key mustn't spend a reroll either)
-    if (!sh || !sh.cards.some((u) => !sh.sold.has(u.id))) return;
-    const cost = this.rerollCost();
-    if (this.core.freeRerollsLeft > 0) this.core.freeRerollsLeft--;
-    else if (this.core.run.coins >= cost) {
-      this.core.run.coins -= cost;
-      this.core.run.rerollCost = Math.round(this.core.run.rerollCost * 1.5 + 5);
-    } else return;
-    audio.sfx('sfx_boing', { volume: 0.6 });
-    this.rerollCards(null);
-  }
-
-  /** Deal new cards; `best` guarantees one of that rarity (Golden Reroll: the rarest open at this wave). */
-  private rerollCards(best: Rarity | null): void {
-    const sh = this.shop!;
-    // the base count: Mac & Cheese's extra one-use card is added on top by the deal (boss loot: as many as it dealt)
-    const count = sh.bossReward ? sh.cards.length : cardCount(this.core.run, usualCards());
-    const tableFull = this.core.pizzas.length >= MAX_PIZZAS && !this.core.pizzas.some((p) => p.dead);
-    const keep = sh.cards.filter((u) => sh.sold.has(u.id));
-    // a reroll never deals back the cards it replaced: roll from everything else first,
-    // and only top up with old cards if the pool has run that dry
-    const old = sh.cards.filter((u) => !sh.sold.has(u.id)).map((u) => u.id);
-    const base = [...keep.map((u) => u.id), ...(tableFull ? [...ADDS_PIZZA] : [])];
-    // (a reroll deals with normal odds: Exclusive Menu's guaranteed card is given up, unless it was bought)
-    const roll = (n: number, ex: string[]) => dealCards(this.core.run, { boss: sh.bossReward, n, exclude: ex, guarantee: false }).cards;
-    const k = this.core.run.kit.shop;
-    k.exclusive = k.exclusive.filter((id) => sh.sold.has(id));
-    let fresh = roll(count - keep.length, [...base, ...old]);
-    if (fresh.length < count - keep.length) fresh = [...fresh, ...roll(count - keep.length - fresh.length, [...base, ...fresh.map((u) => u.id)]).slice(0, count - keep.length - fresh.length)];
-    if (best && !fresh.some((u) => u.rarity === best)) {
-      const pool = UPGRADES.filter((u) => u.rarity === best && this.core.run.offerable(u, this.core.run.wave) && !keep.includes(u) && !fresh.includes(u) && !(tableFull && ADDS_PIZZA.includes(u.id)));
-      const newOnes = pool.filter((u) => !old.includes(u.id));
-      if (newOnes.length) pool.splice(0, pool.length, ...newOnes);
-      if (pool.length) fresh = [...fresh.slice(0, Math.max(0, fresh.length - 1)), Phaser.Utils.Array.GetRandom(pool)];
-    }
-    // bought cards stay where they were: only the unbought slots are dealt new cards (in order), so a reroll never
-    // shuffles what you've already bought
-    const queue = [...fresh];
-    const placed = sh.cards.map((u) => (sh.sold.has(u.id) ? u : queue.shift())).filter((u): u is Upgrade => !!u);
-    sh.cards = [...placed, ...queue];
-    this.core.tracker.emit('reroll', { rarities: fresh.map((u) => u.rarity) });
-    if (sh.free && !sh.cards.some((u) => u.id === sh.free)) sh.free = null;
-    this.pickDeed(sh.cards, sh.free, sh.sold);
-    this.pickClearance(sh.cards, sh.free, sh.sold);
-    this.refreshShop();
+    if (!this.core.shop.cur) return;
+    ui.yourToppings(this.core.shop.yourToppings(), this.core.run.wave, () => this.statsView());
   }
 
   // ——— Pizza Slots: the counter's third slot when no Chef's Special turned up ———
 
-  /** The machine stands in the counter's third slot: shown when the counter dealt no special (or enhanced) pizza. */
-  private slotsShown(): boolean {
-    const sh = this.shop;
-    if (!sh || sh.lastStand || sh.bossReward) return false;
-    return !sh.counter.some((o) => o.kind === 'special' || o.kind === 'enhanced') || !!sh.slots?.used;
-  }
-
-  /** This machine's prizes: each shop's machine rolls its own (shown behind its [?]). */
-  private slotsTable(): SlotsTable {
-    const sh = this.shop!;
-    if (!sh.slots) sh.slots = { used: false, result: null };
-    if (!sh.slots.table) {
-      const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
-      sh.slots.table = {
-        tips: pick([2, 2.5, 3]),
-        slices: pick(['full', 'four'] as const),
-        crusts: pick([50, 60, 80]),
-        legendary: this.core.run.wave >= 20 && Math.random() < 0.5,
-      };
-    }
-    return sh.slots.table;
-  }
-
-  /** What this machine's three-of-a-kinds pay, in words (the [?] panel), knowing the peel's ability. */
-  private slotsPays(): [SlotSymbol, string][] {
-    const t = this.slotsTable();
-    const cost = this.slotsCost();
-    const ab = this.core.ability;
-    const slam = !ab ? 'A full Peel Slam meter' : ab.kind === 'every' ? `${ab.name} fires straight away` : usesMeter(ab) ? `A full ${ab.name} meter` : 'Your pull back';
-    return [
-      ['tips', `${(Math.round((cost * t.tips) / 5) * 5).toLocaleString('en-US')} tips`],
-      ['slices', t.slices === 'full' ? 'Every pizza back to full' : '+4 slices for your hungriest'],
-      ['slam', slam],
-      ['topping', 'A free rare topping'],
-      ['epic', t.legendary ? 'A free legendary topping' : 'A free epic topping'],
-      ['crust', `+${t.crusts} Golden Crusts`],
-      ['chef', "JACKPOT: a free Chef's Special"],
-    ];
-  }
-
-  /** A pull costs about 1¼ times a pizza at the counter. */
-  private slotsCost(): number {
-    return this.boughtOut(Math.round((this.pizzaPrice() * 1.25) / 5) * 5);
-  }
-
-  private shopSlots(pay: 'tips' | 'crusts'): void {
-    const sh = this.shop;
-    if (!sh || sh.slots?.used || !this.slotsShown()) return;
-    const cost = this.slotsCost();
-    if (pay === 'tips') {
-      if (this.core.run.coins < cost) return;
-      this.core.run.coins -= cost;
-    } else {
-      if (save.crusts < SLOTS_CRUSTS) return;
-      save.crusts -= SLOTS_CRUSTS;
-      persist();
-    }
-    // the outcome is drawn first, then the reels are set to show it: a third of pulls land three of a kind
-    const SYMS: SlotSymbol[] = ['tips', 'slices', 'slam', 'topping', 'epic', 'crust', 'chef'];
-    const DROPS: [SlotSymbol, number][] = [['tips', 28], ['slices', 22], ['topping', 18], ['slam', 14], ['epic', 8], ['crust', 6], ['chef', 4]];
-    const win = Math.random() < 1 / 3;
-    let reels: [SlotSymbol, SlotSymbol, SlotSymbol];
-    let prize = '';
-    if (win) {
-      let roll = Math.random() * DROPS.reduce((n, d) => n + d[1], 0);
-      const sym = (DROPS.find((d) => (roll -= d[1]) < 0) ?? DROPS[0])[0];
-      reels = [sym, sym, sym];
-      prize = this.slotsPrize(sym, cost, pay);
-    } else {
-      // a miss: never three alike (two alike now and then, for the near miss)
-      const a = Phaser.Utils.Array.GetRandom(SYMS);
-      const b = Math.random() < 0.4 ? a : Phaser.Utils.Array.GetRandom(SYMS.filter((x) => x !== a));
-      const c = Phaser.Utils.Array.GetRandom(SYMS.filter((x) => x !== a && x !== b));
-      reels = Phaser.Utils.Array.Shuffle([a, b, c]) as [SlotSymbol, SlotSymbol, SlotSymbol];
-    }
-    sh.slots = { used: true, table: sh.slots?.table, result: { reels, win, prize, fresh: true, offer: this.slotsOffer ?? undefined } };
-    this.slotsOffer = null;
-    audio.sfx('sfx_coin', { rate: 0.8 });
-    this.refreshShop();
-    // the reels stop one by one (ui.ts); the win lands with the last
-    // (a page timer: the scene may be paused behind the shop)
-    window.setTimeout(() => {
-      if (this.shop !== sh || !sh.slots?.result) return;
-      sh.slots.result.fresh = false;
-      const offer = sh.slots.result.offer;
-      if (win) {
-        audio.sfx('sfx_combo', { rate: 1.2 });
-        // a topping: its card in a window, to add or sell; anything else is paid already
-        if (offer && !offer.taken && UPGRADE_BY_ID[offer.id]) {
-          const u = UPGRADE_BY_ID[offer.id];
-          const lvl = this.core.run.level(u.id);
-          const text = cardText(u, lvl + 1);
-          slotsPrizeWindow({ u, desc: text.up, downside: text.down, lvl: levelLine(u, lvl), sell: offer.sell, onChoose: (c) => this.slotsTake(c) });
-        } else ui.hud.toast(null, 'PIZZA SLOTS: THREE OF A KIND!', prize);
-      } else audio.sfx('sfx_pop', { rate: 0.7 });
-      this.refreshShop();
-    }, 1500);
-  }
-
-  /** A topping a Pizza Slots win is offering (set while the prize is drawn). */
-  private slotsOffer: NonNullable<SlotsResult['offer']> | null = null;
-
-  /** Keep the topping Pizza Slots won, or sell it for half its usual price. */
-  private slotsTake(choice: 'add' | 'sell'): void {
-    const o = this.shop?.slots?.result?.offer;
-    if (!o || o.taken) return;
-    const u = UPGRADE_BY_ID[o.id];
-    if (!u) return;
-    o.taken = choice;
-    if (choice === 'add') {
-      if (!this.core.run.bought.includes(u.id)) this.core.run.bought.push(u.id);
-      this.applyUpgrade(u);
-      ui.hud.toast(null, `PIZZA SLOTS: ${u.name.toUpperCase()}`, cardText(u, this.core.run.level(u.id) || 1).up);
-      this.shop!.slots!.result!.prize = `Added: ${u.name}`;
-    } else {
-      this.core.run.coins += o.sell;
-      audio.sfx('sfx_coin', { rate: 1.1 });
-      this.shop!.slots!.result!.prize = `Sold ${u.name} for ${o.sell} tips`;
-    }
-    this.refreshShop();
-  }
-
-  /** Pay a Pizza Slots win; returns what it gave, in words. A prize that would do nothing pays the pull back (in
-   *  whatever it was paid with). `cost` is the pull's price in tips, which the tips prize scales from. */
-  private slotsPrize(sym: SlotSymbol, cost: number, pay: 'tips' | 'crusts'): string {
-    const refund = () => {
-      if (pay === 'crusts') {
-        save.crusts += SLOTS_CRUSTS;
-        persist();
-        return `Your ${SLOTS_CRUSTS} Golden Crusts back`;
-      }
-      this.core.run.coins += cost;
-      return `Your ${cost} tips back`;
-    };
-    // a topping is offered, not applied: keep it or sell it for half its usual price (slotsTake)
-    const topping = (rarities: Rarity[]) => {
-      const pool = UPGRADES.filter((u) => rarities.includes(u.rarity) && !u.pick && this.core.run.offerable(u, this.core.run.wave));
-      const u = pool.length ? Phaser.Utils.Array.GetRandom(pool) : null;
-      if (!u) return null;
-      this.slotsOffer = { id: u.id, name: u.name, rarity: u.rarity, sell: Math.max(5, Math.round(toppingPrice(this.core.run, u).full / 2 / 5) * 5) };
-      return `A ${u.rarity} topping: ${u.name}`;
-    };
-    switch (sym) {
-      case 'tips': {
-        const n = Math.round((cost * this.slotsTable().tips) / 5) * 5;
-        this.core.run.coins += n;
-        return `${n} tips`;
-      }
-      case 'slices': {
-        // every pizza back to full (or four slices to the hungriest); none missing a slice: the pull back
-        const hurt = () => this.alivePizzas().filter((p) => p.slices < p.maxSlices).sort((a, b) => a.slices / a.maxSlices - b.slices / b.maxSlices);
-        if (!hurt().length) return refund();
-        let n = 0;
-        if (this.slotsTable().slices === 'full') {
-          for (const p of hurt()) {
-            n += p.maxSlices - p.slices;
-            this.core.healPizza(p, p.maxSlices - p.slices);
-          }
-          return `Every pizza back to full (+${n} slice${n === 1 ? '' : 's'})`;
-        }
-        for (; n < 4 && hurt().length; n++) this.core.healPizza(hurt()[0], 1);
-        return `+${n} slice${n === 1 ? '' : 's'}`;
-      }
-      case 'slam': {
-        // a full Peel Slam meter (or the ability's timer run down); a peel with neither, or a full meter: the pull back
-        if (this.core.ability && this.core.peelBus.charge(ChargeFrom.Slots)) return `${this.core.ability.name} straight away`;
-        if (this.core.ability && !usesMeter(this.core.ability)) return refund();
-        if (this.core.run.super >= 1) return refund();
-        this.core.run.super = 1;
-        return 'A full Peel Slam meter';
-      }
-      case 'topping':
-        return topping([Rarity.Rare]) ?? topping([Rarity.Common]) ?? refund();
-      case 'epic':
-        // some machines (from wave 20) pay a legendary here
-        return (this.slotsTable().legendary ? topping([Rarity.Legendary]) : null) ?? topping([Rarity.Epic]) ?? topping([Rarity.Rare]) ?? refund();
-      case 'crust': {
-        // always more than a crust pull costs
-        const n = this.slotsTable().crusts;
-        save.crusts += n;
-        this.core.run.bankedCrusts += n;
-        persist();
-        return `+${n} Golden Crusts`;
-      }
-      case 'chef': {
-        // the jackpot: a Chef's Special on the house (or an enhanced pizza when every special is unlocked)
-        const sh = this.shop!;
-        const p = this.rollSpecial(sh.counter.map((o) => o.id));
-        if (p) {
-          sh.counter.push({ id: p.id, name: p.name, perk: p.perkText, cost: 0, kind: 'special' });
-          return `JACKPOT! ${p.name} is on the house at the counter`;
-        }
-        const alive = new Set(this.alivePizzas().map((x) => x.type.id));
-        const pool = save.unlockedPizzas.filter((id) => !alive.has(id) && PIZZA_BY_ID[id] && !sh.counter.some((o) => o.id === id));
-        if (pool.length) {
-          const e = PIZZA_BY_ID[Phaser.Utils.Array.GetRandom(pool)];
-          sh.counter.push({ id: e.id, name: e.name, perk: enhancedText(e.perk), cost: 0, kind: 'enhanced' });
-          return `JACKPOT! An enhanced ${e.name} is on the house at the counter`;
-        }
-        this.core.run.coins += cost * 4;
-        return `JACKPOT! ${cost * 4} tips`;
-      }
-    }
-  }
-
-  /** Healing one pizza +2: about half the table-wide heal, climbing with use as it does. */
-  private healOnePrice(): number {
-    return Math.max(5, Math.round((this.healPrice() * 0.5) / 5) * 5);
-  }
-
-  /** Your Table's reorder mode: paid for once a shop (then every move, and opening it again, is free there). */
-  private shopReorder(on: boolean): void {
-    const sh = this.shop;
-    if (!sh) return;
-    if (on && !sh.reorderPaid) {
-      const cost = this.boughtOut(movePrice(this.core.run));
-      if (this.core.run.coins < cost) return;
-      this.core.run.coins -= cost;
-      sh.reorderPaid = true;
-      audio.sfx('sfx_coin', { volume: 0.5 });
-    }
-    sh.reordering = on && this.core.pizzas.length > 1;
-    this.refreshShop();
-  }
-
-  /** In reorder mode: a pizza moves to another place on the table (its lane and its neighbours change with it). */
-  private shopMovePizza(from: number, to: number): void {
-    const n = this.core.pizzas.length;
-    if (!this.shop?.reordering || from === to || from < 0 || to < 0 || from >= n || to >= n) return;
-    const [p] = this.core.pizzas.splice(from, 1);
-    this.core.pizzas.splice(to, 0, p);
-    this.layoutPizzas(true);
-    this.recompute();
-    audio.sfx('sfx_click', { volume: 0.4, throttle: 80 });
-    this.refreshShop();
-  }
-
-  private shopHealPizza(index: number): void {
-    const p = this.core.pizzas[index];
-    const cost = this.boughtOut(this.healOnePrice());
-    if (!p || p.dead || p.slices >= p.maxSlices || this.core.run.coins < cost) return;
-    this.core.run.coins -= cost;
-    this.healCost = Math.round(this.healCost * 1.45 + 10);
-    this.core.healPizza(p, 2);
-    this.refreshShop();
-  }
-
-  private shopHeal(): void {
-    if (this.core.run.coins < this.boughtOut(this.healPrice())) return;
-    this.core.run.coins -= this.boughtOut(this.healPrice());
-    this.healCost = Math.round(this.healCost * 1.45 + 10);
-    for (const p of this.alivePizzas()) this.core.healPizza(p, 2);
-    this.refreshShop();
-  }
-
-  /** Rebake a dead pizza (its tile's oven door in the shop): back with half its slices, fully fresh. Off on Inferno. */
-  private shopRebake(index?: number): void {
-    const p = index === undefined ? this.core.pizzas.find((x) => x.dead) : this.core.pizzas[index];
-    if (!p || !p.dead || !this.core.run.heatDef.rebake) return;
-    const cost = this.boughtOut(this.rebakePrice(p));
-    if (this.core.run.coins < cost) return;
-    this.core.run.coins -= cost;
-    this.rebakes++;
-    p.revived = false;
-    p.revive(Math.ceil(p.maxSlices / 2));
-    p.setFresh(p.maxFresh);
-    this.fx.healBurst(p.x, p.surfaceY);
-    this.fx.quip(p.x, p.surfaceY - 150, 'REBAKED!', '#ffb070', 40);
-    audio.sfx('sfx_reheat');
-    audio.sfx('sfx_heal');
-    this.recompute();
-    this.refreshShop();
-  }
-
-  /** Reheat one pizza back to full freshness. */
-  private shopReheat(index: number): void {
-    const p = this.core.pizzas[index];
-    if (!p || p.dead || !p.freshOn || p.fresh >= p.maxFresh || this.core.run.heatDef.freshness <= 0) return;
-    const cost = this.reheatCost(p);
-    if (this.core.run.coins < cost) return;
-    this.core.run.coins -= cost;
-    this.core.run.reheatUses++;
-    p.setFresh(p.maxFresh);
-    this.fx.healBurst(p.x, p.surfaceY);
-    audio.sfx('sfx_reheat');
-    this.fx.quip(p.x, p.surfaceY - 150, 'REHEATED!', '#ffb070', 40);
-    this.recompute();
-    this.refreshShop();
-  }
-
-  private shopBuyPizza(id: string): void {
-    const sh = this.shop;
-    const off = sh?.counter.find((o) => o.id === id);
-    if (!sh || !off) return;
-    const cost = this.offerPrice(off);
-    if (this.core.run.coins < cost) return;
-    // Bottomless Pizza / Free Delivery made it free (last pizza standing's freebie doesn't use them up)
-    const freebie = cost === 0 && !this.lastStandOpen() ? counterFreebie(this.core.run, off.kind) : null;
-    const commit = (index: number) => {
-      if (this.core.run.coins < cost || !sh.counter.includes(off)) return;
-      this.core.run.coins -= cost;
-      if (freebie === DealRule.Bottomless) this.core.run.kit.bottomlessAt = dealBlock(this.core.run.wave);
-      if (freebie === DealRule.FreeDelivery) this.core.run.kit.freeDeliveryUsed = true;
-      this.core.run.pizzasBought++;
-      // its tier's moment at its card, before the shop redraws without it
-      ui.pizzaBought(id, PIZZA_BY_ID[id].rarity);
-      sh.counter = sh.counter.filter((o) => o !== off);
-      const name = PIZZA_BY_ID[id].name;
-      const label = off.kind === 'special' ? `${name} (Chef's Special)` : off.kind === 'enhanced' ? `${name} (enhanced)` : name;
-      // (an Epic's or Legendary's sting stands in for the usual fanfare)
-      const p = this.placeNewPizza(id, label, index >= 0 ? index : undefined, Rarity.atLeast(PIZZA_BY_ID[id].rarity, Rarity.Epic));
-      if (p) {
-        p.flags.paid = cost;
-        if (off.kind === 'enhanced') this.enhance(p);
-      }
-      // a Chef's Special is yours for good
-      if (off.kind === 'special' && this.core.run.unlock(id, PIZZA_BY_ID[id].route === Route.Pizzeria ? 'Bought as a Pizzeria Special' : "Bought as a Chef's Special")) {
-        this.time.delayedCall(900, () => ui.hud.toast(pizzaPortraitURL(id), 'NEW PIZZA UNLOCKED', `${name} is on your menu for good`));
-      }
-      this.refreshShop();
-    };
-    const full = this.core.pizzas.length >= MAX_PIZZAS;
-    if (!full && !this.core.pizzas.some((p) => p.dead)) {
-      commit(-1);
-      return;
-    }
-    // the swap window opens once its intro card is closed (straight away when that's been seen)
-    this.introCard('swap', () => ui.swapPicker({
-      id,
-      name: off.name,
-      perk: off.perk,
-      cost,
-      coins: this.core.run.coins,
-      canAdd: !full,
-      current: this.core.pizzas.map((p) => ({ id: p.type.id, name: p.type.name, perk: p.perkText, slices: p.slices, max: p.maxSlices - p.overSlices, dead: p.dead, stale: p.stale, fresh: p.fresh, freshOn: p.freshOn })),
-      onChoose: commit,
-    }));
-  }
-
-  /** Enhance a pizza for the rest of the run: about +50% to its perk, or an upgraded effect. */
-  private enhance(p: Pizza): void {
-    if (p.enhanced) return;
-    p.flags.enhanced = true;
-    // Meat Feast and Lahmacun: two more slices
-    const more = ruleOf(p, Rule.EnhanceSlices);
-    if (more) p.addSlices(more);
-    this.core.perkKit.enhanced(p);
-    p.redraw();
-    this.fx.healBurst(p.x, p.surfaceY - 20);
-    this.fx.ring(p.x, p.surfaceY - 30, 0xffc93a, 2.4, 0.5);
-    this.fx.quip(p.x, p.surfaceY - 160, 'ENHANCED!', '#ffd23f', 46);
-    this.tweens.add({ targets: p.root, scale: { from: 1.12, to: 1 }, duration: 520, ease: 'Back.Out' });
-    audio.sfx('sfx_levelup', { volume: 0.7 });
-    this.recompute();
-  }
-
-  private shopGolden(id: GoldenItem['id']): void {
-    const sh = this.shop;
-    const g = sh?.state.golden.find((x) => x.id === id);
-    if (!sh || !g || !g.available || save.crusts < g.cost || sh.goldenBought) return;
-    const pay = () => {
-      save.crusts -= g.cost;
-      this.core.run.goldenUsed[id] = (this.core.run.goldenUsed[id] ?? 0) + 1;
-      this.core.run.goldenAt[id] = this.core.run.wave;
-      sh.goldenBought = id;
-      audio.sfx('sfx_levelup', { volume: 0.7 });
-    };
-    if (id === 'enhance') {
-      // pay once a pizza is picked
-      ui.enhancePicker({
-        cost: g.cost,
-        pizzas: this.shopPizzas(),
-        onPick: (i) => {
-          const p = this.core.pizzas[i];
-          if (!p || p.dead || p.enhanced || this.shop !== sh || sh.goldenBought || save.crusts < g.cost) return;
-          pay();
-          this.core.run.enhanceUses++;
-          this.enhance(p);
-          persist();
-          this.refreshShop();
-        },
-      });
-      return;
-    }
-    pay();
-    if (id === 'rebake') {
-      const p = this.core.pizzas.find((x) => x.dead);
-      if (p) {
-        p.revive(p.maxSlices);
-        p.setFresh(p.maxFresh);
-        this.fx.healBurst(p.x, p.surfaceY);
-      }
-    } else if (id === 'reroll') this.rerollCards(bestRarity(this.core.run.wave));
-    else if (id === 'topping') {
-      const leg = UPGRADES.filter((u) => u.rarity === Rarity.Legendary && this.core.run.offerable(u, this.core.run.wave) && !sh.cards.includes(u));
-      if (leg.length) sh.cards.push(Phaser.Utils.Array.GetRandom(leg));
-    } else if (id === 'fresh') for (const p of this.alivePizzas()) if (p.freshOn) p.setFresh(p.maxFresh);
-    persist();
-    this.recompute();
-    this.refreshShop();
-  }
-
-  private shopNext(): void {
-    if (!this.shop) return;
-    // a topping won on Pizza Slots and not yet chosen: it's kept
-    const won = this.shop.slots?.result?.offer;
-    if (won && !won.taken) this.slotsTake('add');
-    // a bought Pick or Peel Roulette must be chosen first
-    if (this.core.run.kit.pendingPick) {
-      this.openPending();
-      return;
-    }
-    // last pizza standing: add a pizza first (the shop explains, and the counter pulses)
-    if (this.lastStandOpen()) {
-      audio.sfx('sfx_boing', { volume: 0.5, rate: 0.7 });
-      ui.nudgeCounter(this.shop.el);
-      return;
-    }
-    // the next stage's backdrop still coming from its pack (a slow line, the last shop before an act): wait for it
-    // with a note, rather than paint it now
-    const nextBd = backdropFor(this.core.run.wave + 1);
-    if (nextBd !== this.core.backdrop && this.packGaveUp !== nextBd && !packedReady(this, nextBd)) {
-      if (this.packWait) return;
-      const el = this.shop.el;
-      const note = document.createElement('div');
-      note.className = 'pack-wait';
-      note.textContent = 'Loading the next stage…';
-      note.style.cssText = 'position:absolute;left:50%;bottom:14px;transform:translateX(-50%);padding:6px 14px;border-radius:10px;background:#1d1422e6;color:#ffe9c7;font:600 15px Fredoka,system-ui,sans-serif;z-index:5;pointer-events:none';
-      el.appendChild(note);
-      this.packWait = true;
-      void preparePacked(this, nextBd, 15000).then(() => {
-        this.packWait = false;
-        // (still not in after the wait: it's painted)
-        this.packGaveUp = nextBd;
-        note.remove();
-        if (this.shop?.el === el) this.shopNext();
-      });
-      return;
-    }
-    this.saveRun();
-    ui.close(this.shop.el);
-    this.shop = null;
-    this.core.inUpgrade = false;
-    ui.setPlaying(true);
-    audio.duck(1);
-    this.core.clock.after(400, () => this.core.waves.beginWave(this.core.run.wave + 1));
-  }
 
   /** The next act's backdrop is being decoded from its pack while the shop waits (shopNext). */
   private packWait = false;
   private packGaveUp: BackdropId | null = null;
-
-  /** Put a new pizza on the table: into the given slot (swapping that pizza out), or a new plate. */
-  private placeNewPizza(id: string, label: string, swapIndex?: number, quiet = false): Pizza | null {
-    const slices = BASE_SLICES + (save.meta.pies ?? 0);
-    if (swapIndex !== undefined && this.core.pizzas[swapIndex]) {
-      const old = this.core.pizzas[swapIndex];
-      // Pizza al Taglio refunds half its price when it leaves (enhanced: three quarters)
-      const refund = ruleOf(old, Rule.Refund);
-      if (refund && old.flags.paid) {
-        const back = Math.round(Number(old.flags.paid) * refund);
-        this.core.run.coins += back;
-        ui.hud.toast(null, 'REFUND', `+${back} tips for the ${old.type.name}`);
-      }
-      if (old === this.core.possessedPizza) this.core.possessedPizza = null;
-      const fresh = this.addPizza(id, slices, true);
-      this.core.pizzas.pop();
-      this.core.pizzas.splice(swapIndex, 1, fresh);
-      this.fx.puff(old.x, old.surfaceY, 10);
-      old.destroy();
-      this.layoutPizzas(false);
-      fresh.root.setScale(0).setY(PIZZA_Y - 200);
-      this.tweens.add({ targets: fresh.root, scale: 1, y: PIZZA_Y, duration: 700, ease: 'Bounce.Out' });
-      this.recompute();
-      if (!quiet) audio.sfx('sfx_levelup', { volume: 0.6 });
-      ui.hud.toast(pizzaPortraitURL(id), 'PIZZA SWAPPED', `${label} replaces ${old.type.name}`);
-      return fresh;
-    }
-    if (this.core.pizzas.length >= MAX_PIZZAS) {
-      const dead = this.core.pizzas.find((p) => p.dead);
-      if (!dead) return null;
-      this.core.pizzas.splice(this.core.pizzas.indexOf(dead), 1);
-      dead.destroy();
-    }
-    const p = this.addPizza(id, slices, true);
-    this.layoutPizzas(true);
-    this.recompute();
-    if (!quiet) audio.sfx('sfx_levelup', { volume: 0.6 });
-    ui.hud.toast(pizzaPortraitURL(id), 'NEW PIZZA ON THE TABLE', `${label}: ${PIZZA_BY_ID[id].perkText}`);
-    return p;
-  }
-
-  /** Award any milestones reached: each unlocks the pizza it names (or 50 crusts). */
-  private checkMilestones(): void {
-    for (const { m, pizza } of awardMilestones(this.core.run)) {
-      // a Legendary won: its full-screen reveal (between waves: the milestones are checked as a wave clears)
-      if (pizza?.rarity === Rarity.Legendary) legendReveal(pizza.id, `MILESTONE: ${m.name.toUpperCase()}`, 1600);
-      if (pizza) ui.hud.toast(pizzaPortraitURL(pizza.id), `MILESTONE: ${m.name.toUpperCase()}`, `${pizza.name} unlocked for free!`);
-      else ui.hud.toast(null, `MILESTONE: ${m.name.toUpperCase()}`, '+50 Golden Crusts');
-      audio.sfx('sfx_levelup', { volume: 0.7 });
-    }
-    persist();
-  }
 
   // ——— Combat ———
   private movePointer(p: Phaser.Input.Pointer): void {
@@ -3923,7 +2863,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (k === 'escape' || k === 'p') {
       if (this.core.paused) this.resume();
       // in the shop, Esc opens the pause menu (unless something, like an intro card, is open over it)
-      else if (!this.core.inUpgrade || ui.isTop(this.shop?.el ?? this.actEl)) this.togglePause();
+      else if (!this.core.inUpgrade || ui.isTop(this.shopEl ?? this.actEl)) this.togglePause();
     } else if (k === ' ' || k === 'spacebar') {
       e.preventDefault();
       this.peelSlam();
@@ -3939,8 +2879,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (this.core.over || (this.core.paused && !force)) return;
     // the shop and ACT COMPLETE can pause too (⚙ button or Esc), but only from the screen itself
     const inShop = this.core.inUpgrade;
-    if (inShop && !this.shop && !this.actEl) return;
-    if (inShop && !ui.isTop(this.shop?.el ?? this.actEl)) return;
+    if (inShop && !this.core.shop.cur && !this.actEl) return;
+    if (inShop && !ui.isTop(this.shopEl ?? this.actEl)) return;
     this.core.paused = true;
     this.scene.pause();
     ui.setPlaying(false);
@@ -3948,7 +2888,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     // leaving keeps the run: from the shop exactly as it is, mid-wave from the shop before this wave
     // (nothing is saved until wave 1 or the act's first wave is cleared)
     const canLeave = inShop || !!save.run;
-    const leaveNote = this.actEl && !this.shop
+    const leaveNote = this.actEl && !this.core.shop.cur
       ? 'Save & Menu keeps this run: Continue on the title screen brings you back here.'
       : inShop
       ? 'Save & Menu keeps this run: pick it up from this shop with Continue on the title screen.'
@@ -3960,8 +2900,8 @@ export class GameScene extends Phaser.Scene implements Arena {
       leaveNote,
       leave: canLeave ? () => this.leaveRun() : null,
       resume: () => this.resume(),
-      toppings: () => ui.yourToppings(this.yourToppings(), this.core.run.wave, () => this.statsView()),
-      toppingCount: this.yourToppings().filter((y) => y.back === null).length,
+      toppings: () => ui.yourToppings(this.core.shop.yourToppings(), this.core.run.wave, () => this.statsView()),
+      toppingCount: this.core.shop.yourToppings().filter((y) => y.back === null).length,
       settings: () => {
         if (this.pauseEl) ui.close(this.pauseEl);
         this.pauseEl = null;
@@ -3978,7 +2918,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         this.core.paused = false;
         this.gameOver(true);
       },
-      backLabel: this.actEl && !this.shop ? 'BACK' : undefined,
+      backLabel: this.actEl && !this.core.shop.cur ? 'BACK' : undefined,
       act: actName(actOf(Math.max(1, this.core.run.wave))),
       wave: this.core.run.wave,
       score: this.core.run.score,
@@ -3988,7 +2928,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   private resume(): void {
     if (!this.core.paused) return;
     // close the pause menu (and settings) but never the shop under it
-    ui.closeAll(this.core.inUpgrade ? (this.shop?.el ?? this.actEl) : null);
+    ui.closeAll(this.core.inUpgrade ? (this.shopEl ?? this.actEl) : null);
     this.pauseEl = null;
     this.core.paused = false;
     this.scene.resume();
@@ -3999,7 +2939,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   /** Back to the title screen without ending the run: Continue there picks it up from its last shop. */
   private leaveRun(): void {
     // the shop, or ACT COMPLETE (its clock has kept running since it was saved)
-    if (this.core.inUpgrade && (this.shop || this.actEl)) this.saveRun();
+    if (this.core.inUpgrade && (this.core.shop.cur || this.actEl)) this.saveRun();
     this.dropCards();
     this.core.over = true;
     this.leaving = true;
@@ -4011,7 +2951,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.throws.clear();
     this.core.kit.hide();
     this.core.inUpgrade = false;
-    this.shop = null;
+    this.core.shop.cur = null;
+    this.shopEl = null;
     ui.closeAll();
     ui.setPlaying(false);
     ui.hud.setBoss(null);
@@ -4062,11 +3003,6 @@ export class GameScene extends Phaser.Scene implements Arena {
   /** The finale's ending has played this run (the victory screen follows it). */
   private endingShown = false;
 
-  /** A price in a shop the Sole Proprietor bought out (doubled), or as it is. */
-  private boughtOut(price: number): number {
-    return this.shop?.boughtOut ? price * 2 : price;
-  }
-
   /** The ACT COMPLETE (or endless victory) screen, while it's up: the pause menu works over it. */
   private actEl: HTMLElement | null = null;
 
@@ -4097,7 +3033,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         if (!this.actEl || this.core.paused) return;
         ui.close(this.actEl);
         this.actEl = null;
-        this.openUpgrades(true);
+        this.core.shop.open(true);
       },
       bank: () => {
         if (!this.actEl || this.core.paused) return;
@@ -4148,7 +3084,7 @@ export class GameScene extends Phaser.Scene implements Arena {
             ui.close(el);
             this.actEl = null;
             this.timerStopped = false;
-            this.openUpgrades(true, undefined, 'ENDLESS MODE · STOCK UP');
+            this.core.shop.open(true, undefined, 'ENDLESS MODE · STOCK UP');
           }
         : null,
     });
@@ -4241,7 +3177,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       if (r.score > save.bestScore) save.bestScore = r.score;
       if (r.wave > save.bestWave) save.bestWave = r.wave;
       // the wave you went out on counts as reached (as it always has), so milestones come after the bests
-      this.checkMilestones();
+      this.core.shop.checkMilestones();
       // peels earned on the last wave show on the summary
       checkPeelAchievements();
       save.tutorialDone = true;

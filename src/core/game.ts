@@ -8,7 +8,7 @@
 // the core only ever uses them as `FootState` and `PizzaState`. Feet are made by the host (the picture is the view's).
 //
 // What's here so far (stage 5's slices): waves, lanes and spawns (src/core/waves.ts, lanes.ts); smacks, damage,
-// kills and stomps (src/core/combat.ts).
+// kills and stomps (src/core/combat.ts); the shop and the table (src/core/shop.ts).
 
 import type { BackdropId, LocationId } from '../art/backdrops';
 import { setPerkWave, perkWave } from '../data/perkWave';
@@ -27,6 +27,11 @@ import type { EventId } from './waveEvents';
 import { GameClock } from './clock';
 import type { Clickable } from './clickables';
 import { Combat, type DamageOpts } from './combat';
+import { Shop, type PickWindowOpts, type SwapPickerOpts } from './shop';
+import type { PizzaType } from '../data/pizzaDefs';
+import type { PizzaRarity } from '../data/pizzaRarity';
+import type { ShopPizza, ShopState } from '../ui/shopTypes';
+import type { Upgrade } from '../data/upgrades';
 import type { FootHooksOf, FootState } from './foot';
 import type { HeroDirector } from './heroMoves';
 import { Lanes } from './lanes';
@@ -133,6 +138,34 @@ export interface GameLook<F extends FootState, P extends PizzaState> {
   /** A Sweaty Sock left a pizza soggy; a scorch took hold. */
   soggy(p: P): void;
   scorched(p: P): void;
+  /** A pizza drops onto the table (bouncing in), or slides to its place in the layout (its x and scale are set). */
+  pizzaArrives(p: P): void;
+  layout(p: P, animate: boolean): void;
+  /** The next stage's backdrop is built while the shop is up (`bd`: the one the next wave shows). */
+  prepareStage(bd: BackdropId): void;
+  /** The shop comes up: the run's controls step back (the music ducks, the tips show what's there). */
+  shopEntered(): void;
+  /** The shop's screen, its commands wired to the core's (Shop); drawn again with each change; closed; the run's
+   *  controls back. */
+  shopOpened(state: ShopState): void;
+  shopChanged(state: ShopState): void;
+  shopClosed(): void;
+  shopLeft(): void;
+  /** Next Wave can't go yet (last pizza standing): the counter pulses. */
+  nudgeCounter(): void;
+  /** The shop's windows. */
+  pickWindow(o: PickWindowOpts): void;
+  rouletteWindow(o: { current: string; options: string[]; onPick: (id: string) => void }): void;
+  slotsPrizeWindow(o: { u: Upgrade; lvl: string; desc: string; downside?: string | null; sell: number; onChoose: (choice: 'add' | 'sell') => void }): void;
+  swapPicker(o: SwapPickerOpts): void;
+  enhancePicker(o: { cost: number; pizzas: ShopPizza[]; onPick: (index: number) => void }): void;
+  /** A counter pizza bought: its tier's moment at its card; a special unlocked for good (its toast, a moment later). */
+  pizzaBought(id: string, rarity: PizzaRarity): void;
+  pizzaUnlocked(id: string, name: string): void;
+  /** A pizza enhanced (its burst, ring, words, bounce and sting). */
+  enhanced(p: P): void;
+  /** A milestone reached: its toast (and a Legendary's reveal), or its crusts. */
+  milestone(name: string, pizza: PizzaType | null): void;
 }
 
 /** The bosses' director (src/game/bosses.ts), as the core reaches it until stage 6 brings the fights in. */
@@ -179,9 +212,6 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   possess(p: P | null): void;
   /** A wave event's rare drop rolled (at x, y). */
   rollDrop(ev: EventId, x: number, y: number): void;
-  /** A free consumable (a mini-boss's loot). */
-  freeConsumable(): void;
-  placeNewPizza(id: string, label: string): void;
   gameOver(): void;
   /** Dev: the smack log and the hitbox overlay (src/game/smackLog.ts). */
   logSmack(x: number, y: number, blocked: string | undefined, result: string | undefined): void;
@@ -210,7 +240,7 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   /** The first sighting of a foot: its NEW FOOT card (and the slow-down as it shows). */
   newFootCard(type: FootType): void;
   /** A first-time card (`after` once it's closed). */
-  introCard(id: 'phases' | 'mini' | 'freshness', after?: () => void): void;
+  introCard(id: 'phases' | 'mini' | 'freshness' | 'kinds' | 'golden' | 'tiers' | 'rebake' | 'swap', after?: () => void): void;
   /** A boss phase's card the first time it's met (false: none to show). */
   phaseCard(f: F, after: () => void): boolean;
   phaseBanner(f: F, name: string, info: string): void;
@@ -223,10 +253,22 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   warmFeet(n: number, plan?: WavePlan): void;
   /** Scene-side clean-up as a wave clears (the projectiles in the air). */
   clearThrows(): void;
-  checkMilestones(): void;
   victory(): void;
   actComplete(n: number): void;
-  openUpgrades(boss: boolean): void;
+  /** A pizza with its picture, in the scene's pizza layer. */
+  makePizza(type: PizzaType, x: number, y: number, scale: number, slices: number): P;
+  /** The Sole Proprietor bought the next shop out (wave 95): read and cleared (src/game/finale.ts). */
+  takeBuyout(): boolean;
+  /** Run `fn` after `ms` of real time (the scene may be paused behind the shop). */
+  realTimer(ms: number, fn: () => void): void;
+  /** The next stage's backdrop is ready from its pack (or has been given up on); false: it's waiting, with a note, and
+   *  calls `retry` once it's in. */
+  stageReady(bd: BackdropId, retry: () => void): boolean;
+  /** Peel Roulette's choices and the swap itself (the peel's: a later slice). */
+  rouletteOptions(n: number): string[];
+  swapPeel(id: string): void;
+  /** The run saved (Continue picks it up from here). */
+  saveRun(): void;
 }
 
 /** The hero goals' bookkeeping (src/game/heroGoals.ts): when the wave and the boss fight began, smacks on the boss, a
@@ -248,6 +290,7 @@ export class Game<F extends FootState, P extends PizzaState> {
   readonly lanes: Lanes<F, P>;
   readonly waves: Waves<F, P>;
   readonly combat: Combat<F, P>;
+  readonly shop: Shop<F, P>;
 
   run!: Run;
   pizzas: P[] = [];
@@ -357,6 +400,7 @@ export class Game<F extends FootState, P extends PizzaState> {
     this.lanes = new Lanes(this);
     this.waves = new Waves(this);
     this.combat = new Combat(this);
+    this.shop = new Shop(this);
   }
 
   /** A fresh run (the scene is reused between runs). The clock is cleared by the scene as it binds it. */
@@ -405,6 +449,7 @@ export class Game<F extends FootState, P extends PizzaState> {
     this.allDealt = 0;
     this.bossBonusGiven = false;
     this.lanes.reset();
+    this.shop.reset();
   }
 
   /** The Ghost's pizza: kept in step with the pizza's own `haunted`, so its perks are off however it's set or cleared

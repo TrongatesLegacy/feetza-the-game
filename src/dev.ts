@@ -45,7 +45,7 @@ function scenarioSnapshot(o: { wave: number; heat: HeatId; lineup?: string[]; ow
 
 /** Bot shopping: heal when hurt, reheat stale pizzas, buy the best affordable card, then next wave. */
 function botShop(g: AnyScene): void {
-  const st = g.shop?.state;
+  const st = g.core.shop.cur?.state;
   if (!st || g.__botBusy) return;
   g.__botBusy = true;
   setTimeout(() => (g.__botBusy = false), 250);
@@ -53,27 +53,27 @@ function botShop(g: AnyScene): void {
   const pick = document.querySelector<HTMLElement>('.pickwin .card, .pickwin .roul-tile');
   if (pick) return pick.click();
   const hurt = st.table.some((p: any) => !p.dead && p.slices <= p.max / 2); // eslint-disable-line @typescript-eslint/no-explicit-any
-  if (hurt && st.heal.can && st.coins >= st.heal.cost + 20) return g.shopHeal();
+  if (hurt && st.heal.can && st.coins >= st.heal.cost + 20) return g.core.shop.heal();
   const stale = st.table.findIndex((p: any) => p.reheat?.can && p.fresh <= 2); // eslint-disable-line @typescript-eslint/no-explicit-any
-  if (stale >= 0) return g.shopReheat(stale);
+  if (stale >= 0) return g.core.shop.reheat(stale);
   // last pizza standing: take the free pizza before moving on
   if (st.lastStand) {
     const free = st.offers.find((o: any) => o.cost <= st.coins); // eslint-disable-line @typescript-eslint/no-explicit-any
     if (free) {
-      g.shopBuyPizza(free.id);
+      g.core.shop.buyPizza(free.id);
       // a full table asks where it goes: take the default (a toast pizza first)
       setTimeout(() => document.querySelector<HTMLElement>('.swap2 .swapfoot .btn.green')?.click(), 60);
       return;
     }
   }
   const dead = st.table.findIndex((p: any) => p.rebake?.can); // eslint-disable-line @typescript-eslint/no-explicit-any
-  if (dead >= 0) return g.shopRebake(dead);
+  if (dead >= 0) return g.core.shop.rebake(dead);
   const rank: Record<string, number> = { legendary: 4, epic: 3, rare: 2, common: 1 };
   const card = st.cards.filter((c: any) => !c.sold && (c.free || st.coins >= c.price)).sort((a: any, b: any) => rank[b.rarity] - rank[a.rarity])[0]; // eslint-disable-line @typescript-eslint/no-explicit-any
-  if (card) return g.shopBuy(card.id);
+  if (card) return g.core.shop.buy(card.id);
   const dev = (window as unknown as { F: { log: Record<string, unknown>[] } }).F;
   dev.log.push({ wave: st.wave, coins: st.coins, slices: st.table.reduce((n: number, p: any) => n + p.slices, 0), pizzas: st.table.filter((p: any) => !p.dead).length, owned: Object.keys(g.core.run.owned).length, crusts: st.progress.runCrusts, t: Math.round(g.core.run.elapsed) }); // eslint-disable-line @typescript-eslint/no-explicit-any
-  g.shopNext();
+  g.core.shop.next();
 }
 
 export function installDevTools(game: Phaser.Game): void {
@@ -395,7 +395,7 @@ export function installDevTools(game: Phaser.Game): void {
             // (and straight away when Surtr's sword window opens, as a player would)
             if (g.core.run?.super >= 1 && (Math.random() < 0.05 || g.core.feet.some((f: any) => f.alive && f.brain?.swordWindow))) g.peelSlam(); // eslint-disable-line @typescript-eslint/no-explicit-any
           }
-          if (g.core.inUpgrade && g.shop) botShop(g);
+          if (g.core.inUpgrade && g.core.shop.cur) botShop(g);
           // ACT COMPLETE (and an endless victory): keep going
           else if (g.core.inUpgrade && g.actEl && !g.core.paused && !g.__botBusy) {
             g.__botBusy = true;

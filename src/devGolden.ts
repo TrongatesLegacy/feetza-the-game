@@ -142,7 +142,7 @@ export function goldenRun(g: AnyScene): Record<string, Record<string, number> & 
       for (const p of g.core.pizzas) p.destroy();
       g.core.pizzas = [];
       for (const id of b.table ?? [PizzaId.Margherita, PizzaId.Pepperoni, PizzaId.Funghi]) {
-        const p = g.addPizza(id.replace('*', ''), 8, false, undefined, true);
+        const p = g.core.shop.addPizza(id.replace('*', ''), 8, false, undefined, true);
         if (id.endsWith('*')) p.flags.enhanced = true;
       }
       g.layoutPizzas(false);
