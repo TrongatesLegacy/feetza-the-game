@@ -1,8 +1,8 @@
 // The game's moments a trigger effect can wait on (docs/effects-plan.md): typed names, never loose strings. The scene
 // (through PizzaPerkKit) fires each one on the trigger bus; effects subscribe through their ctx.
 
-import type { Foot } from '../game/Foot';
-import type { Pizza } from '../game/Pizza';
+import type { FootState as Foot } from '../core/foot';
+import type { PizzaState as Pizza } from '../core/pizza';
 import type { HitQuery } from './perHit';
 import type { ChargeFromId } from './peelClock';
 

@@ -9,6 +9,13 @@ import type { Run } from '../game/Run';
 import type { GameClock } from './clock';
 import type { FootState } from './foot';
 import type { PizzaState } from './pizza';
+import type { Act1Legends } from './legends1';
+import type { Act2Legends } from './legends2';
+import type { Act3Legends } from './legends3';
+import type { Act4Legends } from './legends4';
+import type { Act5Legends } from './legends5';
+import type { Act6Legends } from './legends6';
+import type { Act7Legends } from './legends7';
 
 /** The field the rules look at. */
 export interface LegendArena {
@@ -43,4 +50,20 @@ export interface LegendHost {
   kill(f: FootState): void;
   /** Run a shared action on a foot for a perk (Action.Damage with Hit.Legend: legendDmg), at strength k. */
   strike(f: FootState, perk: PizzaPerk, act: ActionData, k?: number): void;
+}
+
+/** The seven acts' Legendaries, as the perk kit (src/core/perkKit.ts) reaches them: each act's rules (with its view,
+ *  built by src/game/pizzaLegends.ts), and the run and the scene going for all of them. */
+export interface LegendActs {
+  readonly act1: Act1Legends;
+  readonly act2: Act2Legends;
+  readonly act3: Act3Legends;
+  readonly act4: Act4Legends;
+  readonly act5: Act5Legends;
+  readonly act6: Act6Legends;
+  readonly act7: Act7Legends;
+  runStart(): void;
+  /** Every hit's multiplier from the Legendaries now (Roar Roast's +30%). */
+  damageMult(): number;
+  clear(): void;
 }

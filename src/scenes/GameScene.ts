@@ -66,7 +66,10 @@ import { pickWindow, rouletteWindow, slotsPrizeWindow, type PickOption } from '.
 import { abilityKey } from '../game/abilities';
 import { legendGate, legendHeat, legendHeatOk, legendSpecialOpen } from '../game/legendary';
 import { legendReveal } from '../ui/legendDeal';
-import { PERK_SFX, PizzaPerkKit, perkTextOf } from '../game/pizzaPerks';
+import { PizzaPerkKit } from '../core/perkKit';
+import { perkTextOf } from '../core/pizzaBorrow';
+import { PERK_SFX, PerkView } from '../game/perkView';
+import { LegendKit } from '../game/pizzaLegends';
 import { contentFx } from '../game/contentFx';
 import { evictLive, setLiveWarmBusy, styleLive, warmLive } from '../game/liveKit';
 import { evictZombieArt } from '../game/zombieArt';
@@ -702,18 +705,36 @@ export class GameScene extends Phaser.Scene implements Arena {
       new OutbreakView({ sc: this, fx: this.fx, fxLayer: this.fxLayer, underLayer: this.underLayer, alivePizzas: () => this.alivePizzas(), shake: (ms, k) => this.shake(ms, k), zombieOn: () => !!this.ability?.zombie }),
     );
     this.events.once('shutdown', () => this.outbreak.clear());
-    this.perkKit = new PizzaPerkKit(this, {
-      run: () => this.run,
-      dealDamage: (f, amount, source, knock, tag) => this.dealDamage(f, amount, { source, knock, x: f.cx, y: f.cy, tag }),
-      giveTips: (n, x, y) => this.giveTips(n, x, y),
-      healPizza: (p, n) => this.healPizza(p, n),
-      neighbours: (p) => this.neighbours(p),
-      recompute: () => this.recompute(),
-      addReroll: () => this.freeRerollsLeft++,
-      toast: (id, title, body) => ui.hud.toast(pizzaPortraitURL(id), title, body),
-      relane: (f) => this.relane(f),
-      kill: (f) => this.killFoot(f, 'explode'),
-    });
+    // (the core kit sees plain state; every foot and pizza it hands back is the scene's, with its picture; its looks
+    // are PerkView's, and the Legendaries' acts are built with their views by the LegendKit)
+    const perkView = new PerkView(this);
+    this.perkKit = new PizzaPerkKit(
+      {
+        allFeet: () => this.allFeet(),
+        allPizzas: () => this.allPizzas(),
+        alivePizzas: () => this.alivePizzas(),
+        now: () => this.now(),
+        clock: () => clockOf(this),
+        possessed: () => this.possessed(),
+        inWave: () => this.inWave(),
+        dramatic: (sec) => this.dramatic(sec),
+        addClickable: (c) => this.addClickable(c),
+      },
+      {
+        run: () => this.run,
+        dealDamage: (f, amount, source, knock, tag) => this.dealDamage(footPic(f), amount, { source, knock, x: f.cx, y: f.cy, tag }),
+        giveTips: (n, x, y) => this.giveTips(n, x, y),
+        healPizza: (p, n) => this.healPizza(pizzaPic(p), n),
+        neighbours: (p) => this.neighbours(pizzaPic(p)),
+        recompute: () => this.recompute(),
+        addReroll: () => this.freeRerollsLeft++,
+        toast: (id, title, body) => ui.hud.toast(pizzaPortraitURL(id), title, body),
+        relane: (f) => this.relane(footPic(f)),
+        kill: (f) => this.killFoot(footPic(f), 'explode'),
+      },
+      perkView,
+      (host) => new LegendKit(this, host),
+    );
     this.events.once('shutdown', () => this.perkKit.clear());
     this.peelBus = new PeelBus(this.peelBusHost());
     contentFx.reset(this);
@@ -1357,7 +1378,7 @@ export class GameScene extends Phaser.Scene implements Arena {
    *  wave's over the table; a timer's from the peel (a proc's) or the whole field (the ability's). */
   private peelAt(ev: AnyEvent, proc: boolean): { foot?: Foot; x?: number; y?: number } {
     if ('byAbility' in ev) return { x: ev.x, y: ev.y };
-    if ('foot' in ev && ev.foot) return { foot: ev.foot, x: ev.foot.cx, y: ev.foot.cy };
+    if ('foot' in ev && ev.foot) return { foot: footPic(ev.foot), x: ev.foot.cx, y: ev.foot.cy };
     if ('wave' in ev) return { x: W / 2, y: 520 };
     return proc ? { x: this.peelPos.x, y: this.peelPos.y } : {};
   }
@@ -2935,7 +2956,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         case 'topping':
           return UPGRADE_BY_ID[s.id] ? topSrc(s.id, r.level(s.id)) : null;
         case 'pizza': {
-          const p = this.perkKit.pizzaOf(id);
+          const p = this.perkKit.pizzaOf(id, this.allPizzas());
           return p ? { key: `pizza:${p.type.id}`, name: p.type.name, img: pizzaPortraitURL(p.type.id), tip: p.perkLine } : null;
         }
         case 'meta':

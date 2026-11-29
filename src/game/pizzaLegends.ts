@@ -28,7 +28,7 @@ import { Legends6View, LEGEND6_SFX } from './legendView6';
 import { Act7Legends } from '../core/legends7';
 import { Legends7View, LEGEND7_SFX } from './legendView7';
 import { clockOf } from '../core/clock';
-import type { LegendArena, LegendHost } from '../core/legendHost';
+import type { LegendActs, LegendArena, LegendHost } from '../core/legendHost';
 
 /** Sounds the Legendaries' perks play that aren't loaded at boot: Nonna's spoon and rolling pin, the Head Waiter's
  *  tray, wood and sauce smacks. All credited already. (The Legendaries' own synthesized sounds, sfx_legendbake,
@@ -53,7 +53,7 @@ export const LEGEND_SFX = [
   ...LEGEND7_SFX,
 ];
 
-export class LegendKit {
+export class LegendKit implements LegendActs {
   private a: Arena;
   private sc: Phaser.Scene;
   /** Sprites in flight (dropped at once if the scene goes). */

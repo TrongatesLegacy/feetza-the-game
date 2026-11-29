@@ -17,8 +17,8 @@
 // the field). A trigger hands its actions to the host's runner whole (ActionHost.actions), so actions that share a
 // target hit the same feet ("…then burn them").
 
-import type { Foot } from '../game/Foot';
-import type { Pizza } from '../game/Pizza';
+import type { FootState as Foot } from '../core/foot';
+import type { PizzaState as Pizza } from '../core/pizza';
 import type { AnyEvent } from './events';
 import { applyStatus, holdMark, pickEnh, SlowStack, type DpsData, type MaybeEnh, type SlowStackId, type StatusData } from './status';
 import { condTags, holdsCond, type CondCtx, type CondData } from './cond';

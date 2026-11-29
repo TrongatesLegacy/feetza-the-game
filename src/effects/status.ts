@@ -16,7 +16,7 @@
 // - Stone: a stun that only takes on an ordinary foot. Bosses, mini-bosses (their Ghost echoes and twins too) and
 //   feet a fight moves by hand (puppets, free feet) are never turned to stone: their fights' scripts stand.
 
-import type { Foot } from '../game/Foot';
+import type { FootState as Foot } from '../core/foot';
 import type { FootState } from '../core/foot';
 import type { Mult, Percent, Seconds } from './units';
 

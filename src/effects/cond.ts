@@ -2,8 +2,8 @@
 // Cond.Burning…), about the moment itself (Cond.NotEcho, Cond.Perfect) or the field (Cond.AnyFoot(…)), combined with
 // Cond.All, Cond.Any and Cond.Not. They're plain data, so "which perks care about bosses?" is a search.
 
-import type { Foot } from '../game/Foot';
-import type { Pizza } from '../game/Pizza';
+import type { FootState as Foot } from '../core/foot';
+import type { PizzaState as Pizza } from '../core/pizza';
 import type { AnyEvent } from './events';
 import type { TagId } from './tags';
 import { Tag } from './tags';

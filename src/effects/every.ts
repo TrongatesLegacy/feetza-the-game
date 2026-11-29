@@ -25,7 +25,7 @@ import { condTags, holdsCond, type CondData } from './cond';
 import { GameEvent } from './events';
 import { effectKind } from './kind';
 import { withField } from './chain';
-import type { Foot } from '../game/Foot';
+import type { FootState as Foot } from '../core/foot';
 import { chained, Scope } from './trigger';
 import { Tag, TriggerKind } from './tags';
 import type { Seconds } from './units';

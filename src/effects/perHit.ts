@@ -13,7 +13,7 @@
 // Grow.By multiplies by a one-off's own factor (a prop's: the Gorgon's stone, the Bifröst). Then the stat's floor.
 // The strength is the grant's: the table's for Scope.Table, the pizza's own for Scope.Each and Scope.Target.
 
-import type { Foot } from '../game/Foot';
+import type { FootState as Foot } from '../core/foot';
 import { condTags, holdsCond, type CondData } from './cond';
 import { pizzaOf } from './events';
 import { effectKind } from './kind';
