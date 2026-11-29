@@ -5,21 +5,83 @@
 //   L6 Tidal Tiki (Milestone): the Beach's tide washing over the table.
 // Their gates are in src/game/legendary.ts; their perks run in src/game/pizzaLegends.ts; their toppings are drawn in
 // src/content/art/toppings-p9.ts; their auras and signatures in src/game/legendAuras.ts.
-// perkText must stay at 40 characters or fewer (one card line).
+// Their card text is generated from what each declares, or written by hand in `text` (src/game/pizzaText.ts); it must fit
+// the shop's table tiles and counter rows (npm run golden checks it).
+
 import type { PizzaType } from '../../data/pizzas';
+import { Pizza } from '../../data/pizzaDefs';
+import { PizzaId, PizzaPerk, Shape, Base, Route, Crust } from '../../data/pizzaNames';
+import { ToppingArt } from '../../data/toppingArt';
 import { Rarity } from '../../data/rarity';
+import { Cond, Effect, Guard, Outlives, Pick, Scope, Unit } from '../../effects';
+import { C, Custom, FeetUp } from '../../data/perkVocab';
 
 export const pizzas: PizzaType[] = [
-  {
-    id: 'bigtoppie', name: 'Big Top Pie', perk: 'bigTopCannon', perkText: 'Cannon pie ×8 every 20s; all feet laugh',
-    shape: 'round', base: 'tomato', cheese: 0, toppings: ['bigTopCanopy', 'clownNose', 'popcorn', 'confettiSprinkles', 'marqueeCrust'], crust: '#e0a050', cost: 2200, route: 'rare', rarity: Rarity.Legendary, act: 2,
-  },
-  {
-    id: 'sandcastlecitadel', name: 'Sandcastle Citadel', perk: 'citadelWall', perkText: 'Each wave the citadel blocks 3 stomps',
-    shape: 'round', base: 'white', cheese: 0, toppings: ['citadelSand', 'citadelWalls', 'vongole', 'samphire', 'sandCrust'], crust: '#e0a858', cost: 2600, route: 'pizzeria', rarity: Rarity.Legendary, act: 2,
-  },
-  {
-    id: 'tidaltiki', name: 'Tidal Tiki', perk: 'tidalWash', perkText: 'Every 4th wave: feet washed up, +1 slice',
-    shape: 'round', base: 'bbq', cheese: 0, toppings: ['tikiSurf', 'grilledPineapple', 'tikiMask', 'hibiscus', 'coconutCrust'], crust: '#d89448', cost: 2300, route: 'milestone', rarity: Rarity.Legendary, act: 2,
-  },
+  Pizza({
+    id: PizzaId.BigTopPie, name: 'Big Top Pie', perk: PizzaPerk.BigTopCannon,
+    shape: Shape.Round, base: Base.Tomato, cheese: 0, toppings: [ToppingArt.BigTopCanopy, ToppingArt.ClownNose, ToppingArt.Popcorn, ToppingArt.ConfettiSprinkles, ToppingArt.MarqueeCrust], crust: Crust('#e0a050'), cost: 2200, route: Route.Rare, rarity: Rarity.Legendary, act: 2,
+    text: {
+      plain: 'Cannon pie ×8 every 20s; all feet laugh',
+      enhanced: 'Cannon pie ×8 every 13s; all feet laugh',
+      scene: [8],
+    },
+    effects: [
+      Effect.Every(
+        Unit.Seconds(20),
+        C(Custom.Cannon),
+        { tickIf: Cond.AnyFoot(FeetUp), at: Pick.Toughest(Cond.All(FeetUp, Cond.Down(Unit.Px(120)))) },
+      ),
+    ],
+  }),
+  Pizza({
+    id: PizzaId.SandcastleCitadel, name: 'Sandcastle Citadel', perk: PizzaPerk.CitadelWall,
+    shape: Shape.Round, base: Base.White, cheese: 0, toppings: [ToppingArt.CitadelSand, ToppingArt.CitadelWalls, ToppingArt.Vongole, ToppingArt.Samphire, ToppingArt.SandCrust], crust: Crust('#e0a858'), cost: 2600, route: Route.Pizzeria, rarity: Rarity.Legendary, act: 2,
+    text: {
+      plain: 'Each wave the citadel blocks 3 stomps',
+      enhanced: 'Each wave the citadel blocks 4 stomps',
+      scene: [3, 4],
+    },
+    effects: [
+      Effect.Defend(
+        Guard.Wall,
+        C(Custom.CitadelWall),
+        { scope: Scope.Field, when: Cond.Not(Cond.Haunted), outlives: Outlives.Props },
+      ),
+      Effect.OnEnhanced(
+        C(Custom.CitadelPennant),
+        { scope: Scope.Own, outlives: Outlives.OwnMoment },
+      ),
+      Effect.WaveClose(
+        C(Custom.CitadelDown),
+        { scope: Scope.Field, outlives: Outlives.TidyUp },
+      ),
+      Effect.WaveStart(
+        C(Custom.CitadelUp),
+        { scope: Scope.Field, outlives: Outlives.TidyUp },
+      ),
+    ],
+  }),
+  Pizza({
+    id: PizzaId.TidalTiki, name: 'Tidal Tiki', perk: PizzaPerk.TidalWash,
+    shape: Shape.Round, base: Base.Bbq, cheese: 0, toppings: [ToppingArt.TikiSurf, ToppingArt.GrilledPineapple, ToppingArt.TikiMask, ToppingArt.Hibiscus, ToppingArt.CoconutCrust], crust: Crust('#d89448'), cost: 2300, route: Route.Milestone, rarity: Rarity.Legendary, act: 2,
+    text: {
+      plain: 'Every 4th wave: feet washed up, +1 slice',
+      enhanced: 'Every 3rd wave: feet washed up, +1 slice',
+      scene: [1, 3, 4],
+    },
+    effects: [
+      Effect.WaveClose(
+        C(Custom.TideOff),
+        { scope: Scope.Field, outlives: Outlives.TidyUp },
+      ),
+      Effect.WaveStart(
+        C(Custom.TideReady),
+        { scope: Scope.Field, outlives: Outlives.TidyUp },
+      ),
+      Effect.EachFrame(
+        C(Custom.TideTick),
+        { scope: Scope.Field, outlives: Outlives.Props },
+      ),
+    ],
+  }),
 ];

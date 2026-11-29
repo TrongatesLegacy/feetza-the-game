@@ -3,8 +3,10 @@
 // out by the game's own code, compared with the committed snapshot to 1e-9.
 //
 //   npm run golden             compare with scripts/golden/stats.json and list every difference (exit 1 if any); and
-//                              the card text checks (src/devCardText.ts): overrides against the effects, and every
-//                              topping's text fits a shop card at desktop and phone size (exit 1 on any problem)
+//                              the card text checks (src/devCardText.ts): toppings' and pizzas' hand-written text
+//                              against their effects, the pizzas' moment order, every topping picture drawn, every
+//                              topping's text fits a shop card and every pizza's the shop's table tiles and counter
+//                              rows, at desktop and phone size (exit 1 on any problem)
 //   npm run golden -- --write  write the snapshot (after a change that's meant to move numbers)
 //   --cache-dir <dir>          Vite's dependency cache (default node_modules/.vite; or SIM_CACHE_DIR)
 //
@@ -106,6 +108,7 @@ try {
   const audit = await evalJs('return F.cardTextAudit()');
   textProblems.push(...audit.problems);
   console.log(`Card text: ${audit.generated} toppings generated, ${audit.overridden.length} with a hand-written side (${audit.overridden.join(', ')}), ${audit.scene} the scene's own`);
+  console.log(`Pizza text: ${audit.pizzas.generated} pizzas generated, ${audit.pizzas.overridden.length} with a hand-written side`);
   // the effects audit (src/devEffectsAudit.ts): every item declares an effect, every one shows on STATS or a card, and
   // every trigger keeps the off-switch (or says why it outlives its pizzas)
   const fx = await evalJs('return F.effectsProblems()');
@@ -122,6 +125,10 @@ try {
     const fails = await evalJs('return F.cardTextFit()');
     for (const f of fails) textProblems.push(`${f.id} LV${f.lvl} (${f.heat}, ${f.meter}, ${f.cards} cards, ${name}): ${f.lines} lines, more than the card's 4`);
     console.log(`Card text fit (${name} ${width}×${height}): ${fails.length ? `${fails.length} too long` : 'every topping fits'}`);
+    // every pizza's text in the shop's table tiles and counter rows (src/devCardText.ts pizzaFit)
+    const pfails = await evalJs('return F.pizzaTextFit()');
+    for (const f of pfails) textProblems.push(`pizza ${f.id} ${f.side} (${f.meter}, ${f.where}, ${name}): ${f.lines} lines, more than it has room for`);
+    console.log(`Pizza text fit (${name} ${width}×${height}): ${pfails.length ? `${pfails.length} too long` : 'every pizza fits'}`);
   }
 } finally {
   await shutdown();

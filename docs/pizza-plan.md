@@ -520,7 +520,7 @@ Checked in a `?dev` game by script (`scratchpad/pizza-legends1/tests.js`, log `p
 - **Cards everywhere:** the gold frame's living border (step 1) turns through the pizza's own colours (`tierAttrs(r, id)` adds `--la`/`--lb`) and its pie breathes and glows in them, on the counter, the shop table, the Pizzeria, the Pizzapedia, the new-run screen, and now the swap window (its tiles and the incoming pizza are framed by tier, every tier).
 - **Peels:** `LEGEND_PEEL` in `src/art/peelPizza.ts` (filled by `src/content/art/legend-peels-p8.ts`): the aura drawn on the peel behind the pie and over its rim, what it sheds each frame, and a show-piece smack (Nonna's ladle swinging across the board with ragù and flour; the tray spinning round the pie, flashing; the oven's breath, a gold flash, steam and embers).
 - **Echo and borrowing:** Arcobaleno never borrows a Legendary's perk. Echo Slice copies Nonna's ladle (one more swat a wave) and Silver Service (the tray twice as often); The First Bake is once a run, so it's in `ECHO_SKIP` (and `BORROW_SKIP`). The possessed pizza grants none (`with()`), as always.
-- **To add a Legendary:** its pizza with `rarity: 'legendary'`, `act` and its route; a `LEGEND_LOOK` entry; `AURAS[id]` and `SIGNATURES[id]`; its perk in `pizzaLegends.ts` (hooked from the Epics' kit), its `ENHANCED_PERK` text and STATS tile; its `LEGEND_PEEL[id]`; its ability (and spec if meter-fired); a milestone Legendary its `MILESTONES` entry and `milestoneProgress` case. Gates, counter and reveal moments, card borders and odds come with `rarity` and `act`.
+- **To add a Legendary:** its pizza with `rarity: Rarity.Legendary`, `act` and its route, declared as section 18 says (its effects and card text on the pizza); a `LEGEND_LOOK` entry; `AURAS[id]` and `SIGNATURES[id]`; its rules in a core file of its act (`src/core/legends*.ts`) and its looks in a view file (`src/game/legendView*.ts`); its STATS tile; its `LEGEND_PEEL[id]`; its ability (and spec if meter-fired); a milestone Legendary its `MILESTONES` entry and `milestoneProgress` case. Gates, counter and reveal moments, card borders and odds come with `rarity` and `act`. (Updated for core-4: section 18.)
 
 **STATS tab.** "Nonna's ladle" (1 stomp a wave; the foot takes ×5, with what that comes to on this heat, ×9.3 smacks on Hot) and "The First Bake" (+1 slice over max, once a run; every pizza starts each wave fresh) under Sustain; "Silver service" (every 15 s) under Crowd control.
 
@@ -632,7 +632,7 @@ Checked in a `?dev` game by script (`scratchpad/js/tests.js`, log `pizza-legends
 
 ## 15. Step 5, batch 4, as built (2026-11-28)
 
-Act 4's three Legendaries of section 3 (L10–L12), in `src/content/pizzas/p11.ts`: the first batch built on the effect system (docs/effects-plan.md, "How to add a new item") and under the core split's rules (docs/core-split-plan.md, "New content during the split"). The table now has 162 pizzas: Common 60, Rare 50, Epic 40, Legendary 12. Their perks are declared in `src/game/perkEffects.ts` (their numbers once, in `ACT4`), their rules run in `src/game/pizzaLegends4.ts` (an `Act4Legends` the Legendary kit owns), and everything they look and sound like is in a view file of its own, `src/game/legendView4.ts`, which only draws what the rules' plain state objects say. Auras and signatures: `src/game/legendAuras4.ts`; toppings: `src/content/art/toppings-p11.ts`; props: `src/art/perkPropsLegend4.ts`; living peels: `src/content/art/legend-peels-p11.ts`.
+Act 4's three Legendaries of section 3 (L10–L12), in `src/content/pizzas/p11.ts`: the first batch built on the effect system (docs/effects-plan.md, "How to add a new item") and under the core split's rules (docs/core-split-plan.md, "New content during the split"). The table now has 162 pizzas: Common 60, Rare 50, Epic 40, Legendary 12. Their perks are declared in `src/game/perkEffects.ts` (their numbers once, in `ACT4`; since core-4, on each pizza in `src/content/pizzas/p11.ts`, the numbers in `src/data/perkVocab.ts`), their rules run in `src/game/pizzaLegends4.ts` (since core-4: `src/core/legends4.ts`) (an `Act4Legends` the Legendary kit owns), and everything they look and sound like is in a view file of its own, `src/game/legendView4.ts`, which only draws what the rules' plain state objects say. Auras and signatures: `src/game/legendAuras4.ts`; toppings: `src/content/art/toppings-p11.ts`; props: `src/art/perkPropsLegend4.ts`; living peels: `src/content/art/legend-peels-p11.ts`.
 
 **The act mapping.** Checked against `src/data/stages.ts`: Act 4 (Home Cooking) is stages 7–8, the Kitchen (mini-boss the Dough Boy, boss Nonna) and Old Town (the Pigeon King, the Gargoyle), waves 31–40. The act's boss (the Pizzeria gate) is the Gargoyle. **Two of the draft's themes were other acts'**: the Kraken is Act 5's (the Pier) and the Phantom King Act 6's (the Cellar). As section 14 did for Roar Roast, the perks and routes are kept exactly and the pizzas re-themed to Act 4:
 - **L10 Kraken's Catch → Pigeon King's Catch** (Old Town, the Pigeon King): the tentacle that drags a diving foot off the table is the King's own pigeon carrying it off. The milestone "beat the Kraken on Hot" becomes **beat the Pigeon King on Hot or hotter** (`pigeonHot`, recorded as it happens; a Ghost echo doesn't count). The aura's "rippling water" became Old Town's lamplight and the pigeon strutting round the plate.
@@ -689,7 +689,7 @@ Act 4's three Legendaries of section 3 (L10–L12), in `src/content/pizzas/p11.t
 
 ## 16. Step 5, batch 5, as built (2026-11-29)
 
-Act 5's three Legendaries of section 3 (L13–L15), in `src/content/pizzas/p12.ts`, on the effect system and under the core split's stage 2 (one game clock, fixed steps). The table now has 165 pizzas: Common 60, Rare 50, Epic 40, Legendary 15. Their perks are declared in `src/game/perkEffects.ts` (their numbers once, in `ACT5`), their rules run in `src/game/pizzaLegends5.ts` (an `Act5Legends` the Legendary kit owns), and their looks and sounds are in a view file of their own, `src/game/legendView5.ts`, which only draws what the rules' plain state objects (`Glide`, `Avalanche`) say. Auras and signatures: `src/game/legendAuras5.ts`; toppings: `src/content/art/toppings-p12.ts`; props: `src/art/perkPropsLegend5.ts`; living peels: `src/content/art/legend-peels-p12.ts`.
+Act 5's three Legendaries of section 3 (L13–L15), in `src/content/pizzas/p12.ts`, on the effect system and under the core split's stage 2 (one game clock, fixed steps). The table now has 165 pizzas: Common 60, Rare 50, Epic 40, Legendary 15. Their perks are declared in `src/game/perkEffects.ts` (their numbers once, in `ACT5`; since core-4, on each pizza in `src/content/pizzas/p12.ts`, the numbers in `src/data/perkVocab.ts`), their rules run in `src/game/pizzaLegends5.ts` (since core-4: `src/core/legends5.ts`) (an `Act5Legends` the Legendary kit owns), and their looks and sounds are in a view file of their own, `src/game/legendView5.ts`, which only draws what the rules' plain state objects (`Glide`, `Avalanche`) say. Auras and signatures: `src/game/legendAuras5.ts`; toppings: `src/content/art/toppings-p12.ts`; props: `src/art/perkPropsLegend5.ts`; living peels: `src/content/art/legend-peels-p12.ts`.
 
 **The act mapping.** Checked against `src/data/stages.ts`: Act 5 (Sea and Skates) is stages 9–10, the Pier (mini-boss the Jellyfish Flip-Flop, boss the Kraken) and the Rink (Milkshake Max, the Queen of the Rink), waves 41–50. The act's boss (the Pizzeria gate) is the Queen of the Rink. **Two of the draft's themes were Act 6's** (Cold and Dark: the Yeti's Slopes and the Cellar), so, as sections 14 and 15 did, the perks and routes are kept exactly and the pizzas re-themed to Act 5:
 - **L13 Queen's Glide** fits as drafted (the Rink, the Queen of the Rink).
@@ -750,7 +750,7 @@ Act 5's three Legendaries of section 3 (L13–L15), in `src/content/pizzas/p12.t
 
 ## 17. Step 5, batch 6, as built (2026-11-29)
 
-Act 6's three Legendaries, in `src/content/pizzas/p13.ts`, on the effect system and under the core split's stages 2 and 3 (one game clock, fixed steps, state apart from pictures). The table now has 168 pizzas: Common 60, Rare 50, Epic 40, Legendary 18. Their perks are declared in `src/game/perkEffects.ts` (their numbers once, in `ACT6`), their rules run in `src/game/pizzaLegends6.ts` (an `Act6Legends` the Legendary kit owns), and their looks and sounds are in a view file of their own, `src/game/legendView6.ts`, which only draws what the rules' plain state objects (`Charge`, `Rewind`) say. Auras and signatures: `src/game/legendAuras6.ts`; toppings: `src/content/art/toppings-p13.ts`; props: `src/art/perkPropsLegend6.ts`; living peels: `src/content/art/legend-peels-p13.ts`.
+Act 6's three Legendaries, in `src/content/pizzas/p13.ts`, on the effect system and under the core split's stages 2 and 3 (one game clock, fixed steps, state apart from pictures). The table now has 168 pizzas: Common 60, Rare 50, Epic 40, Legendary 18. Their perks are declared in `src/game/perkEffects.ts` (their numbers once, in `ACT6`; since core-4, on each pizza in `src/content/pizzas/p13.ts`, the numbers in `src/data/perkVocab.ts`), their rules run in `src/game/pizzaLegends6.ts` (since core-4: `src/core/legends6.ts`) (an `Act6Legends` the Legendary kit owns), and their looks and sounds are in a view file of their own, `src/game/legendView6.ts`, which only draws what the rules' plain state objects (`Charge`, `Rewind`) say. Auras and signatures: `src/game/legendAuras6.ts`; toppings: `src/content/art/toppings-p13.ts`; props: `src/art/perkPropsLegend6.ts`; living peels: `src/content/art/legend-peels-p13.ts`.
 
 **The act mapping.** Checked against `src/data/stages.ts`: Act 6 (Cold and Dark) is stages 11–12, the Slopes (mini-boss the Lumberjack, boss the Yeti Ski Boot) and the Cellar (the Poltergeist, the Zombie Loafer; boss the Phantom King, shown in the game as **the Ghost of Feet Past**), waves 51–60. The act's boss (the Pizzeria gate) is the Ghost of Feet Past. The draft had only Hammy Ha for Act 6 and five for Act 9, and batches 4 and 5 had already used the Yeti's, the Cellar's and the Phantom King's drafts elsewhere, so two of Act 9's spares moved here with their perks and routes, re-themed (section 3's table and its act note now show three for each act; Act 9 keeps L23 Gorgon's Last Look, L24 Ariadne's Thread and L25 Triple Crown):
 - **L27 Hammy Ha** keeps its name and its move, themed to the Slopes as the draft allowed: the ham is Alpine speck (the mountains' own ham), the cheese Alpine fontina, the crust dusted with mountain snow, "charged up on the Slopes". It fits without forcing it, so nothing else changed.
@@ -805,6 +805,49 @@ Act 6's three Legendaries, in `src/content/pizzas/p13.ts`, on the effect system 
 **Reviewed** (one independent code and visual review). Fixed from it: the igloo knocked back bosses and mini-bosses caught mid-stomp (only an ordinary foot bounces off it now, as off the Cathedral's stone); a piercing stomp through an igloo now says "PIERCED!" as it does through shields and traps; the beam now also reaches a foot coming down on its pie (within 40 px below the pie's top); a rewind waiting its 0.6 s is dropped with the run (it no longer heals or lifts after a new run starts); the clock's side reads the screen's middle from the config; the igloo's quip plays smaller in a boss fight. Kept as designed: a Witching Hour stale or perk-frozen as the wave starts has no rewinds that wave (as Brain Freeze's freezes are set as the wave starts). Checked after: the perk tests give the same numbers, a mini-boss's stomp on an igloo is blocked with no knock, `npm run check` passes.
 
 **Not done here.** A charge, a rewind in its 0.6 s and the rewinds left this wave aren't saved with a run (a continued run's next wave sets them again); the igloos are (on the pizzas). Act 6 has no milestone Legendary, so there's no new milestone listing. The F.contrast/F.layout findings on the Pizzeria and the Pizzapedia are the tier tags' (cut off at the frames' edge, by design), and the new-run screen's red headings' (as before); the table at desktop and phone size is clean.
+
+---
+
+## 18. Declaring a new pizza (core-4, 2026-11-29)
+
+Since core-4 every pizza is declared in one place, with typed names, like a topping (docs/effects-plan.md, "Pizzas declared like toppings"). The remaining Legendary batches use this.
+
+**1. Its names** (`src/data/pizzaNames.ts`, a leaf module): add its id to `PizzaId` (the key is its name, the string its saved id: `MeteoriteMargherita: 'meteorite'`) and its perk to `PizzaPerk` (`Meteor: 'meteor'`). Its toppings' pictures are `ToppingArt` names (`src/data/toppingArt.ts`): a new picture gets its name there and its drawer registered under it (`registerTopping(ToppingArt.X…)`, typed, in `src/content/art/toppings-p*.ts`). `npm run golden` fails on a name nothing draws.
+
+**2. The pizza**, with the builder (`src/data/pizzaDefs.ts`), in its batch's file (`src/content/pizzas/p14.ts`…):
+
+```ts
+Pizza({
+  id: PizzaId.HammyHa, name: 'Hammy Ha', perk: PizzaPerk.HammyBeam,
+  shape: Shape.Round, base: Base.White, cheese: 0, toppings: [ToppingArt.KiMelt, ToppingArt.SpeckRibbons], crust: Crust('#e2a860'),
+  cost: 2700, route: Route.Rare, rarity: Rarity.Legendary, act: 6,
+  text: {
+    plain: 'Every 20s a HA! beam up its lane: ×6',
+    enhanced: 'Every 13s a HA! beam up its lane: ×6',
+    scene: [ACT6.beam],
+  },
+  effects: [
+    Effect.Every(
+      ACT6.beamEvery,
+      C(Custom.HammyCharge),
+      { tickIf: Cond.AnyFoot(FeetUp), at: Pick.Front(Beamable) },
+    ),
+    Effect.WaveClose(
+      C(Custom.HammyDown),
+      { scope: Scope.Field, outlives: Outlives.TidyUp },
+    ),
+  ],
+}),
+```
+
+- **What it does, beside it**: `stats: (c) => [...]` for numbers at the table's strength c (`Effect.Stat`, `Op.Boost(scale(Unit.Percent(10), c))`), `tips` for tips from feet, `table: (c) => [...]` for a number worked out from the whole table (a `Grows` value), and `effects` for its triggers (`Effect.Every`, `OnKill`, `Defend`…) and rules (`Effect.Rule`). It won't compile without at least one. A Legendary's numbers go once in its act's table (`ACT7` in `src/data/perkVocab.ts`), read by its effects, its rules and its STATS tile; its one-offs are `Custom` ids there too, and its looks `Look` ids.
+- **Its moment order**: each of its triggers gets a line in `src/data/perkOrder.ts`, where it belongs on its moment (`[PizzaPerk.X, TriggerKind.Defend]`: a stomp defence before the walls; a wave's start before The First Bake, which is last). `npm run golden` fails on a trigger with no line.
+- **Its card text** is generated from the declarations (`src/game/pizzaText.ts`): stats in their stat's words, rules in their rule's `card` words (`RULE_DEFS`, `src/effects/rule.ts`), per-hit numbers as "+15% damage to fast feet", the enhanced line at strength 1.5 or the rules' enhanced values. Write `text: { plain, enhanced }` only where that can't say it (a one-off the kit runs: most Legendaries) or says it worse, and list in `scene` the numbers the kit owns (from its act's table: `scene: [ACT7.blast]`). `npm run golden` checks every number in a hand-written text against the declarations and `scene`, and that every pizza's text fits the shop's table tiles and counter rows at desktop and phone size.
+- **Its rules in the core**: a Legendary's rules go in `src/core/legends7.ts` (plain TypeScript: `FootState`, `PizzaState`, the game clock through `LegendArena.clock()`, the kit through `LegendHost`), its looks in `src/game/legendView7.ts`, which implements the act's `Legends7Look` (every moment the rules tell it, with plain state objects); a view reaches a foot's or a pizza's picture through `footPic` / `pizzaPic` (`src/game/view/pictures.ts`). The kit (`src/game/pizzaLegends.ts`) owns `act7` and its `Custom` one-offs call in (`src/game/pizzaPerks.ts` CUSTOM). The lint rule `effects/core-is-plain` keeps Phaser out of the rules.
+
+**3. Names in checks**: a route, shape or base compared anywhere is typed (`p.route === Route.Rare`), a milestone's prize is a `PizzaId`; the lint rule `effects/typed-pizza-names` says so.
+
+**4. Check it**: `npm run check` (types, the lint rules, golden: card text, its fit, the effects audit, the moment order); a `--lineup` sim of it plain and `--enhance`d; `?dev` play of its showpiece.
 
 ---
 

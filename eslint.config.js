@@ -45,6 +45,7 @@ export default tseslint.config(
       'effects/op-needs-unit': 'error',
       'effects/no-loose-strings': 'error',
       'effects/typed-item-names': 'error',
+      'effects/typed-pizza-names': 'error',
     },
   },
   // step 4's guards (docs/effects-plan.md, "Step 4"): game code never checks a pizza perk by name (the perks'

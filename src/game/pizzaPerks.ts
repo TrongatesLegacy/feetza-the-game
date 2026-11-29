@@ -35,6 +35,7 @@ import { runAction } from '../effects/actions';
 import { legendDmg } from './legendary';
 import type { AtData } from '../effects/actions';
 import { PerkBus, type BusHost } from './perkBus';
+import { PERK_TABLE } from './perkStats';
 import { Custom, Factor, Flag, Look, type CustomId, type FactorId, type FlagId, type LookId } from './perkEffects';
 import { pizzaOf } from '../effects/events';
 import { Rule } from '../effects/rule';
@@ -257,7 +258,7 @@ export class PizzaPerkKit {
       wave: () => this.wave(),
       boost: () => this.boost(),
       later: (ms, fn) => void clockOf(this.sc).after(ms, fn),
-      // (Phantom Waltz's friendly ghost, or Second Rise's risen dough: src/game/pizzaLegends4.ts)
+      // (Phantom Waltz's friendly ghost, or Second Rise's risen dough: src/core/legends4.ts)
       summon: (ally, fire) => {
         if (!fire.foot) return;
         if (ally === Ally.RisenDough) this.legends.act4.rise(fire.foot, fire.perk as PizzaPerk, fire.k(), fire.pizzas);
@@ -735,7 +736,7 @@ export class PizzaPerkKit {
     [Custom.TideTick]: ({ ev, pizzas }) => this.legends.tideTick('dt' in ev ? ev.dt : 0, pizzas),
     [Custom.Cannon]: ({ foot }) => void (foot && this.legends.cannon(foot)),
     [Custom.Tray]: () => this.legends.tray(),
-    // ——— Act 4's Legendaries (src/game/pizzaLegends4.ts) ———
+    // ——— Act 4's Legendaries (src/core/legends4.ts) ———
     [Custom.PigeonCatch]: ({ foot, pizzas }) => !!foot && this.legends.act4.catchFoot(foot, pizzas),
     [Custom.DoughTick]: ({ ev }) => this.legends.act4.doughTick('dt' in ev ? ev.dt : 0),
     [Custom.DoughDown]: () => this.legends.act4.doughDown(),
@@ -746,7 +747,7 @@ export class PizzaPerkKit {
     [Custom.CathedralUp]: ({ perk }) => this.legends.act4.stoneUp(perk as PizzaPerk),
     [Custom.CathedralTick]: ({ perk }) => this.legends.act4.stoneTick(perk as PizzaPerk),
     [Custom.CathedralDown]: () => this.legends.act4.stoneDown(),
-    // ——— Act 5's Legendaries (src/game/pizzaLegends5.ts) ———
+    // ——— Act 5's Legendaries (src/core/legends5.ts) ———
     [Custom.QueenGlide]: (fire) => !!fire.foot && this.legends.act5.glide(fire.foot, fire.k(), fire.pizzas),
     [Custom.FreezeReady]: () => this.legends.act5.freezeReady(),
     [Custom.FreezeWatch]: ({ perk }) => this.legends.act5.freezeWatch(perk as PizzaPerk),
@@ -755,7 +756,7 @@ export class PizzaPerkKit {
       const p = pizzaOf(ev);
       return !!p && this.legends.act5.hoardLost(p);
     },
-    // ——— Act 6's Legendaries (src/game/pizzaLegends6.ts) ———
+    // ——— Act 6's Legendaries (src/core/legends6.ts) ———
     [Custom.HammyCharge]: ({ foot, perk }) => !!foot && this.legends.act6.charge(foot, perk as PizzaPerk),
     [Custom.HammyDown]: () => this.legends.act6.chargesDown(),
     [Custom.RewindReady]: ({ perk }) => this.legends.act6.rewindReady(perk as PizzaPerk),
@@ -887,50 +888,17 @@ export class PizzaPerkKit {
   /** The table-shaped perks, on the capped stats (the ledger's Table phase). skip: pizzas whose perk is off (the
    *  Ghost's). A perk the whole table shares is shared by the pizzas granting it, by strength. */
   modifiers(L: Ledger, skip: (Pizza | null | undefined)[] = []): void {
-    const put = (source: SourceRef, list: EffectData[]) => applyAll(list, { ledger: L, source, phase: Phase.Table });
+    const put = (source: SourceRef, list: readonly EffectData[]) => applyAll(list, { ledger: L, source, phase: Phase.Table });
     const shared = (perk: PizzaPerk): SourceShare => this.run.withBoost(Object.fromEntries(this.with(perk).filter((p) => !skip.includes(p)).map((p) => [this.srcOf(p), this.pk(p) / this.boost()])) as SourceShare);
     /** One pizza, with Napoletana's part of it. */
     const one = (p: Pizza) => this.run.withBoost({ [this.srcOf(p)]: 1 });
     const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
-    // Napoli DOC: +5% damage for every kind of pizza out
-    const variety = this.c('varietyDmg');
-    if (variety) put(shared('varietyDmg'), [
-      Effect.Stat(
-        Stat.Damage,
-        Op.Boost(Grows((x) => Unit.scale(Unit.scale(Unit.Percent(5), variety), x.kinds), (x) => `${many(x.kinds, 'kind', 'kinds')} of pizza out`)),
-      ),
-    ]);
-    // Peel Collector: +1% damage for every 10 peels owned
-    const peels = this.c('peelDmg');
-    if (peels) put(shared('peelDmg'), [
-      Effect.Stat(
-        Stat.Damage,
-        Op.Boost(Grows((x) => Unit.scale(Unit.scale(Unit.Percent(1), peels), Unit.groups(x.peels, 10)), (x) => `${many(x.peels, 'peel', 'peels')} owned`)),
-      ),
-    ]);
-    // Combo Champ: the whole combo window (its base length too) lasts longer
-    const combo = this.c('comboLong');
-    if (combo) put(shared('comboLong'), [
-      Effect.Stat(
-        Stat.ComboBonus,
-        Op.Boost(Unit.of(UnitKind.Percent, combo)),
-      ),
-    ]);
-    // there's no smack cooldown, so "faster smacks" are extra quick follow-up smacks
-    const speed = this.c('smackSpeed');
-    if (speed) put(shared('smackSpeed'), [
-      Effect.Stat(
-        Stat.DoubleChance,
-        Op.Add(Unit.scale(Unit.Chance(15), speed)),
-      ),
-    ]);
-    const crust = this.c('crustRun');
-    if (crust) put(shared('crustRun'), [
-      Effect.Stat(
-        Stat.CrustBonus,
-        Op.Add(Unit.scale(Unit.Percent(10), crust)),
-      ),
-    ]);
+    // the perks declaring a table number (each pizza's `table`: Napoli DOC's variety, Peel Collector, Combo Champ, Speed
+    // Slice, the crust run), in the pizzas' order, then the ones worked out from their own pizza below
+    for (const [perk, table] of PERK_TABLE) {
+      const k = this.c(perk);
+      if (k) put(shared(perk), table(k));
+    }
     // Colossus Forge: +1% damage a wave survived this run (up to +40%; enhanced 1.5% and 60%)
     for (const p of this.with('forgeWaves'))
       if (!skip.includes(p)) put(one(p), [

@@ -22,7 +22,7 @@ import { HIT_STATS, type HitQuery, type HitStatId } from '../effects/perHit';
 import { Scope, grantsPerk, type OutlivesId, type ScopeId } from '../effects/trigger';
 import type { Foot } from './Foot';
 import type { Pizza } from './Pizza';
-import { PERK_EFFECTS } from './perkEffects';
+import { perkEffects } from './perkEffects';
 import { isBossWave, waveInStage } from './Run';
 
 /** What the bus needs from the kit: the table and its strengths, the field, and the actions' game side. */
@@ -57,7 +57,7 @@ export class PerkBus {
   private folds = new Map<HitStatId, ((q: HitQuery, m: number) => number)[]>();
 
   constructor(private h: BusHost) {
-    for (const [perk, list] of PERK_EFFECTS) {
+    for (const [perk, list] of perkEffects()) {
       const play = this.ctxFor(perk);
       for (const e of list) effects.apply(e, { source: Source.Perk(perk), phase: Phase.Table, level: 1, play });
     }

@@ -8,6 +8,7 @@ import { actionTags, describeAction, runAction, type ActionData, type ActionHost
 import { condTags, holdsCond, type CondCtx, type CondData } from './cond';
 import { footOf, pizzaOf, type AnyEvent, type EventData, type GameEventId } from './events';
 import type { Pizza } from '../game/Pizza';
+import type { PizzaState } from '../core/pizza';
 import type { Foot } from '../game/Foot';
 import type { Chance, Count, Seconds } from './units';
 import type { MaybeEnh } from './status';
@@ -55,7 +56,7 @@ export type OutlivesId = (typeof Outlives)[keyof typeof Outlives];
 
 /** The off-switch, one rule for every source: a pizza grants a perk while it's its Pizza.perk, never while it's
  *  eaten, stale, frozen or possessed. Every scope reads it, and so does a prop tied to an owner pizza. */
-export const grantsPerk = (p: Pizza | null | undefined, perk: string): p is Pizza => !!p && !p.dead && p.perk === perk;
+export const grantsPerk = <P extends PizzaState>(p: P | null | undefined, perk: string): p is P => !!p && !p.dead && p.perk === perk;
 
 /** One grant of a trigger: the pizza firing it (null for the whole table), the pizzas behind it, its strength. */
 export interface Grant {

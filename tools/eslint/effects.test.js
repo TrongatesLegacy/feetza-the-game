@@ -277,6 +277,56 @@ run('typed-item-names', {
   ],
 });
 
+// ——— typed pizza names (tools/eslint/pizzas.js) ———
+const PZ = "import { PizzaId, PizzaPerk, Shape, Base, Route, Crust } from './pizzaNames';\nimport { ToppingArt } from './toppingArt';\n";
+run('typed-pizza-names', {
+  valid: [
+    PZ + "Pizza({ id: PizzaId.Margherita, name: 'Margherita', perk: PizzaPerk.Damage, shape: Shape.Round, base: Base.Tomato, toppings: [ToppingArt.Basil], crust: Crust('#d9963f'), route: Route.Pizzeria });",
+    PZ + 'if (p.route === Route.Rare || p.shape !== Shape.Square || pz.base === Base.Choc) go(); switch (p.route) { case Route.Special: break; }',
+    // other things have shapes and bases of their own (a head, a backdrop), and a name that isn't a pizza's
+    "if (h.shape === 'round' || layer.base === 'tomato' || p.shape === 'oval') go();",
+    // a milestone without a pizza, and a pizza's name in another object
+    "const m = { id: 'runs10', name: 'Play 10 runs' }; const offer = { id: 'x', name: 'Pizza', kind: 'special' };",
+  ],
+  invalid: [
+    {
+      code: PZ + "Pizza({ id: 'margherita', name: 'Margherita', perk: 'damage', shape: 'round', base: 'tomato', toppings: ['mozzarella', ToppingArt.Basil], crust: '#d9963f', route: 'pizzeria' });",
+      output: PZ + "Pizza({ id: 'margherita', name: 'Margherita', perk: PizzaPerk.Damage, shape: Shape.Round, base: Base.Tomato, toppings: [ToppingArt.Mozzarella, ToppingArt.Basil], crust: Crust('#d9963f'), route: Route.Pizzeria });",
+      errors: [{ messageId: 'typed', data: { text: "'margherita'", fix: 'PizzaId.<its name>' } }, ...Array(6).fill({ messageId: 'typed' })],
+    },
+    {
+      // checks, either way round, a switch on a route and a fallback
+      code: PZ + "if (p.route === 'rare' || 'square' !== pz.shape || q.type.base === 'choc') go(); switch (x.route) { case 'pizzeria': break; } const r = p.route ?? 'special';",
+      output: PZ + 'if (p.route === Route.Rare || Shape.Square !== pz.shape || q.type.base === Base.Choc) go(); switch (x.route) { case Route.Pizzeria: break; } const r = p.route ?? Route.Special;',
+      errors: Array(5).fill({ messageId: 'typed' }),
+    },
+    {
+      // no fix when the name isn't in scope
+      code: "if (p.route === 'milestone') go();",
+      output: null,
+      errors: [{ messageId: 'typed', data: { text: "'milestone'", fix: 'Route.Milestone' } }],
+    },
+    {
+      // a picture the art doesn't draw (a typo): no fix, it's named
+      code: PZ + "Pizza({ id: PizzaId.Margherita, toppings: ['mozarella'] });",
+      output: null,
+      errors: [{ messageId: 'typed', data: { text: "'mozarella'", fix: 'ToppingArt.<one of src/data/toppingArt.ts>' } }],
+    },
+    {
+      // a milestone's prize
+      code: PZ + "const m = { id: 'wave10', name: 'Reach wave 10', pizza: 'deepdish' };",
+      output: null,
+      errors: [{ messageId: 'typed', data: { text: "'deepdish'", fix: 'PizzaId.<its name>' } }],
+    },
+    {
+      // a pizza written as a bare object, outside the builder
+      code: PZ + "const p = { id: PizzaId.Margherita, perk: PizzaPerk.Damage, shape: Shape.Round };",
+      output: null,
+      errors: [{ messageId: 'bare' }],
+    },
+  ],
+});
+
 // ——— step 4: no pizza perk checked by name ———
 run('no-perk-names', {
   valid: [

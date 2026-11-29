@@ -1,5 +1,6 @@
-// Act 5's Legendaries' rules (docs/pizza-plan.md, section 16), run by the Legendary kit (src/game/pizzaLegends.ts),
-// which calls in at each moment declared in src/game/perkEffects.ts (their numbers: ACT5) and lends its helpers. What
+// Act 5's Legendaries' rules (docs/pizza-plan.md, section 16), in the core (plain state, no Phaser: docs/core-split-plan.md,
+// stage 4), run by the Legendary kit (src/game/pizzaLegends.ts),
+// which calls in at each moment their pizzas declare (their numbers: ACT5, src/data/perkVocab.ts) and lends its helpers. What
 // they look and sound like is src/game/legendView5.ts: this file decides who, when and how hard; the view only draws
 // what it's told, from the plain state objects here (gameplay never reads a picture).
 //
@@ -23,23 +24,18 @@
 // Gameplay randomness is Math.random (none is needed here), cosmetic crand (the view's); gameplay timing is on the
 // game clock (clockOf), never a Phaser tween.
 
-import { clockOf } from '../core/clock';
 import type { PizzaPerk } from '../data/pizzas';
 import { Action, Hit, SlowStack, Status } from '../effects';
 import { ordinaryFoot, pickEnh } from '../effects/status';
-import type { Arena } from './arena';
-import type { Foot } from './Foot';
-import type { Pizza } from './Pizza';
-import { ACT5 } from './perkEffects';
-import type { LegendHost } from './pizzaLegends';
-import { Legends5View, LEGEND5_SFX } from './legendView5';
-
-export { LEGEND5_SFX };
+import type { FootState } from './foot';
+import type { LegendArena, LegendHost } from './legendHost';
+import type { PizzaState } from './pizza';
+import { ACT5 } from '../data/perkVocab';
 
 /** A glide on its way from the smacked foot to the next in its lane: tweened on the game clock (u: 0 → 1). */
 export interface Glide {
-  from: Foot;
-  to: Foot;
+  from: FootState;
+  to: FootState;
   x0: number;
   y0: number;
   x1: number;
@@ -50,33 +46,47 @@ export interface Glide {
 
 /** Brain Freeze's moment: the pizza that dropped, the pizza whose freeze it was, who froze and who only chilled. */
 export interface Avalanche {
-  dropped: Pizza;
-  src: Pizza;
-  frozen: Foot[];
-  chilled: Foot[];
+  dropped: PizzaState;
+  src: PizzaState;
+  frozen: FootState[];
+  chilled: FootState[];
   sec: number;
   light: boolean;
 }
 
+/** What Act 5's rules tell their view (src/game/legendView5.ts draws it): each moment, with the plain state objects
+ *  above. The view never writes them. */
+export interface Legends5Look {
+  glideOut: (g: Glide, pies: PizzaState[]) => void;
+  glideAt: (g: Glide) => void;
+  glideHit: (g: Glide, beaten: boolean) => void;
+  glideMiss: (g: Glide) => void;
+  avalanche: (av: Avalanche) => void;
+  hoardGrow: (p: PizzaState, pct: number, light: boolean) => void;
+  hoardFull: (p: PizzaState, light: boolean) => void;
+  hoardScatter: (p: PizzaState, n: number, light: boolean) => void;
+  clear: () => void;
+}
+
 export class Act5Legends {
-  private a: Arena;
+  private a: LegendArena;
   private h: LegendHost;
-  readonly view: Legends5View;
+  readonly view: Legends5Look;
   /** Brain Freeze: freezes used this wave. */
   freezesUsed = 0;
   /** Brain Freeze: each pizza above 3 slices at the last look (so a drop is seen once, as it happens). */
-  private above = new WeakMap<Pizza, boolean>();
+  private above = new WeakMap<PizzaState, boolean>();
   /** When the table was last looked at (game seconds): after a gap (the perk off, the shop) it's looked at afresh. */
   private watchAt = -99;
 
-  constructor(arena: Arena, host: LegendHost, view: Legends5View) {
+  constructor(arena: LegendArena, host: LegendHost, view: Legends5Look) {
     this.a = arena;
     this.h = host;
     this.view = view;
   }
 
   private get clock() {
-    return clockOf(this.a.sc);
+    return this.a.clock();
   }
 
   runStart(): void {
@@ -86,13 +96,13 @@ export class Act5Legends {
   // ════════════════════════════ Queen's Glide ════════════════════════════
 
   /** A foot the glide may reach: on the table and hittable, not a friendly zombie or a foot being carried off. */
-  private glidable(f: Foot): boolean {
+  private glidable(f: FootState): boolean {
     return f.alive && f.hittable && !f.zombieHold && !f.brain.portal && !f.brain.pigeon && f.y > 40;
   }
 
   /** A smack landed on f (Effect.OnSmack, at the table's strength k): it glides on to the next foot in its lane. */
-  glide(f: Foot, k: number, pies: Pizza[]): boolean {
-    let best: Foot | null = null;
+  glide(f: FootState, k: number, pies: PizzaState[]): boolean {
+    let best: FootState | null = null;
     let bd = Infinity;
     for (const o of this.a.allFeet()) {
       if (o === f || !this.glidable(o) || Math.abs(o.cx - f.cx) > ACT5.lane) continue;
@@ -147,7 +157,7 @@ export class Act5Legends {
     // (after a gap, the table is looked at afresh: nothing counts as having just dropped)
     const fresh = now - this.watchAt > 0.25;
     this.watchAt = now;
-    const drops: Pizza[] = [];
+    const drops: PizzaState[] = [];
     for (const p of this.a.allPizzas()) {
       const hi = !p.dead && p.slices > ACT5.freezeAt;
       const was = this.above.get(p);
@@ -167,7 +177,7 @@ export class Act5Legends {
 
   /** Milkshake Max's brain freeze: every foot frozen (an ordinary one) or chilled (a boss, a mini-boss, a foot a fight
    *  moves by hand, with nothing slowing it). */
-  private bury(dropped: Pizza, src: Pizza, perk: PizzaPerk): void {
+  private bury(dropped: PizzaState, src: PizzaState, perk: PizzaPerk): void {
     const sec = pickEnh(ACT5.frozen, src.enhanced);
     const av: Avalanche = { dropped, src, frozen: [], chilled: [], sec, light: this.h.bossFight() };
     for (const f of this.a.allFeet()) {
@@ -189,17 +199,17 @@ export class Act5Legends {
   // ════════════════════════════ Kraken's Hoard ════════════════════════════
 
   /** Waves in p's hoard (0…10). */
-  hoardWaves(p: Pizza): number {
+  hoardWaves(p: PizzaState): number {
     return Math.min(ACT5.hoardMax, Number(p.flags.hoard ?? 0));
   }
 
   /** Its hoard's damage now, in percent (to one decimal): 5% a wave, up to 10 waves, × its strength. */
-  hoardPct(p: Pizza): number {
+  hoardPct(p: PizzaState): number {
     return Math.round(this.hoardWaves(p) * ACT5.hoardPer * 100 * this.h.pk(p) * 10) / 10;
   }
 
   /** The wave is clear (Effect.WaveClear, each pizza granting it): unstomped this wave, its hoard grows. */
-  hoardGrow(p: Pizza): boolean {
+  hoardGrow(p: PizzaState): boolean {
     const w = this.h.run().wave;
     if (p.flags.hoardWave === w) return false;
     const n = this.hoardWaves(p);
@@ -214,7 +224,7 @@ export class Act5Legends {
   }
 
   /** A stomp landed on p (Effect.OnStomp): the hoard scatters, and this wave doesn't count. */
-  hoardLost(p: Pizza): boolean {
+  hoardLost(p: PizzaState): boolean {
     p.flags.hoardWave = this.h.run().wave;
     const n = Number(p.flags.hoard ?? 0);
     if (n <= 0) return false;

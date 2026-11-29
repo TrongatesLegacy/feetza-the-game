@@ -6,7 +6,7 @@ import { SEASONS, enhancedText, type PizzaPerk, type PizzaType } from '../data/p
 import { Rule } from '../effects/rule';
 import { declares } from '../game/perkRules';
 import type { GameClock } from './clock';
-import { borrowLine, borrowedPerk } from './pizzaBorrow';
+import { borrowLine, borrowedPerk, perkTextOf } from './pizzaBorrow';
 import { PIZZA_R, sideFor } from './pizzaShape';
 
 /** A perk freeze that lasts the fight (seconds; far beyond any wave). */
@@ -187,7 +187,7 @@ export class PizzaState {
   get perkText(): string {
     if (declares(this.type.perk, Rule.Seasons)) {
       const season = SEASONS[Number(this.flags.season ?? 0) % 4];
-      return this.enhanced ? enhancedText(season) : ['+10% smack damage', '+20% tips from feet', 'Regrows a slice every 20s', 'Blocks the first stomp each wave'][Number(this.flags.season ?? 0) % 4];
+      return this.enhanced ? enhancedText(season) : perkTextOf(SEASONS[Number(this.flags.season ?? 0) % 4], false);
     }
     const borrowed = borrowLine(this, this.enhanced);
     if (borrowed) return borrowed;
@@ -204,7 +204,7 @@ export class PizzaState {
   /** The plain perk text (an enhanced pizza's card shows it struck through). */
   get basePerkLine(): string {
     if (this.dead) return 'PERK LOST';
-    if (declares(this.type.perk, Rule.Seasons)) return ['+10% smack damage', '+20% tips from feet', 'Regrows a slice every 20s', 'Blocks the first stomp each wave'][Number(this.flags.season ?? 0) % 4];
+    if (declares(this.type.perk, Rule.Seasons)) return perkTextOf(SEASONS[Number(this.flags.season ?? 0) % 4], false);
     return borrowLine(this, false) ?? this.type.perkText;
   }
 

@@ -1,5 +1,6 @@
-// Act 6's Legendaries' rules (docs/pizza-plan.md, section 17), run by the Legendary kit (src/game/pizzaLegends.ts),
-// which calls in at each moment declared in src/game/perkEffects.ts (their numbers: ACT6) and lends its helpers. What
+// Act 6's Legendaries' rules (docs/pizza-plan.md, section 17), in the core (plain state, no Phaser: docs/core-split-plan.md,
+// stage 4), run by the Legendary kit (src/game/pizzaLegends.ts),
+// which calls in at each moment their pizzas declare (their numbers: ACT6, src/data/perkVocab.ts) and lends its helpers. What
 // they look and sound like is src/game/legendView6.ts: this file decides who, when and how hard; the view only draws
 // what it's told, from the plain state objects here (gameplay never reads a picture).
 //
@@ -27,61 +28,72 @@
 // game clock (clockOf), never a Phaser tween.
 
 import { HOVER_Y } from '../config';
-import { clockOf } from '../core/clock';
 import type { PizzaPerk } from '../data/pizzas';
 import { Action, Hit } from '../effects';
 import { ordinaryFoot, pickEnh } from '../effects/status';
-import type { Arena } from './arena';
-import type { Foot } from './Foot';
-import type { Pizza } from './Pizza';
-import { ACT6 } from './perkEffects';
-import type { LegendHost } from './pizzaLegends';
-import { isBossWave } from './Run';
-import { Legends6View, LEGEND6_SFX } from './legendView6';
-
-export { LEGEND6_SFX };
+import type { FootState } from './foot';
+import type { LegendArena, LegendHost } from './legendHost';
+import type { PizzaState } from './pizza';
+import { ACT6 } from '../data/perkVocab';
+import { isBossWave } from '../game/Run';
 
 /** Hammy Ha's charge, then its beam: the pie it fires from, the word it's on (1 OY, 2 KAME, 3 HAMMY), and as it fires
  *  who it hit (and of those, who it sent back up). */
 export interface Charge {
-  p: Pizza;
+  p: PizzaState;
   word: number;
   x: number;
-  hit: Foot[];
-  lifted: Foot[];
+  hit: FootState[];
+  lifted: FootState[];
   light: boolean;
 }
 
 /** The Witching Hour's moment: the stomped pizza, the pie whose rewind it was, the foot (if it's still up), the slices
  *  it took and, once it's turned back, how many came back and whether the foot went back up. */
 export interface Rewind {
-  p: Pizza;
-  src: Pizza;
-  f: Foot | null;
+  p: PizzaState;
+  src: PizzaState;
+  f: FootState | null;
   took: number;
   back: number;
   lifted: boolean;
   light: boolean;
 }
 
+/** What Act 6's rules tell their view (src/game/legendView6.ts draws it): each moment, with the plain state objects
+ *  above. The view never writes them. */
+export interface Legends6Look {
+  chargeWord: (c: Charge) => void;
+  beam: (c: Charge) => void;
+  fizzle: (c: Charge) => void;
+  rewindStart: (r: Rewind) => void;
+  rewindDone: (r: Rewind) => void;
+  rewindMiss: (r: Rewind) => void;
+  iglooBuild: (ps: PizzaState[], light: boolean) => void;
+  iglooShells: (ps: PizzaState[], on: boolean) => void;
+  iglooBlock: (f: FootState, p: PizzaState, src: PizzaState, left: number, light: boolean) => void;
+  iglooMelt: () => void;
+  clear: () => void;
+}
+
 export class Act6Legends {
-  private a: Arena;
+  private a: LegendArena;
   private h: LegendHost;
-  readonly view: Legends6View;
+  readonly view: Legends6Look;
   /** Hammy Ha: the charge building now (one at a time). */
   private charging: Charge | null = null;
   /** The Witching Hour: rewinds left this wave, and those waiting their 0.6 s (dropped with the run). */
   rewindsLeft = 0;
   private pending = new Set<Rewind>();
 
-  constructor(arena: Arena, host: LegendHost, view: Legends6View) {
+  constructor(arena: LegendArena, host: LegendHost, view: Legends6Look) {
     this.a = arena;
     this.h = host;
     this.view = view;
   }
 
   private get clock() {
-    return clockOf(this.a.sc);
+    return this.a.clock();
   }
 
   runStart(): void {
@@ -90,7 +102,7 @@ export class Act6Legends {
 
   /** Send an ordinary foot back up to the top (the lift slows as it rises and stops at the hover line, where it picks
    *  a new target), as Silver Service's tray does. */
-  private lift(f: Foot): boolean {
+  private lift(f: FootState): boolean {
     if (!f.alive || !ordinaryFoot(f) || f.zombieHold) return false;
     f.setState('lift');
     f.vy = -Math.sqrt(1400 * Math.max(40, f.y - HOVER_Y + 20));
@@ -100,18 +112,18 @@ export class Act6Legends {
   // ════════════════════════════ Hammy Ha ════════════════════════════
 
   /** A foot the beam reaches: on the table and hittable, not a friendly zombie or a foot being carried off. */
-  private beamable(f: Foot): boolean {
+  private beamable(f: FootState): boolean {
     return f.alive && f.hittable && !f.zombieHold && !f.brain.portal && !f.brain.pigeon && f.y > 0;
   }
 
   /** The feet in p's lane now (above it, or coming down on it, within the beam's half-width of its middle). */
-  private inLane(p: Pizza): Foot[] {
+  private inLane(p: PizzaState): FootState[] {
     return this.a.allFeet().filter((f) => this.beamable(f) && Math.abs(f.cx - p.x) <= ACT6.beamHalf && f.cy < p.surfaceY + 40);
   }
 
   /** Its timer is due (Effect.Every; front: the foot nearest a pizza): the charge starts on the pie whose lane holds
    *  the most feet (ties, and none: the one nearest the front foot). */
-  charge(front: Foot, perk: PizzaPerk): boolean {
+  charge(front: FootState, perk: PizzaPerk): boolean {
     if (this.charging) return false;
     const pies = this.h.granting(perk).filter((p) => !p.dead);
     if (!pies.length) return false;
@@ -183,7 +195,7 @@ export class Act6Legends {
   }
 
   /** A stomp landed on p and took `took` slices (Effect.OnStomp): while a rewind is left, it's turned back. */
-  rewind(f: Foot | null, p: Pizza, took: number, perk: PizzaPerk): boolean {
+  rewind(f: FootState | null, p: PizzaState, took: number, perk: PizzaPerk): boolean {
     if (took <= 0 || p.dead || p.haunted || this.rewindsLeft <= 0) return false;
     const pies = this.h.granting(perk);
     if (!pies.length) return false;
@@ -216,7 +228,7 @@ export class Act6Legends {
   iglooUp(perk: PizzaPerk): void {
     const boss = isBossWave(this.h.run().wave);
     const n = boss ? this.h.granting(perk).reduce((k, p) => k + pickEnh(ACT6.igloo, p.enhanced), 0) : 0;
-    const set: Pizza[] = [];
+    const set: PizzaState[] = [];
     for (const p of this.a.alivePizzas()) {
       p.flags.igloo = p.haunted ? 0 : n;
       if (n > 0 && !p.haunted) set.push(p);
@@ -225,7 +237,7 @@ export class Act6Legends {
   }
 
   /** A stomp meets p's walls (Effect.Defend, Guard.Wall): its igloo takes it. True when it's blocked. */
-  iglooStomp(f: Foot, p: Pizza, perk: PizzaPerk): boolean {
+  iglooStomp(f: FootState, p: PizzaState, perk: PizzaPerk): boolean {
     const left = Number(p.flags.igloo ?? 0);
     if (left <= 0) return false;
     p.flags.igloo = left - 1;

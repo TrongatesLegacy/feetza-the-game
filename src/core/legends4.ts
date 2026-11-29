@@ -1,5 +1,6 @@
-// Act 4's Legendaries' rules (docs/pizza-plan.md, section 15), run by the Legendary kit (src/game/pizzaLegends.ts),
-// which calls in at each moment declared in src/game/perkEffects.ts (their numbers: ACT4) and lends its helpers. What
+// Act 4's Legendaries' rules (docs/pizza-plan.md, section 15), in the core (plain state, no Phaser: docs/core-split-plan.md,
+// stage 4), run by the Legendary kit (src/game/pizzaLegends.ts),
+// which calls in at each moment their pizzas declare (their numbers: ACT4, src/data/perkVocab.ts) and lends its helpers. What
 // they look and sound like is src/game/legendView4.ts: this file decides who, when and how hard; the view only draws
 // what it's told, from the plain state objects here (gameplay never reads a picture).
 //
@@ -23,25 +24,20 @@
 // Gameplay randomness is Math.random (none is needed here), cosmetic crand (the view's); gameplay timing is on the
 // game clock (clockOf), never a Phaser tween.
 
-import { clockOf } from '../core/clock';
 import { W } from '../config';
 import type { PizzaPerk } from '../data/pizzas';
 import { Action, Hit, Status, Unit } from '../effects';
 import { pickEnh, stoneable } from '../effects/status';
 import { grantsPerk } from '../effects/trigger';
-import type { Arena } from './arena';
-import type { Foot } from './Foot';
-import type { Pizza } from './Pizza';
-import { ACT4 } from './perkEffects';
-import type { LegendHost } from './pizzaLegends';
-import { Legends4View, LEGEND4_SFX } from './legendView4';
-
-export { LEGEND4_SFX };
+import type { FootState } from './foot';
+import type { LegendArena, LegendHost } from './legendHost';
+import type { PizzaState } from './pizza';
+import { ACT4 } from '../data/perkVocab';
 
 /** The Pigeon King's pigeon on its way to a foot: tweened on the game clock (u: 0 → 1 over its swoop). */
 export interface Swoop {
-  f: Foot;
-  src: Pizza;
+  f: FootState;
+  src: PizzaState;
   /** The side it comes in from (−1 left, 1 right), where it starts and where it grips the foot. */
   side: number;
   x0: number;
@@ -53,13 +49,11 @@ export interface Swoop {
 }
 
 /** A risen dough foot. `ax`/`ay`: where it is as far as the rules go (it rose there, then each foot it bites): the
- *  nearest foot is found from there, never from its drawn place (the view's, which bobs). */
+ *  nearest foot is found from there, never from its drawn place (the view's, which bobs). Its picture (the beaten
+ *  foot's, in dough) is the view's, made as it rises. */
 export interface Risen {
   perk: PizzaPerk;
   k: number;
-  key: string;
-  originY: number;
-  scale: number;
   ax: number;
   ay: number;
   age: number;
@@ -70,28 +64,51 @@ export interface Risen {
   gone: boolean;
   /** The pizzas it rose for: it bites only while one of them still grants the perk (the off-switch, as a prop asks
    *  its owner). */
-  owners: Pizza[];
+  owners: PizzaState[];
+}
+
+/** What Act 4's rules tell their view (src/game/legendView4.ts draws it): each moment, with the plain state objects
+ *  above. The view never writes them. */
+export interface Legends4Look {
+  /** The pizzas the pigeon flies for light up (their moment, no quip). */
+  fired: (pies: PizzaState[]) => void;
+  swoopIn: (s: Swoop) => void;
+  swoopAt: (s: Swoop) => void;
+  swoopMiss: (s: Swoop) => void;
+  carryOff: (s: Swoop) => void;
+  /** The dough copies of the feet on the table, made ahead (one a frame). */
+  warmDough: (feet: readonly FootState[]) => void;
+  rise: (r: Risen, f: FootState, pies: PizzaState[]) => void;
+  risenStep: (list: readonly Risen[], dt: number) => void;
+  lunge: (r: Risen, f: FootState) => void;
+  chomp: (r: Risen, f: FootState) => void;
+  sink: (r: Risen, quick: boolean) => void;
+  stoneSettle: (ps: PizzaState[], light: boolean) => void;
+  stoneShells: (ps: PizzaState[], on: boolean) => void;
+  stoneBlock: (f: FootState, p: PizzaState, src: PizzaState, left: number, stoned: boolean, light: boolean) => void;
+  stoneOff: () => void;
+  clear: () => void;
 }
 
 export class Act4Legends {
-  private a: Arena;
+  private a: LegendArena;
   private h: LegendHost;
-  readonly view: Legends4View;
+  readonly view: Legends4Look;
   private risen: Risen[] = [];
 
-  constructor(arena: Arena, host: LegendHost, view: Legends4View) {
+  constructor(arena: LegendArena, host: LegendHost, view: Legends4Look) {
     this.a = arena;
     this.h = host;
     this.view = view;
   }
 
   private get clock() {
-    return clockOf(this.a.sc);
+    return this.a.clock();
   }
 
   /** A foot the pigeon may carry off now: on the table and reachable, not a friendly zombie or one a fight moves by
    *  hand (the declaration's Catchable, checked again as the talons close). */
-  private reachable(f: Foot): boolean {
+  private reachable(f: FootState): boolean {
     return f.alive && f.hittable && !f.zombieHold && !f.puppet && !f.brain.free && !f.pinned && f.y > 0;
   }
 
@@ -102,17 +119,17 @@ export class Act4Legends {
   // ════════════════════════════ Pigeon King's Catch ════════════════════════════
 
   /** The timer came round (Effect.Every, at the front diving foot): the pigeon swoops on f. */
-  catchFoot(f: Foot, pies: Pizza[]): boolean {
-    const src = pies.reduce<Pizza | null>((b, q) => (!b || Math.abs(q.x - f.x) < Math.abs(b.x - f.x) ? q : b), null);
+  catchFoot(f: FootState, pies: PizzaState[]): boolean {
+    const src = pies.reduce<PizzaState | null>((b, q) => (!b || Math.abs(q.x - f.x) < Math.abs(b.x - f.x) ? q : b), null);
     if (!src) return false;
     // (held while the pigeon comes: it can't dive on or stomp; marked as in its talons, so no other pigeon takes it)
     f.brain.pigeon = 1;
     f.stunT = Math.max(f.stunT, 0.6);
     if (f.state === 'descend' || f.state === 'stomp' || f.state === 'lift') f.vy = 0;
-    for (const p of pies) p.perkFired({ quip: false });
+    this.view.fired(pies);
     const side = f.x < W / 2 ? -1 : 1;
     // (it grips the foot by the ankle: the top of the foot, where the leg comes out)
-    const ankle = f.y - f.meta.footHeight * f.scale * 0.92;
+    const ankle = f.y - f.shape.footHeight * f.scale * 0.92;
     const s: Swoop = { f, src, side, x0: side < 0 ? -140 : W + 140, y0: Math.max(120, ankle - 300), x1: f.x, y1: ankle, u: 0, light: this.h.bossFight() };
     this.view.swoopIn(s);
     this.clock.tween({
@@ -124,7 +141,7 @@ export class Act4Legends {
         // (it follows the foot, should anything nudge it while it's held)
         if (f.alive) {
           s.x1 = f.x;
-          s.y1 = f.y - f.meta.footHeight * f.scale * 0.92;
+          s.y1 = f.y - f.shape.footHeight * f.scale * 0.92;
         }
         this.view.swoopAt(s);
       },
@@ -157,16 +174,13 @@ export class Act4Legends {
   // ════════════════════════════ Second Rise ════════════════════════════
 
   /** A foot was beaten (Effect.OnKill, Action.Summon(Ally.RisenDough)): it rises again as dough, if there's room. */
-  rise(f: Foot, perk: PizzaPerk, k: number, pies: Pizza[]): void {
+  rise(f: FootState, perk: PizzaPerk, k: number, pies: PizzaState[]): void {
     if (this.risen.length >= ACT4.risenMax) return;
     // (a foot that was in the pigeon's talons as it fell is let go: it can rise)
     f.brain.pigeon = 0;
     const r: Risen = {
       perk,
       k,
-      key: f.meta.footKey,
-      originY: f.meta.originY,
-      scale: f.scale / f.type.scale / f.meta.textures.res,
       ax: f.cx,
       ay: f.cy,
       age: 0,
@@ -215,8 +229,8 @@ export class Act4Legends {
 
   /** The foot nearest a risen one (from where the rules have it): alive, on the table, not a friendly zombie or a foot
    *  being carried off. Bosses too. */
-  private nearest(r: Risen): Foot | null {
-    let best: Foot | null = null;
+  private nearest(r: Risen): FootState | null {
+    let best: FootState | null = null;
     let bd = Infinity;
     for (const f of this.a.allFeet()) {
       if (!f.alive || !f.hittable || f.zombieHold || f.brain.portal || f.brain.pigeon || f.y < 60) continue;
@@ -229,7 +243,7 @@ export class Act4Legends {
     return best;
   }
 
-  private bite(r: Risen, f: Foot): void {
+  private bite(r: Risen, f: FootState): void {
     r.lunging = false;
     if (r.gone || !f.alive || !f.hittable || f.zombieHold || f.brain.portal || f.y < 60) return;
     if (!r.owners.some((p) => grantsPerk(p, r.perk))) return;
@@ -261,7 +275,7 @@ export class Act4Legends {
    *  never the Ghost's pizza). */
   stoneUp(perk: PizzaPerk): void {
     const n = this.h.granting(perk).reduce((k, p) => k + pickEnh(ACT4.stones, p.enhanced), 0);
-    const set: Pizza[] = [];
+    const set: PizzaState[] = [];
     for (const p of this.a.alivePizzas()) {
       p.flags.stoneLeft = p.haunted ? 0 : n;
       if (n > 0 && !p.haunted) set.push(p);
@@ -270,7 +284,7 @@ export class Act4Legends {
   }
 
   /** A stomp is coming down on p (Effect.Defend, Guard.Early): its stone takes it. True when it's blocked. */
-  stoneStomp(f: Foot, p: Pizza, perk: PizzaPerk, pies: Pizza[]): boolean {
+  stoneStomp(f: FootState, p: PizzaState, perk: PizzaPerk, pies: PizzaState[]): boolean {
     const left = Number(p.flags.stoneLeft ?? 0);
     if (left <= 0) return false;
     p.flags.stoneLeft = left - 1;

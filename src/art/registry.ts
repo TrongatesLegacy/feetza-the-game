@@ -5,6 +5,7 @@ import type { FootArt } from '../data/feet';
 import type { BackdropId, BackdropInfo } from './backdrops';
 import type { Ctx } from './util';
 import { traced } from '../game/packTrace';
+import type { ToppingArt } from '../data/toppingArt';
 
 export interface KindDrawer {
   /** Draw the foot in design space (same frame as the built-in kinds in feetArt.ts / feetKinds2.ts). */
@@ -42,7 +43,7 @@ export function kindDrawer(kind: string): KindDrawer | undefined {
   return kinds[kind];
 }
 
-export function registerTopping(id: string, d: ToppingDrawer): void {
+export function registerTopping(id: ToppingArt, d: ToppingDrawer): void {
   toppings[id] = d;
 }
 export function toppingDrawer(id: string): ToppingDrawer | undefined {

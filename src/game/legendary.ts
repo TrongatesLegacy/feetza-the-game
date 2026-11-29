@@ -11,7 +11,7 @@
 // - Its colours: each Legendary's look (LEGEND_LOOK), shared by its aura, its moments and its cards.
 //
 // Later batches add their pizzas to src/content/pizzas/ with `act` set, a LEGEND_LOOK entry, an aura and signature
-// (src/game/legendAuras*.ts), their perk declared in src/game/perkEffects.ts and run in src/game/pizzaLegends*.ts (its
+// (src/game/legendAuras*.ts), their perk declared on the pizza (src/data/pizzaDefs.ts) and run in src/core/legends*.ts (its
 // looks in a view file of its own: src/game/legendView4.ts, legendView5.ts, legendView6.ts) and their peel's look (LEGEND_PEEL,
 // src/content/art/legend-peels-p*.ts): the gates, the counter's and the reveal's moments and the card borders come
 // for free.
@@ -22,6 +22,7 @@ import type { PizzaType } from '../data/pizzas';
 import { STAGES, STAGES_PER_ACT, WAVES_PER_ACT, WAVES_PER_STAGE, actOf, waveInJourney } from '../data/stages';
 import { save } from '../systems/save';
 import { Rarity } from '../data/rarity';
+import { Route } from '../data/pizzaNames';
 
 /** A Legendary's damage multiplier on this heat (×1 on Mild): its damage is set on Mild and scales with the feet's
  *  health (Mild 0.7 … Inferno 2.2), so a ×5 hits as hard at every heat (×1, ≈1.43, ≈1.86, ≈2.43, ≈3.14). */
@@ -53,15 +54,15 @@ export function legendGate(p: PizzaType): { open: boolean; why: string } {
   if (p.rarity !== Rarity.Legendary || !p.act) return { open: true, why: '' };
   const act = p.act;
   switch (p.route) {
-    case 'pizzeria': {
+    case Route.Pizzeria: {
       const open = (save.bossesBeatenHot ?? []).includes(actBoss(act));
       return { open, why: `Beat ${actBossName(act)} (Act ${act}’s boss) on Hot or hotter` };
     }
-    case 'rare': {
+    case Route.Rare: {
       const open = save.actsCleared.includes(act);
       return { open, why: `Clear Act ${act} on any heat` };
     }
-    case 'special':
+    case Route.Special:
       return { open: true, why: `Chef’s Special, rarely, in Act ${act}’s shops from wave ${(act - 1) * WAVES_PER_ACT + WAVES_PER_STAGE}` };
     default:
       return { open: true, why: '' };

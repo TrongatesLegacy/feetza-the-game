@@ -14,6 +14,7 @@ import { PIZZAS } from './data/pizzas';
 import { baseStats, UPGRADES, type Stats } from './data/upgrades';
 import { save } from './systems/save';
 import { Rarity } from './data/rarity';
+import { PizzaId } from './data/pizzaNames';
 
 type AnyScene = Phaser.Scene & Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -48,7 +49,7 @@ function rng(seed: number): () => number {
 /** Every build, in a fixed order (its name is its key in the snapshot). */
 export function goldenBuilds(): Build[] {
   const out: Build[] = [{ name: 'base' }];
-  const plain = ['margherita', 'pepperoni', 'funghi'];
+  const plain = [PizzaId.Margherita, PizzaId.Pepperoni, PizzaId.Funghi];
   for (const u of UPGRADES) {
     out.push({ name: `top:${u.id}@1`, owned: { [u.id]: 1 } });
     if (u.maxLevel > 1) out.push({ name: `top:${u.id}@${u.maxLevel}`, owned: { [u.id]: u.maxLevel } });
@@ -139,7 +140,7 @@ export function goldenRun(g: AnyScene): Record<string, Record<string, number> & 
       g.possessedPizza = null;
       for (const p of g.pizzas) p.destroy();
       g.pizzas = [];
-      for (const id of b.table ?? ['margherita', 'pepperoni', 'funghi']) {
+      for (const id of b.table ?? [PizzaId.Margherita, PizzaId.Pepperoni, PizzaId.Funghi]) {
         const p = g.addPizza(id.replace('*', ''), 8, false, undefined, true);
         if (id.endsWith('*')) p.flags.enhanced = true;
       }

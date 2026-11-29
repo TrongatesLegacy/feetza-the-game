@@ -39,6 +39,7 @@
 import corePlain from './core.js';
 import noGameplayInTimers from './timers.js';
 import noGameplayInTweens from './tweens.js';
+import typedPizzaNames from './pizzas.js';
 
 const ROOTS = new Set(['Effect', 'Op', 'Unit', 'Grows', 'Nth']);
 const ARITH = new Set(['+', '-', '*', '/', '%']);
@@ -594,6 +595,7 @@ export default {
     'op-needs-unit': opNeedsUnit,
     'no-loose-strings': noLooseStrings,
     'typed-item-names': typedItemNames,
+    'typed-pizza-names': typedPizzaNames,
     'no-perk-names': noPerkNames,
     'no-own-off-switch': noOwnOffSwitch,
     'no-gameplay-in-tweens': noGameplayInTweens,

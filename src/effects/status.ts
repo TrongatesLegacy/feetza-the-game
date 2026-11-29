@@ -17,6 +17,7 @@
 //   feet a fight moves by hand (puppets, free feet) are never turned to stone: their fights' scripts stand.
 
 import type { Foot } from '../game/Foot';
+import type { FootState } from '../core/foot';
 import type { Mult, Percent, Seconds } from './units';
 
 /** A value that's one thing plain and another enhanced (not scaled by strength). */
@@ -71,7 +72,7 @@ export const Status = {
 
 /** An ordinary foot: never a boss or mini-boss (their Ghost echoes and twins too), nor a foot a fight moves by hand
  *  (a puppet, a free foot). What only takes on these (turned to stone, Brain Freeze's freeze) asks this. */
-export const ordinaryFoot = (f: Foot): boolean => f.alive && !f.isBossLike && !f.puppet && !f.brain.free;
+export const ordinaryFoot = (f: FootState): boolean => f.alive && !f.isBossLike && !f.puppet && !f.brain.free;
 /** Can a foot be turned to stone? Only an ordinary one. */
 export const stoneable = ordinaryFoot;
 

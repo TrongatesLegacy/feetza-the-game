@@ -13,29 +13,14 @@
 
 import { Stat, effects, type EffectData } from '../effects';
 import type { StatData } from '../effects/stat';
-import type { WordsCtx } from '../effects/stats';
 import { holds } from '../effects/when';
 import { joinPhrases, statPhrase, type Phrase } from '../effects/words';
 import { RARITY_DEFS } from '../data/rarity';
 import { UPGRADE_KIND_DEFS, kindOf, liftedMax, procOf, type CardText, type TextLine, type Upgrade } from '../data/upgrades';
 import { describeProc, scaleProc } from './abilities';
-import { freezeText, meterBoostText, slamStunText, superStartText } from './slamMode';
+import { RUN_WORDS } from './slamMode';
 
 export type { CardText } from '../data/upgrades';
-
-/** The run's words: what the peel's meter and slam are called this run (src/game/slamMode.ts). */
-/** (slamMode's lines start with a capital for a line of their own: "No effect with X" goes mid-line in lower case; an
- *  ability's name stays as it is) */
-const midLine = (s: string) => s.replace(/^No /, 'no ');
-const RUN_WORDS: WordsCtx = {
-  meterBoost: (p) => midLine(meterBoostText(p)),
-  // (a cut reads "meter" whatever the peel, as it always has: a long ability name ran past the card, and a passive
-  // ability ignores cuts)
-  meterCut: (p) => `−${p}% meter charge`,
-  superStart: (p) => midLine(superStartText(p)),
-  freeze: () => freezeText(),
-  slamStun: () => slamStunText(),
-};
 
 /** Later levels of a proc topping whose first level is written by hand: what grows (scaleProc: +50% a level). */
 export function procGrowth(lvl: number): string {

@@ -18,6 +18,7 @@ import '../legendAuras3';
 import '../legendAuras4';
 import '../legendAuras5';
 import '../legendAuras6';
+import { Shape } from '../../data/pizzaNames';
 
 let uid = 0;
 
@@ -85,7 +86,7 @@ export class PizzaView implements PizzaLook {
     this.root = scene.add.container(p.x, p.y);
     layer.add(this.root);
 
-    this.plate = scene.add.image(0, 0, type.shape === 'square' ? 'plateSquare' : 'plate');
+    this.plate = scene.add.image(0, 0, type.shape === Shape.Square ? 'plateSquare' : 'plate');
     [this.canvas, this.ctx] = makeCanvas(PIZZA_CANVAS_W, PIZZA_CANVAS_H);
     const key = `pz_inst_${uid++}`;
     this.texKey = key;
@@ -96,8 +97,8 @@ export class PizzaView implements PizzaLook {
     this.trapImg = scene.add.image(-PIZZA_R * 0.95, 30, 'trap').setVisible(false).setScale(0.9);
     // the shield: a force-field dome over the pizza (standing on the plate), a shimmer sweeping it and the count of
     // the stomps it still blocks floating under it as a hologram
-    this.shield = scene.add.image(0, -40, type.shape === 'square' ? 'shieldSquare' : 'shield').setOrigin(0.5, 240 / 366).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
-    const glintKey = type.shape === 'square' ? 'shieldGlintSquare' : 'shieldGlint';
+    this.shield = scene.add.image(0, -40, type.shape === Shape.Square ? 'shieldSquare' : 'shield').setOrigin(0.5, 240 / 366).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
+    const glintKey = type.shape === Shape.Square ? 'shieldGlintSquare' : 'shieldGlint';
     const glintTex = scene.textures.get(glintKey);
     if (!glintTex.has('0')) {
       const fw = glintTex.source[0].width / SHIELD_GLINT_FRAMES;

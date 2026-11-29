@@ -6,6 +6,7 @@ import type { HeatId } from '../data/difficulty';
 import { META_COSTS_V1 } from '../data/meta';
 import { STAGES, STAGES_PER_ACT } from '../data/stages';
 import type { RunSnapshot } from '../game/snapshot';
+import { PizzaId, Route } from '../data/pizzaNames';
 
 /** In `save.seenIntros`: the player turned boss phase cards off (src/game/phaseCards.ts). Reset intro cards in
  *  Settings clears it, along with every phase seen. */
@@ -179,7 +180,7 @@ const DEFAULTS: SaveData = {
   crusts: 0,
   meta: {},
   metaSpent: {},
-  unlockedPizzas: ['margherita', 'pepperoni', 'funghi'],
+  unlockedPizzas: [PizzaId.Margherita, PizzaId.Pepperoni, PizzaId.Funghi],
   seenFeet: [],
   bestScore: 0,
   bestWave: 0,
@@ -367,7 +368,7 @@ export function bestFor(heat: HeatId, act2 = false): Best {
 
 /** Cheapest pizza still to buy in the Pizzeria (or null if they're all unlocked). */
 export function nextLockedPizza<T extends { id: string; cost: number; route: string }>(all: T[]): T | null {
-  return [...all].filter((p) => p.route === 'pizzeria' && !save.unlockedPizzas.includes(p.id)).sort((a, b) => a.cost - b.cost)[0] ?? null;
+  return [...all].filter((p) => p.route === Route.Pizzeria && !save.unlockedPizzas.includes(p.id)).sort((a, b) => a.cost - b.cost)[0] ?? null;
 }
 
 /** Unlock a pizza for good. It carries a NEW badge in the Pizzeria until that's opened. */

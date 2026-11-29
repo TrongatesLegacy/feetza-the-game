@@ -29,6 +29,7 @@ import { crand } from '../systems/cosmeticRandom';
 import { peelsAnimated } from '../systems/graphics';
 import { save } from '../systems/save';
 import { Rarity } from '../data/rarity';
+import { Shape } from '../data/pizzaNames';
 
 // ════════════════════════════ tiers ════════════════════════════
 
@@ -576,24 +577,24 @@ export function bakedTop(p: PizzaType, top: HTMLCanvasElement): HTMLCanvasElemen
   x.drawImage(top, 0, 0);
   x.globalCompositeOperation = 'source-atop';
   const r = rng(hashStr(`bake:${p.id}`));
-  const cy = p.shape === 'calzone' ? CALZONE_CY : C;
+  const cy = p.shape === Shape.Calzone ? CALZONE_CY : C;
   // a point on the crust: u round it, d in from its edge (a square's along its sides)
   const crust = (u: number, d: number): [number, number] => {
     const a = u * Math.PI * 2;
     const cx = Math.cos(a);
     const sy = Math.sin(a);
-    if (p.shape === 'square') {
+    if (p.shape === Shape.Square) {
       const m = Math.max(Math.abs(cx), Math.abs(sy));
       return [C + (cx / m) * (R - d), C + (sy / m) * (R - d)];
     }
-    if (p.shape === 'calzone') return [C + cx * (R - d), cy + Math.abs(sy) * (R - d) * (sy < 0 ? 0.25 : 1)];
+    if (p.shape === Shape.Calzone) return [C + cx * (R - d), cy + Math.abs(sy) * (R - d) * (sy < 0 ? 0.25 : 1)];
     return [C + cx * (R - d), C + sy * (R - d)];
   };
   // the edge browned: soft dark rings, deepest at the very edge
   for (let i = 0; i < 4; i++) {
     x.beginPath();
-    if (p.shape === 'square') x.roundRect(C - R + 2, C - R + 2, R * 2 - 4, R * 2 - 4, R * 0.12);
-    else if (p.shape === 'calzone') {
+    if (p.shape === Shape.Square) x.roundRect(C - R + 2, C - R + 2, R * 2 - 4, R * 2 - 4, R * 0.12);
+    else if (p.shape === Shape.Calzone) {
       x.moveTo(C + R, cy);
       x.arc(C, cy, R - 2, 0, Math.PI);
       x.quadraticCurveTo(C, cy - R * 0.22, C + R, cy);
@@ -603,9 +604,9 @@ export function bakedTop(p: PizzaType, top: HTMLCanvasElement): HTMLCanvasElemen
     x.stroke();
   }
   // leopard spots: charred blisters on the cornicione, each with a lighter puff beside it
-  const n = p.shape === 'calzone' ? 30 : 26;
+  const n = p.shape === Shape.Calzone ? 30 : 26;
   for (let i = 0; i < n; i++) {
-    const [sx, sy] = p.shape === 'calzone' ? [C + (r() - 0.5) * R * 1.7, cy + r() * R * 0.8] : crust(r(), 4 + r() * 18);
+    const [sx, sy] = p.shape === Shape.Calzone ? [C + (r() - 0.5) * R * 1.7, cy + r() * R * 0.8] : crust(r(), 4 + r() * 18);
     const sr = 3 + r() * 6;
     const g = x.createRadialGradient(sx, sy, 0, sx, sy, sr);
     g.addColorStop(0, 'rgba(40,16,4,0.6)');
@@ -668,7 +669,7 @@ function fallbackPts(p: PizzaType, n: number, seed: string): number[] {
   const out: number[] = [];
   const C = PIZZA_SIZE / 2;
   for (let i = 0; i < n; i++) {
-    if (p.shape === 'square') out.push(C + (r() - 0.5) * PIZZA_R * 1.5, C + (r() - 0.5) * PIZZA_R * 1.5);
+    if (p.shape === Shape.Square) out.push(C + (r() - 0.5) * PIZZA_R * 1.5, C + (r() - 0.5) * PIZZA_R * 1.5);
     else {
       const a = r() * Math.PI * 2;
       const d = Math.sqrt(r()) * PIZZA_R * 0.66;
@@ -820,7 +821,7 @@ export class PizzaAlive {
     this.tr = pizzaTraits(p);
     this.el = elementOf(p, this.tr);
     this.col = colourOf(p, this.el);
-    this.sq = p.shape === 'square';
+    this.sq = p.shape === Shape.Square;
     this.bubTex = bubbleTex(this.sc, this.tr.bubbleCol);
     const root = host.root;
     this.under = this.sc.add.container(0, 0);
@@ -968,7 +969,7 @@ export class PizzaAlive {
   private frame(): AuraFrame {
     const s = this.host.scale;
     const lift = sideFor(this.host.type.shape) * s;
-    const calz = this.host.type.shape === 'calzone';
+    const calz = this.host.type.shape === Shape.Calzone;
     const cy = -lift + (calz ? (CALZONE_CY + PIZZA_R * 0.3 - PIZZA_SIZE / 2) * TILT * s : 0);
     return { cx: 0, cy, rx: PIZZA_R * s * (calz ? 1 : 1), ry: PIZZA_R * TILT * s * (calz ? 0.75 : 1), prx: (PIZZA_R + 40) * s, pry: (PIZZA_R + 40) * TILT * s, calm: reduced(), basic: !peelsAnimated(), quiet: this.host.stale || this.host.perkFrozen || this.host.haunted };
   }

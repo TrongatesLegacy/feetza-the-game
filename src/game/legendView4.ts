@@ -1,5 +1,5 @@
 // Act 4's Legendaries' looks and sounds (docs/pizza-plan.md, section 15): the choreography of the rules in
-// src/game/pizzaLegends4.ts, kept in its own view file (docs/core-split-plan.md). It draws what the rules tell it,
+// src/core/legends4.ts, kept in its own view file (docs/core-split-plan.md). It draws what the rules tell it,
 // from their plain state objects, and decides nothing: cosmetic randomness is crand(), and the only clock tweens here
 // are the ones that carry a dying foot away (its picture's last move, ending in its destroy, as the black hole's
 // swallow does).
@@ -27,11 +27,13 @@ import { PIZZA_R, TILT } from '../art/pizzaArt';
 import { hashStr } from '../art/util';
 import { crand } from '../systems/cosmeticRandom';
 import type { Arena } from './arena';
-import type { Foot } from './Foot';
 import type { Pizza } from './Pizza';
 import { legendLook } from './legendary';
-import type { Risen, Swoop } from './pizzaLegends4';
-import { ACT4 } from './perkEffects';
+import type { FootState } from '../core/foot';
+import { footPic, footPics, pizzaPic, pizzaPics } from './view/pictures';
+import type { PizzaState } from '../core/pizza';
+import type { Risen, Swoop, Legends4Look } from '../core/legends4';
+import { ACT4 } from '../data/perkVocab';
 
 /** Sounds these moments play that aren't loaded at boot (all credited already): the Pigeon King's coo and flock, wing
  *  beats and a swoop; the Dough Boy's rise and splat, dough smacks, a bite; the Gargoyle's stone, its crack and break,
@@ -83,7 +85,7 @@ interface RisenLook {
   base: number;
 }
 
-export class Legends4View {
+export class Legends4View implements Legends4Look {
   private a: Arena;
   private sc: Phaser.Scene;
   private img: (x: number, y: number, key: string, under?: boolean | 'back') => Phaser.GameObjects.Image;
@@ -102,6 +104,11 @@ export class Legends4View {
 
   // ════════════════════════════ Pigeon King's Catch ════════════════════════════
 
+  /** The pizzas the pigeon flies for light up (their moment, no quip). */
+  fired(pies: PizzaState[]): void {
+    for (const p of pies) pizzaPic(p).perkFired({ quip: false });
+  }
+
   swoopIn(s: Swoop): void {
     const a = this.a;
     const b: Bird = {
@@ -115,7 +122,7 @@ export class Legends4View {
     a.sfx('sfx_pigeonking_coo', { volume: s.light ? 0.45 : 0.65, throttle: 250 });
     a.sfx('sfx_hero_wings', { volume: s.light ? 0.4 : 0.6, throttle: 200 });
     // the foot it's after flinches
-    s.f.flash(0xe8ecff, 80);
+    footPic(s.f).flash(0xe8ecff, 80);
   }
 
   /** The pigeon's place along its swoop (u: 0…1): in high from the side and down onto the foot's ankle, beating its
@@ -173,7 +180,7 @@ export class Legends4View {
     for (let i = 0; i < (light ? 5 : 10); i++) this.feather(gx + (crand() - 0.5) * 40, gy + (crand() - 0.5) * 30, true);
     if (this.every('snatched', 0.6)) a.quip(gx, Math.max(150, gy - 150), 'SNATCHED!', look.css, 42);
     // the carry, on the game clock (it's the foot's last move: it's destroyed when it's off the screen)
-    const root = f.root;
+    const root = footPic(f).root;
     if (!root.active) {
       b?.img.destroy();
       b?.shadow.destroy();
@@ -186,7 +193,7 @@ export class Legends4View {
     const r0 = root.rotation;
     // (out over the far top corner)
     const x1 = dir > 0 ? Math.max(x0 + 420, W * 0.75) : Math.min(x0 - 420, W * 0.25);
-    const y1 = -f.meta.footHeight * f.scale - 160;
+    const y1 = -f.shape.footHeight * f.scale - 160;
     const bx0 = b ? b.img.x : x0;
     const by0 = b ? b.img.y : gy - 26;
     let fr = 0;
@@ -245,7 +252,8 @@ export class Legends4View {
 
   /** Make the dough copy of one picture not made yet among these feet (ordinary ones: only they rise), at most one a
    *  frame. */
-  warmDough(feet: readonly Foot[]): void {
+  warmDough(feetState: readonly FootState[]): void {
+    const feet = footPics(feetState);
     for (const f of feet) {
       if (!f.alive || f.isBossLike) continue;
       const key = f.meta.footKey;
@@ -262,13 +270,18 @@ export class Legends4View {
     return top === Infinity ? 620 : top - 150;
   }
 
-  rise(r: Risen, f: Foot, pies: Pizza[]): void {
+  rise(r: Risen, fState: FootState, piesState: PizzaState[]): void {
+    const f = footPic(fState);
+    const pies = pizzaPics(piesState);
     const a = this.a;
     const x = f.x;
     const y = Math.max(420, Math.min(f.y + 120, this.floor()));
-    const img = this.img(x, y, this.doughKey(r.key)).setOrigin(0.5, r.originY).setScale(r.scale * 0.4, r.scale * 0.2).setAlpha(0);
+    // (the beaten foot's picture, in dough: its art and size as it fell)
+    const meta = footPic(f).meta;
+    const scale = f.scale / f.type.scale / meta.textures.res;
+    const img = this.img(x, y, this.doughKey(meta.footKey)).setOrigin(0.5, meta.originY).setScale(scale * 0.4, scale * 0.2).setAlpha(0);
     const glow = this.img(x, y - 40, 'glow', true).setTint(0xffd08a).setBlendMode(ADD).setAlpha(0).setScale(1.4);
-    const L: RisenLook = { img, glow, x, y, ph: crand() * 6, t: 0, pull: 0, tx: x, ty: y, base: r.scale * 0.8 };
+    const L: RisenLook = { img, glow, x, y, ph: crand() * 6, t: 0, pull: 0, tx: x, ty: y, base: scale * 0.8 };
     this.risen.set(r, L);
     a.sfx('sfx_doughboy_rise', { volume: r.light ? 0.4 : 0.6, throttle: 250 });
     a.fx.puff(x, y - 20, r.light ? 3 : 6);
@@ -311,7 +324,8 @@ export class Legends4View {
   }
 
   /** A bite coming: the risen lunges at its foot. */
-  lunge(r: Risen, f: Foot): void {
+  lunge(r: Risen, fState: FootState): void {
+    const f = footPic(fState);
     const L = this.risen.get(r);
     if (!L) return;
     L.tx = f.cx;
@@ -320,7 +334,8 @@ export class Legends4View {
   }
 
   /** The bite lands: dough jaws snap shut on the foot, flour flies. */
-  chomp(r: Risen, f: Foot): void {
+  chomp(r: Risen, fState: FootState): void {
+    const f = footPic(fState);
     const a = this.a;
     const x = f.cx;
     const y = f.cy;
@@ -360,7 +375,8 @@ export class Legends4View {
   }
 
   /** A wave starts: each pizza settles into its ring of stone, dust rising, a grind of stone (once). */
-  stoneSettle(ps: Pizza[], light: boolean): void {
+  stoneSettle(psState: PizzaState[], light: boolean): void {
+    const ps = pizzaPics(psState);
     const a = this.a;
     a.sfx('sfx_gargoyle_stone', { volume: light ? 0.3 : 0.45, rate: 0.8, throttle: 500 });
     for (const p of ps) {
@@ -382,7 +398,8 @@ export class Legends4View {
   }
 
   /** Every frame: each pizza's stone, while it has a stone stomp left (dimmed while no Cathedral Crust grants). */
-  stoneShells(ps: Pizza[], on: boolean): void {
+  stoneShells(psState: PizzaState[], on: boolean): void {
+    const ps = pizzaPics(psState);
     for (const [p, r] of this.rings) {
       if (!r.active) {
         this.rings.delete(p);
@@ -403,7 +420,10 @@ export class Legends4View {
 
   /** The stomp meets the stone: a CLANG, the foot greys over (turned to stone), the ring cracks and bursts in chips
    *  and stained glass, the rose window's light flashes across the table and the bell tolls. */
-  stoneBlock(f: Foot, p: Pizza, src: Pizza, left: number, stoned: boolean, light: boolean): void {
+  stoneBlock(fState: FootState, pState: PizzaState, srcState: PizzaState, left: number, stoned: boolean, light: boolean): void {
+    const f = footPic(fState);
+    const p = pizzaPic(pState);
+    const src = pizzaPic(srcState);
     const a = this.a;
     const look = legendLook('cathedralcrust');
     const [x, y, k] = this.ringAt(p);

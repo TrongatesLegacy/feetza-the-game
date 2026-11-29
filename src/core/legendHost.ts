@@ -1,0 +1,44 @@
+// What the Legendaries' rules in the core (src/core/legends4.ts…legends6.ts; docs/core-split-plan.md, "Stage 4") reach
+// the game through: the field (LegendArena) and the kit's help (LegendHost: strengths, who grants a perk, a hit, a
+// kill). Plain state only: feet and pizzas as FootState and PizzaState, the game clock; what's drawn is each act's
+// Look (its view, src/game/legendView*.ts).
+
+import type { PizzaPerk } from '../data/pizzas';
+import type { ActionData } from '../effects';
+import type { Run } from '../game/Run';
+import type { GameClock } from './clock';
+import type { FootState } from './foot';
+import type { PizzaState } from './pizza';
+
+/** The field the rules look at. */
+export interface LegendArena {
+  allFeet(): FootState[];
+  allPizzas(): PizzaState[];
+  /** The pizzas still on the table (not eaten). */
+  alivePizzas(): PizzaState[];
+  /** The game clock's time, in seconds. */
+  now(): number;
+  /** The game clock (gameplay that waits or moves over time). */
+  clock(): GameClock;
+}
+
+/** What the Epics' kit lends the Legendaries. */
+export interface LegendHost {
+  run(): Run;
+  /** Table-wide strength of a perk (enhanced counts 1.5; Napoletana's boost). */
+  c(perk: PizzaPerk): number;
+  /** The pizzas granting a perk now (not stale, frozen or possessed). */
+  granting(perk: PizzaPerk): PizzaState[];
+  /** One pizza's strength (1, 1.5 enhanced, Mystery Meat's, × Napoletana's boost). */
+  pk(p: PizzaState): number;
+  bossFight(): boolean;
+  dealDamage(f: FootState, amount: number, source: 'explode' | 'olive' | 'cutter' | 'direct', knock?: number, tag?: string): void;
+  recompute(): void;
+  /** Give a pizza slices back (up to its maximum). */
+  heal(p: PizzaState, n: number): void;
+  /** Defeat a foot outright (a portal, the black hole): a kill, paid and counted like any (as an 'explode' kill, so
+   *  it never sets off Explode's chain blast). */
+  kill(f: FootState): void;
+  /** Run a shared action on a foot for a perk (Action.Damage with Hit.Legend: legendDmg), at strength k. */
+  strike(f: FootState, perk: PizzaPerk, act: ActionData, k?: number): void;
+}

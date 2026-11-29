@@ -50,13 +50,14 @@ import type { Run } from './Run';
 import { legendDmg, legendLook } from './legendary';
 import { Action, Hit, Unit, type ActionData } from '../effects';
 import { Act3Legends, LEGEND3_SFX } from './pizzaLegends3';
-import { Act4Legends, LEGEND4_SFX } from './pizzaLegends4';
-import { Legends4View } from './legendView4';
-import { Act5Legends, LEGEND5_SFX } from './pizzaLegends5';
-import { Legends5View } from './legendView5';
-import { Act6Legends, LEGEND6_SFX } from './pizzaLegends6';
-import { Legends6View } from './legendView6';
+import { Act4Legends } from '../core/legends4';
+import { Legends4View, LEGEND4_SFX } from './legendView4';
+import { Act5Legends } from '../core/legends5';
+import { Legends5View, LEGEND5_SFX } from './legendView5';
+import { Act6Legends } from '../core/legends6';
+import { Legends6View, LEGEND6_SFX } from './legendView6';
 import { clockOf } from '../core/clock';
+import type { LegendArena } from '../core/legendHost';
 
 /** Sounds the Legendaries' perks play that aren't loaded at boot: Nonna's spoon and rolling pin, the Head Waiter's
  *  tray, wood and sauce smacks. All credited already. (The Legendaries' own synthesized sounds, sfx_legendbake,
@@ -71,11 +72,11 @@ export const LEGEND_SFX = [
   'sfx_zeus_wave', 'sfx_seagull', 'sfx_kraken_splash', 'sfx_smack_water_heavy', 'sfx_smack_water_1', 'sfx_smack_tail_kinghonk',
   // Act 3: src/game/pizzaLegends3.ts
   ...LEGEND3_SFX,
-  // Act 4: src/game/pizzaLegends4.ts (its looks: src/game/legendView4.ts)
+  // Act 4: src/core/legends4.ts (its looks: src/game/legendView4.ts)
   ...LEGEND4_SFX,
-  // Act 5: src/game/pizzaLegends5.ts (its looks: src/game/legendView5.ts)
+  // Act 5: src/core/legends5.ts (its looks: src/game/legendView5.ts)
   ...LEGEND5_SFX,
-  // Act 6: src/game/pizzaLegends6.ts (its looks: src/game/legendView6.ts)
+  // Act 6: src/core/legends6.ts (its looks: src/game/legendView6.ts)
   ...LEGEND6_SFX,
 ];
 
@@ -120,11 +121,11 @@ export class LegendKit {
   private quipAt: Record<string, number> = {};
   /** Act 3's perks (src/game/pizzaLegends3.ts). */
   readonly act3: Act3Legends;
-  /** Act 4's perks (src/game/pizzaLegends4.ts) and their looks (src/game/legendView4.ts). */
+  /** Act 4's perks (src/core/legends4.ts) and their looks (src/game/legendView4.ts). */
   readonly act4: Act4Legends;
-  /** Act 5's perks (src/game/pizzaLegends5.ts) and their looks (src/game/legendView5.ts). */
+  /** Act 5's perks (src/core/legends5.ts) and their looks (src/game/legendView5.ts). */
   readonly act5: Act5Legends;
-  /** Act 6's perks (src/game/pizzaLegends6.ts) and their looks (src/game/legendView6.ts). */
+  /** Act 6's perks (src/core/legends6.ts) and their looks (src/game/legendView6.ts). */
   readonly act6: Act6Legends;
 
   constructor(arena: Arena, host: LegendHost) {
@@ -149,9 +150,11 @@ export class LegendKit {
     ];
     for (const [k, draw] of tex) if (!this.sc.textures.exists(k)) this.sc.textures.addCanvas(k, draw());
     this.act3 = new Act3Legends(arena, host, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g));
-    this.act4 = new Act4Legends(arena, host, new Legends4View(arena, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g)));
-    this.act5 = new Act5Legends(arena, host, new Legends5View(arena, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g)));
-    this.act6 = new Act6Legends(arena, host, new Legends6View(arena, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g)));
+    // (the core's view of the field: plain state and the game clock)
+    const field: LegendArena = { allFeet: () => arena.allFeet(), allPizzas: () => arena.allPizzas(), alivePizzas: () => arena.alivePizzas(), now: () => arena.now(), clock: () => clockOf(arena.sc) };
+    this.act4 = new Act4Legends(field, host, new Legends4View(arena, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g)));
+    this.act5 = new Act5Legends(field, host, new Legends5View(arena, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g)));
+    this.act6 = new Act6Legends(field, host, new Legends6View(arena, (x, y, k, u) => this.img(x, y, k, u), (k, g) => this.every(k, g)));
   }
 
   private get run(): Run {

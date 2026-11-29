@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import type { HeatId } from './data/difficulty';
 import type { RunSnapshot } from './game/snapshot';
 import { phaseCardsMuted, save } from './systems/save';
+import { PizzaId } from './data/pizzaNames';
 
 type AnyScene = Phaser.Scene & Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -33,7 +34,7 @@ function skipIntros(): void {
 }
 
 function scenarioSnapshot(o: { wave: number; heat: HeatId; lineup?: string[]; owned: Record<string, number>; coins: number }): RunSnapshot {
-  const ids = o.lineup ?? ['margherita', 'pepperoni', 'funghi'];
+  const ids = o.lineup ?? [PizzaId.Margherita, PizzaId.Pepperoni, PizzaId.Funghi];
   return {
     version: 1, heat: o.heat, act2Start: false, wave: o.wave, score: 0, coins: o.coins, owned: o.owned, cooldowns: {}, armed: [], super: 0,
     rerollCost: 10, healCost: 30, reviveCost: 120, reheatUses: 0, bestCombo: 0, feetSmacked: 0, bossesBeaten: [], firstKills: 0, slicesLost: 0,
@@ -172,6 +173,8 @@ export function installDevTools(game: Phaser.Game): void {
     /** With the shop open: every topping's card text, all levels, both heats, that doesn't fit a shop card's 4-line
      *  text block in one of the shop's layouts (empty: all fit). */
     cardTextFit: async () => (await import('./devCardText')).fit(),
+    /** With the shop open: every pizza's text (plain, enhanced, every meter wording) in the table tiles and counter rows (src/devCardText.ts). */
+    pizzaTextFit: async () => (await import('./devCardText')).pizzaFit(),
     sim: {
       run: async (o: import('./devSim').SimOpts) => (await import('./devSim')).simRun(game, o, (opts) => api.startGame(opts)),
       ready: async () => (await import('./devSim')).simReady(),

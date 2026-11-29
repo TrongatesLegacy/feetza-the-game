@@ -20,6 +20,7 @@ import { footMeta, pizzaTops } from './game/assets';
 import { styleLive } from './game/liveKit';
 import { overrideBackdropAnim } from './systems/graphics';
 import './content/styleLive';
+import { PizzaId } from './data/pizzaNames';
 
 const W = 1920;
 const q = new URLSearchParams(location.search);
@@ -78,7 +79,7 @@ interface Live {
 }
 
 const HOOKS: FootHooks = { onStomp: () => {}, pickTarget: () => null, onEscape: () => {} };
-const PIZZAS = ['margherita', 'pepperoni', 'funghi'];
+const PIZZAS = [PizzaId.Margherita, PizzaId.Pepperoni, PizzaId.Funghi];
 /** A couple of feet per card: one from the place's own act where it has one. */
 const FEET = ['bob', 'harold'];
 const dpr = () => Math.min(2, window.devicePixelRatio || 1);

@@ -17,6 +17,7 @@
 import { PIZZA_R, PIZZA_SIZE } from '../../art/pizzaArt';
 import { registerTopping } from '../../art/registry';
 import { type Ctx, ellipse, rgba } from '../../art/util';
+import type { ToppingArt } from '../../data/toppingArt';
 
 const C = PIZZA_SIZE / 2;
 const TAU = Math.PI * 2;
@@ -37,7 +38,7 @@ function drop(ctx: Ctx, alpha = 0.3, dx = 1.6, dy = 2.4): void {
   ctx.restore();
 }
 
-function piece(id: string, scale: number, d: { count?: number; minDist?: number; draw(ctx: Ctx, rand: () => number): void }): void {
+function piece(id: ToppingArt, scale: number, d: { count?: number; minDist?: number; draw(ctx: Ctx, rand: () => number): void }): void {
   registerTopping(id, {
     count: d.count,
     minDist: d.minDist === undefined ? undefined : d.minDist * (1 + (scale - 1) * 0.7),

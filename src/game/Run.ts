@@ -14,9 +14,10 @@ import { save, unlockPizza } from '../systems/save';
 import { applyAll, Effect, Op, Phase, Stat, Unit, type DealRuleId, type EffectData, type PriceId, type TrickId } from '../effects';
 import { Ledger, type ValueCtx } from '../effects/ledger';
 import { Source, shareEntries, type SourceKey, type SourceRef, type SourceShare } from '../effects/source';
-import { PERK_NONE, PERK_STATS, PERK_TIPS } from './perkStats';
+import { PERK_STATS, PERK_TIPS } from './perkStats';
 import { Rule } from '../effects/rule';
 import { boostOf, perksWith, perkValue } from './perkRules';
+import { Route } from '../data/pizzaNames';
 
 /** Golden Crusts for the first time you ever beat a main boss (on top of the usual 5). */
 export const FIRST_KILL_CRUSTS = 20;
@@ -565,18 +566,20 @@ export class Run {
     const boost = boostOf(counts);
     const c = (p: PizzaPerk) => (counts[p] ?? 0) * boost;
     // Pepperoni's and the luck pizzas' tips: one sum, shared by their pizzas by what each adds
-    if (c('coins') > 0 || c('luck') > 0) {
+    // (the pizzas declaring `tips`, in the pizzas' order: Pepperoni's then The Golden Pie's)
+    if (PERK_TIPS.some(([k]) => c(k) > 0)) {
       const src: SourceShare = {};
-      for (const k of ['coins', 'luck'] as const) for (const [id, w] of shareEntries(who[k] ?? {})) src[id] = (src[id] ?? 0) + PERK_TIPS[k] * w;
+      for (const [k, pct] of PERK_TIPS) for (const [id, w] of shareEntries(who[k] ?? {})) src[id] = (src[id] ?? 0) + pct * w;
+      const sum = PERK_TIPS.slice(1).reduce((n, [k, pct]) => Unit.plus(n, Unit.scale(pct, c(k))), Unit.scale(PERK_TIPS[0][1], c(PERK_TIPS[0][0])));
       build(this.withBoost(src), [
         Effect.Stat(
           Stat.CoinMult,
-          Op.Add(Unit.plus(Unit.scale(PERK_TIPS.coins, c('coins')), Unit.scale(PERK_TIPS.luck, c('luck')))),
+          Op.Add(sum),
         ),
       ]);
     }
-    // the rest, perk by perk in their old order
-    for (const [perk, fx] of Object.entries(PERK_STATS) as [PizzaPerk, (n: number) => EffectData[]][]) if (fx !== PERK_NONE && c(perk) > 0) build(this.withBoost(who[perk]!), fx(c(perk)));
+    // the rest, perk by perk in the pizzas' order (each stat's changes in the order they've always been applied)
+    for (const [perk, fx] of PERK_STATS) if (c(perk) > 0) build(this.withBoost(who[perk]!), fx(c(perk)));
     // always-on peel and hero stats, on the build (before the caps): their declared Effect.Stat (src/game/peelEffects.ts)
     for (const p of peel) applyAll(p.effects, { ledger: L, source: p.source, phase: Phase.Peel });
     return L;
@@ -789,12 +792,12 @@ export function bestRarity(wave: number): Rarity {
 }
 
 /** A locked Pizzeria pizza dealt as a Chef's Special. */
-const pizzeriaSpecial = (p: PizzaType) => p.route === 'pizzeria' && !save.unlockedPizzas.includes(p.id);
+const pizzeriaSpecial = (p: PizzaType) => p.route === Route.Pizzeria && !save.unlockedPizzas.includes(p.id);
 
 /** A pizza's Chef's Special tips before wave scaling: a special's own price (inside its tier's band); a Pizzeria
  * pizza dealt as one, the top of its tier's band; anything else (a pizza you own, enhanced), the band's middle. */
 export function specialTips(p: PizzaType): number {
-  if (p.route === 'special') return p.cost;
+  if (p.route === Route.Special) return p.cost;
   const [lo, hi] = RARITY_DEFS[p.rarity].pizza.tips;
   return pizzeriaSpecial(p) ? hi : Math.round((lo + hi) / 2);
 }

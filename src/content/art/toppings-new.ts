@@ -10,6 +10,7 @@ import { PIZZA_R, PIZZA_SIZE } from '../../art/pizzaArt';
 import { registerTopping, toppingDrawer } from '../../art/registry';
 import { drawExtraTopping } from '../../art/toppingsExtra';
 import { type Ctx, blob, ellipse, rgba, roundRect, shade } from '../../art/util';
+import type { ToppingArt } from '../../data/toppingArt';
 
 const C = PIZZA_SIZE / 2;
 const INK = '#3a1a08';
@@ -30,7 +31,7 @@ function drop(ctx: Ctx, alpha = 0.3, dx = 2, dy = 3): void {
 }
 
 /** Register a piece topping drawn `scale` times larger than its design size. */
-function piece(id: string, scale: number, d: { count?: number; minDist?: number; draw(ctx: Ctx, rand: () => number): void }): void {
+function piece(id: ToppingArt, scale: number, d: { count?: number; minDist?: number; draw(ctx: Ctx, rand: () => number): void }): void {
   registerTopping(id, {
     count: d.count,
     minDist: d.minDist === undefined ? undefined : d.minDist * (1 + (scale - 1) * 0.7),

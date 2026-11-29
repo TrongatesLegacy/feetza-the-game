@@ -1,5 +1,5 @@
 // Act 5's Legendaries' looks and sounds (docs/pizza-plan.md, section 16): the choreography of the rules in
-// src/game/pizzaLegends5.ts, kept in its own view file (docs/core-split-plan.md). It draws what the rules tell it,
+// src/core/legends5.ts, kept in its own view file (docs/core-split-plan.md). It draws what the rules tell it,
 // from their plain state objects, and decides nothing: cosmetic randomness is crand(), and nothing here waits on or
 // moves anything a run depends on (the glide's flight and hit are the rules' clock tween).
 //
@@ -25,7 +25,9 @@ import type { Arena } from './arena';
 import type { Foot } from './Foot';
 import type { Pizza } from './Pizza';
 import { legendLook } from './legendary';
-import type { Avalanche, Glide } from './pizzaLegends5';
+import type { PizzaState } from '../core/pizza';
+import { footPic, pizzaPic, pizzaPics } from './view/pictures';
+import type { Avalanche, Glide, Legends5Look } from '../core/legends5';
 
 /** Sounds these moments play that aren't loaded at boot (all credited already): the Queen of the Rink's roll and
  *  dash, a skater's axel, ice smacks; Milkshake Max's freeze and frozen, the Yeti's avalanche rumble, the
@@ -74,7 +76,7 @@ interface Block {
   dy: number;
 }
 
-export class Legends5View {
+export class Legends5View implements Legends5Look {
   private a: Arena;
   private sc: Phaser.Scene;
   private img: (x: number, y: number, key: string, under?: boolean | 'back') => Phaser.GameObjects.Image;
@@ -93,7 +95,8 @@ export class Legends5View {
 
   // ════════════════════════════ Queen's Glide ════════════════════════════
 
-  glideOut(g: Glide, pies: Pizza[]): void {
+  glideOut(g: Glide, piesState: PizzaState[]): void {
+    const pies = pizzaPics(piesState);
     const k = g.light ? 0.7 : 1;
     const col = NEON[Math.floor(crand() * 2)];
     const trail = this.img(g.x0, g.y0, 'pk_glidetrail', true).setOrigin(1, 0.5).setBlendMode(ADD).setTint(col).setAlpha(0.85 * k).setScale(0.01, 0.7);
@@ -142,7 +145,7 @@ export class Legends5View {
     a.sfx(crand() < 0.5 ? 'sfx_smack_ice_1' : 'sfx_smack_ice_2', { volume: g.light ? 0.3 : 0.45, rate: 1.2, throttle: 90 });
     a.fx.ring(x, y, NEON[Math.floor(crand() * 2)], g.light ? 0.6 : 0.85, 0.45);
     for (let i = 0; i < (g.light ? 2 : 5); i++) this.sparkle(x + (crand() - 0.5) * 50, y + (crand() - 0.5) * 40, 0.35 + crand() * 0.3, NEON[i % 3]);
-    g.to.flash(0xffd6f0, 60);
+    footPic(g.to).flash(0xffd6f0, 60);
     if (L) this.glideEnd(L, true);
     if (beaten && this.every('glideKill', 2.4)) {
       const look = legendLook('queensglide');
@@ -174,7 +177,7 @@ export class Legends5View {
     const sc = this.sc;
     const look = legendLook('brainfreeze');
     const light = av.light;
-    av.src.perkFired({ quip: false });
+    pizzaPic(av.src).perkFired({ quip: false });
     a.sfx('sfx_milkshake_freeze', { volume: light ? 0.55 : 0.8 });
     a.sfx('sfx_yeti_avalanche', { volume: light ? 0.35 : 0.6 });
     sc.time.delayedCall(480, () => a.sfx('sfx_milkshake_frozen', { volume: light ? 0.45 : 0.7 }));
@@ -207,12 +210,12 @@ export class Legends5View {
       const at = Math.max(0, Math.min(1, (f.x + 620) / (W + 1240))) * dur * 0.9;
       sc.time.delayedCall(at, () => {
         if (!f.alive) return;
-        if (i < 10) this.encase(f, light);
+        if (i < 10) this.encase(footPic(f), light);
         else a.fx.frost(f.cx, f.cy);
       });
     });
     for (const f of av.chilled) {
-      f.flash(0xcfe8ff, 120);
+      footPic(f).flash(0xcfe8ff, 120);
       a.fx.frost(f.cx, f.cy);
       a.fx.frost(f.cx + 40, f.cy - 30);
     }
@@ -275,7 +278,8 @@ export class Legends5View {
   }
 
   /** A wave cleared unstomped: a doubloon leaps out of the ink and lands on the hoard. */
-  hoardGrow(p: Pizza, pct: number, light: boolean): void {
+  hoardGrow(pState: PizzaState, pct: number, light: boolean): void {
+    const p = pizzaPic(pState);
     const a = this.a;
     const look = legendLook('krakenshoard');
     const [hx, hy] = this.hoardAt(p);
@@ -308,14 +312,16 @@ export class Legends5View {
   }
 
   /** The hoard is full: it gleams. */
-  hoardFull(p: Pizza, light: boolean): void {
+  hoardFull(pState: PizzaState, light: boolean): void {
+    const p = pizzaPic(pState);
     const [hx, hy] = this.hoardAt(p);
     this.a.fx.glint(hx, hy - 10, light ? 2 : 4);
     if (this.every('hoardFull', 4)) this.a.quip(p.x, p.surfaceY - 180, 'HOARD FULL!', legendLook('krakenshoard').css, 34);
   }
 
   /** A stomp on it: the tentacle lashes up and the hoard bursts across the table. */
-  hoardScatter(p: Pizza, n: number, light: boolean): void {
+  hoardScatter(pState: PizzaState, n: number, light: boolean): void {
+    const p = pizzaPic(pState);
     const a = this.a;
     const look = legendLook('krakenshoard');
     const [hx, hy] = this.hoardAt(p);

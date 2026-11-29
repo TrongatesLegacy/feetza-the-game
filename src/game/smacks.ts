@@ -16,6 +16,7 @@ import { audio, type SmackProfile } from '../systems/audio';
 import { hashStr } from '../art/util';
 import { lookPeel, PEEL_BY_ID, PEELS, type PeelDef } from './peels';
 import type { PeelLook, PeelPattern } from '../art/peelArt';
+import { Base, Shape } from '../data/pizzaNames';
 
 export const FAMILIES = [
   'wood', 'metal', 'rubber', 'glass', 'stone', 'ceramic', 'fabric', 'leather', 'fur', 'dough', 'crispy', 'sauce', 'slime', 'gold', 'crystal', 'ice',
@@ -241,12 +242,12 @@ function plainSpec(look: PeelLook): Spec {
 const THIN = /romana|taglio|nyslice|lahmacun|flambee|bianca|whitepie|marinara|napoletana|napolidoc|pugliese|fritta/;
 function pizzaSpec(p: PizzaType): Spec {
   const t = p.toppings;
-  let family: Family = p.shape === 'square' ? 'crispy' : p.shape === 'deep' || p.shape === 'calzone' ? 'dough' : THIN.test(p.id) ? 'crispy' : p.cheese >= 1 ? 'sauce' : 'dough';
+  let family: Family = p.shape === Shape.Square ? 'crispy' : p.shape === Shape.Deep || p.shape === Shape.Calzone ? 'dough' : THIN.test(p.id) ? 'crispy' : p.cheese >= 1 ? 'sauce' : 'dough';
   let layer: Family | undefined;
-  if (p.base === 'moon') layer = 'cosmic';
-  else if (p.base === 'ink') layer = 'slime';
-  else if (p.base === 'pink' || t.includes('sprinkles')) layer = 'magic';
-  else if (t.includes('goldLeaf') || p.base === 'saffron') layer = 'gold';
+  if (p.base === Base.Moon) layer = 'cosmic';
+  else if (p.base === Base.Ink) layer = 'slime';
+  else if (p.base === Base.Pink || t.includes('sprinkles')) layer = 'magic';
+  else if (t.includes('goldLeaf') || p.base === Base.Saffron) layer = 'gold';
   else if (t.some((x) => x === 'chili' || x === 'jalapeno' || x === 'hotSauce')) layer = 'fire';
   else if (t.some((x) => x === 'shrimp' || x === 'mussel' || x === 'squid' || /fish|tuna|salmon|lobster|anchov|caviar|prawn|crab|clam/i.test(x))) layer = 'water';
   else if (t.includes('marshmallow')) layer = 'bubble';
@@ -259,7 +260,7 @@ function pizzaSpec(p: PizzaType): Spec {
   else if (/gold|royal|anniversary|champagne|caviar/.test(name)) layer = 'gold';
   else if (p.finish?.sparkle && !layer) layer = 'magic';
   if (p.id === 'golden') family = 'gold';
-  return { family, layer, rate: p.shape === 'deep' ? 0.9 : 1, tail: p.id === 'golden' ? 'coin' : undefined };
+  return { family, layer, rate: p.shape === Shape.Deep ? 0.9 : 1, tail: p.id === 'golden' ? 'coin' : undefined };
 }
 
 function heroSpec(id: string, d: PeelDef): Spec {

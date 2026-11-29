@@ -40,6 +40,7 @@ import { crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
 import { bitmapCanvas, cachedArt, readArt, writeArt } from '../game/artCache';
 import PEEL_VERSION from 'virtual:peel-version';
+import { Base, Shape } from '../data/pizzaNames';
 
 const { x: HX, y: HY } = PEEL_HEAD;
 type Pt = [number, number];
@@ -104,16 +105,16 @@ export function pizzaTraits(p: PizzaType): PizzaTraits {
   const cold = COLD_PERKS.has(p.perk) || tops.has('fireIce');
   const hot = fire ? 1 : has(SPICY) || HOT_PERKS.has(p.perk) ? 0.6 : 0;
   const sweetTop = has(SWEET);
-  const syrup: SyrupKind | null = p.base === 'choc' ? 'choc' : tops.has('honeyDrizzle') ? 'honey' : sweetTop && p.cheese === 0 ? 'pink' : null;
-  const cheeseBubbles = p.shape !== 'calzone' && p.cheese >= 0.35;
-  const sauceBase = p.base === 'tomato' || p.base === 'bbq' || p.base === 'pesto' || p.base === 'choc' || p.base === 'saffron' || p.base === 'pink';
-  const bubbles = cheeseBubbles ? 'cheese' : p.shape !== 'calzone' && sauceBase ? 'sauce' : null;
+  const syrup: SyrupKind | null = p.base === Base.Choc ? 'choc' : tops.has('honeyDrizzle') ? 'honey' : sweetTop && p.cheese === 0 ? 'pink' : null;
+  const cheeseBubbles = p.shape !== Shape.Calzone && p.cheese >= 0.35;
+  const sauceBase = p.base === Base.Tomato || p.base === Base.Bbq || p.base === Base.Pesto || p.base === Base.Choc || p.base === Base.Saffron || p.base === Base.Pink;
+  const bubbles = cheeseBubbles ? 'cheese' : p.shape !== Shape.Calzone && sauceBase ? 'sauce' : null;
   const sc = SAUCE[p.base];
   const oilN = p.toppings.filter((t) => OILY.has(t)).length;
   const t: PizzaTraits = {
-    steam: cold ? 0 : p.shape === 'calzone' ? 1.6 : p.shape === 'deep' ? 1.4 : 1,
+    steam: cold ? 0 : p.shape === Shape.Calzone ? 1.6 : p.shape === Shape.Deep ? 1.4 : 1,
     bubbles,
-    bubbleCol: bubbles === 'cheese' ? ['#a8581a', p.base === 'white' ? '#fff3d4' : '#ffe39a', '#fffbea'] : [shade(sc, -0.4), shade(sc, 0.08), shade(sc, 0.55)],
+    bubbleCol: bubbles === 'cheese' ? ['#a8581a', p.base === Base.White ? '#fff3d4' : '#ffe39a', '#fffbea'] : [shade(sc, -0.4), shade(sc, 0.08), shade(sc, 0.55)],
     oil: Math.min(1, oilN * 0.5 + (has(OILED) ? 0.8 : 0)),
     hot,
     cold,
@@ -124,8 +125,8 @@ export function pizzaTraits(p: PizzaType): PizzaTraits {
     glow: p.finish?.glow ?? null,
     sparkle: !!p.finish?.sparkle,
     ghost: !!p.finish?.ghost,
-    calzone: p.shape === 'calzone',
-    heavy: p.shape === 'deep' ? 0.7 : p.shape === 'square' ? 0.8 : 1,
+    calzone: p.shape === Shape.Calzone,
+    heavy: p.shape === Shape.Deep ? 0.7 : p.shape === Shape.Square ? 0.8 : 1,
     cheese: p.cheese,
   };
   traitCache.set(p.id, t);
@@ -250,9 +251,9 @@ function* paintSteps(p: PizzaType): Generator<void, Paint> {
   const out = ax.createImageData(N, N);
   const od = out.data;
   const k = S / N;
-  const calz = p.shape === 'calzone';
+  const calz = p.shape === Shape.Calzone;
   const tr = pizzaTraits(p);
-  const wet = p.base !== 'white' && p.base !== 'moon';
+  const wet = p.base !== Base.White && p.base !== Base.Moon;
   const cheesePts: number[] = [];
   const saucePts: number[] = [];
   const lum = (d: Uint8ClampedArray, i: number) => (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
@@ -271,7 +272,7 @@ function* paintSteps(p: PizzaType): Generator<void, Paint> {
         // the cheese's highlights, the toppings' oil and shine, a wet sheen on the sauce
         const sc = ca * smooth01((lum(cd, i) - 0.72) / 0.22) * (1 - ta);
         const st = ta * smooth01((lum(td, i) - 0.58) / 0.32) * (0.4 + 0.5 * tr.oil);
-        const sb = wet && r < 0.78 ? ba * (1 - ca) * (1 - ta) * (p.base === 'choc' ? 0.6 : 0.3) * smooth01((0.78 - r) / 0.06) : 0;
+        const sb = wet && r < 0.78 ? ba * (1 - ca) * (1 - ta) * (p.base === Base.Choc ? 0.6 : 0.3) * smooth01((0.78 - r) / 0.06) : 0;
         // the crust's puffed rim catches a little
         const cr = r > 0.82 && r < 0.98 ? ba * (1 - ta) * 0.16 * smooth01((lum(bd, i) - 0.5) / 0.3) : 0;
         s = Math.max(sc * 0.9, st, sb, cr);
@@ -496,7 +497,7 @@ export function frostArt(p: PizzaType): [HTMLCanvasElement, HTMLCanvasElement] {
   const C = S / 2;
   const R0 = PIZZA_R;
   const r = rng(hashStr(p.id + 'frost'));
-  const sq = p.shape === 'square';
+  const sq = p.shape === Shape.Square;
   // a point on the rim at u (0–1 round it), d px in from the edge, and the way in
   const rim = (u: number, d: number): [number, number, number, number] => {
     const a = u * Math.PI * 2;
@@ -666,7 +667,7 @@ const DRIP_REST = [0.62, 0.3];
 /** Where the pie's middle and radius are (peel units). */
 function pieCentre(p: PizzaType, pl: PizzaPlace): [number, number, number] {
   const k = pl.w / PIZZA_SIZE;
-  const ay = p.shape === 'calzone' ? CALZONE_CY + PIZZA_R * 0.45 : PIZZA_SIZE / 2;
+  const ay = p.shape === Shape.Calzone ? CALZONE_CY + PIZZA_R * 0.45 : PIZZA_SIZE / 2;
   return [pl.x + (PIZZA_SIZE / 2) * k, pl.flip ? pl.y + pl.h - ay * k : pl.y + ay * k, PIZZA_R * k];
 }
 

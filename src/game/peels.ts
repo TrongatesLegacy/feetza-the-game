@@ -38,6 +38,7 @@ import { heroSpecOf } from '../art/peelHero';
 import { goalProgress, heatHow } from './heroGoals';
 import { godPeelLook } from '../art/godHeads';
 import { NEMESES, nemesisOf, nemesisWaves } from './nemesis';
+import { Shape } from '../data/pizzaNames';
 
 export type PeelGroup = 'classic' | 'golden' | 'jewel' | 'foot' | 'boss' | 'place' | 'event' | 'pizza' | 'shinyFoot' | 'zombieFoot' | 'shinyEvent' | 'master' | 'act' | 'hero' | 'god';
 
@@ -544,7 +545,7 @@ function actLook(n: number): PeelLook {
  *  living rig paints the pizza's own layers, so it asks for none). */
 export function pizzaPeelLook(pz: PizzaType, art = true): PeelLook {
   const base = plain(`pizza:${pz.id}`, { shape: 'round', base: '#d9a066', pattern: 'plain', pc: '#7a4a22', handle: '#8a5a2b', trail: '#ffb347' })();
-  return crafted({ ...base, pizzaArt: art ? pizzaTops[pz.id] ?? null : null, pizzaRound: pz.shape === 'round' || pz.shape === 'deep', pizzaFlip: pz.shape === 'calzone', craft: 'pizza', pizza: pz.id });
+  return crafted({ ...base, pizzaArt: art ? pizzaTops[pz.id] ?? null : null, pizzaRound: pz.shape === Shape.Round || pz.shape === Shape.Deep, pizzaFlip: pz.shape === Shape.Calzone, craft: 'pizza', pizza: pz.id });
 }
 
 /** A place peel's look: its window onto the place where it has one. */

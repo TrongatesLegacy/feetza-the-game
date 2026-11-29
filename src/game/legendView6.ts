@@ -1,5 +1,5 @@
 // Act 6's Legendaries' looks and sounds (docs/pizza-plan.md, section 17): the choreography of the rules in
-// src/game/pizzaLegends6.ts, kept in its own view file (docs/core-split-plan.md). It draws what the rules tell it,
+// src/core/legends6.ts, kept in its own view file (docs/core-split-plan.md). It draws what the rules tell it,
 // from their plain state objects, and decides nothing: cosmetic randomness is crand(), and nothing here waits on or
 // moves anything a run depends on (the charge's words and its beam are the rules' clock timers).
 //
@@ -23,10 +23,12 @@ import { drawClockHand, drawGhostClock, drawHamBeam, drawHamSpark, drawHourglass
 import { drawSnowflake } from '../art/perkPropsLegend5';
 import { crand } from '../systems/cosmeticRandom';
 import type { Arena } from './arena';
-import type { Foot } from './Foot';
 import type { Pizza } from './Pizza';
 import { legendLook } from './legendary';
-import type { Charge, Rewind } from './pizzaLegends6';
+import type { FootState } from '../core/foot';
+import { footPic, pizzaPic, pizzaPics } from './view/pictures';
+import type { PizzaState } from '../core/pizza';
+import type { Charge, Rewind, Legends6Look } from '../core/legends6';
 
 /** Sounds these moments play that aren't loaded at boot (all credited already): Iron Heel's, the Mirror Peel's and
  *  the Jellyfish's charges, the heroes' prime beam and blast, the Red Sole's beam; the Ghost of Pizza Future's
@@ -78,7 +80,7 @@ interface ClockLook {
   y: number;
 }
 
-export class Legends6View {
+export class Legends6View implements Legends6Look {
   private a: Arena;
   private sc: Phaser.Scene;
   private img: (x: number, y: number, key: string, under?: boolean | 'back') => Phaser.GameObjects.Image;
@@ -98,7 +100,7 @@ export class Legends6View {
   // ════════════════════════════ Hammy Ha ════════════════════════════
 
   /** Where the orb gathers: over the pie's back edge, between it and the feet. */
-  private orbAt(p: Pizza): [number, number] {
+  private orbAt(p: PizzaState): [number, number] {
     return [p.x, p.surfaceY - p.radius * 0.55 - 70];
   }
 
@@ -119,7 +121,7 @@ export class Legends6View {
       const orb = this.img(ox, oy, 'pk_kiorb').setBlendMode(ADD).setScale(0.05).setAlpha(0.95);
       L = { orb, halo };
       this.charges.set(c, L);
-      p.perkFired({ quip: false });
+      pizzaPic(p).perkFired({ quip: false });
       a.sfx('sfx_mirrorpeel_charge', { volume: light ? 0.3 : 0.5 });
     }
     const k = c.word / 3;
@@ -192,7 +194,7 @@ export class Legends6View {
     }
     // each foot it hit flashes; the ones it flung trail a streak up
     for (const f of c.hit) {
-      f.flash(0xffd6ec, 90);
+      footPic(f).flash(0xffd6ec, 90);
       a.fx.ring(f.cx, f.cy, HAM[Math.floor(crand() * 2)], light ? 0.7 : 1, 0.5);
     }
     for (const f of c.lifted.slice(0, 8)) {
@@ -224,7 +226,7 @@ export class Legends6View {
     const x = p.x + side * (p.radius * 1.05 + 70);
     const y = p.surfaceY - p.radius * 0.5 - 60;
     const k = light ? 0.5 : 0.62;
-    r.src.perkFired({ quip: false });
+    pizzaPic(r.src).perkFired({ quip: false });
     const glow = this.img(x, y, 'glow', true).setBlendMode(ADD).setTint(0x9ad8ff).setAlpha(0).setScale(1.2);
     const face = this.img(x, y, 'pk_ghostclock').setAlpha(0).setScale(k * 0.6);
     const minute = this.img(x, y, 'pk_minutehand').setOrigin(0.5, 0.88).setAlpha(0).setScale(k).setRotation(crand() * Math.PI * 2);
@@ -272,7 +274,7 @@ export class Legends6View {
     // the foot pulled back up on a ghostly streak
     const f = r.f;
     if (f && r.lifted) {
-      f.flash(0xcfeaff, 110);
+      footPic(f).flash(0xcfeaff, 110);
       const st = this.img(f.cx, f.cy + 40, 'glow', true).setOrigin(0.5, 0).setTint(0x9ad8ff).setBlendMode(ADD).setScale(0.16, 0.6).setAlpha(0.4);
       sc.tweens.add({ targets: st, scaleY: 2, alpha: 0, duration: 520, ease: 'Quad.Out', onComplete: () => st.destroy() });
     }
@@ -315,7 +317,8 @@ export class Legends6View {
   }
 
   /** A boss wave starts: each pie is packed into its igloo, snow puffing up, the Yeti's roar far off. */
-  iglooBuild(ps: Pizza[], light: boolean): void {
+  iglooBuild(psState: PizzaState[], light: boolean): void {
+    const ps = pizzaPics(psState);
     const a = this.a;
     a.sfx('sfx_iceskate_snow', { volume: light ? 0.3 : 0.5, throttle: 500 });
     a.sfx('sfx_kit_shieldup', { volume: light ? 0.25 : 0.4, rate: 0.8, throttle: 500 });
@@ -332,7 +335,8 @@ export class Legends6View {
 
   /** Every frame: each pizza's igloo, a course of snow for each stomp it has left (dimmed while no Yeti's Igloo
    *  grants). */
-  iglooShells(ps: Pizza[], on: boolean): void {
+  iglooShells(psState: PizzaState[], on: boolean): void {
+    const ps = pizzaPics(psState);
     for (const [p, r] of this.igloos) {
       if (!r.active) {
         this.igloos.delete(p);
@@ -353,7 +357,10 @@ export class Legends6View {
   }
 
   /** The stomp thuds into the snow: chunks fly off, a course breaks away (the last bursts), the foot frosts. */
-  iglooBlock(f: Foot, p: Pizza, src: Pizza, left: number, light: boolean): void {
+  iglooBlock(fState: FootState, pState: PizzaState, srcState: PizzaState, left: number, light: boolean): void {
+    const f = footPic(fState);
+    const p = pizzaPic(pState);
+    const src = pizzaPic(srcState);
     const a = this.a;
     const look = legendLook('yetiigloo');
     const [x, y, k, ky] = this.ringAt(p);

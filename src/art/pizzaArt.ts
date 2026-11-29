@@ -3,6 +3,7 @@
 
 import { toppingDrawer } from './registry';
 import type { PizzaType, Topping } from '../data/pizzas';
+import { ToppingArt } from '../data/toppingArt';
 import { RARITY_DEFS, Rarity } from '../data/rarity';
 import type { PizzaRarity } from '../data/pizzaRarity';
 import { EXTRA_COUNTS, EXTRA_ORDER, drawDrizzles, drawExtraTopping } from './toppingsExtra';
@@ -10,6 +11,7 @@ import { type Ctx, blob, ellipse, grain, hashStr, makeCanvas, mix, rgba, rng, ro
 
 // (the pizza's size on the table is the core's: src/core/pizzaShape.ts)
 import { MAX_SIDE, PIZZA_R, PIZZA_SIZE, SIDE, TILT, sideFor } from '../core/pizzaShape';
+import { Base, Shape } from '../data/pizzaNames';
 export { MAX_SIDE, PIZZA_R, PIZZA_SIZE, SIDE, TILT, sideFor };
 
 export const CALZONE_CY = PIZZA_SIZE / 2 - PIZZA_R * 0.36;
@@ -68,10 +70,10 @@ function drawCrust(ctx: Ctx, p: PizzaType, rand: () => number): void {
   const R = PIZZA_R;
   shapePath(ctx, p.shape, R);
   const g =
-    p.shape === 'square'
+    p.shape === Shape.Square
       ? ctx.createLinearGradient(c - R, c - R, c + R, c + R)
       : ctx.createRadialGradient(c - 30, c - 40, R * 0.55, c, c, R);
-  if (p.shape === 'square') {
+  if (p.shape === Shape.Square) {
     g.addColorStop(0, shade(p.crust, 0.25));
     g.addColorStop(1, shade(p.crust, -0.25));
   } else {
@@ -94,8 +96,8 @@ function drawCrust(ctx: Ctx, p: PizzaType, rand: () => number): void {
   for (let i = 0; i < 46; i++) {
     const a = rand() * Math.PI * 2;
     const d = R - 6 - rand() * 18;
-    const x = p.shape === 'square' ? c + Math.max(-1, Math.min(1, Math.cos(a) * 1.5)) * d : c + Math.cos(a) * d;
-    const y = p.shape === 'square' ? c + Math.max(-1, Math.min(1, Math.sin(a) * 1.5)) * d : c + Math.sin(a) * d;
+    const x = p.shape === Shape.Square ? c + Math.max(-1, Math.min(1, Math.cos(a) * 1.5)) * d : c + Math.cos(a) * d;
+    const y = p.shape === Shape.Square ? c + Math.max(-1, Math.min(1, Math.sin(a) * 1.5)) * d : c + Math.sin(a) * d;
     ctx.fillStyle = rgba('#3a1a08', 0.25 + rand() * 0.45);
     blob(ctx, x, y, 2 + rand() * 6, 0.6, rand, 7);
     ctx.fill();
@@ -119,7 +121,7 @@ function drawSauce(ctx: Ctx, p: PizzaType, rand: () => number): void {
   const r = PIZZA_R * 0.8;
   const col = SAUCE[p.base];
   ctx.save();
-  if (p.shape === 'square') {
+  if (p.shape === Shape.Square) {
     roundRect(ctx, c - r, c - r, r * 2, r * 2, 14);
   } else blob(ctx, c, c, r, 0.06, rand, 26);
   ctx.clip();
@@ -134,11 +136,11 @@ function drawSauce(ctx: Ctx, p: PizzaType, rand: () => number): void {
     blob(ctx, x, y, 6 + rand() * 18, 0.5, rand, 8);
     ctx.fill();
   }
-  if (p.base === 'tomato' || p.base === 'pesto') {
+  if (p.base === Base.Tomato || p.base === Base.Pesto) {
     // herb flecks
     for (let i = 0; i < 70; i++) {
       const [x, y] = pointInShape(p.shape, r, rand);
-      ctx.fillStyle = rgba(p.base === 'pesto' ? '#1d3d10' : '#2f5d1c', 0.7);
+      ctx.fillStyle = rgba(p.base === Base.Pesto ? '#1d3d10' : '#2f5d1c', 0.7);
       ctx.fillRect(x, y, 2 + rand() * 2, 1.5 + rand() * 2);
     }
   }
@@ -147,7 +149,7 @@ function drawSauce(ctx: Ctx, p: PizzaType, rand: () => number): void {
   // sauce edge shadow
   ctx.strokeStyle = rgba('#2a0e04', 0.25);
   ctx.lineWidth = 3;
-  if (p.shape === 'square') roundRect(ctx, c - r, c - r, r * 2, r * 2, 14);
+  if (p.shape === Shape.Square) roundRect(ctx, c - r, c - r, r * 2, r * 2, 14);
   else ellipse(ctx, c, c, r, r);
   ctx.stroke();
 }
@@ -156,7 +158,7 @@ function drawCheese(ctx: Ctx, p: PizzaType, rand: () => number): void {
   if (p.cheese <= 0) return;
   const r = PIZZA_R * 0.77;
   const n = Math.round(14 + p.cheese * 60);
-  const base = p.base === 'white' ? '#fbefcc' : '#f7d77c';
+  const base = p.base === Base.White ? '#fbefcc' : '#f7d77c';
   const pts: [number, number, number][] = [];
   for (let i = 0; i < n; i++) {
     const [x, y] = pointInShape(p.shape, r - 10, rand);
@@ -565,6 +567,18 @@ function toppingOrderAll(): Topping[] {
   return order;
 }
 
+/** The pictures drawn across the whole pie rather than as pieces (drawDrizzles, the BBQ swirl, Detroit's frico). */
+const ACROSS_THE_PIE: readonly Topping[] = ['bbq', 'hotSauce', 'redStripes'];
+
+/** Every topping picture name (src/data/toppingArt.ts) that nothing draws: not a built-in piece, not across the pie,
+ *  not registered by src/content/art/toppings-*.ts. `npm run golden` fails on any (once the art has loaded). */
+export function toppingArtProblems(): string[] {
+  const drawn = new Set<Topping>([...toppingOrderAll(), ...ACROSS_THE_PIE]);
+  return Object.values(ToppingArt)
+    .filter((t) => !drawn.has(t) && !toppingDrawer(t))
+    .map((t) => `topping picture ${t}: nothing draws it (src/art/pizzaArt.ts, src/content/art/toppings-*.ts)`);
+}
+
 function drawToppings(ctx: Ctx, p: PizzaType, rand: () => number, each?: ToppingHook): void {
   const r = PIZZA_R * 0.72;
   const counts: Partial<Record<Topping, number>> = {
@@ -735,7 +749,7 @@ export interface PizzaLayers {
 export function* pizzaTopSteps(p: PizzaType, L: PizzaLayers): Generator<void, void> {
   const rand = rng(hashStr(p.id));
   const ctx = L.base;
-  if (p.shape === 'calzone') {
+  if (p.shape === Shape.Calzone) {
     drawCalzone(ctx, p, rand);
     // phase 3 calzones paint their overlays (lava, cracks) over the folded crust
     for (const t of p.toppings) {
@@ -746,7 +760,7 @@ export function* pizzaTopSteps(p: PizzaType, L: PizzaLayers): Generator<void, vo
     return;
   }
   drawCrust(ctx, p, rand);
-  if (p.shape === 'deep') drawDeepFilling(ctx, p, rand);
+  if (p.shape === Shape.Deep) drawDeepFilling(ctx, p, rand);
   else drawSauce(ctx, p, rand);
   if (p.toppings.includes('redStripes')) drawFrico(ctx, p, rand);
   yield;
@@ -947,10 +961,10 @@ export function drawSliceSprite(p: PizzaType, top: HTMLCanvasElement): HTMLCanva
   ctx.drawImage(top, 0, 0);
   ctx.restore();
   // crop to the slice bounds
-  const sq = p.shape === 'square' || p.shape === 'calzone';
+  const sq = p.shape === Shape.Square || p.shape === Shape.Calzone;
   const minX = sq ? PIZZA_SIZE / 2 - PIZZA_R - 6 : PIZZA_SIZE / 2 - 4;
   const w = sq ? (PIZZA_R + 6) / 2 : PIZZA_R * 0.78;
-  const minY = p.shape === 'calzone' ? CALZONE_CY - PIZZA_R * 0.3 : PIZZA_SIZE / 2 - PIZZA_R - 6;
+  const minY = p.shape === Shape.Calzone ? CALZONE_CY - PIZZA_R * 0.3 : PIZZA_SIZE / 2 - PIZZA_R - 6;
   const h = PIZZA_R + 10;
   const [o, octx] = makeCanvas(w + 8, h);
   octx.drawImage(c, minX, minY, w + 8, h, 0, 0, w + 8, h);
@@ -1048,7 +1062,7 @@ export function pizzaPortrait(p: PizzaType, top: HTMLCanvasElement, size = 160, 
   ctx.save();
   ctx.translate(PIZZA_CANVAS_W / 2, PIZZA_CANVAS_H / 2 + 26);
   ctx.scale(1, TILT);
-  tierPlate(ctx, p.rarity ?? Rarity.Common, p.shape === 'square');
+  tierPlate(ctx, p.rarity ?? Rarity.Common, p.shape === Shape.Square);
   ctx.restore();
   if (alive.some(Boolean)) {
     const [pc, pctx] = makeCanvas(PIZZA_CANVAS_W, PIZZA_CANVAS_H);

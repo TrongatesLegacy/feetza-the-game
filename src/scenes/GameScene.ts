@@ -87,6 +87,7 @@ import { finaleCast, playEnding } from '../game/ending';
 import { applyNemesis, nemesisOf, setNemesisPeel } from '../game/nemesis';
 import { HitboxOverlay, describeNear, labelOf, record, smackLog } from '../game/smackLog';
 import { cpick, crand } from '../systems/cosmeticRandom';
+import { Route } from '../data/pizzaNames';
 
 interface DamageOpts {
   source: 'smack' | 'chain' | 'cutter' | 'olive' | 'slam' | 'explode' | 'garlic' | 'burn' | 'trap' | 'splash' | 'direct' | 'ability';
@@ -2881,7 +2882,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       fullCost: o.cost,
       kind: o.kind,
       rarity: PIZZA_BY_ID[o.id]?.rarity ?? Rarity.Common,
-      fromPizzeria: o.kind === 'special' && PIZZA_BY_ID[o.id]?.route === 'pizzeria',
+      fromPizzeria: o.kind === 'special' && PIZZA_BY_ID[o.id]?.route === Route.Pizzeria,
       basePerk: o.kind === 'enhanced' ? PIZZA_BY_ID[o.id]?.perkText : undefined,
     }));
     return {
@@ -3577,7 +3578,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         if (off.kind === 'enhanced') this.enhance(p);
       }
       // a Chef's Special is yours for good
-      if (off.kind === 'special' && this.run.unlock(id, PIZZA_BY_ID[id].route === 'pizzeria' ? 'Bought as a Pizzeria Special' : "Bought as a Chef's Special")) {
+      if (off.kind === 'special' && this.run.unlock(id, PIZZA_BY_ID[id].route === Route.Pizzeria ? 'Bought as a Pizzeria Special' : "Bought as a Chef's Special")) {
         this.time.delayedCall(900, () => ui.hud.toast(pizzaPortraitURL(id), 'NEW PIZZA UNLOCKED', `${name} is on your menu for good`));
       }
       this.refreshShop();
@@ -5994,7 +5995,7 @@ export class GameScene extends Phaser.Scene implements Arena {
           banked,
           secondChanceRun: r.secondChances > 0,
           time: fmtTime(secs),
-          affordable: PIZZAS.filter((p) => p.route === 'pizzeria' && !save.unlockedPizzas.includes(p.id) && p.cost <= save.crusts && legendGate(p).open)
+          affordable: PIZZAS.filter((p) => p.route === Route.Pizzeria && !save.unlockedPizzas.includes(p.id) && p.cost <= save.crusts && legendGate(p).open)
             .sort((a, b) => a.cost - b.cost)
             .map((p) => p.id),
           next: nextLockedPizza(PIZZAS),

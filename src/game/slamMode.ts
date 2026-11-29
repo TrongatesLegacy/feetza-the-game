@@ -4,6 +4,7 @@
 
 import { save } from '../systems/save';
 import { abilityFor, type Ability, type Trigger } from './abilities';
+import type { WordsCtx } from '../effects/stats';
 
 export interface SlamMode {
   /** slam: the Peel Slam · active: press Space · auto: fires when the meter fills · passive: no meter */
@@ -79,3 +80,17 @@ export function passiveBoost(superGain: number): { timer: number; chance: number
   const extra = Math.max(0, superGain - 1);
   return { timer: 1 + extra, chance: 1 + extra / 2 };
 }
+
+/** (slamMode's lines start with a capital for a line of their own: "No effect with X" goes mid-line in lower case; an
+ *  ability's name stays as it is) */
+const midLine = (s: string) => s.replace(/^No /, 'no ');
+/** The run's words for the cards (toppings' and pizzas'): what the peel's meter and slam are called this run. */
+export const RUN_WORDS: WordsCtx = {
+  meterBoost: (p) => midLine(meterBoostText(p)),
+  // (a cut reads "meter" whatever the peel, as it always has: a long ability name ran past the card, and a passive
+  // ability ignores cuts)
+  meterCut: (p) => `−${p}% meter charge`,
+  superStart: (p) => midLine(superStartText(p)),
+  freeze: () => freezeText(),
+  slamStun: () => slamStunText(),
+};

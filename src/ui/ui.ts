@@ -34,6 +34,7 @@ import { animateLookImg, hasAnimatedLook, smackLookImg, stopLookOverlays } from 
 import { GOD_PEEL, PEELS, PEEL_BY_ID, buyPeel, checkPeelAchievements, equipPeel, equippedPeel, hasPeel, peelThumbAsync, peelThumbReady, peelThumbURL, wearSkin, wornSkin, type PeelDef, type PeelGroup } from '../game/peels';
 import { HERO_SUBS } from '../content/heroPeels';
 import './gods.css';
+import { Route } from '../data/pizzaNames';
 
 type Attrs = Record<string, string | number | boolean | undefined>;
 
@@ -923,7 +924,7 @@ class UI {
       h(
         'div',
         { class: 'menu-buttons' },
-        btn(`PIZZERIA${save.pizzasNew.length || save.toppingsNew.length || PIZZAS.some((p) => p.route === 'pizzeria' && !save.unlockedPizzas.includes(p.id) && p.cost <= save.crusts && legendGate(p).open) ? ' <span class="badge">NEW</span>' : ''}`, 'yellow', h_.pizzeria),
+        btn(`PIZZERIA${save.pizzasNew.length || save.toppingsNew.length || PIZZAS.some((p) => p.route === Route.Pizzeria && !save.unlockedPizzas.includes(p.id) && p.cost <= save.crusts && legendGate(p).open) ? ' <span class="badge">NEW</span>' : ''}`, 'yellow', h_.pizzeria),
         btn(`PIZZAPEDIA <small style="font-size:.7em">${seen}/${FEET.length}</small>`, 'green', h_.pedia),
         btn(`PEELS${save.peelsNew.length ? ' <span class="badge">NEW</span>' : ''}`, 'yellow', h_.locker),
         btn('SETTINGS', 'cream', h_.settings),
@@ -1123,7 +1124,7 @@ class UI {
       const forced = forcedRare && PIZZA_BY_ID[forcedRare] && !save.unlockedPizzas.includes(forcedRare) ? forcedRare : null;
       forcedRare = null;
       // (a Legendary Rare Find only once its act is cleared: src/game/legendary.ts)
-      const pool = PIZZAS.filter((p) => p.route === 'rare' && !save.unlockedPizzas.includes(p.id) && legendGate(p).open);
+      const pool = PIZZAS.filter((p) => p.route === Route.Rare && !save.unlockedPizzas.includes(p.id) && legendGate(p).open);
       // (by rarity, as the counter deals: the tier first, then a pizza of it)
       const id = forced ?? (pool.length && Math.random() < RARE_FIND_CHANCE ? pickByTier(pool, (p) => p.rarity)?.id ?? null : null);
       if (!id || !cur.length) return;
@@ -2475,20 +2476,20 @@ class UI {
       );
     };
     // a Rare Find stays a mystery until it has turned up once
-    const hiddenRare = (p: PizzaType) => p.route === 'rare' && !save.unlockedPizzas.includes(p.id) && !save.rareSeen.includes(p.id);
+    const hiddenRare = (p: PizzaType) => p.route === Route.Rare && !save.unlockedPizzas.includes(p.id) && !save.rareSeen.includes(p.id);
     const showPizza = (id: string) => {
       const p = PIZZA_BY_ID[id];
       const owned = save.unlockedPizzas.includes(id);
       const ms = MILESTONE_BY_PIZZA[id];
       // how a locked pizza unlocks, by its route
       const gate = legendGate(p);
-      const how = p.route === 'special' ? (p.rarity === Rarity.Legendary ? `🔒 ${gate.why}` : '🔒 Chef’s Special in the shop') : p.route === 'milestone' ? `🔒 Milestone: ${ms?.name ?? 'a milestone'}` : p.route === 'rare' ? (gate.open ? '🔒 Rare Find on the new-run screen' : `🔒 Rare Find, once you ${gate.why.charAt(0).toLowerCase()}${gate.why.slice(1)}`) : gate.open ? `🔒 ${p.cost} Golden Crusts` : `🔒 ${fmt(p.cost)} Golden Crusts · ${gate.why}`;
+      const how = p.route === Route.Special ? (p.rarity === Rarity.Legendary ? `🔒 ${gate.why}` : '🔒 Chef’s Special in the shop') : p.route === Route.Milestone ? `🔒 Milestone: ${ms?.name ?? 'a milestone'}` : p.route === Route.Rare ? (gate.open ? '🔒 Rare Find on the new-run screen' : `🔒 Rare Find, once you ${gate.why.charAt(0).toLowerCase()}${gate.why.slice(1)}`) : gate.open ? `🔒 ${p.cost} Golden Crusts` : `🔒 ${fmt(p.cost)} Golden Crusts · ${gate.why}`;
       if (hiddenRare(p)) {
         detail.replaceChildren(h('img', { src: pizzaPortraitURL(id), alt: '', style: 'filter:brightness(0) opacity(0.35)' }), h('div', {}, h('div', { class: 'dt-head' }, h('h3', {}, '???'), h('span', { class: 'chip' }, how)), h('p', {}, 'A Rare Find. It turns up only by luck, in a lineup on the new-run screen.')));
         return;
       }
       // a crust pizza can be unlocked straight from here: the Pizzeria opens on it
-      const go = !owned && p.route === 'pizzeria'
+      const go = !owned && p.route === Route.Pizzeria
         ? btn(`UNLOCK IN THE PIZZERIA`, 'green small', () => {
             this.close(s);
             this.pizzeria(() => this.pedia(onClose), { tab: 'pizzas', pizza: id });
@@ -2561,7 +2562,7 @@ class UI {
           const owned = save.unlockedPizzas.includes(p.id);
           const hide = hiddenRare(p);
           // locked pizzas are dimmed, with how they unlock under the name
-          const route = owned ? null : p.route === 'pizzeria' ? `${fmt(p.cost)} crusts` : p.route === 'milestone' ? 'Milestone' : p.route === 'special' ? 'Chef’s Special' : 'Rare Find';
+          const route = owned ? null : p.route === Route.Pizzeria ? `${fmt(p.cost)} crusts` : p.route === Route.Milestone ? 'Milestone' : p.route === Route.Special ? 'Chef’s Special' : 'Rare Find';
           const tier = tierAttrs(p.rarity, p.id);
           const t = h('div', { class: `tile pz-tile${hide ? ' locked' : ` ${tier.cls}`}${hide || owned ? '' : ' unowned'}`, style: hide ? undefined : tier.style, tabindex: 0 }, ...(hide ? [] : tierFrame(p.rarity)), h('img', { src: pizzaPortraitURL(p.id), alt: '', loading: 'lazy' }), h('div', { class: 'nm' }, hide ? '???' : p.name), route ? h('div', { class: 'ds' }, route) : null, owned ? null : h('span', { class: 'tag' }, '🔒'));
           t.addEventListener('click', () => {

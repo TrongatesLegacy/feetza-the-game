@@ -13,35 +13,25 @@
 // Dev only; it puts the run back as it found it.
 
 import { UPGRADES, kindOf, UpgradeKind, type Upgrade } from './data/upgrades';
-import { PIZZAS, type PizzaPerk } from './data/pizzas';
-import { Effect, Op, Stat, effects, type ActionData, type EffectData } from './effects';
+import { PIZZAS, PIZZA_BY_PERK, declaredEffects, type PizzaPerk } from './data/pizzas';
+import { effects, type ActionData, type EffectData } from './effects';
 import { Outlives, Scope } from './effects/trigger';
 import { RULE_DEFS, RuleBy } from './effects/rule';
 import { Source } from './effects/source';
 import { ABILITIES } from './game/abilities';
-import { PERK_EFFECTS } from './game/perkEffects';
-import { PERK_NONE, PERK_STATS, PERK_TIPS, TABLE_SHAPED } from './game/perkStats';
 import { abilityEffects } from './game/peelEffects';
 import type { BuildView } from './game/buildStats';
 import { save } from './systems/save';
 
 type AnyScene = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-const TABLE: readonly PizzaPerk[] = TABLE_SHAPED;
 const SCOPES = new Set<string>(Object.values(Scope));
 const REASONS = new Set<string>(Object.values(Outlives));
 
-/** A pizza perk's declared effects: its stats (PERK_STATS, at strength 1; Pepperoni's and the luck pizzas' tips are one
- *  sum, PERK_TIPS, declared in Run.buildLedger) and its triggers (PERK_EFFECTS). */
+/** A pizza perk's declared effects: everything its pizza declares (its stats at strength 1, its tips and table numbers,
+ *  its triggers and rules: declaredEffects, src/data/pizzas.ts). */
 export function perkEffectsOf(perk: PizzaPerk): EffectData[] {
-  const stats = PERK_STATS[perk];
-  const tips = perk in PERK_TIPS ? [
-    Effect.Stat(
-      Stat.CoinMult,
-      Op.Add(PERK_TIPS[perk as keyof typeof PERK_TIPS]),
-    ),
-  ] : [];
-  return [...(stats && stats !== PERK_NONE ? stats(1) : []), ...tips, ...PERK_EFFECTS.filter(([p]) => p === perk).flatMap(([, l]): readonly EffectData[] => l)];
+  return declaredEffects(PIZZA_BY_PERK[perk]);
 }
 
 interface Row {
@@ -161,7 +151,7 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
       out.counts.pizzas++;
       const list = perkEffectsOf(p.perk);
       out.rows.pizzas.push({ id: p.id, name: p.name, effects: list.length, kinds: kindsOf(list) });
-      if (!list.some(doesSomething) && !TABLE.includes(p.perk)) out.noEffects.pizzas.push(`${p.id} (${p.perk})`);
+      if (!list.some(doesSomething)) out.noEffects.pizzas.push(`${p.id} (${p.perk})`);
       adapt(`pizza ${p.id}`, list);
       table([p.id, 'margherita', 'pepperoni']);
       const v: BuildView = g.statsView();
