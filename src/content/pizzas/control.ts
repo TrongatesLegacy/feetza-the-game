@@ -48,14 +48,9 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.ChickenPesto, name: 'Chicken Pesto', perk: PizzaPerk.SlowWait,
     shape: Shape.Round, base: Base.Pesto, cheese: 0.7, toppings: [ToppingArt.Chicken, ToppingArt.SunDried, ToppingArt.PineNut], crust: Crust('#d9a050'), cost: 55, route: Route.Special, rarity: Rarity.Common,
-    text: {
-      plain: 'Hovering feet slow 10% more per second',
-      enhanced: 'Hovering feet slow 15% more per second',
-      scene: [10, 15],
-    },
     effects: [
       Effect.Aura(
-        Action.Custom(Custom.PestoSlow),
+        Action.Custom(Custom.PestoSlow, { per: Unit.Percent(10), max: Unit.Percent(60) }),
         Action.Otherwise(Action.Custom(Custom.PestoLetGo)),
       ).Scope(Scope.Target).Only(Cond.Over),
     ],
@@ -198,25 +193,15 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.RagnarokRoast, name: 'Ragnarök Roast', perk: PizzaPerk.FrostFire,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.6, toppings: [ToppingArt.FireIce, ToppingArt.Beef, ToppingArt.Chili], crust: Crust('#b8743a'), cost: 1100, route: Route.Milestone, rarity: Rarity.Epic,
-    text: {
-      plain: 'Stompers are frozen, then burned',
-      enhanced: 'Stompers frozen 2s, then burned hotter',
-      scene: [2],
-    },
     effects: [
-      Effect.OnStomp(Action.Custom(Custom.FrostFire)).Scope(Scope.Target),
+      Effect.OnStomp(Action.Custom(Custom.FrostFire, { freeze: Enh(Unit.Seconds(1.5), Unit.Seconds(2)), dps: Unit.Amount(10), burn: Unit.Seconds(4) })).Scope(Scope.Target),
     ],
   }),
   Pizza({
     id: PizzaId.TikkaTimeMachine, name: 'Tikka Time Machine', perk: PizzaPerk.TimeStop,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.5, toppings: [ToppingArt.TandooriChicken, ToppingArt.Parsley, ToppingArt.ClockFace], crust: Crust('#c88a3c'), cost: 950, route: Route.Rare, rarity: Rarity.Epic, finish: { glow: 0x7ad8ff, sparkle: true },
-    text: {
-      plain: 'Each wave starts with feet frozen 3s',
-      enhanced: 'Each wave starts with feet frozen 4.5s',
-      scene: [3, 4.5],
-    },
     effects: [
-      Effect.WaveStart(Action.Custom(Custom.TimeStopSet)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
+      Effect.WaveStart(Action.Custom(Custom.TimeStopSet, { sec: Unit.Seconds(3), max: Unit.Seconds(5) })).Scope(Scope.Field).Outlives(Outlives.TidyUp),
       Effect.FrameStart(Action.Custom(Custom.TimeStopArrive)).Scope(Scope.Field).Outlives(Outlives.Props),
       Effect.Aura(Action.Custom(Custom.TimeStopHold)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
@@ -224,41 +209,26 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.SquidInkNero, name: 'Squid Ink Nero', perk: PizzaPerk.InkSpray,
     shape: Shape.Round, base: Base.Ink, cheese: 0.1, toppings: [ToppingArt.InkPool, ToppingArt.Squid, ToppingArt.InkTentacle, ToppingArt.Lemon, ToppingArt.Parsley], crust: Crust('#3a2a3e'), cost: 260, route: Route.Special, rarity: Rarity.Epic,
-    text: {
-      plain: 'Smacks spray ink: feet wander for 1.5s',
-      enhanced: 'Smacks spray ink: feet wander for 2.5s',
-      scene: [1.5, 2.5],
-    },
     effects: [
-      Effect.OnSmack(Action.Custom(Custom.InkSpray)).Scope(Scope.Sum).Only(Cond.Alive),
+      Effect.OnSmack(Action.Custom(Custom.InkSpray, { sec: Enh(Unit.Seconds(1.5), Unit.Seconds(2.5)) })).Scope(Scope.Sum).Only(Cond.Alive),
       Effect.EachFrame(Action.Custom(Custom.InkTick)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
   Pizza({
     id: PizzaId.SnowballPie, name: 'Snowball Pie', perk: PizzaPerk.Snowball,
     shape: Shape.Round, base: Base.White, cheese: 0.2, toppings: [ToppingArt.Snowball, ToppingArt.Rosemary, ToppingArt.WhiteOnion, ToppingArt.FrostRim], crust: Crust('#dcc8a8'), cost: 230, route: Route.Special, rarity: Rarity.Epic,
-    text: {
-      plain: 'Every 8th smack: a snowball freezes 2s',
-      enhanced: 'Every 5th smack: a snowball freezes 2s',
-      scene: [2],
-    },
     effects: [
-      Effect.OnSmack(Action.Custom(Custom.Snowball)).Scope(Scope.Each).Nth(Enh(Unit.Count(8), Unit.Count(5)), 'snowN'),
+      Effect.OnSmack(Action.Custom(Custom.Snowball, { freeze: Unit.Seconds(2), chill: Unit.Percent(30), chillFor: Unit.Seconds(2) })).Scope(Scope.Each).Nth(Enh(Unit.Count(8), Unit.Count(5)), 'snowN'),
     ],
   }),
   Pizza({
     id: PizzaId.CreamPieSupreme, name: 'Cream Pie Supreme', perk: PizzaPerk.PieSplat,
     shape: Shape.Round, base: Base.Pink, cheese: 0, toppings: [ToppingArt.CreamSplats, ToppingArt.Strawberry, ToppingArt.MiniCreamPie, ToppingArt.Sprinkles], crust: Crust('#d9a050'), cost: 220, route: Route.Special, rarity: Rarity.Epic,
-    text: {
-      plain: 'Kills leave a pie splat: next foot slips',
-      enhanced: 'Kills leave a pie splat: slips for 1.5s',
-      scene: [1.5],
-    },
     effects: [
       Effect.OnKill(Action.Custom(Custom.PieSplat)),
       Effect.Defend(
         Guard.Early,
-        Action.Custom(Custom.Slip),
+        Action.Custom(Custom.Slip, { stun: Enh(Unit.Seconds(1), Unit.Seconds(1.5)), knock: Unit.Amount(650) }),
       ).Scope(Scope.Field).Only(Cond.Not(Cond.Pierces)).Outlives(Outlives.Props),
       Effect.WaveClose(Action.Custom(Custom.EpicsAway)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
     ],
@@ -266,40 +236,26 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.SteamBunPie, name: 'Steam Bun Pie', perk: PizzaPerk.SteamVent,
     shape: Shape.Round, base: Base.Bbq, cheese: 0.1, toppings: [ToppingArt.BaoBun, ToppingArt.CarrotGear, ToppingArt.SpringOnion, ToppingArt.Chili], crust: Crust('#d8b07a'), cost: 270, route: Route.Special, rarity: Rarity.Epic,
-    text: {
-      plain: 'Every 20s steam blows diving feet back',
-      enhanced: 'Every 13s steam blows diving feet back',
-    },
     effects: [
       Effect.Every(
         Unit.Seconds(20),
-        Action.Custom(Custom.SteamVents),
+        Action.Custom(Custom.SteamVents, { knock: Unit.Amount(1100) }),
       ).Only(Cond.AnyFoot(Cond.All(Standing, Cond.Diving, Cond.Down(Unit.Px(300))))),
     ],
   }),
   Pizza({
     id: PizzaId.ChimneySootPie, name: 'Chimney Soot Pie', perk: PizzaPerk.SootAbove,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.15, toppings: [ToppingArt.BrickChorizo, ToppingArt.BlackPepper, ToppingArt.SootDust], crust: Crust('#6a4a36'), cost: 210, route: Route.Special, rarity: Rarity.Epic,
-    text: {
-      plain: 'Feet above it are lost in soot for 2s',
-      enhanced: 'Feet above it are lost in soot for 3s',
-      scene: [2, 3],
-    },
     effects: [
-      Effect.EachFrame(Action.Custom(Custom.SootTick)).Scope(Scope.Field),
+      Effect.EachFrame(Action.Custom(Custom.SootTick, { sec: Enh(Unit.Seconds(2), Unit.Seconds(3)) })).Scope(Scope.Field),
       Effect.EachFrame(Action.Custom(Custom.SootCloud)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
   Pizza({
     id: PizzaId.GorgonsGaze, name: "Gorgon's Gaze", perk: PizzaPerk.GorgonGaze,
     shape: Shape.Round, base: Base.Pesto, cheese: 0.3, toppings: [ToppingArt.StoneMozz, ToppingArt.GorgonSnake, ToppingArt.Olive, ToppingArt.Basil], crust: Crust('#b8a888'), cost: 880, route: Route.Pizzeria, rarity: Rarity.Epic,
-    text: {
-      plain: 'First foot above each wave: stone 3s, ×2',
-      enhanced: 'First foot above each wave: stone 5s, ×2',
-      scene: [2, 3, 5],
-    },
     effects: [
-      Effect.EachFrame(Action.Custom(Custom.GorgonTick)).Scope(Scope.Field),
+      Effect.EachFrame(Action.Custom(Custom.GorgonTick, { sec: Enh(Unit.Seconds(3), Unit.Seconds(5)), mult: Unit.Mult(2) })).Scope(Scope.Field),
       Effect.EachFrame(Action.Custom(Custom.GorgonStone)).Scope(Scope.Field).Outlives(Outlives.Props),
       Effect.PerHit(
         HitStat.Damage,
@@ -311,57 +267,37 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.LabyrinthLasagne, name: 'Labyrinth Lasagne', perk: PizzaPerk.MazeLost,
     shape: Shape.Square, base: Base.Tomato, cheese: 0, toppings: [ToppingArt.MazeLasagne, ToppingArt.Parmesan], crust: Crust('#c8903e'), cost: 820, route: Route.Pizzeria, rarity: Rarity.Epic,
-    text: {
-      plain: 'Stompers get lost: 2s late, a new lane',
-      enhanced: 'Stompers get lost: 3s late, a new lane',
-      scene: [2, 3],
-    },
     effects: [
-      Effect.OnStomp(Action.Custom(Custom.Lose)).Scope(Scope.Target).Only(Cond.All(Cond.Not(Cond.Boss), Cond.Not(Cond.Puppet), Cond.Not(Cond.Free))),
+      Effect.OnStomp(Action.Custom(Custom.Lose, { sec: Enh(Unit.Seconds(2), Unit.Seconds(3)) })).Scope(Scope.Target).Only(Cond.All(Cond.Not(Cond.Boss), Cond.Not(Cond.Puppet), Cond.Not(Cond.Free))),
       Effect.EachFrame(Action.Custom(Custom.MazeTick)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
   Pizza({
     id: PizzaId.SirensSong, name: "Siren's Song", perk: PizzaPerk.SirenSong,
     shape: Shape.Round, base: Base.White, cheese: 0.3, toppings: [ToppingArt.SirenScales, ToppingArt.Shrimp, ToppingArt.Pearl], crust: Crust('#d8b890'), cost: 1050, route: Route.Pizzeria, rarity: Rarity.Epic,
-    text: {
-      plain: 'Every 25s a song freezes every foot 1.5s',
-      enhanced: 'Every 17s a song freezes every foot 1.5s',
-      scene: [1.5],
-    },
     effects: [
       Effect.Every(
         Unit.Seconds(25),
-        Action.Custom(Custom.SirenSong),
+        Action.Custom(Custom.SirenSong, { stun: Unit.Seconds(1.5), lull: Unit.Percent(40) }),
       ).TicksWhile(FeetOn).Only(FeetOn),
     ],
   }),
   Pizza({
     id: PizzaId.HarpyFeatherPie, name: 'Harpy Feather Pie', perk: PizzaPerk.HarpyGust,
     shape: Shape.Round, base: Base.Bbq, cheese: 0.45, toppings: [ToppingArt.FriedChicken, ToppingArt.HarpyFeather, ToppingArt.Chili], crust: Crust('#b87a40'), cost: 720, route: Route.Pizzeria, rarity: Rarity.Epic,
-    text: {
-      plain: 'Every 5s feet above are blown 100px up',
-      enhanced: 'Every 5s feet above are blown 150px up',
-      scene: [5, 100, 150],
-    },
     effects: [
       Effect.WaveStart(Action.Custom(Custom.HarpyReset)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
-      Effect.EachFrame(Action.Custom(Custom.HarpyTick)).Scope(Scope.Field),
+      Effect.EachFrame(Action.Custom(Custom.HarpyTick, { every: Unit.Seconds(5), push: Enh(Unit.Px(100), Unit.Px(150)) })).Scope(Scope.Field),
       Effect.EachFrame(Action.Custom(Custom.HarpyBlown)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
   Pizza({
     id: PizzaId.CharybdisSwirl, name: 'Charybdis Swirl', perk: PizzaPerk.Whirlpool,
     shape: Shape.Round, base: Base.Tomato, cheese: 0, toppings: [ToppingArt.WhirlSauce, ToppingArt.Mussel, ToppingArt.Squid], crust: Crust('#c89a68'), cost: 900, route: Route.Pizzeria, rarity: Rarity.Epic,
-    text: {
-      plain: '10% of smacks: a whirlpool stuns 1.5s',
-      enhanced: '15% of smacks: a whirlpool stuns 1.5s',
-      scene: [1.5],
-    },
     effects: [
       Effect.OnSmack(
         Unit.Chance(10),
-        Action.Custom(Custom.Whirlpool),
+        Action.Custom(Custom.Whirlpool, { stun: Unit.Seconds(1.5) }),
       ).Only(Cond.Alive).Cap(Unit.Chance(40)),
       Effect.EachFrame(Action.Custom(Custom.WhirlTick)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
@@ -369,25 +305,15 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.FenrirsHowl, name: "Fenrir's Howl", perk: PizzaPerk.FenrirHowl,
     shape: Shape.Round, base: Base.Tomato, cheese: 0, toppings: [ToppingArt.WolfPrints, ToppingArt.Sausage, ToppingArt.GleipnirChain, ToppingArt.BlackPepper], crust: Crust('#9a7e62'), cost: 800, route: Route.Milestone, rarity: Rarity.Epic,
-    text: {
-      plain: 'Pizza lost: every foot flees to the top',
-      enhanced: 'Pizza lost: all feet flee, stunned 1s',
-      scene: [1],
-    },
     effects: [
-      Effect.OnLost(Action.Custom(Custom.FenrirHowl)).Scope(Scope.Field).Outlives(Outlives.OwnMoment),
+      Effect.OnLost(Action.Custom(Custom.FenrirHowl, { stun: Unit.Seconds(1) })).Scope(Scope.Field).Outlives(Outlives.OwnMoment),
     ],
   }),
   Pizza({
     id: PizzaId.SerpentsCoil, name: "Serpent's Coil", perk: PizzaPerk.SerpentCoil,
     shape: Shape.Round, base: Base.Pesto, cheese: 0.05, toppings: [ToppingArt.JormCoil, ToppingArt.VenomDrops, ToppingArt.Shrimp], crust: Crust('#b8a070'), cost: 1000, route: Route.Milestone, rarity: Rarity.Epic,
-    text: {
-      plain: 'Once a wave: first diver coiled, held 3s',
-      enhanced: 'First diver each wave: coiled 4.5s',
-      scene: [3, 4.5],
-    },
     effects: [
-      Effect.EachFrame(Action.Custom(Custom.CoilTick)).Scope(Scope.Field),
+      Effect.EachFrame(Action.Custom(Custom.CoilTick, { sec: Enh(Unit.Seconds(3), Unit.Seconds(4.5)) })).Scope(Scope.Field),
       Effect.EachFrame(Action.Custom(Custom.CoilHold)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),

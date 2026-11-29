@@ -34,6 +34,8 @@ import { joinPhrases, statPhrase, type Phrase } from '../effects/words';
 import type { PizzaDef } from '../data/pizzaDefs';
 import { RUN_WORDS } from './slamMode';
 import { perkWave, setPerkWave } from '../data/perkWave';
+import { CUSTOM_CARD } from './customCard';
+import type { CustomId } from '../data/perkVocab';
 
 /** What the text is made from: a pizza's declarations (and its id, for the audit). */
 type Declaring = Pick<PizzaDef, 'stats' | 'table' | 'tips' | 'effects' | 'text'> & { id: string };
@@ -98,6 +100,9 @@ function forWhat(c: CondData | undefined): string | null {
       return 'from golden feet';
     case 'bossLike':
       return 'from bosses and mini-bosses';
+    // (a flag the kit keeps: Seaside Fritto's slice lost last wave; the others are said by their one-off's words)
+    case 'flag':
+      return (c as { id?: string }).id === 'lostLastWave' ? 'the wave after a slice is lost' : null;
     case 'all': {
       const parts = c.of.filter((x) => x.c !== 'smack').map(forWhat);
       return parts.some((p) => p === null) ? null : parts.join(' ');
@@ -192,12 +197,14 @@ function stomperVerb(a: ActionData, k: number, enhanced: boolean): string | null
 
 /** What a pizza's trigger does, in its card's words, at strength k (or its rules' enhanced values): '' when it says
  *  nothing a card needs (the perk announcing itself), null when it can't be said (a one-off the kit runs). */
-function triggerPhrase(e: EffectData, k: number, enhanced: boolean): string | null {
+function triggerPhrase(e: EffectData, k: number, enhanced: boolean, perHits: readonly PerHitData[] = []): string | null {
   if (!('actions' in e)) return null;
   const acts = flat(e.actions);
   // (a look's moment only: nothing to say)
   if (acts.every((a) => a.a === 'announce')) return '';
-  if (acts.some((a) => a.a === 'custom' || a.a === 'summon' || a.a === 'area' || a.a === 'otherwise')) return null;
+  // (one-offs the kit runs: their card words, from the numbers they declare; an aura's let-go is said with it)
+  if (acts.some((a) => a.a === 'custom')) return customPhrase(e as TriggerData, [...acts, ...flat((e as TriggerData & { off?: ActionData[] }).off ?? [])], k, enhanced, perHits);
+  if (acts.some((a) => a.a === 'summon' || a.a === 'area' || a.a === 'otherwise')) return null;
   const t = e as TriggerData;
   const n = t.nth ? pickEnh(t.nth.n, enhanced) : 0;
   const chance = t.chance !== undefined ? Math.min(t.cap ?? 1, t.chance * k) : undefined;
@@ -245,6 +252,27 @@ function triggerPhrase(e: EffectData, k: number, enhanced: boolean): string | nu
   }
 }
 
+/** A trigger whose actions are one-offs, in their card words (src/game/customCard.ts): null when one of them has no
+ *  words (its pizza writes its own), '' when none has anything to say (a look, a prop's tick). */
+function customPhrase(t: TriggerData, acts: readonly ActionData[], k: number, enhanced: boolean, perHits: readonly PerHitData[]): string | null {
+  const said: string[] = [];
+  for (const a of acts) {
+    if (a.a !== 'custom') return null;
+    const card = CUSTOM_CARD[a.id as CustomId];
+    if (!card) return null;
+    const n = a.n ?? {};
+    const text = card.text({ n, v: (key) => pickEnh(n[key], enhanced), k, enhanced, t, perHits });
+    if (text) said.push(text);
+  }
+  return said.join(', ');
+}
+
+/** The per-hit numbers a pizza's one-offs speak for (their card words say them). */
+function covered(effects: readonly EffectData[]): (e: PerHitData) => boolean {
+  const cards = effects.flatMap((e) => ('actions' in e ? flat(e.actions) : [])).flatMap((a) => (a.a === 'custom' ? [CUSTOM_CARD[a.id as CustomId]] : []));
+  return (e) => cards.some((c) => c?.covers?.(e));
+}
+
 // ——— generation ———
 
 /** One side of a pizza's text from its declarations: the phrases, and whether everything it declares was said. */
@@ -265,6 +293,8 @@ function autoSide(p: Declaring, enhanced: boolean): { text: string; complete: bo
     }
     (ph.good ? ups : downs).push({ ...ph, text: tidy(ph.text), alone: ph.alone && tidy(ph.alone) });
   }
+  const perHitList = (p.effects ?? []).filter((e) => e.kind === 'perHit') as PerHitData[];
+  const spoken = covered(p.effects ?? []);
   for (const e of p.effects ?? []) {
     if (e.kind === 'rule') {
       const r = e as RuleData;
@@ -281,13 +311,15 @@ function autoSide(p: Declaring, enhanced: boolean): { text: string; complete: bo
       continue;
     }
     if (e.kind === 'perHit') {
+      // (a number one of its one-offs says: T-Rex Ribs' shake, the Bifröst's lane)
+      if (spoken(e as PerHitData)) continue;
       const t = perHitPhrase(e as PerHitData, k);
       if (t === null) complete = false;
       else perHits.push(t);
       continue;
     }
     // a trigger and its actions (null: one the generator can't say, a one-off the kit runs)
-    const t = triggerPhrase(e, k, enhanced);
+    const t = triggerPhrase(e, k, enhanced, perHitList);
     if (t === null) complete = false;
     else if (t) other.push(t);
   }

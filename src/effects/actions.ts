@@ -112,12 +112,16 @@ export type ActionData =
   | { a: 'meter'; add: Percent }
   | { a: 'crust'; n: Count }
   | { a: 'summon'; ally: AllyId }
-  | { a: 'custom'; id: string }
+  | { a: 'custom'; id: string; n?: CustomNums }
   | { a: 'announce' }
   | { a: 'area'; area: AreaData; acts: ActionData[] }
   | { a: 'later'; sec: Seconds; acts: ActionData[] }
   | { a: 'otherwise'; acts: ActionData[] };
 export type ActionKindId = ActionData['a'];
+
+/** The numbers a one-off declares on its pizza (`Action.Custom(Custom.Meteor, { hit: Unit.Mult(3) })`): what the kit
+ *  reads when it runs it, and what its card words say (src/game/customCard.ts). A value may differ when enhanced. */
+export type CustomNums = Readonly<Record<string, MaybeEnh<number>>>;
 
 /** A thrown prop (src/game/projectiles.ts flies it): one per foot `at` picks; its hit lands when it arrives. */
 export interface ThrowData {
@@ -254,7 +258,7 @@ export const Action = {
   /** A hero's or a god's hand-built move (src/game/heroMoves.ts, godMoves.ts), by name. */
   Move: kind('move', (id: MoveId): Act => ({ a: 'move', id })),
   /** A one-off the game keeps (typed names: Custom, src/data/perkVocab.ts; PeelCustom, src/game/peelEffects.ts). */
-  Custom: kind('custom', <C extends string>(id: C): Act => ({ a: 'custom', id })),
+  Custom: kind('custom', <C extends string>(id: C, n?: CustomNums): Act => (n ? { a: 'custom', id, n } : { a: 'custom', id })),
   /** Nothing in play: the perk says it's on (its look, the item's, plays: a quip, the pizza lighting up). */
   Announce: kind('announce', (): Act => ({ a: 'announce' })),
 
@@ -301,7 +305,7 @@ export interface ActionHost {
   /** A look the view plays for an action that ran (the item's look for its kind). */
   show(look: string, fire: Fire): void;
   /** A one-off: false when it didn't happen (a counted trigger then keeps its count). */
-  custom(id: string, fire: Fire): boolean | void;
+  custom(id: string, fire: Fire, n?: CustomNums): boolean | void;
   /** Tuna & Sweetcorn's tips for a wave (src/data/perkWave.ts). */
   tunaTips(wave: number, enhanced: boolean): number;
   /** A Legendary's hit: m × your smack damage × the heat's Legendary scale (legendDmg). */
@@ -435,7 +439,7 @@ function runOne(a: ActionData, host: ActionHost, fire: Fire): boolean {
     case 'otherwise':
       return true;
     case 'custom':
-      return host.custom(a.id, fire) !== false;
+      return host.custom(a.id, fire, a.n) !== false;
     case 'knock': {
       const f = momentFoot(a.at, fire);
       if (!f) return false;

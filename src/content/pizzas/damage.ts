@@ -231,13 +231,8 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.RinksidePretzelPie, name: 'Rinkside Pretzel Pie', perk: PizzaPerk.KillRush,
     shape: Shape.Round, base: Base.White, cheese: 0.7, toppings: [ToppingArt.Sausage, ToppingArt.PretzelKnot, ToppingArt.MustardZigzag], crust: Crust('#a8602a'), cost: 220, route: Route.Rare, rarity: Rarity.Common,
-    text: {
-      plain: 'Smacks 5% faster for 3s after a kill',
-      enhanced: 'Smacks 8% faster for 3s after a kill',
-      scene: [3],
-    },
     effects: [
-      Effect.OnKill(Action.Custom(Custom.KillRush)),
+      Effect.OnKill(Action.Custom(Custom.KillRush, { sec: Unit.Seconds(3) })),
       Effect.PerHit(
         HitStat.ExtraDouble,
         Grow.Add(Unit.Percent(5)),
@@ -401,13 +396,8 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.TRexRibs, name: 'T-Rex Ribs', perk: PizzaPerk.CritQuake,
     shape: Shape.Round, base: Base.Bbq, cheese: 0.25, toppings: [ToppingArt.DinoPrints, ToppingArt.RibBone, ToppingArt.Onion, ToppingArt.SpringOnion], crust: Crust('#b8702e'), cost: 240, route: Route.Special, rarity: Rarity.Epic,
-    text: {
-      plain: 'Crits shake the table: +10% dmg for 3s',
-      enhanced: 'Crits shake the table: +15% dmg for 3s',
-      scene: [3],
-    },
     effects: [
-      Effect.OnCrit(Action.Custom(Custom.Quake)),
+      Effect.OnCrit(Action.Custom(Custom.Quake, { sec: Unit.Seconds(3) })),
       Effect.PerHit(
         HitStat.Damage,
         Grow.Mul(Unit.Percent(10)),
@@ -418,36 +408,22 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.ColossusForge, name: 'Colossus Forge', perk: PizzaPerk.ForgeWaves,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.12, toppings: [ToppingArt.ForgeGlow, ToppingArt.BronzePlates, ToppingArt.Chili], crust: Crust('#a8683a'), cost: 950, route: Route.Pizzeria, rarity: Rarity.Epic,
-    text: {
-      plain: '+1% damage per wave survived (max 40%)',
-      enhanced: '+1.5% damage a wave survived (max 60%)',
-      scene: [1, 1.5, 40, 60],
-    },
     effects: [
-      Effect.WaveStart(Action.Later(Unit.Seconds(2.5), Action.Custom(Custom.ForgeStrike))).Scope(Scope.Each),
+      Effect.WaveStart(Action.Later(Unit.Seconds(2.5), Action.Custom(Custom.ForgeStrike, { pct: Unit.Amount(1), max: Unit.Amount(40) }))).Scope(Scope.Each),
     ],
   }),
   Pizza({
     id: PizzaId.ThreeHeadedHound, name: 'Three-Headed Hound', perk: PizzaPerk.TripleBite,
     shape: Shape.Round, base: Base.Tomato, cheese: 0, toppings: [ToppingArt.ThreeTempers, ToppingArt.Meatball], crust: Crust('#8a4a2a'), cost: 1000, route: Route.Pizzeria, rarity: Rarity.Epic,
-    text: {
-      plain: 'Every 3rd smack hits three times',
-      enhanced: 'Every 2nd smack hits three times',
-    },
     effects: [
-      Effect.OnSwing(Action.Custom(Custom.TripleBite)).Scope(Scope.Each).Only(Cond.Alive).Nth(Enh(Unit.Count(3), Unit.Count(2)), 'biteN'),
+      Effect.OnSwing(Action.Custom(Custom.TripleBite, { hit: Unit.Mult(1) })).Scope(Scope.Each).Only(Cond.Alive).Nth(Enh(Unit.Count(3), Unit.Count(2)), 'biteN'),
     ],
   }),
   Pizza({
     id: PizzaId.RainbowBridge, name: 'Rainbow Bridge', perk: PizzaPerk.BridgeLane,
     shape: Shape.Round, base: Base.White, cheese: 0.12, toppings: [ToppingArt.BifrostSpan, ToppingArt.StarDust, ToppingArt.Basil], crust: Crust('#d8b890'), cost: 900, route: Route.Milestone, rarity: Rarity.Epic,
-    text: {
-      plain: 'Each wave a lane is bridged: +40% damage',
-      enhanced: 'Each wave a lane is bridged: +60% damage',
-      scene: [40, 60],
-    },
     effects: [
-      Effect.WaveStart(Action.Custom(Custom.BridgeUp)).Scope(Scope.Field),
+      Effect.WaveStart(Action.Custom(Custom.BridgeUp, { pct: Unit.Percent(40) })).Scope(Scope.Field),
       Effect.EachFrame(Action.Custom(Custom.BridgeTick)).Scope(Scope.Field).Outlives(Outlives.Props),
       Effect.PerHit(
         HitStat.Damage,
@@ -460,22 +436,13 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.SkaldsSaga, name: "Skald's Saga", perk: PizzaPerk.SkaldSaga,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.12, toppings: [ToppingArt.MeadGlaze, ToppingArt.SkaldRunes, ToppingArt.Salami, ToppingArt.Onion], crust: Crust('#c8913a'), cost: 850, route: Route.Milestone, rarity: Rarity.Epic,
-    text: {
-      plain: '+3% damage per boss beaten this run',
-      enhanced: '+4.5% damage per boss beaten this run',
-      scene: [3, 4.5],
-    },
     effects: [
-      Effect.OnKill(Action.Later(Unit.Seconds(1.6), Action.Custom(Custom.SagaVerse))).Only(Cond.All(Cond.NotEcho, Cond.Not(Cond.Decoy), Cond.TrueBoss)),
+      Effect.OnKill(Action.Later(Unit.Seconds(1.6), Action.Custom(Custom.SagaVerse, { pct: Unit.Amount(3) }))).Only(Cond.All(Cond.NotEcho, Cond.Not(Cond.Decoy), Cond.TrueBoss)),
     ],
   }),
   Pizza({
     id: PizzaId.Frostbite, name: 'Frostbite', perk: PizzaPerk.Frostbite,
     shape: Shape.Round, base: Base.Moon, cheese: 0, toppings: [ToppingArt.ThrymIce, ToppingArt.HailPearls, ToppingArt.Rosemary], crust: Crust('#b8c8d8'), cost: 750, route: Route.Milestone, rarity: Rarity.Epic,
-    text: {
-      plain: 'Chilled or frozen feet take +25% damage',
-      enhanced: 'Chilled or frozen feet take +38% damage',
-    },
     effects: [
       Effect.PerHit(
         HitStat.Damage,

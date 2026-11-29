@@ -142,10 +142,6 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.SeasideFritto, name: 'Seaside Fritto', perk: PizzaPerk.LossTips,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.3, toppings: [ToppingArt.FriedCalamari, ToppingArt.Lemon, ToppingArt.Parsley], crust: Crust('#d9a24e'), cost: 190, route: Route.Rare, rarity: Rarity.Common,
-    text: {
-      plain: '+12% tips the wave after a slice is lost',
-      enhanced: '+18% tips the wave after a slice is lost',
-    },
     effects: [
       Effect.WaveStart(Action.Custom(Custom.LossTipsQuip)),
       Effect.PerHit(
@@ -252,10 +248,6 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.GoldenFleece, name: 'Golden Fleece', perk: PizzaPerk.GoldenFleece,
     shape: Shape.Round, base: Base.White, cheese: 0, toppings: [ToppingArt.FleeceCurls, ToppingArt.GoldLeaf, ToppingArt.Rosemary], crust: Crust('#e0b050'), cost: 780, route: Route.Pizzeria, rarity: Rarity.Epic,
-    text: {
-      plain: 'Bosses and mini-bosses drop +50% tips',
-      enhanced: 'Bosses and mini-bosses drop +75% tips',
-    },
     effects: [
       Effect.OnKill(Action.Custom(Custom.Fleece)).Only(Cond.All(Cond.Boss, Cond.NotEcho)),
       Effect.PerHit(

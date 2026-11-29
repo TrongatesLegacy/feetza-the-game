@@ -796,10 +796,10 @@ export class PerkView implements PerkLook {
     this.splats.clear();
   }
 
-  sandUp(ps: PizzaState[], left: () => number): void {
+  sandUp(each: readonly (readonly [PizzaState, number])[], left: () => number): void {
     const a = this.a;
-    for (const p of ps) {
-      const n = p.enhanced ? 3 : 2;
+    const ps = each.map(([p]) => p);
+    for (const [p, n] of each) {
       for (let i = 0; i < n; i++) {
         // alternately left and right of the plate, stepping outwards
         const side = i % 2 ? 1 : -1;

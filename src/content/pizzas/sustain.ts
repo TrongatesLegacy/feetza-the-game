@@ -77,39 +77,24 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.Bufala, name: 'Bufala', perk: PizzaPerk.BossShield,
     shape: Shape.Round, base: Base.Tomato, cheese: 0, toppings: [ToppingArt.CrushedTomato, ToppingArt.Buffalo, ToppingArt.Basil, ToppingArt.OliveOil], crust: Crust('#dcaa5c'), cost: 70, route: Route.Special, rarity: Rarity.Common,
-    text: {
-      plain: '+1 shield at the start of boss waves',
-      enhanced: '+2 shields at the start of boss waves',
-      scene: [1, 2],
-    },
     effects: [
-      Effect.WaveOpen(Action.Custom(Custom.BossShield)).Scope(Scope.Alive).Only(Cond.BossWave),
+      Effect.WaveOpen(Action.Custom(Custom.BossShield, { shields: Enh(Unit.Count(1), Unit.Count(2)) })).Scope(Scope.Alive).Only(Cond.BossWave),
       Effect.Rule(Rule.ShieldGlow),
     ],
   }),
   Pizza({
     id: PizzaId.CenturyCrust, name: 'Century Crust', perk: PizzaPerk.BigStart,
     shape: Shape.Deep, base: Base.Tomato, cheese: 0.9, toppings: [ToppingArt.Hundred, ToppingArt.Sausage, ToppingArt.Basil], crust: Crust('#c88a3e'), cost: 300, route: Route.Milestone, rarity: Rarity.Common,
-    text: {
-      plain: 'Starts every run with 10 slices',
-      enhanced: 'Starts every run with 12 slices',
-      scene: [10, 12],
-    },
     effects: [
-      Effect.OnPlaced(Action.Custom(Custom.CenturyStart)).Scope(Scope.Own).Only(Cond.Fresh).Outlives(Outlives.OwnMoment),
-      Effect.OnEnhanced(Action.Custom(Custom.CenturyGrow)).Scope(Scope.Own).Outlives(Outlives.OwnMoment),
+      Effect.OnPlaced(Action.Custom(Custom.CenturyStart, { slices: Unit.Count(2) })).Scope(Scope.Own).Only(Cond.Fresh).Outlives(Outlives.OwnMoment),
+      Effect.OnEnhanced(Action.Custom(Custom.CenturyGrow, { slices: Unit.Count(2) })).Scope(Scope.Own).Outlives(Outlives.OwnMoment),
     ],
   }),
   Pizza({
     id: PizzaId.RacletteRun, name: 'Raclette Run', perk: PizzaPerk.HalfStomp,
     shape: Shape.Round, base: Base.White, cheese: 0, toppings: [ToppingArt.Potato, ToppingArt.Raclette, ToppingArt.Pickle, ToppingArt.WhiteOnion], crust: Crust('#d8a656'), cost: 240, route: Route.Rare, rarity: Rarity.Common,
-    text: {
-      plain: '1st stomp on it each wave: half a slice',
-      enhanced: 'First 2 stomps each wave: half a slice',
-      scene: [1, 2],
-    },
     effects: [
-      Effect.Soften(Action.Custom(Custom.HalfStomp)).Scope(Scope.Target),
+      Effect.Soften(Action.Custom(Custom.HalfStomp, { uses: Enh(Unit.Count(1), Unit.Count(2)) })).Scope(Scope.Target),
     ],
   }),
   Pizza({
@@ -240,27 +225,17 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.BurrataHeirloom, name: 'Burrata & Heirloom', perk: PizzaPerk.PhaseHeal,
     shape: Shape.Round, base: Base.Pesto, cheese: 0, toppings: [ToppingArt.Heirloom, ToppingArt.Burrata, ToppingArt.Basil, ToppingArt.OliveOil], crust: Crust('#dcac60'), cost: 540, route: Route.Pizzeria, rarity: Rarity.Rare,
-    text: {
-      plain: 'Heals 1 slice when a boss changes phase',
-      enhanced: 'Heals 2 slices when a boss changes phase',
-      scene: [1, 2],
-    },
     effects: [
-      Effect.Aura(Action.Custom(Custom.PhaseHeal)).Scope(Scope.Field).Only(Cond.Boss).Outlives(Outlives.Follows),
+      Effect.Aura(Action.Custom(Custom.PhaseHeal, { slices: Enh(Unit.Count(1), Unit.Count(2)) })).Scope(Scope.Field).Only(Cond.Boss).Outlives(Outlives.Follows),
     ],
   }),
   Pizza({
     id: PizzaId.OysterRockefeller, name: 'Oyster Rockefeller', perk: PizzaPerk.StompCooldown,
     shape: Shape.Round, base: Base.White, cheese: 0.3, toppings: [ToppingArt.Spinach, ToppingArt.Oyster, ToppingArt.Breadcrumbs, ToppingArt.Lemon], crust: Crust('#d6a858'), cost: 560, route: Route.Pizzeria, rarity: Rarity.Rare,
-    text: {
-      plain: "Can't be stomped twice within 2s",
-      enhanced: "Can't be stomped twice within 3s",
-      scene: [2, 3],
-    },
     effects: [
       Effect.Defend(
         Guard.Early,
-        Action.Custom(Custom.ShellShut),
+        Action.Custom(Custom.ShellShut, { within: Enh(Unit.Seconds(2), Unit.Seconds(3)), knock: Unit.Amount(520) }),
       ).Scope(Scope.Target),
     ],
   }),
@@ -275,27 +250,17 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.OlympianFeast, name: 'Olympian Feast', perk: PizzaPerk.SurviveOnce,
     shape: Shape.Round, base: Base.White, cheese: 0.5, toppings: [ToppingArt.Laurel, ToppingArt.Feta, ToppingArt.Kalamata, ToppingArt.Grape], crust: Crust('#e0b25c'), cost: 600, route: Route.Milestone, rarity: Rarity.Rare,
-    text: {
-      plain: 'Once a run, it survives on 1 slice',
-      enhanced: 'Once a run, it survives on 3 slices',
-      scene: [1, 3],
-    },
     effects: [
-      Effect.OnDestroyed(Action.Custom(Custom.Olympian)).Scope(Scope.Own),
+      Effect.OnDestroyed(Action.Custom(Custom.Olympian, { slices: Enh(Unit.Count(1), Unit.Count(3)) })).Scope(Scope.Own),
     ],
   }),
   Pizza({
     id: PizzaId.GraniteCrust, name: 'Granite Crust', perk: PizzaPerk.StoneStomp,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.6, toppings: [ToppingArt.Mozzarella, ToppingArt.Kalamata, ToppingArt.BlackGarlic, ToppingArt.Basil, ToppingArt.GraniteFleck], crust: Crust('#a49a8a'), cost: 520, route: Route.Rare, rarity: Rarity.Rare, finish: { glow: 0xcfc6b4, sparkle: true },
-    text: {
-      plain: 'Once a wave a stomp on it turns to stone',
-      enhanced: 'Once a wave a stomp turns to stone: 1.5s',
-      scene: [1.5],
-    },
     effects: [
       Effect.Defend(
         Guard.Wall,
-        Action.Custom(Custom.Stone),
+        Action.Custom(Custom.Stone, { stun: Enh(Unit.Seconds(1), Unit.Seconds(1.5)), knock: Unit.Amount(700) }),
       ).Scope(Scope.Target).OncePerWave('stoneWave'),
     ],
   }),
@@ -342,24 +307,15 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.NonnasSecret, name: "Nonna's Secret", perk: PizzaPerk.Nonna,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.6, toppings: [ToppingArt.Ricotta, ToppingArt.CrushedTomato, ToppingArt.BasilHeart], crust: Crust('#d29848'), cost: 1100, route: Route.Rare, rarity: Rarity.Epic, finish: { glow: 0xff9a9a, sparkle: true },
-    text: {
-      plain: 'Once per act, fully heals every pizza',
-      enhanced: 'Twice per act, fully heals every pizza',
-    },
     effects: [
-      Effect.EachFrame(Action.Custom(Custom.NonnaSecret)).Scope(Scope.Field),
+      Effect.EachFrame(Action.Custom(Custom.NonnaSecret, { uses: Enh(Unit.Count(1), Unit.Count(2)), low: Unit.Count(2) })).Scope(Scope.Field),
     ],
   }),
   Pizza({
     id: PizzaId.SandcastleSundae, name: 'Sandcastle Sundae', perk: PizzaPerk.SandWall,
     shape: Shape.Round, base: Base.White, cheese: 0, toppings: [ToppingArt.BeachSand, ToppingArt.Sandcastle, ToppingArt.SeaShell, ToppingArt.Strawberry], crust: Crust('#e0b068'), cost: 250, route: Route.Special, rarity: Rarity.Epic,
-    text: {
-      plain: 'A sand wall blocks 2 stomps each wave',
-      enhanced: 'A sand wall blocks 3 stomps each wave',
-      scene: [2, 3],
-    },
     effects: [
-      Effect.WaveStart(Action.Custom(Custom.SandUp)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
+      Effect.WaveStart(Action.Custom(Custom.SandUp, { stomps: Enh(Unit.Count(2), Unit.Count(3)) })).Scope(Scope.Field).Outlives(Outlives.TidyUp),
       Effect.Defend(
         Guard.Wall,
         Action.Custom(Custom.SandWall),

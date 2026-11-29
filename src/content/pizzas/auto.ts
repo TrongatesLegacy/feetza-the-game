@@ -37,25 +37,15 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.Bolognese, name: 'Bolognese', perk: PizzaPerk.Meatball,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.6, toppings: [ToppingArt.Ragu, ToppingArt.Meatball, ToppingArt.Parmesan, ToppingArt.Basil], crust: Crust('#d0903e'), cost: 65, route: Route.Special, rarity: Rarity.Common,
-    text: {
-      plain: 'Kills above it roll a meatball (×1)',
-      enhanced: 'Kills above it roll a meatball (×1.5)',
-      scene: [1, 1.5],
-    },
     effects: [
-      Effect.OnKill(Action.Custom(Custom.Meatball)).Scope(Scope.Target),
+      Effect.OnKill(Action.Custom(Custom.Meatball, { hit: Unit.Mult(1) })).Scope(Scope.Target),
     ],
   }),
   Pizza({
     id: PizzaId.ChorizoPepper, name: 'Chorizo & Pepper', perk: PizzaPerk.HoverFire,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.9, toppings: [ToppingArt.Chorizo, ToppingArt.RedPepper, ToppingArt.GreenPepper, ToppingArt.Onion], crust: Crust('#cc8a3a'), cost: 70, route: Route.Special, rarity: Rarity.Common,
-    text: {
-      plain: 'Feet hovering over 2s catch fire',
-      enhanced: 'Feet hovering over 1.3s catch fire',
-      scene: [1.3, 2],
-    },
     effects: [
-      Effect.Aura(Action.Custom(Custom.ChorizoFlare)).Scope(Scope.Target).Only(Cond.All(Cond.Hovering, Cond.Burnable)),
+      Effect.Aura(Action.Custom(Custom.ChorizoFlare, { after: Enh(Unit.Seconds(2), Unit.Seconds(1.3)), burn: Unit.Seconds(4), dps: Unit.Amount(10) })).Scope(Scope.Target).Only(Cond.All(Cond.Hovering, Cond.Burnable)),
     ],
   }),
   Pizza({
@@ -89,13 +79,8 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.HauntedHawaiian, name: 'Haunted Hawaiian', perk: PizzaPerk.OrbitRing,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.7, toppings: [ToppingArt.Ham, ToppingArt.PineappleRing, ToppingArt.HauntedGlow], crust: Crust('#a8b890'), cost: 410, route: Route.Rare, rarity: Rarity.Rare, finish: { glow: 0x8aff9a, sparkle: true },
-    text: {
-      plain: 'A ghost pineapple ring orbits it (×1)',
-      enhanced: 'Two ghost pineapple rings orbit it (×1)',
-      scene: [1],
-    },
     effects: [
-      Effect.EachFrame(Action.Custom(Custom.RingsTick)).Scope(Scope.Field).Outlives(Outlives.Props),
+      Effect.EachFrame(Action.Custom(Custom.RingsTick, { rings: Enh(Unit.Count(1), Unit.Count(2)), hit: Unit.Mult(1), every: Unit.Seconds(0.6) })).Scope(Scope.Field).Outlives(Outlives.Props),
       Effect.WaveClose(Action.Custom(Custom.RingsDown)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
     ],
   }),
@@ -117,69 +102,44 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.MeteoriteMargherita, name: 'Meteorite Margherita', perk: PizzaPerk.Meteor,
     shape: Shape.Round, base: Base.Ink, cheese: 0.5, toppings: [ToppingArt.MeteorRock, ToppingArt.Mozzarella, ToppingArt.Basil], crust: Crust('#8a6040'), cost: 1050, route: Route.Rare, rarity: Rarity.Epic, finish: { glow: 0xff8a2a, sparkle: true },
-    text: {
-      plain: 'Every 15s a meteor hits a foot (×3)',
-      enhanced: 'Every 10s a meteor hits a foot (×3)',
-      scene: [3],
-    },
     look: Look.For(Action.Custom, Look.Fired),
     effects: [
       Effect.Every(
         Unit.Seconds(15),
-        Action.Custom(Custom.Meteor),
+        Action.Custom(Custom.Meteor, { hit: Unit.Mult(3) }),
       ).At(Pick.Random(InPlay)).Reset(Reset.Wave),
     ],
   }),
   Pizza({
     id: PizzaId.VolcanoCalzone, name: 'Volcano Calzone', perk: PizzaPerk.Erupt,
     shape: Shape.Calzone, base: Base.Tomato, cheese: 0, toppings: [ToppingArt.LavaVents], crust: Crust('#7a4a30'), cost: 1000, route: Route.Rare, rarity: Rarity.Epic, finish: { glow: 0xff5a1a, sparkle: true },
-    text: {
-      plain: 'Its last slice lost: erupts, ×10 to all',
-      enhanced: 'Its last slice lost: erupts, ×15 to all',
-      scene: [10, 15],
-    },
     effects: [
-      Effect.OnDestroyed(Action.Custom(Custom.Erupt)).Scope(Scope.Own),
+      Effect.OnDestroyed(Action.Custom(Custom.Erupt, { hit: Enh(Unit.Mult(10), Unit.Mult(15)) })).Scope(Scope.Own),
     ],
   }),
   Pizza({
     id: PizzaId.CometCalzone, name: 'Comet Calzone', perk: PizzaPerk.Comet,
     shape: Shape.Calzone, base: Base.Tomato, cheese: 0, toppings: [ToppingArt.CometCalzone], crust: Crust('#b88a5a'), cost: 320, route: Route.Special, rarity: Rarity.Epic,
-    text: {
-      plain: 'Every 12s a comet hits the toughest ×4',
-      enhanced: 'Every 8s a comet hits the toughest ×4',
-      scene: [4],
-    },
     effects: [
       Effect.Every(
         Unit.Seconds(12),
-        Action.Custom(Custom.Comet),
+        Action.Custom(Custom.Comet, { hit: Unit.Mult(4) }),
       ).At(Pick.Toughest(InPlay)).Reset(Reset.Wave),
     ],
   }),
   Pizza({
     id: PizzaId.EmberShade, name: 'Ember Shade', perk: PizzaPerk.EmberTrail,
     shape: Shape.Round, base: Base.Ink, cheese: 0.15, toppings: [ToppingArt.ShadeSmoke, ToppingArt.EmberCoals, ToppingArt.Chili], crust: Crust('#4a3a3e'), cost: 760, route: Route.Pizzeria, rarity: Rarity.Epic,
-    text: {
-      plain: 'Kills leave embers: next foot burns 6/s',
-      enhanced: 'Kills leave embers: next foot burns 9/s',
-      scene: [6, 9],
-    },
     effects: [
-      Effect.OnKill(Action.Custom(Custom.Embers)).Only(Cond.NotEcho),
-      Effect.EachFrame(Action.Custom(Custom.EmberTick)).Scope(Scope.Field).Outlives(Outlives.Props),
+      Effect.OnKill(Action.Custom(Custom.Embers, { max: Unit.Count(6) })).Only(Cond.NotEcho),
+      Effect.EachFrame(Action.Custom(Custom.EmberTick, { dps: Enh(Unit.Amount(6), Unit.Amount(9)) })).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
   Pizza({
     id: PizzaId.SurtrsEmberCrust, name: "Surtr's Ember Crust", perk: PizzaPerk.SurtrSpread,
     shape: Shape.Round, base: Base.Tomato, cheese: 0, toppings: [ToppingArt.MuspelCoals, ToppingArt.SurtrBlade, ToppingArt.Chili], crust: Crust('#5a2a1a'), cost: 950, route: Route.Milestone, rarity: Rarity.Epic,
-    text: {
-      plain: 'Burning kills spread fire to a neighbour',
-      enhanced: 'Burning kills spread fire to 2 feet',
-      scene: [2],
-    },
     effects: [
-      Effect.OnKill(Action.Custom(Custom.SpreadFire)).Only(Cond.All(Cond.NotEcho, Cond.Burning)),
+      Effect.OnKill(Action.Custom(Custom.SpreadFire, { max: Unit.Count(3), reach: Unit.Px(700) })).Only(Cond.All(Cond.NotEcho, Cond.Burning)),
     ],
   }),
 ];
