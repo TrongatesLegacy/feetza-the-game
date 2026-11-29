@@ -1,6 +1,6 @@
 # Core split plan: a game core in plain TypeScript, Phaser as its view
 
-Status: **approved (2026-11-28, with Tron): the order is this plan and stage 1, then the Act 4 Legendaries built under stage 1's rule, then the rest of the split between Legendary batches, and last the balance sim rewritten to run the core in Node. Stage 1 done (2026-11-28, branch core-1): the game clock, every gameplay tween moved onto it, the lint rule, and visual text off the gameplay random sequence. Stage 2 done (2026-11-29, branch core-2): one clock (scene timers and `now()` on the game clock), the fixed 60-a-second step with the feet drawn between steps, and the timers' lint rule. Stage 3 done (2026-11-29, branch core-3): `Foot` and `Pizza` split into a plain-TypeScript state in `src/core/` and a Phaser view, the clickables' places off their pictures, and the core's lint rule. Stage 4 started (2026-11-29, branch core-4): the pizza declarations brought in line with the toppings' first (typed names, one builder, each pizza's effects on it, card text generated), then the first part of the kits: the Act 4–6 Legendaries' rules in `src/core/`, their looks told through a `Look` interface each. Stage 4's second part (2026-11-29, branch core-4b): the Act 1–3 Legendaries, the topping kit, Zombie Outbreak and the pizza perks' kit in the core, the one-offs' numbers on their pizzas with their card text generated; the hero and god kits are what's left of stage 4.** See "Stage 1: what was built", "Stage 2: what was built", "Stage 3: what was built", "Stage 4: what was built (first part)" and "Stage 4: what was built (second part)" at the end.
+Status: **approved (2026-11-28, with Tron): the order is this plan and stage 1, then the Act 4 Legendaries built under stage 1's rule, then the rest of the split between Legendary batches, and last the balance sim rewritten to run the core in Node. Stage 1 done (2026-11-28, branch core-1): the game clock, every gameplay tween moved onto it, the lint rule, and visual text off the gameplay random sequence. Stage 2 done (2026-11-29, branch core-2): one clock (scene timers and `now()` on the game clock), the fixed 60-a-second step with the feet drawn between steps, and the timers' lint rule. Stage 3 done (2026-11-29, branch core-3): `Foot` and `Pizza` split into a plain-TypeScript state in `src/core/` and a Phaser view, the clickables' places off their pictures, and the core's lint rule. Stage 4 started (2026-11-29, branch core-4): the pizza declarations brought in line with the toppings' first (typed names, one builder, each pizza's effects on it, card text generated), then the first part of the kits: the Act 4–6 Legendaries' rules in `src/core/`, their looks told through a `Look` interface each. Stage 4's second part (2026-11-29, branch core-4b): the Act 1–3 Legendaries, the topping kit, Zombie Outbreak and the pizza perks' kit in the core, the one-offs' numbers on their pizzas with their card text generated. Stage 4 done (2026-11-29, branch core-4c): the hero and god kits' rules in the core, their looks and overlays in their views, the STATS tab reading the older one-offs' numbers from their pizzas.** See "Stage 1: what was built", "Stage 2: what was built", "Stage 3: what was built" and "Stage 4: what was built" (first, second and third parts) at the end.
 
 ## The problem
 
@@ -540,3 +540,102 @@ It needs its own change, with the sim run before and after.
 - **Every pizza, topping, Legendary and the outbreak run in the core.** Each needs only its arena and host (plain state and the game clock) and its `Look`. Stage 5's `Game` provides the first two, and the view keeps the third. The heroes and gods still run in `src/game/`, with their looks inline.
 - **Every one-off's numbers are data on its pizza**, read by the kit and by its card words.
 - **Every later stage must still give identical runs**: the 44 parity tables above and the golden check.
+
+## Stage 4: what was built (third part, 2026-11-29, branch core-4c)
+
+The last of stage 4: the hero and god kits (`heroKit.ts`, `heroMoves.ts`, `godMoves.ts`: about 4,750 lines, 81 moves and the passives) keep their rules in `src/core/` and their looks in views, as the other kits do since the first two parts. A pure refactor: golden shows no differences, `sim:repeat` passes and the parity runs are identical (below). Stage 4 is done.
+
+### What moved
+
+- **The kit's rules**: `src/core/heroKit.ts`. It holds:
+  - `HeroHost`: the game as the moves see it, as plain state. Feet and pizzas are `FootState` and `PizzaState`, there's the peel's place (its state) and the game clock. The save's reads are on the host now: the owned peels, the worn skin, the bosses beaten and a peel's pantheon.
+  - Transformations, with their mods, `onHit`, `st` and `wv`.
+  - Timed effects, `timed` and `volley`: one copy of each, shared by the heroes and the gods.
+  - The foot pickers and the statuses.
+  - The registries `MOVES` and `PASSIVES`.
+  - `shuffle` and `getRandom`: Phaser's `Shuffle` and `GetRandom`, draw for draw.
+- **The heroes' and gods' rules**: `src/core/heroMoves.ts` (with `HeroDirector`) and `src/core/godMoves.ts`, every move and passive as it was:
+  - the same hits and statuses;
+  - the same `Math.random` draws, in the same order;
+  - the same clock tweens and timers, one for one, with the same durations and eases.
+- **What the rules tell the views**: three strict `Look` interfaces (function properties, as before):
+  - `HeroKitLook`: the shared moments (shout, flash, beam, lightning strike, quip, shake, rumble, sounds, toast, frost, a foot's resize), the transformations' bar and the overlays;
+  - `HeroMovesLook` and `GodMovesLook`: each move's and passive's moments, with plain state objects (`Timed`, `Held`, `Gear`, `Flier`, `Construct`, `Roots`, `Portal`, `Spell`, `Stare`; the gods' `Blades`, `Blessed`, `Spellbound`, `Wave`, `Runner`, `Anvil`).
+  - A look that draws every frame is told each frame (`…Step`), at the point where the old code drew it. So the cosmetic draws (`crand`) come in the same order as before (see "A leak found" below for why that matters).
+- **The views**:
+  - `src/game/heroView.ts`: `HeroKitView`, the kit's shared moments, the bar under the meter, the peel's size and the overlays; and `HeroMovesView`, the heroes' looks.
+  - `src/game/godView.ts`: `GodMovesView`, the gods' looks: the Kratos Peel's flames, fire rings and blades, the God Peel's halo, Athena's pick.
+  - Each view keeps a move's pictures by its state object, and drops them when the move ends.
+- **The overlays are core state.** `Overlay` (its spec, its fade-in, alive) is made, faded and killed by the rules; the view draws it (the darkness with its spotlight, tints, scanlines, rain).
+  - None of them changes play. What a dark or a storm does to the feet was already each move's own rule, and stays in the core: Night Falls slows the feet outside the spotlight, Speed Force's slow world is `mods.world`, Stormy Weather's rain slows the feet outdoors.
+- **Pictures that gameplay read are state now**:
+  - the Sun Chariot's and the Golden Boar's place (their hit band), the board, Hawkcrust's dive, the crescent discs, the gavel, the wasp, the squirrels, the trident, Odin's ravens and spears, the apples and Deadpeel's coins: each is a `Flier` or `Runner` the rules move (on the clock tweens they always had), and the view follows it;
+  - the passives' pictures that lived in `k.st` (the blades and their chains, Odin's runes, the God Peel's halo and its trail point, Spider-Pan's tingle) are the views' own.
+- **Shared constants out of picture files.** `GREEK_HOME` and `HOME_GROUND_BONUS` moved to `src/data/stages.ts` (from `acts/act9.ts`), and `GOD_PEEL` to `src/data/moveNames.ts` (from `peels.ts`).
+- **The acts' hero moves** (`src/game/acts/variants.ts`, `gotham.ts`, `leonidas.ts`) work on the core kit. They still draw inline, reaching the kit's view through `heroPic(k)` (`src/game/view/pictures.ts`, beside `footPic`). Stage 6 splits them with their acts (debt, below).
+
+### The debts the brief listed
+
+- **Cleared: the STATS numbers written by hand.** The STATS tab (`src/game/buildStats.ts`) reads the older one-offs' numbers from their pizzas' declarations, through `oneOff(perk, id)` (`src/core/perkKit.ts`). That's the action's numbers and its trigger's seconds and Nth; the kit's `numsOf` uses the same lookup. The numbers it reads:
+  - the meteor's ×3 and 15 s;
+  - the comet's ×4 and 12 s;
+  - the Forge's 1% and 40;
+  - Three Bites' 3rd and 2nd;
+  - the Gorgon's ×2 and 3 s and 5 s;
+  - the bridge's 40%;
+  - the Saga's 3%.
+
+  Every tile prints as before.
+- **Left: Big Top Pie's ×8** still lands as its picture's 360 ms Phaser tween ends (`legendView2.ts`, the `phaser-time debt` listing). Phaser's time isn't the game clock's: the clock slows with hit-stop, slow motion and Speed Force, and Phaser's tween doesn't. So moving the landing shifts any run where one of those falls inside the flight. It can't stay identical; it goes with `Action.Fly`, as planned.
+- **Left: the Garlic Dip pot's fall** is still its picture's Phaser tween of `at`, and a smack reads `at`. That's the same reason: on the clock, a smack during a hit-stop or a slow motion in the 520 ms fall would meet the pot at another height. It goes with the same deliberate change.
+
+### Debt (new or still open)
+
+- **The acts' hero moves draw inline** (`variants.ts`, `gotham.ts`, `leonidas.ts`) through `heroPic(k)`. Gotham's split boomerang still checks its picture (`img.active`), and the Ghost of Sparta's ember aura keeps its image in `k.st`, both as they always were. They move with stage 6.
+- **The core still imports from the game**: `heroKit.ts` reads `traced` (`src/game/packTrace.ts`, plain).
+- **Everything else listed after the second part still stands**: the outbreak's turn, the numbers written twice in Granite's view and two quips, and the core's other imports from the game.
+
+### A leak found (not changed): the camera shake draws on the gameplay random sequence
+
+Phaser's camera shake rolls its offsets with `Math.random` every frame it shakes. So any shake gated by a cosmetic draw (Heat Vision's `crand() < 0.3`), or a shake started a frame earlier or later, moves every gameplay draw after it.
+
+- Our first pass drew Heat Vision's scorch marks after both beams' hits, instead of after each beam's. That changed the order of the cosmetic draws, and it showed: the Superpeel's runs differed. Drawing them where they were made the runs identical again.
+- It's why every look here is told where the old code drew it.
+- The fix belongs to stage 5: the shake drawn on the cosmetic generator, as `Fx.emit` already does for particles. That fix will shift seeded runs once.
+
+A second, older wobble showed while checking: on the original code (2c10272), Regular's god table `G2r` isn't repeatable. Aphrodite's and Persephone's seed-2 runs changed between two plays of the same table on the same code: 593 against 601 game seconds, and 597 against 603. They change with the order the two Chrome windows take the jobs in. Played on their own, in either order, they repeat. So a run still depends on something outside its seed. It needs finding, and `sim:repeat` doesn't cover it yet.
+
+### Checks
+
+- **`npm run check`** passes: the types, the lint rules' 211 tests, the lint (the core's rule on the three new core files) and golden with no differences (1,262 builds, the text audits and fits).
+- **`npm run sim:repeat`** passes: all 4 sets identical, every field.
+- **Parity.** Short sims (`--runs 2 --waves 15 --shop auto --workers 2`, under `nice`, about 3 minutes a table) were played on 2c10272 and on this branch, and every field compared:
+  - 25 tables, 396 runs;
+  - every hero and god peel, the God Peel and the Spartan Sandals, on Mild and on Regular (2 seeds each);
+  - the variants and nemesis peels (Ghost of Sparta, Superpeel Prime, Iron Pan Infinity, Thor Unleashed, Odin Ascended, Zeus Unbound, Shield of Liberty, Symbiote Pan, Amazon Queen, the Dark Kneader, Leonidas, Hot Gates);
+  - three Endgame peels;
+  - the default tables.
+
+  | Pass | Result |
+  |---|---|
+  | first | 393 of 396 identical. The 3 Superpeel runs differed (the scorch order, above). |
+  | after the fix | Superpeel identical. Persephone's one run differed in `G2r`. |
+  | `G2r` again, on the original code | The original code isn't repeatable there: see the wobble above. Persephone's run matches the original code played in the same job order (603 s both). The table differs from that second base play only in Aphrodite's run, which the original code also varied on. |
+
+  No other table showed a difference.
+- **`?dev` play.** Own Vite on port 5640 with its own cache; one headless Chrome on 9640.
+  - Every registered move (106, the acts' variants and Endgame moves included) was fired in a live wave, with each call into the three views counted.
+  - Every move played its looks: its own moments, the bar, the shouts and the overlays (dark, tint, scanlines, rain). The one move with no kit-view call is Shield of Liberty: its look is the shared projectile's.
+  - Every peel with a passive (85) was set and ticked.
+  - The console showed no errors.
+  - Screenshots at desktop (1280×720) and phone (844×390): Night Falls' darkness and spotlight, Stormy Weather's storm and rain, Awesome Mix's scanlines, Radar Sense's darkness under the feet.
+  - `F.contrast()` and `F.layout()` came back clean at both sizes.
+- **Review.** One independent review of the diff found no gameplay difference: every move, passive, draw, clock tween and number was checked against the old files. Fixed from it:
+  - Speed Force's view entry is now dropped when the transformation ends;
+  - a foot's resize no longer sets its size from the view: the picture follows the state through `Foot.drawSize`.
+
+### What stage 5 starts from
+
+- **Every kit runs in the core**: the pizzas, toppings, Legendaries, the outbreak, and the hero and god kits. Each needs only its host and arena (plain state and the game clock) and its `Look`. Stage 5's `Game` provides the first two, and the view keeps the third. What's left of the game's rules in `src/game/` and `src/scenes/` is the scene's own (stage 5), the bosses and acts (stage 6, with the acts' hero moves) and the projectiles.
+- **The camera shake's draws** come off the gameplay sequence in stage 5, as a deliberate shift with its own before-and-after sims. The `G2r` wobble needs finding first.
+- **Every later stage must still give identical runs**: the 44 parity tables of the second part, the 25 hero and god tables above and the golden check.

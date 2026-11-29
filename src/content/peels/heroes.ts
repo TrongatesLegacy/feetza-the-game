@@ -1,6 +1,6 @@
 // The 50 hero peels (Thor, number 10, comes with the Norse gods). Each one is a row: its name, how it unlocks
 // (a HeroGoal, see src/game/heroGoals.ts), its head (src/art/heroHeads.ts) and its ability.
-// Signature moves and custom passives are built by hand in src/game/heroMoves.ts, keyed by `move` and the peel id.
+// Signature moves and custom passives are built by hand in src/core/heroMoves.ts, keyed by `move` and the peel id.
 // Names are close parodies by design; every costume and emblem is our own.
 
 import { NoButton, Signature, type Ability } from '../../game/abilities';

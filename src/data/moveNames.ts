@@ -1,5 +1,5 @@
 // The hero and god moves an ability names (Action.Move(Move.HeatVision)): the ids their builders register under
-// (src/game/heroMoves.ts, godMoves.ts, acts/variants.ts; the Endgame variants' as endgame_<move>). A leaf, so the peel
+// (src/core/heroMoves.ts, src/core/godMoves.ts, src/game/acts/variants.ts; the Endgame variants' as endgame_<move>). A leaf, so the peel
 // files can import it; npm run golden checks every name has its move registered (src/devEffectsAudit.ts).
 
 export const Move = {
@@ -111,3 +111,6 @@ export const Move = {
   WrathUnbound: 'wrathUnbound',
 } as const;
 export type MoveId = (typeof Move)[keyof typeof Move];
+
+/** The Peel of the Pizza Gods (src/game/peels.ts builds it; its passive is src/core/godMoves.ts's). */
+export const GOD_PEEL = 'god:pizzagods';

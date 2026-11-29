@@ -36,7 +36,7 @@ import { Custom, Factor, Flag, Look, type CustomId, type FactorId, type FlagId, 
 import { pizzaOf } from '../effects/events';
 import { Rule } from '../effects/rule';
 import { boostOf, declares, hasRule, ruleOf } from '../game/perkRules';
-import { pickEnh } from '../effects/status';
+import { pickEnh, type MaybeEnh } from '../effects/status';
 import type { GameClock } from './clock';
 import type { FootState } from './foot';
 import type { LegendActs, LegendHost } from './legendHost';
@@ -54,13 +54,21 @@ const num = (n: CustomNums | undefined, key: string, enhanced = false): number =
   return pickEnh(v, enhanced);
 };
 
-/** The numbers a perk's one-off declares on its pizza, for the kit's work outside the moment (Colossus Forge's and
- *  Skald's Saga's bonuses on the ledger and the STATS tab). Looked up once, after the pizzas have loaded. */
-const declared = new Map<string, CustomNums>();
-function numsOf(perk: PizzaPerk, id: CustomId): CustomNums {
+/** A one-off as its pizza declares it: the numbers on its action and the trigger it's in (an Every's seconds, an Nth's
+ *  count), for the kit's work outside the moment (Colossus Forge's and Skald's Saga's bonuses on the ledger) and the
+ *  STATS tab's tiles (src/game/buildStats.ts). Looked up once, after the pizzas have loaded. */
+export interface OneOff {
+  n: CustomNums;
+  /** Its trigger's seconds (an Effect.Every), if it has them. */
+  seconds: number | undefined;
+  /** Its trigger's count (an .Nth), if it has one. */
+  nth: MaybeEnh<number> | undefined;
+}
+const declared = new Map<string, OneOff>();
+export function oneOff(perk: PizzaPerk, id: CustomId): OneOff {
   const key = `${perk}/${id}`;
-  let n = declared.get(key);
-  if (n) return n;
+  let d = declared.get(key);
+  if (d) return d;
   const walk = (acts: readonly ActionData[]): CustomNums | undefined => {
     for (const a of acts) {
       if (a.a === 'custom' && a.id === id && a.n) return a.n;
@@ -73,12 +81,18 @@ function numsOf(perk: PizzaPerk, id: CustomId): CustomNums {
   };
   for (const pz of PIZZAS) {
     if (pz.perk !== perk) continue;
-    for (const e of pz.effects ?? []) if ('actions' in e) n ??= walk(e.actions);
+    for (const e of pz.effects ?? []) {
+      if (d || !('actions' in e)) continue;
+      const n = walk(e.actions);
+      const t = e as EffectData & { seconds?: number; nth?: { n: MaybeEnh<number> } };
+      if (n) d = { n, seconds: t.seconds, nth: t.nth?.n };
+    }
   }
-  if (!n) throw new Error(`[perks] ${perk} declares no numbers on ${id}`);
-  declared.set(key, n);
-  return n;
+  if (!d) throw new Error(`[perks] ${perk} declares no numbers on ${id}`);
+  declared.set(key, d);
+  return d;
 }
+const numsOf = (perk: PizzaPerk, id: CustomId): CustomNums => oneOff(perk, id).n;
 
 /** The field the kit looks at. */
 export interface PerkArena {

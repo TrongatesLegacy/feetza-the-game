@@ -28,7 +28,8 @@ import { passiveBoost } from './slamMode';
 import { DOUBLE_CAP, TIP_MULT_CAP } from './Run';
 import { total, type DmgTally, type TallySpan } from './dmgTally';
 import { tunaTips } from '../data/perkWave';
-import { ACT4, ACT5, ACT6, ACT7, ACT8 } from './perkEffects';
+import { ACT4, ACT5, ACT6, ACT7, ACT8, Custom } from './perkEffects';
+import { oneOff } from '../core/perkKit';
 import { nightStageAt } from '../core/legends7';
 import { nightStageList } from '../data/nightStages';
 
@@ -304,6 +305,11 @@ function fxDamage(fx: readonly ActionData[], dmg: number, auto: number, fromAbil
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
+/** Meteorite Margherita's meteor as its pizza declares it: its hit (× smack damage) and how often it falls. */
+const meteor = () => {
+  const m = oneOff('meteor', Custom.Meteor);
+  return { hit: pickEnh(m.n.hit, false), sec: Number(m.seconds) };
+};
 
 /** A fresh run's average smack: 10 damage, 5% crits at ×2.5. */
 const BASE_PER_SMACK = (() => {
@@ -505,8 +511,9 @@ export function buildView(inp: BuildInput): BuildView {
   const pzSrc = (p: TablePizza): Src => ({ key: `pizza:${p.id}`, name: p.name, img: p.img, tone: 'up', tip: p.line });
   const met = inp.c('meteor');
   if (met > 0) {
-    const per = 3 * dmg * g;
-    addAuto({ key: 'perk:meteor', label: 'Meteors', icon: '🌠', img: inp.tex('pk_meteor'), color: SRC_INFO['perk:meteor'].color, dps: per / (15 / met), measured: measuredOf('perk:meteor'), note: `one every ${r1(15 / met)}s · ${Math.round(per)} a hit`, from: inp.pizzas.filter((p) => p.perk === 'meteor').map(pzSrc) });
+    const m = meteor();
+    const per = m.hit * dmg * g;
+    addAuto({ key: 'perk:meteor', label: 'Meteors', icon: '🌠', img: inp.tex('pk_meteor'), color: SRC_INFO['perk:meteor'].color, dps: per / (m.sec / met), measured: measuredOf('perk:meteor'), note: `one every ${r1(m.sec / met)}s · ${Math.round(per)} a hit`, from: inp.pizzas.filter((p) => p.perk === 'meteor').map(pzSrc) });
   }
   const rings = inp.pizzas.filter((p) => p.perk === 'orbitRing');
   if (rings.length) {
@@ -620,7 +627,10 @@ export function buildView(inp: BuildInput): BuildView {
   const quake = inp.c('critQuake');
   if (quake > 0) dmgTiles.push({ label: 'Table shake', num: 1 + 0.1 * quake, fmt: 'x', icon: '🦖', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'critQuake').map(pzSrc), note: 'every foot, for 3s after a crit' });
   const comet = inp.c('comet');
-  if (comet > 0) dmgTiles.push({ label: 'Comet', num: 4, fmt: 'x', icon: '☄️', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'comet').map(pzSrc), note: `the toughest foot, every ${r1(12 / comet)}s` });
+  if (comet > 0) {
+    const c = oneOff('comet', Custom.Comet);
+    dmgTiles.push({ label: 'Comet', num: pickEnh(c.n.hit, false), fmt: 'x', icon: '☄️', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'comet').map(pzSrc), note: `the toughest foot, every ${r1(Number(c.seconds) / comet)}s` });
+  }
   // the Legendaries (step 5, Act 2): Big Top Pie's cannon pie (×8, Legendary damage: scaled by heat)
   const bigTop = inp.c('bigTopCannon');
   if (bigTop > 0) dmgTiles.push({ label: 'Cannon pie', num: 8, fmt: 'x', icon: '🎪', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'bigTopCannon').map(pzSrc), note: `the toughest foot, every ${r1(20 / bigTop)}s, and every foot laughs 1s (${Math.round(8 * (inp.heat.legend ?? 1) * 10) / 10} smacks on ${inp.heat.name})` });
@@ -668,14 +678,20 @@ export function buildView(inp: BuildInput): BuildView {
     dmgTiles.push({ label: 'Hammer lightning', num: r1(ACT8.bolt), fmt: 'x', icon: '⚡', tone: 'up', from: hammers.map(pzSrc), note: `every ${every}th smack${hammers.length > 1 ? ' on each' : ''}, through ${ACT8.boltHits} feet (${Math.round(ACT8.bolt * (inp.heat.legend ?? 1) * 100) / 100} smacks each on ${inp.heat.name}); ordinary feet stunned ${ACT8.boltStun}s; never crits` });
   }
   // the Epic Pizzeria pizzas: Colossus Forge, Three-Headed Hound, Gorgon's Gaze, Ember Shade
-  for (const p of inp.pizzas.filter((q) => q.perk === 'forgeWaves')) dmgTiles.push({ label: 'The Forge', num: r1(Math.min(40, inp.forgeWaves) * p.pk), fmt: 'pct', pre: '+', icon: '⚒️', tone: 'up', from: [pzSrc(p)], note: `${inp.forgeWaves} wave${inp.forgeWaves === 1 ? '' : 's'} survived · +${r1(p.pk)}% a wave, up to +${r1(40 * p.pk)}%` });
-  for (const p of inp.pizzas.filter((q) => q.perk === 'tripleBite')) dmgTiles.push({ label: 'Three bites', num: p.enhanced ? 2 : 3, fmt: 'int', pre: 'every ', post: ' smacks', icon: '🐕', tone: 'up', from: [pzSrc(p)], note: 'the smack bites three times' });
-  for (const p of inp.pizzas.filter((q) => q.perk === 'gorgonGaze')) dmgTiles.push({ label: 'Stone gaze', num: 2, fmt: 'x', icon: '🐍', tone: 'up', from: [pzSrc(p)], note: `the first foot over ${p.name} each wave, stone for ${p.enhanced ? 5 : 3}s` });
+  const forge = oneOff('forgeWaves', Custom.ForgeStrike).n;
+  const [forgeMax, forgePct] = [pickEnh(forge.max, false), pickEnh(forge.pct, false)];
+  for (const p of inp.pizzas.filter((q) => q.perk === 'forgeWaves')) dmgTiles.push({ label: 'The Forge', num: r1(Math.min(forgeMax, inp.forgeWaves) * forgePct * p.pk), fmt: 'pct', pre: '+', icon: '⚒️', tone: 'up', from: [pzSrc(p)], note: `${inp.forgeWaves} wave${inp.forgeWaves === 1 ? '' : 's'} survived · +${r1(forgePct * p.pk)}% a wave, up to +${r1(forgeMax * forgePct * p.pk)}%` });
+  const bites = oneOff('tripleBite', Custom.TripleBite).nth;
+  for (const p of inp.pizzas.filter((q) => q.perk === 'tripleBite')) dmgTiles.push({ label: 'Three bites', num: bites === undefined ? 0 : pickEnh(bites, p.enhanced), fmt: 'int', pre: 'every ', post: ' smacks', icon: '🐕', tone: 'up', from: [pzSrc(p)], note: 'the smack bites three times' });
+  const gaze = oneOff('gorgonGaze', Custom.GorgonTick).n;
+  for (const p of inp.pizzas.filter((q) => q.perk === 'gorgonGaze')) dmgTiles.push({ label: 'Stone gaze', num: pickEnh(gaze.mult, false), fmt: 'x', icon: '🐍', tone: 'up', from: [pzSrc(p)], note: `the first foot over ${p.name} each wave, stone for ${pickEnh(gaze.sec, p.enhanced)}s` });
   const embers = inp.pizzas.filter((p) => p.perk === 'emberTrail');
   if (embers.length) dmgTiles.push({ label: 'Embers', num: Math.round(6 * (embers.some((p) => p.enhanced) ? 1.5 : 1) * inp.boost), fmt: 'int', post: '/s', icon: '🔥', tone: 'up', from: embers.map(pzSrc), note: 'kills leave embers; the next foot through burns 3s' });
   // the Epic milestones: Rainbow Bridge, Skald's Saga, Frostbite, Surtr's Ember Crust
-  for (const p of inp.pizzas.filter((q) => q.perk === 'bridgeLane')) dmgTiles.push({ label: 'Rainbow bridge', num: Math.round(40 * p.pk), fmt: 'pct', pre: '+', icon: '🌈', tone: 'up', from: [pzSrc(p)], note: 'to feet in the lane it bridges each wave' });
-  for (const p of inp.pizzas.filter((q) => q.perk === 'skaldSaga')) dmgTiles.push({ label: "Skald's saga", num: r1(3 * inp.skaldBosses * p.pk), fmt: 'pct', pre: '+', icon: '📜', tone: inp.skaldBosses ? 'up' : 'flat', from: [pzSrc(p)], note: `${inp.skaldBosses} boss${inp.skaldBosses === 1 ? '' : 'es'} beaten this run · +${r1(3 * p.pk)}% each` });
+  const bridge = pickEnh(oneOff('bridgeLane', Custom.BridgeUp).n.pct, false) * 100;
+  for (const p of inp.pizzas.filter((q) => q.perk === 'bridgeLane')) dmgTiles.push({ label: 'Rainbow bridge', num: Math.round(bridge * p.pk), fmt: 'pct', pre: '+', icon: '🌈', tone: 'up', from: [pzSrc(p)], note: 'to feet in the lane it bridges each wave' });
+  const saga = pickEnh(oneOff('skaldSaga', Custom.SagaVerse).n.pct, false);
+  for (const p of inp.pizzas.filter((q) => q.perk === 'skaldSaga')) dmgTiles.push({ label: "Skald's saga", num: r1(saga * inp.skaldBosses * p.pk), fmt: 'pct', pre: '+', icon: '📜', tone: inp.skaldBosses ? 'up' : 'flat', from: [pzSrc(p)], note: `${inp.skaldBosses} boss${inp.skaldBosses === 1 ? '' : 'es'} beaten this run · +${r1(saga * p.pk)}% each` });
   const frostbite = inp.c('frostbite');
   if (frostbite > 0) dmgTiles.push({ label: 'vs chilled or frozen', num: 1 + 0.25 * frostbite, fmt: 'x', icon: '🥶', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'frostbite').map(pzSrc), note: 'slowed or frozen feet' });
   const surtr = inp.c('surtrSpread');
@@ -1001,7 +1017,7 @@ function perkNote(p: TablePizza, inp: BuildInput, dmg: number, auto: number): st
     case 'wave5Tips':
       return inp.boost > 1 ? `With Napoletana: ${Math.round(tunaTips(inp.wave, p.enhanced) * inp.boost)} tips this wave` : undefined;
     case 'meteor':
-      return `Meteors hit for ${Math.round(3 * dmg)}, one every ${r1(15 / Math.max(1e-6, inp.c('meteor')))}s`;
+      return `Meteors hit for ${Math.round(meteor().hit * dmg)}, one every ${r1(meteor().sec / Math.max(1e-6, inp.c('meteor')))}s`;
     case 'orbitRing':
       return `Rings hit for ${Math.round(dmg * auto)}`;
     case 'erupt':

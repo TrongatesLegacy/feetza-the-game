@@ -410,7 +410,7 @@ class GlowCore implements LookCore {
     }
     if (st.halo) {
       // the halo floats over the head, where the God Peel's ability draws its turning arc of light
-      // (godHalo in src/game/godMoves.ts), so worn with that ability the two make one halo
+      // (the God Peel's halo, src/game/godView.ts), so worn with that ability the two make one halo
       // it stays level whichever way the peel leans, as that one does
       const n = this.halo(f, 0, Math.PI * 2, 20);
       pen.glow(0, HALO_Y, 120, 44, -f.rot, st.halo, 0.6 * pulse);

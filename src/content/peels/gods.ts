@@ -1,6 +1,6 @@
 // The god peels: 17 Greek gods plus the Kratos Peel (the GREEK GODS section), and 14 Norse gods with Thor (the
 // NORSE GODS section). Each row: its name, how it unlocks (a HeroGoal, see src/game/heroGoals.ts), its head
-// (src/art/godHeads.ts) and its ability. Signature moves and passives are built by hand in src/game/godMoves.ts,
+// (src/art/godHeads.ts) and its ability. Signature moves and passives are built by hand in src/core/godMoves.ts,
 // keyed by `move` and the peel id. Myth figures are public domain, so they keep their names; the looks are ours.
 
 import { Signature, type Ability } from '../../game/abilities';

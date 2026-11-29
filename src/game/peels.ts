@@ -40,6 +40,7 @@ import { goalProgress, heatHow } from './heroGoals';
 import { godPeelLook } from '../art/godHeads';
 import { NEMESES, nemesisOf, nemesisWaves } from './nemesis';
 import { Shape } from '../data/pizzaNames';
+import { GOD_PEEL } from '../data/moveNames';
 
 export type PeelGroup = 'classic' | 'golden' | 'jewel' | 'foot' | 'boss' | 'place' | 'event' | 'pizza' | 'shinyFoot' | 'zombieFoot' | 'shinyEvent' | 'master' | 'act' | 'hero' | 'god';
 
@@ -815,8 +816,6 @@ function buildDefs(): PeelDef[] {
   return defs;
 }
 
-/** The Peel of the Pizza Gods. */
-export const GOD_PEEL = 'god:pizzagods';
 
 /** Act 1's bosses and mini-bosses: their peels count on any heat (the rest need Hot or hotter). */
 const ACT1_BOSSES = new Set(STAGES.filter((_st, i) => i * 5 < WAVES_PER_ACT).flatMap((st) => [st.boss as string, st.mini as string]));

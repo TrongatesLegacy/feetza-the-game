@@ -6,31 +6,31 @@
 //   half flying at the next foot for ×1.5. Its passive is Batpeel's Utility Belt.
 // The rooftop's weather and the comic print come from src/content/live/gotham.ts and the Act 7 layer.
 
-import { clockOf } from '../../core/clock';
 import { W } from '../../config';
 import { audio } from '../../systems/audio';
 import type { ThrowData as ThrowFx } from '../../effects/actions';
 import { Action, Flight, Prop, Target, Unit } from '../../effects';
 import type { ActFx } from '../contentFx';
-import type { Foot } from '../Foot';
-import { PASSIVES, registerMoves, registerPassives, type HeroKit } from '../heroKit';
+import type { FootState } from '../../core/foot';
+import { heroPic } from '../view/pictures';
+import { PASSIVES, registerMoves, registerPassives, type HeroKit } from '../../core/heroKit';
 import { crand } from '../../systems/cosmeticRandom';
 
 const GOLD = 0xffd23f;
 
 
 /** A half of a split wing-boomerang, from where it burst to the next foot. */
-function half(k: HeroKit, from: { x: number; y: number }, f: Foot, delay: number): void {
-  const img = k.img('t_wingrang', from.x, from.y, 0.32).setTint(0xfff0b0);
+function half(k: HeroKit, from: { x: number; y: number }, f: FootState, delay: number): void {
+  const img = heroPic(k).img('t_wingrang', from.x, from.y, 0.32).setTint(0xfff0b0);
   img.setAlpha(0);
-  clockOf(k.sc).after(delay, () => {
+  k.clock.after(delay, () => {
     if (!img.active) return;
     img.setAlpha(1);
     const st = { t: 0 };
     const x0 = from.x;
     const y0 = from.y;
     const bow = (crand() < 0.5 ? -1 : 1) * 120;
-    clockOf(k.sc).tween({
+    k.clock.tween({
       targets: st,
       t: 1,
       duration: 320,
@@ -40,13 +40,13 @@ function half(k: HeroKit, from: { x: number; y: number }, f: Foot, delay: number
         const ty = f.cy;
         img.setPosition(x0 + (tx - x0) * st.t, y0 + (ty - y0) * st.t - Math.sin(st.t * Math.PI) * bow);
         img.rotation += 0.6;
-        if (crand() < 0.5) k.host.fx.propTrail(img.x, img.y, GOLD, 0.3);
+        if (crand() < 0.5) heroPic(k).fx.propTrail(img.x, img.y, GOLD, 0.3);
       },
       onComplete: () => {
         img.destroy();
         if (!f.alive || !k.host.inWave()) return;
         k.host.hurt(f, 1.5, { knock: 160 });
-        k.host.fx.propBurst(f.cx, f.cy, GOLD, 0.7);
+        heroPic(k).fx.propBurst(f.cx, f.cy, GOLD, 0.7);
       },
     });
   });
@@ -63,9 +63,9 @@ registerMoves({
       sfx: 'sfx_hero_darkfalls',
       start: () => {
         dark = k.overlay({ kind: 'dark', alpha: 0.88, spot: 260, color: 0x020309 }, 500);
-        k.host.quip(W / 2, 300, 'THE NIGHT IS DARKEST', '#ffd23f', 60);
-        k.host.shake(260, 0.006);
-        if (!k.sc.cache.audio.exists('sfx_hero_darkfalls')) audio.sfx('sfx_hero_nightfalls', { rate: 0.85 });
+        heroPic(k).quip(W / 2, 300, 'THE NIGHT IS DARKEST', '#ffd23f', 60);
+        heroPic(k).shake(260, 0.006);
+        if (!heroPic(k).sc.cache.audio.exists('sfx_hero_darkfalls')) audio.sfx('sfx_hero_nightfalls', { rate: 0.85 });
       },
       tick: (dt) => {
         const p = k.host.peelPos();
@@ -79,7 +79,7 @@ registerMoves({
         let split = false;
         k.host.throwAt(wing, pick, GOLD, (f, x) => {
           k.host.hurt(f, x, { knock: 200 });
-          k.host.fx.explosion(f.cx, f.cy, 140);
+          heroPic(k).fx.explosion(f.cx, f.cy, 140);
           audio.sfx('sfx_explosion', { volume: 0.4, throttle: 90 });
           for (const o of k.host.live()) if (o !== f && Math.hypot(o.cx - f.cx, o.cy - f.cy) < 140) k.host.hurt(o, 1, { quiet: true });
           // the first impact splits it: two halves fly on to the nearest other feet
@@ -91,8 +91,8 @@ registerMoves({
             .sort((a, b) => Math.hypot(a.cx - f.cx, a.cy - f.cy) - Math.hypot(b.cx - f.cx, b.cy - f.cy))
             .slice(0, 2);
           if (!next.length) return;
-          audio.sfx(k.sc.cache.audio.exists('sfx_hero_split') ? 'sfx_hero_split' : 'sfx_hittink', { volume: 0.7, throttle: 80 });
-          k.host.fx.glint(f.cx, f.cy, 3);
+          audio.sfx(heroPic(k).sc.cache.audio.exists('sfx_hero_split') ? 'sfx_hero_split' : 'sfx_hittink', { volume: 0.7, throttle: 80 });
+          heroPic(k).fx.glint(f.cx, f.cy, 3);
           next.forEach((o, i) => half(k, { x: f.cx, y: f.cy }, o, i * 60));
         });
       },

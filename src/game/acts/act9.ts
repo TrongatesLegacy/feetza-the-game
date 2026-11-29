@@ -5,6 +5,7 @@
 import { clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { BACKDROPS, type ArenaId, type BackdropId, type LocationId } from '../../art/backdrops';
+import { GREEK_HOME, HOME_GROUND_BONUS } from '../../data/stages';
 import { W } from '../../config';
 import { audio } from '../../systems/audio';
 import { abilityFor, type Ability } from '../abilities';
@@ -425,10 +426,7 @@ export function charybdis(a: Arena, rw: EventRewards): void {
 
 // ——— Home ground: Greek god peels get +10% in this act ———
 
-/** Act 9's stages, where the Greek god peels fight on home ground. */
-// (the Hot Gates stand in for the Labyrinth when King Leonidas is the run's peel: src/game/nemesis.ts)
-export const GREEK_HOME: LocationId[] = ['labyrinth', 'tartarus', 'hotgates'];
-export const HOME_GROUND_BONUS = 0.1;
+// (Act 9's home-ground stages and bonus are GREEK_HOME and HOME_GROUND_BONUS, src/data/stages.ts)
 
 /** A peel is a Greek god when it's in the 'hero' group with `pantheon: 'greek'` (the hero peels are built
  * separately; this reads the field without needing it in PeelDef yet). */

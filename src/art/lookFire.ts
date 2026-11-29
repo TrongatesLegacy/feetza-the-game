@@ -3,7 +3,7 @@
 // leans, over a soft normal-blended glow, with loose licks breaking off the top, embers shed as it moves and a
 // fire ribbon behind it. Each style is data (colour ramp, tongue height, count, flicker, ember kind, trail) plus
 // a few special touches: facets, colour shift, lava cracks and drips, campfire crackle, a white-hot core, soul
-// wisps, a solar corona, ash, devil horns and an orange flare. Calmer than Kratos's 30 s rage (src/game/godMoves.ts):
+// wisps, a solar corona, ash, devil horns and an orange flare. Calmer than Kratos's 30 s rage (src/core/godMoves.ts):
 // shorter tongues, a smaller glow, fewer embers.
 
 import { Bit, Bits, HEAD_R, INK, Rings, Trail, TrailKind, cycleC, lerpC, rand, shadeC, toWorld, upAngle, type Frame, type LookCore, type Pen, type TrailStyle } from './lookKit';

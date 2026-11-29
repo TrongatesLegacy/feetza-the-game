@@ -34,7 +34,7 @@ import { eventName, startEvent, type EventId } from '../game/events';
 import { Foot } from '../game/Foot';
 import { Fx } from '../game/Fx';
 import { Pizza, pizzaHooks } from '../game/Pizza';
-import { footPic, pizzaPic } from '../game/view/pictures';
+import { footPic, footPics, pizzaPic } from '../game/view/pictures';
 import { ALIVE_SFX, aliveHooks } from '../game/pizzaAlive';
 import { Projectiles } from '../game/projectiles';
 import { DOUBLE_CAP, endlessPlus, LOCATION_AMBIENCE, LOCATION_MUSIC, Run, awardMilestones, milestoneProgress, backdropFor, bestRarity, rarityOpen, specialPrice, bossMusic, isBossWave, isMiniWave, locationFor, loopOf, waveInStage, planWave, footPool, type WavePlan, bossFor, miniFor, escortOf, escortArrival } from '../game/Run';
@@ -79,7 +79,9 @@ import { ECHO_IDS } from '../game/bosses/act2b';
 import { agents as solepropAgents } from '../game/bosses/act10';
 import '../content/styleLive';
 import { playLook, type LookFx } from '../art/animatedLooks';
-import { HeroDirector } from '../game/heroMoves';
+import { HeroDirector } from '../core/heroMoves';
+import { HeroKitView, HeroMovesView } from '../game/heroView';
+import { GodMovesView } from '../game/godView';
 import { AbilityFx, type HitRec } from '../game/abilityFx';
 import { PeelFx, PeelFxBus } from '../game/peelFxEvents';
 import { PeelFlag, PeelCustom, peelParts, peelStatEffects, procEffects, type PeelCustomId, type PeelFlagId } from '../game/peelEffects';
@@ -88,7 +90,7 @@ import { ChargeFrom, GameEvent } from '../effects';
 import type { AnyEvent } from '../effects/events';
 import { Rule } from '../effects/rule';
 import { hasRule, perkValue, ruleOf, tableRule } from '../game/perkRules';
-import type { HeroHost } from '../game/heroKit';
+import type { HeroHost, HeroLooks } from '../core/heroKit';
 import { HeroTracker, bestGoal, type RunView } from '../game/heroGoals';
 import { maybeSignal, sightingChance, sightingDue } from '../game/sightings';
 import { addCanvas } from '../game/assets';
@@ -116,7 +118,7 @@ interface DamageOpts {
   /** It fired by itself (a timed or on-hit peel ability, a hero's passive), not as the player's own move: it glances
    * off a held guard shield like automatic damage, without the heat's automatic scaling. */
   passive?: boolean;
-  /** A hero's passive (src/game/heroMoves.ts). */
+  /** A hero's passive (src/core/heroMoves.ts). */
   hero?: boolean;
   /** Fire, frost or lightning (a peel ability's fiery, frosty or zapping hit): insulated feet take none of it. */
   element?: 'fire' | 'frost' | 'zap';
@@ -238,7 +240,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   outbreak!: ZombieOutbreak;
   /** A Pick or Peel Roulette window is open. */
   private pickOpen = false;
-  /** Hero peels: signature moves, transformations, overlays and passives (src/game/heroMoves.ts). */
+  /** Hero peels: signature moves, transformations, overlays and passives (src/core/heroMoves.ts). */
   private heroes!: HeroDirector;
   /** What the abilities and procs did, for their visuals to play (src/game/peelFxEvents.ts): a fresh one with each
    *  run's AbilityFx (the scene is reused, its old listeners must go with the old run). */
@@ -745,7 +747,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     const nmDev = this.start.boss ? nemesisOf(this.start.boss.id) : null;
     setNemesisPeel(nmDev ? nmDev.peels[0] : abilityPeel(this.start.snapshot?.peel).id);
     this.events.once('shutdown', () => setNemesisPeel(''));
-    this.heroes = new HeroDirector(this.heroHost());
+    this.heroes = new HeroDirector(this.heroHost(), this.heroLooks());
     this.peelFx = new PeelFxBus();
     this.abilityFx = new AbilityFx({
       sc: this,
@@ -4770,30 +4772,26 @@ export class GameScene extends Phaser.Scene implements Arena {
     }
   }
 
-  // ——— Hero peels (src/game/heroMoves.ts) ———
+  // ——— Hero peels (src/core/heroMoves.ts) ———
   /** The slice of the scene the hero moves may use. */
   private heroHost(): HeroHost {
     return {
-      scene: this,
-      fx: this.fx,
-      layers: { under: this.underLayer, pizzas: this.pizzaLayer, feet: this.feetLayer, fx: this.fxLayer, cursor: this.cursorLayer },
-      peel: () => this.peel,
       peelPos: () => this.peelPos,
-      peelScale: () => this.basePeelScale(),
       feet: () => this.feet,
       live: () => this.feet.filter((f) => f.hittable && !f.phased),
       pizzas: () => this.pizzas,
       now: () => this.clock.now,
+      clock: () => this.clock,
       stats: () => this.run.stats,
       wave: () => this.run.wave,
       heat: () => this.run.heat,
       location: () => this.currentLocation,
       backdrop: () => this.currentBackdrop,
       inWave: () => this.waveActive && !this.over && !this.inUpgrade,
-      hurt: (f, x, o) => this.dealDamage(f, x * this.run.stats.damage, { source: o?.source ?? 'ability', knock: o?.knock ?? 120, x: f.cx, y: f.cy, quiet: o?.quiet, passive: this.heroes.passiveNow, hero: true }),
+      hurt: (f, x, o) => this.dealDamage(footPic(f), x * this.run.stats.damage, { source: o?.source ?? 'ability', knock: o?.knock ?? 120, x: f.cx, y: f.cy, quiet: o?.quiet, passive: this.heroes.passiveNow, hero: true }),
       kill: (f) => {
         f.wool = 0;
-        this.killFoot(f, 'ability');
+        this.killFoot(footPic(f), 'ability');
       },
       tips: (n, x, y) => this.giveTips(n, x, y),
       coins: () => this.run.coins,
@@ -4803,7 +4801,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         this.displayCoins = Math.min(this.displayCoins, this.run.coins);
         return true;
       },
-      heal: (p, n) => this.healPizza(p, n),
+      heal: (p, n) => this.healPizza(pizzaPic(p), n),
       revive: (p, n) => {
         p.revive(n);
         this.fx.healBurst(p.x, p.surfaceY);
@@ -4818,9 +4816,9 @@ export class GameScene extends Phaser.Scene implements Arena {
             if (x > 0) this.dealDamage(f, x * this.run.stats.damage, { source: 'ability', knock: e.knock ?? 120, x: f.cx, y: f.cy, passive, hero: true });
             for (const r of e.on ?? []) this.applyAbilityEffect(r, { foot: f, x: f.cx, y: f.cy }, color, 'burst', undefined, false, undefined, passive);
           });
-        this.throws.launch(e, feet, color, (f, x) => this.heroes.asPassive(passive, () => hit(f, x)));
+        this.throws.launch(e, [...footPics(feet)], color, (f, x) => this.heroes.asPassive(passive, () => hit(f, x)));
       },
-      runFx: (fx, ctx, color) => this.runEffects(fx, ctx, color, 'burst', false, undefined, this.heroes.passiveNow),
+      runFx: (fx, ctx, color) => this.runEffects(fx, ctx as { foot?: Foot; x?: number; y?: number }, color, 'burst', false, undefined, this.heroes.passiveNow),
       meter: () => this.run.super,
       setMeter: (v) => (this.run.super = v),
       combo: () => this.run.combo,
@@ -4829,13 +4827,6 @@ export class GameScene extends Phaser.Scene implements Arena {
       holdCombo: (sec) => (this.run.comboTimer = Math.min(COMBO_BASE_WINDOW + this.run.stats.comboBonus, Math.max(this.run.comboTimer, 0) + sec)),
       swapAbility: (id) => this.swapAbility(id),
       recompute: () => this.recompute(),
-      toast: (img, title, text) => ui.hud.toast(img, title, text),
-      coinPos: () => ui.hud.coinTarget(),
-      banner: (big, small) => ui.hud.banner(big, small, 'phase'),
-      quip: (x, y, msg, color, size) => this.fx.quip(x, y, msg, color, size),
-      shake: (ms, k) => this.shake(ms, k),
-      flash: (ms, r, g, b) => this.flash(ms, r, g, b),
-      rumble: (k, ms) => this.rumble(k, ms),
       peekWave: (n) => {
         const plan = { ...planWave(n, this.run.stats.luck, this.run.heat), n };
         this.heroT.plan = plan;
@@ -4848,7 +4839,30 @@ export class GameScene extends Phaser.Scene implements Arena {
         this.heroT.shop = dealCards(this.run, { exclude: tableFull ? [...ADDS_PIZZA] : [] });
         return this.heroT.shop.cards.map((u) => u.id);
       },
+      ownedPeels: () => save.peels,
+      skin: () => save.skin,
+      bossesBeaten: () => save.bossesBeaten.length,
+      pantheon: (id) => PEEL_BY_ID[id]?.pantheon,
     };
+  }
+
+  /** The hero kit's views (src/game/heroView.ts, godView.ts): what the moves look and sound like. */
+  private heroLooks(): HeroLooks {
+    const kit = new HeroKitView({
+      scene: this,
+      fx: this.fx,
+      layers: { under: this.underLayer, pizzas: this.pizzaLayer, feet: this.feetLayer, fx: this.fxLayer, cursor: this.cursorLayer },
+      peel: () => this.peel,
+      peelPos: () => this.peelPos,
+      peelScale: () => this.basePeelScale(),
+      toast: (img, title, text) => ui.hud.toast(img, title, text),
+      coinPos: () => ui.hud.coinTarget(),
+      quip: (x, y, msg, color, size) => this.fx.quip(x, y, msg, color, size),
+      shake: (ms, k) => this.shake(ms, k),
+      flash: (ms, r, g, b) => this.flash(ms, r, g, b),
+      rumble: (k, ms) => this.rumble(k, ms),
+    });
+    return { kit, heroes: new HeroMovesView(kit), gods: new GodMovesView(kit) };
   }
 
   /** What the goal trackers see of the run. */

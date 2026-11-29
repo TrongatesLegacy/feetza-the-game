@@ -136,7 +136,11 @@ export class Foot extends FootState {
   /** Resize the whole foot (art and hit area) to `mul` of its normal size. */
   setSize(mul: number, ms = 250): void {
     this.sizeMul = mul;
-    this.v.resize(mul, this.baseScale / this.type.scale, ms);
+    this.drawSize(ms);
+  }
+  /** The picture follows the state's size (sizeMul) over ms. */
+  drawSize(ms = 250): void {
+    this.v.resize(this.sizeMul, this.baseScale / this.type.scale, ms);
   }
   /** Turn this foot shiny: a white-gold glow and a sweeping shine (sparkles are emitted by the scene). */
   makeShiny(): void {

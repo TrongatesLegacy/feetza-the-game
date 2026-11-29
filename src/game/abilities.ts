@@ -1207,7 +1207,7 @@ export const ABILITIES: Record<string, Ability> = {
     Look.Ink(Colour.Purple),
   ),
 
-  // ——— The God Peel (src/game/peels.ts): its move and passive are in src/game/godMoves.ts ———
+  // ——— The God Peel (src/game/peels.ts): its move and passive are in src/core/godMoves.ts ———
   'god:pizzagods': Ability(
     'Divine Feast',
     [
@@ -2259,7 +2259,7 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Slam(Colour.Ash),
   ),
-  // its late-wave +25% is a passive in src/game/godMoves.ts
+  // its late-wave +25% is a passive in src/core/godMoves.ts
   'foot:spartan': Ability(
     'Phalanx',
     [

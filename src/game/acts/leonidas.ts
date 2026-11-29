@@ -12,10 +12,10 @@ import { crand } from '../../systems/cosmeticRandom';
 import type { ThrowData as ThrowFx } from '../../effects/actions';
 import { Action, Flight, Prop, Target, Unit } from '../../effects';
 import type { ActFx } from '../contentFx';
-import type { Foot } from '../Foot';
-import { registerMoves, registerPassives, type HeroKit, type Passive } from '../heroKit';
+import type { FootState } from '../../core/foot';
+import { heroPic } from '../view/pictures';
+import { registerMoves, registerPassives, type HeroKit, type Passive } from '../../core/heroKit';
 import { laneObscured } from '../laneShade';
-import { clockOf } from '../../core/clock';
 
 const BRONZE = 0xc9873a;
 /** How far a shield fades in an obscured lane (to 18%). */
@@ -30,10 +30,10 @@ function chant(volume: number, rate = 1): void {
 }
 
 /** The live feet grouped by the pizza lane they're over, busiest first; the front foot of each lane. */
-function busiestLanes(k: HeroKit, n: number): Foot[] {
+function busiestLanes(k: HeroKit, n: number): FootState[] {
   const ps = k.host.pizzas().filter((p) => !p.dead);
   if (!ps.length) return k.front(n);
-  const lanes = new Map<number, Foot[]>();
+  const lanes = new Map<number, FootState[]>();
   for (const f of k.host.live()) {
     const i = ps.reduce((b, p, j) => (Math.abs(p.x - f.x) < Math.abs(ps[b].x - f.x) ? j : b), 0);
     lanes.set(i, [...(lanes.get(i) ?? []), f]);
@@ -48,7 +48,7 @@ function throwSpears(k: HeroKit, n: number): void {
   const pick = busiestLanes(k, n);
   if (!pick.length) return;
   audio.sfx('sfx_hero_spear', { volume: 0.8, throttle: 80 });
-  pick.forEach((f, i) => clockOf(k.sc).after(i * 140, () => f.alive && k.host.inWave() && k.host.throwAt(SPEAR, [f], BRONZE)));
+  pick.forEach((f, i) => k.clock.after(i * 140, () => f.alive && k.host.inWave() && k.host.throwAt(SPEAR, [f], BRONZE)));
 }
 
 /** Where a shield of the wall stands at x: just above the pizza under it (following it up when a pizza is lifted),
@@ -70,7 +70,7 @@ const walls = new WeakMap<HeroKit, { renew: (sec: number, shove: boolean) => voi
  *  into the line: it lifts, drops hard, and the impact shakes sparks off its glowing rim. The heat then cools off
  *  over a few seconds. */
 function reforge(k: HeroKit, shields: Phaser.GameObjects.Image[]): void {
-  k.shout('HOLD FAST!', BRONZE, 92);
+  heroPic(k).shout('HOLD FAST!', BRONZE, 92);
   chant(0.85, k.wv.lineShove ? 0.95 : 1);
   const mid = W / 2;
   const HEAT_MS = 3200;
@@ -78,13 +78,13 @@ function reforge(k: HeroKit, shields: Phaser.GameObjects.Image[]): void {
     if (!s.active) continue;
     // the forge heat, all at once: each shield glows in its own shape (an additive copy of the shield, red-hot, a
     // touch larger so it rims the bronze) and takes a hot tint that cools from white-gold through orange
-    const glow = k.img(s.texture.key, s.x, s.y, s.scale * 1.08).setTint(0xff6a18).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
-    k.sc.tweens.add({ targets: glow, alpha: 0.85, duration: 160 });
-    k.sc.tweens.add({ targets: glow, alpha: 0, delay: 900, duration: HEAT_MS - 900, ease: 'Quad.In', onComplete: () => glow.destroy() });
-    const follow = k.sc.time.addEvent({ delay: 16, loop: true, callback: () => (s.active ? glow.setPosition(s.x, s.y).setScale(s.scaleX * 1.08, s.scaleY * 1.08).setVisible(laneObscured(k.sc, s.x) < 0.5) : follow.remove()) });
-    k.sc.time.delayedCall(HEAT_MS, () => follow.remove());
+    const glow = heroPic(k).img(s.texture.key, s.x, s.y, s.scale * 1.08).setTint(0xff6a18).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    heroPic(k).sc.tweens.add({ targets: glow, alpha: 0.85, duration: 160 });
+    heroPic(k).sc.tweens.add({ targets: glow, alpha: 0, delay: 900, duration: HEAT_MS - 900, ease: 'Quad.In', onComplete: () => glow.destroy() });
+    const follow = heroPic(k).sc.time.addEvent({ delay: 16, loop: true, callback: () => (s.active ? glow.setPosition(s.x, s.y).setScale(s.scaleX * 1.08, s.scaleY * 1.08).setVisible(laneObscured(heroPic(k).sc, s.x) < 0.5) : follow.remove()) });
+    heroPic(k).sc.time.delayedCall(HEAT_MS, () => follow.remove());
     const heat = { k: 0 };
-    k.sc.tweens.add({
+    heroPic(k).sc.tweens.add({
       targets: heat,
       k: 1,
       duration: HEAT_MS,
@@ -100,17 +100,17 @@ function reforge(k: HeroKit, shields: Phaser.GameObjects.Image[]): void {
     });
     // the ripple: from the middle out, each shield lifts and slams back down into the line
     const delay = 250 + Math.abs(s.x - mid) * 0.55;
-    clockOf(k.sc).after(delay, () => {
+    k.clock.after(delay, () => {
       if (!s.active) return;
       const y0 = s.y;
       s.setData('slam', 1);
-      k.sc.tweens.add({
+      heroPic(k).sc.tweens.add({
         targets: s,
         y: y0 - 34,
         duration: 140,
         ease: 'Quad.Out',
         onComplete: () =>
-          k.sc.tweens.add({
+          heroPic(k).sc.tweens.add({
             targets: s,
             y: y0,
             duration: 110,
@@ -119,29 +119,29 @@ function reforge(k: HeroKit, shields: Phaser.GameObjects.Image[]): void {
               if (!s.active) return;
               s.setData('slam', 0);
               // the slam: a squash, a thud, and sparks shaken off the hot rim, arcing up and falling as embers
-              k.sc.tweens.add({ targets: s, scaleY: { from: s.scaleX * 0.86, to: s.scaleX }, duration: 200, ease: 'Back.Out' });
-              k.host.fx.ring(s.x, s.y + s.displayHeight * 0.4, 0xffa040, 0.45, 0.35);
+              heroPic(k).sc.tweens.add({ targets: s, scaleY: { from: s.scaleX * 0.86, to: s.scaleX }, duration: 200, ease: 'Back.Out' });
+              heroPic(k).fx.ring(s.x, s.y + s.displayHeight * 0.4, 0xffa040, 0.45, 0.35);
               audio.sfx('sfx_hero_shieldblock', { volume: 0.35, rate: 1.2, throttle: 40 });
               const rim = s.y - s.displayHeight * 0.45;
               // a hot flash in the shield's shape on impact
-              const flash = k.img(s.texture.key, s.x, s.y, s.scaleX * 1.04).setTint(0xfff0c0).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.9 * (1 - SHADED * laneObscured(k.sc, s.x)));
-              k.sc.tweens.add({ targets: flash, alpha: 0, duration: 260, onComplete: () => flash.destroy() });
+              const flash = heroPic(k).img(s.texture.key, s.x, s.y, s.scaleX * 1.04).setTint(0xfff0c0).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.9 * (1 - SHADED * laneObscured(heroPic(k).sc, s.x)));
+              heroPic(k).sc.tweens.add({ targets: flash, alpha: 0, duration: 260, onComplete: () => flash.destroy() });
               for (let i = 0; i < 16; i++) {
                 const ang = (crand() - 0.5) * 2.2;
                 const sx = s.x + Math.sin(ang) * s.displayWidth * 0.48;
-                const sp = k.img('soft', sx, rim + (1 - Math.cos(ang)) * s.displayHeight * 0.3, 0.07 + crand() * 0.07)
+                const sp = heroPic(k).img('soft', sx, rim + (1 - Math.cos(ang)) * s.displayHeight * 0.3, 0.07 + crand() * 0.07)
                   .setTint(crand() < 0.5 ? 0xffe8a0 : 0xff8a30)
                   .setBlendMode(Phaser.BlendModes.ADD);
                 const vx = Math.sin(ang) * (120 + crand() * 200);
                 const up = 90 + crand() * 170;
                 const dur = 650 + crand() * 550;
-                k.sc.tweens.add({ targets: sp, x: sp.x + vx, duration: dur });
-                k.sc.tweens.add({
+                heroPic(k).sc.tweens.add({ targets: sp, x: sp.x + vx, duration: dur });
+                heroPic(k).sc.tweens.add({
                   targets: sp,
                   y: sp.y - up,
                   duration: dur * 0.35,
                   ease: 'Quad.Out',
-                  onComplete: () => k.sc.tweens.add({ targets: sp, y: sp.y + up * 1.8, alpha: 0, scale: sp.scale * 0.5, duration: dur * 0.65, ease: 'Quad.In', onComplete: () => sp.destroy() }),
+                  onComplete: () => heroPic(k).sc.tweens.add({ targets: sp, y: sp.y + up * 1.8, alpha: 0, scale: sp.scale * 0.5, duration: dur * 0.65, ease: 'Quad.In', onComplete: () => sp.destroy() }),
                 });
               }
             },
@@ -149,37 +149,37 @@ function reforge(k: HeroKit, shields: Phaser.GameObjects.Image[]): void {
       });
     });
   }
-  k.sc.time.delayedCall(250 + (W / 2) * 0.55 + 260, () => k.host.shake(220, 0.006));
+  heroPic(k).sc.time.delayedCall(250 + (W / 2) * 0.55 + 260, () => heroPic(k).shake(220, 0.006));
 }
 
 function shieldWall(k: HeroKit, sec: number, shove: boolean): void {
   const slam = () => {
     audio.sfx('sfx_hero_shieldblock', { volume: 0.55, rate: 0.9, throttle: 300 }); // the wall lands under the chant's swell
-    k.host.shake(260, 0.01);
-    k.host.rumble(0.8, 260);
+    heroPic(k).shake(260, 0.01);
+    heroPic(k).rumble(0.8, 260);
     if (!shove || !k.host.inWave()) return;
     for (const f of k.host.live()) k.host.hurt(f, 2, { knock: 600 });
   };
   const cur = walls.get(k);
   if (cur) {
     cur.renew(sec, shove);
-    clockOf(k.sc).after(120, slam);
+    k.clock.after(120, slam);
     return;
   }
   // (Hot Gates opens with the king's THIS IS SPARTA!: the phalanx answers it a beat later)
-  if (shove) clockOf(k.sc).after(1500, () => chant(1, 0.95));
+  if (shove) k.clock.after(1500, () => chant(1, 0.95));
   else chant(1);
   const shields: Phaser.GameObjects.Image[] = [];
   let landed = false;
   for (let x = 90, i = 0; x < W; x += 130, i++) {
     const y = wallY(k, x) + (i % 2) * 10;
-    const s = k.img('p_lx_shield', x, y + 260, 0.62);
+    const s = heroPic(k).img('p_lx_shield', x, y + 260, 0.62);
     s.setAlpha(0);
-    k.sc.tweens.add({ targets: s, y, alpha: 1, duration: 220, delay: i * 30, ease: 'Back.Out' });
+    heroPic(k).sc.tweens.add({ targets: s, y, alpha: 1, duration: 220, delay: i * 30, ease: 'Back.Out' });
     shields.push(s);
   }
-  clockOf(k.sc).after(220 + shields.length * 30, () => (landed = true));
-  clockOf(k.sc).after(380, slam);
+  k.clock.after(220 + shields.length * 30, () => (landed = true));
+  k.clock.after(380, slam);
   let total = sec;
   let t = 0;
   let done = false;
@@ -190,7 +190,7 @@ function shieldWall(k: HeroKit, sec: number, shove: boolean): void {
     done = true;
     walls.delete(k);
     k.wv.lineUntil = 0;
-    shields.forEach((s, i) => k.sc.tweens.add({ targets: s, y: s.y + 300, alpha: 0, delay: i * 20, duration: 300, ease: 'Quad.In', onComplete: () => s.destroy() }));
+    shields.forEach((s, i) => heroPic(k).sc.tweens.add({ targets: s, y: s.y + 300, alpha: 0, delay: i * 20, duration: 300, ease: 'Quad.In', onComplete: () => s.destroy() }));
   };
   walls.set(k, {
     renew: (more, sh) => {
@@ -209,7 +209,7 @@ function shieldWall(k: HeroKit, sec: number, shove: boolean): void {
       if (landed) shields.forEach((s, i) => !s.getData('slam') && (s.y += (wallY(k, s.x) + (i % 2) * 10 - s.y) * Math.min(1, dt * 8)));
       // a shield in a lane a boss's colossal prop has taken (Kronos's Titan head) steps back to a ghost of itself, so
       // what's behind it stays clear to see and hit, and comes back when the lane is clear (src/game/laneShade.ts)
-      if (landed) shields.forEach((s) => s.setAlpha(1 - SHADED * laneObscured(k.sc, s.x)));
+      if (landed) shields.forEach((s) => s.setAlpha(1 - SHADED * laneObscured(heroPic(k).sc, s.x)));
       // the last second, the shields shudder before they drop
       if (total - t < 1) shields.forEach((s, i) => s.setAngle(Math.sin(t * 40 + i) * 3));
       if (t >= total) {
@@ -224,23 +224,23 @@ function shieldWall(k: HeroKit, sec: number, shove: boolean): void {
 
 registerMoves({
   holdTheLine: (k) => {
-    k.shout('HOLD THE LINE!', BRONZE, 110);
+    heroPic(k).shout('HOLD THE LINE!', BRONZE, 110);
     shieldWall(k, 10, false);
   },
   holdHotGates: (k) => {
     // the king's own line (it was the Kratos Peel's by mistake: Kratos roars his Spartan Rage now)
-    k.shout('THIS IS SPARTA!', 0xff6a2a, 104);
+    heroPic(k).shout('THIS IS SPARTA!', 0xff6a2a, 104);
     audio.sfx('sfx_hero_spartaaa', { volume: 0.9, throttle: 1600 });
-    k.flashC(0xff6a2a, 220);
+    heroPic(k).flash(0xff6a2a, 220);
     shieldWall(k, 14, true);
   },
 });
 
 /** A foot meets the shield wall: HELD!, thrown back up (Hot Gates also hurts it). */
-function block(k: HeroKit, f: Foot): void {
+function block(k: HeroKit, f: FootState): void {
   audio.sfx('sfx_hero_shieldblock', { volume: 0.8, throttle: 80 });
-  k.host.quip(f.x, f.cy - 120, 'HELD!', '#ffd890', 38);
-  k.host.fx.ring(f.x, wallY(k, f.x), BRONZE, 0.8, 0.6);
+  heroPic(k).quip(f.x, f.cy - 120, 'HELD!', '#ffd890', 38);
+  heroPic(k).fx.ring(f.x, wallY(k, f.x), BRONZE, 0.8, 0.6);
   const hurt = Number(k.st.blockX ?? 0);
   if (hurt > 0) k.host.hurt(f, hurt, { quiet: true });
   if (f.alive) {

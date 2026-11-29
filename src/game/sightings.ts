@@ -12,7 +12,7 @@ import type { Stats } from '../data/upgrades';
 import type { Arena } from './arena';
 import type { EventRewards } from './events';
 import { bumpGoal, openSecrets, openSightings, type SightingId } from './heroGoals';
-import { NIGHT } from './heroMoves';
+import { NIGHT } from '../core/heroMoves';
 import { crand } from '../systems/cosmeticRandom';
 
 /** Base chance a wave brings a sighting. */

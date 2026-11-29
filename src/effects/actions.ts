@@ -255,7 +255,7 @@ export const Action = {
   /** Bank Golden Crusts now. */
   Crust: kind('crust', (n: Count): Act => ({ a: 'crust', n })),
   Summon: kind('summon', (ally: AllyId): Act => ({ a: 'summon', ally })),
-  /** A hero's or a god's hand-built move (src/game/heroMoves.ts, godMoves.ts), by name. */
+  /** A hero's or a god's hand-built move (src/core/heroMoves.ts, godMoves.ts), by name. */
   Move: kind('move', (id: MoveId): Act => ({ a: 'move', id })),
   /** A one-off the game keeps (typed names: Custom, src/data/perkVocab.ts; PeelCustom, src/game/peelEffects.ts). */
   Custom: kind('custom', <C extends string>(id: C, n?: CustomNums): Act => (n ? { a: 'custom', id, n } : { a: 'custom', id })),
