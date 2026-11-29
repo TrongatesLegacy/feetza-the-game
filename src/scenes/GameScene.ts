@@ -57,7 +57,6 @@ import { levelEffect } from '../effects/procLevel';
 import { randomLineup } from './MenuScene';
 import { ToppingKit } from '../core/toppingKit';
 import { ToppingView } from '../game/toppingView';
-import { loadKitState } from '../game/kitState';
 import { dealCards, shopCardTotal, usualCards } from '../game/shopDeals';
 import { pickWindow, rouletteWindow, slotsPrizeWindow } from '../ui/pickWindows';
 import { abilityKey } from '../game/abilities';
@@ -511,7 +510,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       },
       rouletteOptions: (n) => this.rouletteOptions(n),
       swapPeel: (id) => this.swapPeel(id),
-      saveRun: () => this.saveRun(),
+      actScreenUp: () => !!this.actEl,
     };
   }
 
@@ -909,20 +908,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     finaleState.buyout = false;
 
     const snap = this.start.snapshot;
-    if (snap) {
-      this.restore(snap);
-      this.core.perkKit.restored(this.core.pizzas);
-      this.core.perkKit.lostLastWave = !!snap.lostLastWave;
-      // (older saves don't have it: the waves already cleared stand in)
-      this.core.perkKit.forgeWaves = snap.forgeWaves ?? this.core.run.wave;
-      this.core.perkKit.legends.act1.baked = new Set(snap.legendBaked ?? []);
-      this.core.perkKit.legends.act8.feastUsed = !!snap.legendFeast;
-      this.core.perkKit.legends.act10.sliceUsed = !!snap.legendSlice;
-      this.core.perkKit.legends.act10.markSpent();
-      this.core.perkKit.legends.act8.restoreFeasts(this.core.pizzas, (snap.legendFeastWaiting ?? []) as Parameters<typeof this.core.perkKit.legends.act8.restoreFeasts>[1]);
-      this.core.stageSeen = snap.stageSeen ?? -1;
-      this.core.stageLost = !!snap.stageLost;
-    }
+    if (snap) this.core.saves.restore(snap);
     else {
       const slices = BASE_SLICES + (save.meta.pies ?? 0);
       const ids = this.start.act2 || this.start.kit ? randomLineup(5) : this.start.lineup?.length ? this.start.lineup : randomLineup(save.meta.table ? 4 : 3);
@@ -1124,129 +1110,6 @@ export class GameScene extends Phaser.Scene implements Arena {
     }
     this.core.run.coins = this.start.tips ?? Math.round(w * 14);
     this.core.run.pizzasBought = 2;
-  }
-
-  // ——— Run save ———
-  private snapshot(): RunSnapshot {
-    const r = this.core.run;
-    return {
-      version: 1,
-      heat: r.heat,
-      act2Start: r.act2Start,
-      wave: r.wave,
-      score: r.score,
-      coins: r.coins,
-      owned: { ...r.owned },
-      cooldowns: { ...r.cooldowns },
-      armed: [...r.armed],
-      super: r.super,
-      rerollCost: r.rerollCost,
-      healCost: this.core.shop.healCost,
-      reviveCost: 120,
-      rebakes: this.core.shop.rebakes,
-      reheatUses: r.reheatUses,
-      bestCombo: r.bestCombo,
-      feetSmacked: r.feetSmacked,
-      bossesBeaten: [...r.bossesBeaten],
-      firstKills: r.firstKills,
-      slicesLost: r.slicesLost,
-      lostLastWave: this.core.perkKit.lostLastWave,
-      forgeWaves: this.core.perkKit.forgeWaves,
-      legendBaked: [...this.core.perkKit.legends.act1.baked],
-      legendFeast: this.core.perkKit.legends.act8.feastUsed,
-      legendSlice: this.core.perkKit.legends.act10.sliceUsed,
-      legendFeastWaiting: this.core.perkKit.legends.act8.feastsWaiting(this.core.pizzas),
-      stageSeen: this.core.stageSeen,
-      stageLost: this.core.stageLost,
-      pizzasBought: r.pizzasBought,
-      eventCrusts: r.eventCrusts,
-      bankedCrusts: r.bankedCrusts,
-      goldenUsed: { ...r.goldenUsed },
-      goldenAt: { ...r.goldenAt },
-      newUnlocks: [...r.newUnlocks],
-      elapsed: r.elapsed,
-      elapsedUs: r.elapsedUs,
-      endless: r.endless,
-      endlessPlus: endlessPlus.on ? endlessPlus.seed : 0,
-      actFrom: r.actFrom,
-      actPending: !!this.actEl && !this.core.shop.cur,
-      secondChances: r.secondChances,
-      enhanceUses: r.enhanceUses,
-      bought: [...r.bought],
-      unlockWhy: { ...r.unlockWhy },
-      milestonesHit: [...r.milestonesHit],
-      startPeels: r.startPeels ?? undefined,
-      goalStart: { ...r.goalStart },
-      kit: JSON.parse(JSON.stringify(r.kit)),
-      pizzas: this.core.pizzas.map((p) => ({ id: p.type.id, slices: p.slices, max: p.maxSlices, fresh: p.fresh, dead: p.dead, flags: { ...p.flags, possessed: false, eaten: false } })),
-      counter: this.core.shop.cur?.counter ?? this.core.shop.restored?.counter ?? [],
-      bossBonusGiven: this.core.bossBonusGiven,
-      peel: this.core.peelId,
-      ability: !!this.core.ability,
-      shop: this.core.shop.cur
-        ? { cards: this.core.shop.cur.cards.map((u) => u.id), sold: [...this.core.shop.cur.sold], free: this.core.shop.cur.free, bossReward: this.core.shop.cur.bossReward, freeRerolls: this.core.freeRerollsLeft, goldenBought: this.core.shop.cur.goldenBought, lastStand: this.core.shop.cur.lastStand, boughtOut: this.core.shop.cur.boughtOut, slotsUsed: !!this.core.shop.cur.slots?.used, reorderPaid: !!this.core.shop.cur.reorderPaid }
-        : this.core.shop.restored?.shop,
-    };
-  }
-
-  private restore(s: RunSnapshot): void {
-    const r = this.core.run;
-    r.heat = s.heat;
-    r.act2Start = s.act2Start;
-    r.wave = s.wave;
-    r.score = s.score;
-    r.coins = s.coins;
-    r.owned = { ...s.owned };
-    r.cooldowns = { ...s.cooldowns };
-    r.armed = [...s.armed];
-    r.super = s.super;
-    r.rerollCost = s.rerollCost;
-    this.core.shop.healCost = s.healCost;
-    // (saves from before per-pizza rebakes: the old climbing price shows whether one was bought)
-    this.core.shop.rebakes = s.rebakes ?? (s.reviveCost > 120 ? 1 : 0);
-    r.reheatUses = s.reheatUses;
-    r.bestCombo = s.bestCombo;
-    r.feetSmacked = s.feetSmacked;
-    r.bossesBeaten = [...s.bossesBeaten];
-    r.firstKills = s.firstKills;
-    r.slicesLost = s.slicesLost;
-    r.pizzasBought = s.pizzasBought;
-    r.eventCrusts = s.eventCrusts;
-    r.bankedCrusts = s.bankedCrusts ?? 0;
-    r.goldenUsed = { ...s.goldenUsed };
-    r.goldenAt = { ...(s.goldenAt ?? {}) };
-    r.newUnlocks = [...s.newUnlocks];
-    r.elapsedUs = s.elapsedUs ?? Math.round(s.elapsed * 1e6);
-    r.elapsed = r.elapsedUs / 1e6;
-    r.endless = s.endless ?? false;
-    endlessPlus.on = !!s.endlessPlus;
-    endlessPlus.seed = s.endlessPlus || 1;
-    r.actFrom = s.actFrom ?? null;
-    r.secondChances = s.secondChances;
-    r.enhanceUses = s.enhanceUses ?? 0;
-    // runs saved before the Toppings tab: what's owned was bought this run
-    r.bought = s.bought ? [...s.bought] : Object.keys(s.owned);
-    r.unlockWhy = { ...(s.unlockWhy ?? {}) };
-    r.milestonesHit = [...(s.milestonesHit ?? [])];
-    r.startPeels = s.startPeels ? [...s.startPeels] : null;
-    r.goalStart = { ...(s.goalStart ?? {}) };
-    r.kit = loadKitState(s.kit);
-    this.core.bossBonusGiven = s.bossBonusGiven;
-    this.core.shop.restored = { counter: s.counter, shop: s.shop };
-    for (const ps of s.pizzas) {
-      if (!PIZZA_BY_ID[ps.id]) continue;
-      const p = this.core.shop.addPizza(ps.id, ps.max, false, ps.fresh, true);
-      p.alive = p.alive.map((_, i) => i < ps.slices);
-      p.dead = ps.dead || ps.slices === 0;
-      p.flags = { ...(ps.flags ?? {}) };
-      p.redraw();
-    }
-    this.core.shop.layoutPizzas(false);
-  }
-
-  private saveRun(): void {
-    save.run = this.snapshot();
-    persist();
   }
 
   /** Toppings owned that add chain lightning (counted in recompute, read by every goal event). */
@@ -1836,7 +1699,6 @@ export class GameScene extends Phaser.Scene implements Arena {
   }
 
   // ——— Pizza Slots: the counter's third slot when no Chef's Special turned up ———
-
 
   /** The next act's backdrop is being decoded from its pack while the shop waits (shopNext). */
   private packWait = false;
@@ -2939,7 +2801,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   /** Back to the title screen without ending the run: Continue there picks it up from its last shop. */
   private leaveRun(): void {
     // the shop, or ACT COMPLETE (its clock has kept running since it was saved)
-    if (this.core.inUpgrade && (this.core.shop.cur || this.actEl)) this.saveRun();
+    if (this.core.inUpgrade && (this.core.shop.cur || this.actEl)) this.core.saves.save();
     this.dropCards();
     this.core.over = true;
     this.leaving = true;
@@ -3042,7 +2904,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       },
       pause: () => this.togglePause(),
     });
-    this.saveRun();
+    this.core.saves.save();
   }
 
   /** The journey's end: the full victory. The clock stops; endless runs can keep going (the journey again, harder). */
@@ -3091,7 +2953,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     // endless: the run goes on, so it saves here and the pause menu works over the screen
     if (r.endless) {
       this.actEl = el;
-      this.saveRun();
+      this.core.saves.save();
     }
   }
 

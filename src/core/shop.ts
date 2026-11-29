@@ -287,7 +287,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     const slotsUsed = !!this.cur?.slots?.used && this.cur.state?.wave === this.g.run.wave ? true : restoredSlots;
     this.cur = { state: null as unknown as ShopState, cards, sold: keepCards?.sold ?? new Set(), free, bossReward, counter, goldenBought: keepCards?.goldenBought, lastStand, boughtOut, slots: slotsUsed ? { used: true, result: this.cur?.slots?.result ?? null } : undefined, reorderPaid };
     if (boughtOut) title = title ?? 'BOUGHT OUT! EVERY PRICE ×2';
-    this.g.host.saveRun();
+    this.g.saves.save();
     const state = this.shopState(title);
     this.cur.state = state;
     this.g.look.shopOpened(state);
@@ -460,12 +460,11 @@ export class Shop<F extends FootState, P extends PizzaState> {
     return out;
   }
 
-
   refresh(): void {
     if (!this.cur) return;
     this.cur.state = this.shopState(this.cur.state.title === 'WELCOME BACK!' || this.cur.state.title.endsWith('STOCK UP') ? this.cur.state.title : undefined);
     this.g.look.shopChanged(this.cur.state);
-    this.g.host.saveRun();
+    this.g.saves.save();
   }
 
   buy(id: string): void {
@@ -1123,7 +1122,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     // the next stage's backdrop still coming from its pack (a slow line, the last shop before an act): wait for it
     // with a note, rather than paint it now
     if (!this.g.host.stageReady(backdropFor(this.g.run.wave + 1), () => this.next())) return;
-    this.g.host.saveRun();
+    this.g.saves.save();
     this.g.look.shopClosed();
     this.cur = null;
     this.g.inUpgrade = false;

@@ -8,7 +8,8 @@
 // the core only ever uses them as `FootState` and `PizzaState`. Feet are made by the host (the picture is the view's).
 //
 // What's here so far (stage 5's slices): waves, lanes and spawns (src/core/waves.ts, lanes.ts); smacks, damage,
-// kills and stomps (src/core/combat.ts); the shop and the table (src/core/shop.ts).
+// kills and stomps (src/core/combat.ts); the shop and the table (src/core/shop.ts); saves and snapshots
+// (src/core/saves.ts).
 
 import type { BackdropId, LocationId } from '../art/backdrops';
 import { setPerkWave, perkWave } from '../data/perkWave';
@@ -28,6 +29,7 @@ import { GameClock } from './clock';
 import type { Clickable } from './clickables';
 import { Combat, type DamageOpts } from './combat';
 import { Shop, type PickWindowOpts, type SwapPickerOpts } from './shop';
+import { Saves } from './saves';
 import type { PizzaType } from '../data/pizzaDefs';
 import type { PizzaRarity } from '../data/pizzaRarity';
 import type { ShopPizza, ShopState } from '../ui/shopTypes';
@@ -267,8 +269,8 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   /** Peel Roulette's choices and the swap itself (the peel's: a later slice). */
   rouletteOptions(n: number): string[];
   swapPeel(id: string): void;
-  /** The run saved (Continue picks it up from here). */
-  saveRun(): void;
+  /** The ACT COMPLETE (or endless victory) screen is up (a save made now comes back to it). */
+  actScreenUp(): boolean;
 }
 
 /** The hero goals' bookkeeping (src/game/heroGoals.ts): when the wave and the boss fight began, smacks on the boss, a
@@ -291,6 +293,7 @@ export class Game<F extends FootState, P extends PizzaState> {
   readonly waves: Waves<F, P>;
   readonly combat: Combat<F, P>;
   readonly shop: Shop<F, P>;
+  readonly saves: Saves<F, P>;
 
   run!: Run;
   pizzas: P[] = [];
@@ -401,6 +404,7 @@ export class Game<F extends FootState, P extends PizzaState> {
     this.waves = new Waves(this);
     this.combat = new Combat(this);
     this.shop = new Shop(this);
+    this.saves = new Saves(this);
   }
 
   /** A fresh run (the scene is reused between runs). The clock is cleared by the scene as it binds it. */

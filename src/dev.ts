@@ -238,7 +238,7 @@ export function installDevTools(game: Phaser.Game): void {
     /** Save the current run as a scenario (same shape as the run save). */
     saveScenario(): unknown {
       const g = game.scene.getScene('Game') as AnyScene;
-      return g?.snapshot?.();
+      return g?.core.saves.snapshot();
     },
     /** Show this pizza as a Rare Find on the new-run screen (now if it's open, else on its next deal). */
     async rareFind(id: string): Promise<void> {
