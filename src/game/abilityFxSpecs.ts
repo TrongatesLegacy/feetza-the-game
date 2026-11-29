@@ -715,6 +715,15 @@ const S: Record<string, Spec> = {
     dim: 0.12,
     emblem: 'pk_nightmoon',
   },
+  // Bifröst Span: the Bifröst arches down at the top over the table, rings of its light roll out over every foot and
+  // prism glints rain on them
+  'pizza:bifrostrainbow': {
+    steps: [{ k: 'vignette', color: 0x1a2a50, alpha: 0.22, ms: 900 }, { k: 'show', tex: 'pk_bifrostarch', size: 300, from: 'top', glow: 0x9ae0ff, ms: 800 }, { k: 'rings', color: 0x9ae0ff, n: 3, gap: 110, t: 160 }, { k: 'rain', tex: ['pk_prismspark'], n: 14, size: 44, add: true, t: 220 }],
+    sfx: [['sfx_hero_gjallarhorn', 0, 0.6], ['sfx_sungap', 140, 0.6], ['sfx_hero_glint', 300, 0.5]],
+    weight: 0.9,
+    dim: 0.1,
+    emblem: 'pk_bifrostarch',
+  },
   // Eruption: the pizza erupts like a volcano, lava falling on every foot
   'pizza:volcano': {
     steps: [{ k: 'show', tex: 'pizza', size: 360, from: 'below', glow: RED, wiggle: true }, { k: 'rain', tex: ['p_fireball', 'flame'], n: 14, size: 90, trail: ORANGE, splash: ORANGE, t: 80 }],

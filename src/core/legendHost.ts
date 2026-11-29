@@ -1,4 +1,4 @@
-// What the Legendaries' rules in the core (src/core/legends4.ts…legends7.ts; docs/core-split-plan.md, "Stage 4") reach
+// What the Legendaries' rules in the core (src/core/legends4.ts…legends8.ts; docs/core-split-plan.md, "Stage 4") reach
 // the game through: the field (LegendArena) and the kit's help (LegendHost: strengths, who grants a perk, a hit, a
 // kill). Plain state only: feet and pizzas as FootState and PizzaState, the game clock; what's drawn is each act's
 // Look (its view, src/game/legendView*.ts).
@@ -16,6 +16,7 @@ import type { Act4Legends } from './legends4';
 import type { Act5Legends } from './legends5';
 import type { Act6Legends } from './legends6';
 import type { Act7Legends } from './legends7';
+import type { Act8Legends } from './legends8';
 
 /** The field the rules look at. */
 export interface LegendArena {
@@ -45,6 +46,9 @@ export interface LegendHost {
   recompute(): void;
   /** Give a pizza slices back (up to its maximum). */
   heal(p: PizzaState, n: number): void;
+  /** A stomp's share lands on a pizza (Bifröst Rainbow's split): n slices off it as a shared stomp does, not a stomp
+   *  of its own (its walls and shields don't meet it; nothing answers it as a stomp). */
+  shareStomp(p: PizzaState, n: number): void;
   /** Defeat a foot outright (a portal, the black hole): a kill, paid and counted like any (as an 'explode' kill, so
    *  it never sets off Explode's chain blast). */
   kill(f: FootState): void;
@@ -52,7 +56,7 @@ export interface LegendHost {
   strike(f: FootState, perk: PizzaPerk, act: ActionData, k?: number): void;
 }
 
-/** The seven acts' Legendaries, as the perk kit (src/core/perkKit.ts) reaches them: each act's rules (with its view,
+/** The eight acts' Legendaries, as the perk kit (src/core/perkKit.ts) reaches them: each act's rules (with its view,
  *  built by src/game/pizzaLegends.ts), and the run and the scene going for all of them. */
 export interface LegendActs {
   readonly act1: Act1Legends;
@@ -62,6 +66,7 @@ export interface LegendActs {
   readonly act5: Act5Legends;
   readonly act6: Act6Legends;
   readonly act7: Act7Legends;
+  readonly act8: Act8Legends;
   runStart(): void;
   /** Every hit's multiplier from the Legendaries now (Roar Roast's +30%). */
   damageMult(): number;

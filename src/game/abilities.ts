@@ -4253,6 +4253,42 @@ export const ABILITIES: Record<string, Ability> = {
     Look.Ink(Colour.Indigo),
   ),
 
+  // the pizza plan's step 5, batch 8: Act 8's Legendaries (src/content/pizzas/legendaries/act8.ts)
+  'pizza:bifrostrainbow': Ability(
+    'Bifröst Span',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Heal(Unit.Count(1), Target.EveryPizza),
+        Action.Damage(Unit.Mult(3), Target.All),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Burst(Colour.Periwinkle),
+  ),
+  'pizza:hammerfeast': Ability(
+    'Thunder at the Feast',
+    [
+      Effect.OnSmack(
+        Unit.Chance(10),
+        Action.Chain(Unit.Mult(3), Unit.Count(5), Target.Smacked()),
+        Action.Stun(Unit.Seconds(0.5), Target.Smacked()),
+      ),
+    ],
+    Look.Zap(Colour.Thunder),
+  ),
+  'pizza:valhallafeast': Ability(
+    'Hall of the Slain',
+    [
+      Effect.WaveStart(
+        Action.Heal(Unit.Count(2), Target.WeakestPizza),
+        Action.Freshen(Unit.Count(2), Target.EveryPizza),
+      ),
+    ],
+    Look.Heal(Colour.Gold),
+  ),
+
   // ——— Act 7 · Comics: places, bosses and villain feet ———
   'place:metropizza': Ability(
     'Searchlight',

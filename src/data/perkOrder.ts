@@ -322,6 +322,22 @@ export const TRIGGER_ORDER: readonly (readonly [PizzaPerk, TriggerKindId])[] = [
   [PizzaPerk.NightMark, TriggerKind.WaveStart],
   [PizzaPerk.NightMark, TriggerKind.Aura],
 
+  // ——— Act 8's Legendaries L19–L21 (step 5, batch 8; src/core/legends8.ts runs each one-off, its looks in
+  // src/game/legendView8.ts) ———
+  // Bifröst Rainbow: as a wave starts its bridge links the weakest pie and the strongest; a stomp that got through every
+  // defence (Raclette's half first) is split across them; a bridge whose pie stops granting, or that's down to one pie,
+  // comes down; they all come down as the wave closes
+  [PizzaPerk.BifrostSplit, TriggerKind.WaveStart],
+  [PizzaPerk.BifrostSplit, TriggerKind.Soften],
+  [PizzaPerk.BifrostSplit, TriggerKind.EachFrame],
+  [PizzaPerk.BifrostSplit, TriggerKind.WaveClose],
+  // Hammer Feast: every 12th smack on each pie (enhanced 8th) calls the lightning
+  [PizzaPerk.HammerBolt, TriggerKind.OnSmack],
+  // Valhalla Feast: a pizza lost (after Fenrir's howl and Untouchable): once a run, if it stays lost, the rest regrow
+  [PizzaPerk.ValhallaRegrow, TriggerKind.OnLost],
+  // (placed after its feast was held: its aura shows it spent)
+  [PizzaPerk.ValhallaRegrow, TriggerKind.OnPlaced],
+
   // ——— the rules the scene's own code reads (step 4: Effect.Rule, src/game/perkRules.ts), by the rule, never the
   // perk: a stomp's walls, slices and freshness, the feet over a pizza, the table's ———
   // a stomp's walls: Quattro Formaggi's shields, Bufala's light up when they block; Grandma Square's guard; Sicilian

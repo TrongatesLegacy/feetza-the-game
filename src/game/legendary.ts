@@ -12,7 +12,7 @@
 //
 // Later batches add their pizzas to src/content/pizzas/ with `act` set, a LEGEND_LOOK entry, an aura and signature
 // (src/game/legendAuras*.ts), their perk declared on the pizza (src/data/pizzaDefs.ts) and run in src/core/legends*.ts (its
-// looks in a view file of its own: src/game/legendView4.ts…legendView7.ts) and their peel's look (LEGEND_PEEL,
+// looks in a view file of its own: src/game/legendView4.ts…legendView8.ts) and their peel's look (LEGEND_PEEL,
 // src/content/art/legend-peels-p*.ts): the gates, the counter's and the reveal's moments and the card borders come
 // for free.
 
@@ -120,6 +120,10 @@ export const LEGEND_LOOK: Record<string, LegendLook> = {
   // Act 7 (batch 7): Doomstomp's gauntlet, Captain Pizzeria's shield, Goth-Ham's midnight
   doomgauntlet: { col: 0x6dff7a, col2: 0x2ed65a, css: '#7dff8a', css2: '#c4ffc8', confetti: ['#6dff7a', '#2ed65a', '#c4d2d0', '#1e6a3a', '#e6ffe0'], line: 'Doomstomp’s gauntlet, Metropizza, Act 7' },
   starspangled: { col: 0xd8283a, col2: 0x6a8aff, css: '#ff5a6a', css2: '#a8bcff', confetti: ['#d8283a', '#f6f2ea', '#2a4ab8', '#ffd23f', '#ffffff'], line: 'Captain Pizzeria’s shield, the Doom Lab, Act 7' },
+  // Act 8 (batch 8): the Bifröst's rainbow, Thor's lightning at Thrym's feast, Valhalla's golden mead
+  bifrostrainbow: { col: 0x9ae0ff, col2: 0xff8ad8, css: '#a8e6ff', css2: '#ffb0e4', confetti: ['#ff4a4a', '#ff9a2a', '#ffe04a', '#4ad86a', '#4aa8ff', '#6a5aff', '#c46aff'], line: 'The Bifröst, Heimdall’s bridge, Act 8' },
+  hammerfeast: { col: 0x6ac8ff, col2: 0xe8f6ff, css: '#7ad0ff', css2: '#e0f4ff', confetti: ['#6ac8ff', '#e8f6ff', '#2a5ab8', '#ffe27a', '#b8c8d8'], line: 'Thor’s hammer, at Thrym’s feast in Jotunheim, Act 8' },
+  valhallafeast: { col: 0xffc23a, col2: 0xfff0b8, css: '#ffc84a', css2: '#fff0c0', confetti: ['#ffc23a', '#fff0b8', '#c8782a', '#8a2a1a', '#ffffff'], line: 'The feast of the fallen, Valhalla, Act 8' },
   midnightslice: { col: 0xa88aff, col2: 0xfff2b8, css: '#b8a0ff', css2: '#fff2c0', confetti: ['#a88aff', '#fff2b8', '#1a1838', '#c8d8ff', '#ffffff'], line: 'Midnight over Goth-Ham, Act 7' },
 };
 

@@ -1,8 +1,8 @@
 // The Legendaries' perks (docs/pizza-plan.md, sections 12 to 19), kept out of the Epics' kit (src/game/pizzaPerks.ts)
 // and run through it: the kit calls in at each moment (a wave starting and clearing, every frame, a stomp about to land,
 // the scene going) and hands over its strength and table helpers. Each act's rules are in the core
-// (src/core/legends1.ts … legends7.ts: plain state, no Phaser; docs/core-split-plan.md, stage 4) and its looks in its
-// view (src/game/legendView1.ts … legendView7.ts), told through the act's Look interface. This kit only builds them:
+// (src/core/legends1.ts … legends8.ts: plain state, no Phaser; docs/core-split-plan.md, stage 4) and its looks in its
+// view (src/game/legendView1.ts … legendView8.ts), told through the act's Look interface. This kit only builds them:
 // the field the rules see (a LegendArena), the sprites the views draw with, the quips' spacing and the scene going.
 //
 // On the trigger bus (docs/effects-plan.md, step 3): every moment of these perks is declared on its pizza
@@ -27,6 +27,8 @@ import { Act6Legends } from '../core/legends6';
 import { Legends6View, LEGEND6_SFX } from './legendView6';
 import { Act7Legends } from '../core/legends7';
 import { Legends7View, LEGEND7_SFX } from './legendView7';
+import { Act8Legends } from '../core/legends8';
+import { Legends8View, LEGEND8_SFX } from './legendView8';
 import { clockOf } from '../core/clock';
 import type { LegendActs, LegendArena, LegendHost } from '../core/legendHost';
 
@@ -51,6 +53,8 @@ export const LEGEND_SFX = [
   ...LEGEND6_SFX,
   // Act 7: src/core/legends7.ts (its looks: src/game/legendView7.ts)
   ...LEGEND7_SFX,
+  // Act 8: src/core/legends8.ts (its looks: src/game/legendView8.ts)
+  ...LEGEND8_SFX,
 ];
 
 export class LegendKit implements LegendActs {
@@ -73,6 +77,8 @@ export class LegendKit implements LegendActs {
   readonly act6: Act6Legends;
   /** Act 7's perks (src/core/legends7.ts) and their looks (src/game/legendView7.ts). */
   readonly act7: Act7Legends;
+  /** Act 8's perks (src/core/legends8.ts) and their looks (src/game/legendView8.ts). */
+  readonly act8: Act8Legends;
 
   constructor(arena: Arena, host: LegendHost) {
     this.a = arena;
@@ -88,6 +94,7 @@ export class LegendKit implements LegendActs {
     this.act5 = new Act5Legends(field, host, new Legends5View(arena, img, every));
     this.act6 = new Act6Legends(field, host, new Legends6View(arena, img, every));
     this.act7 = new Act7Legends(field, host, new Legends7View(arena, img, every));
+    this.act8 = new Act8Legends(field, host, new Legends8View(arena, img, every));
   }
 
   private every(key: string, gap: number): boolean {
@@ -118,6 +125,7 @@ export class LegendKit implements LegendActs {
     this.act5.runStart();
     this.act6.runStart();
     this.act7.runStart();
+    this.act8.runStart();
   }
 
   /** Every hit's multiplier from the Legendaries now (Roar Roast's +30%). */
@@ -135,6 +143,7 @@ export class LegendKit implements LegendActs {
     this.act5.clear();
     this.act6.clear();
     this.act7.clear();
+    this.act8.clear();
     for (const o of [...this.live]) o.destroy();
     this.live.clear();
   }

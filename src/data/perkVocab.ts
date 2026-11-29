@@ -1,6 +1,6 @@
 // The names the pizzas' declarations share (docs/effects-plan.md, "Pizzas declared like toppings"): the kit's one-offs
 // (Custom), its looks (Look), per-hit factors (Factor) and flags (Flag), the conditions several pizzas use, and the
-// Legendaries' numbers (ACT4…ACT7), declared once for their pizzas, the kits and their STATS tiles. A leaf beside
+// Legendaries' numbers (ACT4…ACT8), declared once for their pizzas, the kits and their STATS tiles. A leaf beside
 // the effect vocabulary (it imports only src/effects), so the pizza files can import it.
 
 import { Cond, Enh, LookStyle, Unit } from '../effects';
@@ -133,6 +133,14 @@ export const Custom = {
   DoomShock: 'doomShock',
   ShieldThrow: 'shieldThrow',
   NightFall: 'nightFall',
+  // ——— the pizza plan's step 5, batch 8: Act 8's Legendaries (src/core/legends8.ts) ———
+  BifrostUp: 'bifrostUp',
+  BifrostSplit: 'bifrostSplit',
+  BifrostTick: 'bifrostTick',
+  BifrostDown: 'bifrostDown',
+  HammerBolt: 'hammerBolt',
+  ValhallaFeast: 'valhallaFeast',
+  ValhallaMark: 'valhallaMark',
 } as const;
 export type CustomId = (typeof Custom)[keyof typeof Custom];
 
@@ -304,3 +312,27 @@ export const ACT7 = {
 export const Ricochetable = Cond.All(Cond.Alive, Cond.Hittable, Movable, Cond.Not(Cond.InPortal), Cond.Not(Cond.InTalons), Cond.Down(Unit.Px(60)));
 /** A foot Midnight Slice marks: any hittable one but a friendly zombie (bosses too: a mark is only the damage it takes). */
 export const Markable = Cond.All(Cond.Alive, Cond.Hittable, Cond.Not(Cond.Friendly));
+
+/** Act 8's Legendaries' numbers (docs/pizza-plan.md, section 20), declared once: their triggers, the kit
+ *  (src/core/legends8.ts) and their STATS tiles read them. */
+export const ACT8 = {
+  /** Bifröst Rainbow: as each wave starts its rainbow bridge links 2 pizzas (enhanced 3; each copy its own bridge),
+   *  the one with the fewest slices and the one with the most: a stomp that lands on one is split evenly across the
+   *  linked pies (shares carry over as fractions), and a share that would finish a pie crosses to the linked pie with
+   *  the most slices instead, while that one can take it (the bridge holds). */
+  links: Enh(Unit.Count(2), Unit.Count(3)),
+  /** Hammer Feast: every 12th smack (enhanced 8th; counted on each pie, for the run) calls lightning down on the
+   *  smacked foot that chains on through 6 feet in all, each the nearest not yet struck at any distance: ×3 each (a
+   *  Legendary hit: it never crits or chains further), and an ordinary foot is thunderstruck (stunned 0.5 s). */
+  boltEvery: Enh(Unit.Count(12), Unit.Count(8)),
+  boltHits: Unit.Count(6),
+  bolt: Unit.Mult(3),
+  boltStun: Unit.Seconds(0.5),
+  boltHop: Unit.Seconds(0.07),
+  /** Valhalla Feast: once a run, when a pizza is lost for good (nothing brings it back), every other pizza regrows to
+   *  full and is freshened (enhanced: and a stomp shield each). */
+  feastShield: Enh(Unit.Count(0), Unit.Count(1)),
+  /** (how long after the loss the feast waits to see whether the pie comes back: Untouchable, the Pizza Angel,
+   *  Carbonara and Second Oven all bring theirs back 1.1 s on) */
+  feastWait: Unit.Seconds(1.2),
+} as const;

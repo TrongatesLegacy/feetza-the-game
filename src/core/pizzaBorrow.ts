@@ -12,8 +12,8 @@ import type { PizzaState } from './pizza';
 const BORROW_SKIP = new Set<PizzaPerk>([
   'rainbow', 'mystery', 'rotate', 'slices', 'bossRegrow', 'neverStale', 'staleHeal', 'riseOnce', 'refund',
   'bigStart', 'erupt', 'surviveOnce', 'firstBack', 'crustWaves', 'crustBonus', 'crustRun', 'echo',
-  // the Legendaries' once-a-run perks (The First Bake's slice over the top)
-  'firstBake',
+  // the Legendaries' once-a-run perks (The First Bake's slice over the top, Valhalla Feast's feast)
+  'firstBake', 'valhallaRegrow',
 ]);
 /** Perks Arcobaleno never borrows besides those: the Legendaries' (they're kept scarce by their price and gates). */
 const LEGEND_PERKS = new Set<PizzaPerk>(PIZZAS.filter((p) => p.rarity === Rarity.Legendary).map((p) => p.perk));
@@ -24,8 +24,8 @@ const LEGEND_PERKS = new Set<PizzaPerk>(PIZZAS.filter((p) => p.rarity === Rarity
  *  its 1% more; Roar Roast and Black Olive Hole: twice as often; Pigeon King's Catch: the pigeon twice as often;
  *  Second Rise: the risen bite twice as hard; Cathedral Crust: one more stone stomp on every pizza each wave; Queen's
  *  Glide: its glide twice as hard; Brain Freeze: one more freeze a wave; Kraken's Hoard: a hoard of its own, counting
- *  its own stomps), never
- *  a once-a-run one (The First Bake). It counts as a second copy of anything else, doing what two
+ *  its own stomps; Bifröst Rainbow: a bridge of its own; Hammer Feast: its own count to the lightning), never
+ *  a once-a-run one (The First Bake, Valhalla Feast). It counts as a second copy of anything else, doing what two
  *  of that pizza would. */
 export const ECHO_SKIP = BORROW_SKIP;
 /** Every perk a pizza has, for Echo Slice's flag (it keeps its copy as an index: 1 + its place here; 0 nothing). */

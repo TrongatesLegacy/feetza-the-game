@@ -103,6 +103,8 @@ export interface PerkHost {
   dealDamage(f: FootState, amount: number, source: 'explode' | 'olive' | 'cutter' | 'direct', knock?: number, tag?: string): void;
   giveTips(n: number, x: number, y: number): void;
   healPizza(p: PizzaState, n: number): void;
+  /** A stomp's share lands on p (Bifröst Rainbow's split): n slices off, as a shared stomp's share (no stomp of its own). */
+  shareStomp(p: PizzaState, n: number): void;
   neighbours(p: PizzaState): PizzaState[];
   recompute(): void;
   /** One more free reroll in the next shop. */
@@ -413,6 +415,7 @@ export class PizzaPerkKit {
       dealDamage: (f, n, source, knock, tag) => host.dealDamage(f, n, source, knock, tag),
       recompute: () => host.recompute(),
       heal: (p, n) => host.healPizza(p, n),
+      shareStomp: (p, n) => host.shareStomp(p, n),
       kill: (f) => host.kill(f),
       strike: (f, perk, act, k = 1) => void runAction(act, this.host, { perk, ev: { foot: f }, foot: f, pizza: null, pizzas: [], k: () => k }),
     });
@@ -839,6 +842,30 @@ export class PizzaPerkKit {
     [Custom.DoomShock]: ({ perk, k }) => this.legends.act7.shock(perk as PizzaPerk, k()),
     [Custom.ShieldThrow]: ({ foot, perk }) => !!foot && this.legends.act7.throwShield(foot, perk as PizzaPerk),
     [Custom.NightFall]: ({ perk }) => this.legends.act7.nightFall(perk as PizzaPerk),
+    // ——— Act 8's Legendaries (src/core/legends8.ts) ———
+    [Custom.BifrostUp]: ({ perk }) => this.legends.act8.bridgesUp(perk as PizzaPerk),
+    [Custom.BifrostSplit]: ({ ev, perk }) => {
+      const p = pizzaOf(ev);
+      if (!p || !('dmg' in ev)) return false;
+      const own = this.legends.act8.bridgeSplit(p, ev.dmg, perk as PizzaPerk);
+      if (own === null) return false;
+      ev.dmg = own;
+      return true;
+    },
+    [Custom.BifrostTick]: ({ perk }) => this.legends.act8.bridgeTick(perk as PizzaPerk),
+    [Custom.BifrostDown]: () => this.legends.act8.bridgesDown(),
+    [Custom.HammerBolt]: ({ foot, perk }) => !!foot && this.legends.act8.bolt(foot, perk as PizzaPerk),
+    [Custom.ValhallaMark]: ({ perk }) => this.legends.act8.markFeasted(perk as PizzaPerk),
+    // Valhalla Feast: its own loss counts too (a last feast), unless its perk was off as it went
+    [Custom.ValhallaFeast]: (fire) => {
+      const p = pizzaOf(fire.ev);
+      if (!p) return false;
+      // eslint-disable-next-line effects/no-own-off-switch -- its own moment (Outlives.OwnMoment): the lost pizza's own state
+      const own = p.type.perk === fire.perk && !p.perkOff;
+      const pies = this.with(fire.perk as PizzaPerk);
+      if (!pies.length && !own) return false;
+      return this.legends.act8.lost(p, pies.some((q) => q.enhanced) || (own && p.enhanced), fire.perk as PizzaPerk);
+    },
     [Custom.HalfStomp]: ({ foot, pizza, ev }, n) => {
       if (!foot || !pizza || !('dmg' in ev)) return false;
       ev.dmg = this.halfStomp(foot, pizza, ev.dmg, num(n, 'uses', pizza.enhanced));

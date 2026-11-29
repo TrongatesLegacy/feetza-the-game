@@ -108,6 +108,10 @@ export const MILESTONES: Milestone[] = [
   // Act 7 (section 19): the Red Sole is Act 7's own, in the HYDRANT Bunker under the Doom Lab (wave 68), the mini-boss
   // Captain Pizzeria's peel brings in Ultoe's place; the draft's "beat the Red Sole" on Hot or hotter, as the others
   { id: 'redSoleHot', name: 'Beat the Red Sole on Hot or hotter (Captain Pizzeria’s nemesis, Act 7)', pizza: PizzaId.StarSpangledCrust },
+  // Act 8 (section 20): the draft's "land 500 crits in Act 8", on Hot or hotter as every Legendary feat (section 5):
+  // crits (smacks that crit) landed in Act 8's waves (71–80, on any endless loop too), never on a boss's Ghost echo,
+  // counted across runs as they land (save.pizzaGoals.act8Crits)
+  { id: 'act8Crits', name: 'Land 500 crits in Act 8 on Hot or hotter', pizza: PizzaId.HammerFeast },
 ];
 
 export const MILESTONE_BY_PIZZA: Record<string, Milestone> = Object.fromEntries(MILESTONES.filter((m) => m.pizza).map((m) => [m.pizza!, m]));

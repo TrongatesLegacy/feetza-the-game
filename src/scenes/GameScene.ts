@@ -725,6 +725,8 @@ export class GameScene extends Phaser.Scene implements Arena {
         dealDamage: (f, amount, source, knock, tag) => this.dealDamage(footPic(f), amount, { source, knock, x: f.cx, y: f.cy, tag }),
         giveTips: (n, x, y) => this.giveTips(n, x, y),
         healPizza: (p, n) => this.healPizza(pizzaPic(p), n),
+        // (Bifröst Rainbow's share of a stomp: as Pizza Party's shares land, with no foot)
+        shareStomp: (p, n) => this.applyStomp(pizzaPic(p), null, n, false),
         neighbours: (p) => this.neighbours(pizzaPic(p)),
         recompute: () => this.recompute(),
         addReroll: () => this.freeRerollsLeft++,
@@ -792,6 +794,8 @@ export class GameScene extends Phaser.Scene implements Arena {
       // (older saves don't have it: the waves already cleared stand in)
       this.perkKit.forgeWaves = snap.forgeWaves ?? this.run.wave;
       this.perkKit.legends.act1.baked = new Set(snap.legendBaked ?? []);
+      this.perkKit.legends.act8.feastUsed = !!snap.legendFeast;
+      this.perkKit.legends.act8.restoreFeasts(this.pizzas, (snap.legendFeastWaiting ?? []) as Parameters<typeof this.perkKit.legends.act8.restoreFeasts>[1]);
       this.stageSeen = snap.stageSeen ?? -1;
       this.stageLost = !!snap.stageLost;
     }
@@ -1074,6 +1078,8 @@ export class GameScene extends Phaser.Scene implements Arena {
       lostLastWave: this.perkKit.lostLastWave,
       forgeWaves: this.perkKit.forgeWaves,
       legendBaked: [...this.perkKit.legends.act1.baked],
+      legendFeast: this.perkKit.legends.act8.feastUsed,
+      legendFeastWaiting: this.perkKit.legends.act8.feastsWaiting(this.pizzas),
       stageSeen: this.stageSeen,
       stageLost: this.stageLost,
       pizzasBought: r.pizzasBought,
@@ -3016,6 +3022,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       lossTips: this.perkKit.lossTipsOn(),
       ghosts: this.perkKit.ghostCount(),
       forgeWaves: this.perkKit.forgeWaves,
+      feastUsed: this.perkKit.legends.act8.feastUsed,
       skaldBosses: this.perkKit.skaldBosses(),
       hero: { smack: hero.smack, all: hero.all, reach: this.heroes.reachMult(), crit: this.heroes.critAlways(), meter: this.heroes.meterMult() },
       waveMult: this.perkKit.waveDmgMult(wave),
@@ -4134,6 +4141,8 @@ export class GameScene extends Phaser.Scene implements Arena {
       if (crit) {
         // T-Rex Ribs: a crit shakes the table
         this.perkKit.crit(f);
+        // Hammer Feast's feat: crits landed in Act 8's waves on Hot or hotter (never on a boss's Ghost echo)
+        if (actOf(this.run.wave) === 8 && !f.brain.echo && legendHeatOk(this.run.heat)) save.pizzaGoals.act8Crits = (save.pizzaGoals.act8Crits ?? 0) + 1;
         audio.critSmack();
         this.hitStop = 0.07;
         this.shake(120, 0.004);

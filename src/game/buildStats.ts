@@ -28,7 +28,7 @@ import { passiveBoost } from './slamMode';
 import { DOUBLE_CAP, TIP_MULT_CAP } from './Run';
 import { total, type DmgTally, type TallySpan } from './dmgTally';
 import { tunaTips } from '../data/perkWave';
-import { ACT4, ACT5, ACT6, ACT7 } from './perkEffects';
+import { ACT4, ACT5, ACT6, ACT7, ACT8 } from './perkEffects';
 import { nightStageAt } from '../core/legends7';
 import { nightStageList } from '../data/nightStages';
 
@@ -188,6 +188,8 @@ export interface BuildInput {
   ghosts: number;
   /** Colossus Forge: waves survived this run. */
   forgeWaves: number;
+  /** Valhalla Feast: its once-a-run feast is spent. */
+  feastUsed?: boolean;
   /** Skald's Saga: bosses beaten this run (not mini-bosses). */
   skaldBosses: number;
   hero: { smack: number; all: number; reach: number; crit: boolean; meter: number };
@@ -658,6 +660,13 @@ export function buildView(inp: BuildInput): BuildView {
     const night = nightStageAt(inp.wave);
     dmgTiles.push({ label: night ? 'Midnight mark' : 'Midnight mark (not here)', num: r1(1 + (ACT7.nightMark - 1) * mark), fmt: 'x', icon: '🌙', tone: night ? 'up' : 'flat', from: inp.pizzas.filter((p) => p.perk === 'nightMark').map(pzSrc), note: `${night ? `${inp.inWave ? 'this' : 'the next'} wave is a night stage: every foot takes this` : `${inp.inWave ? 'this' : 'the next'} wave isn't on a night stage`} · night stages: ${nightStageList()} (Goth-Ham too); a foot takes its strongest mark` });
   }
+  // Act 8: Hammer Feast's lightning (×3 Legendary damage through 6 feet on every 12th smack, enhanced 8th, counted
+  // on each pie), from its declarations (ACT8)
+  const hammers = inp.pizzas.filter((p) => p.perk === 'hammerBolt' && !p.dead && !p.stale && !p.frozen && !p.possessed);
+  if (hammers.length) {
+    const every = [...new Set(hammers.map((p) => (p.enhanced ? ACT8.boltEvery.enhanced : ACT8.boltEvery.plain)))].join('th or ');
+    dmgTiles.push({ label: 'Hammer lightning', num: r1(ACT8.bolt), fmt: 'x', icon: '⚡', tone: 'up', from: hammers.map(pzSrc), note: `every ${every}th smack${hammers.length > 1 ? ' on each' : ''}, through ${ACT8.boltHits} feet (${Math.round(ACT8.bolt * (inp.heat.legend ?? 1) * 100) / 100} smacks each on ${inp.heat.name}); ordinary feet stunned ${ACT8.boltStun}s; never crits` });
+  }
   // the Epic Pizzeria pizzas: Colossus Forge, Three-Headed Hound, Gorgon's Gaze, Ember Shade
   for (const p of inp.pizzas.filter((q) => q.perk === 'forgeWaves')) dmgTiles.push({ label: 'The Forge', num: r1(Math.min(40, inp.forgeWaves) * p.pk), fmt: 'pct', pre: '+', icon: '⚒️', tone: 'up', from: [pzSrc(p)], note: `${inp.forgeWaves} wave${inp.forgeWaves === 1 ? '' : 's'} survived · +${r1(p.pk)}% a wave, up to +${r1(40 * p.pk)}%` });
   for (const p of inp.pizzas.filter((q) => q.perk === 'tripleBite')) dmgTiles.push({ label: 'Three bites', num: p.enhanced ? 2 : 3, fmt: 'int', pre: 'every ', post: ' smacks', icon: '🐕', tone: 'up', from: [pzSrc(p)], note: 'the smack bites three times' });
@@ -875,6 +884,14 @@ export function buildView(inp: BuildInput): BuildView {
     const n = forts.reduce((k, p) => k + (p.enhanced ? ACT6.igloo.enhanced : ACT6.igloo.plain), 0);
     sus.push({ label: 'Yeti’s igloo', num: n, fmt: 'int', post: n === 1 ? ' stomp a pizza' : ' stomps a pizza', icon: '🧊', tone: 'up', from: forts.map(pzSrc), note: 'on boss waves, every pizza’s igloo blocks them before its stomp shields (piercing stomps go through)' });
   }
+  // Act 8: Bifröst Rainbow's bridges (each links 2 pizzas, an enhanced one 3) and Valhalla Feast's feast (once a run)
+  const bridges = live('bifrostSplit');
+  if (bridges.length) {
+    const n = bridges.reduce((k, p) => k + (p.enhanced ? ACT8.links.enhanced : ACT8.links.plain), 0);
+    sus.push({ label: 'Bifröst bridge', num: n, fmt: 'int', post: ' pizzas linked', icon: '🌈', tone: 'up', from: bridges.map(pzSrc), note: 'up to this many (as each wave starts, the weakest and the strongest; fewer pies, fewer links): a stomp on one is split across them, and a share that would finish one crosses to the other' });
+  }
+  const feasts = live('valhallaRegrow');
+  if (feasts.length) sus.push({ label: inp.feastUsed ? 'Valhalla feast (spent)' : 'Valhalla feast', num: inp.feastUsed ? 0 : 1, fmt: 'int', post: ' a run', icon: '🍖', tone: inp.feastUsed ? 'flat' : 'up', from: feasts.map(pzSrc), note: inp.feastUsed ? 'its feast has been held this run' : `when a pizza is lost for good, every other pizza regrows to full and is freshened${feasts.some((p) => p.enhanced) ? ', with a stomp shield each' : ''}` });
   // Act 5: Brain Freeze's freezes (one a wave for each pizza granting it)
   const freeze = inp.pizzas.filter((p) => p.perk === 'brainFreeze' && !p.dead && !p.stale && !p.frozen && !p.possessed);
   if (freeze.length) {
