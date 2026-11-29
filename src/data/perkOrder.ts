@@ -1,5 +1,5 @@
 // The order the pizzas' triggers run in on each moment (docs/effects-plan.md, "Pizzas declared like toppings"). Each
-// pizza declares its triggers itself (its `effects`, src/data/pizzas.ts and src/content/pizzas/*.ts); this says only
+// pizza declares its triggers itself (its `effects`, src/content/pizzas/); this says only
 // which goes first when several share a moment, because the order is part of the game: the seeded random draws
 // come in it, the first stomp defence to answer wins, and the per-hit numbers fold in it (to the last bit).
 //

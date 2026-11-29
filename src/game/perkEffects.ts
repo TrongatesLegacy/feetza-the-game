@@ -1,6 +1,6 @@
 // The pizza perks' triggers and rules, as the trigger bus (src/game/perkBus.ts) and the rules' index
 // (src/game/perkRules.ts) read them: an index built from the pizzas' own declarations (each pizza's `effects`, in
-// src/data/pizzas.ts and src/content/pizzas/*.ts; docs/effects-plan.md, "Pizzas declared like toppings"), never written
+// src/content/pizzas/; docs/effects-plan.md, "Pizzas declared like toppings"), never written
 // by hand. What's drawn when one fires lives in PizzaPerkKit (its LOOKS and its one-offs, CUSTOM); the names the
 // declarations share (Custom, Look, Factor, Flag, the conditions, the Legendaries' numbers) are in
 // src/data/perkVocab.ts, re-exported here for the kits.
@@ -9,7 +9,8 @@
 // hooks ran them in), then any it doesn't list in the pizzas' order, so the seeded game draws its random numbers in
 // the same order, the first defence to answer wins, and the per-hit numbers fold to the same last bit.
 
-import { PIZZAS, type PizzaPerk } from '../data/pizzas';
+import { PIZZAS } from '../content/pizzaData';
+import type { PizzaPerk } from '../data/pizzaNames';
 import { TRIGGER_ORDER } from '../data/perkOrder';
 import type { EffectData } from '../effects';
 import { locationFor } from './Run';

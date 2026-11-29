@@ -53,7 +53,7 @@ export default tseslint.config(
   // the one place left, listed in the plan doc)
   {
     files: ['src/**/*.ts'],
-    ignores: ['src/game/perkEffects.ts', 'src/game/perkStats.ts', 'src/data/pizzas.ts', 'src/content/pizzas/**', 'src/dev*.ts', 'src/game/buildStats.ts'],
+    ignores: ['src/game/perkEffects.ts', 'src/game/perkStats.ts', 'src/content/pizzas/**', 'src/dev*.ts', 'src/game/buildStats.ts'],
     rules: { 'effects/no-perk-names': 'error' },
   },
   // stage 1 of the core split (docs/core-split-plan.md): no gameplay waits on a Phaser tween or animation; it runs on

@@ -322,7 +322,7 @@ Every clickable whose `x`/`y` (or hit shape) read an image now reads a state obj
 - **events**: the wave event flyers (`events.ts`), hero sightings and the Signal (`sightings.ts`), the Garlic Dip pot (`toppingKit.ts`);
 - **the waiter's tray** (`trayToss.ts`): its place and how wide it's drawn (which face is up, its scale) are state; the batted tray's flight back reads them.
 
-Moving the event ids, names and roll to `src/core/waveEvents.ts` cut the core's last runtime path to Phaser (`perkRules` → `perkEffects` → `Run` → `upgrades` → `toppingsEvents` → `game/events.ts`).
+Moving the event ids, names and roll to `src/core/waveEvents.ts` cut the core's last runtime path to Phaser (`perkRules` → `perkEffects` → `Run` → `upgrades` → `toppingsEvents` → `game/events.ts`; the event toppings are `src/content/toppings/events.ts` since items-by-role).
 
 ### The lint rule (`effects/core-is-plain`, `tools/eslint/core.js`)
 
@@ -421,5 +421,5 @@ Every pizza is declared with one builder, with typed names, and declares its per
 ### What stage 5 starts from
 
 - **The Act 4–6 Legendaries' rules are core** and need only a `LegendArena`, a `LegendHost` and a `Look`; stage 5's `Game` provides the first two from its own state, the view keeps the third.
-- **Every pizza's behaviour is data on the pizza** (its effects, in its moment order), read by the bus through `perkEffects()`; the Node sim of stage 7 loads them as plain modules (the dev tools already load `src/data/pizzas.ts` and the indexes in Node through Vite's module loader).
+- **Every pizza's behaviour is data on the pizza** (its effects, in its moment order), read by the bus through `perkEffects()`; the Node sim of stage 7 loads them as plain modules (the dev tools already load the pizzas' registry, `src/content/pizzaData.ts`, and the indexes in Node through Vite's module loader).
 - **Every later stage must still give identical runs**: the same 32 parity tables (above) and the golden check.

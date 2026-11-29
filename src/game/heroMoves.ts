@@ -24,7 +24,7 @@ import type { Pizza } from './Pizza';
 // the god peels' moves and passives register themselves (src/game/godMoves.ts)
 import './godMoves';
 import { STAGES } from '../data/stages';
-import { UPGRADE_BY_ID } from '../data/upgrades';
+import { UPGRADE_BY_ID } from '../content/toppingData';
 import { NIGHT_STAGES } from './heroGoals';
 import { crand } from '../systems/cosmeticRandom';
 

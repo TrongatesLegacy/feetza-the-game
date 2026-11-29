@@ -1,4 +1,4 @@
-// Sprites for the pizza plan's Act 5 Legendaries (src/content/pizzas/p12.ts): the Queen of the Rink's neon roller
+// Sprites for the pizza plan's Act 5 Legendaries (src/content/pizzas/legendaries/act5.ts): the Queen of the Rink's neon roller
 // skate, its glide's streak and sparkles; Milkshake Max's brain freeze (the milkshake avalanche rolling in, the block
 // of milkshake ice a foot is frozen in, cherries, chips of ice, snowflakes); and the Kraken's hoard (doubloons,
 // pearls, gems, the tentacle that guards it). Drawn once on canvases in the game's style (src/art/perkProps.ts): a

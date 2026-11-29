@@ -1,4 +1,4 @@
-// Sprites for the pizza plan's first Legendaries (src/content/pizzas/p8.ts), Act 1's: Nonna's wooden ladle (her swat
+// Sprites for the pizza plan's first Legendaries (src/content/pizzas/legendaries/act1.ts), Act 1's: Nonna's wooden ladle (her swat
 // on the first stomp of a wave), the Head Waiter's silver tray (skimming the table, batting the divers back up), and
 // The First Bake's oven mouth (its breath across the table). Drawn once on canvases in the game's style
 // (src/art/perkProps.ts): a dark outline, soft gradients, one light from the top left, a sheen.

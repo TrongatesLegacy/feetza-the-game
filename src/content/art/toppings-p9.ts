@@ -1,4 +1,4 @@
-// Toppings for the pizza plan's Act 2 Legendaries (src/content/pizzas/p9.ts), drawn as the game's centrepieces:
+// Toppings for the pizza plan's Act 2 Legendaries (src/content/pizzas/legendaries/act2.ts), drawn as the game's centrepieces:
 // - Big Top Pie (King Honk): the pie as his big top seen from above (roasted red pepper and mozzarella stripes
 //   running out from a gold star, bunting round its edge), his red clown noses (glossy cherry tomatoes), buttered
 //   popcorn, confetti sprinkles and a crust ringed with marquee lights.

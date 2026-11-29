@@ -1,4 +1,4 @@
-// Toppings for the pizza plan's first Legendaries (src/content/pizzas/p8.ts), Act 1's, drawn as the game's
+// Toppings for the pizza plan's first Legendaries (src/content/pizzas/legendaries/act1.ts), Act 1's, drawn as the game's
 // centrepieces:
 // - Nonna's Masterpiece (Trattoria Nonna): dollops of her slow ragù, hand-torn fior di latte, curls of parmigiano,
 //   her basil heart and the flour still on the crust from her hands.

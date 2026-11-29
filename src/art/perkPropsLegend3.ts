@@ -1,4 +1,4 @@
-// Sprites for the pizza plan's Act 3 Legendaries (src/content/pizzas/p10.ts): the Cosmic Croc's crouton moon (a
+// Sprites for the pizza plan's Act 3 Legendaries (src/content/pizzas/legendaries/act3.ts): the Cosmic Croc's crouton moon (a
 // toasted cube drawn turning, frame by frame) and the portal it opens, a star streaking in; the Alpine Lodge's hearth
 // (a roaring column of flame, a glowing coal, heat shimmer); and Space's black hole (its event horizon, the accretion
 // disc spinning round it, the big black olive that opens it). Drawn once on canvases in the game's style

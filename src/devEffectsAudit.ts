@@ -12,8 +12,11 @@
 // - any adapter (describe, tags, scale) that throws (a problem).
 // Dev only; it puts the run back as it found it.
 
-import { UPGRADES, kindOf, UpgradeKind, type Upgrade } from './data/upgrades';
-import { PIZZAS, PIZZA_BY_PERK, declaredEffects, type PizzaPerk } from './data/pizzas';
+import { kindOf, UpgradeKind, type Upgrade } from './data/upgrades';
+import { UPGRADES } from './content/toppingData';
+import { PIZZAS, PIZZA_BY_PERK } from './content/pizzaData';
+import { declaredEffects } from './data/pizzaDefs';
+import type { PizzaPerk } from './data/pizzaNames';
 import { effects, type ActionData, type EffectData } from './effects';
 import { Outlives, Scope } from './effects/trigger';
 import { RULE_DEFS, RuleBy } from './effects/rule';
@@ -29,7 +32,7 @@ const SCOPES = new Set<string>(Object.values(Scope));
 const REASONS = new Set<string>(Object.values(Outlives));
 
 /** A pizza perk's declared effects: everything its pizza declares (its stats at strength 1, its tips and table numbers,
- *  its triggers and rules: declaredEffects, src/data/pizzas.ts). */
+ *  its triggers and rules: declaredEffects, src/data/pizzaDefs.ts). */
 export function perkEffectsOf(perk: PizzaPerk): EffectData[] {
   return declaredEffects(PIZZA_BY_PERK[perk]);
 }

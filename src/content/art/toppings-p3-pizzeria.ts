@@ -1,4 +1,4 @@
-// Toppings for the Pizzeria pizzas in src/content/pizzas/p3.ts: the fanciest pies, bought with
+// Toppings for the Pizzeria pizzas (declared by role in src/content/pizzas/): the fanciest pies, bought with
 // Golden Crusts, so everything here leans glossy and luxurious (lobster, caviar, gold leaf).
 //
 // Piece toppings draw one piece centred at the origin (already translated and rotated by the caller).

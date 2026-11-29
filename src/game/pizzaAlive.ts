@@ -22,7 +22,8 @@ import { CALZONE_CY, CALZONE_VENTS, PIZZA_R, PIZZA_SIZE, TILT, sideFor, slicePat
 import { frostArt, pizzaPaintAsync, pizzaPaintData, pizzaTraits, type PizzaTraits } from '../art/peelPizza';
 import { hashStr, makeCanvas, rng, type Ctx } from '../art/util';
 import { drawFeather } from '../art/perkProps';
-import type { PizzaPerk, PizzaType } from '../data/pizzas';
+import type { PizzaPerk } from '../data/pizzaNames';
+import type { PizzaType } from '../data/pizzaDefs';
 import type { PizzaRarity } from '../data/pizzaRarity';
 import { audio } from '../systems/audio';
 import { crand } from '../systems/cosmeticRandom';

@@ -10,7 +10,7 @@
 // (TriggerOpts.outlives: its props, a tidy-up, its own moment); a prop tied to an owner pizza asks grantsPerk of it.
 // Its stats are the Ghost's possession's (the Haunt phase), as before.
 
-import type { PizzaPerk } from '../data/pizzas';
+import type { PizzaPerk } from '../data/pizzaNames';
 import { isActStart } from '../data/stages';
 import { isNight } from './perkEffects';
 import { effects, Phase, type ActionHost, type EventData, type GameEventId, type Grant, type PlayCtx } from '../effects';

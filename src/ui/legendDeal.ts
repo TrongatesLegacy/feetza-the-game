@@ -12,7 +12,7 @@
 // sfx_legendstamp (the stamp), sfx_legendreveal (the reveal's sting): synthesized, CC0 (scripts/pizza-sfx/legends.py).
 
 import { pizzaPortrait } from '../art/pizzaArt';
-import { PIZZA_BY_ID } from '../data/pizzas';
+import { PIZZA_BY_ID } from '../content/pizzaData';
 import { ensurePizzaArt, pizzaTops } from '../game/assets';
 import { legendLook } from '../game/legendary';
 import { audio } from '../systems/audio';

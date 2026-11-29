@@ -1,4 +1,4 @@
-// The shop toppings' sums (src/data/toppingsShop.ts): card counts, topping, reroll, counter and Golden
+// The shop toppings' sums (src/content/toppings/shop.ts): card counts, topping, reroll, counter and Golden
 // Menu prices, and which items are free. Discounts stack additively and stop at 60% off. The shop toppings' rules are
 // read from what they declare (Effect.ShopPrice, Effect.Deal: Run.shopPrice, Run.deal), never by their ids.
 

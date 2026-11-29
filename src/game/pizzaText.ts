@@ -1,6 +1,6 @@
 // A pizza's card text, generated from what it declares (docs/effects-plan.md, "Pizzas declared like toppings"): its
 // plain line, and its enhanced one (Enhance a Pizza: the perk at strength 1.5, or its rules' and statuses' enhanced
-// values). Every place pizza text shows reads it through perkText / enhancedText (src/data/pizzas.ts): the table's
+// values). Every place pizza text shows reads it through perkText / enhancedText (src/content/pizzaData.ts): the table's
 // label, the shop's table tiles and counter, the Pizzapedia, STATS, the toasts.
 //
 // - Stats, tips and table numbers read through their stat's words (src/effects/words.ts), with the run's words for the
@@ -27,7 +27,7 @@ import { pickEnh, type ByEnh } from '../effects/status';
 import { Scope } from '../effects/trigger';
 import { Unit } from '../effects/units';
 import { joinPhrases, statPhrase, type Phrase } from '../effects/words';
-import type { PizzaDef } from '../data/pizzas';
+import type { PizzaDef } from '../data/pizzaDefs';
 import { RUN_WORDS } from './slamMode';
 import { perkWave, setPerkWave } from '../data/perkWave';
 

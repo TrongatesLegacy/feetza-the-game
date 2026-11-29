@@ -1,4 +1,4 @@
-// Toppings for the pizza plan's Epic Pizzeria pizzas (src/content/pizzas/p6.ts), each from Act 9's myths and the boss
+// Toppings for the pizza plan's Epic Pizzeria pizzas (declared by role in src/content/pizzas/), each from Act 9's myths and the boss
 // it's named for: the Colossus's bronze plates and its forge, Medusa's statue stone and her hair snakes, Cerberus's three
 // tempers, the Minotaur's maze, Hades' embers and shades, the Sirens' scales, the Harpies' feathers, the Golden Fleece
 // and Charybdis's whirlpool.

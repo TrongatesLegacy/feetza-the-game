@@ -25,7 +25,7 @@
 // game clock (clockOf), never a Phaser tween.
 
 import { W } from '../config';
-import type { PizzaPerk } from '../data/pizzas';
+import type { PizzaPerk } from '../data/pizzaNames';
 import { Action, Hit, Status, Unit } from '../effects';
 import { pickEnh, stoneable } from '../effects/status';
 import { grantsPerk } from '../effects/trigger';

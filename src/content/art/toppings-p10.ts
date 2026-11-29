@@ -1,4 +1,4 @@
-// Toppings for the pizza plan's Act 3 Legendaries (src/content/pizzas/p10.ts), drawn as the game's centrepieces:
+// Toppings for the pizza plan's Act 3 Legendaries (src/content/pizzas/legendaries/act3.ts), drawn as the game's centrepieces:
 // - Cosmic Crouton Supreme (the Cosmic Croc): a squid-ink sauce swirled into a nebula of the Croc's blues and cyans
 //   with violet and magenta clouds and a field of stars; pepperoni slices as little planets (banded, cratered, one
 //   ringed); toasted crouton cubes lit violet by the nebula; parmesan streaming across it like the Croc's rocket

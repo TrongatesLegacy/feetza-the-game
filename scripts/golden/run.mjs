@@ -6,7 +6,8 @@
 //                              the card text checks (src/devCardText.ts): toppings' and pizzas' hand-written text
 //                              against their effects, the pizzas' moment order, every topping picture drawn, every
 //                              topping's text fits a shop card and every pizza's the shop's table tiles and counter
-//                              rows, at desktop and phone size (exit 1 on any problem)
+//                              rows, at desktop and phone size; and every topping and pizza in its role's file
+//                              (src/devItemRoles.ts) (exit 1 on any problem)
 //   npm run golden -- --write  write the snapshot (after a change that's meant to move numbers)
 //   --cache-dir <dir>          Vite's dependency cache (default node_modules/.vite; or SIM_CACHE_DIR)
 //
@@ -59,6 +60,8 @@ let out;
 const textProblems = [];
 // the effects audit's problems (src/devEffectsAudit.ts problemsOf)
 const effectProblems = [];
+// the item roles check's problems (src/devItemRoles.ts)
+const roleProblems = [];
 try {
   for (let i = 0; i < 100; i++) {
     try {
@@ -116,6 +119,11 @@ try {
   const reasons = {};
   for (const o of fx.outlives) reasons[o.split(': ').pop()] = (reasons[o.split(': ').pop()] ?? 0) + 1;
   console.log(`Effects audit: ${fx.counts.toppings} toppings, ${fx.counts.pizzas} pizzas, ${fx.counts.peels} peels, ${fx.counts.effects} effects; ${fx.problems.length ? `${fx.problems.length} problem(s)` : 'every item declares an effect and shows'}; off-switch: ${fx.gated} field-wide or own triggers held by it, ${fx.outlives.length} outliving their pizzas (${Object.entries(reasons).map(([k, v]) => `${v} ${k}`).join(', ')}), ${fx.ownRules} rules read the pizza's own perk`);
+  // every topping and pizza in its role's file (src/devItemRoles.ts), with its own tests
+  const roles = await evalJs('return F.itemRoles()');
+  roleProblems.push(...roles.problems);
+  const counts = (o) => Object.entries(o).map(([f, n]) => `${f} ${n}`).join(', ');
+  console.log(`Item roles: ${roles.problems.length ? `${roles.problems.length} problem(s)` : 'every item in its role\'s file'} (${roles.tests} self-tests); toppings: ${counts(roles.toppings)}; pizzas: ${counts(roles.pizzas)}`);
   await evalJs(`F.startGame({ upgrades: {}, coins: 500, wave: 12, intros: false, seed: 1 });
     for (let i = 0; i < 200 && !document.querySelector('.shop2 .cards .card'); i++) await new Promise((r) => setTimeout(r, 50));
     await new Promise((r) => setTimeout(r, 800)); return true`);
@@ -142,10 +150,14 @@ if (effectProblems.length) {
   console.log(`${effectProblems.length} effects audit problem(s):`);
   for (const t of effectProblems.slice(0, 100)) console.log(`  ${t}`);
 }
+if (roleProblems.length) {
+  console.log(`${roleProblems.length} item role problem(s):`);
+  for (const t of roleProblems.slice(0, 100)) console.log(`  ${t}`);
+}
 if (write || !existsSync(SNAP)) {
   writeFileSync(SNAP, JSON.stringify(out, null, 0).replace(/\},"/g, '},\n"') + '\n');
   console.log(`Wrote ${SNAP}`);
-  process.exit(textProblems.length || effectProblems.length ? 1 : 0);
+  process.exit(textProblems.length || effectProblems.length || roleProblems.length ? 1 : 0);
 }
 const want = JSON.parse(readFileSync(SNAP, 'utf8'));
 const diffs = [];
@@ -169,4 +181,4 @@ if (diffs.length) {
   process.exit(1);
 }
 console.log('No differences from the snapshot.');
-if (textProblems.length || effectProblems.length) process.exit(1);
+if (textProblems.length || effectProblems.length || roleProblems.length) process.exit(1);

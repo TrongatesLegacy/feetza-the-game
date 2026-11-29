@@ -38,7 +38,7 @@
 
 import Phaser from 'phaser';
 import { HOVER_Y, W } from '../config';
-import type { PizzaPerk } from '../data/pizzas';
+import type { PizzaPerk } from '../data/pizzaNames';
 import { crand } from '../systems/cosmeticRandom';
 import { drawFlour, drawLadle, drawOvenMouth, drawRaguFleck, drawSilverTray } from '../art/perkPropsLegend';
 import { drawCannonBarrel, drawCannonCart, drawCannonPie, drawCitadelWall, drawConfetti, drawFoam, drawPennant, drawSandGrain, drawTideWave } from '../art/perkPropsLegend2';

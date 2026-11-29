@@ -1,4 +1,4 @@
-// In-play mechanics for the event, mixed and wildcard toppings (src/data/toppings{Events,Mixed2,Wild}.ts), each the
+// In-play mechanics for the event toppings and the scene's own (src/content/toppings/), each the
 // trick its topping declares (Effect.Trick, src/effects/trick.ts): the kit asks how strongly a trick is on, never
 // which topping it is.
 // The game scene owns one ToppingKit and calls its hooks from the moments that matter (wave start and end,

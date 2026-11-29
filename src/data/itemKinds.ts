@@ -1,6 +1,6 @@
 // The small typed names on a topping (Upgrade, src/data/upgrades.ts): how it's held, what happens when it's picked,
-// what meter it needs. A leaf module (it imports nothing), so every topping file can import it while upgrades.ts is
-// still loading.
+// what meter it needs. A leaf module (it imports nothing), so every topping file can import it while the registry
+// (src/content/toppingData.ts) is still loading.
 
 /** How a topping is held: permanent (the default) levels and stacks; unique is once per run; consumable is one use,
  *  back after a cooldown. */

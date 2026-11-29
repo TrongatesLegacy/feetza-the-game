@@ -12,13 +12,15 @@
 import type { Ability, Effect, Proc, Target } from './abilities';
 import { describeAbility, throwCount } from './abilities';
 import type { Stats } from '../data/upgrades';
-import { baseStats, declaring, kindOf, procOf, UPGRADE_BY_ID, UpgradeKind } from '../data/upgrades';
+import { baseStats, kindOf, procOf, UpgradeKind } from '../data/upgrades';
+import { declaring, UPGRADE_BY_ID } from '../content/toppingData';
 import { Trick, type TrickId } from '../effects';
 import { cardLine, cardText } from './cardText';
 import { Better, Stack, STAT_DEFS, STAT_KEYS } from '../effects/stats';
 import { CAP_SOURCE, type Breakdown } from '../effects/ledger';
 import { Source, type SourceKey } from '../effects/source';
-import { PIZZA_BY_ID, type PizzaPerk } from '../data/pizzas';
+import { PIZZA_BY_ID } from '../content/pizzaData';
+import type { PizzaPerk } from '../data/pizzaNames';
 import { passiveBoost } from './slamMode';
 import { DOUBLE_CAP, TIP_MULT_CAP } from './Run';
 import { total, type DmgTally, type TallySpan } from './dmgTally';

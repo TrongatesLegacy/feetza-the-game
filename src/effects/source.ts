@@ -9,7 +9,7 @@
 // Keys stay plain strings underneath, so the ledger's maps and the golden check read them as they always did. A
 // modifier several pizzas share is a SourceShare: each source's weight.
 
-import type { PizzaPerk } from '../data/pizzas';
+import type { PizzaPerk } from '../data/pizzaNames';
 
 export type ToppingSource = `top:${string}`;
 export type PizzaSource = `pizza:${string}#${number}`;

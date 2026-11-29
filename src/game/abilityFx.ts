@@ -29,7 +29,7 @@ import { crand } from '../systems/cosmeticRandom';
 import { peelsAnimated } from '../systems/graphics';
 import { drawAfx, isAfxKey } from '../art/abilityFxArt';
 import { FOOT_BY_ID } from '../data/feet';
-import { PIZZA_BY_ID } from '../data/pizzas';
+import { PIZZA_BY_ID } from '../content/pizzaData';
 import { ensureFootArt, ensurePizzaArt } from './assets';
 import { ABILITIES, type Ability, type Effect } from './abilities';
 import { peelCanvas } from './peels';

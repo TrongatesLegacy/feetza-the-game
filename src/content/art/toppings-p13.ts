@@ -1,4 +1,4 @@
-// Toppings for the pizza plan's Act 6 Legendaries (src/content/pizzas/p13.ts), drawn as the game's centrepieces:
+// Toppings for the pizza plan's Act 6 Legendaries (src/content/pizzas/legendaries/act6.ts), drawn as the game's centrepieces:
 // - Hammy Ha (the Slopes): a melt of Alpine fontina glowing pink-gold from its middle, with lines of ki radiating
 //   through it; ruffled ribbons of smoked speck, the Slopes' own ham, rosy and glossy with their white fat edges lit;
 //   rings of pickled pink onion like rings of energy; chilli-honey sparks; at the back, a ball of burrata wrapped in

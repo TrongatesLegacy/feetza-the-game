@@ -11,7 +11,8 @@
 
 import Phaser from 'phaser';
 import { FOOT_BY_ID, type FootType } from '../data/feet';
-import { PIZZAS, type PizzaType } from '../data/pizzas';
+import { PIZZAS } from '../content/pizzaData';
+import type { PizzaType } from '../data/pizzaDefs';
 import { audio, type SmackProfile } from '../systems/audio';
 import { hashStr } from '../art/util';
 import { lookPeel, PEEL_BY_ID, PEELS, type PeelDef } from './peels';

@@ -1,4 +1,4 @@
-// Sprites for the pizza plan's Epic milestone pizzas (src/content/pizzas/p7.ts), from Act 8's Norse bosses: the
+// Sprites for the pizza plan's Epic milestone pizzas (declared by role in src/content/pizzas/), from Act 8's Norse bosses: the
 // Bifröst's band over a bridged lane, Jörmungandr's coils round a held foot and Fenrir's howl. Drawn once on canvases
 // in the game's style (src/art/perkProps.ts): dark outline, soft gradient, a sheen.
 

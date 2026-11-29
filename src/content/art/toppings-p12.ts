@@ -1,4 +1,4 @@
-// Toppings for the pizza plan's Act 5 Legendaries (src/content/pizzas/p12.ts), drawn as the game's centrepieces:
+// Toppings for the pizza plan's Act 5 Legendaries (src/content/pizzas/legendaries/act5.ts), drawn as the game's centrepieces:
 // - Queen's Glide (the Rink, the Queen of the Rink): a rink of glossy mascarpone polished like ice and carved with the
 //   skates' figure-eights; ribbons of roast pepper glazed bright as the rink's neon tubes (pink, gold, cyan and violet)
 //   swooping across it; stars of roast yellow pepper; a burrata ball wrapped in silver leaf and faceted like the mirror

@@ -1,4 +1,4 @@
-// Toppings for the phase 3 Rare Find pizzas in src/content/pizzas/p3.ts (Arcobaleno, Moon Cheese,
+// Toppings for the phase 3 Rare Find pizzas (declared by role in src/content/pizzas/: Arcobaleno, Moon Cheese,
 // Dragon Fruit Flambé, Pizza Fantasma, Mystery Meat, Tikka Time Machine, Meteorite Margherita,
 // Volcano Calzone, Pizza Piñata, Haunted Hawaiian).
 //

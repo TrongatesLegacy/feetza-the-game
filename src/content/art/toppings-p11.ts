@@ -1,4 +1,4 @@
-// Toppings for the pizza plan's Act 4 Legendaries (src/content/pizzas/p11.ts), drawn as the game's centrepieces:
+// Toppings for the pizza plan's Act 4 Legendaries (src/content/pizzas/legendaries/act4.ts), drawn as the game's centrepieces:
 // - Pigeon King's Catch (Old Town, the Pigeon King): the sauce laid with cobbles of roast aubergine and potato in the
 //   piazza's fan pattern, mozzarella melting in the joints; a trail of toasted breadcrumbs (ALL CRUMBS ARE MINE!);
 //   feathers of crisp cavolo nero, slate-grey and ruffled; the King's crown in yellow pepper, set with olive jewels and

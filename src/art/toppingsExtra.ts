@@ -1,6 +1,6 @@
 // Extra pizza toppings (second menu wave). Drawn centred at the origin, already rotated.
 
-import type { Topping } from '../data/pizzas';
+import type { Topping } from '../data/pizzaDefs';
 import { type Ctx, blob, ellipse, rgba, roundRect, shade } from './util';
 
 function shine(ctx: Ctx, x: number, y: number, rx: number, ry: number, a = 0.5): void {

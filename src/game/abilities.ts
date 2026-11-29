@@ -724,7 +724,7 @@ export const ABILITIES: Record<string, Ability> = {
   'pizza:royalwedding': ab('Royal Toast', wave, [T(10), H(1, 'all')], PINK, 'gold'),
   'pizza:pirate': ab('Cannonade', every(5), [D(3, BL(1, 220, 'front'))], GOLD, 'burst'),
   'pizza:nonnasecret': ab('Nonna’s Hug', wave, [H(2, 'weakest'), FR(1, 'weakest')], PINK, 'heal'),
-  // the pizza plan's step 3 (src/content/pizzas/p4.ts)
+  // the pizza plan's step 3
   'pizza:seasidefritto': ab('High Tide', act, [K(1200, all), D(5, all)], CYAN, 'wind', 0.95),
   'pizza:blueplate': ab('Daily Special', always, [STAT({ damage: 1, coinMult: 0.08 })], BLUE, 'gold'),
   'pizza:lodgefondue': ab('Fondue Dip', stomp, [S(0.5, 3, hit(200)), ST(0.6, hit())], GOLD, 'ink'),
@@ -737,7 +737,7 @@ export const ABILITIES: Record<string, Ability> = {
   'pizza:kitchensink': ab('Everything but the Sink', every(5), [TH('clutter', 'ricochet', 1.5, rnd(1), { more: [1, 1] })], ORANGE, 'burst'),
   'pizza:granite': ab('Stone Skin', act, [FZ(2, all), SH(1, 'all')], 0xcfc6b4, 'burst', 0.9),
   'pizza:discodiner': ab('Saturday Night', act, [S(0.4, 4, all), D(5, all), ST(0.5, all)], PINK, 'burst', 0.9),
-  // the pizza plan's step 4, batch 1: the Epic Chef's Specials (src/content/pizzas/p5.ts), each from its boss
+  // the pizza plan's step 4, batch 1: the Epic Chef's Specials, each from its boss
   'pizza:squidinknero': ab('Ink Cloud', act, [S(0.5, 4, all), M(1.4, 4, all), D(4, all)], PURPLE, 'ink', 0.9),
   'pizza:snowballpie': ab('Snowball Fight', every(5), [FZ(1.5, rnd(2)), D(1.5, rnd(2))], CYAN, 'frost'),
   'pizza:creampie': ab('Pie in the Face', every(5), [TH('pie', 'lob', 2.5, front(1), { on: [ST(1.2, hit())] })], WHITE, 'burst'),
@@ -747,7 +747,7 @@ export const ABILITIES: Record<string, Ability> = {
   'pizza:chimneysoot': ab('Soot Cloud', smack(0.2), [ST(0.8, hit(150)), M(1.3, 3, hit(150))], BROWN, 'ink'),
   'pizza:cometcalzone': ab('Comet Tail', act, [D(6, BL(3, 170, 'toughest')), B(1, 3, all)], BLUE, 'rain', 0.9),
   'pizza:phantomwaltz': ab('Last Waltz', kill(0.3), [ST(1, hit(200)), D(1.5, hit(200))], PURPLE, 'ink'),
-  // the pizza plan's step 4, batch 2: the Epic Pizzeria pizzas (src/content/pizzas/p6.ts), from Act 9's myths
+  // the pizza plan's step 4, batch 2: the Epic Pizzeria pizzas, from Act 9's myths
   'pizza:colossusforge': ab('Bronze Hammer', act, [D(7, BL(3, 200, 'toughest'), 900), ST(1.2, all)], ORANGE, 'slam', 0.9),
   'pizza:gorgonsgaze': ab('Petrifying Glare', act, [FZ(2.5, all), M(1.5, 4, all)], 0x9dff6a, 'frost', 0.9),
   'pizza:threeheaded': ab('Three Heads Bite', every(6), [D(2, rnd(3)), B(0.8, 2, rnd(1))], RED, 'fire'),
@@ -757,7 +757,7 @@ export const ABILITIES: Record<string, Ability> = {
   'pizza:harpyfeather': ab('Harpy Swoop', every(6), [K(1100, front(3)), D(1.5, front(3))], PURPLE, 'wind'),
   'pizza:goldenfleece': ab('Fleece of Gold', always, [STAT({ coinMult: 0.1, bossDmg: 0.1 })], GOLD, 'gold'),
   'pizza:charybdisswirl': ab('Maelstrom', act, [D(5, all, 600), S(0.5, 3, all), ST(1, BL(2, 240, 'front'))], CYAN, 'wind', 0.9),
-  // the pizza plan's step 4, batch 3: the Epic milestones (src/content/pizzas/p7.ts), from Act 8's Norse bosses, and
+  // the pizza plan's step 4, batch 3: the Epic milestones, from Act 8's Norse bosses, and
   // the Epic Rare Find Echo Slice (the Echo Phantom)
   'pizza:fenrirshowl': ab('Fenrir Unbound', act, [K(1600, all), ST(1.2, all), D(5, all)], 0x9aa3ad, 'wind', 0.9),
   'pizza:rainbowbridge': ab('Bifröst Opens', act, [M(1.5, 5, all), D(5, all)], PINK, 'zap', 0.9),
@@ -766,27 +766,27 @@ export const ABILITIES: Record<string, Ability> = {
   'pizza:surtrsember': ab('Sword of Surtr', act, [B(2.5, 5, all), D(6, BL(2, 220, 'toughest'), 900)], ORANGE, 'fire', 0.9),
   'pizza:serpentscoil': ab('Coils of the Deep', stomp, [ST(2.5, hit()), D(2, hit())], GREEN, 'ink'),
   'pizza:echoslice': ab('Echo Smack', smack(0.25), [D(1, hit()), D(0.6, rnd(1))], 0x7df9ff, 'ink'),
-  // the pizza plan's step 5, batch 1: the first Legendaries (src/content/pizzas/p8.ts), Act 1's
+  // the pizza plan's step 5, batch 1: the first Legendaries (src/content/pizzas/legendaries/act1.ts), Act 1's
   'pizza:nonnasmasterpiece': ab("Nonna's Wooden Ladle", act, [K(1500, all), D(7, all), ST(1.5, all), H(1, 'all')], 0xff9a4a, 'slam', 0.9),
   'pizza:silverservice': ab('Tray Service', every(7), [K(1300, front(3)), D(2.5, front(3)), ST(0.8, front(3))], 0xdfe8f6, 'wind'),
   'pizza:firstbake': ab('Fresh from the Oven', act, [FR(10, 'all'), B(3, 4, all), D(5, all), H(1, 'all')], 0xffc23a, 'fire', 0.9),
-  // the pizza plan's step 5, batch 2: Act 2's Legendaries (src/content/pizzas/p9.ts)
+  // the pizza plan's step 5, batch 2: Act 2's Legendaries (src/content/pizzas/legendaries/act2.ts)
   'pizza:bigtoppie': ab('Big Top Finale', act, [D(8, tough(2)), ST(1.2, all), M(1.3, 4, all)], 0xff5a68, 'burst', 0.9),
   'pizza:sandcastlecitadel': ab('Raise the Walls', stomp, [K(1300, hit()), ST(1.5, hit()), D(3, hit()), SH(1, 'weakest')], 0xf2c070, 'slam'),
   'pizza:tidaltiki': ab('High Tide', act, [K(1600, all), D(4, all), S(0.35, 3, all), H(1, 'all')], 0x4ad8e0, 'wind', 0.9),
-  // the pizza plan's step 5, batch 3: Act 3's Legendaries (src/content/pizzas/p10.ts)
+  // the pizza plan's step 5, batch 3: Act 3's Legendaries (src/content/pizzas/legendaries/act3.ts)
   'pizza:cosmiccrouton': ab('Crouton Rift', act, [EX(0.25, all), D(6, tough(2)), M(1.4, 4, all)], 0x9a8cff, 'zap', 0.9),
   'pizza:roarroast': ab('Hearth Roar', every(10), [ST(1.2, all), M(1.3, 3, all)], 0xff7a2a, 'fire'),
   'pizza:blackolivehole': ab('Event Horizon', act, [EX(0.3, all), D(5, all), ST(1.5, all)], 0xffb060, 'slam', 0.85),
-  // the pizza plan's step 5, batch 4: Act 4's Legendaries (src/content/pizzas/p11.ts)
+  // the pizza plan's step 5, batch 4: Act 4's Legendaries (src/content/pizzas/legendaries/act4.ts)
   'pizza:pigeoncatch': ab('Flock Call', act, [EX(0.35, front(3)), D(3, front(3)), K(1500, all), ST(1, all)], 0xc8ccf0, 'wind', 0.9),
   'pizza:secondrise': ab('Rising Dough', kill(0.35), [D(2.5, hit(260)), S(0.3, 2, hit(260))], 0xffd08a, 'heal'),
   'pizza:cathedralcrust': ab('Cathedral Bell', act, [ST(2, all), D(4, all), SH(1, 'all')], 0xc0a0ff, 'slam', 0.9),
-  // the pizza plan's step 5, batch 5: Act 5's Legendaries (src/content/pizzas/p12.ts)
+  // the pizza plan's step 5, batch 5: Act 5's Legendaries (src/content/pizzas/legendaries/act5.ts)
   'pizza:queensglide': ab('Mirror Ball', act, [D(3, all), M(1.5, 4, all), ST(1, all)], 0xff5ab8, 'zap', 0.9),
   'pizza:brainfreeze': ab('Milkshake Avalanche', act, [FZ(2.5, all), D(3, all), S(0.3, 3, all)], 0xff9cc0, 'frost', 0.9),
   'pizza:krakenshoard': ab('Tentacle Swat', every(9), [D(4, front(2)), K(900, front(2)), T(3)], 0xb07ae8, 'ink'),
-  // the pizza plan's step 5, batch 6: Act 6's Legendaries (src/content/pizzas/p13.ts)
+  // the pizza plan's step 5, batch 6: Act 6's Legendaries (src/content/pizzas/legendaries/act6.ts)
   'pizza:hammyha': ab('Kame Hammy Ha', act, [D(6, front(3)), K(1600, front(3)), ST(1, all)], 0xff6fb4, 'zap', 0.9),
   'pizza:witchinghour': ab('Turn Back the Clock', act, [H(1, 'all'), K(1400, all), ST(1.5, all)], 0x9ad8ff, 'heal', 0.9),
   'pizza:yetiigloo': ab('Snow Fort', wave, [SH(2, 'all'), H(1, 'weakest')], 0xbfe6ff, 'frost'),

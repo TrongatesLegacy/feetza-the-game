@@ -8,13 +8,12 @@
 // Their card text is generated from what each declares, or written by hand in `text` (src/game/pizzaText.ts); it must fit
 // the shop's table tiles and counter rows (npm run golden checks it).
 
-import type { PizzaType } from '../../data/pizzas';
-import { Pizza } from '../../data/pizzaDefs';
-import { PizzaId, PizzaPerk, Shape, Base, Route, Crust } from '../../data/pizzaNames';
-import { ToppingArt } from '../../data/toppingArt';
-import { Rarity } from '../../data/rarity';
-import { Cond, Effect, Guard, Outlives, Pick, Scope, Unit } from '../../effects';
-import { C, Custom, FeetUp } from '../../data/perkVocab';
+import { Pizza, type PizzaType } from '../../../data/pizzaDefs';
+import { PizzaId, PizzaPerk, Shape, Base, Route, Crust } from '../../../data/pizzaNames';
+import { ToppingArt } from '../../../data/toppingArt';
+import { Rarity } from '../../../data/rarity';
+import { Cond, Effect, Guard, Outlives, Pick, Scope, Unit } from '../../../effects';
+import { C, Custom, FeetUp } from '../../../data/perkVocab';
 
 export const pizzas: PizzaType[] = [
   Pizza({

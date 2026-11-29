@@ -3,7 +3,7 @@
 // kill). Plain state only: feet and pizzas as FootState and PizzaState, the game clock; what's drawn is each act's
 // Look (its view, src/game/legendView*.ts).
 
-import type { PizzaPerk } from '../data/pizzas';
+import type { PizzaPerk } from '../data/pizzaNames';
 import type { ActionData } from '../effects';
 import type { Run } from '../game/Run';
 import type { GameClock } from './clock';

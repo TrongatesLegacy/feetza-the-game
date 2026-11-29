@@ -170,6 +170,9 @@ export function installDevTools(game: Phaser.Game): void {
       const a = m.effectsAudit(game.scene.getScene('Game') as AnyScene);
       return { problems: m.problemsOf(a), counts: a.counts, outlives: a.outlives, gated: a.gated, ownRules: a.ownRules.length, cardOnly: a.cardOnly };
     },
+    /** Every topping and pizza in its role's file (src/devItemRoles.ts): problems (none: all in place), the files'
+     *  counts, and how many of its own tests ran. */
+    itemRoles: async () => (await import('./devItemRoles')).itemRoles(),
     /** With the shop open: every topping's card text, all levels, both heats, that doesn't fit a shop card's 4-line
      *  text block in one of the shop's layouts (empty: all fit). */
     cardTextFit: async () => (await import('./devCardText')).fit(),

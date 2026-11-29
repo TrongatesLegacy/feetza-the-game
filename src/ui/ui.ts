@@ -4,9 +4,11 @@
 import { FEET, FOOT_BY_ID, TRAIT_INFO, howToFor, tellFor, type FootType } from '../data/feet';
 import { crand } from '../systems/cosmeticRandom';
 import { META, MILESTONE_BY_PIZZA } from '../data/meta';
-import { PIZZAS, PIZZA_BY_ID, type PizzaRoute, type PizzaType } from '../data/pizzas';
+import { PIZZAS, PIZZA_BY_ID } from '../content/pizzaData';
+import type { PizzaRoute, PizzaType } from '../data/pizzaDefs';
 import { awardMilestones, milestoneProgress } from '../game/Run';
-import { AUTO_TOPPING_NOTE, RARITY_DEFS, Rarity, UPGRADES, UPGRADE_BY_ID, UPGRADE_KIND_DEFS, UpgradeKind, isAutoTopping, kindOf } from '../data/upgrades';
+import { AUTO_TOPPING_NOTE, RARITY_DEFS, Rarity, UPGRADE_KIND_DEFS, UpgradeKind, isAutoTopping, kindOf } from '../data/upgrades';
+import { UPGRADES, UPGRADE_BY_ID } from '../content/toppingData';
 import { cardLine, cardText, type CardText } from '../game/cardText';
 import { glyph, slamPrompt } from '../systems/gamepad';
 import type { RunSummary, ShopActions, ShopPizza, ShopState, SlotSymbol, YourTopping } from './shopTypes';

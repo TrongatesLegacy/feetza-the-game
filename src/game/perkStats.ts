@@ -1,5 +1,5 @@
 // The pizza perks' numbers, as Run.buildLedger and PizzaPerkKit.modifiers read them: indexes built from the pizzas'
-// own declarations (`stats`, `tips`, `table` on each pizza: src/data/pizzas.ts, src/content/pizzas/*.ts;
+// own declarations (`stats`, `tips`, `table` on each pizza: src/content/pizzas/;
 // docs/effects-plan.md, "Pizzas declared like toppings"), never written by hand.
 //
 // They're listed in the pizzas' order: each stat's changes fold in it, which is the order they have always been
@@ -7,7 +7,8 @@
 // BBQ Chicken, then Stargazer Calzone; crit damage: Unicorn Dream, then Stargazer Calzone), so a sum or a product
 // comes out the same to the last bit.
 
-import { PIZZAS, type PizzaPerk } from '../data/pizzas';
+import { PIZZAS } from '../content/pizzaData';
+import type { PizzaPerk } from '../data/pizzaNames';
 import type { StatsFn } from '../data/pizzaDefs';
 import type { Percent } from '../effects/units';
 

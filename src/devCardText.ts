@@ -6,10 +6,10 @@
 //                      every peel's meter wording, fits a shop card's fixed 4-line text block, in every layout the shop
 //                      deals (3 and 4 cards, a row of 5, many)
 
-import { UPGRADES } from './data/upgrades';
+import { UPGRADES } from './content/toppingData';
 import { abilityFor, type Ability } from './game/abilities';
 import { cardText, cardTextAudit, cardTextSources, topLevel } from './game/cardText';
-import { PIZZAS } from './data/pizzas';
+import { PIZZAS } from './content/pizzaData';
 import { toppingArtProblems } from './art/pizzaArt';
 import { pizzaOrderProblems } from './game/perkEffects';
 import { pizzaCardText, pizzaTextAudit, pizzaTextSources } from './game/pizzaText';

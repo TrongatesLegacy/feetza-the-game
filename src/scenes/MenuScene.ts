@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import { H, PIZZA_Y, W } from '../config';
 import { HEAT_BY_ID } from '../data/difficulty';
 import { FEET, FOOT_BY_ID } from '../data/feet';
-import { PIZZA_BY_ID } from '../data/pizzas';
+import { PIZZA_BY_ID } from '../content/pizzaData';
 import { BackdropView } from '../game/BackdropView';
 import { Foot } from '../game/Foot';
 import { warmFootArt } from '../game/assets';

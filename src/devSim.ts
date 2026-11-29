@@ -10,9 +10,10 @@
 import type Phaser from 'phaser';
 import { HEAT_BY_ID, MOMENTUM, type HeatId, type MomentumHeat } from './data/difficulty';
 import { META } from './data/meta';
-import { PIZZAS } from './data/pizzas';
+import { PIZZAS } from './content/pizzaData';
 import { Rarity } from './data/rarity';
-import { UPGRADE_BY_ID, UpgradeKind, isAutoTopping, kindOf } from './data/upgrades';
+import { UpgradeKind, isAutoTopping, kindOf } from './data/upgrades';
+import { UPGRADE_BY_ID } from './content/toppingData';
 import { artBooted } from './game/assets';
 import { seedCosmetic } from './systems/cosmeticRandom';
 import { AUTO_SOURCES, GameScene } from './scenes/GameScene';

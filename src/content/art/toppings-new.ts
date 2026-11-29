@@ -1,4 +1,4 @@
-// Toppings for the 28 Feetza 2.0 pizzas in src/content/pizzas/new.ts.
+// Toppings for the 28 Feetza 2.0 pizzas (Nduja to Birthday Cake, declared by role in src/content/pizzas/).
 //
 // Most entries draw one piece centred at the origin, already rotated, like the built-in toppings.
 // A few are "overlays" (count 1) that reset the transform and paint across the whole pizza top:

@@ -1,7 +1,7 @@
 // A pizza's size on the table (docs/core-split-plan.md, stage 3): the numbers its hit shape, its surface and its
 // stomps go by, shared with its art (src/art/pizzaArt.ts re-exports them).
 
-import type { PizzaType } from '../data/pizzas';
+import type { PizzaType } from '../data/pizzaDefs';
 
 export const PIZZA_SIZE = 400; // top-down texture size
 export const PIZZA_R = 188;

@@ -35,7 +35,8 @@ import { CALZONE_CY, CALZONE_VENTS, PIZZA_R, PIZZA_SIZE, SAUCE, pizzaTopSteps, t
 import { FIRE_PEELS } from './lookFire';
 import { INK } from './feetCommon';
 import { ellipse, hashStr, makeCanvas, rgba, rng, shade, type Ctx } from './util';
-import { PIZZA_BY_ID, type PizzaType, type Topping } from '../data/pizzas';
+import { PIZZA_BY_ID } from '../content/pizzaData';
+import type { PizzaType, Topping } from '../data/pizzaDefs';
 import { crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
 import { bitmapCanvas, cachedArt, readArt, writeArt } from '../game/artCache';

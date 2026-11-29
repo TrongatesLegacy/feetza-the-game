@@ -65,7 +65,7 @@ import { PlaceLive, placePainted, placePath, placeBaseAsync, placeBaseReady, pla
 import { PizzaLive, pizzaBoard, pizzaMiniSteps, pizzaPaintAsync, pizzaPaintReady, type PizzaEmit, type PizzaMini, type PizzaSpr } from './peelPizza';
 import { pizzaPeelLook } from '../game/peels';
 import { EVENT_BOX, MedalLive, actPrepAsync, actReady, medalMiniSteps, medalOver, medalUnder, type MedalMini, type MedalSpr } from './peelMedal';
-import { PIZZA_BY_ID } from '../data/pizzas';
+import { PIZZA_BY_ID } from '../content/pizzaData';
 import { GemLive, gemMiniSteps, gemOver, gemUnder, type GemMini, type GemMote } from './peelGem';
 import { HERO_BOX, HERO_FEEL, HeroLive, WORDS, WORD_H, WORD_W, drawBubble, drawCard, drawLeaf, drawNote, drawStar, drawWord, heroMiniSteps, type HeroMini, type HeroSpr } from './peelHero';
 import { heroArtOf, heroHandleExtras } from './heroHeads';

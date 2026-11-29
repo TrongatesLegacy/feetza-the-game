@@ -1,4 +1,4 @@
-// Sprites for the pizza plan's Act 6 Legendaries (src/content/pizzas/p13.ts): Hammy Ha's charge and beam (the ki orb
+// Sprites for the pizza plan's Act 6 Legendaries (src/content/pizzas/legendaries/act6.ts): Hammy Ha's charge and beam (the ki orb
 // of glowing speck, the pink-gold beam, its sparks); The Witching Hour's haunted clock (the Phantom King's spectral
 // clock face and its two hands, the hourglass and its sand); and Yeti's Igloo (the igloo of packed snow round a pie,
 // in one to three courses, its chunks of snow, the Yeti's footprint). Drawn once on canvases in the game's style

@@ -24,7 +24,7 @@
 // Gameplay randomness is Math.random (none is needed here), cosmetic crand (the view's); gameplay timing is on the
 // game clock (clockOf), never a Phaser tween.
 
-import type { PizzaPerk } from '../data/pizzas';
+import type { PizzaPerk } from '../data/pizzaNames';
 import { Action, Hit, SlowStack, Status } from '../effects';
 import { ordinaryFoot, pickEnh } from '../effects/status';
 import type { FootState } from './foot';

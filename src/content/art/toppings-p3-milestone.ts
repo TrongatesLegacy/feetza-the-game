@@ -1,4 +1,4 @@
-// Toppings for the phase 3 milestone prizes and four Rare Finds (src/content/pizzas/p3.ts).
+// Toppings for the phase 3 milestone prizes and four Rare Finds (declared by role in src/content/pizzas/).
 //
 // Milestone prizes are trophies, so most of them get an overlay centrepiece (count 1) that resets
 // the transform and paints across the whole 400×400 pizza top: a chequered flag, crossed swords,

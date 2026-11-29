@@ -1,15 +1,22 @@
-// Shop toppings: 20 that bend the shop itself (5 per rarity), one trade-off in each rarity.
-// Discounts stack additively up to 60% off; "one fewer card" never takes the shop below 1 card; free
-// items carry a FREE tag. Prices and cards are worked out in src/game/shopDeals.ts.
+// Shop toppings: they bend the shop itself (discounts, cards, rerolls, the counter, free items, the Picks). Discounts
+// stack additively up to 60% off; "one fewer card" never takes the shop below 1 card; free items carry a FREE tag.
+// Prices and cards are worked out in src/game/shopDeals.ts.
+// Each topping's role is worked out from its effects (src/data/itemRoles.ts) and npm run golden checks it's in this
+// file; the registry (src/content/toppingData.ts) lists every topping in its deal order.
 
-import type { Upgrade } from './upgrades';
-import { OnPick, UpgradeKind } from './itemKinds';
-import { Rarity } from './rarity';
-import { DealRule, Effect, Op, Price, Stat, Unit } from '../effects';
-import { KitTopping, Topping } from './toppingDefs';
+import type { Upgrade } from '../../data/upgrades';
+import { OnPick, UpgradeKind } from '../../data/itemKinds';
+import { Rarity } from '../../data/rarity';
+import { KitTopping, PickTopping, Topping } from '../../data/toppingDefs';
+import { DealRule, Effect, Op, Price, Stat, Unit } from '../../effects';
 
-export const SHOP_TOPPINGS: Upgrade[] = [
+
+export const toppings: Upgrade[] = [
   // ——— Common ———
+  PickTopping({
+    id: 'pickcommon', name: 'Common Pick', icon: '🎁',
+    rarity: Rarity.Common,
+  }),
   Topping({
     id: 'couponclipper', name: 'Coupon Clipper', icon: '✂️',
     rarity: Rarity.Common,
@@ -71,8 +78,11 @@ export const SHOP_TOPPINGS: Upgrade[] = [
       ),
     ],
   }),
-
   // ——— Rare ———
+  PickTopping({
+    id: 'pickrare', name: 'Rare Pick', icon: '🎀',
+    rarity: Rarity.Rare,
+  }),
   KitTopping({
     id: 'freedelivery', name: 'Free Delivery', icon: '🚚',
     rarity: Rarity.Rare,
@@ -133,8 +143,22 @@ export const SHOP_TOPPINGS: Upgrade[] = [
       ),
     ],
   }),
-
   // ——— Epic ———
+  Topping({
+    id: 'reroll', name: 'Second Opinion', icon: '🎲',
+    rarity: Rarity.Epic,
+    maxLevel: 2,
+    effects: [
+      Effect.Stat(
+        Stat.FreeRerolls,
+        Op.Add(Unit.Count(1)),
+      ),
+    ],
+  }),
+  PickTopping({
+    id: 'pickepic', name: 'Epic Pick', icon: '🪅',
+    rarity: Rarity.Epic,
+  }),
   KitTopping({
     id: 'bogo', name: 'Buy One Get One', icon: '✌️',
     rarity: Rarity.Epic,
@@ -198,8 +222,11 @@ export const SHOP_TOPPINGS: Upgrade[] = [
       ),
     ],
   }),
-
   // ——— Legendary ———
+  PickTopping({
+    id: 'picklegendary', name: 'Legendary Pick', icon: '🎖️',
+    rarity: Rarity.Legendary,
+  }),
   KitTopping({
     id: 'freelunch', name: 'Free Lunch', icon: '🥪',
     rarity: Rarity.Legendary,

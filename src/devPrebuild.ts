@@ -18,7 +18,7 @@ import Phaser from 'phaser';
 import PACK_VERSIONS from 'virtual:pack-versions';
 import { BACKDROPS, type BackdropId } from './art/backdrops';
 import { FEET, type FootType } from './data/feet';
-import { PIZZAS } from './data/pizzas';
+import { PIZZAS } from './content/pizzaData';
 import { BOSS_MINION, STAGES } from './data/stages';
 import { BackdropView } from './game/BackdropView';
 import { setArtRecorder } from './game/artCache';

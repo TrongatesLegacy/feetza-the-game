@@ -1,4 +1,4 @@
-// Sprites for the pizza plan's Act 2 Legendaries (src/content/pizzas/p9.ts): King Honk's circus cannon (its cart and
+// Sprites for the pizza plan's Act 2 Legendaries (src/content/pizzas/legendaries/act2.ts): King Honk's circus cannon (its cart and
 // its barrel, which turns to aim) and the cream pie it fires, the circus's confetti; Sandcastle Sam's citadel wall
 // (rising to take a stomp), the little keep standing by the Citadel pie and its pennants; and the Beach's breaking
 // wave and its foam. Drawn once on canvases in the game's style (src/art/perkProps.ts): a dark outline, soft

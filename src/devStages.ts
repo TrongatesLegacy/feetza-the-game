@@ -11,7 +11,7 @@ import { BACKDROPS, type BackdropId, isRedrawn } from './art/backdrops';
 import { buildSprites } from './art/sprites';
 import { HOVER_Y, PIZZA_Y } from './config';
 import { FOOT_BY_ID } from './data/feet';
-import { PIZZA_BY_ID } from './data/pizzas';
+import { PIZZA_BY_ID } from './content/pizzaData';
 import { STAGES, WAVES_PER_STAGE } from './data/stages';
 import { BackdropView } from './game/BackdropView';
 import { Foot, type FootHooks } from './game/Foot';

@@ -6,7 +6,7 @@
 //   hasRule(p, Rule.NeverStale)   by its own perk (RULE_DEFS says whose perk each rule reads)
 //   tableRule(run, Rule.TenthCrit) the table's: enhanced when a pizza granting it is
 
-import type { PizzaPerk } from '../data/pizzas';
+import type { PizzaPerk } from '../data/pizzaNames';
 import { Rule, RULE_DEFS, RuleBy, type RuleData, type RuleId } from '../effects/rule';
 import { pickEnh } from '../effects/status';
 import type { PizzaState as Pizza } from '../core/pizza';

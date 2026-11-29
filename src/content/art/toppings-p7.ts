@@ -1,4 +1,4 @@
-// Toppings for the pizza plan's Epic milestone pizzas and Echo Slice (src/content/pizzas/p7.ts), each from Act 8's
+// Toppings for the pizza plan's Epic milestone pizzas and Echo Slice (declared by role in src/content/pizzas/), each from Act 8's
 // Norse bosses and the Echo Phantom: Fenrir's paw prints and Gleipnir, the Bifröst's span, the Skald's mead and runes,
 // Thrym's ice blocks and hail, Surtr's sword and the coals of Muspelheim, Jörmungandr biting its own tail and its
 // venom, and the Echo Phantom's glitching doubles.

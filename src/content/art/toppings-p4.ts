@@ -1,4 +1,4 @@
-// Toppings for the pizza plan's new Commons and Rares (src/content/pizzas/p4.ts), each from the place it's named for:
+// Toppings for the pizza plan's new Commons and Rares (declared by role in src/content/pizzas/), each from the place it's named for:
 // the Pier's fried calamari, the Diner's crinkle fries and vinyl-record pepperoni, the Lodge's fondue and bread cubes,
 // the Rooftop's honeycomb, Space's star-cut calzone, the Rink's pretzel bites and mustard, the Slopes' raclette, the
 // Cellar's chanterelles, Old Town's caramelised onions and the Gargoyle's granite speckle.

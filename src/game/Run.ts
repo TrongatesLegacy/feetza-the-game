@@ -3,11 +3,14 @@
 import type { ArenaId, BackdropId, LocationId } from '../art/backdrops';
 import { DEEP_FROM, DEEP_SPAN, HEAT_BY_ID, type HeatId } from '../data/difficulty';
 import { FEET, FOOT_BY_ID, type FootType } from '../data/feet';
-import { PIZZA_BY_ID, type PizzaPerk, type PizzaType } from '../data/pizzas';
+import { PIZZA_BY_ID } from '../content/pizzaData';
+import type { PizzaPerk } from '../data/pizzaNames';
+import type { PizzaType } from '../data/pizzaDefs';
 import { MILESTONES, type Milestone } from '../data/meta';
 import { PIZZERIA_SPECIAL_MARKUP } from '../data/pizzaRarity';
 import { BOSS_CREW, JOURNEY_WAVES, MINI_ESCORT, MINI_WAVE, STAGES, STAGES_PER_ACT, WAVES_PER_STAGE } from '../data/stages';
-import { CONSUMABLE_COOLDOWN, Needs, NeedsMeter, RARITY_DEFS, Rarity, UPGRADES, UPGRADE_BY_ID, UpgradeKind, baseStats, declaring, kindOf, liftedMax, type OfferEnv, type Stats, type Upgrade } from '../data/upgrades';
+import { CONSUMABLE_COOLDOWN, Needs, NeedsMeter, RARITY_DEFS, Rarity, UpgradeKind, baseStats, kindOf, liftedMax, type OfferEnv, type Stats, type Upgrade } from '../data/upgrades';
+import { UPGRADES, UPGRADE_BY_ID, declaring } from '../content/toppingData';
 import { freshKitState, type KitState } from './kitState';
 import { applyNemesis, homeOf } from './nemesis';
 import { save, unlockPizza } from '../systems/save';

@@ -1,4 +1,4 @@
-// Toppings for the phase 3 Chef's Specials in src/content/pizzas/p3.ts (Pugliese to Hot Honey Chicken).
+// Toppings for the phase 3 Chef's Specials (declared by role in src/content/pizzas/: Pugliese to Hot Honey Chicken).
 //
 // Piece toppings draw one piece centred at the origin, already translated and rotated by the caller.
 // Overlays (count 1) reset the transform and paint across the whole 400x400 pizza top: the garlic

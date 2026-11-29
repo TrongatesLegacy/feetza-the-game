@@ -18,7 +18,7 @@ import { buildSprites } from '../art/sprites';
 import { legacyArt } from '../art/style/registry';
 import { scrollingNow } from '../art/scrolling';
 import { FOOT_BY_ID } from '../data/feet';
-import { PIZZA_BY_ID } from '../data/pizzas';
+import { PIZZA_BY_ID } from '../content/pizzaData';
 import { bitmapCanvas, cachedArt, openArtCache, readArt, writeArt } from './artCache';
 import { initPacks, packedCanvas, prefetchPack } from './packs';
 import { prepareLive, preparePacked } from './liveBackdrop';

@@ -1,6 +1,8 @@
-// The pizzas' builder: one typed builder taking one object with named fields, the same pattern as the toppings'
-// (src/data/toppingDefs.ts; docs/effects-plan.md, "Pizzas declared like toppings"). A pizza declares everything its
-// perk does beside its look and price:
+// The pizzas' types (PizzaDef, PizzaType), their builder and helpers; the pizzas themselves are declared by role in
+// src/content/pizzas/ (the Legendaries by act, src/content/pizzas/legendaries/) and listed in the game's order by the
+// registry, src/content/pizzaData.ts. The builder is one typed builder taking one object with named fields, the same
+// pattern as the toppings' (src/data/toppingDefs.ts; docs/effects-plan.md, "Pizzas declared like toppings"). A pizza
+// declares everything its perk does beside its look and price:
 //
 //   Pizza({
 //     id: PizzaId.Margherita, name: 'Margherita', perk: PizzaPerk.Damage,
@@ -27,11 +29,66 @@
 //
 // A pizza that declares no stats, table numbers, tips or effects doesn't compile.
 
-import type { Effects } from '../effects';
+import { Effect, Op, Stat, type EffectData, type Effects } from '../effects';
 import { Unit, UnitKind, type Count, type Percent } from '../effects/units';
 import { pizzaCardText, type PizzaText } from '../game/pizzaText';
-import type { PizzaPerk } from './pizzaNames';
-import type { PizzaDef, PizzaType } from './pizzas';
+import type { Base, PizzaId, PizzaPerk, Route, Shape, CrustColour } from './pizzaNames';
+import type { PizzaRarity } from './pizzaRarity';
+import type { ToppingArt } from './toppingArt';
+
+const { scale } = Unit;
+
+/** A topping picture (every name the art can draw: src/data/toppingArt.ts). */
+export type Topping = ToppingArt;
+/** How a locked pizza is unlocked (Route). */
+export type PizzaRoute = Route;
+
+/** A pizza's definition: what the Pizza builder takes (src/data/pizzaDefs.ts), but its generated text. */
+export interface PizzaDef {
+  id: PizzaId;
+  name: string;
+  perk: PizzaPerk;
+  shape: Shape;
+  base: Base;
+  /** Cheese coverage, 0..1. */
+  cheese: number;
+  toppings: Topping[];
+  crust: CrustColour;
+  /** Its price, inside its tier's band (src/data/pizzaRarity.ts): Golden Crusts for a Pizzeria pizza or a Rare Find
+   *  (0 = starter), a Chef's Special's tips before wave scaling. Milestone prizes aren't sold; theirs only sorts. */
+  cost: number;
+  /** How a locked pizza is unlocked (Route): bought at the shop counter as a Chef's Special (tips), bought in the
+   *  Pizzeria (crusts), won by its milestone (MILESTONES in data/meta.ts names it), or found by luck on the new-run
+   *  screen (bought there with crusts). Starters are Route.Pizzeria at cost 0. Common and Rare Pizzeria pizzas can
+   *  also turn up, rarely, as a Chef's Special. */
+  route: PizzaRoute;
+  /** Its tier, by how strong its perk is (docs/pizza-plan.md): its frame, how often it's dealt and its prices. */
+  rarity: PizzaRarity;
+  /** A legendary's act (src/game/legendary.ts): a Chef's Special legendary only turns up in that act's stages, a
+   *  Pizzeria one is sold once that act's boss is beaten on Hot or hotter, a Rare Find one is found once the act is
+   *  cleared. */
+  act?: number;
+  /** Rare Finds' special finish: a coloured glow and sparkles on the table, and a see-through ghost. */
+  finish?: { glow?: number; sparkle?: boolean; ghost?: boolean };
+  /** Its numbers at the table's strength c (Run.buildLedger, the Build phase). */
+  stats?: StatsFn;
+  /** Its numbers worked out from the whole table (PizzaPerkKit.modifiers, the Table phase). */
+  table?: StatsFn;
+  /** Its tips from feet, per strength: Pepperoni's and the luck pizzas' are added as one sum (Run.buildLedger). */
+  tips?: Percent;
+  /** Its triggers (the trigger bus, in src/data/perkOrder.ts's moment order) and its rules (Effect.Rule). */
+  effects?: Effects;
+  /** Its card text by hand, where the generated text can't say it or reads worse (checked by pizzaTextAudit). */
+  text?: PizzaText;
+}
+
+export interface PizzaType extends Omit<PizzaDef, 'id'> {
+  /** Its id (a PizzaId; read as a string, as saves and lookups hold it). */
+  id: string;
+  /** Its card line (generated from what it declares, or its override). */
+  readonly perkText: string;
+}
+
 
 /** A whole number of things from a strength (rerolls, cutters): rounded, as it always was. */
 export const whole = (c: number): Count => Unit.Count(Math.round(c));
@@ -59,3 +116,14 @@ export function Pizza(d: PizzaDecl): PizzaType {
 }
 
 export type { PizzaText, PizzaPerk };
+
+/** Every effect a pizza declares, its stats at strength 1 first (what the effects audit and searches read). */
+export function declaredEffects(p: Pick<PizzaDef, 'stats' | 'table' | 'tips' | 'effects'>, c = 1): EffectData[] {
+  const tips: EffectData[] = p.tips !== undefined ? [
+    Effect.Stat(
+      Stat.CoinMult,
+      Op.Add(scale(p.tips, c)),
+    ),
+  ] : [];
+  return [...(p.stats?.(c) ?? []), ...tips, ...(p.table?.(c) ?? []), ...(p.effects ?? [])];
+}

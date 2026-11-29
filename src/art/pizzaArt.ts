@@ -2,7 +2,7 @@
 // that shows remaining slices, crust thickness and stomp footprints.
 
 import { toppingDrawer } from './registry';
-import type { PizzaType, Topping } from '../data/pizzas';
+import type { PizzaType, Topping } from '../data/pizzaDefs';
 import { ToppingArt } from '../data/toppingArt';
 import { RARITY_DEFS, Rarity } from '../data/rarity';
 import type { PizzaRarity } from '../data/pizzaRarity';

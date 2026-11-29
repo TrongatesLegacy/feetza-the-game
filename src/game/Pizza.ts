@@ -5,7 +5,7 @@
 import { clockOf } from '../core/clock';
 import Phaser from 'phaser';
 import { PizzaState, pizzaHooks as stateHooks } from '../core/pizza';
-import type { PizzaType } from '../data/pizzas';
+import type { PizzaType } from '../data/pizzaDefs';
 import { PizzaView } from './view/PizzaView';
 
 /** Told whenever slices grow back (heal, or a revive from dead), wherever it came from: hero goals count them. */

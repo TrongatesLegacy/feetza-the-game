@@ -18,7 +18,7 @@
 
 import { HEAT_BY_ID, type HeatId } from '../data/difficulty';
 import { FOOT_BY_ID } from '../data/feet';
-import type { PizzaType } from '../data/pizzas';
+import type { PizzaType } from '../data/pizzaDefs';
 import { STAGES, STAGES_PER_ACT, WAVES_PER_ACT, WAVES_PER_STAGE, actOf, waveInJourney } from '../data/stages';
 import { save } from '../systems/save';
 import { Rarity } from '../data/rarity';

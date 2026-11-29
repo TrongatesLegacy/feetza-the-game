@@ -2,7 +2,10 @@
 // flags and perk. No Phaser and no DOM: the picture is src/game/view/PizzaView.ts, told what happens through PizzaLook,
 // and src/game/Pizza.ts holds the two together for the scene and the kits.
 
-import { SEASONS, enhancedText, type PizzaPerk, type PizzaType } from '../data/pizzas';
+import { SEASONS } from '../content/pizzas/borrowers';
+import { enhancedText } from '../content/pizzaData';
+import type { PizzaPerk } from '../data/pizzaNames';
+import type { PizzaType } from '../data/pizzaDefs';
 import { Rule } from '../effects/rule';
 import { declares } from '../game/perkRules';
 import type { GameClock } from './clock';

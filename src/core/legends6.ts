@@ -28,7 +28,7 @@
 // game clock (clockOf), never a Phaser tween.
 
 import { HOVER_Y } from '../config';
-import type { PizzaPerk } from '../data/pizzas';
+import type { PizzaPerk } from '../data/pizzaNames';
 import { Action, Hit } from '../effects';
 import { ordinaryFoot, pickEnh } from '../effects/status';
 import type { FootState } from './foot';

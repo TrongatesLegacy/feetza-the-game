@@ -1,7 +1,8 @@
 // The borrowing pizzas' perks (docs/core-split-plan.md, stage 3): what Arcobaleno, Mystery Meat, Echo Slice and
 // Kitchen Sink grant and say now, read from the pizza's state. Moved from src/game/pizzaPerks.ts (it re-exports them).
 
-import { PIZZAS, PIZZA_BY_PERK, enhancedText, type PizzaPerk } from '../data/pizzas';
+import { PIZZAS, PIZZA_BY_PERK, enhancedText } from '../content/pizzaData';
+import type { PizzaPerk } from '../data/pizzaNames';
 import { Rarity } from '../data/rarity';
 import { Rule } from '../effects/rule';
 import { declares } from '../game/perkRules';

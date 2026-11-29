@@ -1,12 +1,16 @@
-// Trade-off toppings: a big upgrade with a real downside, 10 per rarity. The card shows the
-// downside as its own red line.
+// Trade-off toppings: a big upgrade with a real downside, shown on the card as its own red line (it's priced 20%
+// lower: upgradePrice). A trade-off whose upside is the shop's is in shop.ts.
+// Each topping's role is worked out from its effects (src/data/itemRoles.ts) and npm run golden checks it's in this
+// file; the registry (src/content/toppingData.ts) lists every topping in its deal order.
 
-import type { Upgrade } from './upgrades';
-import { Rarity } from './rarity';
-import { Effect, Op, Stat, Unit } from '../effects';
-import { FreshTradeoff, Topping } from './toppingDefs';
+import type { Upgrade } from '../../data/upgrades';
+import { NeedsMeter } from '../../data/itemKinds';
+import { Rarity } from '../../data/rarity';
+import { FreshTradeoff, Topping } from '../../data/toppingDefs';
+import { Effect, Op, Stat, Unit } from '../../effects';
 
-export const TRADEOFF_TOPPINGS: Upgrade[] = [
+
+export const toppings: Upgrade[] = [
   // ——— Common ———
   Topping({
     id: 'glasspeel', name: 'Glass Peel', icon: '🔍',
@@ -173,7 +177,21 @@ export const TRADEOFF_TOPPINGS: Upgrade[] = [
       ),
     ],
   }),
-
+  Topping({
+    id: 'earplugs', name: 'Earplugs', icon: '🔇',
+    rarity: Rarity.Common,
+    maxLevel: 2,
+    effects: [
+      Effect.Stat(
+        Stat.Damage,
+        Op.Mul(Unit.Mult(1.05)),
+      ),
+      Effect.Stat(
+        Stat.EventMult,
+        Op.Sub(Unit.Percent(50)),
+      ),
+    ],
+  }),
   // ——— Rare ———
   Topping({
     id: 'ragepeel', name: 'Rage Peel', icon: '😡',
@@ -337,7 +355,25 @@ export const TRADEOFF_TOPPINGS: Upgrade[] = [
       ),
     ],
   }),
-
+  Topping({
+    id: 'donotdisturb', name: 'Do Not Disturb', icon: '🚫',
+    rarity: Rarity.Rare,
+    maxLevel: 1,
+    effects: [
+      Effect.Stat(
+        Stat.Damage,
+        Op.Mul(Unit.Mult(1.1)),
+      ),
+      Effect.Stat(
+        Stat.CoinMult,
+        Op.Add(Unit.Percent(10)),
+      ),
+      Effect.Stat(
+        Stat.NoEvents,
+        Op.On(),
+      ),
+    ],
+  }),
   // ——— Epic ———
   Topping({
     id: 'glasscannon', name: 'Glass Cannon', icon: '🔮',
@@ -514,7 +550,22 @@ export const TRADEOFF_TOPPINGS: Upgrade[] = [
       ),
     ],
   }),
-
+  Topping({
+    id: 'tunnelvision', name: 'Tunnel Vision', icon: '🔭',
+    rarity: Rarity.Epic,
+    maxLevel: 1,
+    effects: [
+      Effect.Stat(
+        Stat.SuperGain,
+        Op.Add(Unit.Percent(25)),
+      ),
+      Effect.Stat(
+        Stat.NoEvents,
+        Op.On(),
+      ),
+    ],
+    needsMeter: NeedsMeter.Meter,
+  }),
   // ——— Legendary ———
   Topping({
     id: 'devilsdeal', name: 'Devil’s Deal', icon: '😈',
@@ -718,6 +769,29 @@ export const TRADEOFF_TOPPINGS: Upgrade[] = [
       Effect.Stat(
         Stat.FootHp,
         Op.Mul(Unit.Mult(1.25)),
+      ),
+    ],
+  }),
+  Topping({
+    id: 'vowfocus', name: 'Vow of Focus', icon: '🧘',
+    rarity: Rarity.Legendary,
+    maxLevel: 1,
+    effects: [
+      Effect.Stat(
+        Stat.Damage,
+        Op.Mul(Unit.Mult(1.25)),
+      ),
+      Effect.Stat(
+        Stat.EndCrustMult,
+        Op.Add(Unit.Percent(20)),
+      ),
+      Effect.Stat(
+        Stat.NoEvents,
+        Op.On(),
+      ),
+      Effect.Stat(
+        Stat.NoGolden,
+        Op.On(),
       ),
     ],
   }),

@@ -1,4 +1,4 @@
-// Toppings for the pizza plan's first Epic Chef's Specials (src/content/pizzas/p5.ts), each from the boss it's named
+// Toppings for the pizza plan's first Epic Chef's Specials (declared by role in src/content/pizzas/), each from the boss it's named
 // for: the Kraken's tentacles and ink, the Yeti's snowballs and frost, King Honk's cream pies, Sandcastle Sam's
 // castles and shells, T-Rex Toes' ribs, Iron Heel's cogs and steamed buns, the Chimney Sweep's bricks and soot, the
 // Cosmic Croc's comet and the Phantom King's ghostly roses.

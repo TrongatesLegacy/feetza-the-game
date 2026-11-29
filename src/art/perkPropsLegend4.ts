@@ -1,4 +1,4 @@
-// Sprites for the pizza plan's Act 4 Legendaries (src/content/pizzas/p11.ts): the Pigeon King's own pigeon (in
+// Sprites for the pizza plan's Act 4 Legendaries (src/content/pizzas/legendaries/act4.ts): the Pigeon King's own pigeon (in
 // flight, frame by frame, and strutting), its feathers; the Dough Boy's dough jaws; and the Gargoyle's cathedral (a
 // ring of carved stone, chips of it, shards of stained glass, the rose window, a shaft of its coloured light, the
 // bell). Drawn once on canvases in the game's style (src/art/perkProps.ts): a dark outline, soft gradients, one light
