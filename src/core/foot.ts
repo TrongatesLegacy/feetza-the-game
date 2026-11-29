@@ -62,7 +62,7 @@ export interface GuardLook {
   throwOff(): { key: string; x: number; y: number; scale: number } | null;
   /** Done with shields: the badge says RAGE. */
   rage(): void;
-  /** Hide its leg badge while another one stands in (a friendly zombie's: src/game/zombiePeel.ts). */
+  /** Hide its leg badge while another one stands in (a friendly zombie's: src/core/outbreak.ts). */
   setBadgeVisible(v: boolean): void;
   destroy(): void;
 }
@@ -270,7 +270,7 @@ export class FootState {
   puppet = false;
   /** A zombie foot (the Zombie Loafer's bite, or the zombie peels' own): defeating one counts towards its zombie peel. */
   zombified = false;
-  /** A friendly zombie the zombie peels made (src/game/zombiePeel.ts): it holds still, takes no damage and can't be
+  /** A friendly zombie the zombie peels made (src/core/outbreak.ts): it holds still, takes no damage and can't be
    * smacked or targeted until it bursts. */
   zombieHold = false;
   /** The share of its health it gets back up with (the revive trait: half; a Zombie Loafer's zombie by heat). */
@@ -553,7 +553,7 @@ export class FootState {
     if (this.slowT > 0) this.slowT -= dt;
     // (the picture's own timers: a hit's flash, its wobble)
     this.look?.stepped(dt);
-    // a friendly zombie (src/game/zombiePeel.ts) is out of the fight until it bursts: none of its own abilities or
+    // a friendly zombie (src/core/outbreak.ts) is out of the fight until it bursts: none of its own abilities or
     // timers run, only its looks (the scene's footTick keeps just the live layer going)
     if (this.zombieHold) {
       this.hooks.onTick?.(this, dt);
@@ -806,7 +806,7 @@ export class FootState {
     this.revealT = Math.max(this.revealT, sec);
   }
 
-  /** Hold it as a friendly zombie (src/game/zombiePeel.ts), or let it go: held, it's fully there (a phasing or
+  /** Hold it as a friendly zombie (src/core/outbreak.ts), or let it go: held, it's fully there (a phasing or
    * invisible foot shows itself) and out of the fight. */
   holdAsZombie(on: boolean): void {
     this.zombieHold = on;

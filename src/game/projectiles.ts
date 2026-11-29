@@ -13,6 +13,7 @@ import type { ThrowProp } from '../effects/props';
 import type { Foot } from './Foot';
 import type { Fx } from './Fx';
 import { cpick, crand } from '../systems/cosmeticRandom';
+import { throwable } from '../core/targets';
 
 export const MAX_IN_FLIGHT = 12;
 /** A queued throw that can't launch within this long is dropped (its moment has passed). */
@@ -177,20 +178,13 @@ export class Projectiles {
     return this.shots.filter((s) => !s.done && !s.stuck).length;
   }
 
-  /** A visible foot a prop can hit: not held off-screen, shielded, phased or mid-transformation. */
-  static ok(f: Foot): boolean {
-    return (
-      f.alive && f.hittable && !f.phased && !f.held && !f.pinned && !f.shielded && !(Number(f.brain.transformT ?? 0) > 0) && f.x > 10 && f.x < W - 10 && f.cy > 30 && f.cy < H - 20
-    );
-  }
-
   private live(): Foot[] {
-    return this.host.feet().filter(Projectiles.ok);
+    return this.host.feet().filter(throwable);
   }
 
   /** Throw `e` at each foot picked (one prop each). The flick plays once, then the props leave. */
   launch(e: ThrowFx, picks: Foot[], color: number, onHit: OnHit): void {
-    let targets = picks.filter(Projectiles.ok);
+    let targets = picks.filter(throwable);
     if (!targets.length) {
       const any = this.live();
       if (!any.length) return;
@@ -234,7 +228,7 @@ export class Projectiles {
         continue;
       }
       this.queue.splice(this.queue.indexOf(p), 1);
-      const target = Projectiles.ok(p.target) ? p.target : this.nearest(p.target.x, p.target.cy, new Set(), 600);
+      const target = throwable(p.target) ? p.target : this.nearest(p.target.x, p.target.cy, new Set(), 600);
       if (target) this.spawn(p.e, target, p.color, p.onHit);
     }
     for (const s of this.shots) if (!s.done) this.step(s, dt);
@@ -325,7 +319,7 @@ export class Projectiles {
   private flyTo(s: Shot, f: Foot, o: { speed: number; arc: number; bow?: number; split?: boolean }): void {
     let last = { x: f.cx, y: f.cy };
     const dest = () => {
-      if (Projectiles.ok(f)) last = { x: f.cx, y: f.cy };
+      if (throwable(f)) last = { x: f.cx, y: f.cy };
       return last;
     };
     const d = Math.hypot(last.x - s.x, last.y - s.y);
@@ -415,7 +409,7 @@ export class Projectiles {
 
   private arrive(s: Shot, f: Foot): void {
     // the foot it was after is gone: anything close by takes the hit instead
-    const target = Projectiles.ok(f) ? f : this.nearest(s.x, s.y, s.hit, 130);
+    const target = throwable(f) ? f : this.nearest(s.x, s.y, s.hit, 130);
     const e = s.e;
     if (!target) return this.miss(s);
     switch (e.how) {

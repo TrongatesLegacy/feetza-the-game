@@ -27,7 +27,9 @@
 // `tweens` or `textures` (a.fx.burn is a flame, not a burn).
 //
 // Allowed by listing: a callback that is visual-only although it uses one of these names says so in a comment right
-// before it, with the reason: `// visual-only: <why>`. The rule's tests cover each case.
+// before it, with the reason: `// visual-only: <why>`. A hit that still lands on its picture's Phaser time (as it always
+// has: moving it onto the game clock would shift seeded runs) says so the same way, `// phaser-time debt: <why>`, and
+// is listed as debt in docs/core-split-plan.md ("Stage 4: what was built"). The rule's tests cover each case.
 
 const CALLBACKS = new Set(['onStart', 'onUpdate', 'onYoyo', 'onRepeat', 'onLoop', 'onComplete', 'onActive', 'onStop']);
 const MAKERS = new Set(['add', 'addCounter', 'chain', 'addMultiple', 'timeline']);
@@ -104,9 +106,13 @@ function isEventListener(call) {
   return e[0] === 'Phaser' && (e[1] === 'Tweens' || e[1] === 'Animations') && e[2] === 'Events';
 }
 
+/** A listing comment: visual-only, or a known hit on Phaser's time (with or without its reason). */
+const LISTED = /^\s*(visual-only|phaser-time debt)\b/;
+const LISTED_WHY = /^\s*(visual-only|phaser-time debt):\s*\S/;
+
 function precededByVisualOnly(sourceCode, node) {
   const comments = sourceCode.getCommentsBefore(node);
-  return comments.some((c) => /^\s*visual-only:\s*\S/.test(c.value));
+  return comments.some((c) => LISTED_WHY.test(c.value));
 }
 
 /** The gameplay check over a callback's body (shared with effects/no-gameplay-in-timers): reports each gameplay call,
@@ -162,7 +168,7 @@ const noGameplayInTweens = {
       random: "A gameplay random draw ({{what}}) in a tween's or animation's callback: looks draw from crand() / cpick(); a gameplay roll belongs on the game clock.",
       target: "A Phaser tween moving a foot ({{what}}): a foot's place is gameplay. Tween it on the game clock: clockOf(scene).tween({...}).",
       write: "A gameplay state change ({{what}}) in a tween's or animation's callback: it lands on the animation's time. Run it on the game clock (clockOf(scene).tween({...})).",
-      reason: 'A visual-only callback says why: // visual-only: <why>.',
+      reason: 'A listed callback says why: // visual-only: <why> (or // phaser-time debt: <why>).',
     },
     schema: [],
   },
@@ -172,7 +178,7 @@ const noGameplayInTweens = {
     const check = gameplayChecker(context);
     const callback = (prop) => {
       const comments = sourceCode.getCommentsBefore(prop);
-      const marked = comments.find((c) => /^\s*visual-only\b/.test(c.value));
+      const marked = comments.find((c) => LISTED.test(c.value));
       if (marked) {
         if (!precededByVisualOnly(sourceCode, prop)) context.report({ node: prop, messageId: 'reason' });
         return;
@@ -200,9 +206,9 @@ const noGameplayInTweens = {
         } else if (isEventListener(node)) {
           const fn = node.arguments[1];
           if (fn && (fn.type === 'ArrowFunctionExpression' || fn.type === 'FunctionExpression')) {
-            const marked = sourceCode.getCommentsBefore(fn).find((c) => /^\s*visual-only\b/.test(c.value));
+            const marked = sourceCode.getCommentsBefore(fn).find((c) => LISTED.test(c.value));
             if (marked) {
-              if (!/^\s*visual-only:\s*\S/.test(marked.value)) context.report({ node: fn, messageId: 'reason' });
+              if (!LISTED_WHY.test(marked.value)) context.report({ node: fn, messageId: 'reason' });
             } else check(fn);
           }
         }

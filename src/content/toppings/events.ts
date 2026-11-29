@@ -1,5 +1,5 @@
 // Event toppings: they change wave events, rare event drops, shiny feet and hero sightings. The scene reads the stats
-// in src/game/toppingKit.ts (event rolls, flyer time, chests, drops, shinies).
+// in src/core/toppingKit.ts (event rolls, flyer time, chests, drops, shinies).
 // Each topping's role is worked out from its effects (src/data/itemRoles.ts) and npm run golden checks it's in this
 // file; the registry (src/content/toppingData.ts) lists every topping in its deal order.
 

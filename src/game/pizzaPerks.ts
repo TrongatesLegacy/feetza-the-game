@@ -20,6 +20,7 @@ import { save } from '../systems/save';
 import { audio } from '../systems/audio';
 import type { Arena } from './arena';
 import type { Foot } from './Foot';
+import { footPic, pizzaPic } from './view/pictures';
 import type { Pizza } from './Pizza';
 import type { Run } from './Run';
 import { applyAll, Effect, Grows, Op, Phase, Stat, Unit, UnitKind, type EffectData } from '../effects';
@@ -213,13 +214,13 @@ export class PizzaPerkKit {
       run: () => this.run,
       c: (perk) => this.c(perk),
       granting: (perk) => this.with(perk),
-      pk: (p) => this.pk(p),
+      pk: (p) => this.pk(pizzaPic(p)),
       bossFight: () => this.bossOn(),
-      dealDamage: (f, n, source, knock, tag) => host.dealDamage(f, n, source, knock, tag),
+      dealDamage: (f, n, source, knock, tag) => host.dealDamage(footPic(f), n, source, knock, tag),
       recompute: () => host.recompute(),
-      heal: (p, n) => host.healPizza(p, n),
-      kill: (f) => host.kill(f),
-      strike: (f, perk, act, k = 1) => void runAction(act, this.host, { perk, ev: { foot: f }, foot: f, pizza: null, pizzas: [], k: () => k }),
+      heal: (p, n) => host.healPizza(pizzaPic(p), n),
+      kill: (f) => host.kill(footPic(f)),
+      strike: (f, perk, act, k = 1) => void runAction(act, this.host, { perk, ev: { foot: footPic(f) }, foot: footPic(f), pizza: null, pizzas: [], k: () => k }),
     });
     this.host = this.busHost();
     this.bus = new PerkBus(this.host);
@@ -468,7 +469,7 @@ export class PizzaPerkKit {
     // Nonna's Masterpiece: her ladle swats the first stomp(s) of a wave (src/game/pizzaLegends.ts)
     [Custom.Ladle]: ({ foot, ev, pizzas }) => {
       const p = pizzaOf(ev);
-      return !!foot && !!p && this.legends.ladle(foot, p, pizzas);
+      return !!foot && !!p && this.legends.act1.ladle(foot, p, pizzas);
     },
     // Granite Crust: the stomp turns to stone on the pie
     [Custom.Stone]: ({ foot, pizza }) => {
@@ -492,7 +493,7 @@ export class PizzaPerkKit {
     // Sandcastle Citadel: its walls take what the Sundae's leave (src/game/pizzaLegends.ts)
     [Custom.CitadelWall]: ({ foot, ev }) => {
       const p = pizzaOf(ev);
-      return !!foot && !!p && this.legends.citadelStomp(foot, p);
+      return !!foot && !!p && this.legends.act2.citadelStomp(foot, p);
     },
     // ——— the per-foot auras ———
     [Custom.TimeStopArrive]: () => {
@@ -727,19 +728,19 @@ export class PizzaPerkKit {
     [Custom.Portal]: ({ foot: f }) => void (f && this.legends.act3.portalOn(f)),
     [Custom.RoarEnd]: () => this.legends.act3.roarEnd(),
     [Custom.HoleEnd]: () => this.legends.act3.holeEnd(),
-    [Custom.CitadelDown]: ({ perk }) => this.legends.citadelDown(perk),
-    [Custom.TideOff]: () => this.legends.tideOff(),
-    [Custom.BakeFreshen]: ({ ev }) => this.legends.bakeFreshen('wave' in ev ? ev.wave : this.wave()),
-    [Custom.LadleReady]: () => this.legends.ladleReady(),
-    [Custom.CitadelUp]: ({ perk }) => this.legends.citadelUp(perk as PizzaPerk),
-    [Custom.TideReady]: ({ ev, perk }) => this.legends.tideReady('wave' in ev ? ev.wave : this.wave(), perk as PizzaPerk),
-    [Custom.FirstBake]: ({ pizzas }) => this.legends.firstBake(pizzas),
+    [Custom.CitadelDown]: ({ perk }) => this.legends.act2.citadelDown(perk),
+    [Custom.TideOff]: () => this.legends.act2.tideOff(),
+    [Custom.BakeFreshen]: ({ ev }) => this.legends.act1.bakeFreshen('wave' in ev ? ev.wave : this.wave()),
+    [Custom.LadleReady]: () => this.legends.act1.ladleReady(),
+    [Custom.CitadelUp]: ({ perk }) => this.legends.act2.citadelUp(perk as PizzaPerk),
+    [Custom.TideReady]: ({ ev, perk }) => this.legends.act2.tideReady('wave' in ev ? ev.wave : this.wave(), perk as PizzaPerk),
+    [Custom.FirstBake]: ({ pizzas }) => this.legends.act1.firstBake(pizzas),
     [Custom.Act3Timers]: ({ ev }) => this.legends.act3.timersTick('dt' in ev ? ev.dt : 0),
     [Custom.HoleStep]: ({ ev }) => this.legends.act3.holeStep('dt' in ev ? ev.dt : 0),
     [Custom.RippleStep]: ({ ev }) => this.legends.act3.rippleStep('dt' in ev ? ev.dt : 0),
-    [Custom.TideTick]: ({ ev, pizzas }) => this.legends.tideTick('dt' in ev ? ev.dt : 0, pizzas),
-    [Custom.Cannon]: ({ foot }) => void (foot && this.legends.cannon(foot)),
-    [Custom.Tray]: () => this.legends.tray(),
+    [Custom.TideTick]: ({ ev, pizzas }) => this.legends.act2.tideTick('dt' in ev ? ev.dt : 0, pizzas),
+    [Custom.Cannon]: ({ foot }) => void (foot && this.legends.act2.cannon(foot)),
+    [Custom.Tray]: () => this.legends.act1.tray(),
     // ——— Act 4's Legendaries (src/core/legends4.ts) ———
     [Custom.PigeonCatch]: ({ foot, pizzas }) => !!foot && this.legends.act4.catchFoot(foot, pizzas),
     [Custom.DoughTick]: ({ ev }) => this.legends.act4.doughTick('dt' in ev ? ev.dt : 0),

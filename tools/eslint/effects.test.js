@@ -376,6 +376,8 @@ run('no-gameplay-in-tweens', {
     "this.load.once('complete', () => { run.coins = 0; });",
     // listed as visual-only, with a reason
     "sc.tweens.add({ targets: t2, y: 1, duration: 230,\n  // visual-only: the ending's cutscene (dust.spawn is a particle puff)\n  onComplete: () => dust.spawn({ x: 1 }) });",
+    // a known hit on Phaser's time, listed as debt with its reason
+    "sc.tweens.addCounter({ from: 0, to: 1, duration: 360,\n  // phaser-time debt: the cannon pie lands as its picture's flight ends\n  onComplete: () => land() });",
     // a foot's picture (its root) is a look; `this` outside Foot.ts isn't a foot
     "a.sc.tweens.add({ targets: f.root, y: 10, scaleX: 1.1, duration: 120, yoyo: true });",
     "this.tweens.add({ targets: this, x: 10, duration: 100 });",
@@ -412,6 +414,7 @@ run('no-gameplay-in-tweens', {
     { code: 'this.scene.tweens.add({ targets: this.root, alpha: 0, duration: 120, yoyo: true, onYoyo: () => { this.x = this.laneX; } });', filename: 'src/game/Foot.ts', errors: [{ messageId: 'write' }] },
     // a listing needs its reason
     { code: 'sc.tweens.add({ targets: t2, y: 1, duration: 230,\n  // visual-only\n  onComplete: () => dust.spawn({ x: 1 }) });', errors: [{ messageId: 'reason' }] },
+    { code: 'sc.tweens.addCounter({ from: 0, to: 1, duration: 360,\n  // phaser-time debt\n  onComplete: () => land() });', errors: [{ messageId: 'reason' }] },
   ].map((c) => (typeof c === 'string' ? { code: c, errors: [{ messageId: 'call' }] } : c)),
 });
 

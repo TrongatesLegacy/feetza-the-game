@@ -61,7 +61,7 @@ export const ICONS: Record<string, (g: CanvasRenderingContext2D, r: number, col:
   },
 };
 
-/** A heart (the friendly zombies' mark: src/game/zombiePeel.ts), centred, r across. */
+/** A heart (the friendly zombies' mark: src/core/outbreak.ts), centred, r across. */
 function heart(g: CanvasRenderingContext2D, r: number, col: string, ink: string, dy = 0): void {
   g.beginPath();
   g.moveTo(0, r * 0.95 + dy);
@@ -82,7 +82,7 @@ function heart(g: CanvasRenderingContext2D, r: number, col: string, ink: string,
   g.fill();
 }
 
-// the friendly zombies (src/game/zombiePeel.ts): a heart while it hunts, a heart with fangs as it bites, a bomb with
+// the friendly zombies (src/core/outbreak.ts): a heart while it hunts, a heart with fangs as it bites, a bomb with
 // a heart on it and a lit fuse before it bursts
 ICONS.allyHeart = (g, r, col, ink) => heart(g, r, col, ink);
 // hunting: an eye peering out, with a small heart (still yours) on its lid corner

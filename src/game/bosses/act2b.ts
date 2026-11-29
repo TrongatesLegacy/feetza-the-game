@@ -12,7 +12,8 @@ import type { Pizza } from '../Pizza';
 import { type Brain, type Prop, type Takeover, Every, dropOn, heat, hitProp, hitWindup, laneOf, mark, retreat, rnd, screenSplat, shield, takeLane, throwAtPeel, windup } from './kit';
 import { cpick, crand } from '../../systems/cosmeticRandom';
 import { runHeatRank, zombieRevive, zombieReviveText } from '../heatRules';
-import { ZombieLook, canZombify, prepareZombie, stepZombieBuilds } from '../zombieArt';
+import { ZombieLook, prepareZombie, stepZombieBuilds } from '../zombieArt';
+import { canZombify } from '../../core/zombify';
 
 // ——— Batch helpers ———
 

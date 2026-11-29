@@ -89,7 +89,7 @@ export interface Ability {
    *  skipped. */
   custom?: boolean;
   /** Zombie Outbreak (the Zombie Toes peel, and every zombified foot peel on top of its foot's own ability): run by
-   * src/game/zombiePeel.ts, its numbers in ZOMBIE_PERK. */
+   * src/core/outbreak.ts, its numbers in ZOMBIE_PERK. */
   zombie?: boolean;
   /** A hero with no button: his move goes off by itself, once a wave, when this many slices have gone this wave (the
    *  Incredible Bulk: 3; Effect.OnLosses). */
@@ -201,13 +201,13 @@ export function NoButton(name: string, move: MoveId, look: LookData, desc: strin
 }
 
 /** Zombie Outbreak's own peel: all it does is the outbreak's (its smacks turn feet, its kills heal: declared in
- *  src/game/peelEffects.ts, run by src/game/zombiePeel.ts), so it declares nothing of its own. */
+ *  src/game/peelEffects.ts, run by src/core/outbreak.ts), so it declares nothing of its own. */
 export function Outbreak(name: string, look: LookData): Ability {
   const st = styleFor(look, 'damage', { style: 'burst', colour: Colour.Gold });
   return { name, effects: [], look, own: { kind: 'always', effect: null, acts: [] }, kind: 'always', acts: [], main: null, stats: [], charge: 1, color: st.colour, vfx: st.style, zombie: true };
 }
 
-/** Zombie Outbreak's numbers (src/game/zombiePeel.ts). Damage in smacks. */
+/** Zombie Outbreak's numbers (src/core/outbreak.ts). Damage in smacks. */
 export const ZOMBIE_PERK = {
   /** Chance a kill heals a slice on your weakest pizza. */
   killHeal: 0.25,
@@ -1396,7 +1396,7 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Ink(Colour.Purple),
   ),
-  // Zombie Outbreak: all of it is the zombie perk (src/game/zombiePeel.ts), so no effects of its own
+  // Zombie Outbreak: all of it is the zombie perk (src/core/outbreak.ts), so no effects of its own
   'foot:zombie': Outbreak('Zombie Outbreak', Look.Ink(Colour.Green)),
   'foot:robo': Ability(
     'Laser Grid',

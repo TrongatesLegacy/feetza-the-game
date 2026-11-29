@@ -1,5 +1,5 @@
 // Effect.Trick: one of the scene's own tricks, which the topping turns on (docs/effects-plan.md, step 3). The trick
-// itself is the scene's (src/game/toppingKit.ts, src/scenes/GameScene.ts): it asks the run how strongly it's on
+// itself is the scene's (src/core/toppingKit.ts, src/scenes/GameScene.ts): it asks the run how strongly it's on
 // (Run.trick: the levels of every topping declaring it), never which topping it is. A new topping can declare an
 // existing trick and it works with no game code changed.
 //

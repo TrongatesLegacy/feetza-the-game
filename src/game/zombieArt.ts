@@ -32,7 +32,7 @@ import { feetAnimated } from '../systems/graphics';
 import { cosmetic, crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
 import type { Foot } from './Foot';
-import { zombifiableType, type FootArt } from '../data/feet';
+import type { FootArt } from '../data/feet';
 import { Critters, Spring, WorldEmitter, liveQuality } from './liveKit';
 
 type Piece = Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite;
@@ -46,15 +46,6 @@ const FLY = 'lk_fly';
 const INFECT = 0xb6f05a;
 /** The cure's light. */
 const HEAL = 0x9dffc0;
-
-/**
- * Can this foot be zombified right now (the Zombie Loafer's bite and its spread, the zombie peels' zombify and their
- * bite's targets)? Only an ordinary, living foot (zombifiableType: no boss or mini-boss, no boss fight piece, nothing
- * undead), and not one a boss spawned mid-fight, a stand-in (echo, decoy, twin) or one that's a zombie already.
- */
-export function canZombify(f: Foot): boolean {
-  return f.alive && zombifiableType(f.type) && !f.zombified && !f.zombieHold && !f.brain.bossSummon && !f.brain.echo && !f.brain.decoy && !f.brain.twin && !f.link;
-}
 
 /** A canvas whose pixels are read back (often, in row chunks): kept on the CPU (willReadFrequently). */
 export function readCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {

@@ -1,96 +1,171 @@
-// In-play mechanics for the event toppings and the scene's own (src/content/toppings/), each the
-// trick its topping declares (Effect.Trick, src/effects/trick.ts): the kit asks how strongly a trick is on, never
-// which topping it is.
-// The game scene owns one ToppingKit and calls its hooks from the moments that matter (wave start and end,
-// smacks, misses, kills, stomps, boss phases); the kit keeps its own drawn things (the Pizza Drone, laces,
-// cheese strings, dip pots, crumbs, the pizza stone, Sixth Sense glows) and its run state in run.kit.
+// In-play mechanics for the event toppings and the scene's own (src/content/toppings/), each the trick its topping
+// declares (Effect.Trick, src/effects/trick.ts): the kit asks how strongly a trick is on, never which topping it is.
+// The rules are here, in the core (plain state, no Phaser: docs/core-split-plan.md, stage 4); what they look and sound
+// like is src/game/toppingView.ts, told through ToppingLook. The game scene owns one ToppingKit and calls its hooks from
+// the moments that matter (wave start and end, smacks, misses, kills, stomps, boss phases); the kit keeps its run state
+// in run.kit and its props' state here (the laces, the cheese strings, the dip pots, the pizza stone's pizza, the
+// fireballs and napkins in flight).
+//
+// One prop still moves on Phaser's time: the Garlic Dip pot's landing (its place, `at`, is tweened by its picture's
+// Phaser tween in the view, as it always was: docs/core-split-plan.md, stage 3's left-overs).
+//
+// Gameplay randomness is Math.random (rng.play in stage 5); gameplay timing is on the game clock.
 
-import { aliasTweens, clockOf } from '../core/clock';
-import Phaser from 'phaser';
-import { HOVER_Y, TABLE_Y } from '../config';
-import type { Vfx } from './abilities';
+import { HOVER_Y } from '../config';
 import type { ActionData } from '../effects/actions';
-import { rollEvent, type EventId } from './events';
-import type { Clickable } from './arena';
-import type { Foot } from './Foot';
-import type { Fx } from './Fx';
-import type { Pizza } from './Pizza';
-import { Projectiles } from './projectiles';
-import type { Run } from './Run';
-import { Action, Flight, Hit, Prop, Target, Trick, applyAll, Effect as Eff, Op, Phase, Stat, Unit, type EffectData, type TrickId } from '../effects';
+import { rollEvent, type EventId } from './waveEvents';
+import type { Run } from '../game/Run';
+import { Action, Flight, Hit, Prop, Target, Trick, applyAll, Effect as Eff, Op, Phase, Stat, Unit, type EffectData, type TrickId, type Vfx } from '../effects';
 import { Source, type SourceKey } from '../effects/source';
 import type { Ledger } from '../effects/ledger';
-import { audio } from '../systems/audio';
-import { crand } from '../systems/cosmeticRandom';
+import type { GameClock } from './clock';
+import type { FootState } from './foot';
+import type { PizzaState } from './pizza';
+import { throwable } from './targets';
 
+/** Something the peel can smack (a dip pot): its place, hit radius, and what a hit does. */
+export interface KitClickable {
+  readonly x: number;
+  readonly y: number;
+  r: number;
+  priority?: number;
+  alive(): boolean;
+  hit(): void;
+}
 
+/** What the kit reaches the game through: the run, the field and the scene's helpers. */
 export interface KitHost {
-  sc: Phaser.Scene;
-  fx: Fx;
-  fxLayer: Phaser.GameObjects.Container;
-  underLayer: Phaser.GameObjects.Container;
   run(): Run;
-  feet(): Foot[];
-  alivePizzas(): Pizza[];
+  feet(): FootState[];
+  alivePizzas(): PizzaState[];
   peelPos(): { x: number; y: number };
   now(): number;
+  clock(): GameClock;
   inWave(): boolean;
   /** Feet in this wave's plan (Delivery Rush gives big waves longer). */
   planSize(): number;
   /** Damage in smacks (× your smack damage). */
-  damage(f: Foot, smacks: number, o?: { knock?: number; quiet?: boolean; chain?: boolean; tag?: string }): void;
+  damage(f: FootState, smacks: number, o?: { knock?: number; quiet?: boolean; chain?: boolean; tag?: string }): void;
   /** A full smack on this foot (Fold Over, Echo Chamber). */
-  hitFoot(f: Foot, x: number, y: number): void;
+  hitFoot(f: FootState, x: number, y: number): void;
   /** tag: where the STATS tab files the damage ('kit' when unset). */
-  effects(fx: ActionData[], ctx: { foot?: Foot; x?: number; y?: number }, color: number, vfx: Vfx, tag?: string): void;
+  effects(fx: ActionData[], ctx: { foot?: FootState; x?: number; y?: number }, color: number, vfx: Vfx, tag?: string): void;
   /** Tips (heat's tip rate applied by the scene). */
   tips(n: number, x: number, y: number): void;
-  heal(p: Pizza, n: number): void;
+  heal(p: PizzaState, n: number): void;
   /** Charge the meter (or bring a timed passive forward) by this fraction. */
   charge(frac: number): void;
   bankCrusts(n: number, x: number, y: number): void;
-  addClickable(c: Clickable): void;
+  addClickable(c: KitClickable): void;
   recompute(): void;
   smackRadius(): number;
 }
 
-const INK = 0x2a1810;
+/** Two feet tied together (Tied Laces) or strung with cheese (Mozzarella Web), for t more seconds. */
+export interface Tie {
+  a: FootState;
+  b: FootState;
+  t: number;
+}
+
+/** A flight on the game clock (Wood-Fired's fireball, Spare Napkin's napkin): where it is now. */
+export interface Flier {
+  x: number;
+  y: number;
+  scale: number;
+  angle: number;
+}
+
+/** A Garlic Dip pot on the table: where it is (the smack reads it; its picture follows) and whether it's been taken. */
+export interface Dip {
+  at: { x: number; y: number };
+  done: boolean;
+}
+
+/** What the kit's rules tell their view (src/game/toppingView.ts draws it). The view never writes the state, but for
+ *  the dip pot's fall (above). */
+export interface ToppingLook {
+  /** Every frame in a wave: the laces and cheese strings. */
+  draw: (laces: readonly Tie[], webs: readonly Tie[]) => void;
+  /** Wave over: the laces, glows and drone put away. */
+  hide: () => void;
+  delivered: () => void;
+  interest: (n: number) => void;
+  /** Doorbell: where a foot is about to arrive. */
+  bell: (x: number, y: number) => void;
+  /** Sixth Sense: a foot about to stomp glows (or stops). */
+  sense: (f: FootState, soon: boolean) => void;
+  napkinNinja: (x: number, y: number) => void;
+  doubleCheese: (p: PizzaState) => void;
+  /** Tied Laces: the other foot felt it. */
+  laceHit: (f: FootState) => void;
+  /** A kit's second smack landed (FOLD!). */
+  label: (f: FootState, label: string) => void;
+  /** Pizza Stone: under the middle pizza, its stomp blocked, and gone. */
+  stoneOn: (p: PizzaState) => void;
+  stoneBlock: (p: PizzaState) => void;
+  stoneOff: () => void;
+  partyPopper: () => void;
+  secondLook: () => void;
+  spin: (x: number, y: number) => void;
+  /** Pizza Drone: off (no topping), its place each frame (`on`: in a wave), its zap (then its kick, after the hit). */
+  droneOff: () => void;
+  droneStep: (p: { x: number; y: number }, on: boolean, real: number) => void;
+  droneZap: (f: FootState) => void;
+  droneKick: () => void;
+  tied: (a: FootState, b: FootState) => void;
+  web: (f: FootState) => void;
+  fireball: (b: Flier) => void;
+  fireballAt: (b: Flier) => void;
+  fireballEnd: (b: Flier) => void;
+  fireballHit: (f: FootState) => void;
+  /** Echo Chamber's ghost peel (and its ECHO! when it finds a foot). */
+  echo: (x: number, y: number) => void;
+  echoHit: (x: number, y: number) => void;
+  napkin: (n: Flier) => void;
+  napkinAt: (n: Flier) => void;
+  napkinEnd: (n: Flier) => void;
+  napkinHeal: (p: PizzaState) => void;
+  shinyCrusts: (f: FootState, pay: number) => void;
+  dipDrop: (d: Dip) => void;
+  dipTaken: (d: Dip) => void;
+  dipGone: (d: Dip) => void;
+  crumb: (x: number, y: number) => void;
+  /** The crumbs' count (0: ten made a Golden Crust). */
+  crumbCount: (x: number, y: number, n: number) => void;
+  destroy: () => void;
+}
+
 /** Most Golden Crusts Shiny Hunter pays in a run. */
 const SHINY_CRUST_CAP = 100;
-/** The Pizza Drone's size on screen. */
-const D_SCALE = 0.64;
 const ticks = (l: number) => Math.max(0, l - 1);
+/** One of a list, by the gameplay roll (Phaser.Utils.Array.GetRandom's draw). */
+const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 
 export class ToppingKit {
-  private drone: Phaser.GameObjects.Image | null = null;
-  private rotor: Phaser.GameObjects.Image | null = null;
+  readonly view: ToppingLook;
   private droneT = 0;
-  private dronePos = { x: 0, y: 0 };
-  private g: Phaser.GameObjects.Graphics;
-  private laces: { a: Foot; b: Foot; t: number }[] = [];
+  private laces: Tie[] = [];
   private laceT = 0;
-  private webs: { a: Foot; b: Foot; t: number }[] = [];
-  private glows = new Map<Foot, Phaser.GameObjects.Image>();
-  private sensed = new WeakSet<Foot>();
-  private rung = new WeakSet<Foot>();
-  private crit = new WeakSet<Foot>();
+  private webs: Tie[] = [];
+  private sensed = new WeakSet<FootState>();
+  private rung = new WeakSet<FootState>();
+  private crit = new WeakSet<FootState>();
   private landed = 0;
   /** True while a smack the kit made itself is landing (it doesn't count or echo). */
   private inner = false;
   private waveT0 = 0;
   private stoneLeft = 0;
-  private stone: Phaser.GameObjects.Image | null = null;
-  private stonePizza: Pizza | null = null;
-  private napkinLost: Pizza[] = [];
-  private shareAcc = new WeakMap<Pizza, number>();
+  private stonePizza: PizzaState | null = null;
+  private napkinLost: PizzaState[] = [];
+  private shareAcc = new WeakMap<PizzaState, number>();
   /** Events that came back this wave (Second Look): they don't come back again. */
   private retried = new Set<EventId>();
   // Dough Spinner
   private spin = { lastX: 0, lastY: 0, heading: NaN, acc: 0, still: 0, cool: 0 };
 
-  constructor(private h: KitHost) {
-    this.g = h.sc.add.graphics();
-    h.fxLayer.add(this.g);
+  constructor(private h: KitHost, view: ToppingLook) {
+    this.view = view;
   }
 
   private get run(): Run {
@@ -123,7 +198,7 @@ export class ToppingKit {
     const now = this.h.now();
     // Spare Napkin: the first slices lost this wave grow back
     const back = this.napkinLost.filter((p) => !p.dead);
-    back.forEach((p, i) => clockOf(this.h.sc).after(500 + i * 260, () => this.napkin(p)));
+    back.forEach((p, i) => this.later(500 + i * 260, () => this.napkin(p)));
     this.napkinLost = [];
     // Delivery Rush: a quick wave pays (big waves get a little longer)
     const rush = this.lv(Trick.DeliveryRush);
@@ -131,7 +206,7 @@ export class ToppingKit {
       const limit = 20 + Math.max(0, this.h.planSize() - 10);
       if (now - this.waveT0 < limit) {
         this.h.tips(30 * rush, 960, 360);
-        this.h.fx.quip(960, 300, 'DELIVERY RUSH!', '#ffd23f', 50, 0);
+        this.view.delivered();
       }
     }
     // Tip Interest: a share of the tips you're holding
@@ -139,7 +214,7 @@ export class ToppingKit {
       const n = Math.min(40, Math.floor(this.run.coins * 0.05));
       if (n > 0) {
         this.run.coins += n;
-        this.h.fx.quip(960, 250, `+${n} INTEREST`, '#ffd23f', 40, 0);
+        this.view.interest(n);
       }
     }
     this.hide();
@@ -149,16 +224,12 @@ export class ToppingKit {
   hide(): void {
     this.laces = [];
     this.webs = [];
-    this.g.clear();
-    this.clearGlows();
+    this.view.hide();
     this.removeStone();
-    this.drone?.setVisible(false);
-    this.rotor?.setVisible(false);
   }
 
   /** Every frame while a wave is being fought. dt is game time, real is wall time. */
   tick(dt: number, real: number): void {
-    const st = this.run.stats;
     this.droneTick(dt, real);
     this.spinTick(real);
     // Tied Laces
@@ -175,7 +246,7 @@ export class ToppingKit {
     this.laces = this.laces.filter((l) => l.t > 0 && l.a.alive && l.b.alive);
     for (const w of this.webs) w.t -= dt;
     this.webs = this.webs.filter((w) => w.t > 0 && w.a.alive && w.b.alive);
-    this.draw();
+    this.view.draw(this.laces, this.webs);
     // Sixth Sense: feet about to stomp glow red
     if (this.lv(Trick.SixthSense)) this.senseTick();
     // Doorbell: where each foot is about to arrive glows
@@ -183,13 +254,12 @@ export class ToppingKit {
       if (f.state !== 'enter' || f.held || f.pinned || this.rung.has(f) || f.isBossLike) continue;
       this.rung.add(f);
       this.crit.add(f);
-      this.bell(f.laneX ?? f.x, HOVER_Y - 40);
+      this.view.bell(f.laneX ?? f.x, HOVER_Y - 40);
     }
-    void st;
   }
 
   /** Cold Feet: regular feet move at half speed for the first 5 s of a wave. */
-  footPace(f: Foot): number {
+  footPace(f: FootState): number {
     return this.lv(Trick.ColdFeet) && !f.isBossLike && this.h.now() - this.waveT0 < 5 ? 0.5 : 1;
   }
 
@@ -207,11 +277,11 @@ export class ToppingKit {
     const f = this.nearest(x, y, 900);
     if (!f) return;
     this.h.effects([Action.Throw(Prop.Napkin, Flight.Straight, Hit.None, Target.Struck, Action.Stun(Unit.Seconds(0.5), Target.Struck))], { foot: f }, 0xfff4e0, 'burst');
-    this.h.fx.quip(x, y - 60, 'NAPKIN!', '#fff4e0', 30);
+    this.view.napkinNinja(x, y);
   }
 
   /** A smack landed on f (combo already counted). */
-  onSmackLanded(f: Foot, x: number, y: number): void {
+  onSmackLanded(f: FootState, x: number, y: number): void {
     if (this.inner) return;
     this.landed++;
     const r = this.run;
@@ -221,7 +291,7 @@ export class ToppingKit {
       const weakest = [...this.h.alivePizzas()].filter((p) => p.slices < p.maxSlices).sort((a, b) => a.slices / a.maxSlices - b.slices / b.maxSlices)[0];
       if (weakest) {
         this.h.heal(weakest, 1);
-        this.h.fx.quip(weakest.x, weakest.surfaceY - 160, 'DOUBLE CHEESE!', '#ffd23f', 38);
+        this.view.doubleCheese(weakest);
       }
     }
     // Tied Laces: the other foot feels it
@@ -229,7 +299,7 @@ export class ToppingKit {
       const other = l.a === f ? l.b : l.b === f ? l.a : null;
       if (other && other.alive) {
         this.h.damage(other, 0.5 + 0.25 * ticks(this.lv(Trick.TiedLaces)), { chain: true });
-        other.flash(0xfff4e0, 70);
+        this.view.laceHit(other);
       }
     }
     // Fold Over: every 4th (3rd) smack hits twice
@@ -247,14 +317,14 @@ export class ToppingKit {
   }
 
   /** Doorbell: a foot's first smack after it arrives is a crit. */
-  forceCrit(f: Foot): boolean {
+  forceCrit(f: FootState): boolean {
     if (!this.crit.has(f)) return false;
     this.crit.delete(f);
     return true;
   }
 
   /** Damage multiplier on a foot (Sixth Sense). */
-  dmgMult(f: Foot): number {
+  dmgMult(f: FootState): number {
     return this.sensed.has(f) ? 1.25 : 1;
   }
 
@@ -264,10 +334,10 @@ export class ToppingKit {
   }
 
   /** Head Chef: one more foot (or the same one again) for every throw. */
-  extraThrow(picks: Foot[]): Foot[] {
+  extraThrow<F extends FootState>(picks: F[], feet: readonly F[]): F[] {
     if (!this.lv(Trick.HeadChef) || !picks.length) return picks;
-    const others = this.h.feet().filter((f) => Projectiles.ok(f) && !picks.includes(f));
-    return [...picks, others.length ? Phaser.Utils.Array.GetRandom(others) : picks[0]];
+    const others = feet.filter((f) => throwable(f) && !picks.includes(f));
+    return [...picks, others.length ? pick(others) : picks[0]];
   }
 
   /** On the capped build (the ledger's Tricks phase): The Last Slice and Midnight Snack. Tips stay under their cap. */
@@ -293,7 +363,7 @@ export class ToppingKit {
 
   // ——— kills, stomps, pizzas ———
 
-  onKill(f: Foot, rollDrop: (ev: EventId) => void): void {
+  onKill(f: FootState, rollDrop: (ev: EventId) => void): void {
     const st = this.run.stats;
     const x = f.cx;
     const y = f.cy;
@@ -303,7 +373,7 @@ export class ToppingKit {
     if (f.shiny && pay > 0) {
       k.shinyCrusts += pay;
       this.h.bankCrusts(pay, x, y);
-      this.h.fx.quip(f.x, f.cy - 210, `+${pay} GOLDEN CRUSTS`, '#ffd23f', 40);
+      this.view.shinyCrusts(f, pay);
     }
     // Mimic Whisperer: an opened mimic beaten still rolls its drop
     if (f.type.id === 'mimic' && st.mimicDrop > 0) rollDrop('mimic');
@@ -315,19 +385,16 @@ export class ToppingKit {
   }
 
   /** Pizza Stone: the middle pizza's first stomp each wave is blocked. */
-  stoneBlock(p: Pizza): boolean {
+  stoneBlock(p: PizzaState): boolean {
     if (this.stoneLeft <= 0 || p !== this.stonePizza) return false;
     this.stoneLeft--;
-    this.h.fx.ring(p.x, p.surfaceY - 20, 0xb07a4a, 2.2, 0.4);
-    this.h.fx.quip(p.x, p.surfaceY - 140, 'PIZZA STONE!', '#e0b080', 44);
-    audio.sfx('sfx_shield');
-    if (this.stone) this.h.sc.tweens.add({ targets: this.stone, scaleY: { from: this.stone.scaleY * 0.8, to: this.stone.scaleY }, duration: 200, ease: 'Back.Out' });
+    this.view.stoneBlock(p);
     if (this.stoneLeft <= 0) this.removeStone();
     return true;
   }
 
   /** Slices a stomp took (Spare Napkin remembers the first ones each wave). */
-  noteLoss(p: Pizza, n: number): void {
+  noteLoss(p: PizzaState, n: number): void {
     const l = this.lv(Trick.SpareNapkin);
     for (let i = 0; i < n && this.napkinLost.length < l; i++) this.napkinLost.push(p);
   }
@@ -336,9 +403,9 @@ export class ToppingKit {
    * Pizza Party: a stomp is shared out, half on the stomped pizza and a quarter on each neighbour (three
    * quarters with one neighbour). Fractions carry over. Returns whole slices to take now, or null when off.
    */
-  share(p: Pizza, dmg: number, nbrs: Pizza[]): [Pizza, number][] | null {
+  share<P extends PizzaState>(p: P, dmg: number, nbrs: P[]): [P, number][] | null {
     if (!this.lv(Trick.PizzaParty) || !nbrs.length) return null;
-    const parts: [Pizza, number][] = [[p, nbrs.length === 1 ? 0.75 : 0.5], ...nbrs.slice(0, 2).map((q): [Pizza, number] => [q, 0.25])];
+    const parts: [P, number][] = [[p, nbrs.length === 1 ? 0.75 : 0.5], ...nbrs.slice(0, 2).map((q): [P, number] => [q, 0.25])];
     return parts.map(([q, k]) => {
       const acc = (this.shareAcc.get(q) ?? 0) + dmg * k;
       const whole = Math.floor(acc + 1e-6);
@@ -357,10 +424,7 @@ export class ToppingKit {
   /** A boss changed phase (Party Popper). */
   onPhase(): void {
     if (!this.lv(Trick.PartyPopper)) return;
-    for (let i = 0; i < 7; i++) this.h.fx.party(200 + i * 253, 160 + crand() * 120, 26);
-    audio.sfx('sfx_pop');
-    audio.sfx('sfx_combo', { rate: 1.3 });
-    this.h.fx.quip(960, 470, 'PARTY POPPER!', '#ff7ad9', 60, -3);
+    this.view.partyPopper();
     for (const f of this.h.feet()) if (f.alive && f.hittable) f.stun(f.isBossLike ? 0.5 : 1);
   }
 
@@ -390,14 +454,14 @@ export class ToppingKit {
       let e = rollEvent(i === 0 && st.eventAlways ? 1 : chance, out.includes('sighting') ? 0 : sighting);
       if (!e) continue;
       // Bird Feeder: chests mostly become flyers
-      if ((e === 'chest' || e === 'mimic') && st.flyerBias && Math.random() < 0.6) e = Phaser.Utils.Array.GetRandom(['balloon', 'balloon', 'drone', 'drone', 'moth', 'seagull'] as EventId[]);
+      if ((e === 'chest' || e === 'mimic') && st.flyerBias && Math.random() < 0.6) e = pick(['balloon', 'balloon', 'drone', 'drone', 'moth', 'seagull'] as EventId[]);
       // Skeleton Key: fewer mimics
       if (e === 'mimic' && Math.random() >= st.mimicMult) e = 'chest';
       // two events in a wave: never two chests (they'd land on the same spot)
       const box = (x: EventId) => x === 'chest' || x === 'mimic';
-      if (box(e) && out.some(box)) e = Phaser.Utils.Array.GetRandom(['balloon', 'drone', 'moth', 'seagull'] as EventId[]);
+      if (box(e) && out.some(box)) e = pick(['balloon', 'drone', 'moth', 'seagull'] as EventId[]);
       // the delivery drone brings a slice: only when a pizza is missing one (another flyer otherwise)
-      if (e === 'drone' && !hurt) e = Phaser.Utils.Array.GetRandom(['balloon', 'balloon', 'balloon', 'moth', 'moth', 'seagull'] as EventId[]);
+      if (e === 'drone' && !hurt) e = pick(['balloon', 'balloon', 'balloon', 'moth', 'moth', 'seagull'] as EventId[]);
       out.push(e);
     }
     return out;
@@ -407,7 +471,7 @@ export class ToppingKit {
   eventMissed(id: EventId): void {
     if (!this.run.stats.eventRetry || this.retried.has(id) || this.run.kit.retry || !this.h.inWave()) return;
     this.run.kit.retry = id;
-    this.h.fx.quip(960, 260, 'SECOND LOOK: IT’LL BE BACK', '#c9f0ff', 36, 0);
+    this.view.secondLook();
   }
 
   /** Event drop roll with the drop toppings (a smaller roll is a better one). */
@@ -469,9 +533,7 @@ export class ToppingKit {
       s.acc = 0;
       s.cool = 0.3;
       this.h.charge(l >= 2 ? 0.09 : 0.06);
-      this.h.fx.ring(p.x, p.y, 0xf6e6c4, 1.1, 1);
-      this.h.fx.quip(p.x, p.y - 80, 'SPIN!', '#f6e6c4', 28);
-      audio.sfx('sfx_whoosh', { volume: 0.4, rate: 1.5, throttle: 120 });
+      this.view.spin(p.x, p.y);
     }
   }
 
@@ -479,97 +541,30 @@ export class ToppingKit {
   private droneTick(dt: number, real: number): void {
     const l = this.lv(Trick.PizzaDrone);
     if (!l) {
-      if (this.drone) {
-        this.drone.destroy();
-        this.rotor?.destroy();
-        this.drone = this.rotor = null;
-      }
+      this.view.droneOff();
       return;
     }
     const p = this.h.peelPos();
-    if (!this.drone) {
-      this.dronePos = { x: p.x - 120, y: p.y - 110 };
-      this.drone = this.h.sc.add.image(this.dronePos.x, this.dronePos.y, 'tp_drone').setScale(D_SCALE);
-      this.rotor = this.h.sc.add.image(this.dronePos.x, this.dronePos.y, 'tp_rotor').setScale(D_SCALE).setAlpha(0.85);
-      this.h.fxLayer.add([this.drone, this.rotor]);
-    }
     const on = this.h.inWave();
-    this.drone.setVisible(on);
-    this.rotor!.setVisible(on);
+    this.view.droneStep(p, on, real);
     if (!on) return;
-    // it trails the peel up and to the left, bobbing, and leans into its flight
-    const t = this.h.now();
-    // beside the peel's head, kept on screen (the peel often works near the top)
-    const tx = Phaser.Math.Clamp(p.x - 130, 70, 1850);
-    const ty = Phaser.Math.Clamp(p.y - 70, 90, 900) + Math.sin(t * 3.1) * 10;
-    const vx = (tx - this.dronePos.x) * Math.min(1, real * 4);
-    this.dronePos.x += vx;
-    this.dronePos.y += (ty - this.dronePos.y) * Math.min(1, real * 4);
-    this.drone.setPosition(this.dronePos.x, this.dronePos.y).setRotation(Phaser.Math.Clamp(vx * 0.02, -0.35, 0.35));
-    // the rotor blur flickers like it's spinning
-    this.rotor!.setPosition(this.dronePos.x, this.dronePos.y - 75 * D_SCALE).setScale(D_SCALE * (0.7 + 0.3 * Math.abs(Math.sin(t * 40))), D_SCALE).setRotation(this.drone.rotation);
     this.droneT += dt;
     if (this.droneT < 2) return;
     // it reaches twice as far as your smack, measured from the peel
     const f = this.nearest(p.x, p.y, this.h.smackRadius() * 2);
     if (!f) return;
     this.droneT = 0;
-    this.h.fx.lightning(this.dronePos.x, this.dronePos.y + 45, f.cx, f.cy);
-    this.h.fx.glint(this.dronePos.x, this.dronePos.y + 45, 3);
-    audio.sfx('sfx_zap', { volume: 0.55, rate: 1.4, throttle: 80 });
+    this.view.droneZap(f);
     // a quarter of a smack, and another quarter each level
     this.h.damage(f, 0.25 * l, { knock: 60, tag: 'kit:drone' });
-    this.h.sc.tweens.add({ targets: this.drone, scale: { from: D_SCALE * 1.15, to: D_SCALE }, duration: 180, ease: 'Back.Out' });
+    this.view.droneKick();
   }
 
-  // ——— drawn bits ———
-
-  private draw(): void {
-    const g = this.g;
-    g.clear();
-    // shoelaces: a white lace with red tips, sagging between two feet, a bow in the middle
-    for (const l of this.laces) {
-      const a = Math.min(1, l.t * 2);
-      const mx = (l.a.cx + l.b.cx) / 2;
-      const my = (l.a.cy + l.b.cy) / 2 + 60 + Math.sin(this.h.now() * 5) * 6;
-      const curve = new Phaser.Curves.QuadraticBezier(new Phaser.Math.Vector2(l.a.cx, l.a.cy + 30), new Phaser.Math.Vector2(mx, my), new Phaser.Math.Vector2(l.b.cx, l.b.cy + 30));
-      for (const [w, c] of [[26, INK], [15, 0xfff4e0]] as const) {
-        g.lineStyle(w, c, a);
-        curve.draw(g, 24);
-      }
-      // red aglets where the lace meets each foot
-      for (const e of [l.a, l.b]) {
-        g.fillStyle(INK, a).fillCircle(e.cx, e.cy + 30, 11);
-        g.fillStyle(0xe5402a, a).fillCircle(e.cx, e.cy + 30, 7);
-      }
-      const mid = curve.getPoint(0.5);
-      for (const s of [-1, 1]) {
-        g.fillStyle(INK, a).fillEllipse(mid.x + s * 20, mid.y, 40, 26);
-        g.fillStyle(0xfff4e0, a).fillEllipse(mid.x + s * 20, mid.y, 30, 17);
-      }
-      g.fillStyle(INK, a).fillCircle(mid.x, mid.y, 10);
-      g.fillStyle(0xe5402a, a).fillCircle(mid.x, mid.y, 6);
-    }
-    // cheese strings: stretchy yellow strands that droop and thin out as they wear off
-    for (const w of this.webs) {
-      const a = Math.min(1, w.t * 1.5);
-      for (let i = 0; i < 2; i++) {
-        const sag = 40 + i * 26 + Math.sin(this.h.now() * 4 + i) * 8;
-        const mx = (w.a.cx + w.b.cx) / 2;
-        const my = (w.a.cy + w.b.cy) / 2 + sag;
-        const curve = new Phaser.Curves.QuadraticBezier(new Phaser.Math.Vector2(w.a.cx, w.a.cy + i * 14), new Phaser.Math.Vector2(mx, my), new Phaser.Math.Vector2(w.b.cx, w.b.cy + i * 14));
-        const th = 2 + 3 * Math.min(1, w.t / 3);
-        for (const [lw, c] of [[th * 2 + 8, 0x8a5a10], [th * 2 + 3, 0xffc93a], [th, 0xfff0a0]] as const) {
-          g.lineStyle(lw, c, a);
-          curve.draw(g, 20);
-        }
-      }
-    }
-  }
+  // ——— the tricks ———
 
   private tie(): void {
-    const live = this.h.feet().filter((f) => Projectiles.ok(f) && !this.laces.some((l) => l.a === f || l.b === f));
-    let best: [Foot, Foot] | null = null;
+    const live = this.h.feet().filter((f) => throwable(f) && !this.laces.some((l) => l.a === f || l.b === f));
+    let best: [FootState, FootState] | null = null;
     let bd = 700;
     for (let i = 0; i < live.length; i++)
       for (let j = i + 1; j < live.length; j++) {
@@ -581,14 +576,13 @@ export class ToppingKit {
       }
     if (!best) return;
     this.laces.push({ a: best[0], b: best[1], t: 5 });
-    this.h.fx.quip((best[0].cx + best[1].cx) / 2, Math.min(best[0].cy, best[1].cy) - 110, 'TIED!', '#fff4e0', 36);
-    audio.sfx('sfx_tossrope', { volume: 0.6 });
+    this.view.tied(best[0], best[1]);
   }
 
-  private web(f: Foot): void {
+  private web(f: FootState): void {
     const near = this.h
       .feet()
-      .filter((o) => o !== f && Projectiles.ok(o))
+      .filter((o) => o !== f && throwable(o))
       .map((o) => ({ o, d: Math.hypot(o.cx - f.cx, o.cy - f.cy) }))
       .filter((x) => x.d < 600)
       .sort((a, b) => a.d - b.d)
@@ -601,26 +595,25 @@ export class ToppingKit {
       }
       this.webs.push({ a: f, b: o, t: 3 });
     }
-    audio.sfx('sfx_hitsplat', { volume: 0.5, rate: 1.3, throttle: 120 });
-    this.h.fx.quip(f.x, f.cy - 120, 'CHEESY!', '#ffd23f', 30);
+    this.view.web(f);
   }
 
-  private fireball(f: Foot): void {
+  /** Wood-Fired: a fireball flies from the peel to the foot (160 ms on the game clock) and bursts on it. */
+  private fireball(f: FootState): void {
     const p = this.h.peelPos();
-    const ball = this.h.sc.add.image(p.x, p.y, 'glow').setTint(0xff7a2a).setBlendMode(Phaser.BlendModes.ADD).setScale(0.9);
-    this.h.fxLayer.add(ball);
-    clockOf(this.h.sc).tween({
-      targets: ball,
+    const b: Flier = { x: p.x, y: p.y, scale: 0.9, angle: 0 };
+    this.view.fireball(b);
+    this.h.clock().tween({
+      targets: b,
       x: f.cx,
       y: f.cy,
       scale: 0.5,
       duration: 160,
+      onUpdate: () => this.view.fireballAt(b),
       onComplete: () => {
-        ball.destroy();
+        this.view.fireballEnd(b);
         if (!f.alive) return;
-        this.h.fx.explosion(f.cx, f.cy, 130);
-        this.h.fx.quip(f.x, f.cy - 140, 'WOOD-FIRED!', '#ff9f1c', 40);
-        audio.sfx('sfx_fire', { volume: 0.8 });
+        this.view.fireballHit(f);
         this.again(() => this.h.effects([Action.Damage(Unit.Mult(4), Target.Struck), Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Struck)], { foot: f }, 0xff7a2a, 'fire', 'kit:woodfired'), f);
       },
     });
@@ -629,53 +622,21 @@ export class ToppingKit {
   private echo(x: number, y: number): void {
     this.later(500, () => {
       if (!this.h.inWave()) return;
-      const ghost = this.h.sc.add.image(x, y, 'peel').setOrigin(0.5, 100 / 360).setScale(0.6).setAngle(-62).setAlpha(0.8).setTint(0x9fe8ff);
-      this.h.fxLayer.add(ghost);
-      this.h.sc.tweens.add({ targets: ghost, angle: -28, alpha: 0, scale: 0.7, duration: 520, ease: 'Quad.Out', onComplete: () => ghost.destroy() });
-      this.h.fx.ring(x, y, 0x9fe8ff, 0.9, 1);
+      this.view.echo(x, y);
       const f = this.nearest(x, y, this.h.smackRadius() + 40);
       if (!f) return;
-      this.h.fx.quip(x, y - 70, 'ECHO!', '#9fe8ff', 30);
+      this.view.echoHit(x, y);
       this.again(() => this.h.hitFoot(f, x, y), f);
     });
-  }
-
-  private bell(x: number, y: number): void {
-    const glow = this.h.sc.add.image(x, y, 'glow').setTint(0xffe27a).setBlendMode(Phaser.BlendModes.ADD).setScale(1.6, 1).setAlpha(0);
-    this.h.fxLayer.add(glow);
-    this.h.sc.tweens.add({ targets: glow, alpha: 0.75, duration: 250, yoyo: true, hold: 500, onComplete: () => glow.destroy() });
-    this.h.fx.ring(x, y + 30, 0xffe27a, 1.2, 0.4);
-    audio.sfx('sfx_shortorder_bell', { volume: 0.25, rate: 1.4, throttle: 400 });
   }
 
   private senseTick(): void {
     for (const f of this.h.feet()) {
       const soon = f.alive && f.state === 'descend' && !f.phased && (f.stompY - f.y) / Math.max(f.vy, 180) < 1;
-      let gl = this.glows.get(f);
-      if (soon) {
-        this.sensed.add(f);
-        if (!gl) {
-          gl = this.h.sc.add.image(f.cx, f.cy, 'glow').setTint(0xff2a2a).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
-          this.h.fxLayer.add(gl);
-          this.glows.set(f, gl);
-          this.h.sc.tweens.add({ targets: gl, alpha: 0.95, duration: 120 });
-          f.flash(0xff4040, 160);
-        }
-        const pulse = 1 + 0.12 * Math.sin(this.h.now() * 18);
-        gl.setPosition(f.cx, f.cy).setScale(1.9 * f.scale * pulse, 2.3 * f.scale * pulse);
-      } else {
-        this.sensed.delete(f);
-        if (gl) {
-          gl.destroy();
-          this.glows.delete(f);
-        }
-      }
+      if (soon) this.sensed.add(f);
+      else this.sensed.delete(f);
+      this.view.sense(f, soon);
     }
-  }
-
-  private clearGlows(): void {
-    for (const g of this.glows.values()) g.destroy();
-    this.glows.clear();
   }
 
   private placeStone(): void {
@@ -685,81 +646,61 @@ export class ToppingKit {
     const p = ps[Math.floor((ps.length - 1) / 2)];
     if (!p) return;
     this.stonePizza = p;
-    this.stone = this.h.sc.add.image(p.x, p.surfaceY + 10, 'tp_stone').setScale(p.scale * 1.15).setAlpha(0);
-    this.h.underLayer.add(this.stone);
-    this.h.sc.tweens.add({ targets: this.stone, alpha: 1, duration: 400 });
+    this.view.stoneOn(p);
   }
 
   private removeStone(): void {
-    if (this.stone) {
-      const s = this.stone;
-      this.h.sc.tweens.add({ targets: s, alpha: 0, duration: 300, onComplete: () => s.destroy() });
-    }
-    this.stone = null;
+    this.view.stoneOff();
     this.stonePizza = null;
   }
 
-  /** Spare Napkin: a napkin floats down onto the pizza and a slice grows back. */
-  private napkin(p: Pizza): void {
-    if (p.dead || !p.root.scene) return;
-    const n = this.h.sc.add.image(p.x + 140, p.surfaceY - 260, 't_napkin').setScale(0.6).setAngle(-30);
-    this.h.fxLayer.add(n);
-    clockOf(this.h.sc).tween({
+  /** Spare Napkin: a napkin floats down onto the pizza (520 ms on the game clock) and a slice grows back. */
+  private napkin(p: PizzaState): void {
+    if (p.dead || p.removed) return;
+    const n: Flier = { x: p.x + 140, y: p.surfaceY - 260, scale: 0.6, angle: -30 };
+    this.view.napkin(n);
+    this.h.clock().tween({
       targets: n,
       x: p.x,
       y: p.surfaceY - 40,
       angle: 12,
       duration: 520,
       ease: 'Sine.InOut',
+      onUpdate: () => this.view.napkinAt(n),
       onComplete: () => {
-        this.h.sc.tweens.add({ targets: n, alpha: 0, scale: 0.4, duration: 260, onComplete: () => n.destroy() });
+        this.view.napkinEnd(n);
         if (p.dead) return;
         this.h.heal(p, 1);
-        this.h.fx.quip(p.x, p.surfaceY - 160, 'SPARE NAPKIN!', '#fff4e0', 36);
+        this.view.napkinHeal(p);
       },
     });
   }
 
   /** Garlic Dip: a dip pot drops to the table; smack it for tips before it goes. */
   private dropDip(x: number, y: number): void {
-    // (where it is: state the smack reads; the picture follows it)
-    const at = { x, y };
-    const pot = this.h.sc.add.image(x, y, 'tp_dip').setScale(0.5);
-    aliasTweens(pot, at);
-    this.h.fxLayer.add(pot);
-    const floor = TABLE_Y - 70;
-    let done = false;
-    // (it lands on Phaser's time still, as it always has: core-split-plan.md, stage 3's left-overs)
-    this.h.sc.tweens.add({ targets: at, y: floor, duration: 520, ease: 'Bounce.Out', onUpdate: () => (pot.y = at.y) });
-    this.h.sc.tweens.add({ targets: pot, scale: { from: 0.3, to: 0.5 }, duration: 260, ease: 'Back.Out' });
-    const wob = this.h.sc.tweens.add({ targets: pot, angle: { from: -6, to: 6 }, duration: 260, yoyo: true, repeat: -1, delay: 600 });
-    const gone = () => {
-      done = true;
-      wob.stop();
-    };
+    const d: Dip = { at: { x, y }, done: false };
+    this.view.dipDrop(d);
     this.h.addClickable({
       get x() {
-        return at.x;
+        return d.at.x;
       },
       get y() {
-        return at.y;
+        return d.at.y;
       },
       r: 70,
       priority: 1,
-      alive: () => !done && this.h.inWave(),
+      alive: () => !d.done && this.h.inWave(),
       hit: () => {
-        if (done) return;
-        gone();
-        this.h.fx.party(pot.x, pot.y - 20, 18);
-        audio.sfx('sfx_pop', { volume: 0.7 });
-        this.h.tips(5, pot.x, pot.y);
-        this.h.sc.tweens.add({ targets: pot, y: pot.y - 160, alpha: 0, angle: 160, duration: 420, onComplete: () => pot.destroy() });
+        if (d.done) return;
+        d.done = true;
+        this.view.dipTaken(d);
+        this.h.tips(5, d.at.x, d.at.y);
       },
     });
     this.later(6000, () => {
-      if (done) return;
-      gone();
-      this.h.sc.tweens.add({ targets: pot, alpha: 0, duration: 300, onComplete: () => pot.destroy() });
+      if (d.done) return;
+      d.done = true;
+      this.view.dipGone(d);
     });
   }
 
@@ -767,24 +708,21 @@ export class ToppingKit {
   private crumb(x: number, y: number): void {
     const k = this.run.kit;
     k.crumbs++;
-    const c = this.h.sc.add.image(x, y, 'tp_crumb').setScale(0.75);
-    this.h.fxLayer.add(c);
-    this.h.sc.tweens.add({ targets: c, y: y - 150, angle: 200, duration: 700, ease: 'Quad.Out' });
-    this.h.sc.tweens.add({ targets: c, alpha: 0, delay: 450, duration: 300, onComplete: () => c.destroy() });
+    this.view.crumb(x, y);
     if (k.crumbs >= 10) {
       k.crumbs = 0;
       this.h.bankCrusts(1, x, y);
-      this.h.fx.quip(x, y - 170, 'CRUMBS: +1 GOLDEN CRUST!', '#ffd23f', 40);
-    } else this.h.fx.quip(x, y - 140, `CRUMB ${k.crumbs}/10`, '#e8b878', 28);
+    }
+    this.view.crumbCount(x, y, k.crumbs);
   }
 
   // ——— helpers ———
 
-  private nearest(x: number, y: number, r: number): Foot | null {
-    let best: Foot | null = null;
+  private nearest(x: number, y: number, r: number): FootState | null {
+    let best: FootState | null = null;
     let bd = r;
     for (const f of this.h.feet()) {
-      if (!Projectiles.ok(f)) continue;
+      if (!throwable(f)) continue;
       const d = f.distanceTo(x, y);
       if (d < bd) {
         bd = d;
@@ -795,7 +733,7 @@ export class ToppingKit {
   }
 
   /** Run a smack the kit makes itself, so it doesn't count towards (or set off) the kit's own triggers. */
-  private again(fn: () => void, f: Foot, label?: string): void {
+  private again(fn: () => void, f: FootState, label?: string): void {
     if (!f.alive) return;
     this.inner = true;
     try {
@@ -803,19 +741,15 @@ export class ToppingKit {
     } finally {
       this.inner = false;
     }
-    if (label && f.alive) this.h.fx.quip(f.x + 40, f.cy - 120, label, '#ffe0a0', 28);
+    if (label && f.alive) this.view.label(f, label);
   }
 
   private later(ms: number, fn: () => void): void {
-    clockOf(this.h.sc).after(ms, fn);
+    this.h.clock().after(ms, fn);
   }
 
   /** End of the run or leaving: drop the drawn bits. */
   destroy(): void {
-    this.clearGlows();
-    this.drone?.destroy();
-    this.rotor?.destroy();
-    this.drone = this.rotor = null;
-    this.g.destroy();
+    this.view.destroy();
   }
 }

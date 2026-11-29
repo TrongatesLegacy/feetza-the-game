@@ -248,7 +248,7 @@ export function kindOf(u: Upgrade): UpgradeKind {
 
 
 /** Topping tricks whose own damage is automatic: every trick that hits through the kit's damage() or effects()
- *  (src/game/toppingKit.ts; the scene marks those auto). Keep in step when a trick learns to hit. */
+ *  (src/core/toppingKit.ts; the scene marks those auto). Keep in step when a trick learns to hit. */
 /** Stats that hit on their own. */
 const AUTO_STATS = new Set<keyof Stats>(['cutters', 'cutterDmg', 'oliveRate', 'oliveDmg', 'garlicDps', 'burnDps', 'traps', 'stompBurn']);
 

@@ -34,6 +34,7 @@ import { eventName, startEvent, type EventId } from '../game/events';
 import { Foot } from '../game/Foot';
 import { Fx } from '../game/Fx';
 import { Pizza, pizzaHooks } from '../game/Pizza';
+import { footPic, pizzaPic } from '../game/view/pictures';
 import { ALIVE_SFX, aliveHooks } from '../game/pizzaAlive';
 import { Projectiles } from '../game/projectiles';
 import { DOUBLE_CAP, endlessPlus, LOCATION_AMBIENCE, LOCATION_MUSIC, Run, awardMilestones, milestoneProgress, backdropFor, bestRarity, rarityOpen, specialPrice, bossMusic, isBossWave, isMiniWave, locationFor, loopOf, waveInStage, planWave, footPool, type WavePlan, bossFor, miniFor, escortOf, escortArrival } from '../game/Run';
@@ -57,7 +58,8 @@ import type { FootTargetData } from '../effects/targets';
 import { styleFor, type LookData } from '../effects/looks';
 import { levelEffect } from '../effects/procLevel';
 import { randomLineup } from './MenuScene';
-import { ToppingKit } from '../game/toppingKit';
+import { ToppingKit } from '../core/toppingKit';
+import { ToppingView } from '../game/toppingView';
 import { freshKitShop, loadKitState } from '../game/kitState';
 import { cardCount, counterFreebie, counterPrice, dealBlock, dealCards, type Deal, freeLunchReady, goldenPrice, happyHour, movePrice, rerollPrice, shopCardTotal, toppingPrice, usualCards } from '../game/shopDeals';
 import { pickWindow, rouletteWindow, slotsPrizeWindow, type PickOption } from '../ui/pickWindows';
@@ -68,7 +70,8 @@ import { PERK_SFX, PizzaPerkKit, perkTextOf } from '../game/pizzaPerks';
 import { contentFx } from '../game/contentFx';
 import { evictLive, setLiveWarmBusy, styleLive, warmLive } from '../game/liveKit';
 import { evictZombieArt } from '../game/zombieArt';
-import { OUTBREAK_SFX, ZombieOutbreak } from '../game/zombiePeel';
+import { ZombieOutbreak } from '../core/outbreak';
+import { OUTBREAK_SFX, OutbreakView } from '../game/outbreakView';
 import { ECHO_IDS } from '../game/bosses/act2b';
 import { agents as solepropAgents } from '../game/bosses/act10';
 import '../content/styleLive';
@@ -228,7 +231,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   private throws!: Projectiles;
   /** The event, mixed and wildcard toppings' in-play mechanics. */
   private kit!: ToppingKit;
-  /** Zombie Outbreak (the zombie peels' perk: src/game/zombiePeel.ts); runs while the ability in use has it. */
+  /** Zombie Outbreak (the zombie peels' perk: src/core/outbreak.ts); runs while the ability in use has it. */
   outbreak!: ZombieOutbreak;
   /** A Pick or Peel Roulette window is open. */
   private pickOpen = false;
@@ -449,7 +452,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     // a boss's own summons (flocks, waiters, blacksmiths) jump the queue for a lane
     f.brain.summoned = true;
     if (o?.offBoss) f.brain.offBoss = true;
-    // …and are fight pieces: never zombified (src/game/zombieArt.ts canZombify)
+    // …and are fight pieces: never zombified (src/core/zombify.ts canZombify)
     f.brain.bossSummon = true;
     if (f.held) this.bumpForSummon(f);
     return f;
@@ -672,34 +675,32 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.fx = new Fx(this, this.fxLayer);
     this.throws = new Projectiles(this, this.fxLayer, this.fx, { peel: () => this.peel, peelPos: () => this.peelPos, feet: () => this.feet });
     this.director = new BossDirector(this);
-    this.kit = new ToppingKit(this.kitHost());
-    this.outbreak = new ZombieOutbreak({
-      sc: this,
-      fx: this.fx,
-      fxLayer: this.fxLayer,
-      underLayer: this.underLayer,
-      feet: () => this.feet,
-      alivePizzas: () => this.alivePizzas(),
-      smack: () => this.run.stats.damage,
-      damage: (f, x, kx, ky) => {
-        const d = Math.hypot(f.cx - kx, f.cy - ky) || 1;
-        this.dealDamage(f, x, { source: 'ability', knock: 160 + 200 * Math.min(1, 120 / d), x: f.cx, y: f.cy });
+    this.kit = new ToppingKit(this.kitHost(), new ToppingView({ sc: this, fx: this.fx, fxLayer: this.fxLayer, underLayer: this.underLayer, now: () => this.clock.now }));
+    // (the core outbreak sees plain state; every foot and pizza it hands back is the scene's, with its picture)
+    this.outbreak = new ZombieOutbreak(
+      {
+        feet: () => this.feet,
+        alivePizzas: () => this.alivePizzas(),
+        smack: () => this.run.stats.damage,
+        damage: (f, x, kx, ky) => {
+          const d = Math.hypot(f.cx - kx, f.cy - ky) || 1;
+          this.dealDamage(footPic(f), x, { source: 'ability', knock: 160 + 200 * Math.min(1, 120 / d), x: f.cx, y: f.cy });
+        },
+        kill: (f) => this.killFoot(footPic(f), 'ability'),
+        heal: (p, n) => {
+          const was = p.slices;
+          this.healPizza(pizzaPic(p), n);
+          return p.slices - was;
+        },
+        heatRank: () => heatRank(this.run.heat),
+        live: () => this.waveActive && !this.over && !this.inUpgrade,
+        zombieDown: (f) => {
+          save.zombieKills[f.type.id] = (save.zombieKills[f.type.id] ?? 0) + 1;
+          this.peelToasts(checkPeelAchievements());
+        },
       },
-      kill: (f) => this.killFoot(f, 'ability'),
-      heal: (p, n) => {
-        const was = p.slices;
-        this.healPizza(p, n);
-        return p.slices - was;
-      },
-      heatRank: () => heatRank(this.run.heat),
-      live: () => this.waveActive && !this.over && !this.inUpgrade,
-      shake: (ms, k) => this.shake(ms, k),
-      zombieOn: () => !!this.ability?.zombie,
-      zombieDown: (f) => {
-        save.zombieKills[f.type.id] = (save.zombieKills[f.type.id] ?? 0) + 1;
-        this.peelToasts(checkPeelAchievements());
-      },
-    });
+      new OutbreakView({ sc: this, fx: this.fx, fxLayer: this.fxLayer, underLayer: this.underLayer, alivePizzas: () => this.alivePizzas(), shake: (ms, k) => this.shake(ms, k), zombieOn: () => !!this.ability?.zombie }),
+    );
     this.events.once('shutdown', () => this.outbreak.clear());
     this.perkKit = new PizzaPerkKit(this, {
       run: () => this.run,
@@ -769,7 +770,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       this.perkKit.lostLastWave = !!snap.lostLastWave;
       // (older saves don't have it: the waves already cleared stand in)
       this.perkKit.forgeWaves = snap.forgeWaves ?? this.run.wave;
-      this.perkKit.legends.baked = new Set(snap.legendBaked ?? []);
+      this.perkKit.legends.act1.baked = new Set(snap.legendBaked ?? []);
       this.stageSeen = snap.stageSeen ?? -1;
       this.stageLost = !!snap.stageLost;
     }
@@ -1051,7 +1052,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       slicesLost: r.slicesLost,
       lostLastWave: this.perkKit.lostLastWave,
       forgeWaves: this.perkKit.forgeWaves,
-      legendBaked: [...this.perkKit.legends.baked],
+      legendBaked: [...this.perkKit.legends.act1.baked],
       stageSeen: this.stageSeen,
       stageLost: this.stageLost,
       pizzasBought: r.pizzasBought,
@@ -1283,23 +1284,21 @@ export class GameScene extends Phaser.Scene implements Arena {
 
   /** What the topping kit may touch. */
   private kitHost(): ConstructorParameters<typeof ToppingKit>[0] {
+    // (the core kit sees plain state; every foot and pizza it hands back is the scene's, with its picture)
     return {
-      sc: this,
-      fx: this.fx,
-      fxLayer: this.fxLayer,
-      underLayer: this.underLayer,
       run: () => this.run,
       feet: () => this.feet,
       alivePizzas: () => this.alivePizzas(),
       peelPos: () => this.peelPos,
       now: () => this.clock.now,
+      clock: () => this.clock,
       inWave: () => this.waveActive && !this.over && !this.inUpgrade,
       planSize: () => this.planSize,
-      damage: (f, x, o) => this.dealDamage(f, x * this.run.stats.damage, { source: o?.chain ? 'chain' : 'ability', knock: o?.knock ?? 80, quiet: o?.quiet, auto: true, tag: o?.tag ?? 'kit' }),
-      hitFoot: (f, x, y) => this.hitFoot(f, x, y),
-      effects: (fx, ctx, color, vfx, tag) => this.runEffects(fx, ctx, color, vfx, false, tag ?? 'kit', true),
+      damage: (f, x, o) => this.dealDamage(footPic(f), x * this.run.stats.damage, { source: o?.chain ? 'chain' : 'ability', knock: o?.knock ?? 80, quiet: o?.quiet, auto: true, tag: o?.tag ?? 'kit' }),
+      hitFoot: (f, x, y) => this.hitFoot(footPic(f), x, y),
+      effects: (fx, ctx, color, vfx, tag) => this.runEffects(fx, ctx.foot ? { ...ctx, foot: footPic(ctx.foot) } : { x: ctx.x, y: ctx.y }, color, vfx, false, tag ?? 'kit', true),
       tips: (n, x, y) => this.giveTips(Math.round(n * this.run.heatDef.tips), x, y),
-      heal: (p, n) => this.healPizza(p, n),
+      heal: (p, n) => this.healPizza(pizzaPic(p), n),
       charge: (frac) => this.chargeMeter(frac),
       bankCrusts: (n, x, y) => {
         this.run.bank(n);
@@ -5138,7 +5137,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         break;
       case 'throw':
         // Head Chef: one more prop with every throw
-        this.throws.launch(e, this.kit.extraThrow(targets(e.at)), color, (f, x) => {
+        this.throws.launch(e, this.kit.extraThrow(targets(e.at), this.feet), color, (f, x) => {
           if (x > 0) this.dealDamage(f, x * st.damage, { source: 'ability', knock: e.knock ?? 120, x: f.cx, y: f.cy, tag, passive });
           for (const r of e.on ?? []) {
             const rs = look ? styleFor(look, r.a, { style: vfx, colour: color }) : { style: vfx, colour: color };

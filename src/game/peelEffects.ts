@@ -27,7 +27,7 @@ const CHARGE: ChargeFromId[] = [ChargeFrom.Time, ChargeFrom.Meter, ChargeFrom.Ev
 
 /** The one-offs the peels' own perks do (the peel bus's host runs each: src/scenes/GameScene.ts). */
 export const PeelCustom = {
-  /** Zombie Outbreak: a landed smack may turn its foot into a friendly zombie (src/game/zombiePeel.ts). */
+  /** Zombie Outbreak: a landed smack may turn its foot into a friendly zombie (src/core/outbreak.ts). */
   ZombieTurn: 'zombieTurn',
   /** Zombie Outbreak: a kill may heal a slice. */
   ZombieHeal: 'zombieHeal',
@@ -103,7 +103,7 @@ function procTrigger(e: EffectData): EffectData[] {
 
 /** Zombie Outbreak's moments (the Zombie Toes and every zombified foot peel): a landed smack may turn its foot, a kill
  *  may heal a slice. Its zombies' own lives (their bites and bursts, the wave's heal cap) are the outbreak's
- *  (src/game/zombiePeel.ts): links already going finish whatever the peel. */
+ *  (src/core/outbreak.ts): links already going finish whatever the peel. */
 const OUTBREAK: EffectData[] = [
   Effect.OnSmack(Action.Custom(PeelCustom.ZombieTurn)),
   Effect.OnKill(Action.Custom(PeelCustom.ZombieHeal)),

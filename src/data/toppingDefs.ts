@@ -44,7 +44,7 @@ export function Topping(d: ToppingBase & { effects: Effects; look?: LookData }):
   return { ...d };
 }
 
-/** A topping the scene runs itself (src/game/toppingKit.ts, keyed by id): its card text is written by hand. */
+/** A topping the scene runs itself (src/core/toppingKit.ts, keyed by id): its card text is written by hand. */
 export function KitTopping(d: ToppingBase & { effects: Effects; text: TextOverride & { up: TextLine<string> } }): Upgrade {
   return { ...d };
 }
