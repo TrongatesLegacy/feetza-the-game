@@ -1,10 +1,27 @@
 // What every trigger kind shares (docs/effects-plan.md): who fires (the scope), the off-switches, counted and
-// once-a-wave triggers, the chance, and running the action. Each kind (onKill.ts, onSmack.ts…) is a few lines on top.
+// once-a-wave triggers, the chance, and running the actions. Each kind (onKill.ts, onSmack.ts…) is a few lines on top.
+//
+// A trigger is its moment, an optional chance, and one or more actions; its options are chains:
+//
+//   Effect.OnKill(
+//     Unit.Chance(15),
+//     Action.Summon(Ally.FriendlyGhost),
+//   ).Cap(Unit.Chance(60))
+//
+//   Effect.OnStomp(
+//     Action.Slow(Unit.Percent(40), Unit.Seconds(3), Target.Stomper()),
+//   ).Scope(Scope.Target).Only(Cond.Slowable)
+//
+// The chains: .Scope(Scope.X) who fires, .Only(Cond.X) the condition it waits on, .Cap(chance), .Nth(n, flag) every
+// n-th moment, .OncePerWave(flag), .Delay(seconds) the whole trigger waits, .Outlives(Outlives.X) why it runs whatever
+// its pizzas' state, .EvenIfDown. Chains only ever modify: what a trigger does is its actions, given as arguments.
 //
 // The off-switch is one rule that every scope (PlayCtx.grants) reads: Pizza.perk, which is null for an eaten, stale,
 // frozen-perk or possessed pizza, so none of its triggers fire, whatever the scope.
 
-import { actionTags, describeAction, runAction, type ActionData, type ActionHost, type Fire } from './actions';
+import { actionTags, runActions, type Act, type ActionData, type ActionHost, type Fire } from './actions';
+import { describeActs, describeLead, type Words } from './actionWords';
+import { withField } from './chain';
 import { condTags, holdsCond, type CondCtx, type CondData } from './cond';
 import { footOf, pizzaOf, type AnyEvent, type EventData, type GameEventId } from './events';
 import type { Pizza } from '../game/Pizza';
@@ -12,6 +29,7 @@ import type { PizzaState } from '../core/pizza';
 import type { Foot } from '../game/Foot';
 import type { Chance, Count, Seconds } from './units';
 import type { MaybeEnh } from './status';
+import type { Moment } from './targets';
 import { Tag, type TagId, type TriggerKindId } from './tags';
 import type { HitQuery, HitStatId } from './perHit';
 import { pickEnh } from './status';
@@ -29,12 +47,12 @@ export const Scope = {
    *  together on a moment go pizza by pizza, as one pass over the table. */
   Alive: 'alive',
   /** The field's: once, for the table, not tied to one pizza (a set-up, a prop's clock). The bus's off-switch holds it
-   *  while no pizza grants the perk, unless it declares that it outlives its pizzas (`outlives`: props left on the
+   *  while no pizza grants the perk, unless it declares that it outlives its pizzas (`.Outlives`: props left on the
    *  field, a tidy-up). A prop tied to an owner pizza asks the same rule of its owner (grantsPerk). */
   Field: 'field',
   /** The pizza by its own perk, whatever it grants now (a borrower that has borrowed another's, a Mystery Meat still
    *  hidden): the moment's pizza, or each one in a pass over the table. The bus's off-switch holds it while that
-   *  pizza's perk is off (at its end: unless it was on as it went), unless it declares `outlives`. */
+   *  pizza's perk is off (at its end: unless it was on as it went), unless it declares `.Outlives`. */
   Own: 'own',
 } as const;
 export type ScopeId = (typeof Scope)[keyof typeof Scope];
@@ -84,7 +102,8 @@ export interface PlayCtx extends ActionHost {
   per(stat: HitStatId, fold: (q: HitQuery, m: number) => number): void;
   /** A one-off's own per-hit factor (Grow.By). */
   factor(id: string, q: HitQuery): number;
-  /** How fast a charged clock fills with time (Effect.Charged: the peel's meter boosts run its timer faster); 1 if unsaid. */
+  /** How fast a charged clock fills with time (Effect.PeelClock: the peel's meter boosts run its timer faster); 1 if
+   *  unsaid. */
   rate?(): number;
 }
 
@@ -98,6 +117,7 @@ export interface NthData {
 /** Every n-th (Enh(n, m) for an enhanced pizza's count). */
 export const Nth = (n: MaybeEnh<Count>, flag: string): NthData => ({ n, flag });
 
+/** A trigger's options (set by its chains). */
 export interface TriggerOpts {
   scope?: ScopeId;
   when?: CondData;
@@ -119,7 +139,75 @@ export interface TriggerOpts {
 }
 
 export interface TriggerData extends TriggerOpts {
-  action: ActionData;
+  actions: ActionData[];
+}
+
+/** A trigger's chains. Each sets one option and returns the trigger (they only ever modify it). */
+export interface TriggerMods {
+  /** Who fires (Scope.Table unless it says). */
+  Scope(s: ScopeId): this;
+  /** It fires only while the condition holds. */
+  Only(c: CondData): this;
+  /** Its chance, × strength, never above this. */
+  Cap(c: Chance): this;
+  /** Every n-th moment (n enhanced on an enhanced pizza), counted in the pizza's saved flags under `flag`. */
+  Nth(n: MaybeEnh<Count>, flag: string): this;
+  /** Once a wave per pizza, marked in its saved flags under `flag`. */
+  OncePerWave(flag: string): this;
+  /** The whole trigger (its roll and conditions too) waits this long after its moment. */
+  Delay(s: Seconds): this;
+  /** It runs whatever its pizzas' state, and why. */
+  Outlives(o: OutlivesId): this;
+  /** It fires even when the moment's foot is already down. */
+  readonly EvenIfDown: this;
+}
+
+const set = withField;
+export const TRIGGER_MODS: TriggerMods = {
+  Scope(s) {
+    return set(this, 'scope', s);
+  },
+  Only(c) {
+    return set(this, 'when', c);
+  },
+  Cap(c) {
+    return set(this, 'cap', c);
+  },
+  Nth(n, flag) {
+    return set(this, 'nth', Nth(n, flag));
+  },
+  OncePerWave(flag) {
+    return set(this, 'oncePerWave', flag);
+  },
+  Delay(s) {
+    return set(this, 'delay', s);
+  },
+  Outlives(o) {
+    return set(this, 'outlives', o);
+  },
+  get EvenIfDown() {
+    return set(this, 'evenIfDown', true);
+  },
+};
+
+/** Data with its chains (on its prototype, so the data itself stays plain: copies and saves see fields only). */
+export const chained = <D extends object, C extends object>(data: D, mods: C): D & C => Object.assign(Object.create(mods) as C, data);
+
+/** A trigger's arguments: an optional chance, then one or more actions of its moment's (M) or any moment's. */
+export type TriggerArgs<M extends Moment> = readonly [Chance, Act<M>, ...Act<M>[]] | readonly [Act<M>, ...Act<M>[]];
+
+/** Split a trigger's arguments into its chance and its actions. */
+export function triggerArgs(args: readonly (Chance | ActionData)[]): { chance?: Chance; actions: ActionData[] } {
+  if (typeof args[0] === 'number') return { chance: args[0], actions: args.slice(1) as ActionData[] };
+  return { actions: [...args] as ActionData[] };
+}
+
+/** The maker of a moment's trigger kind: Effect.OnKill(Unit.Chance(15), …actions), with its chains. */
+export function triggerMaker<K extends string, M extends Moment>(kind: K) {
+  return (...args: TriggerArgs<M>): TriggerData & { readonly kind: K } & TriggerMods => {
+    const { chance, actions } = triggerArgs(args);
+    return chained({ kind, actions, ...(chance === undefined ? {} : { chance }) } as TriggerData & { readonly kind: K }, TRIGGER_MODS);
+  };
 }
 
 /** A moment came: fire for every grant that passes (`once`: stop at the first that fires, as a defence does). True
@@ -151,7 +239,7 @@ export function fireTrigger(e: TriggerData, ctx: PlayCtx, ev: AnyEvent, once = f
     if (e.oncePerWave && pizza) pizza.flags[e.oncePerWave] = ctx.wave();
     const fire: Fire = { perk: ctx.perk, ev, foot, pizza, get pizzas() { return g.pizzas; }, k: g.k };
     // a counted trigger starts its count again when it fires (unless a one-off said it didn't happen)
-    const done = runActionCounted(e, ctx, fire);
+    const done = runActions(e.actions, ctx, fire);
     if (e.nth && pizza && done) pizza.flags[e.nth.flag] = 0;
     any ||= done;
     if (once && done) break;
@@ -159,26 +247,14 @@ export function fireTrigger(e: TriggerData, ctx: PlayCtx, ev: AnyEvent, once = f
   return any;
 }
 
-function runActionCounted(e: TriggerData, ctx: PlayCtx, fire: Fire): boolean {
-  return runAction(e.action, ctx, fire);
-}
-
-/** "3rd", "10th" */
-const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
-
-/** A trigger in words, as a card reads: "15% chance on a kill: summon a friendly ghost", "Every 10th kill: …",
- *  "On a stomp: …" (`what` is the moment, singular: "kill"). */
-export function describeTrigger(what: string, e: TriggerData): string {
-  const n = e.nth ? (typeof e.nth.n === 'number' ? e.nth.n : e.nth.n.plain) : 0;
-  const a = /^[aeiou]/.test(what) ? 'an' : 'a';
-  const pre = e.chance !== undefined ? `${Math.round(e.chance * 100)}% chance on ${a} ${what}` : e.nth ? `Every ${nth(n)} ${what}` : `On ${a} ${what}`;
-  const once = e.oncePerWave ? ' (once a wave)' : '';
-  const later = e.delay ? ' (a beat later)' : '';
-  return `${pre}${once}${later}: ${describeAction(e.action)}`;
+/** A trigger in words (`what` is the moment, singular: "kill"; the register: a card's, the Peel Locker's, a
+ *  pizza's). */
+export function describeTrigger(kind: string, what: string, e: TriggerData, words: Words = 'card'): string {
+  return `${describeLead(kind, what, e, words)}: ${describeActs(e.actions, words, kind)}`;
 }
 
 export function triggerTags(kind: TriggerKindId, e: TriggerData): TagId[] {
-  return [Tag.Trigger(kind), Tag.Scope(e.scope ?? Scope.Table), ...(e.outlives ? [Tag.Outlives(e.outlives)] : []), ...condTags(e.when), ...actionTags(e.action)];
+  return [Tag.Trigger(kind), Tag.Scope(e.scope ?? Scope.Table), ...(e.outlives ? [Tag.Outlives(e.outlives)] : []), ...condTags(e.when), ...e.actions.flatMap(actionTags)];
 }
 
 /** A trigger scaled (enhanced, Napoletana, Echo Slice): its chance, never past its cap. */
@@ -205,7 +281,7 @@ export function triggerSpec<D extends TriggerData & { readonly kind: TriggerKind
         e.scope,
       );
     },
-    describe: (e: D) => describeTrigger(what, e),
+    describe: (e: D, words?: Words) => describeTrigger(e.kind, what, e, words),
     scale: (e: D, k: number) => scaleTrigger(e, k),
     tags: (e: D) => triggerTags(e.kind, e),
   };

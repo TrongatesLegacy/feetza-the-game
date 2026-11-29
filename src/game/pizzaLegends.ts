@@ -48,7 +48,7 @@ import type { Foot } from './Foot';
 import type { Pizza } from './Pizza';
 import type { Run } from './Run';
 import { legendDmg, legendLook } from './legendary';
-import { Action, Hit, Unit, type ActionData } from '../effects';
+import { Action, Hit, Target, Unit, type ActionData } from '../effects';
 import { Act3Legends, LEGEND3_SFX } from './pizzaLegends3';
 import { Act4Legends } from '../core/legends4';
 import { Legends4View, LEGEND4_SFX } from './legendView4';
@@ -577,7 +577,7 @@ export class LegendKit {
     }
     if (target.alive) {
       target.flash(0xffffff, 120);
-      this.h.strike(target, 'bigTopCannon', Action.Damage(Hit.Legend(Unit.Mult(8)), { knock: Unit.Amount(350) }));
+      this.h.strike(target, 'bigTopCannon', Action.Damage(Hit.Legend(Unit.Mult(8)), Target.Struck).Knock(Unit.Amount(350)));
       a.quip(target.x, target.cy - 200, 'CANNON PIE! ×8', legendLook('bigtoppie').css, 44);
     }
     clockOf(this.sc).after(220, () => this.laugh(light, target));

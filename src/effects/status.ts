@@ -1,10 +1,10 @@
 // Statuses, defined once (docs/effects-plan.md): what each does to a foot, who is immune, and how a second one stacks
-// with what's already on it. Actions (Action.Apply) put them on; nothing else writes a foot's burn, slow or stun.
+// with what's already on it. The perks' status actions put them on (Action.Burn, Slow, Stun, Freeze, Stone on the
+// perks' runner: src/effects/actions.ts); nothing else there writes a foot's burn, slow or stun.
 //
-//   Status.Burn(Unit.Seconds(3), Dps.Smack(Unit.Mult(1)))      Hot Honey: 3 s at your smack damage a second
-//   Status.Slow(Unit.Seconds(3), Unit.Percent(40))             Sticky: 40% slower (scaled by the perk's strength)
-//   Status.Stun(Enh(Unit.Seconds(0.3), Unit.Seconds(0.5)))     Fondue: 0.3 s (enhanced 0.5)
-//   Status.Freeze(Enh(Unit.Seconds(2), Unit.Seconds(3)))       Cold Smoked
+//   Action.Burn(Dps.Smack(Unit.Mult(1)), Unit.Seconds(3), Target.Stomper())    Hot Honey: your smack damage a second, 3 s
+//   Action.Slow(Unit.Percent(40), Unit.Seconds(3), Target.Stomper())           Sticky: 40% slower (× the perk's strength)
+//   Action.Stun(Enh(Unit.Seconds(0.3), Unit.Seconds(0.5)), Target.Stomper())   Fondue: 0.3 s (enhanced 0.5)
 //
 // The rules written once:
 // - Burn: immuneBurn feet never burn; a burn keeps the longer time and the hotter fire of the two.
@@ -60,15 +60,6 @@ export type StatusData =
   | { s: 'freeze'; sec: MaybeEnh<Seconds> }
   | { s: 'stone'; sec: MaybeEnh<Seconds> };
 
-export const Status = {
-  Burn: (sec: MaybeEnh<Seconds>, dps: DpsData): StatusData => ({ s: 'burn', sec, dps }),
-  /** pct scaled by the perk's strength (Stack.Refresh), unless `fixed`. */
-  Slow: (sec: MaybeEnh<Seconds>, pct: Percent, o: { stack?: SlowStackId; fixed?: boolean } = {}): StatusData => ({ s: 'slow', sec, pct, scaled: !o.fixed, stack: o.stack ?? SlowStack.Refresh }),
-  Stun: (sec: MaybeEnh<Seconds>): StatusData => ({ s: 'stun', sec }),
-  Freeze: (sec: MaybeEnh<Seconds>): StatusData => ({ s: 'freeze', sec }),
-  /** Turned to stone: stunned, ordinary feet only (Cathedral Crust's stone stomp). */
-  Stone: (sec: MaybeEnh<Seconds>): StatusData => ({ s: 'stone', sec }),
-} as const;
 
 /** An ordinary foot: never a boss or mini-boss (their Ghost echoes and twins too), nor a foot a fight moves by hand
  *  (a puppet, a free foot). What only takes on these (turned to stone, Brain Freeze's freeze) asks this. */
@@ -119,21 +110,5 @@ export function applyStatus(st: StatusData, f: Foot, o: { k: number; enhanced: b
       if (!stoneable(f)) return false;
       f.stun(pickEnh(st.sec, o.enhanced));
       return true;
-  }
-}
-
-export function describeStatus(st: StatusData): string {
-  const sec = (v: MaybeEnh<Seconds>) => (typeof v === 'number' ? `${v}s` : `${v.plain}s (enhanced ${v.enhanced}s)`);
-  switch (st.s) {
-    case 'burn':
-      return `set it on fire for ${sec(st.sec)}`;
-    case 'slow':
-      return `slow it ${Math.round(st.pct * 100)}% for ${sec(st.sec)}`;
-    case 'stun':
-      return `stun it for ${sec(st.sec)}`;
-    case 'freeze':
-      return `freeze it for ${sec(st.sec)}`;
-    case 'stone':
-      return `turn it to stone for ${sec(st.sec)}`;
   }
 }

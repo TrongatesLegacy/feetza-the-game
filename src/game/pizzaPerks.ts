@@ -279,7 +279,7 @@ export class PizzaPerkKit {
     return host;
   }
 
-  /** What's shown when a ported perk fires (Action.Show): quips, sounds, the pizza's moment. Never gameplay. */
+  /** What's shown when a perk's action runs (its pizza's look: Look.For(Action.X, Look.Y), src/effects/looks.ts): quips, sounds, the pizza's moment. Never gameplay. */
   private readonly LOOKS: Record<LookId, (fire: Fire) => void> = {
     [Look.Fired]: (fire) => {
       for (const p of fire.pizzas) p.perkFired();

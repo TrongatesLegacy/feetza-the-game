@@ -12,7 +12,7 @@
 // - any adapter (describe, tags, scale) that throws (a problem).
 // Dev only; it puts the run back as it found it.
 
-import { kindOf, UpgradeKind, type Upgrade } from './data/upgrades';
+import { kindOf, procOf, UpgradeKind, type Upgrade } from './data/upgrades';
 import { UPGRADES } from './content/toppingData';
 import { PIZZAS, PIZZA_BY_PERK } from './content/pizzaData';
 import { declaredEffects } from './data/pizzaDefs';
@@ -51,7 +51,7 @@ export interface EffectsAudit {
   notShown: { toppings: string[]; pizzas: string[]; peels: string[] };
   /** Shown only by its card (a one-use topping's armed line; a pizza whose numbers no tile names: its perk card). */
   cardOnly: { toppings: string[]; pizzas: string[] };
-  /** Triggers that run whatever their pizzas' state, each with its declared reason (TriggerOpts.outlives). */
+  /** Triggers that run whatever their pizzas' state, each with its declared reason (.Outlives). */
   outlives: string[];
   /** Field-wide and own triggers the bus's off-switch holds (no reason to outlive their pizzas declared). */
   gated: number;
@@ -60,20 +60,44 @@ export interface EffectsAudit {
   /** Triggers that skip the off-switch: an unknown scope or reason, or a topping's or a peel's on the field. */
   offSwitch: string[];
   adapterErrors: string[];
+  /** Actions handed to the runner that doesn't play them (a peel's or a proc's to the perks', a pizza's to the peel's). */
+  runners: string[];
   rows: { toppings: Row[]; pizzas: Row[]; peels: Row[] };
 }
 
 const kindsOf = (list: readonly EffectData[]) => [...new Set(list.map((e) => e.kind))];
 
-/** An action that does something: an ability with no effects of its own, or a sequence of nothing, doesn't. */
+/** An action that does something: a delay or an area with nothing in it doesn't. */
 function acts(a: ActionData): boolean {
-  if (a.a === 'ability') return a.fx.length > 0;
-  if (a.a === 'seq') return a.list.some(acts);
-  if (a.a === 'later' || a.a === 'area') return acts(a.act);
+  if (a.a === 'later' || a.a === 'area' || a.a === 'otherwise') return a.acts.some(acts);
   return true;
 }
-/** An effect that does something (a trigger whose action is empty declares nothing). */
-const doesSomething = (e: EffectData): boolean => !('action' in e) || acts(e.action);
+/** An effect that does something (a trigger whose actions are empty declares nothing). */
+const doesSomething = (e: EffectData): boolean => !('actions' in e) || e.actions.some(acts);
+
+/** The action kinds each runner plays (src/effects/actions.ts runAction; GameScene.runEffects), and the pizza targets
+ *  each reads: an item handing one the other's is a problem (it would do nothing, or not what it says). */
+const PEEL_KINDS = new Set<ActionData['a']>(['damage', 'burn', 'slow', 'stun', 'freeze', 'knock', 'mark', 'chain', 'execute', 'heal', 'shield', 'freshen', 'tips', 'throw', 'move']);
+const PERK_KINDS = new Set<ActionData['a']>(['damage', 'burn', 'slow', 'stun', 'freeze', 'stone', 'knock', 'heal', 'tips', 'reroll', 'meter', 'crust', 'summon', 'custom', 'announce', 'area', 'later', 'otherwise']);
+
+/** Every action an effect declares (a throw's riders and a shape's own too). */
+const actionsIn = (list: readonly ActionData[]): ActionData[] => list.flatMap((a) => [a, ...actionsIn(a.a === 'throw' ? (a.on ?? []) : a.a === 'area' || a.a === 'later' || a.a === 'otherwise' ? a.acts : [])]);
+
+/** What's wrong with an item's actions for the runner that plays them. */
+function runnerProblems(who: string, list: readonly EffectData[], peel: boolean): string[] {
+  const out: string[] = [];
+  for (const e of list) {
+    if (!('actions' in e)) continue;
+    for (const a of actionsIn(e.actions)) {
+      if (!(peel ? PEEL_KINDS : PERK_KINDS).has(a.a)) out.push(`${who} ${e.kind}: ${a.a} isn't the ${peel ? "peel's" : "perks'"} runner's`);
+      if (peel && a.a === 'tips' && a.pay.p !== 'fixed') out.push(`${who} ${e.kind}: the peel's runner pays a fixed number of tips only`);
+      if (peel && (a.a === 'heal' || a.a === 'shield' || a.a === 'freshen') && a.to.to === 'neighbours') out.push(`${who} ${e.kind}: a peel's ${a.a} has no pizza's neighbours`);
+      if (!peel && a.a === 'heal' && a.to.to !== 'everyPizza' && a.to.to !== 'neighbours') out.push(`${who} ${e.kind}: a perk's heal is on every pizza or its neighbours`);
+      if (!peel && 'at' in a && 'to' in a.at && (a.at.to !== 'hit' || a.at.r)) out.push(`${who} ${e.kind}: the perks' runner works on the moment's own foot (${a.at.to})`);
+    }
+  }
+  return out;
+}
 
 /** The STATS tab's chips: every tile's and automatic tile's sources, and the More effects lines. */
 function chipsOf(v: BuildView): Set<string> {
@@ -91,6 +115,7 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
     ownRules: [],
     offSwitch: [],
     adapterErrors: [],
+    runners: [],
     rows: { toppings: [], pizzas: [], peels: [] },
   };
   const adapt = (who: string, list: readonly EffectData[]) => {
@@ -136,6 +161,12 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
       out.rows.toppings.push({ id: u.id, name: u.name, effects: list.length, kinds: kindsOf(list) });
       if (!list.some(doesSomething)) out.noEffects.toppings.push(u.id);
       adapt(`topping ${u.id}`, list);
+      // (a proc topping's triggers run on the peel's runner, themed by its look)
+      const proc = procOf(u);
+      if (proc) {
+        out.runners.push(...runnerProblems(`topping ${u.id}`, proc.effects, true));
+        if (!u.look?.style) out.runners.push(`topping ${u.id}: a proc topping needs a look (Look.Burst(Colour.X)…)`);
+      }
       if (kindOf(u) === UpgradeKind.Consumable) {
         out.cardOnly.toppings.push(u.id);
         continue;
@@ -156,6 +187,7 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
       out.rows.pizzas.push({ id: p.id, name: p.name, effects: list.length, kinds: kindsOf(list) });
       if (!list.some(doesSomething)) out.noEffects.pizzas.push(`${p.id} (${p.perk})`);
       adapt(`pizza ${p.id}`, list);
+      out.runners.push(...runnerProblems(`pizza ${p.id}`, list, false));
       table([p.id, 'margherita', 'pepperoni']);
       const v: BuildView = g.statsView();
       const card = v.pizzas.some((c) => c.id === p.id);
@@ -170,6 +202,7 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
       const list = abilityEffects(a);
       out.rows.peels.push({ id, name: a.name, effects: list.length, kinds: kindsOf(list) });
       if (!list.some(doesSomething)) out.noEffects.peels.push(id);
+      out.runners.push(...runnerProblems(`peel ${id}`, a.effects, true));
       adapt(`peel ${id}`, list);
       g.ability = a;
       const v: BuildView = g.statsView();
@@ -194,5 +227,6 @@ export function problemsOf(a: EffectsAudit): string[] {
   for (const [what, ids] of Object.entries(a.notShown)) for (const id of ids) out.push(`${what}: ${id} shows on neither STATS nor a card`);
   out.push(...a.offSwitch.map((s) => `off-switch: ${s}`));
   out.push(...a.adapterErrors.map((s) => `adapter: ${s}`));
+  out.push(...a.runners.map((s) => `runner: ${s}`));
   return out;
 }

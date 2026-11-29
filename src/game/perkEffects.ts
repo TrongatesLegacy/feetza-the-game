@@ -13,6 +13,7 @@ import { PIZZAS } from '../content/pizzaData';
 import type { PizzaPerk } from '../data/pizzaNames';
 import { TRIGGER_ORDER } from '../data/perkOrder';
 import type { EffectData } from '../effects';
+import type { LookData } from '../effects/looks';
 import { locationFor } from './Run';
 
 export * from '../data/perkVocab';
@@ -60,6 +61,13 @@ export function perkEffects(): readonly (readonly [PizzaPerk, readonly EffectDat
   for (const p of PIZZAS) if (rules.has(p.perk)) out.push([p.perk, rules.get(p.perk)!]);
   built = out;
   return out;
+}
+
+let looks: Map<PizzaPerk, LookData> | null = null;
+/** A perk's look (its pizza's `look`: what its actions show, src/effects/looks.ts). */
+export function perkLook(perk: PizzaPerk): LookData | undefined {
+  looks ??= new Map(PIZZAS.filter((p) => p.look).map((p) => [p.perk, p.look!]));
+  return looks.get(perk);
 }
 
 /** The moment order's problems: a line of src/data/perkOrder.ts that names no trigger its pizza declares, or a

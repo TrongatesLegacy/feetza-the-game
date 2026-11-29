@@ -1,34 +1,42 @@
 // Effect.OnLosses: once a wave, when that many slices have gone to stomps this wave (docs/effects-plan.md, step 4). The
-// Incredible Bulk hulks out on his third lost slice (src/game/peelEffects.ts):
+// Incredible Bulk hulks out on his third lost slice (src/content/peels/heroes.ts):
 //
 //   Effect.OnLosses(
 //     Unit.Count(3),
-//     Action.Ability(fx),
-//     { when: Cond.Flag(PeelFlag.InWave) },
+//     Action.Move(Move.BulkSmash),
 //   )
 //
 // The count starts again with each wave; it counts every loss, and fires the first time the count is reached while
-// `when` holds (a loss that doesn't fire it leaves it to the next).
+// `.Only` holds (a loss that doesn't fire it leaves it to the next).
 
-import { actionTags, describeAction, runAction, type ActionData, type Fire } from './actions';
+import { actionTags, runActions, type Acts, type ActionData, type Fire } from './actions';
+import { describeActs, type Words } from './actionWords';
 import { condTags, holdsCond, type CondData } from './cond';
 import { GameEvent } from './events';
 import { effectKind } from './kind';
-import { Scope } from './trigger';
+import { withField } from './chain';
+import { chained, Scope } from './trigger';
 import { Tag, TriggerKind } from './tags';
 import type { Count } from './units';
 
-export interface OnLossesOpts {
-  when?: CondData;
-}
-
-export interface OnLossesData extends OnLossesOpts {
+export interface OnLossesData {
   readonly kind: 'onLosses';
   n: Count;
-  action: ActionData;
+  when?: CondData;
+  actions: ActionData[];
 }
 
-const make = (n: Count, action: ActionData, o: OnLossesOpts = {}): OnLossesData => ({ kind: 'onLosses', n, action, ...o });
+export interface OnLossesMods {
+  /** It fires only while this holds. */
+  Only(c: CondData): this;
+}
+const MODS: OnLossesMods = {
+  Only(c) {
+    return withField(this, 'when', c);
+  },
+};
+
+const make = (n: Count, ...actions: Acts): OnLossesData & OnLossesMods => chained({ kind: 'onLosses', n, actions: [...actions] } as OnLossesData, MODS);
 
 export const OnLossesEffect = effectKind('onLosses', make, {
   apply(e, ctx) {
@@ -49,10 +57,10 @@ export const OnLossesEffect = effectKind('onLosses', make, {
       if (!g || (e.when && !holdsCond(e.when, play.cond(ev)))) return;
       play.state[fired] = 1;
       const fire: Fire = { perk: play.perk, ev, foot: null, pizza: null, get pizzas() { return g.pizzas; }, k: g.k };
-      runAction(e.action, play, fire);
+      runActions(e.actions, play, fire);
     });
   },
-  describe: (e) => `Once a wave, at the ${e.n}${e.n === 1 ? 'st' : e.n === 2 ? 'nd' : e.n === 3 ? 'rd' : 'th'} slice lost: ${describeAction(e.action)}`,
+  describe: (e, words: Words = 'card') => `Once a wave, at the ${e.n}${e.n === 1 ? 'st' : e.n === 2 ? 'nd' : e.n === 3 ? 'rd' : 'th'} slice lost: ${describeActs(e.actions, words)}`,
   scale: (e) => e,
-  tags: (e) => [Tag.Trigger(TriggerKind.OnLosses), ...condTags(e.when), ...actionTags(e.action)],
+  tags: (e) => [Tag.Trigger(TriggerKind.OnLosses), ...condTags(e.when), ...e.actions.flatMap(actionTags)],
 });

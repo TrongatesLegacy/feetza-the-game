@@ -12,8 +12,8 @@ import { Pizza, type PizzaType } from '../../../data/pizzaDefs';
 import { PizzaId, PizzaPerk, Shape, Base, Route, Crust } from '../../../data/pizzaNames';
 import { ToppingArt } from '../../../data/toppingArt';
 import { Rarity } from '../../../data/rarity';
-import { Cond, Effect, Guard, Outlives, Pick, Scope, Unit } from '../../../effects';
-import { C, Custom, FeetUp } from '../../../data/perkVocab';
+import { Action, Cond, Effect, Guard, Outlives, Pick, Scope, Unit } from '../../../effects';
+import { Custom, FeetUp } from '../../../data/perkVocab';
 
 export const pizzas: PizzaType[] = [
   Pizza({
@@ -27,9 +27,8 @@ export const pizzas: PizzaType[] = [
     effects: [
       Effect.Every(
         Unit.Seconds(20),
-        C(Custom.Cannon),
-        { tickIf: Cond.AnyFoot(FeetUp), at: Pick.Toughest(Cond.All(FeetUp, Cond.Down(Unit.Px(120)))) },
-      ),
+        Action.Custom(Custom.Cannon),
+      ).At(Pick.Toughest(Cond.All(FeetUp, Cond.Down(Unit.Px(120))))).TicksWhile(Cond.AnyFoot(FeetUp)),
     ],
   }),
   Pizza({
@@ -43,21 +42,11 @@ export const pizzas: PizzaType[] = [
     effects: [
       Effect.Defend(
         Guard.Wall,
-        C(Custom.CitadelWall),
-        { scope: Scope.Field, when: Cond.Not(Cond.Haunted), outlives: Outlives.Props },
-      ),
-      Effect.OnEnhanced(
-        C(Custom.CitadelPennant),
-        { scope: Scope.Own, outlives: Outlives.OwnMoment },
-      ),
-      Effect.WaveClose(
-        C(Custom.CitadelDown),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
-      Effect.WaveStart(
-        C(Custom.CitadelUp),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
+        Action.Custom(Custom.CitadelWall),
+      ).Scope(Scope.Field).Only(Cond.Not(Cond.Haunted)).Outlives(Outlives.Props),
+      Effect.OnEnhanced(Action.Custom(Custom.CitadelPennant)).Scope(Scope.Own).Outlives(Outlives.OwnMoment),
+      Effect.WaveClose(Action.Custom(Custom.CitadelDown)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
+      Effect.WaveStart(Action.Custom(Custom.CitadelUp)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
     ],
   }),
   Pizza({
@@ -69,18 +58,9 @@ export const pizzas: PizzaType[] = [
       scene: [1, 3, 4],
     },
     effects: [
-      Effect.WaveClose(
-        C(Custom.TideOff),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
-      Effect.WaveStart(
-        C(Custom.TideReady),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
-      Effect.EachFrame(
-        C(Custom.TideTick),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
+      Effect.WaveClose(Action.Custom(Custom.TideOff)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
+      Effect.WaveStart(Action.Custom(Custom.TideReady)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
+      Effect.EachFrame(Action.Custom(Custom.TideTick)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
 ];

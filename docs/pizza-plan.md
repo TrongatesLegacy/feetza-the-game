@@ -808,9 +808,9 @@ Act 6's three Legendaries, in `src/content/pizzas/legendaries/act6.ts` (was `p13
 
 ---
 
-## 18. Declaring a new pizza (core-4, 2026-11-29)
+## 18. Declaring a new pizza (core-4, 2026-11-29; its triggers since effects-procs)
 
-Since core-4 every pizza is declared in one place, with typed names, like a topping (docs/effects-plan.md, "Pizzas declared like toppings"). The remaining Legendary batches use this.
+Since core-4 every pizza is declared in one place, with typed names, like a topping (docs/effects-plan.md, "Pizzas declared like toppings"); since effects-procs its triggers speak the same vocabulary as the peels' abilities and the toppings' procs: a trigger, then its actions, its options as chains, its looks on the pizza (docs/effects-plan.md, "Procs and peel abilities"). The remaining Legendary batches use this.
 
 **1. Its names** (`src/data/pizzaNames.ts`, a leaf module): add its id to `PizzaId` (the key is its name, the string its saved id: `MeteoriteMargherita: 'meteorite'`) and its perk to `PizzaPerk` (`Meteor: 'meteor'`). Its toppings' pictures are `ToppingArt` names (`src/data/toppingArt.ts`): a new picture gets its name there and its drawer registered under it (`registerTopping(ToppingArt.X…)`, typed, in `src/content/art/toppings-p*.ts`). `npm run golden` fails on a name nothing draws.
 
@@ -829,20 +829,28 @@ Pizza({
   effects: [
     Effect.Every(
       ACT6.beamEvery,
-      C(Custom.HammyCharge),
-      { tickIf: Cond.AnyFoot(FeetUp), at: Pick.Front(Beamable) },
-    ),
-    Effect.WaveClose(
-      C(Custom.HammyDown),
-      { scope: Scope.Field, outlives: Outlives.TidyUp },
-    ),
+      Action.Custom(Custom.HammyCharge),
+    ).TicksWhile(Cond.AnyFoot(FeetUp)).At(Pick.Front(Beamable)),
+    Effect.WaveClose(Action.Custom(Custom.HammyDown)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
+  ],
+}),
+
+// a trigger made of shared actions, with its look
+Pizza({
+  id: PizzaId.SloppyJoe, name: 'Sloppy Joe', perk: PizzaPerk.StickyStomp,
+  …
+  look: Look.For(Action.Slow, Look.Sticky),
+  effects: [
+    Effect.OnStomp(Action.Slow(Unit.Percent(40), Unit.Seconds(3), Target.Stomper())).Scope(Scope.Target).Only(Cond.Slowable),
   ],
 }),
 ```
 
-- **What it does, beside it**: `stats: (c) => [...]` for numbers at the table's strength c (`Effect.Stat`, `Op.Boost(scale(Unit.Percent(10), c))`), `tips` for tips from feet, `table: (c) => [...]` for a number worked out from the whole table (a `Grows` value), and `effects` for its triggers (`Effect.Every`, `OnKill`, `Defend`…) and rules (`Effect.Rule`). It won't compile without at least one. A Legendary's numbers go once in its act's table (`ACT7` in `src/data/perkVocab.ts`), read by its effects, its rules and its STATS tile; its one-offs are `Custom` ids there too, and its looks `Look` ids.
+- **What it does, beside it**: `stats: (c) => [...]` for numbers at the table's strength c (`Effect.Stat`, `Op.Boost(scale(Unit.Percent(10), c))`), `tips` for tips from feet, `table: (c) => [...]` for a number worked out from the whole table (a `Grows` value), and `effects` for its triggers (`Effect.Every`, `OnKill`, `Defend`…) and rules (`Effect.Rule`). It won't compile without at least one. A Legendary's numbers go once in its act's table (`ACT7` in `src/data/perkVocab.ts`), read by its effects, its rules and its STATS tile; its one-offs are `Custom` ids there too.
+- **A trigger** is its moment (and its moment's own fields: Every's seconds, Defend's guard), an optional chance, then one or more actions: shared ones first (`Action.Slow`, `Stun`, `Freeze`, `Burn`, `Damage`, `Knock`, `Tips`, `Heal`, `Meter`, `Crust`, `Reroll`, `Summon`, `Area`, `Later`), `Action.Custom(Custom.X)` for a one-off. Every action names its target: the moment's own foot is its moment's (`Target.Stomper()` in an OnStomp, `Target.Killed()` in an OnKill, `Target.Smacked()` in an OnSmack, `Target.Picked` with Every's `.At`, `Target.InAura` in an Aura, `Target.Each` inside an Area), a pizza target for a heal (`Target.EveryPizza`, `Target.Neighbours`); another moment's doesn't compile. Its options are chains: `.Scope(Scope.Target)`, `.Only(cond)`, `.Cap(chance)`, `.Nth(n, flag)`, `.OncePerWave(flag)`, `.Delay(s)`, `.Outlives(Outlives.X)`, `.EvenIfDown`; Every's `.At(Pick…)`, `.Reset(Reset.Wave)`, `.TicksWhile(cond)` (and `.Only` is its fireIf). An options object on a trigger is a lint error (`effects/no-old-shorthand`).
+- **Its looks** are on the pizza, never in its effects: `look: Look.For(Action.Slow, Look.Sticky)` plays the kit's named look after each slow it does (an area's look as it opens: `Look.For(Action.Area, Look.FireLane)`); several together with `Look.All(…)`. A trigger that only announces the perk (its numbers are per-hit ones) does `Action.Announce()`, its look the item's (`Look.For(Action.Announce, Look.MoonCheese)`). New named looks go in `NamedLook` (`src/data/perkVocab.ts`) and the kit's LOOKS.
 - **Its moment order**: each of its triggers gets a line in `src/data/perkOrder.ts`, where it belongs on its moment (`[PizzaPerk.X, TriggerKind.Defend]`: a stomp defence before the walls; a wave's start before The First Bake, which is last). `npm run golden` fails on a trigger with no line.
-- **Its card text** is generated from the declarations (`src/game/pizzaText.ts`): stats in their stat's words, rules in their rule's `card` words (`RULE_DEFS`, `src/effects/rule.ts`), per-hit numbers as "+15% damage to fast feet", the enhanced line at strength 1.5 or the rules' enhanced values. Write `text: { plain, enhanced }` only where that can't say it (a one-off the kit runs: most Legendaries) or says it worse, and list in `scene` the numbers the kit owns (from its act's table: `scene: [ACT7.blast]`). `npm run golden` checks every number in a hand-written text against the declarations and `scene`, and that every pizza's text fits the shop's table tiles and counter rows at desktop and phone size.
+- **Its card text** is generated from the declarations (`src/game/pizzaText.ts`): stats in their stat's words, rules in their rule's `card` words (`RULE_DEFS`, `src/effects/rule.ts`), per-hit numbers as "+15% damage to fast feet" (those for the same thing joined: "+10% damage and tips on an act's first wave"), triggers in a pizza card's words ("Feet that stomp it are stunned for 0.5s (not bosses)", "Every 10 kills above it: a free reroll", "+6 tips at the start of every wave"), the enhanced line at strength 1.5 or the rules' enhanced values. Write `text: { plain, enhanced }` only where that can't say it (a one-off the kit runs: most Legendaries) or says it worse, and list in `scene` the numbers the kit owns (from its act's table: `scene: [ACT7.blast]`). `npm run golden` checks every number in a hand-written text against the declarations and `scene`, and that every pizza's text fits the shop's table tiles and counter rows at desktop and phone size.
 - **Its rules in the core**: a Legendary's rules go in `src/core/legends7.ts` (plain TypeScript: `FootState`, `PizzaState`, the game clock through `LegendArena.clock()`, the kit through `LegendHost`), its looks in `src/game/legendView7.ts`, which implements the act's `Legends7Look` (every moment the rules tell it, with plain state objects); a view reaches a foot's or a pizza's picture through `footPic` / `pizzaPic` (`src/game/view/pictures.ts`). The kit (`src/game/pizzaLegends.ts`) owns `act7` and its `Custom` one-offs call in (`src/game/pizzaPerks.ts` CUSTOM). The lint rule `effects/core-is-plain` keeps Phaser out of the rules.
 
 **3. Names in checks**: a route, shape or base compared anywhere is typed (`p.route === Route.Rare`), a milestone's prize is a `PizzaId`; the lint rule `effects/typed-pizza-names` says so.

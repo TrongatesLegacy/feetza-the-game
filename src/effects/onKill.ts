@@ -1,17 +1,16 @@
-// Effect.OnKill: when a foot is defeated. Its fields are a trigger's (src/effects/trigger.ts: scope, conditions, chance, counted
-// or once a wave) and the action it runs.
+// Effect.OnKill: when a foot is defeated.
+// Its moment, an optional chance and its actions (at least one); its options are chains (src/effects/trigger.ts).
 //
-//   Effect.OnKill(Action.Seq(…), { scope: Scope.Each, chance: Unit.Chance(15) })
+//   Effect.OnKill(
+//     Unit.Chance(15),
+//     Action.Summon(Ally.FriendlyGhost),
+//   ).Cap(Unit.Chance(60))
 
-import type { ActionData } from './actions';
 import { GameEvent } from './events';
 import { effectKind } from './kind';
-import { triggerSpec, type TriggerData, type TriggerOpts } from './trigger';
+import { triggerMaker, triggerSpec } from './trigger';
 
-export interface OnKillData extends TriggerData {
-  readonly kind: 'onKill';
-}
-
-const make = (action: ActionData, o: TriggerOpts = {}): OnKillData => ({ kind: 'onKill', action, ...o });
+const make = triggerMaker<'onKill', 'killed'>('onKill');
+export type OnKillData = ReturnType<typeof make>;
 
 export const OnKillEffect = effectKind('onKill', make, triggerSpec<OnKillData>(GameEvent.Kill, 'kill'));

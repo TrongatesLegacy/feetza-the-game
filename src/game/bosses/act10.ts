@@ -190,9 +190,9 @@ function shatter(a: Arena, x: number, y: number, n: number, tint = 0xb06bff): vo
 
 /** What kind of harm a mirrored ability does to your table, from its effects. */
 function mirrorKinds(ab: Ability): { slices: boolean; stun: boolean; slow: boolean; heal: boolean } {
-  const fx = [...ab.fx, ...(ab.also?.fx ?? [])];
-  const has = (...k: string[]) => fx.some((e) => k.includes(e.e));
-  const out = { slices: has('dmg', 'burn', 'chain', 'execute', 'throw', 'mark', 'knock', 'stat'), stun: has('stun'), slow: has('slow'), heal: has('heal', 'shield', 'fresh', 'tips') };
+  const fx = [...ab.acts, ...(ab.also?.acts ?? [])];
+  const has = (...k: string[]) => fx.some((e) => k.includes(e.a));
+  const out = { slices: has('damage', 'burn', 'chain', 'execute', 'throw', 'mark', 'knock') || ab.stats.length > 0, stun: has('stun', 'freeze'), slow: has('slow'), heal: has('heal', 'shield', 'freshen', 'tips') };
   if (!out.slices && !out.stun && !out.slow) out.slices = true;
   return out;
 }
@@ -251,7 +251,7 @@ const mirrorpeel = (): Brain => {
     const h = heat(a);
     const ab = playerAbility(a);
     const kinds = mirrorKinds(ab);
-    const wide = ab.fx.some((e) => 'at' in e && (e.at.to === 'all' || e.at.to === 'blast'));
+    const wide = ab.acts.some((e) => 'at' in e && 'to' in e.at && (e.at.to === 'all' || e.at.to === 'blast'));
     const n = h.rank === 0 ? 1 : wide ? 2 : 1;
     const targets = [...a.alivePizzas()].sort(() => Math.random() - 0.5).slice(0, n);
     const sec = h.windup(2.6);

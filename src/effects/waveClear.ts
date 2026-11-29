@@ -1,17 +1,15 @@
-// Effect.WaveClear: when the wave is clear. Its fields are a trigger's (src/effects/trigger.ts: scope, conditions, chance, counted
-// or once a wave) and the action it runs.
+// Effect.WaveClear: when the wave is clear.
+// Its moment, an optional chance and its actions (at least one); its options are chains (src/effects/trigger.ts).
 //
-//   Effect.WaveClear(Action.Seq(…), { scope: Scope.Each, chance: Unit.Chance(15) })
+//   Effect.WaveClear(
+//     Action.Heal(Unit.Count(1), Target.Neighbours),
+//   ).Scope(Scope.Alive).Nth(Enh(Unit.Count(3), Unit.Count(2)), 'supremeWaves')
 
-import type { ActionData } from './actions';
 import { GameEvent } from './events';
 import { effectKind } from './kind';
-import { triggerSpec, type TriggerData, type TriggerOpts } from './trigger';
+import { triggerMaker, triggerSpec } from './trigger';
 
-export interface WaveClearData extends TriggerData {
-  readonly kind: 'waveClear';
-}
-
-const make = (action: ActionData, o: TriggerOpts = {}): WaveClearData => ({ kind: 'waveClear', action, ...o });
+const make = triggerMaker<'waveClear', never>('waveClear');
+export type WaveClearData = ReturnType<typeof make>;
 
 export const WaveClearEffect = effectKind('waveClear', make, triggerSpec<WaveClearData>(GameEvent.WaveClear, 'wave clear'));

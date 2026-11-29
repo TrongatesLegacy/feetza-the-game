@@ -3,21 +3,21 @@
 // effect) fits the ability in use. Outside a run it follows the saved peel and Slam/Ability choice.
 
 import { save } from '../systems/save';
-import { abilityFor, type Ability, type Trigger } from './abilities';
+import { abilityFor, type Ability, type AbilityKind } from './abilities';
 import type { WordsCtx } from '../effects/stats';
 
 export interface SlamMode {
   /** slam: the Peel Slam · active: press Space · auto: fires when the meter fills · passive: no meter */
   kind: 'slam' | 'active' | 'auto' | 'passive';
   name: string;
-  trigger: Trigger['t'];
+  trigger: AbilityKind;
 }
 
 let current: SlamMode | null = null;
 
 function fromAbility(a: Ability | null): SlamMode {
   if (!a) return { kind: 'slam', name: 'Peel Slam', trigger: 'active' };
-  const t = a.trigger.t;
+  const t = a.kind;
   return { kind: t === 'active' ? 'active' : t === 'auto' ? 'auto' : 'passive', name: a.name, trigger: t };
 }
 

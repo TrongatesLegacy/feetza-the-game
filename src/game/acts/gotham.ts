@@ -9,7 +9,8 @@
 import { clockOf } from '../../core/clock';
 import { W } from '../../config';
 import { audio } from '../../systems/audio';
-import type { ThrowFx } from '../abilities';
+import type { ThrowData as ThrowFx } from '../../effects/actions';
+import { Action, Flight, Prop, Target, Unit } from '../../effects';
 import type { ActFx } from '../contentFx';
 import type { Foot } from '../Foot';
 import { PASSIVES, registerMoves, registerPassives, type HeroKit } from '../heroKit';
@@ -77,7 +78,7 @@ registerMoves({
         throwT = 0;
         const pick = k.random(1);
         if (!pick.length) return;
-        const wing: ThrowFx = { e: 'throw', prop: 'wingrang', how: 'boomerang', x: 2.5, more: [2.5], at: { to: 'random', n: 1 } };
+        const wing: ThrowFx = Action.Throw(Prop.Wingrang, Flight.Boomerang(Unit.Mult(2.5)), Unit.Mult(2.5), Target.Random(Unit.Count(1)));
         let split = false;
         k.host.throwAt(wing, pick, GOLD, (f, x) => {
           k.host.hurt(f, x, { knock: 200 });

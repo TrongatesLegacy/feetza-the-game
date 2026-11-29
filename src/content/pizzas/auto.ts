@@ -4,12 +4,12 @@
 // section 18. Their toppings' pictures are drawn in src/content/art/toppings-*.ts; their card text is generated from
 // what each declares, or written by hand in `text` (src/game/pizzaText.ts).
 
-import { C, Custom, InPlay, Look, S } from '../../data/perkVocab';
+import { Custom, InPlay, Look } from '../../data/perkVocab';
 import { Pizza, whole, type PizzaType } from '../../data/pizzaDefs';
 import { Base, Crust, PizzaId, PizzaPerk, Route, Shape } from '../../data/pizzaNames';
 import { Rarity } from '../../data/rarity';
 import { ToppingArt } from '../../data/toppingArt';
-import { Action, Area, Cond, Dps, Effect, Enh, Hit, Op, Outlives, Pick, Reset, Rule, Scope, Stat, Status, Unit } from '../../effects';
+import { Action, Area, Cond, Dps, Effect, Enh, Op, Outlives, Pick, Reset, Rule, Scope, Stat, Target, Unit } from '../../effects';
 
 const { scale } = Unit;
 
@@ -43,10 +43,7 @@ export const pizzas: PizzaType[] = [
       scene: [1, 1.5],
     },
     effects: [
-      Effect.OnKill(
-        C(Custom.Meatball),
-        { scope: Scope.Target },
-      ),
+      Effect.OnKill(Action.Custom(Custom.Meatball)).Scope(Scope.Target),
     ],
   }),
   Pizza({
@@ -58,10 +55,7 @@ export const pizzas: PizzaType[] = [
       scene: [1.3, 2],
     },
     effects: [
-      Effect.Aura(
-        C(Custom.ChorizoFlare),
-        { scope: Scope.Target, when: Cond.All(Cond.Hovering, Cond.Burnable) },
-      ),
+      Effect.Aura(Action.Custom(Custom.ChorizoFlare)).Scope(Scope.Target).Only(Cond.All(Cond.Hovering, Cond.Burnable)),
     ],
   }),
   Pizza({
@@ -87,16 +81,8 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.InfernoCalzone, name: 'Inferno Calzone', perk: PizzaPerk.BurnAbove,
     shape: Shape.Calzone, base: Base.Tomato, cheese: 0, toppings: [ToppingArt.InfernoCracks], crust: Crust('#b4582c'), cost: 580, route: Route.Milestone, rarity: Rarity.Rare,
-    text: {
-      plain: "Feet above it burn; it's fireproof",
-      enhanced: 'Feet above it burn 50% hotter; fireproof',
-      scene: [50],
-    },
     effects: [
-      Effect.Aura(
-        Action.Apply(Status.Burn(Unit.Seconds(0.6), Dps.Flat(6))),
-        { scope: Scope.Target, when: Cond.Over },
-      ),
+      Effect.Aura(Action.Burn(Dps.Flat(6), Unit.Seconds(0.6), Target.InAura)).Scope(Scope.Target).Only(Cond.Over),
       Effect.Rule(Rule.Fireproof),
     ],
   }),
@@ -109,14 +95,8 @@ export const pizzas: PizzaType[] = [
       scene: [1],
     },
     effects: [
-      Effect.EachFrame(
-        C(Custom.RingsTick),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
-      Effect.WaveClose(
-        C(Custom.RingsDown),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
+      Effect.EachFrame(Action.Custom(Custom.RingsTick)).Scope(Scope.Field).Outlives(Outlives.Props),
+      Effect.WaveClose(Action.Custom(Custom.RingsDown)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
     ],
   }),
   Pizza({
@@ -126,11 +106,12 @@ export const pizzas: PizzaType[] = [
       plain: '10% of smacks breathe fire down a lane',
       enhanced: '15% of smacks breathe fire down a lane',
     },
+    look: Look.For(Action.Area, Look.FireLane),
     effects: [
       Effect.OnSmack(
-        Action.Seq(S(Look.FireLane), Action.Area(Area.Column(Unit.Px(120), Cond.Hittable), Action.Seq(Action.Damage(Hit.Plain(Unit.Mult(1))), Action.Apply(Status.Burn(Unit.Seconds(3), Dps.Plain(Unit.Mult(0.5))))))),
-        { scope: Scope.Sum, chance: Unit.Chance(10) },
-      ),
+        Unit.Chance(10),
+        Action.Area(Area.Column(Unit.Px(120), Cond.Hittable), Action.Damage(Unit.Mult(1), Target.Each), Action.Burn(Dps.Plain(Unit.Mult(0.5)), Unit.Seconds(3), Target.Each)),
+      ).Scope(Scope.Sum),
     ],
   }),
   Pizza({
@@ -141,12 +122,12 @@ export const pizzas: PizzaType[] = [
       enhanced: 'Every 10s a meteor hits a foot (×3)',
       scene: [3],
     },
+    look: Look.For(Action.Custom, Look.Fired),
     effects: [
       Effect.Every(
         Unit.Seconds(15),
-        Action.Seq(C(Custom.Meteor), S(Look.Fired)),
-        { at: Pick.Random(InPlay), reset: Reset.Wave },
-      ),
+        Action.Custom(Custom.Meteor),
+      ).At(Pick.Random(InPlay)).Reset(Reset.Wave),
     ],
   }),
   Pizza({
@@ -158,10 +139,7 @@ export const pizzas: PizzaType[] = [
       scene: [10, 15],
     },
     effects: [
-      Effect.OnDestroyed(
-        C(Custom.Erupt),
-        { scope: Scope.Own },
-      ),
+      Effect.OnDestroyed(Action.Custom(Custom.Erupt)).Scope(Scope.Own),
     ],
   }),
   Pizza({
@@ -175,9 +153,8 @@ export const pizzas: PizzaType[] = [
     effects: [
       Effect.Every(
         Unit.Seconds(12),
-        C(Custom.Comet),
-        { at: Pick.Toughest(InPlay), reset: Reset.Wave },
-      ),
+        Action.Custom(Custom.Comet),
+      ).At(Pick.Toughest(InPlay)).Reset(Reset.Wave),
     ],
   }),
   Pizza({
@@ -189,14 +166,8 @@ export const pizzas: PizzaType[] = [
       scene: [6, 9],
     },
     effects: [
-      Effect.OnKill(
-        C(Custom.Embers),
-        { when: Cond.NotEcho },
-      ),
-      Effect.EachFrame(
-        C(Custom.EmberTick),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
+      Effect.OnKill(Action.Custom(Custom.Embers)).Only(Cond.NotEcho),
+      Effect.EachFrame(Action.Custom(Custom.EmberTick)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
   Pizza({
@@ -208,10 +179,7 @@ export const pizzas: PizzaType[] = [
       scene: [2],
     },
     effects: [
-      Effect.OnKill(
-        C(Custom.SpreadFire),
-        { when: Cond.All(Cond.NotEcho, Cond.Burning) },
-      ),
+      Effect.OnKill(Action.Custom(Custom.SpreadFire)).Only(Cond.All(Cond.NotEcho, Cond.Burning)),
     ],
   }),
 ];

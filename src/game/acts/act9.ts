@@ -7,7 +7,9 @@ import Phaser from 'phaser';
 import { BACKDROPS, type ArenaId, type BackdropId, type LocationId } from '../../art/backdrops';
 import { W } from '../../config';
 import { audio } from '../../systems/audio';
-import { abilityFor, type Ability, type Effect } from '../abilities';
+import { abilityFor, type Ability } from '../abilities';
+import type { ActionData } from '../../effects/actions';
+import type { Mult } from '../../effects/units';
 import type { Arena } from '../arena';
 import type { ActFx, FootFx } from '../contentFx';
 import type { EventId, EventRewards } from '../events';
@@ -264,10 +266,10 @@ function applyHome(a: Arena, n: number): void {
   homeBase = homeLive = null;
   // only the god's own ability: a borrowed one (Shape-Shift) is another peel's
   if (base && base === abilityFor(sc.peelId)) {
-    const fx = homeGroundFx(base.fx, sc.peelId, locationFor(n));
-    if (fx !== base.fx) {
+    const acts = homeGroundActs(base.acts, sc.peelId, locationFor(n));
+    if (acts !== base.acts) {
       homeBase = base;
-      homeLive = { ...base, fx };
+      homeLive = { ...base, acts };
     }
   }
   sc.ability = homeLive ?? base;
@@ -436,27 +438,29 @@ export function isGreekGod(d: PeelDef | undefined): boolean {
 }
 
 /** The peel ability's effects with the home-ground bonus applied: +10% to every damage, burn, chain, throw,
- * heal and shield number, and to stat boosts, when a Greek god peel fights in the Labyrinth or Tartarus. */
-export function homeGroundFx(fx: Effect[], peelId: string, loc: LocationId): Effect[] {
+ * heal and shield number of its own actions, when a Greek god peel fights in the Labyrinth or Tartarus (a god's
+ * always-on stats are its passive part's, which the bonus never touched). */
+export function homeGroundActs(fx: ActionData[], peelId: string, loc: LocationId): ActionData[] {
   if (!GREEK_HOME.includes(loc) || !isGreekGod(PEEL_BY_ID[peelId])) return fx;
   const k = 1 + HOME_GROUND_BONUS;
-  return fx.map((e): Effect => {
-    switch (e.e) {
-      case 'dmg':
+  return fx.map((e): ActionData => {
+    switch (e.a) {
+      case 'damage':
+        return { ...e, hit: { ...e.hit, m: (e.hit.m * k) as Mult } };
       case 'burn':
+        return e.dps.d === 'smack' ? { ...e, dps: { ...e.dps, m: (e.dps.m * k) as Mult } } : e;
       case 'chain':
-        return { ...e, x: e.x * k };
+        return { ...e, x: (e.x * k) as Mult };
       case 'throw':
         return { ...e, x: e.x * k, more: e.more?.map((m) => m * k), splash: e.splash === undefined ? undefined : e.splash * k };
       case 'mark':
-        return { ...e, mult: 1 + (e.mult - 1) * k };
+        return { ...e, mult: (1 + (e.mult - 1) * k) as Mult };
       case 'heal':
       case 'shield':
-      case 'fresh':
+      case 'freshen':
+        return { ...e, n: Math.round(e.n * k) as typeof e.n };
       case 'tips':
-        return { ...e, n: Math.round(e.n * k) };
-      case 'stat':
-        return { ...e, mods: Object.fromEntries(Object.entries(e.mods).map(([s, v]) => [s, (v ?? 0) * k])) };
+        return e.pay.p === 'fixed' ? { ...e, pay: { ...e.pay, n: Math.round(e.pay.n * k) as typeof e.pay.n } } : e;
       default:
         return e;
     }

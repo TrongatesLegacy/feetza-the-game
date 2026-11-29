@@ -1,16 +1,20 @@
-// The peels' abilities and the topping procs as declared effects (docs/effects-plan.md, steps 3 and 4): an ability's
-// trigger is the same trigger kind the perks use (on a smack, a kill, a stomp, a wave's start, the meter), a timed one
-// a charged clock (Effect.Charged), its fx the shared Action.Ability, and an always-on ability's stats are Effect.Stat
-// on the ledger's Peel phase.
+// The peels' abilities and the topping procs on the peel's trigger bus (docs/effects-plan.md, "Procs and peel
+// abilities"). An ability and a proc topping declare the same trigger kinds the perks use (Effect.Every, OnSmack,
+// OnKill, OnStomp, WaveStart, Effect.Charged for a meter ability) with their actions; this adapter says how the peel's
+// bus runs each, as the game always has:
 //
-// - The always-on stats are applied through these declarations (Run.buildLedger, from GameScene.computeStats).
-// - The triggers run on the peel's trigger bus (src/game/peelBus.ts): the scene sends it each moment and the bus
-//   decides what fires, when and in what order, with the same rolls as before.
-// - What an ability's effects show is the ability visuals' (src/game/abilityFx.ts), reacting to PeelFx events.
+// - the peel's own ability: a timed one on the peel's charged clock (Effect.PeelClock), a kill's rolled at the kill
+//   and played a beat later (Action.Later), a wave's 0.6 s into the wave, a stomp's even when the stomper is down;
+// - a topping's proc (and a peel's passive part, which runs as one): a timer that looks at the field once a frame
+//   (Cond.Ready), a kill's roll a beat after the kill (.Delay), a wave's 0.7 s in, a stomp's even when it's down;
+// - always-on stats are on the ledger's Peel phase (Run.buildLedger, from GameScene.computeStats).
+//
+// What an ability's actions show is the ability visuals' (src/game/abilityFx.ts), reacting to PeelFx events.
 
-import { Action, ChargeFrom, Cond, Effect, Op, Phase, Unit, UnitKind, type ChargeFromId, type EffectData } from '../effects';
-import { STAT_DEFS, type StatKey } from '../effects/stats';
-import type { Ability, Effect as AbilityFx, Proc, Trigger } from './abilities';
+import { Action, ChargeFrom, Cond, Effect, Unit, type ChargeFromId, type EffectData } from '../effects';
+import type { StatData } from '../effects/stat';
+import type { LookData } from '../effects/looks';
+import type { Ability, AbilityPart } from './abilities';
 
 /** When an ability on a wave's start fires (after the banner), and a kill's (after the kill lands), in seconds. */
 const WAVE_DELAY = Unit.Seconds(0.6);
@@ -37,119 +41,62 @@ export const PeelFlag = {
 } as const;
 export type PeelFlagId = (typeof PeelFlag)[keyof typeof PeelFlag];
 
-const C = <T extends PeelCustomId>(id: T) => Action.Custom(id);
-const F = <T extends PeelFlagId>(id: T) => Cond.Flag(id);
+/** The options the peel's adapters set themselves (an item declaring one would be overwritten), and an Action.Later
+ *  among an ability's own actions (the peel's runner plays the ability whole, so it would play once a part). */
+const ADAPTED = ['when', 'fireIf', 'tickIf', 'at', 'reset', 'delay', 'nth', 'oncePerWave'] as const;
+function checkAdapted(e: EffectData, who: string): void {
+  if (!import.meta.env?.DEV) return;
+  const set = ADAPTED.filter((k) => k in e && (e as unknown as Record<string, unknown>)[k] !== undefined);
+  if (set.length) console.error(`[peels] ${who}'s ${e.kind} declares ${set.join(', ')}: the peel's bus sets its own (src/game/peelEffects.ts)`);
+  if ('actions' in e && e.actions.some((a) => a.a === 'later')) console.error(`[peels] ${who}'s ${e.kind} has an Action.Later: the peel's runner plays its actions whole`);
+}
 
-/** The peel's own ability's trigger as it runs: a chance rolled at the peel's strength (its meter boosts), a kill's
- *  ability rolled at the kill and played a beat later, a timer on a charged clock. */
-function peelTrigger(a: Ability): EffectData[] {
-  const t = a.trigger;
-  const act = Action.Ability(a.fx);
-  switch (t.t) {
-    case 'active':
-      return [
-        Effect.OnSlam(act),
-      ];
-    case 'auto':
-      return [
-        Effect.OnSlam(
-          act,
-          { when: Cond.AutoSlam },
-        ),
-      ];
+/** The peel's own ability's trigger as the peel's bus runs it. */
+function peelTrigger(e: EffectData): EffectData[] {
+  checkAdapted(e, 'an ability');
+  switch (e.kind) {
+    case 'charged':
+    case 'onSmack':
+      return [e];
     case 'every':
       return [
-        Effect.Charged(
-          Unit.Seconds(t.sec),
-          act,
-          { fireIf: Cond.AnyFoot(Cond.Hittable), from: CHARGE },
+        Effect.PeelClock(
+          e.seconds,
+          CHARGE,
+          Cond.AnyFoot(Cond.Hittable),
+          e.actions,
         ),
       ];
-    case 'smack':
-      return [
-        Effect.OnSmack(
-          act,
-          { chance: Unit.of(UnitKind.Chance, t.p) },
-        ),
-      ];
-    case 'kill':
-      return [
-        Effect.OnKill(
-          Action.Later(KILL_DELAY, act),
-          { chance: Unit.of(UnitKind.Chance, t.p), when: Cond.NotByAbility },
-        ),
-      ];
-    case 'stomp':
-      return [
-        Effect.OnStomp(
-          act,
-          { evenIfDown: true },
-        ),
-      ];
-    case 'wave':
-      return [
-        Effect.WaveStart(Action.Later(WAVE_DELAY, act)),
-      ];
-    case 'always':
-      return [...statEffects(a.fx), ...lossEffects(a)];
+    case 'onKill':
+      return [{ ...e, actions: [Action.Later(KILL_DELAY, ...(e.actions as [EffectActs, ...EffectActs[]]))], when: Cond.NotByAbility }];
+    case 'onStomp':
+      return [{ ...e, evenIfDown: true }];
+    case 'waveStart':
+      return [{ ...e, actions: [Action.Later(WAVE_DELAY, ...(e.actions as [EffectActs, ...EffectActs[]]))] }];
+    // a hero with no button (the Incredible Bulk): his move, once a wave, when that many slices have gone, in a wave
+    case 'onLosses':
+      return [{ ...e, when: Cond.Flag(PeelFlag.InWave) }];
+    default:
+      return [];
   }
 }
+type EffectActs = Parameters<typeof Action.Later>[1];
 
-/** A hero with no button (the Incredible Bulk): his move, once a wave, when that many slices have gone. */
-function lossEffects(a: Ability): EffectData[] {
-  if (!a.losses) return [];
-  return [
-    Effect.OnLosses(
-      Unit.Count(a.losses),
-      Action.Ability(a.fx),
-      { when: F(PeelFlag.InWave) },
-    ),
-  ];
-}
-
-/** A topping proc's trigger (and a peel's passive part, `also`, which runs as one): at its own chance, its kill roll a
- *  beat after the kill, its timer looking at the field once a frame for every proc (Cond.Ready). */
-function procTrigger(t: Trigger, fx: AbilityFx[]): EffectData[] {
-  const act = Action.Ability(fx);
-  switch (t.t) {
+/** A topping's proc (and a peel's passive part, which runs as one) as the peel's bus runs it. */
+function procTrigger(e: EffectData): EffectData[] {
+  checkAdapted(e, 'a proc');
+  switch (e.kind) {
     case 'every':
-      return [
-        Effect.Every(
-          Unit.Seconds(t.sec),
-          act,
-          { fireIf: Cond.Ready },
-        ),
-      ];
-    case 'smack':
-      return [
-        Effect.OnSmack(
-          act,
-          { chance: Unit.of(UnitKind.Chance, t.p) },
-        ),
-      ];
-    case 'kill':
-      return [
-        Effect.OnKill(
-          act,
-          { chance: Unit.of(UnitKind.Chance, t.p), when: Cond.NotByAbility, delay: KILL_DELAY },
-        ),
-      ];
-    case 'stomp':
-      return [
-        Effect.OnStomp(
-          act,
-          { evenIfDown: true },
-        ),
-      ];
-    case 'wave':
-      return [
-        Effect.WaveStart(Action.Later(PROC_WAVE_DELAY, act)),
-      ];
-    case 'always':
-      return statEffects(fx);
-    // (a proc is never pressed)
-    case 'active':
-    case 'auto':
+      return [{ ...e, fireIf: Cond.Ready }];
+    case 'onSmack':
+      return [e];
+    case 'onKill':
+      return [{ ...e, when: Cond.NotByAbility, delay: KILL_DELAY }];
+    case 'onStomp':
+      return [{ ...e, evenIfDown: true }];
+    case 'waveStart':
+      return [{ ...e, actions: [Action.Later(PROC_WAVE_DELAY, ...(e.actions as [EffectActs, ...EffectActs[]]))] }];
+    default:
       return [];
   }
 }
@@ -158,33 +105,13 @@ function procTrigger(t: Trigger, fx: AbilityFx[]): EffectData[] {
  *  may heal a slice. Its zombies' own lives (their bites and bursts, the wave's heal cap) are the outbreak's
  *  (src/game/zombiePeel.ts): links already going finish whatever the peel. */
 const OUTBREAK: EffectData[] = [
-  Effect.OnSmack(C(PeelCustom.ZombieTurn)),
-  Effect.OnKill(C(PeelCustom.ZombieHeal)),
+  Effect.OnSmack(Action.Custom(PeelCustom.ZombieTurn)),
+  Effect.OnKill(Action.Custom(PeelCustom.ZombieHeal)),
 ];
 
-/** An always-on ability's stat changes (its `stat` fx, written in the stats' own stored units) as Effect.Stat on the
- *  Peel phase, summed stat by stat over every part given (the ability and a hero's always-on passive, its `also`). */
-export function peelStatEffects(parts: readonly ({ trigger: Trigger; fx: AbilityFx[] } | null | undefined)[]): EffectData[] {
-  const mods: Record<string, number> = {};
-  for (const a of parts) if (a?.trigger.t === 'always') for (const e of a.fx) if (e.e === 'stat') for (const [k, v] of Object.entries(e.mods)) mods[k] = (mods[k] ?? 0) + (v as number);
-  const out: EffectData[] = [];
-  for (const [k, v] of Object.entries(mods)) {
-    const def = STAT_DEFS[k as StatKey];
-    // (numbers only, and only a real change)
-    if (typeof def?.base !== 'number' || !v) continue;
-    out.push(
-      Effect.Stat(
-        k as StatKey,
-        Op.Add(Unit.of(def.unit as typeof UnitKind.Amount, v)) as never,
-        { phase: Phase.Peel },
-      ),
-    );
-  }
-  return out;
-}
-
-function statEffects(fx: AbilityFx[]): EffectData[] {
-  return peelStatEffects([{ trigger: { t: 'always' }, fx }]);
+/** A peel's always-on stats (its ability's and its passive part's), for the ledger's Peel phase. */
+export function peelStatEffects(a: Ability | null | undefined): StatData[] {
+  return a?.stats ?? [];
 }
 
 /** A peel's effects by where they run on the peel's bus (src/game/peelBus.ts): its ability, its passive part (run as
@@ -195,21 +122,30 @@ export interface PeelParts {
   outbreak: EffectData[];
 }
 
+const partTrigger = (p: AbilityPart | undefined, run: (e: EffectData) => EffectData[]) => (p?.effect ? run(p.effect) : []);
+
 export function peelParts(a: Ability): PeelParts {
   return {
-    peel: peelTrigger(a),
-    also: a.also ? procTrigger(a.also.trigger, a.also.fx) : [],
+    peel: partTrigger(a.own, peelTrigger),
+    also: partTrigger(a.also, procTrigger),
     outbreak: a.zombie ? OUTBREAK : [],
   };
 }
 
-/** A peel's ability as declared effects: all of its parts. */
+/** A peel's ability as the game runs it: all of its parts (its always-on stats, which the ledger applies, beside the
+ *  triggers the bus runs), in the order it declares them. */
 export function abilityEffects(a: Ability): EffectData[] {
   const p = peelParts(a);
-  return [...p.peel, ...p.also, ...p.outbreak];
+  return [...(a.own.stats ?? []), ...p.peel, ...p.also, ...(a.also?.stats ?? []), ...p.outbreak];
 }
 
-/** A topping proc as declared effects. */
-export function procEffects(p: Proc): EffectData[] {
-  return procTrigger(p.trigger, p.fx);
+/** A topping proc as the bus runs it: its triggers (already at the topping's level). */
+export function procEffects(list: readonly EffectData[]): EffectData[] {
+  return list.flatMap(procTrigger);
+}
+
+/** A proc topping's look and triggers, as the scene keeps them. */
+export interface ProcSource {
+  effects: EffectData[];
+  look: LookData;
 }

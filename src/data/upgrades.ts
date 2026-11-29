@@ -3,8 +3,7 @@
 // src/content/toppings/ by role, listed in the game's order by the registry (src/content/toppingData.ts: UPGRADES,
 // UPGRADE_BY_ID); their builders (Topping, KitTopping…) are in src/data/toppingDefs.ts.
 
-import type { Proc } from '../game/abilities';
-import { effects, isAutoTrick, type DealRuleId, type Effects, type TrickId } from '../effects';
+import { effects, isAutoTrick, type DealRuleId, type EffectData, type Effects, type LookData, type TrickId } from '../effects';
 import { RARITY_DEFS, Rarity } from './rarity';
 import { priceClimb, waveGrowth } from './prices';
 import { isTradeoff } from '../game/cardText';
@@ -168,10 +167,13 @@ export interface Upgrade {
   /** How many times it can be taken (1: once). */
   maxLevel: number;
   /** What it changes, applied once for each level owned (1..owned): its Effect.Stat numbers go through the modifier
-   *  ledger (src/effects/ledger.ts); the scene's own toppings declare their trick (Effect.Trick), a proc its Effect.Proc.
-   *  At least one, always: a topping that declares nothing doesn't compile (step 4's guard). The card text is
+   *  ledger (src/effects/ledger.ts); the scene's own toppings declare their trick (Effect.Trick); a proc topping's are
+   *  triggers (Effect.Every, OnSmack, OnKill, OnStomp, WaveStart, with their actions), run on the peel's bus like the
+   *  peel's ability. At least one, always: a topping that declares nothing doesn't compile (step 4's guard). The card text is
    *  generated from them (src/game/cardText.ts). */
   effects: Effects;
+  /** What its actions show (a proc's): its colour and style (src/effects/looks.ts). */
+  look?: LookData;
   /** Card text written by hand (the scene's own toppings, and flavour the effects can't give). */
   text?: TextOverride;
   /** Called once when picked (immediate effects). */
@@ -192,10 +194,13 @@ export interface Upgrade {
   slicesNow?: number;
 }
 
-/** A topping's proc (Effect.Proc), if it has one. */
-export function procOf(u: Upgrade): Proc | undefined {
-  for (const e of u.effects ?? []) if (e.kind === 'proc') return e.proc;
-  return undefined;
+/** The trigger kinds a topping's proc can be (it runs on the peel's bus: src/game/peelEffects.ts). */
+const PROC_KINDS = new Set<EffectData['kind']>(['every', 'onSmack', 'onKill', 'onStomp', 'waveStart']);
+
+/** A proc topping's proc: its triggers and its look, if it has any (a topping whose effects are triggers). */
+export function procOf(u: Upgrade): { effects: EffectData[]; look: LookData } | undefined {
+  const list = (u.effects ?? []).filter((e) => PROC_KINDS.has(e.kind));
+  return list.length ? { effects: list, look: u.look ?? {} } : undefined;
 }
 
 /** What happens the moment a topping is picked (Effect.OnPick), if anything. */
@@ -251,7 +256,7 @@ const AUTO_STATS = new Set<keyof Stats>(['cutters', 'cutterDmg', 'oliveRate', 'o
  *  src/game/momentum.ts): a topping proc, orbiting cutters, olives, garlic, burns, traps, burning stompers, the drone… */
 export function isAutoTopping(u: Upgrade): boolean {
   // (a proc, or a scene trick that hits by itself: TRICK_DEFS auto)
-  if ((u.effects ?? []).some((e) => e.kind === 'proc' || (e.kind === 'trick' && isAutoTrick(e.trick)))) return true;
+  if (procOf(u) || (u.effects ?? []).some((e) => e.kind === 'trick' && isAutoTrick(e.trick))) return true;
   // (what its first level does: an EachLevelUp-only effect, Op.Nothing first, doesn't count)
   return (u.effects ?? []).some((e) => e.kind === 'stat' && e.op.op !== 'none' && AUTO_STATS.has(e.stat));
 }

@@ -4,12 +4,12 @@
 // section 18. Their toppings' pictures are drawn in src/content/art/toppings-*.ts; their card text is generated from
 // what each declares, or written by hand in `text` (src/game/pizzaText.ts).
 
-import { By, C, Custom, F, Factor, Flag, Look, S } from '../../data/perkVocab';
+import { Custom, Factor, Flag, Look } from '../../data/perkVocab';
 import { Pizza, countOf, type PizzaType } from '../../data/pizzaDefs';
 import { Base, Crust, PizzaId, PizzaPerk, Route, Shape } from '../../data/pizzaNames';
 import { Rarity } from '../../data/rarity';
 import { ToppingArt } from '../../data/toppingArt';
-import { Action, Cond, Effect, Enh, Grow, Grows, HitStat, Nth, Op, Outlives, Rule, Scope, Stat, Unit } from '../../effects';
+import { Action, Cond, Effect, Enh, Grow, Grows, HitStat, Op, Outlives, Rule, Scope, Stat, Unit } from '../../effects';
 
 const { scale } = Unit;
 
@@ -119,10 +119,6 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.HamMushroom, name: 'Ham & Mushroom', perk: PizzaPerk.NearDmg,
     shape: Shape.Round, base: Base.Tomato, cheese: 1, toppings: [ToppingArt.Ham, ToppingArt.Mushroom, ToppingArt.Parsley], crust: Crust('#e2ac5c'), cost: 45, route: Route.Special, rarity: Rarity.Common,
-    text: {
-      plain: 'Smacks near it deal +10% damage',
-      enhanced: 'Smacks near it deal +15% damage',
-    },
     effects: [
       Effect.PerHit(
         HitStat.Damage,
@@ -134,10 +130,6 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.PizzaRomana, name: 'Pizza Romana', perk: PizzaPerk.FullSpeed,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.35, toppings: [ToppingArt.Mozzarella, ToppingArt.Anchovy, ToppingArt.Caper, ToppingArt.Oregano], crust: Crust('#cf9040'), cost: 50, route: Route.Special, rarity: Rarity.Common,
-    text: {
-      plain: 'Smacks 10% faster with all slices left',
-      enhanced: 'Smacks 15% faster with all slices left',
-    },
     effects: [
       Effect.PerHit(
         HitStat.ExtraDouble,
@@ -160,10 +152,6 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.SaffronLobster, name: 'Saffron & Lobster', perk: PizzaPerk.FullBoss,
     shape: Shape.Round, base: Base.Saffron, cheese: 0.4, toppings: [ToppingArt.Lobster, ToppingArt.Lemon, ToppingArt.Chives], crust: Crust('#e0a850'), cost: 250, route: Route.Milestone, rarity: Rarity.Common,
-    text: {
-      plain: 'Bosses take +15% damage at full slices',
-      enhanced: 'Bosses take +23% damage at full slices',
-    },
     effects: [
       Effect.PerHit(
         HitStat.Damage,
@@ -186,15 +174,9 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.VictoryLap, name: 'Victory Lap', perk: PizzaPerk.ActStart,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.8, toppings: [ToppingArt.ChequerFlag, ToppingArt.Pepperoni, ToppingArt.Basil], crust: Crust('#d6983f'), cost: 190, route: Route.Milestone, rarity: Rarity.Common,
-    text: {
-      plain: "+10% dmg & tips on an act's first wave",
-      enhanced: "+15% dmg & tips on an act's first wave",
-    },
+    look: Look.For(Action.Announce, Look.VictoryLap),
     effects: [
-      Effect.WaveStart(
-        Action.Later(Unit.Seconds(1.4), S(Look.VictoryLap)),
-        { when: Cond.ActStart },
-      ),
+      Effect.WaveStart(Action.Later(Unit.Seconds(1.4), Action.Announce())).Only(Cond.ActStart),
       Effect.PerHit(
         HitStat.WaveDamage,
         Grow.Mul(Unit.Percent(10)),
@@ -255,11 +237,11 @@ export const pizzas: PizzaType[] = [
       scene: [3],
     },
     effects: [
-      Effect.OnKill(C(Custom.KillRush)),
+      Effect.OnKill(Action.Custom(Custom.KillRush)),
       Effect.PerHit(
         HitStat.ExtraDouble,
         Grow.Add(Unit.Percent(5)),
-        { scope: Scope.Each, when: F(Flag.Rushing) },
+        { scope: Scope.Each, when: Cond.Flag(Flag.Rushing) },
       ),
     ],
   }),
@@ -406,16 +388,9 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.MoonCheese, name: 'Moon Cheese', perk: PizzaPerk.PostBoss,
     shape: Shape.Round, base: Base.Moon, cheese: 0, toppings: [ToppingArt.MoonCraters, ToppingArt.StarDust], crust: Crust('#a8a49a'), cost: 800, route: Route.Rare, rarity: Rarity.Epic, finish: { glow: 0xcfe4ff, sparkle: true },
-    text: {
-      plain: 'Double damage the wave after a boss',
-      enhanced: '×2.5 damage the wave after a boss',
-      scene: [2.5],
-    },
+    look: Look.For(Action.Announce, Look.MoonCheese),
     effects: [
-      Effect.WaveStart(
-        Action.Later(Unit.Seconds(1.4), S(Look.MoonCheese)),
-        { when: Cond.AfterBoss },
-      ),
+      Effect.WaveStart(Action.Later(Unit.Seconds(1.4), Action.Announce())).Only(Cond.AfterBoss),
       Effect.PerHit(
         HitStat.WaveDamage,
         Grow.Mul(Unit.Percent(100)),
@@ -432,11 +407,11 @@ export const pizzas: PizzaType[] = [
       scene: [3],
     },
     effects: [
-      Effect.OnCrit(C(Custom.Quake)),
+      Effect.OnCrit(Action.Custom(Custom.Quake)),
       Effect.PerHit(
         HitStat.Damage,
         Grow.Mul(Unit.Percent(10)),
-        { when: F(Flag.Quaking) },
+        { when: Cond.Flag(Flag.Quaking) },
       ),
     ],
   }),
@@ -449,10 +424,7 @@ export const pizzas: PizzaType[] = [
       scene: [1, 1.5, 40, 60],
     },
     effects: [
-      Effect.WaveStart(
-        Action.Later(Unit.Seconds(2.5), C(Custom.ForgeStrike)),
-        { scope: Scope.Each },
-      ),
+      Effect.WaveStart(Action.Later(Unit.Seconds(2.5), Action.Custom(Custom.ForgeStrike))).Scope(Scope.Each),
     ],
   }),
   Pizza({
@@ -463,10 +435,7 @@ export const pizzas: PizzaType[] = [
       enhanced: 'Every 2nd smack hits three times',
     },
     effects: [
-      Effect.OnSwing(
-        C(Custom.TripleBite),
-        { scope: Scope.Each, nth: Nth(Enh(Unit.Count(3), Unit.Count(2)), 'biteN'), when: Cond.Alive },
-      ),
+      Effect.OnSwing(Action.Custom(Custom.TripleBite)).Scope(Scope.Each).Only(Cond.Alive).Nth(Enh(Unit.Count(3), Unit.Count(2)), 'biteN'),
     ],
   }),
   Pizza({
@@ -478,23 +447,14 @@ export const pizzas: PizzaType[] = [
       scene: [40, 60],
     },
     effects: [
-      Effect.WaveStart(
-        C(Custom.BridgeUp),
-        { scope: Scope.Field },
-      ),
-      Effect.EachFrame(
-        C(Custom.BridgeTick),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
+      Effect.WaveStart(Action.Custom(Custom.BridgeUp)).Scope(Scope.Field),
+      Effect.EachFrame(Action.Custom(Custom.BridgeTick)).Scope(Scope.Field).Outlives(Outlives.Props),
       Effect.PerHit(
         HitStat.Damage,
-        By(Factor.Bridge),
+        Grow.By(Factor.Bridge),
         { scope: Scope.Field },
       ),
-      Effect.OnSmack(
-        C(Custom.BridgeSparks),
-        { scope: Scope.Field },
-      ),
+      Effect.OnSmack(Action.Custom(Custom.BridgeSparks)).Scope(Scope.Field),
     ],
   }),
   Pizza({
@@ -506,10 +466,7 @@ export const pizzas: PizzaType[] = [
       scene: [3, 4.5],
     },
     effects: [
-      Effect.OnKill(
-        Action.Later(Unit.Seconds(1.6), C(Custom.SagaVerse)),
-        { when: Cond.All(Cond.NotEcho, Cond.Not(Cond.Decoy), Cond.TrueBoss) },
-      ),
+      Effect.OnKill(Action.Later(Unit.Seconds(1.6), Action.Custom(Custom.SagaVerse))).Only(Cond.All(Cond.NotEcho, Cond.Not(Cond.Decoy), Cond.TrueBoss)),
     ],
   }),
   Pizza({
@@ -525,10 +482,7 @@ export const pizzas: PizzaType[] = [
         Grow.Mul(Unit.Percent(25)),
         { when: Cond.Cold },
       ),
-      Effect.OnSmack(
-        C(Custom.FrostSparks),
-        { when: Cond.Cold },
-      ),
+      Effect.OnSmack(Action.Custom(Custom.FrostSparks)).Only(Cond.Cold),
     ],
   }),
 ];

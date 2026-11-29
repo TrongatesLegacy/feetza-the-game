@@ -1,6 +1,6 @@
 # Effects plan: one plug-and-play system for perks, toppings and peels
 
-Status: **approved; step 1 done (2026-11-27, branch effects-1): units, stat definitions, the modifier ledger, STATS from the ledger. Step 2 done (2026-11-28, branch effects-2): the balance sim made repeatable, the golden check, the trigger bus, the perks' behaviours ported (most families), one deal function for shop cards, and typed names for sources, tags and units. Step 4's lint rules done early (2026-11-28, branch effects-lint): `npm run lint` and `npm run check`. Tron's four rule decisions (2026-11-28, branch rules-1): reach cuts on the base, Exclusive Menu redesigned, a possessed pizza's perks all stop, looks on cosmetic randomness. Readable item declarations (2026-11-28, branch items-1, pulled forward from step 4): typed rarity and item names, named item fields, card text generated from the effects, the shop card's fixed slots. Step 3 done (2026-11-28, branch effects-3): the leftover perk families, the Legendaries, the toppings (no game code tests a topping's id) and the peels on the effect system, and `F.effectsAudit()`. Step 4 done (2026-11-28, branch effects-4): the refactor is complete. The peels' triggers on a bus, the last 23 pizzas declared, shared area actions, one off-switch rule, and the guards on (types, the audit in `npm run check`, two lint rules). The balance sim repeats itself (2026-11-28, branch sim-repeat): four more leaks fixed, every seeded run identical every field, `npm run sim:repeat`. Pizzas declared like toppings (2026-11-29, branch core-4): typed names, one builder, each pizza's effects on the pizza, its card text generated.** See "Step 1: what was built", "Step 2: what was built", "Lint rules", "Rule decisions", "Item declarations and card text", "Step 3: what was built", "Step 4: what was built", "The balance sim repeats itself" and "Pizzas declared like toppings" at the end; "How to add a new item" there is the checklist for what comes next.
+Status: **approved; step 1 done (2026-11-27, branch effects-1): units, stat definitions, the modifier ledger, STATS from the ledger. Step 2 done (2026-11-28, branch effects-2): the balance sim made repeatable, the golden check, the trigger bus, the perks' behaviours ported (most families), one deal function for shop cards, and typed names for sources, tags and units. Step 4's lint rules done early (2026-11-28, branch effects-lint): `npm run lint` and `npm run check`. Tron's four rule decisions (2026-11-28, branch rules-1): reach cuts on the base, Exclusive Menu redesigned, a possessed pizza's perks all stop, looks on cosmetic randomness. Readable item declarations (2026-11-28, branch items-1, pulled forward from step 4): typed rarity and item names, named item fields, card text generated from the effects, the shop card's fixed slots. Step 3 done (2026-11-28, branch effects-3): the leftover perk families, the Legendaries, the toppings (no game code tests a topping's id) and the peels on the effect system, and `F.effectsAudit()`. Step 4 done (2026-11-28, branch effects-4): the refactor is complete. The peels' triggers on a bus, the last 23 pizzas declared, shared area actions, one off-switch rule, and the guards on (types, the audit in `npm run check`, two lint rules). The balance sim repeats itself (2026-11-28, branch sim-repeat): four more leaks fixed, every seeded run identical every field, `npm run sim:repeat`. Pizzas declared like toppings (2026-11-29, branch core-4): typed names, one builder, each pizza's effects on the pizza, its card text generated. Procs and peel abilities (2026-11-29, branch effects-procs): one vocabulary for the peels' abilities, the toppings' procs and the pizzas' triggers (a trigger and its typed actions, chains for options, looks on the item, a named palette), the old shorthand gone.** See "Step 1: what was built", "Step 2: what was built", "Lint rules", "Rule decisions", "Item declarations and card text", "Step 3: what was built", "Step 4: what was built", "The balance sim repeats itself" "Pizzas declared like toppings" and "Procs and peel abilities" at the end; "How to add a new item" there is the checklist for what comes next.
 
 ## The problem
 
@@ -359,9 +359,11 @@ ESLint (dev only, `typescript-eslint`'s parser, flat config in `eslint.config.js
 4. **`effects/op-needs-unit`**: no bare number passed to an `Op.*`: wrap it in its `Unit.*` maker.
 5. **`effects/no-loose-strings`** (fixable for `Effect.Stat`'s stat and `Unit.of`'s unit): no string handed straight to the effect vocabulary (an argument of `Effect.*`, `Op.*`, `Unit.*`, `Action.*`, `Cond.*`, `Status.*`…, or a field of an options object given to one) where a typed name exists (`Stat.`, `UnitKind.`, `Custom.`, `Look.`, `Scope.`, `When.`…).
 
+6. **`effects/no-old-shorthand`** (since effects-procs, `tools/eslint/procs.js`): one vocabulary for abilities, procs and perks. No old builder or namespace (`ab`, `pr`, the one-letter builders, `P.*`, `TRIG.*`), no removed kind or wrapper (`Effect.Proc`, `ProcTopping`, `Action.Ability` / `Show` / `Seq` / `Apply`, `Status.*`), no old data written out, no options object on a trigger, no hex colour in a look, nothing named `then` ("Procs and peel abilities" below).
+
 **Allowances** (each exact, none blanket):
 - `Grows(at, why)`: `why` is the reason's words for the STATS tab, so its strings (and their `+`) are allowed. `at` is checked like any declaration.
-- `Nth(n, flag)` and `{ oncePerWave: flag }`: the flag is the counter's name in a pizza's saved flags; there's no typed name, and renaming it would break saves.
+- `Nth(n, flag)` and `{ oncePerWave: flag }` (since effects-procs the chains `.Nth(n, flag)` and `.OncePerWave(flag)`): the flag is the counter's name in a pizza's saved flags; there's no typed name, and renaming it would break saves.
 - `Source.*` takes free ids (`Source.Topping('salt')`), and strings passed to the game's own lookups inside a declaration (`meta('wrists')`, `c('coins')`) aren't handed to the vocabulary.
 - A `+` with a string on either side is joining words, not arithmetic.
 
@@ -691,10 +693,10 @@ No game code compares a perk to a name (the lint rule `effects/no-perk-names`): 
 
 ### How to add a new item (the Act 4+ Legendaries, and anything after)
 
-1. **Declare everything it does** in one place: a pizza's on the pizza, with the `Pizza` builder (`src/data/pizzaDefs.ts`: its `stats`, `tips`, `table` and `effects`, its names typed; docs/pizza-plan.md, section 18; since core-4, "Pizzas declared like toppings" below); a topping's `effects` with its builder (`src/data/toppingDefs.ts`); a peel's ability with `ab()` (`src/game/abilities.ts`). It won't compile until it declares at least one effect. A pizza's card text is generated from it (or written in `text`, checked).
+1. **Declare everything it does** in one place: a pizza's on the pizza, with the `Pizza` builder (`src/data/pizzaDefs.ts`: its `stats`, `tips`, `table`, `effects` and `look`, its names typed; docs/pizza-plan.md, section 18; since core-4, "Pizzas declared like toppings" below); a topping's `effects` (and a proc topping's `look`) with its builder (`src/data/toppingDefs.ts`); a peel's ability with `Ability(name, effects, look)` (`src/game/abilities.ts`; since effects-procs, "Procs and peel abilities" below). It won't compile until it declares at least one effect. A pizza's card text is generated from it (or written in `text`, checked).
    - **Where**: a topping in its role's file, `src/content/toppings/<role>.ts`; a pizza in its role's, `src/content/pizzas/<role>.ts`, or a Legendary in its act's, `src/content/pizzas/legendaries/act<n>.ts` ("Items by role" below: the role is worked out from what it declares, and the golden check says if it's in the wrong file). Then its id goes at the end of the registry's order list: `TOPPING_ORDER` (`src/content/toppingData.ts`) or `PIZZA_ORDER` (`src/content/pizzaData.ts`).
-2. **Pick the moment and who fires**: a timer `Effect.Every` (or `Effect.Charged` for a clock others feed), a chance on a hit `Effect.OnSmack` with `chance`/`cap`, a kill `OnKill` (`delay` if its roll waits), a stomp `OnStomp`, a defence `Effect.Defend` (`Guard.Early` / `Guard.Wall`), a set-up `WaveStart` / `WaveOpen`, a tidy-up `WaveClose`, a prop `EachFrame`, a per-hit number `Effect.PerHit`; a rule the scene reads `Effect.Rule` (add the rule to `Rule` and `RULE_DEFS`). Its scope says who fires: `Table`, `Each`, `Sum`, `Target`, `Alive`, `Own`, `Field`.
-3. **Say what it does with shared actions first**: `Action.Damage(Hit.Legend(…))` (`Hit.Plain` when the strength is in the chance), `Action.Area(Area.Field | Area.Column, …)`, `Action.Apply(Status.Burn | Slow | Stun | Freeze)`, `Tips`, `Heal`, `Meter`, `Crust`, `Knock`, `Later`, `Seq`; a one-off only for what's truly its own (`Custom`, its body in the kit), and its looks as `Look`s (effects never draw).
+2. **Pick the moment and who fires**: a timer `Effect.Every`, a meter ability `Effect.Charged(Meter.Press | Meter.Auto, …)`, a chance on a hit `Effect.OnSmack(Unit.Chance(n), …)` (`.Cap`), a kill `OnKill` (`.Delay` if its roll waits), a stomp `OnStomp`, a defence `Effect.Defend` (`Guard.Early` / `Guard.Wall`), a set-up `WaveStart` / `WaveOpen`, a tidy-up `WaveClose`, a prop `EachFrame`, a per-hit number `Effect.PerHit`; a rule the scene reads `Effect.Rule` (add the rule to `Rule` and `RULE_DEFS`). Its scope says who fires (`.Scope(Scope.X)`): `Table`, `Each`, `Sum`, `Target`, `Alive`, `Own`, `Field`.
+3. **Say what it does with shared actions first**, as arguments after the trigger's own fields, each with its target: `Action.Damage(Hit.Legend(…), Target.X)` (a bare `Unit.Mult` is a plain hit), `Action.Area(Area.Field | Area.Column, …)` (its actions on `Target.Each`), `Action.Burn | Slow | Stun | Freeze | Stone`, `Tips`, `Heal`, `Meter`, `Crust`, `Knock`, `Later`; a peel's or a proc's also `Mark`, `Chain`, `Execute`, `Shield`, `Freshen`, `Throw`, `Move`; a one-off only for what's truly its own (`Custom`, its body in the kit). Its looks are the item's `look` (`Look.Burst(Colour.X)`, `Look.For(Action.X, …)`): effects never draw.
 4. **Keep the off-switch**: never check stale, frozen or possessed in its body (the lint rule says so). A field-wide trigger is held while no pizza grants its perk; a prop that outlives its pizza declares `outlives: Outlives.Props` (or `TidyUp`, `OwnMoment`, `Follows`) and asks `grantsPerk(owner, fire.perk)` before it starts anything new. Find its pizzas through the firing (`fire.pizzas`, `fire.perk`), never by its name.
 5. **Keep the order** when it shares a moment with others: triggers run in the order they're listed, and its random draws (gameplay: `Math.random` through `ctx.roll` or the kit; looks: `crand()`) land where they are.
 6. **Check it**: `npm run check` (types, lint, golden, card text, the effects audit: it must show on STATS or its card); a `--lineup` sim of it plain and `--enhance`d; `?dev` play; its STATS tile and card text.
@@ -836,3 +838,176 @@ Toppings and pizzas are filed by **what they are**, not by the batch they came i
 - **Parity sims** (`--heat mild,regular --runs 2 --waves 15 --workers 2`, under `nice`), played on origin/main (f3ad141) and on this branch, every field of every run compared: the default table (the starter shop bot) and a shop-heavy one (`--shop auto`, so the deal order is covered): **identical, all 8 runs** (only the wall-clock `realMs` differs).
 - **`npm run sim:repeat`** passes: all 4 sets identical, every field.
 - **`?dev` boot** (own Vite on 5651 with its own cache, one headless Chrome on 9651): the Pizzeria (pizzas, toppings and upgrades tabs), the Pizzapedia (168 pizzas) and a wave-12 shop open with no console errors.
+
+## Procs and peel abilities (2026-11-29, branch effects-procs)
+
+The peels' abilities (649, 426 written in `src/game/abilities.ts`, the rest the zombified copies, the heroes, gods and variants in `src/content/peels/`), the toppings' procs (68) and the pizzas' triggers now speak one vocabulary: a trigger, its typed actions, chains for its options, and a look on the item. The old shorthand (`ab`, `pr`, `plus`, `TRIG`, `P`, the one-letter builders, `Effect.Proc`, `ProcTopping`, `Action.Ability`, `Action.Show`, `Action.Seq`, `Action.Apply`, `Status.*`, perkVocab's `C`/`S`/`F`/`By`) is gone, and a lint rule keeps it gone. A refactor: the golden check shows no differences and every seeded parity run is identical; the text changes are listed below. The earlier sections of this doc describe the vocabulary as it was when they were written (`Action.Show`, `Seq`, `Apply`, `Ability`, `Effect.Proc`, `ProcTopping`, `Effect.OnSlam`, options objects on triggers): this section is the current one.
+
+### The vocabulary
+
+**Triggers** (`src/effects/*.ts`, under `Effect.`). Each is its moment and its moment's own fields, an optional chance, then one or more actions (a trigger with none doesn't compile):
+
+| Trigger | Its own fields | Its moment's target |
+|---|---|---|
+| `Effect.Every(Unit.Seconds(6), …)` | how often | `Target.Picked` (with `.At`) |
+| `Effect.Charged(Meter.Press \| Meter.Auto, …)` | how it goes off (a meter ability) | none |
+| `Effect.OnKill(Unit.Chance(20)?, …)`, `OnSmack`, `OnCrit`, `OnSwing` | a chance | `Target.Killed()`, `Target.Smacked()` |
+| `Effect.OnStomp(…)`, `Effect.Defend(Guard.Early, Unit.Chance(25)?, …)`, `Effect.Soften(…)` | a guard, a chance | `Target.Stomper()` |
+| `Effect.Aura(…)` (an `Action.Otherwise(…)` among them runs on the frames it doesn't hold) | | `Target.InAura` |
+| `Effect.WaveStart`, `WaveClear`, `WaveOpen`, `WaveClose`, `FrameStart`, `EachFrame`, `OnPlaced`, `OnEnhanced`, `OnDestroyed`, `OnLost`, `Effect.OnLosses(Unit.Count(3), …)` | | none |
+
+`Effect.PeelClock` is the peel's charged clock: the peel's adapter (`src/game/peelEffects.ts`) runs a peel's timed ability on it; nothing declares one by hand. `Effect.OnSlam` is gone: a meter ability is `Effect.Charged`.
+
+**Modifiers** are chains, and only ever modify (what a trigger does is its arguments): `.Scope(Scope.X)`, `.Only(Cond.X)` (an event trigger's `when`, Every's `fireIf`), `.Cap(Unit.Chance(n))`, `.Nth(n, flag)`, `.OncePerWave(flag)`, `.Delay(Unit.Seconds(n))`, `.Outlives(Outlives.X)`, `.EvenIfDown`; Every's `.At(Pick.Front(…))`, `.Reset(Reset.Run)`, `.TicksWhile(Cond.X)`; Charged's `.Speed(Unit.Mult(1.1))` (the meter's speed). Actions have theirs: Damage's `.Knock(Unit.Amount(n))` and `.Push(…)`, Slow's `.Stack(SlowStack.X)` and `.Fixed`, Throw's `.Knock`, `.Blinds(Unit.Seconds(n))`, `.Ties(Unit.Seconds(n))`. The flags of `.Nth` and `.OncePerWave` stay strings: they're the counters' names in a pizza's saved flags. Nothing is named a lowercase `then`.
+
+**Actions** (`src/effects/actions.ts`, under `Action.`), every part typed and every number in its unit:
+
+| On feet | On pizzas | The run | Shapes |
+|---|---|---|---|
+| `Damage(Unit.Mult(2) \| Hit.Legend(…), at)`, `Burn(Unit.Mult(1) \| Dps.X, Unit.Seconds(3), at)`, `Slow(Unit.Percent(30), Unit.Seconds(2), at)`, `Stun(Unit.Seconds(1), at)`, `Freeze`, `Stone`, `Knock(Unit.Amount(900), at)`, `Mark(Unit.Mult(1.5), Unit.Seconds(4), at)`, `Chain(Unit.Mult(1.2), Unit.Count(3), at)`, `Execute(Unit.Percent(30), at)`, `Throw(Prop.X, Flight.Y, Unit.Mult(1.5) \| Hit.None, at, …riders)` | `Heal(Unit.Count(1), to)`, `Shield`, `Freshen` | `Tips(Unit.Amount(15) \| Pay.X, At.Y?)`, `Reroll()`, `Meter(Unit.Percent(5))`, `Crust(Unit.Count(1))`, `Summon(Ally.X)`, `Move(Move.X)` (a hero's or god's hand-built move), `Custom(Custom.X)`, `Announce()` | `Area(Area.Field \| Column, …)`, `Later(Unit.Seconds(n), …)`, `Otherwise(…)` |
+
+**Targets** (`src/effects/targets.ts`, under `Target.`): `All`, `NearPeel(Unit.Px(r))`, `Random(Unit.Count(n))`, `Front(n)`, `Toughest(n)`, `NearPizzas(r)`, `Blast(n, r)`, `BlastFront`, `BlastToughest`; the moment's own foot (and, with a radius, the feet around it): `Killed(r?)`, `Smacked(r?)`, `Stomper(r?)`, `Picked`, `InAura`, `Each` (inside an Area), `Struck` (a Throw's riders, and the kits' `strike()`); pizzas: `WeakestPizza`, `EveryPizza`, `Neighbours`, `StalestPizza`. The moment is a type only (`FootTarget<'killed'>`, carried by the action as `Act<'killed'>`): each trigger kind accepts only its own, so `Target.Killed` in an OnSmack, `Target.Stomper` in an Every, `Target.Each` outside an Area don't compile. `src/effects/typeChecks.ts` holds the cases that must fail (each a `@ts-expect-error`, so `tsc` in `npm run check` fails if one starts compiling).
+
+**Props and flights** (`src/effects/props.ts`): `Prop.Anchovy`… (41, the art's keys underneath), and how it flies, with the flight's own numbers: `Flight.Straight`, `Lob`, `Pierce`, `Split`, `Beam`, `Flight.Bounce(…later hits)`, `Ricochet(…)`, `Boomerang(…)`, `Explode(Unit.Px(r), Unit.Mult(splash)?)`, `Roll(Unit.Px(half))`, `Stick(Unit.Seconds(n))`. They're gameplay (where and when the hits land), so they're the action's.
+
+**Looks** (`src/effects/looks.ts`, under `Look.` with the kit's named looks from `src/data/perkVocab.ts`). Looks are never inside actions or effects:
+- each action kind has its default look in the view (a hit's flash in the item's colour, stun stars, freeze ice, burn flames, a mark's reticle, chain lightning, a shield's glow: `src/game/abilityFx.ts` and the scene's PeelFx);
+- the item's `look:` is its theme: `Look.Burst(Colour.Red)` (or `Frost`, `Fire`, `Zap`, `Rain`, `Heal`, `Gold`, `Ink`, `Wind`, `Slam`) sets the colour and the style its actions' looks pick up (and a meter ability's big moment);
+- `Look.For(Action.X, look)` gives one kind of action its own: a style (`Look.For(Action.Burn, Look.Fire(Colour.Orange))`) or, on a pizza, the kit's named look it plays after the action runs (`Look.For(Action.Slow, Look.Sticky)`; an area's plays as it opens). `Look.All(…)` puts several together.
+
+**Colours** (`src/effects/colours.ts`): a named palette, `Colour.Gold`, `Colour.Red`… (96: every colour the abilities and procs used). A hex colour in a look is a lint error.
+
+**Words** (`src/effects/actionWords.ts`): every trigger and action kind's `describe(e, words)`, in three registers: `'card'` (a topping's shop card: "Every 6s: hit 2 random feet for 1.5×, then burn them (1×/s, 3s)."), `'full'` (the Peel Locker and STATS: "Every 5s: hit every foot for 2.5× smack damage, then slow every foot by 30% for 2s.") and `'pizza'` (a pizza card's). A meter ability's lead keeps `{slam}`, filled with the player's key or button.
+
+### Writing a peel ability
+
+```ts
+// src/game/abilities.ts, in ABILITIES under its peel's key
+'foot:quack': Ability(
+  'Duck and Cover',
+  [
+    Effect.OnStomp(Action.Shield(Unit.Count(1), Target.WeakestPizza)),
+    Effect.Every(
+      Unit.Seconds(6),
+      Action.Throw(Prop.Duck, Flight.Lob, Unit.Mult(1), Target.Random(Unit.Count(1)), Action.Stun(Unit.Seconds(1), Target.Struck)),
+    ),
+  ],
+  Look.Heal(Colour.Gold),
+),
+```
+
+- **Its first effect is its ability**: `Effect.Charged(Meter.Press, …)` (pressed when the meter is full; `.Speed(Unit.Mult(1.1))` for a faster meter) or `Meter.Auto` (goes off by itself), `Effect.Every`, `OnSmack` / `OnKill` with a chance, `OnStomp`, `WaveStart`, or always-on `Effect.Stat` lines (the stats it starts with). **What comes after is its passive part** (a throwing peel's throw, a hero's passive), run like a topping's proc, after the toppings' procs; stats there are always on too. At most one passive trigger.
+- **How the peel's bus runs it** is the adapter's (`src/game/peelEffects.ts`), as the game always did: a timed ability on the peel's charged clock (`Effect.PeelClock`, fed by time, the meter's top-ups, events, the head start and Pizza Slots), a kill's rolled at the kill and played 40 ms later, a wave's 0.6 s in, a stomp's even when the stomper is down; its chances at its meter boosts' strength.
+- **A hero's or a god's signature**: `Signature(name, Move.X, Unit.Mult(speed), look, words, …passive)` (`.Text`: its words by hand, the move's numbers being the move's own); a hero with no button `NoButton(name, Move.X, look, words)` (Effect.OnLosses: once a wave, at the third slice lost). Zombie Outbreak's own peel is `Outbreak(name, look)`; every zombifiable foot's zombified copy is built from its foot's ability.
+- **Its words** come from its effects (`'full'`); `.Text('…{slam}…')` writes them by hand (heroes, gods, one foot).
+- **Read by the game** from the declaration (`Ability()` reads it once): `kind` (`active`, `auto`, `every`, `smack`, `kill`, `stomp`, `wave`, `always`), `acts`, `seconds`, `chance`, `also`, `stats`, `charge`, `color`, `vfx`, `custom` (its ability is a Move), `losses`.
+
+### Writing a proc topping
+
+A proc topping is a `Topping` whose effects are triggers, with a look:
+
+```ts
+Topping({
+  id: 'fireball', name: 'Fireball', icon: '🔥',
+  rarity: Rarity.Rare,
+  maxLevel: 4,
+  effects: [
+    Effect.Every(
+      Unit.Seconds(5),
+      Action.Damage(Unit.Mult(1.5), Target.Blast(Unit.Count(1), Unit.Px(180))),
+      Action.Burn(Unit.Mult(0.8), Unit.Seconds(3), Target.Blast(Unit.Count(1), Unit.Px(180))),
+    ),
+  ],
+  look: Look.Fire(Colour.Red),
+}),
+```
+
+- Its triggers: `Effect.Every`, `OnSmack` / `OnKill` with a chance, `OnStomp`, `WaveStart` (`procOf(u)` finds them). The peel's bus runs them as procs (a timer that looks at the field once a frame, a kill's roll 40 ms after the kill, a wave's 0.7 s in, a stomp's even when the stomper is down), after the peel's own ability, in the order the toppings were bought.
+- **Its levels**: each level past the first grows it by the one rule, written once by trigger and action kind (`src/effects/procLevel.ts`): a chance ×(1 + 25% a level), at most 90%; a timer ÷(1 + 20% a level); a hit, burn, chain or throw (its later hits and splash too) ×(1 + 50% a level), a mark's extra the same; a slow ×(1 + 20% a level), at most 80%; a stun or freeze ×(1 + 25% a level); tips ×(1 + 50% a level), rounded as the cards show them. No proc needs a rule of its own, so none declares one.
+- **Its card** reads its triggers in a card's words at that level (`procLine`, `src/game/cardText.ts`); four keep a written first level (Meatball Bounce, Pizza Cutter, Calzone Cannon, Rolling Cutter), checked as before.
+
+### A pizza's triggers
+
+The same form (docs/pizza-plan.md, section 18): `Effect.OnStomp(Action.Slow(Unit.Percent(40), Unit.Seconds(3), Target.Stomper())).Scope(Scope.Target).Only(Cond.Slowable)`, its look on the pizza (`look: Look.For(Action.Slow, Look.Sticky)`). The perks' runner (`runAction`) works on the moment's own foot, at the firing's strength, through the statuses' rules (`src/effects/status.ts`), and plays each action's look from its pizza's `look` once the action has run (an area's as it opens). A trigger whose only work is its pizza saying so (Victory Lap's and Moon Cheese's quips, their numbers being per-hit ones) does `Action.Announce()`. `Effect.PerHit`, `Effect.Stat` and `Effect.Rule` keep their options objects: they aren't triggers.
+
+### Two runners, one vocabulary
+
+The perks' runner (`runAction`, `src/effects/actions.ts`) and the peel's (`GameScene.runEffects`: targets picked from the field, throws, marks, chains, moves) play the same action data, as the game always did: a trigger hands its actions whole to the host's `actions()` when it has one (the peel's bus), so actions that share a target hit the same feet ("…then burn them"); a delay (`Action.Later`) stays the bus's. A pizza never declares a peel-only action (`Mark`, `Chain`, `Execute`, `Shield`, `Freshen`, `Throw`, `Move`) and the peel runner no pizza one; the dev build logs either.
+
+### Card and Peel Locker text
+
+- **Abilities**: from their effects (`describeAbility`: its parts in the `'full'` register; always-on stats in their stats' own words, `joinPhrases`). 627 of 649 read as before; 22 changed, all always-on stats now in the stats' words (below).
+- **Procs**: identical, all 68 at every level they reach (351 rows).
+- **Pizzas**: the 23 whose triggers had no words now have them (`triggerPhrase`, `src/game/pizzaText.ts`), and per-hit numbers learnt "near it", "while it has all its slices", "Smacks near it deal…", "Double damage…" and joining two for the same thing. 19 read generated text (7 in the same words), 4 keep a hand-written text, checked by the number audit, because it reads better: Sloppy Joe ("sticky": the generated "Feet that stomp it slow 40% for 3s" adds nothing), Pizza Fantasma ("pass right through"), Dragon Fruit Flambé and Disco Diner Pie (an area action: "breathe fire down a lane", "a dance beat"). Pizzas: 76 generated, 92 with a hand-written side (were 57 and 111).
+- **Every change**, read through (the table: every ability, every proc level and the 23 pizzas, before and after):
+
+| Item | Before | After |
+|---|---|---|
+| Rising Dough (`boss:doughboy`) | +1 slice regrowth per wave, +8% chance pizzas shrug off a stomp | every pizza regrows +1 slice after each wave, +8% chance pizzas shrug off a stomp |
+| Proving Drawer (`foot:doughtoes`) | +1 slice regrowth per wave | every pizza regrows +1 slice after each wave |
+| Double Shot (`foot:espresso`) | +40% meter charge, +5% double-smack chance | +40% meter charge, +5% double smacks |
+| Campfire (`foot:fireside`) | smacks burn for 6/s | smacks burn +6 dmg/s |
+| Garlic Aura (`foot:garlicgary`) | feet near pizzas take 8 dmg/s | feet near pizzas take +8 dmg/s |
+| Gold Rush (`foot:golden`) | +25% tips, 3% of feet turn to gold | +25% tips, 3% of feet turn to gold (5× tips) |
+| Seeing Double (`foot:mitosis`) | +12% double-smack chance | +12% chance to smack twice |
+| Golden Years (`pizza:anniversary`) | +8% Golden Crusts, +10% tips | +8% end-of-run crusts, +10% tips |
+| Rosemary Roast (`pizza:bianca`) | smacks burn for 4/s, +3% crit chance | smacks burn +4 dmg/s, +3% crit chance |
+| Royal Combo (`pizza:comboking`) | comboBonus +1, +15% score | combos last +1s, +15% score |
+| Golden Pie (`pizza:golden`) | 5% of feet turn to gold, +15% tips | 5% of feet turn to gold (5× tips), +15% tips |
+| Gilded Peel (`pizza:goldmargherita`) | 6% of feet turn to gold, +10% tips | 6% of feet turn to gold (5× tips), +10% tips |
+| Sun-Dried (`pizza:mediterranean`) | +12% tips, freshBonus +1 | +12% tips, +1 freshness on every pizza |
+| Quick Fold (`pizza:nyslice`) | +1 tip per quick kill, +1 smack damage | +1 tip for every quick kill, +1 smack damage |
+| Roman Rush (`pizza:romana`) | +8% double-smack chance, +0.5 smack damage | +8% double smacks, +0.5 smack damage |
+| Tandoor Heat (`pizza:tandoori`) | smacks burn for 5/s, +10% damage to healthy feet | smacks burn +5 dmg/s, +10% damage to healthy feet |
+| their zombified copies (`zombie:doughtoes`, `zombie:espresso`, `zombie:fireside`, `zombie:garlicgary`, `zombie:golden`, `zombie:mitosis`) | as their feet's | as their feet's |
+| Pizza Romana | Smacks 10% faster with all slices left / Smacks 15% faster with all slices left | +10% double smacks while it has all its slices / +15% double smacks while it has all its slices |
+| Garlic Bread Pizza | Stomps on it charge your meter 5% / Stomps on it charge your meter 8% | Stomps on it charge your meter 5% / Stomps on it charge your meter 7.5% |
+| Quattro Pomodori | Its stomper slips (0.5s stun) / Its stomper slips (0.8s stun) | Feet that stomp it are stunned for 0.5s (not bosses) / Feet that stomp it are stunned for 0.8s (not bosses) |
+| Veggie Supreme | Neighbours regrow a slice every 3 waves / Neighbours regrow a slice every 2 waves | Its neighbours regrow a slice every 3 waves it survives / Its neighbours regrow a slice every 2 waves it survives |
+| Hot Honey Chicken | Stompers stick in hot honey and burn / Hot honey: 60% slow, burns 1.5×/s | Feet that stomp it slow 40% for 3s and burn ×1/s / Feet that stomp it slow 60% for 3s and burn ×1.5/s |
+| Saffron & Lobster | Bosses take +15% damage at full slices / Bosses take +23% damage at full slices | +15% damage to bosses while it has all its slices / +23% damage to bosses while it has all its slices |
+| Caviar Bianca | +1 Golden Crust per 10 waves it survives / +1 Golden Crust per 7 waves it survives | +1 Golden Crust every 10 waves it survives / +1 Golden Crust every 7 waves it survives |
+| Smoked Salmon & Dill | Each wave's first stomper freezes for 2s / Each wave's first stomper freezes for 3s | Its first stomper each wave freezes for 2s (not bosses) / Its first stomper each wave freezes for 3s (not bosses) |
+| Victory Lap | +10% dmg & tips on an act's first wave / +15% dmg & tips on an act's first wave | +10% damage and tips on an act's first wave / +15% damage and tips on an act's first wave |
+| Inferno Calzone | Feet above it burn; it's fireproof / Feet above it burn 50% hotter; fireproof | Feet above it burn (6 dmg/s), fireproof / Feet above it burn (9 dmg/s), fireproof |
+| Pizza Piñata | Kills above it: 20% burst into tips / Kills above it: 30% burst into tips | 20% of kills above it pay ×3 tips (at least 6) / 30% of kills above it pay ×3 tips (at least 6) |
+| Lodge Fondue Pie | Feet that stomp it stick for 0.3s / Feet that stomp it stick for 0.5s | Feet that stomp it are stunned for 0.3s (not bosses) / Feet that stomp it are stunned for 0.5s (not bosses) |
+
+The Peel Locker's always-on words were the abilities' own (`STAT_LABEL`, gone): two were broken ("comboBonus +1", "freshBonus +1") and "+1 slice regrowth per wave" read worse than the stats' words. The pizzas generated in the same words as before: Pugliese, Ham & Mushroom, Duck à l'Orange, Thousand-Foot Feast, Perfect Pie, Moon Cheese, Old Town Tarte.
+
+Everything fits: `F.cardTextFit()` and `F.pizzaTextFit()` at desktop and phone size (in `npm run golden`); Smoked Salmon's first try ("Each wave's first stomper on it freezes…") ran to a fourth line in a phone's table tile and was shortened. The Peel Locker's tooltips are unclamped.
+
+### The lint rule (`effects/no-old-shorthand`, `tools/eslint/procs.js`)
+
+In the items' declarations and the code that builds actions at run time (`src/content/**` but the art, `src/data`, `src/effects`, `src/game`, `src/core`, `src/scenes`, the dev tools): no old builder (`ab`, `pr`, `plus`, `outbreak`, `D`, `B`, `S`, `ST`, `FZ`, `K`, `M`, `C`, `EX`, `H`, `SH`, `FR`, `T`, `STAT`, `TH`, `BL`, `By`, `F`) or namespace (`P.*`, `TRIG.*`); no removed kind or wrapper (`Effect.Proc`, `Effect.OnSlam`, `ProcTopping`, `Action.Ability` / `Show` / `Seq` / `Apply`, `Status.*`); no old data written out (`{ e: 'dmg' … }`, `{ trigger, fx }`, `{ t: 'every' }`); no options object on a trigger; no hex colour in a look (`Look.*(…)`, `look:`, an `Ability(…)`); nothing named `then`. 26 test cases (209 in all). The existing rules (one effect per line, arguments per line, no arithmetic, units, typed names) cover the new declarations as they are.
+
+### Checks
+
+- **`npm run check`** passes: types (with `src/effects/typeChecks.ts`'s 7 must-fail cases), the lint rules' 209 tests (26 new for `effects/no-old-shorthand`), the lint, the golden check: no differences (1,238 builds), the effects audit as before (260 toppings, 168 pizzas, 649 peels, 1,602 effects, the same off-switch tally) and now its runner check (every proc's, peel's and pizza's actions against its runner), item roles unchanged, every topping's and pizza's text fits at desktop and phone size.
+- **`npm run sim:repeat`** passes: all 4 sets identical, every field.
+- **Parity** (`--workers 2`, under `nice`, short runs: 10–15 waves), played on origin/main (3f689ac) and on this branch, every field of every run compared but the wall clock: **203 of 204 identical on the first pass; the one that differed (`pkillE`, Regular seed 2, from wave 15 only) was played again on both sides and is identical**, as was every other run.
+
+  | Tables | What they cover |
+  |---|---|
+  | default (Mild, Regular, 2 seeds) | the starter tables |
+  | peelsTrig, peelsThrow, peelsMix | Neon Pulse (timed), Ruby Rage (kill), Copper Conductor (smack chain), Gotcha! (stomp), Silver Lining (wave), Marble Run (active), Sapphire Tide (auto), Obsidian Edge (always); the throws and their riders (Margherita, Tiny Tantrum, Walk the Plank, Duck and Cover, Crust Lust, Pie Face, Lasso, Pickpocket); execute, chain, freeze, near-peel, near-pizzas, a passive kill heal, a passive stat, heals, ricochets |
+  | zombie | Zombie Outbreak (the Zombie Toes, Zombie Fresh Kicks, Zombie Duck and Cover) |
+  | hero, god | Superpeel, Batpeel, Flashfoot, Black Window (a passive smack stun), the Incredible Bulk (no button), I Am Crust; Zeus, Poseidon, Athena, the God Peel |
+  | top1, top2, top3 | 29 proc toppings at levels 1–3: kill, smack, every, stomp and wave procs; damage, burn, slow, chain, throws (straight, bounce, boomerang, roll, explode), blasts, knock, stun, freeze, mark, tips, heal, shield |
+  | ptimers, pkill, pkill2, pstomp, pstomp2, psmack, pwave, pwave2, pdef, paura, pborrow, pprops (each plain and `--enhance`) | the converted pizza triggers: Every, OnKill, OnStomp (light bot), OnSmack, WaveStart / WaveClear, Defend (light bot), Aura (with Otherwise), the borrowers' WaveOpen / OnPlaced, the props' EachFrame and WaveClose |
+  | pL1 … pL16 (Regular, plain and enhanced) | the Legendaries L1–L18 |
+
+- **Text**: the before/after table of every ability (649), every proc topping at every level (351 rows) and the 23 pizzas, read through: abilities 627 the same, 22 changed (above); procs all the same; pizzas 11 the same, 12 changed (above), 4 kept by hand.
+- **`?dev` play** (own Vite on 5671 with its own cache, one headless Chrome on 9671; the auto-player, a PeelFx and ability-visual hook counting each event with its colour and style): Neon Pulse (timed, pink zap hits), Marble Run (active: its big moment played in white burst), Sapphire Tide (auto: blue wind), Ruby Rage (kill: red fire), Copper Conductor (smack: chains), Gotcha! (stomp), Silver Lining (wave: white shields), Classic Crust's throw (its passive part as a proc), Duck and Cover, Pie Face, Lasso, with proc toppings firing in their own themes (Fireball red fire blasts, Frost Nova freezes, Mark of the Peel pink marks, Acid green marks, Bubble Wrap cyan shields, Spiked Plates silver hits). No console errors.
+- **Screenshots** (`scratchpad/effects-procs/`): the shop with proc toppings dealt (Fireball, Stink Bomb, Meatball Bounce, Frost Nova, Supernova; Anchovy Toss, Gold Rain, Calzone Cannon, Mark of the Peel, Spiked Plates) and a table of the newly generated pizzas, at desktop (1280×720) and phone (844×390); the Peel Locker (Duck and Cover at desktop, Proving Drawer at phone); play. `F.contrast()` clean in the shop at both sizes; `F.layout()` lists only the pizza tier tabs (by design). The Peel Locker with every peel unlocked shows one contrast note, the white NEW badge on its tiles (4.12, want 4.5): no UI or style changed here.
+- **Review**: an independent review of the diff found no gameplay difference. Fixed from it: the chains return a copy (a declaration kept in a const and chained in two items is never changed under either); the damage's element comes from the item's theme, never from a per-kind look (a look can't change gameplay); the peel's adapters say so in the dev build when an item declares an option they set or an `Action.Later` among a peel's own actions; the delay's dead-pizza guard on both runners' paths; the pizza register's actions read the strength and the enhanced side; a stat declared twice by an ability is logged; the effects audit's runner check (above); `Effect.PeelClock` in the lint rule's triggers, and its `{ t: … }` check only on old trigger data; stale comments. Noted, not changed (What's left): the moment tag and the two runners' kinds aren't separated in the types, the lint rule matches by spelling.
+
+### What's left
+
+- **`Effect.PerHit`'s options** (`{ scope, when }`) are still an object: it isn't a trigger; it could take chains the same way.
+- **The pizza kit's named looks** (`NamedLook`) are still string ids played by `PizzaPerkKit.LOOKS`, as before; a look with numbers of its own would want typing.
+- **The two runners' actions share one type**: a peel-only action on a pizza (or the other way round) compiles, and is caught by the effects audit's runner check in `npm run golden` instead (`runner:` problems, `src/devEffectsAudit.ts`: every proc's, peel's and pizza's actions against the kinds and targets its runner plays, a proc topping's look). Splitting `ActionData` by runner would move that to compile time.
+- **The moment tag is optional on the type** (`__moment?`): an action or target built some other way than its maker (a literal, a helper typed `ActionData`) isn't checked; `Effect.Every` takes `Target.Picked` whether or not it declares `.At` (its timers all do), and `OnSwing` reads its moment's foot as `Smacked`.
+- **The peel's adapters set their own options** (the proc kill's delay and `NotByAbility`, a timer's `Cond.Ready`, the peel's clock): an ability or proc declaring one of those, or an `Action.Later` among a peel's own actions, is logged in the dev build (`checkAdapted`), not combined.
+- **The lint rule matches names by spelling**: an alias (`Effect as E`) or an options object passed through a variable isn't seen, and a one-letter helper called `T()` in game code would be flagged.
+- **No temporary wrapper** was left: `Effect.Proc`, `Action.Ability` and `Effect.OnSlam` are gone, and `Effect.PeelClock` is the peel bus's own clock kind (it was `Effect.Charged`), not a wrapper.

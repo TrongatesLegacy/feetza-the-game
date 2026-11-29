@@ -2,6 +2,7 @@
 // effectKind('stat', { make, apply, describe, scale, tags }) gives the maker (Effect.Stat(...)) and the spec the
 // registry (src/effects/index.ts) runs. The data an effect makes is plain, tagged with its kind.
 
+import type { Words } from './actionWords';
 import type { Ledger, PhaseId, SourceRef } from './ledger';
 import type { TagId } from './tags';
 import type { PlayCtx } from './trigger';
@@ -23,8 +24,8 @@ export interface EffectCtx {
 export interface KindSpec<D> {
   /** What it does in play. */
   apply(e: D, ctx: EffectCtx): void;
-  /** Card text and STATS note. */
-  describe(e: D): string;
+  /** Its words: a topping card's (the default), the Peel Locker's and STATS' ('full'), or a pizza card's. */
+  describe(e: D, words?: Words): string;
   /** Stronger or weaker by a factor (enhanced, Napoletana, Echo Slice copies). */
   scale(e: D, k: number): D;
   /** What it is, for searches (Tag.Stat(Stat.Damage), Tag.Trigger(TriggerKind.OnKill)). */
@@ -39,7 +40,7 @@ export interface KindSpec<D> {
 
 /** Declare a kind: its maker (which returns its data, tagged with `kind`) and its behaviour. The maker keeps its
  *  own signature (generics too), so Effect.Stat(Stat.CritChance, …) checks the operation against the stat's unit. */
-export function effectKind<K extends string, M extends (...a: never[]) => { readonly kind: K }>(
+export function effectKind<K extends string, M extends (...a: never) => { readonly kind: K }>(
   kind: K,
   make: M,
   spec: KindSpec<ReturnType<M>>,

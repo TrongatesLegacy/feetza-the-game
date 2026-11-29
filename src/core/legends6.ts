@@ -29,7 +29,7 @@
 
 import { HOVER_Y } from '../config';
 import type { PizzaPerk } from '../data/pizzaNames';
-import { Action, Hit } from '../effects';
+import { Action, Hit, Target } from '../effects';
 import { ordinaryFoot, pickEnh } from '../effects/status';
 import type { FootState } from './foot';
 import type { LegendArena, LegendHost } from './legendHost';
@@ -166,7 +166,7 @@ export class Act6Legends {
     c.x = c.p.x;
     c.light = this.h.bossFight();
     for (const f of this.inLane(c.p)) {
-      this.h.strike(f, perk, Action.Damage(Hit.Legend(ACT6.beam)));
+      this.h.strike(f, perk, Action.Damage(Hit.Legend(ACT6.beam), Target.Struck));
       c.hit.push(f);
       if (f.alive && this.lift(f)) c.lifted.push(f);
     }

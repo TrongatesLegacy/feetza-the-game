@@ -4,7 +4,10 @@
 // Moves and passives are in src/game/acts/leonidas.ts. His look is our own: a bronze helm with a crest worn side to
 // side, a red cloak, and a round shield with a lambda.
 
-import type { Ability } from '../../game/abilities';
+import { Signature, type Ability } from '../../game/abilities';
+import { Colour, Unit } from '../../effects';
+import { Look } from '../../data/perkVocab';
+import { Move } from '../../data/moveNames';
 import { registerTrackers } from '../../game/heroGoals';
 import { FEET } from '../../data/feet';
 import { PEEL_HEAD, handleFrom, headFrom, type PeelLook } from '../../art/peelArt';
@@ -219,27 +222,9 @@ registerTrackers({
 
 const persianKills = (): number => FEET.filter((f) => f.persian).reduce((n, f) => n + (save.kills[f.id] ?? 0), 0);
 
-const holdLine: Ability = {
-  name: 'Hold the Line',
-  trigger: { t: 'active' },
-  fx: [{ e: 'move', id: 'holdTheLine' }],
-  charge: 0.8,
-  color: 0xc9873a,
-  vfx: 'burst',
-  custom: true,
-  desc: `Signature (${S}): the phalanx locks a wall of bronze shields across the table for 10 s, and it blocks every stomp (the foot is shoved back up). Passive, The Spear: every 6 s a Spartan spear flies through a lane, piercing every foot in its path (×3).`,
-};
+const holdLine: Ability = Signature('Hold the Line', Move.HoldTheLine, Unit.Mult(0.8), Look.Burst(Colour.Bronze), `Signature (${S}): the phalanx locks a wall of bronze shields across the table for 10 s, and it blocks every stomp (the foot is shoved back up). Passive, The Spear: every 6 s a Spartan spear flies through a lane, piercing every foot in its path (×3).`);
 
-const hotGates: Ability = {
-  name: 'This Is Where We Hold',
-  trigger: { t: 'active' },
-  fx: [{ e: 'move', id: 'holdHotGates' }],
-  charge: 0.8,
-  color: 0xff6a2a,
-  vfx: 'burst',
-  custom: true,
-  desc: `Signature (${S}): a war cry, and the phalanx locks its shield wall across the table for 14 s. Every stomp it blocks drives the foot back up and costs it ×2, and the wall shoves forward as it lands (×2 to every foot, knocked back). Passive, Spears of the Three Hundred: every 4 s two spears fly through the two busiest lanes, piercing every foot in their path (×3).`,
-};
+const hotGates: Ability = Signature('This Is Where We Hold', Move.HoldHotGates, Unit.Mult(0.8), Look.Burst(Colour.Vermilion), `Signature (${S}): a war cry, and the phalanx locks its shield wall across the table for 14 s. Every stomp it blocks drives the foot back up and costs it ×2, and the wall shoves forward as it lands (×2 to every foot, knocked back). Passive, Spears of the Three Hundred: every 4 s two spears fly through the two busiest lanes, piercing every foot in their path (×3).`);
 
 export const peels: HeroPeel[] = [
   {

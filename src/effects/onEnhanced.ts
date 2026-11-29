@@ -1,17 +1,15 @@
-// Effect.OnEnhanced: a pizza was enhanced (Century Crust grows, the Citadel flies its fourth pennant). Its fields are a trigger's (src/effects/trigger.ts: scope, conditions, chance, counted or
-// once a wave) and the action it runs.
+// Effect.OnEnhanced: a pizza was enhanced (Century Crust grows, the Citadel flies its fourth pennant).
+// Its moment, an optional chance and its actions (at least one); its options are chains (src/effects/trigger.ts).
 //
-//   Effect.OnEnhanced(C(Custom.CenturyGrow), { scope: Scope.Own })
+//   Effect.OnEnhanced(
+//     Action.Custom(Custom.CenturyGrow),
+//   ).Scope(Scope.Own)
 
-import type { ActionData } from './actions';
 import { GameEvent } from './events';
 import { effectKind } from './kind';
-import { triggerSpec, type TriggerData, type TriggerOpts } from './trigger';
+import { triggerMaker, triggerSpec } from './trigger';
 
-export interface OnEnhancedData extends TriggerData {
-  readonly kind: 'onEnhanced';
-}
-
-const make = (action: ActionData, o: TriggerOpts = {}): OnEnhancedData => ({ kind: 'onEnhanced', action, ...o });
+const make = triggerMaker<'onEnhanced', never>('onEnhanced');
+export type OnEnhancedData = ReturnType<typeof make>;
 
 export const OnEnhancedEffect = effectKind('onEnhanced', make, triggerSpec<OnEnhancedData>(GameEvent.Enhanced, 'pizza enhanced'));

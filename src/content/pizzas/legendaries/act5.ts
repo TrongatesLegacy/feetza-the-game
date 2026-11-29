@@ -15,8 +15,8 @@ import { Pizza, type PizzaType } from '../../../data/pizzaDefs';
 import { PizzaId, PizzaPerk, Shape, Base, Route, Crust } from '../../../data/pizzaNames';
 import { ToppingArt } from '../../../data/toppingArt';
 import { Rarity } from '../../../data/rarity';
-import { Effect, Outlives, Scope } from '../../../effects';
-import { ACT5, C, Custom } from '../../../data/perkVocab';
+import { Action, Effect, Outlives, Scope } from '../../../effects';
+import { ACT5, Custom } from '../../../data/perkVocab';
 
 export const pizzas: PizzaType[] = [
   Pizza({
@@ -28,10 +28,7 @@ export const pizzas: PizzaType[] = [
       scene: [ACT5.glide],
     },
     effects: [
-      Effect.OnSmack(
-        C(Custom.QueenGlide),
-        { scope: Scope.Table },
-      ),
+      Effect.OnSmack(Action.Custom(Custom.QueenGlide)).Scope(Scope.Table),
     ],
   }),
   Pizza({
@@ -43,14 +40,8 @@ export const pizzas: PizzaType[] = [
       scene: [ACT5.freezeAt, ACT5.frozen],
     },
     effects: [
-      Effect.WaveStart(
-        C(Custom.FreezeReady),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
-      Effect.EachFrame(
-        C(Custom.FreezeWatch),
-        { scope: Scope.Field },
-      ),
+      Effect.WaveStart(Action.Custom(Custom.FreezeReady)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
+      Effect.EachFrame(Action.Custom(Custom.FreezeWatch)).Scope(Scope.Field),
     ],
   }),
   Pizza({
@@ -62,18 +53,9 @@ export const pizzas: PizzaType[] = [
       scene: [ACT5.hoardPer, 50, 75],
     },
     effects: [
-      Effect.WaveClear(
-        C(Custom.HoardGrow),
-        { scope: Scope.Each },
-      ),
-      Effect.OnStomp(
-        C(Custom.HoardLost),
-        { scope: Scope.Target, evenIfDown: true },
-      ),
-      Effect.OnStomp(
-        C(Custom.HoardLost),
-        { scope: Scope.Own, outlives: Outlives.OwnMoment, evenIfDown: true },
-      ),
+      Effect.WaveClear(Action.Custom(Custom.HoardGrow)).Scope(Scope.Each),
+      Effect.OnStomp(Action.Custom(Custom.HoardLost)).Scope(Scope.Target).EvenIfDown,
+      Effect.OnStomp(Action.Custom(Custom.HoardLost)).Scope(Scope.Own).Outlives(Outlives.OwnMoment).EvenIfDown,
     ],
   }),
 ];

@@ -5,14 +5,10 @@
 
 import type { Upgrade } from '../../data/upgrades';
 import { Rarity } from '../../data/rarity';
-import { KitTopping, ProcTopping, Topping } from '../../data/toppingDefs';
-import { Effect, Op, Stat, Trick, Unit } from '../../effects';
-import { P, TRIG, type Proc } from '../../game/abilities';
+import { KitTopping, Topping } from '../../data/toppingDefs';
+import { Action, Colour, Effect, Flight, Op, Prop, Stat, Target, Trick, Unit } from '../../effects';
+import { Look } from '../../data/perkVocab';
 import { procGrowth } from '../../game/cardText';
-
-const { every, smack, kill, stomp } = TRIG;
-const { all, peel, hit, rnd, front, tough, BL, D, B, S, ST, FZ, K, C, T, TH } = P;
-const pr = (trigger: Proc['trigger'], fx: Proc['fx'], color: number, vfx: Proc['vfx']): Proc => ({ trigger, fx, color, vfx });
 
 export const toppings: Upgrade[] = [
   // ——— Common ———
@@ -49,77 +45,150 @@ export const toppings: Upgrade[] = [
       ),
     ],
   }),
-  ProcTopping({
+  Topping({
     id: 'flour', name: 'Flour Bomb', icon: '💨',
     rarity: Rarity.Common,
     maxLevel: 4,
-    proc: pr(kill(0.2), [D(1, hit(150))], 0xffffff, 'burst'),
+    effects: [
+      Effect.OnKill(
+        Unit.Chance(20),
+        Action.Damage(Unit.Mult(1), Target.Killed(Unit.Px(150))),
+      ),
+    ],
+    look: Look.Burst(Colour.White),
   }),
-  ProcTopping({
+  Topping({
     id: 'grinder', name: 'Pepper Grinder', icon: '🫑',
     rarity: Rarity.Common,
     maxLevel: 4,
-    proc: pr(smack(0.15), [B(0.6, 3, hit(120))], 0xff9f1c, 'fire'),
+    effects: [
+      Effect.OnSmack(
+        Unit.Chance(15),
+        Action.Burn(Unit.Mult(0.6), Unit.Seconds(3), Target.Smacked(Unit.Px(120))),
+      ),
+    ],
+    look: Look.Fire(Colour.Orange),
   }),
-  ProcTopping({
+  Topping({
     id: 'saucesplash', name: 'Sauce Splash', icon: '🥫',
     rarity: Rarity.Common,
     maxLevel: 4,
-    proc: pr(kill(0.25), [D(0.6, hit(170)), S(0.3, 2, hit(170))], 0xff5a3c, 'burst'),
+    effects: [
+      Effect.OnKill(
+        Unit.Chance(25),
+        Action.Damage(Unit.Mult(0.6), Target.Killed(Unit.Px(170))),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.Killed(Unit.Px(170))),
+      ),
+    ],
+    look: Look.Burst(Colour.Red),
   }),
-  ProcTopping({
+  Topping({
     id: 'crustedge', name: 'Crusty Edge', icon: '🥯',
     rarity: Rarity.Common,
     maxLevel: 4,
-    proc: pr(smack(0.12), [D(0.8, hit(140))], 0xd9a066, 'burst'),
+    effects: [
+      Effect.OnSmack(
+        Unit.Chance(12),
+        Action.Damage(Unit.Mult(0.8), Target.Smacked(Unit.Px(140))),
+      ),
+    ],
+    look: Look.Burst(Colour.Crust),
   }),
-  ProcTopping({
+  Topping({
     id: 'chilioil', name: 'Chili Oil', icon: '🧴',
     rarity: Rarity.Common,
     maxLevel: 4,
-    proc: pr(every(6), [B(0.5, 3, rnd(2))], 0xff5a3c, 'fire'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Burn(Unit.Mult(0.5), Unit.Seconds(3), Target.Random(Unit.Count(2))),
+      ),
+    ],
+    look: Look.Fire(Colour.Red),
   }),
-  ProcTopping({
+  Topping({
     id: 'frisbee', name: 'Dough Frisbee', icon: '🥏',
     rarity: Rarity.Common,
     maxLevel: 4,
-    proc: pr(every(6), [D(1.5, rnd(1))], 0xf2dfb0, 'rain'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(1.5), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    look: Look.Rain(Colour.Dough),
   }),
-  ProcTopping({
+  Topping({
     id: 'anchovy', name: 'Anchovy Fling', icon: '🐟',
     rarity: Rarity.Common,
     maxLevel: 4,
-    proc: pr(every(5), [D(1, front(1))], 0x5fd8ff, 'rain'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(1), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    look: Look.Rain(Colour.Cyan),
   }),
-  ProcTopping({
+  Topping({
     id: 'cheeseburst', name: 'Cheese Burst', icon: '🫕',
     rarity: Rarity.Common,
     maxLevel: 4,
-    proc: pr(kill(0.2), [D(0.8, hit(200))], 0xffd23f, 'burst'),
+    effects: [
+      Effect.OnKill(
+        Unit.Chance(20),
+        Action.Damage(Unit.Mult(0.8), Target.Killed(Unit.Px(200))),
+      ),
+    ],
+    look: Look.Burst(Colour.Gold),
   }),
-  ProcTopping({
+  Topping({
     id: 'stretch', name: 'Cheese Stretch', icon: '🧵',
     rarity: Rarity.Common,
     maxLevel: 4,
-    proc: pr(smack(0.12), [C(0.6, 1)], 0xffd23f, 'zap'),
+    effects: [
+      Effect.OnSmack(
+        Unit.Chance(12),
+        Action.Chain(Unit.Mult(0.6), Unit.Count(1), Target.Smacked()),
+      ),
+    ],
+    look: Look.Zap(Colour.Gold),
   }),
-  ProcTopping({
+  Topping({
     id: 'sesame', name: 'Sesame Seeds', icon: '🌾',
     rarity: Rarity.Common,
     maxLevel: 4,
-    proc: pr(kill(0.3), [D(0.5, rnd(3))], 0xf2dfb0, 'rain'),
+    effects: [
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Damage(Unit.Mult(0.5), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    look: Look.Rain(Colour.Dough),
   }),
-  ProcTopping({
+  Topping({
     id: 'rocket', name: 'Rocket Leaves', icon: '🥬',
     rarity: Rarity.Common,
     maxLevel: 3,
-    proc: pr(every(8), [D(0.8, all)], 0x7be04a, 'wind'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Damage(Unit.Mult(0.8), Target.All),
+      ),
+    ],
+    look: Look.Wind(Colour.Green),
   }),
-  ProcTopping({
+  Topping({
     id: 'anchovytoss', name: 'Anchovy Toss', icon: '🐠',
     rarity: Rarity.Common,
     maxLevel: 4,
-    proc: { trigger: every(6), fx: [TH('anchovy', 'straight', 1.5, front(1))], color: 0x8fb8d8, vfx: 'burst' },
+    effects: [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Throw(Prop.Anchovy, Flight.Straight, Unit.Mult(1.5), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    look: Look.Burst(Colour.Anchovy),
   }),
   KitTopping({
     id: 'tiedlaces', name: 'Tied Laces', icon: '🪢',
@@ -207,109 +276,212 @@ export const toppings: Upgrade[] = [
       ),
     ],
   }),
-  ProcTopping({
+  Topping({
     id: 'meatball', name: 'Meatball Mortar', icon: '🧆',
     rarity: Rarity.Rare,
     maxLevel: 4,
-    proc: pr(every(5), [D(2, BL(1, 160))], 0xb07a3a, 'rain'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(2), Target.Blast(Unit.Count(1), Unit.Px(160))),
+      ),
+    ],
+    look: Look.Rain(Colour.Brown),
   }),
-  ProcTopping({
+  Topping({
     id: 'calzonebomb', name: 'Calzone Bomb', icon: '🥟',
     rarity: Rarity.Rare,
     maxLevel: 4,
-    proc: pr(kill(0.3), [D(2, hit(220))], 0xff9f1c, 'burst'),
+    effects: [
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Damage(Unit.Mult(2), Target.Killed(Unit.Px(220))),
+      ),
+    ],
+    look: Look.Burst(Colour.Orange),
   }),
-  ProcTopping({
+  Topping({
     id: 'fireball', name: 'Fireball', icon: '🔥',
     rarity: Rarity.Rare,
     maxLevel: 4,
-    proc: pr(every(5), [D(1.5, BL(1, 180)), B(0.8, 3, BL(1, 180))], 0xff5a3c, 'fire'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(1.5), Target.Blast(Unit.Count(1), Unit.Px(180))),
+        Action.Burn(Unit.Mult(0.8), Unit.Seconds(3), Target.Blast(Unit.Count(1), Unit.Px(180))),
+      ),
+    ],
+    look: Look.Fire(Colour.Red),
   }),
-  ProcTopping({
+  Topping({
     id: 'shock', name: 'Static Shock', icon: '🔋',
     rarity: Rarity.Rare,
     maxLevel: 4,
-    proc: pr(smack(0.2), [C(0.8, 3)], 0x5fd8ff, 'zap'),
+    effects: [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Chain(Unit.Mult(0.8), Unit.Count(3), Target.Smacked()),
+      ),
+    ],
+    look: Look.Zap(Colour.Cyan),
   }),
-  ProcTopping({
+  Topping({
     id: 'stinkbomb', name: 'Stink Bomb', icon: '🦨',
     rarity: Rarity.Rare,
     maxLevel: 4,
-    proc: pr(every(6), [D(1.2, BL(1, 220, 'front')), S(0.3, 2, BL(1, 220, 'front'))], 0x9fbf4a, 'ink'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(1.2), Target.BlastFront(Unit.Count(1), Unit.Px(220))),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.BlastFront(Unit.Count(1), Unit.Px(220))),
+      ),
+    ],
+    look: Look.Ink(Colour.Olive),
   }),
-  ProcTopping({
+  Topping({
     id: 'sauceflood', name: 'Sauce Flood', icon: '🍅',
     rarity: Rarity.Rare,
     maxLevel: 3,
-    proc: pr(every(10), [D(1.2, all), S(0.2, 2, all)], 0xff5a3c, 'wind'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(10),
+        Action.Damage(Unit.Mult(1.2), Target.All),
+        Action.Slow(Unit.Percent(20), Unit.Seconds(2), Target.All),
+      ),
+    ],
+    look: Look.Wind(Colour.Red),
   }),
-  ProcTopping({
+  Topping({
     id: 'thunder', name: 'Thunder Crust', icon: '🔌',
     rarity: Rarity.Rare,
     maxLevel: 4,
-    proc: pr(kill(0.2), [C(1.2, 4)], 0x5fd8ff, 'zap'),
+    effects: [
+      Effect.OnKill(
+        Unit.Chance(20),
+        Action.Chain(Unit.Mult(1.2), Unit.Count(4), Target.Killed()),
+      ),
+    ],
+    look: Look.Zap(Colour.Cyan),
   }),
-  ProcTopping({
+  Topping({
     id: 'boomerang', name: 'Boomerang Peel', icon: '🪃',
     rarity: Rarity.Rare,
     maxLevel: 4,
-    proc: pr(smack(0.2), [D(1, rnd(2))], 0xd9a066, 'burst'),
+    effects: [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Damage(Unit.Mult(1), Target.Random(Unit.Count(2))),
+      ),
+    ],
+    look: Look.Burst(Colour.Crust),
   }),
-  ProcTopping({
+  Topping({
     id: 'greasefire', name: 'Grease Fire', icon: '🍟',
     rarity: Rarity.Rare,
     maxLevel: 3,
-    proc: pr(stomp, [B(1.5, 4, hit(200))], 0xff9f1c, 'fire'),
+    effects: [
+      Effect.OnStomp(Action.Burn(Unit.Mult(1.5), Unit.Seconds(4), Target.Stomper(Unit.Px(200)))),
+    ],
+    look: Look.Fire(Colour.Orange),
   }),
-  ProcTopping({
+  Topping({
     id: 'ricochet', name: 'Ricochet', icon: '🎱',
     rarity: Rarity.Rare,
     maxLevel: 4,
-    proc: pr(every(3), [D(1.2, front(1))], 0x4c7dff, 'burst'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(3),
+        Action.Damage(Unit.Mult(1.2), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    look: Look.Burst(Colour.Blue),
   }),
-  ProcTopping({
+  Topping({
     id: 'tremor', name: 'Tremor', icon: '🪨',
     rarity: Rarity.Rare,
     maxLevel: 3,
-    proc: pr(every(8), [D(1.5, all), K(300, all)], 0xb07a3a, 'burst'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Damage(Unit.Mult(1.5), Target.All),
+        Action.Knock(Unit.Amount(300), Target.All),
+      ),
+    ],
+    look: Look.Burst(Colour.Brown),
   }),
-  ProcTopping({
+  Topping({
     id: 'shards', name: 'Crust Shards', icon: '🥐',
     rarity: Rarity.Rare,
     maxLevel: 4,
-    proc: pr(kill(0.35), [D(0.8, rnd(3))], 0xd9a066, 'rain'),
+    effects: [
+      Effect.OnKill(
+        Unit.Chance(35),
+        Action.Damage(Unit.Mult(0.8), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    look: Look.Rain(Colour.Crust),
   }),
-  ProcTopping({
+  Topping({
     id: 'stampede', name: 'Stampede', icon: '🐂',
     rarity: Rarity.Rare,
     maxLevel: 3,
-    proc: pr(every(9), [D(2, front(3), 600)], 0xb07a3a, 'wind'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(9),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(3))).Knock(Unit.Amount(600)),
+      ),
+    ],
+    look: Look.Wind(Colour.Brown),
   }),
-  ProcTopping({
+  Topping({
     id: 'lemon', name: 'Zesty Lemon', icon: '🍋',
     rarity: Rarity.Rare,
     maxLevel: 4,
-    proc: pr(smack(0.18), [D(1.2, hit(130))], 0xfff06a, 'burst'),
+    effects: [
+      Effect.OnSmack(
+        Unit.Chance(18),
+        Action.Damage(Unit.Mult(1.2), Target.Smacked(Unit.Px(130))),
+      ),
+    ],
+    look: Look.Burst(Colour.Lemon),
   }),
-  ProcTopping({
+  Topping({
     id: 'meatballbounce', name: 'Meatball Bounce', icon: '🍝',
     rarity: Rarity.Rare,
     maxLevel: 4,
-    proc: { trigger: every(6), fx: [TH('meatball', 'bounce', 2, rnd(1), { more: [1.5, 1] })], color: 0xb0603a, vfx: 'burst' },
+    effects: [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Throw(Prop.Meatball, Flight.Bounce(Unit.Mult(1.5), Unit.Mult(1)), Unit.Mult(2), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    look: Look.Burst(Colour.Rust),
     text: { up: (l) => (l <= 1 ? 'Every 6s: a meatball bounces through 3 feet (2×, 1.5×, 1×)' : procGrowth(l)) },
   }),
-  ProcTopping({
+  Topping({
     id: 'pizzacutter', name: 'Pizza Cutter', icon: '💿',
     rarity: Rarity.Rare,
     maxLevel: 4,
-    proc: { trigger: every(7), fx: [TH('pizzacutter', 'boomerang', 2, front(1), { more: [2] })], color: 0xc7ccd4, vfx: 'burst' },
+    effects: [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Throw(Prop.PizzaCutter, Flight.Boomerang(Unit.Mult(2)), Unit.Mult(2), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    look: Look.Burst(Colour.Silver),
     text: { up: (l) => (l <= 1 ? 'Every 7s: a pizza cutter boomerang hits out and back (2× each)' : procGrowth(l)) },
   }),
-  ProcTopping({
+  Topping({
     id: 'rollingcutter', name: 'Rolling Cutter', icon: '☸️',
     rarity: Rarity.Rare,
     maxLevel: 4,
-    proc: { trigger: every(6), fx: [TH('wheelcutter', 'roll', 2, rnd(1), { r: 90 })], color: 0xc7ccd4, vfx: 'burst' },
+    effects: [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Throw(Prop.WheelCutter, Flight.Roll(Unit.Px(90)), Unit.Mult(2), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    look: Look.Burst(Colour.Silver),
     text: { up: (l) => (l <= 1 ? 'Every 6s: a cutter wheel rolls through a lane (2× each foot)' : procGrowth(l)) },
   }),
   // ——— Epic ———
@@ -340,89 +512,177 @@ export const toppings: Upgrade[] = [
     ],
   }),
   // (3 feet, not every foot: burning the whole table 80% of the time let a stacked build clear waves on its own)
-  ProcTopping({
+  Topping({
     id: 'inferno', name: 'Inferno Crust', icon: '🏮',
     rarity: Rarity.Epic,
     maxLevel: 3,
-    proc: pr(every(6), [B(1.5, 4, rnd(3))], 0xff5a3c, 'fire'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Burn(Unit.Mult(1.5), Unit.Seconds(4), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    look: Look.Fire(Colour.Red),
   }),
-  ProcTopping({
+  Topping({
     id: 'meteor', name: 'Meteor Pepperoni', icon: '🌠',
     rarity: Rarity.Epic,
     maxLevel: 3,
-    proc: pr(every(7), [D(4, BL(2, 220))], 0xff9f1c, 'rain'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Damage(Unit.Mult(4), Target.Blast(Unit.Count(2), Unit.Px(220))),
+      ),
+    ],
+    look: Look.Rain(Colour.Orange),
   }),
-  ProcTopping({
+  Topping({
     id: 'storm', name: 'Lightning Storm', icon: '⛈️',
     rarity: Rarity.Epic,
     maxLevel: 3,
-    proc: pr(every(5), [C(2, 5, rnd(1))], 0x5fd8ff, 'zap'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Chain(Unit.Mult(2), Unit.Count(5), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    look: Look.Zap(Colour.Cyan),
   }),
-  ProcTopping({
+  Topping({
     id: 'firecracker', name: 'Firecracker', icon: '🧨',
     rarity: Rarity.Epic,
     maxLevel: 3,
-    proc: pr(kill(0.35), [D(3, hit(260))], 0xff5a3c, 'burst'),
+    effects: [
+      Effect.OnKill(
+        Unit.Chance(35),
+        Action.Damage(Unit.Mult(3), Target.Killed(Unit.Px(260))),
+      ),
+    ],
+    look: Look.Burst(Colour.Red),
   }),
-  ProcTopping({
+  Topping({
     id: 'shockwave', name: 'Shockwave', icon: '📯',
     rarity: Rarity.Epic,
     maxLevel: 3,
-    proc: pr(smack(0.2), [D(1.5, peel(240))], 0xffd23f, 'burst'),
+    effects: [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Damage(Unit.Mult(1.5), Target.NearPeel(Unit.Px(240))),
+      ),
+    ],
+    look: Look.Burst(Colour.Gold),
   }),
-  ProcTopping({
+  Topping({
     id: 'gravitybomb', name: 'Gravity Bomb', icon: '💣',
     rarity: Rarity.Epic,
     maxLevel: 2,
-    proc: pr(every(10), [ST(1.5, all), D(2, all)], 0xa77dff, 'burst'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(10),
+        Action.Stun(Unit.Seconds(1.5), Target.All),
+        Action.Damage(Unit.Mult(2), Target.All),
+      ),
+    ],
+    look: Look.Burst(Colour.Purple),
   }),
-  ProcTopping({
+  Topping({
     id: 'mortar', name: 'Pizza Mortar', icon: '🎆',
     rarity: Rarity.Epic,
     maxLevel: 3,
-    proc: pr(every(4), [D(2.5, BL(1, 200, 'front'))], 0xff9f1c, 'rain'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Damage(Unit.Mult(2.5), Target.BlastFront(Unit.Count(1), Unit.Px(200))),
+      ),
+    ],
+    look: Look.Rain(Colour.Orange),
   }),
-  ProcTopping({
+  Topping({
     id: 'cascade', name: 'Cascade', icon: '💦',
     rarity: Rarity.Epic,
     maxLevel: 3,
-    proc: pr(kill(0.3), [C(1.2, 4)], 0x4c7dff, 'zap'),
+    effects: [
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Chain(Unit.Mult(1.2), Unit.Count(4), Target.Killed()),
+      ),
+    ],
+    look: Look.Zap(Colour.Blue),
   }),
-  ProcTopping({
+  Topping({
     id: 'hail', name: 'Hailstorm', icon: '🌧️',
     rarity: Rarity.Epic,
     maxLevel: 3,
-    proc: pr(every(6), [D(1.2, rnd(6))], 0xd8f6ff, 'rain'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(1.2), Target.Random(Unit.Count(6))),
+      ),
+    ],
+    look: Look.Rain(Colour.Ice),
   }),
-  ProcTopping({
+  Topping({
     id: 'goldrain', name: 'Gold Rain', icon: '🪙',
     rarity: Rarity.Epic,
     maxLevel: 3,
-    proc: pr(kill(0.2), [T(4), D(1, hit(180))], 0xffd23f, 'gold'),
+    effects: [
+      Effect.OnKill(
+        Unit.Chance(20),
+        Action.Tips(Unit.Amount(4)),
+        Action.Damage(Unit.Mult(1), Target.Killed(Unit.Px(180))),
+      ),
+    ],
+    look: Look.Gold(Colour.Gold),
   }),
-  ProcTopping({
+  Topping({
     id: 'tornado', name: 'Tornado', icon: '🌪️',
     rarity: Rarity.Epic,
     maxLevel: 2,
-    proc: pr(every(8), [K(900, all), D(1.5, all)], 0xc7ccd4, 'wind'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Knock(Unit.Amount(900), Target.All),
+        Action.Damage(Unit.Mult(1.5), Target.All),
+      ),
+    ],
+    look: Look.Wind(Colour.Silver),
   }),
-  ProcTopping({
+  Topping({
     id: 'spikedplates', name: 'Spiked Plates', icon: '📌',
     rarity: Rarity.Epic,
     maxLevel: 3,
-    proc: pr(stomp, [D(4, hit(200)), ST(1, hit())], 0xc7ccd4, 'burst'),
+    effects: [
+      Effect.OnStomp(
+        Action.Damage(Unit.Mult(4), Target.Stomper(Unit.Px(200))),
+        Action.Stun(Unit.Seconds(1), Target.Stomper()),
+      ),
+    ],
+    look: Look.Burst(Colour.Silver),
   }),
-  ProcTopping({
+  Topping({
     id: 'volcano', name: 'Volcano', icon: '🌋',
     rarity: Rarity.Epic,
     maxLevel: 3,
-    proc: pr(every(9), [D(3, BL(3, 200)), B(1, 3, BL(3, 200))], 0xff5a3c, 'fire'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(9),
+        Action.Damage(Unit.Mult(3), Target.Blast(Unit.Count(3), Unit.Px(200))),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Blast(Unit.Count(3), Unit.Px(200))),
+      ),
+    ],
+    look: Look.Fire(Colour.Red),
   }),
-  ProcTopping({
+  Topping({
     id: 'calzonecannon', name: 'Calzone Cannon', icon: '🌯',
     rarity: Rarity.Epic,
     maxLevel: 3,
-    proc: { trigger: every(9), fx: [TH('calzone', 'explode', 4, tough(1), { r: 210, splash: 2 })], color: 0xe8a040, vfx: 'burst' },
+    effects: [
+      Effect.Every(
+        Unit.Seconds(9),
+        Action.Throw(Prop.Calzone, Flight.Explode(Unit.Px(210), Unit.Mult(2)), Unit.Mult(4), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    look: Look.Burst(Colour.Baked),
     text: { up: (l) => (l <= 1 ? 'Every 9s: a calzone lob that explodes (4×, 2× nearby)' : procGrowth(l)) },
   }),
   KitTopping({
@@ -444,71 +704,144 @@ export const toppings: Upgrade[] = [
     ],
   }),
   // ——— Legendary ———
-  ProcTopping({
+  Topping({
     id: 'apocalypse', name: 'Pizzapocalypse', icon: '☄️',
     rarity: Rarity.Legendary,
     maxLevel: 2,
-    proc: pr(every(8), [D(5, BL(3, 240)), B(1, 3, BL(3, 240))], 0xff5a3c, 'fire'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Damage(Unit.Mult(5), Target.Blast(Unit.Count(3), Unit.Px(240))),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Blast(Unit.Count(3), Unit.Px(240))),
+      ),
+    ],
+    look: Look.Fire(Colour.Red),
   }),
-  ProcTopping({
+  Topping({
     id: 'mjolnir', name: 'Thunder Peel', icon: '🔨',
     rarity: Rarity.Legendary,
     maxLevel: 2,
-    proc: pr(smack(0.25), [C(2.5, 6)], 0x5fd8ff, 'zap'),
+    effects: [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Chain(Unit.Mult(2.5), Unit.Count(6), Target.Smacked()),
+      ),
+    ],
+    look: Look.Zap(Colour.Cyan),
   }),
-  ProcTopping({
+  Topping({
     id: 'eclipse', name: 'Total Eclipse', icon: '🌑',
     rarity: Rarity.Legendary,
     maxLevel: 2,
-    proc: pr(every(15), [D(8, all), ST(2, all)], 0xa77dff, 'slam'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(15),
+        Action.Damage(Unit.Mult(8), Target.All),
+        Action.Stun(Unit.Seconds(2), Target.All),
+      ),
+    ],
+    look: Look.Slam(Colour.Purple),
   }),
-  ProcTopping({
+  Topping({
     id: 'singularity', name: 'Singularity', icon: '🌌',
     rarity: Rarity.Legendary,
     maxLevel: 2,
-    proc: pr(every(12), [D(6, all), S(0.5, 3, all)], 0xa77dff, 'ink'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(12),
+        Action.Damage(Unit.Mult(6), Target.All),
+        Action.Slow(Unit.Percent(50), Unit.Seconds(3), Target.All),
+      ),
+    ],
+    look: Look.Ink(Colour.Purple),
   }),
-  ProcTopping({
+  Topping({
     id: 'phoenix', name: 'Phoenix Oven', icon: '🦅',
     rarity: Rarity.Legendary,
     maxLevel: 2,
-    proc: pr(kill(0.5), [D(3, hit(280)), B(2, 3, hit(280))], 0xff9f1c, 'fire'),
+    effects: [
+      Effect.OnKill(
+        Unit.Chance(50),
+        Action.Damage(Unit.Mult(3), Target.Killed(Unit.Px(280))),
+        Action.Burn(Unit.Mult(2), Unit.Seconds(3), Target.Killed(Unit.Px(280))),
+      ),
+    ],
+    look: Look.Fire(Colour.Orange),
   }),
-  ProcTopping({
+  Topping({
     id: 'doomsday', name: 'Doomsday Crust', icon: '💀',
     rarity: Rarity.Legendary,
     maxLevel: 2,
-    proc: pr(kill(0.15), [D(6, all)], 0xff5a3c, 'slam'),
+    effects: [
+      Effect.OnKill(
+        Unit.Chance(15),
+        Action.Damage(Unit.Mult(6), Target.All),
+      ),
+    ],
+    look: Look.Slam(Colour.Red),
   }),
-  ProcTopping({
+  Topping({
     id: 'zeus', name: 'Bolt from the Blue', icon: '🌩️',
     rarity: Rarity.Legendary,
     maxLevel: 2,
-    proc: pr(every(4), [C(3, 6, tough(1))], 0x4c7dff, 'zap'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Chain(Unit.Mult(3), Unit.Count(6), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    look: Look.Zap(Colour.Blue),
   }),
-  ProcTopping({
+  Topping({
     id: 'frostgiant', name: 'Frost Giant', icon: '☃️',
     rarity: Rarity.Legendary,
     maxLevel: 2,
-    proc: pr(every(10), [FZ(3, all), D(3, all)], 0x5fd8ff, 'frost'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(10),
+        Action.Freeze(Unit.Seconds(3), Target.All),
+        Action.Damage(Unit.Mult(3), Target.All),
+      ),
+    ],
+    look: Look.Frost(Colour.Cyan),
   }),
-  ProcTopping({
+  Topping({
     id: 'dragon', name: 'Dragon’s Breath', icon: '🐲',
     rarity: Rarity.Legendary,
     maxLevel: 2,
-    proc: pr(every(5), [B(3, 4, front(4)), D(2, front(4))], 0xff5a3c, 'fire'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Burn(Unit.Mult(3), Unit.Seconds(4), Target.Front(Unit.Count(4))),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(4))),
+      ),
+    ],
+    look: Look.Fire(Colour.Red),
   }),
-  ProcTopping({
+  Topping({
     id: 'blackhole', name: 'Black Hole', icon: '🕳️',
     rarity: Rarity.Legendary,
     maxLevel: 2,
-    proc: pr(every(14), [D(10, tough(3)), ST(2, all)], 0x24202c, 'ink'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(14),
+        Action.Damage(Unit.Mult(10), Target.Toughest(Unit.Count(3))),
+        Action.Stun(Unit.Seconds(2), Target.All),
+      ),
+    ],
+    look: Look.Ink(Colour.Void),
   }),
-  ProcTopping({
+  Topping({
     id: 'supernova', name: 'Supernova', icon: '🌟',
     rarity: Rarity.Legendary,
     maxLevel: 2,
-    proc: pr(kill(0.25), [D(4, hit(320), 900)], 0xffd23f, 'burst'),
+    effects: [
+      Effect.OnKill(
+        Unit.Chance(25),
+        Action.Damage(Unit.Mult(4), Target.Killed(Unit.Px(320))).Knock(Unit.Amount(900)),
+      ),
+    ],
+    look: Look.Burst(Colour.Gold),
   }),
   KitTopping({
     id: 'headchef', name: 'Head Chef', icon: '👩‍🍳',

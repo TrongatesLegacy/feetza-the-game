@@ -11,7 +11,10 @@
 //   modest upgrade: the meter fills 10% faster and every signature opens a ring of portals that strike the 5
 //   toughest feet (×3 each).
 
-import type { Ability } from '../../game/abilities';
+import { NoButton, Signature, type Ability } from '../../game/abilities';
+import { Colour, Unit, type EffectData, type LookData } from '../../effects';
+import { Look } from '../../data/perkVocab';
+import { Move, type MoveId } from '../../data/moveNames';
 import { registerTrackers, type HeroGoal } from '../../game/heroGoals';
 import { godLook, kratosLook, type GodArt } from '../../art/godHeads';
 import { want } from '../../art/godParts';
@@ -124,16 +127,7 @@ function ghostSpartaLook(): PeelLook {
   };
 }
 
-const ghostSparta: Ability = {
-  name: 'Ghost of Sparta',
-  trigger: { t: 'active' },
-  fx: [{ e: 'move', id: 'ghostSparta' }],
-  charge: 0.7,
-  color: 0xff3a1a,
-  vfx: 'burst',
-  custom: true,
-  desc: `Signature (${S}): a bestial war roar, then 30 s of Spartan Rage, as the Kratos Peel’s: +100% damage, every smack hits all feet within 160 px, burns them and knocks them back. The twist: the rage leaves a trail of fire across the table wherever your peel goes, and every foot that touches it burns (1×/s for 2 s). Passive, Spinning Blades: three chained blades orbit your peel from the start (one more each new act, up to 5), and an ember aura burns round it all the time.`,
-};
+const ghostSparta: Ability = Signature('Ghost of Sparta', Move.GhostSparta, Unit.Mult(0.7), Look.Burst(Colour.Ember), `Signature (${S}): a bestial war roar, then 30 s of Spartan Rage, as the Kratos Peel’s: +100% damage, every smack hits all feet within 160 px, burns them and knocks them back. The twist: the rage leaves a trail of fire across the table wherever your peel goes, and every foot that touches it burns (1×/s for 2 s). Passive, Spinning Blades: three chained blades orbit your peel from the start (one more each new act, up to 5), and an ember aura burns round it all the time.`);
 
 // ——— shared bits for the hero variants ———
 
@@ -147,9 +141,20 @@ function stroke(ctx: Ctx, lw: number, col = '#2a1810'): void {
   ctx.stroke();
 }
 
-/** A variant's ability: its own move id and name, its base's meter speed (times `charge`), new locker text. */
-function variantAbility(base: Ability, name: string, move: string, desc: string, charge = 1, color = base.color): Ability {
-  return { ...base, name, fx: [{ e: 'move', id: move }], charge: base.charge * charge, color, custom: true, desc };
+/** A variant's ability: its own move and name, its base's meter speed (times `charge`), its base's passive part, new
+ *  locker text. */
+function variantAbility(base: Ability, name: string, move: MoveId, desc: string, charge = 1, look: LookData = base.look): Ability {
+  return Signature(name, move, Unit.scale(Unit.Mult(base.charge), charge), look, desc, ...passiveOf(base));
+}
+
+/** An ability's passive part (what it declares after its own). */
+const passiveOf = (a: Ability): EffectData[] => a.effects.slice(1);
+
+/** A move's Endgame variant (registered as endgame_<move>, src/game/acts/variants.ts). */
+function endgameMove(m: MoveId): MoveId {
+  const id = `endgame_${m}` as MoveId;
+  if (!Object.values(Move).includes(id)) throw new Error(`[peels] no Endgame move ${id} (src/data/moveNames.ts)`);
+  return id;
 }
 
 const hero = (id: string) => HEROES.find((p) => p.id === `hero:${id}`)!;
@@ -290,12 +295,12 @@ const ENDGAME_TWIST = ' Endgame: the meter fills 10% faster, and the signature o
 function endgamePeel(id: string): HeroPeel {
   const base = hero(id);
   const art = HERO_ART[id];
-  const fx0 = base.ability.fx[0];
-  const move = fx0?.e === 'move' ? fx0.id : '';
-  const noButton = base.ability.trigger.t !== 'active';
+  const fx0 = base.ability.acts[0];
+  const move = endgameMove(fx0?.a === 'move' ? fx0.id : Move.HeatVision);
+  const noButton = base.ability.kind !== 'active';
   const ability: Ability = noButton
-    ? { ...base.ability, fx: [{ e: 'move', id: `endgame_${move}` }], name: `${base.ability.name}: Endgame`, desc: `${base.ability.desc} Endgame: the first time he hulks out each wave, a ring of portals opens and strikes the 5 toughest feet (×3 each).` }
-    : variantAbility(base.ability, `${base.ability.name}: Endgame`, `endgame_${move}`, id === 'iamcrust' ? 'I am Crust.' : `${base.ability.desc}${ENDGAME_TWIST}`, 0.9);
+    ? NoButton(`${base.ability.name}: Endgame`, move, base.ability.look, `${base.ability.desc} Endgame: the first time he hulks out each wave, a ring of portals opens and strikes the 5 toughest feet (×3 each).`)
+    : variantAbility(base.ability, `${base.ability.name}: Endgame`, move, id === 'iamcrust' ? 'I am Crust.' : `${base.ability.desc}${ENDGAME_TWIST}`, 0.9);
   return {
     id: `hero:${id}endgame`,
     name: `${base.name}: Endgame`,
@@ -406,7 +411,7 @@ export const peels: HeroPeel[] = [
     goal: beatWith('doomstompSuperpeel', 'doomstomp', 'Doomstomp', 'hero:superpeel', 'Superpeel', 3),
     how: 'The day he stopped holding back: beat Doomstomp 3 times with Superpeel equipped. Doomstomp is the boss at wave 65, on Metropizza Rooftops. Any heat counts.',
     look: heroLook('hero:superpeelprime', { ...HERO_ART.superpeel, suit: '#1c2a5e', suit2: '#141f48', cape: '#8a0a18', emblemColor: '#e8edf2', emblemBg: '#8a0a18', eyes: 'glow', eyeColor: '#ff6a4a', metal: true, glow: '#ff3a2a', trail: '#ff3a2a', handle: '#141f48', detail: primeDetail }),
-    ability: variantAbility(sp.ability, 'Heat Vision: Full Sweep', 'heatVisionPrime', `Signature (${S} when the meter is full): the peel’s eyes burn, then two red beams rake the whole screen from top to bottom: ×12 to every foot they touch, a 1.5 s stun and a burn. Passive, Man of Steel: your peel can’t be stunned, frozen, slowed or snatched.`, 1, 0xff3a2a),
+    ability: variantAbility(sp.ability, 'Heat Vision: Full Sweep', Move.HeatVisionPrime, `Signature (${S} when the meter is full): the peel’s eyes burn, then two red beams rake the whole screen from top to bottom: ×12 to every foot they touch, a 1.5 s stun and a burn. Passive, Man of Steel: your peel can’t be stunned, frozen, slowed or snatched.`, 1, Look.Burst(Colour.Scarlet)),
   },
   {
     id: 'hero:ironpaninfinity',
@@ -416,7 +421,7 @@ export const peels: HeroPeel[] = [
     goal: beatWith('ultoeIronpan', 'ultoe', 'Ultoe', 'hero:ironpan', 'Iron Pan', 3),
     how: 'The last suit he ever built: beat Ultoe 3 times with Iron Pan equipped. Ultoe is the mini-boss at wave 68, in The Doom Lab. Any heat counts.',
     look: heroLook('hero:ironpaninfinity', { ...HERO_ART.ironpan, suit: '#8a0a1a', maskColor: '#ffd23f', emblemColor: '#ffffff', glow: '#9ff0ff', trail: '#ffd23f', fine: true, detail: infinityDetail }),
-    ability: variantAbility(ip.ability, 'Suit Up: Mark Infinity', 'suitUpInfinity', `Signature (${S}): armour plates snap onto the peel for 20 s. Auto repulsors fire at the two nearest feet every 0.7 s (×2 each), and the suit ends with the Infinity Beam: the Unibeam down the centre lane (×15), then a six-coloured beam that sweeps across every lane (×15). Passive, HUD: every foot shows a health bar.`),
+    ability: variantAbility(ip.ability, 'Suit Up: Mark Infinity', Move.SuitUpInfinity, `Signature (${S}): armour plates snap onto the peel for 20 s. Auto repulsors fire at the two nearest feet every 0.7 s (×2 each), and the suit ends with the Infinity Beam: the Unibeam down the centre lane (×15), then a six-coloured beam that sweeps across every lane (×15). Passive, HUD: every foot shows a health bar.`),
   },
   {
     id: 'hero:thorunleashed',
@@ -431,10 +436,7 @@ export const peels: HeroPeel[] = [
       bolt(ctx, HX + 52, HY - 64, 0.9, '#bfe8ff');
       bolt(ctx, HX + 10, HY + 70, 0.8, '#ffe680');
     }),
-    ability: {
-      name: 'Thunder Unleashed', trigger: { t: 'active' }, fx: [{ e: 'move', id: 'thunderUnleashed' }], charge: 0.85, color: 0xffe680, vfx: 'burst', custom: true,
-      desc: `Signature (${S}): the sky darkens and the hammer is raised; lightning strikes every foot (×6) and chains on for 3 jumps (×2). Then the storm stays for 4 s, a bolt every 0.35 s on a random foot (×2, chaining on). Passive, Mjölnir: every 5 s the hammer is thrown as a boomerang (×4 out, ×4 back). Your peel can’t be snatched or stunned.`,
-    },
+    ability: Signature('Thunder Unleashed', Move.ThunderUnleashed, Unit.Mult(0.85), Look.Burst(Colour.Butter), `Signature (${S}): the sky darkens and the hammer is raised; lightning strikes every foot (×6) and chains on for 3 jumps (×2). Then the storm stays for 4 s, a bolt every 0.35 s on a random foot (×2, chaining on). Passive, Mjölnir: every 5 s the hammer is thrown as a boomerang (×4 out, ×4 back). Your peel can’t be snatched or stunned.`),
   },
   {
     id: 'hero:odinascended',
@@ -463,10 +465,7 @@ export const peels: HeroPeel[] = [
         stroke(ctx, 2);
       }
     }),
-    ability: {
-      name: 'Allfather Ascended', trigger: { t: 'active' }, fx: [{ e: 'move', id: 'allfatherAscended' }], charge: 0.85, color: 0xffd23f, vfx: 'burst', custom: true,
-      desc: `Signature (${S}): his single eye opens over the table and its light stuns every foot for 1.5 s. Two ravens fly out and mark every foot (×2 damage taken for 8 s), then Gungnir strikes the 8 toughest (×6). Passive, Wisdom of Mimir: every foot shows its weak point (its toes); a smack there deals +25%.`,
-    },
+    ability: Signature('Allfather Ascended', Move.AllfatherAscended, Unit.Mult(0.85), Look.Burst(Colour.Gold), `Signature (${S}): his single eye opens over the table and its light stuns every foot for 1.5 s. Two ravens fly out and mark every foot (×2 damage taken for 8 s), then Gungnir strikes the 8 toughest (×6). Passive, Wisdom of Mimir: every foot shows its weak point (its toes); a smack there deals +25%.`),
   },
   {
     id: 'hero:zeusunbound',
@@ -490,10 +489,7 @@ export const peels: HeroPeel[] = [
       bolt(ctx, HX + 36, HY - 60, 0.9, '#e8d8ff');
       bolt(ctx, HX - 30, HY + 50, 0.8, '#ffe680');
     }),
-    ability: {
-      name: 'Wrath Unbound', trigger: { t: 'active' }, fx: [{ e: 'move', id: 'wrathUnbound' }], charge: 0.8, color: 0xc8a0ff, vfx: 'burst', custom: true,
-      desc: `Signature (${S}): the sky splits, and for 3 s thunderbolts rain on every foot (×6 each, chaining to 2 more for ×2). Then the king unbound brings down one last colossal bolt through every foot on the table (×8, a 2 s stun). Passive, King of the Gods: wear Zeus’s look over any other god peel and its numbers go up 10%.`,
-    },
+    ability: Signature('Wrath Unbound', Move.WrathUnbound, Unit.Mult(0.8), Look.Burst(Colour.Storm), `Signature (${S}): the sky splits, and for 3 s thunderbolts rain on every foot (×6 each, chaining to 2 more for ×2). Then the king unbound brings down one last colossal bolt through every foot on the table (×8, a 2 s stun). Passive, King of the Gods: wear Zeus’s look over any other god peel and its numbers go up 10%.`),
   },
   ...ENDGAME.map(endgamePeel),
   {
@@ -504,7 +500,7 @@ export const peels: HeroPeel[] = [
     goal: beatWith('redsoleCaptain', 'redsole', 'the Red Sole', 'hero:captainpizzeria', 'Captain Pizzeria', 3),
     how: 'HYDRANT falls: beat the Red Sole 3 times with Captain Pizzeria equipped. He only turns up at wave 68, in The Doom Lab, when Captain Pizzeria is your peel. Any heat counts.',
     look: heroLook('hero:shieldofliberty', { ...HERO_ART.captainpizzeria, suit: '#1a2f80', maskColor: '#1a2f80', earColor: '#ffd23f', emblemBg: '#c8102e', metal: true, glow: '#ffd23f', trail: '#ffd23f', handle: '#8a0a1a', fine: true, detail: libertyDetail }),
-    ability: variantAbility(hero('captainpizzeria').ability, 'Shield of Liberty', 'shieldLiberty', `Signature (${S}): the star shield ricochets 16 times round the screen (×3 each), twice as often as Captain Pizzeria’s, and on its last bounce it lands on your weakest pizza as a stomp shield. Passive, I can do this all day: +30% damage while any pizza is on 1 slice.`, 1, 0xffd23f),
+    ability: variantAbility(hero('captainpizzeria').ability, 'Shield of Liberty', Move.ShieldLiberty, `Signature (${S}): the star shield ricochets 16 times round the screen (×3 each), twice as often as Captain Pizzeria’s, and on its last bounce it lands on your weakest pizza as a stomp shield. Passive, I can do this all day: +30% damage while any pizza is on 1 slice.`, 1, Look.Burst(Colour.Gold)),
   },
   {
     id: 'hero:symbiotepan',
@@ -514,7 +510,7 @@ export const peels: HeroPeel[] = [
     goal: beatWith('venomnomSpider', 'venomnom', 'Venomnom', 'hero:spiderpan', 'Spider-Pan', 3),
     how: 'We are Spider-Pan: beat Venomnom 3 times with Spider-Pan equipped. It only turns up at wave 68, in The Doom Lab, when Spider-Pan is your peel. Any heat counts.',
     look: heroLook('hero:symbiotepan', { ...HERO_ART.spiderpan, suit: '#16161e', patternColor: '#30303e', maskColor: '#16161e', emblemColor: '#f4f4f8', glow: '#7a6aff', trail: '#c8c8ff', handle: '#16161e', fine: true, detail: symbioteDetail }),
-    ability: variantAbility(hero('spiderpan').ability, 'Web Ceiling: Symbiote', 'webSymbiote', `Signature (${S}): black webs span the top of the screen for 10 s. Every foot that drops through them sticks for 2 s, and the webs grow tendrils: every 0.7 s one reaches down, grabs the nearest foot below and drags it up into the web (stuck for 2 s, ×1). Passive, Spider-Sense: a foot’s outline tingles 0.5 s before it stomps.`, 1, 0x7a6aff),
+    ability: variantAbility(hero('spiderpan').ability, 'Web Ceiling: Symbiote', Move.WebSymbiote, `Signature (${S}): black webs span the top of the screen for 10 s. Every foot that drops through them sticks for 2 s, and the webs grow tendrils: every 0.7 s one reaches down, grabs the nearest foot below and drags it up into the web (stuck for 2 s, ×1). Passive, Spider-Sense: a foot’s outline tingles 0.5 s before it stomps.`, 1, Look.Burst(Colour.Violet)),
   },
   {
     id: 'hero:amazonqueen',
@@ -524,6 +520,6 @@ export const peels: HeroPeel[] = [
     goal: beatWith('cheetoeWonder', 'cheetoe', 'the Cheetoe', 'hero:wonderwedge', 'Wonder Wedge', 3),
     how: 'Queen of the Amazons: beat the Cheetoe 3 times with Wonder Wedge equipped. She only turns up at wave 63, on Metropizza Rooftops, when Wonder Wedge is your peel. Any heat counts.',
     look: heroLook('hero:amazonqueen', { ...HERO_ART.wonderwedge, suit: '#e8b23a', suit2: '#8a1a1a', emblemColor: '#c8102e', emblemBg: '#ffd23f', metal: true, glow: '#ffd23f', trail: '#ffd23f', handle: '#8a1a1a', fine: true, detail: amazonDetail }),
-    ability: variantAbility(hero('wonderwedge').ability, 'Lasso of the Queen', 'lassoQueen', `Signature (${S}): the golden lasso ropes the 3 toughest feet and yanks them together: each is stunned for 1.5 s, its next stomp is cancelled and its weak spot glows (×3 damage there for 8 s). Passive, Royal Bracers: 25% of stomps glance off with a ping.`, 1),
+    ability: variantAbility(hero('wonderwedge').ability, 'Lasso of the Queen', Move.LassoQueen, `Signature (${S}): the golden lasso ropes the 3 toughest feet and yanks them together: each is stunned for 1.5 s, its next stomp is cancelled and its weak spot glows (×3 damage there for 8 s). Passive, Royal Bracers: 25% of stomps glance off with a ping.`, 1),
   },
 ];

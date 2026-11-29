@@ -20,6 +20,10 @@
 // hand-written side, or whose text comes out empty, is named.
 
 import type { CondData } from '../effects/cond';
+import type { ActionData } from '../effects/actions';
+import { pizzaAction } from '../effects/actionWords';
+import type { EffectData } from '../effects';
+import type { TriggerData } from '../effects/trigger';
 import { HIT_STATS, HitStat, type PerHitData } from '../effects/perHit';
 import { RULE_DEFS, type RuleData } from '../effects/rule';
 import type { StatData } from '../effects/stat';
@@ -86,6 +90,10 @@ function forWhat(c: CondData | undefined): string | null {
       return 'the wave after a boss';
     case 'fullFresh':
       return "while it's fully fresh";
+    case 'full':
+      return 'while it has all its slices';
+    case 'near':
+      return 'near it';
     case 'goldenFoot':
       return 'from golden feet';
     case 'bossLike':
@@ -110,24 +118,131 @@ const RATES: Partial<Record<string, (n: number) => string>> = {
   [HitStat.GoldenPrice]: (n) => `Golden Menu items cost ${n}% less`,
 };
 
-/** A per-hit number's phrase at a strength: "+15% damage to fast feet" (null: it can't be said). */
-function perHitPhrase(e: PerHitData, k: number): string | null {
+/** A per-hit number's phrase at a strength: "+15% damage" and what it's for, "to fast feet" (null: it can't be said). */
+function perHitPhrase(e: PerHitData, k: number): { head: string; what: string } | null {
   const g = e.grow;
   if (g.g === 'by') return null;
-  const what = forWhat(e.when);
-  if (what === null) return null;
+  const what0 = forWhat(e.when);
+  if (what0 === null) return null;
   // (the pizza a foot was over: its knockback lands on the feet above it, its score comes from them)
   const where = e.scope !== Scope.Target ? '' : e.stat === HitStat.Knock ? 'on feet above it' : 'from feet above it';
+  const what = [what0, where].filter(Boolean).join(' ');
   const n = cardNumber(g.per * k * 100);
   const sign = g.g === 'cut' ? '−' : '+';
   // (the table's rates read as how much more likely or cheaper)
   const rate = RATES[e.stat];
-  if (rate) return [rate(n), what, where].filter(Boolean).join(' ');
+  if (rate) return { head: rate(n), what };
   // (a golden foot's tips multiplied read as what it pays: double, or ×2.5)
-  if (e.stat === HitStat.Tips && g.g === 'mul' && e.when?.c === 'goldenFoot') return `Golden feet pay ${times(1 + g.per * k)} tips`;
+  if (e.stat === HitStat.Tips && g.g === 'mul' && e.when?.c === 'goldenFoot') return { head: `Golden feet pay ${times(1 + g.per * k)} tips`, what: '' };
+  const damage = e.stat === HitStat.Damage || e.stat === HitStat.WaveDamage;
+  // (damage at least doubled reads as how many times: double damage, ×2.5 damage)
+  if (damage && g.g === 'mul' && g.per * k >= 1) {
+    const x = times(1 + g.per * k);
+    return { head: `${x.charAt(0).toUpperCase()}${x.slice(1)} damage`, what };
+  }
+  // (a smack's own: "Smacks near it deal +10% damage")
+  const smack = e.when?.c === 'all' && e.when.of.some((x) => x.c === 'smack');
+  if (damage && smack && what) return { head: `Smacks ${what} deal ${sign}${n}% damage`, what: '' };
   // (a whole wave's damage reads as damage on a card: what it's for says when)
-  const noun = e.stat === HitStat.WaveDamage ? HIT_STATS[HitStat.Damage].noun : HIT_STATS[e.stat].noun;
-  return [`${sign}${n}% ${noun}`, what, where].filter(Boolean).join(' ');
+  const noun = damage ? HIT_STATS[HitStat.Damage].noun : HIT_STATS[e.stat].noun;
+  return { head: `${sign}${n}% ${noun}`, what };
+}
+
+/** Per-hit phrases, those for the same thing joined: "+10% damage and tips on an act's first wave". */
+function joinPerHit(list: readonly { head: string; what: string }[]): string[] {
+  const out: { head: string; what: string }[] = [];
+  for (const p of list) {
+    const last = out[out.length - 1];
+    if (last && last.what && last.what === p.what) {
+      const [num, ...rest] = p.head.split(' ');
+      last.head = last.head.startsWith(`${num} `) ? `${last.head} and ${rest.join(' ')}` : `${last.head} and ${p.head}`;
+    } else out.push({ ...p });
+  }
+  return out.map((p) => [p.head, p.what].filter(Boolean).join(' '));
+}
+
+
+// ——— trigger words (a pizza card's register: docs/effects-plan.md, "Card text") ———
+
+/** A trigger's actions, with any delay unwrapped (a wave's tips 0.7 s in read as the wave's). */
+const flat = (list: readonly ActionData[]): ActionData[] => list.flatMap((a) => (a.a === 'later' ? flat(a.acts) : [a]));
+
+/** "not bosses" for a trigger that skips them. */
+const notBosses = (c: CondData | undefined): string => (c?.c === 'not' && (c.of.c === 'bossLike' || c.of.c === 'trueBoss') ? ' (not bosses)' : '');
+
+const s1 = (n: number, one: string, many: string) => (n === 1 ? one : many);
+const pc = (x: number) => `${cardNumber(x * 100)}%`;
+const secs = (x: number) => `${cardNumber(x)}s`;
+
+/** What a stomper's status does, as a verb on "feet that stomp it" (null: an action this can't say). */
+function stomperVerb(a: ActionData, k: number, enhanced: boolean): string | null {
+  switch (a.a) {
+    case 'slow':
+      return `slow ${pc(a.fixed ? a.pct : a.pct * k)} for ${secs(pickEnh(a.sec, enhanced))}`;
+    case 'stun':
+      return `are stunned for ${secs(pickEnh(a.sec, enhanced))}`;
+    case 'freeze':
+      return `freeze for ${secs(pickEnh(a.sec, enhanced))}`;
+    case 'burn':
+      return a.dps.d === 'smack' ? `burn ×${cardNumber(a.dps.scaled ? a.dps.m * k : a.dps.m)}/s` : `burn ${cardNumber(a.dps.scaled ? a.dps.n * k : a.dps.n)} dmg/s`;
+    default:
+      return null;
+  }
+}
+
+/** What a pizza's trigger does, in its card's words, at strength k (or its rules' enhanced values): '' when it says
+ *  nothing a card needs (the perk announcing itself), null when it can't be said (a one-off the kit runs). */
+function triggerPhrase(e: EffectData, k: number, enhanced: boolean): string | null {
+  if (!('actions' in e)) return null;
+  const acts = flat(e.actions);
+  // (a look's moment only: nothing to say)
+  if (acts.every((a) => a.a === 'announce')) return '';
+  if (acts.some((a) => a.a === 'custom' || a.a === 'summon' || a.a === 'area' || a.a === 'otherwise')) return null;
+  const t = e as TriggerData;
+  const n = t.nth ? pickEnh(t.nth.n, enhanced) : 0;
+  const chance = t.chance !== undefined ? Math.min(t.cap ?? 1, t.chance * k) : undefined;
+  const above = t.scope === Scope.Target;
+  const one = acts.length === 1 ? acts[0] : null;
+  switch (e.kind) {
+    case 'onKill': {
+      if (one?.a === 'tips' && one.pay.p === 'fixed' && above && !t.nth && chance === undefined) {
+        const v = Math.round(one.pay.n * k);
+        return `+${v} ${s1(v, 'tip', 'tips')} for every foot defeated above it`;
+      }
+      if (one?.a === 'tips' && one.pay.p === 'kill' && chance !== undefined) return `${pc(chance)} of kills${above ? ' above it' : ''} pay ×${cardNumber(one.pay.m)} tips (at least ${one.pay.min})`;
+      const lead = t.nth ? `Every ${n} kills` : chance !== undefined ? `${pc(chance)} of kills` : 'Kills';
+      const body = acts.map((a) => (a.a === 'heal' && a.to.to === 'everyPizza' ? `+${a.n} ${s1(a.n, 'slice', 'slices')} on every pizza` : pizzaAction(a, false, k, enhanced))).join(', ');
+      return `${lead}${above ? ' above it' : ''}: ${body}`;
+    }
+    case 'onStomp': {
+      if (!above) return null;
+      if (one?.a === 'meter') return `Stomps on it charge your meter ${pc(one.add * k)}`;
+      const verbs = acts.map((a) => stomperVerb(a, k, enhanced));
+      if (verbs.some((v) => v === null)) return null;
+      const who = t.oncePerWave ? 'Its first stomper each wave' : 'Feet that stomp it';
+      // (one stomper: its verbs in the singular)
+      const said = t.oncePerWave ? verbs.map((v) => v!.replace(/^(slow|freeze|burn)\b/, '$1s').replace(/^are /, 'is ')) : verbs;
+      return `${who} ${said.join(' and ')}${notBosses(t.when)}`;
+    }
+    case 'waveStart':
+      if (one?.a === 'tips' && one.pay.p === 'fixed') return `+${Math.round(one.pay.n * k)} tips at the start of every wave`;
+      return null;
+    case 'waveClear': {
+      if (t.nth && t.scope === Scope.Alive && one) {
+        const gain = one.a === 'crust' ? `+${one.n} Golden ${s1(one.n, 'Crust', 'Crusts')}` : one.a === 'heal' && one.to.to === 'neighbours' ? `Its neighbours regrow ${one.n === 1 ? 'a slice' : `${one.n} slices`}` : null;
+        return gain && `${gain} every ${n} waves it survives`;
+      }
+      if (one?.a === 'tips' && one.pay.p === 'earned' && t.when && JSON.stringify(t.when).includes('"perfect"')) return `+${pc(one.pay.share * k)} tips on perfect waves`;
+      return null;
+    }
+    case 'defend':
+      return chance !== undefined ? `${pc(chance)} of stomps on it are blocked${one?.a === 'knock' ? ' and knocked back' : ''}` : null;
+    case 'aura':
+      if (above && one?.a === 'burn' && one.dps.d === 'flat' && t.when?.c === 'over') return `Feet above it burn (${cardNumber(one.dps.scaled ? one.dps.n * k : one.dps.n)} dmg/s)`;
+      return null;
+    default:
+      return null;
+  }
 }
 
 // ——— generation ———
@@ -138,6 +253,7 @@ function autoSide(p: Declaring, enhanced: boolean): { text: string; complete: bo
   const ups: Phrase[] = [];
   const downs: Phrase[] = [];
   const other: string[] = [];
+  const perHits: { head: string; what: string }[] = [];
   let complete = true;
   const stats: StatData[] = [...((p.stats?.(k) ?? []) as StatData[]), ...((p.table?.(k) ?? []) as StatData[])];
   if (p.tips !== undefined) stats.push({ kind: 'stat', stat: 'coinMult', op: { op: 'add', value: Unit.scale(p.tips, k) } } as StatData);
@@ -167,12 +283,15 @@ function autoSide(p: Declaring, enhanced: boolean): { text: string; complete: bo
     if (e.kind === 'perHit') {
       const t = perHitPhrase(e as PerHitData, k);
       if (t === null) complete = false;
-      else other.push(t);
+      else perHits.push(t);
       continue;
     }
-    complete = false;
+    // a trigger and its actions (null: one the generator can't say, a one-off the kit runs)
+    const t = triggerPhrase(e, k, enhanced);
+    if (t === null) complete = false;
+    else if (t) other.push(t);
   }
-  const lines = [joinPhrases(ups), joinPhrases(downs), ...other].filter(Boolean);
+  const lines = [joinPhrases(ups), joinPhrases(downs), ...other, ...joinPerHit(perHits)].filter(Boolean);
   const text = lines.join(', ');
   return { text: text.charAt(0).toUpperCase() + text.slice(1), complete };
 }

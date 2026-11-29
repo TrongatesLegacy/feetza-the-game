@@ -1,16 +1,25 @@
 // Effect.Defend: a stomp is coming down and this may stop it (docs/effects-plan.md, step 3). The defences run in the
 // order they're listed and the first that blocks wins: the bus asks no one after it (src/game/perkBus.ts emit). Its
-// fields are a trigger's (src/effects/trigger.ts: scope, conditions, chance, counted or once a wave); the stomp is
-// blocked when its action happened (a one-off that says it didn't, such as a slip with no splat there, lets it on).
+// options are a trigger's chains (src/effects/trigger.ts: scope, conditions, chance, counted or once a wave); the
+// stomp is blocked when its actions happened (a one-off that says it didn't, such as a slip with no splat there, lets
+// it on).
 //
-//   Effect.Defend(Guard.Early, Action.Seq(S(Look.GhostPass), Action.Knock(Unit.Amount(420))), { scope: Scope.Target, chance: Unit.Chance(25) })
-//   Effect.Defend(Guard.Wall, C(Custom.Stone), { scope: Scope.Target, oncePerWave: 'stoneWave' })
+//   Effect.Defend(
+//     Guard.Early,
+//     Unit.Chance(25),
+//     Action.Knock(Unit.Amount(420), Target.Stomper()),
+//   ).Scope(Scope.Target)
+//
+//   Effect.Defend(
+//     Guard.Wall,
+//     Action.Custom(Custom.Stone),
+//   ).Scope(Scope.Target).OncePerWave('stoneWave')
 
-import { describeAction, type ActionData } from './actions';
+import { describeActs, type Words } from './actionWords';
 import { GameEvent } from './events';
 import { effectKind } from './kind';
 import { TriggerKind } from './tags';
-import { fireTrigger, scaleTrigger, triggerTags, type TriggerData, type TriggerOpts } from './trigger';
+import { chained, fireTrigger, scaleTrigger, TRIGGER_MODS, triggerArgs, triggerTags, type TriggerArgs, type TriggerData, type TriggerMods } from './trigger';
 
 /** Where in a stomp a defence stands. */
 export const Guard = {
@@ -26,7 +35,10 @@ export interface DefendData extends TriggerData {
   guard: GuardId;
 }
 
-const make = (guard: GuardId, action: ActionData, o: TriggerOpts = {}): DefendData => ({ kind: 'defend', guard, action, ...o });
+const make = (guard: GuardId, ...args: TriggerArgs<'stomper'>): DefendData & TriggerMods => {
+  const { chance, actions } = triggerArgs(args);
+  return chained({ kind: 'defend', guard, actions, ...(chance === undefined ? {} : { chance }) } as DefendData, TRIGGER_MODS);
+};
 
 export const DefendEffect = effectKind('defend', make, {
   apply(e, ctx) {
@@ -38,7 +50,7 @@ export const DefendEffect = effectKind('defend', make, {
     if (e.guard === Guard.Early) play.on(GameEvent.PreStomp, block, e.scope);
     else play.on(GameEvent.StompWall, block, e.scope);
   },
-  describe: (e) => `Blocks a stomp${e.chance !== undefined ? ` (${Math.round(e.chance * 100)}% chance)` : ''}${e.oncePerWave ? ', once a wave' : ''}: ${describeAction(e.action)}`,
+  describe: (e, words: Words = 'card') => `Blocks a stomp${e.chance !== undefined ? ` (${Math.round(e.chance * 100)}% chance)` : ''}${e.oncePerWave ? ', once a wave' : ''}: ${describeActs(e.actions, words)}`,
   scale: (e, k) => scaleTrigger(e, k),
   tags: (e) => triggerTags(TriggerKind.Defend, e),
 });

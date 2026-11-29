@@ -3,14 +3,16 @@
 // (the HEROES section, a progress bar in the locker, and it counts towards the God Peel). Its move and passive are
 // in src/game/acts/gotham.ts. A parody name and a look of our own.
 
-import type { Ability } from '../../game/abilities';
+import { Signature, type Ability } from '../../game/abilities';
+import { Colour, Unit } from '../../effects';
+import { Look } from '../../data/perkVocab';
+import { Move } from '../../data/moveNames';
 import { registerTrackers, type HeroGoal } from '../../game/heroGoals';
 import { PEEL_HEAD, headPath } from '../../art/peelArt';
 import { heroLook } from '../../art/heroHeads';
 import { rgba } from '../../art/util';
 import type { HeroPeel } from '../heroPeels';
 
-const GOLD = 0xffd23f;
 const S = '{slam}';
 
 registerTrackers({
@@ -22,16 +24,7 @@ registerTrackers({
 
 const goal: HeroGoal = { kind: 'track', key: 'jokesterBatpeel', need: 3, minHeat: 'mild' };
 
-const ability: Ability = {
-  name: 'Night Falls',
-  trigger: { t: 'active' },
-  fx: [{ e: 'move', id: 'darkFalls' }],
-  charge: 0.8,
-  color: GOLD,
-  vfx: 'burst',
-  custom: true,
-  desc: `Signature (${S}): the lights go out for 18 s. A spotlight follows your peel, feet in the dark move 35% slower, and an exploding wing-boomerang flies every 1.6 s (×2.5 out, ×2.5 back, a blast as it lands). Each one splits in two on impact, and the halves fly at the next feet (×1.5 each). Passive, Utility Belt: every wave hands you one gadget that fires itself when it’s needed: a smoke pellet, a grapple or a gel charge.`,
-};
+const ability: Ability = Signature('Night Falls', Move.DarkFalls, Unit.Mult(0.8), Look.Burst(Colour.Gold), `Signature (${S}): the lights go out for 18 s. A spotlight follows your peel, feet in the dark move 35% slower, and an exploding wing-boomerang flies every 1.6 s (×2.5 out, ×2.5 back, a blast as it lands). Each one splits in two on impact, and the halves fly at the next feet (×1.5 each). Passive, Utility Belt: every wave hands you one gadget that fires itself when it’s needed: a smoke pellet, a grapple or a gel charge.`);
 
 /** Upgraded armour over the cowl: angular chest plates, a jaw guard, gold piping round the emblem. */
 function armour(ctx: CanvasRenderingContext2D): void {

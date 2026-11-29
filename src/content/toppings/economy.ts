@@ -5,14 +5,10 @@
 
 import type { Upgrade } from '../../data/upgrades';
 import { Rarity } from '../../data/rarity';
-import { KitTopping, ProcTopping, Topping } from '../../data/toppingDefs';
-import { Effect, Op, Stat, Trick, Unit } from '../../effects';
+import { KitTopping, Topping } from '../../data/toppingDefs';
+import { Action, Colour, Effect, Op, Stat, Trick, Unit } from '../../effects';
 import { TIP_MULT_CAP } from '../../effects/stats';
-import { P, TRIG, type Proc } from '../../game/abilities';
-
-const { kill, wave } = TRIG;
-const { T } = P;
-const pr = (trigger: Proc['trigger'], fx: Proc['fx'], color: number, vfx: Proc['vfx']): Proc => ({ trigger, fx, color, vfx });
+import { Look } from '../../data/perkVocab';
 
 export const toppings: Upgrade[] = [
   // ——— Common ———
@@ -98,11 +94,14 @@ export const toppings: Upgrade[] = [
       ),
     ],
   }),
-  ProcTopping({
+  Topping({
     id: 'orderbell', name: 'Order Bell', icon: '🛎️',
     rarity: Rarity.Common,
     maxLevel: 3,
-    proc: pr(wave, [T(6)], 0xffd23f, 'gold'),
+    effects: [
+      Effect.WaveStart(Action.Tips(Unit.Amount(6))),
+    ],
+    look: Look.Gold(Colour.Gold),
   }),
   KitTopping({
     id: 'garlicdip', name: 'Garlic Dip', icon: '🥣',
@@ -123,11 +122,17 @@ export const toppings: Upgrade[] = [
     ],
   }),
   // ——— Rare ———
-  ProcTopping({
+  Topping({
     id: 'tipstorm', name: 'Tip Storm', icon: '💸',
     rarity: Rarity.Rare,
     maxLevel: 3,
-    proc: pr(kill(0.15), [T(3)], 0xffd23f, 'gold'),
+    effects: [
+      Effect.OnKill(
+        Unit.Chance(15),
+        Action.Tips(Unit.Amount(3)),
+      ),
+    ],
+    look: Look.Gold(Colour.Gold),
   }),
   KitTopping({
     id: 'deliveryrush', name: 'Delivery Rush', icon: '🛵',

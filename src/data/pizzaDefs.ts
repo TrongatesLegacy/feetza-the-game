@@ -29,7 +29,7 @@
 //
 // A pizza that declares no stats, table numbers, tips or effects doesn't compile.
 
-import { Effect, Op, Stat, type EffectData, type Effects } from '../effects';
+import { Effect, Op, Stat, type EffectData, type Effects, type LookData } from '../effects';
 import { Unit, UnitKind, type Count, type Percent } from '../effects/units';
 import { pizzaCardText, type PizzaText } from '../game/pizzaText';
 import type { Base, PizzaId, PizzaPerk, Route, Shape, CrustColour } from './pizzaNames';
@@ -80,6 +80,9 @@ export interface PizzaDef {
   effects?: Effects;
   /** Its card text by hand, where the generated text can't say it or reads worse (checked by pizzaTextAudit). */
   text?: PizzaText;
+  /** What its actions show (src/effects/looks.ts): the kit's named look an action kind plays after it runs
+   *  (Look.For(Action.Slow, Look.Sticky)), an area's as it opens. */
+  look?: LookData;
 }
 
 export interface PizzaType extends Omit<PizzaDef, 'id'> {

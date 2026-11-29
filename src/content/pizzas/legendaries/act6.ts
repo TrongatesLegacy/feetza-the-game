@@ -16,8 +16,8 @@ import { Pizza, type PizzaType } from '../../../data/pizzaDefs';
 import { PizzaId, PizzaPerk, Shape, Base, Route, Crust } from '../../../data/pizzaNames';
 import { ToppingArt } from '../../../data/toppingArt';
 import { Rarity } from '../../../data/rarity';
-import { Cond, Effect, Guard, Outlives, Pick, Scope } from '../../../effects';
-import { ACT6, Beamable, C, Custom, FeetUp } from '../../../data/perkVocab';
+import { Action, Cond, Effect, Guard, Outlives, Pick, Scope } from '../../../effects';
+import { ACT6, Beamable, Custom, FeetUp } from '../../../data/perkVocab';
 
 export const pizzas: PizzaType[] = [
   Pizza({
@@ -31,13 +31,9 @@ export const pizzas: PizzaType[] = [
     effects: [
       Effect.Every(
         ACT6.beamEvery,
-        C(Custom.HammyCharge),
-        { tickIf: Cond.AnyFoot(FeetUp), at: Pick.Front(Beamable) },
-      ),
-      Effect.WaveClose(
-        C(Custom.HammyDown),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
+        Action.Custom(Custom.HammyCharge),
+      ).At(Pick.Front(Beamable)).TicksWhile(Cond.AnyFoot(FeetUp)),
+      Effect.WaveClose(Action.Custom(Custom.HammyDown)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
     ],
   }),
   Pizza({
@@ -48,14 +44,8 @@ export const pizzas: PizzaType[] = [
       enhanced: 'Twice a wave a stomp rewinds: slice back',
     },
     effects: [
-      Effect.WaveStart(
-        C(Custom.RewindReady),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
-      Effect.OnStomp(
-        C(Custom.Rewind),
-        { scope: Scope.Field, when: Cond.Not(Cond.Haunted), evenIfDown: true },
-      ),
+      Effect.WaveStart(Action.Custom(Custom.RewindReady)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
+      Effect.OnStomp(Action.Custom(Custom.Rewind)).Scope(Scope.Field).Only(Cond.Not(Cond.Haunted)).EvenIfDown,
     ],
   }),
   Pizza({
@@ -67,23 +57,13 @@ export const pizzas: PizzaType[] = [
       scene: [ACT6.igloo],
     },
     effects: [
-      Effect.WaveStart(
-        C(Custom.IglooUp),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
+      Effect.WaveStart(Action.Custom(Custom.IglooUp)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
       Effect.Defend(
         Guard.Wall,
-        C(Custom.IglooWall),
-        { scope: Scope.Field, when: Cond.Not(Cond.Haunted), outlives: Outlives.Props },
-      ),
-      Effect.EachFrame(
-        C(Custom.IglooTick),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
-      Effect.WaveClose(
-        C(Custom.IglooDown),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
+        Action.Custom(Custom.IglooWall),
+      ).Scope(Scope.Field).Only(Cond.Not(Cond.Haunted)).Outlives(Outlives.Props),
+      Effect.EachFrame(Action.Custom(Custom.IglooTick)).Scope(Scope.Field).Outlives(Outlives.Props),
+      Effect.WaveClose(Action.Custom(Custom.IglooDown)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
     ],
   }),
 ];

@@ -56,6 +56,14 @@ export default tseslint.config(
     ignores: ['src/game/perkEffects.ts', 'src/game/perkStats.ts', 'src/content/pizzas/**', 'src/dev*.ts', 'src/game/buildStats.ts'],
     rules: { 'effects/no-perk-names': 'error' },
   },
+  // one vocabulary for the peels' abilities, the toppings' procs and the pizzas' perks (docs/effects-plan.md, "Procs
+  // and peel abilities"): the items' declarations and the code that builds actions at run time (not the art, whose
+  // one-letter helpers are its own)
+  {
+    files: ['src/content/**/*.ts', 'src/data/**/*.ts', 'src/effects/**/*.ts', 'src/game/**/*.ts', 'src/core/**/*.ts', 'src/scenes/**/*.ts', 'src/dev*.ts'],
+    ignores: ['src/content/art/**', 'src/content/style/**', 'src/content/styleLive/**'],
+    rules: { 'effects/no-old-shorthand': 'error' },
+  },
   // stage 1 of the core split (docs/core-split-plan.md): no gameplay waits on a Phaser tween or animation; it runs on
   // the game clock (src/core/clock.ts). Dev tools and the trailer are only looks.
   {

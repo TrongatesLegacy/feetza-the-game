@@ -4,12 +4,12 @@
 // section 18. Their toppings' pictures are drawn in src/content/art/toppings-*.ts; their card text is generated from
 // what each declares, or written by hand in `text` (src/game/pizzaText.ts).
 
-import { Look, S } from '../../data/perkVocab';
+import { Look } from '../../data/perkVocab';
 import { Pizza, whole, type PizzaType } from '../../data/pizzaDefs';
 import { Base, Crust, PizzaId, PizzaPerk, Route, Shape } from '../../data/pizzaNames';
 import { Rarity } from '../../data/rarity';
 import { ToppingArt } from '../../data/toppingArt';
-import { Action, Effect, Enh, Grow, HitStat, Nth, Op, Rule, Scope, Stat, Unit } from '../../effects';
+import { Action, Effect, Enh, Grow, HitStat, Op, Rule, Scope, Stat, Unit } from '../../effects';
 
 const { scale } = Unit;
 
@@ -78,15 +78,9 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.DuckALOrange, name: "Duck à l'Orange", perk: PizzaPerk.KillReroll,
     shape: Shape.Round, base: Base.White, cheese: 0.5, toppings: [ToppingArt.Duck, ToppingArt.Orange, ToppingArt.Rosemary], crust: Crust('#d39a4c'), cost: 480, route: Route.Pizzeria, rarity: Rarity.Rare,
-    text: {
-      plain: 'Every 10 kills above it: a free reroll',
-      enhanced: 'Every 7 kills above it: a free reroll',
-    },
+    look: Look.For(Action.Reroll, Look.FreeReroll),
     effects: [
-      Effect.OnKill(
-        Action.Seq(Action.Reroll(), S(Look.FreeReroll)),
-        { scope: Scope.Target, nth: Nth(Enh(Unit.Count(10), Unit.Count(7)), 'duckKills') },
-      ),
+      Effect.OnKill(Action.Reroll()).Scope(Scope.Target).Nth(Enh(Unit.Count(10), Unit.Count(7)), 'duckKills'),
     ],
   }),
   Pizza({

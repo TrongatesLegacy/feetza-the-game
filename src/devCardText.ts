@@ -105,7 +105,7 @@ function meterWordings(): (Ability | null)[] {
       continue;
     }
     if (!a) continue;
-    const key = a.trigger.t;
+    const key = a.kind;
     const was = longest.get(key);
     if (!was || a.name.length > was.name.length) longest.set(key, a);
   }

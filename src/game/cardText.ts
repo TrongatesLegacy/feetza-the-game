@@ -7,8 +7,8 @@
 // - A level's text is what taking that level does: an EachLevelUp chain's first op at level 1, its level-up op after.
 // - Effects that wait on a run-wide condition (When.Freshness) show only while it holds: the freshness trade-offs read
 //   their Mild catch on Mild.
-// - Proc toppings read their proc (describeProc); Picks their rarity; one-time costs (freshNow, slicesNow) are lines
-//   of the downside.
+// - Proc toppings read their triggers in a card's words (procLine: src/effects/actionWords.ts), at the topping's
+//   level (src/effects/procLevel.ts); Picks their rarity; one-time costs (freshNow, slicesNow) are lines of the downside.
 // - `text` (Upgrade.text) overrides a side by hand; cardTextAudit() checks its numbers against the effects.
 
 import { Stat, effects, type EffectData } from '../effects';
@@ -17,22 +17,29 @@ import { holds } from '../effects/when';
 import { joinPhrases, statPhrase, type Phrase } from '../effects/words';
 import { RARITY_DEFS } from '../data/rarity';
 import { UPGRADE_KIND_DEFS, kindOf, liftedMax, procOf, type CardText, type TextLine, type Upgrade } from '../data/upgrades';
-import { describeProc, scaleProc } from './abilities';
+import { levelEffect } from '../effects/procLevel';
 import { RUN_WORDS } from './slamMode';
 
 export type { CardText } from '../data/upgrades';
 
-/** Later levels of a proc topping whose first level is written by hand: what grows (scaleProc: +50% a level). */
+/** Later levels of a proc topping whose first level is written by hand: what grows (levelEffect: +50% a level). */
 export function procGrowth(lvl: number): string {
   return `Hits ${Math.round(50 * (lvl - 1))}% harder, more often`;
 }
 
 const plural = (n: number) => (n === 1 ? '' : 's');
 
-/** The effects whose words go on the card (not the quiet ones: a scene trick, a shop rule, a proc, what happens when
- *  it's picked, which the topping's own text says). */
+/** The effects whose words go on the card (not the quiet ones: a scene trick, a shop rule, what happens when it's
+ *  picked, which the topping's own text says). */
 export function loudEffects(u: Upgrade): EffectData[] {
   return (u.effects ?? []).filter((e) => !effects.quiet(e));
+}
+
+/** A proc topping's line at a level: each of its triggers in a card's words ("Every 6s: hit 2 random feet for 1.5×,
+ *  then burn them (1×/s, 3s).") */
+export function procLine(u: Upgrade, lvl: number): string {
+  const proc = procOf(u);
+  return proc ? proc.effects.map((e) => `${effects.describe(levelEffect(e, lvl), 'card')}.`).join(' ') : '';
 }
 
 /** What the declarations say at a level, before any hand-written override. */
@@ -43,6 +50,8 @@ export function autoCardText(u: Upgrade, lvl: number): CardText {
   const loud = loudEffects(u);
   const proc = procOf(u);
   for (const e of loud) {
+    // (a proc's triggers are its own line)
+    if (proc?.effects.includes(e)) continue;
     if (e.kind !== 'stat') {
       other.push(effects.describe(e));
       continue;
@@ -55,7 +64,7 @@ export function autoCardText(u: Upgrade, lvl: number): CardText {
   // one-time costs when it's bought
   if (u.freshNow) downs.push({ text: `pizzas lose ${u.freshNow} freshness now`, good: false });
   if (u.slicesNow) downs.push({ text: `pizzas lose ${u.slicesNow} slice${plural(u.slicesNow)} now`, good: false });
-  const lines = [proc ? describeProc(scaleProc(proc, lvl)) : '', u.pick ? `Choose 1 of 3 random ${RARITY_DEFS[u.pick].label.toLowerCase()} toppings, free` : '', joinPhrases(ups), ...other].filter(Boolean);
+  const lines = [procLine(u, lvl), u.pick ? `Choose 1 of 3 random ${RARITY_DEFS[u.pick].label.toLowerCase()} toppings, free` : '', joinPhrases(ups), ...other].filter(Boolean);
   // (a level past the ones it declares, from Infinite Oven's extra levels: Exclusive Menu's LV5)
   const up = lines.join(' ') || (loud.length ? 'Nothing more at this level' : '');
   return { up, down: joinPhrases(downs) || null };
@@ -93,7 +102,7 @@ export function levelLine(u: Upgrade, lvl: number): string {
 
 /** It arcs chain lightning (a chain chance, or a proc that chains): what Hero Goals count, from what it declares. */
 export function hasChainLightning(u: Upgrade): boolean {
-  return (u.effects ?? []).some((e) => e.kind === 'stat' && e.stat === Stat.ChainChance) || !!procOf(u)?.fx.some((e) => e.e === 'chain');
+  return (u.effects ?? []).some((e) => e.kind === 'stat' && e.stat === Stat.ChainChance) || !!procOf(u)?.effects.some((e) => 'actions' in e && e.actions.some((a) => a.a === 'chain'));
 }
 
 // ——— dev checks ———

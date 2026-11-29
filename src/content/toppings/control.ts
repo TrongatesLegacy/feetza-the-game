@@ -6,13 +6,9 @@
 import type { Upgrade } from '../../data/upgrades';
 import { Needs } from '../../data/itemKinds';
 import { Rarity } from '../../data/rarity';
-import { KitTopping, ProcTopping, Topping } from '../../data/toppingDefs';
-import { Effect, Op, Stat, Trick, Unit } from '../../effects';
-import { P, TRIG, type Proc } from '../../game/abilities';
-
-const { every, smack, stomp } = TRIG;
-const { all, peel, hit, S, ST, FZ, K, M } = P;
-const pr = (trigger: Proc['trigger'], fx: Proc['fx'], color: number, vfx: Proc['vfx']): Proc => ({ trigger, fx, color, vfx });
+import { KitTopping, Topping } from '../../data/toppingDefs';
+import { Action, Colour, Effect, Op, Stat, Target, Trick, Unit } from '../../effects';
+import { Look } from '../../data/perkVocab';
 
 export const toppings: Upgrade[] = [
   // ——— Common ———
@@ -61,35 +57,62 @@ export const toppings: Upgrade[] = [
       ),
     ],
   }),
-  ProcTopping({
+  Topping({
     id: 'parmsnow', name: 'Parmesan Snow', icon: '🏔️',
     rarity: Rarity.Common,
     maxLevel: 3,
-    proc: pr(every(7), [S(0.25, 2, all)], 0xffffff, 'frost'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Slow(Unit.Percent(25), Unit.Seconds(2), Target.All),
+      ),
+    ],
+    look: Look.Frost(Colour.White),
   }),
-  ProcTopping({
+  Topping({
     id: 'boxlid', name: 'Pizza Box Lid', icon: '📦',
     rarity: Rarity.Common,
     maxLevel: 3,
-    proc: pr(stomp, [K(600, hit())], 0xd9a066, 'wind'),
+    effects: [
+      Effect.OnStomp(Action.Knock(Unit.Amount(600), Target.Stomper())),
+    ],
+    look: Look.Wind(Colour.Crust),
   }),
-  ProcTopping({
+  Topping({
     id: 'spatula', name: 'Spatula Swipe', icon: '🍳',
     rarity: Rarity.Common,
     maxLevel: 4,
-    proc: pr(smack(0.15), [K(500, hit(140))], 0xc7ccd4, 'wind'),
+    effects: [
+      Effect.OnSmack(
+        Unit.Chance(15),
+        Action.Knock(Unit.Amount(500), Target.Smacked(Unit.Px(140))),
+      ),
+    ],
+    look: Look.Wind(Colour.Silver),
   }),
-  ProcTopping({
+  Topping({
     id: 'scoop', name: 'Ice Cream Scoop', icon: '🍨',
     rarity: Rarity.Common,
     maxLevel: 4,
-    proc: pr(smack(0.1), [ST(0.6, hit())], 0xff7ad9, 'burst'),
+    effects: [
+      Effect.OnSmack(
+        Unit.Chance(10),
+        Action.Stun(Unit.Seconds(0.6), Target.Smacked()),
+      ),
+    ],
+    look: Look.Burst(Colour.Pink),
   }),
-  ProcTopping({
+  Topping({
     id: 'crustbumper', name: 'Crust Bumper', icon: '🎳',
     rarity: Rarity.Common,
     maxLevel: 3,
-    proc: { trigger: stomp, fx: [K(1000, hit()), ST(0.4, hit())], color: 0xd9a066, vfx: 'wind' },
+    effects: [
+      Effect.OnStomp(
+        Action.Knock(Unit.Amount(1000), Target.Stomper()),
+        Action.Stun(Unit.Seconds(0.4), Target.Stomper()),
+      ),
+    ],
+    look: Look.Wind(Colour.Crust),
   }),
   // ——— Rare ———
   Topping({
@@ -129,36 +152,66 @@ export const toppings: Upgrade[] = [
       ),
     ],
   }),
-  ProcTopping({
+  Topping({
     id: 'frostnova', name: 'Frost Nova', icon: '🥶',
     rarity: Rarity.Rare,
     maxLevel: 3,
-    proc: pr(every(9), [FZ(1.2, peel(260))], 0x5fd8ff, 'frost'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(9),
+        Action.Freeze(Unit.Seconds(1.2), Target.NearPeel(Unit.Px(260))),
+      ),
+    ],
+    look: Look.Frost(Colour.Cyan),
   }),
-  ProcTopping({
+  Topping({
     id: 'pepperspray', name: 'Pepper Spray', icon: '🧯',
     rarity: Rarity.Rare,
     maxLevel: 3,
-    proc: pr(smack(0.15), [ST(1, hit(150))], 0xff5a3c, 'ink'),
+    effects: [
+      Effect.OnSmack(
+        Unit.Chance(15),
+        Action.Stun(Unit.Seconds(1), Target.Smacked(Unit.Px(150))),
+      ),
+    ],
+    look: Look.Ink(Colour.Red),
   }),
-  ProcTopping({
+  Topping({
     id: 'bookmark', name: 'Mark of the Peel', icon: '🔖',
     rarity: Rarity.Rare,
     maxLevel: 4,
-    proc: pr(smack(0.2), [M(1.4, 4, hit())], 0xff7ad9, 'ink'),
+    effects: [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Mark(Unit.Mult(1.4), Unit.Seconds(4), Target.Smacked()),
+      ),
+    ],
+    look: Look.Ink(Colour.Pink),
   }),
   // ——— Epic ———
-  ProcTopping({
+  Topping({
     id: 'blizzard', name: 'Blizzard', icon: '🌨️',
     rarity: Rarity.Epic,
     maxLevel: 2,
-    proc: pr(every(12), [FZ(2, all)], 0xffffff, 'frost'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(12),
+        Action.Freeze(Unit.Seconds(2), Target.All),
+      ),
+    ],
+    look: Look.Frost(Colour.White),
   }),
-  ProcTopping({
+  Topping({
     id: 'acid', name: 'Acid Sauce', icon: '🧪',
     rarity: Rarity.Epic,
     maxLevel: 3,
-    proc: pr(every(6), [M(1.5, 5, all)], 0x7be04a, 'ink'),
+    effects: [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(5), Target.All),
+      ),
+    ],
+    look: Look.Ink(Colour.Green),
   }),
   KitTopping({
     id: 'mozzweb', name: 'Mozzarella Web', icon: '🕸️',

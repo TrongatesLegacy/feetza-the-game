@@ -1,20 +1,32 @@
-// Effect.Every: a timer. Every `seconds` of wave (÷ the table's strength: two pies, twice as often) its action runs.
+// Effect.Every: a timer. Every `seconds` of wave (÷ the table's strength: two pies, twice as often) its actions run.
 // Everything about it is here: its fields, the clock it keeps on the bus, its words, scale and tags.
 //
-//   Effect.Every(Unit.Seconds(15), Action.Custom(Custom.Meteor), { at: Pick.Random(InPlay), reset: Reset.Wave })
-//   Effect.Every(Unit.Seconds(25), Action.Custom(Custom.SirenSong), { tickIf: FeetOn, fireIf: FeetOn })
+//   Effect.Every(
+//     Unit.Seconds(15),
+//     Action.Custom(Custom.Meteor),
+//   ).At(Pick.Random(InPlay)).Reset(Reset.Wave)
+//
+//   Effect.Every(
+//     Unit.Seconds(25),
+//     Action.Custom(Custom.SirenSong),
+//   ).TicksWhile(FeetOn).Only(FeetOn)
 //
 // The clock runs while the table has the perk (it stands still, keeping its time, while none does). It's due once it
-// reaches its time; then it fires when `fireIf` holds and `at` finds a foot (else it waits, due, for the next frame),
-// and starts again from 0. `tickIf`: the clock only runs while it holds. Reset.Wave starts it over at every wave's
-// start, Reset.Run only with a new run (it carries over between waves).
+// reaches its time; then it fires when `.Only` holds and `.At` finds a foot (Target.Picked: else it waits, due, for
+// the next frame), and starts again from 0. `.TicksWhile`: the clock only runs while it holds. Reset.Wave starts it
+// over at every wave's start, Reset.Run only with a new run (it carries over between waves).
+//
+// A peel's timed ability is one too: the peel runs it on its charged clock (Effect.PeelClock), a topping's proc on
+// this one (src/game/peelEffects.ts).
 
-import { actionTags, describeAction, runAction, type ActionData, type Fire } from './actions';
+import { actionTags, runActions, type Acts, type ActionData, type Fire } from './actions';
+import { describeActs, type Words } from './actionWords';
 import { condTags, holdsCond, type CondData } from './cond';
 import { GameEvent } from './events';
 import { effectKind } from './kind';
+import { withField } from './chain';
 import type { Foot } from '../game/Foot';
-import { Scope } from './trigger';
+import { chained, Scope } from './trigger';
 import { Tag, TriggerKind } from './tags';
 import type { Seconds } from './units';
 
@@ -22,7 +34,7 @@ export const Reset = { Wave: 'wave', Run: 'run' } as const;
 export type ResetId = (typeof Reset)[keyof typeof Reset];
 
 /** Which foot a timed action goes for: a random one, the toughest (most hp), or the front one (the lowest on the
- *  screen: the closest to a pizza, as a peel's `front` target), of those matching. */
+ *  screen: the closest to a pizza, as Target.Front), of those matching. Its actions name it Target.Picked. */
 export type PickData = { pick: 'random' | 'toughest' | 'front'; of: CondData };
 export const Pick = {
   Random: (of: CondData): PickData => ({ pick: 'random', of }),
@@ -37,13 +49,41 @@ export interface EveryOpts {
   at?: PickData;
 }
 
+export interface EveryMods {
+  /** When its clock starts over (Reset.Run unless it says). */
+  Reset(r: ResetId): this;
+  /** It fires only while this holds (else it waits, due). */
+  Only(c: CondData): this;
+  /** Its clock only runs while this holds. */
+  TicksWhile(c: CondData): this;
+  /** The foot it goes for (its actions' Target.Picked). */
+  At(p: PickData): this;
+}
+const set = withField;
+const EVERY_MODS: EveryMods = {
+  Reset(r) {
+    return set(this, 'reset', r);
+  },
+  Only(c) {
+    return set(this, 'fireIf', c);
+  },
+  TicksWhile(c) {
+    return set(this, 'tickIf', c);
+  },
+  At(p) {
+    return set(this, 'at', p);
+  },
+};
+
 export interface EveryData extends EveryOpts {
   readonly kind: 'every';
   seconds: Seconds;
-  action: ActionData;
+  actions: ActionData[];
 }
 
-const make = (seconds: Seconds, action: ActionData, o: EveryOpts = {}): EveryData => ({ kind: 'every', seconds, action, ...o });
+const make = (seconds: Seconds, ...actions: Acts<'picked'>): EveryData & EveryMods => chained({ kind: 'every', seconds, actions: [...actions] } as EveryData, EVERY_MODS);
+
+const sec = (s: number) => `${Number.isInteger(s) ? s : s.toFixed(1)}s`;
 
 export const EveryEffect = effectKind('every', make, {
   apply(e, ctx) {
@@ -73,11 +113,11 @@ export const EveryEffect = effectKind('every', make, {
       }
       play.state[key] = 0;
       const fire: Fire = { perk: play.perk, ev, foot, pizza: null, get pizzas() { return g.pizzas; }, k: g.k };
-      runAction(e.action, play, fire);
+      runActions(e.actions, play, fire);
     });
   },
-  describe: (e) => `Every ${e.seconds}s: ${describeAction(e.action)}`,
+  describe: (e, words: Words = 'card') => `Every ${words === 'pizza' ? `${e.seconds}s` : sec(e.seconds)}: ${describeActs(e.actions, words)}`,
   // (two pies: twice as often; the table's strength already divides the time)
   scale: (e, k) => ({ ...e, seconds: (e.seconds / k) as Seconds }),
-  tags: (e) => [Tag.Trigger(TriggerKind.Every), ...condTags(e.fireIf), ...actionTags(e.action)],
+  tags: (e) => [Tag.Trigger(TriggerKind.Every), ...condTags(e.fireIf), ...e.actions.flatMap(actionTags)],
 });

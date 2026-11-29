@@ -4,12 +4,12 @@
 // section 18. Their toppings' pictures are drawn in src/content/art/toppings-*.ts; their card text is generated from
 // what each declares, or written by hand in `text` (src/game/pizzaText.ts).
 
-import { C, Custom, Look, S } from '../../data/perkVocab';
+import { Custom, Look } from '../../data/perkVocab';
 import { Pizza, type PizzaType } from '../../data/pizzaDefs';
 import { Base, Crust, PizzaId, PizzaPerk, Route, Shape } from '../../data/pizzaNames';
 import { Rarity } from '../../data/rarity';
 import { ToppingArt } from '../../data/toppingArt';
-import { Action, Ally, Cond, Effect, Enh, Guard, Nth, Op, Outlives, Rule, Scope, Stat, Unit, Who } from '../../effects';
+import { Action, Ally, Cond, Effect, Enh, Guard, Op, Outlives, Rule, Scope, Stat, Target, Unit } from '../../effects';
 
 export const pizzas: PizzaType[] = [
   Pizza({
@@ -83,10 +83,7 @@ export const pizzas: PizzaType[] = [
       scene: [1, 2],
     },
     effects: [
-      Effect.WaveOpen(
-        C(Custom.BossShield),
-        { scope: Scope.Alive, when: Cond.BossWave },
-      ),
+      Effect.WaveOpen(Action.Custom(Custom.BossShield)).Scope(Scope.Alive).Only(Cond.BossWave),
       Effect.Rule(Rule.ShieldGlow),
     ],
   }),
@@ -99,14 +96,8 @@ export const pizzas: PizzaType[] = [
       scene: [10, 12],
     },
     effects: [
-      Effect.OnPlaced(
-        C(Custom.CenturyStart),
-        { scope: Scope.Own, when: Cond.Fresh, outlives: Outlives.OwnMoment },
-      ),
-      Effect.OnEnhanced(
-        C(Custom.CenturyGrow),
-        { scope: Scope.Own, outlives: Outlives.OwnMoment },
-      ),
+      Effect.OnPlaced(Action.Custom(Custom.CenturyStart)).Scope(Scope.Own).Only(Cond.Fresh).Outlives(Outlives.OwnMoment),
+      Effect.OnEnhanced(Action.Custom(Custom.CenturyGrow)).Scope(Scope.Own).Outlives(Outlives.OwnMoment),
     ],
   }),
   Pizza({
@@ -118,10 +109,7 @@ export const pizzas: PizzaType[] = [
       scene: [1, 2],
     },
     effects: [
-      Effect.Soften(
-        C(Custom.HalfStomp),
-        { scope: Scope.Target },
-      ),
+      Effect.Soften(Action.Custom(Custom.HalfStomp)).Scope(Scope.Target),
     ],
   }),
   Pizza({
@@ -245,15 +233,8 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.VeggieSupreme, name: 'Veggie Supreme', perk: PizzaPerk.NeighbourRegrow,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.9, toppings: [ToppingArt.Broccoli, ToppingArt.Sweetcorn, ToppingArt.RedPepper, ToppingArt.Mushroom, ToppingArt.Olive], crust: Crust('#d59a48'), cost: 110, route: Route.Special, rarity: Rarity.Rare,
-    text: {
-      plain: 'Neighbours regrow a slice every 3 waves',
-      enhanced: 'Neighbours regrow a slice every 2 waves',
-    },
     effects: [
-      Effect.WaveClear(
-        Action.Heal(Who.Neighbours, Unit.Count(1)),
-        { scope: Scope.Alive, nth: Nth(Enh(Unit.Count(3), Unit.Count(2)), 'supremeWaves') },
-      ),
+      Effect.WaveClear(Action.Heal(Unit.Count(1), Target.Neighbours)).Scope(Scope.Alive).Nth(Enh(Unit.Count(3), Unit.Count(2)), 'supremeWaves'),
     ],
   }),
   Pizza({
@@ -265,10 +246,7 @@ export const pizzas: PizzaType[] = [
       scene: [1, 2],
     },
     effects: [
-      Effect.Aura(
-        C(Custom.PhaseHeal),
-        { scope: Scope.Field, when: Cond.Boss, outlives: Outlives.Follows },
-      ),
+      Effect.Aura(Action.Custom(Custom.PhaseHeal)).Scope(Scope.Field).Only(Cond.Boss).Outlives(Outlives.Follows),
     ],
   }),
   Pizza({
@@ -282,23 +260,16 @@ export const pizzas: PizzaType[] = [
     effects: [
       Effect.Defend(
         Guard.Early,
-        C(Custom.ShellShut),
-        { scope: Scope.Target },
-      ),
+        Action.Custom(Custom.ShellShut),
+      ).Scope(Scope.Target),
     ],
   }),
   Pizza({
     id: PizzaId.ThousandFootFeast, name: 'Thousand-Foot Feast', perk: PizzaPerk.KillSlices,
     shape: Shape.Square, base: Base.Tomato, cheese: 1, toppings: [ToppingArt.Pepperoni, ToppingArt.Sausage, ToppingArt.Bacon, ToppingArt.Ham, ToppingArt.Chicken, ToppingArt.Beef], crust: Crust('#c4843a'), cost: 600, route: Route.Rare, rarity: Rarity.Rare,
-    text: {
-      plain: 'Every 100 kills: +1 slice on every pizza',
-      enhanced: 'Every 70 kills: +1 slice on every pizza',
-    },
+    look: Look.For(Action.Heal, Look.Feast),
     effects: [
-      Effect.OnKill(
-        Action.Seq(Action.Heal(Who.Table, Unit.Count(1)), S(Look.Feast)),
-        { scope: Scope.Each, nth: Nth(Enh(Unit.Count(100), Unit.Count(70)), 'feastKills') },
-      ),
+      Effect.OnKill(Action.Heal(Unit.Count(1), Target.EveryPizza)).Scope(Scope.Each).Nth(Enh(Unit.Count(100), Unit.Count(70)), 'feastKills'),
     ],
   }),
   Pizza({
@@ -310,10 +281,7 @@ export const pizzas: PizzaType[] = [
       scene: [1, 3],
     },
     effects: [
-      Effect.OnDestroyed(
-        C(Custom.Olympian),
-        { scope: Scope.Own },
-      ),
+      Effect.OnDestroyed(Action.Custom(Custom.Olympian)).Scope(Scope.Own),
     ],
   }),
   Pizza({
@@ -327,9 +295,8 @@ export const pizzas: PizzaType[] = [
     effects: [
       Effect.Defend(
         Guard.Wall,
-        C(Custom.Stone),
-        { scope: Scope.Target, oncePerWave: 'stoneWave' },
-      ),
+        Action.Custom(Custom.Stone),
+      ).Scope(Scope.Target).OncePerWave('stoneWave'),
     ],
   }),
   Pizza({
@@ -353,10 +320,7 @@ export const pizzas: PizzaType[] = [
       enhanced: 'First pizza lost comes back fully baked',
     },
     effects: [
-      Effect.OnLost(
-        C(Custom.Untouchable),
-        { scope: Scope.Field, outlives: Outlives.OwnMoment },
-      ),
+      Effect.OnLost(Action.Custom(Custom.Untouchable)).Scope(Scope.Field).Outlives(Outlives.OwnMoment),
     ],
   }),
   Pizza({
@@ -366,12 +330,13 @@ export const pizzas: PizzaType[] = [
       plain: '25% of stomps on it pass right through',
       enhanced: '38% of stomps on it pass right through',
     },
+    look: Look.For(Action.Knock, Look.GhostPass),
     effects: [
       Effect.Defend(
         Guard.Early,
-        Action.Seq(S(Look.GhostPass), Action.Knock(Unit.Amount(420))),
-        { scope: Scope.Target, chance: Unit.Chance(25) },
-      ),
+        Unit.Chance(25),
+        Action.Knock(Unit.Amount(420), Target.Stomper()),
+      ).Scope(Scope.Target),
     ],
   }),
   Pizza({
@@ -382,10 +347,7 @@ export const pizzas: PizzaType[] = [
       enhanced: 'Twice per act, fully heals every pizza',
     },
     effects: [
-      Effect.EachFrame(
-        C(Custom.NonnaSecret),
-        { scope: Scope.Field },
-      ),
+      Effect.EachFrame(Action.Custom(Custom.NonnaSecret)).Scope(Scope.Field),
     ],
   }),
   Pizza({
@@ -397,15 +359,11 @@ export const pizzas: PizzaType[] = [
       scene: [2, 3],
     },
     effects: [
-      Effect.WaveStart(
-        C(Custom.SandUp),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
+      Effect.WaveStart(Action.Custom(Custom.SandUp)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
       Effect.Defend(
         Guard.Wall,
-        C(Custom.SandWall),
-        { scope: Scope.Field, when: Cond.Not(Cond.Haunted), outlives: Outlives.Props },
-      ),
+        Action.Custom(Custom.SandWall),
+      ).Scope(Scope.Field).Only(Cond.Not(Cond.Haunted)).Outlives(Outlives.Props),
     ],
   }),
   Pizza({
@@ -418,22 +376,15 @@ export const pizzas: PizzaType[] = [
     },
     effects: [
       Effect.OnKill(
+        Unit.Chance(15),
         Action.Summon(Ally.FriendlyGhost),
-        { chance: Unit.Chance(15), cap: Unit.Chance(60) },
-      ),
-      Effect.WaveOpen(
-        C(Custom.GhostsBack),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
+      ).Cap(Unit.Chance(60)),
+      Effect.WaveOpen(Action.Custom(Custom.GhostsBack)).Scope(Scope.Field).Outlives(Outlives.Props),
       Effect.Defend(
         Guard.Wall,
-        C(Custom.GhostGuard),
-        { scope: Scope.Field, when: Cond.Not(Cond.Haunted), outlives: Outlives.Props },
-      ),
-      Effect.EachFrame(
-        C(Custom.GhostTick),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
+        Action.Custom(Custom.GhostGuard),
+      ).Scope(Scope.Field).Only(Cond.Not(Cond.Haunted)).Outlives(Outlives.Props),
+      Effect.EachFrame(Action.Custom(Custom.GhostTick)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
 ];

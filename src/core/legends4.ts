@@ -18,7 +18,7 @@
 //   They bite bosses too, never a friendly zombie or a foot being carried off. They sink as the wave closes.
 // - Cathedral Crust (stoneFirst): as each wave starts every pizza is set in stone for its first stomp (enhanced two;
 //   copies add). That stomp is blocked whatever it is (piercing too: it's checked early, after Nonna's ladle) and the
-//   stone shatters on it; the foot is turned to stone, stunned 1.5 s (Status.Stone: bosses, mini-bosses and feet a
+//   stone shatters on it; the foot is turned to stone, stunned 1.5 s (Action.Stone: bosses, mini-bosses and feet a
 //   fight moves by hand are only blocked). Never the Ghost's pizza.
 //
 // Gameplay randomness is Math.random (none is needed here), cosmetic crand (the view's); gameplay timing is on the
@@ -26,7 +26,7 @@
 
 import { W } from '../config';
 import type { PizzaPerk } from '../data/pizzaNames';
-import { Action, Hit, Status, Unit } from '../effects';
+import { Action, Hit, Target, Unit } from '../effects';
 import { pickEnh, stoneable } from '../effects/status';
 import { grantsPerk } from '../effects/trigger';
 import type { FootState } from './foot';
@@ -250,7 +250,7 @@ export class Act4Legends {
     r.ax = f.cx;
     r.ay = f.cy;
     this.view.chomp(r, f);
-    this.h.strike(f, r.perk, Action.Damage(Hit.Legend(ACT4.bite), { knock: Unit.Amount(80) }), r.k);
+    this.h.strike(f, r.perk, Action.Damage(Hit.Legend(ACT4.bite), Target.Struck).Knock(Unit.Amount(80)), r.k);
   }
 
   private sink(r: Risen, quick: boolean): void {
@@ -292,7 +292,7 @@ export class Act4Legends {
     const stoned = stoneable(f);
     this.view.stoneBlock(f, p, src, left - 1, stoned, this.h.bossFight());
     // (turned to stone: an ordinary foot, stunned and knocked off it; a boss is only blocked)
-    this.h.strike(f, perk, Action.Apply(Status.Stone(ACT4.stoned)));
+    this.h.strike(f, perk, Action.Stone(ACT4.stoned, Target.Struck));
     if (stoned && f.alive) f.knock(700);
     return true;
   }

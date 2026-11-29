@@ -16,6 +16,9 @@
 //                                 local (const k = kindOf(u); k === 'unique'): TypeScript accepts the string there.
 //   effects/no-gameplay-in-tweens no gameplay in a Phaser tween's or animation's callbacks: it goes on the game
 //                                 clock (src/core/clock.ts). Its own file: tools/eslint/tweens.js
+//   effects/no-old-shorthand      one vocabulary for abilities, procs and perks: no ab()/pr()/one-letter builders,
+//                                 P.*/TRIG.*, Effect.Proc, Action.Show/Seq/Apply/Ability, options objects on triggers,
+//                                 hex colours in looks, nothing named `then`. Its own file: tools/eslint/procs.js
 //
 // What counts as a declaration: an Effect.* call (Effect.Stat, Effect.OnKill…), an Op.* call or chain
 // (Op.Add(…).EachLevelUp.Mul(…)), a Unit maker (Unit.Chance, Unit.Seconds… : a capital letter), and everything inside
@@ -40,6 +43,7 @@ import corePlain from './core.js';
 import noGameplayInTimers from './timers.js';
 import noGameplayInTweens from './tweens.js';
 import typedPizzaNames from './pizzas.js';
+import noOldShorthand from './procs.js';
 
 const ROOTS = new Set(['Effect', 'Op', 'Unit', 'Grows', 'Nth']);
 const ARITH = new Set(['+', '-', '*', '/', '%']);
@@ -441,7 +445,7 @@ const ITEM_NAMES = {
   needsMeter: { holder: 'NeedsMeter', names: ['meter', 'tank'] },
 };
 /** The topping families' builders (src/data/toppingDefs.ts): their argument is an item definition. */
-const BUILDERS = new Set(['Topping', 'KitTopping', 'ProcTopping', 'PickTopping', 'FreshTradeoff']);
+const BUILDERS = new Set(['Topping', 'KitTopping', 'PickTopping', 'FreshTradeoff']);
 
 const propName = (p) => (p.type === 'Property' && !p.computed ? (p.key.type === 'Identifier' ? p.key.name : typeof p.key.value === 'string' ? p.key.value : null) : null);
 
@@ -601,5 +605,6 @@ export default {
     'no-gameplay-in-tweens': noGameplayInTweens,
     'no-gameplay-in-timers': noGameplayInTimers,
     'core-is-plain': corePlain,
+    'no-old-shorthand': noOldShorthand,
   },
 };

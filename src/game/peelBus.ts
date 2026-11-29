@@ -6,7 +6,7 @@
 // - a chance is rolled here, at its source's strength (the peel's meter boosts raise its chances: PeelSource.k);
 // - a kill's ability is rolled at the kill and played a beat later (Action.Later); a proc's kill roll comes a beat after
 //   the kill (TriggerOpts.delay);
-// - a timed ability runs on a charged clock (Effect.Charged), fed by time (× PeelSource.rate) and the charge the scene
+// - a timed ability runs on a charged clock (Effect.PeelClock), fed by time (× PeelSource.rate) and the charge the scene
 //   sends (PeelBus.charge); the HUD reads how full it is from the clock (PeelBus.clockFill).
 //
 // The sources sit in groups the scene sends a moment to in turn, in the order the game always ran them: the peel's
@@ -19,7 +19,7 @@
 // looked at as their turn comes (emit's procsWhileLive: they were checked before their rolls).
 
 import { effects, Phase, type ActionHost, type EventData, type GameEventId, type Grant, type PlayCtx } from '../effects';
-import { chargedKey, ChargeFrom, type ChargeFromId } from '../effects/charged';
+import { chargedKey, ChargeFrom, type ChargeFromId } from '../effects/peelClock';
 import type { CondCtx } from '../effects/cond';
 import type { AnyEvent } from '../effects/events';
 import { pizzaOf } from '../effects/events';
@@ -27,8 +27,7 @@ import type { HitQuery, HitStatId } from '../effects/perHit';
 import type { ScopeId } from '../effects/trigger';
 import { isActStart } from '../data/stages';
 import type { EffectData } from '../effects';
-import type { Effect as AbilityFx } from './abilities';
-import type { Fire } from '../effects/actions';
+import type { ActionData, Fire } from '../effects/actions';
 import type { Foot } from './Foot';
 import { isNight } from './perkEffects';
 import { isBossWave, waveInStage } from './Run';
@@ -50,8 +49,9 @@ export interface PeelSource {
   /** Its name on the bus (its clocks' state keys): 'peel', a topping's id, 'peel:also', 'outbreak'. */
   key: string;
   effects: EffectData[];
-  /** Run an ability's effects (Action.Ability) for this source. */
-  run(fx: AbilityFx[], fire: Fire): void;
+  /** Run a trigger's actions for this source (the scene's ability runner); none: each runs on the shared actions'
+   *  own runner (Zombie Outbreak's one-offs). */
+  run?(acts: readonly ActionData[], fire: Fire): void;
   /** The strength its chances are rolled at (the peel's: its meter boosts' chance; a proc's: 1). */
   k(): number;
   /** How fast its charged clock fills with time (the peel's meter boosts' timer). */
@@ -108,7 +108,7 @@ export class PeelBus {
     }
   }
 
-  /** Charge for a charged clock (Effect.Charged) from one of its sources: true when a clock took it (else the scene
+  /** Charge for a charged clock (Effect.PeelClock) from one of its sources: true when a clock took it (else the scene
    *  fills the meter, or does what it does instead). */
   charge(from: Exclude<ChargeFromId, typeof ChargeFrom.Time>, share = 1): boolean {
     const ev: EventData['charge'] = { from, share, taken: false };
@@ -119,8 +119,8 @@ export class PeelBus {
   /** How full the peel's charged clock is (0–1, past 1 while it waits for a foot), or null when it has none. */
   clockFill(): number | null {
     const src = this.sources.peel[0];
-    const e = src?.effects.find((x) => x.kind === 'charged');
-    if (!src || !e || e.kind !== 'charged') return null;
+    const e = src?.effects.find((x) => x.kind === 'peelClock');
+    if (!src || !e || e.kind !== 'peelClock') return null;
     return (this.state.peel[chargedKey(src.key)] ?? 0) / e.seconds;
   }
 
@@ -159,7 +159,7 @@ export class PeelBus {
       rate: () => src.rate?.() ?? 1,
       // (a delayed moment, or the rest of an action, lands only while the run is still on)
       later: (ms: number, fn: () => void) => h.later(ms, () => h.live() && fn()),
-      ability: (fx: AbilityFx[], fire: Fire) => src.run(fx, fire),
+      ...(src.run ? { actions: (acts: readonly ActionData[], fire: Fire) => src.run!(acts, fire) } : {}),
     }) as unknown as PlayCtx;
   }
 }

@@ -3,7 +3,7 @@
 // Legendaries' numbers (ACT4…ACT6), declared once for their pizzas, the kits and their STATS tiles. A leaf beside
 // the effect vocabulary (it imports only src/effects), so the pizza files can import it.
 
-import { Action, Cond, Enh, Grow, Unit } from '../effects';
+import { Cond, Enh, LookStyle, Unit } from '../effects';
 
 /** The one-offs a perk does that aren't shared actions (yet): each is PizzaPerkKit's own (src/game/pizzaPerks.ts). */
 export const Custom = {
@@ -132,8 +132,10 @@ export const Custom = {
 } as const;
 export type CustomId = (typeof Custom)[keyof typeof Custom];
 
-/** What's shown when a perk fires (a quip, a sound, the pizza's moment): PizzaPerkKit's LOOKS. */
-export const Look = {
+/** Looks (src/effects/looks.ts): the style makers an item's look is themed with (Look.Burst(Colour.Red)), Look.For
+ *  and Look.All, and the perk kit's named looks (a quip, a sound, the pizza's moment: PizzaPerkKit's LOOKS), which a
+ *  pizza gives its actions with Look.For(Action.Slow, Look.Sticky). */
+export const NamedLook = {
   Pinata: 'pinata',
   FreeReroll: 'freeReroll',
   Feast: 'feast',
@@ -160,7 +162,8 @@ export const Look = {
   /** The dance break on one foot: its notes and its ring of light. */
   DanceNote: 'danceNote',
 } as const;
-export type LookId = (typeof Look)[keyof typeof Look];
+export type LookId = (typeof NamedLook)[keyof typeof NamedLook];
+export const Look = { ...LookStyle, ...NamedLook } as const;
 
 /** The one-offs' own per-hit factors (Grow.By): PizzaPerkKit's FACTORS. */
 export const Factor = {
@@ -184,10 +187,6 @@ export const Flag = {
 } as const;
 export type FlagId = (typeof Flag)[keyof typeof Flag];
 
-export const C = <T extends CustomId>(id: T) => Action.Custom(id);
-export const By = <T extends FactorId>(id: T) => Grow.By(id);
-export const F = <T extends FlagId>(id: T) => Cond.Flag(id);
-export const S = <T extends LookId>(id: T) => Action.Show(id);
 
 /** A foot that's on the table, not still coming in. */
 export const InPlay = Cond.All(Cond.Hittable, Cond.Down(Unit.Px(120)));
@@ -234,7 +233,7 @@ export const ACT5 = {
   glide: Unit.Mult(0.5),
   lane: Unit.Px(120),
   /** Brain Freeze: once a wave (one more for each copy), when a pizza drops to 3 slices or fewer, every foot is frozen
-   *  4 s (enhanced 6 s: Status.Freeze, ordinary feet only); bosses, mini-bosses and feet a fight moves by hand only
+   *  4 s (enhanced 6 s: Action.Freeze, ordinary feet only); bosses, mini-bosses and feet a fight moves by hand only
    *  chill (30% for 2 s, SlowStack.Untouched: only when nothing is slowing them, so their own slows are never
    *  touched). */
   freezeAt: Unit.Count(3),

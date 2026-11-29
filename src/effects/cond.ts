@@ -42,7 +42,7 @@ export const Cond = {
   Free: { c: 'free' } as CondData,
   /** A boss's decoy. */
   Decoy: { c: 'decoy' } as CondData,
-  /** Not immune to slows / burns (Status.Slow and Status.Burn check this themselves). */
+  /** Not immune to slows / burns (the perks' Action.Slow and Action.Burn check this themselves: src/effects/status.ts). */
   Slowable: { c: 'slowable' } as CondData,
   Burnable: { c: 'burnable' } as CondData,
   // ——— step 3 ———

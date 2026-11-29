@@ -4,13 +4,13 @@
 // section 18. Their toppings' pictures are drawn in src/content/art/toppings-*.ts; their card text is generated from
 // what each declares, or written by hand in `text` (src/game/pizzaText.ts).
 
-import { C, Custom, F, Flag, Look, S } from '../../data/perkVocab';
+import { Custom, Flag, Look } from '../../data/perkVocab';
 import { tunaText } from '../../data/perkWave';
 import { Pizza, some, type PizzaType } from '../../data/pizzaDefs';
 import { Base, Crust, PizzaId, PizzaPerk, Route, Shape } from '../../data/pizzaNames';
 import { Rarity } from '../../data/rarity';
 import { ToppingArt } from '../../data/toppingArt';
-import { Action, At, Cond, Effect, Enh, Grow, HitStat, Nth, Op, Pay, Rule, Scope, Stat, Unit, UnitKind } from '../../effects';
+import { Action, At, Cond, Effect, Enh, Grow, HitStat, Op, Pay, Rule, Scope, Stat, Unit, UnitKind } from '../../effects';
 
 const { scale } = Unit;
 
@@ -53,15 +53,8 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.Pugliese, name: 'Pugliese', perk: PizzaPerk.TipsAbove,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.5, toppings: [ToppingArt.Onion, ToppingArt.Kalamata, ToppingArt.CherryTomato, ToppingArt.Oregano], crust: Crust('#d69a48'), cost: 230, route: Route.Rare, rarity: Rarity.Common,
-    text: {
-      plain: '+1 tip for every foot defeated above it',
-      enhanced: '+2 tips for every foot defeated above it',
-    },
     effects: [
-      Effect.OnKill(
-        Action.Tips(Pay.Fixed(Unit.Amount(1)), At.Foot(Unit.Px(40))),
-        { scope: Scope.Target },
-      ),
+      Effect.OnKill(Action.Tips(Pay.Fixed(Unit.Amount(1)), At.Foot(Unit.Px(40)))).Scope(Scope.Target),
     ],
   }),
   Pizza({
@@ -72,11 +65,9 @@ export const pizzas: PizzaType[] = [
       enhanced: () => tunaText(true),
       scene: [5, 10],
     },
+    look: Look.For(Action.Tips, Look.Tuna),
     effects: [
-      Effect.WaveClear(
-        Action.Seq(Action.Tips(Pay.Tuna(), At.Pizza(Unit.Px(80))), S(Look.Tuna)),
-        { scope: Scope.Sum },
-      ),
+      Effect.WaveClear(Action.Tips(Pay.Tuna(), At.Pizza(Unit.Px(80)))).Scope(Scope.Sum),
     ],
   }),
   Pizza({
@@ -126,15 +117,9 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.PerfectPie, name: 'Perfect Pie', perk: PizzaPerk.PerfectTips,
     shape: Shape.Round, base: Base.Tomato, cheese: 1, toppings: [ToppingArt.PerfectRing], crust: Crust('#dca04a'), cost: 240, route: Route.Milestone, rarity: Rarity.Common,
-    text: {
-      plain: '+50% tips on perfect waves',
-      enhanced: '+75% tips on perfect waves',
-    },
+    look: Look.For(Action.Tips, Look.PerfectPie),
     effects: [
-      Effect.WaveClear(
-        Action.Seq(Action.Tips(Pay.Earned(Unit.Percent(50)), At.Pizza(Unit.Px(80))), S(Look.PerfectPie)),
-        { when: Cond.All(Cond.Perfect, Cond.Earned) },
-      ),
+      Effect.WaveClear(Action.Tips(Pay.Earned(Unit.Percent(50)), At.Pizza(Unit.Px(80)))).Only(Cond.All(Cond.Perfect, Cond.Earned)),
     ],
   }),
   Pizza({
@@ -162,26 +147,20 @@ export const pizzas: PizzaType[] = [
       enhanced: '+18% tips the wave after a slice is lost',
     },
     effects: [
-      Effect.WaveStart(C(Custom.LossTipsQuip)),
+      Effect.WaveStart(Action.Custom(Custom.LossTipsQuip)),
       Effect.PerHit(
         HitStat.Tips,
         Grow.Add(Unit.Percent(12)),
-        { when: F(Flag.LostLastWave) },
+        { when: Cond.Flag(Flag.LostLastWave) },
       ),
     ],
   }),
   Pizza({
     id: PizzaId.OldTownTarte, name: 'Old Town Tarte', perk: PizzaPerk.WaveTips,
     shape: Shape.Square, base: Base.White, cheese: 0.35, toppings: [ToppingArt.CaramelOnion, ToppingArt.Bacon, ToppingArt.Sage], crust: Crust('#d29c50'), cost: 160, route: Route.Rare, rarity: Rarity.Common,
-    text: {
-      plain: '+6 tips at the start of every wave',
-      enhanced: '+9 tips at the start of every wave',
-    },
+    look: Look.For(Action.Tips, Look.OldTown),
     effects: [
-      Effect.WaveStart(
-        Action.Later(Unit.Seconds(0.7), Action.Seq(Action.Tips(Pay.Fixed(Unit.Amount(6)), At.Pizza(Unit.Px(80))), S(Look.OldTown))),
-        { scope: Scope.Each },
-      ),
+      Effect.WaveStart(Action.Later(Unit.Seconds(0.7), Action.Tips(Pay.Fixed(Unit.Amount(6)), At.Pizza(Unit.Px(80))))).Scope(Scope.Each),
     ],
   }),
   Pizza({
@@ -218,15 +197,9 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.CaviarBianca, name: 'Caviar Bianca', perk: PizzaPerk.CrustWaves,
     shape: Shape.Round, base: Base.White, cheese: 0.5, toppings: [ToppingArt.CremeFraiche, ToppingArt.Caviar, ToppingArt.Chives], crust: Crust('#e2b46e'), cost: 600, route: Route.Pizzeria, rarity: Rarity.Rare,
-    text: {
-      plain: '+1 Golden Crust per 10 waves it survives',
-      enhanced: '+1 Golden Crust per 7 waves it survives',
-    },
+    look: Look.For(Action.Crust, Look.GoldenCrust),
     effects: [
-      Effect.WaveClear(
-        Action.Seq(Action.Crust(Unit.Count(1)), S(Look.GoldenCrust)),
-        { scope: Scope.Alive, nth: Nth(Enh(Unit.Count(10), Unit.Count(7)), 'caviarWaves') },
-      ),
+      Effect.WaveClear(Action.Crust(Unit.Count(1))).Scope(Scope.Alive).Nth(Enh(Unit.Count(10), Unit.Count(7)), 'caviarWaves'),
     ],
   }),
   Pizza({
@@ -246,15 +219,12 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.PizzaPinata, name: 'Pizza Piñata', perk: PizzaPerk.Pinata,
     shape: Shape.Round, base: Base.White, cheese: 0.3, toppings: [ToppingArt.PinataCrust, ToppingArt.Candy, ToppingArt.Sprinkles], crust: Crust('#e8b070'), cost: 380, route: Route.Rare, rarity: Rarity.Rare, finish: { glow: 0xffd23f, sparkle: true },
-    text: {
-      plain: 'Kills above it: 20% burst into tips',
-      enhanced: 'Kills above it: 30% burst into tips',
-    },
+    look: Look.For(Action.Tips, Look.Pinata),
     effects: [
       Effect.OnKill(
-        Action.Seq(S(Look.Pinata), Action.Tips(Pay.Kill(Unit.Mult(3), Unit.Amount(6)))),
-        { scope: Scope.Target, chance: Unit.Chance(20) },
-      ),
+        Unit.Chance(20),
+        Action.Tips(Pay.Kill(Unit.Mult(3), Unit.Amount(6))),
+      ).Scope(Scope.Target),
     ],
   }),
   Pizza({
@@ -265,10 +235,7 @@ export const pizzas: PizzaType[] = [
       enhanced: "A richer chest on each stage's wave 4",
     },
     effects: [
-      Effect.WaveStart(
-        Action.Later(Unit.Seconds(4.5), C(Custom.Chest)),
-        { when: Cond.WaveInStage(4) },
-      ),
+      Effect.WaveStart(Action.Later(Unit.Seconds(4.5), Action.Custom(Custom.Chest))).Only(Cond.WaveInStage(4)),
     ],
   }),
   Pizza({
@@ -290,10 +257,7 @@ export const pizzas: PizzaType[] = [
       enhanced: 'Bosses and mini-bosses drop +75% tips',
     },
     effects: [
-      Effect.OnKill(
-        C(Custom.Fleece),
-        { when: Cond.All(Cond.Boss, Cond.NotEcho) },
-      ),
+      Effect.OnKill(Action.Custom(Custom.Fleece)).Only(Cond.All(Cond.Boss, Cond.NotEcho)),
       Effect.PerHit(
         HitStat.Tips,
         Grow.Add(Unit.Percent(50)),

@@ -1,13 +1,15 @@
 // The effect vocabulary (docs/effects-plan.md): every kind under one name, and the registry the game runs them
 // through. The game never switches on a kind: effects.apply(e, ctx) looks it up.
 //
-// Effect.Stat (numbers, through the modifier ledger) and the trigger kinds (step 2), which subscribe on the trigger
-// bus in play (src/game/perkBus.ts): Effect.Every (a timer), OnKill, OnSmack, OnSwing, OnCrit, OnStomp, WaveStart and
-// WaveClear. Anything not yet ported stays in its old code path (listed in docs/effects-plan.md), never wrapped.
+// Effect.Stat (numbers, through the modifier ledger) and the trigger kinds, which subscribe on a trigger bus in play
+// (the perks' src/game/perkBus.ts, the peel's src/game/peelBus.ts): Effect.Every (a timer), OnKill, OnSmack, OnSwing,
+// OnCrit, OnStomp, WaveStart, WaveClear…, Effect.Charged (a meter ability). Each takes its moment's fields, then one or
+// more actions (src/effects/actions.ts); its options are chains (src/effects/trigger.ts).
 
 import { EveryEffect } from './every';
 import type { EffectCtx, KindSpec } from './kind';
 import type { TagId } from './tags';
+import type { Words } from './actionWords';
 import { OnCritEffect } from './onCrit';
 import { OnKillEffect } from './onKill';
 import { OnSmackEffect } from './onSmack';
@@ -31,10 +33,9 @@ import { WaveCloseEffect } from './waveClose';
 import { TrickEffect } from './trick';
 import { ShopPriceEffect } from './shopPrice';
 import { DealEffect } from './deal';
-import { ProcEffect } from './proc';
 import { OnPickEffect } from './onPick';
-import { OnSlamEffect } from './onSlam';
 import { ChargedEffect } from './charged';
+import { PeelClockEffect } from './peelClock';
 import { OnLossesEffect } from './onLosses';
 import { RuleEffect } from './rule';
 
@@ -63,10 +64,9 @@ export const Effect = {
   Trick: TrickEffect,
   ShopPrice: ShopPriceEffect,
   Deal: DealEffect,
-  Proc: ProcEffect,
   OnPick: OnPickEffect,
-  OnSlam: OnSlamEffect,
   Charged: ChargedEffect,
+  PeelClock: PeelClockEffect,
   OnLosses: OnLossesEffect,
   Rule: RuleEffect,
 } as const;
@@ -104,10 +104,9 @@ const KINDS: { [E in EffectData as E['kind']]: KindSpec<E> } = {
   trick: TrickEffect.spec,
   shopPrice: ShopPriceEffect.spec,
   deal: DealEffect.spec,
-  proc: ProcEffect.spec,
   onPick: OnPickEffect.spec,
-  onSlam: OnSlamEffect.spec,
   charged: ChargedEffect.spec,
+  peelClock: PeelClockEffect.spec,
   onLosses: OnLossesEffect.spec,
   rule: RuleEffect.spec,
 };
@@ -116,7 +115,7 @@ const spec = <E extends EffectData>(e: E) => KINDS[e.kind as E['kind']] as unkno
 
 export const effects = {
   apply: (e: EffectData, ctx: EffectCtx): void => spec(e).apply(e, ctx),
-  describe: (e: EffectData): string => spec(e).describe(e),
+  describe: (e: EffectData, words?: Words): string => spec(e).describe(e, words),
   scale: <E extends EffectData>(e: E, k: number): E => spec(e).scale(e, k),
   tags: (e: EffectData): TagId[] => spec(e).tags(e),
   /** Its card text is written by hand (KindSpec.quiet). */
@@ -145,11 +144,17 @@ export { Price, type PriceId } from './shopPrice';
 export { DealRule, type DealRuleId } from './deal';
 export { HitStat, Grow, type HitQuery, type HitStatId } from './perHit';
 export { Cond, type CondData } from './cond';
-export { Status, Enh, Dps, SlowStack } from './status';
-export { Action, Pay, At, Who, Ally, Hit, Area, type ActionData, type ActionHost, type Fire } from './actions';
+export { Enh, Dps, SlowStack } from './status';
+export { Action, Pay, At, Ally, Hit, Area, type ActionData, type ActionHost, type Act, type Acts, type Fire } from './actions';
+export { Target, type FootTarget, type PizzaTarget, type Moment } from './targets';
+export { Prop, Flight, THROW_PROPS, type ThrowProp } from './props';
+export { Colour, type ColourName } from './colours';
+export { LookStyle, type LookData, type Vfx } from './looks';
+export { Meter, type MeterId } from './charged';
+export type { Words } from './actionWords';
 export { Scope, Nth, Outlives, grantsPerk, type OutlivesId, type PlayCtx, type Grant } from './trigger';
 export { Pick, Reset } from './every';
-export { ChargeFrom, chargedKey, type ChargeFromId } from './charged';
+export { ChargeFrom, chargedKey, type ChargeFromId } from './peelClock';
 export { Rule, RuleBy, RULE_DEFS, type RuleId, type RuleData } from './rule';
 export { Tag, TriggerKind, type TagId, type TriggerKindId } from './tags';
 export { Ledger, Phase, Grows } from './ledger';

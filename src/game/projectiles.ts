@@ -8,7 +8,8 @@
 import Phaser from 'phaser';
 import { H, TABLE_Y, W } from '../config';
 import { audio } from '../systems/audio';
-import type { ThrowFx, ThrowProp } from './abilities';
+import type { ThrowData as ThrowFx } from '../effects/actions';
+import type { ThrowProp } from '../effects/props';
 import type { Foot } from './Foot';
 import type { Fx } from './Fx';
 import { cpick, crand } from '../systems/cosmeticRandom';

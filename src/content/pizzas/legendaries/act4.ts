@@ -16,7 +16,7 @@ import { PizzaId, PizzaPerk, Shape, Base, Route, Crust } from '../../../data/piz
 import { ToppingArt } from '../../../data/toppingArt';
 import { Rarity } from '../../../data/rarity';
 import { Action, Ally, Cond, Effect, Guard, Outlives, Pick, Scope } from '../../../effects';
-import { ACT4, C, Catchable, Custom, FeetUp, Risable } from '../../../data/perkVocab';
+import { ACT4, Catchable, Custom, FeetUp, Risable } from '../../../data/perkVocab';
 
 export const pizzas: PizzaType[] = [
   Pizza({
@@ -29,9 +29,8 @@ export const pizzas: PizzaType[] = [
     effects: [
       Effect.Every(
         ACT4.catchEvery,
-        C(Custom.PigeonCatch),
-        { tickIf: Cond.AnyFoot(FeetUp), at: Pick.Front(Catchable) },
-      ),
+        Action.Custom(Custom.PigeonCatch),
+      ).At(Pick.Front(Catchable)).TicksWhile(Cond.AnyFoot(FeetUp)),
     ],
   }),
   Pizza({
@@ -43,18 +42,9 @@ export const pizzas: PizzaType[] = [
       scene: [ACT4.riseFor, ACT4.bite],
     },
     effects: [
-      Effect.OnKill(
-        Action.Summon(Ally.RisenDough),
-        { when: Risable },
-      ),
-      Effect.EachFrame(
-        C(Custom.DoughTick),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
-      Effect.WaveClose(
-        C(Custom.DoughDown),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
+      Effect.OnKill(Action.Summon(Ally.RisenDough)).Only(Risable),
+      Effect.EachFrame(Action.Custom(Custom.DoughTick)).Scope(Scope.Field).Outlives(Outlives.Props),
+      Effect.WaveClose(Action.Custom(Custom.DoughDown)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
     ],
   }),
   Pizza({
@@ -68,21 +58,11 @@ export const pizzas: PizzaType[] = [
     effects: [
       Effect.Defend(
         Guard.Early,
-        C(Custom.CathedralStone),
-        { scope: Scope.Field, when: Cond.All(Cond.Alive, Cond.Not(Cond.Haunted)) },
-      ),
-      Effect.WaveStart(
-        C(Custom.CathedralUp),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
-      Effect.EachFrame(
-        C(Custom.CathedralTick),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
-      Effect.WaveClose(
-        C(Custom.CathedralDown),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
+        Action.Custom(Custom.CathedralStone),
+      ).Scope(Scope.Field).Only(Cond.All(Cond.Alive, Cond.Not(Cond.Haunted))),
+      Effect.WaveStart(Action.Custom(Custom.CathedralUp)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
+      Effect.EachFrame(Action.Custom(Custom.CathedralTick)).Scope(Scope.Field).Outlives(Outlives.Props),
+      Effect.WaveClose(Action.Custom(Custom.CathedralDown)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
     ],
   }),
 ];

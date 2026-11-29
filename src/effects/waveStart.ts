@@ -1,17 +1,15 @@
-// Effect.WaveStart: when a wave begins. Its fields are a trigger's (src/effects/trigger.ts: scope, conditions, chance, counted
-// or once a wave) and the action it runs.
+// Effect.WaveStart: when a wave begins.
+// Its moment, an optional chance and its actions (at least one); its options are chains (src/effects/trigger.ts).
 //
-//   Effect.WaveStart(Action.Seq(…), { scope: Scope.Each, chance: Unit.Chance(15) })
+//   Effect.WaveStart(
+//     Action.Shield(Unit.Count(1), Target.EveryPizza),
+//   )
 
-import type { ActionData } from './actions';
 import { GameEvent } from './events';
 import { effectKind } from './kind';
-import { triggerSpec, type TriggerData, type TriggerOpts } from './trigger';
+import { triggerMaker, triggerSpec } from './trigger';
 
-export interface WaveStartData extends TriggerData {
-  readonly kind: 'waveStart';
-}
-
-const make = (action: ActionData, o: TriggerOpts = {}): WaveStartData => ({ kind: 'waveStart', action, ...o });
+const make = triggerMaker<'waveStart', never>('waveStart');
+export type WaveStartData = ReturnType<typeof make>;
 
 export const WaveStartEffect = effectKind('waveStart', make, triggerSpec<WaveStartData>(GameEvent.WaveStart, 'wave start'));

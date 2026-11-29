@@ -13,8 +13,8 @@ import { Pizza, type PizzaType } from '../../../data/pizzaDefs';
 import { PizzaId, PizzaPerk, Shape, Base, Route, Crust } from '../../../data/pizzaNames';
 import { ToppingArt } from '../../../data/toppingArt';
 import { Rarity } from '../../../data/rarity';
-import { Effect, HitStat, Outlives, Scope, Unit } from '../../../effects';
-import { By, C, Custom, Factor, PortalReady } from '../../../data/perkVocab';
+import { Action, Effect, Grow, HitStat, Outlives, Scope, Unit } from '../../../effects';
+import { Custom, Factor, PortalReady } from '../../../data/perkVocab';
 
 export const pizzas: PizzaType[] = [
   Pizza({
@@ -27,9 +27,9 @@ export const pizzas: PizzaType[] = [
     },
     effects: [
       Effect.OnSmack(
-        C(Custom.Portal),
-        { chance: Unit.Chance(1), cap: Unit.Chance(5), when: PortalReady },
-      ),
+        Unit.Chance(1),
+        Action.Custom(Custom.Portal),
+      ).Only(PortalReady).Cap(Unit.Chance(5)),
     ],
   }),
   Pizza({
@@ -43,25 +43,13 @@ export const pizzas: PizzaType[] = [
     effects: [
       Effect.PerHit(
         HitStat.Damage,
-        By(Factor.LegendRoar),
+        Grow.By(Factor.LegendRoar),
         { scope: Scope.Field, outlives: Outlives.Props },
       ),
-      Effect.WaveClose(
-        C(Custom.RoarEnd),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
-      Effect.OnSmack(
-        C(Custom.RoarSparks),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
-      Effect.EachFrame(
-        C(Custom.Act3Timers),
-        { scope: Scope.Field, outlives: Outlives.Follows },
-      ),
-      Effect.EachFrame(
-        C(Custom.RippleStep),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
+      Effect.WaveClose(Action.Custom(Custom.RoarEnd)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
+      Effect.OnSmack(Action.Custom(Custom.RoarSparks)).Scope(Scope.Field).Outlives(Outlives.Props),
+      Effect.EachFrame(Action.Custom(Custom.Act3Timers)).Scope(Scope.Field).Outlives(Outlives.Follows),
+      Effect.EachFrame(Action.Custom(Custom.RippleStep)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
   Pizza({
@@ -73,14 +61,8 @@ export const pizzas: PizzaType[] = [
       scene: [13, 20],
     },
     effects: [
-      Effect.WaveClose(
-        C(Custom.HoleEnd),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
-      Effect.EachFrame(
-        C(Custom.HoleStep),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
+      Effect.WaveClose(Action.Custom(Custom.HoleEnd)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
+      Effect.EachFrame(Action.Custom(Custom.HoleStep)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
 ];

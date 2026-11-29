@@ -25,6 +25,8 @@ import '../godMoves';
 import { MOVES, PASSIVES, registerMoves, registerPassives, type HeroKit, type MoveCtx, type Passive } from '../heroKit';
 import { NIGHT } from '../heroMoves';
 import { crand } from '../../systems/cosmeticRandom';
+import { Action, Flight, Hit, Prop, Target, Unit } from '../../effects';
+import type { Mult } from '../../effects/units';
 
 // the nemesis arenas on night stages (Tartarus, Metropizza Rooftops)
 for (const id of ['titanking', 'zeus', 'cheetoe']) NIGHT.add(id);
@@ -320,7 +322,7 @@ registerMoves({
       if (!f) return;
       k.strike(f.cx, f.cy, 0xffe680);
       k.host.hurt(f, 2, { knock: 200 });
-      k.host.runFx([{ e: 'chain', x: 1, jumps: 2, at: { to: 'hit' } }], { foot: f, x: f.cx, y: f.cy }, 0xffe680);
+      k.host.runFx([Action.Chain(Unit.Mult(1), Unit.Count(2), Target.Struck)], { foot: f, x: f.cx, y: f.cy }, 0xffe680);
       audio.sfx('sfx_hero_thunder', { volume: 0.35, throttle: 160 });
     });
   }),
@@ -385,12 +387,12 @@ registerMoves({
     audio.sfx('sfx_hero_liberty', { volume: 0.9 });
     const t = k.front(1);
     if (!t.length) return;
-    k.host.throwAt({ e: 'throw', prop: 'shield', how: 'ricochet', x: 3, more: Array(15).fill(3), at: { to: 'front', n: 1 } }, t, 0xffd23f);
+    k.host.throwAt(Action.Throw(Prop.StarShield, Flight.Ricochet(...(Array(15).fill(Unit.Mult(3)) as [Mult, ...Mult[]])), Unit.Mult(3), Target.Front(Unit.Count(1))), t, 0xffd23f);
     clockOf(k.sc).after(2600, () => {
       if (!k.host.inWave()) return;
       const p = [...k.host.pizzas()].filter((q) => !q.dead).sort((a, b) => a.slices / a.maxSlices - b.slices / b.maxSlices)[0];
       if (!p) return;
-      k.host.runFx([{ e: 'shield', n: 1, who: 'weakest' }], { x: p.x, y: p.surfaceY }, 0xffd23f);
+      k.host.runFx([Action.Shield(Unit.Count(1), Target.WeakestPizza)], { x: p.x, y: p.surfaceY }, 0xffd23f);
       k.host.quip(p.x, p.surfaceY - 140, 'LIBERTY!', '#ffd23f', 40);
       audio.sfx('sfx_hero_liberty', { volume: 0.6 });
     });
@@ -457,7 +459,7 @@ registerMoves({
     audio.sfx('sfx_hero_amazon', { volume: 0.9 });
     const cx = feet.reduce((s, f) => s + f.cx, 0) / feet.length;
     for (const f of feet) {
-      k.host.throwAt({ e: 'throw', prop: 'lasso', how: 'stick', x: 0, stick: 8, at: { to: 'toughest', n: 1 } }, [f], 0xffd23f, (t) => {
+      k.host.throwAt(Action.Throw(Prop.Lasso, Flight.Stick(Unit.Seconds(8)), Hit.None, Target.Toughest(Unit.Count(1))), [f], 0xffd23f, (t) => {
         t.brain.lassoed = 1;
         t.brain.lassoStomp = 1;
         k.mark(t, 3, 8);
@@ -505,7 +507,7 @@ registerPassives({
       const pick = k.toughest(1);
       if (!pick.length) return;
       audio.sfx('sfx_hero_mjolnir', { volume: 0.7, throttle: 60 });
-      k.host.throwAt({ e: 'throw', prop: 'hammer', how: 'boomerang', x: 4, more: [4], at: { to: 'random', n: 1 } }, pick, 0xffe680, (f, x) => {
+      k.host.throwAt(Action.Throw(Prop.Hammer, Flight.Boomerang(Unit.Mult(4)), Unit.Mult(4), Target.Random(Unit.Count(1))), pick, 0xffe680, (f, x) => {
         k.host.hurt(f, x, { knock: 500 });
         k.strike(f.cx, f.cy, 0xffe680);
       });

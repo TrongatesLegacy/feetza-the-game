@@ -18,7 +18,8 @@
 import { clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { HOVER_Y, W } from '../../config';
-import type { ThrowFx } from '../abilities';
+import type { ThrowData as ThrowFx } from '../../effects/actions';
+import { Action, Flight, Prop, Target, Unit } from '../../effects';
 import type { Arena } from '../arena';
 import { heat } from '../bosses/kit';
 import type { FootFx } from '../contentFx';
@@ -220,7 +221,7 @@ function loose(a: Arena, f: Foot): void {
       a.sc.tweens.add({ targets: img, alpha: 0, scale: img.scale * 0.6, angle: img.angle + 180, duration: 160, onComplete: () => img.destroy() });
       // the peel sends it home: an arrow through the projectile system, at the archer if it can be hit
       const dmg = bits(a).run.stats.damage;
-      bits(a).throws.launch({ e: 'throw', prop: 'arrow', how: 'straight', x: 2, at: { to: 'hit' } }, f.alive ? [f] : [], 0xe8402f, (ft, smacks) => {
+      bits(a).throws.launch(Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(2), Target.Struck), f.alive ? [f] : [], 0xe8402f, (ft, smacks) => {
         if (ft.alive) a.damageFoot(ft, smacks * dmg, ft === f ? 'RETURN TO SENDER!' : undefined);
       });
     },

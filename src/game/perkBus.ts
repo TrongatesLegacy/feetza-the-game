@@ -17,12 +17,14 @@ import { effects, Phase, type ActionHost, type EventData, type GameEventId, type
 import type { CondCtx } from '../effects/cond';
 import { Source } from '../effects/source';
 import type { AnyEvent } from '../effects/events';
+import type { ActionKindId } from '../effects/actions';
 import { answered, pizzaOf } from '../effects/events';
 import { HIT_STATS, type HitQuery, type HitStatId } from '../effects/perHit';
 import { Scope, grantsPerk, type OutlivesId, type ScopeId } from '../effects/trigger';
 import type { Foot } from './Foot';
 import type { Pizza } from './Pizza';
-import { perkEffects } from './perkEffects';
+import { perkEffects, perkLook } from './perkEffects';
+import { momentFor } from '../effects/looks';
 import { isBossWave, waveInStage } from './Run';
 
 /** What the bus needs from the kit: the table and its strengths, the field, and the actions' game side. */
@@ -183,6 +185,8 @@ export class PerkBus {
         bus.folds.set(stat, list);
       },
       factor: (id: string, q: HitQuery) => h.factor(id, q),
+      // (what an action shows: its pizza's look for its kind, played by the kit's LOOKS)
+      lookFor: (kind: ActionKindId) => momentFor(perkLook(perk), kind),
     }) as unknown as PlayCtx;
   }
 }

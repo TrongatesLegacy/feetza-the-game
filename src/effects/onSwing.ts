@@ -1,17 +1,15 @@
-// Effect.OnSwing: when a swing of the peel lands (once a swing, however many feet it hit). Its fields are a trigger's (src/effects/trigger.ts: scope, conditions, chance, counted
-// or once a wave) and the action it runs.
+// Effect.OnSwing: when a swing of the peel lands (once a swing, however many feet it hit).
+// Its moment, an optional chance and its actions (at least one); its options are chains (src/effects/trigger.ts).
 //
-//   Effect.OnSwing(Action.Seq(…), { scope: Scope.Each, chance: Unit.Chance(15) })
+//   Effect.OnSwing(
+//     Action.Custom(Custom.TripleBite),
+//   ).Scope(Scope.Each).Nth(Enh(Unit.Count(3), Unit.Count(2)), 'biteN')
 
-import type { ActionData } from './actions';
 import { GameEvent } from './events';
 import { effectKind } from './kind';
-import { triggerSpec, type TriggerData, type TriggerOpts } from './trigger';
+import { triggerMaker, triggerSpec } from './trigger';
 
-export interface OnSwingData extends TriggerData {
-  readonly kind: 'onSwing';
-}
-
-const make = (action: ActionData, o: TriggerOpts = {}): OnSwingData => ({ kind: 'onSwing', action, ...o });
+const make = triggerMaker<'onSwing', 'smacked'>('onSwing');
+export type OnSwingData = ReturnType<typeof make>;
 
 export const OnSwingEffect = effectKind('onSwing', make, triggerSpec<OnSwingData>(GameEvent.Swing, 'swing'));

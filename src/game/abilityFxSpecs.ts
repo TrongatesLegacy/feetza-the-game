@@ -709,7 +709,7 @@ const ZOMBIE_SFX: Spec['sfx'][number] = ['sfx_poltergeist_groan', 0, 0.7];
 
 /** A spec for an ability with no entry: from its element and what it does (so nothing is ever without one). */
 function fallback(a: Ability): Spec {
-  const all = a.fx.some((e) => 'at' in e && e.at.to === 'all');
+  const all = a.acts.some((e) => 'at' in e && 'to' in e.at && e.at.to === 'all');
   switch (a.vfx) {
     case 'fire':
       return { steps: [{ k: 'flood', kind: 'fire' }], sfx: [['sfx_fire']] };

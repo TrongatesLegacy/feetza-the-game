@@ -25,7 +25,7 @@
 // game clock (clockOf), never a Phaser tween.
 
 import type { PizzaPerk } from '../data/pizzaNames';
-import { Action, Hit, SlowStack, Status } from '../effects';
+import { Action, Hit, SlowStack, Target } from '../effects';
 import { ordinaryFoot, pickEnh } from '../effects/status';
 import type { FootState } from './foot';
 import type { LegendArena, LegendHost } from './legendHost';
@@ -136,7 +136,7 @@ export class Act5Legends {
           this.view.glideMiss(g);
           return;
         }
-        this.h.strike(to, 'queenGlide', Action.Damage(Hit.Legend(ACT5.glide)), k);
+        this.h.strike(to, 'queenGlide', Action.Damage(Hit.Legend(ACT5.glide), Target.Struck), k);
         this.view.glideHit(g, !to.alive);
       },
     });
@@ -184,12 +184,12 @@ export class Act5Legends {
       if (!f.alive || !f.hittable || f.zombieHold || f.brain.portal || f.brain.pigeon || f.y < -40) continue;
       if (ordinaryFoot(f)) {
         const was = f.stunT;
-        this.h.strike(f, perk, Action.Apply(Status.Freeze(sec)));
+        this.h.strike(f, perk, Action.Freeze(sec, Target.Struck));
         // (one it froze: a longer stun already on it stands, and that foot isn't counted)
         if (f.frozen && f.stunT > was) av.frozen.push(f);
       } else {
         const was = f.slowT;
-        this.h.strike(f, perk, Action.Apply(Status.Slow(ACT5.chillFor, ACT5.chill, { stack: SlowStack.Untouched, fixed: true })));
+        this.h.strike(f, perk, Action.Slow(ACT5.chill, ACT5.chillFor, Target.Struck).Stack(SlowStack.Untouched).Fixed);
         if (f.slowT > was) av.chilled.push(f);
       }
     }

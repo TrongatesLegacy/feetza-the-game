@@ -5,12 +5,12 @@
 // section 18. Their toppings' pictures are drawn in src/content/art/toppings-*.ts; their card text is generated from
 // what each declares, or written by hand in `text` (src/game/pizzaText.ts).
 
-import { C, Custom } from '../../data/perkVocab';
+import { Custom } from '../../data/perkVocab';
 import { Pizza, type PizzaType } from '../../data/pizzaDefs';
 import { Base, Crust, PizzaId, PizzaPerk, Route, Shape } from '../../data/pizzaNames';
 import { Rarity } from '../../data/rarity';
 import { ToppingArt } from '../../data/toppingArt';
-import { Effect, Outlives, Rule, Scope, Unit } from '../../effects';
+import { Action, Effect, Outlives, Rule, Scope, Unit } from '../../effects';
 
 export const pizzas: PizzaType[] = [
   Pizza({
@@ -22,18 +22,9 @@ export const pizzas: PizzaType[] = [
       scene: [5, 8],
     },
     effects: [
-      Effect.WaveOpen(
-        C(Custom.SinkWave),
-        { scope: Scope.Each },
-      ),
-      Effect.WaveClear(
-        C(Custom.SinkNext),
-        { scope: Scope.Alive },
-      ),
-      Effect.OnPlaced(
-        C(Custom.SinkFirst),
-        { scope: Scope.Target },
-      ),
+      Effect.WaveOpen(Action.Custom(Custom.SinkWave)).Scope(Scope.Each),
+      Effect.WaveClear(Action.Custom(Custom.SinkNext)).Scope(Scope.Alive),
+      Effect.OnPlaced(Action.Custom(Custom.SinkFirst)).Scope(Scope.Target),
       Effect.Rule(Rule.Sink),
     ],
   }),
@@ -66,14 +57,8 @@ export const pizzas: PizzaType[] = [
       enhanced: 'Each wave: borrows an enhanced perk',
     },
     effects: [
-      Effect.WaveOpen(
-        C(Custom.RainbowShift),
-        { scope: Scope.Own },
-      ),
-      Effect.OnPlaced(
-        C(Custom.BorrowFirst),
-        { scope: Scope.Own, outlives: Outlives.OwnMoment },
-      ),
+      Effect.WaveOpen(Action.Custom(Custom.RainbowShift)).Scope(Scope.Own),
+      Effect.OnPlaced(Action.Custom(Custom.BorrowFirst)).Scope(Scope.Own).Outlives(Outlives.OwnMoment),
       Effect.Rule(Rule.Borrow),
     ],
   }),
@@ -85,14 +70,8 @@ export const pizzas: PizzaType[] = [
       enhanced: 'A random huge perk, revealed on wave 1',
     },
     effects: [
-      Effect.WaveOpen(
-        C(Custom.MysteryReveal),
-        { scope: Scope.Own, outlives: Outlives.OwnMoment },
-      ),
-      Effect.OnPlaced(
-        C(Custom.MysteryFirst),
-        { scope: Scope.Own, outlives: Outlives.OwnMoment },
-      ),
+      Effect.WaveOpen(Action.Custom(Custom.MysteryReveal)).Scope(Scope.Own).Outlives(Outlives.OwnMoment),
+      Effect.OnPlaced(Action.Custom(Custom.MysteryFirst)).Scope(Scope.Own).Outlives(Outlives.OwnMoment),
       Effect.Rule(
         Rule.Mystery,
         Unit.Mult(0.5),

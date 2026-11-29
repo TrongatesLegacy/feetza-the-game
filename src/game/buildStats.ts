@@ -9,10 +9,13 @@
 // ones use your measured smack and kill rates. Area hits count once (the foot you're on); hits on a fixed number
 // of feet (3 random feet, chain to 4 more) count each one. The last wave's measured tally sits beside each number.
 
-import type { Ability, Effect, Proc, Target } from './abilities';
+import type { Ability, AbilityKind, AbilityPart } from './abilities';
+import type { ActionData } from '../effects/actions';
+import type { FootTargetData } from '../effects/targets';
+import { pickEnh } from '../effects/status';
 import { describeAbility, throwCount } from './abilities';
 import type { Stats } from '../data/upgrades';
-import { baseStats, kindOf, procOf, UpgradeKind } from '../data/upgrades';
+import { baseStats, kindOf, UpgradeKind } from '../data/upgrades';
 import { declaring, UPGRADE_BY_ID } from '../content/toppingData';
 import { Trick, type TrickId } from '../effects';
 import { cardLine, cardText } from './cardText';
@@ -162,7 +165,8 @@ export interface BuildInput {
   /** A ledger source as a "from" chip (its name, icon or image, and what it does). */
   source: (id: SourceKey) => Omit<Src, 'tone'> | null;
   owned: Record<string, number>;
-  procs: { id: string; p: Proc; lvl: number }[];
+  /** The toppings' procs at their levels: each one's trigger (its kind, numbers and actions) and its colour. */
+  procs: { id: string; part: AbilityPart; color: number; lvl: number }[];
   ability: Ability | null;
   peel: { id: string; name: string; img: string };
   pizzas: TablePizza[];
@@ -226,14 +230,14 @@ let feetAround = 3;
 
 /** Feet a target reaches, counted the way the DPS counts them: a fixed number counts each (as many as there are
  *  feet around), an area counts once. */
-function reach(t: Target): number {
+function reach(t: FootTargetData): number {
   return t.to === 'random' || t.to === 'front' || t.to === 'toughest' || t.to === 'blast' ? Math.min(t.n, feetAround) : 1;
 }
 
 /** Chain lightning jumps from one foot to others: as many as there are. */
 const jumpsAround = (n: number) => Math.min(n, Math.max(0, feetAround - 1));
 
-function whoShort(t: Target): string {
+function whoShort(t: FootTargetData): string {
   switch (t.to) {
     case 'all':
       return 'every foot';
@@ -255,21 +259,24 @@ function whoShort(t: Target): string {
 }
 
 /** One firing of a list of effects: damage to the feet it reaches (hit), and burning over time (burn, total). */
-function fxDamage(fx: Effect[], dmg: number, auto: number, fromAbility: boolean): { hit: number; burn: number; burnSec: number; who: string } {
+/** A part's trigger as the tiles read it: its kind, its seconds and its chance. */
+const trigOf = (p: AbilityPart): { t: AbilityKind; sec: number; p: number } => ({ t: p.kind, sec: p.seconds ?? 0, p: p.chance ?? 0 });
+
+function fxDamage(fx: readonly ActionData[], dmg: number, auto: number, fromAbility: boolean): { hit: number; burn: number; burnSec: number; who: string } {
   let hit = 0;
   let burn = 0;
   let burnSec = 0;
   let who = '';
   for (const e of fx) {
-    if ('at' in e && !who) who = whoShort(e.at);
-    switch (e.e) {
-      case 'dmg':
+    if ('at' in e && 'to' in e.at && !who) who = whoShort(e.at);
+    switch (e.a) {
+      case 'damage':
         // topping procs are automatic damage (the heat scales them); the peel's own ability isn't
-        hit += e.x * dmg * reach(e.at) * (fromAbility ? 1 : auto);
+        hit += e.hit.m * dmg * reach(e.at) * (fromAbility ? 1 : auto);
         break;
       case 'burn':
-        burn = Math.max(burn, e.x * dmg * auto * reach(e.at));
-        burnSec = Math.max(burnSec, e.sec);
+        burn = Math.max(burn, (e.dps.d === 'smack' ? e.dps.m : e.dps.n) * dmg * auto * reach(e.at));
+        burnSec = Math.max(burnSec, pickEnh(e.sec, false));
         break;
       case 'chain':
         hit += e.x * dmg * jumpsAround(e.jumps);
@@ -338,7 +345,7 @@ export function sourceInfo(key: string): { label: string; color: string; icon: s
   if (SRC_INFO[key]) return SRC_INFO[key];
   if (key.startsWith('proc:')) {
     const u = UPGRADE_BY_ID[key.slice(5)];
-    if (u) return { label: u.name, color: hex(procOf(u)?.color ?? 0xd9a066), icon: u.icon };
+    if (u) return { label: u.name, color: hex(u.look?.colour ?? 0xd9a066), icon: u.icon };
   }
   return { label: key, color: '#a08a70', icon: '•' };
 }
@@ -417,7 +424,7 @@ export function buildView(inp: BuildInput): BuildView {
   const charge = a ? a.charge : 1;
   const meterPerHit = 0.018 * st.superGain * charge * inp.hero.meter;
   const meterPerKill = 0.05 * st.superGain * charge * inp.hero.meter;
-  const usesMeter = !a || a.trigger.t === 'active' || a.trigger.t === 'auto';
+  const usesMeter = !a || a.kind === 'active' || a.kind === 'auto';
   const fillSec = pace !== null && usesMeter ? 1 / Math.max(1e-6, meterPerHit * hits * pace + meterPerKill * (killRate ?? 0)) : null;
   const smacksToFill = Math.ceil(Math.max(0, 1 - st.superStart) / Math.max(1e-6, meterPerHit * hits));
 
@@ -455,8 +462,8 @@ export function buildView(inp: BuildInput): BuildView {
   for (const pr of inp.procs) {
     const u = UPGRADE_BY_ID[pr.id];
     if (!u) continue;
-    const t = pr.p.trigger;
-    const one = fxDamage(pr.p.fx, dmg * g, auto, false);
+    const t = trigOf(pr.part);
+    const one = fxDamage(pr.part.acts, dmg * g, auto, false);
     // a burn adds what it burns beyond the smack's own fire (burns don't stack, the hotter one wins)
     const burnExtra = Math.max(0, one.burn - st.burnDps * auto * g);
     let dps: number | null = null;
@@ -478,7 +485,7 @@ export function buildView(inp: BuildInput): BuildView {
       note = `on a stomp · ${Math.round(per)}`;
     } else note = `each wave · ${Math.round(per)}`;
     if (per <= 0 && !(dps && dps > 0)) continue;
-    addAuto({ key: `proc:${pr.id}`, label: u.name, icon: u.icon, color: hex(pr.p.color), dps, rate, measured: measuredOf(`proc:${pr.id}`), note, from: [topSrc(u.id, pr.lvl)] });
+    addAuto({ key: `proc:${pr.id}`, label: u.name, icon: u.icon, color: hex(pr.color), dps, rate, measured: measuredOf(`proc:${pr.id}`), note, from: [topSrc(u.id, pr.lvl)] });
   }
   // topping tricks
   if (tk(Trick.PizzaDrone).lvl) {
@@ -519,8 +526,8 @@ export function buildView(inp: BuildInput): BuildView {
   }
   // the peel's ability, when it attacks by itself
   if (a && !usesMeter) {
-    const t = a.trigger;
-    const one = fxDamage(a.fx, dmg * g, auto, true);
+    const t = trigOf(a.own);
+    const one = fxDamage(a.acts, dmg * g, auto, true);
     const boost = passiveBoost(st.superGain);
     let dps: number | null = null;
     let note = '';
@@ -542,8 +549,8 @@ export function buildView(inp: BuildInput): BuildView {
   }
   // a throwing peel's passive throw
   if (a?.also) {
-    const t = a.also.trigger;
-    const one = fxDamage(a.also.fx, dmg * g, auto, false);
+    const t = trigOf(a.also);
+    const one = fxDamage(a.also.acts, dmg * g, auto, false);
     if (one.hit > 0 && t.t === 'every') addAuto({ key: 'ability', label: `${a.name}: throw`, icon: '🎯', img: inp.peel.img, color: SRC_INFO.ability.color, dps: one.hit / t.sec, measured: null, note: `every ${r1(t.sec)}s · ${one.who}`, from: [{ key: 'peel', name: inp.peel.name, img: inp.peel.img, tone: 'up', tip: describeAbility(a) }] });
   }
   // the auras and burns over one pizza don't add up across pizzas: the foot is only over one
@@ -557,7 +564,7 @@ export function buildView(inp: BuildInput): BuildView {
 
   // the meter ability's damage per fill, shared over the time it takes to fill
   let slamHit = 0;
-  if (usesMeter) slamHit = a ? fxDamage(a.fx, dmg * g, auto, true).hit : (60 + 4 * dmg) * g;
+  if (usesMeter) slamHit = a ? fxDamage(a.acts, dmg * g, auto, true).hit : (60 + 4 * dmg) * g;
   const slamDps = fillSec ? slamHit / fillSec : null;
   const smackDps = pace !== null ? pace * (perSmack + smackExtras) + (slamDps ?? 0) : null;
   const totalDps = smackDps !== null ? smackDps + autoDps : null;
@@ -681,13 +688,13 @@ export function buildView(inp: BuildInput): BuildView {
   if (st.freezeSlam) cc.push({ label: a && !usesMeter ? `${a.name} chills` : 'Slam freezes', num: a && !usesMeter ? 40 : 3, fmt: a && !usesMeter ? 'pct' : 'sec', icon: '⏳', tone: 'up', from: from('freezeSlam'), note: a && !usesMeter ? 'for 2s' : 'every foot' });
   if (st.slamStun) cc.push({ label: a && !usesMeter ? `${a.name} stuns` : 'Slam stuns', num: inp.pizzas.some((p) => p.perk === 'slamStun' && p.enhanced) ? 2.5 : 1.5, fmt: 'sec', icon: '🦐', tone: 'up', from: from('slamStun') });
   for (const pr of inp.procs) {
-    const cl = pr.p.fx.find((e) => e.e === 'stun' || e.e === 'slow' || e.e === 'knock' || e.e === 'mark');
-    if (!cl) continue;
+    const cl = pr.part.acts.find((e) => e.a === 'stun' || e.a === 'freeze' || e.a === 'slow' || e.a === 'knock' || e.a === 'mark');
+    if (!cl || !('at' in cl) || !('to' in cl.at)) continue;
     const u = UPGRADE_BY_ID[pr.id];
     if (!u) continue;
-    const t = pr.p.trigger;
+    const t = trigOf(pr.part);
     const when = t.t === 'every' ? `every ${r1(t.sec)}s` : t.t === 'smack' ? `${pct(t.p)}% of smacks` : t.t === 'kill' ? `${pct(t.p)}% of kills` : t.t === 'stomp' ? 'on a stomp' : 'each wave';
-    const what = cl.e === 'stun' ? `${cl.freeze ? 'freeze' : 'stun'} ${whoShort(cl.at)}` : cl.e === 'slow' ? `slow ${whoShort(cl.at)} ${pct(cl.pct)}%` : cl.e === 'mark' ? `mark ${whoShort(cl.at)} ×${cl.mult}` : `knock ${whoShort(cl.at)} back`;
+    const what = cl.a === 'stun' || cl.a === 'freeze' ? `${cl.a} ${whoShort(cl.at)}` : cl.a === 'slow' ? `slow ${whoShort(cl.at)} ${pct(cl.pct)}%` : cl.a === 'mark' ? `mark ${whoShort(cl.at)} ×${cl.mult}` : `knock ${whoShort(cl.at)} back`;
     // the number is how often: a share of smacks or kills, or the seconds between
     const num = t.t === 'smack' || t.t === 'kill' ? pct(t.p) : t.t === 'every' ? t.sec : 0;
     const fmt: NumFmt = t.t === 'smack' || t.t === 'kill' ? 'pct' : t.t === 'every' ? 'sec' : 'text';
@@ -754,11 +761,11 @@ export function buildView(inp: BuildInput): BuildView {
   if (st.goldenTouch > 0) eco.push(statTile('goldenTouch'));
   if (st.quickTips > 0) eco.push(statTile('quickTips'));
   for (const pr of inp.procs) {
-    const tp = pr.p.fx.find((e): e is Extract<Effect, { e: 'tips' }> => e.e === 'tips');
+    const tp = pr.part.acts.find((e): e is Extract<ActionData, { a: 'tips' }> => e.a === 'tips');
     const u = UPGRADE_BY_ID[pr.id];
-    if (!tp || !u) continue;
-    const t = pr.p.trigger;
-    eco.push({ label: u.name, num: Math.round(tp.n * inp.heat.tips), fmt: 'int', pre: '+', post: ' tips', icon: u.icon, tone: 'up', from: [topSrc(u.id, pr.lvl)], note: t.t === 'kill' ? `${pct(t.p)}% of kills` : t.t === 'wave' ? 'each wave' : t.t === 'every' ? `every ${r1(t.sec)}s` : 'sometimes' });
+    if (!tp || !u || tp.pay.p !== 'fixed') continue;
+    const t = trigOf(pr.part);
+    eco.push({ label: u.name, num: Math.round(tp.pay.n * inp.heat.tips), fmt: 'int', pre: '+', post: ' tips', icon: u.icon, tone: 'up', from: [topSrc(u.id, pr.lvl)], note: t.t === 'kill' ? `${pct(t.p)}% of kills` : t.t === 'wave' ? 'each wave' : t.t === 'every' ? `every ${r1(t.sec)}s` : 'sometimes' });
   }
   if (st.luck > 0) eco.push(statTile('luck'));
   if (st.freeRerolls > 0) eco.push(statTile('freeRerolls'));
@@ -862,10 +869,10 @@ export function buildView(inp: BuildInput): BuildView {
   for (const p of inp.pizzas) if (p.perk === 'halfStomp') sus.push({ label: 'Half-slice stomps', num: p.enhanced ? 2 : 1, fmt: 'int', post: ' a wave', icon: '🧀', tone: 'up', from: [pzSrc(p)], note: `the first on ${p.name} take half a slice` });
   for (const p of inp.pizzas) if (p.perk === 'regen') sus.push({ label: 'Regrows a slice', num: p.enhanced ? 13 : 20, fmt: 'sec', pre: 'every ', icon: '🥗', tone: 'up', from: [pzSrc(p)], note: p.name });
   for (const pr of inp.procs) {
-    const e = pr.p.fx.find((x) => x.e === 'heal' || x.e === 'shield');
+    const e = pr.part.acts.find((x) => x.a === 'heal' || x.a === 'shield');
     const u = UPGRADE_BY_ID[pr.id];
-    if (!e || !u || (e.e !== 'heal' && e.e !== 'shield')) continue;
-    sus.push({ label: u.name, num: e.n, fmt: 'int', pre: '+', post: e.e === 'heal' ? ' slice' : ' shield', icon: u.icon, tone: 'up', from: [topSrc(u.id, pr.lvl)], note: `each wave · ${e.who === 'all' ? 'every pizza' : 'the weakest pizza'}` });
+    if (!e || !u || (e.a !== 'heal' && e.a !== 'shield')) continue;
+    sus.push({ label: u.name, num: e.n, fmt: 'int', pre: '+', post: e.a === 'heal' ? ' slice' : ' shield', icon: u.icon, tone: 'up', from: [topSrc(u.id, pr.lvl)], note: `each wave · ${e.to.to === 'everyPizza' ? 'every pizza' : 'the weakest pizza'}` });
   }
   for (const id of inp.armed) {
     const u = UPGRADE_BY_ID[id];
@@ -883,10 +890,10 @@ export function buildView(inp: BuildInput): BuildView {
     if (st.superStart > 0) ps.push({ label: 'Starts each wave', num: pct(Math.min(1, st.superStart)), fmt: 'pct', icon: '🍫', tone: 'up', from: from('superStart'), note: 'charged' });
     if (inp.inWave) ps.push({ label: 'Meter now', num: pct(inp.meter), fmt: 'pct', icon: '⚡', tone: 'flat', from: [] });
   } else if (a) {
-    ps.push({ label: a.name, num: 0, fmt: 'text', text: a.trigger.t === 'always' ? 'ALWAYS ON' : a.trigger.t === 'every' ? `EVERY ${r1(a.trigger.sec / passiveBoost(st.superGain).timer)}s` : 'PASSIVE', icon: '✨', img: inp.peel.img, tone: 'up', from: [{ key: 'peel', name: inp.peel.name, img: inp.peel.img, tone: 'up', tip: describeAbility(a) }], note: describeAbility(a), big: true });
-    if (st.superGain !== 1 && (a.trigger.t === 'every' || a.trigger.t === 'smack' || a.trigger.t === 'kill')) ps.push({ label: a.trigger.t === 'every' ? 'Fires faster' : 'More likely', num: a.trigger.t === 'every' ? passiveBoost(st.superGain).timer : passiveBoost(st.superGain).chance, fmt: 'x', icon: '🔋', tone: tone('superGain'), from: from('superGain') });
+    ps.push({ label: a.name, num: 0, fmt: 'text', text: a.kind === 'always' ? 'ALWAYS ON' : a.kind === 'every' ? `EVERY ${r1((a.seconds ?? 0) / passiveBoost(st.superGain).timer)}s` : 'PASSIVE', icon: '✨', img: inp.peel.img, tone: 'up', from: [{ key: 'peel', name: inp.peel.name, img: inp.peel.img, tone: 'up', tip: describeAbility(a) }], note: describeAbility(a), big: true });
+    if (st.superGain !== 1 && (a.kind === 'every' || a.kind === 'smack' || a.kind === 'kill')) ps.push({ label: a.kind === 'every' ? 'Fires faster' : 'More likely', num: a.kind === 'every' ? passiveBoost(st.superGain).timer : passiveBoost(st.superGain).chance, fmt: 'x', icon: '🔋', tone: tone('superGain'), from: from('superGain') });
   }
-  if (a && meterTiles) ps.push({ label: 'What it does', num: 0, fmt: 'text', text: a.trigger.t === 'auto' ? 'AUTO' : 'ACTIVE', icon: '📜', tone: 'flat', from: [], note: describeAbility(a) });
+  if (a && meterTiles) ps.push({ label: 'What it does', num: 0, fmt: 'text', text: a.kind === 'auto' ? 'AUTO' : 'ACTIVE', icon: '📜', tone: 'flat', from: [], note: describeAbility(a) });
   if (inp.hero.smack !== 1) ps.push({ label: 'Hero smacks', num: inp.hero.smack, fmt: 'x', icon: '🦸', tone: inp.hero.smack > 1 ? 'up' : 'down', from: [{ key: 'peel', name: inp.peel.name, img: inp.peel.img, tone: 'up' }] });
   if (inp.hero.reach !== 1) ps.push({ label: 'Hero reach', num: inp.hero.reach, fmt: 'x', icon: '📏', tone: inp.hero.reach > 1 ? 'up' : 'down', from: [{ key: 'peel', name: inp.peel.name, img: inp.peel.img, tone: 'up' }] });
   if (inp.hero.meter !== 1) ps.push({ label: 'Hero meter', num: inp.hero.meter, fmt: 'x', icon: '🔋', tone: inp.hero.meter > 1 ? 'up' : 'down', from: [{ key: 'peel', name: inp.peel.name, img: inp.peel.img, tone: 'up' }] });

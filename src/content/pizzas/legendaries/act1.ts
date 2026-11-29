@@ -12,8 +12,8 @@ import { Pizza, type PizzaType } from '../../../data/pizzaDefs';
 import { PizzaId, PizzaPerk, Shape, Base, Route, Crust } from '../../../data/pizzaNames';
 import { ToppingArt } from '../../../data/toppingArt';
 import { Rarity } from '../../../data/rarity';
-import { Cond, Effect, Guard, Outlives, Scope, Unit } from '../../../effects';
-import { Batable, C, Custom } from '../../../data/perkVocab';
+import { Action, Cond, Effect, Guard, Outlives, Scope, Unit } from '../../../effects';
+import { Batable, Custom } from '../../../data/perkVocab';
 
 export const pizzas: PizzaType[] = [
   Pizza({
@@ -27,13 +27,9 @@ export const pizzas: PizzaType[] = [
     effects: [
       Effect.Defend(
         Guard.Early,
-        C(Custom.Ladle),
-        { scope: Scope.Field, when: Cond.All(Cond.Alive, Cond.Not(Cond.Haunted)) },
-      ),
-      Effect.WaveStart(
-        C(Custom.LadleReady),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
+        Action.Custom(Custom.Ladle),
+      ).Scope(Scope.Field).Only(Cond.All(Cond.Alive, Cond.Not(Cond.Haunted))),
+      Effect.WaveStart(Action.Custom(Custom.LadleReady)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
     ],
   }),
   Pizza({
@@ -46,9 +42,8 @@ export const pizzas: PizzaType[] = [
     effects: [
       Effect.Every(
         Unit.Seconds(15),
-        C(Custom.Tray),
-        { fireIf: Cond.AnyFoot(Cond.All(Batable, Cond.Down(Unit.Px(300)))) },
-      ),
+        Action.Custom(Custom.Tray),
+      ).Only(Cond.AnyFoot(Cond.All(Batable, Cond.Down(Unit.Px(300))))),
     ],
   }),
   Pizza({
@@ -60,14 +55,8 @@ export const pizzas: PizzaType[] = [
       scene: [2],
     },
     effects: [
-      Effect.WaveClose(
-        C(Custom.BakeFreshen),
-        { scope: Scope.Field },
-      ),
-      Effect.WaveStart(
-        C(Custom.FirstBake),
-        { scope: Scope.Field },
-      ),
+      Effect.WaveClose(Action.Custom(Custom.BakeFreshen)).Scope(Scope.Field),
+      Effect.WaveStart(Action.Custom(Custom.FirstBake)).Scope(Scope.Field),
     ],
   }),
 ];

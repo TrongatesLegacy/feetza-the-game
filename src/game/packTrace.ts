@@ -80,18 +80,18 @@ export function traced<T extends object>(name: string, obj: T): T {
 /** A registry Map, traced in dev as `traced` does. */
 export function tracedMap<K, V>(name: string, m: Map<K, V>): Map<K, V> {
   if (!DEV) return m;
-  const P = Map.prototype;
+  const proto = Map.prototype;
   const all = () => noteGet(name, '*');
   Object.assign(m, {
-    get: (k: K) => (noteGet(name, String(k)), P.get.call(m, k)),
-    has: (k: K) => (noteGet(name, String(k)), P.has.call(m, k)),
-    set: (k: K, v: V) => (noteSet(name, String(k)), P.set.call(m, k, v)),
-    delete: (k: K) => (noteSet(name, String(k)), P.delete.call(m, k)),
-    keys: () => (all(), P.keys.call(m)),
-    values: () => (all(), P.values.call(m)),
-    entries: () => (all(), P.entries.call(m)),
-    forEach: (fn: (v: V, k: K, mm: Map<K, V>) => void, self?: unknown) => (all(), P.forEach.call(m, fn, self)),
-    [Symbol.iterator]: () => (all(), P.entries.call(m)),
+    get: (k: K) => (noteGet(name, String(k)), proto.get.call(m, k)),
+    has: (k: K) => (noteGet(name, String(k)), proto.has.call(m, k)),
+    set: (k: K, v: V) => (noteSet(name, String(k)), proto.set.call(m, k, v)),
+    delete: (k: K) => (noteSet(name, String(k)), proto.delete.call(m, k)),
+    keys: () => (all(), proto.keys.call(m)),
+    values: () => (all(), proto.values.call(m)),
+    entries: () => (all(), proto.entries.call(m)),
+    forEach: (fn: (v: V, k: K, mm: Map<K, V>) => void, self?: unknown) => (all(), proto.forEach.call(m, fn, self)),
+    [Symbol.iterator]: () => (all(), proto.entries.call(m)),
   });
   return m;
 }

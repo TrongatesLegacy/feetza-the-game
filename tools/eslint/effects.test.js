@@ -14,7 +14,7 @@ const run = (name, cases) => {
   ran += cases.valid.length + cases.invalid.length;
 };
 
-const IMPORTS = "import { Effect, Op, Stat, Unit, UnitKind, Action, At, Pay, Nth, Enh, Grows, Source, Custom } from '../effects';\n";
+const IMPORTS = "import { Effect, Op, Stat, Unit, UnitKind, Action, At, Pay, Nth, Enh, Grows, Source, Custom, Scope } from '../effects';\n";
 const code = (s) => IMPORTS + s;
 
 // ——— one effect per line ———
@@ -502,6 +502,44 @@ run('no-gameplay-in-timers', {
   });
 }
 
+// ——— one vocabulary: no old shorthand (tools/eslint/procs.js) ———
+run('no-old-shorthand', {
+  valid: [
+    code("const a = Ability('Neon Pulse', [\n  Effect.Every(\n    Unit.Seconds(5),\n    Action.Damage(Unit.Mult(2.5), Target.All),\n  ),\n], Look.Zap(Colour.Pink));"),
+    code('const e = Effect.OnKill(\n  Unit.Chance(15),\n  Action.Summon(Ally.FriendlyGhost),\n).Cap(Unit.Chance(60));'),
+    code('const e = Effect.Every(\n  Unit.Seconds(15),\n  Action.Custom(Custom.Meteor),\n).At(Pick.Random(InPlay)).Reset(Reset.Wave);'),
+    code("const t = Topping({ id: 'flour', effects: [\n  Effect.OnKill(\n    Unit.Chance(20),\n    Action.Damage(Unit.Mult(1), Target.Killed(Unit.Px(150))),\n  ),\n], look: Look.Burst(Colour.White) });"),
+    // a stat's own options are an object (not a trigger), and a hex colour outside a look is the art's business
+    code('const s = Effect.Stat(Stat.Damage, Op.Add(Unit.Amount(1)), { phase: Phase.Peel });'),
+    code('const tint = 0xff5a3c;'),
+    // runtime code that builds actions
+    code('k.host.runFx([Action.Chain(Unit.Mult(2), Unit.Count(2), Target.Struck)], { foot: f }, 0x9fd8ff);'),
+    // a promise's then is a call, not a name defined
+    code('p.then(() => 1);'),
+    // other data with a `t` that isn't a trigger
+    code("const row = { t: 'wave', x: 1, y: 2 };"),
+  ],
+  invalid: [
+    { code: code("const a = ab('Neon Pulse', every(5), [D(2.5, all)], PINK, 'zap');"), errors: [{ messageId: 'builder' }, { messageId: 'builder' }] },
+    { code: code("const p = pr(kill(0.2), [ST(1, hit(100))], 0xffffff, 'burst');"), errors: [{ messageId: 'builder' }, { messageId: 'builder' }] },
+    { code: code('const x = P.TH;'), errors: [{ messageId: 'namespace' }] },
+    { code: code('const t = TRIG.every(6);'), errors: [{ messageId: 'namespace' }] },
+    { code: code('const e = Effect.Proc(proc);'), errors: [{ messageId: 'removed' }] },
+    { code: code('const a = Action.Seq(Action.Apply(Status.Slow(Unit.Seconds(3), Unit.Percent(40))), Action.Show(Look.Sticky));'), errors: [{ messageId: 'removed' }, { messageId: 'removed' }, { messageId: 'removed' }, { messageId: 'removed' }] },
+    { code: code('const a = Action.Ability(fx);'), errors: [{ messageId: 'removed' }] },
+    { code: code("const t = ProcTopping({ id: 'flour', proc });"), errors: [{ messageId: 'procTopping' }] },
+    { code: code("const f = { e: 'dmg', x: 2, at: { to: 'all' } };"), errors: [{ messageId: 'oldData' }] },
+    { code: code("const a = { trigger: { t: 'every', sec: 5 }, fx: [] };"), errors: [{ messageId: 'oldData' }, { messageId: 'oldData' }] },
+    { code: code('const e = Effect.OnKill(Action.Custom(Custom.Meteor), { scope: Scope.Each, chance: Unit.Chance(5) });'), errors: [{ messageId: 'options' }] },
+    { code: code('const e = Effect.Every(Unit.Seconds(15), Action.Custom(Custom.Meteor), { reset: Reset.Wave });'), errors: [{ messageId: 'options' }] },
+    { code: code("const a = Ability('x', list, Look.Burst(0xff5a3c));"), errors: [{ messageId: 'hex' }, { messageId: 'hex' }] },
+    { code: code("const t = Topping({ id: 'x', effects, look: { style: 'burst', colour: 0xff5a3c } });"), errors: [{ messageId: 'hex' }] },
+    { code: code('const e = Effect.PeelClock(Unit.Seconds(5), from, Cond.Ready, acts, { fireIf: Cond.Ready });'), errors: [{ messageId: 'options' }] },
+    { code: code('const m = { then: () => 1 };'), errors: [{ messageId: 'then' }] },
+    { code: code('class X { then() { return 1; } }'), errors: [{ messageId: 'then' }] },
+  ],
+});
+
 // ——— all the rules together, over several fix passes (a list's fix first, then its calls') ———
 {
   const linter = new Linter({ configType: 'flat' });
@@ -513,9 +551,9 @@ run('no-gameplay-in-timers', {
       rules: Object.fromEntries(Object.keys(plugin.rules).map((r) => [`effects/${r}`, 'error'])),
     },
   ];
-  const before = code("  stat('x', [Effect.Stat('damage', Op.Add(Unit.Amount(1))), Effect.OnKill(Action.Custom(Custom.Meteor), { chance: Unit.Chance(5) })]);");
+  const before = code("  stat('x', [Effect.Stat('damage', Op.Add(Unit.Amount(1))), Effect.OnKill(Unit.Chance(5), Action.Custom(Custom.Meteor)).Scope(Scope.Each)]);");
   const after = code(
-    "  stat('x', [\n    Effect.Stat(\n      Stat.Damage,\n      Op.Add(Unit.Amount(1)),\n    ),\n    Effect.OnKill(\n      Action.Custom(Custom.Meteor),\n      { chance: Unit.Chance(5) },\n    ),\n  ]);",
+    "  stat('x', [\n    Effect.Stat(\n      Stat.Damage,\n      Op.Add(Unit.Amount(1)),\n    ),\n    Effect.OnKill(\n      Unit.Chance(5),\n      Action.Custom(Custom.Meteor),\n    ).Scope(Scope.Each),\n  ]);",
   );
   const r = linter.verifyAndFix(before, config, { filename: 'x.ts' });
   assert.deepEqual(r.messages, []);

@@ -8,7 +8,8 @@
 import { aliasTweens, clockOf } from '../core/clock';
 import Phaser from 'phaser';
 import { HOVER_Y, TABLE_Y } from '../config';
-import { P, type Effect, type Vfx } from './abilities';
+import type { Vfx } from './abilities';
+import type { ActionData } from '../effects/actions';
 import { rollEvent, type EventId } from './events';
 import type { Clickable } from './arena';
 import type { Foot } from './Foot';
@@ -16,13 +17,12 @@ import type { Fx } from './Fx';
 import type { Pizza } from './Pizza';
 import { Projectiles } from './projectiles';
 import type { Run } from './Run';
-import { Trick, applyAll, Effect as Eff, Op, Phase, Stat, Unit, type EffectData, type TrickId } from '../effects';
+import { Action, Flight, Hit, Prop, Target, Trick, applyAll, Effect as Eff, Op, Phase, Stat, Unit, type EffectData, type TrickId } from '../effects';
 import { Source, type SourceKey } from '../effects/source';
 import type { Ledger } from '../effects/ledger';
 import { audio } from '../systems/audio';
 import { crand } from '../systems/cosmeticRandom';
 
-const { hit, D, B, ST, TH } = P;
 
 export interface KitHost {
   sc: Phaser.Scene;
@@ -42,7 +42,7 @@ export interface KitHost {
   /** A full smack on this foot (Fold Over, Echo Chamber). */
   hitFoot(f: Foot, x: number, y: number): void;
   /** tag: where the STATS tab files the damage ('kit' when unset). */
-  effects(fx: Effect[], ctx: { foot?: Foot; x?: number; y?: number }, color: number, vfx: Vfx, tag?: string): void;
+  effects(fx: ActionData[], ctx: { foot?: Foot; x?: number; y?: number }, color: number, vfx: Vfx, tag?: string): void;
   /** Tips (heat's tip rate applied by the scene). */
   tips(n: number, x: number, y: number): void;
   heal(p: Pizza, n: number): void;
@@ -206,7 +206,7 @@ export class ToppingKit {
     if (!l || Math.random() >= 0.2 + 0.1 * ticks(l)) return;
     const f = this.nearest(x, y, 900);
     if (!f) return;
-    this.h.effects([TH('napkin', 'straight', 0, hit(), { on: [ST(0.5, hit())] })], { foot: f }, 0xfff4e0, 'burst');
+    this.h.effects([Action.Throw(Prop.Napkin, Flight.Straight, Hit.None, Target.Struck, Action.Stun(Unit.Seconds(0.5), Target.Struck))], { foot: f }, 0xfff4e0, 'burst');
     this.h.fx.quip(x, y - 60, 'NAPKIN!', '#fff4e0', 30);
   }
 
@@ -621,7 +621,7 @@ export class ToppingKit {
         this.h.fx.explosion(f.cx, f.cy, 130);
         this.h.fx.quip(f.x, f.cy - 140, 'WOOD-FIRED!', '#ff9f1c', 40);
         audio.sfx('sfx_fire', { volume: 0.8 });
-        this.again(() => this.h.effects([D(4, hit()), B(1, 3, hit())], { foot: f }, 0xff7a2a, 'fire', 'kit:woodfired'), f);
+        this.again(() => this.h.effects([Action.Damage(Unit.Mult(4), Target.Struck), Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Struck)], { foot: f }, 0xff7a2a, 'fire', 'kit:woodfired'), f);
       },
     });
   }

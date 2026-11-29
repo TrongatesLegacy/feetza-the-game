@@ -4,7 +4,7 @@
 import type { Foot } from '../game/Foot';
 import type { Pizza } from '../game/Pizza';
 import type { HitQuery } from './perHit';
-import type { ChargeFromId } from './charged';
+import type { ChargeFromId } from './peelClock';
 
 export const GameEvent = {
   /** Every frame of a wave. */

@@ -6,6 +6,7 @@
 //
 // Each kind's tags() returns these (src/effects/kind.ts KindSpec).
 
+import type { ActionKindId } from './actions';
 import type { CondData } from './cond';
 import type { StatKey } from './stats';
 
@@ -31,8 +32,8 @@ export const TriggerKind = {
   OnLost: 'onLost',
   PerHit: 'perHit',
   WaveClose: 'waveClose',
-  OnSlam: 'onSlam',
   Charged: 'charged',
+  PeelClock: 'peelClock',
   OnLosses: 'onLosses',
 } as const;
 export type TriggerKindId = (typeof TriggerKind)[keyof typeof TriggerKind];
@@ -40,7 +41,7 @@ export type TriggerKindId = (typeof TriggerKind)[keyof typeof TriggerKind];
 type OpTag = 'add' | 'mul' | 'set' | 'on' | 'atLeast' | 'atMost' | 'none';
 type ScopeTag = 'table' | 'each' | 'sum' | 'target' | 'alive' | 'field' | 'own';
 type StatusTag = 'burn' | 'slow' | 'stun' | 'freeze' | 'stone';
-type ActionTag = 'tips' | 'reroll' | 'heal' | 'meter' | 'crust' | 'knock' | 'damage' | 'ability' | 'area' | 'relane';
+type ActionTag = Exclude<ActionKindId, 'burn' | 'slow' | 'stun' | 'freeze' | 'stone' | 'later' | 'otherwise' | 'announce' | 'custom' | 'summon'>;
 /** A condition's name, or one inside a Not / AnyFoot. */
 type CondId = Exclude<CondData['c'], 'all' | 'any' | 'not' | 'anyFoot'>;
 type CondTag = `${'' | 'not:' | 'anyFoot:' | 'not:anyFoot:' | 'anyFoot:not:'}${CondId}`;
@@ -59,8 +60,6 @@ export type TagId =
   | `trick:${string}`
   | `shop:${string}`
   | `deal:${string}`
-  | `proc:${string}`
-  | `procFx:${string}`
   | `onPick:${string}`
   | `ally:${string}`
   | `charge:${string}`
@@ -87,9 +86,6 @@ export const Tag = {
   Shop: (id: string): TagId => `shop:${id}`,
   /** A deal rule (src/effects/deal.ts). */
   Deal: (id: string): TagId => `deal:${id}`,
-  /** A proc's trigger, and each of its effects (src/effects/proc.ts). */
-  Proc: (t: string): TagId => `proc:${t}`,
-  ProcFx: (e: string): TagId => `procFx:${e}`,
   /** What happens when it's picked (src/effects/onPick.ts). */
   OnPick: (id: string): TagId => `onPick:${id}`,
   Ally: (id: string): TagId => `ally:${id}`,

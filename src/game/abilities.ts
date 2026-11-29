@@ -1,6 +1,25 @@
-// Peel abilities: every peel but the Classic has its own, used in place of the Peel Slam.
-// Shiny peels share their base peel's ability. Abilities are built from shared triggers and effects
-// so the game can run (and describe) all of them the same way.
+// Peel abilities: every peel but the Classic has its own, used in place of the Peel Slam. Shiny peels share their base
+// peel's ability. An ability is declared like any other item (docs/effects-plan.md, "Procs and peel abilities"):
+//
+//   Ability(
+//     'Neon Pulse',
+//     [
+//       Effect.Every(
+//         Unit.Seconds(5),
+//         Action.Damage(Unit.Mult(2.5), Target.All),
+//         Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.All),
+//       ),
+//     ],
+//     Look.Zap(Colour.Pink),
+//   )
+//
+// - Its effects: its ability's trigger (Effect.Charged for a meter ability, Every, OnSmack, OnKill, OnStomp, WaveStart,
+//   or always-on Effect.Stat lines), then any passive part (a throwing peel's throw, a hero's passive), which runs like
+//   a topping's proc. The first effect is the ability (with an always-on ability, the stats it starts with); what
+//   comes after is its passive part.
+// - Its look: its colour and style (the element its hits show, its meter ability's big moment: src/game/abilityFx.ts).
+// - Its words come from its effects (the 'full' register: src/effects/actionWords.ts); `.Text(…)` writes them by hand
+//   (the heroes' and gods' signature moves, whose numbers are their moves').
 //
 // Damage is in "smacks": ×1 is one smack at your current damage, so abilities grow with your toppings.
 
@@ -8,159 +27,184 @@ import type { Stats } from '../data/upgrades';
 import { slamPrompt } from '../systems/gamepad';
 import { runHeatRank } from './heatRules';
 import { FOOT_BY_ID, zombifiableType } from '../data/feet';
+import { Action, Colour, Effect, Flight, Hit, Meter, Op, Prop, Stat, Target, Unit, effects, type ActionData, type EffectData, type LookData, type Vfx } from '../effects';
+import type { StatData } from '../effects/stat';
+import { styleFor } from '../effects/looks';
+import { withField } from '../effects/chain';
+import { joinPhrases, statPhrase, type Phrase } from '../effects/words';
+import { Look } from '../data/perkVocab';
+import { Move, type MoveId } from '../data/moveNames';
+import type { Mult } from '../effects/units';
 
-export type Target =
-  | { to: 'all' }
-  /** Feet within r of the peel. */
-  | { to: 'peel'; r: number }
-  /** The foot that set it off (the one smacked, killed or stomping), and anything within r of it. */
-  | { to: 'hit'; r?: number }
-  | { to: 'random'; n: number }
-  /** The feet closest to the pizzas. */
-  | { to: 'front'; n: number }
-  /** The healthiest feet (bosses first). */
-  | { to: 'toughest'; n: number }
-  /** Feet within r of any pizza. */
-  | { to: 'pizzas'; r: number }
-  /** Blasts: pick n feet (random, front-most or toughest) and hit everything within r of each. */
-  | { to: 'blast'; n: number; r: number; pick: 'random' | 'front' | 'toughest' };
+export type { Vfx } from '../effects';
+export { throwCount } from '../effects/actionWords';
 
 type NumStat = { [K in keyof Stats]: Stats[K] extends number ? K : never }[keyof Stats];
+export type { NumStat };
 
-export type Effect =
-  | { e: 'dmg'; x: number; at: Target; knock?: number }
-  | { e: 'burn'; x: number; sec: number; at: Target }
-  | { e: 'slow'; pct: number; sec: number; at: Target }
-  | { e: 'stun'; sec: number; at: Target; freeze?: boolean }
-  | { e: 'knock'; px: number; at: Target }
-  | { e: 'mark'; mult: number; sec: number; at: Target }
-  | { e: 'chain'; x: number; jumps: number; at: Target }
-  | { e: 'execute'; below: number; at: Target }
-  | { e: 'heal'; n: number; who: 'weakest' | 'all' }
-  | { e: 'shield'; n: number; who: 'weakest' | 'all' }
-  | { e: 'fresh'; n: number; who: 'weakest' | 'all' }
-  | { e: 'tips'; n: number }
-  | { e: 'stat'; mods: Partial<Record<NumStat, number>> }
-  /** A hand-built move (hero signature moves, src/game/heroMoves.ts): the scene's hero director runs it by id. */
-  | { e: 'move'; id: string }
-  | ThrowFx;
+/** What kind of ability it is: how it goes off. */
+export type AbilityKind = 'active' | 'auto' | 'every' | 'smack' | 'kill' | 'stomp' | 'wave' | 'always';
 
-/** How a thrown prop flies (see src/game/projectiles.ts). */
-export type ThrowHow = 'lob' | 'straight' | 'bounce' | 'pierce' | 'ricochet' | 'boomerang' | 'explode' | 'stick' | 'split' | 'roll' | 'beam';
-
-/** A drawn prop thrown from the peel's head: one per foot `at` picks. Its hit lands when it arrives. */
-export interface ThrowFx {
-  e: 'throw';
-  /** Prop key in THROW_PROPS (art: t_<prop> in src/content/props/throws.ts). */
-  prop: ThrowProp;
-  how: ThrowHow;
-  /** First hit, in smacks (0: no damage, just its riders). */
-  x: number;
-  at: Target;
-  /** Bounce, ricochet and boomerang: the later hits, in smacks each. */
-  more?: number[];
-  /** Explode: blast radius. Roll: half-height of the lane it rolls through. */
-  r?: number;
-  /** Explode: smacks dealt to the other feet in the blast. */
-  splash?: number;
-  knock?: number;
-  /** Stick: seconds the prop stays on the foot. */
-  stick?: number;
-  /** Stick: seconds the foot can't see (its next stomp misses). */
-  blind?: number;
-  /** Ropes every foot it hits together for this many seconds (the lasso). */
-  tether?: number;
-  /** Riders on every foot it hits (their target is that foot). */
-  on?: Effect[];
+/** One part of an ability (its own, or its passive part), as the game reads it. */
+export interface AbilityPart {
+  kind: AbilityKind;
+  /** The trigger it's declared as (null: always-on stats only). */
+  effect: EffectData | null;
+  /** What it does when it goes off. */
+  acts: ActionData[];
+  /** A timed one's seconds. */
+  seconds?: number;
+  /** A smack's or a kill's chance. */
+  chance?: number;
+  /** Its always-on stats. */
+  stats?: StatData[];
 }
-
-/** Every prop that can be thrown: [one, many] for the descriptions. */
-export const THROW_PROPS = {
-  tomato: ['tomato slice', 'tomato slices'],
-  toenail: ['toenail clipping', 'toenail clippings'],
-  polish: ['blob of nail polish', 'blobs of nail polish'],
-  coin: ['stolen coin', 'stolen coins'],
-  crust: ['crust chunk', 'crust chunks'],
-  plate: ['plate', 'plates'],
-  duck: ['rubber duck', 'rubber ducks'],
-  ring: ['life ring', 'life rings'],
-  pineapple: ['pineapple ring', 'pineapple rings'],
-  spinach: ['can of spinach', 'cans of spinach'],
-  grenade: ['pepper grenade', 'pepper grenades'],
-  square: ['square slice', 'square slices'],
-  dumbbell: ['dumbbell', 'dumbbells'],
-  dough: ['sticky dough ball', 'sticky dough balls'],
-  rattle: ['rattle', 'rattles'],
-  football: ['football', 'footballs'],
-  bowling: ['bowling ball', 'bowling balls'],
-  cannon: ['cannonball', 'cannonballs'],
-  flatbread: ['flatbread', 'flatbreads'],
-  pie: ['cream pie', 'cream pies'],
-  olive: ['olive', 'olives'],
-  clutter: ['piece of clutter', 'pieces of clutter'],
-  coconut: ['coconut', 'coconuts'],
-  lasso: ['lasso', 'lassos'],
-  skateboard: ['skateboard', 'skateboards'],
-  // topping throws (src/content/props/toppings3.ts)
-  anchovy: ['anchovy', 'anchovies'],
-  meatball: ['meatball', 'meatballs'],
-  pizzacutter: ['pizza cutter', 'pizza cutters'],
-  calzone: ['calzone', 'calzones'],
-  napkin: ['napkin', 'napkins'],
-  cloche: ['covered dish', 'covered dishes'],
-  wheelcutter: ['rolling cutter', 'rolling cutters'],
-  // hero props (src/content/props/heroes.ts)
-  wingrang: ['wing-boomerang', 'wing-boomerangs'],
-  shield: ['star shield', 'star shields'],
-  arrow: ['trick arrow', 'trick arrows'],
-  card: ['playing card', 'playing cards'],
-  bolt: ['blaster bolt', 'blaster bolts'],
-  rocket: ['rocket', 'rockets'],
-  crescent: ['crescent dart', 'crescent darts'],
-  // god props (src/content/props/gods.ts)
-  hammer: ['thunder hammer', 'thunder hammers'],
-  // King Leonidas (src/content/props/leonidas.ts)
-  spear: ['Spartan spear', 'Spartan spears'],
-} as const;
-export type ThrowProp = keyof typeof THROW_PROPS;
-
-export type Trigger =
-  /** Charge the meter, then fire it (Space, the controller's slam button, or a tap on the meter). */
-  | { t: 'active' }
-  /** Fires by itself when the meter fills. */
-  | { t: 'auto' }
-  | { t: 'every'; sec: number }
-  | { t: 'smack'; p: number }
-  | { t: 'kill'; p: number }
-  /** When a foot stomps a pizza. */
-  | { t: 'stomp' }
-  /** At the start of every wave. */
-  | { t: 'wave' }
-  /** Always on: changes your stats. */
-  | { t: 'always' };
-
-export type Vfx = 'burst' | 'frost' | 'fire' | 'zap' | 'rain' | 'heal' | 'gold' | 'ink' | 'wind' | 'slam';
 
 export interface Ability {
   name: string;
-  trigger: Trigger;
-  fx: Effect[];
-  /** A second, passive part (the throwing peels keep their ability and add a throw). */
-  also?: { trigger: Trigger; fx: Effect[] };
+  /** What it declares: its ability, then its passive part. */
+  effects: EffectData[];
+  /** Its theme: its colour and style (and any action kind's own look). */
+  look: LookData;
+  // ——— read from the declaration (by Ability()) ———
+  /** Its own part (its kind, actions and numbers are also on the ability itself). */
+  own: AbilityPart;
+  kind: AbilityKind;
+  acts: ActionData[];
+  seconds?: number;
+  chance?: number;
+  /** Its own trigger (null: always-on stats, or Zombie Outbreak, whose moments are the outbreak's). */
+  main: EffectData | null;
+  /** A second, passive part (the throwing peels keep their ability and add a throw), run like a topping's proc. */
+  also?: AbilityPart;
+  /** Its always-on stats (both parts'), on the ledger's Peel phase. */
+  stats: StatData[];
   /** Meter speed for active and auto abilities (1 = the Peel Slam's). */
   charge: number;
   color: number;
   vfx: Vfx;
-  /** Hand-written description (hero peels): replaces the generated one. `{slam}` becomes the meter prompt. */
+  /** Hand-written words (hero peels): replace the generated ones. `{slam}` becomes the meter prompt. */
   desc?: string;
-  /** Hand-built peels (heroes) stage their own big moment, so the generic flash and shout are skipped. */
+  /** Hand-built peels (heroes: its ability is a Move) stage their own big moment, so the generic flash and shout are
+   *  skipped. */
   custom?: boolean;
   /** Zombie Outbreak (the Zombie Toes peel, and every zombified foot peel on top of its foot's own ability): run by
    * src/game/zombiePeel.ts, its numbers in ZOMBIE_PERK. */
   zombie?: boolean;
   /** A hero with no button: his move goes off by itself, once a wave, when this many slices have gone this wave (the
-   *  Incredible Bulk: 3). Declared as Effect.OnLosses (src/game/peelEffects.ts). */
+   *  Incredible Bulk: 3; Effect.OnLosses). */
   losses?: number;
+}
+
+/** An ability's chains. */
+export interface AbilityMods {
+  /** Its words, by hand (`{slam}`: the meter prompt). */
+  Text(desc: string): Ability & AbilityMods;
+}
+
+/** A part from its trigger: its kind, its actions and numbers. */
+export function partOf(e: EffectData): AbilityPart {
+  switch (e.kind) {
+    case 'charged':
+      return { kind: e.meter === Meter.Auto ? 'auto' : 'active', effect: e, acts: e.actions };
+    case 'every':
+      return { kind: 'every', effect: e, acts: e.actions, seconds: e.seconds };
+    case 'onSmack':
+      return { kind: 'smack', effect: e, acts: e.actions, chance: e.chance };
+    case 'onKill':
+      return { kind: 'kill', effect: e, acts: e.actions, chance: e.chance };
+    case 'onStomp':
+      return { kind: 'stomp', effect: e, acts: e.actions };
+    case 'waveStart':
+      return { kind: 'wave', effect: e, acts: e.actions };
+    case 'onLosses':
+      return { kind: 'always', effect: e, acts: e.actions };
+    case 'stat':
+      return { kind: 'always', effect: null, acts: [] };
+    default:
+      throw new Error(`[abilities] an ability can't be a ${e.kind}`);
+  }
+}
+
+const ABILITY_MODS: AbilityMods = {
+  Text(this: Ability & AbilityMods, desc: string) {
+    return withField(this, 'desc', desc);
+  },
+};
+
+/** A peel's ability: its name, what it declares (at least one effect), and its look. */
+export function Ability(name: string, list: readonly [EffectData, ...EffectData[]], look: LookData): Ability & AbilityMods {
+  const all = [...list];
+  // the ability is its first effect (an always-on one: the stats it starts with); the rest is its passive part
+  let n = 1;
+  if (all[0].kind === 'stat') while (n < all.length && all[n].kind === 'stat') n++;
+  const own = { ...partOf(all[0]), stats: all.slice(0, n).filter((e): e is StatData => e.kind === 'stat') };
+  const rest = all.slice(n);
+  const triggers = rest.filter((e) => e.kind !== 'stat');
+  if (triggers.length > 1) throw new Error(`[abilities] ${name}: an ability has at most one passive part`);
+  const also: AbilityPart | undefined = rest.length ? { ...(triggers[0] ? partOf(triggers[0]) : { kind: 'always', effect: null, acts: [] }), stats: rest.filter((e): e is StatData => e.kind === 'stat') } : undefined;
+  const st = styleFor(look, 'damage', { style: 'burst', colour: Colour.Gold });
+  const stats = all.filter((e): e is StatData => e.kind === 'stat');
+  // (one Effect.Stat a stat: two would fold as two adds, not their sum)
+  if (import.meta.env?.DEV && new Set(stats.map((e) => e.stat)).size !== stats.length) console.error(`[abilities] ${name} declares a stat twice: one Effect.Stat a stat`);
+  const main = own.effect;
+  const charge = main?.kind === 'charged' ? (main.speed ?? 1) : 1;
+  const a: Ability = {
+    name,
+    effects: all,
+    look,
+    own,
+    kind: own.kind,
+    acts: own.acts,
+    ...(own.seconds === undefined ? {} : { seconds: own.seconds }),
+    ...(own.chance === undefined ? {} : { chance: own.chance }),
+    main,
+    ...(also ? { also } : {}),
+    stats,
+    charge,
+    color: st.colour,
+    vfx: st.style,
+    ...(own.acts.some((x) => x.a === 'move') ? { custom: true } : {}),
+    ...(main?.kind === 'onLosses' ? { losses: main.n } : {}),
+  };
+  return Object.assign(Object.create(ABILITY_MODS) as AbilityMods, a);
+}
+
+/** A hero's or a god's signature: its hand-built move on the meter (pressed when it's full), how fast the meter
+ *  fills, its look, its words by hand (the move's numbers are the move's own), and any passive part. */
+export function Signature(name: string, move: MoveId, speed: Mult, look: LookData, desc: string, ...passive: EffectData[]): Ability {
+  return Ability(
+    name,
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Move(move),
+      ).Speed(speed),
+      ...passive,
+    ],
+    look,
+  ).Text(desc);
+}
+
+/** A hero with no button (the Incredible Bulk): his move goes off by itself, once a wave, at the third slice lost. */
+export function NoButton(name: string, move: MoveId, look: LookData, desc: string): Ability {
+  return Ability(
+    name,
+    [
+      Effect.OnLosses(
+        Unit.Count(3),
+        Action.Move(move),
+      ),
+    ],
+    look,
+  ).Text(desc);
+}
+
+/** Zombie Outbreak's own peel: all it does is the outbreak's (its smacks turn feet, its kills heal: declared in
+ *  src/game/peelEffects.ts, run by src/game/zombiePeel.ts), so it declares nothing of its own. */
+export function Outbreak(name: string, look: LookData): Ability {
+  const st = styleFor(look, 'damage', { style: 'burst', colour: Colour.Gold });
+  return { name, effects: [], look, own: { kind: 'always', effect: null, acts: [] }, kind: 'always', acts: [], main: null, stats: [], charge: 1, color: st.colour, vfx: st.style, zombie: true };
 }
 
 /** Zombie Outbreak's numbers (src/game/zombiePeel.ts). Damage in smacks. */
@@ -183,700 +227,4788 @@ export const ZOMBIE_PERK = {
 };
 
 export function isPassive(a: Ability): boolean {
-  return a.trigger.t !== 'active';
+  return a.kind !== 'active';
 }
 
 export function usesMeter(a: Ability): boolean {
-  return a.trigger.t === 'active' || a.trigger.t === 'auto';
-}
-
-// ——— builders ———
-const all: Target = { to: 'all' };
-const peel = (r = 220): Target => ({ to: 'peel', r });
-const hit = (r?: number): Target => ({ to: 'hit', r });
-const rnd = (n: number): Target => ({ to: 'random', n });
-const front = (n: number): Target => ({ to: 'front', n });
-const tough = (n: number): Target => ({ to: 'toughest', n });
-const nearP = (r = 200): Target => ({ to: 'pizzas', r });
-const BL = (n: number, r: number, pick: 'random' | 'front' | 'toughest' = 'random'): Target => ({ to: 'blast', n, r, pick });
-
-const D = (x: number, at: Target, knock?: number): Effect => ({ e: 'dmg', x, at, knock });
-const B = (x: number, sec: number, at: Target): Effect => ({ e: 'burn', x, sec, at });
-const S = (pct: number, sec: number, at: Target): Effect => ({ e: 'slow', pct, sec, at });
-const ST = (sec: number, at: Target): Effect => ({ e: 'stun', sec, at });
-const FZ = (sec: number, at: Target): Effect => ({ e: 'stun', sec, at, freeze: true });
-const K = (px: number, at: Target): Effect => ({ e: 'knock', px, at });
-const M = (mult: number, sec: number, at: Target): Effect => ({ e: 'mark', mult, sec, at });
-const C = (x: number, jumps: number, at: Target = hit()): Effect => ({ e: 'chain', x, jumps, at });
-const EX = (below: number, at: Target): Effect => ({ e: 'execute', below, at });
-const H = (n: number, who: 'weakest' | 'all' = 'weakest'): Effect => ({ e: 'heal', n, who });
-const SH = (n: number, who: 'weakest' | 'all' = 'weakest'): Effect => ({ e: 'shield', n, who });
-const FR = (n: number, who: 'weakest' | 'all' = 'all'): Effect => ({ e: 'fresh', n, who });
-const T = (n: number): Effect => ({ e: 'tips', n });
-const STAT = (mods: Partial<Record<NumStat, number>>): Effect => ({ e: 'stat', mods });
-/** Throw a prop: TH('tomato', 'bounce', 2, rnd(1), { more: [1.5, 1] }). */
-const TH = (prop: ThrowProp, how: ThrowHow, x: number, at: Target, opts: Omit<ThrowFx, 'e' | 'prop' | 'how' | 'x' | 'at'> = {}): ThrowFx => ({ e: 'throw', prop, how, x, at, ...opts });
-
-/** Builders shared with the topping procs. */
-export const P = { all, peel, hit, rnd, front, tough, nearP, BL, D, B, S, ST, FZ, K, M, C, EX, H, SH, FR, T, STAT, TH };
-
-const act: Trigger = { t: 'active' };
-const auto: Trigger = { t: 'auto' };
-const every = (sec: number): Trigger => ({ t: 'every', sec });
-const smack = (p: number): Trigger => ({ t: 'smack', p });
-const kill = (p: number): Trigger => ({ t: 'kill', p });
-const stomp: Trigger = { t: 'stomp' };
-const wave: Trigger = { t: 'wave' };
-const always: Trigger = { t: 'always' };
-
-export const TRIG = {
-  every: (sec: number): Trigger => ({ t: 'every', sec }),
-  smack: (p: number): Trigger => ({ t: 'smack', p }),
-  kill: (p: number): Trigger => ({ t: 'kill', p }),
-  stomp: { t: 'stomp' } as Trigger,
-  wave: { t: 'wave' } as Trigger,
-};
-
-/** A topping proc: an ability-style trigger and effects, scaled by the topping's level. */
-export interface Proc {
-  trigger: Trigger;
-  fx: Effect[];
-  color: number;
-  vfx: Vfx;
-}
-
-/** Level scaling for topping procs: +50% effect per extra level, more often, a little longer. */
-export function scaleProc(p: Proc, lvl: number): Proc {
-  if (lvl <= 1) return p;
-  const k = 1 + 0.5 * (lvl - 1);
-  const more = 1 + 0.25 * (lvl - 1);
-  const trig: Trigger =
-    p.trigger.t === 'smack' || p.trigger.t === 'kill'
-      ? { ...p.trigger, p: Math.min(0.9, +(p.trigger.p * more).toFixed(2)) }
-      : p.trigger.t === 'every'
-        ? { t: 'every', sec: +(p.trigger.sec / (1 + 0.2 * (lvl - 1))).toFixed(1) }
-        : p.trigger;
-  const fx = p.fx.map((e): Effect => {
-    switch (e.e) {
-      case 'dmg':
-      case 'burn':
-      case 'chain':
-        return { ...e, x: +(e.x * k).toFixed(2) };
-      case 'mark':
-        return { ...e, mult: +(1 + (e.mult - 1) * k).toFixed(2) };
-      case 'slow':
-        return { ...e, pct: Math.min(0.8, +(e.pct * (1 + 0.2 * (lvl - 1))).toFixed(2)) };
-      case 'stun':
-        return { ...e, sec: +(e.sec * more).toFixed(1) };
-      case 'tips':
-        return { ...e, n: Math.round(e.n * k) };
-      case 'throw':
-        return {
-          ...e,
-          x: +(e.x * k).toFixed(2),
-          more: e.more?.map((m) => +(m * k).toFixed(2)),
-          splash: e.splash === undefined ? undefined : +(e.splash * k).toFixed(2),
-          on: e.on?.map((r) => scaleProc({ trigger: p.trigger, fx: [r], color: p.color, vfx: p.vfx }, lvl).fx[0]),
-        };
-      default:
-        return e;
-    }
-  });
-  return { ...p, trigger: trig, fx };
-}
-
-/** Short form for topping cards: "Every 8s: hit 3 random feet and nearby for 5×, then burn them (1×/s, 3s)." (× = your smack damage) */
-export function describeProc(p: Proc): string {
-  const sameAt = (a: Effect, b: Effect | undefined) => !!b && 'at' in a && 'at' in b && JSON.stringify(a.at) === JSON.stringify(b.at);
-  const parts = p.fx.map((f, i) => shortEffect(f, sameAt(f, p.fx[i - 1])));
-  return `${shortTrigger(p.trigger)}: ${parts.join(', then ')}.`;
-}
-
-function shortWho(t: Target): string {
-  switch (t.to) {
-    case 'all':
-      return 'every foot';
-    case 'peel':
-      return 'feet near the peel';
-    case 'hit':
-      return t.r ? 'it and nearby feet' : 'it';
-    case 'random':
-      return t.n === 1 ? 'a random foot' : `${t.n} random feet`;
-    case 'front':
-      return t.n === 1 ? 'the front foot' : `the ${t.n} front feet`;
-    case 'toughest':
-      return t.n === 1 ? 'the toughest foot' : `the ${t.n} toughest feet`;
-    case 'pizzas':
-      return 'feet near pizzas';
-    case 'blast':
-      return `${t.n === 1 ? (t.pick === 'front' ? 'the front foot' : t.pick === 'toughest' ? 'the toughest foot' : 'a random foot') : `${t.n} ${t.pick === 'front' ? 'front' : t.pick === 'toughest' ? 'toughest' : 'random'} feet`} and nearby`;
-  }
-}
-
-function shortEffect(f: Effect, same: boolean): string {
-  const w = (t: Target) => (same ? 'them' : shortWho(t));
-  switch (f.e) {
-    case 'dmg':
-      return `hit ${w(f.at)} for ${fmtX(f.x)}${f.knock && f.knock > 300 ? ' with knockback' : ''}`;
-    case 'burn':
-      return `burn ${w(f.at)} (${fmtX(f.x)}/s, ${sec(f.sec)})`;
-    case 'slow':
-      return `slow ${w(f.at)} ${Math.round(f.pct * 100)}% (${sec(f.sec)})`;
-    case 'stun':
-      return `${f.freeze ? 'freeze' : 'stun'} ${w(f.at)} ${sec(f.sec)}`;
-    case 'knock':
-      return `knock ${w(f.at)} back`;
-    case 'mark':
-      return `mark ${w(f.at)}: ${fmtX(f.mult)} damage taken (${sec(f.sec)})`;
-    case 'chain':
-      return `chain lightning from ${w(f.at)} to ${f.jumps} more (${fmtX(f.x)})`;
-    case 'throw':
-      return throwText(f, true);
-    default:
-      return effectText(f);
-  }
-}
-
-function shortTrigger(t: Trigger): string {
-  switch (t.t) {
-    case 'every':
-      return `Every ${sec(t.sec)}`;
-    case 'smack':
-      return `${Math.round(t.p * 100)}% of smacks`;
-    case 'kill':
-      return `${Math.round(t.p * 100)}% of kills`;
-    case 'stomp':
-      return 'On a stomp';
-    case 'wave':
-      return 'Each wave';
-    default:
-      return triggerText(t);
-  }
-}
-
-const RED = 0xff5a3c;
-const ORANGE = 0xff9f1c;
-const GOLD = 0xffd23f;
-const GREEN = 0x7be04a;
-const CYAN = 0x5fd8ff;
-const BLUE = 0x4c7dff;
-const PURPLE = 0xa77dff;
-const PINK = 0xff7ad9;
-const WHITE = 0xffffff;
-const BROWN = 0xb07a3a;
-
-/** A peel's ability: its trigger and at least one effect (an ability that does nothing doesn't compile: step 4's
- *  guard, docs/effects-plan.md). */
-function ab(name: string, trigger: Trigger, fx: readonly [Effect, ...Effect[]], color: number, vfx: Vfx, charge = 1): Ability {
-  return { name, trigger, fx: [...fx], charge, color, vfx };
-}
-
-/** Zombie Outbreak's own peel: all it does is the outbreak's (its smacks turn feet, its kills heal: declared in
- *  src/game/peelEffects.ts, run by src/game/zombiePeel.ts), so it has no effects of its own. */
-function outbreak(name: string, color: number, vfx: Vfx): Ability {
-  return { name, trigger: always, fx: [], charge: 1, color, vfx, zombie: true };
-}
-
-/** A throwing peel: its ability, plus a passive throw. */
-function plus(a: Ability, trigger: Trigger, ...fx: Effect[]): Ability {
-  return { ...a, also: { trigger, fx } };
+  return a.kind === 'active' || a.kind === 'auto';
 }
 
 /** Ability per peel type (shiny peels use their base type's key). */
 export const ABILITIES: Record<string, Ability> = {
   // ——— Classic, Golden Crust and jewellery ———
-  classic: ab('Peel Slam', act, [D(10, all, 1100)], GOLD, 'slam'),
-  marble: ab('Marble Run', act, [D(6, all, 600), ST(2, all)], WHITE, 'burst', 1.1),
-  copper: ab('Copper Conductor', smack(0.25), [C(1.2, 3)], ORANGE, 'zap'),
-  neon: ab('Neon Pulse', every(5), [D(2.5, all), S(0.3, 2, all)], PINK, 'zap'),
-  obsidian: ab('Obsidian Edge', always, [STAT({ critChance: 0.1, critMult: 1 })], PURPLE, 'burst'),
-  silver: ab('Silver Lining', wave, [SH(1, 'all'), H(1, 'weakest'), T(15)], WHITE, 'heal'),
-  gold: ab('Midas Slam', act, [D(9, all, 1000), T(40)], GOLD, 'gold'),
-  ruby: ab('Ruby Rage', kill(0.4), [D(2, hit(180)), B(1, 3, hit(180))], RED, 'fire'),
-  sapphire: ab('Sapphire Tide', auto, [D(6, all, 900), S(0.4, 4, all)], BLUE, 'wind', 0.9),
-  emerald: ab('Emerald Grove', every(8), [H(1, 'weakest'), D(3, nearP(220))], GREEN, 'heal'),
-  amethyst: ab('Amethyst Hex', act, [M(2, 6, all), D(4, all)], PURPLE, 'zap'),
-  pearl: ab('Pearl Shell', wave, [SH(2, 'all')], WHITE, 'heal'),
-  diamond: ab('Diamond Storm', act, [D(16, all, 1200), ST(1.5, all)], CYAN, 'slam', 0.85),
+  classic: Ability(
+    'Peel Slam',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(10), Target.All).Knock(Unit.Amount(1100)),
+      ),
+    ],
+    Look.Slam(Colour.Gold),
+  ),
+  marble: Ability(
+    'Marble Run',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(6), Target.All).Knock(Unit.Amount(600)),
+        Action.Stun(Unit.Seconds(2), Target.All),
+      ).Speed(Unit.Mult(1.1)),
+    ],
+    Look.Burst(Colour.White),
+  ),
+  copper: Ability(
+    'Copper Conductor',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Chain(Unit.Mult(1.2), Unit.Count(3), Target.Smacked()),
+      ),
+    ],
+    Look.Zap(Colour.Orange),
+  ),
+  neon: Ability(
+    'Neon Pulse',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(2.5), Target.All),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.All),
+      ),
+    ],
+    Look.Zap(Colour.Pink),
+  ),
+  obsidian: Ability(
+    'Obsidian Edge',
+    [
+      Effect.Stat(
+        Stat.CritChance,
+        Op.Add(Unit.Chance(10)),
+      ),
+      Effect.Stat(
+        Stat.CritMult,
+        Op.Add(Unit.Percent(100)),
+      ),
+    ],
+    Look.Burst(Colour.Purple),
+  ),
+  silver: Ability(
+    'Silver Lining',
+    [
+      Effect.WaveStart(
+        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+        Action.Tips(Unit.Amount(15)),
+      ),
+    ],
+    Look.Heal(Colour.White),
+  ),
+  gold: Ability(
+    'Midas Slam',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(9), Target.All).Knock(Unit.Amount(1000)),
+        Action.Tips(Unit.Amount(40)),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  ruby: Ability(
+    'Ruby Rage',
+    [
+      Effect.OnKill(
+        Unit.Chance(40),
+        Action.Damage(Unit.Mult(2), Target.Killed(Unit.Px(180))),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Killed(Unit.Px(180))),
+      ),
+    ],
+    Look.Fire(Colour.Red),
+  ),
+  sapphire: Ability(
+    'Sapphire Tide',
+    [
+      Effect.Charged(
+        Meter.Auto,
+        Action.Damage(Unit.Mult(6), Target.All).Knock(Unit.Amount(900)),
+        Action.Slow(Unit.Percent(40), Unit.Seconds(4), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Wind(Colour.Blue),
+  ),
+  emerald: Ability(
+    'Emerald Grove',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+        Action.Damage(Unit.Mult(3), Target.NearPizzas(Unit.Px(220))),
+      ),
+    ],
+    Look.Heal(Colour.Green),
+  ),
+  amethyst: Ability(
+    'Amethyst Hex',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Mark(Unit.Mult(2), Unit.Seconds(6), Target.All),
+        Action.Damage(Unit.Mult(4), Target.All),
+      ),
+    ],
+    Look.Zap(Colour.Purple),
+  ),
+  pearl: Ability(
+    'Pearl Shell',
+    [
+      Effect.WaveStart(Action.Shield(Unit.Count(2), Target.EveryPizza)),
+    ],
+    Look.Heal(Colour.White),
+  ),
+  diamond: Ability(
+    'Diamond Storm',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(16), Target.All).Knock(Unit.Amount(1200)),
+        Action.Stun(Unit.Seconds(1.5), Target.All),
+      ).Speed(Unit.Mult(0.85)),
+    ],
+    Look.Slam(Colour.Cyan),
+  ),
 
   // ——— Mastered (prestige): stronger takes on the Crust peels ———
-  'master:classic': ab('Grand Peel Slam', act, [D(14, all, 1300), ST(1.5, all)], GOLD, 'slam', 1.15),
-  'master:marble': ab('Marble Avalanche', act, [D(9, all, 800), ST(3, all)], WHITE, 'burst', 1.1),
-  'master:copper': ab('Tesla Coil', smack(0.4), [C(1.5, 5)], ORANGE, 'zap'),
-  'master:neon': ab('Neon Rave', every(3.5), [D(3, all), S(0.35, 2, all)], PINK, 'zap'),
-  'master:obsidian': ab('Volcanic Glass', always, [STAT({ critChance: 0.18, critMult: 1.8 })], PURPLE, 'burst'),
-  'master:silver': ab('Silver Service', wave, [SH(2, 'all'), H(1, 'all'), T(30)], WHITE, 'heal'),
-  'master:gold': ab('King Midas', act, [D(13, all, 1100), T(90)], GOLD, 'gold', 1.1),
-  'master:ruby': ab('Heart of Fire', kill(0.6), [D(3, hit(220)), B(1.5, 4, hit(220))], RED, 'fire'),
-  'master:sapphire': ab('Tidal Wave', auto, [D(9, all, 1200), S(0.5, 5, all)], BLUE, 'wind', 1),
-  'master:emerald': ab('Evergreen', every(6), [H(1, 'all'), D(4, nearP(240))], GREEN, 'heal'),
-  'master:amethyst': ab('Grand Hex', act, [M(2.5, 8, all), D(6, all)], PURPLE, 'zap', 1.1),
-  'master:pearl': ab('Oyster Fortress', wave, [SH(3, 'all'), FR(1)], WHITE, 'heal'),
-  'master:diamond': ab('Forever', act, [D(22, all, 1400), ST(2.5, all)], CYAN, 'slam', 0.9),
+  'master:classic': Ability(
+    'Grand Peel Slam',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(14), Target.All).Knock(Unit.Amount(1300)),
+        Action.Stun(Unit.Seconds(1.5), Target.All),
+      ).Speed(Unit.Mult(1.15)),
+    ],
+    Look.Slam(Colour.Gold),
+  ),
+  'master:marble': Ability(
+    'Marble Avalanche',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(9), Target.All).Knock(Unit.Amount(800)),
+        Action.Stun(Unit.Seconds(3), Target.All),
+      ).Speed(Unit.Mult(1.1)),
+    ],
+    Look.Burst(Colour.White),
+  ),
+  'master:copper': Ability(
+    'Tesla Coil',
+    [
+      Effect.OnSmack(
+        Unit.Chance(40),
+        Action.Chain(Unit.Mult(1.5), Unit.Count(5), Target.Smacked()),
+      ),
+    ],
+    Look.Zap(Colour.Orange),
+  ),
+  'master:neon': Ability(
+    'Neon Rave',
+    [
+      Effect.Every(
+        Unit.Seconds(3.5),
+        Action.Damage(Unit.Mult(3), Target.All),
+        Action.Slow(Unit.Percent(35), Unit.Seconds(2), Target.All),
+      ),
+    ],
+    Look.Zap(Colour.Pink),
+  ),
+  'master:obsidian': Ability(
+    'Volcanic Glass',
+    [
+      Effect.Stat(
+        Stat.CritChance,
+        Op.Add(Unit.Chance(18)),
+      ),
+      Effect.Stat(
+        Stat.CritMult,
+        Op.Add(Unit.Percent(180)),
+      ),
+    ],
+    Look.Burst(Colour.Purple),
+  ),
+  'master:silver': Ability(
+    'Silver Service',
+    [
+      Effect.WaveStart(
+        Action.Shield(Unit.Count(2), Target.EveryPizza),
+        Action.Heal(Unit.Count(1), Target.EveryPizza),
+        Action.Tips(Unit.Amount(30)),
+      ),
+    ],
+    Look.Heal(Colour.White),
+  ),
+  'master:gold': Ability(
+    'King Midas',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(13), Target.All).Knock(Unit.Amount(1100)),
+        Action.Tips(Unit.Amount(90)),
+      ).Speed(Unit.Mult(1.1)),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'master:ruby': Ability(
+    'Heart of Fire',
+    [
+      Effect.OnKill(
+        Unit.Chance(60),
+        Action.Damage(Unit.Mult(3), Target.Killed(Unit.Px(220))),
+        Action.Burn(Unit.Mult(1.5), Unit.Seconds(4), Target.Killed(Unit.Px(220))),
+      ),
+    ],
+    Look.Fire(Colour.Red),
+  ),
+  'master:sapphire': Ability(
+    'Tidal Wave',
+    [
+      Effect.Charged(
+        Meter.Auto,
+        Action.Damage(Unit.Mult(9), Target.All).Knock(Unit.Amount(1200)),
+        Action.Slow(Unit.Percent(50), Unit.Seconds(5), Target.All),
+      ),
+    ],
+    Look.Wind(Colour.Blue),
+  ),
+  'master:emerald': Ability(
+    'Evergreen',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Heal(Unit.Count(1), Target.EveryPizza),
+        Action.Damage(Unit.Mult(4), Target.NearPizzas(Unit.Px(240))),
+      ),
+    ],
+    Look.Heal(Colour.Green),
+  ),
+  'master:amethyst': Ability(
+    'Grand Hex',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Mark(Unit.Mult(2.5), Unit.Seconds(8), Target.All),
+        Action.Damage(Unit.Mult(6), Target.All),
+      ).Speed(Unit.Mult(1.1)),
+    ],
+    Look.Zap(Colour.Purple),
+  ),
+  'master:pearl': Ability(
+    'Oyster Fortress',
+    [
+      Effect.WaveStart(
+        Action.Shield(Unit.Count(3), Target.EveryPizza),
+        Action.Freshen(Unit.Count(1), Target.EveryPizza),
+      ),
+    ],
+    Look.Heal(Colour.White),
+  ),
+  'master:diamond': Ability(
+    'Forever',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(22), Target.All).Knock(Unit.Amount(1400)),
+        Action.Stun(Unit.Seconds(2.5), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Slam(Colour.Cyan),
+  ),
 
   // ——— Ultra-rare event jewels ———
-  'ultra:rosegold': ab('Rose Gold Bloom', every(6), [D(3, rnd(3)), T(3)], PINK, 'gold'),
-  'ultra:platinum': ab('Platinum Drones', every(2.5), [D(2, front(1)), C(1, 2, front(1))], WHITE, 'zap'),
-  'ultra:opal': ab('Fire Opal', smack(0.35), [B(1.4, 4, hit(160)), S(0.25, 2, hit(160))], ORANGE, 'fire'),
-  'ultra:goldfeather': ab('Golden Flock', every(4), [D(3, rnd(4)), T(2)], GOLD, 'rain'),
-  'ultra:prism': ab('Prism Break', act, [D(12, all, 1000), M(1.6, 6, all), ST(1.5, all)], WHITE, 'slam', 0.95),
-  'ultra:blackdiamond': ab('Black Diamond', always, [STAT({ critChance: 0.15, critMult: 1.5, damage: 2 })], PURPLE, 'burst'),
-  'ultra:crownjewel': ab('Crown Jewels', act, [D(10, all, 1000), SH(1, 'all'), T(50)], GOLD, 'gold', 0.95),
-  'ultra:cosmic': ab('Big Bang', auto, [D(14, all, 1300), ST(2, all)], PURPLE, 'slam', 0.9),
+  'ultra:rosegold': Ability(
+    'Rose Gold Bloom',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(3), Target.Random(Unit.Count(3))),
+        Action.Tips(Unit.Amount(3)),
+      ),
+    ],
+    Look.Gold(Colour.Pink),
+  ),
+  'ultra:platinum': Ability(
+    'Platinum Drones',
+    [
+      Effect.Every(
+        Unit.Seconds(2.5),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(1))),
+        Action.Chain(Unit.Mult(1), Unit.Count(2), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    Look.Zap(Colour.White),
+  ),
+  'ultra:opal': Ability(
+    'Fire Opal',
+    [
+      Effect.OnSmack(
+        Unit.Chance(35),
+        Action.Burn(Unit.Mult(1.4), Unit.Seconds(4), Target.Smacked(Unit.Px(160))),
+        Action.Slow(Unit.Percent(25), Unit.Seconds(2), Target.Smacked(Unit.Px(160))),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'ultra:goldfeather': Ability(
+    'Golden Flock',
+    [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Damage(Unit.Mult(3), Target.Random(Unit.Count(4))),
+        Action.Tips(Unit.Amount(2)),
+      ),
+    ],
+    Look.Rain(Colour.Gold),
+  ),
+  'ultra:prism': Ability(
+    'Prism Break',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(12), Target.All).Knock(Unit.Amount(1000)),
+        Action.Mark(Unit.Mult(1.6), Unit.Seconds(6), Target.All),
+        Action.Stun(Unit.Seconds(1.5), Target.All),
+      ).Speed(Unit.Mult(0.95)),
+    ],
+    Look.Slam(Colour.White),
+  ),
+  'ultra:blackdiamond': Ability(
+    'Black Diamond',
+    [
+      Effect.Stat(
+        Stat.CritChance,
+        Op.Add(Unit.Chance(15)),
+      ),
+      Effect.Stat(
+        Stat.CritMult,
+        Op.Add(Unit.Percent(150)),
+      ),
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(2)),
+      ),
+    ],
+    Look.Burst(Colour.Purple),
+  ),
+  'ultra:crownjewel': Ability(
+    'Crown Jewels',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(10), Target.All).Knock(Unit.Amount(1000)),
+        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Tips(Unit.Amount(50)),
+      ).Speed(Unit.Mult(0.95)),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'ultra:cosmic': Ability(
+    'Big Bang',
+    [
+      Effect.Charged(
+        Meter.Auto,
+        Action.Damage(Unit.Mult(14), Target.All).Knock(Unit.Amount(1300)),
+        Action.Stun(Unit.Seconds(2), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Slam(Colour.Purple),
+  ),
 
   // ——— Places ———
-  'place:trattoria': ab('House Special', wave, [H(1, 'weakest'), T(6)], RED, 'heal'),
-  'place:rooftop': ab('Rooftop Lights', every(6), [D(3, rnd(3)), ST(1, rnd(3))], GOLD, 'zap'),
-  'place:beach': ab('Rogue Wave', act, [K(1400, all), D(5, all), S(0.4, 3, all)], CYAN, 'wind'),
-  'place:diner': ab('Jukebox Hit', act, [D(7, all), ST(2.5, all)], PINK, 'zap'),
-  'place:lodge': ab('Cabin Fever', every(7), [FZ(2, front(2)), D(2, front(2))], CYAN, 'frost'),
-  'place:space': ab('Zero-G', act, [K(1600, all), ST(3, all)], PURPLE, 'wind', 1.1),
-  'place:kitchen': ab('Mise en Place', always, [STAT({ damage: 2, radius: 4 })], WHITE, 'burst'),
-  'place:oldtown': ab('Bell Toll', every(9), [D(4, all), ST(0.8, all)], BROWN, 'burst'),
-  'place:pier': ab('Sea Spray', smack(0.3), [S(0.35, 3, hit(200)), D(0.8, hit(200))], CYAN, 'wind'),
-  'place:rink': ab('Spin Out', act, [D(6, all), ST(2, all), K(800, all)], PINK, 'wind'),
-  'place:slopes': ab('Whiteout', auto, [FZ(3, all)], WHITE, 'frost', 1),
-  'place:cellar': ab('Dark Cellar', every(5), [D(4, tough(1)), M(1.5, 4, tough(1))], PURPLE, 'ink'),
+  'place:trattoria': Ability(
+    'House Special',
+    [
+      Effect.WaveStart(
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+        Action.Tips(Unit.Amount(6)),
+      ),
+    ],
+    Look.Heal(Colour.Red),
+  ),
+  'place:rooftop': Ability(
+    'Rooftop Lights',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(3), Target.Random(Unit.Count(3))),
+        Action.Stun(Unit.Seconds(1), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Zap(Colour.Gold),
+  ),
+  'place:beach': Ability(
+    'Rogue Wave',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Knock(Unit.Amount(1400), Target.All),
+        Action.Damage(Unit.Mult(5), Target.All),
+        Action.Slow(Unit.Percent(40), Unit.Seconds(3), Target.All),
+      ),
+    ],
+    Look.Wind(Colour.Cyan),
+  ),
+  'place:diner': Ability(
+    'Jukebox Hit',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(7), Target.All),
+        Action.Stun(Unit.Seconds(2.5), Target.All),
+      ),
+    ],
+    Look.Zap(Colour.Pink),
+  ),
+  'place:lodge': Ability(
+    'Cabin Fever',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Freeze(Unit.Seconds(2), Target.Front(Unit.Count(2))),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(2))),
+      ),
+    ],
+    Look.Frost(Colour.Cyan),
+  ),
+  'place:space': Ability(
+    'Zero-G',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Knock(Unit.Amount(1600), Target.All),
+        Action.Stun(Unit.Seconds(3), Target.All),
+      ).Speed(Unit.Mult(1.1)),
+    ],
+    Look.Wind(Colour.Purple),
+  ),
+  'place:kitchen': Ability(
+    'Mise en Place',
+    [
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(2)),
+      ),
+      Effect.Stat(
+        Stat.Radius,
+        Op.Add(Unit.Px(4)),
+      ),
+    ],
+    Look.Burst(Colour.White),
+  ),
+  'place:oldtown': Ability(
+    'Bell Toll',
+    [
+      Effect.Every(
+        Unit.Seconds(9),
+        Action.Damage(Unit.Mult(4), Target.All),
+        Action.Stun(Unit.Seconds(0.8), Target.All),
+      ),
+    ],
+    Look.Burst(Colour.Brown),
+  ),
+  'place:pier': Ability(
+    'Sea Spray',
+    [
+      Effect.OnSmack(
+        Unit.Chance(30),
+        Action.Slow(Unit.Percent(35), Unit.Seconds(3), Target.Smacked(Unit.Px(200))),
+        Action.Damage(Unit.Mult(0.8), Target.Smacked(Unit.Px(200))),
+      ),
+    ],
+    Look.Wind(Colour.Cyan),
+  ),
+  'place:rink': Ability(
+    'Spin Out',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(6), Target.All),
+        Action.Stun(Unit.Seconds(2), Target.All),
+        Action.Knock(Unit.Amount(800), Target.All),
+      ),
+    ],
+    Look.Wind(Colour.Pink),
+  ),
+  'place:slopes': Ability(
+    'Whiteout',
+    [
+      Effect.Charged(
+        Meter.Auto,
+        Action.Freeze(Unit.Seconds(3), Target.All),
+      ),
+    ],
+    Look.Frost(Colour.White),
+  ),
+  'place:cellar': Ability(
+    'Dark Cellar',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(4), Target.Toughest(Unit.Count(1))),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(4), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    Look.Ink(Colour.Purple),
+  ),
 
   // ——— Acts: one for completing each act ———
-  'act:1': ab('Grand Opening', wave, [T(12), SH(1, 'weakest')], RED, 'gold'),
-  'act:2': ab('Heatwave', every(6), [B(1, 3, rnd(3)), S(0.2, 3, rnd(3))], ORANGE, 'fire'),
-  'act:3': ab('Orbit', every(7), [K(1000, front(2)), S(0.4, 3, front(2))], PURPLE, 'wind'),
-  'act:4': ab('Comfort Food', wave, [H(1, 'weakest'), FR(1)], 0xf2dfb0, 'heal'),
-  'act:5': ab('Riptide', smack(0.25), [S(0.35, 2.5, hit(160)), K(500, hit(160))], CYAN, 'wind'),
-  'act:6': ab('Long Night', kill(0.35), [FZ(1.2, hit(170)), D(1, hit(170))], BLUE, 'frost'),
-  'act:7': ab('KRAK!', act, [D(8, all, 1000), ST(1.5, all)], GOLD, 'slam'),
-  'act:8': ab('Thunderclap', smack(0.2), [C(1.3, 4)], CYAN, 'zap'),
-  'act:9': ab('Heroic Labours', always, [STAT({ damage: 2, bossDmg: 0.15 })], WHITE, 'burst'),
-  'act:10': ab('Curtain Call', auto, [D(12, all, 1200), ST(2, all), T(20)], GOLD, 'gold', 0.9),
+  'act:1': Ability(
+    'Grand Opening',
+    [
+      Effect.WaveStart(
+        Action.Tips(Unit.Amount(12)),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Gold(Colour.Red),
+  ),
+  'act:2': Ability(
+    'Heatwave',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Random(Unit.Count(3))),
+        Action.Slow(Unit.Percent(20), Unit.Seconds(3), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'act:3': Ability(
+    'Orbit',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Knock(Unit.Amount(1000), Target.Front(Unit.Count(2))),
+        Action.Slow(Unit.Percent(40), Unit.Seconds(3), Target.Front(Unit.Count(2))),
+      ),
+    ],
+    Look.Wind(Colour.Purple),
+  ),
+  'act:4': Ability(
+    'Comfort Food',
+    [
+      Effect.WaveStart(
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+        Action.Freshen(Unit.Count(1), Target.EveryPizza),
+      ),
+    ],
+    Look.Heal(Colour.Dough),
+  ),
+  'act:5': Ability(
+    'Riptide',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Slow(Unit.Percent(35), Unit.Seconds(2.5), Target.Smacked(Unit.Px(160))),
+        Action.Knock(Unit.Amount(500), Target.Smacked(Unit.Px(160))),
+      ),
+    ],
+    Look.Wind(Colour.Cyan),
+  ),
+  'act:6': Ability(
+    'Long Night',
+    [
+      Effect.OnKill(
+        Unit.Chance(35),
+        Action.Freeze(Unit.Seconds(1.2), Target.Killed(Unit.Px(170))),
+        Action.Damage(Unit.Mult(1), Target.Killed(Unit.Px(170))),
+      ),
+    ],
+    Look.Frost(Colour.Blue),
+  ),
+  'act:7': Ability(
+    'KRAK!',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(8), Target.All).Knock(Unit.Amount(1000)),
+        Action.Stun(Unit.Seconds(1.5), Target.All),
+      ),
+    ],
+    Look.Slam(Colour.Gold),
+  ),
+  'act:8': Ability(
+    'Thunderclap',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Chain(Unit.Mult(1.3), Unit.Count(4), Target.Smacked()),
+      ),
+    ],
+    Look.Zap(Colour.Cyan),
+  ),
+  'act:9': Ability(
+    'Heroic Labours',
+    [
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(2)),
+      ),
+      Effect.Stat(
+        Stat.BossDmg,
+        Op.Add(Unit.Percent(15)),
+      ),
+    ],
+    Look.Burst(Colour.White),
+  ),
+  'act:10': Ability(
+    'Curtain Call',
+    [
+      Effect.Charged(
+        Meter.Auto,
+        Action.Damage(Unit.Mult(12), Target.All).Knock(Unit.Amount(1200)),
+        Action.Stun(Unit.Seconds(2), Target.All),
+        Action.Tips(Unit.Amount(20)),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
 
   // ——— Wave events ———
-  'event:balloon': ab('Pop!', kill(0.35), [D(1.5, hit(200)), T(1)], RED, 'burst'),
-  'event:drone': ab('Air Support', every(3), [D(2, front(1))], CYAN, 'zap'),
-  'event:moth': ab('Moth Flame', smack(0.25), [B(1.2, 3, hit(150))], ORANGE, 'fire'),
-  'event:seagull': ab('Dive-Bomb', every(5), [D(4, rnd(2)), K(500, rnd(2))], GOLD, 'rain'),
-  'event:chest': ab('Treasure Trove', wave, [T(25)], GOLD, 'gold'),
-  'event:mimic': ab('Gotcha!', stomp, [D(5, hit()), ST(1.5, hit())], BROWN, 'burst'),
-  'event:sighting': ab('Hero Cameo', every(8), [TH('shield', 'ricochet', 2, rnd(1), { more: [2, 2] })], BLUE, 'burst'),
+  'event:balloon': Ability(
+    'Pop!',
+    [
+      Effect.OnKill(
+        Unit.Chance(35),
+        Action.Damage(Unit.Mult(1.5), Target.Killed(Unit.Px(200))),
+        Action.Tips(Unit.Amount(1)),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'event:drone': Ability(
+    'Air Support',
+    [
+      Effect.Every(
+        Unit.Seconds(3),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    Look.Zap(Colour.Cyan),
+  ),
+  'event:moth': Ability(
+    'Moth Flame',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Burn(Unit.Mult(1.2), Unit.Seconds(3), Target.Smacked(Unit.Px(150))),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'event:seagull': Ability(
+    'Dive-Bomb',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(4), Target.Random(Unit.Count(2))),
+        Action.Knock(Unit.Amount(500), Target.Random(Unit.Count(2))),
+      ),
+    ],
+    Look.Rain(Colour.Gold),
+  ),
+  'event:chest': Ability(
+    'Treasure Trove',
+    [
+      Effect.WaveStart(Action.Tips(Unit.Amount(25))),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'event:mimic': Ability(
+    'Gotcha!',
+    [
+      Effect.OnStomp(
+        Action.Damage(Unit.Mult(5), Target.Stomper()),
+        Action.Stun(Unit.Seconds(1.5), Target.Stomper()),
+      ),
+    ],
+    Look.Burst(Colour.Brown),
+  ),
+  'event:sighting': Ability(
+    'Hero Cameo',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Throw(Prop.StarShield, Flight.Ricochet(Unit.Mult(2), Unit.Mult(2)), Unit.Mult(2), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    Look.Burst(Colour.Blue),
+  ),
 
   // ——— Bosses and mini-bosses ———
-  'boss:bigfoot': ab('Big Stomp', act, [D(10, all, 1300), ST(0.8, all)], BROWN, 'slam', 0.95),
-  'boss:ironheel': ab('Piston Barrage', act, [D(6, rnd(6)), D(4, all)], ORANGE, 'rain'),
-  'boss:clownking': ab('Pie Face', every(5), [TH('pie', 'stick', 2, rnd(2), { stick: 2, blind: 3, on: [ST(2, hit())] })], PINK, 'burst'),
-  'boss:trex': ab('Extinction Roar', act, [K(1500, all), D(7, all), S(0.3, 4, all)], GREEN, 'wind'),
-  'boss:colossus': ab('Earthquake', auto, [D(9, all, 900), ST(1.2, all)], BROWN, 'slam', 0.9),
-  'boss:phantomking': ab('Possession', act, [M(2.2, 8, all), D(3, all)], PURPLE, 'ink'),
-  'boss:cosmiccroc': ab('Meteor Shower', act, [D(8, rnd(5)), B(1, 3, rnd(5))], ORANGE, 'rain'),
-  'boss:nonna': ab("Nonna's Slipper", every(4), [D(4, tough(1)), ST(1, tough(1))], RED, 'burst'),
-  'boss:gargoyle': ab('Stone Skin', wave, [SH(2, 'all')], 0xc7ccd4, 'heal'),
-  'boss:kraken': ab('Ink Burst', act, [S(0.6, 6, all), D(5, all)], PURPLE, 'ink'),
-  'boss:rinkqueen': ab('Triple Axel', act, [D(5, all), D(5, all), K(900, all)], PINK, 'wind'),
-  'boss:yeti': ab('Avalanche', act, [FZ(3.5, all), D(6, all)], WHITE, 'frost'),
-  'boss:headwaiter': ab('Silver Platter', smack(0.25), [D(1.2, hit(140)), ST(1.2, hit()), T(1)], WHITE, 'burst'),
-  'boss:sweep': ab('Clean Sweep', every(7), [K(900, front(4)), D(2, front(4))], BROWN, 'wind'),
-  'boss:sandcastle': ab('Moat', wave, [SH(1, 'all'), H(1, 'weakest')], GOLD, 'heal'),
-  'boss:shortorder': ab('Order Up!', kill(0.4), [D(2, hit(160)), B(1, 3, hit(160))], ORANGE, 'fire'),
-  'boss:iceskate': ab('Black Ice', smack(0.25), [FZ(1.5, hit(140))], CYAN, 'frost'),
-  'boss:ufotoe': ab('Tractor Beam', every(6), [K(1200, front(2)), ST(1.5, front(2))], GREEN, 'zap'),
-  'boss:doughboy': ab('Rising Dough', always, [STAT({ regenPerWave: 1, shrugChance: 0.08 })], 0xf2dfb0, 'heal'),
-  'boss:pigeonking': ab('Pigeon Army', every(3.5), [D(2, rnd(3))], 0x8f93ad, 'rain'),
-  'boss:jellyfish': ab('Sting', smack(0.3), [ST(1, hit(150)), D(0.8, hit(150))], PINK, 'zap'),
-  'boss:milkshake': ab('Brain Freeze', act, [FZ(3, all), M(1.5, 5, all)], PINK, 'frost'),
-  'boss:lumberjack': ab('Timber!', act, [D(14, front(3), 900)], BROWN, 'slam'),
-  'boss:poltergeist': ab('Grave Shove', every(5), [K(800, rnd(3)), D(2.5, rnd(3))], PURPLE, 'ink'),
+  'boss:bigfoot': Ability(
+    'Big Stomp',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(10), Target.All).Knock(Unit.Amount(1300)),
+        Action.Stun(Unit.Seconds(0.8), Target.All),
+      ).Speed(Unit.Mult(0.95)),
+    ],
+    Look.Slam(Colour.Brown),
+  ),
+  'boss:ironheel': Ability(
+    'Piston Barrage',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(6), Target.Random(Unit.Count(6))),
+        Action.Damage(Unit.Mult(4), Target.All),
+      ),
+    ],
+    Look.Rain(Colour.Orange),
+  ),
+  'boss:clownking': Ability(
+    'Pie Face',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Throw(Prop.CreamPie, Flight.Stick(Unit.Seconds(2)), Unit.Mult(2), Target.Random(Unit.Count(2)), Action.Stun(Unit.Seconds(2), Target.Struck)).Blinds(Unit.Seconds(3)),
+      ),
+    ],
+    Look.Burst(Colour.Pink),
+  ),
+  'boss:trex': Ability(
+    'Extinction Roar',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Knock(Unit.Amount(1500), Target.All),
+        Action.Damage(Unit.Mult(7), Target.All),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(4), Target.All),
+      ),
+    ],
+    Look.Wind(Colour.Green),
+  ),
+  'boss:colossus': Ability(
+    'Earthquake',
+    [
+      Effect.Charged(
+        Meter.Auto,
+        Action.Damage(Unit.Mult(9), Target.All).Knock(Unit.Amount(900)),
+        Action.Stun(Unit.Seconds(1.2), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Slam(Colour.Brown),
+  ),
+  'boss:phantomking': Ability(
+    'Possession',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Mark(Unit.Mult(2.2), Unit.Seconds(8), Target.All),
+        Action.Damage(Unit.Mult(3), Target.All),
+      ),
+    ],
+    Look.Ink(Colour.Purple),
+  ),
+  'boss:cosmiccroc': Ability(
+    'Meteor Shower',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(8), Target.Random(Unit.Count(5))),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Random(Unit.Count(5))),
+      ),
+    ],
+    Look.Rain(Colour.Orange),
+  ),
+  'boss:nonna': Ability(
+    'Nonna\'s Slipper',
+    [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Damage(Unit.Mult(4), Target.Toughest(Unit.Count(1))),
+        Action.Stun(Unit.Seconds(1), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'boss:gargoyle': Ability(
+    'Stone Skin',
+    [
+      Effect.WaveStart(Action.Shield(Unit.Count(2), Target.EveryPizza)),
+    ],
+    Look.Heal(Colour.Silver),
+  ),
+  'boss:kraken': Ability(
+    'Ink Burst',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Slow(Unit.Percent(60), Unit.Seconds(6), Target.All),
+        Action.Damage(Unit.Mult(5), Target.All),
+      ),
+    ],
+    Look.Ink(Colour.Purple),
+  ),
+  'boss:rinkqueen': Ability(
+    'Triple Axel',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(5), Target.All),
+        Action.Damage(Unit.Mult(5), Target.All),
+        Action.Knock(Unit.Amount(900), Target.All),
+      ),
+    ],
+    Look.Wind(Colour.Pink),
+  ),
+  'boss:yeti': Ability(
+    'Avalanche',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Freeze(Unit.Seconds(3.5), Target.All),
+        Action.Damage(Unit.Mult(6), Target.All),
+      ),
+    ],
+    Look.Frost(Colour.White),
+  ),
+  'boss:headwaiter': Ability(
+    'Silver Platter',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Damage(Unit.Mult(1.2), Target.Smacked(Unit.Px(140))),
+        Action.Stun(Unit.Seconds(1.2), Target.Smacked()),
+        Action.Tips(Unit.Amount(1)),
+      ),
+    ],
+    Look.Burst(Colour.White),
+  ),
+  'boss:sweep': Ability(
+    'Clean Sweep',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Knock(Unit.Amount(900), Target.Front(Unit.Count(4))),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(4))),
+      ),
+    ],
+    Look.Wind(Colour.Brown),
+  ),
+  'boss:sandcastle': Ability(
+    'Moat',
+    [
+      Effect.WaveStart(
+        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Heal(Colour.Gold),
+  ),
+  'boss:shortorder': Ability(
+    'Order Up!',
+    [
+      Effect.OnKill(
+        Unit.Chance(40),
+        Action.Damage(Unit.Mult(2), Target.Killed(Unit.Px(160))),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Killed(Unit.Px(160))),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'boss:iceskate': Ability(
+    'Black Ice',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Freeze(Unit.Seconds(1.5), Target.Smacked(Unit.Px(140))),
+      ),
+    ],
+    Look.Frost(Colour.Cyan),
+  ),
+  'boss:ufotoe': Ability(
+    'Tractor Beam',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Knock(Unit.Amount(1200), Target.Front(Unit.Count(2))),
+        Action.Stun(Unit.Seconds(1.5), Target.Front(Unit.Count(2))),
+      ),
+    ],
+    Look.Zap(Colour.Green),
+  ),
+  'boss:doughboy': Ability(
+    'Rising Dough',
+    [
+      Effect.Stat(
+        Stat.RegenPerWave,
+        Op.Add(Unit.PerWave(1)),
+      ),
+      Effect.Stat(
+        Stat.ShrugChance,
+        Op.Add(Unit.Chance(8)),
+      ),
+    ],
+    Look.Heal(Colour.Dough),
+  ),
+  'boss:pigeonking': Ability(
+    'Pigeon Army',
+    [
+      Effect.Every(
+        Unit.Seconds(3.5),
+        Action.Damage(Unit.Mult(2), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Rain(Colour.Pigeon),
+  ),
+  'boss:jellyfish': Ability(
+    'Sting',
+    [
+      Effect.OnSmack(
+        Unit.Chance(30),
+        Action.Stun(Unit.Seconds(1), Target.Smacked(Unit.Px(150))),
+        Action.Damage(Unit.Mult(0.8), Target.Smacked(Unit.Px(150))),
+      ),
+    ],
+    Look.Zap(Colour.Pink),
+  ),
+  'boss:milkshake': Ability(
+    'Brain Freeze',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Freeze(Unit.Seconds(3), Target.All),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(5), Target.All),
+      ),
+    ],
+    Look.Frost(Colour.Pink),
+  ),
+  'boss:lumberjack': Ability(
+    'Timber!',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(14), Target.Front(Unit.Count(3))).Knock(Unit.Amount(900)),
+      ),
+    ],
+    Look.Slam(Colour.Brown),
+  ),
+  'boss:poltergeist': Ability(
+    'Grave Shove',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Knock(Unit.Amount(800), Target.Random(Unit.Count(3))),
+        Action.Damage(Unit.Mult(2.5), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Ink(Colour.Purple),
+  ),
 
   // ——— The God Peel (src/game/peels.ts): its move and passive are in src/game/godMoves.ts ———
-  'god:pizzagods': {
-    name: 'Divine Feast',
-    trigger: act,
-    fx: [{ e: 'move', id: 'divineFeast' }],
-    charge: 0.8,
-    color: GOLD,
-    vfx: 'gold',
-    custom: true,
-    desc: 'Active ({slam}): a golden peel sweeps down from the heavens. Every foot takes ×25, is stunned for 3 s and burns (2×/s for 4 s); then every pizza gets a slice back (and 2 shields, the first time each wave), and you get +50 tips. Passive, Pantheon: every 3 s it throws a projectile borrowed at random from the throwing peels, at ×2.',
-  },
+  'god:pizzagods': Ability(
+    'Divine Feast',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Move(Move.DivineFeast),
+      ).Speed(Unit.Mult(0.8)),
+    ],
+    Look.Gold(Colour.Gold),
+  ).Text('Active ({slam}): a golden peel sweeps down from the heavens. Every foot takes ×25, is stunned for 3 s and burns (2×/s for 4 s); then every pizza gets a slice back (and 2 shields, the first time each wave), and you get +50 tips. Passive, Pantheon: every 3 s it throws a projectile borrowed at random from the throwing peels, at ×2.'),
 
   // ——— Feet ———
-  'foot:bob': plus(ab('Barefoot Basics', always, [STAT({ damage: 2 })], 0xf0c8a0, 'burst'), every(5), TH('toenail', 'pierce', 1.5, front(1))),
-  'foot:patty': plus(ab('Fresh Polish', always, [STAT({ critChance: 0.08 })], PINK, 'burst'), every(6), TH('polish', 'stick', 1, tough(1), { stick: 4, on: [M(1.5, 4, hit())] })),
-  'foot:sock': ab('Soggy Socks', smack(0.3), [S(0.35, 2.5, hit(130))], 0xd8e8f0, 'wind'),
-  'foot:baby': ab('Tiny Tantrum', every(4), [TH('rattle', 'bounce', 1.5, rnd(2), { more: [1.5] })], PINK, 'burst'),
-  'foot:flipflop': ab('Flip-Flop Slap', smack(0.2), [D(1, hit()), D(1, hit())], CYAN, 'burst'),
-  'foot:tina': ab('Little Piggies', every(5), [D(1.4, rnd(5))], PINK, 'rain'),
-  'foot:harold': ab('Hair Trigger', smack(0.25), [B(1, 3, hit(140))], BROWN, 'fire'),
-  'foot:sneaker': ab('Fresh Kicks', kill(0.3), [D(1.5, hit(160))], RED, 'burst'),
-  'foot:stan': ab('Stink Cloud', every(6), [D(2, peel(260)), S(0.25, 2, peel(260))], GREEN, 'ink'),
-  'foot:bella': ab('Pirouette', act, [D(6, all), K(900, all)], PINK, 'wind'),
-  'foot:boot': ab('Steel Toe', always, [STAT({ knockback: 120, damage: 1 })], 0x8a929e, 'burst'),
-  'foot:cowboy': ab('Lasso', every(6), [TH('lasso', 'bounce', 0, front(1), { more: [0], tether: 2, on: [ST(2, hit())] })], BROWN, 'wind'),
-  'foot:skate': ab('Cold Shoulder', smack(0.2), [FZ(1.2, hit())], CYAN, 'frost'),
-  'foot:flipper': ab('Bubble Net', act, [S(0.5, 5, all), D(4, all)], CYAN, 'wind'),
-  'foot:clown': ab('Honk!', act, [ST(3, all)], PINK, 'burst', 1.1),
-  'foot:ghost': ab('Spooky', every(7), [M(1.6, 4, rnd(3))], PURPLE, 'ink'),
+  'foot:bob': Ability(
+    'Barefoot Basics',
+    [
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(2)),
+      ),
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Throw(Prop.Toenail, Flight.Pierce, Unit.Mult(1.5), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    Look.Burst(Colour.Skin),
+  ),
+  'foot:patty': Ability(
+    'Fresh Polish',
+    [
+      Effect.Stat(
+        Stat.CritChance,
+        Op.Add(Unit.Chance(8)),
+      ),
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Throw(Prop.Polish, Flight.Stick(Unit.Seconds(4)), Unit.Mult(1), Target.Toughest(Unit.Count(1)), Action.Mark(Unit.Mult(1.5), Unit.Seconds(4), Target.Struck)),
+      ),
+    ],
+    Look.Burst(Colour.Pink),
+  ),
+  'foot:sock': Ability(
+    'Soggy Socks',
+    [
+      Effect.OnSmack(
+        Unit.Chance(30),
+        Action.Slow(Unit.Percent(35), Unit.Seconds(2.5), Target.Smacked(Unit.Px(130))),
+      ),
+    ],
+    Look.Wind(Colour.Cotton),
+  ),
+  'foot:baby': Ability(
+    'Tiny Tantrum',
+    [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Throw(Prop.Rattle, Flight.Bounce(Unit.Mult(1.5)), Unit.Mult(1.5), Target.Random(Unit.Count(2))),
+      ),
+    ],
+    Look.Burst(Colour.Pink),
+  ),
+  'foot:flipflop': Ability(
+    'Flip-Flop Slap',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Damage(Unit.Mult(1), Target.Smacked()),
+        Action.Damage(Unit.Mult(1), Target.Smacked()),
+      ),
+    ],
+    Look.Burst(Colour.Cyan),
+  ),
+  'foot:tina': Ability(
+    'Little Piggies',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(1.4), Target.Random(Unit.Count(5))),
+      ),
+    ],
+    Look.Rain(Colour.Pink),
+  ),
+  'foot:harold': Ability(
+    'Hair Trigger',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Smacked(Unit.Px(140))),
+      ),
+    ],
+    Look.Fire(Colour.Brown),
+  ),
+  'foot:sneaker': Ability(
+    'Fresh Kicks',
+    [
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Damage(Unit.Mult(1.5), Target.Killed(Unit.Px(160))),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'foot:stan': Ability(
+    'Stink Cloud',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(2), Target.NearPeel(Unit.Px(260))),
+        Action.Slow(Unit.Percent(25), Unit.Seconds(2), Target.NearPeel(Unit.Px(260))),
+      ),
+    ],
+    Look.Ink(Colour.Green),
+  ),
+  'foot:bella': Ability(
+    'Pirouette',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(6), Target.All),
+        Action.Knock(Unit.Amount(900), Target.All),
+      ),
+    ],
+    Look.Wind(Colour.Pink),
+  ),
+  'foot:boot': Ability(
+    'Steel Toe',
+    [
+      Effect.Stat(
+        Stat.Knockback,
+        Op.Add(Unit.Px(120)),
+      ),
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(1)),
+      ),
+    ],
+    Look.Burst(Colour.Gunmetal),
+  ),
+  'foot:cowboy': Ability(
+    'Lasso',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Throw(Prop.Lasso, Flight.Bounce(Hit.None), Hit.None, Target.Front(Unit.Count(1)), Action.Stun(Unit.Seconds(2), Target.Struck)).Ties(Unit.Seconds(2)),
+      ),
+    ],
+    Look.Wind(Colour.Brown),
+  ),
+  'foot:skate': Ability(
+    'Cold Shoulder',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Freeze(Unit.Seconds(1.2), Target.Smacked()),
+      ),
+    ],
+    Look.Frost(Colour.Cyan),
+  ),
+  'foot:flipper': Ability(
+    'Bubble Net',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Slow(Unit.Percent(50), Unit.Seconds(5), Target.All),
+        Action.Damage(Unit.Mult(4), Target.All),
+      ),
+    ],
+    Look.Wind(Colour.Cyan),
+  ),
+  'foot:clown': Ability(
+    'Honk!',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Stun(Unit.Seconds(3), Target.All),
+      ).Speed(Unit.Mult(1.1)),
+    ],
+    Look.Burst(Colour.Pink),
+  ),
+  'foot:ghost': Ability(
+    'Spooky',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Mark(Unit.Mult(1.6), Unit.Seconds(4), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Ink(Colour.Purple),
+  ),
   // Zombie Outbreak: all of it is the zombie perk (src/game/zombiePeel.ts), so no effects of its own
-  'foot:zombie': outbreak('Zombie Outbreak', GREEN, 'ink'),
-  'foot:robo': ab('Laser Grid', every(4), [D(2, front(3))], RED, 'zap'),
-  'foot:lava': ab('Magma Trail', smack(0.35), [B(1.5, 3, hit(120))], ORANGE, 'fire'),
-  'foot:mitosis': ab('Seeing Double', always, [STAT({ doubleChance: 0.12 })], GREEN, 'burst'),
-  'foot:sasha': ab('Stiletto', smack(0.35), [EX(0.3, hit())], RED, 'burst'),
-  'foot:bunny': ab('Hop Along', every(5), [K(900, front(3))], PINK, 'wind'),
-  'foot:rita': ab('Roller Disco', act, [D(5, all), S(0.3, 4, all), T(10)], PINK, 'wind'),
-  'foot:gus': ab('Shield Wall', wave, [SH(2, 'weakest')], GOLD, 'heal'),
-  'foot:clyde': ab('Clog Dance', every(6), [D(2.5, peel(240)), ST(0.6, peel(240))], BROWN, 'burst'),
-  'foot:wendy': ab('Puddle Jump', smack(0.25), [S(0.4, 2, hit(160)), K(400, hit(160))], 0xffd23f, 'wind'),
-  'foot:moe': ab('Moonwalk', act, [K(1600, all), D(4, all)], WHITE, 'wind', 1.1),
-  'foot:stompalot': ab('Knight Charge', act, [D(10, front(4), 1000)], 0x8a929e, 'slam'),
-  'foot:jingle': ab('Jingle Bells', wave, [T(12), H(1, 'weakest')], GREEN, 'gold'),
-  'foot:pete': ab('Walk the Plank', every(8), [TH('cannon', 'explode', 6, tough(1), { knock: 1000, r: 160, splash: 2 })], BROWN, 'burst'),
-  'foot:dino': ab('Jurassic Stomp', act, [D(8, all), ST(1, all)], GREEN, 'slam'),
-  'foot:xeno': ab('Abduction', every(9), [D(8, front(1)), K(1400, front(1))], GREEN, 'zap'),
-  'foot:mummy': ab('Wrapped Up', smack(0.25), [ST(1.5, hit())], 0xe8e0c8, 'burst'),
-  'foot:bill': ab('Plaster Cast', always, [STAT({ shrugChance: 0.1 })], WHITE, 'heal'),
-  'foot:dad': ab('Dad Joke', every(8), [ST(1.5, all)], 0xd8c0a0, 'burst'),
-  'foot:tappy': ab('Tap Routine', every(2), [D(1.2, peel(180))], GOLD, 'burst'),
-  'foot:disco': ab('Disco Fever', act, [ST(2, all), M(1.5, 5, all)], PINK, 'zap'),
-  'foot:striker': ab('Penalty Kick', every(5), [TH('football', 'ricochet', 5, front(1), { knock: 1300, more: [2.5] })], WHITE, 'burst'),
-  'foot:quack': plus(ab('Duck and Cover', stomp, [SH(1, 'weakest')], GOLD, 'heal'), every(6), TH('duck', 'lob', 1, rnd(1), { on: [ST(1, hit())] })),
-  'foot:wally': ab('Full Moon', kill(0.3), [D(2.5, hit(200))], BROWN, 'burst'),
-  'foot:tony': ab('Tough Ink', always, [STAT({ bigHurt: 0.25 })], BLUE, 'burst'),
-  'foot:clara': ab('Fumble', every(7), [TH('clutter', 'lob', 3, rnd(2), { knock: 600 })], PINK, 'burst'),
-  'foot:arthur': ab('Argyle Armour', wave, [SH(1, 'all')], PURPLE, 'heal'),
-  'foot:sue': ab('Sunburn', smack(0.3), [B(1.3, 4, hit())], ORANGE, 'fire'),
-  'foot:fred': ab('Frostbite', smack(0.3), [S(0.5, 3, hit(140))], CYAN, 'frost'),
-  'foot:golden': ab('Gold Rush', always, [STAT({ coinMult: 0.25, goldenTouch: 0.03 })], GOLD, 'gold'),
-  'foot:waiter': plus(ab('Table Service', every(10), [H(1, 'weakest')], WHITE, 'heal'), every(7), TH('plate', 'ricochet', 2, rnd(1), { more: [2, 2] })),
+  'foot:zombie': Outbreak('Zombie Outbreak', Look.Ink(Colour.Green)),
+  'foot:robo': Ability(
+    'Laser Grid',
+    [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Zap(Colour.Red),
+  ),
+  'foot:lava': Ability(
+    'Magma Trail',
+    [
+      Effect.OnSmack(
+        Unit.Chance(35),
+        Action.Burn(Unit.Mult(1.5), Unit.Seconds(3), Target.Smacked(Unit.Px(120))),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'foot:mitosis': Ability(
+    'Seeing Double',
+    [
+      Effect.Stat(
+        Stat.DoubleChance,
+        Op.Add(Unit.Chance(12)),
+      ),
+    ],
+    Look.Burst(Colour.Green),
+  ),
+  'foot:sasha': Ability(
+    'Stiletto',
+    [
+      Effect.OnSmack(
+        Unit.Chance(35),
+        Action.Execute(Unit.Percent(30), Target.Smacked()),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'foot:bunny': Ability(
+    'Hop Along',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Knock(Unit.Amount(900), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Wind(Colour.Pink),
+  ),
+  'foot:rita': Ability(
+    'Roller Disco',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(5), Target.All),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(4), Target.All),
+        Action.Tips(Unit.Amount(10)),
+      ),
+    ],
+    Look.Wind(Colour.Pink),
+  ),
+  'foot:gus': Ability(
+    'Shield Wall',
+    [
+      Effect.WaveStart(Action.Shield(Unit.Count(2), Target.WeakestPizza)),
+    ],
+    Look.Heal(Colour.Gold),
+  ),
+  'foot:clyde': Ability(
+    'Clog Dance',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(2.5), Target.NearPeel(Unit.Px(240))),
+        Action.Stun(Unit.Seconds(0.6), Target.NearPeel(Unit.Px(240))),
+      ),
+    ],
+    Look.Burst(Colour.Brown),
+  ),
+  'foot:wendy': Ability(
+    'Puddle Jump',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Slow(Unit.Percent(40), Unit.Seconds(2), Target.Smacked(Unit.Px(160))),
+        Action.Knock(Unit.Amount(400), Target.Smacked(Unit.Px(160))),
+      ),
+    ],
+    Look.Wind(Colour.Gold),
+  ),
+  'foot:moe': Ability(
+    'Moonwalk',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Knock(Unit.Amount(1600), Target.All),
+        Action.Damage(Unit.Mult(4), Target.All),
+      ).Speed(Unit.Mult(1.1)),
+    ],
+    Look.Wind(Colour.White),
+  ),
+  'foot:stompalot': Ability(
+    'Knight Charge',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(10), Target.Front(Unit.Count(4))).Knock(Unit.Amount(1000)),
+      ),
+    ],
+    Look.Slam(Colour.Gunmetal),
+  ),
+  'foot:jingle': Ability(
+    'Jingle Bells',
+    [
+      Effect.WaveStart(
+        Action.Tips(Unit.Amount(12)),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Gold(Colour.Green),
+  ),
+  'foot:pete': Ability(
+    'Walk the Plank',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Throw(Prop.Cannonball, Flight.Explode(Unit.Px(160), Unit.Mult(2)), Unit.Mult(6), Target.Toughest(Unit.Count(1))).Knock(Unit.Amount(1000)),
+      ),
+    ],
+    Look.Burst(Colour.Brown),
+  ),
+  'foot:dino': Ability(
+    'Jurassic Stomp',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(8), Target.All),
+        Action.Stun(Unit.Seconds(1), Target.All),
+      ),
+    ],
+    Look.Slam(Colour.Green),
+  ),
+  'foot:xeno': Ability(
+    'Abduction',
+    [
+      Effect.Every(
+        Unit.Seconds(9),
+        Action.Damage(Unit.Mult(8), Target.Front(Unit.Count(1))),
+        Action.Knock(Unit.Amount(1400), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    Look.Zap(Colour.Green),
+  ),
+  'foot:mummy': Ability(
+    'Wrapped Up',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Stun(Unit.Seconds(1.5), Target.Smacked()),
+      ),
+    ],
+    Look.Burst(Colour.Linen),
+  ),
+  'foot:bill': Ability(
+    'Plaster Cast',
+    [
+      Effect.Stat(
+        Stat.ShrugChance,
+        Op.Add(Unit.Chance(10)),
+      ),
+    ],
+    Look.Heal(Colour.White),
+  ),
+  'foot:dad': Ability(
+    'Dad Joke',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Stun(Unit.Seconds(1.5), Target.All),
+      ),
+    ],
+    Look.Burst(Colour.Khaki),
+  ),
+  'foot:tappy': Ability(
+    'Tap Routine',
+    [
+      Effect.Every(
+        Unit.Seconds(2),
+        Action.Damage(Unit.Mult(1.2), Target.NearPeel(Unit.Px(180))),
+      ),
+    ],
+    Look.Burst(Colour.Gold),
+  ),
+  'foot:disco': Ability(
+    'Disco Fever',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Stun(Unit.Seconds(2), Target.All),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(5), Target.All),
+      ),
+    ],
+    Look.Zap(Colour.Pink),
+  ),
+  'foot:striker': Ability(
+    'Penalty Kick',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Throw(Prop.Football, Flight.Ricochet(Unit.Mult(2.5)), Unit.Mult(5), Target.Front(Unit.Count(1))).Knock(Unit.Amount(1300)),
+      ),
+    ],
+    Look.Burst(Colour.White),
+  ),
+  'foot:quack': Ability(
+    'Duck and Cover',
+    [
+      Effect.OnStomp(Action.Shield(Unit.Count(1), Target.WeakestPizza)),
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Throw(Prop.Duck, Flight.Lob, Unit.Mult(1), Target.Random(Unit.Count(1)), Action.Stun(Unit.Seconds(1), Target.Struck)),
+      ),
+    ],
+    Look.Heal(Colour.Gold),
+  ),
+  'foot:wally': Ability(
+    'Full Moon',
+    [
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Damage(Unit.Mult(2.5), Target.Killed(Unit.Px(200))),
+      ),
+    ],
+    Look.Burst(Colour.Brown),
+  ),
+  'foot:tony': Ability(
+    'Tough Ink',
+    [
+      Effect.Stat(
+        Stat.BigHurt,
+        Op.Add(Unit.Percent(25)),
+      ),
+    ],
+    Look.Burst(Colour.Blue),
+  ),
+  'foot:clara': Ability(
+    'Fumble',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Throw(Prop.Clutter, Flight.Lob, Unit.Mult(3), Target.Random(Unit.Count(2))).Knock(Unit.Amount(600)),
+      ),
+    ],
+    Look.Burst(Colour.Pink),
+  ),
+  'foot:arthur': Ability(
+    'Argyle Armour',
+    [
+      Effect.WaveStart(Action.Shield(Unit.Count(1), Target.EveryPizza)),
+    ],
+    Look.Heal(Colour.Purple),
+  ),
+  'foot:sue': Ability(
+    'Sunburn',
+    [
+      Effect.OnSmack(
+        Unit.Chance(30),
+        Action.Burn(Unit.Mult(1.3), Unit.Seconds(4), Target.Smacked()),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'foot:fred': Ability(
+    'Frostbite',
+    [
+      Effect.OnSmack(
+        Unit.Chance(30),
+        Action.Slow(Unit.Percent(50), Unit.Seconds(3), Target.Smacked(Unit.Px(140))),
+      ),
+    ],
+    Look.Frost(Colour.Cyan),
+  ),
+  'foot:golden': Ability(
+    'Gold Rush',
+    [
+      Effect.Stat(
+        Stat.CoinMult,
+        Op.Add(Unit.Percent(25)),
+      ),
+      Effect.Stat(
+        Stat.GoldenTouch,
+        Op.Add(Unit.Chance(3)),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'foot:waiter': Ability(
+    'Table Service',
+    [
+      Effect.Every(
+        Unit.Seconds(10),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+      ),
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Throw(Prop.Plate, Flight.Ricochet(Unit.Mult(2), Unit.Mult(2)), Unit.Mult(2), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    Look.Heal(Colour.White),
+  ),
   // Delivery Del (the Head Waiter's runner): a covered dish flung like the Head Waiter's tray, out to the toughest foot
   // and back like a batted tray (plain hits: nothing elemental, as his boots shrug that off)
-  'foot:deliverywaiter': ab('Room Service', every(8), [TH('cloche', 'boomerang', 4, tough(1), { more: [2] })], WHITE, 'burst'),
-  'foot:garlicgary': ab('Garlic Aura', always, [STAT({ garlicDps: 8 })], GREEN, 'ink'),
-  'foot:espresso': ab('Double Shot', always, [STAT({ superGain: 0.4, doubleChance: 0.05 })], BROWN, 'burst'),
-  'foot:saucysal': ab('Sauce Splash', kill(0.4), [D(1.6, hit(170)), S(0.25, 2, hit(170))], RED, 'burst'),
-  'foot:antenna': ab('Signal Boost', every(6), [C(1.5, 4, rnd(1))], CYAN, 'zap'),
-  'foot:parkour': ab('Free Running', always, [STAT({ radius: 8 })], ORANGE, 'wind'),
-  'foot:sandy': ab('Sand Trap', every(5), [S(0.5, 3, nearP(220)), D(1.5, nearP(220))], GOLD, 'wind'),
-  'foot:seaweed': ab('Tangled', smack(0.3), [S(0.6, 2, hit(140)), D(0.8, hit(140))], GREEN, 'ink'),
-  'foot:coconut': ab('Coconut Drop', every(5), [TH('coconut', 'lob', 4, rnd(1), { on: [ST(1.2, hit())] })], BROWN, 'burst'),
-  'foot:tidepool': ab('Rock Pool', wave, [H(1, 'all')], CYAN, 'heal'),
-  'foot:riot': ab('Riot Shield', stomp, [D(3, hit()), K(1000, hit())], 0x8a929e, 'burst'),
-  'foot:waffle': ab('Waffle Iron', smack(0.2), [D(1.5, hit()), M(1.3, 3, hit())], GOLD, 'burst'),
-  'foot:ketchup': ab('Ketchup Squirt', every(5), [D(2, front(2)), S(0.3, 2, front(2))], RED, 'ink'),
-  'foot:frycook': ab('Deep Fryer', every(6), [B(1.5, 4, rnd(3))], ORANGE, 'fire'),
-  'foot:moose': ab('Antler Charge', act, [D(9, front(4), 1200)], BROWN, 'slam'),
-  'foot:hottub': ab('Hot Tub Time', wave, [H(1, 'weakest'), FR(1)], CYAN, 'heal'),
-  'foot:fireside': ab('Campfire', always, [STAT({ burnDps: 6 })], ORANGE, 'fire'),
-  'foot:magnet': ab('Magnetic Field', every(5), [D(2, peel(300)), S(0.5, 2, peel(300))], RED, 'zap'),
-  'foot:gravity': ab('Gravity Well', act, [ST(2, all), D(4, all), S(0.3, 3, all)], PURPLE, 'wind'),
-  'foot:alienal': ab('Probe', every(6), [M(1.8, 5, tough(2))], GREEN, 'zap'),
-  'foot:robosock': ab('Overclock', always, [STAT({ chainChance: 0.12 })], CYAN, 'zap'),
-  'foot:comet': ab('Comet Tail', act, [D(9, rnd(4)), B(1, 3, rnd(4))], ORANGE, 'rain'),
-  'foot:rover': ab('Survey Laser', every(4), [D(2.5, tough(1))], RED, 'zap'),
-  'foot:starlight': ab('Star Wish', kill(0.3), [T(2), D(1, rnd(2))], GOLD, 'gold'),
-  'foot:thief': plus(ab('Pickpocket', smack(0.15), [T(1)], PURPLE, 'gold'), every(5), TH('coin', 'straight', 2, rnd(1), { on: [T(2)] })),
-  'foot:fruitfly': ab('Swarm', every(3), [D(1, rnd(5))], GREEN, 'rain'),
-  'foot:doughtoes': plus(ab('Proving Drawer', always, [STAT({ regenPerWave: 1 })], 0xf2dfb0, 'heal'), every(6), TH('dough', 'stick', 1, front(1), { stick: 3, on: [S(0.4, 3, hit())] })),
-  'foot:pigeon': ab('Pigeon Dive', every(4), [D(2.5, front(1))], 0x8f93ad, 'rain'),
-  'foot:chimney': ab('Chimney Drop', every(6), [D(3, rnd(2)), ST(1, rnd(2))], BROWN, 'rain'),
-  'foot:rainy': ab('Downpour', act, [S(0.5, 6, all), D(3, all)], BLUE, 'rain'),
-  'foot:gymbro': plus(ab('Gains', always, [STAT({ damage: 3 })], RED, 'burst'), every(8), TH('dumbbell', 'lob', 4, tough(1), { on: [ST(1.2, hit())] })),
-  'foot:crabby': ab('Pinch', smack(0.25), [ST(1, hit()), D(0.8, hit())], RED, 'burst'),
-  'foot:lifeguard': plus(ab('Rescue', stomp, [H(1, 'weakest')], RED, 'heal'), every(8), TH('ring', 'stick', 0, front(1), { stick: 3, on: [S(0.5, 3, hit())] })),
-  'foot:surfsully': ab('Hang Ten', act, [K(1300, all), D(5, all)], CYAN, 'wind'),
-  'foot:pogo': ab('Boing!', smack(0.3), [K(700, hit(150))], PINK, 'wind'),
-  'foot:graffiti': ab('Tagged', smack(0.3), [M(1.5, 4, hit())], PINK, 'ink'),
-  'foot:bowling': ab('Strike!', every(7), [TH('bowling', 'roll', 4, front(1), { knock: 700, r: 100 })], BLUE, 'burst'),
-  'foot:jukebox': ab('Drop the Beat', every(8), [D(3, all)], PINK, 'zap'),
-  'foot:skateboard': ab('Kickflip', smack(0.2), [TH('skateboard', 'ricochet', 2, hit(), { more: [2] })], ORANGE, 'burst'),
-  'foot:snowshoe': ab('Snowdrift', every(6), [S(0.45, 3, all)], WHITE, 'frost'),
-  'foot:hiking': ab('Trailblazer', always, [STAT({ damage: 1, bossDmg: 0.15 })], BROWN, 'burst'),
-  'foot:skier': ab('Downhill', act, [D(7, front(5), 1000), S(0.3, 3, all)], WHITE, 'wind'),
-  'foot:mime': ab('Invisible Wall', wave, [SH(3, 'weakest')], WHITE, 'heal'),
-  'foot:neon': ab('Glow Up', every(5), [M(1.4, 4, all)], PINK, 'zap'),
-  'foot:crusty': plus(ab('Crust Lust', kill(0.08), [T(5)], GOLD, 'gold'), kill(0.3), TH('crust', 'lob', 3, rnd(1))),
-  'foot:mimic': ab('Surprise!', kill(0.25), [D(3, hit(220))], BROWN, 'burst'),
-  'foot:blacksmith': ab('Anvil Drop', every(6), [D(4, tough(1)), ST(1, tough(1))], 0x9aa3ad, 'rain'),
-  'foot:gargoylet': ab('Petrify', smack(0.25), [ST(1.2, hit()), M(1.3, 3, hit())], 0x9a9488, 'burst'),
-  'foot:batfeet': ab('Night Swoop', every(5), [D(2, front(1)), ST(1, front(1))], PURPLE, 'rain'),
-  'foot:spidersocks': ab('Web Shot', smack(0.25), [S(0.6, 2.5, hit())], WHITE, 'ink'),
+  'foot:deliverywaiter': Ability(
+    'Room Service',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Throw(Prop.Cloche, Flight.Boomerang(Unit.Mult(2)), Unit.Mult(4), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    Look.Burst(Colour.White),
+  ),
+  'foot:garlicgary': Ability(
+    'Garlic Aura',
+    [
+      Effect.Stat(
+        Stat.GarlicDps,
+        Op.Add(Unit.Amount(8)),
+      ),
+    ],
+    Look.Ink(Colour.Green),
+  ),
+  'foot:espresso': Ability(
+    'Double Shot',
+    [
+      Effect.Stat(
+        Stat.SuperGain,
+        Op.Add(Unit.Percent(40)),
+      ),
+      Effect.Stat(
+        Stat.DoubleChance,
+        Op.Add(Unit.Chance(5)),
+      ),
+    ],
+    Look.Burst(Colour.Brown),
+  ),
+  'foot:saucysal': Ability(
+    'Sauce Splash',
+    [
+      Effect.OnKill(
+        Unit.Chance(40),
+        Action.Damage(Unit.Mult(1.6), Target.Killed(Unit.Px(170))),
+        Action.Slow(Unit.Percent(25), Unit.Seconds(2), Target.Killed(Unit.Px(170))),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'foot:antenna': Ability(
+    'Signal Boost',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Chain(Unit.Mult(1.5), Unit.Count(4), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    Look.Zap(Colour.Cyan),
+  ),
+  'foot:parkour': Ability(
+    'Free Running',
+    [
+      Effect.Stat(
+        Stat.Radius,
+        Op.Add(Unit.Px(8)),
+      ),
+    ],
+    Look.Wind(Colour.Orange),
+  ),
+  'foot:sandy': Ability(
+    'Sand Trap',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Slow(Unit.Percent(50), Unit.Seconds(3), Target.NearPizzas(Unit.Px(220))),
+        Action.Damage(Unit.Mult(1.5), Target.NearPizzas(Unit.Px(220))),
+      ),
+    ],
+    Look.Wind(Colour.Gold),
+  ),
+  'foot:seaweed': Ability(
+    'Tangled',
+    [
+      Effect.OnSmack(
+        Unit.Chance(30),
+        Action.Slow(Unit.Percent(60), Unit.Seconds(2), Target.Smacked(Unit.Px(140))),
+        Action.Damage(Unit.Mult(0.8), Target.Smacked(Unit.Px(140))),
+      ),
+    ],
+    Look.Ink(Colour.Green),
+  ),
+  'foot:coconut': Ability(
+    'Coconut Drop',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Throw(Prop.Coconut, Flight.Lob, Unit.Mult(4), Target.Random(Unit.Count(1)), Action.Stun(Unit.Seconds(1.2), Target.Struck)),
+      ),
+    ],
+    Look.Burst(Colour.Brown),
+  ),
+  'foot:tidepool': Ability(
+    'Rock Pool',
+    [
+      Effect.WaveStart(Action.Heal(Unit.Count(1), Target.EveryPizza)),
+    ],
+    Look.Heal(Colour.Cyan),
+  ),
+  'foot:riot': Ability(
+    'Riot Shield',
+    [
+      Effect.OnStomp(
+        Action.Damage(Unit.Mult(3), Target.Stomper()),
+        Action.Knock(Unit.Amount(1000), Target.Stomper()),
+      ),
+    ],
+    Look.Burst(Colour.Gunmetal),
+  ),
+  'foot:waffle': Ability(
+    'Waffle Iron',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Damage(Unit.Mult(1.5), Target.Smacked()),
+        Action.Mark(Unit.Mult(1.3), Unit.Seconds(3), Target.Smacked()),
+      ),
+    ],
+    Look.Burst(Colour.Gold),
+  ),
+  'foot:ketchup': Ability(
+    'Ketchup Squirt',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(2))),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.Front(Unit.Count(2))),
+      ),
+    ],
+    Look.Ink(Colour.Red),
+  ),
+  'foot:frycook': Ability(
+    'Deep Fryer',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Burn(Unit.Mult(1.5), Unit.Seconds(4), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'foot:moose': Ability(
+    'Antler Charge',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(9), Target.Front(Unit.Count(4))).Knock(Unit.Amount(1200)),
+      ),
+    ],
+    Look.Slam(Colour.Brown),
+  ),
+  'foot:hottub': Ability(
+    'Hot Tub Time',
+    [
+      Effect.WaveStart(
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+        Action.Freshen(Unit.Count(1), Target.EveryPizza),
+      ),
+    ],
+    Look.Heal(Colour.Cyan),
+  ),
+  'foot:fireside': Ability(
+    'Campfire',
+    [
+      Effect.Stat(
+        Stat.BurnDps,
+        Op.Add(Unit.Amount(6)),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'foot:magnet': Ability(
+    'Magnetic Field',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(2), Target.NearPeel(Unit.Px(300))),
+        Action.Slow(Unit.Percent(50), Unit.Seconds(2), Target.NearPeel(Unit.Px(300))),
+      ),
+    ],
+    Look.Zap(Colour.Red),
+  ),
+  'foot:gravity': Ability(
+    'Gravity Well',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Stun(Unit.Seconds(2), Target.All),
+        Action.Damage(Unit.Mult(4), Target.All),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(3), Target.All),
+      ),
+    ],
+    Look.Wind(Colour.Purple),
+  ),
+  'foot:alienal': Ability(
+    'Probe',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Mark(Unit.Mult(1.8), Unit.Seconds(5), Target.Toughest(Unit.Count(2))),
+      ),
+    ],
+    Look.Zap(Colour.Green),
+  ),
+  'foot:robosock': Ability(
+    'Overclock',
+    [
+      Effect.Stat(
+        Stat.ChainChance,
+        Op.Add(Unit.Chance(12)),
+      ),
+    ],
+    Look.Zap(Colour.Cyan),
+  ),
+  'foot:comet': Ability(
+    'Comet Tail',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(9), Target.Random(Unit.Count(4))),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Random(Unit.Count(4))),
+      ),
+    ],
+    Look.Rain(Colour.Orange),
+  ),
+  'foot:rover': Ability(
+    'Survey Laser',
+    [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Damage(Unit.Mult(2.5), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    Look.Zap(Colour.Red),
+  ),
+  'foot:starlight': Ability(
+    'Star Wish',
+    [
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Tips(Unit.Amount(2)),
+        Action.Damage(Unit.Mult(1), Target.Random(Unit.Count(2))),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'foot:thief': Ability(
+    'Pickpocket',
+    [
+      Effect.OnSmack(
+        Unit.Chance(15),
+        Action.Tips(Unit.Amount(1)),
+      ),
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Throw(Prop.Coin, Flight.Straight, Unit.Mult(2), Target.Random(Unit.Count(1)), Action.Tips(Unit.Amount(2))),
+      ),
+    ],
+    Look.Gold(Colour.Purple),
+  ),
+  'foot:fruitfly': Ability(
+    'Swarm',
+    [
+      Effect.Every(
+        Unit.Seconds(3),
+        Action.Damage(Unit.Mult(1), Target.Random(Unit.Count(5))),
+      ),
+    ],
+    Look.Rain(Colour.Green),
+  ),
+  'foot:doughtoes': Ability(
+    'Proving Drawer',
+    [
+      Effect.Stat(
+        Stat.RegenPerWave,
+        Op.Add(Unit.PerWave(1)),
+      ),
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Throw(Prop.Dough, Flight.Stick(Unit.Seconds(3)), Unit.Mult(1), Target.Front(Unit.Count(1)), Action.Slow(Unit.Percent(40), Unit.Seconds(3), Target.Struck)),
+      ),
+    ],
+    Look.Heal(Colour.Dough),
+  ),
+  'foot:pigeon': Ability(
+    'Pigeon Dive',
+    [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Damage(Unit.Mult(2.5), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    Look.Rain(Colour.Pigeon),
+  ),
+  'foot:chimney': Ability(
+    'Chimney Drop',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(3), Target.Random(Unit.Count(2))),
+        Action.Stun(Unit.Seconds(1), Target.Random(Unit.Count(2))),
+      ),
+    ],
+    Look.Rain(Colour.Brown),
+  ),
+  'foot:rainy': Ability(
+    'Downpour',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Slow(Unit.Percent(50), Unit.Seconds(6), Target.All),
+        Action.Damage(Unit.Mult(3), Target.All),
+      ),
+    ],
+    Look.Rain(Colour.Blue),
+  ),
+  'foot:gymbro': Ability(
+    'Gains',
+    [
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(3)),
+      ),
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Throw(Prop.Dumbbell, Flight.Lob, Unit.Mult(4), Target.Toughest(Unit.Count(1)), Action.Stun(Unit.Seconds(1.2), Target.Struck)),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'foot:crabby': Ability(
+    'Pinch',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Stun(Unit.Seconds(1), Target.Smacked()),
+        Action.Damage(Unit.Mult(0.8), Target.Smacked()),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'foot:lifeguard': Ability(
+    'Rescue',
+    [
+      Effect.OnStomp(Action.Heal(Unit.Count(1), Target.WeakestPizza)),
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Throw(Prop.Ring, Flight.Stick(Unit.Seconds(3)), Hit.None, Target.Front(Unit.Count(1)), Action.Slow(Unit.Percent(50), Unit.Seconds(3), Target.Struck)),
+      ),
+    ],
+    Look.Heal(Colour.Red),
+  ),
+  'foot:surfsully': Ability(
+    'Hang Ten',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Knock(Unit.Amount(1300), Target.All),
+        Action.Damage(Unit.Mult(5), Target.All),
+      ),
+    ],
+    Look.Wind(Colour.Cyan),
+  ),
+  'foot:pogo': Ability(
+    'Boing!',
+    [
+      Effect.OnSmack(
+        Unit.Chance(30),
+        Action.Knock(Unit.Amount(700), Target.Smacked(Unit.Px(150))),
+      ),
+    ],
+    Look.Wind(Colour.Pink),
+  ),
+  'foot:graffiti': Ability(
+    'Tagged',
+    [
+      Effect.OnSmack(
+        Unit.Chance(30),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(4), Target.Smacked()),
+      ),
+    ],
+    Look.Ink(Colour.Pink),
+  ),
+  'foot:bowling': Ability(
+    'Strike!',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Throw(Prop.Bowling, Flight.Roll(Unit.Px(100)), Unit.Mult(4), Target.Front(Unit.Count(1))).Knock(Unit.Amount(700)),
+      ),
+    ],
+    Look.Burst(Colour.Blue),
+  ),
+  'foot:jukebox': Ability(
+    'Drop the Beat',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Damage(Unit.Mult(3), Target.All),
+      ),
+    ],
+    Look.Zap(Colour.Pink),
+  ),
+  'foot:skateboard': Ability(
+    'Kickflip',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Throw(Prop.Skateboard, Flight.Ricochet(Unit.Mult(2)), Unit.Mult(2), Target.Smacked()),
+      ),
+    ],
+    Look.Burst(Colour.Orange),
+  ),
+  'foot:snowshoe': Ability(
+    'Snowdrift',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Slow(Unit.Percent(45), Unit.Seconds(3), Target.All),
+      ),
+    ],
+    Look.Frost(Colour.White),
+  ),
+  'foot:hiking': Ability(
+    'Trailblazer',
+    [
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(1)),
+      ),
+      Effect.Stat(
+        Stat.BossDmg,
+        Op.Add(Unit.Percent(15)),
+      ),
+    ],
+    Look.Burst(Colour.Brown),
+  ),
+  'foot:skier': Ability(
+    'Downhill',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(7), Target.Front(Unit.Count(5))).Knock(Unit.Amount(1000)),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(3), Target.All),
+      ),
+    ],
+    Look.Wind(Colour.White),
+  ),
+  'foot:mime': Ability(
+    'Invisible Wall',
+    [
+      Effect.WaveStart(Action.Shield(Unit.Count(3), Target.WeakestPizza)),
+    ],
+    Look.Heal(Colour.White),
+  ),
+  'foot:neon': Ability(
+    'Glow Up',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Mark(Unit.Mult(1.4), Unit.Seconds(4), Target.All),
+      ),
+    ],
+    Look.Zap(Colour.Pink),
+  ),
+  'foot:crusty': Ability(
+    'Crust Lust',
+    [
+      Effect.OnKill(
+        Unit.Chance(8),
+        Action.Tips(Unit.Amount(5)),
+      ),
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Throw(Prop.Crust, Flight.Lob, Unit.Mult(3), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'foot:mimic': Ability(
+    'Surprise!',
+    [
+      Effect.OnKill(
+        Unit.Chance(25),
+        Action.Damage(Unit.Mult(3), Target.Killed(Unit.Px(220))),
+      ),
+    ],
+    Look.Burst(Colour.Brown),
+  ),
+  'foot:blacksmith': Ability(
+    'Anvil Drop',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(4), Target.Toughest(Unit.Count(1))),
+        Action.Stun(Unit.Seconds(1), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    Look.Rain(Colour.Iron),
+  ),
+  'foot:gargoylet': Ability(
+    'Petrify',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Stun(Unit.Seconds(1.2), Target.Smacked()),
+        Action.Mark(Unit.Mult(1.3), Unit.Seconds(3), Target.Smacked()),
+      ),
+    ],
+    Look.Burst(Colour.Stone),
+  ),
+  'foot:batfeet': Ability(
+    'Night Swoop',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(1))),
+        Action.Stun(Unit.Seconds(1), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    Look.Rain(Colour.Purple),
+  ),
+  'foot:spidersocks': Ability(
+    'Web Shot',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Slow(Unit.Percent(60), Unit.Seconds(2.5), Target.Smacked()),
+      ),
+    ],
+    Look.Ink(Colour.White),
+  ),
   // the Kratos Peel's feet (src/content/feet/gods.ts)
-  'foot:elephant': ab('Elephant Stomp', every(8), [D(3, front(3), 1100)], 0x8e8a86, 'slam'),
+  'foot:elephant': Ability(
+    'Elephant Stomp',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Damage(Unit.Mult(3), Target.Front(Unit.Count(3))).Knock(Unit.Amount(1100)),
+      ),
+    ],
+    Look.Slam(Colour.Ash),
+  ),
   // its late-wave +25% is a passive in src/game/godMoves.ts
-  'foot:spartan': { ...ab('Phalanx', wave, [SH(1, 'weakest')], 0xc9873a, 'heal'), desc: 'Each wave: a bronze shield on your weakest pizza. When only a quarter of the wave’s feet are left, +25% damage.' },
+  'foot:spartan': Ability(
+    'Phalanx',
+    [
+      Effect.WaveStart(Action.Shield(Unit.Count(1), Target.WeakestPizza)),
+    ],
+    Look.Heal(Colour.Bronze),
+  ).Text('Each wave: a bronze shield on your weakest pizza. When only a quarter of the wave’s feet are left, +25% damage.'),
   // the Persian army (src/content/feet/persians.ts)
-  'foot:immortal': ab('Ten Thousand', kill(0.25), [D(2.5, front(1)), M(1.3, 3, front(1))], 0x7a4aa8, 'ink'),
-  'foot:archer': ab('Arrow Storm', every(5), [TH('arrow', 'straight', 1.5, rnd(3))], 0xe8a030, 'rain'),
-  'foot:cavalry': ab('Cavalry Charge', every(7), [D(2.5, front(3), 900), ST(0.6, front(3))], 0x7a4e2e, 'wind'),
-  'foot:chariot': ab('Scythed Wheel', every(8), [TH('wheelcutter', 'roll', 3, front(1), { r: 100 })], 0xc9873a, 'burst'),
-  'foot:satrap': ab('Royal Treasury', always, [STAT({ coinMult: 0.12, damage: 1 })], 0xf0c040, 'gold'),
+  'foot:immortal': Ability(
+    'Ten Thousand',
+    [
+      Effect.OnKill(
+        Unit.Chance(25),
+        Action.Damage(Unit.Mult(2.5), Target.Front(Unit.Count(1))),
+        Action.Mark(Unit.Mult(1.3), Unit.Seconds(3), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    Look.Ink(Colour.Plum),
+  ),
+  'foot:archer': Ability(
+    'Arrow Storm',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(1.5), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Rain(Colour.Amber),
+  ),
+  'foot:cavalry': Ability(
+    'Cavalry Charge',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Damage(Unit.Mult(2.5), Target.Front(Unit.Count(3))).Knock(Unit.Amount(900)),
+        Action.Stun(Unit.Seconds(0.6), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Wind(Colour.Leather),
+  ),
+  'foot:chariot': Ability(
+    'Scythed Wheel',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Throw(Prop.WheelCutter, Flight.Roll(Unit.Px(100)), Unit.Mult(3), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    Look.Burst(Colour.Bronze),
+  ),
+  'foot:satrap': Ability(
+    'Royal Treasury',
+    [
+      Effect.Stat(
+        Stat.CoinMult,
+        Op.Add(Unit.Percent(12)),
+      ),
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(1)),
+      ),
+    ],
+    Look.Gold(Colour.Coin),
+  ),
 
   // ——— Pizzas ———
-  'pizza:margherita': plus(ab('Classic Crust', always, [STAT({ damage: 1.5 })], RED, 'burst'), every(6), TH('tomato', 'bounce', 2, rnd(1), { more: [1.5, 1] })),
-  'pizza:pepperoni': ab('Pepperoni Rain', every(5), [D(2, rnd(4))], RED, 'rain'),
-  'pizza:funghi': ab('Spore Cloud', every(6), [ST(1.2, rnd(3))], BROWN, 'ink'),
-  'pizza:hawaiian': plus(ab('Pineapple Express', kill(0.3), [D(2.5, hit(200))], GOLD, 'burst'), every(7), TH('pineapple', 'roll', 1.5, front(1), { r: 90 })),
-  'pizza:veggie': ab('Garden Patch', wave, [H(1, 'all')], GREEN, 'heal'),
-  'pizza:formaggi': ab('Cheese Pull', smack(0.3), [S(0.4, 3, hit(150))], GOLD, 'wind'),
-  'pizza:diavola': ab('Devil’s Heat', smack(0.35), [B(1.5, 3, hit())], RED, 'fire'),
-  'pizza:bbq': ab('Smokehouse', every(6), [B(1, 4, all)], BROWN, 'fire'),
-  'pizza:meat': ab('Meat Sweats', act, [D(8, all, 1000), B(0.6, 3, all)], RED, 'slam'),
-  'pizza:pesto': ab('Basil Breeze', every(5), [S(0.3, 3, all)], GREEN, 'wind'),
-  'pizza:sicilian': plus(ab('Square Deal', always, [STAT({ radius: 5, damage: 1 })], GOLD, 'burst'), every(5), TH('square', 'straight', 1.5, rnd(2))),
-  'pizza:dessert': ab('Sugar Rush', always, [STAT({ superGain: 0.35 })], PINK, 'burst'),
-  'pizza:truffle': ab('Truffle Hunt', kill(0.3), [D(1.2, hit(160)), T(3)], BROWN, 'gold'),
-  'pizza:marinara': ab('Red Sea', act, [K(1200, all), S(0.4, 4, all)], RED, 'wind'),
-  'pizza:capricciosa': ab('Capriccio', every(4), [D(2, rnd(2)), ST(0.8, rnd(1))], GREEN, 'burst'),
-  'pizza:calzone': ab('Folded Over', stomp, [D(4, hit()), SH(1, 'weakest')], GOLD, 'burst'),
-  'pizza:prosciutto': ab('Rocket Salad', every(5), [D(4, front(1))], GREEN, 'zap'),
-  'pizza:buffalo': ab('Buffalo Stampede', act, [D(7, front(6), 1200)], ORANGE, 'slam'),
-  'pizza:breakfast': ab('Early Bird', wave, [SH(1, 'all'), T(8)], GOLD, 'gold'),
-  'pizza:seafood': ab('Fresh Catch', every(6), [S(0.4, 3, rnd(3)), D(2, rnd(3))], CYAN, 'wind'),
-  'pizza:taco': ab('Taco Tuesday', smack(0.2), [D(1, hit(150)), B(0.8, 2, hit(150))], ORANGE, 'fire'),
-  'pizza:spinach': plus(ab('Iron Leaves', always, [STAT({ damage: 1, knockback: 80 })], GREEN, 'burst'), every(6), TH('spinach', 'lob', 2, front(1), { knock: 1300 })),
-  'pizza:detroit': ab('Motor City', every(3), [D(1.5, front(2))], RED, 'zap'),
-  'pizza:deepdish': ab('Deep Defence', wave, [SH(1, 'all'), H(1, 'weakest')], GOLD, 'heal'),
-  'pizza:smores': ab('Campfire Treat', every(7), [B(1.2, 4, rnd(3)), H(1, 'weakest')], BROWN, 'fire'),
-  'pizza:bianca': ab('Rosemary Roast', always, [STAT({ burnDps: 4, critChance: 0.03 })], WHITE, 'fire'),
-  'pizza:unicorn': ab('Rainbow Blast', act, [D(8, all), ST(1.5, all), T(15)], PINK, 'gold'),
-  'pizza:golden': ab('Golden Pie', always, [STAT({ goldenTouch: 0.05, coinMult: 0.15 })], GOLD, 'gold'),
-  'pizza:nduja': ab('Spicy Spread', kill(0.4), [B(1.5, 3, hit(200))], RED, 'fire'),
-  'pizza:hothoney': ab('Sweet Heat', smack(0.25), [B(1, 3, hit()), T(1)], GOLD, 'fire'),
-  'pizza:calabrese': ab('Chilli Kick', smack(0.2), [D(1.5, hit(140)), B(0.8, 2, hit(140))], RED, 'fire'),
-  'pizza:puttanesca': ab('Olive Volley', every(3), [TH('olive', 'pierce', 1.5, rnd(2))], GREEN, 'burst'),
-  'pizza:philly': ab('Steak Sizzle', every(6), [D(2.5, peel(260)), B(1, 3, peel(260))], ORANGE, 'fire'),
-  'pizza:grandma': ab('Grandma’s Love', wave, [H(1, 'all'), FR(1)], PINK, 'heal'),
-  'pizza:stromboli': ab('Rolled Up', act, [ST(3, front(5)), D(5, front(5))], GOLD, 'burst'),
-  'pizza:whitepie': ab('White Out', act, [FZ(2.5, all)], WHITE, 'frost'),
-  'pizza:flambee': ab('Flambé!', act, [B(2, 5, all), D(4, all)], ORANGE, 'fire'),
-  'pizza:stagioni': ab('Four Seasons', every(8), [D(2, all), S(0.3, 2, all), B(0.6, 2, all)], GREEN, 'wind'),
-  'pizza:nyslice': ab('Quick Fold', always, [STAT({ quickTips: 1, damage: 1 })], GOLD, 'gold'),
-  'pizza:kebab': ab('Skewered', smack(0.25), [D(1, hit()), C(1, 2)], BROWN, 'zap'),
-  'pizza:maccheese': ab('Comfort Food', stomp, [H(1, 'weakest'), FR(1, 'weakest')], GOLD, 'heal'),
-  'pizza:fig': ab('Fine Dining', always, [STAT({ coinMult: 0.2, scoreMult: 0.1 })], PURPLE, 'gold'),
-  'pizza:taglio': ab('Slice Strike', every(4), [D(2.5, tough(1))], RED, 'burst'),
-  'pizza:pickle': ab('Sour Face', smack(0.25), [ST(1, hit(130))], GREEN, 'ink'),
-  'pizza:pumpkin': ab('Spice Storm', every(6), [B(1, 3, all)], ORANGE, 'fire'),
-  'pizza:fritta': ab('Hot Oil', stomp, [B(2, 4, hit()), D(2, hit())], GOLD, 'fire'),
-  'pizza:carbonara': plus(ab('Cracked Pepper', always, [STAT({ critChance: 0.06, critMult: 0.5 })], WHITE, 'burst'), every(7), TH('grenade', 'explode', 1, rnd(1), { r: 170, splash: 1, on: [ST(1, hit())] })),
-  'pizza:lahmacun': ab('Flatbread Fling', every(5), [TH('flatbread', 'boomerang', 3, rnd(1), { knock: 600, more: [3] })], RED, 'burst'),
-  'pizza:okonomiyaki': ab('Bonito Dance', smack(0.25), [ST(1, hit()), M(1.3, 3, hit())], BROWN, 'burst'),
-  'pizza:tandoori': ab('Tandoor Heat', always, [STAT({ burnDps: 5, bigHurt: 0.1 })], ORANGE, 'fire'),
-  'pizza:greek': ab('Olympian', act, [D(9, all), C(2, 4, rnd(1))], BLUE, 'zap'),
-  'pizza:cajun': ab('Cajun Kick', kill(0.35), [D(2, hit(180)), B(1, 2, hit(180))], RED, 'fire'),
-  'pizza:salsiccia': ab('Bitter Greens', every(5), [M(1.5, 4, front(2)), D(2, front(2))], GREEN, 'ink'),
-  'pizza:marshmallow': ab('Marshmallow Bounce', stomp, [K(1300, hit()), SH(1, 'weakest')], PINK, 'wind'),
-  'pizza:napoletana': ab('Wood-Fired', act, [B(2.5, 4, all), D(5, all)], ORANGE, 'fire'),
-  'pizza:birthday': ab('Party Time', wave, [T(15), H(1, 'weakest')], PINK, 'gold'),
+  'pizza:margherita': Ability(
+    'Classic Crust',
+    [
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(1.5)),
+      ),
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Throw(Prop.Tomato, Flight.Bounce(Unit.Mult(1.5), Unit.Mult(1)), Unit.Mult(2), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'pizza:pepperoni': Ability(
+    'Pepperoni Rain',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(2), Target.Random(Unit.Count(4))),
+      ),
+    ],
+    Look.Rain(Colour.Red),
+  ),
+  'pizza:funghi': Ability(
+    'Spore Cloud',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Stun(Unit.Seconds(1.2), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Ink(Colour.Brown),
+  ),
+  'pizza:hawaiian': Ability(
+    'Pineapple Express',
+    [
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Damage(Unit.Mult(2.5), Target.Killed(Unit.Px(200))),
+      ),
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Throw(Prop.Pineapple, Flight.Roll(Unit.Px(90)), Unit.Mult(1.5), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    Look.Burst(Colour.Gold),
+  ),
+  'pizza:veggie': Ability(
+    'Garden Patch',
+    [
+      Effect.WaveStart(Action.Heal(Unit.Count(1), Target.EveryPizza)),
+    ],
+    Look.Heal(Colour.Green),
+  ),
+  'pizza:formaggi': Ability(
+    'Cheese Pull',
+    [
+      Effect.OnSmack(
+        Unit.Chance(30),
+        Action.Slow(Unit.Percent(40), Unit.Seconds(3), Target.Smacked(Unit.Px(150))),
+      ),
+    ],
+    Look.Wind(Colour.Gold),
+  ),
+  'pizza:diavola': Ability(
+    'Devil’s Heat',
+    [
+      Effect.OnSmack(
+        Unit.Chance(35),
+        Action.Burn(Unit.Mult(1.5), Unit.Seconds(3), Target.Smacked()),
+      ),
+    ],
+    Look.Fire(Colour.Red),
+  ),
+  'pizza:bbq': Ability(
+    'Smokehouse',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(4), Target.All),
+      ),
+    ],
+    Look.Fire(Colour.Brown),
+  ),
+  'pizza:meat': Ability(
+    'Meat Sweats',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(8), Target.All).Knock(Unit.Amount(1000)),
+        Action.Burn(Unit.Mult(0.6), Unit.Seconds(3), Target.All),
+      ),
+    ],
+    Look.Slam(Colour.Red),
+  ),
+  'pizza:pesto': Ability(
+    'Basil Breeze',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(3), Target.All),
+      ),
+    ],
+    Look.Wind(Colour.Green),
+  ),
+  'pizza:sicilian': Ability(
+    'Square Deal',
+    [
+      Effect.Stat(
+        Stat.Radius,
+        Op.Add(Unit.Px(5)),
+      ),
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(1)),
+      ),
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Throw(Prop.Square, Flight.Straight, Unit.Mult(1.5), Target.Random(Unit.Count(2))),
+      ),
+    ],
+    Look.Burst(Colour.Gold),
+  ),
+  'pizza:dessert': Ability(
+    'Sugar Rush',
+    [
+      Effect.Stat(
+        Stat.SuperGain,
+        Op.Add(Unit.Percent(35)),
+      ),
+    ],
+    Look.Burst(Colour.Pink),
+  ),
+  'pizza:truffle': Ability(
+    'Truffle Hunt',
+    [
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Damage(Unit.Mult(1.2), Target.Killed(Unit.Px(160))),
+        Action.Tips(Unit.Amount(3)),
+      ),
+    ],
+    Look.Gold(Colour.Brown),
+  ),
+  'pizza:marinara': Ability(
+    'Red Sea',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Knock(Unit.Amount(1200), Target.All),
+        Action.Slow(Unit.Percent(40), Unit.Seconds(4), Target.All),
+      ),
+    ],
+    Look.Wind(Colour.Red),
+  ),
+  'pizza:capricciosa': Ability(
+    'Capriccio',
+    [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Damage(Unit.Mult(2), Target.Random(Unit.Count(2))),
+        Action.Stun(Unit.Seconds(0.8), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    Look.Burst(Colour.Green),
+  ),
+  'pizza:calzone': Ability(
+    'Folded Over',
+    [
+      Effect.OnStomp(
+        Action.Damage(Unit.Mult(4), Target.Stomper()),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Burst(Colour.Gold),
+  ),
+  'pizza:prosciutto': Ability(
+    'Rocket Salad',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(4), Target.Front(Unit.Count(1))),
+      ),
+    ],
+    Look.Zap(Colour.Green),
+  ),
+  'pizza:buffalo': Ability(
+    'Buffalo Stampede',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(7), Target.Front(Unit.Count(6))).Knock(Unit.Amount(1200)),
+      ),
+    ],
+    Look.Slam(Colour.Orange),
+  ),
+  'pizza:breakfast': Ability(
+    'Early Bird',
+    [
+      Effect.WaveStart(
+        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Tips(Unit.Amount(8)),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'pizza:seafood': Ability(
+    'Fresh Catch',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Slow(Unit.Percent(40), Unit.Seconds(3), Target.Random(Unit.Count(3))),
+        Action.Damage(Unit.Mult(2), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Wind(Colour.Cyan),
+  ),
+  'pizza:taco': Ability(
+    'Taco Tuesday',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Damage(Unit.Mult(1), Target.Smacked(Unit.Px(150))),
+        Action.Burn(Unit.Mult(0.8), Unit.Seconds(2), Target.Smacked(Unit.Px(150))),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'pizza:spinach': Ability(
+    'Iron Leaves',
+    [
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(1)),
+      ),
+      Effect.Stat(
+        Stat.Knockback,
+        Op.Add(Unit.Px(80)),
+      ),
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Throw(Prop.Spinach, Flight.Lob, Unit.Mult(2), Target.Front(Unit.Count(1))).Knock(Unit.Amount(1300)),
+      ),
+    ],
+    Look.Burst(Colour.Green),
+  ),
+  'pizza:detroit': Ability(
+    'Motor City',
+    [
+      Effect.Every(
+        Unit.Seconds(3),
+        Action.Damage(Unit.Mult(1.5), Target.Front(Unit.Count(2))),
+      ),
+    ],
+    Look.Zap(Colour.Red),
+  ),
+  'pizza:deepdish': Ability(
+    'Deep Defence',
+    [
+      Effect.WaveStart(
+        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Heal(Colour.Gold),
+  ),
+  'pizza:smores': Ability(
+    'Campfire Treat',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Burn(Unit.Mult(1.2), Unit.Seconds(4), Target.Random(Unit.Count(3))),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Fire(Colour.Brown),
+  ),
+  'pizza:bianca': Ability(
+    'Rosemary Roast',
+    [
+      Effect.Stat(
+        Stat.BurnDps,
+        Op.Add(Unit.Amount(4)),
+      ),
+      Effect.Stat(
+        Stat.CritChance,
+        Op.Add(Unit.Chance(3)),
+      ),
+    ],
+    Look.Fire(Colour.White),
+  ),
+  'pizza:unicorn': Ability(
+    'Rainbow Blast',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(8), Target.All),
+        Action.Stun(Unit.Seconds(1.5), Target.All),
+        Action.Tips(Unit.Amount(15)),
+      ),
+    ],
+    Look.Gold(Colour.Pink),
+  ),
+  'pizza:golden': Ability(
+    'Golden Pie',
+    [
+      Effect.Stat(
+        Stat.GoldenTouch,
+        Op.Add(Unit.Chance(5)),
+      ),
+      Effect.Stat(
+        Stat.CoinMult,
+        Op.Add(Unit.Percent(15)),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'pizza:nduja': Ability(
+    'Spicy Spread',
+    [
+      Effect.OnKill(
+        Unit.Chance(40),
+        Action.Burn(Unit.Mult(1.5), Unit.Seconds(3), Target.Killed(Unit.Px(200))),
+      ),
+    ],
+    Look.Fire(Colour.Red),
+  ),
+  'pizza:hothoney': Ability(
+    'Sweet Heat',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Smacked()),
+        Action.Tips(Unit.Amount(1)),
+      ),
+    ],
+    Look.Fire(Colour.Gold),
+  ),
+  'pizza:calabrese': Ability(
+    'Chilli Kick',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Damage(Unit.Mult(1.5), Target.Smacked(Unit.Px(140))),
+        Action.Burn(Unit.Mult(0.8), Unit.Seconds(2), Target.Smacked(Unit.Px(140))),
+      ),
+    ],
+    Look.Fire(Colour.Red),
+  ),
+  'pizza:puttanesca': Ability(
+    'Olive Volley',
+    [
+      Effect.Every(
+        Unit.Seconds(3),
+        Action.Throw(Prop.Olive, Flight.Pierce, Unit.Mult(1.5), Target.Random(Unit.Count(2))),
+      ),
+    ],
+    Look.Burst(Colour.Green),
+  ),
+  'pizza:philly': Ability(
+    'Steak Sizzle',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(2.5), Target.NearPeel(Unit.Px(260))),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.NearPeel(Unit.Px(260))),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'pizza:grandma': Ability(
+    'Grandma’s Love',
+    [
+      Effect.WaveStart(
+        Action.Heal(Unit.Count(1), Target.EveryPizza),
+        Action.Freshen(Unit.Count(1), Target.EveryPizza),
+      ),
+    ],
+    Look.Heal(Colour.Pink),
+  ),
+  'pizza:stromboli': Ability(
+    'Rolled Up',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Stun(Unit.Seconds(3), Target.Front(Unit.Count(5))),
+        Action.Damage(Unit.Mult(5), Target.Front(Unit.Count(5))),
+      ),
+    ],
+    Look.Burst(Colour.Gold),
+  ),
+  'pizza:whitepie': Ability(
+    'White Out',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Freeze(Unit.Seconds(2.5), Target.All),
+      ),
+    ],
+    Look.Frost(Colour.White),
+  ),
+  'pizza:flambee': Ability(
+    'Flambé!',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Burn(Unit.Mult(2), Unit.Seconds(5), Target.All),
+        Action.Damage(Unit.Mult(4), Target.All),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'pizza:stagioni': Ability(
+    'Four Seasons',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Damage(Unit.Mult(2), Target.All),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.All),
+        Action.Burn(Unit.Mult(0.6), Unit.Seconds(2), Target.All),
+      ),
+    ],
+    Look.Wind(Colour.Green),
+  ),
+  'pizza:nyslice': Ability(
+    'Quick Fold',
+    [
+      Effect.Stat(
+        Stat.QuickTips,
+        Op.Add(Unit.Amount(1)),
+      ),
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(1)),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'pizza:kebab': Ability(
+    'Skewered',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Damage(Unit.Mult(1), Target.Smacked()),
+        Action.Chain(Unit.Mult(1), Unit.Count(2), Target.Smacked()),
+      ),
+    ],
+    Look.Zap(Colour.Brown),
+  ),
+  'pizza:maccheese': Ability(
+    'Comfort Food',
+    [
+      Effect.OnStomp(
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+        Action.Freshen(Unit.Count(1), Target.StalestPizza),
+      ),
+    ],
+    Look.Heal(Colour.Gold),
+  ),
+  'pizza:fig': Ability(
+    'Fine Dining',
+    [
+      Effect.Stat(
+        Stat.CoinMult,
+        Op.Add(Unit.Percent(20)),
+      ),
+      Effect.Stat(
+        Stat.ScoreMult,
+        Op.Add(Unit.Percent(10)),
+      ),
+    ],
+    Look.Gold(Colour.Purple),
+  ),
+  'pizza:taglio': Ability(
+    'Slice Strike',
+    [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Damage(Unit.Mult(2.5), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'pizza:pickle': Ability(
+    'Sour Face',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Stun(Unit.Seconds(1), Target.Smacked(Unit.Px(130))),
+      ),
+    ],
+    Look.Ink(Colour.Green),
+  ),
+  'pizza:pumpkin': Ability(
+    'Spice Storm',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.All),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'pizza:fritta': Ability(
+    'Hot Oil',
+    [
+      Effect.OnStomp(
+        Action.Burn(Unit.Mult(2), Unit.Seconds(4), Target.Stomper()),
+        Action.Damage(Unit.Mult(2), Target.Stomper()),
+      ),
+    ],
+    Look.Fire(Colour.Gold),
+  ),
+  'pizza:carbonara': Ability(
+    'Cracked Pepper',
+    [
+      Effect.Stat(
+        Stat.CritChance,
+        Op.Add(Unit.Chance(6)),
+      ),
+      Effect.Stat(
+        Stat.CritMult,
+        Op.Add(Unit.Percent(50)),
+      ),
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Throw(Prop.Grenade, Flight.Explode(Unit.Px(170), Unit.Mult(1)), Unit.Mult(1), Target.Random(Unit.Count(1)), Action.Stun(Unit.Seconds(1), Target.Struck)),
+      ),
+    ],
+    Look.Burst(Colour.White),
+  ),
+  'pizza:lahmacun': Ability(
+    'Flatbread Fling',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Throw(Prop.Flatbread, Flight.Boomerang(Unit.Mult(3)), Unit.Mult(3), Target.Random(Unit.Count(1))).Knock(Unit.Amount(600)),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'pizza:okonomiyaki': Ability(
+    'Bonito Dance',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Stun(Unit.Seconds(1), Target.Smacked()),
+        Action.Mark(Unit.Mult(1.3), Unit.Seconds(3), Target.Smacked()),
+      ),
+    ],
+    Look.Burst(Colour.Brown),
+  ),
+  'pizza:tandoori': Ability(
+    'Tandoor Heat',
+    [
+      Effect.Stat(
+        Stat.BurnDps,
+        Op.Add(Unit.Amount(5)),
+      ),
+      Effect.Stat(
+        Stat.BigHurt,
+        Op.Add(Unit.Percent(10)),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'pizza:greek': Ability(
+    'Olympian',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(9), Target.All),
+        Action.Chain(Unit.Mult(2), Unit.Count(4), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    Look.Zap(Colour.Blue),
+  ),
+  'pizza:cajun': Ability(
+    'Cajun Kick',
+    [
+      Effect.OnKill(
+        Unit.Chance(35),
+        Action.Damage(Unit.Mult(2), Target.Killed(Unit.Px(180))),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(2), Target.Killed(Unit.Px(180))),
+      ),
+    ],
+    Look.Fire(Colour.Red),
+  ),
+  'pizza:salsiccia': Ability(
+    'Bitter Greens',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(4), Target.Front(Unit.Count(2))),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(2))),
+      ),
+    ],
+    Look.Ink(Colour.Green),
+  ),
+  'pizza:marshmallow': Ability(
+    'Marshmallow Bounce',
+    [
+      Effect.OnStomp(
+        Action.Knock(Unit.Amount(1300), Target.Stomper()),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Wind(Colour.Pink),
+  ),
+  'pizza:napoletana': Ability(
+    'Wood-Fired',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Burn(Unit.Mult(2.5), Unit.Seconds(4), Target.All),
+        Action.Damage(Unit.Mult(5), Target.All),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'pizza:birthday': Ability(
+    'Party Time',
+    [
+      Effect.WaveStart(
+        Action.Tips(Unit.Amount(15)),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Gold(Colour.Pink),
+  ),
   // ——— Phase 3 pizzas ———
-  'pizza:pugliese': ab('Heel of the Boot', kill(0.3), [D(1.5, hit(170)), T(2)], GOLD, 'burst'),
-  'pizza:hammushroom': ab('Button Bash', smack(0.25), [D(1.2, hit(140)), ST(0.6, hit())], BROWN, 'burst'),
-  'pizza:chickenpesto': ab('Pesto Pool', every(6), [S(0.45, 3, front(3)), D(1.5, front(3))], GREEN, 'wind'),
-  'pizza:tunasweetcorn': ab('Corn Popper', every(4), [D(1.8, rnd(3))], GOLD, 'rain'),
-  'pizza:romana': ab('Roman Rush', always, [STAT({ doubleChance: 0.08, damage: 0.5 })], RED, 'burst'),
-  'pizza:garlicbread': ab('Garlic Butter', wave, [H(1, 'weakest'), FR(1)], GOLD, 'heal'),
-  'pizza:bolognese': ab('Meatball Bowl', act, [D(6, front(5), 900), ST(1.5, front(5))], RED, 'slam', 0.9),
-  'pizza:jerk': ab('Scotch Bonnet', smack(0.25), [B(1.4, 3, hit(150))], ORANGE, 'fire'),
-  'pizza:bufala': ab('Buffalo Guard', wave, [SH(1, 'weakest'), H(1, 'weakest')], WHITE, 'heal'),
-  'pizza:chorizo': ab('Paprika Flare', every(5), [B(1.2, 3, front(3)), D(1, front(3))], RED, 'fire'),
-  'pizza:mediterranean': ab('Sun-Dried', always, [STAT({ coinMult: 0.12, freshBonus: 1 })], GOLD, 'gold'),
-  'pizza:sloppyjoe': ab('Sloppy Seconds', stomp, [S(0.6, 4, hit(220)), D(3, hit())], BROWN, 'ink'),
-  'pizza:pomodori': ab('Tomato Toss', every(4), [D(1.5, rnd(4))], RED, 'rain'),
-  'pizza:veggiesupreme': ab('Harvest', wave, [H(1, 'all')], GREEN, 'heal'),
-  'pizza:honeychicken': ab('Honey Trap', smack(0.25), [S(0.4, 3, hit()), B(1, 3, hit())], GOLD, 'fire'),
-  'pizza:saffronlobster': ab('Saffron Storm', act, [D(8, all), B(1, 3, all)], GOLD, 'fire'),
-  'pizza:wagyu': ab('Marbled', always, [STAT({ scoreMult: 0.2, damage: 1 })], RED, 'burst'),
-  'pizza:caviar': ab('Black Pearls', kill(0.3), [D(2, hit(180)), T(4)], PURPLE, 'gold'),
-  'pizza:burrata': ab('Creamy Centre', stomp, [H(1, 'weakest'), SH(1, 'weakest')], WHITE, 'heal'),
-  'pizza:salmon': ab('Cold Smoke', every(7), [FZ(1.8, front(3)), D(2, front(3))], CYAN, 'frost'),
-  'pizza:duck': ab('Orange Glaze', smack(0.2), [D(1.2, hit(150)), T(1)], ORANGE, 'gold'),
-  'pizza:napolidoc': ab('Denominazione', act, [D(9, all, 800)], RED, 'slam'),
-  'pizza:porcini': ab('Forest Floor', every(6), [M(1.5, 4, tough(2)), D(2, tough(2))], BROWN, 'ink'),
-  'pizza:champagne': ab('Pop the Cork', wave, [T(12), SH(1, 'weakest')], GOLD, 'gold'),
-  'pizza:thermidor': ab('Claw Snap', every(5), [D(3, tough(1)), ST(1, tough(1))], RED, 'zap'),
-  'pizza:figrose': ab('Bed of Roses', kill(0.3), [H(1, 'weakest'), D(1.2, hit(160))], PINK, 'heal'),
-  'pizza:marrow': ab('Bone Crunch', smack(0.2), [D(2, hit()), K(900, hit())], WHITE, 'burst'),
-  'pizza:oyster': ab('Pearl Shell', wave, [SH(1, 'all')], CYAN, 'heal'),
-  'pizza:goldmargherita': ab('Gilded Peel', always, [STAT({ goldenTouch: 0.06, coinMult: 0.1 })], GOLD, 'gold'),
-  'pizza:victorylap': ab('Lap of Honour', every(5), [D(2, front(3), 500)], GOLD, 'wind'),
-  'pizza:slayer': ab('Giant Killer', every(4), [D(3.5, tough(1))], RED, 'zap'),
-  'pizza:century': ab('Hundred Up', act, [D(10, all), H(2, 'all')], GOLD, 'slam', 0.85),
-  'pizza:thousand': ab('Feast Mode', kill(0.35), [D(1.5, hit(200)), H(1, 'weakest')], RED, 'burst'),
-  'pizza:perfectpie': ab('Flawless', wave, [SH(1, 'all'), T(6)], GOLD, 'gold'),
-  'pizza:infernocalzone': ab('Inferno', act, [B(3, 5, all), D(4, all)], ORANGE, 'fire'),
-  'pizza:anniversary': ab('Golden Years', always, [STAT({ crustBonus: 0.08, coinMult: 0.1 })], GOLD, 'gold'),
-  'pizza:peelcollector': ab('Peel Parade', every(5), [D(1.5, rnd(5))], BROWN, 'rain'),
-  'pizza:comboking': ab('Royal Combo', always, [STAT({ comboBonus: 1, scoreMult: 0.15 })], PURPLE, 'gold'),
-  'pizza:untouchable': ab('Hands Off', stomp, [K(1400, hit()), SH(1, 'weakest')], WHITE, 'wind'),
-  'pizza:speedslice': ab('Lightning Slice', smack(0.3), [C(1.2, 3)], GOLD, 'zap'),
-  'pizza:nightshift': ab('Lights Out', act, [ST(2.5, all), D(6, all)], BLUE, 'ink'),
-  'pizza:ragnarok': ab('Fire and Ice', act, [FZ(2, all), B(2.5, 4, all), D(5, all)], ORANGE, 'frost'),
-  'pizza:olympian': ab('Feast of the Gods', act, [D(8, all), C(2, 5, rnd(1)), H(1, 'all')], BLUE, 'zap'),
-  'pizza:arcobaleno': ab('Over the Rainbow', every(6), [D(2, rnd(3)), S(0.3, 2, rnd(3)), B(0.8, 2, rnd(3))], PINK, 'gold'),
-  'pizza:mooncheese': ab('Moonbeam', every(5), [D(3, tough(1)), ST(1.2, tough(1))], CYAN, 'zap'),
-  'pizza:dragonfruit': ab('Dragon’s Breath', smack(0.2), [D(1.5, hit(220)), B(1.5, 3, hit(220))], PINK, 'fire'),
-  'pizza:fantasma': ab('Boo!', every(7), [ST(1.5, front(4)), K(800, front(4))], CYAN, 'ink'),
-  'pizza:mysterymeat': ab('Mystery Box', wave, [T(10), SH(1, 'weakest'), H(1, 'weakest')], PURPLE, 'gold'),
-  'pizza:clover': ab('Lucky Strike', kill(0.25), [T(5), D(1.5, hit(160))], GREEN, 'gold'),
-  'pizza:tikka': ab('Time Out', act, [FZ(3.5, all), D(5, all)], CYAN, 'frost'),
-  'pizza:meteorite': ab('Meteor Shower', every(6), [D(3, BL(2, 160))], ORANGE, 'rain'),
-  'pizza:volcano': ab('Eruption', act, [D(11, all, 1000), B(2, 4, all)], RED, 'fire', 0.8),
-  'pizza:pinata': ab('Sweet Smash', kill(0.3), [T(4), D(1.5, hit(180))], PINK, 'gold'),
-  'pizza:haunted': ab('Ghost Ring', every(4), [D(2, peel(260)), S(0.3, 2, peel(260))], GREEN, 'ink'),
-  'pizza:royalwedding': ab('Royal Toast', wave, [T(10), H(1, 'all')], PINK, 'gold'),
-  'pizza:pirate': ab('Cannonade', every(5), [D(3, BL(1, 220, 'front'))], GOLD, 'burst'),
-  'pizza:nonnasecret': ab('Nonna’s Hug', wave, [H(2, 'weakest'), FR(1, 'weakest')], PINK, 'heal'),
+  'pizza:pugliese': Ability(
+    'Heel of the Boot',
+    [
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Damage(Unit.Mult(1.5), Target.Killed(Unit.Px(170))),
+        Action.Tips(Unit.Amount(2)),
+      ),
+    ],
+    Look.Burst(Colour.Gold),
+  ),
+  'pizza:hammushroom': Ability(
+    'Button Bash',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Damage(Unit.Mult(1.2), Target.Smacked(Unit.Px(140))),
+        Action.Stun(Unit.Seconds(0.6), Target.Smacked()),
+      ),
+    ],
+    Look.Burst(Colour.Brown),
+  ),
+  'pizza:chickenpesto': Ability(
+    'Pesto Pool',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Slow(Unit.Percent(45), Unit.Seconds(3), Target.Front(Unit.Count(3))),
+        Action.Damage(Unit.Mult(1.5), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Wind(Colour.Green),
+  ),
+  'pizza:tunasweetcorn': Ability(
+    'Corn Popper',
+    [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Damage(Unit.Mult(1.8), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Rain(Colour.Gold),
+  ),
+  'pizza:romana': Ability(
+    'Roman Rush',
+    [
+      Effect.Stat(
+        Stat.DoubleChance,
+        Op.Add(Unit.Chance(8)),
+      ),
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(0.5)),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'pizza:garlicbread': Ability(
+    'Garlic Butter',
+    [
+      Effect.WaveStart(
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+        Action.Freshen(Unit.Count(1), Target.EveryPizza),
+      ),
+    ],
+    Look.Heal(Colour.Gold),
+  ),
+  'pizza:bolognese': Ability(
+    'Meatball Bowl',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(6), Target.Front(Unit.Count(5))).Knock(Unit.Amount(900)),
+        Action.Stun(Unit.Seconds(1.5), Target.Front(Unit.Count(5))),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Slam(Colour.Red),
+  ),
+  'pizza:jerk': Ability(
+    'Scotch Bonnet',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Burn(Unit.Mult(1.4), Unit.Seconds(3), Target.Smacked(Unit.Px(150))),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'pizza:bufala': Ability(
+    'Buffalo Guard',
+    [
+      Effect.WaveStart(
+        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Heal(Colour.White),
+  ),
+  'pizza:chorizo': Ability(
+    'Paprika Flare',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Burn(Unit.Mult(1.2), Unit.Seconds(3), Target.Front(Unit.Count(3))),
+        Action.Damage(Unit.Mult(1), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Fire(Colour.Red),
+  ),
+  'pizza:mediterranean': Ability(
+    'Sun-Dried',
+    [
+      Effect.Stat(
+        Stat.CoinMult,
+        Op.Add(Unit.Percent(12)),
+      ),
+      Effect.Stat(
+        Stat.FreshBonus,
+        Op.Add(Unit.Amount(1)),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'pizza:sloppyjoe': Ability(
+    'Sloppy Seconds',
+    [
+      Effect.OnStomp(
+        Action.Slow(Unit.Percent(60), Unit.Seconds(4), Target.Stomper(Unit.Px(220))),
+        Action.Damage(Unit.Mult(3), Target.Stomper()),
+      ),
+    ],
+    Look.Ink(Colour.Brown),
+  ),
+  'pizza:pomodori': Ability(
+    'Tomato Toss',
+    [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Damage(Unit.Mult(1.5), Target.Random(Unit.Count(4))),
+      ),
+    ],
+    Look.Rain(Colour.Red),
+  ),
+  'pizza:veggiesupreme': Ability(
+    'Harvest',
+    [
+      Effect.WaveStart(Action.Heal(Unit.Count(1), Target.EveryPizza)),
+    ],
+    Look.Heal(Colour.Green),
+  ),
+  'pizza:honeychicken': Ability(
+    'Honey Trap',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Slow(Unit.Percent(40), Unit.Seconds(3), Target.Smacked()),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Smacked()),
+      ),
+    ],
+    Look.Fire(Colour.Gold),
+  ),
+  'pizza:saffronlobster': Ability(
+    'Saffron Storm',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(8), Target.All),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.All),
+      ),
+    ],
+    Look.Fire(Colour.Gold),
+  ),
+  'pizza:wagyu': Ability(
+    'Marbled',
+    [
+      Effect.Stat(
+        Stat.ScoreMult,
+        Op.Add(Unit.Percent(20)),
+      ),
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(1)),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'pizza:caviar': Ability(
+    'Black Pearls',
+    [
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Damage(Unit.Mult(2), Target.Killed(Unit.Px(180))),
+        Action.Tips(Unit.Amount(4)),
+      ),
+    ],
+    Look.Gold(Colour.Purple),
+  ),
+  'pizza:burrata': Ability(
+    'Creamy Centre',
+    [
+      Effect.OnStomp(
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Heal(Colour.White),
+  ),
+  'pizza:salmon': Ability(
+    'Cold Smoke',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Freeze(Unit.Seconds(1.8), Target.Front(Unit.Count(3))),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Frost(Colour.Cyan),
+  ),
+  'pizza:duck': Ability(
+    'Orange Glaze',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Damage(Unit.Mult(1.2), Target.Smacked(Unit.Px(150))),
+        Action.Tips(Unit.Amount(1)),
+      ),
+    ],
+    Look.Gold(Colour.Orange),
+  ),
+  'pizza:napolidoc': Ability(
+    'Denominazione',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(9), Target.All).Knock(Unit.Amount(800)),
+      ),
+    ],
+    Look.Slam(Colour.Red),
+  ),
+  'pizza:porcini': Ability(
+    'Forest Floor',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(4), Target.Toughest(Unit.Count(2))),
+        Action.Damage(Unit.Mult(2), Target.Toughest(Unit.Count(2))),
+      ),
+    ],
+    Look.Ink(Colour.Brown),
+  ),
+  'pizza:champagne': Ability(
+    'Pop the Cork',
+    [
+      Effect.WaveStart(
+        Action.Tips(Unit.Amount(12)),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'pizza:thermidor': Ability(
+    'Claw Snap',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(3), Target.Toughest(Unit.Count(1))),
+        Action.Stun(Unit.Seconds(1), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    Look.Zap(Colour.Red),
+  ),
+  'pizza:figrose': Ability(
+    'Bed of Roses',
+    [
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+        Action.Damage(Unit.Mult(1.2), Target.Killed(Unit.Px(160))),
+      ),
+    ],
+    Look.Heal(Colour.Pink),
+  ),
+  'pizza:marrow': Ability(
+    'Bone Crunch',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Damage(Unit.Mult(2), Target.Smacked()),
+        Action.Knock(Unit.Amount(900), Target.Smacked()),
+      ),
+    ],
+    Look.Burst(Colour.White),
+  ),
+  'pizza:oyster': Ability(
+    'Pearl Shell',
+    [
+      Effect.WaveStart(Action.Shield(Unit.Count(1), Target.EveryPizza)),
+    ],
+    Look.Heal(Colour.Cyan),
+  ),
+  'pizza:goldmargherita': Ability(
+    'Gilded Peel',
+    [
+      Effect.Stat(
+        Stat.GoldenTouch,
+        Op.Add(Unit.Chance(6)),
+      ),
+      Effect.Stat(
+        Stat.CoinMult,
+        Op.Add(Unit.Percent(10)),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'pizza:victorylap': Ability(
+    'Lap of Honour',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(3))).Knock(Unit.Amount(500)),
+      ),
+    ],
+    Look.Wind(Colour.Gold),
+  ),
+  'pizza:slayer': Ability(
+    'Giant Killer',
+    [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Damage(Unit.Mult(3.5), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    Look.Zap(Colour.Red),
+  ),
+  'pizza:century': Ability(
+    'Hundred Up',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(10), Target.All),
+        Action.Heal(Unit.Count(2), Target.EveryPizza),
+      ).Speed(Unit.Mult(0.85)),
+    ],
+    Look.Slam(Colour.Gold),
+  ),
+  'pizza:thousand': Ability(
+    'Feast Mode',
+    [
+      Effect.OnKill(
+        Unit.Chance(35),
+        Action.Damage(Unit.Mult(1.5), Target.Killed(Unit.Px(200))),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'pizza:perfectpie': Ability(
+    'Flawless',
+    [
+      Effect.WaveStart(
+        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Tips(Unit.Amount(6)),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'pizza:infernocalzone': Ability(
+    'Inferno',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Burn(Unit.Mult(3), Unit.Seconds(5), Target.All),
+        Action.Damage(Unit.Mult(4), Target.All),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'pizza:anniversary': Ability(
+    'Golden Years',
+    [
+      Effect.Stat(
+        Stat.CrustBonus,
+        Op.Add(Unit.Percent(8)),
+      ),
+      Effect.Stat(
+        Stat.CoinMult,
+        Op.Add(Unit.Percent(10)),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'pizza:peelcollector': Ability(
+    'Peel Parade',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(1.5), Target.Random(Unit.Count(5))),
+      ),
+    ],
+    Look.Rain(Colour.Brown),
+  ),
+  'pizza:comboking': Ability(
+    'Royal Combo',
+    [
+      Effect.Stat(
+        Stat.ComboBonus,
+        Op.Add(Unit.Seconds(1)),
+      ),
+      Effect.Stat(
+        Stat.ScoreMult,
+        Op.Add(Unit.Percent(15)),
+      ),
+    ],
+    Look.Gold(Colour.Purple),
+  ),
+  'pizza:untouchable': Ability(
+    'Hands Off',
+    [
+      Effect.OnStomp(
+        Action.Knock(Unit.Amount(1400), Target.Stomper()),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Wind(Colour.White),
+  ),
+  'pizza:speedslice': Ability(
+    'Lightning Slice',
+    [
+      Effect.OnSmack(
+        Unit.Chance(30),
+        Action.Chain(Unit.Mult(1.2), Unit.Count(3), Target.Smacked()),
+      ),
+    ],
+    Look.Zap(Colour.Gold),
+  ),
+  'pizza:nightshift': Ability(
+    'Lights Out',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Stun(Unit.Seconds(2.5), Target.All),
+        Action.Damage(Unit.Mult(6), Target.All),
+      ),
+    ],
+    Look.Ink(Colour.Blue),
+  ),
+  'pizza:ragnarok': Ability(
+    'Fire and Ice',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Freeze(Unit.Seconds(2), Target.All),
+        Action.Burn(Unit.Mult(2.5), Unit.Seconds(4), Target.All),
+        Action.Damage(Unit.Mult(5), Target.All),
+      ),
+    ],
+    Look.Frost(Colour.Orange),
+  ),
+  'pizza:olympian': Ability(
+    'Feast of the Gods',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(8), Target.All),
+        Action.Chain(Unit.Mult(2), Unit.Count(5), Target.Random(Unit.Count(1))),
+        Action.Heal(Unit.Count(1), Target.EveryPizza),
+      ),
+    ],
+    Look.Zap(Colour.Blue),
+  ),
+  'pizza:arcobaleno': Ability(
+    'Over the Rainbow',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(2), Target.Random(Unit.Count(3))),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.Random(Unit.Count(3))),
+        Action.Burn(Unit.Mult(0.8), Unit.Seconds(2), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Gold(Colour.Pink),
+  ),
+  'pizza:mooncheese': Ability(
+    'Moonbeam',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(3), Target.Toughest(Unit.Count(1))),
+        Action.Stun(Unit.Seconds(1.2), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    Look.Zap(Colour.Cyan),
+  ),
+  'pizza:dragonfruit': Ability(
+    'Dragon’s Breath',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Damage(Unit.Mult(1.5), Target.Smacked(Unit.Px(220))),
+        Action.Burn(Unit.Mult(1.5), Unit.Seconds(3), Target.Smacked(Unit.Px(220))),
+      ),
+    ],
+    Look.Fire(Colour.Pink),
+  ),
+  'pizza:fantasma': Ability(
+    'Boo!',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Stun(Unit.Seconds(1.5), Target.Front(Unit.Count(4))),
+        Action.Knock(Unit.Amount(800), Target.Front(Unit.Count(4))),
+      ),
+    ],
+    Look.Ink(Colour.Cyan),
+  ),
+  'pizza:mysterymeat': Ability(
+    'Mystery Box',
+    [
+      Effect.WaveStart(
+        Action.Tips(Unit.Amount(10)),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Gold(Colour.Purple),
+  ),
+  'pizza:clover': Ability(
+    'Lucky Strike',
+    [
+      Effect.OnKill(
+        Unit.Chance(25),
+        Action.Tips(Unit.Amount(5)),
+        Action.Damage(Unit.Mult(1.5), Target.Killed(Unit.Px(160))),
+      ),
+    ],
+    Look.Gold(Colour.Green),
+  ),
+  'pizza:tikka': Ability(
+    'Time Out',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Freeze(Unit.Seconds(3.5), Target.All),
+        Action.Damage(Unit.Mult(5), Target.All),
+      ),
+    ],
+    Look.Frost(Colour.Cyan),
+  ),
+  'pizza:meteorite': Ability(
+    'Meteor Shower',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(3), Target.Blast(Unit.Count(2), Unit.Px(160))),
+      ),
+    ],
+    Look.Rain(Colour.Orange),
+  ),
+  'pizza:volcano': Ability(
+    'Eruption',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(11), Target.All).Knock(Unit.Amount(1000)),
+        Action.Burn(Unit.Mult(2), Unit.Seconds(4), Target.All),
+      ).Speed(Unit.Mult(0.8)),
+    ],
+    Look.Fire(Colour.Red),
+  ),
+  'pizza:pinata': Ability(
+    'Sweet Smash',
+    [
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Tips(Unit.Amount(4)),
+        Action.Damage(Unit.Mult(1.5), Target.Killed(Unit.Px(180))),
+      ),
+    ],
+    Look.Gold(Colour.Pink),
+  ),
+  'pizza:haunted': Ability(
+    'Ghost Ring',
+    [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Damage(Unit.Mult(2), Target.NearPeel(Unit.Px(260))),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.NearPeel(Unit.Px(260))),
+      ),
+    ],
+    Look.Ink(Colour.Green),
+  ),
+  'pizza:royalwedding': Ability(
+    'Royal Toast',
+    [
+      Effect.WaveStart(
+        Action.Tips(Unit.Amount(10)),
+        Action.Heal(Unit.Count(1), Target.EveryPizza),
+      ),
+    ],
+    Look.Gold(Colour.Pink),
+  ),
+  'pizza:pirate': Ability(
+    'Cannonade',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(3), Target.BlastFront(Unit.Count(1), Unit.Px(220))),
+      ),
+    ],
+    Look.Burst(Colour.Gold),
+  ),
+  'pizza:nonnasecret': Ability(
+    'Nonna’s Hug',
+    [
+      Effect.WaveStart(
+        Action.Heal(Unit.Count(2), Target.WeakestPizza),
+        Action.Freshen(Unit.Count(1), Target.StalestPizza),
+      ),
+    ],
+    Look.Heal(Colour.Pink),
+  ),
   // the pizza plan's step 3
-  'pizza:seasidefritto': ab('High Tide', act, [K(1200, all), D(5, all)], CYAN, 'wind', 0.95),
-  'pizza:blueplate': ab('Daily Special', always, [STAT({ damage: 1, coinMult: 0.08 })], BLUE, 'gold'),
-  'pizza:lodgefondue': ab('Fondue Dip', stomp, [S(0.5, 3, hit(200)), ST(0.6, hit())], GOLD, 'ink'),
-  'pizza:rooftoprosemary': ab('Rooftop Breeze', every(6), [K(900, front(3)), D(1.5, front(3))], GREEN, 'wind'),
-  'pizza:stargazer': ab('Shooting Stars', act, [D(3, BL(3, 150)), M(1.3, 3, all)], BLUE, 'rain', 0.9),
-  'pizza:rinkpretzel': ab('Slapshot', smack(0.2), [D(1.5, hit(140)), K(700, hit())], CYAN, 'burst'),
-  'pizza:raclette': ab('Scrape and Melt', every(7), [S(0.5, 3, front(3)), B(1, 3, front(3))], GOLD, 'fire'),
-  'pizza:cellarmushroom': ab('Cellar Spores', every(6), [M(1.4, 4, rnd(3)), D(1.5, rnd(3))], BROWN, 'ink'),
-  'pizza:oldtowntarte': ab('Market Day', wave, [T(8), FR(1)], GOLD, 'gold'),
-  'pizza:kitchensink': ab('Everything but the Sink', every(5), [TH('clutter', 'ricochet', 1.5, rnd(1), { more: [1, 1] })], ORANGE, 'burst'),
-  'pizza:granite': ab('Stone Skin', act, [FZ(2, all), SH(1, 'all')], 0xcfc6b4, 'burst', 0.9),
-  'pizza:discodiner': ab('Saturday Night', act, [S(0.4, 4, all), D(5, all), ST(0.5, all)], PINK, 'burst', 0.9),
+  'pizza:seasidefritto': Ability(
+    'High Tide',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Knock(Unit.Amount(1200), Target.All),
+        Action.Damage(Unit.Mult(5), Target.All),
+      ).Speed(Unit.Mult(0.95)),
+    ],
+    Look.Wind(Colour.Cyan),
+  ),
+  'pizza:blueplate': Ability(
+    'Daily Special',
+    [
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(1)),
+      ),
+      Effect.Stat(
+        Stat.CoinMult,
+        Op.Add(Unit.Percent(8)),
+      ),
+    ],
+    Look.Gold(Colour.Blue),
+  ),
+  'pizza:lodgefondue': Ability(
+    'Fondue Dip',
+    [
+      Effect.OnStomp(
+        Action.Slow(Unit.Percent(50), Unit.Seconds(3), Target.Stomper(Unit.Px(200))),
+        Action.Stun(Unit.Seconds(0.6), Target.Stomper()),
+      ),
+    ],
+    Look.Ink(Colour.Gold),
+  ),
+  'pizza:rooftoprosemary': Ability(
+    'Rooftop Breeze',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Knock(Unit.Amount(900), Target.Front(Unit.Count(3))),
+        Action.Damage(Unit.Mult(1.5), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Wind(Colour.Green),
+  ),
+  'pizza:stargazer': Ability(
+    'Shooting Stars',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(3), Target.Blast(Unit.Count(3), Unit.Px(150))),
+        Action.Mark(Unit.Mult(1.3), Unit.Seconds(3), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Rain(Colour.Blue),
+  ),
+  'pizza:rinkpretzel': Ability(
+    'Slapshot',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Damage(Unit.Mult(1.5), Target.Smacked(Unit.Px(140))),
+        Action.Knock(Unit.Amount(700), Target.Smacked()),
+      ),
+    ],
+    Look.Burst(Colour.Cyan),
+  ),
+  'pizza:raclette': Ability(
+    'Scrape and Melt',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Slow(Unit.Percent(50), Unit.Seconds(3), Target.Front(Unit.Count(3))),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Fire(Colour.Gold),
+  ),
+  'pizza:cellarmushroom': Ability(
+    'Cellar Spores',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Mark(Unit.Mult(1.4), Unit.Seconds(4), Target.Random(Unit.Count(3))),
+        Action.Damage(Unit.Mult(1.5), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Ink(Colour.Brown),
+  ),
+  'pizza:oldtowntarte': Ability(
+    'Market Day',
+    [
+      Effect.WaveStart(
+        Action.Tips(Unit.Amount(8)),
+        Action.Freshen(Unit.Count(1), Target.EveryPizza),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'pizza:kitchensink': Ability(
+    'Everything but the Sink',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Throw(Prop.Clutter, Flight.Ricochet(Unit.Mult(1), Unit.Mult(1)), Unit.Mult(1.5), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    Look.Burst(Colour.Orange),
+  ),
+  'pizza:granite': Ability(
+    'Stone Skin',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Freeze(Unit.Seconds(2), Target.All),
+        Action.Shield(Unit.Count(1), Target.EveryPizza),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Burst(Colour.Granite),
+  ),
+  'pizza:discodiner': Ability(
+    'Saturday Night',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Slow(Unit.Percent(40), Unit.Seconds(4), Target.All),
+        Action.Damage(Unit.Mult(5), Target.All),
+        Action.Stun(Unit.Seconds(0.5), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Burst(Colour.Pink),
+  ),
   // the pizza plan's step 4, batch 1: the Epic Chef's Specials, each from its boss
-  'pizza:squidinknero': ab('Ink Cloud', act, [S(0.5, 4, all), M(1.4, 4, all), D(4, all)], PURPLE, 'ink', 0.9),
-  'pizza:snowballpie': ab('Snowball Fight', every(5), [FZ(1.5, rnd(2)), D(1.5, rnd(2))], CYAN, 'frost'),
-  'pizza:creampie': ab('Pie in the Face', every(5), [TH('pie', 'lob', 2.5, front(1), { on: [ST(1.2, hit())] })], WHITE, 'burst'),
-  'pizza:sandcastlesundae': ab('Sand Rampart', act, [SH(1, 'all'), K(1100, all), D(4, all)], GOLD, 'burst', 0.9),
-  'pizza:trexribs': ab('Big Stomp', act, [D(7, all, 900), ST(1.5, all)], ORANGE, 'slam', 0.9),
-  'pizza:steambun': ab('Pressure Release', every(8), [K(1100, front(3)), D(2, front(3))], WHITE, 'wind'),
-  'pizza:chimneysoot': ab('Soot Cloud', smack(0.2), [ST(0.8, hit(150)), M(1.3, 3, hit(150))], BROWN, 'ink'),
-  'pizza:cometcalzone': ab('Comet Tail', act, [D(6, BL(3, 170, 'toughest')), B(1, 3, all)], BLUE, 'rain', 0.9),
-  'pizza:phantomwaltz': ab('Last Waltz', kill(0.3), [ST(1, hit(200)), D(1.5, hit(200))], PURPLE, 'ink'),
+  'pizza:squidinknero': Ability(
+    'Ink Cloud',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Slow(Unit.Percent(50), Unit.Seconds(4), Target.All),
+        Action.Mark(Unit.Mult(1.4), Unit.Seconds(4), Target.All),
+        Action.Damage(Unit.Mult(4), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Ink(Colour.Purple),
+  ),
+  'pizza:snowballpie': Ability(
+    'Snowball Fight',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Freeze(Unit.Seconds(1.5), Target.Random(Unit.Count(2))),
+        Action.Damage(Unit.Mult(1.5), Target.Random(Unit.Count(2))),
+      ),
+    ],
+    Look.Frost(Colour.Cyan),
+  ),
+  'pizza:creampie': Ability(
+    'Pie in the Face',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Throw(Prop.CreamPie, Flight.Lob, Unit.Mult(2.5), Target.Front(Unit.Count(1)), Action.Stun(Unit.Seconds(1.2), Target.Struck)),
+      ),
+    ],
+    Look.Burst(Colour.White),
+  ),
+  'pizza:sandcastlesundae': Ability(
+    'Sand Rampart',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Knock(Unit.Amount(1100), Target.All),
+        Action.Damage(Unit.Mult(4), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Burst(Colour.Gold),
+  ),
+  'pizza:trexribs': Ability(
+    'Big Stomp',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(7), Target.All).Knock(Unit.Amount(900)),
+        Action.Stun(Unit.Seconds(1.5), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Slam(Colour.Orange),
+  ),
+  'pizza:steambun': Ability(
+    'Pressure Release',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Knock(Unit.Amount(1100), Target.Front(Unit.Count(3))),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Wind(Colour.White),
+  ),
+  'pizza:chimneysoot': Ability(
+    'Soot Cloud',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Stun(Unit.Seconds(0.8), Target.Smacked(Unit.Px(150))),
+        Action.Mark(Unit.Mult(1.3), Unit.Seconds(3), Target.Smacked(Unit.Px(150))),
+      ),
+    ],
+    Look.Ink(Colour.Brown),
+  ),
+  'pizza:cometcalzone': Ability(
+    'Comet Tail',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(6), Target.BlastToughest(Unit.Count(3), Unit.Px(170))),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Rain(Colour.Blue),
+  ),
+  'pizza:phantomwaltz': Ability(
+    'Last Waltz',
+    [
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Stun(Unit.Seconds(1), Target.Killed(Unit.Px(200))),
+        Action.Damage(Unit.Mult(1.5), Target.Killed(Unit.Px(200))),
+      ),
+    ],
+    Look.Ink(Colour.Purple),
+  ),
   // the pizza plan's step 4, batch 2: the Epic Pizzeria pizzas, from Act 9's myths
-  'pizza:colossusforge': ab('Bronze Hammer', act, [D(7, BL(3, 200, 'toughest'), 900), ST(1.2, all)], ORANGE, 'slam', 0.9),
-  'pizza:gorgonsgaze': ab('Petrifying Glare', act, [FZ(2.5, all), M(1.5, 4, all)], 0x9dff6a, 'frost', 0.9),
-  'pizza:threeheaded': ab('Three Heads Bite', every(6), [D(2, rnd(3)), B(0.8, 2, rnd(1))], RED, 'fire'),
-  'pizza:labyrinthlasagne': ab('Dead End', stomp, [ST(1.5, hit()), M(1.4, 3, hit())], BROWN, 'ink'),
-  'pizza:embershade': ab('Embers of Hades', kill(0.35), [B(1.5, 4, hit(200))], ORANGE, 'fire'),
-  'pizza:sirenssong': ab("Sirens' Chorus", act, [ST(2, all), M(1.3, 4, all), D(3, all)], CYAN, 'wind', 0.9),
-  'pizza:harpyfeather': ab('Harpy Swoop', every(6), [K(1100, front(3)), D(1.5, front(3))], PURPLE, 'wind'),
-  'pizza:goldenfleece': ab('Fleece of Gold', always, [STAT({ coinMult: 0.1, bossDmg: 0.1 })], GOLD, 'gold'),
-  'pizza:charybdisswirl': ab('Maelstrom', act, [D(5, all, 600), S(0.5, 3, all), ST(1, BL(2, 240, 'front'))], CYAN, 'wind', 0.9),
+  'pizza:colossusforge': Ability(
+    'Bronze Hammer',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(7), Target.BlastToughest(Unit.Count(3), Unit.Px(200))).Knock(Unit.Amount(900)),
+        Action.Stun(Unit.Seconds(1.2), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Slam(Colour.Orange),
+  ),
+  'pizza:gorgonsgaze': Ability(
+    'Petrifying Glare',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Freeze(Unit.Seconds(2.5), Target.All),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(4), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Frost(Colour.Gorgon),
+  ),
+  'pizza:threeheaded': Ability(
+    'Three Heads Bite',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(2), Target.Random(Unit.Count(3))),
+        Action.Burn(Unit.Mult(0.8), Unit.Seconds(2), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    Look.Fire(Colour.Red),
+  ),
+  'pizza:labyrinthlasagne': Ability(
+    'Dead End',
+    [
+      Effect.OnStomp(
+        Action.Stun(Unit.Seconds(1.5), Target.Stomper()),
+        Action.Mark(Unit.Mult(1.4), Unit.Seconds(3), Target.Stomper()),
+      ),
+    ],
+    Look.Ink(Colour.Brown),
+  ),
+  'pizza:embershade': Ability(
+    'Embers of Hades',
+    [
+      Effect.OnKill(
+        Unit.Chance(35),
+        Action.Burn(Unit.Mult(1.5), Unit.Seconds(4), Target.Killed(Unit.Px(200))),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'pizza:sirenssong': Ability(
+    'Sirens\' Chorus',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Stun(Unit.Seconds(2), Target.All),
+        Action.Mark(Unit.Mult(1.3), Unit.Seconds(4), Target.All),
+        Action.Damage(Unit.Mult(3), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Wind(Colour.Cyan),
+  ),
+  'pizza:harpyfeather': Ability(
+    'Harpy Swoop',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Knock(Unit.Amount(1100), Target.Front(Unit.Count(3))),
+        Action.Damage(Unit.Mult(1.5), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Wind(Colour.Purple),
+  ),
+  'pizza:goldenfleece': Ability(
+    'Fleece of Gold',
+    [
+      Effect.Stat(
+        Stat.CoinMult,
+        Op.Add(Unit.Percent(10)),
+      ),
+      Effect.Stat(
+        Stat.BossDmg,
+        Op.Add(Unit.Percent(10)),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'pizza:charybdisswirl': Ability(
+    'Maelstrom',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(5), Target.All).Knock(Unit.Amount(600)),
+        Action.Slow(Unit.Percent(50), Unit.Seconds(3), Target.All),
+        Action.Stun(Unit.Seconds(1), Target.BlastFront(Unit.Count(2), Unit.Px(240))),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Wind(Colour.Cyan),
+  ),
   // the pizza plan's step 4, batch 3: the Epic milestones, from Act 8's Norse bosses, and
   // the Epic Rare Find Echo Slice (the Echo Phantom)
-  'pizza:fenrirshowl': ab('Fenrir Unbound', act, [K(1600, all), ST(1.2, all), D(5, all)], 0x9aa3ad, 'wind', 0.9),
-  'pizza:rainbowbridge': ab('Bifröst Opens', act, [M(1.5, 5, all), D(5, all)], PINK, 'zap', 0.9),
-  'pizza:skaldssaga': ab('Saga of Heroes', always, [STAT({ bossDmg: 0.2 })], GOLD, 'gold'),
-  'pizza:frostbite': ab('Rime of Thrym', smack(0.2), [S(0.4, 2, hit(160)), M(1.25, 2, hit(160))], CYAN, 'frost'),
-  'pizza:surtrsember': ab('Sword of Surtr', act, [B(2.5, 5, all), D(6, BL(2, 220, 'toughest'), 900)], ORANGE, 'fire', 0.9),
-  'pizza:serpentscoil': ab('Coils of the Deep', stomp, [ST(2.5, hit()), D(2, hit())], GREEN, 'ink'),
-  'pizza:echoslice': ab('Echo Smack', smack(0.25), [D(1, hit()), D(0.6, rnd(1))], 0x7df9ff, 'ink'),
+  'pizza:fenrirshowl': Ability(
+    'Fenrir Unbound',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Knock(Unit.Amount(1600), Target.All),
+        Action.Stun(Unit.Seconds(1.2), Target.All),
+        Action.Damage(Unit.Mult(5), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Wind(Colour.Iron),
+  ),
+  'pizza:rainbowbridge': Ability(
+    'Bifröst Opens',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(5), Target.All),
+        Action.Damage(Unit.Mult(5), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Zap(Colour.Pink),
+  ),
+  'pizza:skaldssaga': Ability(
+    'Saga of Heroes',
+    [
+      Effect.Stat(
+        Stat.BossDmg,
+        Op.Add(Unit.Percent(20)),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'pizza:frostbite': Ability(
+    'Rime of Thrym',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Slow(Unit.Percent(40), Unit.Seconds(2), Target.Smacked(Unit.Px(160))),
+        Action.Mark(Unit.Mult(1.25), Unit.Seconds(2), Target.Smacked(Unit.Px(160))),
+      ),
+    ],
+    Look.Frost(Colour.Cyan),
+  ),
+  'pizza:surtrsember': Ability(
+    'Sword of Surtr',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Burn(Unit.Mult(2.5), Unit.Seconds(5), Target.All),
+        Action.Damage(Unit.Mult(6), Target.BlastToughest(Unit.Count(2), Unit.Px(220))).Knock(Unit.Amount(900)),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'pizza:serpentscoil': Ability(
+    'Coils of the Deep',
+    [
+      Effect.OnStomp(
+        Action.Stun(Unit.Seconds(2.5), Target.Stomper()),
+        Action.Damage(Unit.Mult(2), Target.Stomper()),
+      ),
+    ],
+    Look.Ink(Colour.Green),
+  ),
+  'pizza:echoslice': Ability(
+    'Echo Smack',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Damage(Unit.Mult(1), Target.Smacked()),
+        Action.Damage(Unit.Mult(0.6), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    Look.Ink(Colour.Spectral),
+  ),
   // the pizza plan's step 5, batch 1: the first Legendaries (src/content/pizzas/legendaries/act1.ts), Act 1's
-  'pizza:nonnasmasterpiece': ab("Nonna's Wooden Ladle", act, [K(1500, all), D(7, all), ST(1.5, all), H(1, 'all')], 0xff9a4a, 'slam', 0.9),
-  'pizza:silverservice': ab('Tray Service', every(7), [K(1300, front(3)), D(2.5, front(3)), ST(0.8, front(3))], 0xdfe8f6, 'wind'),
-  'pizza:firstbake': ab('Fresh from the Oven', act, [FR(10, 'all'), B(3, 4, all), D(5, all), H(1, 'all')], 0xffc23a, 'fire', 0.9),
+  'pizza:nonnasmasterpiece': Ability(
+    'Nonna\'s Wooden Ladle',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Knock(Unit.Amount(1500), Target.All),
+        Action.Damage(Unit.Mult(7), Target.All),
+        Action.Stun(Unit.Seconds(1.5), Target.All),
+        Action.Heal(Unit.Count(1), Target.EveryPizza),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Slam(Colour.Marmalade),
+  ),
+  'pizza:silverservice': Ability(
+    'Tray Service',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Knock(Unit.Amount(1300), Target.Front(Unit.Count(3))),
+        Action.Damage(Unit.Mult(2.5), Target.Front(Unit.Count(3))),
+        Action.Stun(Unit.Seconds(0.8), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Wind(Colour.Porcelain),
+  ),
+  'pizza:firstbake': Ability(
+    'Fresh from the Oven',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Freshen(Unit.Count(10), Target.EveryPizza),
+        Action.Burn(Unit.Mult(3), Unit.Seconds(4), Target.All),
+        Action.Damage(Unit.Mult(5), Target.All),
+        Action.Heal(Unit.Count(1), Target.EveryPizza),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Fire(Colour.Saffron),
+  ),
   // the pizza plan's step 5, batch 2: Act 2's Legendaries (src/content/pizzas/legendaries/act2.ts)
-  'pizza:bigtoppie': ab('Big Top Finale', act, [D(8, tough(2)), ST(1.2, all), M(1.3, 4, all)], 0xff5a68, 'burst', 0.9),
-  'pizza:sandcastlecitadel': ab('Raise the Walls', stomp, [K(1300, hit()), ST(1.5, hit()), D(3, hit()), SH(1, 'weakest')], 0xf2c070, 'slam'),
-  'pizza:tidaltiki': ab('High Tide', act, [K(1600, all), D(4, all), S(0.35, 3, all), H(1, 'all')], 0x4ad8e0, 'wind', 0.9),
+  'pizza:bigtoppie': Ability(
+    'Big Top Finale',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(8), Target.Toughest(Unit.Count(2))),
+        Action.Stun(Unit.Seconds(1.2), Target.All),
+        Action.Mark(Unit.Mult(1.3), Unit.Seconds(4), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Burst(Colour.Cherry),
+  ),
+  'pizza:sandcastlecitadel': Ability(
+    'Raise the Walls',
+    [
+      Effect.OnStomp(
+        Action.Knock(Unit.Amount(1300), Target.Stomper()),
+        Action.Stun(Unit.Seconds(1.5), Target.Stomper()),
+        Action.Damage(Unit.Mult(3), Target.Stomper()),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Slam(Colour.Sand),
+  ),
+  'pizza:tidaltiki': Ability(
+    'High Tide',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Knock(Unit.Amount(1600), Target.All),
+        Action.Damage(Unit.Mult(4), Target.All),
+        Action.Slow(Unit.Percent(35), Unit.Seconds(3), Target.All),
+        Action.Heal(Unit.Count(1), Target.EveryPizza),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Wind(Colour.Lagoon),
+  ),
   // the pizza plan's step 5, batch 3: Act 3's Legendaries (src/content/pizzas/legendaries/act3.ts)
-  'pizza:cosmiccrouton': ab('Crouton Rift', act, [EX(0.25, all), D(6, tough(2)), M(1.4, 4, all)], 0x9a8cff, 'zap', 0.9),
-  'pizza:roarroast': ab('Hearth Roar', every(10), [ST(1.2, all), M(1.3, 3, all)], 0xff7a2a, 'fire'),
-  'pizza:blackolivehole': ab('Event Horizon', act, [EX(0.3, all), D(5, all), ST(1.5, all)], 0xffb060, 'slam', 0.85),
+  'pizza:cosmiccrouton': Ability(
+    'Crouton Rift',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Execute(Unit.Percent(25), Target.All),
+        Action.Damage(Unit.Mult(6), Target.Toughest(Unit.Count(2))),
+        Action.Mark(Unit.Mult(1.4), Unit.Seconds(4), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Zap(Colour.Cosmic),
+  ),
+  'pizza:roarroast': Ability(
+    'Hearth Roar',
+    [
+      Effect.Every(
+        Unit.Seconds(10),
+        Action.Stun(Unit.Seconds(1.2), Target.All),
+        Action.Mark(Unit.Mult(1.3), Unit.Seconds(3), Target.All),
+      ),
+    ],
+    Look.Fire(Colour.Tangerine),
+  ),
+  'pizza:blackolivehole': Ability(
+    'Event Horizon',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Execute(Unit.Percent(30), Target.All),
+        Action.Damage(Unit.Mult(5), Target.All),
+        Action.Stun(Unit.Seconds(1.5), Target.All),
+      ).Speed(Unit.Mult(0.85)),
+    ],
+    Look.Slam(Colour.Butterscotch),
+  ),
   // the pizza plan's step 5, batch 4: Act 4's Legendaries (src/content/pizzas/legendaries/act4.ts)
-  'pizza:pigeoncatch': ab('Flock Call', act, [EX(0.35, front(3)), D(3, front(3)), K(1500, all), ST(1, all)], 0xc8ccf0, 'wind', 0.9),
-  'pizza:secondrise': ab('Rising Dough', kill(0.35), [D(2.5, hit(260)), S(0.3, 2, hit(260))], 0xffd08a, 'heal'),
-  'pizza:cathedralcrust': ab('Cathedral Bell', act, [ST(2, all), D(4, all), SH(1, 'all')], 0xc0a0ff, 'slam', 0.9),
+  'pizza:pigeoncatch': Ability(
+    'Flock Call',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Execute(Unit.Percent(35), Target.Front(Unit.Count(3))),
+        Action.Damage(Unit.Mult(3), Target.Front(Unit.Count(3))),
+        Action.Knock(Unit.Amount(1500), Target.All),
+        Action.Stun(Unit.Seconds(1), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Wind(Colour.Pewter),
+  ),
+  'pizza:secondrise': Ability(
+    'Rising Dough',
+    [
+      Effect.OnKill(
+        Unit.Chance(35),
+        Action.Damage(Unit.Mult(2.5), Target.Killed(Unit.Px(260))),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.Killed(Unit.Px(260))),
+      ),
+    ],
+    Look.Heal(Colour.Biscuit),
+  ),
+  'pizza:cathedralcrust': Ability(
+    'Cathedral Bell',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Stun(Unit.Seconds(2), Target.All),
+        Action.Damage(Unit.Mult(4), Target.All),
+        Action.Shield(Unit.Count(1), Target.EveryPizza),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Slam(Colour.Lilac),
+  ),
   // the pizza plan's step 5, batch 5: Act 5's Legendaries (src/content/pizzas/legendaries/act5.ts)
-  'pizza:queensglide': ab('Mirror Ball', act, [D(3, all), M(1.5, 4, all), ST(1, all)], 0xff5ab8, 'zap', 0.9),
-  'pizza:brainfreeze': ab('Milkshake Avalanche', act, [FZ(2.5, all), D(3, all), S(0.3, 3, all)], 0xff9cc0, 'frost', 0.9),
-  'pizza:krakenshoard': ab('Tentacle Swat', every(9), [D(4, front(2)), K(900, front(2)), T(3)], 0xb07ae8, 'ink'),
+  'pizza:queensglide': Ability(
+    'Mirror Ball',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(3), Target.All),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(4), Target.All),
+        Action.Stun(Unit.Seconds(1), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Zap(Colour.Fuchsia),
+  ),
+  'pizza:brainfreeze': Ability(
+    'Milkshake Avalanche',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Freeze(Unit.Seconds(2.5), Target.All),
+        Action.Damage(Unit.Mult(3), Target.All),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(3), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Frost(Colour.Strawberry),
+  ),
+  'pizza:krakenshoard': Ability(
+    'Tentacle Swat',
+    [
+      Effect.Every(
+        Unit.Seconds(9),
+        Action.Damage(Unit.Mult(4), Target.Front(Unit.Count(2))),
+        Action.Knock(Unit.Amount(900), Target.Front(Unit.Count(2))),
+        Action.Tips(Unit.Amount(3)),
+      ),
+    ],
+    Look.Ink(Colour.Mauve),
+  ),
   // the pizza plan's step 5, batch 6: Act 6's Legendaries (src/content/pizzas/legendaries/act6.ts)
-  'pizza:hammyha': ab('Kame Hammy Ha', act, [D(6, front(3)), K(1600, front(3)), ST(1, all)], 0xff6fb4, 'zap', 0.9),
-  'pizza:witchinghour': ab('Turn Back the Clock', act, [H(1, 'all'), K(1400, all), ST(1.5, all)], 0x9ad8ff, 'heal', 0.9),
-  'pizza:yetiigloo': ab('Snow Fort', wave, [SH(2, 'all'), H(1, 'weakest')], 0xbfe6ff, 'frost'),
+  'pizza:hammyha': Ability(
+    'Kame Hammy Ha',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(6), Target.Front(Unit.Count(3))),
+        Action.Knock(Unit.Amount(1600), Target.Front(Unit.Count(3))),
+        Action.Stun(Unit.Seconds(1), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Zap(Colour.Bubblegum),
+  ),
+  'pizza:witchinghour': Ability(
+    'Turn Back the Clock',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Heal(Unit.Count(1), Target.EveryPizza),
+        Action.Knock(Unit.Amount(1400), Target.All),
+        Action.Stun(Unit.Seconds(1.5), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Heal(Colour.Moonlight),
+  ),
+  'pizza:yetiigloo': Ability(
+    'Snow Fort',
+    [
+      Effect.WaveStart(
+        Action.Shield(Unit.Count(2), Target.EveryPizza),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Frost(Colour.Frost),
+  ),
 
   // ——— Act 7 · Comics: places, bosses and villain feet ———
-  'place:metropizza': ab('Searchlight', every(6), [M(1.6, 4, tough(2)), D(2, tough(2))], GOLD, 'zap'),
-  'place:doomlab': ab('Mad Science', every(7), [C(1.4, 4, rnd(1)), S(0.3, 2, all)], GREEN, 'zap'),
-  'boss:lexlugtoe': ab('Hostile Takeover', kill(0.35), [T(3), D(1.5, hit(170))], GREEN, 'gold'),
-  'boss:doomstomp': ab('Comeback', act, [D(11, all, 1200), ST(1, all)], 0x8a9a7a, 'slam', 0.95),
-  'boss:ultoe': ab('Upload', every(5), [D(2, rnd(4)), M(1.3, 3, rnd(4))], RED, 'zap'),
-  'boss:thanfoot': ab('The Snap', act, [D(6, all), EX(0.5, all)], PURPLE, 'slam', 0.85),
-  'foot:henchman': ab('Gang Up', smack(0.25), [D(1, rnd(3))], RED, 'burst'),
-  'foot:jetpack': ab('Afterburner', every(5), [B(1.2, 3, front(2)), K(600, front(2))], ORANGE, 'fire'),
-  'foot:goon': plus(ab('Hired Muscle', always, [STAT({ knockback: 100, damage: 1 })], GOLD, 'burst'), every(7), TH('grenade', 'explode', 3, rnd(1), { r: 170, splash: 1.5 })),
-  'foot:ultodrone': ab('Drone Swarm', every(3), [D(1, rnd(3))], CYAN, 'zap'),
+  'place:metropizza': Ability(
+    'Searchlight',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Mark(Unit.Mult(1.6), Unit.Seconds(4), Target.Toughest(Unit.Count(2))),
+        Action.Damage(Unit.Mult(2), Target.Toughest(Unit.Count(2))),
+      ),
+    ],
+    Look.Zap(Colour.Gold),
+  ),
+  'place:doomlab': Ability(
+    'Mad Science',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Chain(Unit.Mult(1.4), Unit.Count(4), Target.Random(Unit.Count(1))),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.All),
+      ),
+    ],
+    Look.Zap(Colour.Green),
+  ),
+  'boss:lexlugtoe': Ability(
+    'Hostile Takeover',
+    [
+      Effect.OnKill(
+        Unit.Chance(35),
+        Action.Tips(Unit.Amount(3)),
+        Action.Damage(Unit.Mult(1.5), Target.Killed(Unit.Px(170))),
+      ),
+    ],
+    Look.Gold(Colour.Green),
+  ),
+  'boss:doomstomp': Ability(
+    'Comeback',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(11), Target.All).Knock(Unit.Amount(1200)),
+        Action.Stun(Unit.Seconds(1), Target.All),
+      ).Speed(Unit.Mult(0.95)),
+    ],
+    Look.Slam(Colour.Moss),
+  ),
+  'boss:ultoe': Ability(
+    'Upload',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(2), Target.Random(Unit.Count(4))),
+        Action.Mark(Unit.Mult(1.3), Unit.Seconds(3), Target.Random(Unit.Count(4))),
+      ),
+    ],
+    Look.Zap(Colour.Red),
+  ),
+  'boss:thanfoot': Ability(
+    'The Snap',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(6), Target.All),
+        Action.Execute(Unit.Percent(50), Target.All),
+      ).Speed(Unit.Mult(0.85)),
+    ],
+    Look.Slam(Colour.Purple),
+  ),
+  'foot:henchman': Ability(
+    'Gang Up',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Damage(Unit.Mult(1), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'foot:jetpack': Ability(
+    'Afterburner',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Burn(Unit.Mult(1.2), Unit.Seconds(3), Target.Front(Unit.Count(2))),
+        Action.Knock(Unit.Amount(600), Target.Front(Unit.Count(2))),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'foot:goon': Ability(
+    'Hired Muscle',
+    [
+      Effect.Stat(
+        Stat.Knockback,
+        Op.Add(Unit.Px(100)),
+      ),
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(1)),
+      ),
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Throw(Prop.Grenade, Flight.Explode(Unit.Px(170), Unit.Mult(1.5)), Unit.Mult(3), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    Look.Burst(Colour.Gold),
+  ),
+  'foot:ultodrone': Ability(
+    'Drone Swarm',
+    [
+      Effect.Every(
+        Unit.Seconds(3),
+        Action.Damage(Unit.Mult(1), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Zap(Colour.Cyan),
+  ),
 
   // ——— Act 8 · Norse: places, bosses and feet ———
-  'place:jotunheim': ab('Land of Giants', every(7), [FZ(2, front(2)), M(1.5, 4, front(2))], CYAN, 'frost'),
-  'place:bifrost': ab('Rainbow Bridge', act, [D(8, all, 900), ST(1.5, all), T(8)], GOLD, 'burst'),
-  'boss:fenrir': ab('Gleipnir Snaps', act, [D(7, front(5), 1000), ST(1.2, front(5))], 0x9aa3ad, 'slam'),
-  'boss:thrym': ab('Frost King', act, [FZ(4, all), M(1.6, 5, all)], CYAN, 'frost'),
-  'boss:jormungandr': ab('World Serpent', every(6), [D(3, rnd(3)), S(0.5, 3, rnd(3))], GREEN, 'ink'),
-  'boss:surtr': ab('Ragnarök', act, [D(12, all, 1200), B(2, 5, all)], ORANGE, 'fire', 0.9),
-  'foot:frostgiant': ab("Giant's Chill", smack(0.25), [FZ(1.5, hit(170)), D(1, hit(170))], CYAN, 'frost'),
-  'foot:draugr': ab('Barrow Blaze', kill(0.3), [B(1.5, 3, hit(200)), D(1.5, hit(200))], GREEN, 'fire'),
-  'foot:troll': ab('Sunlight', every(8), [ST(2.5, tough(1)), M(2, 3, tough(1))], GOLD, 'burst'),
-  'foot:valkyrie': ab('Ride of the Valkyries', every(5), [D(2.5, rnd(2)), K(600, rnd(2))], WHITE, 'rain'),
+  'place:jotunheim': Ability(
+    'Land of Giants',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Freeze(Unit.Seconds(2), Target.Front(Unit.Count(2))),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(4), Target.Front(Unit.Count(2))),
+      ),
+    ],
+    Look.Frost(Colour.Cyan),
+  ),
+  'place:bifrost': Ability(
+    'Rainbow Bridge',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(8), Target.All).Knock(Unit.Amount(900)),
+        Action.Stun(Unit.Seconds(1.5), Target.All),
+        Action.Tips(Unit.Amount(8)),
+      ),
+    ],
+    Look.Burst(Colour.Gold),
+  ),
+  'boss:fenrir': Ability(
+    'Gleipnir Snaps',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(7), Target.Front(Unit.Count(5))).Knock(Unit.Amount(1000)),
+        Action.Stun(Unit.Seconds(1.2), Target.Front(Unit.Count(5))),
+      ),
+    ],
+    Look.Slam(Colour.Iron),
+  ),
+  'boss:thrym': Ability(
+    'Frost King',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Freeze(Unit.Seconds(4), Target.All),
+        Action.Mark(Unit.Mult(1.6), Unit.Seconds(5), Target.All),
+      ),
+    ],
+    Look.Frost(Colour.Cyan),
+  ),
+  'boss:jormungandr': Ability(
+    'World Serpent',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(3), Target.Random(Unit.Count(3))),
+        Action.Slow(Unit.Percent(50), Unit.Seconds(3), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Ink(Colour.Green),
+  ),
+  'boss:surtr': Ability(
+    'Ragnarök',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(12), Target.All).Knock(Unit.Amount(1200)),
+        Action.Burn(Unit.Mult(2), Unit.Seconds(5), Target.All),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'foot:frostgiant': Ability(
+    'Giant\'s Chill',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Freeze(Unit.Seconds(1.5), Target.Smacked(Unit.Px(170))),
+        Action.Damage(Unit.Mult(1), Target.Smacked(Unit.Px(170))),
+      ),
+    ],
+    Look.Frost(Colour.Cyan),
+  ),
+  'foot:draugr': Ability(
+    'Barrow Blaze',
+    [
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Burn(Unit.Mult(1.5), Unit.Seconds(3), Target.Killed(Unit.Px(200))),
+        Action.Damage(Unit.Mult(1.5), Target.Killed(Unit.Px(200))),
+      ),
+    ],
+    Look.Fire(Colour.Green),
+  ),
+  'foot:troll': Ability(
+    'Sunlight',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Stun(Unit.Seconds(2.5), Target.Toughest(Unit.Count(1))),
+        Action.Mark(Unit.Mult(2), Unit.Seconds(3), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    Look.Burst(Colour.Gold),
+  ),
+  'foot:valkyrie': Ability(
+    'Ride of the Valkyries',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(2.5), Target.Random(Unit.Count(2))),
+        Action.Knock(Unit.Amount(600), Target.Random(Unit.Count(2))),
+      ),
+    ],
+    Look.Rain(Colour.White),
+  ),
   // a kill sets the litter on three more feet, nipping and slowing them
-  'foot:wolfpup': ab('Pack Hunt', kill(0.35), [D(1.5, rnd(3)), S(0.3, 2, rnd(3))], 0x9aa3ad, 'wind'),
+  'foot:wolfpup': Ability(
+    'Pack Hunt',
+    [
+      Effect.OnKill(
+        Unit.Chance(35),
+        Action.Damage(Unit.Mult(1.5), Target.Random(Unit.Count(3))),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Wind(Colour.Iron),
+  ),
   // a pizza hit sends you berserk: the foot that did it and its neighbours take the fury
-  'foot:berserker': ab('Berserkergang', stomp, [D(3, hit(200), 700), ST(0.8, hit(200))], RED, 'fire'),
+  'foot:berserker': Ability(
+    'Berserkergang',
+    [
+      Effect.OnStomp(
+        Action.Damage(Unit.Mult(3), Target.Stomper(Unit.Px(200))).Knock(Unit.Amount(700)),
+        Action.Stun(Unit.Seconds(0.8), Target.Stomper(Unit.Px(200))),
+      ),
+    ],
+    Look.Fire(Colour.Red),
+  ),
   // a shield for your weakest pizza and a shove for the front feet, on a steady beat (the skjaldborg: the shield wall)
-  'foot:shieldmaiden': ab('Skjaldborg', every(9), [SH(1, 'weakest'), K(650, front(2))], 0x2a4f86, 'heal'),
+  'foot:shieldmaiden': Ability(
+    'Skjaldborg',
+    [
+      Effect.Every(
+        Unit.Seconds(9),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+        Action.Knock(Unit.Amount(650), Target.Front(Unit.Count(2))),
+      ),
+    ],
+    Look.Heal(Colour.Navy),
+  ),
   // thought and memory: the ravens mark the two front feet and dive on them; a kill may bring back a stolen tip
-  'foot:raven': plus(ab('Huginn and Muninn', every(6), [M(1.4, 3, front(2)), D(2, front(2))], 0x4a5a9a, 'wind'), kill(0.25), T(2)),
+  'foot:raven': Ability(
+    'Huginn and Muninn',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Mark(Unit.Mult(1.4), Unit.Seconds(3), Target.Front(Unit.Count(2))),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(2))),
+      ),
+      Effect.OnKill(
+        Unit.Chance(25),
+        Action.Tips(Unit.Amount(2)),
+      ),
+    ],
+    Look.Wind(Colour.Raven),
+  ),
   // the saga sings the front feet's doom: they take more from everything for a while
-  'foot:skald': ab('Saga of Doom', every(8), [M(1.5, 4, front(3)), D(1, front(3))], GOLD, 'gold'),
+  'foot:skald': Ability(
+    'Saga of Doom',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(4), Target.Front(Unit.Count(3))),
+        Action.Damage(Unit.Mult(1), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
   // a stomp on your table and the rune-ward answers: a shield on your weakest pizza, and the stomper hammered and dazed
-  'foot:dwarfboot': ab('Rune-Forged', stomp, [SH(1, 'weakest'), D(2.5, hit(160)), ST(0.8, hit(160))], 0xc8913a, 'heal'),
+  'foot:dwarfboot': Ability(
+    'Rune-Forged',
+    [
+      Effect.OnStomp(
+        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+        Action.Damage(Unit.Mult(2.5), Target.Stomper(Unit.Px(160))),
+        Action.Stun(Unit.Seconds(0.8), Target.Stomper(Unit.Px(160))),
+      ),
+    ],
+    Look.Heal(Colour.Brass),
+  ),
   // the fire of Muspelheim rolls over the front feet, burning them and driving them back
-  'foot:muspel': ab('Fire of Muspelheim', every(6), [B(2, 4, front(3)), K(400, front(3))], ORANGE, 'fire'),
+  'foot:muspel': Ability(
+    'Fire of Muspelheim',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Burn(Unit.Mult(2), Unit.Seconds(4), Target.Front(Unit.Count(3))),
+        Action.Knock(Unit.Amount(400), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
 
   // ——— Act 9 · Greek myths: its place, event, feet, Titans and bosses ———
-  'place:labyrinth': ab('Dead End', every(7), [ST(1.5, front(3)), D(2, front(3))], BROWN, 'burst'),
-  'place:tartarus': ab('River Styx', smack(0.25), [S(0.4, 3, hit(180)), M(1.3, 3, hit(180))], CYAN, 'ink'),
-  'event:charybdis': ab('Whirlpool', act, [D(6, all), S(0.5, 4, all), ST(1, all)], CYAN, 'wind'),
-  'foot:satyr': ab('Panic', smack(0.25), [ST(1.2, hit(150))], GREEN, 'burst'),
-  'foot:cyclops': ab('One Eye Open', always, [STAT({ critChance: 0.1 })], RED, 'burst'),
-  'foot:harpy': ab('Snatch and Grab', kill(0.3), [T(3)], GOLD, 'gold'),
-  'foot:titantoes': ab('Titan Stomp', auto, [D(11, all, 1300), ST(1.2, all)], BROWN, 'slam', 0.85),
-  'foot:hoplite': ab('Phalanx', wave, [SH(1, 'all'), D(2, front(3))], 0xc9873a, 'heal'),
-  'foot:siren': ab('Siren Song', every(7), [ST(1.2, all), M(1.3, 3, all)], CYAN, 'wind'),
-  'foot:gorgonsnake': ab('Venom', smack(0.25), [B(1, 3, hit())], GREEN, 'ink'),
-  'foot:kronos': ab('Time Stop', act, [ST(4, all), M(1.5, 4, all)], 0xd9c27a, 'zap', 1.05),
-  'foot:atlas': ab('Weight of the World', every(8), [D(5, tough(1), 900), ST(1.5, tough(1))], BLUE, 'burst'),
-  'foot:hyperion': ab('Solar Flare', every(6), [B(2, 3, rnd(3))], ORANGE, 'fire'),
-  'boss:minotaur': ab('Bull Rush', act, [D(7, front(4), 1300), ST(1.5, front(4))], BROWN, 'wind'),
-  'boss:medusa': ab('Stone Gaze', act, [FZ(3, all), M(1.6, 5, all)], 0x9dff6a, 'frost'),
-  'boss:cerberus': ab('Three Tempers', every(6), [B(1.5, 3, front(1)), FZ(1.5, tough(1)), S(0.5, 3, rnd(2)), D(2, rnd(2))], RED, 'fire'),
-  'boss:hades': ab('Shadow Grasp', every(5), [EX(0.3, front(2)), D(2.5, front(2))], PURPLE, 'ink'),
+  'place:labyrinth': Ability(
+    'Dead End',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Stun(Unit.Seconds(1.5), Target.Front(Unit.Count(3))),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Burst(Colour.Brown),
+  ),
+  'place:tartarus': Ability(
+    'River Styx',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Slow(Unit.Percent(40), Unit.Seconds(3), Target.Smacked(Unit.Px(180))),
+        Action.Mark(Unit.Mult(1.3), Unit.Seconds(3), Target.Smacked(Unit.Px(180))),
+      ),
+    ],
+    Look.Ink(Colour.Cyan),
+  ),
+  'event:charybdis': Ability(
+    'Whirlpool',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(6), Target.All),
+        Action.Slow(Unit.Percent(50), Unit.Seconds(4), Target.All),
+        Action.Stun(Unit.Seconds(1), Target.All),
+      ),
+    ],
+    Look.Wind(Colour.Cyan),
+  ),
+  'foot:satyr': Ability(
+    'Panic',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Stun(Unit.Seconds(1.2), Target.Smacked(Unit.Px(150))),
+      ),
+    ],
+    Look.Burst(Colour.Green),
+  ),
+  'foot:cyclops': Ability(
+    'One Eye Open',
+    [
+      Effect.Stat(
+        Stat.CritChance,
+        Op.Add(Unit.Chance(10)),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'foot:harpy': Ability(
+    'Snatch and Grab',
+    [
+      Effect.OnKill(
+        Unit.Chance(30),
+        Action.Tips(Unit.Amount(3)),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'foot:titantoes': Ability(
+    'Titan Stomp',
+    [
+      Effect.Charged(
+        Meter.Auto,
+        Action.Damage(Unit.Mult(11), Target.All).Knock(Unit.Amount(1300)),
+        Action.Stun(Unit.Seconds(1.2), Target.All),
+      ).Speed(Unit.Mult(0.85)),
+    ],
+    Look.Slam(Colour.Brown),
+  ),
+  'foot:hoplite': Ability(
+    'Phalanx',
+    [
+      Effect.WaveStart(
+        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Heal(Colour.Bronze),
+  ),
+  'foot:siren': Ability(
+    'Siren Song',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Stun(Unit.Seconds(1.2), Target.All),
+        Action.Mark(Unit.Mult(1.3), Unit.Seconds(3), Target.All),
+      ),
+    ],
+    Look.Wind(Colour.Cyan),
+  ),
+  'foot:gorgonsnake': Ability(
+    'Venom',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Smacked()),
+      ),
+    ],
+    Look.Ink(Colour.Green),
+  ),
+  'foot:kronos': Ability(
+    'Time Stop',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Stun(Unit.Seconds(4), Target.All),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(4), Target.All),
+      ).Speed(Unit.Mult(1.05)),
+    ],
+    Look.Zap(Colour.OldGold),
+  ),
+  'foot:atlas': Ability(
+    'Weight of the World',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Damage(Unit.Mult(5), Target.Toughest(Unit.Count(1))).Knock(Unit.Amount(900)),
+        Action.Stun(Unit.Seconds(1.5), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    Look.Burst(Colour.Blue),
+  ),
+  'foot:hyperion': Ability(
+    'Solar Flare',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Burn(Unit.Mult(2), Unit.Seconds(3), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'boss:minotaur': Ability(
+    'Bull Rush',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(7), Target.Front(Unit.Count(4))).Knock(Unit.Amount(1300)),
+        Action.Stun(Unit.Seconds(1.5), Target.Front(Unit.Count(4))),
+      ),
+    ],
+    Look.Wind(Colour.Brown),
+  ),
+  'boss:medusa': Ability(
+    'Stone Gaze',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Freeze(Unit.Seconds(3), Target.All),
+        Action.Mark(Unit.Mult(1.6), Unit.Seconds(5), Target.All),
+      ),
+    ],
+    Look.Frost(Colour.Gorgon),
+  ),
+  'boss:cerberus': Ability(
+    'Three Tempers',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Burn(Unit.Mult(1.5), Unit.Seconds(3), Target.Front(Unit.Count(1))),
+        Action.Freeze(Unit.Seconds(1.5), Target.Toughest(Unit.Count(1))),
+        Action.Slow(Unit.Percent(50), Unit.Seconds(3), Target.Random(Unit.Count(2))),
+        Action.Damage(Unit.Mult(2), Target.Random(Unit.Count(2))),
+      ),
+    ],
+    Look.Fire(Colour.Red),
+  ),
+  'boss:hades': Ability(
+    'Shadow Grasp',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Execute(Unit.Percent(30), Target.Front(Unit.Count(2))),
+        Action.Damage(Unit.Mult(2.5), Target.Front(Unit.Count(2))),
+      ),
+    ],
+    Look.Ink(Colour.Purple),
+  ),
 
   // ——— Act 10 · Finale: places, echoes and the four finale fights ———
-  'place:oven': ab('Memory Lane', every(8), [D(3, rnd(3)), ST(1.2, rnd(3)), T(2)], PURPLE, 'zap'),
-  'place:firstpizzeria': ab('First Fire', wave, [FR(2), H(1, 'weakest'), SH(1, 'weakest')], ORANGE, 'fire'),
-  'foot:echobot': ab('Glitch Step', smack(0.25), [ST(1, hit()), C(1, 2)], 0x33e1ff, 'zap'),
-  'foot:echoghost': ab('Phase Out', every(6), [S(0.5, 3, front(2)), D(2, front(2))], 0x7df9ff, 'ink'),
-  'foot:echocowboy': ab('Low Gravity', every(7), [K(1300, front(2)), S(0.4, 3, front(2))], 0x7df9ff, 'wind'),
-  'foot:echoclown': ab('Jousting Honk', kill(0.35), [K(1100, hit(200)), D(2, hit(200))], RED, 'burst'),
-  'foot:echodino': ab('Phalanx Claw', smack(0.2), [D(2, hit(160)), ST(0.8, hit(160))], 0xb06bff, 'burst'),
-  'boss:mirrorpeel': ab('Reflection', stomp, [D(5, hit()), M(1.6, 4, hit())], PURPLE, 'zap'),
-  'boss:soleprop': ab('Hostile Takeover', wave, [T(30)], GOLD, 'gold'),
-  'boss:ghostfuture': ab('Foresight', smack(0.3), [D(1.5, rnd(1)), ST(1, rnd(1))], 0xbfe6ff, 'frost'),
-  'boss:soleunbound': ab('Every Peel at Once', act, [D(14, all, 1300), B(1.5, 4, all), FZ(1.5, all), T(25)], GOLD, 'slam', 0.85),
+  'place:oven': Ability(
+    'Memory Lane',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Damage(Unit.Mult(3), Target.Random(Unit.Count(3))),
+        Action.Stun(Unit.Seconds(1.2), Target.Random(Unit.Count(3))),
+        Action.Tips(Unit.Amount(2)),
+      ),
+    ],
+    Look.Zap(Colour.Purple),
+  ),
+  'place:firstpizzeria': Ability(
+    'First Fire',
+    [
+      Effect.WaveStart(
+        Action.Freshen(Unit.Count(2), Target.EveryPizza),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
+  ),
+  'foot:echobot': Ability(
+    'Glitch Step',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Stun(Unit.Seconds(1), Target.Smacked()),
+        Action.Chain(Unit.Mult(1), Unit.Count(2), Target.Smacked()),
+      ),
+    ],
+    Look.Zap(Colour.Electric),
+  ),
+  'foot:echoghost': Ability(
+    'Phase Out',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Slow(Unit.Percent(50), Unit.Seconds(3), Target.Front(Unit.Count(2))),
+        Action.Damage(Unit.Mult(2), Target.Front(Unit.Count(2))),
+      ),
+    ],
+    Look.Ink(Colour.Spectral),
+  ),
+  'foot:echocowboy': Ability(
+    'Low Gravity',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Knock(Unit.Amount(1300), Target.Front(Unit.Count(2))),
+        Action.Slow(Unit.Percent(40), Unit.Seconds(3), Target.Front(Unit.Count(2))),
+      ),
+    ],
+    Look.Wind(Colour.Spectral),
+  ),
+  'foot:echoclown': Ability(
+    'Jousting Honk',
+    [
+      Effect.OnKill(
+        Unit.Chance(35),
+        Action.Knock(Unit.Amount(1100), Target.Killed(Unit.Px(200))),
+        Action.Damage(Unit.Mult(2), Target.Killed(Unit.Px(200))),
+      ),
+    ],
+    Look.Burst(Colour.Red),
+  ),
+  'foot:echodino': Ability(
+    'Phalanx Claw',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Damage(Unit.Mult(2), Target.Smacked(Unit.Px(160))),
+        Action.Stun(Unit.Seconds(0.8), Target.Smacked(Unit.Px(160))),
+      ),
+    ],
+    Look.Burst(Colour.Orchid),
+  ),
+  'boss:mirrorpeel': Ability(
+    'Reflection',
+    [
+      Effect.OnStomp(
+        Action.Damage(Unit.Mult(5), Target.Stomper()),
+        Action.Mark(Unit.Mult(1.6), Unit.Seconds(4), Target.Stomper()),
+      ),
+    ],
+    Look.Zap(Colour.Purple),
+  ),
+  'boss:soleprop': Ability(
+    'Hostile Takeover',
+    [
+      Effect.WaveStart(Action.Tips(Unit.Amount(30))),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
+  'boss:ghostfuture': Ability(
+    'Foresight',
+    [
+      Effect.OnSmack(
+        Unit.Chance(30),
+        Action.Damage(Unit.Mult(1.5), Target.Random(Unit.Count(1))),
+        Action.Stun(Unit.Seconds(1), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    Look.Frost(Colour.Frost),
+  ),
+  'boss:soleunbound': Ability(
+    'Every Peel at Once',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(14), Target.All).Knock(Unit.Amount(1300)),
+        Action.Burn(Unit.Mult(1.5), Unit.Seconds(4), Target.All),
+        Action.Freeze(Unit.Seconds(1.5), Target.All),
+        Action.Tips(Unit.Amount(25)),
+      ).Speed(Unit.Mult(0.85)),
+    ],
+    Look.Slam(Colour.Gold),
+  ),
 
   // ——— Nemesis stages: Batpeel's Gotham (src/game/nemesis.ts; the Dark Kneader is in src/content/peels/nemesis.ts) ———
-  'place:gotham': ab('Rooftop Vigil', every(7), [S(0.3, 3, all), M(1.5, 4, tough(1)), ST(1, tough(1))], BLUE, 'ink'),
-  'boss:bunion': plus(ab('Venom', always, [STAT({ damage: 2, knockback: 80 })], GREEN, 'burst'), every(9), D(5, tough(1), 1200), ST(1.5, tough(1))),
-  'boss:jokester': plus(ab('Last Laugh', act, [ST(2.5, all), D(5, all), T(10)], 0x9be23a, 'gold'), every(6), TH('card', 'explode', 2, rnd(1), { r: 150, splash: 1 })),
+  'place:gotham': Ability(
+    'Rooftop Vigil',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Slow(Unit.Percent(30), Unit.Seconds(3), Target.All),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(4), Target.Toughest(Unit.Count(1))),
+        Action.Stun(Unit.Seconds(1), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    Look.Ink(Colour.Blue),
+  ),
+  'boss:bunion': Ability(
+    'Venom',
+    [
+      Effect.Stat(
+        Stat.Damage,
+        Op.Add(Unit.Amount(2)),
+      ),
+      Effect.Stat(
+        Stat.Knockback,
+        Op.Add(Unit.Px(80)),
+      ),
+      Effect.Every(
+        Unit.Seconds(9),
+        Action.Damage(Unit.Mult(5), Target.Toughest(Unit.Count(1))).Knock(Unit.Amount(1200)),
+        Action.Stun(Unit.Seconds(1.5), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    Look.Burst(Colour.Green),
+  ),
+  'boss:jokester': Ability(
+    'Last Laugh',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Stun(Unit.Seconds(2.5), Target.All),
+        Action.Damage(Unit.Mult(5), Target.All),
+        Action.Tips(Unit.Amount(10)),
+      ),
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Throw(Prop.Card, Flight.Explode(Unit.Px(150), Unit.Mult(1)), Unit.Mult(2), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    Look.Gold(Colour.Lime),
+  ),
 
   // ——— Nemesis bosses: Kratos in Tartarus (src/game/bosses/kratos.ts) ———
-  'boss:titanking': plus(ab('Time Eater', every(8), [S(0.45, 3, all), ST(1, tough(1))], GOLD, 'frost'), kill(0.2), H(1)),
-  'boss:zeus': plus(ab('King of the Sky', act, [D(7, all, 400), ST(1.5, all), SH(1, 'all')], 0x9fd8ff, 'zap', 0.9), every(7), TH('bolt', 'straight', 3, tough(1))),
+  'boss:titanking': Ability(
+    'Time Eater',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Slow(Unit.Percent(45), Unit.Seconds(3), Target.All),
+        Action.Stun(Unit.Seconds(1), Target.Toughest(Unit.Count(1))),
+      ),
+      Effect.OnKill(
+        Unit.Chance(20),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Frost(Colour.Gold),
+  ),
+  'boss:zeus': Ability(
+    'King of the Sky',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(7), Target.All).Knock(Unit.Amount(400)),
+        Action.Stun(Unit.Seconds(1.5), Target.All),
+        Action.Shield(Unit.Count(1), Target.EveryPizza),
+      ).Speed(Unit.Mult(0.9)),
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Throw(Prop.Bolt, Flight.Straight, Unit.Mult(3), Target.Toughest(Unit.Count(1))),
+      ),
+    ],
+    Look.Zap(Colour.Thunder),
+  ),
   // ——— Nemesis bosses: the comic heroes' minis (src/game/bosses/comics.ts) ———
-  'boss:redsole': plus(ab('Cosmic Crouton', every(9), [D(4, rnd(1), 300), ST(1.5, rnd(1))], 0x5fb8ff, 'zap'), kill(0.2), T(2)),
-  'boss:venomnom': plus(ab('We Are Hungry', smack(0.15), [S(0.5, 2.5, hit()), D(1, hit(120))], 0x8a8aff, 'ink'), every(10), H(1)),
-  'boss:cheetoe': plus(ab('Pounce', every(5), [D(3, front(1), 400), ST(1, front(1))], 0xf0a040, 'wind'), always, STAT({ radius: 6 })),
+  'boss:redsole': Ability(
+    'Cosmic Crouton',
+    [
+      Effect.Every(
+        Unit.Seconds(9),
+        Action.Damage(Unit.Mult(4), Target.Random(Unit.Count(1))).Knock(Unit.Amount(300)),
+        Action.Stun(Unit.Seconds(1.5), Target.Random(Unit.Count(1))),
+      ),
+      Effect.OnKill(
+        Unit.Chance(20),
+        Action.Tips(Unit.Amount(2)),
+      ),
+    ],
+    Look.Zap(Colour.Azure),
+  ),
+  'boss:venomnom': Ability(
+    'We Are Hungry',
+    [
+      Effect.OnSmack(
+        Unit.Chance(15),
+        Action.Slow(Unit.Percent(50), Unit.Seconds(2.5), Target.Smacked()),
+        Action.Damage(Unit.Mult(1), Target.Smacked(Unit.Px(120))),
+      ),
+      Effect.Every(
+        Unit.Seconds(10),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Ink(Colour.Periwinkle),
+  ),
+  'boss:cheetoe': Ability(
+    'Pounce',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(3), Target.Front(Unit.Count(1))).Knock(Unit.Amount(400)),
+        Action.Stun(Unit.Seconds(1), Target.Front(Unit.Count(1))),
+      ),
+      Effect.Stat(
+        Stat.Radius,
+        Op.Add(Unit.Px(6)),
+      ),
+    ],
+    Look.Wind(Colour.Tawny),
+  ),
   // ——— Nemesis: King Leonidas at the Hot Gates (src/game/bosses/leonidas.ts) ———
-  'place:hotgates': ab('This Is Where We Hold', every(8), [K(260, front(3)), ST(1, front(3)), D(1.5, front(3))], 0xc9873a, 'burst'),
-  'boss:immortalbrute': plus(ab('Blade on a Chain', every(6), [D(3, front(2), 300), B(1, 2, front(2))], 0x9aa3ad, 'wind'), kill(0.15), SH(1)),
-  'boss:xerxes': ab('Arrows Blot Out the Sun', act, [D(5, all, 200), M(1.5, 6, all), T(15)], 0xffd23f, 'gold', 0.9),
+  'place:hotgates': Ability(
+    'This Is Where We Hold',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Knock(Unit.Amount(260), Target.Front(Unit.Count(3))),
+        Action.Stun(Unit.Seconds(1), Target.Front(Unit.Count(3))),
+        Action.Damage(Unit.Mult(1.5), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Burst(Colour.Bronze),
+  ),
+  'boss:immortalbrute': Ability(
+    'Blade on a Chain',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(3), Target.Front(Unit.Count(2))).Knock(Unit.Amount(300)),
+        Action.Burn(Unit.Mult(1), Unit.Seconds(2), Target.Front(Unit.Count(2))),
+      ),
+      Effect.OnKill(
+        Unit.Chance(15),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Wind(Colour.Iron),
+  ),
+  'boss:xerxes': Ability(
+    'Arrows Blot Out the Sun',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(5), Target.All).Knock(Unit.Amount(200)),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(6), Target.All),
+        Action.Tips(Unit.Amount(15)),
+      ).Speed(Unit.Mult(0.9)),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
 
   // ——— Event shinies use their event's ability (see abilityKey) ———
 };
@@ -909,200 +5041,21 @@ export function peelsWithoutAbility(ids: string[]): string[] {
   return ids.filter((id) => id !== 'classic' && !ABILITIES[abilityKey(id)]);
 }
 
-// ——— plain-English descriptions ———
+// ——— plain-English descriptions (the effects' own words: src/effects/actionWords.ts, 'full') ———
 const fmtX = (x: number) => `${Number.isInteger(x) ? x : x.toFixed(1)}×`;
-const sec = (s: number) => `${Number.isInteger(s) ? s : s.toFixed(1)}s`;
 
-function who(t: Target, verbObj = true): string {
-  switch (t.to) {
-    case 'all':
-      return 'every foot';
-    case 'peel':
-      return 'feet near your peel';
-    case 'hit':
-      return t.r ? (verbObj ? 'that foot and feet around it' : 'feet around it') : 'that foot';
-    case 'random':
-      return t.n === 1 ? 'a random foot' : `${t.n} random feet`;
-    case 'front':
-      return t.n === 1 ? 'the foot closest to a pizza' : `the ${t.n} feet closest to the pizzas`;
-    case 'toughest':
-      return t.n === 1 ? 'the toughest foot' : `the ${t.n} toughest feet`;
-    case 'pizzas':
-      return 'feet near your pizzas';
-    case 'blast': {
-      const what = t.pick === 'front' ? 'the foot closest to a pizza' : t.pick === 'toughest' ? 'the toughest foot' : 'a random foot';
-      const whats = t.pick === 'front' ? `the ${t.n} feet closest to the pizzas` : t.pick === 'toughest' ? `the ${t.n} toughest feet` : `${t.n} random feet`;
-      return `everything around ${t.n === 1 ? what : whats}`;
-    }
-  }
+/** An always-on part's stats, in words ("+10% crit chance, +100% crit damage"). */
+function statWords(stats: readonly StatData[]): string {
+  // (a lone stat's fuller line, unless it has a colon of its own: one after "Always on:" is enough)
+  const line = joinPhrases(stats.map((s) => statPhrase(s, 1)).filter((p): p is Phrase => !!p).map((p) => (p.alone?.includes(':') ? { ...p, alone: undefined } : p)));
+  // (mid-sentence, after "Always on:")
+  return line.charAt(0).toLowerCase() + line.slice(1);
 }
 
-const STAT_LABEL: Partial<Record<NumStat, (v: number) => string>> = {
-  damage: (v) => `+${v} smack damage`,
-  critChance: (v) => `+${Math.round(v * 100)}% crit chance`,
-  critMult: (v) => `+${Math.round(v * 100)}% crit damage`,
-  radius: (v) => `+${v} smack reach`,
-  knockback: (v) => `+${v} knockback`,
-  burnDps: (v) => `smacks burn for ${v}/s`,
-  garlicDps: (v) => `feet near pizzas take ${v} dmg/s`,
-  doubleChance: (v) => `+${Math.round(v * 100)}% double-smack chance`,
-  chainChance: (v) => `+${Math.round(v * 100)}% chain lightning chance`,
-  shrugChance: (v) => `+${Math.round(v * 100)}% chance pizzas shrug off a stomp`,
-  regenPerWave: (v) => `+${v} slice regrowth per wave`,
-  coinMult: (v) => `+${Math.round(v * 100)}% tips`,
-  goldenTouch: (v) => `${Math.round(v * 100)}% of feet turn to gold`,
-  superGain: (v) => `+${Math.round(v * 100)}% meter charge`,
-  bigHurt: (v) => `+${Math.round(v * 100)}% damage to healthy feet`,
-  bossDmg: (v) => `+${Math.round(v * 100)}% boss damage`,
-  quickTips: (v) => `+${v} tip per quick kill`,
-  crustBonus: (v) => `+${Math.round(v * 100)}% Golden Crusts`,
-  scoreMult: (v) => `+${Math.round(v * 100)}% score`,
-};
-
-function effectText(f: Effect): string {
-  switch (f.e) {
-    case 'dmg':
-      return `hit ${who(f.at)} for ${fmtX(f.x)} smack damage${f.knock ? ' and knock them back' : ''}`;
-    case 'burn':
-      return `set ${who(f.at)} on fire (${fmtX(f.x)} a second for ${sec(f.sec)})`;
-    case 'slow':
-      return `slow ${who(f.at)} by ${Math.round(f.pct * 100)}% for ${sec(f.sec)}`;
-    case 'stun':
-      return `${f.freeze ? 'freeze' : 'stun'} ${who(f.at)} for ${sec(f.sec)}`;
-    case 'knock':
-      return `knock ${who(f.at)} back`;
-    case 'mark':
-      return `mark ${who(f.at)}: they take ${fmtX(f.mult)} damage for ${sec(f.sec)}`;
-    case 'chain':
-      return `chain lightning from ${who(f.at)} to ${f.jumps} more (${fmtX(f.x)} smack damage)`;
-    case 'execute':
-      return `finish ${who(f.at)} under ${Math.round(f.below * 100)}% health`;
-    case 'heal':
-      return f.who === 'all' ? `heal every pizza ${f.n} slice${f.n > 1 ? 's' : ''}` : `heal your weakest pizza ${f.n} slice${f.n > 1 ? 's' : ''}`;
-    case 'shield':
-      return `give ${f.who === 'all' ? 'every pizza' : 'your weakest pizza'} ${f.n > 1 ? `${f.n} stomp shields` : 'a stomp shield'}`;
-    case 'fresh':
-      return f.who === 'all' ? `+${f.n} freshness on every pizza` : `+${f.n} freshness on your stalest pizza`;
-    case 'tips':
-      return `+${f.n} tips`;
-    case 'throw':
-      return throwText(f, false);
-    case 'move':
-      return 'a hand-built move';
-    case 'stat':
-      return Object.entries(f.mods)
-        .map(([k, v]) => STAT_LABEL[k as NumStat]?.(v as number) ?? `${k} +${v}`)
-        .join(', ');
-  }
-}
-
-/** How many props a throw sends (one per foot its target picks). */
-export function throwCount(f: ThrowFx): number {
-  const t = f.at;
-  return t.to === 'random' || t.to === 'front' || t.to === 'toughest' ? t.n : 1;
-}
-
-/** "throws a tomato slice that bounces between 3 feet (2×, then 1.5×, 1×)" */
-function throwText(f: ThrowFx, short: boolean): string {
-  const n = throwCount(f);
-  const [one, many] = THROW_PROPS[f.prop];
-  const name = n > 1 ? `${n} ${many}` : `${/^[aeiou]/.test(one) ? 'an' : 'a'} ${one}`;
-  const v = (sing: string, plural: string) => (n > 1 ? plural : sing);
-  const target = f.at.to === 'hit' ? (short ? 'it' : 'that foot') : short ? shortWho(f.at) : who(f.at);
-  const at = n > 1 && (f.at.to === 'random' || f.at.to === 'front' || f.at.to === 'toughest') ? `${f.at.to === 'random' ? 'random feet' : f.at.to === 'front' ? 'the front feet' : 'the toughest feet'}` : target;
-  const dmg = f.x > 0 ? ` (${fmtX(f.x)}${n > 1 && f.how !== 'pierce' && f.how !== 'roll' ? ' each' : ''})` : '';
-  const later = (f.more ?? []).filter((m) => m > 0).map(fmtX);
-  // "2× each" when every hit is the same, else "2×, then 1.5×, 1×"
-  const seq = (first: number | string, rest: string[]) => {
-    const a = typeof first === 'number' ? fmtX(first) : first;
-    return rest.every((r) => r === a) ? `${a} ${rest.length ? 'a hit' : ''}`.trim() : `${a}, then ${rest.join(', ')}`;
-  };
-  const knock = f.knock && f.knock > 300 ? ' with knockback' : '';
-  let main: string;
-  switch (f.how) {
-    case 'lob':
-      main = `lobs ${name} at ${at}${dmg}${knock}`;
-      break;
-    case 'straight':
-      main = `throws ${name} at ${at}${dmg}${knock}`;
-      break;
-    case 'bounce':
-      main = f.tether
-        ? `throws ${name} that ${v('ropes', 'rope')} ${1 + (f.more?.length ?? 0)} feet together`
-        : `throws ${name} that ${v('bounces', 'each bounce')} between ${1 + (f.more?.length ?? 0)} feet (${seq(f.x, later)})`;
-      break;
-    case 'pierce':
-      main = `throws ${name} that ${v('flies', 'fly')} through every foot in ${v('its', 'their')} path (${fmtX(f.x)} each)`;
-      break;
-    case 'ricochet':
-      main = `throws ${name} at ${at}${dmg} that ${v('ricochets', 'ricochet')} off the edge into ${later.length === 1 ? 'another foot' : `${later.length} more`} (${seq(later[0], later.slice(1))})`;
-      break;
-    case 'boomerang':
-      main = `throws ${name} like a boomerang: it hits a foot on the way out and another on the way back (${seq(f.x, later)})`;
-      break;
-    case 'explode':
-      main = `lobs ${name} at ${at}${dmg} that ${v('explodes', 'explode')}${f.splash ? `, ${fmtX(f.splash)} to feet nearby` : ''}`;
-      break;
-    case 'stick':
-      main = `throws ${name} that ${v('sticks', 'stick')} to ${at}${dmg}`;
-      break;
-    case 'split':
-      main = `throws ${name} that ${v('splits', 'split')} into 3 pieces, each finding a foot (${fmtX(f.x)} each)`;
-      break;
-    case 'roll':
-      main = `rolls ${name} through a lane of feet (${fmtX(f.x)} each${knock})`;
-      break;
-    case 'beam':
-      main = `fires a beam through every foot in a line (${fmtX(f.x)} each)`;
-      break;
-  }
-  const many_ = n > 1 || f.how === 'pierce' || f.how === 'roll' || f.how === 'explode' || f.how === 'bounce' || f.how === 'beam' || f.how === 'split';
-  const it = many_ ? 'them' : 'it';
-  const riders = (f.on ?? []).map((r) => riderText(r, it)).filter(Boolean);
-  if (f.blind) riders.push(`blinding ${it} so ${many_ ? 'their' : 'its'} next stomp misses (${sec(f.blind)})`);
-  return riders.length ? `${main}, ${riders.join(' and ')}` : main;
-}
-
-function riderText(f: Effect, it: string): string {
-  switch (f.e) {
-    case 'dmg':
-      return `hitting ${it} for ${fmtX(f.x)}`;
-    case 'burn':
-      return `setting ${it} on fire (${fmtX(f.x)}/s, ${sec(f.sec)})`;
-    case 'slow':
-      return `slowing ${it} ${Math.round(f.pct * 100)}% for ${sec(f.sec)}`;
-    case 'stun':
-      return `${f.freeze ? 'freezing' : 'stunning'} ${it} for ${sec(f.sec)}`;
-    case 'knock':
-      return `knocking ${it} back`;
-    case 'mark':
-      return `marking ${it}: ${fmtX(f.mult)} damage taken for ${sec(f.sec)}`;
-    case 'tips':
-      return `dropping +${f.n} tips`;
-    default:
-      return effectText(f);
-  }
-}
-
-function triggerText(t: Trigger): string {
-  switch (t.t) {
-    case 'active':
-      return `${slamPrompt()} when the meter is full`;
-    case 'auto':
-      return 'Fires by itself when the meter fills';
-    case 'every':
-      return `Every ${sec(t.sec)}`;
-    case 'smack':
-      return `${Math.round(t.p * 100)}% of smacks`;
-    case 'kill':
-      return `${Math.round(t.p * 100)}% of kills`;
-    case 'stomp':
-      return 'When a foot stomps a pizza';
-    case 'wave':
-      return 'At the start of every wave';
-    case 'always':
-      return 'Always on';
-  }
+/** A part in words: "Every 5s: hit every foot…", "Always on: +2 smack damage". */
+function partWords(p: AbilityPart): string {
+  if (!p.effect || p.effect.kind === 'onLosses') return `Always on: ${statWords(p.stats ?? [])}`;
+  return effects.describe(p.effect, 'full').replace(/\{slam\}/g, slamPrompt());
 }
 
 /** Zombie Outbreak, in words (the heal cap is the current heat's). */
@@ -1120,7 +5073,7 @@ export function zombiePerkText(): string {
 export function describeAbility(a: Ability): string {
   if (!a.zombie) return describeOwn(a);
   // (the Zombie Toes peel is all perk; a zombified foot peel has its foot's ability, then the perk)
-  const own = a.fx.length || a.also || a.desc ? describeOwn(a) : '';
+  const own = a.effects.length || a.desc ? describeOwn(a) : '';
   return own ? `${own} ${zombiePerkShort()}` : zombiePerkText();
 }
 
@@ -1133,21 +5086,17 @@ export function zombiePerkShort(): string {
 
 function describeOwn(a: Ability): string {
   if (a.desc) return a.desc.replace(/\{slam\}/g, slamPrompt());
-  // merge repeated shields/heals into one phrase
-  const parts: string[] = [];
-  for (const f of a.fx) {
-    const t = effectText(f);
-    if (!parts.includes(t)) parts.push(t);
-  }
-  const body = parts.join(', then ');
-  const lead = triggerText(a.trigger);
-  const main = `${lead}: ${body.charAt(0) + body.slice(1)}.`;
-  if (!a.also) return main;
-  return `${main} ${triggerText(a.also.trigger)}: ${a.also.fx.map(effectText).join(', then ')}.`;
+  const main = `${partWords(a.own)}.`;
+  return a.also ? `${main} ${partWords(a.also)}.` : main;
 }
 
 export function abilityKindLabel(a: Ability): string {
-  if (a.trigger.t === 'active') return 'ACTIVE';
-  if (a.trigger.t === 'auto') return 'AUTO';
+  if (a.kind === 'active') return 'ACTIVE';
+  if (a.kind === 'auto') return 'AUTO';
   return 'PASSIVE';
+}
+
+/** The style and colour one of an ability's actions shows with (its own look for its kind, or the ability's). */
+export function abilityStyle(a: Ability, kind: ActionData['a']): { style: Vfx; colour: number } {
+  return styleFor(a.look, kind, { style: a.vfx, colour: a.color });
 }

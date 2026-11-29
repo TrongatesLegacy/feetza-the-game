@@ -18,7 +18,8 @@ import { Rarity } from '../data/upgrades';
 import { UPGRADE_BY_ID } from '../content/toppingData';
 import { audio } from '../systems/audio';
 import { save } from '../systems/save';
-import type { ThrowFx } from './abilities';
+import type { ThrowData as ThrowFx } from '../effects/actions';
+import { Action, Flight, Prop, Target, Unit } from '../effects';
 import { GREEK_HOME, HOME_GROUND_BONUS } from './acts/act9';
 import type { Foot } from './Foot';
 import { HeroKit, registerMoves, registerPassives, type Passive } from './heroKit';
@@ -30,7 +31,6 @@ import { cpick, crand } from '../systems/cosmeticRandom';
 const FIRE = 0xff6a1a;
 const GOLD = 0xffd23f;
 const sfx = (key: string, volume = 1) => audio.sfx(`sfx_hero_${key}`, { volume, throttle: 60 });
-const TH = (prop: ThrowFx['prop'], how: ThrowFx['how'], x: number, more: Partial<ThrowFx> = {}): ThrowFx => ({ e: 'throw', prop, how, x, at: { to: 'random', n: 1 }, ...more });
 const hexS = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
 /** Something that ticks for `sec` seconds then cleans up (stops early if the wave ends). */
@@ -556,7 +556,7 @@ registerMoves({
           struck.add(f);
           k.strike(f.cx, f.cy, 0xd8f0ff);
           k.host.hurt(f, 6, { knock: 260 });
-          k.host.runFx([{ e: 'chain', x: 2, jumps: 2, at: { to: 'hit' } }], { foot: f, x: f.cx, y: f.cy }, 0x9fd8ff);
+          k.host.runFx([Action.Chain(Unit.Mult(2), Unit.Count(2), Target.Struck)], { foot: f, x: f.cx, y: f.cy }, 0x9fd8ff);
         }
         if (pick.length) {
           k.flashC(0xffffff, 70);
@@ -1212,7 +1212,7 @@ registerMoves({
         for (const f of k.host.live()) {
           k.strike(f.cx, f.cy, 0xd8f0ff);
           k.host.hurt(f, 6, { knock: 400 });
-          k.host.runFx([{ e: 'chain', x: 2, jumps: 3, at: { to: 'hit' } }], { foot: f, x: f.cx, y: f.cy }, 0x9fd8ff);
+          k.host.runFx([Action.Chain(Unit.Mult(2), Unit.Count(3), Target.Struck)], { foot: f, x: f.cx, y: f.cy }, 0x9fd8ff);
         }
         k.sc.tweens.add({ targets: hm, alpha: 0, duration: 400, onComplete: () => hm.destroy() });
         clockOf(k.sc).after(700, () => sky.end(500));
@@ -1564,9 +1564,9 @@ registerMoves({
       for (let i = 0; i < 4; i++) k.sc.time.delayedCall(i * 90, () => k.host.fx.ring(W / 2, TABLE_Y - 100, GOLD, 2.5 + i, 0.5));
       k.host.runFx(
         [
-          { e: 'dmg', x: 25, at: { to: 'all' }, knock: 1200 },
-          { e: 'stun', sec: 3, at: { to: 'all' } },
-          { e: 'burn', x: 2, sec: 4, at: { to: 'all' } },
+          Action.Damage(Unit.Mult(25), Target.All).Knock(Unit.Amount(1200)),
+          Action.Stun(Unit.Seconds(3), Target.All),
+          Action.Burn(Unit.Mult(2), Unit.Seconds(4), Target.All),
         ],
         {},
         GOLD,
@@ -1579,7 +1579,7 @@ registerMoves({
       if (!k.host.inWave()) return;
       const shields = !k.wv.feastShields;
       k.wv.feastShields = 1;
-      k.host.runFx([...(shields ? [{ e: 'shield' as const, n: 2, who: 'all' as const }] : []), { e: 'heal', n: 1, who: 'all' }, { e: 'tips', n: 50 }], {}, GOLD);
+      k.host.runFx([...(shields ? [Action.Shield(Unit.Count(2), Target.EveryPizza)] : []), Action.Heal(Unit.Count(1), Target.EveryPizza), Action.Tips(Unit.Amount(50))], {}, GOLD);
       for (const p of alive(k)) k.host.fx.healBurst(p.x, p.surfaceY);
     });
   },
@@ -1589,19 +1589,19 @@ registerMoves({
 
 /** Throws the Pantheon passive borrows from the throwing peels, at ×2. */
 const PANTHEON: ThrowFx[] = [
-  TH('tomato', 'bounce', 4, { more: [3, 2] }),
-  TH('plate', 'ricochet', 4, { more: [4, 4] }),
-  TH('cannon', 'explode', 6, { r: 160, splash: 2, knock: 900 }),
-  TH('wingrang', 'boomerang', 4, { more: [4] }),
-  TH('football', 'ricochet', 6, { more: [3] }),
-  TH('pineapple', 'roll', 3, { r: 90 }),
-  TH('coconut', 'lob', 6),
-  TH('bowling', 'roll', 6, { r: 100, knock: 700 }),
-  TH('shield', 'ricochet', 4, { more: [4, 4] }),
-  TH('rocket', 'explode', 6, { r: 140, splash: 2 }),
-  TH('card', 'explode', 3, { r: 120, splash: 1 }),
-  TH('duck', 'lob', 2, { on: [{ e: 'stun', sec: 1, at: { to: 'hit' } }] }),
-  TH('hammer', 'boomerang', 4, { more: [4] }),
+  Action.Throw(Prop.Tomato, Flight.Bounce(Unit.Mult(3), Unit.Mult(2)), Unit.Mult(4), Target.Random(Unit.Count(1))),
+  Action.Throw(Prop.Plate, Flight.Ricochet(Unit.Mult(4), Unit.Mult(4)), Unit.Mult(4), Target.Random(Unit.Count(1))),
+  Action.Throw(Prop.Cannonball, Flight.Explode(Unit.Px(160), Unit.Mult(2)), Unit.Mult(6), Target.Random(Unit.Count(1))).Knock(Unit.Amount(900)),
+  Action.Throw(Prop.Wingrang, Flight.Boomerang(Unit.Mult(4)), Unit.Mult(4), Target.Random(Unit.Count(1))),
+  Action.Throw(Prop.Football, Flight.Ricochet(Unit.Mult(3)), Unit.Mult(6), Target.Random(Unit.Count(1))),
+  Action.Throw(Prop.Pineapple, Flight.Roll(Unit.Px(90)), Unit.Mult(3), Target.Random(Unit.Count(1))),
+  Action.Throw(Prop.Coconut, Flight.Lob, Unit.Mult(6), Target.Random(Unit.Count(1))),
+  Action.Throw(Prop.Bowling, Flight.Roll(Unit.Px(100)), Unit.Mult(6), Target.Random(Unit.Count(1))).Knock(Unit.Amount(700)),
+  Action.Throw(Prop.StarShield, Flight.Ricochet(Unit.Mult(4), Unit.Mult(4)), Unit.Mult(4), Target.Random(Unit.Count(1))),
+  Action.Throw(Prop.Rocket, Flight.Explode(Unit.Px(140), Unit.Mult(2)), Unit.Mult(6), Target.Random(Unit.Count(1))),
+  Action.Throw(Prop.Card, Flight.Explode(Unit.Px(120), Unit.Mult(1)), Unit.Mult(3), Target.Random(Unit.Count(1))),
+  Action.Throw(Prop.Duck, Flight.Lob, Unit.Mult(2), Target.Random(Unit.Count(1)), Action.Stun(Unit.Seconds(1), Target.Struck)),
+  Action.Throw(Prop.Hammer, Flight.Boomerang(Unit.Mult(4)), Unit.Mult(4), Target.Random(Unit.Count(1))),
 ];
 
 /** Undead by the foot's own flag (FootType.undead: the ghosts, zombies, mummies, skeletons, hoplites, draugr…), never
@@ -1690,7 +1690,7 @@ registerPassives(
         const n = (k.st.muse = Number(k.st.muse ?? 0) + 1);
         if (n % 10) return;
         const pick = k.random(1);
-        if (pick.length) k.host.throwAt(TH('arrow', 'straight', 3), pick, 0xffb020, (f, x) => {
+        if (pick.length) k.host.throwAt(Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(3), Target.Random(Unit.Count(1))), pick, 0xffb020, (f, x) => {
           k.host.hurt(f, x, { knock: 300 });
           k.burn(f, 1, 2);
           k.host.fx.burn(f.cx, f.cy);
@@ -1704,7 +1704,7 @@ registerPassives(
         if (Number(k.st.hunt) < 4) return;
         k.st.hunt = 0;
         const t = k.toughest(1);
-        if (t.length) k.host.throwAt(TH('arrow', 'straight', 3), t, 0xd8e4f0);
+        if (t.length) k.host.throwAt(Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(3), Target.Random(Unit.Count(1))), t, 0xd8e4f0);
       },
       dmgMult: (k, f, source) => {
         // Hunter's Moon: every smack on the toughest foot is a crit
@@ -1828,7 +1828,7 @@ registerPassives(
         const pick = k.toughest(1);
         if (!pick.length) return;
         sfx('mjolnir', 0.7);
-        k.host.throwAt(TH('hammer', 'boomerang', 4, { more: [4] }), pick, 0x9fd8ff, (f, x) => {
+        k.host.throwAt(Action.Throw(Prop.Hammer, Flight.Boomerang(Unit.Mult(4)), Unit.Mult(4), Target.Random(Unit.Count(1))), pick, 0x9fd8ff, (f, x) => {
           k.host.hurt(f, x, { knock: 500 });
           k.strike(f.cx, f.cy, 0xd8f0ff);
         });

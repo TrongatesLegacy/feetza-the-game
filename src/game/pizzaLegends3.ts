@@ -31,7 +31,7 @@ import type { Foot } from './Foot';
 import type { Pizza } from './Pizza';
 import type { LegendHost } from './pizzaLegends';
 import { legendLook } from './legendary';
-import { Action, Hit, Unit } from '../effects';
+import { Action, Hit, Target, Unit } from '../effects';
 import { lensIdle, lensOff, lensOn, type LensFX } from './lensFx';
 
 /** Sounds Act 3's perks play that aren't loaded at boot (all credited already): the Cosmic Croc's black hole and its
@@ -331,7 +331,7 @@ export class Act3Legends {
       for (let i = 0; i < (light ? 4 : 8); i++) this.streak(px, py, 160 + crand() * 220, 280 + crand() * 160, crand() * 120);
       if (!f.alive) return;
       f.flash(0xbff6ff, 120);
-      this.h.strike(f, 'croutonPortal', Action.Damage(Hit.Legend(Unit.Mult(10)), { knock: Unit.Amount(300) }));
+      this.h.strike(f, 'croutonPortal', Action.Damage(Hit.Legend(Unit.Mult(10)), Target.Struck).Knock(Unit.Amount(300)));
       a.quip(px, py - 220, 'COSMIC CROUTON! ×10', look.css, 44);
     });
   }
@@ -679,7 +679,7 @@ export class Act3Legends {
         if (f.stunT <= 0.3) f.stunT = 0.01;
       }
       if (!quiet && f.hittable) {
-        this.h.strike(f, 'blackHole', Action.Damage(Hit.Legend(Unit.Mult(5)), { knock: Unit.Amount(0) }), c.k);
+        this.h.strike(f, 'blackHole', Action.Damage(Hit.Legend(Unit.Mult(5)), Target.Struck).Knock(Unit.Amount(0)), c.k);
         hits++;
       }
       if (!f.alive) continue;

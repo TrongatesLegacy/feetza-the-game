@@ -50,7 +50,12 @@ import { STAGES, WAVES_PER_STAGE } from '../data/stages';
 import { passiveBoost, setSlamMode } from '../game/slamMode';
 import { guardAutoWear, guardHits, guardRearm, setRunHeat, slamSteps } from '../game/heatRules';
 import { evictShieldArt, shieldDefOf } from '../game/guardShield';
-import { abilityFor, abilityKindLabel, scaleProc, usesMeter, type Ability, type Effect, type Proc, type Target } from '../game/abilities';
+import { abilityFor, abilityKindLabel, partOf, usesMeter, type Ability } from '../game/abilities';
+import { pickEnh } from '../effects/status';
+import type { ActionData } from '../effects/actions';
+import type { FootTargetData } from '../effects/targets';
+import { styleFor, type LookData } from '../effects/looks';
+import { levelEffect } from '../effects/procLevel';
 import { randomLineup } from './MenuScene';
 import { ToppingKit } from '../game/toppingKit';
 import { freshKitShop, loadKitState } from '../game/kitState';
@@ -213,7 +218,8 @@ export class GameScene extends Phaser.Scene implements Arena {
   /** The peel's ability, when it replaces the Peel Slam this run (null: the Peel Slam). */
   private ability: Ability | null = null;
   /** Proc toppings owned this run (scaled by level), the peel's passive part last; their timers are on the peel bus. */
-  private procs: { id: string; p: Proc }[] = [];
+  /** The toppings' procs (at their levels) and the peel's passive part, as the peel's bus runs them. */
+  private procs: { id: string; effects: EffectData[]; look: LookData }[] = [];
   /** The peel's trigger bus (src/game/peelBus.ts): its ability, the procs and Zombie Outbreak, declared as effects. */
   private peelBus!: PeelBus;
   /** The ability the peel bus was last set up for (every run's set-up sets it afresh: syncPeelBus(true)). */
@@ -805,7 +811,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       this.lookFx?.destroy();
       this.lookFx = null;
     });
-    const t0 = this.ability?.trigger.t;
+    const t0 = this.ability?.kind;
     // 'tank': a passive with no meter or timer, so a full meter at the start of a wave does nothing
     this.run.slamless = { slam: false, meter: !!this.ability && (t0 === 'always' || t0 === 'wave' || t0 === 'stomp'), tank: !!this.ability && !usesMeter(this.ability) && t0 !== 'every' };
     ui.hud.setSlamLabel(this.ability ? this.ability.name : null, this.ability ? abilityKindLabel(this.ability) : null);
@@ -1190,7 +1196,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     const enhanced = [...live.filter((p) => p.enhanced).map((p) => p.perk!), ...this.perkKit.bigPerks(live)];
     // always-on peel abilities (and a hero's always-on passive, its `also`) change stats before the caps
     const peel = this.ability;
-    const peelStats: PeelStats[] = [{ source: Source.Peel, effects: peelStatEffects([peel, peel?.also]) }];
+    const peelStats: PeelStats[] = [{ source: Source.Peel, effects: peelStatEffects(peel) }];
     const L = this.run.buildLedger(seats, peelStats, enhanced);
     this.kit.modifiers(L, this.alivePizzas().length);
     // the Ghost's possession turns the haunted pizza's perk against you
@@ -1248,25 +1254,30 @@ export class GameScene extends Phaser.Scene implements Arena {
       .map(([id, lvl]) => ({ u: UPGRADE_BY_ID[id], lvl }))
       .map((x) => ({ ...x, proc: x.u && procOf(x.u) }))
       .filter((x) => x.proc && x.lvl > 0)
-      .map((x) => ({ id: x.u.id, p: scaleProc(x.proc!, x.lvl) }));
+      .map((x) => ({ id: x.u.id, effects: x.proc!.effects.map((e) => levelEffect(e, x.lvl)), look: x.proc!.look }));
     // a throwing peel's passive throw runs like a proc
     const also = this.ability?.also;
-    if (also) this.procs.push({ id: 'peel:also', p: { ...also, color: this.ability!.color, vfx: this.ability!.vfx } });
+    if (also?.effect) this.procs.push({ id: 'peel:also', effects: [
+      also.effect,
+    ], look: this.ability!.look });
     this.syncPeelBus(false);
     // (each keeps its timer while it's still owned)
-    this.peelBus.set(PeelGroup.Procs, this.procs.map((pr): PeelSource => ({
-      key: pr.id,
-      effects: procEffects(pr.p),
-      run: (_fx, fire) => this.runEffects(pr.p.fx, this.peelAt(fire.ev, true), pr.p.color, pr.p.vfx, false, procTag(pr.id), true),
-      k: () => 1,
-    })));
+    this.peelBus.set(PeelGroup.Procs, this.procs.map((pr): PeelSource => {
+      const st = styleFor(pr.look, 'damage', { style: 'burst', colour: 0 });
+      return {
+        key: pr.id,
+        effects: procEffects(pr.effects),
+        run: (acts, fire) => this.runEffects(acts, this.peelAt(fire.ev, true), st.colour, st.style, false, procTag(pr.id), true, pr.look),
+        k: () => 1,
+      };
+    }));
     this.syncCutters();
     this.syncGarlic();
     // toppings that only make sense sometimes (Peel Roulette, Head Chef)
-    const throwing = (fx: Effect[]) => fx.some((e) => e.e === 'throw');
+    const throwing = (acts: readonly ActionData[]) => acts.some((e) => e.a === 'throw');
     this.run.env = {
       otherPeels: this.rouletteOptions(99).length,
-      throws: !!this.ability && (throwing(this.ability.fx) || throwing(this.ability.also?.fx ?? [])) || this.procs.some((x) => throwing(x.p.fx)),
+      throws: !!this.ability && (throwing(this.ability.acts) || throwing(this.ability.also?.acts ?? [])) || this.procs.some((x) => x.effects.some((e) => 'actions' in e && throwing(e.actions))),
     };
   }
 
@@ -1338,7 +1349,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     const parts = a ? peelParts(a) : null;
     const boost = () => passiveBoost(this.run.stats.superGain);
     const peel: PeelSource[] = parts ? [{ key: 'peel', effects: parts.peel, run: (_fx, fire) => this.fireAbility(this.peelAt(fire.ev, false)), k: () => boost().chance, rate: () => boost().timer }] : [];
-    const outbreak: PeelSource[] = parts?.outbreak.length ? [{ key: 'outbreak', effects: parts.outbreak, run: () => {}, k: () => 1 }] : [];
+    const outbreak: PeelSource[] = parts?.outbreak.length ? [{ key: 'outbreak', effects: parts.outbreak, k: () => 1 }] : [];
     this.peelBus.set(PeelGroup.Peel, peel, fresh);
     this.peelBus.set(PeelGroup.Outbreak, outbreak, fresh);
   }
@@ -1392,7 +1403,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.abilityFx.prepare(this.ability, id);
     if (this.ability?.zombie) audio.preload(this, OUTBREAK_SFX);
     setSlamMode(this.ability);
-    const t0 = this.ability?.trigger.t;
+    const t0 = this.ability?.kind;
     const passive = !!this.ability && !usesMeter(this.ability);
     this.run.slamless = { slam: false, meter: !!this.ability && (t0 === 'always' || t0 === 'wave' || t0 === 'stomp'), tank: passive && t0 !== 'every' };
     ui.hud.setSlamLabel(this.ability ? this.ability.name : null, this.ability ? abilityKindLabel(this.ability) : null);
@@ -2967,7 +2978,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         .map(([id, lvl]) => ({ u: UPGRADE_BY_ID[id], lvl }))
         .map((x) => ({ ...x, proc: x.u && procOf(x.u) }))
         .filter((x) => x.proc && x.lvl > 0)
-        .map((x) => ({ id: x.u.id, p: scaleProc(x.proc!, x.lvl), lvl: x.lvl })),
+        .map((x) => ({ id: x.u.id, part: partOf(levelEffect(x.proc!.effects[0], x.lvl)), color: styleFor(x.proc!.look, 'damage', { style: 'burst', colour: 0 }).colour, lvl: x.lvl })),
       ability: this.ability,
       peel: { id: this.peelId, name: peelDef?.name ?? 'Classic Peel', img: peelImg },
       pizzas,
@@ -3292,7 +3303,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     const t = this.slotsTable();
     const cost = this.slotsCost();
     const ab = this.ability;
-    const slam = !ab ? 'A full Peel Slam meter' : ab.trigger.t === 'every' ? `${ab.name} fires straight away` : usesMeter(ab) ? `A full ${ab.name} meter` : 'Your pull back';
+    const slam = !ab ? 'A full Peel Slam meter' : ab.kind === 'every' ? `${ab.name} fires straight away` : usesMeter(ab) ? `A full ${ab.name} meter` : 'Your pull back';
     return [
       ['tips', `${(Math.round((cost * t.tips) / 5) * 5).toLocaleString('en-US')} tips`],
       ['slices', t.slices === 'full' ? 'Every pizza back to full' : '+4 slices for your hungriest'],
@@ -4881,7 +4892,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   private peelTick(dt: number): void {
     if (!this.waveActive) return;
     const a = this.ability;
-    if (a?.trigger.t === 'auto' && this.run.super >= 1 && this.feet.some((f) => f.hittable)) {
+    if (a?.kind === 'auto' && this.run.super >= 1 && this.feet.some((f) => f.hittable)) {
       this.run.super = 0;
       // (no momentum: it fires by itself, and kills by automatic damage charge the meter too, so an idle player's
       // toppings would keep refilling their own oven. Only a pressed slam or ability fills it, in peelSlam.)
@@ -4896,7 +4907,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.peelBus.emit(GameEvent.WaveStart, { wave: this.run.wave });
   }
 
-  private abilityTargets(t: Target, ctx: { foot?: Foot; x?: number; y?: number }): Foot[] {
+  private abilityTargets(t: FootTargetData, ctx: { foot?: Foot; x?: number; y?: number }): Foot[] {
     const live = this.feet.filter((f) => f.hittable && !f.phased);
     switch (t.to) {
       case 'all':
@@ -4943,7 +4954,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (!a || this.over || this.inUpgrade) return;
     const st = this.run.stats;
     const color = a.color;
-    const big = a.trigger.t === 'active' || a.trigger.t === 'auto';
+    const big = a.kind === 'active' || a.kind === 'auto';
     if (big) {
       this.heroT.abilityUsed = true;
       this.tracker.emit('ability', {});
@@ -4956,13 +4967,13 @@ export class GameScene extends Phaser.Scene implements Arena {
     } else if (big) {
       // hand-built moves stage their own moment
       this.lastSlam = this.clock.now;
-    } else if (a.trigger.t === 'every' || a.trigger.t === 'wave') {
+    } else if (a.kind === 'every' || a.kind === 'wave') {
       this.peelFx.emit(PeelFx.Named, { name: a.name, color, x: ctx.x ?? this.peelPos.x, y: ctx.y ?? this.peelPos.y, big: false });
     }
     // (an ability that fires itself on a timer or a hit is passive: it glances off held shields like a topping)
     let hits: HitRec[] | null = null;
     try {
-      this.runEffects(a.fx, ctx, color, a.vfx, true, undefined, !usesMeter(a));
+      this.runEffects(a.acts, ctx, color, a.vfx, true, undefined, !usesMeter(a), a.look);
       if (this.abilityHits) hits = [...this.abilityHits.values()];
     } finally {
       this.abilityHits = null;
@@ -4981,25 +4992,29 @@ export class GameScene extends Phaser.Scene implements Arena {
     }
   }
 
-  /** Run a list of effects; effects that share a target hit the same feet ("…then burn them"). */
+  /** The peel's runner (docs/effects-plan.md, "Procs and peel abilities"): a trigger's actions, picking their feet from
+   *  the field; actions that share a target hit the same feet ("…then burn them"). */
   /** tag: where the STATS tab files the damage (a topping proc's own key; the peel's ability when unset). */
   /** passive: it fired by itself (a timed or on-hit ability, a topping proc, a hero's passive), so its hits glance off
-   * held guard shields. */
-  private runEffects(fx: Effect[], ctx: { foot?: Foot; x?: number; y?: number }, color: number, vfx: Ability['vfx'], fromAbility = false, tag?: string, passive = false): void {
+   * held guard shields. look: the item's (an action kind's own look overrides colour and style). */
+  private runEffects(fx: readonly ActionData[], ctx: { foot?: Foot; x?: number; y?: number }, color: number, vfx: Ability['vfx'], fromAbility = false, tag?: string, passive = false, look?: LookData): void {
     const cache = new Map<string, Foot[]>();
-    for (const e of fx) this.applyAbilityEffect(e, ctx, color, vfx, cache, fromAbility, tag, passive);
+    for (const e of fx) {
+      const st = look ? styleFor(look, e.a, { style: vfx, colour: color }) : { style: vfx, colour: color };
+      this.applyAbilityEffect(e, ctx, st.colour, st.style, cache, fromAbility, tag, passive, look);
+    }
   }
 
-  private applyAbilityEffect(e: Effect, ctx: { foot?: Foot; x?: number; y?: number }, color: number, vfx: Ability['vfx'], cache?: Map<string, Foot[]>, fromAbility = false, tag?: string, passive = false): void {
+  private applyAbilityEffect(e: ActionData, ctx: { foot?: Foot; x?: number; y?: number }, color: number, vfx: Ability['vfx'], cache?: Map<string, Foot[]>, fromAbility = false, tag?: string, passive = false, look?: LookData): void {
     const st = this.run.stats;
-    const targets = (t: Target): Foot[] => {
+    const targets = (t: FootTargetData): Foot[] => {
       const k = JSON.stringify(t);
       const hitList = cache?.get(k);
       const list = hitList ? hitList.filter((f) => f.alive && f.hittable) : this.abilityTargets(t, ctx);
       if (!hitList) cache?.set(k, list);
       // a meter ability's visual hits the feet its effects reach, where they are now
       if (this.abilityHits) {
-        const kind = e.e === 'stun' && e.freeze ? 'freeze' : e.e;
+        const kind = e.a === 'damage' ? 'dmg' : e.a;
         for (const f of list) {
           const r = this.abilityHits.get(f) ?? { x: f.cx, y: f.cy, big: f.isBossLike, fx: new Set() };
           r.fx.add(kind);
@@ -5010,11 +5025,12 @@ export class GameScene extends Phaser.Scene implements Arena {
     };
     // (what shows is the ability visuals' business: src/game/abilityFx.ts listens to PeelFx)
     const mark = (f: Foot) => this.peelFx.emit(PeelFx.Hit, { foot: f, vfx, color });
-    switch (e.e) {
-      case 'dmg':
+    switch (e.a) {
+      case 'damage':
         for (const f of targets(e.at)) {
           mark(f);
-          this.dealDamage(f, e.x * st.damage, { source: 'ability', knock: e.knock ?? 120, x: f.cx, y: f.cy, auto: !fromAbility, tag, passive, element: elementOf(vfx) });
+          // (its element is gameplay: the item's theme, never a look given to one kind of action)
+          this.dealDamage(f, e.hit.m * st.damage, { source: 'ability', knock: e.knock ?? 120, x: f.cx, y: f.cy, auto: !fromAbility, tag, passive, element: elementOf(look?.style ?? vfx) });
           // a passive ability's hits pick up Freeze Frame (chill) and Cajun Shrimp (sometimes stun)
           if (fromAbility && f.alive && this.ability && !usesMeter(this.ability)) {
             if (st.freezeSlam) {
@@ -5025,31 +5041,40 @@ export class GameScene extends Phaser.Scene implements Arena {
           }
         }
         break;
-      case 'burn':
+      case 'burn': {
+        const sec = pickEnh(e.sec, false);
+        const m = e.dps.d === 'smack' ? e.dps.m : e.dps.n;
         for (const f of targets(e.at)) {
           if (f.has('immuneBurn')) continue;
           this.peelFx.emit(PeelFx.Burn, { foot: f });
           f.burnFromAbility = true;
-          f.burnT = Math.max(f.burnT, e.sec);
-          f.burnDps = Math.max(f.burnDps, e.x * st.damage);
+          f.burnT = Math.max(f.burnT, sec);
+          f.burnDps = Math.max(f.burnDps, m * st.damage);
         }
         break;
-      case 'slow':
+      }
+      case 'slow': {
+        const sec = pickEnh(e.sec, false);
         for (const f of targets(e.at)) {
-          f.slowT = Math.max(f.slowT, e.sec);
+          f.slowT = Math.max(f.slowT, sec);
           f.slowPct = Math.max(f.slowPct, e.pct);
         }
         break;
+      }
       case 'stun':
+      case 'freeze': {
+        const sec = pickEnh(e.sec, false);
+        const freeze = e.a === 'freeze';
         for (const f of targets(e.at)) {
           // bosses shrug off half of it
-          f.stun(f.isBossLike ? e.sec / 2 : e.sec, !!e.freeze);
-          if (e.freeze) this.peelFx.emit(PeelFx.Freeze, { foot: f });
+          f.stun(f.isBossLike ? sec / 2 : sec, freeze);
+          if (freeze) this.peelFx.emit(PeelFx.Freeze, { foot: f });
         }
-        if (e.freeze) this.peelFx.emit(PeelFx.FreezeSound, {});
+        if (freeze) this.peelFx.emit(PeelFx.FreezeSound, {});
         break;
+      }
       case 'knock':
-        for (const f of targets(e.at)) if (!f.isBossLike) f.knock(e.px);
+        for (const f of targets(e.at)) if (!f.isBossLike) f.knock(e.n);
         break;
       case 'mark':
         for (const f of targets(e.at)) {
@@ -5087,39 +5112,44 @@ export class GameScene extends Phaser.Scene implements Arena {
         break;
       case 'heal': {
         const ps = this.alivePizzas();
-        const list = e.who === 'all' ? ps : [...ps].sort((a, b) => a.slices / a.maxSlices - b.slices / b.maxSlices).slice(0, 1);
+        const list = e.to.to === 'everyPizza' ? ps : [...ps].sort((a, b) => a.slices / a.maxSlices - b.slices / b.maxSlices).slice(0, 1);
         for (const p of list) if (p.slices < p.maxSlices) this.healPizza(p, e.n);
         break;
       }
       case 'shield': {
         const ps = this.alivePizzas();
-        const list = e.who === 'all' ? ps : [...ps].sort((a, b) => a.shieldCharges - b.shieldCharges || a.slices - b.slices).slice(0, 1);
+        const list = e.to.to === 'everyPizza' ? ps : [...ps].sort((a, b) => a.shieldCharges - b.shieldCharges || a.slices - b.slices).slice(0, 1);
         for (const p of list) {
           p.setShield(p.shieldCharges + e.n);
           this.peelFx.emit(PeelFx.Shield, { x: p.x, y: p.surfaceY - 40, color });
         }
         break;
       }
-      case 'fresh': {
+      case 'freshen': {
         const ps = this.alivePizzas().filter((p) => p.freshOn);
-        const list = e.who === 'all' ? ps : [...ps].sort((a, b) => a.fresh - b.fresh).slice(0, 1);
+        const list = e.to.to === 'everyPizza' ? ps : [...ps].sort((a, b) => a.fresh - b.fresh).slice(0, 1);
         for (const p of list) p.setFresh(Math.min(p.maxFresh, p.fresh + e.n));
         break;
       }
       case 'tips':
-        this.giveTips(Math.round(e.n * this.run.heatDef.tips), ctx.x ?? this.peelPos.x, ctx.y ?? this.peelPos.y);
+        if (e.pay.p === 'fixed') this.giveTips(Math.round(e.pay.n * this.run.heatDef.tips), ctx.x ?? this.peelPos.x, ctx.y ?? this.peelPos.y);
         break;
       case 'throw':
         // Head Chef: one more prop with every throw
         this.throws.launch(e, this.kit.extraThrow(targets(e.at)), color, (f, x) => {
           if (x > 0) this.dealDamage(f, x * st.damage, { source: 'ability', knock: e.knock ?? 120, x: f.cx, y: f.cy, tag, passive });
-          for (const r of e.on ?? []) this.applyAbilityEffect(r, { foot: f, x: f.cx, y: f.cy }, color, vfx, undefined, fromAbility, tag, passive);
+          for (const r of e.on ?? []) {
+            const rs = look ? styleFor(look, r.a, { style: vfx, colour: color }) : { style: vfx, colour: color };
+            this.applyAbilityEffect(r, { foot: f, x: f.cx, y: f.cy }, rs.colour, rs.style, undefined, fromAbility, tag, passive, look);
+          }
         });
         break;
-      case 'stat':
-        break; // applied in recompute()
       case 'move':
         this.heroes.fire(e.id, ctx);
+        break;
+      default:
+        // (the perks' runner's own: never in a peel's or a proc's actions)
+        if (import.meta.env.DEV) console.error(`[peel] ${e.a} isn't the peel runner's (src/effects/actions.ts runAction)`);
         break;
     }
   }
@@ -5128,7 +5158,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (this.run.super < 1 || !this.waveActive || this.over || this.paused || this.inUpgrade) return;
     if (this.ability) {
       // the peel's ability replaces the slam: only active ones are pressed
-      if (this.ability.trigger.t !== 'active') return;
+      if (this.ability.kind !== 'active') return;
       this.run.super = 0;
       this.momentum.hit(true);
       this.peelBus.emit(GameEvent.Slam, { auto: false }, [PeelGroup.Peel]);
@@ -5607,7 +5637,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     if (!ab || usesMeter(ab)) ui.hud.setSuper(r.super);
     else ui.hud.setSuper(this.peelBus.clockFill() ?? 0);
     ui.hud.setMomentum(this.momentum.value);
-    if (ab && ab.trigger.t !== 'active') this.slamHinted = true;
+    if (ab && ab.kind !== 'active') this.slamHinted = true;
     if (r.super >= 1 && !this.slamHinted && this.waveActive) {
       this.slamHinted = true;
       ui.hud.toast(null, 'PEEL SLAM READY!', pad.active ? 'Press X to smack every foot at once' : 'Press SPACE or tap the SLAM button to smack every foot at once');

@@ -4,12 +4,12 @@
 // section 18. Their toppings' pictures are drawn in src/content/art/toppings-*.ts; their card text is generated from
 // what each declares, or written by hand in `text` (src/game/pizzaText.ts).
 
-import { By, C, Custom, Factor, FeetOn, Look, S, Standing } from '../../data/perkVocab';
+import { Custom, Factor, FeetOn, Look, Standing } from '../../data/perkVocab';
 import { Pizza, type PizzaType } from '../../data/pizzaDefs';
 import { Base, Crust, PizzaId, PizzaPerk, Route, Shape } from '../../data/pizzaNames';
 import { Rarity } from '../../data/rarity';
 import { ToppingArt } from '../../data/toppingArt';
-import { Action, Area, Cond, Dps, Effect, Enh, Grow, Guard, HitStat, Nth, Op, Outlives, Rule, Scope, SlowStack, Stat, Status, Unit } from '../../effects';
+import { Action, Area, Cond, Dps, Effect, Enh, Grow, Guard, HitStat, Op, Outlives, Rule, Scope, SlowStack, Stat, Target, Unit } from '../../effects';
 import { slamStunText } from '../../game/slamMode';
 
 const { scale } = Unit;
@@ -55,9 +55,9 @@ export const pizzas: PizzaType[] = [
     },
     effects: [
       Effect.Aura(
-        C(Custom.PestoSlow),
-        { scope: Scope.Target, when: Cond.Over, off: C(Custom.PestoLetGo) },
-      ),
+        Action.Custom(Custom.PestoSlow),
+        Action.Otherwise(Action.Custom(Custom.PestoLetGo)),
+      ).Scope(Scope.Target).Only(Cond.Over),
     ],
   }),
   Pizza({
@@ -67,39 +67,25 @@ export const pizzas: PizzaType[] = [
       plain: 'Stompers get sticky (40% slow, 3s)',
       enhanced: 'Stompers get sticky (60% slow, 3s)',
     },
+    look: Look.For(Action.Slow, Look.Sticky),
     effects: [
-      Effect.OnStomp(
-        Action.Seq(Action.Apply(Status.Slow(Unit.Seconds(3), Unit.Percent(40))), S(Look.Sticky)),
-        { scope: Scope.Target, when: Cond.Slowable },
-      ),
+      Effect.OnStomp(Action.Slow(Unit.Percent(40), Unit.Seconds(3), Target.Stomper())).Scope(Scope.Target).Only(Cond.Slowable),
     ],
   }),
   Pizza({
     id: PizzaId.QuattroPomodori, name: 'Quattro Pomodori', perk: PizzaPerk.SlipStomp,
     shape: Shape.Round, base: Base.Tomato, cheese: 0.4, toppings: [ToppingArt.Tomato, ToppingArt.YellowTomato, ToppingArt.CherryTomato, ToppingArt.SunDried, ToppingArt.Basil], crust: Crust('#d39646'), cost: 260, route: Route.Rare, rarity: Rarity.Common,
-    text: {
-      plain: 'Its stomper slips (0.5s stun)',
-      enhanced: 'Its stomper slips (0.8s stun)',
-    },
+    look: Look.For(Action.Stun, Look.Slipped),
     effects: [
-      Effect.OnStomp(
-        Action.Seq(Action.Apply(Status.Stun(Enh(Unit.Seconds(0.5), Unit.Seconds(0.8)))), S(Look.Slipped)),
-        { scope: Scope.Target, when: Cond.Not(Cond.Boss) },
-      ),
+      Effect.OnStomp(Action.Stun(Enh(Unit.Seconds(0.5), Unit.Seconds(0.8)), Target.Stomper())).Scope(Scope.Target).Only(Cond.Not(Cond.Boss)),
     ],
   }),
   Pizza({
     id: PizzaId.SmokedSalmonDill, name: 'Smoked Salmon & Dill', perk: PizzaPerk.FirstFreeze,
     shape: Shape.Round, base: Base.White, cheese: 0.3, toppings: [ToppingArt.CremeFraiche, ToppingArt.SmokedSalmon, ToppingArt.Caper, ToppingArt.Dill], crust: Crust('#dcac62'), cost: 290, route: Route.Pizzeria, rarity: Rarity.Common,
-    text: {
-      plain: "Each wave's first stomper freezes for 2s",
-      enhanced: "Each wave's first stomper freezes for 3s",
-    },
+    look: Look.For(Action.Freeze, Look.ColdSmoked),
     effects: [
-      Effect.OnStomp(
-        Action.Seq(Action.Apply(Status.Freeze(Enh(Unit.Seconds(2), Unit.Seconds(3)))), S(Look.ColdSmoked)),
-        { scope: Scope.Target, when: Cond.Not(Cond.Boss), oncePerWave: 'salmonWave' },
-      ),
+      Effect.OnStomp(Action.Freeze(Enh(Unit.Seconds(2), Unit.Seconds(3)), Target.Stomper())).Scope(Scope.Target).Only(Cond.Not(Cond.Boss)).OncePerWave('salmonWave'),
     ],
   }),
   Pizza({
@@ -116,15 +102,9 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.LodgeFonduePie, name: 'Lodge Fondue Pie', perk: PizzaPerk.FondueStick,
     shape: Shape.Round, base: Base.White, cheese: 0.3, toppings: [ToppingArt.Potato, ToppingArt.FondueSwirl, ToppingArt.BreadCube, ToppingArt.Pickle], crust: Crust('#c98a40'), cost: 210, route: Route.Rare, rarity: Rarity.Common,
-    text: {
-      plain: 'Feet that stomp it stick for 0.3s',
-      enhanced: 'Feet that stomp it stick for 0.5s',
-    },
+    look: Look.For(Action.Stun, Look.Fondue),
     effects: [
-      Effect.OnStomp(
-        Action.Seq(Action.Apply(Status.Stun(Enh(Unit.Seconds(0.3), Unit.Seconds(0.5)))), S(Look.Fondue)),
-        { scope: Scope.Target, when: Cond.Not(Cond.Boss) },
-      ),
+      Effect.OnStomp(Action.Stun(Enh(Unit.Seconds(0.3), Unit.Seconds(0.5)), Target.Stomper())).Scope(Scope.Target).Only(Cond.Not(Cond.Boss)),
     ],
   }),
   Pizza({
@@ -192,15 +172,12 @@ export const pizzas: PizzaType[] = [
   Pizza({
     id: PizzaId.HotHoneyChicken, name: 'Hot Honey Chicken', perk: PizzaPerk.HoneyStomp,
     shape: Shape.Round, base: Base.Tomato, cheese: 1, toppings: [ToppingArt.FriedChicken, ToppingArt.Chili, ToppingArt.SpringOnion, ToppingArt.HoneyDrizzle], crust: Crust('#d28f3c'), cost: 115, route: Route.Special, rarity: Rarity.Rare,
-    text: {
-      plain: 'Stompers stick in hot honey and burn',
-      enhanced: 'Hot honey: 60% slow, burns 1.5×/s',
-    },
+    look: Look.For(Action.Burn, Look.HotHoney),
     effects: [
       Effect.OnStomp(
-        Action.Seq(Action.Apply(Status.Slow(Unit.Seconds(3), Unit.Percent(40))), Action.Apply(Status.Burn(Unit.Seconds(3), Dps.Smack(Unit.Mult(1)))), S(Look.HotHoney)),
-        { scope: Scope.Target },
-      ),
+        Action.Slow(Unit.Percent(40), Unit.Seconds(3), Target.Stomper()),
+        Action.Burn(Dps.Smack(Unit.Mult(1)), Unit.Seconds(3), Target.Stomper()),
+      ).Scope(Scope.Target),
     ],
   }),
   Pizza({
@@ -210,12 +187,12 @@ export const pizzas: PizzaType[] = [
       plain: 'Every 30s a dance beat slows feet 30%',
       enhanced: 'Every 20s a dance beat slows feet 30%',
     },
+    look: Look.All(Look.For(Action.Slow, Look.DanceNote), Look.For(Action.Area, Look.DanceBreak)),
     effects: [
       Effect.Every(
         Unit.Seconds(30),
-        Action.Seq(S(Look.DanceBreak), Action.Area(Area.Field(Standing), Action.Seq(Action.Apply(Status.Slow(Unit.Seconds(2), Unit.Percent(30), { stack: SlowStack.Strongest, fixed: true })), S(Look.DanceNote)))),
-        { fireIf: Cond.AnyFoot(Standing) },
-      ),
+        Action.Area(Area.Field(Standing), Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.Each).Stack(SlowStack.Strongest).Fixed),
+      ).Only(Cond.AnyFoot(Standing)),
     ],
   }),
   Pizza({
@@ -227,10 +204,7 @@ export const pizzas: PizzaType[] = [
       scene: [2],
     },
     effects: [
-      Effect.OnStomp(
-        C(Custom.FrostFire),
-        { scope: Scope.Target },
-      ),
+      Effect.OnStomp(Action.Custom(Custom.FrostFire)).Scope(Scope.Target),
     ],
   }),
   Pizza({
@@ -242,18 +216,9 @@ export const pizzas: PizzaType[] = [
       scene: [3, 4.5],
     },
     effects: [
-      Effect.WaveStart(
-        C(Custom.TimeStopSet),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
-      Effect.FrameStart(
-        C(Custom.TimeStopArrive),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
-      Effect.Aura(
-        C(Custom.TimeStopHold),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
+      Effect.WaveStart(Action.Custom(Custom.TimeStopSet)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
+      Effect.FrameStart(Action.Custom(Custom.TimeStopArrive)).Scope(Scope.Field).Outlives(Outlives.Props),
+      Effect.Aura(Action.Custom(Custom.TimeStopHold)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
   Pizza({
@@ -265,14 +230,8 @@ export const pizzas: PizzaType[] = [
       scene: [1.5, 2.5],
     },
     effects: [
-      Effect.OnSmack(
-        C(Custom.InkSpray),
-        { scope: Scope.Sum, when: Cond.Alive },
-      ),
-      Effect.EachFrame(
-        C(Custom.InkTick),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
+      Effect.OnSmack(Action.Custom(Custom.InkSpray)).Scope(Scope.Sum).Only(Cond.Alive),
+      Effect.EachFrame(Action.Custom(Custom.InkTick)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
   Pizza({
@@ -284,10 +243,7 @@ export const pizzas: PizzaType[] = [
       scene: [2],
     },
     effects: [
-      Effect.OnSmack(
-        C(Custom.Snowball),
-        { scope: Scope.Each, nth: Nth(Enh(Unit.Count(8), Unit.Count(5)), 'snowN') },
-      ),
+      Effect.OnSmack(Action.Custom(Custom.Snowball)).Scope(Scope.Each).Nth(Enh(Unit.Count(8), Unit.Count(5)), 'snowN'),
     ],
   }),
   Pizza({
@@ -299,16 +255,12 @@ export const pizzas: PizzaType[] = [
       scene: [1.5],
     },
     effects: [
-      Effect.OnKill(C(Custom.PieSplat)),
+      Effect.OnKill(Action.Custom(Custom.PieSplat)),
       Effect.Defend(
         Guard.Early,
-        C(Custom.Slip),
-        { scope: Scope.Field, when: Cond.Not(Cond.Pierces), outlives: Outlives.Props },
-      ),
-      Effect.WaveClose(
-        C(Custom.EpicsAway),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
+        Action.Custom(Custom.Slip),
+      ).Scope(Scope.Field).Only(Cond.Not(Cond.Pierces)).Outlives(Outlives.Props),
+      Effect.WaveClose(Action.Custom(Custom.EpicsAway)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
     ],
   }),
   Pizza({
@@ -321,9 +273,8 @@ export const pizzas: PizzaType[] = [
     effects: [
       Effect.Every(
         Unit.Seconds(20),
-        C(Custom.SteamVents),
-        { fireIf: Cond.AnyFoot(Cond.All(Standing, Cond.Diving, Cond.Down(Unit.Px(300)))) },
-      ),
+        Action.Custom(Custom.SteamVents),
+      ).Only(Cond.AnyFoot(Cond.All(Standing, Cond.Diving, Cond.Down(Unit.Px(300))))),
     ],
   }),
   Pizza({
@@ -335,14 +286,8 @@ export const pizzas: PizzaType[] = [
       scene: [2, 3],
     },
     effects: [
-      Effect.EachFrame(
-        C(Custom.SootTick),
-        { scope: Scope.Field },
-      ),
-      Effect.EachFrame(
-        C(Custom.SootCloud),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
+      Effect.EachFrame(Action.Custom(Custom.SootTick)).Scope(Scope.Field),
+      Effect.EachFrame(Action.Custom(Custom.SootCloud)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
   Pizza({
@@ -354,17 +299,11 @@ export const pizzas: PizzaType[] = [
       scene: [2, 3, 5],
     },
     effects: [
-      Effect.EachFrame(
-        C(Custom.GorgonTick),
-        { scope: Scope.Field },
-      ),
-      Effect.EachFrame(
-        C(Custom.GorgonStone),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
+      Effect.EachFrame(Action.Custom(Custom.GorgonTick)).Scope(Scope.Field),
+      Effect.EachFrame(Action.Custom(Custom.GorgonStone)).Scope(Scope.Field).Outlives(Outlives.Props),
       Effect.PerHit(
         HitStat.Damage,
-        By(Factor.Stone),
+        Grow.By(Factor.Stone),
         { scope: Scope.Field, outlives: Outlives.Props },
       ),
     ],
@@ -378,14 +317,8 @@ export const pizzas: PizzaType[] = [
       scene: [2, 3],
     },
     effects: [
-      Effect.OnStomp(
-        C(Custom.Lose),
-        { scope: Scope.Target, when: Cond.All(Cond.Not(Cond.Boss), Cond.Not(Cond.Puppet), Cond.Not(Cond.Free)) },
-      ),
-      Effect.EachFrame(
-        C(Custom.MazeTick),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
+      Effect.OnStomp(Action.Custom(Custom.Lose)).Scope(Scope.Target).Only(Cond.All(Cond.Not(Cond.Boss), Cond.Not(Cond.Puppet), Cond.Not(Cond.Free))),
+      Effect.EachFrame(Action.Custom(Custom.MazeTick)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
   Pizza({
@@ -399,9 +332,8 @@ export const pizzas: PizzaType[] = [
     effects: [
       Effect.Every(
         Unit.Seconds(25),
-        C(Custom.SirenSong),
-        { tickIf: FeetOn, fireIf: FeetOn },
-      ),
+        Action.Custom(Custom.SirenSong),
+      ).TicksWhile(FeetOn).Only(FeetOn),
     ],
   }),
   Pizza({
@@ -413,18 +345,9 @@ export const pizzas: PizzaType[] = [
       scene: [5, 100, 150],
     },
     effects: [
-      Effect.WaveStart(
-        C(Custom.HarpyReset),
-        { scope: Scope.Field, outlives: Outlives.TidyUp },
-      ),
-      Effect.EachFrame(
-        C(Custom.HarpyTick),
-        { scope: Scope.Field },
-      ),
-      Effect.EachFrame(
-        C(Custom.HarpyBlown),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
+      Effect.WaveStart(Action.Custom(Custom.HarpyReset)).Scope(Scope.Field).Outlives(Outlives.TidyUp),
+      Effect.EachFrame(Action.Custom(Custom.HarpyTick)).Scope(Scope.Field),
+      Effect.EachFrame(Action.Custom(Custom.HarpyBlown)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
   Pizza({
@@ -437,13 +360,10 @@ export const pizzas: PizzaType[] = [
     },
     effects: [
       Effect.OnSmack(
-        C(Custom.Whirlpool),
-        { when: Cond.Alive, chance: Unit.Chance(10), cap: Unit.Chance(40) },
-      ),
-      Effect.EachFrame(
-        C(Custom.WhirlTick),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
+        Unit.Chance(10),
+        Action.Custom(Custom.Whirlpool),
+      ).Only(Cond.Alive).Cap(Unit.Chance(40)),
+      Effect.EachFrame(Action.Custom(Custom.WhirlTick)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
   Pizza({
@@ -455,10 +375,7 @@ export const pizzas: PizzaType[] = [
       scene: [1],
     },
     effects: [
-      Effect.OnLost(
-        C(Custom.FenrirHowl),
-        { scope: Scope.Field, outlives: Outlives.OwnMoment },
-      ),
+      Effect.OnLost(Action.Custom(Custom.FenrirHowl)).Scope(Scope.Field).Outlives(Outlives.OwnMoment),
     ],
   }),
   Pizza({
@@ -470,14 +387,8 @@ export const pizzas: PizzaType[] = [
       scene: [3, 4.5],
     },
     effects: [
-      Effect.EachFrame(
-        C(Custom.CoilTick),
-        { scope: Scope.Field },
-      ),
-      Effect.EachFrame(
-        C(Custom.CoilHold),
-        { scope: Scope.Field, outlives: Outlives.Props },
-      ),
+      Effect.EachFrame(Action.Custom(Custom.CoilTick)).Scope(Scope.Field),
+      Effect.EachFrame(Action.Custom(Custom.CoilHold)).Scope(Scope.Field).Outlives(Outlives.Props),
     ],
   }),
 ];

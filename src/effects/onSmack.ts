@@ -1,17 +1,16 @@
-// Effect.OnSmack: when a smack lands on a foot. Its fields are a trigger's (src/effects/trigger.ts: scope, conditions, chance, counted
-// or once a wave) and the action it runs.
+// Effect.OnSmack: when a smack lands on a foot.
+// Its moment, an optional chance and its actions (at least one); its options are chains (src/effects/trigger.ts).
 //
-//   Effect.OnSmack(Action.Seq(…), { scope: Scope.Each, chance: Unit.Chance(15) })
+//   Effect.OnSmack(
+//     Unit.Chance(25),
+//     Action.Chain(Unit.Mult(1.2), Unit.Count(3), Target.Smacked()),
+//   )
 
-import type { ActionData } from './actions';
 import { GameEvent } from './events';
 import { effectKind } from './kind';
-import { triggerSpec, type TriggerData, type TriggerOpts } from './trigger';
+import { triggerMaker, triggerSpec } from './trigger';
 
-export interface OnSmackData extends TriggerData {
-  readonly kind: 'onSmack';
-}
-
-const make = (action: ActionData, o: TriggerOpts = {}): OnSmackData => ({ kind: 'onSmack', action, ...o });
+const make = triggerMaker<'onSmack', 'smacked'>('onSmack');
+export type OnSmackData = ReturnType<typeof make>;
 
 export const OnSmackEffect = effectKind('onSmack', make, triggerSpec<OnSmackData>(GameEvent.Smack, 'smack'));

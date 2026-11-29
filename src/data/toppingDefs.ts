@@ -11,9 +11,8 @@
 // Card text is generated from the effects (src/game/cardText.ts); `text` overrides it only where the effects can't
 // say it (the scene's own toppings) or say it worse.
 
-import type { Proc } from '../game/abilities';
 import { Effect, When } from '../effects';
-import type { Effects } from '../effects';
+import type { Effects, LookData } from '../effects';
 import type { StatData } from '../effects/stat';
 import type { WhenId } from '../effects/when';
 import { freshnessOn } from '../game/heatRules';
@@ -37,26 +36,17 @@ interface ToppingBase {
 }
 
 /** A topping that works through its effects (stats and triggers); its card text comes from them. Trade-offs are
- *  plain toppings too: a change that moves a stat the worse way is their downside, shown in red. */
-export function Topping(d: ToppingBase & { effects: Effects }): Upgrade {
+ *  plain toppings too: a change that moves a stat the worse way is their downside, shown in red. A proc topping is
+ *  one whose effects are triggers (Effect.Every, OnSmack, OnKill, OnStomp, WaveStart with their actions: they run on
+ *  the peel's bus, src/game/peelEffects.ts, and grow with its level, src/effects/procLevel.ts), and its `look` themes
+ *  what they show. */
+export function Topping(d: ToppingBase & { effects: Effects; look?: LookData }): Upgrade {
   return { ...d };
 }
 
 /** A topping the scene runs itself (src/game/toppingKit.ts, keyed by id): its card text is written by hand. */
 export function KitTopping(d: ToppingBase & { effects: Effects; text: TextOverride & { up: TextLine<string> } }): Upgrade {
   return { ...d };
-}
-
-/** A proc topping: an ability-style trigger and effects (src/game/abilities.ts), scaled by level, declared as its
- *  Effect.Proc; its card text is the proc's own (describeProc). */
-export function ProcTopping(d: ToppingBase & { proc: Proc }): Upgrade {
-  const { proc, ...rest } = d;
-  return {
-    ...rest,
-    effects: [
-      Effect.Proc(proc),
-    ],
-  };
 }
 
 /** A Pick: one use, choose one of 3 random toppings of its rarity, free (its card text says so). */

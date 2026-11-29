@@ -17,7 +17,8 @@ import Phaser from 'phaser';
 import { H, HOVER_Y, TABLE_Y, W } from '../config';
 import { audio } from '../systems/audio';
 import { save } from '../systems/save';
-import type { ThrowFx } from './abilities';
+import type { ThrowData as ThrowFx } from '../effects/actions';
+import { Action, Flight, Hit, Prop, Target, Unit } from '../effects';
 import type { Foot } from './Foot';
 import { HeroKit, MOVES, PASSIVES, registerMoves, registerPassives, type DmgSource, type HeroHost, type MoveCtx, type Passive } from './heroKit';
 import type { Pizza } from './Pizza';
@@ -44,7 +45,6 @@ export const NIGHT = new Set(STAGES.filter((st) => NIGHT_STAGES.includes(st.loca
 const OUTDOOR = new Set(['rooftop', 'beach', 'oldtown', 'pier', 'slopes']);
 
 const sfx = (key: string, volume = 1) => audio.sfx(`sfx_hero_${key}`, { volume, throttle: 60 });
-const TH = (prop: ThrowFx['prop'], how: ThrowFx['how'], x: number, more: Partial<ThrowFx> = {}): ThrowFx => ({ e: 'throw', prop, how, x, at: { to: 'random', n: 1 }, ...more });
 
 /** Something that ticks for `sec` seconds then cleans up. */
 function timed(k: HeroKit, sec: number, tick: (dt: number, t: number) => void, stop: () => void = () => {}): void {
@@ -201,7 +201,7 @@ registerMoves({
           throwT = 0;
           const pick = k.random(1);
           if (pick.length)
-            k.host.throwAt(TH('wingrang', 'boomerang', 2.5, { more: [2.5] }), pick, GOLD, (f, x) => {
+            k.host.throwAt(Action.Throw(Prop.Wingrang, Flight.Boomerang(Unit.Mult(2.5)), Unit.Mult(2.5), Target.Random(Unit.Count(1))), pick, GOLD, (f, x) => {
               k.host.hurt(f, x, { knock: 200 });
               // the wing-boomerang goes off as it hits: a small blast round the foot
               k.host.fx.explosion(f.cx, f.cy, 140);
@@ -219,7 +219,7 @@ registerMoves({
     const f = k.toughest(1)[0];
     if (!f) return;
     sfx('lasso');
-    k.host.throwAt(TH('lasso', 'stick', 0, { stick: 6 }), [f], GOLD, (t) => {
+    k.host.throwAt(Action.Throw(Prop.Lasso, Flight.Stick(Unit.Seconds(6)), Hit.None, Target.Random(Unit.Count(1))), [f], GOLD, (t) => {
       t.brain.lassoed = 1;
       t.brain.lassoStomp = 1;
       k.mark(t, 3, 6);
@@ -437,7 +437,7 @@ registerMoves({
   shieldBounce: (k) => {
     sfx('shield');
     const t = k.front(1);
-    if (t.length) k.host.throwAt(TH('shield', 'ricochet', 3, { more: [3, 3, 3, 3, 3, 3, 3] }), t, 0x3a6ad8);
+    if (t.length) k.host.throwAt(Action.Throw(Prop.StarShield, Flight.Ricochet(Unit.Mult(3), Unit.Mult(3), Unit.Mult(3), Unit.Mult(3), Unit.Mult(3), Unit.Mult(3), Unit.Mult(3)), Unit.Mult(3), Target.Random(Unit.Count(1))), t, 0x3a6ad8);
   },
 
   // 12 · Black Window
@@ -456,13 +456,13 @@ registerMoves({
   trickQuiver: (k) => {
     sfx('quiver');
     const tricks: [string, ThrowFx, ((f: Foot, x: number) => void) | undefined][] = [
-      ['PIERCE', TH('arrow', 'pierce', 3), undefined],
-      ['BOOM', TH('arrow', 'explode', 3, { r: 160, splash: 1.5 }), undefined],
-      ['NET', TH('arrow', 'stick', 0.5, { stick: 2.5, on: [{ e: 'stun', sec: 2.5, at: { to: 'hit' } }] }), undefined],
-      ['FREEZE', TH('arrow', 'straight', 2, { on: [{ e: 'stun', sec: 2, at: { to: 'hit' }, freeze: true }] }), undefined],
+      ['PIERCE', Action.Throw(Prop.Arrow, Flight.Pierce, Unit.Mult(3), Target.Random(Unit.Count(1))), undefined],
+      ['BOOM', Action.Throw(Prop.Arrow, Flight.Explode(Unit.Px(160), Unit.Mult(1.5)), Unit.Mult(3), Target.Random(Unit.Count(1))), undefined],
+      ['NET', Action.Throw(Prop.Arrow, Flight.Stick(Unit.Seconds(2.5)), Unit.Mult(0.5), Target.Random(Unit.Count(1)), Action.Stun(Unit.Seconds(2.5), Target.Struck)), undefined],
+      ['FREEZE', Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(2), Target.Random(Unit.Count(1)), Action.Freeze(Unit.Seconds(2), Target.Struck)), undefined],
       [
         'MAGNET',
-        TH('arrow', 'straight', 1.5),
+        Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(1.5), Target.Random(Unit.Count(1))),
         (f, x) => {
           k.host.hurt(f, x);
           for (const o of k.host.live()) {
@@ -473,7 +473,7 @@ registerMoves({
           }
         },
       ],
-      ['SPLIT', TH('arrow', 'split', 2), undefined],
+      ['SPLIT', Action.Throw(Prop.Arrow, Flight.Split, Unit.Mult(2), Target.Random(Unit.Count(1))), undefined],
     ];
     volley(k, tricks.length, 0.17, (i) => {
       const [label, e, on] = tricks[i];
@@ -892,7 +892,7 @@ registerMoves({
     volley(k, 10, 0.09, (i) => {
       const q = k.host.peelPos();
       gun.setPosition(q.x + 40, q.y - 40).setAngle(i % 2 ? -8 : 4);
-      k.host.throwAt(TH('rocket', 'explode', 3, { r: 150, splash: 1 }), k.random(1), ORANGE);
+      k.host.throwAt(Action.Throw(Prop.Rocket, Flight.Explode(Unit.Px(150), Unit.Mult(1)), Unit.Mult(3), Target.Random(Unit.Count(1))), k.random(1), ORANGE);
     });
     clockOf(k.sc).after(1100, () => k.sc.tweens.add({ targets: gun, alpha: 0, duration: 250, onComplete: () => gun.destroy() }));
   },
@@ -932,7 +932,7 @@ registerMoves({
         const p = k.host.peelPos();
         k.host.fx.glint(p.x, p.y - 60, 2);
         const t = k.random(1);
-        if (t.length) k.host.throwAt(TH('bolt', 'straight', 1.5), t, ORANGE);
+        if (t.length) k.host.throwAt(Action.Throw(Prop.Bolt, Flight.Straight, Unit.Mult(1.5), Target.Random(Unit.Count(1))), t, ORANGE);
         if (n % 4 === 0) k.host.quip(p.x + (crand() - 0.5) * 300, 220, '♪', '#ffd23f', 50);
       },
       end: () => {
@@ -1130,7 +1130,7 @@ registerMoves({
     const f = k.front(1)[0];
     if (!f) return;
     sfx('arrow');
-    k.host.throwAt(TH('arrow', 'straight', 0), [f], GREEN, (t) => {
+    k.host.throwAt(Action.Throw(Prop.Arrow, Flight.Straight, Hit.None, Target.Random(Unit.Count(1))), [f], GREEN, (t) => {
       const glove = k.img('h_glove', t.cx, t.cy + 40, 0.2);
       k.sc.tweens.add({ targets: glove, scale: 0.8, y: t.cy, duration: 120, ease: 'Back.Out', onComplete: () => k.sc.tweens.add({ targets: glove, alpha: 0, delay: 300, duration: 200, onComplete: () => glove.destroy() }) });
       sfx('boxing');
@@ -1528,7 +1528,7 @@ registerMoves({
     sfx('cards');
     volley(k, 15, 0.06, () => {
       const t = k.random(1);
-      if (t.length) k.host.throwAt(TH('card', 'explode', 1.5, { r: 110, splash: 0.75 }), t, PINK);
+      if (t.length) k.host.throwAt(Action.Throw(Prop.Card, Flight.Explode(Unit.Px(110), Unit.Mult(0.75)), Unit.Mult(1.5), Target.Random(Unit.Count(1))), t, PINK);
     });
   },
 

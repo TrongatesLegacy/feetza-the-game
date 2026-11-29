@@ -13,7 +13,7 @@ import type { HeatId } from '../data/difficulty';
 import type { Stats } from '../data/upgrades';
 import { audio } from '../systems/audio';
 import { save } from '../systems/save';
-import type { Effect, ThrowFx } from './abilities';
+import type { ActionData, ThrowData as ThrowFx } from '../effects/actions';
 import type { Foot } from './Foot';
 import type { Fx } from './Fx';
 import type { Pizza } from './Pizza';
@@ -54,7 +54,7 @@ export interface HeroHost {
   /** Bring a destroyed pizza back on n slices. */
   revive: (p: Pizza, n: number) => void;
   throwAt: (e: ThrowFx, feet: Foot[], color: number, onHit?: (f: Foot, x: number) => void) => void;
-  runFx: (fx: Effect[], ctx: { foot?: Foot; x?: number; y?: number }, color: number) => void;
+  runFx: (fx: ActionData[], ctx: { foot?: Foot; x?: number; y?: number }, color: number) => void;
   meter: () => number;
   setMeter: (v: number) => void;
   /** The current combo. */

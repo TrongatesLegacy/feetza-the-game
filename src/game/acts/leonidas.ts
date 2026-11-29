@@ -9,7 +9,8 @@ import Phaser from 'phaser';
 import { TABLE_Y, W } from '../../config';
 import { audio } from '../../systems/audio';
 import { crand } from '../../systems/cosmeticRandom';
-import type { ThrowFx } from '../abilities';
+import type { ThrowData as ThrowFx } from '../../effects/actions';
+import { Action, Flight, Prop, Target, Unit } from '../../effects';
 import type { ActFx } from '../contentFx';
 import type { Foot } from '../Foot';
 import { registerMoves, registerPassives, type HeroKit, type Passive } from '../heroKit';
@@ -19,7 +20,7 @@ import { clockOf } from '../../core/clock';
 const BRONZE = 0xc9873a;
 /** How far a shield fades in an obscured lane (to 18%). */
 const SHADED = 0.82;
-const SPEAR: ThrowFx = { e: 'throw', prop: 'spear', how: 'pierce', x: 3, at: { to: 'front', n: 1 } };
+const SPEAR: ThrowFx = Action.Throw(Prop.Spear, Flight.Pierce, Unit.Mult(3), Target.Front(Unit.Count(1)));
 
 /** The phalanx's war chant (OOOOH... OOH! OOH!, spears on shields), on every raise and renewal of the wall. It runs
  *  about 2.1 s, so the throttle keeps a spammed raise or renewal from stacking copies; Hot Gates sings it a touch

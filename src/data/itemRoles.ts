@@ -23,17 +23,15 @@ import type { ActionData } from '../effects/actions';
 import type { EffectData } from '../effects';
 import type { HitStatId } from '../effects/perHit';
 import type { RuleId } from '../effects/rule';
-import type { StatusData } from '../effects/status';
 import type { TrickId } from '../effects/trick';
 import { STAT_DEFS, type SectionId, type StatKey } from '../effects/stats';
 import { statPhrase } from '../effects/words';
-import type { Effect as ProcFx } from '../game/abilities';
 import { isTradeoff } from '../game/cardText';
 import type { CustomId } from './perkVocab';
 import type { OnPick } from './itemKinds';
 import type { PizzaDef } from './pizzaDefs';
 import { Rarity } from './rarity';
-import type { Upgrade } from './upgrades';
+import { procOf, type Upgrade } from './upgrades';
 
 /** The roles, each a file: src/content/toppings/<role>.ts and src/content/pizzas/<role>.ts. */
 export const Role = {
@@ -266,15 +264,16 @@ export const CUSTOM_ROLE: Partial<Record<CustomId, Role>> = {
 /** Each ally's role. */
 const ALLY_ROLE: Record<string, Role> = { friendlyGhost: Role.Sustain, risenDough: Role.Auto };
 
-const statusRole = (s: StatusData): Role => (s.s === 'burn' ? Role.Auto : Role.Control);
-
 /** What an action does, by role (null: nothing that says, a look). */
 export function actionRole(a: ActionData): Role | null {
   switch (a.a) {
     case 'damage':
+    case 'burn':
       return Role.Auto;
-    case 'apply':
-      return statusRole(a.status);
+    case 'slow':
+    case 'stun':
+    case 'freeze':
+    case 'stone':
     case 'knock':
       return Role.Control;
     case 'tips':
@@ -290,51 +289,54 @@ export function actionRole(a: ActionData): Role | null {
       return ALLY_ROLE[a.ally] ?? null;
     case 'custom':
       return CUSTOM_ROLE[a.id as CustomId] ?? null;
-    case 'ability':
-      return procRole(a.fx);
     case 'area':
     case 'later':
-      return actionRole(a.act);
-    case 'seq':
-      return a.list.map(actionRole).find((r) => r !== null) ?? null;
+    case 'otherwise':
+      return firstRole(a.acts);
+    default:
+      return procAction(a);
+  }
+}
+
+/** A trigger's actions by role, as a pizza's read: the first that says. */
+const firstRole = (list: readonly ActionData[]): Role | null => list.map(actionRole).find((r) => r !== null) ?? null;
+
+/** One of a proc's (or a peel's) actions by role. */
+function procAction(e: ActionData): Role | null {
+  switch (e.a) {
+    case 'damage':
+    case 'burn':
+    case 'chain':
+    case 'execute':
+    case 'throw':
+      return Role.Auto;
+    case 'slow':
+    case 'stun':
+    case 'freeze':
+    case 'knock':
+    case 'mark':
+      return Role.Control;
+    case 'tips':
+      return Role.Economy;
+    case 'heal':
+    case 'shield':
+    case 'freshen':
+      return Role.Sustain;
     default:
       return null;
   }
 }
 
-/** A proc's (or an ability action's) effects, by role: anything that hits makes it an automatic attack. */
-function procRole(fx: readonly ProcFx[]): Role | null {
-  const one = (e: ProcFx): Role | null => {
-    switch (e.e) {
-      case 'dmg':
-      case 'burn':
-      case 'chain':
-      case 'execute':
-      case 'throw':
-        return Role.Auto;
-      case 'slow':
-      case 'stun':
-      case 'knock':
-      case 'mark':
-        return Role.Control;
-      case 'tips':
-        return Role.Economy;
-      case 'heal':
-      case 'shield':
-      case 'fresh':
-        return Role.Sustain;
-      case 'stat':
-        return Object.keys(e.mods).map((k) => statRole(k as StatKey))[0] ?? null;
-      default:
-        return null;
-    }
-  };
-  const roles = fx.map(one);
+/** A proc's actions, by role: anything that hits makes it an automatic attack. */
+function procRole(fx: readonly ActionData[]): Role | null {
+  const roles = fx.map(procAction);
   return roles.includes(Role.Auto) ? Role.Auto : (roles.find((r) => r !== null) ?? null);
 }
 
 /** An effect's role, and whether it's on the item's upside (a stat change the worse way is its catch). */
-export function effectRole(e: EffectData): { role: Role | null; up: boolean } {
+export function effectRole(e: EffectData, proc = false): { role: Role | null; up: boolean } {
+  // (a proc topping's triggers read as a proc: anything that hits makes it automatic)
+  if (proc && 'actions' in e) return { role: procRole(e.actions), up: true };
   switch (e.kind) {
     case 'stat': {
       // (what its first level does; an EachLevelUp-only effect reads its level-up)
@@ -345,8 +347,6 @@ export function effectRole(e: EffectData): { role: Role | null; up: boolean } {
       return { role: TRICK_ROLE[e.trick], up: true };
     case 'onPick':
       return { role: ONPICK_ROLE[e.pick], up: true };
-    case 'proc':
-      return { role: procRole(e.proc.fx), up: true };
     case 'deal':
     case 'shopPrice':
       return { role: Role.Shop, up: true };
@@ -358,7 +358,7 @@ export function effectRole(e: EffectData): { role: Role | null; up: boolean } {
     case 'soften':
       return { role: Role.Sustain, up: true };
     default:
-      return { role: 'action' in e ? actionRole(e.action) : null, up: true };
+      return { role: 'actions' in e ? firstRole(e.actions) : null, up: true };
   }
 }
 
@@ -373,7 +373,11 @@ function roleOf(list: readonly { role: Role | null; up: boolean }[], tradeoff: b
 
 /** A topping's role (null: none could be worked out, which the check reports). */
 export function toppingRole(u: Upgrade): Role | null {
-  return roleOf(u.effects.map(effectRole), isTradeoff(u));
+  const proc = !!procOf(u);
+  return roleOf(
+    u.effects.map((e) => effectRole(e, proc)),
+    isTradeoff(u),
+  );
 }
 
 /** A pizza's role from what its perk declares (stats, tips, table numbers, then triggers and rules). A Legendary files
@@ -381,7 +385,7 @@ export function toppingRole(u: Upgrade): Role | null {
 export function pizzaRole(p: Pick<PizzaDef, 'stats' | 'table' | 'tips' | 'effects'>): Role | null {
   // (its tips from feet are Economy, as the tips stat is)
   const tips = p.tips ? [{ role: statRole('coinMult'), up: true }] : [];
-  return roleOf([...(p.stats?.(1) ?? []).map(effectRole), ...tips, ...(p.table?.(1) ?? []).map(effectRole), ...(p.effects ?? []).map(effectRole)], false);
+  return roleOf([...(p.stats?.(1) ?? []).map((e) => effectRole(e)), ...tips, ...(p.table?.(1) ?? []).map((e) => effectRole(e)), ...(p.effects ?? []).map((e) => effectRole(e))], false);
 }
 
 /** The file a pizza is declared in, under src/content/pizzas/: its role's, or a Legendary's act's. */

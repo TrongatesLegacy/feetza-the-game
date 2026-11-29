@@ -4,15 +4,14 @@
 // src/content/pizzas/legendaries/act<n>.ts. `npm run golden` runs it (F.itemRoles()) and fails on any problem, and on
 // any of its own tests (fixtures with known roles, and a misplaced item it must catch).
 
-import { P, TRIG } from './game/abilities';
 import { Pizza, type PizzaType } from './data/pizzaDefs';
 import { Base, Crust, PizzaId, PizzaPerk, Route, Shape } from './data/pizzaNames';
 import { Rarity } from './data/rarity';
 import { Role, pizzaFile, toppingRole } from './data/itemRoles';
-import { ProcTopping, Topping } from './data/toppingDefs';
+import { Topping } from './data/toppingDefs';
 import { ToppingArt } from './data/toppingArt';
 import type { Upgrade } from './data/upgrades';
-import { Effect, Op, Rule, Stat, Unit } from './effects';
+import { Action, Effect, Op, Rule, Stat, Target, Unit } from './effects';
 import { OnPick } from './data/itemKinds';
 
 const TOPPING_FILES = import.meta.glob<{ toppings: Upgrade[] }>('/src/content/toppings/*.ts', { eager: true });
@@ -44,8 +43,6 @@ export function placementProblems<T extends { id: string }>(what: string, files:
   return out;
 }
 
-const { hit } = P;
-const { kill } = TRIG;
 
 /** Fixtures with known roles: the classifier's own tests. */
 function selfTests(): { problems: string[]; tests: number } {
@@ -110,8 +107,25 @@ function selfTests(): { problems: string[]; tests: number } {
       ]),
       Role.Sustain,
     ],
-    [ProcTopping({ id: 'fx-auto', name: 'fx', icon: '·', rarity: Rarity.Common, maxLevel: 1, proc: { trigger: kill(0.2), fx: [P.S(0.3, 2, hit(100)), P.D(1, hit(100))], color: 0, vfx: 'burst' } }), Role.Auto],
-    [ProcTopping({ id: 'fx-control', name: 'fx', icon: '·', rarity: Rarity.Common, maxLevel: 1, proc: { trigger: kill(0.2), fx: [P.ST(1, hit(100))], color: 0, vfx: 'burst' } }), Role.Control],
+    [
+      t('fx-auto', Rarity.Common, [
+        Effect.OnKill(
+          Unit.Chance(20),
+          Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.Killed(Unit.Px(100))),
+          Action.Damage(Unit.Mult(1), Target.Killed(Unit.Px(100))),
+        ),
+      ]),
+      Role.Auto,
+    ],
+    [
+      t('fx-control', Rarity.Common, [
+        Effect.OnKill(
+          Unit.Chance(20),
+          Action.Stun(Unit.Seconds(1), Target.Killed(Unit.Px(100))),
+        ),
+      ]),
+      Role.Control,
+    ],
   ];
   const out: string[] = [];
   for (const [u, want] of cases) if (toppingRole(u) !== want) out.push(`self-test: ${u.id} reads ${toppingRole(u)}, not ${want}`);

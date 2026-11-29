@@ -6,13 +6,9 @@
 import type { Upgrade } from '../../data/upgrades';
 import { Needs, OnPick, UpgradeKind } from '../../data/itemKinds';
 import { Rarity } from '../../data/rarity';
-import { KitTopping, ProcTopping, Topping } from '../../data/toppingDefs';
-import { Effect, Op, Stat, Trick, Unit } from '../../effects';
-import { P, TRIG, type Proc } from '../../game/abilities';
-
-const { wave } = TRIG;
-const { H, SH } = P;
-const pr = (trigger: Proc['trigger'], fx: Proc['fx'], color: number, vfx: Proc['vfx']): Proc => ({ trigger, fx, color, vfx });
+import { KitTopping, Topping } from '../../data/toppingDefs';
+import { Action, Colour, Effect, Op, Stat, Target, Trick, Unit } from '../../effects';
+import { Look } from '../../data/perkVocab';
 
 export const toppings: Upgrade[] = [
   // ——— Common ———
@@ -72,11 +68,14 @@ export const toppings: Upgrade[] = [
       ),
     ],
   }),
-  ProcTopping({
+  Topping({
     id: 'warmplates', name: 'Warm Plates', icon: '🫖',
     rarity: Rarity.Common,
     maxLevel: 2,
-    proc: pr(wave, [H(1, 'weakest')], 0x7be04a, 'heal'),
+    effects: [
+      Effect.WaveStart(Action.Heal(Unit.Count(1), Target.WeakestPizza)),
+    ],
+    look: Look.Heal(Colour.Green),
   }),
   KitTopping({
     id: 'sparenapkin', name: 'Spare Napkin', icon: '🩹',
@@ -176,11 +175,14 @@ export const toppings: Upgrade[] = [
       ),
     ],
   }),
-  ProcTopping({
+  Topping({
     id: 'bubblewrap', name: 'Bubble Wrap', icon: '🫧',
     rarity: Rarity.Rare,
     maxLevel: 2,
-    proc: pr(wave, [SH(1, 'weakest')], 0x5fd8ff, 'heal'),
+    effects: [
+      Effect.WaveStart(Action.Shield(Unit.Count(1), Target.WeakestPizza)),
+    ],
+    look: Look.Heal(Colour.Cyan),
   }),
   KitTopping({
     id: 'doublecheese', name: 'Double Cheese', icon: '🧈',

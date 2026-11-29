@@ -31,7 +31,8 @@ import { drawAfx, isAfxKey } from '../art/abilityFxArt';
 import { FOOT_BY_ID } from '../data/feet';
 import { PIZZA_BY_ID } from '../content/pizzaData';
 import { ensureFootArt, ensurePizzaArt } from './assets';
-import { ABILITIES, type Ability, type Effect } from './abilities';
+import { ABILITIES, type Ability } from './abilities';
+import type { ActionData } from '../effects/actions';
 import { peelCanvas } from './peels';
 import { specFor, type Spec, type Step, type TexRef } from './abilityFxSpecs';
 import type { Fx } from './Fx';
@@ -64,7 +65,7 @@ export interface HitRec {
   x: number;
   y: number;
   big: boolean;
-  fx: Set<Effect['e'] | 'freeze'>;
+  fx: Set<ActionData['a'] | 'dmg'>;
 }
 
 /** Run with Math.random drawing from the cosmetic generator (Phaser draws on it inside tile sprites and the like). */
@@ -433,8 +434,8 @@ export class AbilityFx {
 
   /** What every move adds whatever its steps: a few tips pop off the feet it hit, healed and shielded pizzas glow. */
   private extras(p: Play, a: Ability): void {
-    const fx = a.fx;
-    if (fx.some((e) => e.e === 'tips') && !p.lite) {
+    const fx = a.acts;
+    if (fx.some((e) => e.a === 'tips') && !p.lite) {
       p.at(220, () => {
         for (const r of p.targets(5)) {
           const c = p.img('coin', r.x, r.y, 38);
@@ -443,8 +444,8 @@ export class AbilityFx {
         }
       });
     }
-    const heal = fx.some((e) => e.e === 'heal');
-    const shield = fx.some((e) => e.e === 'shield');
+    const heal = fx.some((e) => e.a === 'heal');
+    const shield = fx.some((e) => e.a === 'shield');
     if (heal || shield) {
       p.at(260, () => {
         for (const pz of this.h.pizzas()) {
@@ -1150,7 +1151,7 @@ function firstTex(s: Spec): TexRef | null {
 export function abilityFxProblems(sc: Phaser.Scene, sounds: string[]): string[] {
   const out: string[] = [];
   for (const [key, a] of Object.entries(ABILITIES)) {
-    if (a.custom || !(a.trigger.t === 'active' || a.trigger.t === 'auto')) continue;
+    if (a.custom || !(a.kind === 'active' || a.kind === 'auto')) continue;
     const s = specFor(key, a);
     const refs = [...texRefs(s), ...s.steps.flatMap((st) => (st.k === 'flood' ? [FLOOD[st.kind].side, FLOOD[st.kind].hit] : []))];
     for (const t of refs) if (t !== 'foot' && t !== 'pizza' && t !== 'peel' && !isAfxKey(t) && !sc.textures.exists(t)) out.push(`${key}: texture ${t}`);
