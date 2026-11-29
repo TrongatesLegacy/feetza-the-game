@@ -14,7 +14,7 @@ export type CondData =
   | { c: 'over' | 'hovering' | 'pierces' | 'fast' | 'bossKind' | 'mini' | 'undead' | 'cold' | 'goldenFoot' }
   | { c: 'stomping' | 'friendly' | 'pinned' | 'inPortal' | 'inTalons' }
   | { c: 'near' | 'full' | 'fullFresh' | 'haunted' | 'enhanced' }
-  | { c: 'smack' | 'fresh' | 'night' | 'nightStage' | 'autoSlam' | 'notByAbility' | 'ready' }
+  | { c: 'smack' | 'fresh' | 'nightStage' | 'autoSlam' | 'notByAbility' | 'ready' }
   | { c: 'flag'; id: string }
   | { c: 'down'; y: Px }
   | { c: 'notEcho' | 'perfect' | 'earned' | 'bossWave' | 'afterBoss' | 'actStart' }
@@ -94,8 +94,6 @@ export const Cond = {
   /** A foot could be hit as this pass of the frame began: the pass looks at the field once, for every timer in it
    *  (the toppings' procs: one coming due after another's hit the last foot still goes off, as it always did). */
   Ready: { c: 'ready' } as CondData,
-  /** A night location (the wave's). */
-  Night: { c: 'night' } as CondData,
   /** A night stage: the wave's backdrop is one of the game's night places (src/data/nightStages.ts: Batpeel's
    *  Signal's, Moon Knife's and Midnight Slice's), its boss arena and the nemesis places standing in for one too. */
   NightStage: { c: 'nightStage' } as CondData,
@@ -133,8 +131,6 @@ export interface CondCtx {
   isBossWave(n: number): boolean;
   isActStart(n: number): boolean;
   waveInStage(n: number): number;
-  /** Is the wave's location a night one? */
-  isNight?(n: number): boolean;
   /** Is the wave on a night stage (Cond.NightStage)? */
   isNightStage?(n: number): boolean;
   /** A flag the game keeps (Cond.Flag). */
@@ -218,8 +214,6 @@ export function holdsCond(c: CondData, x: CondCtx, f: Foot | null = x.foot): boo
       return !('byAbility' in x.ev && x.ev.byAbility);
     case 'ready':
       return 'ready' in x.ev && !!x.ev.ready;
-    case 'night':
-      return !!x.isNight?.(x.wave());
     case 'nightStage':
       return !!x.isNightStage?.(x.wave());
     case 'flag':

@@ -29,7 +29,7 @@ import { isActStart } from '../data/stages';
 import type { EffectData } from '../effects';
 import type { ActionData, Fire } from '../effects/actions';
 import type { Foot } from './Foot';
-import { isNight, isNightStage } from './perkEffects';
+import { isNightStage } from './perkEffects';
 import { isBossWave, waveInStage } from './Run';
 
 /** Where a source sits: each moment goes to the groups in this order. */
@@ -136,7 +136,6 @@ export class PeelBus {
       isBossWave,
       isActStart,
       waveInStage,
-      isNight,
       isNightStage,
       flag: (id) => h.flag(id),
     });

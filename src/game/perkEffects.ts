@@ -14,14 +14,9 @@ import type { PizzaPerk } from '../data/pizzaNames';
 import { TRIGGER_ORDER } from '../data/perkOrder';
 import type { EffectData } from '../effects';
 import type { LookData } from '../effects/looks';
-import { locationFor } from './Run';
 
 export * from '../data/perkVocab';
 
-/** The night locations (Night Shift's +20%). */
-const NIGHT = new Set(['space', 'oldtown', 'cellar']);
-/** Is wave n at a night location? (Cond.Night) */
-export const isNight = (n: number): boolean => NIGHT.has(locationFor(n));
 /** Is wave n on a night stage (Cond.NightStage: the game's night places, src/data/nightStages.ts, by its backdrop:
  *  a night stage's boss arena and the nemesis places standing in for one count too)? */
 export { nightStageAt as isNightStage } from '../core/legends7';

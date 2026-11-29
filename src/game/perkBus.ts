@@ -12,7 +12,7 @@
 
 import type { PizzaPerk } from '../data/pizzaNames';
 import { isActStart } from '../data/stages';
-import { isNight, isNightStage } from './perkEffects';
+import { isNightStage } from './perkEffects';
 import { effects, Phase, type ActionHost, type EventData, type GameEventId, type Grant, type PlayCtx } from '../effects';
 import type { CondCtx } from '../effects/cond';
 import { Source } from '../effects/source';
@@ -123,7 +123,6 @@ export class PerkBus {
       isBossWave,
       isActStart,
       waveInStage,
-      isNight,
       isNightStage,
       flag: (id) => h.flag(id),
     });

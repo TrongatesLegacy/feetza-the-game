@@ -196,7 +196,7 @@ export const pizzas: PizzaType[] = [
       Effect.PerHit(
         HitStat.WaveDamage,
         Grow.Mul(Unit.Percent(20)),
-        { when: Cond.Night },
+        { when: Cond.NightStage },
       ),
     ],
   }),
