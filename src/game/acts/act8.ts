@@ -370,7 +370,7 @@ const raven: FootFx = {
   },
 };
 
-/** How far the skald's song carries (the cheer trait's reach: GameScene's footTick). */
+/** How far the skald's song carries (the cheer trait's reach: src/core/passives.ts). */
 const SONG_REACH = 450;
 /** Seconds between his verses while there's a foot near him to rally. */
 const SONG_EVERY = 7.5;

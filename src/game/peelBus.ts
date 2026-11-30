@@ -15,7 +15,7 @@
 //
 // Off-switches, as the game always had them: a delayed moment or action (a proc's kill roll, a wave's ability) lands
 // only while the run is on (PeelBusHost.live: not over, not in the shop); the peel's ability itself never goes off
-// then (the scene's runner checks, after its roll); a smack or a stomp reaches the procs only while the run is on,
+// then (the peel's runner checks, after its roll: src/core/peel.ts); a smack or a stomp reaches the procs only while the run is on,
 // looked at as their turn comes (emit's procsWhileLive: they were checked before their rolls).
 
 import { effects, Phase, type ActionHost, type EventData, type GameEventId, type Grant, type PlayCtx } from '../effects';

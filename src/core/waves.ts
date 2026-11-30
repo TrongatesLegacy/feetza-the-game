@@ -287,7 +287,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
           else if (trait === 'guardRearm') g.guardStats.rearmed++;
           g.look.trait(ft, trait);
         },
-        onTick: (ft, dt) => g.host.footTick(ft, dt),
+        onTick: (ft, dt) => g.passives.footTick(ft, dt),
       },
     });
     f.target = target;
@@ -440,7 +440,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
   thawPerks(): void {
     let any = false;
     for (const p of this.g.pizzas) if (p.perkFrozenT > 0 && p.tickFreeze(p.perkFrozenT)) any = true;
-    if (any) this.g.host.recompute();
+    if (any) this.g.build.recompute();
   }
 
   checkWaveEnd(): void {
@@ -526,7 +526,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
       p.flags.season = (Number(p.flags.season ?? 0) + 1) % 4;
       g.look.redraw(p);
     }
-    g.host.recompute();
+    g.build.recompute();
     const best = save.best[g.run.heat] ?? { score: 0, wave: 0 };
     if (!g.run.act2Start && n > best.wave) save.best[g.run.heat] = { ...best, wave: n };
     if (n > save.bestWave) save.bestWave = n;
@@ -605,7 +605,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
         anyStale = true;
       }
     }
-    if (anyStale) g.host.recompute();
+    if (anyStale) g.build.recompute();
     if (anyLow || anyStale) g.host.introCard('freshness');
   }
 }

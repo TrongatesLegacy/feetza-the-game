@@ -7,7 +7,7 @@
 //   and played a beat later (Action.Later), a wave's 0.6 s into the wave, a stomp's even when the stomper is down;
 // - a topping's proc (and a peel's passive part, which runs as one): a timer that looks at the field once a frame
 //   (Cond.Ready), a kill's roll a beat after the kill (.Delay), a wave's 0.7 s in, a stomp's even when it's down;
-// - always-on stats are on the ledger's Peel phase (Run.buildLedger, from GameScene.computeStats).
+// - always-on stats are on the ledger's Peel phase (Run.buildLedger, from the core's Build.compute: src/core/build.ts).
 //
 // What an ability's actions show is the ability visuals' (src/game/abilityFx.ts), reacting to PeelFx events.
 

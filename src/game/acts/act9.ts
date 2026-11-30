@@ -21,13 +21,11 @@ import type { Pizza } from '../Pizza';
 import { LOCATION_MUSIC, bossMusic, isBossWave, isMiniWave, locationFor, waveInStage } from '../Run';
 import { crand } from '../../systems/cosmeticRandom';
 
-/** The scene behind the Arena: a few things the Arena has no call for (the pointer the peel follows,
- * the smack damage, a stat recompute, a foot's lane hooks). */
+/** The scene behind the Arena: a few things the Arena has no call for (the core: the pointer the peel follows, the
+ * smack damage, a stat recompute; a foot's lane hooks). */
 interface SceneBits {
   /** The run's core (src/core/game.ts): the run, the field and the wave's state and rules. */
   core: Game<Foot, Pizza>;
-  pointer: { x: number; y: number };
-  recompute(): void;
   backdrop?: { show(id: BackdropId, fadeMs?: number): void; setWave(w: number): void };
   tintGrade(hex: string, ms: number): void;
   /** The projectiles' blind list: a blinded foot's next stomp misses (src/game/projectiles.ts). */
@@ -271,7 +269,7 @@ function applyHome(a: Arena, n: number): void {
     }
   }
   sc.core.ability = homeLive ?? base;
-  if (sc.core.ability !== was) sc.recompute();
+  if (sc.core.ability !== was) sc.core.build.recompute();
 }
 
 export const actFx: Record<number, ActFx> = {
@@ -358,13 +356,13 @@ export function charybdis(a: Arena, rw: EventRewards): void {
         f.x += dx * dt * 0.9 * pull;
         f.root.angle = Phaser.Math.Clamp(dx / 40, -10, 10) * pull;
       }
-      const s = bits(a);
-      const px = CH.x - s.pointer.x;
-      const py = CH.y - 120 - s.pointer.y;
+      const ptr = bits(a).core.peel.pointer;
+      const px = CH.x - ptr.x;
+      const py = CH.y - 120 - ptr.y;
       const d = Math.hypot(px, py);
       if (d > 40) {
-        s.pointer.x += (px / d) * 95 * dt * pull;
-        s.pointer.y += (py / d) * 60 * dt * pull;
+        ptr.x += (px / d) * 95 * dt * pull;
+        ptr.y += (py / d) * 60 * dt * pull;
       }
       bar.clear();
       bar.fillStyle(0x2a1810, 0.85).fillRoundedRect(CH.x - 90, CH.y + CH.ry + 14, 180, 20, 10);

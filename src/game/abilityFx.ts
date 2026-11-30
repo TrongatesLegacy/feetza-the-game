@@ -22,6 +22,7 @@
 // a seeded run plays the same whatever is shown. Textures and sounds are made ready when the peel is equipped.
 
 import Phaser from 'phaser';
+import type { HitRec } from '../core/peel';
 import { H, TABLE_Y, W } from '../config';
 import { audio } from '../systems/audio';
 import { save } from '../systems/save';
@@ -32,7 +33,6 @@ import { FOOT_BY_ID } from '../data/feet';
 import { PIZZA_BY_ID } from '../content/pizzaData';
 import { ensureFootArt, ensurePizzaArt } from './assets';
 import { ABILITIES, type Ability } from './abilities';
-import type { ActionData } from '../effects/actions';
 import { peelCanvas } from './peels';
 import { specFor, type Spec, type Step, type TexRef } from './abilityFxSpecs';
 import type { Fx } from './Fx';
@@ -60,13 +60,8 @@ export interface AfxHost {
   rumble: (k: number, ms: number) => void;
 }
 
-/** A foot the ability reached, where it was when it did, and what it did to it. */
-export interface HitRec {
-  x: number;
-  y: number;
-  big: boolean;
-  fx: Set<ActionData['a'] | 'dmg'>;
-}
+/** A foot the ability reached, where it was when it did, and what it did to it (the core's: src/core/peel.ts). */
+export type { HitRec };
 
 /** Run with Math.random drawing from the cosmetic generator (Phaser draws on it inside tile sprites and the like). */
 function cosm<T>(fn: () => T): T {

@@ -75,7 +75,7 @@ function acts(a: ActionData): boolean {
 /** An effect that does something (a trigger whose actions are empty declares nothing). */
 const doesSomething = (e: EffectData): boolean => !('actions' in e) || e.actions.some(acts);
 
-/** The action kinds each runner plays (src/effects/actions.ts runAction; GameScene.runEffects), and the pizza targets
+/** The action kinds each runner plays (src/effects/actions.ts runAction; the peel's, src/core/peel.ts Peel.run), and the pizza targets
  *  each reads: an item handing one the other's is a problem (it would do nothing, or not what it says). */
 const PEEL_KINDS = new Set<ActionData['a']>(['damage', 'burn', 'slow', 'stun', 'freeze', 'knock', 'mark', 'chain', 'execute', 'heal', 'shield', 'freshen', 'tips', 'throw', 'move']);
 const PERK_KINDS = new Set<ActionData['a']>(['damage', 'burn', 'slow', 'stun', 'freeze', 'stone', 'knock', 'heal', 'tips', 'reroll', 'meter', 'crust', 'summon', 'custom', 'announce', 'area', 'later', 'otherwise', 'mark']);
@@ -214,7 +214,7 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
     g.core.ability = was.ability;
     save.peels = peelsBefore;
     table(was.table);
-    g.computeStats();
+    g.core.build.compute();
   }
   return out;
 }

@@ -927,7 +927,7 @@ const jormungandr = (): Brain => {
     if (!p.root.active) return;
     p.freezePerk(15);
     p.holdFreeze();
-    (a as unknown as { recompute(): void }).recompute();
+    bits(a).core.build.recompute();
     // the rime on the pizza itself (under its face and label), sized to its crust
     const img = pizzaImg(p);
     const rime = a.sc.add.image(0, img.y + 2, 'p_frostcrust').setScale((p.radius * 2.04) / 400).setAlpha(0);

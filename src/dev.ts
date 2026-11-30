@@ -261,13 +261,13 @@ export function installDevTools(game: Phaser.Game): void {
         g = game.scene.getScene('Game') as AnyScene;
       }
       const [{ playEnding }, { ui }] = await Promise.all([import('./game/ending'), import('./ui/ui')]);
-      const held = { inUpgrade: g.core.inUpgrade, timerStopped: g.timerStopped };
+      const held = { inUpgrade: g.core.inUpgrade, timerStopped: g.core.timerStopped };
       g.core.inUpgrade = true;
-      g.timerStopped = true;
+      g.core.timerStopped = true;
       ui.setPlaying(false);
       playEnding(g, () => {
         g.core.inUpgrade = held.inUpgrade;
-        g.timerStopped = held.timerStopped;
+        g.core.timerStopped = held.timerStopped;
         ui.setPlaying(!held.inUpgrade);
       }, { preview: true, all: o.all ?? true });
       return 'ending';
@@ -382,14 +382,11 @@ export function installDevTools(game: Phaser.Game): void {
             const ts = g.core.feet.filter((f: any) => f.hittable).sort((a: any, b: any) => b.y - a.y); // eslint-disable-line @typescript-eslint/no-explicit-any
             const t = ts.find((f: any) => !f.shielded && !f.guardUp) ?? ts.find((f: any) => !f.shielded) ?? ts[0]; // eslint-disable-line @typescript-eslint/no-explicit-any
             if (prop && Math.random() < accuracy) {
-              g.pointer.x = prop.x;
-              g.pointer.y = prop.y;
+              g.core.peel.pointer.x = prop.x;
+              g.core.peel.pointer.y = prop.y;
               g.smack(prop.x, prop.y);
             } else if (t && Math.random() < accuracy) {
-              g.pointer.x = t.cx;
-              g.pointer.y = t.cy;
-              g.peelPos.x = t.cx;
-              g.peelPos.y = t.cy;
+              g.core.peel.moveTo(t.cx, t.cy);
               g.smack(t.cx, t.cy);
             }
             // (and straight away when Surtr's sword window opens, as a player would)

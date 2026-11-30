@@ -137,9 +137,9 @@ export class Combat<F extends FootState, P extends PizzaState> {
       f.guardReact();
     }
     if (!f.alive) return landed;
-    if (f.has('pinch')) this.g.host.stunPeel(0.5, 'PINCHED!');
+    if (f.has('pinch')) this.g.peel.stun(0.5, 'PINCHED!');
     if (f.has('sticky')) {
-      this.g.host.slowPeel(1.4);
+      this.g.peel.slow(1.4);
       this.g.look.fx.quip(x, y - 70, 'STICKY!', '#7ad08a', 30);
     }
     if (f.has('invisible')) f.reveal(1.2);
@@ -603,7 +603,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     const freshen = this.g.alivePizzas().map((p) => ruleOf(p, Rule.BossFreshen) ?? 0);
     const fr = Math.max(0, ...freshen);
     if (fr > 0) for (const p of this.g.alivePizzas()) if (p.freshOn) p.setFresh(p.fresh + fr);
-    this.g.host.possess(null);
+    this.g.possess(null);
     for (const p of this.g.pizzas) p.setLift(0);
     this.g.slowMo = 1.4;
     this.g.look.flash(300, 255, 240, 200);
@@ -681,7 +681,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     if (f.has('spoil') && p.freshOn) {
       p.setFresh(p.fresh - 2);
       this.g.look.fx.quip(p.x, p.surfaceY - 140, 'SPOILED: -2 FRESH', '#a0c060', 36);
-      if (p.stale) this.g.host.recompute();
+      if (p.stale) this.g.build.recompute();
       return;
     }
     // defences (piercing stomps go straight through)
@@ -869,13 +869,13 @@ export class Combat<F extends FootState, P extends PizzaState> {
   pizzaDestroyed(p: P): void {
     // Mystic Shield (Doctor Strangeloaf): once a wave, a pizza is saved
     if (this.g.heroes.destroyed(p) && !p.dead) {
-      this.g.host.recompute();
+      this.g.build.recompute();
       return;
     }
     // Olympian Feast stays standing; Untouchable brings the first loss back; Volcano Calzone erupts
     const kit = this.g.perkKit.destroyed(p);
     if (kit === 'survive') {
-      this.g.host.recompute();
+      this.g.build.recompute();
       return;
     }
     this.g.heroT.lost++;
@@ -890,7 +890,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     // (a possessed pizza's perks are off to the end: Carbonara doesn't rise from the Ghost's hold)
     const haunted = p.haunted;
     if (p === this.g.possessedPizza) {
-      this.g.host.possess(null);
+      this.g.possess(null);
       // (possess() does nothing while the scene isn't running: the Ghost lets go all the same)
       if (this.g.possessedPizza === p) this.g.possessedPizza = null;
     }
@@ -904,7 +904,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
         this.g.look.fx.healBurst(p.x, p.surfaceY);
         this.g.look.fx.quip(p.x, p.surfaceY - 160, 'PIZZA ANGEL!', '#ffffff', 52);
         this.g.look.sfx('sfx_heal');
-        this.g.host.recompute();
+        this.g.build.recompute();
       });
     } else if (hasRule(p, Rule.Rise) && !p.flags.rose && !haunted) {
       p.flags.rose = true;
@@ -914,10 +914,10 @@ export class Combat<F extends FootState, P extends PizzaState> {
         this.g.look.fx.healBurst(p.x, p.surfaceY);
         this.g.look.fx.quip(p.x, p.surfaceY - 160, 'CARBONARA RISES!', '#fff6c0', 48);
         this.g.look.sfx('sfx_heal');
-        this.g.host.recompute();
+        this.g.build.recompute();
       });
     } else this.g.look.toast(null, 'PERK LOST', `${p.type.name}: ${p.type.perkText}`);
-    this.g.host.recompute();
+    this.g.build.recompute();
     // Second Oven: once a run, losing the last pizza brings every pizza back on 3 slices
     if (!this.g.alivePizzas().length && !rises && this.g.kit.secondOven()) {
       rises = true;
@@ -930,7 +930,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
         this.g.look.flash(250, 255, 160, 60);
         this.g.look.sfx('sfx_heal');
         this.g.look.sfx('sfx_levelup', { volume: 0.7 });
-        this.g.host.recompute();
+        this.g.build.recompute();
       });
     }
     if (!this.g.alivePizzas().length && !rises) {

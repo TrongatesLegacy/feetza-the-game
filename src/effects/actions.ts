@@ -12,8 +12,8 @@
 // - Actions never draw. Each kind has a default look in the view, which an item's `look` themes (src/effects/looks.ts).
 //
 // Two runners play them, as the game always did: the pizza perks' (runAction below, through the perk kit's ActionHost:
-// a status on the moment's foot, at the firing's strength) and the peel's (the scene's ability runner,
-// GameScene.runEffects: the peel's ability, the toppings' procs and the heroes' moves, which pick their own feet from
+// a status on the moment's foot, at the firing's strength) and the peel's (the core's ability runner, Peel.run in
+// src/core/peel.ts: the peel's ability, the toppings' procs and the heroes' moves, which pick their own feet from
 // the field). A trigger hands its actions to the host's runner whole (ActionHost.actions), so actions that share a
 // target hit the same feet ("…then burn them").
 
@@ -491,7 +491,7 @@ function runOne(a: ActionData, host: ActionHost, fire: Fire): boolean {
     case 'freshen':
     case 'throw':
     case 'move':
-      if (import.meta.env?.DEV) console.error(`[effects] ${fire.perk}: ${a.a} is the peel's runner's (GameScene.runEffects)`);
+      if (import.meta.env?.DEV) console.error(`[effects] ${fire.perk}: ${a.a} is the peel's runner's (src/core/peel.ts Peel.run)`);
       return false;
   }
 }

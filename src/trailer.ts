@@ -463,11 +463,11 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
       const tgt = g.core.feet.filter((f: any) => f.hittable && f.y > (f.type.boss ? 700 : bot.minY)).sort((a: any, b: any) => b.y - a.y)[0];
       if (tgt) {
         const k = Math.min(1, dms / 60);
-        g.pointer.x += (tgt.cx - g.pointer.x) * k;
-        g.pointer.y += (tgt.cy - g.pointer.y) * k;
+        g.core.peel.pointer.x += (tgt.cx - g.core.peel.pointer.x) * k;
+        g.core.peel.pointer.y += (tgt.cy - g.core.peel.pointer.y) * k;
         bot.cd -= dms;
-        if (bot.cd <= 0 && Math.hypot(tgt.cx - g.pointer.x, tgt.cy - g.pointer.y) < 60) {
-          g.smack(g.pointer.x, g.pointer.y);
+        if (bot.cd <= 0 && Math.hypot(tgt.cx - g.core.peel.pointer.x, tgt.cy - g.core.peel.pointer.y) < 60) {
+          g.smack(g.core.peel.pointer.x, g.core.peel.pointer.y);
           bot.cd = bot.gap;
         }
       }
@@ -547,7 +547,7 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
     show('diner', 220);
     caption('WILD UPGRADES', '#7dff9a', 190, 1500);
     Object.assign(g.core.run.stats, { chainChance: 0.7, chainCount: 3, explodeDmg: 45, burnDps: 14, cutters: 2, doubleChance: 0.35 });
-    g.syncCutters();
+    g.core.passives.syncCutters();
     bot.gap = 130;
     bot.minY = 520;
   });
@@ -556,7 +556,7 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
     bot.on = false;
     for (const f of g.core.feet.filter((x: any) => x.alive)) g.core.combat.killFoot(f, 'slam');
     Object.assign(g.core.run.stats, { chainChance: 0, explodeDmg: 0, burnDps: 0, cutters: 0, doubleChance: 0 });
-    g.syncCutters();
+    g.core.passives.syncCutters();
     healAll();
     show('bigfoot', 350);
     music.push({ key: 'music_boss_bigfoot', t: 19.5 });
@@ -634,7 +634,7 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
   let ti = 0;
   let si = 0;
   const view: VView = { full: false, cx: W / 2, since: 0 };
-  const nearestPizzaX = () => g.core.pizzas.map((p: any) => p.x).sort((a: number, b: number) => Math.abs(a - g.pointer.x) - Math.abs(b - g.pointer.x))[0] ?? W / 2;
+  const nearestPizzaX = () => g.core.pizzas.map((p: any) => p.x).sort((a: number, b: number) => Math.abs(a - g.core.peel.pointer.x) - Math.abs(b - g.core.peel.pointer.x))[0] ?? W / 2;
   for (let frame = 0; frame < total; frame++) {
     vt = frame / FPS;
     while (ti < timeline.length && timeline[ti][0] <= vt + 1e-6) timeline[ti++][1]();

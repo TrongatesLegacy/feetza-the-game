@@ -7,22 +7,31 @@
 // `F` and `P` are the feet and pizzas the view hands in (src/game/Foot.ts and Pizza.ts: the state with its picture);
 // the core only ever uses them as `FootState` and `PizzaState`. Feet are made by the host (the picture is the view's).
 //
-// What's here so far (stage 5's slices): waves, lanes and spawns (src/core/waves.ts, lanes.ts); smacks, damage,
-// kills and stomps (src/core/combat.ts); the shop and the table (src/core/shop.ts); saves and snapshots
-// (src/core/saves.ts).
+// What's here (stage 5): waves, lanes and spawns (src/core/waves.ts, lanes.ts); smacks, damage, kills and stomps
+// (src/core/combat.ts); the shop and the table (src/core/shop.ts); saves and snapshots (src/core/saves.ts); the peel,
+// its runner and the Peel Slam (src/core/peel.ts); the stats (src/core/build.ts); what hits without a smack and each
+// foot's upkeep (src/core/passives.ts); the kits' hosts (src/core/hosts.ts); and the world's step itself (`step`,
+// `advance`).
 
 import type { BackdropId, LocationId } from '../art/backdrops';
 import { setPerkWave, perkWave } from '../data/perkWave';
+import { MOMENTUM } from '../data/difficulty';
 import type { FootType } from '../data/feet';
 import type { Ability } from '../game/abilities';
+import type { ThrowData } from '../effects/actions';
+import type { PeelFxData, PeelFxId } from '../game/peelFxEvents';
+import { save } from '../systems/save';
 import { Rule } from '../effects/rule';
 import { hasRule } from '../game/perkRules';
 import type { Stats } from '../data/upgrades';
 import { DmgTally } from '../game/dmgTally';
-import type { HeroTracker } from '../game/heroGoals';
+import { bestGoal, type HeroTracker } from '../game/heroGoals';
 import { Momentum } from '../game/momentum';
 import type { PeelBus } from '../game/peelBus';
-import { Run, type WavePlan } from '../game/Run';
+import { Run, endlessPlus, type WavePlan } from '../game/Run';
+import { UPGRADES } from '../content/toppingData';
+import { Rarity, UpgradeKind, kindOf } from '../data/upgrades';
+import { pick, rng } from './rng';
 import type { Deal } from '../game/shopDeals';
 import type { EventId } from './waveEvents';
 import { GameClock } from './clock';
@@ -30,6 +39,9 @@ import type { Clickable } from './clickables';
 import { Combat, type DamageOpts } from './combat';
 import { Shop, type PickWindowOpts, type SwapPickerOpts } from './shop';
 import { Saves } from './saves';
+import { Build } from './build';
+import { Passives, type Aura, type Olive } from './passives';
+import { Peel, type HitRec } from './peel';
 import type { PizzaType } from '../data/pizzaDefs';
 import type { PizzaRarity } from '../data/pizzaRarity';
 import type { ShopPizza, ShopState } from '../ui/shopTypes';
@@ -168,6 +180,62 @@ export interface GameLook<F extends FootState, P extends PizzaState> {
   enhanced(p: P): void;
   /** A milestone reached: its toast (and a Legendary's reveal), or its crusts. */
   milestone(name: string, pizza: PizzaType | null): void;
+  /** Golden Crusts fly to the counter (`n` of them, from x, y). */
+  crusts(n: number, x: number, y: number): void;
+
+  // ——— the step ———
+  /** A step begins: the foot's picture notes where it was (it's drawn between its last two steps). */
+  footStep(f: F): void;
+  /** Phaser's own tweens (looks only) slow with a slow-mo, and come back to pace. */
+  slowTweens(on: boolean): void;
+  /** The feet are drawn front to back. */
+  sortFeet(): void;
+  /** The momentum's run low with automatic damage worth mentioning: its one-off tip (once a save). */
+  momentumTip(): void;
+  /** A foot's live layer (its style's motion) moves on by `dt`; a shiny foot sparkles now and then. */
+  styleLive(f: F, dt: number): void;
+  shinyGlint(f: F, dt: number): void;
+
+  // ——— the peel ———
+  /** The cursor peel's tint: stunned grey, slowed ice blue (null: none). */
+  peelTint(color: number | null): void;
+  /** What a peel ability or a topping proc did (src/game/peelFxEvents.ts): the ability visuals play it. */
+  peelFx<E extends PeelFxId>(ev: E, d: PeelFxData<F>[E]): void;
+  /** A meter ability's own visual, over the feet its effects reached. */
+  abilityPlayed(a: Ability, hits: HitRec[]): void;
+  /** The Peel Slam sweeps across (its picture and whoosh); it lands 230 ms later (its sounds, shake and flash). */
+  peelSlam(): void;
+  slamLands(): void;
+  /** A foot frozen (frost). */
+  frost(x: number, y: number): void;
+  /** The ability in use is set (`peelId`: whose): its visuals made ready, Zombie Outbreak's sounds loaded. */
+  abilityReady(a: Ability | null, peelId: string): void;
+  /** The slam button's label: the ability's name and kind (null: the Peel Slam). */
+  slamLabel(a: Ability | null): void;
+  /** The peel's hero sounds (a hero peel's, or none). */
+  heroSounds(peelId: string): void;
+  /** The cursor peel takes the look of a new peel (Peel Roulette): its trail colour back (for the hero passive). */
+  peelLook(peelId: string): number;
+  /** Peel Roulette swapped the peel: its ring and toast. */
+  peelSwapped(peelId: string, a: Ability | null): void;
+  /** Shape-Shift borrows another peel's look (null: back to the peel's own). */
+  borrowedLook(peelId: string | null): void;
+
+  // ——— what hits without a smack ———
+  /** The orbiting cutters: how many, and each one's place this step (its spin and glow follow momentum). */
+  cutters(n: number): void;
+  cutterAt(i: number, x: number, y: number, dt: number, glow: number): void;
+  /** The garlic auras over the table, and their pulse. */
+  garlicAuras(list: Aura[]): void;
+  garlicPulse(glow: number): void;
+  /** An olive thrown at a foot: where it is, and its landing. */
+  olive(o: Olive): void;
+  oliveAt(o: Olive): void;
+  oliveLanded(o: Olive): void;
+  /** A cheering foot's confetti, a burning foot's flames, a stinky foot's puffs (now and then, by the view's draw). */
+  cheering(f: F, dt: number): void;
+  burning(f: F, dt: number, glow: number): void;
+  stinking(f: F, dt: number): void;
 }
 
 /** The bosses' director (src/game/bosses.ts), as the core reaches it until stage 6 brings the fights in. */
@@ -182,6 +250,8 @@ export interface GameDirector<F, P> {
   /** This boss's stomps go straight through a pizza's defences. */
   pierces(f: F): boolean;
   onStomp(f: F, p: P): void;
+  /** The fights' own step. */
+  update(dt: number): void;
 }
 
 /** The content's own hooks into a hit, a kill and a stomp (src/game/contentFx.ts: the acts' looks and rules). */
@@ -194,24 +264,37 @@ export interface ContentHooks<F> {
   kill(f: F): void;
   steal(f: F, n: number): boolean;
   scorch(f: F): boolean;
+  /** A foot's own per-step moment (the acts' rules and looks). */
+  footTick(f: F, dt: number): void;
+  /** The peel's ability changed (Act 9's home ground follows it). */
+  abilityChanged(): void;
 }
 
 /** The parts of the game the core reaches that aren't in it yet: the bosses (stage 6), the projectiles, the wave
- *  events' flyers, the hero sightings, the content's hooks, and the scene's own flow that later slices of stage 5 move
- *  (the stats, the shop, the run's end). Each is named for what it does. */
+ *  events' flyers, the hero sightings, the content's hooks, the peels' unlocks, and the scene's own screens (the run's
+ *  end, the cards). Each is named for what it does. */
 export interface GameHost<F extends FootState, P extends PizzaState> {
   director: GameDirector<F, P>;
   content: ContentHooks<F>;
   /** The acts' hero feet (src/game/heroFeet.ts): a hit's multiplier, a stomp's own moment. */
   heroFootDmg(f: F, smack: boolean): number;
   heroFootStomp(f: F, p: P): void;
+  /** The acts' hero feet's own per-step moment (src/game/heroFeet.ts). */
+  heroFootTick(f: F, dt: number): void;
   /** A blinded foot's stomp misses (src/game/projectiles.ts). */
   blindMiss(f: F): boolean;
-  /** The peel stunned or slowed (a pinching or sticky foot). */
-  stunPeel(sec: number, label: string): void;
-  slowPeel(sec: number): void;
-  /** The Ghost takes a pizza, or lets go (null). */
-  possess(p: P | null): void;
+  /** Throw `e` at each foot picked (src/game/projectiles.ts): `onHit` as each prop lands; and the props' step. */
+  throwAt(e: ThrowData, feet: F[], color: number, onHit: (f: F, smacks: number) => void): void;
+  stepThrows(dt: number): void;
+  /** A window is open over the game (the player can't smack). */
+  modalOpen(): boolean;
+  /** The peels unlocked that Peel Roulette may deal (src/game/peels.ts: every unlocked peel but the gods'), whether a
+   *  peel exists, and a god peel's pantheon. */
+  unlockedPeels(): string[];
+  peelExists(id: string): boolean;
+  pantheon(id: string): 'greek' | 'norse' | undefined;
+  /** Dev: a rule that can't happen happened. */
+  devError(msg: string): void;
   /** A wave event's rare drop rolled (at x, y). */
   rollDrop(ev: EventId, x: number, y: number): void;
   gameOver(): void;
@@ -227,10 +310,6 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   makeFoot(type: FootType, x: number, opts: { hpMult: number; speedMult: number; elite: boolean; hooks: FootHooksOf<F, P> }): F;
   /** Is the foot's picture showing? (A lane read of the view, as it always was: stage 7's Node test finds it.) */
   shown(f: F): boolean;
-  /** Per-step trait upkeep (magnets, medics, marks) and the content's and heroes' own per-foot hooks. */
-  footTick(f: F, dt: number): void;
-  /** The run's stats worked out again (the build, the peel bus's procs, the cutters and auras). */
-  recompute(): void;
   /** The content's hooks for a wave's place (src/game/contentFx.ts). */
   wave(n: number): void;
   /** The odds of a hero sighting this wave, and whether a guaranteed one is due (src/game/sightings.ts). */
@@ -266,12 +345,14 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   /** The next stage's backdrop is ready from its pack (or has been given up on); false: it's waiting, with a note, and
    *  calls `retry` once it's in. */
   stageReady(bd: BackdropId, retry: () => void): boolean;
-  /** Peel Roulette's choices and the swap itself (the peel's: a later slice). */
-  rouletteOptions(n: number): string[];
-  swapPeel(id: string): void;
   /** The ACT COMPLETE (or endless victory) screen is up (a save made now comes back to it). */
   actScreenUp(): boolean;
 }
+
+/** The world's fixed step: 60 a second (docs/core-split-plan.md, stage 2). */
+const STEP_SEC = 1 / 60;
+/** (a frame of exactly one step's time is one step, whatever its last bits) */
+const STEP_EPS = 1e-7;
 
 /** The hero goals' bookkeeping (src/game/heroGoals.ts): when the wave and the boss fight began, smacks on the boss, a
  *  stunned peel, the plan and shop a hero showed early (Herald, From the Future). */
@@ -294,6 +375,9 @@ export class Game<F extends FootState, P extends PizzaState> {
   readonly combat: Combat<F, P>;
   readonly shop: Shop<F, P>;
   readonly saves: Saves<F, P>;
+  readonly peel: Peel<F, P>;
+  readonly build: Build<F, P>;
+  readonly passives: Passives<F, P>;
 
   run!: Run;
   pizzas: P[] = [];
@@ -396,6 +480,13 @@ export class Game<F extends FootState, P extends PizzaState> {
   over = false;
   paused = false;
   inUpgrade = false;
+  /** The run timer's stopped (the victory screen at the journey's end: endless picks it up again). */
+  timerStopped = false;
+  /** The frame's real time not yet stepped (under one fixed step). */
+  private stepAcc = 0;
+  /** When each target was last live (sweepClickables drops ones dead for a long while), in real seconds. */
+  private clickSeen = new WeakMap<Clickable, number>();
+  private sweepT = 0;
 
   constructor(host: GameHost<F, P>, look: GameLook<F, P>) {
     this.host = host;
@@ -405,6 +496,9 @@ export class Game<F extends FootState, P extends PizzaState> {
     this.combat = new Combat(this);
     this.shop = new Shop(this);
     this.saves = new Saves(this);
+    this.peel = new Peel(this);
+    this.build = new Build(this);
+    this.passives = new Passives(this);
   }
 
   /** A fresh run (the scene is reused between runs). The clock is cleared by the scene as it binds it. */
@@ -452,8 +546,203 @@ export class Game<F extends FootState, P extends PizzaState> {
     this.autoDealt = 0;
     this.allDealt = 0;
     this.bossBonusGiven = false;
+    this.timerStopped = false;
+    this.stepAcc = 0;
     this.lanes.reset();
     this.shop.reset();
+    this.peel.reset();
+    this.build.reset();
+    this.passives.reset();
+  }
+
+  /** A new run's start (not a resumed one): the Pizzeria's run-start upgrades, endless or not, the perks' own start,
+   *  and a dev start's kit (`kit`: the wave it begins at; `act2`: the old Act 2 start) or tips. */
+  begin(o: { endless: boolean; endlessPlus: boolean; kit: number | null; act2: boolean; tips?: number }): void {
+    const run = this.run;
+    // meta perks at run start
+    if (save.meta.headstart) {
+      const rares = UPGRADES.filter((u) => u.rarity === Rarity.Rare && kindOf(u) === UpgradeKind.Permanent);
+      run.owned[pick(rares).id] = 1;
+    }
+    if (save.meta.preheat) run.super = 1;
+    run.endless = o.endless;
+    this.perkKit.runStart();
+    endlessPlus.on = run.endless && o.endlessPlus;
+    endlessPlus.seed = 1 + Math.floor(rng.play() * 1e6);
+    if (o.kit !== null) this.devKit(o.kit, o.act2, o.tips);
+    if (o.tips) run.coins = o.tips;
+  }
+
+  /** Dev starter kit for a run begun at wave w: 5 pizzas (placed by the view), about a topping per 3 waves (epics from
+   *  wave 30, legendaries from 60), and roughly the tips a run holds by then. The old Act 2 start: 6 at w = 31. */
+  private devKit(w: number, act2: boolean, tips: number | undefined): void {
+    const run = this.run;
+    run.act2Start = act2;
+    const rarest = w >= 60 ? Rarity.Legendary : w >= 30 && !act2 ? Rarity.Epic : Rarity.Rare;
+    const pool = UPGRADES.filter((u) => kindOf(u) === UpgradeKind.Permanent && Rarity.atMost(u.rarity, rarest));
+    for (let i = 0; i < (act2 ? 6 : Math.round(w / 3)); i++) {
+      const u = pick(pool);
+      run.owned[u.id] = Math.min(u.maxLevel, (run.owned[u.id] ?? 0) + 1);
+    }
+    run.coins = tips ?? Math.round(w * 14);
+    run.pizzasBought = 2;
+  }
+
+  // ——— the step ———
+
+  /** The frame's real seconds go into the accumulator and come out as whole fixed steps, 60 a second
+   *  (docs/core-split-plan.md, stage 2: Tron's decision 1), so every machine (and the sim) plays the same steps
+   *  whatever its frame rate. Returns how far the world is into its next step (0…1: the feet are drawn between). */
+  advance(real: number): number {
+    this.stepAcc = Math.min(this.stepAcc + real, STEP_SEC * 4);
+    while (this.stepAcc >= STEP_SEC - STEP_EPS) {
+      this.stepAcc = Math.max(0, this.stepAcc - STEP_SEC);
+      this.step(STEP_SEC);
+    }
+    return Math.min(1, this.stepAcc / STEP_SEC);
+  }
+
+  /** One fixed step of the world: `real` seconds (1/60) of the frame's time, slowed by hit-stop, slow-mo and Speed
+   *  Force into the world's `dt` (the step the feet, the perks, the fights and the game clock move on). */
+  step(real: number): void {
+    // (the lane caches are per step)
+    this.frameNo++;
+    for (const f of this.feet) this.look.footStep(f);
+    let scale = 1;
+    if (this.hitStop > 0) {
+      this.hitStop -= real;
+      scale = 0.06;
+    }
+    if (this.slowMo > 0) {
+      this.slowMo -= real;
+      scale = Math.min(scale, 0.3);
+      this.look.slowTweens(true);
+      if (this.slowMo <= 0) this.look.slowTweens(false);
+    }
+    // Speed Force (The Flashfoot) slows the world, not the peel
+    if (!this.paused && !this.inUpgrade) scale = Math.min(scale, this.heroes.worldScale());
+    const dt = real * scale;
+    if (!this.paused && !this.over) this.heroStep(real);
+    this.peel.follow(real);
+    if (this.hurryT > 0) this.hurryT -= dt;
+    // the game clock moves with the world (between waves and after the run too, so what's in the air lands or goes)
+    if (!this.paused) this.clock.tick(dt);
+    if (!this.paused && !this.over && !this.inUpgrade) {
+      this.waves.spawnTick(dt);
+      this.lanes.laneTick(dt);
+      for (const p of this.pizzas) if (p.tickFreeze(dt)) this.build.recompute();
+      for (const f of this.feet) if (f.alive) f.update(dt, 1);
+      this.host.director.update(dt);
+      this.feet = this.feet.filter((f) => f.state !== 'gone');
+      this.look.sortFeet();
+      this.passives.step(dt);
+      // the STATS tab's pace: real seconds with a foot on the table to smack
+      let n = 0;
+      if (this.waveActive) {
+        for (const f of this.feet) if (f.hittable) n++;
+        if (n) this.tally.tick(real, n);
+      }
+      // momentum drains through the whole wave unless the player can't smack (a window open, the peel stunned): it used
+      // to hold whenever no foot was hittable and through every kill's hit-stop, and a stacked build kills so fast that
+      // it barely ever drained. A gap with nothing on the table costs nothing (there's nothing for the toppings to hit),
+      // and one smack when feet arrive brings it back.
+      this.momentum.tick(real, this.waveActive && !this.over && !this.host.modalOpen() && this.peel.stunT <= 0);
+      // the first time momentum runs low in a save (with automatic damage worth mentioning): a one-off tip
+      if (this.momentum.value < MOMENTUM.tipBelow && this.autoDealt >= 100 && this.autoDealt >= this.allDealt * 0.1) this.look.momentumTip();
+      this.perkKit.update(dt);
+      this.peel.tick(dt);
+      this.host.stepThrows(dt);
+      this.outbreak.update(dt);
+      if (this.waveActive) this.kit.tick(dt, real);
+      if (this.run.combo > 0) {
+        this.run.comboTimer -= dt;
+        if (this.run.combo > 0 && this.run.comboTimer <= 0) this.run.combo = 0;
+      }
+      this.waves.checkWaveEnd();
+    }
+  }
+
+  /** Every step: the hero kit, then the goal trackers (four times a second). */
+  private heroStep(real: number): void {
+    this.heroes.update(real);
+    // tips earned (never spent) count towards Cat-Toe-Woman
+    const dc = this.run.coins - this.heroT.coins;
+    if (dc > 0 && !this.inUpgrade) this.tracker.tipsEarned(dc);
+    this.heroT.coins = this.run.coins;
+    this.heroT.tick += real;
+    if (this.heroT.tick < 0.25 || !this.waveActive) return;
+    this.heroT.tick = 0;
+    this.tracker.emit('tick', { feet: this.feet, now: this.clock.now });
+    bestGoal('crustPeak', save.crusts);
+    // a foot knocked all the way back up to the top of its dive
+    for (const f of this.feet) {
+      if (!f.alive || f.isBossLike) continue;
+      if (f.state !== 'descend') f.brain.topped = 0;
+      else if (!f.brain.topped && f.y <= 112) {
+        f.brain.topped = 1;
+        this.tracker.emit('knockedTop', { foot: f });
+      }
+    }
+  }
+
+  /** The run timer: real time (not slow-mo), kept in whole microseconds (a frame's timestamp has sub-millisecond
+   *  precision). The scene doesn't update while paused or with the tab hidden, so neither does it. */
+  timeRun(deltaMs: number): void {
+    if (this.over || this.timerStopped) return;
+    this.run.elapsedUs += Math.round(Math.min(250, deltaMs) * 1000);
+    this.run.elapsed = this.run.elapsedUs / 1e6;
+  }
+
+  /** The run's over: every foot still standing leaves the table over the next 0.6 s. */
+  feetLeave(): void {
+    for (const f of this.aliveFeet()) this.clock.after(rng.play() * 600, () => f.alive && f.escape());
+  }
+
+  /** A target a smack can hit (a boss prop, a wave event, a kit's pot). */
+  addClickable(c: Clickable): void {
+    this.clickables.push(c);
+    this.clickSeen.set(c, this.host.realNow()); // real-time: sweeping long-dead targets is housekeeping, not play
+  }
+
+  /** Drop targets that haven't been live for 60 s (a target can be dormant for a while and come back): every two real
+   *  seconds, each frame's real time `dt`. */
+  sweepClickables(dt: number): void {
+    this.sweepT += dt;
+    if (this.sweepT < 2) return;
+    this.sweepT = 0;
+    const now = this.host.realNow(); // real-time: sweeping long-dead targets is housekeeping, not play
+    this.clickables = this.clickables.filter((c) => {
+      if (c.alive()) {
+        this.clickSeen.set(c, now);
+        return true;
+      }
+      return now - (this.clickSeen.get(c) ?? now) < 60;
+    });
+  }
+
+  /** A moment of slow motion (a boss's big move, Volcano Calzone's eruption), unless motion is reduced. */
+  dramatic(sec: number): void {
+    if (save.settings.reducedMotion) return;
+    this.slowMo = Math.max(this.slowMo, sec);
+  }
+
+  /** The Ghost takes a pizza, or lets go (null): its perks are off while it's in it, and turned against you. */
+  possess(p: P | null): void {
+    const old = this.possessedPizza;
+    // (set first: the pizza let go is no longer haunted when it's redrawn)
+    this.possessedPizza = p;
+    if (old) {
+      old.flags.possessed = false;
+      this.look.redraw(old);
+    }
+    if (p) {
+      p.flags.possessed = true;
+      this.look.fx.quip(p.x, p.surfaceY - 170, `${p.type.name.toUpperCase()} IS POSSESSED`, '#c9a8ff', 38);
+      this.look.hurt(p);
+      // (its perk struck through: every perk it has is off while the Ghost is in it)
+      this.look.redraw(p);
+    }
+    this.build.recompute();
   }
 
   /** The Ghost's pizza: kept in step with the pizza's own `haunted`, so its perks are off however it's set or cleared

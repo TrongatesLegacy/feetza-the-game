@@ -555,7 +555,7 @@ export class FootState {
     // (the picture's own timers: a hit's flash, its wobble)
     this.look?.stepped(dt);
     // a friendly zombie (src/core/outbreak.ts) is out of the fight until it bursts: none of its own abilities or
-    // timers run, only its looks (the scene's footTick keeps just the live layer going)
+    // timers run, only its looks (the core's footTick keeps just the live layer going: src/core/passives.ts)
     if (this.zombieHold) {
       this.hooks.onTick?.(this, dt);
       this.look?.draw(dt);

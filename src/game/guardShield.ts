@@ -614,7 +614,7 @@ class GuardFx {
     if (this.first) {
       this.first = false;
       // animation off (or a still view): the still body without its painted shield. The live layer draws its own.
-      // (decided as the live layer is: GameScene's footTick has run styleLive by now; other views never run it)
+      // (decided as the live layer is: the core's footTick (src/core/passives.ts) has run styleLive by now; other views never run it)
       const live = !!f.liveHost;
       if (this.def && !live && this.def.painted !== false) {
         this.tex = shieldTextures(this.sc, f.type, this.def, true);

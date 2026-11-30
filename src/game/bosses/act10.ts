@@ -42,12 +42,8 @@ class Bin {
 interface Bits {
   /** The run's core (src/core/game.ts): the run, the field and the wave's state and rules. */
   core: Game<Foot, Pizza>;
-  pointer: { x: number; y: number };
-  peelPos: { x: number; y: number };
   smack(x: number, y: number): void;
   peelSlam(): void;
-  /** Stats from the pizzas on the table (eaten ones drop out). */
-  recompute(): void;
 }
 const bits = (a: Arena) => a as unknown as Bits;
 
@@ -1117,7 +1113,7 @@ const soleunbound = (): Brain => {
       clockOf(a.sc).after(1000 + i * 650, () => {
         if (!f.alive) return;
         p.flags.eaten = true;
-        bits(a).recompute();
+        bits(a).core.build.recompute();
         homeY.set(p, p.root.y);
         a.sfx('sfx_soleunbound_eat');
         a.shake(250, 0.01);
@@ -1275,13 +1271,14 @@ const soleunbound = (): Brain => {
       if (hole && a.inWave()) {
         const o = hole;
         const sc = bits(a);
-        const dx = o.x - sc.pointer.x;
-        const dy = o.y - sc.pointer.y;
+        const ptr = sc.core.peel.pointer;
+        const dx = o.x - ptr.x;
+        const dy = o.y - ptr.y;
         const d = Math.hypot(dx, dy);
         if (d > 40 && d < 900) {
           const pull = [70, 90, 110, 130, 150][heat(a).rank] * dt;
-          sc.pointer.x += (dx / d) * pull;
-          sc.pointer.y += (dy / d) * pull;
+          ptr.x += (dx / d) * pull;
+          ptr.y += (dy / d) * pull;
         }
         for (const ft of a.allFeet()) if (ft.alive && !ft.isBossLike && Math.abs(ft.x - o.x) < 600) ft.x += Math.sign(o.x - ft.x) * 30 * dt;
         o.swallowT -= dt;
@@ -1418,7 +1415,7 @@ const soleunbound = (): Brain => {
         a.sc.tweens.add({ targets: p.root, x: p.x, y: homeY.get(p) ?? p.root.y, alpha: 1, scaleX: 1, scaleY: 1, duration: 700, delay: 500, ease: 'Back.Out' });
       }
       eaten = [];
-      bits(a).recompute();
+      bits(a).core.build.recompute();
       clockOf(a.sc).after(1300, () => {
         a.layoutPizzas();
         a.quip(960, 380, 'THE PIZZAS ARE FREE!', '#ffd23f', 60);

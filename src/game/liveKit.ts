@@ -1008,7 +1008,8 @@ export class LiveFoot {
       s.img.rotation = s.spring.step(Phaser.Math.Clamp(push * calm + idle, -0.6, 0.6), dt);
     }
     // ——— blinks and looks ———
-    const peel = (this.sc as unknown as { peelPos?: { x: number; y: number } }).peelPos;
+    // (the run's peel, in a game scene: src/core/peel.ts)
+    const peel = (this.sc as unknown as { core?: { peel?: { pos: { x: number; y: number } } } }).core?.peel?.pos;
     for (const b of this.blinks) {
       b.next -= dt;
       if (b.t < 0 && b.next <= 0) {

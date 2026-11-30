@@ -40,7 +40,8 @@ const imgOf = (o: Foot | Pizza) => o.v.img;
 
 /** The scene is the Arena; the Arena has no call to end a brain freeze early, so the hot-water bowl
  * shortens the scene's peel-slow timer directly (it clears its own tint on the next tick). */
-const peelSlow = (a: Arena) => a as unknown as { peelSlowT: number };
+/** The peel (the core's: src/core/peel.ts), for its slow. */
+const peelSlow = (a: Arena) => (a as unknown as { core: { peel: { slowT: number } } }).core.peel;
 
 /** One lane per pizza, left to right (set-pieces sweep the table in this order). */
 const lanePizzas = (a: Arena) => [...a.alivePizzas()].sort((p, q) => p.x - q.x);
@@ -275,8 +276,8 @@ const milkshake = (): Brain => {
       hold = over ? hold + dt : 0;
       if (hold >= WARM_HOLD) {
         hold = 0;
-        const slowed = peelSlow(a).peelSlowT > 0;
-        if (slowed) peelSlow(a).peelSlowT = 0.001;
+        const slowed = peelSlow(a).slowT > 0;
+        if (slowed) peelSlow(a).slowT = 0.001;
         if (slowed || warm <= 0) {
           a.quip(BOWL.x - 40, BOWL.y - 140, slowed ? 'MELTED!' : 'WARMED UP!', '#ffb24a', 40);
           a.sfx('sfx_heal', { volume: 0.6 });

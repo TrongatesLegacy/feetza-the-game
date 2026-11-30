@@ -338,14 +338,11 @@ function smack(g: AnyScene, accuracy: number): void {
   const twins = extras.sort((a: any, b: any) => a.hp - b.hp)[0]; // eslint-disable-line @typescript-eslint/no-explicit-any
   const t = marked ?? twins ?? ts.find((f: any) => !f.shielded && !f.guardUp) ?? ts.find((f: any) => !f.shielded) ?? ts[0]; // eslint-disable-line @typescript-eslint/no-explicit-any
   if (prop && Math.random() < accuracy) {
-    g.pointer.x = prop.x;
-    g.pointer.y = prop.y;
+    g.core.peel.pointer.x = prop.x;
+    g.core.peel.pointer.y = prop.y;
     g.smack(prop.x, prop.y);
   } else if (t && Math.random() < accuracy) {
-    g.pointer.x = t.cx;
-    g.pointer.y = t.cy;
-    g.peelPos.x = t.cx;
-    g.peelPos.y = t.cy;
+    g.core.peel.moveTo(t.cx, t.cy);
     g.smack(t.cx, t.cy);
   }
   if (g.core.run?.super >= 1 && (Math.random() < 0.05 || (g.core.feet ?? []).some((f: any) => f.alive && f.brain?.swordWindow))) g.peelSlam(); // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -428,7 +425,7 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
   g.scene.setVisible(false);
   if (opts.enhance) {
     for (const p of g.core.pizzas ?? []) p.flags.enhanced = true;
-    g.recompute();
+    g.core.build.recompute();
   }
   if (Object.keys(opts.toppings).length) {
     for (const [id, lvl] of Object.entries(opts.toppings)) {
@@ -437,7 +434,7 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
       if (kindOf(u) === UpgradeKind.Consumable) g.core.run.armed.push(id);
       else g.core.run.owned[id] = lvl;
     }
-    g.recompute();
+    g.core.build.recompute();
   }
   // (the start loop above may have begun the first wave: only its grace came from the unchanged numbers)
   Object.assign(heatMo, perHeat);
@@ -459,7 +456,7 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
     const done = Math.max(0, before - Math.max(0, f?.hp ?? 0));
     if (done > 0) {
       dmgBy[o?.source ?? 'other'] = (dmgBy[o?.source ?? 'other'] ?? 0) + done;
-      // the same test the scene uses for automatic damage (GameScene.dealDamage)
+      // the same test the scene uses for automatic damage (src/core/combat.ts dealDamage)
       const auto = !!o?.auto || AUTO_SOURCES.has(o?.source);
       const kind = o?.source === 'slam' ? 'slam' : auto ? 'auto' : o?.source === 'smack' || o?.source === 'splash' || o?.source === 'chain' || o?.source === 'explode' ? 'smack' : 'other';
       split[kind] += done;

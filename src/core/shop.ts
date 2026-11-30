@@ -559,7 +559,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
         this.placeNewPizza(id, PIZZA_BY_ID[id].name);
       }
     }
-    this.g.host.recompute();
+    this.g.build.recompute();
     // Buy One Get One: the next topping that levels up gets a second level, free
     const kit = this.g.run.kit;
     if (!o.bonus && kit.bogo === 'ready' && onPick !== OnPick.Bogo && k === UpgradeKind.Permanent && this.g.run.level(u.id) < this.g.run.maxLevel(u)) {
@@ -627,7 +627,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
   /** Peel Roulette: choose 1 of 3 of your other peels for the rest of the run. */
   openRoulette(paid: number): void {
     if (!this.cur || this.g.over) return;
-    const options = this.g.host.rouletteOptions(3);
+    const options = this.g.peel.rouletteOptions(3);
     if (!options.length) {
       this.g.run.kit.pendingPick = null;
       this.g.run.coins += paid;
@@ -638,7 +638,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     this.g.look.rouletteWindow({ current: this.g.peelId, options, onPick: (id) => {
       this.pickOpen = false;
       this.g.run.kit.pendingPick = null;
-      this.g.host.swapPeel(id);
+      this.g.peel.swapPeel(id);
       this.refresh();
     } });
   }
@@ -937,7 +937,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     const [p] = this.g.pizzas.splice(from, 1);
     this.g.pizzas.splice(to, 0, p);
     this.layoutPizzas(true);
-    this.g.host.recompute();
+    this.g.build.recompute();
     this.g.look.sfx('sfx_click', { volume: 0.4, throttle: 80 });
     this.refresh();
   }
@@ -975,7 +975,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     this.g.look.fx.quip(p.x, p.surfaceY - 150, 'REBAKED!', '#ffb070', 40);
     this.g.look.sfx('sfx_reheat');
     this.g.look.sfx('sfx_heal');
-    this.g.host.recompute();
+    this.g.build.recompute();
     this.refresh();
   }
 
@@ -991,7 +991,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     this.g.look.fx.healBurst(p.x, p.surfaceY);
     this.g.look.sfx('sfx_reheat');
     this.g.look.fx.quip(p.x, p.surfaceY - 150, 'REHEATED!', '#ffb070', 40);
-    this.g.host.recompute();
+    this.g.build.recompute();
     this.refresh();
   }
 
@@ -1054,7 +1054,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     this.g.perkKit.enhanced(p);
     this.g.look.redraw(p);
     this.g.look.enhanced(p);
-    this.g.host.recompute();
+    this.g.build.recompute();
   }
 
   golden(id: GoldenItem['id']): void {
@@ -1099,7 +1099,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
       if (leg.length) sh.cards.push(pick(leg));
     } else if (id === 'fresh') for (const p of this.g.alivePizzas()) if (p.freshOn) p.setFresh(p.maxFresh);
     persist();
-    this.g.host.recompute();
+    this.g.build.recompute();
     this.refresh();
   }
 
@@ -1150,7 +1150,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
       old.destroy();
       this.layoutPizzas(false);
       this.g.look.pizzaArrives(fresh);
-      this.g.host.recompute();
+      this.g.build.recompute();
       if (!quiet) this.g.look.sfx('sfx_levelup', { volume: 0.6 });
       this.g.look.toast(this.g.look.portrait('pizza', id), 'PIZZA SWAPPED', `${label} replaces ${old.type.name}`);
       return fresh;
@@ -1163,7 +1163,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     }
     const p = this.addPizza(id, slices, true);
     this.layoutPizzas(true);
-    this.g.host.recompute();
+    this.g.build.recompute();
     if (!quiet) this.g.look.sfx('sfx_levelup', { volume: 0.6 });
     this.g.look.toast(this.g.look.portrait('pizza', id), 'NEW PIZZA ON THE TABLE', `${label}: ${PIZZA_BY_ID[id].perkText}`);
     return p;

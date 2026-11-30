@@ -504,7 +504,7 @@ function petrify(a: Arena, p: Pizza): void {
   imgOf(p).setTint(0xa9a69c);
   // the statue has no perk while it stands (cured, the perk comes straight back)
   p.perkFrozenT = 1e6;
-  bits(a).recompute();
+  bits(a).core.build.recompute();
   statues.set(p, { p, cracks: 0, need, stone, crack, at: a.now() });
   // a statue takes no slices from a stomp: it cracks instead (the instance override goes when it's freed)
   (p as unknown as { takeSlices: Pizza['takeSlices'] }).takeSlices = () => {
@@ -524,7 +524,7 @@ function freeStatue(a: Arena, s: Statue, cured: boolean): void {
   a.sc.tweens.add({ targets: objs, alpha: 0, duration: 350, onComplete: () => objs.forEach((o) => o.destroy()) });
   if (s.p.root.active) imgOf(s.p).clearTint();
   s.p.perkFrozenT = 0;
-  bits(a).recompute();
+  bits(a).core.build.recompute();
   if (cured && !s.p.dead) {
     a.quip(s.p.x, s.p.surfaceY - 170, 'CURSE BROKEN!', '#7dff9a', 44);
     a.fx.healBurst(s.p.x, s.p.surfaceY - 20);

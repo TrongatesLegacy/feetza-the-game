@@ -1,5 +1,5 @@
-// What a peel ability or a topping proc did, as events (docs/effects-plan.md, step 3: effects never draw). The scene
-// runs the effects (GameScene.runEffects: damage, burns, slows, stuns, marks, chains, finishes, shields, blasts) and
+// What a peel ability or a topping proc did, as events (docs/effects-plan.md, step 3: effects never draw). The core
+// runs the effects (src/core/peel.ts, Peel.run: damage, burns, slows, stuns, marks, chains, finishes, shields, blasts) and
 // fires one of these for each thing that shows; the ability visuals (src/game/abilityFx.ts) listen and play it. The
 // events fire at the moment the old drawing calls did, in the same order, so the cosmetic generator draws the same.
 
@@ -33,17 +33,19 @@ export const PeelFx = {
 } as const;
 export type PeelFxId = (typeof PeelFx)[keyof typeof PeelFx];
 
-export interface PeelFxData {
+/** Each event's data. `F`: the foot as the side firing it holds it (the core's feet are the view's, with their
+ *  pictures). */
+export interface PeelFxData<F = Foot> {
   named: { name: string; color: number; x: number; y: number; big: boolean };
-  hit: { foot: Foot; vfx: Vfx; color: number };
-  burn: { foot: Foot };
-  freeze: { foot: Foot };
+  hit: { foot: F; vfx: Vfx; color: number };
+  burn: { foot: F };
+  freeze: { foot: F };
   freezeSound: Record<string, never>;
   slamFreezeSound: Record<string, never>;
-  mark: { foot: Foot; color: number };
+  mark: { foot: F; color: number };
   chainSound: Record<string, never>;
   chain: { x1: number; y1: number; x2: number; y2: number };
-  finished: { foot: Foot };
+  finished: { foot: F };
   shield: { x: number; y: number; color: number };
   blast: { x: number; y: number; r: number };
   blastSound: Record<string, never>;
