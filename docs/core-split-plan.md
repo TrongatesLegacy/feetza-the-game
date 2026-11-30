@@ -666,7 +666,7 @@ The fights, live backdrops and dev tools that reached the scene's private state 
 
 ### Found, kept as it was
 
-- **Surtr's sword** (`src/game/bosses/act8.ts`) reads `ability.trigger.t`; abilities have no `trigger`, so with any ability equipped the read throws as the sword rises. Kept (a pure refactor), marked in the code. It wants a fix of its own (likely `ability.kind`), with the fight played before and after.
+- **Surtr's sword** (`src/game/bosses/act8.ts`) read `ability.trigger.t`, which abilities don't have, so with any ability equipped it threw as the sword rose. Fixed after stage 5 (2026-11-30): it reads `ability.kind`, so a meter peel is told to fire on the flash and the others strike the rune, as the caption always meant.
 
 ### Debt
 

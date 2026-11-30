@@ -1545,9 +1545,7 @@ const surtr = (): Brain => {
     // the runes charge the peel, so the counter is always in hand (abilities that fire themselves can't
     // be timed: those peels strike the rune instead)
     const sc = bits(a);
-    // (as it always read: an ability has no `trigger`, so with one equipped this throws. Found in stage 5 of the core
-    // split and left as it was, a pure refactor: docs/core-split-plan.md, "Stage 5: what was built")
-    const t = (sc.core.ability as unknown as { trigger: { t: string } } | null)?.trigger.t;
+    const t = sc.core.ability?.kind;
     const pressable = !sc.core.ability || t === 'active';
     const charged = pressable && sc.core.run.super < 1;
     if (charged) sc.core.run.super = 1;
