@@ -484,7 +484,9 @@ export function installDevTools(game: Phaser.Game): void {
     /** Per-wave log the bot fills in: tips earned/spent, slices lost, upgrades owned. */
     log: [] as Record<string, unknown>[],
   };
-  const trailer = (prefix = 'f_', vertical = false) => import('./trailer').then((m) => m.recordTrailer(game, { prefix, vertical }));
+  // F.trailer('f_') renders the trailer, F.trailer('v_', true) its 9:16 cut; a preview: F.trailer('p_', false, { from: 20, to: 30, every: 6 })
+  const trailer = (prefix = 'f_', vertical = false, o: { from?: number; to?: number; every?: number } = {}) =>
+    import('./trailer').then((m) => m.recordTrailer(game, { prefix, vertical, start: (s) => api.startGame(s), ...o }));
   (window as unknown as { F: typeof api & { contrast: typeof contrastAudit; trailer: typeof trailer } }).F = Object.assign(api, { contrast: contrastAudit, trailer });
 }
 

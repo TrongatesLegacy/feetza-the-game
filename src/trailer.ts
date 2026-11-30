@@ -1,17 +1,21 @@
 // Dev-only trailer director. Steps the real game frame-by-frame on a virtual clock, uploads every
 // frame as a JPEG, and logs every sound effect with its frame time so the soundtrack can be mixed
 // in post (ffmpeg). Nothing plays through the speakers. Never included in production builds.
+//
+// The trailer is a list of shots. A shot that starts a scene (a wave in one of the places, or a boss fight) restarts
+// the game scene off camera: the game is stepped until the scene is up and the fight has settled (its pre-roll), and
+// none of those frames or sounds are kept; then the shot's frames are recorded on the trailer's clock. Titles live in
+// their own overlay scene, so they carry over the cuts.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Phaser from 'phaser';
 import { BACKDROPS, type BackdropId } from './art/backdrops';
 import { FOOT_BY_ID } from './data/feet';
 import { audio } from './systems/audio';
-import { updateSettings } from './systems/save';
+import { save, updateSettings } from './systems/save';
 
 const W = 1920;
 const H = 1080;
 const FPS = 60;
-const DURATION = 30.4;
 
 function logoCanvas(): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -47,6 +51,37 @@ function logoCanvas(): HTMLCanvasElement {
   return c;
 }
 
+// ——— the edit ———
+// Every number here is the trailer's own clock (seconds). The facts in the titles are the game's (src/data/stages.ts,
+// the feet, the pizzas and the peels): 100 waves, 10 acts, 22 places, 49 bosses, 134 feet, 180 pizzas (30 Legendary).
+const T = {
+  smack: 3.2, // SMACK THE FEET (the Labyrinth)
+  places: 5.5, // 22 PLACES: six places, a cut each
+  placeCut: 0.62,
+  legend: 9.25, // 30 LEGENDARY PIZZAS: the Black Olive Hole, then Hammer Feast's lightning
+  peels: 12.55, // HERO PEELS: the Kratos Peel's Spartan Rage
+  bosses: 15.55, // 49 BOSSES: four quick fights
+  bossCut: 1.3,
+  kronos: 20.75, // KRONOS: his Titan head rises out of the lava and inhales a pizza
+  end: 29.4, // the end card
+  out: 34.8, // the last frame
+};
+const PLACES: { wave: number; feet: string[] }[] = [
+  { wave: 62, feet: ['henchman', 'jetpack', 'spidersocks', 'sneaker', 'clown'] }, // Metropizza Rooftops
+  { wave: 72, feet: ['frostgiant', 'troll', 'wolfpup', 'berserker', 'shieldmaiden'] }, // Jötunheim
+  { wave: 27, feet: ['moe', 'xeno', 'gravity', 'alienal', 'robosock', 'comet'] }, // space
+  { wave: 42, feet: ['flipper', 'pete', 'gymbro', 'crabby', 'lifeguard', 'surfsully'] }, // the Pier
+  { wave: 57, feet: ['ghost', 'zombie', 'mummy', 'wally', 'mime', 'neon'] }, // the cellar
+  { wave: 97, feet: ['echoclown', 'echodino', 'cowboy', 'dino', 'lava'] }, // the First Pizzeria
+];
+const BOSSES: { id: string; hp: number; name: string }[] = [
+  { id: 'cerberus', hp: 0.5, name: 'CERBERUS' },
+  { id: 'medusa', hp: 0.5, name: 'MEDUSA' },
+  { id: 'zeus', hp: 0.5, name: 'ZEUS' },
+  { id: 'thanfoot', hp: 0.5, name: 'THANFOOT' },
+];
+const LEGENDS = ['blackolivehole', 'hammerfeast', 'bifrostrainbow'];
+
 // ——— 9:16 portrait cut ———
 // The game renders 16:9 as usual; each frame is composited into 1080×1920: a blurred fill, the
 // play area (all three pizzas) as a sticker panel, titles above it and a call to action below.
@@ -59,31 +94,27 @@ interface VCap {
 }
 const VCAPS: Record<string, { lines: string[]; hold?: number }> = {
   'SMACK THE FEET!': { lines: ['SMACK', 'THE FEET!'] },
-  'COMBOS. CRITS. TIPS.': { lines: ['COMBOS.', 'CRITS. TIPS.'] },
-  '52 FEET. EACH WITH A TRICK.': { lines: ['52 FEET.', 'EACH WITH A TRICK.'] },
-  '12 LOCATIONS': { lines: ['12 LOCATIONS'], hold: 5450 },
-  'WILD UPGRADES': { lines: ['WILD', 'UPGRADES'] },
-  'BOSS FIGHTS!': { lines: ['BOSS', 'FIGHTS!'] },
-  '6 BOSSES. 6 ARENAS.': { lines: ['6 BOSSES.', '6 ARENAS.'] },
-  'PEEL SLAM!': { lines: ['PEEL', 'SLAM!'] },
+  '100 WAVES. 22 PLACES.': { lines: ['100 WAVES.', '22 PLACES.'] },
+  '30 LEGENDARY PIZZAS': { lines: ['30 LEGENDARY', 'PIZZAS'] },
+  'HERO & GOD PEELS': { lines: ['HERO & GOD', 'PEELS'] },
+  '49 BOSSES': { lines: ['49 BOSSES'] },
+  'KRONOS DEVOURS!': { lines: ['KRONOS', 'DEVOURS!'] },
 };
-// Portrait edit: the table panel by default, with hard cuts on the beat to a full-screen close-up
-// of one pizza (a fixed pizza index, or 'follow' to track the peel).
+// Portrait edit: the table panel by default, with hard cuts to a full-screen close-up of one spot (a game x, a pizza's
+// index, or 'follow' to track the peel).
 interface VShot {
   t: number;
-  full?: number | 'follow';
-  loom?: string; // foot that is already coming down on this pizza when the shot cuts in
+  full?: number | 'follow' | 'head';
 }
 const VSHOTS: VShot[] = [
   { t: 0 },
-  { t: 5.6, full: 'follow' }, // COMBOS. CRITS. TIPS.
-  { t: 7.4, full: 1, loom: 'robo' }, // 52 FEET: cut across the table to show off different feet
-  { t: 8.35, full: 2, loom: 'dino' },
-  { t: 9.3, full: 0, loom: 'disco' },
-  { t: 10.25, full: 1, loom: 'lava' },
-  { t: 11.3 }, // 12 LOCATIONS
-  { t: 18.2, full: 0, loom: 'stompalot' }, // WILD UPGRADES: cutters, chains and explosions up close
-  { t: 19.5 }, // BOSS FIGHTS: Bigfoot is too big for a 9:16 crop, so the boss plays on the table
+  { t: T.smack, full: 'follow' },
+  { t: T.places },
+  { t: T.peels }, // the rage's roar (its title is the game's, across the table)
+  { t: T.peels + 1.7, full: 'follow' }, // then the burning peel up close
+  { t: T.bosses }, // the bosses are too big for a 9:16 crop: they play on the table
+  { t: T.kronos + 0.9, full: 'head' }, // the head up close as it inhales
+  { t: T.end },
 ];
 interface VView {
   full: boolean;
@@ -158,7 +189,7 @@ function portraitCompositor(src: HTMLCanvasElement, logo: HTMLCanvasElement, cre
     ctx.roundRect(x, y, w, h, r);
   };
 
-  return (t: number, caps: VCap[], locs: { name: string; t: number }[], view: VView): HTMLCanvasElement => {
+  return (t: number, caps: VCap[], pills: { name: string; t: number; until: number }[], view: VView): HTMLCanvasElement => {
     if (view.full) {
       // full-screen close-up with a small punch-in on the cut
       // zoomed past the full-height crop and anchored to the bottom: foot and pizza fill the frame
@@ -173,9 +204,9 @@ function portraitCompositor(src: HTMLCanvasElement, logo: HTMLCanvasElement, cre
       ctx.fillStyle = top;
       ctx.fillRect(0, 0, VW, 760);
     } else {
-      drawTable(1 - clamp01((t - 26.0) / 0.5)); // the panel frame fades out under the end card
+      drawTable(1 - clamp01((t - T.end) / 0.5)); // the panel frame fades out under the end card
     }
-    overlays(t, caps, locs, view);
+    overlays(t, caps, pills, view);
     return c;
   };
 
@@ -220,11 +251,10 @@ function portraitCompositor(src: HTMLCanvasElement, logo: HTMLCanvasElement, cre
     ctx.restore();
   }
 
-  function overlays(t: number, caps: VCap[], locs: { name: string; t: number }[], view: VView): void {
-
-    // intro: logo + tagline are up from frame 0 (the thumbnail), punch on the stomp, fly out at 2.75s
-    if (t < 3.2) {
-      const out = clamp01((t - 2.75) / 0.42);
+  function overlays(t: number, caps: VCap[], pills: { name: string; t: number; until: number }[], view: VView): void {
+    // intro: logo + tagline are up from frame 0 (the thumbnail), punch on the stomp, fly out
+    if (t < T.smack) {
+      const out = clamp01((t - (T.smack - 0.45)) / 0.42);
       const dy = -420 * backIn(out);
       const a = 1 - backIn(out);
       const k = clamp01((t - 0.62) / 0.4);
@@ -240,52 +270,55 @@ function portraitCompositor(src: HTMLCanvasElement, logo: HTMLCanvasElement, cre
       const i = backOut(clamp01(e / 0.26));
       const o = clamp01((e - cap.hold / 1000) / 0.26) ** 2;
       const scale = (2.2 + (1 - 2.2) * i) * (1 - 0.1 * o);
-      const cy = (cap.lines[0] === '12 LOCATIONS' ? 330 : 400) - 40 * o;
+      const cy = 330 - 40 * o;
       withT(VW / 2, cy, scale, Math.min(1, i) * (1 - o), -4 + 2 * i, () =>
         text(cap.lines, 0, 0, { size: 150, color: cap.color, stroke: 24, maxW: 1000, shadow: 10 }),
       );
     }
 
-    // location name pill under "12 LOCATIONS"
-    const loc = [...locs].reverse().find((l) => l.t <= t);
-    if (loc && t < 16.95) {
-      const e = t - loc.t;
+    // name pill (a place or a boss) under the caption
+    const pill = [...pills].reverse().find((l) => l.t <= t);
+    if (pill && t < pill.until + 0.2) {
+      const e = t - pill.t;
       const s = 1.35 + (1 - 1.35) * backOut(clamp01(e / 0.22));
-      withT(VW / 2, 505, s, clamp01(e / 0.12) * (1 - clamp01((t - 16.75) / 0.2)), 2, () => {
+      withT(VW / 2, 562, s, clamp01(e / 0.12) * (1 - clamp01((t - pill.until) / 0.2)), 2, () => {
         ctx.font = '72px "Lilita One"';
-        const w = ctx.measureText(loc.name).width + 90;
+        const w = Math.min(1000, ctx.measureText(pill.name).width + 90);
         rrect(-w / 2, -58, w, 116, 58);
         ctx.fillStyle = '#e5402a';
         ctx.fill();
         ctx.lineWidth = 8;
         ctx.strokeStyle = INK;
         ctx.stroke();
-        text([loc.name], 0, 4, { size: 72, color: '#ffffff', stroke: 12 });
+        text([pill.name], 0, 4, { size: 72, color: '#ffffff', stroke: 12, maxW: w - 60 });
       });
     }
 
     // persistent call to action under the panel
-    const band = view.full ? 0 : clamp01((t - 3.1) / 0.3) * (1 - clamp01((t - 26.0) / 0.4));
+    const band = view.full ? 0 : clamp01((t - (T.smack - 0.1)) / 0.3) * (1 - clamp01((t - T.end) / 0.4));
     withT(VW / 2, 0, 1, band, 0, () => {
       drawLogo(0, 1518, 440);
       text(['PLAY FREE IN YOUR BROWSER'], 0, 1626, { size: 56, color: '#ffd23f', stroke: 13, maxW: 900 });
     });
 
     // end card
-    if (t >= 26.0) {
-      ctx.fillStyle = `rgba(18,10,6,${0.9 * clamp01((t - 26.0) / 0.6)})`;
+    if (t >= T.end) {
+      const e = t - T.end;
+      ctx.fillStyle = `rgba(18,10,6,${0.84 * clamp01(e / 0.6)})`;
       ctx.fillRect(0, 0, VW, VH);
-      const l = clamp01((t - 26.25) / 0.42);
-      withT(VW / 2, 600, 2.6 + (1 - 2.6) * backOut(l), Math.min(1, l * 1.5), -2, () => drawLogo(0, 0, 1000));
-      const c1 = clamp01((t - 26.9) / 0.4);
-      withT(VW / 2, 900 - 14 * c1, 1, c1, 0, () => text(['PLAY FREE', 'IN YOUR BROWSER'], 0, 0, { size: 112, color: '#ffd23f', stroke: 22, maxW: 960, shadow: 8 }));
-      const c2 = clamp01((t - 27.15) / 0.4);
-      withT(VW / 2, 1130 - 14 * c2, 1, c2, 0, () =>
+      const l = clamp01((e - 0.25) / 0.42);
+      withT(VW / 2, 520, 2.6 + (1 - 2.6) * backOut(l), Math.min(1, l * 1.5), -2, () => drawLogo(0, 0, 1000));
+      const c0 = clamp01((e - 0.75) / 0.4);
+      withT(VW / 2, 760 - 14 * c0, 1, c0, 0, () => text(['100 WAVES · 49 BOSSES', '180 PIZZAS'], 0, 0, { size: 64, color: '#ffffff', stroke: 14, maxW: 960 }));
+      const c1 = clamp01((e - 0.9) / 0.4);
+      withT(VW / 2, 960 - 14 * c1, 1, c1, 0, () => text(['PLAY FREE', 'IN YOUR BROWSER'], 0, 0, { size: 112, color: '#ffd23f', stroke: 22, maxW: 960, shadow: 8 }));
+      const c2 = clamp01((e - 1.15) / 0.4);
+      withT(VW / 2, 1190 - 14 * c2, 1, c2, 0, () =>
         text(['trongateslegacy.github.io', '/feetza-the-game'], 0, 0, { size: 60, color: '#ffffff', font: '"Fredoka"', weight: 600, stroke: 13, maxW: 900 }),
       );
-      const c3 = clamp01((t - 27.45) / 0.42);
+      const c3 = clamp01((e - 1.45) / 0.42);
       const cs = Math.min(1, 960 / credit.width);
-      withT(VW / 2, 1362 - 12 * c3, cs * (0.9 + 0.1 * backOut(c3)), c3, 0, () => ctx.drawImage(credit, -credit.width / 2, -credit.height / 2));
+      withT(VW / 2, 1420 - 12 * c3, cs * (0.9 + 0.1 * backOut(c3)), c3, 0, () => ctx.drawImage(credit, -credit.width / 2, -credit.height / 2));
     }
   }
 }
@@ -360,10 +393,44 @@ export interface TrailerResult {
   ms: number;
 }
 
-export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; vertical?: boolean }): Promise<TrailerResult> {
+export interface TrailerOpts {
+  prefix: string;
+  vertical?: boolean;
+  /** dev's F.startGame: starts (or restarts) the game scene from a scenario. */
+  start: (o: Record<string, unknown>) => void;
+  /** Preview: record only [from, to) seconds (the shots before `from` are skipped, not played). */
+  from?: number;
+  to?: number;
+  /** Preview: upload every nth frame only. */
+  every?: number;
+}
+
+/** One shot: a scene it starts (or none: it carries on from the last), how long to let it settle off camera, and
+ *  what to do once it's ready. */
+interface Shot {
+  t: number;
+  start?: Record<string, unknown>;
+  /** The run's ability peel for the scene it starts. */
+  peel?: string;
+  /** Seconds of game stepped off camera once the scene is up. */
+  preroll?: number;
+  /** Stop the pre-roll early once this holds (after at least `minPre` seconds). */
+  ready?: () => boolean;
+  minPre?: number;
+  /** Runs as the shot's first frame is drawn. */
+  enter?: () => void;
+  music?: string;
+}
+
+export async function recordTrailer(game: Phaser.Game, opts: TrailerOpts): Promise<TrailerResult> {
   const started = performance.now();
-  if (opts.vertical) await Promise.all([document.fonts.load('110px "Lilita One"'), document.fonts.load('600 60px "Fredoka"')]);
+  await Promise.all([document.fonts.load('110px "Lilita One"'), document.fonts.load('600 60px "Fredoka"')]);
   updateSettings({ screenShake: true, flashes: true, damageNumbers: true });
+  // every peel unlocked for the run's ability peels (the save is put back at the end)
+  const savedPeel = save.peel;
+  const savedPeels = [...save.peels];
+  const { PEELS } = await import('./game/peels');
+  save.peels = PEELS.map((p) => p.id);
   // speakers off: nothing should play out loud while rendering
   const sm = game.sound as Phaser.Sound.WebAudioSoundManager;
   try {
@@ -373,77 +440,90 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
   }
   sm.stopAll();
 
-  // virtual clock + sound log
+  // virtual clock + sound log: sounds are kept only while recording (not in a shot's pre-roll)
   let vt = 0;
+  let gt = 0; // the game's own clock (pre-rolls included), for the sounds' throttles
+  let recording = false;
   const sfxLog: { key: string; t: number; vol: number; rate: number }[] = [];
+  const loops: { key: string; t0: number; env: [number, number][] }[] = [];
   const music: { key: string; t: number }[] = [];
   const lastByKey = new Map<string, number>();
-  (audio as any).sfx = (key: string, o: { volume?: number; rate?: number; throttle?: number; jitter?: number } = {}) => {
-    const thr = (o.throttle ?? 35) / 1000;
-    if (vt - (lastByKey.get(key) ?? -1) < thr) return;
-    lastByKey.set(key, vt);
+  const log = (key: string, vol: number, rate: number, throttleMs: number) => {
+    if (!game.cache.audio.exists(key)) return;
+    if (gt - (lastByKey.get(key) ?? -1e9) < throttleMs) return;
+    lastByKey.set(key, gt);
+    if (recording) sfxLog.push({ key, t: +vt.toFixed(4), vol: +(vol * audio.sfxGain(key)).toFixed(4), rate: +rate.toFixed(3) });
+  };
+  const A = audio as any;
+  const orig = { sfx: A.sfx, play: A.play, loopSfx: A.loopSfx, sting: A.sting };
+  A.sfx = (key: string, o: { volume?: number; rate?: number; throttle?: number; jitter?: number } = {}) => {
     const jitter = o.jitter ?? 0.06;
-    sfxLog.push({ key, t: +vt.toFixed(4), vol: o.volume ?? 1, rate: +((o.rate ?? 1) * (1 + (Math.random() * 2 - 1) * jitter)).toFixed(3) });
+    log(key, o.volume ?? 1, (o.rate ?? 1) * (1 + (Math.random() * 2 - 1) * jitter), o.throttle ?? 35);
+  };
+  // the smacks' path (slaps, crits and the peels' own smack sounds)
+  A.play = (key: string, volume: number, rate: number, throttle: number, jitter: number) => log(key, volume, rate * (1 + (Math.random() * 2 - 1) * jitter), throttle);
+  A.sting = (key: string, volume = 1) => log(key, volume, 1, 0);
+  // looping sounds (Kronos's inhale): their volume is sampled every frame into an envelope
+  const liveLoops = new Set<{ key: string; volume: number; rec: (typeof loops)[number] | null; done: boolean }>();
+  A.loopSfx = (key: string, volume = 1) => {
+    if (!game.cache.audio.exists(key)) return null;
+    const rec = recording ? { key, t0: +vt.toFixed(4), env: [] as [number, number][] } : null;
+    if (rec) loops.push(rec);
+    const s = {
+      key,
+      volume: volume * audio.sfxGain(key),
+      rec,
+      done: false,
+      play: () => true,
+      pause: () => true,
+      resume: () => true,
+      stop: () => ((s.done = true), true),
+      destroy: () => {
+        s.done = true;
+      },
+    };
+    liveLoops.add(s);
+    return s;
   };
 
-  // fresh game scene under director control
+  // fresh game scene under director control (up before the overlay: starting it from the menu stops every scene)
   document.querySelectorAll('.screen').forEach((e) => e.remove());
-  game.scene.getScenes(true).forEach((s) => s.scene.stop());
-  game.scene.start('Game', { lineup: ['pepperoni', 'margherita', 'diavola'] });
-  const g = game.scene.getScene('Game') as any;
-  for (let i = 0; i < 80 && !g.core.plan; i++) await new Promise((r) => setTimeout(r, 50));
-  g.time.removeAllEvents();
   const { ui } = await import('./ui/ui');
-  ui.showHud(false);
-  ui.closeAll();
-  ui.hud.tutorial(false);
-  sm.stopAll();
-  Object.assign(g.core.plan, { queue: [], golden: false, maxAlive: 99, eliteChance: 0, speedMult: 1.55 });
-  Object.assign(g.core, { bossPending: true, waveActive: true, tutorial: false });
-  g.slamHinted = true;
-  Object.assign(g.core.run.stats, { critChance: 0.28, knockback: 170 });
-  for (const f of g.core.feet) f.destroy();
-  const cam: Phaser.Cameras.Scene2D.Camera = g.cameras.main;
-  const show = (id: BackdropId, fade: number) => {
-    g.backdrop.show(id, fade);
-    g.tintGrade(BACKDROPS[id].light, fade);
-    g.core.backdrop = id;
-  };
-  show('trattoria', 0);
+  const g = () => game.scene.getScene('Game') as any;
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  if (!g()?.sys.isActive()) {
+    opts.start({ intros: false, lineup: LEGENDS });
+    for (let i = 0; i < 100 && !g()?.sys.isActive(); i++) await sleep(50);
+  }
 
-  if (g.textures.exists('trailerLogo')) g.textures.remove('trailerLogo');
-  g.textures.addCanvas('trailerLogo', logoCanvas());
-  if (g.textures.exists('trailerCredit')) g.textures.remove('trailerCredit');
-  g.textures.addCanvas('trailerCredit', creditCanvas());
   // titles live in their own scene so camera zoom/shake in the game never clips them
   if (game.scene.getScene('TrailerOverlay')) game.scene.remove('TrailerOverlay');
   game.scene.add('TrailerOverlay', class extends Phaser.Scene {}, true);
   const o = game.scene.getScene('TrailerOverlay') as any;
-  game.scene.bringToTop('TrailerOverlay');
+  if (o.textures.exists('trailerLogo')) o.textures.remove('trailerLogo');
+  o.textures.addCanvas('trailerLogo', logoCanvas());
+  if (o.textures.exists('trailerCredit')) o.textures.remove('trailerCredit');
+  o.textures.addCanvas('trailerCredit', creditCanvas());
   const supersample = (k: number) => {
     // renderer.resize only resets the GL viewport, so grow the canvas backing store first
     game.canvas.width = W * k;
     game.canvas.height = H * k;
     game.renderer.resize(W * k, H * k);
-    for (const sc of [g, o]) sc.cameras.main.setViewport(0, 0, W * k, H * k).setZoom(k).centerOn(W / 2, H / 2);
+    for (const sc of [g(), o]) sc?.cameras.main.setViewport(0, 0, W * k, H * k).setZoom(k).centerOn(W / 2, H / 2);
   };
-  if (opts.vertical) supersample(SS);
   const top = o.add.container(0, 0);
   const shade = o.add.rectangle(W / 2, H / 2, W, H, 0x120a06).setAlpha(0);
   top.add(shade);
   // 9:16 mode: the overlay still runs (same timeline) but the portrait compositor draws its own titles
-  if (opts.vertical) {
-    top.setVisible(false);
-    g.core.pizzas.forEach((p: any) => p.hideLabel()); // perk captions are unreadable at portrait size
-  }
+  if (opts.vertical) top.setVisible(false);
   const vcaps: VCap[] = [];
-  const vlocs: { name: string; t: number }[] = [];
+  const vpills: { name: string; t: number; until: number }[] = [];
   const vcap = (text: string, color: string, hold: number) => vcaps.push({ lines: VCAPS[text]?.lines ?? [text], color, t: vt, hold: VCAPS[text]?.hold ?? hold });
-  const caption = (text: string, color = '#ffd23f', y = 190, hold = 1500, size = 120) => {
+  const caption = (text: string, color = '#ffd23f', hold = 1500, size = 120, y = 190) => {
     const t = o.add
-      .text(W / 2, y, text, { fontFamily: '"Lilita One"', fontSize: `${size}px`, color, stroke: '#2a1810', strokeThickness: 22, align: 'center' })
+      .text(W / 2, y, text, { fontFamily: '"Lilita One"', fontSize: `${size}px`, color, stroke: INK, strokeThickness: 22, align: 'center' })
       .setOrigin(0.5)
-      .setShadow(0, 10, '#2a1810', 0, true, true)
+      .setShadow(0, 10, INK, 0, true, true)
       .setScale(2.2)
       .setAlpha(0)
       .setAngle(-4);
@@ -453,208 +533,403 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
     o.tweens.add({ targets: t, alpha: 0, y: y - 40, scale: 0.9, delay: hold, duration: 260, ease: 'Quad.In', onComplete: () => t.destroy() });
     audio.sfx('sfx_whoosh', { volume: 0.9, rate: 0.9 });
   };
+  // a name pill (a place or a boss) under the caption, until `until`
+  let pillObj: any = null;
+  const pill = (name: string, until: number, color = 0xe5402a) => {
+    pillObj?.destroy();
+    const c = o.add.container(W / 2, 330).setAngle(2).setScale(1.35).setAlpha(0);
+    const label = o.add.text(0, 3, name, { fontFamily: '"Lilita One"', fontSize: '62px', color: '#ffffff', stroke: INK, strokeThickness: 11 }).setOrigin(0.5);
+    const w = label.width + 80;
+    const gfx = o.add.graphics();
+    gfx.fillStyle(0x120a06, 0.55).fillRoundedRect(-w / 2, -50 + 10, w, 100, 50);
+    gfx.fillStyle(color, 1).fillRoundedRect(-w / 2, -50, w, 100, 50);
+    gfx.lineStyle(7, 0x2a1810, 1).strokeRoundedRect(-w / 2, -50, w, 100, 50);
+    c.add([gfx, label]);
+    top.add(c);
+    pillObj = c;
+    o.tweens.add({ targets: c, scale: 1, alpha: 1, duration: 220, ease: 'Back.Out' });
+    o.tweens.add({ targets: c, alpha: 0, delay: Math.max(0, (until - vt) * 1000 - 200), duration: 200, onComplete: () => c.destroy() });
+    vpills.push({ name, t: vt, until });
+  };
 
   // auto-player: the peel glides to the lowest foot and smacks it
-  const bot = { on: false, gap: 170, cd: 0, minY: 600 };
+  const bot = { on: false, gap: 170, cd: 0, minY: 560, bosses: true };
   const spawner = { on: false, every: 420, next: 0, pool: [] as string[], max: 6 };
-  const healAll = () => g.core.pizzas.forEach((p: any) => p.heal(8));
   const tick = (dms: number) => {
+    const sc = g();
+    if (!sc?.core?.plan) return;
     if (bot.on) {
-      const tgt = g.core.feet.filter((f: any) => f.hittable && f.y > (f.type.boss ? 700 : bot.minY)).sort((a: any, b: any) => b.y - a.y)[0];
+      const tgt = sc.core.feet
+        .filter((f: any) => f.alive && f.hittable && (bot.bosses || !f.isBossLike) && f.y > (f.isBossLike ? 640 : bot.minY))
+        .sort((a: any, b: any) => b.y - a.y)[0];
       if (tgt) {
         const k = Math.min(1, dms / 60);
-        g.core.peel.pointer.x += (tgt.cx - g.core.peel.pointer.x) * k;
-        g.core.peel.pointer.y += (tgt.cy - g.core.peel.pointer.y) * k;
+        const ptr = sc.core.peel.pointer;
+        ptr.x += (tgt.cx - ptr.x) * k;
+        ptr.y += (tgt.cy - ptr.y) * k;
         bot.cd -= dms;
-        if (bot.cd <= 0 && Math.hypot(tgt.cx - g.core.peel.pointer.x, tgt.cy - g.core.peel.pointer.y) < 60) {
-          g.smack(g.core.peel.pointer.x, g.core.peel.pointer.y);
+        if (bot.cd <= 0 && Math.hypot(tgt.cx - ptr.x, tgt.cy - ptr.y) < 60) {
+          sc.smack(ptr.x, ptr.y);
           bot.cd = bot.gap;
         }
       }
     }
-    if (spawner.on && vt * 1000 >= spawner.next) {
-      spawner.next = vt * 1000 + spawner.every;
-      if (g.core.feet.filter((f: any) => f.alive).length < spawner.max) {
-        const t = g.core.lanes.pickTarget(null);
-        if (t) g.core.waves.spawnFoot(FOOT_BY_ID[Phaser.Utils.Array.GetRandom(spawner.pool)], t, false);
+    if (spawner.on && gt >= spawner.next) {
+      spawner.next = gt + spawner.every;
+      if (sc.core.feet.filter((f: any) => f.alive && !f.isBossLike).length < spawner.max) {
+        const t = sc.core.lanes.pickTarget(null);
+        if (t) sc.core.waves.spawnFoot(FOOT_BY_ID[Phaser.Utils.Array.GetRandom(spawner.pool)], t, false);
       }
     }
   };
 
-  // ——— timeline (seconds) ———
+  // ——— the game's clock: every step goes through here, recorded or not ———
+  game.loop.stop();
+  const dtMs = 1000 / FPS;
+  const base = game.loop.time + 1000;
+  let steps = 0;
+  // Phaser's tweens time themselves by Date.now (the wall clock), not by the step: on the trailer's clock it
+  // reads the game's own time, so every tween (titles, quips, the peel's swing) runs at the speed it plays at
+  const realNow = Date.now;
+  const epoch = realNow();
+  Date.now = () => epoch + gt;
+  const step = () => {
+    tick(dtMs);
+    gt += dtMs;
+    game.step(base + steps++ * dtMs, dtMs);
+    for (const s of liveLoops) {
+      if (s.rec) s.rec.env.push([+vt.toFixed(4), s.done ? 0 : +s.volume.toFixed(4)]);
+      if (s.done) liveLoops.delete(s);
+    }
+  };
+  const tidy = () => {
+    const sc = g();
+    document.querySelectorAll('.screen').forEach((e) => e.remove());
+    ui.showHud(false);
+    ui.closeAll();
+    ui.hud.tutorial(false);
+    sc.core.tutorial = false;
+    sc.slamHinted = true;
+    // perk captions under the pizzas are noise in a trailer
+    sc.core.pizzas.forEach((p: any) => p.hideLabel());
+  };
+  /** Start a scene off camera and step it until it has settled. */
+  const startScene = async (s: Shot) => {
+    recording = false;
+    bot.on = false;
+    spawner.on = false;
+    // (the titles hold still off camera: they are timed on the trailer's clock)
+    o.tweens.paused = true;
+    save.peel = s.peel ?? 'classic';
+    opts.start({ intros: false, lineup: LEGENDS, ...s.start });
+    for (const l of liveLoops) l.done = true;
+    // the scene restarts on the next step (its create runs inside game.step)
+    for (let i = 0; i < 400; i++) {
+      step();
+      if (i % 4 === 0) await sleep(0);
+      const sc = g();
+      if (i > 2 && sc?.sys.isActive() && sc.core?.plan && sc.core.waveActive) break;
+    }
+    if (opts.vertical) supersample(SS);
+    tidy();
+    const pre = Math.round((s.preroll ?? 2) * FPS);
+    const min = Math.round((s.minPre ?? 0) * FPS);
+    for (let i = 0; i < pre; i++) {
+      step();
+      if (i % 3 === 0) {
+        tidy();
+        await sleep(0);
+      }
+      if (i >= min && s.ready?.()) break;
+    }
+    tidy();
+    game.scene.bringToTop('TrailerOverlay');
+    o.tweens.paused = false;
+    recording = true;
+  };
+  const boss = () => g().core.feet.find((f: any) => f.alive && f.isBossLike);
+  const brain = (f: any) => g().director.brainOf(f);
+  const calmTable = () => {
+    const sc = g();
+    Object.assign(sc.core.plan, { queue: [], golden: false, maxAlive: 99, eliteChance: 0 });
+    sc.core.bossPending = !sc.core.feet.some((f: any) => f.isBossLike);
+  };
+
+  // ——— shots ———
+  const shots: Shot[] = [];
   const timeline: [number, () => void][] = [];
   const at = (t: number, fn: () => void) => timeline.push([t, fn]);
   let logo: any;
   let tag: any;
-  let boss: any;
 
-  const loom = (id: string, pizza: number, y: number) => {
-    const f = g.core.waves.spawnFoot(FOOT_BY_ID[id], g.core.pizzas[pizza], false);
-    f.x = g.core.pizzas[pizza].x;
-    f.y = y;
-    f.slot = 0;
-    f.setState('descend');
-    f.vy = 40;
-  };
-  if (opts.vertical) for (const sh of VSHOTS) if (sh.loom && typeof sh.full === 'number') at(sh.t, () => loom(sh.loom!, sh.full as number, 520));
-  at(0, () => {
-    // frame 0 is the thumbnail: open on feet already looming over two nervous pizzas
-    loom('tina', 0, 700);
-    loom('clown', 2, 650);
-    music.push({ key: 'music_boss', t: 0 });
-    Object.assign(spawner, { on: true, every: 380, pool: ['bob', 'patty', 'sock', 'flipflop', 'sneaker', 'tina', 'harold', 'clara'] });
+  // 1 · the hook: frame 0 is the thumbnail, Surtr's burning foot over the Burning Bridge with the logo already up
+  shots.push({
+    t: 0,
+    start: { boss: { id: 'surtr', hp: 0.5 }, lineup: ['bifrostrainbow', 'hammerfeast', 'valhallafeast'] },
+    preroll: 7.5,
+    music: 'music_boss',
+    enter: () => {
+      bot.on = true;
+      bot.gap = 160;
+    },
   });
-  at(0.35, () => {
-    logo = o.add.image(W / 2, 330, 'trailerLogo').setScale(3).setAlpha(0);
-    top.add(logo);
-    o.tweens.add({ targets: logo, scale: 1, alpha: 1, duration: 380, ease: 'Back.Out' });
+  at(0, () => {
+    logo = o.add.image(W / 2, 330, 'trailerLogo').setScale(1);
+    tag = o.add
+      .text(W / 2, 500, 'Stop the feet. Save the pizza.', { fontFamily: '"Fredoka"', fontStyle: '600', fontSize: '64px', color: '#ffffff', stroke: INK, strokeThickness: 16 })
+      .setOrigin(0.5);
+    top.add([logo, tag]);
   });
   at(0.62, () => {
     audio.sfx('sfx_stomp');
     audio.sfx('sfx_crit');
-    cam.shake(380, 0.012);
-    g.fx.party(W / 2, 360, 60);
+    g().cameras.main.shake(380, 0.012);
+    g().fx.party(W / 2, 360, 60);
+    o.tweens.add({ targets: logo, scale: 1.14, duration: 110, yoyo: true, ease: 'Quad.Out' });
   });
-  at(1.0, () => {
-    tag = o.add
-      .text(W / 2, 520, 'Stop the feet. Save the pizza.', { fontFamily: '"Fredoka"', fontStyle: '600', fontSize: '64px', color: '#ffffff', stroke: '#2a1810', strokeThickness: 16 })
-      .setOrigin(0.5)
-      .setAlpha(0);
-    top.add(tag);
-    o.tweens.add({ targets: tag, alpha: 1, y: 500, duration: 400, ease: 'Quad.Out' });
+  at(T.smack - 0.45, () => o.tweens.add({ targets: [logo, tag], y: '-=420', alpha: 0, duration: 420, ease: 'Back.In' }));
+
+  // 2 · smack the feet: the Labyrinth, packed
+  shots.push({
+    t: T.smack,
+    start: { wave: 82, lineup: ['gorgonlastlook', 'ariadnethread', 'triplecrown'] },
+    preroll: 3.2,
+    enter: () => {
+      calmTable();
+      Object.assign(g().core.run.stats, { critChance: 0.3, knockback: 170 });
+      Object.assign(spawner, { on: true, every: 300, next: 0, max: 7, pool: ['satyr', 'cyclops', 'harpy', 'elephant', 'archer', 'cavalry', 'satrap'] });
+      Object.assign(bot, { on: true, gap: 150, minY: 520 });
+      caption('SMACK THE FEET!', '#ffffff', 1650);
+    },
   });
-  at(2.75, () => o.tweens.add({ targets: [logo, tag], y: '-=420', alpha: 0, duration: 420, ease: 'Back.In' }));
-  at(3.1, () => {
-    bot.on = true;
-    caption('SMACK THE FEET!', '#ffffff', 190, 1500);
+
+  // 3 · the places: a cut on each, its own feet already coming down
+  PLACES.forEach((pl, i) => {
+    const t = T.places + i * T.placeCut;
+    shots.push({
+      t,
+      start: { wave: pl.wave },
+      preroll: 2.6,
+      enter: () => {
+        calmTable();
+        Object.assign(spawner, { on: true, every: 260, next: 0, max: 6, pool: pl.feet });
+        Object.assign(bot, { on: true, gap: 140, minY: 520 });
+        for (let k = 0; k < 3; k++) {
+          const tg = g().core.lanes.pickTarget(null);
+          if (tg) g().core.waves.spawnFoot(FOOT_BY_ID[pl.feet[k % pl.feet.length]], tg, false);
+        }
+        if (i === 0) caption('100 WAVES. 22 PLACES.', '#ffffff', PLACES.length * T.placeCut * 1000 - 300, 110);
+        pill((BACKDROPS[g().core.backdrop as BackdropId]?.name ?? '').toUpperCase(), t + T.placeCut - 0.05);
+      },
+    });
   });
-  at(5.6, () => caption('COMBOS. CRITS. TIPS.', '#ffd23f', 190, 1200, 104));
-  at(7.4, () => {
-    healAll();
-    spawner.pool = ['clown', 'bella', 'robo', 'bunny', 'dino', 'xeno', 'mummy', 'jingle', 'moe', 'stompalot', 'disco', 'quack', 'wally', 'skate', 'cowboy', 'sasha', 'wendy', 'pete', 'striker', 'lava'];
-    spawner.every = 300;
-    caption('52 FEET. EACH WITH A TRICK.', '#ffd23f', 190, 2600, 100);
+
+  // 4 · the Legendaries: the Black Olive Hole opens, then Hammer Feast's lightning chains through the feet
+  shots.push({
+    t: T.legend,
+    start: { wave: 77, lineup: ['bifrostrainbow', 'blackolivehole', 'hammerfeast'] },
+    preroll: 4,
+    enter: () => {
+      calmTable();
+      Object.assign(spawner, { on: true, every: 240, next: 0, max: 8, pool: ['draugr', 'valkyrie', 'raven', 'skald', 'dwarfboot', 'muspel'] });
+      Object.assign(bot, { on: true, gap: 170, minY: 600 });
+      // (high: the Legendaries' own names pop up under it)
+      caption('30 LEGENDARY PIZZAS', '#ffd23f', 3000, 100, 118);
+    },
   });
-  at(11.3, () => caption('12 LOCATIONS', '#ffffff', 190, 1300));
-  (['rooftop', 'beach', 'diner', 'lodge', 'space'] as BackdropId[]).forEach((id, i) =>
-    at(11.45 + i * 1.1, () => {
-      show(id, 220);
-      healAll();
-      vlocs.push({ name: BACKDROPS[id].name, t: vt });
+  at(T.legend + 0.35, () => g().core.perkKit.legends.act3.openHole());
+  at(T.legend + 2.0, () => {
+    const sc = g();
+    const f = sc.core.feet.filter((x: any) => x.alive && x.hittable && !x.isBossLike).sort((a: any, b: any) => b.y - a.y)[0];
+    if (f) sc.core.perkKit.legends.act8.bolt(f, 'hammerBolt');
+  });
+
+  // 5 · the peels: the Kratos Peel's Spartan Rage in the Labyrinth
+  shots.push({
+    t: T.peels,
+    start: { wave: 84, lineup: ['gorgonlastlook', 'ariadnethread', 'triplecrown'] },
+    peel: 'hero:kratos',
+    preroll: 3.4,
+    enter: () => {
+      calmTable();
+      Object.assign(spawner, { on: true, every: 230, next: 0, max: 8, pool: ['satyr', 'cyclops', 'harpy', 'archer', 'cavalry', 'elephant'] });
+      Object.assign(bot, { on: false, gap: 120, minY: 480 });
+      caption('HERO & GOD PEELS', '#ff9f1c', 2700, 112);
+      const sc = g();
+      sc.core.run.super = 1;
+      sc.core.peel.pointer.x = W / 2;
+      sc.core.peel.pointer.y = 560;
+      sc.core.peel.slam();
+    },
+  });
+  at(T.peels + 0.55, () => (bot.on = true));
+
+  // 6 · the bosses: four fights, a quick cut each
+  BOSSES.forEach((b, i) => {
+    const t = T.bosses + i * T.bossCut;
+    shots.push({
+      t,
+      start: { boss: { id: b.id, hp: b.hp } },
+      preroll: 7.5,
+      enter: () => {
+        Object.assign(bot, { on: true, gap: 150, minY: 560 });
+        if (i === 0) {
+          caption('49 BOSSES', '#ff5a3d', BOSSES.length * T.bossCut * 1000 - 300, 140);
+          audio.sfx('sfx_warning');
+        }
+        pill(b.name, t + T.bossCut - 0.05);
+      },
+    });
+  });
+
+  // 7 · Kronos: his Titan head rises out of the lava behind a pizza and inhales it into its mouth
+  let headCX: number | null = null;
+  let kronosSeen = 0;
+  shots.push({
+    t: T.kronos,
+    // (on Inferno his head breathes in fastest: the whole devour fits the shot)
+    start: { boss: { id: 'titanking', hp: 0.6 }, heat: 'inferno' },
+    // (landed and settled, but before his first move: the head is the first thing he does on camera)
+    preroll: 6,
+    ready: () => {
+      const k = boss();
+      // his own moves are held (the hourglass would flip before the head comes up): the trailer calls the head
+      if (k && !kronosSeen) brain(k).update = () => {};
+      kronosSeen = k ? kronosSeen + 1 : 0;
+      return kronosSeen > 1.5 * FPS;
+    },
+    music: 'music_boss_titanking',
+    enter: () => {
+      const sc = g();
+      const k = boss();
+      // only the head: his Hoplites stay away, the peel waits at the side
+      for (const f of sc.core.feet) if (f.alive && !f.isBossLike) f.die();
+      sc.core.peel.pointer.x = 1740;
+      sc.core.peel.pointer.y = 600;
+      sc.core.peel.pos.x = 1740;
+      sc.core.peel.pos.y = 600;
+      // (the fight tells its arena where the head comes up: the portrait cut frames it)
+      sc.events.once('titanking-devour', (x: number) => (headCX = x));
+      if (k) brain(k).dev.devour(k, sc);
+      audio.sfx('sfx_warning', { volume: 0.7 });
+      pill('KRONOS THE TITAN KING', T.kronos + 2.4, 0xb8461e);
+    },
+  });
+  at(T.kronos + 2.3, () => caption('KRONOS DEVOURS!', '#ff8a3d', 2600, 120));
+  // a few whacks on the head (not enough to make it choke on Inferno): the hit counter and stone chips
+  [3.0, 3.35, 3.7].forEach((d) =>
+    at(T.kronos + d, () => {
+      const sc = g();
+      if (headCX === null) return;
+      const ptr = sc.core.peel.pointer;
+      ptr.x = headCX + 120;
+      ptr.y = 380;
+      sc.core.peel.pos.x = ptr.x;
+      sc.core.peel.pos.y = ptr.y;
+      sc.smack(ptr.x, ptr.y);
     }),
   );
-  at(17.0, () => {
-    show('diner', 220);
-    caption('WILD UPGRADES', '#7dff9a', 190, 1500);
-    Object.assign(g.core.run.stats, { chainChance: 0.7, chainCount: 3, explodeDmg: 45, burnDps: 14, cutters: 2, doubleChance: 0.35 });
-    g.core.passives.syncCutters();
-    bot.gap = 130;
-    bot.minY = 520;
+  at(T.kronos + 4.0, () => {
+    const ptr = g().core.peel.pointer;
+    ptr.x = 1740;
+    ptr.y = 600;
   });
-  at(19.5, () => {
-    spawner.on = false;
+  at(T.kronos + 0.1, () => {
+    // a slow push in on the head as it rises and breathes in
+    const sc = g();
+    const cam = sc.cameras.main;
+    const z = opts.vertical ? SS : 1;
+    cam.pan(W / 2, H / 2 - 20, 6500, 'Sine.easeInOut', true);
+    sc.tweens.add({ targets: cam, zoom: z * 1.05, duration: 6500, ease: 'Sine.InOut' });
+  });
+  at(T.end - 0.4, () => {
+    const sc = g();
+    sc.tweens.add({ targets: sc.cameras.main, zoom: opts.vertical ? SS : 1, duration: 900, ease: 'Sine.InOut' });
+    sc.cameras.main.pan(W / 2, H / 2, 900, 'Sine.easeInOut', true);
+  });
+
+  // 8 · the end card
+  at(T.end, () => {
     bot.on = false;
-    for (const f of g.core.feet.filter((x: any) => x.alive)) g.core.combat.killFoot(f, 'slam');
-    Object.assign(g.core.run.stats, { chainChance: 0, explodeDmg: 0, burnDps: 0, cutters: 0, doubleChance: 0 });
-    g.core.passives.syncCutters();
-    healAll();
-    show('bigfoot', 350);
-    music.push({ key: 'music_boss_bigfoot', t: 19.5 });
-    audio.sfx('sfx_warning');
-    cam.flash(300, 255, 40, 20);
-    cam.shake(700, 0.008);
-    caption('BOSS FIGHTS!', '#ff5a3d', 200, 1700, 140);
-  });
-  at(20.4, () => {
-    boss = g.core.waves.spawnFoot(FOOT_BY_ID.bigfoot, g.core.pizzas[1], false);
-    boss.maxHp = 260;
-    boss.hp = 260;
-    g.core.bossFoot = boss;
-    audio.sfx('sfx_stomp');
-    cam.shake(600, 0.01);
-  });
-  at(21.6, () => {
-    bot.on = true;
-    bot.gap = 120;
-    Object.assign(spawner, { on: true, every: 650, pool: ['baby'], max: 4 });
-  });
-  at(23.7, () => {
-    spawner.on = false;
-    if (boss?.alive) boss.hp = Math.min(boss.hp, 40);
-    g.core.run.super = 1;
-    g.peelSlam();
-  });
-  at(26.0, () => {
-    bot.on = false;
-    o.tweens.add({ targets: shade, alpha: 0.72, duration: 600 });
-    const endLogo = o.add.image(W / 2, 330, 'trailerLogo').setScale(2.6).setAlpha(0);
+    o.tweens.add({ targets: shade, alpha: 0.74, duration: 600 });
+    const endLogo = o.add.image(W / 2, 300, 'trailerLogo').setScale(2.6).setAlpha(0);
     top.add(endLogo);
     o.tweens.add({ targets: endLogo, scale: 1.05, alpha: 1, duration: 420, delay: 250, ease: 'Back.Out' });
   });
-  at(26.7, () => {
+  at(T.end + 0.7, () => {
     audio.sfx('sfx_stomp');
-    cam.shake(300, 0.008);
+    g().cameras.main.shake(300, 0.008);
+    const facts = o.add
+      .text(W / 2, 512, '100 WAVES  ·  49 BOSSES  ·  180 PIZZAS', { fontFamily: '"Lilita One"', fontSize: '50px', color: '#ffffff', stroke: INK, strokeThickness: 12 })
+      .setOrigin(0.5)
+      .setAlpha(0);
     const cta = o.add
-      .text(W / 2, 580, 'PLAY FREE IN YOUR BROWSER', { fontFamily: '"Lilita One"', fontSize: '76px', color: '#ffd23f', stroke: '#2a1810', strokeThickness: 16 })
+      .text(W / 2, 610, 'PLAY FREE IN YOUR BROWSER', { fontFamily: '"Lilita One"', fontSize: '80px', color: '#ffd23f', stroke: INK, strokeThickness: 16 })
       .setOrigin(0.5)
       .setAlpha(0);
     const url = o.add
-      .text(W / 2, 670, 'trongateslegacy.github.io/feetza-the-game', { fontFamily: '"Fredoka"', fontStyle: '600', fontSize: '46px', color: '#ffffff', stroke: '#2a1810', strokeThickness: 10 })
+      .text(W / 2, 705, 'trongateslegacy.github.io/feetza-the-game', { fontFamily: '"Fredoka"', fontStyle: '600', fontSize: '46px', color: '#ffffff', stroke: INK, strokeThickness: 10 })
       .setOrigin(0.5)
       .setAlpha(0);
-    top.add([cta, url]);
-    o.tweens.add({ targets: cta, alpha: 1, y: 570, duration: 400, delay: 200 });
-    o.tweens.add({ targets: url, alpha: 1, y: 660, duration: 400, delay: 450 });
-    const credit = o.add.image(W / 2, 880, 'trailerCredit').setAlpha(0).setScale(0.9);
+    top.add([facts, cta, url]);
+    o.tweens.add({ targets: facts, alpha: 1, y: 502, duration: 400 });
+    o.tweens.add({ targets: cta, alpha: 1, y: 600, duration: 400, delay: 200 });
+    o.tweens.add({ targets: url, alpha: 1, y: 695, duration: 400, delay: 450 });
+    const credit = o.add.image(W / 2, 900, 'trailerCredit').setAlpha(0).setScale(0.9);
     top.add(credit);
-    o.tweens.add({ targets: credit, alpha: 1, scale: 1, y: 868, duration: 420, delay: 750, ease: 'Back.Out' });
+    o.tweens.add({ targets: credit, alpha: 1, scale: 1, y: 888, duration: 420, delay: 750, ease: 'Back.Out' });
   });
-  at(27.2, () => audio.sfx('sfx_levelup', { volume: 0.8 }));
-  if (opts.vertical) {
-    // the portrait cut has room above the action, so the boss fight gets two extra beats
-    at(21.6, () => {
-      vcap('6 BOSSES. 6 ARENAS.', '#ff9f1c', 1800);
-      audio.sfx('sfx_whoosh', { volume: 0.6, rate: 0.9 });
-    });
-    at(23.7, () => {
-      vcap('PEEL SLAM!', '#ffd23f', 1800);
-      audio.sfx('sfx_whoosh', { volume: 0.6, rate: 1 });
-    });
-  }
+  at(T.end + 1.2, () => audio.sfx('sfx_levelup', { volume: 0.8 }));
   timeline.sort((a, b) => a[0] - b[0]);
+  shots.sort((a, b) => a.t - b.t);
 
   // ——— render loop: step the game on the virtual clock and upload each frame ———
-  game.loop.stop();
   const canvas = game.canvas;
   const comp = opts.vertical ? portraitCompositor(canvas, logoCanvas(), creditCanvas()) : null;
-  const dtMs = 1000 / FPS;
-  const total = Math.round(DURATION * FPS);
-  const base = game.loop.time + 1000;
+  const from = opts.from ?? 0;
+  const to = Math.min(opts.to ?? T.out, T.out);
+  const every = opts.every ?? 1;
+  // a preview starts at the shot holding `from`
+  const first = [...shots].reverse().find((s) => s.t <= from + 1e-6) ?? shots[0];
+  const f0 = Math.round(first.t * FPS);
+  const total = Math.round(to * FPS);
   const inflight = new Set<Promise<unknown>>();
-  let ti = 0;
-  let si = 0;
+  let ti = timeline.findIndex((e) => e[0] >= first.t - 1e-6);
+  if (ti < 0) ti = timeline.length;
+  let shi = shots.indexOf(first);
+  let vsi = 0;
   const view: VView = { full: false, cx: W / 2, since: 0 };
-  const nearestPizzaX = () => g.core.pizzas.map((p: any) => p.x).sort((a: number, b: number) => Math.abs(a - g.core.peel.pointer.x) - Math.abs(b - g.core.peel.pointer.x))[0] ?? W / 2;
-  for (let frame = 0; frame < total; frame++) {
+  const nearestTo = (x: number): number => g().core.pizzas.map((p: any) => p.x).sort((a: number, b: number) => Math.abs(a - x) - Math.abs(b - x))[0] ?? x;
+  const nearestPizzaX = () => g().core.pizzas.map((p: any) => p.x).sort((a: number, b: number) => Math.abs(a - g().core.peel.pointer.x) - Math.abs(b - g().core.peel.pointer.x))[0] ?? W / 2;
+  // the logo and tagline on frame 0 come from the timeline; a preview from later starts without them
+  for (let frame = f0; frame < total; frame++) {
     vt = frame / FPS;
+    while (shi < shots.length && shots[shi].t <= vt + 1e-6) {
+      const s = shots[shi++];
+      if (s.start) await startScene(s);
+      if (s.music) music.push({ key: s.music, t: +vt.toFixed(4) });
+      s.enter?.();
+    }
     while (ti < timeline.length && timeline[ti][0] <= vt + 1e-6) timeline[ti++][1]();
-    tick(dtMs);
-    game.step(base + frame * dtMs, dtMs);
+    step();
     let out: HTMLCanvasElement = canvas;
     if (comp) {
-      while (si + 1 < VSHOTS.length && VSHOTS[si + 1].t <= vt + 1e-6) {
-        si++;
-        const sh = VSHOTS[si];
+      while (vsi + 1 < VSHOTS.length && VSHOTS[vsi + 1].t <= vt + 1e-6) {
+        vsi++;
+        const sh = VSHOTS[vsi];
         view.full = sh.full !== undefined;
         view.since = vt;
         if (sh.full === 'follow') view.cx = nearestPizzaX();
       }
-      const sh = VSHOTS[si];
-      // 'follow' frames whichever pizza the peel is defending, gliding between them
+      const sh = VSHOTS[vsi];
+      // 'follow' frames whichever pizza the peel is defending, gliding between them; 'head' frames the Titan head
       if (sh.full === 'follow') view.cx += (nearestPizzaX() - view.cx) * (1 - Math.exp(-dtMs / 260));
-      else if (sh.full !== undefined) view.cx = g.core.pizzas[sh.full]?.x ?? W / 2;
-      out = comp(vt, vcaps, vlocs, view);
+      // (between the head and the pizza it eats: the head stands no nearer the edge than 560 px, its pizza may)
+      else if (sh.full === 'head' && headCX !== null) view.cx = (headCX + nearestTo(headCX)) / 2;
+      else if (typeof sh.full === 'number') view.cx = g().core.pizzas[sh.full]?.x ?? W / 2;
+      out = comp(vt, vcaps, vpills, view);
     }
+    if ((frame - f0) % every !== 0) continue;
     const blob = await new Promise<Blob | null>((r) => out.toBlob(r, 'image/jpeg', 0.92));
     if (blob) {
       const p = fetch(`/__file?name=${opts.prefix}${String(frame).padStart(5, '0')}.jpg`, { method: 'POST', body: blob });
@@ -664,10 +939,15 @@ export async function recordTrailer(game: Phaser.Game, opts: { prefix: string; v
     }
   }
   await Promise.all(inflight);
-  await fetch(`/__file?name=${opts.prefix}audio.json`, { method: 'POST', body: JSON.stringify({ fps: FPS, sfx: sfxLog, music }) });
-  delete (audio as any).sfx; // back to the real (prototype) method
+  recording = false;
+  await fetch(`/__file?name=${opts.prefix}audio.json`, { method: 'POST', body: JSON.stringify({ fps: FPS, duration: T.out, from: first.t, sfx: sfxLog, loops, music }) });
+  // back to the real (prototype) methods, the player's peels and the normal loop
+  for (const k of Object.keys(orig)) delete A[k];
+  Date.now = realNow;
+  save.peel = savedPeel;
+  save.peels = savedPeels;
   if (opts.vertical) supersample(1);
   game.scene.remove('TrailerOverlay');
   game.loop.start(game.loop.callback);
-  return { frames: total, sfx: sfxLog.length, ms: Math.round(performance.now() - started) };
+  return { frames: total - f0, sfx: sfxLog.length, ms: Math.round(performance.now() - started) };
 }

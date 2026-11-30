@@ -2,22 +2,23 @@
 
 [![Feetza trailer: click to watch it with sound](media/trailer.webp)](https://trongateslegacy.github.io/feetza-the-game/trailer.mp4)
 
-**Stop the feet. Save the pizza.** A browser arcade roguelike: cartoon feet descend on a table of pizzas and you smack them away with a pizza peel before they stomp. Build a run from priced toppings and pizzas, travel a 60-wave journey through 12 stages, beat 24 bosses, and spend Golden Crusts on permanent upgrades between runs.
+**Stop the feet. Save the pizza.** A browser arcade roguelike: cartoon feet descend on a table of pizzas and you smack them away with a pizza peel before they stomp. Build a run from priced toppings and pizzas, travel a 100-wave journey through 10 acts and 20 stages, beat 49 bosses, collect peels with hero and god powers, and spend Golden Crusts on permanent upgrades between runs.
 
 **Play it: https://trongateslegacy.github.io/feetza-the-game/**
 
-**▶ Watch the 30s trailer with sound: https://trongateslegacy.github.io/feetza-the-game/trailer.mp4**
+**▶ Watch the 35s trailer with sound: https://trongateslegacy.github.io/feetza-the-game/trailer.mp4**
 
-- **A 60-wave journey**: 12 stages, each a location (waves 1–4) plus its boss's own arena (wave 5). Act 1 ends at wave 30, the finale is at wave 60, then endless mode
-- **24 bosses**: 12 main bosses and 12 mini-bosses (wave 3 of every stage), each with a signature move from the start. Bosses change phase at 66% and 33% health (mini-bosses at 50%): they rear up, glow amber then red, and switch moves. A banner names each move with what it does and how to answer it, the line under the boss bar keeps the answer on screen, and every move has a wind-up you can read before it lands. Phases are set-pieces: bosses take a lane for themselves, pull every foot back for a chainsaw or rolling-pin run, hide behind flocks and force fields, call in a twin, freeze pizza perks or snatch your peel
+- **A 100-wave journey**: 10 acts of two stages each (from Opening Night to the Norse, Greek Myths and the Finale), each stage a location (waves 1–4) plus its boss's own arena (wave 5). 22 places in all, two of them nemesis places that their hero peels swap in. The finale is at wave 100, then endless mode
+- **49 bosses**: 23 main bosses and 26 mini-bosses (wave 3 of every stage; nemesis stages swap in their own), each with a signature move from the start. Bosses change phase as their health falls (three phases on Regular, two on Mild, four from Extra Hot; mini-bosses one fewer, and some fights keep their own count): they rear up, glow amber then red, and switch moves. A banner names each move with what it does and how to answer it, the line under the boss bar keeps the answer on screen, and every move has a wind-up you can read before it lands. Phases are set-pieces: bosses take a lane for themselves, pull every foot back for a chainsaw or rolling-pin run, hide behind flocks and force fields, call in a twin, freeze pizza perks or snatch your peel
 - **Feet never overlap**: each one hovers in its own lane, and the rest wait off screen until a lane frees up
-- **94 feet**, each with its own art, stats and traits, shown as icons on the foot and explained on a NEW FOOT card the first time it appears
-- **56 pizzas**, each granting a perk while it survives. Pizzas go stale after about 10 waves; reheat them or swap in fresh ones
+- **134 feet**, each with its own art, stats and traits, shown as icons on the foot and explained on a NEW FOOT card the first time it appears
+- **180 pizzas** (60 Common, 50 Rare, 40 Epic and 30 Legendary), each granting a perk while it survives. Legendaries bring an aura and a showpiece moment of their own. Pizzas go stale after about 10 waves; reheat them or swap in fresh ones
 - **Five heat levels** (Mild to Inferno). Mild and Regular waves grow slower and stop growing sooner; harder heats pay more Golden Crusts
 - **Between-wave shop**: toppings cost tips (permanent, once-per-run and one-use kinds), a pizza counter with a swap picker, heal, rebake and reheat services, and a Golden menu paid from banked crusts
-- **Wave events**: tip balloons, delivery drones, pepper moths, golden seagulls and pizza box chests (watch out for mimics)
-- **9 permanent Pizzeria upgrades** (resettable for a full refund) and 53 unlockable pizzas
-- **Run saves**: close the tab and continue from the shop; Act 2 starts unlock once you beat wave 30
+- **Wave events**: tip balloons, delivery drones, pepper moths, golden seagulls, pizza box chests (watch out for mimics), hero sightings and Charybdis
+- **9 permanent Pizzeria upgrades** (resettable for a full refund); pizzas unlock at the Pizzeria, from milestones, as Chef's Specials and as Rare Finds
+- **803 peels to collect** in the Peel Locker: one for every foot, boss, pizza, place and event, plus shiny and zombified feet, hero peels and the God Peel, each with an ability of its own
+- **Run saves**: close the tab and continue from the shop
 - **Controller support** with free aim or lane mode, button prompts for Xbox, PlayStation and Switch, and full menu navigation
 - **Accessibility**: colour-blind palettes, reduced motion, trait icons, screen shake and flash toggles
 - **Pizzapedia** of every foot, boss, pizza and event, with how to beat each foot
@@ -86,7 +87,7 @@ public/audio/ music, ambience and SFX (+ CREDITS.md / credits.json)
 `npm run dev` exposes a `F` helper in the browser console (development builds only):
 
 - `F.contrast()` audits every visible piece of overlay text for WCAG contrast (4.5:1, or 3:1 for large text). It reads the real background behind each element, including every gradient stop, and flags text drawn over the game without an outline. Run it on each screen after UI changes.
-- `F.trailer()` renders the trailer: it steps the real game frame by frame at 60 fps on a virtual clock (with a scripted shot list in `src/trailer.ts`), uploads each frame, and logs every sound effect with its frame time. The soundtrack is then mixed in sync with ffmpeg. Start the dev server with `FEETZA_SHOT_DIR=<dir>` to receive the frames. Nothing plays through the speakers while it renders. `F.trailer('v_', true)` renders the 9:16 portrait cut for Reels, Shorts and TikTok instead: the game renders at 2×, and each frame is composited into 1080×1920, cutting between the whole table and full-screen close-ups.
+- `F.trailer()` renders the trailer: it steps the real game frame by frame at 60 fps on a virtual clock (with a scripted shot list in `src/trailer.ts`), uploads each frame, and logs every sound effect with its frame time. The soundtrack is then mixed in sync with ffmpeg. Start the dev server with `FEETZA_SHOT_DIR=<dir>` to receive the frames. Nothing plays through the speakers while it renders. `F.trailer('v_', true)` renders the 9:16 portrait cut for Reels, Shorts and TikTok instead: the game renders at 2×, and each frame is composited into 1080×1920, cutting between the whole table and full-screen close-ups (it lives at `public/trailer-vertical.mp4`). The trailer is a list of shots, each starting its own scene (a wave in one of the places, or a boss fight) off camera and letting it settle before it records; `F.trailer('p_', false, { from: 20, to: 30, every: 6 })` previews part of it.
 - `F.bot(true, accuracy, reactionMs)` plays the game automatically (useful for balance checks), and `F.shot(name)` saves a canvas screenshot when the server is started with `FEETZA_SHOT_DIR`.
 
 ## Audio mix
