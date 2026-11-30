@@ -46,6 +46,9 @@ interface LiveTex {
 
 const texCache = new Map<string, LiveTex>();
 
+/** How far a toe band pixel may differ between poses (summed over RGBA, 0…1020) and still count as unmoved. */
+const STILL_TOLERANCE = 40;
+
 function addSheet(sc: Phaser.Scene, key: string, frames: HTMLCanvasElement[]): string {
   if (sc.textures.exists(key)) return key;
   const fw = frames[0].width;
@@ -85,9 +88,13 @@ function* liveSteps(sc: Phaser.Scene, type: FootType, def: LiveDef): Generator<v
     addTex(sc, out.body, body);
     yield;
   }
-  // where the toe band is covered in every pose (texture px, band rows from rig.from down): glow and heat are drawn
-  // at rest, so in the band they only show where no pose moves the art away (no second set of toes)
+  // where the toe band looks the same in every pose (texture px, band rows from rig.from down): glow and heat are
+  // drawn at rest, so in the band they only show where no pose moves the art (no second set of toes). Covered in
+  // every pose isn't enough: a toe that curls still covers most of its rest outline, and the rest pose's seams and
+  // toe outlines glowed over the curled toes (bright under a muspel's heat as it drops).
   let still: HTMLCanvasElement | undefined;
+  let rest: Uint8ClampedArray | undefined;
+  let same: Uint8Array | undefined;
   if (st.rig) {
     const { from, to } = st.rig;
     const y1 = FOOT_FRAME.h - FOOT_FRAME.padY;
@@ -103,13 +110,18 @@ function* liveSteps(sc: Phaser.Scene, type: FootType, def: LiveDef): Generator<v
         const [c, ctx] = makeCanvas(full.width, (y1 - from) * s);
         ctx.drawImage(full, 0, -lead * s);
         if (def.glow || def.heat) {
-          if (!still) {
-            still = makeCanvas(c.width, c.height)[0];
-            still.getContext('2d')!.drawImage(c, 0, 0);
+          // (the pixels are compared before the band's top fade below)
+          const px = ctx.getImageData(0, 0, c.width, c.height).data;
+          if (!rest || !same) {
+            rest = px;
+            same = new Uint8Array(px.length / 4);
+            for (let i = 0; i < same.length; i++) same[i] = px[i * 4 + 3] > 8 ? 1 : 0;
           } else {
-            const x = still.getContext('2d')!;
-            x.globalCompositeOperation = 'destination-in';
-            x.drawImage(c, 0, 0);
+            for (let i = 0, j = 0; i < same.length; i++, j += 4) {
+              if (!same[i]) continue;
+              const d = Math.abs(px[j] - rest[j]) + Math.abs(px[j + 1] - rest[j + 1]) + Math.abs(px[j + 2] - rest[j + 2]) + Math.abs(px[j + 3] - rest[j + 3]);
+              if (d > STILL_TOLERANCE) same[i] = 0;
+            }
           }
         }
         ctx.globalCompositeOperation = 'destination-in';
@@ -122,6 +134,17 @@ function* liveSteps(sc: Phaser.Scene, type: FootType, def: LiveDef): Generator<v
         yield;
       }
       addSheet(sc, key, frames);
+      if (same) {
+        const [m, mx] = makeCanvas(frames[0].width, frames[0].height);
+        const img = mx.createImageData(m.width, m.height);
+        for (let i = 0; i < same.length; i++) img.data[i * 4 + 3] = same[i] ? 255 : 0;
+        mx.putImageData(img, 0, 0);
+        // (softened by a texel or two, so the light fades out where the toes start to move instead of a hard cut)
+        const [sm, sx] = makeCanvas(m.width, m.height);
+        sx.filter = `blur(${Math.max(1, s * 0.6).toFixed(1)}px)`;
+        sx.drawImage(m, 0, 0);
+        still = sm;
+      }
     }
     out.band = { key, y0: from, n: poses.length, wiggle: !!def.wiggle };
   }

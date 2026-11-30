@@ -451,7 +451,8 @@ const titanking = (): Brain => {
   };
 
   // ——— DEVOUR: his Titan head rises out of the lava behind a pizza and inhales it (./titanDevour.ts) ———
-  const startBite = (f: Foot, a: Arena) => {
+  /** `pullSec` (dev only: the trailer) sets the pull's length, from the first breath to the gulp, in place of the heat's. */
+  const startBite = (f: Foot, a: Arena, pullSec?: number) => {
     const h = heat(a);
     const ps = a.alivePizzas();
     // not under the hourglass; in his shield, not in the middle (he sits there)
@@ -489,7 +490,7 @@ const titanking = (): Brain => {
         p,
         boss: f,
         hits: HEAD_HITS[h.rank],
-        sec: wind(a, 6.5),
+        sec: pullSec ?? wind(a, 6.5),
         take: () => (h.rank === 0 ? Math.min(Math.ceil(p.slices / 2) + h.slices(0), p.slices - 1) : Math.ceil(p.slices / 2) + h.slices(0)),
         onChoked: () => {
           if (!f.alive) return;
@@ -1363,7 +1364,8 @@ const titanking = (): Brain => {
   const brain: Brain & { dev: Record<string, (f: Foot, a: Arena, n?: number) => void> } = {
     // dev hooks for scripted playtests (window.F, the boss lab): force a move or a branch now
     dev: {
-      devour: (f, a) => !bite && startBite(f, a),
+      /** n: the pull's length in seconds (the trailer's quicker pull); the heat's without it. */
+      devour: (f, a, n) => !bite && startBite(f, a, n),
       glass: (f, a) => !glass && flipGlass(f, a),
       rock: (_f, a) => dropRock(a),
       /** Knock n hits off each weak link (all of them with no n). */

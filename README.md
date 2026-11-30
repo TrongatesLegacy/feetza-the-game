@@ -6,7 +6,7 @@
 
 **Play it: https://trongateslegacy.github.io/feetza-the-game/**
 
-**▶ Watch the 35s trailer with sound: https://trongateslegacy.github.io/feetza-the-game/trailer.mp4**
+**▶ Watch the 33s trailer with sound: https://trongateslegacy.github.io/feetza-the-game/trailer.mp4**
 
 - **A 100-wave journey**: 10 acts of two stages each (from Opening Night to the Norse, Greek Myths and the Finale), each stage a location (waves 1–4) plus its boss's own arena (wave 5). 22 places in all, two of them nemesis places that their hero peels swap in. The finale is at wave 100, then endless mode
 - **49 bosses**: 23 main bosses and 26 mini-bosses (wave 3 of every stage; nemesis stages swap in their own), each with a signature move from the start. Bosses change phase as their health falls (three phases on Regular, two on Mild, four from Extra Hot; mini-bosses one fewer, and some fights keep their own count): they rear up, glow amber then red, and switch moves. A banner names each move with what it does and how to answer it, the line under the boss bar keeps the answer on screen, and every move has a wind-up you can read before it lands. Phases are set-pieces: bosses take a lane for themselves, pull every foot back for a chainsaw or rolling-pin run, hide behind flocks and force fields, call in a twin, freeze pizza perks or snatch your peel

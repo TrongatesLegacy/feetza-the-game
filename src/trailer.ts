@@ -14,6 +14,7 @@ import { audio } from './systems/audio';
 import { save, updateSettings } from './systems/save';
 
 const W = 1920;
+const TRAILER_SEED = 7;
 const H = 1080;
 const FPS = 60;
 
@@ -63,8 +64,9 @@ const T = {
   bosses: 15.55, // 49 BOSSES: four quick fights
   bossCut: 1.3,
   kronos: 20.75, // KRONOS: his Titan head rises out of the lava and inhales a pizza
-  end: 29.4, // the end card
-  out: 34.8, // the last frame
+  kronosPull: 2.6, // the head's pull, first breath to CHOMP (the fight's is 4.3 s on Inferno: quicker here)
+  end: 27.3, // the end card, over the world frozen on the chewing head (before it sinks)
+  out: 32.7, // the last frame
 };
 const PLACES: { wave: number; feet: string[] }[] = [
   { wave: 62, feet: ['henchman', 'jetpack', 'spidersocks', 'sneaker', 'clown'] }, // Metropizza Rooftops
@@ -403,6 +405,8 @@ export interface TrailerOpts {
   to?: number;
   /** Preview: upload every nth frame only. */
   every?: number;
+  /** The random seed the render starts from (TRAILER_SEED without it): the same seed renders the same trailer. */
+  seed?: number;
 }
 
 /** One shot: a scene it starts (or none: it carries on from the last), how long to let it settle off camera, and
@@ -424,6 +428,8 @@ interface Shot {
 
 export async function recordTrailer(game: Phaser.Game, opts: TrailerOpts): Promise<TrailerResult> {
   const started = performance.now();
+  // (the opener's start seeds Math.random: put back at the end)
+  const random = Math.random;
   await Promise.all([document.fonts.load('110px "Lilita One"'), document.fonts.load('600 60px "Fredoka"')]);
   updateSettings({ screenShake: true, flashes: true, damageNumbers: true });
   // every peel unlocked for the run's ability peels (the save is put back at the end)
@@ -431,6 +437,16 @@ export async function recordTrailer(game: Phaser.Game, opts: TrailerOpts): Promi
   const savedPeels = [...save.peels];
   const { PEELS } = await import('./game/peels');
   save.peels = PEELS.map((p) => p.id);
+  // a hit's flash fills the whole foot (white, a crit's yellow) for 4–12 frames: with the auto-player smacking every
+  // 150 ms a foot spent much of a shot as a flat silhouette, which read as a plain old foot. One frame still lands the
+  // hit. (Put back at the end.)
+  // (on the foot's picture: the fights and Legendaries flash it directly too)
+  const { FootView } = await import('./game/view/FootView');
+  type FootViewT = InstanceType<typeof FootView>;
+  const footFlash = Object.getOwnPropertyDescriptor(FootView.prototype, 'flash')!.value as FootViewT['flash'];
+  FootView.prototype.flash = function (this: FootViewT, color?: number, ms = 70) {
+    footFlash.call(this, color, Math.min(ms, 1000 / FPS));
+  };
   // speakers off: nothing should play out loud while rendering
   const sm = game.sound as Phaser.Sound.WebAudioSoundManager;
   try {
@@ -665,7 +681,8 @@ export async function recordTrailer(game: Phaser.Game, opts: TrailerOpts): Promi
   // 1 · the hook: frame 0 is the thumbnail, Surtr's burning foot over the Burning Bridge with the logo already up
   shots.push({
     t: 0,
-    start: { boss: { id: 'surtr', hp: 0.5 }, lineup: ['bifrostrainbow', 'hammerfeast', 'valhallafeast'] },
+    // (seeded: every render plays the same, and frame 0, the thumbnail, has Surtr behind the logo among his fire giants)
+    start: { boss: { id: 'surtr', hp: 0.5 }, lineup: ['bifrostrainbow', 'hammerfeast', 'valhallafeast'], seed: opts.seed ?? TRAILER_SEED },
     preroll: 7.5,
     music: 'music_boss',
     enter: () => {
@@ -810,7 +827,7 @@ export async function recordTrailer(game: Phaser.Game, opts: TrailerOpts): Promi
       sc.core.peel.pos.y = 600;
       // (the fight tells its arena where the head comes up: the portrait cut frames it)
       sc.events.once('titanking-devour', (x: number) => (headCX = x));
-      if (k) brain(k).dev.devour(k, sc);
+      if (k) brain(k).dev.devour(k, sc, T.kronosPull);
       audio.sfx('sfx_warning', { volume: 0.7 });
       pill('KRONOS THE TITAN KING', T.kronos + 2.4, 0xb8461e);
     },
@@ -842,23 +859,19 @@ export async function recordTrailer(game: Phaser.Game, opts: TrailerOpts): Promi
     cam.pan(W / 2, H / 2 - 20, 6500, 'Sine.easeInOut', true);
     sc.tweens.add({ targets: cam, zoom: z * 1.05, duration: 6500, ease: 'Sine.InOut' });
   });
-  at(T.end - 0.4, () => {
-    const sc = g();
-    sc.tweens.add({ targets: sc.cameras.main, zoom: opts.vertical ? SS : 1, duration: 900, ease: 'Sine.InOut' });
-    sc.cameras.main.pan(W / 2, H / 2, 900, 'Sine.easeInOut', true);
-  });
 
   // 8 · the end card
   at(T.end, () => {
     bot.on = false;
+    // the world freezes under the card (a paused scene still draws): nothing stomps or rises behind it
+    game.scene.pause('Game');
+    for (const l of liveLoops) l.done = true;
     o.tweens.add({ targets: shade, alpha: 0.74, duration: 600 });
     const endLogo = o.add.image(W / 2, 300, 'trailerLogo').setScale(2.6).setAlpha(0);
     top.add(endLogo);
     o.tweens.add({ targets: endLogo, scale: 1.05, alpha: 1, duration: 420, delay: 250, ease: 'Back.Out' });
   });
   at(T.end + 0.7, () => {
-    audio.sfx('sfx_stomp');
-    g().cameras.main.shake(300, 0.008);
     const facts = o.add
       .text(W / 2, 512, '100 WAVES  ·  49 BOSSES  ·  180 PIZZAS', { fontFamily: '"Lilita One"', fontSize: '50px', color: '#ffffff', stroke: INK, strokeThickness: 12 })
       .setOrigin(0.5)
@@ -943,10 +956,13 @@ export async function recordTrailer(game: Phaser.Game, opts: TrailerOpts): Promi
   await fetch(`/__file?name=${opts.prefix}audio.json`, { method: 'POST', body: JSON.stringify({ fps: FPS, duration: T.out, from: first.t, sfx: sfxLog, loops, music }) });
   // back to the real (prototype) methods, the player's peels and the normal loop
   for (const k of Object.keys(orig)) delete A[k];
+  FootView.prototype.flash = footFlash;
+  Math.random = random;
   Date.now = realNow;
   save.peel = savedPeel;
   save.peels = savedPeels;
   if (opts.vertical) supersample(1);
+  if (game.scene.isPaused('Game')) game.scene.resume('Game');
   game.scene.remove('TrailerOverlay');
   game.loop.start(game.loop.callback);
   return { frames: total - f0, sfx: sfxLog.length, ms: Math.round(performance.now() - started) };

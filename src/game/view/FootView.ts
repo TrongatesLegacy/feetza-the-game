@@ -660,7 +660,9 @@ export class FootView implements FootLook {
     this.img.setTintFill(color);
     this.leg.setTintFill(color);
     this.cuff?.setTintFill(color);
-    for (const o of this.liveImgs) o.setTintFill(color);
+    // (not the additive light layers: filled, a glow or heat layer drawn at rest lights up as a solid shape of its
+    // own, a second, rest-pose set of toes over the foot)
+    for (const o of this.liveImgs) if (o.blendMode !== Phaser.BlendModes.ADD) o.setTintFill(color);
   }
 
   clearTint(): void {
