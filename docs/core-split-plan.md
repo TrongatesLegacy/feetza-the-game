@@ -689,10 +689,17 @@ The fights, live backdrops and dev tools that reached the scene's private state 
   - the golden runner (`scripts/golden/run.mjs`) waited for the scene's `run` (its full 10 s, every time): it waits for `core.run`.
 - **Rebased** onto origin/main (bbc2569: Act 10's Legendaries). Its hooks in the scene's code moved with the code: the Proprietor's Deed in the shop's deal, prices and buy (`src/core/shop.ts`), the echoes' tips, the Sole Proprietor's feat and the Very First Slice's last stand in combat (`src/core/combat.ts`), the slice's save (`src/core/saves.ts`); its core file's draws are on `rng.play` too.
 
+### The camera shake on the cosmetic generator (its own commit: a deliberate shift)
+
+- **The change.** Phaser's camera shake rolls its two offsets from `Math.random` every frame it shakes (found in stage 4's third part). Its update now runs under `cosmetic()` (`installCosmeticShake`, `src/systems/cosmeticText.ts`, installed in `main.ts` beside the text keys), as `Fx.emit` does for particles: a shake is only ever a look, and its numbers come from the cosmetic generator.
+- **This shifts seeded runs once**, as stage 1's text keys did: from the first shake of a seeded run (the first crit, big stomp or boss arrival), the gameplay draws after it come in another order than before. Nothing a player sees changes (the shake looks the same). A run no longer depends on how many frames a shake ran for, which a cosmetic draw could gate (Heat Vision's scorch marks) and the frame rate could move.
+- **Checked**: ten shake updates in a live game drew no `Math.random` and twenty cosmetic numbers. Golden shows no differences (it plays no frames). `sim:repeat` passes: each run repeats itself, its numbers a new seed in effect. As Tron decided, no before-and-after sims for it: the parity pass at the end of the split starts from this.
+- **Left as listed debt, for stages 7–8**: the `G2r` job-order wobble (Aphrodite's and Persephone's Regular seed-2 runs change with the order the sim's two Chrome windows take their jobs in: see stage 4's third part). The Node sim takes Chrome's job order out of it.
+
 ### What stage 6 starts from
 
 - **The run's state is the core's** (`scene.core`): a fight reaches the field, the wave and the run through its Arena, which passes on to the `Game`; stage 6 gives each act's fights the `Game` (its lanes, waves, combat and shop) and the director's calls go off the host.
 - **Every look a rule calls is a named moment**: a fight's view can listen to its beats the same way (`GameLook` is the pattern).
 - **The peel's part of stage 5 comes first if it's done before stage 6** (it's independent of the fights): the peel's state and runner, the passives, the stats and the kits' hosts into the `Game`, then the step (`Game.step`).
-- **Every later stage must still give identical runs**: golden and `sim:repeat` (and the parity pass Tron will run at the end of the split).
+- **Every later stage must still give identical runs** against this one (the shake's shift included): golden and `sim:repeat`, and the parity pass Tron will run at the end of the split.
 

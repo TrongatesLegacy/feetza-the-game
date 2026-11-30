@@ -13,7 +13,7 @@ import { pad } from './systems/gamepad';
 import { applyA11y } from './ui/a11y';
 import { previewCard, ui } from './ui/ui';
 import { installTips, setTipCards } from './ui/tips';
-import { installCosmeticKeys } from './systems/cosmeticText';
+import { installCosmeticKeys, installCosmeticShake } from './systems/cosmeticText';
 
 /** The balance sim (?sim) always draws with Phaser's canvas renderer. With AUTO a sim page got WebGL only while the
  *  browser would give it a context: with two worker tabs and a fresh page every run, contexts ran out part way
@@ -25,6 +25,8 @@ const SIM = import.meta.env.DEV && new URLSearchParams(location.search).has('sim
 
 // visual text and tile sprites never take numbers from the game's seeded sequence (src/systems/cosmeticText.ts)
 installCosmeticKeys();
+// …and nor does the camera shake (its offsets come from the cosmetic generator)
+installCosmeticShake();
 
 // Dev-only: the art prebuild's page (scripts/prebuild/run.mjs) runs the painters on a game of its own
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('prebuild')) void import('./devPrebuild').then((m) => m.runPrebuild());
