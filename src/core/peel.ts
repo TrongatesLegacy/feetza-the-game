@@ -82,7 +82,7 @@ export class Peel<F extends FootState, P extends PizzaState> {
     }
   }
 
-  /** The peel jumps straight there, pointer and all (a lane picked, the lane smack's foot). */
+  /** The peel jumps straight there, pointer and all (a lane picked; the bots' aim). */
   moveTo(x: number, y: number): void {
     this.pointer.x = x;
     this.pointer.y = y;

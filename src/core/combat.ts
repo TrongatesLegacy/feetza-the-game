@@ -891,8 +891,6 @@ export class Combat<F extends FootState, P extends PizzaState> {
     const haunted = p.haunted;
     if (p === this.g.possessedPizza) {
       this.g.possess(null);
-      // (possess() does nothing while the scene isn't running: the Ghost lets go all the same)
-      if (this.g.possessedPizza === p) this.g.possessedPizza = null;
     }
     let rises = kit === 'rise';
     if (rises) this.g.look.toast(this.g.look.portrait('pizza', p.type.id), 'UNTOUCHABLE', `${p.type.name} comes back in a moment`);

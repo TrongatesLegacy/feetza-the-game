@@ -44,7 +44,7 @@ const GAMEPLAY_CALLS = new Set([
   // a foot's state
   'stun', 'knock', 'setState', 'escape', 'die', 'revive', 'zombify', 'morphIntoLoafer', 'slow', 'dodge', 'blinkTo',
   // the peel
-  'stunPeel', 'slowPeel',
+  'stunPeel', 'slowPeel', 'charge', 'fire', 'slam', 'slamFired', 'swapPeel', 'swapAbility',
   // spawns, lanes and the fight's flow
   'spawn', 'spawnExtraBoss', 'relane', 'assignLane', 'lockLane', 'retreat', 'setMinions', 'pauseSpawns', 'order',
   'hurry', 'cancelHurry', 'takeLane', 'windup', 'hitProp', 'twin', 'shield',

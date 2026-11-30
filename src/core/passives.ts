@@ -48,7 +48,7 @@ export class Passives<F extends FootState, P extends PizzaState> {
   /** The cutters follow the stats. */
   syncCutters(): void {
     const n = this.g.run.stats.cutters;
-    // (a count, as the pictures were added and taken away one at a time)
+    // (a count, as the pictures were added and taken away one at a time: any positive count, a fraction included)
     this.cutters = n > 0 ? Math.ceil(n) : 0;
     this.g.look.cutters(this.cutters);
   }
