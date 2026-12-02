@@ -14,6 +14,8 @@ import { backdropFor, endCrustsFor, loopOf } from '../game/Run';
 import { preparePacked } from '../game/liveBackdrop';
 import { audio } from '../systems/audio';
 import { freshStart, persist, save } from '../systems/save';
+import { setupOf } from '../data/meta';
+import { SETUP_DEFS, Setup } from '../effects';
 import { ui } from '../ui/ui';
 import { lokiPeek } from '../game/lokiSecret';
 import { lookPeel } from '../game/peels';
@@ -47,7 +49,8 @@ export function peekDemoFoot(): string {
 /** The title screen's pizzas, picked ahead the same way (boot makes them). */
 let nextLineup: string[] | null = null;
 export function peekMenuLineup(): string[] {
-  return (nextLineup ??= randomLineup(3));
+  // (the title screen's own table: always the base 3, whatever the Pizzeria's Extra Table Space)
+  return (nextLineup ??= randomLineup(SETUP_DEFS.pizzas.base));
 }
 function takeMenuLineup(): string[] {
   const ids = peekMenuLineup();
@@ -144,11 +147,11 @@ export class MenuScene extends Phaser.Scene {
             save.crusts += owed;
             save.run = null;
             persist();
-            this.lineup(randomLineup(save.meta.table ? 4 : 3));
+            this.lineup(randomLineup(setupOf(save.meta, Setup.Pizzas)));
           }, () => this.showMenu());
           return;
         }
-        this.lineup(randomLineup(save.meta.table ? 4 : 3));
+        this.lineup(randomLineup(setupOf(save.meta, Setup.Pizzas)));
       },
       resume: save.run
         ? () => {

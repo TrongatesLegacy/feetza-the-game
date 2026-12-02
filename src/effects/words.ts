@@ -107,7 +107,12 @@ export function joinPhrases(list: readonly Phrase[]): string {
   return cap(parts.join(', '));
 }
 
-/** A stat effect in words, all its levels: "+18% chain lightning chance, +10% each level-up". */
+/** What a .PerLevel effect adds to its one level's words: "+8% smack damage per level", and for words with no number
+ *  in them ("Rarer cards and more golden feet"), ", more each level". */
+export const perLevel = (s: string): string => (s ? `${s}${/\d/.test(s) ? ' per level' : ', more each level'}` : s);
+
+/** A stat effect in words, all its levels: "+18% chain lightning chance, +10% each level-up" ("+8% smack damage per
+ *  level" for a .PerLevel op). */
 export function describeStatEffect(e: StatData, w: WordsCtx = PLAIN_WORDS): string {
   const first = opAt(e.op, 1);
   const head = first ? phraseOf(e.stat, first, w) : null;
@@ -115,5 +120,6 @@ export function describeStatEffect(e: StatData, w: WordsCtx = PLAIN_WORDS): stri
   let s: string;
   if (!head) s = e.op.each ? `${joinPhrases([phraseOf(e.stat, e.op.each, w)!].filter(Boolean))} each level-up` : '';
   else s = joinPhrases([head]) + (each ? `, ${each.signed} each level-up` : '');
+  if (e.op.per) s = perLevel(s);
   return e.atLevel !== undefined ? `${s} at LV ${e.atLevel}` : s;
 }

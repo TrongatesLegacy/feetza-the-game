@@ -1,42 +1,145 @@
-// Permanent upgrades bought with Golden Crusts in the Pizzeria between runs.
+// Permanent upgrades bought with Golden Crusts in the Pizzeria between runs, each declared as effects in the
+// vocabulary every topping and pizza uses (docs/effects-plan.md, "The Pizzeria and the Golden Menu"): a stat it
+// changes (Effect.Stat, on the run's ledger, from Source.Meta(id): STATS names it), a number the run starts from
+// (Effect.Setup, read by setupOf) or what it does as a new run starts (Effect.RunStart, run by the core's begin). Its
+// text in the Pizzeria is generated from them (pizzeriaText, src/game/shopText.ts).
 
 import { JOURNEY_WAVES } from './stages';
 import { PizzaId } from './pizzaNames';
+import { Rarity } from './rarity';
+import { MetaId } from './shopNames';
+import { Action, Effect, Op, RunAction, SETUP_DEFS, Setup, Stat, Unit, setupAdds, type EffectData, type SetupId, type StartAct } from '../effects';
+
+export { MetaId };
 
 export interface MetaUpgrade {
-  id: string;
+  id: MetaId;
   name: string;
   icon: string;
-  desc: string;
-  costs: number[]; // cost per level
+  /** Its price in Golden Crusts at each level (its levels: one per price). */
+  costs: number[];
+  /** What it does (at least one effect: an upgrade with none doesn't compile), of the kinds the game runs for an
+   *  upgrade: a stat on the run's ledger, a setup number, a new run's start. */
+  effects: readonly [MetaEffect, ...MetaEffect[]];
 }
 
+/** What a Pizzeria upgrade can declare. */
+export type MetaEffect = Extract<EffectData, { kind: 'stat' | 'setup' | 'runStart' }>;
+
+/** A Pizzeria upgrade's declaration. */
+const Pizzeria = (m: MetaUpgrade): MetaUpgrade => m;
+
 export const META: MetaUpgrade[] = [
-  { id: 'wrists', name: 'Strong Wrists', icon: '💪', desc: '+8% smack damage per level', costs: [75, 150, 250, 400, 600] },
-  { id: 'tips', name: 'Tip Culture', icon: '🪙', desc: '+10% tips per level', costs: [60, 125, 225, 350, 500] },
-  { id: 'pies', name: 'Bigger Pies', icon: '🥧', desc: '+1 slice on every pizza per level', costs: [125, 300, 625] },
-  { id: 'apron', name: 'Lucky Apron', icon: '🍀', desc: 'Better upgrade rarities', costs: [150, 350, 750] },
-  { id: 'opinion', name: 'Second Opinion', icon: '🎲', desc: '+1 free reroll in every shop', costs: [200, 500] },
-  { id: 'preheat', name: 'Pre-Heated Peel', icon: '🔥', desc: 'Start every run with a full meter (Peel Slam or ability)', costs: [250] },
-  { id: 'headstart', name: 'Head Start', icon: '🚀', desc: 'Start each run with a rare topping', costs: [375] },
-  { id: 'table', name: 'Extra Table Space', icon: '🍽️', desc: 'Start with 4 pizzas instead of 3', costs: [700] },
-  { id: 'indecisive', name: 'Indecisive Chef', icon: '🤔', desc: '4 topping cards in every shop, not 3', costs: [1000] },
+  Pizzeria({
+    id: MetaId.Wrists, name: 'Strong Wrists', icon: '💪',
+    costs: [75, 150, 250, 400, 600],
+    effects: [
+      Effect.Stat(
+        Stat.Damage,
+        Op.Boost(Unit.Percent(8)).PerLevel,
+      ),
+    ],
+  }),
+  Pizzeria({
+    id: MetaId.Tips, name: 'Tip Culture', icon: '🪙',
+    costs: [60, 125, 225, 350, 500],
+    effects: [
+      Effect.Stat(
+        Stat.CoinMult,
+        Op.Add(Unit.Percent(10)).PerLevel,
+      ),
+    ],
+  }),
+  Pizzeria({
+    id: MetaId.Pies, name: 'Bigger Pies', icon: '🥧',
+    costs: [125, 300, 625],
+    effects: [
+      Effect.Setup(
+        Setup.Slices,
+        Op.Add(Unit.Count(1)).PerLevel,
+      ),
+    ],
+  }),
+  Pizzeria({
+    id: MetaId.Apron, name: 'Lucky Apron', icon: '🍀',
+    costs: [150, 350, 750],
+    effects: [
+      Effect.Stat(
+        Stat.Luck,
+        Op.Add(Unit.Count(1)).PerLevel,
+      ),
+    ],
+  }),
+  Pizzeria({
+    id: MetaId.Opinion, name: 'Second Opinion', icon: '🎲',
+    costs: [200, 500],
+    effects: [
+      Effect.Stat(
+        Stat.FreeRerolls,
+        Op.Add(Unit.Count(1)).PerLevel,
+      ),
+    ],
+  }),
+  Pizzeria({
+    id: MetaId.Preheat, name: 'Pre-Heated Peel', icon: '🔥',
+    costs: [250],
+    effects: [
+      Effect.RunStart(Action.Meter(Unit.Percent(100))),
+    ],
+  }),
+  Pizzeria({
+    id: MetaId.HeadStart, name: 'Head Start', icon: '🚀',
+    costs: [375],
+    effects: [
+      Effect.RunStart(RunAction.Topping(Rarity.Rare)),
+    ],
+  }),
+  Pizzeria({
+    id: MetaId.Table, name: 'Extra Table Space', icon: '🍽️',
+    costs: [700],
+    effects: [
+      Effect.Setup(
+        Setup.Pizzas,
+        Op.Add(Unit.Count(1)),
+      ),
+    ],
+  }),
+  Pizzeria({
+    id: MetaId.Indecisive, name: 'Indecisive Chef', icon: '🤔',
+    costs: [1000],
+    effects: [
+      Effect.Setup(
+        Setup.ToppingCards,
+        Op.Add(Unit.Count(1)),
+      ),
+    ],
+  }),
 ];
 
-/** Prices before Feetza 2.0, kept so Reset refunds what veterans actually paid. */
-export const META_COSTS_V1: Record<string, number[]> = {
-  wrists: [30, 60, 100, 160, 240],
-  tips: [25, 50, 90, 140, 200],
-  pies: [50, 120, 250],
-  apron: [60, 140, 300],
-  opinion: [80, 200],
-  preheat: [100],
-  headstart: [150],
-  table: [280],
-  indecisive: [400],
-};
+export const META_BY_ID: Record<MetaId, MetaUpgrade> = Object.fromEntries(META.map((m) => [m.id, m])) as Record<MetaId, MetaUpgrade>;
 
-export const META_BY_ID: Record<string, MetaUpgrade> = Object.fromEntries(META.map((m) => [m.id, m]));
+/** The Pizzeria's levels, as the save keeps them (save.meta: id → level). */
+export type MetaLevels = Readonly<Record<string, number | undefined>>;
+
+/** A number the run starts from (Effect.Setup): its base, plus what the Pizzeria's upgrades add at their levels. */
+export function setupOf(levels: MetaLevels, s: SetupId): number {
+  let n: number = SETUP_DEFS[s].base;
+  for (const m of META) {
+    const lvl = levels[m.id] ?? 0;
+    if (lvl > 0) for (const e of m.effects) if (e.kind === 'setup' && e.setup === s) n += setupAdds(e, lvl);
+  }
+  return n;
+}
+
+/** What the Pizzeria's upgrades do as a new run starts (Effect.RunStart), in the Pizzeria's order, once for each level. */
+export function runStartActs(levels: MetaLevels): StartAct[] {
+  const out: StartAct[] = [];
+  for (const m of META) {
+    const lvl = levels[m.id] ?? 0;
+    for (let l = 1; l <= lvl; l++) for (const e of m.effects) if (e.kind === 'runStart') out.push(...e.does);
+  }
+  return out;
+}
 
 /** One-off goals. Each names the pizza it unlocks (its route is 'milestone'); the ones without a
  * pizza pay 50 Golden Crusts. Progress lives in milestoneProgress (game/Run.ts). */

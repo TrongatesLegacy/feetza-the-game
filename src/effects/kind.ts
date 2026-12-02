@@ -19,6 +19,8 @@ export interface EffectCtx {
   phase: PhaseId;
   /** The level being applied (a topping applies its effects once for each level it has: 1..owned). */
   level: number;
+  /** The item's own level, the last one applied (applyAll: a .PerLevel op applies once, there, as value × level). */
+  levels?: number;
 }
 
 export interface KindSpec<D> {

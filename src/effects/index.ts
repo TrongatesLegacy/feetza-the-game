@@ -38,6 +38,9 @@ import { ChargedEffect } from './charged';
 import { PeelClockEffect } from './peelClock';
 import { OnLossesEffect } from './onLosses';
 import { RuleEffect } from './rule';
+import { SetupEffect } from './setup';
+import { RunStartEffect } from './runStart';
+import { BoughtEffect } from './bought';
 
 export const Effect = {
   Stat: StatEffect,
@@ -69,6 +72,9 @@ export const Effect = {
   PeelClock: PeelClockEffect,
   OnLosses: OnLossesEffect,
   Rule: RuleEffect,
+  Setup: SetupEffect,
+  RunStart: RunStartEffect,
+  Bought: BoughtEffect,
 } as const;
 
 /** Any effect, as data. */
@@ -109,6 +115,9 @@ const KINDS: { [E in EffectData as E['kind']]: KindSpec<E> } = {
   peelClock: PeelClockEffect.spec,
   onLosses: OnLossesEffect.spec,
   rule: RuleEffect.spec,
+  setup: SetupEffect.spec,
+  runStart: RunStartEffect.spec,
+  bought: BoughtEffect.spec,
 };
 
 const spec = <E extends EffectData>(e: E) => KINDS[e.kind as E['kind']] as unknown as KindSpec<E>;
@@ -126,7 +135,7 @@ export const effects = {
 
 /** Apply a list of effects from one source, once for each level (a topping at LV3 applies them for 1, 2 and 3). */
 export function applyAll(list: readonly EffectData[], ctx: Omit<EffectCtx, 'level'>, levels = 1): void {
-  const c: EffectCtx = { ...ctx, level: 1 };
+  const c: EffectCtx = { ...ctx, level: 1, levels };
   for (let l = 1; l <= levels; l++) {
     c.level = l;
     for (const e of list) effects.apply(e, c);
@@ -147,6 +156,10 @@ export { Cond, type CondData } from './cond';
 export { Enh, Dps, SlowStack } from './status';
 export { Action, Pay, At, Ally, Hit, Area, type ActionData, type ActionHost, type Act, type Acts, type Fire } from './actions';
 export { Target, type FootTarget, type PizzaTarget, type Moment } from './targets';
+export { Setup, SETUP_DEFS, setupAdds, type SetupId } from './setup';
+export { RunAction, Guarantee, type RunActData, type StartAct } from './runActions';
+export { boughtWords } from './bought';
+export type { RunWordsCtx } from './runActions';
 export { Prop, Flight, THROW_PROPS, type ThrowProp } from './props';
 export { Colour, type ColourName } from './colours';
 export { LookStyle, type LookData, type Vfx } from './looks';

@@ -25,6 +25,8 @@ import { ABILITIES } from './game/abilities';
 import { abilityEffects } from './game/peelEffects';
 import type { BuildView } from './game/buildStats';
 import { save } from './systems/save';
+import { META } from './data/meta';
+import { GOLDEN_MENU } from './data/goldenMenu';
 
 type AnyScene = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -45,10 +47,11 @@ interface Row {
 }
 
 export interface EffectsAudit {
-  counts: { toppings: number; pizzas: number; peels: number; effects: number };
-  noEffects: { toppings: string[]; pizzas: string[]; peels: string[] };
-  /** Built alone, nothing on the STATS tab names it (no tile chip, no More effects line, no perk card). */
-  notShown: { toppings: string[]; pizzas: string[]; peels: string[] };
+  counts: { toppings: number; pizzas: number; peels: number; pizzeria: number; golden: number; effects: number };
+  noEffects: { toppings: string[]; pizzas: string[]; peels: string[]; pizzeria: string[]; golden: string[] };
+  /** Built alone, nothing on the STATS tab names it (no tile chip, no More effects line, no perk card; a Pizzeria
+   *  upgrade that changes a stat, with no chip of its own). */
+  notShown: { toppings: string[]; pizzas: string[]; peels: string[]; pizzeria: string[] };
   /** Shown only by its card (a one-use topping's armed line; a pizza whose numbers no tile names: its perk card). */
   cardOnly: { toppings: string[]; pizzas: string[] };
   /** Triggers that run whatever their pizzas' state, each with its declared reason (.Outlives). */
@@ -106,9 +109,9 @@ function chipsOf(v: BuildView): Set<string> {
 
 export function effectsAudit(g: AnyScene): EffectsAudit {
   const out: EffectsAudit = {
-    counts: { toppings: 0, pizzas: 0, peels: 0, effects: 0 },
-    noEffects: { toppings: [], pizzas: [], peels: [] },
-    notShown: { toppings: [], pizzas: [], peels: [] },
+    counts: { toppings: 0, pizzas: 0, peels: 0, pizzeria: 0, golden: 0, effects: 0 },
+    noEffects: { toppings: [], pizzas: [], peels: [], pizzeria: [], golden: [] },
+    notShown: { toppings: [], pizzas: [], peels: [], pizzeria: [] },
     cardOnly: { toppings: [], pizzas: [] },
     outlives: [],
     gated: 0,
@@ -144,6 +147,7 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
   const r = g.core.run;
   const was = { owned: { ...r.owned }, armed: [...r.armed], ability: g.core.ability, table: g.core.pizzas.map((p: AnyScene) => p.type.id) };
   const peelsBefore = [...save.peels];
+  const metaBefore = { ...save.meta };
   const table = (ids: string[]) => {
     g.core.possessedPizza = null;
     for (const p of g.core.pizzas) p.destroy();
@@ -208,7 +212,25 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
       const v: BuildView = g.statsView();
       if (!chipsOf(v).has('peel')) out.notShown.peels.push(id);
     }
+    // ——— the Pizzeria's upgrades (a stat's from its own source on STATS; the rest show in the Pizzeria) ———
+    g.core.ability = was.ability;
+    for (const m of META) {
+      out.counts.pizzeria++;
+      if (!m.effects.some(doesSomething)) out.noEffects.pizzeria.push(m.id);
+      adapt(`pizzeria ${m.id}`, m.effects);
+      if (!m.effects.some((e) => e.kind === 'stat')) continue;
+      save.meta = { [m.id]: 1 };
+      const v: BuildView = g.statsView();
+      if (!chipsOf(v).has(Source.Meta(m.id))) out.notShown.pizzeria.push(m.id);
+    }
+    // ——— the Golden Menu (each item shows in the shop) ———
+    for (const it of GOLDEN_MENU) {
+      out.counts.golden++;
+      if (!it.effects.some(doesSomething)) out.noEffects.golden.push(it.id);
+      adapt(`golden ${it.id}`, it.effects);
+    }
   } finally {
+    save.meta = metaBefore;
     r.owned = was.owned;
     r.armed = was.armed;
     g.core.ability = was.ability;

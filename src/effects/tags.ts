@@ -65,6 +65,8 @@ export type TagId =
   | `charge:${string}`
   | `rule:${string}`
   | `outlives:${string}`
+  | `setup:${string}`
+  | `run:${string}`
   | 'summons';
 
 export const Tag = {
@@ -95,5 +97,9 @@ export const Tag = {
   Rule: (id: string): TagId => `rule:${id}`,
   /** Why a trigger runs whatever its pizzas' state (src/effects/trigger.ts Outlives). */
   Outlives: (why: string): TagId => `outlives:${why}`,
+  /** A number the run starts from (src/effects/setup.ts). */
+  Setup: (id: string): TagId => `setup:${id}`,
+  /** A run action outside play: the shop's, a new run's (src/effects/runActions.ts). */
+  Run: (a: string): TagId => `run:${a}`,
   Summons: 'summons' as TagId,
 } as const;

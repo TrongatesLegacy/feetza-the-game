@@ -3,6 +3,7 @@
 
 import type { UpgradeKind, Rarity } from '../data/upgrades';
 import type { PizzaRarity } from '../data/pizzaRarity';
+import type { GoldenId } from '../data/shopNames';
 
 export interface ShopCard {
   id: string;
@@ -75,7 +76,7 @@ export interface ShopOffer {
 }
 
 export interface GoldenItem {
-  id: 'rebake' | 'enhance' | 'reroll' | 'topping' | 'fresh';
+  id: GoldenId;
   name: string;
   desc: string;
   cost: number;

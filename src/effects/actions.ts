@@ -151,6 +151,8 @@ export interface ThrowData {
 /** An action that works on the feet of moment M (never: whatever the moment). M is a type only: the trigger it's
  *  given to accepts only its own moment's (Target.Killed only in an OnKill…). */
 export type Act<M extends Moment = never> = ActionData & { readonly __moment?: M };
+/** The meter's top-up (Action.Meter): an action in play, and at a new run's start (Effect.RunStart). */
+export type MeterAct = Act & { a: 'meter'; add: Percent };
 /** One or more actions (a trigger always does something). */
 export type Acts<M extends Moment = never> = readonly [Act<M>, ...Act<M>[]];
 
@@ -251,7 +253,7 @@ export const Action = {
   /** One more free reroll in the next shop. */
   Reroll: kind('reroll', (): Act => ({ a: 'reroll' })),
   /** Fill the Peel Slam's meter by a share (× strength), never past full. */
-  Meter: kind('meter', (add: Percent): Act => ({ a: 'meter', add })),
+  Meter: kind('meter', (add: Percent): MeterAct => ({ a: 'meter', add })),
   /** Bank Golden Crusts now. */
   Crust: kind('crust', (n: Count): Act => ({ a: 'crust', n })),
   Summon: kind('summon', (ally: AllyId): Act => ({ a: 'summon', ally })),

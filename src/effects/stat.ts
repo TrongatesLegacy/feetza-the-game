@@ -14,6 +14,15 @@
 // any other). `{ atLevel: n }` applies an effect at level n only (Exclusive Menu: each level sets its own discount).
 // The chain is plain data: { op, value, each: { op, value } }. (No lowercase `then` anywhere: an object
 // with a .then method is taken for a promise.)
+//
+// .PerLevel (Add, Sub, Boost, Cut) makes the level part of the value: one modifier of value × level, at the item's
+// level, rather than one per level. The Pizzeria's upgrades read so ("+8% smack damage per level": ×1.16 at LV2, where
+// two Op.Boost(8%) would compound to ×1.1664):
+//
+//   Effect.Stat(Stat.Damage, Op.Boost(Unit.Percent(8)).PerLevel)       Strong Wrists
+//
+// Its data keeps the maker and the value as written ({ op, value, per: { make: 'Boost', value } }), so the total is
+// worked out the way it's written: Boost(Unit.scale(8%, level)).
 
 import { effectKind } from './kind';
 import { isGrowing, Grows, type OpData, type PhaseId, type Value } from './ledger';
@@ -37,6 +46,15 @@ export type OnOp = { op: 'on' };
 export type NoneOp = { op: 'none' };
 /** An op with what each level after the first does instead. */
 export type WithEach<O, E> = O & { readonly each: E };
+/** The makers whose value can grow with the level (.PerLevel). */
+export type PerMaker = 'Add' | 'Sub' | 'Boost' | 'Cut';
+/** A .PerLevel op's maker and its value as written (one level's). */
+export interface PerData {
+  make: PerMaker;
+  value: Value<number>;
+}
+/** An op whose value is × the item's level, as one modifier (.PerLevel). */
+export type WithPer<O> = O & { readonly per: PerData };
 
 /** The ops a chain's EachLevelUp can take (the same makers as Op's): each gives the chain, as plain data. */
 export interface EachOps<O> {
@@ -51,6 +69,8 @@ export interface EachOps<O> {
 }
 /** An op that can be chained (.EachLevelUp is a hidden getter: the op itself stays plain data). */
 export type Chain<O> = O & { readonly EachLevelUp: EachOps<O> };
+/** An op that can also grow with the level (.PerLevel, a hidden getter too). */
+export type PerChain<O> = Chain<O> & { readonly PerLevel: WithPer<O> };
 
 const map = (v: Value<number>, f: (n: number) => number): Value<number> => (isGrowing(v) ? Grows((c) => f(v.at(c)), v.why) : f(v));
 
@@ -72,17 +92,29 @@ function chain<O extends object>(o: O): Chain<O> {
   return o as Chain<O>;
 }
 
+/** o chained, with its hidden .PerLevel too: { ...o, per: { make, value } } (plain data). */
+function perChain<O extends object>(o: O, make: PerMaker, value: Value<number>): PerChain<O> {
+  const c = chain(o);
+  Object.defineProperty(c, 'PerLevel', { get: () => ({ ...o, per: { make, value } }), enumerable: false });
+  return c as PerChain<O>;
+}
+
+/** A .PerLevel op at an item's level: its maker on value × level (Boost(Unit.scale(8%, 3)): ×1.24). */
+export function perOp(p: PerData, level: number): OpData {
+  return (base[p.make] as (v: Value<number>) => OpData)(map(p.value, (n) => n * level));
+}
+
 export const Op = {
   /** Add to the stat (in its add unit: a chance adds a Chance, a multiplier stat a Percent). */
-  Add: <U extends number>(v: Value<U>) => chain(base.Add(v)),
+  Add: <U extends number>(v: Value<U>) => perChain(base.Add(v), 'Add', v),
   /** Take from the stat. */
-  Sub: <U extends number>(v: Value<U>) => chain(base.Sub(v)),
+  Sub: <U extends number>(v: Value<U>) => perChain(base.Sub(v), 'Sub', v),
   /** Multiply it. */
   Mul: (m: Value<Mult>) => chain(base.Mul(m)),
   /** Grow it by a percentage (×(1 + p)). */
-  Boost: (p: Value<Percent>) => chain(base.Boost(p)),
+  Boost: (p: Value<Percent>) => perChain(base.Boost(p), 'Boost', p),
   /** Shrink it by a percentage (×(1 − p)). */
-  Cut: (p: Value<Percent>) => chain(base.Cut(p)),
+  Cut: (p: Value<Percent>) => perChain(base.Cut(p), 'Cut', p),
   /** Set it (the highest set wins, before adds and multipliers). */
   Set: <U extends number>(v: Value<U>) => chain(base.Set(v)),
   /** Turn a flag on. */
@@ -99,10 +131,11 @@ export const Op = {
 
 /** The operations a stat takes, typed by its definition's unit (an EachLevelUp chain's ops too). */
 type OneOp<K extends StatKey> = AddOp<Units[AddUnitOf<K>]> | MulOp | SetOp<Units[UnitOf<K>]> | BoundOp<Units[UnitOf<K>]>;
-export type StatOp<K extends StatKey> = UnitOf<K> extends 'flag' ? OnOp : OneOp<K> | WithEach<OneOp<K> | NoneOp, OneOp<K>>;
+export type StatOp<K extends StatKey> = UnitOf<K> extends 'flag' ? OnOp : OneOp<K> | WithEach<OneOp<K> | NoneOp, OneOp<K>> | WithPer<OneOp<K>>;
 
-/** A stat effect's op as data: the ledger's op (or nothing) at level 1, and what each later level does. */
-export type StatOpData = (OpData | NoneOp) & { each?: OpData };
+/** A stat effect's op as data: the ledger's op (or nothing) at level 1, and what each later level does (or, .PerLevel,
+ *  its maker and value: one modifier of value × level). */
+export type StatOpData = (OpData | NoneOp) & { each?: OpData; per?: PerData };
 
 export interface StatOpts {
   when?: WhenId;
@@ -122,6 +155,7 @@ function makeStat<K extends StatKey>(stat: K, op: StatOp<K>, opts: StatOpts = {}
   const o = op as StatOpData;
   const data: StatOpData = 'value' in o ? { op: o.op, value: o.value } as StatOpData : ({ op: o.op } as StatOpData);
   if (o.each) data.each = o.each;
+  if (o.per) data.per = o.per;
   return { kind: 'stat', stat, op: data, ...opts };
 }
 
@@ -132,15 +166,24 @@ function firstOp(o: StatOpData): OpData | null {
   return first as OpData;
 }
 
-/** The op a level applies: the first at level 1, the EachLevelUp op at every later one (null: nothing). */
+/** The op a level applies: the first at level 1, the EachLevelUp op at every later one (null: nothing). A .PerLevel
+ *  op's is one level's worth (what each level adds: the card's words). */
 export function opAt(o: StatOpData, level: number): OpData | null {
   if (!o.each) return firstOp(o);
   return level <= 1 ? firstOp(o) : o.each;
 }
 
+/** The op the ledger takes at `level` of an item applied at `levels` (applyAll goes through 1…levels): opAt, or for a
+ *  .PerLevel op one modifier at the item's own level, value × level, and nothing at the levels below it. (With
+ *  { atLevel: n } too, it applies only when the item is at n: nothing declares both.) */
+export function opApplied(o: StatOpData, level: number, levels: number): OpData | null {
+  if (!o.per) return opAt(o, level);
+  return level === levels ? perOp(o.per, levels) : null;
+}
+
 export const StatEffect = effectKind('stat', makeStat, {
   apply(e, ctx) {
-    const op = opAt(e.op, ctx.level);
+    const op = opApplied(e.op, ctx.level, ctx.levels ?? ctx.level);
     if (!op || !holds(e.when) || !ctx.ledger) return;
     if (e.atLevel !== undefined && ctx.level !== e.atLevel) return;
     ctx.ledger.add({ stat: e.stat, op, source: ctx.source, phase: e.phase ?? ctx.phase });
@@ -154,6 +197,8 @@ export const StatEffect = effectKind('stat', makeStat, {
     const first = firstOp(e.op);
     const op: StatOpData = first ? { ...s(first) } : { op: 'none' };
     if (e.op.each) op.each = s(e.op.each);
+    // (a .PerLevel value is as written: a percentage or an amount, scaled alike)
+    if (e.op.per) op.per = { ...e.op.per, value: map(e.op.per.value, (n) => n * k) };
     return { ...e, op };
   },
   tags: (e) => [Tag.Stat(e.stat), Tag.Op(e.op.op), ...(e.op.each ? [Tag.Each(e.op.each.op)] : [])],

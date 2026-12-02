@@ -49,6 +49,10 @@ export type FootTarget<M extends Moment = never> = FootTargetData & { readonly _
 /** A pizza target, as data. */
 export type PizzaTargetData = { to: 'weakestPizza' } | { to: 'everyPizza' } | { to: 'neighbours' } | { to: 'stalestPizza' };
 export type PizzaTarget = PizzaTargetData & { readonly __pizza?: true };
+/** A pizza the shop's actions work on (src/effects/runActions.ts): a lost one, or one the player picks. Its own type,
+ *  so no in-play action can take it. */
+export type LostPizzaTarget = { to: 'lostPizza' } & { readonly __shop?: true };
+export type ChosenPizzaTarget = { to: 'chosenPizza' } & { readonly __shop?: true };
 
 const moment =
   <M extends Moment>(m: M) =>
@@ -101,6 +105,12 @@ export const Target = {
   Neighbours: { to: 'neighbours' } as PizzaTarget,
   /** Your stalest pizza (freshness). */
   StalestPizza: { to: 'stalestPizza' } as PizzaTarget,
+
+  // ——— pizzas, in the shop ———
+  /** A destroyed pizza (the first on the table). */
+  LostPizza: { to: 'lostPizza' } as LostPizzaTarget,
+  /** A pizza the player picks (the shop's picker opens first). */
+  ChosenPizza: { to: 'chosenPizza' } as ChosenPizzaTarget,
 } as const;
 
 /** The moment's own foot (Target.Killed, Smacked, Stomper…), with no radius. */

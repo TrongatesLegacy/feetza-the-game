@@ -3,7 +3,7 @@
 
 import { STORAGE_KEY } from '../config';
 import type { HeatId } from '../data/difficulty';
-import { META_COSTS_V1 } from '../data/meta';
+import { META_COSTS_V1 } from '../data/metaCosts';
 import { STAGES, STAGES_PER_ACT } from '../data/stages';
 import type { RunSnapshot } from '../game/snapshot';
 import { PizzaId, Route } from '../data/pizzaNames';

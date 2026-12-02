@@ -118,7 +118,7 @@ try {
   effectProblems.push(...fx.problems);
   const reasons = {};
   for (const o of fx.outlives) reasons[o.split(': ').pop()] = (reasons[o.split(': ').pop()] ?? 0) + 1;
-  console.log(`Effects audit: ${fx.counts.toppings} toppings, ${fx.counts.pizzas} pizzas, ${fx.counts.peels} peels, ${fx.counts.effects} effects; ${fx.problems.length ? `${fx.problems.length} problem(s)` : 'every item declares an effect and shows'}; off-switch: ${fx.gated} field-wide or own triggers held by it, ${fx.outlives.length} outliving their pizzas (${Object.entries(reasons).map(([k, v]) => `${v} ${k}`).join(', ')}), ${fx.ownRules} rules read the pizza's own perk`);
+  console.log(`Effects audit: ${fx.counts.toppings} toppings, ${fx.counts.pizzas} pizzas, ${fx.counts.peels} peels, ${fx.counts.pizzeria} Pizzeria upgrades, ${fx.counts.golden} Golden Menu items, ${fx.counts.effects} effects; ${fx.problems.length ? `${fx.problems.length} problem(s)` : 'every item declares an effect and shows'}; off-switch: ${fx.gated} field-wide or own triggers held by it, ${fx.outlives.length} outliving their pizzas (${Object.entries(reasons).map(([k, v]) => `${v} ${k}`).join(', ')}), ${fx.ownRules} rules read the pizza's own perk`);
   // every topping and pizza in its role's file (src/devItemRoles.ts), with its own tests
   const roles = await evalJs('return F.itemRoles()');
   roleProblems.push(...roles.problems);

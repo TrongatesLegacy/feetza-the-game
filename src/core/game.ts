@@ -31,6 +31,7 @@ import type { PeelBus } from '../game/peelBus';
 import { Run, endlessPlus, type WavePlan } from '../game/Run';
 import { UPGRADES } from '../content/toppingData';
 import { Rarity, UpgradeKind, kindOf } from '../data/upgrades';
+import { runStartActs } from '../data/meta';
 import { pick, rng } from './rng';
 import type { Deal } from '../game/shopDeals';
 import type { EventId } from './waveEvents';
@@ -559,12 +560,14 @@ export class Game<F extends FootState, P extends PizzaState> {
    *  and a dev start's kit (`kit`: the wave it begins at; `act2`: the old Act 2 start) or tips. */
   begin(o: { endless: boolean; endlessPlus: boolean; kit: number | null; act2: boolean; tips?: number }): void {
     const run = this.run;
-    // meta perks at run start
-    if (save.meta.headstart) {
-      const rares = UPGRADES.filter((u) => u.rarity === Rarity.Rare && kindOf(u) === UpgradeKind.Permanent);
-      run.owned[pick(rares).id] = 1;
+    // the Pizzeria's run-start upgrades (Effect.RunStart: Pre-Heated Peel's full meter, Head Start's topping)
+    for (const a of runStartActs(save.meta)) {
+      if (a.a === 'meter') run.super = Math.min(1, run.super + a.add);
+      else {
+        const pool = UPGRADES.filter((u) => u.rarity === a.rarity && kindOf(u) === UpgradeKind.Permanent);
+        run.owned[pick(pool).id] = 1;
+      }
     }
-    if (save.meta.preheat) run.super = 1;
     run.endless = o.endless;
     this.perkKit.runStart();
     endlessPlus.on = run.endless && o.endlessPlus;

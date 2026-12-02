@@ -1,6 +1,6 @@
 # Effects plan: one plug-and-play system for perks, toppings and peels
 
-Status: **approved; step 1 done (2026-11-27, branch effects-1): units, stat definitions, the modifier ledger, STATS from the ledger. Step 2 done (2026-11-28, branch effects-2): the balance sim made repeatable, the golden check, the trigger bus, the perks' behaviours ported (most families), one deal function for shop cards, and typed names for sources, tags and units. Step 4's lint rules done early (2026-11-28, branch effects-lint): `npm run lint` and `npm run check`. Tron's four rule decisions (2026-11-28, branch rules-1): reach cuts on the base, Exclusive Menu redesigned, a possessed pizza's perks all stop, looks on cosmetic randomness. Readable item declarations (2026-11-28, branch items-1, pulled forward from step 4): typed rarity and item names, named item fields, card text generated from the effects, the shop card's fixed slots. Step 3 done (2026-11-28, branch effects-3): the leftover perk families, the Legendaries, the toppings (no game code tests a topping's id) and the peels on the effect system, and `F.effectsAudit()`. Step 4 done (2026-11-28, branch effects-4): the refactor is complete. The peels' triggers on a bus, the last 23 pizzas declared, shared area actions, one off-switch rule, and the guards on (types, the audit in `npm run check`, two lint rules). The balance sim repeats itself (2026-11-28, branch sim-repeat): four more leaks fixed, every seeded run identical every field, `npm run sim:repeat`. Pizzas declared like toppings (2026-11-29, branch core-4): typed names, one builder, each pizza's effects on the pizza, its card text generated. Procs and peel abilities (2026-11-29, branch effects-procs): one vocabulary for the peels' abilities, the toppings' procs and the pizzas' triggers (a trigger and its typed actions, chains for options, looks on the item, a named palette), the old shorthand gone.** See "Step 1: what was built", "Step 2: what was built", "Lint rules", "Rule decisions", "Item declarations and card text", "Step 3: what was built", "Step 4: what was built", "The balance sim repeats itself" "Pizzas declared like toppings" and "Procs and peel abilities" at the end; "How to add a new item" there is the checklist for what comes next.
+Status: **approved; step 1 done (2026-11-27, branch effects-1): units, stat definitions, the modifier ledger, STATS from the ledger. Step 2 done (2026-11-28, branch effects-2): the balance sim made repeatable, the golden check, the trigger bus, the perks' behaviours ported (most families), one deal function for shop cards, and typed names for sources, tags and units. Step 4's lint rules done early (2026-11-28, branch effects-lint): `npm run lint` and `npm run check`. Tron's four rule decisions (2026-11-28, branch rules-1): reach cuts on the base, Exclusive Menu redesigned, a possessed pizza's perks all stop, looks on cosmetic randomness. Readable item declarations (2026-11-28, branch items-1, pulled forward from step 4): typed rarity and item names, named item fields, card text generated from the effects, the shop card's fixed slots. Step 3 done (2026-11-28, branch effects-3): the leftover perk families, the Legendaries, the toppings (no game code tests a topping's id) and the peels on the effect system, and `F.effectsAudit()`. Step 4 done (2026-11-28, branch effects-4): the refactor is complete. The peels' triggers on a bus, the last 23 pizzas declared, shared area actions, one off-switch rule, and the guards on (types, the audit in `npm run check`, two lint rules). The balance sim repeats itself (2026-11-28, branch sim-repeat): four more leaks fixed, every seeded run identical every field, `npm run sim:repeat`. Pizzas declared like toppings (2026-11-29, branch core-4): typed names, one builder, each pizza's effects on the pizza, its card text generated. Procs and peel abilities (2026-11-29, branch effects-procs): one vocabulary for the peels' abilities, the toppings' procs and the pizzas' triggers (a trigger and its typed actions, chains for options, looks on the item, a named palette), the old shorthand gone. The Pizzeria and the Golden Menu (2026-12-02, branch meta-effects): the Pizzeria's upgrades and the Golden Menu's items declared as effects, their text generated.** See "Step 1: what was built", "Step 2: what was built", "Lint rules", "Rule decisions", "Item declarations and card text", "Step 3: what was built", "Step 4: what was built", "The balance sim repeats itself" "Pizzas declared like toppings", "Procs and peel abilities" and "The Pizzeria and the Golden Menu" at the end; "How to add a new item" there is the checklist for what comes next.
 
 ## The problem
 
@@ -1011,3 +1011,113 @@ In the items' declarations and the code that builds actions at run time (`src/co
 - **The peel's adapters set their own options** (the proc kill's delay and `NotByAbility`, a timer's `Cond.Ready`, the peel's clock): an ability or proc declaring one of those, or an `Action.Later` among a peel's own actions, is logged in the dev build (`checkAdapted`), not combined.
 - **The lint rule matches names by spelling**: an alias (`Effect as E`) or an options object passed through a variable isn't seen, and a one-letter helper called `T()` in game code would be flagged.
 - **No temporary wrapper** was left: `Effect.Proc`, `Action.Ability` and `Effect.OnSlam` are gone, and `Effect.PeelClock` is the peel bus's own clock kind (it was `Effect.Charged`), not a wrapper.
+
+## The Pizzeria and the Golden Menu (2026-12-02, branch meta-effects)
+
+The last two groups that changed play outside the effects API: the Pizzeria's permanent upgrades (`META`, `src/data/meta.ts`) had hand-written `desc` strings and were applied by code that knew each id (`Run.buildLedger`'s four stats, `save.meta.pies`, `.table`, `.indecisive`, `.preheat`, `.headstart` read where they mattered), and the Golden Menu's five items were a hand-built list in the shop with their words, limits and actions inline. Both are declared now, in the vocabulary every topping and pizza uses, and their text is generated from what they declare. A refactor: the golden check shows no differences, prices, limits, availability and the "Used at wave N" note are as they were.
+
+### How an upgrade is declared
+
+```ts
+// src/data/meta.ts
+Pizzeria({
+  id: MetaId.Wrists, name: 'Strong Wrists', icon: '💪',
+  costs: [75, 150, 250, 400, 600],
+  effects: [
+    Effect.Stat(
+      Stat.Damage,
+      Op.Boost(Unit.Percent(8)).PerLevel,
+    ),
+  ],
+}),
+```
+
+- **Its id is typed**: `MetaId` (`src/data/shopNames.ts`, a leaf beside `GoldenId`); the strings underneath are the ones saves keep (`save.meta`, `save.metaSpent`).
+- **Its effects** (at least one: `effects: Effects`), applied at its level:
+  - a stat it changes: `Effect.Stat` on the run's ledger (`Run.buildLedger`, Phase.Build, before the toppings, in the Pizzeria's order), **from its own source**, `Source.Meta(MetaId.X)` (`'meta:wrists'`). STATS gives each its own chip (its icon and name; its tooltip "Pizzeria upgrade, LV2: +8% smack damage per level"), where there was one "Pizzeria upgrades" chip for all four. `RUN_META` and `META_SOURCE` are gone.
+  - a number the run starts from: `Effect.Setup(Setup.X, Op.Add(Unit.Count(n)))` (below);
+  - what it does as a new run begins: `Effect.RunStart(…actions)` (below).
+- **Its text** is `pizzeriaText(m)` (`src/game/shopText.ts`): its effects' `describe()`, joined. No upgrade needs an override.
+
+| Upgrade | Declares |
+|---|---|
+| Strong Wrists | `Effect.Stat(Stat.Damage, Op.Boost(Unit.Percent(8)).PerLevel)` |
+| Tip Culture | `Effect.Stat(Stat.CoinMult, Op.Add(Unit.Percent(10)).PerLevel)` |
+| Bigger Pies | `Effect.Setup(Setup.Slices, Op.Add(Unit.Count(1)).PerLevel)` |
+| Lucky Apron | `Effect.Stat(Stat.Luck, Op.Add(Unit.Count(1)).PerLevel)` |
+| Second Opinion | `Effect.Stat(Stat.FreeRerolls, Op.Add(Unit.Count(1)).PerLevel)` |
+| Pre-Heated Peel | `Effect.RunStart(Action.Meter(Unit.Percent(100)))` |
+| Head Start | `Effect.RunStart(RunAction.Topping(Rarity.Rare))` |
+| Extra Table Space | `Effect.Setup(Setup.Pizzas, Op.Add(Unit.Count(1)))` |
+| Indecisive Chef | `Effect.Setup(Setup.ToppingCards, Op.Add(Unit.Count(1)))` |
+
+### How a Golden Menu item is declared
+
+```ts
+// src/data/goldenMenu.ts
+Golden({
+  id: GoldenId.Reroll, name: 'Golden Reroll',
+  cost: 25,
+  perRun: 2,
+  effects: [
+    Effect.Bought(RunAction.Reroll(Guarantee.Rarest)),
+  ],
+}),
+```
+
+- `cost` (Golden Crusts, before the Golden Menu's discounts: Golden Ticket, Owner's Discount, Royal Wedding, as before), `doubles` (its price doubles with each one bought this run: Enhance a Pizza, `Run.enhanceCost(cost)`, which counts `enhanceUses` as it always did), `perRun` (how many a run may buy) and its effects: what it does when it's bought, `Effect.Bought(…run actions)`.
+- **The shop reads them** (`Shop.goldenItem`, `src/core/shop.ts`): its price, its text (`goldenText`, with the shop's rarest rarity and how many are left) and whether it's on offer. Each action may say why it can't be done: first a rule of the run's (`Revive`: "Off on Inferno", from the heat's `rebake`; `Card(r)`: "From wave 10", while that rarity isn't dealt; `Freshen`: "Freshness is off"), then the item's `perRun` ("Used at wave N" for one a run, "Used twice" for two), then nothing to do it to (`Revive`: "No pizza lost"; `Enhance`: "All enhanced"). That's the order each note came in before. One pick a shop, "Bought this shop" and "One per shop" are the shop's, as before.
+- **Buying it** (`Shop.golden`) runs its actions in order (`goldenAct`); an `Enhance(Target.ChosenPizza)` opens the pizza picker first and pays once a pizza is picked, as before. No id is checked: the shop asks the item what it does.
+- `GoldenItem['id']` (the shop's state) is a `GoldenId`.
+
+| Item | Declares |
+|---|---|
+| Golden Rebake | `cost: 40, perRun: 1`, `Effect.Bought(RunAction.Revive(Target.LostPizza))` |
+| Enhance a Pizza | `cost: 30, doubles: true`, `Effect.Bought(RunAction.Enhance(Target.ChosenPizza))` |
+| Golden Reroll | `cost: 25, perRun: 2`, `Effect.Bought(RunAction.Reroll(Guarantee.Rarest))` |
+| Golden Topping | `cost: 60, perRun: 1`, `Effect.Bought(RunAction.Card(Rarity.Legendary))` |
+| Fresh Batch | `cost: 30, perRun: 1`, `Effect.Bought(RunAction.Freshen(Target.EveryPizza))` |
+
+### What was added to the vocabulary
+
+- **`.PerLevel`** on `Op.Add`, `Sub`, `Boost` and `Cut` (`src/effects/stat.ts`): the level goes into the value, one modifier of value × level at the item's own level (`perOp`, `opApplied`; `applyAll` now tells each effect the item's level, `EffectCtx.levels`). `EachLevelUp` wasn't the right shape for the Pizzeria: a topping's levels each add a modifier, so `Op.Boost(8%).EachLevelUp.Boost(8%)` compounds (×1.08² at LV2, ×1.469 at LV5, where Strong Wrists has always given ×1.16 and ×1.40), and five adds of 10% one by one can differ from one add of 50% in the last bit. The data keeps the maker and the value as written (`per: { make: 'Boost', value: 0.08 }`), so the total is worked out exactly as the old code did (`Op.Boost(Unit.scale(Unit.Percent(8), level))`). Its words add " per level" ("+8% smack damage per level"), or ", more each level" to words with no number in them ("Rarer cards and more golden feet, more each level"). Any item can use it; only the Pizzeria does.
+- **`Effect.Setup(Setup.X, op)`** (`src/effects/setup.ts`): a number the run starts from that isn't a stat, with its base: `Setup.Slices` (a pizza's slices, `BASE_SLICES`), `Setup.Pizzas` (the table at the start, 3), `Setup.ToppingCards` (a shop's usual topping cards, 3: `usualCards`). The game asks for the number (`setupOf(save.meta, Setup.X)`, `src/data/meta.ts`: the base plus what the upgrades add at their levels), never for an upgrade: a new pizza on the table (the shop's and the scene's), the starting lineup (the scene, the menu, "Play again"), the shop's cards. Its words come from its definition ("Start with 4 pizzas instead of 3", "4 topping cards in every shop, not 3"). Not a stat on purpose: a new stat would show in the golden snapshot (every mixed build has the Pizzeria's upgrades), and these numbers are read before a run's stats exist.
+- **`Effect.RunStart(…actions)`** (`src/effects/runStart.ts`): a new run's start (not a resumed one). The core runs its actions as the run begins (`Game.begin`, `runStartActs(save.meta)`: in the Pizzeria's order, once for each level): `Action.Meter(add)` fills the meter (never past full; `Action.Meter` is the in-play one, its type narrowed to `MeterAct` so a run's start can take it) and `RunAction.Topping(rarity)` owns a random permanent topping of that rarity at LV1 (its draw where Head Start's always was). Words: "Start every run with …".
+- **`Effect.Bought(…actions)`** (`src/effects/bought.ts`): the moment a Golden Menu item is bought, run by the shop. Words: its actions', with what the shop knows (`boughtWords(e, { rarest })`: "Reroll with an epic").
+- **Run actions** (`src/effects/runActions.ts`, under `RunAction.`): `Revive(Target.LostPizza)` (a destroyed pizza back with full slices, fully fresh), `Enhance(Target.ChosenPizza)`, `Freshen(Target.EveryPizza | StalestPizza)` (back to full freshness), `Reroll(Guarantee.Rarest)` (the shop's unbought cards dealt again, one of the rarest rarity dealt now guaranteed), `Card(rarity)` (one more card on the shelf), `Topping(rarity)`. A type of their own (`RunActData`), so no trigger in play can take one, nor a Golden Menu item a foot's action; their data names its list `does`, so the in-play runners and the audit's walkers (which read a trigger's `actions`) never see them.
+- **Targets**: `Target.LostPizza` and `Target.ChosenPizza`, each a type of its own (`LostPizzaTarget`, `ChosenPizzaTarget`), so no in-play action takes them.
+- **Sources**: `Source.Meta(id)` (was the one key `'meta'`); `readSource` gives `{ s: 'meta', id }`.
+- **Tags**: `Tag.Setup(id)`, `Tag.Run(kind)` (and `run:start`, `run:bought`).
+- **The effects audit** (`F.effectsAudit()`, in `npm run golden`) covers the 9 upgrades and the 5 items: every adapter on every effect; each declares something; an upgrade that changes a stat must show on STATS under its own source.
+- `META_COSTS_V1` (Reset's refund for veterans' old prices) moved to its own leaf, `src/data/metaCosts.ts`: the save loads it, and `src/data/meta.ts` now loads the effects, which load the save (a cycle at load time otherwise).
+
+### Text before and after
+
+| Item | Before | After |
+|---|---|---|
+| Strong Wrists | +8% smack damage per level | the same |
+| Tip Culture | +10% tips per level | the same |
+| Bigger Pies | +1 slice on every pizza per level | the same |
+| Lucky Apron | Better upgrade rarities | Rarer cards and more golden feet, more each level (Luck's own words: it does both) |
+| Second Opinion | +1 free reroll in every shop | +1 free reroll in every shop per level (LV2 gives 2) |
+| Pre-Heated Peel | Start every run with a full meter (Peel Slam or ability) | the same |
+| Head Start | Start each run with a rare topping | Start every run with a rare topping |
+| Extra Table Space | Start with 4 pizzas instead of 3 | the same |
+| Indecisive Chef | 4 topping cards in every shop, not 3 | the same |
+| Golden Rebake | A destroyed pizza back with full slices | the same |
+| Enhance a Pizza | Pick a pizza: its perk gets about 50% stronger for the rest of the run. The price doubles each time. | the same |
+| Golden Reroll | Reroll with an epic · 2 left (the rarest rarity dealt, the uses left) | the same |
+| Golden Topping | A guaranteed legendary card | the same |
+| Fresh Batch | Every pizza back to full freshness | the same |
+| STATS | one "Pizzeria upgrades" chip (🏪, "Strong Wrists LV2 · Tip Culture LV1") | a chip per upgrade (💪 Strong Wrists, "Pizzeria upgrade, LV2: +8% smack damage per level") |
+
+The notes ("Off on Inferno", "No pizza lost", "All enhanced", "Used twice", "From wave 10", "Freshness is off", "Used at wave N", "Used this run", "Bought this shop", "One per shop") are word for word.
+
+### Checks
+
+- `npm run check` passes: types, the lint rules' tests and the lint, the golden check: **no differences** (1,286 builds; every mixed build has random Pizzeria levels), the effects audit with the 9 upgrades and 5 items, every topping's and pizza's text fits.
+- `npm run sim:repeat` passes.
+- **`?dev`** (own Vite on 5643, own cache; one headless Chrome on 9643): bought Strong Wrists ×2, Tip Culture, Bigger Pies, Second Opinion, Pre-Heated Peel, Extra Table Space and Indecisive Chef in the Pizzeria, then Head Start and Lucky Apron; a new run began with 4 pizzas of 9 slices, a full meter and a random Rare (Crust Armour), and STATS named Strong Wrists on smack damage, Tip Culture on tips, Lucky Apron on luck and Second Opinion on free rerolls, each with its level and line. The shop dealt 4 topping cards. Each Golden Menu item used once (wave 40): Rebake brought the lost pizza back 8/8 and fully fresh, Reroll dealt four new cards with a Legendary, Topping added a fifth (a Legendary), Fresh Batch filled every pizza, Enhance opened the picker and enhanced the Margherita (its next price 60); Inferno's "Off on Inferno" and "From wave 10", Mild's "Freshness is off", two rerolls' "Used twice". No console errors.
+- **Screenshots** (`scratchpad/meta-effects/`): the Pizzeria at desktop (1280×720) and phone (844×390), the shop's Golden Menu (and a tooltip) at both, STATS with the upgrades' chips at both. `F.contrast()` and `F.layout()` are clean, but for the pizza tier tabs (by design) and, on a phone, a dead pizza's EATEN stamp (4.2, unchanged by this).
+
+- **Review:** an independent review of the diff found no behaviour difference (the stat numbers worked out the same way, the ledger's order, the random draws, the Golden Menu's prices, notes and their order, the setup numbers, the load order, the old `'meta'` key, save compatibility). Fixed from it: each declaration takes only the kinds its runner runs (an upgrade `Stat`, `Setup` or `RunStart`; a Golden Menu item `Bought`; `Effect.RunStart` a `ToppingAct` or the meter; `Effect.Bought` the shop's actions), so a run action nothing would run doesn't compile; `RunAction.Freshen` does nothing (and says so in the dev build) for a target other than every pizza or the stalest; the title screen's table reads the setup's base; comments on `.PerLevel` with `atLevel` and on a setup's words. Kept: "+1 free reroll in every shop per level" (it reads plainly), and the shop actions' kinds named apart from the in-play ones (`redeal`, `refresh`).

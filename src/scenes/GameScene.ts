@@ -7,14 +7,14 @@ import type { Clickable } from '../core/clickables';
 import { EVENT_CRUST_CAP } from '../core/combat';
 import Phaser from 'phaser';
 import { BACKDROPS, type ArenaId, type BackdropId } from '../art/backdrops';
-import { BASE_SLICES, COMBO_BASE_WINDOW, H, PIZZA_Y, W } from '../config';
+import { COMBO_BASE_WINDOW, H, PIZZA_Y, W } from '../config';
 
 import { PEEL_HEATS, type HeatId } from '../data/difficulty';
 import { FEET, FOOT_BY_ID, OUCH } from '../data/feet';
-import { META, MILESTONES } from '../data/meta';
+import { META_BY_ID, MILESTONES, setupOf } from '../data/meta';
+import { pizzeriaText } from '../game/shopText';
 import { readSource, type SourceKey } from '../effects/source';
-import { RUN_META } from '../game/Run';
-import { Trick } from '../effects';
+import { Setup, Trick } from '../effects';
 import { PIZZAS, PIZZA_BY_ID } from '../content/pizzaData';
 import { setPerkWave } from '../data/perkWave';
 import { buildView, topSrc, type BuildView, type Src, type TablePizza } from '../game/buildStats';
@@ -898,8 +898,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     const snap = this.start.snapshot;
     if (snap) this.core.saves.restore(snap);
     else {
-      const slices = BASE_SLICES + (save.meta.pies ?? 0);
-      const ids = this.start.act2 || this.start.kit ? randomLineup(5) : this.start.lineup?.length ? this.start.lineup : randomLineup(save.meta.table ? 4 : 3);
+      const slices = setupOf(save.meta, Setup.Slices);
+      const ids = this.start.act2 || this.start.kit ? randomLineup(5) : this.start.lineup?.length ? this.start.lineup : randomLineup(setupOf(save.meta, Setup.Pizzas));
       ids.forEach((id, i) => this.core.shop.addPizza(id, slices, false, FRESH_START[i % FRESH_START.length]));
       this.core.shop.layoutPizzas(false);
     }
@@ -1286,7 +1286,6 @@ export class GameScene extends Phaser.Scene implements Arena {
     // what made each number: the ledger's breakdown, its sources as "from" chips
     const peelDef = PEEL_BY_ID[this.core.peelId];
     const peelImg = peelDef ? peelThumbURL(this.core.peelId, 96) : '';
-    const metas = META.filter((m) => (save.meta[m.id] ?? 0) > 0 && RUN_META.includes(m.id));
     const source = (id: SourceKey): Omit<Src, 'tone'> | null => {
       const s = readSource(id);
       switch (s.s) {
@@ -1296,8 +1295,11 @@ export class GameScene extends Phaser.Scene implements Arena {
           const p = this.core.perkKit.pizzaOf(id, this.allPizzas());
           return p ? { key: `pizza:${p.type.id}`, name: p.type.name, img: pizzaPortraitURL(p.type.id), tip: p.perkLine } : null;
         }
-        case 'meta':
-          return { key: 'meta', name: 'Pizzeria upgrades', icon: '🏪', tip: metas.map((m) => `${m.name} LV${save.meta[m.id]}`).join(' · ') };
+        case 'meta': {
+          // (a Pizzeria upgrade: its own chip, its level and its line)
+          const m = META_BY_ID[s.id];
+          return m ? { key: id, name: m.name, icon: m.icon, tip: `Pizzeria upgrade, LV${save.meta[m.id] ?? 0}: ${pizzeriaText(m)}` } : null;
+        }
         case 'peel':
           return { key: 'peel', name: peelDef?.name ?? this.core.ability?.name ?? 'Peel', img: peelImg };
         case 'ghost':
@@ -2076,7 +2078,7 @@ export class GameScene extends Phaser.Scene implements Arena {
             .map((p) => p.id),
           next: nextLockedPizza(PIZZAS),
           victory,
-          again: () => restart({ lineup: randomLineup(save.meta.table ? 4 : 3), heat: r.heat, endless: r.endless, endlessPlus: endlessPlus.on }),
+          again: () => restart({ lineup: randomLineup(setupOf(save.meta, Setup.Pizzas)), heat: r.heat, endless: r.endless, endlessPlus: endlessPlus.on }),
           menu: () => {
             ui.closeAll();
             this.scene.start('Menu');

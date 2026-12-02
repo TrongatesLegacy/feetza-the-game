@@ -6,7 +6,7 @@ import { FEET, FOOT_BY_ID, type FootType } from '../data/feet';
 import { PIZZA_BY_ID } from '../content/pizzaData';
 import type { PizzaPerk } from '../data/pizzaNames';
 import type { PizzaType } from '../data/pizzaDefs';
-import { MILESTONES, type Milestone } from '../data/meta';
+import { META, MILESTONES, type Milestone } from '../data/meta';
 import { PIZZERIA_SPECIAL_MARKUP } from '../data/pizzaRarity';
 import { BOSS_CREW, JOURNEY_WAVES, MINI_ESCORT, MINI_WAVE, STAGES, STAGES_PER_ACT, WAVES_PER_STAGE } from '../data/stages';
 import { CONSUMABLE_COOLDOWN, Needs, NeedsMeter, RARITY_DEFS, Rarity, UpgradeKind, baseStats, kindOf, liftedMax, type OfferEnv, type Stats, type Upgrade } from '../data/upgrades';
@@ -25,10 +25,6 @@ import { Route } from '../data/pizzaNames';
 /** Golden Crusts for the first time you ever beat a main boss (on top of the usual 5). */
 export const FIRST_KILL_CRUSTS = 20;
 
-/** The Pizzeria upgrades the run's stats read (one "Pizzeria upgrades" source on the STATS tab). */
-export const RUN_META = ['wrists', 'tips', 'apron', 'opinion'];
-/** The ledger source of the Pizzeria's upgrades. */
-export const META_SOURCE = Source.Meta;
 /** The ledger source of the Ghost's possession. */
 export const GHOST_SOURCE = Source.Ghost;
 
@@ -529,26 +525,12 @@ export class Run {
   buildLedger(seats: TableSeat[], peel: PeelStats[] = [], enhanced: PizzaPerk[] = []): Ledger {
     const L = new Ledger();
     const build = (source: SourceRef, list: readonly EffectData[], levels = 1) => applyAll(list, { ledger: L, source, phase: Phase.Build }, levels);
-    // the Pizzeria's upgrades
-    const meta = (id: string) => this.meta(id);
-    const metaFx: EffectData[] = [];
-    if (meta('wrists')) metaFx.push(Effect.Stat(
-      Stat.Damage,
-      Op.Boost(Unit.scale(Unit.Percent(8), meta('wrists'))),
-    ));
-    if (meta('tips')) metaFx.push(Effect.Stat(
-      Stat.CoinMult,
-      Op.Add(Unit.scale(Unit.Percent(10), meta('tips'))),
-    ));
-    if (meta('apron')) metaFx.push(Effect.Stat(
-      Stat.Luck,
-      Op.Add(Unit.Count(meta('apron'))),
-    ));
-    if (meta('opinion')) metaFx.push(Effect.Stat(
-      Stat.FreeRerolls,
-      Op.Add(Unit.Count(meta('opinion'))),
-    ));
-    build(META_SOURCE, metaFx);
+    // the Pizzeria's upgrades, each from its own source (its stats: Strong Wrists, Tip Culture, Lucky Apron, Second
+    // Opinion; their .PerLevel ops one modifier each, value × level)
+    for (const m of META) {
+      const lvl = this.meta(m.id);
+      if (lvl > 0) build(Source.Meta(m.id), m.effects, lvl);
+    }
     // toppings: each level applies the topping's effects once
     for (const [id, lvl] of Object.entries(this.owned)) {
       const u = UPGRADE_BY_ID[id];
@@ -763,9 +745,9 @@ export class Run {
     return true;
   }
 
-  /** Enhance a Pizza's crust price: 30, then doubling each use this run. */
-  enhanceCost(): number {
-    return 30 * 2 ** this.enhanceUses;
+  /** A doubling Golden Menu price (Enhance a Pizza's: its `cost`, doubling with each enhance bought this run). */
+  enhanceCost(cost: number): number {
+    return cost * 2 ** this.enhanceUses;
   }
 
   /** Pay crusts into the bank straight away. */

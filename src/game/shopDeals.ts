@@ -6,7 +6,8 @@ import { UpgradeKind, kindOf, upgradePrice, type Upgrade } from '../data/upgrade
 import { save } from '../systems/save';
 import { DEAL_BLOCK } from './kitState';
 import type { Run } from './Run';
-import { DealRule, Price } from '../effects';
+import { DealRule, Price, Setup } from '../effects';
+import { setupOf } from '../data/meta';
 
 export const MAX_DISCOUNT = 0.6;
 
@@ -23,9 +24,9 @@ export function cardCount(run: Run, base: number): number {
   return Math.max(1, base + run.stats.cardDelta);
 }
 
-/** A shop's usual topping cards before anything changes them: 3 (4 with the Pizzeria's Indecisive Chef). */
+/** A shop's usual topping cards before anything changes them: 3 (4 with the Pizzeria's Indecisive Chef: Setup.ToppingCards). */
 export function usualCards(): number {
-  return 3 + (save.meta.indecisive ? 1 : 0);
+  return setupOf(save.meta, Setup.ToppingCards);
 }
 
 /** The cards a shop deals in all (what STATS' Cards per shop shows): its topping cards (cardCount) and the ledger's

@@ -4,6 +4,7 @@
 import { FEET, FOOT_BY_ID, TRAIT_INFO, howToFor, tellFor, type FootType } from '../data/feet';
 import { crand } from '../systems/cosmeticRandom';
 import { META, MILESTONE_BY_PIZZA } from '../data/meta';
+import { pizzeriaText } from '../game/shopText';
 import { PIZZAS, PIZZA_BY_ID } from '../content/pizzaData';
 import type { PizzaRoute, PizzaType } from '../data/pizzaDefs';
 import { awardMilestones, milestoneProgress } from '../game/Run';
@@ -2225,7 +2226,7 @@ class UI {
             });
             b.disabled = maxed || save.crusts < cost;
             // icon | name + level pips | price, with the description across the full width underneath
-            return h('div', { class: 'meta' }, h('div', { class: 'ic' }, m.icon), h('div', { class: 'nmrow' }, h('div', { class: 'nm' }, m.name), pips), b, h('div', { class: 'ds' }, m.desc));
+            return h('div', { class: 'meta' }, h('div', { class: 'ic' }, m.icon), h('div', { class: 'nmrow' }, h('div', { class: 'nm' }, m.name), pips), b, h('div', { class: 'ds' }, pizzeriaText(m)));
           }),
         ),
       ];

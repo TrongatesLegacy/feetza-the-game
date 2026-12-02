@@ -5,7 +5,7 @@
 // they're bought; the milestones. Plain state; the screen and its windows are the view's (GameLook), called back
 // with these commands.
 
-import { BASE_SLICES, MAX_PIZZAS, PIZZA_Y, W } from '../config';
+import { MAX_PIZZAS, PIZZA_Y, W } from '../config';
 import { ADDS_PIZZA, UPGRADES, UPGRADE_BY_ID } from '../content/toppingData';
 import { PIZZAS, PIZZA_BY_ID, enhancedText } from '../content/pizzaData';
 import type { PizzaType } from '../data/pizzaDefs';
@@ -25,6 +25,10 @@ import { cardCount, counterFreebie, counterPrice, dealBlock, dealCards, freeLunc
 import { usesMeter } from '../game/abilities';
 import type { CounterSnap, RunSnapshot } from '../game/snapshot';
 import { markToppingsSeen, nextLockedPizza, persist, save } from '../systems/save';
+import { setupOf } from '../data/meta';
+import { GOLDEN_MENU, GOLDEN_BY_ID, boughtActs, type GoldenDef } from '../data/goldenMenu';
+import { Setup, type RunActData } from '../effects';
+import { goldenText } from '../game/shopText';
 import type { GoldenItem, ShopCard, ShopOffer, ShopPizza, ShopState, SlotSymbol, SlotsResult, YourTopping } from '../ui/shopTypes';
 import type { PickOption } from '../ui/pickWindows';
 import type { FootState } from './foot';
@@ -389,21 +393,9 @@ export class Shop<F extends FootState, P extends PizzaState> {
         sold: sh.sold.has(u.id),
       };
     });
-    const dead = this.g.pizzas.filter((p) => p.dead);
     const next = nextLockedPizza(PIZZAS);
-    const used = (id: string) => r.goldenUsed[id] ?? 0;
-    // when it was bought (saves from before this have no wave)
-    const usedNote = (id: string) => (r.goldenAt[id] ? `Used at wave ${r.goldenAt[id]}` : 'Used this run');
-    const canEnhance = this.g.alivePizzas().some((p) => !p.enhanced);
-    const best = bestRarity(r.wave);
-    const legOpen = rarityOpen(Rarity.Legendary, r.wave);
-    const golden: GoldenItem[] = [
-      { id: 'rebake', name: 'Golden Rebake', desc: 'A destroyed pizza back with full slices', cost: 40, available: dead.length > 0 && used('rebake') < 1 && this.g.run.heat !== 'inferno', note: this.g.run.heat === 'inferno' ? 'Off on Inferno' : used('rebake') ? usedNote('rebake') : dead.length ? '' : 'No pizza lost' },
-      { id: 'enhance', name: 'Enhance a Pizza', desc: 'Pick a pizza: its perk gets about 50% stronger for the rest of the run. The price doubles each time.', cost: r.enhanceCost(), available: canEnhance, note: canEnhance ? '' : 'All enhanced' },
-      { id: 'reroll', name: 'Golden Reroll', desc: `Reroll with ${best === Rarity.Epic ? 'an' : 'a'} ${best} · ${2 - used('reroll')} left`, cost: 25, available: used('reroll') < 2, note: used('reroll') >= 2 ? 'Used twice' : '' },
-      { id: 'topping', name: 'Golden Topping', desc: 'A guaranteed legendary card', cost: 60, available: legOpen && used('topping') < 1, note: !legOpen ? `From wave ${RARITY_DEFS.legendary.from}` : used('topping') ? usedNote('topping') : '' },
-      { id: 'fresh', name: 'Fresh Batch', desc: 'Every pizza back to full freshness', cost: 30, available: used('fresh') < 1 && this.g.run.heatDef.freshness > 0, note: this.g.run.heatDef.freshness > 0 ? (used('fresh') ? usedNote('fresh') : '') : 'Freshness is off' },
-    ];
+    // the Golden Menu (src/data/goldenMenu.ts): each item's price, text and whether it's on offer, from what it declares
+    const golden: GoldenItem[] = GOLDEN_MENU.map((g) => this.goldenItem(g));
     // Golden Ticket, Owner's Discount; Royal Wedding
     for (const g of golden) g.cost = Math.max(1, Math.round(goldenPrice(r, g.cost) * this.g.perkKit.goldenMult()));
     for (const g of golden) g.available = g.available && save.crusts >= g.cost;
@@ -1057,10 +1049,63 @@ export class Shop<F extends FootState, P extends PizzaState> {
     this.g.build.recompute();
   }
 
+  /** A Golden Menu item as the shop shows it: its price (before the Golden Menu's discounts), its text, and whether
+   *  it's on offer, from what it declares. Each of its actions may say why it can't be done now: first a rule of the
+   *  run's (the heat's rebakes, the rarity not dealt yet, freshness off), then the item's limit a run (`perRun`), then
+   *  nothing to do it to (no pizza lost, every pizza enhanced). */
+  private goldenItem(g: GoldenDef): GoldenItem {
+    const r = this.g.run;
+    const used = r.goldenUsed[g.id] ?? 0;
+    const acts = boughtActs(g);
+    // when it was bought (saves from before this have no wave)
+    const usedNote = g.perRun === 1 ? (r.goldenAt[g.id] ? `Used at wave ${r.goldenAt[g.id]}` : 'Used this run') : `Used ${g.perRun === 2 ? 'twice' : `${g.perRun} times`}`;
+    const why =
+      acts.map((a) => this.goldenOff(a)).find((n) => n !== null) ??
+      (g.perRun !== undefined && used >= g.perRun ? usedNote : null) ??
+      acts.map((a) => this.goldenIdle(a)).find((n) => n !== null) ??
+      null;
+    return {
+      id: g.id,
+      name: g.name,
+      desc: goldenText(g, { rarest: bestRarity(r.wave), used }),
+      cost: g.doubles ? r.enhanceCost(g.cost) : g.cost,
+      available: why === null,
+      note: why ?? '',
+    };
+  }
+
+  /** Why a Golden Menu action can't be done in this run now (null: it can). */
+  private goldenOff(a: RunActData): string | null {
+    const r = this.g.run;
+    switch (a.a) {
+      case 'revive':
+        return r.heatDef.rebake ? null : `Off on ${r.heatDef.name}`;
+      case 'card':
+        return rarityOpen(a.rarity, r.wave) ? null : `From wave ${RARITY_DEFS[a.rarity].from}`;
+      case 'refresh':
+        return r.heatDef.freshness > 0 ? null : 'Freshness is off';
+      default:
+        return null;
+    }
+  }
+
+  /** Why a Golden Menu action has nothing to do now (null: it has). */
+  private goldenIdle(a: RunActData): string | null {
+    switch (a.a) {
+      case 'revive':
+        return this.g.pizzas.some((p) => p.dead) ? null : 'No pizza lost';
+      case 'enhance':
+        return this.g.alivePizzas().some((p) => !p.enhanced) ? null : 'All enhanced';
+      default:
+        return null;
+    }
+  }
+
   golden(id: GoldenItem['id']): void {
     const sh = this.cur;
     const g = sh?.state.golden.find((x) => x.id === id);
-    if (!sh || !g || !g.available || save.crusts < g.cost || sh.goldenBought) return;
+    const def = GOLDEN_BY_ID[id];
+    if (!sh || !g || !def || !g.available || save.crusts < g.cost || sh.goldenBought) return;
     const pay = () => {
       save.crusts -= g.cost;
       this.g.run.goldenUsed[id] = (this.g.run.goldenUsed[id] ?? 0) + 1;
@@ -1068,8 +1113,10 @@ export class Shop<F extends FootState, P extends PizzaState> {
       sh.goldenBought = id;
       this.g.look.sfx('sfx_levelup', { volume: 0.7 });
     };
-    if (id === 'enhance') {
-      // pay once a pizza is picked
+    const acts = boughtActs(def);
+    // an action on a pizza the player picks (Target.ChosenPizza): the picker opens first, and the item is paid for once
+    // one is picked
+    if (acts.some((a) => a.a === 'enhance')) {
       this.g.look.enhancePicker({
         cost: g.cost,
         pizzas: this.shopPizzas(),
@@ -1077,8 +1124,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
           const p = this.g.pizzas[i];
           if (!p || p.dead || p.enhanced || this.cur !== sh || sh.goldenBought || save.crusts < g.cost) return;
           pay();
-          this.g.run.enhanceUses++;
-          this.enhance(p);
+          for (const a of acts) this.goldenAct(a, sh, p);
           persist();
           this.refresh();
         },
@@ -1086,21 +1132,44 @@ export class Shop<F extends FootState, P extends PizzaState> {
       return;
     }
     pay();
-    if (id === 'rebake') {
-      const p = this.g.pizzas.find((x) => x.dead);
-      if (p) {
-        p.revive(p.maxSlices);
-        p.setFresh(p.maxFresh);
-        this.g.look.fx.healBurst(p.x, p.surfaceY);
-      }
-    } else if (id === 'reroll') this.rerollCards(bestRarity(this.g.run.wave));
-    else if (id === 'topping') {
-      const leg = UPGRADES.filter((u) => u.rarity === Rarity.Legendary && this.g.run.offerable(u, this.g.run.wave) && !sh.cards.includes(u));
-      if (leg.length) sh.cards.push(pick(leg));
-    } else if (id === 'fresh') for (const p of this.g.alivePizzas()) if (p.freshOn) p.setFresh(p.maxFresh);
+    for (const a of acts) this.goldenAct(a, sh, null);
     persist();
     this.g.build.recompute();
     this.refresh();
+  }
+
+  /** Run one of a Golden Menu item's actions (Effect.Bought): `chosen` is the pizza the picker gave, if it opened. */
+  private goldenAct(a: RunActData, sh: ShopRun, chosen: P | null): void {
+    switch (a.a) {
+      case 'revive': {
+        const p = this.g.pizzas.find((x) => x.dead);
+        if (p) {
+          p.revive(p.maxSlices);
+          p.setFresh(p.maxFresh);
+          this.g.look.fx.healBurst(p.x, p.surfaceY);
+        }
+        return;
+      }
+      case 'enhance':
+        if (!chosen) return;
+        this.g.run.enhanceUses++;
+        this.enhance(chosen);
+        return;
+      case 'redeal':
+        this.rerollCards(bestRarity(this.g.run.wave));
+        return;
+      case 'card': {
+        const pool = UPGRADES.filter((u) => u.rarity === a.rarity && this.g.run.offerable(u, this.g.run.wave) && !sh.cards.includes(u));
+        if (pool.length) sh.cards.push(pick(pool));
+        return;
+      }
+      case 'refresh': {
+        const ps = this.g.alivePizzas().filter((p) => p.freshOn);
+        const to = a.to.to === 'everyPizza' ? ps : a.to.to === 'stalestPizza' ? [...ps].sort((x, y) => x.fresh - y.fresh).slice(0, 1) : [];
+        for (const p of to) p.setFresh(p.maxFresh);
+        return;
+      }
+    }
   }
 
   next(): void {
@@ -1132,7 +1201,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
 
   /** Put a new pizza on the table: into the given slot (swapping that pizza out), or a new plate. */
   placeNewPizza(id: string, label: string, swapIndex?: number, quiet = false): P | null {
-    const slices = BASE_SLICES + (save.meta.pies ?? 0);
+    const slices = setupOf(save.meta, Setup.Slices);
     if (swapIndex !== undefined && this.g.pizzas[swapIndex]) {
       const old = this.g.pizzas[swapIndex];
       // Pizza al Taglio refunds half its price when it leaves (enhanced: three quarters)
