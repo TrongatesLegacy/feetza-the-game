@@ -87,7 +87,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
           this.spawnMini(devBoss.id);
           if (devBoss.hp && g.miniFoot) {
             g.miniFoot.hp = Math.round(g.miniFoot.maxHp * devBoss.hp);
-            g.host.director.afterDamage(g.miniFoot, true);
+            g.director.afterDamage(g.miniFoot, true);
             g.look.bossBar(g.miniFoot);
           }
         });
@@ -210,12 +210,12 @@ export class Waves<F extends FootState, P extends PizzaState> {
     g.heroT.bossSmacks = 0;
     g.heroT.stunned = false;
     g.heroT.abilityUsed = false;
-    g.host.director.attach(f);
+    g.director.attach(f);
     // phase 1 gets its own introduction: what the boss does first and how to answer it
-    g.host.director.afterDamage(f, true);
+    g.director.afterDamage(f, true);
     g.look.bossArrived(f);
     // the current phase gets its own introduction (after the first-time phases card, if that shows)
-    const mv = g.host.director.moveOf(f);
+    const mv = g.director.moveOf(f);
     g.host.introCard('phases', () => {
       if (mv && f.alive) g.host.phaseBanner(f, mv.name, mv.info);
     });
@@ -249,9 +249,9 @@ export class Waves<F extends FootState, P extends PizzaState> {
     g.heroT.bossSmacks = 0;
     g.heroT.stunned = false;
     g.heroT.abilityUsed = false;
-    g.host.director.attach(f);
+    g.director.attach(f);
     g.look.miniArrived(f);
-    const mv = g.host.director.moveOf(f);
+    const mv = g.director.moveOf(f);
     g.host.introCard('mini', () => {
       // its first phase's card (the first time), then a short banner; or the banner that explains the move
       if (mv && f.alive) {
@@ -340,7 +340,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
     f.y = y;
     f.setState('hover');
     f.brain.extraBoss = true;
-    g.host.director.attach(f);
+    g.director.attach(f);
     if (!g.bossBar2) g.bossBar2 = f;
     if (f === g.bossBar2) g.look.bossBar2(f);
     return f;
@@ -362,7 +362,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
     if (main) g.look.bossBar(main);
     g.look.bossBar2(g.bossBar2);
     if (main) {
-      const mv = g.host.director.moveOf(main);
+      const mv = g.director.moveOf(main);
       if (mv) g.look.bossMove(mv.name, mv.info);
     }
   }

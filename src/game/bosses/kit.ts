@@ -4,101 +4,20 @@
 
 import { aliasTweens, clockOf } from '../../core/clock';
 import Phaser from 'phaser';
-import { type HeatId, heatRank } from '../../data/difficulty';
+import { type Brain as CoreBrain, type HeatScale, type PhaseCard, type PhaseShow, Every, auraFor, heatScale } from '../../core/bosses/brain';
 import type { Arena } from '../arena';
 import type { Foot } from '../Foot';
 import type { Pizza } from '../Pizza';
 import { crand } from '../../systems/cosmeticRandom';
 
-export interface Brain {
-  /** Phase names, index 0 = phase 1. Longer than the boss's phase count is fine. */
-  names: string[];
-  /** Per phase: what the move does · what to do about it. Shown on the phase banner and under the boss bar. */
-  info: string[];
-  onPhase?(f: Foot, phase: number, a: Arena): void;
-  update?(f: Foot, dt: number, a: Arena): void;
-  /** Runs every frame even while the boss is stunned or mid phase change (timers on feet, covers, the hot-water bowl). */
-  upkeep?(f: Foot, dt: number, a: Arena): void;
-  /** Return true to cancel the smack's damage (parry, decoy, stone, sting). */
-  onSmacked?(f: Foot, a: Arena, x: number, y: number, dmg: number): boolean;
-  onStomp?(f: Foot, p: Pizza, a: Arena): void;
-  /** Stomps from this boss ignore pizza defences right now. */
-  pierce?(f: Foot): boolean;
-  onDeath?(f: Foot, a: Arena): void;
-  /** A fixed phase count for this fight on every heat (default: the heat's, one fewer for mini-bosses). */
-  phases?(a: Arena): number;
-  /** Per phase (index 0 = phase 1): the card that pauses the fight the first time a player reaches it
-   *  (src/ui/phaseCard.ts). A phase without one gets a card made from its `info`. */
-  cards?: PhaseCard[];
-  /** Fights whose phase list depends on the phase count (Surtr, the Jokester, Hades) set it up for `n` phases here,
-   *  so a fresh brain's names and cards match the fight's (phase cards, the boss lab). */
-  setPhases?(n: number): void;
+/** A fight not moved into the core yet: its brain reaches the game through the scene (Arena). */
+export interface Brain extends CoreBrain<Arena, Foot, Pizza> {
   /** Textures the fight draws only once it starts (key → draw), so its phase cards can show them before then. */
   cardArt?(): Record<string, () => HTMLCanvasElement>;
 }
 
-/** One phase's intro card: what's happening, what to hit and what happens if you don't, with pictures of the
- *  actual targets drawn from the fight's own textures. */
-export interface PhaseCard {
-  /** What's happening, one short plain line ("The great hourglass flips over"). */
-  what: string;
-  /** What to hit or do ("Smash the hourglass before its sand runs out"). */
-  hit: string;
-  /** What happens if you don't ("He eats the time: your peel slows down"); a function for wording that depends on the
-   *  card's heat (a number that changes with it). */
-  miss?: string | ((heat: HeatId) => string);
-  /** The pictures, in order: what to hit (a HIT THIS ring and its hit count) and anything to watch out for.
-   *  '@boss' is the boss itself. With none, the card shows the boss and `icon`. */
-  show?: PhaseShow[];
-  /** A big emoji beside the boss when there's no prop to show (default ⚔️). */
-  icon?: string;
-}
-
-export interface PhaseShow {
-  /** A texture key the fight uses; '@boss' for the boss's portrait, '@foot:<id>' for a foot it brings. */
-  key: string;
-  /** A short caption under the picture ("Hourglass", "His toes"). */
-  label: string;
-  /** Hits it takes, as the fight counts them (heat-scaled the same way: `(h) => h.hits(4)`). */
-  hits?: number | ((h: HeatScale) => number);
-  /** Not a target: something to dodge or watch (a red WATCH OUT instead of HIT THIS). */
-  watch?: boolean;
-  /** Tint, as the fight draws it. */
-  tint?: number;
-}
-
-export class Every {
-  /** Set by the boss director for one update shortly after a phase begins: the first timer that first ran in this phase
-   *  and hasn't fired yet fires now (the first such one), so a phase's new move always shows up (instead of the phase being over
-   *  before its first cooldown runs out). */
-  static kick = false;
-  /** The phase the director is updating (each timer remembers the phase it first ran in). */
-  static phase = 1;
-  t: number;
-  private fired = false;
-  private born = 0;
-  constructor(
-    public every: number,
-    start = every,
-  ) {
-    this.t = start;
-  }
-  tick(dt: number): boolean {
-    if (!this.born) this.born = Every.phase;
-    // one timer takes the kick (the first the brain runs): a phase's move, not a pile-up of every move at once
-    if (Every.kick && !this.fired && this.born === Every.phase && this.t > dt) {
-      this.t = dt;
-      Every.kick = false;
-    }
-    this.t -= dt;
-    if (this.t <= 0) {
-      this.t += this.every;
-      this.fired = true;
-      return true;
-    }
-    return false;
-  }
-}
+export type { PhaseCard, PhaseShow, HeatScale };
+export { Every, auraFor, heatScale };
 
 export const rnd = <T>(a: T[]): T | undefined => a[Math.floor(Math.random() * a.length)];
 
@@ -333,39 +252,11 @@ export function hitWindup(f: Foot, a: Arena, stun = 1.5): boolean {
   return false;
 }
 
-/** Phase colours: amber, red, violet. Every shoe in the fight wears its phase (decoys too). */
-export function auraFor(phase: number): number | null {
-  return phase <= 1 ? null : phase === 2 ? 0xffa53d : phase === 3 ? 0xff3d3d : 0xc04dff;
-}
-
 // ——— Heat scaling ———
 
 /** Default scaling for every set-piece (a fight's own numbers win where it has them). Mild … Inferno. */
 export function heat(a: Arena): HeatScale {
   return heatScale(a.heat());
-}
-
-export type HeatScale = ReturnType<typeof heatScale>;
-
-/** heat()'s tables for a heat id, without an arena (phase cards, the boss lab). */
-export function heatScale(id: HeatId) {
-  const r = heatRank(id);
-  return {
-    /** 0 = Mild … 4 = Inferno. */
-    rank: r,
-    /** Hits to clear a prop. */
-    hits: (base: number) => base + [0, 0, 1, 2, 3][r],
-    /** Slices a missed move takes. */
-    slices: (base: number) => base + [0, 0, 0, 1, 1][r],
-    /** Seconds between uses of a move. */
-    cooldown: (sec: number) => sec * [1.5, 1.2, 1, 0.85, 0.7][r],
-    /** Wind-up before a move lands. */
-    windup: (sec: number) => sec * [1.4, 1.2, 1, 0.9, 0.8][r],
-    /** Adds summoned (waiters, pigeons, blacksmiths). */
-    adds: (base: number) => base + [0, 1, 1, 2, 3][r],
-    /** Peel stun and perk freeze length. */
-    stun: (sec: number) => sec * [0.7, 1, 1, 1.2, 1.4][r],
-  };
 }
 
 // ——— Lane takeover ———

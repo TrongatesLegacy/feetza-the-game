@@ -55,6 +55,8 @@ import type { PizzaPerkKit } from './perkKit';
 import type { PizzaState } from './pizza';
 import type { ToppingKit } from './toppingKit';
 import { Waves } from './waves';
+import type { BossBeat } from './bosses/beats';
+import { BossDirector, type SceneFights } from './bosses/director';
 
 /** The effects layer's pictures (src/game/Fx.ts), as the rules name them. */
 export interface FxLook {
@@ -237,22 +239,19 @@ export interface GameLook<F extends FootState, P extends PizzaState> {
   cheering(f: F, dt: number): void;
   burning(f: F, dt: number, glow: number): void;
   stinking(f: F, dt: number): void;
-}
 
-/** The bosses' director (src/game/bosses.ts), as the core reaches it until stage 6 brings the fights in. */
-export interface GameDirector<F, P> {
-  attach(f: F): void;
-  afterDamage(f: F, intro?: boolean): void;
-  phaseCount(f: F): number;
-  moveOf(f: F): { name: string; info: string } | null | undefined;
-  /** A boss's own answer to a smack (true: it took it its way). */
-  onSmacked(f: F, x: number, y: number, dmg: number): boolean;
-  brainOf(f: F): unknown;
-  /** This boss's stomps go straight through a pizza's defences. */
-  pierces(f: F): boolean;
-  onStomp(f: F, p: P): void;
-  /** The fights' own step. */
-  update(dt: number): void;
+  // ——— the fights ———
+  /** A fight's beat (src/core/bosses/beats.ts): its view plays the choreography (src/game/view/bosses/). */
+  boss(fight: string, e: BossBeat): void;
+  /** A boss's fight began (its picture's size is noted for the squashes). */
+  bossAttached(f: F): void;
+  /** A boss reached a new phase: its sound, flash, shake and rumble, the phase's aura, and (`transform`) its rearing
+   *  up for the transform beat. */
+  bossPhased(f: F, transform: boolean): void;
+  /** Phase 3 and up: embers rise off the boss now and then (drawn from the view's own generator). */
+  bossEmbers(f: F, dt: number): void;
+  /** A pizza's perk was frozen by a move (it wasn't already). */
+  perkFrozen(p: P): void;
 }
 
 /** The content's own hooks into a hit, a kill and a stomp (src/game/contentFx.ts: the acts' looks and rules). */
@@ -275,7 +274,9 @@ export interface ContentHooks<F> {
  *  events' flyers, the hero sightings, the content's hooks, the peels' unlocks, and the scene's own screens (the run's
  *  end, the cards). Each is named for what it does. */
 export interface GameHost<F extends FootState, P extends PizzaState> {
-  director: GameDirector<F, P>;
+  /** The fights not moved into the core yet (src/game/bosses/), made with the scene as their arena: the director runs
+   *  them beside the core's own (stage 6 moves them in, an act at a time). */
+  fights: SceneFights<F, P>;
   content: ContentHooks<F>;
   /** The acts' hero feet (src/game/heroFeet.ts): a hit's multiplier, a stomp's own moment. */
   heroFootDmg(f: F, smack: boolean): number;
@@ -379,6 +380,8 @@ export class Game<F extends FootState, P extends PizzaState> {
   readonly peel: Peel<F, P>;
   readonly build: Build<F, P>;
   readonly passives: Passives<F, P>;
+  /** The bosses' director: every fight on the field (src/core/bosses/director.ts). */
+  readonly director: BossDirector<F, P>;
 
   run!: Run;
   pizzas: P[] = [];
@@ -500,6 +503,7 @@ export class Game<F extends FootState, P extends PizzaState> {
     this.peel = new Peel(this);
     this.build = new Build(this);
     this.passives = new Passives(this);
+    this.director = new BossDirector(this);
   }
 
   /** A fresh run (the scene is reused between runs). The clock is cleared by the scene as it binds it. */
@@ -635,7 +639,7 @@ export class Game<F extends FootState, P extends PizzaState> {
       this.lanes.laneTick(dt);
       for (const p of this.pizzas) if (p.tickFreeze(dt)) this.build.recompute();
       for (const f of this.feet) if (f.alive) f.update(dt, 1);
-      this.host.director.update(dt);
+      this.director.update(dt);
       this.feet = this.feet.filter((f) => f.state !== 'gone');
       this.look.sortFeet();
       this.passives.step(dt);
@@ -800,6 +804,27 @@ export class Game<F extends FootState, P extends PizzaState> {
   /** Fig & Prosciutto Rose is on the table (it earns Golden Crusts). */
   figOnTable(): boolean {
     return this.alivePizzas().some((p) => hasRule(p, Rule.CrustEarner));
+  }
+
+  /** Heat: how many phases main bosses get (mini-bosses one fewer); the endless loops add one. */
+  bossPhases(): number {
+    return this.run.heatDef.bossPhases + (this.plan && this.plan.loop > 0 ? 1 : 0);
+  }
+
+  /** The heat's foot-count multiplier (Mild 0.8 … Inferno 1.45): scales boss summons. */
+  heatCount(): number {
+    return this.run.heatDef.count;
+  }
+
+  /** Switch a pizza's perk off for `sec` (adds to a freeze already running). */
+  freezePerk(p: P, sec: number): void {
+    if (p.dead) return;
+    const was = p.perkFrozen;
+    p.freezePerk(sec);
+    if (!was) {
+      this.look.perkFrozen(p);
+      this.build.recompute();
+    }
   }
 
   hurry(mult: number, sec: number): void {

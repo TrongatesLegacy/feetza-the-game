@@ -1548,7 +1548,7 @@ registerKitScene(SURTR, (k: KitLive, wave0: number) => {
   };
 
   // ——— the fight's progress ———
-  const sc = k.sc as unknown as { core?: { bossFoot?: { alive: boolean; phase: number } | null }; director?: { phaseCount?(f: unknown): number } };
+  const sc = k.sc as unknown as { core?: { bossFoot?: { alive: boolean; phase: number } | null; director?: { phaseCount?(f: unknown): number } } };
   // (in a run the arena is wave 5 and starts at the first phase; on the stages page waves 1–4 stand in for the phases)
   const fromWave = (w: number) => (w >= 5 ? 0 : (Math.max(1, w) - 1) / 3);
   // once the boss has been seen, the arena keeps the fight's progress (through his death and after)
@@ -1559,7 +1559,7 @@ registerKitScene(SURTR, (k: KitLive, wave0: number) => {
     if (!b || !b.alive) return null;
     let n = 4;
     try {
-      n = sc.director?.phaseCount?.(b) ?? 4;
+      n = sc.core?.director?.phaseCount?.(b) ?? 4;
     } catch {
       n = 4;
     }

@@ -67,7 +67,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     // submerged, a boss mid-move): that's the fight's answer, not a ghost foot
     const fearless = this.g.heroes.fearless();
     const hits = this.g.feet
-      .filter((f) => f.hittable || (fearless && f.alive && f.phased && f.y > -20 && !f.type.boss && !f.type.mini && !this.g.host.director.brainOf(f)))
+      .filter((f) => f.hittable || (fearless && f.alive && f.phased && f.y > -20 && !f.type.boss && !f.type.mini && !this.g.director.brainOf(f)))
       .map((f) => ({ f, d: f.distanceTo(x, y) }))
       .filter((o) => o.d <= r)
       .sort((a, b) => a.d - b.d);
@@ -268,7 +268,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     if (o.canCrit && (f.has('tender') || this.g.heroes.critAlways() || (smack && this.g.kit.forceCrit(f)))) crit = true;
     else if (o.canCrit && rng.play() < st.critChance) crit = true;
     if (crit) dmg *= st.critMult;
-    if (f.isBossLike && (smack || o.source === 'direct') && this.g.host.director.onSmacked(f, o.x ?? f.cx, o.y ?? f.cy, dmg)) {
+    if (f.isBossLike && (smack || o.source === 'direct') && this.g.director.onSmacked(f, o.x ?? f.cx, o.y ?? f.cy, dmg)) {
       this.g.look.footFlash(f, 0xc7ccd4, 60);
       if (smack) this.g.look.slap(0.5);
       this.g.look.bossBar(f);
@@ -389,7 +389,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     this.g.host.content.hit(f, px, py, dealt, crit, o.source);
     if (f.isBossLike) {
       const phase = f.phase;
-      this.g.host.director.afterDamage(f);
+      this.g.director.afterDamage(f);
       if (f.phase > phase) this.g.kit.onPhase();
     }
     if (f.hp <= 0) this.killFoot(f, o.source);
@@ -649,7 +649,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     this.g.run.combo = 0;
     this.g.look.rumble(f.isBossLike ? 0.8 : 0.3, f.isBossLike ? 250 : 90);
     this.g.look.tableImpact(p.x, p.surfaceY, f.isBossLike ? 1 : 0.45);
-    this.g.host.director.onStomp(f, p);
+    this.g.director.onStomp(f, p);
     // hero passives can stop a stomp (Bracers, the Lasso of Truth)
     if (this.g.heroes.stomp(f, p)) {
       this.g.tracker.emit('stomp', { foot: f, blocked: 'other' });
@@ -685,7 +685,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
       return;
     }
     // defences (piercing stomps go straight through)
-    const pierce = f.has('pierce') || this.g.host.director.pierces(f);
+    const pierce = f.has('pierce') || this.g.director.pierces(f);
     if (pierce && (p.traps > 0 || p.shieldCharges > 0 || p.flags.grandma || Number(p.flags.igloo ?? 0) > 0)) this.g.look.fx.quip(f.x, p.surfaceY - 150, 'PIERCED!', '#ff4d6d', 40);
     // Pizza Stone: the middle pizza's first stomp each wave
     // the walls: Granite Crust (once a wave the stomp turns to stone), then Phantom Waltz's friendly ghost,

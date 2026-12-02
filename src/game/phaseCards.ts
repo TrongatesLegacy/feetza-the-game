@@ -7,7 +7,8 @@
 import type { HeatId } from '../data/difficulty';
 import { FOOT_BY_ID } from '../data/feet';
 import { PHASE_CARDS_OFF, phaseCardsMuted, save } from '../systems/save';
-import { ENRAGED_INFO, bossPhaseInfo } from './bosses';
+import { bossPhaseInfo } from './bosses';
+import { ENRAGED_INFO } from '../core/bosses/director';
 import { heatScale } from './bosses/kit';
 
 export { PHASE_CARDS_OFF };

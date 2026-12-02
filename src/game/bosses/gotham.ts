@@ -62,7 +62,6 @@ interface SceneBits {
   core: Game<Foot, Pizza>;
   backdrop: { show(id: BackdropId, fadeMs?: number): void };
   tintGrade(hex: string, ms: number): void;
-  director: { phases: Map<Foot, number> };
 }
 const bits = (a: Arena) => a as unknown as SceneBits;
 
@@ -1111,7 +1110,7 @@ const jokester = (): Brain => {
       const h = heat(a);
       if (!started) {
         started = true;
-        const n = bits(a).director.phases.get(f) ?? a.bossPhases();
+        const n = bits(a).core.director.phaseCount(f);
         // the banners follow this heat's plan (the gauntlet is always last)
         setPlan(n);
         a.bossMove(f, names[f.phase - 1] ?? names[0], info[f.phase - 1] ?? info[0]);

@@ -664,7 +664,7 @@ export async function recordTrailer(game: Phaser.Game, opts: TrailerOpts): Promi
     recording = true;
   };
   const boss = () => g().core.feet.find((f: any) => f.alive && f.isBossLike);
-  const brain = (f: any) => g().director.brainOf(f);
+  const brain = (f: any) => g().core.director.brainOf(f);
   const calmTable = () => {
     const sc = g();
     Object.assign(sc.core.plan, { queue: [], golden: false, maxAlive: 99, eliteChance: 0 });

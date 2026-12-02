@@ -51,11 +51,10 @@ class Bin {
   }
 }
 
-/** Scene internals a few of these fights need (the run, the equipped ability, the boss director's phase counts). */
+/** Scene internals a few of these fights need (the run, the equipped ability, the boss director). */
 type SceneBits = {
   /** The run's core (src/core/game.ts): the run, the field and the wave's state and rules. */
   core: Game<Foot, Pizza>;
-  director: { phases: Map<Foot, number> };
 };
 const bits = (a: Arena) => a as unknown as SceneBits;
 
@@ -558,7 +557,7 @@ const doomstomp = (): Brain => {
       if (!started) {
         started = true;
         // one phase per life on every heat
-        bits(a).director.phases.set(f, 3);
+        bits(a).core.director.setPhaseCount(f, 3);
         doom.set(f, st);
         st.onDaze = () => {
           st.dazed = true;

@@ -26,7 +26,10 @@ import { evictFootArt, footPortraitURL, pizzaPortraitURL, setArtWarmBusy, textur
 import { BackdropView } from '../game/BackdropView';
 import { packedReady, prepareLive, preparePacked, releaseLive } from '../game/liveBackdrop';
 import { backdropPack, dropBackdropsExcept, prefetchPack } from '../game/packs';
-import { BossDirector } from '../game/bosses';
+import { sceneBrain } from '../game/bosses';
+import { bossAttached, bossPhased } from '../game/view/bosses/director';
+import { BossViews } from '../game/view/bosses';
+import '../game/view/bosses/fights';
 import { PHASE_CARDS_OFF, phaseCardFor, phaseCardsOn, phaseSeenKey } from '../game/phaseCards';
 import { eventName, startEvent, type EventId } from '../game/events';
 import { Foot } from '../game/Foot';
@@ -159,7 +162,8 @@ export class GameScene extends Phaser.Scene implements Arena {
   /** The olives in flight, by their state. */
   private olives = new Map<Olive, Phaser.GameObjects.Image>();
   private grade!: Phaser.GameObjects.Rectangle;
-  private director!: BossDirector;
+  /** The fights' choreography: it plays their beats (src/game/view/bosses/). */
+  bossViews!: BossViews;
   /** Dev: the hitbox overlay (src/game/smackLog.ts). */
   private hitboxes: HitboxOverlay | null = null;
 
@@ -297,10 +301,10 @@ export class GameScene extends Phaser.Scene implements Arena {
     return this.core.possessedPizza;
   }
   bossPhases(): number {
-    return this.core.run.heatDef.bossPhases + (this.core.plan && this.core.plan.loop > 0 ? 1 : 0);
+    return this.core.bossPhases();
   }
   heatCount(): number {
-    return this.core.run.heatDef.count;
+    return this.core.heatCount();
   }
   heat(): HeatId {
     return this.core.run.heat;
@@ -324,13 +328,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.core.spawnsPaused = on;
   }
   freezePerk(p: Pizza, sec: number): void {
-    if (p.dead) return;
-    const was = p.perkFrozen;
-    p.freezePerk(sec);
-    if (!was) {
-      this.fx.quip(p.x, p.surfaceY - 120, 'PERK FROZEN!', '#a8dcff', 36);
-      this.core.build.recompute();
-    }
+    this.core.freezePerk(p, sec);
   }
   damageFoot(f: Foot, amount: number, label?: string): void {
     this.core.combat.damageFoot(f, amount, label);
@@ -341,17 +339,7 @@ export class GameScene extends Phaser.Scene implements Arena {
    *  and the scene's own flow (later slices of stage 5 move them). */
   private gameHost(): GameHost<Foot, Pizza> {
     return {
-      director: {
-        attach: (f) => this.director.attach(f),
-        afterDamage: (f, intro) => this.director.afterDamage(f, intro),
-        phaseCount: (f) => this.director.phaseCount(f),
-        moveOf: (f) => this.director.moveOf(f),
-        onSmacked: (f, x, y, dmg) => this.director.onSmacked(f, x, y, dmg),
-        brainOf: (f) => this.director.brainOf(f),
-        pierces: (f) => this.director.pierces(f),
-        onStomp: (f, p) => this.director.onStomp(f, p),
-        update: (dt) => this.director.update(dt),
-      },
+      fights: { make: (id) => sceneBrain(id), arena: this },
       content: {
         parry: (f) => contentFx.parry(this, f),
         hit: (f, x, y, dealt, crit, source) => contentFx.hit(this, f, x, y, dealt, crit, source),
@@ -468,8 +456,8 @@ export class GameScene extends Phaser.Scene implements Arena {
       flash: (ms, r, g, b) => this.flash(ms, r, g, b),
       rumble: (k, ms) => this.rumble(k, ms),
       toast: (img, title, body) => ui.hud.toast(img, title, body),
-      bossBar: (f) => (f ? ui.hud.setBoss(f.type.name, f.hp / f.maxHp, this.director.phaseCount(f), f.phase) : ui.hud.setBoss(null)),
-      bossBar2: (f) => (f ? ui.hud.setBoss2(f.type.name, f.hp / f.maxHp, this.director.phaseCount(f), f.phase) : ui.hud.setBoss2(null)),
+      bossBar: (f) => (f ? ui.hud.setBoss(f.type.name, f.hp / f.maxHp, this.core.director.phaseCount(f), f.phase) : ui.hud.setBoss(null)),
+      bossBar2: (f) => (f ? ui.hud.setBoss2(f.type.name, f.hp / f.maxHp, this.core.director.phaseCount(f), f.phase) : ui.hud.setBoss2(null)),
       bossMove: (name, info) => ui.hud.setBossMove(name, info),
       redraw: (p) => p.redraw(),
       perkLine: (p) => p.refreshPerkLine(),
@@ -529,13 +517,13 @@ export class GameScene extends Phaser.Scene implements Arena {
         this.shake(900, 0.01);
         this.rumble(1, 400);
         audio.sfx('sfx_stomp');
-        ui.hud.setBoss(f.type.name, f.hp / f.maxHp, this.director.phaseCount(f), f.phase);
+        ui.hud.setBoss(f.type.name, f.hp / f.maxHp, this.core.director.phaseCount(f), f.phase);
       },
       miniArrived: (f) => {
         audio.sfx('sfx_miniboss');
         audio.duck(0.75);
         this.time.delayedCall(1500, () => !this.core.paused && audio.duck(1));
-        ui.hud.setBoss(f.type.name, 1, this.director.phaseCount(f));
+        ui.hud.setBoss(f.type.name, 1, this.core.director.phaseCount(f));
       },
       warBand: (boss) => {
         // (in a boss wave the BOSS INCOMING banner has already called it out)
@@ -784,6 +772,13 @@ export class GameScene extends Phaser.Scene implements Arena {
       stinking: (f, dt) => {
         if (crand() < dt * 6) this.fx.stinkPuff(f.cx, f.cy + 40);
       },
+      boss: (fight, e) => this.bossViews.play(fight, e),
+      bossAttached: (f) => bossAttached(f),
+      bossPhased: (f, transform) => bossPhased(this, f, transform),
+      bossEmbers: (f, dt) => {
+        if (f.root.visible && crand() < dt * 6) this.fx.burn(f.x + (crand() - 0.5) * 120 * f.scale, f.cy + (crand() - 0.5) * 80 * f.scale);
+      },
+      perkFrozen: (p) => this.fx.quip(p.x, p.surfaceY - 120, 'PERK FROZEN!', '#a8dcff', 36),
     };
   }
 
@@ -835,7 +830,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.backdrop = new BackdropView(this, bg, ambient);
     this.fx = new Fx(this, this.fxLayer);
     this.throws = new Projectiles(this, this.fxLayer, this.fx, { peel: () => this.peel, peelPos: () => this.core.peel.pos, feet: () => this.core.feet });
-    this.director = new BossDirector(this);
+    this.core.director.clear(false);
+    this.bossViews = new BossViews(this);
     // (the kits are the core's, made with their views here; their hosts are the core's: src/core/hosts.ts)
     this.core.kit = new ToppingKit(toppingKitHost(this.core), new ToppingView({ sc: this, fx: this.fx, fxLayer: this.fxLayer, underLayer: this.underLayer, now: () => this.core.clock.now }));
     this.core.outbreak = new ZombieOutbreak(
@@ -965,7 +961,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       this.core.over = true;
       // no tidy: the scene's objects are going. A boss that overrode the smack or the slam on this
       // (reused) scene instance gets the real methods back all the same
-      this.director.clear(false);
+      this.core.director.clear(false);
       const own = this as unknown as Record<string, unknown>;
       delete own.smack;
       delete own.peelSlam;
@@ -1619,7 +1615,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     const phase = f.phase;
     const key = phaseSeenKey(id, phase);
     if (save.seenIntros.includes(key)) return false;
-    const card = phaseCardFor(id, phase, this.director.phaseCount(f), this.core.run.heat);
+    const card = phaseCardFor(id, phase, this.core.director.phaseCount(f), this.core.run.heat);
     if (!card) return false;
     this.fightCard((closed) => {
       // (a card waiting in line for a boss that has gone since: skip it, still unseen)
@@ -1806,7 +1802,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.core.waveActive = false;
     // the scene is still whole here, so the bosses tidy up properly: the Last Slice's smack and slam
     // overrides, pistons, statues, possession
-    this.director.clear();
+    this.core.director.clear();
     this.throws.clear();
     this.core.kit.hide();
     this.core.inUpgrade = false;
@@ -1843,7 +1839,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       p.setFresh(Math.max(p.fresh, 4));
     }
     for (const f of this.core.feet) if (f.alive) f.escape();
-    this.director.clear();
+    this.core.director.clear();
     this.core.bossFoot = null;
     this.core.miniFoot = null;
     this.core.bossBar2 = null;
@@ -2010,7 +2006,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     ui.setPlaying(false);
     ui.hud.setBoss(null);
     ui.hud.tutorial(false);
-    this.director.clear();
+    this.core.director.clear();
     const r = this.core.run;
     if (!quit) {
       this.core.slowMo = 1.2;
