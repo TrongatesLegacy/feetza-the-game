@@ -70,7 +70,7 @@ export function zombieReviveText(h: HeatId | null = current): string {
   return k >= 1 ? 'at full health' : k >= 0.75 ? 'at three-quarter health' : 'at half health';
 }
 
-/** The Head Waiter's fight (src/game/bosses/act1a.ts): what a delivery waiter's dish heals him when it gets through, as a
+/** The Head Waiter's fight (src/core/bosses/act1a.ts): what a delivery waiter's dish heals him when it gets through, as a
  * share of his health: 5% on Mild, 8% on Regular, 10% on Hot, 12% on Extra Hot, 15% on Inferno. */
 export function trayHeal(h: HeatId | null = current): number {
   return [0.05, 0.08, 0.1, 0.12, 0.15][Math.min(4, Math.max(0, heatRank(h ?? save.heat)))];

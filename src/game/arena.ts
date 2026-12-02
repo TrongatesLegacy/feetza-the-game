@@ -6,9 +6,13 @@ import type { Fx } from './Fx';
 import type { Pizza } from './Pizza';
 import type { HeatId } from '../data/difficulty';
 import type { Clickable } from '../core/clickables';
+import type { Game } from '../core/game';
 
 export interface Arena {
   sc: Phaser.Scene;
+  /** The game's core (src/core/game.ts): the run, the field and the wave, and their rules. The fights moved into the
+   *  core reach it directly; the ones not moved yet, and the acts, use it in place of the scene's private state. */
+  readonly core: Game<Foot, Pizza>;
   fx: Fx;
   /** Layer above the feet for projectiles, splats and markers. */
   fxLayer: Phaser.GameObjects.Container;

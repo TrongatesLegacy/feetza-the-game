@@ -6,12 +6,24 @@ import Phaser from 'phaser';
 import { clockOf } from '../../../core/clock';
 import { auraFor } from '../../../core/bosses/brain';
 import type { Choreo } from '../../../core/bosses/beats';
-import type { KitBeat, Mark, PropState } from '../../../core/bosses/kit';
+import type { Drop, KitBeat, Mark, PropState } from '../../../core/bosses/kit';
+import type { ClockTween } from '../../../core/clock';
 import type { Arena } from '../../arena';
 import type { Foot } from '../../Foot';
 import type { Pizza } from '../../Pizza';
 
 const marks = new WeakMap<Mark, Phaser.GameObjects.Image>();
+const drops = new WeakMap<Drop, { img: Phaser.GameObjects.Image; col: Phaser.GameObjects.Graphics; spin: ClockTween | null }>();
+
+/** A marker's picture (a fight's view moves it with what it marks). */
+export function markImage(m: Mark): Phaser.GameObjects.Image | undefined {
+  return marks.get(m);
+}
+
+/** A prop's picture (a fight's view draws more on it: a grabbing hand flipped, a dino knocked out). */
+export function propImage(p: PropState): Phaser.GameObjects.Image | undefined {
+  return props.get(p)?.img;
+}
 
 interface PropPic {
   img: Phaser.GameObjects.Image;
@@ -34,17 +46,15 @@ export function drawMark(v: Arena, m: Mark): Phaser.GameObjects.Image {
   return img;
 }
 
-/** A prop's picture (for a fight that draws more on it: the bear trap built). */
-export function propImage(p: PropState): Phaser.GameObjects.Image | undefined {
-  return props.get(p)?.img;
-}
-
 export const kitChoreo: Choreo<KitBeat<Foot, Pizza>, Arena> = {
   mark: (e, v) => {
     drawMark(v, e.m);
   },
-  markGone: (e) => {
-    marks.get(e.m)?.destroy();
+  markGone: ({ m, fade }, v) => {
+    const img = marks.get(m);
+    if (!img?.active) return;
+    if (fade) v.sc.tweens.add({ targets: img, alpha: 0, duration: 200, onComplete: () => img.destroy() });
+    else img.destroy();
   },
   prop: ({ p }, v) => {
     const img = v.sc.add.image(p.at.x, p.at.y, p.key).setScale(0);
@@ -129,5 +139,67 @@ export const kitChoreo: Choreo<KitBeat<Foot, Pizza>, Arena> = {
   },
   lane: (_e, v) => {
     v.sfx('sfx_kit_lane', { throttle: 300 });
+  },
+  retreat: (_e, v) => {
+    v.quip(960, 230, 'STAND BACK!', '#ffffff', 40);
+    v.sfx('sfx_kit_retreat', { throttle: 400 });
+  },
+  drop: ({ d }, v) => {
+    const { x: tx, ty, top, look } = d;
+    // the lane lights up from the drop point down to the pizza
+    // drawn in front of the boss (it hovers over the lane), translucent so the boss still reads
+    const col = v.sc.add.graphics();
+    v.fxLayer.add(col);
+    const tint = look.tint ?? 0xffd23f;
+    col.fillStyle(tint, 0.13).fillRoundedRect(tx - 60, top - 40, 120, ty - top + 60, 30);
+    col.lineStyle(5, tint, 0.6).strokeRoundedRect(tx - 60, top - 40, 120, ty - top + 60, 30);
+    v.sc.tweens.add({ targets: col, alpha: { from: 0.5, to: 1 }, duration: 300, yoyo: true, repeat: -1 });
+    v.quip(tx, ty - 150, '!', look.color ?? '#ff8a6a', 60);
+    const scale = look.scale ?? 0.8;
+    const img = v.sc.add.image(tx, top, d.key).setScale(0);
+    if (look.tint !== undefined) img.setTint(look.tint);
+    v.fxLayer.add(img);
+    v.sfx('sfx_warning', { volume: 0.35, rate: 1.3, throttle: 200 });
+    // wind-up: pops in and wobbles at the top of the lane
+    v.sc.tweens.add({ targets: img, scale, duration: 220, ease: 'Back.Out' });
+    v.sc.tweens.add({ targets: img, angle: { from: -14, to: 14 }, duration: 110, yoyo: true, repeat: Math.max(1, Math.round((d.warn * 1000) / 220) - 1) });
+    drops.set(d, { img, col, spin: null });
+  },
+  dropFall: ({ d }, v) => {
+    const pic = drops.get(d);
+    v.sfx(d.look.fallSfx ?? 'sfx_whoosh', d.look.fallSfx ? { throttle: 200 } : { volume: 0.5, rate: 0.7 });
+    // (its spin is a look, beside the fall)
+    if (pic) pic.spin = clockOf(v.sc).tween({ targets: pic.img, angle: 200, duration: d.fall * 1000, ease: 'Linear' });
+  },
+  dropAt: ({ d }) => {
+    const img = drops.get(d)?.img;
+    if (img) img.y = d.at.y;
+  },
+  dropDone: ({ d }) => {
+    drops.get(d)?.col.destroy();
+  },
+  dropGone: ({ d, fade }, v) => {
+    const pic = drops.get(d);
+    if (!pic) return;
+    const { img } = pic;
+    if (!fade) {
+      img.destroy();
+      return;
+    }
+    pic.spin?.stop();
+    v.sc.tweens.add({ targets: img, alpha: 0, scale: img.scale * 0.6, duration: 200, onComplete: () => img.destroy() });
+  },
+  dropSmashed: ({ d }, v) => {
+    const img = drops.get(d)?.img;
+    if (!img) return;
+    v.sc.tweens.killTweensOf(img);
+    v.fx.impact(img.x, img.y, true);
+    v.sfx('sfx_slap_2', { volume: 0.8 });
+    v.quip(img.x, img.y - 70, 'SMASHED!', '#7dff9a', 34);
+    v.sc.tweens.add({ targets: img, alpha: 0, scale: 0.2, duration: 220, onComplete: () => img.destroy() });
+  },
+  dropLanded: ({ d }, v) => {
+    v.fx.explosion(d.x, d.ty, 110);
+    if (d.look.landSfx) v.sfx(d.look.landSfx);
   },
 };

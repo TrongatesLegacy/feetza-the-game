@@ -162,8 +162,8 @@ export class GameScene extends Phaser.Scene implements Arena {
   /** The olives in flight, by their state. */
   private olives = new Map<Olive, Phaser.GameObjects.Image>();
   private grade!: Phaser.GameObjects.Rectangle;
-  /** The fights' choreography: it plays their beats (src/game/view/bosses/). */
-  bossViews!: BossViews;
+  /** The fights' choreography: it plays their beats (src/game/view/bosses/), and live backdrops listen to it. */
+  readonly bossViews = new BossViews(this);
   /** Dev: the hitbox overlay (src/game/smackLog.ts). */
   private hitboxes: HitboxOverlay | null = null;
 
@@ -831,7 +831,6 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.fx = new Fx(this, this.fxLayer);
     this.throws = new Projectiles(this, this.fxLayer, this.fx, { peel: () => this.peel, peelPos: () => this.core.peel.pos, feet: () => this.core.feet });
     this.core.director.clear(false);
-    this.bossViews = new BossViews(this);
     // (the kits are the core's, made with their views here; their hosts are the core's: src/core/hosts.ts)
     this.core.kit = new ToppingKit(toppingKitHost(this.core), new ToppingView({ sc: this, fx: this.fx, fxLayer: this.fxLayer, underLayer: this.underLayer, now: () => this.core.clock.now }));
     this.core.outbreak = new ZombieOutbreak(

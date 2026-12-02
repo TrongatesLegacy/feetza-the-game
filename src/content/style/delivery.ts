@@ -3,7 +3,7 @@
 // a quilted aluminium heat-shield toe cap, a deep lugged sole over an amber insulating band, a yellow pull tab and a big
 // cobalt enamel badge with a lightning bolt (nothing elemental gets through them). He carries the Head Waiter's new
 // salver flat at his side, balanced on a folded napkin, a cloche over the dish and steam curling from under its lip: in
-// play the tray is a picture of its own the fight moves (src/game/bosses/act1a.ts), so the still art alone paints it.
+// play the tray is a picture of its own the fight moves (src/game/view/bosses/act1a.ts), so the still art alone paints it.
 // His life in play is in styleLive/roster.ts.
 
 import type { FootArt } from '../../data/feet';

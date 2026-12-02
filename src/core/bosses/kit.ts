@@ -6,6 +6,7 @@
 // of stage 6 moves them here.
 
 import type { Clickable } from '../clickables';
+import type { ClockTween } from '../clock';
 import type { FootState } from '../foot';
 import type { PizzaState } from '../pizza';
 import { rng } from '../rng';
@@ -62,7 +63,8 @@ export interface PropState {
 
 export type KitBeat<F = FootState, P = PizzaState> =
   | { beat: 'mark'; m: Mark }
-  | { beat: 'markGone'; m: Mark }
+  /** Taken away early (`fade`: it fades out). */
+  | { beat: 'markGone'; m: Mark; fade: boolean }
   | { beat: 'prop'; p: PropState }
   /** It follows its state (a clock tick). */
   | { beat: 'propAt'; p: PropState }
@@ -78,19 +80,59 @@ export type KitBeat<F = FootState, P = PizzaState> =
   /** A twin joined from above (it wears the boss's phase). */
   | { beat: 'twin'; f: F; t: F }
   /** A boss claimed a pizza's lanes. */
-  | { beat: 'lane'; p: P };
+  | { beat: 'lane'; p: P }
+  /** Every regular foot stands back. */
+  | { beat: 'retreat' }
+  /** Something falls on a marked pizza: broadcast (`warn` s), falling (`fall` s), where it is, then smashed, landed or
+   *  gone (`fade`: it fades out). */
+  | { beat: 'drop'; d: Drop }
+  | { beat: 'dropFall'; d: Drop }
+  | { beat: 'dropAt'; d: Drop }
+  | { beat: 'dropDone'; d: Drop }
+  | { beat: 'dropSmashed'; d: Drop }
+  | { beat: 'dropLanded'; d: Drop }
+  | { beat: 'dropGone'; d: Drop; fade: boolean };
+
+/** A drop (dropOn): where it falls from and to, how long, and how it looks. */
+export interface Drop {
+  key: string;
+  x: number;
+  ty: number;
+  top: number;
+  warn: number;
+  fall: number;
+  look: DropLook;
+  /** Where it is (the smack's target). */
+  at: { x: number; y: number };
+  done: boolean;
+}
+
+export interface DropLook {
+  scale?: number;
+  tint?: number;
+  color?: string;
+  fallSfx?: string;
+  landSfx?: string;
+}
 
 const kit = (g: FightGame, e: KitBeat) => g.look.boss('kit', e);
 
+/** A marker on the screen, taken away early with `gone` (faded out with `gone(true)`). */
+export interface MarkHandle {
+  readonly m: Mark;
+  gone(fade?: boolean): void;
+}
+
 /** A marker that sits on the screen for `sec` (taken away early with `gone`). */
-export function mark(g: FightGame, key: string, x: number, y: number, sec: number, scale = 1): { gone(): void } {
+export function mark(g: FightGame, key: string, x: number, y: number, sec: number, scale = 1): MarkHandle {
   const m: Mark = { key, x, y, sec, scale, gone: false };
   kit(g, { beat: 'mark', m });
   return {
-    gone: () => {
+    m,
+    gone: (fade = false) => {
       if (m.gone) return;
       m.gone = true;
-      kit(g, { beat: 'markGone', m });
+      kit(g, { beat: 'markGone', m, fade });
     },
   };
 }
@@ -217,6 +259,101 @@ export function hitProp(g: FightGame, o: PropOpts): Prop {
       end(false);
     },
   };
+}
+
+/** Something falls onto a marked pizza in the boss's lane. It's broadcast first: a reticle on the pizza,
+ * a glowing column down the lane, and the object appearing at the top and wobbling for a moment.
+ * Then it falls slowly at a steady speed. Smack it any time before it lands; if it lands, the pizza loses a slice. */
+export function dropOn(g: FightGame, f: FootState, p: PizzaState, key: string, sec: number, label: string, look: DropLook = {}): void {
+  const tx = p.x;
+  const ty = p.surfaceY - 30;
+  const warn = 0.9;
+  const fall = sec + 1.1;
+  const top = 90;
+  mark(g, 'p_reticle', tx, ty, warn + fall, 0.75);
+  // (where it is: state the smack reads, falling on the clock; the picture follows it)
+  const d: Drop = { key, x: tx, ty, top, warn, fall, look, at: { x: tx, y: top }, done: false };
+  kit(g, { beat: 'drop', d });
+  let fallTw: ClockTween | null = null;
+  const finish = () => {
+    d.done = true;
+    kit(g, { beat: 'dropDone', d });
+  };
+  g.clock.after(warn * 1000, () => {
+    if (d.done) return;
+    if (!f.alive || !g.inWave()) {
+      finish();
+      kit(g, { beat: 'dropGone', d, fade: false });
+      return;
+    }
+    kit(g, { beat: 'dropFall', d });
+    fallTw = g.clock.tween({
+      targets: d.at,
+      y: ty,
+      duration: fall * 1000,
+      ease: 'Linear',
+      // the boss went down (or the wave ended) mid-fall: it goes too, instead of hanging over the pizza
+      onUpdate: (tw) => {
+        if (!d.done) kit(g, { beat: 'dropAt', d });
+        if (d.done || (f.alive && g.inWave())) return;
+        finish();
+        tw.stop();
+        kit(g, { beat: 'dropGone', d, fade: true });
+      },
+      onComplete: () => {
+        if (d.done) return;
+        finish();
+        kit(g, { beat: 'dropGone', d, fade: false });
+        if (!f.alive || p.dead) return;
+        kit(g, { beat: 'dropLanded', d });
+        g.combat.hitPizza(p, 1, label, look.color ?? '#ff8a6a');
+      },
+    });
+  });
+  g.addClickable({
+    get x() {
+      return d.at.x;
+    },
+    get y() {
+      return d.at.y;
+    },
+    r: 120,
+    priority: 2,
+    // a forgiving box around the falling object: taller than wide, since it's moving down
+    contains: (x, y) => Math.abs(x - d.at.x) < 110 && Math.abs(y - d.at.y) < 140,
+    alive: () => !d.done,
+    hit: () => {
+      if (d.done) return;
+      finish();
+      // (its fall stops where it was smacked)
+      fallTw?.stop();
+      kit(g, { beat: 'dropSmashed', d });
+    },
+  });
+  // the wave ending (or the boss going down) clears it
+  g.clock.after((warn + fall) * 1000 + 50, () => {
+    if (!d.done) finish();
+  });
+}
+
+// ——— Retreat ———
+
+/** Every regular foot backs off to the top and waits; no new feet arrive. Returns the function that ends it. */
+export function retreat(g: FightGame): () => void {
+  g.lanes.retreat(true);
+  kit(g, { beat: 'retreat' });
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    g.lanes.retreat(false);
+  };
+}
+
+/** The boss's current move and its answer, under the boss bar (the main boss's or the mini-boss's). */
+export function bossMove(g: FightGame, f: FootState, name: string, info: string): void {
+  if (f !== g.bossFoot && f !== g.miniFoot) return;
+  g.look.bossMove(name, info);
 }
 
 // ——— Wind-ups ———

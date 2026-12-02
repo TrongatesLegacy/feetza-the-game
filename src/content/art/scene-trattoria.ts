@@ -15,9 +15,11 @@
 //
 // A stomp swings the lamps, the hanging garlic and chillies and the NO FEET sign, sends the curtains billowing, sifts
 // dust from the beam and, near the oven, kicks embers out onto its ledge; a big one makes the neon stutter. A tray
-// clanging down (Walt's or the Head Waiter's: 'tray-clang' from src/game/trayToss.ts) makes the oven flare.
+// clanging down or batted (Walt's or the Head Waiter's: the 'tray' beats, src/core/bosses/trayToss.ts) makes the oven flare.
 
 import Phaser from 'phaser';
+import type { TrayBeat } from '../../core/bosses/trayToss';
+import type { BossViews } from '../../game/view/bosses';
 import { CHALK, ROUND, neonStroke, neonText, noFeetSign } from '../../art/backdrops';
 import {
   type Air,
@@ -3023,10 +3025,12 @@ registerKitScene(TRATTORIA, (k, wave0) => {
     signS.kick((x < TN.sign.x ? 1 : -1) * 0.4 * p);
     if (p >= 1 && flashes() && crand() < 0.5) stutter = 0.5;
   };
-  const ev = k.sc.events;
-  const unlisten = () => ev.off('tray-clang', onClang);
-  ev.on('tray-clang', onClang);
-  ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);
+  // (the fights' beats: a game scene's choreography, src/game/view/bosses/trayToss.ts)
+  const views = (k.sc as unknown as { bossViews?: BossViews }).bossViews;
+  type Clang = Extract<TrayBeat, { beat: 'landed' | 'batted' }>;
+  const offs = views ? [views.on<Clang>('tray', 'landed', (e) => onClang(e.tr.at.x, e.tr.at.y, 1)), views.on<Clang>('tray', 'batted', (e) => onClang(e.tr.at.x, e.tr.at.y, 0.6))] : [];
+  const unlisten = () => offs.forEach((off) => off());
+  k.sc.events.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);
 
   return {
     setWave: (w) => (kw = waveK(w)),

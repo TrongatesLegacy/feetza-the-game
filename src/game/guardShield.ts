@@ -82,6 +82,9 @@ export interface GuardSnap {
   y: number;
   scale: number;
   rot: number;
+  /** Its face's and underside's textures' widths (a thrown tray's hit shape is as wide as the face showing). */
+  kw: number;
+  bw: number;
 }
 
 /** The shield of a guard foot drawn in the style kit (none in legacy art mode). */
@@ -963,7 +966,9 @@ class GuardFx {
       back = `${fr.texture.key}_s0`;
       cut(fr.texture.get(0), back);
     }
-    return { key, back, x: p.x, y: p.y, scale: Math.hypot(m.a, m.b) / this.tex.res, rot: m.rotation };
+    const kw = this.sc.textures.getFrame(key).realWidth;
+    const bw = this.sc.textures.getFrame(back)?.realWidth ?? kw;
+    return { key, back, x: p.x, y: p.y, scale: Math.hypot(m.a, m.b) / this.tex.res, rot: m.rotation, kw, bw };
   }
 
   /** Knocked off with nothing to catch it: it spins up and away whole, tumbling face over underside, and drops off. */

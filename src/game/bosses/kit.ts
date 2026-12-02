@@ -1,6 +1,6 @@
 // Shared boss kit: the Brain interface, timing helpers, projectiles and props every fight uses,
 // the heat scaling table, and the set-piece mechanics (lane takeover, retreat, hit-counter props,
-// shields, twins). Fights live in act1a/act1b/act2a/act2b.ts.
+// shields, twins), for the fights not moved into the core yet (the core's own kit is src/core/bosses/kit.ts).
 
 import { aliasTweens, clockOf } from '../../core/clock';
 import Phaser from 'phaser';

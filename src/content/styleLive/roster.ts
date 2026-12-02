@@ -42,7 +42,7 @@ registerLive('waiter', {
 });
 
 // Delivery Del (the Head Waiter's runner): his rubber boots throw glints, and while he carries the tray (the fight's
-// own picture: src/game/bosses/act1a.ts) steam curls up off the dish under the cloche.
+// own picture: src/game/view/bosses/act1a.ts) steam curls up off the dish under the cloche.
 registerLive('deliverywaiter', {
   setup: (k) => ({ glint: k.emitter({ frame: 'spark', add: true, drag: 0, max: 6 }), steam: k.emitter({ frame: 'soft', curl: 40, drag: 0.9, max: 40 }) }),
   tick(k, dt, { glint, steam }) {

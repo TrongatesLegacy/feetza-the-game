@@ -34,9 +34,10 @@ export class Move {
     this.target = target;
   }
 
-  /** Tween the target's numbers (`{ y: 400 }`) over `ms` of game time. */
-  to(props: Record<string, number>, ms: number, ease: string | Ease = 'Linear', o: { delay?: number } = {}): this {
-    this.steps.push((next) => this.g.clock.tween({ targets: this.target, ...props, duration: ms, ease, delay: o.delay, onComplete: next }));
+  /** Tween the target's numbers (`{ y: 400 }`) over `ms` of game time; `props` may be a function, worked out as the
+   *  step starts (where something is by then). */
+  to(props: Record<string, number> | (() => Record<string, number>), ms: number, ease: string | Ease = 'Linear', o: { delay?: number } = {}): this {
+    this.steps.push((next) => this.g.clock.tween({ targets: this.target, ...(typeof props === 'function' ? props() : props), duration: ms, ease, delay: o.delay, onComplete: next }));
     return this;
   }
 

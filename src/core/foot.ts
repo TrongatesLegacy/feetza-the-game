@@ -44,6 +44,9 @@ export interface GuardSnap {
   y: number;
   scale: number;
   rot: number;
+  /** Its face's and underside's textures' widths (a thrown tray's hit shape is as wide as the face showing). */
+  kw: number;
+  bw: number;
 }
 
 /** The shield's picture and badge (src/game/guardShield.ts), as the rules see it: told what happens to the shield. */
