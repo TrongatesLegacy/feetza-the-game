@@ -2,9 +2,10 @@
 // The fights not moved yet are the host's (src/game/bosses.ts).
 
 import { ACT1A } from './act1a';
+import { ACT1B } from './act1b';
 import type { FightGame } from './beats';
 import type { Brain } from './brain';
 
 export type CoreBrain = Brain<FightGame>;
 
-export const FIGHTS: Record<string, () => CoreBrain> = { ...ACT1A };
+export const FIGHTS: Record<string, () => CoreBrain> = { ...ACT1A, ...ACT1B };

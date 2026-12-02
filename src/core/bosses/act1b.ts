@@ -1,0 +1,1370 @@
+// The fights of Stages 4–6, in the core (docs/core-split-plan.md, stage 6): the Short-Order Shoe, T-Rex Toes, Ice
+// Skate Ivy, the Colossus, the UFO Toe and the Cosmic Croc. Each is a brain with the `Game` as its arena: its moves
+// on the game clock, its props core clickables, its outcomes commands on the game; each moment it names is a beat
+// (`<Fight>Beat` below) whose choreography is src/game/view/bosses/act1b.ts.
+//
+// Gameplay randomness is rng.play (through the kit's `rnd`), in the order it always drew; cosmetic randomness is the
+// view's, but for one leak kept as it was: the T-Rex's frightened feet leave the table after a delay the view draws
+// (`flee`'s `delay`; see the plan's stage 6 debt).
+
+import type { ClockTween } from '../clock';
+import type { FootState } from '../foot';
+import type { PizzaState } from '../pizza';
+import { rng } from '../rng';
+import type { FightGame } from './beats';
+import { type Brain, Every } from './brain';
+import { type MarkHandle, type Prop, bossMove, dropOn, heat, hitProp, laneOf, mark, retreat, rnd, twin } from './kit';
+import { move } from './script';
+
+type G = FightGame;
+type Foot = FootState;
+type Pizza = PizzaState;
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+// ——— Helpers for this batch ———
+
+/** Temporary speed-ups on regular feet. The scene resets `hurry` every frame, so these go on speedMul
+ * and are put back when they run out (or the fight ends). */
+class Boosts {
+  private m = new Map<Foot, { base: number; until: number }>();
+  add(g: G, o: Foot, mult: number, sec: number): boolean {
+    const e = this.m.get(o);
+    if (e) {
+      e.until = Math.max(e.until, g.clock.now + sec);
+      o.speedMul = e.base * mult;
+      return false;
+    }
+    this.m.set(o, { base: o.speedMul, until: g.clock.now + sec });
+    o.speedMul *= mult;
+    return true;
+  }
+  tick(g: G): void {
+    for (const [o, e] of this.m) {
+      if (o.alive && g.clock.now < e.until) continue;
+      if (o.alive) o.speedMul = e.base;
+      this.m.delete(o);
+    }
+  }
+  clear(): void {
+    for (const [o, e] of this.m) if (o.alive) o.speedMul = e.base;
+    this.m.clear();
+  }
+}
+
+/** Regular feet that are on the table (not waiting off screen, not a boss, not being eaten). */
+const regulars = (g: G): Foot[] => g.feet.filter((o) => o.alive && !o.isBossLike && !o.held && !o.puppet && o.y > 0);
+
+/** The run's base smack damage: anything well above it is a critical hit. */
+function bigHit(g: G, dmg: number): boolean {
+  const base = g.run?.stats?.damage ?? 10;
+  return dmg >= base * 1.6;
+}
+
+// ——— Stage 4 mini-boss: SHORT-ORDER SHOE ———
+
+/** A grabbing hand's order: the pizza, the side it reaches from, and the points of its reach. */
+export interface Order<P = PizzaState> {
+  p: P;
+  slices: number;
+  fromLeft: boolean;
+  dir: number;
+  /** Hand scale (the hand is drawn at 400×300). */
+  S: number;
+  shoulder: { x: number; y: number };
+  start: { x: number; y: number };
+}
+
+export type ShortOrderBeat<P = PizzaState> =
+  | { beat: 'order'; o: Order<P> }
+  /** The hand lunges in (its sleeve goes in first); the hand prop is up; the arm follows it to (x, y). */
+  | { beat: 'grab'; o: Order<P> }
+  | { beat: 'hand'; o: Order<P>; prop: import('./kit').PropState }
+  | { beat: 'arm'; o: Order<P>; x: number; y: number }
+  | { beat: 'jolt' }
+  | { beat: 'togo' }
+  /** It whips back out (with a slice if it `got` one: `prop` its picture's place), or its sleeve just goes. */
+  | { beat: 'whip'; o: Order<P>; prop: import('./kit').PropState; got: boolean }
+  | { beat: 'sleeveGone'; o: Order<P> };
+
+const soBeat = (g: G, e: ShortOrderBeat) => g.look.boss('shortorder', e);
+
+const shortorder = (): Brain<G> => {
+  let next = 3;
+  let busy = false;
+  let hand: Prop | null = null;
+  let order: Order | null = null;
+  let endRetreat: (() => void) | null = null;
+  const finish = (f: Foot) => {
+    busy = false;
+    endRetreat?.();
+    endRetreat = null;
+    f.pinned = false;
+  };
+  /** Hand scale: the hand is drawn at 400×300. */
+  const S = 0.72;
+  /** Every other foot steps back, and a fast hand lunges in from the side for a marked pizza. */
+  const orderUp = (f: Foot, g: G) => {
+    const h = heat(g);
+    const p = rnd(g.alivePizzas());
+    if (!p) return;
+    busy = true;
+    f.pinned = true;
+    endRetreat = retreat(g);
+    const warn = h.windup(0.8);
+    const slices = h.slices(f.phase >= 2 ? 2 : 1);
+    const hits = h.hits(3);
+    // edge pizzas get reached from their own side; the middle one from either
+    const fromLeft = p.x < 700 ? true : p.x > 1220 ? false : rng.play() < 0.5;
+    const dir = fromLeft ? 1 : -1;
+    const lunge = 0.35;
+    // more hits needed = more time: it creeps the last stretch so it's always catchable
+    const creep = 2.4 + hits * 0.45;
+    // the hand reaches in low, at table height (clear of the NEW FOOT card on the left); the arm comes down from off screen
+    const gy = p.surfaceY - 55;
+    const shoulder = { x: fromLeft ? -340 : 2260, y: gy - 190 };
+    const start = { x: fromLeft ? -220 : 2140, y: gy - 70 };
+    // (kept on screen: with five pizzas the edge ones sit close to the side)
+    const hold = { x: clamp(p.x - dir * (p.radius + 200), 170, 1750), y: gy - 24 };
+    const grab = { x: p.x - dir * (p.radius * 0.25 + 70), y: gy };
+    const o: Order = { p, slices, fromLeft, dir, S, shoulder, start };
+    const ret = mark(g, 'p_reticle', p.x, p.surfaceY - 30, warn + lunge + creep, 0.75);
+    mark(g, 'p_ticket', p.x, p.surfaceY - 245, warn + 0.6);
+    soBeat(g, { beat: 'order', o });
+    g.clock.after(warn * 1000, () => {
+      if (!f.alive || !g.inWave() || p.dead) {
+        finish(f);
+        return;
+      }
+      const t0 = g.clock.now * 1000;
+      // the sleeve goes in first so the hand draws over its end
+      order = o;
+      soBeat(g, { beat: 'grab', o });
+      /** A smack knocks the hand back a little (it recovers in a moment). */
+      let jolt = 0;
+      const at = () => {
+        const t = (g.clock.now * 1000 - t0) / 1000;
+        jolt = Math.max(0, jolt - 0.016 / 0.2);
+        const back = -dir * 46 * jolt;
+        if (t < lunge) {
+          const k = 1 - (1 - t / lunge) ** 2;
+          return { x: start.x + (hold.x - start.x) * k + back, y: start.y + (hold.y - start.y) * k };
+        }
+        const k = Math.min(1, (t - lunge) / creep);
+        // grabby fingers: a little twitch as it creeps in
+        return { x: hold.x + (grab.x - hold.x) * k + back, y: hold.y + (grab.y - hold.y) * k + Math.sin(t * 18) * 4 };
+      };
+      const done = (got: boolean) => {
+        ret.gone(true);
+        const had = hand;
+        hand = null;
+        const sl = order;
+        order = null;
+        if (!had) {
+          if (sl) soBeat(g, { beat: 'sleeveGone', o: sl });
+          finish(f);
+          return;
+        }
+        // the hand whips back out the way it came, with a slice if it got one (the prop's own fade is hidden)
+        soBeat(g, { beat: 'whip', o, prop: had.p, got });
+        finish(f);
+      };
+      hand = hitProp(g, {
+        key: 'p_order_hand',
+        x: start.x,
+        y: start.y,
+        scale: S,
+        hits,
+        r: 125,
+        // the count sits under the hand, on the table, where nothing covers it
+        badgeDy: 118,
+        sec: lunge + creep,
+        follow: () => {
+          const q = at();
+          if (order) soBeat(g, { beat: 'arm', o: order, x: q.x, y: q.y });
+          return q;
+        },
+        onHit: () => {
+          jolt = 1;
+          soBeat(g, { beat: 'jolt' });
+        },
+        label: 'ORDER CANCELLED!',
+        onClear: () => done(false),
+        onFail: () => {
+          if (f.alive && !p.dead && g.inWave()) {
+            soBeat(g, { beat: 'togo' });
+            g.combat.hitPizza(p, slices, slices > 1 ? 'TWO TO GO!' : 'TO GO!');
+          }
+          done(true);
+        },
+      });
+      soBeat(g, { beat: 'hand', o, prop: hand.p });
+    });
+  };
+  return {
+    names: ['ORDER UP', 'RUSH HOUR'],
+    info: ['The feet step back and a grabbing hand reaches for the marked pizza · whack the hand before it grabs a slice', 'Same hand, but it grabs two slices · whack it before it reaches the pizza'],
+    cards: [
+      {
+        what: 'The feet step back and a hand reaches for a pizza',
+        hit: 'Whack the hand before it grabs a slice',
+        miss: 'It snatches a slice to go',
+        show: [{ key: 'p_order_hand', label: 'Grabbing hand', hits: (h) => h.hits(3) }],
+      },
+      {
+        what: 'Rush hour: the hand comes back for two slices',
+        hit: 'Whack the hand before it reaches the pizza',
+        miss: 'It snatches two slices to go',
+        show: [{ key: 'p_order_hand', label: 'Grabbing hand', hits: (h) => h.hits(3) }],
+      },
+    ],
+    update: (f, dt, g) => {
+      if (busy || !g.inWave()) return;
+      next -= dt;
+      if (next > 0 || f.puppet) return;
+      next = heat(g).cooldown(f.phase >= 2 ? 6.5 : 8);
+      orderUp(f, g);
+    },
+    onDeath: (f, g) => {
+      hand?.destroy();
+      hand = null;
+      if (order) soBeat(g, { beat: 'sleeveGone', o: order });
+      order = null;
+      finish(f);
+    },
+  };
+};
+
+// ——— Stage 4 boss: T-REX TOES ———
+
+/** A baby dino's dash: its pizza, where it starts and which way it runs, its height, when it set off and its pause. */
+export interface Dino<P = PizzaState> {
+  p: P;
+  sx: number;
+  dir: number;
+  fromLeft: boolean;
+  y: number;
+  feetY: number;
+  /** The game time (ms) it popped in, and its pause before it runs (s). */
+  t0: number;
+  pause: number;
+  prop: import('./kit').PropState | null;
+}
+
+export type TrexBeat<F = FootState, P = PizzaState> =
+  /** A foot that isn't a dino runs off (`delay`: ms before it goes, filled in by the view). */
+  | { beat: 'flee'; o: F; delay: number }
+  | { beat: 'hungry'; p: P }
+  /** A dino pops in (its shadow and run line); its prop is up; where it is now; dust as it runs; knocked out; a chomp. */
+  | { beat: 'dino'; d: Dino<P> }
+  | { beat: 'dinoProp'; d: Dino<P> }
+  | { beat: 'dinoAt'; d: Dino<P>; x: number }
+  | { beat: 'dust'; x: number; y: number }
+  | { beat: 'bonk'; d: Dino<P> }
+  | { beat: 'chomp' }
+  /** Snack time: the snack hauled down (to `vy`, `vh` tall) under a reticle; the lunge; the bite; the snack eaten. */
+  | { beat: 'snack'; f: F; v: F; vy: number; vh: number; ret: import('./kit').Mark }
+  | { beat: 'lunge' }
+  | { beat: 'bite'; f: F; v: F; vy: number }
+  | { beat: 'eaten'; f: F; v: F }
+  | { beat: 'healed'; f: F; heal: number; vy: number }
+  /** The snack let go (its trembling stops). */
+  | { beat: 'released'; v: F }
+  | { beat: 'roarStopped'; f: F }
+  | { beat: 'breath'; f: F }
+  | { beat: 'roar'; f: F }
+  /** A foot freed from his grip as the fight ends. */
+  | { beat: 'untinted'; o: F };
+
+const trBeat = (g: G, e: TrexBeat) => g.look.boss('trex', e);
+
+const trex = (): Brain<G> => {
+  const roar = new Every(9, 4);
+  let dinoT = 3;
+  let snackT = 4;
+  let roaring = 0;
+  let snacking = false;
+  let started = false;
+  let lastSlam = -1;
+  const dinos: Prop[] = [];
+  const extra = new Set<Foot>();
+  /** Set when the T-Rex goes down: queued dinos stay home. */
+  let dead = false;
+  let marks: MarkHandle[] = [];
+  const keep = (m: MarkHandle) => {
+    marks = marks.filter((o) => !o.m.gone);
+    marks.push(m);
+  };
+
+  /** Baby dinos dash along the front of the table for marked pizzas, each from the far side. */
+  const hungryDinos = (g: G) => {
+    const h = heat(g);
+    const n = [1, 1, 2, 2, 3][h.rank];
+    const speed = [330, 380, 430, 480, 540][h.rank];
+    const pause = h.windup(1);
+    // the dino's middle: it runs across the front of the plates, in front of the pizzas and above their labels
+    const y = 948;
+    const feetY = y + 62;
+    const DS = 0.5;
+    const ps = [...g.alivePizzas()].sort(() => rng.play() - 0.5).slice(0, n);
+    ps.forEach((p, i) => {
+      // start as far from its pizza as the screen allows (clear of the sound buttons and the Peel Slam button)
+      const fromLeft = p.x > 960;
+      const sx = fromLeft ? 170 : 1720;
+      const dir = fromLeft ? 1 : -1;
+      const run = Math.abs(p.x - sx) / speed;
+      const delay = i * 0.7;
+      g.clock.after(delay * 1000, () => {
+        if (!g.inWave() || p.dead || dead) return;
+        // broadcast: the target first, then the dino pops in, flashes and pauses before it runs
+        keep(mark(g, 'p_reticle', p.x, p.surfaceY - 30, 0.5 + pause + run, 0.75));
+        trBeat(g, { beat: 'hungry', p });
+        g.clock.after(500, () => {
+          if (!g.inWave() || p.dead || dead) return;
+          const t0 = g.clock.now * 1000;
+          const d: Dino = { p, sx, dir, fromLeft, y, feetY, t0, pause, prop: null };
+          trBeat(g, { beat: 'dino', d });
+          let frameT = 0;
+          let dustT = 0;
+          let last = t0;
+          let prop: Prop | null = null;
+          prop = hitProp(g, {
+            key: 'p_babydino',
+            x: sx,
+            y,
+            scale: DS,
+            hits: 1,
+            r: 100,
+            badgeDy: -112,
+            sec: pause + run,
+            follow: () => {
+              const now = g.clock.now * 1000;
+              const dt = (now - last) / 1000;
+              last = now;
+              const t = (now - t0) / 1000;
+              if (t < pause) {
+                trBeat(g, { beat: 'dinoAt', d, x: sx });
+                return { x: sx, y };
+              }
+              // scamper: swap leg frames, kick up dust, bob
+              frameT += dt;
+              dustT += dt;
+              if (frameT > 0.09 && prop?.alive()) {
+                frameT = 0;
+                prop.setKey(prop.p.key === 'p_babydino' ? 'p_babydino2' : 'p_babydino');
+              }
+              const k = Math.min(1, (t - pause) / run);
+              const x = sx + (p.x - sx) * k;
+              if (dustT > 0.12) {
+                dustT = 0;
+                trBeat(g, { beat: 'dust', x: x - dir * 50, y: feetY });
+              }
+              trBeat(g, { beat: 'dinoAt', d, x });
+              return { x, y: y - Math.abs(Math.sin(t * 14)) * 14 };
+            },
+            label: 'BONK!',
+            // knocked out: it flips over and tumbles off backwards
+            onClear: () => trBeat(g, { beat: 'bonk', d }),
+            onFail: () => {
+              if (!p.dead && g.inWave() && !dead) {
+                trBeat(g, { beat: 'chomp' });
+                g.combat.hitPizza(p, h.slices(1), 'CHOMPED!', '#9cff6a');
+              }
+            },
+          });
+          d.prop = prop.p;
+          trBeat(g, { beat: 'dinoProp', d });
+          dinos.push(prop);
+        });
+      });
+    });
+  };
+
+  /** He shakes and hauls a foot down into view, then swings over and eats it to heal. Can't be stopped. */
+  const snackTime = (f: Foot, g: G): boolean => {
+    const pool = regulars(g);
+    if (!pool.length) return false;
+    const v = pool.reduce((best, o) => (Math.abs(o.x - f.x) > Math.abs(best.x - f.x) ? o : best));
+    snacking = true;
+    f.puppet = true;
+    v.puppet = true;
+    v.shielded = true;
+    v.setState('hover');
+    const tell = 1.2;
+    const home = { x: f.x, y: f.y };
+    // the snack is hauled down to where everyone can see it, trembling
+    const vy = clamp(v.y + 160, 520, 600);
+    const vh = v.shape.footHeight * v.scale;
+    g.clock.tween({ targets: v, y: vy, duration: 500, ease: 'Back.Out' });
+    const ret = mark(g, 'p_reticle', v.x, vy - vh * 0.45, tell + 0.6, 0.9);
+    keep(ret);
+    trBeat(g, { beat: 'snack', f, v, vy, vh, ret: ret.m });
+    // the shake
+    const shake = g.clock.timer({ delay: 40, repeat: Math.floor((tell * 1000) / 40), callback: () => f.alive && (f.x = home.x + (rng.play() - 0.5) * 30) });
+    const release = () => {
+      trBeat(g, { beat: 'released', v });
+      snacking = false;
+      if (f.alive) f.puppet = false;
+      if (v.alive) {
+        v.puppet = false;
+        v.shielded = false;
+      }
+    };
+    g.clock.after(tell * 1000, () => {
+      shake.remove();
+      if (!f.alive || !v.alive) {
+        release();
+        return;
+      }
+      trBeat(g, { beat: 'lunge' });
+      // anticipation: he rears up, then lunges across and down onto the snack
+      move(g, f)
+        .to(() => ({ y: f.y - 70 }), 220, 'Quad.Out')
+        .if(() => {
+          if (f.alive && v.alive) return true;
+          release();
+          return false;
+        })
+        .to(() => ({ x: v.x, y: vy - 30 }), 480, 'Back.In')
+        .do(() => {
+          if (!f.alive) return release();
+          trBeat(g, { beat: 'bite', f, v, vy });
+          if (v.alive) {
+            v.setState('dying');
+            trBeat(g, { beat: 'eaten', f, v });
+            g.clock.tween({ duration: 260, ease: 'Quad.In', onComplete: () => v.destroy() });
+          }
+          const heal = Math.round(f.maxHp * [0.03, 0.04, 0.05, 0.06, 0.07][heat(g).rank]);
+          f.hp = Math.min(f.maxHp, f.hp + heal);
+          trBeat(g, { beat: 'healed', f, heal, vy });
+          // he stays over this lane: the move swung him across the table (he rises back to his hover)
+          f.target = laneOf(g, f);
+          g.clock.after(350, () => {
+            snacking = false;
+            if (!f.alive) return;
+            f.puppet = false;
+            f.setState('hover');
+          });
+        })
+        .go();
+    });
+    return true;
+  };
+
+  return {
+    names: ['HUNGRY DINOS', 'SNACK TIME', 'ROAR'],
+    info: [
+      'Baby dinos run along the table for the marked pizzas · one whack each before they reach it',
+      "Shakes, then swings over and eats one of his own feet to heal · it can't be stopped: clear the feet to starve him",
+      'A deep breath, then a roar: every foot hurries and stomps twice · Peel Slam during the roar to stop it',
+    ],
+    cards: [
+      {
+        what: 'Baby dinos dash along the table for marked pizzas',
+        hit: 'Whack each dino once before it gets there',
+        miss: 'It chomps a slice off that pizza',
+        show: [{ key: 'p_babydino', label: 'Baby dino', hits: 1 }],
+      },
+      {
+        what: 'He grabs one of his own feet to eat and heal',
+        hit: 'It can’t be stopped: clear his feet to starve him',
+        miss: 'Every foot he eats heals him a little',
+        show: [
+          { key: '@foot:dino', label: 'His dinos' },
+          { key: 'p_babydino', label: 'Baby dino', hits: 1 },
+        ],
+      },
+      {
+        what: 'A deep breath, then a roar: every stomp lands twice',
+        hit: 'Peel Slam during the roar to stop it',
+        miss: 'Every foot hurries and stomps twice for 3.5 seconds',
+        icon: '📣',
+      },
+    ],
+    update: (f, dt, g) => {
+      if (!started) {
+        started = true;
+        // only dinos join this fight: anything else already on the table runs for it
+        g.minionPool = ['dino'];
+        for (const o of g.feet) {
+          if (!o.alive || o.isBossLike || o.type.id === 'dino') continue;
+          o.setState('dying');
+          // (the view picks the moment it goes: a look's draw, as it always was)
+          const e: Extract<TrexBeat, { beat: 'flee' }> = { beat: 'flee', o, delay: 0 };
+          trBeat(g, e);
+          g.clock.tween({ duration: 600, delay: e.delay, ease: 'Back.In', onComplete: () => o.destroy() });
+        }
+      }
+      if (!g.inWave()) return;
+      if (roaring > 0) {
+        roaring -= dt;
+        // a slam during the roar cancels it
+        if (g.peel.lastSlam !== lastSlam && g.clock.now - g.peel.lastSlam < 0.25) {
+          lastSlam = g.peel.lastSlam;
+          roaring = 0;
+          g.hurryT = 0;
+          trBeat(g, { beat: 'roarStopped', f });
+        }
+        // every foot's stomp lands twice while the roar lasts
+        for (const o of g.feet) {
+          if (!o.alive || o.state !== 'stomp') {
+            extra.delete(o);
+            continue;
+          }
+          if (extra.has(o)) continue;
+          extra.add(o);
+          const p = o.target;
+          g.clock.after(240, () => {
+            if (!o.alive || !f.alive || !p || p.dead || !g.inWave()) return;
+            g.clock.tween({ targets: o, y: o.y - 50, duration: 80, yoyo: true, ease: 'Quad.Out' });
+            g.combat.hitPizza(p, 1, 'AGAIN!');
+          });
+        }
+        if (roaring <= 0) {
+          f.vuln = 1;
+          extra.clear();
+        }
+      }
+      if (snacking) return;
+      // hungry dinos run in every phase
+      dinoT -= dt;
+      if (dinoT <= 0) {
+        dinoT = heat(g).cooldown(7);
+        hungryDinos(g);
+      }
+      if (f.phase >= 2) snackT -= dt;
+      if (f.phase >= 2 && !f.puppet && f.state === 'hover') {
+        // never on top of a dino run that's just starting
+        if (snackT <= 0 && dinoT > 2.5) {
+          snackT = snackTime(f, g) ? heat(g).cooldown(13) : 2;
+        }
+      }
+      if (f.phase >= 3 && roaring <= 0 && roar.tick(dt)) {
+        // tell: a deep breath first, so there's time to get the slam ready
+        trBeat(g, { beat: 'breath', f });
+        g.clock.after(1000, () => {
+          if (!f.alive || !g.inWave()) return;
+          trBeat(g, { beat: 'roar', f });
+          g.hurry(1.4, 3.5);
+          roaring = 3.5;
+          f.vuln = 1.6; // wide open while it roars
+        });
+      }
+    },
+    onDeath: (f, g) => {
+      dead = true;
+      g.minionPool = null;
+      for (const d of dinos) d.destroy();
+      dinos.length = 0;
+      for (const m of marks) m.gone();
+      marks = [];
+      extra.clear();
+      f.vuln = 1;
+      // a foot mid-snack goes back to normal
+      for (const o of g.feet) {
+        if (o.alive && !o.isBossLike && o.puppet && o.shielded) {
+          o.puppet = false;
+          o.shielded = false;
+          trBeat(g, { beat: 'untinted', o });
+        }
+      }
+    },
+  };
+};
+
+// ——— Stage 5 mini-boss: ICE SKATE IVY ———
+
+/** A snowy lane: its pizza, the column's half width and its top and bottom. */
+export interface Snow<P = PizzaState> {
+  p: P;
+  half: number;
+  top: number;
+  bottom: number;
+}
+
+export type IceSkateBeat<F = FootState, P = PizzaState> =
+  /** The warning (a blinking outline, the cloud rolling in), the lane frozen, a flake, the snow's end. */
+  | { beat: 'snow'; s: Snow<P> }
+  | { beat: 'frozen'; s: Snow<P> }
+  | { beat: 'flake'; s: Snow<P> }
+  | { beat: 'frost'; o: F }
+  | { beat: 'frostbite'; s: Snow<P>; x: number; y: number }
+  | { beat: 'snowEnd'; s: Snow<P> }
+  /** A step of her glide (glints); a foot sped up as she passes; the axel called. */
+  | { beat: 'glide'; f: F; dt: number }
+  | { beat: 'faster'; o: F }
+  | { beat: 'axel'; f: F };
+
+const isBeat = (g: G, e: IceSkateBeat) => g.look.boss('iceskate', e);
+
+const iceskate = (): Brain<G> => {
+  let snowT = 3;
+  let swingT = 2;
+  let swinging = 0;
+  let snowy: Pizza | null = null;
+  const boosts = new Boosts();
+  const cleanup: (() => void)[] = [];
+
+  /** Snow on one lane (never hers): a warning, then it freezes the feet in it, and smacking in it stuns the peel. */
+  const snow = (f: Foot, g: G) => {
+    const h = heat(g);
+    const mine = laneOf(g, f);
+    const p = rnd(g.alivePizzas().filter((q) => q !== mine && q !== f.target));
+    if (!p) return;
+    snowy = p;
+    const half = p.radius * 1.05;
+    // the column runs from just under the boss bar to below the plate
+    const s: Snow = { p, half, top: 240, bottom: p.surfaceY + 60 };
+    const { top, bottom } = s;
+    const warn = h.windup(1.3);
+    const dur = 4.5;
+    isBeat(g, { beat: 'snow', s });
+    let live = false;
+    let over = false;
+    let flakes: ClockTween | null = null;
+    const end = () => {
+      if (over) return;
+      over = true;
+      live = false;
+      if (snowy === p) snowy = null;
+      flakes?.remove();
+      isBeat(g, { beat: 'snowEnd', s });
+    };
+    cleanup.push(end);
+    g.clock.after(warn * 1000, () => {
+      if (over) return;
+      if (!f.alive || !g.inWave() || p.dead) {
+        end();
+        return;
+      }
+      live = true;
+      isBeat(g, { beat: 'frozen', s });
+      const t0 = g.clock.now;
+      flakes = g.clock.timer({
+        delay: 70,
+        loop: true,
+        callback: () => {
+          if (!live) return;
+          isBeat(g, { beat: 'flake', s });
+          // everything in the lane freezes (and stays frozen until just after the snow stops)
+          const left = dur - (g.clock.now - t0);
+          for (const o of g.feet) {
+            if (!o.alive || o.isBossLike || o.held || Math.abs(o.x - p.x) > half) continue;
+            if (!o.frozen) isBeat(g, { beat: 'frost', o });
+            o.stun(Math.max(0.3, left + 0.4), true);
+          }
+        },
+      });
+      g.addClickable({
+        x: p.x,
+        y: (top + bottom) / 2,
+        r: half,
+        priority: 2,
+        contains: (x, y) => Math.abs(x - p.x) < half && y > top && y < bottom,
+        alive: () => live,
+        hit: () => {
+          g.peel.stun(h.stun(1.2), 'FROSTBITE!');
+          isBeat(g, { beat: 'frostbite', s, x: g.peel.pos.x, y: g.peel.pos.y });
+        },
+      });
+      g.clock.after(dur * 1000, end);
+    });
+  };
+
+  return {
+    names: ['ICE TRAILS', 'TRIPLE AXEL'],
+    info: ["Snow falls on one lane and freezes the feet in it · don't smack inside the snow or your peel freezes", 'Skates from lane to lane, speeding up the feet she passes · smack the fast ones first'],
+    cards: [
+      {
+        what: 'Snow falls on one lane and freezes the feet in it',
+        hit: 'Smack feet anywhere but inside the snow',
+        miss: 'Smack in the snow and your peel freezes',
+        show: [{ key: 'p_ivy_nopeel', label: 'Snowy lane', watch: true }],
+      },
+      {
+        what: 'She skates across the lanes, speeding up feet she passes',
+        hit: 'Smack the fast, glowing feet first',
+        miss: 'Sped-up feet stomp half as fast again',
+        show: [{ key: 'p_ivy_nopeel', label: 'Snowy lane', watch: true }],
+      },
+    ],
+    upkeep: (_f, _dt, g) => boosts.tick(g),
+    update: (f, dt, g) => {
+      if (!g.inWave()) return;
+      snowT -= dt;
+      if (snowT <= 0 && !snowy) {
+        snowT = heat(g).cooldown(6) + 6;
+        snow(f, g);
+      }
+      if (f.phase < 2) return;
+      // triple axel: glide over to another lane every few seconds
+      if (swinging > 0) {
+        swinging -= dt;
+        isBeat(g, { beat: 'glide', f, dt });
+        for (const o of g.feet) {
+          if (!o.alive || o.isBossLike || o.frozen || Math.abs(o.x - f.x) > 150) continue;
+          if (boosts.add(g, o, 1.5, 4)) isBeat(g, { beat: 'faster', o });
+        }
+      }
+      swingT -= dt;
+      if (swingT <= 0 && f.state === 'hover' && !f.puppet) {
+        swingT = heat(g).cooldown(3.4);
+        const cur = f.target;
+        const others = g.alivePizzas().filter((q) => q !== cur && q !== snowy);
+        // swing to the far side when she can: she crosses more lanes on the way
+        const to = others.sort((p, q) => Math.abs(q.x - f.x) - Math.abs(p.x - f.x))[rng.play() < 0.6 ? 0 : others.length - 1];
+        if (!to) return;
+        f.target = to;
+        f.stateT = 0;
+        swinging = 1.3;
+        isBeat(g, { beat: 'axel', f });
+      }
+    },
+    onDeath: () => {
+      for (const c of cleanup) c();
+      cleanup.length = 0;
+      boosts.clear();
+    },
+  };
+};
+
+// ——— Stage 5 boss: THE COLOSSUS ———
+
+export type ColossusBeat<F = FootState> =
+  /** A crack in his shell (`pieces` left); every crack bursts as the shell breaks; the shell shatters for good. */
+  | { beat: 'crack'; f: F; pieces: number }
+  | { beat: 'shatterAll'; f: F }
+  | { beat: 'shattered'; f: F }
+  /** A small hit chips the shell (at x, y), and now and then clangs. */
+  | { beat: 'chip'; x: number; y: number }
+  | { beat: 'clang'; x: number; y: number; label: string }
+  /** A fresh plate on his `side`; one knocked off (`left` still on). */
+  | { beat: 'plate'; f: F; side: number }
+  | { beat: 'plateOff'; f: F; left: number }
+  /** The glint grows for `warn` s; the parry shield snaps up; where they sit this step; the shield drops; a smack
+   *  parried (at x, y); the parry stance cleared. */
+  | { beat: 'glint'; f: F; warn: number }
+  | { beat: 'glintEnd' }
+  | { beat: 'shieldUp'; f: F }
+  | { beat: 'guardAt'; f: F }
+  | { beat: 'shieldDown' }
+  | { beat: 'parried'; f: F; x: number; y: number }
+  | { beat: 'parryOff' }
+  /** A blacksmith: on its way; its line to him; HAMMER TIME; its pose; its swing; its blows; it leaves. */
+  | { beat: 'smith'; s: F }
+  | { beat: 'smithLine'; s: F; to: { x: number; y: number } }
+  | { beat: 'smithLineGone' }
+  | { beat: 'hammerTime'; s: F }
+  | { beat: 'smithPose'; s: F; rot: number }
+  | { beat: 'smithSwing'; s: F }
+  | { beat: 'blow'; s: F; side: number }
+  | { beat: 'blowHit'; s: F; x: number; i: number }
+  | { beat: 'smithLeave'; s: F };
+
+const coBeat = (g: G, e: ColossusBeat) => g.look.boss('colossus', e);
+
+const colossus = (): Brain<G> => {
+  /** Phase 1 shell: armour pieces still on. */
+  let pieces = 5;
+  let chips = 0;
+  let clangT = 0;
+  /** Phase 2 parry. */
+  let parryT = 6;
+  let stance = 0;
+  /** The glint is growing (the parry's tell). */
+  let glinting = false;
+  /** Phase 3: plates rebuilt by blacksmiths. */
+  let plates = 0;
+  let smith: Foot | null = null;
+  let smithT = 2.5;
+  let smithAge = 0;
+  let smithStage: 'come' | 'swing' = 'come';
+  let smithWarned = false;
+  let smithLined = false;
+  let lastSlam = -1;
+  const MAX_PLATES = 4;
+
+  const crack = (f: Foot, g: G) => {
+    pieces--;
+    f.armor = Math.max(2, f.armor - 2);
+    coBeat(g, { beat: 'crack', f, pieces });
+    if (pieces <= 0) coBeat(g, { beat: 'shatterAll', f });
+  };
+  const addPlate = (f: Foot, g: G, side = 0) => {
+    plates++;
+    coBeat(g, { beat: 'plate', f, side });
+    bossMove(g, f, 'IRON SHELL', 'Rebuilt armour: small hits do nothing · a crit or a Peel Slam knocks each plate off');
+  };
+  const dropPlate = (f: Foot, g: G) => {
+    if (!plates) return;
+    plates--;
+    coBeat(g, { beat: 'plateOff', f, left: plates });
+    if (!plates) bossMove(g, f, 'SHATTERED', 'Blacksmiths come to rebuild his armour · smack them before they reach him');
+  };
+  const clearParry = (g: G) => {
+    stance = 0;
+    glinting = false;
+    coBeat(g, { beat: 'parryOff' });
+  };
+  /** The glint grows over his toe, then a shield snaps up: smacks while it's up are parried. */
+  const glint = (f: Foot, g: G) => {
+    const warn = heat(g).windup(1.1);
+    glinting = true;
+    coBeat(g, { beat: 'glint', f, warn });
+    g.clock.after(warn * 1000, () => {
+      glinting = false;
+      coBeat(g, { beat: 'glintEnd' });
+      if (!f.alive || f.phase !== 2) return;
+      stance = 1.5;
+      // the shield swings up from below and locks in place with a flash
+      coBeat(g, { beat: 'shieldUp', f });
+    });
+  };
+  const sendSmith = (f: Foot, g: G) => {
+    // the pizza furthest from him, so the blacksmith has a long way to swing
+    const ps = g.alivePizzas().sort((p, q) => Math.abs(q.x - f.x) - Math.abs(p.x - f.x));
+    const s = ps[0] ? g.waves.spawn('blacksmith', ps[0]) : null;
+    if (!s) {
+      smithT = 1;
+      return;
+    }
+    smith = s;
+    s.puppet = true;
+    s.y = -200;
+    smithAge = 0;
+    smithStage = 'come';
+    smithWarned = false;
+    coBeat(g, { beat: 'smith', s });
+  };
+  const dropLine = (g: G) => {
+    if (!smithLined) return;
+    smithLined = false;
+    coBeat(g, { beat: 'smithLineGone' });
+  };
+  /** Where the blacksmith lands its blow: beside his sole, so the whole blacksmith is on screen. */
+  const smithSpot = (f: Foot, s: Foot) => {
+    const side = Math.sign(s.x - f.x) || 1;
+    return { side, x: f.x + side * (f.shape.halfWidth * f.scale * 0.7 + s.shape.halfWidth * s.scale * 0.5), y: Math.max(f.y - 20, 520) };
+  };
+  const smithTick = (f: Foot, g: G, dt: number) => {
+    const s = smith;
+    if (!s) {
+      smithT -= dt;
+      if (smithT <= 0 && plates < MAX_PLATES) sendSmith(f, g);
+      return;
+    }
+    if (!s.alive) {
+      // killed: another one is on the way, quickly
+      smith = null;
+      dropLine(g);
+      smithT = 1.6;
+      return;
+    }
+    smithAge += dt;
+    const wait = heat(g).windup(3.2);
+    if (smithStage === 'come') {
+      // no free lane yet: it waits off the top like any other foot (never on top of one)
+      if (s.held || s.laneX === null) {
+        smithAge = 0;
+        s.y += (-260 - s.y) * Math.min(1, dt * 4);
+        return;
+      }
+      // it comes down to mid-screen, fully in view, and gets ready
+      s.x += (s.laneX - s.x) * Math.min(1, dt * 3);
+      s.y += (540 - s.y) * Math.min(1, dt * 3);
+      const to = smithSpot(f, s);
+      if (smithAge > 0.6) {
+        // the dashed line to him, pulsing
+        smithLined = true;
+        coBeat(g, { beat: 'smithLine', s, to });
+      }
+      if (!smithWarned && smithAge > wait - 1) {
+        smithWarned = true;
+        coBeat(g, { beat: 'hammerTime', s });
+      }
+      // wind-up: it rocks back, hammer raised, over its last second
+      const k = clamp((smithAge - (wait - 1)) / 1, 0, 1);
+      coBeat(g, { beat: 'smithPose', s, rot: -to.side * 0.3 * Math.sin((k * Math.PI) / 2) });
+      if (smithAge > wait) {
+        smithStage = 'swing';
+        dropLine(g);
+        // it swings in front of him, so you see the blow land
+        coBeat(g, { beat: 'smithSwing', s });
+      }
+      return;
+    }
+    // swing over until it touches him
+    const to = smithSpot(f, s);
+    const dx = to.x - s.x;
+    const dy = to.y - s.y;
+    const d = Math.hypot(dx, dy);
+    const step = 1100 * dt;
+    coBeat(g, { beat: 'smithPose', s, rot: to.side * 0.25 });
+    if (d > step + 10) {
+      s.x += (dx / d) * step;
+      s.y += (dy / d) * step;
+      return;
+    }
+    s.x = to.x;
+    s.y = to.y;
+    // contact: two quick hammer blows, a fresh plate goes on, then it heads back up
+    smith = null;
+    smithT = heat(g).cooldown(7);
+    const hitX = f.x + to.side * f.shape.halfWidth * f.scale * 0.6;
+    const blow = (i: number) => {
+      coBeat(g, { beat: 'blow', s, side: to.side });
+      g.clock.after(110, () => {
+        coBeat(g, { beat: 'blowHit', s, x: hitX, i });
+        if (i === 1) addPlate(f, g, to.side);
+      });
+    };
+    blow(0);
+    g.clock.after(220, () => blow(1));
+    s.setState('dying');
+    coBeat(g, { beat: 'smithLeave', s });
+    g.clock.tween({ duration: 700, delay: 520, ease: 'Back.In', onComplete: () => s.destroy() });
+  };
+
+  return {
+    names: ['IRON SHELL', 'PARRY', 'SHATTERED'],
+    info: [
+      'Small hits only chip his shell · keep smacking (crits crack it at once) until it breaks, then pile on',
+      'A big glint, then a shield snaps up · stop smacking while the shield is up',
+      'Blacksmiths swing in to rebuild his armour · smack them first; a crit or Peel Slam knocks each plate off',
+    ],
+    cards: [
+      {
+        what: 'An iron shell: small hits only chip it',
+        hit: 'Keep smacking until it breaks (crits crack it at once)',
+        miss: 'His shell soaks up your damage',
+        show: [{ key: '@boss', label: 'Iron shell' }],
+      },
+      {
+        what: 'A big glint, then a shield snaps up',
+        hit: 'Smack him, but stop while the shield is up',
+        miss: 'Smacks into the shield are parried',
+        show: [
+          { key: '@boss', label: 'Bare heel' },
+          { key: 'p_colossus_glint', label: 'Glint', watch: true },
+          { key: 'p_colossus_shield', label: 'Shield', watch: true },
+        ],
+      },
+      {
+        what: 'Blacksmiths swing in to rebuild his armour',
+        hit: 'Smack the blacksmiths before they reach him',
+        miss: 'A fresh plate goes on: only a crit or Peel Slam knocks it off',
+        show: [
+          { key: '@foot:blacksmith', label: 'Blacksmith' },
+          { key: 'p_colossus_plate', label: 'Fresh plate', watch: true },
+        ],
+      },
+    ],
+    onPhase: (f, ph, g) => {
+      if (ph === 2) {
+        // whatever shell is left falls away; the parry takes over
+        if (pieces > 0) coBeat(g, { beat: 'shatterAll', f });
+        pieces = 0;
+        f.armor = 2;
+        parryT = 2.5;
+      }
+      if (ph === 3) {
+        clearParry(g);
+        // the armour shatters for good
+        f.armor = 0;
+        f.enraged = true;
+        // every slab of plating bursts off him at once
+        coBeat(g, { beat: 'shattered', f });
+        g.minionPool = ['stompalot'];
+        smithT = 2.5;
+      }
+    },
+    onSmacked: (f, g, x, y, dmg) => {
+      if (f.phase === 1 && pieces > 0) {
+        if (bigHit(g, dmg)) {
+          crack(f, g);
+          return false;
+        }
+        chips++;
+        coBeat(g, { beat: 'chip', x, y });
+        if (chips >= [3, 4, 5, 5, 6][heat(g).rank]) {
+          chips = 0;
+          crack(f, g);
+        } else if (g.clock.now > clangT) {
+          clangT = g.clock.now + 0.5;
+          coBeat(g, { beat: 'clang', x, y, label: 'CLANG!' });
+        }
+        return true;
+      }
+      if (f.phase === 2 && stance > 0) {
+        coBeat(g, { beat: 'parried', f, x, y });
+        return true;
+      }
+      if (f.phase >= 3 && plates) {
+        if (bigHit(g, dmg)) {
+          dropPlate(f, g);
+          return false;
+        }
+        if (g.clock.now > clangT) {
+          clangT = g.clock.now + 0.5;
+          coBeat(g, { beat: 'clang', x, y, label: 'CLANG! (crit or slam)' });
+        }
+        return true;
+      }
+      return false;
+    },
+    update: (f, dt, g) => {
+      if (!g.inWave()) {
+        clearParry(g);
+        return;
+      }
+      if (f.phase === 2) {
+        if (stance > 0) {
+          stance -= dt;
+          if (stance <= 0) coBeat(g, { beat: 'shieldDown' });
+        } else if (!glinting) {
+          parryT -= dt;
+          if (parryT <= 0) {
+            parryT = heat(g).cooldown(7);
+            glint(f, g);
+          }
+        }
+        coBeat(g, { beat: 'guardAt', f });
+      }
+      if (f.phase >= 3) {
+        // a Peel Slam knocks a plate off
+        if (g.peel.lastSlam !== lastSlam && g.clock.now - g.peel.lastSlam < 0.25) {
+          lastSlam = g.peel.lastSlam;
+          if (plates) dropPlate(f, g);
+        }
+        smithTick(f, g, dt);
+      }
+    },
+    pierce: (f) => f.phase >= 3,
+    onDeath: (_f, g) => {
+      clearParry(g);
+      dropLine(g);
+      g.minionPool = null;
+      if (smith?.alive) smith.die();
+      smith = null;
+    },
+  };
+};
+
+// ——— Stage 6 mini-boss: UFO TOE ———
+
+/** A tractor beam from a saucer onto a pizza: its top and bottom, its width, how long it pulls. */
+export interface Beam<P = PizzaState> {
+  p: P;
+  top: number;
+  bottom: number;
+  width: number;
+  sec: number;
+}
+
+export type UfoBeat<P = PizzaState> =
+  | { beat: 'beam'; b: Beam<P> }
+  /** Gone: broken (it sputters out, the slice drops back) or done (the slice is taken). */
+  | { beat: 'beamEnd'; b: Beam<P>; broken: boolean }
+  | { beat: 'beamBroken'; b: Beam<P>; x: number; y: number }
+  | { beat: 'abduct' }
+  | { beat: 'twin' };
+
+const ufBeat = (g: G, e: UfoBeat) => g.look.boss('ufotoe', e);
+
+const ufotoe = (): Brain<G> => {
+  interface Saucer {
+    f: Foot;
+    /** The pizza whose lanes it holds alone. */
+    hold: Pizza | null;
+    /** Seconds until its next lane hop. */
+    t: number;
+    beam: (() => void) | null;
+  }
+  // it hovers high over its lane, but low enough that the whole saucer is on screen to smack
+  const HOLD_Y = 400;
+  const saucers: Saucer[] = [];
+  let twinFoot: Foot | null = null;
+
+  /** The beam drops from the saucer onto the pizza in its own lane. Smack it to break it. */
+  const fire = (s: Saucer, g: G, p: Pizza, sec: number) => {
+    const f = s.f;
+    const top = f.y + 30;
+    const bottom = p.surfaceY - 10;
+    const b: Beam = { p, top, bottom, width: p.radius * 2.15, sec };
+    ufBeat(g, { beat: 'beam', b });
+    let live = true;
+    const end = (broken: boolean) => {
+      if (!live) return;
+      live = false;
+      s.beam = null;
+      ufBeat(g, { beat: 'beamEnd', b, broken });
+    };
+    s.beam = () => end(true);
+    // the whole beam below the saucer is the target (the saucer itself stays smackable)
+    const bx = p.x - 95;
+    const bw = 190;
+    const bh = bottom - top;
+    const contains = (x: number, y: number) => bw > 0 && bh > 0 && bx <= x && bx + bw >= x && top <= y && top + bh >= y;
+    g.addClickable({
+      x: p.x,
+      y: top + bh / 2,
+      r: 110,
+      priority: 2,
+      contains,
+      alive: () => live,
+      hit: () => {
+        ufBeat(g, { beat: 'beamBroken', b, x: g.peel.pos.x, y: g.peel.pos.y });
+        end(true);
+      },
+    });
+    g.clock.after(sec * 1000, () => {
+      if (!live) return;
+      end(false);
+      if (f.alive && !p.dead && g.inWave()) {
+        ufBeat(g, { beat: 'abduct' });
+        g.combat.hitPizza(p, heat(g).slices(1), 'ABDUCTED!', '#a0ff8c');
+      }
+    });
+  };
+
+  const release = (g: G, s: Saucer) => {
+    if (s.hold) g.lanes.lockLane(s.hold, false);
+    s.hold = null;
+  };
+
+  /** Hop to a pizza no other saucer holds: the feet there move out, and it hovers over that lane alone. */
+  const hop = (s: Saucer, g: G) => {
+    const held = saucers.filter((o) => o !== s && o.hold).map((o) => o.hold!);
+    const cur = s.hold;
+    const choices = g.alivePizzas().filter((p) => p !== cur && !held.includes(p));
+    const p = rnd(choices) ?? (cur && !cur.dead ? cur : null);
+    if (!p) return;
+    release(g, s);
+    s.hold = p;
+    s.f.target = p;
+    g.lanes.lockLane(p, true);
+    const h = heat(g);
+    const beam = h.windup(2.6);
+    const settle = 0.9;
+    s.t = settle + beam + 0.6;
+    g.clock.after(settle * 1000, () => {
+      if (s.f.alive && g.inWave() && s.hold === p && !p.dead) fire(s, g, p, beam);
+    });
+  };
+
+  return {
+    names: ['TRACTOR BEAM', 'DOUBLE ABDUCTION'],
+    info: ['Holds a lane to itself and beams a slice off the pizza below · smack the beam to break it', 'A twin saucer (same health bar) beams a second lane · break both beams'],
+    cards: [
+      {
+        what: 'The saucer takes a lane and beams up a slice',
+        hit: 'Smack the beam to break it',
+        miss: 'The slice is abducted',
+        show: [{ key: 'p_ufo_beam', label: 'Tractor beam', hits: 1 }],
+      },
+      {
+        what: 'A twin saucer joins and beams a second lane',
+        hit: 'Break both beams',
+        miss: 'Each beam left alone abducts a slice',
+        show: [
+          { key: 'p_ufo_beam', label: 'Tractor beams', hits: 1 },
+          { key: '@boss', label: 'Twin saucer', watch: true },
+        ],
+      },
+    ],
+    onPhase: (f, ph, g) => {
+      if (ph === 2 && !twinFoot) {
+        const t = twin(g, f);
+        if (t) {
+          twinFoot = t;
+          ufBeat(g, { beat: 'twin' });
+          // the twin's first beam lands a beat after the boss's, never at the same moment
+          saucers.push({ f: t, hold: null, t: 1.6, beam: null });
+        }
+      }
+    },
+    update: (f, dt, g) => {
+      if (!saucers.length) saucers.push({ f, hold: null, t: 0.5, beam: null });
+      for (const s of saucers) {
+        const u = s.f;
+        if (!u.alive) continue;
+        // the saucers never dive: they're moved by hand over the lane they hold
+        u.puppet = true;
+        if (u.state !== 'hover') u.setState('hover');
+        const tx = s.hold && !s.hold.dead ? s.hold.x : u.x;
+        u.x += (tx - u.x) * Math.min(1, dt * 4);
+        u.y += (HOLD_Y + Math.sin(g.clock.now * 2 + (u === f ? 0 : 1.5)) * 12 - u.y) * Math.min(1, dt * 4);
+        if (u !== f) {
+          u.phase = f.phase;
+          u.hp = f.hp;
+        }
+        if (!g.inWave()) continue;
+        // the lane went away (its pizza died): find another straight away
+        if (s.hold && s.hold.dead) s.t = Math.min(s.t, 0.2);
+        s.t -= dt;
+        if (s.t <= 0 && !s.beam) hop(s, g);
+      }
+    },
+    onDeath: (_f, g) => {
+      for (const s of saucers) {
+        s.beam?.();
+        release(g, s);
+        if (s.f.alive) s.f.puppet = false;
+      }
+      saucers.length = 0;
+      if (twinFoot?.alive) twinFoot.die();
+      twinFoot = null;
+    },
+  };
+};
+
+// ——— Stage 6 boss: COSMIC CROC ———
+
+export type CosmicCrocBeat<F = FootState, P = PizzaState> =
+  /** The whole world turns upside down (`on`), or back: the camera, and the pointer kept fresh as it turns. */
+  | { beat: 'flip'; on: boolean }
+  | { beat: 'gravity' }
+  /** A black hole opens over `p` (at `y`); spins; is hit; pulls (a ring each pull); a foot it has hold of, and let go. */
+  | { beat: 'hole'; p: P; y: number }
+  | { beat: 'holeSpin'; prop: import('./kit').PropState }
+  | { beat: 'holeHit'; p: P; y: number }
+  | { beat: 'holeFail' }
+  | { beat: 'pull'; p: P; y: number }
+  | { beat: 'pulled'; o: F }
+  | { beat: 'unpulled'; o: F };
+
+const ccBeat = (g: G, e: CosmicCrocBeat) => g.look.boss('cosmiccroc', e);
+
+const cosmiccroc = (): Brain<G> => {
+  const hole = new Every(11, 5);
+  const meteor = new Every(5.5, 3);
+  const boosts = new Boosts();
+  let flipped = false;
+  let holeEnd: (() => void) | null = null;
+
+  /** Turn the whole world (not the DOM HUD) upside down, or back (a look: smacks land where the peel is drawn). */
+  const flip = (g: G, on: boolean) => {
+    if (flipped === on) return;
+    flipped = on;
+    ccBeat(g, { beat: 'flip', on });
+  };
+
+  /** A black hole over one pizza: the feet over that pizza's lanes get pulled down onto it faster. */
+  const blackHole = (f: Foot, g: G) => {
+    // over a pizza the croc isn't on, so there are feet there to pull
+    const mine = laneOf(g, f);
+    const p = rnd(g.alivePizzas().filter((q) => q !== mine)) ?? rnd(g.alivePizzas());
+    if (!p) return;
+    const HY = 360;
+    ccBeat(g, { beat: 'hole', p, y: HY });
+    let open = true;
+    const pulled = new Set<Foot>();
+    let pull: ClockTween | null = null;
+    const close = () => {
+      if (!open) return;
+      open = false;
+      holeEnd = null;
+      pull?.remove();
+      for (const o of pulled) if (o.alive) ccBeat(g, { beat: 'unpulled', o });
+      prop.clear();
+    };
+    holeEnd = close;
+    // a hit-counter like every other "smack this": the count sits above it
+    const prop = hitProp(g, {
+      key: 'p_blackhole',
+      x: p.x,
+      y: HY,
+      hits: heat(g).hits(3),
+      r: 120,
+      badgeDy: -120,
+      sec: 6,
+      follow: () => {
+        if (prop?.alive()) ccBeat(g, { beat: 'holeSpin', prop: prop.p });
+        return null;
+      },
+      label: 'CLOSED!',
+      onHit: () => ccBeat(g, { beat: 'holeHit', p, y: HY }),
+      clearSfx: 'sfx_cosmiccroc_holeclose',
+      onClear: close,
+      onFail: () => {
+        ccBeat(g, { beat: 'holeFail' });
+        close();
+      },
+    });
+    // the pull: purple rings sink into it, and each foot it has hold of glows purple (no muddy tint)
+    pull = g.clock.timer({
+      delay: 100,
+      loop: true,
+      callback: () => {
+        if (!open || p.dead) return;
+        ccBeat(g, { beat: 'pull', p, y: HY });
+        for (const o of g.feet) {
+          if (!o.alive || o.isBossLike || o.target !== p) continue;
+          // pulled: dive now, and faster
+          boosts.add(g, o, 1.8, 0.5);
+          if (o.state === 'hover') o.stateT = Math.max(o.stateT, o.hoverTime);
+          if (!pulled.has(o)) {
+            pulled.add(o);
+            ccBeat(g, { beat: 'pulled', o });
+          }
+        }
+      },
+    });
+  };
+
+  return {
+    names: ['METEOR', 'GRAVITY FLIP', 'BLACK HOLE'],
+    info: [
+      'Calls meteors onto the pizza below it · smack the meteor before it lands',
+      "Turns the whole table upside down · keep smacking: your peel still hits what it's over",
+      'Opens a black hole: the feet over that pizza get pulled down faster · smack the black hole until it closes',
+    ],
+    cards: [
+      {
+        what: 'He calls meteors down onto the pizza below him',
+        hit: 'Smack the meteor before it lands',
+        miss: 'It crashes down and takes a slice',
+        show: [{ key: 'p_meteor', label: 'Meteor', hits: 1 }],
+      },
+      {
+        what: 'The whole table turns upside down',
+        hit: 'Keep smacking: your peel still hits what it’s over',
+        miss: 'Meteors keep falling on the pizza below him',
+        show: [{ key: 'p_meteor', label: 'Meteor', hits: 1 }],
+      },
+      {
+        what: 'A black hole opens over a pizza',
+        hit: 'Smack the black hole until it closes',
+        miss: 'Feet over that pizza get pulled down faster',
+        show: [{ key: 'p_blackhole', label: 'Black hole', hits: (h) => h.hits(3) }],
+      },
+    ],
+    onPhase: (_f, ph, g) => {
+      if (ph === 2) {
+        ccBeat(g, { beat: 'gravity' });
+        flip(g, true);
+      } else flip(g, false);
+    },
+    upkeep: (_f, _dt, g) => boosts.tick(g),
+    update: (f, dt, g) => {
+      if (!g.inWave()) {
+        flip(g, false);
+        holeEnd?.();
+        return;
+      }
+      // meteors keep coming while the table is upside down
+      if (f.phase <= 2 && meteor.tick(dt)) {
+        const p = laneOf(g, f);
+        if (p) dropOn(g, f, p, 'p_meteor', 1.6, 'METEOR!', { scale: 0.62, color: '#ffb03d', fallSfx: 'sfx_cosmiccroc_meteor', landSfx: 'sfx_cosmiccroc_impact' });
+      }
+      if (f.phase >= 3 && hole.tick(dt)) blackHole(f, g);
+    },
+    onDeath: (_f, g) => {
+      holeEnd?.();
+      boosts.clear();
+      flip(g, false);
+    },
+  };
+};
+
+export const ACT1B: Record<string, () => Brain<G>> = { shortorder, trex, iceskate, colossus, ufotoe, cosmiccroc };

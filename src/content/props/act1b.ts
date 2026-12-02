@@ -1,4 +1,4 @@
-// Props for the Stage 4–6 fights (src/game/bosses/act1b.ts): Short-Order Shoe's grabbing hand,
+// Props for the Stage 4–6 fights (src/core/bosses/act1b.ts, drawn by src/game/view/bosses/act1b.ts): Short-Order Shoe's grabbing hand,
 // T-Rex Toes' baby dinos, Ice Skate Ivy's snow and frost, The Colossus's cracks, shards, plates, glint and parry shield,
 // UFO Toe's tractor beam and Cosmic Croc's meteor.
 import { type Ctx, ellipse, makeCanvas, rgba, rng, roundRect, shade } from '../../art/util';

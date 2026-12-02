@@ -1,4 +1,4 @@
-// Feet that only appear inside the Stage 4–6 boss fights (src/game/bosses/act1b.ts).
+// Feet that only appear inside the Stage 4–6 boss fights (src/core/bosses/act1b.ts).
 // Weight 0: they never spawn in normal waves. Art kinds are drawn in src/content/art/act1b.ts.
 
 import type { FootType } from '../../data/feet';
