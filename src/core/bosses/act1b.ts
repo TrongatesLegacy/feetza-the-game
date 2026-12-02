@@ -290,10 +290,11 @@ const trex = (): Brain<G> => {
   const extra = new Set<Foot>();
   /** Set when the T-Rex goes down: queued dinos stay home. */
   let dead = false;
-  let marks: MarkHandle[] = [];
-  const keep = (m: MarkHandle) => {
-    marks = marks.filter((o) => !o.m.gone);
-    marks.push(m);
+  /** The fight's markers still up (each until its time runs out), taken away if he goes down. */
+  let marks: { h: MarkHandle; until: number }[] = [];
+  const keep = (g: G, h: MarkHandle) => {
+    marks = marks.filter((o) => !o.h.m.gone && g.clock.now < o.until);
+    marks.push({ h, until: g.clock.now + h.m.sec });
   };
 
   /** Baby dinos dash along the front of the table for marked pizzas, each from the far side. */
@@ -317,7 +318,7 @@ const trex = (): Brain<G> => {
       g.clock.after(delay * 1000, () => {
         if (!g.inWave() || p.dead || dead) return;
         // broadcast: the target first, then the dino pops in, flashes and pauses before it runs
-        keep(mark(g, 'p_reticle', p.x, p.surfaceY - 30, 0.5 + pause + run, 0.75));
+        keep(g, mark(g, 'p_reticle', p.x, p.surfaceY - 30, 0.5 + pause + run, 0.75));
         trBeat(g, { beat: 'hungry', p });
         g.clock.after(500, () => {
           if (!g.inWave() || p.dead || dead) return;
@@ -397,7 +398,7 @@ const trex = (): Brain<G> => {
     const vh = v.shape.footHeight * v.scale;
     g.clock.tween({ targets: v, y: vy, duration: 500, ease: 'Back.Out' });
     const ret = mark(g, 'p_reticle', v.x, vy - vh * 0.45, tell + 0.6, 0.9);
-    keep(ret);
+    keep(g, ret);
     trBeat(g, { beat: 'snack', f, v, vy, vh, ret: ret.m });
     // the shake
     const shake = g.clock.timer({ delay: 40, repeat: Math.floor((tell * 1000) / 40), callback: () => f.alive && (f.x = home.x + (rng.play() - 0.5) * 30) });
@@ -556,7 +557,7 @@ const trex = (): Brain<G> => {
       g.minionPool = null;
       for (const d of dinos) d.destroy();
       dinos.length = 0;
-      for (const m of marks) m.gone();
+      for (const m of marks) m.h.gone();
       marks = [];
       extra.clear();
       f.vuln = 1;
