@@ -22,6 +22,8 @@ import { H, HOVER_Y, TABLE_Y, W } from '../config';
 import type { ThrowData as ThrowFx } from '../effects/actions';
 import { Action, Flight, Hit, Prop, Target, Unit } from '../effects';
 import { NIGHT_PLACES } from '../data/nightStages';
+import { MOVE_N, PASSIVE_N } from '../data/moveNums';
+import type { Mult } from '../effects/units';
 import type { FootMode, FootState } from './foot';
 import { HeroKit, MOVES, PASSIVES, getRandom, registerMoves, registerPassives, shuffle, timed, volley, type DmgSource, type HeroHost, type HeroLooks, type MoveCtx, type Overlay, type Passive, type Transform } from './heroKit';
 import type { PizzaState } from './pizza';
@@ -29,6 +31,9 @@ import type { PizzaState } from './pizza';
 import './godMoves';
 import { rng } from './rng';
 import { Trait } from '../effects/trait';
+
+/** A ricochet's hits after its first: one for each bounce after it, each `x`. */
+const ricochets = (bounces: number, x: number): [Mult, ...Mult[]] => Array.from({ length: bounces - 1 }, () => Unit.Mult(x)) as [Mult, ...Mult[]];
 
 const RED = 0xff3a2a;
 const GOLD = 0xffd23f;
@@ -384,6 +389,7 @@ const flier = (x: number, y: number, f: FootState | null = null, ltr = true): Fl
 registerMoves({
   // 1 · Superpeel
   heatVision: (k) => {
+    const N = MOVE_N.heatVision;
     const L = k.heroes;
     const hit = new Set<FootState>();
     const ty = H * 0.3;
@@ -416,9 +422,9 @@ registerMoves({
           for (const f of k.feetOnLine(ex, ey, fx, fy, 40)) {
             if (hit.has(f)) continue;
             hit.add(f);
-            k.host.hurt(f, 10, { knock: 300 });
+            k.host.hurt(f, N.hit, { knock: 300 });
             if (f.alive) {
-              k.stun(f, 1.5);
+              k.stun(f, N.stun);
               k.burn(f, 1, 3);
             }
             L.heatVisionHit(f);
@@ -433,11 +439,12 @@ registerMoves({
 
   // 2 · Batpeel
   nightFalls: (k) => {
+    const N = MOVE_N.nightFalls;
     let dark: Overlay | null = null;
     let throwT = 0;
     k.transform({
       label: 'NIGHT FALLS',
-      sec: 12,
+      sec: N.sec,
       color: GOLD,
       sfx: 'sfx_hero_nightfalls',
       start: () => {
@@ -446,13 +453,13 @@ registerMoves({
       },
       tick: (dt) => {
         const p = k.host.peelPos();
-        for (const f of k.host.live()) if (Math.hypot(f.cx - p.x, f.cy - p.y) > 250) k.slow(f, 0.3, 0.15);
+        for (const f of k.host.live()) if (Math.hypot(f.cx - p.x, f.cy - p.y) > 250) k.slow(f, N.slow, 0.15);
         throwT += dt;
-        if (throwT >= 2) {
+        if (throwT >= N.every) {
           throwT = 0;
           const pick = k.random(1);
           if (pick.length)
-            k.host.throwAt(Action.Throw(Prop.Wingrang, Flight.Boomerang(Unit.Mult(2.5)), Unit.Mult(2.5), Target.Random(Unit.Count(1))), pick, GOLD, (f, x) => {
+            k.host.throwAt(Action.Throw(Prop.Wingrang, Flight.Boomerang(Unit.Mult(N.back)), Unit.Mult(N.out), Target.Random(Unit.Count(1))), pick, GOLD, (f, x) => {
               k.host.hurt(f, x, { knock: 200 });
               // the wing-boomerang goes off as it hits: a small blast round the foot
               k.heroes.wingBlast(f);
@@ -466,20 +473,21 @@ registerMoves({
 
   // 3 · Wonder Wedge
   lasso: (k) => {
+    const N = MOVE_N.lasso;
     const f = k.toughest(1)[0];
     if (!f) return;
     k.look.sfx('lasso', 1);
-    k.host.throwAt(Action.Throw(Prop.Lasso, Flight.Stick(Unit.Seconds(6)), Hit.None, Target.Random(Unit.Count(1))), [f], GOLD, (t) => {
+    k.host.throwAt(Action.Throw(Prop.Lasso, Flight.Stick(Unit.Seconds(N.sec)), Hit.None, Target.Random(Unit.Count(1))), [f], GOLD, (t) => {
       t.brain.lassoed = 1;
       t.brain.lassoStomp = 1;
-      k.mark(t, 3, 6);
+      k.mark(t, N.mark, N.sec);
       // the weak spot glows for 6 s
       const s: Held = { t: 0, f: t };
       k.heroes.weakSpot(s);
       drawn(
         k,
         s,
-        6,
+        N.sec,
         (x) => k.heroes.weakSpotStep(x),
         () => {},
         () => {
@@ -492,16 +500,17 @@ registerMoves({
 
   // 4 · The Flashfoot
   speedForce: (k) => {
+    const N = MOVE_N.speedForce;
     let tint: Overlay | null = null;
     const s: Spell = { r: null };
     k.transform({
       label: 'SPEED FORCE',
-      sec: 6,
+      sec: N.sec,
       color: GOLD,
       shout: 'SPEED FORCE!',
       sfx: 'sfx_hero_speedforce',
       start: () => {
-        k.mods.world = 0.25;
+        k.mods.world = N.world;
         tint = k.overlay({ kind: 'tint', color: 0x9fc0ff, alpha: 0.22, blend: 'multiply' }, 200);
         s.r = k.running;
         k.heroes.speedForce(s);
@@ -516,6 +525,7 @@ registerMoves({
 
   // 5 · Aqua-Toe
   callDeep: (k) => {
+    const N = MOVE_N.callDeep;
     const L = k.heroes;
     k.look.sfx('calldeep', 1);
     const s: Timed = { t: 0 };
@@ -524,13 +534,13 @@ registerMoves({
     drawn(
       k,
       s,
-      10,
+      N.sec,
       (x) => L.callDeepStep(x),
       (_dt, t) => {
         for (const f of k.host.live()) {
           if (f.y < TABLE_Y - 40 || (bitten.get(f) ?? -9) > t - 1.2) continue;
           bitten.set(f, t);
-          k.host.hurt(f, 3, { knock: 500 });
+          k.host.hurt(f, N.bite, { knock: 500 });
           L.bite(f);
         }
       },
@@ -570,7 +580,7 @@ registerMoves({
         for (const f of k.host.live()) {
           if (hit.has(f) || Math.abs(f.cx - x) > 140) continue;
           hit.add(f);
-          k.host.hurt(f, 6, { knock: 900 });
+          k.host.hurt(f, MOVE_N.construct.hit, { knock: 900 });
           L.constructHit(f);
         }
       },
@@ -580,6 +590,7 @@ registerMoves({
 
   // 7 · Spider-Pan
   webCeiling: (k) => {
+    const N = MOVE_N.webCeiling;
     const L = k.heroes;
     k.look.sfx('webceiling', 1);
     const s: Timed = { t: 0 };
@@ -588,17 +599,17 @@ registerMoves({
     drawn(
       k,
       s,
-      10,
+      N.sec,
       (x) => L.webStep(x),
       (_dt, t) => {
         for (const f of k.host.live()) {
           if (f.state !== 'descend' || f.y < 260 || f.y > 520 || (stuck.get(f) ?? -9) > t - 3) continue;
           stuck.set(f, t);
           f.brain.webbed = 1;
-          k.stun(f, 2);
+          k.stun(f, N.stick);
           k.slow(f, 0.4, 3);
           L.stuck(f);
-          k.clock.after(2000, () => (f.brain.webbed = 0));
+          k.clock.after(N.stick * 1000, () => (f.brain.webbed = 0));
         }
       },
       () => L.webEnd(s),
@@ -607,13 +618,14 @@ registerMoves({
 
   // 8 · Iron Pan
   suitUp: (k) => {
+    const N = MOVE_N.suitUp;
     const L = k.heroes;
     let fire = 0;
     const plates: Gear = { t: 0, kind: 'plates' };
     L.gear(plates);
     k.transform({
       label: 'SUIT UP',
-      sec: 20,
+      sec: N.sec,
       color: ORANGE,
       shout: 'SUIT UP!',
       sfx: 'sfx_hero_suitup',
@@ -621,13 +633,13 @@ registerMoves({
         plates.t += dt;
         L.gearStep(plates);
         fire += dt;
-        if (fire < 0.7) return;
+        if (fire < N.every) return;
         fire = 0;
         const p = k.host.peelPos();
         const f = [...k.host.live()].sort((a, b) => Math.hypot(a.cx - p.x, a.cy - p.y) - Math.hypot(b.cx - p.x, b.cy - p.y))[0];
         if (!f) return;
         L.repulsor(p.x, p.y, f);
-        k.host.hurt(f, 2, { knock: 300 });
+        k.host.hurt(f, N.hit, { knock: 300 });
       },
       end: () => {
         L.gearOff(plates);
@@ -635,7 +647,7 @@ registerMoves({
         // the Unibeam: straight down the centre lane
         const x = W / 2;
         L.unibeam(x);
-        for (const f of k.host.live()) if (Math.abs(f.cx - x) < 170) k.host.hurt(f, 15, { knock: 900 });
+        for (const f of k.host.live()) if (Math.abs(f.cx - x) < 170) k.host.hurt(f, N.beam, { knock: 900 });
       },
     });
   },
@@ -644,15 +656,17 @@ registerMoves({
   shieldBounce: (k) => {
     k.heroes.shieldBounce();
     const t = k.front(1);
-    if (t.length) k.host.throwAt(Action.Throw(Prop.StarShield, Flight.Ricochet(Unit.Mult(3), Unit.Mult(3), Unit.Mult(3), Unit.Mult(3), Unit.Mult(3), Unit.Mult(3), Unit.Mult(3)), Unit.Mult(3), Target.Random(Unit.Count(1))), t, 0x3a6ad8);
+    const N = MOVE_N.shieldBounce;
+    if (t.length) k.host.throwAt(Action.Throw(Prop.StarShield, Flight.Ricochet(...ricochets(N.bounces, N.hit)), Unit.Mult(N.hit), Target.Random(Unit.Count(1))), t, 0x3a6ad8);
   },
 
   // 12 · Black Window
   redLedger: (k) => {
     k.heroes.ledger();
-    for (const f of k.toughest(5)) {
+    const N = MOVE_N.redLedger;
+    for (const f of k.toughest(N.feet)) {
       f.brain.ledger = 1;
-      k.mark(f, 2, 12);
+      k.mark(f, N.mark, N.sec);
       k.heroes.ledgerMark(f);
     }
   },
@@ -660,25 +674,26 @@ registerMoves({
   // 13 · Hawk-Eye-Talian
   trickQuiver: (k) => {
     k.heroes.quiver();
+    const N = MOVE_N.trickQuiver;
     const tricks: [string, ThrowFx, ((f: FootState, x: number) => void) | undefined][] = [
-      ['PIERCE', Action.Throw(Prop.Arrow, Flight.Pierce, Unit.Mult(3), Target.Random(Unit.Count(1))), undefined],
-      ['BOOM', Action.Throw(Prop.Arrow, Flight.Explode(Unit.Px(160), Unit.Mult(1.5)), Unit.Mult(3), Target.Random(Unit.Count(1))), undefined],
-      ['NET', Action.Throw(Prop.Arrow, Flight.Stick(Unit.Seconds(2.5)), Unit.Mult(0.5), Target.Random(Unit.Count(1)), Action.Stun(Unit.Seconds(2.5), Target.Struck)), undefined],
-      ['FREEZE', Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(2), Target.Random(Unit.Count(1)), Action.Freeze(Unit.Seconds(2), Target.Struck)), undefined],
+      ['PIERCE', Action.Throw(Prop.Arrow, Flight.Pierce, Unit.Mult(N.pierce), Target.Random(Unit.Count(1))), undefined],
+      ['BOOM', Action.Throw(Prop.Arrow, Flight.Explode(Unit.Px(160), Unit.Mult(1.5)), Unit.Mult(N.boom), Target.Random(Unit.Count(1))), undefined],
+      ['NET', Action.Throw(Prop.Arrow, Flight.Stick(Unit.Seconds(N.net)), Unit.Mult(0.5), Target.Random(Unit.Count(1)), Action.Stun(Unit.Seconds(N.net), Target.Struck)), undefined],
+      ['FREEZE', Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(N.freeze), Target.Random(Unit.Count(1)), Action.Freeze(Unit.Seconds(N.frozen), Target.Struck)), undefined],
       [
         'MAGNET',
-        Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(1.5), Target.Random(Unit.Count(1))),
+        Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(N.magnet), Target.Random(Unit.Count(1))),
         (f, x) => {
           k.host.hurt(f, x);
           for (const o of k.host.live()) {
             if (o === f || Math.hypot(o.cx - f.cx, o.cy - f.cy) > 360 || o.isBossLike) continue;
             k.clock.tween({ targets: o, x: o.x + (f.x - o.x) * 0.5, duration: 260, ease: 'Quad.Out' });
-            k.host.hurt(o, 1.5, { quiet: true });
+            k.host.hurt(o, N.magnet, { quiet: true });
             k.heroes.magnetZap(f, o);
           }
         },
       ],
-      ['SPLIT', Action.Throw(Prop.Arrow, Flight.Split, Unit.Mult(2), Target.Random(Unit.Count(1))), undefined],
+      ['SPLIT', Action.Throw(Prop.Arrow, Flight.Split, Unit.Mult(N.split), Target.Random(Unit.Count(1))), undefined],
     ];
     volley(k, tricks.length, 0.17, (i) => {
       const [label, e, on] = tricks[i];
@@ -691,12 +706,13 @@ registerMoves({
 
   // 14 · Wolverpeel
   berserker: (k) => {
+    const N = MOVE_N.berserker;
     const L = k.heroes;
     const claws: Gear = { t: 0, kind: 'claws' };
     L.gear(claws);
     k.transform({
       label: 'BERSERKER',
-      sec: 15,
+      sec: N.sec,
       color: WHITE,
       shout: 'BERSERKER!',
       sfx: 'sfx_hero_berserker',
@@ -708,9 +724,9 @@ registerMoves({
             L.slash(f);
           });
           if (f.alive && !f.native(Trait.ImmuneBurn)) {
-            k.burn(f, 1, 3);
+            k.burn(f, N.bleed, N.bleedSec);
             f.brain.bleed = 1;
-            k.clock.after(3000, () => (f.brain.bleed = 0));
+            k.clock.after(N.bleedSec * 1000, () => (f.brain.bleed = 0));
           }
         };
       },
@@ -728,18 +744,20 @@ registerMoves({
     k.heroes.storm();
     const sky = k.overlay({ kind: 'tint', color: 0x2a3a6a, alpha: 0.42, blend: 'multiply' }, 400);
     const rain = k.overlay({ kind: 'rain', alpha: 0.5 }, 400);
-    let beat = 0.4;
+    const N = MOVE_N.stormFront;
+    let beat = N.lead;
+    // (a moment's lead, then a strike every second)
     timed(
       k,
-      6.4,
+      N.lead + N.sec,
       (dt, t) => {
-        if (t < 0.4) return;
+        if (t < N.lead) return;
         beat += dt;
         if (beat < 1) return;
         beat = 0;
-        for (const f of k.random(5)) {
+        for (const f of k.random(N.feet)) {
           k.look.strike(f.cx, f.cy, 0xd8f0ff);
-          k.host.hurt(f, 1.5, { knock: 150 });
+          k.host.hurt(f, N.hit, { knock: 150 });
           if (f.alive) k.stun(f, 0.3);
         }
         k.heroes.thunder();
@@ -756,20 +774,22 @@ registerMoves({
     const L = k.heroes;
     const s: Timed = { t: 0 };
     L.optic(s);
+    const N = MOVE_N.opticBlast;
     let tickT = 0;
     drawn(
       k,
       s,
-      4,
+      N.sec,
       (x) => L.opticStep(x),
       (dt) => {
         const p = k.host.peelPos();
         tickT += dt;
-        if (tickT < 0.1) return;
+        // (its damage a second, in ticks)
+        if (tickT < 1 / N.ticks) return;
         tickT = 0;
         for (const f of k.host.live()) {
           if (f.cy > p.y || Math.abs(f.cx - p.x) > 60 + f.shape.halfWidth * f.scale * 0.6) continue;
-          k.host.hurt(f, 0.6, { knock: 60, quiet: true });
+          k.host.hurt(f, N.dps / N.ticks, { knock: 60, quiet: true });
           L.opticScorch(f);
         }
       },
@@ -780,7 +800,7 @@ registerMoves({
   // 17 · Black Pan-ther
   kinetic: (k) => {
     const hits = Number(k.wv.hits ?? 0);
-    const x = Math.min(20, 0.2 * hits);
+    const x = Math.min(MOVE_N.kinetic.most, MOVE_N.kinetic.per * hits);
     k.wv.hits = 0;
     k.heroes.kinetic(x);
     if (x <= 0) return;
@@ -792,7 +812,8 @@ registerMoves({
     const L = k.heroes;
     const list = history.get(k) ?? [];
     const now = k.host.now();
-    const then = list.find((r) => now - r.t <= 5.05) ?? list[0];
+    // (the last N.back seconds, give or take a frame of the history's)
+    const then = list.find((r) => now - r.t <= MOVE_N.timeStone.back + 0.05) ?? list[0];
     k.look.sfx('timestone', 1);
     k.look.shout('REWIND', 0x7dff9a, 96);
     const tint = k.overlay({ kind: 'tint', color: 0x7dff9a, alpha: 0.18, blend: 'add' }, 120);
@@ -846,6 +867,7 @@ registerMoves({
 
   // 19 · Scarlet Pitch
   chaosHex: (k) => {
+    const N = MOVE_N.chaosHex;
     const L = k.heroes;
     L.hex();
     const live = k.host.live();
@@ -854,7 +876,7 @@ registerMoves({
       f.brain.hexed = 1;
       k.clock.after(6000, () => (f.brain.hexed = 0));
       if (f.isBossLike) {
-        k.mark(f, 2, 6);
+        k.mark(f, N.mark, N.sec);
         continue;
       }
       const roll = Math.floor(rng.play() * 6);
@@ -863,11 +885,11 @@ registerMoves({
       if (roll === 0) {
         const size = f.sizeMul;
         k.setSize(f, size * 0.65);
-        k.mark(f, 1.5, 6);
+        k.mark(f, N.shrunk, N.sec);
         k.clock.after(6000, () => f.alive && k.setSize(f, size));
-      } else if (roll === 1) k.stun(f, 2.5, true);
-      else if (roll === 2) k.burn(f, 1.5, 4);
-      else if (roll === 3) k.mark(f, 2, 6);
+      } else if (roll === 1) k.stun(f, N.freeze, true);
+      else if (roll === 2) k.burn(f, N.burn, 4);
+      else if (roll === 3) k.mark(f, N.mark, N.sec);
       else if (roll === 4) {
         // swap heights (and moves) with another foot: lanes stay put
         const o = getRandom(live.filter((x) => x !== f && !x.isBossLike));
@@ -888,16 +910,17 @@ registerMoves({
 
   // 20 · Ant-Pan
   giantSize: (k) => {
+    const N = MOVE_N.giantSize;
     k.transform({
       label: 'GIANT-SIZE',
-      sec: 10,
+      sec: N.sec,
       color: RED,
       shout: 'GIANT-SIZE!',
       sfx: 'sfx_hero_giant',
       start: () => {
-        k.mods.size = 3;
+        k.mods.size = N.size;
         k.mods.reach = 2.5;
-        k.mods.dmg = 2;
+        k.mods.dmg = N.dmg;
         k.syncPeel(500);
         k.look.shake(400, 0.01);
       },
@@ -910,7 +933,7 @@ registerMoves({
     const s: Spell = { r: null };
     k.transform({
       label: 'RADAR SENSE',
-      sec: 8,
+      sec: MOVE_N.radarSense.sec,
       color: RED,
       sfx: 'sfx_hero_radar',
       start: () => {
@@ -931,7 +954,8 @@ registerMoves({
   maxEffort: (k) => {
     const L = k.heroes;
     const have = k.host.coins();
-    let n = Math.min(have, Math.max(10, Math.min(40, Math.round(have * 0.1))));
+    const N = MOVE_N.maxEffort;
+    let n = Math.min(have, Math.max(N.least, Math.min(N.most, Math.round(have * N.share))));
     const free = n <= 0;
     if (free) n = 5;
     else k.host.spend(n);
@@ -950,7 +974,7 @@ registerMoves({
         onUpdate: () => L.coinAt(c),
         onComplete: () => {
           L.coinHit(c);
-          if (f.alive) k.host.hurt(f, 1, { knock: 80, quiet: i % 3 !== 0 });
+          if (f.alive) k.host.hurt(f, N.hit, { knock: 80, quiet: i % 3 !== 0 });
         },
       });
       // a line every 14 coins (each stays up ~1.1 s), left and right of the peel in turn, so two never stack
@@ -980,7 +1004,7 @@ registerMoves({
             for (const f of k.host.live()) {
               if (hit.has(f) || Math.abs(f.cx - b.x) > 90 || Math.abs(f.cy - y) > 130) continue;
               hit.add(f);
-              k.host.hurt(f, 4, { knock: 500 });
+              k.host.hurt(f, MOVE_N.cosmicBoard.hit, { knock: 500 });
               L.boardHit(f);
             }
           },
@@ -993,11 +1017,11 @@ registerMoves({
   // 24 · I Am Crust
   iAmCrust: (k) => {
     const L = k.heroes;
-    const grabbed = k.front(6);
+    const grabbed = k.front(MOVE_N.iAmCrust.feet);
     const s: Roots = { t: 0, grabbed };
     L.crust(s);
     for (const f of grabbed) {
-      k.stun(f, 3);
+      k.stun(f, MOVE_N.iAmCrust.sec);
       f.brain.rooted = 1;
     }
     drawn(
@@ -1017,9 +1041,9 @@ registerMoves({
   bigGun: (k) => {
     const s: Spell = { r: null };
     k.heroes.bigGun(s);
-    volley(k, 10, 0.09, (i) => {
+    volley(k, MOVE_N.bigGun.rockets, 0.09, (i) => {
       k.heroes.bigGunShot(s, i);
-      k.host.throwAt(Action.Throw(Prop.Rocket, Flight.Explode(Unit.Px(150), Unit.Mult(1)), Unit.Mult(3), Target.Random(Unit.Count(1))), k.random(1), ORANGE);
+      k.host.throwAt(Action.Throw(Prop.Rocket, Flight.Explode(Unit.Px(150), Unit.Mult(1)), Unit.Mult(MOVE_N.bigGun.hit), Target.Random(Unit.Count(1))), k.random(1), ORANGE);
     });
     k.clock.after(1100, () => k.heroes.bigGunAway(s));
   },
@@ -1032,7 +1056,7 @@ registerMoves({
     let n = 0;
     k.transform({
       label: 'AWESOME MIX',
-      sec: 12,
+      sec: MOVE_N.awesomeMix.sec,
       color: ORANGE,
       sfx: 'sfx_hero_tapeclick',
       start: () => {
@@ -1053,7 +1077,7 @@ registerMoves({
         for (const f of k.host.live()) if (!f.isBossLike) k.clock.tween({ targets: f, y: f.y - 26, duration: 110, yoyo: true, ease: 'Quad.Out' });
         k.heroes.mixBeat();
         const t = k.random(1);
-        if (t.length) k.host.throwAt(Action.Throw(Prop.Bolt, Flight.Straight, Unit.Mult(1.5), Target.Random(Unit.Count(1))), t, ORANGE);
+        if (t.length) k.host.throwAt(Action.Throw(Prop.Bolt, Flight.Straight, Unit.Mult(MOVE_N.awesomeMix.hit), Target.Random(Unit.Count(1))), t, ORANGE);
         if (n % 4 === 0) k.heroes.mixNote();
       },
       end: () => {
@@ -1068,12 +1092,12 @@ registerMoves({
     const s: Spell = { r: null };
     k.transform({
       label: 'BINARY MODE',
-      sec: 15,
+      sec: MOVE_N.binaryMode.sec,
       color: GOLD,
       shout: 'BINARY MODE!',
       sfx: 'sfx_hero_binary',
       start: () => {
-        k.mods.dmg = 2;
+        k.mods.dmg = MOVE_N.binaryMode.dmg;
         s.r = k.running;
         k.heroes.binaryOn(s);
         k.onHit = (f) => {
@@ -1091,12 +1115,12 @@ registerMoves({
     k.heroes.shazam();
     k.transform({
       label: 'SHAZAMOZZA!',
-      sec: 15,
+      sec: MOVE_N.shazamozza.sec,
       color: GOLD,
       shout: 'SHAZAMOZZA!',
       sfx: 'sfx_hero_shazamozza',
       start: () => {
-        k.mods.dmg = 2;
+        k.mods.dmg = MOVE_N.shazamozza.dmg;
         k.mods.size = 2;
         k.mods.reach = 1.6;
         k.syncPeel(400);
@@ -1112,7 +1136,7 @@ registerMoves({
     const py = 250;
     const s: Portal = { t: 0, x: px, y: py };
     L.boomTube(s);
-    const victims = k.front(3);
+    const victims = k.front(MOVE_N.boomTube.feet);
     drawn(
       k,
       s,
@@ -1123,7 +1147,7 @@ registerMoves({
     );
     for (const f of victims) {
       if (f.isBossLike) {
-        k.clock.after(400, () => f.alive && k.host.hurt(f, 10, { knock: 400 }));
+        k.clock.after(400, () => f.alive && k.host.hurt(f, MOVE_N.boomTube.boss, { knock: 400 }));
         continue;
       }
       if (f.puppet) continue;
@@ -1156,7 +1180,7 @@ registerMoves({
     k.heroes.sidekick(s);
     k.transform({
       label: 'SIDEKICK',
-      sec: 20,
+      sec: MOVE_N.sidekick.sec,
       color: GOLD,
       shout: 'SIDEKICK!',
       sfx: 'sfx_hero_sidekick',
@@ -1165,7 +1189,7 @@ registerMoves({
           k.clock.after(120, () => {
             if (!f.alive) return;
             k.heroes.sidekickHit(s, f);
-            k.host.hurt(f, 0.5, { knock: 80 });
+            k.host.hurt(f, MOVE_N.sidekick.hit, { knock: 80 });
           });
         };
       },
@@ -1179,7 +1203,7 @@ registerMoves({
     let vig: Overlay | null = null;
     k.transform({
       label: 'HEIST',
-      sec: 20,
+      sec: MOVE_N.heist.sec,
       color: PURPLE,
       shout: 'HEIST!',
       sfx: 'sfx_hero_heist',
@@ -1200,7 +1224,7 @@ registerMoves({
     const pick = own.length ? (getRandom(own) as string) : 'classic';
     k.transform({
       label: 'SHAPE-SHIFT',
-      sec: 20,
+      sec: MOVE_N.shapeShift.sec,
       color: GREEN,
       shout: 'SHAPE-SHIFT!',
       sfx: 'sfx_hero_shift',
@@ -1223,7 +1247,7 @@ registerMoves({
     k.host.throwAt(Action.Throw(Prop.Arrow, Flight.Straight, Hit.None, Target.Random(Unit.Count(1))), [f], GREEN, (t) => {
       k.heroes.glove(t);
       if (t.isBossLike || t.puppet) {
-        k.host.hurt(t, 8, { knock: 1200 });
+        k.host.hurt(t, MOVE_N.boxingArrow.boss, { knock: 1200 });
         return;
       }
       t.puppet = true;
@@ -1245,7 +1269,7 @@ registerMoves({
   stretch: (k) => {
     k.transform({
       label: 'STRETCH',
-      sec: 10,
+      sec: MOVE_N.stretch.sec,
       color: GOLD,
       shout: 'STRETCH!',
       sfx: 'sfx_hero_stretch',
@@ -1287,7 +1311,7 @@ registerMoves({
         for (const f of k.host.live()) {
           if (hit.has(f) || Math.abs(f.cx - best) > 140 || f.cy > d.y + 40) continue;
           hit.add(f);
-          k.host.hurt(f, 8, { knock: 700 });
+          k.host.hurt(f, MOVE_N.dive.hit, { knock: 700 });
           k.heroes.diveHit(f);
         }
       },
@@ -1303,7 +1327,7 @@ registerMoves({
     L.gear(shell);
     k.transform({
       label: 'SCARAB ARMOUR',
-      sec: 10,
+      sec: MOVE_N.scarab.sec,
       color: CYAN,
       shout: 'SCARAB!',
       sfx: 'sfx_hero_scarab',
@@ -1311,13 +1335,13 @@ registerMoves({
         shell.t += dt;
         L.gearStep(shell);
         fire += dt;
-        if (fire < 0.5) return;
+        if (fire < MOVE_N.scarab.every) return;
         fire = 0;
         const f = k.random(1)[0];
         if (!f) return;
         const p = k.host.peelPos();
         L.scarabShot(p.x, p.y, f);
-        k.host.hurt(f, 1.5, { knock: 200 });
+        k.host.hurt(f, MOVE_N.scarab.hit, { knock: 200 });
       },
       end: () => L.gearOff(shell),
     });
@@ -1325,9 +1349,10 @@ registerMoves({
 
   // 37 · Booster Gouda
   sponsored: (k) => {
-    const spent = Math.min(50, k.host.coins());
+    const N = MOVE_N.sponsored;
+    const spent = Math.min(N.tips, k.host.coins());
     k.host.spend(spent);
-    const x = Math.max(4, (12 * spent) / 50);
+    const x = Math.max(N.least, (N.hit * spent) / N.tips);
     k.heroes.sponsored(spent);
     const p = k.host.peelPos();
     for (const f of k.host.live()) {
@@ -1341,7 +1366,7 @@ registerMoves({
   overload: (k) => {
     k.transform({
       label: 'OVERLOAD',
-      sec: 10,
+      sec: MOVE_N.overload.sec,
       color: CYAN,
       shout: 'OVERLOAD!',
       sfx: 'sfx_hero_overload',
@@ -1351,10 +1376,10 @@ registerMoves({
             .live()
             .filter((o) => o !== f)
             .sort((a, b) => Math.hypot(a.cx - f.cx, a.cy - f.cy) - Math.hypot(b.cx - f.cx, b.cy - f.cy))
-            .slice(0, 3);
+            .slice(0, MOVE_N.overload.feet);
           for (const o of near) {
             k.heroes.zap(f, o);
-            k.host.hurt(o, 1, { quiet: true });
+            k.host.hurt(o, MOVE_N.overload.hit, { quiet: true });
             o.brain.zapped = 1;
           }
           if (near.length) k.heroes.zapped();
@@ -1373,7 +1398,7 @@ registerMoves({
       k.heroes.rewound(f);
       if (f.isBossLike) {
         f.knock(900);
-        k.stun(f, 2);
+        k.stun(f, MOVE_N.backwards.stun);
         continue;
       }
       if (f.puppet) continue;
@@ -1388,7 +1413,7 @@ registerMoves({
           if (!f.alive) return;
           f.vy = 0;
           f.setState('hover');
-          k.stun(f, 2);
+          k.stun(f, MOVE_N.backwards.stun);
         },
       });
     }
@@ -1399,19 +1424,21 @@ registerMoves({
     const L = k.heroes;
     const s: Timed = { t: 0 };
     L.bog(s);
+    const N = MOVE_N.bog;
     let tickT = 0;
     timed(
       k,
-      10,
+      N.sec,
       (dt, t) => {
         s.t = t;
         L.bogStep(s, dt);
         tickT += dt;
-        if (tickT < 0.5) return;
+        if (tickT < N.every) return;
         tickT = 0;
         for (const f of k.host.live()) {
-          k.slow(f, 0.6, 0.7);
-          k.host.hurt(f, 0.5, { quiet: true });
+          k.slow(f, N.slow, 0.7);
+          // (its damage a second, a tick's share)
+          k.host.hurt(f, N.dps * N.every, { quiet: true });
           L.bogged(f);
         }
       },
@@ -1423,16 +1450,17 @@ registerMoves({
   escrima: (k) => {
     k.transform({
       label: 'ESCRIMA',
-      sec: 12,
+      sec: MOVE_N.escrima.sec,
       color: 0x3a8aff,
       shout: 'ESCRIMA!',
       sfx: 'sfx_hero_escrima',
       start: () => {
         k.onHit = (f) => {
-          for (let i = 1; i <= 2; i++)
+          // (the smack, then the rest of the combo)
+          for (let i = 1; i < MOVE_N.escrima.hits; i++)
             k.clock.after(i * 90, () => {
               if (!f.alive) return;
-              k.host.hurt(f, 0.7, { knock: 120 });
+              k.host.hurt(f, MOVE_N.escrima.hit, { knock: 120 });
               k.heroes.stick(f, i);
             });
         };
@@ -1446,7 +1474,8 @@ registerMoves({
     const f = k.toughest(1)[0];
     if (!f) return;
     const sliced = Number(f.brain.sliced ?? 0);
-    const x = Math.min(40, sliced ? 10 * sliced : 4);
+    const N = MOVE_N.penance;
+    const x = Math.min(N.most, sliced ? N.per * sliced : N.none);
     const s: Stare = { t: 0, f };
     L.penance(s, sliced);
     drawn(
@@ -1473,8 +1502,9 @@ registerMoves({
     const L = k.heroes;
     L.crescents();
     const p = k.host.peelPos();
-    for (let i = 0; i < 12; i++) {
-      const a = -Math.PI + 0.12 + (i / 11) * (Math.PI - 0.24);
+    const N = MOVE_N.crescentStorm;
+    for (let i = 0; i < N.darts; i++) {
+      const a = -Math.PI + 0.12 + (i / (N.darts - 1)) * (Math.PI - 0.24);
       const d = flier(p.x, p.y - 20);
       L.disc(d);
       const hit = new Set<FootState>();
@@ -1490,7 +1520,7 @@ registerMoves({
           for (const f of k.host.live()) {
             if (hit.has(f) || f.distanceTo(d.x, d.y) > 40) continue;
             hit.add(f);
-            k.host.hurt(f, 2, { knock: 150 });
+            k.host.hurt(f, N.hit, { knock: 150 });
             L.discHit(f);
           }
         },
@@ -1513,9 +1543,9 @@ registerMoves({
       onUpdate: () => k.heroes.gavelAt(g),
       onComplete: () => {
         k.heroes.gavelDown(g);
-        for (const f of k.host.live()) k.stun(f, 2, true);
+        for (const f of k.host.live()) k.stun(f, MOVE_N.objection.freeze, true);
         const t = k.toughest(1)[0];
-        if (t) k.host.hurt(t, 10, { knock: 400 });
+        if (t) k.host.hurt(t, MOVE_N.objection.hit, { knock: 400 });
       },
     });
   },
@@ -1526,7 +1556,7 @@ registerMoves({
     const live = k.host.live();
     if (!live.length) return;
     const order = shuffle([...live]);
-    const stops = Array.from({ length: 8 }, (_, i) => order[i % order.length]);
+    const stops = Array.from({ length: MOVE_N.stingSwarm.stings }, (_, i) => order[i % order.length]);
     const p = k.host.peelPos();
     const w = flier(p.x, p.y);
     k.heroes.wasp(w);
@@ -1544,7 +1574,7 @@ registerMoves({
         onUpdate: () => k.heroes.waspAt(w),
         onComplete: () => {
           if (f.alive) {
-            k.host.hurt(f, 2, { knock: 120 });
+            k.host.hurt(f, MOVE_N.stingSwarm.hit, { knock: 120 });
             if (f.alive) k.stun(f, 0.6);
             k.heroes.sting(f);
           }
@@ -1558,9 +1588,9 @@ registerMoves({
   // 46 · Gambeet
   aceHigh: (k) => {
     k.heroes.cards();
-    volley(k, 15, 0.06, () => {
+    volley(k, MOVE_N.aceHigh.cards, 0.06, () => {
       const t = k.random(1);
-      if (t.length) k.host.throwAt(Action.Throw(Prop.Card, Flight.Explode(Unit.Px(110), Unit.Mult(0.75)), Unit.Mult(1.5), Target.Random(Unit.Count(1))), t, PINK);
+      if (t.length) k.host.throwAt(Action.Throw(Prop.Card, Flight.Explode(Unit.Px(110), Unit.Mult(0.75)), Unit.Mult(MOVE_N.aceHigh.hit), Target.Random(Unit.Count(1))), t, PINK);
     });
   },
 
@@ -1573,7 +1603,7 @@ registerMoves({
     drawn(
       k,
       s,
-      10,
+      MOVE_N.iceSlide.sec,
       (x) => L.iceStep(x),
       (dt) => {
         tickT += dt;
@@ -1583,7 +1613,7 @@ registerMoves({
           if ((f.state !== 'hover' && f.state !== 'enter') || f.isBossLike) continue;
           f.stateT = 0;
           k.clock.tween({ targets: f, x: f.x + (rng.play() < 0.5 ? -50 : 50), duration: 220, yoyo: true, ease: 'Sine.InOut' });
-          k.host.hurt(f, 0.5, { quiet: true });
+          k.host.hurt(f, MOVE_N.iceSlide.hit, { quiet: true });
           L.slid(f);
         }
       },
@@ -1596,13 +1626,13 @@ registerMoves({
     const patches: { x: number; t: number }[] = [];
     k.transform({
       label: 'FIRED UP',
-      sec: 15,
+      sec: MOVE_N.flameOn.sec,
       color: ORANGE,
       shout: 'FIRED UP!',
       sfx: 'sfx_hero_firedup',
       start: () => {
         k.onHit = (f) => {
-          k.burn(f, 2, 3);
+          k.burn(f, MOVE_N.flameOn.burn, 3);
           patches.push({ x: f.cx, t: 4 });
         };
       },
@@ -1625,7 +1655,7 @@ registerMoves({
         k.clock.after(i * 110 + n * 60, () => {
           if (!f.alive) return;
           k.heroes.elasticHit(s, f, n);
-          k.host.hurt(f, 5, { knock: 300 });
+          k.host.hurt(f, MOVE_N.stretchSmack.hit, { knock: 300 });
         });
     });
     k.clock.after(feet.length * 110 + 200, () => k.heroes.elasticEnd(s));
@@ -1634,7 +1664,7 @@ registerMoves({
   // 50 · Squirrel Gourmet
   nutParade: (k) => {
     k.heroes.nutParade();
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < MOVE_N.nutParade.squirrels; i++) {
       k.clock.after(i * 90, () => {
         if (!k.host.inWave()) return;
         const f = k.random(1)[0];
@@ -1660,7 +1690,7 @@ registerMoves({
               onUpdate: () => k.heroes.squirrelAt(s),
               onComplete: () => {
                 const hit = f.alive;
-                if (hit) k.host.hurt(f, 1, { knock: 60, quiet: true });
+                if (hit) k.host.hurt(f, MOVE_N.nutParade.hit, { knock: 60, quiet: true });
                 k.heroes.squirrelHit(s, f, hit);
               },
             });
@@ -1678,12 +1708,12 @@ registerMoves({ bulkSmash: (k) => bulkUp(k) });
 function bulkUp(k: HeroKit): void {
   k.transform({
     label: 'GREEN RAGE',
-    sec: 15,
+    sec: MOVE_N.bulkSmash.sec,
     color: 0x7be04a,
     shout: 'GREEN RAGE!',
     sfx: 'sfx_hero_bulk',
     start: () => {
-      k.mods.dmg = 2;
+      k.mods.dmg = MOVE_N.bulkSmash.dmg;
       k.mods.size = 2;
       k.mods.reach = 1.5;
       k.heroes.bulkOn();
@@ -1749,7 +1779,7 @@ registerPassives({
           () => {
             k.heroes.gelEnd(s, t.alive);
             if (!t.alive) return;
-            k.host.hurt(t, 6, { knock: 700 });
+            k.host.hurt(t, PASSIVE_N.batpeel.gel, { knock: 700 });
           },
         );
       }
@@ -1764,7 +1794,7 @@ registerPassives({
         f.knock(700);
         return true;
       }
-      if (!f.isBossLike && rng.play() < 0.15) {
+      if (!f.isBossLike && rng.play() < PASSIVE_N.wonderwedge.glance) {
         k.heroes.ping(f);
         f.knock(600);
         return true;
@@ -1775,15 +1805,16 @@ registerPassives({
 
   'hero:flashfoot': {
     tick: (k, dt) => {
+      const N = PASSIVE_N.flashfoot;
       k.st.blur = Number(k.st.blur ?? 0) + dt;
-      if (Number(k.st.blur) < 4) return;
-      const feet = k.front(3);
+      if (Number(k.st.blur) < N.every) return;
+      const feet = k.front(N.feet);
       if (!feet.length) return;
       k.st.blur = 0;
       const p = k.host.peelPos();
       for (const f of feet) {
         k.heroes.blur(p.x, p.y, f);
-        k.host.hurt(f, 1.5, { knock: 200 });
+        k.host.hurt(f, N.hit, { knock: 200 });
       }
       k.heroes.blurDone();
     },
@@ -1796,9 +1827,9 @@ registerPassives({
       k.wv.lost = Number(k.wv.lost ?? 0) + n;
     },
     waveClear: (k) => {
-      k.st.oath = k.wv.lost ? 0 : Math.min(5, Number(k.st.oath ?? 0) + 1);
+      k.st.oath = k.wv.lost ? 0 : Math.min(PASSIVE_N.greenlampshade.most, Number(k.st.oath ?? 0) + 1);
     },
-    meterMult: (k) => 1 + 0.1 * Number(k.st.oath ?? 0),
+    meterMult: (k) => 1 + PASSIVE_N.greenlampshade.per * Number(k.st.oath ?? 0),
   },
 
   'hero:spiderpan': {
@@ -1814,14 +1845,14 @@ registerPassives({
   },
 
   'hero:captainpizzeria': {
-    dmgMult: (k) => (k.host.pizzas().some((p) => !p.dead && p.slices === 1) ? 1.3 : 1),
+    dmgMult: (k) => (k.host.pizzas().some((p) => !p.dead && p.slices === PASSIVE_N.captainpizzeria.slices) ? PASSIVE_N.captainpizzeria.dmg : 1),
   },
 
   'hero:blackwindow': {
     hit: (k, f) => {
       if (!f.brain.ledger || !f.alive) return;
       f.brain.ledger = 0;
-      k.stun(f, 2);
+      k.stun(f, MOVE_N.redLedger.stun);
       k.heroes.ledgerClosed(f);
     },
   },
@@ -1833,7 +1864,7 @@ registerPassives({
     },
     tick: (k) => {
       if (!OUTDOOR.has(k.host.location() ?? '')) return;
-      for (const f of k.host.live()) k.slow(f, 0.1, 0.3);
+      for (const f of k.host.live()) k.slow(f, PASSIVE_N.stormyweather.slow, 0.3);
     },
   },
 
@@ -1843,7 +1874,7 @@ registerPassives({
     },
     blocked: (k, _f, shield) => {
       if (!shield) return;
-      k.host.setMeter(Math.min(1, k.host.meter() + 0.2));
+      k.host.setMeter(Math.min(1, k.host.meter() + PASSIVE_N.blackpanther.meter));
       k.heroes.meterBlock();
     },
   },
@@ -1854,7 +1885,7 @@ registerPassives({
     destroyed: (k, p) => {
       if (k.wv.mystic) return false;
       k.wv.mystic = true;
-      k.host.revive(p, 1);
+      k.host.revive(p, PASSIVE_N.strangeloaf.slices);
       k.heroes.mystic(p);
       return true;
     },
@@ -1862,15 +1893,17 @@ registerPassives({
 
   'hero:scarletpitch': {
     kill: (k, f) => {
-      if (f.brain.goldHex) k.host.tips(Math.max(1, f.type.coins * 4), f.cx, f.cy);
+      // (its own tips, and the rest of the hex's)
+      if (f.brain.goldHex) k.host.tips(Math.max(1, f.type.coins * (MOVE_N.chaosHex.gold - 1)), f.cx, f.cy);
     },
   },
 
   'hero:antpan': {
     tick: (k, dt) => {
+      const N = PASSIVE_N.antpan;
       k.st.ray = Number(k.st.ray ?? 0) + dt;
-      if (Number(k.st.ray) < 7) return;
-      const feet = k.random(3).filter((f) => !f.isBossLike);
+      if (Number(k.st.ray) < N.every) return;
+      const feet = k.random(N.feet).filter((f) => !f.isBossLike);
       if (!feet.length) return;
       k.st.ray = 0;
       const p = k.host.peelPos();
@@ -1879,8 +1912,8 @@ registerPassives({
         k.heroes.shrink(p.x, p.y, f);
         const size = f.sizeMul;
         k.setSize(f, size * 0.6);
-        k.mark(f, 2, 5);
-        k.clock.after(5000, () => f.alive && k.setSize(f, size));
+        k.mark(f, N.mark, N.sec);
+        k.clock.after(N.sec * 1000, () => f.alive && k.setSize(f, size));
       }
     },
   },
@@ -1904,7 +1937,7 @@ registerPassives({
       for (const p of q) {
         // a pizza swapped out in the shop isn't on the table any more
         if (!p.dead || !k.host.pizzas().includes(p)) continue;
-        k.host.revive(p, 2);
+        k.host.revive(p, PASSIVE_N.deadpeel.slices);
         k.heroes.backFromDead(p);
       }
       (k.st as Record<string, unknown>).regen = [];
@@ -1923,13 +1956,13 @@ registerPassives({
   },
 
   'hero:rocketrucola': {
-    kill: (k, f) => k.host.tips(1, f.cx, f.cy),
+    kill: (k, f) => k.host.tips(PASSIVE_N.rocketrucola.tips, f.cx, f.cy),
   },
 
   'hero:cattoewoman': {
     kill: (k, f) => {
       if (!k.st.heist) return;
-      k.host.tips(3, f.cx, f.cy);
+      k.host.tips(MOVE_N.heist.tips, f.cx, f.cy);
       // golden feet twice as often: an extra golden-touch roll at the same odds
       if (!f.isBossLike && rng.play() < Math.max(0.05, k.host.stats().goldenTouch)) {
         k.host.tips(Math.max(1, f.type.coins * 4), f.cx, f.cy);
@@ -1938,9 +1971,9 @@ registerPassives({
     },
     slices: (k, p, n) => {
       const used = Number(k.st.lives ?? 0);
-      if (n <= 0 || used >= 9) return n;
+      if (n <= 0 || used >= PASSIVE_N.cattoewoman.lives) return n;
       k.st.lives = used + 1;
-      k.heroes.nineLives(p, 8 - used);
+      k.heroes.nineLives(p, PASSIVE_N.cattoewoman.lives - 1 - used);
       return n - 1;
     },
   },
@@ -1956,29 +1989,30 @@ registerPassives({
 
   'hero:ghostroaster': {
     tick: (k, dt) => {
+      const N = PASSIVE_N.ghostroaster;
       k.st.chain = Number(k.st.chain ?? 0) + dt;
-      if (Number(k.st.chain) < 6) return;
-      const feet = k.random(3);
+      if (Number(k.st.chain) < N.every) return;
+      const feet = k.random(N.feet);
       if (!feet.length) return;
       k.st.chain = 0;
       const p = k.host.peelPos();
       k.heroes.chains();
       for (const f of feet) {
         k.heroes.chain(p.x, p.y, f);
-        k.host.hurt(f, 1.5, { knock: 200 });
+        k.host.hurt(f, N.hit, { knock: 200 });
         k.burn(f, 1, 2);
       }
     },
   },
 
   'hero:moonknife': {
-    dmgMult: (k) => (NIGHT.has(k.host.backdrop() ?? '') ? 2 : 1),
+    dmgMult: (k) => (NIGHT.has(k.host.backdrop() ?? '') ? PASSIVE_N.moonknife.dmg : 1),
   },
 
-  'hero:gambeet': { rerollDiscount: 1 },
+  'hero:gambeet': { rerollDiscount: PASSIVE_N.gambeet.less },
 
   'hero:squirrelgourmet': {
-    dmgMult: (k) => 1 + Math.min(0.2, 0.01 * k.host.bossesBeaten()),
+    dmgMult: (k) => 1 + Math.min(PASSIVE_N.squirrelgourmet.most, PASSIVE_N.squirrelgourmet.per * k.host.bossesBeaten()),
   },
 });
 

@@ -12,8 +12,9 @@ import { PEEL_HEAD, headPath } from '../../art/peelArt';
 import { heroLook } from '../../art/heroHeads';
 import { rgba } from '../../art/util';
 import type { HeroPeel } from '../heroPeels';
+import { Says } from '../../game/says';
+import { MOVE_N, PASSIVE_N } from '../../data/moveNums';
 
-const S = '{slam}';
 
 registerTrackers({
   // any heat counts: the Jokester only turns up at wave 65, and only with Batpeel equipped
@@ -24,7 +25,7 @@ registerTrackers({
 
 const goal: HeroGoal = { kind: 'track', key: 'jokesterBatpeel', need: 3, minHeat: 'mild' };
 
-const ability: Ability = Signature('Night Falls', Move.DarkFalls, Unit.Mult(0.8), Look.Burst(Colour.Gold), `Signature (${S}): the lights go out for 18 s. A spotlight follows your peel, feet in the dark move 35% slower, and an exploding wing-boomerang flies every 1.6 s (×2.5 out, ×2.5 back, a blast as it lands). Each one splits in two on impact, and the halves fly at the next feet (×1.5 each). Passive, Utility Belt: every wave hands you one gadget that fires itself when it’s needed: a smoke pellet, a grapple or a gel charge.`);
+const ability: Ability = Signature('Night Falls', Move.DarkFalls, Unit.Mult(0.8), Look.Burst(Colour.Gold), Says.Move(MOVE_N.darkFalls, 'the lights go out for {sec}. A spotlight follows your peel, feet in the dark move {slow} slower, and an exploding wing-boomerang flies every {every} ({out} out, {back} back, a blast as it lands). Each one splits in two on impact, and the halves fly at the next feet ({half} each)').Passive('Utility Belt', PASSIVE_N.batpeel, 'every wave hands you one gadget that fires itself when it’s needed: a smoke pellet (stuns the diving feet), a grapple (yanks the front foot back up) or a gel charge ({gel} on the toughest foot)'));
 
 /** Upgraded armour over the cowl: angular chest plates, a jaw guard, gold piping round the emblem. */
 function armour(ctx: CanvasRenderingContext2D): void {

@@ -13,6 +13,7 @@ import { H, TABLE_Y, W } from '../config';
 import { UPGRADE_BY_ID } from '../content/toppingData';
 import type { FootState } from '../core/foot';
 import type { HeroKitLook, Overlay, Transform } from '../core/heroKit';
+import { PASSIVE_N } from '../data/moveNums';
 import type { Construct, Flier, Gear, HeatVision, Held, HeroMovesLook, Portal, Roots, Spell, Stare, Timed } from '../core/heroMoves';
 import type { PizzaState } from '../core/pizza';
 import { audio } from '../systems/audio';
@@ -1495,7 +1496,7 @@ export class HeroMovesView implements HeroMovesLook {
     for (const f of live) {
       if (f.state !== 'descend') continue;
       const eta = (f.stompY - f.y) / Math.max(60, f.vy);
-      if (eta > 0.5) continue;
+      if (eta > PASSIVE_N.spiderpan.before) continue;
       // the tingle: wavy lines over the foot
       g.lineStyle(4, 0xff3a2a, 0.9);
       for (const s of [-1, 0, 1]) {

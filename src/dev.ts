@@ -181,6 +181,9 @@ export function installDevTools(game: Phaser.Game): void {
     cardTextFit: async () => (await import('./devCardText')).fit(),
     /** With the shop open: every pizza's text (plain, enhanced, every meter wording) in the table tiles and counter rows (src/devCardText.ts). */
     pizzaTextFit: async () => (await import('./devCardText')).pizzaFit(),
+    /** In a run: every peel's generated ability line in the Peel Locker and every foot's generated trait lines on the
+     *  new-foot card that don't fit, at this screen's budget (src/devCardText.ts). */
+    peelTextFit: async (screen: 'desktop' | 'phone') => (await import('./devCardText')).peelFit(screen),
     sim: {
       run: async (o: import('./devSim').SimOpts) => (await import('./devSim')).simRun(game, o, (opts) => api.startGame(opts)),
       ready: async () => (await import('./devSim')).simReady(),

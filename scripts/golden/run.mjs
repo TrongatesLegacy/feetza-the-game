@@ -6,9 +6,11 @@
 //                              the card text checks (src/devCardText.ts): toppings' and pizzas' hand-written text
 //                              against their effects, the pizzas' moment order, every topping picture drawn, every
 //                              topping's text fits a shop card and every pizza's the shop's table tiles and counter
-//                              rows, at desktop and phone size; every topping and pizza in its role's file
-//                              (src/devItemRoles.ts); the effects audit (src/devEffectsAudit.ts); and the content
-//                              rules (src/devContentAudit.ts: every peel's ability, every fight's howTo and phase
+//                              rows, at desktop and phone size, and every peel's generated ability line fits the
+//                              Peel Locker and every foot's generated trait lines the new-foot card (both sizes);
+//                              every topping and pizza in its role's file (src/devItemRoles.ts); the effects audit (src/devEffectsAudit.ts); and the content
+//                              rules (src/devContentAudit.ts: every peel's ability, every signature's words from
+//                              its move's numbers, every fight's howTo and phase
 //                              cards, every place's and fight's own music, the undead marked, every Legendary's
 //                              parts) (exit 1 on any problem)
 //   npm run golden -- --write  write the snapshot (after a change that's meant to move numbers)
@@ -147,6 +149,10 @@ try {
     const pfails = await evalJs('return F.pizzaTextFit()');
     for (const f of pfails) textProblems.push(`pizza ${f.id} ${f.side} (${f.meter}, ${f.where}, ${name}): ${f.lines} lines, more than it has room for`);
     console.log(`Pizza text fit (${name} ${width}×${height}): ${pfails.length ? `${pfails.length} too long` : 'every pizza fits'}`);
+    // every peel's generated ability line in the Peel Locker, every foot's generated trait lines on the new-foot card
+    const gfails = await evalJs(`return F.peelTextFit('${name}')`);
+    for (const f of gfails) textProblems.push(`${f.where}: ${f.id} (${name}) takes ${f.lines} lines, more than it has room for`);
+    console.log(`Peel and trait text fit (${name} ${width}×${height}): ${gfails.length ? `${gfails.length} too long` : 'every peel and trait line fits'}`);
   }
 } finally {
   await shutdown();

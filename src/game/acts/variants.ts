@@ -26,6 +26,7 @@ import { MOVES, PASSIVES, registerMoves, registerPassives, type HeroKit, type Mo
 import { crand } from '../../systems/cosmeticRandom';
 import { Action, Flight, Hit, Prop, Target, Unit } from '../../effects';
 import type { Mult } from '../../effects/units';
+import { MOVE_N, PASSIVE_N } from '../../data/moveNums';
 
 // (the nemesis arenas on night stages, Tartarus's and Metropizza Rooftops', are in the night list itself:
 // src/data/nightStages.ts)
@@ -94,7 +95,7 @@ registerMoves({
     let at = k.host.peelPos();
     timed(
       k,
-      30,
+      MOVE_N.spartaaa.sec,
       (dt) => {
         const raging = k.running?.label === 'ENRAGED';
         const p = k.host.peelPos();
@@ -123,7 +124,7 @@ registerMoves({
           if (now - (last.get(f) ?? -9) < 0.5) continue;
           if (!flames.some((fl) => Math.abs(f.cx - fl.x) < 60 && Math.abs(f.cy - fl.y) < 70)) continue;
           last.set(f, now);
-          k.burn(f, 1, 2);
+          k.burn(f, MOVE_N.ghostSparta.trail, MOVE_N.ghostSparta.trailSec);
           k.host.hurt(f, 0.3, { quiet: true });
         }
       },
@@ -149,7 +150,7 @@ function emberAura(k: HeroKit): void {
 registerPassives({
   'hero:ghostofsparta': passiveFrom('hero:kratos', {
     // three blades from the start
-    waveStart: (k) => void (k.st.blades = Math.max(3, Number(k.st.blades ?? 1))),
+    waveStart: (k) => void (k.st.blades = Math.max(PASSIVE_N.ghostofsparta.blades, Number(k.st.blades ?? 1))),
     tick: (k) => emberAura(k),
     waveClear: (k) => void (k.st.auraG as unknown as Phaser.GameObjects.Image | undefined)?.setVisible(false),
   }),
@@ -162,8 +163,9 @@ function portals(k: HeroKit): void {
   if (!k.host.inWave()) return;
   audio.sfx('sfx_hero_endgame', { volume: 0.9 });
   heroPic(k).quip(W / 2, 230, 'ASSEMBLE!', '#ffd23f', 64);
-  const targets = k.toughest(5);
-  for (let i = 0; i < 5; i++) {
+  const N = MOVE_N.endgame;
+  const targets = k.toughest(N.feet);
+  for (let i = 0; i < N.feet; i++) {
     const x = 260 + i * 350;
     const y = 200 + (i % 2) * 70;
     const ring = heroPic(k).sc.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
@@ -183,7 +185,7 @@ function portals(k: HeroKit): void {
       const f = targets[i];
       if (f?.alive && k.host.inWave()) {
         heroPic(k).beam(x, y, f.cx, f.cy, 0xffd23f, 16, 300);
-        k.host.hurt(f, 3, { knock: 300 });
+        k.host.hurt(f, N.hit, { knock: 300 });
         heroPic(k).fx.propBurst(f.cx, f.cy, 0xffd23f, 1);
       }
       heroPic(k).sc.tweens.add({ targets: o, a: 0, duration: 400, onUpdate: draw, onComplete: () => ring.destroy() });
@@ -233,9 +235,9 @@ registerMoves({
           for (const f of k.feetOnLine(ex, ey, fx, fy, 50)) {
             if (hit.has(f)) continue;
             hit.add(f);
-            k.host.hurt(f, 12, { knock: 320 });
+            k.host.hurt(f, MOVE_N.heatVisionPrime.hit, { knock: 320 });
             if (f.alive) {
-              k.stun(f, 1.5);
+              k.stun(f, MOVE_N.heatVisionPrime.stun);
               k.burn(f, 1, 3);
             }
             heroPic(k).fx.explosion(f.cx, f.cy, 100);
@@ -257,17 +259,17 @@ registerMoves({
     let fire = 0.35;
     timed(
       k,
-      20,
+      MOVE_N.suitUp.sec,
       (dt) => {
         fire += dt;
-        if (fire < 0.7 || k.running?.label !== 'SUIT UP') return;
+        if (fire < MOVE_N.suitUp.every || k.running?.label !== 'SUIT UP') return;
         fire = 0;
         // the second repulsor: the next-nearest foot
         const p = k.host.peelPos();
         const f = [...k.host.live()].sort((a, b) => Math.hypot(a.cx - p.x, a.cy - p.y) - Math.hypot(b.cx - p.x, b.cy - p.y))[1];
         if (!f) return;
         heroPic(k).beam(p.x, p.y, f.cx, f.cy, 0xffd23f, 12, 180);
-        k.host.hurt(f, 2, { knock: 300 });
+        k.host.hurt(f, MOVE_N.suitUpInfinity.second, { knock: 300 });
       },
       () => {
         if (!k.host.inWave() || k.closing) return;
@@ -297,7 +299,7 @@ registerMoves({
             for (const f of k.host.live()) {
               if (hit.has(f) || Math.abs(f.cx - x) > 90) continue;
               hit.add(f);
-              k.host.hurt(f, 15, { knock: 900 });
+              k.host.hurt(f, MOVE_N.suitUpInfinity.sweep, { knock: 900 });
               heroPic(k).fx.explosion(f.cx, f.cy, 110);
             }
             heroPic(k).shake(40, 0.004);
@@ -311,16 +313,17 @@ registerMoves({
   // ——— Thor, Thunder Unleashed: the storm stays ———
   thunderUnleashed: withBase('thunderGod', (k) => {
     audio.sfx('sfx_hero_unleashed', { volume: 0.9 });
+    const N = MOVE_N.thunderUnleashed;
     let beat = 0;
-    timed(k, 5, (dt, t) => {
-      if (t < 1) return;
+    timed(k, N.lead + N.stays, (dt, t) => {
+      if (t < N.lead) return;
       beat -= dt;
       if (beat > 0) return;
-      beat = 0.35;
+      beat = N.every;
       const f = k.random(1)[0];
       if (!f) return;
       heroPic(k).strike(f.cx, f.cy, 0xffe680);
-      k.host.hurt(f, 2, { knock: 200 });
+      k.host.hurt(f, N.bolt, { knock: 200 });
       k.host.runFx([Action.Chain(Unit.Mult(1), Unit.Count(2), Target.Struck)], { foot: f, x: f.cx, y: f.cy }, 0xffe680);
       audio.sfx('sfx_hero_thunder', { volume: 0.35, throttle: 160 });
     });
@@ -333,13 +336,14 @@ registerMoves({
       if (!k.host.inWave()) return;
       heroPic(k).flash(0xffe680, 260);
       for (const f of k.host.live()) {
-        k.stun(f, 1.5);
+        k.stun(f, MOVE_N.allfatherAscended.stun);
         heroPic(k).fx.glint(f.cx, f.cy - 30);
       }
     });
     k.clock.after(2500, () => {
       if (!k.host.inWave()) return;
-      for (const [i, f] of k.toughest(8).slice(4).entries()) {
+      // (the base move's spears take the first; these the rest)
+      for (const [i, f] of k.toughest(MOVE_N.allfatherAscended.most).slice(MOVE_N.allfather.feet).entries()) {
         k.clock.after(i * 160, () => {
           if (!f.alive) return;
           const sp = heroPic(k).img('g_spear', f.cx, -200, 0.8).setAngle(90).setTint(0xffe680);
@@ -349,7 +353,7 @@ registerMoves({
             duration: 160,
             ease: 'Quad.In',
             onComplete: () => {
-              k.host.hurt(f, 6, { knock: 500 });
+              k.host.hurt(f, MOVE_N.allfather.hit, { knock: 500 });
               heroPic(k).strike(f.cx, f.cy, 0xffe680);
               heroPic(k).shake(140, 0.008);
               heroPic(k).sc.tweens.add({ targets: sp, alpha: 0, duration: 300, onComplete: () => sp.destroy() });
@@ -371,8 +375,8 @@ registerMoves({
       heroPic(k).rumble(1, 500);
       for (const f of k.host.live()) {
         heroPic(k).strike(f.cx, f.cy, 0xe0c8ff);
-        k.host.hurt(f, 8, { knock: 600 });
-        if (f.alive) k.stun(f, 2);
+        k.host.hurt(f, MOVE_N.wrathUnbound.bolt, { knock: 600 });
+        if (f.alive) k.stun(f, MOVE_N.wrathUnbound.stun);
       }
     });
   }),
@@ -386,7 +390,9 @@ registerMoves({
     audio.sfx('sfx_hero_liberty', { volume: 0.9 });
     const t = k.front(1);
     if (!t.length) return;
-    k.host.throwAt(Action.Throw(Prop.StarShield, Flight.Ricochet(...(Array(15).fill(Unit.Mult(3)) as [Mult, ...Mult[]])), Unit.Mult(3), Target.Front(Unit.Count(1))), t, 0xffd23f);
+    const N = MOVE_N.shieldLiberty;
+    // (its first hit, then a ricochet for each bounce after it)
+    k.host.throwAt(Action.Throw(Prop.StarShield, Flight.Ricochet(...(Array(N.bounces - 1).fill(Unit.Mult(N.hit)) as [Mult, ...Mult[]])), Unit.Mult(N.hit), Target.Front(Unit.Count(1))), t, 0xffd23f);
     k.clock.after(2600, () => {
       if (!k.host.inWave()) return;
       const p = [...k.host.pizzas()].filter((q) => !q.dead).sort((a, b) => a.slices / a.maxSlices - b.slices / b.maxSlices)[0];
@@ -399,12 +405,13 @@ registerMoves({
 
   // Symbiote Pan: Web Ceiling, plus tendrils that drag the feet below up into the web
   webSymbiote: withBase('webCeiling', (k) => {
+    const N = MOVE_N.webSymbiote;
     let grab = 0.4;
     const grabbed = new WeakSet<FootState>();
-    timed(k, 10, (dt) => {
+    timed(k, MOVE_N.webCeiling.sec, (dt) => {
       grab -= dt;
       if (grab > 0 || !k.host.inWave()) return;
-      grab = 0.7;
+      grab = N.every;
       // the nearest foot below the web that isn't already stuck
       const p = k.host.peelPos();
       const f = k.host
@@ -442,10 +449,10 @@ registerMoves({
           // yanked up into the web and stuck there
           f.knock(320);
           f.brain.webbed = 1;
-          k.stun(f, 2);
-          k.host.hurt(f, 1, { quiet: true });
+          k.stun(f, N.held);
+          k.host.hurt(f, N.hit, { quiet: true });
           heroPic(k).fx.propBurst(f.cx, f.cy, 0x6a6aff, 0.8);
-          k.clock.after(2000, () => (f.brain.webbed = 0));
+          k.clock.after(N.held * 1000, () => (f.brain.webbed = 0));
         },
       });
     });
@@ -453,22 +460,23 @@ registerMoves({
 
   // Amazon Queen: the lasso ropes the 3 toughest and yanks them together
   lassoQueen: (k) => {
-    const feet = k.toughest(3);
+    const N = MOVE_N.lassoQueen;
+    const feet = k.toughest(N.feet);
     if (!feet.length) return;
     audio.sfx('sfx_hero_amazon', { volume: 0.9 });
     const cx = feet.reduce((s, f) => s + f.cx, 0) / feet.length;
     for (const f of feet) {
-      k.host.throwAt(Action.Throw(Prop.Lasso, Flight.Stick(Unit.Seconds(8)), Hit.None, Target.Toughest(Unit.Count(1))), [f], 0xffd23f, (t) => {
+      k.host.throwAt(Action.Throw(Prop.Lasso, Flight.Stick(Unit.Seconds(N.sec)), Hit.None, Target.Toughest(Unit.Count(1))), [f], 0xffd23f, (t) => {
         t.brain.lassoed = 1;
         t.brain.lassoStomp = 1;
-        k.mark(t, 3, 8);
-        k.stun(t, 1.5);
+        k.mark(t, N.mark, N.sec);
+        k.stun(t, N.stun);
         if (!t.isBossLike) k.clock.tween({ targets: t, x: t.x + (cx - t.x) * 0.5, duration: 260, ease: 'Quad.Out' });
         heroPic(k).quip(t.x, t.cy - 140, 'ROPED!', '#ffd23f', 36);
         const ring = heroPic(k).img('glow', t.cx, t.cy, 0.5).setTint(0xffd23f).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.8);
         timed(
           k,
-          8,
+          N.sec,
           (_dt, tt) => {
             ring.setPosition(t.cx, t.cy).setScale(0.45 + Math.sin(tt * 8) * 0.08);
             if (!t.alive) ring.setVisible(false);
@@ -501,12 +509,13 @@ registerPassives({
     ...thor,
     tick: (k, dt) => {
       k.st.mjolnir = Number(k.st.mjolnir ?? 0) + dt;
-      if (Number(k.st.mjolnir) < 5) return;
+      const N = PASSIVE_N.thorunleashed;
+      if (Number(k.st.mjolnir) < N.every) return;
       k.st.mjolnir = 0;
       const pick = k.toughest(1);
       if (!pick.length) return;
       audio.sfx('sfx_hero_mjolnir', { volume: 0.7, throttle: 60 });
-      k.host.throwAt(Action.Throw(Prop.Hammer, Flight.Boomerang(Unit.Mult(4)), Unit.Mult(4), Target.Random(Unit.Count(1))), pick, 0xffe680, (f, x) => {
+      k.host.throwAt(Action.Throw(Prop.Hammer, Flight.Boomerang(Unit.Mult(N.back)), Unit.Mult(N.out), Target.Random(Unit.Count(1))), pick, 0xffe680, (f, x) => {
         k.host.hurt(f, x, { knock: 500 });
         heroPic(k).strike(f.cx, f.cy, 0xffe680);
       });
@@ -520,7 +529,8 @@ registerPassives({
     ...PASSIVES['hero:wonderwedge'],
     stomp: (k, f, p) => {
       if (PASSIVES['hero:wonderwedge']?.stomp?.(k, f, p)) return true;
-      if (f.isBossLike || Math.random() >= 0.1 / 0.85) return false;
+      // (the Bracers' own glance has been rolled: this is the rest of the extra share)
+      if (f.isBossLike || Math.random() >= PASSIVE_N.amazonqueen.extra / (1 - PASSIVE_N.wonderwedge.glance)) return false;
       heroPic(k).quip(f.x, f.cy - 120, 'PING!', '#ffe680', 38);
       audio.sfx('sfx_hero_ping', { volume: 0.7, throttle: 60 });
       f.knock(600);

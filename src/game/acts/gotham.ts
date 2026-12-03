@@ -15,6 +15,7 @@ import type { FootState } from '../../core/foot';
 import { heroPic } from '../view/pictures';
 import { PASSIVES, registerMoves, registerPassives, type HeroKit } from '../../core/heroKit';
 import { crand } from '../../systems/cosmeticRandom';
+import { MOVE_N } from '../../data/moveNums';
 
 const GOLD = 0xffd23f;
 
@@ -45,7 +46,7 @@ function half(k: HeroKit, from: { x: number; y: number }, f: FootState, delay: n
       onComplete: () => {
         img.destroy();
         if (!f.alive || !k.host.inWave()) return;
-        k.host.hurt(f, 1.5, { knock: 160 });
+        k.host.hurt(f, MOVE_N.darkFalls.half, { knock: 160 });
         heroPic(k).fx.propBurst(f.cx, f.cy, GOLD, 0.7);
       },
     });
@@ -58,7 +59,7 @@ registerMoves({
     let throwT = 0;
     k.transform({
       label: 'NIGHT FALLS',
-      sec: 18,
+      sec: MOVE_N.darkFalls.sec,
       color: GOLD,
       sfx: 'sfx_hero_darkfalls',
       start: () => {
@@ -69,13 +70,14 @@ registerMoves({
       },
       tick: (dt) => {
         const p = k.host.peelPos();
-        for (const f of k.host.live()) if (Math.hypot(f.cx - p.x, f.cy - p.y) > 260) k.slow(f, 0.35, 0.15);
+        const N = MOVE_N.darkFalls;
+        for (const f of k.host.live()) if (Math.hypot(f.cx - p.x, f.cy - p.y) > 260) k.slow(f, N.slow, 0.15);
         throwT += dt;
-        if (throwT < 1.6) return;
+        if (throwT < N.every) return;
         throwT = 0;
         const pick = k.random(1);
         if (!pick.length) return;
-        const wing: ThrowFx = Action.Throw(Prop.Wingrang, Flight.Boomerang(Unit.Mult(2.5)), Unit.Mult(2.5), Target.Random(Unit.Count(1)));
+        const wing: ThrowFx = Action.Throw(Prop.Wingrang, Flight.Boomerang(Unit.Mult(N.back)), Unit.Mult(N.out), Target.Random(Unit.Count(1)));
         let split = false;
         k.host.throwAt(wing, pick, GOLD, (f, x) => {
           k.host.hurt(f, x, { knock: 200 });

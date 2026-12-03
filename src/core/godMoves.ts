@@ -16,6 +16,7 @@
 
 import { HOVER_Y, TABLE_Y, W } from '../config';
 import { GOD_PEEL } from '../data/moveNames';
+import { MOVE_N, PASSIVE_N } from '../data/moveNums';
 import { actOf, GREEK_HOME, HOME_GROUND_BONUS } from '../data/stages';
 import type { ThrowData as ThrowFx } from '../effects/actions';
 import { Action, Flight, Prop, Target, Unit } from '../effects';
@@ -308,7 +309,7 @@ function godPassives(list: Record<string, Passive>): Record<string, Passive> {
       ...p,
       dmgMult: (k, f, source) => {
         let m = p.dmgMult?.(k, f, source) ?? 1;
-        if (id !== 'hero:zeus' && k.host.skin() === 'hero:zeus' && isGod(k, id)) m *= 1.1;
+        if (id !== 'hero:zeus' && k.host.skin() === 'hero:zeus' && isGod(k, id)) m *= PASSIVE_N.zeus.up;
         if (isGreek(k, id) && GREEK_HOME.includes(k.host.location() as (typeof GREEK_HOME)[number])) m *= 1 + HOME_GROUND_BONUS;
         return m;
       },
@@ -322,7 +323,8 @@ function godPassives(list: Record<string, Passive>): Record<string, Passive> {
 /** The Spinning Blade: chained blades orbiting the peel. Each hits every foot it passes through, at most once per
  *  foot every 0.5 s. */
 function blades(k: HeroKit, dt: number): void {
-  const n = Math.min(5, Number(k.st.blades ?? 1));
+  const N = PASSIVE_N.kratos;
+  const n = Math.min(N.most, Number(k.st.blades ?? 1));
   const raging = !!k.st.breaker;
   // one turn every 1.2 s; twice as fast in the rage
   const spin = ((Math.PI * 2) / 1.2) * (raging ? 2 : 1);
@@ -341,9 +343,9 @@ function blades(k: HeroKit, dt: number): void {
     for (const f of k.host.live()) {
       if (f.distanceTo(bx + Math.cos(tang) * 24, by + Math.sin(tang) * 24) > 46) continue;
       const t0 = lastHit.get(f) ?? -9;
-      if (now(k) - t0 < 0.5) continue;
+      if (now(k) - t0 < N.every) continue;
       lastHit.set(f, now(k));
-      k.host.hurt(f, 1, { knock: 90, quiet: false });
+      k.host.hurt(f, N.hit, { knock: 90, quiet: false });
       if (raging) k.burn(f, 1, 2);
       k.gods.bladeHit(bx, by, raging);
     }
@@ -364,14 +366,15 @@ registerMoves({
     const s: Spell = { r: null };
     // the shout: the text slams on, the camera shakes, the music ducks
     G.spartaaa();
+    const N = MOVE_N.spartaaa;
     k.transform({
       label: 'ENRAGED',
-      sec: 30,
+      sec: N.sec,
       color: FIRE,
       sfx: 'sfx_hero_spartanrage',
       endSfx: 'sfx_hero_ragehiss',
       start: () => {
-        k.mods.dmg = 2;
+        k.mods.dmg = N.dmg;
         k.st.breaker = true;
         s.r = k.running;
         G.rage(s);
@@ -382,12 +385,12 @@ registerMoves({
         k.onHit = (f, x, y) => {
           // every enraged smack: the aimed foot took the boosted hit; the ones round it take a normal one
           G.fireSmack(f, x, y);
-          k.burn(f, 1.5, 3);
+          k.burn(f, N.burn, N.burnSec);
           if (f.alive) f.knock(600);
           for (const o of k.host.live()) {
-            if (o === f || o.distanceTo(x, y) > 160) continue;
+            if (o === f || o.distanceTo(x, y) > N.reach) continue;
             k.host.hurt(o, 1, { knock: 600, quiet: true });
-            if (o.alive) k.burn(o, 1.5, 3);
+            if (o.alive) k.burn(o, N.burn, N.burnSec);
           }
           k.look.shake(90, 0.005);
         };
@@ -405,11 +408,12 @@ registerMoves({
     const G = k.gods;
     G.wrath();
     const sky = k.overlay({ kind: 'tint', color: 0x2a3a6a, alpha: 0.4, blend: 'multiply' }, 250);
+    const N = MOVE_N.wrathOlympus;
     let beat = 0;
     const struck = new Set<FootState>();
     timed(
       k,
-      3,
+      N.sec,
       (dt) => {
         beat -= dt;
         if (beat > 0) return;
@@ -421,8 +425,8 @@ registerMoves({
         for (const f of pick) {
           struck.add(f);
           k.look.strike(f.cx, f.cy, 0xd8f0ff);
-          k.host.hurt(f, 6, { knock: 260 });
-          k.host.runFx([Action.Chain(Unit.Mult(2), Unit.Count(2), Target.Struck)], { foot: f, x: f.cx, y: f.cy }, 0x9fd8ff);
+          k.host.hurt(f, N.hit, { knock: 260 });
+          k.host.runFx([Action.Chain(Unit.Mult(N.chain), Unit.Count(N.jumps), Target.Struck)], { foot: f, x: f.cx, y: f.cy }, 0x9fd8ff);
         }
         if (pick.length) G.wrathBeat();
       },
@@ -435,7 +439,7 @@ registerMoves({
 
   queensDecree: (k) => {
     const s: Blessed = { t: 0, pies: [] };
-    until(k, 'decree', 15);
+    until(k, 'decree', MOVE_N.queensDecree.sec);
     for (const p of alive(k)) {
       p.flags.heraFirst = true;
       s.pies.push(p);
@@ -443,7 +447,7 @@ registerMoves({
     k.gods.decree(s);
     timed(
       k,
-      15,
+      MOVE_N.queensDecree.sec,
       (_dt, t) => {
         s.t = t;
         k.gods.decreeStep(s);
@@ -489,8 +493,8 @@ registerMoves({
             for (const f of k.host.live()) {
               if (hit.has(f) || f.cx < lo || f.cx > hi) continue;
               hit.add(f);
-              k.host.hurt(f, 7, { knock: 1200 });
-              if (f.alive) k.slow(f, 0.5, 4);
+              k.host.hurt(f, MOVE_N.earthshaker.hit, { knock: 1200 });
+              if (f.alive) k.slow(f, MOVE_N.earthshaker.slow, MOVE_N.earthshaker.sec);
             }
           },
           () => {
@@ -500,8 +504,8 @@ registerMoves({
             for (const f of k.host.live()) {
               if (hit.has(f)) continue;
               hit.add(f);
-              k.host.hurt(f, 7, { knock: 1200 });
-              if (f.alive) k.slow(f, 0.5, 4);
+              k.host.hurt(f, MOVE_N.earthshaker.hit, { knock: 1200 });
+              if (f.alive) k.slow(f, MOVE_N.earthshaker.slow, MOVE_N.earthshaker.sec);
             }
           },
         );
@@ -513,16 +517,16 @@ registerMoves({
     const pz = alive(k).sort((a, b) => a.x - b.x);
     // wheat bursts up between (and either side of) the pizzas
     k.gods.harvest(pz);
-    for (const p of pz) restore(k, p, 2, true);
+    for (const p of pz) restore(k, p, MOVE_N.harvest.slices, true);
   },
 
   aegis: (k) => {
-    until(k, 'aegis', 8);
+    until(k, 'aegis', MOVE_N.aegis.sec);
     const s: Timed = { t: 0 };
     k.gods.aegis(s);
     timed(
       k,
-      8,
+      MOVE_N.aegis.sec,
       (_dt, t) => {
         s.t = t;
         k.gods.aegisStep(s);
@@ -551,7 +555,7 @@ registerMoves({
         for (const f of k.host.live()) {
           if (hit.has(f) || Math.abs(f.cx - s.x) > 110) continue;
           hit.add(f);
-          k.burn(f, 2, 4);
+          k.burn(f, MOVE_N.sunChariot.burn, MOVE_N.sunChariot.sec);
           G.scorched(f);
           k.host.hurt(f, 0.5, { knock: 120, quiet: true });
         }
@@ -564,13 +568,13 @@ registerMoves({
   },
 
   huntersMoon: (k) => {
-    until(k, 'moon', 12);
+    until(k, 'moon', MOVE_N.huntersMoon.sec);
     const s: Timed = { t: 0 };
     k.gods.moon(s);
     const tint = k.overlay({ kind: 'tint', color: 0x3a4a7a, alpha: 0.25, blend: 'multiply' }, 400);
     timed(
       k,
-      12,
+      MOVE_N.huntersMoon.sec,
       (_dt, t) => {
         s.t = t;
         // the prey: a silver ring round the toughest foot
@@ -587,12 +591,12 @@ registerMoves({
     k.gods.warCry();
     k.transform({
       label: 'WAR',
-      sec: 15,
+      sec: MOVE_N.warCry.sec,
       color: 0xe0402a,
       shout: 'WAR CRY!',
       start: () => {
-        k.mods.dmg = 1.5;
-        until(k, 'war', 15);
+        k.mods.dmg = MOVE_N.warCry.dmg;
+        until(k, 'war', MOVE_N.warCry.sec);
         k.gods.warRings(alive(k));
       },
       tick: () => k.gods.warStep(alive(k)),
@@ -608,12 +612,12 @@ registerMoves({
     for (const f of k.host.live()) {
       s.feet.push(f);
       f.brain.charmed = 1;
-      if (f.isBossLike) k.slow(f, 0.5, 6);
+      if (f.isBossLike) k.slow(f, 0.5, MOVE_N.charm.sec);
     }
     G.hearts(s);
     timed(
       k,
-      6,
+      MOVE_N.charm.sec,
       (dt, t) => {
         s.t = t;
         G.heartsStep(s);
@@ -644,17 +648,17 @@ registerMoves({
     G.forge(a);
     k.transform({
       label: 'FORGE',
-      sec: 20,
+      sec: MOVE_N.forge.sec,
       color: 0xff8a2a,
       shout: 'FORGE!',
       start: () => {
         k.onHit = () => {
           // the anvil rings: sparks fly off it at two feet
           G.forgeRing(a);
-          const pick = k.random(2);
+          const pick = k.random(MOVE_N.forge.feet);
           for (const f of pick) {
             G.forgeSpark(a, f);
-            k.host.hurt(f, 1, { knock: 150, quiet: true });
+            k.host.hurt(f, MOVE_N.forge.hit, { knock: 150, quiet: true });
           }
         };
       },
@@ -670,21 +674,21 @@ registerMoves({
     let gap = 0;
     k.transform({
       label: 'MESSENGER',
-      sec: 10,
+      sec: MOVE_N.messenger.sec,
       color: 0x7be0a0,
       shout: 'MESSENGER!',
       sfx: 'sfx_hero_messenger',
       tick: (dt) => {
         gap -= dt;
         if (gap > 0) return;
-        gap = 0.26;
+        gap = MOVE_N.messenger.gap;
         const live = k.host.live();
         if (!live.length) return;
         // in turn: the foot it smacked longest ago
         const f = live.sort((a, b) => Number(a.brain.hermesT ?? 0) - Number(b.brain.hermesT ?? 0))[0];
         f.brain.hermesT = now(k);
         G.dart(s, f);
-        k.host.hurt(f, 1.5, { knock: 200 });
+        k.host.hurt(f, MOVE_N.messenger.hit, { knock: 200 });
       },
       end: () => G.messengerOff(s),
     });
@@ -692,14 +696,14 @@ registerMoves({
 
   revel: (k) => {
     k.gods.revel();
-    until(k, 'revel', 10);
+    until(k, 'revel', MOVE_N.revel.sec);
     const tint = k.overlay({ kind: 'tint', color: 0x9a4ad0, alpha: 0.14, blend: 'add' }, 300);
     timed(
       k,
-      10,
+      MOVE_N.revel.sec,
       (dt, t) => {
         for (const f of k.host.live()) {
-          k.slow(f, 0.5, 0.2);
+          k.slow(f, MOVE_N.revel.slow, 0.2);
           // they stagger about like they've had one too many
           if (!f.isBossLike && !f.puppet) f.x += Math.sin(t * 3 + f.cy * 0.01) * 70 * dt;
         }
@@ -724,12 +728,12 @@ registerMoves({
     const tint = k.overlay({ kind: 'tint', color: 0x2a1a4a, alpha: 0.35, blend: 'multiply' }, 200);
     k.clock.after(1300, () => tint.end(600));
     for (const f of k.host.live()) {
-      if (!f.isBossLike && f.hp / f.maxHp < 0.3) {
+      if (!f.isBossLike && f.hp / f.maxHp < MOVE_N.underworld.below) {
         // dragged down: ghostly hands pull it under
         k.gods.draggedDown(f);
         k.host.kill(f);
       } else {
-        k.host.hurt(f, 5, { knock: 300 });
+        k.host.hurt(f, MOVE_N.underworld.hit, { knock: 300 });
         k.gods.underworldHit(f);
       }
     }
@@ -751,12 +755,12 @@ registerMoves({
     const s: Spell = { r: null };
     k.transform({
       label: 'VICTORY',
-      sec: 12,
+      sec: MOVE_N.victoryWings.sec,
       color: 0xffd23f,
       shout: 'VICTORY WINGS!',
       sfx: 'sfx_hero_wings',
       start: () => {
-        until(k, 'nike', 12);
+        until(k, 'nike', MOVE_N.victoryWings.sec);
         s.r = k.running;
         k.gods.victoryWings(s);
       },
@@ -772,15 +776,16 @@ registerMoves({
     k.gods.nightfall();
     const dark = k.overlay({ kind: 'dark', alpha: 0.95, spot: 110, color: 0x02020a }, 250);
     const s: Timed = { t: 0 };
+    const N = MOVE_N.nightfall;
     for (const f of k.host.live()) {
-      k.stun(f, 5);
-      k.mark(f, 1.5, 6);
+      k.stun(f, N.sec);
+      k.mark(f, N.mark, N.markSec);
     }
     // stars in the dark, and a glow round the peel
     k.gods.nightfallOn(s);
     timed(
       k,
-      5,
+      N.sec,
       (_dt, t) => {
         s.t = t;
         k.gods.nightfallStep(s);
@@ -833,7 +838,7 @@ registerMoves({
             onUpdate: () => G.ravenAt(r),
             onComplete: () => {
               if (pt.f?.alive) {
-                k.mark(pt.f, 2, 8);
+                k.mark(pt.f, MOVE_N.allfather.mark, MOVE_N.allfather.sec);
                 G.ravenMark(pt.f);
               }
               hop();
@@ -846,7 +851,7 @@ registerMoves({
     // then Gungnir strikes the 4 toughest
     k.clock.after(1900, () => {
       if (!k.host.inWave()) return;
-      for (const [i, f] of k.toughest(4).entries()) {
+      for (const [i, f] of k.toughest(MOVE_N.allfather.feet).entries()) {
         k.clock.after(i * 160, () => {
           if (!f.alive) return;
           const sp = flier(f.cx, -200, f);
@@ -858,7 +863,7 @@ registerMoves({
             ease: 'Quad.In',
             onUpdate: () => G.spearAt(sp),
             onComplete: () => {
-              k.host.hurt(f, 6, { knock: 500 });
+              k.host.hurt(f, MOVE_N.allfather.hit, { knock: 500 });
               G.spearHit(sp, f);
             },
           });
@@ -885,8 +890,8 @@ registerMoves({
         G.hammerDown(s);
         for (const f of k.host.live()) {
           k.look.strike(f.cx, f.cy, 0xd8f0ff);
-          k.host.hurt(f, 6, { knock: 400 });
-          k.host.runFx([Action.Chain(Unit.Mult(2), Unit.Count(3), Target.Struck)], { foot: f, x: f.cx, y: f.cy }, 0x9fd8ff);
+          k.host.hurt(f, MOVE_N.thunderGod.hit, { knock: 400 });
+          k.host.runFx([Action.Chain(Unit.Mult(MOVE_N.thunderGod.chain), Unit.Count(MOVE_N.thunderGod.jumps), Target.Struck)], { foot: f, x: f.cx, y: f.cy }, 0x9fd8ff);
         }
         k.clock.after(700, () => sky.end(500));
       },
@@ -898,11 +903,11 @@ registerMoves({
     k.gods.mischief(s);
     k.transform({
       label: 'MISCHIEF',
-      sec: 10,
+      sec: MOVE_N.mischief.sec,
       color: 0x7be04a,
       shout: 'MISCHIEF!',
       start: () => {
-        until(k, 'loki', 10);
+        until(k, 'loki', MOVE_N.mischief.sec);
         s.r = k.running;
         k.gods.mischiefOn(s);
       },
@@ -920,11 +925,11 @@ registerMoves({
     const tint = k.overlay({ kind: 'tint', color: 0xc8b0ff, alpha: 0.1, blend: 'add' }, 300);
     k.transform({
       label: 'FORESIGHT',
-      sec: 15,
+      sec: MOVE_N.foresight.sec,
       color: 0xc8b0ff,
       shout: 'FORESIGHT!',
       sfx: 'sfx_hero_foresight',
-      start: () => until(k, 'frigg', 15),
+      start: () => until(k, 'frigg', MOVE_N.foresight.sec),
       // a ghost of each stomp, a second before it lands
       tick: () => k.gods.foresightStep(s, k.host.live()),
       end: () => {
@@ -941,7 +946,7 @@ registerMoves({
     G.falcon(s);
     k.transform({
       label: 'FALCON CLOAK',
-      sec: 10,
+      sec: MOVE_N.falconCloak.sec,
       color: 0xffb0d8,
       shout: 'FALCON CLOAK!',
       sfx: 'sfx_hero_falcon',
@@ -954,10 +959,10 @@ registerMoves({
             .live()
             .filter((o) => o !== f)
             .sort((a, b) => a.distanceTo(x, y) - b.distanceTo(x, y))
-            .slice(0, 2);
+            .slice(0, MOVE_N.falconCloak.feet);
           for (const o of near) {
             G.talon(x, y, o);
-            k.host.hurt(o, 1, { knock: 220, quiet: true });
+            k.host.hurt(o, MOVE_N.falconCloak.hit, { knock: 220, quiet: true });
           }
           G.talonsDone();
         };
@@ -986,9 +991,9 @@ registerMoves({
         for (const f of k.host.live()) {
           if (hit.has(f) || Math.abs(f.cx - s.x) > 100 || f.cy < y - 320) continue;
           hit.add(f);
-          k.host.hurt(f, 6, { knock: 900 });
+          k.host.hurt(f, MOVE_N.goldenBoar.hit, { knock: 900 });
           // gold coins tumble out behind it
-          k.host.tips(2, f.cx, f.cy);
+          k.host.tips(MOVE_N.goldenBoar.tips, f.cx, f.cy);
           G.gored(f);
         }
       },
@@ -997,10 +1002,11 @@ registerMoves({
   },
 
   oathTyr: (k) => {
+    const N = MOVE_N.oathTyr;
     let phase = 0;
     k.transform({
       label: 'OATH OF TYR',
-      sec: 20,
+      sec: N.lost + N.after,
       color: 0xff6a4a,
       shout: 'OATH OF TYR!',
       sfx: 'sfx_hero_oath',
@@ -1010,10 +1016,10 @@ registerMoves({
         k.gods.oathOn();
       },
       tick: (_dt, left) => {
-        if (phase === 0 && left <= 15) {
+        if (phase === 0 && left <= N.after) {
           phase = 1;
           k.mods.reach = 1;
-          k.mods.dmg = 3;
+          k.mods.dmg = N.dmg;
           k.gods.oathSworn();
         }
         k.gods.oathStep(phase > 0);
@@ -1025,17 +1031,17 @@ registerMoves({
   gjallarhorn: (k) => {
     k.gods.gjallarhorn();
     for (const f of k.host.live()) toTop(k, f, 0.6);
-    k.wv.horn = 3;
+    k.wv.horn = MOVE_N.gjallarhorn.stomps;
   },
 
   radiance: (k) => {
-    until(k, 'baldur', 10);
+    until(k, 'baldur', MOVE_N.radiance.sec);
     const s: Blessed = { t: 0, pies: [] };
     k.gods.radiance(s);
     const warm = k.overlay({ kind: 'tint', color: 0xfff2a0, alpha: 0.12, blend: 'add' }, 300);
     timed(
       k,
-      10,
+      MOVE_N.radiance.sec,
       (_dt, t) => {
         s.t = t;
         // a pillar of light over every pizza
@@ -1053,11 +1059,11 @@ registerMoves({
     k.gods.halfDeath();
     for (const f of k.host.live()) {
       if (f.isBossLike) {
-        k.host.hurt(f, 8, { knock: 200 });
+        k.host.hurt(f, MOVE_N.halfDeath.boss, { knock: 200 });
         continue;
       }
       // half its health, gone: it can't die of it
-      f.hp = Math.max(1, f.hp * 0.5);
+      f.hp = Math.max(1, f.hp * MOVE_N.halfDeath.share);
       k.gods.halved(f);
     }
   },
@@ -1067,7 +1073,7 @@ registerMoves({
     k.gods.seaWind(s);
     timed(
       k,
-      8,
+      MOVE_N.seaWind.sec,
       (dt, t) => {
         s.t = t;
         k.gods.seaWindStep(s, dt);
@@ -1093,14 +1099,14 @@ registerMoves({
     const snow = k.overlay({ kind: 'rain', alpha: 0.55, color: 0xffffff }, 300);
     k.transform({
       label: 'WINTER HUNT',
-      sec: 10,
+      sec: MOVE_N.winterHunt.sec,
       color: 0xd8f6ff,
       shout: 'WINTER HUNT!',
       sfx: 'sfx_hero_winterhunt',
       start: () => {
         k.onHit = (f) => {
           if (!f.alive) return;
-          k.stun(f, 2, true);
+          k.stun(f, MOVE_N.winterHunt.freeze, true);
           k.gods.frozenHit();
         };
       },
@@ -1125,7 +1131,7 @@ registerMoves({
         onUpdate: () => k.gods.appleAt(ap),
         onComplete: () => {
           // once a run, everything comes back; after that a slice each
-          restore(k, p, first ? 99 : 1, first);
+          restore(k, p, first ? 99 : MOVE_N.goldenApples.slices, first);
           k.gods.appleLanded(ap, p);
         },
       });
@@ -1135,11 +1141,11 @@ registerMoves({
   saga: (k) => {
     k.transform({
       label: 'SAGA',
-      sec: 15,
+      sec: MOVE_N.saga.sec,
       color: 0xffb070,
       shout: 'THE SAGA BEGINS!',
       sfx: 'sfx_hero_saga',
-      start: () => until(k, 'saga', 15),
+      start: () => until(k, 'saga', MOVE_N.saga.sec),
       // music notes drift off the peel
       tick: () => k.gods.sagaStep(),
       end: () => (k.wv.saga = 0),
@@ -1155,11 +1161,12 @@ registerMoves({
     k.clock.after(360, () => {
       if (!k.host.inWave()) return;
       k.gods.feastStrike();
+      const N = MOVE_N.divineFeast;
       k.host.runFx(
         [
-          Action.Damage(Unit.Mult(25), Target.All).Knock(Unit.Amount(1200)),
-          Action.Stun(Unit.Seconds(3), Target.All),
-          Action.Burn(Unit.Mult(2), Unit.Seconds(4), Target.All),
+          Action.Damage(Unit.Mult(N.hit), Target.All).Knock(Unit.Amount(1200)),
+          Action.Stun(Unit.Seconds(N.stun), Target.All),
+          Action.Burn(Unit.Mult(N.burn), Unit.Seconds(N.burnSec), Target.All),
         ],
         {},
         GOLD,
@@ -1172,7 +1179,7 @@ registerMoves({
       if (!k.host.inWave()) return;
       const shields = !k.wv.feastShields;
       k.wv.feastShields = 1;
-      k.host.runFx([...(shields ? [Action.Shield(Unit.Count(2), Target.EveryPizza)] : []), Action.Heal(Unit.Count(1), Target.EveryPizza), Action.Tips(Unit.Amount(50))], {}, GOLD);
+      k.host.runFx([...(shields ? [Action.Shield(Unit.Count(MOVE_N.divineFeast.shields), Target.EveryPizza)] : []), Action.Heal(Unit.Count(1), Target.EveryPizza), Action.Tips(Unit.Amount(MOVE_N.divineFeast.tips))], {}, GOLD);
       k.gods.feastHeal(alive(k));
     });
   },
@@ -1217,7 +1224,7 @@ registerPassives(
         if (k.st.bladeAct === undefined) k.st.bladeAct = act;
         else if (act !== Number(k.st.bladeAct)) {
           k.st.bladeAct = act;
-          const n = Math.min(5, Number(k.st.blades ?? 1) + 1);
+          const n = Math.min(PASSIVE_N.kratos.most, Number(k.st.blades ?? 1) + 1);
           if (n > Number(k.st.blades ?? 1)) {
             k.st.blades = n;
             k.gods.bladeUp(n);
@@ -1233,11 +1240,11 @@ registerPassives(
       stomp: (k, f, p) => {
         if (!on(k, 'decree')) return false;
         // Jealous Eye: whoever stomps a crowned pizza is marked
-        k.mark(f, 1.5, 4);
+        k.mark(f, PASSIVE_N.hera.mark, PASSIVE_N.hera.sec);
         if (!p.flags.heraFirst) return false;
         p.flags.heraFirst = false;
         k.gods.decreed(f, p);
-        k.host.hurt(f, 5, { knock: 900 });
+        k.host.hurt(f, MOVE_N.queensDecree.back, { knock: 900 });
         return true;
       },
     },
@@ -1246,7 +1253,7 @@ registerPassives(
 
     'hero:demeter': {
       waveClear: (k) => {
-        if (rng.play() >= 0.15) return;
+        if (rng.play() >= PASSIVE_N.demeter.chance) return;
         const p = weakest(k);
         if (!p || p.slices >= p.maxSlices) return;
         k.host.heal(p, 1);
@@ -1272,10 +1279,10 @@ registerPassives(
     'hero:apollo': {
       hit: (k, _f) => {
         const n = (k.st.muse = Number(k.st.muse ?? 0) + 1);
-        if (n % 10) return;
+        if (n % PASSIVE_N.apollo.nth) return;
         const pick = k.random(1);
         if (pick.length)
-          k.host.throwAt(Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(3), Target.Random(Unit.Count(1))), pick, 0xffb020, (f, x) => {
+          k.host.throwAt(Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(PASSIVE_N.apollo.hit), Target.Random(Unit.Count(1))), pick, 0xffb020, (f, x) => {
             k.host.hurt(f, x, { knock: 300 });
             k.burn(f, 1, 2);
             k.gods.sunArrow(f);
@@ -1286,10 +1293,10 @@ registerPassives(
     'hero:artemis': {
       tick: (k, dt) => {
         k.st.hunt = Number(k.st.hunt ?? 0) + dt;
-        if (Number(k.st.hunt) < 4) return;
+        if (Number(k.st.hunt) < PASSIVE_N.artemis.every) return;
         k.st.hunt = 0;
         const t = k.toughest(1);
-        if (t.length) k.host.throwAt(Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(3), Target.Random(Unit.Count(1))), t, 0xd8e4f0);
+        if (t.length) k.host.throwAt(Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(PASSIVE_N.artemis.hit), Target.Random(Unit.Count(1))), t, 0xd8e4f0);
       },
       dmgMult: (k, f, source) => {
         // Hunter's Moon: every smack on the toughest foot is a crit
@@ -1305,7 +1312,7 @@ registerPassives(
           .split(',')
           .filter(Boolean)
           .map(Number)
-          .filter((t) => now(k) - t < 10);
+          .filter((t) => now(k) - t < PASSIVE_N.ares.window);
         list.push(now(k));
         k.st.ares = list.slice(-40).join(',');
       },
@@ -1314,13 +1321,13 @@ registerPassives(
           .split(',')
           .filter(Boolean)
           .map(Number)
-          .filter((t) => now(k) - t < 10).length;
-        return 1 + 0.02 * n;
+          .filter((t) => now(k) - t < PASSIVE_N.ares.window).length;
+        return 1 + PASSIVE_N.ares.per * n;
       },
       stomp: (k, f, p) => {
         // War Cry: a pizza bites back (the stomp still lands)
         if (!on(k, 'war')) return false;
-        k.host.hurt(f, 3, { knock: 400 });
+        k.host.hurt(f, MOVE_N.warCry.bite, { knock: 400 });
         k.gods.chomp(p);
         return false;
       },
@@ -1334,7 +1341,7 @@ registerPassives(
 
     'hero:dionysus': {
       waveStart: (k) => {
-        for (const p of alive(k)) if (p.slices < p.maxSlices) k.host.heal(p, 1);
+        for (const p of alive(k)) if (p.slices < p.maxSlices) k.host.heal(p, PASSIVE_N.dionysus.slices);
       },
       kill: (k) => {
         if (!on(k, 'revel')) return;
@@ -1357,14 +1364,14 @@ registerPassives(
     },
 
     'hero:hades': {
-      kill: (k, f) => k.host.tips(1, f.cx, f.cy),
+      kill: (k, f) => k.host.tips(PASSIVE_N.hades.tips, f.cx, f.cy),
     },
 
     'hero:persephone': {
       // Two Seasons: even waves are summer (+10% damage), odd waves are winter (+10% tips)
-      dmgMult: (k) => (k.host.wave() % 2 === 0 ? 1.1 : 1),
+      dmgMult: (k) => (k.host.wave() % 2 === 0 ? PASSIVE_N.persephone.dmg : 1),
       kill: (k, f) => {
-        if (k.host.wave() % 2 === 1) k.host.tips(Math.max(1, Math.round(f.type.coins * 0.1)), f.cx, f.cy);
+        if (k.host.wave() % 2 === 1) k.host.tips(Math.max(1, Math.round(f.type.coins * PASSIVE_N.persephone.tips)), f.cx, f.cy);
       },
     },
 
@@ -1373,15 +1380,15 @@ registerPassives(
         if (f.type.boss) k.st.nike = Number(k.st.nike ?? 0) + 1;
         if (!on(k, 'nike')) return;
         // after the kill's own bookkeeping, so the combo it extends is the one still running
-        k.clock.after(0, () => k.host.holdCombo(1.5));
-        k.host.tips(1, f.cx, f.cy);
+        k.clock.after(0, () => k.host.holdCombo(MOVE_N.victoryWings.combo));
+        k.host.tips(MOVE_N.victoryWings.tips, f.cx, f.cy);
         k.gods.nikeGlint(f);
       },
-      dmgMult: (k) => 1 + 0.05 * Number(k.st.nike ?? 0),
+      dmgMult: (k) => 1 + PASSIVE_N.nike.per * Number(k.st.nike ?? 0),
     },
 
     'hero:nyx': {
-      dmgMult: (k) => (NIGHT.has(k.host.backdrop() ?? '') ? 1.2 : 1),
+      dmgMult: (k) => (NIGHT.has(k.host.backdrop() ?? '') ? PASSIVE_N.nyx.dmg : 1),
     },
 
     'hero:odin': {
@@ -1391,7 +1398,7 @@ registerPassives(
       hit: (k, f, x, y) => {
         const [wx, wy] = weakPoint(f);
         if (!f.alive || Math.hypot(x - wx, y - wy) > 60) return;
-        k.host.hurt(f, 0.25, { knock: 0, quiet: true });
+        k.host.hurt(f, PASSIVE_N.odin.bonus, { knock: 0, quiet: true });
         k.gods.weakPointHit(wx, wy);
       },
     },
@@ -1400,12 +1407,12 @@ registerPassives(
       peelImmune: true,
       tick: (k, dt) => {
         k.st.mjolnir = Number(k.st.mjolnir ?? 0) + dt;
-        if (Number(k.st.mjolnir) < 7) return;
+        if (Number(k.st.mjolnir) < PASSIVE_N.thor.every) return;
         k.st.mjolnir = 0;
         const pick = k.toughest(1);
         if (!pick.length) return;
         k.gods.mjolnir();
-        k.host.throwAt(Action.Throw(Prop.Hammer, Flight.Boomerang(Unit.Mult(4)), Unit.Mult(4), Target.Random(Unit.Count(1))), pick, 0x9fd8ff, (f, x) => {
+        k.host.throwAt(Action.Throw(Prop.Hammer, Flight.Boomerang(Unit.Mult(PASSIVE_N.thor.back)), Unit.Mult(PASSIVE_N.thor.out), Target.Random(Unit.Count(1))), pick, 0x9fd8ff, (f, x) => {
           k.host.hurt(f, x, { knock: 500 });
           k.look.strike(f.cx, f.cy, 0xd8f0ff);
         });
@@ -1414,7 +1421,7 @@ registerPassives(
 
     'hero:loki': {
       stomp: (k, f) => {
-        if (!on(k, 'loki') || f.isBossLike || rng.play() >= 0.3) return false;
+        if (!on(k, 'loki') || f.isBossLike || rng.play() >= MOVE_N.mischief.miss) return false;
         k.gods.wrongPeel(f);
         f.knock(600);
         return true;
@@ -1422,7 +1429,7 @@ registerPassives(
       tick: (k, dt) => {
         // Trickster: now and then two diving feet swap places
         k.st.trick = Number(k.st.trick ?? 0) + dt;
-        if (Number(k.st.trick) < 6) return;
+        if (Number(k.st.trick) < PASSIVE_N.loki.every) return;
         k.st.trick = 0;
         const div = k.host.live().filter((f) => !f.isBossLike && !f.puppet && (f.state === 'descend' || f.state === 'hover'));
         if (div.length < 2) return;
@@ -1467,7 +1474,7 @@ registerPassives(
     'hero:freyr': {},
 
     'hero:tyr': {
-      dmgMult: (_k, f) => (f.isBossLike ? 1.25 : 1),
+      dmgMult: (_k, f) => (f.isBossLike ? PASSIVE_N.tyr.dmg : 1),
     },
 
     'hero:heimdall': {
@@ -1484,7 +1491,7 @@ registerPassives(
         for (const f of k.host.live()) {
           if (f.state !== 'descend' || !f.target || f.brain.watched) continue;
           const eta = (f.stompY - f.y) / Math.max(1, f.vy);
-          if (eta > 0.6) continue;
+          if (eta > PASSIVE_N.heimdall.before) continue;
           f.brain.watched = 1;
           k.gods.watchman(f.target);
         }
@@ -1495,7 +1502,7 @@ registerPassives(
     'hero:baldur': {
       tick: (k, dt) => {
         k.st.beloved = Number(k.st.beloved ?? 0) + dt;
-        if (Number(k.st.beloved) < 6) return;
+        if (Number(k.st.beloved) < PASSIVE_N.baldur.every) return;
         k.st.beloved = 0;
         const p = weakest(k);
         if (p && p.slices < p.maxSlices) {
@@ -1513,13 +1520,13 @@ registerPassives(
     },
 
     'hero:hel': {
-      dmgMult: (_k, f) => (isUndead(f) ? 2 : 1),
+      dmgMult: (_k, f) => (isUndead(f) ? PASSIVE_N.hel.dmg : 1),
     },
 
     'hero:njord': {},
 
     'hero:skadi': {
-      dmgMult: (k) => (['lodge', 'slopes'].includes(k.host.location() ?? '') ? 1.2 : 1),
+      dmgMult: (k) => (['lodge', 'slopes'].includes(k.host.location() ?? '') ? PASSIVE_N.skadi.dmg : 1),
     },
 
     'hero:idun': {
@@ -1530,7 +1537,7 @@ registerPassives(
       tick: (k) => {
         // Skald: a verse at every 10-combo
         const c = k.host.combo();
-        const verses = Math.floor(c / 10);
+        const verses = Math.floor(c / PASSIVE_N.bragi.combo);
         if (c === 0) k.st.verses = 0;
         if (verses > Number(k.st.verses ?? 0)) {
           k.st.verses = verses;
@@ -1539,9 +1546,10 @@ registerPassives(
       },
       dmgMult: (k) => {
         const c = k.host.combo();
-        let m = 1 + Math.min(0.5, 0.1 * Math.floor(c / 10));
+        const B = PASSIVE_N.bragi;
+        let m = 1 + Math.min(B.most, B.per * Math.floor(c / B.combo));
         // Saga: +5% for every 10 of the combo, no cap
-        if (on(k, 'saga')) m *= 1 + 0.05 * Math.floor(c / 10);
+        if (on(k, 'saga')) m *= 1 + MOVE_N.saga.per * Math.floor(c / MOVE_N.saga.combo);
         return m;
       },
     },
@@ -1549,7 +1557,7 @@ registerPassives(
 );
 
 // Spartan Sandals' foot peel (and its shiny): +25% damage once only a quarter of the wave's feet are left
-const phalanx: Passive = { dmgMult: (k) => (k.host.inWave() && k.host.waveLeft() <= 0.25 ? 1.25 : 1) };
+const phalanx: Passive = { dmgMult: (k) => (k.host.inWave() && k.host.waveLeft() <= PASSIVE_N.spartan.left ? PASSIVE_N.spartan.dmg : 1) };
 
 // the God Peel's passive isn't a god's: it skips the shared god rules
 registerPassives({
@@ -1561,7 +1569,7 @@ registerPassives({
       k.gods.halo(now(k));
       // Pantheon: every 3 s, a throw borrowed from the throwing peels, at ×2
       k.st.pantheon = Number(k.st.pantheon ?? 0) + dt;
-      if (Number(k.st.pantheon) < 3) return;
+      if (Number(k.st.pantheon) < PASSIVE_N.pizzagods.every) return;
       k.st.pantheon = 0;
       const e = getRandom(PANTHEON) as ThrowFx;
       const pick = k.random(1);

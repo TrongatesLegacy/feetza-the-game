@@ -16,11 +16,12 @@ import type { FootState } from '../../core/foot';
 import { heroPic } from '../view/pictures';
 import { registerMoves, registerPassives, type HeroKit, type Passive } from '../../core/heroKit';
 import { laneObscured } from '../laneShade';
+import { MOVE_N, PASSIVE_N } from '../../data/moveNums';
 
 const BRONZE = 0xc9873a;
 /** How far a shield fades in an obscured lane (to 18%). */
 const SHADED = 0.82;
-const SPEAR: ThrowFx = Action.Throw(Prop.Spear, Flight.Pierce, Unit.Mult(3), Target.Front(Unit.Count(1)));
+const SPEAR: ThrowFx = Action.Throw(Prop.Spear, Flight.Pierce, Unit.Mult(PASSIVE_N.spear.hit), Target.Front(Unit.Count(1)));
 
 /** The phalanx's war chant (OOOOH... OOH! OOH!, spears on shields), on every raise and renewal of the wall. It runs
  *  about 2.1 s, so the throttle keeps a spammed raise or renewal from stacking copies; Hot Gates sings it a touch
@@ -158,7 +159,7 @@ function shieldWall(k: HeroKit, sec: number, shove: boolean): void {
     heroPic(k).shake(260, 0.01);
     heroPic(k).rumble(0.8, 260);
     if (!shove || !k.host.inWave()) return;
-    for (const f of k.host.live()) k.host.hurt(f, 2, { knock: 600 });
+    for (const f of k.host.live()) k.host.hurt(f, MOVE_N.holdHotGates.shove, { knock: 600 });
   };
   const cur = walls.get(k);
   if (cur) {
@@ -225,14 +226,14 @@ function shieldWall(k: HeroKit, sec: number, shove: boolean): void {
 registerMoves({
   holdTheLine: (k) => {
     heroPic(k).shout('HOLD THE LINE!', BRONZE, 110);
-    shieldWall(k, 10, false);
+    shieldWall(k, MOVE_N.holdTheLine.sec, false);
   },
   holdHotGates: (k) => {
     // the king's own line (it was the Kratos Peel's by mistake: Kratos roars his Spartan Rage now)
     heroPic(k).shout('THIS IS SPARTA!', 0xff6a2a, 104);
     audio.sfx('sfx_hero_spartaaa', { volume: 0.9, throttle: 1600 });
     heroPic(k).flash(0xff6a2a, 220);
-    shieldWall(k, 14, true);
+    shieldWall(k, MOVE_N.holdHotGates.sec, true);
   },
 });
 
@@ -271,8 +272,8 @@ function king(every: number, spears: number, blockX: number): Passive {
 }
 
 registerPassives({
-  'hero:leonidas': king(6, 1, 0),
-  'hero:hotgates': king(4, 2, 2),
+  'hero:leonidas': king(PASSIVE_N.leonidas.every, PASSIVE_N.leonidas.spears, 0),
+  'hero:hotgates': king(PASSIVE_N.hotgates.every, PASSIVE_N.hotgates.spears, MOVE_N.holdHotGates.block),
 });
 
 export const actFx: Record<number, ActFx> = {};

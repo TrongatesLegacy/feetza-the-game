@@ -1,4 +1,4 @@
-// The declarations' chains (.Scope(…), .Knock(…), .Text(…)…): each returns a copy with one field set, keeping its
+// The declarations' chains (.Scope(…), .Knock(…), .Also(…)…): each returns a copy with one field set, keeping its
 // chains (its prototype), so a declaration kept in a const and chained in two items is never changed under either.
 
 /** A copy of o (its chains too) with field k set to v. */

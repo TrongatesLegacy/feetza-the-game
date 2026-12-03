@@ -1,6 +1,9 @@
 // Dev-only: the content rules CLAUDE.md asks of anything new a player can meet, as a check. `npm run golden` (so
 // `npm run check`) runs it on a live Game scene (F.contentProblems()) and fails on any problem:
 // - every peel but the Classic has its own ability in ABILITIES (src/game/abilities.ts);
+// - every signature move's words are its Says (src/game/says.ts): no number written into them (each is a slot from
+//   its table, the numbers its code reads: src/data/moveNums.ts), every slot in its table, and a move's words read
+//   its own move's table;
 // - every boss and mini-boss has a fight (src/core/bosses/fights.ts), a `howTo`, and for each phase it names an info
 //   line and a phase card (phases past the named ones are ENRAGED: the last card, faster);
 // - every place has music and ambience of its own (LOCATION_MUSIC, LOCATION_AMBIENCE in src/game/Run.ts: its first
@@ -22,7 +25,9 @@ import { MILESTONES } from './data/meta';
 import { Route } from './data/pizzaNames';
 import { Rarity } from './data/rarity';
 import { STAGES } from './data/stages';
-import { peelsWithoutAbility } from './game/abilities';
+import { ABILITIES, peelsWithoutAbility } from './game/abilities';
+import { MOVE_N } from './data/moveNums';
+import { saysProblems } from './game/says';
 import { bossPhaseInfo } from './game/bosses';
 import { LEGEND_LOOK } from './game/legendary';
 import { NEMESES } from './game/nemesis';
@@ -48,6 +53,20 @@ export function contentProblems(): string[] {
   const out: string[] = [];
   // ——— peels ———
   for (const id of peelsWithoutAbility(PEELS.map((p) => p.id))) out.push(`peel ${id} has no ability (it falls back to the Peel Slam): add it to ABILITIES in src/game/abilities.ts`);
+  // ——— signature words ———
+  for (const p of PEELS) {
+    const a = ABILITIES[p.id];
+    const move = a?.acts.find((x) => x.a === 'move');
+    if (!a || !move || move.a !== 'move') continue;
+    if (!a.says) {
+      out.push(`peel ${p.id}'s signature has no Says: its words are its move's numbers (src/game/says.ts)`);
+      continue;
+    }
+    for (const m of saysProblems(a.says)) out.push(`peel ${p.id}'s signature words: ${m}`);
+    // (a move's words read its own move's numbers, or a variant's merged with its base's)
+    const own = (MOVE_N as Record<string, object>)[move.id.replace(/^endgame_/, '')];
+    if (own && !Object.keys(own).every((k) => k in a.says!.move.n)) out.push(`peel ${p.id}'s signature words don't read its move's numbers (MOVE_N.${move.id})`);
+  }
   // ——— bosses and mini-bosses ———
   for (const f of FEET.filter((x) => x.boss || x.mini)) {
     if (!howToFor(f)) out.push(`${f.mini ? 'mini-boss' : 'boss'} ${f.id} has no howTo (src/content/feet/)`);

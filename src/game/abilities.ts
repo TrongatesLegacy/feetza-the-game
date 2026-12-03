@@ -18,8 +18,10 @@
 //   a topping's proc. The first effect is the ability (with an always-on ability, the stats it starts with); what
 //   comes after is its passive part.
 // - Its look: its colour and style (the element its hits show, its meter ability's big moment: src/game/abilityFx.ts).
-// - Its words come from its effects (the 'full' register: src/effects/actionWords.ts); `.Text(…)` writes them by hand
-//   (the heroes' and gods' signature moves, whose numbers are their moves').
+// - Its words come from its effects (the 'full' register: src/effects/actionWords.ts). A hero's or a god's signature
+//   move (and a passive that's code) can't be said with effects, so it's said with Says (src/game/says.ts): words with
+//   {slots}, each slot one of the move's own numbers (src/data/moveNums.ts, the numbers its code reads); the generator
+//   puts the line together and a declared passive part speaks for itself.
 //
 // Damage is in "smacks": ×1 is one smack at your current damage, so abilities grow with your toppings.
 //
@@ -29,7 +31,7 @@
 // - At most one passive trigger. Every number in its unit, every target a Target.*, its look from the palette
 //   (Look.Burst(Colour.Red), never a hex colour): the lint rules say so. Make it fit the thing it's from.
 // - Only the Classic Peel has the Peel Slam. A hero's or a god's: Signature(name, Move.X, Unit.Mult(speed), look,
-//   words, …passive); one with no button NoButton(name, Move.X, look, words). A zombified foot's peel is built from its
+//   Says.Move(MOVE_N.x, '…').Passive(…), …passive); one with no button NoButton(name, Move.X, look, says). A zombified foot's peel is built from its
 //   foot's ability plus the zombie perk, so a new zombifiable foot needs nothing more here.
 // - The game reads what it needs from the declaration once (kind, seconds, chance, charge, colour…): never by name.
 
@@ -45,6 +47,8 @@ import { joinPhrases, statPhrase, type Phrase } from '../effects/words';
 import { Look } from '../data/perkVocab';
 import { Move, type MoveId } from '../data/moveNames';
 import type { Mult } from '../effects/units';
+import { Says, fill, type Fits, type SaidPart, type SaysData } from './says';
+import { MOVE_N, PASSIVE_N } from '../data/moveNums';
 
 export type { Vfx } from '../effects';
 export { throwCount } from '../effects/actionWords';
@@ -93,8 +97,12 @@ export interface Ability {
   charge: number;
   color: number;
   vfx: Vfx;
-  /** Hand-written words (hero peels): replace the generated ones. `{slam}` becomes the meter prompt. */
+  /** Its words when they aren't its effects' alone (a signature's, from its Says): `{slam}` becomes the meter prompt. */
   desc?: string;
+  /** A signature's structured words (src/game/says.ts), which make its desc. */
+  says?: Says;
+  /** A sentence after its effects' words (Also). */
+  extra?: SaidPart;
   /** Hand-built peels (heroes: its ability is a Move) stage their own big moment, so the generic flash and shout are
    *  skipped. */
   custom?: boolean;
@@ -108,8 +116,9 @@ export interface Ability {
 
 /** An ability's chains. */
 export interface AbilityMods {
-  /** Its words, by hand (`{slam}`: the meter prompt). */
-  Text(desc: string): Ability & AbilityMods;
+  /** A sentence after its effects' own words, for a part of it that's code (Spartan Sandals' late-wave boost): words
+   *  with {slots} from its numbers' table (src/game/says.ts). */
+  Also<N extends object, S extends string>(n: N, words: S & Fits<S, N>): Ability & AbilityMods;
 }
 
 /** A part from its trigger: its kind, its actions and numbers. */
@@ -137,8 +146,8 @@ export function partOf(e: EffectData): AbilityPart {
 }
 
 const ABILITY_MODS: AbilityMods = {
-  Text(this: Ability & AbilityMods, desc: string) {
-    return withField(this, 'desc', desc);
+  Also(this: Ability & AbilityMods, n, words) {
+    return withField(this, 'extra', { words, n });
   },
 };
 
@@ -181,9 +190,9 @@ export function Ability(name: string, list: readonly [EffectData, ...EffectData[
 }
 
 /** A hero's or a god's signature: its hand-built move on the meter (pressed when it's full), how fast the meter
- *  fills, its look, its words by hand (the move's numbers are the move's own), and any passive part. */
-export function Signature(name: string, move: MoveId, speed: Mult, look: LookData, desc: string, ...passive: EffectData[]): Ability {
-  return Ability(
+ *  fills, its look, its words (Says: the move's words with its numbers, then its passive), and any passive part. */
+export function Signature(name: string, move: MoveId, speed: Mult, look: LookData, says: Says, ...passive: EffectData[]): Ability {
+  const a = Ability(
     name,
     [
       Effect.Charged(
@@ -193,12 +202,15 @@ export function Signature(name: string, move: MoveId, speed: Mult, look: LookDat
       ...passive,
     ],
     look,
-  ).Text(desc);
+  );
+  // (a quick meter says so)
+  const lead = `Signature ({slam}${a.charge >= 1.5 ? ', a quick meter' : ''})`;
+  return withField(withField(a, 'says', says), 'desc', saysText(a, says, lead));
 }
 
 /** A hero with no button (the Incredible Bulk): his move goes off by itself, once a wave, at the third slice lost. */
-export function NoButton(name: string, move: MoveId, look: LookData, desc: string): Ability {
-  return Ability(
+export function NoButton(name: string, move: MoveId, look: LookData, says: Says): Ability {
+  const a = Ability(
     name,
     [
       Effect.OnLosses(
@@ -207,7 +219,37 @@ export function NoButton(name: string, move: MoveId, look: LookData, desc: strin
       ),
     ],
     look,
-  ).Text(desc);
+  );
+  return withField(withField(a, 'says', says), 'desc', saysText(a, says, `No button: lose ${a.losses} slices in one wave and`, ' Once a wave.'));
+}
+
+/** An ability's declared passive part in words (mid-sentence): its trigger's words, its always-on stats'. */
+function passiveEffectWords(p: AbilityPart | undefined): string {
+  if (!p) return '';
+  const parts: string[] = [];
+  if (p.effect) {
+    // (after "Passive, Its Name:", a trigger's own colon reads as a comma: "25% of smacks, stun that foot…")
+    const w = effects.describe(p.effect, 'full').replace(': ', ', ');
+    parts.push(w.charAt(0).toLowerCase() + w.slice(1));
+  }
+  if (p.stats?.length) parts.push(statWords(p.stats));
+  return parts.join(', and ');
+}
+
+/** A signature's line from its Says: the lead (the meter's prompt), the move's words, its passive (its words, its
+ *  declared part's own words, or both), then any variant's parts. A lead ending in a word ("…and") runs straight on. */
+function saysText(a: Ability, s: SaysData, lead: string, tail = ''): string {
+  const move = fill(s.move);
+  let out = /\w$/.test(lead) ? `${lead} ${move}.` : `${lead}: ${move}.`;
+  const declared = passiveEffectWords(a.also);
+  if (s.passive || declared) {
+    const said = s.passive?.part ? fill(s.passive.part) : '';
+    const words = said && declared ? `${said}, and ${declared}` : said || declared;
+    out += ` Passive${s.passive?.name ? `, ${s.passive.name}` : ''}: ${words}.`;
+  }
+  out += tail;
+  for (const x of s.after) out += ` ${x.label}: ${fill(x.part)}.`;
+  return out;
 }
 
 /** Zombie Outbreak's own peel: all it does is the outbreak's (its smacks turn feet, its kills heal: declared in
@@ -1218,16 +1260,13 @@ export const ABILITIES: Record<string, Ability> = {
   ),
 
   // ——— The God Peel (src/game/peels.ts): its move and passive are in src/core/godMoves.ts ———
-  'god:pizzagods': Ability(
+  'god:pizzagods': Signature(
     'Divine Feast',
-    [
-      Effect.Charged(
-        Meter.Press,
-        Action.Move(Move.DivineFeast),
-      ).Speed(Unit.Mult(0.8)),
-    ],
+    Move.DivineFeast,
+    Unit.Mult(0.8),
     Look.Gold(Colour.Gold),
-  ).Text('Active ({slam}): a golden peel sweeps down from the heavens. Every foot takes ×25, is stunned for 3 s and burns (2×/s for 4 s); then every pizza gets a slice back (and 2 shields, the first time each wave), and you get +50 tips. Passive, Pantheon: every 3 s it throws a projectile borrowed at random from the throwing peels, at ×2.'),
+    Says.Move(MOVE_N.divineFeast, 'a golden peel sweeps down from the heavens. Every foot takes {hit}, is stunned for {stun} and burns ({burn} for {burnSec}); then every pizza gets a slice back (and {shields} shields, the first time each wave), and you get +{tips} tips').Passive('Pantheon', PASSIVE_N.pizzagods, 'every {every} it throws a projectile borrowed at random from the throwing peels, at double strength'),
+  ),
 
   // ——— Feet ———
   'foot:bob': Ability(
@@ -2276,7 +2315,7 @@ export const ABILITIES: Record<string, Ability> = {
       Effect.WaveStart(Action.Shield(Unit.Count(1), Target.WeakestPizza)),
     ],
     Look.Heal(Colour.Bronze),
-  ).Text('Each wave: a bronze shield on your weakest pizza. When only a quarter of the wave’s feet are left, +25% damage.'),
+  ).Also(PASSIVE_N.spartan, 'when only {left} of the wave’s feet are left, {dmg} damage'),
   // the Persian army (src/content/feet/persians.ts)
   'foot:immortal': Ability(
     'Ten Thousand',
@@ -5238,7 +5277,10 @@ export function zombiePerkShort(): string {
 function describeOwn(a: Ability): string {
   if (a.desc) return a.desc.replace(/\{slam\}/g, slamPrompt());
   const main = `${partWords(a.own)}.`;
-  return a.also ? `${main} ${partWords(a.also)}.` : main;
+  const out = a.also ? `${main} ${partWords(a.also)}.` : main;
+  if (!a.extra) return out;
+  const more = fill(a.extra);
+  return `${out} ${more.charAt(0).toUpperCase()}${more.slice(1)}.`;
 }
 
 export function abilityKindLabel(a: Ability): string {

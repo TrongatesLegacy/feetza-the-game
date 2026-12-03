@@ -5,9 +5,14 @@
 //   F.cardTextFit()    with the shop open: every topping's text, at every level it can reach, on both heats and with
 //                      every peel's meter wording, fits a shop card's fixed 4-line text block, in every layout the shop
 //                      deals (3 and 4 cards, a row of 5, many)
+//   F.peelTextFit()    in a run: every peel's generated ability line (a signature's from its Says) in the Peel Locker's
+//                      detail panel, and every foot's generated trait lines (chips, how to beat it, the tell) on the
+//                      new-foot card, fit the room they have
 
 import { UPGRADES } from './content/toppingData';
-import { abilityFor, type Ability } from './game/abilities';
+import { abilityFor, describeAbility, type Ability } from './game/abilities';
+import { FEET, TRAIT_INFO, howToFor, tellFor } from './data/feet';
+import { Trait } from './effects/trait';
 import { cardText, cardTextAudit, cardTextSources, topLevel } from './game/cardText';
 import { PIZZAS } from './content/pizzaData';
 import { toppingArtProblems } from './art/pizzaArt';
@@ -16,7 +21,7 @@ import { pizzaCardText, pizzaTextAudit, pizzaTextSources } from './game/pizzaTex
 import { setRunHeat, runHeat } from './game/heatRules';
 import { PEELS } from './game/peels';
 import { withSlamMode } from './game/slamMode';
-import { h } from './ui/ui';
+import { h, ui } from './ui/ui';
 
 export function audit(): {
   problems: string[];
@@ -156,6 +161,66 @@ export async function fit(): Promise<{ id: string; lvl: number; heat: string; me
     setRunHeat(heat);
     cards.className = cls;
     cards.replaceChildren(...kids);
+  }
+  return out;
+}
+
+/** How many lines a peel's ability line may take in the Peel Locker's detail panel (it grows to fit, pushing the
+ *  peel grid down: past this, the grid gets too short), by screen. */
+const LOCKER_LINES = { desktop: 4, phone: 5 } as const;
+/** How many lines a generated how-to-beat-it or tell line may take on the new-foot card. */
+const NEW_FOOT_LINES = 3;
+
+/** Generated lines that don't fit (empty: all fit): every peel's ability line in the Peel Locker's detail panel, and
+ *  every foot's trait chips (inside the card) and generated how-to and tell lines (a foot with hand-written ones
+ *  keeps those) on the new-foot card. Needs a run (the new-foot card is the run's HUD's). */
+export async function peelFit(screen: keyof typeof LOCKER_LINES): Promise<{ where: string; id: string; lines: number }[]> {
+  const out: { where: string; id: string; lines: number }[] = [];
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  // ——— the Peel Locker ———
+  const s = ui.locker(() => {});
+  try {
+    await wait(300);
+    const el = document.querySelector<HTMLElement>('.locker .peel-detail .dt-desc');
+    if (!el) throw new Error('peelTextFit: no ability line in the Peel Locker (.peel-detail .dt-desc)');
+    const lh = parseFloat(getComputedStyle(el).lineHeight);
+    const was = el.textContent;
+    for (const p of PEELS) {
+      el.textContent = describeAbility(abilityFor(p.id));
+      const lines = Math.round(el.offsetHeight / lh);
+      if (lines > LOCKER_LINES[screen]) out.push({ where: 'Peel Locker', id: p.id, lines });
+    }
+    el.textContent = was;
+  } finally {
+    ui.close(s);
+  }
+  // ——— the new-foot card ———
+  const f0 = FEET.find((f) => !f.boss && !f.mini) ?? FEET[0];
+  for (const old of document.querySelectorAll('.newfoot')) old.remove();
+  ui.hud.newFoot('', f0, 'NEW FOOT');
+  let card: HTMLElement | null = null;
+  for (let i = 0; i < 100 && !(card = document.querySelector<HTMLElement>('.newfoot')); i++) await wait(50);
+  if (!card) throw new Error('peelTextFit: the new-foot card never showed');
+  try {
+    const chips = card.querySelector<HTMLElement>('.nf-traits');
+    const how = card.querySelector<HTMLElement>('.nf-how');
+    const tell = card.querySelector<HTMLElement>('.nf-tell');
+    if (!chips || !how?.lastChild || !tell?.lastChild) throw new Error('peelTextFit: the new-foot card has no chips, how-to or tell');
+    const lh = parseFloat(getComputedStyle(how).lineHeight);
+    for (const f of FEET) {
+      chips.replaceChildren(...f.traits.filter((t) => t !== Trait.Tiny).slice(0, 3).map((t) => h('span', { class: 'chip' }, TRAIT_INFO[t])));
+      const right = card.getBoundingClientRect().right;
+      if ([...chips.children].some((c) => c.getBoundingClientRect().right > right + 1)) out.push({ where: 'new-foot card chips', id: f.id, lines: 1 });
+      // (only what the traits write: a hand-written howTo or tell is the foot's own)
+      for (const [line, own, el] of [[howToFor(f), f.howTo, how], [tellFor(f), f.tell, tell]] as const) {
+        if (!line || own) continue;
+        el.lastChild!.textContent = line;
+        const lines = Math.round(el.offsetHeight / lh);
+        if (lines > NEW_FOOT_LINES) out.push({ where: `new-foot card ${el === how ? 'how to beat it' : 'tell'}`, id: f.id, lines });
+      }
+    }
+  } finally {
+    card.remove();
   }
   return out;
 }
