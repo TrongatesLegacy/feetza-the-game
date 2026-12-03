@@ -1,7 +1,7 @@
 // Act 8 · Norse (waves 71–80): Jotunheim Ice Fields and Bifröst Bridge. Eleven regular feet and the
 // act's four bosses. Art kinds are drawn in src/content/art/act8.ts; the feet's own behaviour (chill,
 // stone in sunlight, rising again, flying in pairs) lives in src/game/acts/act8.ts and the fights in
-// src/game/bosses/act8.ts (Jörmungandr's in src/core/bosses/jormungandr.ts).
+// src/core/bosses/act8.ts (Jörmungandr's in src/core/bosses/jormungandr.ts).
 
 import type { FootType } from '../../data/feet';
 

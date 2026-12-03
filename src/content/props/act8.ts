@@ -1,4 +1,4 @@
-// Props for the Act 8 · Norse fights (src/game/bosses/act8.ts; Jörmungandr's src/core/bosses/jormungandr.ts): Fenrir's chain Gleipnir, Thrym's ice
+// Props for the Act 8 · Norse fights (src/core/bosses/act8.ts; Jörmungandr's src/core/bosses/jormungandr.ts): Fenrir's chain Gleipnir, Thrym's ice
 // fortress and ice shells, Jörmungandr's venom and the frost his breath leaves on a pizza, and Surtr's fire, fuse, sword and the
 // counter rune. Same style as src/art/eventArt.ts: thick ink outlines, gradients, a sheen.
 import { type Ctx, ellipse, makeCanvas, rgba } from '../../art/util';
