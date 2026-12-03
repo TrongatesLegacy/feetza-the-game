@@ -23,6 +23,7 @@ import type { FootState } from './foot';
 import type { PizzaState } from './pizza';
 import { throwable } from './targets';
 import { rng } from './rng';
+import { Trait } from '../effects/trait';
 
 /** Something the peel can smack (a dip pot): its place, hit radius, and what a hit does. */
 export interface KitClickable {
@@ -590,7 +591,7 @@ export class ToppingKit {
       .slice(0, 2);
     if (!near.length) return;
     for (const { o } of near) {
-      if (!o.has('immuneSlow')) {
+      if (!o.has(Trait.ImmuneSlow)) {
         o.slowT = Math.max(o.slowT, 3);
         o.slowPct = Math.max(o.slowPct, 0.5);
       }

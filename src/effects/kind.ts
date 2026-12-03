@@ -6,6 +6,7 @@ import type { Words } from './actionWords';
 import type { Ledger, PhaseId, SourceRef } from './ledger';
 import type { TagId } from './tags';
 import type { PlayCtx } from './trigger';
+import type { TraitCtx } from './trait';
 
 /** What an effect may touch while it's applied: the ledger (numbers: Effect.Stat), or the trigger bus in play
  *  (subscribe to a game event, roll, find feet, run an action: the trigger kinds). Each kind uses its own part and
@@ -13,6 +14,8 @@ import type { PlayCtx } from './trigger';
 export interface EffectCtx {
   ledger?: Ledger;
   play?: PlayCtx;
+  /** A foot type's trait book (Effect.Trait). */
+  traits?: TraitCtx;
   /** Who it's from: Source.Topping('heavy'), Source.Pizza('margherita', 2), Source.Peel, Source.Meta… (or several sharing it: a SourceShare). */
   source: SourceRef;
   /** The phase its numbers go in, unless it says. */

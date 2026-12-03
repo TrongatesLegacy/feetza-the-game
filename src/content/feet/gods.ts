@@ -3,6 +3,7 @@
 // Their peels' abilities are in ABILITIES (src/game/abilities.ts).
 
 import type { FootType } from '../../data/feet';
+import { Trait } from '../../effects/trait';
 
 export const feet: FootType[] = [
   {
@@ -11,7 +12,7 @@ export const feet: FootType[] = [
     desc: 'A war elephant’s foot in a gold-fringed Persian caparison and bronze plates. Huge, slow and tough (half as tough again as the feet around it). Its trunk swings down with every stomp and hits the pizza next door too, and after a smack it raises its armour for a moment (toppings and burns don’t set it off), then has to lower it again.',
     // (64, was 96: Act 9 is now full of them, and at 96 with its guard each one cost Regular more than a slice)
     hp: 64, speed: 0.6, armor: 2, stompDmg: 1, coins: 15, score: 480, scale: 1.4, minWave: 81, weight: 4,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     persian: true,
     home: 'labyrinth',
     howTo: 'Space your smacks to land between its shield-ups, or freeze it',
@@ -24,7 +25,7 @@ export const feet: FootType[] = [
     name: 'Spartan Sandals',
     desc: 'Leather-strapped and bronze-greaved, they march in pairs behind a round bronze shield that is up for a second, then swings down to their side for a moment. Land a hit while it’s down and they slam it straight back up for twice as long. Smacks on the shield crack it until it breaks (6 on Regular), and 9 seconds later (on Regular) they fetch a new one. Stunned, they drop their guard. Bring one to a quarter of its health and it flies into a rage: it hurls its shield at your peel (smack it away, or your peel is stunned), then comes on faster and quicker to stomp, with nothing left to block.',
     hp: 44, speed: 1, armor: 1, stompDmg: 1, coins: 10, score: 320, scale: 1, minWave: 81, weight: 3,
-    traits: ['guard'],
+    traits: [Trait.Guard],
     // its shield's own rhythm: up for a second, down for 1.2 s; a hit while it's down slams it up for 2 s
     guard: { up: [1, 1], down: 1.2, warn: 0.5, react: 2 },
     home: 'tartarus',

@@ -20,6 +20,7 @@ import { type Brain, type HeatScale, Every } from './brain';
 import { type Prop, heat, hitProp, hitWindup, laneOf, mark, rnd, shield, takeLane, twin, windup } from './kit';
 import { move } from './script';
 import { type Flying, spinAway, tossTray } from './trayToss';
+import { Trait } from '../../effects/trait';
 
 type G = FightGame;
 type Foot = FootState;
@@ -202,7 +203,7 @@ class Covers {
 
   private free(f: Foot, slow: boolean): void {
     if (slow) f.speedMul /= 0.9;
-    if (!f.type.traits.includes('bury')) f.buried = false;
+    if (!f.native(Trait.Bury)) f.buried = false;
     this.under.delete(f);
   }
 

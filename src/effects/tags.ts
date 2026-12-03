@@ -64,6 +64,7 @@ export type TagId =
   | `ally:${string}`
   | `charge:${string}`
   | `rule:${string}`
+  | `trait:${string}`
   | `outlives:${string}`
   | `setup:${string}`
   | `run:${string}`
@@ -95,6 +96,8 @@ export const Tag = {
   Charge: (from: string): TagId => `charge:${from}`,
   /** A rule a pizza perk changes in the scene (src/effects/rule.ts). */
   Rule: (id: string): TagId => `rule:${id}`,
+  /** A foot's trait (src/effects/trait.ts). */
+  Trait: (id: string): TagId => `trait:${id}`,
   /** Why a trigger runs whatever its pizzas' state (src/effects/trigger.ts Outlives). */
   Outlives: (why: string): TagId => `outlives:${why}`,
   /** A number the run starts from (src/effects/setup.ts). */

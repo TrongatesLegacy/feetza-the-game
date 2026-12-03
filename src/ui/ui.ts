@@ -2,6 +2,7 @@
 // container query units (1em = 1% of the stage width) so it stays crisp at any size.
 
 import { FEET, FOOT_BY_ID, TRAIT_INFO, howToFor, tellFor, type FootType } from '../data/feet';
+import { Trait } from '../effects/trait';
 import { crand } from '../systems/cosmeticRandom';
 import { META, MILESTONE_BY_PIZZA } from '../data/meta';
 import { pizzeriaText } from '../game/shopText';
@@ -664,7 +665,7 @@ class Hud {
   /** Returns how long (ms) until the card actually shows. */
   newFoot(img: string, f: FootType, label: string): number {
     this.newFootEl?.remove();
-    const chips = h('div', { class: 'nf-traits' }, ...f.traits.filter((t) => t !== 'tiny').slice(0, 3).map((t) => h('span', { class: 'chip' }, TRAIT_INFO[t])));
+    const chips = h('div', { class: 'nf-traits' }, ...f.traits.filter((t) => t !== Trait.Tiny).slice(0, 3).map((t) => h('span', { class: 'chip' }, TRAIT_INFO[t])));
     const el = h(
       'div',
       { class: 'newfoot panel' },

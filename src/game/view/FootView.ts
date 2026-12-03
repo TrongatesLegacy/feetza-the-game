@@ -11,6 +11,8 @@ import type { FootType } from '../../data/feet';
 import type { FootMeta } from '../assets';
 import type { Foot } from '../Foot';
 import { crand } from '../../systems/cosmeticRandom';
+import { Trait } from '../../effects/trait';
+import { typeHas } from '../../data/footTraits';
 
 const LEG_LEN = 1500;
 
@@ -150,13 +152,13 @@ export class FootView implements FootLook {
   attachGuard(): void {
     this.buildIcons();
     // a guard foot's shield is a piece of its own, with a badge counting down to its drop
-    if (this.type.traits.includes('guard')) this.f.guardFx = makeGuardFx(this.f);
+    if (typeHas(this.type, Trait.Guard)) this.f.guardFx = makeGuardFx(this.f);
   }
 
   /** Trait badges on the cuff, so players can see what a foot does before it does it. */
   private buildIcons(): void {
     // (a guard foot's shield badge stands in for its trait icon: src/game/guardShield.ts)
-    const ts = this.type.traits.filter((t) => t !== 'tiny' && t !== 'guard').slice(0, 3);
+    const ts = this.type.traits.filter((t) => t !== Trait.Tiny && t !== Trait.Guard).slice(0, 3);
     if (!ts.length || this.type.boss || !this.scene.textures.exists(`trait_${ts[0]}`)) return;
     const c = this.scene.add.container(0, -this.meta.footHeight * this.type.scale - 70);
     ts.forEach((t, i) => {
@@ -643,7 +645,7 @@ export class FootView implements FootLook {
     const g = this.hpBar;
     g.clear();
     if (!f.hitOnce || f.isBossLike || f.hp <= 0) return;
-    if (f.has('invisible') && f.revealT <= 0 && f.state !== 'stomp') return;
+    if (f.has(Trait.Invisible) && f.revealT <= 0 && f.state !== 'stomp') return;
     const w = 90;
     const y = -this.meta.footHeight * this.type.scale - 34;
     const fr = Phaser.Math.Clamp(f.hp / f.maxHp, 0, 1);

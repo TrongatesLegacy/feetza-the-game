@@ -5,6 +5,7 @@
 // and Thanfoot (70); their fights are in src/core/bosses/act7.ts (their choreography src/game/view/bosses/act7.ts). Art kinds are drawn in src/content/art/act7.ts.
 
 import type { FootType } from '../../data/feet';
+import { Trait } from '../../effects/trait';
 
 export const feet: FootType[] = [
   // ——— Villain feet ———
@@ -25,7 +26,7 @@ export const feet: FootType[] = [
     name: 'Jetpack Jackboots',
     desc: 'Hobnailed jackboots with rocket heels. They fly in from the side of the screen instead of dropping from above.',
     hp: 40, speed: 1.15, armor: 2, stompDmg: 1, coins: 13, score: 420, scale: 0.95, minWave: 62, weight: 4,
-    traits: ['flutter'],
+    traits: [Trait.Flutter],
     home: 'metropizza',
     howTo: 'Watch the edges: catch them while they cruise in sideways',
     tell: 'A jet roar and a vapour trail from the side of the screen; the heel jets sputter before it dives',
@@ -37,7 +38,7 @@ export const feet: FootType[] = [
     name: 'Goon Galoshes',
     desc: 'Rubber overshoes on a heavy. Each one carries a round black bomb and drops it on a pizza.',
     hp: 52, speed: 0.85, armor: 2, stompDmg: 1, coins: 16, score: 520, scale: 1.02, minWave: 66, weight: 4,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     home: 'doomlab',
     howTo: 'Smack the bomb while it falls; a bomb that lands takes a slice',
     tell: 'It lights the fuse (a fizzing spark) before it lets go of the bomb',
@@ -66,7 +67,7 @@ export const feet: FootType[] = [
     desc: 'Mini-boss. A bald billionaire in a power-armour brogue. He buys the table: every pizza gets a price tag, and he locks the ones he acquires in glass. Arrives with his henchmen.',
     // (2200, was 2600: the act's first fight, and the one that ended the most Regular runs)
     hp: 2200, speed: 0.8, armor: 4, stompDmg: 2, coins: 150, score: 12800, scale: 1.6, minWave: 63, weight: 0,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     mini: true,
     home: 'metropizza',
     howTo: 'Smack the lock on a glass case to break it and get your pizza (and its perk) back.',
@@ -79,7 +80,7 @@ export const feet: FootType[] = [
     name: 'DOOMSTOMP',
     desc: 'Boss. A bone-spiked monster boot that comes back bigger every time you knock it out. Three lives, and the last one only ends with your signature move. Brings his henchmen and goons.',
     hp: 7200, speed: 0.6, armor: 5, stompDmg: 3, coins: 380, score: 46000, scale: 1.9, minWave: 65, weight: 0,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     boss: true,
     home: 'metropizza',
     howTo: 'Knock it out three times. On its last life, smack it to fill your meter, then finish it with your Peel Slam or peel ability.',
@@ -105,7 +106,7 @@ export const feet: FootType[] = [
     name: 'THANFOOT',
     desc: 'Boss. A purple titan of a foot in the Infinity Sock. He collects six stones; if all six sit in the sock at once, he snaps and every pizza loses half its slices.',
     hp: 8000, speed: 0.58, armor: 5, stompDmg: 3, coins: 420, score: 50000, scale: 2.0, minWave: 70, weight: 0,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     boss: true,
     home: 'doomlab',
     howTo: 'Knock every stone out of the sock before he fills all six. Each one you leave in gives him its power.',

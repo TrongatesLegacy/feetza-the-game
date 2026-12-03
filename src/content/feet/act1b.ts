@@ -2,6 +2,7 @@
 // Weight 0: they never spawn in normal waves. Art kinds are drawn in src/content/art/act1b.ts.
 
 import type { FootType } from '../../data/feet';
+import { Trait } from '../../effects/trait';
 
 export const feet: FootType[] = [
   {
@@ -10,7 +11,7 @@ export const feet: FootType[] = [
     name: 'Blacksmith Boot',
     desc: 'The Colossus\'s armourer. Hammers fresh plates back onto him unless you stop it first.',
     hp: 52, speed: 0.8, armor: 1, stompDmg: 1, coins: 6, score: 240, scale: 1.05, minWave: 25, weight: 0,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     howTo: 'Smack it down before it reaches The Colossus',
     tell: 'It raises its hammer, then swings over to him',
     quips: ['FRESH PLATE!', 'HAMMER TIME!', 'GOOD AS NEW!'],

@@ -6,6 +6,7 @@
 // different, smaller foot.
 
 import type { FootType } from '../../data/feet';
+import { Trait } from '../../effects/trait';
 
 export const feet: FootType[] = [
   {
@@ -13,7 +14,7 @@ export const feet: FootType[] = [
     name: 'KRONOS THE TITAN KING',
     desc: 'Mini-boss. The Titan king, chained in Tartarus since the dawn of time: an ancient foot of stone split by great gashes of molten Tartarus, a clock ticking in its bronze shackle, iron chains from ankle to toe and heavier ones holding it to the roof of Tartarus. He eats time, and he eats pizza, and if he tears his chains free he takes Tartarus down with him.',
     hp: 3300, speed: 0.6, armor: 5, stompDmg: 2, coins: 170, score: 14000, scale: 2.25, minWave: 88, weight: 0,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     mini: true,
     home: 'tartarus',
     howTo: 'Smash the hourglass before its sand runs out, and whack his stone head until it spits out the pizza it’s chewing. When he hauls on his chains, smash the glowing link on each one before time runs out (and break the rocks that fall); then smack his broken chains’ blades through his shield and hit him while it’s down.',

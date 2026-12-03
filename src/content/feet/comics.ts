@@ -4,6 +4,7 @@
 // own. Their fights are in src/core/bosses/comics.ts and their art in src/content/art/comics.ts.
 
 import type { FootType } from '../../data/feet';
+import { Trait } from '../../effects/trait';
 
 export const feet: FootType[] = [
   {
@@ -11,7 +12,7 @@ export const feet: FootType[] = [
     name: 'THE RED SOLE',
     desc: 'Mini-boss. A black military jackboot with a crimson skull for a toe cap, and the head of HYDRANT. He has stolen the Cosmic Crouton, a cube of pure power, and he means to use it on your pizzas.',
     hp: 2800, speed: 0.75, armor: 4, stompDmg: 2, coins: 160, score: 13200, scale: 1.5, minWave: 68, weight: 0,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     mini: true,
     home: 'doomlab',
     howTo: 'Smack the Cosmic Crouton while it charges and its beam backfires into him. Cap the hydrant turrets. When he marches, smack him on each stomp to stop him.',

@@ -4,6 +4,7 @@
 // King Leonidas's unlock counts them, and a Satrap's Slipper armours them.
 
 import type { FootType } from '../../data/feet';
+import { Trait } from '../../effects/trait';
 
 export const feet: FootType[] = [
   {
@@ -38,7 +39,7 @@ export const feet: FootType[] = [
     name: 'Cavalry Hooves',
     desc: 'A Persian warhorse’s hoof, shod in bronze under a fringed saddle cloth. It gallops sideways along the top to another pizza, then charges straight down without stopping.',
     hp: 42, speed: 1.2, armor: 1, stompDmg: 1, coins: 17, score: 540, scale: 1.08, minWave: 82, weight: 3,
-    traits: ['rush'],
+    traits: [Trait.Rush],
     persian: true,
     home: 'labyrinth',
     howTo: 'Smack it mid-gallop: it trips, is stunned and loses its charge',
@@ -51,7 +52,7 @@ export const feet: FootType[] = [
     name: 'Chariot Wheel',
     desc: 'A bronze-booted charioteer riding a scythed war wheel. Now and then it drops to the table and rolls the whole row, chipping a slice off every pizza it passes.',
     hp: 70, speed: 0.85, armor: 3, stompDmg: 1, coins: 20, score: 640, scale: 1.1, minWave: 83, weight: 2,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     persian: true,
     home: 'tartarus',
     howTo: 'Smack the gold hub while it revs or rolls: one good hit breaks the wheel and the charioteer with it',

@@ -6,6 +6,7 @@
 // in src/content/art/leonidas.ts. The stage's regular feet are the Labyrinth's.
 
 import type { FootType } from '../../data/feet';
+import { Trait } from '../../effects/trait';
 
 export const feet: FootType[] = [
   {
@@ -13,7 +14,7 @@ export const feet: FootType[] = [
     name: 'THE IMMORTAL BRUTE',
     desc: 'Mini-boss. The champion of the Immortal Horde: a hulking foot of veined, wrinkled grey hide with one great deep-set eye that never stops watching under a furrowed brow, a maw of jagged fangs, black smoke seeping round them, and hooked claws; he swings a great blade on a chain. His horde marches first; he waits behind it.',
     hp: 3200, speed: 0.6, armor: 5, stompDmg: 2, coins: 170, score: 14000, scale: 1.6, minWave: 83, weight: 0,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     mini: true,
     home: 'hotgates',
     howTo: 'Beat his Immortals: he can’t be hurt while two or more of them march. When he whirls his blade, smack it to snag the chain before it slams down.',

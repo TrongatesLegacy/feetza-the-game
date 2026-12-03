@@ -4,6 +4,7 @@
 // Each echo has the traits of both halves.
 
 import type { FootType } from '../../data/feet';
+import { Trait } from '../../effects/trait';
 
 export const feet: FootType[] = [
   // ——— Echoes: glitching mash-ups of feet from earlier acts ———
@@ -12,7 +13,7 @@ export const feet: FootType[] = [
     name: 'Echo Rollerbot',
     desc: 'An echo of the Diner\'s robot and the Rink\'s roller skates, flickering between the two. It weaves and blinks between pizzas.',
     hp: 60, speed: 1.05, armor: 2, stompDmg: 1, coins: 18, score: 560, scale: 1.02, minWave: 91, weight: 4,
-    traits: ['zigzag', 'teleport'],
+    traits: [Trait.Zigzag, Trait.Teleport],
     home: 'oven',
     howTo: 'Smack it while it weaves; when it glitches out, look for it over another pizza',
     tell: 'It splits into red and blue for a moment before it blinks to another pizza',
@@ -25,7 +26,7 @@ export const feet: FootType[] = [
     name: 'Echo Phantom Flipper',
     desc: 'A haunted flipper from the beach, half there and half not. It fades out of reach, then rushes in.',
     hp: 46, speed: 1.2, armor: 1, stompDmg: 1, coins: 18, score: 560, scale: 1.02, minWave: 91, weight: 4,
-    traits: ['phase', 'rush'],
+    traits: [Trait.Phase, Trait.Rush],
     home: 'oven',
     howTo: 'Wait for it to turn solid, then smack fast: it barely hovers',
     tell: 'It fades to a glitchy outline while it can\'t be hit',
@@ -37,7 +38,7 @@ export const feet: FootType[] = [
     name: 'Echo Jetpack Cowboy',
     desc: 'A cowboy boot from the old West strapped to a villain\'s jetpack from Metropizza. It fakes a stomp and hops lanes on its thrusters.',
     hp: 58, speed: 1.05, armor: 1, stompDmg: 1, coins: 19, score: 580, scale: 1.04, minWave: 92, weight: 4,
-    traits: ['feint', 'hop'],
+    traits: [Trait.Feint, Trait.Hop],
     home: 'oven',
     howTo: 'Don\'t chase the fake dive; smack it when it really comes down',
     tell: 'Its thrusters flare before it really dives; a dip without the flare is a fake',
@@ -49,7 +50,7 @@ export const feet: FootType[] = [
     name: 'Echo Knight Clown',
     desc: 'A clown shoe in a suit of armour, from the circus and the castle at once. Heavy, and it stomps twice.',
     hp: 96, speed: 0.78, armor: 4, stompDmg: 1, coins: 21, score: 620, scale: 1.12, minWave: 96, weight: 3,
-    traits: ['heavy', 'double'],
+    traits: [Trait.Heavy, Trait.Double],
     home: 'firstpizzeria',
     howTo: 'Hit it hard and often: knockback barely moves it, so stop it before its second stomp',
     tell: 'Its armour clanks before the second stomp',
@@ -62,7 +63,7 @@ export const feet: FootType[] = [
     name: 'Echo Dino Hoplite',
     desc: 'A prehistoric claw in a skeleton Spartan\'s greave, from the Lost Valley and the Underworld at once. It dodges your smacks and gets furious once it\'s hurt.',
     hp: 62, speed: 1.1, armor: 1, stompDmg: 1, coins: 20, score: 600, scale: 1.04, minWave: 97, weight: 3,
-    traits: ['dodge', 'enrage'],
+    traits: [Trait.Dodge, Trait.Enrage],
     home: 'firstpizzeria',
     howTo: 'It sidesteps the first smack: follow it, and finish it before it speeds up',
     tell: 'Its greave rattles just before it dodges',
@@ -89,7 +90,7 @@ export const feet: FootType[] = [
     name: 'THE SOLE PROPRIETOR',
     desc: 'Boss. The ancient foot who owns every pizzeria in every world, and has sent every foot you\'ve ever smacked. He doesn\'t fight. He buys. This time he sends only his echoes.',
     hp: 6000, speed: 0.5, armor: 6, stompDmg: 3, coins: 360, score: 44000, scale: 2.2, minWave: 95, weight: 0,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     boss: true,
     home: 'oven',
     howTo: 'You can\'t touch him yet. Survive his collection agents until the clock runs out, and keep your tips: he doubles the next shop\'s prices.',
@@ -118,7 +119,7 @@ export const feet: FootType[] = [
     desc: 'The final boss. Every act\'s power in one cosmic foot: gauntlet, frost and fire, a stone gaze and a black hole. Then he eats the pizzas.',
     // (7000, was 8200: five phases on every heat; Regular tables ran dry in Frost and Fire and the black hole)
     hp: 7000, speed: 0.6, armor: 4, stompDmg: 3, coins: 400, score: 60000, scale: 2.3, minWave: 100, weight: 0,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     boss: true,
     home: 'firstpizzeria',
     howTo: 'Answer each act\'s move as it comes: smack the fist, douse the fire, raise the mirror, collapse the hole. At the Last Slice, unleash the wall of peels and smack him for good.',

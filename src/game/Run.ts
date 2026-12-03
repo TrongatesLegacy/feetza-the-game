@@ -21,6 +21,8 @@ import { PERK_STATS, PERK_TIPS } from './perkStats';
 import { Rule } from '../effects/rule';
 import { boostOf, perksWith, perkValue } from './perkRules';
 import { Route } from '../data/pizzaNames';
+import { Trait } from '../effects/trait';
+import { typeHas, traitNums } from '../data/footTraits';
 
 /** Golden Crusts for the first time you ever beat a main boss (on top of the usual 5). */
 export const FIRST_KILL_CRUSTS = 20;
@@ -303,13 +305,13 @@ export const crewOf = (boss: string): FootType[] | null => feetOf(BOSS_CREW[boss
 export const escortOf = (mini: string): FootType[] | null => feetOf(MINI_ESCORT[mini]);
 /** How often each crew foot is picked when the crowd is filled: all alike (they're all invited), so each kind makes up
  * about the same share of the crowd (a swarm foot, which queues three, a third as often). */
-const crewWeight = (f: FootType): number => (f.traits.includes('swarm') ? 1 / 3 : 1);
+const crewWeight = (f: FootType): number => (typeHas(f, Trait.Swarm) ? 1 / traitNums(Trait.Swarm).group : 1);
 /** Odds the rest of a mini-boss's wave leans its way: three to one towards its escort. */
 const ESCORT_LEAN = 0.75;
 /** Bosses whose fight opens with a Persian war band marching in, at the head of the boss wave's queue. */
 const BAND_BOSSES = new Set(['xerxes']);
 
-const isSwarm = (f: FootType | undefined): boolean => !!f?.traits.includes('swarm');
+const isSwarm = (f: FootType | undefined): boolean => !!f && typeHas(f, Trait.Swarm);
 /** A foot's queue entries: a swarm foot queues three. */
 const unitOf = (f: FootType): string[] => (isSwarm(f) ? [f.id, f.id, f.id] : [f.id]);
 
@@ -797,7 +799,7 @@ export function specialPrice(normal: number, p: PizzaType, wave: number): number
 }
 
 /** Everyday feet that leave pizzas soggy or scorched (Pizza Bianca's goal). */
-const SOGGY_SCORCH = (): string[] => FEET.filter((f) => !f.boss && !f.mini && (f.traits.includes('soggy') || f.traits.includes('scorch'))).map((f) => f.id);
+const SOGGY_SCORCH = (): string[] => FEET.filter((f) => !f.boss && !f.mini && (typeHas(f, Trait.Soggy) || typeHas(f, Trait.Scorch))).map((f) => f.id);
 /** Every mini-boss (Lobster Thermidor's goal). */
 const MINI_IDS = (): string[] => FEET.filter((f) => f.mini).map((f) => f.id);
 

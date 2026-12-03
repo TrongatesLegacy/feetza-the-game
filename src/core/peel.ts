@@ -24,6 +24,7 @@ import type { FootState } from './foot';
 import type { Game } from './game';
 import type { PizzaState } from './pizza';
 import { pick, rng, shuffle } from './rng';
+import { Trait } from '../effects/trait';
 
 /** Where a peel moment goes off: the foot (and point) that set it off. */
 export interface PeelCtx<F> {
@@ -355,7 +356,7 @@ export class Peel<F extends FootState, P extends PizzaState> {
         const sec = pickEnh(e.sec, false);
         const m = e.dps.d === 'smack' ? e.dps.m : e.dps.n;
         for (const f of targets(e.at)) {
-          if (f.has('immuneBurn')) continue;
+          if (f.has(Trait.ImmuneBurn)) continue;
           g.look.peelFx(PeelFx.Burn, { foot: f });
           f.burnFromAbility = true;
           f.burnT = Math.max(f.burnT, sec);

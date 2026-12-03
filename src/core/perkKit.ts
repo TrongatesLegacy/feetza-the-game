@@ -43,6 +43,7 @@ import type { LegendActs, LegendHost } from './legendHost';
 import type { PizzaState } from './pizza';
 import { ALL_PERKS, BORROW_POOL, ECHO_SKIP, MYSTERY_POOL, borrowLine, echoPerk, sinkPct } from './pizzaBorrow';
 import { rng } from './rng';
+import { Trait } from '../effects/trait';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 /** One of a list, by the gameplay roll (Phaser.Utils.Array.GetRandom's draw). */
@@ -543,7 +544,7 @@ export class PizzaPerkKit {
       if (!f.isBossLike) f.stun(freeze, true);
       this.view.frostFire(f, p, !f.isBossLike);
       const dps = num(n, 'dps') * fire.k();
-      const canBurn = !f.type.traits.includes('immuneBurn');
+      const canBurn = !f.native(Trait.ImmuneBurn);
       // (it thaws, then burns: a boss isn't frozen, so its burn comes at once)
       this.clock.after(f.isBossLike ? 100 : freeze * 1000, () => {
         if (!f.alive || !canBurn) return;
@@ -1442,7 +1443,7 @@ export class PizzaPerkKit {
           this.view.lavaHit(b, f);
           if (!f.alive) return;
           this.h.dealDamage(f, dmg, 'explode', 700, 'perk:erupt');
-          if (f.alive && !f.type.traits.includes('immuneBurn')) {
+          if (f.alive && !f.native(Trait.ImmuneBurn)) {
             f.burnT = Math.max(f.burnT, 4);
             f.burnDps = Math.max(f.burnDps, this.run.stats.damage);
           }
@@ -1609,7 +1610,7 @@ export class PizzaPerkKit {
           this.view.snowballQuip(t, true);
         } else {
           const chill = num(n, 'chill');
-          if (!t.type.traits.includes('immuneSlow') && (t.slowT <= 0 || t.slowPct <= chill)) {
+          if (!t.native(Trait.ImmuneSlow) && (t.slowT <= 0 || t.slowPct <= chill)) {
             t.slowPct = chill;
             t.slowT = Math.max(t.slowT, num(n, 'chillFor'));
           }
@@ -1949,7 +1950,7 @@ export class PizzaPerkKit {
       if (e.done) continue;
       this.view.emberGlow(e);
       if (!pies.length) continue;
-      const f = this.a.allFeet().find((o) => o.alive && o.hittable && !o.type.traits.includes('immuneBurn') && !o.insulated && o.distanceTo(e.x, e.y) < 80);
+      const f = this.a.allFeet().find((o) => o.alive && o.hittable && !o.native(Trait.ImmuneBurn) && !o.insulated && o.distanceTo(e.x, e.y) < 80);
       if (!f) continue;
       e.done = true;
       f.burnT = Math.max(f.burnT, 3);
@@ -1971,7 +1972,7 @@ export class PizzaPerkKit {
       // (bosses, mini-bosses and feet a fight moves by hand are only lulled; a frozen foot stays frozen)
       let stunned = false;
       if (f.isBossLike || f.puppet || f.brain.free) {
-        if (!f.type.traits.includes('immuneSlow') && (f.slowT <= 0 || f.slowPct <= lull)) {
+        if (!f.native(Trait.ImmuneSlow) && (f.slowT <= 0 || f.slowPct <= lull)) {
           f.slowPct = lull;
           f.slowT = Math.max(f.slowT, stun);
         }
@@ -2016,7 +2017,7 @@ export class PizzaPerkKit {
   private gust(p: PizzaState, feet: FootState[], px: number): void {
     for (const f of feet) {
       let push = px;
-      if (f.type.traits.includes('heavy')) push *= 0.35;
+      if (f.native(Trait.Heavy)) push *= f.trait(Trait.Heavy).knock;
       if (f.isBossLike) push *= 0.4;
       this.blown.set(f, push);
     }
@@ -2158,7 +2159,7 @@ export class PizzaPerkKit {
     const fromAbility = f.burnFromAbility;
     const n = Math.min(max, Math.max(1, Math.round(this.c('surtrSpread'))));
     const near = this.a.allFeet()
-      .filter((o) => o !== f && o.alive && o.hittable && !o.type.traits.includes('immuneBurn') && !o.insulated && Math.hypot(o.cx - x, o.cy - y) < reach)
+      .filter((o) => o !== f && o.alive && o.hittable && !o.native(Trait.ImmuneBurn) && !o.insulated && Math.hypot(o.cx - x, o.cy - y) < reach)
       .sort((p, q) => Math.hypot(p.cx - x, p.cy - y) - Math.hypot(q.cx - x, q.cy - y))
       .slice(0, n);
     if (!near.length) return;
@@ -2178,7 +2179,7 @@ export class PizzaPerkKit {
           this.view.spreadAt(a);
         },
         onComplete: () => {
-          const caught = o.alive && !o.insulated && !o.type.traits.includes('immuneBurn');
+          const caught = o.alive && !o.insulated && !o.native(Trait.ImmuneBurn);
           if (caught) {
             // (whose fire it is: a foot that wasn't burning takes the spread fire's source with it)
             if (o.burnT <= 0) o.burnFromAbility = fromAbility;

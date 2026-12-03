@@ -28,6 +28,7 @@ import type { GodMovesLook } from './godMoves';
 import type { HeroMovesLook } from './heroMoves';
 import type { PizzaState } from './pizza';
 import { rng } from './rng';
+import { Trait } from '../effects/trait';
 
 export type DmgSource = 'smack' | 'ability' | 'direct' | 'burn' | 'chain' | 'other';
 
@@ -415,7 +416,7 @@ export class HeroKit {
   }
 
   burn(f: FootState, x: number, sec: number): void {
-    if (f.type.traits.includes('immuneBurn')) return;
+    if (f.native(Trait.ImmuneBurn)) return;
     f.burnFromAbility = true;
     f.burnT = Math.max(f.burnT, sec);
     f.burnDps = Math.max(f.burnDps, x * this.host.stats().damage);

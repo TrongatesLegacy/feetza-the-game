@@ -9,7 +9,7 @@ import { PIZZA_BY_ID } from '../content/pizzaData';
 import { PEEL_HEATS } from '../data/difficulty';
 import { FOOT_BY_ID } from '../data/feet';
 import { HEAT_UNLOCK_WAVE, actOf, isActEnd, waveInJourney } from '../data/stages';
-import { GameEvent, Trick } from '../effects';
+import { GameEvent, Trait, Trick } from '../effects';
 import { Rule } from '../effects/rule';
 import { markOf } from '../effects/status';
 import { guardAutoWear, slamSteps } from '../game/heatRules';
@@ -137,12 +137,12 @@ export class Combat<F extends FootState, P extends PizzaState> {
       f.guardReact();
     }
     if (!f.alive) return landed;
-    if (f.has('pinch')) this.g.peel.stun(0.5, 'PINCHED!');
-    if (f.has('sticky')) {
-      this.g.peel.slow(1.4);
+    if (f.has(Trait.Pinch)) this.g.peel.stun(f.trait(Trait.Pinch).stun, 'PINCHED!');
+    if (f.has(Trait.Sticky)) {
+      this.g.peel.slow(f.trait(Trait.Sticky).slow);
       this.g.look.fx.quip(x, y - 70, 'STICKY!', '#7ad08a', 30);
     }
-    if (f.has('invisible')) f.reveal(1.2);
+    if (f.has(Trait.Invisible)) f.reveal(f.trait(Trait.Invisible).reveal);
     // Marshmallow Mountain: the first smack each wave on a foot above it sends it back to the top
     const t = f.target;
     const bounces = t && !t.dead ? ruleOf(t, Rule.BounceTop) : undefined;
@@ -200,7 +200,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
       this.g.look.sfx('sfx_boing', { volume: 0.5, rate: 1.6 });
       return;
     }
-    if (smack && f.has('parry') && f.parryReady && f.state === 'descend') {
+    if (smack && f.has(Trait.Parry) && f.parryReady && f.state === 'descend') {
       f.parryReady = false;
       this.g.look.footFlash(f, 0xd9a441, 90);
       this.g.look.fx.ring(o.x ?? f.cx, o.y ?? f.cy, 0xffd34d, 0.8, 1);
@@ -265,7 +265,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
       this.g.smackCount++;
       if (st.tenthCrit && this.g.smackCount % tableRule(this.g.run.enhancedPerks, Rule.TenthCrit) === 0) crit = true;
     }
-    if (o.canCrit && (f.has('tender') || this.g.heroes.critAlways() || (smack && this.g.kit.forceCrit(f)))) crit = true;
+    if (o.canCrit && (f.has(Trait.Tender) || this.g.heroes.critAlways() || (smack && this.g.kit.forceCrit(f)))) crit = true;
     else if (o.canCrit && rng.play() < st.critChance) crit = true;
     if (crit) dmg *= st.critMult;
     if (f.isBossLike && (smack || o.source === 'direct') && this.g.director.onSmacked(f, o.x ?? f.cx, o.y ?? f.cy, dmg)) {
@@ -321,15 +321,15 @@ export class Combat<F extends FootState, P extends PizzaState> {
     // the player's own blow (a smack, the Peel Slam, a charged ability's hit), not what fires by itself: the Persian
     // Elephant's armour answers only these (src/game/acts/gods.ts)
     if (dealt > 0 && (smack || o.source === 'slam' || (o.source === 'ability' && !auto && !o.passive))) f.brain.blow = 1;
-    if (smack && f.has('crack') && f.armor > 0) {
-      f.armor--;
+    if (smack && f.has(Trait.Crack) && f.armor > 0) {
+      f.armor -= f.trait(Trait.Crack).strips;
       this.g.look.fx.quip(f.x + 60, f.cy - 60, 'CRACK!', '#c7ccd4', 30);
     }
-    if (f.has('bulk') && smack && f.bulk > 0) {
+    if (f.has(Trait.Bulk) && smack && f.bulk > 0) {
       f.armor -= f.bulk;
       f.bulk = 0;
     }
-    if (f.has('enrage') && !f.enraged && f.hp > 0 && f.hp < f.maxHp * 0.5) {
+    if (f.has(Trait.Enrage) && !f.enraged && f.hp > 0 && f.hp < f.maxHp * f.trait(Trait.Enrage).below) {
       f.enraged = true;
       this.g.look.fx.quip(f.x, f.cy - 130, "NOW I'M ANGRY!", '#ff4d3d', 40);
       this.g.look.fx.puff(f.cx, f.cy - 60, 8);
@@ -362,13 +362,13 @@ export class Combat<F extends FootState, P extends PizzaState> {
         this.g.look.fx.quip(W / 2, 330, `${this.g.run.combo} COMBO!`, '#ffd23f', 56, 0);
       }
       this.g.run.super = Math.min(1, this.g.run.super + 0.018 * st.superGain * (this.g.ability ? this.g.ability.charge : 1) * this.g.heroes.meterMult());
-      if (st.burnDps > 0 && !f.type.traits.includes('immuneBurn')) {
+      if (st.burnDps > 0 && !f.native(Trait.ImmuneBurn)) {
         f.burnFromAbility = false;
         f.burnT = 3;
         f.burnDps = Math.max(f.burnDps, st.burnDps);
         this.g.look.sfx('sfx_fire', { volume: 0.4, throttle: 300 });
       }
-      if (st.slowPct > 0 && !f.type.traits.includes('immuneSlow')) {
+      if (st.slowPct > 0 && !f.native(Trait.ImmuneSlow)) {
         f.slowT = 2;
         f.slowPct = st.slowPct;
         this.g.look.clearTint(f);
@@ -381,7 +381,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
       if (st.splashDmg > 0) for (const q of this.g.feet) if (q !== f && q.hittable && Math.hypot(q.cx - f.cx, q.cy - f.cy) < 200) this.dealDamage(q, st.splashDmg, { source: 'splash', quiet: true });
       const disarm = ruleOf(f.target, Rule.Disarm);
       if (disarm && !f.isBossLike) f.disarmT = disarm;
-      if (f.hp > 0 && f.has('dodge') && rng.play() < 0.35) f.dodge();
+      if (f.hp > 0 && f.has(Trait.Dodge) && rng.play() < f.trait(Trait.Dodge).chance) f.dodge();
     } else if (o.source === 'slam' || o.source === 'trap' || o.source === 'olive' || o.source === 'cutter' || o.source === 'direct') {
       this.g.look.footFlash(f, 0xffffff, 60);
       if (o.knock) f.knock(o.knock);
@@ -431,7 +431,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
   killFoot(f: F, source: DamageOpts['source']): void {
     if (!f.alive) return;
     // (the balance sim: how long a guard foot lasts on screen)
-    if (f.type.traits.includes('guard') && !f.brain.decoy) (this.g.guardStats.ttk[f.type.id] ??= []).push(Math.round(f.fleeAge * 10) / 10);
+    if (f.native(Trait.Guard) && !f.brain.decoy) (this.g.guardStats.ttk[f.type.id] ??= []).push(Math.round(f.fleeAge * 10) / 10);
     // King Honk's decoys are props: they pop without paying out (the cleanup after his death included)
     if (f.brain.decoy) {
       this.g.look.fx.puff(f.cx, f.cy, 12);
@@ -440,7 +440,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     }
     // content can spare a foot from a killing blow (Doomstomp's last life only ends with a signature move)
     if (this.g.host.content.spare(f, source)) return;
-    if (f.has('revive') && !f.reviveUsed) {
+    if (f.has(Trait.Revive) && !f.reviveUsed) {
       f.revive();
       this.g.look.fx.quip(f.x, f.cy - 120, 'NOT DEAD YET!', '#7dff9a', 40);
       this.g.look.sfx('sfx_boing');
@@ -494,7 +494,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     // own bites and bursts heal by their own rule)
     this.g.peelBus.emit(GameEvent.Kill, { foot: f, coins, echo: echoCut < 1, byAbility: source === 'ability', x: f.cx, y: f.cy });
     this.g.perkKit.killed(f, coins, echoCut < 1, source === 'ability');
-    if (f.has('crusty')) {
+    if (f.has(Trait.Crusty)) {
       const cap = Math.round(EVENT_CRUST_CAP * this.g.run.heatDef.crusts);
       const got = Math.max(0, Math.min(1 + Math.floor(rng.play() * 3), cap - this.g.run.eventCrusts));
       this.g.run.eventCrusts += got;
@@ -510,8 +510,10 @@ export class Combat<F extends FootState, P extends PizzaState> {
     this.g.look.killCallout(f, boss, mini);
     this.g.look.sfx('sfx_whoosh', { volume: 0.7, throttle: 50 });
     if (st.explodeDmg > 0 && source !== 'explode') this.g.clock.after(60, () => this.explode(f.cx, f.cy, st.explodeDmg));
-    if (f.has('split')) {
-      for (const dx of [-90, 90]) {
+    if (f.has(Trait.Split)) {
+      // (its babies either side of it)
+      for (let i = 0; i < f.trait(Trait.Split).babies; i++) {
+        const dx = i % 2 ? 90 : -90;
         const t = this.g.lanes.pickTarget(f);
         const baby = this.g.waves.spawnFoot(FOOT_BY_ID.baby, t, false, f.x + dx);
         baby.y = Math.max(140, f.y - 100);
@@ -631,7 +633,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
   onStomp(f: F): void {
     const p = f.target as P | null;
     if (!p || p.dead) return;
-    if (f.type.traits.includes('guard')) this.g.guardStats.stomps[f.type.id] = (this.g.guardStats.stomps[f.type.id] ?? 0) + 1;
+    if (f.native(Trait.Guard)) this.g.guardStats.stomps[f.type.id] = (this.g.guardStats.stomps[f.type.id] ?? 0) + 1;
     const st = this.g.run.stats;
     if (f.type.stompDmg <= 0) return;
     if (this.g.host.blindMiss(f)) return;
@@ -658,17 +660,18 @@ export class Combat<F extends FootState, P extends PizzaState> {
     this.g.peelBus.emit(GameEvent.Stomp, { foot: f, pizza: p }, undefined, true);
     // Graffiti Gina tags the pizza; the next foot on it stomps twice as hard
     let tagged = false;
-    if (p.flags.tagged && !f.has('tag')) {
+    if (p.flags.tagged && !f.has(Trait.Tag)) {
       tagged = true;
       p.flags.tagged = false;
     }
-    if (f.has('tag')) {
+    if (f.has(Trait.Tag)) {
       p.flags.tagged = true;
       this.g.look.fx.quip(p.x, p.surfaceY - 150, 'TAGGED!', '#ff4fd8', 40);
     }
     // a Thief swipes tips
-    if (f.has('thief')) {
-      const n = Math.min(this.g.run.coins, Math.max(5, Math.round(this.g.run.coins * 0.1)));
+    if (f.has(Trait.Thief)) {
+      const th = f.trait(Trait.Thief);
+      const n = Math.min(this.g.run.coins, Math.max(th.least, Math.round(this.g.run.coins * th.share)));
       if (n > 0) {
         this.g.run.coins -= n;
         this.g.look.tipsTaken();
@@ -678,14 +681,15 @@ export class Combat<F extends FootState, P extends PizzaState> {
       }
     }
     // Fruit Fly Fiona spoils freshness instead of eating slices
-    if (f.has('spoil') && p.freshOn) {
-      p.setFresh(p.fresh - 2);
-      this.g.look.fx.quip(p.x, p.surfaceY - 140, 'SPOILED: -2 FRESH', '#a0c060', 36);
+    if (f.has(Trait.Spoil) && p.freshOn) {
+      const spoils = f.trait(Trait.Spoil).fresh;
+      p.setFresh(p.fresh - spoils);
+      this.g.look.fx.quip(p.x, p.surfaceY - 140, `SPOILED: -${spoils} FRESH`, '#a0c060', 36);
       if (p.stale) this.g.build.recompute();
       return;
     }
     // defences (piercing stomps go straight through)
-    const pierce = f.has('pierce') || this.g.director.pierces(f);
+    const pierce = f.has(Trait.Pierce) || this.g.director.pierces(f);
     if (pierce && (p.traps > 0 || p.shieldCharges > 0 || p.flags.grandma || Number(p.flags.igloo ?? 0) > 0)) this.g.look.fx.quip(f.x, p.surfaceY - 150, 'PIERCED!', '#ff4d6d', 40);
     // Pizza Stone: the middle pizza's first stomp each wave
     // the walls: Granite Crust (once a wave the stomp turns to stone), then Phantom Waltz's friendly ghost,
@@ -750,13 +754,13 @@ export class Combat<F extends FootState, P extends PizzaState> {
       return;
     }
     // Stromboli shrugs off the second half of double stomps
-    if (hasRule(p, Rule.Sturdy) && f.has('double') && f.brain.stompedOnce) {
+    if (hasRule(p, Rule.Sturdy) && f.has(Trait.Double) && f.brain.stompedOnce) {
       this.g.look.fx.quip(f.x, p.surfaceY - 130, 'STROMBOLI HOLDS!', '#e0a050', 36);
       this.g.look.perkFired(p, { quip: false });
       f.brain.stompedOnce = false;
       return;
     }
-    if (f.has('double')) f.brain.stompedOnce = !f.brain.stompedOnce;
+    if (f.has(Trait.Double)) f.brain.stompedOnce = !f.brain.stompedOnce;
     let dmg = f.type.stompDmg + (f.elite ? 1 : 0) + (f.type.id === 'mimic' ? 1 : 0);
     dmg = Math.max(1, dmg);
     if (tagged) {
@@ -781,12 +785,12 @@ export class Combat<F extends FootState, P extends PizzaState> {
     // Inferno Calzone is fireproof
     const immune = hasRule(p, Rule.Immune) || this.g.neighbours(p).some((q) => !!ruleOf(q, Rule.Immune));
     const fireproof = immune || hasRule(p, Rule.Fireproof);
-    if (f.has('soggy') && !p.dead && !immune) {
+    if (f.has(Trait.Soggy) && !p.dead && !immune) {
       p.soggy = true;
       this.g.look.soggy(p);
     }
-    if (f.has('scorch') && !fireproof) {
-      this.g.clock.after(2000, () => {
+    if (f.has(Trait.Scorch) && !fireproof) {
+      this.g.clock.after(f.trait(Trait.Scorch).after * 1000, () => {
         if (p.dead || this.g.over || !this.g.waveActive) return;
         this.g.look.scorched(p);
         if (!this.g.host.content.scorch(f)) this.g.look.sfx('sfx_fire', { volume: 0.6 });
@@ -797,7 +801,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
       });
     }
     if (f.type.boss) for (const q of this.g.alivePizzas()) if (q !== p) this.g.look.hurt(q);
-    if (f.has('wide')) {
+    if (f.has(Trait.Wide)) {
       for (const q of this.g.neighbours(p)) {
         if (hasRule(q, Rule.Sturdy)) {
           this.g.look.fx.quip(q.x, q.surfaceY - 130, 'STROMBOLI HOLDS!', '#e0a050', 32);
@@ -810,7 +814,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     if (p === this.g.possessedPizza && hasRule(p, Rule.HauntedFire)) this.g.clock.after(600, () => !p.dead && this.hitPizza(p, 1, 'CURSED FIRE!', '#c9a8ff'));
     // retaliation
     const burns = p !== this.g.possessedPizza ? ruleOf(p, Rule.StompBurn) : undefined;
-    if (!f.type.traits.includes('immuneBurn') && (burns || st.stompBurn > 0)) {
+    if (!f.native(Trait.ImmuneBurn) && (burns || st.stompBurn > 0)) {
       f.burnT = 4;
       f.burnDps = Math.max(f.burnDps, (burns ?? 0) + st.stompBurn);
       this.g.look.fx.quip(f.x, f.cy - 100, 'HOT HOT HOT!', '#ff8a3d', 38);

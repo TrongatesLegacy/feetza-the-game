@@ -22,6 +22,7 @@ import type { ActFx, FootFx } from '../contentFx';
 import { waveInStage } from '../Run';
 import type { Pizza } from '../Pizza';
 import { crand } from '../../systems/cosmeticRandom';
+import { Trait } from '../../effects/trait';
 
 const onScreen = (f: Foot) => f.alive && !f.held && !f.pinned && f.y > 60 && (f.state === 'hover' || f.state === 'descend' || f.state === 'stomp');
 
@@ -384,7 +385,7 @@ const skald: FootFx = {
   },
   tick: (a, f, dt) => {
     // (no song while he's disarmed: his cheer is off then, Foot.has)
-    if (!a.inWave() || !f.has('cheer')) return;
+    if (!a.inWave() || !f.has(Trait.Cheer)) return;
     f.brain.songT = Number(f.brain.songT ?? 0) + dt;
     if (Number(f.brain.songT) < SONG_EVERY) return;
     // a verse only when there's someone near him to hear it

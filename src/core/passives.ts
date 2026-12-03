@@ -5,6 +5,8 @@
 // mark). Plain state and the game clock; the pictures go to the view (GameLook), the content's and the acts' hero
 // feet's own per-foot hooks through the host (GameHost).
 
+import { traitNums } from '../data/footTraits';
+import { Trait } from '../effects/trait';
 import { Rule } from '../effects/rule';
 import { hasRule, ruleOf } from '../game/perkRules';
 import type { FootState } from './foot';
@@ -128,11 +130,12 @@ export class Passives<F extends FootState, P extends PizzaState> {
     this.garlicT += dt;
     const tickGarlic = this.garlicT >= 0.25;
     if (tickGarlic) this.garlicT = 0;
-    const cheerers = g.feet.filter((c) => c.alive && c.has('cheer'));
+    const cheerers = g.feet.filter((c) => c.alive && c.has(Trait.Cheer));
+    const cheer = traitNums(Trait.Cheer);
     for (const c of cheerers) g.look.cheering(c, dt);
     for (const f of g.feet) {
       if (!f.alive) continue;
-      f.cheer = cheerers.some((c) => c !== f && Math.abs(c.x - f.x) < 450) ? 0.2 : 0;
+      f.cheer = cheerers.some((c) => c !== f && Math.abs(c.x - f.x) < cheer.reach) ? cheer.speed : 0;
       if (!f.isBossLike) f.hurry = (g.hurryT > 0 ? g.hurryMult : 1) * g.kit.footPace(f);
       const t = f.target as P | null;
       f.slowAbove = t && !t.dead ? (ruleOf(t, Rule.SlowAbove) ?? 0) : 0;
@@ -155,8 +158,8 @@ export class Passives<F extends FootState, P extends PizzaState> {
           g.combat.dealDamage(f, d, { source: 'burn' });
         }
       }
-      if (f.alive && f.has('stink') && t && !t.dead && (f.state === 'hover' || f.state === 'descend')) {
-        f.stink += dt * 0.22;
+      if (f.alive && f.has(Trait.Stink) && t && !t.dead && (f.state === 'hover' || f.state === 'descend')) {
+        f.stink += dt * f.trait(Trait.Stink).rate;
         g.look.stinking(f, dt);
         if (f.stink >= 1) {
           f.stink = 0;
@@ -195,20 +198,22 @@ export class Passives<F extends FootState, P extends PizzaState> {
     g.look.styleLive(f, dt);
     g.host.heroFootTick(f, dt);
     if (f.shiny) g.look.shinyGlint(f, dt);
-    if (f.has('magnet') && (f.state === 'hover' || f.state === 'descend')) {
+    if (f.has(Trait.Magnet) && (f.state === 'hover' || f.state === 'descend')) {
+      const mag = f.trait(Trait.Magnet);
       const pos = g.peel.pos;
       const dx = f.cx - pos.x;
       const dy = f.cy - pos.y;
       const d = Math.hypot(dx, dy);
-      if (d < 520 && d > 30) {
-        g.peel.pointer.x += (dx / d) * 70 * dt;
-        g.peel.pointer.y += (dy / d) * 70 * dt;
+      if (d < mag.reach && d > 30) {
+        g.peel.pointer.x += (dx / d) * mag.pull * dt;
+        g.peel.pointer.y += (dy / d) * mag.pull * dt;
       }
     }
-    if (f.has('medic') && rng.play() < dt * 2) {
+    if (f.has(Trait.Medic) && rng.play() < dt * f.trait(Trait.Medic).rate) {
+      const med = f.trait(Trait.Medic);
       for (const o of g.feet) {
-        if (o === f || !o.alive || o.isBossLike || Math.abs(o.x - f.x) > 320 || o.hp >= o.maxHp) continue;
-        o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.06);
+        if (o === f || !o.alive || o.isBossLike || Math.abs(o.x - f.x) > med.reach || o.hp >= o.maxHp) continue;
+        o.hp = Math.min(o.maxHp, o.hp + o.maxHp * med.heal);
         g.look.fx.healBurst(o.cx, o.cy);
       }
     }

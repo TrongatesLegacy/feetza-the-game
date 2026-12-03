@@ -19,6 +19,7 @@
 import type { FootState as Foot } from '../core/foot';
 import type { FootState } from '../core/foot';
 import type { Mult, Percent, Seconds } from './units';
+import { Trait } from './trait';
 
 /** A value that's one thing plain and another enhanced (not scaled by strength). */
 export interface ByEnh<T> {
@@ -95,7 +96,7 @@ export function applyStatus(st: StatusData, f: Foot, o: { k: number; enhanced: b
   if (!f.alive) return false;
   switch (st.s) {
     case 'burn': {
-      if (f.type.traits.includes('immuneBurn')) return false;
+      if (f.native(Trait.ImmuneBurn)) return false;
       const d = st.dps;
       const base = d.d === 'smack' ? o.damage * d.m : d.n;
       f.burnT = Math.max(f.burnT, pickEnh(st.sec, o.enhanced));
@@ -103,7 +104,7 @@ export function applyStatus(st: StatusData, f: Foot, o: { k: number; enhanced: b
       return true;
     }
     case 'slow': {
-      if (f.type.traits.includes('immuneSlow')) return false;
+      if (f.native(Trait.ImmuneSlow)) return false;
       const pct = st.scaled ? st.pct * o.k : st.pct;
       const sec = pickEnh(st.sec, o.enhanced);
       if (st.stack === SlowStack.Refresh) {

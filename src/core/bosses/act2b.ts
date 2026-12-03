@@ -18,6 +18,7 @@ import { canZombify } from '../zombify';
 import type { FightGame } from './beats';
 import { type Brain, Every } from './brain';
 import { type Mark, type Prop, type PropState, type Takeover, dropOn, heat, hitProp, hitWindup, laneOf, mark, retreat, rnd, screenSplat, shield, takeLane, throwAtPeel, windup } from './kit';
+import { Trait } from '../../effects/trait';
 
 type G = FightGame;
 type Foot = FootState;
@@ -920,12 +921,12 @@ function endIfOver(fi: LoaferFight, g: G): void {
  * convulses, a green puff and the flies arrive, and it groans. Tougher and slower from now on, and it gets back up
  * once. */
 function zombify(fi: LoaferFight, o: Foot, g: G, side: number): Zombie {
-  const native = o.type.traits.includes('revive');
+  const native = o.native(Trait.Revive);
   const z: Zombie = { o, side, armed: false, p: null, slices: 0, spreadT: SPREAD.every[heat(g).rank] * (0.6 + rng.play() * 0.4), gaveRevive: !native };
   fi.zombies.set(o, z);
   // (defeating it counts towards its zombie peel: src/game/peels.ts)
   o.zombified = true;
-  if (z.gaveRevive) o.extraTraits.add('revive');
+  if (z.gaveRevive) o.extraTraits.add(Trait.Revive);
   // (it gets back up with a share of its health by heat: half, three quarters on Extra Hot, all on Inferno)
   o.reviveFrac = zombieRevive();
   o.maxHp = Math.round(o.maxHp * 1.5);
@@ -938,7 +939,7 @@ function zombify(fi: LoaferFight, o: Foot, g: G, side: number): Zombie {
 /** The last Loafer is down: the foot comes round (its art wipes back from the middle out, with a heal burst). */
 function unzombify(o: Foot, z: Zombie, g: G): void {
   o.zombified = false;
-  if (z.gaveRevive) o.extraTraits.delete('revive');
+  if (z.gaveRevive) o.extraTraits.delete(Trait.Revive);
   o.reviveFrac = 0.5;
   if (!o.alive) {
     zlBeat(g, { beat: 'zombieReleased', z });
@@ -1024,7 +1025,7 @@ function morphIntoLoafer(fi: LoaferFight, o: Foot, g: G): void {
     fi.loafers.add(L);
     finish();
     fi.zombies.delete(o);
-    if (z.gaveRevive) o.extraTraits.delete('revive');
+    if (z.gaveRevive) o.extraTraits.delete(Trait.Revive);
     zlBeat(g, { beat: 'morphed', z });
     // (it fades on the clock as it goes: the view fades its picture beside it)
     zlBeat(g, { beat: 'vanish', o });

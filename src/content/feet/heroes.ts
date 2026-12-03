@@ -3,6 +3,7 @@
 // they also get the fresh and home bonuses, and at 5 they crowded its opening waves (their peels need 25 kills).
 
 import type { FootType } from '../../data/feet';
+import { Trait } from '../../effects/trait';
 
 export const feet: FootType[] = [
   {
@@ -10,7 +11,7 @@ export const feet: FootType[] = [
     name: 'Bat Feet',
     desc: 'Hangs high at the top of the screen with its wings folded, then swoops down in zig-zags. Slippery mid-swoop, but every swoop ends in a little hang where it’s wide open.',
     hp: 30, speed: 1.1, armor: 0, stompDmg: 1, coins: 6, score: 220, scale: 0.95, minWave: 61, weight: 4,
-    traits: ['zigzag', 'burst'],
+    traits: [Trait.Zigzag, Trait.Burst],
     home: 'doomlab',
     howTo: 'Smack it at the bottom of a swoop (double damage), not mid-swoop (half)',
     tell: 'Its wings snap open just before each swoop',

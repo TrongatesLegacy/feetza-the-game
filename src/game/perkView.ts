@@ -22,6 +22,7 @@ import { LEGEND_SFX } from './pizzaLegends';
 import type { Fire } from '../effects';
 import { Look, type LookId } from './perkEffects';
 import { footPic, pizzaPic } from './view/pictures';
+import { Trait } from '../effects/trait';
 
 /** Sounds the perks play that aren't loaded at boot (the scene loads them with the run): Granite Crust's stone,
  *  Disco Diner Pie's jukebox, Lodge Fondue Pie's cheese, and the Epic Chef's Specials' sounds from their bosses (the
@@ -209,7 +210,7 @@ export class PerkView implements PerkLook {
     },
     [Look.HotHoney]: ({ foot: f }) => {
       if (!f) return;
-      if (!f.type.traits.includes('immuneSlow')) footPic(f).tint(0xffc040);
+      if (!f.native(Trait.ImmuneSlow)) footPic(f).tint(0xffc040);
       this.a.quip(f.x, f.cy - 120, 'HOT HONEY!', '#ffb020', 38);
       this.a.sfx('sfx_fire', { volume: 0.5 });
     },

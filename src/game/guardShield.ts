@@ -32,6 +32,7 @@ import { audio } from '../systems/audio';
 import { crand } from '../systems/cosmeticRandom';
 import type { Foot } from './Foot';
 import { LegBadge, type LegBadgeShow } from './legBadge';
+import { Trait } from '../effects/trait';
 
 /** Design units of room round the shield's box (its outline, the rim glow). */
 const PAD = 12;
@@ -649,7 +650,7 @@ class GuardFx {
       this.wasWarn = warn;
       let to = up ? 0 : 1;
       // anticipation: it dips a touch further before it snaps back up
-      const rising = !up && f.has('guard') && f.stunT <= 0 && f.guardOpen > 0 && f.guardOpen < 0.17;
+      const rising = !up && f.has(Trait.Guard) && f.stunT <= 0 && f.guardOpen > 0 && f.guardOpen < 0.17;
       if (rising) to = 1.16;
       if (up) spring(this.k, to, 34, 0.55, dt);
       else spring(this.k, to, rising ? 22 : 15, rising ? 0.7 : 0.45, dt);

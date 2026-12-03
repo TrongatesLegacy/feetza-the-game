@@ -1,6 +1,9 @@
 // The effect vocabulary: every kind under one name, and the registry the game runs them
 // through. The game never switches on a kind: effects.apply(e, ctx) looks it up.
 //
+// A foot's traits are effects too (Effect.Trait, src/effects/trait.ts: declared in src/data/footTraits.ts, applied to
+// its type with Source.Foot(id), read by the core by the trait's typed name).
+//
 // Effect.Stat (numbers, through the modifier ledger) and the trigger kinds, which subscribe on a trigger bus in play
 // (the perks' src/game/perkBus.ts, the peel's src/game/peelBus.ts): Effect.Every (a timer), OnKill, OnSmack, OnSwing,
 // OnCrit, OnStomp, WaveStart, WaveClear…, Effect.Charged (a meter ability). Each takes its moment's fields, then one or
@@ -57,6 +60,7 @@ import { RuleEffect } from './rule';
 import { SetupEffect } from './setup';
 import { RunStartEffect } from './runStart';
 import { BoughtEffect } from './bought';
+import { TraitEffect } from './trait';
 
 export const Effect = {
   Stat: StatEffect,
@@ -91,6 +95,7 @@ export const Effect = {
   Setup: SetupEffect,
   RunStart: RunStartEffect,
   Bought: BoughtEffect,
+  Trait: TraitEffect,
 } as const;
 
 /** Any effect, as data. */
@@ -133,6 +138,7 @@ const KINDS: { [E in EffectData as E['kind']]: KindSpec<E> } = {
   setup: SetupEffect.spec,
   runStart: RunStartEffect.spec,
   bought: BoughtEffect.spec,
+  trait: TraitEffect.spec,
 };
 
 const spec = <E extends EffectData>(e: E) => KINDS[e.kind as E['kind']] as unknown as KindSpec<E>;
@@ -186,3 +192,4 @@ export { ChargeFrom, chargedKey, type ChargeFromId } from './peelClock';
 export { Rule, RuleBy, RULE_DEFS, type RuleId, type RuleData } from './rule';
 export { Tag, TriggerKind, type TagId, type TriggerKindId } from './tags';
 export { Ledger, Phase, Grows } from './ledger';
+export { Trait, TRAIT_DEFS, traitWords, type TraitId, type TraitData, type TraitNums, type TraitBook } from './trait';

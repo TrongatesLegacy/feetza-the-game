@@ -28,6 +28,7 @@ import type { FootState } from './foot';
 import { Act1Legends } from './legends1';
 import type { LegendArena, LegendHost } from './legendHost';
 import type { PizzaState } from './pizza';
+import { Trait } from '../effects/trait';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -159,7 +160,7 @@ export class Act2Legends {
     for (const f of feet) {
       if (f.isBossLike || f.puppet || f.brain.free) {
         // (only a slow about to run out is replaced: a longer one is never made stronger)
-        if (!f.type.traits.includes('immuneSlow') && (f.slowT <= 1 || f.slowPct >= 0.4)) {
+        if (!f.native(Trait.ImmuneSlow) && (f.slowT <= 1 || f.slowPct >= 0.4)) {
           if (f.slowT <= 1) f.slowPct = 0.4;
           f.slowT = Math.max(f.slowT, 1);
         }

@@ -4,6 +4,7 @@
 // src/core/bosses/act9.ts (the fights).
 
 import type { FootType } from '../../data/feet';
+import { Trait } from '../../effects/trait';
 
 export const feet: FootType[] = [
   // ——— The Labyrinth (waves 81–85) ———
@@ -12,7 +13,7 @@ export const feet: FootType[] = [
     name: 'Satyr Hooves',
     desc: 'Goat legs, a pan pipe and no sense of direction. Bounds from lane to lane, mid-dive and all.',
     hp: 50, speed: 1.15, armor: 1, stompDmg: 1, coins: 18, score: 560, scale: 1, minWave: 81, weight: 4,
-    traits: ['hop'],
+    traits: [Trait.Hop],
     home: 'labyrinth',
     howTo: 'Aim where it lands, not where it jumped from',
     tell: 'It crouches on its hocks and the pipe toots before it hops',
@@ -25,7 +26,7 @@ export const feet: FootType[] = [
     desc: 'One giant eye on the toe cap and it never blinks. Hits hard, shrugs off knockback, but hates a poke in the eye.',
     // (90, was 110: with elephants about in Act 9, two heavies in a wave were too many for Regular)
     hp: 90, speed: 0.8, armor: 3, stompDmg: 2, coins: 20, score: 620, scale: 1.25, minWave: 81, weight: 3,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     home: 'labyrinth',
     howTo: 'Smack the eye: it is blinded, takes double damage and its next stomp misses',
     tell: 'The eye glows and narrows just before it stomps',
@@ -37,7 +38,7 @@ export const feet: FootType[] = [
     name: 'Harpy Talons',
     desc: 'Half bird, all grab. Snatches a slice off the pizza it stomps and flaps away with it.',
     hp: 44, speed: 1.3, armor: 0, stompDmg: 1, coins: 18, score: 560, scale: 0.95, minWave: 83, weight: 4,
-    traits: ['flutter'],
+    traits: [Trait.Flutter],
     home: 'labyrinth',
     howTo: 'Smack it as it flies off to drop the slice back',
     tell: 'Its wings beat faster and it screeches before it grabs',
@@ -51,7 +52,7 @@ export const feet: FootType[] = [
     desc: 'A foot from before the gods. So big it stomps the pizzas either side as well, and nothing moves it.',
     // (250, was 300, for the same reason)
     hp: 250, speed: 0.6, armor: 4, stompDmg: 2, coins: 40, score: 1200, scale: 1.7, minWave: 84, weight: 1,
-    traits: ['heavy', 'wide'],
+    traits: [Trait.Heavy, Trait.Wide],
     home: 'tartarus',
     howTo: 'Save your big hits for it, and keep the pizzas either side healthy',
     tell: 'The ground shakes and pebbles jump as it rises',
@@ -65,7 +66,7 @@ export const feet: FootType[] = [
     name: 'Skeleton Hoplite',
     desc: 'A soldier of the underworld in bronze greaves, still holding his round shield up front, and it never comes down. Smacks on the bronze dent and split it until it breaks (6 on Regular; a Peel Slam counts for 3, and what fires by itself only wears it down, never breaks it, and can’t burn through it); 9 seconds later (on Regular) he pulls a new one from behind his back.',
     hp: 60, speed: 0.95, armor: 2, stompDmg: 1, coins: 19, score: 580, scale: 1.02, minWave: 86, weight: 4,
-    traits: ['guard'],
+    traits: [Trait.Guard],
     home: 'tartarus',
     howTo: 'Break the shield: 6 smacks (4 on Mild, 8 from Extra Hot) or a Peel Slam for 3; what fires by itself only wears it down and can’t break it, and it’s burn-proof while up. Then hit him hard before he pulls out a new one (9 s; 12 on Mild, 7.5 from Extra Hot)',
     tell: 'The bone tag on his leg: its bar is the smacks the shield can still take; once it’s BROKEN its amber ring counts down to the new one (it glows blue as he reaches back for it)',
@@ -77,7 +78,7 @@ export const feet: FootType[] = [
     name: 'Siren Slippers',
     desc: 'Pearl-strapped slippers from the river Styx. Their song drags your peel towards them.',
     hp: 46, speed: 1, armor: 1, stompDmg: 1, coins: 19, score: 580, scale: 1, minWave: 87, weight: 4,
-    traits: ['magnet'],
+    traits: [Trait.Magnet],
     home: 'tartarus',
     howTo: 'Hold the peel steady against the pull and smack it first',
     tell: 'Music notes drift off it and your peel starts to drift',
@@ -91,7 +92,7 @@ export const feet: FootType[] = [
     name: 'Gorgon Snake',
     desc: 'One of Medusa\'s hair snakes, slithered loose. Quick and wiggly, but one good smack does it.',
     hp: 20, speed: 1.45, armor: 0, stompDmg: 1, coins: 6, score: 200, scale: 0.7, minWave: 85, weight: 0,
-    traits: ['zigzag'],
+    traits: [Trait.Zigzag],
     home: 'labyrinth',
     howTo: 'One smack each: lead it as it weaves',
     tell: 'It rears and hisses before it strikes',
@@ -104,7 +105,7 @@ export const feet: FootType[] = [
     name: 'Kronos',
     desc: 'The Titan of time, freed by Hades. His hourglass slows your peel to a crawl while everything else speeds up.',
     hp: 620, speed: 0.6, armor: 4, stompDmg: 2, coins: 60, score: 2400, scale: 1.6, minWave: 90, weight: 0,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     home: 'tartarus',
     howTo: 'Smash the hourglass to stop the slow, then beat him to send him back',
     tell: 'The hourglass flips and the clock ticks louder',
@@ -117,7 +118,7 @@ export const feet: FootType[] = [
     name: 'Atlas',
     desc: 'The Titan who held up the sky, now holding up your table. When he lifts one end, the pizzas slide.',
     hp: 680, speed: 0.6, armor: 5, stompDmg: 2, coins: 60, score: 2400, scale: 1.6, minWave: 90, weight: 0,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     home: 'tartarus',
     howTo: 'Smack his hand under the table to drop it level before the pizzas slide into his stomp',
     tell: 'He grunts and the table creaks as one end rises',
@@ -130,7 +131,7 @@ export const feet: FootType[] = [
     name: 'Hyperion',
     desc: 'The Titan of light, burning like a small sun. Sets pizzas alight with solar flares.',
     hp: 640, speed: 0.6, armor: 4, stompDmg: 2, coins: 60, score: 2400, scale: 1.6, minWave: 90, weight: 0,
-    traits: ['heavy', 'immuneBurn'],
+    traits: [Trait.Heavy, Trait.ImmuneBurn],
     home: 'tartarus',
     howTo: 'Smack out the flames on a burning pizza, then beat him to send him back',
     tell: 'He glows white-hot before a flare lands',
@@ -143,7 +144,7 @@ export const feet: FootType[] = [
     name: 'THE MINOTAUR',
     desc: 'Mini-boss. Half bull, all hoof. Charges horns-down through any lane the maze leaves open.',
     hp: 2900, speed: 0.9, armor: 4, stompDmg: 2, coins: 150, score: 12800, scale: 1.6, minWave: 83, weight: 0,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     mini: true,
     home: 'labyrinth',
     howTo: 'Pizzas behind the maze walls are safe. Smack it while it paws the ground and it charges into a wall.',

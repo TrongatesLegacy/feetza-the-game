@@ -28,6 +28,7 @@ import type { PizzaState } from './pizza';
 // the god peels' moves and passives register themselves (src/core/godMoves.ts)
 import './godMoves';
 import { rng } from './rng';
+import { Trait } from '../effects/trait';
 
 const RED = 0xff3a2a;
 const GOLD = 0xffd23f;
@@ -706,7 +707,7 @@ registerMoves({
             k.host.hurt(f, 1, { knock: 100 });
             L.slash(f);
           });
-          if (f.alive && !f.type.traits.includes('immuneBurn')) {
+          if (f.alive && !f.native(Trait.ImmuneBurn)) {
             k.burn(f, 1, 3);
             f.brain.bleed = 1;
             k.clock.after(3000, () => (f.brain.bleed = 0));
@@ -1887,7 +1888,7 @@ registerPassives({
   'hero:daredough': {
     fearless: true,
     tick: (k) => {
-      for (const f of k.host.feet()) if (f.alive && f.type.traits.includes('invisible')) f.reveal(0.3);
+      for (const f of k.host.feet()) if (f.alive && f.native(Trait.Invisible)) f.reveal(0.3);
     },
   },
 

@@ -20,6 +20,8 @@ import type { FootState } from './foot';
 import type { Game } from './game';
 import type { PizzaState } from './pizza';
 import { pick, rng } from './rng';
+import { Trait } from '../effects/trait';
+import { typeHas, traitNums } from '../data/footTraits';
 
 const EVENT_RATE: Record<HeatId, number> = { mild: 0.35, regular: 0.25, hot: 0.22, extrahot: 0.2, inferno: 0.18 };
 /** How long a wave event can still be smacked after the wave ends (the shop waits for it). */
@@ -243,7 +245,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
       const come = escortArrival(plan.queue, escort, escortCount(g.run.heat, g.run.wave));
       const room = Math.max(0, plan.maxAlive - g.aliveFeet().length);
       for (const e of come.slice(0, room)) this.spawnFoot(e, g.lanes.pickTarget(null));
-      plan.queue.unshift(...come.slice(room).flatMap((e) => (e.traits.includes('swarm') ? [e.id, e.id, e.id] : [e.id])));
+      plan.queue.unshift(...come.slice(room).flatMap((e) => (typeHas(e, Trait.Swarm) ? Array.from({ length: traitNums(Trait.Swarm).group }, () => e.id) : [e.id])));
     }
     g.heroT.boss = g.host.realNow();
     g.heroT.bossSmacks = 0;
@@ -383,9 +385,9 @@ export class Waves<F extends FootState, P extends PizzaState> {
       // during some boss fights the only feet are the boss's own kind
       if (g.minionPool) id = pick(g.minionPool);
       const type = FOOT_BY_ID[id];
-      if (type.traits.includes('swarm')) {
+      if (typeHas(type, Trait.Swarm)) {
         let extra = 0;
-        while (plan.queue[0] === id && extra < 2) {
+        while (plan.queue[0] === id && extra < traitNums(Trait.Swarm).group - 1) {
           plan.queue.shift();
           extra++;
         }

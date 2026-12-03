@@ -8,6 +8,7 @@ import type { AnyEvent } from './events';
 import type { TagId } from './tags';
 import { Tag } from './tags';
 import type { Px } from './units';
+import { Trait } from './trait';
 
 export type CondData =
   | { c: 'alive' | 'hittable' | 'bossLike' | 'trueBoss' | 'diving' | 'burning' | 'puppet' | 'free' | 'decoy' | 'slowable' | 'burnable' }
@@ -159,9 +160,9 @@ export function holdsCond(c: CondData, x: CondCtx, f: Foot | null = x.foot): boo
     case 'decoy':
       return !!f?.brain.decoy;
     case 'slowable':
-      return !!f && !f.type.traits.includes('immuneSlow');
+      return !!f && !f.native(Trait.ImmuneSlow);
     case 'burnable':
-      return !!f && !f.type.traits.includes('immuneBurn');
+      return !!f && !f.native(Trait.ImmuneBurn);
     case 'down':
       return !!f && f.y > c.y;
     case 'over':
@@ -169,9 +170,9 @@ export function holdsCond(c: CondData, x: CondCtx, f: Foot | null = x.foot): boo
     case 'hovering':
       return f?.state === 'hover';
     case 'pierces':
-      return !!f?.has('pierce');
+      return !!f?.has(Trait.Pierce);
     case 'fast':
-      return !!f && (f.type.speed >= 1.15 || f.has('rush') || f.has('burst'));
+      return !!f && (f.type.speed >= 1.15 || f.has(Trait.Rush) || f.has(Trait.Burst));
     case 'bossKind':
       return !!f?.type.boss;
     case 'mini':
@@ -179,7 +180,7 @@ export function holdsCond(c: CondData, x: CondCtx, f: Foot | null = x.foot): boo
     case 'undead':
       return !!f && (!!f.type.undead || f.zombified);
     case 'cold':
-      return !!f && ((f.stunT > 0 && f.frozen) || (f.slowT > 0 && f.slowPct > 0 && !f.type.traits.includes('immuneSlow')));
+      return !!f && ((f.stunT > 0 && f.frozen) || (f.slowT > 0 && f.slowPct > 0 && !f.native(Trait.ImmuneSlow)));
     case 'stomping':
       return f?.state === 'stomp';
     case 'friendly':

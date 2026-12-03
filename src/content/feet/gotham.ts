@@ -4,6 +4,7 @@
 // src/core/bosses/gotham.ts and their art in src/content/art/gotham.ts. The stage's regular feet are Metropizza's.
 
 import type { FootType } from '../../data/feet';
+import { Trait } from '../../effects/trait';
 
 export const feet: FootType[] = [
   {
@@ -11,7 +12,7 @@ export const feet: FootType[] = [
     name: 'BUNION',
     desc: 'Mini-boss. A hulking wrestling boot pumped full of Venom. Three Venom vials clipped to it feed it through green hoses; the fuller they get, the harder it hits. At half health it tries to break a pizza.',
     hp: 2700, speed: 0.75, armor: 4, stompDmg: 2, coins: 160, score: 13200, scale: 1.65, minWave: 63, weight: 0,
-    traits: ['heavy'],
+    traits: [Trait.Heavy],
     mini: true,
     home: 'gotham',
     howTo: 'Smack a glowing vial to drain it before all three fill. When he grabs a pizza, smack him fast to make him let go.',

@@ -20,6 +20,8 @@ import { ui } from '../ui/ui';
 import { lokiPeek } from '../game/lokiSecret';
 import { lookPeel } from '../game/peels';
 import { preloadSmack } from '../game/smacks';
+import { Trait } from '../effects/trait';
+import { typeHas } from '../data/footTraits';
 
 export function randomLineup(n: number): string[] {
   const pool = [...save.unlockedPizzas];
@@ -36,7 +38,7 @@ export function randomLineup(n: number): string[] {
 let nextDemo: string | null = null;
 
 function pickDemoFoot(): string {
-  const ok = (f: (typeof FEET)[number]) => !f.boss && !f.mini && !f.traits.includes('flee') && !f.traits.includes('invisible') && !f.traits.includes('bury');
+  const ok = (f: (typeof FEET)[number]) => !f.boss && !f.mini && !typeHas(f, Trait.Flee) && !typeHas(f, Trait.Invisible) && !typeHas(f, Trait.Bury);
   const pool = save.seenFeet.length ? FEET.filter((f) => save.seenFeet.includes(f.id) && ok(f)) : FEET.filter((f) => f.minWave <= 2 && f.weight > 0);
   return Phaser.Utils.Array.GetRandom(pool.length ? pool : FEET.slice(0, 3)).id;
 }

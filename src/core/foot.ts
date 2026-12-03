@@ -4,6 +4,8 @@
 
 import { BASE_DESCEND, GUARD_FETCH, HOVER_Y } from '../config';
 import type { FootType } from '../data/feet';
+import { footTraits, traitNums } from '../data/footTraits';
+import { Trait, type TraitId, type TraitNums } from '../effects/trait';
 import type { GameClock } from './clock';
 import type { PizzaState } from './pizza';
 import { rng } from './rng';
@@ -308,24 +310,35 @@ export class FootState {
     this.speedMul = opts.speedMult;
     this.x = x;
     this.y = -80;
-    this.glossy = type.traits.includes('glossy');
+    this.glossy = this.native(Trait.Glossy);
     // (a pair with a shield beat doesn't march in lockstep)
     if (type.guard) this.guardT = rng.play() * type.guard.up[0];
-    this.wool = type.traits.includes('woolly') ? 15 : 0;
-    this.hoverTime = this.freshHoverTime(type.traits.includes('flee') ? 0.4 : 0.7 + rng.play() * 0.7);
+    this.wool = this.native(Trait.Woolly) ? this.trait(Trait.Woolly).soak : 0;
+    this.hoverTime = this.freshHoverTime(this.native(Trait.Flee) ? this.trait(Trait.Flee).hover : 0.7 + rng.play() * 0.7);
   }
 
-  has(t: FootType['traits'][number]): boolean {
+  /** Has it the trait now: its type's (src/data/footTraits.ts) or one a fight gave it, and not while it's disarmed. */
+  has(t: TraitId): boolean {
     if (this.disarmT > 0) return false;
-    return this.type.traits.includes(t) || this.extraTraits.has(t);
+    return footTraits(this.type).has(t) || this.extraTraits.has(t);
+  }
+
+  /** Has its type the trait (as declared, disarmed or not)? */
+  native(t: TraitId): boolean {
+    return footTraits(this.type).has(t);
+  }
+
+  /** A trait's numbers, as its type declares them (src/data/footTraits.ts). */
+  trait<T extends TraitId>(t: T): TraitNums[T] {
+    return (footTraits(this.type).get(t)?.n as TraitNums[T] | undefined) ?? traitNums(t);
   }
 
   /** Traits a fight has given it on top of its type's (a zombie foot gets back up once). */
-  readonly extraTraits = new Set<FootType['traits'][number]>();
+  readonly extraTraits = new Set<TraitId>();
 
   /** Insulated boots (the delivery waiter's): no burns, freezes, slows or lightning. */
   get insulated(): boolean {
-    return this.type?.traits.includes('insulated') ?? false;
+    return this.type ? this.native(Trait.Insulated) : false;
   }
 
   get isBossLike(): boolean {
@@ -333,14 +346,14 @@ export class FootState {
   }
 
   private freshHoverTime(base: number): number {
-    if (this.has('rush')) return 0.12 * this.hoverMul;
+    if (this.has(Trait.Rush)) return this.trait(Trait.Rush).hover * this.hoverMul;
     return (base / Math.max(0.7, this.type.speed)) * this.hoverMul;
   }
 
   /** Set the heat's hover multiplier and re-roll the first hover with it. */
   setHoverMul(m: number): void {
     this.hoverMul = m;
-    this.hoverTime = this.freshHoverTime(this.type.traits.includes('flee') ? 0.4 : 0.7 + rng.play() * 0.7);
+    this.hoverTime = this.freshHoverTime(this.native(Trait.Flee) ? this.trait(Trait.Flee).hover : 0.7 + rng.play() * 0.7);
   }
 
   get alive(): boolean {
@@ -410,7 +423,7 @@ export class FootState {
     }
     const g = this.type.guard;
     if (!g) return;
-    if (!this.has('guard') || this.guardOpen > 0 || (this.state !== 'hover' && this.state !== 'descend')) return;
+    if (!this.has(Trait.Guard) || this.guardOpen > 0 || (this.state !== 'hover' && this.state !== 'descend')) return;
     this.guardT += dt;
     if (!this.guardWarned && this.guardT >= this.guardNext - this.guardWarnTime) this.guardWarned = true;
     if (this.guardT >= this.guardNext) {
@@ -431,7 +444,7 @@ export class FootState {
    * raised) and while the foot is disarmed; a foot with a rhythm (Spartan Sandals) also lowers it on its beat, after
    * a stomp and while stunned. */
   get guardUp(): boolean {
-    return this.has('guard') && this.alive && !this.guardBroken && !this.guardDone && this.guardOpen <= 0 && !(this.type.guard && this.stunT > 0);
+    return this.has(Trait.Guard) && this.alive && !this.guardBroken && !this.guardDone && this.guardOpen <= 0 && !(this.type.guard && this.stunT > 0);
   }
 
   /** Seconds until the next drop on its rhythm (while the shield is up). */
@@ -443,7 +456,7 @@ export class FootState {
    * holds it for longer (one hit per opening). */
   guardReact(): void {
     const g = this.type.guard;
-    if (!g?.react || this.guardOpen <= 0 || this.guardBroken || this.guardDone || !this.has('guard') || this.stunT > 0 || !this.alive) return;
+    if (!g?.react || this.guardOpen <= 0 || this.guardBroken || this.guardDone || !this.has(Trait.Guard) || this.stunT > 0 || !this.alive) return;
     this.guardOpen = 0;
     this.guardT = 0;
     this.guardNext = g.up[0] * g.react;
@@ -502,7 +515,7 @@ export class FootState {
   /** The shield leaves the foot whole (the Head Waiter throws his tray): it's open as if the shield had gone, without a
    * break. Returns where the piece was and how it looked (for the throw), or null if it had none up. */
   guardAway(): GuardSnap | null {
-    if (!this.has('guard') || this.guardBroken || this.guardDone || !this.alive) return null;
+    if (!this.has(Trait.Guard) || this.guardBroken || this.guardDone || !this.alive) return null;
     this.guardChipAcc = 0;
     this.guardBroken = true;
     this.guardThrown = true;
@@ -566,14 +579,15 @@ export class FootState {
     }
     if (this.disarmT > 0) this.disarmT -= dt;
     if (this.guardOpen > 0) this.guardOpen -= dt;
-    if (this.type.traits.includes('guard') && this.alive) this.guardTick(dt);
+    if (this.native(Trait.Guard) && this.alive) this.guardTick(dt);
     if (this.revealT > 0) this.revealT -= dt;
     // Mime: invisible (only its shadow shows) until it commits to a stomp or gets smacked
-    if (this.has('invisible') && this.alive) this.look?.invisible(this.state === 'stomp' || this.revealT > 0 || this.state === 'lift');
+    if (this.has(Trait.Invisible) && this.alive) this.look?.invisible(this.state === 'stomp' || this.revealT > 0 || this.state === 'lift');
     // Gym Bro: bulks up while nobody hits it
-    if (this.has('bulk') && this.alive) {
+    if (this.has(Trait.Bulk) && this.alive) {
+      const n = this.trait(Trait.Bulk);
       this.bulkT += dt;
-      if (this.bulkT > 1.5 && this.bulk < 6) {
+      if (this.bulkT > n.every && this.bulk < n.most) {
         this.bulkT = 0;
         this.bulk++;
         this.armor++;
@@ -581,11 +595,12 @@ export class FootState {
       }
     }
     this.hooks.onTick?.(this, dt);
-    if (this.type.traits.includes('phase') && this.alive) {
+    if (this.native(Trait.Phase) && this.alive) {
+      const n = this.trait(Trait.Phase);
       this.phaseT += dt;
-      const cycle = this.type.boss ? 3.2 : 2.6;
+      const cycle = this.type.boss ? n.bossCycle : n.cycle;
       const t = this.phaseT % cycle;
-      this.phased = t > cycle - 0.9 && this.state !== 'stomp';
+      this.phased = t > cycle - n.out && this.state !== 'stomp';
       this.look?.phasing(this.phased);
     }
     // time on screen (golden feet flee after 7 s of it, not counting time spent waiting for a lane)
@@ -638,9 +653,9 @@ export class FootState {
     if (this.regenHold > 0) this.regenHold -= dt;
     // regrowing feet heal 4% a second; a boss (the Kraken) only 1%, and only between flurries of hits, so steady
     // smacking always wins (at 4% its regrowth outpaced a whole Mild build and the fight could never end)
-    if (this.has('regen') && this.alive && this.hp < this.maxHp && !(this.isBossLike && this.regenHold > 0)) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * (this.isBossLike ? 0.01 : 0.04) * dt);
+    if (this.has(Trait.Regen) && this.alive && this.hp < this.maxHp && !(this.isBossLike && this.regenHold > 0)) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * (this.isBossLike ? this.trait(Trait.Regen).boss : this.trait(Trait.Regen).rate) * dt);
     const slowF =
-      (this.slowT > 0 && !this.type.traits.includes('immuneSlow') ? 1 - this.slowPct : 1) *
+      (this.slowT > 0 && !this.native(Trait.ImmuneSlow) ? 1 - this.slowPct : 1) *
       globalSlow *
       (1 - (this.insulated ? 0 : this.slowAbove)) *
       (1 + this.cheer) *
@@ -659,9 +674,9 @@ export class FootState {
         break;
       }
       case 'hover': {
-        if (this.has('bury')) {
+        if (this.has(Trait.Bury)) {
           const was = this.buried;
-          this.buried = this.stateT < this.hoverTime * 0.9;
+          this.buried = this.stateT < this.hoverTime * this.trait(Trait.Bury).until;
           this.look?.buried(this.buried);
           if (was && !this.buried) this.hooks.onTrait?.(this, 'surface');
         }
@@ -672,11 +687,11 @@ export class FootState {
         // each foot hovers in its own lane; a back-row foot waits higher up the same lane
         let hoverX = this.laneX ?? this.target!.x + this.slot;
         // bowling shoe: sways side to side in its lane before it dives
-        if (this.has('roll') && this.stateT < this.hoverTime) hoverX += Math.sin(this.age * 3.2) * 70;
+        if (this.has(Trait.Roll) && this.stateT < this.hoverTime) hoverX += Math.sin(this.age * 3.2) * this.trait(Trait.Roll).sway;
         this.x += (hoverX - this.x) * Math.min(1, dt * 3);
         const hy = this.hoverAt();
         this.y += ((this.waiting ? hy - 170 : hy) - this.y) * Math.min(1, dt * 3);
-        if (this.type.traits.includes('teleport') && this.stateT > this.hoverTime * 0.6 && rng.play() < dt * 0.8) {
+        if (this.native(Trait.Teleport) && this.stateT > this.hoverTime * this.trait(Trait.Teleport).after && rng.play() < dt * this.trait(Trait.Teleport).rate) {
           const from = this.target;
           const other = this.hooks.relane?.(this);
           if (other && other !== from) this.blinkTo(other);
@@ -691,7 +706,7 @@ export class FootState {
             this.setState('descend');
           }
         }
-        if (this.type.traits.includes('flee') && this.fleeAge > 7) this.escape();
+        if (this.native(Trait.Flee) && this.fleeAge > this.trait(Trait.Flee).after) this.escape();
         break;
       }
       case 'descend': {
@@ -707,21 +722,23 @@ export class FootState {
         // a laned shoe sharing a pizza dives on its own side of it, never on top of another
         const aimX = this.laneX !== null ? t.x + clamp(this.laneX - t.x, -t.radius * 0.8, t.radius * 0.8) : t.x + this.slot;
         // zig-zag weave
-        if (this.type.traits.includes('zigzag')) {
+        if (this.native(Trait.Zigzag)) {
+          const n = this.trait(Trait.Zigzag);
           this.zigBase += dt;
-          const weave = aimX + Math.sin(this.zigBase * 3.2) * (this.slot ? 45 : 70);
+          const weave = aimX + Math.sin(this.zigBase * 3.2) * (this.slot ? n.laned : n.weave);
           // a laned shoe eases into its weave instead of snapping across from its hover spot
           this.x = this.laneX !== null ? this.x + (weave - this.x) * Math.min(1, dt * 6) : weave;
         } else {
           this.x += (aimX - this.x) * Math.min(1, dt * 2);
         }
         let want = speed;
-        if (this.type.traits.includes('burst')) {
+        if (this.native(Trait.Burst)) {
+          const n = this.trait(Trait.Burst);
           this.burstT += dt;
-          const ph = this.burstT % 1.1;
-          want = ph < 0.3 ? speed * 3.4 : speed * 0.15;
+          const ph = this.burstT % n.cycle;
+          want = ph < n.burst ? speed * n.fast : speed * n.coast;
         }
-        const recover = this.type.traits.includes('flutter') ? 2400 : this.type.traits.includes('floaty') ? 420 : 1000;
+        const recover = this.native(Trait.Flutter) ? this.trait(Trait.Flutter).recover : this.native(Trait.Floaty) ? this.trait(Trait.Floaty).recover : 1000;
         if (this.vy < want) this.vy = Math.min(want, this.vy + recover * dt);
         else this.vy += (want - this.vy) * Math.min(1, dt * 4);
         this.y += this.vy * dt;
@@ -731,12 +748,12 @@ export class FootState {
         }
         // striker: switch pizzas once, mid-dive
         // (only into a free lane on another pizza, so it never lands on top of another foot)
-        if (this.has('switch') && !this.isBossLike && !this.switched && this.y > HOVER_Y + (this.stompY - HOVER_Y) * 0.4) {
+        if (this.has(Trait.Switch) && !this.isBossLike && !this.switched && this.y > HOVER_Y + (this.stompY - HOVER_Y) * this.trait(Trait.Switch).at) {
           this.switched = true;
           if (this.hooks.relane?.(this)) this.hooks.onTrait?.(this, 'switch');
         }
         // pogo: bounces over to another pizza once, mid-dive
-        if (this.has('hop') && !this.hopped && this.y > HOVER_Y + (this.stompY - HOVER_Y) * 0.5) {
+        if (this.has(Trait.Hop) && !this.hopped && this.y > HOVER_Y + (this.stompY - HOVER_Y) * this.trait(Trait.Hop).at) {
           this.hopped = true;
           if (this.hooks.relane?.(this)) {
             this.vy = -420;
@@ -744,25 +761,25 @@ export class FootState {
           }
         }
         // astronaut: floats back up partway through every dive
-        if (this.has('antigrav') && this.y > HOVER_Y + (this.stompY - HOVER_Y) * 0.55 && rng.play() < dt * 0.9) {
+        if (this.has(Trait.Antigrav) && this.y > HOVER_Y + (this.stompY - HOVER_Y) * this.trait(Trait.Antigrav).at && rng.play() < dt * this.trait(Trait.Antigrav).rate) {
           this.vy = -260;
         }
         // clumsy: occasionally trips and stumbles back up on its own
-        if (this.has('clumsy') && this.vy > 0 && rng.play() < dt * 0.35) {
+        if (this.has(Trait.Clumsy) && this.vy > 0 && rng.play() < dt * this.trait(Trait.Clumsy).rate) {
           this.vy = -380;
           this.hooks.onTrait?.(this, 'clumsy');
         }
         // ballerina feint: fake out once at the halfway point
-        if (this.type.traits.includes('feint') && !this.feinted && this.y > (HOVER_Y + this.stompY) / 2) {
+        if (this.native(Trait.Feint) && !this.feinted && this.y > (HOVER_Y + this.stompY) / 2) {
           this.feinted = true;
           this.vy = -520;
         }
-        if (this.type.traits.includes('flee') && this.fleeAge > 7) this.escape();
+        if (this.native(Trait.Flee) && this.fleeAge > this.trait(Trait.Flee).after) this.escape();
         if (this.y >= this.stompY) {
           this.y = this.stompY;
           this.vy = 0;
           this.setState('stomp');
-          if (this.type.guard && this.has('guard') && !this.guardBroken && !this.guardDone) {
+          if (this.type.guard && this.has(Trait.Guard) && !this.guardBroken && !this.guardDone) {
             // (a foot with a shield rhythm lowers it for a moment after every stomp)
             if (this.guardOpen <= 0) this.hooks.onTrait?.(this, 'guardDown');
             this.guardOpen = Math.max(this.guardOpen, 1.2);
@@ -775,7 +792,7 @@ export class FootState {
       }
       case 'stomp': {
         // dino: a second stomp before lifting off
-        if (this.has('double') && !this.stompedTwice && this.stateT > 0.32) {
+        if (this.has(Trait.Double) && !this.stompedTwice && this.stateT > this.trait(Trait.Double).after) {
           this.stompedTwice = true;
           this.clock().tween({ targets: this, y: this.y - 60, duration: 90, yoyo: true, ease: 'Quad.Out' });
           this.clock().after(180, () => this.alive && this.state === 'stomp' && this.hooks.onStomp(this));
@@ -829,8 +846,8 @@ export class FootState {
     }
     if (this.state !== 'descend' && this.state !== 'hover') return;
     let p = power;
-    if (this.type.traits.includes('heavy')) p *= 0.35;
-    if (this.type.traits.includes('floaty')) p *= 1.8;
+    if (this.native(Trait.Heavy)) p *= this.trait(Trait.Heavy).knock;
+    if (this.native(Trait.Floaty)) p *= this.trait(Trait.Floaty).knock;
     if (this.isBossLike) p *= 0.4;
     if (this.state === 'hover') {
       this.y -= p * 0.12;

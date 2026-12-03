@@ -21,6 +21,8 @@ import { liveOf, prewarmLive, styleLive, warmLive } from './game/liveKit';
 import { bruteLive, immortalLive } from './game/footLive';
 import { buildSprites } from './art/sprites';
 import './content/styleLive';
+import { Trait } from './effects/trait';
+import { typeHas } from './data/footTraits';
 
 const CSS = `
 .ss-wrap{position:fixed;inset:0;z-index:9999;background:#efe2c8;overflow:auto;font:15px Fredoka,system-ui,sans-serif;color:#2a1810}
@@ -496,7 +498,7 @@ function controls(e: Entry, scene: () => Showcase | undefined): HTMLElement {
   const chip = (label: string, data: string, on = false) => `<button class="${on ? 'on' : ''}" data-${data}>${label}</button>`;
   box.innerHTML =
     `<div>${chip('↻ Loop', 'loop', true)}${Object.entries(MOVES).map(([k, m]) => chip(m.label, `mv="${k}"`)).join('')}${chip('Hit', 'poke="hit"')}${chip('Die', 'poke="die"')}${chip('Escape', 'poke="escape"')}</div>` +
-    (e.type.traits.includes('guard') ? `<div>${chip('🛡 Drop', 'poke="gdrop"')}${chip('🛡 Crack', 'poke="gcrack"')}${chip('🛡 Break', 'poke="gbreak"')}${chip('🛡 Re-arm', 'poke="grearm"')}</div>` : '') +
+    (typeHas(e.type, Trait.Guard) ? `<div>${chip('🛡 Drop', 'poke="gdrop"')}${chip('🛡 Crack', 'poke="gcrack"')}${chip('🛡 Break', 'poke="gbreak"')}${chip('🛡 Re-arm', 'poke="grearm"')}</div>` : '') +
     `<div>${Object.entries(EFFECTS).map(([k, l]) => chip(l, `fx="${k}"`)).join('')}</div>`;
   const moveBtns = () => box.querySelectorAll<HTMLElement>('[data-loop],[data-mv]');
   box.addEventListener('click', (ev) => {
