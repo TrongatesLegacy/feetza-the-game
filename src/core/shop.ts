@@ -1214,6 +1214,8 @@ export class Shop<F extends FootState, P extends PizzaState> {
     // a topping won on Pizza Slots and not yet chosen: it's kept
     const won = this.cur.slots?.result?.offer;
     if (won && !won.taken) this.slotsTake('add');
+    // a crown given back this shop (its pie swapped or sold) is put on another before the wave
+    this.recrown();
     // a bought Pick or Peel Roulette must be chosen first
     if (this.g.run.kit.pendingPick) {
       this.openPending();

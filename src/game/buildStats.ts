@@ -718,7 +718,7 @@ export function buildView(inp: BuildInput): BuildView {
   // numbers, its strength in them); the Saffron Crown: the pizza it crowns (its perk ×1.5 as strong)
   for (const p of inp.pizzas.filter((q) => q.seance && !q.dead)) {
     const on = !!p.perk && p.perk !== 'seance';
-    dmgTiles.push({ label: 'The séance', num: 0, fmt: 'text', text: on ? 'CHANNELLING' : 'NO SPIRIT', icon: '🕯️', tone: on ? 'up' : 'flat', from: [pzSrc(p)], note: on ? `${p.line}, its copy ${Math.round(ACT6.seance * 100)}% stronger (strength ×${Math.round(p.pk * 100) / 100})` : 'it channels the leftmost pizza on the table it can copy' });
+    dmgTiles.push({ label: 'The séance', num: 0, fmt: 'text', text: on ? 'SPIRIT IN' : 'NO SPIRIT', icon: '🕯️', tone: on ? 'up' : 'flat', from: [pzSrc(p)], note: on ? `${p.line}, its copy ${Math.round(ACT6.seance * 100)}% stronger (strength ×${Math.round(p.pk * 100) / 100})` : 'it channels the leftmost pizza on the table it can copy' });
   }
   const crownLvl = inp.owned.saffroncrown ?? 0;
   if (crownLvl > 0) {

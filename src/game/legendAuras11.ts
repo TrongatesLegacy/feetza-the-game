@@ -152,7 +152,9 @@ AURAS.seance = (c: AuraCtx): Aura => {
       for (const o of [glow, warm, ring, ...flames]) o.setVisible(v);
       if (!v) for (const m of wisps) m.img.setVisible(false);
     },
-    destroy() {},
+    destroy() {
+      for (const o of [glow, warm, ring, ...flames, ...wisps.map((m) => m.img)]) o.destroy();
+    },
   };
 };
 
@@ -214,7 +216,10 @@ function crownAura(c: AuraCtx): Aura {
       for (const o of [glow, rim]) o.setVisible(v);
       if (!v) for (const m of [...threads, ...dust]) m.img.setVisible(false);
     },
-    destroy() {},
+    // (a mark comes off a pie that stays on the table: everything it made goes)
+    destroy() {
+      for (const o of [glow, rim, ...threads.map((m) => m.img), ...dust.map((m) => m.img)]) o.destroy();
+    },
   };
 }
 

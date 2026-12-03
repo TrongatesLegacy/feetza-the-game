@@ -1707,7 +1707,9 @@ class UI {
     let s: HTMLElement;
     let picked = o.pizzas.findIndex((p) => !p.dead);
     const confirm = btn('', 'yellow big', () => {
-      if (picked < 0) return;
+      if (picked < 0 || confirm.disabled) return;
+      // (once: it stays a moment while the window leaves)
+      confirm.disabled = true;
       this.close(s);
       o.onPick(picked);
     });

@@ -175,10 +175,13 @@ export class Legends11View implements Legends11Look {
       return;
     }
     // its crowning (the first wave after it's crowned): the light dims to gold, threads drift down spiralling onto it
-    a.flash(260, 255, 196, 80);
-    for (let i = 0; i < 18; i++) {
+    // (lighter in a boss fight: no flash or shake, fewer threads, quieter)
+    const light = c.light;
+    if (!light) a.flash(260, 255, 196, 80);
+    for (let i = 0; i < (light ? 8 : 18); i++) {
       const sx = pie.x + (crand() - 0.5) * 420;
-      const t = this.img(sx, -40 - crand() * 200, 'pk_saffronthread').setScale(0.5 + crand() * 0.3).setAngle(crand() * 360);
+      // (lit gold as they fall, so they read as saffron, not scratches)
+      const t = this.img(sx, -40 - crand() * 200, 'pk_saffronthread').setTint(0xffc070, 0xffc070, 0xff6a2a, 0xff6a2a).setScale(0.5 + crand() * 0.3).setAngle(crand() * 360);
       sc.tweens.add({ targets: t, y: pie.surfaceY - 20 + (crand() - 0.5) * 30, x: pie.x + (crand() - 0.5) * pie.radius * 1.4, angle: t.angle + 360 + crand() * 360, duration: 900 + crand() * 500, ease: 'Quad.In' });
       sc.tweens.add({ targets: t, alpha: 0, delay: 1300 + crand() * 500, duration: 300, onComplete: () => t.destroy() });
     }
@@ -193,7 +196,7 @@ export class Legends11View implements Legends11Look {
       }
       a.fx.ring(pie.x, pie.surfaceY, GOLD, 1.2, 0.5);
       a.fx.ring(pie.x, pie.surfaceY, 0xff5a1a, 0.8, 0.4);
-      a.shake(120, 0.003);
+      if (!light) a.shake(120, 0.003);
       // crocus petals and gold dust burst off it
       for (let i = 0; i < 14; i++) {
         const an = -Math.PI / 2 + (crand() - 0.5) * 2.6;
@@ -204,12 +207,12 @@ export class Legends11View implements Legends11Look {
       }
       sc.tweens.add({ targets: crown, y: crown.y - 30, alpha: 0, scale: 0.5, delay: 600, duration: 400, onComplete: () => crown.destroy() });
       pizzaPic(pie).perkFired({ quip: false });
-      a.sfx('sfx_zeus_crown', { volume: 0.5 });
-      a.sfx('sfx_tierrise', { volume: 0.35 });
+      a.sfx('sfx_zeus_crown', { volume: light ? 0.28 : 0.5 });
+      a.sfx('sfx_tierrise', { volume: light ? 0.2 : 0.35 });
     });
-    a.quip(pie.x, Math.max(H * 0.14, pie.surfaceY - 330), 'CROWNED!', look.css, 52);
+    a.quip(pie.x, Math.max(H * 0.14, pie.surfaceY - 330), 'CROWNED!', look.css, light ? 38 : 52);
     clockOf(sc).after(700, () => a.quip(W / 2, H * 0.12, `${pie.type.name.toUpperCase()}: PERK ×${CROWN.mult}`, look.css2, 34));
-    a.sfx('sfx_legendfanfare', { volume: 0.55 });
+    a.sfx('sfx_legendfanfare', { volume: light ? 0.3 : 0.55 });
   }
 
   clear(): void {
