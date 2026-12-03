@@ -6,8 +6,11 @@
 //                              the card text checks (src/devCardText.ts): toppings' and pizzas' hand-written text
 //                              against their effects, the pizzas' moment order, every topping picture drawn, every
 //                              topping's text fits a shop card and every pizza's the shop's table tiles and counter
-//                              rows, at desktop and phone size; and every topping and pizza in its role's file
-//                              (src/devItemRoles.ts) (exit 1 on any problem)
+//                              rows, at desktop and phone size; every topping and pizza in its role's file
+//                              (src/devItemRoles.ts); the effects audit (src/devEffectsAudit.ts); and the content
+//                              rules (src/devContentAudit.ts: every peel's ability, every fight's howTo and phase
+//                              cards, every place's and fight's own music, the undead marked, every Legendary's
+//                              parts) (exit 1 on any problem)
 //   npm run golden -- --write  write the snapshot (after a change that's meant to move numbers)
 //   --cache-dir <dir>          Vite's dependency cache (default node_modules/.vite; or SIM_CACHE_DIR)
 //
@@ -62,6 +65,8 @@ const textProblems = [];
 const effectProblems = [];
 // the item roles check's problems (src/devItemRoles.ts)
 const roleProblems = [];
+// the content check's problems (src/devContentAudit.ts)
+const contentProblems = [];
 try {
   for (let i = 0; i < 100; i++) {
     try {
@@ -124,6 +129,11 @@ try {
   roleProblems.push(...roles.problems);
   const counts = (o) => Object.entries(o).map(([f, n]) => `${f} ${n}`).join(', ');
   console.log(`Item roles: ${roles.problems.length ? `${roles.problems.length} problem(s)` : 'every item in its role\'s file'} (${roles.tests} self-tests); toppings: ${counts(roles.toppings)}; pizzas: ${counts(roles.pizzas)}`);
+  // the content rules (src/devContentAudit.ts): every peel's ability, every fight's howTo and phase cards, every
+  // place's and fight's own music, the undead marked, every Legendary's look, aura, signature and peel
+  const content = await evalJs('return F.contentProblems()');
+  contentProblems.push(...content);
+  console.log(`Content: ${content.length ? `${content.length} problem(s)` : 'every peel, fight, place and Legendary has its parts'}`);
   await evalJs(`F.startGame({ upgrades: {}, coins: 500, wave: 12, intros: false, seed: 1 });
     for (let i = 0; i < 200 && !document.querySelector('.shop2 .cards .card'); i++) await new Promise((r) => setTimeout(r, 50));
     await new Promise((r) => setTimeout(r, 800)); return true`);
@@ -154,10 +164,14 @@ if (roleProblems.length) {
   console.log(`${roleProblems.length} item role problem(s):`);
   for (const t of roleProblems.slice(0, 100)) console.log(`  ${t}`);
 }
+if (contentProblems.length) {
+  console.log(`${contentProblems.length} content problem(s):`);
+  for (const t of contentProblems.slice(0, 100)) console.log(`  ${t}`);
+}
 if (write || !existsSync(SNAP)) {
   writeFileSync(SNAP, JSON.stringify(out, null, 0).replace(/\},"/g, '},\n"') + '\n');
   console.log(`Wrote ${SNAP}`);
-  process.exit(textProblems.length || effectProblems.length || roleProblems.length ? 1 : 0);
+  process.exit(textProblems.length || effectProblems.length || roleProblems.length || contentProblems.length ? 1 : 0);
 }
 const want = JSON.parse(readFileSync(SNAP, 'utf8'));
 const diffs = [];
@@ -181,4 +195,4 @@ if (diffs.length) {
   process.exit(1);
 }
 console.log('No differences from the snapshot.');
-if (textProblems.length || effectProblems.length || roleProblems.length) process.exit(1);
+if (textProblems.length || effectProblems.length || roleProblems.length || contentProblems.length) process.exit(1);

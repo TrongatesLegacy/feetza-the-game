@@ -1,0 +1,100 @@
+// Dev-only: the content rules CLAUDE.md asks of anything new a player can meet, as a check. `npm run golden` (so
+// `npm run check`) runs it on a live Game scene (F.contentProblems()) and fails on any problem:
+// - every peel but the Classic has its own ability in ABILITIES (src/game/abilities.ts);
+// - every boss and mini-boss has a fight (src/core/bosses/fights.ts), a `howTo`, and for each phase it names an info
+//   line and a phase card (phases past the named ones are ENRAGED: the last card, faster);
+// - every place has music and ambience of its own (LOCATION_MUSIC, LOCATION_AMBIENCE in src/game/Run.ts: its first
+//   track is its own and exists), and every boss its own music (`music_boss_<id>`);
+// - a foot whose name says it's undead (a ghost, a zombie, a skeleton, a mummy…) is marked `undead` (or is a boss's
+//   fight piece), so no zombify path can take it;
+// - every Legendary pizza has its act, its look (LEGEND_LOOK), its aura and signature on the table (AURAS, SIGNATURES),
+//   its show-piece peel (LEGEND_PEEL) and, if it's a milestone's, its milestone. (Its STATS tile is the effects audit's:
+//   src/devEffectsAudit.ts.)
+// What the types already hold isn't repeated here: a place's peel look (PLACE_LOOK) and an event's label, goal and look
+// (EVENT_LABEL, EVENT_NEED, EVENT_LOOK) are Records over the ids, and zombified peels are made for exactly the feet
+// zombifiableType allows.
+
+import { LEGEND_PEEL } from './art/peelPizza';
+import { PIZZAS } from './content/pizzaData';
+import { FIGHTS } from './core/bosses/fights';
+import { FEET, howToFor } from './data/feet';
+import { MILESTONES } from './data/meta';
+import { Route } from './data/pizzaNames';
+import { Rarity } from './data/rarity';
+import { STAGES } from './data/stages';
+import { peelsWithoutAbility } from './game/abilities';
+import { bossPhaseInfo } from './game/bosses';
+import { LEGEND_LOOK } from './game/legendary';
+import { NEMESES } from './game/nemesis';
+import { AURAS, SIGNATURES } from './game/pizzaAlive';
+import { PEELS } from './game/peels';
+import { LOCATION_AMBIENCE, LOCATION_MUSIC } from './game/Run';
+import { audio } from './systems/audio';
+
+/** The most phases a fight can reach: Inferno's 4 (mini-bosses one fewer), one more once the journey loops. Some
+ *  fights name their phases for the count they're set up with (setPhases). */
+const MAX_PHASES = { boss: 5, mini: 4 };
+
+/** Mini-bosses from before every fight had music of its own: they play their place's. Never add to this list. */
+const SHARES_PLACE_MUSIC = new Set(['headwaiter', 'sweep', 'sandcastle', 'shortorder', 'iceskate', 'ufotoe', 'doughboy', 'pigeonking', 'jellyfish', 'milkshake', 'lumberjack', 'poltergeist']);
+
+/** Places still waiting for a track of their own (they play the next in their list): take one off when it lands. */
+const NO_OWN_TRACK_YET = new Set(['music:lodge']);
+
+/** Words in a foot's id or name that mean it's undead or not quite alive. */
+const UNDEAD_WORDS = /ghost|zombie|skelet|mumm|undead|spectr|spirit|wraith|phantom|poltergeist|lich|vampir|banshee|revenant|immortal|bone/i;
+
+export function contentProblems(): string[] {
+  const out: string[] = [];
+  // ——— peels ———
+  for (const id of peelsWithoutAbility(PEELS.map((p) => p.id))) out.push(`peel ${id} has no ability (it falls back to the Peel Slam): add it to ABILITIES in src/game/abilities.ts`);
+  // ——— bosses and mini-bosses ———
+  for (const f of FEET.filter((x) => x.boss || x.mini)) {
+    if (!howToFor(f)) out.push(`${f.mini ? 'mini-boss' : 'boss'} ${f.id} has no howTo (src/content/feet/)`);
+    if (!FIGHTS[f.id]) {
+      out.push(`${f.mini ? 'mini-boss' : 'boss'} ${f.id} has no fight in src/core/bosses/fights.ts`);
+      continue;
+    }
+    const n = f.mini ? MAX_PHASES.mini : MAX_PHASES.boss;
+    const b = bossPhaseInfo(f.id, n)!;
+    if (!b.names.length) out.push(`${f.id} names no phase (its brain's names)`);
+    for (let i = 0; i < Math.min(b.names.length, b.fixed ?? n); i++) {
+      const what = `${f.id} phase ${i + 1} (${b.names[i]})`;
+      if (!b.info[i]) out.push(`${what} has no info line (its brain's info)`);
+      if (!b.cards?.[i]) out.push(`${what} has no phase card (its brain's cards)`);
+    }
+  }
+  // ——— places and their music ———
+  const firsts = (table: Record<string, string[]>, what: string) => {
+    const by = new Map<string, string>();
+    for (const [loc, keys] of Object.entries(table)) {
+      const k = keys[0];
+      if (NO_OWN_TRACK_YET.has(`${what}:${loc}`)) continue;
+      if (!k || !audio.has(k)) out.push(`place ${loc} has no ${what} of its own (its first track ${k ?? '(none)'} isn't in public/audio)`);
+      else if (by.has(k)) out.push(`place ${loc} reuses ${by.get(k)}'s ${what} (${k}): every place has its own`);
+      else by.set(k, loc);
+    }
+  };
+  firsts(LOCATION_MUSIC, 'music');
+  firsts(LOCATION_AMBIENCE, 'ambience');
+  const fights = new Set<string>();
+  for (const s of STAGES) if (!s.dev) fights.add(s.boss).add(s.mini);
+  for (const nm of NEMESES) for (const id of [nm.boss, nm.mini]) if (id) fights.add(id);
+  for (const id of fights) if (!SHARES_PLACE_MUSIC.has(id) && !audio.has(`music_boss_${id}`)) out.push(`fight ${id} has no music of its own (music_boss_${id})`);
+  // ——— the undead are marked ———
+  for (const f of FEET) if (!f.undead && !f.summoned && !f.boss && !f.mini && (UNDEAD_WORDS.test(f.id) || UNDEAD_WORDS.test(f.name))) out.push(`foot ${f.id} (${f.name}) sounds undead but isn't marked undead: mark it (src/content/feet/) so nothing zombifies it`);
+  // ——— Legendaries ———
+  for (const p of PIZZAS) {
+    if (p.rarity !== Rarity.Legendary) continue;
+    const miss = [
+      !p.act && 'its act',
+      !LEGEND_LOOK[p.id] && 'LEGEND_LOOK (src/game/legendary.ts)',
+      !AURAS[p.id] && 'an aura (AURAS, src/game/legendAuras*.ts)',
+      !SIGNATURES[p.id] && 'a signature (SIGNATURES, src/game/legendAuras*.ts)',
+      !LEGEND_PEEL[p.id] && 'a show-piece peel (LEGEND_PEEL, src/content/art/legend-peels-*.ts)',
+      p.route === Route.Milestone && !MILESTONES.some((m) => m.pizza === p.id) && 'its milestone (MILESTONES, src/data/meta.ts)',
+    ].filter(Boolean);
+    if (miss.length) out.push(`Legendary ${p.id} has no ${miss.join(', ')}`);
+  }
+  return out;
+}

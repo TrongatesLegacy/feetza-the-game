@@ -16,6 +16,7 @@ import { kindOf, procOf, UpgradeKind, type Upgrade } from './data/upgrades';
 import { UPGRADES } from './content/toppingData';
 import { PIZZAS, PIZZA_BY_PERK } from './content/pizzaData';
 import { declaredEffects } from './data/pizzaDefs';
+import { Rarity } from './data/rarity';
 import type { PizzaPerk } from './data/pizzaNames';
 import { effects, type ActionData, type EffectData } from './effects';
 import { Outlives, Scope } from './effects/trigger';
@@ -54,6 +55,8 @@ export interface EffectsAudit {
   notShown: { toppings: string[]; pizzas: string[]; peels: string[]; pizzeria: string[] };
   /** Shown only by its card (a one-use topping's armed line; a pizza whose numbers no tile names: its perk card). */
   cardOnly: { toppings: string[]; pizzas: string[] };
+  /** Legendaries with no STATS tile of their own (a Legendary's moment always gets one: its card isn't enough). */
+  legendNoTile: string[];
   /** Triggers that run whatever their pizzas' state, each with its declared reason (.Outlives). */
   outlives: string[];
   /** Field-wide and own triggers the bus's off-switch holds (no reason to outlive their pizzas declared). */
@@ -113,6 +116,7 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
     noEffects: { toppings: [], pizzas: [], peels: [], pizzeria: [], golden: [] },
     notShown: { toppings: [], pizzas: [], peels: [], pizzeria: [] },
     cardOnly: { toppings: [], pizzas: [] },
+    legendNoTile: [],
     outlives: [],
     gated: 0,
     ownRules: [],
@@ -198,6 +202,7 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
       const chip = [...chipsOf(v)].some((k) => k === `pizza:${p.id}`);
       if (!chip && !card) out.notShown.pizzas.push(p.id);
       else if (!chip) out.cardOnly.pizzas.push(p.id);
+      if (!chip && p.rarity === Rarity.Legendary) out.legendNoTile.push(p.id);
     }
     // ——— peels ———
     table(['margherita', 'pepperoni', 'funghi']);
@@ -247,6 +252,7 @@ export function problemsOf(a: EffectsAudit): string[] {
   const out: string[] = [];
   for (const [what, ids] of Object.entries(a.noEffects)) for (const id of ids) out.push(`${what}: ${id} declares no effect`);
   for (const [what, ids] of Object.entries(a.notShown)) for (const id of ids) out.push(`${what}: ${id} shows on neither STATS nor a card`);
+  for (const id of a.legendNoTile) out.push(`pizzas: Legendary ${id} has no STATS tile (src/game/buildStats.ts)`);
   out.push(...a.offSwitch.map((s) => `off-switch: ${s}`));
   out.push(...a.adapterErrors.map((s) => `adapter: ${s}`));
   out.push(...a.runners.map((s) => `runner: ${s}`));

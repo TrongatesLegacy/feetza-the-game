@@ -173,6 +173,9 @@ export function installDevTools(game: Phaser.Game): void {
     /** Every topping and pizza in its role's file (src/devItemRoles.ts): problems (none: all in place), the files'
      *  counts, and how many of its own tests ran. */
     itemRoles: async () => (await import('./devItemRoles')).itemRoles(),
+    /** The content rules CLAUDE.md asks of anything new (src/devContentAudit.ts): peels' abilities, the fights' howTo,
+     *  names, info and phase cards, every place's and fight's own music, the undead marked, each Legendary's parts. */
+    contentProblems: async () => (await import('./devContentAudit')).contentProblems(),
     /** With the shop open: every topping's card text, all levels, both heats, that doesn't fit a shop card's 4-line
      *  text block in one of the shop's layouts (empty: all fit). */
     cardTextFit: async () => (await import('./devCardText')).fit(),
