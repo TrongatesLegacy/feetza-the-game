@@ -5,7 +5,7 @@
 import Phaser from 'phaser';
 import { PIZZA_CANVAS_H, PIZZA_CANVAS_W, PIZZA_R, PIZZA_SIZE, SIDE, TILT, renderPizza, sideFor, type Footprint } from '../../art/pizzaArt';
 import { makeCanvas } from '../../art/util';
-import { SHIELD_GLINT_FRAMES, SHIELD_RY } from '../../art/sprites';
+import { SHIELD_GLINT_FRAMES, SHIELD_RY, SHIELD_RY_SQUARE } from '../../art/sprites';
 import { crand } from '../../systems/cosmeticRandom';
 import { HOLD_FREEZE, type PizzaLook } from '../../core/pizza';
 import { ensurePizzaArt, pizzaTops } from '../assets';
@@ -243,11 +243,15 @@ export class PizzaView implements PizzaLook {
     // (the count floats under the dome's crown, over the pizza's back edge: between the top of the freshness bar and
     // the dome, clear of the face and the label; never smaller than reads on a phone)
     const barTop = -lift - PIZZA_R * TILT * s - 22 * Math.max(0.8, s * 1.1) - 4;
-    const crown = -SHIELD_RY * ds;
+    // (a square pizza's box has a lower, flatter lid than the round dome's crown: the count stays under it)
+    const crown = -(this.p.type.shape === Shape.Square ? SHIELD_RY_SQUARE : SHIELD_RY) * ds;
     // (the same size on every pizza: sized for a thin crust, so a deep dish's stands a little higher under the dome;
     // its top kept clear of the dome's rim line and glow)
-    const hh = Math.max(32, barTop + (lift - SIDE * s) - crown - 14);
-    this.shieldHolo.place(barTop - 2 - hh * 0.5, hh);
+    const fits = barTop + (lift - SIDE * s) - crown - 14;
+    // too little room under it (a small pizza on a full table, a square pizza's low lid): the count floats just over
+    // the crown instead, clear of the lid's line rather than straddling it
+    if (fits >= 32) this.shieldHolo.place(barTop - 2 - fits * 0.5, fits);
+    else this.shieldHolo.place(crown - 8 - 16, 32);
     this.trapImg.setScale(s * 1.1).setPosition(-PIZZA_R * s * 1.02, 34 * s);
     this.label.setY((PIZZA_R + 40) * TILT * s + 14);
     this.fitLabel();

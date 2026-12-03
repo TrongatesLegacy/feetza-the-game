@@ -496,6 +496,8 @@ const SH_R = 222;
 const SH_RY = SH_R * 0.92;
 /** The shield dome's height over its base (texture px; the shield count floats under it: src/game/shieldHolo.ts). */
 export const SHIELD_RY = SH_RY;
+/** A square pizza's box: its lid's height over its base (lower than the round dome's crown). */
+export const SHIELD_RY_SQUARE = SH_RY * 0.86;
 const SH_CR = 40; // a square base's corner radius (before the squash)
 
 /** The lid's outline over the top, left to right: a half ellipse, or a squarish arch (a superellipse) for the box. */
@@ -511,7 +513,7 @@ function shieldLid(ctx: CanvasRenderingContext2D, square: boolean): void {
     const a = Math.PI + (Math.PI * k) / 48;
     const co = Math.cos(a);
     const si = Math.sin(a);
-    ctx.lineTo(cx + Math.sign(co) * R * Math.abs(co) ** 0.45, cy + Math.sign(si) * RY * 0.86 * Math.abs(si) ** 0.45);
+    ctx.lineTo(cx + Math.sign(co) * R * Math.abs(co) ** 0.45, cy + Math.sign(si) * SHIELD_RY_SQUARE * Math.abs(si) ** 0.45);
   }
   ctx.lineTo(cx + R, cy + SIDE);
 }
