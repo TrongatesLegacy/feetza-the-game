@@ -3,9 +3,10 @@
 
 import { ACT1A } from './act1a';
 import { ACT1B } from './act1b';
+import { ACT2A } from './act2a';
 import type { FightGame } from './beats';
 import type { Brain } from './brain';
 
 export type CoreBrain = Brain<FightGame>;
 
-export const FIGHTS: Record<string, () => CoreBrain> = { ...ACT1A, ...ACT1B };
+export const FIGHTS: Record<string, () => CoreBrain> = { ...ACT1A, ...ACT1B, ...ACT2A };

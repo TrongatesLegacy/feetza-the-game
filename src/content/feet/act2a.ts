@@ -1,4 +1,4 @@
-// Stage 7–9 boss adds. The Gargoyle's storm calls these instead of pigeons (see src/game/bosses/act2a.ts).
+// Stage 7–9 boss adds. The Gargoyle's storm calls these instead of pigeons (see src/core/bosses/act2a.ts).
 // They reuse the Gargoyle's own art kind, but small and in warm sandstone with terracotta wings and bright
 // moss, so they read as the gutters' little imps next to the boss's cold grey granite. Weight 0: they only
 // ever come from the boss.
