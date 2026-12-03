@@ -5,6 +5,7 @@ import { PIZZAS, PIZZA_BY_PERK, enhancedText } from '../content/pizzaData';
 import type { PizzaPerk } from '../data/pizzaNames';
 import { Rarity } from '../data/rarity';
 import { Rule } from '../effects/rule';
+import { CROWN } from '../data/perkVocab';
 import { declares } from '../game/perkRules';
 import type { PizzaState } from './pizza';
 
@@ -94,7 +95,8 @@ export function sinkPct(k: number): number {
 /** The line a borrowing pizza shows on the table and its shop card (Kitchen Sink: this wave's pick). */
 export function borrowLine(p: PizzaState, enhanced: boolean): string | null {
   const own = p.type.perk;
-  if (declares(own, Rule.Sink)) return p.flags.sink === undefined ? null : `This wave: +${sinkPct(enhanced ? 1.5 : 1)}% ${SINK_PICKS[Number(p.flags.sink) % 3]}`;
+  // (its strength as the rules have it, PerkKit.weight: a crown counts too)
+  if (declares(own, Rule.Sink)) return p.flags.sink === undefined ? null : `This wave: +${sinkPct((enhanced ? 1.5 : 1) * (p.flags.crowned ? CROWN.mult : 1))}% ${SINK_PICKS[Number(p.flags.sink) % 3]}`;
   if (declares(own, Rule.Mystery) && !p.flags.revealed) return enhanced ? enhancedText(own) : p.type.perkText;
   // (the pizza it copies sits right beside it with its perk in full; the STATS tab spells the copy out)
   if (declares(own, Rule.Echo)) return echoPerk(p) ? `Echoing ${echoSource(p)?.name ?? 'its neighbour'}` : 'Echoing nothing';

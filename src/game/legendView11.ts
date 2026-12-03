@@ -36,6 +36,8 @@ export const LEGEND11_SFX = [
 
 const ADD = Phaser.BlendModes.ADD;
 const ECTO = 0x8affc8;
+/** The Séance's quip: a deeper ecto green than its glow, so it reads on light places (the snow, the beach) too. */
+const ECTO_QUIP = '#2fd884';
 const GOLD = 0xffb020;
 
 /** Make the moments' textures (once a scene). */
@@ -81,7 +83,6 @@ export class Legends11View implements Legends11Look {
     const k = light ? 0.7 : 1;
     const pie = c.pie;
     const src = c.from;
-    const look = legendLook('seance');
     const spirit = legendLook(src.type.id);
     // (an ordinary pizza's spirit: its finish's glow, else the séance's green)
     const sCol = src.type.rarity === Rarity.Legendary ? spirit.col : src.type.finish?.glow ?? ECTO;
@@ -150,7 +151,7 @@ export class Legends11View implements Legends11Look {
     });
     if (this.every('seanceQuip', 1.5)) {
       const name = src.type.name.toUpperCase();
-      a.quip(o.x, o.y - (light ? 280 : 340), c.fresh ? `THE SPIRIT MOVES: ${name}!` : `THE SÉANCE: ${name}!`, look.css, light ? 26 : 32);
+      a.quip(o.x, o.y - (light ? 280 : 340), c.fresh ? `THE SPIRIT MOVES: ${name}!` : `THE SÉANCE: ${name}!`, ECTO_QUIP, light ? 26 : 32);
     }
     a.sfx('sfx_phantomking_stir', { volume: light ? 0.2 : 0.34, throttle: 500 });
   }
