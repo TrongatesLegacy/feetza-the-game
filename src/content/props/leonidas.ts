@@ -1,4 +1,4 @@
-// Props for King Leonidas and his nemesis (src/game/bosses/leonidas.ts, src/game/acts/leonidas.ts): the Spartan spear
+// Props for King Leonidas and his nemesis (src/core/bosses/leonidas.ts, src/game/acts/leonidas.ts): the Spartan spear
 // he throws (t_spear, a throw prop), the round bronze lambda shield his phalanx locks into a wall, the Immortal
 // Brute's blade on its chain, Xerxes's arrow volley, his war rhino and the golden ward his elephants hold over him.
 // Same style as src/art/eventArt.ts: thick ink outlines, gradients and a sheen, lit from the top left. Our own designs.

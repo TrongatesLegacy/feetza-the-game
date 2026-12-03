@@ -2,7 +2,7 @@
 // the Hot Gates, and its bosses change. The Immortal Brute (mini, wave 83) leads the Immortal Horde: waves of masked
 // Immortal Sandals, then the giant champion himself, a hulking one-eyed brute with a blade on a chain. Xerxes (wave 85)
 // is a towering god-king sandal in gold, chains and piercings who darkens the sky with arrows and sends in his war
-// rhino and war elephants. Our own names and designs. Their fights are in src/game/bosses/leonidas.ts and their art
+// rhino and war elephants. Our own names and designs. Their fights are in src/core/bosses/leonidas.ts and their art
 // in src/content/art/leonidas.ts. The stage's regular feet are the Labyrinth's.
 
 import type { FootType } from '../../data/feet';

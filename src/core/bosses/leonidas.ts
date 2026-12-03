@@ -1,8 +1,11 @@
-// Boss brains for King Leonidas's nemesis at the Hot Gates (src/game/nemesis.ts): the Immortal Brute (mini, wave 83)
-// and Xerxes (wave 85), met only with King Leonidas (or Leonidas, Hot Gates) equipped. Shared helpers are in ./nzkit.ts
-// and ./kit.ts; props are in src/content/props/leonidas.ts and the arenas in src/content/art/scene-immortalbrute.ts
-// (the Brute's) and scene-xerxes.ts (Xerxes's), which answer their moves: see the scene events below. The horde's adds
-// are the Persian army's own Immortal Sandals and the war elephants are Persian Elephant Feet.
+// King Leonidas's nemesis at the Hot Gates (src/game/nemesis.ts), in the core (docs/core-split-plan.md, stage 6): the
+// Immortal Brute (mini, wave 83) and Xerxes (wave 85), met only with King Leonidas (or Leonidas, Hot Gates) equipped.
+// Each is a brain with the `Game` as its arena: its moves are timelines on the game clock, its props core clickables,
+// its outcomes commands on the game; each moment it names is a beat (`BruteBeat`, `XerxesBeat` below) whose
+// choreography is src/game/view/bosses/leonidas.ts. Shared helpers are src/core/bosses/kit.ts and nzkit.ts, the bin
+// src/core/bosses/act2b.ts's; props are in src/content/props/leonidas.ts and the arenas in
+// src/content/art/scene-immortalbrute.ts (the Brute's) and scene-xerxes.ts (Xerxes's), which hear their beats. The
+// horde's adds are the Persian army's own Immortal Sandals and the war elephants are Persian Elephant Feet.
 //
 // Choices the spec left open (numbers are Regular; heat() scales them):
 // - The Immortal Brute: THE IMMORTAL HORDE (a war horn and 4 Immortal Sandals march in; while two or more stand he
@@ -18,31 +21,87 @@
 //   down the lane for 2 slices and scatters the feet in its way) and WAR ELEPHANTS (every 18 s two Persian Elephant
 //   Feet stomp in and a golden ward makes him untouchable while they stand, 14 s at most). Mild: arrows, elephants;
 //   Regular and Hot: arrows, rhino, elephants; Extra Hot and up add THE GOD-KING (all three in turn, faster).
+//
+// One thing the view still decides, handed over as it always was (the plan doc's debt): the war rhino jolts where it's
+// hit on a Phaser tween of its place (`PropState.at`, on the 'rhinoUp' beat).
+//
+// Gameplay randomness is rng.play (through the kit's `rnd`), in the order it always drew; cosmetic randomness is the
+// view's.
 
-import { clockOf } from '../../core/clock';
-import Phaser from 'phaser';
 import { HEAT_BY_ID } from '../../data/difficulty';
 import { save } from '../../systems/save';
-import type { Arena } from '../arena';
-import type { Foot } from '../Foot';
-import type { Pizza } from '../Pizza';
-import { type Brain, type PhaseCard, Every, dropOn, heat, hitProp, rnd, shield } from './kit';
-import { Bin, SAFE_TOP, enterArena, entrance, hitSoft, lanePizzas, leaveArena, once, scatter, shatter, timerRing } from './nzkit';
-import { cpick, crand } from '../../systems/cosmeticRandom';
+import type { FootState } from '../foot';
+import type { PizzaState } from '../pizza';
+import { rng } from '../rng';
+import { Bin } from './act2b';
+import type { FightGame } from './beats';
+import { type Brain, type PhaseCard, Every } from './brain';
+import { type PropState, bossMove, dropOn, heat, hitProp, rnd, shield } from './kit';
+import { SAFE_TOP, enterArena, entrance, hitSoft, leaveArena, once } from './nzkit';
 
-/** A glowing column down a pizza's lane (a charge's tell). Returns its remover. */
-function laneColumn(a: Arena, p: Pizza, y0: number, color: number): () => void {
-  const col = a.sc.add.graphics();
-  a.underLayer.add(col);
-  col.fillStyle(color, 0.14).fillRoundedRect(p.x - 70, y0, 140, p.surfaceY - y0, 30);
-  col.lineStyle(5, color, 0.6).strokeRoundedRect(p.x - 70, y0, 140, p.surfaceY - y0, 30);
-  a.sc.tweens.add({ targets: col, alpha: { from: 0.4, to: 1 }, duration: 200, yoyo: true, repeat: -1 });
-  return () => col.destroy();
+type G = FightGame;
+type Foot = FootState;
+
+/** The pizzas left to right. */
+const lanePizzas = (g: G) => [...g.alivePizzas()].sort((p, q) => p.x - q.x);
+
+/** His next boast (the view says when, and what: a cosmetic draw, as it always was). */
+export interface Taunt {
+  next: number;
+  /** The line the view picked (the arena hears it: a bribe glints the gold). */
+  line?: string;
 }
 
 // ——— THE IMMORTAL BRUTE (mini-boss, wave 83) ———
 
-const immortalbrute = (): Brain => {
+/** BLADE ON A CHAIN: where it whirls, how long, when it began, whether it still whirls, and whose chain it's on. */
+export interface Whirl<F = FootState> {
+  f: F;
+  x: number;
+  y: number;
+  sec: number;
+  t0: number;
+  live: boolean;
+}
+
+/** DEVOUR: the Immortal on his hook, how long it has and when it began. */
+export interface Hook<F = FootState> {
+  f: F;
+  victim: F;
+  sec: number;
+  t0: number;
+}
+
+export type BruteBeat<F = FootState> =
+  /** The war horn (the Goat Path's torch column surges); THE HORDE MARCHES!. */
+  | { beat: 'horn'; f: F }
+  | { beat: 'marches'; f: F }
+  /** WHIRL! (the Goat Path's trees thrash at `w.x`); its chain drawn; the blade on it (it spins, with a countdown);
+   *  done (snagged, slammed or the fight's over); snagged; CLEAVED! where it slams down. */
+  | { beat: 'whirl'; w: Whirl<F> }
+  | { beat: 'whirlUp'; w: Whirl<F> }
+  | { beat: 'blade'; w: Whirl<F>; prop: PropState }
+  | { beat: 'whirlEnd'; w: Whirl<F> }
+  | { beat: 'snagged'; f: F }
+  | { beat: 'cleave'; x: number; y: number }
+  /** FEED ME! (a cold gust through the Goat Path); the hook on an Immortal (its chain and countdown); let go;
+   *  swallowed (its puff and ring, then the gulp and DEVOURED!). */
+  | { beat: 'feed'; f: F }
+  | { beat: 'hook'; h: Hook<F> }
+  | { beat: 'unhook'; h: Hook<F> }
+  | { beat: 'gulp'; f: F; victim: F }
+  | { beat: 'devoured'; f: F }
+  /** DENIED! SHIELD DOWN!; an Immortal called out of the smoke (RISE!); HE'S OPEN!; his roar on a new phase. */
+  | { beat: 'denied'; f: F }
+  | { beat: 'rise'; f: F }
+  | { beat: 'open'; f: F }
+  | { beat: 'roar' }
+  /** The horde breaks: he shatters (the slow motion is the core's: `g.dramatic`). */
+  | { beat: 'death'; f: F };
+
+const bb = (g: G, e: BruteBeat) => g.look.boss('immortalbrute', e);
+
+const immortalbrute = (): Brain<G> => {
   const bin = new Bin();
   const start = once();
   /** Seconds until the next horde (it only runs while no Immortal stands); the first comes 1.5 s in. */
@@ -62,17 +121,15 @@ const immortalbrute = (): Brain => {
   let devourT = 6;
   let hooked: { victim: Foot; end: () => void } | null = null;
   /** Every Immortal on the table: the horde and the ones that stepped back out of the smoke. */
-  const standing = (a: Arena) => a.allFeet().filter((o) => o.alive && o.type.id === 'immortal').length;
+  const standing = (g: G) => g.feet.filter((o) => o.alive && o.type.id === 'immortal').length;
 
-  const march = (f: Foot, a: Arena) => {
-    const h = heat(a);
-    a.sfx('sfx_immortalbrute_horde');
-    // (the Goat Path, src/content/art/scene-immortalbrute.ts, listens: the torch column surges, the horn echoes)
-    a.sc.events.emit('brute-horde');
-    a.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 180), 'THE HORDE MARCHES!', '#e8e4dc', 44);
+  const march = (f: Foot, g: G) => {
+    const h = heat(g);
+    bb(g, { beat: 'horn', f });
+    bb(g, { beat: 'marches', f });
     const n = f.phase >= 2 ? h.adds(2) : h.adds(3);
     // he rises to the top of a lane and holds there, horn up, while they march in
-    const ps = a.alivePizzas();
+    const ps = g.alivePizzas();
     const lane = rnd(ps.filter((p) => p !== f.target)) ?? rnd(ps);
     if (lane) {
       f.target = lane;
@@ -81,33 +138,28 @@ const immortalbrute = (): Brain => {
     f.pinned = true;
     pauseT = 1.6 + n * 0.35;
     for (let i = 0; i < n; i++) {
-      clockOf(a.sc).after(i * 350, () => {
-        if (!f.alive || !a.inWave()) return;
-        const t = a.spawn('immortal', rnd(a.alivePizzas()) ?? null);
+      g.clock.after(i * 350, () => {
+        if (!f.alive || !g.inWave()) return;
+        const t = g.waves.spawn('immortal', rnd(g.alivePizzas()) ?? null);
         if (t) horde.push(t);
       });
     }
   };
 
-  const whirl = (f: Foot, a: Arena) => {
-    const h = heat(a);
-    const ps = lanePizzas(a);
+  const whirl = (f: Foot, g: G) => {
+    const h = heat(g);
+    const ps = lanePizzas(g);
     if (!ps.length) return;
-    const i = Math.floor(Math.random() * Math.max(1, ps.length - 1));
+    const i = Math.floor(rng.play() * Math.max(1, ps.length - 1));
     const pair = ps.slice(i, i + 2);
     const x = pair.reduce((s, p) => s + p.x, 0) / pair.length;
     const y = SAFE_TOP + 200;
     const sec = h.windup(f.phase >= 3 ? 2.1 : 2.6);
-    const t0 = a.now();
+    const w: Whirl = { f, x, y, sec, t0: g.clock.now, live: true };
     whirling = true;
-    a.sfx('sfx_immortalbrute_whirl');
-    // (the Goat Path's trees thrash)
-    a.sc.events.emit('brute-whirl', x);
-    a.quip(x, y - 140, 'WHIRL!', '#c9c4bc', 40);
-    const chain = a.sc.add.graphics();
-    a.fxLayer.add(chain);
-    let live = true;
-    const prop = hitProp(a, {
+    bb(g, { beat: 'whirl', w });
+    bb(g, { beat: 'whirlUp', w });
+    const prop = hitProp(g, {
       key: 'p_lx_blade',
       x,
       y,
@@ -123,113 +175,62 @@ const immortalbrute = (): Brain => {
         end();
         if (!f.alive) return;
         f.stun(h.stun(2));
-        a.damageFoot(f, f.maxHp * 0.05);
-        a.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 170), 'CHAIN SNAGGED!', '#7dff9a', 44);
+        g.combat.damageFoot(f, f.maxHp * 0.05);
+        bb(g, { beat: 'snagged', f });
       },
       onFail: () => {
         end();
-        if (!a.inWave() || !f.alive) return;
-        a.sfx('sfx_immortalbrute_slam');
-        a.shake(420, 0.014);
-        a.fx.explosion(x, pair[0].surfaceY - 30, 160);
-        for (const p of pair) if (!p.dead) hitSoft(a, p, 1, 'CLEAVED!', '#c9c4bc');
+        if (!g.inWave() || !f.alive) return;
+        bb(g, { beat: 'cleave', x, y: pair[0].surfaceY - 30 });
+        for (const p of pair) if (!p.dead) hitSoft(g, p, 1, 'CLEAVED!', '#c9c4bc');
       },
     });
-    const spin = a.sc.tweens.add({ targets: prop.img, angle: 360, duration: 420, repeat: -1 });
-    const draw = a.sc.time.addEvent({
-      delay: 16,
-      loop: true,
-      callback: () => {
-        chain.clear();
-        if (!live || !f.alive) return;
-        for (const [w, c] of [[12, 0x2a1810], [6, 0x9aa3ad]] as const) {
-          chain.lineStyle(w, c, 1);
-          chain.lineBetween(f.x, f.cy, prop.img.x, prop.img.y);
-        }
-      },
-    });
-    const ring = timerRing(a, () => (live ? { x, y } : null), 120, 0xc9c4bc, () => 1 - (a.now() - t0) / sec);
+    bb(g, { beat: 'blade', w, prop: prop.p });
     const end = () => {
-      live = false;
+      w.live = false;
       whirling = false;
-      spin.stop();
-      draw.remove();
-      chain.destroy();
-      ring();
+      bb(g, { beat: 'whirlEnd', w });
       forget();
     };
     const forget = bin.add(() => {
-      live = false;
+      w.live = false;
       whirling = false;
-      draw.remove();
-      chain.destroy();
-      ring();
+      bb(g, { beat: 'whirlEnd', w });
       prop.destroy();
     });
   };
 
   // DEVOUR: now and then he hooks one of his own Immortals on his chain and drags it in; kill it first, or he
   // eats it and heals (a little more on hotter heats, more again in NO RETREAT)
-  const devour = (f: Foot, a: Arena) => {
-    const h = heat(a);
-    const victim = rnd(a.allFeet().filter((o) => o.alive && o.type.id === 'immortal'));
+  const devour = (f: Foot, g: G) => {
+    const h = heat(g);
+    const victim = rnd(g.feet.filter((o) => o.alive && o.type.id === 'immortal'));
     if (!victim) return;
     const sec = h.windup(1.8);
-    const t0 = a.now();
-    a.sfx('sfx_immortalbrute_roar', { rate: 0.8 });
-    // (a cold gust through the Goat Path: the moonlight dims, the torches gutter, the sentry's embers flare)
-    a.sc.events.emit('brute-feed');
-    a.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 180), 'FEED ME!', '#ff6a5a', 42);
-    a.quip(victim.x, Math.max(SAFE_TOP + 40, victim.cy - 150), 'SMACK IT!', '#ffd23f', 32);
+    const hk: Hook = { f, victim, sec, t0: g.clock.now };
+    bb(g, { beat: 'feed', f });
     victim.brain.hooked = 1;
-    const chain = a.sc.add.graphics();
-    a.fxLayer.add(chain);
-    const draw = a.sc.time.addEvent({
-      delay: 16,
-      loop: true,
-      callback: () => {
-        chain.clear();
-        if (!victim.alive || !f.alive) return;
-        // the chain pulls taut: it shakes more as time runs out
-        const k = Math.min(1, (a.now() - t0) / sec);
-        const j = (crand() - 0.5) * 8 * k;
-        for (const [w, c] of [[12, 0x2a1810], [6, 0x9aa3ad]] as const) {
-          chain.lineStyle(w, c, 1);
-          chain.lineBetween(f.x, f.cy, victim.x + j, victim.cy + j);
-        }
-        chain.fillStyle(0xff3a2a, 0.35 + 0.3 * Math.sin(a.now() * 18)).fillCircle(victim.x, victim.cy, 46);
-      },
-    });
-    const ring = timerRing(a, () => (victim.alive ? { x: victim.x, y: victim.cy } : null), 70, 0xff6a5a, () => 1 - (a.now() - t0) / sec);
+    bb(g, { beat: 'hook', h: hk });
     const end = () => {
-      draw.remove();
-      chain.destroy();
-      ring();
+      bb(g, { beat: 'unhook', h: hk });
       if (victim.alive) victim.brain.hooked = 0;
       hooked = null;
       forget();
     };
-    const forget = bin.add(() => {
-      draw.remove();
-      chain.destroy();
-      ring();
-    });
+    const forget = bin.add(() => bb(g, { beat: 'unhook', h: hk }));
     hooked = { victim, end };
-    clockOf(a.sc).after(sec * 1000, () => {
+    g.clock.after(sec * 1000, () => {
       if (!hooked || hooked.victim !== victim) return;
       end();
-      if (!f.alive || !a.inWave()) return;
+      if (!f.alive || !g.inWave()) return;
       if (!victim.alive) return;
       // dragged in and swallowed: it doesn't step back out of the smoke
       victim.brain.returned = 1;
-      a.fx.puff(victim.x, victim.cy, 12);
-      a.fx.ring(f.x, f.cy, 0x2a2630, 1.3, 0.6);
+      bb(g, { beat: 'gulp', f, victim });
       victim.die();
-      a.sfx('sfx_gulp', { volume: 1.1, rate: 0.7 });
-      a.shake(200, 0.008);
-      const heal = f.maxHp * (f.phase >= 3 ? 0.08 : 0.06) / h.cooldown(1);
+      const heal = (f.maxHp * (f.phase >= 3 ? 0.08 : 0.06)) / h.cooldown(1);
       f.hp = Math.min(f.maxHp, f.hp + heal);
-      a.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 170), 'DEVOURED!', '#7dff9a', 44);
+      bb(g, { beat: 'devoured', f });
     });
   };
 
@@ -270,27 +271,25 @@ const immortalbrute = (): Brain => {
         ],
       },
     ],
-    upkeep(f, dt, a) {
+    upkeep(f, dt, g) {
       start(() => {
         // while he stands, the only feet that come are his own Immortals
-        a.pauseSpawns(true);
-        enterArena(a, 'immortalbrute');
-        entrance(a, f, { sfx: 'sfx_immortalbrute_enter', quip: 'NO ONE LEAVES THE PASS.', color: '#e8e4dc', flash: [255, 150, 90], ring: 0xc9c4bc, delay: 400, ms: 800 });
+        g.spawnsPaused = true;
+        enterArena(g, 'immortalbrute');
+        entrance(g, f, { sfx: 'sfx_immortalbrute_enter', quip: 'NO ONE LEAVES THE PASS.', color: '#e8e4dc', flash: [255, 150, 90], ring: 0xc9c4bc, delay: 400, ms: 800 });
       });
       horde = horde.filter((o) => o.alive);
       // he holds the top of his lane, still, while the horde marches in and for as long as any Immortal stands;
       // only once they're all down does he come for the pizzas
       if (pauseT > 0) pauseT -= dt;
-      const hold = pauseT > 0 || standing(a) > 0;
+      const hold = pauseT > 0 || standing(g) > 0;
       if (hold !== f.pinned) f.pinned = hold;
       // killed it before he could reel it in
       if (hooked && !hooked.victim.alive) {
         hooked.end();
         // DENIED!: his shield breaks for 4 s. He stays put and roars, and every few seconds he goes unhit (by a
         // smack or an ability) he calls another Immortal out of the smoke
-        a.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 170), 'DENIED! SHIELD DOWN!', '#ffd23f', 40);
-        a.sfx('sfx_immortalbrute_roar');
-        a.shake(260, 0.008);
+        bb(g, { beat: 'denied', f });
         exposedT = 4;
         idleT = 0;
         lastHp = f.hp;
@@ -300,43 +299,41 @@ const immortalbrute = (): Brain => {
         if (f.hp < lastHp) idleT = 0;
         else idleT += dt;
         lastHp = f.hp;
-        if (idleT >= heat(a).cooldown(1.2) && exposedT > 0) {
+        if (idleT >= heat(g).cooldown(1.2) && exposedT > 0) {
           idleT = 0;
-          const t = a.spawn('immortal', rnd(a.alivePizzas()) ?? null);
+          const t = g.waves.spawn('immortal', rnd(g.alivePizzas()) ?? null);
           if (t) {
             horde.push(t);
-            a.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 190), 'RISE!', '#e8e4dc', 36);
-            a.sfx('sfx_immortalreturn', { volume: 0.8, throttle: 200 });
+            bb(g, { beat: 'rise', f });
           }
         }
       }
       // the horde guards him while two or more of them stand (no time limit), unless a DENIED! broke the shield
       const want = horde.length >= 2 && exposedT <= 0;
-      if (want !== f.shielded && !f.puppet) shield(a, f, want);
+      if (want !== f.shielded && !f.puppet) shield(g, f, want);
     },
-    onPhase(f, ph, a) {
-      a.sfx('sfx_immortalbrute_roar');
+    onPhase(_f, ph, g) {
+      bb(g, { beat: 'roar' });
       if (ph >= 2) bladeT.t = 2;
-      void f;
     },
-    update(f, dt, a) {
-      const h = heat(a);
+    update(f, dt, g) {
+      const h = heat(g);
       const fast = f.phase >= 3 ? 0.75 : 1;
       // no new horde while any Immortal stands; once the last falls, a gap in which he's open to smacks
       // (longer on milder heats and in his first phase), then the war horn
-      const up = standing(a) > 0;
+      const up = standing(g) > 0;
       if (up) held = true;
       else if (held) {
         held = false;
         gapT = h.cooldown((f.phase >= 3 ? 6 : f.phase >= 2 ? 7 : 8) * fast);
-        a.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 180), 'HE’S OPEN!', '#7dff9a', 42);
+        bb(g, { beat: 'open', f });
       }
       // DEVOUR, while the horde stands (not while he's whirling or holding the lane)
       if (up && !hooked && !whirling && pauseT <= 0) {
         devourT -= dt;
         if (devourT <= 0) {
           devourT = h.cooldown(12 * fast);
-          devour(f, a);
+          devour(f, g);
         }
       }
       if (!up) {
@@ -344,25 +341,24 @@ const immortalbrute = (): Brain => {
         if (gapT <= 0) {
           // long enough for the horde to step in (one every 0.35 s); if none could, the horn sounds again
           gapT = 3;
-          march(f, a);
+          march(f, g);
         }
       }
       // his blade only comes once the horde is down
       if (f.phase >= 2 && !whirling && !up) {
         bladeT.every = h.cooldown(9 * fast);
-        if (bladeT.tick(dt)) whirl(f, a);
+        if (bladeT.tick(dt)) whirl(f, g);
       }
     },
-    onDeath(f, a) {
+    onDeath(f, g) {
       hooked = null;
-      a.pauseSpawns(false);
+      g.spawnsPaused = false;
       bin.flush();
       for (const o of horde) if (o.alive) o.die();
       horde = [];
-      shatter(a, f, { burst: 0xffb070, tint: 0xd8d0c8, sfx: 'sfx_immortalbrute_death', n: 9 });
-      scatter(a, f.cx, f.cy, 'shard', 12, { scale: 0.8, tints: [0x9aa3ad, 0x3a3440, 0xe8e4dc] });
-      a.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 170), 'THE HORDE… BREAKS…', '#e8e4dc', 42);
-      leaveArena(a);
+      g.dramatic(1);
+      bb(g, { beat: 'death', f });
+      leaveArena(g);
     },
   };
 };
@@ -419,7 +415,55 @@ const XCARDS: Record<XMove, PhaseCard> = {
   },
 };
 
-const xerxes = (): Brain => {
+/** The sky gone dark for an arrow storm (its picture is the view's). */
+export interface Dark {
+  dark: true;
+}
+
+/** A war rhino pawing at the top of a pizza's lane: where, how long, when it began, whether it still paws. */
+export interface Rhino<P = PizzaState> {
+  p: P;
+  x: number;
+  y: number;
+  sec: number;
+  t0: number;
+  live: boolean;
+}
+
+export type XerxesBeat<F = FootState, P = PizzaState> =
+  /** MY ARROWS WILL BLOT OUT THE SUN! (the pavilion's sky fills with volleys); the sky goes dark, and comes back. */
+  | { beat: 'arrows'; f: F }
+  | { beat: 'dark'; d: Dark }
+  | { beat: 'darkGone'; d: Dark }
+  /** A rhino paws (its lane's column; the pavilion feels it, `power` 0.35); its countdown and its jolt (where it's
+   *  hit: the view tweens its place, as it always did); done; turned (it bolts off); its charge (the pavilion shakes,
+   *  `power` 1), down the lane (`ms`), trampling the pizza, and off the bottom. */
+  | { beat: 'rhino'; r: Rhino<P>; power: number }
+  | { beat: 'rhinoUp'; r: Rhino<P>; prop: PropState }
+  | { beat: 'rhinoEnd'; r: Rhino<P> }
+  | { beat: 'turned'; r: Rhino<P> }
+  | { beat: 'charge'; r: Rhino<P>; power: number }
+  | { beat: 'chargeGo'; r: Rhino<P>; ms: number }
+  | { beat: 'trampled'; r: Rhino<P> }
+  | { beat: 'rhinoOff'; r: Rhino<P> }
+  /** BRING THE ELEPHANTS! (the pavilion shakes to their footfalls; his guard's sound a moment later). */
+  | { beat: 'elephants'; f: F }
+  /** The golden ward up while they stand, following him each step, and down. */
+  | { beat: 'wardUp'; f: F }
+  | { beat: 'wardAt'; f: F }
+  | { beat: 'wardDown'; f: F }
+  /** I AM GENEROUS.: a bribe (the pavilion's gold glints), and the confetti. */
+  | { beat: 'bribe' }
+  | { beat: 'generous'; f: F }
+  /** His laugh on a new phase; his boast, when it's due (a bribe glints the gold too). */
+  | { beat: 'laugh' }
+  | { beat: 'taunt'; f: F; t: Taunt }
+  /** A god-king bleeds: he shatters (the slow motion is the core's: `g.dramatic`). */
+  | { beat: 'death'; f: F };
+
+const xb = (g: G, e: XerxesBeat) => g.look.boss('xerxes', e);
+
+const xerxes = (): Brain<G> => {
   const bin = new Bin();
   const start = once();
   let order = xplan(HEAT_BY_ID[save.heat]?.bossPhases ?? 3);
@@ -430,46 +474,38 @@ const xerxes = (): Brain => {
   let ready = false;
   let elephants: Foot[] = [];
   let wardFor = 0;
-  let ward: Phaser.GameObjects.Image | null = null;
+  /** The golden ward is up (its picture follows him). */
+  let warded = false;
   let cycle = 0;
   let quipT = 9;
 
-  const arrows = (f: Foot, a: Arena) => {
-    const h = heat(a);
-    a.sfx('sfx_xerxes_arrows');
-    a.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 190), 'MY ARROWS WILL BLOT OUT THE SUN!', '#ffd23f', 36);
-    // (the God-King's Pavilion, src/content/art/scene-xerxes.ts, listens: volleys cross the sky outside, the sun is
-    // blotted out, the braziers gutter)
-    a.sc.events.emit('xerxes-volley');
+  const arrows = (f: Foot, g: G) => {
+    const h = heat(g);
+    xb(g, { beat: 'arrows', f });
     // the sky goes dark
-    const dark = a.sc.add.rectangle(960, 540, 1920, 1080, 0x0a0610, 0).setDepth(-1);
-    a.underLayer.addAt(dark, 0);
-    a.sc.tweens.add({ targets: dark, fillAlpha: 0.45, duration: 500, yoyo: true, hold: 4200, onComplete: () => dark.destroy() });
-    bin.add(() => dark.destroy());
+    const d: Dark = { dark: true };
+    xb(g, { beat: 'dark', d });
+    bin.add(() => xb(g, { beat: 'darkGone', d }));
     const n = h.adds(2);
     for (let i = 0; i < n; i++) {
-      clockOf(a.sc).after(700 + i * 900, () => {
-        const p = rnd(a.alivePizzas());
-        if (!p || !f.alive || !a.inWave()) return;
-        dropOn(a, f, p, 'p_lx_volley', h.windup(1.1), 'ARROWED!', { scale: 0.55, color: '#ffd23f', tint: 0xffffff, fallSfx: 'sfx_xerxes_volley' });
+      g.clock.after(700 + i * 900, () => {
+        const p = rnd(g.alivePizzas());
+        if (!p || !f.alive || !g.inWave()) return;
+        dropOn(g, f, p, 'p_lx_volley', h.windup(1.1), 'ARROWED!', { scale: 0.55, color: '#ffd23f', tint: 0xffffff, fallSfx: 'sfx_xerxes_volley' });
       });
     }
   };
 
-  const rhino = (f: Foot, a: Arena) => {
-    const h = heat(a);
-    const p = rnd(a.alivePizzas());
+  const rhino = (f: Foot, g: G) => {
+    const h = heat(g);
+    const p = rnd(g.alivePizzas());
     if (!p) return;
     const x = p.x;
     const y = SAFE_TOP + 130;
     const sec = h.windup(2.8);
-    const t0 = a.now();
-    a.sfx('sfx_xerxes_rhino');
-    // (the pavilion feels it pawing the ground)
-    a.sc.events.emit('xerxes-rhino', 0.35);
-    const unCol = laneColumn(a, p, y, 0xff5a3a);
-    let live = true;
-    const prop = hitProp(a, {
+    const r: Rhino = { p, x, y, sec, t0: g.clock.now, live: true };
+    xb(g, { beat: 'rhino', r, power: 0.35 });
+    const prop = hitProp(g, {
       key: 'p_lx_rhino',
       x,
       y,
@@ -484,80 +520,65 @@ const xerxes = (): Brain => {
       onClear: () => {
         end();
         // it bolts off the way it came
-        const img = a.sc.add.image(x, y, 'p_lx_rhino').setScale(0.6);
-        a.fxLayer.add(img);
-        a.sc.tweens.add({ targets: img, y: -200, scale: 0.3, angle: 180, duration: 500, ease: 'Quad.In', onComplete: () => img.destroy() });
+        xb(g, { beat: 'turned', r });
         if (f.alive) f.stun(h.stun(1));
       },
       onFail: () => {
         end();
-        if (!a.inWave()) return;
-        a.sfx('sfx_xerxes_charge');
-        // (the pavilion shakes: dust from the roof, the parasol shudders, the tribute jingles and a coin rolls)
-        a.sc.events.emit('xerxes-rhino', 1);
-        const img = a.sc.add.image(x, y, 'p_lx_rhino').setScale(0.6);
-        a.fxLayer.add(img);
-        a.shake(700, 0.016);
-        a.rumble(1, 500);
+        if (!g.inWave()) return;
+        xb(g, { beat: 'charge', r, power: 1 });
+        xb(g, { beat: 'chargeGo', r, ms: 380 });
         // the charge: down the lane, scattering the feet in its way, through the pizza and off the bottom
-        for (const o of a.allFeet()) if (o.alive && !o.isBossLike && Math.abs(o.x - x) < 120) o.knock(520);
-        clockOf(a.sc).tween({
-          targets: img,
-          y: p.surfaceY - 30,
-          scale: 0.9,
+        for (const o of g.feet) if (o.alive && !o.isBossLike && Math.abs(o.x - x) < 120) o.knock(520);
+        const st = { t: 0 };
+        g.clock.tween({
+          targets: st,
+          t: 1,
           duration: 380,
           ease: 'Quad.In',
           onComplete: () => {
-            a.fx.explosion(x, p.surfaceY - 30, 160);
-            if (!p.dead) hitSoft(a, p, h.slices(2), 'TRAMPLED!', '#ff5a3a');
-            a.sc.tweens.add({ targets: img, y: 1300, duration: 300, ease: 'Quad.In', onComplete: () => img.destroy() });
+            xb(g, { beat: 'trampled', r });
+            if (!p.dead) hitSoft(g, p, h.slices(2), 'TRAMPLED!', '#ff5a3a');
+            xb(g, { beat: 'rhinoOff', r });
           },
         });
       },
     });
-    // (its jolt moves where it's hit: on Phaser's time still, as it always was; core-split-plan.md, stage 3's left-overs)
-    a.sc.tweens.add({ targets: prop.at, y: y + 10, duration: 140, yoyo: true, repeat: -1 });
-    a.sc.tweens.add({ targets: prop.img, angle: { from: -4, to: 4 }, duration: 140, yoyo: true, repeat: -1 });
-    const ring = timerRing(a, () => (live ? { x, y } : null), 130, 0xff5a3a, () => 1 - (a.now() - t0) / sec);
+    // (its jolt moves where it's hit: on Phaser's time still, as it always was; the view's)
+    xb(g, { beat: 'rhinoUp', r, prop: prop.p });
     const end = () => {
-      live = false;
-      unCol();
-      ring();
+      r.live = false;
+      xb(g, { beat: 'rhinoEnd', r });
       forget();
     };
     const forget = bin.add(() => {
-      live = false;
-      unCol();
-      ring();
+      r.live = false;
+      xb(g, { beat: 'rhinoEnd', r });
       prop.destroy();
     });
   };
 
-  const callElephants = (f: Foot, a: Arena) => {
-    const h = heat(a);
-    a.sfx('sfx_xerxes_elephants');
-    a.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 190), 'BRING THE ELEPHANTS!', '#ffd23f', 40);
-    // (the pavilion shakes to their footfalls)
-    a.sc.events.emit('xerxes-elephants');
+  const callElephants = (f: Foot, g: G) => {
+    const h = heat(g);
+    xb(g, { beat: 'elephants', f });
     const n = h.rank >= 3 ? 3 : 2;
     for (let i = 0; i < n; i++) {
-      clockOf(a.sc).after(i * 500, () => {
-        if (!f.alive || !a.inWave()) return;
-        const t = a.spawn('elephant', rnd(a.alivePizzas()) ?? null);
+      g.clock.after(i * 500, () => {
+        if (!f.alive || !g.inWave()) return;
+        const t = g.waves.spawn('elephant', rnd(g.alivePizzas()) ?? null);
         if (t) elephants.push(t);
       });
     }
     wardFor = 14;
-    a.sc.time.delayedCall(600, () => f.alive && a.sfx('sfx_xerxes_guard'));
   };
 
-  const special = (f: Foot, a: Arena, m: XMove) => {
-    if (m === 'arrows') arrows(f, a);
-    else if (m === 'rhino') rhino(f, a);
-    else if (m === 'elephants') callElephants(f, a);
+  const special = (f: Foot, g: G, m: XMove) => {
+    if (m === 'arrows') arrows(f, g);
+    else if (m === 'rhino') rhino(f, g);
+    else if (m === 'elephants') callElephants(f, g);
     else {
       const seq: XMove[] = ['arrows', 'rhino', 'elephants'];
-      special(f, a, seq[cycle++ % 3]);
+      special(f, g, seq[cycle++ % 3]);
     }
   };
 
@@ -565,15 +586,15 @@ const xerxes = (): Brain => {
     names,
     info,
     cards,
-    upkeep(f, dt, a) {
+    upkeep(f, dt, g) {
       start(() => {
-        order = xplan(a.bossPhases());
+        order = xplan(g.bossPhases());
         names.splice(0, names.length, ...order.map((m) => XINFO[m][0]));
         info.splice(0, info.length, ...order.map((m) => XINFO[m][1]));
         cards.splice(0, cards.length, ...order.map((m) => XCARDS[m]));
-        a.bossMove(f, names[0], info[0]);
-        enterArena(a, 'xerxes');
-        entrance(a, f, {
+        bossMove(g, f, names[0], info[0]);
+        enterArena(g, 'xerxes');
+        entrance(g, f, {
           sfx: 'sfx_xerxes_enter',
           quip: 'I AM GENEROUS.',
           color: '#ffd23f',
@@ -583,9 +604,9 @@ const xerxes = (): Brain => {
           ms: 900,
           onLanded: () => {
             // (I AM GENEROUS.: the pavilion's gold glints)
-            a.sc.events.emit('xerxes-bribe');
-            scatter(a, f.x, f.y - 60, 'confetti', 20, { scale: 1, tints: [0xffd23f, 0xc8102e, 0x7a1a3a] });
-            clockOf(a.sc).after(900, () => (ready = true));
+            xb(g, { beat: 'bribe' });
+            xb(g, { beat: 'generous', f });
+            g.clock.after(900, () => (ready = true));
           },
         });
       });
@@ -593,51 +614,43 @@ const xerxes = (): Brain => {
       elephants = elephants.filter((o) => o.alive);
       wardFor = Math.max(0, wardFor - dt);
       const guarded = elephants.length > 0 && wardFor > 0;
-      if (guarded !== f.shielded && !f.puppet) shield(a, f, guarded);
-      if (guarded && !ward) {
-        ward = a.sc.add.image(f.x, f.cy, 'p_lx_ward').setScale(1.6).setAlpha(0.9);
-        a.underLayer.add(ward);
-        a.sc.tweens.add({ targets: ward, angle: 360, duration: 6000, repeat: -1 });
-      } else if (!guarded && ward) {
-        const w = ward;
-        ward = null;
-        a.sc.tweens.add({ targets: w, alpha: 0, scale: 2.2, duration: 300, onComplete: () => w.destroy() });
+      if (guarded !== f.shielded && !f.puppet) shield(g, f, guarded);
+      if (guarded && !warded) {
+        warded = true;
+        xb(g, { beat: 'wardUp', f });
+      } else if (!guarded && warded) {
+        warded = false;
+        xb(g, { beat: 'wardDown', f });
       }
-      ward?.setPosition(f.x, f.cy);
+      if (warded) xb(g, { beat: 'wardAt', f });
     },
-    onPhase(f, ph, a) {
-      a.sfx('sfx_xerxes_laugh');
+    onPhase(_f, _ph, g) {
+      xb(g, { beat: 'laugh' });
       moveT.t = 2;
-      void f;
-      void ph;
     },
-    update(f, dt, a) {
+    update(f, dt, g) {
       if (!ready) return;
-      const h = heat(a);
+      const h = heat(g);
       const m = order[Math.min(order.length, f.phase) - 1] ?? 'godking';
       moveT.every = h.cooldown(m === 'godking' ? 7 : m === 'elephants' ? 18 : m === 'rhino' ? 11 : 12);
-      if (moveT.tick(dt)) special(f, a, m);
+      if (moveT.tick(dt)) special(f, g, m);
       quipT -= dt;
       if (quipT <= 0) {
-        quipT = 12 + crand() * 6;
-        a.sfx('sfx_xerxes_laugh', { volume: 0.7 });
-        const line = cpick(['KNEEL, AND YOU MAY KEEP YOUR PIZZA.', 'A GOD-KING DOES NOT BLEED.', 'I AM GENEROUS.'])!;
-        a.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 190), line, '#ffd23f', 34);
-        // (a bribe: the pavilion's gold glints and coin spills from the tribute)
-        if (line !== 'A GOD-KING DOES NOT BLEED.') a.sc.events.emit('xerxes-bribe');
+        // (the next one's due when the view says: a cosmetic draw, as it always was)
+        const t: Taunt = { next: 12 };
+        xb(g, { beat: 'taunt', f, t });
+        quipT = t.next;
       }
     },
-    onDeath(f, a) {
+    onDeath(f, g) {
       bin.flush();
       for (const o of elephants) if (o.alive) o.die();
       elephants = [];
-      ward?.destroy();
-      ward = null;
-      shatter(a, f, { burst: 0xffd23f, tint: 0xfff0d0, sfx: 'sfx_xerxes_death', n: 12 });
-      scatter(a, f.cx, f.cy, 'confetti', 26, { scale: 1.2, tints: [0xffd23f, 0xc8102e, 0xe8b23a] });
-      a.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 170), 'A GOD-KING… BLEEDS…', '#ffd23f', 46);
+      warded = false;
+      g.dramatic(1);
+      xb(g, { beat: 'death', f });
     },
   };
 };
 
-export const brains: Record<string, () => Brain> = { immortalbrute, xerxes };
+export const LEONIDAS: Record<string, () => Brain<G>> = { immortalbrute, xerxes };

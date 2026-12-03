@@ -6,8 +6,6 @@
 import { brains as gotham } from './bosses/gotham';
 // ——— Nemesis bosses: the comic heroes' minis ———
 import { brains as comics } from './bosses/comics';
-// ——— Nemesis bosses: King Leonidas at the Hot Gates ———
-import { brains as leonidas } from './bosses/leonidas';
 import type { Brain, PhaseCard } from './bosses/kit';
 import { FIGHTS } from '../core/bosses/fights';
 import { titanFightArt } from '../content/art/titanFight';
@@ -24,8 +22,6 @@ const CARD_ART: Record<string, () => Record<string, () => HTMLCanvasElement>> = 
 Object.assign(BRAINS, gotham);
 // ——— Nemesis bosses: the comic heroes' minis ———
 Object.assign(BRAINS, comics);
-// ——— Nemesis bosses: King Leonidas at the Hot Gates ———
-Object.assign(BRAINS, leonidas);
 
 /** Dev boss lab: a boss's phase names and move info, without spawning it. */
 export function bossPhaseInfo(id: string, phases?: number): { names: string[]; info: string[]; fixed?: number; cards?: PhaseCard[]; cardArt?: () => Record<string, () => HTMLCanvasElement> } | null {

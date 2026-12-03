@@ -24,13 +24,13 @@
 // contrast, so the pizzas read. The space above the lanes and the table's back edge stay darker and calm, so the
 // volleys, the rhino and the elephants read against them.
 //
-// An arena, not a location: no waves. It answers the fight (the xerxes brain, src/game/bosses/leonidas.ts):
-// - 'xerxes-volley' (MY ARROWS WILL BLOT OUT THE SUN!): clouds of arrows sweep across the sky through the open sides,
+// An arena, not a location: no waves. It answers the fight (the xerxes fight's beats, src/core/bosses/leonidas.ts):
+// - 'arrows' (MY ARROWS WILL BLOT OUT THE SUN!): clouds of arrows sweep across the sky through the open sides,
 //   the sun is blotted out and the pavilion goes dark but for its fires, which lean and gutter in the gust;
-// - 'xerxes-rhino' (power: the rhino pawing 0.35, its charge 1): the ground shakes: dust sifts from the roof, the
+// - 'rhino' and 'charge' (power: the rhino pawing 0.35, its charge 1): the ground shakes: dust sifts from the roof, the
 //   parasol and the valance shudder, the tribute jingles and a coin rolls, the braziers throw sparks;
-// - 'xerxes-elephants' (BRING THE ELEPHANTS!): four heavy footfalls, each one shaking the pavilion harder;
-// - 'xerxes-bribe' (KNEEL, AND YOU MAY KEEP YOUR PIZZA. / I AM GENEROUS.): gold glints run over the throne, the
+// - 'elephants' (BRING THE ELEPHANTS!): four heavy footfalls, each one shaking the pavilion harder;
+// - 'bribe' and the bribing boasts, 'taunt' (KNEEL, AND YOU MAY KEEP YOUR PIZZA. / I AM GENEROUS.): gold glints run over the throne, the
 //   parasol and the tribute, coins spill from the open chest and roll, a warm light swells on the throne.
 // On the stages page it plays those cues itself.
 //
@@ -46,6 +46,8 @@
 // valance shudder, sparks jump from the braziers, dust sifts from the roof.
 
 import Phaser from 'phaser';
+import type { XerxesBeat } from '../../core/bosses/leonidas';
+import type { BossViews } from '../../game/view/bosses';
 import { type Air, type Ctx, type R, TY, W, airMix, calmLanes, castShadow, crevice, groundShadow, lightPool, polyPath, rim, vfill, vignetteAll, within } from '../../art/scene/kit';
 import type { SceneSpec } from '../../art/scene/layers';
 import { tableFalloff, tableSeam } from '../../art/scene/materials';
@@ -3429,7 +3431,7 @@ registerKitScene(XERXES, (k: KitLive) => {
   const throneGlow = k.glow(960, 420, 220, 0xffc060, 0, { into: top, sy: 1.2 });
   let bribe = 0;
 
-  // ——— the fight, heard (the xerxes brain, src/game/bosses/leonidas.ts) ———
+  // ——— the fight, heard (the xerxes fight, src/core/bosses/leonidas.ts) ———
   const inFight = 'core' in (k.sc as object);
   let darkT = -1;
   let gutter = 0;
@@ -3472,16 +3474,26 @@ registerKitScene(XERXES, (k: KitLive) => {
     roll(3);
     ewer.kick(0.6);
   };
+  // the xerxes fight (src/core/bosses/leonidas.ts) tells the scene through its beats (a game scene's choreography,
+  // src/game/view/bosses/leonidas.ts)
   const ev = k.sc.events;
-  ev.on('xerxes-volley', onVolley);
-  ev.on('xerxes-rhino', onRhino);
-  ev.on('xerxes-elephants', onElephants);
-  ev.on('xerxes-bribe', onBribe);
+  const views = (k.sc as unknown as { bossViews?: BossViews }).bossViews;
+  type Beat<K extends XerxesBeat['beat']> = Extract<XerxesBeat, { beat: K }>;
+  const offs = views
+    ? [
+        views.on<Beat<'arrows'>>('xerxes', 'arrows', () => onVolley()),
+        views.on<Beat<'rhino'>>('xerxes', 'rhino', (e) => onRhino(e.power)),
+        views.on<Beat<'charge'>>('xerxes', 'charge', (e) => onRhino(e.power)),
+        views.on<Beat<'elephants'>>('xerxes', 'elephants', () => onElephants()),
+        views.on<Beat<'bribe'>>('xerxes', 'bribe', () => onBribe()),
+        // (his boast, as the view picked it: every line but one is a bribe)
+        views.on<Beat<'taunt'>>('xerxes', 'taunt', (e) => {
+          if (e.t.line !== 'A GOD-KING DOES NOT BLEED.') onBribe();
+        }),
+      ]
+    : [];
   const unlisten = () => {
-    ev.off('xerxes-volley', onVolley);
-    ev.off('xerxes-rhino', onRhino);
-    ev.off('xerxes-elephants', onElephants);
-    ev.off('xerxes-bribe', onBribe);
+    offs.forEach((off) => off());
     ev.off(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);

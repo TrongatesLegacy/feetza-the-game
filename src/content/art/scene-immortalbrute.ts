@@ -20,13 +20,13 @@
 // The space above the lanes and the table's back edge stay dark and calm, so the whirling blade and the marching
 // horde read against them.
 //
-// An arena, not a location: no waves. It answers the fight (the immortalbrute brain, src/game/bosses/leonidas.ts):
-// - 'brute-horde' (THE HORDE MARCHES!): the torch column surges (a wave of light runs up it, its flames flare and it
+// An arena, not a location: no waves. It answers the fight (the immortalbrute fight's beats, src/core/bosses/leonidas.ts):
+// - 'horn' (THE HORDE MARCHES!): the torch column surges (a wave of light runs up it, its flames flare and it
 //   quickens), the trees on the slope catch its light, the owl takes off, and the war horn's echo comes back off the
 //   crags;
-// - 'brute-whirl' (WHIRL!): the trees thrash: the oak's and the pine's boughs swing hard, leaves and needles shower
+// - 'whirl' (WHIRL!): the trees thrash: the oak's and the pine's boughs swing hard, leaves and needles shower
 //   down, the mist is torn along the gorge;
-// - 'brute-feed' (FEED ME!): a cold gust: the moonlight dims, the torches gutter, the sentry's embers flare and
+// - 'feed' (FEED ME!): a cold gust: the moonlight dims, the torches gutter, the sentry's embers flare and
 //   throw sparks, the smoke is flattened.
 // On the stages page it plays those cues itself.
 //
@@ -43,6 +43,8 @@
 // needles shower off the boughs, which swing; the owl flaps off; the embers jump.
 
 import Phaser from 'phaser';
+import type { BruteBeat } from '../../core/bosses/leonidas';
+import type { BossViews } from '../../game/view/bosses';
 import { type Air, type Ctx, type R, TY, W, airMix, calmLanes, castShadow, crevice, creviceV, groundShadow, lightPool, polyPath, rim, vfill, vignetteAll, within } from '../../art/scene/kit';
 import type { SceneSpec } from '../../art/scene/layers';
 import { grain, tableFalloff, tableSeam } from '../../art/scene/materials';
@@ -2945,7 +2947,7 @@ registerKitScene(IMMORTALBRUTE, (k: KitLive) => {
   const dim = k.wash(0x4a5890, 0, MUL, top);
   const moonGlow = k.glow(IB.moon.x, IB.moon.y, 170, 0xb8c8ff, 0.1, { into: top });
 
-  // ——— the fight, heard (the immortalbrute brain, src/game/bosses/leonidas.ts) ———
+  // ——— the fight, heard (the immortalbrute fight, src/core/bosses/leonidas.ts) ———
   const inFight = 'core' in (k.sc as object);
   const onHorde = () => {
     surge = 1;
@@ -2965,14 +2967,20 @@ registerKitScene(IMMORTALBRUTE, (k: KitLive) => {
     flare = 1;
     for (let i = 0; i < 26; i++) embers.spawn({ x: fx + (crand() - 0.5) * 40, y: fy - 4, vx: 40 + crand() * 80, vy: -60 - crand() * 140, life: 1.6 + crand(), r0: 1.4, r1: 0.4, a: 1, tint: 0xffa040, drag: 0.6, grav: -10, fade: 0.05 });
   };
+  // the immortalbrute fight (src/core/bosses/leonidas.ts) tells the scene through its beats (a game scene's
+  // choreography, src/game/view/bosses/leonidas.ts)
   const ev = k.sc.events;
-  ev.on('brute-horde', onHorde);
-  ev.on('brute-whirl', onWhirl);
-  ev.on('brute-feed', onFeed);
+  const views = (k.sc as unknown as { bossViews?: BossViews }).bossViews;
+  type Beat<K extends BruteBeat['beat']> = Extract<BruteBeat, { beat: K }>;
+  const offs = views
+    ? [
+        views.on<Beat<'horn'>>('immortalbrute', 'horn', () => onHorde()),
+        views.on<Beat<'whirl'>>('immortalbrute', 'whirl', () => onWhirl()),
+        views.on<Beat<'feed'>>('immortalbrute', 'feed', () => onFeed()),
+      ]
+    : [];
   const unlisten = () => {
-    ev.off('brute-horde', onHorde);
-    ev.off('brute-whirl', onWhirl);
-    ev.off('brute-feed', onFeed);
+    offs.forEach((off) => off());
     ev.off(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);

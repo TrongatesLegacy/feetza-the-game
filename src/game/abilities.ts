@@ -5110,7 +5110,7 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Wind(Colour.Tawny),
   ),
-  // ——— Nemesis: King Leonidas at the Hot Gates (src/game/bosses/leonidas.ts) ———
+  // ——— Nemesis: King Leonidas at the Hot Gates (src/core/bosses/leonidas.ts) ———
   'place:hotgates': Ability(
     'This Is Where We Hold',
     [
