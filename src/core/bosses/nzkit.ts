@@ -1,4 +1,4 @@
-// The nemesis fights' shared helpers, in the core (docs/core-split-plan.md, stage 6): the arena swap, an entrance that
+// The nemesis fights' shared helpers, in the core: the arena swap, an entrance that
 // drops the boss in, a Mild-friendly pizza hit and a once-only first step, as plain state and rules on the game clock.
 // What they look like is src/game/view/bosses/nzkit.ts, told through these beats (`NzBeat`, fight 'nzkit').
 

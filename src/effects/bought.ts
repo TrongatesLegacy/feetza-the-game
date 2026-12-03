@@ -1,4 +1,4 @@
-// Effect.Bought: the moment a Golden Menu item is bought (docs/effects-plan.md, "The Pizzeria and the Golden Menu").
+// Effect.Bought: the moment a Golden Menu item is bought.
 // Its actions are run actions (src/effects/runActions.ts), run by the shop (src/core/shop.ts golden) in the order
 // listed; an action on Target.ChosenPizza opens the shop's pizza picker first, and the item is paid for once a pizza is
 // picked.

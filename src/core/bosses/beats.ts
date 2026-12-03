@@ -1,4 +1,4 @@
-// A fight's beats (docs/core-split-plan.md, "The bosses: the hardest part"): the fight's timeline (src/core/bosses/)
+// A fight's beats: the fight's timeline (src/core/bosses/)
 // names each moment as it happens (a wind-up, a landing, a prop cleared) with the numbers its look needs, and its view
 // (src/game/view/bosses/) plays the choreography for it: squash and stretch, the impact word, rings, shakes, the
 // camera, the music cue. The core never draws; the view never changes the state.

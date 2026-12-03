@@ -1,5 +1,5 @@
 // The pizza perks' rules (Effect.Rule, src/effects/rule.ts), as the scene asks for them: by the rule's typed name, for
-// a pizza or for the table, never for a perk by name (docs/effects-plan.md, step 4). The rules are declared with the
+// a pizza or for the table, never for a perk by name. The rules are declared with the
 // perks' other effects (on each pizza: src/game/perkEffects.ts gathers them); this indexes them once.
 //
 //   ruleOf(p, Rule.ThickCrust)    the chance p's perk blocks a stomp now (undefined: it has none, or its perk is off)

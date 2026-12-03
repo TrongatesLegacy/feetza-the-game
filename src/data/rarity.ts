@@ -1,6 +1,6 @@
 // Rarity: the four tiers by name (Rarity.Common … Rarity.Legendary) and one definition for each (RARITY_DEFS), the one
 // place everything rarity-keyed lives: its order and label, the toppings' deal weight, colour, price and first wave,
-// and the pizzas' tier frame, odds and prices (docs/pizza-plan.md). A rarity missing a field doesn't compile.
+// and the pizzas' tier frame, odds and prices. A rarity missing a field doesn't compile.
 //
 // The names are the strings saves, CSS classes (`.card.epic`) and the golden snapshot already use ('epic'), so
 // nothing stored changes; code never types them: Rarity.Epic, Rarity.atLeast(r, Rarity.Epic), Rarity.next(r).
@@ -38,7 +38,7 @@ export interface RarityDef {
   latePerWave: PerWave;
   /** The first shop (wave cleared) a topping of this rarity can be dealt in. */
   from: number;
-  // ——— pizzas (docs/pizza-plan.md) ———
+  // ——— pizzas ———
   pizza: {
     /** Its frame wherever a pizza card is shown (src/ui/pizzaTier.ts) and its portrait's plate (src/art/pizzaArt.ts). */
     look: TierLook;

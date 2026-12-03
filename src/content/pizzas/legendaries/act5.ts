@@ -1,4 +1,4 @@
-// The pizza plan's step 5, batch 5 (docs/pizza-plan.md, section 16): Act 5's Legendaries, from Sea and Skates' Pier
+// The pizza plan's step 5, batch 5: Act 5's Legendaries, from Sea and Skates' Pier
 // (the Jellyfish Flip-Flop, the Kraken) and Rink (Milkshake Max, the Queen of the Rink), whose boss, the Queen, guards
 // the Pizzeria's gate. Two of the draft's themes were Act 6's (the Yeti's slopes and the Cellar), so those two were
 // re-themed to Act 5 with their perks and routes kept (section 16):

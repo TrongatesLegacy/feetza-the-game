@@ -1,4 +1,4 @@
-// The fights of Act 7 · Comics, in the core (docs/core-split-plan.md, stage 6): Lex Lugtoe (mini, wave 63), Doomstomp
+// The fights of Act 7 · Comics, in the core: Lex Lugtoe (mini, wave 63), Doomstomp
 // (65), Ultoe (mini, 68) and Thanfoot (70). Each is a brain with the `Game` as its arena: its moves are timelines on the
 // game clock, its props core clickables, its outcomes commands on the game; each moment it names is a beat
 // (`<Fight>Beat` below) whose choreography is src/game/view/bosses/act7.ts (with the act's comic layer, its speech

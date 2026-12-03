@@ -1,4 +1,4 @@
-// effects/no-gameplay-in-timers (docs/core-split-plan.md, stage 2): no gameplay on a scene timer or a real-time clock.
+// effects/no-gameplay-in-timers: no gameplay on a scene timer or a real-time clock.
 // Phaser's scene timers (`time.delayedCall`, `time.addEvent`) and the page's (`setTimeout`, `setInterval`) run in real
 // time: not slowed by the world's hit-stop, slow-mo or Speed Force, and the game core (which runs without Phaser) has
 // none of them. Gameplay that happens later runs on the game clock: `clockOf(scene).after(ms, fn)` or

@@ -1,4 +1,4 @@
-// Act 10's Legendaries' show-piece living peels (docs/pizza-plan.md, section 22), plugged into the pizza peels' living
+// Act 10's Legendaries' show-piece living peels, plugged into the pizza peels' living
 // pie (LEGEND_PEEL in src/art/peelPizza.ts):
 // - The Proprietor's Deed: his gold light round the pie, gold coins rising off it and turning, the deed at its back
 //   with his seal; its smack stamps the seal on the deed and a fountain of coins bursts off the board.

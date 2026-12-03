@@ -1,4 +1,4 @@
-// Effect.ShopPrice: a price rule of the shop's that a topping turns on (docs/effects-plan.md, step 3). The shop's sums
+// Effect.ShopPrice: a price rule of the shop's that a topping turns on. The shop's sums
 // (src/game/shopDeals.ts: toppingDiscount, rerollPrice, counterPrice) ask the run for the rule (Run.shopPrice: how
 // much off, its cap, the level it's held at), never for the topping.
 //

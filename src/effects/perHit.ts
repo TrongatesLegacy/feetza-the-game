@@ -1,5 +1,5 @@
-// Effect.PerHit: a number worked out hit by hit, because it depends on the foot, the pizza or the moment
-// (docs/effects-plan.md, step 3): the damage a hit does, the tips and score a kill pays, how far a smack knocks, the
+// Effect.PerHit: a number worked out hit by hit, because it depends on the foot, the pizza or the moment:
+// the damage a hit does, the tips and score a kill pays, how far a smack knocks, the
 // follow-up smack chance. Table-wide numbers the scene reads as it goes (shiny feet, events, drops, Golden Menu prices)
 // fold the same way, with no foot.
 //

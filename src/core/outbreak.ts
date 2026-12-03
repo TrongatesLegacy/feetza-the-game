@@ -1,6 +1,5 @@
 // Zombie Outbreak: the Zombie Toes peel's ability, and the zombie perk every zombified foot peel adds to its foot's
-// own (src/game/abilities.ts, ZOMBIE_PERK for the numbers). Its rules, in the core (plain state, no Phaser:
-// docs/core-split-plan.md, stage 4); what it looks and sounds like is src/game/outbreakView.ts, told through OutbreakLook.
+// own (src/game/abilities.ts, ZOMBIE_PERK for the numbers). Its rules, in the core (plain state, no Phaser); what it looks and sounds like is src/game/outbreakView.ts, told through OutbreakLook.
 //
 // - A kill: a chance to heal a slice on the weakest pizza.
 // - A smack that lands on an ordinary foot (canZombify: no boss, boss fight piece, undead or zombie): a chance to turn

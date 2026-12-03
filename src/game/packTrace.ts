@@ -1,6 +1,6 @@
 // Dev-only: what the art prebuild needs to know about each pack unit's dependencies beyond the code that runs while
-// it's painted (the prebuild's runner sees that through the DevTools protocol's coverage). See docs/prebuild.md,
-// "Per-unit versions".
+// it's painted (the prebuild's runner sees that through the DevTools protocol's coverage). How units, versions and
+// dependencies work: scripts/prebuild/run.mjs.
 //
 // - Registries (`traced`, `tracedMap`): content modules register drawers, styles, scene specs and so on at load
 //   time, and painters look them up by key. In dev, each registration notes the source files on its call stack

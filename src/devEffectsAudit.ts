@@ -1,4 +1,4 @@
-// F.effectsAudit() (docs/effects-plan.md, steps 3 and 4): every item (toppings, pizzas, peels) through the effect
+// F.effectsAudit(): every item (toppings, pizzas, peels) through the effect
 // adapters, on the live Game scene (F.startGame first). `npm run golden` (so `npm run check`) runs it headless and fails
 // on any problem (problemsOf). It reports:
 // - items that declare no effect (a problem: every item declares at least one, and the types say so too);

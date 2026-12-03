@@ -1,4 +1,4 @@
-// The core's random streams (docs/core-split-plan.md, "The target": rng.ts). `play` is the gameplay stream: every
+// The core's random streams. `play` is the gameplay stream: every
 // gameplay roll and pick in the core draws from it, never from Math.random directly. Looks draw from the view's own
 // cosmetic generator (src/systems/cosmeticRandom.ts: crand, cpick), which the core never sees.
 //

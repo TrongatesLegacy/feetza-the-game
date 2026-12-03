@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Before/after timings for the art packs (docs/prebuild.md): for each mode (packs, then ?noPacks), a fresh Chrome
+// Before/after timings for the art packs: for each mode (packs, then ?noPacks), a fresh Chrome
 // profile (nothing in the art cache, nothing in the HTTP cache) on the dev server:
 //   boot     page load → the title's art built (performance mark feetza:art), and its main-thread long tasks;
 //   locker   the Peel Locker opened cold → every tile on screen showing its thumbnail; then scrolled through to the

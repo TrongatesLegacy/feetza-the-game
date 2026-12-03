@@ -1,4 +1,4 @@
-// The pizza plan's step 5, batch 7 (docs/pizza-plan.md, section 19): Act 7's Legendaries, from the Comics act's
+// The pizza plan's step 5, batch 7: Act 7's Legendaries, from the Comics act's
 // Metropizza Rooftops (Lex Lugtoe, Doomstomp) and Doom Lab (Ultoe, Thanfoot), and the two nemesis variants of them
 // that the act's heroes bring: Captain Pizzeria's Red Sole in the HYDRANT Bunker under the Doom Lab (wave 68), and
 // Batpeel's Goth-Ham Rooftops in place of Metropizza (waves 61–65). All three fit Act 7 as drafted:

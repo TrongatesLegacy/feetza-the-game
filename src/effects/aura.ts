@@ -1,4 +1,4 @@
-// Effect.Aura: something continuous a perk does to a foot, every frame it holds (docs/effects-plan.md, step 3). The bus
+// Effect.Aura: something continuous a perk does to a foot, every frame it holds. The bus
 // asks it once a frame for each foot standing on the field (GameEvent.FootTick): Chicken Pesto's growing slow, Chorizo
 // & Pepper's flare, Inferno Calzone's smoulder over the pizza the foot is above; Tikka Time Machine's freeze and
 // Burrata's phase heal across the field. Its actions work on Target.InAura; an Action.Otherwise among them runs on a

@@ -1,4 +1,4 @@
-// effects/core-is-plain (docs/core-split-plan.md, stage 3): the game's core (src/core/) is plain TypeScript. Its files
+// effects/core-is-plain: the game's core (src/core/) is plain TypeScript. Its files
 // import nothing from Phaser and touch nothing of the page, so the core can run without a view (stage 7 runs it in
 // Node). The picture of a foot or a pizza is src/game/view/, told what happens through the core's Look interfaces.
 //
@@ -99,7 +99,7 @@ export default {
     docs: { description: 'The core (src/core/) imports nothing from Phaser and uses nothing of the page.' },
     schema: [],
     messages: {
-      phaser: 'The core imports nothing from Phaser: {{what}}. Its picture goes in src/game/view/, told through a Look (docs/core-split-plan.md, stage 3).',
+      phaser: 'The core imports nothing from Phaser: {{what}}. Its picture goes in src/game/view/, told through a Look.',
       reaches: 'This import reaches Phaser when the code runs: {{chain}}. Move what the core needs out of the Phaser file (as src/core/waveEvents.ts did), or take it as a type.',
       dom: 'The core uses nothing of the page: {{what}}. The view does that (src/game/view/), or a host the core is given.',
     },

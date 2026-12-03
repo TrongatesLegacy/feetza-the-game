@@ -1,4 +1,4 @@
-// The actions' and triggers' words (docs/effects-plan.md, "Card text"): what a trigger and its actions say, in three
+// The actions' and triggers' words: what a trigger and its actions say, in three
 // registers, so every place an item's text shows reads it from its effects:
 //
 // - 'card': a topping's shop card, short ("Every 6s: hit 2 random feet for 1.5×, then burn them (1×/s, 3s).");

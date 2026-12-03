@@ -4,7 +4,7 @@
 // pizza declares, and npm run golden checks it's in that file). Their types, builder and helpers are in
 // src/data/pizzaDefs.ts, their typed names in src/data/pizzaNames.ts.
 //
-// A new pizza: declare it in its file (docs/pizza-plan.md, section 18), and add its id at the end of PIZZA_ORDER.
+// A new pizza: declare it in its file, and add its id at the end of PIZZA_ORDER.
 
 import { inOrder } from '../data/itemOrder';
 import type { PizzaType } from '../data/pizzaDefs';

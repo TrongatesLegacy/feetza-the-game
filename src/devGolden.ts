@@ -1,4 +1,4 @@
-// The golden check's builds (dev only; scripts/golden/run.mjs drives it, docs/effects-plan.md): the run's Stats for a
+// The golden check's builds (dev only; scripts/golden/run.mjs drives it): the run's Stats for a
 // large fixed set of builds, worked out by the game's own stats (core.build.compute(), src/core/build.ts) on a live Game scene. Every topping alone at
 // level 1 and at its max, every pizza perk alone plain and enhanced, 200 seeded mixed builds (pizzas, toppings, the
 // Pizzeria's upgrades, peels, the growing values' counts), Napoletana, the Ghost's possession and Echo Slice. The

@@ -1,4 +1,4 @@
-// The counter's tier moments (docs/pizza-plan.md, "When it's dealt" and "When it's bought or unlocked"):
+// The counter's tier moments:
 // - dealt: a Common comes in as any card does; a Rare's frame catches the light with a soft chime; an Epic flips in
 //   with a burst of sparkles and a rising note; a Legendary's is a hook (LEGENDARY_COUNTER) that step 5 fills in,
 //   showing the Epic's moment in gold until then;

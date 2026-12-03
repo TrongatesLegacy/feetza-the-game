@@ -1,4 +1,4 @@
-// Jörmungandr, the world serpent (Act 8's Bifröst mini-boss, stage 16), in the core (docs/core-split-plan.md, stage 6):
+// Jörmungandr, the world serpent (Act 8's Bifröst mini-boss, stage 16), in the core:
 // a brain with the `Game` as its arena. His head rises out of the sea behind the table to bite a pizza (or rears back
 // to breathe frost at one), dazed when it's smacked enough; a coil wraps a pizza and squeezes it (phase 2); he spits
 // venom at the peel (phase 3). The head's place, pose and cycle are this fight's state; each moment it names is a beat

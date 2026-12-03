@@ -38,7 +38,7 @@ SYN_PRIMARY = {'sfx_tosssoft', 'sfx_tossflick', 'sfx_tossspin', 'sfx_tossheavy',
 
 out, repo = sys.argv[1], sys.argv[2]
 rep = json.load(open(os.path.join(out, 'report.json')))
-# Files since re-made from real recordings by scripts/real-sfx/build.py (the audio pass, docs/audio-audit.md): not
+# Files since re-made from real recordings by scripts/real-sfx/build.py (the audio pass): not
 # copied over, so running this again doesn't put the synthesized versions back.
 REAL = {
     'sfx_hitsplat', 'sfx_hitsqueak', 'sfx_rollrumble', 'sfx_tossrope',

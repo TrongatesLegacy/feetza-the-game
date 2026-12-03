@@ -1,4 +1,4 @@
-// A topping's card text, generated from what it declares (docs/effects-plan.md, "Card text"). Every place topping
+// A topping's card text, generated from what it declares. Every place topping
 // text shows reads this one function: the shop's cards, the pick and slots windows, the level-up toasts, Your Toppings,
 // the STATS tab's chips and tips, and the Pizzeria's Toppings tab.
 //

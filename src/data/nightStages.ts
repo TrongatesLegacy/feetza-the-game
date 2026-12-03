@@ -1,6 +1,6 @@
 // The night stages, written once (data: only the stages and the nemesis table, src/game/nemesis.ts, under it): the places whose backdrops are a night sky (or no sky at all, deep
 // underground), and their boss arenas. Batpeel's Signal shows on them, Moon Knife's Moonlit and his goal count them,
-// the Nyx god's passive reads them, Midnight Slice marks every foot on them (docs/pizza-plan.md, section 19) and Night
+// the Nyx god's passive reads them, Midnight Slice marks every foot on them and Night
 // Shift's +20% counts on them (Cond.NightStage).
 // Indoor stages with a daytime or no view don't count. The nemesis places that stand in for a night stage count too:
 // Batpeel's Goth-Ham Rooftops (with Bunion's and the Jokester's arenas) for Metropizza, the Cheetoe's Night

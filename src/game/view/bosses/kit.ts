@@ -1,4 +1,4 @@
-// The fights' shared kit, drawn (docs/core-split-plan.md, stage 6): the markers, hit-counter props, wind-ups, shields,
+// The fights' shared kit, drawn: the markers, hit-counter props, wind-ups, shields,
 // twins and lane takeovers of src/core/bosses/kit.ts, played from its beats. Looks only: nothing here changes the
 // state. Cosmetic randomness is crand.
 

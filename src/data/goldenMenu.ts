@@ -1,5 +1,4 @@
-// The shop's Golden Menu: items bought with banked Golden Crusts, one a shop (docs/effects-plan.md, "The Pizzeria and
-// the Golden Menu"). Each declares what it does when it's bought as effects (Effect.Bought and its run actions,
+// The shop's Golden Menu: items bought with banked Golden Crusts, one a shop. Each declares what it does when it's bought as effects (Effect.Bought and its run actions,
 // src/effects/runActions.ts), which the shop runs (src/core/shop.ts golden) and whose words are its text (goldenText,
 // src/game/shopText.ts). Whether it's on offer comes from them too: an action that can't be done now says why (the
 // heat's rebakes, the rarity not dealt yet, freshness off; no pizza lost, every pizza enhanced), and `perRun` limits

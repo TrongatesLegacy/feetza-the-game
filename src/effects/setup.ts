@@ -1,5 +1,4 @@
-// Effect.Setup: a number the run starts from that isn't a stat (docs/effects-plan.md, "The Pizzeria and the Golden
-// Menu"): the slices a pizza is baked with, the pizzas on the table at the start, the topping cards a shop deals before
+// Effect.Setup: a number the run starts from that isn't a stat: the slices a pizza is baked with, the pizzas on the table at the start, the topping cards a shop deals before
 // anything changes them. The game asks for the number by its typed name (setupOf in src/data/meta.ts: the base here
 // plus what the Pizzeria's upgrades add at their levels), never for an upgrade.
 //

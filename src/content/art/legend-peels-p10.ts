@@ -1,4 +1,4 @@
-// Act 3's Legendaries' show-piece living peels (docs/pizza-plan.md, section 14), plugged into the pizza peels' living
+// Act 3's Legendaries' show-piece living peels, plugged into the pizza peels' living
 // pie (LEGEND_PEEL in src/art/peelPizza.ts):
 // - Cosmic Crouton Supreme: a violet nebula glow, stars twinkling, the crouton moon tumbling round the pie on its
 //   orbit (behind it at the back, in front at the front); its smack tears a crouton portal open beside the board,

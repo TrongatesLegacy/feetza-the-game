@@ -1,4 +1,4 @@
-// What hits and happens without a smack, every step (docs/core-split-plan.md, stage 5: the peel's part): the orbiting
+// What hits and happens without a smack, every step: the orbiting
 // cutters (round the peel), the olives (thrown from a pizza at the lowest foot, landing on the game clock), the garlic
 // aura and Tarte Flambée's heat, burns, a guard shield snuffing them, stink, cheering, the pace a foot comes down at,
 // regrowing slices; and each foot's own upkeep (`footTick`: magnets pulling the pointer, medics healing, Tandoori's

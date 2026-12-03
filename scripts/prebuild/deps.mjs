@@ -1,4 +1,4 @@
-// The art packs' per-unit versions (docs/prebuild.md, "Per-unit versions"). Shared by the prebuild's runner
+// The art packs' per-unit versions. Shared by the prebuild's runner
 // (scripts/prebuild/run.mjs: which units to paint again) and vite.config.ts (virtual:pack-versions: which packed
 // units this build may serve).
 //

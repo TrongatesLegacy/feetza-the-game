@@ -1,4 +1,4 @@
-// What a peel ability or a topping proc did, as events (docs/effects-plan.md, step 3: effects never draw). The core
+// What a peel ability or a topping proc did, as events. The core
 // runs the effects (src/core/peel.ts, Peel.run: damage, burns, slows, stuns, marks, chains, finishes, shields, blasts) and
 // fires one of these for each thing that shows; the ability visuals (src/game/abilityFx.ts) listen and play it. The
 // events fire at the moment the old drawing calls did, in the same order, so the cosmetic generator draws the same.

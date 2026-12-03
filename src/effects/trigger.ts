@@ -1,4 +1,4 @@
-// What every trigger kind shares (docs/effects-plan.md): who fires (the scope), the off-switches, counted and
+// What every trigger kind shares: who fires (the scope), the off-switches, counted and
 // once-a-wave triggers, the chance, and running the actions. Each kind (onKill.ts, onSmack.ts…) is a few lines on top.
 //
 // A trigger is its moment, an optional chance, and one or more actions; its options are chains:

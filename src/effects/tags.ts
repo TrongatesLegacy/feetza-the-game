@@ -1,5 +1,5 @@
 // Tags: what an effect is, for searches ("which items freeze feet?", "what can Echo Slice copy?") and the step 4
-// audit (docs/effects-plan.md). Typed makers, so a search can't ask for a tag that no effect gives:
+// audit. Typed makers, so a search can't ask for a tag that no effect gives:
 //
 //   Tag.Stat(Stat.Damage)  'stat:damage'          Tag.Trigger(TriggerKind.OnKill)  'trigger:onKill'
 //   Tag.Status('freeze')   'status:freeze'        Tag.Cond('bossLike')             'cond:bossLike'

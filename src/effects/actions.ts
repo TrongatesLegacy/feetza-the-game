@@ -1,4 +1,4 @@
-// Shared actions (docs/effects-plan.md, "Procs and peel abilities"): what a trigger does when it fires, as typed data.
+// Shared actions: what a trigger does when it fires, as typed data.
 // Every trigger takes one or more actions after its own fields, and every action names what it works on (a Target):
 //
 //   Effect.Every(

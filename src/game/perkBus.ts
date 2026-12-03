@@ -1,4 +1,4 @@
-// The trigger bus (docs/effects-plan.md, step 2): the pizza perks' trigger effects (src/game/perkEffects.ts)
+// The trigger bus: the pizza perks' trigger effects (src/game/perkEffects.ts)
 // subscribe here once, and PizzaPerkKit fires each moment on it (a kill, a smack, a stomp, a wave's start…). The bus
 // gives each effect its PlayCtx: who grants the perk now and how strongly (the scopes), the conditions' view of the
 // field, the one gameplay roll, and the shared actions through the kit (ActionHost).

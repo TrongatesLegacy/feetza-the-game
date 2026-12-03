@@ -1,4 +1,4 @@
-// Act 9's Legendaries' show-piece living peels (docs/pizza-plan.md, section 21), plugged into the pizza peels' living
+// Act 9's Legendaries' show-piece living peels, plugged into the pizza peels' living
 // pie (LEGEND_PEEL in src/art/peelPizza.ts):
 // - Gorgon's Last Look: a green glare round the pie, snake shadows swirling round it, her gorgoneion at its back with
 //   its eyes lit; its smack opens her eyes wide and a green glare flashes across the board, stone chips flying.

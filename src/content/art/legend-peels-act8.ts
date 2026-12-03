@@ -1,4 +1,4 @@
-// Act 8's Legendaries' show-piece living peels (docs/pizza-plan.md, section 20), plugged into the pizza peels' living
+// Act 8's Legendaries' show-piece living peels, plugged into the pizza peels' living
 // pie (LEGEND_PEEL in src/art/peelPizza.ts):
 // - Bifröst Rainbow: the Bifröst arching behind the pie, its colours breathing, prism glints drifting up; its smack
 //   sends a bead of rainbow light running over the arch and a ripple of the seven colours out across the board.

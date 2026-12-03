@@ -1,5 +1,4 @@
-// Zombie Outbreak's looks and sounds: the choreography of the rules in src/core/outbreak.ts (docs/core-split-plan.md,
-// stage 4). Each friendly zombie's rotting look (src/game/zombieArt.ts) and leg badge (src/game/legBadge.ts: a heart,
+// Zombie Outbreak's looks and sounds: the choreography of the rules in src/core/outbreak.ts. Each friendly zombie's rotting look (src/game/zombieArt.ts) and leg badge (src/game/legBadge.ts: a heart,
 // HUNT with a countdown ring, BITE!, then BOOM! on a flashing fuse), the jaws, the hearts flying to the pizzas, and the
 // burst: a green-black gore burst with chunks, a shockwave ring and a splat on the floor. It decides nothing; cosmetic
 // randomness is crand() (and cosmetic() round the shared effects).

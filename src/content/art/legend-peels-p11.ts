@@ -1,4 +1,4 @@
-// Act 4's Legendaries' show-piece living peels (docs/pizza-plan.md, section 15), plugged into the pizza peels' living
+// Act 4's Legendaries' show-piece living peels, plugged into the pizza peels' living
 // pie (LEGEND_PEEL in src/art/peelPizza.ts):
 // - Pigeon King's Catch: Old Town's gas-lamp glow on a night-blue board, the King's pigeon circling the pie (behind it
 //   at the back, in front at the front), wings beating, a feather drifting; its smack sends the pigeon swooping down

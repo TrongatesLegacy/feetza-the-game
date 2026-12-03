@@ -1,5 +1,4 @@
-// Act 2's Legendaries' rules (docs/pizza-plan.md, section 13), in the core (plain state, no Phaser: docs/core-split-plan.md,
-// stage 4), run by the Legendary kit (src/game/pizzaLegends.ts). What they look and sound like is
+// Act 2's Legendaries' rules, in the core (plain state, no Phaser), run by the Legendary kit (src/game/pizzaLegends.ts). What they look and sound like is
 // src/game/legendView2.ts: this file decides who, when and how hard; the view only draws what it's told.
 //
 // - Big Top Pie (bigTopCannon): every 20 s of wave with a foot on the table (enhanced 13; two copies twice as often)
@@ -16,8 +15,7 @@
 //   back (one for each Tidal Tiki on the table). One tide however many copies.
 //
 // One hit still lands on a picture's time: the cannon pie's flight is its picture's Phaser tween (360 ms), and the
-// view calls `land` as it ends (as it always did; moving it onto the game clock shifts seeded runs: docs/core-split-plan.md,
-// "Stage 4: what was built", the debt list).
+// view calls `land` as it ends (as it always did; moving it onto the game clock shifts seeded runs).
 //
 // Gameplay randomness is rng.play (src/core/rng.ts; none is needed here), cosmetic crand (the view's); gameplay timing is on the
 // game clock, but for the pie's flight above.

@@ -1,4 +1,4 @@
-// A screen pass for the Act 3 Legendaries' big moments (docs/pizza-plan.md, section 14), on the scene's camera:
+// A screen pass for the Act 3 Legendaries' big moments, on the scene's camera:
 // - the Black Olive Hole's lensing: round its event horizon the table, the feet and the backdrop are bent towards it
 //   (light from further out pulled into a bright ring round the black, twisted a little by its spin);
 // - a ripple: a ring of hot air rolling out from a point (the Roar Roast's roar).

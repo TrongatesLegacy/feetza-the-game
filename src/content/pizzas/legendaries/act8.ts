@@ -1,4 +1,4 @@
-// The pizza plan's step 5, batch 8 (docs/pizza-plan.md, section 20): Act 8's Legendaries, from the Norse act's
+// The pizza plan's step 5, batch 8: Act 8's Legendaries, from the Norse act's
 // Jotunheim Ice Fields (Fenrir, Thrym) and the Bifröst (Jörmungandr, Surtr). All three fit Act 8 as drafted:
 //   L19 Bifröst Rainbow (Pizzeria, once Surtr is beaten on Hot or hotter): the Bifröst itself, Heimdall's horn at
 //       its end and Surtr's fire at the other; each wave its rainbow links the weakest pizza and the strongest, and a

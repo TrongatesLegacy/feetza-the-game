@@ -1,5 +1,4 @@
-// What a peel or a topping can throw (Action.Throw), and how it flies (docs/effects-plan.md, "Procs and peel
-// abilities"). The prop and its flight are gameplay (where the hits land, and when), so they're the action's own;
+// What a peel or a topping can throw (Action.Throw), and how it flies. The prop and its flight are gameplay (where the hits land, and when), so they're the action's own;
 // what it looks like is the item's look and the prop's art (t_<prop>, src/content/props/throws.ts).
 //
 //   Action.Throw(Prop.Tomato, Flight.Bounce(Unit.Mult(1.5), Unit.Mult(1)), Unit.Mult(2), Target.Random(1))

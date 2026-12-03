@@ -1,4 +1,4 @@
-// A foot's picture (docs/core-split-plan.md, stage 3): the leg, the art and the cuff, its rig and live art, shadow,
+// A foot's picture: the leg, the art and the cuff, its rig and live art, shadow,
 // health bar, trait icons, stun stars, glows and tints. It draws the foot's state (src/core/foot.ts) and is told what
 // happens to it (FootLook); it never changes the state.
 
@@ -570,7 +570,7 @@ export class FootView implements FootLook {
     }
   }
 
-  // ——— Drawn between steps (docs/core-split-plan.md, stage 2) ———
+  // ——— Drawn between steps ———
   // The world moves on fixed steps (60 a second) and a frame can fall between two of them: the foot's picture is then
   // drawn that far between where it was as the last step began and where it ended, so its motion stays smooth at any
   // frame rate. Its place on the table (x, y) is the state's, always; only the picture (the root and the shadow) is

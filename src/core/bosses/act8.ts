@@ -1,4 +1,4 @@
-// The rest of Act 8 · Norse's fights (stages 15–16, waves 71–80), in the core (docs/core-split-plan.md, stage 6):
+// The rest of Act 8 · Norse's fights (stages 15–16, waves 71–80), in the core:
 // Fenrir's Paw (mini), Thrym the Frost King and Surtr. Jörmungandr (mini) is src/core/bosses/jormungandr.ts. Each is a
 // brain with the `Game` as its arena: its moves are timelines on the game clock, its props core clickables, its
 // outcomes commands on the game; each moment it names is a beat (`<Fight>Beat` below) whose choreography is

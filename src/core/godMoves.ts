@@ -1,6 +1,5 @@
 // The god peels' signature moves and passives' rules (src/content/peels/gods.ts), plus the God Peel's, built on the
-// hero kit (src/core/heroKit.ts), in the core (plain state, the game clock, no Phaser: docs/core-split-plan.md, stage
-// 4). Registered by move id and peel id, like the heroes in heroMoves.ts. What they look and sound like is
+// hero kit (src/core/heroKit.ts), in the core (plain state, the game clock, no Phaser). Registered by move id and peel id, like the heroes in heroMoves.ts. What they look and sound like is
 // src/game/godView.ts (GodMovesLook below), drawn from the plain state objects here.
 //
 // Every god passive goes through godPassives(), which adds two shared rules to its damage:

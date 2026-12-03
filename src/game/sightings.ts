@@ -159,7 +159,7 @@ export function maybeSignal(a: Arena, backdrop: string | null, found: () => void
   a.underLayer.add(img);
   let done = false;
   // (where it is and how strongly it shows: state the smack reads; the picture follows it. Its fade and drift run on
-  // Phaser's time still, as they always have: docs/core-split-plan.md, stage 3's left-overs)
+  // Phaser's time still, as they always have)
   const at = { x, y, alpha: 0 };
   aliasTweens(img, at);
   sc.tweens.add({ targets: at, alpha: 0.75, duration: 900, yoyo: true, hold: 4200, onUpdate: () => img.active && img.setAlpha(at.alpha), onComplete: () => !done && img.destroy() });

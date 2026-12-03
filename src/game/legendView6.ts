@@ -1,5 +1,5 @@
-// Act 6's Legendaries' looks and sounds (docs/pizza-plan.md, section 17): the choreography of the rules in
-// src/core/legends6.ts, kept in its own view file (docs/core-split-plan.md). It draws what the rules tell it,
+// Act 6's Legendaries' looks and sounds: the choreography of the rules in
+// src/core/legends6.ts, kept in its own view file. It draws what the rules tell it,
 // from their plain state objects, and decides nothing: cosmetic randomness is crand(), and nothing here waits on or
 // moves anything a run depends on (the charge's words and its beam are the rules' clock timers).
 //

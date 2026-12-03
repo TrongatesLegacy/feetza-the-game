@@ -1,4 +1,4 @@
-// The living table pizzas (docs/pizza-plan.md, "The rarer, the more impressive"): one shared motion system for every
+// The living table pizzas: one shared motion system for every
 // pizza on the table, a step up from the pizza peels' (src/art/peelPizza.ts, whose painted layers and traits it reads),
 // with its tier deciding how much of it runs.
 //

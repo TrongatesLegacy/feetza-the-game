@@ -1,4 +1,4 @@
-// A fight's brain and what every fight shares that is plain data or plain rules (docs/core-split-plan.md, stage 6):
+// A fight's brain and what every fight shares that is plain data or plain rules:
 // the Brain interface, the phase cards' shape, the move timers (`Every`), the phase colours and the heat's scaling
 // table. No Phaser and no DOM: every fight (src/core/bosses/) uses these with the `Game` as its arena.
 

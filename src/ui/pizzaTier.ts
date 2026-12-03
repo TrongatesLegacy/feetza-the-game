@@ -1,4 +1,4 @@
-// A pizza card's tier frame (docs/pizza-plan.md): the same everywhere a pizza card appears (the shop's counter and
+// A pizza card's tier frame: the same everywhere a pizza card appears (the shop's counter and
 // table, the Pizzeria, the new-run lineup and its Rare Find, the Pizzapedia, the Peel Locker's pizza peels).
 //
 // A card is framed by adding tierFrame() as its first child and tierAttrs() to its class and style: a ring inside its

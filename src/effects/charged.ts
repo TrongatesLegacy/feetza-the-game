@@ -1,4 +1,4 @@
-// Effect.Charged: a meter ability (docs/effects-plan.md, "Procs and peel abilities"). The peel's meter fills (with
+// Effect.Charged: a meter ability. The peel's meter fills (with
 // smacks, kills, the toppings that charge it); full, the ability is pressed (Meter.Press: Space, the controller's slam
 // button, a tap on the meter) or goes off by itself (Meter.Auto). `.Speed(Unit.Mult(1.1))`: its meter fills that much
 // faster than the Peel Slam's.

@@ -1,4 +1,4 @@
-// The pizzas' typed names (docs/effects-plan.md, "Pizzas declared like toppings"): every name a pizza's definition
+// The pizzas' typed names: every name a pizza's definition
 // gives is one of these, so a typo doesn't compile, and the lint rule effects/typed-pizza-names keeps hand-typed
 // strings out of the definitions. The strings underneath are the ones saves, the golden snapshot, the sim's --lineup
 // and the dev tools already use: renaming a key is free, changing a string breaks saves.

@@ -1,4 +1,4 @@
-// The game's core (docs/core-split-plan.md, stage 5): the run, the table, the field and the wave, as plain state, with
+// The game's core: the run, the table, the field and the wave, as plain state, with
 // the rules that move them. No Phaser and no DOM. The scene (src/scenes/GameScene.ts) owns one `Game`, sends it the
 // player's input and draws what it holds: the core tells it what to show through `GameLook`, and reaches the parts of
 // the game that aren't in the core yet (the bosses and acts: stage 6; the projectiles; the scene's own flow still
@@ -12,6 +12,18 @@
 // its runner and the Peel Slam (src/core/peel.ts); the stats (src/core/build.ts); what hits without a smack and each
 // foot's upkeep (src/core/passives.ts); the kits' hosts (src/core/hosts.ts); and the world's step itself (`step`,
 // `advance`).
+//
+// Rules for anything gameplay, new content included (the lint rules hold the first three):
+// - Rules live in the core (src/core/, plain TypeScript: effects/core-is-plain); their looks in a view, told through a
+//   Look or a fight's beats. A view never changes state.
+// - Nothing a run depends on waits on Phaser's time: a flight, a lunge or a hit is a clock tween or timer
+//   (g.clock.tween / after / timer; clockOf(scene) outside the core), the time is the clock's now(), and every-step
+//   gameplay is part of the step or a clock ticker (effects/no-gameplay-in-tweens, effects/no-gameplay-in-timers).
+// - Gameplay reads no picture: a clickable's place and hit shape are state the clock tweens, not an image's.
+// - Randomness: gameplay from rng.play, in the same order every run; looks from crand()/cpick(), so a look never moves
+//   a seeded run. A change that shifts seeded runs is its own deliberate commit, with the sim before and after.
+// - The step is fixed at 60 a second; hit-stop freezes flights, lunges and deaths with the world; the game clock runs
+//   on while the shop is open; the run timer is real time.
 
 import type { BackdropId, LocationId } from '../art/backdrops';
 import { setPerkWave, perkWave } from '../data/perkWave';
@@ -348,7 +360,7 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   actScreenUp(): boolean;
 }
 
-/** The world's fixed step: 60 a second (docs/core-split-plan.md, stage 2). */
+/** The world's fixed step: 60 a second. */
 const STEP_SEC = 1 / 60;
 /** (a frame of exactly one step's time is one step, whatever its last bits) */
 const STEP_EPS = 1e-7;
@@ -594,8 +606,8 @@ export class Game<F extends FootState, P extends PizzaState> {
 
   // ——— the step ———
 
-  /** The frame's real seconds go into the accumulator and come out as whole fixed steps, 60 a second
-   *  (docs/core-split-plan.md, stage 2: Tron's decision 1), so every machine (and the sim) plays the same steps
+  /** The frame's real seconds go into the accumulator and come out as whole fixed steps, 60 a second,
+   *  so every machine (and the sim) plays the same steps
    *  whatever its frame rate. Returns how far the world is into its next step (0…1: the feet are drawn between). */
   advance(real: number): number {
     this.stepAcc = Math.min(this.stepAcc + real, STEP_SEC * 4);

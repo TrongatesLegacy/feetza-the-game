@@ -1,5 +1,4 @@
-// Act 3's Legendaries' rules (docs/pizza-plan.md, section 14), in the core (plain state, no Phaser: docs/core-split-plan.md,
-// stage 4), run by the Legendary kit (src/game/pizzaLegends.ts). What they look and sound like is
+// Act 3's Legendaries' rules, in the core (plain state, no Phaser), run by the Legendary kit (src/game/pizzaLegends.ts). What they look and sound like is
 // src/game/legendView3.ts: this file decides who, when and how hard; the view only draws what it's told.
 //
 // - Cosmic Crouton Supreme (croutonPortal): each landed smack has a 1% chance (enhanced 1.5%; copies add, at most 5%)

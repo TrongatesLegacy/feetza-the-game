@@ -1,9 +1,8 @@
-// The topping kit's looks and sounds: the choreography of the rules in src/core/toppingKit.ts (docs/core-split-plan.md,
-// stage 4). It draws what the rules tell it (the Pizza Drone, laces, cheese strings, dip pots, crumbs, the pizza stone,
+// The topping kit's looks and sounds: the choreography of the rules in src/core/toppingKit.ts. It draws what the rules tell it (the Pizza Drone, laces, cheese strings, dip pots, crumbs, the pizza stone,
 // Sixth Sense glows, the fireballs and napkins in flight) and decides nothing; cosmetic randomness is crand().
 //
 // One prop's place is still moved here, on Phaser's time: the Garlic Dip pot's fall (its `at`, which the smack reads),
-// as it always was (docs/core-split-plan.md, stage 3's left-overs).
+// as it always was.
 
 import Phaser from 'phaser';
 import { TABLE_Y } from '../config';

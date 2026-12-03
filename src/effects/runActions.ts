@@ -1,4 +1,4 @@
-// The run's actions outside play (docs/effects-plan.md, "The Pizzeria and the Golden Menu"): what a Golden Menu item
+// The run's actions outside play: what a Golden Menu item
 // does when it's bought (Effect.Bought) and what a Pizzeria upgrade does as a new run starts (Effect.RunStart). Typed
 // like the in-play actions (src/effects/actions.ts), every part a typed name, but a type of their own, so no trigger in
 // play can take one (and no Golden Menu item a foot's action). Their runners are the shop's (src/core/shop.ts: golden)

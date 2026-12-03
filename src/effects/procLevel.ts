@@ -1,4 +1,4 @@
-// How a proc grows with its topping's level (docs/effects-plan.md, "Procs and peel abilities"): a proc topping is a
+// How a proc grows with its topping's level: a proc topping is a
 // topping whose effects are triggers, and each level past the first makes them hit harder, go off more often and last
 // a little longer. Written once, by trigger and action kind:
 //

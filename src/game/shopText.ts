@@ -1,5 +1,4 @@
-// The Pizzeria's and the Golden Menu's text, generated from what each declares (docs/effects-plan.md, "The Pizzeria
-// and the Golden Menu"): the effects' own words (describe()), and for a Golden Menu item what its price and limit add.
+// The Pizzeria's and the Golden Menu's text, generated from what each declares: the effects' own words (describe()), and for a Golden Menu item what its price and limit add.
 
 import { boughtWords, effects, type RunWordsCtx } from '../effects';
 import type { GoldenDef } from '../data/goldenMenu';

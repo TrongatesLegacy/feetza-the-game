@@ -39,7 +39,7 @@ AMB = [
                'thunder rolls and a faint far-off siren; synthesized with Python and ffmpeg (scripts/gotham-audio/ambience.py), 50 s crossfaded loop'),
 ]
 
-# Files since re-made from real recordings by scripts/real-sfx/build.py (the audio pass, docs/audio-audit.md): not
+# Files since re-made from real recordings by scripts/real-sfx/build.py (the audio pass): not
 # copied over, so running this again doesn't put the synthesized versions back (their credits and TRIM entries are
 # only ever added when missing, so they are left as they are too; ambience.py refuses to render into public/audio).
 REAL = {

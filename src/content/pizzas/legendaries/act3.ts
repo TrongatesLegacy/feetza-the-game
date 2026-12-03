@@ -1,4 +1,4 @@
-// The pizza plan's step 5, batch 3 (docs/pizza-plan.md, section 14): Act 3's Legendaries, from Out of This World's
+// The pizza plan's step 5, batch 3: Act 3's Legendaries, from Out of This World's
 // Alpine Lodge (Ice Skate Ivy, the Colossus) and Space (UFO Toe, the Cosmic Croc), whose boss, the Cosmic Croc, guards
 // the Pizzeria's gate.
 //   L7 Cosmic Crouton Supreme (Chef's Special): the Cosmic Croc's crouton moon, opening portals that take feet away.

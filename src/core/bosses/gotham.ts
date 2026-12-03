@@ -1,4 +1,4 @@
-// Batpeel's Gotham (a nemesis stage, src/game/nemesis.ts), in the core (docs/core-split-plan.md, stage 6): Bunion
+// Batpeel's Gotham (a nemesis stage, src/game/nemesis.ts), in the core: Bunion
 // (mini, wave 63) and the Jokester (wave 65), met only with Batpeel equipped. Each is a brain with the `Game` as its
 // arena: its moves are timelines on the game clock, its props core clickables, its outcomes commands on the game; each
 // moment it names is a beat (`BunionBeat`, `JokesterBeat` below) whose choreography is src/game/view/bosses/gotham.ts

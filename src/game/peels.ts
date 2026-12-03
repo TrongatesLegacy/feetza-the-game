@@ -620,6 +620,16 @@ const ACT_LOOK: Plain[] = [
   { shape: 'spade', base: '#120a3a', pattern: 'stars', pc: '#ffd23f', handle: '#3a2a6a', metal: true, studs: '#fff4b0' }, // Finale
 ];
 
+/** Every peel, built from the content: a new foot, boss, pizza, place or event gets its peel here without being listed.
+ *  What it still needs by hand:
+ *  - its ability in ABILITIES (src/game/abilities.ts): npm run check fails without one (src/devContentAudit.ts);
+ *  - a place its PLACE_LOOK, an event its EVENT_LABEL, EVENT_NEED and EVENT_LOOK (Records: they won't compile
+ *    without); a new peel group its own ability, unlock and look in the game's style;
+ *  - a sensible unlock goal and a thumbnail centred on the handle with nothing cut off: check both in the Peel Locker
+ *    (?dev, 🔓 Peels).
+ *  Peel looks: the head is the thing itself (the foot, the hero, the god's symbol, the event, the place's object or a
+ *  shaped scene), with no frame; only the act trophies keep a medallion. Motion is gated by Settings → Graphics
+ *  "animated peels" and draws from crand(). A zombifiable foot gets its `zombie:` peel here automatically. */
 function buildDefs(): PeelDef[] {
   const defs: PeelDef[] = [];
   defs.push({

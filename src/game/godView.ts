@@ -1,4 +1,4 @@
-// The gods' looks and sounds (docs/core-split-plan.md, stage 4): the choreography of the rules in src/core/godMoves.ts,
+// The gods' looks and sounds: the choreography of the rules in src/core/godMoves.ts,
 // kept in its own view file. It draws what the rules tell it, from their plain state objects, and decides nothing (but
 // which of the next shop's cards Athena's owl points at, a look): cosmetic randomness is crand() and cpick().
 //

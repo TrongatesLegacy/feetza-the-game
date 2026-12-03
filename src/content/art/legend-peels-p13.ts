@@ -1,4 +1,4 @@
-// Act 6's Legendaries' show-piece living peels (docs/pizza-plan.md, section 17), plugged into the pizza peels' living
+// Act 6's Legendaries' show-piece living peels, plugged into the pizza peels' living
 // pie (LEGEND_PEEL in src/art/peelPizza.ts):
 // - Hammy Ha: a ring of ki round the pie that builds and breaks in a slow charge, sparks drifting up off it, the ki orb
 //   glowing at its back; its smack fires a mini "HA!" beam straight up off the board, sparks bursting.

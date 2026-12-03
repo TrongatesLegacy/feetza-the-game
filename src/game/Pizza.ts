@@ -1,4 +1,4 @@
-// A pizza as the scene and the kits use it (docs/core-split-plan.md, stage 3): its state and rules (PizzaState,
+// A pizza as the scene and the kits use it: its state and rules (PizzaState,
 // src/core/pizza.ts) with its picture (PizzaView, src/game/view/PizzaView.ts). `pizza.s` is the state (the pizza
 // itself), `pizza.v` the picture; the picture's API is passed through here until the later stages stop using it.
 

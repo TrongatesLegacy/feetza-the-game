@@ -1,4 +1,4 @@
-// Saves and snapshots (docs/core-split-plan.md, stage 5: the scene's rules into the core): the run as a save holds it
+// Saves and snapshots: the run as a save holds it
 // (RunSnapshot: the run's numbers, the table, the shop it's in, the perks' and Legendaries' own state, the peel) and
 // back again. The save itself is src/systems/save.ts.
 

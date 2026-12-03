@@ -1,6 +1,5 @@
 // Who can be zombified (CLAUDE.md, "Zombies"): the one rule every zombify path asks (the Zombie Loafer's bite and its
-// spread, src/core/bosses/act2b.ts; the zombie peels' outbreak, src/core/outbreak.ts). Plain state (docs/core-split-plan.md,
-// stage 4); the zombies' art is src/game/zombieArt.ts.
+// spread, src/core/bosses/act2b.ts; the zombie peels' outbreak, src/core/outbreak.ts). Plain state; the zombies' art is src/game/zombieArt.ts.
 
 import { zombifiableType } from '../data/feet';
 import type { FootState } from './foot';

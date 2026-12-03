@@ -1,4 +1,4 @@
-// Targets (docs/effects-plan.md, "Procs and peel abilities"): which feet, or which pizzas, an action works on. Every
+// Targets: which feet, or which pizzas, an action works on. Every
 // action names its target, and each trigger kind only takes the targets that make sense for it: the foot a moment is
 // about is a target of that moment's own (Target.Killed only in an OnKill, Target.Stomper only in an OnStomp,
 // Target.Smacked only in an OnSmack…), so one used anywhere else doesn't compile.

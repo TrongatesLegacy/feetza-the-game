@@ -1,4 +1,4 @@
-// Typed conditions a trigger effect can wait on (docs/effects-plan.md): about the foot a moment is about (Cond.Boss,
+// Typed conditions a trigger effect can wait on: about the foot a moment is about (Cond.Boss,
 // Cond.Burning…), about the moment itself (Cond.NotEcho, Cond.Perfect) or the field (Cond.AnyFoot(…)), combined with
 // Cond.All, Cond.Any and Cond.Not. They're plain data, so "which perks care about bosses?" is a search.
 

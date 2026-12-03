@@ -90,7 +90,7 @@ function artVersion(id = 'virtual:art-version', from: string | string[] = 'game/
   };
 }
 
-// The pre-built art packs' unit versions (src/game/packs.ts; docs/prebuild.md): for each unit the packs hold (a
+// The pre-built art packs' unit versions (src/game/packs.ts): for each unit the packs hold (a
 // backdrop, an act's feet…), a hash over the files the prebuild found it depends on (public/packs/build.json), as
 // they are now. The loader serves a unit only when this matches the version it was painted at. Dev recomputes it
 // after any change under src/ or to the packs.

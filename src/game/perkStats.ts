@@ -1,6 +1,5 @@
 // The pizza perks' numbers, as Run.buildLedger and PizzaPerkKit.modifiers read them: indexes built from the pizzas'
-// own declarations (`stats`, `tips`, `table` on each pizza: src/content/pizzas/;
-// docs/effects-plan.md, "Pizzas declared like toppings"), never written by hand.
+// own declarations (`stats`, `tips`, `table` on each pizza: src/content/pizzas/), never written by hand.
 //
 // They're listed in the pizzas' order: each stat's changes fold in it, which is the order they have always been
 // applied in for every stat more than one perk changes (Damage: Margherita, then Blue Plate Special; crit chance:

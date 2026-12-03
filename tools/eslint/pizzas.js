@@ -1,4 +1,4 @@
-// effects/typed-pizza-names (docs/effects-plan.md, "Pizzas declared like toppings"): no hand-typed name in a pizza's
+// effects/typed-pizza-names: no hand-typed name in a pizza's
 // definition or in a check on one. A pizza is declared with the Pizza builder (src/data/pizzaDefs.ts) and every name it
 // gives is typed (src/data/pizzaNames.ts, src/data/toppingArt.ts):
 //

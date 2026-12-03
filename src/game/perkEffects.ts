@@ -1,6 +1,6 @@
 // The pizza perks' triggers and rules, as the trigger bus (src/game/perkBus.ts) and the rules' index
 // (src/game/perkRules.ts) read them: an index built from the pizzas' own declarations (each pizza's `effects`, in
-// src/content/pizzas/; docs/effects-plan.md, "Pizzas declared like toppings"), never written
+// src/content/pizzas/), never written
 // by hand. What's drawn when one fires lives in PizzaPerkKit (its LOOKS and its one-offs, CUSTOM); the names the
 // declarations share (Custom, Look, Factor, Flag, the conditions, the Legendaries' numbers) are in
 // src/data/perkVocab.ts, re-exported here for the kits.

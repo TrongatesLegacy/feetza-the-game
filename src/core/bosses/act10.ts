@@ -1,4 +1,4 @@
-// The fights of Act 10 · Finale, in the core (docs/core-split-plan.md, stage 6): the Mirror Peel (mini, wave 93), the
+// The fights of Act 10 · Finale, in the core: the Mirror Peel (mini, wave 93), the
 // Sole Proprietor's first meeting (wave 95), the Ghost of Feet Future (mini, wave 98) and the Sole Proprietor Unbound
 // (wave 100, five phases on every heat). Each is a brain with the `Game` as its arena: its moves are timelines on the
 // game clock, its props core clickables, its outcomes commands on the game; each moment it names is a beat

@@ -1,4 +1,4 @@
-// A foot as the scene and the kits use it (docs/core-split-plan.md, stage 3): its state and rules (FootState,
+// A foot as the scene and the kits use it: its state and rules (FootState,
 // src/core/foot.ts) with its picture (FootView, src/game/view/FootView.ts). `foot.s` is the state (the foot itself),
 // `foot.v` the picture; the picture's API is passed through here until the later stages stop using it.
 

@@ -1,4 +1,4 @@
-// The Legendaries' auras and signatures on the table (docs/pizza-plan.md, section 1's Legendary column), plugged into
+// The Legendaries' auras and signatures on the table, plugged into
 // the living pizzas' hooks (AURAS and SIGNATURES in src/game/pizzaAlive.ts). Each aura is its own, layered and always
 // moving, and stays round and under the pie: the glows under the plate, what circles or rises round it between the
 // plate and the pie (passing behind it), and only the crust's edge between the pie and its face, so the face, slices,

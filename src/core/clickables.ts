@@ -1,4 +1,4 @@
-// Everything the peel can hit besides the feet (docs/core-split-plan.md, "The target": clickables.ts): boss props and
+// Everything the peel can hit besides the feet: boss props and
 // wave events, each with its hit shape in the table's coordinates. Its place is state (stage 3: a picture is drawn
 // from it, never read by the hit).
 

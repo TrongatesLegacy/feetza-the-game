@@ -1,4 +1,4 @@
-// Act 7's Legendaries' show-piece living peels (docs/pizza-plan.md, section 19), plugged into the pizza peels' living
+// Act 7's Legendaries' show-piece living peels, plugged into the pizza peels' living
 // pie (LEGEND_PEEL in src/art/peelPizza.ts):
 // - Doom Gauntlet: crackling green energy round the pie, a ring of it turning with black krackle riding in it, the
 //   gauntlet clenched at its back; its smack punches the gauntlet up and throws a shockwave ring out across the board.

@@ -1,4 +1,4 @@
-// How an effect reads on a card: the card text is generated from the effects (docs/effects-plan.md, "Card text").
+// How an effect reads on a card: the card text is generated from the effects.
 //
 // Each stat's definition says how its change reads (`words` in src/effects/stats.ts); this turns one stat effect's op
 // into a phrase, sorts it into an upside or a downside by the stat's `Better` (a change is a downside when it moves the

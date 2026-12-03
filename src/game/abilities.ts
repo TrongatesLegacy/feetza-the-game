@@ -1,5 +1,5 @@
 // Peel abilities: every peel but the Classic has its own, used in place of the Peel Slam. Shiny peels share their base
-// peel's ability. An ability is declared like any other item (docs/effects-plan.md, "Procs and peel abilities"):
+// peel's ability. An ability is declared like any other item:
 //
 //   Ability(
 //     'Neon Pulse',
@@ -22,6 +22,16 @@
 //   (the heroes' and gods' signature moves, whose numbers are their moves').
 //
 // Damage is in "smacks": ×1 is one smack at your current damage, so abilities grow with your toppings.
+//
+// Adding one (every new foot, boss, pizza, place and event gets a peel from buildDefs() in src/game/peels.ts, and
+// npm run check fails on a peel with no entry here: src/devContentAudit.ts):
+// - key it by the peel's id ('foot:x', 'boss:x', 'pizza:x', 'place:x', 'event:x'…); shiny peels share their base's.
+// - At most one passive trigger. Every number in its unit, every target a Target.*, its look from the palette
+//   (Look.Burst(Colour.Red), never a hex colour): the lint rules say so. Make it fit the thing it's from.
+// - Only the Classic Peel has the Peel Slam. A hero's or a god's: Signature(name, Move.X, Unit.Mult(speed), look,
+//   words, …passive); one with no button NoButton(name, Move.X, look, words). A zombified foot's peel is built from its
+//   foot's ability plus the zombie perk, so a new zombifiable foot needs nothing more here.
+// - The game reads what it needs from the declaration once (kind, seconds, chance, charge, colour…): never by name.
 
 import type { Stats } from '../data/upgrades';
 import { slamPrompt } from '../systems/gamepad';

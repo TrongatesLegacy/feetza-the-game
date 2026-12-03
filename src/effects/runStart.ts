@@ -1,5 +1,4 @@
-// Effect.RunStart: a new run's start (not a resumed one), the moment a Pizzeria upgrade acts (docs/effects-plan.md,
-// "The Pizzeria and the Golden Menu"). Its actions are run actions (src/effects/runActions.ts) or the meter's top-up,
+// Effect.RunStart: a new run's start (not a resumed one), the moment a Pizzeria upgrade acts. Its actions are run actions (src/effects/runActions.ts) or the meter's top-up,
 // run by the core as the run begins (src/core/game.ts begin), once for each level, in the Pizzeria's order.
 //
 //   Effect.RunStart(Action.Meter(Unit.Percent(100)))       Pre-Heated Peel: "Start every run with a full meter (…)"

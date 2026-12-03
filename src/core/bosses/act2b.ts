@@ -1,4 +1,4 @@
-// The fights of Stages 10–12, in the core (docs/core-split-plan.md, stage 6): Milkshake Max, the Queen of the Rink,
+// The fights of Stages 10–12, in the core: Milkshake Max, the Queen of the Rink,
 // the Lumberjack, the Yeti Ski Boot, the Zombie Loafer (id poltergeist) and the Phantom King. Each is a brain with the
 // `Game` as its arena: its moves are timelines on the game clock, its props core clickables, its outcomes commands on
 // the game; each moment it names is a beat (`<Fight>Beat` below) whose choreography is

@@ -1,4 +1,4 @@
-// The shop and the table (docs/core-split-plan.md, stage 5: the scene's rules into the core): a shop's deal (cards,
+// The shop and the table: a shop's deal (cards,
 // the free one, Clearance, the counter's pizzas, the Golden Menu, Pizza Slots), its prices, its commands (buy,
 // reroll, heal, rebake, reheat, reorder, buy a pizza, golden, slots, next) and the ShopState the shop's screen draws,
 // built from this state alone; the pizzas put on the table, swapped and laid out; the toppings' one-time effects as

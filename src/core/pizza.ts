@@ -1,4 +1,4 @@
-// A pizza's state and rules (docs/core-split-plan.md, stage 3): its place, size, slices, freshness, shields, traps,
+// A pizza's state and rules: its place, size, slices, freshness, shields, traps,
 // flags and perk. No Phaser and no DOM: the picture is src/game/view/PizzaView.ts, told what happens through PizzaLook,
 // and src/game/Pizza.ts holds the two together for the scene and the kits.
 

@@ -1,4 +1,4 @@
-// What an item is, worked out from what it declares (docs/effects-plan.md, "Items by role"): the role a topping or a
+// What an item is, worked out from what it declares: the role a topping or a
 // pizza files under, and so the file it's declared in (src/content/toppings/<role>.ts, src/content/pizzas/<role>.ts;
 // a Legendary pizza by its act instead, src/content/pizzas/legendaries/act<n>.ts). The roles follow the STATS tab's
 // sections (a stat's `section`, src/effects/stats.ts), plus the real families: the shop, wave events, trade-offs, and

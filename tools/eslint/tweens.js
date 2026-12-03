@@ -1,4 +1,4 @@
-// effects/no-gameplay-in-tweens (docs/core-split-plan.md, stage 1): no gameplay in a Phaser tween's or animation's
+// effects/no-gameplay-in-tweens: no gameplay in a Phaser tween's or animation's
 // callbacks. Phaser's tweens run on a clock of their own (tweens.timeScale: not the world's hit-stop or Speed Force),
 // so a hit, a kill or a state change made from one lands on the animation's time, not the game's, and the game core
 // (which runs without Phaser) has no tweens at all. Gameplay that waits or moves over time goes on the game clock:
@@ -29,7 +29,7 @@
 // Allowed by listing: a callback that is visual-only although it uses one of these names says so in a comment right
 // before it, with the reason: `// visual-only: <why>`. A hit that still lands on its picture's Phaser time (as it always
 // has: moving it onto the game clock would shift seeded runs) says so the same way, `// phaser-time debt: <why>`, and
-// is listed as debt in docs/core-split-plan.md ("Stage 4: what was built"). The rule's tests cover each case.
+// is core-split debt to move onto the game clock in its own change. The rule's tests cover each case.
 
 const CALLBACKS = new Set(['onStart', 'onUpdate', 'onYoyo', 'onRepeat', 'onLoop', 'onComplete', 'onActive', 'onStop']);
 const MAKERS = new Set(['add', 'addCounter', 'chain', 'addMultiple', 'timeline']);

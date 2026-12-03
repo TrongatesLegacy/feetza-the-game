@@ -1,7 +1,7 @@
 // The pizzas' types (PizzaDef, PizzaType), their builder and helpers; the pizzas themselves are declared by role in
 // src/content/pizzas/ (the Legendaries by act, src/content/pizzas/legendaries/) and listed in the game's order by the
 // registry, src/content/pizzaData.ts. The builder is one typed builder taking one object with named fields, the same
-// pattern as the toppings' (src/data/toppingDefs.ts; docs/effects-plan.md, "Pizzas declared like toppings"). A pizza
+// pattern as the toppings' (src/data/toppingDefs.ts). A pizza
 // declares everything its perk does beside its look and price:
 //
 //   Pizza({
@@ -28,6 +28,30 @@
 //   the kit owns. `npm run golden` checks every number in a hand-written text against the effects (pizzaTextAudit).
 //
 // A pizza that declares no stats, table numbers, tips or effects doesn't compile.
+//
+// Adding a pizza:
+// 1. Its names in src/data/pizzaNames.ts: its id in PizzaId (the key its name, the string its saved id) and its perk
+//    in PizzaPerk. A new topping picture gets its ToppingArt name and a drawer registered under it
+//    (src/content/art/toppings-*.ts); npm run golden fails on a name nothing draws.
+// 2. The pizza in its role's file (or a Legendary in its act's), its id at the end of PIZZA_ORDER.
+// 3. A trigger is its moment and the moment's own fields, an optional chance, then its actions, shared ones first
+//    (Action.Slow, Stun, Damage, Tips, Heal, Area, Later…), Action.Custom(Custom.X) only for a true one-off. Every
+//    action names its target, the moment's own (Target.Stomper() in an OnStomp, Target.Killed() in an OnKill…);
+//    options are chains (.Scope, .Only, .Cap, .Nth, .OncePerWave, .Delay, .Outlives). Peel-only actions (Chain,
+//    Execute, Shield, Freshen, Throw, Move) aren't for pizzas (the effects audit's runner check).
+// 4. Each trigger gets its line in src/data/perkOrder.ts, where it belongs on its moment (golden fails without one).
+// 5. Its looks on the pizza, never in its effects: `look: Look.For(Action.Slow, Look.Sticky)`; a new named look goes
+//    in NamedLook (src/data/perkVocab.ts) and the kit's LOOKS. A trigger that only announces does Action.Announce().
+// 6. Its body never checks stale, frozen or possessed (the off-switch is the bus's; lint: effects/no-own-off-switch)
+//    and never finds its pizzas by name (fire.pizzas, fire.perk; lint: effects/no-perk-names). A prop that outlives
+//    its pizza says why (.Outlives(Outlives.Props | TidyUp | OwnMoment | Follows)).
+// 7. Its peel comes from buildDefs(); write its ability (src/game/abilities.ts).
+// A Legendary has more to it: see src/game/legendary.ts.
+//
+// Tiers: a pizza's rarity is how strong its perk is (Common: small bumps; Rare: solid, general; Epic: run-shaping or
+// rule-bending; Legendary: a centrepiece with its own mechanic), not its price; its price sits in its tier's band
+// (RARITY_DEFS, src/data/rarity.ts). Every tier keeps what the tiers below have on the table, and the effects sit round
+// and under the pie, never over its face, slices, perk label or freshness.
 
 import { Effect, Op, Stat, type EffectData, type Effects, type LookData } from '../effects';
 import { Unit, UnitKind, type Count, type Percent } from '../effects/units';
@@ -62,7 +86,7 @@ export interface PizzaDef {
    *  screen (bought there with crusts). Starters are Route.Pizzeria at cost 0. Common and Rare Pizzeria pizzas can
    *  also turn up, rarely, as a Chef's Special. */
   route: PizzaRoute;
-  /** Its tier, by how strong its perk is (docs/pizza-plan.md): its frame, how often it's dealt and its prices. */
+  /** Its tier, by how strong its perk is: its frame, how often it's dealt and its prices. */
   rarity: PizzaRarity;
   /** A legendary's act (src/game/legendary.ts): a Chef's Special legendary only turns up in that act's stages, a
    *  Pizzeria one is sold once that act's boss is beaten on Hot or hotter, a Rare Find one is found once the act is

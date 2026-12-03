@@ -4,7 +4,7 @@
 // it, face over underside. Smack it to bat it back at him (a chunk of damage, a short stun), or it clangs down on the
 // pizza for a slice or more.
 //
-// The rules (docs/core-split-plan.md, stage 6): where it is, which face is up and how wide it's drawn (the smack's
+// The rules: where it is, which face is up and how wide it's drawn (the smack's
 // target and hit shape) step on the game clock; its picture is src/game/view/bosses/trayToss.ts, told through the
 // 'tray' beats. It starts where the shield piece was drawn as it left him (guardAway's GuardSnap: a hand-off from the
 // picture, as in stage 3).

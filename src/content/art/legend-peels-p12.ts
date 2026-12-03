@@ -1,4 +1,4 @@
-// Act 5's Legendaries' show-piece living peels (docs/pizza-plan.md, section 16), plugged into the pizza peels' living
+// Act 5's Legendaries' show-piece living peels, plugged into the pizza peels' living
 // pie (LEGEND_PEEL in src/art/peelPizza.ts):
 // - Queen's Glide: the rink's neon glowing on the board, the mirror ball's spots of light sweeping round the pie, and
 //   the Queen's roller skate looping it (behind at the back, in front at the front) on a neon streak; its smack sends

@@ -1,4 +1,4 @@
-// A foot's state and rules (docs/core-split-plan.md, stage 3): where it is, its state machine, health, statuses, lane,
+// A foot's state and rules: where it is, its state machine, health, statuses, lane,
 // guard and brain data, and how it moves each step. No Phaser and no DOM: the picture is src/game/view/FootView.ts,
 // told what happens through FootLook, and src/game/Foot.ts holds the two together for the scene and the kits.
 

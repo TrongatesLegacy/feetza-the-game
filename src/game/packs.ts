@@ -1,6 +1,6 @@
 // Pre-built art packs: the game's fixed art painted at build time (scripts/prebuild/run.mjs runs the same painters
 // in a headless Chrome) and shipped as lossless WebP atlases, so a first visit downloads and decodes the art instead
-// of painting it. See docs/prebuild.md.
+// of painting it. How the packs are built: scripts/prebuild/run.mjs.
 //
 // - The manifest (packs/manifest.json) maps each key the painters use to its pack, its atlas frames and any data the
 //   painter returns. Packs: 'shared' (sprites, pizzas, everyday feet), 'peels' (the Peel Locker's thumbnails and the

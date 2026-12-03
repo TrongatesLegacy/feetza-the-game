@@ -1,4 +1,4 @@
-// Effect.OnLosses: once a wave, when that many slices have gone to stomps this wave (docs/effects-plan.md, step 4). The
+// Effect.OnLosses: once a wave, when that many slices have gone to stomps this wave. The
 // Incredible Bulk hulks out on his third lost slice (src/content/peels/heroes.ts):
 //
 //   Effect.OnLosses(

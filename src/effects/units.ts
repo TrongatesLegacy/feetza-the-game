@@ -1,4 +1,4 @@
-// Units: branded numbers, so a number carries what it measures (docs/effects-plan.md).
+// Units: branded numbers, so a number carries what it measures.
 //
 // At typecheck each unit is its own type: a Seconds can't go where a Chance belongs, and neither can a bare 20.
 // At run time each is an ordinary number (the maths works on it directly, saves store it as is, it costs nothing).

@@ -1,4 +1,4 @@
-// The run's stats (docs/core-split-plan.md, stage 5: the peel's part): the build worked out into run.stats through the
+// The run's stats: the build worked out into run.stats through the
 // modifier ledger (src/effects/ledger.ts), and everything that follows from them as they change: the pizzas'
 // freshness caps, the toppings' procs on the peel bus (at their levels, the peel's passive part last), the orbiting
 // cutters and garlic auras, and what the shop's situational toppings need to know.

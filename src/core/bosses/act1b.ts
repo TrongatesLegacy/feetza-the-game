@@ -1,4 +1,4 @@
-// The fights of Stages 4–6, in the core (docs/core-split-plan.md, stage 6): the Short-Order Shoe, T-Rex Toes, Ice
+// The fights of Stages 4–6, in the core: the Short-Order Shoe, T-Rex Toes, Ice
 // Skate Ivy, the Colossus, the UFO Toe and the Cosmic Croc. Each is a brain with the `Game` as its arena: its moves
 // on the game clock, its props core clickables, its outcomes commands on the game; each moment it names is a beat
 // (`<Fight>Beat` below) whose choreography is src/game/view/bosses/act1b.ts.

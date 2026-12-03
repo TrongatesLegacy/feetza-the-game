@@ -1,4 +1,4 @@
-// Act 2's Legendaries' show-piece living peels (docs/pizza-plan.md, section 13), plugged into the pizza peels' living
+// Act 2's Legendaries' show-piece living peels, plugged into the pizza peels' living
 // pie (LEGEND_PEEL in src/art/peelPizza.ts):
 // - Big Top Pie: a warm spotlight sweeping behind the pie, marquee bulbs chasing round it, confetti; its smack fires
 //   King Honk's cannon from beside the board, the cream pie flying across, confetti bursting.

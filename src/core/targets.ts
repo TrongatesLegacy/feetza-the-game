@@ -1,4 +1,4 @@
-// Who a thrown prop or a kit's trick may pick (docs/core-split-plan.md, stage 4): plain state, for the core's kits and
+// Who a thrown prop or a kit's trick may pick: plain state, for the core's kits and
 // the peel's projectiles (src/game/projectiles.ts) alike.
 
 import { H, W } from '../config';

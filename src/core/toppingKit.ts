@@ -1,13 +1,13 @@
 // In-play mechanics for the event toppings and the scene's own (src/content/toppings/), each the trick its topping
 // declares (Effect.Trick, src/effects/trick.ts): the kit asks how strongly a trick is on, never which topping it is.
-// The rules are here, in the core (plain state, no Phaser: docs/core-split-plan.md, stage 4); what they look and sound
+// The rules are here, in the core (plain state, no Phaser); what they look and sound
 // like is src/game/toppingView.ts, told through ToppingLook. The game scene owns one ToppingKit and calls its hooks from
 // the moments that matter (wave start and end, smacks, misses, kills, stomps, boss phases); the kit keeps its run state
 // in run.kit and its props' state here (the laces, the cheese strings, the dip pots, the pizza stone's pizza, the
 // fireballs and napkins in flight).
 //
 // One prop still moves on Phaser's time: the Garlic Dip pot's landing (its place, `at`, is tweened by its picture's
-// Phaser tween in the view, as it always was: docs/core-split-plan.md, stage 3's left-overs).
+// Phaser tween in the view, as it always was).
 //
 // Gameplay randomness is rng.play (src/core/rng.ts); gameplay timing is on the game clock.
 

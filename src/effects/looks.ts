@@ -1,4 +1,4 @@
-// Looks (docs/effects-plan.md, "Looks"): how an item's actions show. Looks are never inside actions or effects:
+// Looks: how an item's actions show. Looks are never inside actions or effects:
 //
 // - each action kind has a default look in the view (Damage a hit flash in the item's colour, Stun stars, Freeze ice,
 //   Burn flames, Mark a reticle, Chain lightning, Shield a glow…: src/game/abilityFx.ts);

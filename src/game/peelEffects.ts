@@ -1,5 +1,4 @@
-// The peels' abilities and the topping procs on the peel's trigger bus (docs/effects-plan.md, "Procs and peel
-// abilities"). An ability and a proc topping declare the same trigger kinds the perks use (Effect.Every, OnSmack,
+// The peels' abilities and the topping procs on the peel's trigger bus. An ability and a proc topping declare the same trigger kinds the perks use (Effect.Every, OnSmack,
 // OnKill, OnStomp, WaveStart, Effect.Charged for a meter ability) with their actions; this adapter says how the peel's
 // bus runs each, as the game always has:
 //

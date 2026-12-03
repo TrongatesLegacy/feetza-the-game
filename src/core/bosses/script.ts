@@ -1,4 +1,4 @@
-// A fight's move as a script on the game clock (docs/core-split-plan.md, "The bosses: the hardest part"): the boss's
+// A fight's move as a script on the game clock: the boss's
 // motion, its waits and its outcomes, one after another, so a move reads in order and no step of it can run on
 // Phaser's time.
 //

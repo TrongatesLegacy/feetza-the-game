@@ -1,4 +1,4 @@
-// Pizza rarity tiers (docs/pizza-plan.md): rolling a tier and a pizza of it. Each tier's look, odds and prices live in
+// Pizza rarity tiers: rolling a tier and a pizza of it. Each tier's look, odds and prices live in
 // RARITY_DEFS (src/data/rarity.ts, each rarity's `pizza`).
 //
 // Every pizza has a `rarity` (PizzaType). The tier sets:

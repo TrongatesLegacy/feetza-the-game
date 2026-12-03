@@ -34,7 +34,7 @@ missing = [k for k in NEW if k not in {d['key'] for d in rep}]
 if missing:
     sys.exit('not rendered: ' + ', '.join(missing))
 
-# Files since re-made from real recordings by scripts/real-sfx/build.py (the audio pass, docs/audio-audit.md): not
+# Files since re-made from real recordings by scripts/real-sfx/build.py (the audio pass): not
 # copied over, so running this again doesn't put the synthesized versions back (their credits and TRIM entries are
 # only ever added when missing, so they are left as they are too).
 REAL = {

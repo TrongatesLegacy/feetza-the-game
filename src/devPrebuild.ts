@@ -1,7 +1,7 @@
 // Dev-only: the art prebuild's page (?dev&prebuild=…, driven by scripts/prebuild/run.mjs). It runs the game's own
 // painters, exactly as the game does, records what they make (src/game/packs.ts: packedCanvas; src/game/artCache.ts:
 // writeArt) and packs it into atlases, which it posts to the runner's endpoint as PNGs (the runner encodes them as
-// WebP). See docs/prebuild.md.
+// WebP). How the prebuild and the packs work: scripts/prebuild/run.mjs.
 //
 // The art is split into units, each painted on a fresh page of its own (so what one unit paints can't hide what
 // another depends on) and versioned on its own:

@@ -1,4 +1,4 @@
-// Feetza's lint rules for effect declarations (docs/effects-plan.md, "Lint rules"). A small local ESLint plugin:
+// Feetza's lint rules for effect declarations. A small local ESLint plugin:
 //
 //   effects/one-effect-per-line   an effect list's [ and ] on their own lines, one entry per line          (fixable)
 //   effects/effect-args-per-line  an Effect.*(…) with more than one argument: one per line, ( and ) on    (fixable)

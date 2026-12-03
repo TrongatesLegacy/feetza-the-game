@@ -1,5 +1,4 @@
-// The first Legendaries' show-piece living peels (docs/pizza-plan.md, section 1: "plus its aura on the peel and a
-// show-piece smack in its style"), plugged into the pizza peels' living pie (LEGEND_PEEL in src/art/peelPizza.ts):
+// The first Legendaries' show-piece living peels, plugged into the pizza peels' living pie (LEGEND_PEEL in src/art/peelPizza.ts):
 // - Nonna's Masterpiece: the oven's warm glow behind the pie, flour drifting off it; its smack swings Nonna's ladle
 //   across the board, ragù and flour flying.
 // - Silver Service: a cool silver light and the Head Waiter's tray circling the pie (behind it at the back, in front at

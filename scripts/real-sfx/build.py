@@ -4,12 +4,19 @@
   python3 -I scripts/real-sfx/build.py SRC_DIR [OUT_DIR] [name ...]
 
 SRC_DIR holds the Freesound HQ previews, named <id>-<slug>.ogg as scripts/sfx-fetch/freesound.mjs saves them.
+
+Rules for a new sound: CC0 or CC-BY sources only, each credited in public/audio/CREDITS.md and credits.json; it
+replaces the file under the same name. Through the Freesound API only (no scraping), key in the git-ignored .env.local
+(never printed or committed), within the 2,000 requests a day (info calls only for the candidates used). Measure it
+against what it sits beside with ffmpeg (50 ms RMS peak, max momentary LUFS) and check a loop's seam for a gap. A
+"layer" keeps the old synth whole under the recording; a "replace" keeps none of it. A stylised sound a recording
+wouldn't improve (magic, sci-fi, UI tells, music) stays synthesized.
 Fetch the whole set with:
 
   node scripts/sfx-fetch/freesound.mjs get 870650 870651 623449 623441 85897 57204 527740 416507 161340 \\
        319590 370203 492237 371353 20185 443653 265554 505124 539972 683179 421881 --out SRC_DIR
 
-and, for the audio pass's batch 1 (docs/audio-audit.md):
+and, for the audio pass's batch 1:
 
   node scripts/sfx-fetch/freesound.mjs get 685111 116779 392624 714257 332602 208111 234782 520071 250703 \\
        651293 349459 651292 326304 467301 199325 326301 861820 861819 861821 588570 251611 79678 79672 415510 \\
@@ -353,7 +360,7 @@ def rage():
     return reverb(mix, rt60=0.6, wet_db=-14.0, seed=23)
 
 
-# =============================== Audio pass, batch 1: the sounds heard most (docs/audio-audit.md, P1) ===============
+# =============================== Audio pass, batch 1: the sounds heard most ===============
 # Each replaces a synthesized file under the same name, on the same beats as the old one (its onsets measured from
 # the old file), and keeps the old file's TRIM entry: its level (RECIPES) lands within about 2 dB of the old file on
 # both the 50 ms RMS peak and the momentary loudness. 'old:<key>' layers keep a part of the old synth where it did
@@ -595,7 +602,7 @@ def tailboing():
     ])
 
 
-# =============================== Audio pass, batch 2: the last P1 layers, then Acts 4–7 (docs/audio-audit.md) =====
+# =============================== Audio pass, batch 2: the last P1 layers, then Acts 4–7 =====
 # As batch 1: each replaces (or layers under) a synthesized file under the same name, on the old file's beats, and its
 # level (RECIPES) sits halfway between the old file's 50 ms RMS peak and the level matching its momentary loudness.
 
@@ -896,7 +903,7 @@ def snap():
 
 
 
-# =============================== Audio pass, batch 3: Acts 8 and 9 (docs/audio-audit.md) =============================
+# =============================== Audio pass, batch 3: Acts 8 and 9 =============================
 # As batches 1 and 2: each replaces (or layers under) a synthesized file under the same name, on the old file's beats,
 # its level (RECIPES) halfway between the old file's 50 ms RMS peak and the level matching its momentary loudness.
 # The two Act 8 ambience loops are built by amb_loop() below instead: 50 s stereo loops levelled as the old ones were.

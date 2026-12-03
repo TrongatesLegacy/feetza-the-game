@@ -1,4 +1,4 @@
-// The modifier ledger: every number in Stats goes through it (docs/effects-plan.md, "Numbers: one modifier ledger").
+// The modifier ledger: every number in Stats goes through it.
 //
 // Sources never change the stats themselves. Each adds modifiers ({ stat, op, value, source, phase }), and one
 // resolver folds them in a fixed order, so totals never depend on the order things were bought:

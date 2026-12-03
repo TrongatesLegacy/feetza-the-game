@@ -1,5 +1,5 @@
 // The topping families' builders: one typed builder per family, each taking one object with named fields, so a
-// declaration says what each value is (docs/effects-plan.md, "Item declarations"):
+// declaration says what each value is:
 //
 //   Topping({
 //     id: 'earplugs', name: 'Earplugs', icon: '🔇',
@@ -10,6 +10,17 @@
 //
 // Card text is generated from the effects (src/game/cardText.ts); `text` overrides it only where the effects can't
 // say it (the scene's own toppings) or say it worse.
+//
+// Adding a topping: declare it in its role's file (src/content/toppings/<role>.ts: the golden check says if it's in the
+// wrong one) and add its id at the end of TOPPING_ORDER (src/content/toppingData.ts). Rules that bite:
+// - At least one effect; an upside and its catch are both effects (a stat moved the worse way is the downside, in
+//   red, and makes it a trade-off). Every number in its unit, no arithmetic (a named maker), one effect per line.
+// - A proc topping's triggers (Effect.Every, OnSmack/OnKill with a chance, OnStomp, WaveStart) take shared actions and
+//   a `look`; its levels grow by the one rule in src/effects/procLevel.ts, so it declares none of its own.
+// - Levels: Op.X(…).EachLevelUp.Y(…) for what each level adds; { atLevel: n } for an effect at one level only.
+// - `text: { up, down, scene }`: an override (a string, or a function of the level and the generated `auto`). The
+//   golden check holds every number in it to the declarations (or `scene`, the numbers the scene owns), and every
+//   topping's text to the shop card's 4-line block at desktop and phone size (F.cardTextFit()).
 
 import { Effect, When } from '../effects';
 import type { Effects, LookData } from '../effects';

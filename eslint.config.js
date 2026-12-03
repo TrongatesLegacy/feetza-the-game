@@ -1,4 +1,4 @@
-// ESLint (dev only): the effect declarations' rules (tools/eslint/effects.js, docs/effects-plan.md "Lint rules") and a
+// ESLint (dev only): the effect declarations' rules (tools/eslint/effects.js) and a
 // few correctness rules that the codebase already passes. No style rules: nothing else gets reformatted.
 // `npm run lint` checks src, scripts and tools; `npm run check` runs it with the typecheck and the golden check.
 
@@ -48,7 +48,7 @@ export default tseslint.config(
       'effects/typed-pizza-names': 'error',
     },
   },
-  // step 4's guards (docs/effects-plan.md, "Step 4"): game code never checks a pizza perk by name (the perks'
+  // step 4's guards: game code never checks a pizza perk by name (the perks'
   // declarations, the pizzas' data and the dev tools name them on purpose; the STATS tab's hand-written perk tiles are
   // the one place left, listed in the plan doc)
   {
@@ -56,15 +56,14 @@ export default tseslint.config(
     ignores: ['src/game/perkEffects.ts', 'src/game/perkStats.ts', 'src/content/pizzas/**', 'src/dev*.ts', 'src/game/buildStats.ts'],
     rules: { 'effects/no-perk-names': 'error' },
   },
-  // one vocabulary for the peels' abilities, the toppings' procs and the pizzas' perks (docs/effects-plan.md, "Procs
-  // and peel abilities"): the items' declarations and the code that builds actions at run time (not the art, whose
+  // one vocabulary for the peels' abilities, the toppings' procs and the pizzas' perks: the items' declarations and the code that builds actions at run time (not the art, whose
   // one-letter helpers are its own)
   {
     files: ['src/content/**/*.ts', 'src/data/**/*.ts', 'src/effects/**/*.ts', 'src/game/**/*.ts', 'src/core/**/*.ts', 'src/scenes/**/*.ts', 'src/dev*.ts'],
     ignores: ['src/content/art/**', 'src/content/style/**', 'src/content/styleLive/**'],
     rules: { 'effects/no-old-shorthand': 'error' },
   },
-  // stage 1 of the core split (docs/core-split-plan.md): no gameplay waits on a Phaser tween or animation; it runs on
+  // stage 1 of the core split: no gameplay waits on a Phaser tween or animation; it runs on
   // the game clock (src/core/clock.ts). Dev tools and the trailer are only looks.
   {
     files: ['src/**/*.ts'],

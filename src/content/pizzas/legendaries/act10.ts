@@ -1,4 +1,4 @@
-// The pizza plan's step 5, batch 10 (docs/pizza-plan.md, section 22): Act 10's Legendaries, the last three, from the
+// The pizza plan's step 5, batch 10: Act 10's Legendaries, the last three, from the
 // finale's Oven Between Worlds (the Mirror Peel, the Sole Proprietor) and the First Pizzeria (the Ghost of Feet
 // Future, the Sole Proprietor Unbound). All three fit Act 10 as drafted:
 //   L28 The Proprietor's Deed (Milestone: beat the Sole Proprietor on Hot or hotter, wave 95: his shift seen out): the

@@ -1,4 +1,4 @@
-// A pizza's size on the table (docs/core-split-plan.md, stage 3): the numbers its hit shape, its surface and its
+// A pizza's size on the table: the numbers its hit shape, its surface and its
 // stomps go by, shared with its art (src/art/pizzaArt.ts re-exports them).
 
 import type { PizzaType } from '../data/pizzaDefs';

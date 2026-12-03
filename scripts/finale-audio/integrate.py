@@ -47,7 +47,7 @@ OWN = [  # original CC0 music/ambience: file, notes
 sfxdir, work, repo = sys.argv[1], sys.argv[2], sys.argv[3]
 A = os.path.join(repo, 'public/audio')
 rep = json.load(open(os.path.join(sfxdir, 'report.json')))
-# Files since re-made from real recordings by scripts/real-sfx/build.py (the audio pass, docs/audio-audit.md): not
+# Files since re-made from real recordings by scripts/real-sfx/build.py (the audio pass): not
 # copied over, so running this again doesn't put the synthesized versions back (their credits are only ever added
 # when missing, and the TRIM entries are by hand, so both are left as they are too).
 REAL = {'sfx_' + k for k in '''soleprop_enter soleprop_voice soleprop_cash soleprop_clock soleprop_bell ghostfuture_rewind

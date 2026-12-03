@@ -1,4 +1,4 @@
-// The hero kit's rules (docs/core-split-plan.md, stage 4): what signature moves are built from, shared by the heroes
+// The hero kit's rules: what signature moves are built from, shared by the heroes
 // (src/core/heroMoves.ts) and the gods (src/core/godMoves.ts), in the core (plain state, the game clock, no Phaser).
 // What they look and sound like is their views': src/game/heroView.ts (the kit's own moments and the heroes') and
 // src/game/godView.ts (the gods'), told through the strict Look interfaces here and in the move files.

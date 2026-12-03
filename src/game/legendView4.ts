@@ -1,5 +1,5 @@
-// Act 4's Legendaries' looks and sounds (docs/pizza-plan.md, section 15): the choreography of the rules in
-// src/core/legends4.ts, kept in its own view file (docs/core-split-plan.md). It draws what the rules tell it,
+// Act 4's Legendaries' looks and sounds: the choreography of the rules in
+// src/core/legends4.ts, kept in its own view file. It draws what the rules tell it,
 // from their plain state objects, and decides nothing: cosmetic randomness is crand(), and the only clock tweens here
 // are the ones that carry a dying foot away (its picture's last move, ending in its destroy, as the black hole's
 // swallow does).

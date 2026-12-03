@@ -1,7 +1,7 @@
 // The pizza perks' kit: the trigger bus the pizzas' declared effects run on (src/game/perkBus.ts), the one-offs they
 // call (Action.Custom: CUSTOM below), the per-hit factors and flags the kit keeps, the table-shaped numbers and the
 // hooks the scene calls at each moment that matters (wave start and clear, smack, damage, kill, stomp, a pizza
-// destroyed, every frame). Its rules, in the core (plain state, no Phaser: docs/core-split-plan.md, stage 4); what it
+// destroyed, every frame). Its rules, in the core (plain state, no Phaser); what it
 // looks and sounds like is src/game/perkView.ts, told through PerkLook. Its props are plain state here (the rings, the
 // ghosts, the splats, the sand wall, the ink and soot, the stone, the lost feet, the embers, the whirls, the bridges,
 // the coils, the chest, the meteors, comets, meatballs, snowballs and lava bombs in flight); the view draws them.

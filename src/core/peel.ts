@@ -1,4 +1,4 @@
-// The peel (docs/core-split-plan.md, stage 5: the peel's part): where it is and where the player is aiming it, its stun
+// The peel: where it is and where the player is aiming it, its stun
 // and slow, the slam's stamp, and its runner: the peel's ability and the toppings' procs as the peel bus sets them off
 // (the effects' actions picking their feet from the field), the Peel Slam, the meter, Peel Roulette's choices and swaps,
 // and Shape-Shift's borrowed abilities. Plain state and the game clock; the looks go to the view (GameLook), the thrown
@@ -301,7 +301,7 @@ export class Peel<F extends FootState, P extends PizzaState> {
     }
   }
 
-  /** The peel's runner (docs/effects-plan.md, "Procs and peel abilities"): a trigger's actions, picking their feet from
+  /** The peel's runner: a trigger's actions, picking their feet from
    *  the field; actions that share a target hit the same feet ("…then burn them"). tag: where the STATS tab files the
    *  damage (a topping proc's own key; the peel's ability when unset). passive: it fired by itself (a timed or on-hit
    *  ability, a topping proc, a hero's passive), so its hits glance off held guard shields. look: the item's (an

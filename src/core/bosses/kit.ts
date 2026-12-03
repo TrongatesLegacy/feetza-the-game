@@ -1,4 +1,4 @@
-// The fights' shared kit in the core (docs/core-split-plan.md, stage 6): the heat's scaling, lane picks, the
+// The fights' shared kit in the core: the heat's scaling, lane picks, the
 // hit-counter props, markers, wind-ups, shields, twins and lane takeovers, as plain state and rules on the game clock.
 // What they look like is src/game/view/bosses/kit.ts, told through the kit's beats (`KitBeat`, fight 'kit').
 // The acts' own feet use a few of them too (the Spartan's thrown shield: src/game/acts/gods.ts's throwAtPeel).

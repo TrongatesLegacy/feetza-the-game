@@ -1,4 +1,4 @@
-// Effect.Deal: a rule of the shop's deal that a topping turns on (docs/effects-plan.md, step 3): what's free, what's on
+// Effect.Deal: a rule of the shop's deal that a topping turns on: what's free, what's on
 // the counter, what comes back on the shelf. The shop (src/game/shopDeals.ts, the scene's shop) asks the run for the
 // rule (Run.deal: the level it's held at), never for the topping.
 //

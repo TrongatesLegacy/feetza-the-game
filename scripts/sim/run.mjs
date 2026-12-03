@@ -17,7 +17,7 @@
 // (src/devSim.ts). Results land in .sim/<date-time>-<pid>/results.json and report.html (see report.mjs).
 //
 // Repeatable: the same seeds give the same runs, every field, whatever unrelated code changes, and whichever tab or
-// how many workers play them (docs/effects-plan.md: step 2, and "The balance sim repeats itself"). Each worker has a
+// how many workers play them. Each worker has a
 // window of its own (a background tab gets no animation frames and never finished booting); under ?sim the game draws
 // art only when it's first wanted, never in idle time, keeps no art cache, keeps its save in memory (never the
 // browser's storage, which the tabs share), and draws with the canvas renderer (WebGL contexts ran out part way

@@ -1,4 +1,4 @@
-// The fights of Stages 1–3, in the core (docs/core-split-plan.md, stage 6): the Head Waiter (and his delivery waiters),
+// The fights of Stages 1–3, in the core: the Head Waiter (and his delivery waiters),
 // Bigfoot, the Chimney Sweep, the Iron Heel, Sandcastle Sam and King Honk. Each is a brain with the `Game` as its
 // arena: its moves are timelines on the game clock (the move script, src/core/bosses/script.ts, for chains of
 // motion), its props are core clickables, its outcomes commands on the game; each moment it names is a beat

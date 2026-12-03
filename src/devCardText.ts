@@ -1,4 +1,4 @@
-// Dev checks for the generated card text (docs/effects-plan.md, "Item declarations and card text"), run by
+// Dev checks for the generated card text, run by
 // `npm run golden` (and so by `npm run check`) at desktop and phone size, and by hand from the console:
 //
 //   F.cardTextAudit()  every hand-written override's numbers against what the topping declares (src/game/cardText.ts)

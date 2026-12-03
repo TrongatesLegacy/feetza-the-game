@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The golden check (docs/effects-plan.md): the run's Stats for a large fixed set of builds (src/devGolden.ts), worked
+// The golden check: the run's Stats for a large fixed set of builds (src/devGolden.ts), worked
 // out by the game's own code, compared with the committed snapshot to 1e-9.
 //
 //   npm run golden             compare with scripts/golden/stats.json and list every difference (exit 1 if any); and

@@ -1,5 +1,5 @@
-// Act 3's Legendaries' looks and sounds (docs/pizza-plan.md, section 14): the choreography of the rules in
-// src/core/legends3.ts, kept in its own view file (docs/core-split-plan.md). It draws what the rules tell it, from their
+// Act 3's Legendaries' looks and sounds: the choreography of the rules in
+// src/core/legends3.ts, kept in its own view file. It draws what the rules tell it, from their
 // plain state objects, and decides nothing: cosmetic randomness is crand(), and the only clock tweens here are the ones
 // that draw a beaten foot into a portal or the hole (its picture's last move, ending in its destroy).
 //

@@ -1,4 +1,4 @@
-# The pizza tiers' counter sounds (docs/pizza-plan.md, "The rarer, the more impressive"): a Rare pizza dealt (a soft
+# The pizza tiers' counter sounds: a Rare pizza dealt (a soft
 # two-note chime), an Epic dealt (a rising run of bell notes over a swell) and an Epic bought (a short bright sting).
 # Bell tones: a few inharmonic partials each, struck and ringing away, with a small room. Pure Python, released as
 # CC0 (made for Feetza). Usage: python3 tiers.py <outdir>  (then ffmpeg to mp3: see the bottom).

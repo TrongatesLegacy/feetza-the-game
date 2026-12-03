@@ -1,5 +1,5 @@
 // Permanent upgrades bought with Golden Crusts in the Pizzeria between runs, each declared as effects in the
-// vocabulary every topping and pizza uses (docs/effects-plan.md, "The Pizzeria and the Golden Menu"): a stat it
+// vocabulary every topping and pizza uses: a stat it
 // changes (Effect.Stat, on the run's ledger, from Source.Meta(id): STATS names it), a number the run starts from
 // (Effect.Setup, read by setupOf) or what it does as a new run starts (Effect.RunStart, run by the core's begin). Its
 // text in the Pizzeria is generated from them (pizzeriaText, src/game/shopText.ts).
@@ -175,7 +175,7 @@ export const MILESTONES: Milestone[] = [
   { id: 'night10', name: 'Play 10 runs after 10pm', pizza: PizzaId.NightShift },
   { id: 'surtr', name: 'Beat Surtr', pizza: PizzaId.RagnarokRoast },
   { id: 'hades', name: 'Beat Hades', pizza: PizzaId.OlympianFeast },
-  // the pizza plan's route moves (docs/pizza-plan.md, step 1): eight Common Pizzeria pizzas became milestone prizes.
+  // the pizza plan's route moves: eight Common Pizzeria pizzas became milestone prizes.
   { id: 'wave60', name: 'Reach wave 60', pizza: PizzaId.Stromboli },
   { id: 'soggyScorch', name: 'Defeat 150 feet that leave pizzas soggy or scorched', pizza: PizzaId.PizzaBianca },
   { id: 'pier25', name: 'Clear 25 waves at The Pier', pizza: PizzaId.SaffronLobster },
@@ -184,7 +184,7 @@ export const MILESTONES: Milestone[] = [
   { id: 'feet3000', name: 'Defeat 3,000 feet', pizza: PizzaId.BoneMarrowBlackGarlic },
   { id: 'golden25', name: 'Catch 25 golden feet', pizza: PizzaId.GoldLeafMargherita },
   { id: 'events40', name: 'Deal with 40 wave events', pizza: PizzaId.FigProsciuttoRose },
-  // the pizza plan's Epic milestones (docs/pizza-plan.md, section 11): six of the goals whose Rare pizzas moved off
+  // the pizza plan's Epic milestones: six of the goals whose Rare pizzas moved off
   // milestones in step 1 passed to them, each made an Epic's goal (new ids, so a goal met under its old wording doesn't
   // count; records the save already keeps do, if they really meet the new one):
   //   Pizza Fritta's 'Reach wave 20' → Fenrir's Howl, on Hot or hotter; Quattro Stagioni's 'Reach wave 45' → Rainbow
@@ -200,7 +200,7 @@ export const MILESTONES: Milestone[] = [
   { id: 'hotBosses6', name: 'Beat 6 different bosses on Hot or hotter', pizza: PizzaId.Frostbite },
   { id: 'combo200', name: 'Reach a 200 combo', pizza: PizzaId.SurtrsEmberCrust },
   { id: 'feet8000', name: 'Defeat 8,000 feet', pizza: PizzaId.SerpentsCoil },
-  // the pizza plan's Legendary milestones (docs/pizza-plan.md, section 12): a feat in the pizza's act, on Hot or hotter
+  // the pizza plan's Legendary milestones: a feat in the pizza's act, on Hot or hotter
   { id: 'waiterHot', name: 'Beat the Head Waiter on Hot or hotter without losing a slice', pizza: PizzaId.SilverService },
   { id: 'beachHot', name: 'Clear the Beach on Hot or hotter without losing a pizza', pizza: PizzaId.TidalTiki },
   // Act 4 (section 15): the draft's "beat the Kraken on Hot" (the Kraken is Act 5's) became Act 4's Old Town feat

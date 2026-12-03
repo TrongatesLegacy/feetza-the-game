@@ -1,4 +1,4 @@
-// The peel's trigger bus (docs/effects-plan.md, step 4): the peel's ability, the toppings' procs and Zombie Outbreak's
+// The peel's trigger bus: the peel's ability, the toppings' procs and Zombie Outbreak's
 // moments, declared as effects (src/game/peelEffects.ts) and run on the same trigger kinds and shared actions as the
 // pizza perks (src/game/perkBus.ts). The scene sends each moment (a landed smack, a kill, a stomp, a wave's start, a
 // frame, a slam, charge for the ability's clock) and the bus decides what fires, when, and how often:

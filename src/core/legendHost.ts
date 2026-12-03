@@ -1,4 +1,4 @@
-// What the Legendaries' rules in the core (src/core/legends4.ts…legends10.ts; docs/core-split-plan.md, "Stage 4") reach
+// What the Legendaries' rules in the core (src/core/legends4.ts…legends10.ts) reach
 // the game through: the field (LegendArena) and the kit's help (LegendHost: strengths, who grants a perk, a hit, a
 // kill). Plain state only: feet and pizzas as FootState and PizzaState, the game clock; what's drawn is each act's
 // Look (its view, src/game/legendView*.ts).

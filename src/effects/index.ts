@@ -1,10 +1,26 @@
-// The effect vocabulary (docs/effects-plan.md): every kind under one name, and the registry the game runs them
+// The effect vocabulary: every kind under one name, and the registry the game runs them
 // through. The game never switches on a kind: effects.apply(e, ctx) looks it up.
 //
 // Effect.Stat (numbers, through the modifier ledger) and the trigger kinds, which subscribe on a trigger bus in play
 // (the perks' src/game/perkBus.ts, the peel's src/game/peelBus.ts): Effect.Every (a timer), OnKill, OnSmack, OnSwing,
 // OnCrit, OnStomp, WaveStart, WaveClear…, Effect.Charged (a meter ability). Each takes its moment's fields, then one or
 // more actions (src/effects/actions.ts); its options are chains (src/effects/trigger.ts).
+//
+// The rules every declaration keeps (the lint rules in tools/eslint/ and the types hold most of them):
+// - Items declare effects; they never write code that pokes at the game. Every number goes through the ledger
+//   (base, adds, multipliers, caps, in a fixed order, never the order things were bought); a stat is defined once in
+//   src/effects/stats.ts with its stacking, cap, section and words, so it gets its STATS tile and card text by being
+//   defined.
+// - Every number carries its unit (Unit.Chance is a roll, Unit.Percent a size); no arithmetic in a declaration: a
+//   named maker (Unit.Every, Unit.scale, Unit.plus…); no loose strings where a typed name exists; one effect per line.
+// - A new kind is written once, in its own file, with its maker and its KindSpec (src/effects/kind.ts: apply,
+//   describe, scale, tags), and listed here.
+// - Effects never draw: looks are the item's `look` (src/effects/looks.ts), from the named palette (colours.ts).
+// - The off-switch is the bus's: a pizza grants its perk only while it isn't eaten, stale, frozen or possessed
+//   (grantsPerk). Nothing checks those itself; a trigger that outlives its pizza declares why (.Outlives).
+// - Order is part of the rules: triggers on a moment run in the order they're listed (a pizza's in
+//   src/data/perkOrder.ts), and gameplay draws (ctx.roll, rng.play) land where they are. Looks draw from crand().
+// - Words: every kind's describe() is player-ready card text; npm run golden checks hand-written text against it.
 
 import { EveryEffect } from './every';
 import type { EffectCtx, KindSpec } from './kind';
@@ -81,7 +97,7 @@ export const Effect = {
 export type EffectData = ReturnType<(typeof Effect)[keyof typeof Effect]>;
 export type EffectKindId = EffectData['kind'];
 /** What an item declares: at least one effect (a topping, a pizza perk or a peel with none doesn't compile: step 4's
- *  guard, docs/effects-plan.md). */
+ *  guard). */
 export type Effects = readonly [EffectData, ...EffectData[]];
 
 // every kind's behaviour, by its tag (a kind missing here, or missing a method, doesn't compile)

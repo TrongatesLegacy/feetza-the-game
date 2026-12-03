@@ -1,4 +1,4 @@
-// The fights of Act 9 · Greek myths (waves 81–90), in the core (docs/core-split-plan.md, stage 6): the Minotaur (mini,
+// The fights of Act 9 · Greek myths (waves 81–90), in the core: the Minotaur (mini,
 // wave 83), Medusa (85), Cerberus (mini, 88) and Hades and the Titans (90). Each is a brain with the `Game` as its
 // arena: its moves are timelines on the game clock, its props core clickables, its outcomes commands on the game; each
 // moment it names is a beat (`<Fight>Beat` below) whose choreography is src/game/view/bosses/act9.ts. Shared helpers

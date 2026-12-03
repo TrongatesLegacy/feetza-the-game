@@ -1,4 +1,4 @@
-// The names the pizzas' declarations share (docs/effects-plan.md, "Pizzas declared like toppings"): the kit's one-offs
+// The names the pizzas' declarations share: the kit's one-offs
 // (Custom), its looks (Look), per-hit factors (Factor) and flags (Flag), the conditions several pizzas use, and the
 // Legendaries' numbers (ACT4…ACT10), declared once for their pizzas, the kits and their STATS tiles. A leaf beside
 // the effect vocabulary (it imports only src/effects), so the pizza files can import it.
@@ -233,7 +233,7 @@ export const Batable = Cond.All(Cond.Alive, Cond.Hittable, Movable, Cond.Any(Con
 /** A foot Cosmic Crouton Supreme's portal can open on. */
 export const PortalReady = Cond.All(Cond.Alive, Cond.Hittable, Movable, Cond.Not(Cond.InPortal));
 
-/** Act 4's Legendaries' numbers (docs/pizza-plan.md, section 15), declared once: their triggers below, the kit
+/** Act 4's Legendaries' numbers, declared once: their triggers below, the kit
  *  (src/core/legends4.ts) and their STATS tiles read them from here. */
 export const ACT4 = {
   /** Pigeon King's Catch: a diving foot carried off every 10 s (÷ the table's strength). */
@@ -255,7 +255,7 @@ export const Catchable = Cond.All(Cond.Alive, Cond.Hittable, Movable, Cond.Not(C
  *  echoes or twins), not a friendly zombie, not one carried off or taken through a portal. */
 export const Risable = Cond.All(Cond.NotEcho, Cond.Not(Cond.Boss), Cond.Not(Cond.Friendly), Cond.Not(Cond.InPortal));
 
-/** Act 5's Legendaries' numbers (docs/pizza-plan.md, section 16), declared once: their triggers below, the kit
+/** Act 5's Legendaries' numbers, declared once: their triggers below, the kit
  *  (src/core/legends5.ts), the table-shaped damage (PizzaPerkKit.modifiers) and their STATS tiles read them. */
 export const ACT5 = {
   /** Queen's Glide: every smack glides on to the next foot in its lane (within 120 px across of the smacked foot) for
@@ -275,7 +275,7 @@ export const ACT5 = {
   hoardPer: Unit.Percent(5),
   hoardMax: Unit.Count(10),
 } as const;
-/** Act 6's Legendaries' numbers (docs/pizza-plan.md, section 17), declared once: their triggers below, the kit
+/** Act 6's Legendaries' numbers, declared once: their triggers below, the kit
  *  (src/core/legends6.ts) and their STATS tiles read them. */
 export const ACT6 = {
   /** Hammy Ha: every 20 s of feet on the table (÷ the table's strength: enhanced every 13.3 s, two copies every 10 s)
@@ -297,7 +297,7 @@ export const ACT6 = {
 /** A foot Hammy Ha's beam is due for: one on the table it could reach. */
 export const Beamable = Cond.All(Cond.Alive, Cond.Hittable, Cond.Not(Cond.Friendly), Cond.Not(Cond.InPortal), Cond.Not(Cond.InTalons), Cond.Down(Unit.Px(60)));
 
-/** Act 7's Legendaries' numbers (docs/pizza-plan.md, section 19), declared once: their triggers, the kit
+/** Act 7's Legendaries' numbers, declared once: their triggers, the kit
  *  (src/core/legends7.ts) and their STATS tiles read them. */
 export const ACT7 = {
   /** Doom Gauntlet: whenever the peel's meter fires (the Peel Slam as it lands, a pressed meter ability, one that goes
@@ -328,7 +328,7 @@ export const Ricochetable = Cond.All(Cond.Alive, Cond.Hittable, Movable, Cond.No
 /** A foot Midnight Slice marks: any hittable one but a friendly zombie (bosses too: a mark is only the damage it takes). */
 export const Markable = Cond.All(Cond.Alive, Cond.Hittable, Cond.Not(Cond.Friendly));
 
-/** Act 8's Legendaries' numbers (docs/pizza-plan.md, section 20), declared once: their triggers, the kit
+/** Act 8's Legendaries' numbers, declared once: their triggers, the kit
  *  (src/core/legends8.ts) and their STATS tiles read them. */
 export const ACT8 = {
   /** Bifröst Rainbow: as each wave starts its rainbow bridge links 2 pizzas (enhanced 3; each copy its own bridge),
@@ -352,7 +352,7 @@ export const ACT8 = {
   feastWait: Unit.Seconds(1.2),
 } as const;
 
-/** Act 9's Legendaries' numbers (docs/pizza-plan.md, section 21), declared once: their triggers, the kit
+/** Act 9's Legendaries' numbers, declared once: their triggers, the kit
  *  (src/core/legends9.ts) and their STATS tiles read them. */
 export const ACT9 = {
   /** Gorgon's Last Look: a foot whose stomp lands on it (after every defence) meets Medusa's last look: an ordinary
@@ -393,7 +393,7 @@ export const ACT9 = {
  *  one being carried off or one wandering off on Ariadne's thread. */
 export const Barkable = Cond.All(Cond.Alive, Cond.Hittable, Movable, Cond.Not(Cond.InPortal), Cond.Not(Cond.InTalons), Cond.Down(Unit.Px(60)));
 
-/** Act 10's Legendaries' numbers (docs/pizza-plan.md, section 22), declared once: their triggers, the kit
+/** Act 10's Legendaries' numbers, declared once: their triggers, the kit
  *  (src/core/legends10.ts), the shop and their STATS tiles read them. */
 export const ACT10 = {
   /** The Proprietor's Deed: every kill pays +50% tips (× the pie's strength: enhanced +75%; never a boss's Ghost echo

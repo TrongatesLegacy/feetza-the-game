@@ -1,4 +1,4 @@
-// The fights' choreography (docs/core-split-plan.md, stage 6): each fight in the core tells its beats
+// The fights' choreography: each fight in the core tells its beats
 // (src/core/bosses/beats.ts) and its view file here plays them. The scene hands every beat to `BossViews.play`, with
 // itself as what the views draw with (the Arena: its layers, effects, words and sounds). Anything else in the view
 // that reacts to a fight (a live backdrop: the Trattoria's oven flaring at a tray's clang) listens with `on`, never to

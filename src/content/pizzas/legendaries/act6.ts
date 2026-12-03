@@ -1,4 +1,4 @@
-// The pizza plan's step 5, batch 6 (docs/pizza-plan.md, section 17): Act 6's Legendaries, from Cold and Dark's Slopes
+// The pizza plan's step 5, batch 6: Act 6's Legendaries, from Cold and Dark's Slopes
 // (the Lumberjack, the Yeti) and Cellar (the Poltergeist, the Phantom King), whose boss, the Phantom King, guards the
 // Pizzeria's gate. The draft had one Act 6 Legendary (Hammy Ha) and five for Act 9, so two of Act 9's spare drafts
 // moved here with their perks and routes, re-themed to Act 6 (section 17):

@@ -1,4 +1,4 @@
-// Statuses, defined once (docs/effects-plan.md): what each does to a foot, who is immune, and how a second one stacks
+// Statuses, defined once: what each does to a foot, who is immune, and how a second one stacks
 // with what's already on it. The perks' status actions put them on (Action.Burn, Slow, Stun, Freeze, Stone on the
 // perks' runner: src/effects/actions.ts); nothing else there writes a foot's burn, slow or stun.
 //

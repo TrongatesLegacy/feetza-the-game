@@ -1,7 +1,7 @@
 // Damage pizzas: smack damage, crits, reach, double smacks and damage against some feet.
 // Each pizza's role is worked out from what its perk declares (src/data/itemRoles.ts) and npm run golden checks it's in
-// this file; the registry (src/content/pizzaData.ts) lists every pizza in its order. Declaring one: docs/pizza-plan.md,
-// section 18. Their toppings' pictures are drawn in src/content/art/toppings-*.ts; their card text is generated from
+// this file; the registry (src/content/pizzaData.ts) lists every pizza in its order. Declaring one: see
+// the Pizza builder, src/data/pizzaDefs.ts. Their toppings' pictures are drawn in src/content/art/toppings-*.ts; their card text is generated from
 // what each declares, or written by hand in `text` (src/game/pizzaText.ts).
 
 import { Custom, Factor, Flag, Look } from '../../data/perkVocab';

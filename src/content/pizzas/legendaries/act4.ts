@@ -1,4 +1,4 @@
-// The pizza plan's step 5, batch 4 (docs/pizza-plan.md, section 15): Act 4's Legendaries, from Home Cooking's
+// The pizza plan's step 5, batch 4: Act 4's Legendaries, from Home Cooking's
 // Kitchen (the Dough Boy, Nonna) and Old Town (the Pigeon King, the Gargoyle), whose boss, the Gargoyle, guards the
 // Pizzeria's gate. Two of the draft's themes were other acts' (the Kraken is Act 5's, the Phantom King Act 6's), so
 // those two were re-themed to Act 4 with their perks and routes kept (section 15):

@@ -1,4 +1,4 @@
-// Act 9's Legendaries' auras and signatures on the table (docs/pizza-plan.md, section 21), plugged into the living
+// Act 9's Legendaries' auras and signatures on the table, plugged into the living
 // pizzas' hooks (AURAS and SIGNATURES in src/game/pizzaAlive.ts) like the earlier acts' (src/game/legendAuras*.ts).
 // Each stays round and under the pie: glows and lights under the plate, what circles or rises round it between the
 // plate and the pie (passing behind it), so the face, slices, labels, freshness bar and shield always draw over it.

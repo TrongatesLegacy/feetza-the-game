@@ -2,11 +2,10 @@
 // hit-stop, slow-mo and Speed Force). Gameplay that happens later, or over time, runs on it: a flying hit landing, a
 // boss's lunge, a foot being taken off the table at the end of its death, a wind-up landing, a perk's `Later`. Phaser's
 // tweens and timers run on clocks of their own (tweens at `tweens.timeScale`, scene timers at none of the world's
-// slow-downs), so nothing a player's run depends on waits on them (docs/core-split-plan.md, stages 1 and 2; the lint
-// rules `effects/no-gameplay-in-tweens` and `effects/no-gameplay-in-timers`). Its `now` is the game's time: an arena's
+// slow-downs), so nothing a player's run depends on waits on them. Its `now` is the game's time: an arena's
 // `now()` reads it.
 //
-// Pure TypeScript, no Phaser: the game core (docs/core-split-plan.md) runs it in Node as it is. Its tweens take the
+// Pure TypeScript, no Phaser: the game core runs it in Node as it is. Its tweens take the
 // same config as Phaser's (targets, numeric props, duration, delay, ease, yoyo, hold, repeat, onStart / onUpdate /
 // onYoyo / onRepeat / onComplete), so a gameplay tween moves onto it by changing where it's added. A tween on the clock
 // may also move a look along with the hit it carries (a meteor's image): the look then keeps the world's pace, and the
@@ -344,7 +343,7 @@ const ALIASES = new WeakMap<object, object[]>();
 
 /** Killing `picture`'s tweens (or asking if it's tweening) reaches `state`'s too: a foot's picture stands for its
  *  state's own motions (a blink, the yank as it dies), which used to be tweens of the picture itself, so a fight that
- *  stops the picture's tweens stops them as before (docs/core-split-plan.md, stage 3). */
+ *  stops the picture's tweens stops them as before. */
 export function aliasTweens(picture: object, state: object): void {
   const list = ALIASES.get(picture);
   if (list) list.push(state);

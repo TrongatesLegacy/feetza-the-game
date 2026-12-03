@@ -115,7 +115,7 @@ KENNEY_FIRST = {'sfx_hades_chains', 'sfx_medusa_crack', 'sfx_medusa_reflect', 's
 
 rep = json.load(open(os.path.join(out, 'report.json')))
 assert {d['key'] for d in rep} == set(WHAT), set(WHAT) ^ {d['key'] for d in rep}
-# Files since re-made from real recordings by scripts/real-sfx/build.py (the audio pass, docs/audio-audit.md): not
+# Files since re-made from real recordings by scripts/real-sfx/build.py (the audio pass): not
 # copied over, so running this again doesn't put the synthesized versions back (their credits and TRIM entries are
 # only ever added when missing, so they are left as they are too).
 REAL = {

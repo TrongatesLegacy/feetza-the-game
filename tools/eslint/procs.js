@@ -1,4 +1,4 @@
-// effects/no-old-shorthand (docs/effects-plan.md, "Procs and peel abilities"): the peel abilities, the topping procs
+// effects/no-old-shorthand: the peel abilities, the topping procs
 // and the pizza perks speak one vocabulary, so the old shorthand can't come back:
 //
 // - the old builders: ab(), pr(), plus(), outbreak(), the one-letter and short ones (D, B, S, ST, FZ, K, M, C, EX, H,
@@ -50,7 +50,7 @@ const noOldShorthand = {
     type: 'problem',
     docs: { description: 'Peel abilities, topping procs and pizza perks speak one vocabulary: no old shorthand, no wrappers, no options objects on triggers, no hex colours in looks.' },
     messages: {
-      builder: '{{name}}(…) is the old shorthand: write it in the effects vocabulary (Ability, Effect.*, Action.*, Target.*: docs/effects-plan.md, "Procs and peel abilities").',
+      builder: '{{name}}(…) is the old shorthand: write it in the effects vocabulary (Ability, Effect.*, Action.*, Target.*).',
       namespace: '{{name}}.* is the old shorthand: write it in the effects vocabulary (Effect.*, Action.*, Target.*).',
       removed: '{{name}} is gone: a trigger takes its actions as arguments (Effect.OnKill(Unit.Chance(15), Action.…)), and its looks are the item\'s `look` (Look.For(Action.X, …)).',
       procTopping: 'ProcTopping is gone: a proc topping is a Topping whose effects are triggers, with a `look`.',

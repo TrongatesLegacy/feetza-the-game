@@ -1,4 +1,4 @@
-// Lanes (docs/core-split-plan.md, stage 5: the scene's rules into the core): every regular foot hovers in its own
+// Lanes: every regular foot hovers in its own
 // lane, so feet never overlap. Lanes are evenly spaced columns across the table (about one foot wide each, up to two
 // per pizza). Each lane dives onto its nearest pizza. A wide foot takes two lanes; a boss takes every lane it covers.
 

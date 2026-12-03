@@ -1,4 +1,4 @@
-// Effect.PeelClock: the peel's charged clock (docs/effects-plan.md, step 4). A peel's timed ability (an Effect.Every
+// Effect.PeelClock: the peel's charged clock. A peel's timed ability (an Effect.Every
 // in its declaration) runs on it: it fills with time, run faster by what speeds the clock (PlayCtx.rate: the peel's
 // meter boosts), and from the other sources of charge it takes: the meter's top-ups, an event's slam prize, a wave's
 // head start, Pizza Slots' slam. Once it's full, and `fireIf` holds, its actions run and it empties. The peel's

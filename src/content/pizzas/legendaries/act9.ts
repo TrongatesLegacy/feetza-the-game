@@ -1,4 +1,4 @@
-// The pizza plan's step 5, batch 9 (docs/pizza-plan.md, section 21): Act 9's Legendaries, from the Greek act's
+// The pizza plan's step 5, batch 9: Act 9's Legendaries, from the Greek act's
 // Labyrinth (the Minotaur, Medusa) and Tartarus (Cerberus, Hades). All three fit Act 9 as drafted:
 //   L23 Gorgon's Last Look (Rare Find, once Act 9 is cleared on any heat): Medusa's head, whose look still turns to
 //       stone after she's gone; feet that stomp it turn to stone for 5 s and take ×3 (stronger in kind than the Epic

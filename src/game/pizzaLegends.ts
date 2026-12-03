@@ -1,11 +1,11 @@
-// The Legendaries' perks (docs/pizza-plan.md, sections 12 to 19), kept out of the Epics' kit (src/game/pizzaPerks.ts)
+// The Legendaries' perks, kept out of the Epics' kit (src/game/pizzaPerks.ts)
 // and run through it: the kit calls in at each moment (a wave starting and clearing, every frame, a stomp about to land,
 // the scene going) and hands over its strength and table helpers. Each act's rules are in the core
-// (src/core/legends1.ts … legends10.ts: plain state, no Phaser; docs/core-split-plan.md, stage 4) and its looks in its
+// (src/core/legends1.ts … legends10.ts: plain state, no Phaser) and its looks in its
 // view (src/game/legendView1.ts … legendView10.ts), told through the act's Look interface. This kit only builds them:
 // the field the rules see (a LegendArena), the sprites the views draw with, the quips' spacing and the scene going.
 //
-// On the trigger bus (docs/effects-plan.md, step 3): every moment of these perks is declared on its pizza
+// On the trigger bus: every moment of these perks is declared on its pizza
 // (src/content/pizzas/legendaries/) and runs as a one-off of the kit's (Custom.*), in the old order: the walls and the
 // tide as a wave starts, the ladle and the Citadel among a stomp's defences, the cannon and the tray as Effect.Every
 // timers, the tide, the hole and the roar's timers every frame, the portal on a smack. Their hits go through the shared

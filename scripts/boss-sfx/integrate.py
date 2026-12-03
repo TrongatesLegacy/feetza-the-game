@@ -35,7 +35,7 @@ rep = json.load(open(os.path.join(out, 'report.json')))
 assert set(M) == {d['key'] for d in rep}, set(M) ^ {d['key'] for d in rep}
 
 # ---- files
-# Files since re-made from real recordings by scripts/real-sfx/build.py (the audio pass, docs/audio-audit.md): not
+# Files since re-made from real recordings by scripts/real-sfx/build.py (the audio pass): not
 # copied over, so running this again doesn't put the synthesized versions back.
 REAL = {
     'sfx_headwaiter_service', 'sfx_sweep_hop', 'sfx_sweep_soot', 'sfx_ironheel_hiss',

@@ -1,4 +1,4 @@
-// The Legendaries' card moments (docs/pizza-plan.md, section 1's Legendary column), filling the counter's hooks
+// The Legendaries' card moments, filling the counter's hooks
 // (LEGENDARY_COUNTER in src/ui/pizzaDeal.ts) and the reveal every Legendary gets when it becomes yours:
 //
 // - Dealt at the counter: the counter dims round it, the card flips in under a shaft of light in the pizza's colours,

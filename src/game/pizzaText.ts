@@ -1,4 +1,4 @@
-// A pizza's card text, generated from what it declares (docs/effects-plan.md, "Pizzas declared like toppings"): its
+// A pizza's card text, generated from what it declares: its
 // plain line, and its enhanced one (Enhance a Pizza: the perk at strength 1.5, or its rules' and statuses' enhanced
 // values). Every place pizza text shows reads it through perkText / enhancedText (src/content/pizzaData.ts): the table's
 // label, the shop's table tiles and counter, the Pizzapedia, STATS, the toasts.
@@ -167,7 +167,7 @@ function joinPerHit(list: readonly { head: string; what: string }[]): string[] {
 }
 
 
-// ——— trigger words (a pizza card's register: docs/effects-plan.md, "Card text") ———
+// ——— trigger words (a pizza card's register) ———
 
 /** A trigger's actions, with any delay unwrapped (a wave's tips 0.7 s in read as the wave's). */
 const flat = (list: readonly ActionData[]): ActionData[] => list.flatMap((a) => (a.a === 'later' ? flat(a.acts) : [a]));

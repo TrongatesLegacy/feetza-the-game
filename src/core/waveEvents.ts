@@ -1,4 +1,4 @@
-// The wave events (docs/core-split-plan.md, stage 3): which there are, their names, and the roll for a wave's. Their
+// The wave events: which there are, their names, and the roll for a wave's. Their
 // flights, chests and payouts are src/game/events.ts (it re-exports these).
 
 import { rng } from './rng';

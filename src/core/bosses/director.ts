@@ -1,4 +1,4 @@
-// The bosses' director (docs/core-split-plan.md, stage 6): it runs every boss and mini-boss on the field: their phases,
+// The bosses' director: it runs every boss and mini-boss on the field: their phases,
 // moves and smack and stomp hooks. Every main boss changes phase at 66% and 33% health (mini-bosses at 50%), with a
 // banner, a camera hit and new moves; every move has a visible tell and a skill answer.
 //

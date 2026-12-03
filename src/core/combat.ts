@@ -1,4 +1,4 @@
-// Smacks, damage, kills and stomps (docs/core-split-plan.md, stage 5: the scene's rules into the core): what a smack
+// Smacks, damage, kills and stomps: what a smack
 // reaches, how much a hit does (crits, shields, guards, armour, marks, the heat's automatic scaling), what a kill
 // pays and sets off, a boss going down, and a stomp landing on a pizza through its defences. Plain state and the game
 // clock; the looks go to the view (GameLook), the bosses' director, the projectiles and the content's hooks through

@@ -1,5 +1,4 @@
-// The pizza perks' looks and sounds: the choreography of the rules in src/core/perkKit.ts (docs/core-split-plan.md,
-// stage 4). Its named looks (LOOKS: quips, sounds, the pizza's moment as a perk's action runs) and every one-off's
+// The pizza perks' looks and sounds: the choreography of the rules in src/core/perkKit.ts. Its named looks (LOOKS: quips, sounds, the pizza's moment as a perk's action runs) and every one-off's
 // pictures: the meteors, comets, meatballs and lava bombs in flight, the rings, the ghosts, the splats, the sand
 // towers and walls, the ink and soot, the stone, the mazes, the embers, the whirls, the Bifröst, the coils, the chest.
 // It draws what the rules tell it and decides nothing; cosmetic randomness is crand(), and the only clock timers here

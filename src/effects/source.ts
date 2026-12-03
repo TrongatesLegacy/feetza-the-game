@@ -1,4 +1,4 @@
-// Sources: who a modifier (or a trigger) comes from, as typed keys (docs/effects-plan.md). This one module builds them
+// Sources: who a modifier (or a trigger) comes from, as typed keys. This one module builds them
 // and reads them back; nothing else spells a key by hand, and a misspelt one doesn't compile.
 //
 //   Source.Topping('heavy')          'top:heavy'

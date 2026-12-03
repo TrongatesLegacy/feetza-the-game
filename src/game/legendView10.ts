@@ -1,5 +1,5 @@
-// Act 10's Legendaries' looks and sounds (docs/pizza-plan.md, section 22): the choreography of the rules in
-// src/core/legends10.ts, kept in its own view file (docs/core-split-plan.md). It draws what the rules tell it, from
+// Act 10's Legendaries' looks and sounds: the choreography of the rules in
+// src/core/legends10.ts, kept in its own view file. It draws what the rules tell it, from
 // their plain state objects, and decides nothing: cosmetic randomness is crand(), and nothing here waits on or moves
 // anything a run depends on (the deed's card, the oven's draw and the last stand are the rules').
 //

@@ -1,4 +1,4 @@
-// King Leonidas's nemesis at the Hot Gates (src/game/nemesis.ts), in the core (docs/core-split-plan.md, stage 6): the
+// King Leonidas's nemesis at the Hot Gates (src/game/nemesis.ts), in the core: the
 // Immortal Brute (mini, wave 83) and Xerxes (wave 85), met only with King Leonidas (or Leonidas, Hot Gates) equipped.
 // Each is a brain with the `Game` as its arena: its moves are timelines on the game clock, its props core clickables,
 // its outcomes commands on the game; each moment it names is a beat (`BruteBeat`, `XerxesBeat` below) whose

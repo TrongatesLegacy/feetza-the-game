@@ -1,4 +1,4 @@
-// The order the pizzas' triggers run in on each moment (docs/effects-plan.md, "Pizzas declared like toppings"). Each
+// The order the pizzas' triggers run in on each moment. Each
 // pizza declares its triggers itself (its `effects`, src/content/pizzas/); this says only
 // which goes first when several share a moment, because the order is part of the game: the seeded random draws
 // come in it, the first stomp defence to answer wins, and the per-hit numbers fold in it (to the last bit).
@@ -237,8 +237,8 @@ export const TRIGGER_ORDER: readonly (readonly [PizzaPerk, TriggerKindId])[] = [
   [PizzaPerk.TidalWash, TriggerKind.WaveClose],
   [PizzaPerk.FirstBake, TriggerKind.WaveClose],
 
-  // ——— the Legendaries L1–L9 (step 3; src/game/pizzaLegends*.ts runs each one-off). Keep their lessons
-  // (docs/pizza-plan.md): never move a friendly zombie, a puppet or a free foot; a boss's own slow is never made
+  // ——— the Legendaries L1–L9 (step 3; src/game/pizzaLegends*.ts runs each one-off). Keep their lessons:
+  // never move a friendly zombie, a puppet or a free foot; a boss's own slow is never made
   // worse; a hit is Action.Damage with Hit.Legend (legendDmg, scaled with the heat) ———
   // a smack: the Bifröst's and Frostbite's sparks on the smacks they strengthen (their looks, in their old place),
   // Roar Roast's embers, then Cosmic Crouton Supreme's portal (1% a pie, enhanced 1.5%, at most 5%; never a friendly

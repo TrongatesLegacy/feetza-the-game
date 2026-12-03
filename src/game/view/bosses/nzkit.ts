@@ -1,4 +1,4 @@
-// The nemesis fights' shared helpers, drawn (docs/core-split-plan.md, stage 6): the arena swap, an entrance's crash and
+// The nemesis fights' shared helpers, drawn: the arena swap, an entrance's crash and
 // a pizza hanging on, played from src/core/bosses/nzkit.ts's beats; and the looks the nemesis fights share (a death
 // that breaks the boss into pieces of itself, bits that fly off, a countdown ring). Looks only: nothing here changes
 // the state. Cosmetic randomness is crand.

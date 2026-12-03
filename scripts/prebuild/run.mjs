@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The art prebuild: paints the game's fixed art at build time and writes it as packs of WebP atlases with a
-// manifest, into public/packs/ (git-ignored; Vite serves it in dev and copies it into dist). See docs/prebuild.md.
+// manifest, into public/packs/ (git-ignored; Vite serves it in dev and copies it into dist).
 //
 //   npm run prebuild                 (also run by npm run build first; paints only the units whose source changed)
 //   npm run prebuild -- --force      (paint every unit again)
@@ -21,6 +21,18 @@
 // last time keeps its WebP (and its name, so players' caches keep it), the rest are encoded with cwebp (kept as PNG
 // when cwebp isn't installed) and named by a hash of their contents. Units that didn't change keep their atlases
 // as they are. The new set is staged and swapped in whole: a failed or interrupted run leaves the old packs.
+//
+// Rules for new art and new registries:
+// - Packed: fixed art only. Art painted with randomness (crand, Math.random) is found and left out (painted at run
+//   time), and so is a key two backdrops paint: give each its own name (or move a true duplicate to 'shared').
+// - A unit depends on the files whose code ran while it was painted, the files that registered what it looked up, the
+//   data files it read (traceData) and what those import. A content module that changes shared state at load time
+//   other than through a traced registry is invisible to it: give any new registry `traced(…)` / `tracedMap(…)`
+//   (src/game/packTrace.ts), and run `--verify` after changing how painters find their content.
+// - A production build serves packs only if the prebuild last ran over every unit on exactly this source (build.json
+//   records a hash of src/); otherwise it serves none. `?noPacks` (and `?sim`, `?legacyFeet`) turn packs off; F.packs()
+//   in dev shows what's loaded. `npm run prebuild:test` checks the dependency lists (a scene file stales only its
+//   backdrop; GameScene.ts, ui.ts, Run.ts and style.css stale nothing).
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

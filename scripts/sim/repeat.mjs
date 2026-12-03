@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The repeatability check (docs/effects-plan.md, "The balance sim repeats itself"): a small fixed set of seeded
+// The repeatability check: a small fixed set of seeded
 // runs, each played twice by the balance sim (run.mjs --check: the second runs come after the first pass, in reverse
 // order, usually on the other tab), every field of every run compared. Exit 1 on any difference.
 //

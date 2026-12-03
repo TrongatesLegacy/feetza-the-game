@@ -1,4 +1,4 @@
-// A pizza's picture (docs/core-split-plan.md, stage 3): the plate, the pie and its footprints, the face, the labels,
+// A pizza's picture: the plate, the pie and its footprints, the face, the labels,
 // the freshness bar, the shield's dome and hologram, the traps, the frost badge, the gold rim and its living layer. It
 // draws the pizza's state (src/core/pizza.ts) and is told what happens to it (PizzaLook); it never changes the state.
 

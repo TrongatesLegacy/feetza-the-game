@@ -1,4 +1,4 @@
-// Effect.Rule: a rule a pizza perk changes in the scene's own code (docs/effects-plan.md, step 4): a stomp's walls, the
+// Effect.Rule: a rule a pizza perk changes in the scene's own code: a stomp's walls, the
 // table's freshness, a pizza's slices, what a smack over it does. The scene asks for the rule by its typed name, for
 // the pizza in question (src/game/perkRules.ts), never for a perk by name, so the perk that declares it, a borrower
 // copying it (Echo Slice, Arcobaleno) and a pizza whose perk is off (stale, frozen, possessed: Pizza.perk) all read

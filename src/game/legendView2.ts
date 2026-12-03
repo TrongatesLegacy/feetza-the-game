@@ -1,5 +1,5 @@
-// Act 2's Legendaries' looks and sounds (docs/pizza-plan.md, section 13): the choreography of the rules in
-// src/core/legends2.ts, kept in its own view file (docs/core-split-plan.md). It draws what the rules tell it, from their
+// Act 2's Legendaries' looks and sounds: the choreography of the rules in
+// src/core/legends2.ts, kept in its own view file. It draws what the rules tell it, from their
 // plain state objects, and decides nothing; cosmetic randomness is crand().
 //
 // - Big Top Pie: King Honk's cannon rolls up beside its pie, swings round to aim, squashes and fires a spinning cream
@@ -147,7 +147,7 @@ export class Legends2View implements Legends2Look {
         pie.setScale(0.42 + u * 0.22);
         if (!light && crand() < 0.6) a.fx.propTrail(pie.x - Math.cos(ang) * 30, pie.y, crand() < 0.5 ? 0xffffff : 0xffd23f, 0.5);
       },
-      // phaser-time debt: the pie's ×8 lands as its picture's flight ends, as it always has (docs/core-split-plan.md)
+      // phaser-time debt: the pie's ×8 lands as its picture's flight ends, as it always has
       onComplete: () => {
         L.px = pie.x;
         L.py = pie.y;

@@ -1,4 +1,4 @@
-// The hero kit's and the heroes' looks and sounds (docs/core-split-plan.md, stage 4): the choreography of the rules in
+// The hero kit's and the heroes' looks and sounds: the choreography of the rules in
 // src/core/heroKit.ts and src/core/heroMoves.ts, kept in their own view file. It draws what the rules tell it, from
 // their plain state objects, and decides nothing: cosmetic randomness is crand(), and its timing is Phaser's (a look's
 // tweens and timers) or the rules' own frame and clock, through the moments they tell.

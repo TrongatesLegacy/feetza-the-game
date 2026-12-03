@@ -1,4 +1,4 @@
-// Dev-only: every topping and pizza sits in the file for its role (docs/effects-plan.md, "Items by role"). The role is
+// Dev-only: every topping and pizza sits in the file for its role. The role is
 // worked out from what the item declares (src/data/itemRoles.ts); a topping's file is
 // src/content/toppings/<role>.ts, an ordinary pizza's src/content/pizzas/<role>.ts, a Legendary's
 // src/content/pizzas/legendaries/act<n>.ts. `npm run golden` runs it (F.itemRoles()) and fails on any problem, and on

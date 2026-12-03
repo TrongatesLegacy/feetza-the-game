@@ -1,4 +1,4 @@
-// Kronos the Titan King's DEVOUR, in the core (docs/core-split-plan.md, stage 6; the brain is ./titanking.ts): his ONE
+// Kronos the Titan King's DEVOUR, in the core (the brain is ./titanking.ts): his ONE
 // enormous stone Titan head rises out of the lava pit behind the table, opens its mouth at the table's back edge and
 // INHALES, and the chosen pizza slides back along the table into its mouth.
 // - Whack the head enough (HEAD_HITS) and it chokes (CHOKED!): the suction breaks, the pizza springs back to its spot

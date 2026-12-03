@@ -1,4 +1,4 @@
-// The game's moments a trigger effect can wait on (docs/effects-plan.md): typed names, never loose strings. The scene
+// The game's moments a trigger effect can wait on: typed names, never loose strings. The scene
 // (through PizzaPerkKit) fires each one on the trigger bus; effects subscribe through their ctx.
 
 import type { FootState as Foot } from '../core/foot';

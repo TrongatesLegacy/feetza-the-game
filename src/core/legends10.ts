@@ -1,5 +1,4 @@
-// Act 10's Legendaries' rules (docs/pizza-plan.md, section 22), in the core (plain state, no Phaser: docs/core-split-plan.md,
-// stage 4), run by the Legendary kit (src/game/pizzaLegends.ts), which calls in at each moment their pizzas declare
+// Act 10's Legendaries' rules, in the core (plain state, no Phaser), run by the Legendary kit (src/game/pizzaLegends.ts), which calls in at each moment their pizzas declare
 // (their numbers: ACT10, src/data/perkVocab.ts) and lends its helpers. What they look and sound like is
 // src/game/legendView10.ts: this file decides who, when and how much; the view only draws what it's told, from the
 // plain state objects here (gameplay never reads a picture).

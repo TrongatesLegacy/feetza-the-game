@@ -1,4 +1,4 @@
-// The heroes' signature moves and passives' rules (docs/core-split-plan.md, stage 4), built on the hero kit
+// The heroes' signature moves and passives' rules, built on the hero kit
 // (src/core/heroKit.ts) and the projectile system, in the core (plain state, the game clock, no Phaser). Each move is
 // registered by the id its ability names (Action.Move(Move.X) in src/content/peels/heroes.ts), and each passive by its
 // peel id. The game talks to all of this through HeroDirector. What they look and sound like is src/game/heroView.ts

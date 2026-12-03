@@ -1,4 +1,4 @@
-# The Legendary pizzas' own sounds (docs/pizza-plan.md, sections 12 and 14): the counter's fanfare when a Legendary is
+# The Legendary pizzas' own sounds: the counter's fanfare when a Legendary is
 # dealt, the stamp of "LEGENDARY!", the reveal's music sting when one becomes yours, The First Bake's oven (its breath
 # across the table, and a soft puff when it's stomped) and Roar Roast's hearth roaring up. Synthesized from sines, partials and filtered noise, with a
 # small room. Pure Python, released as CC0 (made for Feetza). Usage: python3 legends.py <outdir>  (mp3s via ffmpeg).

@@ -1,4 +1,4 @@
-// An effect kind: written once, in its own file, with its constructor and its behaviour (docs/effects-plan.md).
+// An effect kind: written once, in its own file, with its constructor and its behaviour.
 // effectKind('stat', { make, apply, describe, scale, tags }) gives the maker (Effect.Stat(...)) and the spec the
 // registry (src/effects/index.ts) runs. The data an effect makes is plain, tagged with its kind.
 

@@ -1,5 +1,4 @@
-// The Legendary groundwork (docs/pizza-plan.md, section 2's "Legendary unlock gates", section 3's heat note and
-// section 12): what every Legendary shares, whatever its act.
+// The Legendary groundwork: what every Legendary shares, whatever its act.
 //
 // - Gates, by route: a Pizzeria Legendary is sold once its act's boss (the boss of the act's last stage) has been
 //   beaten on Hot or hotter, and shows locked with the reason until then; a Milestone Legendary is won by its feat
@@ -10,11 +9,25 @@
 //   the feet's health (×1 Mild … ×3.1 Inferno), so it hits as hard at every heat.
 // - Its colours: each Legendary's look (LEGEND_LOOK), shared by its aura, its moments and its cards.
 //
-// Later batches add their pizzas to src/content/pizzas/ with `act` set, a LEGEND_LOOK entry, an aura and signature
-// (src/game/legendAuras*.ts), their perk declared on the pizza (src/data/pizzaDefs.ts) and run in src/core/legends*.ts (its
-// looks in a view file of its own: src/game/legendView4.ts…legendView10.ts) and their peel's look (LEGEND_PEEL,
-// src/content/art/legend-peels-p*.ts): the gates, the counter's and the reveal's moments and the card borders come
-// for free.
+// Adding a Legendary (model: Act 10's, src/content/pizzas/legendaries/act10.ts, src/core/legends10.ts,
+// src/game/legendView10.ts). npm run check fails if a part marked * is missing (src/devContentAudit.ts and the effects
+// audit):
+// - the pizza, as src/data/pizzaDefs.ts says, in its act's file with `act`* and its route (no limit at the table);
+//   its numbers once in its act's table (ACTn, src/data/perkVocab.ts), read by its effects, its rules and its tile;
+// - its rules in the core (src/core/legendsN.ts: plain state, the game clock, rng.play), its looks and sounds in a
+//   view file of its own (src/game/legendViewN.ts), its one-offs as Custom ids the kit (src/game/pizzaLegends.ts) runs;
+// - LEGEND_LOOK* (below); an aura* and a signature* (AURAS, SIGNATURES: src/game/legendAuras*.ts): the aura its own,
+//   layered and always moving, round and under the pie (only the crust's edge between the pie and its face), dimmed
+//   while stale or frozen; stomped, it flares, pulses over the table and plays its own sound (lighter in a boss fight);
+//   its perk firing is a moment at screen level with its own sound and quip;
+// - its STATS tile* (src/game/buildStats.ts: the Mild number and what it comes to on this heat);
+// - its show-piece peel* (LEGEND_PEEL, src/content/art/legend-peels-*.ts: its aura on the peel and a smack in its
+//   style) and its peel's ability (src/game/abilities.ts); a milestone one its MILESTONES entry* and its feat in
+//   milestoneProgress (src/game/Run.ts);
+// - borrowing: Arcobaleno never borrows a Legendary; a once-a-run perk goes in BORROW_SKIP (src/core/pizzaBorrow.ts:
+//   Echo Slice skips it too).
+// - Its props in a wave (ghosts, walls, a tray in flight) aren't saved with a run; counts it keeps go on the pizza.
+// The gates, the counter's and the reveal's moments, the card borders and the odds come with `rarity` and `act`.
 
 import { HEAT_BY_ID, type HeatId } from '../data/difficulty';
 import { FOOT_BY_ID } from '../data/feet';

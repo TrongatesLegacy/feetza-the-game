@@ -1,4 +1,4 @@
-// The pizza plan's step 5, batch 1 (docs/pizza-plan.md, section 12): the first Legendaries, Act 1's three.
+// The pizza plan's step 5, batch 1: the first Legendaries, Act 1's three.
 //   L1 Nonna's Masterpiece (Pizzeria): Nonna's dish at the Trattoria, her ladle swatting the first stomp each wave.
 //   L2 Silver Service (Milestone): the Head Waiter's silver tray skimming the table.
 //   L3 The First Bake (Chef's Special): Opening Night's first pie out of the wood oven.

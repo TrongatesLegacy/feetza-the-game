@@ -1,4 +1,4 @@
-// Effect.OnPick: what happens the moment a topping is picked (docs/effects-plan.md, step 3): heal the table, top its
+// Effect.OnPick: what happens the moment a topping is picked: heal the table, top its
 // freshness up, arm a consumable that waits to trigger, open a Pick or Peel Roulette, a free extra level, an extra
 // pizza. The scene runs it (GameScene.applyUpgrade) by the typed name (OnPick in src/data/itemKinds.ts), never by the
 // topping.

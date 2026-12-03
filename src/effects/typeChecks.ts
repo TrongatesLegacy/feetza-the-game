@@ -1,6 +1,6 @@
 // Type checks (never imported: `tsc --noEmit`, part of `npm run check`, compiles it). Each trigger kind takes only its
 // own moment's targets, and a trigger always does something: every `@ts-expect-error` line below must fail to
-// compile, or tsc fails on the unused directive (docs/effects-plan.md, "Procs and peel abilities"). The wrong ones stay
+// compile, or tsc fails on the unused directive. The wrong ones stay
 // on one line each, so each directive covers its whole call.
 /* eslint-disable effects/effect-args-per-line */
 

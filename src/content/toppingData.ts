@@ -66,7 +66,7 @@ export const UPGRADE_BY_ID: Record<string, Upgrade> = Object.fromEntries(UPGRADE
 export type DeclKey = `trick:${TrickId}` | `shopPrice:${PriceId}` | `deal:${DealRuleId}`;
 const keyOf = (e: EffectData): DeclKey | null =>
   e.kind === 'trick' ? `trick:${e.trick}` : e.kind === 'shopPrice' ? `shopPrice:${e.rule}` : e.kind === 'deal' ? `deal:${e.rule}` : null;
-/** Which toppings declare each keyed effect (docs/effects-plan.md, step 3): worked out once from the declarations, so
+/** Which toppings declare each keyed effect: worked out once from the declarations, so
  *  the game asks for the trick or the rule (Run.trick, Run.shopPrice, Run.deal) and never names a topping. */
 const DECLARED = new Map<DeclKey, { id: string; e: EffectData }[]>();
 for (const u of UPGRADES)

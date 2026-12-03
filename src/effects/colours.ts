@@ -1,4 +1,4 @@
-// The named palette (docs/effects-plan.md, "Looks"): every colour an item's look can take. Declarations never write a
+// The named palette: every colour an item's look can take. Declarations never write a
 // hex colour: an item's look is Look.Burst(Colour.Red), and a new colour is added here, with a name, once.
 
 export const Colour = {

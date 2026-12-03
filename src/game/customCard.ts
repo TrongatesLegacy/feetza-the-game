@@ -1,4 +1,4 @@
-// The one-offs' card words (docs/effects-plan.md, "Pizzas declared like toppings"; docs/core-split-plan.md, stage 4):
+// The one-offs' card words:
 // what a pizza's Action.Custom does, in its card's register, from the numbers it declares on the action
 // (`Action.Custom(Custom.Meteor, { hit: Unit.Mult(3) })`, the numbers the kit reads: src/core/perkKit.ts) and its
 // trigger's (an Every's seconds, a chance, an Nth). pizzaText.ts asks for a trigger whose actions are one-offs: every

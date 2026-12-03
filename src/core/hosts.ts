@@ -1,4 +1,4 @@
-// The kits' hosts and arenas (docs/core-split-plan.md, stage 5: the peel's part): what the topping kit, the pizza
+// The kits' hosts and arenas: what the topping kit, the pizza
 // perks' kit, Zombie Outbreak, the hero and god kits and the goal trackers see of the game, provided by the `Game`. The
 // view makes each kit with its look and hands it the host from here. Every foot and pizza a kit hands back is the
 // view's own (`F`, `P`: the state with its picture), so the casts below only give back the type the kit forgot.

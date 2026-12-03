@@ -1,4 +1,4 @@
-// The fights of Stages 7–9, in the core (docs/core-split-plan.md, stage 6): Dough Boy, Nonna's Slipper, the Pigeon
+// The fights of Stages 7–9, in the core: Dough Boy, Nonna's Slipper, the Pigeon
 // King, the Gargoyle, the Jellyfish Flip-Flop and Kraken Toes. Each is a brain with the `Game` as its arena: its moves
 // are timelines on the game clock, its props core clickables, its outcomes commands on the game; each moment it names
 // is a beat (`<Fight>Beat` below) whose choreography is src/game/view/bosses/act2a.ts. Shared helpers and the heat's

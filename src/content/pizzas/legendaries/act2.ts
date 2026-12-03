@@ -1,4 +1,4 @@
-// The pizza plan's step 5, batch 2 (docs/pizza-plan.md, section 13): Act 2's Legendaries, from Summer Rush's Beach
+// The pizza plan's step 5, batch 2: Act 2's Legendaries, from Summer Rush's Beach
 // (Sandcastle Sam, King Honk) and its act boss, T-Rex Toes, who guards the Pizzeria's gate.
 //   L4 Big Top Pie (Rare Find): King Honk's circus, its cannon firing a cream pie at the toughest foot.
 //   L5 Sandcastle Citadel (Pizzeria): Sandcastle Sam's fortress, its wall soaking up stomps.

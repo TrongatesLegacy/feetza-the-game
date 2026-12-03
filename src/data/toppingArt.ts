@@ -1,4 +1,4 @@
-// Every topping picture the art can draw on a pizza (docs/effects-plan.md, "Pizzas declared like toppings"): the
+// Every topping picture the art can draw on a pizza: the
 // built-in ones (src/art/pizzaArt.ts, src/art/toppingsExtra.ts) and the ones registered by src/content/art/toppings-*.ts
 // (registerTopping takes these names, so a picture can't be registered under another). A pizza's toppings are these
 // names, so a typo doesn't compile; `npm run golden` draws every one and fails on a name nothing draws

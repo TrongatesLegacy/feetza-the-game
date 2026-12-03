@@ -1,4 +1,4 @@
-// Waves and spawns (docs/core-split-plan.md, stage 5: the scene's rules into the core): a wave's plan, its start and
+// Waves and spawns: a wave's plan, its start and
 // its feet coming in (the regular feet, the boss, the mini-boss and its escort, the golden foot, a boss's
 // reinforcements, a fight's own summons), its events, and its end (the clear bonus, regrowth, freshness, the flow on
 // to the shop). Plain state and the game clock; the looks go to the view (GameLook), the bosses' director and the

@@ -1,4 +1,4 @@
-// Effect.Defend: a stomp is coming down and this may stop it (docs/effects-plan.md, step 3). The defences run in the
+// Effect.Defend: a stomp is coming down and this may stop it. The defences run in the
 // order they're listed and the first that blocks wins: the bus asks no one after it (src/game/perkBus.ts emit). Its
 // options are a trigger's chains (src/effects/trigger.ts: scope, conditions, chance, counted or once a wave); the
 // stomp is blocked when its actions happened (a one-off that says it didn't, such as a slip with no splat there, lets

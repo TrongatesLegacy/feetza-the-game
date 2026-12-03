@@ -1,5 +1,5 @@
 // Zeus (boss, wave 90), Kratos's nemesis in Tartarus, met only with the Kratos Peel (or Kratos, Ghost of Sparta)
-// equipped (src/game/nemesis.ts), in the core (docs/core-split-plan.md, stage 6): a brain with the `Game` as its arena.
+// equipped (src/game/nemesis.ts), in the core: a brain with the `Game` as its arena.
 // His moves are timelines on the game clock, his props core clickables, his outcomes commands on the game; each moment
 // he names is a beat (`ZeusBeat` below) whose choreography is src/game/view/bosses/zeus.ts. Kronos the Titan King (the
 // mini, wave 88) is src/core/bosses/titanking.ts. Shared helpers are src/core/bosses/kit.ts and nzkit.ts, the bin
