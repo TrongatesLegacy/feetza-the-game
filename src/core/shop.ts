@@ -378,7 +378,8 @@ export class Shop<F extends FootState, P extends PizzaState> {
       const lvl = r.level(u.id);
       const k = kindOf(u);
       const cp = this.cardPrice(u);
-      const text = cardText(u, lvl + 1);
+      // (a card bought up to its cap reads as its last level, not one past it)
+      const text = cardText(u, Math.min(lvl + 1, Math.max(1, r.maxLevel(u))));
       const tag = r.kit.shop.clearance === u.id ? 'HALF PRICE' : happy ? 'HAPPY HOUR' : cp.price < cp.full ? 'SALE' : null;
       return {
         id: u.id,
@@ -388,7 +389,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
         kind: k,
         desc: text.up,
         downside: text.down,
-        lvl: levelLine(u, lvl),
+        lvl: levelLine(u, lvl, r.maxLevel(u)),
         price: cp.price,
         was: cp.full,
         free: cp.free,
@@ -603,7 +604,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     const options: PickOption[] = picks.map((x) => {
       const lvl = this.g.run.level(x.id);
       const text = cardText(x, lvl + 1);
-      return { u: x, desc: text.up, downside: text.down, lvl: levelLine(x, lvl) };
+      return { u: x, desc: text.up, downside: text.down, lvl: levelLine(x, lvl, this.g.run.maxLevel(x)) };
     });
     this.g.look.pickWindow({
       title: 'CHOOSE ONE, FREE',
@@ -829,7 +830,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
           const u = UPGRADE_BY_ID[offer.id];
           const lvl = this.g.run.level(u.id);
           const text = cardText(u, lvl + 1);
-          this.g.look.slotsPrizeWindow({ u, desc: text.up, downside: text.down, lvl: levelLine(u, lvl), sell: offer.sell, onChoose: (c) => this.slotsTake(c) });
+          this.g.look.slotsPrizeWindow({ u, desc: text.up, downside: text.down, lvl: levelLine(u, lvl, this.g.run.maxLevel(u)), sell: offer.sell, onChoose: (c) => this.slotsTake(c) });
         } else this.g.look.toast(null, 'PIZZA SLOTS: THREE OF A KIND!', prize);
       } else this.g.look.sfx('sfx_pop', { rate: 0.7 });
       this.refresh();

@@ -95,9 +95,13 @@ export function isTradeoff(u: Upgrade): boolean {
 }
 
 /** A card's level line: what buying it does to its level ("LV 2 → 3", "NEW"), or how a one-use or once-a-run topping
- *  is held. `lvl`: the level owned now. */
-export function levelLine(u: Upgrade, lvl: number): string {
-  return UPGRADE_KIND_DEFS[kindOf(u)].line ?? (lvl ? `LV ${lvl} → ${lvl + 1}` : 'NEW');
+ *  is held. `lvl`: the level owned now; `max`: its cap this run (Run.maxLevel). At its cap (a card just bought: its
+ *  last level, or a one-level topping) there's no next level to name: OWNED, or LV 3 · MAX. */
+export function levelLine(u: Upgrade, lvl: number, max = u.maxLevel): string {
+  const kind = UPGRADE_KIND_DEFS[kindOf(u)].line;
+  if (kind) return kind;
+  if (lvl && lvl >= max) return max <= 1 ? 'OWNED' : `LV ${lvl} · MAX`;
+  return lvl ? `LV ${lvl} → ${lvl + 1}` : 'NEW';
 }
 
 /** It arcs chain lightning (a chain chance, or a proc that chains): what Hero Goals count, from what it declares. */
