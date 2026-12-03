@@ -2,7 +2,6 @@
 // whirlpool wave event) and the Greek god peels' home-ground bonus. The feet's stats live in
 // src/content/feet/act9.ts and the fights in src/core/bosses/act9.ts.
 
-import type { Game } from '../../core/game';
 import { clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import type { LocationId } from '../../art/backdrops';
@@ -23,8 +22,6 @@ import { crand } from '../../systems/cosmeticRandom';
 /** The scene behind the Arena: a few things the Arena has no call for (the core: the pointer the peel follows, the
  * smack damage, a stat recompute; a foot's lane hooks). */
 interface SceneBits {
-  /** The run's core (src/core/game.ts): the run, the field and the wave's state and rules. */
-  core: Game<Foot, Pizza>;
   backdrop?: { setWave(w: number): void };
   /** The projectiles' blind list: a blinded foot's next stomp misses (src/game/projectiles.ts). */
   throws: { blind: Map<Foot, number>; clock: number };
@@ -253,21 +250,20 @@ let homeLive: Ability | null = null;
 /** Work the home-ground bonus out again for wave n: a new stage (an Endless+ deal can move the act off
  * Greek ground), a Peel Roulette swap, or Shape-Shift starting or ending. */
 function applyHome(a: Arena, n: number): void {
-  const sc = bits(a);
   // the scene still holds our boosted copy: start from its base; anything else is a new ability
-  const base = homeLive && sc.core.ability === homeLive ? homeBase : sc.core.ability;
-  const was = sc.core.ability;
+  const base = homeLive && a.core.ability === homeLive ? homeBase : a.core.ability;
+  const was = a.core.ability;
   homeBase = homeLive = null;
   // only the god's own ability: a borrowed one (Shape-Shift) is another peel's
-  if (base && base === abilityFor(sc.core.peelId)) {
-    const acts = homeGroundActs(base.acts, sc.core.peelId, locationFor(n));
+  if (base && base === abilityFor(a.core.peelId)) {
+    const acts = homeGroundActs(base.acts, a.core.peelId, locationFor(n));
     if (acts !== base.acts) {
       homeBase = base;
       homeLive = { ...base, acts };
     }
   }
-  sc.core.ability = homeLive ?? base;
-  if (sc.core.ability !== was) sc.core.build.recompute();
+  a.core.ability = homeLive ?? base;
+  if (a.core.ability !== was) a.core.build.recompute();
 }
 
 export const actFx: Record<number, ActFx> = {
@@ -277,19 +273,18 @@ export const actFx: Record<number, ActFx> = {
       // the live backdrops' light and weather move with the wave of the stage
       sc.backdrop?.setWave(waveInStage(n));
       // Charybdis: in Tartarus, 40% of the wave events are the whirlpool
-      if (locationFor(n) === 'tartarus' && sc.core.waveEvent && !sc.core.eventStarted && !isBossWave(n) && !isMiniWave(n) && Math.random() < 0.4) sc.core.waveEvent = 'charybdis';
+      if (locationFor(n) === 'tartarus' && a.core.waveEvent && !a.core.eventStarted && !isBossWave(n) && !isMiniWave(n) && Math.random() < 0.4) a.core.waveEvent = 'charybdis';
       // home ground: a Greek god peel's ability is 10% stronger in the Labyrinth and Tartarus
       applyHome(a, n);
     },
-    abilityChanged: (a) => applyHome(a, bits(a).core.run.wave),
+    abilityChanged: (a) => applyHome(a, a.core.run.wave),
     hit: (a, f, x, y, dealt, _crit, source) => {
       if (source !== 'smack') return;
       if (f.type.id === 'cyclops') cyclopsSmack(f, a, x, y, dealt);
       if (f.type.id === 'harpy') harpySmack(f, a);
     },
     leave: (a) => {
-      const sc = bits(a);
-      if (homeLive && sc.core.ability === homeLive) sc.core.ability = homeBase;
+      if (homeLive && a.core.ability === homeLive) a.core.ability = homeBase;
       homeBase = homeLive = null;
     },
   },
@@ -333,7 +328,7 @@ export function charybdis(a: Arena, rw: EventRewards): void {
         f.x += dx * dt * 0.9 * pull;
         f.root.angle = Phaser.Math.Clamp(dx / 40, -10, 10) * pull;
       }
-      const ptr = bits(a).core.peel.pointer;
+      const ptr = a.core.peel.pointer;
       const px = CH.x - ptr.x;
       const py = CH.y - 120 - ptr.y;
       const d = Math.hypot(px, py);
@@ -361,7 +356,7 @@ export function charybdis(a: Arena, rw: EventRewards): void {
     a.sfx('sfx_gulp');
     if (closed) {
       // it swallows the feet near it on the way down and spits out tips
-      const dmg = bits(a).core.run.stats.damage * 4;
+      const dmg = a.core.run.stats.damage * 4;
       for (const f of a.allFeet()) if (f.alive && f.hittable && !f.isBossLike && Math.abs(f.x - CH.x) < 460) a.damageFoot(f, dmg);
       a.quip(CH.x, CH.y - 200, 'SWALLOWED!', '#8fe8ff', 52);
       a.fx.party(CH.x, CH.y - 40, 40);

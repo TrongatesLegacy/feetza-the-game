@@ -1,9 +1,6 @@
 // The nemesis fights' shared helpers, in the core (docs/core-split-plan.md, stage 6): the arena swap, an entrance that
 // drops the boss in, a Mild-friendly pizza hit and a once-only first step, as plain state and rules on the game clock.
 // What they look like is src/game/view/bosses/nzkit.ts, told through these beats (`NzBeat`, fight 'nzkit').
-//
-// The nemesis fights not moved yet keep src/game/bosses/nzkit.ts (the same helpers with their pictures inline) until
-// their part of stage 6 moves them here.
 
 import type { ArenaId, LocationId } from '../../art/backdrops';
 import { HOVER_Y } from '../../config';

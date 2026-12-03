@@ -1,14 +1,13 @@
 // A fight's brain and what every fight shares that is plain data or plain rules (docs/core-split-plan.md, stage 6):
 // the Brain interface, the phase cards' shape, the move timers (`Every`), the phase colours and the heat's scaling
-// table. No Phaser and no DOM: the fights in src/core/bosses/ use these with the `Game` as their arena; the fights not
-// moved yet (src/game/bosses/, the scene as their arena) use them through src/game/bosses/kit.ts.
+// table. No Phaser and no DOM: every fight (src/core/bosses/) uses these with the `Game` as its arena.
 
 import { type HeatId, heatRank } from '../../data/difficulty';
 import type { FootState } from '../foot';
 import type { PizzaState } from '../pizza';
 
 /** A fight: its phases' names and answers, its cards, and its hooks into the fight's step. `A` is what it reaches the
- *  game through (the core's fights: the `Game`; the fights not moved yet: the scene's Arena). */
+ *  game through: the `Game`. */
 export interface Brain<A, F extends FootState = FootState, P extends PizzaState = PizzaState> {
   /** Phase names, index 0 = phase 1. Longer than the boss's phase count is fine. */
   names: string[];

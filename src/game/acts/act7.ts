@@ -20,7 +20,6 @@
 // side; Goon Galoshes light a bomb and drop it on their pizza (smack it mid-air). Doomstomp's last life is
 // spared from every blow except a signature move (see src/core/bosses/act7.ts).
 
-import type { Game } from '../../core/game';
 import { clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { H, HOVER_Y, W } from '../../config';
@@ -29,11 +28,10 @@ import { backdropsAnimated } from '../../systems/graphics';
 import { save } from '../../systems/save';
 import { ui } from '../../ui/ui';
 import type { Arena } from '../arena';
-import { heat } from '../bosses/kit';
+import { heatScale } from '../../core/bosses/brain';
 import { doomSpare } from '../../core/bosses/act7';
 import type { ActFx, FootFx } from '../contentFx';
 import type { Foot } from '../Foot';
-import type { Pizza } from '../Pizza';
 import { nemesisOf } from '../nemesis';
 import { bossFor, locationFor, miniFor, waveInStage, isBossWave, isMiniWave } from '../Run';
 import { DL } from '../../content/art/scene-doomlab';
@@ -43,9 +41,6 @@ import { crand } from '../../systems/cosmeticRandom';
 const FONT = 'Lilita One, Fredoka, sans-serif';
 const INK = 0x2a1810;
 
-/** The scene's own spawn and targeting, for gangs that bring their own members. */
-type SceneBits = { core: Game<Foot, Pizza>; allFeet(): Foot[] };
-const bits = (a: Arena) => a as unknown as SceneBits;
 
 const reduced = () => save.settings.reducedMotion;
 
@@ -521,7 +516,7 @@ const henchman: FootFx = {
     // the leader brings the rest of the gang (none during a boss fight, where they come one at a time)
     const type = FOOT_BY_ID.henchman;
     for (let i = 2; i <= 4; i++) {
-      const m = bits(a).core.waves.spawnFoot(type, bits(a).core.lanes.pickTarget(null));
+      const m = a.core.waves.spawnFoot(type, a.core.lanes.pickTarget(null));
       m.brain.gangNo = i;
       m.y -= (i - 1) * 70;
     }
@@ -565,7 +560,7 @@ const jetpack: FootFx = {
 
 /** A goon's bomb: drops from the goon onto its pizza. Smack it mid-air to defuse it; if it lands, the pizza loses a slice. */
 function dropBomb(a: Arena, f: Foot, img: Phaser.GameObjects.Image): void {
-  const p = f.target && !f.target.dead ? f.target : bits(a).core.lanes.pickTarget(f);
+  const p = f.target && !f.target.dead ? f.target : a.core.lanes.pickTarget(f);
   const sc = a.sc;
   // swap the bomb from the foot's rig to the fx layer at the same spot
   const m = img.getWorldTransformMatrix();
@@ -581,7 +576,7 @@ function dropBomb(a: Arena, f: Foot, img: Phaser.GameObjects.Image): void {
     sc.tweens.add({ targets: bomb, alpha: 0, duration: 300, onComplete: () => bomb.destroy() });
     return;
   }
-  const h = heat(a);
+  const h = heatScale(a.heat());
   const fall = h.windup(1.25);
   const tx = p.x + (Math.random() - 0.5) * 60;
   const ty = p.surfaceY - 30;
@@ -657,7 +652,7 @@ const goon: FootFx = {
     if (f.brain.fuse === undefined) {
       // light the fuse a moment into its hover (or as soon as it starts its dive)
       if ((f.state === 'hover' && f.stateT > Math.min(0.5, f.hoverTime * 0.4)) || f.state === 'descend') {
-        f.brain.fuse = heat(a).windup(0.75);
+        f.brain.fuse = heatScale(a.heat()).windup(0.75);
         a.sfx('sfx_bombfuse', { volume: 0.7, throttle: 200 });
         a.quip(f.x, f.cy - 150, 'FUSE LIT!', '#ffb03a', 32);
         a.sc.tweens.add({ targets: img, scale: img.scale * 1.15, duration: 120, yoyo: true, repeat: 3 });

@@ -9,7 +9,7 @@ import { FOOT_BY_ID } from '../data/feet';
 import { PHASE_CARDS_OFF, phaseCardsMuted, save } from '../systems/save';
 import { bossPhaseInfo } from './bosses';
 import { ENRAGED_INFO } from '../core/bosses/director';
-import { heatScale } from './bosses/kit';
+import { heatScale } from '../core/bosses/brain';
 
 export { PHASE_CARDS_OFF };
 

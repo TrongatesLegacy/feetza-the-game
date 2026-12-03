@@ -15,14 +15,13 @@
 // War bands (planWave in src/game/Run.ts) tag their feet with brain.band: elephants and the Satrap take the
 // middle lanes, cavalry the outer ones.
 
-import type { Game } from '../../core/game';
 import { clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import { HOVER_Y, W } from '../../config';
 import type { ThrowData as ThrowFx } from '../../effects/actions';
 import { Action, Flight, Prop, Target, Unit } from '../../effects';
 import type { Arena } from '../arena';
-import { heat } from '../bosses/kit';
+import { heatScale } from '../../core/bosses/brain';
 import type { FootFx } from '../contentFx';
 import type { Foot } from '../Foot';
 import type { Pizza } from '../Pizza';
@@ -34,8 +33,6 @@ import { cpick, crand } from '../../systems/cosmeticRandom';
 
 /** The scene behind the Arena: the projectiles (for batted arrows), the smack damage and the lane hooks. */
 interface SceneBits {
-  /** The run's core (src/core/game.ts): the run, the field and the wave's state and rules. */
-  core: Game<Foot, Pizza>;
   throws: { launch(e: ThrowFx, picks: Foot[], color: number, onHit: (f: Foot, smacks: number) => void): void };
 }
 const bits = (a: Arena) => a as unknown as SceneBits;
@@ -46,10 +43,9 @@ const free = (a: Arena, f: Foot) => f.alive && !f.held && !f.pinned && !a.isRetr
 
 /** Move a foot to a lane over pizza p (if one is free there). True if its pizza changed. */
 function relaneTo(a: Arena, f: Foot, p: Pizza): boolean {
-  const sc = bits(a);
   const before = f.target;
-  if (!sc.core.lanes.assignLane(f, p)) return false;
-  f.laneKey = sc.core.lanes.key;
+  if (!a.core.lanes.assignLane(f, p)) return false;
+  f.laneKey = a.core.lanes.key;
   return f.target !== before;
 }
 
@@ -120,7 +116,7 @@ const archer: FootFx = {
     f.brain.drawT = 0.8;
   },
   tick: (a, f, dt) => {
-    const h = heat(a);
+    const h = heatScale(a.heat());
     let bow = bows.get(f);
     if (!bow) {
       bow = a.sc.add.image(0, 0, tex(a, 'pa_bow'));
@@ -165,7 +161,7 @@ const bows = new WeakMap<Foot, Phaser.GameObjects.Image>();
 
 /** An arrow at where the peel is now. It lands after a moment: if the peel is still there, it's pinned. */
 function loose(a: Arena, f: Foot): void {
-  const h = heat(a);
+  const h = heatScale(a.heat());
   const from = { x: f.x + f.meta.legWidth * f.type.scale * 0.7, y: f.cy - footH(f) * 0.2 };
   const to = { ...a.peelPoint() };
   // (where it is: state the smack reads; the picture follows it)
@@ -220,7 +216,7 @@ function loose(a: Arena, f: Foot): void {
       a.quip(img.x, img.y - 60, 'BATTED BACK!', '#7dff9a', 34);
       a.sc.tweens.add({ targets: img, alpha: 0, scale: img.scale * 0.6, angle: img.angle + 180, duration: 160, onComplete: () => img.destroy() });
       // the peel sends it home: an arrow through the projectile system, at the archer if it can be hit
-      const dmg = bits(a).core.run.stats.damage;
+      const dmg = a.core.run.stats.damage;
       bits(a).throws.launch(Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(2), Target.Struck), f.alive ? [f] : [], 0xe8402f, (ft, smacks) => {
         if (ft.alive) a.damageFoot(ft, smacks * dmg, ft === f ? 'RETURN TO SENDER!' : undefined);
       });
@@ -246,7 +242,7 @@ const cavalry: FootFx = {
     f.brain.flank = 1;
   },
   tick: (a, f, dt) => {
-    const h = heat(a);
+    const h = heatScale(a.heat());
     if (f.state === 'lift') f.brain.galloped = 0;
     // a charge ends at the stomp
     if (f.brain.charging && f.state !== 'descend') {
@@ -364,7 +360,7 @@ const chariot: FootFx = {
     f.brain.rollCd = 0.6;
   },
   tick: (a, f, dt) => {
-    const h = heat(a);
+    const h = heatScale(a.heat());
     const ws = wheelSpot(f);
     const s = f.root.scaleX || 1;
     // the old art's wheel is a prop spun here; the redrawn one is live art that spins itself (src/content/styleLive)
@@ -560,7 +556,7 @@ function endRoll(a: Arena, f: Foot, rolled: boolean): void {
   hubMark.get(f)?.clear();
   if (!f.brain.roll) return;
   f.brain.roll = 0;
-  f.brain.rollCd = heat(a).cooldown(11);
+  f.brain.rollCd = heatScale(a.heat()).cooldown(11);
   f.puppet = false;
   if (!f.alive) return;
   // up off the table, into the lane nearest where it stopped

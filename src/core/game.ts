@@ -56,7 +56,7 @@ import type { PizzaState } from './pizza';
 import type { ToppingKit } from './toppingKit';
 import { Waves } from './waves';
 import type { BossBeat } from './bosses/beats';
-import { BossDirector, type SceneFights } from './bosses/director';
+import { BossDirector } from './bosses/director';
 
 /** The effects layer's pictures (src/game/Fx.ts), as the rules name them. */
 export interface FxLook {
@@ -270,13 +270,10 @@ export interface ContentHooks<F> {
   abilityChanged(): void;
 }
 
-/** The parts of the game the core reaches that aren't in it yet: the bosses (stage 6), the projectiles, the wave
+/** The parts of the game the core reaches that aren't in it yet: the bosses' phase cards and banners, the projectiles, the wave
  *  events' flyers, the hero sightings, the content's hooks, the peels' unlocks, and the scene's own screens (the run's
  *  end, the cards). Each is named for what it does. */
 export interface GameHost<F extends FootState, P extends PizzaState> {
-  /** The fights not moved into the core yet (src/game/bosses/), made with the scene as their arena: the director runs
-   *  them beside the core's own (stage 6 moves them in, an act at a time). */
-  fights: SceneFights<F, P>;
   content: ContentHooks<F>;
   /** The acts' hero feet (src/game/heroFeet.ts): a hit's multiplier, a stomp's own moment. */
   heroFootDmg(f: F, smack: boolean): number;

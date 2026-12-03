@@ -2,9 +2,7 @@
 // moves and smack and stomp hooks. Every main boss changes phase at 66% and 33% health (mini-bosses at 50%), with a
 // banner, a camera hit and new moves; every move has a visible tell and a skill answer.
 //
-// The fights in the core (src/core/bosses/) get the `Game` as their arena. The fights not moved yet
-// (src/game/bosses/) are made by the host and run with the scene as theirs (GameHost.fights): later parts of stage 6
-// move them in, an act at a time. What the director shows (the phase's aura, the transform beat's rearing up, the
+// Every fight is the core's (src/core/bosses/fights.ts), with the `Game` as its arena. What the director shows (the phase's aura, the transform beat's rearing up, the
 // embers) is told to the view through GameLook.
 
 import type { FootState } from '../foot';
@@ -16,15 +14,9 @@ import { hitWindup } from './kit';
 
 export const ENRAGED_INFO = 'Everything it does comes faster · finish it off';
 
-/** The fights not moved into the core yet, made by the host with the arena they run with. */
-export interface SceneFights<F extends FootState, P extends PizzaState> {
-  make(id: string): Brain<unknown, F, P> | null;
-  arena: unknown;
-}
-
 interface Running<F extends FootState, P extends PizzaState> {
-  b: Brain<unknown, F, P>;
-  a: unknown;
+  b: Brain<Game<F, P>, F, P>;
+  a: Game<F, P>;
 }
 
 export class BossDirector<F extends FootState, P extends PizzaState> {
@@ -36,12 +28,10 @@ export class BossDirector<F extends FootState, P extends PizzaState> {
     this.g = g;
   }
 
-  /** A fight's brain for a boss id, with the arena it runs with (null: no fight). */
+  /** A fight's brain for a boss id, with the game as its arena (null: no fight). */
   private make(id: string): Running<F, P> | null {
-    const core = FIGHTS[id];
-    if (core) return { b: core() as unknown as Brain<unknown, F, P>, a: this.g };
-    const b = this.g.host.fights.make(id);
-    return b ? { b, a: this.g.host.fights.arena } : null;
+    const make = FIGHTS[id];
+    return make ? { b: make() as unknown as Brain<Game<F, P>, F, P>, a: this.g } : null;
   }
 
   attach(f: F): void {
@@ -71,7 +61,7 @@ export class BossDirector<F extends FootState, P extends PizzaState> {
     return { name: r.b.names[f.phase - 1] || 'ENRAGED', info: r.b.info[f.phase - 1] || ENRAGED_INFO };
   }
 
-  brainOf(f: F): Brain<unknown, F, P> | undefined {
+  brainOf(f: F): Brain<Game<F, P>, F, P> | undefined {
     return this.brains.get(f)?.b;
   }
 

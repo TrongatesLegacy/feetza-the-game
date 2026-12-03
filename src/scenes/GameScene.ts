@@ -212,9 +212,6 @@ export class GameScene extends Phaser.Scene implements Arena {
   peelPoint(): { x: number; y: number } {
     return this.core.peel.pos;
   }
-  spawnExtraBoss(id: string, x: number, y: number, hpFrac: number): Foot | null {
-    return this.core.waves.spawnExtraBoss(id, x, y, hpFrac);
-  }
   spawn(id: string, target?: Pizza | null, x?: number, o?: { offBoss?: boolean; free?: boolean }): Foot | null {
     return this.core.waves.spawn(id, target, x, o);
   }
@@ -224,12 +221,6 @@ export class GameScene extends Phaser.Scene implements Arena {
   stunPeel(sec: number, label: string): void {
     this.core.peel.stun(sec, label);
   }
-  slowPeel(sec: number): void {
-    this.core.peel.slow(sec);
-  }
-  peelGuarded(): boolean {
-    return this.core.kit.peelGuard();
-  }
   addClickable(c: Clickable): void {
     this.core.addClickable(c);
   }
@@ -237,13 +228,6 @@ export class GameScene extends Phaser.Scene implements Arena {
     // phase banners explain the move, so they stay up long enough to read (longer on Mild)
     const ms = desc ? (this.core.run.heat === 'mild' ? 4800 : 3800) : undefined;
     ui.hud.banner(big, small, kind, desc, ms);
-  }
-  bossMove(f: Foot, name: string, info: string): void {
-    if (f !== this.core.bossFoot && f !== this.core.miniFoot) return;
-    ui.hud.setBossMove(name, info);
-  }
-  dramatic(sec: number): void {
-    this.core.dramatic(sec);
   }
   quip(x: number, y: number, msg: string, color = '#ffffff', size = 40): void {
     this.fx.quip(x, y, msg, color, size);
@@ -268,24 +252,12 @@ export class GameScene extends Phaser.Scene implements Arena {
   rumble(strength: number, ms: number): void {
     pad.rumble(strength, ms);
   }
-  hurry(mult: number, sec: number): void {
-    this.core.hurry(mult, sec);
-  }
   inWave(): boolean {
     return this.core.inWave();
   }
 
-  hurrying(): boolean {
-    return this.core.hurryT > 0;
-  }
-  cancelHurry(): void {
-    this.core.hurryT = 0;
-  }
   slammedAt(): number {
     return this.core.peel.lastSlam;
-  }
-  order(p: Pizza, n: number): void {
-    this.core.lanes.order(p, n);
   }
   possess(p: Pizza | null): void {
     // (a fight's timer after the scene has gone)
@@ -295,35 +267,17 @@ export class GameScene extends Phaser.Scene implements Arena {
   layoutPizzas(animate = true): void {
     this.core.shop.layoutPizzas(animate);
   }
-  possessed(): Pizza | null {
-    return this.core.possessedPizza;
-  }
   bossPhases(): number {
     return this.core.bossPhases();
   }
-  heatCount(): number {
-    return this.core.heatCount();
-  }
   heat(): HeatId {
     return this.core.run.heat;
-  }
-  lockLane(p: Pizza, on: boolean): void {
-    this.core.lanes.lockLane(p, on);
-  }
-  retreat(on: boolean): void {
-    this.core.lanes.retreat(on);
   }
   isRetreating(): boolean {
     return this.core.retreating;
   }
   heroWallUp(): boolean {
     return Number(this.core.heroes.k.wv.lineUntil ?? 0) > this.now();
-  }
-  setMinions(ids: string[] | null): void {
-    this.core.minionPool = ids && ids.length ? ids : null;
-  }
-  pauseSpawns(on: boolean): void {
-    this.core.spawnsPaused = on;
   }
   freezePerk(p: Pizza, sec: number): void {
     this.core.freezePerk(p, sec);
@@ -337,7 +291,6 @@ export class GameScene extends Phaser.Scene implements Arena {
    *  and the scene's own flow (later slices of stage 5 move them). */
   private gameHost(): GameHost<Foot, Pizza> {
     return {
-      fights: { make: () => null, arena: this },
       content: {
         parry: (f) => contentFx.parry(this, f),
         hit: (f, x, y, dealt, crit, source) => contentFx.hit(this, f, x, y, dealt, crit, source),

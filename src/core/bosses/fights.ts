@@ -1,5 +1,5 @@
 // The fights in the core (docs/core-split-plan.md, stage 6), by boss id: each a brain with the `Game` as its arena.
-// The fights not moved yet are the host's (src/game/bosses.ts).
+// The phase cards and the boss lab read them through src/game/bosses.ts.
 
 import { ACT1A } from './act1a';
 import { ACT1B } from './act1b';
