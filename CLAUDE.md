@@ -31,7 +31,7 @@ To test peels without earning them, open the game with `?dev` and press **🔓 P
 
 Whenever a boss or mini-boss fight changes (a new phase, move, target, rule, heat difference or counter-play), update what the player is told in the same change:
 - its `howTo` and info lines (`src/content/feet/`, `info` in its brain);
-- its phase cards (`cards` in its brain in `src/game/bosses/*.ts`, shown by `src/game/phaseCards.ts`), including pictures of the right targets and wording for each heat where they differ.
+- its phase cards (`cards` in its brain in `src/core/bosses/*.ts`, shown by `src/game/phaseCards.ts`), including pictures of the right targets and wording for each heat where they differ.
 
 Check the cards by playing to each phase with `?dev`. A card that describes the old fight is a bug.
 
