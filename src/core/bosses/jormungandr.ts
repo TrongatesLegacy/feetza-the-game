@@ -72,6 +72,11 @@ const HEAD_FWD = 150;
 /** Once up, how far back from its pizza the head poises (so the line it strikes along runs down through the pizza),
  * and how far in from the screen's edges it keeps (so its body, arching behind it, stays in view). */
 const STRIKE_DX = 330;
+/** As it waits to strike: how far it sways, and how far further back it draws its head at the end of the wind-up (and
+ * further still, rearing, for a frost breath). */
+const SWAY_DX = 30;
+const COCK_DX = 60;
+const REAR_DX = 70;
 const HEAD_X_MIN = 420;
 const HEAD_X_MAX = 1500;
 
@@ -183,6 +188,15 @@ const jormungandr = (): Brain<G> => {
   const frozen = new Set<Pizza>();
 
   const need = (g: G) => [2, 3, 3, 4, 4][heat(g).rank];
+
+  /** How much of its usual standoff the head keeps behind pizza `p` (facing `face`): with another pizza behind that
+   * one, the head (its sway and wind-up included) comes no further back than halfway to it, so it never sits over the
+   * pizza next to the one it means to bite; with none there (an end of the table) it keeps all of it. */
+  const reach = (g: G, p: Pizza, frost: boolean): number => {
+    const gap = Math.min(...g.alivePizzas().map((q) => H.face * (p.x - q.x)).filter((d) => d > 0));
+    const most = STRIKE_DX * (frost ? FROST_STANDOFF : 1) + SWAY_DX + COCK_DX + (frost ? REAR_DX : 0);
+    return Math.min(1, gap / 2 / most);
+  };
 
   /** Pizzas the frost breath may still target: alive and not frozen already (by him or anything else). */
   const unfrozen = (g: G) => g.alivePizzas().filter((p) => !frozen.has(p) && !p.perkFrozen);
@@ -446,13 +460,15 @@ const jormungandr = (): Brain<G> => {
         }
         // (from where it surfaced it glides back and up from its pizza, its body swimming round behind it, until the
         // line it will strike along runs down through the pizza; it keeps its aim on it as it sways)
-        // (for a frost breath it stands further off, so the blast has a way to go across the table)
-        const want = c.p && !c.p.dead ? Math.max(HEAD_X_MIN, Math.min(HEAD_X_MAX, c.p.x - H.face * STRIKE_DX * (c.frost ? FROST_STANDOFF : 1))) : homeX();
+        // (for a frost breath it stands further off, so the blast has a way to go across the table; either way, with a
+        // pizza behind its own it keeps short of that one: reach)
+        const k = c.p && !c.p.dead ? reach(g, c.p, !!c.frost) : 1;
+        const want = c.p && !c.p.dead ? Math.max(HEAD_X_MIN, Math.min(HEAD_X_MAX, c.p.x - H.face * STRIKE_DX * (c.frost ? FROST_STANDOFF : 1) * k)) : homeX();
         c.hx = ease(c.hx ?? H.x, want, 3, dt);
         // (rearing back for a frost breath: further back from the pizza and its snout raised, but never so high its
         // crown reaches the boss bar)
         const rear = c.frost ? u : 0;
-        H.x = c.hx + Math.sin(now * 2.6) * 30 * (1 - u * 0.7) - H.face * u * (60 + rear * 70);
+        H.x = c.hx + (Math.sin(now * 2.6) * SWAY_DX * (1 - u * 0.7) - H.face * u * (COCK_DX + rear * REAR_DX)) * k;
         H.y = Math.max(HEAD_TOP_Y, HEAD_UP + Math.sin(now * 3.3) * 10 - u * 30 - rear * 10);
         const [amx, amy] = mouthOffset(H.face, H.tilt, H.scale);
         const aim = c.p && !c.p.dead ? Math.max(0.35, Math.min(1.1, aimTilt(H.face, H.x + amx, H.y + amy, c.p.x, c.p.surfaceY))) : HEAD_TILT;
