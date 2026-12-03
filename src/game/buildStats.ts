@@ -748,7 +748,7 @@ export function buildView(inp: BuildInput): BuildView {
   const gaze = oneOff('gorgonGaze', Custom.GorgonTick).n;
   for (const p of inp.pizzas.filter((q) => q.perk === 'gorgonGaze')) dmgTiles.push({ label: 'Stone gaze', num: pickEnh(gaze.mult, false), fmt: 'x', icon: '🐍', tone: 'up', from: [pzSrc(p)], note: `the first foot over ${p.name} each wave, stone for ${r1(atStrength(gaze.sec, p.enhanced, p.x))}s` });
   const embers = inp.pizzas.filter((p) => p.perk === 'emberTrail');
-  if (embers.length) dmgTiles.push({ label: 'Embers', num: Math.round(6 * (embers.some((p) => p.enhanced) ? 1.5 : 1) * Math.max(...embers.map((p) => p.x))), fmt: 'int', post: '/s', icon: '🔥', tone: 'up', from: embers.map(pzSrc), note: 'kills leave embers; the next foot through burns 3s' });
+  if (embers.length) dmgTiles.push({ label: 'Embers', num: Math.round(Math.max(...embers.map((p) => atP(6, 9, p)))), fmt: 'int', post: '/s', icon: '🔥', tone: 'up', from: embers.map(pzSrc), note: 'kills leave embers; the next foot through burns 3s' });
   // the Epic milestones: Rainbow Bridge, Skald's Saga, Frostbite, Surtr's Ember Crust
   const bridge = pickEnh(oneOff('bridgeLane', Custom.BridgeUp).n.pct, false) * 100;
   for (const p of inp.pizzas.filter((q) => q.perk === 'bridgeLane')) dmgTiles.push({ label: 'Rainbow bridge', num: Math.round(bridge * p.pk), fmt: 'pct', pre: '+', icon: '🌈', tone: 'up', from: [pzSrc(p)], note: 'to feet in the lane it bridges each wave' });

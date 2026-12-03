@@ -976,10 +976,14 @@ export class PizzaPerkKit {
   }
 
   /** A one-off's number at its strength (atStrength): its plain or enhanced value grown by the strength beyond that.
-   *  `of`: its pizza, or the pizzas whose strongest it reads (enhanced if any is). */
+   *  `of`: its pizza, or the pizzas whose strongest it reads: each one's own number, the strongest of them (the most,
+   *  or for a pace the least; with no strength beyond, the enhanced value if any is enhanced, as it always read). */
   private at(n: CustomNums | undefined, key: string, of: PizzaState | readonly PizzaState[], how: ByStrengthId = ByStrength.Amount): number {
+    const v = declaredNum(n, key);
     const ps = Array.isArray(of) ? (of as readonly PizzaState[]) : [of as PizzaState];
-    return atStrength(declaredNum(n, key), ps.some((p) => p.enhanced), this.beyondOf(ps), how);
+    if (!ps.length) return atStrength(v, false, 1, how);
+    const each = ps.map((p) => atStrength(v, p.enhanced, this.beyond(p), how));
+    return how === ByStrength.Pace ? Math.min(...each) : Math.max(...each);
   }
 
   /** The pizzas granting a perk now, by the bus's off-switch (grantsPerk: a possessed pizza's perk is the Ghost's, not
