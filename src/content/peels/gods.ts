@@ -195,7 +195,7 @@ const ROWS: Row[] = [
     goal: { kind: 'value', read: () => owned(NORSE), need: NORSE.length, when: { weekday: [3] } },
     how: 'The Allfather: unlock every other Norse god peel (all 13), then come back on a Wednesday (Woden’s day).',
     look: norse('odin', 'eye', C.odin),
-    ability: Signature('Allfather', Move.Allfather, Unit.Mult(0.85), Look.Burst(Colour.Cornflower), Says.Move(MOVE_N.allfather, 'his single eye opens over the table. Two ravens fly out and mark every foot ({mark} damage taken for {sec}), then Gungnir strikes the {feet} toughest ({hit})').Passive('Wisdom of Mimir', PASSIVE_N.odin, 'every foot shows its weak point (its toes); a smack there deals +{bonus}')),
+    ability: Signature('Allfather', Move.Allfather, Unit.Mult(0.85), Look.Burst(Colour.Cornflower), Says.Move(MOVE_N.allfather, 'his single eye opens over the table. Two ravens fly out and mark every foot ({mark} damage taken for {sec}), then Gungnir strikes the {feet} toughest ({hit})').Passive('Wisdom of Mimir', PASSIVE_N.odin, 'every foot shows its weak point (its toes); a smack there deals an extra {bonus}')),
   },
   {
     id: 'thor', name: 'Thor', sub: 'norse',

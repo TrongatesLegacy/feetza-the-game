@@ -99,7 +99,7 @@ const ROWS: Row[] = [
     goal: track('shieldBlocks', 50),
     how: 'Shield up: block 50 stomps with stomp shields.',
     art: { suit: '#2a4ab8', skin: '#efc0a0', mask: 'helmet', maskColor: '#2a4ab8', eyes: 'friendly', ears: 'smallWings', earColor: '#f4f1ea', emblem: 'pizzaShield', emblemColor: '#f4f1ea', emblemBg: '#c8102e', extras: ['chin'], trail: '#f4f1ea', handle: '#c8102e' },
-    ability: Signature('Shield Bounce', Move.ShieldBounce, Unit.Mult(1.1), Look.Burst(Colour.Blue), Says.Move(MOVE_N.shieldBounce, 'the star shield ricochets {bounces} times round the screen ({hit} each)').Passive('I can do this all day', PASSIVE_N.captainpizzeria, '{dmg} damage while any pizza is on {slices} slice')),
+    ability: Signature('Shield Bounce', Move.ShieldBounce, Unit.Mult(1.1), Look.Burst(Colour.Blue), Says.Move(MOVE_N.shieldBounce, 'the star shield ricochets round the screen, hitting {bounces} times ({hit} each)').Passive('I can do this all day', PASSIVE_N.captainpizzeria, '{dmg} damage while any pizza is on {slices} slice')),
   },
   {
     id: 'incrediblebulk',

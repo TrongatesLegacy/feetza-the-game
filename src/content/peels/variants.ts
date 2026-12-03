@@ -473,7 +473,7 @@ export const peels: HeroPeel[] = [
         stroke(ctx, 2);
       }
     }),
-    ability: Signature('Allfather Ascended', Move.AllfatherAscended, Unit.Mult(0.85), Look.Burst(Colour.Gold), Says.Move(merged(MOVE_N.allfather, MOVE_N.allfatherAscended), 'his single eye opens over the table and its light stuns every foot for {stun}. Two ravens fly out and mark every foot ({mark} damage taken for {sec}), then Gungnir strikes the {most} toughest ({hit})').Passive('Wisdom of Mimir', PASSIVE_N.odin, 'every foot shows its weak point (its toes); a smack there deals +{bonus}')),
+    ability: Signature('Allfather Ascended', Move.AllfatherAscended, Unit.Mult(0.85), Look.Burst(Colour.Gold), Says.Move(merged(MOVE_N.allfather, MOVE_N.allfatherAscended), 'his single eye opens over the table and its light stuns every foot for {stun}. Two ravens fly out and mark every foot ({mark} damage taken for {sec}), then Gungnir strikes the {most} toughest ({hit})').Passive('Wisdom of Mimir', PASSIVE_N.odin, 'every foot shows its weak point (its toes); a smack there deals an extra {bonus}')),
   },
   {
     id: 'hero:zeusunbound',
@@ -508,7 +508,7 @@ export const peels: HeroPeel[] = [
     goal: beatWith('redsoleCaptain', 'redsole', 'the Red Sole', 'hero:captainpizzeria', 'Captain Pizzeria', 3),
     how: 'HYDRANT falls: beat the Red Sole 3 times with Captain Pizzeria equipped. He only turns up at wave 68, in The Doom Lab, when Captain Pizzeria is your peel. Any heat counts.',
     look: heroLook('hero:shieldofliberty', { ...HERO_ART.captainpizzeria, suit: '#1a2f80', maskColor: '#1a2f80', earColor: '#ffd23f', emblemBg: '#c8102e', metal: true, glow: '#ffd23f', trail: '#ffd23f', handle: '#8a0a1a', fine: true, detail: libertyDetail }),
-    ability: variantAbility(hero('captainpizzeria').ability, 'Shield of Liberty', Move.ShieldLiberty, Says.Move(MOVE_N.shieldLiberty, 'the star shield ricochets {bounces} times round the screen ({hit} each), and on its last bounce it lands on your weakest pizza as a stomp shield').PassiveFrom(hero('captainpizzeria').ability.says), 1, Look.Burst(Colour.Gold)),
+    ability: variantAbility(hero('captainpizzeria').ability, 'Shield of Liberty', Move.ShieldLiberty, Says.Move(MOVE_N.shieldLiberty, 'the star shield ricochets round the screen, hitting {bounces} times ({hit} each), and on its last bounce it lands on your weakest pizza as a stomp shield').PassiveFrom(hero('captainpizzeria').ability.says), 1, Look.Burst(Colour.Gold)),
   },
   {
     id: 'hero:symbiotepan',

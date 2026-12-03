@@ -148,7 +148,7 @@ export const PASSIVE_N = {
   persephone: nums({ dmg: Num.Boost(1.1), tips: Num.Percent(10) }),
   nike: nums({ per: Num.Percent(5) }),
   nyx: nums({ dmg: Num.Boost(1.2) }),
-  odin: nums({ bonus: Num.Percent(25) }),
+  odin: nums({ bonus: Num.Mult(0.25) }),
   thor: nums({ every: Num.Seconds(7), out: Num.Mult(4), back: Num.Mult(4) }),
   loki: nums({ every: Num.Seconds(6) }),
   tyr: nums({ dmg: Num.Boost(1.25) }),
