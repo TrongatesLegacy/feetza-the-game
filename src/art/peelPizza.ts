@@ -688,6 +688,7 @@ export function paintPizzaHead(ctx: Ctx, look: PeelLook): void {
   ctx.imageSmoothingQuality = 'high';
   drawInPlace(ctx, downTo(art, Math.ceil(pl.w * RR), Math.ceil(pl.h * RR)), pl);
   ctx.restore();
+  LEGEND_PEEL[look.legend ?? p.id]?.pie?.(ctx, pl);
   if (tr.cold && !tr.calzone) {
     const [o, n] = frostArt(p);
     drawInPlace(ctx, o, pl);
@@ -927,12 +928,26 @@ function scratch(w: number, h: number, i: number): [HTMLCanvasElement, Ctx] {
 /** A Legendary pizza peel's show-piece (src/content/art/legend-peels-p8.ts and on): its aura on the peel, drawn behind
  *  the pie and in front of its rim, what it sheds each frame, and its smack in its own style. */
 export interface LegendPeel {
+  /** Laid on the pie itself, in the still and as it lives (moving with it): a Legendary topping on its pie. */
+  pie?(ctx: Ctx, pl: PizzaPlace): void;
   back?(ctx: Ctx, live: PizzaLive): void;
   front?(ctx: Ctx, live: PizzaLive): void;
   tick?(live: PizzaLive, dt: number): void;
   smack?(live: PizzaLive): void;
 }
 export const LEGEND_PEEL: Record<string, LegendPeel> = {};
+
+/** Pizza peels that aren't a pizza's own (group 'pizza', crafted 'pizza'): a Legendary topping's peel shows a pie
+ *  wearing it, with its show-piece. By peel id: the pie it shows and its LEGEND_PEEL key. */
+export const PEEL_PIE: Record<string, { pizza: string; legend: string }> = {
+  // the Saffron Crown (batch 11): a Margherita crowned with saffron
+  'topping:saffroncrown': { pizza: 'margherita', legend: 'saffroncrown' },
+};
+
+/** The pie a pizza peel shows and its show-piece key: a pizza's own peel ('pizza:<id>'), or a PEEL_PIE one. */
+export function peelPie(peelId: string): { pizza: string; legend?: string } {
+  return PEEL_PIE[peelId] ?? { pizza: peelId.slice(peelId.indexOf(':') + 1) };
+}
 
 /** One place a pizza peel shows (a locker canvas, the cursor peel). */
 export class PizzaLive {
@@ -974,7 +989,7 @@ export class PizzaLive {
 
   smack(): void {
     this.sm = 0;
-    LEGEND_PEEL[this.mini.p.id]?.smack?.(this);
+    LEGEND_PEEL[this.mini.look.legend ?? this.mini.p.id]?.smack?.(this);
     const m = this.mini;
     const tr = m.tr;
     const n = reduced() ? 0.4 : 1;
@@ -1156,7 +1171,7 @@ export class PizzaLive {
       }
     });
     this.glowA = tr.glow !== null ? 0.2 + 0.08 * Math.sin(this.t * 2.2) : 0;
-    LEGEND_PEEL[m.p.id]?.tick?.(this, dt);
+    LEGEND_PEEL[m.look.legend ?? m.p.id]?.tick?.(this, dt);
   }
 
   /** The pie on its board this frame (peel units): its shadow, the pie and what moves on it, what's lifted. */
@@ -1170,7 +1185,7 @@ export class PizzaLive {
     const oy = this.slideY - 2.4 * lift;
     const s = 1 + 0.055 * lift;
     drawShadow(ctx, m.shadow, pl, lift, m.cx + this.slideX * 0.4, m.cy + this.slideY * 0.4, ghost);
-    const legend = LEGEND_PEEL[m.p.id];
+    const legend = LEGEND_PEEL[m.look.legend ?? m.p.id];
     legend?.back?.(ctx, this);
     ctx.save();
     ctx.translate(m.cx + ox, m.cy + oy);
@@ -1179,6 +1194,7 @@ export class PizzaLive {
     ctx.globalAlpha = ghost;
     if (tr.hot > 0 && !reduced()) this.shimmer(ctx);
     else ctx.drawImage(m.pie, pl.x, pl.y, pl.w, pl.h);
+    legend?.pie?.(ctx, pl);
     ctx.globalAlpha = 1;
     this.drawBubbles(ctx);
     this.glisten(ctx);

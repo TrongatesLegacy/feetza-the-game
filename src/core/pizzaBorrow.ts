@@ -1,4 +1,4 @@
-// The borrowing pizzas' perks: what Arcobaleno, Mystery Meat, Echo Slice and
+// The borrowing pizzas' perks: what Arcobaleno, Mystery Meat, Echo Slice, The Séance and
 // Kitchen Sink grant and say now, read from the pizza's state. Moved from src/game/pizzaPerks.ts (it re-exports them).
 
 import { PIZZAS, PIZZA_BY_PERK, enhancedText } from '../content/pizzaData';
@@ -15,6 +15,8 @@ const BORROW_SKIP = new Set<PizzaPerk>([
   // the Legendaries' once-a-run perks (The First Bake's slice over the top, Valhalla Feast's feast, The Very First
   // Slice's last stand), and Oven Between Worlds, a borrower (what it has borrowed is copied as itself)
   'firstBake', 'valhallaRegrow', 'firstSlice', 'ovenWorlds',
+  // The Séance (batch 11), a borrower: what it channels is copied as itself
+  'seance',
 ]);
 /** Perks Arcobaleno never borrows besides those: the Legendaries' (they're kept scarce by their price and gates). */
 const LEGEND_PERKS = new Set<PizzaPerk>(PIZZAS.filter((p) => p.rarity === Rarity.Legendary).map((p) => p.perk));
@@ -41,6 +43,16 @@ export function echoSource(p: PizzaState): (typeof PIZZAS)[number] | null {
 export function echoPerk(p: PizzaState): PizzaPerk | null {
   return ALL_PERKS[Number(p.flags.echo ?? 0) - 1] ?? null;
 }
+/** The pizza a Séance is channelling now, or null (src/core/legends11.ts channel keeps it up to date). */
+export function seanceSource(p: PizzaState): (typeof PIZZAS)[number] | null {
+  return PIZZAS[Number(p.flags.seanceFrom ?? 0) - 1] ?? null;
+}
+
+/** The perk a Séance channels now, or null (nothing on the table it can channel). */
+export function seancePerk(p: PizzaState): PizzaPerk | null {
+  return ALL_PERKS[Number(p.flags.seance ?? 0) - 1] ?? null;
+}
+
 /** Arcobaleno's pool: every other pizza's perk. */
 export const BORROW_POOL: PizzaPerk[] = [...new Set(PIZZAS.map((p) => p.perk))].filter((k) => !BORROW_SKIP.has(k) && !LEGEND_PERKS.has(k));
 /** Oven Between Worlds' pool: every other Legendary's power, but the once-a-run ones and the borrowers' (BORROW_SKIP:
@@ -56,6 +68,8 @@ export function borrowedPerk(p: PizzaState): PizzaPerk | null {
   // Echo Slice: the perk of the pizza beside it (PizzaPerkKit.syncEchoes keeps it up to date)
   const own = p.type.perk;
   if (declares(own, Rule.Echo)) return echoPerk(p);
+  // The Séance: the perk of the leftmost pizza it can channel
+  if (declares(own, Rule.Seance)) return seancePerk(p);
   if (declares(own, Rule.Borrow)) return p.flags.borrow === undefined ? null : BORROW_POOL[Number(p.flags.borrow) % BORROW_POOL.length];
   if (declares(own, Rule.Mystery)) return p.flags.mystery === undefined ? null : MYSTERY_POOL[Number(p.flags.mystery) % MYSTERY_POOL.length];
   // Oven Between Worlds: the Legendary's power it has borrowed this wave
@@ -84,6 +98,8 @@ export function borrowLine(p: PizzaState, enhanced: boolean): string | null {
   if (declares(own, Rule.Mystery) && !p.flags.revealed) return enhanced ? enhancedText(own) : p.type.perkText;
   // (the pizza it copies sits right beside it with its perk in full; the STATS tab spells the copy out)
   if (declares(own, Rule.Echo)) return echoPerk(p) ? `Echoing ${echoSource(p)?.name ?? 'its neighbour'}` : 'Echoing nothing';
+  // (the Séance: the pizza it channels shows its perk in full; the STATS tab spells the copy out)
+  if (declares(own, Rule.Seance)) return seancePerk(p) ? `Channelling ${seanceSource(p)?.name ?? 'the head of the table'}` : 'No spirit to channel';
   const b = borrowedPerk(p);
   return b ? perkTextOf(b, enhanced || declares(own, Rule.Mystery)) : null;
 }

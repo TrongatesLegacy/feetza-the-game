@@ -87,6 +87,8 @@ export const PizzaId = {
   ProprietorsDeed: 'proprietorsdeed',
   OvenBetweenWorlds: 'ovenbetweenworlds',
   VeryFirstSlice: 'veryfirstslice',
+  // batch 11: Act 6's Chef's Special
+  Seance: 'seance',
   Pugliese: 'pugliese',
   HamMushroom: 'hammushroom',
   ChickenPesto: 'chickenpesto',
@@ -372,6 +374,7 @@ export const PizzaPerk = {
   DeedTips: 'deedTips',
   OvenWorlds: 'ovenWorlds',
   FirstSlice: 'firstSlice',
+  Seance: 'seance',
 } as const;
 export type PizzaPerk = (typeof PizzaPerk)[keyof typeof PizzaPerk];
 

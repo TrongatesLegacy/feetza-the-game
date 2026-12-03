@@ -23,6 +23,7 @@ import '../legendAuras7';
 import '../legendAuras8';
 import '../legendAuras9';
 import '../legendAuras10';
+import '../legendAuras11';
 import { Shape } from '../../data/pizzaNames';
 
 let uid = 0;

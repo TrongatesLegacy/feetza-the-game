@@ -6,6 +6,8 @@
 import type { Upgrade } from '../../data/upgrades';
 import { Rarity } from '../../data/rarity';
 import { KitTopping, Topping } from '../../data/toppingDefs';
+import { OnPick } from '../../data/itemKinds';
+import { CROWN } from '../../data/perkVocab';
 import { Effect, Op, Stat, Trick, Unit } from '../../effects';
 
 
@@ -434,6 +436,26 @@ export const toppings: Upgrade[] = [
     text: { up: 'Down to one pizza: +100% damage, and smacks hit all in range' },
     effects: [
       Effect.Trick(Trick.LastSlice),
+    ],
+  }),
+  // The Saffron Crown (batch 11, a Legendary topping with all a Legendary has: src/core/legends11.ts, its looks
+  // src/game/legendView11.ts and src/game/legendAuras11.ts). Bought, you choose a pizza on the table (the shop's picker,
+  // never skipped: Next Wave waits for it) and it's crowned: its perk ×1.5 as strong (CROWN, its strength, the one
+  // enhancing and Napoletana's boost raise, so an enhanced pie's 1.5 becomes 2.25). Stacking: once a run (its one
+  // level), one pizza at a time; no pie wears two crowns. A Legendary can be crowned: its perk is ×1.5 wherever it
+  // reads its strength (its damage, timers, chances, tips), its counts and once-a-run moments as they were. A crowned
+  // pie that leaves the table gives the crown back and the next shop asks again; an eaten one keeps it for its rebake.
+  // Shown: the saffron threads laid on the pie, its own aura, a crown on its shop tile, its STATS tile. Its gate (act
+  // 4, Home Cooking, the kitchen's saffron): sold once the Gargoyle (Act 4's boss) is beaten on Hot or hotter, as a
+  // Pizzeria Legendary of Act 4 (legendToppingGate); its locked card in the Toppings tab says so.
+  KitTopping({
+    id: 'saffroncrown', name: 'Saffron Crown', icon: '🌸',
+    rarity: Rarity.Legendary,
+    maxLevel: 1,
+    act: 4,
+    text: { up: 'Crown a pizza you choose: its perk ×1.5 as strong', scene: [CROWN.mult] },
+    effects: [
+      Effect.OnPick(OnPick.Crown),
     ],
   }),
   KitTopping({

@@ -48,7 +48,7 @@ export const TOPPING_ORDER: readonly string[] = [
   'goldenticket', 'chefsfav', 'clearance', 'premiummenu', 'freelunch', 'ownersdiscount', 'bottomless', 'stockroom',
   'exclusivemenu', 'napkinninja', 'extracrispy', 'pizzastone', 'garlicdip', 'crustcrumbs', 'rollingcutter',
   'doublecheese', 'doorbell', 'doughspinner', 'crustarmour', 'pizzadrone', 'woodfired', 'echochamber', 'partypopper',
-  'midnightsnack', 'lastslice', 'sixthsense', 'fulltank', 'coldfeet', 'infiniteoven',
+  'midnightsnack', 'lastslice', 'sixthsense', 'fulltank', 'coldfeet', 'infiniteoven', 'saffroncrown',
 ];
 
 /** Every topping, in TOPPING_ORDER. */

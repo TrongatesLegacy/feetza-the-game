@@ -24,6 +24,7 @@ import { Rule } from '../effects/rule';
 import { boostOf, perksWith, perkValue } from './perkRules';
 import { Route } from '../data/pizzaNames';
 import { Trait } from '../effects/trait';
+import { legendToppingGate } from './legendary';
 import { typeHas, traitNums } from '../data/footTraits';
 
 /** Golden Crusts for the first time you ever beat a main boss (on top of the usual 5). */
@@ -657,6 +658,8 @@ export class Run {
   offerable(u: Upgrade, wave: number): boolean {
     // rarer toppings arrive as the run builds up (shop cards, rerolls, boss loot, events, Golden Menu)
     if (!rarityOpen(u.rarity, wave)) return false;
+    // a Legendary topping with an act: sold once its act's boss is beaten on Hot or hotter (the Saffron Crown)
+    if (u.act && !legendToppingGate(u).open) return false;
     if (this.slamless.slam && u.needs?.includes(Needs.Slam)) return false;
     if (this.slamless.meter && u.needsMeter) return false;
     if (u.needsMeter === NeedsMeter.Tank && this.slamless.tank) return false;

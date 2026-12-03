@@ -62,7 +62,7 @@ import { crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
 import { PEEL_FRAME_WORLD, type PeelWorld } from './peelLive';
 import { PlaceLive, placePainted, placePath, placeBaseAsync, placeBaseReady, placeMiniSteps, placeOver, placeUnder, type PlaceEmit, type PlaceMini, type PlaceSpr } from './peelPlace';
-import { PizzaLive, pizzaBoard, pizzaMiniSteps, pizzaPaintAsync, pizzaPaintReady, type PizzaEmit, type PizzaMini, type PizzaSpr } from './peelPizza';
+import { PizzaLive, peelPie, pizzaBoard, pizzaMiniSteps, pizzaPaintAsync, pizzaPaintReady, type PizzaEmit, type PizzaMini, type PizzaSpr } from './peelPizza';
 import { pizzaPeelLook } from '../game/peels';
 import { EVENT_BOX, MedalLive, actPrepAsync, actReady, medalMiniSteps, medalOver, medalUnder, type MedalMini, type MedalSpr } from './peelMedal';
 import { PIZZA_BY_ID } from '../content/pizzaData';
@@ -124,11 +124,13 @@ const pizzaHandles = new Map<number, HTMLCanvasElement>();
 const EMPTY = makeCanvas(1, 1)[0];
 
 function* pizzaRigSteps(peelId: string, RR: number): Generator<void, CraftRig | null> {
-  const pid = peelId.slice('pizza:'.length);
+  // (a pizza's own peel, or a Legendary topping's pie: PEEL_PIE)
+  const pp = peelPie(peelId);
+  const pid = pp.pizza;
   const pz = PIZZA_BY_ID[pid];
   if (!pz) return null;
   // (no top: the rig paints the pizza's own layers)
-  const look = pizzaPeelLook(pz, false);
+  const look = pizzaPeelLook(pz, false, pp.legend);
   let handle = pizzaHandles.get(RR);
   if (!handle) {
     const [h, hctx] = makeCanvas(PEEL_W * RR, PEEL_H * RR);
@@ -338,7 +340,7 @@ export function requestCraftRig(peelId: string, done: (r: CraftRig | null) => vo
     return;
   }
   // a pizza peel's layers likewise (from the art cache, or painted a layer per idle moment)
-  const pid = kind === 'pizza' ? peelId.slice('pizza:'.length) : '';
+  const pid = kind === 'pizza' ? peelPie(peelId).pizza : '';
   if (pid && !pizzaPaintReady(pid)) {
     void pizzaPaintAsync(pid, wanted).then(() => wanted() && requestCraftRig(peelId, done, wanted, urgent, RR));
     return;

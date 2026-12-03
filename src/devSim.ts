@@ -317,6 +317,8 @@ function clearWindows(g: AnyScene): boolean {
   };
   if (click('.intro .btn')) return true;
   if (click('.pickwin .card, .pickwin .roul-tile')) return true;
+  // the Saffron Crown's picker: crown the pizza it offers first
+  if (click('.crown2 .swapfoot .btn')) return true;
   if (click('.swap2 .swapfoot .btn.green')) return true;
   // the second chance offer: decline (it costs crusts the sim doesn't spend)
   if (click('.second .btn.cream')) return true;

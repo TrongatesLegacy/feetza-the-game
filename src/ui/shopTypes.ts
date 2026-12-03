@@ -45,6 +45,8 @@ export interface ShopPizza {
   basePerk: string;
   /** Its perk once enhanced (the enhance picker's preview). */
   enhancedPerk: string;
+  /** Crowned with the Saffron Crown (its perk ×1.5 as strong): a crown on its tile. */
+  crowned?: boolean;
   /** Its own Reheat button (null when freshness is off for the run; `need` false when it's already fully fresh). */
   reheat: { cost: number; can: boolean; need: boolean } | null;
   /** A dead pizza's Rebake (its oven-door overlay; null when it isn't dead, or on Inferno). */

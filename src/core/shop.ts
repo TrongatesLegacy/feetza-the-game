@@ -13,6 +13,8 @@ import { Route } from '../data/pizzaNames';
 import { PIZZERIA_SPECIAL_CHANCE, pickByTier, rollTier } from '../data/pizzaRarity';
 import { COUNTER_PRICE, REHEAT_PRICE, waveGrowth } from '../data/prices';
 import { WAVES_PER_STAGE } from '../data/stages';
+import { CROWN_ID } from './legends11';
+import { CROWN } from '../data/perkVocab';
 import { OnPick, RARITY_DEFS, Rarity, UpgradeKind, hasDeal, kindOf, onPickOf, type Upgrade } from '../data/upgrades';
 import { ChargeFrom, DealRule } from '../effects';
 import { Rule } from '../effects/rule';
@@ -291,6 +293,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     const slotsUsed = !!this.cur?.slots?.used && this.cur.state?.wave === this.g.run.wave ? true : restoredSlots;
     this.cur = { state: null as unknown as ShopState, cards, sold: keepCards?.sold ?? new Set(), free, bossReward, counter, goldenBought: keepCards?.goldenBought, lastStand, boughtOut, slots: slotsUsed ? { used: true, result: this.cur?.slots?.result ?? null } : undefined, reorderPaid };
     if (boughtOut) title = title ?? 'BOUGHT OUT! EVERY PRICE ×2';
+    this.recrown();
     this.g.saves.save();
     const state = this.shopState(title);
     this.cur.state = state;
@@ -347,6 +350,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
         basePerk: p.basePerkLine,
         enhancedPerk: p.enhancedLine,
         enhanced: p.enhanced && !p.dead,
+        crowned: !!p.flags.crowned,
         slices: p.slices,
         max: p.maxSlices - p.overSlices,
         fresh: p.fresh,
@@ -521,6 +525,11 @@ export class Shop<F extends FootState, P extends PizzaState> {
       this.g.run.kit.pendingPick = { id: u.id, paid: o.paid ?? 0 };
       this.openPending();
     }
+    // the Saffron Crown: the pizza to crown is chosen now (saved with the run until it is)
+    if (onPick === OnPick.Crown) {
+      this.g.run.kit.pendingPick = { id: u.id, paid: o.paid ?? 0 };
+      this.openPending();
+    }
     if (onPick === OnPick.Bogo) this.g.run.kit.bogo = 'ready';
     if (onPick === OnPick.Crispy) {
       // Extra Crispy: the pizza with the fewest slices to its name gets one more
@@ -571,6 +580,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
       return;
     }
     if (onPickOf(u) === OnPick.Roulette) this.openRoulette(pend.paid);
+    else if (onPickOf(u) === OnPick.Crown) this.openCrown();
     else this.openPick(u, pend.paid);
   }
 
@@ -614,6 +624,33 @@ export class Shop<F extends FootState, P extends PizzaState> {
         this.refresh();
       },
     });
+  }
+
+  /** The Saffron Crown: choose the pizza on the table to crown (src/core/legends11.ts). There's always one alive in
+   *  the shop (the last stand keeps one), so it can't come up empty; it can't be put off (Next Wave reopens it). */
+  openCrown(): void {
+    if (!this.cur || this.g.over) return;
+    this.pickOpen = true;
+    this.g.look.crownPicker({
+      pizzas: this.shopPizzas(),
+      onPick: (i) => {
+        this.pickOpen = false;
+        const p = this.g.pizzas[i];
+        if (!p || p.dead || !this.cur) return;
+        this.g.run.kit.pendingPick = null;
+        this.g.perkKit.legends.batch11.crown(p);
+        this.g.look.sfx('sfx_tierrise', { volume: 0.5 });
+        this.g.look.toast(null, `${p.type.name.toUpperCase()} CROWNED`, `Saffron Crown: its perk ×${CROWN.mult} as strong`);
+        this.g.saves.save();
+        this.refresh();
+      },
+    });
+  }
+
+  /** A crown with no pie wearing it (its pie left the table): the shop asks for a pizza to crown again. */
+  private recrown(): void {
+    if (this.g.run.kit.pendingPick || !this.g.perkKit.legends.batch11.crownFree()) return;
+    this.g.run.kit.pendingPick = { id: CROWN_ID, paid: 0 };
   }
 
   /** Peel Roulette: choose 1 of 3 of your other peels for the rest of the run. */

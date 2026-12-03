@@ -154,6 +154,8 @@ export const Custom = {
   FirstSliceClear: 'firstSliceClear',
   FirstSliceArm: 'firstSliceArm',
   FirstSliceMark: 'firstSliceMark',
+  // ——— batch 11: The Séance (src/core/legends11.ts) ———
+  SeanceCall: 'seanceCall',
 } as const;
 export type CustomId = (typeof Custom)[keyof typeof Custom];
 
@@ -293,6 +295,9 @@ export const ACT6 = {
   /** Yeti's Igloo: on boss waves every pizza gets an igloo that blocks 2 stomps (enhanced 3; copies add), at the walls
    *  (after the other walls, before Pizza Stone, traps and stomp shields). */
   igloo: Enh(Unit.Count(2), Unit.Count(3)),
+  /** The Séance (batch 11): it channels the perk of the leftmost pizza on the table it can copy (Rule.Seance), its
+   *  copy 25% stronger than the pizza it channels (× its own strength: enhanced, the copy enhanced too, ×1.5 × 1.25). */
+  seance: Unit.Percent(25),
 } as const;
 /** A foot Hammy Ha's beam is due for: one on the table it could reach. */
 export const Beamable = Cond.All(Cond.Alive, Cond.Hittable, Cond.Not(Cond.Friendly), Cond.Not(Cond.InPortal), Cond.Not(Cond.InTalons), Cond.Down(Unit.Px(60)));
@@ -416,4 +421,11 @@ export const ACT10 = {
    *  (enhanced 2), fully fresh, and every foot on the table is thrown back to the top. */
   firstSlices: Enh(Unit.Count(1), Unit.Count(2)),
   firstKnock: Unit.Amount(1400),
+} as const;
+
+/** The Legendary toppings' numbers (batch 11), declared once: the shop, the kit and their STATS tiles read them. */
+export const CROWN = {
+  /** The Saffron Crown: the pizza you crown has its perk ×1.5 as strong (its strength, the one Napoletana's boost
+   *  and enhancing raise: an enhanced pie's 1.5 becomes 2.25). One pizza at a time. */
+  mult: Unit.Mult(1.5),
 } as const;

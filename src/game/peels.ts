@@ -30,7 +30,9 @@ import { persist, save } from '../systems/save';
 import { addCanvas, ensureFootArt, eventCanvases, footArtAsync, footArtReady, footMeta, pizzaTops } from './assets';
 import { bitmapCanvas, cachedArt, readArt, readArtBlobs, writeArt } from './artCache';
 import PEEL_VERSION from 'virtual:peel-version';
-import { PIZZAS } from '../content/pizzaData';
+import { PIZZAS, PIZZA_BY_ID } from '../content/pizzaData';
+import { UPGRADE_BY_ID } from '../content/toppingData';
+import { PEEL_PIE } from '../art/peelPizza';
 import type { PizzaType } from '../data/pizzaDefs';
 import type { EventId } from './events';
 import { HERO_PEELS, type HeroSub } from '../content/heroPeels';
@@ -513,6 +515,8 @@ for (const loc of Object.keys(PLACE_LOOK) as LocationId[]) if (hasPlaceWindow(lo
 
 // the pizza peels: the pie on its board, alive (src/art/peelPizza.ts)
 for (const pz of PIZZAS) CRAFT[`pizza:${pz.id}`] = 'pizza';
+// and the Legendary toppings' peels: a pie wearing the topping (PEEL_PIE)
+for (const id of Object.keys(PEEL_PIE)) CRAFT[id] = 'pizza';
 
 // the event peels (and their shinies): the event in miniature in a medallion; the act peels: a trophy medallion with
 // the act's places, boss and number (src/art/peelMedal.ts)
@@ -544,9 +548,10 @@ function actLook(n: number): PeelLook {
 
 /** A pizza peel's look: its pie on the Classic's wood. `art`: with the pizza's top, which the still paints (the
  *  living rig paints the pizza's own layers, so it asks for none). */
-export function pizzaPeelLook(pz: PizzaType, art = true): PeelLook {
+/** A pizza peel's look (`legend`: a Legendary topping's peel, its pie wearing it: PEEL_PIE in src/art/peelPizza.ts). */
+export function pizzaPeelLook(pz: PizzaType, art = true, legend?: string): PeelLook {
   const base = plain(`pizza:${pz.id}`, { shape: 'round', base: '#d9a066', pattern: 'plain', pc: '#7a4a22', handle: '#8a5a2b', trail: '#ffb347' })();
-  return crafted({ ...base, pizzaArt: art ? pizzaTops[pz.id] ?? null : null, pizzaRound: pz.shape === Shape.Round || pz.shape === Shape.Deep, pizzaFlip: pz.shape === Shape.Calzone, craft: 'pizza', pizza: pz.id });
+  return crafted({ ...base, pizzaArt: art ? pizzaTops[pz.id] ?? null : null, pizzaRound: pz.shape === Shape.Round || pz.shape === Shape.Deep, pizzaFlip: pz.shape === Shape.Calzone, craft: 'pizza', pizza: pz.id, ...(legend ? { legend } : {}) });
 }
 
 /** A place peel's look: its window onto the place where it has one. */
@@ -741,6 +746,21 @@ function buildDefs(): PeelDef[] {
       how: `Clear ${PIZZA_WAVES} waves with ${pz.name} on the table.`,
       progress: () => [Math.min(PIZZA_WAVES, save.pizzaWaves[pz.id] ?? 0), PIZZA_WAVES],
       look: () => pizzaPeelLook(pz),
+    });
+  }
+  // a Legendary topping's peel (batch 11's Saffron Crown): with the pizza peels, its pie wearing the topping; won by
+  // clearing waves with a pizza crowned (save.pizzaWaves under the topping's id, counted by src/core/waves.ts)
+  for (const [id, pp] of Object.entries(PEEL_PIE)) {
+    const u = UPGRADE_BY_ID[id.slice(id.indexOf(':') + 1)];
+    const pz = PIZZA_BY_ID[pp.pizza];
+    if (!u || !pz) continue;
+    defs.push({
+      id,
+      name: `${u.name} Peel`,
+      group: 'pizza',
+      how: `Clear ${PIZZA_WAVES} waves with a pizza wearing the ${u.name} (a Legendary topping).`,
+      progress: () => [Math.min(PIZZA_WAVES, save.pizzaWaves[u.id] ?? 0), PIZZA_WAVES],
+      look: () => pizzaPeelLook(pz, true, pp.legend),
     });
   }
   for (const f of feet) {

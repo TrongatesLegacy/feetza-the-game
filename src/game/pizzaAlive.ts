@@ -223,6 +223,8 @@ const PERK_ELEMENT: Partial<Record<PizzaPerk, { el: Element; quip?: string; col?
   deedTips: { el: 'gold', quip: 'ON THE HOUSE!', col: 0xffd23f },
   ovenWorlds: { el: 'power', quip: 'BETWEEN WORLDS!', col: 0x9a6aff },
   firstSlice: { el: 'fire', quip: 'FIRST LIGHT!', col: 0xffb04a },
+  // batch 11: The Séance (its aura: src/game/legendAuras11.ts)
+  seance: { el: 'ghost', quip: 'THE SPIRIT MOVES!', col: 0x8affc8 },
 };
 
 /** A perk's element: its own, else by its name, else by its pizza (a hot pie fire, a cold one frost), else power. */
@@ -305,6 +307,16 @@ export interface SigCtx {
 /** A legendary's signature reactions, by pizza id (src/game/legendAuras.ts): stomped (the aura flares, a light pulse
  *  over the table round it, its own sound) and its perk firing (a flourish on top of its perk's own moment). */
 export const SIGNATURES: Record<string, { stomp?: (c: SigCtx) => void; fire?: (c: SigCtx) => void }> = {};
+/** A Legendary topping laid on the one pie it marks (the Saffron Crown, src/game/legendAuras11.ts): shown while the
+ *  pie's `flag` is set, whatever its tier: its picture over the pie (art space, cut to the slices left, like frost), its
+ *  own aura (round and under, layered over the pie's own) and its stomp reaction. */
+export interface MarkDef {
+  flag: string;
+  art: () => HTMLCanvasElement;
+  aura: (c: AuraCtx) => Aura;
+  stomp?: (c: SigCtx) => void;
+}
+export const MARKS: MarkDef[] = [];
 
 // ════════════════════════════ shared textures ════════════════════════════
 
@@ -805,6 +817,8 @@ export class PizzaAlive {
   private rimGlow?: Phaser.GameObjects.Image;
   private orbit: Orbiter[] = [];
   private aura: Aura | null = null;
+  /** Its marks (MARKS) on now: their picture and aura. */
+  private marks = new Map<MarkDef, { img: Phaser.GameObjects.Image; key: string; aura: Aura }>();
   private hops: Hop[] = [];
   private hopT = -1;
   private strings?: Phaser.GameObjects.Graphics;
@@ -980,6 +994,36 @@ export class PizzaAlive {
       this.drawCut(t.getSourceImage() as HTMLCanvasElement, frostArt(this.host.type)[0]);
       t.refresh();
     }
+    for (const [d, m] of this.marks) {
+      const t = this.sc.textures.get(m.key) as Phaser.Textures.CanvasTexture;
+      this.drawCut(t.getSourceImage() as HTMLCanvasElement, markArt(d));
+      t.refresh();
+    }
+  }
+
+  /** Its marks follow its flags: one set is laid on (its picture, its aura), one cleared comes off. */
+  private syncMarks(): void {
+    const flags = this.host.flags ?? {};
+    for (const d of MARKS) {
+      const on = !!flags[d.flag];
+      const m = this.marks.get(d);
+      if (on && !m) {
+        const key = `pza_mark_${uidN++}`;
+        const img = this.sc.add.image(0, 0, this.cutTex(key, markArt(d)));
+        // (drawn after the texture was made: uploaded again)
+        (this.sc.textures.get(key) as Phaser.Textures.CanvasTexture).refresh();
+        this.top.add(img);
+        const aura = d.aura({ scene: this.sc, under: this.under, mid: this.mid, top: this.top, s: () => this.host.scale, col: 0xffb020, square: this.sq, flags: () => this.host.flags ?? {} });
+        this.marks.set(d, { img, key, aura });
+        this.place();
+      } else if (!on && m) {
+        m.aura.setVisible(false);
+        m.aura.destroy();
+        m.img.destroy();
+        if (this.sc.textures.exists(m.key)) this.sc.textures.remove(m.key);
+        this.marks.delete(d);
+      }
+    }
   }
 
   /** Where the pie is now (local): its middle, radii; the plate's. */
@@ -1013,6 +1057,7 @@ export class PizzaAlive {
     this.gloss?.img.setPosition(0, -lift).setScale(k, k * TILT);
     if (this.sweep) this.sweep.img.setPosition(0, -lift).setScale((PIZZA_SIZE * s) / 128, ((PIZZA_SIZE * s) / 128) * TILT);
     this.frost?.outer.setPosition(0, -lift).setScale(k, k * TILT);
+    for (const m of this.marks.values()) m.img.setPosition(0, -lift).setScale(k, k * TILT);
     if (this.sq) this.glow?.setPosition(0, -4 * s).setScale((f.prx * 2.5) / 256, (f.pry * 2.9) / 256);
     else this.glow?.setPosition(0, -4 * s).setScale((f.prx * 3.3) / 256, (f.pry * 3.9) / 256);
     this.rimGlow?.setPosition(0, f.cy).setScale((f.rx * 2.3) / 256, (f.ry * 2.3) / 256);
@@ -1027,6 +1072,11 @@ export class PizzaAlive {
     this.mid.setVisible(on);
     this.top.setVisible(on);
     this.aura?.setVisible(on);
+    this.syncMarks();
+    for (const m of this.marks.values()) {
+      m.img.setVisible(on);
+      m.aura.setVisible(on);
+    }
     if (!this.sc.sys.settings.visible || aliveDev.off) return;
     this.t += dt;
     const f = this.frame();
@@ -1048,6 +1098,7 @@ export class PizzaAlive {
       if (this.glow) this.glow.setVisible(!h.stale).setAlpha((h.perkFrozen || h.haunted ? 0.15 : calm || basic ? 0.4 : 0.36 + 0.1 * Math.sin(this.t * 1.7)) + 0.35 * this.flareT);
       if (this.rimGlow) this.rimGlow.setVisible(idle).setAlpha((calm ? 0.26 : 0.22 + 0.1 * Math.sin(this.t * 2.6 + 1)) + 0.4 * this.flareT);
       this.aura?.update(dt, f);
+      for (const m of this.marks.values()) m.aura.update(dt, f);
     }
     this.flareT = Math.max(0, this.flareT - dt * 1.6);
     this.stepHops(dt);
@@ -1261,6 +1312,11 @@ export class PizzaAlive {
       this.flareT = 1;
       this.aura?.flare(1);
       SIGNATURES[this.host.type.id]?.stomp?.(this.sigCtx(f.calm));
+    }
+    // (a mark's own reaction, whatever the pie's tier)
+    for (const [d, m] of this.marks) {
+      m.aura.flare(1);
+      d.stomp?.(this.sigCtx(f.calm));
     }
   }
 
@@ -1505,6 +1561,11 @@ export class PizzaAlive {
     if (this.destroyed) return;
     this.destroyed = true;
     this.aura?.destroy();
+    for (const m of this.marks.values()) {
+      m.aura.destroy();
+      if (this.sc.textures.exists(m.key)) this.sc.textures.remove(m.key);
+    }
+    this.marks.clear();
     if (this.hopT >= 0) this.host.setTop(null);
     for (const c of [this.under, this.mid, this.top]) if (c.active) c.destroy();
     for (const k of [this.gloss?.key, this.sweep?.key, this.frost?.key]) if (k && this.sc.textures.exists(k)) this.sc.textures.remove(k);
@@ -1512,6 +1573,14 @@ export class PizzaAlive {
 }
 
 let uidN = 0;
+
+/** A mark's picture (art space), painted once. */
+const markArts = new Map<MarkDef, HTMLCanvasElement>();
+function markArt(d: MarkDef): HTMLCanvasElement {
+  let c = markArts.get(d);
+  if (!c) markArts.set(d, (c = d.art()));
+  return c;
+}
 
 /** Up and down in arcs (durations, heights): a bounce. */
 function arcs(t: number, d: readonly number[], h: readonly number[]): number {

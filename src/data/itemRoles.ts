@@ -151,6 +151,8 @@ export const ONPICK_ROLE: Record<OnPick, Role | null> = {
   roulette: Role.Peel,
   crispy: Role.Sustain,
   bogo: Role.Shop,
+  // (the Saffron Crown: one pizza's perk stronger, whatever it does; filed with the damage Legendaries)
+  crown: Role.Damage,
 };
 
 /** Each pizza rule's role (null: it says nothing of what the pizza is, a pizza lighting up). */
@@ -196,6 +198,7 @@ export const RULE_ROLE: Record<RuleId, Role | null> = {
   mystery: Role.Borrowers,
   sink: Role.Borrowers,
   worlds: Role.Borrowers,
+  seance: Role.Borrowers,
 };
 
 /** Each per-hit number's role. */

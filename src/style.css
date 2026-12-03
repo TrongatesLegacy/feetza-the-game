@@ -5048,6 +5048,48 @@ body.still-peels .peel-big.shiny::after {
   color: var(--tomato-d);
 }
 
+/* ——— The Saffron Crown: its badge on a crowned pizza's shop tile, and its picker (the enhance picker, in saffron) ——— */
+.crown-badge {
+  position: absolute;
+  top: -0.55em;
+  left: -0.45em;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  font-size: 1.05em;
+  line-height: 1;
+  color: #fff;
+  background: radial-gradient(circle at 35% 30%, #c8420e, #5a1206 72%);
+  border: 0.14em solid var(--ink);
+  border-radius: 50%;
+  box-shadow: 0 0.15em 0 var(--ink), 0 0 0.8em rgba(255, 150, 40, 0.9);
+}
+
+.enhance2.crown2 .incoming {
+  background: linear-gradient(160deg, #fff0d0, #ffc070);
+  border-color: #a8400a;
+  box-shadow: 0 0.35em 0 #5a1e06;
+}
+
+.enhance2.crown2 .in-text .tag {
+  background: #8a2a08;
+}
+
+.enhance2.crown2 .in-text span:last-child,
+.enhance2.crown2 .in-ask b {
+  color: #5a1e06;
+}
+
+.enhance2.crown2 .swapfoot {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.enhance2.crown2 .swapfoot > :first-child {
+  grid-column: 2;
+}
+
 /* ——— Enhance a Pizza picker (the swap picker, in gold) ——— */
 .enhance2 .incoming {
   background: linear-gradient(160deg, #fff6d0, #ffe08a);
@@ -5293,6 +5335,16 @@ body.still-peels .peel-big.shiny::after {
   color: var(--rc);
   paint-order: stroke fill;
   -webkit-text-stroke: 0.08em var(--ink);
+}
+
+/* (a gated Legendary topping not yet seen: what opens it) */
+.tcard.unseen .tlock {
+  margin-top: 0.3em;
+  font-size: 0.82em;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--ink);
 }
 
 /* ——— Unlocked this run ——— */

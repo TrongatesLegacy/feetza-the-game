@@ -29,6 +29,7 @@ import { DOUBLE_CAP, TIP_MULT_CAP } from './Run';
 import { total, type DmgTally, type TallySpan } from './dmgTally';
 import { tunaTips } from '../data/perkWave';
 import { ACT4, ACT5, ACT6, ACT7, ACT8, ACT9, ACT10, Custom } from './perkEffects';
+import { CROWN } from '../data/perkVocab';
 import { oneOff } from '../core/perkKit';
 import { nightStageAt } from '../core/legends7';
 import { nightStageList } from '../data/nightStages';
@@ -160,6 +161,10 @@ export interface TablePizza {
   pk: number;
   /** An Echo Slice (its perk is the one it's copying; its line says which). */
   echo?: boolean;
+  /** A Séance (its perk is the one it channels; its line says which). */
+  seance?: boolean;
+  /** Crowned with the Saffron Crown (its strength ×1.5). */
+  crowned?: boolean;
   img: string;
   /** A growing perk's running total, read from the run's ledger (its card's NOW tag): Kraken's Hoard. */
   now?: { total: string; why: string; pct: number } | null;
@@ -708,6 +713,17 @@ export function buildView(inp: BuildInput): BuildView {
   for (const p of inp.pizzas.filter((q) => q.id === 'ovenbetweenworlds' && !q.dead)) {
     const from = p.perk && p.perk !== 'ovenWorlds' ? PIZZA_BY_PERK[p.perk] : null;
     dmgTiles.push({ label: 'Between worlds', num: 0, fmt: 'text', text: from ? 'BORROWING' : 'NOTHING YET', icon: '🌀', tone: from ? 'up' : 'flat', from: [pzSrc(p)], note: from ? `${inp.inWave ? 'this wave' : 'until the next wave opens'}: ${from.name}'s power${p.enhanced ? ', enhanced' : ''} (${p.line})` : 'it borrows a Legendary’s power as each wave opens' });
+  }
+  // batch 11: The Séance: the pizza whose perk it channels, its copy 25% stronger (that perk's own tile shows its
+  // numbers, its strength in them); the Saffron Crown: the pizza it crowns (its perk ×1.5 as strong)
+  for (const p of inp.pizzas.filter((q) => q.seance && !q.dead)) {
+    const on = !!p.perk && p.perk !== 'seance';
+    dmgTiles.push({ label: 'The séance', num: 0, fmt: 'text', text: on ? 'CHANNELLING' : 'NO SPIRIT', icon: '🕯️', tone: on ? 'up' : 'flat', from: [pzSrc(p)], note: on ? `${p.line}, its copy ${Math.round(ACT6.seance * 100)}% stronger (strength ×${Math.round(p.pk * 100) / 100})` : 'it channels the leftmost pizza on the table it can copy' });
+  }
+  const crownLvl = inp.owned.saffroncrown ?? 0;
+  if (crownLvl > 0) {
+    const crowned = inp.pizzas.find((q) => q.crowned);
+    dmgTiles.push({ label: 'Saffron Crown', num: CROWN.mult, fmt: 'x', icon: '🌸', tone: crowned && !crowned.dead ? 'up' : 'flat', from: [topSrc('saffroncrown', crownLvl), ...(crowned ? [pzSrc(crowned)] : [])], note: crowned ? `${crowned.name}'s perk strength${crowned.dead ? ' (eaten: back when it is rebaked)' : `, now ×${Math.round(crowned.pk * 100) / 100}`}` : 'no pizza wears it: the next shop asks you to crown one' });
   }
   // the Epic Pizzeria pizzas: Colossus Forge, Three-Headed Hound, Gorgon's Gaze, Ember Shade
   const forge = oneOff('forgeWaves', Custom.ForgeStrike).n;

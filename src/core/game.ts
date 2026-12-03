@@ -188,6 +188,8 @@ export interface GameLook<F extends FootState, P extends PizzaState> {
   slotsPrizeWindow(o: { u: Upgrade; lvl: string; desc: string; downside?: string | null; sell: number; onChoose: (choice: 'add' | 'sell') => void }): void;
   swapPicker(o: SwapPickerOpts): void;
   enhancePicker(o: { cost: number; pizzas: ShopPizza[]; onPick: (index: number) => void }): void;
+  /** The Saffron Crown's picker: which pizza on the table to crown. */
+  crownPicker(o: { pizzas: ShopPizza[]; onPick: (index: number) => void }): void;
   /** A counter pizza bought: its tier's moment at its card; a special unlocked for good (its toast, a moment later). */
   pizzaBought(id: string, rarity: PizzaRarity): void;
   pizzaUnlocked(id: string, name: string): void;

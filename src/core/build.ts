@@ -9,12 +9,10 @@ import { applyAll, Effect as Eff, Op, Phase, Stat, Unit, type EffectData } from 
 import type { ActionData } from '../effects/actions';
 import { styleFor, type LookData } from '../effects/looks';
 import { levelEffect } from '../effects/procLevel';
-import { Rule } from '../effects/rule';
 import { Source } from '../effects/source';
 import { hasChainLightning } from '../game/cardText';
 import { PeelGroup, type PeelSource } from '../game/peelBus';
 import { peelStatEffects, procEffects } from '../game/peelEffects';
-import { ruleOf } from '../game/perkRules';
 import { GHOST_SOURCE, type PeelStats, type TableSeat } from '../game/Run';
 import type { FootState } from './foot';
 import type { Game } from './game';
@@ -46,8 +44,9 @@ export class Build<F extends FootState, P extends PizzaState> {
     // Echo Slice copies what's beside it now (the table may have changed since the last time)
     g.perkKit.syncEchoes();
     const live = g.alivePizzas().filter((p) => p !== g.possessedPizza && p.perk);
-    // an enhanced pizza's perk counts half as much again (and Mystery Meat's)
-    const seats: TableSeat[] = live.map((p) => ({ perk: p.perk!, source: g.perkKit.srcOf(p), weight: 1 + (p.enhanced ? 0.5 : 0) + (ruleOf(p, Rule.Mystery) ?? 0) }));
+    // an enhanced pizza's perk counts half as much again (and Mystery Meat's; a Séance's copy and a crowned pie more:
+    // its weight, src/core/perkKit.ts)
+    const seats: TableSeat[] = live.map((p) => ({ perk: p.perk!, source: g.perkKit.srcOf(p), weight: g.perkKit.weight(p) }));
     const enhanced = [...live.filter((p) => p.enhanced).map((p) => p.perk!), ...g.perkKit.bigPerks(live)];
     // always-on peel abilities (and a hero's always-on passive, its `also`) change stats before the caps
     const peel = g.ability;

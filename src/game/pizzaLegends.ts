@@ -33,6 +33,8 @@ import { Act9Legends } from '../core/legends9';
 import { Legends9View, LEGEND9_SFX } from './legendView9';
 import { Act10Legends } from '../core/legends10';
 import { Legends10View, LEGEND10_SFX } from './legendView10';
+import { Legends11 } from '../core/legends11';
+import { Legends11View, LEGEND11_SFX } from './legendView11';
 import { clockOf } from '../core/clock';
 import type { LegendActs, LegendArena, LegendHost } from '../core/legendHost';
 
@@ -63,6 +65,8 @@ export const LEGEND_SFX = [
   ...LEGEND9_SFX,
   // Act 10: src/core/legends10.ts (its looks: src/game/legendView10.ts)
   ...LEGEND10_SFX,
+  // batch 11: src/core/legends11.ts (its looks: src/game/legendView11.ts)
+  ...LEGEND11_SFX,
 ];
 
 export class LegendKit implements LegendActs {
@@ -91,6 +95,8 @@ export class LegendKit implements LegendActs {
   readonly act9: Act9Legends;
   /** Act 10's perks (src/core/legends10.ts) and their looks (src/game/legendView10.ts). */
   readonly act10: Act10Legends;
+  /** Batch 11's (The Séance, the Saffron Crown: src/core/legends11.ts) and their looks (src/game/legendView11.ts). */
+  readonly batch11: Legends11;
 
   constructor(arena: Arena, host: LegendHost) {
     this.a = arena;
@@ -109,6 +115,7 @@ export class LegendKit implements LegendActs {
     this.act8 = new Act8Legends(field, host, new Legends8View(arena, img, every));
     this.act9 = new Act9Legends(field, host, new Legends9View(arena, img, every));
     this.act10 = new Act10Legends(field, host, new Legends10View(arena, img, every));
+    this.batch11 = new Legends11(field, host, new Legends11View(arena, img, every));
   }
 
   private every(key: string, gap: number): boolean {
@@ -142,6 +149,7 @@ export class LegendKit implements LegendActs {
     this.act8.runStart();
     this.act9.runStart();
     this.act10.runStart();
+    this.batch11.runStart();
   }
 
   /** Every hit's multiplier from the Legendaries now (Roar Roast's +30%). */
@@ -162,6 +170,7 @@ export class LegendKit implements LegendActs {
     this.act8.clear();
     this.act9.clear();
     this.act10.clear();
+    this.batch11.clear();
     for (const o of [...this.live]) o.destroy();
     this.live.clear();
   }

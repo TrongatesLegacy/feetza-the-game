@@ -19,6 +19,7 @@ import type { Act7Legends } from './legends7';
 import type { Act8Legends } from './legends8';
 import type { Act9Legends } from './legends9';
 import type { Act10Legends } from './legends10';
+import type { Legends11 } from './legends11';
 
 /** The field the rules look at. */
 export interface LegendArena {
@@ -71,6 +72,8 @@ export interface LegendActs {
   readonly act8: Act8Legends;
   readonly act9: Act9Legends;
   readonly act10: Act10Legends;
+  /** Batch 11's: The Séance (Act 6) and the Saffron Crown (a Legendary topping). */
+  readonly batch11: Legends11;
   runStart(): void;
   /** Every hit's multiplier from the Legendaries now (Roar Roast's +30%). */
   damageMult(): number;

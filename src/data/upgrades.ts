@@ -241,6 +241,9 @@ export interface Upgrade {
   freshNow?: number;
   /** One-time cost when bought: pizzas on the table lose this many slices (never below 1). */
   slicesNow?: number;
+  /** A Legendary topping's act (the Saffron Crown's): only offered once its act's boss is beaten on Hot or hotter, as
+   *  a Pizzeria Legendary's gate (legendToppingGate, src/game/legendary.ts). */
+  act?: number;
 }
 
 /** The trigger kinds a topping's proc can be (it runs on the peel's bus: src/game/peelEffects.ts). */

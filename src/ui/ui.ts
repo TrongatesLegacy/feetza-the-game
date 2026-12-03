@@ -18,7 +18,7 @@ import { INTROS, freshBar, freshForever, pizzaThumb } from './bits';
 import { tierAttrs, tierFrame, tierGem, tierLabel } from './pizzaTier';
 import { LEGENDARY_COUNTER, boughtCard, dealCard } from './pizzaDeal';
 import { legendReveal } from './legendDeal';
-import { legendGate } from '../game/legendary';
+import { legendGate, legendToppingGate } from '../game/legendary';
 import { pickByTier, type PizzaRarity } from '../data/pizzaRarity';
 import { statsBody } from './statsTab';
 import type { BuildView } from '../game/buildStats';
@@ -1384,6 +1384,7 @@ class UI {
                   ? h('span', { class: 'flag dead', title: 'Every slice was eaten. Rebake it to bring it back.' }, 'EATEN')
                   : null,
               p.enhanced ? h('span', { class: 'star-badge', title: 'Enhanced: its perk is stronger this run', 'aria-label': 'Enhanced' }, '★') : null,
+              p.crowned ? h('span', { class: 'crown-badge', title: 'Crowned with saffron: its perk is ×1.5 as strong', 'aria-label': 'Crowned' }, '🌸') : null,
               h('div', { class: 'pt-pic' }, sliceArt(p, 120), p.now ? h('span', { class: 'now', title: `Now ${p.now.total}: ${p.now.why}` }, `NOW ${p.now.total.replace(/ damage$/, '')}`) : null),
               h('div', { class: 'nm', title: p.name }, p.name),
               // (a stale or dead pizza's perk crossed out: what reheating or rebaking brings back)
@@ -1695,6 +1696,52 @@ class UI {
       h('div', { class: 'incoming' }, h('div', { class: 'in-star' }, '★'), h('div', { class: 'in-text' }, h('span', { class: 'tag' }, 'GOLDEN MENU · ENHANCE A PIZZA'), h('b', {}, 'Make one perk stronger'), h('span', {}, 'About +50% for the rest of the run, or a better effect. One per pizza.')), h('div', { class: 'in-ask' }, h('b', {}, 'WHICH PIZZA?'), h('span', {}, `${o.cost} crusts · the price doubles each time`))),
       h('div', { class: 'swaprow' }, ...tiles),
       h('div', { class: 'swapfoot' }, btn('CANCEL', 'cream', () => this.close(s), { 'data-pad': 'back' }), confirm),
+    );
+    sync();
+    s = this.open(panel);
+    return s;
+  }
+
+  // ——— The Saffron Crown (a Legendary topping): crown a pizza on the table (the enhance picker's layout, in saffron) ———
+  crownPicker(o: { pizzas: ShopPizza[]; onPick: (index: number) => void }): HTMLElement {
+    let s: HTMLElement;
+    let picked = o.pizzas.findIndex((p) => !p.dead);
+    const confirm = btn('', 'yellow big', () => {
+      if (picked < 0) return;
+      this.close(s);
+      o.onPick(picked);
+    });
+    const tiles: HTMLButtonElement[] = [];
+    const sync = () => {
+      tiles.forEach((t) => t.classList.toggle('picked', Number(t.dataset.i) === picked));
+      const p = o.pizzas[picked];
+      confirm.textContent = p ? `CROWN ${p.name.toUpperCase()}` : 'CROWN';
+      confirm.disabled = !p;
+    };
+    o.pizzas.forEach((p, i) => {
+      const t = h(
+        'button',
+        { class: `swaptile enh crown${p.dead ? ' dead' : ''}`, type: 'button', 'data-i': i },
+        p.dead ? h('span', { class: 'flag dead' }, 'EATEN') : p.enhanced ? h('span', { class: 'flag gold' }, '★ ENHANCED') : null,
+        pizzaThumb(p.id, p.slices, p.max, 200, p.stale, p.dead),
+        h('span', { class: 'nm' }, p.name),
+        h('span', { class: 'ds' }, p.dead ? 'Destroyed' : p.perk),
+      ) as HTMLButtonElement;
+      t.disabled = p.dead;
+      t.addEventListener('click', () => {
+        if (p.dead) return;
+        audio.sfx('sfx_click');
+        picked = i;
+        sync();
+      });
+      tiles.push(t);
+    });
+    const panel = h(
+      'div',
+      { class: 'swap2 enhance2 crown2' },
+      h('div', { class: 'incoming' }, h('div', { class: 'in-star' }, '🌸'), h('div', { class: 'in-text' }, h('span', { class: 'tag' }, 'LEGENDARY TOPPING · SAFFRON CROWN'), h('b', {}, 'Crown one pizza'), h('span', {}, 'Its perk ×1.5 as strong for the rest of the run. One pizza wears it.')), h('div', { class: 'in-ask' }, h('b', {}, 'WHICH PIZZA?'), h('span', {}, 'If it leaves the table, you choose again'))),
+      h('div', { class: 'swaprow' }, ...tiles),
+      h('div', { class: 'swapfoot' }, confirm),
     );
     sync();
     s = this.open(panel);
@@ -2346,7 +2393,9 @@ class UI {
         (a, b) => Rarity.compare(a.rarity, b.rarity) || Number(seen.has(b.id)) - Number(seen.has(a.id)) || Number(newTops.has(b.id)) - Number(newTops.has(a.id)) || a.name.localeCompare(b.name),
       );
       const card = (u: (typeof UPGRADES)[number]) => {
-        if (!seen.has(u.id)) return h('div', { class: `tcard unseen ${u.rarity}`, style: `--rc:${RARITY_DEFS[u.rarity].color}`, 'aria-label': `Not seen yet: a ${u.rarity} topping` }, h('div', { class: 'q' }, '???'), h('div', { class: 'rarity' }, u.rarity));
+        // (a Legendary topping with a gate says what opens it: the Saffron Crown)
+        const gate = legendToppingGate(u);
+        if (!seen.has(u.id)) return h('div', { class: `tcard unseen ${u.rarity}`, style: `--rc:${RARITY_DEFS[u.rarity].color}`, 'aria-label': `Not seen yet: a ${u.rarity} topping` }, h('div', { class: 'q' }, '???'), h('div', { class: 'rarity' }, u.rarity), gate.open ? null : h('div', { class: 'tlock' }, `🔒 ${gate.why}`));
         const k = kindOf(u);
         const runs = save.toppingRuns[u.id] ?? 0;
         return h(
@@ -2828,8 +2877,8 @@ class UI {
         !owned && d.cost ? h('div', { class: 'cost' }, `${fmt(d.cost)} crusts`) : null,
         equipped ? h('span', { class: 'tag' }, 'ON') : fresh.has(d.id) ? h('span', { class: 'tag new' }, 'NEW') : null,
         worn ? h('span', { class: 'tag look', title: 'Worn look' }, 'LOOK') : null,
-        // a pizza peel: its pizza's tier
-        d.group === 'pizza' && PIZZA_BY_ID[d.id.slice(6)] ? tierGem(PIZZA_BY_ID[d.id.slice(6)].rarity) : null,
+        // a pizza peel: its pizza's tier (a Legendary topping's peel: its topping's)
+        d.group === 'pizza' && PIZZA_BY_ID[d.id.slice(6)] ? tierGem(PIZZA_BY_ID[d.id.slice(6)].rarity) : d.group === 'pizza' && UPGRADE_BY_ID[d.id.slice(d.id.indexOf(':') + 1)] ? tierGem(UPGRADE_BY_ID[d.id.slice(d.id.indexOf(':') + 1)].rarity) : null,
       );
       activatable(t);
       // (its living look starts once the thumbnail is in: the observer above)

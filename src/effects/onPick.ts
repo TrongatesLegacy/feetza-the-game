@@ -20,6 +20,7 @@ const WORDS: Record<OnPick, string> = {
   roulette: 'spin for a peel',
   crispy: 'the pizza with the fewest slices gets one more',
   bogo: 'the next topping you level up gets a free extra level',
+  crown: 'crown a pizza you choose: its perk stronger',
 };
 
 export interface OnPickData {

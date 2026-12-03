@@ -28,6 +28,8 @@ export const OnPick = {
   Roulette: 'roulette',
   Crispy: 'crispy',
   Bogo: 'bogo',
+  /** The Saffron Crown: choose a pizza on the table to crown (src/core/shop.ts openCrown). */
+  Crown: 'crown',
 } as const;
 export type OnPick = (typeof OnPick)[keyof typeof OnPick];
 

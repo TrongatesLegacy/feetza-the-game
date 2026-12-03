@@ -4408,6 +4408,33 @@ export const ABILITIES: Record<string, Ability> = {
     Look.Heal(Colour.Amber),
   ),
 
+  // batch 11: The Séance (src/content/pizzas/legendaries/act6.ts): the planchette moves and the spirits answer, the two
+  // feet furthest down hit and held back as if by cold hands
+  'pizza:seance': Ability(
+    'Spirit Board',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Damage(Unit.Mult(2.5), Target.Toughest(Unit.Count(2))),
+        Action.Slow(Unit.Percent(35), Unit.Seconds(2.5), Target.Toughest(Unit.Count(2))),
+      ),
+    ],
+    Look.Ink(Colour.Spectral),
+  ),
+  // batch 11: the Saffron Crown's peel (a Legendary topping's: src/game/peels.ts): the red gold, a smack now and then
+  // landing gilded, harder and paying a little
+  'topping:saffroncrown': Ability(
+    'Red Gold',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Damage(Unit.Mult(1.5), Target.Smacked(Unit.Px(140))),
+        Action.Tips(Unit.Amount(3)),
+      ),
+    ],
+    Look.Gold(Colour.Amber),
+  ),
+
   // ——— Act 7 · Comics: places, bosses and villain feet ———
   'place:metropizza': Ability(
     'Searchlight',

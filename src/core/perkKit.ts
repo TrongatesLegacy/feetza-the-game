@@ -41,6 +41,7 @@ import type { GameClock } from './clock';
 import type { FootState } from './foot';
 import type { LegendActs, LegendHost } from './legendHost';
 import type { PizzaState } from './pizza';
+import { Legends11 } from './legends11';
 import { ALL_PERKS, BORROW_POOL, ECHO_SKIP, MYSTERY_POOL, borrowLine, echoPerk, sinkPct } from './pizzaBorrow';
 import { rng } from './rng';
 import { Trait } from '../effects/trait';
@@ -910,6 +911,8 @@ export class PizzaPerkKit {
       if (p) this.legends.act10.arm(p, true);
     },
     [Custom.FirstSliceMark]: () => this.legends.act10.markSpent(),
+    // ——— batch 11 (src/core/legends11.ts) ———
+    [Custom.SeanceCall]: ({ pizza: p }) => !!p && this.legends.batch11.call(p),
     [Custom.HalfStomp]: ({ foot, pizza, ev }, n) => {
       if (!foot || !pizza || !('dmg' in ev)) return false;
       ev.dmg = this.halfStomp(foot, pizza, ev.dmg, num(n, 'uses', pizza.enhanced));
@@ -934,7 +937,13 @@ export class PizzaPerkKit {
 
   /** One pizza's strength: 1, 1.5 enhanced, half as much again for Mystery Meat. */
   pk(p: PizzaState): number {
-    return (1 + (p.enhanced ? 0.5 : 0) + (ruleOf(p, Rule.Mystery) ?? 0)) * this.boost();
+    return this.weight(p) * this.boost();
+  }
+
+  /** One pizza's own strength before Napoletana's boost (its seat on the ledger, src/core/build.ts, and pk): 1, +0.5
+   *  enhanced, +Mystery Meat's; × 1.25 for a Séance's copy (Rule.Seance); × 1.5 crowned with saffron (CROWN). */
+  weight(p: PizzaState): number {
+    return (1 + (p.enhanced ? 0.5 : 0) + (ruleOf(p, Rule.Mystery) ?? 0)) * (1 + (ruleOf(p, Rule.Seance) ?? 0)) * Legends11.crownMult(p);
   }
 
   /** The pizzas granting a perk now, by the bus's off-switch (grantsPerk: a possessed pizza's perk is the Ghost's, not
@@ -1303,6 +1312,8 @@ export class PizzaPerkKit {
     // wave)
     // (and last the Legendaries': Nonna's swats, the Citadel, the tide, The First Bake)
     this.bus.emit(GameEvent.WaveStart, { wave: n });
+    // (the Saffron Crown's glint on its pie: a look)
+    this.legends.batch11.crownGlint();
   }
 
   /** The wave is clear. earned: tips this wave so far. */
@@ -2057,12 +2068,16 @@ export class PizzaPerkKit {
    *  not yet revealed, or a perk in ECHO_SKIP. Run on every recompute (a swap, a loss, a pizza going stale or coming
    *  back), so it re-copies whenever the table changes. Returns whether any changed. */
   syncEchoes(): boolean {
+    // (The Séance channels the leftmost pie it can: src/core/legends11.ts)
+    const seance = this.legends.batch11.channel(this.a.inWave());
+    if (seance) for (const q of this.a.allPizzas()) if (hasRule(q, Rule.Seance)) this.view.redraw(q);
     const seats = [...this.a.allPizzas()].sort((p, q) => p.x - q.x);
     let changed = false;
     seats.forEach((e, i) => {
       if (!hasRule(e, Rule.Echo)) return;
       const pickNext = (q: PizzaState | undefined): { k: PizzaPerk; q: PizzaState } | null => {
-        if (!q || hasRule(q, Rule.Echo) || q.haunted || q.flags.eaten) return null;
+        // (never a Séance either: copiers copy nothing of each other)
+        if (!q || hasRule(q, Rule.Echo) || hasRule(q, Rule.Seance) || q.haunted || q.flags.eaten) return null;
         if (hasRule(q, Rule.Mystery) && !q.flags.revealed) return null;
         const k = q.perk;
         return k && !ECHO_SKIP.has(k) ? { k, q } : null;
@@ -2079,7 +2094,7 @@ export class PizzaPerkKit {
       // eslint-disable-next-line effects/no-own-off-switch -- the echo's own ring: only an Echo Slice whose perk is on rings out
       if (next && this.a.inWave() && !e.dead && !e.perkOff) this.view.echoed(e, next.q.type.name);
     });
-    return changed;
+    return changed || seance;
   }
 
   /** Fenrir's Howl: a pizza is lost and the wolf howls. Every ordinary foot flees: a diving or stomping one flies back

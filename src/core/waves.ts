@@ -4,6 +4,7 @@
 // to the shop). Plain state and the game clock; the looks go to the view (GameLook), the bosses' director and the
 // scene's flow through the host (GameHost).
 
+import { CROWN_ID } from './legends11';
 import { W } from '../config';
 import { FOOT_BY_ID, type FootType } from '../data/feet';
 import { BOSS_MINION, JOURNEY_WAVES, STAGES, WAVES_PER_STAGE, actStartWave, isActEnd, isActStart, waveInJourney } from '../data/stages';
@@ -481,6 +482,8 @@ export class Waves<F extends FootState, P extends PizzaState> {
     // Ariadne's Thread's feat: the Labyrinth cleared (its boss wave, Medusa) on Hot or hotter, played from its first wave
     if (where === 'labyrinth' && isBossWave(n) && legendHeatOk(g.run.heat) && g.stageSeen === Math.floor((n - 1) / WAVES_PER_STAGE)) save.pizzaGoals.labyrinthHot = 1;
     for (const p of g.alivePizzas()) save.pizzaWaves[p.type.id] = (save.pizzaWaves[p.type.id] ?? 0) + 1;
+    // (the Saffron Crown's peel: waves cleared with a crowned pizza on the table, under the topping's id)
+    if (g.alivePizzas().some((p) => p.flags.crowned)) save.pizzaWaves[CROWN_ID] = (save.pizzaWaves[CROWN_ID] ?? 0) + 1;
     const eqId = g.peelId;
     save.peelBest[eqId] = Math.max(save.peelBest[eqId] ?? 0, n);
     g.host.peelAchievementsSoon();

@@ -83,6 +83,13 @@ export function legendGate(p: PizzaType): { open: boolean; why: string } {
   }
 }
 
+/** A Legendary topping's gate (the Saffron Crown: `act` on the topping): sold once its act's boss is beaten on Hot or
+ *  hotter, as a Pizzeria Legendary's; the Toppings tab shows the reason while it's shut. */
+export function legendToppingGate(u: { act?: number }): { open: boolean; why: string } {
+  if (!u.act) return { open: true, why: '' };
+  return { open: (save.bossesBeatenHot ?? []).includes(actBoss(u.act)), why: `Beat ${actBossName(u.act)} (Act ${u.act}’s boss) on Hot or hotter` };
+}
+
 /** Can the counter deal this Legendary Chef's Special in the shop after `wave`? Only in its act's stages (the shop's
  *  stages are the next wave's), from the act's second stage on: Act 1's in the shops after waves 5–9 (the wave 5 boss
  *  shop on), Act 2's after waves 15–19, and so on, on every endless loop too. */
@@ -146,6 +153,9 @@ export const LEGEND_LOOK: Record<string, LegendLook> = {
   proprietorsdeed: { col: 0xffd23f, col2: 0x8a6ad8, css: '#ffd84a', css2: '#c8b8ff', confetti: ['#ffd23f', '#fff3b0', '#2a1f4a', '#8a6ad8', '#b0202a'], line: 'The Sole Proprietor’s deed, the Oven Between Worlds, Act 10' },
   ovenbetweenworlds: { col: 0x9a6aff, col2: 0xff9a3a, css: '#b08aff', css2: '#ffb070', confetti: ['#8a5aff', '#ff4ad8', '#4ae8ff', '#ff9a3a', '#f4eaff'], line: 'The great oven, between every world, Act 10' },
   veryfirstslice: { col: 0xffb04a, col2: 0xfff0c8, css: '#ffc060', css2: '#fff2d0', confetti: ['#ffd27a', '#ff8a3a', '#ff5a4a', '#fff4d8', '#2e8a2e'], line: 'The first pizza of all, the First Pizzeria, Act 10' },
+  // batch 11: the Séance at the Crypt's table by candlelight (Act 6); the Saffron Crown (a Legendary topping)
+  seance: { col: 0x8affc8, col2: 0xffcf6a, css: '#8affc8', css2: '#ffd98a', confetti: ['#8affc8', '#ffcf6a', '#5a3018', '#efe4c8', '#3a1a3a'], line: 'A séance in the Crypt, Act 6' },
+  saffroncrown: { col: 0xffb020, col2: 0xff5a1a, css: '#ffbe3a', css2: '#ff8a5a', confetti: ['#ffb020', '#b8180a', '#8a5ad8', '#ffe68a', '#ffffff'], line: 'The red gold, a Legendary topping' },
   midnightslice: { col: 0xa88aff, col2: 0xfff2b8, css: '#b8a0ff', css2: '#fff2c0', confetti: ['#a88aff', '#fff2b8', '#1a1838', '#c8d8ff', '#ffffff'], line: 'Midnight over Goth-Ham, Act 7' },
 };
 

@@ -44,6 +44,8 @@ interface ToppingBase {
   needsMeter?: NeedsMeter;
   needs?: readonly Needs[];
   text?: TextOverride;
+  /** A Legendary topping's act: sold once its act's boss is beaten on Hot or hotter (src/game/legendary.ts). */
+  act?: number;
 }
 
 /** A topping that works through its effects (stats and triggers); its card text comes from them. Trade-offs are

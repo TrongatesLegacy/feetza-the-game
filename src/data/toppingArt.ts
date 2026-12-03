@@ -400,5 +400,14 @@ export const ToppingArt = {
   GoldenOil: 'goldenOil',
   FirstCut: 'firstCut',
   DawnCrust: 'dawnCrust',
+  // batch 11: The Séance (src/content/art/toppings-legends11.ts)
+  CandleSauce: 'candleSauce',
+  EctoMozzarella: 'ectoMozzarella',
+  WickGarlic: 'wickGarlic',
+  SpiritBasil: 'spiritBasil',
+  Planchette: 'planchette',
+  OuijaCrust: 'ouijaCrust',
+  // batch 11: the Saffron Crown (a Legendary topping): its threads laid on the pie it crowns, and on its peel
+  SaffronCrown: 'saffronCrown',
 } as const;
 export type ToppingArt = (typeof ToppingArt)[keyof typeof ToppingArt];

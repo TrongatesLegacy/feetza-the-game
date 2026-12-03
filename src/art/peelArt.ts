@@ -46,6 +46,9 @@ export interface PeelLook {
   patternHoles?: [number, number, number, number][];
   /** Pizza peels: the head IS the pizza (drawn as-is, not flipped). */
   pizzaArt?: HTMLCanvasElement | null;
+  /** A pizza peel's show-piece (LEGEND_PEEL, src/art/peelPizza.ts) when it isn't its pizza's own: a Legendary
+   *  topping's peel, its pie wearing the topping (the Saffron Crown's). */
+  legend?: string;
   /** Round pizzas sit on a wooden board; square ones and calzones stand on their own. */
   pizzaRound?: boolean;
   /** Calzones: flipped so the flat edge sits on the hilt and the dome points up. */

@@ -603,6 +603,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       slotsPrizeWindow: (o) => void slotsPrizeWindow(o),
       swapPicker: (o) => void ui.swapPicker(o),
       enhancePicker: (o) => void ui.enhancePicker(o),
+      crownPicker: (o) => void ui.crownPicker(o),
       pizzaBought: (id, rarity) => ui.pizzaBought(id, rarity),
       pizzaUnlocked: (id, name) => this.time.delayedCall(900, () => ui.hud.toast(pizzaPortraitURL(id), 'NEW PIZZA UNLOCKED', `${name} is on your menu for good`)),
       enhanced: (p) => {
@@ -1270,7 +1271,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       perk: p.perk,
       possessed: p.haunted,
       // (an Echo Slice's line names the pizza it copies; here it spells the copied perk out too)
-      line: hasRule(p, Rule.Echo) && p.perk && p.perk !== p.type.perk ? `${p.perkLine}: ${perkTextOf(p.perk, p.enhanced)}` : p.perkLine,
+      line: (hasRule(p, Rule.Echo) || hasRule(p, Rule.Seance)) && p.perk && p.perk !== p.type.perk ? `${p.perkLine}: ${perkTextOf(p.perk, p.enhanced)}` : p.perkLine,
       enhanced: p.enhanced,
       stale: p.stale,
       frozen: p.perkFrozen,
@@ -1279,6 +1280,8 @@ export class GameScene extends Phaser.Scene implements Arena {
       max: p.maxSlices - p.overSlices,
       pk: this.core.perkKit.pk(p),
       echo: hasRule(p, Rule.Echo),
+      seance: hasRule(p, Rule.Seance),
+      crowned: !!p.flags.crowned,
       img: pizzaPortraitURL(p.type.id),
       now: p.perk ? this.core.perkKit.perkNow(p) : null,
     }));

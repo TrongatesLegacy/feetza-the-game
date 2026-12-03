@@ -367,6 +367,11 @@ export const TRIGGER_ORDER: readonly (readonly [PizzaPerk, TriggerKindId])[] = [
   // (placed after its last stand was spent: its aura shows it)
   [PizzaPerk.FirstSlice, TriggerKind.OnPlaced],
 
+  // ——— batch 11: The Séance (L31, Act 6; src/core/legends11.ts, its looks src/game/legendView11.ts) ———
+  // its séance as the wave starts: the spirit of the pizza it channels called up (a look: what it channels is the
+  // rule's, kept up to date on every recompute)
+  [PizzaPerk.Seance, TriggerKind.WaveStart],
+
   // ——— the rules the scene's own code reads (step 4: Effect.Rule, src/game/perkRules.ts), by the rule, never the
   // perk: a stomp's walls, slices and freshness, the feet over a pizza, the table's ———
   // a stomp's walls: Quattro Formaggi's shields, Bufala's light up when they block; Grandma Square's guard; Sicilian
@@ -379,5 +384,6 @@ export const TRIGGER_ORDER: readonly (readonly [PizzaPerk, TriggerKindId])[] = [
   // Okonomiyaki on stunned feet
   // the table's: Spinach & Feta's and the Calzone's heals light them up, Birthday Cake's free card, Hawaiian's tenth
   // smack, Cajun Shrimp's slam, the Fig's crusts, Napoletana's boost
-  // the borrowers: Echo Slice's copy, Arcobaleno's borrowing, Mystery Meat's big hidden perk, Kitchen Sink's picks
+  // the borrowers: Echo Slice's copy, Arcobaleno's borrowing, Mystery Meat's big hidden perk, Kitchen Sink's picks,
+  // The Séance's channel
 ];
