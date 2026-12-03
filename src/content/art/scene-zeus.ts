@@ -36,15 +36,17 @@
 // Stomps knock marble dust and grit off the entablature, duck the braziers' fires and break a chunk off the fallen
 // end or the platform's edge, which falls away into the cloud.
 //
-// It answers the fight (the zeus brain in src/game/bosses/kratos.ts emits these):
-// - 'zeus-bolt' (x): a bolt pours out of the rift and the hall lights white;
-// - 'zeus-olympian' ('poseidon' | 'ares' | 'hera'): the cloud sea heaves, the fires flare red, or a gold and
+// It answers the fight (the zeus fight in src/core/bosses/zeus.ts tells these beats):
+// - 'bolt' and 'deathBolt' (x): a bolt pours out of the rift and the hall lights white;
+// - 'olympian' ('poseidon' | 'ares' | 'hera'): the cloud sea heaves, the fires flare red, or a gold and
 //   turquoise shimmer runs over the gold;
-// - 'zeus-crown' (1 when Hera's crown settles on him, 0 when it goes): the shimmer holds while he's crowned and
+// - 'crown' and 'crownEnd' (Hera's crown settles on him, and goes): the shimmer holds while he's crowned and
 //   bursts when it goes.
 // The listeners are removed on scene SHUTDOWN. On the stages page the biggest stomps play these cues in turn.
 
 import Phaser from 'phaser';
+import type { ZeusBeat } from '../../core/bosses/zeus';
+import type { BossViews } from '../../game/view/bosses';
 import { type Ctx, type R, TY, W, calmLanes, castShadow, crevice, groundShadow, haze, lightPool, polyPath, vfill, vignetteAll, within } from '../../art/scene/kit';
 import type { SceneSpec } from '../../art/scene/layers';
 import { grain, tableFalloff } from '../../art/scene/materials';
@@ -3010,13 +3012,21 @@ registerKitScene(ZEUS, (k: KitLive) => {
       for (let i = 0; i < 40; i++) glint(true);
     }
   };
-  ev.on('zeus-bolt', onBolt);
-  ev.on('zeus-olympian', onOlympian);
-  ev.on('zeus-crown', onCrown);
+  // the zeus fight (src/core/bosses/zeus.ts) tells the scene through its beats (a game scene's choreography,
+  // src/game/view/bosses/zeus.ts)
+  const views = (sc as unknown as { bossViews?: BossViews }).bossViews;
+  type Beat<K extends ZeusBeat['beat']> = Extract<ZeusBeat, { beat: K }>;
+  const offs = views
+    ? [
+        views.on<Beat<'bolt'>>('zeus', 'bolt', (e) => onBolt(e.x)),
+        views.on<Beat<'deathBolt'>>('zeus', 'deathBolt', (e) => onBolt(e.at.x)),
+        views.on<Beat<'olympian'>>('zeus', 'olympian', (e) => onOlympian(e.who)),
+        views.on<Beat<'crown'>>('zeus', 'crown', () => onCrown(1)),
+        views.on<Beat<'crownEnd'>>('zeus', 'crownEnd', () => onCrown(0)),
+      ]
+    : [];
   const unlisten = () => {
-    ev.off('zeus-bolt', onBolt);
-    ev.off('zeus-olympian', onOlympian);
-    ev.off('zeus-crown', onCrown);
+    offs.forEach((off) => off());
     ev.off(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);

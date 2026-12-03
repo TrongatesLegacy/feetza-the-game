@@ -5032,7 +5032,7 @@ export const ABILITIES: Record<string, Ability> = {
     Look.Gold(Colour.Lime),
   ),
 
-  // ——— Nemesis bosses: Kratos in Tartarus (src/game/bosses/kratos.ts) ———
+  // ——— Nemesis bosses: Kratos in Tartarus (src/core/bosses/titanking.ts, zeus.ts) ———
   'boss:titanking': Ability(
     'Time Eater',
     [

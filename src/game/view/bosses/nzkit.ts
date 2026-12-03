@@ -152,3 +152,47 @@ export function timerRing(v: Arena, at: () => { x: number; y: number } | null, r
     g.destroy();
   };
 }
+
+/** Bits fly off and tumble (sand, links, shards). */
+export function scatter(v: Arena, x: number, y: number, key: string, n: number, look: { scale?: number; tints?: number[]; spread?: number } = {}): void {
+  for (let i = 0; i < n; i++) {
+    const img = v.sc.add.image(x, y, key).setScale((look.scale ?? 0.5) * (0.6 + crand() * 0.7)).setAngle(crand() * 360);
+    if (look.tints) img.setTint(look.tints[i % look.tints.length]);
+    v.fxLayer.add(img);
+    const vx = (crand() - 0.5) * (look.spread ?? 1300);
+    const vy = -320 - crand() * 700;
+    const spin = (crand() - 0.5) * 900;
+    const st = { t: 0 };
+    v.sc.tweens.add({
+      targets: st,
+      t: 1.6,
+      duration: 1600,
+      onUpdate: () => {
+        img.setPosition(x + vx * st.t, y + vy * st.t + 900 * st.t * st.t);
+        img.angle += spin * 0.016;
+        img.setAlpha(Math.min(1, (1.6 - st.t) * 2));
+      },
+      onComplete: () => img.destroy(),
+    });
+  }
+}
+
+/** A medallion or banner flies in from the side, holds and flies off (an Olympian answering the call). */
+export function cameo(v: Arena, key: string, from: 1 | -1, y: number, text: string, color: string, sfx?: string): void {
+  const img = v.sc.add.image(from > 0 ? 2160 : -240, y, key).setScale(0.9);
+  v.fxLayer.add(img);
+  if (sfx) v.sfx(sfx);
+  v.sc.tweens.add({
+    targets: img,
+    x: 960 + from * 300,
+    angle: from * -360,
+    duration: 520,
+    ease: 'Back.Out',
+    onComplete: () => {
+      v.quip(img.x, y + 130, text, color, 40);
+      v.fx.ring(img.x, img.y, 0xffd23f, 1.2, 0.4);
+      v.sc.tweens.add({ targets: img, scale: 1.05, duration: 160, yoyo: true, repeat: 2 });
+      v.sc.tweens.add({ targets: img, x: from > 0 ? 2200 : -280, alpha: 0.4, delay: 1300, duration: 420, ease: 'Quad.In', onComplete: () => img.destroy() });
+    },
+  });
+}

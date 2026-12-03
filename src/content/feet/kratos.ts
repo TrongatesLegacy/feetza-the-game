@@ -2,7 +2,7 @@
 // Tartarus keeps its place and its regular feet, but its two bosses change. Kronos the Titan King (mini, wave 88)
 // replaces Cerberus: the Titan king locked in Tartarus, a colossal stone-and-bronze foot in chains. Zeus (wave 90)
 // replaces Hades: a towering marble-and-gold foot that hurls lightning and calls in the Olympians. Their fights are
-// in src/core/bosses/titanking.ts (Kronos) and src/game/bosses/kratos.ts (Zeus), and their art in src/content/art/kratos.ts. Hades's own Titan (id 'kronos') is a
+// in src/core/bosses/titanking.ts (Kronos) and src/core/bosses/zeus.ts (Zeus), and their art in src/content/art/kratos.ts. Hades's own Titan (id 'kronos') is a
 // different, smaller foot.
 
 import type { FootType } from '../../data/feet';

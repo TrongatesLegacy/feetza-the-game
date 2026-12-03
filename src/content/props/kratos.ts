@@ -1,4 +1,4 @@
-// Props for Kratos's nemesis fights (src/game/bosses/kratos.ts, src/core/bosses/titanking.ts): Kronos's great hourglass (the rest
+// Props for Kratos's nemesis fights (src/core/bosses/zeus.ts, titanking.ts): Kronos's great hourglass (the rest
 // of his fight's art, his head, the rocks and chains, is drawn on demand: src/content/art/titanFight.ts); Zeus's
 // storm cloud and thunderbolt, and the Olympians' gifts: Poseidon's trident and his wave, Ares's crested war helmet, Hera's crown and its peacock-eye gems, and a medallion
 // for each god as they're called in. Same style as src/art/eventArt.ts: thick ink outlines, gradients and a sheen,
