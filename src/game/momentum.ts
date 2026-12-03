@@ -1,6 +1,7 @@
 // Momentum: automatic damage runs on the player's smacking (the rules are in src/data/difficulty.ts, MomentumHeat;
-// the shared numbers in MOMENTUM, each heat's in its effects: momentumFloor, momentumDrain, momentumGrace). A hidden 0..1 per run: smacks that connect fill it, it holds for a grace after each, then
-// drains to the heat's floor through the wave (held only while the player can't smack: a window open, the peel stunned). The scene multiplies every
+// the shared numbers in MOMENTUM, each heat's in its effects: momentumFloor, momentumDrain, momentumGrace). A hidden
+// 0..1 per run: smacks that connect fill it, it holds for a grace after each, then drains to the heat's floor through
+// the wave (held only while the player can't smack: a window open, the peel stunned). The scene multiplies every
 // automatic hit by mult(); the HUD's PEEL SLAM button shows it as the furnace's fire, and the table's automatic
 // attacks cool with it (glow()).
 

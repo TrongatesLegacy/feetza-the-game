@@ -103,8 +103,9 @@ export function goldenBuilds(): Build[] {
 
 const round = (n: number) => Math.round(n * 1e12) / 1e12;
 
-/** The heat's and the place's stats: the same in every build (their effects: src/data/heatEffects.ts and
- *  placeEffects.ts), so not the build's: the snapshot leaves them out. */
+/** The heat's and the place's stats belong to the heat and the place, not to the build (their effects:
+ *  src/data/heatEffects.ts and placeEffects.ts; a build on Mild has Mild's), so the snapshot leaves them out: it holds
+ *  what the toppings, pizzas and peels do. */
 const RUN_SECTIONS = new Set<string>([Section.Heat, Section.Place]);
 
 /** One build's stats, as their change from the base (numbers rounded to 1e-12; flags as 0/1). */

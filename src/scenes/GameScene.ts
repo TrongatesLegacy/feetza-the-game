@@ -30,6 +30,7 @@ import { bossAttached, bossPhased } from '../game/view/bosses/director';
 import { BossViews } from '../game/view/bosses';
 import '../game/view/bosses/fights';
 import { measureHudKeepOut } from '../game/hudKeepOut';
+import { isGreekGod } from '../game/acts/act9';
 import { PHASE_CARDS_OFF, phaseCardFor, phaseCardsOn, phaseSeenKey } from '../game/phaseCards';
 import { eventName, startEvent, type EventId } from '../game/events';
 import { Foot } from '../game/Foot';
@@ -1293,10 +1294,11 @@ export class GameScene extends Phaser.Scene implements Arena {
         .filter((x) => x.proc && x.lvl > 0)
         .map((x) => ({ id: x.u.id, part: partOf(levelEffect(x.proc!.effects[0], x.lvl)), color: styleFor(x.proc!.look, 'damage', { style: 'burst', colour: 0 }).colour, lvl: x.lvl })),
       ability: this.core.ability,
-      peel: { id: this.core.peelId, name: peelDef?.name ?? 'Classic Peel', img: peelImg },
+      peel: { id: this.core.peelId, name: peelDef?.name ?? 'Classic Peel', img: peelImg, greek: isGreekGod(peelDef) },
       pizzas,
       heat: { id: r.heat, name: r.heatDef.name, desc: r.heatDef.desc, legend: legendHeat(r.heat) },
-      place: this.core.location ? { id: this.core.location, name: BACKDROPS[this.core.location]?.name ?? this.core.location } : null,
+      // (the place of the wave in play, or the next one's in the shop: the same place the run's ledger holds)
+      place: { id: this.core.placeNow(), name: BACKDROPS[this.core.placeNow()]?.name ?? this.core.placeNow() },
       wave,
       inWave: this.core.waveActive,
       bossWave: isBossWave(wave),

@@ -175,7 +175,8 @@ export interface BuildInput {
   /** The toppings' procs at their levels: each one's trigger (its kind, numbers and actions) and its colour. */
   procs: { id: string; part: AbilityPart; color: number; lvl: number }[];
   ability: Ability | null;
-  peel: { id: string; name: string; img: string };
+  /** The run's peel; `greek`: a Greek god (Act 9's home ground is theirs alone). */
+  peel: { id: string; name: string; img: string; greek?: boolean };
   pizzas: TablePizza[];
   /** The heat (its numbers are its stats, in `stats`: autoDmg, momentumFloor, heatTips…), and a Legendary's damage on it. */
   heat: { id: HeatId; name: string; desc: string; legend?: number };
@@ -224,15 +225,18 @@ export interface BuildInput {
 /** Up or down from `base`, by whether more of the stat is good (its definition says: feet tougher or faster, extra
  *  slices lost and dearer shops are worse). */
 export function toneOf(k: keyof Stats, now: number | boolean, base: number | boolean): Tone {
-  const a = Number(now);
-  const b = Number(base);
-  if (Math.abs(a - b) < 1e-9) return 'flat';
-  return a > b !== (STAT_DEFS[k].better === Better.Down) ? 'up' : 'down';
+  const d = STAT_DEFS[k];
+  // (0 as never: later than any wave, for the lanes' "from wave")
+  const val = (v: number | boolean) => (d.zeroIsNever && Number(v) === 0 ? Infinity : Number(v));
+  const a = val(now);
+  const b = val(base);
+  if (a === b || Math.abs(a - b) < 1e-9 || d.better === Better.Neither) return 'flat';
+  return a > b !== (d.better === Better.Down) ? 'up' : 'down';
 }
 
 /** A source's share of a stat as a tone: what it does to the stat, good or bad. */
 function shareTone(k: keyof Stats, share: number): Tone {
-  if (STAT_DEFS[k].stack === Stack.Flag) return STAT_DEFS[k].better === Better.Down ? 'down' : 'up';
+  if (STAT_DEFS[k].stack === Stack.Flag) return STAT_DEFS[k].better === Better.Down ? 'down' : STAT_DEFS[k].better === Better.Neither ? 'flat' : 'up';
   return toneOf(k, share, 0);
 }
 
@@ -1020,7 +1024,10 @@ export function buildView(inp: BuildInput): BuildView {
     const parts = (inp.breakdown[k]?.parts ?? []).filter((p) => p.source !== CAP_SOURCE);
     if (!parts.length && st[k] === base[k]) continue;
     const sec = sections.find((x) => x.id === STAT_DEFS[k].section);
-    if (sec) sec.tiles.push(statTile(k));
+    if (!sec) continue;
+    // (the Greek gods' home ground does nothing for any other peel: shown flat, not as a boost)
+    if (k === 'homeGround' && !inp.peel.greek) sec.tiles.push(statTile(k, { tone: 'flat', from: from(k).map((c) => ({ ...c, tone: 'flat' })), note: 'for a Greek god peel only: yours isn’t one' }));
+    else sec.tiles.push(statTile(k));
   }
   // the safety net for what isn't a stat: a topping you own that no tile names (a trick the scene runs by itself)
   const chips = new Set(sections.flatMap((x) => [...x.tiles, ...(x.auto ?? [])].flatMap((t) => t.from.map((f) => f.key))));

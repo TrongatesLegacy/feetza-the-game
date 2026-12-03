@@ -34,7 +34,7 @@ import { HEATS } from './data/difficulty';
 import { heatEffects } from './data/heatEffects';
 import { placeEffects } from './data/placeEffects';
 import { STAGES } from './data/stages';
-import { Section, STAT_DEFS } from './effects/stats';
+import { Section, STAT_DEFS, STAT_KEYS } from './effects/stats';
 
 type AnyScene = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -247,18 +247,24 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
       adapt(`heat ${h.id}`, heatEffects(h.id));
       r.heat = h.id;
       const v: BuildView = g.statsView();
-      if (!(v.sections.find((s) => s.id === 'heat')?.tiles ?? []).some((t) => t.from.some((c) => c.key === Source.Heat(h.id)))) out.runStats.push(`heat ${h.id}: no chip on STATS`);
+      // (STATS puts the heat's chip on every heat tile, so the tiles can't tell: the run's ledger must hold the heat's
+      // own numbers, from its source, and every heat stat must have its tile)
+      const parts = r.ledger?.resolved?.breakdown ?? {};
+      const heatKeys = STAT_KEYS.filter((k) => STAT_DEFS[k].section === Section.Heat);
+      if (!heatKeys.some((k) => (parts[k]?.parts ?? []).some((p: { source: string }) => p.source === Source.Heat(h.id)))) out.runStats.push(`heat ${h.id}: none of its numbers in the run's ledger`);
+      const tiles = v.sections.find((s) => s.id === 'heat')?.tiles ?? [];
+      for (const k of heatKeys) if (!tiles.some((t) => t.label === STAT_DEFS[k].label)) out.runStats.push(`heat ${h.id}: ${k} has no tile on STATS`);
     }
     r.heat = was.heat;
     for (const loc of new Set(STAGES.map((s) => s.location).concat(['hotgates']))) {
       const list = placeEffects(loc);
       if (!list.length) continue;
       adapt(`place ${loc}`, list);
-      g.core.location = loc;
+      g.core.placeTry = loc;
       const v: BuildView = g.statsView();
       if (!(v.sections.find((s) => s.id === 'place')?.tiles ?? []).some((t) => t.from.some((c) => c.key === Source.Place(loc)))) out.runStats.push(`place ${loc}: no chip on STATS`);
     }
-    g.core.location = was.location;
+    g.core.placeTry = null;
     // ——— the Golden Menu (each item shows in the shop) ———
     for (const it of GOLDEN_MENU) {
       out.counts.golden++;
@@ -270,7 +276,7 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
     r.owned = was.owned;
     r.armed = was.armed;
     r.heat = was.heat;
-    g.core.location = was.location;
+    g.core.placeTry = null;
     g.core.ability = was.ability;
     save.peels = peelsBefore;
     table(was.table);

@@ -33,8 +33,9 @@ export type StackId = (typeof Stack)[keyof typeof Stack];
 export const Fold = { Standard: 'standard', CutsOnBase: 'cutsOnBase' } as const;
 export type FoldId = (typeof Fold)[keyof typeof Fold];
 
-/** Whether more of a stat is good for the player. */
-export const Better = { Up: 'up', Down: 'down' } as const;
+/** Whether more of a stat is good for the player; Neither: it's neither good nor bad, so STATS shows it flat (a place's
+ *  whirlpool events). */
+export const Better = { Up: 'up', Down: 'down', Neither: 'neither' } as const;
 export type BetterId = (typeof Better)[keyof typeof Better];
 
 export type Fmt = 'int' | 'dec' | 'pct' | 'x' | 'sec' | 'text';
@@ -71,6 +72,8 @@ export interface StatDef<U extends UnitName = UnitName> {
   icon: string;
   section: SectionId;
   better: BetterId;
+  /** 0 means never (the lanes' "from wave": 0 is no hopping at all), so STATS ranks it past any number. */
+  zeroIsNever?: boolean;
   show: (v: number) => Shown;
   /** A line under the tile. */
   note?: string;
@@ -146,7 +149,7 @@ function def<U extends UnitName>(d: StatDef<U>): StatDef<U> {
   return d;
 }
 const { Add, Mul, Flag, Max, Min } = Stack;
-const { Up, Down } = Better;
+const { Up, Down, Neither } = Better;
 const { Damage, Auto, Control, Economy, Sustain, Peel, Heat, Place } = Section;
 const flag = (words: Words, label: string, icon: string, section: SectionId, better: BetterId = Up, text = 'ON') =>
   def({ unit: UnitKind.Flag, stack: Flag, base: false, label, icon, section, better, show: Show.on(text), words });
@@ -267,13 +270,13 @@ export const STAT_DEFS = {
   speedCap: def({ unit: UnitKind.Mult, stack: Max, base: 0, label: 'Top speed growth', icon: '💨', section: Heat, better: Down, show: Show.x(), note: 'across a run, before the feet-speed multiplier', words: { say: (c) => `feet speed up to ${c.times} over a run` } }),
   eliteCap: def({ unit: UnitKind.Chance, stack: Max, base: 0, label: 'Elite chance, at most', icon: '⭐', section: Heat, better: Down, show: Show.pct(), words: { say: (c) => `up to ${c.size} elite feet` } }),
   hoverMul: def({ unit: UnitKind.Mult, stack: Max, base: 0, label: 'Hover time', icon: '🛸', section: Heat, better: Up, show: Show.x(), note: 'before a foot dives: time to react', words: { say: (c) => `feet hover ${c.times} as long` } }),
-  laneSwitchWave: def({ unit: UnitKind.Count, stack: Max, base: 0, label: 'Feet hop lanes from', icon: '🔀', section: Heat, better: Down, show: (v) => (v > 0 ? { num: v, fmt: 'int', pre: 'wave ' } : { num: 0, fmt: 'text', text: 'NEVER' }), note: 'hovering feet hop to a free lane', words: { say: (c) => `hovering feet hop lanes from wave ${c.size}` } }),
+  laneSwitchWave: def({ unit: UnitKind.Count, stack: Max, base: 0, label: 'Feet hop lanes from', icon: '🔀', section: Heat, better: Up, zeroIsNever: true, show: (v) => (v > 0 ? { num: v, fmt: 'int', pre: 'wave ' } : { num: 0, fmt: 'text', text: 'NEVER' }), note: 'hovering feet hop to a free lane', words: { say: (c) => `hovering feet hop lanes from wave ${c.size}` } }),
   deepGrowth: def({ unit: UnitKind.Percent, stack: Max, base: 0, label: 'Crowd growth to wave 100', icon: '📊', section: Heat, better: Down, show: Show.pct('+'), note: 'the crowd caps, past wave 60', words: { say: (c) => `the crowd caps grow ${c.size} by wave 100` } }),
   deepHp: def({ unit: UnitKind.Percent, stack: Max, base: 0, label: 'Health a wave past 60', icon: '❤️', section: Heat, better: Down, show: Show.pct('+'), note: 'added to the feet’s health for each wave past wave 60', words: { say: (c) => `feet gain ${c.size} health a wave past wave 60` } }),
   // ——— the place (what a place changes about play, declared in src/data/placeEffects.ts with Source.Place; the core
   // reads them by placeStats(id)) ———
   homeGround: def({ unit: UnitKind.Percent, stack: Add, base: 0, label: 'Greek gods at home', icon: '🏛️', section: Place, better: Up, show: Show.pct('+'), note: 'a Greek god peel’s ability and damage', words: { say: (c) => `${c.signed} to a Greek god peel’s ability and damage` } }),
-  charybdis: def({ unit: UnitKind.Chance, stack: Add, base: 0, label: 'Charybdis', icon: '🌀', section: Place, better: Up, show: Show.pct(), note: 'of the wave events are the whirlpool', words: { say: (c) => `${c.size} of the wave events are Charybdis` } }),
+  charybdis: def({ unit: UnitKind.Chance, stack: Add, base: 0, label: 'Charybdis', icon: '🌀', section: Place, better: Neither, show: Show.pct(), note: 'of the wave events are the whirlpool', words: { say: (c) => `${c.size} of the wave events are Charybdis` } }),
 } satisfies Record<keyof Stats, StatDef>;
 
 /** Every stat's key. */

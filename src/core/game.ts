@@ -40,7 +40,7 @@ import { DmgTally } from '../game/dmgTally';
 import { bestGoal, type HeroTracker } from '../game/heroGoals';
 import { Momentum } from '../game/momentum';
 import type { PeelBus } from '../game/peelBus';
-import { Run, endlessPlus, type WavePlan } from '../game/Run';
+import { Run, endlessPlus, locationFor, type WavePlan } from '../game/Run';
 import { UPGRADES } from '../content/toppingData';
 import { Rarity, UpgradeKind, kindOf } from '../data/upgrades';
 import { runStartActs } from '../data/meta';
@@ -455,6 +455,13 @@ export class Game<F extends FootState, P extends PizzaState> {
    *  Batpeel's night stages). */
   location: LocationId | null = null;
   backdrop: BackdropId | null = null;
+  /** Dev (the effects audit): a place to try in placeNow's stead. */
+  placeTry: LocationId | null = null;
+  /** The place whose rules count now, in the run's ledger and on STATS: the wave in play's, or in the shop the next
+   *  wave's (as the rules read it: locationFor). */
+  placeNow(): LocationId {
+    return this.placeTry ?? locationFor(this.waveActive ? this.run.wave : this.run.wave + 1);
+  }
 
   // ——— the field ———
   /** Short-Order Shoe: the pizzas the next feet go for. */
