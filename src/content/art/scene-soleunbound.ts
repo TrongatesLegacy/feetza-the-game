@@ -14,9 +14,9 @@
 //   on their undersides; the river runs backwards, lifting off its bend in a ribbon of water that climbs up into the
 //   tear; the standing stones on the rise behind the wall glow with his power; the oven blazes, embers whipped up.
 //
-// An arena, not a location: no waves. It answers the fight (the soleunbound brain in src/game/bosses/act10.ts emits
-// 'soleunbound-phase' with the phase as each one starts, 'soleunbound-hole' with x, y when a black hole opens,
-// 'soleunbound-hole-closed', and 'soleunbound-beaten' when he falls):
+// An arena, not a location: no waves. It answers the fight (the soleunbound fight in src/core/bosses/act10.ts tells
+// its 'act' beat with the phase as each one starts, 'holeOpen' with x, y when a black hole opens, 'holeClosed', and
+// 'beaten' when he falls):
 // - the tear widens phase by phase (THE GAUNTLET, FROST AND FIRE, THE STONE GAZE, THE BLACK HOLE);
 // - FROST AND FIRE: frost creeps over the table and the coping from both ends while the volcano roars;
 // - THE STONE GAZE: everything floating turns to stone, its glow dies, and it drops a little;
@@ -38,6 +38,8 @@
 // shield) is the wall's calm face. The dawn layer (fin_dawn) is off in this wave.
 
 import Phaser from 'phaser';
+import type { UnboundBeat } from '../../core/bosses/act10';
+import type { BossViews } from '../../game/view/bosses';
 import { type Air, type Ctx, type PathFn, type R, H, TY, W, calmLanes, crevice, glowAt, groundShadow, lightPool, polyPath, rim, vfill, vignetteAll, within } from '../../art/scene/kit';
 import { type SceneLayer, type SceneSpec, layerRng } from '../../art/scene/layers';
 import { lay, noiseMask } from '../../art/scene/paint';
@@ -1738,24 +1740,24 @@ registerKitScene(SOLEUNBOUND, (k: KitLive, wave0: number) => {
     }
     for (const j of jars) j.landed = false;
   };
+  // (the fight's beats: a game scene's choreography, src/game/view/bosses/act10.ts)
   const ev = sc.events;
-  const onPhase = (n: number) => setPhase(n);
-  const onHole = (x: number, y: number) => {
-    hole = { x, y };
-  };
-  const onHoleShut = () => {
-    hole = null;
-  };
-  const onBeaten = () => beat();
-  ev.on('soleunbound-phase', onPhase);
-  ev.on('soleunbound-hole', onHole);
-  ev.on('soleunbound-hole-closed', onHoleShut);
-  ev.on('soleunbound-beaten', onBeaten);
+  const views = (sc as unknown as { bossViews?: BossViews }).bossViews;
+  type Beat<K extends UnboundBeat['beat']> = Extract<UnboundBeat, { beat: K }>;
+  const offs = views
+    ? [
+        views.on<Beat<'act'>>('soleunbound', 'act', (e) => setPhase(e.phase)),
+        views.on<Beat<'holeOpen'>>('soleunbound', 'holeOpen', (e) => {
+          hole = { x: e.x, y: e.y };
+        }),
+        views.on<Beat<'holeClosed'>>('soleunbound', 'holeClosed', () => {
+          hole = null;
+        }),
+        views.on<Beat<'beaten'>>('soleunbound', 'beaten', () => beat()),
+      ]
+    : [];
   const unlisten = () => {
-    ev.off('soleunbound-phase', onPhase);
-    ev.off('soleunbound-hole', onHole);
-    ev.off('soleunbound-hole-closed', onHoleShut);
-    ev.off('soleunbound-beaten', onBeaten);
+    offs.forEach((off) => off());
     ev.off(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);

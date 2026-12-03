@@ -35,7 +35,7 @@ export const STAGES: Stage[] = [
   // ——— Act 9 · Greek myths (waves 81–90) ———
   { location: 'labyrinth', mini: 'minotaur', boss: 'medusa' },
   { location: 'tartarus', mini: 'cerberus', boss: 'hades' },
-  // ——— Act 10 · Finale (stages 19–20; src/game/bosses/act10.ts) ———
+  // ——— Act 10 · Finale (stages 19–20; src/core/bosses/act10.ts) ———
   { location: 'oven', mini: 'mirrorpeel', boss: 'soleprop' },
   { location: 'firstpizzeria', mini: 'ghostfuture', boss: 'soleunbound' },
 ];

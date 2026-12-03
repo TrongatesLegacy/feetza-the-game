@@ -3,7 +3,7 @@
 //   the memory-lane flicker, the echo feet and the finale's big moments
 // - memory lane: in the Oven Between Worlds each wave shows a different earlier stage through a glitch warp
 // - the First Pizzeria's wall of peels (every peel the player owns, drawn from their thumbnails) and its dawn
-// - the Sole Proprietor's buyout of the next shop
+// (the Sole Proprietor's buyout of the next shop is the fight's: finaleState in src/core/bosses/act10.ts)
 // (the ending after the Sole Proprietor Unbound, with the parade and the credits, is src/game/ending.ts)
 
 import Phaser from 'phaser';
@@ -111,11 +111,6 @@ export function screenGlitch(sc: Phaser.Scene, ms = 600, peak = 1): void {
     },
   });
 }
-
-// ——— Shared state ———
-
-/** The Sole Proprietor bought out the next shop: its prices are doubled (taken once by the shop). */
-export const finaleState = { buyout: false };
 
 /** The scene's own parts this module reaches into (all private on GameScene). */
 interface SceneBits {

@@ -1,4 +1,4 @@
-// Props for the Act 10 · Finale fights (src/game/bosses/act10.ts): the Mirror Peel's dark echo peel, the
+// Props for the Act 10 · Finale fights (src/core/bosses/act10.ts): the Mirror Peel's dark echo peel, the
 // Sole Proprietor's contract, SOLD stamp and pocket watch, the Ghost of Feet Future's footprint, and the
 // Unbound's gauntlet, frost crystal, flame, mirror shield, black hole, comic burst and the golden peel of
 // the Last Slice. Same style as src/art/eventArt.ts: thick ink outlines, gradients, a sheen.

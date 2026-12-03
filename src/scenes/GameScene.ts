@@ -71,7 +71,7 @@ import { evictZombieArt } from '../game/zombieArt';
 import { ZombieOutbreak } from '../core/outbreak';
 import { OUTBREAK_SFX, OutbreakView } from '../game/outbreakView';
 import { ECHO_IDS } from '../core/bosses/act2b';
-import { agents as solepropAgents } from '../game/bosses/act10';
+import { agents as solepropAgents, finaleState } from '../core/bosses/act10';
 import '../content/styleLive';
 import { playLook, type LookFx } from '../art/animatedLooks';
 import { HeroDirector } from '../core/heroMoves';
@@ -88,8 +88,7 @@ import { HeroTracker } from '../game/heroGoals';
 import { maybeSignal, sightingChance, sightingDue } from '../game/sightings';
 import { addCanvas } from '../game/assets';
 import { heroFootDmg, heroFootStomp, heroFootTick } from '../game/heroFeet';
-// ——— Act 10 · Finale: the buyout (src/game/finale.ts; its layers run from src/game/acts/act10.ts) and the ending (src/game/ending.ts) ———
-import { finaleState } from '../game/finale';
+// ——— Act 10 · Finale: the buyout (src/core/bosses/act10.ts's finaleState; the layers, src/game/finale.ts, run from src/game/acts/act10.ts) and the ending (src/game/ending.ts) ———
 import { finaleCast, playEnding } from '../game/ending';
 // ——— Nemesis stages: a hero peel swaps a stage for its nemesis (src/game/nemesis.ts) ———
 import { nemesisOf, setNemesisPeel } from '../game/nemesis';
@@ -958,12 +957,11 @@ export class GameScene extends Phaser.Scene implements Arena {
       // nothing may touch pizzas or feet after this: the scene's objects are being torn down
       this.core.possessedPizza = null;
       this.core.over = true;
-      // no tidy: the scene's objects are going. A boss that overrode the smack or the slam on this
-      // (reused) scene instance gets the real methods back all the same
+      // no tidy: the scene's objects are going. A fight that took the slam button or watched the smacks lets go of
+      // them all the same (the core lives on with this reused scene instance)
       this.core.director.clear(false);
-      const own = this as unknown as Record<string, unknown>;
-      delete own.smack;
-      delete own.peelSlam;
+      this.core.peel.slamTaken = null;
+      this.core.peel.smackWatch.clear();
       for (const p of this.core.pizzas) p.destroy();
       this.core.pizzas = [];
       // (feet left on screen: their shield badges' own textures go with them)
@@ -1403,6 +1401,12 @@ export class GameScene extends Phaser.Scene implements Arena {
   }
 
   private smack(x: number, y: number): void {
+    this.smackAt(x, y);
+    // (a fight watching the player's smacks hears every one, landed or blocked: the Mirror Peel copies them)
+    this.core.peel.smacked(x, y);
+  }
+
+  private smackAt(x: number, y: number): void {
     if (this.core.over || this.core.paused || this.core.inUpgrade || ui.modalOpen) {
       this.logSmack(x, y, this.core.over ? 'over' : this.core.paused ? 'paused' : this.core.inUpgrade ? 'upgrade' : 'modal', undefined);
       return;
@@ -1467,7 +1471,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   // ——— The peel ———
   /** The player presses the slam (the Peel Slam, or the peel's meter ability). A fight may take it over (Act 10). */
   private peelSlam(): void {
-    this.core.peel.slam();
+    this.core.peel.press();
   }
 
   private peelScale(): number {

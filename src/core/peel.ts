@@ -54,6 +54,11 @@ export class Peel<F extends FootState, P extends PizzaState> {
   slowT = 0;
   /** When the last slam or meter ability landed (the game clock's time). */
   lastSlam = -99;
+  /** A fight that has taken the slam button for a moment (the Sole Proprietor Unbound's golden peel): pressed, it
+   *  answers instead (true: it took the press; false: the slam goes ahead). */
+  slamTaken: (() => boolean) | null = null;
+  /** Fights watching every smack the player makes, landed or blocked (the Mirror Peel copies them). */
+  readonly smackWatch = new Set<(x: number, y: number) => void>();
   /** The ability the peel bus was last set up for (every run's set-up sets it afresh: syncBus(true)). */
   private busFor: Ability | null | undefined = undefined;
   /** While a meter ability's effects run: the feet they reach (for its visual). */
@@ -465,6 +470,17 @@ export class Peel<F extends FootState, P extends PizzaState> {
   slamFired(auto: boolean): void {
     this.g.peelBus.emit(GameEvent.Slam, { auto }, [PeelGroup.Peel]);
     this.g.perkKit.slammed(auto);
+  }
+
+  /** The player smacked at (x, y), whether or not it landed: the fights watching hear it. */
+  smacked(x: number, y: number): void {
+    for (const fn of [...this.smackWatch]) fn(x, y);
+  }
+
+  /** The player presses the slam button: a fight that has taken it answers, otherwise the slam. */
+  press(): void {
+    if (this.slamTaken?.()) return;
+    this.slam();
   }
 
   /** The player presses the slam: the peel's meter ability, or the Peel Slam (the Classic's) once the meter's full. */

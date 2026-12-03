@@ -1,5 +1,5 @@
 // Act 10 · Finale (waves 91–100): the echoes of the Oven Between Worlds and the First Pizzeria, and the
-// four finale fights (src/game/bosses/act10.ts). Echo art composes two existing feet into one glitching
+// four finale fights (src/core/bosses/act10.ts). Echo art composes two existing feet into one glitching
 // mash-up (src/content/art/act10.ts, kinds 'echo-*'); `extra.a` / `extra.b` name the two feet it's made of.
 // Each echo has the traits of both halves.
 

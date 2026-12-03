@@ -17,9 +17,9 @@
 // globe and a pile of contracts on one corner, a banker's lamp and his gold nameplate on the other. Velvet drapes
 // frame the near corners.
 //
-// An arena, not a location: no waves. It answers the fight (the soleprop brain in src/game/bosses/act10.ts emits
-// 'soleprop-sold' when the SOLD stamp lands, 'soleprop-tick' with the seconds left while the survival clock runs, and
-// 'soleprop-shift-over' when it runs out):
+// An arena, not a location: no waves. It answers the fight (the soleprop fight in src/core/bosses/act10.ts tells its
+// 'sold' beat when the SOLD stamp lands, 'second' with the seconds left while the survival clock runs, and
+// 'shiftOver' when it runs out):
 // - the takeover: the ticker spikes (every price up, flashing), papers burst off the desk, crusts spill from the safe,
 //   the lamp swings, the portal flares gold;
 // - the shift: the grandfather clock's minute hand ticks round once a second (a minute a second: time is money) and
@@ -36,6 +36,8 @@
 // nothing on it.
 
 import Phaser from 'phaser';
+import type { SolePropBeat } from '../../core/bosses/act10';
+import type { BossViews } from '../../game/view/bosses';
 import { type Ctx, type PathFn, type R, H, HY, TY, VX, W, castShadow, crevice, glowAt, lightPool, polyPath, rim, solid, vfill, vignetteAll, within, calmLanes } from '../../art/scene/kit';
 import type { SceneSpec } from '../../art/scene/layers';
 import { panel, tableFalloff, varnish, woodGrain } from '../../art/scene/materials';
@@ -3508,19 +3510,21 @@ registerKitScene(SOLEPROP, (k: KitLive) => {
     deedA.v -= 0.8 * calm();
   };
   let goldT = 0;
+  // (the fight's beats: a game scene's choreography, src/game/view/bosses/act10.ts)
   const ev = sc.events;
-  const onSold = () => sold();
-  const onTick = (s: number) => {
-    shiftLeft = s;
-  };
-  const onOver = () => shiftOver();
-  ev.on('soleprop-sold', onSold);
-  ev.on('soleprop-tick', onTick);
-  ev.on('soleprop-shift-over', onOver);
+  const views = (sc as unknown as { bossViews?: BossViews }).bossViews;
+  type Beat<K extends SolePropBeat['beat']> = Extract<SolePropBeat, { beat: K }>;
+  const offs = views
+    ? [
+        views.on<Beat<'sold'>>('soleprop', 'sold', () => sold()),
+        views.on<Beat<'second'>>('soleprop', 'second', (e) => {
+          shiftLeft = e.s;
+        }),
+        views.on<Beat<'shiftOver'>>('soleprop', 'shiftOver', () => shiftOver()),
+      ]
+    : [];
   const unlisten = () => {
-    ev.off('soleprop-sold', onSold);
-    ev.off('soleprop-tick', onTick);
-    ev.off('soleprop-shift-over', onOver);
+    offs.forEach((off) => off());
     ev.off(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);
