@@ -29,7 +29,9 @@ function strikeAt(v: Arena, x: number, y: number): void {
 }
 
 const cols = new WeakMap<Cloud, Phaser.GameObjects.Graphics>();
-const waves = new WeakMap<Wave, { wave: Phaser.GameObjects.Image; ring?: () => void }>();
+/** Poseidon's wave's picture; `kept` once it sinks or sweeps (those beats come straight after the fight's waveGone,
+ *  which then leaves the picture to them). */
+const waves = new WeakMap<Wave, { wave: Phaser.GameObjects.Image; ring?: () => void; kept?: boolean }>();
 const helms = new WeakMap<Helm, { roar: Phaser.Time.TimerEvent; ring?: () => void }>();
 const crowns = new WeakMap<Crown, { crown: Phaser.GameObjects.Image; follow: Phaser.Time.TimerEvent }>();
 
@@ -87,10 +89,14 @@ choreo<ZeusBeat<Foot, Pizza>>('zeus', {
     const pic = waves.get(w);
     if (pic) pic.ring = timerRing(v, () => (w.live ? { x: w.x, y: 600 } : null), 130, 0x7fe0ff, () => 1 - (v.now() - w.t0) / w.sec);
   },
-  // (the wave was already gone with the countdown, as it always was: these play on its last picture)
+  // (the fight says the wave is gone just before it sinks or sweeps: waveGone leaves the picture for these to play on)
   waveSank: ({ w }, v) => {
-    const wave = waves.get(w)?.wave;
-    if (wave) v.sc.tweens.add({ targets: wave, scaleY: 0, alpha: 0, duration: 500, onComplete: () => wave.destroy() });
+    const pic = waves.get(w);
+    if (!pic?.wave.active) return;
+    pic.kept = true;
+    const wave = pic.wave;
+    v.sc.tweens.killTweensOf(wave);
+    v.sc.tweens.add({ targets: wave, scaleY: 0, alpha: 0, duration: 500, ease: 'Quad.In', onComplete: () => wave.destroy() });
   },
   tridentBack: ({ w, f, ms }, v) => {
     const t = v.sc.add.image(w.x, 600, 'p_nz_trident').setScale(0.5);
@@ -102,21 +108,29 @@ choreo<ZeusBeat<Foot, Pizza>>('zeus', {
   sweep: ({ w }, v) => {
     v.sfx('sfx_zeus_wave');
     v.shake(700, 0.012);
-    const wave = waves.get(w)?.wave;
-    if (wave) v.sc.tweens.killTweensOf(wave);
+    const pic = waves.get(w);
+    if (!pic?.wave.active) return;
+    pic.kept = true;
+    const wave = pic.wave;
+    v.sc.tweens.killTweensOf(wave);
+    // (if the sweep is cut short, the fight over mid-wave, it still goes: a little after the sweep's 1.1 s)
+    v.sc.time.delayedCall(1700, () => wave.active && wave.destroy());
   },
   waveAt: ({ w, wx }) => {
-    waves.get(w)?.wave.setPosition(wx, 820).setScale(1.1);
+    const wave = waves.get(w)?.wave;
+    if (wave?.active) wave.setPosition(wx, 820).setScale(1.1);
   },
   swept: ({ w }, v) => {
     const wave = waves.get(w)?.wave;
-    if (wave) v.sc.tweens.add({ targets: wave, alpha: 0, duration: 300, onComplete: () => wave.destroy() });
+    if (wave?.active) v.sc.tweens.add({ targets: wave, alpha: 0, duration: 300, onComplete: () => wave.destroy() });
   },
   waveGone: ({ w }) => {
     const pic = waves.get(w);
     if (!pic) return;
     pic.ring?.();
-    pic.wave.destroy();
+    pic.ring = undefined;
+    // (a sinking or sweeping wave's picture is theirs: the beat comes straight after this one; otherwise it goes now)
+    queueMicrotask(() => !pic.kept && pic.wave.active && pic.wave.destroy());
   },
   helm: ({ h }, v) => {
     v.sfx('sfx_zeus_warcry');
