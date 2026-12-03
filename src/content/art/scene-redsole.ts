@@ -29,15 +29,17 @@
 //   a painted billowing loop, drips off the manifold, needles trembling in the gauges.
 // Stomps: grit and dust shake off the vault's ribs, the nearest pipe joint spits steam, the beacons jolt, the banners
 // swing.
-// The fight (src/game/bosses/comics.ts, the redsole brain) drives it: 'redsole-cube' (the cube charging over a lane:
-// the cradle flares and its arcs reach up to the cube until 'redsole-cube-end'), 'redsole-backfire' (the cradle
-// blows a burst of krackle and gutters), 'redsole-beam' (the beam lands: a blue flash on the walls),
-// 'redsole-turret' (the turrets rise: the mains shudder, the handwheels spin, the gauges slam over and every joint
-// sprays), 'redsole-capped' (a turret capped: the pressure drops), 'redsole-blitz' (each goose-step: the banners
+// The fight (src/core/bosses/comics.ts, the redsole fight's beats) drives it: 'cube' (the cube charging over a lane:
+// the cradle flares and its arcs reach up to the cube until 'cubeEnd'), 'backfire' (the cradle
+// blows a burst of krackle and gutters), 'beam' (the beam lands: a blue flash on the walls),
+// 'hydrant' (the turrets rise: the mains shudder, the handwheels spin, the gauges slam over and every joint
+// sprays), 'capped' (a turret capped: the pressure drops), 'goose' and 'stomp' (each goose-step: the banners
 // and the lights shake, dust falls). Listeners go on scene SHUTDOWN. On the stages page the arena runs a demo cycle.
 // (The old art is kept in scenes-comics.ts for the before/after page.)
 
 import Phaser from 'phaser';
+import type { RedSoleBeat } from '../../core/bosses/comics';
+import type { BossViews } from '../../game/view/bosses';
 import { type Box, type Ctx, type PathFn, type R, TY, W, calmLanes, castShadow, crevice, ellPath, glowAt, gradeAll, groundShadow, lightPool, polyPath, rectPath, rrPath, vfill, vignetteAll, within } from '../../art/scene/kit';
 import type { SceneSpec } from '../../art/scene/layers';
 import { aoHalo } from '../../art/scene/light';
@@ -2766,7 +2768,7 @@ registerKitScene(REDSOLE, (k) => {
     }
   };
 
-  // ——— the fight, heard (src/game/bosses/comics.ts, the redsole brain)
+  // ——— the fight, heard (src/core/bosses/comics.ts, the redsole fight)
   const onCube = (x: number, y: number) => {
     cube = { x, y: y + 24 };
     flare = Math.max(flare, 0.6);
@@ -2815,23 +2817,24 @@ registerKitScene(REDSOLE, (k) => {
     shed(x ?? 960, 8, 0.6);
     flare = Math.max(flare, 0.4);
   };
-  ev.on('redsole-cube', onCube);
-  ev.on('redsole-cube-end', onCubeEnd);
-  ev.on('redsole-backfire', onBackfire);
-  ev.on('redsole-beam', onBeam);
-  ev.on('redsole-turret', onTurret);
-  ev.on('redsole-capped', onCapped);
-  ev.on('redsole-march', onMarch);
-  ev.on('redsole-blitz', onBlitz);
+  // the redsole fight (src/core/bosses/comics.ts) tells the scene through its beats (a game scene's choreography,
+  // src/game/view/bosses/comics.ts)
+  const views = (k.sc as unknown as { bossViews?: BossViews }).bossViews;
+  type Beat<K extends RedSoleBeat['beat']> = Extract<RedSoleBeat, { beat: K }>;
+  const offs = views
+    ? [
+        views.on<Beat<'cube'>>('redsole', 'cube', (e) => onCube(e.c.x, e.c.y)),
+        views.on<Beat<'cubeEnd'>>('redsole', 'cubeEnd', () => onCubeEnd()),
+        views.on<Beat<'backfire'>>('redsole', 'backfire', () => onBackfire()),
+        views.on<Beat<'beam'>>('redsole', 'beam', () => onBeam()),
+        views.on<Beat<'hydrant'>>('redsole', 'hydrant', () => onTurret()),
+        views.on<Beat<'capped'>>('redsole', 'capped', (e) => onCapped(e.x)),
+        views.on<Beat<'goose'>>('redsole', 'goose', () => onMarch()),
+        views.on<Beat<'stomp'>>('redsole', 'stomp', (e) => onBlitz(e.x)),
+      ]
+    : [];
   const unlisten = () => {
-    ev.off('redsole-cube', onCube);
-    ev.off('redsole-cube-end', onCubeEnd);
-    ev.off('redsole-backfire', onBackfire);
-    ev.off('redsole-beam', onBeam);
-    ev.off('redsole-turret', onTurret);
-    ev.off('redsole-capped', onCapped);
-    ev.off('redsole-march', onMarch);
-    ev.off('redsole-blitz', onBlitz);
+    offs.forEach((off) => off());
     ev.off(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);

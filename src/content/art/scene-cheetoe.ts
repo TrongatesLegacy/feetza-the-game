@@ -32,15 +32,17 @@
 // Also: condensation running down the dome's panes, a few cool fireflies drifting high and low (never in the band
 // where she hides), the open sash rattling on its stay.
 // Stomps: the leaves shake and a few fall, the sash rattles, the pool rings.
-// The fight (src/game/bosses/comics.ts, the cheetoe brain) drives it: 'cheetoe-pounce' (x: the leaves whip in her
-// wake), 'cheetoe-frenzy' (the jungle shivers, the sash bangs), 'cheetoe-hunt' (a cloud slides over the moon, the
+// The fight (src/core/bosses/comics.ts, the cheetoe fight's beats) drives it: 'pounce' (x: the leaves whip in her
+// wake), 'frenzy' (the jungle shivers, the sash bangs), 'hunt' (a cloud slides over the moon, the
 // shafts die, the jungle goes dark and dead still and the fireflies sink away, so her eyes are the brightest thing),
-// 'cheetoe-found' (x, y: the leaves burst apart where she's flushed out and the moon comes back), 'cheetoe-ambush' (she
-// drops from the canopy: the crowns thrash) and 'cheetoe-hunt-end' (the light returns however it ended). Listeners go
+// 'flush' (x, y: the leaves burst apart where she's flushed out and the moon comes back), 'ambush' (she
+// drops from the canopy: the crowns thrash) and 'huntEnd' (the light returns however it ended). Listeners go
 // on scene SHUTDOWN. On the stages page the arena runs a demo cycle.
 // (The old art is kept in scenes-comics.ts for the before/after page.)
 
 import Phaser from 'phaser';
+import type { CheetoeBeat } from '../../core/bosses/comics';
+import type { BossViews } from '../../game/view/bosses';
 import { type Box, type Ctx, type PathFn, type R, TY, W, calmLanes, castShadow, ellPath, glowAt, groundShadow, polyPath, rectPath, rrPath, vfill, vignetteAll, within } from '../../art/scene/kit';
 import type { SceneSpec } from '../../art/scene/layers';
 import { tableFalloff, tableSeam } from '../../art/scene/materials';
@@ -66,7 +68,7 @@ export const NV = {
   /** The front palm (its trunk's foot and crown) and the banana plant (its pseudostem's top). */
   palm: { x: 118, crown: { x: 168, y: 118 } },
   banana: { x: 1832, top: 300 },
-  /** Where the fight's bushes come up (src/game/bosses/comics.ts: x ±40, y SAFE_TOP + 140 or + 280): the band the
+  /** Where the fight's bushes come up (src/core/bosses/comics.ts: x ±40, y SAFE_TOP + 140 or + 280): the band the
    * backdrop keeps dark and quiet. */
   hunt: { xs: [260, 700, 1220, 1660], ys: [400, 540], band: [320, 620] },
 };
@@ -3037,7 +3039,7 @@ registerKitScene(CHEETOE, (k) => {
   const dark = k.sc.add.rectangle(W / 2, TY / 2, W, TY, 0x2a3446, 1).setBlendMode(B.MULTIPLY).setAlpha(0);
   live.add(dark);
 
-  // ——— the fight, heard (src/game/bosses/comics.ts, the cheetoe brain)
+  // ——— the fight, heard (src/core/bosses/comics.ts, the cheetoe fight)
   let hunting = false;
   let still = 0;
   let darkA = 0;
@@ -3085,19 +3087,22 @@ registerKitScene(CHEETOE, (k) => {
     shakeLoose(PC.x + 200, 4);
     shakeLoose(1600, 4);
   };
-  ev.on('cheetoe-pounce', onPounce);
-  ev.on('cheetoe-frenzy', onFrenzy);
-  ev.on('cheetoe-hunt', onHunt);
-  ev.on('cheetoe-found', onFound);
-  ev.on('cheetoe-ambush', onAmbush);
-  ev.on('cheetoe-hunt-end', endHunt);
+  // the cheetoe fight (src/core/bosses/comics.ts) tells the scene through its beats (a game scene's choreography,
+  // src/game/view/bosses/comics.ts)
+  const views = (k.sc as unknown as { bossViews?: BossViews }).bossViews;
+  type Beat<K extends CheetoeBeat['beat']> = Extract<CheetoeBeat, { beat: K }>;
+  const offs = views
+    ? [
+        views.on<Beat<'pounce'>>('cheetoe', 'pounce', (e) => onPounce(e.x)),
+        views.on<Beat<'frenzy'>>('cheetoe', 'frenzy', () => onFrenzy()),
+        views.on<Beat<'hunt'>>('cheetoe', 'hunt', () => onHunt()),
+        views.on<Beat<'flush'>>('cheetoe', 'flush', (e) => onFound(e.x, e.y)),
+        views.on<Beat<'ambush'>>('cheetoe', 'ambush', () => onAmbush()),
+        views.on<Beat<'huntEnd'>>('cheetoe', 'huntEnd', () => endHunt()),
+      ]
+    : [];
   const unlisten = () => {
-    ev.off('cheetoe-pounce', onPounce);
-    ev.off('cheetoe-frenzy', onFrenzy);
-    ev.off('cheetoe-hunt', onHunt);
-    ev.off('cheetoe-found', onFound);
-    ev.off('cheetoe-ambush', onAmbush);
-    ev.off('cheetoe-hunt-end', endHunt);
+    offs.forEach((off) => off());
     ev.off(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);

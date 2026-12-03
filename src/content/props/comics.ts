@@ -1,4 +1,4 @@
-// Props for the comic heroes' nemesis fights (src/game/bosses/comics.ts): the Red Sole's Cosmic Crouton in its cradle
+// Props for the comic heroes' nemesis fights (src/core/bosses/comics.ts): the Red Sole's Cosmic Crouton in its cradle
 // and HYDRANT's hydrant turret; Venomnom's tongue tip, the goo that binds a pizza and the lab's sonic emitter; the
 // Cheetoe's claw marks, and the eyes that glint in the leaves (hers amber, the fireflies' green) with the bush they
 // hide in. Same style as src/art/eventArt.ts: thick ink outlines, gradients and a sheen, lit from the top left.

@@ -4,8 +4,6 @@
 
 // ——— Nemesis stages: Batpeel's Gotham (src/game/nemesis.ts) ———
 import { brains as gotham } from './bosses/gotham';
-// ——— Nemesis bosses: the comic heroes' minis ———
-import { brains as comics } from './bosses/comics';
 import type { Brain, PhaseCard } from './bosses/kit';
 import { FIGHTS } from '../core/bosses/fights';
 import { titanFightArt } from '../content/art/titanFight';
@@ -20,8 +18,6 @@ const BRAINS: Record<string, () => Brain> = {};
 const CARD_ART: Record<string, () => Record<string, () => HTMLCanvasElement>> = { titanking: titanFightArt, jormungandr: jormCardArt };
 // ——— Nemesis stages: Batpeel's Gotham ———
 Object.assign(BRAINS, gotham);
-// ——— Nemesis bosses: the comic heroes' minis ———
-Object.assign(BRAINS, comics);
 
 /** Dev boss lab: a boss's phase names and move info, without spawning it. */
 export function bossPhaseInfo(id: string, phases?: number): { names: string[]; info: string[]; fixed?: number; cards?: PhaseCard[]; cardArt?: () => Record<string, () => HTMLCanvasElement> } | null {

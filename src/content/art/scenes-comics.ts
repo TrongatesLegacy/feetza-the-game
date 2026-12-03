@@ -1,4 +1,4 @@
-// Arenas for the comic heroes' nemesis bosses (src/game/nemesis.ts; the fights are in src/game/bosses/comics.ts),
+// Arenas for the comic heroes' nemesis bosses (src/game/nemesis.ts; the fights are in src/core/bosses/comics.ts),
 // printed like the rest of Act 7 with Ben-Day dots:
 // - The HYDRANT Bunker (the Red Sole, wave 68 with Captain Pizzeria): a concrete bunker under the Doom Lab, crimson
 //   banners with HYDRANT's tentacled hydrant, a war map, and the empty cradle the Cosmic Crouton was stolen from.

@@ -1,7 +1,7 @@
 // The comic heroes' nemesis bosses (src/game/nemesis.ts): each turns up only with its hero equipped, in place of that
 // stage's mini-boss. The Doom Lab's Ultoe (wave 68) gives way to the Red Sole for Captain Pizzeria and to Venomnom for
 // Spider-Pan; Metropizza's Lex Lugtoe (wave 63) gives way to the Cheetoe for Wonder Wedge. Parodies with looks of our
-// own. Their fights are in src/game/bosses/comics.ts and their art in src/content/art/comics.ts.
+// own. Their fights are in src/core/bosses/comics.ts and their art in src/content/art/comics.ts.
 
 import type { FootType } from '../../data/feet';
 

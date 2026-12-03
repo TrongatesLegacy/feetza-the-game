@@ -29,17 +29,19 @@
 //   blinking.
 // Stomps: the goo jiggles (the tendrils wobble on springs, the pour and the heart squash), every hanging drip lets go,
 // shards skitter across the floor, a light buzzes and dies for a moment.
-// The fight (src/game/bosses/comics.ts, the venomnom brain) drives it: 'venomnom-lash' (the heart lurches and the
-// tendrils twitch), 'venomnom-bind' (the goo surges and reaches: every tendril strains out, the heart flares),
-// 'venomnom-split' (a bigger surge, and the lights stutter), 'venomnom-pulse' (an emitter fires: every strand of goo
+// The fight (src/core/bosses/comics.ts, the venomnom fight's beats) drives it: 'tongue' (the heart lurches and the
+// tendrils twitch), 'bind' (the goo surges and reaches: every tendril strains out, the heart flares),
+// 'splitOff' (a bigger surge, and the lights stutter), 'pulse' (an emitter fires: every strand of goo
 // recoils and shrivels, the heart clenches, the lights blaze, the glass rattles and shards skitter; then it creeps
-// slowly back) and 'venomnom-emitter' (an emitter mounted or spent: its mount's lamp goes green or red). Listeners go
+// slowly back) and 'emitter' (an emitter mounted or spent: its mount's lamp goes green or red). Listeners go
 // on scene SHUTDOWN. On the stages page the arena runs a demo cycle.
 // The emitters themselves are the fight's props (p_cm_emitter, placed at VL.emitters): the backdrop paints their
 // mounts only, so the smackable prop never reads as scenery.
 // (The old art is kept in scenes-comics.ts for the before/after page.)
 
 import Phaser from 'phaser';
+import type { VenomnomBeat } from '../../core/bosses/comics';
+import type { BossViews } from '../../game/view/bosses';
 import { type Box, type Ctx, type PathFn, type R, TY, W, calmLanes, castShadow, crevice, ellPath, glowAt, groundShadow, lightPool, polyPath, rectPath, rrPath, vfill, vignetteAll, within } from '../../art/scene/kit';
 import type { SceneSpec } from '../../art/scene/layers';
 import { aoHalo } from '../../art/scene/light';
@@ -3090,7 +3092,7 @@ registerKitScene(VENOMNOM, (k) => {
     spillSq.v += 7;
   };
 
-  // ——— the fight, heard (src/game/bosses/comics.ts, the venomnom brain)
+  // ——— the fight, heard (src/core/bosses/comics.ts, the venomnom fight)
   const onLash = () => {
     coreSq.v += 4;
     flare = Math.max(flare, 0.5);
@@ -3115,17 +3117,21 @@ registerKitScene(VENOMNOM, (k) => {
     if (x !== undefined) setLamp(x < T.x ? 0 : 1, false);
   };
   const onEmitter = (i: number, on: boolean) => setLamp(i, on);
-  ev.on('venomnom-lash', onLash);
-  ev.on('venomnom-bind', onBind);
-  ev.on('venomnom-split', onSplit);
-  ev.on('venomnom-pulse', onPulse);
-  ev.on('venomnom-emitter', onEmitter);
+  // the venomnom fight (src/core/bosses/comics.ts) tells the scene through its beats (a game scene's choreography,
+  // src/game/view/bosses/comics.ts)
+  const views = (k.sc as unknown as { bossViews?: BossViews }).bossViews;
+  type Beat<K extends VenomnomBeat['beat']> = Extract<VenomnomBeat, { beat: K }>;
+  const offs = views
+    ? [
+        views.on<Beat<'tongue'>>('venomnom', 'tongue', () => onLash()),
+        views.on<Beat<'bind'>>('venomnom', 'bind', () => onBind()),
+        views.on<Beat<'splitOff'>>('venomnom', 'splitOff', () => onSplit()),
+        views.on<Beat<'pulse'>>('venomnom', 'pulse', (e) => onPulse(e.x)),
+        views.on<Beat<'emitter'>>('venomnom', 'emitter', (e) => onEmitter(e.i, e.on)),
+      ]
+    : [];
   const unlisten = () => {
-    ev.off('venomnom-lash', onLash);
-    ev.off('venomnom-bind', onBind);
-    ev.off('venomnom-split', onSplit);
-    ev.off('venomnom-pulse', onPulse);
-    ev.off('venomnom-emitter', onEmitter);
+    offs.forEach((off) => off());
     ev.off(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);

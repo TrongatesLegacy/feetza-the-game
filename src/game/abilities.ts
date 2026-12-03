@@ -5064,7 +5064,7 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Zap(Colour.Thunder),
   ),
-  // ——— Nemesis bosses: the comic heroes' minis (src/game/bosses/comics.ts) ———
+  // ——— Nemesis bosses: the comic heroes' minis (src/core/bosses/comics.ts) ———
   'boss:redsole': Ability(
     'Cosmic Crouton',
     [
