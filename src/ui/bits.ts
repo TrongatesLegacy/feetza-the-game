@@ -72,4 +72,9 @@ export const INTROS: Record<string, { tag: string; title: string; lines: string[
     title: 'Back from the ashes',
     lines: ['Tap the oven door on a toasted pizza to rebake it: back with half its slices, fully fresh.', 'It costs one and a half times that pizza’s counter price the first time in a run, then twice its price after that. Not on Inferno.'],
   },
+  sungap: {
+    tag: 'NEW: THE SUN-GAP',
+    title: 'Trolls hate sunshine',
+    lines: ['A beam of sun shines down on one pizza. It glows over the next one before it moves.', 'A troll in the beam turns to stone for a few seconds, and stone takes double damage. Trolls follow your peel, so lead them into the light!'],
+  },
 };

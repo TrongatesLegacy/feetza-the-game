@@ -332,7 +332,7 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   /** The first sighting of a foot: its NEW FOOT card (and the slow-down as it shows). */
   newFootCard(type: FootType): void;
   /** A first-time card (`after` once it's closed). */
-  introCard(id: 'phases' | 'mini' | 'freshness' | 'kinds' | 'golden' | 'tiers' | 'rebake' | 'swap', after?: () => void): void;
+  introCard(id: 'phases' | 'mini' | 'freshness' | 'kinds' | 'golden' | 'tiers' | 'rebake' | 'swap' | 'sungap', after?: () => void): void;
   /** A boss phase's card the first time it's met (false: none to show). */
   phaseCard(f: F, after: () => void): boolean;
   phaseBanner(f: F, name: string, info: string): void;

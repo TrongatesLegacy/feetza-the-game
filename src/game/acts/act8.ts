@@ -23,6 +23,7 @@ import { waveInStage } from '../Run';
 import type { Pizza } from '../Pizza';
 import { crand } from '../../systems/cosmeticRandom';
 import { Trait } from '../../effects/trait';
+import { persist, save } from '../../systems/save';
 
 const onScreen = (f: Foot) => f.alive && !f.held && !f.pinned && f.y > 60 && (f.state === 'hover' || f.state === 'descend' || f.state === 'stomp');
 
@@ -127,6 +128,8 @@ function sunFor(a: Arena): Sun {
   sun.stop = stop;
   a.quip(x, 200, 'THE SUN BREAKS THROUGH!', '#fff2b0', 34);
   a.sfx('sfx_sungap');
+  // the first time ever: a card on what the beam does to trolls (src/ui/bits.ts, INTROS.sungap)
+  a.core.host.introCard('sungap');
   return sun;
 }
 
@@ -221,6 +224,8 @@ function relaneTo(a: Arena, f: Foot, p: Pizza): boolean {
 }
 
 const STONE_GREY = 0x9a9a94;
+/** In `save.seenIntros`: a troll has turned to stone in front of the player (its quip, once per save). */
+const STONE_TIP = 'tip:trollstone';
 
 const troll: FootFx = {
   tick: (a, f, dt) => {
@@ -263,7 +268,14 @@ const troll: FootFx = {
       f.stun(sec, true);
       f.vuln = 2;
       f.tint(STONE_GREY);
-      a.quip(f.x, Math.max(260, f.cy - 160), 'TURNED TO STONE!', '#fff2b0', 40);
+      const qy = Math.max(290, f.cy - 160);
+      a.quip(f.x, qy, 'TURNED TO STONE!', '#fff2b0', 40);
+      // the first troll ever turned: what stone means, once per save (a line under the first)
+      if (!save.seenIntros.includes(STONE_TIP)) {
+        save.seenIntros.push(STONE_TIP);
+        persist();
+        a.quip(f.x, qy + 76, 'SMASH IT: STONE TAKES DOUBLE DAMAGE!', '#ffd9a0', 30);
+      }
       a.sfx('sfx_trollstone');
       a.fx.ring(f.cx, f.cy, 0xfff2b0, 1.3, 0.7);
       a.fx.puff(f.cx, f.cy, 10);
