@@ -20,10 +20,15 @@ import { brains as comics } from './bosses/comics';
 import { brains as leonidas } from './bosses/leonidas';
 import type { Brain, PhaseCard } from './bosses/kit';
 import { FIGHTS } from '../core/bosses/fights';
+import { titanFightArt } from '../content/art/titanFight';
 
 export type { Brain };
 
 const BRAINS: Record<string, () => Brain> = {};
+
+/** The phase cards' pictures of the fights in the core that draw their own (the fights not moved yet keep theirs on
+ *  the brain: `cardArt`). */
+const CARD_ART: Record<string, () => Record<string, () => HTMLCanvasElement>> = { titanking: titanFightArt };
 // ——— Act 7 · Comics ———
 Object.assign(BRAINS, act7);
 // ——— Act 8 · Norse ———
@@ -48,7 +53,7 @@ export function bossPhaseInfo(id: string, phases?: number): { names: string[]; i
   if (!b) return null;
   if (phases) b.setPhases?.(phases);
   // a fixed phase count (Act 10's Sole Proprietor) doesn't read the arena
-  return { names: [...b.names], info: [...b.info], fixed: b.phases?.(null as never), cards: b.cards && [...b.cards], cardArt: scene?.cardArt?.bind(scene) };
+  return { names: [...b.names], info: [...b.info], fixed: b.phases?.(null as never), cards: b.cards && [...b.cards], cardArt: scene?.cardArt?.bind(scene) ?? CARD_ART[id] };
 }
 
 /** Every boss and mini-boss with a fight (for checks that each phase has its card). */

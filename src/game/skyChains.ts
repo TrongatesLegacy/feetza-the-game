@@ -124,7 +124,7 @@ export class SkyChains {
     if (at) [c.ax, c.ay] = at;
   }
 
-  /** Hide chain i (a fight draws its own in its place: Kronos's chain pull, src/game/bosses/titanking.ts) or show it
+  /** Hide chain i (a fight draws its own in its place: Kronos's chain pull, src/game/view/bosses/titanking.ts) or show it
    * again. It keeps simulating either way. */
   setHidden(i: number, on: boolean): void {
     const c = this.chains[i];

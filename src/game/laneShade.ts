@@ -1,5 +1,5 @@
 // Lanes a boss's colossal prop stands in, for things drawn over the table that should step back from it while it's
-// up. Kronos's Titan head (src/game/bosses/titanDevour.ts) marks the lane it's eating from; King Leonidas's shield
+// up. Kronos's Titan head (src/game/view/bosses/titanDevour.ts) marks the lane it's eating from; King Leonidas's shield
 // wall (src/game/acts/leonidas.ts) reads it every frame and fades the shields in front of it, so the head and the
 // pizza it's pulling in stay clear to see and hit. One flag per owner and scene; the strongest one over an x wins.
 

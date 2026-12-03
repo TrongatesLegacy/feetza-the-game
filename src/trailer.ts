@@ -9,6 +9,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Phaser from 'phaser';
 import { BACKDROPS, type BackdropId } from './art/backdrops';
+import type { TitanBeat } from './core/bosses/titanking';
 import { FOOT_BY_ID } from './data/feet';
 import { audio } from './systems/audio';
 import { save, updateSettings } from './systems/save';
@@ -826,8 +827,11 @@ export async function recordTrailer(game: Phaser.Game, opts: TrailerOpts): Promi
       sc.core.peel.pos.x = 1740;
       sc.core.peel.pos.y = 600;
       // (the fight tells its arena where the head comes up: the portrait cut frames it)
-      sc.events.once('titanking-devour', (x: number) => (headCX = x));
-      if (k) brain(k).dev.devour(k, sc, T.kronosPull);
+      const off = sc.bossViews.on('titanking', 'devour', (e: Extract<TitanBeat, { beat: 'devour' }>) => {
+        headCX = e.x;
+        off();
+      });
+      if (k) brain(k).dev.devour(k, sc.core, T.kronosPull);
       audio.sfx('sfx_warning', { volume: 0.7 });
       pill('KRONOS THE TITAN KING', T.kronos + 2.4, 0xb8461e);
     },

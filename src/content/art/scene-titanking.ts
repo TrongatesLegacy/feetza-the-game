@@ -39,12 +39,12 @@
 // - the smoke: two banks of it, lit red from below, drifting slowly across the chasm between us and the far wall;
 // and dust and pebbles shaken out of the dark by stomps, falling into the lava with a spit of light.
 //
-// It answers the fight (the brain in src/game/bosses/titanking.ts emits these):
-// - 'titanking-glass' (the hourglass flips): the dial's twelve moons glint gold and fade, the sand glitters;
-// - 'titanking-devour' (x: the head rises): the lava surges and boils there, embers burst;
-// - 'titanking-pull' (1 when he starts hauling on his chains, 0 when it ends): the sand streams pour thick and dust
+// It answers the fight (its beats, src/core/bosses/titanking.ts, heard through the scene's BossViews):
+// - 'glass' (the hourglass flips): the dial's twelve moons glint gold and fade, the sand glitters;
+// - 'devour' (x: the head rises): the lava surges and boils there, embers burst;
+// - 'pullOn' when he starts hauling on his chains, 'crumbleStop' when it ends: the sand streams pour thick and dust
 //   and stones rain out of the dark;
-// - 'titanking-shield' (he's unchained and raises his shield): the whole lake flares.
+// - 'shieldRoar' (he's unchained and raises his shield): the whole lake flares.
 // The listeners are removed on scene SHUTDOWN. On the stages page the biggest stomps play these cues instead.
 
 import Phaser from 'phaser';
@@ -57,7 +57,9 @@ import { hashStr, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { crand } from '../../systems/cosmeticRandom';
 import { Loop, Parts, Rate, sheet } from '../../game/sceneAnim';
 import { type KitLive, calm, flicker, registerKitScene } from '../../game/sceneLive';
-import { ridgeAt } from '../../game/bosses/titanDevour';
+import { ridgeAt } from '../../core/bosses/titanDevour';
+import type { TitanBeat } from '../../core/bosses/titanking';
+import type { BossViews } from '../../game/view/bosses';
 import { crPath } from './titanHead';
 import { BRZ, KEY_U, SLAB, chain, rimBand } from './scene-tartarus';
 
@@ -2842,15 +2844,20 @@ registerKitScene(TITANKING, (k: KitLive) => {
     for (let i = 0; i < 40; i++) emberBurst(2);
     shed(24, 1);
   };
-  ev.on('titanking-glass', onGlass);
-  ev.on('titanking-devour', onDevour);
-  ev.on('titanking-pull', onPull);
-  ev.on('titanking-shield', onShield);
+  // (the fight's beats: a game scene's choreography, src/game/view/bosses/titanking.ts)
+  const views = (k.sc as unknown as { bossViews?: BossViews }).bossViews;
+  type Beat<K extends TitanBeat['beat']> = Extract<TitanBeat, { beat: K }>;
+  const offs = views
+    ? [
+        views.on<Beat<'glass'>>('titanking', 'glass', () => onGlass()),
+        views.on<Beat<'devour'>>('titanking', 'devour', (e) => onDevour(e.x)),
+        views.on<Beat<'pullOn'>>('titanking', 'pullOn', () => onPull(1)),
+        views.on<Beat<'crumbleStop'>>('titanking', 'crumbleStop', () => onPull(0)),
+        views.on<Beat<'shieldRoar'>>('titanking', 'shieldRoar', () => onShield()),
+      ]
+    : [];
   const unlisten = () => {
-    ev.off('titanking-glass', onGlass);
-    ev.off('titanking-devour', onDevour);
-    ev.off('titanking-pull', onPull);
-    ev.off('titanking-shield', onShield);
+    offs.forEach((off) => off());
     ev.off(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);

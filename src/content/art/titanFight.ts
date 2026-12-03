@@ -1,4 +1,4 @@
-// Art for Kronos the Titan King's fight (src/game/bosses/titanking.ts), in the style of his redrawn foot
+// Art for Kronos the Titan King's fight (src/core/bosses/titanking.ts, drawn by src/game/view/bosses/titanking.ts), in the style of his redrawn foot
 // (src/content/style/acts-f-3.ts): the same weathered titan stone, the same magma gashes and the same forged iron.
 // - (His Titan HEAD for DEVOUR is painted live, src/content/art/titanHead.ts; tk_bighead here is its phase-card still.)
 // - A ROCK that breaks off the walls of Tartarus (three textures: whole, cracked, splitting).

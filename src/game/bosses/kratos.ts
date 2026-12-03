@@ -4,7 +4,7 @@
 // src/content/art/scene-titanking.ts and scene-zeus.ts (the old ones are kept in scenes-kratos.ts). Hades's Kronos phase (act9.ts) is a smaller Titan with one move; this one is
 // the Titan king himself, with his own fight.
 //
-// Kronos's fight is in ./titanking.ts (its brain is registered from here).
+// Kronos's fight is in the core: src/core/bosses/titanking.ts (its choreography src/game/view/bosses/titanking.ts).
 //
 // Choices the spec left open (numbers are Regular; heat() scales them):
 // - Zeus's phases, one Olympian each: POSEIDON'S WAVE, ARES'S WAR CRY and HERA'S CROWN (Mild has Poseidon and Hera;
@@ -32,7 +32,6 @@ import { save } from '../../systems/save';
 import type { Arena } from '../arena';
 import type { Foot } from '../Foot';
 import { type Brain, type PhaseCard, type PhaseShow, type Prop, Every, heat, hitProp, rnd, shield, throwAtPeel } from './kit';
-import { brains as titankingBrains } from './titanking';
 import { Bin, SAFE_TOP, cameo, enterArena, entrance, hitSoft, once, scatter, shatter, timerRing } from './nzkit';
 import { cpick, crand } from '../../systems/cosmeticRandom';
 
@@ -515,4 +514,4 @@ const zeus = (): Brain => {
   };
 };
 
-export const brains: Record<string, () => Brain> = { ...titankingBrains, zeus };
+export const brains: Record<string, () => Brain> = { zeus };

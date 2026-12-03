@@ -1,4 +1,4 @@
-// Kronos's Titan head for DEVOUR (src/game/bosses/titanDevour.ts): ONE enormous carved stone head, crowned and
+// Kronos's Titan head for DEVOUR (src/core/bosses/titanDevour.ts, drawn by src/game/view/bosses/titanDevour.ts): ONE enormous carved stone head, crowned and
 // bearded, split by magma cracks, that rises out of the lava pit behind the table. It's drawn live with the 2D canvas
 // every frame it's up (its mouth stretches open, its cheeks hollow as it inhales, its eyes and cracks glow with the
 // breath, lava drains off it), so this module is a painter, not a texture: drawHead() paints the head for a state,
