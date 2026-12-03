@@ -296,10 +296,10 @@ choreo<UltoeBeat<Foot>>('ultoe', {
     v.sfx('sfx_ultoe_boot');
   },
   boot: ({ f, k }, v) => {
-    f.setVisualAlpha(k % 2 ? 0.25 + k / 16 : 0.1);
+    // (the boot timer ticks 13 times: he's whole from the twelfth, and ONLINE! is said once)
+    f.setVisualAlpha(k >= 12 ? 1 : k % 2 ? 0.25 + k / 16 : 0.1);
     v.fx.lightning(f.cx - 80 + crand() * 160, f.cy - 80, f.cx - 80 + crand() * 160, f.cy + 80);
-    if (k >= 12) {
-      f.setVisualAlpha(1);
+    if (k === 12) {
       impactWord(v, f.cx, f.cy - 80, 1.4, 'ONLINE!');
       bubble(v, 'UPLOAD COMPLETE. HELLO, PIZZA.', f, 2000);
     }

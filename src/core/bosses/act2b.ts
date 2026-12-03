@@ -2,9 +2,9 @@
 // the Lumberjack, the Yeti Ski Boot, the Zombie Loafer (id poltergeist) and the Phantom King. Each is a brain with the
 // `Game` as its arena: its moves are timelines on the game clock, its props core clickables, its outcomes commands on
 // the game; each moment it names is a beat (`<Fight>Beat` below) whose choreography is
-// src/game/view/bosses/act2b.ts. Shared helpers and the heat's scaling are src/core/bosses/kit.ts; the helpers below
-// (the act's lane fall and its bin, the Loafer's zombies) are only used by these six. This batch's props are drawn in
-// src/content/props/act2b.ts.
+// src/game/view/bosses/act2b.ts. Shared helpers and the heat's scaling are src/core/bosses/kit.ts; of the helpers
+// below, the act's lane fall and its bin are shared with Act 7 and Act 8's fights (src/core/bosses/act7.ts, act8.ts,
+// jormungandr.ts), the Loafer's zombies are only these six's. This batch's props are drawn in src/content/props/act2b.ts.
 //
 // Gameplay randomness is rng.play (through the kit's `rnd` and the rng module's `shuffle`), in the order it always
 // drew; cosmetic randomness is the view's.

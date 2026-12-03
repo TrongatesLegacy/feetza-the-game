@@ -791,8 +791,7 @@ export const STONE_POWER: Record<string, string> = {
   mind: 'MIND: the other feet hurry',
 };
 
-/** The sock as the fight reaches it: what's in each socket (a stone's prop, or a stone on its way in), and the
- *  foot's drawn size (its squash and stretch included: the view hands it over, `scale`). */
+/** What the sock's sockets ride: the foot's drawn size, its squash and stretch included (the view hands it over). */
 export interface Sock {
   scale: () => { sx: number; sy: number };
 }

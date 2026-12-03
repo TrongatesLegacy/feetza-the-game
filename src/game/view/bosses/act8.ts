@@ -1,7 +1,8 @@
 // The choreography of the rest of Act 8's fights (src/core/bosses/act8.ts): Fenrir's Paw, Thrym the Frost King and
 // Surtr, played from their beats (Jörmungandr's is ./jormungandr.ts). Looks only: nothing here changes the state, apart
 // from one hand-over the fight reads back as it always did (Fenrir's fallen links drop onto the table on a Phaser
-// tween of their state). Cosmetic randomness is crand.
+// tween of their state) and the scene's own note that the "PEEL SLAM READY!" toast has nothing left to say once the
+// sword's caption says it (`slamHinted`, a screen's flag). Cosmetic randomness is crand.
 
 import Phaser from 'phaser';
 import { type Act8Beat, type Burn, type Chain, type FenrirBeat, type Fuse, type Slot, type Spread, type SurtrBeat, SWORD_X, SWORD_Y, type Sword, type ThrymBeat, type Wall } from '../../../core/bosses/act8';
