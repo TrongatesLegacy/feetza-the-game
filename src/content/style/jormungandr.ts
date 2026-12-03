@@ -10,7 +10,7 @@
 //
 // In play (src/content/styleLive/jormungandr.ts) the stone lids blink, the ember breathes (the glow layer), the kelp
 // sways on springs, steam curls from the nostrils and water drips off the kelp and the jaw. (In his fight the foot is
-// hidden: the arena draws his body, src/game/bosses/jormRig.ts.)
+// hidden: the arena draws his body, src/game/view/bosses/jormRig.ts.)
 
 import { CX } from '../../art/feetCommon';
 import { registerLegKind, wrapTile } from '../../art/style/legs';

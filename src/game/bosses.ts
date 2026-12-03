@@ -21,6 +21,7 @@ import { brains as leonidas } from './bosses/leonidas';
 import type { Brain, PhaseCard } from './bosses/kit';
 import { FIGHTS } from '../core/bosses/fights';
 import { titanFightArt } from '../content/art/titanFight';
+import { jormCardArt } from './view/bosses/jormungandr';
 
 export type { Brain };
 
@@ -28,7 +29,7 @@ const BRAINS: Record<string, () => Brain> = {};
 
 /** The phase cards' pictures of the fights in the core that draw their own (the fights not moved yet keep theirs on
  *  the brain: `cardArt`). */
-const CARD_ART: Record<string, () => Record<string, () => HTMLCanvasElement>> = { titanking: titanFightArt };
+const CARD_ART: Record<string, () => Record<string, () => HTMLCanvasElement>> = { titanking: titanFightArt, jormungandr: jormCardArt };
 // ——— Act 7 · Comics ———
 Object.assign(BRAINS, act7);
 // ——— Act 8 · Norse ———

@@ -1,4 +1,4 @@
-// JÖRMUNGANDR, the world serpent (Act 8's Bifröst mini-boss), painted for his fight (src/game/bosses/jormRig.ts), his
+// JÖRMUNGANDR, the world serpent (Act 8's Bifröst mini-boss), painted for his fight (src/game/view/bosses/jormRig.ts), his
 // phase cards and his style art (src/content/style/jormungandr.ts). He has lain in the world-sea so long that his hide
 // has turned to stone: great weathered slate plates, lichen in crusts, barnacles, salt crust in every crevice, weed and
 // kelp caught on him. Where the flesh shows it's alive: a wet, dark-pink mouth, gums and tongue, and a pale ribbed
@@ -1849,7 +1849,7 @@ export function paintNeck(): HTMLCanvasElement {
   return c;
 }
 
-/** The body's hide as one long strip for the fight's tube (./jormRig.ts lays it along the serpent's spine): the neck's
+/** The body's hide as one long strip for the fight's tube (src/game/view/bosses/jormRig.ts lays it along the serpent's spine): the neck's
  * tile turned to run along x, repeated BODY.len long; its back (the ridge) along the top, its belly along the bottom,
  * the middle of the body BODY.yc down from the top. */
 export const BODY = { len: 2000, h: NECK.w, yc: NECK.w - NECK.cx };
@@ -1886,7 +1886,7 @@ export function paintNape(g: Ctx): void {
 
 /**
  * The neck painted along a cubic curve (for the still art: the fight lays the body strip along its spine as a tube,
- * ./jormRig.ts): P is the
+ * src/game/view/bosses/jormRig.ts): P is the
  * curve's four points as x, y pairs, from the socket at the back of the skull (P[0], P[1]), arriving along the head's
  * axis, out to its far end (P[6], P[7]). k is canvas px per neck unit along it; across, it thickens from kHead at the
  * head to kFar. Slices of the tile overlap more where it bends, so the plates run on unbroken round the curve.

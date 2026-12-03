@@ -1,4 +1,4 @@
-// Jörmungandr's body in his fight (the brain is `jormungandr` in ./act8.ts; the art is src/content/art/jormungandr.ts):
+// Jörmungandr's body in his fight (the brain is src/core/bosses/jormungandr.ts, its choreography ./jormungandr.ts; the art is src/content/art/jormungandr.ts):
 // the head on its neck rising out of the sea behind the table (the rest of him is scenery: the parts of his body that
 // rise and sink far out on the sea, and his tail on the horizon, are the arena's, scene-jormungandr.ts).
 //
@@ -23,41 +23,22 @@
 // Cosmetic randomness only through crand(); the fight's rules stay in the brain.
 
 import Phaser from 'phaser';
-import { CASCADE, COLLAR, EYE, FAR_EYE, HEAD_O, HINGE, JAW_MAX, KELP, KELP_F, MAW, MAW_N, BODY, MOUTH_PT, NECK, NECK_AT_HEAD, NOSES, SK, SOCKET, SPLASH, TUSK, FROST_CONE, headHit, jawTurn, lowLipY, paintCascade, paintChip, paintCollar, paintFrostCone, paintEye, paintGlow, paintKelp, paintLid, paintLowerJaw, paintLowerTeeth, paintMaw, paintNape, paintNeck, paintBodyStrip, paintSkull, paintSplash, paintTusk, paintWrap } from '../../content/art/jormungandr';
-import { makeCanvas, type Ctx } from '../../art/util';
-import { crand } from '../../systems/cosmeticRandom';
-import type { Arena } from '../arena';
-import { fxAtlas } from '../liveKit';
-import { texturesInUse } from '../assets';
+import { CASCADE, COLLAR, EYE, FAR_EYE, HEAD_O, HINGE, JAW_MAX, KELP, KELP_F, MAW, MAW_N, BODY, MOUTH_PT, NECK, NECK_AT_HEAD, NOSES, SK, SOCKET, SPLASH, TUSK, FROST_CONE, headHit, jawTurn, lowLipY, paintCascade, paintChip, paintCollar, paintFrostCone, paintEye, paintGlow, paintKelp, paintLid, paintLowerJaw, paintLowerTeeth, paintMaw, paintNape, paintNeck, paintBodyStrip, paintSkull, paintSplash, paintTusk, paintWrap } from '../../../content/art/jormungandr';
+import { makeCanvas, type Ctx } from '../../../art/util';
+import { crand } from '../../../systems/cosmeticRandom';
+import { HEAD_S, HEAD_TILT } from '../../../core/bosses/jormungandr';
+import type { Arena } from '../../arena';
+import { fxAtlas } from '../../liveKit';
+import { texturesInUse } from '../../assets';
 
 type Img = Phaser.GameObjects.Image;
 
-/** The head on screen: its scale. */
-export const HEAD_S = 1.68;
-/** The head's resting tilt (snout down towards the table). */
-export const HEAD_TILT = 0.35;
 const KELP_N = 8;
 /** Slices of the neck along its curve (only without WebGL: with it the body is one tube, a Rope of BODY_N points). */
 const NECK_N = 32;
 const BODY_N = 96;
 /** How thick the body is (against its tile) where it's thickest, low down towards the water. */
 const BODY_W = 1.8;
-
-/** Where the mouth is from the head's middle (screen px) for a head facing `face`, tilted by `tilt`, at extra scale
- * `scale`: so the brain can aim the bite and spit from the mouth. */
-export function mouthOffset(face: number, tilt: number, scale = 1): [number, number] {
-  const k = HEAD_S * scale;
-  const side = face > 0 ? -1 : 1;
-  const rot = -tilt * side;
-  const dx = (MOUTH_PT[0] - HEAD_O.x) * k * side;
-  const dy = (MOUTH_PT[1] - HEAD_O.y) * k;
-  return [dx * Math.cos(rot) - dy * Math.sin(rot), dx * Math.sin(rot) + dy * Math.cos(rot)];
-}
-
-/** The tilt that points the snout from (x, y) at (tx, ty) for a head facing `face` (radians, + snout down). */
-export function aimTilt(face: number, x: number, y: number, tx: number, ty: number): number {
-  return Math.atan2(ty - y, Math.max(1, face * (tx - x)));
-}
 
 /** A frame loop played by cross-fading two images. */
 class Fade {

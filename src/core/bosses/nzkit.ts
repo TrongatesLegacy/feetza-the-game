@@ -39,9 +39,10 @@ export type NzBeat<F = FootState, P = PizzaState> =
 
 const nz = (g: G, e: NzBeat) => g.look.boss('nzkit', e);
 
-/** A mini-boss takes the stage: its arena and music crossfade in over the location (a main boss's are already up). */
-export function enterArena(g: G, id: ArenaId): void {
-  const changed = g.backdrop !== id;
+/** A mini-boss takes the stage: its arena and music crossfade in over the location (a main boss's are already up;
+ *  `always`: crossfade it in even so, as Act 8's minis always have). */
+export function enterArena(g: G, id: ArenaId, always = false): void {
+  const changed = always || g.backdrop !== id;
   nz(g, { beat: 'arena', id, changed });
   if (changed) g.backdrop = id;
 }
