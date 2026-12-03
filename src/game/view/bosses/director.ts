@@ -5,11 +5,23 @@ import { auraFor } from '../../../core/bosses/brain';
 import type { Arena } from '../../arena';
 import type { Foot } from '../../Foot';
 
-/** A boss's fight began: its picture's own size, which the squashes go back to (the fights not moved yet read it from
- *  the brain's data, where they always have; it's a look's number, never a rule's). */
+/** Each boss's picture's own size, which its squashes go back to (a look's number, never a rule's: it used to sit in
+ *  the brain's data). */
+const base = new WeakMap<Foot, { sx: number; sy: number }>();
+
+/** A boss's picture's own size (its picture's size now, if none was noted). */
+export function baseScale(f: Foot): { sx: number; sy: number } {
+  return base.get(f) ?? { sx: f.root.scaleX, sy: f.root.scaleY };
+}
+
+/** Note a boss's picture's own size (after a fight changes it). */
+export function setBaseScale(f: Foot, sx: number, sy: number): void {
+  base.set(f, { sx, sy });
+}
+
+/** A boss's fight began: its picture's own size, which the squashes go back to. */
 export function bossAttached(f: Foot): void {
-  f.brain.baseSX = f.root.scaleX;
-  f.brain.baseSY = f.root.scaleY;
+  setBaseScale(f, f.root.scaleX, f.root.scaleY);
 }
 
 /** A boss reached a new phase. */
@@ -21,8 +33,7 @@ export function bossPhased(v: Arena, f: Foot, transform: boolean): void {
   f.setPhaseAura(auraFor(f.phase));
   if (transform) {
     // it rears up (back to its real size first, never a mid-wind-up squash)
-    const sx = Number(f.brain.baseSX ?? f.root.scaleX);
-    const sy = Number(f.brain.baseSY ?? f.root.scaleY);
+    const { sx, sy } = baseScale(f);
     v.sc.tweens.killTweensOf(f.root);
     f.root.setScale(sx, sy);
     v.sc.tweens.add({ targets: f.root, scaleX: sx * 1.14, scaleY: sy * 1.14, duration: 260, yoyo: true, repeat: 1, ease: 'Sine.InOut', onComplete: () => f.root.setScale(sx, sy) });

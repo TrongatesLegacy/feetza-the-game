@@ -19,6 +19,7 @@ import type { Arena } from '../../arena';
 import type { Foot } from '../../Foot';
 import type { Pizza } from '../../Pizza';
 import { crand } from '../../../systems/cosmeticRandom';
+import { baseScale, setBaseScale } from './director';
 import { choreo } from './index';
 
 // ——— the act's shared moments ———
@@ -610,7 +611,7 @@ choreo<SandcastleBeat<Foot, Pizza>>('sandcastle', {
     v.quip(f.x, f.cy - 150, 'SAND WALLS!', '#f8dca0', 44);
     v.sfx('sfx_sandcastle_shovel');
     f.tint(0xffe0a0);
-    const sy = Number(f.brain.baseSY ?? f.root.scaleY);
+    const { sy } = baseScale(f);
     v.sc.tweens.add({ targets: f.root, scaleY: { from: sy, to: sy * 0.9 }, duration: 220, yoyo: true, repeat: 1, onComplete: () => f.root.setScale(f.root.scaleX, sy) });
   },
   wallsDone: ({ f }) => {
@@ -642,10 +643,7 @@ const splats = new WeakMap<Splat, Phaser.GameObjects.Image>();
 const pies = new WeakMap<Pie, Phaser.GameObjects.Image>();
 
 /** The King's picture's own size, for the squashes (after a size change). */
-const noteSize = (f: Foot) => {
-  f.brain.baseSX = f.root.scaleX;
-  f.brain.baseSY = f.root.scaleY;
-};
+const noteSize = (f: Foot) => setBaseScale(f, f.root.scaleX, f.root.scaleY);
 
 choreo<ClownKingBeat<Foot>>('clownking', {
   splat: ({ s }, v) => {

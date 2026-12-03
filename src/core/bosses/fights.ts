@@ -5,6 +5,7 @@ import { ACT1A } from './act1a';
 import { ACT1B } from './act1b';
 import { ACT2A } from './act2a';
 import { ACT2B } from './act2b';
+import { ACT7 } from './act7';
 import type { FightGame } from './beats';
 import type { Brain } from './brain';
 import { JORM } from './jormungandr';
@@ -12,4 +13,4 @@ import { TITAN } from './titanking';
 
 export type CoreBrain = Brain<FightGame>;
 
-export const FIGHTS: Record<string, () => CoreBrain> = { ...ACT1A, ...ACT1B, ...ACT2A, ...ACT2B, ...TITAN, ...JORM };
+export const FIGHTS: Record<string, () => CoreBrain> = { ...ACT1A, ...ACT1B, ...ACT2A, ...ACT2B, ...TITAN, ...JORM, ...ACT7 };

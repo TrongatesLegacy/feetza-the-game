@@ -18,7 +18,7 @@
 //
 // Feet: Henchman Spats arrive in numbered gangs of four and dive in order; Jetpack Jackboots fly in from the
 // side; Goon Galoshes light a bomb and drop it on their pizza (smack it mid-air). Doomstomp's last life is
-// spared from every blow except a signature move (see src/game/bosses/act7.ts).
+// spared from every blow except a signature move (see src/core/bosses/act7.ts).
 
 import type { Game } from '../../core/game';
 import { clockOf } from '../../core/clock';
@@ -30,7 +30,7 @@ import { save } from '../../systems/save';
 import { ui } from '../../ui/ui';
 import type { Arena } from '../arena';
 import { heat } from '../bosses/kit';
-import { doomSpare } from '../bosses/act7';
+import { doomSpare } from '../../core/bosses/act7';
 import type { ActFx, FootFx } from '../contentFx';
 import type { Foot } from '../Foot';
 import type { Pizza } from '../Pizza';
@@ -700,5 +700,5 @@ export const footFx: Record<string, FootFx> = {
   jetpack,
   goon,
   ultodrone,
-  doomstomp: { spare: (a, f, source) => doomSpare(a, f, source) },
+  doomstomp: { spare: (a, f, source) => doomSpare(a.core, f, source) },
 };

@@ -2,8 +2,6 @@
 // (src/game/bosses/: one file per three stages, plus the shared kit), for the director (src/core/bosses/director.ts),
 // the phase cards and the boss lab.
 
-// ——— Act 7 · Comics ———
-import { brains as act7 } from './bosses/act7';
 // ——— Act 8 · Norse ———
 import { brains as act8 } from './bosses/act8';
 // ——— Act 9 · Greek myths ———
@@ -30,8 +28,6 @@ const BRAINS: Record<string, () => Brain> = {};
 /** The phase cards' pictures of the fights in the core that draw their own (the fights not moved yet keep theirs on
  *  the brain: `cardArt`). */
 const CARD_ART: Record<string, () => Record<string, () => HTMLCanvasElement>> = { titanking: titanFightArt, jormungandr: jormCardArt };
-// ——— Act 7 · Comics ———
-Object.assign(BRAINS, act7);
 // ——— Act 8 · Norse ———
 Object.assign(BRAINS, act8);
 // ——— Act 9 · Greek myths ———

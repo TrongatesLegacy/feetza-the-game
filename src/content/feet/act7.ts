@@ -2,7 +2,7 @@
 // Regular villain feet: Henchman Spats (gangs of 4), Jetpack Jackboots (fly in sideways) and Goon Galoshes
 // (bombs that land on pizzas unless smacked mid-air); their behaviours live in src/game/acts/act7.ts.
 // Ultoe Drones only come from the Ultoe fight. Bosses: Lex Lugtoe (mini, 63), Doomstomp (65), Ultoe (mini, 68)
-// and Thanfoot (70); their fights are in src/game/bosses/act7.ts. Art kinds are drawn in src/content/art/act7.ts.
+// and Thanfoot (70); their fights are in src/core/bosses/act7.ts (their choreography src/game/view/bosses/act7.ts). Art kinds are drawn in src/content/art/act7.ts.
 
 import type { FootType } from '../../data/feet';
 

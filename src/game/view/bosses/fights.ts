@@ -10,3 +10,4 @@ import './nzkit';
 import './titanking';
 import './titanDevour';
 import './jormungandr';
+import './act7';
