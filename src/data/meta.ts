@@ -160,7 +160,7 @@ export const MILESTONES: Milestone[] = [
   { id: 'feet1500', name: 'Smack 1,500 feet', pizza: PizzaId.MallowMountain },
   { id: 'bosses18', name: 'Beat 18 different bosses', pizza: PizzaId.PumpkinSpice },
   { id: 'journey', name: `Finish the journey (wave ${JOURNEY_WAVES})`, pizza: PizzaId.TheGoldenPie },
-  { id: 'allBosses', name: 'Beat all 24 bosses', pizza: PizzaId.UnicornDream },
+  { id: 'allBosses', name: 'Beat 24 different bosses', pizza: PizzaId.UnicornDream },
   { id: 'hot30', name: 'Beat wave 30 on Hot', pizza: PizzaId.BlackTruffle },
   { id: 'extrahot30', name: 'Beat wave 30 on Extra Hot' },
   { id: 'inferno30', name: 'Beat wave 30 on Inferno', pizza: PizzaId.InfernoCalzone },

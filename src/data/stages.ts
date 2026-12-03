@@ -68,7 +68,7 @@ if (import.meta.env.DEV && typeof location !== 'undefined') {
 export const WAVES_PER_STAGE = 5;
 export const STAGES_PER_ACT = 2;
 export const WAVES_PER_ACT = WAVES_PER_STAGE * STAGES_PER_ACT; // 10 (ACT_WAVES, the old 30, is gone on purpose)
-export const JOURNEY_WAVES = STAGES.length * WAVES_PER_STAGE; // 60 today, 100 once acts 7–10 land
+export const JOURNEY_WAVES = STAGES.length * WAVES_PER_STAGE; // 100: 20 stages of 5 waves (more with dev fake stages)
 /** Acts in the journey (the last may be a single stage while new stages are being added). */
 export const ACT_COUNT = Math.ceil(STAGES.length / STAGES_PER_ACT);
 export const MINI_WAVE = 3; // wave within a stage
