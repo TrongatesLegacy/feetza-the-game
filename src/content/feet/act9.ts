@@ -1,7 +1,7 @@
 // Act 9 · Greek myths (waves 81–90): the myth feet of The Labyrinth and Tartarus, Medusa's snakes,
 // the three Titans Hades frees, and the act's four bosses. Their art kinds (m_*) are drawn in
 // src/content/art/act9.ts; what they do beyond their traits lives in src/game/act9.ts (feet) and
-// src/game/bosses/act9.ts (the fights).
+// src/core/bosses/act9.ts (the fights).
 
 import type { FootType } from '../../data/feet';
 

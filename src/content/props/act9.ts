@@ -1,4 +1,4 @@
-// Props for Act 9 · Greek myths (src/game/bosses/act9.ts, src/game/act9.ts): the Minotaur's maze walls,
+// Props for Act 9 · Greek myths (src/core/bosses/act9.ts, src/game/acts/act9.ts): the Minotaur's maze walls,
 // Medusa's statue stone, cracks, mirror shield and hair snake, Cerberus's three tempers, the Titans'
 // hourglass, hand and flare, Hades' shadow hand and floor rift, the Siren's notes and Charybdis.
 // Same style as src/art/eventArt.ts: thick ink outlines, gradients and a sheen, light from the top left.

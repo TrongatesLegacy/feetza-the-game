@@ -21,8 +21,8 @@
 // shared grid (each column centred on its slab), mirroring the soul-fires and the chasm's red. The table is a slab of
 // the same marble, faintly veined, its bronze rim in the key pattern.
 //
-// An arena, not a location: no waves. It answers the fight (the hades brain in src/game/bosses/act9.ts emits
-// 'hades-titan' with the Titan's kind when one is raised, and 'hades-banish' when one is beaten):
+// An arena, not a location: no waves. It answers the fight (the hades fight in src/core/bosses/act9.ts tells the
+// 'titanRise' beat with the Titan's kind when one is raised, and 'banished' when one is beaten):
 // - when a Titan rises the chasm flares (red, gold for Kronos, white-hot for Hyperion), its chains go taut and
 //   strain, grinding at the lip and shaking their blocks, and dust pours from the ceiling;
 // - when one is banished the chasm dims and the soul-fires gutter low, then flare back cold blue;
@@ -32,6 +32,8 @@
 // with physics, straining), and wisps of souls drifting through the hall (a painted frame loop).
 
 import Phaser from 'phaser';
+import type { HadesBeat } from '../../core/bosses/act9';
+import type { BossViews } from '../../game/view/bosses';
 import { type Air, type Ctx, type R, TY, W, castShadow, crevice, glowAt, groundShadow, haze, lightPool, polyPath, solid, vfill, vignetteAll, within, calmLanes } from '../../art/scene/kit';
 import type { SceneSpec } from '../../art/scene/layers';
 import { grain, tableFalloff } from '../../art/scene/materials';
@@ -3079,14 +3081,18 @@ registerKitScene(HADES, (k: KitLive) => {
     const y = behind ? 440 : 492 - crand() * 6;
     embers.spawn({ x, y, vx: (crand() - 0.5) * 40 * p, vy: (-60 - crand() * 120) * p, life: 1.6 + crand() * 2, r0: 1.6 + crand() * 2, r1: 0.5, a: 0.9, tint: crand() < 0.4 ? flareCol.hot : crand() < 0.5 ? 0xff7a2a : 0xff4a1c, grav: -10, drag: 0.4, streak: 0.02, fade: 0.1 });
   };
+  // (the fight's beats: a game scene's choreography, src/game/view/bosses/act9.ts)
   const ev = k.sc.events;
-  const onTitan = (kind: Titan) => rise(kind);
-  const onBanish = () => banish();
-  ev.on('hades-titan', onTitan);
-  ev.on('hades-banish', onBanish);
+  const views = (k.sc as unknown as { bossViews?: BossViews }).bossViews;
+  type Beat<K extends HadesBeat['beat']> = Extract<HadesBeat, { beat: K }>;
+  const offs = views
+    ? [
+        views.on<Beat<'titanRise'>>('hades', 'titanRise', (e) => rise(e.kind)),
+        views.on<Beat<'banished'>>('hades', 'banished', () => banish()),
+      ]
+    : [];
   const unlisten = () => {
-    ev.off('hades-titan', onTitan);
-    ev.off('hades-banish', onBanish);
+    offs.forEach((off) => off());
     ev.off(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);

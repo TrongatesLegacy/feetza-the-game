@@ -33,6 +33,8 @@
 //   embers and motes in the air.
 
 import Phaser from 'phaser';
+import type { CerberusBeat } from '../../core/bosses/act9';
+import type { BossViews } from '../../game/view/bosses';
 import { type Air, type Ctx, type R, TY, W, airMix, calmLanes, castShadow, crevice, glowAt, groundShadow, haze, lightPool, polyPath, solid, vfill, vignetteAll, within } from '../../art/scene/kit';
 import type { SceneSpec } from '../../art/scene/layers';
 import { grain, tableFalloff, water } from '../../art/scene/materials';
@@ -3201,18 +3203,23 @@ registerKitScene(CERBERUS, (k: KitLive) => {
     }
     for (const c of chains) wave(c.rope, (crand() - 0.5) * 28, -14 - crand() * 6);
   };
-  // the cerberus brain (src/game/bosses/act9.ts) tells the scene when the pack howls and when a paw uses its temper
+  // the cerberus fight (src/core/bosses/act9.ts) tells the scene when the pack howls and when a paw uses its temper,
+  // through its beats (a game scene's choreography, src/game/view/bosses/act9.ts)
   const ev = k.sc.events;
-  const onHowl = () => howl();
   const onTemper = (t: Temper) => {
     const f = fires.find((q) => q.bz.t === t);
     if (f) f.roar = 1;
   };
-  ev.on('cerberus-howl', onHowl);
-  ev.on('cerberus-temper', onTemper);
+  const views = (k.sc as unknown as { bossViews?: BossViews }).bossViews;
+  type Beat<K extends CerberusBeat['beat']> = Extract<CerberusBeat, { beat: K }>;
+  const offs = views
+    ? [
+        views.on<Beat<'howl'>>('cerberus', 'howl', () => howl()),
+        views.on<Beat<'temper'>>('cerberus', 'temper', (e) => onTemper(e.temper)),
+      ]
+    : [];
   const unlisten = () => {
-    ev.off('cerberus-howl', onHowl);
-    ev.off('cerberus-temper', onTemper);
+    offs.forEach((off) => off());
     ev.off(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);

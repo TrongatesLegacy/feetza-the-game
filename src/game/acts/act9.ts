@@ -1,14 +1,13 @@
 // Act 9 · Greek myths (waves 81–90): what the myth feet do beyond their traits, Charybdis (Tartarus's
 // whirlpool wave event) and the Greek god peels' home-ground bonus. The feet's stats live in
-// src/content/feet/act9.ts and the fights in src/game/bosses/act9.ts.
+// src/content/feet/act9.ts and the fights in src/core/bosses/act9.ts.
 
 import type { Game } from '../../core/game';
 import { clockOf } from '../../core/clock';
 import Phaser from 'phaser';
-import { BACKDROPS, type ArenaId, type BackdropId, type LocationId } from '../../art/backdrops';
+import type { LocationId } from '../../art/backdrops';
 import { GREEK_HOME, HOME_GROUND_BONUS } from '../../data/stages';
 import { W } from '../../config';
-import { audio } from '../../systems/audio';
 import { abilityFor, type Ability } from '../abilities';
 import type { ActionData } from '../../effects/actions';
 import type { Mult } from '../../effects/units';
@@ -18,7 +17,7 @@ import type { EventRewards } from '../events';
 import type { Foot } from '../Foot';
 import { PEEL_BY_ID, type PeelDef } from '../peels';
 import type { Pizza } from '../Pizza';
-import { LOCATION_MUSIC, bossMusic, isBossWave, isMiniWave, locationFor, waveInStage } from '../Run';
+import { isBossWave, isMiniWave, locationFor, waveInStage } from '../Run';
 import { crand } from '../../systems/cosmeticRandom';
 
 /** The scene behind the Arena: a few things the Arena has no call for (the core: the pointer the peel follows, the
@@ -26,8 +25,7 @@ import { crand } from '../../systems/cosmeticRandom';
 interface SceneBits {
   /** The run's core (src/core/game.ts): the run, the field and the wave's state and rules. */
   core: Game<Foot, Pizza>;
-  backdrop?: { show(id: BackdropId, fadeMs?: number): void; setWave(w: number): void };
-  tintGrade(hex: string, ms: number): void;
+  backdrop?: { setWave(w: number): void };
   /** The projectiles' blind list: a blinded foot's next stomp misses (src/game/projectiles.ts). */
   throws: { blind: Map<Foot, number>; clock: number };
 }
@@ -296,27 +294,6 @@ export const actFx: Record<number, ActFx> = {
     },
   },
 };
-
-/** A mini-boss takes the stage: its own arena and music crossfade in over the location. */
-export function enterArena(a: Arena, id: ArenaId): void {
-  const sc = bits(a);
-  if (!sc.backdrop || !BACKDROPS[id]) return;
-  sc.backdrop.show(id, 1400);
-  sc.tintGrade(BACKDROPS[id].light, 1400);
-  sc.core.backdrop = id;
-  void audio.music(a.sc, bossMusic(id), 1200);
-}
-
-/** …and gives the location back when it goes down. */
-export function leaveArena(a: Arena): void {
-  const sc = bits(a);
-  if (!a.inWave() || !sc.backdrop) return;
-  const loc = locationFor(sc.core.run.wave);
-  sc.backdrop.show(loc, 1800);
-  sc.tintGrade(BACKDROPS[loc].light, 1800);
-  sc.core.backdrop = loc;
-  void audio.music(a.sc, LOCATION_MUSIC[loc], 1800);
-}
 
 // ——— Charybdis: the whirlpool wave event in Tartarus ———
 

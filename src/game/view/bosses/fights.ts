@@ -12,3 +12,4 @@ import './titanDevour';
 import './jormungandr';
 import './act7';
 import './act8';
+import './act9';

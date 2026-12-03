@@ -2,8 +2,6 @@
 // (src/game/bosses/: one file per three stages, plus the shared kit), for the director (src/core/bosses/director.ts),
 // the phase cards and the boss lab.
 
-// ——— Act 9 · Greek myths ———
-import { brains as act9 } from './bosses/act9';
 // ——— Act 10 · Finale ———
 import { brains as act10 } from './bosses/act10';
 // ——— Nemesis stages: Batpeel's Gotham (src/game/nemesis.ts) ———
@@ -26,8 +24,6 @@ const BRAINS: Record<string, () => Brain> = {};
 /** The phase cards' pictures of the fights in the core that draw their own (the fights not moved yet keep theirs on
  *  the brain: `cardArt`). */
 const CARD_ART: Record<string, () => Record<string, () => HTMLCanvasElement>> = { titanking: titanFightArt, jormungandr: jormCardArt };
-// ——— Act 9 · Greek myths ———
-Object.assign(BRAINS, act9);
 // ——— Act 10 · Finale ———
 Object.assign(BRAINS, act10);
 // ——— Nemesis stages: Batpeel's Gotham ———

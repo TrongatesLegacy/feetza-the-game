@@ -124,7 +124,7 @@ registerLive('medusa', {
 
 type Temper = 'fire' | 'ice' | 'poison' | '';
 
-/** Which temper a paw has: the fight hangs a temper badge on each paw's root (src/game/bosses/act9.ts). */
+/** Which temper a paw has: the fight's view hangs a temper badge on each paw's root (src/game/view/bosses/act9.ts). */
 function temperOf(k: LiveFoot): Temper {
   for (const o of k.f.root.list) {
     const key = (o as Phaser.GameObjects.Image).texture?.key ?? '';
