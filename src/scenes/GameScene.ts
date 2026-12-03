@@ -29,6 +29,7 @@ import { backdropPack, dropBackdropsExcept, prefetchPack } from '../game/packs';
 import { bossAttached, bossPhased } from '../game/view/bosses/director';
 import { BossViews } from '../game/view/bosses';
 import '../game/view/bosses/fights';
+import { measureHudKeepOut } from '../game/hudKeepOut';
 import { PHASE_CARDS_OFF, phaseCardFor, phaseCardsOn, phaseSeenKey } from '../game/phaseCards';
 import { eventName, startEvent, type EventId } from '../game/events';
 import { Foot } from '../game/Foot';
@@ -178,6 +179,8 @@ export class GameScene extends Phaser.Scene implements Arena {
   /** Draw the feet between their last two steps (the sim turns it off: its pictures stay where the state is). */
   lerpFeet = true;
   private slamHinted = false;
+  /** Seconds until the HUD's corner buttons are measured again (src/game/hudKeepOut.ts). */
+  private keepOutT = 0;
   /** The shop's screen while it's up (its state is the core's: Shop.cur). */
   private shopEl: HTMLElement | null = null;
   private keyHandler = (e: KeyboardEvent) => this.onKey(e);
@@ -1496,7 +1499,7 @@ export class GameScene extends Phaser.Scene implements Arena {
 
   // ——— Onboarding ———
   /** A first-time card; `after` runs once it's closed (or straight away if it isn't shown). */
-  private introCard(id: 'kinds' | 'swap' | 'freshness' | 'phases' | 'mini' | 'events' | 'golden' | 'tiers' | 'rebake', after?: () => void): void {
+  private introCard(id: 'kinds' | 'swap' | 'freshness' | 'phases' | 'mini' | 'events' | 'golden' | 'tiers' | 'rebake' | 'sungap', after?: () => void): void {
     if (save.seenIntros.includes(id) || (id === 'freshness' && this.core.run.heatStats.freshDrain <= 0)) {
       after?.();
       return;
@@ -1608,6 +1611,13 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.core.sweepClickables(Math.min(0.05, deltaMs / 1000));
     const real = Math.min(0.05, deltaMs / 1000);
     this.nowT += real;
+    // the HUD's corner buttons in game space (the table's name and perk lines keep clear of them): measured a few
+    // times a second, which follows a resize, a rotated phone and the HUD hiding in the shop
+    this.keepOutT -= real;
+    if (this.keepOutT <= 0) {
+      this.keepOutT = 0.4;
+      measureHudKeepOut(this.game.canvas, ui.hud.root.querySelectorAll('.bl > button, .slam'));
+    }
     this.backdrop.update(real);
     contentFx.tick(this, real);
     pad.poll(real);

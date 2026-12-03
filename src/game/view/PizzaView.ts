@@ -11,6 +11,7 @@ import { HOLD_FREEZE, type PizzaLook } from '../../core/pizza';
 import { ensurePizzaArt, pizzaTops } from '../assets';
 import { PizzaAlive, bakedTop } from '../pizzaAlive';
 import { ShieldHolo } from '../shieldHolo';
+import { clearOfKeepOuts, hudKeepOut } from '../hudKeepOut';
 import type { Pizza } from '../Pizza';
 // (the legendaries' auras and signatures plug into the living layer's hooks)
 import '../legendAuras';
@@ -371,18 +372,27 @@ export class PizzaView implements PizzaLook {
     this.label.setScale(1);
     this.perkLabel.setScale(1);
     const w = Math.max(this.label.width, this.perkLabel.width);
-    const k = Math.min(want, room / Math.max(1, w));
-    this.label.setScale(k);
-    this.perkLabel.setScale(k).setY(this.label.y + (this.label.height - 10) * k);
+    let k = Math.min(want, room / Math.max(1, w));
+    // clear of the HUD's corner buttons (mute and pause, the Peel Slam): slid inward off them, shrunk only if it must
+    const top = this.p.y + this.label.y;
+    const bottom = top + (this.label.height - 10 + this.perkLabel.height) * k;
+    const clear = clearOfKeepOuts(this.p.x, w * k, top, bottom, PIZZA_R * 0.5 * s);
+    k *= clear.k;
+    const dx = clear.x - this.p.x;
+    this.fitFor = { x: this.p.x, v: hudKeepOut.version };
+    this.label.setScale(k).setX(dx);
+    this.perkLabel.setScale(k).setX(dx).setY(this.label.y + (this.label.height - 10) * k);
     // stale, frozen or possessed: a line through the perk (it's switched off)
     this.strike.clear();
     if (this.p.perkOff && this.perkLabel.visible) {
       const pw = (this.perkLabel.width - 8) * k;
       const y = this.perkLabel.y + this.perkLabel.height * k * 0.52;
-      this.strike.lineStyle(6 * k, 0x2a1810, 1).lineBetween(-pw / 2 - 4, y, pw / 2 + 4, y);
-      this.strike.lineStyle(3 * k, 0xff8a6a, 1).lineBetween(-pw / 2 - 3, y, pw / 2 + 3, y);
+      this.strike.lineStyle(6 * k, 0x2a1810, 1).lineBetween(dx - pw / 2 - 4, y, dx + pw / 2 + 4, y);
+      this.strike.lineStyle(3 * k, 0xff8a6a, 1).lineBetween(dx - pw / 2 - 3, y, dx + pw / 2 + 3, y);
     }
   }
+  /** Where the lines were last fitted: its place on the table and the HUD's buttons then (refitted when either moves). */
+  private fitFor = { x: NaN, v: -1 };
 
   // ——— told by the rules (PizzaLook) ———
 
@@ -569,6 +579,7 @@ export class PizzaView implements PizzaLook {
     if (p.dead) this.shieldHolo.set(0, true);
     this.shieldHolo.update(dt);
     this.life?.update(dt);
+    if (this.label.visible && (this.fitFor.x !== p.x || this.fitFor.v !== hudKeepOut.version)) this.fitLabel();
     if (p.dead) return;
     // eyes track the most threatening foot
     const target = threatX === null ? Math.sin(this.bob * 0.6) * 0.4 : Phaser.Math.Clamp((threatX - p.x) / 200, -1, 1);
