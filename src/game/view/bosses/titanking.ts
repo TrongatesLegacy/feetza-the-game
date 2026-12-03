@@ -222,18 +222,18 @@ interface Crumble {
   stop(fade: boolean): void;
 }
 
-/** The fight's own screens (one Titan fight at a time a scene): the pull's and the shield's countdowns, the crumbling
- *  walls, and whether his sky chains are hidden. */
+/** The fight's own screens: the pull's and the shield's countdowns, the crumbling walls, and whether his sky chains
+ *  are hidden (kept by the fight, as its closure kept them). */
 interface Ui {
   timer: Countdown | null;
   shield: Countdown | null;
   crumble: Crumble | null;
   hidSky: boolean;
 }
-const uis = new WeakMap<Arena, Ui>();
-const uiOf = (v: Arena): Ui => {
-  let u = uis.get(v);
-  if (!u) uis.set(v, (u = { timer: null, shield: null, crumble: null, hidSky: false }));
+const uis = new WeakMap<Titan, Ui>();
+const uiOf = (tk: Titan): Ui => {
+  let u = uis.get(tk);
+  if (!u) uis.set(tk, (u = { timer: null, shield: null, crumble: null, hidSky: false }));
   return u;
 };
 
@@ -288,7 +288,7 @@ function pullTimer(v: Arena, title: string): Countdown {
 
 /** The walls crumble while he hauls: cracks branch across the stone, dust sifts down, pebbles fall, the pit rumbles. */
 function startCrumble(v: Arena, tk: Titan): Crumble {
-  const u = uiOf(v);
+  const u = uiOf(tk);
   const g = v.sc.add.graphics();
   v.underLayer.addAt(g, 0);
   const motes = v.sc.add.container(0, 0);
@@ -465,13 +465,13 @@ choreo<TitanBeat<Foot, Pizza>>('titanking', {
     v.fxLayer.add([glow, weak, hot, ring]);
     pullPics.set(p, { run, weak, glow, hot, ring, badge: null, stub: null });
   },
-  chainsUp: ({ f }, v) => {
+  chainsUp: ({ f, tk }) => {
     const sky = skyChainsOf(f);
     if (sky) {
       sky.setHidden(0, true);
       sky.setHidden(1, true);
       sky.setTension(1);
-      uiOf(v).hidSky = true;
+      uiOf(tk).hidSky = true;
     }
   },
   chainsGone: ({ tk }) => {
@@ -503,27 +503,27 @@ choreo<TitanBeat<Foot, Pizza>>('titanking', {
       v.quip(p.wx, p.wy - 80, 'SMASH THE LINK!', '#ffb070', 34);
     }
   },
-  pullTimer: ({ title }, v) => {
-    uiOf(v).timer = pullTimer(v, title);
+  pullTimer: ({ tk, title }, v) => {
+    uiOf(tk).timer = pullTimer(v, title);
   },
-  pullTimerGone: (_e, v) => {
-    const u = uiOf(v);
+  pullTimerGone: ({ tk }) => {
+    const u = uiOf(tk);
     u.timer?.destroy();
     u.timer = null;
   },
-  pullTick: ({ left, total }, v) => {
-    uiOf(v).timer?.update(left, total);
+  pullTick: ({ tk, left, total }) => {
+    uiOf(tk).timer?.update(left, total);
   },
   // (the arena's sand pours thick and stones rain out of the dark: it hears this beat)
   pullOn: (_e, v) => {
     quake(v, 2.5, 6);
   },
   crumble: ({ tk }, v) => {
-    const u = uiOf(v);
+    const u = uiOf(tk);
     u.crumble = startCrumble(v, tk);
   },
-  crumbleStop: ({ fade }, v) => {
-    uiOf(v).crumble?.stop(fade);
+  crumbleStop: ({ tk, fade }) => {
+    uiOf(tk).crumble?.stop(fade);
   },
   chainsTick: ({ f, tk, dt }, v) => {
     // lay the pull chains (and the broken stubs) every step; each weak link's place goes back to the fight
@@ -810,16 +810,16 @@ choreo<TitanBeat<Foot, Pizza>>('titanking', {
     sandBurst(v, f.cx, f.cy, 40);
     bigQuip(v, f, 'I AM UNCHAINED!', '#ffd27a', 56);
   },
-  shieldTimer: (_e, v) => {
-    uiOf(v).shield = pullTimer(v, 'PIERCE THE SHIELD');
+  shieldTimer: ({ tk }, v) => {
+    uiOf(tk).shield = pullTimer(v, 'PIERCE THE SHIELD');
   },
-  shieldTimerGone: (_e, v) => {
-    const u = uiOf(v);
+  shieldTimerGone: ({ tk }) => {
+    const u = uiOf(tk);
     u.shield?.destroy();
     u.shield = null;
   },
-  shieldTick: ({ left, total }, v) => {
-    uiOf(v).shield?.update(left, total);
+  shieldTick: ({ tk, left, total }) => {
+    uiOf(tk).shield?.update(left, total);
   },
   shieldUp: ({ f, d, made }, v) => {
     v.sfx('sfx_titanking_shieldup');
@@ -1009,8 +1009,8 @@ choreo<TitanBeat<Foot, Pizza>>('titanking', {
       }
     }
   },
-  skyEased: ({ f }, v) => {
-    const u = uiOf(v);
+  skyEased: ({ f, tk }) => {
+    const u = uiOf(tk);
     if (u.hidSky) skyChainsOf(f)?.setTension(0);
   },
   died: ({ f }, v) => {

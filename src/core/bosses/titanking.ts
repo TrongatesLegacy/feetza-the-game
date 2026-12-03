@@ -283,17 +283,17 @@ export type TitanBeat<F = FootState, P = PizzaState> =
   | { beat: 'theyFlee' }
   | { beat: 'unchained'; f: F }
   | { beat: 'chain'; f: F; p: Pull }
-  | { beat: 'chainsUp'; f: F }
+  | { beat: 'chainsUp'; f: F; tk: Titan }
   | { beat: 'chainsGone'; tk: Titan }
   /** The pull begins: the weak links light up with their counters; its countdown; the walls crumble (the arena's sand
    *  pours: 'pullOn'); each step's count and laying of the chains (the view hands back each weak link's place). */
   | { beat: 'pullBegin'; tk: Titan }
-  | { beat: 'pullTimer'; title: string }
-  | { beat: 'pullTimerGone' }
-  | { beat: 'pullTick'; left: number; total: number }
+  | { beat: 'pullTimer'; tk: Titan; title: string }
+  | { beat: 'pullTimerGone'; tk: Titan }
+  | { beat: 'pullTick'; tk: Titan; left: number; total: number }
   | { beat: 'pullOn'; tk: Titan }
   | { beat: 'crumble'; tk: Titan }
-  | { beat: 'crumbleStop'; fade: boolean }
+  | { beat: 'crumbleStop'; tk: Titan; fade: boolean }
   | { beat: 'chainsTick'; f: F; tk: Titan; dt: number }
   | { beat: 'hurryUp' }
   | { beat: 'heave'; p: Pull }
@@ -324,9 +324,9 @@ export type TitanBeat<F = FootState, P = PizzaState> =
    *  it (pierced), its green window ring, the banner; it's gone. */
   | { beat: 'shieldRoar' }
   | { beat: 'unchainedRoar'; f: F }
-  | { beat: 'shieldTimer' }
-  | { beat: 'shieldTimerGone' }
-  | { beat: 'shieldTick'; left: number; total: number }
+  | { beat: 'shieldTimer'; tk: Titan }
+  | { beat: 'shieldTimerGone'; tk: Titan }
+  | { beat: 'shieldTick'; tk: Titan; left: number; total: number }
   | { beat: 'shieldUp'; f: F; d: Dome; made: boolean }
   | { beat: 'shieldBanner'; f: F; tk: Titan; info: string }
   | { beat: 'domeGone'; d: Dome }
@@ -354,7 +354,7 @@ export type TitanBeat<F = FootState, P = PizzaState> =
   | { beat: 'taunt'; f: F; next: number }
   /** He goes down: his chains drop away with him (and his sky chains ease), he crumbles. */
   | { beat: 'dying'; tk: Titan }
-  | { beat: 'skyEased'; f: F }
+  | { beat: 'skyEased'; f: F; tk: Titan }
   | { beat: 'died'; f: F };
 
 const tell = (g: G, e: TitanBeat) => g.look.boss('titanking', e);
@@ -572,7 +572,7 @@ const titanking = (): TitanBrain => {
       const st = { x: pull.anchor[0], y: pull.anchor[1] };
       g.clock.tween({ targets: st, x: to[0], y: to[1], duration: 1300, ease: 'Quad.InOut', onUpdate: () => ((pull.anchor[0] = st.x), (pull.anchor[1] = st.y)) });
     }
-    tell(g, { beat: 'chainsUp', f });
+    tell(g, { beat: 'chainsUp', f, tk });
     bin.add(() => {
       tell(g, { beat: 'chainsGone', tk });
       pulls.length = 0;
@@ -589,12 +589,12 @@ const titanking = (): TitanBrain => {
     tell(g, { beat: 'pullBegin', tk });
     startCrumble(g);
     pullTimer(g, 'BREAK THE CHAINS');
-    bin.add(() => tell(g, { beat: 'pullTimerGone' }));
+    bin.add(() => tell(g, { beat: 'pullTimerGone', tk }));
     if (!pullsHit) wirePulls(f, g);
   };
 
   /** The pull's countdown (a stone tablet under the boss bar). */
-  const pullTimer = (g: G, title: string) => tell(g, { beat: 'pullTimer', title });
+  const pullTimer = (g: G, title: string) => tell(g, { beat: 'pullTimer', tk, title });
 
   /** The smacks on the chains: the weak link counts down, anywhere else on the chain just clanks. */
   let pullsHit = false;
@@ -667,7 +667,7 @@ const titanking = (): TitanBrain => {
   const stopCrumble = (g: G, fade: boolean) => {
     if (!crumbling) return;
     crumbling = false;
-    tell(g, { beat: 'crumbleStop', fade });
+    tell(g, { beat: 'crumbleStop', tk, fade });
   };
 
   // ——— the rocks ———
@@ -758,7 +758,7 @@ const titanking = (): TitanBrain => {
     const s3 = tk.p3;
     if (s3?.part !== 'A') return;
     s3.failing = true;
-    tell(g, { beat: 'pullTimerGone' });
+    tell(g, { beat: 'pullTimerGone', tk });
     const p = pulls.find((q) => !q.broken && q.s < 0) ?? pulls.find((q) => !q.broken);
     if (!p) return;
     g.dramatic(0.5);
@@ -823,7 +823,7 @@ const titanking = (): TitanBrain => {
   // ——— part B: the shield ———
   const beginShield = (f: Foot, g: G) => {
     if (tk.p3?.part !== 'A') return;
-    tell(g, { beat: 'pullTimerGone' });
+    tell(g, { beat: 'pullTimerGone', tk });
     stopCrumble(g, true);
     tk.p3 = { part: 'B', shield: false, downT: 0, swingT: 4, nextSide: rng.play() < 0.5 ? -1 : 1, hopT: 2.5, win: 0 };
     // the screen moment: he shakes, roars, the whole pit shakes with him (and the arena's lava flares)
@@ -849,11 +849,11 @@ const titanking = (): TitanBrain => {
     if (s3?.part !== 'B') return;
     s3.shield = true;
     s3.win = SHIELD_WINDOW[heat(g).rank];
-    tell(g, { beat: 'shieldTimerGone' });
+    tell(g, { beat: 'shieldTimerGone', tk });
     shieldUi = true;
-    tell(g, { beat: 'shieldTimer' });
+    tell(g, { beat: 'shieldTimer', tk });
     bin.add(() => {
-      tell(g, { beat: 'shieldTimerGone' });
+      tell(g, { beat: 'shieldTimerGone', tk });
       shieldUi = false;
     });
     f.shielded = true;
@@ -1154,13 +1154,13 @@ const titanking = (): TitanBrain => {
       g.spawnsPaused = false;
       if (shieldUi) {
         shieldUi = false;
-        tell(g, { beat: 'shieldTimerGone' });
+        tell(g, { beat: 'shieldTimerGone', tk });
       }
       stopCrumble(g, true);
       // his broken chains drop away with him
       tell(g, { beat: 'dying', tk });
       bin.flush();
-      tell(g, { beat: 'skyEased', f });
+      tell(g, { beat: 'skyEased', f, tk });
       // the run was lost under him (the scene clears the field): no victory crumble
       if (!g.alivePizzas().length) return;
       // the Titan king crumbles: stone shards, a flood of golden sand and his chains falling away
@@ -1175,7 +1175,7 @@ const titanking = (): TitanBrain => {
   function updatePull(f: Foot, dt: number, g: G, s: PartA): void {
     if (!s.failing) {
       s.left -= dt;
-      tell(g, { beat: 'pullTick', left: s.left, total: s.total });
+      tell(g, { beat: 'pullTick', tk, left: s.left, total: s.total });
       // rocks break off the roof
       s.rockT -= dt;
       if (s.rockT <= 0) {
@@ -1232,14 +1232,14 @@ const titanking = (): TitanBrain => {
     // run out and he slams the table, then the window starts again
     if (s.shield) {
       if (!bite?.dev.pulling) s.win -= dt;
-      if (shieldUi) tell(g, { beat: 'shieldTick', left: Math.max(0, s.win), total: SHIELD_WINDOW[h.rank] });
+      if (shieldUi) tell(g, { beat: 'shieldTick', tk, left: Math.max(0, s.win), total: SHIELD_WINDOW[h.rank] });
       if (s.win <= 0) {
         s.win = SHIELD_WINDOW[h.rank];
         titanSlam(f, g);
       }
     } else if (shieldUi) {
       shieldUi = false;
-      tell(g, { beat: 'shieldTimerGone' });
+      tell(g, { beat: 'shieldTimerGone', tk });
     }
     // a broken chain swings in, left and right in turn (not while his head is up, and not with his shield down)
     if (!swing && !bite && s.shield) {
