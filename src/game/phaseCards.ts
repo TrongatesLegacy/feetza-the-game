@@ -1,7 +1,7 @@
 // Phase intro cards: the first time a player reaches each phase of each boss and mini-boss, the fight pauses on
 // a card that says what's happening, what to hit and what happens if you don't, with pictures of the boss and
 // the actual targets drawn from the fight's own textures (src/ui/phaseCard.ts draws it). The words and picture
-// picks live with each fight, in its brain's `cards` (src/game/bosses/*.ts); a phase without one gets a card
+// picks live with each fight, in its brain's `cards` (src/core/bosses/*.ts); a phase without one gets a card
 // made from its `info`.
 
 import type { HeatId } from '../data/difficulty';

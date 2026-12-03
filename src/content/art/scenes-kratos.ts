@@ -1,4 +1,4 @@
-// Arenas for Kratos's nemesis bosses (src/game/nemesis.ts; the fights are in src/game/bosses/kratos.ts):
+// Arenas for Kratos's nemesis bosses (src/game/nemesis.ts; the fights are in src/core/bosses/titanking.ts and zeus.ts):
 // - The Titans' Prison (Kronos the Titan King, wave 88): the deepest pit of Tartarus. A colossal clock face is carved
 //   into the rock behind him, Titan chains as thick as pillars hang out of the dark, broken columns lean in from the
 //   sides and streams of golden sand (stolen time) pour down into the abyss. The clock's hands, the sand, the swaying

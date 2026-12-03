@@ -1,7 +1,7 @@
 // Kronos the Titan King (mini-boss, wave 88, Tartarus; met with the Kratos peel: src/game/nemesis.ts), in the core
 // (docs/core-split-plan.md, stage 6). His foot is src/content/feet/kratos.ts (art src/content/style/acts-f-3.ts, live
 // art src/content/styleLive/acts-f.ts with his chains to the sky, src/game/skyChains.ts); this fight's own art is
-// src/content/art/titanFight.ts. Zeus's fight and the rest of the Tartarus set are in src/game/bosses/kratos.ts. His
+// src/content/art/titanFight.ts. Zeus's fight and the rest of the Tartarus set are in src/core/bosses/zeus.ts. His
 // arena, the Titans' Prison (src/content/art/scene-titanking.ts), answers his moves through his beats ('glass',
 // 'devour', 'pullOn' / 'crumbleStop', 'shieldRoar'). The fight is a brain with the `Game` as its arena; each moment it
 // names is a beat (`TitanBeat` below) whose choreography is src/game/view/bosses/titanking.ts. His head's DEVOUR is

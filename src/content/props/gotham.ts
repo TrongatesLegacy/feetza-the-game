@@ -1,4 +1,4 @@
-// Props for Batpeel's Gotham (src/game/bosses/gotham.ts and src/content/live/gotham.ts): Bunion's Venom vials and the
+// Props for Batpeel's Gotham (src/core/bosses/gotham.ts and src/content/live/gotham.ts): Bunion's Venom vials and the
 // crack of a breaking pizza; the Jokester's joke boxes (gift and bomb), laughing-gas cloud, music note, and his
 // trick props (jack-in-the-box, cream pie, chattering teeth, a cartoon weight, the BANG! flag gun), his playing
 // card; and the rooftop's pizza-slice signal and rain clouds. Same style as src/art/eventArt.ts: thick ink outlines,

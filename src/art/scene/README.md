@@ -75,7 +75,7 @@ With Animated stages off nothing here runs: the still is wave 1 and must look co
 Every stage is a location (waves 1–4, the mini-boss arrives in wave 3) and an arena with the boss's id (wave 5).
 Arenas use this same kit and the same rules. An arena is its own place, not a reskin of the location; while it
 waits for its art, `PLACEHOLDER` in `src/art/backdrops.ts` lends it another place's. Boss fights drive their
-arenas through their own files (`src/game/bosses/*`): don't edit those. If a fight uses the backdrop (it calls
+arenas through their own files (`src/core/bosses/*`, heard through their beats): don't edit those. If a fight uses the backdrop (it calls
 `quake` or hides parts), keep the ids and layout constants it relies on where the old art had them.
 
 To redraw a place: write `src/content/art/scene-<id>.ts` with a `SceneSpec` and `registerKitScene`. Keep the old art

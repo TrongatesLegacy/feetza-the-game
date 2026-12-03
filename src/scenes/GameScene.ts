@@ -26,7 +26,6 @@ import { evictFootArt, footPortraitURL, pizzaPortraitURL, setArtWarmBusy, textur
 import { BackdropView } from '../game/BackdropView';
 import { packedReady, prepareLive, preparePacked, releaseLive } from '../game/liveBackdrop';
 import { backdropPack, dropBackdropsExcept, prefetchPack } from '../game/packs';
-import { sceneBrain } from '../game/bosses';
 import { bossAttached, bossPhased } from '../game/view/bosses/director';
 import { BossViews } from '../game/view/bosses';
 import '../game/view/bosses/fights';
@@ -338,7 +337,7 @@ export class GameScene extends Phaser.Scene implements Arena {
    *  and the scene's own flow (later slices of stage 5 move them). */
   private gameHost(): GameHost<Foot, Pizza> {
     return {
-      fights: { make: (id) => sceneBrain(id), arena: this },
+      fights: { make: () => null, arena: this },
       content: {
         parry: (f) => contentFx.parry(this, f),
         hit: (f, x, y, dealt, crit, source) => contentFx.hit(this, f, x, y, dealt, crit, source),

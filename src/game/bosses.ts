@@ -1,40 +1,24 @@
-// The fights by boss id: the ones in the core (src/core/bosses/fights.ts) and the ones not moved yet
-// (src/game/bosses/: one file per three stages, plus the shared kit), for the director (src/core/bosses/director.ts),
-// the phase cards and the boss lab.
+// The fights by boss id, for the phase cards and the boss lab: every fight is the core's (src/core/bosses/fights.ts),
+// run by the core's director (src/core/bosses/director.ts) with the `Game` as its arena.
 
-// ——— Nemesis stages: Batpeel's Gotham (src/game/nemesis.ts) ———
-import { brains as gotham } from './bosses/gotham';
-import type { Brain, PhaseCard } from './bosses/kit';
+import type { PhaseCard } from '../core/bosses/brain';
 import { FIGHTS } from '../core/bosses/fights';
 import { titanFightArt } from '../content/art/titanFight';
 import { jormCardArt } from './view/bosses/jormungandr';
 
-export type { Brain };
-
-const BRAINS: Record<string, () => Brain> = {};
-
-/** The phase cards' pictures of the fights in the core that draw their own (the fights not moved yet keep theirs on
- *  the brain: `cardArt`). */
+/** The phase cards' pictures of the fights that draw their own textures only once they start. */
 const CARD_ART: Record<string, () => Record<string, () => HTMLCanvasElement>> = { titanking: titanFightArt, jormungandr: jormCardArt };
-// ——— Nemesis stages: Batpeel's Gotham ———
-Object.assign(BRAINS, gotham);
 
 /** Dev boss lab: a boss's phase names and move info, without spawning it. */
 export function bossPhaseInfo(id: string, phases?: number): { names: string[]; info: string[]; fixed?: number; cards?: PhaseCard[]; cardArt?: () => Record<string, () => HTMLCanvasElement> } | null {
-  const scene = BRAINS[id]?.();
-  const b = FIGHTS[id]?.() ?? scene;
+  const b = FIGHTS[id]?.();
   if (!b) return null;
   if (phases) b.setPhases?.(phases);
   // a fixed phase count (Act 10's Sole Proprietor) doesn't read the arena
-  return { names: [...b.names], info: [...b.info], fixed: b.phases?.(null as never), cards: b.cards && [...b.cards], cardArt: scene?.cardArt?.bind(scene) ?? CARD_ART[id] };
+  return { names: [...b.names], info: [...b.info], fixed: b.phases?.(null as never), cards: b.cards && [...b.cards], cardArt: CARD_ART[id] };
 }
 
 /** Every boss and mini-boss with a fight (for checks that each phase has its card). */
 export function bossIds(): string[] {
-  return [...Object.keys(FIGHTS), ...Object.keys(BRAINS).filter((id) => !FIGHTS[id])];
-}
-
-/** A fight not moved into the core yet, by boss id (the director runs it with the scene as its arena). */
-export function sceneBrain(id: string): Brain | null {
-  return BRAINS[id]?.() ?? null;
+  return Object.keys(FIGHTS);
 }

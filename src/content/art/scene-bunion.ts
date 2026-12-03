@@ -23,10 +23,10 @@
 // - the rain: drops falling down the shaft from the grille, lit where they cross the moonlight, splashing in painted
 //   crowns on the floor and the table's puddles; drips off the walkways, the pipes and the vats' lids;
 // - the chains: links on a hanging rope with physics (and the punch bag on its spring) that swing and clank.
-// The fight drives it (the bunion brain in src/game/bosses/gotham.ts emits these): 'bunion-pump' (a vial fills: the
-// sludge churns hard, the portholes and lid seams flare, the tubes pulse and the gauges kick), 'bunion-surge' (all
-// three full: the portholes and seams strobe, the chains rattle), 'bunion-drain' (a vial drained: the glow gutters),
-// 'bunion-spent' (the Venom spent or the vials lost: the glow sinks low) and 'bunion-break' (THE BREAK: the chains
+// The fight drives it (the bunion fight's beats, src/core/bosses/gotham.ts): 'pumped' (a vial fills: the
+// sludge churns hard, the portholes and lid seams flare, the tubes pulse and the gauges kick), 'surge' (all
+// three full: the portholes and seams strobe, the chains rattle), 'drain' (a vial drained: the glow gutters),
+// 'spent' (the Venom spent or the vials lost: the glow sinks low) and 'break' (THE BREAK: the chains
 // jump). Lightning over the mouth now and then blazes the sky behind the grille and flashes down the shaft. The
 // caged lamp flickers; the dials' needles twitch with the pressure and kick at a pump. A stomp sends dust and grit
 // off the walls, swings the chains and the bag, slops the Venom and splashes the puddles. On the
@@ -34,6 +34,8 @@
 // (The old art is kept in scenes-gotham.ts and its old live layer in live/gotham.ts for the before/after page.)
 
 import Phaser from 'phaser';
+import type { BunionBeat } from '../../core/bosses/gotham';
+import type { BossViews } from '../../game/view/bosses';
 import {
   type Box,
   type Ctx,
@@ -2402,7 +2404,7 @@ registerKitScene(BUNION, (k) => {
     bubbles.spawn({ x: x + (crand() - 0.5) * P.r * 1.1, y: y0, vx: (crand() - 0.5) * 6, vy, life, r0: 1.4 + crand() * 1.2, r1: 2.4 + crand() * 2, a: 0.45, tint: 0xc0d080, fade: 0.1 });
   }
 
-  // ——— the fight, heard (src/game/bosses/gotham.ts, the bunion brain) ———
+  // ——— the fight, heard (src/core/bosses/gotham.ts, the bunion fight) ———
   const kickNeedles = (v: number) => needles.forEach((n) => (n.sp.v += v * (0.7 + crand() * 0.6)));
   const kickChains = (p: number) => {
     for (const c of chains) c.rope.kick((crand() < 0.5 ? -1 : 1) * (90 + crand() * 60) * p, -30 * p);
@@ -2450,17 +2452,21 @@ registerKitScene(BUNION, (k) => {
     shed(16, 0.6);
   };
   const ev = k.sc.events;
-  ev.on('bunion-pump', onPump);
-  ev.on('bunion-surge', onSurge);
-  ev.on('bunion-drain', onDrain);
-  ev.on('bunion-spent', onSpent);
-  ev.on('bunion-break', onBreak);
+  // the bunion fight (src/core/bosses/gotham.ts) tells the scene through its beats (a game scene's choreography,
+  // src/game/view/bosses/gotham.ts)
+  const views = (k.sc as unknown as { bossViews?: BossViews }).bossViews;
+  type Beat<K extends BunionBeat['beat']> = Extract<BunionBeat, { beat: K }>;
+  const offs = views
+    ? [
+        views.on<Beat<'pumped'>>('bunion', 'pumped', (e) => onPump(e.n)),
+        views.on<Beat<'surge'>>('bunion', 'surge', () => onSurge()),
+        views.on<Beat<'drain'>>('bunion', 'drain', (e) => onDrain(e.n)),
+        views.on<Beat<'spent'>>('bunion', 'spent', () => onSpent()),
+        views.on<Beat<'break'>>('bunion', 'break', () => onBreak()),
+      ]
+    : [];
   const unlisten = () => {
-    ev.off('bunion-pump', onPump);
-    ev.off('bunion-surge', onSurge);
-    ev.off('bunion-drain', onDrain);
-    ev.off('bunion-spent', onSpent);
-    ev.off('bunion-break', onBreak);
+    offs.forEach((off) => off());
     ev.off(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);

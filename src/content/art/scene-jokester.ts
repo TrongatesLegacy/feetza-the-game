@@ -28,14 +28,16 @@
 // - the strength tester: the puck leaps up its rail on a stomp (as high as the stomp was hard), rings the bell on a big
 //   one; and the rain coming in through the holes (drops, splashes, ripples), lightning in the holes now and then.
 // Also: the coaster car rattling across overhead now and then, balloons bobbing on their strings, confetti and popcorn
-// bouncing on a stomp, a mirror cracking (it mends slowly). The fight drives it (the jokester brain in
-// src/game/bosses/gotham.ts emits these): 'jokester-bomb' (a bomb blows: the face's eyes flare green, the laugh-track
-// box lights HA HA HA, the bulbs flash, the puck jumps) and 'jokester-phase' (his entrance and each new phase: all of
+// bouncing on a stomp, a mirror cracking (it mends slowly). The fight drives it (the jokester fight's beats in
+// src/core/bosses/gotham.ts): 'boom' (a bomb blows: the face's eyes flare green, the laugh-track
+// box lights HA HA HA, the bulbs flash, the puck jumps) and 'phase' (his entrance and each new phase: all of
 // that, the bulbs strobe, the carousel lurches and the coaster car is sent round). On the stages page the funhouse runs
 // a bomb and phase cycle on its own. (The old art is kept in scenes-gotham.ts and its old live layer in
 // live/gotham.ts for the before/after page.)
 
 import Phaser from 'phaser';
+import type { JokesterBeat } from '../../core/bosses/gotham';
+import type { BossViews } from '../../game/view/bosses';
 import {
   type Box,
   type Ctx,
@@ -2784,7 +2786,7 @@ registerKitScene(JOKESTER, (k) => {
     return { img: k.img(key, m.x0 + 10, m.top + 10, { into: fx, origin: [0, 0], alpha: 0 }), hold: 0, m };
   });
 
-  // ——— the fight, heard (src/game/bosses/gotham.ts, the jokester brain)
+  // ——— the fight, heard (src/core/bosses/gotham.ts, the jokester fight)
   const onBomb = () => {
     eyeFlare = Math.max(eyeFlare, 1);
     laughT = Math.max(laughT, 2.2);
@@ -2803,11 +2805,18 @@ registerKitScene(JOKESTER, (k) => {
     for (const h of JK.holes.slice(0, 2)) tossConfetti(h.x, h.y + 10, h.y + 30, 18, 0);
   };
   const ev = k.sc.events;
-  ev.on('jokester-bomb', onBomb);
-  ev.on('jokester-phase', onPhase);
+  // the jokester fight (src/core/bosses/gotham.ts) tells the scene through its beats (a game scene's choreography,
+  // src/game/view/bosses/gotham.ts)
+  const views = (k.sc as unknown as { bossViews?: BossViews }).bossViews;
+  type Beat<K extends JokesterBeat['beat']> = Extract<JokesterBeat, { beat: K }>;
+  const offs = views
+    ? [
+        views.on<Beat<'boom'>>('jokester', 'boom', () => onBomb()),
+        views.on<Beat<'phase'>>('jokester', 'phase', () => onPhase()),
+      ]
+    : [];
   const unlisten = () => {
-    ev.off('jokester-bomb', onBomb);
-    ev.off('jokester-phase', onPhase);
+    offs.forEach((off) => off());
     ev.off(Phaser.Scenes.Events.SHUTDOWN, unlisten);
   };
   ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);

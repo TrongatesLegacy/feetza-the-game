@@ -1,7 +1,7 @@
 // Batpeel's Gotham (a nemesis stage, src/game/nemesis.ts): with Batpeel equipped, Metropizza Rooftops becomes
 // Goth-Ham Rooftops and its two bosses change. Bunion (mini, wave 63) is a hulking wrestling boot pumped with
 // Venom; the Jokester (wave 65) is a prankster's winklepicker. Parodies with looks of our own. Their fights are in
-// src/game/bosses/gotham.ts and their art in src/content/art/gotham.ts. The stage's regular feet are Metropizza's.
+// src/core/bosses/gotham.ts and their art in src/content/art/gotham.ts. The stage's regular feet are Metropizza's.
 
 import type { FootType } from '../../data/feet';
 
