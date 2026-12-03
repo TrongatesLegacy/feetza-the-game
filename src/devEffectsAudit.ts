@@ -163,7 +163,7 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
     }
   };
   const r = g.core.run;
-  const was = { owned: { ...r.owned }, armed: [...r.armed], ability: g.core.ability, table: g.core.pizzas.map((p: AnyScene) => p.type.id) };
+  const was = { heat: r.heat, location: g.core.location, owned: { ...r.owned }, armed: [...r.armed], ability: g.core.ability, table: g.core.pizzas.map((p: AnyScene) => p.type.id) };
   const peelsBefore = [...save.peels];
   const metaBefore = { ...save.meta };
   const table = (ids: string[]) => {
@@ -243,15 +243,13 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
       if (!chipsOf(v).has(Source.Meta(m.id))) out.notShown.pizzeria.push(m.id);
     }
     // ——— the heats and the places (each shows on STATS: its own chips in its section) ———
-    const heatWas = r.heat;
-    const locWas = g.core.location;
     for (const h of HEATS) {
       adapt(`heat ${h.id}`, heatEffects(h.id));
       r.heat = h.id;
       const v: BuildView = g.statsView();
       if (!(v.sections.find((s) => s.id === 'heat')?.tiles ?? []).some((t) => t.from.some((c) => c.key === Source.Heat(h.id)))) out.runStats.push(`heat ${h.id}: no chip on STATS`);
     }
-    r.heat = heatWas;
+    r.heat = was.heat;
     for (const loc of new Set(STAGES.map((s) => s.location).concat(['hotgates']))) {
       const list = placeEffects(loc);
       if (!list.length) continue;
@@ -260,7 +258,7 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
       const v: BuildView = g.statsView();
       if (!(v.sections.find((s) => s.id === 'place')?.tiles ?? []).some((t) => t.from.some((c) => c.key === Source.Place(loc)))) out.runStats.push(`place ${loc}: no chip on STATS`);
     }
-    g.core.location = locWas;
+    g.core.location = was.location;
     // ——— the Golden Menu (each item shows in the shop) ———
     for (const it of GOLDEN_MENU) {
       out.counts.golden++;
@@ -271,6 +269,8 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
     save.meta = metaBefore;
     r.owned = was.owned;
     r.armed = was.armed;
+    r.heat = was.heat;
+    g.core.location = was.location;
     g.core.ability = was.ability;
     save.peels = peelsBefore;
     table(was.table);
