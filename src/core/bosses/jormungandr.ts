@@ -107,6 +107,8 @@ export interface Cycle<P = PizzaState> {
   venom: boolean;
   t0?: number;
   hx?: number;
+  /** How much of its standoff the head keeps (reach), eased so a pizza lost or added mid wind-up never makes it jump. */
+  k?: number;
   /** This surfacing is a frost breath, not a bite; its wind-up has begun; the blast has hit. */
   frost?: boolean;
   roared?: boolean;
@@ -462,7 +464,8 @@ const jormungandr = (): Brain<G> => {
         // line it will strike along runs down through the pizza; it keeps its aim on it as it sways)
         // (for a frost breath it stands further off, so the blast has a way to go across the table; either way, with a
         // pizza behind its own it keeps short of that one: reach)
-        const k = c.p && !c.p.dead ? reach(g, c.p, !!c.frost) : 1;
+        const kNow = c.p && !c.p.dead ? reach(g, c.p, !!c.frost) : 1;
+        const k = (c.k = ease(c.k ?? kNow, kNow, 3, dt));
         const want = c.p && !c.p.dead ? Math.max(HEAD_X_MIN, Math.min(HEAD_X_MAX, c.p.x - H.face * STRIKE_DX * (c.frost ? FROST_STANDOFF : 1) * k)) : homeX();
         c.hx = ease(c.hx ?? H.x, want, 3, dt);
         // (rearing back for a frost breath: further back from the pizza and its snout raised, but never so high its
