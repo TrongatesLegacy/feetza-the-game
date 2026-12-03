@@ -24,8 +24,8 @@
 // game clock (clockOf), never a Phaser tween.
 
 import type { PizzaPerk } from '../data/pizzaNames';
-import { Action, Hit, SlowStack, Target } from '../effects';
-import { ordinaryFoot, pickEnh } from '../effects/status';
+import { Action, Hit, SlowStack, Target, Unit, UnitKind } from '../effects';
+import { atStrength, ordinaryFoot } from '../effects/status';
 import type { FootState } from './foot';
 import type { LegendArena, LegendHost } from './legendHost';
 import type { PizzaState } from './pizza';
@@ -177,7 +177,7 @@ export class Act5Legends {
   /** Milkshake Max's brain freeze: every foot frozen (an ordinary one) or chilled (a boss, a mini-boss, a foot a fight
    *  moves by hand, with nothing slowing it). */
   private bury(dropped: PizzaState, src: PizzaState, perk: PizzaPerk): void {
-    const sec = pickEnh(ACT5.frozen, src.enhanced);
+    const sec = Unit.of(UnitKind.Seconds, atStrength(ACT5.frozen, src.enhanced, this.h.beyond(src)));
     const av: Avalanche = { dropped, src, frozen: [], chilled: [], sec, light: this.h.bossFight() };
     for (const f of this.a.allFeet()) {
       if (!f.alive || !f.hittable || f.zombieHold || f.brain.portal || f.brain.pigeon || f.y < -40) continue;

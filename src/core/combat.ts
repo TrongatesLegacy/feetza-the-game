@@ -15,7 +15,7 @@ import { markOf } from '../effects/status';
 import { guardAutoWear, slamSteps } from '../game/heatRules';
 import { legendHeatOk } from '../game/legendary';
 import { PeelGroup } from '../game/peelBus';
-import { hasRule, ruleOf, tableRule } from '../game/perkRules';
+import { hasRule, ruleAt, ruleOf, tableRule } from '../game/perkRules';
 import { DOUBLE_CAP } from '../game/Run';
 import { persist, save } from '../systems/save';
 import { labelOf } from './clickables';
@@ -284,12 +284,13 @@ export class Combat<F extends FootState, P extends PizzaState> {
     if (o.source === 'chain') this.g.tracker.emit('chainHit', {});
     // multipliers: overheats and marks, boss hunters, big-health hunters, stunned near Okonomiyaki
     dmg *= f.vuln * this.g.kit.dmgMult(f) * this.g.host.heroFootDmg(f, smack);
-    if (f.brain.marked) dmg *= Number(f.brain.marked) >= 3 ? 3 : 2;
+    // (Tandoori's mark at its strength; a fight's own mark, `true`, is ×2)
+    if (f.brain.marked) dmg *= Math.max(2, Number(f.brain.marked));
     dmg *= markOf(f, this.g.clock.now);
     if (f.isBossLike) dmg *= 1 + st.bossDmg;
     if (f.hp > f.maxHp * 0.5) dmg *= 1 + st.bigHurt;
     if (f.stunT > 0) {
-      const stunned = ruleOf(f.target, Rule.StunnedDmg);
+      const stunned = f.target && ruleAt(f.target, Rule.StunnedDmg, this.g.perkKit.beyond(f.target));
       if (stunned) dmg *= stunned;
     }
     dmg *= this.g.perkKit.damageMult(f, smack);
@@ -379,7 +380,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
       }
       if (st.chainChance > 0 && rng.play() < st.chainChance) this.chain(f, amount * st.chainDmg);
       if (st.splashDmg > 0) for (const q of this.g.feet) if (q !== f && q.hittable && Math.hypot(q.cx - f.cx, q.cy - f.cy) < 200) this.dealDamage(q, st.splashDmg, { source: 'splash', quiet: true });
-      const disarm = ruleOf(f.target, Rule.Disarm);
+      const disarm = f.target && ruleAt(f.target, Rule.Disarm, this.g.perkKit.beyond(f.target));
       if (disarm && !f.isBossLike) f.disarmT = disarm;
       if (f.hp > 0 && f.has(Trait.Dodge) && rng.play() < f.trait(Trait.Dodge).chance) f.dodge();
     } else if (o.source === 'slam' || o.source === 'trap' || o.source === 'olive' || o.source === 'cutter' || o.source === 'direct') {
@@ -744,7 +745,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     }
     const big = f.isBossLike || f.type.stompDmg >= 2;
     // Sicilian's thick crust (enhanced 45%); an enhanced Stromboli blocks 15% too
-    const thick = ruleOf(p, Rule.ThickCrust);
+    const thick = ruleAt(p, Rule.ThickCrust, this.g.perkKit.beyond(p));
     if (!pierce && thick && rng.play() < thick) {
       this.g.look.fx.quip(f.x, p.surfaceY - 130, 'THICK CRUST!', '#e0a050', 40);
       this.g.look.sfx('sfx_boing', { volume: 0.6, rate: 0.8 });
@@ -813,7 +814,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     // the possessed Diavola sets your own pizza alight
     if (p === this.g.possessedPizza && hasRule(p, Rule.HauntedFire)) this.g.clock.after(600, () => !p.dead && this.hitPizza(p, 1, 'CURSED FIRE!', '#c9a8ff'));
     // retaliation
-    const burns = p !== this.g.possessedPizza ? ruleOf(p, Rule.StompBurn) : undefined;
+    const burns = p !== this.g.possessedPizza ? ruleAt(p, Rule.StompBurn, this.g.perkKit.beyond(p)) : undefined;
     if (!f.native(Trait.ImmuneBurn) && (burns || st.stompBurn > 0)) {
       f.burnT = 4;
       f.burnDps = Math.max(f.burnDps, (burns ?? 0) + st.stompBurn);

@@ -8,7 +8,7 @@
 import { traitNums } from '../data/footTraits';
 import { Trait } from '../effects/trait';
 import { Rule } from '../effects/rule';
-import { hasRule, ruleOf } from '../game/perkRules';
+import { hasRule, ruleAt } from '../game/perkRules';
 import type { FootState } from './foot';
 import type { Game } from './game';
 import type { PizzaState } from './pizza';
@@ -55,9 +55,11 @@ export class Passives<F extends FootState, P extends PizzaState> {
     this.g.look.cutters(this.cutters);
   }
 
-  /** Marinara's garlic aura (6 dmg/s) and Tarte Flambée's heat over a hovering foot (3), half as much again when enhanced. */
+  /** Marinara's garlic aura (6 dmg/s) and Tarte Flambée's heat over a hovering foot (3), half as much again when
+   *  enhanced, and more with any other strength (ruleAt). */
   private auraDps(p: P, hovering: boolean): number {
-    return (ruleOf(p, Rule.Aura) ?? 0) + (hovering ? (ruleOf(p, Rule.HoverAura) ?? 0) : 0);
+    const x = this.g.perkKit.beyond(p);
+    return (ruleAt(p, Rule.Aura, x) ?? 0) + (hovering ? (ruleAt(p, Rule.HoverAura, x) ?? 0) : 0);
   }
 
   /** The auras' glow follows the table. */
@@ -138,7 +140,7 @@ export class Passives<F extends FootState, P extends PizzaState> {
       f.cheer = cheerers.some((c) => c !== f && Math.abs(c.x - f.x) < cheer.reach) ? cheer.speed : 0;
       if (!f.isBossLike) f.hurry = (g.hurryT > 0 ? g.hurryMult : 1) * g.kit.footPace(f);
       const t = f.target as P | null;
-      f.slowAbove = t && !t.dead ? (ruleOf(t, Rule.SlowAbove) ?? 0) : 0;
+      f.slowAbove = t && !t.dead ? (ruleAt(t, Rule.SlowAbove, g.perkKit.beyond(t)) ?? 0) : 0;
       if (tickGarlic && t && !t.dead && f.y > t.surfaceY - 300 && Math.abs(f.x - t.x) < t.radius * 1.1) {
         const dps = st.garlicDps + this.auraDps(t, f.state === 'hover');
         if (dps > 0 && !f.phased) g.combat.dealDamage(f, dps * 0.25, { source: 'garlic', quiet: true });
@@ -174,7 +176,7 @@ export class Passives<F extends FootState, P extends PizzaState> {
     }
     g.look.garlicPulse(glow);
     for (const p of g.alivePizzas()) {
-      const every = ruleOf(p, Rule.Regen);
+      const every = ruleAt(p, Rule.Regen, g.perkKit.beyond(p));
       if (!every) continue;
       p.regenTimer += dt;
       if (p.regenTimer >= every) {
@@ -218,12 +220,12 @@ export class Passives<F extends FootState, P extends PizzaState> {
       }
     }
     const t = f.target as P | null;
-    const mark = t && !t.dead ? ruleOf(t, Rule.MarkFirst) : undefined;
+    const mark = t && !t.dead ? ruleAt(t, Rule.MarkFirst, g.perkKit.beyond(t)) : undefined;
     if (t && mark && !t.flags.markedWave && !f.isBossLike) {
       t.flags.markedWave = true;
       f.brain.marked = mark;
       g.look.tint(f, 0xffb070);
-      g.look.fx.quip(f.x, f.cy - 130, mark >= 3 ? 'MARKED: TRIPLE DAMAGE' : 'MARKED: DOUBLE DAMAGE', '#ff8a3d', 32);
+      g.look.fx.quip(f.x, f.cy - 130, mark === 3 ? 'MARKED: TRIPLE DAMAGE' : mark === 2 ? 'MARKED: DOUBLE DAMAGE' : `MARKED: ×${Math.round(mark * 100) / 100} DAMAGE`, '#ff8a3d', 32);
     }
   }
 }

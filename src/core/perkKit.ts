@@ -7,8 +7,11 @@
 // the coils, the chest, the meteors, comets, meatballs, snowballs and lava bombs in flight); the view draws them.
 //
 // Strength: an enhanced pizza's perk counts 1.5 (about +50%), Napoletana adds 5% per copy, and Mystery Meat's perk is
-// "big" (counts half as much again). Run.perkCounts already sums the enhanced half, so table-wide perks read `c(perk)`;
-// perks tied to one pizza read `pk(p)`.
+// "big" (counts half as much again); a Séance's copy, a crowned pie and The Very First Slice add more. Run.perkCounts
+// already sums the enhanced half, so table-wide perks read `c(perk)`; perks tied to one pizza read `pk(p)`. A number a
+// one-off or a rule declares as Enh(plain, enhanced) grows with the rest of it through atStrength
+// (src/effects/status.ts): the one-offs read it with `at` (below), rules with ruleAt (src/game/perkRules.ts), by
+// `beyond(p)`, the strength beyond plain or enhanced. Counts and once-a-run things are read plain or enhanced (num).
 //
 // Gameplay randomness is rng.play (src/core/rng.ts); everything cosmetic is the view's (crand()). Gameplay timing
 // is on the game clock; the flights below are clock tweens of their state, with the same targets and props as the
@@ -35,13 +38,13 @@ import { PERK_TABLE } from '../game/perkStats';
 import { Custom, Factor, Flag, Look, type CustomId, type FactorId, type FlagId, type LookId } from '../game/perkEffects';
 import { pizzaOf } from '../effects/events';
 import { Rule } from '../effects/rule';
-import { boostOf, declares, hasRule, ruleOf } from '../game/perkRules';
-import { pickEnh, type MaybeEnh } from '../effects/status';
+import { boostOf, declares, hasRule, perksWith, pizzaWeight } from '../game/perkRules';
+import type { RuleId } from '../effects/rule';
+import { atStrength, beyond, ByStrength, ENHANCED_STRENGTH, pickEnh, type ByStrengthId, type MaybeEnh } from '../effects/status';
 import type { GameClock } from './clock';
 import type { FootState } from './foot';
 import type { LegendActs, LegendHost } from './legendHost';
 import type { PizzaState } from './pizza';
-import { Legends11 } from './legends11';
 import { ALL_PERKS, BORROW_POOL, ECHO_SKIP, MYSTERY_POOL, borrowLine, echoPerk, sinkPct } from './pizzaBorrow';
 import { rng } from './rng';
 import { Trait } from '../effects/trait';
@@ -50,11 +53,13 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 /** One of a list, by the gameplay roll (Phaser.Utils.Array.GetRandom's draw). */
 const pick = <T>(list: readonly T[]): T => list[Math.floor(rng.play() * list.length)];
 
-/** A number a one-off declares on its pizza (`Action.Custom(Custom.X, { key: … })`), its enhanced value if it has one. */
-const num = (n: CustomNums | undefined, key: string, enhanced = false): number => {
+/** A number a one-off declares on its pizza (`Action.Custom(Custom.X, { key: … })`), its enhanced value if it has one:
+ *  as declared (a count, a once-a-run number, a cap). */
+const num = (n: CustomNums | undefined, key: string, enhanced = false): number => pickEnh(declaredNum(n, key), enhanced);
+const declaredNum = (n: CustomNums | undefined, key: string): MaybeEnh<number> => {
   const v = n?.[key];
   if (v === undefined) throw new Error(`[perks] a one-off reads ${key}, which its pizza doesn't declare`);
-  return pickEnh(v, enhanced);
+  return v;
 };
 
 /** A one-off as its pizza declares it: the numbers on its action and the trigger it's in (an Every's seconds, an Nth's
@@ -262,7 +267,7 @@ export interface PerkLook {
   // ——— stomps ———
   shellShut: (f: FootState, p: PizzaState) => void;
   /** Granite Crust: the stone on the pie (then, an ordinary foot, its grey once it's stunned). */
-  stone: (f: FootState, p: PizzaState, boss: boolean) => void;
+  stone: (f: FootState, p: PizzaState, boss: boolean, sec: number) => void;
   stoned: (f: FootState) => void;
   halfStomp: (f: FootState, p: PizzaState, whole: number) => void;
   pieSplat: (f: FootState, p: PizzaState, s: Splat) => void;
@@ -428,6 +433,7 @@ export class PizzaPerkKit {
       c: (perk) => this.c(perk),
       granting: (perk) => this.with(perk),
       pk: (p) => this.pk(p),
+      beyond: (p) => this.beyond(p),
       bossFight: () => this.bossOn(),
       dealDamage: (f, n, source, knock, tag) => host.dealDamage(f, n, source, knock, tag),
       recompute: () => host.recompute(),
@@ -477,6 +483,7 @@ export class PizzaPerkKit {
       damage: () => this.run.stats.damage,
       wave: () => this.wave(),
       boost: () => this.boost(),
+      beyond: (ps) => this.beyondOf(ps),
       later: (ms, fn) => void this.clock.after(ms, fn),
       now: () => this.clock.now,
       // (Phantom Waltz's friendly ghost, or Second Rise's risen dough: src/core/legends4.ts)
@@ -535,13 +542,13 @@ export class PizzaPerkKit {
     [Custom.Whirlpool]: ({ foot }, n) => void (foot && this.whirlpool(foot, num(n, 'stun'))),
     [Custom.TripleBite]: ({ foot, pizza }, n) => void (foot && pizza && this.tripleBite(foot, pizza, num(n, 'hit'))),
     [Custom.Quake]: (fire, n) => void (fire.foot && this.quake(fire.foot, fire.k(), num(n, 'sec'))),
-    [Custom.Lose]: ({ foot, pizza }, n) => void (foot && pizza && this.lose(foot, pizza, num(n, 'sec', pizza.enhanced))),
+    [Custom.Lose]: ({ foot, pizza }, n) => void (foot && pizza && this.lose(foot, pizza, this.at(n, 'sec', pizza))),
     // Fire and Ice: frozen, then (once it thaws) burning
     [Custom.FrostFire]: (fire, n) => {
       const f = fire.foot;
       const p = fire.pizza;
       if (!f || !p) return;
-      const freeze = num(n, 'freeze', p.enhanced);
+      const freeze = this.at(n, 'freeze', p);
       if (!f.isBossLike) f.stun(freeze, true);
       this.view.frostFire(f, p, !f.isBossLike);
       const dps = num(n, 'dps') * fire.k();
@@ -574,7 +581,7 @@ export class PizzaPerkKit {
     [Custom.ShellShut]: ({ foot: f, pizza: p }, n) => {
       if (!f || !p) return false;
       const last = this.lastStomp.get(p) ?? -99;
-      if (this.a.now() - last >= num(n, 'within', p.enhanced)) return false;
+      if (this.a.now() - last >= this.at(n, 'within', p)) return false;
       this.view.shellShut(f, p);
       f.knock(num(n, 'knock'));
       return true;
@@ -587,7 +594,7 @@ export class PizzaPerkKit {
     // Granite Crust: the stomp turns to stone on the pie
     [Custom.Stone]: ({ foot, pizza }, n) => {
       if (!foot || !pizza) return false;
-      this.stone(foot, pizza, num(n, 'stun', pizza.enhanced), num(n, 'knock'));
+      this.stone(foot, pizza, this.at(n, 'stun', pizza), num(n, 'knock'));
       return true;
     },
     [Custom.GhostGuard]: ({ foot, ev }) => {
@@ -627,7 +634,7 @@ export class PizzaPerkKit {
     [Custom.ChorizoFlare]: ({ foot: f, pizza: t, ev }, n) => {
       if (!f || !t) return false;
       f.brain.chorizoT = Number(f.brain.chorizoT ?? 0) + ('dt' in ev ? ev.dt : 0);
-      if (Number(f.brain.chorizoT) < num(n, 'after', t.enhanced)) return;
+      if (Number(f.brain.chorizoT) < this.at(n, 'after', t, ByStrength.Pace)) return;
       f.brain.chorizoT = -99;
       f.burnT = Math.max(f.burnT, num(n, 'burn'));
       f.burnDps = Math.max(f.burnDps, num(n, 'dps'));
@@ -735,7 +742,7 @@ export class PizzaPerkKit {
     // Volcano Calzone: ×10 to every foot on the screen
     [Custom.Erupt]: ({ ev }, n) => {
       const p = pizzaOf(ev);
-      if (p) this.erupt(p, num(n, 'hit', p.enhanced));
+      if (p) this.erupt(p, this.at(n, 'hit', p));
     },
     // Olympian Feast: the gods say not today (once a run)
     [Custom.Olympian]: ({ ev }, n) => {
@@ -943,7 +950,36 @@ export class PizzaPerkKit {
   /** One pizza's own strength before Napoletana's boost (its seat on the ledger, src/core/build.ts, and pk): 1, +0.5
    *  enhanced, +Mystery Meat's; × 1.25 for a Séance's copy (Rule.Seance); × 1.5 crowned with saffron (CROWN). */
   weight(p: PizzaState): number {
-    return (1 + (p.enhanced ? 0.5 : 0) + (ruleOf(p, Rule.Mystery) ?? 0)) * (1 + (ruleOf(p, Rule.Seance) ?? 0)) * Legends11.crownMult(p);
+    return pizzaWeight(p);
+  }
+
+  /** One pizza's strength beyond plain or enhanced (status.ts `beyond`): Mystery Meat's, a Séance's copy's, a crown's,
+   *  × Napoletana's boost; 1 for a plain or enhanced pizza with none (exactly: its weight ÷ its own is 1). */
+  beyond(p: PizzaState): number {
+    return beyond(this.weight(p), p.enhanced) * this.boost();
+  }
+
+  /** The strongest of these pizzas' strength beyond plain or enhanced (a number one of them picks enhanced if any is
+   *  reads the strongest's): 1 for none. */
+  beyondOf(ps: readonly PizzaState[]): number {
+    return ps.length ? Math.max(...ps.map((p) => this.beyond(p))) : 1;
+  }
+
+  /** A table-wide rule's strength beyond plain or enhanced (tableRuleAt): the strongest pizza granting it, over what
+   *  the rule reads (enhanced when one of them is, or Mystery Meat's big perk: the run's enhancedPerks). */
+  tableBeyond(r: RuleId): number {
+    const perks = perksWith(r);
+    const ps = this.a.alivePizzas().filter((p) => perks.some((k) => grantsPerk(p, k)));
+    if (!ps.length) return 1;
+    const big = perks.some((k) => this.run.enhancedPerks.has(k));
+    return (Math.max(...ps.map((p) => this.weight(p))) / (big ? ENHANCED_STRENGTH : 1)) * this.boost();
+  }
+
+  /** A one-off's number at its strength (atStrength): its plain or enhanced value grown by the strength beyond that.
+   *  `of`: its pizza, or the pizzas whose strongest it reads (enhanced if any is). */
+  private at(n: CustomNums | undefined, key: string, of: PizzaState | readonly PizzaState[], how: ByStrengthId = ByStrength.Amount): number {
+    const ps = Array.isArray(of) ? (of as readonly PizzaState[]) : [of as PizzaState];
+    return atStrength(declaredNum(n, key), ps.some((p) => p.enhanced), this.beyondOf(ps), how);
   }
 
   /** The pizzas granting a perk now, by the bus's off-switch (grantsPerk: a possessed pizza's perk is the Ghost's, not
@@ -1408,7 +1444,7 @@ export class PizzaPerkKit {
   /** Granite Crust: the stomp turns to stone on the pie; the foot is knocked off and stunned (a boss is only blocked). */
   private stone(f: FootState, p: PizzaState, sec: number, knock: number): void {
     const boss = f.isBossLike;
-    this.view.stone(f, p, boss);
+    this.view.stone(f, p, boss, sec);
     if (!f.alive || boss) return;
     f.knock(knock);
     f.stun(sec);
@@ -1543,7 +1579,7 @@ export class PizzaPerkKit {
     this.view.inkSpray(f, this.bossOn());
     // (bosses and mini-bosses are only splattered; a foot a fight moves by hand keeps its place)
     if (f.isBossLike || f.puppet || f.brain.free) return;
-    const sec = num(n, 'sec', pies.some((p) => p.enhanced));
+    const sec = this.at(n, 'sec', pies);
     const have = this.inked.get(f);
     if (have) {
       have.until = Math.max(have.until, now + sec);
@@ -1661,7 +1697,7 @@ export class PizzaPerkKit {
     if (!sp || f.isBossLike) return false;
     this.splats.delete(p);
     const pies = this.with('pieSplat');
-    const sec = num(n, 'stun', pies.some((q) => q.enhanced));
+    const sec = this.at(n, 'stun', pies);
     f.knock(num(n, 'knock'));
     f.stun(sec);
     this.view.slip(f, p, pies);
@@ -1706,7 +1742,7 @@ export class PizzaPerkKit {
       const t = f.target;
       if (!grantsPerk(t, perk) || this.sootFor.get(f) === t) continue;
       this.sootFor.set(f, t);
-      this.soot(f, t, num(n, 'sec', t.enhanced));
+      this.soot(f, t, this.at(n, 'sec', t));
     }
   }
 
@@ -1862,7 +1898,7 @@ export class PizzaPerkKit {
       const t = f.target;
       if (!grantsPerk(t, perk) || t.flags.gorgonWave === this.wave()) continue;
       t.flags.gorgonWave = this.wave();
-      this.gaze(f, t, num(n, 'sec', t.enhanced), num(n, 'mult'));
+      this.gaze(f, t, this.at(n, 'sec', t), num(n, 'mult'));
     }
   }
 
@@ -1956,7 +1992,7 @@ export class PizzaPerkKit {
    *  while a pie grants the perk (`pies`: the bus's grant). Each ember glows, then looks for its foot, in turn. */
   private emberTick(pies: PizzaState[], n: CustomNums | undefined): void {
     if (!this.embers.length) return;
-    const dps = num(n, 'dps', pies.some((p) => p.enhanced)) * this.boost();
+    const dps = this.at(n, 'dps', pies);
     for (const e of this.embers) {
       if (e.done) continue;
       this.view.emberGlow(e);
@@ -2004,7 +2040,7 @@ export class PizzaPerkKit {
       const above = this.a.allFeet().filter((f) => f.alive && f.hittable && f.target === p && (f.state === 'hover' || f.state === 'descend') && f.y > 120 && !f.puppet && !f.brain.free);
       if (t >= num(n, 'every') && above.length) {
         this.harpyT.set(p, 0);
-        this.gust(p, above, num(n, 'push', p.enhanced));
+        this.gust(p, above, this.at(n, 'push', p));
       } else this.harpyT.set(p, t);
     }
   }
@@ -2217,7 +2253,7 @@ export class PizzaPerkKit {
       const f = this.a.allFeet().find((o) => o.alive && o.hittable && o.state === 'descend' && o.target === p && o.y > Math.max(420, p.surfaceY - 360) && !o.isBossLike && !o.puppet && !o.brain.free && !o.zombieHold && !(o.stunT > 0 && o.frozen) && !this.coiled.has(o));
       if (!f) continue;
       p.flags.coilWave = this.wave();
-      this.coil(f, p, num(n, 'sec', p.enhanced));
+      this.coil(f, p, this.at(n, 'sec', p));
     }
   }
 

@@ -53,6 +53,9 @@ export class Build<F extends FootState, P extends PizzaState> {
     const peelStats: PeelStats[] = [{ source: Source.Peel, effects: peelStatEffects(peel) }];
     // (the place's rules: the wave in play's place, or in the shop the next wave's)
     const L = g.run.buildLedger(seats, peelStats, enhanced, g.placeNow());
+    // (each pizza's line reads its strength with Napoletana's boost: Kitchen Sink's pick)
+    const boost = g.perkKit.boost();
+    for (const p of g.pizzas) p.boost = boost;
     g.kit.modifiers(L, g.alivePizzas().length);
     // the Ghost's possession turns the haunted pizza's perk against you
     const inv = g.possessedPizza?.ownPerk;

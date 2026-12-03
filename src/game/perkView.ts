@@ -700,10 +700,10 @@ export class PerkView implements PerkLook {
   }
 
   /** Granite Crust: the pie flashes grey and cracks, stone dust bursts off it. */
-  stone(f: FootState, p: PizzaState, boss: boolean): void {
+  stone(f: FootState, p: PizzaState, boss: boolean, sec: number): void {
     const a = this.a;
     const pic = pizzaPic(p);
-    pic.stoneFlash(boss ? 650 : p.enhanced ? 1500 : 1000);
+    pic.stoneFlash(boss ? 650 : Math.round(sec * 1000));
     pic.perkFired({ quip: false });
     a.quip(f.x, p.surfaceY - 150, 'TURNED TO STONE!', '#f2ece0', 44);
     a.sfx('sfx_gargoyle_stone', { volume: 0.75, rate: 1.15 });

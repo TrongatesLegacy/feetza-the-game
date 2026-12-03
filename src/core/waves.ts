@@ -13,7 +13,7 @@ import { ChargeFrom, GameEvent, Trick } from '../effects';
 import { Rule } from '../effects/rule';
 import { legendHeatOk } from '../game/legendary';
 import { applyNemesis } from '../game/nemesis';
-import { hasRule, ruleOf } from '../game/perkRules';
+import { hasRule, ruleAt, ruleOf } from '../game/perkRules';
 import { REROLL_BASE, backdropFor, escortArrival, escortOf, isBossWave, isMiniWave, locationFor, planWave } from '../game/Run';
 import { guardHits, guardRearm } from '../game/heatRules';
 import { markFootSeen, persist, save } from '../systems/save';
@@ -578,7 +578,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
     for (const p of g.alivePizzas()) {
       if (!p.freshOn) continue;
       // (the strongest Pickle Pie beside it)
-      let drain = drainBase * Math.min(1, ...g.neighbours(p).map((q) => ruleOf(q, Rule.Preserve) ?? 1));
+      let drain = drainBase * Math.min(1, ...g.neighbours(p).map((q) => ruleAt(q, Rule.Preserve, g.perkKit.beyond(q)) ?? 1));
       // fractional drain (Inferno 1.5x, Pickle Pie 0.5x) accumulates
       const acc = Number(p.flags.freshAcc ?? 0) + drain;
       drain = Math.floor(acc);

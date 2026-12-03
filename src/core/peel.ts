@@ -17,7 +17,7 @@ import { setNemesisPeel } from '../game/nemesis';
 import { PeelCustom, PeelFlag, peelParts, type PeelCustomId, type PeelFlagId } from '../game/peelEffects';
 import { PeelGroup, type PeelBusHost, type PeelSource } from '../game/peelBus';
 import { PeelFx } from '../game/peelFxEvents';
-import { tableRule } from '../game/perkRules';
+import { tableRuleAt } from '../game/perkRules';
 import { passiveBoost, setSlamMode } from '../game/slamMode';
 import type { DamageOpts } from './combat';
 import type { FootState } from './foot';
@@ -296,7 +296,7 @@ export class Peel<F extends FootState, P extends PizzaState> {
         if (st.freezeSlam) {
           f.stun(3, true);
           g.look.peelFx(PeelFx.Freeze, { foot: f });
-        } else if (!f.isBossLike) f.stun(tableRule(g.run.enhancedPerks, Rule.SlamStun));
+        } else if (!f.isBossLike) f.stun(tableRuleAt(g.run.enhancedPerks, Rule.SlamStun, g.perkKit.tableBeyond(Rule.SlamStun)));
       }
       if (st.freezeSlam) g.look.peelFx(PeelFx.SlamFreezeSound, {});
     }
@@ -348,7 +348,7 @@ export class Peel<F extends FootState, P extends PizzaState> {
               f.slowT = Math.max(f.slowT, 2);
               f.slowPct = Math.max(f.slowPct, 0.4);
             }
-            if (st.slamStun && !f.isBossLike && rng.play() < tableRule(g.run.enhancedPerks, Rule.SlamStun, 'b')) f.stun(1);
+            if (st.slamStun && !f.isBossLike && rng.play() < tableRuleAt(g.run.enhancedPerks, Rule.SlamStun, g.perkKit.tableBeyond(Rule.SlamStun), 'b')) f.stun(1);
           }
         }
         break;
@@ -512,7 +512,7 @@ export class Peel<F extends FootState, P extends PizzaState> {
         if (st.freezeSlam && f.alive) {
           f.stun(3, true);
           g.look.frost(f.cx, f.cy);
-        } else if (st.slamStun && f.alive && !f.isBossLike) f.stun(tableRule(g.run.enhancedPerks, Rule.SlamStun));
+        } else if (st.slamStun && f.alive && !f.isBossLike) f.stun(tableRuleAt(g.run.enhancedPerks, Rule.SlamStun, g.perkKit.tableBeyond(Rule.SlamStun)));
       }
       if (st.freezeSlam) g.look.sfx('sfx_freeze');
       g.look.fx.quip(W / 2, 420, 'PEEL SLAM!', '#ffd23f', 90, -4);

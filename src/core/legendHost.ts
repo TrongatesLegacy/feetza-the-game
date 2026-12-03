@@ -44,6 +44,8 @@ export interface LegendHost {
   granting(perk: PizzaPerk): PizzaState[];
   /** One pizza's strength (1, 1.5 enhanced, Mystery Meat's, × Napoletana's boost). */
   pk(p: PizzaState): number;
+  /** One pizza's strength beyond plain or enhanced (an Enh number grows by it: atStrength, src/effects/status.ts). */
+  beyond(p: PizzaState): number;
   bossFight(): boolean;
   dealDamage(f: FootState, amount: number, source: 'explode' | 'olive' | 'cutter' | 'direct', knock?: number, tag?: string): void;
   recompute(): void;

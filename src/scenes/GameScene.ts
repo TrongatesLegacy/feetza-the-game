@@ -1279,6 +1279,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       slices: p.slices,
       max: p.maxSlices - p.overSlices,
       pk: this.core.perkKit.pk(p),
+      x: this.core.perkKit.beyond(p),
       echo: hasRule(p, Rule.Echo),
       seance: hasRule(p, Rule.Seance),
       crowned: !!p.flags.crowned,

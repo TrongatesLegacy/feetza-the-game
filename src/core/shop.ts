@@ -21,7 +21,7 @@ import { Rule } from '../effects/rule';
 import { cardText, levelLine } from '../game/cardText';
 import { freshKitShop } from '../game/kitState';
 import { legendSpecialOpen } from '../game/legendary';
-import { hasRule, perkValue, ruleOf, tableRule } from '../game/perkRules';
+import { hasRule, perkValue, ruleAt, ruleOf, tableRule } from '../game/perkRules';
 import { awardMilestones, backdropFor, bestRarity, rarityOpen, specialPrice } from '../game/Run';
 import { cardCount, counterFreebie, counterPrice, dealBlock, dealCards, freeLunchReady, goldenPrice, happyHour, movePrice, rerollPrice, toppingPrice, usualCards } from '../game/shopDeals';
 import { usesMeter } from '../game/abilities';
@@ -1244,8 +1244,9 @@ export class Shop<F extends FootState, P extends PizzaState> {
     const slices = setupOf(save.meta, Setup.Slices);
     if (swapIndex !== undefined && this.g.pizzas[swapIndex]) {
       const old = this.g.pizzas[swapIndex];
-      // Pizza al Taglio refunds half its price when it leaves (enhanced: three quarters)
-      const refund = ruleOf(old, Rule.Refund);
+      // Pizza al Taglio refunds half its price when it leaves (enhanced: three quarters; more with any other strength,
+      // never more than it cost)
+      const refund = ruleAt(old, Rule.Refund, this.g.perkKit.beyond(old));
       if (refund && old.flags.paid) {
         const back = Math.round(Number(old.flags.paid) * refund);
         this.g.run.coins += back;

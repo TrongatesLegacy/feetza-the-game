@@ -81,6 +81,9 @@ export class PizzaState {
   baseY: number;
   /** Taken off the table (swapped, sold, or its scene torn down): nothing more happens to it. */
   removed = false;
+  /** Napoletana's (and The Very First Slice's) boost to its perk, as the run's stats last had it (Build.compute): its
+   *  line reads its strength with it (Kitchen Sink's pick). */
+  boost = 1;
 
   constructor(type: PizzaType, x: number, y: number, scale: number, slices: number, clock: () => GameClock) {
     this.type = type;

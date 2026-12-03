@@ -302,6 +302,8 @@ export interface ActionHost {
   damage(): number;
   wave(): number;
   boost(): number;
+  /** The strength beyond plain or enhanced (status.ts `beyond`) of the strongest of these pizzas: 1 for none. */
+  beyond(pizzas: readonly Pizza[]): number;
   later(ms: number, fn: () => void): void;
   summon(ally: AllyId, fire: Fire): void;
   /** A look the view plays for an action that ran (the item's look for its kind). */
@@ -404,7 +406,7 @@ function runOne(a: ActionData, host: ActionHost, fire: Fire): boolean {
             ? Math.max(p.min, ('coins' in ev ? ev.coins : 0) * p.m)
             : p.p === 'earned'
               ? Math.round(('earned' in ev ? ev.earned : 0) * p.share * fire.k())
-              : Math.round(fire.pizzas.reduce((t, q) => t + host.tunaTips('wave' in ev ? ev.wave : host.wave(), q.enhanced), 0) * host.boost());
+              : Math.round(fire.pizzas.reduce((t, q) => t + host.tunaTips('wave' in ev ? ev.wave : host.wave(), q.enhanced) * host.beyond([q]), 0));
       host.tips(n, a.at, fire);
       return true;
     }
@@ -430,7 +432,7 @@ function runOne(a: ActionData, host: ActionHost, fire: Fire): boolean {
     case 'stone': {
       const f = momentFoot(a.at, fire);
       if (!f) return false;
-      return applyStatus(statusOf(a), f, { k: fire.k(), enhanced: enhancedOf(fire), damage: host.damage() });
+      return applyStatus(statusOf(a), f, { k: fire.k(), x: host.beyond(fire.pizza ? [fire.pizza] : fire.pizzas), enhanced: enhancedOf(fire), damage: host.damage() });
     }
     case 'summon':
       host.summon(a.ally, fire);

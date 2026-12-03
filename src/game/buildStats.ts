@@ -12,7 +12,7 @@
 import type { Ability, AbilityKind, AbilityPart } from './abilities';
 import type { ActionData } from '../effects/actions';
 import type { FootTargetData } from '../effects/targets';
-import { pickEnh } from '../effects/status';
+import { atStrength, ByStrength, Enh, ENHANCED_STRENGTH, pickEnh, type ByStrengthId } from '../effects/status';
 import { describeAbility, throwCount } from './abilities';
 import type { Stats } from '../data/upgrades';
 import { baseStats, kindOf, UpgradeKind } from '../data/upgrades';
@@ -159,6 +159,8 @@ export interface TablePizza {
   max: number;
   /** Its perk's strength (1, 1.5 enhanced, Napoletana's boost). */
   pk: number;
+  /** Its strength beyond plain or enhanced (the kit's beyond: 1 with nothing else), which its Enh numbers grow by. */
+  x: number;
   /** An Echo Slice (its perk is the one it's copying; its line says which). */
   echo?: boolean;
   /** A Séance (its perk is the one it channels; its line says which). */
@@ -322,6 +324,19 @@ function fxDamage(fx: readonly ActionData[], dmg: number, auto: number, fromAbil
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
+/** Cajun Shrimp's slam stun at the table's strength (the kit's tableBeyond): enhanced when one granting it is, grown by
+ *  the strongest one's strength beyond that. */
+function slamStunSec(pizzas: readonly TablePizza[]): number {
+  const ps = pizzas.filter((p) => p.perk === 'slamStun');
+  if (!ps.length) return 1.5;
+  const enhanced = ps.some((p) => p.enhanced);
+  const x = Math.max(...ps.map((p) => p.pk)) / (enhanced ? ENHANCED_STRENGTH : 1);
+  return Math.round(atStrength(Enh(1.5, 2.5), enhanced, x) * 100) / 100;
+}
+/** A number a perk declares plain or enhanced, at the pizza's strength, as the rules read it (atStrength). */
+const atP = (plain: number, enhanced: number, p: TablePizza, how: ByStrengthId = ByStrength.Amount, cap?: number): number => atStrength(Enh(plain, enhanced), p.enhanced, p.x, how, cap);
+/** The same in seconds or a multiplier, to two places (as the tile shows it). */
+const atP2 = (plain: number, enhanced: number, p: TablePizza, how?: ByStrengthId): number => Math.round(atP(plain, enhanced, p, how) * 100) / 100;
 /** Meteorite Margherita's meteor as its pizza declares it: its hit (× smack damage) and how often it falls. */
 const meteor = () => {
   const m = oneOff('meteor', Custom.Meteor);
@@ -474,8 +489,7 @@ export function buildView(inp: BuildInput): BuildView {
   let aura = 0;
   const auraFrom: Src[] = [];
   for (const p of inp.pizzas) {
-    const k = p.enhanced ? 1.5 : 1;
-    const v = (p.perk === 'garlic' ? 6 * k : 0) + (p.perk === 'heatAbove' ? 3 * k : 0);
+    const v = (p.perk === 'garlic' ? atP(6, 9, p) : 0) + (p.perk === 'heatAbove' ? atP(3, 4.5, p) : 0);
     if (v > aura) aura = v;
     if (v > 0) auraFrom.push({ key: `pizza:${p.id}`, name: p.name, img: p.img, tone: 'up', tip: p.line });
   }
@@ -732,9 +746,9 @@ export function buildView(inp: BuildInput): BuildView {
   const bites = oneOff('tripleBite', Custom.TripleBite).nth;
   for (const p of inp.pizzas.filter((q) => q.perk === 'tripleBite')) dmgTiles.push({ label: 'Three bites', num: bites === undefined ? 0 : pickEnh(bites, p.enhanced), fmt: 'int', pre: 'every ', post: ' smacks', icon: '🐕', tone: 'up', from: [pzSrc(p)], note: 'the smack bites three times' });
   const gaze = oneOff('gorgonGaze', Custom.GorgonTick).n;
-  for (const p of inp.pizzas.filter((q) => q.perk === 'gorgonGaze')) dmgTiles.push({ label: 'Stone gaze', num: pickEnh(gaze.mult, false), fmt: 'x', icon: '🐍', tone: 'up', from: [pzSrc(p)], note: `the first foot over ${p.name} each wave, stone for ${pickEnh(gaze.sec, p.enhanced)}s` });
+  for (const p of inp.pizzas.filter((q) => q.perk === 'gorgonGaze')) dmgTiles.push({ label: 'Stone gaze', num: pickEnh(gaze.mult, false), fmt: 'x', icon: '🐍', tone: 'up', from: [pzSrc(p)], note: `the first foot over ${p.name} each wave, stone for ${r1(atStrength(gaze.sec, p.enhanced, p.x))}s` });
   const embers = inp.pizzas.filter((p) => p.perk === 'emberTrail');
-  if (embers.length) dmgTiles.push({ label: 'Embers', num: Math.round(6 * (embers.some((p) => p.enhanced) ? 1.5 : 1) * inp.boost), fmt: 'int', post: '/s', icon: '🔥', tone: 'up', from: embers.map(pzSrc), note: 'kills leave embers; the next foot through burns 3s' });
+  if (embers.length) dmgTiles.push({ label: 'Embers', num: Math.round(6 * (embers.some((p) => p.enhanced) ? 1.5 : 1) * Math.max(...embers.map((p) => p.x))), fmt: 'int', post: '/s', icon: '🔥', tone: 'up', from: embers.map(pzSrc), note: 'kills leave embers; the next foot through burns 3s' });
   // the Epic milestones: Rainbow Bridge, Skald's Saga, Frostbite, Surtr's Ember Crust
   const bridge = pickEnh(oneOff('bridgeLane', Custom.BridgeUp).n.pct, false) * 100;
   for (const p of inp.pizzas.filter((q) => q.perk === 'bridgeLane')) dmgTiles.push({ label: 'Rainbow bridge', num: Math.round(bridge * p.pk), fmt: 'pct', pre: '+', icon: '🌈', tone: 'up', from: [pzSrc(p)], note: 'to feet in the lane it bridges each wave' });
@@ -748,7 +762,7 @@ export function buildView(inp: BuildInput): BuildView {
     dmgTiles.push({ label: 'Burning spreads', num: n, fmt: 'int', pre: 'to ', post: n === 1 ? ' foot' : ' feet', icon: '🌋', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'surtrSpread').map(pzSrc), note: "a burning foot's fire leaps on as it dies" });
   }
   if (inp.pizzas.some((q) => q.perk === 'stunVuln')) claim('stunVuln');
-  for (const p of inp.pizzas.filter((q) => q.perk === 'stunVuln')) dmgTiles.push({ label: 'vs stunned feet', num: p.enhanced ? 1.75 : 1.5, fmt: 'x', icon: '😵', tone: 'up', from: [pzSrc(p)], note: `over ${p.name}` });
+  for (const p of inp.pizzas.filter((q) => q.perk === 'stunVuln')) dmgTiles.push({ label: 'vs stunned feet', num: atP2(1.5, 1.75, p, ByStrength.Mult), fmt: 'x', icon: '😵', tone: 'up', from: [pzSrc(p)], note: `over ${p.name}` });
   if (Math.abs(inp.waveMult - 1) > 0.001) dmgTiles.push({ label: inp.inWave ? 'This wave' : 'Next wave', num: inp.waveMult, fmt: 'x', icon: '🌙', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'actStart' || p.perk === 'nightDmg' || p.perk === 'postBoss').map(pzSrc), note: 'every hit' });
   if (inp.hero.all !== 1) dmgTiles.push({ label: 'Hero passive', num: inp.hero.all, fmt: 'x', icon: '🦸', tone: inp.hero.all > 1 ? 'up' : 'down', from: [{ key: 'peel', name: inp.peel.name, img: inp.peel.img, tone: 'up' }], note: 'every hit' });
   const reachNow = st.radius * inp.hero.reach;
@@ -776,7 +790,7 @@ export function buildView(inp: BuildInput): BuildView {
   if (Math.abs(st.speedMult - 1) > 0.001) cc.push({ label: st.speedMult < 1 ? 'Feet slower' : 'Feet faster', num: pct(Math.abs(1 - st.speedMult)), fmt: 'pct', icon: st.speedMult < 1 ? '🐌' : '🏃', tone: tone('speedMult'), from: from('speedMult') });
   if (Math.abs(st.footHp - 1) > 0.001) cc.push(statTile('footHp'));
   if (st.freezeSlam) cc.push({ label: a && !usesMeter ? `${a.name} chills` : 'Slam freezes', num: a && !usesMeter ? 40 : 3, fmt: a && !usesMeter ? 'pct' : 'sec', icon: '⏳', tone: 'up', from: from('freezeSlam'), note: a && !usesMeter ? 'for 2s' : 'every foot' });
-  if (st.slamStun) cc.push({ label: a && !usesMeter ? `${a.name} stuns` : 'Slam stuns', num: inp.pizzas.some((p) => p.perk === 'slamStun' && p.enhanced) ? 2.5 : 1.5, fmt: 'sec', icon: '🦐', tone: 'up', from: from('slamStun') });
+  if (st.slamStun) cc.push({ label: a && !usesMeter ? `${a.name} stuns` : 'Slam stuns', num: slamStunSec(inp.pizzas), fmt: 'sec', icon: '🦐', tone: 'up', from: from('slamStun') });
   for (const pr of inp.procs) {
     const cl = pr.part.acts.find((e) => e.a === 'stun' || e.a === 'freeze' || e.a === 'slow' || e.a === 'knock' || e.a === 'mark');
     if (!cl || !('at' in cl) || !('to' in cl.at)) continue;
@@ -791,34 +805,34 @@ export function buildView(inp: BuildInput): BuildView {
     cc.push({ label: u.name, num, fmt, pre: t.t === 'every' ? 'every ' : undefined, text: t.t === 'stomp' ? 'ON A STOMP' : 'EACH WAVE', icon: u.icon, tone: 'up', from: [topSrc(u.id, pr.lvl)], note: `${t.t === 'smack' ? 'of smacks' : t.t === 'kill' ? 'of kills' : when}: ${what}` });
   }
   const perkCc: Partial<Record<PizzaPerk, (p: TablePizza) => Tile>> = {
-    slowAbove: (p) => ({ label: 'Slow above', num: p.enhanced ? 38 : 25, fmt: 'pct', icon: '🌿', tone: 'up', from: [pzSrc(p)], note: `feet over ${p.name}` }),
+    slowAbove: (p) => ({ label: 'Slow above', num: Math.round(atP(25, 38, p, ByStrength.Amount, 60)), fmt: 'pct', icon: '🌿', tone: 'up', from: [pzSrc(p)], note: `feet over ${p.name}` }),
     slowWait: (p) => ({ label: 'Waiting feet slow', num: Math.round(10 * p.pk), fmt: 'pct', post: '/s', icon: '🐢', tone: 'up', from: [pzSrc(p)], note: `over ${p.name}, up to 60%` }),
     timeStop: () => ({ label: 'Time stop', num: Math.min(5, 3 * inp.c('timeStop')), fmt: 'sec', icon: '⏱️', tone: 'up', from: inp.pizzas.filter((q) => q.perk === 'timeStop').map(pzSrc), note: 'feet frozen as each wave starts' }),
-    firstFreeze: (p) => ({ label: 'First stomper frozen', num: p.enhanced ? 3 : 2, fmt: 'sec', icon: '🐟', tone: 'up', from: [pzSrc(p)] }),
-    slipStomp: (p) => ({ label: 'Stompers slip', num: p.enhanced ? 0.8 : 0.5, fmt: 'sec', icon: '🍅', tone: 'up', from: [pzSrc(p)], note: `on ${p.name}` }),
+    firstFreeze: (p) => ({ label: 'First stomper frozen', num: atP2(2, 3, p), fmt: 'sec', icon: '🐟', tone: 'up', from: [pzSrc(p)] }),
+    slipStomp: (p) => ({ label: 'Stompers slip', num: atP2(0.5, 0.8, p), fmt: 'sec', icon: '🍅', tone: 'up', from: [pzSrc(p)], note: `on ${p.name}` }),
     stickyStomp: (p) => ({ label: 'Sticky stompers', num: Math.round(40 * p.pk), fmt: 'pct', icon: '🍯', tone: 'up', from: [pzSrc(p)], note: 'slower for 3s' }),
     honeyStomp: (p) => ({ label: 'Hot honey', num: Math.round(40 * p.pk), fmt: 'pct', icon: '🍯', tone: 'up', from: [pzSrc(p)], note: `stompers slowed and burn ${Math.round(dmg * p.pk)}/s` }),
-    frostFire: (p) => ({ label: 'Fire and ice', num: p.enhanced ? 2 : 1.5, fmt: 'sec', icon: '🧊', tone: 'up', from: [pzSrc(p)], note: 'stompers frozen, then burned' }),
+    frostFire: (p) => ({ label: 'Fire and ice', num: atP2(1.5, 2, p), fmt: 'sec', icon: '🧊', tone: 'up', from: [pzSrc(p)], note: 'stompers frozen, then burned' }),
     knockAbove: (p) => ({ label: 'Knockback above', num: 1 + 0.4 * p.pk, fmt: 'x', icon: '🌪️', tone: 'up', from: [pzSrc(p)], note: `over ${p.name}` }),
-    fondueStick: (p) => ({ label: 'Stuck in fondue', num: p.enhanced ? 0.5 : 0.3, fmt: 'sec', icon: '🫕', tone: 'up', from: [pzSrc(p)], note: `stompers of ${p.name}` }),
+    fondueStick: (p) => ({ label: 'Stuck in fondue', num: atP2(0.3, 0.5, p), fmt: 'sec', icon: '🫕', tone: 'up', from: [pzSrc(p)], note: `stompers of ${p.name}` }),
     roofKnock: (p) => ({ label: 'Knockback above', num: 1 + 0.08 * p.pk, fmt: 'x', icon: '🌿', tone: 'up', from: [pzSrc(p)], note: `over ${p.name}` }),
-    stoneStomp: (p) => ({ label: 'Turned to stone', num: p.enhanced ? 1.5 : 1, fmt: 'sec', icon: '🗿', tone: 'up', from: [pzSrc(p)], note: `once a wave a stomp on ${p.name} is blocked, its stomper stunned` }),
+    stoneStomp: (p) => ({ label: 'Turned to stone', num: atP2(1, 1.5, p), fmt: 'sec', icon: '🗿', tone: 'up', from: [pzSrc(p)], note: `once a wave a stomp on ${p.name} is blocked, its stomper stunned` }),
     danceBeat: () => ({ label: 'Dance beat', num: Math.round(30 / Math.max(1e-6, inp.c('danceBeat'))), fmt: 'sec', pre: 'every ', icon: '🪩', tone: 'up', from: inp.pizzas.filter((q) => q.perk === 'danceBeat').map(pzSrc), note: 'every foot 30% slower for 2s' }),
-    inkSpray: (p) => ({ label: 'Ink spray', num: p.enhanced ? 2.5 : 1.5, fmt: 'sec', icon: '🦑', tone: 'up', from: [pzSrc(p)], note: 'smacked feet lose their lane and wander' }),
+    inkSpray: (p) => ({ label: 'Ink spray', num: atP2(1.5, 2.5, p), fmt: 'sec', icon: '🦑', tone: 'up', from: [pzSrc(p)], note: 'smacked feet lose their lane and wander' }),
     snowball: (p) => ({ label: 'Snowball', num: p.enhanced ? 5 : 8, fmt: 'int', pre: 'every ', post: ' smacks', icon: '☃️', tone: 'up', from: [pzSrc(p)], note: 'freezes the foot nearest the table 2s' }),
-    pieSplat: (p) => ({ label: 'Pie splat', num: p.enhanced ? 1.5 : 1, fmt: 'sec', icon: '🥧', tone: 'up', from: [pzSrc(p)], note: 'kills leave a splat; the next foot on it slips' }),
+    pieSplat: (p) => ({ label: 'Pie splat', num: atP2(1, 1.5, p), fmt: 'sec', icon: '🥧', tone: 'up', from: [pzSrc(p)], note: 'kills leave a splat; the next foot on it slips' }),
     // the Legendaries (step 5): Silver Service's tray
     hearthRoar: () => ({ label: 'Hearth roar', num: Math.round(25 / Math.max(1e-6, inp.c('hearthRoar'))), fmt: 'sec', pre: 'every ', icon: '🔥', tone: 'up', from: inp.pizzas.filter((q) => q.perk === 'hearthRoar').map(pzSrc), note: 'every foot stunned 2s (bosses slowed), then every hit +30% for 4s' }),
     silverTray: () => ({ label: 'Silver service', num: r1(15 / Math.max(1e-6, inp.c('silverTray'))), fmt: 'sec', pre: 'every ', icon: '🍽️', tone: 'up', from: inp.pizzas.filter((q) => q.perk === 'silverTray').map(pzSrc), note: 'a silver tray bats every diving foot back up' }),
     steamVent: () => ({ label: 'Steam vents', num: r1(20 / Math.max(1e-6, inp.c('steamVent'))), fmt: 'sec', pre: 'every ', icon: '♨️', tone: 'up', from: inp.pizzas.filter((q) => q.perk === 'steamVent').map(pzSrc), note: 'every diving foot blown back up' }),
-    sootAbove: (p) => ({ label: 'Lost in soot', num: p.enhanced ? 3 : 2, fmt: 'sec', icon: '🧹', tone: 'up', from: [pzSrc(p)], note: `feet arriving over ${p.name} can't dive` }),
-    mazeLost: (p) => ({ label: 'Lost in the maze', num: p.enhanced ? 3 : 2, fmt: 'sec', pre: '+', icon: '🌀', tone: 'up', from: [pzSrc(p)], note: `feet that stomp ${p.name} dive later, in another lane` }),
+    sootAbove: (p) => ({ label: 'Lost in soot', num: atP2(2, 3, p), fmt: 'sec', icon: '🧹', tone: 'up', from: [pzSrc(p)], note: `feet arriving over ${p.name} can't dive` }),
+    mazeLost: (p) => ({ label: 'Lost in the maze', num: atP2(2, 3, p), fmt: 'sec', pre: '+', icon: '🌀', tone: 'up', from: [pzSrc(p)], note: `feet that stomp ${p.name} dive later, in another lane` }),
     sirenSong: () => ({ label: "Siren's song", num: r1(25 / Math.max(1e-6, inp.c('sirenSong'))), fmt: 'sec', pre: 'every ', icon: '🧜', tone: 'up', from: inp.pizzas.filter((q) => q.perk === 'sirenSong').map(pzSrc), note: 'every foot enchanted 1.5s (bosses slowed)' }),
-    harpyGust: (p) => ({ label: 'Harpy gust', num: p.enhanced ? 150 : 100, fmt: 'int', post: 'px', icon: '🪶', tone: 'up', from: [pzSrc(p)], note: `every 5s, feet over ${p.name} blown back up` }),
+    harpyGust: (p) => ({ label: 'Harpy gust', num: Math.round(atP(100, 150, p)), fmt: 'int', post: 'px', icon: '🪶', tone: 'up', from: [pzSrc(p)], note: `every 5s, feet over ${p.name} blown back up` }),
     whirlpool: () => ({ label: 'Whirlpool', num: pct(Math.min(0.4, 0.1 * inp.c('whirlpool'))), fmt: 'pct', icon: '🌊', tone: 'up', from: inp.pizzas.filter((q) => q.perk === 'whirlpool').map(pzSrc), note: 'of smacks stun the foot 1.5s' }),
     fenrirHowl: (p) => ({ label: "Fenrir's howl", num: 0, fmt: 'text', text: 'ON A LOSS', icon: '🐺', tone: 'up', from: inp.pizzas.filter((q) => q.perk === 'fenrirHowl').map(pzSrc), note: `a pizza lost: every foot flees to the top${inp.pizzas.some((q) => q.perk === 'fenrirHowl' && q.enhanced) || p.enhanced ? ', stunned 1s' : ''}` }),
-    serpentCoil: (p) => ({ label: "Serpent's coil", num: p.enhanced ? 4.5 : 3, fmt: 'sec', icon: '🐍', tone: 'up', from: [pzSrc(p)], note: `the first foot to dive on ${p.name} each wave, held` }),
-    disarm: (p) => ({ label: 'Disarm', num: p.enhanced ? 5 : 3, fmt: 'sec', icon: '🫒', tone: 'up', from: [pzSrc(p)], note: 'smacked feet above lose their trait' }),
+    serpentCoil: (p) => ({ label: "Serpent's coil", num: atP2(3, 4.5, p), fmt: 'sec', icon: '🐍', tone: 'up', from: [pzSrc(p)], note: `the first foot to dive on ${p.name} each wave, held` }),
+    disarm: (p) => ({ label: 'Disarm', num: atP2(3, 5, p), fmt: 'sec', icon: '🫒', tone: 'up', from: [pzSrc(p)], note: 'smacked feet above lose their trait' }),
   };
   const seenCc = new Set<PizzaPerk>();
   for (const p of inp.pizzas) {
@@ -838,8 +852,7 @@ export function buildView(inp: BuildInput): BuildView {
   eco.push({ label: inp.inWave ? 'This wave clear pays' : 'Next wave clear pays', num: inp.clearBonus, fmt: 'int', post: ' tips', icon: '🏁', tone: st.coinsPerWave > 0 ? 'up' : 'flat', from: from('coinsPerWave'), note: `${Math.round(inp.clearBonus * 1.5)} if perfect`, big: true });
   const tunas = inp.pizzas.filter((p) => p.perk === 'wave5Tips');
   if (tunas.length) {
-    const boost = inp.boost;
-    eco.push({ label: 'Tuna Time', num: Math.round(tunas.reduce((t, p) => t + tunaTips(inp.wave, p.enhanced), 0) * boost), fmt: 'int', post: ' tips', icon: '🐟', tone: 'up', from: tunas.map(pzSrc), note: `at the end of wave ${inp.wave}` });
+    eco.push({ label: 'Tuna Time', num: Math.round(tunas.reduce((t, p) => t + tunaTips(inp.wave, p.enhanced) * p.x, 0)), fmt: 'int', post: ' tips', icon: '🐟', tone: 'up', from: tunas.map(pzSrc), note: `at the end of wave ${inp.wave}` });
   }  // Act 10: The Proprietor's Deed's tips (+50% on every kill, × the table's strength; never a boss's Ghost echo or a
   // twin) and its free card a shop (Stat.FreeItem), from its declarations (ACT10)
   const deed = inp.c('deedTips');
@@ -968,13 +981,13 @@ export function buildView(inp: BuildInput): BuildView {
   // Act 5: Brain Freeze's freezes (one a wave for each pizza granting it)
   const freeze = inp.pizzas.filter((p) => p.perk === 'brainFreeze' && !p.dead && !p.stale && !p.frozen && !p.possessed);
   if (freeze.length) {
-    const secs = [...new Set(freeze.map((p) => (p.enhanced ? ACT5.frozen.enhanced : ACT5.frozen.plain)))].join('s or ');
+    const secs = [...new Set(freeze.map((p) => r1(atStrength(ACT5.frozen, p.enhanced, p.x))))].join('s or ');
     sus.push({ label: 'Brain freeze', num: freeze.length, fmt: 'int', post: ' a wave', icon: '🥤', tone: 'up', from: freeze.map(pzSrc), note: `when a pizza drops to ${ACT5.freezeAt} slices, every foot is frozen ${secs}s; bosses only chill (${Math.round(ACT5.chill * 100)}% for ${ACT5.chillFor}s)` });
   }
   const waltz = inp.c('ghostAlly');
   if (waltz > 0) sus.push({ label: 'Friendly ghosts', num: pct(Math.min(0.6, 0.15 * waltz)), fmt: 'pct', icon: '👻', tone: 'up', from: inp.pizzas.filter((p) => p.perk === 'ghostAlly').map(pzSrc), note: `of kills rise; each blocks a stomp${inp.ghosts ? ` (${inp.ghosts} on guard)` : ''}` });
   for (const p of inp.pizzas) if (p.perk === 'halfStomp') sus.push({ label: 'Half-slice stomps', num: p.enhanced ? 2 : 1, fmt: 'int', post: ' a wave', icon: '🧀', tone: 'up', from: [pzSrc(p)], note: `the first on ${p.name} take half a slice` });
-  for (const p of inp.pizzas) if (p.perk === 'regen') sus.push({ label: 'Regrows a slice', num: p.enhanced ? 13 : 20, fmt: 'sec', pre: 'every ', icon: '🥗', tone: 'up', from: [pzSrc(p)], note: p.name });
+  for (const p of inp.pizzas) if (p.perk === 'regen') sus.push({ label: 'Regrows a slice', num: atP2(20, 13, p, ByStrength.Pace), fmt: 'sec', pre: 'every ', icon: '🥗', tone: 'up', from: [pzSrc(p)], note: p.name });
   for (const pr of inp.procs) {
     const e = pr.part.acts.find((x) => x.a === 'heal' || x.a === 'shield');
     const u = UPGRADE_BY_ID[pr.id];
@@ -1089,13 +1102,13 @@ function perkNote(p: TablePizza, inp: BuildInput, dmg: number, auto: number): st
   if (p.frozen) return 'Frozen: its perk is off for a moment';
   switch (p.perk) {
     case 'wave5Tips':
-      return inp.boost > 1 ? `With Napoletana: ${Math.round(tunaTips(inp.wave, p.enhanced) * inp.boost)} tips this wave` : undefined;
+      return p.x > 1 ? `${inp.boost > 1 ? 'With Napoletana' : 'At its strength'}: ${Math.round(tunaTips(inp.wave, p.enhanced) * p.x)} tips this wave` : undefined;
     case 'meteor':
       return `Meteors hit for ${Math.round(meteor().hit * dmg)}, one every ${r1(meteor().sec / Math.max(1e-6, inp.c('meteor')))}s`;
     case 'orbitRing':
       return `Rings hit for ${Math.round(dmg * auto)}`;
     case 'erupt':
-      return `Its eruption would deal ${Math.round(dmg * (p.enhanced ? 15 : 10))} to every foot`;
+      return `Its eruption would deal ${Math.round(dmg * atP(10, 15, p))} to every foot`;
     case 'fireLane':
       return `Dragon fire: ${Math.round(dmg)} down the lane, then a ${Math.round(dmg * 0.5)}/s burn`;
     case 'meatball':
