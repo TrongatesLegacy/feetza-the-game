@@ -456,7 +456,7 @@ export function installDevTools(game: Phaser.Game): void {
             const c = card.getBoundingClientRect();
             if (r.left < c.left - 2 || r.right > c.right + 2) out.push({ where: 'dom', text, issue: 'outside its card' });
           }
-          if (el.scrollWidth > el.clientWidth + 2 && (cs.overflow === 'hidden' || cs.textOverflow === 'ellipsis' || cs.whiteSpace === 'nowrap') && el.clientWidth > 0) out.push({ where: 'dom', text, issue: 'cut off' });
+          if (el.scrollWidth > el.clientWidth + 2 && (cs.overflow === 'hidden' || cs.textOverflow === 'ellipsis' || cs.whiteSpace === 'nowrap') && el.clientWidth > 0 && textOverruns(el, r, cs)) out.push({ where: 'dom', text, issue: 'cut off' });
         }
       }
       const g = game.scene.getScene('Game') as AnyScene;
@@ -538,6 +538,18 @@ function backgroundsOf(el: Element): RGBA[] | null {
     node = node.parentElement;
   }
   return null;
+}
+
+/** The layout audit's "cut off": does the text itself run past its box's content edge? (scrollWidth alone also counts
+ *  what's drawn on purpose outside the box, such as a pizza tier tab's curves where it meets the frame: ::before and
+ *  ::after hung off its sides.) */
+function textOverruns(el: HTMLElement, r: DOMRect, cs: CSSStyleDeclaration): boolean {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const t = range.getBoundingClientRect();
+  const left = r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+  const right = r.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+  return t.left < left - 2 || t.right > right + 2;
 }
 
 /** Check every visible text element in the overlay. Returns the failures. */
