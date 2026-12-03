@@ -7237,7 +7237,7 @@ body:not(.reduced-motion) .counter-empty .ce-sign { transform-origin: 110px 0; t
 .offer > .kind-tab::after,
 .offer > .new-tab::after { left: 100%; background: radial-gradient(circle at 100% 100%, transparent 0.7em, var(--k1) 0.72em); }
 .kind-tab.k-special { --k1: #ffd84a; --k2: #e7a50e; --k-ink: #6e1408; }
-.kind-tab.k-pizzeria { --k1: #ffd84a; --k2: #d98f0a; --k-ink: #5a2a00; }
+.kind-tab.k-pizzeria { --k1: #ffd84a; --k2: #d98f0a; --k-ink: #3e2000; }
 .kind-tab.k-enhanced { --k1: #e8b830; --k2: #b07800; --k-ink: #fff8e0; }
 .kind-tab.k-free { --k1: #6cc04a; --k2: #3f8a2c; --k-ink: #ffffff; }
 /* the special's shine: a soft light crossing the tab now and then */
