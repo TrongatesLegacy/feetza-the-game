@@ -4,6 +4,11 @@
 // A foot's traits are effects too (Effect.Trait, src/effects/trait.ts: declared in src/data/footTraits.ts, applied to
 // its type with Source.Foot(id), read by the core by the trait's typed name).
 //
+// So are a heat's numbers and what a place changes about play: Effect.Stat on their own stats (Section.Heat,
+// Section.Place in src/effects/stats.ts), declared in src/data/heatEffects.ts and placeEffects.ts. They go into the
+// run's ledger with Source.Heat(id) and Source.Place(id) (STATS shows them), and the core reads them by heatStats(id)
+// and placeStats(id): the heat's or the place's effects alone, through a ledger of their own. No item declares them.
+//
 // Effect.Stat (numbers, through the modifier ledger) and the trigger kinds, which subscribe on a trigger bus in play
 // (the perks' src/game/perkBus.ts, the peel's src/game/peelBus.ts): Effect.Every (a timer), OnKill, OnSmack, OnSwing,
 // OnCrit, OnStomp, WaveStart, WaveClear…, Effect.Charged (a meter ability). Each takes its moment's fields, then one or

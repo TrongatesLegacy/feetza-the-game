@@ -410,7 +410,7 @@ export class Game<F extends FootState, P extends PizzaState> {
   /** Damage dealt by source, the time feet were on the table and smacks landed (the STATS tab). */
   tally = new DmgTally();
   /** Momentum: automatic damage runs on the player's smacking (src/game/momentum.ts). */
-  momentum = new Momentum(() => this.run.heatDef.momentum);
+  momentum = new Momentum(() => this.run.heatStats);
   heroT = freshHeroT();
   guardStats = freshGuardStats();
 
@@ -519,7 +519,7 @@ export class Game<F extends FootState, P extends PizzaState> {
   reset(): void {
     this.run = new Run();
     this.tally = new DmgTally();
-    this.momentum = new Momentum(() => this.run.heatDef.momentum);
+    this.momentum = new Momentum(() => this.run.heatStats);
     this.tipLog = [];
     this.pizzas = [];
     this.feet = [];
@@ -817,12 +817,12 @@ export class Game<F extends FootState, P extends PizzaState> {
 
   /** Heat: how many phases main bosses get (mini-bosses one fewer); the endless loops add one. */
   bossPhases(): number {
-    return this.run.heatDef.bossPhases + (this.plan && this.plan.loop > 0 ? 1 : 0);
+    return this.run.heatStats.bossPhases + (this.plan && this.plan.loop > 0 ? 1 : 0);
   }
 
   /** The heat's foot-count multiplier (Mild 0.8 … Inferno 1.45): scales boss summons. */
   heatCount(): number {
-    return this.run.heatDef.count;
+    return this.run.heatStats.heatCount;
   }
 
   /** Switch a pizza's perk off for `sec` (adds to a freeze already running). */

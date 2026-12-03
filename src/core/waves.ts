@@ -293,7 +293,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
       },
     });
     f.target = target;
-    f.setHoverMul(g.run.heatDef.crowd.hoverMul);
+    f.setHoverMul(g.run.heatStats.hoverMul);
     // a guard foot's shield takes more blocked smacks on hotter heats, and is replaced sooner once broken
     f.guardMax = f.guardHp = guardHits(g.run.heat, type);
     f.guardRearmAfter = guardRearm(g.run.heat);
@@ -494,7 +494,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
     // wave events (a chest that dropped right at the end) stay clickable for a moment; boss props go
     g.clickables = g.clickables.filter((c) => c.event && c.alive());
     const perfect = g.waveSlicesLost === 0;
-    let bonus = Math.round((5 + n * 2 + g.run.stats.coinsPerWave) * (perfect ? 1.5 : 1) * g.run.heatDef.tips);
+    let bonus = Math.round((5 + n * 2 + g.run.stats.coinsPerWave) * (perfect ? 1.5 : 1) * g.run.heatStats.heatTips);
     // the first shop should always offer a real choice: wave 1 tops you up to the price of a common topping
     if (n === 1) bonus = Math.max(bonus, WAVE1_MIN_COINS - g.run.coins);
     g.run.coins += bonus;
@@ -568,7 +568,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
    * be lost like a stomped pizza, which read as a death nobody could explain). */
   tickFreshness(): void {
     const g = this.g;
-    const drainBase = g.run.heatDef.freshness;
+    const drainBase = g.run.heatStats.freshDrain;
     if (drainBase <= 0) return;
     let anyLow = false;
     let anyStale = false;

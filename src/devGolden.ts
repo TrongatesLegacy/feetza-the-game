@@ -16,6 +16,7 @@ import { UPGRADES } from './content/toppingData';
 import { save } from './systems/save';
 import { Rarity } from './data/rarity';
 import { PizzaId } from './data/pizzaNames';
+import { Section, STAT_DEFS } from './effects/stats';
 
 type AnyScene = Phaser.Scene & Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -102,10 +103,15 @@ export function goldenBuilds(): Build[] {
 
 const round = (n: number) => Math.round(n * 1e12) / 1e12;
 
+/** The heat's and the place's stats: the same in every build (their effects: src/data/heatEffects.ts and
+ *  placeEffects.ts), so not the build's: the snapshot leaves them out. */
+const RUN_SECTIONS = new Set<string>([Section.Heat, Section.Place]);
+
 /** One build's stats, as their change from the base (numbers rounded to 1e-12; flags as 0/1). */
 function diff(st: Stats, base: Stats): Record<string, number> {
   const o: Record<string, number> = {};
   for (const k of Object.keys(base) as (keyof Stats)[]) {
+    if (RUN_SECTIONS.has(STAT_DEFS[k].section)) continue;
     const v = st[k] as unknown;
     const b = base[k] as unknown;
     if (typeof v === 'number' && typeof b === 'number') {

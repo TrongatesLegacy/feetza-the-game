@@ -63,7 +63,8 @@ const cacheDir = arg('cache-dir', process.env.SIM_CACHE_DIR ?? '');
 // how the bot plays (src/devSim.ts SimOpts.bot): full, light (a smack every --light-rate ms) or idle (never smacks)
 const bots = list(arg('bot', 'full'));
 const lightRate = Number(arg('light-rate', 2000));
-// momentum overrides (src/data/difficulty.ts): floor=…,drain=…,grace=… for the heat, smackGain=…,slamGain=… shared
+// momentum overrides: floor=…,drain=…,grace=… for the heat (its momentum effects, src/data/heatEffects.ts tuneHeat),
+// smackGain=…,slamGain=… shared (MOMENTUM, src/data/difficulty.ts)
 const momentum = Object.fromEntries(
   list(arg('momentum', ''))
     .map((kv) => kv.split('='))

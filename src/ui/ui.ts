@@ -30,6 +30,7 @@ import { previewSmack } from '../game/smacks';
 import { bestFor, metaRefundValue, persist, resetEverything, resetMeta, resetProgress, save, unlockPizza, updateSettings, type Settings } from '../systems/save';
 import { applyPreset, currentPreset } from '../systems/graphics';
 import { HEATS, HEAT_BY_ID, type HeatId } from '../data/difficulty';
+import { heatStats } from '../data/heatEffects';
 import { ACT_COUNT, JOURNEY_WAVES, STAGES, actLabel, actName, actOf } from '../data/stages';
 import { BACKDROPS } from '../art/backdrops';
 import { applyA11y } from './a11y';
@@ -1047,7 +1048,7 @@ class UI {
             h('span', { class: 'chilis', html: '🌶️'.repeat(hd.chilis) }),
             h('b', {}, hd.name),
             h('span', {}, hd.desc),
-            h('small', {}, ok ? `Crusts ${hd.crusts}×${hd.id === 'regular' ? ' · default' : ''}` : `Beat wave 30 on ${HEAT_BY_ID[hd.unlockAfter!].name}`),
+            h('small', {}, ok ? `Crusts ${heatStats(hd.id).heatCrusts}×${hd.id === 'regular' ? ' · default' : ''}` : `Beat wave 30 on ${HEAT_BY_ID[hd.unlockAfter!].name}`),
           ) as HTMLButtonElement;
           b.disabled = !ok;
           b.addEventListener('click', () => {

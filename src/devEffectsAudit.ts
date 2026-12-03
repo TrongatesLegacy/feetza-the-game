@@ -9,7 +9,9 @@
 //   listed with their reason; a trigger with an unknown scope or reason, or a topping's or peel's on the field, is a
 //   problem;
 // - the rules that read the pizza's own perk, whatever it grants (RuleBy.Own), listed;
-// - any adapter (describe, tags, scale) that throws (a problem).
+// - any adapter (describe, tags, scale) that throws (a problem), the heats' and the places' effects' too;
+// - an item declaring a heat's or a place's stat (Section.Heat, Section.Place: only the heats and the places do).
+// - a heat or a place whose effects STATS doesn't show (its section's chips).
 // Dev only; it puts the run back as it found it.
 
 import { kindOf, procOf, UpgradeKind, type Upgrade } from './data/upgrades';
@@ -28,6 +30,11 @@ import type { BuildView } from './game/buildStats';
 import { save } from './systems/save';
 import { META } from './data/meta';
 import { GOLDEN_MENU } from './data/goldenMenu';
+import { HEATS } from './data/difficulty';
+import { heatEffects } from './data/heatEffects';
+import { placeEffects } from './data/placeEffects';
+import { STAGES } from './data/stages';
+import { Section, STAT_DEFS } from './effects/stats';
 
 type AnyScene = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -68,6 +75,8 @@ export interface EffectsAudit {
   adapterErrors: string[];
   /** Actions handed to the runner that doesn't play them (a peel's or a proc's to the perks', a pizza's to the peel's). */
   runners: string[];
+  /** Items declaring a heat's or a place's stat, and heats or places whose effects STATS doesn't show. */
+  runStats: string[];
   rows: { toppings: Row[]; pizzas: Row[]; peels: Row[] };
 }
 
@@ -123,8 +132,10 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
     offSwitch: [],
     adapterErrors: [],
     runners: [],
+    runStats: [],
     rows: { toppings: [], pizzas: [], peels: [] },
   };
+  const RUN_SECTIONS = new Set<string>([Section.Heat, Section.Place]);
   const adapt = (who: string, list: readonly EffectData[]) => {
     out.counts.effects += list.length;
     for (const e of list) {
@@ -146,6 +157,9 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
         else out.gated++;
       } else if (why) out.offSwitch.push(`${who} ${e.kind}: outlives its pizzas but its scope (${scope ?? Scope.Table}) holds it anyway`);
       if (e.kind === 'rule' && RULE_DEFS[e.rule].by === RuleBy.Own) out.ownRules.push(`${who} ${e.rule}`);
+      const own = who.startsWith('heat ') || who.startsWith('place ');
+      if (e.kind === 'stat' && RUN_SECTIONS.has(STAT_DEFS[e.stat].section) !== own)
+        out.runStats.push(own ? `${who} declares ${e.stat}, not a heat's or a place's stat` : `${who} declares ${e.stat}, a heat's or a place's stat (only heats and places declare those)`);
     }
   };
   const r = g.core.run;
@@ -228,6 +242,25 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
       const v: BuildView = g.statsView();
       if (!chipsOf(v).has(Source.Meta(m.id))) out.notShown.pizzeria.push(m.id);
     }
+    // ——— the heats and the places (each shows on STATS: its own chips in its section) ———
+    const heatWas = r.heat;
+    const locWas = g.core.location;
+    for (const h of HEATS) {
+      adapt(`heat ${h.id}`, heatEffects(h.id));
+      r.heat = h.id;
+      const v: BuildView = g.statsView();
+      if (!(v.sections.find((s) => s.id === 'heat')?.tiles ?? []).some((t) => t.from.some((c) => c.key === Source.Heat(h.id)))) out.runStats.push(`heat ${h.id}: no chip on STATS`);
+    }
+    r.heat = heatWas;
+    for (const loc of new Set(STAGES.map((s) => s.location).concat(['hotgates']))) {
+      const list = placeEffects(loc);
+      if (!list.length) continue;
+      adapt(`place ${loc}`, list);
+      g.core.location = loc;
+      const v: BuildView = g.statsView();
+      if (!(v.sections.find((s) => s.id === 'place')?.tiles ?? []).some((t) => t.from.some((c) => c.key === Source.Place(loc)))) out.runStats.push(`place ${loc}: no chip on STATS`);
+    }
+    g.core.location = locWas;
     // ——— the Golden Menu (each item shows in the shop) ———
     for (const it of GOLDEN_MENU) {
       out.counts.golden++;
@@ -256,5 +289,6 @@ export function problemsOf(a: EffectsAudit): string[] {
   out.push(...a.offSwitch.map((s) => `off-switch: ${s}`));
   out.push(...a.adapterErrors.map((s) => `adapter: ${s}`));
   out.push(...a.runners.map((s) => `runner: ${s}`));
+  out.push(...a.runStats.map((s) => `heat or place: ${s}`));
   return out;
 }

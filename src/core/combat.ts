@@ -225,7 +225,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     // smacking stays the main damage; a peel's own ability and hero passives aren't (`passive` only matters to shields).
     // It also runs on momentum: full while the player keeps smacking, down to the heat's floor when they stop
     // (src/game/momentum.ts). The guard-shield wear below is worked out from this, so it cools too.
-    if (auto) dmg *= this.g.run.heatDef.autoDmg * this.g.momentum.mult();
+    if (auto) dmg *= this.g.run.heatStats.autoDmg * this.g.momentum.mult();
     // a raised guard shield takes the rest too (a hero's bypass still goes straight through). What fires by itself
     // (toppings, drones, procs, a peel's timed or on-hit ability, hero passives) and chain lightning only wear it down
     // at the heat's rate (guardAutoWear) and never take its last step: only the player's own blow smashes a held
@@ -470,7 +470,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     this.addScore(scoreGain, true);
     // later waves bring far more feet, so each one pays a little less after wave 10 (×0.71 at 20, ×0.5 at 35)
     const taper = 1 / (1 + Math.max(0, this.g.run.wave - 10) / 25);
-    let coins = Math.max(1, Math.round(f.type.coins * st.coinMult * (f.elite ? 2 : 1) * (midas ? 5 : 1) * this.g.run.heatDef.tips * echoCut * taper));
+    let coins = Math.max(1, Math.round(f.type.coins * st.coinMult * (f.elite ? 2 : 1) * (midas ? 5 : 1) * this.g.run.heatStats.heatTips * echoCut * taper));
     if (f.type.id === 'mimic') coins *= 2;
     if (f.shiny) coins *= 3;
     coins = Math.max(1, Math.round(coins * this.g.perkKit.tipMult(f, midas, echoCut < 1)));
@@ -495,7 +495,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     this.g.peelBus.emit(GameEvent.Kill, { foot: f, coins, echo: echoCut < 1, byAbility: source === 'ability', x: f.cx, y: f.cy });
     this.g.perkKit.killed(f, coins, echoCut < 1, source === 'ability');
     if (f.has(Trait.Crusty)) {
-      const cap = Math.round(EVENT_CRUST_CAP * this.g.run.heatDef.crusts);
+      const cap = Math.round(EVENT_CRUST_CAP * this.g.run.heatStats.heatCrusts);
       const got = Math.max(0, Math.min(1 + Math.floor(rng.play() * 3), cap - this.g.run.eventCrusts));
       this.g.run.eventCrusts += got;
       this.g.run.bank(got);
@@ -581,7 +581,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     if (firstKill && !mini) this.g.look.toast(this.g.look.portrait('foot', f.type.id), 'FIRST KILL', `${f.type.name}: +${crusts} Golden Crusts, banked`);
     if (mini) {
       // mini-boss loot: a pile of tips and a free consumable, no separate loot screen
-      this.g.giveTips(Math.round(40 * this.g.run.heatDef.tips + this.g.run.wave * 2), f.cx, f.cy);
+      this.g.giveTips(Math.round(40 * this.g.run.heatStats.heatTips + this.g.run.wave * 2), f.cx, f.cy);
       this.g.shop.freeConsumable();
       this.g.look.fx.party(f.cx, f.cy, 60);
       this.g.look.sfx('sfx_levelup', { volume: 0.8 });

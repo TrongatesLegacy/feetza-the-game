@@ -442,7 +442,7 @@ export class Peel<F extends FootState, P extends PizzaState> {
         break;
       }
       case 'tips':
-        if (e.pay.p === 'fixed') g.giveTips(Math.round(e.pay.n * g.run.heatDef.tips), ctx.x ?? this.pos.x, ctx.y ?? this.pos.y);
+        if (e.pay.p === 'fixed') g.giveTips(Math.round(e.pay.n * g.run.heatStats.heatTips), ctx.x ?? this.pos.x, ctx.y ?? this.pos.y);
         break;
       case 'throw':
         // Head Chef: one more prop with every throw

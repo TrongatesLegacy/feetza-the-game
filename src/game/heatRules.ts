@@ -1,7 +1,8 @@
 // Heat rules that change wording and effects outside the heat data itself.
 // Freshness is off on Mild, so toppings that cost freshness need a different catch there.
 
-import { HEAT_BY_ID, type HeatId, heatRank } from '../data/difficulty';
+import { type HeatId, heatRank } from '../data/difficulty';
+import { heatStats } from '../data/heatEffects';
 import type { FootType } from '../data/feet';
 import { save } from '../systems/save';
 
@@ -23,7 +24,7 @@ export function runHeatRank(): number {
 }
 
 export function freshnessOn(): boolean {
-  return (HEAT_BY_ID[current ?? save.heat]?.freshness ?? 1) > 0;
+  return heatStats(current ?? save.heat).freshDrain > 0;
 }
 
 /** Blocked smacks a guard foot's shield takes before it shatters: 4 on Mild, 6 on Regular and Hot, 8 from Extra Hot

@@ -75,11 +75,8 @@ export const MINI_WAVE = 3; // wave within a stage
 /** Beating this wave on a heat unlocks the next heat (save.act1Cleared, from when it was the end of Act 1). */
 export const HEAT_UNLOCK_WAVE = 30;
 
-/** Act 9's stages, where the Greek god peels fight on home ground (src/game/acts/act9.ts scales their ability, the
- *  god kit their moves: src/core/godMoves.ts). The Hot Gates stand in for the Labyrinth when King Leonidas is the
- *  run's peel (src/game/nemesis.ts). */
-export const GREEK_HOME: LocationId[] = ['labyrinth', 'tartarus', 'hotgates'];
-export const HOME_GROUND_BONUS = 0.1;
+// What a place changes about play (Act 9's home ground for the Greek gods, Tartarus's Charybdis) is its effects:
+// src/data/placeEffects.ts, read by placeStats(id).
 
 /** Wave n's place in the journey (1 … JOURNEY_WAVES), whichever endless loop it's on. */
 export function waveInJourney(n: number): number {

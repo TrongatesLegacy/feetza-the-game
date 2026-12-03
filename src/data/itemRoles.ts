@@ -61,6 +61,9 @@ const SECTION_ROLE: Record<SectionId, Role> = {
   eco: Role.Economy,
   sustain: Role.Sustain,
   peel: Role.Peel,
+  // (the heat's and the place's numbers: no item declares them, the effects audit sees to it)
+  heat: Role.Tradeoffs,
+  place: Role.Tradeoffs,
 };
 
 /** The Economy section's stats that bend the shop or the wave events (their own families). */

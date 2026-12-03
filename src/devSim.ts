@@ -8,7 +8,8 @@
 // on screen and the field, so they can be fixed before the balance numbers are trusted.
 
 import type Phaser from 'phaser';
-import { HEAT_BY_ID, MOMENTUM, type HeatId, type MomentumHeat } from './data/difficulty';
+import { MOMENTUM, type HeatId, type MomentumHeat } from './data/difficulty';
+import { tuneHeat } from './data/heatEffects';
 import { META } from './data/meta';
 import { PIZZAS } from './content/pizzaData';
 import { Rarity } from './data/rarity';
@@ -50,8 +51,8 @@ export interface SimOpts {
   bot?: 'full' | 'light' | 'idle';
   /** Milliseconds between the light bot's smacks. */
   lightRate?: number;
-  /** Momentum overrides for this run (src/data/difficulty.ts): the heat's floor, drain and grace, and the shared
-   *  smackGain and slamGain. Put back after the run. */
+  /** Momentum overrides for this run (src/data/difficulty.ts): the heat's floor, drain and grace (its momentumFloor,
+   *  momentumDrain and momentumGrace: tuneHeat), and the shared smackGain and slamGain. Put back after the run. */
   momentum?: Partial<MomentumHeat & typeof MOMENTUM>;
   /** Dev: count random draws per wave, and list where they came from in this wave (finding non-determinism). */
   trace?: number;
@@ -359,9 +360,8 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
   const opts: Required<SimOpts> = { lineup: [], enhance: false, toppings: {}, peel: 'classic', accuracy: 0.9, rate: 260, dt: 1000 / 60, profile: 'fresh', maxRealMs: 600_000, trace: 0, idleFrom: 0, shop: 'rarity', from: 0, bot: 'full', lightRate: 2000, momentum: {}, ...o };
   // momentum overrides: set once the run has started (a run that fails to start throws before them), and put back
   // when it's done
-  const heatMo = HEAT_BY_ID[opts.heat].momentum;
-  const moBefore = { heat: { ...heatMo }, shared: { ...MOMENTUM } };
-  const { smackGain, slamGain, ...perHeat } = opts.momentum;
+  const moBefore = { ...MOMENTUM };
+  const { smackGain, slamGain, floor, drain, grace } = opts.momentum;
   const actRate = opts.bot === 'light' ? opts.lightRate : opts.rate;
   // the game's art must be built first (several tabs booting at once can take a while)
   for (let i = 0; i < 600 && !artBooted(); i++) await new Promise((r) => setTimeout(r, 100));
@@ -437,7 +437,8 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
     g.core.build.recompute();
   }
   // (the start loop above may have begun the first wave: only its grace came from the unchanged numbers)
-  Object.assign(heatMo, perHeat);
+  if (floor !== undefined || drain !== undefined || grace !== undefined)
+    tuneHeat(opts.heat, { ...(floor !== undefined ? { momentumFloor: floor } : {}), ...(drain !== undefined ? { momentumDrain: drain } : {}), ...(grace !== undefined ? { momentumGrace: grace } : {}) });
   if (smackGain !== undefined) MOMENTUM.smackGain = smackGain;
   if (slamGain !== undefined) MOMENTUM.slamGain = slamGain;
   gameMs = 0;
@@ -735,8 +736,8 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
     (result as unknown as Record<string, unknown>).trace = { draws, where, seq, frames };
   }
   // leave the game quiet for the next run, and put the browser's save back (and momentum's numbers)
-  Object.assign(heatMo, moBefore.heat);
-  Object.assign(MOMENTUM, moBefore.shared);
+  tuneHeat(opts.heat, null);
+  Object.assign(MOMENTUM, moBefore);
   Object.assign(loop, loopBefore);
   game.loop.wake();
   Object.assign(save, JSON.parse(before));

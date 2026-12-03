@@ -17,7 +17,9 @@
 import { HOVER_Y, TABLE_Y, W } from '../config';
 import { GOD_PEEL } from '../data/moveNames';
 import { MOVE_N, PASSIVE_N } from '../data/moveNums';
-import { actOf, GREEK_HOME, HOME_GROUND_BONUS } from '../data/stages';
+import { actOf } from '../data/stages';
+import { placeStats } from '../data/placeEffects';
+import type { LocationId } from '../art/backdrops';
 import type { ThrowData as ThrowFx } from '../effects/actions';
 import { Action, Flight, Prop, Target, Unit } from '../effects';
 import type { FootState } from './foot';
@@ -310,7 +312,9 @@ function godPassives(list: Record<string, Passive>): Record<string, Passive> {
       dmgMult: (k, f, source) => {
         let m = p.dmgMult?.(k, f, source) ?? 1;
         if (id !== 'hero:zeus' && k.host.skin() === 'hero:zeus' && isGod(k, id)) m *= PASSIVE_N.zeus.up;
-        if (isGreek(k, id) && GREEK_HOME.includes(k.host.location() as (typeof GREEK_HOME)[number])) m *= 1 + HOME_GROUND_BONUS;
+        // (home ground: the place's effects, src/data/placeEffects.ts)
+        const home = placeStats(k.host.location() as LocationId | null).homeGround;
+        if (isGreek(k, id) && home > 0) m *= 1 + home;
         return m;
       },
     };

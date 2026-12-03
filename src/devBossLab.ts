@@ -4,6 +4,7 @@
 // and to localStorage as a backup.
 import type Phaser from 'phaser';
 import { HEATS, HEAT_BY_ID, type HeatId } from './data/difficulty';
+import { heatStats } from './data/heatEffects';
 import { FOOT_BY_ID } from './data/feet';
 import { STAGES } from './data/stages';
 import { bossPhaseInfo } from './game/bosses';
@@ -37,7 +38,7 @@ function phaseCount(mini: boolean, heat: HeatId, id?: string): number {
   // fights with a fixed phase count (the Sole Proprietor: 1, then 5 when Unbound) ignore the heat
   const fixed = id ? bossPhaseInfo(id)?.fixed : undefined;
   if (fixed) return fixed;
-  const n = HEAT_BY_ID[heat].bossPhases;
+  const n = heatStats(heat).bossPhases;
   return mini ? Math.max(1, n - 1) : n;
 }
 

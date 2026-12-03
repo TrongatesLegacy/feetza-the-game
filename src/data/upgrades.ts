@@ -125,6 +125,53 @@ export interface Stats {
   counterMult: number;
   /** Levels added to every topping that levels up (Infinite Oven). */
   capBonus: number;
+  // ——— the heat's numbers (src/data/heatEffects.ts; the core reads them by heatStats(id)) ———
+  /** Foot health multiplier (bosses' too). */
+  heatHp: number;
+  /** Foot speed multiplier. */
+  heatSpeed: number;
+  /** Feet a wave multiplier (and a boss's summons). */
+  heatCount: number;
+  /** Tips multiplier. */
+  heatTips: number;
+  /** Golden Crusts multiplier. */
+  heatCrusts: number;
+  /** Topping damage that hits by itself is scaled by this, so a run still needs smacking: timed procs, orbiting
+   *  cutters, the drone, auras, burns, traps, throws. A peel's own ability (timed, on-hit or charged), hero passives and
+   *  the Peel Slam aren't. */
+  autoDmg: number;
+  /** Main bosses have this many phases (mini-bosses one fewer). */
+  bossPhases: number;
+  /** Freshness drain multiplier (0 = Freshness off). */
+  freshDrain: number;
+  /** No Rebake in the shop. */
+  noRebake: boolean;
+  /** Momentum (src/game/momentum.ts): what automatic damage falls to when idle (0..1 of its full strength), the
+   *  seconds to drain from full to it once the grace runs out, and the seconds it holds after each landed smack. */
+  momentumFloor: number;
+  momentumDrain: number;
+  momentumGrace: number;
+  /** The wave crowd (src/game/Run.ts planWave): feet added to the wave per wave (before heatCount), the most feet a wave
+   *  can have (endless loops raise it), the most regular feet on screen at once (before lanes limit it), the shortest
+   *  gap between spawns (seconds), the top speed growth across a run (before heatSpeed), the highest elite chance, the
+   *  hover-time multiplier before a foot dives (longer = more time to react), the first wave in which hovering feet hop
+   *  to another free lane (0 = never), how much the crowd caps keep growing past DEEP_FROM (up to ×(1 + deepGrowth) by
+   *  wave 100), and the foot health added per wave past DEEP_FROM (before heatHp; 0.06 a wave before it). */
+  crowdPerWave: number;
+  crowdCap: number;
+  aliveCap: number;
+  spawnGap: number;
+  speedCap: number;
+  eliteCap: number;
+  hoverMul: number;
+  laneSwitchWave: number;
+  deepGrowth: number;
+  deepHp: number;
+  // ——— the place's (src/data/placeEffects.ts; the core reads them by placeStats(id)) ———
+  /** A Greek god peel's ability and damage on its home ground (×(1 + homeGround)). */
+  homeGround: number;
+  /** The share of wave events that are Charybdis. */
+  charybdis: number;
 }
 
 /** A fresh run's stats: every stat definition's base (src/effects/stats.ts). */

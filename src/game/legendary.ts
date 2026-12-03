@@ -29,7 +29,8 @@
 // - Its props in a wave (ghosts, walls, a tray in flight) aren't saved with a run; counts it keeps go on the pizza.
 // The gates, the counter's and the reveal's moments, the card borders and the odds come with `rarity` and `act`.
 
-import { HEAT_BY_ID, type HeatId } from '../data/difficulty';
+import type { HeatId } from '../data/difficulty';
+import { heatStats } from '../data/heatEffects';
 import { FOOT_BY_ID } from '../data/feet';
 import type { PizzaType } from '../data/pizzaDefs';
 import { STAGES, STAGES_PER_ACT, WAVES_PER_ACT, WAVES_PER_STAGE, actOf, waveInJourney } from '../data/stages';
@@ -40,7 +41,7 @@ import { Route } from '../data/pizzaNames';
 /** A Legendary's damage multiplier on this heat (×1 on Mild): its damage is set on Mild and scales with the feet's
  *  health (Mild 0.7 … Inferno 2.2), so a ×5 hits as hard at every heat (×1, ≈1.43, ≈1.86, ≈2.43, ≈3.14). */
 export function legendHeat(heat: HeatId): number {
-  return (HEAT_BY_ID[heat]?.hp ?? 1) / HEAT_BY_ID.mild.hp;
+  return heatStats(heat).heatHp / heatStats('mild').heatHp;
 }
 
 /** `mult` smacks of damage from a Legendary, scaled by heat: legendDmg(5, damage, heat) is its ×5. */

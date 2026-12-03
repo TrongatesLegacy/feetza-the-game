@@ -31,7 +31,7 @@
 // view's.
 
 import { W } from '../../config';
-import { HEAT_BY_ID } from '../../data/difficulty';
+import { heatStats } from '../../data/heatEffects';
 import { save } from '../../systems/save';
 import type { FootState } from '../foot';
 import type { PizzaState } from '../pizza';
@@ -189,7 +189,7 @@ const zeus = (): Brain<G> => {
   const bin = new Bin();
   const start = once();
   // the heat picked for this run (the first tick re-checks it with the arena)
-  let order = zplan(HEAT_BY_ID[save.heat]?.bossPhases ?? 3);
+  let order = zplan(heatStats(save.heat).bossPhases);
   let ready = false;
   const cloudT = new Every(7.5, 2.5);
   const boltT = new Every(9, 6);

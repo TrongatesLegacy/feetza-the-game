@@ -13,7 +13,7 @@ export const DOUBLE_CAP = 0.85;
 export const TIP_MULT_CAP = 2.5;
 
 /** The STATS tab's sections. */
-export const Section = { Damage: 'damage', Auto: 'auto', Control: 'cc', Economy: 'eco', Sustain: 'sustain', Peel: 'peel' } as const;
+export const Section = { Damage: 'damage', Auto: 'auto', Control: 'cc', Economy: 'eco', Sustain: 'sustain', Peel: 'peel', Heat: 'heat', Place: 'place' } as const;
 export type SectionId = (typeof Section)[keyof typeof Section];
 
 /** How a stat's sources combine.
@@ -137,6 +137,8 @@ export const Show = {
   /** a percentage bonus read as a multiplier: 0.25 → ×1.25 */
   xFrom: () => (v: number): Shown => ({ num: 1 + v, fmt: 'x' }),
   sec: (pre?: string) => (v: number): Shown => ({ num: v, fmt: 'sec', pre }),
+  /** seconds to the hundredth, as written: 1.75s, 0.32s */
+  secs: () => (v: number): Shown => ({ num: v, fmt: 'text', text: `${Math.round(v * 100) / 100}s` }),
   on: (text = 'ON') => (v: number): Shown => ({ num: v, fmt: 'text', text: v ? text : 'OFF' }),
 } as const;
 
@@ -145,7 +147,7 @@ function def<U extends UnitName>(d: StatDef<U>): StatDef<U> {
 }
 const { Add, Mul, Flag, Max, Min } = Stack;
 const { Up, Down } = Better;
-const { Damage, Auto, Control, Economy, Sustain, Peel } = Section;
+const { Damage, Auto, Control, Economy, Sustain, Peel, Heat, Place } = Section;
 const flag = (words: Words, label: string, icon: string, section: SectionId, better: BetterId = Up, text = 'ON') =>
   def({ unit: UnitKind.Flag, stack: Flag, base: false, label, icon, section, better, show: Show.on(text), words });
 
@@ -244,6 +246,34 @@ export const STAT_DEFS = {
   // ——— peel and super ———
   superGain: def({ unit: UnitKind.Mult, stack: Add, base: 1, caps: { min: 0.2 }, label: 'Meter charge', icon: '🔋', section: Peel, better: Up, show: Show.x() , words: { say: (c, w) => (c.dir > 0 ? w.meterBoost(c.n) : w.meterCut(c.n)) } }),
   superStart: def({ unit: UnitKind.Percent, stack: Max, base: 0, label: 'Starts each wave', icon: '🍫', section: Peel, better: Up, show: (v) => ({ num: pc(Math.min(1, v)), fmt: 'pct' }), note: 'charged' , words: { say: (c, w) => w.superStart(c.n) } }),
+  // ——— the heat (each heat's numbers, declared in src/data/heatEffects.ts with Source.Heat; the core reads them by
+  // heatStats(id), worked out from those declarations alone, so they're the same whatever the build) ———
+  heatHp: def({ unit: UnitKind.Mult, stack: Mul, base: 1, label: 'Feet health', icon: '🦶', section: Heat, better: Down, show: Show.x(), note: 'every foot and boss', words: { say: (c) => `${c.signed} feet health` } }),
+  heatSpeed: def({ unit: UnitKind.Mult, stack: Mul, base: 1, label: 'Feet speed', icon: '🏃', section: Heat, better: Down, show: Show.x(), words: { say: (c) => `${c.signed} feet speed` } }),
+  heatCount: def({ unit: UnitKind.Mult, stack: Mul, base: 1, label: 'Feet a wave', icon: '👣', section: Heat, better: Down, show: Show.x(), note: 'and what a boss summons', words: { say: (c) => `${c.signed} feet a wave` } }),
+  heatTips: def({ unit: UnitKind.Mult, stack: Mul, base: 1, label: 'Tips', icon: '🪙', section: Heat, better: Up, show: Show.x(), note: 'from feet, wave clears and topping payouts', words: { say: (c) => `${c.signed} tips` } }),
+  heatCrusts: def({ unit: UnitKind.Mult, stack: Mul, base: 1, label: 'Golden Crusts', icon: '🥧', section: Heat, better: Up, show: Show.x(), note: 'end of run, bosses and events', words: { say: (c) => `${c.signed} Golden Crusts` } }),
+  autoDmg: def({ unit: UnitKind.Mult, stack: Mul, base: 1, label: 'Automatic attacks', icon: '⚙️', section: Heat, better: Up, show: Show.pct(), note: 'of their strength: what hits without a smack (not your peel’s own ability)', words: { say: (c) => `automatic attacks at ${c.times} strength` } }),
+  bossPhases: def({ unit: UnitKind.Count, stack: Max, base: 0, label: 'Boss phases', icon: '👹', section: Heat, better: Down, show: Show.int(), note: 'mini-bosses one fewer; endless loops one more', words: { say: (c) => `bosses have ${c.size} phases` } }),
+  freshDrain: def({ unit: UnitKind.Mult, stack: Mul, base: 1, label: 'Freshness drain', icon: '🧊', section: Heat, better: Down, show: (v) => (v > 0 ? { num: v, fmt: 'x' } : { num: 0, fmt: 'text', text: 'OFF' }), words: { say: (c) => (c.value === 0 ? 'freshness off' : `${c.signed} freshness drain`) } }),
+  noRebake: { ...flag({ say: () => 'no Rebake' }, 'Rebake', '♻️', Heat, Down), show: (v) => ({ num: v, fmt: 'text', text: v ? 'OFF' : 'ON' }) },
+  momentumFloor: def({ unit: UnitKind.Percent, stack: Max, base: 0, label: 'Momentum floor', icon: '🔥', section: Heat, better: Up, show: Show.pct(), note: 'automatic attacks’ strength when you stop smacking', words: { say: (c) => `momentum cools to ${c.size}` } }),
+  momentumDrain: def({ unit: UnitKind.Seconds, stack: Max, base: 0, label: 'Momentum cools in', icon: '⏳', section: Heat, better: Up, show: Show.secs(), note: 'from full to its floor', words: { say: (c) => `momentum cools in ${c.size}` } }),
+  momentumGrace: def({ unit: UnitKind.Seconds, stack: Max, base: 0, label: 'Momentum holds', icon: '⏸️', section: Heat, better: Up, show: Show.secs(), note: 'after each smack, before it cools', words: { say: (c) => `momentum holds ${c.size} after a smack` } }),
+  crowdPerWave: def({ unit: UnitKind.Amount, stack: Max, base: 0, label: 'Feet added a wave', icon: '➕', section: Heat, better: Down, show: Show.dec(), note: 'before the feet-a-wave multiplier', words: { say: (c) => `${c.size} feet added a wave` } }),
+  crowdCap: def({ unit: UnitKind.Count, stack: Max, base: 0, label: 'Most feet a wave', icon: '📈', section: Heat, better: Down, show: (v) => (v >= 999 ? { num: v, fmt: 'text', text: 'NO CAP' } : { num: v, fmt: 'int' }), note: 'endless loops raise it', words: { say: (c) => `at most ${c.size} feet a wave` } }),
+  aliveCap: def({ unit: UnitKind.Count, stack: Max, base: 0, label: 'Most feet at once', icon: '👥', section: Heat, better: Down, show: Show.int(), note: 'before the lanes limit it', words: { say: (c) => `at most ${c.size} feet at once` } }),
+  spawnGap: def({ unit: UnitKind.Seconds, stack: Max, base: 0, label: 'Shortest spawn gap', icon: '⏱️', section: Heat, better: Up, show: Show.secs(), words: { say: (c) => `feet arrive at most every ${c.size}` } }),
+  speedCap: def({ unit: UnitKind.Mult, stack: Max, base: 0, label: 'Top speed growth', icon: '💨', section: Heat, better: Down, show: Show.x(), note: 'across a run, before the feet-speed multiplier', words: { say: (c) => `feet speed up to ${c.times} over a run` } }),
+  eliteCap: def({ unit: UnitKind.Chance, stack: Max, base: 0, label: 'Elite chance, at most', icon: '⭐', section: Heat, better: Down, show: Show.pct(), words: { say: (c) => `up to ${c.size} elite feet` } }),
+  hoverMul: def({ unit: UnitKind.Mult, stack: Max, base: 0, label: 'Hover time', icon: '🛸', section: Heat, better: Up, show: Show.x(), note: 'before a foot dives: time to react', words: { say: (c) => `feet hover ${c.times} as long` } }),
+  laneSwitchWave: def({ unit: UnitKind.Count, stack: Max, base: 0, label: 'Feet hop lanes from', icon: '🔀', section: Heat, better: Down, show: (v) => (v > 0 ? { num: v, fmt: 'int', pre: 'wave ' } : { num: 0, fmt: 'text', text: 'NEVER' }), note: 'hovering feet hop to a free lane', words: { say: (c) => `hovering feet hop lanes from wave ${c.size}` } }),
+  deepGrowth: def({ unit: UnitKind.Percent, stack: Max, base: 0, label: 'Crowd growth to wave 100', icon: '📊', section: Heat, better: Down, show: Show.pct('+'), note: 'the crowd caps, past wave 60', words: { say: (c) => `the crowd caps grow ${c.size} by wave 100` } }),
+  deepHp: def({ unit: UnitKind.Percent, stack: Max, base: 0, label: 'Health a wave past 60', icon: '❤️', section: Heat, better: Down, show: Show.pct('+'), note: 'added to the feet’s health for each wave past wave 60', words: { say: (c) => `feet gain ${c.size} health a wave past wave 60` } }),
+  // ——— the place (what a place changes about play, declared in src/data/placeEffects.ts with Source.Place; the core
+  // reads them by placeStats(id)) ———
+  homeGround: def({ unit: UnitKind.Percent, stack: Add, base: 0, label: 'Greek gods at home', icon: '🏛️', section: Place, better: Up, show: Show.pct('+'), note: 'a Greek god peel’s ability and damage', words: { say: (c) => `${c.signed} to a Greek god peel’s ability and damage` } }),
+  charybdis: def({ unit: UnitKind.Chance, stack: Add, base: 0, label: 'Charybdis', icon: '🌀', section: Place, better: Up, show: Show.pct(), note: 'of the wave events are the whirlpool', words: { say: (c) => `${c.size} of the wave events are Charybdis` } }),
 } satisfies Record<keyof Stats, StatDef>;
 
 /** Every stat's key. */
@@ -344,6 +374,30 @@ export const Stat = {
   GoldenDiscount: 'goldenDiscount',
   CounterMult: 'counterMult',
   CapBonus: 'capBonus',
+  HeatHp: 'heatHp',
+  HeatSpeed: 'heatSpeed',
+  HeatCount: 'heatCount',
+  HeatTips: 'heatTips',
+  HeatCrusts: 'heatCrusts',
+  AutoDmg: 'autoDmg',
+  BossPhases: 'bossPhases',
+  FreshDrain: 'freshDrain',
+  NoRebake: 'noRebake',
+  MomentumFloor: 'momentumFloor',
+  MomentumDrain: 'momentumDrain',
+  MomentumGrace: 'momentumGrace',
+  CrowdPerWave: 'crowdPerWave',
+  CrowdCap: 'crowdCap',
+  AliveCap: 'aliveCap',
+  SpawnGap: 'spawnGap',
+  SpeedCap: 'speedCap',
+  EliteCap: 'eliteCap',
+  HoverMul: 'hoverMul',
+  LaneSwitchWave: 'laneSwitchWave',
+  DeepGrowth: 'deepGrowth',
+  DeepHp: 'deepHp',
+  HomeGround: 'homeGround',
+  Charybdis: 'charybdis',
 } as const satisfies Record<string, StatKey>;
 
 // every stat has a name under Stat. (a new stat without one doesn't compile)

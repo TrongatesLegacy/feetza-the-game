@@ -13,7 +13,7 @@
 // drew; cosmetic randomness is the view's.
 
 import { HOVER_Y, W } from '../../config';
-import { HEAT_BY_ID } from '../../data/difficulty';
+import { heatStats } from '../../data/heatEffects';
 import { save } from '../../systems/save';
 import type { FootState } from '../foot';
 import type { PizzaState } from '../pizza';
@@ -1115,7 +1115,7 @@ const hades = (): Brain<G> => {
   const bin = new Bin();
   const start = once();
   // the heat picked for this run (the first tick re-checks it with the arena, before any phase change)
-  const plan = hadesPlan(HEAT_BY_ID[save.heat]?.bossPhases ?? 3);
+  const plan = hadesPlan(heatStats(save.heat).bossPhases);
   let order = plan.order;
   let titan: { f: Foot; kind: Titan; bin: Bin; rift: Rift } | null = null;
   let hold: Takeover | null = null;

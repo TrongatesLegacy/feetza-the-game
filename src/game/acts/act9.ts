@@ -5,7 +5,7 @@
 import { clockOf } from '../../core/clock';
 import Phaser from 'phaser';
 import type { LocationId } from '../../art/backdrops';
-import { GREEK_HOME, HOME_GROUND_BONUS } from '../../data/stages';
+import { placeStats } from '../../data/placeEffects';
 import { W } from '../../config';
 import { abilityFor, type Ability } from '../abilities';
 import type { ActionData } from '../../effects/actions';
@@ -272,8 +272,9 @@ export const actFx: Record<number, ActFx> = {
       const sc = bits(a);
       // the live backdrops' light and weather move with the wave of the stage
       sc.backdrop?.setWave(waveInStage(n));
-      // Charybdis: in Tartarus, 40% of the wave events are the whirlpool
-      if (locationFor(n) === 'tartarus' && a.core.waveEvent && !a.core.eventStarted && !isBossWave(n) && !isMiniWave(n) && Math.random() < 0.4) a.core.waveEvent = 'charybdis';
+      // Charybdis: in Tartarus, 40% of the wave events are the whirlpool (the place's effects: src/data/placeEffects.ts)
+      const charybdis = placeStats(locationFor(n)).charybdis;
+      if (charybdis > 0 && a.core.waveEvent && !a.core.eventStarted && !isBossWave(n) && !isMiniWave(n) && Math.random() < charybdis) a.core.waveEvent = 'charybdis';
       // home ground: a Greek god peel's ability is 10% stronger in the Labyrinth and Tartarus
       applyHome(a, n);
     },
@@ -393,7 +394,7 @@ export function charybdis(a: Arena, rw: EventRewards): void {
 
 // ——— Home ground: Greek god peels get +10% in this act ———
 
-// (Act 9's home-ground stages and bonus are GREEK_HOME and HOME_GROUND_BONUS, src/data/stages.ts)
+// (Act 9's home-ground places and bonus are their effects: Stat.HomeGround in src/data/placeEffects.ts)
 
 /** A peel is a Greek god when it's in the 'hero' group with `pantheon: 'greek'` (the hero peels are built
  * separately; this reads the field without needing it in PeelDef yet). */
@@ -406,8 +407,9 @@ export function isGreekGod(d: PeelDef | undefined): boolean {
  * heal and shield number of its own actions, when a Greek god peel fights in the Labyrinth or Tartarus (a god's
  * always-on stats are its passive part's, which the bonus never touched). */
 export function homeGroundActs(fx: ActionData[], peelId: string, loc: LocationId): ActionData[] {
-  if (!GREEK_HOME.includes(loc) || !isGreekGod(PEEL_BY_ID[peelId])) return fx;
-  const k = 1 + HOME_GROUND_BONUS;
+  const home = placeStats(loc).homeGround;
+  if (!(home > 0) || !isGreekGod(PEEL_BY_ID[peelId])) return fx;
+  const k = 1 + home;
   return fx.map((e): ActionData => {
     switch (e.a) {
       case 'damage':

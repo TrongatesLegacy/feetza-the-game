@@ -32,6 +32,10 @@ import { ACT4, ACT5, ACT6, ACT7, ACT8, ACT9, ACT10, Custom } from './perkEffects
 import { oneOff } from '../core/perkKit';
 import { nightStageAt } from '../core/legends7';
 import { nightStageList } from '../data/nightStages';
+import { heatStats } from '../data/heatEffects';
+import type { HeatId } from '../data/difficulty';
+import type { LocationId } from '../art/backdrops';
+import { Section as StatSection } from '../effects/stats';
 
 export type Tone = 'up' | 'down' | 'flat';
 
@@ -173,8 +177,10 @@ export interface BuildInput {
   ability: Ability | null;
   peel: { id: string; name: string; img: string };
   pizzas: TablePizza[];
-  /** The heat: autoDmg scales automatic damage; momentumFloor is what it cools to when the player stops smacking. */
-  heat: { name: string; autoDmg: number; momentumFloor: number; tips: number; freshness: number; legend?: number };
+  /** The heat (its numbers are its stats, in `stats`: autoDmg, momentumFloor, heatTips…), and a Legendary's damage on it. */
+  heat: { id: HeatId; name: string; desc: string; legend?: number };
+  /** Where the run is (its effects are its stats, in `stats`: Section.Place). */
+  place: { id: LocationId; name: string } | null;
   /** The wave in play, or the next one while in the shop. */
   wave: number;
   inWave: boolean;
@@ -396,7 +402,7 @@ export function buildView(inp: BuildInput): BuildView {
     return { label: d.label, icon: d.icon, ...d.show(Number(v)), tone: tone(k), from: from(k), note: d.note, ...over };
   };
   const tone = (k: keyof Stats) => toneOf(k, st[k] as number | boolean, base[k] as number | boolean);
-  const auto = inp.heat.autoDmg;
+  const auto = st.autoDmg;
   const g = inp.hero.all * inp.waveMult;
   const dmg = st.damage;
   const lv = (id: string) => inp.owned[id] ?? 0;
@@ -740,7 +746,7 @@ export function buildView(inp: BuildInput): BuildView {
   dmgTiles.push(...echoTiles.filter((e) => e.where === 'damage').map((e) => e.t));
   sections.push({ id: 'damage', title: 'Damage', icon: '👊', color: '#e5402a', sub: 'per smack, before armour', tiles: dmgTiles });
 
-  sections.push({ id: 'auto', title: 'Automatic attacks', icon: '⚙️', color: '#ff9f1c', sub: `they hit without a smack · ${pct(auto)}% strength on ${inp.heat.name}, shown at full momentum · keep smacking and they stay at full; idle they cool to ${pct(inp.heat.momentumFloor)}%`, tiles: [], auto: autos, empty: 'Nothing attacks on its own yet. Orbiting cutters, olives, auras and timed toppings would show here.' });
+  sections.push({ id: 'auto', title: 'Automatic attacks', icon: '⚙️', color: '#ff9f1c', sub: `they hit without a smack · ${pct(auto)}% strength on ${inp.heat.name}, shown at full momentum · keep smacking and they stay at full; idle they cool to ${pct(st.momentumFloor)}%`, tiles: [], auto: autos, empty: 'Nothing attacks on its own yet. Orbiting cutters, olives, auras and timed toppings would show here.' });
 
   // Crowd control
   const cc: Tile[] = [];
@@ -807,8 +813,8 @@ export function buildView(inp: BuildInput): BuildView {
 
   // Economy
   const eco: Tile[] = [];
-  const tipX = st.coinMult * inp.heat.tips;
-  eco.push({ label: 'Tips from feet', num: st.coinMult, fmt: 'x', icon: '🪙', tone: tone('coinMult'), from: from('coinMult'), note: [st.coinMult >= TIP_MULT_CAP - 1e-6 ? 'at the ×2.5 cap' : '', inp.heat.tips !== 1 ? `×${r1(tipX)} with ${inp.heat.name}'s tips` : ''].filter(Boolean).join(' · ') || undefined, big: true });
+  const tipX = st.coinMult * st.heatTips;
+  eco.push({ label: 'Tips from feet', num: st.coinMult, fmt: 'x', icon: '🪙', tone: tone('coinMult'), from: from('coinMult'), note: [st.coinMult >= TIP_MULT_CAP - 1e-6 ? 'at the ×2.5 cap' : '', st.heatTips !== 1 ? `×${r1(tipX)} with ${inp.heat.name}'s tips` : ''].filter(Boolean).join(' · ') || undefined, big: true });
   eco.push({ label: inp.inWave ? 'This wave clear pays' : 'Next wave clear pays', num: inp.clearBonus, fmt: 'int', post: ' tips', icon: '🏁', tone: st.coinsPerWave > 0 ? 'up' : 'flat', from: from('coinsPerWave'), note: `${Math.round(inp.clearBonus * 1.5)} if perfect`, big: true });
   const tunas = inp.pizzas.filter((p) => p.perk === 'wave5Tips');
   if (tunas.length) {
@@ -834,7 +840,7 @@ export function buildView(inp: BuildInput): BuildView {
     const u = UPGRADE_BY_ID[pr.id];
     if (!tp || !u || tp.pay.p !== 'fixed') continue;
     const t = trigOf(pr.part);
-    eco.push({ label: u.name, num: Math.round(tp.pay.n * inp.heat.tips), fmt: 'int', pre: '+', post: ' tips', icon: u.icon, tone: 'up', from: [topSrc(u.id, pr.lvl)], note: t.t === 'kill' ? `${pct(t.p)}% of kills` : t.t === 'wave' ? 'each wave' : t.t === 'every' ? `every ${r1(t.sec)}s` : 'sometimes' });
+    eco.push({ label: u.name, num: Math.round(tp.pay.n * st.heatTips), fmt: 'int', pre: '+', post: ' tips', icon: u.icon, tone: 'up', from: [topSrc(u.id, pr.lvl)], note: t.t === 'kill' ? `${pct(t.p)}% of kills` : t.t === 'wave' ? 'each wave' : t.t === 'every' ? `every ${r1(t.sec)}s` : 'sometimes' });
   }
   if (st.luck > 0) eco.push(statTile('luck'));
   if (st.freeRerolls > 0) eco.push(statTile('freeRerolls'));
@@ -881,7 +887,7 @@ export function buildView(inp: BuildInput): BuildView {
   if (st.stompBurn > 0) sus.push(statTile('stompBurn', { num: st.stompBurn * auto * g }));
   if (st.stompExtra > 0) sus.push(statTile('stompExtra'));
   // (freshness is off on Mild: nothing to show there)
-  if (inp.heat.freshness <= 0) claim('freshBonus');
+  if (st.freshDrain <= 0) claim('freshBonus');
   else if (st.freshBonus !== 0) sus.push(statTile('freshBonus'));
   const sand = inp.pizzas.filter((p) => p.perk === 'sandWall');
   if (sand.length) sus.push({ label: 'Sand wall', num: sand.reduce((n, p) => n + (p.enhanced ? 3 : 2), 0), fmt: 'int', post: ' stomps', icon: '🏰', tone: 'up', from: sand.map(pzSrc), note: 'blocked each wave, on any pizza' });
@@ -905,7 +911,7 @@ export function buildView(inp: BuildInput): BuildView {
   const bake = inp.pizzas.filter((p) => p.perk === 'firstBake' && !p.dead);
   if (bake.length) {
     const n = bake.some((p) => p.enhanced) ? 2 : 1;
-    sus.push({ label: 'The First Bake', num: n, fmt: 'int', pre: '+', post: n === 1 ? ' slice over max' : ' slices over max', icon: '🔥', tone: 'up', from: bake.map(pzSrc), note: `once a run on every pizza${inp.heat.freshness > 0 ? ', and every pizza starts each wave fresh' : ''}` });
+    sus.push({ label: 'The First Bake', num: n, fmt: 'int', pre: '+', post: n === 1 ? ' slice over max' : ' slices over max', icon: '🔥', tone: 'up', from: bake.map(pzSrc), note: `once a run on every pizza${st.freshDrain > 0 ? ', and every pizza starts each wave fresh' : ''}` });
   }
   // Act 4: Cathedral Crust's stone (each pizza's first stomp a wave; an enhanced one two; copies add)
   // (the pizzas granting it: p.perk is the perk granted now, none while stale, frozen, possessed or eaten)
@@ -980,6 +986,20 @@ export function buildView(inp: BuildInput): BuildView {
   if (inp.hero.meter !== 1) ps.push({ label: 'Hero meter', num: inp.hero.meter, fmt: 'x', icon: '🔋', tone: inp.hero.meter > 1 ? 'up' : 'down', from: [{ key: 'peel', name: inp.peel.name, img: inp.peel.img, tone: 'up' }] });
   sections.push({ id: 'peel', title: 'Peel and super', icon: '🏓', color: '#b06bff', sub: inp.peel.name, tiles: ps });
 
+  // The heat: every one of its numbers (its effects, Source.Heat: src/data/heatEffects.ts), each up or down from
+  // Regular's (the game as designed)
+  const regular = heatStats('regular');
+  const heatChip = inp.source(Source.Heat(inp.heat.id));
+  const heatTiles: Tile[] = STAT_KEYS.filter((k) => STAT_DEFS[k].section === StatSection.Heat).map((k) => {
+    const t = toneOf(k, st[k] as number | boolean, regular[k] as number | boolean);
+    const chips = from(k).map((c) => (c.key === heatChip?.key ? { ...c, tone: t } : c));
+    return statTile(k, { tone: t, from: chips.length || !heatChip ? chips : [{ ...heatChip, tone: t }] });
+  });
+  sections.push({ id: 'heat', title: 'Heat', icon: '🌶️', color: '#ff5a36', sub: `${inp.heat.name} · ${inp.heat.desc} · compared with Regular, the game as designed`, tiles: heatTiles });
+  // The place: what it changes about play (its effects, Source.Place: src/data/placeEffects.ts; their tiles come with the
+  // rest of the stats something changes, below)
+  sections.push({ id: 'place', title: 'Place', icon: '📍', color: '#2a9d8f', sub: inp.place?.name ?? 'between places', tiles: [], empty: `${inp.place?.name ?? 'This place'} changes nothing about how the feet or your toppings play.` });
+
   const pizzas: PerkCard[] = inp.pizzas.map((p) => ({
     id: p.id,
     name: p.name,
@@ -1017,7 +1037,7 @@ export function buildView(inp: BuildInput): BuildView {
     paceFrom,
     smackDps,
     autoDps,
-    momentumFloor: inp.heat.momentumFloor,
+    momentumFloor: st.momentumFloor,
     autoWaiting,
     total: totalDps,
     measured,

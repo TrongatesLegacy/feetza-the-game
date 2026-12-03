@@ -9,7 +9,7 @@ import Phaser from 'phaser';
 import { BACKDROPS, type ArenaId, type BackdropId } from '../art/backdrops';
 import { COMBO_BASE_WINDOW, H, PIZZA_Y, W } from '../config';
 
-import { PEEL_HEATS, type HeatId } from '../data/difficulty';
+import { HEAT_BY_ID, PEEL_HEATS, type HeatId } from '../data/difficulty';
 import { FEET, FOOT_BY_ID, OUCH } from '../data/feet';
 import { META_BY_ID, MILESTONES, setupOf } from '../data/meta';
 import { pizzeriaText } from '../game/shopText';
@@ -1059,7 +1059,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   private startWaveEvent(id: EventId): void {
     const est = this.core.run.stats;
     startEvent(this, id, {
-      tips: (n, x, y) => this.core.giveTips(Math.round(n * this.core.run.heatDef.tips * (1 + est.eventTips)), x, y),
+      tips: (n, x, y) => this.core.giveTips(Math.round(n * this.core.run.heatStats.heatTips * (1 + est.eventTips)), x, y),
       flyerSec: est.flyerSec,
       chestLess: est.chestLess,
       sightingHits: est.sightingHits,
@@ -1079,7 +1079,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         else this.core.run.super = Math.min(1, this.core.run.super + frac);
       },
       crust: (n, x, y) => {
-        const cap = Math.round(EVENT_CRUST_CAP * this.core.run.heatDef.crusts);
+        const cap = Math.round(EVENT_CRUST_CAP * this.core.run.heatStats.heatCrusts);
         const got = Math.max(0, Math.min(n, cap - this.core.run.eventCrusts));
         this.core.run.eventCrusts += got;
         this.core.run.bank(got);
@@ -1247,6 +1247,12 @@ export class GameScene extends Phaser.Scene implements Arena {
         }
         case 'peel':
           return { key: 'peel', name: peelDef?.name ?? this.core.ability?.name ?? 'Peel', img: peelImg };
+        case 'heat': {
+          const h = HEAT_BY_ID[s.id];
+          return h ? { key: id, name: h.name, icon: '🌶️'.repeat(h.chilis), tip: `${h.name}: ${h.desc}` } : null;
+        }
+        case 'place':
+          return { key: id, name: BACKDROPS[s.id]?.name ?? s.id, icon: '📍', tip: `What ${BACKDROPS[s.id]?.name ?? 'this place'} changes about play` };
         case 'ghost':
           return { key: 'ghost', name: 'The Ghost', icon: '👻', tip: `haunting ${this.core.possessedPizza?.type.name ?? 'a pizza'}: its perks are off, and its perk works against you` };
         default:
@@ -1286,7 +1292,8 @@ export class GameScene extends Phaser.Scene implements Arena {
       ability: this.core.ability,
       peel: { id: this.core.peelId, name: peelDef?.name ?? 'Classic Peel', img: peelImg },
       pizzas,
-      heat: { name: r.heatDef.name, autoDmg: r.heatDef.autoDmg, momentumFloor: r.heatDef.momentum.floor, tips: r.heatDef.tips, freshness: r.heatDef.freshness, legend: legendHeat(r.heat) },
+      heat: { id: r.heat, name: r.heatDef.name, desc: r.heatDef.desc, legend: legendHeat(r.heat) },
+      place: this.core.location ? { id: this.core.location, name: BACKDROPS[this.core.location]?.name ?? this.core.location } : null,
       wave,
       inWave: this.core.waveActive,
       bossWave: isBossWave(wave),
@@ -1311,7 +1318,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       tally: this.core.tally,
       armed: r.armed,
       meter: r.super,
-      clearBonus: Math.round((5 + wave * 2 + r.stats.coinsPerWave) * r.heatDef.tips),
+      clearBonus: Math.round((5 + wave * 2 + r.stats.coinsPerWave) * r.heatStats.heatTips),
       tex: (key) => textureURL(key),
     });
   }
@@ -1490,7 +1497,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   // ——— Onboarding ———
   /** A first-time card; `after` runs once it's closed (or straight away if it isn't shown). */
   private introCard(id: 'kinds' | 'swap' | 'freshness' | 'phases' | 'mini' | 'events' | 'golden' | 'tiers' | 'rebake', after?: () => void): void {
-    if (save.seenIntros.includes(id) || (id === 'freshness' && this.core.run.heatDef.freshness <= 0)) {
+    if (save.seenIntros.includes(id) || (id === 'freshness' && this.core.run.heatStats.freshDrain <= 0)) {
       after?.();
       return;
     }

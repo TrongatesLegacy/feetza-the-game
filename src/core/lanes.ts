@@ -256,8 +256,8 @@ export class Lanes<F extends FootState, P extends PizzaState> {
 
   /** Keep every regular foot in a valid lane: off blocked lanes and dead pizzas, re-placed when the table changes. */
   laneTick(dt: number): void {
-    const crowd = this.g.run.heatDef.crowd;
-    const switchOn = crowd.laneSwitchWave > 0 && this.g.run.wave >= crowd.laneSwitchWave;
+    const { laneSwitchWave } = this.g.run.heatStats;
+    const switchOn = laneSwitchWave > 0 && this.g.run.wave >= laneSwitchWave;
     const lanes = this.all();
     const key = this.laneCache.key;
     for (const f of this.g.feet) {

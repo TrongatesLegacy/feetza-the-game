@@ -284,8 +284,8 @@ export function installDevTools(game: Phaser.Game): void {
     /** Preview a boss phase's card (src/ui/phaseCard.ts) over whatever is on screen, e.g. F.phaseCard('titanking', 2).
      *  `phases` defaults to the boss's phase count on that heat. Nothing is saved; OK just closes it. */
     async phaseCard(id: string, phase = 1, heat: HeatId = 'regular', phases?: number): Promise<string> {
-      const [{ ui }, { phaseCardFor }, { bossPhaseInfo }, { HEAT_BY_ID }, { FOOT_BY_ID }] = await Promise.all([import('./ui/ui'), import('./game/phaseCards'), import('./game/bosses'), import('./data/difficulty'), import('./data/feet')]);
-      const n = phases ?? bossPhaseInfo(id)?.fixed ?? (FOOT_BY_ID[id]?.mini ? Math.max(1, HEAT_BY_ID[heat].bossPhases - 1) : HEAT_BY_ID[heat].bossPhases);
+      const [{ ui }, { phaseCardFor }, { bossPhaseInfo }, { heatStats }, { FOOT_BY_ID }] = await Promise.all([import('./ui/ui'), import('./game/phaseCards'), import('./game/bosses'), import('./data/heatEffects'), import('./data/feet')]);
+      const n = phases ?? bossPhaseInfo(id)?.fixed ?? (FOOT_BY_ID[id]?.mini ? Math.max(1, heatStats(heat).bossPhases - 1) : heatStats(heat).bossPhases);
       const c = phaseCardFor(id, phase, Math.max(n, phase), heat);
       if (!c) return `no fight for ${id}`;
       for (const s of document.querySelectorAll('.phasecard')) s.closest('.screen')?.remove();

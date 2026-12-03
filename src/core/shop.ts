@@ -121,7 +121,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     let n = exact ? slices : more !== undefined ? slices + more : fewer !== undefined ? Math.max(perkValue(type.perk, Rule.FewerSlices, 'b') ?? 1, slices - fewer) : slices;
     n = Math.max(1, n);
     const p = this.g.host.makePizza(type, W / 2, PIZZA_Y, 0.8, n);
-    p.freshOn = this.g.run.heatDef.freshness > 0 && !hasRule(p, Rule.NeverStale);
+    p.freshOn = this.g.run.heatStats.freshDrain > 0 && !hasRule(p, Rule.NeverStale);
     p.maxFresh = 10 + (this.g.run.stats?.freshBonus ?? 0);
     p.setFresh(fresh ?? p.maxFresh);
     if (hasRule(p, Rule.Seasons) && p.flags.season === undefined) p.flags.season = 0;
@@ -300,7 +300,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     if (cards.some((u) => kindOf(u) !== UpgradeKind.Permanent)) this.g.host.introCard('kinds');
     if (save.crusts >= 25 && this.cur.state.golden.some((g) => g.available)) this.g.host.introCard('golden');
     if (counter.some((o) => PIZZA_BY_ID[o.id] && PIZZA_BY_ID[o.id].rarity !== Rarity.Common)) this.g.host.introCard('tiers');
-    if (this.g.run.heatDef.rebake && this.g.pizzas.some((p) => p.dead)) this.g.host.introCard('rebake');
+    if (!this.g.run.heatStats.noRebake && this.g.pizzas.some((p) => p.dead)) this.g.host.introCard('rebake');
   }
 
   /** Clearance Rack: one card that isn't free is half price. */
@@ -334,7 +334,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
 
   /** The table as the shop draws it (and the enhance picker). */
   shopPizzas(): ShopPizza[] {
-    const reheatOn = this.g.run.heatDef.freshness > 0;
+    const reheatOn = this.g.run.heatStats.freshDrain > 0;
     const healOne = this.boughtOut(this.healOnePrice());
     return this.g.pizzas.map((p) => {
       const cost = this.reheatCost(p);
@@ -355,7 +355,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
         stale: p.stale,
         dead: p.dead,
         reheat: reheatOn ? { cost, can: needs && this.g.run.coins >= cost, need: needs } : null,
-        rebake: p.dead && this.g.run.heatDef.rebake ? { cost: this.boughtOut(this.rebakePrice(p)), can: this.g.run.coins >= this.boughtOut(this.rebakePrice(p)) } : null,
+        rebake: p.dead && !this.g.run.heatStats.noRebake ? { cost: this.boughtOut(this.rebakePrice(p)), can: this.g.run.coins >= this.boughtOut(this.rebakePrice(p)) } : null,
         rarity: p.type.rarity,
         heal: { cost: healOne, can: !p.dead && p.slices < p.maxSlices && this.g.run.coins >= healOne, need: !p.dead && p.slices < p.maxSlices },
         neverStale: hasRule(p, Rule.NeverStale),
@@ -955,7 +955,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
   /** Rebake a dead pizza (its tile's oven door in the shop): back with half its slices, fully fresh. Off on Inferno. */
   rebake(index?: number): void {
     const p = index === undefined ? this.g.pizzas.find((x) => x.dead) : this.g.pizzas[index];
-    if (!p || !p.dead || !this.g.run.heatDef.rebake) return;
+    if (!p || !p.dead || this.g.run.heatStats.noRebake) return;
     const cost = this.boughtOut(this.rebakePrice(p));
     if (this.g.run.coins < cost) return;
     this.g.run.coins -= cost;
@@ -974,7 +974,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
   /** Reheat one pizza back to full freshness. */
   reheat(index: number): void {
     const p = this.g.pizzas[index];
-    if (!p || p.dead || !p.freshOn || p.fresh >= p.maxFresh || this.g.run.heatDef.freshness <= 0) return;
+    if (!p || p.dead || !p.freshOn || p.fresh >= p.maxFresh || this.g.run.heatStats.freshDrain <= 0) return;
     const cost = this.reheatCost(p);
     if (this.g.run.coins < cost) return;
     this.g.run.coins -= cost;
@@ -1079,11 +1079,11 @@ export class Shop<F extends FootState, P extends PizzaState> {
     const r = this.g.run;
     switch (a.a) {
       case 'revive':
-        return r.heatDef.rebake ? null : `Off on ${r.heatDef.name}`;
+        return !r.heatStats.noRebake ? null : `Off on ${r.heatDef.name}`;
       case 'card':
         return rarityOpen(a.rarity, r.wave) ? null : `From wave ${RARITY_DEFS[a.rarity].from}`;
       case 'refresh':
-        return r.heatDef.freshness > 0 ? null : 'Freshness is off';
+        return r.heatStats.freshDrain > 0 ? null : 'Freshness is off';
       default:
         return null;
     }

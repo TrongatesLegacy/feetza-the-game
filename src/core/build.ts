@@ -52,7 +52,7 @@ export class Build<F extends FootState, P extends PizzaState> {
     // always-on peel abilities (and a hero's always-on passive, its `also`) change stats before the caps
     const peel = g.ability;
     const peelStats: PeelStats[] = [{ source: Source.Peel, effects: peelStatEffects(peel) }];
-    const L = g.run.buildLedger(seats, peelStats, enhanced);
+    const L = g.run.buildLedger(seats, peelStats, enhanced, g.location);
     g.kit.modifiers(L, g.alivePizzas().length);
     // the Ghost's possession turns the haunted pizza's perk against you
     const inv = g.possessedPizza?.ownPerk;

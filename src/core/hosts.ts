@@ -33,7 +33,7 @@ export function toppingKitHost<F extends FootState, P extends PizzaState>(g: Gam
     damage: (f, x, o) => g.combat.dealDamage(f as F, x * g.run.stats.damage, { source: o?.chain ? 'chain' : 'ability', knock: o?.knock ?? 80, quiet: o?.quiet, auto: true, tag: o?.tag ?? 'kit' }),
     hitFoot: (f, x, y) => g.combat.hitFoot(f as F, x, y),
     effects: (fx, ctx, color, vfx, tag) => g.peel.run(fx, ctx.foot ? { ...ctx, foot: ctx.foot as F } : { x: ctx.x, y: ctx.y }, color, vfx, false, tag ?? 'kit', true),
-    tips: (n, x, y) => g.giveTips(Math.round(n * g.run.heatDef.tips), x, y),
+    tips: (n, x, y) => g.giveTips(Math.round(n * g.run.heatStats.heatTips), x, y),
     heal: (p, n) => g.healPizza(p as P, n),
     charge: (frac) => g.peel.charge(frac),
     bankCrusts: (n, x, y) => {
@@ -196,6 +196,6 @@ export function runView<F extends FootState, P extends PizzaState>(g: Game<F, P>
     combo: g.run.combo,
     allFull: g.pizzas.length > 0 && g.pizzas.every((p) => !p.dead && p.slices >= p.maxSlices),
     stale: g.alivePizzas().some((p) => p.freshOn && p.stale),
-    freshOn: g.run.heatDef.freshness > 0,
+    freshOn: g.run.heatStats.freshDrain > 0,
   };
 }

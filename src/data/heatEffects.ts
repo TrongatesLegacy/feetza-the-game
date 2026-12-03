@@ -1,0 +1,402 @@
+// Each heat's numbers, declared as effects (Effect.Stat on the heat's stats, Section.Heat in src/effects/stats.ts):
+// feet health, speed and count, tips and crusts, automatic damage, boss phases, Freshness and Rebake, momentum, and the
+// wave crowd. A heat's effects go into the run's ledger with Source.Heat(id) (Run.buildLedger), so STATS shows them
+// like any item's ("Hot: feet health ×1.3"); the core reads them by heatStats(id): the heat's effects alone, worked
+// out through a ledger of their own (the same numbers, whatever the build). A number a heat changes lives here, never
+// in the core. Regular is the game as designed: its multipliers are the stats' bases, so it declares none of them.
+//
+// (Declared on first use: src/effects/when.ts reads Freshness through here, so this module is in the effects' own
+// import cycle and can't make effects as it loads.)
+
+import { Effect, Op, Phase, Stat, Unit, applyAll, type EffectData } from '../effects';
+import { Ledger } from '../effects/ledger';
+import { Source } from '../effects/source';
+import type { Stats } from './upgrades';
+import type { HeatId } from './difficulty';
+
+/** The wave crowd's numbers every hot heat shares (Hot, Extra Hot and Inferno each add their hover time and lane
+ *  hopping): lanes cap how many feet are on screen, so the hotter heats get their pressure from tempo instead. */
+const fullCrowd = (): EffectData[] => [
+  Effect.Stat(
+    Stat.CrowdPerWave,
+    Op.Set(Unit.Amount(2.1)),
+  ),
+  Effect.Stat(
+    Stat.CrowdCap,
+    Op.Set(Unit.Count(999)),
+  ),
+  Effect.Stat(
+    Stat.AliveCap,
+    Op.Set(Unit.Count(12)),
+  ),
+  Effect.Stat(
+    Stat.SpawnGap,
+    Op.Set(Unit.Seconds(0.32)),
+  ),
+  Effect.Stat(
+    Stat.SpeedCap,
+    Op.Set(Unit.Mult(1.85)),
+  ),
+  Effect.Stat(
+    Stat.EliteCap,
+    Op.Set(Unit.Chance(30)),
+  ),
+  Effect.Stat(
+    Stat.DeepGrowth,
+    Op.Set(Unit.Percent(50)),
+  ),
+  Effect.Stat(
+    Stat.DeepHp,
+    Op.Set(Unit.Percent(6)),
+  ),
+];
+
+/** Every heat's effects. */
+function declare(): Record<HeatId, readonly EffectData[]> {
+  return {
+    // Mild: slower, softer feet; Freshness off; the crowd grows slower and stops sooner, so a Mild run is hard to lose
+    mild: [
+      Effect.Stat(
+        Stat.HeatHp,
+        Op.Mul(Unit.Mult(0.7)),
+      ),
+      Effect.Stat(
+        Stat.HeatSpeed,
+        Op.Mul(Unit.Mult(0.85)),
+      ),
+      Effect.Stat(
+        Stat.HeatCount,
+        Op.Mul(Unit.Mult(0.8)),
+      ),
+      Effect.Stat(
+        Stat.HeatTips,
+        Op.Mul(Unit.Mult(1.2)),
+      ),
+      Effect.Stat(
+        Stat.HeatCrusts,
+        Op.Mul(Unit.Mult(0.5)),
+      ),
+      Effect.Stat(
+        Stat.AutoDmg,
+        Op.Mul(Unit.Mult(0.35)),
+      ),
+      Effect.Stat(
+        Stat.BossPhases,
+        Op.Set(Unit.Count(2)),
+      ),
+      Effect.Stat(
+        Stat.FreshDrain,
+        Op.Cut(Unit.Percent(100)),
+      ),
+      Effect.Stat(
+        Stat.MomentumFloor,
+        Op.Set(Unit.Percent(15)),
+      ),
+      Effect.Stat(
+        Stat.MomentumDrain,
+        Op.Set(Unit.Seconds(6)),
+      ),
+      Effect.Stat(
+        Stat.MomentumGrace,
+        Op.Set(Unit.Seconds(2.5)),
+      ),
+      Effect.Stat(
+        Stat.CrowdPerWave,
+        Op.Set(Unit.Amount(1.1)),
+      ),
+      Effect.Stat(
+        Stat.CrowdCap,
+        Op.Set(Unit.Count(40)),
+      ),
+      Effect.Stat(
+        Stat.AliveCap,
+        Op.Set(Unit.Count(6)),
+      ),
+      Effect.Stat(
+        Stat.SpawnGap,
+        Op.Set(Unit.Seconds(0.8)),
+      ),
+      Effect.Stat(
+        Stat.SpeedCap,
+        Op.Set(Unit.Mult(1.4)),
+      ),
+      Effect.Stat(
+        Stat.EliteCap,
+        Op.Set(Unit.Chance(10)),
+      ),
+      Effect.Stat(
+        Stat.HoverMul,
+        Op.Set(Unit.Mult(1.35)),
+      ),
+      Effect.Stat(
+        Stat.DeepGrowth,
+        Op.Set(Unit.Percent(20)),
+      ),
+      Effect.Stat(
+        Stat.DeepHp,
+        Op.Set(Unit.Percent(10)),
+      ),
+    ],
+    // Regular: the game as designed
+    regular: [
+      Effect.Stat(
+        Stat.AutoDmg,
+        Op.Mul(Unit.Mult(0.5)),
+      ),
+      Effect.Stat(
+        Stat.BossPhases,
+        Op.Set(Unit.Count(3)),
+      ),
+      Effect.Stat(
+        Stat.MomentumFloor,
+        Op.Set(Unit.Percent(12)),
+      ),
+      Effect.Stat(
+        Stat.MomentumDrain,
+        Op.Set(Unit.Seconds(4)),
+      ),
+      Effect.Stat(
+        Stat.MomentumGrace,
+        Op.Set(Unit.Seconds(2)),
+      ),
+      Effect.Stat(
+        Stat.CrowdPerWave,
+        Op.Set(Unit.Amount(1.6)),
+      ),
+      Effect.Stat(
+        Stat.CrowdCap,
+        Op.Set(Unit.Count(60)),
+      ),
+      Effect.Stat(
+        Stat.AliveCap,
+        Op.Set(Unit.Count(9)),
+      ),
+      Effect.Stat(
+        Stat.SpawnGap,
+        Op.Set(Unit.Seconds(0.5)),
+      ),
+      Effect.Stat(
+        Stat.SpeedCap,
+        Op.Set(Unit.Mult(1.65)),
+      ),
+      Effect.Stat(
+        Stat.EliteCap,
+        Op.Set(Unit.Chance(20)),
+      ),
+      Effect.Stat(
+        Stat.HoverMul,
+        Op.Set(Unit.Mult(1.15)),
+      ),
+      Effect.Stat(
+        Stat.LaneSwitchWave,
+        Op.Set(Unit.Count(20)),
+      ),
+      Effect.Stat(
+        Stat.DeepGrowth,
+        Op.Set(Unit.Percent(35)),
+      ),
+      // (its deep health ramp is 0.04 a wave, was 0.05: Act 9's tougher feet already made waves 81–90 the wall)
+      Effect.Stat(
+        Stat.DeepHp,
+        Op.Set(Unit.Percent(4)),
+      ),
+    ],
+    // Hot: tougher, faster, more feet
+    hot: [
+      Effect.Stat(
+        Stat.HeatHp,
+        Op.Mul(Unit.Mult(1.3)),
+      ),
+      Effect.Stat(
+        Stat.HeatSpeed,
+        Op.Mul(Unit.Mult(1.1)),
+      ),
+      Effect.Stat(
+        Stat.HeatCount,
+        Op.Mul(Unit.Mult(1.15)),
+      ),
+      Effect.Stat(
+        Stat.HeatTips,
+        Op.Mul(Unit.Mult(0.9)),
+      ),
+      Effect.Stat(
+        Stat.HeatCrusts,
+        Op.Mul(Unit.Mult(1.5)),
+      ),
+      Effect.Stat(
+        Stat.AutoDmg,
+        Op.Mul(Unit.Mult(0.65)),
+      ),
+      Effect.Stat(
+        Stat.BossPhases,
+        Op.Set(Unit.Count(3)),
+      ),
+      Effect.Stat(
+        Stat.MomentumFloor,
+        Op.Set(Unit.Percent(10)),
+      ),
+      Effect.Stat(
+        Stat.MomentumDrain,
+        Op.Set(Unit.Seconds(3)),
+      ),
+      Effect.Stat(
+        Stat.MomentumGrace,
+        Op.Set(Unit.Seconds(1.75)),
+      ),
+      ...fullCrowd(),
+      Effect.Stat(
+        Stat.HoverMul,
+        Op.Set(Unit.Mult(0.95)),
+      ),
+      Effect.Stat(
+        Stat.LaneSwitchWave,
+        Op.Set(Unit.Count(10)),
+      ),
+    ],
+    // Extra Hot: bosses start with their extra phase
+    extrahot: [
+      Effect.Stat(
+        Stat.HeatHp,
+        Op.Mul(Unit.Mult(1.7)),
+      ),
+      Effect.Stat(
+        Stat.HeatSpeed,
+        Op.Mul(Unit.Mult(1.2)),
+      ),
+      Effect.Stat(
+        Stat.HeatCount,
+        Op.Mul(Unit.Mult(1.3)),
+      ),
+      Effect.Stat(
+        Stat.HeatTips,
+        Op.Mul(Unit.Mult(0.8)),
+      ),
+      Effect.Stat(
+        Stat.HeatCrusts,
+        Op.Mul(Unit.Mult(2)),
+      ),
+      Effect.Stat(
+        Stat.AutoDmg,
+        Op.Mul(Unit.Mult(0.7)),
+      ),
+      Effect.Stat(
+        Stat.BossPhases,
+        Op.Set(Unit.Count(4)),
+      ),
+      Effect.Stat(
+        Stat.MomentumFloor,
+        Op.Set(Unit.Percent(8)),
+      ),
+      Effect.Stat(
+        Stat.MomentumDrain,
+        Op.Set(Unit.Seconds(2.5)),
+      ),
+      Effect.Stat(
+        Stat.MomentumGrace,
+        Op.Set(Unit.Seconds(1.5)),
+      ),
+      ...fullCrowd(),
+      Effect.Stat(
+        Stat.HoverMul,
+        Op.Set(Unit.Mult(0.85)),
+      ),
+      Effect.Stat(
+        Stat.LaneSwitchWave,
+        Op.Set(Unit.Count(6)),
+      ),
+    ],
+    // Inferno: no Rebake, Freshness drains faster
+    inferno: [
+      Effect.Stat(
+        Stat.HeatHp,
+        Op.Mul(Unit.Mult(2.2)),
+      ),
+      Effect.Stat(
+        Stat.HeatSpeed,
+        Op.Mul(Unit.Mult(1.3)),
+      ),
+      Effect.Stat(
+        Stat.HeatCount,
+        Op.Mul(Unit.Mult(1.45)),
+      ),
+      Effect.Stat(
+        Stat.HeatTips,
+        Op.Mul(Unit.Mult(0.7)),
+      ),
+      Effect.Stat(
+        Stat.HeatCrusts,
+        Op.Mul(Unit.Mult(3)),
+      ),
+      Effect.Stat(
+        Stat.AutoDmg,
+        Op.Mul(Unit.Mult(0.7)),
+      ),
+      Effect.Stat(
+        Stat.BossPhases,
+        Op.Set(Unit.Count(4)),
+      ),
+      Effect.Stat(
+        Stat.FreshDrain,
+        Op.Mul(Unit.Mult(1.5)),
+      ),
+      Effect.Stat(
+        Stat.NoRebake,
+        Op.On(),
+      ),
+      Effect.Stat(
+        Stat.MomentumFloor,
+        Op.Set(Unit.Percent(8)),
+      ),
+      Effect.Stat(
+        Stat.MomentumDrain,
+        Op.Set(Unit.Seconds(2)),
+      ),
+      Effect.Stat(
+        Stat.MomentumGrace,
+        Op.Set(Unit.Seconds(1.5)),
+      ),
+      ...fullCrowd(),
+      Effect.Stat(
+        Stat.HoverMul,
+        Op.Set(Unit.Mult(0.75)),
+      ),
+      Effect.Stat(
+        Stat.LaneSwitchWave,
+        Op.Set(Unit.Count(4)),
+      ),
+    ],
+  };
+}
+
+let table: Record<HeatId, readonly EffectData[]> | null = null;
+
+/** A heat's effects, as declared (Regular's for a heat id that isn't one: an old save's). */
+export function heatEffects(id: HeatId): readonly EffectData[] {
+  const t = (table ??= declare());
+  return t[id] ?? t.regular;
+}
+
+/** Each heat's numbers, worked out once (heatStats). */
+const resolved = new Map<HeatId, Stats>();
+/** The balance sim's overrides of a heat's numbers (tuneHeat). */
+const tuned = new Map<HeatId, Partial<Stats>>();
+
+/** A heat's numbers: its effects alone, through a ledger of their own (the run's ledger has them too, with Source.Heat,
+ *  for STATS). The other stats in it are their bases: read only the heat's. */
+export function heatStats(id: HeatId): Stats {
+  let s = resolved.get(id);
+  if (s) return s;
+  const L = new Ledger();
+  applyAll(heatEffects(id), { ledger: L, source: Source.Heat(id), phase: Phase.Build });
+  s = { ...L.resolve({ peels: 0, forgeWaves: 0, bosses: 0, kinds: 0, wave: 0 }).stats, ...tuned.get(id) };
+  resolved.set(id, s);
+  return s;
+}
+
+/** The balance sim's tuning (SimOpts.momentum, src/devSim.ts): numbers that replace a heat's own until put back with
+ *  null. Read from the next heatStats() on (momentum reads it every step). */
+export function tuneHeat(id: HeatId, over: Partial<Stats> | null): void {
+  if (over) tuned.set(id, over);
+  else tuned.delete(id);
+  resolved.delete(id);
+}

@@ -28,7 +28,7 @@
 // Gameplay randomness is rng.play (through the kit's `rnd`), in the order it always drew; cosmetic randomness is the
 // view's.
 
-import { HEAT_BY_ID } from '../../data/difficulty';
+import { heatStats } from '../../data/heatEffects';
 import { save } from '../../systems/save';
 import type { FootState } from '../foot';
 import type { PizzaState } from '../pizza';
@@ -466,7 +466,7 @@ const xb = (g: G, e: XerxesBeat) => g.look.boss('xerxes', e);
 const xerxes = (): Brain<G> => {
   const bin = new Bin();
   const start = once();
-  let order = xplan(HEAT_BY_ID[save.heat]?.bossPhases ?? 3);
+  let order = xplan(heatStats(save.heat).bossPhases);
   const names = order.map((m) => XINFO[m][0]);
   const info = order.map((m) => XINFO[m][1]);
   const cards = order.map((m) => XCARDS[m]);

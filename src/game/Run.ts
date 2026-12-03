@@ -2,6 +2,8 @@
 
 import type { ArenaId, BackdropId, LocationId } from '../art/backdrops';
 import { DEEP_FROM, DEEP_SPAN, HEAT_BY_ID, type HeatId } from '../data/difficulty';
+import { heatEffects, heatStats } from '../data/heatEffects';
+import { placeEffects } from '../data/placeEffects';
 import { FEET, FOOT_BY_ID, type FootType } from '../data/feet';
 import { PIZZA_BY_ID } from '../content/pizzaData';
 import type { PizzaPerk } from '../data/pizzaNames';
@@ -357,19 +359,19 @@ function bandIds(boss = false): string[] {
 
 /** Wave n's plan. `bossId` puts another boss in its boss wave (the dev boss shortcut), with that boss's crew. */
 export function planWave(n: number, luck: number, heatId: HeatId = 'regular', bossId?: string): WavePlan {
-  const heat = HEAT_BY_ID[heatId];
+  // (the heat's numbers: src/data/heatEffects.ts)
+  const heat = heatStats(heatId);
   const loop = loopOf(n);
   const inLoop = n - loop * JOURNEY_WAVES;
   const eff = inLoop + loop * 36; // later loops start harder
-  const crowd = heat.crowd;
   // acts 7–10 (waves 61–100 the first time through): health and the crowd caps keep climbing, gently
   const deep = Math.min(DEEP_SPAN, Math.max(0, inLoop - DEEP_FROM));
-  const deepUp = 1 + (deep / DEEP_SPAN) * crowd.deepGrowth;
+  const deepUp = 1 + (deep / DEEP_SPAN) * heat.deepGrowth;
   // foot health climbs through the journey; an endless loop carries on from where the last one ended (it used to
   // restart from wave 1's level ×1.5, so wave 101's feet had a fifth of wave 100's health)
-  const climb = (w: number) => Math.min(w - 1, 29) * 0.1 + (Math.min(w, DEEP_FROM) - Math.min(w, 30)) * 0.06 + Math.min(DEEP_SPAN, Math.max(0, w - DEEP_FROM)) * crowd.deepHp;
-  const hpMult = (1 + climb(inLoop) + loop * climb(JOURNEY_WAVES)) * heat.hp;
-  const speedMult = Math.min(heat.crowd.speedCap, 1 + (Math.min(eff, 40) - 1) * 0.026) * heat.speed;
+  const climb = (w: number) => Math.min(w - 1, 29) * 0.1 + (Math.min(w, DEEP_FROM) - Math.min(w, 30)) * 0.06 + Math.min(DEEP_SPAN, Math.max(0, w - DEEP_FROM)) * heat.deepHp;
+  const hpMult = (1 + climb(inLoop) + loop * climb(JOURNEY_WAVES)) * heat.heatHp;
+  const speedMult = Math.min(heat.speedCap, 1 + (Math.min(eff, 40) - 1) * 0.026) * heat.heatSpeed;
   const boss = isBossWave(n) ? (bossId ?? bossFor(n)) : null;
   const mini = isMiniWave(n) ? miniFor(n) : null;
   // a nemesis place still brings the regular feet of the place it stands in for
@@ -391,7 +393,7 @@ export function planWave(n: number, luck: number, heatId: HeatId = 'regular', bo
       * (own === null ? everyday : 1);
   };
   const loopUp = 1 + loop * 0.5;
-  let count = Math.min(Math.round(crowd.countCap * loopUp * deepUp), Math.round((6 + Math.min(eff, 40) * crowd.perWave + deep * crowd.perWave * 0.25 + loop * 4) * heat.count));
+  let count = Math.min(Math.round(heat.crowdCap * loopUp * deepUp), Math.round((6 + Math.min(eff, 40) * heat.crowdPerWave + deep * heat.crowdPerWave * 0.25 + loop * 4) * heat.heatCount));
   if (boss) count = Math.round(count * 0.35);
   const queue: string[] = [];
   // a boss with a crew (BOSS_CREW) brings its crowd from that alone, whatever their minWave or home
@@ -416,14 +418,14 @@ export function planWave(n: number, luck: number, heatId: HeatId = 'regular', bo
   return {
     n,
     queue,
-    interval: Math.max(crowd.intervalFloor, 1.85 - Math.min(eff, 40) * 0.055),
-    maxAlive: boss ? Math.min(2 + Math.floor(inLoop / 8), Math.min(6, crowd.aliveCap)) : Math.min(3 + Math.floor(Math.min(eff, 40) * 0.6) + Math.floor(deep / 10), Math.round(crowd.aliveCap * loopUp * deepUp)),
+    interval: Math.max(heat.spawnGap, 1.85 - Math.min(eff, 40) * 0.055),
+    maxAlive: boss ? Math.min(2 + Math.floor(inLoop / 8), Math.min(6, heat.aliveCap)) : Math.min(3 + Math.floor(Math.min(eff, 40) * 0.6) + Math.floor(deep / 10), Math.round(heat.aliveCap * loopUp * deepUp)),
     hpMult,
     // (endless loops shuffle the bosses, so an early stage's boss there starts from the wave-30 level, not wave 1's)
-    bossHpMult: (1 + Math.min((loop > 0 ? 30 : inLoop) - 1, 29) * 0.1) * (1 + loop * 0.5) * heat.hp * 0.75,
+    bossHpMult: (1 + Math.min((loop > 0 ? 30 : inLoop) - 1, 29) * 0.1) * (1 + loop * 0.5) * heat.heatHp * 0.75,
     band,
     speedMult,
-    eliteChance: n >= 6 ? Math.min(crowd.eliteCap, (n - 5) * 0.012) : 0,
+    eliteChance: n >= 6 ? Math.min(heat.eliteCap, (n - 5) * 0.012) : 0,
     boss,
     mini,
     golden: n >= 3 && Math.random() < 0.28 + luck * 0.08,
@@ -502,8 +504,14 @@ export class Run {
   /** Set by the scene: what toppings with an offerIf need to know. */
   env: OfferEnv = { otherPeels: 0, throws: false };
 
+  /** The heat's name and words. */
   get heatDef() {
     return HEAT_BY_ID[this.heat];
+  }
+
+  /** The heat's numbers (its effects, src/data/heatEffects.ts: feet health, tips, momentum, the crowd…). */
+  get heatStats(): Stats {
+    return heatStats(this.heat);
   }
 
   level(id: string): number {
@@ -523,10 +531,16 @@ export class Run {
    * later phases (topping tricks, the Ghost, the table-shaped perks) and settles it.
    * seats: the pizzas granting a perk now, each with its weight (1; +0.5 enhanced; +0.5 Mystery Meat).
    * enhanced: the perks of enhanced pizzas (and Mystery Meat's), for the perks that read "enhanced" in play.
+   * place: where the run is (its effects, src/data/placeEffects.ts).
+   * The heat's numbers and the place's go in too (Source.Heat, Source.Place: their own stats, for STATS; the core reads
+   * them by heatStats and placeStats, the same numbers).
    */
-  buildLedger(seats: TableSeat[], peel: PeelStats[] = [], enhanced: PizzaPerk[] = []): Ledger {
+  buildLedger(seats: TableSeat[], peel: PeelStats[] = [], enhanced: PizzaPerk[] = [], place: LocationId | null = null): Ledger {
     const L = new Ledger();
     const build = (source: SourceRef, list: readonly EffectData[], levels = 1) => applyAll(list, { ledger: L, source, phase: Phase.Build }, levels);
+    // the heat and the place
+    build(Source.Heat(this.heat), heatEffects(this.heat));
+    if (place) build(Source.Place(place), placeEffects(place));
     // the Pizzeria's upgrades, each from its own source (its stats: Strong Wrists, Tip Culture, Lucky Apron, Second
     // Opinion; their .PerLevel ops one modifier each, value × level)
     for (const m of META) {
@@ -649,7 +663,7 @@ export class Run {
     if (u.needsEvents && (this.stats.noEvents || (this.stats.eventMult <= 0 && !this.stats.eventAlways))) return false;
     if (u.offerIf && !u.offerIf(this.env)) return false;
     // freshness toppings do nothing where freshness is off (Mild)
-    if (u.needs?.includes(Needs.Freshness) && this.heatDef.freshness <= 0) return false;
+    if (u.needs?.includes(Needs.Freshness) && this.heatStats.freshDrain <= 0) return false;
     const k = kindOf(u);
     if (k === UpgradeKind.Unique) return this.level(u.id) === 0;
     if (k === UpgradeKind.Consumable) return !this.armed.includes(u.id) && (this.cooldowns[u.id] ?? 0) <= wave;
@@ -735,7 +749,7 @@ export class Run {
 
   /** Crusts for a boss kill, scaled by heat (and Fig & Gorgonzola). */
   bossCrusts(firstKill: boolean, figOnTable = false): number {
-    const mult = this.heatDef.crusts * (figOnTable ? 1 + this.stats.crustBonus : 1);
+    const mult = this.heatStats.heatCrusts * (figOnTable ? 1 + this.stats.crustBonus : 1);
     return Math.round((5 + (firstKill ? FIRST_KILL_CRUSTS : 0)) * mult);
   }
 
@@ -766,7 +780,7 @@ export class Run {
 export function endCrustsFor(score: number, wave: number, act2Start: boolean, heat: HeatId, figBonus = 0): number {
   const waves = Math.max(0, wave - 1 - (act2Start ? 30 : 0));
   const base = Math.floor(Math.sqrt(Math.max(0, score)) / 8) + waves * 2;
-  return Math.floor(base * HEAT_BY_ID[heat].crusts * (1 + figBonus));
+  return Math.floor(base * heatStats(heat).heatCrusts * (1 + figBonus));
 }
 
 /** A rarity can be dealt from this shop on (RARITY_DEFS' `from`: epics from the wave 5 boss shop, legendaries from
