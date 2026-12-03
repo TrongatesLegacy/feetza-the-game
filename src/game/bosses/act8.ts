@@ -1,6 +1,6 @@
 // Boss brains, Act 8 · Norse (stages 15–16, waves 71–80): Fenrir's Paw (mini), Thrym the Frost King,
-// Jörmungandr (mini) and Surtr. Shared helpers and the heat scaling live in ./kit.ts (laneFall and Bin
-// come from ./act2b.ts); this act's props are drawn in src/content/props/act8.ts, except Jörmungandr's body, which
+// Jörmungandr (mini) and Surtr. Shared helpers and the heat scaling live in ./kit.ts (laneFall too; Bin
+// is src/core/bosses/act2b.ts's); this act's props are drawn in src/content/props/act8.ts, except Jörmungandr's body, which
 // is painted in src/content/art/jormungandr.ts and rigged in ./jormRig.ts.
 // The two mini-bosses take the stage over: their arena backdrop and music crossfade in when they
 // arrive and the location comes back when they go down.
@@ -15,11 +15,11 @@ import type { Arena } from '../arena';
 import type { Foot } from '../Foot';
 import type { Pizza } from '../Pizza';
 import { LOCATION_MUSIC, bossMusic, locationFor } from '../Run';
-import { Bin, laneFall } from './act2b';
+import { Bin } from '../../core/bosses/act2b';
 import { KELP, NECK_AT_HEAD, SK, SOCKET, WRAP, drawNeckAlong, paintHeadStill, paintKelpAt, paintWrap } from '../../content/art/jormungandr';
 import { props as act8Props } from '../../content/props/act8';
 import { HEAD_TILT, SerpentRig, aimTilt, mouthOffset } from './jormRig';
-import { type Brain, type PhaseCard, type Prop, Every, heat, heatScale, hitProp, mark, rnd, shield, takeLane, throwAtPeel } from './kit';
+import { type Brain, type PhaseCard, type Prop, Every, heat, heatScale, hitProp, laneFall, mark, rnd, shield, takeLane, throwAtPeel } from './kit';
 import { crand } from '../../systems/cosmeticRandom';
 
 // ——— Act helpers ———

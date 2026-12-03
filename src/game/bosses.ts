@@ -2,7 +2,6 @@
 // (src/game/bosses/: one file per three stages, plus the shared kit), for the director (src/core/bosses/director.ts),
 // the phase cards and the boss lab.
 
-import { brains as act2b } from './bosses/act2b';
 // ——— Act 7 · Comics ———
 import { brains as act7 } from './bosses/act7';
 // ——— Act 8 · Norse ———
@@ -24,7 +23,7 @@ import { FIGHTS } from '../core/bosses/fights';
 
 export type { Brain };
 
-const BRAINS: Record<string, () => Brain> = { ...act2b };
+const BRAINS: Record<string, () => Brain> = {};
 // ——— Act 7 · Comics ———
 Object.assign(BRAINS, act7);
 // ——— Act 8 · Norse ———

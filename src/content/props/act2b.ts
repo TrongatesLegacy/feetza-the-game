@@ -1,4 +1,4 @@
-// Props for the Stage 10–12 fights (src/game/bosses/act2b.ts): Milkshake Max's hot-water bowl and
+// Props for the Stage 10–12 fights (src/core/bosses/act2b.ts): Milkshake Max's hot-water bowl and
 // straw, the Lumberjack's chainsaw and axe, the Yeti's icicle and avalanche snowball, and the
 // Zombie Loafer's cough cloud. Same style as src/art/eventArt.ts: thick ink outlines, gradients, a sheen.
 import { type Ctx, ellipse, makeCanvas, rgba, roundRect, shade } from '../../art/util';

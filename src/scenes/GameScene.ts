@@ -70,7 +70,7 @@ import { evictLive, setLiveWarmBusy, styleLive, warmLive } from '../game/liveKit
 import { evictZombieArt } from '../game/zombieArt';
 import { ZombieOutbreak } from '../core/outbreak';
 import { OUTBREAK_SFX, OutbreakView } from '../game/outbreakView';
-import { ECHO_IDS } from '../game/bosses/act2b';
+import { ECHO_IDS } from '../core/bosses/act2b';
 import { agents as solepropAgents } from '../game/bosses/act10';
 import '../content/styleLive';
 import { playLook, type LookFx } from '../art/animatedLooks';

@@ -6,7 +6,8 @@ import Phaser from 'phaser';
 import { clockOf } from '../../../core/clock';
 import { auraFor } from '../../../core/bosses/brain';
 import type { Choreo } from '../../../core/bosses/beats';
-import type { Drop, KitBeat, Mark, PropState } from '../../../core/bosses/kit';
+import type { Drop, KitBeat, Mark, PropState, ScreenSplat, Thrown } from '../../../core/bosses/kit';
+import { crand } from '../../../systems/cosmeticRandom';
 import type { ClockTween } from '../../../core/clock';
 import type { Arena } from '../../arena';
 import type { Foot } from '../../Foot';
@@ -14,6 +15,8 @@ import type { Pizza } from '../../Pizza';
 
 const marks = new WeakMap<Mark, Phaser.GameObjects.Image>();
 const drops = new WeakMap<Drop, { img: Phaser.GameObjects.Image; col: Phaser.GameObjects.Graphics; spin: ClockTween | null }>();
+const thrown = new WeakMap<Thrown, Phaser.GameObjects.Image>();
+const splats = new WeakMap<ScreenSplat, Phaser.GameObjects.Image>();
 
 /** A marker's picture (a fight's view moves it with what it marks). */
 export function markImage(m: Mark): Phaser.GameObjects.Image | undefined {
@@ -201,5 +204,49 @@ export const kitChoreo: Choreo<KitBeat<Foot, Pizza>, Arena> = {
   dropLanded: ({ d }, v) => {
     v.fx.explosion(d.x, d.ty, 110);
     if (d.look.landSfx) v.sfx(d.look.landSfx);
+  },
+  thrown: ({ t }, v) => {
+    const img = v.sc.add.image(t.at.x, t.at.y, t.key).setScale(t.scale);
+    if (t.tint !== undefined) img.setTint(t.tint);
+    v.fxLayer.add(img);
+    thrown.set(t, img);
+  },
+  // (it follows its flight to the end, as it always did: batted away, it fights its own fly-off)
+  thrownAt: ({ t }) => {
+    const img = thrown.get(t);
+    if (!img) return;
+    img.setPosition(t.at.x, t.at.y);
+    img.rotation += t.spin * 0.016;
+  },
+  thrownGone: ({ t }) => {
+    thrown.get(t)?.destroy();
+  },
+  thrownBatted: ({ t }, v) => {
+    const img = thrown.get(t);
+    if (!img) return;
+    v.fx.impact(img.x, img.y, true);
+    v.sfx('sfx_slap_2', { volume: 0.8 });
+    v.sc.tweens.add({ targets: img, y: img.y - 500, x: img.x + (crand() - 0.5) * 300, angle: 720, alpha: 0, duration: 500, onComplete: () => img.destroy() });
+  },
+  splat: ({ s }, v) => {
+    const img = v.sc.add.image(s.x, s.y, s.key).setScale(0.2).setAlpha(0.95);
+    v.fxLayer.add(img);
+    v.sc.tweens.add({ targets: img, scale: 1, duration: 260, ease: 'Back.Out' });
+    splats.set(s, img);
+  },
+  splatHit: ({ s }, v) => {
+    const img = splats.get(s);
+    v.fx.puff(s.x + (crand() - 0.5) * 160, s.y + (crand() - 0.5) * 120, 8);
+    v.sfx('sfx_squish', { volume: 0.6, rate: 1.2 });
+    if (!img) return;
+    img.setScale(img.scale * 0.8);
+    if (s.left <= 0) {
+      v.quip(s.x, s.y - 80, s.label, '#ffffff', 40);
+      v.sc.tweens.add({ targets: img, alpha: 0, scale: 0.2, duration: 200, onComplete: () => img.destroy() });
+    }
+  },
+  splatGone: ({ s }, v) => {
+    const img = splats.get(s);
+    if (img) v.sc.tweens.add({ targets: img, alpha: 0, duration: 600, onComplete: () => img.destroy() });
   },
 };

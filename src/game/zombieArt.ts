@@ -1,4 +1,4 @@
-// Zombie feet: what the Zombie Loafer's bite (src/game/bosses/act2b.ts) turns a foot into, and back.
+// Zombie feet: what the Zombie Loafer's bite (src/core/bosses/act2b.ts) turns a foot into, and back.
 //
 // The zombie art is made from the bitten foot's own textures, so it is still that foot (its shoe, its sock, its
 // shape), only dead. Every painted piece the foot shows (Foot.artPieces: the leg, the body, the cuff, and its live

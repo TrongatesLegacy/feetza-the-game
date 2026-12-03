@@ -91,7 +91,36 @@ export type KitBeat<F = FootState, P = PizzaState> =
   | { beat: 'dropDone'; d: Drop }
   | { beat: 'dropSmashed'; d: Drop }
   | { beat: 'dropLanded'; d: Drop }
-  | { beat: 'dropGone'; d: Drop; fade: boolean };
+  | { beat: 'dropGone'; d: Drop; fade: boolean }
+  /** A projectile thrown at the peel: thrown, where it is (a clock tick), gone (landed or not), batted away. */
+  | { beat: 'thrown'; t: Thrown }
+  | { beat: 'thrownAt'; t: Thrown }
+  | { beat: 'thrownGone'; t: Thrown }
+  | { beat: 'thrownBatted'; t: Thrown }
+  /** A splat on the screen: splatted, smacked (`left` hits to go), and gone by itself (`fade`). */
+  | { beat: 'splat'; s: ScreenSplat }
+  | { beat: 'splatHit'; s: ScreenSplat }
+  | { beat: 'splatGone'; s: ScreenSplat };
+
+/** A projectile thrown at the peel (throwAtPeel): its look, and where it is. */
+export interface Thrown {
+  key: string;
+  at: { x: number; y: number };
+  scale: number;
+  tint?: number;
+  /** Its spin (radians a step, scaled by 0.016). */
+  spin: number;
+  done: boolean;
+}
+
+/** A splat on the screen (screenSplat): where, and the hits it still takes. */
+export interface ScreenSplat {
+  key: string;
+  x: number;
+  y: number;
+  left: number;
+  label: string;
+}
 
 /** A drop (dropOn): where it falls from and to, how long, and how it looks. */
 export interface Drop {
@@ -333,6 +362,77 @@ export function dropOn(g: FightGame, f: FootState, p: PizzaState, key: string, s
   // the wave ending (or the boss going down) clears it
   g.clock.after((warn + fall) * 1000 + 50, () => {
     if (!d.done) finish();
+  });
+}
+
+// ——— Projectiles and splats ———
+
+/** A slow projectile thrown at the peel. Smack it to bat it away; let it land and it hits the peel. */
+export function throwAtPeel(g: FightGame, key: string, from: { x: number; y: number }, sec: number, onLand: () => void, onSmack: () => void, spin = 6, look: { scale?: number; tint?: number } = {}): void {
+  const to = { ...g.peel.pos };
+  // (where it is: state the smack reads; the picture follows it)
+  const at = { x: from.x, y: from.y };
+  const t: Thrown = { key, at, scale: look.scale ?? 1, tint: look.tint, spin, done: false };
+  kit(g, { beat: 'thrown', t });
+  const st = { t: 0 };
+  g.clock.tween({
+    targets: st,
+    t: 1,
+    duration: sec * 1000,
+    ease: 'Sine.In',
+    onUpdate: () => {
+      const k = st.t;
+      at.x = from.x + (to.x - from.x) * k;
+      at.y = from.y + (to.y - from.y) * k - Math.sin(k * Math.PI) * 160;
+      kit(g, { beat: 'thrownAt', t });
+    },
+    onComplete: () => {
+      if (t.done) return;
+      t.done = true;
+      kit(g, { beat: 'thrownGone', t });
+      const p = g.peel.pos;
+      if (g.inWave() && Math.hypot(p.x - to.x, p.y - to.y) < 220) onLand();
+    },
+  });
+  g.addClickable({
+    get x() {
+      return at.x;
+    },
+    get y() {
+      return at.y;
+    },
+    r: 70,
+    priority: 2,
+    alive: () => !t.done,
+    hit: () => {
+      if (t.done) return;
+      t.done = true;
+      kit(g, { beat: 'thrownBatted', t });
+      onSmack();
+    },
+  });
+}
+
+/** A splat on the screen that hides what's behind it until smacked `hits` times. */
+export function screenSplat(g: FightGame, key: string, x: number, y: number, hits: number, label: string): void {
+  const s: ScreenSplat = { key, x, y, left: hits, label };
+  kit(g, { beat: 'splat', s });
+  g.addClickable({
+    x,
+    y,
+    r: 230,
+    priority: 1,
+    alive: () => s.left > 0,
+    hit: () => {
+      s.left--;
+      kit(g, { beat: 'splatHit', s });
+    },
+  });
+  g.clock.after(9000, () => {
+    if (s.left > 0) {
+      s.left = 0;
+      kit(g, { beat: 'splatGone', s });
+    }
   });
 }
 
