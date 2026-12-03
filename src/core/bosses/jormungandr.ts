@@ -72,6 +72,9 @@ const HEAD_FWD = 150;
 /** Once up, how far back from its pizza the head poises (so the line it strikes along runs down through the pizza),
  * and how far in from the screen's edges it keeps (so its body, arching behind it, stays in view). */
 const STRIKE_DX = 330;
+/** The least the head stands off its pizza (times STRIKE_DX), however close the pizza behind it: any nearer and its
+ * open jaws would touch the pizza it means to bite before it strikes. */
+const MIN_STANDOFF = 0.35;
 /** As it waits to strike: how far it sways, and how far further back it draws its head at the end of the wind-up (and
  * further still, rearing, for a frost breath). */
 const SWAY_DX = 30;
@@ -193,11 +196,13 @@ const jormungandr = (): Brain<G> => {
 
   /** How much of its usual standoff the head keeps behind pizza `p` (facing `face`): with another pizza behind that
    * one, the head (its sway and wind-up included) comes no further back than halfway to it, so it never sits over the
-   * pizza next to the one it means to bite; with none there (an end of the table) it keeps all of it. */
+   * pizza next to the one it means to bite; with none there (an end of the table) it keeps all of it. However close
+   * that pizza is, it keeps at least MIN_STANDOFF of STRIKE_DX off its own (eased with the rest: cycle.k). */
   const reach = (g: G, p: Pizza, frost: boolean): number => {
     const gap = Math.min(...g.alivePizzas().map((q) => H.face * (p.x - q.x)).filter((d) => d > 0));
-    const most = STRIKE_DX * (frost ? FROST_STANDOFF : 1) + SWAY_DX + COCK_DX + (frost ? REAR_DX : 0);
-    return Math.min(1, gap / 2 / most);
+    const standoff = frost ? FROST_STANDOFF : 1;
+    const most = STRIKE_DX * standoff + SWAY_DX + COCK_DX + (frost ? REAR_DX : 0);
+    return Math.max(MIN_STANDOFF / standoff, Math.min(1, gap / 2 / most));
   };
 
   /** Pizzas the frost breath may still target: alive and not frozen already (by him or anything else). */
