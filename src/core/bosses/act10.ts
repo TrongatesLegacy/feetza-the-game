@@ -13,7 +13,7 @@
 // (src/content/art/scene-soleunbound.ts) hear the fights' beats: SOLD, the shift's clock and its end; each act of the
 // last fight, the black hole opening and closing, and his fall.
 //
-// One thing a picture still decides, handed over as it always was (the plan doc's debt): the Last Slice's montage plays
+// One thing a picture still decides, handed over as it always was (core-split debt): the Last Slice's montage plays
 // the peels on the wall of peels as far as it's been drawn (the wall is built a few peels a frame), the view's
 // `montage` beat filling in their ids.
 //

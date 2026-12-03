@@ -5,7 +5,7 @@
 //
 // Gameplay randomness is rng.play (through the kit's `rnd`), in the order it always drew; cosmetic randomness is the
 // view's, but for one leak kept as it was: the T-Rex's frightened feet leave the table after a delay the view draws
-// (`flee`'s `delay`; see the plan's stage 6 debt).
+// (`flee`'s `delay`: core-split debt).
 
 import type { ClockTween } from '../clock';
 import type { FootState } from '../foot';

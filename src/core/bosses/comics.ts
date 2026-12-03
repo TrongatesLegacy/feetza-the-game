@@ -32,7 +32,7 @@
 //   stunned for 2.5 s and 4%, or she ambushes a pizza for a slice). Her arena hears 'pounce' (x), 'frenzy', 'hunt',
 //   'flush' (x, y), 'ambush' and 'huntEnd' (however the hunt ends).
 //
-// Things the view still decides, handed over as they always were (the plan doc's debt): the Cosmic Crouton bobs where
+// Things the view still decides, handed over as they always were (core-split debt): the Cosmic Crouton bobs where
 // it's hit on a Phaser tween of its place (`PropState.at`, on the 'cubeUp' beat), and Venomnom's tongue starts from its
 // mouth as drawn, its squash and stretch included (`Lash.sx`, `sy`: the picture's root scale, filled in by the view on
 // each step's 'tongueAim' beat).

@@ -42,7 +42,7 @@ const SHARES_PLACE_MUSIC = new Set(['headwaiter', 'sweep', 'sandcastle', 'shorto
 const NO_OWN_TRACK_YET = new Set(['music:lodge']);
 
 /** Words in a foot's id or name that mean it's undead or not quite alive. */
-const UNDEAD_WORDS = /ghost|zombie|skelet|mumm|undead|spectr|spirit|wraith|phantom|poltergeist|lich|vampir|banshee|revenant|immortal|bone/i;
+const UNDEAD_WORDS = /ghost|zombie|skelet|mumm|undead|spectr|wraith|phantom|poltergeist|lich|vampir|banshee|revenant|immortal|skull/i;
 
 export function contentProblems(): string[] {
   const out: string[] = [];

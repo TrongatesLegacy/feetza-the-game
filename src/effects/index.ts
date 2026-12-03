@@ -96,8 +96,7 @@ export const Effect = {
 /** Any effect, as data. */
 export type EffectData = ReturnType<(typeof Effect)[keyof typeof Effect]>;
 export type EffectKindId = EffectData['kind'];
-/** What an item declares: at least one effect (a topping, a pizza perk or a peel with none doesn't compile: step 4's
- *  guard). */
+/** What an item declares: at least one effect (a topping, a pizza perk or a peel with none doesn't compile). */
 export type Effects = readonly [EffectData, ...EffectData[]];
 
 // every kind's behaviour, by its tag (a kind missing here, or missing a method, doesn't compile)

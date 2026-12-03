@@ -48,9 +48,9 @@ export default tseslint.config(
       'effects/typed-pizza-names': 'error',
     },
   },
-  // step 4's guards: game code never checks a pizza perk by name (the perks'
+  // game code never checks a pizza perk by name (the perks'
   // declarations, the pizzas' data and the dev tools name them on purpose; the STATS tab's hand-written perk tiles are
-  // the one place left, listed in the plan doc)
+  // the one place left: src/game/buildStats.ts)
   {
     files: ['src/**/*.ts'],
     ignores: ['src/game/perkEffects.ts', 'src/game/perkStats.ts', 'src/content/pizzas/**', 'src/dev*.ts', 'src/game/buildStats.ts'],

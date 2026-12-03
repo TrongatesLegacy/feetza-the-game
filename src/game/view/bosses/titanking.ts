@@ -647,7 +647,7 @@ choreo<TitanBeat<Foot, Pizza>>('titanking', {
     debris(v, x, top - 90, 'shard', 4, { tints: [0x4a4448], scale: 0.4, spread: 200, up: 50 });
     rockPics.set(r, { img, rim, rimEv, sh });
     // it breaks loose, wobbling down out of the roof
-    // (on Phaser's time still, a tween of its state, as it always has: the plan doc's debt)
+    // (on Phaser's time still, a tween of its state, as it always has: core-split debt)
     v.sc.tweens.add({ targets: at, y: top, duration: r.warn * 1000, ease: 'Back.Out', onUpdate: () => (img.y = at.y) });
     v.sc.tweens.add({ targets: img, angle: img.angle + 8, duration: 90, yoyo: true, repeat: 2 });
   },

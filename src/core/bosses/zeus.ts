@@ -23,7 +23,7 @@
 //   each). Break all three and the crown shatters: he's stunned 2.5 s and takes 4%. While crowned, his clouds come
 //   twice as often. The crown comes back every 18 s.
 //
-// Two things the view still decides, handed over as they always were (the plan doc's debt): a storm cloud rattles
+// Two things the view still decides, handed over as they always were (core-split debt): a storm cloud rattles
 // where it's hit on a Phaser tween of its place (`PropState.at`, on the 'cloud' beat's rattle), and the peacock gems
 // circle the crown by an angle a scene timer turns (`Crown.ang`, on the 'crown' beat).
 //

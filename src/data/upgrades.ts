@@ -171,7 +171,7 @@ export interface Upgrade {
   /** What it changes, applied once for each level owned (1..owned): its Effect.Stat numbers go through the modifier
    *  ledger (src/effects/ledger.ts); the scene's own toppings declare their trick (Effect.Trick); a proc topping's are
    *  triggers (Effect.Every, OnSmack, OnKill, OnStomp, WaveStart, with their actions), run on the peel's bus like the
-   *  peel's ability. At least one, always: a topping that declares nothing doesn't compile (step 4's guard). The card text is
+   *  peel's ability. At least one, always: a topping that declares nothing doesn't compile. The card text is
    *  generated from them (src/game/cardText.ts). */
   effects: Effects;
   /** What its actions show (a proc's): its colour and style (src/effects/looks.ts). */

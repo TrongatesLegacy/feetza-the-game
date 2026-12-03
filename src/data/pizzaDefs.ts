@@ -31,8 +31,8 @@
 //
 // Adding a pizza:
 // 1. Its names in src/data/pizzaNames.ts: its id in PizzaId (the key its name, the string its saved id) and its perk
-//    in PizzaPerk. A new topping picture gets its ToppingArt name and a drawer registered under it
-//    (src/content/art/toppings-*.ts); npm run golden fails on a name nothing draws.
+//    in PizzaPerk. A new topping picture gets its ToppingArt name (src/data/toppingArt.ts) and a drawer registered
+//    under it (src/content/art/toppings-*.ts); npm run golden fails on a name nothing draws.
 // 2. The pizza in its role's file (or a Legendary in its act's), its id at the end of PIZZA_ORDER.
 // 3. A trigger is its moment and the moment's own fields, an optional chance, then its actions, shared ones first
 //    (Action.Slow, Stun, Damage, Tips, Heal, Area, Later…), Action.Custom(Custom.X) only for a true one-off. Every
@@ -46,12 +46,16 @@
 //    and never finds its pizzas by name (fire.pizzas, fire.perk; lint: effects/no-perk-names). A prop that outlives
 //    its pizza says why (.Outlives(Outlives.Props | TidyUp | OwnMoment | Follows)).
 // 7. Its peel comes from buildDefs(); write its ability (src/game/abilities.ts).
+// 8. Check it: npm run check; a `--lineup` sim of it plain and `--enhance`d; ?dev play of its moment.
 // A Legendary has more to it: see src/game/legendary.ts.
 //
 // Tiers: a pizza's rarity is how strong its perk is (Common: small bumps; Rare: solid, general; Epic: run-shaping or
 // rule-bending; Legendary: a centrepiece with its own mechanic), not its price; its price sits in its tier's band
-// (RARITY_DEFS, src/data/rarity.ts). Every tier keeps what the tiers below have on the table, and the effects sit round
-// and under the pie, never over its face, slices, perk label or freshness.
+// (RARITY_DEFS, src/data/rarity.ts). The rarer, the more impressive, each tier keeping what the tiers below have:
+// Common the living basics (bubbling, steam, a squash when stomped, a pop when its perk fires); Rare a richer bake, a
+// topping hop and cheese stretch, a ring of light and a sound; Epic its own idle effect tied to its perk and a glow
+// under the plate, its perk bursting out when stomped, a named effect with a quip; Legendary all of src/game/legendary.ts.
+// The effects sit round and under the pie, never over its face, slices, perk label or freshness.
 
 import { Effect, Op, Stat, type EffectData, type Effects, type LookData } from '../effects';
 import { Unit, UnitKind, type Count, type Percent } from '../effects/units';

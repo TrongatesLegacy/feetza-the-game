@@ -35,7 +35,7 @@
 // Gameplay randomness is rng.play (through the kit's `rnd`), in the order it always drew; cosmetic randomness is the
 // view's. Where a picture still decides a gameplay number (the pull chains are laid where his sky chains hang, with a
 // cosmetic shake; a rock's x is jittered by a cosmetic draw), the view hands it over on the beat, as it always did
-// (the debt in the plan doc).
+// (core-split debt).
 
 import { H, W } from '../../config';
 import { TF } from '../../content/art/titanFight';
@@ -683,7 +683,7 @@ const titanking = (): TitanBrain => {
     // (where it is: state the smack reads; the picture follows it)
     r.at = { x, y: r.top - 90 };
     // its shadow on the pizza grows and darkens as it comes; it breaks loose (wobbling down out of the roof)
-    // (it breaks loose on Phaser's time still, as it always has: the view's tween of `at`, the plan doc's debt)
+    // (it breaks loose on Phaser's time still, as it always has: the view's tween of `at`: core-split debt)
     tell(g, { beat: 'rock', r });
     // 2 hits (1 on Mild, 3 from Extra Hot); each one holds it in the air a moment
     r.left = h.rank === 0 ? 1 : h.rank >= 3 ? 3 : 2;

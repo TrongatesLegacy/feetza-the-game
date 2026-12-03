@@ -568,7 +568,7 @@ function dropBomb(a: Arena, f: Foot, img: Phaser.GameObjects.Image): void {
   const y0 = m.ty;
   img.destroy();
   // (where it is: state the smack reads; the picture follows it. It starts where the bomb hung on the goon's toe, as
-  // drawn: core-split-plan.md, stage 3's left-overs)
+  // drawn: core-split debt)
   const at = { x: x0, y: y0 };
   const bomb = sc.add.image(x0, y0, 'p_a7_bomb').setScale(0.75);
   a.fxLayer.add(bomb);

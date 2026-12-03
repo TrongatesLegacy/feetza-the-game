@@ -8,7 +8,7 @@
 // The mini-bosses take the stage over: their arena backdrop and music crossfade in when they arrive and the location
 // comes back when they go down.
 //
-// One thing a picture still decides, handed over as it always was (the plan doc's debt): the links Fenrir's chain
+// One thing a picture still decides, handed over as it always was (core-split debt): the links Fenrir's chain
 // drops fall onto the table on a Phaser tween of their state (`Fall.y`, in the view), and the links' hit spots follow
 // it.
 //

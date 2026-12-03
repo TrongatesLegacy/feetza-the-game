@@ -316,7 +316,7 @@ export class ToppingView implements ToppingLook {
     aliasTweens(pot, at);
     this.h.fxLayer.add(pot);
     const floor = TABLE_Y - 70;
-    // (it lands on Phaser's time still, as it always has: core-split-plan.md, stage 3's left-overs)
+    // (it lands on Phaser's time still, as it always has: core-split debt)
     this.h.sc.tweens.add({ targets: at, y: floor, duration: 520, ease: 'Bounce.Out', onUpdate: () => (pot.y = at.y) });
     this.h.sc.tweens.add({ targets: pot, scale: { from: 0.3, to: 0.5 }, duration: 260, ease: 'Back.Out' });
     const wob = this.h.sc.tweens.add({ targets: pot, angle: { from: -6, to: 6 }, duration: 260, yoyo: true, repeat: -1, delay: 600 });

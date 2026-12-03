@@ -5,7 +5,7 @@
 // (`JormBeat` below) whose choreography is src/game/view/bosses/jormungandr.ts, and his body is drawn by the view's rig
 // (src/game/view/bosses/jormRig.ts; the art is src/content/art/jormungandr.ts).
 //
-// Two things a picture still decides, handed over as they always were (the plan doc's debt): the rig is built a few
+// Two things a picture still decides, handed over as they always were (core-split debt): the rig is built a few
 // textures a step and the fight waits for it (`ready`), and the head's hit shape is the head as drawn (`dist`: its
 // skull, its swung jaw, its smacked-back snout).
 //

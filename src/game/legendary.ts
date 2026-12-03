@@ -1,6 +1,6 @@
 // The Legendary groundwork: what every Legendary shares, whatever its act.
 //
-// - Gates, by route: a Pizzeria Legendary is sold once its act's boss (the boss of the act's last stage) has been
+// - Gates, by route (a Legendary keeps its one route, so it always feels earned): a Pizzeria Legendary is sold once its act's boss (the boss of the act's last stage) has been
 //   beaten on Hot or hotter, and shows locked with the reason until then; a Milestone Legendary is won by its feat
 //   (MILESTONES in src/data/meta.ts); a Chef's Special Legendary is only dealt at the counter in its act's stages, from
 //   the act's second stage on (Act 1: from the wave 5 shop), at the Legendary odds (2 of the 100) and its Legendary tip price; a Rare Find Legendary can turn up on

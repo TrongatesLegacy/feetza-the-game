@@ -27,7 +27,7 @@
 //   your peel (1 smack or a 1 s peel stun). When the round is over his guard drops for 6.5 s, dizzy (2 s more and
 //   a big hit if you beat every prop). Mild: 3 props, slower, never a pizza's last slice.
 //
-// Things the view still decides, handed over as they always were (the plan doc's debt): Bunion's vials ride his foot
+// Things the view still decides, handed over as they always were (core-split debt): Bunion's vials ride his foot
 // as drawn, its squash and stretch included (`Rig.sx`, `sy`: the picture's root scale, filled in by the view on the
 // 'rigAim' beat each step), so where a vial is smacked follows his picture; a gift bobs where it's hit and the wind-up
 // teeth walk to their pizza on Phaser tweens of their places (`Gift.at`, `Teeth.pos`, on their beats).

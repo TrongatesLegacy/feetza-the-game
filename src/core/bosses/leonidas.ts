@@ -22,7 +22,7 @@
 //   Feet stomp in and a golden ward makes him untouchable while they stand, 14 s at most). Mild: arrows, elephants;
 //   Regular and Hot: arrows, rhino, elephants; Extra Hot and up add THE GOD-KING (all three in turn, faster).
 //
-// One thing the view still decides, handed over as it always was (the plan doc's debt): the war rhino jolts where it's
+// One thing the view still decides, handed over as it always was (core-split debt): the war rhino jolts where it's
 // hit on a Phaser tween of its place (`PropState.at`, on the 'rhinoUp' beat).
 //
 // Gameplay randomness is rng.play (through the kit's `rnd`), in the order it always drew; cosmetic randomness is the

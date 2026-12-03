@@ -18,7 +18,7 @@
 //   A socketed stone takes 3 smacks to knock out and gives him its power while it stays in. Six at once and he
 //   snaps after a 3 s wind-up (knock one out to stop it): every pizza loses half its slices, and the sock empties.
 //
-// One thing a picture still decides, handed over as it always was (the plan doc's debt): Thanfoot's sockets sit on
+// One thing a picture still decides, handed over as it always was (core-split debt): Thanfoot's sockets sit on
 // his foot as drawn, its squashes and stretches included (`Sock.scale`, filled in by the view).
 //
 // Gameplay randomness is rng.play (through the kit's `rnd`), in the order it always drew (Doomstomp's roar line and
