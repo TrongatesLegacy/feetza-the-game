@@ -4,8 +4,9 @@
 // alone (src/core/node.ts). Their looks are their views' (src/game/view/acts/), told through beats
 // (`g.look.boss(name, beat)`, as the fights' are).
 //
-// A new act's feet: a file in ./acts/ exporting `footFx` (keyed by foot id) and, if it watches the field every frame,
-// `frame`, listed below.
+// A new act's feet: a file in ./acts/ exporting `footFx` (keyed by foot id), and its act's own rules `actFx` (keyed by
+// act number: a wave of it shown, the act left, a hit) and, if it watches the field every frame, `frame`, listed
+// below.
 
 import type { FightGame } from './bosses/beats';
 import type { DamageOpts } from './combat';
@@ -15,6 +16,8 @@ import { footFx as trattoria } from './acts/trattoria';
 import { footFx as act8, frame as act8Frame } from './acts/act8';
 import { footFx as gods } from './acts/gods';
 import { footFx as persians } from './acts/persians';
+import { actFx as act9Acts, footFx as act9 } from './acts/act9';
+import { actOf } from '../data/stages';
 
 export interface CoreFootFx {
   /** Its first step on the field. */
@@ -35,7 +38,57 @@ export interface CoreFootFx {
   spare?(g: FightGame, f: FootState, source: DamageOpts['source']): boolean;
 }
 
-export const CORE_FOOT_FX: Record<string, CoreFootFx> = { ...trattoria, ...act8, ...gods, ...persians };
+export const CORE_FOOT_FX: Record<string, CoreFootFx> = { ...trattoria, ...act8, ...gods, ...persians, ...act9 };
+
+/** An act's own rules (its feet's are CoreFootFx). */
+export interface CoreActFx {
+  /** A wave of this act is shown (it began, or a saved run resumed into it). n is the run's wave. */
+  enter?(g: FightGame, n: number): void;
+  /** The run moved on to another act, or the scene is ending: undo what `enter` did. */
+  leave?(g: FightGame): void;
+  /** The peel's ability was swapped mid-act (Peel Roulette, Shape-Shift): redo anything built on it. */
+  abilityChanged?(g: FightGame): void;
+  /** Damage landed on a foot (after armour), from any source. */
+  hit?(g: FightGame, f: FootState, x: number, y: number, dealt: number, crit: boolean, source: DamageOpts['source']): void;
+  /** A foot was defeated. */
+  kill?(g: FightGame, f: FootState): void;
+}
+
+const CORE_ACTS: Record<number, CoreActFx> = { ...act9Acts };
+
+/** The act each game is in (its rules' `enter` was the last called). */
+const currentAct = new WeakMap<FightGame, number>();
+
+/** The acts' rules, run by the scene's contentFx (with the act layers' looks) and by the Node host. */
+export const coreActs = {
+  wave(g: FightGame, n: number): void {
+    const act = actOf(n);
+    const cur = currentAct.get(g);
+    if (act !== cur) {
+      if (cur !== undefined) CORE_ACTS[cur]?.leave?.(g);
+      currentAct.set(g, act);
+    }
+    CORE_ACTS[act]?.enter?.(g, n);
+  },
+  /** A new scene, or none: the last act's rules are left. */
+  reset(g: FightGame): void {
+    const cur = currentAct.get(g);
+    if (cur !== undefined) CORE_ACTS[cur]?.leave?.(g);
+    currentAct.delete(g);
+  },
+  abilityChanged(g: FightGame): void {
+    const cur = currentAct.get(g);
+    if (cur !== undefined) CORE_ACTS[cur]?.abilityChanged?.(g);
+  },
+  hit(g: FightGame, f: FootState, x: number, y: number, dealt: number, crit: boolean, source: DamageOpts['source']): void {
+    const cur = currentAct.get(g);
+    if (cur !== undefined) CORE_ACTS[cur]?.hit?.(g, f, x, y, dealt, crit, source);
+  },
+  kill(g: FightGame, f: FootState): void {
+    const cur = currentAct.get(g);
+    if (cur !== undefined) CORE_ACTS[cur]?.kill?.(g, f);
+  },
+};
 
 /** The content's watchers, every frame (real seconds) before the world's steps: the scene's frame, or each of the
  *  Node host's steps. */
@@ -61,12 +114,18 @@ export function coreContentHooks(gr: () => FightGame): ContentHooks<FootState> {
   const fx = (f: FootState) => CORE_FOOT_FX[f.type.id];
   return {
     parry: (f) => fx(f)?.parry?.(gr(), f) ?? false,
-    hit: (f, _x, _y, dealt, _crit, source) => fx(f)?.hit?.(gr(), f, dealt, source),
+    hit: (f, x, y, dealt, crit, source) => {
+      coreActs.hit(gr(), f, x, y, dealt, crit, source);
+      fx(f)?.hit?.(gr(), f, dealt, source);
+    },
     spare: (f, source) => fx(f)?.spare?.(gr(), f, source) ?? false,
-    kill: (f) => fx(f)?.kill?.(gr(), f),
+    kill: (f) => {
+      coreActs.kill(gr(), f);
+      fx(f)?.kill?.(gr(), f);
+    },
     steal: (f, n) => fx(f)?.steal?.(gr(), f, n) ?? false,
     scorch: (f) => fx(f)?.scorch?.(gr(), f) ?? false,
     footTick: (f, dt) => coreFootTick(gr(), f, dt),
-    abilityChanged: () => {},
+    abilityChanged: () => coreActs.abilityChanged(gr()),
   };
 }

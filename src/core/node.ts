@@ -19,7 +19,7 @@ import { ZombieOutbreak } from './outbreak';
 import { PizzaPerkKit } from './perkKit';
 import { HeroDirector } from './heroMoves';
 import { randomLineup } from './shop';
-import { coreContentFrame, coreContentHooks } from './content';
+import { coreActs, coreContentFrame, coreContentHooks } from './content';
 import type { LegendActs, LegendArena, LegendHost } from './legendHost';
 import { Act1Legends } from './legends1';
 import { Act2Legends } from './legends2';
@@ -129,10 +129,19 @@ function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, P
   const g = () => gr();
   /** The ACT COMPLETE screen is up (only while its save is made: Keep Going is pressed at once). */
   let actUp = false;
+  const blind = new Map<FootState, number>();
   return {
     // (the content's rules in the core: src/core/content.ts; the acts still on the scene have none here)
     content: coreContentHooks(g),
-    blindMiss: () => false,
+    // (the projectiles' blind list, on the game clock: a poked cyclops misses its next stomp)
+    blindMiss: (f) => {
+      const until = blind.get(f);
+      if (until === undefined) return false;
+      blind.delete(f);
+      return !(until < g().clock.now || f.isBossLike);
+    },
+    blindFoot: (f, sec) => void blind.set(f, g().clock.now + sec),
+    blinded: (f) => blind.has(f),
     throwAt: () => {},
     stepThrows: () => {},
     modalOpen: () => false,
@@ -164,7 +173,7 @@ function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, P
       return f;
     },
     shown: () => true,
-    wave: () => {},
+    wave: (n) => coreActs.wave(g(), n),
     signal: () => {},
     startWaveEvent: () => {},
     newFootCard: () => {},
@@ -257,6 +266,7 @@ export function nodeGame(o: NodeStart, real: () => number): NodeGame {
 /** The run's module-level state let go (the scene's shutdown). */
 export function endNodeGame(g: NodeGame): void {
   g.over = true;
+  coreActs.reset(g);
   g.director.clear(false);
   g.perkKit.clear();
   g.outbreak.clear();

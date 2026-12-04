@@ -11,7 +11,7 @@ import type { LocationId } from '../art/backdrops';
 import type { Stats } from './upgrades';
 
 /** Home ground: a Greek god peel's ability (its own actions' damage, burns, chains, throws, marks, heals, shields,
- *  freshening and tips: src/game/acts/act9.ts homeGroundActs) and its damage (src/core/godMoves.ts) are 10% stronger in
+ *  freshening and tips: src/core/acts/act9.ts homeGroundActs) and its damage (src/core/godMoves.ts) are 10% stronger in
  *  the Labyrinth and Tartarus, and at the Hot Gates, which stand in for the Labyrinth when King Leonidas is the run's
  *  peel (src/game/nemesis.ts). */
 const homeGround = (): EffectData => Effect.Stat(

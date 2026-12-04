@@ -248,6 +248,14 @@ export class Projectiles {
     }
   }
 
+  /** Blind a foot for `sec` (its next stomp misses: Act 9's cyclops poked in the eye), and is it still blind. */
+  blindFoot(f: Foot, sec: number): void {
+    this.blind.set(f, this.clock + sec);
+  }
+  blinded(f: Foot): boolean {
+    return this.blind.has(f);
+  }
+
   /** A blinded foot misses its stomp (once). Bosses can't be blinded. */
   blindMiss(f: Foot): boolean {
     const until = this.blind.get(f);

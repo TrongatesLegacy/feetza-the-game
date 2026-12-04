@@ -8,7 +8,7 @@ import type { Arena } from './arena';
 import { slamMode } from './slamMode';
 import { heroSighting } from './sightings';
 // ——— Act 9 · Greek myths: Charybdis, Tartarus's whirlpool ———
-import { charybdis } from './acts/act9';
+import { charybdis } from './charybdis';
 import { crand } from '../systems/cosmeticRandom';
 
 // (which events there are, their names and the roll: the core's, src/core/waveEvents.ts)

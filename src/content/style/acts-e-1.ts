@@ -429,7 +429,7 @@ registerStyle('satyr', {
 
 // ════════════════════════════ CYCLOPS SANDALS ════════════════════════════
 
-/** The eye (design space): it sits where the game's eye-poke zone expects it (src/game/acts/act9.ts). */
+/** The eye (design space): it sits where the game's eye-poke zone expects it (src/core/acts/act9.ts). */
 export const CYC_EYE = { x: CX + 2, y: 102, rx: 64, ry: 37 };
 
 const CYC_LOOK = { skin: '#b8a07a', nails: undefined as string | undefined, toe: 1.1, ball: 1.05, w: 8, ankle: 54, pores: 0.3, shadowTint: '#5a2a10' };

@@ -6,7 +6,7 @@
 // the views' in src/game/view/acts/, which register their choreography as they load).
 // The game scene calls these; each hook is optional.
 
-import { CORE_FOOT_FX, coreContentFrame } from '../core/content';
+import { CORE_FOOT_FX, coreActs, coreContentFrame } from '../core/content';
 import type { DamageOpts } from '../core/combat';
 import { actOf } from '../data/stages';
 import type { Arena } from './arena';
@@ -76,11 +76,15 @@ let arena: Arena | null = null;
 export const contentFx = {
   /** A new scene (or none, when it shuts down): the last act's layer is dropped. */
   reset(a: Arena | null): void {
-    if (current !== null && arena) ACTS[current]?.leave?.(arena);
+    if (current !== null && arena) {
+      coreActs.reset(arena.core);
+      ACTS[current]?.leave?.(arena);
+    }
     current = null;
     arena = a;
   },
   wave(a: Arena, n: number): void {
+    coreActs.wave(a.core, n);
     const act = actOf(n);
     if (act !== current) {
       if (current !== null) ACTS[current]?.leave?.(a);
@@ -89,7 +93,9 @@ export const contentFx = {
     ACTS[act]?.enter?.(a, n);
   },
   abilityChanged(a: Arena): void {
-    if (current !== null) ACTS[current]?.abilityChanged?.(a);
+    if (current === null) return;
+    coreActs.abilityChanged(a.core);
+    ACTS[current]?.abilityChanged?.(a);
   },
   tick(a: Arena, dt: number): void {
     // (the core's content watches the field every frame, before the world's steps)
@@ -97,7 +103,10 @@ export const contentFx = {
     if (current !== null) ACTS[current]?.tick?.(a, dt);
   },
   hit(a: Arena, f: Foot, x: number, y: number, dealt: number, crit: boolean, source: string): void {
-    if (current !== null) ACTS[current]?.hit?.(a, f, x, y, dealt, crit, source);
+    if (current !== null) {
+      coreActs.hit(a.core, f, x, y, dealt, crit, source as Src);
+      ACTS[current]?.hit?.(a, f, x, y, dealt, crit, source);
+    }
     FEET[f.type.id]?.hit?.(a, f, dealt, source);
   },
   parry(a: Arena, f: Foot): boolean {
@@ -110,7 +119,10 @@ export const contentFx = {
     return FEET[f.type.id]?.scorch?.(a, f) ?? false;
   },
   kill(a: Arena, f: Foot): void {
-    if (current !== null) ACTS[current]?.kill?.(a, f);
+    if (current !== null) {
+      coreActs.kill(a.core, f);
+      ACTS[current]?.kill?.(a, f);
+    }
     FEET[f.type.id]?.kill?.(a, f);
   },
   footTick(a: Arena, f: Foot, dt: number): void {

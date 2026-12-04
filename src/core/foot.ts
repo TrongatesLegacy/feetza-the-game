@@ -907,6 +907,11 @@ export class FootState {
     });
   }
 
+  /** Its lane moved to another pizza with a free lane (the game's relane hook), or null. */
+  relaneNow(): PizzaState | null {
+    return (this.hooks.relane?.(this) as PizzaState | null | undefined) ?? null;
+  }
+
   escape(): void {
     if (!this.alive) return;
     this.setState('dying');

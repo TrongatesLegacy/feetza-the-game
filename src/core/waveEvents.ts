@@ -27,7 +27,7 @@ export function eventName(id: EventId): string {
 
 /** Pick an event for this wave, or null. Never on boss or mini-boss waves.
  * sighting: this wave's chance of a hero sighting (sightingChance), rolled first.
- * (Tartarus swaps some for Charybdis: src/game/acts/act9.ts.) */
+ * (Tartarus swaps some for Charybdis: src/game/charybdis.ts.) */
 export function rollEvent(rate: number, sighting = 0): EventId | null {
   if (sighting > 0 && rng.play() < sighting) return 'sighting';
   if (rng.play() > rate) return null;

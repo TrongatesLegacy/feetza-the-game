@@ -30,7 +30,6 @@ import { bossAttached, bossPhased } from '../game/view/bosses/director';
 import { BossViews } from '../game/view/bosses';
 import '../game/view/bosses/fights';
 import { measureHudKeepOut } from '../game/hudKeepOut';
-import { isGreekGod } from '../game/acts/act9';
 import { PHASE_CARDS_OFF, phaseCardFor, phaseCardsOn, phaseSeenKey } from '../game/phaseCards';
 import { eventName, startEvent, type EventId } from '../game/events';
 import { Foot } from '../game/Foot';
@@ -47,7 +46,7 @@ import { nextLockedPizza, onSettingsChange, persist, save, updateSettings } from
 import { backdropsAnimated, peelsAnimated } from '../systems/graphics';
 import type { RunSummary } from '../ui/shopTypes';
 import { ui, fmtTime } from '../ui/ui';
-import { PEELS, PEEL_BY_ID, abilityPeel, applyPeelLook, hasPeel, lookPeel, checkPeelAchievements, grantShinyFoot, peelCanvas, peelFootId, peelThumbURL, placePeelReady, peelTrail, rollEventDrop, titleCase, type PeelDef } from '../game/peels';
+import { PEELS, PEEL_BY_ID, abilityPeel, applyPeelLook, hasPeel, isGreekGod, lookPeel, checkPeelAchievements, grantShinyFoot, peelCanvas, peelFootId, peelThumbURL, placePeelReady, peelTrail, rollEventDrop, titleCase, type PeelDef } from '../game/peels';
 import { WAVES_PER_STAGE } from '../data/stages';
 import { setSlamMode } from '../game/slamMode';
 import { setRunHeat } from '../game/heatRules';
@@ -304,6 +303,8 @@ export class GameScene extends Phaser.Scene implements Arena {
         abilityChanged: () => contentFx.abilityChanged(this),
       },
       blindMiss: (f) => this.throws.blindMiss(f),
+      blindFoot: (f, sec) => this.throws.blindFoot(f, sec),
+      blinded: (f) => this.throws.blinded(f),
       throwAt: (e, feet, color, onHit) => this.throws.launch(e, feet, color, onHit),
       stepThrows: (dt) => this.throws.update(dt),
       modalOpen: () => ui.modalOpen,

@@ -1043,3 +1043,9 @@ export function peelFootId(peelId: string): string | null {
 export function footOf(d: PeelDef): FootType | null {
   return d.foot ? FOOT_BY_ID[d.foot] : null;
 }
+
+/** A peel is a Greek god when it's in the 'hero' group with `pantheon: 'greek'` (Act 9's home ground: src/core/acts/act9.ts,
+ * which asks the host for the peel's pantheon). */
+export function isGreekGod(d: PeelDef | undefined): boolean {
+  return !!d && d.group === 'hero' && d.pantheon === 'greek';
+}

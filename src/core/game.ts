@@ -293,6 +293,9 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   content: ContentHooks<F>;
   /** A blinded foot's stomp misses (src/game/projectiles.ts). */
   blindMiss(f: F): boolean;
+  /** Blind a foot for `sec` of the projectiles' clock (its next stomp misses), and is it still blind. */
+  blindFoot(f: F, sec: number): void;
+  blinded(f: F): boolean;
   /** Throw `e` at each foot picked (src/game/projectiles.ts): `onHit` as each prop lands; and the props' step. */
   throwAt(e: ThrowData, feet: F[], color: number, onHit: (f: F, smacks: number) => void): void;
   stepThrows(dt: number): void;
