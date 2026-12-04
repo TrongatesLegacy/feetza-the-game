@@ -13,6 +13,7 @@ import type { FootState } from './foot';
 import type { Game } from './game';
 import type { PizzaState } from './pizza';
 import { pick, rng } from './rng';
+import { heroFootTick } from './heroFeet';
 
 /** An olive in flight (a clock tween moves it; its picture follows). */
 export interface Olive {
@@ -198,7 +199,7 @@ export class Passives<F extends FootState, P extends PizzaState> {
     }
     g.host.content.footTick(f, dt);
     g.look.styleLive(f, dt);
-    g.host.heroFootTick(f, dt);
+    heroFootTick(g, f);
     if (f.shiny) g.look.shinyGlint(f, dt);
     if (f.has(Trait.Magnet) && (f.state === 'hover' || f.state === 'descend')) {
       const mag = f.trait(Trait.Magnet);

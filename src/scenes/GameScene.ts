@@ -88,7 +88,7 @@ import type { HeroLooks } from '../core/heroKit';
 import { HeroTracker } from '../game/heroGoals';
 import { maybeSignal, sightingChance, sightingDue } from '../game/sightings';
 import { addCanvas } from '../game/assets';
-import { heroFootDmg, heroFootStomp, heroFootTick } from '../game/heroFeet';
+import { heroFeetLook } from '../game/heroFeetView';
 // ——— Act 10 · Finale: the buyout (src/core/bosses/act10.ts's finaleState; the layers, src/game/finale.ts, run from src/game/acts/act10.ts) and the ending (src/game/ending.ts) ———
 import { finaleCast, playEnding } from '../game/ending';
 // ——— Nemesis stages: a hero peel swaps a stage for its nemesis (src/game/nemesis.ts) ———
@@ -303,9 +303,6 @@ export class GameScene extends Phaser.Scene implements Arena {
         footTick: (f, dt) => contentFx.footTick(this, f, dt),
         abilityChanged: () => contentFx.abilityChanged(this),
       },
-      heroFootDmg: (f, smack) => heroFootDmg(f, smack),
-      heroFootStomp: (f, p) => heroFootStomp(this, f, p),
-      heroFootTick: (f, dt) => heroFootTick(this, f, dt),
       blindMiss: (f) => this.throws.blindMiss(f),
       throwAt: (e, feet, color, onHit) => this.throws.launch(e, feet, color, onHit),
       stepThrows: (dt) => this.throws.update(dt),
@@ -733,6 +730,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         if (f.root.visible && crand() < dt * 6) this.fx.burn(f.x + (crand() - 0.5) * 120 * f.scale, f.cy + (crand() - 0.5) * 80 * f.scale);
       },
       perkFrozen: (p) => this.fx.quip(p.x, p.surfaceY - 120, 'PERK FROZEN!', '#a8dcff', 36),
+      heroFeet: heroFeetLook(this),
     };
   }
 

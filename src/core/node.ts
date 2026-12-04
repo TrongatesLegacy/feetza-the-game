@@ -132,9 +132,6 @@ function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, P
   return {
     // (the content's rules in the core: src/core/content.ts; the acts still on the scene have none here)
     content: { parry: () => false, hit: () => {}, spare: () => false, kill: () => {}, steal: () => false, scorch: () => false, footTick: (f, dt) => coreFootTick(g(), f, dt), abilityChanged: () => {} },
-    heroFootDmg: () => 1,
-    heroFootStomp: () => {},
-    heroFootTick: () => {},
     blindMiss: () => false,
     throwAt: () => {},
     stepThrows: () => {},

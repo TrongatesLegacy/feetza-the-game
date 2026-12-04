@@ -23,6 +23,7 @@ import type { FootState } from './foot';
 import type { Game } from './game';
 import type { PizzaState } from './pizza';
 import { pick, rng } from './rng';
+import { heroFootDmg, heroFootStomp } from './heroFeet';
 
 export interface DamageOpts {
   source: 'smack' | 'chain' | 'cutter' | 'olive' | 'slam' | 'explode' | 'garlic' | 'burn' | 'trap' | 'splash' | 'direct' | 'ability';
@@ -283,7 +284,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     dmg *= this.g.heroes.dmgMult(f, smack ? 'smack' : o.source === 'slam' || o.source === 'ability' ? 'ability' : o.source === 'chain' ? 'chain' : o.source === 'burn' ? 'burn' : o.source === 'direct' ? 'direct' : 'other');
     if (o.source === 'chain') this.g.tracker.emit('chainHit', {});
     // multipliers: overheats and marks, boss hunters, big-health hunters, stunned near Okonomiyaki
-    dmg *= f.vuln * this.g.kit.dmgMult(f) * this.g.host.heroFootDmg(f, smack);
+    dmg *= f.vuln * this.g.kit.dmgMult(f) * heroFootDmg(f, smack);
     // (Tandoori's mark at its strength; a fight's own mark, `true`, is ×2)
     if (f.brain.marked) dmg *= Math.max(2, Number(f.brain.marked));
     dmg *= markOf(f, this.g.clock.now);
@@ -781,7 +782,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     this.applyStomp(p, f, dmg, big);
     // (the slices it took from this pizza: The Witching Hour rewinds them)
     const took = Math.max(0, had - p.slices);
-    this.g.host.heroFootStomp(f, p);
+    heroFootStomp(this.g, f, p);
     // Pizza Bianca (enhanced: its neighbours too)
     // Inferno Calzone is fireproof
     const immune = hasRule(p, Rule.Immune) || this.g.neighbours(p).some((q) => !!ruleOf(q, Rule.Immune));

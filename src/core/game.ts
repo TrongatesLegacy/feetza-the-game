@@ -69,6 +69,7 @@ import type { ToppingKit } from './toppingKit';
 import { Waves } from './waves';
 import type { BossBeat } from './bosses/beats';
 import { BossDirector } from './bosses/director';
+import type { HeroFeetLook } from './heroFeet';
 
 /** The effects layer's pictures (src/game/Fx.ts), as the rules name them. */
 export interface FxLook {
@@ -266,6 +267,8 @@ export interface GameLook<F extends FootState, P extends PizzaState> {
   bossEmbers(f: F, dt: number): void;
   /** A pizza's perk was frozen by a move (it wasn't already). */
   perkFrozen(p: P): void;
+  /** Bat Feet's and Spider Socks' looks (src/core/heroFeet.ts). */
+  heroFeet: HeroFeetLook;
 }
 
 /** The content's own hooks into a hit, a kill and a stomp (src/game/contentFx.ts: the acts' looks and rules). */
@@ -289,11 +292,6 @@ export interface ContentHooks<F> {
  *  end, the cards). Each is named for what it does. */
 export interface GameHost<F extends FootState, P extends PizzaState> {
   content: ContentHooks<F>;
-  /** The acts' hero feet (src/game/heroFeet.ts): a hit's multiplier, a stomp's own moment. */
-  heroFootDmg(f: F, smack: boolean): number;
-  heroFootStomp(f: F, p: P): void;
-  /** The acts' hero feet's own per-step moment (src/game/heroFeet.ts). */
-  heroFootTick(f: F, dt: number): void;
   /** A blinded foot's stomp misses (src/game/projectiles.ts). */
   blindMiss(f: F): boolean;
   /** Throw `e` at each foot picked (src/game/projectiles.ts): `onHit` as each prop lands; and the props' step. */
