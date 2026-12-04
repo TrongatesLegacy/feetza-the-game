@@ -5,10 +5,12 @@
 // - Feet and pizzas are the core's own state (FootState, PizzaState) with no picture (`look` null).
 // - Every Look is `nullLook()`: each call draws nothing and returns nothing. A view's hand-off (a field a beat leaves
 //   for the view to fill) keeps the value the core last set.
-// - The host's calls the scene still answers (src/scenes/GameScene.ts: the cards, the acts' content, the projectiles,
-//   the events' flyers, the drops and unlocks) are answered here as the scene answers them with no page: a card is
-//   taken as seen at once, a wave event or a drop does nothing, the run's end is called. What's left on the scene is
-//   listed in .claude/plans/core-split.md.
+// - The content's rules (the acts' feet, their act rules and the acts' hero moves: src/core/content.ts) run here as on
+//   the scene; a view's hand-off they read (the chariot's hub, the goon's bomb) is answered from the foot's state.
+// - The host's calls the scene still answers (src/scenes/GameScene.ts: the cards, the projectiles, the events' flyers,
+//   the drops and unlocks) are answered here as the scene answers them with no page: a card is taken as seen at once,
+//   a wave event or a drop does nothing, the run's end is called. What's left on the scene is listed in
+//   .claude/plans/core-split.md.
 
 import { FOOT_DISPLAY, FootState, type GuardLook, type GuardSnap } from './foot';
 import { Game, type GameHost, type GameLook } from './game';
@@ -19,7 +21,7 @@ import { ZombieOutbreak } from './outbreak';
 import { PizzaPerkKit } from './perkKit';
 import { HeroDirector } from './heroMoves';
 import { randomLineup } from './shop';
-import { coreActs, coreContentFrame, coreContentHooks } from './content';
+import { CORE_FOOT_FX, coreActs, coreContentFrame, coreContentHooks } from './content';
 import type { LegendActs, LegendArena, LegendHost } from './legendHost';
 import { Act1Legends } from './legends1';
 import { Act2Legends } from './legends2';
@@ -48,6 +50,8 @@ import { setRunHeat } from '../game/heatRules';
 import { setNemesisPeel } from '../game/nemesis';
 import { PeelBus } from '../game/peelBus';
 import { setPerkWave } from '../data/perkWave';
+import { actName, actOf } from '../data/stages';
+import { isBossWave } from '../game/Run';
 import { phaseCardsMuted, save } from '../systems/save';
 
 /** A look that draws nothing: every member is a call that does nothing and returns nothing, and a member's members
@@ -107,6 +111,9 @@ export interface NodeStart {
   lineup?: string[];
   /** The wave the run begins at (default 1). */
   wave?: number;
+  /** A dev kit start at `wave` (the scene's ?kit start): five pizzas, a topping per 3 waves and the tips a run holds
+   *  by then, the run opening in the shop before it. */
+  kit?: boolean;
 }
 
 /** A guard foot's shield with no picture: a silver tray knocked off or thrown is handed to the core from where it
@@ -131,7 +138,7 @@ function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, P
   let actUp = false;
   const blind = new Map<FootState, number>();
   return {
-    // (the content's rules in the core: src/core/content.ts; the acts still on the scene have none here)
+    // (the content's rules: src/core/content.ts)
     content: coreContentHooks(g),
     // (the projectiles' blind list, on the game clock: a poked cyclops misses its next stomp)
     blindMiss: (f) => {
@@ -250,16 +257,22 @@ export function nodeGame(o: NodeStart, real: () => number): NodeGame {
     g.tracker.emit('revive', { onTable: () => !p.dead && g.pizzas.includes(p) });
     if (n) g.tracker.emit('healed', { n });
   };
-  g.shop.startTable(o.lineup?.length ? o.lineup : randomLineup(setupOf(save.meta, Setup.Pizzas)));
+  const kw = Math.max(2, o.wave ?? 31);
+  g.shop.startTable(o.kit ? randomLineup(5) : o.lineup?.length ? o.lineup : randomLineup(setupOf(save.meta, Setup.Pizzas)));
   g.peel.begin('classic', 0xffd23f, true);
-  g.begin({ endless: false, endlessPlus: false, kit: null, act2: false });
+  g.begin({ endless: false, endlessPlus: false, kit: o.kit ? kw : null, act2: false });
   g.build.recompute();
   g.syncPerkWave(g.run.wave + 1);
-  g.heroT.firstWave = o.wave ?? 1;
+  g.heroT.firstWave = o.kit ? kw : (o.wave ?? 1);
   g.heroT.coins = g.run.coins;
   g.tracker.emit('runStart', {});
   g.tutorial = false;
-  g.clock.after(700, () => g.waves.beginWave(o.wave ?? 1));
+  if (o.kit) {
+    // (as the scene opens a kit start: the stage shown, then its shop)
+    g.run.wave = kw - 1;
+    g.waves.showLocation(kw, true);
+    g.clock.after(600, () => g.shop.open(isBossWave(kw - 1), undefined, `${actName(actOf(kw)).toUpperCase()} · STOCK UP`));
+  } else g.clock.after(700, () => g.waves.beginWave(o.wave ?? 1));
   return g;
 }
 
@@ -294,6 +307,8 @@ export interface NodeResult {
   waves: { wave: number; ms: number; coins: number; slices: number; pizzas: number; smacked: number }[];
   /** The bosses and mini-bosses met. */
   bosses: string[];
+  /** The feet met whose rules are the content's (src/core/content.ts: the acts' feet). */
+  content: string[];
   steps: number;
   /** A hash of the field every second of game time (each foot's place, health and state, the tips): two runs that
    *  differ anywhere along the way differ here. */
@@ -324,10 +339,11 @@ export function playNode(o: NodeRun): NodeResult {
   const g = nodeGame(o, () => realSec);
   const rate = o.rate ?? 260;
   const maxMs = o.maxMs ?? 40 * 60_000;
-  const out: NodeResult = { outcome: 'stalled', waves: [], bosses: [], steps: 0, digest: 0 };
+  const out: NodeResult = { outcome: 'stalled', waves: [], bosses: [], content: [], steps: 0, digest: 0 };
   let ms = 0;
   let actMs = 0;
-  let cleared = 0;
+  // (a kit start opens in the shop after the wave before its own: that one wasn't played)
+  let cleared = g.run.wave;
   try {
     while (ms < maxMs) {
       g.timeRun(DT_MS);
@@ -342,7 +358,10 @@ export function playNode(o: NodeRun): NodeResult {
         for (const f of g.feet) for (const v of [f.x, f.y, f.hp * 10, f.state.length]) h = Math.imul(h ^ Math.round(v), 0x01000193) >>> 0;
         out.digest = h;
       }
-      for (const f of g.feet) if ((f.isBossLike || f.type.mini) && !out.bosses.includes(f.type.id)) out.bosses.push(f.type.id);
+      for (const f of g.feet) {
+        const list = f.isBossLike || f.type.mini ? out.bosses : CORE_FOOT_FX[f.type.id] ? out.content : null;
+        if (list && !list.includes(f.type.id)) list.push(f.type.id);
+      }
       if (g.over) {
         out.outcome = 'dead';
         break;

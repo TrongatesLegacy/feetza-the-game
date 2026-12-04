@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The core in Node (core split stage 7): the game's core (src/core/node.ts: a `Game` with a host and a look that draw
 // nothing) bundled for Node and played on a seeded run to the first boss and past it, with no Phaser, no page and no
-// canvas. It fails on:
+// canvas, and the late acts from a dev kit start (src/core/acts/: each act's feet and its first boss, on Mild). It fails
+// on:
 // - an import that reaches Phaser or a Vite virtual module (the bundle names the chain of imports);
 // - the page reached while the run plays (window, document, a canvas, an image, the animation frame…: none is there);
 // - a foot kind whose shape Node doesn't know (its art module not in src/content/footKinds.ts);
@@ -9,6 +10,7 @@
 //
 //   npm run core:node                  (part of npm run check)
 //   node scripts/core-node/test.mjs --seed 7 --waves 6 --heat hot
+//   node scripts/core-node/test.mjs --from 71 --waves 75 --heat mild    (a kit start at wave 71, as ?kit&wave=71)
 
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,9 +20,22 @@ import { bundleCore } from './bundle.mjs';
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
-const seeds = arg('--seed', '1,2').split(',').map(Number);
-const waves = Number(arg('--waves', 10));
-const heat = arg('--heat', 'regular');
+const custom = ['--seed', '--waves', '--heat', '--from'].some((k) => argv.includes(k));
+const from = arg('--from', null);
+/** The runs: seeds 1 and 2 on Regular from wave 1 to 10, and a kit start in each late act to its fifth wave (the act's
+ *  first boss) on Mild; or the one set the options give. */
+const RUNS = custom
+  ? arg('--seed', '1,2')
+      .split(',')
+      .map((s) => ({ seed: Number(s), heat: arg('--heat', 'regular'), waves: Number(arg('--waves', 10)), ...(from ? { wave: Number(from), kit: true } : {}) }))
+  : [
+      { seed: 1, heat: 'regular', waves: 10 },
+      { seed: 2, heat: 'regular', waves: 10 },
+      { seed: 2, heat: 'mild', waves: 65, wave: 61, kit: true },
+      { seed: 1, heat: 'mild', waves: 75, wave: 71, kit: true },
+      { seed: 1, heat: 'mild', waves: 85, wave: 81, kit: true },
+      { seed: 1, heat: 'mild', waves: 95, wave: 91, kit: true },
+    ];
 
 // ——— no page ———
 // Node has none of the page's globals (window, document, location, localStorage, a canvas, an image, the animation
@@ -60,27 +75,31 @@ try {
     problems.push(String(e.message ?? e));
   }
   let n = 0;
-  const play = async (seed) => {
+  const play = async (r) => {
     // a fresh copy of the core each run (its modules' state: the save, the run's heat…), on its own seed
     const core = await import(`${pathToFileURL(file).href}?run=${n++}`);
-    Math.random = seeded(seed);
-    return core.playNode({ heat, waves });
+    Math.random = seeded(r.seed);
+    const { seed: _seed, ...o } = r;
+    return core.playNode(o);
   };
-  for (const seed of file ? seeds : []) {
+  for (const r of file ? RUNS : []) {
+    const { seed, waves } = r;
+    const label = `seed ${seed}${r.kit ? ` from wave ${r.wave}` : ''} on ${r.heat}`;
     const t0 = performance.now();
     let a, b;
     try {
-      a = await play(seed);
-      b = await play(seed);
+      a = await play(r);
+      b = await play(r);
     } catch (e) {
-      problems.push(`seed ${seed}: ${e.stack ?? e}`);
+      problems.push(`${label}: ${e.stack ?? e}`);
       continue;
     }
     const last = a.waves.at(-1);
-    console.log(`seed ${seed}: ${a.outcome} at wave ${last?.wave ?? 0} in ${Math.round((last?.ms ?? 0) / 1000)} s of game time (${a.steps} steps, ${Math.round(performance.now() - t0)} ms for two runs); bosses ${a.bosses.join(', ') || 'none'}`);
-    if (a.outcome !== 'reached') problems.push(`seed ${seed}: the run ${a.outcome} before wave ${waves} was cleared (${JSON.stringify(a.waves.at(-1) ?? null)})`);
-    if (!a.waves.some((w) => w.wave % 5 === 0)) problems.push(`seed ${seed}: no boss wave was played`);
-    if (JSON.stringify(a) !== JSON.stringify(b)) problems.push(`seed ${seed}: the same seed played two different runs:\n  ${JSON.stringify(a.waves)}\n  ${JSON.stringify(b.waves)}`);
+    console.log(`${label}: ${a.outcome} at wave ${last?.wave ?? 0} in ${Math.round((last?.ms ?? 0) / 1000)} s of game time (${a.steps} steps, ${Math.round(performance.now() - t0)} ms for two runs); bosses ${a.bosses.join(', ') || 'none'}${r.kit ? `; the act's feet ${a.content.join(', ') || 'none'}` : ''}`);
+    if (a.outcome !== 'reached') problems.push(`${label}: the run ${a.outcome} before wave ${waves} was cleared (${JSON.stringify(a.waves.at(-1) ?? null)})`);
+    if (!a.waves.some((w) => w.wave % 5 === 0)) problems.push(`${label}: no boss wave was played`);
+    if (r.kit && !a.content.length) problems.push(`${label}: no foot with the content's own rules (src/core/acts/) was met`);
+    if (JSON.stringify(a) !== JSON.stringify(b)) problems.push(`${label}: the same seed played two different runs:\n  ${JSON.stringify(a.waves)}\n  ${JSON.stringify(b.waves)}`);
   }
 } finally {
   rmSync(out, { recursive: true, force: true });
