@@ -26,6 +26,7 @@ import { pizzaOf } from '../effects/events';
 import type { HitQuery, HitStatId } from '../effects/perHit';
 import type { ScopeId } from '../effects/trigger';
 import { isActStart } from '../data/stages';
+import { rng } from '../core/rng';
 import type { EffectData } from '../effects';
 import type { ActionData, Fire } from '../effects/actions';
 import type { Foot } from './Foot';
@@ -149,7 +150,7 @@ export class PeelBus {
         list.push({ key: src.key, fn: fn as (d: AnyEvent) => void });
         subs.set(ev, list);
       },
-      roll: (c: number) => Math.random() < c,
+      roll: (c: number) => rng.play() < c,
       grants: () => [grant],
       feet: () => h.feet(),
       cond,

@@ -3,9 +3,11 @@
 // src/content/feet/act9.ts and the fights in src/core/bosses/act9.ts; the looks are src/game/view/acts/act9.ts, told
 // through the 'act9feet' beats; the whirlpool itself is a wave event (src/core/events.ts).
 //
-// As it always was: the satyr's hops and the Charybdis roll are drawn on Math.random (not the gameplay stream).
+// As it always was: the satyr's hops and the Charybdis roll are drawn on the page's Math.random (rng.page: not the
+// gameplay stream).
 
 import { W } from '../../config';
+import { rng } from '../rng';
 import type { LocationId } from '../../art/backdrops';
 import { placeStats } from '../../data/placeEffects';
 import type { ActionData } from '../../effects/actions';
@@ -60,7 +62,7 @@ const beat = (g: FightGame, e: Act9FeetBeat) => g.look.boss('act9feet', e);
 
 function satyrTick(g: FightGame, f: FootState, dt: number): void {
   if (f.state !== 'hover' || f.held || f.pinned || f.stunT > 0) {
-    f.brain.hopT = 1.2 + Math.random() * 0.8;
+    f.brain.hopT = 1.2 + rng.page() * 0.8;
     return;
   }
   const t = Number(f.brain.hopT ?? 1.5) - dt;
@@ -72,7 +74,7 @@ function satyrTick(g: FightGame, f: FootState, dt: number): void {
   }
   if (t > 0) return;
   f.brain.crouched = false;
-  f.brain.hopT = 1.6 + Math.random() * 1;
+  f.brain.hopT = 1.6 + rng.page() * 1;
   // only once it has had a moment over its pizza, and only into a free lane
   if (f.stateT < 0.5) return;
   const to = f.relaneNow();
@@ -240,7 +242,7 @@ export const actFx: Record<number, CoreActFx> = {
     enter: (g, n) => {
       // Charybdis: in Tartarus, 40% of the wave events are the whirlpool (the place's effects: src/data/placeEffects.ts)
       const charybdis = placeStats(locationFor(n)).charybdis;
-      if (charybdis > 0 && g.waveEvent && !g.eventStarted && !isBossWave(n) && !isMiniWave(n) && Math.random() < charybdis) g.waveEvent = 'charybdis';
+      if (charybdis > 0 && g.waveEvent && !g.eventStarted && !isBossWave(n) && !isMiniWave(n) && rng.page() < charybdis) g.waveEvent = 'charybdis';
       // home ground: a Greek god peel's ability is 10% stronger in the Labyrinth and Tartarus
       applyHome(g, n);
     },

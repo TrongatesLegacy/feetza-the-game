@@ -13,9 +13,10 @@
 //   stomps 40% sooner, and it hurls its shield at your peel (smack it away, or it stuns the peel); it's done with
 //   shields after that.
 //
-// As it always was: the trunk's side is drawn on Math.random (not the gameplay stream).
+// As it always was: the trunk's side is drawn on the page's Math.random (rng.page: not the gameplay stream).
 
 import { heatScale } from '../bosses/brain';
+import { rng } from '../rng';
 import { throwAtPeel } from '../bosses/kit';
 import type { FightGame } from '../bosses/beats';
 import type { CoreFootFx } from '../content';
@@ -56,7 +57,7 @@ function elephantTick(g: FightGame, f: FootState, dt: number): void {
   // the tell: the trunk curls up and it trumpets as it starts its dive
   if (f.state === 'descend' && !f.brain.trumpeted) {
     f.brain.trumpeted = 1;
-    f.brain.trunkSide = Math.random() < 0.5 ? 1 : 0;
+    f.brain.trunkSide = rng.page() < 0.5 ? 1 : 0;
     beat(g, { beat: 'trumpet' });
   }
   if (f.state === 'hover') f.brain.trumpeted = 0;

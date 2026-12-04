@@ -11,6 +11,7 @@
 // Its stats are the Ghost's possession's (the Haunt phase), as before.
 
 import type { PizzaPerk } from '../data/pizzaNames';
+import { rng } from '../core/rng';
 import { isActStart } from '../data/stages';
 import { isNightStage } from './perkEffects';
 import { effects, Phase, type ActionHost, type EventData, type GameEventId, type Grant, type PlayCtx } from '../effects';
@@ -174,7 +175,7 @@ export class PerkBus {
         list.push({ perk, scope, fn: fn as (d: AnyEvent) => void });
         bus.subs.set(ev, list);
       },
-      roll: (c: number) => Math.random() < c,
+      roll: (c: number) => rng.play() < c,
       grants,
       feet: () => h.feet(),
       cond,

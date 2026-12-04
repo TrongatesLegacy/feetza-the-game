@@ -9,6 +9,7 @@
 //   - what it costs: crusts in the Pizzeria and for a Rare Find, tips for a Chef's Special (its `cost`, inside the
 //     tier's band), and the counter's price for a pizza you own (its pizza counter).
 import { RARITY_DEFS, Rarity } from './rarity';
+import { rng } from '../core/rng';
 
 export type PizzaRarity = Rarity;
 
@@ -18,7 +19,7 @@ export const PIZZERIA_SPECIAL_CHANCE = 0.12;
 export const PIZZERIA_SPECIAL_MARKUP = 1.35;
 
 /** Roll a tier by RARITY_DEFS' pizza weight among the ones given (null when none). */
-export function rollTier(tiers: Iterable<PizzaRarity>, rand: () => number = Math.random): PizzaRarity | null {
+export function rollTier(tiers: Iterable<PizzaRarity>, rand: () => number = rng.play): PizzaRarity | null {
   const list = [...new Set(tiers)];
   const total = list.reduce((n, t) => n + RARITY_DEFS[t].pizza.weight, 0);
   if (!list.length || total <= 0) return null;
@@ -32,7 +33,7 @@ export function rollTier(tiers: Iterable<PizzaRarity>, rand: () => number = Math
 
 /** Pick one from a pool by rarity: the tier first (by its pizza weight, among the tiers in the pool), then any of that
  *  tier at random. */
-export function pickByTier<T>(pool: T[], tierOf: (t: T) => PizzaRarity, rand: () => number = Math.random): T | null {
+export function pickByTier<T>(pool: T[], tierOf: (t: T) => PizzaRarity, rand: () => number = rng.play): T | null {
   const t = rollTier(pool.map(tierOf), rand);
   if (!t) return null;
   const here = pool.filter((x) => tierOf(x) === t);

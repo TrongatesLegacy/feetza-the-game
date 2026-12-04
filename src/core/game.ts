@@ -116,7 +116,7 @@ export interface GameLook<F extends FootState, P extends PizzaState> {
   hurt(p: P): void;
   /** A foot's picture: tinted (a mark). */
   tint(f: F, color: number): void;
-  /** A rare shiny turned up (it's made shiny, and called out a moment later). */
+  /** A rare shiny turned up (its state is shiny already): it shines, and is called out a moment later. */
   shiny(f: F): void;
   /** A foot's ability called out (switch, hop, a shield broken…). */
   trait(f: F, trait: string): void;

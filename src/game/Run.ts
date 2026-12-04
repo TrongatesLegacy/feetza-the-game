@@ -18,6 +18,7 @@ import { applyNemesis, homeOf } from './nemesis';
 import { save, unlockPizza } from '../systems/save';
 import { applyAll, Effect, Op, Phase, Stat, Unit, type DealRuleId, type EffectData, type PriceId, type TrickId } from '../effects';
 import { Ledger, type ValueCtx } from '../effects/ledger';
+import { rng } from '../core/rng';
 import { Source, shareEntries, type SourceKey, type SourceRef, type SourceShare } from '../effects/source';
 import { PERK_STATS, PERK_TIPS } from './perkStats';
 import { Rule } from '../effects/rule';
@@ -230,7 +231,7 @@ export interface WavePlan {
 
 function weightedPick<T>(items: T[], weight: (t: T) => number): T {
   const total = items.reduce((a, t) => a + weight(t), 0);
-  let r = Math.random() * total;
+  let r = rng.play() * total;
   for (const t of items) {
     r -= weight(t);
     if (r <= 0) return t;
@@ -339,11 +340,11 @@ function queueUnits(queue: string[]): string[][] {
  * wave's size stays about the same), and the rest of the queue leans its way, each unit becoming one of the escort
  * three times in four. Returns the escort feet to bring in now (GameScene.spawnMini). */
 export function escortArrival(queue: string[], escort: FootType[], count: number): FootType[] {
-  const pick = () => escort[Math.floor(Math.random() * escort.length)];
+  const pick = () => escort[Math.floor(rng.play() * escort.length)];
   const now = Array.from({ length: count }, pick);
   // (a swarm escort is three feet a unit: it leans a third as hard, so the wave doesn't swell to two or three times its size)
   const lean = escort.every((f) => isSwarm(f)) ? ESCORT_LEAN / 3 : ESCORT_LEAN;
-  const rest = queueUnits(queue).slice(count).map((u) => (Math.random() < lean ? unitOf(pick()) : u));
+  const rest = queueUnits(queue).slice(count).map((u) => (rng.play() < lean ? unitOf(pick()) : u));
   queue.splice(0, queue.length, ...rest.flat());
   return now;
 }
@@ -355,7 +356,7 @@ export function escortArrival(queue: string[], escort: FootType[], count: number
  * fight only the elephants he calls ward him, and plain ones marching in first would read as if they did. */
 function bandIds(boss = false): string[] {
   const beasts = boss ? ['immortal', 'immortal'] : ['elephant', 'elephant'];
-  return ['satrap', 'spartan', ...beasts, 'cavalry', ...(Math.random() < 0.5 ? ['cavalry', 'archer'] : ['archer', 'archer'])];
+  return ['satrap', 'spartan', ...beasts, 'cavalry', ...(rng.play() < 0.5 ? ['cavalry', 'archer'] : ['archer', 'archer'])];
 }
 
 /** Wave n's plan. `bossId` puts another boss in its boss wave (the dev boss shortcut), with that boss's crew. */
@@ -403,10 +404,10 @@ export function planWave(n: number, luck: number, heatId: HeatId = 'regular', bo
   // a Persian war band (bandIds): the old band's most was a Spartan and 4–6 elephants. It takes the place of feet
   // already queued, so the wave's size and caps stay the same.
   let band: WavePlan['band'] = null;
-  if (act === ELEPHANT_ACT && !boss && !mini && queue.length >= 16 && Math.random() < BAND_CHANCE) {
+  if (act === ELEPHANT_ACT && !boss && !mini && queue.length >= 16 && rng.play() < BAND_CHANCE) {
     const ids = bandIds();
     // somewhere in the middle of the wave, never its first or last feet
-    const start = Math.floor(queue.length * (0.25 + Math.random() * 0.4));
+    const start = Math.floor(queue.length * (0.25 + rng.play() * 0.4));
     queue.splice(start, ids.length, ...ids);
     band = { at: queue.length - start, size: ids.length };
   }
@@ -429,7 +430,7 @@ export function planWave(n: number, luck: number, heatId: HeatId = 'regular', bo
     eliteChance: n >= 6 ? Math.min(heat.eliteCap, (n - 5) * 0.012) : 0,
     boss,
     mini,
-    golden: n >= 3 && Math.random() < 0.28 + luck * 0.08,
+    golden: n >= 3 && rng.play() < 0.28 + luck * 0.08,
     loop,
   };
 }

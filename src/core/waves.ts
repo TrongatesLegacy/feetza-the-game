@@ -311,6 +311,8 @@ export class Waves<F extends FootState, P extends PizzaState> {
     if (g.retreating && !f.isBossLike) f.pinned = true;
     // a rare shiny: any regular foot, never a boss, mini-boss or a boss's stand-in
     if (!type.boss && !type.mini && !g.tutorial && (rng.play() < g.kit.shinyChance(SHINY_FOOT_CHANCE * g.perkKit.shinyMult()) * g.shinyBoost || g.kit.forceShiny())) {
+      // (shiny is the foot's state: its kill pays triple and unlocks its peel; the look makes it shine)
+      f.shiny = true;
       g.look.shiny(f);
       g.kit.shinySpawned();
     }

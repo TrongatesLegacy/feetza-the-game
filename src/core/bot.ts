@@ -1,0 +1,618 @@
+// The balance sim's bot and its run (core split stage 8): one run of the game played by a bot that reads the core's
+// state and sends it commands, wherever the game runs. Two hosts play it:
+// - the page (src/devSim.ts, `F.sim.run`): the real game scene, stepped by hand under the sim's own clock, its windows
+//   pressed in the page (the Chrome sim, scripts/sim/run.mjs);
+// - Node (src/core/node.ts `simNode`): the core with no view, stepped as the scene steps it (scripts/sim/run.mjs
+//   --node, scripts/sim/node.mjs).
+// Both hand the same decisions to the same rules, in the same order: where it smacks (and its accuracy draws), the
+// slam, the shop's buying (`rarity` or `auto`), the light and idle bots, `idleFrom`, the momentum overrides, the dev
+// start (`lineup`, `enhance`, `toppings`), the watchdog and the result's every field (scripts/sim/report.mjs reads them).
+//
+// A run ends as 'dead' (game over), 'reached' (got past `waves`), 'stalled' (no progress for STALL_MS of game time:
+// a screen the bot can't get past, or a stuck fight) or 'error' (the game threw). Stalls and errors carry what was
+// on screen and the field, so they can be fixed before the balance numbers are trusted.
+
+import { MOMENTUM, type HeatId, type MomentumHeat } from '../data/difficulty';
+import { tuneHeat } from '../data/heatEffects';
+import { META } from '../data/meta';
+import { PIZZAS } from '../content/pizzaData';
+import { Rarity } from '../data/rarity';
+import { UpgradeKind, isAutoTopping, kindOf } from '../data/upgrades';
+import { UPGRADE_BY_ID } from '../content/toppingData';
+import { peelById, peelData } from '../data/peelDefs';
+import { migrate, phaseCardsMuted, save } from '../systems/save';
+import type { ShopState } from '../ui/shopTypes';
+import { AUTO_SOURCES, type DamageOpts } from './combat';
+import { rng } from './rng';
+import type { FootState } from './foot';
+import type { Game } from './game';
+import type { PizzaState } from './pizza';
+
+export type SimGame = Game<FootState, PizzaState>;
+
+export interface SimOpts {
+  seed: number;
+  heat: HeatId;
+  /** Run until this wave is cleared (100 = the whole journey). */
+  waves: number;
+  /** The ability peel to play (unlocked for the run). Default the Classic. */
+  peel?: string;
+  /** Chance each smack lands on its target (0–1). */
+  accuracy?: number;
+  /** Milliseconds of game time between the bot's actions. */
+  rate?: number;
+  /** Game milliseconds per step (16.67 = 60 steps a game second). */
+  dt?: number;
+  /** 'fresh': a new player's save. 'veteran': every Pizzeria upgrade, pizza and peel. */
+  profile?: 'fresh' | 'veteran';
+  /** Give up after this much real time. */
+  maxRealMs?: number;
+  /** How the bot shops: 'rarity' (the rarest card it can afford) or 'auto' (automatic damage first: timed
+   *  procs, orbiting cutters, the drone, auras and burns, then rarity). */
+  shop?: 'rarity' | 'auto';
+  /** The bot stops smacking (and slamming) from this wave on: how far do the automatic toppings carry a run? */
+  idleFrom?: number;
+  /** How the bot plays: 'full' (a smack every `rate` ms), 'light' (a smack every `lightRate` ms: a lazy player
+   *  leaning on the toppings) or 'idle' (never smacks or slams: the toppings alone). For tuning momentum. */
+  bot?: 'full' | 'light' | 'idle';
+  /** Milliseconds between the light bot's smacks. */
+  lightRate?: number;
+  /** Momentum overrides for this run (src/data/difficulty.ts): the heat's floor, drain and grace (its momentumFloor,
+   *  momentumDrain and momentumGrace: tuneHeat), and the shared smackGain and slamGain. Put back after the run. */
+  momentum?: Partial<MomentumHeat & typeof MOMENTUM>;
+  /** Dev: count random draws per wave, and list where they came from in this wave (finding non-determinism). */
+  trace?: number;
+  /** Start at this wave instead of wave 1, from the shop with a starter kit sized for it (F.startGame's kit). */
+  from?: number;
+  /** Dev: the starting table (pizza ids; ignored with `from`), all of them enhanced with `enhance` (checking a perk
+   *  family plays out the same before and after a refactor). */
+  lineup?: string[];
+  enhance?: boolean;
+  /** Dev: toppings owned from the start, by id and level (a one-use topping is armed instead): checking a topping
+   *  family before and after a refactor. */
+  toppings?: Record<string, number>;
+  /** Dev (the parity check, scripts/sim/parity.mjs): the gameplay stream (src/core/rng.ts) on the page's
+   *  Math.random ('page', the game's), or on a generator of its own seeded with the run's seed ('own'). In the browser
+   *  the view's own draws on Math.random (Phaser's particle emitters and random helpers) come out of the page's
+   *  sequence too, so only 'own' plays a seed in Chrome as Node plays it; 'own' plays every seed differently. */
+  stream?: 'page' | 'own';
+}
+
+/** The options with the sim's defaults (`stream` only when it's given: the results' options are as they were). */
+export type SimRun = Required<Omit<SimOpts, 'stream'>> & Pick<SimOpts, 'stream'>;
+
+export interface WaveRow {
+  wave: number;
+  /** Game seconds since the run began. */
+  t: number;
+  coins: number;
+  slices: number;
+  pizzas: number;
+  toppings: number;
+  /** Slices lost during this wave. */
+  lost: number;
+  /** Smack hits that did damage this wave (0: the wave was cleared with no smacks). */
+  smackHits: number;
+  /** Damage this wave from smacks (and what rides on them: chains, splashes) and from automatic sources. */
+  smackDmg: number;
+  autoDmg: number;
+  /** The average automatic-damage multiplier from momentum while the wave was in play (1 = full). */
+  momentum: number;
+  /** The shop after this wave, as it first opened, and what the bot did there (none: no shop that wave). */
+  shop?: ShopLog;
+}
+
+/** One shop as the bot first saw it: income against prices (late-game prices, src/data/prices.ts). */
+export interface ShopLog {
+  /** Tips gained since the bot left the last shop: the wave's income, less anything spent outside the shop (null for
+   *  the run's first shop, or when the last shop wasn't the wave before's). */
+  earned: number | null;
+  /** Tips held when the shop opened. */
+  held: number;
+  /** The topping cards dealt, at the price shown (free cards left out), Common to Legendary. */
+  cards: { rarity: Rarity; price: number }[];
+  /** The counter's pizzas, at the price shown: 'pizza' (one you own), 'special' or 'enhanced'. */
+  counter: { kind: string; cost: number }[];
+  /** Reheating each pizza that's lost freshness. */
+  reheat: number[];
+  /** Heal +2 every pizza; the reroll; the reorder. */
+  heal: number;
+  reroll: number;
+  reorder: number;
+  /** What the bot bought, in order: 'card:<rarity>:<id>', 'pizza:<id>', 'reheat', 'heal', 'rebake', 'reroll', with
+   *  what it paid (a pizza through the swap window once it's placed; a free last-stand pizza at 0). */
+  bought: { what: string; paid: number }[];
+}
+
+export interface SimResult {
+  opts: SimOpts;
+  outcome: 'dead' | 'reached' | 'stalled' | 'error';
+  wave: number;
+  gameSec: number;
+  realMs: number;
+  waves: WaveRow[];
+  /** The boss or mini-boss on the field when the run ended, if any. */
+  boss: string | null;
+  /** Feet on the field when the run ended (type ids). */
+  field: string[];
+  /** Pizzas the run ended with and the toppings it owned. */
+  table: string[];
+  owned: Record<string, number>;
+  crusts: number;
+  error?: string;
+  stall?: { screen: string; detail: Record<string, unknown> };
+  /** Damage dealt by source over the run. */
+  damage?: Record<string, number>;
+  /** Damage over the run by kind: smacks (and what a smack sets off), automatic (scaled by autoDmg and momentum),
+   *  the slam, and the rest (peel abilities, hero passives…). */
+  split?: { smack: number; auto: number; slam: number; other: number };
+  /** Waves cleared without a single smack hit. */
+  noSmackWaves?: number;
+  /** Slices lost, by 'boss|…' (a boss or mini-boss on the field) or 'wave|…', then the foot that stomped ('zombie …'
+   *  for a turned foot) or the callout of the move that took them. */
+  lostBy?: Record<string, number>;
+  /** The most turned (zombie) feet on the field at once. */
+  peakZombies?: number;
+  /** Guard feet's shields: smacks they blocked, shields broken, new ones raised. */
+  guard?: { blocked: number; broken: number; rearmed: number; soaked: number; deflected: number; chipSteps: number; slamSteps: number; ttk: Record<string, number[]>; stomps: Record<string, number> };
+}
+
+/** What the bot plays through: the page's scene (src/devSim.ts) or Node's core (src/core/node.ts). */
+export interface SimHost {
+  /** The run's core, once it's made (the scene makes it on its first step). */
+  core(): SimGame | null;
+  /** One step of `dt` game milliseconds: the frame (the world's fixed steps, the run timer, the content's watchers),
+   *  then the host's own timers. */
+  step(): void;
+  /** Press what the run waits on (a first-time card, a pick or the roulette, the crown, the pizza swap, the second
+   *  chance's offer, ACT COMPLETE's or the endless victory's Keep Going), in that order: true if it pressed one. */
+  clearWindows(): boolean;
+  /** What's in front of the bot (a stall's report), and the windows open. */
+  screen(): string;
+  windows(): string[];
+  /** The player's input: a smack at (x, y), which the peel follows (the scene's `smack`), and the slam button. */
+  smack(x: number, y: number): void;
+  slam(): void;
+  /** Let promises settle (only microtasks get a turn during a run). */
+  yieldNow(): Promise<void>;
+  /** Errors the host caught since it was last asked (the page's uncaught errors, its timers'). */
+  errors(): string[];
+  /** Real milliseconds (the run's real-time cap and its realMs). */
+  realNow(): number;
+  /** Dev (`trace`): every smack the host logs, as the scene's smack log hears it. */
+  traceSmacks(fn: (x: number, y: number, blocked?: string, result?: string) => void): void;
+  /** The run's under way: the host's moment (the page hides the scene). */
+  started?(): void;
+}
+
+const STALL_MS = 120_000;
+/** No single wave may take longer than this much game time. */
+const WAVE_MS = 600_000;
+
+/** The options with the sim's defaults. */
+export function simDefaults(o: SimOpts): SimRun {
+  return { lineup: [], enhance: false, toppings: {}, peel: 'classic', accuracy: 0.9, rate: 260, dt: 1000 / 60, profile: 'fresh', maxRealMs: 600_000, trace: 0, idleFrom: 0, shop: 'rarity', from: 0, bot: 'full', lightRate: 2000, momentum: {}, ...o };
+}
+
+/** The run's save: a clean one, so every run starts the same whatever was played before (settings kept), past the
+ *  tutorial with the first-time cards seen and phase cards muted; a veteran owns every Pizzeria upgrade, pizza and
+ *  peel; the run's peel unlocked and worn, its heat chosen. */
+export function simProfile(o: SimRun): void {
+  const settings = save.settings;
+  Object.assign(save, migrate({}), { settings });
+  save.tutorialDone = true;
+  save.seenIntros = ['shop', 'kinds', 'swap', 'freshness', 'phases', 'mini', 'events', 'golden'];
+  phaseCardsMuted.on = true;
+  if (o.profile === 'veteran') {
+    save.meta = Object.fromEntries(META.map((m) => [m.id, m.costs.length]));
+    save.unlockedPizzas = PIZZAS.map((p) => p.id);
+    save.peels = peelData().map((p) => p.id);
+  }
+  const peel = o.peel && peelById(o.peel) ? o.peel : 'classic';
+  if (peel !== 'classic' && !save.peels.includes(peel)) save.peels.push(peel);
+  save.peel = peel;
+  save.heat = o.heat;
+}
+
+/** The sim's dev start, once the run is under way (its first wave begun, or its kit's shop open): the table
+ *  enhanced and the toppings given (a one-use topping armed). */
+export function applyDevStart(g: SimGame, o: { enhance?: boolean; toppings?: Record<string, number> }): void {
+  if (o.enhance) {
+    for (const p of g.pizzas) p.flags.enhanced = true;
+    g.build.recompute();
+  }
+  if (o.toppings && Object.keys(o.toppings).length) {
+    for (const [id, lvl] of Object.entries(o.toppings)) {
+      const u = UPGRADE_BY_ID[id];
+      if (!u) continue;
+      if (kindOf(u) === UpgradeKind.Consumable) g.run.armed.push(id);
+      else g.run.owned[id] = lvl;
+    }
+    g.build.recompute();
+  }
+}
+
+/** Shopping, in one go: heal when hurt, reheat stale pizzas, take a free last-stand pizza, rebake, buy the best
+ *  affordable card; returns true when it did something (the bot comes back next action), false = next wave. */
+export function shopOnce(g: SimGame, mode: 'rarity' | 'auto' = 'rarity'): boolean {
+  const st = g.shop.cur?.state;
+  if (!st) return false;
+  const hurt = st.table.some((p) => !p.dead && p.slices <= p.max / 2);
+  if (hurt && st.heal.can && st.coins >= st.heal.cost + 20) return (g.shop.heal(), true);
+  const stale = st.table.findIndex((p) => p.reheat?.can && p.fresh <= 2);
+  if (stale >= 0) return (g.shop.reheat(stale), true);
+  if (st.lastStand) {
+    const free = st.offers.find((o) => o.cost <= st.coins);
+    if (free) return (g.shop.buyPizza(free.id), true);
+  }
+  const dead = st.table.findIndex((p) => p.rebake?.can);
+  if (dead >= 0) return (g.shop.rebake(dead), true);
+  // (rarer first: Common 1 up to Legendary 4, as before)
+  const score = (c: ShopState['cards'][number]) => Rarity.rank(c.rarity) + 1 + (mode === 'auto' && UPGRADE_BY_ID[c.id] && isAutoTopping(UPGRADE_BY_ID[c.id]) ? 10 : 0);
+  const card = st.cards.filter((c) => !c.sold && (c.free || st.coins >= c.price)).sort((a, b) => score(b) - score(a))[0];
+  if (card) return (g.shop.buy(card.id), true);
+  return false;
+}
+
+/** The bot's smack: a prop worth smacking, else a marked foot, a boss's twin, the lowest foot without a guard up (the
+ *  raised shield only when that's all there is); each landing with `accuracy` (a gameplay draw); the slam when full,
+ *  now and then or when a sword's window is open. */
+export function botSmack(g: SimGame, accuracy: number, input: Pick<SimHost, 'smack' | 'slam'>): void {
+  const prop = (g.clickables ?? []).find((c) => c.alive() && (c.priority ?? 0) >= 2);
+  // the lowest foot, skipping any with a guard up (as a player would) unless that's all there is: then it smacks the
+  // raised shield, which cracks it and in the end breaks it (src/game/guardShield.ts)
+  const ts = (g.feet ?? []).filter((f) => f.hittable).sort((a, b) => b.y - a.y);
+  // a foot a boss has marked for a move (the Zombie Loafer's bite, a zombie's spreading bite) first, as a player would;
+  // with more than one of a boss up (a second Zombie Loafer), the weakest of them before the rest of the field
+  const marked = ts.find((f) => f.brain?.marked && !f.shielded);
+  const extras = ts.filter((f) => f.isBossLike && !f.shielded && ts.some((o) => o !== f && o.type.id === f.type.id && (o.brain?.extraBoss || f.brain?.extraBoss)));
+  const twins = extras.sort((a, b) => a.hp - b.hp)[0];
+  const t = marked ?? twins ?? ts.find((f) => !f.shielded && !f.guardUp) ?? ts.find((f) => !f.shielded) ?? ts[0];
+  if (prop && rng.play() < accuracy) {
+    g.peel.pointer.x = prop.x;
+    g.peel.pointer.y = prop.y;
+    input.smack(prop.x, prop.y);
+  } else if (t && rng.play() < accuracy) {
+    g.peel.moveTo(t.cx, t.cy);
+    input.smack(t.cx, t.cy);
+  }
+  if (g.run?.super >= 1 && (rng.play() < 0.05 || (g.feet ?? []).some((f) => f.alive && f.brain?.swordWindow))) input.slam();
+}
+
+type DealDamage = SimGame['combat']['dealDamage'];
+type HitPizza = SimGame['combat']['hitPizza'];
+type ApplyStomp = SimGame['combat']['applyStomp'];
+type ShopFn = (...a: unknown[]) => unknown;
+
+/** Play the run the host has begun (its game made, or about to be on the first step), to the end: the bot's moves,
+ *  the shop log, the damage split, the watchdog and the result. The host puts its page back afterwards. */
+export async function playSim(host: SimHost, opts: SimRun): Promise<SimResult> {
+  // momentum overrides: set once the run has started (a run that fails to start throws before them), and put back
+  // when it's done
+  const moBefore = { ...MOMENTUM };
+  const { smackGain, slamGain, floor, drain, grace } = opts.momentum;
+  const actRate = opts.bot === 'light' ? opts.lightRate : opts.rate;
+  const errors: string[] = [];
+  const t0 = host.realNow();
+  let gameMs = 0;
+  const step = () => {
+    host.step();
+    gameMs += opts.dt;
+  };
+  // tracing: count every random draw, by wave (0: before the run has a wave, as it starts), and where each came from
+  // in the traced wave
+  const draws: number[] = [];
+  const where: Record<string, number> = {};
+  const seq: string[] = [];
+  const frames: string[] = [];
+  // (the stream's draws: on the page's Math.random, or its own generator's with `stream: 'own'`)
+  const onOwn = opts.stream === 'own';
+  const seeded = onOwn ? rng.play : Math.random;
+  if (opts.trace) {
+    const counted = () => {
+      const w = host.core()?.run?.wave ?? 0;
+      draws[w] = (draws[w] ?? 0) + 1;
+      if (w === opts.trace) {
+        const at = (new Error().stack ?? '').split('\n').slice(2, 5).map((l) => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+\/src\//, '').replace(/\?t=\d+/, '').replace(/\)$/, '')).join(' < ');
+        where[at] = (where[at] ?? 0) + 1;
+        if (seq.length < 30000) seq.push(`${Math.round(gameMs)}|${at}`);
+      }
+      return seeded();
+    };
+    if (onOwn) rng.play = counted;
+    else Math.random = counted;
+  }
+  let g: SimGame | null = null;
+  for (let i = 0; i < 600 && !(g?.run && (g.waveActive || g.inUpgrade)); i++) {
+    step();
+    g = host.core();
+    if (i % 30 === 0) await host.yieldNow();
+  }
+  if (!g?.run) throw new Error('the game scene did not start');
+  host.started?.();
+  applyDevStart(g, opts);
+  // (the start loop above may have begun the first wave: only its grace came from the unchanged numbers)
+  if (floor !== undefined || drain !== undefined || grace !== undefined)
+    tuneHeat(opts.heat, { ...(floor !== undefined ? { momentumFloor: floor } : {}), ...(drain !== undefined ? { momentumDrain: drain } : {}), ...(grace !== undefined ? { momentumGrace: grace } : {}) });
+  if (smackGain !== undefined) MOMENTUM.smackGain = smackGain;
+  if (slamGain !== undefined) MOMENTUM.slamGain = slamGain;
+  gameMs = 0;
+  const core = g;
+  // where the damage comes from: smacks, the slam/ability, or the automatic sources (procs, cutters, burns…)
+  const dmgBy: Record<string, number> = {};
+  const split = { smack: 0, auto: 0, slam: 0, other: 0 };
+  // this wave's: smack hits, smack and automatic damage, and momentum sampled each step in play
+  const wv = { hits: 0, smack: 0, auto: 0, mo: 0, moN: 0 };
+  // (the rules are the core's: src/core/combat.ts; its methods are wrapped on its own object, so its calls to itself
+  // go through the wrappers too, as the scene's did)
+  const combat = core.combat;
+  const deal = combat.dealDamage;
+  combat.dealDamage = function (this: unknown, f: FootState, amount: number, o: DamageOpts) {
+    const before = f?.hp ?? 0;
+    const r = deal.call(this as typeof combat, f, amount, o);
+    const done = Math.max(0, before - Math.max(0, f?.hp ?? 0));
+    if (done > 0) {
+      dmgBy[o?.source ?? 'other'] = (dmgBy[o?.source ?? 'other'] ?? 0) + done;
+      // the same test the scene uses for automatic damage (src/core/combat.ts dealDamage)
+      const auto = !!o?.auto || AUTO_SOURCES.has(o?.source);
+      const kind = o?.source === 'slam' ? 'slam' : auto ? 'auto' : o?.source === 'smack' || o?.source === 'splash' || o?.source === 'chain' || o?.source === 'explode' ? 'smack' : 'other';
+      split[kind] += done;
+      if (o?.source === 'smack') wv.hits++;
+      if (kind === 'smack') wv.smack += done;
+      else if (kind === 'auto') wv.auto += done;
+    }
+    return r;
+  } as DealDamage;
+  // where the slices go: by the foot that stomped (a turned foot marked 'zombie') or the move's
+  // callout (a boss's bite, a munch…), split by whether a boss or mini-boss was on the field at the time
+  const lostBy: Record<string, number> = {};
+  let label = '';
+  const hitPizza = combat.hitPizza;
+  combat.hitPizza = function (this: unknown, p: PizzaState, n: number, l: string, c?: string, o?: { shield?: boolean }) {
+    label = l;
+    try {
+      return hitPizza.call(this as typeof combat, p, n, l, c, o);
+    } finally {
+      label = '';
+    }
+  } as HitPizza;
+  const applyStomp = combat.applyStomp;
+  const slicesLeft = () => (core.pizzas ?? []).reduce((n, q) => n + (q.dead ? 0 : (q.slices ?? 0)), 0);
+  // (a stomp shared out with the neighbours calls in again: count only the outer call)
+  let depth = 0;
+  combat.applyStomp = function (this: unknown, p: PizzaState, f: FootState | null, dmg: number, big: boolean) {
+    if (depth) return applyStomp.call(this as typeof combat, p, f, dmg, big);
+    const before = slicesLeft();
+    depth++;
+    let r;
+    try {
+      r = applyStomp.call(this as typeof combat, p, f, dmg, big);
+    } finally {
+      depth--;
+    }
+    const lost = before - slicesLeft();
+    if (lost > 0) {
+      const boss = (core.feet ?? []).some((o) => o.alive && o.isBossLike);
+      const k = `${boss ? 'boss' : 'wave'}|${f ? `${f.zombified ? 'zombie ' : ''}${f.type.id}` : label || 'other'}`;
+      lostBy[k] = (lostBy[k] ?? 0) + lost;
+    }
+    return r;
+  } as ApplyStomp;
+  // the most feet a boss had turned (the Zombie Loafer's zombies) at once
+  let peakZombies = 0;
+  if (opts.trace) {
+    host.traceSmacks((x, y, blocked, result) => {
+      if (core.run?.wave === opts.trace) frames.push(`${Math.round(gameMs)}|smack ${Math.round(x)},${Math.round(y)} ${blocked ?? ''} ${result ?? ''} r=${core.run.stats.radius}`);
+    });
+  }
+
+  // the shop: income against prices when it first opens, and what the bot buys there
+  let shopLog: ShopLog | null = null;
+  let leftWith: { coins: number; wave: number } | null = null;
+  // a counter pizza bought through the swap window: paid for once it's placed (the main loop logs it then)
+  const pending: { pizza: { what: string; coins: number; bought: number } | null } = { pizza: null };
+  // (the shop's commands are the core's: src/core/shop.ts; wrapped on its own object, so the screen's buttons and its
+  // own calls go through them)
+  const shop = core.shop as unknown as Record<string, ShopFn>;
+  const spend = (name: string, what: (...a: never[]) => string) => {
+    const fn = shop[name];
+    shop[name] = function (this: unknown, ...a: unknown[]) {
+      const before = core.run.coins;
+      const bought = core.run.pizzasBought;
+      const r = fn.apply(this, a);
+      const paid = Math.round(before - core.run.coins);
+      if (shopLog && paid > 0) shopLog.bought.push({ what: what(...(a as never[])), paid });
+      else if (shopLog && name === 'buyPizza') {
+        // (a free last-stand pizza is placed at once; one for a full table or a dead pizza's place waits for the swap)
+        if (core.run.pizzasBought > bought) shopLog.bought.push({ what: what(...(a as never[])), paid: 0 });
+        else pending.pizza = { what: what(...(a as never[])), coins: before, bought };
+      }
+      return r;
+    };
+  };
+  spend('buy', (id: string) => `card:${UPGRADE_BY_ID[id]?.rarity}:${id}`);
+  spend('buyPizza', (id: string) => `pizza:${id}`);
+  spend('reheat', () => 'reheat');
+  spend('heal', () => 'heal');
+  spend('rebake', () => 'rebake');
+  spend('reroll', () => 'reroll');
+  const shopNext = shop.next;
+  shop.next = function (this: unknown, ...a: unknown[]) {
+    leftWith = { coins: Math.round(core.run.coins), wave: core.run.wave };
+    return shopNext.apply(this, a);
+  };
+  const logShop = (st: ShopState) => {
+    const held = Math.round(st.coins);
+    shopLog = {
+      earned: leftWith && leftWith.wave === st.wave - 1 ? held - leftWith.coins : null,
+      held,
+      cards: st.cards.filter((c) => !c.free).map((c) => ({ rarity: c.rarity, price: c.price })),
+      counter: st.offers.map((o) => ({ kind: o.kind, cost: o.cost })),
+      reheat: st.table.filter((p) => p.reheat?.need).map((p) => p.reheat!.cost),
+      heal: st.heal.cost,
+      reroll: Number(/\d+$/.exec(st.rerollLabel)?.[0] ?? 0) * (/free/.test(st.rerollLabel) ? 0 : 1),
+      reorder: st.reorder.cost,
+      bought: [],
+    };
+  };
+
+  let actMs = 0;
+  let checkMs = 0;
+  let lastSig = '';
+  let stillMs = 0;
+  let waveStartMs = 0;
+  let wave = core.run.wave;
+  let lostAtWave = core.run.slicesLost ?? 0;
+  const rows: WaveRow[] = [];
+  let outcome: SimResult['outcome'] | null = null;
+  let stall: SimResult['stall'];
+  let steps = 0;
+
+  const row = (w: number) => {
+    const live = (core.pizzas ?? []).filter((p) => !p.dead);
+    rows.push({
+      wave: w,
+      t: Math.round(gameMs / 1000),
+      coins: Math.round(core.run.coins ?? 0),
+      slices: live.reduce((n, p) => n + (p.slices ?? 0), 0),
+      pizzas: live.length,
+      toppings: Object.values(core.run.owned ?? {}).reduce((n: number, v) => n + Number(v), 0),
+      lost: (core.run.slicesLost ?? 0) - lostAtWave,
+      smackHits: wv.hits,
+      smackDmg: Math.round(wv.smack),
+      autoDmg: Math.round(wv.auto),
+      momentum: wv.moN ? Math.round((wv.mo / wv.moN) * 1000) / 1000 : 1,
+      ...(shopLog ? { shop: shopLog } : {}),
+    });
+    shopLog = null;
+    pending.pizza = null;
+    lostAtWave = core.run.slicesLost ?? 0;
+    Object.assign(wv, { hits: 0, smack: 0, auto: 0, mo: 0, moN: 0 });
+  };
+
+  try {
+    while (!outcome) {
+      errors.push(...host.errors());
+      if (errors.length) {
+        outcome = 'error';
+        break;
+      }
+      // the journey's end (the ending and its victory screen): a win
+      if (core.flow.endingShown && wave >= opts.waves) {
+        row(wave);
+        outcome = 'reached';
+        break;
+      }
+      if (core.over) {
+        // the second chance offer and the run-end screens: give the UI a moment, then call it
+        host.clearWindows();
+        await host.yieldNow();
+        if (core.over) {
+          outcome = 'dead';
+          break;
+        }
+      }
+      // between waves (and now and then during one), let the page's own timers run and clear any windows
+      if (core.inUpgrade || steps % 600 === 0) {
+        if (core.inUpgrade && core.shop.cur?.state && !shopLog && core.shop.cur.state.wave === wave) logShop(core.shop.cur.state);
+        const pp = pending.pizza;
+        if (pp && core.run.pizzasBought > pp.bought) {
+          (shopLog as ShopLog | null)?.bought.push({ what: pp.what, paid: Math.round(pp.coins - core.run.coins) });
+          pending.pizza = null;
+        }
+        if (!host.clearWindows() && core.inUpgrade && core.shop.cur && actMs >= opts.rate) {
+          actMs = 0;
+          if (!shopOnce(core, opts.shop)) core.shop.next();
+        }
+        await host.yieldNow();
+      }
+      step();
+      // tracing: the field's state each step of the traced wave (finding a change that draws no random number)
+      if (opts.trace && core.run?.wave === opts.trace && frames.length < 20000)
+        frames.push(`${Math.round(gameMs)}|${(core.feet ?? []).map((f) => `${f.type.id}:${Math.round(f.x)},${Math.round(f.y)},${Math.round(f.hp * 10)},${f.state},${Math.round((f.slowT ?? 0) * 100)},${Math.round((f.stunT ?? 0) * 100)}`).join(';')}|${Math.round(core.run.coins)}`);
+      errors.push(...host.errors());
+      actMs += opts.dt;
+      checkMs += opts.dt;
+      steps++;
+      if (core.waveActive && !core.over && !core.inUpgrade && core.momentum) {
+        wv.mo += core.momentum.mult();
+        wv.moN++;
+      }
+      if (core.waveActive && !core.over && actMs >= actRate) {
+        actMs = 0;
+        if (opts.bot !== 'idle' && (!opts.idleFrom || wave < opts.idleFrom)) botSmack(core, opts.accuracy, host);
+      }
+      const w = core.run?.wave ?? wave;
+      if (w !== wave) {
+        row(wave);
+        wave = w;
+        waveStartMs = gameMs;
+        if (wave > opts.waves) {
+          outcome = 'reached';
+          break;
+        }
+      }
+      // the watchdog: something must change every STALL_MS of game time
+      if (checkMs >= 2000) {
+        checkMs = 0;
+        const boss = (core.feet ?? []).find((f) => f.alive && f.isBossLike);
+        peakZombies = Math.max(peakZombies, (core.feet ?? []).filter((f) => f.alive && f.zombified).length);
+        const sig = [wave, core.run.feetSmacked, core.run.slicesLost, Math.round(core.run.coins ?? 0), (core.feet ?? []).filter((f) => f.alive).length, boss ? Math.round(boss.hp) : -1, host.screen()].join('|');
+        stillMs = sig === lastSig ? stillMs + 2000 : 0;
+        lastSig = sig;
+        const tooLong = gameMs - waveStartMs > WAVE_MS;
+        if (stillMs >= STALL_MS || tooLong || host.realNow() - t0 > opts.maxRealMs) {
+          outcome = 'stalled';
+          stall = {
+            screen: tooLong ? `${host.screen()} (wave over ${WAVE_MS / 60000} min)` : host.realNow() - t0 > opts.maxRealMs ? `${host.screen()} (real-time cap)` : host.screen(),
+            detail: {
+              waveActive: core.waveActive,
+              inUpgrade: core.inUpgrade,
+              queue: core.plan?.queue?.length,
+              feet: (core.feet ?? []).filter((f) => f.alive).map((f) => `${f.type.id}:${f.state}${f.held ? ':held' : ''}${f.pinned ? ':pinned' : ''}${f.shielded ? ':shielded' : ''}${f.guardBroken ? ':guardbroken' : f.guardUp ? ':guardup' : ''}`),
+              windows: host.windows(),
+              snapshot: core.inUpgrade ? save.run : null,
+            },
+          };
+        }
+      }
+    }
+  } catch (e) {
+    outcome = 'error';
+    errors.push(String((e as Error)?.stack ?? e).split('\n').slice(0, 4).join(' | '));
+  }
+
+  const field = (core.feet ?? []).filter((f) => f.alive);
+  const boss = field.find((f) => f.isBossLike);
+  const result: SimResult = {
+    opts,
+    outcome: outcome ?? 'error',
+    wave,
+    gameSec: Math.round(gameMs / 1000),
+    realMs: Math.round(host.realNow() - t0),
+    waves: rows,
+    boss: boss?.type.id ?? null,
+    field: field.map((f) => f.type.id),
+    table: (core.pizzas ?? []).map((p) => `${p.type?.id}${p.dead ? ':dead' : ''}`),
+    owned: { ...(core.run.owned ?? {}) },
+    crusts: Math.round(typeof core.run.crustsEarned === 'function' ? core.run.crustsEarned() : 0),
+    error: errors[0],
+    stall,
+    damage: Object.fromEntries(Object.entries(dmgBy).map(([k, v]) => [k, Math.round(v)])),
+    split: { smack: Math.round(split.smack), auto: Math.round(split.auto), slam: Math.round(split.slam), other: Math.round(split.other) },
+    // (every row is a wave that was cleared: the one a run dies in gets none)
+    noSmackWaves: rows.filter((r) => r.smackHits === 0).length,
+    guard: core.guardStats ? JSON.parse(JSON.stringify(core.guardStats)) : undefined,
+    lostBy,
+    peakZombies,
+  };
+  if (opts.trace) {
+    if (onOwn) rng.play = seeded;
+    else Math.random = seeded;
+    (result as unknown as Record<string, unknown>).trace = { draws, where, seq, frames };
+  }
+  // momentum's numbers put back
+  tuneHeat(opts.heat, null);
+  Object.assign(MOMENTUM, moBefore);
+  return result;
+}

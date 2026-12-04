@@ -17,9 +17,11 @@
 //   Bracers glance off 25% of stomps (Wonder Wedge: 15%).
 // (The Kratos nemesis arenas are in the night list itself: src/data/nightStages.ts.)
 //
-// As it always was: the Amazon Queen's extra glance is drawn on Math.random (not the gameplay stream).
+// As it always was: the Amazon Queen's extra glance is drawn on the page's Math.random (rng.page: not the gameplay
+// stream).
 
 import { TABLE_Y, W } from '../../config';
+import { rng } from '../rng';
 import { Action, Flight, Hit, Prop, Target, Unit } from '../../effects';
 import type { Mult } from '../../effects/units';
 import { MOVE_N, PASSIVE_N } from '../../data/moveNums';
@@ -523,7 +525,7 @@ registerPassives({
     stomp: (k, f, p) => {
       if (PASSIVES['hero:wonderwedge']?.stomp?.(k, f, p)) return true;
       // (the Bracers' own glance has been rolled: this is the rest of the extra share)
-      if (f.isBossLike || Math.random() >= PASSIVE_N.amazonqueen.extra / (1 - PASSIVE_N.wonderwedge.glance)) return false;
+      if (f.isBossLike || rng.page() >= PASSIVE_N.amazonqueen.extra / (1 - PASSIVE_N.wonderwedge.glance)) return false;
       k.look.quip(f.x, f.cy - 120, 'PING!', '#ffe680', 38);
       sfx(k, 'sfx_hero_ping', 0.7, 60);
       f.knock(600);

@@ -17,11 +17,12 @@
 // War bands (planWave in src/game/Run.ts) tag their feet with brain.band: elephants and the Satrap take the
 // middle lanes, cavalry the outer ones.
 //
-// As it always was: a war band's centre lanes and the cavalry's other pizza are drawn on Math.random (not the
-// gameplay stream), and the chariot's hub is where its picture draws it (`chariotHub`, the view's hand-off: the
-// redrawn wheel rides the foot's rig).
+// As it always was: a war band's centre lanes and the cavalry's other pizza are drawn on the page's Math.random
+// (rng.page: not the gameplay stream), and the chariot's hub is where its picture draws it (`chariotHub`, the view's
+// hand-off: the redrawn wheel rides the foot's rig).
 
 import { HOVER_Y, W } from '../../config';
+import { rng } from '../rng';
 import { Action, Flight, Prop, Target, Unit } from '../../effects';
 import { styleFor } from '../../art/style/registry';
 import { WHEEL_AT } from '../../content/art/persianFeet';
@@ -87,9 +88,9 @@ export const footH = (f: FootState) => f.shape.footHeight * f.type.scale;
 const free = (g: FightGame, f: FootState) => f.alive && !f.held && !f.pinned && !g.retreating && g.inWave();
 /** King Leonidas's wall stands over the pizzas (Hold the Line). */
 const heroWallUp = (g: FightGame) => Number(g.heroes.k.wv.lineUntil ?? 0) > g.clock.now;
-/** A pick on Math.random, as Phaser's GetRandom draws it. */
+/** A pick on the page's Math.random (rng.page), as Phaser's GetRandom draws it. */
 const anyOf = <T>(a: readonly T[]): T | null => {
-  const v = a[Math.floor(Math.random() * a.length)];
+  const v = a[Math.floor(rng.page() * a.length)];
   return v === undefined ? null : v;
 };
 
@@ -108,7 +109,7 @@ const row = (g: FightGame) => g.alivePizzas().sort((p, q) => p.x - q.x);
 export function takeCentre(g: FightGame, f: FootState): void {
   if (!f.brain.band || f.held) return;
   const ps = g.alivePizzas().sort((p, q) => Math.abs(p.x - W / 2) - Math.abs(q.x - W / 2));
-  if (ps.length >= 3) relaneTo(g, f, ps[Math.random() < 0.6 ? 0 : 1]);
+  if (ps.length >= 3) relaneTo(g, f, ps[rng.page() < 0.6 ? 0 : 1]);
 }
 
 // ——— Immortal Sandals ———

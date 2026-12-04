@@ -29,6 +29,7 @@ import type { FootState as Foot } from '../core/foot';
 import { chained, Scope } from './trigger';
 import { Tag, TriggerKind } from './tags';
 import type { Seconds } from './units';
+import { rng } from '../core/rng';
 
 export const Reset = { Wave: 'wave', Run: 'run' } as const;
 export type ResetId = (typeof Reset)[keyof typeof Reset];
@@ -109,7 +110,7 @@ export const EveryEffect = effectKind('every', make, {
         const pool = play.feet().filter((f) => holdsCond(at.of, cc, f));
         if (!pool.length) return;
         // (Phaser's GetRandom's draw: one Math.random, floored)
-        foot = at.pick === 'random' ? pool[Math.floor(Math.random() * pool.length)] : at.pick === 'front' ? pool.sort((p, q) => q.y - p.y)[0] : pool.sort((p, q) => q.hp - p.hp)[0];
+        foot = at.pick === 'random' ? pool[Math.floor(rng.play() * pool.length)] : at.pick === 'front' ? pool.sort((p, q) => q.y - p.y)[0] : pool.sort((p, q) => q.hp - p.hp)[0];
       }
       play.state[key] = 0;
       const fire: Fire = { perk: play.perk, ev, foot, pizza: null, get pizzas() { return g.pizzas; }, k: g.k };

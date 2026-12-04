@@ -6,10 +6,11 @@
 // side; Goon Galoshes light a bomb and drop it on their pizza (smack it mid-air). Doomstomp's last life is
 // spared from every blow except a signature move (see src/core/bosses/act7.ts).
 //
-// As they always were: the bomb's landing spot is drawn on Math.random (not the gameplay stream), and the bomb starts
-// where its picture hangs on the goon's toe (`goonBomb`, the view's hand-off).
+// As they always were: the bomb's landing spot is drawn on the page's Math.random (rng.page: not the gameplay
+// stream), and the bomb starts where its picture hangs on the goon's toe (`goonBomb`, the view's hand-off).
 
 import { HOVER_Y, W } from '../../config';
+import { rng } from '../rng';
 import { FOOT_BY_ID } from '../../data/feet';
 import { heatScale } from '../bosses/brain';
 import { doomSpare } from '../bosses/act7';
@@ -110,7 +111,7 @@ function dropBomb(g: FightGame, f: FootState): void {
   }
   const h = heatScale(g.run.heat);
   const fall = h.windup(1.25);
-  b.tx = p.x + (Math.random() - 0.5) * 60;
+  b.tx = p.x + (rng.page() - 0.5) * 60;
   b.ty = p.surfaceY - 30;
   beat(g, { beat: 'bombOff', f, b, aimed: true });
   const st = { k: 0 };
