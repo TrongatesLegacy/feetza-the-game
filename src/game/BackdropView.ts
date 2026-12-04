@@ -50,6 +50,15 @@ export class BackdropView {
     this.ambientLayer = ambientLayer;
   }
 
+  /** The layer the backdrop's images sit in, and its light glows' layer (the finale's layers slot in between:
+   *  src/game/finale.ts). */
+  get imageLayer(): Phaser.GameObjects.Container | null {
+    return this.bgA.parentContainer ?? null;
+  }
+  get glowsLayer(): Phaser.GameObjects.Container {
+    return this.glowLayer;
+  }
+
   /** Shake the scenery itself, not the camera (the walls of Tartarus crumbling while Kronos pulls his chains):
    * a steady jitter of `px` (0 stops it), and `kick` px more that dies away. Gentler with reduced motion. */
   quake(px: number, kick = 0): void {

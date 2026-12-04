@@ -8,6 +8,7 @@ import type { Pizza } from './Pizza';
 import type { HeatId } from '../data/difficulty';
 import type { Clickable } from '../core/clickables';
 import type { Game } from '../core/game';
+import type { BackdropView } from './BackdropView';
 
 export interface Arena {
   sc: Phaser.Scene;
@@ -15,6 +16,12 @@ export interface Arena {
    *  the scene's private state (the fights are the core's own). */
   readonly core: Game<Foot, Pizza>;
   fx: Fx;
+  /** The backdrop (the finale's layers slot in between its images and its light glows; a nemesis's arena swaps it). */
+  readonly backdrop: BackdropView;
+  /** The scene's colour grade follows a backdrop's light (hex), over ms. */
+  tintGrade(hex: string, ms: number): void;
+  /** The one-time "PEEL SLAM READY!" toast has nothing left to say (a screen's flag: Surtr's sword caption sets it). */
+  slamHinted: boolean;
   /** Layer above the feet for projectiles, splats and markers. */
   fxLayer: Phaser.GameObjects.Container;
   /** Layer behind the pizzas (pistons, tentacles rising from the table). */

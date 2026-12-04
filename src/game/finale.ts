@@ -15,6 +15,7 @@ import { STAGES } from '../data/stages';
 import { save } from '../systems/save';
 import { audio, bossSfx } from '../systems/audio';
 import { addCanvas, ensureBackdrop } from './assets';
+import type { Arena } from './arena';
 import type { Foot } from './Foot';
 import { PEEL_BY_ID, hasPeel, peelCanvas } from './peels';
 import { PEEL_H, PEEL_W } from '../art/peelArt';
@@ -111,15 +112,6 @@ export function screenGlitch(sc: Phaser.Scene, ms = 600, peak = 1): void {
     },
   });
 }
-
-/** The scene's own parts this module reaches into (all private on GameScene). */
-interface SceneBits {
-  backdrop: { bgA: Phaser.GameObjects.Image; glowLayer: Phaser.GameObjects.Container };
-  // (the run's core: src/core/game.ts)
-  core: { feet: Foot[]; peelId: string };
-}
-
-const bits = (sc: Phaser.Scene) => sc as unknown as SceneBits;
 
 /** Earlier stages, in journey order, for memory lane (no stand-ins, nothing from the finale). */
 function memories(): LocationId[] {
@@ -241,7 +233,11 @@ export class Finale {
   private echoFx = new WeakMap<Foot, { fx: GlitchFX | null; t: number; burst: number }>();
   private t = 0;
 
-  constructor(sc: Phaser.Scene) {
+  private a: Arena;
+
+  constructor(a: Arena) {
+    const sc = a.sc;
+    this.a = a;
     this.sc = sc;
     live.set(sc, this);
     sc.events.once('shutdown', () => live.delete(sc));
@@ -249,8 +245,7 @@ export class Finale {
 
   private layer(): Phaser.GameObjects.Container | null {
     if (this.bg) return this.bg;
-    const bv = bits(this.sc).backdrop;
-    this.bg = bv?.bgA?.parentContainer ?? null;
+    this.bg = this.a.backdrop?.imageLayer ?? null;
     return this.bg;
   }
 
@@ -261,7 +256,7 @@ export class Finale {
     if (!bg) return;
     if (!bg.exists(o)) bg.add(o);
     if (over) bg.bringToTop(o as never);
-    else bg.moveBelow(o as never, bits(this.sc).backdrop.glowLayer as never);
+    else bg.moveBelow(o as never, this.a.backdrop.glowsLayer as never);
   }
 
   /** Called when each wave begins (after the backdrop is set). */
@@ -354,7 +349,7 @@ export class Finale {
 
   /** Hang every peel the player owns on the wall (built a couple a frame, each one popping onto its peg). */
   private buildWall(): void {
-    const eq = bits(this.sc).core.peelId;
+    const eq = this.a.core.peelId;
     if (this.wall && this.wallFor === eq) return;
     this.clearWall(true);
     this.wallFor = eq;
@@ -443,7 +438,7 @@ export class Finale {
       if (this.memFx) this.memFx.amount = this.flickerOut > 0 ? 1 : 0.06 + Math.max(0, Math.sin(this.t * 1.7)) * 0.08;
     }
     // echoes glitch: a low hum of it all the time, with bursts
-    for (const f of bits(this.sc).core.feet) {
+    for (const f of this.a.core.feet) {
       if (!f.alive || !f.type.art.kind.startsWith('echo')) continue;
       let st = this.echoFx.get(f);
       if (!st) {

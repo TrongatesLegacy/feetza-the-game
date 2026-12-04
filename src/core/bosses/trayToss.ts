@@ -1,4 +1,4 @@
-// A waiter's silver tray flung at a pizza: Waiter Walt's when it's knocked off him (src/game/acts/trattoria.ts), the
+// A waiter's silver tray flung at a pizza: Waiter Walt's when it's knocked off him (src/core/acts/trattoria.ts), the
 // Head Waiter's toss (src/core/bosses/act1a.ts). The tray is the shield piece itself (its picture as dented as it was:
 // GuardSnap). It hangs at his side a moment (the tell: a red reticle and its shadow on the pizza), then tumbles down to
 // it, face over underside. Smack it to bat it back at him (a chunk of damage, a short stun), or it clangs down on the

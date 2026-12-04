@@ -198,8 +198,7 @@ const ringAt = (f: Foot, s: number): Pt => {
   return f.styleWorld(dx, dy);
 };
 const bigQuip = (v: Arena, f: Foot, msg: string, color = '#ffd27a', size = 40) => v.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 190), msg, color, size);
-const scene = (v: Arena) => v as unknown as { backdrop?: { quake?(px: number, kick?: number): void } };
-export const quake = (v: Arena, px: number, kick = 0) => scene(v).backdrop?.quake?.(px, kick);
+export const quake = (v: Arena, px: number, kick = 0) => v.backdrop?.quake(px, kick);
 
 // ——— the pictures, kept by the state they draw ———
 

@@ -1,9 +1,9 @@
 // Hooks for content that brings its own behaviour to the game loop, so new acts and feet live in new files:
-// - an act's effect layer (weather and lighting that change wave by wave, print overlays, impact words), and
-// - feet whose abilities need more than a trait (gangs, side entries, bombs) or a say over their own death.
-// Modules in src/game/acts/ and src/game/view/acts/ export `actFx` (keyed by act number) and/or `footFx` (keyed by foot
-// id); feet whose rules have moved into the core are src/core/content.ts's (run here on the scene's game, their looks
-// the views' in src/game/view/acts/, which register their choreography as they load).
+// - an act's effect layer (weather and lighting that change wave by wave, print overlays, impact words): looks only,
+//   modules in src/game/view/acts/ exporting `actFx` (keyed by act number), which also register their feet's and
+//   moves' choreography as they load; and
+// - the content's rules (feet whose abilities need more than a trait, an act's own rules): the core's
+//   (src/core/content.ts), run here on the scene's game, beside the act layers.
 // The game scene calls these; each hook is optional.
 
 import { CORE_FOOT_FX, coreActs, coreContentFrame } from '../core/content';
@@ -48,13 +48,10 @@ export interface FootFx {
   spare?(a: Arena, f: Foot, source: string): boolean;
 }
 
-const mods = import.meta.glob<{ actFx?: Record<number, ActFx>; footFx?: Record<string, FootFx> }>(['./acts/*.ts', './view/acts/*.ts'], { eager: true });
+const mods = import.meta.glob<{ actFx?: Record<number, ActFx> }>('./view/acts/*.ts', { eager: true });
 const ACTS: Record<number, ActFx> = {};
 const FEET: Record<string, FootFx> = {};
-for (const k of Object.keys(mods).sort()) {
-  Object.assign(ACTS, mods[k].actFx ?? {});
-  Object.assign(FEET, mods[k].footFx ?? {});
-}
+for (const k of Object.keys(mods).sort()) Object.assign(ACTS, mods[k].actFx ?? {});
 type Src = DamageOpts['source'];
 // the feet whose rules are the core's (src/core/content.ts), on the scene's game
 for (const [id, h] of Object.entries(CORE_FOOT_FX)) {

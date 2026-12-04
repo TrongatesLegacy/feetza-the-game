@@ -1,5 +1,5 @@
 // The heroes' and gods' signature moves' and passives' numbers (src/data/sayNum.ts): what their code reads
-// (src/core/heroMoves.ts, src/core/godMoves.ts, src/game/acts/) and what their Peel Locker words show
+// (src/core/heroMoves.ts, src/core/godMoves.ts, src/core/acts/) and what their Peel Locker words show
 // (Says in src/content/peels/). Each number a move's words name is here, once, in its unit. A leaf: the core reads it.
 
 import { Num, nums } from './sayNum';

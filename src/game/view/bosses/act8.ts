@@ -13,13 +13,6 @@ import type { Pizza } from '../../Pizza';
 import { choreo } from './index';
 import { markImage, propImage } from './kit';
 
-/** Scene internals the sword's caption reaches for (the Arena has no call for it). */
-interface SceneBits {
-  /** the one-time "PEEL SLAM READY!" toast has been shown */
-  slamHinted: boolean;
-}
-const bits = (v: Arena) => v as unknown as SceneBits;
-
 /** Pieces fly off and tumble (a death that lands): ice shards, embers, scales. */
 function shatter(v: Arena, x: number, y: number, key: string, n: number, look: { scale?: number; tint?: number; spread?: number } = {}): void {
   for (let i = 0; i < n; i++) {
@@ -390,7 +383,7 @@ choreo<SurtrBeat<Foot, Pizza>>('surtr', {
     swords.set(s, { img, ring, rune, cap });
     v.sfx('sfx_surtr_raise');
     // the caption says what the meter's for, so the one-time "PEEL SLAM READY!" toast would only pile on
-    if (pressable) bits(v).slamHinted = true;
+    if (pressable) v.slamHinted = true;
     caption(v, cap, 'THE SWORD RISES!', '#ffb24a', how);
     rune.setVisible(!pressable);
   },

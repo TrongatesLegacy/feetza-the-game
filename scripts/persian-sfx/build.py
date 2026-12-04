@@ -1,4 +1,4 @@
-"""Persian army SFX (src/game/acts/persians.ts): the five new feet (Immortal Sandals, Archer Slippers, Cavalry
+"""Persian army SFX (src/core/acts/persians.ts): the five new feet (Immortal Sandals, Archer Slippers, Cavalry
 Hooves, Chariot Wheel, Satrap's Slipper) and the war band's horn. Every layer is synthesized here, so all of it is
 CC0. Built with the boss-sfx kit (../boss-sfx: dsp.py, render.py), so levels are measured the same way.
 

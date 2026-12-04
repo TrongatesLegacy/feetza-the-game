@@ -88,7 +88,7 @@ import { HeroTracker } from '../game/heroGoals';
 import { maybeSignal } from '../game/sightings';
 import { addCanvas } from '../game/assets';
 import { heroFeetLook } from '../game/heroFeetView';
-// ——— Act 10 · Finale: the buyout (src/core/bosses/act10.ts's finaleState; the layers, src/game/finale.ts, run from src/game/acts/act10.ts) and the ending (src/game/ending.ts) ———
+// ——— Act 10 · Finale: the buyout (src/core/bosses/act10.ts's finaleState; the layers, src/game/finale.ts, run from src/game/view/acts/act10.ts) and the ending (src/game/ending.ts) ———
 import { finaleCast, playEnding } from '../game/ending';
 // ——— Nemesis stages: a hero peel swaps a stage for its nemesis (src/game/nemesis.ts) ———
 import { nemesisOf, setNemesisPeel } from '../game/nemesis';
@@ -129,7 +129,8 @@ function bossSummons(boss: string): string[] {
 
 export class GameScene extends Phaser.Scene implements Arena {
   fx!: Fx;
-  private backdrop!: BackdropView;
+  /** The backdrop and its live layer (the Arena's: the finale's layers slot into it). */
+  backdrop!: BackdropView;
   private pizzaLayer!: Phaser.GameObjects.Container;
   underLayer!: Phaser.GameObjects.Container;
   overFeetLayer!: Phaser.GameObjects.Container;
@@ -176,7 +177,8 @@ export class GameScene extends Phaser.Scene implements Arena {
   private nowT = 0;
   /** Draw the feet between their last two steps (the sim turns it off: its pictures stay where the state is). */
   lerpFeet = true;
-  private slamHinted = false;
+  /** The one-time "PEEL SLAM READY!" toast has nothing left to say (a screen's flag: Surtr's sword caption sets it). */
+  slamHinted = false;
   /** Seconds until the HUD's corner buttons are measured again (src/game/hudKeepOut.ts). */
   private keepOutT = 0;
   /** The shop's screen while it's up (its state is the core's: Shop.cur). */
@@ -997,7 +999,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   }
 
 
-  private tintGrade(hex: string, ms: number): void {
+  tintGrade(hex: string, ms: number): void {
     const to = Phaser.Display.Color.HexStringToColor(hex);
     const from = Phaser.Display.Color.IntegerToColor(this.grade.fillColor);
     if (!ms) {

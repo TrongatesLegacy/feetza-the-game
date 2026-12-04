@@ -4,7 +4,7 @@
 // the state. Cosmetic randomness is crand.
 
 import Phaser from 'phaser';
-import { BACKDROPS, type BackdropId } from '../../../art/backdrops';
+import { BACKDROPS } from '../../../art/backdrops';
 import { type NzBeat, SAFE_TOP } from '../../../core/bosses/nzkit';
 import { audio } from '../../../systems/audio';
 import { crand } from '../../../systems/cosmeticRandom';
@@ -15,28 +15,19 @@ import type { Pizza } from '../../Pizza';
 import { LOCATION_MUSIC, bossMusic } from '../../Run';
 import { choreo } from './index';
 
-/** Scene internals the arena swap reaches for (the Arena has no call for them). */
-interface SceneBits {
-  backdrop?: { show(id: BackdropId, fadeMs?: number): void };
-  tintGrade(hex: string, ms: number): void;
-}
-const bits = (v: Arena) => v as unknown as SceneBits;
-
 choreo<NzBeat<Foot, Pizza>>('nzkit', {
   arena: ({ id, changed }, v) => {
-    const sc = bits(v);
-    if (!sc.backdrop || !BACKDROPS[id]) return;
+    if (!v.backdrop || !BACKDROPS[id]) return;
     if (changed) {
-      sc.backdrop.show(id, 1400);
-      sc.tintGrade(BACKDROPS[id].light, 1400);
+      v.backdrop.show(id, 1400);
+      v.tintGrade(BACKDROPS[id].light, 1400);
     }
     void audio.music(v.sc, bossMusic(id), 1200);
   },
   arenaLeft: ({ loc }, v) => {
-    const sc = bits(v);
-    if (!sc.backdrop) return;
-    sc.backdrop.show(loc, 1800);
-    sc.tintGrade(BACKDROPS[loc].light, 1800);
+    if (!v.backdrop) return;
+    v.backdrop.show(loc, 1800);
+    v.tintGrade(BACKDROPS[loc].light, 1800);
     void audio.music(v.sc, LOCATION_MUSIC[loc], 1800);
   },
   landed: ({ f, look: o }, v) => {

@@ -1,4 +1,4 @@
-"""God peel SFX (src/game/godMoves.ts, src/game/acts/gods.ts): a sound for every god's signature move, the Kratos
+"""God peel SFX (src/game/godMoves.ts, src/core/acts/gods.ts): a sound for every god's signature move, the Kratos
 Peel's rage (shout, fire loop, flaming smacks, blades and the end hiss), the God Peel (Divine Feast and its reveal),
 and the two new feet (Persian Elephant Feet and Spartan Sandals). Every layer is synthesized here, so all of it is
 CC0 (except the Spartan Rage roar, now built from recordings by ../real-sfx/build.py). Built with the boss-sfx kit
