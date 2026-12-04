@@ -909,19 +909,16 @@ class GuardFx {
   }
 
   /** It shatters: the pieces burst off the blow and fall away, and the foot is open. A silver tray is knocked off
-   * whole instead: into the foot's own throw (Foot.guardCatch), or spinning away. */
-  broke(): void {
+   * whole instead: its snapshot goes back to the core, into the foot's own throw (Foot.guardCatch) or spinning away
+   * (flyOff). */
+  broke(): GuardSnap | null {
     this.sfx('sfx_guardshatter', 1, 1);
     this.badge.bump();
     if (this.def?.material === 'silver') {
       this.recv = null;
-      const snap = this.snapshot();
-      if (!snap) return;
-      if (this.f.guardCatch) this.f.guardCatch(snap);
-      else this.knockFly(snap);
-      return;
+      return this.snapshot();
     }
-    if (!this.piece || !this.tex || !this.def) return;
+    if (!this.piece || !this.tex || !this.def) return null;
     const m = this.piece.getWorldTransformMatrix();
     const layer = this.f.root.parentContainer;
     const ox = this.def.pivot[0] - this.def.box.x + PAD;
@@ -940,6 +937,7 @@ class GuardFx {
     this.piece.setVisible(false);
     this.k.x = 1;
     this.k.v = 0;
+    return null;
   }
 
   /** The piece as it is now, as a picture of its own (for a throw), and hide it. Null if it isn't showing. */
@@ -973,7 +971,7 @@ class GuardFx {
   }
 
   /** Knocked off with nothing to catch it: it spins up and away whole, tumbling face over underside, and drops off. */
-  private knockFly(snap: GuardSnap): void {
+  flyOff(snap: GuardSnap): void {
     const layer = this.f.root.parentContainer;
     const img = this.sc.add.image(snap.x, snap.y, snap.key).setScale(snap.scale).setRotation(snap.rot);
     if (layer) layer.add(img);

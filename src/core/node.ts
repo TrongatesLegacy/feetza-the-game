@@ -10,7 +10,7 @@
 //   taken as seen at once, a wave event or a drop does nothing, the run's end is called. What's left on the scene is
 //   listed in .claude/plans/core-split.md.
 
-import { FOOT_DISPLAY, FootState } from './foot';
+import { FOOT_DISPLAY, FootState, type GuardLook, type GuardSnap } from './foot';
 import { Game, type GameHost, type GameLook } from './game';
 import { PizzaState } from './pizza';
 import { heroKitHost, outbreakHost, perkKitArena, perkKitHost, runView, toppingKitHost } from './hosts';
@@ -19,6 +19,7 @@ import { ZombieOutbreak } from './outbreak';
 import { PizzaPerkKit } from './perkKit';
 import { HeroDirector } from './heroMoves';
 import { randomLineup } from './shop';
+import { coreFootTick } from './content';
 import type { LegendActs, LegendArena, LegendHost } from './legendHost';
 import { Act1Legends } from './legends1';
 import { Act2Legends } from './legends2';
@@ -33,6 +34,10 @@ import { Act10Legends } from './legends10';
 import { Legends11 } from './legends11';
 import { pizzaHooks } from './pizza';
 import { footShape } from '../art/feetArt';
+import { CX } from '../art/feetCommon';
+import { styleFor } from '../art/style/registry';
+import { Trait } from '../effects/trait';
+import { typeHas } from '../data/footTraits';
 import '../content/footKinds';
 import '../content/style';
 import type { HeatId } from '../data/difficulty';
@@ -104,13 +109,29 @@ export interface NodeStart {
   wave?: number;
 }
 
+/** A guard foot's shield with no picture: a silver tray knocked off or thrown is handed to the core from where it
+ *  rests on the foot (its style's box, at the foot's scale), not where the drawn rig holds it this frame (the
+ *  view's GuardSnap: src/game/guardShield.ts). Its widths are the box's with the texture's padding. */
+function nodeGuard(f: FootState): GuardLook {
+  const def = styleFor(f.type.id)?.shield;
+  const snap = (): GuardSnap | null => {
+    if (!def) return null;
+    const w = def.box.w + 2 * SHIELD_PAD;
+    return { key: '', back: '', x: f.x + (def.box.x + def.box.w / 2 - CX) * f.scale, y: f.y + (def.box.y + def.box.h / 2 - f.shape.footHeight) * f.scale, scale: f.scale, rot: 0, kw: w, bw: w };
+  };
+  return nullLook<GuardLook>({ away: snap, broke: () => (def?.material === 'silver' ? snap() : null), deflected: () => false, throwOff: () => null });
+}
+/** The shield texture's padding round its box (design px: src/game/guardShield.ts PAD). */
+const SHIELD_PAD = 12;
+
 /** The host with no page: what the scene answers, answered from state (or as the scene does with nothing to show). */
 function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, PizzaState> {
   const g = () => gr();
   /** The ACT COMPLETE screen is up (only while its save is made: Keep Going is pressed at once). */
   let actUp = false;
   return {
-    content: { parry: () => false, hit: () => {}, spare: () => false, kill: () => {}, steal: () => false, scorch: () => false, footTick: () => {}, abilityChanged: () => {} },
+    // (the content's rules in the core: src/core/content.ts; the acts still on the scene have none here)
+    content: { parry: () => false, hit: () => {}, spare: () => false, kill: () => {}, steal: () => false, scorch: () => false, footTick: (f, dt) => coreFootTick(g(), f, dt), abilityChanged: () => {} },
     heroFootDmg: () => 1,
     heroFootStomp: () => {},
     heroFootTick: () => {},
@@ -140,7 +161,11 @@ function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, P
     peelAchievements: () => {},
     shinyPeel: () => {},
     realNow: real,
-    makeFoot: (type, x, opts) => new FootState(type, x, { ...opts, displayScale: FOOT_DISPLAY, shape: footShape(type), clock: () => g().clock }),
+    makeFoot: (type, x, opts) => {
+      const f = new FootState(type, x, { ...opts, displayScale: FOOT_DISPLAY, shape: footShape(type), clock: () => g().clock });
+      if (typeHas(type, Trait.Guard)) f.guardFx = nodeGuard(f);
+      return f;
+    },
     shown: () => true,
     wave: () => {},
     sightingChance: () => 0,

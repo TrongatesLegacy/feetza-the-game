@@ -58,7 +58,11 @@ export interface GuardLook {
   chipped(): void;
   /** Automatic damage glanced off the raised shield: true if it showed (a ting and a shiver, throttled). */
   deflected(): boolean;
-  broke(): void;
+  /** It's broken: its pieces burst off, or (a silver tray) it's knocked off whole: where it is and how it looks, for
+   *  the foot's own throw (guardCatch) or to spin away (flyOff); null for a shield that shatters. */
+  broke(): GuardSnap | null;
+  /** A tray knocked off whole with nothing to catch it: it spins up and away. */
+  flyOff(snap: GuardSnap): void;
   /** The shield leaves the foot whole (guardAway): where it is and how it looks, or null. */
   away(): GuardSnap | null;
   /** A new shield is handed over from (x, y) on screen (guardRestore), or just raised. */
@@ -511,7 +515,13 @@ export class FootState {
     this.guardFetchT = -1;
     this.guardWarned = false;
     this.guardOpen = 0;
-    this.guardFx?.broke();
+    const snap = this.guardFx?.broke() ?? null;
+    // a silver tray knocked off whole: into the foot's own throw (Waiter Walt's fling, the Head Waiter's toss), or it
+    // spins away
+    if (snap) {
+      if (this.guardCatch) this.guardCatch(snap);
+      else this.guardFx?.flyOff(snap);
+    }
     this.hooks.onTrait?.(this, 'guardBreak');
     return true;
   }

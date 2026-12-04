@@ -1,9 +1,11 @@
 // Hooks for content that brings its own behaviour to the game loop, so new acts and feet live in new files:
 // - an act's effect layer (weather and lighting that change wave by wave, print overlays, impact words), and
 // - feet whose abilities need more than a trait (gangs, side entries, bombs) or a say over their own death.
-// Modules in src/game/acts/ export `actFx` (keyed by act number) and/or `footFx` (keyed by foot id).
+// Modules in src/game/acts/ export `actFx` (keyed by act number) and/or `footFx` (keyed by foot id); feet whose rules
+// have moved into the core are src/core/content.ts's (run here on the scene's game).
 // The game scene calls these; each hook is optional.
 
+import { CORE_FOOT_FX } from '../core/content';
 import { actOf } from '../data/stages';
 import type { Arena } from './arena';
 import type { Foot } from './Foot';
@@ -50,6 +52,13 @@ const FEET: Record<string, FootFx> = {};
 for (const k of Object.keys(mods).sort()) {
   Object.assign(ACTS, mods[k].actFx ?? {});
   Object.assign(FEET, mods[k].footFx ?? {});
+}
+// the feet whose rules are the core's (src/core/content.ts), on the scene's game
+for (const [id, h] of Object.entries(CORE_FOOT_FX)) {
+  FEET[id] = {
+    spawn: h.spawn && ((a, f) => h.spawn!(a.core, f)),
+    tick: h.tick && ((a, f, dt) => h.tick!(a.core, f, dt)),
+  };
 }
 
 let current: number | null = null;
