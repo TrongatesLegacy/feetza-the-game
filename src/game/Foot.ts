@@ -4,7 +4,7 @@
 
 import { clockOf } from '../core/clock';
 import type Phaser from 'phaser';
-import { FootState, type FootHooksOf, type FootMode } from '../core/foot';
+import { FOOT_DISPLAY, FootState, type FootHooksOf, type FootMode } from '../core/foot';
 import type { FootType } from '../data/feet';
 import { ensureFootArt, type FootMeta } from './assets';
 import type { Pizza } from './Pizza';
@@ -16,9 +16,6 @@ export type { GuardSnap } from '../core/foot';
 export type FootStateName = FootMode;
 
 export type FootHooks = FootHooksOf<Foot, Pizza>;
-
-/** Feet are drawn a touch larger than their texture so they read clearly against the busy backdrops. */
-const FOOT_DISPLAY = 1.12;
 
 export class Foot extends FootState {
   readonly scene: Phaser.Scene;

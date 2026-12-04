@@ -1333,9 +1333,7 @@ export function drawFoot(type: FootType, resOverride?: number, classic = false):
       legEnd: spec ? legEnd(spec) : undefined,
       cuffTop: spec?.join === 'hem' ? -18 : undefined,
       originY: (cy + PAD_Y) / DESIGN_H,
-      footHeight: cy,
-      footHalfWidth: style.halfWidth ?? 104,
-      legWidth: spec ? spec.hw * 2 + OUT * 2 : LEG_W[art.leg] + OUT * 2,
+      ...shapeOf(type, style),
     };
   }
   switch (art.kind) {
@@ -1391,10 +1389,22 @@ export function drawFoot(type: FootType, resOverride?: number, classic = false):
     leg: drawLeg(type, s),
     cuff: drawCuff(type, s),
     originY: (cy + PAD_Y) / DESIGN_H,
-    footHeight: cy,
-    footHalfWidth: halfWidth(art),
-    legWidth: LEG_W[art.leg] + OUT * 2,
+    ...shapeOf(type, undefined),
   };
+}
+
+/** A foot's size for its hit shape and heights (design px at scale 1), as its art is drawn: plain numbers from its
+ *  style or kind, nothing drawn (the core's FootShape: the Node core reads it without a canvas). */
+export function footShape(type: FootType): { footHeight: number; halfWidth: number; legWidth: number } {
+  const t = shapeOf(type, styleFor(type.id));
+  return { footHeight: t.footHeight, halfWidth: t.footHalfWidth, legWidth: t.legWidth };
+}
+
+function shapeOf(type: FootType, style: ReturnType<typeof styleFor>): Pick<FootTextures, 'footHeight' | 'footHalfWidth' | 'legWidth'> {
+  const art = type.art;
+  if (!style) return { footHeight: contactY(art), footHalfWidth: halfWidth(art), legWidth: LEG_W[art.leg] + OUT * 2 };
+  const spec = style.leg ? resolvedLeg(type, style.leg).spec : undefined;
+  return { footHeight: style.contactY ?? 260, footHalfWidth: style.halfWidth ?? 104, legWidth: spec ? spec.hw * 2 + OUT * 2 : LEG_W[art.leg] + OUT * 2 };
 }
 
 /** Composite portrait (leg + foot) used by DOM menus such as the Pizzapedia. */

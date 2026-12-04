@@ -1,0 +1,333 @@
+// The core with no view: a `Game` whose look draws nothing and whose host answers from state, run in Node by
+// npm run check's core test (scripts/core-node/test.mjs) and, at stage 8, by the Node sim. No Phaser, no page, no
+// canvas: anything the core still reaches for there fails the test.
+//
+// - Feet and pizzas are the core's own state (FootState, PizzaState) with no picture (`look` null).
+// - Every Look is `nullLook()`: each call draws nothing and returns nothing. A view's hand-off (a field a beat leaves
+//   for the view to fill) keeps the value the core last set.
+// - The host's calls the scene still answers (src/scenes/GameScene.ts: the cards, the acts' content, the projectiles,
+//   the events' flyers, the drops and unlocks) are answered here as the scene answers them with no page: a card is
+//   taken as seen at once, a wave event or a drop does nothing, the run's end is called. What's left on the scene is
+//   listed in .claude/plans/core-split.md.
+
+import { FOOT_DISPLAY, FootState } from './foot';
+import { Game, type GameHost, type GameLook } from './game';
+import { PizzaState } from './pizza';
+import { heroKitHost, outbreakHost, perkKitArena, perkKitHost, runView, toppingKitHost } from './hosts';
+import { ToppingKit } from './toppingKit';
+import { ZombieOutbreak } from './outbreak';
+import { PizzaPerkKit } from './perkKit';
+import { HeroDirector } from './heroMoves';
+import { randomLineup } from './shop';
+import type { LegendActs, LegendArena, LegendHost } from './legendHost';
+import { Act1Legends } from './legends1';
+import { Act2Legends } from './legends2';
+import { Act3Legends } from './legends3';
+import { Act4Legends } from './legends4';
+import { Act5Legends } from './legends5';
+import { Act6Legends } from './legends6';
+import { Act7Legends } from './legends7';
+import { Act8Legends } from './legends8';
+import { Act9Legends } from './legends9';
+import { Act10Legends } from './legends10';
+import { Legends11 } from './legends11';
+import { pizzaHooks } from './pizza';
+import { footShape } from '../art/feetArt';
+import '../content/footKinds';
+import '../content/style';
+import type { HeatId } from '../data/difficulty';
+import { setupOf } from '../data/meta';
+import { Setup } from '../effects';
+import { HeroTracker } from '../game/heroGoals';
+import { setRunHeat } from '../game/heatRules';
+import { setNemesisPeel } from '../game/nemesis';
+import { PeelBus } from '../game/peelBus';
+import { setPerkWave } from '../data/perkWave';
+import { phaseCardsMuted, save } from '../systems/save';
+
+/** A look that draws nothing: every member is a call that does nothing and returns nothing, and a member's members
+ *  are the same (look.fx.quip). `over` gives the few that must answer something. */
+export function nullLook<T extends object>(over: Partial<T> = {}): T {
+  return new Proxy(over as T, {
+    get: (t, k) => (k in t ? t[k as keyof T] : typeof k === 'symbol' || k === 'then' ? undefined : NOOP),
+  });
+}
+const NOOP: unknown = new Proxy(function () {}, { get: (_t, k) => (typeof k === 'symbol' || k === 'then' ? undefined : NOOP), apply: () => undefined });
+
+/** The Legendaries' acts with no looks (the view's LegendKit, src/game/pizzaLegends.ts, without its sprites). */
+class NodeLegends implements LegendActs {
+  readonly act1: Act1Legends;
+  readonly act2: Act2Legends;
+  readonly act3: Act3Legends;
+  readonly act4: Act4Legends;
+  readonly act5: Act5Legends;
+  readonly act6: Act6Legends;
+  readonly act7: Act7Legends;
+  readonly act8: Act8Legends;
+  readonly act9: Act9Legends;
+  readonly act10: Act10Legends;
+  readonly batch11: Legends11;
+  constructor(field: LegendArena, host: LegendHost) {
+    this.act1 = new Act1Legends(field, host, nullLook());
+    this.act2 = new Act2Legends(field, host, nullLook());
+    this.act3 = new Act3Legends(field, host, nullLook());
+    this.act4 = new Act4Legends(field, host, nullLook());
+    this.act5 = new Act5Legends(field, host, nullLook());
+    this.act6 = new Act6Legends(field, host, nullLook());
+    this.act7 = new Act7Legends(field, host, nullLook());
+    this.act8 = new Act8Legends(field, host, nullLook());
+    this.act9 = new Act9Legends(field, host, nullLook());
+    this.act10 = new Act10Legends(field, host, nullLook());
+    this.batch11 = new Legends11(field, host, nullLook());
+  }
+  private all() {
+    return [this.act1, this.act2, this.act3, this.act4, this.act5, this.act6, this.act7, this.act8, this.act9, this.act10, this.batch11];
+  }
+  runStart(): void {
+    for (const a of this.all()) a.runStart();
+  }
+  damageMult(): number {
+    return this.act3.damageMult();
+  }
+  clear(): void {
+    for (const a of this.all()) if ('clear' in a) a.clear();
+  }
+}
+
+export type NodeGame = Game<FootState, PizzaState>;
+
+export interface NodeStart {
+  heat: HeatId;
+  /** The table's pizzas (default: a random lineup, as a new run's). */
+  lineup?: string[];
+  /** The wave the run begins at (default 1). */
+  wave?: number;
+}
+
+/** The host with no page: what the scene answers, answered from state (or as the scene does with nothing to show). */
+function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, PizzaState> {
+  const g = () => gr();
+  /** The ACT COMPLETE screen is up (only while its save is made: Keep Going is pressed at once). */
+  let actUp = false;
+  return {
+    content: { parry: () => false, hit: () => {}, spare: () => false, kill: () => {}, steal: () => false, scorch: () => false, footTick: () => {}, abilityChanged: () => {} },
+    heroFootDmg: () => 1,
+    heroFootStomp: () => {},
+    heroFootTick: () => {},
+    blindMiss: () => false,
+    throwAt: () => {},
+    stepThrows: () => {},
+    modalOpen: () => false,
+    unlockedPeels: () => ['classic'],
+    peelExists: (id) => id === 'classic',
+    pantheon: () => undefined,
+    devError: (msg) => {
+      throw new Error(msg);
+    },
+    rollDrop: () => {},
+    gameOver: () => {
+      const c = g();
+      if (c.over) return;
+      c.over = true;
+      c.waveActive = false;
+      c.inUpgrade = false;
+      c.run.combo = 0;
+      c.kit.hide();
+      c.director.clear();
+      c.feetLeave();
+    },
+    logSmack: () => {},
+    peelAchievements: () => {},
+    shinyPeel: () => {},
+    realNow: real,
+    makeFoot: (type, x, opts) => new FootState(type, x, { ...opts, displayScale: FOOT_DISPLAY, shape: footShape(type), clock: () => g().clock }),
+    shown: () => true,
+    wave: () => {},
+    sightingChance: () => 0,
+    sightingDue: () => false,
+    signal: () => {},
+    startWaveEvent: () => {},
+    newFootCard: () => {},
+    introCard: (_id, after) => after?.(),
+    phaseCard: () => false,
+    phaseBanner: () => {},
+    peelAchievementsSoon: () => {},
+    placePeelNear: () => {},
+    evictArt: () => {},
+    warmFeet: () => {},
+    clearThrows: () => {},
+    // the journey's end: the run waits on its victory screen with the clock stopped (the bot calls it a win)
+    victory: () => {
+      const c = g();
+      if (c.over) return;
+      c.inUpgrade = true;
+      c.timerStopped = true;
+    },
+    // ACT COMPLETE (the scene's screen, saved with it up), then Keep Going: the boss shop
+    actComplete: () => {
+      const c = g();
+      if (c.over) return;
+      c.inUpgrade = true;
+      actUp = true;
+      c.saves.save();
+      actUp = false;
+      c.shop.open(true);
+    },
+    makePizza: (type, x, y, scale, slices) => new PizzaState(type, x, y, scale, slices, () => g().clock),
+    takeBuyout: () => false,
+    realTimer: (_ms, fn) => fn(),
+    stageReady: () => true,
+    actScreenUp: () => actUp,
+  };
+}
+
+/** A new run's `Game` with no view, set up as the scene sets one up (src/scenes/GameScene.ts create) with the classic
+ *  peel; its first wave begins 700 ms into the game clock. `real()` is the run's real seconds (the hero goals' timing). */
+export function nodeGame(o: NodeStart, real: () => number): NodeGame {
+  let game: NodeGame | null = null;
+  const look = nullLook<GameLook<FootState, PizzaState>>({
+    portrait: () => '',
+    peelLook: () => 0xffd23f,
+    // (the shop's one window the bot meets: a pizza bought with the table full goes on a new plate, or over the
+    // first lost one)
+    swapPicker: (w) => w.onChoose(w.canAdd ? -1 : Math.max(0, w.current.findIndex((p) => p.dead))),
+  });
+  const g: NodeGame = new Game<FootState, PizzaState>(
+    nodeHost(() => game!, real),
+    look,
+  );
+  game = g;
+  phaseCardsMuted.on = true;
+  g.reset();
+  g.clock.clear();
+  g.run.heat = o.heat;
+  setRunHeat(o.heat);
+  g.director.clear(false);
+  g.kit = new ToppingKit(toppingKitHost(g), nullLook());
+  g.outbreak = new ZombieOutbreak(outbreakHost(g), nullLook());
+  g.perkKit = new PizzaPerkKit(perkKitArena(g), perkKitHost(g), nullLook(), (host) => {
+    const field: LegendArena = { allFeet: () => g.feet, allPizzas: () => g.pizzas, alivePizzas: () => g.alivePizzas(), now: () => g.clock.now, clock: () => g.clock, peelPoint: () => g.peel.pos };
+    return new NodeLegends(field, host);
+  });
+  g.peelBus = new PeelBus(g.peel.busHost());
+  setNemesisPeel('classic');
+  g.heroes = new HeroDirector(heroKitHost(g), { kit: nullLook(), heroes: nullLook(), gods: nullLook() });
+  g.tracker = new HeroTracker(
+    () => runView(g),
+    () => {},
+  );
+  pizzaHooks.healed = (_p, n) => g.tracker.emit('healed', { n });
+  pizzaHooks.revived = (p, n) => {
+    g.tracker.emit('revive', { onTable: () => !p.dead && g.pizzas.includes(p) });
+    if (n) g.tracker.emit('healed', { n });
+  };
+  g.shop.startTable(o.lineup?.length ? o.lineup : randomLineup(setupOf(save.meta, Setup.Pizzas)));
+  g.peel.begin('classic', 0xffd23f, true);
+  g.begin({ endless: false, endlessPlus: false, kit: null, act2: false });
+  g.build.recompute();
+  g.syncPerkWave(g.run.wave + 1);
+  g.heroT.firstWave = o.wave ?? 1;
+  g.heroT.coins = g.run.coins;
+  g.tracker.emit('runStart', {});
+  g.tutorial = false;
+  g.clock.after(700, () => g.waves.beginWave(o.wave ?? 1));
+  return g;
+}
+
+/** The run's module-level state let go (the scene's shutdown). */
+export function endNodeGame(g: NodeGame): void {
+  g.over = true;
+  g.director.clear(false);
+  g.perkKit.clear();
+  g.outbreak.clear();
+  g.kit.destroy();
+  g.heroes.shutdown();
+  pizzaHooks.healed = undefined;
+  pizzaHooks.revived = undefined;
+  setRunHeat(null);
+  setPerkWave(null);
+  setNemesisPeel('');
+}
+
+export interface NodeRun extends NodeStart {
+  /** Play until this wave is cleared (or the run ends). */
+  waves: number;
+  /** The bot smacks every `rate` ms of game time (default 260, the sim's). */
+  rate?: number;
+  /** Give up after this much game time (default 40 minutes). */
+  maxMs?: number;
+}
+
+export interface NodeResult {
+  outcome: 'reached' | 'dead' | 'stalled';
+  /** Each wave cleared: when (game ms), the tips, slices and pizzas left, the feet smacked down so far. */
+  waves: { wave: number; ms: number; coins: number; slices: number; pizzas: number; smacked: number }[];
+  /** The bosses and mini-bosses met. */
+  bosses: string[];
+  steps: number;
+}
+
+/** The world's step, as the sim plays it (1000/60 ms). */
+const DT_MS = 1000 / 60;
+
+/** The bot's smack (the sim's, src/devSim.ts, at full accuracy): a prop worth smacking, else the lowest foot it can
+ *  hurt (a raised guard last); the slam once it's full. */
+function botSmack(g: NodeGame): void {
+  const prop = g.clickables.find((c) => c.alive() && (c.priority ?? 0) >= 2);
+  const ts = g.feet.filter((f) => f.hittable).sort((a, b) => b.y - a.y);
+  const t = ts.find((f) => !f.shielded && !f.guardUp) ?? ts.find((f) => !f.shielded) ?? ts[0];
+  const at = prop ? { x: prop.x, y: prop.y } : t ? { x: t.cx, y: t.cy } : null;
+  if (at && !g.over && !g.paused && !g.inUpgrade && g.peel.stunT <= 0) {
+    g.peel.moveTo(at.x, at.y);
+    g.combat.smack(at.x, at.y);
+    g.peel.smacked(at.x, at.y);
+  }
+  if (g.run.super >= 1) g.peel.press();
+}
+
+/** Play a run with no view: the world stepped at 60 a second, the bot smacking, the shop left at once. */
+export function playNode(o: NodeRun): NodeResult {
+  let realSec = 0;
+  const g = nodeGame(o, () => realSec);
+  const rate = o.rate ?? 260;
+  const maxMs = o.maxMs ?? 40 * 60_000;
+  const out: NodeResult = { outcome: 'stalled', waves: [], bosses: [], steps: 0 };
+  let ms = 0;
+  let actMs = 0;
+  let cleared = 0;
+  try {
+    while (ms < maxMs) {
+      g.timeRun(DT_MS);
+      g.advance(DT_MS / 1000);
+      realSec += DT_MS / 1000;
+      ms += DT_MS;
+      actMs += DT_MS;
+      out.steps++;
+      for (const f of g.feet) if ((f.isBossLike || f.type.mini) && !out.bosses.includes(f.type.id)) out.bosses.push(f.type.id);
+      if (g.over) {
+        out.outcome = 'dead';
+        break;
+      }
+      if (g.inUpgrade && cleared < g.run.wave) {
+        cleared = g.run.wave;
+        const live = g.alivePizzas();
+        out.waves.push({ wave: cleared, ms: Math.round(ms), coins: Math.round(g.run.coins), slices: live.reduce((n, p) => n + p.slices, 0), pizzas: live.length, smacked: g.run.feetSmacked });
+        if (cleared >= o.waves) {
+          out.outcome = 'reached';
+          break;
+        }
+      }
+      if (actMs < rate) continue;
+      actMs = 0;
+      if (g.inUpgrade && g.shop.cur) {
+        // (last pizza standing: the counter's free pizza first)
+        if (g.shop.lastStandOpen() && g.shop.cur.counter.length) g.shop.buyPizza(g.shop.cur.counter[0].id);
+        g.shop.next();
+      }
+      else if (g.waveActive) botSmack(g);
+    }
+  } finally {
+    endNodeGame(g);
+  }
+  return out;
+}

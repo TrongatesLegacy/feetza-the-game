@@ -87,6 +87,20 @@ export interface SwapPickerOpts {
   onChoose: (index: number) => void;
 }
 
+/** The freshness each seat's pizza starts a new run with (by seat, round the table). */
+export const FRESH_START = [10, 8, 6, 9, 7];
+
+/** `n` pizzas from the ones unlocked, drawn from the gameplay stream: each unlocked one once before any comes again. */
+export function randomLineup(n: number): string[] {
+  const pool = [...save.unlockedPizzas];
+  const out: string[] = [];
+  while (out.length < n) {
+    if (!pool.length) pool.push(...save.unlockedPizzas);
+    out.push(pool.splice(Math.floor(rng.play() * pool.length), 1)[0]);
+  }
+  return out;
+}
+
 export class Shop<F extends FootState, P extends PizzaState> {
   private readonly g: Game<F, P>;
   /** The shop that's open (null between shops). */
@@ -115,6 +129,13 @@ export class Shop<F extends FootState, P extends PizzaState> {
   }
 
   // ——— Pizzas ———
+  /** A new run's table: `ids` round it, each with the run's slices and its seat's freshness (FRESH_START). */
+  startTable(ids: string[]): void {
+    const slices = setupOf(save.meta, Setup.Slices);
+    ids.forEach((id, i) => this.addPizza(id, slices, false, FRESH_START[i % FRESH_START.length]));
+    this.layoutPizzas(false);
+  }
+
   addPizza(id: string, slices: number, animate: boolean, fresh?: number, exact = false): P {
     const type = PIZZA_BY_ID[id];
     // Meat Feast's extra slices, Lahmacun's fewer (never below its floor)

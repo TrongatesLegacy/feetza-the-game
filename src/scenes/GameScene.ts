@@ -55,7 +55,7 @@ import { evictShieldArt, shieldDefOf } from '../game/guardShield';
 import { abilityKindLabel, partOf, usesMeter } from '../game/abilities';
 import { styleFor } from '../effects/looks';
 import { levelEffect } from '../effects/procLevel';
-import { randomLineup } from './MenuScene';
+import { randomLineup } from '../core/shop';
 import { ToppingKit } from '../core/toppingKit';
 import { ToppingView } from '../game/toppingView';
 import { shopCardTotal, usualCards } from '../game/shopDeals';
@@ -119,8 +119,6 @@ export interface GameStart {
   wave?: number;
   tips?: number;
 }
-
-const FRESH_START = [10, 8, 6, 9, 7];
 
 /** Feet a boss or mini-boss brings on from outside the wave's pool: the ones its fight is known to call up (the
  * Phantom King's echoes, the Sole Proprietor's collection agents), its crew or escort (BOSS_CREW, MINI_ESCORT) and
@@ -849,10 +847,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     const snap = this.start.snapshot;
     if (snap) this.core.saves.restore(snap);
     else {
-      const slices = setupOf(save.meta, Setup.Slices);
       const ids = this.start.act2 || this.start.kit ? randomLineup(5) : this.start.lineup?.length ? this.start.lineup : randomLineup(setupOf(save.meta, Setup.Pizzas));
-      ids.forEach((id, i) => this.core.shop.addPizza(id, slices, false, FRESH_START[i % FRESH_START.length]));
-      this.core.shop.layoutPizzas(false);
+      this.core.shop.startTable(ids);
     }
 
     // cursor peel

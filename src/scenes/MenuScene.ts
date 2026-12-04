@@ -17,21 +17,12 @@ import { freshStart, persist, save } from '../systems/save';
 import { setupOf } from '../data/meta';
 import { SETUP_DEFS, Setup } from '../effects';
 import { ui } from '../ui/ui';
+import { randomLineup } from '../core/shop';
 import { lokiPeek } from '../game/lokiSecret';
 import { lookPeel } from '../game/peels';
 import { preloadSmack } from '../game/smacks';
 import { Trait } from '../effects/trait';
 import { typeHas } from '../data/footTraits';
-
-export function randomLineup(n: number): string[] {
-  const pool = [...save.unlockedPizzas];
-  const out: string[] = [];
-  while (out.length < n) {
-    if (!pool.length) pool.push(...save.unlockedPizzas);
-    out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-  }
-  return out;
-}
 
 /** The title screen's demo foot is picked a foot ahead, so its art can be drawn before it comes on (boot draws the
  * first one). */

@@ -1,4 +1,5 @@
-// Persistent settings + meta progression, stored in localStorage (wrapped so private mode still works).
+// Persistent settings + meta progression, stored in localStorage (wrapped so private mode still works; in memory with
+// no page, as the core runs in Node).
 // Version 2 (Feetza 2.0) migrates v1 saves on load: nothing is wiped.
 
 import { STORAGE_KEY } from '../config';
@@ -281,10 +282,20 @@ export function migrate(parsed: Partial<SaveData>): SaveData {
  *  which runs another tab happened to be playing. Every sim page starts from a new player's save. */
 const SIM = !!import.meta.env?.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('sim');
 
-function load(): SaveData {
-  if (SIM) return clone(DEFAULTS);
+/** The page's storage, or null with no page (the core run in Node: npm run check's core test keeps a new player's
+ *  save in memory, as the sim does) or none to be had (a sandboxed page). */
+const store: Storage | null = (() => {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+})();
+
+function load(): SaveData {
+  if (SIM || !store) return clone(DEFAULTS);
+  try {
+    const raw = store.getItem(STORAGE_KEY);
     if (!raw) return clone(DEFAULTS);
     return migrate(JSON.parse(raw) as Partial<SaveData>);
   } catch {
@@ -304,9 +315,9 @@ export function onSettingsChange(fn: Listener): () => void {
 }
 
 export function persist(): void {
-  if (SIM) return;
+  if (SIM || !store) return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+    store.setItem(STORAGE_KEY, JSON.stringify(save));
   } catch {
     /* storage unavailable (private mode / quota) — keep playing */
   }

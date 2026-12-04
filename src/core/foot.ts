@@ -109,6 +109,10 @@ export interface FootLook {
   destroyed(): void;
 }
 
+/** Feet are drawn a touch larger than their texture so they read clearly against the busy backdrops (their hit
+ *  shape and heights grow with it: the scale every foot is made with). */
+export const FOOT_DISPLAY = 1.12;
+
 /** Where feet wait while every foot is pulled back to the top (a boss set-piece). */
 const PINNED_Y = 150;
 /** Where a foot with no free lane waits, off the top of the screen. */
