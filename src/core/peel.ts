@@ -25,6 +25,7 @@ import type { Game } from './game';
 import type { PizzaState } from './pizza';
 import { pick, rng, shuffle } from './rng';
 import { Trait } from '../effects/trait';
+import { peelById, unlockedPeels } from '../data/peelDefs';
 
 /** Where a peel moment goes off: the foot (and point) that set it off. */
 export interface PeelCtx<F> {
@@ -557,7 +558,7 @@ export class Peel<F extends FootState, P extends PizzaState> {
     const g = this.g;
     const mine = abilityKey(g.peelId);
     const byKey = new Map<string, string[]>();
-    for (const id of g.host.unlockedPeels()) {
+    for (const id of unlockedPeels()) {
       if (id === g.peelId) continue;
       const k = id === 'classic' ? 'classic' : abilityKey(id);
       if (k === mine) continue;
@@ -570,7 +571,7 @@ export class Peel<F extends FootState, P extends PizzaState> {
   /** Swap the run's peel (Peel Roulette): its ability, meter and slam button, and its look (a worn look stays on top). */
   swapPeel(id: string): void {
     const g = this.g;
-    if (!g.host.peelExists(id)) return;
+    if (!peelById(id)) return;
     g.peelId = id;
     // the new peel's nemesis (or none) from the next stage on, as a resumed run would see it
     setNemesisPeel(id);

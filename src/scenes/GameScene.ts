@@ -10,7 +10,7 @@ import Phaser from 'phaser';
 import { BACKDROPS, type ArenaId, type BackdropId } from '../art/backdrops';
 import { COMBO_BASE_WINDOW, H, PIZZA_Y, W } from '../config';
 
-import { HEAT_BY_ID, PEEL_HEATS, type HeatId } from '../data/difficulty';
+import { HEAT_BY_ID, type HeatId } from '../data/difficulty';
 import { FEET, FOOT_BY_ID, OUCH } from '../data/feet';
 import { META_BY_ID, MILESTONES, setupOf } from '../data/meta';
 import { pizzeriaText } from '../game/shopText';
@@ -47,7 +47,8 @@ import { nextLockedPizza, onSettingsChange, persist, save, updateSettings } from
 import { backdropsAnimated, peelsAnimated } from '../systems/graphics';
 import type { RunSummary } from '../ui/shopTypes';
 import { ui, fmtTime } from '../ui/ui';
-import { PEELS, PEEL_BY_ID, abilityPeel, applyPeelLook, hasPeel, isGreekGod, lookPeel, checkPeelAchievements, grantShinyFoot, peelCanvas, peelFootId, peelThumbURL, placePeelReady, peelTrail, rollEventDrop, titleCase, type PeelDef } from '../game/peels';
+import { PEELS, PEEL_BY_ID, abilityPeel, applyPeelLook, hasPeel, isGreekGod, lookPeel, checkPeelAchievements, peelCanvas, peelFootId, peelThumbURL, placePeelReady, peelTrail, titleCase } from '../game/peels';
+import type { PeelData } from '../data/peelDefs';
 import { WAVES_PER_STAGE } from '../data/stages';
 import { setSlamMode } from '../game/slamMode';
 import { setRunHeat } from '../game/heatRules';
@@ -72,7 +73,7 @@ import { evictZombieArt } from '../game/zombieArt';
 import { ZombieOutbreak } from '../core/outbreak';
 import { OUTBREAK_SFX, OutbreakView } from '../game/outbreakView';
 import { ECHO_IDS } from '../core/bosses/act2b';
-import { agents as solepropAgents, finaleState } from '../core/bosses/act10';
+import { agents as solepropAgents } from '../core/bosses/act10';
 import '../content/styleLive';
 import { playLook, type LookFx } from '../art/animatedLooks';
 import { HeroDirector } from '../core/heroMoves';
@@ -288,22 +289,11 @@ export class GameScene extends Phaser.Scene implements Arena {
         abilityChanged: () => contentFx.abilityChanged(this),
       },
       modalOpen: () => ui.modalOpen,
-      unlockedPeels: () => PEELS.filter((d) => hasPeel(d.id) && d.group !== 'god').map((d) => d.id),
-      peelExists: (id) => !!PEEL_BY_ID[id],
-      pantheon: (id) => PEEL_BY_ID[id]?.pantheon,
       devError: (msg) => {
         if (import.meta.env.DEV) console.error(msg);
       },
-      rollDrop: (ev, x, y) => this.rollDrop(ev, x, y),
-      beginRunGoals: () => this.beginRunGoals(),
-      peelGoals: () => void checkPeelAchievements(),
       possess: (p) => this.possess(p),
       logSmack: (x, y, blocked, result) => this.logSmack(x, y, blocked, result),
-      peelAchievements: () => this.peelToasts(checkPeelAchievements()),
-      shinyPeel: (id) => {
-        const g = grantShinyFoot(id);
-        if (g) this.peelToasts([g]);
-      },
       realNow: () => this.nowT, // real-time: the hero goals time the player, like the run timer
       makeFoot: (type, x, opts) => new Foot(this, this.feetLayer, this.shadowLayer, type, x, opts),
       shown: (f) => f.root.visible,
@@ -326,11 +316,6 @@ export class GameScene extends Phaser.Scene implements Arena {
       evictArt: (n) => this.evictArt(n),
       warmFeet: (n, plan) => this.warmFeet(n, plan),
       makePizza: (type, x, y, scale, slices) => new Pizza(this, this.pizzaLayer, type, x, y, scale, slices),
-      takeBuyout: () => {
-        const b = finaleState.buyout;
-        finaleState.buyout = false;
-        return b;
-      },
       // (its one caller is Pizza Slots' reels stopping: the prize was paid as the pull was made)
       realTimer: (ms, fn) => void window.setTimeout(/* visual-only: the slot reels' reveal on the shop's screen */ fn, ms),
       stageReady: (bd, retry) => {
@@ -705,6 +690,11 @@ export class GameScene extends Phaser.Scene implements Arena {
       },
       perkFrozen: (p) => this.fx.quip(p.x, p.surfaceY - 120, 'PERK FROZEN!', '#a8dcff', 36),
       heroFeet: heroFeetLook(this),
+      peelsUnlocked: (list) => this.peelToasts(list),
+      peelDropped: (x, y, ultra) => {
+        this.fx.glint(x, y, 30);
+        this.fx.quip(x, y - 150, ultra ? 'ULTRA RARE DROP!' : 'SHINY DROP!', '#fff6c0', 50);
+      },
       flow: this.flowLook(),
     };
   }
@@ -1018,7 +1008,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       done: (ev, x, y) => {
         this.core.tracker.emit('eventDone', { id: ev });
         save.eventsDone[ev] = (save.eventsDone[ev] ?? 0) + 1;
-        this.rollDrop(ev, x, y);
+        this.core.rollDrop(ev, x, y);
         // Bird Feeder: a golden seagull brings an extra crust (outside the event cap)
         if (ev === 'seagull' && est.seagullCrust > 0) {
           this.core.run.bank(est.seagullCrust);
@@ -1034,21 +1024,6 @@ export class GameScene extends Phaser.Scene implements Arena {
         this.core.flow.introCard('events');
       },
     });
-  }
-
-  /** Roll an event's rare drop (the drop toppings make it likelier). */
-  private rollDrop(ev: EventId, x = W / 2, y = 400): void {
-    // drop toppings and Fig & Prosciutto Rose make drops likelier
-    const roll = this.core.kit.dropRoll(ev);
-    const dropMult = this.core.perkKit.eventDropMult();
-    // shiny and ultra-rare drops only on Hot or hotter
-    const drop = PEEL_HEATS.has(this.core.run.heat) ? rollEventDrop(ev, () => roll() / dropMult) : null;
-    if (drop) {
-      this.fx.glint(x, y, 30);
-      this.fx.quip(x, y - 150, drop.drop!.chance < 0.01 ? 'ULTRA RARE DROP!' : 'SHINY DROP!', '#fff6c0', 50);
-    }
-    this.peelToasts([...(drop ? [drop] : []), ...checkPeelAchievements()]);
-    persist();
   }
 
   /** The pre-built art packs (src/game/packs.ts): this act's now, the next act's quietly a few waves into this one
@@ -1306,7 +1281,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   }
 
   /** NEW PEEL toasts for freshly unlocked peels. */
-  private peelToasts(list: PeelDef[]): void {
+  private peelToasts(list: PeelData[]): void {
     for (const d of list) {
       ui.hud.toast(peelThumbURL(d.id, 96), d.shiny ? 'NEW SHINY PEEL!' : d.group === 'hero' ? 'NEW HERO PEEL!' : 'NEW PEEL', `${d.name} · equip it in the Peel Locker`);
       audio.sfx('sfx_levelup', { volume: 0.5, rate: d.shiny ? 1.5 : 1.2 });
@@ -1734,16 +1709,6 @@ export class GameScene extends Phaser.Scene implements Arena {
     });
     // endless: the pause menu works over the screen
     if (r.endless) this.actEl = el;
-  }
-
-  /** Note the peels owned and every locked goal's progress as the run begins. */
-  private beginRunGoals(): void {
-    const r = this.core.run;
-    r.startPeels = [...save.peels];
-    r.goalStart = {};
-    for (const d of PEELS) if (d.progress && !hasPeel(d.id)) r.goalStart[`peel:${d.id}`] = d.progress()[0];
-    // (a goal whose pizza is yours already, by its other route, has nothing left to win)
-    for (const m of MILESTONES) if (!save.milestones.includes(m.id) && !(m.pizza && save.unlockedPizzas.includes(m.pizza))) r.goalStart[`ms:${m.id}`] = milestoneProgress(m.id)[0];
   }
 
   /** Everything this run unlocked or moved closer, for the "Unlocked this run" screen. */

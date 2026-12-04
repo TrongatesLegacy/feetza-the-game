@@ -16,6 +16,7 @@ import type { FightGame } from '../bosses/beats';
 import type { CoreActFx, CoreFootFx } from '../content';
 import type { FootState } from '../foot';
 import type { PizzaState } from '../pizza';
+import { peelPantheon } from '../../data/peelDefs';
 
 /** A harpy's snatch: the slice it's after (its pizza's slices as it dived), and its flight away with it. */
 export interface Snatch<P = PizzaState> {
@@ -224,7 +225,7 @@ function applyHome(g: FightGame, n: number): void {
   homeBase = homeLive = null;
   // only the god's own ability: a borrowed one (Shape-Shift) is another peel's
   if (base && base === abilityFor(g.peelId)) {
-    const acts = homeGroundActs(base.acts, g.host.pantheon(g.peelId) === 'greek', locationFor(n));
+    const acts = homeGroundActs(base.acts, peelPantheon(g.peelId) === 'greek', locationFor(n));
     if (acts !== base.acts) {
       homeBase = base;
       homeLive = { ...base, acts };

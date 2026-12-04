@@ -27,21 +27,22 @@
 
 import type { BackdropId, LocationId } from '../art/backdrops';
 import { setPerkWave, perkWave } from '../data/perkWave';
-import { MOMENTUM } from '../data/difficulty';
+import { MOMENTUM, PEEL_HEATS } from '../data/difficulty';
 import type { FootType } from '../data/feet';
 import type { Ability } from '../game/abilities';
 import type { PeelFxData, PeelFxId } from '../game/peelFxEvents';
-import { save } from '../systems/save';
+import { persist, save } from '../systems/save';
+import { checkPeelAchievements, grantShinyFoot, hasPeel, peelData, rollEventDrop, type PeelData } from '../data/peelDefs';
 import { Rule } from '../effects/rule';
 import { hasRule } from '../game/perkRules';
 import { DmgTally } from '../game/dmgTally';
 import { bestGoal, type HeroTracker } from '../game/heroGoals';
 import { Momentum } from '../game/momentum';
 import type { PeelBus } from '../game/peelBus';
-import { Run, endlessPlus, locationFor, type WavePlan } from '../game/Run';
+import { Run, endlessPlus, locationFor, milestoneProgress, type WavePlan } from '../game/Run';
 import { UPGRADES } from '../content/toppingData';
 import { Rarity, UpgradeKind, kindOf } from '../data/upgrades';
-import { runStartActs } from '../data/meta';
+import { MILESTONES, runStartActs } from '../data/meta';
 import { pick, rng } from './rng';
 import type { Deal } from '../game/shopDeals';
 import type { EventId } from './waveEvents';
@@ -269,6 +270,10 @@ export interface GameLook<F extends FootState, P extends PizzaState> {
   perkFrozen(p: P): void;
   /** Bat Feet's and Spider Socks' looks (src/core/heroFeet.ts). */
   heroFeet: HeroFeetLook;
+  /** New peels unlocked: their toasts. */
+  peelsUnlocked(list: PeelData[]): void;
+  /** A wave event's rare peel dropped at (x, y) (`ultra`: an extremely rare one). */
+  peelDropped(x: number, y: number, ultra: boolean): void;
   /** The run's flow's screens and cards (src/core/runFlow.ts). */
   flow: RunFlowLook<F>;
 }
@@ -296,27 +301,12 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   content: ContentHooks<F>;
   /** A window is open over the game (the player can't smack). */
   modalOpen(): boolean;
-  /** The peels unlocked that Peel Roulette may deal (src/game/peels.ts: every unlocked peel but the gods'), whether a
-   *  peel exists, and a god peel's pantheon. */
-  unlockedPeels(): string[];
-  peelExists(id: string): boolean;
-  pantheon(id: string): 'greek' | 'norse' | undefined;
   /** Dev: a rule that can't happen happened. */
   devError(msg: string): void;
-  /** A wave event's rare drop rolled (at x, y). */
-  rollDrop(ev: EventId, x: number, y: number): void;
-  /** Where every peel's and milestone's goal stands as the run begins (the end-of-run summary's), and the peels the
-   *  run's end earned (no toasts: the summary shows them). */
-  beginRunGoals(): void;
-  peelGoals(): void;
   /** A pizza possessed (null: let go), unless the scene has gone. */
   possess(p: P | null): void;
   /** Dev: the smack log and the hitbox overlay (src/game/smackLog.ts). */
   logSmack(x: number, y: number, blocked: string | undefined, result: string | undefined): void;
-  /** New peels unlocked (their toasts). */
-  peelAchievements(): void;
-  /** A shiny foot defeated: its shiny peel (on Hot or hotter). */
-  shinyPeel(footId: string): void;
   /** The page's real seconds: the hero goals time the player, like the run timer (never gameplay's clock). */
   realNow(): number;
   /** A foot with its picture, in the scene's layers. */
@@ -339,8 +329,6 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   warmFeet(n: number, plan?: WavePlan): void;
   /** A pizza with its picture, in the scene's pizza layer. */
   makePizza(type: PizzaType, x: number, y: number, scale: number, slices: number): P;
-  /** The Sole Proprietor bought the next shop out (wave 95): read and cleared (src/game/finale.ts). */
-  takeBuyout(): boolean;
   /** Run `fn` after `ms` of real time (the scene may be paused behind the shop). */
   realTimer(ms: number, fn: () => void): void;
   /** The next stage's backdrop is ready from its pack (or has been given up on); false: it's waiting, with a note, and
@@ -809,6 +797,41 @@ export class Game<F extends FootState, P extends PizzaState> {
   healPizza(p: P, n: number): void {
     const healed = p.heal(n);
     if (healed) this.look.healed(p, healed);
+  }
+
+  // ——— the peels' unlocks (src/data/peelDefs.ts) ———
+
+  /** Unlock every peel whose goal is met (`toasts`: tell the player). */
+  earnPeels(toasts = true): void {
+    const got = checkPeelAchievements();
+    if (toasts) this.look.peelsUnlocked(got);
+  }
+
+  /** A shiny foot defeated: its shiny peel. */
+  shinyPeel(footId: string): void {
+    const d = grantShinyFoot(footId);
+    if (d) this.look.peelsUnlocked([d]);
+  }
+
+  /** Roll a wave event's rare drop (the drop toppings make it likelier; shiny and ultra-rare drops only on Hot or
+   *  hotter), and the peels its doing earned. */
+  rollDrop(ev: EventId, x: number, y: number): void {
+    const roll = this.kit.dropRoll(ev);
+    const dropMult = this.perkKit.eventDropMult();
+    const drop = PEEL_HEATS.has(this.run.heat) ? rollEventDrop(ev, () => roll() / dropMult) : null;
+    if (drop) this.look.peelDropped(x, y, drop.drop!.chance < 0.01);
+    this.look.peelsUnlocked([...(drop ? [drop] : []), ...checkPeelAchievements()]);
+    persist();
+  }
+
+  /** Note the peels owned and every locked goal's progress as the run begins (the end-of-run summary's). */
+  beginRunGoals(): void {
+    const r = this.run;
+    r.startPeels = [...save.peels];
+    r.goalStart = {};
+    for (const d of peelData()) if (d.progress && !hasPeel(d.id)) r.goalStart[`peel:${d.id}`] = d.progress()[0];
+    // (a goal whose pizza is yours already, by its other route, has nothing left to win)
+    for (const m of MILESTONES) if (!save.milestones.includes(m.id) && !(m.pizza && save.unlockedPizzas.includes(m.pizza))) r.goalStart[`ms:${m.id}`] = milestoneProgress(m.id)[0];
   }
 
   /** Fig & Prosciutto Rose is on the table (it earns Golden Crusts). */

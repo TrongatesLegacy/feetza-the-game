@@ -135,19 +135,11 @@ function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, P
     // (the content's rules: src/core/content.ts)
     content: coreContentHooks(g),
     modalOpen: () => false,
-    unlockedPeels: () => ['classic'],
-    peelExists: (id) => id === 'classic',
-    pantheon: () => undefined,
     devError: (msg) => {
       throw new Error(msg);
     },
-    rollDrop: () => {},
-    beginRunGoals: () => {},
-    peelGoals: () => {},
     possess: (p) => g().possess(p),
     logSmack: () => {},
-    peelAchievements: () => {},
-    shinyPeel: () => {},
     realNow: real,
     makeFoot: (type, x, opts) => {
       const f = new FootState(type, x, { ...opts, displayScale: FOOT_DISPLAY, shape: footShape(type), clock: () => g().clock });
@@ -159,12 +151,12 @@ function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, P
     signal: () => {},
     startWaveEvent: () => {},
     newFootCard: () => {},
-    peelAchievementsSoon: () => {},
+    // (the scene's are on its own timer, Phaser's)
+    peelAchievementsSoon: () => void g().clock.after(1200, () => g().earnPeels()),
     placePeelNear: () => {},
     evictArt: () => {},
     warmFeet: () => {},
     makePizza: (type, x, y, scale, slices) => new PizzaState(type, x, y, scale, slices, () => g().clock),
-    takeBuyout: () => false,
     realTimer: (_ms, fn) => fn(),
     stageReady: () => true,
   };
@@ -218,7 +210,7 @@ export function nodeGame(o: NodeStart, real: () => number): NodeGame {
   g.heroes = new HeroDirector(heroKitHost(g), { kit: nullLook(), heroes: nullLook(), gods: nullLook() });
   g.tracker = new HeroTracker(
     () => runView(g),
-    () => {},
+    () => g.earnPeels(),
   );
   pizzaHooks.healed = (_p, n) => g.tracker.emit('healed', { n });
   pizzaHooks.revived = (p, n) => {

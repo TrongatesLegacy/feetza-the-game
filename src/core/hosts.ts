@@ -11,6 +11,7 @@ import { isBossWave, planWave } from '../game/Run';
 import type { RunView } from '../game/heroGoals';
 import { dealCards } from '../game/shopDeals';
 import { persist, save } from '../systems/save';
+import { peelPantheon } from '../data/peelDefs';
 import type { FootState } from './foot';
 import type { Game } from './game';
 import type { HeroHost } from './heroKit';
@@ -68,7 +69,7 @@ export function outbreakHost<F extends FootState, P extends PizzaState>(g: Game<
     live: () => g.waveActive && !g.over && !g.inUpgrade,
     zombieDown: (f) => {
       save.zombieKills[f.type.id] = (save.zombieKills[f.type.id] ?? 0) + 1;
-      g.host.peelAchievements();
+      g.earnPeels();
     },
   };
 }
@@ -175,7 +176,7 @@ export function heroKitHost<F extends FootState, P extends PizzaState>(g: Game<F
     ownedPeels: () => save.peels,
     skin: () => save.skin,
     bossesBeaten: () => save.bossesBeaten.length,
-    pantheon: (id) => g.host.pantheon(id),
+    pantheon: (id) => peelPantheon(id),
   };
 }
 

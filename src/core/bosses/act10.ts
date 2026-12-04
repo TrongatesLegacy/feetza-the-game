@@ -37,8 +37,15 @@ type G = FightGame;
 type Foot = FootState;
 type Pizza = PizzaState;
 
-/** The Sole Proprietor bought out the next shop: its prices are doubled (taken once by the shop, through the host). */
+/** The Sole Proprietor bought out the next shop: its prices are doubled (taken once by the shop: takeBuyout). */
 export const finaleState = { buyout: false };
+
+/** The Sole Proprietor bought the next shop out (wave 95): read and cleared. */
+export function takeBuyout(): boolean {
+  const b = finaleState.buyout;
+  finaleState.buyout = false;
+  return b;
+}
 
 // ——— Act helpers ———
 

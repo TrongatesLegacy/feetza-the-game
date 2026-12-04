@@ -937,12 +937,9 @@ export interface LegendPeel {
 }
 export const LEGEND_PEEL: Record<string, LegendPeel> = {};
 
-/** Pizza peels that aren't a pizza's own (group 'pizza', crafted 'pizza'): a Legendary topping's peel shows a pie
- *  wearing it, with its show-piece. By peel id: the pie it shows and its LEGEND_PEEL key. */
-export const PEEL_PIE: Record<string, { pizza: string; legend: string }> = {
-  // the Saffron Crown (batch 11): a Margherita crowned with saffron
-  'topping:saffroncrown': { pizza: 'margherita', legend: 'saffroncrown' },
-};
+// (the Legendary toppings' peels' pies: src/data/peelDefs.ts)
+export { PEEL_PIE } from '../data/peelDefs';
+import { PEEL_PIE } from '../data/peelDefs';
 
 /** The pie a pizza peel shows and its show-piece key: a pizza's own peel ('pizza:<id>'), or a PEEL_PIE one. */
 export function peelPie(peelId: string): { pizza: string; legend?: string } {

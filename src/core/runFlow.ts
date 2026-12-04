@@ -121,7 +121,7 @@ export class RunFlow<F extends FootState, P extends PizzaState> {
     const kit = o.act2 || o.kit;
     if (!snap) g.begin({ endless: !!o.endless, endlessPlus: !!o.endlessPlus, kit: kit ? this.kitWave(o) : null, act2: !!o.act2, tips: o.tips });
     // where every goal stands as the run begins, for the end-of-run summary
-    if (!g.run.startPeels) g.host.beginRunGoals();
+    if (!g.run.startPeels) g.beginRunGoals();
     g.build.recompute();
     g.syncPerkWave(g.run.wave + 1);
     g.heroT.firstWave = snap ? snap.wave + 1 : kit ? this.kitWave(o) : (o.wave ?? 1);
@@ -385,7 +385,7 @@ export class RunFlow<F extends FootState, P extends PizzaState> {
     // the wave you went out on counts as reached (as it always has), so milestones come after the bests
     g.shop.checkMilestones();
     // peels earned on the last wave show on the summary
-    g.host.peelGoals();
+    g.earnPeels(false);
     save.tutorialDone = true;
     save.run = null;
     persist();

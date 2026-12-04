@@ -4,11 +4,11 @@
 
 Every change runs `npm run check` (typecheck, the lint rules and their tests, the core run in Node with no Phaser or page (`npm run core:node`), and the golden check: stats, card text, the effects audit, item roles and the content check) and, for anything gameplay, `npm run sim:repeat`. Fix layout with `npx eslint --fix <files>` on the files you changed; never run a whole-repo formatter.
 
-The how-tos live as comments where you'd make the change: a peel ability at the top of `src/game/abilities.ts`, a pizza at `src/data/pizzaDefs.ts`, a Legendary at `src/game/legendary.ts`, a topping at `src/data/toppingDefs.ts`, the effect vocabulary at `src/effects/index.ts`, a fight at `src/core/bosses/fights.ts`, gameplay rules at `src/core/game.ts`, peels at `buildDefs()` in `src/game/peels.ts`, art packs at `scripts/prebuild/run.mjs`, sounds at `scripts/real-sfx/build.py`.
+The how-tos live as comments where you'd make the change: a peel ability at the top of `src/game/abilities.ts`, a pizza at `src/data/pizzaDefs.ts`, a Legendary at `src/game/legendary.ts`, a topping at `src/data/toppingDefs.ts`, the effect vocabulary at `src/effects/index.ts`, a fight at `src/core/bosses/fights.ts`, gameplay rules at `src/core/game.ts`, peels at `buildPeelDefs()` in `src/data/peelDefs.ts` (their looks in `src/game/peels.ts`), art packs at `scripts/prebuild/run.mjs`, sounds at `scripts/real-sfx/build.py`.
 
 ## Every new foot, boss, pizza, location or event gets a peel
 
-Peels are the game's collection: anything new a player can meet comes with its peel in the same change. `buildDefs()` makes the peel; you write its ability in `ABILITIES` (only the Classic Peel has the Peel Slam) and give it a look that fits. `npm run check` fails on a peel with no ability (`src/devContentAudit.ts`). Check in the Peel Locker (`?dev`, **🔓 Peels**; **🔒 Peels** puts the real unlocks back) that it has a sensible unlock goal and its thumbnail is centred on the handle with nothing cut off. New peel groups follow the same rules.
+Peels are the game's collection: anything new a player can meet comes with its peel in the same change. `buildPeelDefs()` makes the peel; you write its ability in `ABILITIES` (only the Classic Peel has the Peel Slam) and give it a look that fits. `npm run check` fails on a peel with no ability (`src/devContentAudit.ts`). Check in the Peel Locker (`?dev`, **🔓 Peels**; **🔒 Peels** puts the real unlocks back) that it has a sensible unlock goal and its thumbnail is centred on the handle with nothing cut off. New peel groups follow the same rules.
 
 ## Quality bar for new content
 

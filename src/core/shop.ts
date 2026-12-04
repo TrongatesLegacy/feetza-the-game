@@ -37,6 +37,7 @@ import type { FootState } from './foot';
 import type { Game } from './game';
 import type { PizzaState } from './pizza';
 import { pick, rng, shuffle } from './rng';
+import { takeBuyout } from './bosses/act10';
 
 /** A pizza at the shop counter (saved with the run). */
 export type CounterOffer = CounterSnap & { kind: NonNullable<CounterSnap['kind']> };
@@ -308,7 +309,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     // one pizza left: a free one from the counter, and Next Wave waits for it
     const lastStand = keepCards?.lastStand ?? (this.g.alivePizzas().length === 1 && counter.some((o) => o.kind === 'pizza'));
     // the Sole Proprietor bought this shop out (wave 95): every price is doubled
-    const buyout = this.g.host.takeBuyout();
+    const buyout = takeBuyout();
     const boughtOut = !!this.cur?.boughtOut || buyout || restoredBuyout;
     // Pizza Slots: one pull a shop, kept through Save & Menu (a resumed shop shows the machine as pulled)
     const slotsUsed = !!this.cur?.slots?.used && this.cur.state?.wave === this.g.run.wave ? true : restoredSlots;

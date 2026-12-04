@@ -527,14 +527,14 @@ export class Combat<F extends FootState, P extends PizzaState> {
       if (twin) this.g.waves.bossHandOver(f, twin);
       else this.bossDown(f);
     }
-    this.g.kit.onKill(f, (ev) => this.g.host.rollDrop(ev, f.cx, f.cy));
+    this.g.kit.onKill(f, (ev) => this.g.rollDrop(ev, f.cx, f.cy));
     if (f.shiny) {
       this.g.look.fx.glint(f.cx, f.cy, 24);
       this.g.look.fx.quip(f.x, f.cy - 170, 'SHINY DEFEATED!', '#fff6c0', 48);
       // shiny peels are a Hot-or-hotter prize
-      if (PEEL_HEATS.has(this.g.run.heat)) this.g.host.shinyPeel(f.type.id);
+      if (PEEL_HEATS.has(this.g.run.heat)) this.g.shinyPeel(f.type.id);
     }
-    this.g.host.peelAchievements();
+    this.g.earnPeels();
     f.die(boss);
   }
 
