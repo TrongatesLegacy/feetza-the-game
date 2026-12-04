@@ -86,7 +86,7 @@ import { Rule } from '../effects/rule';
 import { hasRule } from '../game/perkRules';
 import type { HeroLooks } from '../core/heroKit';
 import { HeroTracker } from '../game/heroGoals';
-import { maybeSignal, sightingChance, sightingDue } from '../game/sightings';
+import { maybeSignal } from '../game/sightings';
 import { addCanvas } from '../game/assets';
 import { heroFeetLook } from '../game/heroFeetView';
 // ——— Act 10 · Finale: the buyout (src/core/bosses/act10.ts's finaleState; the layers, src/game/finale.ts, run from src/game/acts/act10.ts) and the ending (src/game/ending.ts) ———
@@ -325,8 +325,6 @@ export class GameScene extends Phaser.Scene implements Arena {
       makeFoot: (type, x, opts) => new Foot(this, this.feetLayer, this.shadowLayer, type, x, opts),
       shown: (f) => f.root.visible,
       wave: (n) => contentFx.wave(this, n),
-      sightingChance: (st) => sightingChance(st),
-      sightingDue: (st, since) => sightingDue(st, since),
       signal: (n) => maybeSignal(this, backdropFor(n), () => this.peelToasts(checkPeelAchievements())),
       startWaveEvent: (id) => this.startWaveEvent(id),
       newFootCard: (type) => {

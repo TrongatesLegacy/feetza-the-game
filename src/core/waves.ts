@@ -21,6 +21,7 @@ import type { FootState } from './foot';
 import type { Game } from './game';
 import type { PizzaState } from './pizza';
 import { pick, rng } from './rng';
+import { sightingChance, sightingDue } from './waveEvents';
 import { Trait } from '../effects/trait';
 import { typeHas, traitNums } from '../data/footTraits';
 
@@ -141,9 +142,9 @@ export class Waves<F extends FootState, P extends PizzaState> {
     const boss = isBossWave(n);
     // event toppings change the odds and can bring a second event (Grand Parade, Second Look); Four-Leaf Clover
     // raises the rate; a hero sighting (Hero Hotline makes it likelier) is rolled first
-    const evs = boss || isMiniWave(n) ? [] : g.kit.rollEvents(Math.min(0.9, EVENT_RATE[g.run.heat] * g.perkKit.eventRateMult()), g.host.sightingChance(g.run.stats), g.alivePizzas().some((p) => p.slices < p.maxSlices));
+    const evs = boss || isMiniWave(n) ? [] : g.kit.rollEvents(Math.min(0.9, EVENT_RATE[g.run.heat] * g.perkKit.eventRateMult()), sightingChance(g.run.stats), g.alivePizzas().some((p) => p.slices < p.maxSlices));
     // Hero Summit: a sighting every N waves, guaranteed (boss waves included)
-    if (!evs.includes('sighting') && !g.run.stats.noEvents && g.host.sightingDue(g.run.stats, g.heroT.since)) evs.splice(0, evs.length, 'sighting', ...evs.slice(0, 1));
+    if (!evs.includes('sighting') && !g.run.stats.noEvents && sightingDue(g.run.stats, g.heroT.since)) evs.splice(0, evs.length, 'sighting', ...evs.slice(0, 1));
     g.heroT.since = evs.includes('sighting') ? 0 : g.heroT.since + 1;
     g.waveEvent = evs[0] ?? null;
     g.waveEvent2 = evs[1] ?? null;

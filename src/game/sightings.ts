@@ -8,26 +8,13 @@
 import { aliasTweens, clockOf } from '../core/clock';
 import Phaser from 'phaser';
 import { W } from '../config';
-import type { Stats } from '../data/upgrades';
 import type { Arena } from './arena';
 import type { EventRewards } from './events';
 import { bumpGoal, openSecrets, openSightings, type SightingId } from './heroGoals';
 import { NIGHT } from '../core/heroMoves';
 import { crand } from '../systems/cosmeticRandom';
 
-/** Base chance a wave brings a sighting. */
-export const SIGHTING_CHANCE = 1 / 40;
-
-/** This wave's chance of a sighting. Once every sighting hero is unlocked they still turn up, rarely, so the
- * event's own peel and its shiny can still be earned. */
-export function sightingChance(st: Pick<Stats, 'sightingMult'>): number {
-  return SIGHTING_CHANCE * (st.sightingMult ?? 1) * (openSightings().length ? 1 : 0.5);
-}
-
-/** A guaranteed sighting is due (Hero Summit: every N waves). */
-export function sightingDue(st: Pick<Stats, 'sightingEvery'>, wavesSince: number): boolean {
-  return (st.sightingEvery ?? 0) > 0 && wavesSince + 1 >= st.sightingEvery;
-}
+// (how often a sighting turns up is the core's: src/core/waveEvents.ts sightingChance, sightingDue)
 
 interface Flyby {
   key: string;

@@ -35,7 +35,6 @@ import type { PeelFxData, PeelFxId } from '../game/peelFxEvents';
 import { save } from '../systems/save';
 import { Rule } from '../effects/rule';
 import { hasRule } from '../game/perkRules';
-import type { Stats } from '../data/upgrades';
 import { DmgTally } from '../game/dmgTally';
 import { bestGoal, type HeroTracker } from '../game/heroGoals';
 import { Momentum } from '../game/momentum';
@@ -323,9 +322,6 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   shown(f: F): boolean;
   /** The content's hooks for a wave's place (src/game/contentFx.ts). */
   wave(n: number): void;
-  /** The odds of a hero sighting this wave, and whether a guaranteed one is due (src/game/sightings.ts). */
-  sightingChance(st: Stats): number;
-  sightingDue(st: Stats, since: number): boolean;
   /** The Batpeel's Signal may light the night sky (src/game/sightings.ts). */
   signal(n: number): void;
   startWaveEvent(id: EventId): void;

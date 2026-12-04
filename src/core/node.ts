@@ -165,8 +165,6 @@ function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, P
     },
     shown: () => true,
     wave: () => {},
-    sightingChance: () => 0,
-    sightingDue: () => false,
     signal: () => {},
     startWaveEvent: () => {},
     newFootCard: () => {},

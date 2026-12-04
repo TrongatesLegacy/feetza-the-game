@@ -1,6 +1,8 @@
 // The wave events: which there are, their names, and the roll for a wave's. Their
 // flights, chests and payouts are src/game/events.ts (it re-exports these).
 
+import type { Stats } from '../data/upgrades';
+import { openSightings } from '../game/heroGoals';
 import { rng } from './rng';
 
 export type EventId = 'balloon' | 'drone' | 'moth' | 'seagull' | 'chest' | 'mimic' | 'sighting'
@@ -24,7 +26,7 @@ export function eventName(id: EventId): string {
 }
 
 /** Pick an event for this wave, or null. Never on boss or mini-boss waves.
- * sighting: this wave's chance of a hero sighting (src/game/sightings.ts), rolled first.
+ * sighting: this wave's chance of a hero sighting (sightingChance), rolled first.
  * (Tartarus swaps some for Charybdis: src/game/acts/act9.ts.) */
 export function rollEvent(rate: number, sighting = 0): EventId | null {
   if (sighting > 0 && rng.play() < sighting) return 'sighting';
@@ -36,4 +38,18 @@ export function rollEvent(rate: number, sighting = 0): EventId | null {
   if (r < 0.67) return 'seagull';
   if (r < 0.92) return 'chest';
   return 'mimic';
+}
+
+/** Base chance a wave brings a hero sighting (its flyby: src/game/sightings.ts). */
+export const SIGHTING_CHANCE = 1 / 40;
+
+/** This wave's chance of a sighting. Once every sighting hero is unlocked they still turn up, rarely, so the
+ * event's own peel and its shiny can still be earned. */
+export function sightingChance(st: Pick<Stats, 'sightingMult'>): number {
+  return SIGHTING_CHANCE * (st.sightingMult ?? 1) * (openSightings().length ? 1 : 0.5);
+}
+
+/** A guaranteed sighting is due (Hero Summit: every N waves). */
+export function sightingDue(st: Pick<Stats, 'sightingEvery'>, wavesSince: number): boolean {
+  return (st.sightingEvery ?? 0) > 0 && wavesSince + 1 >= st.sightingEvery;
 }
