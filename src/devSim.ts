@@ -145,6 +145,8 @@ function clearWindows(g: AnyScene): boolean {
     return true;
   };
   if (click('.intro .btn')) return true;
+  // Pizza Slots' prize: ADD IT (its card has no button of its own: pressing it did nothing, and the run stalled)
+  if (click('.slotswin .btn.green')) return true;
   if (click('.pickwin .card, .pickwin .roul-tile')) return true;
   // the Saffron Crown's picker: crown the pizza it offers first
   if (click('.crown2 .swapfoot .btn')) return true;

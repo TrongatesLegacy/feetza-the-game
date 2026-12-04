@@ -13,7 +13,7 @@
 //                   (every run starts with that table, enhanced: a perk family before and after a refactor)
 //
 // --node plays the runs in Node instead (scripts/sim/node.mjs: the core with no view, the same bot, on worker threads,
-// under nice; --workers defaults to the machine's cores less one): the same options, results.json and report. An option
+// under nice; --workers defaults to 3): the same options, results.json and report. An option
 // the Node sim can't play as the Chrome sim plays it is refused, naming it. The Chrome sim is the parity check:
 // npm run sim:parity plays a fixed set on both and compares every field (scripts/sim/parity.mjs).
 //
@@ -59,7 +59,8 @@ const peels = list(arg('peel', 'classic'));
 const runs = Number(arg('runs', check ? 3 : 10));
 const waves = Number(arg('waves', 30));
 const cores = availableParallelism();
-const workers = nodeMode ? Math.max(1, Math.min(cores, Number(arg('workers', cores - 1)))) : Math.max(1, Math.min(6, Number(arg('workers', 3))));
+// (Node: 3 workers by default, light on the machine and as fast on a short table: each new worker warms up its JIT)
+const workers = nodeMode ? Math.max(1, Math.min(cores, Number(arg('workers', 3)))) : Math.max(1, Math.min(6, Number(arg('workers', 3))));
 const seedBase = Number(arg('seed', 1));
 const accuracy = Number(arg('accuracy', 0.9));
 const dt = Number(arg('dt', 1000 / 60));
@@ -130,7 +131,13 @@ const freePort = async (lo, hi, skip = []) => {
         s.close(() => res(got));
       });
     });
-  for (let p = lo; p <= hi; p++) if (!skip.includes(p) && (await tryPort(p))) return p;
+  // (from a random place in the range, so two sims starting together don't both try the same one first)
+  const n = hi - lo + 1;
+  const from = Math.floor(Math.random() * n);
+  for (let i = 0; i < n; i++) {
+    const p = lo + ((from + i) % n);
+    if (!skip.includes(p) && (await tryPort(p))) return p;
+  }
   return tryPort(0);
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -142,13 +149,21 @@ let cdpPort = 0;
 let profileDir = '';
 let browser = null;
 let simFile = '';
+/** Node's: a job's options with the sim's defaults (an errored run's, as a played one's: compare.mjs pairs by them). */
+let nodeDefaults = (o) => o;
 let simDir = '';
 if (nodeMode) {
   // (a run the Node sim can't play as Chrome plays it is refused before anything starts)
   const { bundleSim } = await import('./node.mjs');
   simDir = mkdtempSync(join(tmpdir(), 'feetza-sim-node-'));
-  simFile = await bundleSim(simDir);
-  const { simNodeRefuses } = await import(`${pathToFileURL(simFile).href}?refuses`);
+  try {
+    simFile = await bundleSim(simDir);
+  } catch (e) {
+    rmSync(simDir, { recursive: true, force: true });
+    throw e;
+  }
+  const { simNodeRefuses, simDefaults } = await import(`${pathToFileURL(simFile).href}?refuses`);
+  nodeDefaults = simDefaults;
   const refused = [...new Set(jobs.map((j) => simNodeRefuses(j)).filter(Boolean))];
   if (refused.length) {
     console.error(`The Node sim can't play: ${refused.join('; ')}. Run it without --node.`);
@@ -337,7 +352,7 @@ const worker = async () => {
     try {
       r = await tab.play(opts);
     } catch (e) {
-      r = { opts, outcome: 'error', wave: 0, gameSec: 0, realMs: 0, waves: [], boss: null, field: [], table: [], owned: {}, crusts: 0, error: String(e.message ?? e).split('\n').slice(0, 6).join(' | ') };
+      r = { opts: nodeMode ? nodeDefaults(opts) : opts, outcome: 'error', wave: 0, gameSec: 0, realMs: 0, waves: [], boss: null, field: [], table: [], owned: {}, crusts: 0, error: String(e.message ?? e).split('\n').slice(0, 6).join(' | ') };
       await tab.load().catch(() => {});
     }
     r.repeat = !!repeat;

@@ -285,8 +285,21 @@ type ApplyStomp = SimGame['combat']['applyStomp'];
 type ShopFn = (...a: unknown[]) => unknown;
 
 /** Play the run the host has begun (its game made, or about to be on the first step), to the end: the bot's moves,
- *  the shop log, the damage split, the watchdog and the result. The host puts its page back afterwards. */
+ *  the shop log, the damage split, the watchdog and the result. The host puts its page back afterwards; a traced run's
+ *  counting wrapper goes whatever happens (a run that fails to start too). */
 export async function playSim(host: SimHost, opts: SimRun): Promise<SimResult> {
+  const was = { random: Math.random, play: rng.play };
+  try {
+    return await playRun(host, opts);
+  } finally {
+    if (opts.trace) {
+      Math.random = was.random;
+      rng.play = was.play;
+    }
+  }
+}
+
+async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
   // momentum overrides: set once the run has started (a run that fails to start throws before them), and put back
   // when it's done
   const moBefore = { ...MOMENTUM };

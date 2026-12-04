@@ -45,6 +45,9 @@ import { Legends11 } from './legends11';
 import { pizzaHooks } from './pizza';
 import { rng } from './rng';
 import { applyDevStart, playSim, simDefaults, simProfile, type SimHost, type SimOpts, type SimResult } from './bot';
+
+// (the sim's defaults, for scripts/sim/run.mjs: an errored run's options, as a played one's)
+export { simDefaults } from './bot';
 import { footShape } from '../art/feetArt';
 import { CX } from '../art/feetCommon';
 import { styleFor } from '../art/style/registry';
@@ -333,8 +336,13 @@ export function nodeGame(o: NodeStart, page: NodePage = new NodePage()): NodeGam
         w.onPick(w.options[0]);
         return true;
       }),
-    // (Pizza Slots' prize: its card is pressed and nothing happens, as on the page)
-    slotsPrizeWindow: () => opened('pick', () => true),
+    // (Pizza Slots' prize: ADD IT, as the page's bot presses it)
+    slotsPrizeWindow: (w) =>
+      opened('pick', (close) => {
+        close();
+        w.onChoose('add');
+        return true;
+      }),
     crownPicker: (w) => {
       const picked = w.pizzas.findIndex((p) => !p.dead);
       opened('crown', (close) => {

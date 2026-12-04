@@ -14,6 +14,9 @@ import { pathToFileURL } from 'node:url';
 
 /** Runs a worker plays before it's replaced by a fresh one (each run's copy of the modules stays in its memory). */
 const RUNS_PER_WORKER = 8;
+/** Real time a run may take past its own cap (`maxRealMs`, checked between steps) before its worker is stopped: a
+ *  step that never returns. */
+const HANG_MS = 60_000;
 
 /** The core's sim bundled for Node into `dir`: its path. */
 export async function bundleSim(dir) {
@@ -37,12 +40,24 @@ export class NodeTab {
     await this.close();
     await this.open();
   }
+  /** (a worker stopped for hanging is replaced before the next run) */
+  async ensure() {
+    if (!this.worker) await this.open();
+  }
   async play(job) {
+    await this.ensure();
     if (this.played >= RUNS_PER_WORKER) await this.load();
     this.played++;
     const w = this.worker;
     return new Promise((resolve, reject) => {
+      const limit = setTimeout(() => {
+        done();
+        this.worker = null;
+        void w.terminate();
+        reject(new Error(`the run took over ${Math.round(((job.maxRealMs ?? 600_000) + HANG_MS) / 1000)} s of real time: its worker was stopped`));
+      }, (job.maxRealMs ?? 600_000) + HANG_MS);
       const done = () => {
+        clearTimeout(limit);
         w.off('message', onMsg);
         w.off('error', onErr);
         w.off('exit', onExit);

@@ -6,6 +6,8 @@
 //   node scripts/sim/compare.mjs .sim/<a>/results.json .sim/<b>/results.json
 
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** Keys sorted at every level: the same numbers in another order are the same. */
 const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
@@ -83,7 +85,7 @@ export function describe(c, labels = ['a', 'b']) {
   return lines;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const [fa, fb] = process.argv.slice(2);
   if (!fa || !fb) {
     console.log('node scripts/sim/compare.mjs <a/results.json> <b/results.json>');
