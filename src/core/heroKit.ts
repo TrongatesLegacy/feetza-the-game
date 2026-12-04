@@ -196,6 +196,9 @@ export interface HeroKitLook {
   toast: (title: string, text: string) => void;
   /** The scene is going: anything left of the kit's own pictures goes. */
   clear: (now: boolean) => void;
+  /** A beat of an act's hero moves (src/core/acts/: Gotham's, Leonidas's, the variants'), by the moves' name: its
+   *  view plays it (src/game/view/acts/, registered with heroChoreo in src/game/heroView.ts). */
+  act: (name: string, e: { readonly beat: string }) => void;
 }
 
 /** The kit's views: its own, the heroes' moves' and the gods'. */

@@ -60,6 +60,15 @@ interface OverlayPic {
   g: Phaser.GameObjects.Graphics | null;
 }
 
+type HeroPlayer = (e: { readonly beat: string }, v: HeroKitView) => void;
+/** The act hero moves' choreography (src/game/view/acts/), by the moves' name. */
+const HERO_CHOREO: Record<string, Record<string, HeroPlayer>> = {};
+
+/** Add an act's hero moves' choreography (each view file registers its own as it loads). */
+export function heroChoreo<B extends { readonly beat: string }>(name: string, c: { [K in B['beat']]: (e: Extract<B, { beat: K }>, v: HeroKitView) => void }): void {
+  HERO_CHOREO[name] = c as unknown as Record<string, HeroPlayer>;
+}
+
 /** The kit's own view: the shared moments, the bar, the peel's size and the overlays. The heroes' and gods' views
  *  draw with its helpers (an image on the fx layer, a beam, a strike). */
 export class HeroKitView implements HeroKitLook {
@@ -326,6 +335,12 @@ export class HeroKitView implements HeroKitLook {
   clear(_now: boolean): void {
     this.bar?.remove();
     this.bar = null;
+  }
+
+  act(name: string, e: { readonly beat: string }): void {
+    const p = HERO_CHOREO[name]?.[e.beat];
+    if (p) p(e, this);
+    else console.error(`[heroes] no choreography for ${name}'s ${e.beat}`);
   }
 }
 

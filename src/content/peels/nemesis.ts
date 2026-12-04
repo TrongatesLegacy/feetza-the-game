@@ -1,7 +1,7 @@
 // Nemesis variants: upgraded hero peels earned by beating a hero's nemesis (src/game/nemesis.ts) with that hero.
 // The Dark Kneader is Batpeel's: beat the Jokester 3 times with Batpeel equipped. It's a hero peel like any other
 // (the HEROES section, a progress bar in the locker, and it counts towards the God Peel). Its move and passive are
-// in src/game/acts/gotham.ts. A parody name and a look of our own.
+// in src/core/acts/gotham.ts. A parody name and a look of our own.
 
 import { Signature, type Ability } from '../../game/abilities';
 import { Colour, Unit } from '../../effects';
