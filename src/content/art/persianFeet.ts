@@ -12,7 +12,7 @@ import { type Ctx, ellipse, rgba, roundRect, shade } from '../../art/util';
 import { paintWheel } from '../props/persians';
 
 /** The Chariot Wheel's wheel: its top-left corner in design space (it's 160 units square, rim radius 62). In play
- * the spinning pa_wheel prop covers it exactly (wheelSpot in src/game/acts/persians.ts). */
+ * the spinning pa_wheel prop covers it exactly (wheelSpot in src/core/acts/persians.ts). */
 export const WHEEL_AT = { x: 96, y: 110 };
 
 function ink(ctx: Ctx, lw = OUT, col = INK): void {

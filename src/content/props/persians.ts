@@ -1,4 +1,4 @@
-// Persian army props (src/game/acts/persians.ts): the archers' arrow and bow, the chariot's scythed wheel and the
+// Persian army props (src/core/acts/persians.ts): the archers' arrow and bow, the chariot's scythed wheel and the
 // Satrap's armour pip. Same style as the other props: thick dark-brown outlines, soft gradients lit from the top
 // left and a sheen.
 import { type Ctx, ellipse, makeCanvas, rgba, roundRect, shade } from '../../art/util';

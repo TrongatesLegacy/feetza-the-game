@@ -321,7 +321,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     f.hp -= dealt;
     if (dealt > 0) f.regenHold = 2;
     // the player's own blow (a smack, the Peel Slam, a charged ability's hit), not what fires by itself: the Persian
-    // Elephant's armour answers only these (src/game/acts/gods.ts)
+    // Elephant's armour answers only these (src/core/acts/gods.ts)
     if (dealt > 0 && (smack || o.source === 'slam' || (o.source === 'ability' && !auto && !o.passive))) f.brain.blow = 1;
     if (smack && f.has(Trait.Crack) && f.armor > 0) {
       f.armor -= f.trait(Trait.Crack).strips;

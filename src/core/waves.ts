@@ -399,7 +399,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
         }
       } else {
         const f = this.spawnFoot(type, g.lanes.pickTarget(null));
-        // war band feet take their places in the formation (src/game/acts/persians.ts)
+        // war band feet take their places in the formation (src/core/acts/persians.ts)
         if (inBand && !g.minionPool) f.brain.band = true;
       }
       g.spawnT = plan.interval * (0.7 + rng.play() * 0.6) * (g.bossFoot ? 2.2 : 1) * (inBand ? 0.6 : 1);

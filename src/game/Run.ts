@@ -351,7 +351,7 @@ export function escortArrival(queue: string[], escort: FootType[], count: number
 /** A Persian war band, in marching order: a Satrap's Slipper leading, a pair of Spartan Sandals defending (the first
  * brings its partner), 2 elephants in front, cavalry riding in on the flanks and an archer behind: 7 queued feet
  * (half the time a second archer rides in place of a horse). Lanes and roles are set by the feet themselves
- * (src/game/acts/persians.ts). Xerxes's opening band (`boss`) brings two Immortals in place of the elephants: in his
+ * (src/core/acts/persians.ts). Xerxes's opening band (`boss`) brings two Immortals in place of the elephants: in his
  * fight only the elephants he calls ward him, and plain ones marching in first would read as if they did. */
 function bandIds(boss = false): string[] {
   const beasts = boss ? ['immortal', 'immortal'] : ['elephant', 'elephant'];

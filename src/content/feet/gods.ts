@@ -1,5 +1,5 @@
 // The two feet that come with the Kratos Peel (art in src/content/art/godFeet.ts, behaviour in
-// src/game/acts/gods.ts). Both belong to Act 9 (Greek myths): common there, rare afterwards (see planWave).
+// src/core/acts/gods.ts). Both belong to Act 9 (Greek myths): common there, rare afterwards (see planWave).
 // Their peels' abilities are in ABILITIES (src/game/abilities.ts).
 
 import type { FootType } from '../../data/feet';

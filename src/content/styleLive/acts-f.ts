@@ -525,7 +525,7 @@ registerLive('cavalry', {
 
 // Chariot Wheel: the war wheel is its own live art (src/content/style/chariot-wheel.ts). It idles round in the air,
 // turns faster as the foot moves and grips the ground when it lands or rolls (it turns with the ground it covers);
-// before a roll (the act's rev, src/game/acts/persians.ts) or a dive it kicks back a little, then revs up until it
+// before a roll (the act's rev, src/core/acts/persians.ts) or a dive it kicks back a little, then revs up until it
 // blurs, throwing dust off its rim. The scythe on its axle cap turns with it and glints each time it sweeps past the
 // light, light runs over the bronze greave, and a killing smack breaks the wheel off its axle: it hops, bounces and
 // rolls away.

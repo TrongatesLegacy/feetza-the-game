@@ -13,6 +13,8 @@ import type { FootState } from './foot';
 import type { ContentHooks } from './game';
 import { footFx as trattoria } from './acts/trattoria';
 import { footFx as act8, frame as act8Frame } from './acts/act8';
+import { footFx as gods } from './acts/gods';
+import { footFx as persians } from './acts/persians';
 
 export interface CoreFootFx {
   /** Its first step on the field. */
@@ -33,7 +35,7 @@ export interface CoreFootFx {
   spare?(g: FightGame, f: FootState, source: DamageOpts['source']): boolean;
 }
 
-export const CORE_FOOT_FX: Record<string, CoreFootFx> = { ...trattoria, ...act8 };
+export const CORE_FOOT_FX: Record<string, CoreFootFx> = { ...trattoria, ...act8, ...gods, ...persians };
 
 /** The content's watchers, every frame (real seconds) before the world's steps: the scene's frame, or each of the
  *  Node host's steps. */
