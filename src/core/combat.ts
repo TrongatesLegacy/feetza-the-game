@@ -1,7 +1,7 @@
 // Smacks, damage, kills and stomps: what a smack
 // reaches, how much a hit does (crits, shields, guards, armour, marks, the heat's automatic scaling), what a kill
 // pays and sets off, a boss going down, and a stomp landing on a pizza through its defences. Plain state and the game
-// clock; the looks go to the view (GameLook), the bosses' director, the projectiles and the content's hooks through
+// clock; the looks go to the view (GameLook), the bosses' director and the content's hooks through
 // the host (GameHost).
 
 import { COMBO_BASE_WINDOW, W } from '../config';
@@ -638,7 +638,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     if (f.native(Trait.Guard)) this.g.guardStats.stomps[f.type.id] = (this.g.guardStats.stomps[f.type.id] ?? 0) + 1;
     const st = this.g.run.stats;
     if (f.type.stompDmg <= 0) return;
-    if (this.g.host.blindMiss(f)) return;
+    if (this.g.throws.blindMiss(f)) return;
     const blocked = (shield: boolean) => {
       this.g.heroes.blocked(f, shield);
       this.g.tracker.emit('stomp', { foot: f, blocked: shield ? 'shield' : 'other' });

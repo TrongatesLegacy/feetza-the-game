@@ -446,7 +446,7 @@ export class Peel<F extends FootState, P extends PizzaState> {
         break;
       case 'throw':
         // Head Chef: one more prop with every throw
-        g.host.throwAt(e, g.kit.extraThrow(targets(e.at), g.feet) as F[], color, (f, x) => {
+        g.throws.launch(e, g.kit.extraThrow(targets(e.at), g.feet) as F[], color, (f, x) => {
           if (x > 0) g.combat.dealDamage(f, x * st.damage, { source: 'ability', knock: e.knock ?? 120, x: f.cx, y: f.cy, tag, passive });
           for (const r of e.on ?? []) {
             const rs = look ? styleFor(look, r.a, { style: vfx, colour: color }) : { style: vfx, colour: color };

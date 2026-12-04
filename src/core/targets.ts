@@ -1,5 +1,5 @@
 // Who a thrown prop or a kit's trick may pick: plain state, for the core's kits and
-// the peel's projectiles (src/game/projectiles.ts) alike.
+// the thrown props (src/core/throws.ts) alike.
 
 import { H, W } from '../config';
 import type { FootState } from './foot';

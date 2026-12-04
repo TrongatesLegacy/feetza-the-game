@@ -6,7 +6,7 @@
 //   Immortal stays down. Its smoke body, and the Immortal Brute's watching eye, are live art (src/game/footLive.ts).
 // - Archer Slippers: hover high and loose arrows at the peel (two a hover, one on Mild). An arrow that lands where
 //   the peel is pins it (a short peel stun). Smack an arrow to bat it back: the peel fires it at the archer
-//   through the projectile system (src/game/projectiles.ts, the host's throwAt).
+//   through the thrown props (src/core/throws.ts).
 // - Cavalry Hooves: rear, gallop sideways along the top to another pizza's lane, then charge straight down.
 //   Any hit mid-gallop trips it (stunned, no charge). In a war band they ride in from the flanks.
 // - Chariot Wheel: every so often it rides to one end of the table, revs, then rolls the whole row, chipping a
@@ -237,7 +237,7 @@ function loose(g: FightGame, f: FootState): void {
       beat(g, { beat: 'arrowBatted', ar });
       // the peel sends it home: an arrow through the projectile system, at the archer if it can be hit
       const dmg = g.run.stats.damage;
-      g.host.throwAt(Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(2), Target.Struck), f.alive ? [f] : [], 0xe8402f, (ft, smacks) => {
+      g.throws.launch(Action.Throw(Prop.Arrow, Flight.Straight, Unit.Mult(2), Target.Struck), f.alive ? [f] : [], 0xe8402f, (ft, smacks) => {
         if (ft.alive) g.combat.damageFoot(ft, smacks * dmg, ft === f ? 'RETURN TO SENDER!' : undefined);
       });
     },

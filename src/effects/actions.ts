@@ -123,7 +123,7 @@ export type ActionKindId = ActionData['a'];
  *  reads when it runs it, and what its card words say (src/game/customCard.ts). A value may differ when enhanced. */
 export type CustomNums = Readonly<Record<string, MaybeEnh<number>>>;
 
-/** A thrown prop (src/game/projectiles.ts flies it): one per foot `at` picks; its hit lands when it arrives. */
+/** A thrown prop (src/core/throws.ts flies it): one per foot `at` picks; its hit lands when it arrives. */
 export interface ThrowData {
   a: 'throw';
   prop: ThrowProp;

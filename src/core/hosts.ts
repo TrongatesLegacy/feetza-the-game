@@ -18,6 +18,7 @@ import type { OutbreakHost } from './outbreak';
 import type { PerkArena, PerkHost } from './perkKit';
 import type { PizzaState } from './pizza';
 import type { KitHost } from './toppingKit';
+import type { ThrowsHost } from './throws';
 
 /** What the topping kit may touch. */
 export function toppingKitHost<F extends FootState, P extends PizzaState>(g: Game<F, P>): KitHost {
@@ -148,7 +149,7 @@ export function heroKitHost<F extends FootState, P extends PizzaState>(g: Game<F
           if (x > 0) g.combat.dealDamage(f, x * g.run.stats.damage, { source: 'ability', knock: e.knock ?? 120, x: f.cx, y: f.cy, passive, hero: true });
           for (const r of e.on ?? []) g.peel.apply(r, { foot: f, x: f.cx, y: f.cy }, color, 'burst', undefined, false, undefined, passive);
         });
-      g.host.throwAt(e, [...(feet as F[])], color, (f, x) => g.heroes.asPassive(passive, () => hit(f, x)));
+      g.throws.launch(e, [...(feet as F[])], color, (f, x) => g.heroes.asPassive(passive, () => hit(f, x)));
     },
     runFx: (fx, ctx, color) => g.peel.run(fx, ctx as { foot?: F; x?: number; y?: number }, color, 'burst', false, undefined, g.heroes.passiveNow),
     meter: () => g.run.super,
@@ -176,6 +177,11 @@ export function heroKitHost<F extends FootState, P extends PizzaState>(g: Game<F
     bossesBeaten: () => save.bossesBeaten.length,
     pantheon: (id) => g.host.pantheon(id),
   };
+}
+
+/** What the thrown props see: the peel they leave and the feet they may pick. */
+export function throwsHost<F extends FootState, P extends PizzaState>(g: Game<F, P>): ThrowsHost<F> {
+  return { peelPos: () => g.peel.pos, feet: () => g.feet };
 }
 
 /** What the goal trackers see of the run. */

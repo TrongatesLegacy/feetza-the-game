@@ -461,7 +461,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
     const g = this.g;
     g.waveActive = false;
     g.tally.endWave(g.run.wave);
-    g.host.clearThrows();
+    g.throws.clear();
     g.heroes.waveClear();
     g.tracker.emit('waveClear', { boss: isBossWave(g.run.wave), mini: isMiniWave(g.run.wave), secs: g.host.realNow() - g.heroT.wave, slicesLost: g.waveSlicesLost, stageEnd: isBossWave(g.run.wave) });
     g.lockedPizzas.clear();

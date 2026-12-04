@@ -97,7 +97,7 @@ function cyclopsSmack(g: FightGame, f: FootState, x: number, y: number, dealt: n
   if (!f.brain.blind) {
     f.brain.blind = true;
     // its next stomp misses (the projectiles' blind list does the missing)
-    g.host.blindFoot(f, 60);
+    g.throws.blindFoot(f, 60);
     f.stun(1.2);
     beat(g, { beat: 'blinded', f });
   } else beat(g, { beat: 'inTheEye', f });
@@ -198,7 +198,7 @@ export const footFx: Record<string, CoreFootFx> = {
     spawn: (g, f) => beat(g, { beat: 'eye', f }),
     tick: (g, f) => {
       // the blind list was used up: the stomp missed and the eye opens again
-      if (f.brain.blind && !g.host.blinded(f)) f.brain.blind = false;
+      if (f.brain.blind && !g.throws.blinded(f)) f.brain.blind = false;
       beat(g, { beat: 'eyeGlow', f, now: g.clock.now });
     },
   },

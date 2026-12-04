@@ -102,7 +102,7 @@ export const Prop = {
   Spear: 'spear',
 } as const satisfies Record<string, ThrowProp>;
 
-/** How a thrown prop flies (src/game/projectiles.ts). */
+/** How a thrown prop flies (src/core/throws.ts). */
 export type FlightId = 'lob' | 'straight' | 'bounce' | 'pierce' | 'ricochet' | 'boomerang' | 'explode' | 'stick' | 'split' | 'roll' | 'beam';
 /** A flight and its own numbers: the later hits of a bounce, a ricochet's or a boomerang's way back, a blast's radius
  *  and splash, a roll's lane, how long a prop sticks. */

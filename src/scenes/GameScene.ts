@@ -1,6 +1,7 @@
 import { bindClock, tweenAliases } from '../core/clock';
 import { Game, type GameHost, type GameLook } from '../core/game';
-import { heroKitHost, outbreakHost, perkKitArena, perkKitHost, runView, toppingKitHost } from '../core/hosts';
+import { heroKitHost, outbreakHost, perkKitArena, perkKitHost, runView, throwsHost, toppingKitHost } from '../core/hosts';
+import { Throws } from '../core/throws';
 import type { Olive } from '../core/passives';
 import { SUMMONED } from '../core/waves';
 import type { Clickable } from '../core/clickables';
@@ -147,7 +148,6 @@ export class GameScene extends Phaser.Scene implements Arena {
   private lookId = 'classic';
   private peelShiny = false;
   /** Thrown props (peel abilities and topping procs). */
-  private throws!: Projectiles;
   /** What the abilities and procs did, for their visuals to play (src/game/peelFxEvents.ts): a fresh one with each
    *  run's AbilityFx (the scene is reused, its old listeners must go with the old run). */
   private peelFx!: PeelFxBus;
@@ -290,7 +290,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   }
 
   // ——— The core's host and look (src/core/game.ts) ———
-  /** What the core reaches that isn't in it yet: the bosses, the projectiles, the events' flyers, the content's hooks
+  /** What the core reaches that isn't in it yet: the bosses, the events' flyers, the content's hooks
    *  and the scene's own flow (later slices of stage 5 move them). */
   private gameHost(): GameHost<Foot, Pizza> {
     return {
@@ -304,11 +304,6 @@ export class GameScene extends Phaser.Scene implements Arena {
         footTick: (f, dt) => contentFx.footTick(this, f, dt),
         abilityChanged: () => contentFx.abilityChanged(this),
       },
-      blindMiss: (f) => this.throws.blindMiss(f),
-      blindFoot: (f, sec) => this.throws.blindFoot(f, sec),
-      blinded: (f) => this.throws.blinded(f),
-      throwAt: (e, feet, color, onHit) => this.throws.launch(e, feet, color, onHit),
-      stepThrows: (dt) => this.throws.update(dt),
       modalOpen: () => ui.modalOpen,
       unlockedPeels: () => PEELS.filter((d) => hasPeel(d.id) && d.group !== 'god').map((d) => d.id),
       peelExists: (id) => !!PEEL_BY_ID[id],
@@ -348,7 +343,6 @@ export class GameScene extends Phaser.Scene implements Arena {
       },
       evictArt: (n) => this.evictArt(n),
       warmFeet: (n, plan) => this.warmFeet(n, plan),
-      clearThrows: () => this.throws.clear(),
       victory: () => this.victory(),
       actComplete: (n) => this.actComplete(n),
       makePizza: (type, x, y, scale, slices) => new Pizza(this, this.pizzaLayer, type, x, y, scale, slices),
@@ -782,7 +776,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.cursorLayer = this.add.container(0, 0);
     this.backdrop = new BackdropView(this, bg, ambient);
     this.fx = new Fx(this, this.fxLayer);
-    this.throws = new Projectiles(this, this.fxLayer, this.fx, { peel: () => this.peel, peelPos: () => this.core.peel.pos, feet: () => this.core.feet });
+    this.core.throws = new Throws(throwsHost(this.core), new Projectiles(this, this.fxLayer, this.fx, { peel: () => this.peel, peelPos: () => this.core.peel.pos }));
     this.core.director.clear(false);
     // (the kits are the core's, made with their views here; their hosts are the core's: src/core/hosts.ts)
     this.core.kit = new ToppingKit(toppingKitHost(this.core), new ToppingView({ sc: this, fx: this.fx, fxLayer: this.fxLayer, underLayer: this.underLayer, now: () => this.core.clock.now }));
@@ -862,7 +856,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     // the run's peel and its ability (runs saved with the old Peel Slam switch keep their choice)
     this.core.peel.begin(peelDef.id, peelTrail(peelDef) ?? 0xffd23f, this.start.snapshot?.ability ?? true);
     this.events.once('shutdown', () => {
-      this.throws.clear(false);
+      this.core.throws.clear(false);
       this.core.kit.destroy();
       this.core.heroes.shutdown();
       setSlamMode(undefined);
@@ -1776,7 +1770,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     // the scene is still whole here, so the bosses tidy up properly: the Last Slice's smack and slam
     // overrides, pistons, statues, possession
     this.core.director.clear();
-    this.throws.clear();
+    this.core.throws.clear();
     this.core.kit.hide();
     this.core.inUpgrade = false;
     this.core.shop.cur = null;
@@ -1971,7 +1965,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.actEl = null;
     this.core.over = true;
     this.core.waveActive = false;
-    this.throws.clear();
+    this.core.throws.clear();
     this.core.kit.hide();
     this.core.inUpgrade = false;
     this.core.run.combo = 0;

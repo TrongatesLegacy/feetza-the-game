@@ -1,7 +1,7 @@
 // The game's core: the run, the table, the field and the wave, as plain state, with
 // the rules that move them. No Phaser and no DOM. The scene (src/scenes/GameScene.ts) owns one `Game`, sends it the
 // player's input and draws what it holds: the core tells it what to show through `GameLook`, and reaches the parts of
-// the game that aren't in the core yet (the bosses and acts: stage 6; the projectiles; the scene's own flow still
+// the game that aren't in the core yet (the bosses and acts: stage 6; the scene's own flow still
 // being moved) through `GameHost`.
 //
 // `F` and `P` are the feet and pizzas the view hands in (src/game/Foot.ts and Pizza.ts: the state with its picture);
@@ -30,7 +30,6 @@ import { setPerkWave, perkWave } from '../data/perkWave';
 import { MOMENTUM } from '../data/difficulty';
 import type { FootType } from '../data/feet';
 import type { Ability } from '../game/abilities';
-import type { ThrowData } from '../effects/actions';
 import type { PeelFxData, PeelFxId } from '../game/peelFxEvents';
 import { save } from '../systems/save';
 import { Rule } from '../effects/rule';
@@ -65,6 +64,7 @@ import type { ZombieOutbreak } from './outbreak';
 import type { PizzaPerkKit } from './perkKit';
 import type { PizzaState } from './pizza';
 import type { ToppingKit } from './toppingKit';
+import type { Throws } from './throws';
 import { Waves } from './waves';
 import type { BossBeat } from './bosses/beats';
 import { BossDirector } from './bosses/director';
@@ -286,19 +286,11 @@ export interface ContentHooks<F> {
   abilityChanged(): void;
 }
 
-/** The parts of the game the core reaches that aren't in it yet: the bosses' phase cards and banners, the projectiles, the wave
+/** The parts of the game the core reaches that aren't in it yet: the bosses' phase cards and banners, the wave
  *  events' flyers, the hero sightings, the content's hooks, the peels' unlocks, and the scene's own screens (the run's
  *  end, the cards). Each is named for what it does. */
 export interface GameHost<F extends FootState, P extends PizzaState> {
   content: ContentHooks<F>;
-  /** A blinded foot's stomp misses (src/game/projectiles.ts). */
-  blindMiss(f: F): boolean;
-  /** Blind a foot for `sec` of the projectiles' clock (its next stomp misses), and is it still blind. */
-  blindFoot(f: F, sec: number): void;
-  blinded(f: F): boolean;
-  /** Throw `e` at each foot picked (src/game/projectiles.ts): `onHit` as each prop lands; and the props' step. */
-  throwAt(e: ThrowData, feet: F[], color: number, onHit: (f: F, smacks: number) => void): void;
-  stepThrows(dt: number): void;
   /** A window is open over the game (the player can't smack). */
   modalOpen(): boolean;
   /** The peels unlocked that Peel Roulette may deal (src/game/peels.ts: every unlocked peel but the gods'), whether a
@@ -342,8 +334,6 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   /** The stage's art: let go of what the next stage won't use, warm what it will. */
   evictArt(n: number): void;
   warmFeet(n: number, plan?: WavePlan): void;
-  /** Scene-side clean-up as a wave clears (the projectiles in the air). */
-  clearThrows(): void;
   victory(): void;
   actComplete(n: number): void;
   /** A pizza with its picture, in the scene's pizza layer. */
@@ -401,6 +391,8 @@ export class Game<F extends FootState, P extends PizzaState> {
   perkKit!: PizzaPerkKit;
   kit!: ToppingKit;
   outbreak!: ZombieOutbreak;
+  /** Thrown props (src/core/throws.ts), made with their view. */
+  throws!: Throws<F>;
   heroes!: HeroDirector;
   /** The peel's trigger bus (src/game/peelBus.ts): its ability, the procs and Zombie Outbreak. */
   peelBus!: PeelBus;
@@ -673,7 +665,7 @@ export class Game<F extends FootState, P extends PizzaState> {
       if (this.momentum.value < MOMENTUM.tipBelow && this.autoDealt >= 100 && this.autoDealt >= this.allDealt * 0.1) this.look.momentumTip();
       this.perkKit.update(dt);
       this.peel.tick(dt);
-      this.host.stepThrows(dt);
+      this.throws.update(dt);
       this.outbreak.update(dt);
       if (this.waveActive) this.kit.tick(dt, real);
       if (this.run.combo > 0) {

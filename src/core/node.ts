@@ -7,7 +7,7 @@
 //   for the view to fill) keeps the value the core last set.
 // - The content's rules (the acts' feet, their act rules and the acts' hero moves: src/core/content.ts) run here as on
 //   the scene; a view's hand-off they read (the chariot's hub, the goon's bomb) is answered from the foot's state.
-// - The host's calls the scene still answers (src/scenes/GameScene.ts: the cards, the projectiles, the events' flyers,
+// - The host's calls the scene still answers (src/scenes/GameScene.ts: the cards, the events' flyers,
 //   the drops and unlocks) are answered here as the scene answers them with no page: a card is taken as seen at once,
 //   a wave event or a drop does nothing, the run's end is called. What's left on the scene is listed in
 //   .claude/plans/core-split.md.
@@ -15,7 +15,8 @@
 import { FOOT_DISPLAY, FootState, type GuardLook, type GuardSnap } from './foot';
 import { Game, type GameHost, type GameLook } from './game';
 import { PizzaState } from './pizza';
-import { heroKitHost, outbreakHost, perkKitArena, perkKitHost, runView, toppingKitHost } from './hosts';
+import { heroKitHost, outbreakHost, perkKitArena, perkKitHost, runView, throwsHost, toppingKitHost } from './hosts';
+import { Throws } from './throws';
 import { ToppingKit } from './toppingKit';
 import { ZombieOutbreak } from './outbreak';
 import { PizzaPerkKit } from './perkKit';
@@ -136,21 +137,9 @@ function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, P
   const g = () => gr();
   /** The ACT COMPLETE screen is up (only while its save is made: Keep Going is pressed at once). */
   let actUp = false;
-  const blind = new Map<FootState, number>();
   return {
     // (the content's rules: src/core/content.ts)
     content: coreContentHooks(g),
-    // (the projectiles' blind list, on the game clock: a poked cyclops misses its next stomp)
-    blindMiss: (f) => {
-      const until = blind.get(f);
-      if (until === undefined) return false;
-      blind.delete(f);
-      return !(until < g().clock.now || f.isBossLike);
-    },
-    blindFoot: (f, sec) => void blind.set(f, g().clock.now + sec),
-    blinded: (f) => blind.has(f),
-    throwAt: () => {},
-    stepThrows: () => {},
     modalOpen: () => false,
     unlockedPeels: () => ['classic'],
     peelExists: (id) => id === 'classic',
@@ -191,7 +180,6 @@ function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, P
     placePeelNear: () => {},
     evictArt: () => {},
     warmFeet: () => {},
-    clearThrows: () => {},
     // the journey's end: the run waits on its victory screen with the clock stopped (the bot calls it a win)
     victory: () => {
       const c = g();
@@ -245,6 +233,7 @@ export function nodeGame(o: NodeStart, real: () => number): NodeGame {
     const field: LegendArena = { allFeet: () => g.feet, allPizzas: () => g.pizzas, alivePizzas: () => g.alivePizzas(), now: () => g.clock.now, clock: () => g.clock, peelPoint: () => g.peel.pos };
     return new NodeLegends(field, host);
   });
+  g.throws = new Throws(throwsHost(g), nullLook());
   g.peelBus = new PeelBus(g.peel.busHost());
   setNemesisPeel('classic');
   g.heroes = new HeroDirector(heroKitHost(g), { kit: nullLook(), heroes: nullLook(), gods: nullLook() });
