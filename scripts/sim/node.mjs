@@ -1,0 +1,97 @@
+// The balance sim in Node (core split stage 8): the game's core with no view (src/core/node.ts simNode), played by the
+// sim's own bot (src/core/bot.ts, the one the Chrome sim plays) on a pool of worker threads, one run at a time on each.
+// No Vite, no Chrome, no page. scripts/sim/run.mjs --node plays its runs here, with the same options, the same
+// results.json and the same report.
+//
+// The core is bundled once (scripts/core-node/bundle.mjs) and each run imports a fresh copy of it (its modules keep a
+// run's state: the save, the run's heat…), so a worker is replaced after a few runs to let their memory go.
+//
+//   import { NodeTab, bundleSim } from './node.mjs';
+//   const file = await bundleSim(dir);  const tab = new NodeTab(file);  await tab.open();  await tab.play(job);  tab.close();
+
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { pathToFileURL } from 'node:url';
+
+/** Runs a worker plays before it's replaced by a fresh one (each run's copy of the modules stays in its memory). */
+const RUNS_PER_WORKER = 8;
+
+/** The core's sim bundled for Node into `dir`: its path. */
+export async function bundleSim(dir) {
+  const { bundleCore } = await import('../core-node/bundle.mjs');
+  return bundleCore('src/core/node.ts', dir);
+}
+
+/** A worker thread that plays runs, one at a time (as run.mjs's Tab plays them in a page). */
+export class NodeTab {
+  constructor(file) {
+    this.file = file;
+    this.worker = null;
+    this.played = 0;
+  }
+  async open() {
+    this.worker = new Worker(new URL(import.meta.url), { workerData: { file: this.file } });
+    this.played = 0;
+  }
+  /** A fresh worker (after an error, or every few runs). */
+  async load() {
+    await this.close();
+    await this.open();
+  }
+  async play(job) {
+    if (this.played >= RUNS_PER_WORKER) await this.load();
+    this.played++;
+    const w = this.worker;
+    return new Promise((resolve, reject) => {
+      const done = () => {
+        w.off('message', onMsg);
+        w.off('error', onErr);
+        w.off('exit', onExit);
+      };
+      const onMsg = (m) => {
+        done();
+        if (m.error) reject(new Error(m.error));
+        else resolve(m.result);
+      };
+      const onErr = (e) => {
+        done();
+        reject(e);
+      };
+      const onExit = (code) => {
+        done();
+        reject(new Error(`the worker stopped (exit ${code})`));
+      };
+      w.on('message', onMsg);
+      w.on('error', onErr);
+      w.on('exit', onExit);
+      w.postMessage({ job, n: this.played });
+    });
+  }
+  async close() {
+    const w = this.worker;
+    this.worker = null;
+    if (w) await w.terminate();
+  }
+}
+
+// ——— the worker ———
+if (!isMainThread) {
+  // Node has none of the page's globals; the few it has of its own go too, so a read of one fails as it would in the
+  // core test (scripts/core-node/test.mjs)
+  for (const k of ['navigator', 'fetch', 'self']) delete globalThis[k];
+  // the browser's sort, comparison for comparison (a sort whose comparator draws from the gameplay stream draws as
+  // often as Chrome's: scripts/sim/v8sort.mjs)
+  const { chromeSort } = await import('./v8sort.mjs');
+  Object.defineProperty(Array.prototype, 'sort', { value: chromeSort, writable: true, configurable: true, enumerable: false });
+  const href = pathToFileURL(workerData.file).href;
+  parentPort.on('message', async ({ job, n }) => {
+    try {
+      // (a traced run's draws are listed by their place in the source)
+      if (job.trace) process.setSourceMapsEnabled(true);
+      // a fresh copy of the core for each run
+      const core = await import(`${href}?run=${n}`);
+      parentPort.postMessage({ result: await core.simNode(job) });
+    } catch (e) {
+      parentPort.postMessage({ error: String(e?.stack ?? e) });
+    }
+  });
+}

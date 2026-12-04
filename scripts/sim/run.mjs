@@ -12,8 +12,15 @@
 //   npm run sim -- --heat mild --runs 2 --waves 15 --lineup meteorite,discodiner --enhance
 //                   (every run starts with that table, enhanced: a perk family before and after a refactor)
 //
-// It starts its own Vite dev server and a headless Chrome (muted, its own throwaway profile, so the game's save in
-// your browser is never touched), opens one window per worker and hands each runs to play with F.sim.run
+// --node plays the runs in Node instead (scripts/sim/node.mjs: the core with no view, the same bot, on worker threads,
+// under nice; --workers defaults to the machine's cores less one): the same options, results.json and report. An option
+// the Node sim can't play as the Chrome sim plays it is refused, naming it. The Chrome sim is the parity check:
+// npm run sim:parity plays a fixed set on both and compares every field (scripts/sim/parity.mjs).
+//
+//   npm run sim -- --node --heat mild,regular --runs 20 --waves 15
+//
+// Without --node it starts its own Vite dev server and a headless Chrome (muted, its own throwaway profile, so the
+// game's save in your browser is never touched), opens one window per worker and hands each runs to play with F.sim.run
 // (src/devSim.ts). Results land in .sim/<date-time>-<pid>/results.json and report.html (see report.mjs).
 //
 // Repeatable: the same seeds give the same runs, every field, whatever unrelated code changes, and whichever tab or
@@ -26,10 +33,11 @@
 // checkouts share node_modules.
 
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { availableParallelism, getPriority, setPriority, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer as netServer } from 'node:net';
+import { pathToFileURL } from 'node:url';
 import { writeReport } from './report.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -44,11 +52,14 @@ const arg = (name, def) => {
 };
 const list = (v) => String(v).split(',').map((s) => s.trim()).filter(Boolean);
 const check = !!arg('check', false);
+// the runs in Node (scripts/sim/node.mjs) instead of Chrome
+const nodeMode = argv.includes('--node');
 const heats = list(arg('heat', 'regular'));
 const peels = list(arg('peel', 'classic'));
 const runs = Number(arg('runs', check ? 3 : 10));
 const waves = Number(arg('waves', 30));
-const workers = Math.max(1, Math.min(6, Number(arg('workers', 3))));
+const cores = availableParallelism();
+const workers = nodeMode ? Math.max(1, Math.min(cores, Number(arg('workers', cores - 1)))) : Math.max(1, Math.min(6, Number(arg('workers', 3))));
 const seedBase = Number(arg('seed', 1));
 const accuracy = Number(arg('accuracy', 0.9));
 const dt = Number(arg('dt', 1000 / 60));
@@ -58,6 +69,9 @@ const quiet = !!arg('quiet', false);
 const trace = Number(arg('trace', 0));
 const idleFrom = Number(arg('idle-from', 0));
 const shopMode = String(arg('shop', 'rarity'));
+// the parity check's: the gameplay stream on a generator of its own, apart from the page's Math.random (src/core/bot.ts
+// SimOpts.stream: 'own'; 'page' is the game's)
+const stream = arg('stream', '');
 // Vite's dependency cache (default: node_modules/.vite); give a separate one when several checkouts share node_modules
 const cacheDir = arg('cache-dir', process.env.SIM_CACHE_DIR ?? '');
 // how the bot plays (src/devSim.ts SimOpts.bot): full, light (a smack every --light-rate ms) or idle (never smacks)
@@ -83,8 +97,9 @@ const freshEvery = argv.includes('--reuse') ? 8 : 1;
 
 if (argv.includes('--help')) {
   console.log(`npm run sim -- [--heat mild,regular,hot,extrahot,inferno] [--runs N] [--waves N] [--peel id,id]
-                 [--workers N] [--seed N] [--accuracy 0..1] [--dt ms] [--profile fresh|veteran] [--check]
+                 [--node] [--workers N] [--seed N] [--accuracy 0..1] [--dt ms] [--profile fresh|veteran] [--check]
                  [--from wave] [--shop rarity|auto] [--idle-from wave] [--bot full,light,idle] [--light-rate ms]
+                 [--stream page|own] [--jobs file.json] [--out dir]
                  [--momentum floor=0.15,drain=6,grace=2.5,smackGain=0.6,slamGain=1]`);
   process.exit(0);
 }
@@ -96,51 +111,90 @@ for (const heat of heats)
   for (const peel of peels)
     for (const bot of bots)
       for (let i = 0; i < runs; i++) {
-        const job = { seed: seedBase + i, heat, peel, waves, accuracy, dt, profile, ...(trace ? { trace } : {}), ...(idleFrom ? { idleFrom } : {}), ...(from ? { from } : {}), ...(lineup.length ? { lineup } : {}), ...(enhance ? { enhance } : {}), ...(Object.keys(toppings).length ? { toppings } : {}), shop: shopMode, bot, lightRate, ...(Object.keys(momentum).length ? { momentum } : {}) };
+        const job = { seed: seedBase + i, heat, peel, waves, accuracy, dt, profile, ...(trace ? { trace } : {}), ...(idleFrom ? { idleFrom } : {}), ...(from ? { from } : {}), ...(lineup.length ? { lineup } : {}), ...(enhance ? { enhance } : {}), ...(Object.keys(toppings).length ? { toppings } : {}), shop: shopMode, bot, lightRate, ...(Object.keys(momentum).length ? { momentum } : {}), ...(stream ? { stream } : {}) };
         jobs.push(job);
       }
+// (--jobs <file>: a fixed list of runs instead, each a job as above with the defaults filled in: sim:parity's)
+const jobsFile = arg('jobs', '');
+if (jobsFile) jobs.splice(0, jobs.length, ...JSON.parse(readFileSync(resolve(String(jobsFile)), 'utf8')));
 if (check) jobs.push(...jobs.map((j) => ({ ...j, repeat: true })).reverse());
 
-const freePort = () =>
-  new Promise((res) => {
-    const s = netServer();
-    s.listen(0, () => {
-      const { port } = s.address();
-      s.close(() => res(port));
+/** A free port in [lo, hi] (the machine's ranges for the sim's Vite and Chrome; never one in `skip`), or any free one. */
+const freePort = async (lo, hi, skip = []) => {
+  const tryPort = (port) =>
+    new Promise((res) => {
+      const s = netServer();
+      s.once('error', () => res(null));
+      s.listen(port, '127.0.0.1', () => {
+        const got = s.address().port;
+        s.close(() => res(got));
+      });
     });
-  });
+  for (let p = lo; p <= hi; p++) if (!skip.includes(p) && (await tryPort(p))) return p;
+  return tryPort(0);
+};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ——— the dev server and Chrome ———
-const { createServer } = await import(join(ROOT, 'node_modules/vite/dist/node/index.js'));
-const vite = await createServer({ root: ROOT, logLevel: 'error', ...(cacheDir && cacheDir !== true ? { cacheDir: resolve(String(cacheDir)) } : {}), server: { port: await freePort(), strictPort: false, host: '127.0.0.1', fs: { strict: false } } });
-await vite.listen();
-const url = vite.resolvedUrls.local[0];
-const cdpPort = await freePort();
-const profileDir = mkdtempSync(join(tmpdir(), 'feetza-sim-'));
-const browser = spawn(
-  chrome,
-  [
-    '--headless=new',
-    '--mute-audio',
-    `--remote-debugging-port=${cdpPort}`,
-    `--user-data-dir=${profileDir}`,
-    '--no-first-run',
-    '--no-default-browser-check',
-    // background tabs must keep running at full speed
-    '--disable-background-timer-throttling',
-    '--disable-renderer-backgrounding',
-    '--disable-backgrounding-occluded-windows',
-    '--disable-features=CalculateNativeWinOcclusion',
-    '--window-size=1280,720',
-    'about:blank',
-  ],
-  { stdio: 'ignore' },
-);
+// ——— the dev server and Chrome (or, with --node, the core bundled for Node's workers) ———
+let vite = null;
+let url = '';
+let cdpPort = 0;
+let profileDir = '';
+let browser = null;
+let simFile = '';
+let simDir = '';
+if (nodeMode) {
+  // (a run the Node sim can't play as Chrome plays it is refused before anything starts)
+  const { bundleSim } = await import('./node.mjs');
+  simDir = mkdtempSync(join(tmpdir(), 'feetza-sim-node-'));
+  simFile = await bundleSim(simDir);
+  const { simNodeRefuses } = await import(`${pathToFileURL(simFile).href}?refuses`);
+  const refused = [...new Set(jobs.map((j) => simNodeRefuses(j)).filter(Boolean))];
+  if (refused.length) {
+    console.error(`The Node sim can't play: ${refused.join('; ')}. Run it without --node.`);
+    rmSync(simDir, { recursive: true, force: true });
+    process.exit(2);
+  }
+  // heavy work for the machine's cores: under nice, as the rest of the machine comes first
+  try {
+    if (getPriority() < 10) setPriority(10);
+  } catch {
+    /* not allowed: as it is */
+  }
+} else {
+  const { createServer } = await import(join(ROOT, 'node_modules/vite/dist/node/index.js'));
+  vite = await createServer({ root: ROOT, logLevel: 'error', ...(cacheDir && cacheDir !== true ? { cacheDir: resolve(String(cacheDir)) } : {}), server: { port: await freePort(5600, 5700), strictPort: false, host: '127.0.0.1', fs: { strict: false } } });
+  await vite.listen();
+  url = vite.resolvedUrls.local[0];
+  cdpPort = await freePort(9400, 9800, [9444]);
+  profileDir = mkdtempSync(join(tmpdir(), 'feetza-sim-'));
+  browser = spawn(
+    chrome,
+    [
+      '--headless=new',
+      '--mute-audio',
+      `--remote-debugging-port=${cdpPort}`,
+      `--user-data-dir=${profileDir}`,
+      '--no-first-run',
+      '--no-default-browser-check',
+      // background tabs must keep running at full speed
+      '--disable-background-timer-throttling',
+      '--disable-renderer-backgrounding',
+      '--disable-backgrounding-occluded-windows',
+      '--disable-features=CalculateNativeWinOcclusion',
+      '--window-size=1280,720',
+      'about:blank',
+    ],
+    { stdio: 'ignore' },
+  );
+}
 let closed = false;
 const shutdown = async () => {
   if (closed) return;
   closed = true;
+  for (const t of tabs) await t.close?.().catch(() => {});
+  if (simDir) rmSync(simDir, { recursive: true, force: true });
+  if (!browser) return;
   try {
     browserWs?.close();
   } catch {
@@ -159,13 +213,15 @@ const shutdown = async () => {
     /* Chrome may still hold a file */
   }
 };
+/** Every tab (or Node worker) opened, closed at the end. */
+const tabs = [];
 process.on('SIGINT', async () => {
   console.log('\nStopping…');
   await shutdown();
   process.exit(130);
 });
 
-for (let i = 0; i < 100; i++) {
+for (let i = 0; i < 100 && browser; i++) {
   try {
     await fetch(`http://127.0.0.1:${cdpPort}/json/version`);
     break;
@@ -260,16 +316,19 @@ class Tab {
 
 // ——— run them ———
 // (the process id too: two sims started in the same second must not share a folder)
-const out = join(ROOT, '.sim', `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${process.pid}`);
+// (--out <dir>: the results go there instead)
+const outArg = arg('out', '');
+const out = outArg ? resolve(String(outArg)) : join(ROOT, '.sim', `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${process.pid}`);
 mkdirSync(out, { recursive: true });
 const results = [];
 const t0 = Date.now();
 let next = 0;
 const label = (j) => `${j.heat} ${j.peel}${bots.length > 1 || j.bot !== 'full' ? ` ${j.bot} bot` : ''} seed ${j.seed}${j.repeat ? ' (again)' : ''}`;
-console.log(`Feetza balance sim: ${jobs.length} runs (${heats.join(', ')} × ${peels.join(', ')} × ${runs} seeds, to wave ${waves}) on ${workers} tabs`);
+console.log(`Feetza balance sim: ${jobs.length} runs (${heats.join(', ')} × ${peels.join(', ')} × ${runs} seeds, to wave ${waves}) on ${workers} ${nodeMode ? 'Node workers' : 'tabs'}`);
 
 const worker = async () => {
-  const tab = new Tab();
+  const tab = nodeMode ? new (await import('./node.mjs')).NodeTab(simFile) : new Tab();
+  tabs.push(tab);
   await tab.open();
   while (next < jobs.length) {
     const job = jobs[next++];
@@ -307,7 +366,7 @@ try {
 
 const secs = (Date.now() - t0) / 1000;
 const gameSecs = results.reduce((n, r) => n + (r.gameSec ?? 0), 0);
-const meta = { heats, peels, bots, lightRate, momentum, runs, waves, workers, accuracy, dt, profile, check, seconds: Math.round(secs), gameSeconds: gameSecs, when: new Date().toISOString() };
+const meta = { heats, peels, bots, lightRate, momentum, runs, waves, workers, accuracy, dt, profile, check, runner: nodeMode ? 'node' : 'chrome', seconds: Math.round(secs), gameSeconds: gameSecs, when: new Date().toISOString() };
 writeFileSync(join(out, 'results.json'), JSON.stringify({ meta, results }, null, 0));
 const report = writeReport(out, meta, results);
 const bad = results.filter((r) => r.outcome === 'stalled' || r.outcome === 'error').length;
