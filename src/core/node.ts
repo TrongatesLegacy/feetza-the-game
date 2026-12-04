@@ -19,7 +19,7 @@ import { ZombieOutbreak } from './outbreak';
 import { PizzaPerkKit } from './perkKit';
 import { HeroDirector } from './heroMoves';
 import { randomLineup } from './shop';
-import { coreFootTick } from './content';
+import { coreContentFrame, coreContentHooks } from './content';
 import type { LegendActs, LegendArena, LegendHost } from './legendHost';
 import { Act1Legends } from './legends1';
 import { Act2Legends } from './legends2';
@@ -131,7 +131,7 @@ function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, P
   let actUp = false;
   return {
     // (the content's rules in the core: src/core/content.ts; the acts still on the scene have none here)
-    content: { parry: () => false, hit: () => {}, spare: () => false, kill: () => {}, steal: () => false, scorch: () => false, footTick: (f, dt) => coreFootTick(g(), f, dt), abilityChanged: () => {} },
+    content: coreContentHooks(g),
     blindMiss: () => false,
     throwAt: () => {},
     stepThrows: () => {},
@@ -321,6 +321,7 @@ export function playNode(o: NodeRun): NodeResult {
   try {
     while (ms < maxMs) {
       g.timeRun(DT_MS);
+      coreContentFrame(g, DT_MS / 1000);
       g.advance(DT_MS / 1000);
       realSec += DT_MS / 1000;
       ms += DT_MS;

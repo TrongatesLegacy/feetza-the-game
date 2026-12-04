@@ -1,6 +1,6 @@
 // Act 8 · Norse (waves 71–80): Jotunheim Ice Fields and Bifröst Bridge. Eleven regular feet and the
 // act's four bosses. Art kinds are drawn in src/content/art/act8.ts; the feet's own behaviour (chill,
-// stone in sunlight, rising again, flying in pairs) lives in src/game/acts/act8.ts and the fights in
+// stone in sunlight, rising again, flying in pairs) lives in src/core/acts/act8.ts and the fights in
 // src/core/bosses/act8.ts (Jörmungandr's in src/core/bosses/jormungandr.ts).
 
 import type { FootType } from '../../data/feet';
@@ -58,7 +58,7 @@ export const feet: FootType[] = [
     art: { kind: 'n_valkyrie', skin: '#f1cdb0', primary: '#c98a3a', secondary: '#f4f1e8', leg: 'armor', legColor: '#b8c2cc', legAccent: '#f2c14e' },
   },
   // (Act 8's new Jotunheim feet, first three: art in src/content/style/acts-d-4.ts, life in play in
-  // src/content/styleLive/act8a.ts, sounds and trait moments in src/game/acts/act8.ts)
+  // src/content/styleLive/act8a.ts, sounds and trait moments in src/core/acts/act8.ts)
   {
     id: 'wolfpup',
     name: 'Wolf-Pup Paws',
@@ -96,7 +96,7 @@ export const feet: FootType[] = [
     art: { kind: 'knight', skin: '#f1cdb0', primary: '#a9b4c2', secondary: '#c89a3a', leg: 'armor', legColor: '#9aa4b2', legAccent: '#2a4f86' },
   },
   // (Act 8's new Bifröst feet, the last four: art in src/content/style/acts-d-5.ts, life in play in
-  // src/content/styleLive/act8b.ts, sounds and trait moments in src/game/acts/act8.ts)
+  // src/content/styleLive/act8b.ts, sounds and trait moments in src/core/acts/act8.ts)
   {
     id: 'raven',
     name: 'Raven Talons',

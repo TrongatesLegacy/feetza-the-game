@@ -1,11 +1,13 @@
 // Hooks for content that brings its own behaviour to the game loop, so new acts and feet live in new files:
 // - an act's effect layer (weather and lighting that change wave by wave, print overlays, impact words), and
 // - feet whose abilities need more than a trait (gangs, side entries, bombs) or a say over their own death.
-// Modules in src/game/acts/ export `actFx` (keyed by act number) and/or `footFx` (keyed by foot id); feet whose rules
-// have moved into the core are src/core/content.ts's (run here on the scene's game).
+// Modules in src/game/acts/ and src/game/view/acts/ export `actFx` (keyed by act number) and/or `footFx` (keyed by foot
+// id); feet whose rules have moved into the core are src/core/content.ts's (run here on the scene's game, their looks
+// the views' in src/game/view/acts/, which register their choreography as they load).
 // The game scene calls these; each hook is optional.
 
-import { CORE_FOOT_FX } from '../core/content';
+import { CORE_FOOT_FX, coreContentFrame } from '../core/content';
+import type { DamageOpts } from '../core/combat';
 import { actOf } from '../data/stages';
 import type { Arena } from './arena';
 import type { Foot } from './Foot';
@@ -46,18 +48,25 @@ export interface FootFx {
   spare?(a: Arena, f: Foot, source: string): boolean;
 }
 
-const mods = import.meta.glob<{ actFx?: Record<number, ActFx>; footFx?: Record<string, FootFx> }>('./acts/*.ts', { eager: true });
+const mods = import.meta.glob<{ actFx?: Record<number, ActFx>; footFx?: Record<string, FootFx> }>(['./acts/*.ts', './view/acts/*.ts'], { eager: true });
 const ACTS: Record<number, ActFx> = {};
 const FEET: Record<string, FootFx> = {};
 for (const k of Object.keys(mods).sort()) {
   Object.assign(ACTS, mods[k].actFx ?? {});
   Object.assign(FEET, mods[k].footFx ?? {});
 }
+type Src = DamageOpts['source'];
 // the feet whose rules are the core's (src/core/content.ts), on the scene's game
 for (const [id, h] of Object.entries(CORE_FOOT_FX)) {
   FEET[id] = {
     spawn: h.spawn && ((a, f) => h.spawn!(a.core, f)),
     tick: h.tick && ((a, f, dt) => h.tick!(a.core, f, dt)),
+    kill: h.kill && ((a, f) => h.kill!(a.core, f)),
+    hit: h.hit && ((a, f, dealt, source) => h.hit!(a.core, f, dealt, source as Src)),
+    parry: h.parry && ((a, f) => h.parry!(a.core, f)),
+    steal: h.steal && ((a, f, n) => h.steal!(a.core, f, n)),
+    scorch: h.scorch && ((a, f) => h.scorch!(a.core, f)),
+    spare: h.spare && ((a, f, source) => h.spare!(a.core, f, source as Src)),
   };
 }
 
@@ -83,6 +92,8 @@ export const contentFx = {
     if (current !== null) ACTS[current]?.abilityChanged?.(a);
   },
   tick(a: Arena, dt: number): void {
+    // (the core's content watches the field every frame, before the world's steps)
+    coreContentFrame(a.core, dt);
     if (current !== null) ACTS[current]?.tick?.(a, dt);
   },
   hit(a: Arena, f: Foot, x: number, y: number, dealt: number, crit: boolean, source: string): void {

@@ -1,6 +1,6 @@
 // How Act 8's new Jotunheim feet move in play (src/game/liveKit.ts): Wolf-Pup Paws, Berserker Boots and Shieldmaiden
 // Sabatons. Their art is in src/content/style/acts-d-4.ts; their trait moments (the parry, the rage) are flagged on
-// the foot's brain by src/game/acts/act8.ts. Cosmetic randomness only through crand() (the game's seeded generator).
+// the foot's brain by src/core/acts/act8.ts. Cosmetic randomness only through crand() (the game's seeded generator).
 
 import { CX } from '../../art/feetCommon';
 import { type LiveFoot, registerLive } from '../../game/liveKit';

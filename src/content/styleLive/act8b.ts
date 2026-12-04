@@ -1,6 +1,6 @@
 // How Act 8's last four feet move in play (src/game/liveKit.ts): Raven Talons, Skald Slippers, Dwarf-Forged Boots and
 // Muspel Fire-Feet. Their art is in src/content/style/acts-d-5.ts; their trait moments (the skald's song) are flagged
-// on the foot's brain by src/game/acts/act8.ts. Cosmetic randomness only through crand() (the game's seeded
+// on the foot's brain by src/core/acts/act8.ts. Cosmetic randomness only through crand() (the game's seeded
 // generator).
 
 import { CX } from '../../art/feetCommon';
