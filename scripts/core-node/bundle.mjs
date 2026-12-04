@@ -13,10 +13,10 @@ const ROOT = resolve(import.meta.dirname, '../..');
 const { build } = await import(join(ROOT, 'node_modules/esbuild/lib/main.js'));
 
 /** `import.meta.glob(<pattern>, { eager: true })`, a type argument allowed (eager globs only: the content's). */
-const GLOB_RE = /import\.meta\.glob\s*(?:<[^()]*?>)?\(\s*(['"])([^'"]+)\1\s*(?:,\s*\{[^}]*\})?\s*\)/g;
+const GLOB_RE = /import\.meta\.glob\s*(?:<[\s\S]*?>)?\(\s*(['"])([^'"]+)\1\s*(?:,\s*\{[^}]*\})?\s*\)/g;
 
 /** Vite's eager glob as plain imports: an object of the matched modules, keyed as Vite keys them (the pattern's own
- *  form: './x/a.ts', or '/src/x/a.ts' for a root pattern), in sorted order. */
+ *  form: './x/a.ts', '../x/a.ts', or '/src/x/a.ts' for a root pattern), in sorted order. */
 function expandGlobs(file, src) {
   const imports = [];
   let n = 0;
@@ -28,11 +28,13 @@ function expandGlobs(file, src) {
       const id = `__glob_${n++}`;
       const abs = resolve(base, f);
       imports.push(`import * as ${id} from ${JSON.stringify(abs)};`);
-      const key = rooted ? `/${relative(ROOT, abs)}` : `./${relative(dirname(file), abs)}`;
+      const rel = relative(dirname(file), abs);
+      const key = rooted ? `/${relative(ROOT, abs)}` : rel.startsWith('../') ? rel : `./${rel}`;
       return `${JSON.stringify(key)}: ${id}`;
     });
     return `({ ${entries.join(', ')} })`;
   });
+  if (/import\.meta\.glob\s*[<(]/.test(out)) throw new Error(`${relative(ROOT, file)}: an import.meta.glob the core's bundle can't expand (eager, one string pattern)`);
   return imports.join('\n') + '\n' + out;
 }
 

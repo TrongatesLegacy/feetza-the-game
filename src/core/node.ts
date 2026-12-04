@@ -285,6 +285,9 @@ export interface NodeResult {
   /** The bosses and mini-bosses met. */
   bosses: string[];
   steps: number;
+  /** A hash of the field every second of game time (each foot's place, health and state, the tips): two runs that
+   *  differ anywhere along the way differ here. */
+  digest: number;
 }
 
 /** The world's step, as the sim plays it (1000/60 ms). */
@@ -311,7 +314,7 @@ export function playNode(o: NodeRun): NodeResult {
   const g = nodeGame(o, () => realSec);
   const rate = o.rate ?? 260;
   const maxMs = o.maxMs ?? 40 * 60_000;
-  const out: NodeResult = { outcome: 'stalled', waves: [], bosses: [], steps: 0 };
+  const out: NodeResult = { outcome: 'stalled', waves: [], bosses: [], steps: 0, digest: 0 };
   let ms = 0;
   let actMs = 0;
   let cleared = 0;
@@ -323,6 +326,11 @@ export function playNode(o: NodeRun): NodeResult {
       ms += DT_MS;
       actMs += DT_MS;
       out.steps++;
+      if (out.steps % 60 === 0) {
+        let h = out.digest ^ Math.round(g.run.coins);
+        for (const f of g.feet) for (const v of [f.x, f.y, f.hp * 10, f.state.length]) h = Math.imul(h ^ Math.round(v), 0x01000193) >>> 0;
+        out.digest = h;
+      }
       for (const f of g.feet) if ((f.isBossLike || f.type.mini) && !out.bosses.includes(f.type.id)) out.bosses.push(f.type.id);
       if (g.over) {
         out.outcome = 'dead';
