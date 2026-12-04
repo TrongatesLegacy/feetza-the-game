@@ -30,7 +30,7 @@
 //   it into the crown, the nebula breathing; comic shooting stars streaking the clear sky.
 // Also: the twinkling printed stars, dust lifting off the
 // throne's steps when he stomps, and the box's dust drifting away off the table. An arena: one wave, no progression.
-// The act's layer (src/game/acts/act7.ts) leaves the light and the sky to this scene when animated; with animated
+// The act's layer (src/game/view/acts/act7.ts) leaves the light and the sky to this scene when animated; with animated
 // stages off it keeps its nebula pulse and falling stars, placed on this art (TF).
 // (The old art is kept in scenes-act7.ts for the before/after page.)
 

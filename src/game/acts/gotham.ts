@@ -107,6 +107,6 @@ registerMoves({
 const belt = PASSIVES['hero:batpeel'];
 if (belt) registerPassives({ 'hero:darkkneader': belt });
 
-// no act layer of its own: Gotham shares the Act 7 print (src/game/acts/act7.ts)
+// no act layer of its own: Gotham shares the Act 7 print (src/game/view/acts/act7.ts)
 export const actFx: Record<number, ActFx> = {};
 

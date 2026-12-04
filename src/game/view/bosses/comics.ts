@@ -1,5 +1,5 @@
 // The choreography of the comic heroes' nemesis minis (src/core/bosses/comics.ts): the Red Sole, Venomnom and the
-// Cheetoe, played from their beats, with the act's comic print (speech bubbles and impact words: src/game/acts/act7.ts).
+// Cheetoe, played from their beats, with the act's comic print (speech bubbles and impact words: src/game/view/acts/act7.ts).
 // Looks only: nothing here changes the state, apart from the hand-overs the fights read back as they always did (the
 // Cosmic Crouton bobs on a Phaser tween of its place; Venomnom's tongue starts from its mouth as drawn: `Lash.sx`, `sy`)
 // and the boasts' timing (a cosmetic draw, as it always was: `Taunt`). Cosmetic randomness is crand.
@@ -13,7 +13,7 @@ import { W } from '../../../config';
 import type { CheetoeBeat, Claws, Cube, Lash, RedSoleBeat, VenomnomBeat } from '../../../core/bosses/comics';
 import { SAFE_TOP } from '../../../core/bosses/nzkit';
 import { cpick, crand } from '../../../systems/cosmeticRandom';
-import { bubble, impactWord } from '../../acts/act7';
+import { bubble, impactWord } from '../acts/act7';
 import type { Arena } from '../../arena';
 import type { Foot } from '../../Foot';
 import type { Pizza } from '../../Pizza';

@@ -1,7 +1,7 @@
 // Act 7 · Comics backdrops: Metropizza Rooftops and The Doom Lab (locations), Downtown Ruins (Doomstomp) and
 // Titan's Throne (Thanfoot). Pulp-comic print: flat bold colour fields, ink outlines, halftone dot shading and
 // Ben-Day skies. Moving parts (searchlights, the blimp, rain, alarms, vat bubbles, Tesla arcs, drifting rocks)
-// are added on top by the act's effect layer in src/game/acts/act7.ts, which also changes the weather and
+// are added on top by the act's effect layer in src/game/view/acts/act7.ts, which also changes the weather and
 // lighting from wave to wave. All four have been redrawn with the location kit (scene-metropizza.ts, scene-doomlab.ts,
 // scene-doomstomp.ts, scene-thanfoot.ts), which run their own moving parts; their old art below is kept for the
 // before/after page.

@@ -1,6 +1,6 @@
 // Act 7 · Comics (waves 61–70): the feet's villains. Metropizza Rooftops (61–65) and The Doom Lab (66–70).
 // Regular villain feet: Henchman Spats (gangs of 4), Jetpack Jackboots (fly in sideways) and Goon Galoshes
-// (bombs that land on pizzas unless smacked mid-air); their behaviours live in src/game/acts/act7.ts.
+// (bombs that land on pizzas unless smacked mid-air); their behaviours live in src/core/acts/act7.ts.
 // Ultoe Drones only come from the Ultoe fight. Bosses: Lex Lugtoe (mini, 63), Doomstomp (65), Ultoe (mini, 68)
 // and Thanfoot (70); their fights are in src/core/bosses/act7.ts (their choreography src/game/view/bosses/act7.ts). Art kinds are drawn in src/content/art/act7.ts.
 

@@ -1,4 +1,4 @@
-// Props for Act 7 · Comics (src/core/bosses/act7.ts, drawn by src/game/view/bosses/act7.ts, and src/game/acts/act7.ts): Lex Lugtoe's glass case, lock,
+// Props for Act 7 · Comics (src/core/bosses/act7.ts, drawn by src/game/view/bosses/act7.ts, and src/game/view/acts/act7.ts): Lex Lugtoe's glass case, lock,
 // price tag and SOLD stamp; the Goon's bomb; Doomstomp's bone spike; the six Infinity Sock stones; and the act's
 // comic print kit (impact starburst, halftone tile, searchlight beam, rain streak, the blimp). Same style as
 // src/art/eventArt.ts: thick ink outlines, gradients and a sheen, lit from the top left.

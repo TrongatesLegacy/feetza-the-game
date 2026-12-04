@@ -1,5 +1,5 @@
 // The choreography of Batpeel's Gotham (src/core/bosses/gotham.ts): Bunion and the Jokester, played from their beats,
-// with the act's comic print (speech bubbles and impact words: src/game/acts/act7.ts). Looks only: nothing here changes
+// with the act's comic print (speech bubbles and impact words: src/game/view/acts/act7.ts). Looks only: nothing here changes
 // the state, apart from the hand-overs the fights read back as they always did (Bunion's picture's scale for his vials:
 // `Rig`; a gift's bob and the wind-up teeth's walk, Phaser tweens of their places) and the boasts' timing (a cosmetic
 // draw, as it always was: `Taunt`). Cosmetic randomness is crand.
@@ -14,7 +14,7 @@ import { auraFor } from '../../../core/bosses/brain';
 import type { Box, BunionBeat, Gift, JackBox, JokesterBeat, Strain, Surge, Teeth, Vial } from '../../../core/bosses/gotham';
 import { aliasTweens } from '../../../core/clock';
 import { cpick, crand } from '../../../systems/cosmeticRandom';
-import { bubble, impactWord } from '../../acts/act7';
+import { bubble, impactWord } from '../acts/act7';
 import type { Foot } from '../../Foot';
 import type { Pizza } from '../../Pizza';
 import { choreo } from './index';

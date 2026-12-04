@@ -4,7 +4,7 @@
 // moves are timelines on the game clock, its props core clickables, its outcomes commands on the game; each moment it
 // names is a beat (`RedSoleBeat`, `VenomnomBeat`, `CheetoeBeat` below) whose choreography is
 // src/game/view/bosses/comics.ts (with the act's comic print: speech bubbles and impact words, from
-// src/game/acts/act7.ts). Shared helpers are src/core/bosses/kit.ts and nzkit.ts, the bin src/core/bosses/act2b.ts's;
+// src/game/view/acts/act7.ts). Shared helpers are src/core/bosses/kit.ts and nzkit.ts, the bin src/core/bosses/act2b.ts's;
 // props are in src/content/props/comics.ts and the arenas in src/content/art/scenes-comics.ts (and the live ones,
 // scene-redsole.ts, scene-venomnom.ts and scene-cheetoe.ts, which hear the beats). Phases follow the heat: 1 on Mild, 2
 // on Regular and Hot, 3 above.

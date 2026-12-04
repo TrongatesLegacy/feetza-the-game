@@ -31,7 +31,7 @@
 //   room drops to a cold dim with the vats glowing in it, the lights dip in steps, the coils discharge, the knife
 //   switch and the gantry's conduit spit sparks, the monitors drop out to snow and dark, half the console's lamps die).
 // Also: the monitors' traces and the radar sweep (painted frames), the console's lamps blinking, the vault emblem
-// breathing, grit off the ceiling pipes on stomps. The act's layer (src/game/acts/act7.ts) plays the zaps when the
+// breathing, grit off the ceiling pipes on stomps. The act's layer (src/game/view/acts/act7.ts) plays the zaps when the
 // scene's arcs strike ('doomlab:arc') and the surge's sound ('doomlab:surge'); with animated stages off it keeps its
 // own bubbles, arcs and beacons, placed on this art (DL).
 // (The old art is kept in scenes-act7.ts for the before/after page.)

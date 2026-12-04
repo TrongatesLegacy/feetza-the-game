@@ -16,27 +16,27 @@
 //   Titan's Throne       70 a pulsing nebula and falling stars (Thanfoot; its backdrop, scene-thanfoot.ts, runs its own
 //                        nebula, energy river, shooting stars, halved world and star-fire when animated)
 //
-// Feet: Henchman Spats arrive in numbered gangs of four and dive in order; Jetpack Jackboots fly in from the
-// side; Goon Galoshes light a bomb and drop it on their pizza (smack it mid-air). Doomstomp's last life is
-// spared from every blow except a signature move (see src/core/bosses/act7.ts).
+// Looks only (the scene's act layer, through the contentFx registry). The villain feet's rules are the core's
+// (src/core/acts/act7.ts): their looks are here too, from the 'act7feet' beats (the gang's badges and calls, the
+// jetpack's exhaust, the goon's bomb), with one hand-off the rules read as they always did: where the bomb hangs on the
+// goon's toe as drawn (`goonBomb`).
 
-import { clockOf } from '../../core/clock';
 import Phaser from 'phaser';
-import { H, HOVER_Y, W } from '../../config';
-import { FOOT_BY_ID } from '../../data/feet';
-import { backdropsAnimated } from '../../systems/graphics';
-import { save } from '../../systems/save';
-import { ui } from '../../ui/ui';
-import type { Arena } from '../arena';
-import { heatScale } from '../../core/bosses/brain';
-import { doomSpare } from '../../core/bosses/act7';
-import type { ActFx, FootFx } from '../contentFx';
-import type { Foot } from '../Foot';
-import { nemesisOf } from '../nemesis';
-import { bossFor, locationFor, miniFor, waveInStage, isBossWave, isMiniWave } from '../Run';
-import { DL } from '../../content/art/scene-doomlab';
-import { TF } from '../../content/art/scene-thanfoot';
-import { crand } from '../../systems/cosmeticRandom';
+import { H, W } from '../../../config';
+import { clockOf } from '../../../core/clock';
+import { type Act7FeetBeat, type Bomb, goonBomb } from '../../../core/acts/act7';
+import { backdropsAnimated } from '../../../systems/graphics';
+import { save } from '../../../systems/save';
+import { ui } from '../../../ui/ui';
+import type { Arena } from '../../arena';
+import type { ActFx } from '../../contentFx';
+import type { Foot } from '../../Foot';
+import { nemesisOf } from '../../nemesis';
+import { bossFor, locationFor, miniFor, waveInStage, isBossWave, isMiniWave } from '../../Run';
+import { DL } from '../../../content/art/scene-doomlab';
+import { TF } from '../../../content/art/scene-thanfoot';
+import { crand } from '../../../systems/cosmeticRandom';
+import { choreo } from '../bosses/index';
 
 const FONT = 'Lilita One, Fredoka, sans-serif';
 const INK = 0x2a1810;
@@ -424,6 +424,9 @@ function weatherTick(a: Arena, layer: Layer, dt: number): void {
   } else layer.nextFlash = 3;
 }
 
+/** The feet that have had their chance to speak as they arrived. */
+const seen = new WeakSet<Foot>();
+
 export const actFx: Record<number, ActFx> = {
   7: {
     enter(a, n) {
@@ -448,8 +451,8 @@ export const actFx: Record<number, ActFx> = {
       weatherTick(a, L, dt);
       // in an Act 7 wave, any foot with lines may say one as it arrives (in a speech bubble)
       for (const f of a.allFeet()) {
-        if (f.brain.a7seen || !f.alive || f.y < 60) continue;
-        f.brain.a7seen = true;
+        if (seen.has(f) || !f.alive || f.y < 60) continue;
+        seen.add(f);
         if (!f.isBossLike && !['henchman', 'goon', 'jetpack'].includes(f.type.id)) maybeQuip(a, f, 0.1);
       }
       // a Peel Slam or a big ability: the act's own KRAK!
@@ -482,8 +485,6 @@ function maybeQuip(a: Arena, f: Foot, chance: number): void {
   a.sc.time.delayedCall(400, () => f.alive && bubble(a, q[Math.floor(crand() * q.length)], f));
 }
 
-const bossOnField = (a: Arena) => a.allFeet().some((o) => o.alive && o.isBossLike);
-
 /** A number badge on a henchman's spats (1–4: the order they dive in). */
 function gangBadge(a: Arena, f: Foot, no: number): void {
   const sc = a.sc;
@@ -506,194 +507,121 @@ function keepBadge(f: Foot): void {
   b.t.y = y + 1;
 }
 
-const henchman: FootFx = {
-  spawn(a, f) {
-    const no = Number(f.brain.gangNo ?? 1);
-    gangBadge(a, f, no);
-    // dive in numbered order: each member hovers a beat longer than the one before
-    f.hoverTime += (no - 1) * 0.75;
-    if (no !== 1 || bossOnField(a)) return;
-    // the leader brings the rest of the gang (none during a boss fight, where they come one at a time)
-    const type = FOOT_BY_ID.henchman;
-    for (let i = 2; i <= 4; i++) {
-      const m = a.core.waves.spawnFoot(type, a.core.lanes.pickTarget(null));
-      m.brain.gangNo = i;
-      m.y -= (i - 1) * 70;
-    }
-    a.sc.time.delayedCall(350, () => f.alive && bubble(a, f.type.quips?.[0] ?? 'GET THE PIZZA, BOYS!', f));
-    a.sfx('sfx_gang', { volume: 0.8, throttle: 600 });
-  },
-  tick(_a, f) {
-    keepBadge(f);
-  },
+/** The bomb hanging on each goon's toe, and the bombs in the air with their reticles. */
+const bombs = new WeakMap<Foot, Phaser.GameObjects.Image>();
+const falling = new WeakMap<Bomb, { bomb: Phaser.GameObjects.Image; ret: Phaser.GameObjects.Image }>();
+/** The jetpacks that have sputtered before this dive. */
+const sputtered = new WeakSet<Foot>();
+
+goonBomb.at = (f) => {
+  const img = bombs.get(f as Foot);
+  if (!img?.active) return { x: f.x, y: f.y };
+  const m = img.getWorldTransformMatrix();
+  return { x: m.tx, y: m.ty };
 };
 
-const jetpack: FootFx = {
-  spawn(a, f) {
-    maybeQuip(a, f, 0.25);
+choreo<Act7FeetBeat<Foot>>('act7feet', {
+  arrives: ({ f, chance }, v) => maybeQuip(v, f, chance),
+  gang: ({ f, no }, v) => gangBadge(v, f, no),
+  gangCalls: ({ f }, v) => {
+    v.sc.time.delayedCall(350, () => f.alive && bubble(v, f.type.quips?.[0] ?? 'GET THE PIZZA, BOYS!', f));
+    v.sfx('sfx_gang', { volume: 0.8, throttle: 600 });
   },
-  tick(a, f, dt) {
-    // fly in from the side the moment it has a lane (not straight down from the top)
-    if (!f.brain.jetIn && !f.held && f.state === 'enter' && f.laneX !== null) {
-      f.brain.jetIn = true;
-      const left = f.laneX < W / 2;
-      f.x = left ? -220 : W + 220;
-      f.y = (f.hoverY ?? HOVER_Y) - 20;
-      f.brain.jetDir = left ? 1 : -1;
-      a.sfx('sfx_jetpack', { volume: 0.7, throttle: 250 });
-    }
-    // exhaust: a vapour trail while cruising in, little flames while hovering, a sputter before the dive
+  henchman: ({ f }) => keepBadge(f),
+  jetIn: (_e, v) => v.sfx('sfx_jetpack', { volume: 0.7, throttle: 250 }),
+  jet: ({ f, dt }, v) => {
     const cruising = f.state === 'enter' && Math.abs((f.laneX ?? f.x) - f.x) > 60;
-    if (cruising && crand() < dt * 40) a.fx.trail(f.x - Number(f.brain.jetDir ?? 1) * 90, f.cy + 30, 0xffe0b0);
+    if (cruising && crand() < dt * 40) v.fx.trail(f.x - Number(f.brain.jetDir ?? 1) * 90, f.cy + 30, 0xffe0b0);
     if (f.state === 'hover' || f.state === 'enter') {
       const k = f.scale;
-      if (crand() < dt * 12) a.fx.burn(f.x + (crand() < 0.5 ? -1 : 1) * 112 * k, f.y - 70 * k);
-      if (f.state === 'hover' && f.stateT > f.hoverTime - 0.45 && !f.brain.sputter) {
-        f.brain.sputter = true;
-        a.fx.puff(f.x - 112 * k, f.y - 60 * k, 4);
-        a.fx.puff(f.x + 112 * k, f.y - 60 * k, 4);
+      if (crand() < dt * 12) v.fx.burn(f.x + (crand() < 0.5 ? -1 : 1) * 112 * k, f.y - 70 * k);
+      if (f.state === 'hover' && f.stateT > f.hoverTime - 0.45 && !sputtered.has(f)) {
+        sputtered.add(f);
+        v.fx.puff(f.x - 112 * k, f.y - 60 * k, 4);
+        v.fx.puff(f.x + 112 * k, f.y - 60 * k, 4);
       }
     }
-    if (f.state === 'descend') f.brain.sputter = false;
+    if (f.state === 'descend') sputtered.delete(f);
   },
-};
-
-/** A goon's bomb: drops from the goon onto its pizza. Smack it mid-air to defuse it; if it lands, the pizza loses a slice. */
-function dropBomb(a: Arena, f: Foot, img: Phaser.GameObjects.Image): void {
-  const p = f.target && !f.target.dead ? f.target : a.core.lanes.pickTarget(f);
-  const sc = a.sc;
-  // swap the bomb from the foot's rig to the fx layer at the same spot
-  const m = img.getWorldTransformMatrix();
-  const x0 = m.tx;
-  const y0 = m.ty;
-  img.destroy();
-  // (where it is: state the smack reads; the picture follows it. It starts where the bomb hung on the goon's toe, as
-  // drawn: core-split debt)
-  const at = { x: x0, y: y0 };
-  const bomb = sc.add.image(x0, y0, 'p_a7_bomb').setScale(0.75);
-  a.fxLayer.add(bomb);
-  if (!p) {
-    sc.tweens.add({ targets: bomb, alpha: 0, duration: 300, onComplete: () => bomb.destroy() });
-    return;
-  }
-  const h = heatScale(a.heat());
-  const fall = h.windup(1.25);
-  const tx = p.x + (Math.random() - 0.5) * 60;
-  const ty = p.surfaceY - 30;
-  let done = false;
-  const ret = sc.add.image(tx, ty, 'p_reticle').setScale(0.55).setAlpha(0.9);
-  a.fxLayer.add(ret);
-  sc.tweens.add({ targets: ret, scale: 0.7, duration: 260, yoyo: true, repeat: -1 });
-  const st = { k: 0 };
-  const tw = clockOf(sc).tween({
-    targets: st,
-    k: 1,
-    duration: fall * 1000,
-    ease: 'Quad.In',
-    onUpdate: () => {
-      at.x = x0 + (tx - x0) * st.k;
-      at.y = y0 + (ty - y0) * st.k;
-      bomb.setPosition(at.x, at.y);
-      bomb.rotation += 0.12;
-      if (crand() < 0.4) a.fx.burn(bomb.x + 30, bomb.y - 40);
-    },
-    onComplete: () => {
-      if (done) return;
-      done = true;
-      ret.destroy();
-      bomb.destroy();
-      if (!a.inWave() || p.dead) return;
-      a.fx.explosion(tx, ty, 120);
-      a.shake(220, 0.007);
-      a.sfx('sfx_bombboom');
-      impactWord(a, tx, ty - 120, 1.2, 'KA-BOOM!');
-      a.hitPizza(p, 1, 'BOMBED!', '#ff8a3a');
-    },
-  });
-  a.addClickable({
-    get x() {
-      return at.x;
-    },
-    get y() {
-      return at.y;
-    },
-    r: 95,
-    priority: 2,
-    alive: () => !done,
-    hit: () => {
-      if (done) return;
-      done = true;
-      tw.remove();
-      ret.destroy();
-      a.fx.impact(bomb.x, bomb.y, true);
-      a.sfx('sfx_slap_2', { volume: 0.8 });
-      a.sfx('sfx_bombfuse', { volume: 0.4, rate: 0.6 });
-      impactWord(a, bomb.x, bomb.y - 60, 1, 'POW!');
-      a.quip(bomb.x, bomb.y - 140, 'DEFUSED!', '#7dff9a', 36);
-      sc.tweens.add({ targets: bomb, y: bomb.y - 420, x: bomb.x + (crand() - 0.5) * 500, angle: 540, alpha: 0, duration: 600, onComplete: () => bomb.destroy() });
-    },
-  });
-}
-
-const bombs = new WeakMap<Foot, Phaser.GameObjects.Image>();
-
-const goon: FootFx = {
-  spawn(a, f) {
-    // the bomb hangs from the clamp on the toe
-    const img = a.sc.add.image(8, -18 * f.type.scale, 'p_a7_bomb').setScale(0.58);
+  goon: ({ f }, v) => {
+    const img = v.sc.add.image(8, -18 * f.type.scale, 'p_a7_bomb').setScale(0.58);
     f.root.add(img);
     bombs.set(f, img);
-    maybeQuip(a, f, 0.3);
+    maybeQuip(v, f, 0.3);
   },
-  tick(a, f, dt) {
+  goonTick: ({ f }) => {
     const img = bombs.get(f);
-    if (!img || !img.active) return;
-    img.rotation = Math.sin(f.age * 4) * 0.25;
-    if (f.brain.fuse === undefined) {
-      // light the fuse a moment into its hover (or as soon as it starts its dive)
-      if ((f.state === 'hover' && f.stateT > Math.min(0.5, f.hoverTime * 0.4)) || f.state === 'descend') {
-        f.brain.fuse = heatScale(a.heat()).windup(0.75);
-        a.sfx('sfx_bombfuse', { volume: 0.7, throttle: 200 });
-        a.quip(f.x, f.cy - 150, 'FUSE LIT!', '#ffb03a', 32);
-        a.sc.tweens.add({ targets: img, scale: img.scale * 1.15, duration: 120, yoyo: true, repeat: 3 });
-      }
+    if (img?.active) img.rotation = Math.sin(f.age * 4) * 0.25;
+  },
+  fuseLit: ({ f }, v) => {
+    v.sfx('sfx_bombfuse', { volume: 0.7, throttle: 200 });
+    v.quip(f.x, f.cy - 150, 'FUSE LIT!', '#ffb03a', 32);
+    const img = bombs.get(f);
+    if (img) v.sc.tweens.add({ targets: img, scale: img.scale * 1.15, duration: 120, yoyo: true, repeat: 3 });
+  },
+  fizz: ({ f, dt }, v) => {
+    const img = bombs.get(f);
+    if (!img?.active || crand() >= dt * 30) return;
+    const m = img.getWorldTransformMatrix();
+    v.fx.burn(m.tx + 26, m.ty - 44);
+  },
+  bombOff: ({ f, b, aimed }, v) => {
+    // swap the bomb from the foot's rig to the fx layer at the same spot
+    bombs.get(f)?.destroy();
+    bombs.delete(f);
+    const sc = v.sc;
+    const bomb = sc.add.image(b.at.x, b.at.y, 'p_a7_bomb').setScale(0.75);
+    v.fxLayer.add(bomb);
+    if (!aimed) {
+      sc.tweens.add({ targets: bomb, alpha: 0, duration: 300, onComplete: () => bomb.destroy() });
       return;
     }
-    // the fizzing spark is the tell
-    if (crand() < dt * 30) {
-      const m = img.getWorldTransformMatrix();
-      a.fx.burn(m.tx + 26, m.ty - 44);
-    }
-    f.brain.fuse = Number(f.brain.fuse) - dt;
-    if (Number(f.brain.fuse) <= 0) {
-      bombs.delete(f);
-      dropBomb(a, f, img);
-    }
+    const ret = sc.add.image(b.tx, b.ty, 'p_reticle').setScale(0.55).setAlpha(0.9);
+    v.fxLayer.add(ret);
+    sc.tweens.add({ targets: ret, scale: 0.7, duration: 260, yoyo: true, repeat: -1 });
+    falling.set(b, { bomb, ret });
   },
-  kill(a, f) {
-    // smacked down before it let go: the bomb falls off as a dud
+  bombAt: ({ b }, v) => {
+    const pic = falling.get(b);
+    if (!pic) return;
+    pic.bomb.setPosition(b.at.x, b.at.y);
+    pic.bomb.rotation += 0.12;
+    if (crand() < 0.4) v.fx.burn(pic.bomb.x + 30, pic.bomb.y - 40);
+  },
+  bombLanded: ({ b, hit }, v) => {
+    const pic = falling.get(b);
+    falling.delete(b);
+    pic?.ret.destroy();
+    pic?.bomb.destroy();
+    if (!hit) return;
+    v.fx.explosion(b.tx, b.ty, 120);
+    v.shake(220, 0.007);
+    v.sfx('sfx_bombboom');
+    impactWord(v, b.tx, b.ty - 120, 1.2, 'KA-BOOM!');
+  },
+  defused: ({ b }, v) => {
+    const pic = falling.get(b);
+    falling.delete(b);
+    if (!pic) return;
+    const bomb = pic.bomb;
+    pic.ret.destroy();
+    v.fx.impact(bomb.x, bomb.y, true);
+    v.sfx('sfx_slap_2', { volume: 0.8 });
+    v.sfx('sfx_bombfuse', { volume: 0.4, rate: 0.6 });
+    impactWord(v, bomb.x, bomb.y - 60, 1, 'POW!');
+    v.quip(bomb.x, bomb.y - 140, 'DEFUSED!', '#7dff9a', 36);
+    v.sc.tweens.add({ targets: bomb, y: bomb.y - 420, x: bomb.x + (crand() - 0.5) * 500, angle: 540, alpha: 0, duration: 600, onComplete: () => bomb.destroy() });
+  },
+  dud: ({ f }, v) => {
     const img = bombs.get(f);
-    if (!img?.active) return;
     bombs.delete(f);
+    if (!img?.active) return;
     const m = img.getWorldTransformMatrix();
-    const dud = a.sc.add.image(m.tx, m.ty, 'p_a7_bomb').setScale(0.6);
-    a.fxLayer.add(dud);
+    const dud = v.sc.add.image(m.tx, m.ty, 'p_a7_bomb').setScale(0.6);
+    v.fxLayer.add(dud);
     img.destroy();
-    a.quip(m.tx, m.ty - 80, 'DUD!', '#c7ccd4', 30);
-    a.sc.tweens.add({ targets: dud, y: m.ty + 500, angle: 200, alpha: 0, duration: 800, ease: 'Quad.In', onComplete: () => dud.destroy() });
+    v.quip(m.tx, m.ty - 80, 'DUD!', '#c7ccd4', 30);
+    v.sc.tweens.add({ targets: dud, y: m.ty + 500, angle: 200, alpha: 0, duration: 800, ease: 'Quad.In', onComplete: () => dud.destroy() });
   },
-};
-
-const ultodrone: FootFx = {
-  kill(a, f) {
-    a.fx.lightning(f.cx - 40, f.cy - 30, f.cx + 40, f.cy + 30);
-  },
-};
-
-export const footFx: Record<string, FootFx> = {
-  henchman,
-  jetpack,
-  goon,
-  ultodrone,
-  doomstomp: { spare: (a, f, source) => doomSpare(a.core, f, source) },
-};
+  zap: ({ f }, v) => v.fx.lightning(f.cx - 40, f.cy - 30, f.cx + 40, f.cy + 30),
+});

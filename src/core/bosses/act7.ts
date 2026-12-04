@@ -2,7 +2,7 @@
 // (65), Ultoe (mini, 68) and Thanfoot (70). Each is a brain with the `Game` as its arena: its moves are timelines on the
 // game clock, its props core clickables, its outcomes commands on the game; each moment it names is a beat
 // (`<Fight>Beat` below) whose choreography is src/game/view/bosses/act7.ts (with the act's comic layer, its speech
-// bubbles and impact words: src/game/acts/act7.ts). Shared helpers and the heat's scaling are src/core/bosses/kit.ts;
+// bubbles and impact words: src/game/view/acts/act7.ts). Shared helpers and the heat's scaling are src/core/bosses/kit.ts;
 // this act's props are drawn in src/content/props/act7.ts.
 //
 // Choices the spec left open (numbers are Regular; heat() scales them):
@@ -263,7 +263,7 @@ const lexlugtoe = (): Brain<G> => {
 
 // ——— DOOMSTOMP (boss, wave 65) ———
 
-/** Doomstomp's last-life state, shared with its spare hook (src/game/acts/act7.ts). */
+/** Doomstomp's last-life state, shared with its spare hook (src/core/acts/act7.ts). */
 interface DoomLife {
   dazed: boolean;
   dazedT: number;

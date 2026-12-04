@@ -25,7 +25,7 @@
 // - the billboard: hung by its corner on a damped spring that a stomp swings, its surviving neon letters buzzing (the
 //   P stutters), the torn tube spitting sparks that bounce down the shop front.
 // Also: smoke columns off the far city (painted frames, leaning on the wind), comic bolts behind the skyline (the
-// act's layer, src/game/acts/act7.ts, flashes the screen and thunders when one strikes), the lamp's broken bulb
+// act's layer, src/game/view/acts/act7.ts, flashes the screen and thunders when one strikes), the lamp's broken bulb
 // flickering, grit and chunks off the torn edges when he stomps. An arena: one wave, no progression.
 // (The old art is kept in scenes-act7.ts for the before/after page.)
 

@@ -27,7 +27,7 @@
 // wind (painted frames, kicked by stomps), steam off the chimney, comic clouds drifting; in the storm, painted comic
 // bolts behind the skyline with the clouds lit from inside, rain sheets over the city and splashes on the coping.
 // Across the stage: golden hour (1), dusk with the neon coming on (2), night with the windows lit and the signal up
-// (3), a thunderstorm (4). The act's layer (src/game/acts/act7.ts) keeps the rain over the feet and the whole-screen
+// (3), a thunderstorm (4). The act's layer (src/game/view/acts/act7.ts) keeps the rain over the feet and the whole-screen
 // flash and thunder, which this scene's bolts call for; the blimp and searchlights are this scene's now.
 // (The old art is kept in scenes-act7.ts for the before/after page.)
 

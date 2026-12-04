@@ -2,7 +2,7 @@
 // (mini, wave 63) and the Jokester (wave 65), met only with Batpeel equipped. Each is a brain with the `Game` as its
 // arena: its moves are timelines on the game clock, its props core clickables, its outcomes commands on the game; each
 // moment it names is a beat (`BunionBeat`, `JokesterBeat` below) whose choreography is src/game/view/bosses/gotham.ts
-// (with the act's comic print: speech bubbles and impact words, from src/game/acts/act7.ts). Shared helpers and heat
+// (with the act's comic print: speech bubbles and impact words, from src/game/view/acts/act7.ts). Shared helpers and heat
 // scaling are src/core/bosses/kit.ts and nzkit.ts, the bin src/core/bosses/act2b.ts's; props are drawn in
 // src/content/props/gotham.ts and the arenas in src/content/art/scene-bunion.ts and scene-jokester.ts, which hear the
 // beats.

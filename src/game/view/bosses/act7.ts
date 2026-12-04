@@ -1,5 +1,5 @@
 // The choreography of Act 7's fights (src/core/bosses/act7.ts): Lex Lugtoe, Doomstomp, Ultoe and Thanfoot, played from
-// their beats with the act's comic layer (speech bubbles and impact words: src/game/acts/act7.ts). Looks only: nothing
+// their beats with the act's comic layer (speech bubbles and impact words: src/game/view/acts/act7.ts). Looks only: nothing
 // here changes the state, apart from one hand-over the fight reads back as it always did (Thanfoot's sockets ride his
 // foot as drawn: `Sock.scale`). Cosmetic randomness is crand.
 
@@ -9,7 +9,7 @@ import { type Act7Beat, type Case, type Comet, type DoomBeat, type Lex, type Lex
 import { STONES } from '../../../content/props/act7';
 import { audio } from '../../../systems/audio';
 import { cpick, crand } from '../../../systems/cosmeticRandom';
-import { bubble, impactWord } from '../../acts/act7';
+import { bubble, impactWord } from '../acts/act7';
 import type { Arena } from '../../arena';
 import type { Foot } from '../../Foot';
 import type { Pizza } from '../../Pizza';

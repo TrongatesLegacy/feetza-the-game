@@ -23,7 +23,7 @@
 // dud Z stuttering, pigeons on the pedestals. A stomp splashes the puddles, shakes water off the grotesques, jolts the
 // searchlight, slides a loose slate off the mansard and scatters the pigeons.
 // Waves: a drizzle under a half-hidden moon (1), rain as the cloud thickens (2), a downpour (3), the full storm with
-// lightning every few seconds and the beam swinging through the rain (4). The act's layer (src/game/acts/act7.ts)
+// lightning every few seconds and the beam swinging through the rain (4). The act's layer (src/game/view/acts/act7.ts)
 // flashes the screen and thunders when this scene's bolts strike. (The old art is kept in scenes-gotham.ts and its old
 // live layer in live/gotham.ts for the before/after page.)
 
