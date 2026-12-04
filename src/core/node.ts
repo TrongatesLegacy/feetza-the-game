@@ -20,7 +20,10 @@ import { Throws } from './throws';
 import type { RunFlowLook, RunStart } from './runFlow';
 import type { EventsLook } from './events';
 import { ToppingKit } from './toppingKit';
-import { ZombieOutbreak } from './outbreak';
+import { ZombieOutbreak, type OutbreakLook } from './outbreak';
+import { peelById } from '../data/peelDefs';
+import { UPGRADE_BY_ID } from '../content/toppingData';
+import { UpgradeKind, kindOf } from '../data/upgrades';
 import { PizzaPerkKit } from './perkKit';
 import { HeroDirector } from './heroMoves';
 import { CORE_FOOT_FX, coreActs, coreContentFrame, coreContentHooks } from './content';
@@ -112,6 +115,13 @@ export interface NodeStart {
   /** A dev kit start at `wave` (the scene's ?kit start): five pizzas, a topping per 3 waves and the tips a run holds
    *  by then, the run opening in the shop before it. */
   kit?: boolean;
+  /** The ability peel played (default the Classic): any peel, a hero's, a god's or a zombie peel too, unlocked for the
+   *  run as the sim unlocks it (src/devSim.ts setProfile). */
+  peel?: string;
+  /** Dev, as the sim's options: the table enhanced, and toppings owned from the start (by id and level; a one-use
+   *  topping is armed). Applied once the run is under way (applyDevStart), where the sim applies them. */
+  enhance?: boolean;
+  toppings?: Record<string, number>;
 }
 
 /** A guard foot's shield with no picture: a silver tray knocked off or thrown is handed to the core from where it
@@ -215,14 +225,19 @@ export function nodeGame(o: NodeStart, real: () => number): NodeGame {
   setRunHeat(o.heat);
   g.director.clear(false);
   g.kit = new ToppingKit(toppingKitHost(g), nullLook());
-  g.outbreak = new ZombieOutbreak(outbreakHost(g), nullLook());
+  // (a foot's turn needs no look built here)
+  g.outbreak = new ZombieOutbreak(outbreakHost(g), nullLook<OutbreakLook>({ turn: () => true }));
   g.perkKit = new PizzaPerkKit(perkKitArena(g), perkKitHost(g), nullLook(), (host) => {
     const field: LegendArena = { allFeet: () => g.feet, allPizzas: () => g.pizzas, alivePizzas: () => g.alivePizzas(), now: () => g.clock.now, clock: () => g.clock, peelPoint: () => g.peel.pos };
     return new NodeLegends(field, host);
   });
   g.throws = new Throws(throwsHost(g), nullLook());
   g.peelBus = new PeelBus(g.peel.busHost());
-  setNemesisPeel('classic');
+  // the run's peel (unlocked for it, as the sim does), and the nemesis stage it brings
+  const peel = o.peel && peelById(o.peel) ? o.peel : 'classic';
+  if (peel !== 'classic' && !save.peels.includes(peel)) save.peels.push(peel);
+  save.peel = peel;
+  setNemesisPeel(peel);
   g.heroes = new HeroDirector(heroKitHost(g), { kit: nullLook(), heroes: nullLook(), gods: nullLook() });
   g.tracker = new HeroTracker(
     () => runView(g),
@@ -235,7 +250,8 @@ export function nodeGame(o: NodeStart, real: () => number): NodeGame {
   };
   const start: RunStart = { heat: o.heat, lineup: o.lineup, kit: o.kit, wave: o.wave };
   g.flow.table(start);
-  g.peel.begin('classic', 0xffd23f, true);
+  // (its trail colour is its look's: Node's is the Classic's gold, a look only)
+  g.peel.begin(peel, 0xffd23f, true);
   g.flow.begin(start);
   g.flow.open(start);
   return g;
@@ -275,6 +291,11 @@ export interface NodeResult {
   /** The feet met whose rules are the content's (src/core/content.ts: the acts' feet). */
   content: string[];
   steps: number;
+  /** The peel played, the toppings owned when the run is under way (levels, after the dev start) and the pizzas
+   *  enhanced then. */
+  peel: string;
+  toppings: number;
+  enhanced: number;
   /** A hash of the field every second of game time (each foot's place, health and state, the tips): two runs that
    *  differ anywhere along the way differ here. */
   digest: number;
@@ -298,19 +319,44 @@ function botSmack(g: NodeGame): void {
   if (g.run.super >= 1) g.peel.press();
 }
 
+/** The sim's dev start (src/devSim.ts), once the run is under way (its first wave begun, or its kit's shop open):
+ *  the table enhanced and the toppings given. */
+export function applyDevStart(g: NodeGame, o: Pick<NodeStart, 'enhance' | 'toppings'>): void {
+  if (o.enhance) {
+    for (const p of g.pizzas) p.flags.enhanced = true;
+    g.build.recompute();
+  }
+  if (o.toppings && Object.keys(o.toppings).length) {
+    for (const [id, lvl] of Object.entries(o.toppings)) {
+      const u = UPGRADE_BY_ID[id];
+      if (!u) continue;
+      if (kindOf(u) === UpgradeKind.Consumable) g.run.armed.push(id);
+      else g.run.owned[id] = lvl;
+    }
+    g.build.recompute();
+  }
+}
+
 /** Play a run with no view: the world stepped at 60 a second, the bot smacking, the shop left at once. */
 export function playNode(o: NodeRun): NodeResult {
   let realSec = 0;
   const g = nodeGame(o, () => realSec);
   const rate = o.rate ?? 260;
   const maxMs = o.maxMs ?? 40 * 60_000;
-  const out: NodeResult = { outcome: 'stalled', waves: [], bosses: [], content: [], steps: 0, digest: 0 };
+  const out: NodeResult = { outcome: 'stalled', waves: [], bosses: [], content: [], steps: 0, peel: g.peelId, toppings: 0, enhanced: 0, digest: 0 };
   let ms = 0;
   let actMs = 0;
   // (a kit start opens in the shop after the wave before its own: that one wasn't played)
   let cleared = g.run.wave;
+  let started = false;
   try {
     while (ms < maxMs) {
+      if (!started && (g.waveActive || g.inUpgrade)) {
+        started = true;
+        applyDevStart(g, o);
+        out.toppings = Object.values(g.run.owned).reduce((n, v) => n + v, 0) + g.run.armed.length;
+        out.enhanced = g.pizzas.filter((p) => p.flags.enhanced).length;
+      }
       g.timeRun(DT_MS);
       coreContentFrame(g, DT_MS / 1000);
       g.advance(DT_MS / 1000);
