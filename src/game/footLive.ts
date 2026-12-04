@@ -21,7 +21,7 @@
 // with the inverse of the container's transform, which makes its own frame the layer's. When the foot dies the
 // emitters move out to the layer, stop emitting and fade out where they are.
 //
-// Driven from the feet's tick beats (src/game/view/acts/persians.ts) and contentFx tick hooks (src/game/acts/leonidas.ts). The foot
+// Driven from the Immortals' and the Immortal Brute's tick beats (src/game/view/acts/persians.ts). The foot
 // texture is swapped for a variant without the live parts (Foot.setArtTexture); the full texture stays for the
 // Peel Locker, the Pizzapedia and the boss lab. Reduced motion and crowds of Immortals thin the smoke out.
 

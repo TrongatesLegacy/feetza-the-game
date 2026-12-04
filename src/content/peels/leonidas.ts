@@ -1,7 +1,7 @@
 // King Leonidas: a hero peel in the GREEK GODS section (a king, not a god, but Greek, so it sits with them). He takes
 // the Kratos Peel's old unlock, 300 Persian feet; his nemesis is the Hot Gates (src/game/nemesis.ts, the bosses in
 // src/core/bosses/leonidas.ts), and his variant, Leonidas, Hot Gates, is earned by beating Xerxes 3 times with him.
-// Moves and passives are in src/game/acts/leonidas.ts. His look is our own: a bronze helm with a crest worn side to
+// Moves and passives are in src/core/acts/leonidas.ts. His look is our own: a bronze helm with a crest worn side to
 // side, a red cloak, and a round shield with a lambda.
 
 import { Signature, type Ability } from '../../game/abilities';
