@@ -7,9 +7,12 @@
 //   for the view to fill) keeps the value the core last set.
 // - The content's rules (the acts' feet, their act rules and the acts' hero moves: src/core/content.ts) run here as on
 //   the scene; a view's hand-off they read (the chariot's hub, the goon's bomb) is answered from the foot's state.
-// - The host's calls the scene still answers (src/scenes/GameScene.ts: the cards, the events' flyers,
-//   the drops and unlocks) are answered here as the scene answers them with no page: a card is taken as seen at once,
-//   a wave event or a drop does nothing, the run's end is called. What's left on the scene is listed in
+// - The run's flow, the thrown props, the wave events and the peels' unlocks are the core's and run here as on the
+//   scene. Their looks answer what the rules wait on: a first-time card is taken as seen at once, the ending plays at
+//   once, the Signal fades and drifts on the game clock (the browser's on Phaser's time), Zombie Outbreak's turn needs
+//   no look; ACT COMPLETE's Keep Going is the bot's to press.
+// - The host's calls the page answers are answered from state: no windows, the real-time timers at once, every foot
+//   shown, the next stage's art always ready. What still differs from the browser is listed in
 //   .claude/plans/core-split.md.
 
 import { FOOT_DISPLAY, FootState, type GuardLook, type GuardSnap } from './foot';

@@ -1,8 +1,8 @@
 // The game's core: the run, the table, the field and the wave, as plain state, with
 // the rules that move them. No Phaser and no DOM. The scene (src/scenes/GameScene.ts) owns one `Game`, sends it the
-// player's input and draws what it holds: the core tells it what to show through `GameLook`, and reaches the parts of
-// the game that aren't in the core yet (the bosses and acts: stage 6; the scene's own flow still
-// being moved) through `GameHost`.
+// player's input and draws what it holds: the core tells it what to show through `GameLook`, and reaches what only
+// the page has (the pictures it makes for feet and pizzas, the art's warming, real time, the page's windows) through
+// `GameHost`.
 //
 // `F` and `P` are the feet and pizzas the view hands in (src/game/Foot.ts and Pizza.ts: the state with its picture);
 // the core only ever uses them as `FootState` and `PizzaState`. Feet are made by the host (the picture is the view's).
@@ -10,8 +10,10 @@
 // What's here (stage 5): waves, lanes and spawns (src/core/waves.ts, lanes.ts); smacks, damage, kills and stomps
 // (src/core/combat.ts); the shop and the table (src/core/shop.ts); saves and snapshots (src/core/saves.ts); the peel,
 // its runner and the Peel Slam (src/core/peel.ts); the stats (src/core/build.ts); what hits without a smack and each
-// foot's upkeep (src/core/passives.ts); the kits' hosts (src/core/hosts.ts); and the world's step itself (`step`,
-// `advance`).
+// foot's upkeep (src/core/passives.ts); the kits' hosts (src/core/hosts.ts); the thrown props (src/core/throws.ts);
+// the wave events (src/core/events.ts); the run's flow: its set-up, the cards' pauses, the acts' ends, the victory and
+// the run's end (src/core/runFlow.ts); the bosses (src/core/bosses/) and the acts (src/core/acts/); and the world's
+// step itself (`step`, `advance`).
 //
 // Rules for anything gameplay, new content included (the lint rules hold the first three):
 // - Rules live in the core (src/core/, plain TypeScript: effects/core-is-plain); their looks in a view, told through a
@@ -297,9 +299,9 @@ export interface ContentHooks<F> {
   abilityChanged(): void;
 }
 
-/** The parts of the game the core reaches that aren't in it yet: the bosses' phase cards and banners, the wave
- *  events' flyers, the hero sightings, the content's hooks, the peels' unlocks, and the scene's own screens (the run's
- *  end, the cards). Each is named for what it does. */
+/** What the core reaches that only the page has: the feet's and pizzas' pictures (made with their state), the content's
+ *  looks' hooks, the art's warming and packs, real time, the page's windows, and a few reads of the view (`shown`).
+ *  Each is named for what it does; Node answers each from state (src/core/node.ts). */
 export interface GameHost<F extends FootState, P extends PizzaState> {
   content: ContentHooks<F>;
   /** A window is open over the game (the player can't smack). */

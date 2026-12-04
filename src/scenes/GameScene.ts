@@ -271,8 +271,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   }
 
   // ——— The core's host and look (src/core/game.ts) ———
-  /** What the core reaches that isn't in it yet: the bosses, the events' flyers, the content's hooks
-   *  and the scene's own flow (later slices of stage 5 move them). */
+  /** What the core reaches that only the page has: the pictures, the content's hooks, the art, real time. */
   private gameHost(): GameHost<Foot, Pizza> {
     return {
       content: {
