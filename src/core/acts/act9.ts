@@ -1,7 +1,7 @@
 // Act 9 · Greek myths (waves 81–90): what the myth feet do beyond their traits, Tartarus's Charybdis roll and the
 // Greek god peels' home-ground bonus (the rules, with the `Game` as their arena). The feet's stats live in
 // src/content/feet/act9.ts and the fights in src/core/bosses/act9.ts; the looks are src/game/view/acts/act9.ts, told
-// through the 'act9feet' beats; the whirlpool itself is a wave event (src/game/charybdis.ts).
+// through the 'act9feet' beats; the whirlpool itself is a wave event (src/core/events.ts).
 //
 // As it always was: the satyr's hops and the Charybdis roll are drawn on Math.random (not the gameplay stream).
 

@@ -71,6 +71,7 @@ import type { BossBeat } from './bosses/beats';
 import { BossDirector } from './bosses/director';
 import type { HeroFeetLook } from './heroFeet';
 import { RunFlow, type RunFlowLook } from './runFlow';
+import { WaveEvents, type EventsLook } from './events';
 
 /** The effects layer's pictures (src/game/Fx.ts), as the rules name them. */
 export interface FxLook {
@@ -274,6 +275,8 @@ export interface GameLook<F extends FootState, P extends PizzaState> {
   peelsUnlocked(list: PeelData[]): void;
   /** A wave event's rare peel dropped at (x, y) (`ultra`: an extremely rare one). */
   peelDropped(x: number, y: number, ultra: boolean): void;
+  /** The wave events' pictures (src/core/events.ts). */
+  events: EventsLook<F>;
   /** The run's flow's screens and cards (src/core/runFlow.ts). */
   flow: RunFlowLook<F>;
 }
@@ -315,9 +318,6 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   shown(f: F): boolean;
   /** The content's hooks for a wave's place (src/game/contentFx.ts). */
   wave(n: number): void;
-  /** The Batpeel's Signal may light the night sky (src/game/sightings.ts). */
-  signal(n: number): void;
-  startWaveEvent(id: EventId): void;
   /** The first sighting of a foot: its NEW FOOT card (and the slow-down as it shows). */
   newFootCard(type: FootType): void;
   /** New peels unlocked (their toasts) a moment after a wave clears, and the next place peel's window painted ahead
@@ -369,6 +369,8 @@ export class Game<F extends FootState, P extends PizzaState> {
   readonly director: BossDirector<F, P>;
   /** The run's flow: its set-up and opening, the cards' pauses, the acts' ends, the victory and the run's end. */
   readonly flow: RunFlow<F, P>;
+  /** The wave events: the flyers, the chests, the sightings, Charybdis and the Signal. */
+  readonly events: WaveEvents<F, P>;
 
   run!: Run;
   pizzas: P[] = [];
@@ -501,6 +503,7 @@ export class Game<F extends FootState, P extends PizzaState> {
     this.passives = new Passives(this);
     this.director = new BossDirector(this);
     this.flow = new RunFlow(this);
+    this.events = new WaveEvents(this);
   }
 
   /** A fresh run (the scene is reused between runs). The clock is cleared by the scene as it binds it. */

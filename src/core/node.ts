@@ -18,6 +18,7 @@ import { PizzaState } from './pizza';
 import { heroKitHost, outbreakHost, perkKitArena, perkKitHost, runView, throwsHost, toppingKitHost } from './hosts';
 import { Throws } from './throws';
 import type { RunFlowLook, RunStart } from './runFlow';
+import type { EventsLook } from './events';
 import { ToppingKit } from './toppingKit';
 import { ZombieOutbreak } from './outbreak';
 import { PizzaPerkKit } from './perkKit';
@@ -148,8 +149,6 @@ function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, P
     },
     shown: () => true,
     wave: (n) => coreActs.wave(g(), n),
-    signal: () => {},
-    startWaveEvent: () => {},
     newFootCard: () => {},
     // (the scene's are on its own timer, Phaser's)
     peelAchievementsSoon: () => void g().clock.after(1200, () => g().earnPeels()),
@@ -175,6 +174,23 @@ export function nodeGame(o: NodeStart, real: () => number): NodeGame {
     // (the run's flow with no page: a card is taken as seen at once, a phase card never shows (they're muted, as in
     // the sim), the ending plays at once; ACT COMPLETE's and the victory's screens wait for the bot, the run's end
     // shows nothing)
+    // (the Signal's fade and drift, which the browser runs on Phaser's time: here on the game clock, as long)
+    events: nullLook<EventsLook<FootState>>({
+      signalIn: (sg) => {
+        const { x } = sg.at;
+        const st = { t: 0 };
+        game!.clock.tween({
+          targets: st,
+          t: 1,
+          duration: 6000,
+          onUpdate: () => {
+            const ms = st.t * 6000;
+            sg.at.x = x + 40 * st.t;
+            sg.at.alpha = ms < 900 ? (0.75 * ms) / 900 : ms < 5100 ? 0.75 : (0.75 * (6000 - ms)) / 900;
+          },
+        });
+      },
+    }),
     flow: nullLook<RunFlowLook<FootState>>({
       intro: (_id, closed) => {
         closed();

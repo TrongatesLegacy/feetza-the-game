@@ -1,8 +1,8 @@
 // Hero and god peel goals: what unlocks each one, and the tracking behind it.
 //
 // A goal is one row of data (see HeroGoal). Most goals read a counter in save.goals, keyed by what bumps it:
-//   - 'sighting:<id>'  a hero sighting caught (src/game/sightings.ts)
-//   - 'secret:<id>'    a hidden thing in a backdrop smacked (src/game/sightings.ts)
+//   - 'sighting:<id>'  a hero sighting caught (src/core/events.ts)
+//   - 'secret:<id>'    a hidden thing in a backdrop smacked (src/core/events.ts: the Signal)
 //   - 'partner:<peel>' waves cleared with that peel equipped (only counted once you own it)
 //   - 'time:<key>'     a run played at a real-world time (counted at run start and every wave clear)
 //   - anything else    a tracker in TRACKERS, fed game events by the scene through HeroTracker.emit()

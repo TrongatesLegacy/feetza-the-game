@@ -155,7 +155,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
     g.heroes.waveStart();
     g.tracker.emit('waveStart', { boss, mini: isMiniWave(n) });
     // Batpeel's Signal: sometimes, on night stages, partway through the wave
-    g.clock.after(6000 + rng.play() * 8000, () => g.waveActive && g.host.signal(n));
+    g.clock.after(6000 + rng.play() * 8000, () => g.waveActive && g.events.signal(n));
 
     const loc = locationFor(n);
     const locChanged = g.location !== loc;
@@ -409,11 +409,11 @@ export class Waves<F extends FootState, P extends PizzaState> {
     // wave event
     if (g.waveEvent && !g.eventStarted && plan.queue.length <= g.planSize * 0.7) {
       g.eventStarted = true;
-      g.host.startWaveEvent(g.waveEvent);
+      g.events.start(g.waveEvent);
     }
     if (g.waveEvent2 && !g.event2Started && plan.queue.length <= g.planSize * 0.35) {
       g.event2Started = true;
-      g.host.startWaveEvent(g.waveEvent2);
+      g.events.start(g.waveEvent2);
     }
     // golden foot bonus
     if (plan.golden && !g.goldenSpawned && plan.queue.length < 6) {

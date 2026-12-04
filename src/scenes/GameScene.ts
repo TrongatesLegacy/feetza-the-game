@@ -5,7 +5,6 @@ import { Throws } from '../core/throws';
 import type { Olive } from '../core/passives';
 import { SUMMONED } from '../core/waves';
 import type { Clickable } from '../core/clickables';
-import { EVENT_CRUST_CAP } from '../core/combat';
 import Phaser from 'phaser';
 import { BACKDROPS, type ArenaId, type BackdropId } from '../art/backdrops';
 import { COMBO_BASE_WINDOW, H, PIZZA_Y, W } from '../config';
@@ -32,7 +31,7 @@ import { BossViews } from '../game/view/bosses';
 import '../game/view/bosses/fights';
 import { measureHudKeepOut } from '../game/hudKeepOut';
 import { phaseCardFor } from '../game/phaseCards';
-import { eventName, startEvent, type EventId } from '../game/events';
+import { eventsLook } from '../game/events';
 import { Foot } from '../game/Foot';
 import { Fx } from '../game/Fx';
 import { Pizza, pizzaHooks } from '../game/Pizza';
@@ -82,12 +81,10 @@ import { GodMovesView } from '../game/godView';
 import { AbilityFx } from '../game/abilityFx';
 import { PeelFxBus } from '../game/peelFxEvents';
 import { PeelBus } from '../game/peelBus';
-import { ChargeFrom } from '../effects';
 import { Rule } from '../effects/rule';
 import { hasRule } from '../game/perkRules';
 import type { HeroLooks } from '../core/heroKit';
 import { HeroTracker } from '../game/heroGoals';
-import { maybeSignal } from '../game/sightings';
 import { addCanvas } from '../game/assets';
 import { heroFeetLook } from '../game/heroFeetView';
 // ——— Act 10 · Finale: the buyout (src/core/bosses/act10.ts's finaleState; the layers, src/game/finale.ts, run from src/game/view/acts/act10.ts) and the ending (src/game/ending.ts) ———
@@ -298,8 +295,6 @@ export class GameScene extends Phaser.Scene implements Arena {
       makeFoot: (type, x, opts) => new Foot(this, this.feetLayer, this.shadowLayer, type, x, opts),
       shown: (f) => f.root.visible,
       wave: (n) => contentFx.wave(this, n),
-      signal: (n) => maybeSignal(this, backdropFor(n), () => this.peelToasts(checkPeelAchievements())),
-      startWaveEvent: (id) => this.startWaveEvent(id),
       newFootCard: (type) => {
         const wait = ui.hud.newFoot(footPortraitURL(type.id), type, type.mini ? 'NEW MINI-BOSS' : 'NEW FOOT');
         // the slow-down lands when the card appears (it waits for any centre banner first)
@@ -690,6 +685,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       },
       perkFrozen: (p) => this.fx.quip(p.x, p.surfaceY - 120, 'PERK FROZEN!', '#a8dcff', 36),
       heroFeet: heroFeetLook(this),
+      events: eventsLook(this),
       peelsUnlocked: (list) => this.peelToasts(list),
       peelDropped: (x, y, ultra) => {
         this.fx.glint(x, y, 30);
@@ -963,67 +959,6 @@ export class GameScene extends Phaser.Scene implements Arena {
       // (a shield its fight hands back says so itself: the Head Waiter's delivered tray)
       if (!ft.guardManual) this.fx.quip(ft.x, ft.cy - 150, shieldDefOf(ft.type)?.material === 'silver' ? 'FRESH TRAY!' : 'NEW SHIELD!', '#9ad8ff', 34);
     }
-  }
-
-  private startWaveEvent(id: EventId): void {
-    const est = this.core.run.stats;
-    startEvent(this, id, {
-      tips: (n, x, y) => this.core.giveTips(Math.round(n * this.core.run.heatStats.heatTips * (1 + est.eventTips)), x, y),
-      flyerSec: est.flyerSec,
-      chestLess: est.chestLess,
-      sightingHits: est.sightingHits,
-      // Second Look brings it back; hero goals count missed flyers
-      missed: (ev) => {
-        this.core.kit.eventMissed(ev);
-        this.core.tracker.emit('eventMissed', { id: ev });
-      },
-      hurt: () => this.alivePizzas().some((p) => p.slices < p.maxSlices),
-      heal: (n) => {
-        const ps = [...this.alivePizzas()].sort((a, b) => a.slices / a.maxSlices - b.slices / b.maxSlices);
-        if (ps[0]) this.core.healPizza(ps[0], n);
-      },
-      slam: (frac) => {
-        if (this.core.peelBus.charge(ChargeFrom.Event, frac)) return;
-        if (this.core.ability && !usesMeter(this.core.ability)) this.core.giveTips(15, W / 2, 300);
-        else this.core.run.super = Math.min(1, this.core.run.super + frac);
-      },
-      crust: (n, x, y) => {
-        const cap = Math.round(EVENT_CRUST_CAP * this.core.run.heatStats.heatCrusts);
-        const got = Math.max(0, Math.min(n, cap - this.core.run.eventCrusts));
-        this.core.run.eventCrusts += got;
-        this.core.run.bank(got);
-        persist();
-        if (got) this.fx.coinFlight(x, y, got * 3, ui.hud.coinTarget(), () => audio.sfx('sfx_coin', { throttle: 30 }));
-        return got;
-      },
-      consumable: () => this.core.shop.freeConsumable(),
-      spawnMimic: (x) => {
-        const t = this.core.lanes.pickTarget(null);
-        if (FOOT_BY_ID.mimic) {
-          const m = this.core.waves.spawnFoot(FOOT_BY_ID.mimic, t, false, x);
-          m.y = 500;
-          m.setState('hover');
-        }
-      },
-      done: (ev, x, y) => {
-        this.core.tracker.emit('eventDone', { id: ev });
-        save.eventsDone[ev] = (save.eventsDone[ev] ?? 0) + 1;
-        this.core.rollDrop(ev, x, y);
-        // Bird Feeder: a golden seagull brings an extra crust (outside the event cap)
-        if (ev === 'seagull' && est.seagullCrust > 0) {
-          this.core.run.bank(est.seagullCrust);
-          this.fx.quip(x, y - 200, `BIRD FEEDER: +${est.seagullCrust} CRUST`, '#ffd23f', 34);
-        }
-        persist();
-      },
-      firstSighting: (ev) => {
-        if (save.seenEvents.includes(ev)) return;
-        save.seenEvents.push(ev);
-        persist();
-        ui.hud.toast(null, 'NEW EVENT', `${eventName(ev)}: smack it if you can spare the time`);
-        this.core.flow.introCard('events');
-      },
-    });
   }
 
   /** The pre-built art packs (src/game/packs.ts): this act's now, the next act's quietly a few waves into this one

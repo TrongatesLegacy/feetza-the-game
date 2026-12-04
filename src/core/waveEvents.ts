@@ -1,5 +1,5 @@
 // The wave events: which there are, their names, and the roll for a wave's. Their
-// flights, chests and payouts are src/game/events.ts (it re-exports these).
+// flights, chests and payouts are src/core/events.ts (their looks src/game/events.ts, which re-exports these).
 
 import type { Stats } from '../data/upgrades';
 import { openSightings } from '../game/heroGoals';
@@ -27,7 +27,7 @@ export function eventName(id: EventId): string {
 
 /** Pick an event for this wave, or null. Never on boss or mini-boss waves.
  * sighting: this wave's chance of a hero sighting (sightingChance), rolled first.
- * (Tartarus swaps some for Charybdis: src/game/charybdis.ts.) */
+ * (Tartarus swaps some for Charybdis: src/core/events.ts.) */
 export function rollEvent(rate: number, sighting = 0): EventId | null {
   if (sighting > 0 && rng.play() < sighting) return 'sighting';
   if (rng.play() > rate) return null;
@@ -40,7 +40,7 @@ export function rollEvent(rate: number, sighting = 0): EventId | null {
   return 'mimic';
 }
 
-/** Base chance a wave brings a hero sighting (its flyby: src/game/sightings.ts). */
+/** Base chance a wave brings a hero sighting (its flyby: src/core/events.ts). */
 export const SIGHTING_CHANCE = 1 / 40;
 
 /** This wave's chance of a sighting. Once every sighting hero is unlocked they still turn up, rarely, so the
