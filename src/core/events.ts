@@ -96,24 +96,33 @@ export interface EventsLook<F extends FootState> {
   flyerAt(fl: Flyer, k: number): void;
   /** A smack landed on it. */
   flyerHit(fl: Flyer): void;
-  /** It's gone: caught (or popped) at (x, y), or flown off uncaught. */
+  /** It's gone: caught (or popped), or flown off uncaught. Its flight runs on to its end all the same (flyerAt). */
   flyerGone(fl: Flyer, caught: boolean): void;
+  /** Its flight has ended. */
+  flyerOver(fl: Flyer): void;
   chestIn(c: Chest): void;
   chestHit(c: Chest): void;
   /** It opened (`how`: a mimic beaten in time, a chest opened, a mimic revealed, or it went: missed or the wave ended). */
   chestGone(c: Chest, how: 'beaten' | 'opened' | 'mimic' | 'missed' | 'slunk'): void;
   charybdisIn(w: Whirlpool): void;
-  /** A step of its pull (the feet drift, so they lean). */
+  /** A step of its pull (before the feet drift: they lean into it). */
   charybdisTick(w: Whirlpool, dt: number, pull: number, feet: readonly F[]): void;
   charybdisHit(w: Whirlpool): void;
   charybdisGone(w: Whirlpool, feet: readonly F[]): void;
   /** The Signal shows: the view fades `at.alpha` in and out and drifts `at.x` (the hand-off). */
   signalIn(s: Signal): void;
   signalFound(s: Signal): void;
+  /** A new run: whatever was showing has gone with the last one. */
+  reset(): void;
 }
 
 export class WaveEvents<F extends FootState, P extends PizzaState> {
   constructor(private g: Game<F, P>) {}
+
+  /** A new run (the game clock is cleared with it: the last run's events have gone). */
+  reset(): void {
+    this.look.reset();
+  }
 
   private get look(): EventsLook<F> {
     return this.g.look.events;
@@ -219,10 +228,12 @@ export class WaveEvents<F extends FootState, P extends PizzaState> {
         this.look.flyerAt(fl, k);
       },
       onComplete: () => {
-        if (fl.done) return;
-        fl.done = true;
-        this.missed(id);
-        this.look.flyerGone(fl, false);
+        if (!fl.done) {
+          fl.done = true;
+          this.missed(id);
+          this.look.flyerGone(fl, false);
+        }
+        this.look.flyerOver(fl);
       },
     });
     g.addClickable({
@@ -382,10 +393,12 @@ export class WaveEvents<F extends FootState, P extends PizzaState> {
         this.look.flyerAt(fl, k);
       },
       onComplete: () => {
-        if (fl.done) return;
-        fl.done = true;
-        this.missed('sighting');
-        this.look.flyerGone(fl, false);
+        if (!fl.done) {
+          fl.done = true;
+          this.missed('sighting');
+          this.look.flyerGone(fl, false);
+        }
+        this.look.flyerOver(fl);
       },
     });
     g.addClickable({
@@ -436,11 +449,11 @@ export class WaveEvents<F extends FootState, P extends PizzaState> {
         w.t += dt;
         // the pull: feet drift towards the eye; the peel is dragged too
         const pull = Math.min(1, w.t / 1.2);
+        this.look.charybdisTick(w, dt, pull, g.feet);
         for (const f of g.feet) {
           if (!f.alive || f.isBossLike || f.y < 0) continue;
           f.x += (CH.x - f.x) * dt * 0.9 * pull;
         }
-        this.look.charybdisTick(w, dt, pull, g.feet);
         const ptr = g.peel.pointer;
         const px = CH.x - ptr.x;
         const py = CH.y - 120 - ptr.y;

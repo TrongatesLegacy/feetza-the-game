@@ -512,6 +512,7 @@ export class Game<F extends FootState, P extends PizzaState> {
   reset(): void {
     this.run = new Run();
     this.flow.reset();
+    this.events.reset();
     this.tally = new DmgTally();
     this.momentum = new Momentum(() => this.run.heatStats);
     this.tipLog = [];

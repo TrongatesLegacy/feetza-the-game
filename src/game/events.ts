@@ -131,7 +131,6 @@ export function eventsLook(a: Arena): EventsLook<Foot> {
     },
     flyerGone: (fl, caught) => {
       const p = flyers.get(fl)!;
-      flyers.delete(fl);
       const all = [p.img, ...p.followers.map((f) => f.img)];
       if (fl.id !== 'sighting') {
         if (caught) {
@@ -143,6 +142,7 @@ export function eventsLook(a: Arena): EventsLook<Foot> {
       if (caught) a.sc.tweens.add({ targets: all, y: -200, alpha: 0, duration: 600, ease: 'Back.In', onComplete: () => all.forEach((o) => o.destroy()) });
       else a.sc.tweens.add({ targets: all, alpha: 0, duration: 250, onComplete: () => all.forEach((o) => o.destroy()) });
     },
+    flyerOver: (fl) => void flyers.delete(fl),
     chestIn: (c) => {
       const img = a.sc.add.image(c.x, -200, 'ev_chest').setScale(0.9);
       a.fxLayer.add(img);
@@ -242,8 +242,26 @@ export function eventsLook(a: Arena): EventsLook<Foot> {
       // on Phaser's time still, as they always have)
       const at = s.at;
       aliasTweens(img, at);
-      sc.tweens.add({ targets: at, alpha: 0.75, duration: 900, yoyo: true, hold: 4200, onUpdate: () => img.active && img.setAlpha(at.alpha), onComplete: () => !s.done && img.destroy() });
+      sc.tweens.add({
+        targets: at,
+        alpha: 0.75,
+        duration: 900,
+        yoyo: true,
+        hold: 4200,
+        onUpdate: () => img.active && img.setAlpha(at.alpha),
+        onComplete: () => {
+          if (s.done) return;
+          img.destroy();
+          signals.delete(s);
+        },
+      });
       sc.tweens.add({ targets: at, x: x + 40, duration: 6000, onUpdate: () => img.active && (img.x = at.x) });
+    },
+    reset: () => {
+      flyers.clear();
+      chests.clear();
+      pools.clear();
+      signals.clear();
     },
     signalFound: (s) => {
       const img = signals.get(s)!;
