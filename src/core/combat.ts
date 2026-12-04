@@ -940,7 +940,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     if (!this.g.alivePizzas().length && !rises) {
       this.g.clock.after(1300, () => {
         // The Very First Slice: once a run the table survives the loss that would end it (after everything else)
-        if (!this.g.alivePizzas().length && !this.g.perkKit.legends.act10.lastStand()) this.g.host.gameOver();
+        if (!this.g.alivePizzas().length && !this.g.perkKit.legends.act10.lastStand()) this.g.flow.gameOver();
       });
     }
   }

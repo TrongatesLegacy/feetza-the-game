@@ -220,8 +220,8 @@ export class Waves<F extends FootState, P extends PizzaState> {
     g.look.bossArrived(f);
     // the current phase gets its own introduction (after the first-time phases card, if that shows)
     const mv = g.director.moveOf(f);
-    g.host.introCard('phases', () => {
-      if (mv && f.alive) g.host.phaseBanner(f, mv.name, mv.info);
+    g.flow.introCard('phases', () => {
+      if (mv && f.alive) g.flow.phaseBanner(f, mv.name, mv.info);
     });
   }
 
@@ -256,10 +256,10 @@ export class Waves<F extends FootState, P extends PizzaState> {
     g.director.attach(f);
     g.look.miniArrived(f);
     const mv = g.director.moveOf(f);
-    g.host.introCard('mini', () => {
+    g.flow.introCard('mini', () => {
       // its first phase's card (the first time), then a short banner; or the banner that explains the move
       if (mv && f.alive) {
-        if (!g.host.phaseCard(f, () => f.alive && g.look.banner('MINI-BOSS!', `${t.name} · ${mv.name}`, 'boss'))) g.look.banner('MINI-BOSS!', `${t.name} · ${mv.name}`, 'boss', mv.info);
+        if (!g.flow.phaseCard(f, () => f.alive && g.look.banner('MINI-BOSS!', `${t.name} · ${mv.name}`, 'boss'))) g.look.banner('MINI-BOSS!', `${t.name} · ${mv.name}`, 'boss', mv.info);
       } else g.look.banner('MINI-BOSS!', t.name, 'boss');
     });
   }
@@ -540,11 +540,11 @@ export class Waves<F extends FootState, P extends PizzaState> {
     g.shop.checkMilestones();
     // the journey's end is the full victory (endless can keep going from it); every other act ends on ACT COMPLETE
     if (boss && waveInJourney(n) === JOURNEY_WAVES) {
-      g.clock.after(2400, () => g.host.victory());
+      g.clock.after(2400, () => g.flow.victory());
       return;
     }
     if (boss && isActEnd(n)) {
-      g.clock.after(2400, () => g.host.actComplete(n));
+      g.clock.after(2400, () => g.flow.actComplete(n));
       return;
     }
     this.afterEvents(boss ? 2400 : 1700, () => g.shop.open(boss));
@@ -612,6 +612,6 @@ export class Waves<F extends FootState, P extends PizzaState> {
       }
     }
     if (anyStale) g.build.recompute();
-    if (anyLow || anyStale) g.host.introCard('freshness');
+    if (anyLow || anyStale) g.flow.introCard('freshness');
   }
 }

@@ -31,7 +31,7 @@ import { bossAttached, bossPhased } from '../game/view/bosses/director';
 import { BossViews } from '../game/view/bosses';
 import '../game/view/bosses/fights';
 import { measureHudKeepOut } from '../game/hudKeepOut';
-import { PHASE_CARDS_OFF, phaseCardFor, phaseCardsOn, phaseSeenKey } from '../game/phaseCards';
+import { phaseCardFor } from '../game/phaseCards';
 import { eventName, startEvent, type EventId } from '../game/events';
 import { Foot } from '../game/Foot';
 import { Fx } from '../game/Fx';
@@ -39,7 +39,7 @@ import { Pizza, pizzaHooks } from '../game/Pizza';
 import { ALIVE_SFX, aliveHooks } from '../game/pizzaAlive';
 import { Projectiles } from '../game/projectiles';
 import { endlessPlus, LOCATION_AMBIENCE, LOCATION_MUSIC, milestoneProgress, backdropFor, bossMusic, isBossWave, isMiniWave, locationFor, loopOf, waveInStage, footPool, type WavePlan, bossFor, miniFor } from '../game/Run';
-import type { RunSnapshot } from '../game/snapshot';
+import type { RunFlowLook, RunStart } from '../core/runFlow';
 import { audio, bossSfx, heroSfx } from '../systems/audio';
 import { setRunSmack } from '../game/smacks';
 import { pad } from '../systems/gamepad';
@@ -100,25 +100,8 @@ import { Route } from '../data/pizzaNames';
 /** In `save.seenIntros`: the momentum tip has been shown (once per save). */
 const MOMENTUM_TIP = 'tip:momentum';
 
-export interface GameStart {
-  lineup?: string[];
-  heat?: HeatId;
-  /** Dev only: start at wave 31 with a starter kit (the old Act 2 start; the new-run screen no longer offers it). */
-  act2?: boolean;
-  /** Dev only: start in the shop before `wave` with a starter kit sized for that wave (5 pizzas, toppings, tips). */
-  kit?: boolean;
-  /** Keep going past the journey's end (endless) instead of ending the run there. */
-  endless?: boolean;
-  /** Endless+: from wave 101 every place, boss and foot is shuffled (unlocked by beating wave 100). */
-  endlessPlus?: boolean;
-  /** Resume a saved run (or a dev scenario) in its shop. */
-  snapshot?: RunSnapshot;
-  /** Dev: jump straight to a boss or mini-boss, optionally at a health fraction. */
-  boss?: { id: string; hp?: number };
-  /** Dev: begin at this wave with this many tips. */
-  wave?: number;
-  tips?: number;
-}
+/** How a run starts (src/core/runFlow.ts). */
+export type GameStart = RunStart;
 
 /** Feet a boss or mini-boss brings on from outside the wave's pool: the ones its fight is known to call up (the
  * Phantom King's echoes, the Sole Proprietor's collection agents), its crew or escort (BOSS_CREW, MINI_ESCORT) and
@@ -312,7 +295,9 @@ export class GameScene extends Phaser.Scene implements Arena {
         if (import.meta.env.DEV) console.error(msg);
       },
       rollDrop: (ev, x, y) => this.rollDrop(ev, x, y),
-      gameOver: () => this.gameOver(),
+      beginRunGoals: () => this.beginRunGoals(),
+      peelGoals: () => void checkPeelAchievements(),
+      possess: (p) => this.possess(p),
       logSmack: (x, y, blocked, result) => this.logSmack(x, y, blocked, result),
       peelAchievements: () => this.peelToasts(checkPeelAchievements()),
       shinyPeel: (id) => {
@@ -334,17 +319,12 @@ export class GameScene extends Phaser.Scene implements Arena {
           }, wait);
         }
       },
-      introCard: (id, after) => this.introCard(id, after),
-      phaseCard: (f, after) => this.phaseCard(f, after),
-      phaseBanner: (f, name, info) => this.phaseBanner(f, name, info),
       peelAchievementsSoon: () => this.time.delayedCall(1200, () => this.peelToasts(checkPeelAchievements())),
       placePeelNear: (where) => {
         if (!hasPeel(`place:${where}`) && (save.stageWaves[where] ?? 0) >= 6) void placePeelReady(`place:${where}`);
       },
       evictArt: (n) => this.evictArt(n),
       warmFeet: (n, plan) => this.warmFeet(n, plan),
-      victory: () => this.victory(),
-      actComplete: (n) => this.actComplete(n),
       makePizza: (type, x, y, scale, slices) => new Pizza(this, this.pizzaLayer, type, x, y, scale, slices),
       takeBuyout: () => {
         const b = finaleState.buyout;
@@ -372,7 +352,6 @@ export class GameScene extends Phaser.Scene implements Arena {
         });
         return false;
       },
-      actScreenUp: () => !!this.actEl,
     };
   }
 
@@ -726,6 +705,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       },
       perkFrozen: (p) => this.fx.quip(p.x, p.surfaceY - 120, 'PERK FROZEN!', '#a8dcff', 36),
       heroFeet: heroFeetLook(this),
+      flow: this.flowLook(),
     };
   }
 
@@ -835,14 +815,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       aliveHooks.layer = undefined;
       aliveHooks.bossFight = undefined;
     });
-    finaleState.buyout = false;
-
-    const snap = this.start.snapshot;
-    if (snap) this.core.saves.restore(snap);
-    else {
-      const ids = this.start.act2 || this.start.kit ? randomLineup(5) : this.start.lineup?.length ? this.start.lineup : randomLineup(setupOf(save.meta, Setup.Pizzas));
-      this.core.shop.startTable(ids);
-    }
+    this.core.flow.table(this.start);
 
     // cursor peel
     // the equipped peel brings the ability; a worn look (if any) only changes how it looks
@@ -881,15 +854,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     });
     this.events.once('shutdown', offSettings);
 
-    if (!snap) this.core.begin({ endless: !!this.start.endless, endlessPlus: !!this.start.endlessPlus, kit: this.start.act2 || this.start.kit ? this.kitWave() : null, act2: !!this.start.act2, tips: this.start.tips });
-    // where every goal stands as the run begins, for the end-of-run summary
-    if (!this.core.run.startPeels) this.beginRunGoals();
-    this.core.build.recompute();
-    this.core.syncPerkWave(this.core.run.wave + 1);
+    this.core.flow.begin(this.start);
     this.events.once('shutdown', () => setPerkWave(null));
-    this.core.heroT.firstWave = snap ? snap.wave + 1 : this.start.act2 || this.start.kit ? this.kitWave() : (this.start.wave ?? 1);
-    this.core.heroT.coins = this.core.run.coins;
-    this.core.tracker.emit('runStart', {});
 
     // input
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.movePointer(p));
@@ -932,39 +898,9 @@ export class GameScene extends Phaser.Scene implements Arena {
     ui.hud.setBoss(null);
     audio.duck(1);
     this.cameras.main.fadeIn(500, 18, 10, 6);
-    this.core.tutorial = !save.tutorialDone && !snap && !this.start.act2 && !this.start.kit;
     pad.onPlay = (ev) => this.padInput(ev);
 
-    if (snap) {
-      // resume in the shop of the wave that was cleared
-      this.core.waves.showLocation(snap.wave, true);
-      const rs = snap.shop;
-      const cards = rs?.cards.map((id) => UPGRADE_BY_ID[id]).filter(Boolean);
-      this.core.freeRerollsLeft = rs ? rs.freeRerolls : this.core.run.stats.freeRerolls;
-      const keep = rs && cards?.length ? { cards, sold: new Set(rs.sold), free: rs.free, goldenBought: rs.goldenBought, lastStand: rs.lastStand } : undefined;
-      // saved on the ACT COMPLETE (or endless victory) screen: back to it, then its shop
-      if (snap.actPending && !rs) {
-        // the victory screen was saved after the ending played: Continue goes straight back to it
-        if (waveInJourney(snap.wave) === JOURNEY_WAVES) this.endingShown = true;
-        this.core.clock.after(500, () => (waveInJourney(snap.wave) === JOURNEY_WAVES ? this.victory() : this.actComplete(snap.wave)));
-      } else this.core.clock.after(500, () => this.core.shop.open(rs?.bossReward ?? isBossWave(snap.wave), keep, 'WELCOME BACK!'));
-    } else if ((this.start.act2 || this.start.kit) && !this.start.boss) {
-      const kw = this.kitWave();
-      this.core.run.wave = kw - 1;
-      this.core.waves.showLocation(kw, true);
-      this.core.clock.after(600, () => this.core.shop.open(isBossWave(kw - 1), undefined, `${actName(actOf(kw)).toUpperCase()} · STOCK UP`));
-    } else if (this.start.boss) {
-      const id = this.start.boss.id;
-      const t = FOOT_BY_ID[id];
-      const wave = t?.minWave ?? 5;
-      this.core.clock.after(700, () => this.core.waves.beginWave(wave, this.start.boss));
-    } else {
-      // the opening wave's feet start building now, in the moments before it begins (and the art the title screen
-      // made that this stage won't use goes)
-      this.evictArt(this.start.wave ?? 1);
-      this.warmFeet(this.start.wave ?? 1);
-      this.core.clock.after(700, () => this.core.waves.beginWave(this.start.wave ?? 1));
-    }
+    this.core.flow.open(this.start);
   }
 
   private resetState(): void {
@@ -974,24 +910,13 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.olives = new Map();
     this.hitboxes = null;
     this.leaving = false;
-    this.cardOk = null;
-    this.cardQueue = [];
     this.displayCoins = 0;
     this.slamHinted = false;
     this.shopEl = null;
     // a restart reuses the scene: the last run's end-of-act screen goes with it (and its victory clock stop: the core's)
     this.actEl = null;
     this.tweens.timeScale = 1;
-    // the rest of the per-run bookkeeping: the ending (the slam's stamp, the procs and the shop a Continue resumed
-    // into are the core's own: Game.reset)
-    this.endingShown = false;
   }
-
-  /** Dev starts: the wave a kit start begins at (31 for the old Act 2 start). */
-  private kitWave(): number {
-    return this.start.act2 ? 31 : Math.max(2, this.start.wave ?? 31);
-  }
-
 
   tintGrade(hex: string, ms: number): void {
     const to = Phaser.Display.Color.HexStringToColor(hex);
@@ -1106,7 +1031,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         save.seenEvents.push(ev);
         persist();
         ui.hud.toast(null, 'NEW EVENT', `${eventName(ev)}: smack it if you can spare the time`);
-        this.introCard('events');
+        this.core.flow.introCard('events');
       },
     });
   }
@@ -1492,110 +1417,58 @@ export class GameScene extends Phaser.Scene implements Arena {
     }
   }
 
-  // ——— Onboarding ———
-  /** A first-time card; `after` runs once it's closed (or straight away if it isn't shown). */
-  private introCard(id: 'kinds' | 'swap' | 'freshness' | 'phases' | 'mini' | 'events' | 'golden' | 'tiers' | 'rebake' | 'sungap', after?: () => void): void {
-    if (save.seenIntros.includes(id) || (id === 'freshness' && this.core.run.heatStats.freshDrain <= 0)) {
-      after?.();
-      return;
-    }
-    save.seenIntros.push(id);
-    persist();
-    // in the shop nothing is running: the card just opens over it
-    if (this.core.inUpgrade) {
-      ui.intro(id, () => after?.());
-      return;
-    }
-    this.fightCard((closed) => {
-      const el = ui.intro(id, () => {
-        after?.();
-        closed();
-      });
-      return () => el.querySelector<HTMLButtonElement>('.row .btn')?.click();
-    });
-  }
-
-  /** The card pausing the fight (an intro card or a phase card): Esc presses its OK. */
-  private cardOk: (() => void) | null = null;
-  /** Cards waiting for the one on screen to close (a mini-boss and the boss changing phase on the same smack). */
-  private cardQueue: (() => void)[] = [];
-
-  /** Pause the fight for a card, one at a time. `open` shows it, calls `closed` once it's dismissed (after its own
-   *  follow-up, so a card that leads to another keeps the fight paused) and returns a function that presses its OK. */
-  private fightCard(open: (closed: () => void) => () => void): void {
-    if (this.cardOk) {
-      this.cardQueue.push(() => this.fightCard(open));
-      return;
-    }
-    this.core.paused = true;
-    this.scene.pause();
-    audio.duck(0.45);
-    let done = false;
-    this.cardOk = () => {};
-    this.cardOk = open(() => {
-      if (done) return;
-      done = true;
-      this.cardOk = null;
-      const next = this.cardQueue.shift();
-      if (next) {
-        next();
-        if (this.cardOk) return;
-      }
-      if (this.core.over) return;
-      this.core.paused = false;
-      this.scene.resume();
-      audio.duck(1);
-    });
-  }
-
-  /** The run is ending with a card up (the last pizza fell on the same frame a phase card opened): forget the card
-   *  and its queue, and let the scene run again, so the game over plays out. */
-  private dropCards(): void {
-    if (!this.cardOk && !this.cardQueue.length) return;
-    this.cardOk = null;
-    this.cardQueue = [];
-    this.core.paused = false;
-    if (this.scene.isPaused()) this.scene.resume();
-    audio.duck(1);
-  }
-
-  /** A boss reached a new phase (Arena). The first time a player meets it, a card pauses the fight to show what
-   *  to hit, then a short banner; after that (or with phase cards off), the explained banner. */
-  phaseBanner(f: Foot, name: string, info: string): void {
-    // (an extra of a boss changes phase quietly: its own bar shows it)
-    if (f !== this.core.bossFoot && f !== this.core.miniFoot && f.brain.extraBoss) return;
-    if (!this.phaseCard(f, () => f.alive && this.banner(`PHASE ${f.phase}`, name, 'phase'))) this.banner(`PHASE ${f.phase}`, name, 'phase', info);
-  }
-
-  /** Show this boss phase's card if the player hasn't seen it (and hasn't turned the cards off). `after` runs once
-   *  it's closed. False (and `after` doesn't run) when there's no card to show. */
-  private phaseCard(f: Foot, after: () => void): boolean {
-    if (!phaseCardsOn() || this.core.over || !f.alive || (f !== this.core.bossFoot && f !== this.core.miniFoot)) return false;
-    const id = f.type.id;
-    const phase = f.phase;
-    const key = phaseSeenKey(id, phase);
-    if (save.seenIntros.includes(key)) return false;
-    const card = phaseCardFor(id, phase, this.core.director.phaseCount(f), this.core.run.heat);
-    if (!card) return false;
-    this.fightCard((closed) => {
-      // (a card waiting in line for a boss that has gone since: skip it, still unseen)
-      if (!f.alive || this.core.over) {
-        queueMicrotask(closed);
-        return () => {};
-      }
-      if (!save.seenIntros.includes(key)) save.seenIntros.push(key);
-      persist();
-      const c = ui.phaseCard(card, (off) => {
-        if (off && phaseCardsOn()) {
-          save.seenIntros.push(PHASE_CARDS_OFF);
-          persist();
+  // ——— The run's flow's looks (its rules: src/core/runFlow.ts) ———
+  /** The cards, the run's ends and its screens, drawn as the scene drew them; their buttons call the flow back. */
+  private flowLook(): RunFlowLook<Foot> {
+    return {
+      cardPause: (on) => {
+        if (on) {
+          this.scene.pause();
+          audio.duck(0.45);
+          return;
         }
-        after();
-        closed();
-      });
-      return c.ok;
-    });
-    return true;
+        if (this.scene.isPaused()) this.scene.resume();
+        audio.duck(1);
+      },
+      intro: (id, closed) => {
+        const el = ui.intro(id, closed);
+        return () => el.querySelector<HTMLButtonElement>('.row .btn')?.click();
+      },
+      phaseCard: (f, phases, heat) => {
+        const card = phaseCardFor(f.type.id, f.phase, phases, heat);
+        return card ? (done) => ui.phaseCard(card, done).ok : null;
+      },
+      actComplete: (n) => this.actComplete(n),
+      ending: (done) => {
+        ui.setPlaying(false);
+        playEnding(this, done);
+      },
+      victory: (legend) => this.victory(legend),
+      over: (quit) => {
+        this.actEl = null;
+        ui.closeAll();
+        ui.setPlaying(false);
+        ui.hud.setBoss(null);
+        ui.hud.tutorial(false);
+        if (!quit) {
+          audio.stop('music', 600);
+          audio.sfx('sfx_gameover');
+          this.time.delayedCall(900, () => audio.sting('music_gameover', 0.9));
+        } else audio.stop('music', 400);
+      },
+      overScreens: (o) => this.overScreens(o),
+      secondChance: (w, phase) => {
+        if (phase === 'closing') {
+          ui.closeAll();
+          return;
+        }
+        ui.setPlaying(true);
+        audio.duck(1);
+        ui.hud.banner('SECOND CHANCE', `Wave ${w} again`, 'loc');
+        const loc = locationFor(w);
+        audio.music(this, isBossWave(w) ? bossMusic(backdropFor(w) as ArenaId) : LOCATION_MUSIC[loc], 800);
+      },
+    };
   }
 
   // ——— Frame ———
@@ -1673,12 +1546,13 @@ export class GameScene extends Phaser.Scene implements Arena {
     const k = e.key.toLowerCase();
     pad.usedMouse();
     // a card pausing the fight: Esc (or P) presses its OK; nothing else reaches the game
-    if (this.cardOk) {
+    const cardOk = this.core.flow.cardOk;
+    if (cardOk) {
       // (Enter on a focused button already presses that button)
       const onBtn = document.activeElement instanceof HTMLButtonElement && !!document.activeElement.closest('.screen');
       if (k === 'escape' || k === 'p' || (k === 'enter' && !onBtn)) {
         e.preventDefault();
-        this.cardOk();
+        cardOk();
       }
       return;
     }
@@ -1738,7 +1612,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         ui.closeAll();
         this.scene.resume();
         this.core.paused = false;
-        this.gameOver(true);
+        this.core.flow.gameOver({ quit: true });
       },
       backLabel: this.actEl && !this.core.shop.cur ? 'BACK' : undefined,
       act: actName(actOf(Math.max(1, this.core.run.wave))),
@@ -1762,7 +1636,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   private leaveRun(): void {
     // the shop, or ACT COMPLETE (its clock has kept running since it was saved)
     if (this.core.inUpgrade && (this.core.shop.cur || this.actEl)) this.core.saves.save();
-    this.dropCards();
+    this.core.flow.dropCards();
     this.core.over = true;
     this.leaving = true;
     this.core.tracker.flush();
@@ -1787,51 +1661,11 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Menu'));
   }
 
-  private secondChanceCost(): number {
-    return 80 * 2 ** this.core.run.secondChances;
-  }
-
-  /** Replay the wave you lost with 3 pizzas at half slices. */
-  private useSecondChance(): void {
-    const cost = this.secondChanceCost();
-    if (save.crusts < cost) return;
-    save.crusts -= cost;
-    this.core.run.secondChances++;
-    persist();
-    ui.closeAll();
-    this.core.over = false;
-    const dead = [...this.core.pizzas].sort((a, b) => b.maxSlices - a.maxSlices).slice(0, 3);
-    for (const p of dead) {
-      p.revive(Math.ceil(p.maxSlices / 2));
-      p.setFresh(Math.max(p.fresh, 4));
-    }
-    for (const f of this.core.feet) if (f.alive) f.escape();
-    this.core.director.clear();
-    this.core.bossFoot = null;
-    this.core.miniFoot = null;
-    this.core.bossBar2 = null;
-    this.core.clickables = [];
-    this.possess(null);
-    this.core.build.recompute();
-    ui.setPlaying(true);
-    audio.duck(1);
-    ui.hud.banner('SECOND CHANCE', `Wave ${this.core.run.wave} again`, 'loc');
-    const w = this.core.run.wave;
-    this.core.clock.after(1800, () => this.core.waves.beginWave(w));
-    const loc = locationFor(w);
-    audio.music(this, isBossWave(w) ? bossMusic(backdropFor(w) as ArenaId) : LOCATION_MUSIC[loc], 800);
-  }
-
-  /** The finale's ending has played this run (the victory screen follows it). */
-  private endingShown = false;
-
   /** The ACT COMPLETE (or endless victory) screen, while it's up: the pause menu works over it. */
   private actEl: HTMLElement | null = null;
 
-  /** An act's last boss is down: celebrate, then keep going (to the boss shop) or bank the run. The clock keeps running, as in the shop. */
+  /** ACT COMPLETE's screen: keep going (to the boss shop) or bank the run. */
   private actComplete(n: number): void {
-    if (this.core.over) return;
-    this.core.inUpgrade = true;
     ui.setPlaying(false);
     audio.duck(0.55);
     audio.sting('music_act', 0.9);
@@ -1855,34 +1689,23 @@ export class GameScene extends Phaser.Scene implements Arena {
         if (!this.actEl || this.core.paused) return;
         ui.close(this.actEl);
         this.actEl = null;
-        this.core.shop.open(true);
+        this.core.flow.keepGoing();
       },
       bank: () => {
         if (!this.actEl || this.core.paused) return;
         this.actEl = null;
-        this.gameOver(true, false, true);
+        this.core.flow.bank();
       },
       pause: () => this.togglePause(),
     });
-    this.core.saves.save();
   }
 
-  /** The journey's end: the full victory. The clock stops; endless runs can keep going (the journey again, harder). */
-  private victory(): void {
-    if (this.core.over) return;
-    this.core.inUpgrade = true;
+  /** The journey's victory screen (`legend`: the ending played first). Endless runs can keep going. */
+  private victory(legend: boolean): void {
     ui.setPlaying(false);
     const r = this.core.run;
-    // the Sole Proprietor Unbound's fall plays the ending first (the first time through the journey)
-    if (bossFor(r.wave) === 'soleunbound' && loopOf(r.wave) === 0 && !this.endingShown) {
-      this.endingShown = true;
-      this.core.timerStopped = true;
-      playEnding(this, () => this.victory());
-      return;
-    }
     audio.stop('music', 600);
     this.time.delayedCall(300, () => audio.sting('music_victory', 1));
-    this.core.timerStopped = true;
     const secs = r.elapsed;
     const finalBoss = FOOT_BY_ID[bossFor(r.wave)];
     const el = ui.victory({
@@ -1894,10 +1717,10 @@ export class GameScene extends Phaser.Scene implements Arena {
       bosses: r.bossesBeaten.length,
       heat: r.heatDef.name,
       crusts: r.crustsEarned(this.core.figOnTable()),
-      legend: this.endingShown,
+      legend,
       bank: () => {
         this.actEl = null;
-        this.gameOver(true, true);
+        this.core.flow.bankVictory();
       },
       keepGoing: r.endless
         ? () => {
@@ -1905,16 +1728,12 @@ export class GameScene extends Phaser.Scene implements Arena {
             if (!this.actEl || this.core.paused) return;
             ui.close(el);
             this.actEl = null;
-            this.core.timerStopped = false;
-            this.core.shop.open(true, undefined, 'ENDLESS MODE · STOCK UP');
+            this.core.flow.keepGoingEndless();
           }
         : null,
     });
-    // endless: the run goes on, so it saves here and the pause menu works over the screen
-    if (r.endless) {
-      this.actEl = el;
-      this.core.saves.save();
-    }
+    // endless: the pause menu works over the screen
+    if (r.endless) this.actEl = el;
   }
 
   /** Note the peels owned and every locked goal's progress as the run begins. */
@@ -1959,54 +1778,10 @@ export class GameScene extends Phaser.Scene implements Arena {
     };
   }
 
-  private gameOver(quit = false, victory = false, banked = false): void {
-    if (this.core.over) return;
-    this.dropCards();
-    this.actEl = null;
-    this.core.over = true;
-    this.core.waveActive = false;
-    this.core.throws.clear();
-    this.core.kit.hide();
-    this.core.inUpgrade = false;
-    this.core.run.combo = 0;
-    ui.closeAll();
-    ui.setPlaying(false);
-    ui.hud.setBoss(null);
-    ui.hud.tutorial(false);
-    this.core.director.clear();
+  /** The end-of-run screens (the run's end is the core's: RunFlow.gameOver), in real time: the run is over. */
+  private overScreens({ quit, victory, banked, canSecond }: { quit: boolean; victory: boolean; banked: boolean; canSecond: boolean }): void {
     const r = this.core.run;
-    if (!quit) {
-      this.core.slowMo = 1.2;
-      audio.stop('music', 600);
-      audio.sfx('sfx_gameover');
-      this.time.delayedCall(900, () => audio.sting('music_gameover', 0.9));
-    } else audio.stop('music', 400);
-    this.core.feetLeave();
-    const canSecond = !quit && !victory && !banked && this.core.run.heat !== 'inferno' && save.crusts >= this.secondChanceCost();
-    const finish = () => {
-      // the run really ends here, not before the Second Chance choice (taking it keeps the hero going)
-      this.core.tracker.emit('runEnd', { victory });
-      this.core.heroes.shutdown();
-      // bosses and events were banked as they happened; the score and waves pay out now
-      const crusts = r.crustsEarned(this.core.figOnTable());
-      // records are per heat, by wave (to 100); the retired wave-31 starts (dev only now) don't write any
-      const best = save.best[r.heat] ?? { score: 0, wave: 0 };
-      const newBest = !r.act2Start && r.score > best.score;
-      if (!r.act2Start) save.best[r.heat] = { score: Math.max(best.score, r.score), wave: Math.max(best.wave, r.wave) };
-      save.crusts += r.endCrusts(this.core.figOnTable());
-      save.runs++;
-      this.core.perkKit.runEnd(victory);
-      if (r.score > save.bestScore) save.bestScore = r.score;
-      if (r.wave > save.bestWave) save.bestWave = r.wave;
-      // the wave you went out on counts as reached (as it always has), so milestones come after the bests
-      this.core.shop.checkMilestones();
-      // peels earned on the last wave show on the summary
-      checkPeelAchievements();
-      save.tutorialDone = true;
-      save.run = null;
-      persist();
-      return { crusts, newBest };
-    };
+    const finish = () => this.core.flow.finish(victory);
     const secs = r.elapsed;
     // the end-of-run screens come up in real time (the run is over: nothing here is play)
     this.time.delayedCall(quit ? 200 : 2000, /* visual-only: the run summary and game-over screens (ui.gameOver is a DOM screen) */ () => {
@@ -2055,10 +1830,10 @@ export class GameScene extends Phaser.Scene implements Arena {
       if (canSecond) {
         ui.secondChance({
           wave: r.wave,
-          cost: this.secondChanceCost(),
+          cost: this.core.flow.secondChanceCost(),
           bank: save.crusts,
-          nextCost: this.secondChanceCost() * 2,
-          use: () => this.useSecondChance(),
+          nextCost: this.core.flow.secondChanceCost() * 2,
+          use: () => void this.core.flow.secondChance(),
           decline: () => {
             ui.closeAll();
             show();

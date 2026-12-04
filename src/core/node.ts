@@ -17,11 +17,11 @@ import { Game, type GameHost, type GameLook } from './game';
 import { PizzaState } from './pizza';
 import { heroKitHost, outbreakHost, perkKitArena, perkKitHost, runView, throwsHost, toppingKitHost } from './hosts';
 import { Throws } from './throws';
+import type { RunFlowLook, RunStart } from './runFlow';
 import { ToppingKit } from './toppingKit';
 import { ZombieOutbreak } from './outbreak';
 import { PizzaPerkKit } from './perkKit';
 import { HeroDirector } from './heroMoves';
-import { randomLineup } from './shop';
 import { CORE_FOOT_FX, coreActs, coreContentFrame, coreContentHooks } from './content';
 import type { LegendActs, LegendArena, LegendHost } from './legendHost';
 import { Act1Legends } from './legends1';
@@ -44,15 +44,11 @@ import { typeHas } from '../data/footTraits';
 import '../content/footKinds';
 import '../content/style';
 import type { HeatId } from '../data/difficulty';
-import { setupOf } from '../data/meta';
-import { Setup } from '../effects';
 import { HeroTracker } from '../game/heroGoals';
 import { setRunHeat } from '../game/heatRules';
 import { setNemesisPeel } from '../game/nemesis';
 import { PeelBus } from '../game/peelBus';
 import { setPerkWave } from '../data/perkWave';
-import { actName, actOf } from '../data/stages';
-import { isBossWave } from '../game/Run';
 import { phaseCardsMuted, save } from '../systems/save';
 
 /** A look that draws nothing: every member is a call that does nothing and returns nothing, and a member's members
@@ -135,8 +131,6 @@ const SHIELD_PAD = 12;
 /** The host with no page: what the scene answers, answered from state (or as the scene does with nothing to show). */
 function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, PizzaState> {
   const g = () => gr();
-  /** The ACT COMPLETE screen is up (only while its save is made: Keep Going is pressed at once). */
-  let actUp = false;
   return {
     // (the content's rules: src/core/content.ts)
     content: coreContentHooks(g),
@@ -148,17 +142,9 @@ function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, P
       throw new Error(msg);
     },
     rollDrop: () => {},
-    gameOver: () => {
-      const c = g();
-      if (c.over) return;
-      c.over = true;
-      c.waveActive = false;
-      c.inUpgrade = false;
-      c.run.combo = 0;
-      c.kit.hide();
-      c.director.clear();
-      c.feetLeave();
-    },
+    beginRunGoals: () => {},
+    peelGoals: () => {},
+    possess: (p) => g().possess(p),
     logSmack: () => {},
     peelAchievements: () => {},
     shinyPeel: () => {},
@@ -173,35 +159,14 @@ function nodeHost(gr: () => NodeGame, real: () => number): GameHost<FootState, P
     signal: () => {},
     startWaveEvent: () => {},
     newFootCard: () => {},
-    introCard: (_id, after) => after?.(),
-    phaseCard: () => false,
-    phaseBanner: () => {},
     peelAchievementsSoon: () => {},
     placePeelNear: () => {},
     evictArt: () => {},
     warmFeet: () => {},
-    // the journey's end: the run waits on its victory screen with the clock stopped (the bot calls it a win)
-    victory: () => {
-      const c = g();
-      if (c.over) return;
-      c.inUpgrade = true;
-      c.timerStopped = true;
-    },
-    // ACT COMPLETE (the scene's screen, saved with it up), then Keep Going: the boss shop
-    actComplete: () => {
-      const c = g();
-      if (c.over) return;
-      c.inUpgrade = true;
-      actUp = true;
-      c.saves.save();
-      actUp = false;
-      c.shop.open(true);
-    },
     makePizza: (type, x, y, scale, slices) => new PizzaState(type, x, y, scale, slices, () => g().clock),
     takeBuyout: () => false,
     realTimer: (_ms, fn) => fn(),
     stageReady: () => true,
-    actScreenUp: () => actUp,
   };
 }
 
@@ -215,13 +180,27 @@ export function nodeGame(o: NodeStart, real: () => number): NodeGame {
     // (the shop's one window the bot meets: a pizza bought with the table full goes on a new plate, or over the
     // first lost one)
     swapPicker: (w) => w.onChoose(w.canAdd ? -1 : Math.max(0, w.current.findIndex((p) => p.dead))),
+    // (the run's flow with no page: a card is taken as seen at once, a phase card never shows (they're muted, as in
+    // the sim), the ending plays at once; ACT COMPLETE's and the victory's screens wait for the bot, the run's end
+    // shows nothing)
+    flow: nullLook<RunFlowLook<FootState>>({
+      intro: (_id, closed) => {
+        closed();
+        return () => {};
+      },
+      phaseCard: () => null,
+      ending: (done) => done(),
+    }),
   });
   const g: NodeGame = new Game<FootState, PizzaState>(
     nodeHost(() => game!, real),
     look,
   );
   game = g;
+  // (the sim's save: a player past the tutorial who has seen the first-time cards, phase cards muted)
   phaseCardsMuted.on = true;
+  save.tutorialDone = true;
+  save.seenIntros = ['shop', 'kinds', 'swap', 'freshness', 'phases', 'mini', 'events', 'golden'];
   g.reset();
   g.clock.clear();
   g.run.heat = o.heat;
@@ -246,22 +225,11 @@ export function nodeGame(o: NodeStart, real: () => number): NodeGame {
     g.tracker.emit('revive', { onTable: () => !p.dead && g.pizzas.includes(p) });
     if (n) g.tracker.emit('healed', { n });
   };
-  const kw = Math.max(2, o.wave ?? 31);
-  g.shop.startTable(o.kit ? randomLineup(5) : o.lineup?.length ? o.lineup : randomLineup(setupOf(save.meta, Setup.Pizzas)));
+  const start: RunStart = { heat: o.heat, lineup: o.lineup, kit: o.kit, wave: o.wave };
+  g.flow.table(start);
   g.peel.begin('classic', 0xffd23f, true);
-  g.begin({ endless: false, endlessPlus: false, kit: o.kit ? kw : null, act2: false });
-  g.build.recompute();
-  g.syncPerkWave(g.run.wave + 1);
-  g.heroT.firstWave = o.kit ? kw : (o.wave ?? 1);
-  g.heroT.coins = g.run.coins;
-  g.tracker.emit('runStart', {});
-  g.tutorial = false;
-  if (o.kit) {
-    // (as the scene opens a kit start: the stage shown, then its shop)
-    g.run.wave = kw - 1;
-    g.waves.showLocation(kw, true);
-    g.clock.after(600, () => g.shop.open(isBossWave(kw - 1), undefined, `${actName(actOf(kw)).toUpperCase()} · STOCK UP`));
-  } else g.clock.after(700, () => g.waves.beginWave(o.wave ?? 1));
+  g.flow.begin(start);
+  g.flow.open(start);
   return g;
 }
 
@@ -366,7 +334,8 @@ export function playNode(o: NodeRun): NodeResult {
       }
       if (actMs < rate) continue;
       actMs = 0;
-      if (g.inUpgrade && g.shop.cur) {
+      if (g.flow.actUp && !g.shop.cur) g.flow.keepGoing();
+      else if (g.inUpgrade && g.shop.cur) {
         // (last pizza standing: the counter's free pizza first)
         if (g.shop.lastStandOpen() && g.shop.cur.counter.length) g.shop.buyPizza(g.shop.cur.counter[0].id);
         g.shop.next();

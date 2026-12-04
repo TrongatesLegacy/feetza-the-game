@@ -69,6 +69,7 @@ import { Waves } from './waves';
 import type { BossBeat } from './bosses/beats';
 import { BossDirector } from './bosses/director';
 import type { HeroFeetLook } from './heroFeet';
+import { RunFlow, type RunFlowLook } from './runFlow';
 
 /** The effects layer's pictures (src/game/Fx.ts), as the rules name them. */
 export interface FxLook {
@@ -268,6 +269,8 @@ export interface GameLook<F extends FootState, P extends PizzaState> {
   perkFrozen(p: P): void;
   /** Bat Feet's and Spider Socks' looks (src/core/heroFeet.ts). */
   heroFeet: HeroFeetLook;
+  /** The run's flow's screens and cards (src/core/runFlow.ts). */
+  flow: RunFlowLook<F>;
 }
 
 /** The content's own hooks into a hit, a kill and a stomp (src/game/contentFx.ts: the acts' looks and rules). */
@@ -302,7 +305,12 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   devError(msg: string): void;
   /** A wave event's rare drop rolled (at x, y). */
   rollDrop(ev: EventId, x: number, y: number): void;
-  gameOver(): void;
+  /** Where every peel's and milestone's goal stands as the run begins (the end-of-run summary's), and the peels the
+   *  run's end earned (no toasts: the summary shows them). */
+  beginRunGoals(): void;
+  peelGoals(): void;
+  /** A pizza possessed (null: let go), unless the scene has gone. */
+  possess(p: P | null): void;
   /** Dev: the smack log and the hitbox overlay (src/game/smackLog.ts). */
   logSmack(x: number, y: number, blocked: string | undefined, result: string | undefined): void;
   /** New peels unlocked (their toasts). */
@@ -322,11 +330,6 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   startWaveEvent(id: EventId): void;
   /** The first sighting of a foot: its NEW FOOT card (and the slow-down as it shows). */
   newFootCard(type: FootType): void;
-  /** A first-time card (`after` once it's closed). */
-  introCard(id: 'phases' | 'mini' | 'freshness' | 'kinds' | 'golden' | 'tiers' | 'rebake' | 'swap' | 'sungap', after?: () => void): void;
-  /** A boss phase's card the first time it's met (false: none to show). */
-  phaseCard(f: F, after: () => void): boolean;
-  phaseBanner(f: F, name: string, info: string): void;
   /** New peels unlocked (their toasts) a moment after a wave clears, and the next place peel's window painted ahead
    *  of its unlock. */
   peelAchievementsSoon(): void;
@@ -334,8 +337,6 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   /** The stage's art: let go of what the next stage won't use, warm what it will. */
   evictArt(n: number): void;
   warmFeet(n: number, plan?: WavePlan): void;
-  victory(): void;
-  actComplete(n: number): void;
   /** A pizza with its picture, in the scene's pizza layer. */
   makePizza(type: PizzaType, x: number, y: number, scale: number, slices: number): P;
   /** The Sole Proprietor bought the next shop out (wave 95): read and cleared (src/game/finale.ts). */
@@ -345,8 +346,6 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   /** The next stage's backdrop is ready from its pack (or has been given up on); false: it's waiting, with a note, and
    *  calls `retry` once it's in. */
   stageReady(bd: BackdropId, retry: () => void): boolean;
-  /** The ACT COMPLETE (or endless victory) screen is up (a save made now comes back to it). */
-  actScreenUp(): boolean;
 }
 
 /** The world's fixed step: 60 a second. */
@@ -380,6 +379,8 @@ export class Game<F extends FootState, P extends PizzaState> {
   readonly passives: Passives<F, P>;
   /** The bosses' director: every fight on the field (src/core/bosses/director.ts). */
   readonly director: BossDirector<F, P>;
+  /** The run's flow: its set-up and opening, the cards' pauses, the acts' ends, the victory and the run's end. */
+  readonly flow: RunFlow<F, P>;
 
   run!: Run;
   pizzas: P[] = [];
@@ -511,11 +512,13 @@ export class Game<F extends FootState, P extends PizzaState> {
     this.build = new Build(this);
     this.passives = new Passives(this);
     this.director = new BossDirector(this);
+    this.flow = new RunFlow(this);
   }
 
   /** A fresh run (the scene is reused between runs). The clock is cleared by the scene as it binds it. */
   reset(): void {
     this.run = new Run();
+    this.flow.reset();
     this.tally = new DmgTally();
     this.momentum = new Momentum(() => this.run.heatStats);
     this.tipLog = [];

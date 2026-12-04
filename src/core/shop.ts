@@ -321,10 +321,10 @@ export class Shop<F extends FootState, P extends PizzaState> {
     this.g.look.shopOpened(state);
     // a Pick or Peel Roulette bought before a reload is still waiting
     if (this.g.run.kit.pendingPick) this.g.clock.after(300, () => this.openPending());
-    if (cards.some((u) => kindOf(u) !== UpgradeKind.Permanent)) this.g.host.introCard('kinds');
-    if (save.crusts >= 25 && this.cur.state.golden.some((g) => g.available)) this.g.host.introCard('golden');
-    if (counter.some((o) => PIZZA_BY_ID[o.id] && PIZZA_BY_ID[o.id].rarity !== Rarity.Common)) this.g.host.introCard('tiers');
-    if (!this.g.run.heatStats.noRebake && this.g.pizzas.some((p) => p.dead)) this.g.host.introCard('rebake');
+    if (cards.some((u) => kindOf(u) !== UpgradeKind.Permanent)) this.g.flow.introCard('kinds');
+    if (save.crusts >= 25 && this.cur.state.golden.some((g) => g.available)) this.g.flow.introCard('golden');
+    if (counter.some((o) => PIZZA_BY_ID[o.id] && PIZZA_BY_ID[o.id].rarity !== Rarity.Common)) this.g.flow.introCard('tiers');
+    if (!this.g.run.heatStats.noRebake && this.g.pizzas.some((p) => p.dead)) this.g.flow.introCard('rebake');
   }
 
   /** Clearance Rack: one card that isn't free is half price. */
@@ -1083,7 +1083,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
       return;
     }
     // the swap window opens once its intro card is closed (straight away when that's been seen)
-    this.g.host.introCard('swap', () => this.g.look.swapPicker({
+    this.g.flow.introCard('swap', () => this.g.look.swapPicker({
       id,
       name: off.name,
       perk: off.perk,

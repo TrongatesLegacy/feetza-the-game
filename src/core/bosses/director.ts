@@ -138,7 +138,7 @@ export class BossDirector<F extends FootState, P extends PizzaState> {
     const name = b.names[f.phase - 1] || 'ENRAGED';
     const info = b.info[f.phase - 1] || ENRAGED_INFO;
     // the first time a player meets this phase, a card pauses the fight to show what to hit; otherwise the banner
-    this.g.host.phaseBanner(f, name, info);
+    this.g.flow.phaseBanner(f, name, info);
     this.bossMove(f, name, info);
     this.g.dramatic(0.7);
     // transform: it rears up, can't be hurt for a moment, and holds still (unless a move is moving it)

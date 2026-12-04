@@ -126,7 +126,7 @@ function sunFor(g: FightGame): Sun {
   suns.set(g.run, s);
   beat(g, { beat: 'sunUp', s });
   // the first time ever: a card on what the beam does to trolls (src/ui/bits.ts, INTROS.sungap)
-  g.host.introCard('sungap');
+  g.flow.introCard('sungap');
   return s;
 }
 

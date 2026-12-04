@@ -6,19 +6,15 @@
 
 import type { HeatId } from '../data/difficulty';
 import { FOOT_BY_ID } from '../data/feet';
-import { PHASE_CARDS_OFF, phaseCardsMuted, save } from '../systems/save';
+import { PHASE_CARDS_OFF } from '../systems/save';
 import { bossPhaseInfo } from './bosses';
 import { ENRAGED_INFO } from '../core/bosses/director';
 import { heatScale } from '../core/bosses/brain';
 
 export { PHASE_CARDS_OFF };
 
-/** In `save.seenIntros`: this phase of this boss has had its card. */
-export const phaseSeenKey = (id: string, phase: number): string => `phase:${id}:${phase}`;
-
-export function phaseCardsOn(): boolean {
-  return !phaseCardsMuted.on && !save.seenIntros.includes(PHASE_CARDS_OFF);
-}
+// (whether a phase's card shows and is seen: the run's flow's, src/core/runFlow.ts)
+export { phaseCardsOn, phaseSeenKey } from '../core/runFlow';
 
 export interface CardShow {
   key: string;

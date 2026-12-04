@@ -61,7 +61,7 @@ export class Saves<F extends FootState, P extends PizzaState> {
       endless: r.endless,
       endlessPlus: endlessPlus.on ? endlessPlus.seed : 0,
       actFrom: r.actFrom,
-      actPending: this.g.host.actScreenUp() && !this.g.shop.cur,
+      actPending: this.g.flow.actUp && !this.g.shop.cur,
       secondChances: r.secondChances,
       enhanceUses: r.enhanceUses,
       bought: [...r.bought],
