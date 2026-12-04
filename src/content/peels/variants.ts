@@ -1,6 +1,6 @@
 // Hero variants: upgraded hero peels, each earned by beating a boss with its base hero equipped. Every variant sits
 // beside its base peel in the locker (`after`), counts towards the God Peel like any hero, keeps its base's passive
-// and gets a stronger move with a twist. Their moves are in src/game/acts/variants.ts. The Dark Kneader, the first
+// and gets a stronger move with a twist. Their moves are in src/core/acts/variants.ts. The Dark Kneader, the first
 // of them, is in ./nemesis.ts. Parody names and looks of our own.
 //
 // - Kratos, Ghost of Sparta: beat Zeus 3 times with the Kratos Peel (Zeus only turns up with Kratos equipped).
@@ -152,7 +152,7 @@ function variantAbility(base: Ability, name: string, move: MoveId, says: Says, c
 /** An ability's passive part (what it declares after its own). */
 const passiveOf = (a: Ability): EffectData[] => a.effects.slice(1);
 
-/** A move's Endgame variant (registered as endgame_<move>, src/game/acts/variants.ts). */
+/** A move's Endgame variant (registered as endgame_<move>, src/core/acts/variants.ts). */
 function endgameMove(m: MoveId): MoveId {
   const id = `endgame_${m}` as MoveId;
   if (!Object.values(Move).includes(id)) throw new Error(`[peels] no Endgame move ${id} (src/data/moveNames.ts)`);

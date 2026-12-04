@@ -5,8 +5,6 @@
 
 import type { FootState } from '../../core/foot';
 import type { PizzaState } from '../../core/pizza';
-import type { HeroKit } from '../../core/heroKit';
-import type { HeroKitView } from '../heroView';
 import type { Foot } from '../Foot';
 import type { Pizza } from '../Pizza';
 
@@ -18,7 +16,3 @@ export const pizzaPic = (p: PizzaState): Pizza => p as Pizza;
 export const footPics = <L extends readonly FootState[]>(list: L): readonly Foot[] => list as readonly FootState[] as readonly Foot[];
 /** Pizzas' pictures, a list of them (no copy: every one is a Pizza). */
 export const pizzaPics = (list: readonly PizzaState[]): Pizza[] => list as Pizza[];
-/** The hero kit's view (its shared moments, layers and helpers): what the acts' hero moves (src/game/acts/variants.ts,
- *  gotham.ts, leonidas.ts) still draw with inline until stage 6 splits them. In the game
- *  every kit's look is a HeroKitView. */
-export const heroPic = (k: HeroKit): HeroKitView => k.look as HeroKitView;

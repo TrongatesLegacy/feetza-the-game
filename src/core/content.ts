@@ -22,6 +22,7 @@ import { actOf } from '../data/stages';
 // (the acts' hero moves register themselves with the hero kit)
 import './acts/gotham';
 import './acts/leonidas';
+import './acts/variants';
 
 export interface CoreFootFx {
   /** Its first step on the field. */

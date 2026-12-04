@@ -1,5 +1,5 @@
 // The hero and god moves an ability names (Action.Move(Move.HeatVision)): the ids their builders register under
-// (src/core/heroMoves.ts, src/core/godMoves.ts, src/game/acts/variants.ts; the Endgame variants' as endgame_<move>). A leaf, so the peel
+// (src/core/heroMoves.ts, src/core/godMoves.ts, src/core/acts/variants.ts; the Endgame variants' as endgame_<move>). A leaf, so the peel
 // files can import it; npm run golden checks every name has its move registered (src/devEffectsAudit.ts).
 
 export const Move = {

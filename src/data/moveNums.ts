@@ -56,7 +56,7 @@ export const MOVE_N = {
   stretchSmack: nums({ hit: Num.Mult(5) }),
   nutParade: nums({ squirrels: Num.Count(20), hit: Num.Mult(1) }),
   bulkSmash: nums({ sec: Num.Seconds(15), dmg: Num.Mult(2) }),
-  // ——— the hero variants (src/game/acts/variants.ts, gotham.ts, leonidas.ts) ———
+  // ——— the hero variants (src/core/acts/variants.ts, gotham.ts, leonidas.ts) ———
   darkFalls: nums({ sec: Num.Seconds(18), slow: Num.Percent(35), every: Num.Seconds(1.6), out: Num.Mult(2.5), back: Num.Mult(2.5), half: Num.Mult(1.5) }),
   heatVisionPrime: nums({ hit: Num.Mult(12), stun: Num.Seconds(1.5) }),
   suitUpInfinity: nums({ second: Num.Mult(2), sweep: Num.Mult(15) }),
@@ -65,7 +65,7 @@ export const MOVE_N = {
   lassoQueen: nums({ feet: Num.Count(3), stun: Num.Seconds(1.5), mark: Num.Mult(3), sec: Num.Seconds(8) }),
   holdTheLine: nums({ sec: Num.Seconds(10) }),
   holdHotGates: nums({ sec: Num.Seconds(14), shove: Num.Mult(2), block: Num.Mult(2) }),
-  /** Every Endgame variant's portals (src/game/acts/variants.ts). */
+  /** Every Endgame variant's portals (src/core/acts/variants.ts). */
   endgame: nums({ meter: Num.Mult(0.9), feet: Num.Count(5), hit: Num.Mult(3) }),
   // ——— the gods (src/core/godMoves.ts) ———
   spartaaa: nums({ sec: Num.Seconds(30), dmg: Num.Boost(2), reach: Num.Px(160), burn: Num.PerSec(1.5), burnSec: Num.Seconds(3) }),
