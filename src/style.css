@@ -4099,6 +4099,23 @@ body.reduced-motion *::after {
   background: #dff1ff !important;
 }
 
+/* the Peel Locker's tiles: the rank's tab hangs top left (src/ui/peelRank.css), so the LOOK tag joins the ON/NEW
+   tag top right (under it when both show), and a pizza peel's tier gem sits under the rank's tab */
+.peel-tile .tag.look {
+  left: auto;
+  right: 0.4em;
+}
+
+.peel-tile .tag + .tag.look {
+  top: 2em;
+}
+
+.peel-tile .pz-gem,
+.peel-tile .tag.look ~ .pz-gem {
+  top: 2.3em;
+  left: 0.6em;
+}
+
 /* on the run card the ability's description runs on after its name, small, so the card stays short */
 .peelbox .abl {
   display: block;

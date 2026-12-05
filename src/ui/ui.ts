@@ -329,7 +329,7 @@ function rankChipFor(peelId: string): HTMLElement | null {
 
 /** A peel's ability as parts: its kind pill, its name and what it does (for layouts that split them up). */
 function abilityBits(peelId: string): [HTMLElement, HTMLElement, string] {
-  if (peelId === 'classic') return [h('span', { class: 'chip' }, 'ACTIVE'), h('b', { class: 'abl-name' }, 'Peel Slam'), `${slamPrompt()} when the meter is full: smack every foot at once.`];
+  if (peelId === 'classic') return [h('span', { class: 'chip active' }, 'ACTIVE'), h('b', { class: 'abl-name' }, 'Peel Slam'), `${slamPrompt()} when the meter is full: smack every foot at once.`];
   const a = abilityFor(peelId);
   return [h('span', { class: `chip ${abilityKindLabel(a).toLowerCase()}` }, abilityKindLabel(a)), h('b', { class: 'abl-name' }, a.name), describeAbility(a)];
 }
@@ -2875,7 +2875,7 @@ class UI {
       }
       const img = h('img', { src: peelThumbURL(d.id, 300), alt: '' });
       const chips = [
-        h('span', { class: 'chip' }, owned ? '✅ Unlocked' : '🔒 Locked'),
+        h('span', { class: `chip status-chip ${owned ? 'is-owned' : 'is-locked'}` }, owned ? '✓ Unlocked' : '🔒 Locked'),
         d.shiny ? h('span', { class: 'chip shiny-chip' }, d.ultra ? '💎 Ultra rare' : '✨ Shiny') : null,
         worn ? h('span', { class: 'chip look-chip' }, '👕 Worn look') : null,
         // its rank within its role (src/game/peelRanks.ts)

@@ -260,20 +260,42 @@ body.reduced-motion .rk-s .rk-fx {
   transform: translateX(-12%);
 }
 
-/* where it sits: a thumbnail's bottom corner, clear of the handle, the tags and the pizza tier's gem */
+/* where it sits: a tab filling the thumbnail's top-left corner (its outer corner follows the card's rounded inner
+   edge, so it reads as part of the card; no drop shadow, only its own bevel). The ON/NEW and LOOK tags sit top right,
+   a pizza peel's tier gem under the tab. */
 .rk-at-tile {
   position: absolute;
-  top: 6.85em;
-  right: 0.5em;
+  top: 0;
+  left: 0;
   z-index: 3;
   font-size: 0.92em;
+  height: 1.8em;
+  min-width: 2em;
+  padding: 0.06em 0.4em 0 0.45em;
+  border-width: 0 0.12em 0.12em 0;
+  /* the card's corner is 1em at its own size, inside a 0.16em border: about 0.9em at the tab's */
+  border-radius: 0.9em 0 0.6em 0;
+  box-shadow: inset 0 0.14em 0 rgba(255, 255, 255, 0.6), inset 0 -0.12em 0 rgba(0, 0, 0, 0.16);
 }
 
-/* phones: the tiles' badges bigger, readable */
+.rk-at-tile.rk-a {
+  box-shadow: inset 0 0.16em 0 #fff, inset 0 -0.12em 0 rgba(0, 0, 0, 0.14);
+}
+
+.rk-at-tile.rk-s {
+  box-shadow: inset 0 0.14em 0 rgba(255, 255, 255, 0.75), inset 0 -0.12em 0 rgba(120, 70, 0, 0.3);
+}
+
+.rk-at-tile.rk-ex {
+  min-width: 2.5em;
+  animation: rkHolo 7s linear infinite;
+  box-shadow: inset 0 0.14em 0 rgba(255, 255, 255, 0.8), 0 0 0.5em rgba(214, 160, 255, 0.7);
+}
+
+/* phones: the tiles' tabs bigger, readable */
 @container (max-width: 900px) {
   .peel-tile .rk-at-tile {
-    font-size: 1.25em;
-    top: 5.05em;
+    font-size: 1.2em;
   }
 }
 
@@ -295,6 +317,12 @@ body.reduced-motion .rk-s .rk-fx {
   right: auto;
   left: 0.35em;
   font-size: 0.78em;
+  height: 1.6em;
+  min-width: 1.6em;
+  padding: 0 0.3em;
+  border-width: 0.12em;
+  border-radius: 0.5em;
+  box-shadow: 0 0.12em 0 var(--ink), inset 0 0.14em 0 rgba(255, 255, 255, 0.65), inset 0 -0.14em 0 rgba(0, 0, 0, 0.18);
 }
 
 /* the God Peel's slot (its picture clips: the badge sits inside it) */
@@ -303,6 +331,12 @@ body.reduced-motion .rk-s .rk-fx {
   bottom: 0.08em;
   right: 0.06em;
   font-size: 0.72em;
+  height: 1.6em;
+  min-width: 1.6em;
+  padding: 0 0.3em;
+  border-width: 0.12em;
+  border-radius: 0.5em;
+  box-shadow: 0 0.12em 0 var(--ink), inset 0 0.14em 0 rgba(255, 255, 255, 0.65), inset 0 -0.14em 0 rgba(0, 0, 0, 0.18);
 }
 
 /* the detail view's chip: the badge, the role's mark and its name */
@@ -311,4 +345,75 @@ body.reduced-motion .rk-s .rk-fx {
   align-items: center;
   gap: 0.3em;
   padding-left: 0.2em;
+}
+
+/* ——— the Peel Locker's detail pills: one height, one shape, one weight (status, shiny, look, rank and role, the
+   ability's kind), each with its own colour ——— */
+.peel-detail .dt-head .chip {
+  box-sizing: border-box;
+  height: 1.85em;
+  padding: 0 0.75em;
+  font-size: 0.92em;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  border-width: 0.12em;
+  border-radius: 999px;
+  box-shadow: 0 0.12em 0 var(--ink), inset 0 0.12em 0 rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
+  gap: 0.35em;
+}
+
+.peel-detail .dt-head .chip.status-chip.is-owned {
+  background: linear-gradient(180deg, #e4f8e8, #c9efd2);
+  color: #1d5a2c;
+}
+
+.peel-detail .dt-head .chip.status-chip.is-locked {
+  background: linear-gradient(180deg, #f1ebe1, #ddd3c4);
+  color: var(--ink-soft);
+}
+
+.peel-detail .dt-head .chip.rank-chip {
+  padding-left: 0.22em;
+  background: linear-gradient(180deg, #fffdf8, #f6ecd9);
+}
+
+/* the rank's plate sits inside the pill, a touch smaller than it */
+.peel-detail .dt-head .rank-chip .rk {
+  font-size: 0.82em;
+  height: 1.7em;
+  min-width: 1.7em;
+  box-shadow: inset 0 0.14em 0 rgba(255, 255, 255, 0.65), inset 0 -0.14em 0 rgba(0, 0, 0, 0.18);
+}
+
+.peel-detail .dt-head .rank-chip .role-ico {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.peel-detail .dt-head .chip.active,
+.peel-detail .dt-head .chip.passive,
+.peel-detail .dt-head .chip.auto {
+  text-transform: uppercase;
+  font-size: 0.82em;
+  height: 2.08em;
+  letter-spacing: 0.06em;
+}
+
+.peel-detail .dt-head .chip.active {
+  background: linear-gradient(180deg, #ffe98a, var(--cheese));
+}
+
+.peel-detail .dt-head .chip.passive {
+  background: linear-gradient(180deg, #eafbef, #d0f2db);
+}
+
+.peel-detail .dt-head .chip.auto {
+  background: linear-gradient(180deg, #ebf5ff, #cfe6ff);
+}
+
+.peel-detail .dt-head .abl-name {
+  font-family: 'Lilita One', sans-serif;
+  font-weight: 400;
+  font-size: 1.05em;
 }

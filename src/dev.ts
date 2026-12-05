@@ -474,6 +474,29 @@ export function installDevTools(game: Phaser.Game): void {
           }
           if (el.scrollWidth > el.clientWidth + 2 && (cs.overflow === 'hidden' || cs.textOverflow === 'ellipsis' || cs.whiteSpace === 'nowrap') && el.clientWidth > 0 && textOverruns(el, r, cs)) out.push({ where: 'dom', text, issue: 'cut off' });
         }
+        // pills side by side in one row (status, rank, kind chips, tags) must match: one height, one centre line, so
+        // a row of them reads as a set (a pill with a badge or an emoji inside it grows taller than its neighbours)
+        const rows = new Map<Element, DOMRect[]>();
+        for (const el of document.querySelectorAll<HTMLElement>('#ui .chip, #ui .pill')) {
+          const r = el.getBoundingClientRect();
+          if (!r.width || !el.parentElement || getComputedStyle(el).position === 'absolute') continue;
+          const list = rows.get(el.parentElement) ?? [];
+          list.push(r);
+          rows.set(el.parentElement, list);
+        }
+        for (const [parent, list] of rows) {
+          for (let i = 1; i < list.length; i++) {
+            const a = list[0];
+            const b = list[i];
+            const ca = a.top + a.height / 2;
+            const cb = b.top + b.height / 2;
+            if (Math.abs(ca - cb) > Math.max(a.height, b.height) / 2) continue; // a wrapped row: not side by side
+            if (Math.abs(a.height - b.height) > 2 || Math.abs(ca - cb) > 2) {
+              out.push({ where: 'dom', text: (parent.textContent ?? '').trim().slice(0, 50), issue: `uneven pills (${Math.round(a.height)} vs ${Math.round(b.height)} px tall, centres ${Math.round(Math.abs(ca - cb))} px apart)` });
+              break;
+            }
+          }
+        }
       }
       const g = game.scene.getScene('Game') as AnyScene;
       if (g?.sys?.isActive()) {
