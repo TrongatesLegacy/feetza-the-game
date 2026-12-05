@@ -629,61 +629,78 @@ export const JORM: Record<string, () => Brain<G>> = { jormungandr };
 
 /** The view's hand-off answered with no view (the core in Node, src/core/node.ts): the rig is ready at once (there are
  *  no textures to paint), and the head's hit shape is the head where the view's rig (src/game/view/bosses/jormRig.ts:
- *  headContains, headDistance) puts it: the skull and jaw at H, turned by its tilt and a smack's kick, hidden by the sea
- *  at the waterline while it's masked. Without it the fight never began in Node (the sim stalled at wave 78). */
+ *  headContains, headDistance) puts it: the pose the 'place' beat hands it each step (the skull and jaw at H, turned by
+ *  its tilt and a smack's kick), hidden by the sea at the waterline while it's masked; nothing before the first.
+ *  Without it the fight never began in Node (the sim stalled at wave 78). */
 export function headlessSerpent(): (e: JormBeat) => void {
+  interface Pose {
+    x: number;
+    y: number;
+    face: number;
+    scale: number;
+    jaw: number;
+    shown: boolean;
+    masked: boolean;
+    rot: number;
+  }
   const kicks = new WeakMap<Serpent, number>();
-  const rot = new WeakMap<Serpent, number>();
-  const shownOf = (sp: Serpent) => {
-    const st = sp.cycle.stage;
-    return { shown: sp.H.up || st === 'tell' || st === 'rise' || st === 'dive' || st === 'bite' || st === 'dazed', masked: st === 'tell' || st === 'rise' || (st === 'dive' && sp.H.plunged) || st === 'wait' };
-  };
-  const local = (sp: Serpent, px: number, py: number): [number, number] | null => {
-    const { H } = sp;
-    if (!shownOf(sp).shown) return null;
-    const k = HEAD_S * H.scale;
-    const r = rot.get(sp) ?? 0;
-    const c = Math.cos(-r);
-    const s = Math.sin(-r);
-    const dx = px - H.x;
-    const dy = py - H.y;
+  const poses = new WeakMap<Serpent, Pose>();
+  const local = (p: Pose | undefined, px: number, py: number): [number, number] | null => {
+    if (!p || !p.shown) return null;
+    const k = HEAD_S * p.scale;
+    const c = Math.cos(-p.rot);
+    const s = Math.sin(-p.rot);
+    const dx = px - p.x;
+    const dy = py - p.y;
     const lx = (dx * c - dy * s) / k;
     const ly = (dx * s + dy * c) / k;
-    return [HEAD_O.x + (H.face > 0 ? -lx : lx), HEAD_O.y + ly];
+    return [HEAD_O.x + (p.face > 0 ? -lx : lx), HEAD_O.y + ly];
   };
-  const contains = (sp: Serpent, px: number, py: number) => {
-    const l = local(sp, px, py);
-    if (!l) return false;
-    if (shownOf(sp).masked && py > EDGE_Y - 4) return false;
-    return headHit(l[0], l[1], sp.H.jaw);
+  const contains = (p: Pose | undefined, px: number, py: number) => {
+    const l = local(p, px, py);
+    if (!l || !p) return false;
+    if (p.masked && py > EDGE_Y - 4) return false;
+    return headHit(l[0], l[1], p.jaw);
   };
   return (e) => {
     if (e.beat === 'rise') {
       const sp = e.sp;
       sp.dist = (px, py) => {
-        if (contains(sp, px, py)) return 0;
-        const l = local(sp, px, py);
-        if (!l) return 1e6;
-        const k = HEAD_S * sp.H.scale;
+        const p = poses.get(sp);
+        if (contains(p, px, py)) return 0;
+        const l = local(p, px, py);
+        if (!l || !p) return 1e6;
+        const k = HEAD_S * p.scale;
         const ex = (l[0] - 410) / 380;
-        const ey = (l[1] - (290 + sp.H.jaw * 110)) / (170 + sp.H.jaw * 110);
+        const ey = (l[1] - (290 + p.jaw * 110)) / (170 + p.jaw * 110);
         return Math.max(1, (Math.hypot(ex, ey) - 1) * 200 * k);
       };
     } else if (e.beat === 'build') e.sp.ready = true;
     else if (e.beat === 'headHit') kicks.set(e.sp, 0);
     else if (e.beat === 'place') {
-      // (as the rig's update: a smack knocks the snout up, and it swings back on its neck)
-      const sp = e.sp;
-      let t = kicks.get(sp) ?? -1;
+      // (as the view's place and the rig's update: the pose as it stands now, and a smack knocks the snout up, swinging
+      // back on its neck)
+      const { H, cycle } = e.sp;
+      const st = cycle.stage;
+      let t = kicks.get(e.sp) ?? -1;
       let kick = 0;
       if (t >= 0) {
         t += e.dt;
         kick = Math.exp(-5 * t) * Math.cos(11 * t);
         if (t > 1.2) t = -1;
-        kicks.set(sp, t);
+        kicks.set(e.sp, t);
       }
-      const side = sp.H.face > 0 ? -1 : 1;
-      rot.set(sp, -(sp.H.tilt - 0.24 * kick) * side);
+      const side = H.face > 0 ? -1 : 1;
+      poses.set(e.sp, {
+        x: H.x,
+        y: H.y,
+        face: H.face,
+        scale: H.scale,
+        jaw: H.jaw,
+        shown: H.up || st === 'tell' || st === 'rise' || st === 'dive' || st === 'bite' || st === 'dazed',
+        masked: st === 'tell' || st === 'rise' || (st === 'dive' && H.plunged) || st === 'wait',
+        rot: -(H.tilt - 0.24 * kick) * side,
+      });
     }
   };
 }
