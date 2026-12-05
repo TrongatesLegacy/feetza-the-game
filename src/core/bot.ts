@@ -71,6 +71,9 @@ export interface SimOpts {
   /** Dev: toppings owned from the start, by id and level (a one-use topping is armed instead): checking a topping
    *  family before and after a refactor. */
   toppings?: Record<string, number>;
+  /** Dev: the Pizzeria's levels (id → level) on a fresh save, in place of none (a veteran owns them all): weighing
+   *  one meta upgrade at a time. */
+  meta?: Record<string, number>;
 }
 
 /** The options with the sim's defaults. */
@@ -138,6 +141,8 @@ export interface SimResult {
   stall?: { screen: string; detail: Record<string, unknown> };
   /** Damage dealt by source over the run. */
   damage?: Record<string, number>;
+  /** …and by the STATS tab's tag: the topping, pizza perk or kit that dealt it (the source when it has none). */
+  damageBy?: Record<string, number>;
   /** Damage over the run by kind: smacks (and what a smack sets off), automatic (scaled by autoDmg and momentum),
    *  the slam, and the rest (peel abilities, hero passives…). */
   split?: { smack: number; auto: number; slam: number; other: number };
@@ -186,7 +191,7 @@ const WAVE_MS = 600_000;
 
 /** The options with the sim's defaults. */
 export function simDefaults(o: SimOpts): SimRun {
-  return { lineup: [], enhance: false, toppings: {}, peel: 'classic', accuracy: 0.9, rate: 260, dt: 1000 / 60, profile: 'fresh', maxRealMs: 600_000, trace: 0, idleFrom: 0, shop: 'rarity', from: 0, bot: 'full', lightRate: 2000, momentum: {}, ...o };
+  return { lineup: [], enhance: false, toppings: {}, peel: 'classic', accuracy: 0.9, rate: 260, dt: 1000 / 60, profile: 'fresh', maxRealMs: 600_000, trace: 0, idleFrom: 0, shop: 'rarity', from: 0, bot: 'full', lightRate: 2000, momentum: {}, meta: {}, ...o };
 }
 
 /** The run's save: a clean one, so every run starts the same whatever was played before (settings kept), past the
@@ -198,6 +203,7 @@ export function simProfile(o: SimRun): void {
   save.tutorialDone = true;
   save.seenIntros = ['shop', 'kinds', 'swap', 'freshness', 'phases', 'mini', 'events', 'golden'];
   phaseCardsMuted.on = true;
+  if (o.meta && Object.keys(o.meta).length) save.meta = { ...save.meta, ...o.meta };
   if (o.profile === 'veteran') {
     save.meta = Object.fromEntries(META.map((m) => [m.id, m.costs.length]));
     save.unlockedPizzas = PIZZAS.map((p) => p.id);
@@ -343,6 +349,8 @@ async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
   const core = g;
   // where the damage comes from: smacks, the slam/ability, or the automatic sources (procs, cutters, burns…)
   const dmgBy: Record<string, number> = {};
+  // …and by the STATS tab's tag (the topping, perk or kit that dealt it: perk:meteor, kit:woodfired…)
+  const dmgTag: Record<string, number> = {};
   const split = { smack: 0, auto: 0, slam: 0, other: 0 };
   // this wave's: smack hits, smack and automatic damage, and momentum sampled each step in play
   const wv = { hits: 0, smack: 0, auto: 0, mo: 0, moN: 0 };
@@ -356,6 +364,8 @@ async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
     const done = Math.max(0, before - Math.max(0, f?.hp ?? 0));
     if (done > 0) {
       dmgBy[o?.source ?? 'other'] = (dmgBy[o?.source ?? 'other'] ?? 0) + done;
+      const tag = o?.tag ?? o?.source ?? 'other';
+      dmgTag[tag] = (dmgTag[tag] ?? 0) + done;
       // the same test the scene uses for automatic damage (src/core/combat.ts dealDamage)
       const auto = !!o?.auto || AUTO_SOURCES.has(o?.source);
       const kind = o?.source === 'slam' ? 'slam' : auto ? 'auto' : o?.source === 'smack' || o?.source === 'splash' || o?.source === 'chain' || o?.source === 'explode' ? 'smack' : 'other';
@@ -602,6 +612,7 @@ async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
     error: errors[0],
     stall,
     damage: Object.fromEntries(Object.entries(dmgBy).map(([k, v]) => [k, Math.round(v)])),
+    damageBy: Object.fromEntries(Object.entries(dmgTag).map(([k, v]) => [k, Math.round(v)])),
     split: { smack: Math.round(split.smack), auto: Math.round(split.auto), slam: Math.round(split.slam), other: Math.round(split.other) },
     // (every row is a wave that was cleared: the one a run dies in gets none)
     noSmackWaves: rows.filter((r) => r.smackHits === 0).length,
