@@ -111,11 +111,13 @@ function trunk(p: TitanPose): Form[] {
   if (p.ribs > 0) {
     // starved: the arch of the ribs standing out over his sunk belly, the ribs along his sides
     F.push(hollowLine([-0.15 * g, 0.19], [-0.04, 0.29], 0.02, 0.012 * p.ribs), hollowLine([0.04, 0.29], [0.15 * g, 0.19], 0.02, 0.012 * p.ribs));
-    F.push(hollow([0, 0.14], 0.11 * g, 0.08, 0.018 * p.ribs));
+    F.push(hollow([0, 0.13], 0.11 * g, 0.09, 0.03 * p.ribs));
     for (const s of [-1, 1])
       for (let i = 0; i < 4; i++) {
-        const v0 = 0.335 - i * 0.042 + (s > 0 ? lift * 0.3 : 0);
-        F.push(hollowLine([s * 0.11 * g, v0], [s * 0.175 * g, v0 - 0.03 - i * 0.008], 0.013, 0.006 * p.ribs));
+        // (each an arc round the cage: running out level from under the chest, then curving down its side)
+        const v0 = 0.34 - i * 0.04 + (s > 0 ? lift * 0.3 : 0);
+        const mid: V2 = [s * 0.15 * g, v0 - 0.01 - i * 0.003];
+        F.push(hollowLine([s * 0.085 * g, v0 + 0.004], mid, 0.012, 0.007 * p.ribs), hollowLine(mid, [s * 0.19 * g, v0 - 0.05 - i * 0.008], 0.012, 0.007 * p.ribs));
       }
   }
   // the pit of the neck, the clavicles out to the shoulders
@@ -144,7 +146,7 @@ function arm(p: TitanPose, s: 0 | 1): Form[] {
   const wr = p.wr[s];
   const [ux, uy] = dirOf(sh, el);
   const F: Form[] = [];
-  F.push(mass(add(along(sh, el, 0.14), [0, 0, 0.02]), 0.092 * g, 0.078 * g, { rz: 0.085, rot: Math.atan2(uy, ux), prof: 0.75, blend: 0.05 }));
+  F.push(mass(add(along(sh, el, 0.14), [0, 0, 0.02]), 0.092 * g, 0.078 * g, { rz: 0.08, rot: Math.atan2(uy, ux), prof: 0.6, blend: 0.07 }));
   F.push(limb(sh, el, 0.066 * g, 0.048 * g, { blend: 0.045 }));
   // (the biceps on its front, rounder flexed; where the deltoid ends on the arm)
   F.push(limb(along(sh, el, 0.3), along(sh, el, 0.82), 0.045 * g + p.flex[s] * 0.012, 0.035 * g, { w: sh[2] + 0.03, w1: el[2] + 0.03, rz: 0.05 + p.flex[s] * 0.015, bulge: [0.45, p.flex[s] * 0.016], blend: 0.03 }));
@@ -249,10 +251,12 @@ function head(p: TitanPose, out: { eyes: V2[]; mouth: V2 }): Form[] {
   // the hair
   if (p.hair === 'lank') {
     // bald on his crown (bowed to us), what's left of his hair falling lank from behind his ears to his shoulders
-    for (const sd of [-1, 1]) {
-      const t0 = at(sd * 0.082, 0.04, -0.035);
-      F.push(limb(t0, [t0[0] + sd * 0.02, t0[1] - 0.19, t0[2] - 0.01], 0.024, 0.01, { rz: 0.03, mat: 'hair', folds: { src: [t0[0] - sd * 0.05, t0[1] + 0.4], n: 50, amp: 0.004, seed: 23 + sd }, blend: 0.015 }));
-    }
+    for (const sd of [-1, 1])
+      for (let n = 0; n < 3; n++) {
+        const t0 = at(sd * (0.078 + n * 0.008), 0.045 - n * 0.012, -0.03 - n * 0.012);
+        const e: V3 = [t0[0] + sd * (0.012 + n * 0.012), t0[1] - 0.15 - ((n * 5 + (sd > 0 ? 2 : 0)) % 3) * 0.03, t0[2] - 0.01];
+        F.push(limb(t0, e, 0.014 - n * 0.002, 0.004, { rz: 0.016, mat: 'hair', folds: { src: [t0[0], t0[1] + 0.4], n: 80, amp: 0.002, seed: 23 + sd + n * 2 }, blend: 0.008 }));
+      }
   } else {
     // curls over the crown and round the temples
     F.push(hm([0, 0.074, -0.042], 0.1, 0.08, 0.1, { mat: 'hair', curl: 0.026, blend: 0.025 }));
@@ -262,16 +266,29 @@ function head(p: TitanPose, out: { eyes: V2[]; mouth: V2 }): Form[] {
   const chin = at(0, -0.088 - m * 0.014, 0.06);
   if (p.beard > 0.1) {
     // long: from his jaw and chin straight down his chest, in strands, its moustache drooping into it
-    const end: V3 = [chin[0] + 0.01, chin[1] - p.beard, Math.max(chin[2], 0.18)];
     F.push(hm([0, -0.07, 0.035], 0.074, 0.05, 0.05, { mat: 'hair', blend: 0.02 }));
-    // (one long mass of it, in strands, forked at its end)
-    F.push(limb(chin, end, 0.07, 0.03, { rz: 0.042, mat: 'hair', folds: { src: [chin[0], chin[1] + 0.35], n: 55, amp: 0.004, seed: 25 }, blend: 0.02 }));
-    for (const sd of [-1, 1]) F.push(limb(along(chin, end, 0.6), [end[0] + sd * 0.025, end[1] - 0.03, end[2]], 0.026, 0.008, { rz: 0.03, mat: 'hair', folds: { src: [chin[0], chin[1] + 0.35], n: 55, amp: 0.004, seed: 27 }, blend: 0.015 }));
+    // (in five locks of different widths and lengths, each waving as it falls and tapering to a point)
+    const locks: [number, number, number][] = [
+      [-0.048, 0.62, 0.02],
+      [-0.022, 0.92, 0.026],
+      [0.004, 1, 0.03],
+      [0.03, 0.8, 0.024],
+      [0.052, 0.58, 0.019],
+    ];
+    locks.forEach(([du, fr, r], n) => {
+      let a: V3 = add(chin, [du, 0.012, -Math.abs(du) * 0.4]);
+      const len = p.beard * fr;
+      for (let q = 1; q <= 3; q++) {
+        const b: V3 = [chin[0] + du * (1 - q * 0.12) + Math.sin(n * 1.9 + q * 1.3) * 0.012, chin[1] + 0.012 - (len * q) / 3, Math.max(chin[2], 0.15 + 0.03 * q) - Math.abs(du) * 0.4];
+        F.push(limb(a, b, r * (1 - (q - 1) * 0.3), r * (1 - q * 0.3), { rz: r * 0.9, mat: 'hair', folds: { src: [a[0], a[1] + 0.3], n: 70, amp: 0.003, seed: 25 + n * 3 + q }, blend: 0.012 }));
+        a = b;
+      }
+    });
     for (const s of [-1, 1]) F.push(limb(at(s * 0.008, -0.04, 0.104), at(s * 0.042, -0.092, 0.085), 0.011, 0.008, { mat: 'hair', blend: 0.008 }));
   } else {
     // short and curled, along the jaw, jutting with the chin
-    F.push(hm([0, -0.084 - m * 0.012, 0.05], 0.066, 0.05, 0.05, { mat: 'hair', curl: 0.012, blend: 0.02 }));
-    for (const s of [-1, 1]) F.push(hm([s * 0.058, -0.05, 0.022], 0.03, 0.05, 0.05, { mat: 'hair', curl: 0.012, blend: 0.02 }));
+    F.push(hm([0, -0.084 - m * 0.012, 0.05], 0.066, 0.05, 0.05, { mat: 'hair', curl: 0.018, blend: 0.02 }));
+    for (const s of [-1, 1]) F.push(hm([s * 0.058, -0.05, 0.022], 0.03, 0.05, 0.05, { mat: 'hair', curl: 0.018, blend: 0.02 }));
     for (const s of [-1, 1]) F.push(limb(at(s * 0.008, -0.04, 0.104), at(s * 0.036, -0.06, 0.09), 0.011, 0.009, { mat: 'hair', curl: 0.01, blend: 0.008 }));
   }
   // the mouth, cut last (through the beard)
@@ -307,15 +324,15 @@ export function titanForms(p: TitanPose): TitanFigure {
 
 /** The broken one: gaunt, hanging from his raised arm, his head bowed, lank hair and a long beard. */
 export const BROKEN: TitanPose = {
-  g: 0.94,
+  g: 0.84,
   ribs: 1,
   sh: [
-    [-0.225, 0.495, 0.0],
-    [0.235, 0.6, -0.01],
+    [-0.2, 0.47, 0.0],
+    [0.215, 0.59, -0.01],
   ],
   el: [
-    [-0.295, 0.23, 0.04],
-    [0.385, 0.785, 0.0],
+    [-0.27, 0.22, 0.04],
+    [0.42, 0.755, 0.02],
   ],
   wr: [
     [-0.33, 0.02, 0.08],
@@ -346,22 +363,22 @@ export const DEFIANT: TitanPose = {
   ],
   el: [
     [-0.43, 0.29, 0.03],
-    [0.45, 0.735, 0.02],
+    [0.45, 0.7, 0.02],
   ],
   wr: [
     [-0.41, 0.11, 0.09],
-    [0.37, 0.93, 0.05],
+    [0.38, 0.885, 0.05],
   ],
   hand: [
     [-0.405, -0.005, 0.11],
-    [0.345, 1.035, 0.07],
+    [0.36, 0.985, 0.07],
   ],
   clench: [1, 1],
   flex: [0.6, 1],
-  head: [0.012, 0.75, 0.0],
-  pitch: -0.3,
+  head: [0.012, 0.745, -0.02],
+  pitch: -0.62,
   roll: -0.07,
-  mouth: 0.85,
+  mouth: 1,
   hair: 'curls',
   beard: 0.06,
 };

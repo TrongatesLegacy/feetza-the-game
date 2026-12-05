@@ -818,11 +818,21 @@ function farWall(ctx: Ctx, r: R): void {
 // raised arm's side +; v up from the lava; w towards us; metres of a man's proportions, `s` screen units each.)
 
 type Titan = (typeof TK.titans)[number];
-/** The two Titans' figures (the left one broken, the right one defiant), and how their eyes and mouths burn. */
+/** How a Titan's stone looks: its colour, how much ash lies on it and soot streaks it, how his eyes and mouth burn. */
+interface TitanLook {
+  stone: [number, number, number];
+  ash: number;
+  soot: number;
+  eyes: number;
+  mouth: number;
+}
+/** The two Titans' figures (the left one broken, the right one defiant), and their looks. */
 const TITAN_FIGS: TitanFigure[] = [titanForms(BROKEN), titanForms(DEFIANT)];
-const TITAN_LOOK = [
-  { eyes: 0.32, mouth: 0 },
-  { eyes: 0.75, mouth: 0.85 },
+const TITAN_LOOK: TitanLook[] = [
+  // (the broken one ashen, soot-streaked, his eyes dim; the defiant one darker, warmer basalt, his eyes and mouth
+  // burning)
+  { stone: [0.44, 0.42, 0.43], ash: 0.75, soot: 0.55, eyes: 0.32, mouth: 0 },
+  { stone: [0.42, 0.35, 0.34], ash: 0.35, soot: 0.35, eyes: 0.8, mouth: 0.55 },
 ];
 /** His frame: screen px per metre of him, where his waist meets the lava, the screen point of a point (u, v) of him
  * (his raised arm outwards: mirrored on the left), and its options for carve(). */
@@ -914,11 +924,11 @@ function plates(x: number, y: number, seed: number): typeof plate {
 }
 
 /** The great plates' size (m across, up) and the fine fractures'. */
-const PLATE: Pt = [0.11, 0.09];
-const FINE: Pt = [0.034, 0.028];
+const PLATE: Pt = [0.19, 0.15];
+const FINE: Pt = [0.04, 0.032];
 
 /** One Titan carved and painted: his body (cut to his shape, his chains on it) and the magma's light in him. */
-function paintTitan(t: Titan, side: -1 | 1, box: Box, fig: TitanFigure, look: { eyes: number; mouth: number }): { body: HTMLCanvasElement; glow: HTMLCanvasElement } {
+function paintTitan(t: Titan, side: -1 | 1, box: Box, fig: TitanFigure, look: TitanLook): { body: HTMLCanvasElement; glow: HTMLCanvasElement } {
   const { k, fo } = titanFrame(t, side);
   const cv = carve(fig.forms, fo);
   const { Hf, Sf, Mf, U, V } = cv;
@@ -961,7 +971,7 @@ function paintTitan(t: Titan, side: -1 | 1, box: Box, fig: TitanFigure, look: { 
   for (let o = 0; o < N; o++) {
     if (alpha[o] <= 0) continue;
     const u = U[o];
-    const vl = 0.009 * Math.sin(u * 30 + side) + 0.0045 * Math.sin(u * 84 + 1);
+    const vl = 0.016 * Math.sin(u * 22 + side) + 0.008 * Math.sin(u * 61 + 1) + 0.004 * Math.sin(u * 140);
     alpha[o] *= clamp01((V[o] - vl) * k + 0.5);
   }
   const [carved, cq] = makeCanvas(bw, bh);
@@ -983,7 +993,7 @@ function paintTitan(t: Titan, side: -1 | 1, box: Box, fig: TitanFigure, look: { 
       const heat = Math.exp(-Math.max(0, v) / 0.38);
       const low = clamp01(1.15 - v / 0.76);
       const hm = clamp01(v / 0.76);
-      const hz = 0.12 + 0.14 * low + 0.12 * hm;
+      const hz = 0.06 + 0.1 * low + 0.08 * hm;
       const hR = (hz0[0] + (hz1[0] - hz0[0]) * hm) / 255;
       const hG = (hz0[1] + (hz1[1] - hz0[1]) * hm) / 255;
       const hB = (hz0[2] + (hz1[2] - hz0[2]) * hm) / 255;
@@ -998,7 +1008,7 @@ function paintTitan(t: Titan, side: -1 | 1, box: Box, fig: TitanFigure, look: { 
       const cracked = CR[o] * OPEN[o];
       // (each plate hewn a little flat and tilted its own way, so he reads as rock, not skin)
       const ta = TILT[o] * P2;
-      const facet = 0.08 * stone * smooth(0.002, 0.012, ed);
+      const facet = 0.16 * stone * smooth(0.002, 0.014, ed);
       let gx = ((hl - hr) / 2) * k + Math.cos(ta) * facet;
       let gy = ((ht - hd) / 2) * k + Math.sin(ta) * facet;
       if (m === BREAK) {
@@ -1016,17 +1026,19 @@ function paintTitan(t: Titan, side: -1 | 1, box: Box, fig: TitanFigure, look: { 
       const crackA = (1 - smooth(0.0015, 0.0065, ed)) * cracked;
       alb *= 1 - 0.5 * crackA;
       const streak = smooth(0.6, 0.86, vn(u * 45 + seed, v * 1.8, 415));
-      if (streak > 0) alb *= 1 - 0.4 * streak * smooth(0.4, 0.75, vn(u * 12, v * 3.5, 417));
+      if (streak > 0) alb *= 1 - 0.75 * look.soot * streak * smooth(0.4, 0.75, vn(u * 12, v * 3.5, 417));
       // his eyes set deep in shadow under his brow
+      // (and their embers: narrowed slits)
       let eye = 0;
       for (const [eu, ev] of fig.eyes) {
-        const d2 = (u - eu) * (u - eu) + (v - ev) * (v - ev);
-        alb *= 1 - 0.55 * Math.exp(-d2 / 0.0006);
-        eye += Math.exp(-d2 / 0.00012);
+        const du = u - eu;
+        const dv = v - ev;
+        alb *= 1 - 0.55 * Math.exp(-(du * du + dv * dv) / 0.0006);
+        eye += Math.exp(-(du * du) / 0.00018 - (dv * dv) / 0.00002);
       }
-      let ar = 0.42 * alb;
-      let ag = 0.38 * alb;
-      let ab = 0.39 * alb;
+      let ar = look.stone[0] * alb;
+      let ag = look.stone[1] * alb;
+      let ab = look.stone[2] * alb;
       if (m === HAIR) {
         ar *= 0.92;
         ag *= 0.86;
@@ -1046,14 +1058,14 @@ function paintTitan(t: Titan, side: -1 | 1, box: Box, fig: TitanFigure, look: { 
       // ash on what faces up (his shoulders, his crown, the tops of his arms)
       const up = clamp01(-ny * 1.6 - 0.2);
       const ash = up > 0 ? smooth(0.38, 0.7, fbm(u * 9 + seed, v * 9, 425)) * up * (0.35 + 0.65 * hm) * (m === METAL ? 0.4 : 1) : 0;
-      ar += (0.5 - ar) * ash * 0.5;
-      ag += (0.46 - ag) * ash * 0.5;
-      ab += (0.46 - ab) * ash * 0.5;
+      ar += (0.52 - ar) * ash * look.ash;
+      ag += (0.49 - ag) * ash * look.ash;
+      ab += (0.49 - ab) * ash * look.ash;
       // the lights: the lava's from below, the smoke's from above, occlusion in the creases
       const dU = Math.max(0, (nx * L_LAVA[0] + ny * L_LAVA[1] + nz * L_LAVA[2] + 0.1) / 1.1);
       const dT = Math.max(0, (nx * L_SMOKE[0] + ny * L_SMOKE[1] + nz * L_SMOKE[2] + 0.1) / 1.1);
       const ao = Math.max(0.25, Math.min(1.2, 1 + (h0 - blur[o]) * 16));
-      const uI = 0.75 + 2.8 * heat;
+      const uI = 0.85 + 3.3 * heat;
       let R = ar * (0.06 + (0.95 + 0.05 * heat) * uI * dU + 0.26 * dT) * ao;
       let G = ag * (0.04 + (0.32 + 0.3 * heat) * uI * dU + 0.29 * dT) * ao;
       let B = ab * (0.05 + (0.12 + 0.14 * heat) * uI * dU + 0.4 * dT) * ao;
@@ -1078,8 +1090,8 @@ function paintTitan(t: Titan, side: -1 | 1, box: Box, fig: TitanFigure, look: { 
       const hot = stone * cracked > 0 ? clamp01(smooth(0.42, 0.68, vn(u * 3.2 + 3 + seed, v * 3.2, 437)) * 0.5 * (0.4 + heat) + heat * 1.2 - 0.55) * stone * cracked * OPEN[o] : 0;
       const fis = (1 - smooth(0.0008, 0.0032, ed)) * hot;
       const seep = (1 - smooth(0.0025, 0.012, ed)) * hot * 0.35;
-      const mq = ((u - m0) / 0.026) ** 2 + ((v - m1) / 0.016) ** 2;
-      const em = fis * (0.5 + 1.4 * heat) + seep * (0.4 + heat) + eye * look.eyes + Math.exp(-mq * 1.5) * look.mouth;
+      const mq = ((u - m0) / 0.02) ** 2 + ((v - m1) / 0.011) ** 2;
+      const em = fis * (0.6 + 2.2 * heat) + seep * (0.4 + heat) + eye * look.eyes + Math.exp(-mq * 1.5) * look.mouth;
       const ew = clamp01(em * 0.8);
       const eR = 0.9 + 0.1 * ew;
       const eG = 0.2 + 0.58 * ew * ew;
@@ -1124,33 +1136,41 @@ function ironLink(ctx: Ctx, x: number, y: number, ang: number, s: number, face: 
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(ang);
+  // (which side of the link faces down, to the lava, and which up, to the smoke)
+  const down = Math.PI / 2 - ang;
   if (face) {
-    ctx.strokeStyle = '#050304';
-    ctx.lineWidth = s * 0.6;
+    // a ring: its dark body, the iron's tone across it, its lava-lit underside and a cool glint along its top
+    ctx.strokeStyle = '#0d090b';
+    ctx.lineWidth = s * 0.5;
     ctx.beginPath();
     ctx.ellipse(0, 0, s * 0.95, s * 0.56, 0, 0, P2);
     ctx.stroke();
-    ctx.strokeStyle = '#1e1a1e';
-    ctx.lineWidth = s * 0.34;
+    ctx.strokeStyle = '#2a2428';
+    ctx.lineWidth = s * 0.26;
     ctx.stroke();
-    // (its lava-lit side: the one facing down, whichever way the chain runs)
-    const down = Math.PI / 2 - ang;
-    ctx.strokeStyle = rgba('#ff7a3a', 0.55 * lit);
-    ctx.lineWidth = s * 0.14;
+    ctx.strokeStyle = rgba('#ff7a3a', 0.6 * lit);
+    ctx.lineWidth = s * 0.16;
     ctx.beginPath();
     ctx.ellipse(0, 0, s * 0.95, s * 0.56, 0, down - 0.9, down + 0.9);
     ctx.stroke();
+    ctx.strokeStyle = rgba('#9a8aa0', 0.3);
+    ctx.lineWidth = s * 0.1;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, s * 0.95, s * 0.56, 0, down + Math.PI - 0.6, down + Math.PI + 0.6);
+    ctx.stroke();
   } else {
-    ctx.fillStyle = '#050304';
+    // edge-on: a bar, rounded, shaded across
+    const up = Math.cos(ang) > 0 ? -1 : 1;
+    const g = ctx.createLinearGradient(0, -s * 0.26 * up, 0, s * 0.26 * up);
+    g.addColorStop(0, '#4a4048');
+    g.addColorStop(0.45, '#1e191c');
+    g.addColorStop(1, '#0a0708');
+    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.roundRect(-s * 1.05, -s * 0.26, s * 2.1, s * 0.52, s * 0.26);
+    ctx.roundRect(-s * 1.05, -s * 0.24, s * 2.1, s * 0.48, s * 0.24);
     ctx.fill();
-    ctx.fillStyle = '#1c181c';
-    ctx.beginPath();
-    ctx.roundRect(-s * 0.95, -s * 0.16, s * 1.9, s * 0.32, s * 0.16);
-    ctx.fill();
-    ctx.fillStyle = rgba('#ff7a3a', 0.45 * lit);
-    ctx.fillRect(-s * 0.8, Math.cos(ang) > 0 ? s * 0.06 : -s * 0.14, s * 1.6, s * 0.08);
+    ctx.fillStyle = rgba('#ff7a3a', 0.5 * lit);
+    ctx.fillRect(-s * 0.8, up < 0 ? s * 0.08 : -s * 0.16, s * 1.6, s * 0.08);
   }
   ctx.restore();
 }
@@ -1172,7 +1192,7 @@ function titanDetail(ctx: Ctx, t: Titan, side: -1 | 1, fig: TitanFigure): void {
   ctx.globalCompositeOperation = 'source-atop';
   const [lx0] = at(-0.55, 0);
   const [lx1] = at(0.3, 0);
-  vfill(ctx, Math.min(lx0, lx1), yl - 0.1 * k, Math.abs(lx1 - lx0), 0.1 * k + 4, [[0, 'rgba(255,110,40,0)'], [0.6, rgba('#ff6a24', 0.32)], [0.92, rgba('#ffb050', 0.7)], [1, rgba('#fff0c0', 0.9)]]);
+  vfill(ctx, Math.min(lx0, lx1), yl - 0.17 * k, Math.abs(lx1 - lx0), 0.17 * k + 4, [[0, 'rgba(255,110,40,0)'], [0.55, rgba('#ff6a24', 0.3)], [0.88, rgba('#ffa040', 0.65)], [1, rgba('#fff0c0', 0.95)]]);
   ctx.restore();
   // his chains, to his scale: one from his raised fist up into the dark, one from his other cuff down into the lava
   const s = 0.03 * k;
