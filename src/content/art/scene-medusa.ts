@@ -6,43 +6,55 @@
 // horns), dark cypresses standing over them on the terraces, ivy pouring down their faces. Opposite us, across a long
 // still pool, a little portico of red Minoan columns on three steps, its pediment carved with her own face, the
 // Gorgoneion (staring eyes of green glass, the grin, the tusks, the snakes for hair); its right-hand bay has fallen, a
-// column snapped, the cornice's blocks lying on the steps. The pool is green-black and still: the portico, the sky
-// and the statues hang upside down in it, and something down in it glows a sickly green. Round it, her garden of
-// statues: the heroes who came before, caught mid-stride and mid-swing and turned to grey stone. On the left a
-// hoplite in his crested helmet, sword raised over his head, the blade snapped off at the hilt; his shield lies where
-// he dropped it at his feet. On the right a youth recoiling a step, his arm flung up over his eyes, too late; a crack
-// runs through him and his hand has broken off. Two more by the portico: a kneeling archer, his bow broken, and a
-// spearman lunging. One lies toppled on the paving, broken at the waist, his head rolled away. Moss in their folds,
-// black streaks down them where the rain runs, lichen on their shoulders.
+// column snapped, the cornice's blocks lying on the steps. The pool is a dark green glass: the far court (the portico,
+// the wall, the cypresses over it) hangs upside down in it, truly mirrored; something down in it glows a sickly green,
+// the ripples gathering that light into a web over the depths, and the green thrown back up over the portico's steps.
+// At its near corners two tall bronze lampstands burn. Round it, her garden of statues: the heroes who came before,
+// carved as solid stone with the location kit's sculpt() (their forms in medusaStatues.ts), every one facing us as her
+// stare caught him. On the left a hoplite braced behind his round shield (its blazon a scorpion), sword raised over his
+// head and snapped off above the guard; on the right a youth recoiling, a forearm flung across his eyes too late, his
+// cloak flying out behind him, his other forearm broken away (the hand lies on his plinth's foot); by the portico a
+// woman with her hands at her face and a spearman with his hand up, palm out; and on the paving by the pool the head of
+// a colossus, toppled and lying on its cheek. Moss in their folds, black streaks down them where the rain runs, lichen.
 //
-// The light: the sun has just gone down behind the left-hand terrace. The sky is rose and amber low on the left,
-// violet overhead; the last of its warmth catches only the high things (the pediment's raking cornice, the right-hand
-// wall's coping, the statues' crests and raised arms); everything else is in the blue of dusk, and the pool lights
-// the court from below in green. The table is a slab of dark green-veined marble (verde antico), low in contrast, so
-// her stone pizzas stand out pale against it; the statues stay to the sides and back.
+// The light: the sun has just gone down behind the left-hand terrace. Long bars of cloud are lit rose from beneath, the
+// sky violet overhead, a thin moon rising in the east. Night has fallen over the court (the grade's night map): it is
+// lifted only round the braziers, whose fire lights the paving, the side walls and the near heroes warm (their lamps),
+// and over the pool, whose green lights the court from below. The table is a slab of dark green-veined marble (verde
+// antico), low in contrast, so her stone pizzas stand out pale against it; the statues stay to the sides and back.
 //
-// An arena, not a location: no waves. It answers the fight (read from the game scene, as the Minotaur's does):
-// - the pool: the reflection wobbles (cut into strips and rippled), slow rings spread from drips at its edge
-//   (painted at 12 phases), the green glow breathes, motes rise from it; a stomp sends rings across it;
+// An arena, not a location: no waves. It answers the fight's beats (src/core/bosses/act9.ts, heard through the scene's
+// BossViews):
+// - the pool: the reflection wobbles (cut into strips and rippled), the web of light over its depths shimmers, slow
+//   rings spread from drips at its edge (painted at 12 phases), the green glow breathes, motes rise from it, mist
+//   drifts over it; a stomp sends rings across it;
+// - the braziers' flames burn (painted frames), their light breathing round them, sparks going up; a stomp gusts them;
 // - snakes slide over the stones (painted at 12 phases, their curves staying put on the ground as they go): along the
-//   pool's kerb, over the toppled hero, along the portico's step;
+//   pool's kerb, by the colossus, along the portico's step; when her hair hisses they all come out;
 // - the cypresses and the ivy stir;
 // - a stomp shakes grit off the statues and a pebble off the cracked one, bouncing where they land;
-// - when her eyes glow a green flash runs out from the pool over the garden, statue by statue, and the Gorgoneion's
-//   eyes flare; when the stare turns a pizza to stone, the pool flares and rings.
+// - when her eyes glow ('stare') a green flash runs out from the pool over the garden, statue by statue, the
+//   Gorgoneion's eyes flare and the pool goes still; when the stare turns a pizza to stone ('coneStop') the pool flares
+//   and rings and the fires gust; when she is turned to stone herself ('stoned') the whole garden flashes.
 
 import Phaser from 'phaser';
-import { type Air, type Ctx, type R, TY, W, airMix, innerEdge, calmLanes, crevice, glowAt, groundShadow, lightPool, polyPath, vfill, vignetteAll, within } from '../../art/scene/kit';
+import { type Air, type Ctx, type R, TY, W, airMix, innerEdge, calmLanes, crevice, glowAt, groundShadow, lightPool, polyPath, solid, vfill, vignetteAll, within } from '../../art/scene/kit';
 import type { SceneSpec } from '../../art/scene/layers';
 import { grain, tableFalloff, tableSeam } from '../../art/scene/materials';
 import { chips, crack, drift, lay, noiseMask, softly, streaks, surface } from '../../art/scene/paint';
+import { type Form, type Lamp, type V3, sculpt, sculptFrame } from '../../art/scene/sculpt';
 import { cloud, skyFill, stars } from '../../art/scene/sky';
 import { ZB, yAt, zFront } from '../../art/sceneKit';
-import { makeCanvas, mix, rgba, rng, shade } from '../../art/util';
+import { hashStr, makeCanvas, mix, rgba, rng, shade } from '../../art/util';
 import { crand } from '../../systems/cosmeticRandom';
 import { Loop, Parts, Rate, Spring, Swing, sheet } from '../../game/sceneAnim';
-import { type KitLive, calm, registerKitScene } from '../../game/sceneLive';
+import { type KitLive, calm, flicker, registerKitScene } from '../../game/sceneLive';
+import type { BossViews } from '../../game/view/bosses';
+import type { MedusaBeat } from '../../core/bosses/act9';
+import { TOPS, colossusForms, hopliteForms, spearmanForms, womanForms, youthForms } from './medusaStatues';
 import { COLUMN, HORNS, hornsPaint, spirals } from './scene-labyrinth';
+import { BRONZE_M, BRZ } from './scene-tartarus';
+import { fireFrame } from './sceneBits';
 
 type Pt = [number, number];
 type Box = { x: number; y: number; w: number; h: number };
@@ -94,8 +106,6 @@ const GLOW = '#8cff8a';
 const GLOW_N = 0x8cff8a;
 /** Cretan limestone in the dusk: the walls' shade and their faint warm light. */
 const WALLC = { lit: '#b8a48c', body: '#6e6876', shade: '#4a4660', deep: '#262434' };
-/** The statues' grey stone (a cool marble gone grey with weather). */
-const STONE = { lit: '#cec4b2', body: '#6c6a66', shade: '#363846', deep: '#14161e', warm: '#ffc89a' };
 const MOSS = ['#56662e', '#6e7e38', '#3e4e26', '#8a9446'];
 const LEAF = { dark: '#16241c', body: '#24382a', lit: '#3e5a3a', warm: '#6a7048' };
 /** The sun is down beyond the left-hand terrace: where its glow comes from. */
@@ -172,11 +182,30 @@ function sky(ctx: Ctx, r: R): void {
   // long bars of cloud lit from below by the sun under the horizon: rose undersides, dusky violet tops
   const cl = (x: number, y: number, w: number, h: number, a: number, lit: string, kind: 'cumulus' | 'stratus') =>
     cloud(ctx, r, x, y, w, h, { lit, body: '#56466a', shadow: '#2c2a4c', sunX: SUN_AT[0] - 200, sunY: SUN_AT[1] + 420, rim: 0.9, kind, wisp: 0.5, a, depth: 0.4, air: AIR, res: 0.5 });
-  cl(1400, 200, 460, 120, 0.92, '#ffb48a', 'cumulus');
-  cl(620, 262, 520, 96, 0.9, '#ffbc8c', 'cumulus');
-  cl(250, 344, 380, 74, 0.85, '#ffc898', 'cumulus');
-  cl(1000, 120, 380, 64, 0.55, '#e8a0a0', 'cumulus');
-  cl(1700, 330, 300, 30, 0.6, '#d8909a', 'stratus');
+  cl(1330, 186, 760, 40, 0.85, '#ffaa88', 'stratus');
+  cl(1520, 232, 420, 22, 0.6, '#f0a090', 'stratus');
+  cl(640, 262, 900, 44, 0.9, '#ffbc8c', 'stratus');
+  cl(260, 336, 640, 34, 0.88, '#ffc898', 'stratus');
+  cl(1020, 118, 560, 24, 0.5, '#d898a0', 'stratus');
+  cl(1700, 318, 420, 22, 0.6, '#d8909a', 'stratus');
+  // a thin crescent moon rising in the east, where the night is coming
+  const [mx, my, mr] = [1742, 96, 19];
+  glowAt(ctx, mx, my, mr * 5, '#c8d0ff', 0.12);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(mx, my, mr, 0, P2);
+  ctx.clip();
+  ctx.fillStyle = rgba('#3a3c66', 0.6);
+  ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
+  const mg = ctx.createRadialGradient(mx - mr * 0.6, my + mr * 0.2, 0, mx - mr * 0.6, my + mr * 0.2, mr * 1.4);
+  mg.addColorStop(0, '#fffaf0');
+  mg.addColorStop(1, '#e8e0d0');
+  ctx.fillStyle = mg;
+  ctx.beginPath();
+  ctx.arc(mx, my, mr, 0, P2);
+  ctx.arc(mx + mr * 0.42, my - mr * 0.12, mr * 0.95, 0, P2, true);
+  ctx.fill('evenodd');
+  ctx.restore();
   // the haze over the terraces, thick and warm near the ground
   vfill(ctx, 0, 330, W, 122, [[0, rgba('#d88a78', 0)], [0.7, rgba('#d88a78', 0.22)], [1, rgba('#c08080', 0.3)]]);
 }
@@ -726,6 +755,7 @@ function walls(ctx: Ctx, r: R): void {
   const [fx0, fy] = P(-WL.x, 0, WL.z);
   const [fx1] = P(WL.x, 0, WL.z);
   crevice(ctx, fx0, fx1, fy, 10, 0.5, '#0c0a14');
+  fireWalls(ctx);
 }
 
 /** A root from the terrace above spilling over the coping and down the wall's face: woody, twisting, tapering,
@@ -1015,6 +1045,7 @@ function floor(ctx: Ctx, r: R): void {
     lightPool(ctx, ...P(0, 0, 9.4), 340, 26, GLOW, 0.04);
     vfill(ctx, 0, box.y, W, box.h, [[0, rgba('#1a1828', 0.05)], [1, rgba('#1a1828', 0.22)]]);
   });
+  fireFloor(ctx);
 }
 
 /** A tuft of grass: a few blades, lit on the left. */
@@ -1557,6 +1588,7 @@ function portico(ctx: Ctx, r: R): void {
   ctx.globalCompositeOperation = 'source-atop';
   vfill(ctx, pb.x, pb.y, pb.w, pb.h - 30, [[0, rgba(AIR.color, 0.12)], [1, rgba(AIR.color, 0.04)]]);
   ctx.restore();
+  poolUp(ctx);
 }
 
 /** A serpent carved in the tympanum's corner (s: -1 left, 1 right): its tail in the corner, its body coiling along
@@ -1876,65 +1908,147 @@ function pool(ctx: Ctx, r: R): void {
   glowAt(ctx, 980, sy(0.9, 7), 600, GLOW, 0.035, 0.32);
 }
 
+/** Where the glow in the pool's depths is brightest (screen). */
+const GLOW_AT: Pt = [990, WATER_BOX.y + WATER_BOX.h * 0.64];
+/** The caustic web's frames (the water box at half size), made once. */
+const CAUSTIC_RES = 0.5;
+const causticFrames: HTMLCanvasElement[] = [];
+function causticArt(i: number): HTMLCanvasElement {
+  if (!causticFrames[i]) {
+    const [c, g] = makeCanvas(Math.ceil(WATER_BOX.w * CAUSTIC_RES), Math.ceil(WATER_BOX.h * CAUSTIC_RES));
+    causticFrame(g, i / 10);
+    causticFrames[i] = c;
+  }
+  return causticFrames[i];
+}
+/** One frame (phase 0…1, looping) of the light the ripples gather into a web over the depths: cells of a jittered
+ * lattice (flattened by the angle we see the water at, finer far off) whose centres wheel round slowly, their edges
+ * the bright lines; strongest round the glow, gone towards the kerbs. Drawn at half size over the water box. */
+function causticFrame(g: Ctx, ph: number): void {
+  const w = g.canvas.width;
+  const h = g.canvas.height;
+  const img = g.createImageData(w, h);
+  const d = img.data;
+  const [gr, gg, gb] = [0x9c, 0xff, 0x9a];
+  for (let j = 0; j < h; j++) {
+    const sy0 = WATER_BOX.y + j / CAUSTIC_RES;
+    const [x0, x1] = waterSpan(sy0);
+    // (laid out on the water itself, in metres: the cells smaller and flatter far off)
+    const zz = ((EH - PL.wY) * F) / Math.max(1, sy0 - VY);
+    for (let i = 0; i < w; i++) {
+      const sx0 = WATER_BOX.x + i / CAUSTIC_RES;
+      if (sx0 < x0 || sx0 > x1) continue;
+      const u0 = ((sx0 - 960) * zz) / F / 0.3;
+      const v0 = zz / 0.3;
+      // (warped, so its lines curve as light gathered by ripples does)
+      const u = u0 + 0.38 * Math.sin(v0 * 1.3 + P2 * ph) + 0.2 * Math.sin(v0 * 2.9 - u0 * 0.7);
+      const v = v0 + 0.38 * Math.sin(u0 * 1.1 - P2 * ph) + 0.2 * Math.sin(u0 * 2.3 + v0 * 0.9);
+      const ui = Math.floor(u);
+      const vi = Math.floor(v);
+      let f1 = 9;
+      let f2 = 9;
+      for (let b = -1; b <= 1; b++)
+        for (let a = -1; a <= 1; a++) {
+          const ci = ui + a;
+          const cj = vi + b;
+          const hsh = Math.sin(ci * 127.1 + cj * 311.7) * 43758.5453;
+          const q = hsh - Math.floor(hsh);
+          const h2 = Math.sin(ci * 269.5 + cj * 183.3) * 43758.5453;
+          const q2 = h2 - Math.floor(h2);
+          const ang = P2 * (ph + q);
+          const cx = ci + 0.3 + q2 * 0.4 + 0.22 * Math.cos(ang);
+          const cy = cj + 0.3 + q * 0.4 + 0.22 * Math.sin(ang * (q > 0.5 ? 1 : -1));
+          const dd = (u - cx) * (u - cx) + (v - cy) * (v - cy);
+          if (dd < f1) {
+            f2 = f1;
+            f1 = dd;
+          } else if (dd < f2) f2 = dd;
+        }
+      const e = Math.sqrt(f2) - Math.sqrt(f1);
+      const line = Math.max(0, 1 - e / 0.14) ** 2.4;
+      const dx = (sx0 - GLOW_AT[0]) / 420;
+      const dy = (sy0 - GLOW_AT[1]) / 70;
+      const fall = Math.exp(-(dx * dx + dy * dy)) * Math.min(1, (sx0 - x0) / 60, (x1 - sx0) / 60);
+      const a = line * fall * 0.42;
+      if (a <= 0.004) continue;
+      const o = (j * w + i) * 4;
+      d[o] = gr;
+      d[o + 1] = gg;
+      d[o + 2] = gb;
+      d[o + 3] = Math.min(255, a * 255);
+    }
+  }
+  g.putImageData(img, 0, 0);
+}
+
+/** The pool's green light thrown up over the portico's steps, the feet of its columns and the wall behind them
+ * (painted with the portico). */
+function poolUp(ctx: Ctx): void {
+  const y0 = sy(0.2, TOPZ);
+  lightPool(ctx, 960, y0, 470, 60, GLOW, 0.1);
+  lightPool(ctx, 960, sy(0.7, CO.z), 420, 120, GLOW, 0.06);
+  lightPool(ctx, 980, y0 + 14, 260, 26, '#c8ffb0', 0.06);
+}
+
+/** The water line under the portico: the far court hangs upside down about it. */
+const MIRROR_Y = sy(PL.wY, CO.z);
+/** What of the far court the water can show (screen px, right side up). */
+const MIRROR_BOX = (() => {
+  const y = Math.floor(2 * MIRROR_Y - (WATER_BOX.y + WATER_BOX.h) - 4);
+  return { x: WATER_BOX.x - 24, y, w: WATER_BOX.w + 48, h: Math.ceil(MIRROR_Y - y) };
+})();
+let farCourtArt: HTMLCanvasElement | null = null;
+/** The far court as the still paints it (the sky, the terrace and its cypresses, the walls and their ivy, the
+ * portico), cut to what the water mirrors: painted once and kept (the still's water and the live layer's share it). */
+function farCourt(): HTMLCanvasElement {
+  if (farCourtArt) return farCourtArt;
+  const b = MIRROR_BOX;
+  const [c, g] = makeCanvas(b.w, b.h);
+  g.translate(-b.x, -b.y);
+  g.beginPath();
+  g.rect(b.x, b.y, b.w, b.h);
+  g.clip();
+  const lr = (id: string) => rng(hashStr(`scene:medusa:${id}`));
+  sky(g, lr('sky'));
+  terrace(g, lr('terrace'));
+  CYP.forEach((_, i) => cypCrown(g, i));
+  walls(g, lr('walls'));
+  IVY.forEach((_, i) => ivyCurtain(g, i));
+  portico(g, lr('portico'));
+  farCourtArt = c;
+  return c;
+}
+
 /** The water and all it reflects (the live layer lays a copy of it, `pad` px wider each side, over it in strips). */
-function reflection(ctx: Ctx, r: R, pad: number): void {
+function reflection(ctx: Ctx, r: R, pad: number, still = true): void {
   const wb = { ...WATER_BOX, x: WATER_BOX.x - pad, w: WATER_BOX.w + pad * 2 };
   const [a, b, c, d] = WATER;
   within(ctx, polyPath([[a[0] - pad, a[1]], [b[0] + pad, b[1]], [c[0] + pad, c[1]], [d[0] - pad, d[1]]]), () => {
-    // what's mirrored: far, the back wall in its shade; near, the sky over it through the columns
-    const yWall = sy(2 * PL.wY - (WL.h + WL.cope), WL.z);
-    vfill(ctx, wb.x, wb.y, wb.w, wb.h, [[0, '#2e2c3c'], [clamp01((yWall - wb.y) / wb.h) - 0.02, '#3a3648'], [clamp01((yWall - wb.y) / wb.h) + 0.03, '#6e5276'], [1, '#5c4a70']]);
-    // the warm sky in it, low on the left
-    lightPool(ctx, wb.x + 40, wb.y + wb.h, 380, 40, '#ff9a7a', 0.18, 'source-over');
-    // the coping and its horns, upside down along the wall's reflected top
-    ctx.fillStyle = '#2c2838';
-    const [cx0, cy0] = P(-WL.x, 2 * PL.wY - WL.h, WL.z);
-    const [cx1] = P(WL.x, 0, WL.z);
-    ctx.fillRect(cx0, cy0 - 1, cx1 - cx0, (WL.cope * F) / WL.z + 1);
-    for (let i = 0; i < BACK_JOINTS.length - 1; i++) {
-      const Xc = (BACK_JOINTS[i] + BACK_JOINTS[i + 1]) / 2;
-      const pts = HORNS.map(([u, v]) => P(Xc + (u - 0.5) * HORN.w, 2 * PL.wY - (WL.h + WL.cope + v * HORN.h), WL.z));
-      fillPath(ctx, polyPath(pts), '#2a2636');
+    // what's mirrored: the far court itself (the portico, the back wall, the cypresses over it), upside down about
+    // the water line under the portico, in a dark glass a little broken by the surface
+    const far = farCourt();
+    const fb = MIRROR_BOX;
+    ctx.save();
+    ctx.translate(0, 2 * MIRROR_Y);
+    ctx.scale(1, -1);
+    const STRIP = 3;
+    for (let y = fb.y; y < fb.y + fb.h; y += STRIP) {
+      // (deeper in the reflection, nearer us, the surface's slow swell shifts it more)
+      const t = clamp01((MIRROR_Y - y) / fb.h);
+      const dx = Math.sin(y * 0.09) * (0.2 + t * 1.1) + Math.sin(y * 0.031 + 1.3) * t * 1.4;
+      ctx.drawImage(far, 0, y - fb.y, fb.w, STRIP, fb.x + dx, y, fb.w, STRIP);
     }
-    // the far cypresses' spires, hanging down into the sky
-    for (const [X, z, hgt] of [[-6.6, 15, 8], [-5.2, 16.5, 9], [5.6, 15.5, 8.5], [7.4, 16, 7.5], [-2.6, 19, 10], [2.2, 20, 9.5]] as [number, number, number][]) {
-      const [x, y] = P(X, 2 * PL.wY - WL.h, z);
-      const k = ppu(z);
-      ctx.fillStyle = '#22242c';
-      ctx.beginPath();
-      ctx.moveTo(x - 0.5 * k, y);
-      ctx.quadraticCurveTo(x - 0.55 * k, y + hgt * k * 0.4, x, y + hgt * k);
-      ctx.quadraticCurveTo(x + 0.55 * k, y + hgt * k * 0.4, x + 0.5 * k, y);
-      ctx.closePath();
-      ctx.fill();
-    }
-    // the columns, upside down: dark red shafts, green where their feet were lit
-    for (const X of CO.X) {
-      const top = X > BREAK_X ? CO.Y0 + 1.25 : CO.Y0 + CO.h;
-      const a = P(X, 2 * PL.wY - CO.Y0, CO.z);
-      const b = P(X, 2 * PL.wY - top, CO.z);
-      const k = ppu(CO.z);
-      ctx.fillStyle = lin(ctx, a, b, [[0, mix('#5a3a40', GLOW, 0.25)], [0.3, '#4a2630'], [1, '#2e1a24']]);
-      ctx.beginPath();
-      ctx.moveTo(a[0] - CO.r0 * k, a[1]);
-      ctx.lineTo(b[0] - CO.r1 * k, b[1]);
-      ctx.lineTo(b[0] + CO.r1 * k, b[1]);
-      ctx.lineTo(a[0] + CO.r0 * k, a[1]);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = rgba('#a86a6a', 0.25);
-      ctx.fillRect(a[0] - CO.r0 * k * 0.7, b[1], CO.r0 * k * 0.4, a[1] - b[1]);
-    }
+    ctx.restore();
     // the two statues by the portico, upside down
-    for (const [st, pose, dir] of [[MD.statBL, POSE.archer, 1], [MD.statBR, POSE.spear, -1]] as const) {
-      const k = ppu(st.z);
-      const ym = sy(PL.wY, st.z);
+    for (const c of [HEROES.woman, HEROES.spearman]) {
+      const ym = sy(PL.wY, c.z);
       ctx.save();
       ctx.translate(0, 2 * ym);
       ctx.scale(1, -1);
       ctx.globalAlpha = 0.55;
-      plinth(ctx, rng(5), st.X, st.z, 0.76, 0.3, 0.75, false);
-      hero(ctx, ...P(st.X, 0.3, st.z), k, pose, dir, { depth: 0.6, seed: 9, simple: true });
+      plinth(ctx, rng(5), c.X, c.z, 0.76, 0.3, 0.75, false);
+      const cv = carve(c);
+      ctx.drawImage(cv.canvas, cv.box.x, cv.box.y);
       ctx.restore();
     }
     // the steps going down into it at the far end, seen through the water: dim, then lost in the murk
@@ -1943,17 +2057,19 @@ function reflection(ctx: Ctx, r: R, pad: number): void {
       fillPath(ctx, faceAt(-STEP_X, STEP_X, Yt - 0.12, Yt, za), '#2a2834');
     }
     fillPath(ctx, faceAt(-STEP_X, STEP_X, 0.06, PL.wY, 8.06), '#34323e');
-    // the water over it all: black and still, darker still as we look down into it near us
-    vfill(ctx, wb.x, wb.y, wb.w, wb.h, [[0, rgba('#0a1212', 0.45)], [0.5, rgba('#060c0c', 0.62)], [1, rgba('#040808', 0.78)]]);
-    // the glow down in the depths: murky, uneven, drifting in clouds rather than filling it
+    // the water over it all: a dark green glass, mirroring most where we look across it (far), and near us more of
+    // the black-green depth than the sky
+    vfill(ctx, wb.x, wb.y, wb.w, wb.h, [[0, rgba('#0a1814', 0.34)], [0.35, rgba('#081410', 0.5)], [1, rgba('#040a08', 0.74)]]);
+    // the glow down in the depths: murky, uneven, drifting in clouds rather than filling it, brightest where
+    // whatever lies down there lies
     softly(ctx, wb, (g) => {
       g.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 9; i++) {
-        const cx = 900 + (r() - 0.4) * 300;
-        const cy = wb.y + wb.h * (0.45 + r() * 0.35);
-        const rad = 18 + r() * 40;
+      for (let i = 0; i < 14; i++) {
+        const cx = GLOW_AT[0] + (r() - 0.45) * 380;
+        const cy = wb.y + wb.h * (0.4 + r() * 0.4);
+        const rad = 22 + r() * 60;
         const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
-        gr.addColorStop(0, rgba(GLOW, 0.04 + r() * 0.05));
+        gr.addColorStop(0, rgba(GLOW, 0.07 + r() * 0.08));
         gr.addColorStop(1, rgba(GLOW, 0));
         g.fillStyle = gr;
         g.save();
@@ -1964,6 +2080,13 @@ function reflection(ctx: Ctx, r: R, pad: number): void {
         g.restore();
       }
     }, 0.25);
+    // the surface's ripples breaking its light into a web over the depths (live, it shimmers: its own frames)
+    if (still) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(causticArt(0), WATER_BOX.x, WATER_BOX.y, WATER_BOX.w, WATER_BOX.h);
+      ctx.restore();
+    }
     lay(ctx, noiseMask(5, 211, { cover: 0.4, soft: 0.3, col: '#020404', w: 60, h: 14 }), wb, 0.35);
     // what has sunk in it: a statue's head lying face up, a hand reaching up beside it, half lost in the murk
     drowned(ctx, 1010, wb.y + wb.h * 0.7);
@@ -2215,198 +2338,22 @@ const fernBox = (p: Pt) => ({ x: Math.floor(p[0] - 80), y: Math.floor(p[1] - 66)
 
 // ——— the statues ———
 //
-// Each hero is posed as a skeleton (metres: u forward, v up, feet on v = 0) and sculpted part by part on one canvas at
-// twice the size: every form filled with the stone and modelled by the light (a lit mass turned to the dusk on the
-// left, a core shadow, the last warm light along its upper edges, the pool's green coming up under it and along the
-// side that faces the water), every nearer part throwing a soft shadow on what's behind it. The anatomy is carved into
-// the forms (pectorals, the abdominal grid, the iliac line, knees and calves, the deltoid), the faces are cut with
-// their open mouths and raised brows, the hands have fingers, the drapery folds. Then the whole is weathered as one
-// stone: grain, black rain streaks from the shoulders, moss in the hollows, lichen on the lit side, cracks and chips
-// with lit lips, a fracture face where a limb broke off; and outlined once, thinly.
+// The heroes (their forms in medusaStatues.ts) carved with the location kit's sculpt(): each one a single height field
+// of grey marble, lit by the dusk sky from above, the last of the afterglow low from the left, the pool's green from
+// below on the side that faces it and the nearer brazier's fire; weathered (black rain streaks down from what faces
+// the sky, moss on the tops and in the hollows, lichen), a crack or two with a lit lip; outlined once. Each is carved
+// once per game and kept (the still, the live bake and the pool's reflection share it).
 
-type HandKind = 'open' | 'fist' | 'eyes' | 'bow';
-interface Pose {
-  /** [far, near] pairs. */
-  an: [Pt, Pt];
-  toe: [Pt, Pt];
-  kn: [Pt, Pt];
-  hip: [Pt, Pt];
-  sh: [Pt, Pt];
-  el: [Pt, Pt];
-  ha: [Pt, Pt];
-  hands: [HandKind, HandKind];
-  waist: Pt;
-  neck: Pt;
-  head: Pt;
-  /** The head's tilt (rad, + back). */
-  tilt?: number;
-  helm?: 'crest' | 'cap';
-  beard?: boolean;
-  dress: 'kilt' | 'chiton';
-  cloak?: Pt[];
-  blade?: [Pt, Pt];
-  spear?: [Pt, Pt];
-  bow?: boolean;
-  /** An arm broken off partway down the forearm (its fracture face showing). */
-  stump?: 0 | 1;
-  /** Hairline cracks: (u, v, angle, length m). */
-  cracks?: [number, number, number, number][];
-  /** Moss in the hollows and on the tops. */
-  moss?: Pt[];
-  /** The far arm is behind the body (else in front of it). */
-  farBehind?: boolean;
-}
-
-const POSE: Record<'hoplite' | 'youth' | 'archer' | 'spear' | 'fallen', Pose> = {
-  // mid-swing: his weight thrown onto his front leg, hip up over it, the shoulders tipped the other way; the sword up
-  // over his head to bring it down, the other hand thrown out flat before him; his face turned to her, mouth open
-  hoplite: {
-    an: [[-0.38, 0.12], [0.3, 0.08]],
-    toe: [[-0.27, 0.0], [0.45, 0.01]],
-    kn: [[-0.22, 0.5], [0.31, 0.52]],
-    hip: [[-0.09, 0.93], [0.09, 0.98]],
-    waist: [0.04, 1.15],
-    sh: [[0.21, 1.48], [-0.1, 1.42]],
-    el: [[0.13, 1.8], [0.33, 1.3]],
-    ha: [[-0.06, 1.98], [0.5, 1.37]],
-    hands: ['fist', 'open'],
-    neck: [0.12, 1.55],
-    head: [0.17, 1.69],
-    tilt: 0.12,
-    helm: 'crest',
-    beard: true,
-    dress: 'kilt',
-    cloak: [[0.18, 1.52], [-0.08, 1.5], [-0.24, 1.38], [-0.34, 1.12], [-0.4, 0.86], [-0.43, 0.64], [-0.34, 0.6], [-0.27, 0.66], [-0.18, 0.61], [-0.13, 0.8], [-0.06, 1.1], [0.0, 1.3]],
-    blade: [[-0.06, 1.98], [-0.2, 2.08]],
-    farBehind: true,
-    cracks: [[0.02, 1.3, 1.9, 0.22], [0.31, 0.38, 1.3, 0.18]],
-    moss: [[-0.1, 1.44], [0.2, 1.49], [0.0, 0.92], [0.35, 0.1], [-0.33, 0.11], [-0.5, 0.64], [0.06, 1.15]],
-  },
-  // recoiling a step, his weight back on his rear leg, one arm flung up over his eyes (too late), the other thrown back:
-  // its forearm broken away
-  youth: {
-    an: [[-0.27, 0.08], [0.3, 0.14]],
-    toe: [[-0.15, 0.0], [0.44, 0.01]],
-    kn: [[-0.2, 0.5], [0.21, 0.53]],
-    hip: [[-0.15, 0.97], [0.03, 0.92]],
-    waist: [-0.08, 1.13],
-    sh: [[0.04, 1.42], [-0.27, 1.46]],
-    el: [[-0.42, 1.24], [0.24, 1.55]],
-    ha: [[-0.62, 1.1], [0.1, 1.84]],
-    hands: ['open', 'eyes'],
-    neck: [-0.08, 1.55],
-    head: [-0.04, 1.67],
-    tilt: 0.28,
-    dress: 'chiton',
-    stump: 0,
-    farBehind: true,
-    cracks: [[-0.05, 1.25, 2.6, 0.5], [0.12, 0.7, 1.4, 0.3]],
-    moss: [[-0.27, 1.47], [0.04, 1.44], [-0.1, 0.85], [0.31, 0.16], [-0.26, 0.1], [-0.6, 1.02]],
-  },
-  // kneeling, drawing his bow: the bow broken across
-  archer: {
-    an: [[-0.48, 0.08], [0.32, 0.07]],
-    toe: [[-0.58, 0.0], [0.46, 0.0]],
-    kn: [[-0.2, 0.06], [0.3, 0.5]],
-    hip: [[-0.06, 0.58], [0.06, 0.57]],
-    waist: [0.0, 0.76],
-    sh: [[0.14, 1.07], [-0.12, 1.08]],
-    el: [[0.36, 1.1], [-0.24, 1.04]],
-    ha: [[0.55, 1.1], [0.0, 1.13]],
-    hands: ['bow', 'fist'],
-    neck: [0.03, 1.17],
-    head: [0.05, 1.29],
-    helm: 'cap',
-    dress: 'kilt',
-    bow: true,
-    farBehind: false,
-    moss: [[-0.12, 1.09], [0.14, 1.08], [-0.2, 0.08]],
-  },
-  // lunging with his spear raised over his shoulder: the shaft snapped
-  spear: {
-    an: [[-0.5, 0.09], [0.42, 0.09]],
-    toe: [[-0.62, 0.0], [0.58, 0.01]],
-    kn: [[-0.28, 0.48], [0.38, 0.5]],
-    hip: [[-0.05, 0.9], [0.1, 0.88]],
-    waist: [0.08, 1.05],
-    sh: [[0.28, 1.36], [0.0, 1.38]],
-    el: [[0.14, 1.62], [0.3, 1.16]],
-    ha: [[0.32, 1.72], [0.5, 1.2]],
-    hands: ['fist', 'open'],
-    neck: [0.2, 1.47],
-    head: [0.26, 1.58],
-    helm: 'crest',
-    dress: 'kilt',
-    spear: [[-0.25, 1.6], [0.62, 1.8]],
-    farBehind: true,
-    moss: [[0.0, 1.4], [0.28, 1.38], [-0.5, 0.1]],
-  },
-  // the toppled one, standing as he stood (painted lying down), one arm thrown up
-  fallen: {
-    an: [[-0.06, 0.08], [0.1, 0.08]],
-    toe: [[0.06, 0.0], [0.24, 0.0]],
-    kn: [[-0.04, 0.5], [0.12, 0.5]],
-    hip: [[-0.04, 0.95], [0.1, 0.95]],
-    waist: [0.03, 1.12],
-    sh: [[0.2, 1.45], [-0.14, 1.45]],
-    el: [[0.3, 1.74], [-0.24, 1.2]],
-    ha: [[0.36, 2.0], [-0.26, 0.98]],
-    hands: ['open', 'fist'],
-    neck: [0.03, 1.55],
-    head: [0.03, 1.67],
-    helm: 'crest',
-    beard: true,
-    dress: 'kilt',
-    farBehind: true,
-    moss: [[0.0, 1.2], [0.1, 0.6], [-0.14, 1.45]],
-  },
+/** The braziers at the pool's near corners, and their flames' height. */
+export const BRAZIERS = [
+  { X: -3.62, z: 3.55 },
+  { X: 3.62, z: 3.55 },
+];
+const FLAME_Y = 1.14;
+const rgb01 = (hex: string): V3 => {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 };
-
-interface HeroOpts {
-  depth: number;
-  seed: number;
-  /** Which side faces the pool (screen): its green comes up that side. */
-  pool?: number;
-  /** A quick version (the far ones and the reflections): flat forms half-lost in the dusk, no weathering. */
-  simple?: boolean;
-  /** The pool's green coming up from below (0…1). */
-  uplight?: number;
-  /** The light's direction in the figure's own frame (when it's painted turned: the toppled one). */
-  light?: Pt;
-  /** Leave the head off (the toppled one's rolled away), or paint only the head. */
-  noHead?: boolean;
-  onlyHead?: boolean;
-}
-
-const LIGHT_V: Pt = (() => {
-  const l = Math.hypot(0.55, 0.83);
-  return [-0.55 / l, -0.83 / l];
-})();
-
-/** A capsule from a (radius ra) to b (radius rb), swelling to rm a third of the way down (a muscle). */
-function capsule(a: Pt, b: Pt, ra: number, rb: number, rm = 0): (c: Ctx) => void {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len;
-  const uy = dy / len;
-  const nx = -uy;
-  const ny = ux;
-  const an = Math.atan2(ny, nx);
-  return (c: Ctx) => {
-    const m1: Pt = [a[0] + dx * 0.34, a[1] + dy * 0.34];
-    const m2: Pt = [a[0] + dx * 0.42, a[1] + dy * 0.42];
-    const r1 = Math.max(rm * 1.2, (ra + rb) / 2);
-    const r2 = Math.max(rm * 1.1, (ra + rb) / 2);
-    c.beginPath();
-    c.moveTo(a[0] + nx * ra, a[1] + ny * ra);
-    c.quadraticCurveTo(m1[0] + nx * r1, m1[1] + ny * r1, b[0] + nx * rb, b[1] + ny * rb);
-    c.arc(b[0], b[1], rb, an, an + Math.PI, true);
-    c.quadraticCurveTo(m2[0] - nx * r2, m2[1] - ny * r2, a[0] - nx * ra, a[1] - ny * ra);
-    c.arc(a[0], a[1], ra, an + Math.PI, an + P2, true);
-    c.closePath();
-  };
-}
 
 /** A patch of moss: a dense speckle of tiny cushions, thickest in the middle, ragged at the edge. */
 function moss(c: Ctx, r: R, x: number, y: number, rx: number, ry: number, depth = 0): void {
@@ -2424,649 +2371,89 @@ function moss(c: Ctx, r: R, x: number, y: number, rx: number, ry: number, depth 
   }
 }
 
-/** Bounds of a set of points with a margin. */
-const boundsOf = (pts: Pt[], pad: number): Box => boxOfPts(pts, pad);
-
-function hero(ctx: Ctx, x: number, y: number, k: number, pose: Pose, dir: number, o: HeroOpts): void {
-  const Q = o.simple ? 1 : 2;
-  const S = (p: Pt): Pt => [x + dir * p[0] * k, y - p[1] * k];
-  const LV = o.light ?? LIGHT_V;
-  const T = (c: string) => airMix(c, o.depth, AIR);
-  const lit = T(STONE.lit);
-  const body = T(STONE.body);
-  const shd = T(STONE.shade);
-  const deep = T(STONE.deep);
-  const ink = T('#16141c');
-  const warm = T(STONE.warm);
-  const detail = !o.simple;
-  const up = o.uplight ?? 0.25;
-  const poolSide = o.pool ?? 0;
-  const all: Pt[] = [...pose.an, ...pose.toe, ...pose.kn, ...pose.hip, ...pose.sh, ...pose.el, ...pose.ha, pose.head, ...(pose.cloak ?? []), ...(pose.blade ?? []), ...(pose.spear ?? [])].map(S);
-  all.push(S([pose.head[0] - 0.34, pose.head[1] + 0.4]), S([pose.head[0] + 0.2, pose.head[1] + 0.34]));
-  const bb = boundsOf(all, 0.2 * k);
-  const [cv, g] = makeCanvas(bb.w * Q, bb.h * Q);
-  g.scale(Q, Q);
-  g.translate(-bb.x, -bb.y);
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-  const lw = Math.max(0.5, k * 0.005);
-  const rr = rng(o.seed * 13 + 5);
-
-  /** The shadow a part throws on what's already carved behind it. */
-  const throwShadow = (path: (c: Ctx) => void, d = 0.03) => {
-    if (!detail) return;
-    const OFF = 6000;
+/** A hero to carve: his forms, where he stands (on a plinth ph high, or at a screen point turned and squashed: the
+ * toppled one), which side the pool is on (-1 left, 1 right), how much of its green and the fire reach him. */
+interface Carving {
+  id: string;
+  forms: () => Form[];
+  X: number;
+  z: number;
+  ph: number;
+  pool: number;
+  up: number;
+  fire: number;
+  depth: number;
+  seed: number;
+  at?: Pt;
+  rot?: number;
+  squash?: number;
+  k?: number;
+  /** Hairline cracks (u, v, angle, length m). */
+  cracks?: [number, number, number, number][];
+  moss?: number;
+}
+const carved = new Map<string, { canvas: HTMLCanvasElement; box: Box }>();
+function carve(c: Carving): { canvas: HTMLCanvasElement; box: Box } {
+  const done = carved.get(c.id);
+  if (done) return done;
+  const kz = ppu(c.z);
+  const k = c.k ?? kz;
+  const [x, y] = c.at ?? P(c.X, c.ph, c.z);
+  const lamps: Lamp[] = [
+    { dir: [0.12, -1, 0.55], col: [0.3, 0.3, 0.46], wrap: 0.3 },
+    { dir: [-0.85, -0.32, 0.42], col: [0.42, 0.26, 0.18], wrap: 0.2 },
+    { dir: [c.pool * 0.5, 0.82, 0.45], col: [0.1 * c.up, 0.4 * c.up, 0.16 * c.up], wrap: 0.25 },
+    ...BRAZIERS.map((b): Lamp => {
+      const [bx, by] = P(b.X, FLAME_Y, b.z);
+      return { at: [bx, by, (c.z - b.z + 0.5) * kz], col: [1.35 * c.fire, 0.8 * c.fire, 0.44 * c.fire], reach: 1.3 * kz, wrap: 0.1 };
+    }),
+  ];
+  const s = sculpt(c.forms(), {
+    k,
+    x,
+    y,
+    rot: c.rot,
+    squash: c.squash,
+    lamps,
+    ambient: [0.05, 0.055, 0.08],
+    stone: [0.96, 0.94, 0.9],
+    seed: c.seed,
+    streaks: 0.45,
+    moss: c.moss ?? 0.55,
+    mossCol: [0.26, 0.32, 0.15],
+    lichen: 0.35,
+    air: rgb01(AIR.color),
+    airK: c.depth * AIR.far,
+    ink: 0.55,
+    sheen: 0.12,
+  });
+  if (c.cracks) {
+    const g = s.canvas.getContext('2d')!;
+    const r = rng(c.seed * 7 + 3);
     g.save();
+    g.translate(-s.box.x, -s.box.y);
     g.globalCompositeOperation = 'source-atop';
-    g.translate(-OFF, 0);
-    g.shadowColor = rgba(deep, 0.6);
-    g.shadowBlur = d * k * Q;
-    g.shadowOffsetX = (OFF - LV[0] * d * k) * Q;
-    g.shadowOffsetY = -LV[1] * d * k * Q;
-    path(g);
-    g.fillStyle = '#000';
-    g.fill();
+    const fr = sculptFrame({ k, x, y, rot: c.rot, squash: c.squash });
+    for (const [u, v, a, len] of c.cracks) crack(g, r, ...fr.at(u, v), a, len * k, { col: '#14121a', lip: '#d8d0c4', w: 1.3, a: 0.75 });
     g.restore();
-  };
-  /** Carve one form: the stone, modelled along its own contour (a broad light turned to the dusk on the upper left,
-   * the shade gathering along the far edge), the last warm light crisp on its lit edge, the pool's green under it and
-   * along the side that faces the water. */
-  const form = (path: (c: Ctx) => void, box: Box, base = body, edge = 0.025) => {
-    throwShadow(path);
-    path(g);
-    g.fillStyle = base;
-    g.fill();
-    const sz = Math.min(box.w, box.h);
-    if (!detail) {
-      path(g);
-      g.fillStyle = '#2e2c38';
-      g.fill();
-      innerEdge(g, path, rgba(T('#b8a8a8'), 0.4), sz * 0.08, -LV[0] * sz * 0.08, -LV[1] * sz * 0.08);
-      innerEdge(g, path, rgba(GLOW, 0.22 * up), sz * 0.12, 0, -sz * 0.1);
-      return;
-    }
-    const e = edge * k;
-    const m = Math.max(e * 1.6, sz * 0.32);
-    innerEdge(g, path, rgba(lit, 0.9), m * 0.55, -LV[0] * m * 0.5, -LV[1] * m * 0.5);
-    innerEdge(g, path, rgba(lit, 0.5), m * 0.25, -LV[0] * m * 0.18, -LV[1] * m * 0.18);
-    innerEdge(g, path, rgba(deep, 0.92), m * 0.55, LV[0] * m * 0.62, LV[1] * m * 0.62);
-    innerEdge(g, path, rgba(warm, 0.7), e * 0.5, -LV[0] * e * 0.5, -LV[1] * e * 0.5);
-    innerEdge(g, path, rgba(GLOW, 0.5 * up), e * 1.2, 0, -e * 0.9);
-    if (poolSide) innerEdge(g, path, rgba(mix(GLOW, '#9ad8c8', 0.4), 0.3 * up + 0.12), e * 0.9, -poolSide * e * 0.8, 0);
-    g.strokeStyle = rgba(ink, 0.22);
-    g.lineWidth = lw;
-    path(g);
-    g.stroke();
-  };
-  /** A carved line: a soft groove (dark) or a ridge catching the light. */
-  const mark = (pts: Pt[], w: number, dark: boolean, a: number) => {
-    if (!detail) return;
-    const sp = pts.map(S);
-    const col = dark ? deep : lit;
-    for (const [ww, aa] of [[w * 2.4, a * 0.35], [w, a]] as Pt[]) {
-      g.strokeStyle = rgba(col, aa);
-      g.lineWidth = ww * k;
-      g.beginPath();
-      g.moveTo(...sp[0]);
-      if (sp.length === 3) g.quadraticCurveTo(...sp[1], ...sp[2]);
-      else for (const p of sp.slice(1)) g.lineTo(...p);
-      g.stroke();
-    }
-  };
-  const blob = (c: Pt, rx: number, ry: number, col: string, a: number, rot = 0) => {
-    if (!detail) return;
-    const [cx, cy] = S(c);
-    const gr = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(rx, ry) * k);
-    gr.addColorStop(0, rgba(col, a));
-    gr.addColorStop(1, rgba(col, 0));
-    g.save();
-    g.translate(cx, cy);
-    g.rotate(rot);
-    g.scale(1, ry / rx);
-    g.translate(-cx, -cy);
-    g.fillStyle = gr;
-    g.beginPath();
-    g.arc(cx, cy, rx * k, 0, P2);
-    g.fill();
-    g.restore();
-  };
-  const limb = (a: Pt, b: Pt, ra: number, rb: number, rm: number) => {
-    const A = S(a);
-    const B = S(b);
-    const path = capsule(A, B, ra * k, rb * k, rm * k);
-    form(path, boundsOf([A, B], Math.max(ra, rm) * k * 1.2));
-  };
-  /** One continuous limb from a through the joint b to c: a smooth spine (the joint's corner rounded), its outline
-   * offset either side by width profiles (front and back, half-widths in metres over 0 … 1 of its length). */
-  const limb3 = (a: Pt, b: Pt, c: Pt, front: Pt[], back: Pt[]) => {
-    const spine: Pt[] = [];
-    const n = 28;
-    const q0 = lerp2(a, b, 0.8);
-    const q1 = lerp2(b, c, 0.2);
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      if (t < 0.4) spine.push(lerp2(a, q0, t / 0.4));
-      else if (t < 0.6) {
-        const u = (t - 0.4) / 0.2;
-        spine.push([(1 - u) * (1 - u) * q0[0] + 2 * u * (1 - u) * b[0] + u * u * q1[0], (1 - u) * (1 - u) * q0[1] + 2 * u * (1 - u) * b[1] + u * u * q1[1]]);
-      } else spine.push(lerp2(q1, c, (t - 0.6) / 0.4));
-    }
-    const prof = (pr: Pt[], t: number) => {
-      for (let i = 1; i < pr.length; i++) {
-        if (t <= pr[i][0]) {
-          const u = (t - pr[i - 1][0]) / (pr[i][0] - pr[i - 1][0] || 1);
-          const sm = u * u * (3 - 2 * u);
-          return pr[i - 1][1] + (pr[i][1] - pr[i - 1][1]) * sm;
-        }
-      }
-      return pr[pr.length - 1][1];
-    };
-    const F: Pt[] = [];
-    const Bk: Pt[] = [];
-    for (let i = 0; i <= n; i++) {
-      const p = spine[i];
-      const qa = spine[Math.max(0, i - 1)];
-      const qb = spine[Math.min(n, i + 1)];
-      const dx = qb[0] - qa[0];
-      const dy = qb[1] - qa[1];
-      const l = Math.hypot(dx, dy) || 1;
-      const nx = -dy / l;
-      const ny = dx / l;
-      const t = i / n;
-      const wf = prof(front, t);
-      const wb = prof(back, t);
-      F.push(S([p[0] + nx * wf, p[1] + ny * wf]));
-      Bk.push(S([p[0] - nx * wb, p[1] - ny * wb]));
-    }
-    const ea = S(a);
-    const ec = S(c);
-    const path = (cc: Ctx) => {
-      cc.beginPath();
-      F.forEach((p, i) => (i ? cc.lineTo(...p) : cc.moveTo(...p)));
-      cc.quadraticCurveTo(ec[0] + (ec[0] - S(lerp2(b, c, 0.9))[0]) * 0.6, ec[1] + (ec[1] - S(lerp2(b, c, 0.9))[1]) * 0.6, ...Bk[n]);
-      for (let i = n; i >= 0; i--) cc.lineTo(...Bk[i]);
-      cc.quadraticCurveTo(ea[0] + (ea[0] - S(lerp2(a, b, 0.1))[0]) * 0.6, ea[1] + (ea[1] - S(lerp2(a, b, 0.1))[1]) * 0.6, ...F[0]);
-      cc.closePath();
-    };
-    form(path, boundsOf([...F, ...Bk], 2), body, 0.03);
-  };
-  const lerp2 = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  const perp = (a: Pt, b: Pt, w: number): Pt => {
-    const dx = b[0] - a[0];
-    const dy = b[1] - a[1];
-    const l = Math.hypot(dx, dy) || 1;
-    return [(-dy / l) * w, (dx / l) * w];
-  };
-  const add = (a: Pt, b: Pt): Pt => [a[0] + b[0], a[1] + b[1]];
-
-  // ——— hands and feet ———
-  const hand = (i: 0 | 1) => {
-    const kind = pose.hands[i];
-    const el = pose.el[i];
-    const wr = pose.ha[i];
-    const dx = wr[0] - el[0];
-    const dy = wr[1] - el[1];
-    const l = Math.hypot(dx, dy) || 1;
-    const ax: Pt = [dx / l, dy / l];
-    const nx: Pt = [-ax[1], ax[0]];
-    const at = (u: number, w: number): Pt => [wr[0] + ax[0] * u + nx[0] * w, wr[1] + ax[1] * u + nx[1] * w];
-    if (kind === 'fist' || kind === 'bow') {
-      // a closed fist: the knuckles' row, the fingers curled round under it, the thumb over them
-      const pts = [at(-0.01, 0.035), at(0.06, 0.042), at(0.09, 0.02), at(0.09, -0.02), at(0.06, -0.04), at(0.0, -0.035)].map(S);
-      form(polyPath(pts), boundsOf(pts, 2), body, 0.012);
-      for (let f = 0; f < 3; f++) mark([at(0.035 + f * 0.0, -0.03 + f * 0.022), at(0.085, -0.025 + f * 0.022)], 0.004, true, 0.5);
-      mark([at(0.02, 0.035), at(0.07, 0.01)], 0.006, false, 0.45);
-      return;
-    }
-    // an open hand: the palm, four fingers spread, the thumb out to the side
-    const spread = kind === 'eyes' ? 0.18 : 0.3;
-    const palm = [at(-0.01, 0.035), at(0.075, 0.042), at(0.08, -0.04), at(-0.01, -0.032)].map(S);
-    form(polyPath(palm), boundsOf(palm, 2), body, 0.012);
-    for (let f = 0; f < 4; f++) {
-      const t = (f - 1.5) / 1.5;
-      const base = at(0.075, t * 0.03);
-      const ang = t * spread;
-      const len = 0.09 - Math.abs(t) * 0.012 - (f === 3 ? 0.014 : 0);
-      const tip: Pt = [base[0] + (ax[0] * Math.cos(ang) - nx[0] * Math.sin(ang)) * len, base[1] + (ax[1] * Math.cos(ang) - nx[1] * Math.sin(ang)) * len];
-      const p = capsule(S(base), S(tip), 0.0095 * k, 0.0075 * k);
-      form(p, boundsOf([S(base), S(tip)], 0.015 * k), body, 0.008);
-    }
-    const tb = at(0.02, 0.035);
-    const tt: Pt = add(tb, [nx[0] * 0.05 + ax[0] * 0.035, nx[1] * 0.05 + ax[1] * 0.035]);
-    const tp = capsule(S(tb), S(tt), 0.012 * k, 0.009 * k);
-    form(tp, boundsOf([S(tb), S(tt)], 0.02 * k), body, 0.008);
-  };
-  const foot = (i: 0 | 1) => {
-    const A = S(pose.an[i]);
-    const Tt = S(pose.toe[i]);
-    const back: Pt = [A[0] - (Tt[0] - A[0]) * 0.3, A[1] + 0.02 * k];
-    const fp = (c: Ctx) => {
-      c.beginPath();
-      c.moveTo(back[0], back[1] - 0.05 * k);
-      c.quadraticCurveTo(A[0], A[1] - 0.07 * k, Tt[0], Tt[1] - 0.03 * k);
-      c.quadraticCurveTo(Tt[0] + dir * 0.03 * k, Tt[1], Tt[0], Tt[1] + 0.005 * k);
-      c.lineTo(back[0], back[1] + 0.005 * k);
-      c.closePath();
-    };
-    form(fp, boundsOf([back, A, Tt], 0.05 * k), body, 0.015);
-    // the toes and the sandal's straps
-    for (let t = 0; t < 4; t++) {
-      const tx = Tt[0] - dir * t * 0.016 * k;
-      g.strokeStyle = rgba(deep, 0.45);
-      g.lineWidth = lw;
-      g.beginPath();
-      g.moveTo(tx, Tt[1] - 0.025 * k);
-      g.lineTo(tx - dir * 0.004 * k, Tt[1]);
-      g.stroke();
-    }
-    mark([pose.an[i], [pose.an[i][0] + 0.06, pose.an[i][1] - 0.04]], 0.006, true, 0.5);
-  };
-
-  // ——— legs and arms, with their anatomy ———
-  const leg = (i: 0 | 1) => {
-    const hp = pose.hip[i];
-    const kn = pose.kn[i];
-    const an = pose.an[i];
-    limb3(hp, kn, an, [[0, 0.082], [0.22, 0.085], [0.42, 0.06], [0.5, 0.05], [0.6, 0.044], [0.85, 0.032], [1, 0.027]], [[0, 0.092], [0.2, 0.075], [0.44, 0.052], [0.52, 0.05], [0.62, 0.068], [0.78, 0.045], [1, 0.03]]);
-    foot(i);
-    // the knee cap, the teardrop of the vastus above it, the shin's ridge, the calf
-    blob(lerp2(kn, hp, 0.02), 0.035, 0.03, lit, 0.45);
-    mark([lerp2(kn, hp, 0.05), add(lerp2(kn, an, 0.05), perp(kn, an, -0.02))], 0.005, true, 0.45);
-    mark([lerp2(hp, kn, 0.55), add(lerp2(hp, kn, 0.78), perp(hp, kn, 0.05)), lerp2(hp, kn, 0.92)], 0.005, true, 0.35);
-    mark([lerp2(kn, an, 0.2), lerp2(kn, an, 0.8)], 0.006, false, 0.35);
-    mark([add(lerp2(kn, an, 0.15), perp(kn, an, -0.05)), add(lerp2(kn, an, 0.4), perp(kn, an, -0.06)), lerp2(kn, an, 0.75)], 0.005, true, 0.35);
-  };
-  const arm = (i: 0 | 1) => {
-    const sh = pose.sh[i];
-    const el = pose.el[i];
-    const broken = pose.stump === i;
-    const ha = broken ? lerp2(el, pose.ha[i], 0.45) : pose.ha[i];
-    const out: Pt[] = [[0, 0.07], [0.15, 0.072], [0.32, 0.05], [0.5, 0.04], [0.62, 0.05], [0.85, 0.034], [1, broken ? 0.042 : 0.028]];
-    const inn: Pt[] = [[0, 0.06], [0.28, 0.058], [0.46, 0.042], [0.52, 0.04], [0.64, 0.046], [0.85, 0.032], [1, broken ? 0.042 : 0.026]];
-    limb3(sh, el, ha, out, inn);
-    // the deltoid's edge, the biceps' hollow, the elbow
-    mark([lerp2(sh, el, 0.05), add(lerp2(sh, el, 0.25), perp(sh, el, 0.05)), lerp2(sh, el, 0.42)], 0.005, true, 0.45);
-    mark([lerp2(sh, el, 0.5), lerp2(sh, el, 0.85)], 0.006, false, 0.3);
-    blob(el, 0.03, 0.025, deep, 0.3);
-    if (broken) {
-      // the fracture face: rough pale stone, its pits dark
-      const [fx, fy] = S(ha);
-      const ang = Math.atan2(S(ha)[1] - S(el)[1], S(ha)[0] - S(el)[0]);
-      g.save();
-      g.translate(fx, fy);
-      g.rotate(ang);
-      g.beginPath();
-      const n = 9;
-      for (let j = 0; j <= n; j++) {
-        const a = -Math.PI / 2 + (j / n) * Math.PI;
-        const rad = 0.044 * k * (0.85 + rr() * 0.3);
-        g.lineTo(Math.cos(a) * rad * 0.45 + (rr() - 0.3) * 0.01 * k, Math.sin(a) * rad);
-      }
-      g.closePath();
-      g.fillStyle = T('#c8c0b2');
-      g.fill();
-      for (let j = 0; j < 6; j++) {
-        g.fillStyle = rgba(T('#5a5660'), 0.6);
-        g.beginPath();
-        g.arc((rr() - 0.3) * 0.015 * k, (rr() - 0.5) * 0.06 * k, (0.003 + rr() * 0.005) * k, 0, P2);
-        g.fill();
-      }
-      g.strokeStyle = rgba(ink, 0.5);
-      g.lineWidth = lw;
-      g.stroke();
-      g.restore();
-      return;
-    }
-    hand(i);
-  };
-
-  // ——— the body ———
-  const torso = () => {
-    const P0: Pt = lerp2(pose.hip[0], pose.hip[1], 0.5);
-    const N0 = pose.neck;
-    const sx0 = N0[0] - P0[0];
-    const sy0 = N0[1] - P0[1];
-    const sl = Math.hypot(sx0, sy0);
-    const su: Pt = [sx0 / sl, sy0 / sl];
-    const sn: Pt = [su[1], -su[0]];
-    const at = (t: number, w: number): Pt => [P0[0] + su[0] * sl * t + sn[0] * w, P0[1] + su[1] * sl * t + sn[1] * w];
-    const side = (sg: number) => [at(-0.04, sg * 0.165), at(0.3, sg * 0.135), at(0.62, sg * 0.18), at(0.86, sg * 0.2), at(1, sg * 0.12)];
-    const R = side(1).map(S);
-    const L = side(-1).map(S);
-    const tp = (c: Ctx) => {
-      c.beginPath();
-      c.moveTo(...L[0]);
-      c.quadraticCurveTo(...L[1], ...L[2]);
-      c.quadraticCurveTo(...L[3], ...L[4]);
-      c.quadraticCurveTo(...S(at(1.08, 0)), ...R[4]);
-      c.quadraticCurveTo(...R[3], ...R[2]);
-      c.quadraticCurveTo(...R[1], ...R[0]);
-      c.quadraticCurveTo(...S(at(-0.1, 0)), ...L[0]);
-      c.closePath();
-    };
-    form(tp, boundsOf([...R, ...L], 4), body, 0.03);
-    // the anatomy: collarbones, the pectorals' lower edges and their lit masses, the sternum, the abdominal grid,
-    // the navel, the obliques and the iliac line (the chiton covers most of it on the youth)
-    if (pose.dress !== 'chiton') {
-      for (const sg of [-1, 1]) {
-        mark([at(0.97, sg * 0.02), at(0.95, sg * 0.1), at(0.98, sg * 0.17)], 0.005, false, 0.5);
-        mark([at(0.72, sg * 0.01), at(0.66, sg * 0.1), at(0.74, sg * 0.18)], 0.008, true, 0.55);
-        blob(at(0.8, sg * 0.09), 0.07, 0.045, lit, 0.3);
-        for (const t of [0.36, 0.46, 0.56]) mark([at(t, sg * 0.01), at(t + 0.01, sg * 0.07)], 0.005, true, 0.4);
-        mark([at(0.45, sg * 0.12), at(0.25, sg * 0.14), at(0.05, sg * 0.07)], 0.006, true, 0.45);
-        blob(at(0.2, sg * 0.1), 0.05, 0.06, lit, 0.2);
-      }
-      mark([at(0.86, 0), at(0.28, 0)], 0.005, true, 0.45);
-      blob(at(0.3, 0), 0.012, 0.012, deep, 0.7);
-    }
-    // the neck, the sterno-mastoid's line
-    limb(N0, lerp2(N0, pose.head, 0.6), 0.058, 0.052, 0.06);
-    mark([lerp2(N0, pose.head, 0.1), add(lerp2(N0, pose.head, 0.6), [0.03, 0])], 0.005, true, 0.4);
-  };
-  const dress = () => {
-    const P0: Pt = lerp2(pose.hip[0], pose.hip[1], 0.5);
-    const W0 = pose.waist;
-    if (pose.dress === 'kilt') {
-      // a short kilt wrapped round the hips, belted, folds falling from the knot at his side
-      const pts: Pt[] = [add(W0, [-0.17, -0.02]), add(W0, [0.17, 0.0]), add(P0, [0.2, -0.24]), add(P0, [0.06, -0.28]), add(P0, [-0.08, -0.26]), add(P0, [-0.22, -0.2])];
-      const sp = pts.map(S);
-      const pth = polyPath(sp);
-      form(pth, boundsOf(sp, 2), body, 0.02);
-      g.save();
-      pth(g);
-      g.clip();
-      for (let f = 0; f < 7; f++) {
-        const t = f / 6;
-        const top = lerp2(pts[0], pts[1], 0.3 + t * 0.5);
-        const bot = lerp2(pts[5], pts[2], t);
-        mark([top, lerp2(top, bot, 0.5), bot], 0.012, f % 2 === 0, 0.4);
-      }
-      g.restore();
-      mark([add(W0, [-0.18, 0]), add(W0, [0.18, 0.01])], 0.018, true, 0.55);
-      mark([add(W0, [-0.17, 0.012]), add(W0, [0.17, 0.022])], 0.006, false, 0.4);
-    } else {
-      // a chiton: falling from the far shoulder (the near one bare), belted, folds running down to its hem
-      const pts: Pt[] = [add(pose.sh[0], [0.03, 0.04]), add(pose.neck, [0.03, -0.03]), add(pose.sh[1], [0.09, -0.05]), add(pose.sh[1], [0.06, -0.16]), add(W0, [-0.15, 0]), add(P0, [-0.21, -0.3]), add(P0, [-0.03, -0.35]), add(P0, [0.19, -0.3]), add(W0, [0.15, 0.01]), add(pose.sh[0], [0.05, -0.14])];
-      const sp = pts.map(S);
-      const pth = polyPath(sp);
-      form(pth, boundsOf(sp, 2), mix(body, lit, 0.08), 0.025);
-      g.save();
-      pth(g);
-      g.clip();
-      for (let f = 0; f < 9; f++) {
-        const t = f / 8;
-        const top = lerp2(pts[4], pts[8], t);
-        const bot = lerp2(pts[5], pts[7], t);
-        mark([top, add(lerp2(top, bot, 0.5), [(rr() - 0.5) * 0.03, 0]), bot], 0.012, f % 2 === 1, 0.42);
-        const sh = lerp2(pts[2], pts[0], t);
-        mark([sh, lerp2(sh, top, 0.6), top], 0.008, f % 2 === 0, 0.3);
-      }
-      g.restore();
-      mark([add(W0, [-0.2, 0]), add(W0, [0.19, 0.02])], 0.02, true, 0.5);
-    }
-  };
-  const cloak = () => {
-    if (!pose.cloak) return;
-    const pts = pose.cloak;
-    const sp = pts.map(S);
-    const pth = polyPath(sp);
-    form(pth, boundsOf(sp, 2), mix(body, shd, 0.15), 0.025);
-    // its folds: from the pin over the shoulder down to the hem, ridges catching the light, valleys deep
-    g.save();
-    pth(g);
-    g.clip();
-    const pin = pts[0];
-    const n = pts.length;
-    for (let i = 2; i < n - 1; i++) {
-      const q = pts[i];
-      const mid: Pt = [(pin[0] + q[0]) / 2 + 0.05, (pin[1] + q[1]) / 2];
-      mark([lerp2(pin, q, 0.1), mid, q], i % 2 ? 0.018 : 0.01, i % 2 === 1, i % 2 ? 0.5 : 0.4);
-    }
-    g.restore();
-  };
-  const head = () => {
-    if (o.noHead) return;
-    const H = pose.head;
-    const f = 1;
-    const tilt = pose.tilt ?? 0;
-    // the head in its own frame (u to the face, v up), tilted back
-    const hp = (u: number, v: number): Pt => {
-      const c = Math.cos(tilt);
-      const s = Math.sin(tilt);
-      return [H[0] + (u * c - v * s) * f, H[1] + (u * s + v * c)];
-    };
-    const cran = (c: Ctx) => {
-      c.beginPath();
-      const n = 24;
-      for (let i = 0; i <= n; i++) {
-        const a = (i / n) * P2;
-        const p = S(hp(-0.012 + Math.cos(a) * 0.1, 0.01 + Math.sin(a) * 0.112));
-        if (i) c.lineTo(...p);
-        else c.moveTo(...p);
-      }
-      c.closePath();
-    };
-    // the face's profile: brow, nose, the open mouth, chin, jaw
-    const prof: [number, number][] = [[0.02, 0.105], [0.085, 0.06], [0.1, 0.03], [0.098, 0.012], [0.135, -0.03], [0.108, -0.045], [0.112, -0.058], [0.098, -0.07], [0.104, -0.092], [0.098, -0.118], [0.07, -0.135], [0.02, -0.125], [-0.04, -0.07], [-0.05, 0.0]];
-    const facePts = prof.map(([u, v]) => S(hp(u, v)));
-    const facePath = polyPath(facePts);
-    form(cran, boundsOf([S(hp(-0.12, -0.11)), S(hp(0.1, 0.13))], 2), body, 0.02);
-    form(facePath, boundsOf(facePts, 2), body, 0.015);
-    // the features: raised brows (terror), the socket's shadow and the blank eyeball, the nose's lit ridge and its
-    // nostril, the fold from nose to mouth, the mouth wide open, the cheekbone, the ear
-    blob(hp(0.06, 0.012), 0.03, 0.02, deep, 0.75);
-    blob(hp(0.066, 0.008), 0.016, 0.012, lit, 0.55);
-    mark([hp(0.035, 0.045), hp(0.065, 0.06), hp(0.094, 0.045)], 0.006, false, 0.7);
-    mark([hp(0.03, 0.075), hp(0.06, 0.082), hp(0.09, 0.072)], 0.003, true, 0.45);
-    mark([hp(0.1, 0.025), hp(0.13, -0.025)], 0.005, false, 0.6);
-    blob(hp(0.105, -0.035), 0.01, 0.007, deep, 0.8);
-    mark([hp(0.1, -0.04), hp(0.085, -0.06), hp(0.08, -0.085)], 0.004, true, 0.5);
-    blob(hp(0.05, -0.02), 0.035, 0.025, lit, 0.35);
-    // the mouth: a dark oval, the lit lower lip under it
-    const [mx, my] = S(hp(0.09, -0.078));
-    g.fillStyle = rgba(T('#0e0c12'), 0.9);
-    g.beginPath();
-    g.ellipse(mx, my, 0.02 * k, 0.025 * k, -tilt, 0, P2);
-    g.fill();
-    mark([hp(0.076, -0.096), hp(0.09, -0.102), hp(0.104, -0.094)], 0.005, false, 0.6);
-    // the ear
-    const [ex, ey] = S(hp(-0.02, 0.0));
-    g.strokeStyle = rgba(deep, 0.6);
-    g.lineWidth = Math.max(0.6, 0.006 * k);
-    g.beginPath();
-    g.ellipse(ex, ey, 0.016 * k, 0.026 * k, 0, -1.2, 2.4);
-    g.stroke();
-    // the hair: a cap of tight curls over the crown and the nape; the beard a mass of curls along his jaw
-    const curls = (pts: Pt[], n: number, s2: number) => {
-      const sp = pts.map((p) => S(hp(p[0], p[1])));
-      const pth = polyPath(sp);
-      form(pth, boundsOf(sp, 2), mix(body, shd, 0.1), 0.015);
-      if (!detail) return;
-      const b2 = boundsOf(sp, 0);
-      g.save();
-      pth(g);
-      g.clip();
-      for (let i = 0; i < n; i++) {
-        const cx = b2.x + rr() * b2.w;
-        const cy = b2.y + rr() * b2.h;
-        g.strokeStyle = rgba(deep, 0.55);
-        g.lineWidth = Math.max(0.5, s2 * k * 0.35);
-        g.beginPath();
-        g.arc(cx, cy, s2 * k, 0.4, 4.6);
-        g.stroke();
-        g.strokeStyle = rgba(lit, 0.45);
-        g.beginPath();
-        g.arc(cx - 0.3, cy - 0.3, s2 * k * 0.8, 3.4, 5.6);
-        g.stroke();
-      }
-      g.restore();
-    };
-    if (!pose.helm) curls([[-0.11, 0.02], [-0.1, 0.09], [-0.03, 0.125], [0.05, 0.115], [0.09, 0.085], [0.06, 0.07], [0.0, 0.08], [-0.04, 0.04], [-0.06, -0.04], [-0.1, -0.05]], 26, 0.012);
-    else curls([[-0.11, 0.04], [-0.1, -0.06], [-0.06, -0.05], [-0.04, 0.03]], 10, 0.012);
-    if (pose.beard) curls([[-0.035, -0.04], [0.0, -0.075], [0.07, -0.1], [0.095, -0.11], [0.09, -0.145], [0.04, -0.16], [-0.02, -0.12]], 18, 0.01);
-    if (pose.helm === 'crest') {
-      // a Corinthian helmet pushed up on his crown (its face-guard jutting forward over his brow), its crest arching
-      // back on a short stilt, the horsehair combed
-      const arc = (cxu: number, cyv: number, rx: number, ry: number, a0: number, a1: number, n: number) => Array.from({ length: n + 1 }, (_, i) => {
-        const a = a0 + ((a1 - a0) * i) / n;
-        return hp(cxu + Math.cos(a) * rx, cyv + Math.sin(a) * ry);
-      });
-      const outer = arc(-0.09, 0.1, 0.2, 0.19, 0.35, 2.75, 14);
-      const inner = arc(-0.09, 0.1, 0.13, 0.11, 2.75, 0.35, 14);
-      const crest = [...outer, ...inner].map(S);
-      form(polyPath(crest), boundsOf(crest, 2), mix(body, shd, 0.12), 0.02);
-      if (detail) {
-        g.save();
-        polyPath(crest)(g);
-        g.clip();
-        for (let i = 0; i < 22; i++) {
-          const a = 0.35 + (2.4 * i) / 21;
-          mark([hp(-0.09 + Math.cos(a) * 0.12, 0.1 + Math.sin(a) * 0.1), hp(-0.09 + Math.cos(a) * 0.21, 0.1 + Math.sin(a) * 0.2)], 0.0035, i % 2 === 0, 0.45);
-        }
-        g.restore();
-      }
-      const dome = [...arc(0.0, 0.03, 0.115, 0.115, Math.PI * 1.0, Math.PI * 0.06, 12), hp(0.17, 0.08), hp(0.175, 0.055), hp(0.11, 0.035), hp(0.03, 0.05), hp(-0.06, 0.02), hp(-0.115, 0.0)].map(S);
-      form(polyPath(dome), boundsOf(dome, 2), body, 0.02);
-      // the eye-holes of the raised face-guard, black, and its brow ridge
-      const slot = [hp(0.11, 0.065), hp(0.165, 0.065), hp(0.16, 0.052), hp(0.11, 0.05)].map(S);
-      g.fillStyle = rgba(T('#0e0c12'), detail ? 0.85 : 0);
-      polyPath(slot)(g);
-      g.fill();
-      mark([hp(0.0, 0.1), hp(0.08, 0.11), hp(0.16, 0.085)], 0.005, false, 0.55);
-    } else if (pose.helm === 'cap') {
-      const cpts = [hp(-0.11, 0.0), hp(-0.08, 0.1), hp(0.0, 0.14), hp(0.09, 0.1), hp(0.11, 0.05), hp(-0.1, 0.03)].map(S);
-      form(polyPath(cpts), boundsOf(cpts, 2), body, 0.02);
-    }
-  };
-  const weapon = () => {
-    if (pose.blade) {
-      // the hilt in his fist and a hand's length of blade, snapped off
-      const [a, b] = pose.blade.map(S);
-      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-      const nx = -Math.sin(ang);
-      const ny = Math.cos(ang);
-      const w = 0.026 * k;
-      const pts: Pt[] = [[a[0] + nx * w, a[1] + ny * w], [b[0] + nx * w * 0.8, b[1] + ny * w * 0.8], [b[0] + Math.cos(ang) * w * 0.6, b[1] + Math.sin(ang) * w * 0.6], [b[0] - nx * w * 0.2, b[1] - ny * w * 0.2], [b[0] + Math.cos(ang) * w * 0.3 - nx * w * 0.8, b[1] + Math.sin(ang) * w * 0.3 - ny * w * 0.8], [a[0] - nx * w, a[1] - ny * w]];
-      form(polyPath(pts), boundsOf(pts, 2), body, 0.01);
-      const gp: Pt[] = [[a[0] + nx * 0.065 * k, a[1] + ny * 0.065 * k], [a[0] - nx * 0.065 * k, a[1] - ny * 0.065 * k]];
-      g.strokeStyle = rgba(ink, 0.6);
-      g.lineWidth = 0.028 * k;
-      g.beginPath();
-      g.moveTo(...gp[0]);
-      g.lineTo(...gp[1]);
-      g.stroke();
-      g.strokeStyle = body;
-      g.lineWidth = 0.02 * k;
-      g.stroke();
-    }
-    if (pose.spear) {
-      const [a, b] = pose.spear.map(S);
-      g.strokeStyle = rgba(ink, 0.6);
-      g.lineWidth = 0.045 * k;
-      g.beginPath();
-      g.moveTo(...a);
-      g.lineTo(...b);
-      g.stroke();
-      g.strokeStyle = body;
-      g.lineWidth = 0.03 * k;
-      g.stroke();
-    }
-    if (pose.bow) {
-      const [hx, hy] = S(pose.ha[0]);
-      g.strokeStyle = rgba(ink, 0.6);
-      g.lineWidth = 0.035 * k;
-      g.beginPath();
-      g.moveTo(hx, hy);
-      g.quadraticCurveTo(hx + dir * 0.12 * k, hy + 0.2 * k, hx + dir * 0.02 * k, hy + 0.42 * k);
-      g.stroke();
-      g.strokeStyle = body;
-      g.lineWidth = 0.022 * k;
-      g.stroke();
-    }
-  };
-
-  // ——— carve it: far limbs, the cloak behind, the body, near limbs, the head ———
-  if (o.onlyHead) head();
-  else {
-    if (pose.farBehind) arm(0);
-    cloak();
-    leg(0);
-    torso();
-    leg(1);
-    dress();
-    if (!pose.farBehind) arm(0);
-    head();
-    weapon();
-    arm(1);
   }
-  if (detail) {
-    // ——— weathering: one piece of stone (painted over it, then cut back to its silhouette) ———
-    const [sil, sg] = makeCanvas(cv.width, cv.height);
-    sg.drawImage(cv, 0, 0);
-    const box = { x: bb.x, y: bb.y, w: bb.w, h: bb.h };
-    grain(g, box, 'speckle', 0.32, 0.6);
-    lay(g, drift(mix(lit, '#e8d8c0', 0.3), mix(deep, '#1a1c14', 0.4), 4, o.seed, 40, 60), box, 0.14);
-    lay(g, noiseMask(26, o.seed + 3, { cover: 0.25, soft: 0.05, col: deep, kind: 'web', w: 90, h: 160 }), box, 0.08);
-    // black streaks where the rain runs down from the head, the shoulders, the raised arm, the belt
-    for (const p of [pose.head, pose.sh[0], pose.sh[1], pose.el[0], pose.waist, lerp2(pose.hip[0], pose.kn[0], 0.3)]) {
-      const [px, py] = S(p);
-      streaks(g, rr, px, py, 0.16 * k, 0.55 * k, T('#14161a'), 0.3, 3);
-    }
-    // moss in the hollows and on the tops, lichen spotting the lit side
-    for (const m of pose.moss ?? []) {
-      const [mx, my] = S(m);
-      moss(g, rr, mx, my, 0.07 * k, 0.04 * k, o.depth);
-    }
-    for (let i = 0; i < 40; i++) {
-      const px = bb.x + rr() * bb.w * 0.7;
-      const py = bb.y + rr() * bb.h * 0.7;
-      const cl = rr() < 0.6 ? T('#c4c48a') : T('#c8945a');
-      for (let j = 0; j < 3; j++) {
-        g.fillStyle = rgba(cl, 0.3 + rr() * 0.2);
-        g.beginPath();
-        g.arc(px + (rr() - 0.5) * 0.02 * k, py + (rr() - 0.5) * 0.02 * k, (0.003 + rr() * 0.006) * k, 0, P2);
-        g.fill();
-      }
-    }
-    // the dusk settling on it: darker low down where the ground's shade reaches, the green coming up from below
-    vfill(g, bb.x, bb.y, bb.w, bb.h, [[0, rgba('#0e1018', 0)], [0.55, rgba('#0e1018', 0.06)], [1, rgba('#0a1410', 0.35)]]);
-    vfill(g, bb.x, bb.y + bb.h * 0.4, bb.w, bb.h * 0.6, [[0, rgba(GLOW, 0)], [1, rgba(GLOW, 0.22 * up)]]);
-    // cracks with a lit lip, chips knocked out of the edges
-    for (const [cu, cv2, ca, cl] of pose.cracks ?? []) crack(g, rr, ...S([cu, cv2]), ca * (dir > 0 ? 1 : -1) + (dir > 0 ? 0 : Math.PI), cl * k, { col: T('#100e14'), lip: T('#e0d8cc'), w: Math.max(0.8, k * 0.007), a: 0.75, branch: 0.12 });
-    for (const p of [pose.kn[1], pose.el[1], pose.sh[1], pose.toe[1]]) {
-      const [px, py] = S(p);
-      g.fillStyle = rgba(T('#d8d0c4'), 0.55);
-      g.beginPath();
-      g.ellipse(px + 0.03 * k, py + 0.01 * k, 0.012 * k, 0.007 * k, 0.5, 0, P2);
-      g.fill();
-      g.fillStyle = rgba(deep, 0.5);
-      g.beginPath();
-      g.ellipse(px + 0.026 * k, py + 0.005 * k, 0.008 * k, 0.004 * k, 0.5, 0, P2);
-      g.fill();
-    }
-    g.save();
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = 'destination-in';
-    g.drawImage(sil, 0, 0);
-    g.restore();
-    // one thin outline round the whole: the silhouette in ink, a hair larger, under it
-    const [oc, og] = makeCanvas(cv.width, cv.height);
-    og.drawImage(cv, 0, 0);
-    og.globalCompositeOperation = 'source-in';
-    og.fillStyle = rgba(ink, 0.85);
-    og.fillRect(0, 0, oc.width, oc.height);
-    const ow = Math.max(0.8, k * 0.008);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * P2;
-      ctx.drawImage(oc, bb.x + Math.cos(a) * ow, bb.y + Math.sin(a) * ow, bb.w, bb.h);
-    }
-  }
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(cv, bb.x, bb.y, bb.w, bb.h);
+  carved.set(c.id, s);
+  return s;
 }
 
-/** A plinth (X, z its centre on the floor; w wide, h high, d deep): a block with a moulded cap and base, its front
- * and the side that faces the middle showing, moss on its top, the weather down its faces. */
+const HEROES: Record<'hoplite' | 'youth' | 'woman' | 'spearman', Carving> = {
+  hoplite: { id: 'hoplite', forms: hopliteForms, ...MD.statL, ph: 0.55, pool: 1, up: 0.7, fire: 1.15, depth: 0.1, seed: 11, cracks: [[-0.06, 1.3, 1.9, 0.2], [0.14, 0.4, 1.4, 0.16]] },
+  youth: { id: 'youth', forms: youthForms, ...MD.statR, ph: 0.55, pool: -1, up: 0.7, fire: 1.15, depth: 0.1, seed: 23, cracks: [[0.02, 1.38, 2.2, 0.55], [-0.1, 0.72, 1.5, 0.3]] },
+  woman: { id: 'woman', forms: womanForms, ...MD.statBL, ph: 0.3, pool: 1, up: 1.5, fire: 0.6, depth: 0.55, seed: 41 },
+  spearman: { id: 'spearman', forms: spearmanForms, ...MD.statBR, ph: 0.3, pool: -1, up: 1.5, fire: 0.6, depth: 0.55, seed: 43 },
+};
+/** A point of a hero (his own frame) on the screen. */
+const heroAt = (c: Carving, u: number, v: number): Pt => {
+  const [x, y] = P(c.X, c.ph, c.z);
+  const k = ppu(c.z);
+  return [x + u * k, y - v * k];
+};
+
 function plinth(ctx: Ctx, r: R, X: number, z: number, w: number, h: number, d: number, detail = true): void {
   const s = X < 0 ? 1 : -1;
   const zf = z - d / 2;
@@ -3151,18 +2538,19 @@ function plinth(ctx: Ctx, r: R, X: number, z: number, w: number, h: number, d: n
   crevice(ctx, b0, b1, by, 6, 0.5, '#0a0812');
 }
 
-/** A statue on its plinth at (X, z). */
-function statueOn(ctx: Ctx, r: R, st: { X: number; z: number }, pose: Pose, dir: number, ph: number, depth: number, seed: number, uplight = 0.25, simple = false): void {
-  const pw = 0.95 * (ph > 0.4 ? 1 : 0.8);
-  plinth(ctx, r, st.X, st.z, pw, ph, 0.75);
-  const k = ppu(st.z);
-  const [x, y] = P(st.X, ph, st.z);
+/** A hero on his plinth. */
+function statueOn(ctx: Ctx, r: R, c: Carving): void {
+  const pw = 0.95 * (c.ph > 0.4 ? 1 : 0.8);
+  plinth(ctx, r, c.X, c.z, pw, c.ph, 0.75);
+  const k = ppu(c.z);
+  const [x, y] = P(c.X, c.ph, c.z);
   // the contact: a dark seam where the feet meet the plinth's top
-  ctx.fillStyle = rgba('#0c0a14', 0.4);
+  ctx.fillStyle = rgba('#0c0a14', 0.45);
   ctx.beginPath();
-  ctx.ellipse(x + 0.05 * k, y + 0.02 * k, 0.45 * k, 0.06 * k, 0, 0, P2);
+  ctx.ellipse(x + 0.03 * k, y + 0.01 * k, 0.36 * k, 0.05 * k, 0, 0, P2);
   ctx.fill();
-  hero(ctx, x, y, k, pose, dir, { depth, seed, pool: st.X < 0 ? 1 : -1, uplight, simple });
+  const s = carve(c);
+  ctx.drawImage(s.canvas, s.box.x, s.box.y);
 }
 
 export const STAT_L_BOX = { x: 64, y: 250, w: 250, h: TY - 250 };
@@ -3172,12 +2560,11 @@ export const STAT_BL_BOX = { x: 590, y: 380, w: 170, h: 196 };
 export const STAT_BR_BOX = { x: 1150, y: 370, w: 180, h: 206 };
 
 function statueL(ctx: Ctx, r: R): void {
-  statueOn(ctx, r, MD.statL, POSE.hoplite, 1, 0.55, 0.12, 11);
+  statueOn(ctx, r, HEROES.hoplite);
 }
 
-/** What he dropped: the snapped blade lying where it fell, and his shield at his feet. */
+/** What he dropped: the snapped blade of his sword lying where it fell. */
 function propsL(ctx: Ctx): void {
-  // the snapped blade lying where it fell, behind the plinth, and his shield, dropped at his feet
   const [bx, by] = P(-3.9, 0, 4.55);
   const bk = ppu(4.55);
   ctx.save();
@@ -3201,90 +2588,10 @@ function propsL(ctx: Ctx): void {
   ctx.lineWidth = 1.1;
   ctx.stroke();
   ctx.restore();
-  shield(ctx);
-}
-
-/** His shield (a hoplite's round aspis), dropped on its back at the plinth's foot, the bronze facing gone green-black
- * with verdigris, a dent in it, its blazon (a scorpion) barely there. */
-function shield(ctx: Ctx): void {
-  const z = 3.42;
-  const [cx, cy] = P(-3.9, 0.05, z);
-  const k = ppu(z);
-  const rx = 0.4 * k;
-  const ry = rx * (EH / z) * 1.15;
-  groundShadow(ctx, cx + 10, cy + 6, rx * 1.05, ry * 0.95, 0.6, '#0a0812');
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(-0.08);
-  // its face: a shallow bronze dome gone brown-green, a dull sheen of the sky on its upper slope
-  ctx.beginPath();
-  ctx.ellipse(0, 0, rx, ry, 0, 0, P2);
-  ctx.fillStyle = '#20241a';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(-rx * 0.02, -ry * 0.04, rx * 0.86, ry * 0.82, 0, 0, P2);
-  const g = ctx.createRadialGradient(-rx * 0.3, -ry * 0.45, rx * 0.05, 0, 0, rx);
-  g.addColorStop(0, '#8a8a62');
-  g.addColorStop(0.35, '#55583e');
-  g.addColorStop(0.8, '#2c3224');
-  g.addColorStop(1, '#1a1e16');
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.save();
-  ctx.clip();
-  lay(ctx, noiseMask(7, 141, { cover: 0.35, soft: 0.25, col: '#5a9a7a', w: 40, h: 20 }), { x: -rx, y: -ry, w: rx * 2, h: ry * 2 }, 0.35);
-  lay(ctx, noiseMask(5, 143, { cover: 0.25, soft: 0.2, col: MOSS[2], w: 30, h: 16 }), { x: -rx, y: -ry, w: rx * 2, h: ry * 2 }, 0.4);
-  // its blazon, painted in red-brown and mostly worn away: a scorpion, tail curled over its back
-  ctx.strokeStyle = rgba('#6a3424', 0.45);
-  ctx.fillStyle = rgba('#6a3424', 0.45);
-  ctx.lineWidth = 2.6;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.ellipse(-rx * 0.05, ry * 0.05, rx * 0.14, ry * 0.2, 0, 0, P2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(rx * 0.08, 0);
-  ctx.quadraticCurveTo(rx * 0.35, -ry * 0.05, rx * 0.36, -ry * 0.4);
-  ctx.quadraticCurveTo(rx * 0.33, -ry * 0.62, rx * 0.2, -ry * 0.5);
-  ctx.stroke();
-  for (const sg of [-1, 1]) {
-    for (let l = 0; l < 3; l++) {
-      ctx.beginPath();
-      ctx.moveTo(-rx * 0.05, ry * 0.05 + sg * ry * 0.12);
-      ctx.lineTo(-rx * (0.1 + l * 0.06), sg * ry * (0.35 + l * 0.06));
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.moveTo(-rx * 0.15, sg * ry * 0.08);
-    ctx.quadraticCurveTo(-rx * 0.38, sg * ry * 0.22, -rx * 0.42, sg * ry * 0.05);
-    ctx.stroke();
-  }
-  // a dent, its dark hollow and lit lip
-  ctx.fillStyle = rgba('#0a0e0c', 0.45);
-  ctx.beginPath();
-  ctx.ellipse(-rx * 0.4, ry * 0.3, rx * 0.12, ry * 0.08, 0.4, 0, P2);
-  ctx.fill();
-  ctx.restore();
-  // the rolled rim: lit along its far edge, the green glow from the pool along its right
-  ctx.lineWidth = Math.max(2, rx * 0.06);
-  ctx.strokeStyle = rgba('#b8b088', 0.5);
-  ctx.beginPath();
-  ctx.ellipse(0, 0, rx * 0.93, ry * 0.9, 0, Math.PI * 1.05, Math.PI * 1.75);
-  ctx.stroke();
-  ctx.strokeStyle = rgba(GLOW, 0.3);
-  ctx.beginPath();
-  ctx.ellipse(0, 0, rx * 0.93, ry * 0.9, 0, -0.6, 0.5);
-  ctx.stroke();
-  ctx.strokeStyle = '#0c100c';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, rx, ry, 0, 0, P2);
-  ctx.stroke();
-  ctx.restore();
 }
 
 function statueR(ctx: Ctx, r: R): void {
-  statueOn(ctx, r, MD.statR, POSE.youth, -1, 0.55, 0.12, 23);
+  statueOn(ctx, r, HEROES.youth);
   // his broken-off hand lying on the plinth's foot
   const [hx, hy] = P(4.25, 0.02, 3.42);
   const k = ppu(3.42);
@@ -3306,72 +2613,193 @@ function statueR(ctx: Ctx, r: R): void {
   ctx.stroke();
 }
 
-/** The toppled one: lying on his back on the paving by the pool, broken at the waist, his feet under the plinth's
- * edge, his helmeted head rolled away to the kerb. */
-const FALL = { X: 3.45, z: 4.75, len: 1.58 };
-export const FALLEN_BOX = (() => {
-  const k = ppu(FALL.z);
-  const [x, y] = P(FALL.X, 0, FALL.z);
-  return { x: Math.floor(x - 0.44 * k), y: Math.floor(y - 0.6 * k), w: Math.ceil(2.2 * k), h: Math.ceil(0.85 * k) };
-})();
+/** The colossus: the head of a giant hero's statue, toppled onto the paving by the pool and lying on its cheek, its
+ * neck broken off, chips of it round where it fell. */
+const FALL = { X: 4.1, z: 4.9 };
+/** It's carved this much bigger than a man. */
+const COLOSSAL = 3.5;
+export const FALLEN_BOX = { x: 1378, y: 520, w: 240, h: 175 };
 
 function fallen(ctx: Ctx, r: R): void {
   const z = FALL.z;
-  const k = ppu(z);
-  const [x0, y] = P(FALL.X, 0, z);
-  const feet = x0 + FALL.len * k;
-  groundShadow(ctx, (x0 + feet) / 2 + 0.1 * k, y + 0.02 * k, FALL.len * k * 0.55, 0.07 * k, 0.55, '#0a0812', 1);
-  // painted standing, turned to lie along the floor (head to the left, face up) and squashed onto it; cut in two
-  const piece = (fx: number, rot: number, from: number, to: number) => {
-    ctx.save();
-    ctx.translate(fx, y - 0.13 * k);
-    ctx.scale(1, 0.8);
-    ctx.rotate(rot);
-    ctx.beginPath();
-    ctx.rect(-0.9 * k, -to * k, 1.8 * k, (to - from) * k);
-    ctx.clip();
-    hero(ctx, 0, 0, k, POSE.fallen, 1, { depth: 0.2, seed: 31, pool: 0, noHead: true, light: [0.884, -0.468] });
-    ctx.restore();
-  };
-  // the body beyond the break, a hand's width off and askew; then the legs
-  piece(feet - 0.06 * k, -Math.PI / 2 - 0.05, 1.0, 2.0);
-  piece(feet, -Math.PI / 2, 0, 0.99);
-  // the break: pale fresh stone between the halves, chips of him scattered round it
-  const bx = feet - 1.0 * k;
-  ctx.fillStyle = rgba('#d8d0c4', 0.6);
-  ctx.beginPath();
-  ctx.ellipse(bx - 0.02 * k, y - 0.13 * k, 0.03 * k, 0.09 * k, 0.1, 0, P2);
-  ctx.fill();
-  for (let i = 0; i < 9; i++) {
-    const px = bx + (r() - 0.6) * 0.5 * k;
-    const py = y - 0.02 * k + r() * 0.08 * k;
+  const kk = ppu(z) * COLOSSAL;
+  const [x, y] = P(FALL.X, 0, z);
+  groundShadow(ctx, x + 0.03 * kk, y + 1, 0.19 * kk, 0.03 * kk, 0.75, '#0a0812', 1);
+  const head = carve({ id: 'colossus', forms: colossusForms, X: FALL.X, z, ph: 0, pool: -1, up: 0.6, fire: 1, moss: 0.25, depth: 0.12, seed: 31, at: [x - 0.01 * kk, y - 0.1 * kk], rot: -0.95, k: kk, cracks: [[-0.03, 0.07, 0.4, 0.09], [0.05, -0.02, 2.1, 0.06]] });
+  ctx.drawImage(head.canvas, head.box.x, head.box.y);
+  crevice(ctx, x - 0.15 * kk, x + 0.12 * kk, y - 2, 6, 0.5, '#0a0812');
+  for (let i = 0; i < 10; i++) {
+    const px = x + (r() - 0.5) * 0.6 * kk;
+    const py = y - 2 + r() * 0.05 * kk;
     ctx.fillStyle = rgba('#0a0812', 0.35);
     ctx.beginPath();
     ctx.ellipse(px + 2, py + 1, 2.5 + r() * 2, 1, 0, 0, P2);
     ctx.fill();
-    ctx.fillStyle = r() < 0.5 ? '#b0aca2' : '#7a7686';
+    ctx.fillStyle = r() < 0.5 ? '#9a968e' : '#6a6676';
     ctx.beginPath();
     ctx.ellipse(px, py - 1, 1.6 + r() * 2.4, 1.2 + r(), r(), 0, P2);
     ctx.fill();
   }
-  // his head, rolled away to the kerb, still in its helmet
-  const hz = 4.36;
-  const hk = ppu(hz);
-  const [hx, hy] = P(3.5, 0, hz);
-  groundShadow(ctx, hx + 6, hy + 1, 0.2 * hk, 0.04 * hk, 0.55, '#0a0812');
-  const ra = -0.5;
-  ctx.save();
-  ctx.translate(hx, hy - 0.13 * hk);
-  ctx.rotate(ra);
-  hero(ctx, 0, 0, hk, { ...POSE.fallen, head: [0, 0] }, -1, { depth: 0.2, seed: 33, pool: 0, onlyHead: true, light: [LIGHT_V[0] * Math.cos(-ra) - LIGHT_V[1] * Math.sin(-ra), LIGHT_V[0] * Math.sin(-ra) + LIGHT_V[1] * Math.cos(-ra)] });
-  ctx.restore();
 }
 
 function statueBL(ctx: Ctx, r: R): void {
-  statueOn(ctx, r, MD.statBL, POSE.archer, 1, 0.3, 0.62, 41, 0.9, true);
+  statueOn(ctx, r, HEROES.woman);
 }
 function statueBR(ctx: Ctx, r: R): void {
-  statueOn(ctx, r, MD.statBR, POSE.spear, -1, 0.3, 0.62, 43, 0.9, true);
+  statueOn(ctx, r, HEROES.spearman);
+}
+
+// ——— the braziers ———
+//
+// Two tall bronze lampstands at the pool's near corners, lit against the dark: three legs on lion's paws, a slender
+// stem with two knops, a shallow bowl with a rolled rim, the fire in it (painted in the still, the live layer's own
+// flames when it runs). Their light is painted where it falls: warm pools on the paving round their feet and on the
+// pool's kerb, the side walls warmed beyond them, the heroes lit on the side that faces them (their lamps, carve()).
+
+const BOWL_Y = 0.98;
+const brazierBox = (i: number): Box => {
+  const b = BRAZIERS[i];
+  return boxOfPts([P(b.X - 0.3, BOWL_Y + 0.08, b.z), P(b.X + 0.3, -0.06, b.z)], 6);
+};
+/** Where a brazier's fire burns (screen), and its scale (px per metre). */
+const fireAt = (i: number): { x: number; y: number; k: number } => {
+  const b = BRAZIERS[i];
+  const [x, y] = P(b.X, BOWL_Y + 0.02, b.z);
+  return { x, y, k: ppu(b.z) };
+};
+
+function brazier(ctx: Ctx, i: number): void {
+  const { X, z } = BRAZIERS[i];
+  const k = ppu(z);
+  const toPool = X < 0 ? 1 : -1;
+  const [fx, fy] = P(X, 0, z);
+  groundShadow(ctx, fx + k * 0.05, fy + k * 0.01, k * 0.26, k * 0.05, 0.7, '#050308');
+  const stemY0 = 0.24;
+  const bowlY0 = BOWL_Y - 0.11;
+  // the legs: out from the stem's foot to the paws, splayed, the back one hidden behind the stem
+  const leg = (a: number) => {
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const [tx, ty] = P(X + ca * 0.03, stemY0 + 0.02, z + sa * 0.03);
+    const [kx, ky] = P(X + ca * 0.13, 0.12, z + sa * 0.13);
+    const [bx, by] = P(X + ca * 0.17, 0.03, z + sa * 0.17);
+    const w = 0.03 * k;
+    return (c: Ctx) => {
+      c.beginPath();
+      c.moveTo(tx - w * 0.7, ty);
+      c.quadraticCurveTo(kx - w, ky - w, bx - w * 0.8, by);
+      c.lineTo(bx + w * 0.8, by);
+      c.quadraticCurveTo(kx + w, ky + w * 0.2, tx + w * 0.7, ty);
+      c.closePath();
+    };
+  };
+  const legBox = boxOfPts([P(X - 0.2, stemY0 + 0.05, z), P(X + 0.2, 0, z)], 4);
+  for (const a of [Math.PI * 1.5, Math.PI * 0.83, Math.PI * 0.17]) {
+    solid(ctx, leg(a), legBox, BRONZE_M, Math.sin(a) < 0 ? BRZ.shade : BRZ.body, { depth: 0.1, air: AIR, line: Math.max(1, k * 0.006), formSize: 3 });
+    const [px, py] = P(X + Math.cos(a) * 0.17, 0.02, z + Math.sin(a) * 0.17);
+    const paw = (c: Ctx) => {
+      c.beginPath();
+      c.ellipse(px, py, k * 0.036, k * 0.026, 0, Math.PI, 0);
+      c.lineTo(px + k * 0.04, py + k * 0.014);
+      c.lineTo(px - k * 0.04, py + k * 0.014);
+      c.closePath();
+    };
+    solid(ctx, paw, { x: px - k * 0.04, y: py - k * 0.03, w: k * 0.08, h: k * 0.05 }, BRONZE_M, BRZ.body, { depth: 0.1, air: AIR, line: Math.max(1, k * 0.006), formSize: 3 });
+  }
+  // the stem, its knops
+  const [sx0, sy0] = P(X, stemY0, z);
+  const [, sy1] = P(X, bowlY0, z);
+  const sw = 0.028 * k;
+  const stem = polyPath([[sx0 - sw * 1.3, sy0], [sx0 + sw * 1.3, sy0], [sx0 + sw * 0.8, sy1], [sx0 - sw * 0.8, sy1]]);
+  const sb = { x: sx0 - sw * 2, y: sy1, w: sw * 4, h: sy0 - sy1 };
+  solid(ctx, stem, sb, BRONZE_M, BRZ.body, { depth: 0.1, air: AIR, line: Math.max(1, k * 0.005), formSize: 3 });
+  for (const [Y, r] of [[stemY0 + 0.02, 0.065], [0.5, 0.048], [0.74, 0.042], [bowlY0, 0.06]] as Pt[]) {
+    const [kx, ky] = P(X, Y, z);
+    const knop = (c: Ctx) => {
+      c.beginPath();
+      c.ellipse(kx, ky, r * k, r * k * 0.42, 0, 0, P2);
+    };
+    solid(ctx, knop, { x: kx - r * k - 2, y: ky - r * k * 0.5 - 2, w: r * k * 2 + 4, h: r * k + 4 }, BRONZE_M, BRZ.body, { depth: 0.1, air: AIR, line: Math.max(1, k * 0.005), formSize: 3 });
+  }
+  // the bowl: shallow, flaring to a rolled rim; verdigris in its seams, its fire's light along the rim
+  const [bx, by] = P(X, BOWL_Y, z);
+  const [, byl] = P(X, bowlY0, z);
+  const rx = 0.26 * k;
+  const bowl = (c: Ctx) => {
+    c.beginPath();
+    c.moveTo(bx - rx, by);
+    c.bezierCurveTo(bx - rx * 0.9, by + (byl - by) * 0.75, bx - rx * 0.35, byl, bx, byl);
+    c.bezierCurveTo(bx + rx * 0.35, byl, bx + rx * 0.9, by + (byl - by) * 0.75, bx + rx, by);
+    c.closePath();
+  };
+  const bb = { x: bx - rx * 1.05, y: by - 3, w: rx * 2.1, h: byl - by + 6 };
+  solid(ctx, bowl, bb, BRONZE_M, mix(BRZ.shade, BRZ.body, 0.55), { depth: 0.1, air: AIR, line: Math.max(1.2, k * 0.006), formSize: 8, spec: false });
+  within(ctx, bowl, () => {
+    lay(ctx, noiseMask(5, 300 + i, { cover: 0.35, soft: 0.2, col: BRZ.green, w: 40, h: 16 }), bb, 0.5);
+    // a band of running spirals round its belly, and the pool's green on the side that faces it
+    ctx.strokeStyle = rgba(BRZ.deep, 0.7);
+    ctx.lineWidth = Math.max(0.8, k * 0.005);
+    const yb = by + (byl - by) * 0.3;
+    for (let j = 0; j < 8; j++) {
+      const cx = bx - rx * 0.82 + (j + 0.5) * ((rx * 1.64) / 8);
+      ctx.beginPath();
+      ctx.arc(cx, yb, k * 0.012, 0, Math.PI * 1.6);
+      ctx.stroke();
+    }
+    ctx.fillStyle = rgba(GLOW, 0.12);
+    ctx.fillRect(toPool > 0 ? bx : bx - rx, bb.y, rx, bb.h);
+  });
+  // the rolled rim: lit gold by the fire above it
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = BRZ.deep;
+  ctx.lineWidth = Math.max(2, k * 0.022);
+  ctx.beginPath();
+  ctx.ellipse(bx, by, rx, k * 0.03, 0, 0, P2);
+  ctx.stroke();
+  ctx.strokeStyle = '#ffcf80';
+  ctx.lineWidth = Math.max(1.2, k * 0.011);
+  ctx.beginPath();
+  ctx.ellipse(bx, by, rx, k * 0.03, 0, Math.PI * 0.05, Math.PI * 0.95);
+  ctx.stroke();
+  // the coals heaped in it, glowing
+  ctx.fillStyle = '#5a1606';
+  ctx.beginPath();
+  ctx.ellipse(bx, by - k * 0.008, rx * 0.88, k * 0.024, 0, Math.PI, 0);
+  ctx.fill();
+  for (let j = 0; j < 14; j++) {
+    const t = (j + 0.5) / 14;
+    ctx.fillStyle = j % 3 ? '#ff8a2a' : '#ffd27a';
+    ctx.beginPath();
+    ctx.ellipse(bx - rx * 0.8 + t * rx * 1.6, by - k * (0.012 + 0.012 * Math.sin(t * Math.PI)), k * 0.012, k * 0.007, 0, 0, P2);
+    ctx.fill();
+  }
+}
+
+/** The braziers' fires as the still shows them (the live layer burns its own). */
+function firesStill(ctx: Ctx): void {
+  for (let i = 0; i < BRAZIERS.length; i++) {
+    const { x, y, k } = fireAt(i);
+    glowAt(ctx, x, y - k * 0.22, k * 0.9, '#ff8a3a', 0.2);
+    fireFrame(ctx, x, y, k * 0.46, k * 0.7, 0.2 + i * 0.45, { tongues: 6, seed: 2 + i });
+  }
+}
+
+/** The braziers' light on the paving round their feet (painted with the floor). */
+function fireFloor(ctx: Ctx): void {
+  for (let i = 0; i < BRAZIERS.length; i++) {
+    const b = BRAZIERS[i];
+    const k = ppu(b.z);
+    const [x, y] = P(b.X, 0, b.z);
+    lightPool(ctx, x, y - k * 0.05, k * 2.2, k * 0.7, '#ff9a4a', 0.26);
+    lightPool(ctx, x, y, k * 0.8, k * 0.24, '#ffb060', 0.22);
+  }
+}
+/** Their light on the side walls beyond them, faint at that distance (painted with the walls). */
+function fireWalls(ctx: Ctx): void {
+  for (const s of [-1, 1]) {
+    const within2 = (fn: () => void) => within(ctx, sideAt(s * WL.x, NEAR_Z, WL.z, 0, WL.h), fn);
+    within2(() => lightPool(ctx, sx(s * WL.x, 4.6), sy(0.7, 4.6), 260, 190, '#ff9050', 0.12));
+  }
 }
 
 // ——— the snakes ———
@@ -3386,7 +2814,7 @@ export const SNK = { w: 260, h: 64, len: 214, wave: 80, amp: 13, thick: 12 };
 /** Where they slide (screen): along the pool's front kerb, over the toppled hero, along the portico's top step. */
 export const SNAKES = [
   { x0: 560, x1: 1360, y: sy(PL.kh, PL.z0 + PL.kw * 0.5), s: 0.95 },
-  { x0: 1410, x1: 1600, y: sy(0, FALL.z) - 0.33 * ppu(FALL.z), s: 0.72 },
+  { x0: 1390, x1: 1600, y: sy(0, FALL.z) - 0.02 * ppu(FALL.z), s: 0.72 },
   { x0: 700, x1: 1210, y: sy(3 * ST.rise, (stepZ(2) + TOPZ) / 2), s: 0.4 },
 ];
 
@@ -3428,56 +2856,59 @@ function snakeFrame(c: Ctx, ph: number): void {
     cc.closePath();
   };
   // its shadow on the stone
-  c.fillStyle = 'rgba(6,8,10,0.4)';
-  body(c, 2.5, 3.5);
+  c.fillStyle = 'rgba(4,6,8,0.45)';
+  body(c, 2, 3.5);
   c.fill();
-  // the body: olive above, the pale belly showing below on the turns
-  body(c);
-  c.fillStyle = '#4e5028';
-  c.fill();
-  c.save();
-  body(c);
-  c.clip();
+  // the body modelled as a tube: its dark flanks, the round of its back, the light along its top; the pale belly
+  // showing along the lower edge where it turns
   c.lineCap = 'round';
-  // the belly along the lower edge
-  c.strokeStyle = '#7a7450';
-  c.lineWidth = thick * 0.4;
-  c.beginPath();
-  C.forEach(([x, y], i) => {
-    const ww = wid((i / n) * len) * 0.42;
-    if (i) c.lineTo(x, y + ww);
-    else c.moveTo(x, y + ww);
-  });
-  c.stroke();
-  // the saddles down its back
-  for (let s = 10; s < len * 0.92; s += 11) {
+  c.lineJoin = 'round';
+  const run = (k: number, off: number, col: string) => {
+    for (let i = 0; i < n; i++) {
+      const s0 = (i / n) * len;
+      const s1 = ((i + 1) / n) * len;
+      const a = C[i];
+      const b = C[i + 1];
+      const ww = wid((s0 + s1) / 2);
+      c.strokeStyle = col;
+      c.lineWidth = Math.max(0.6, ww * k);
+      c.beginPath();
+      c.moveTo(a[0], a[1] + off * ww);
+      c.lineTo(b[0], b[1] + off * ww);
+      c.stroke();
+    }
+  };
+  run(1, 0, '#10140a');
+  run(0.86, 0.06, '#6a6a46');
+  run(0.82, -0.03, '#24301a');
+  run(0.6, -0.08, '#344428');
+  run(0.34, -0.14, '#4c5e36');
+  // the saddles down its back: dark blotches edged paler, closer together towards the tail
+  for (let s = 9; s < len * 0.9; s += 9 + (1 - s / len) * 4) {
     const [x, y] = at(s);
+    const [x2, y2] = at(s + 2);
     const ww = wid(s);
-    c.fillStyle = '#26281a';
+    const an = Math.atan2(y2 - y, x2 - x);
+    c.save();
+    c.translate(x, y - ww * 0.06);
+    c.rotate(an);
+    c.fillStyle = 'rgba(150,150,104,0.35)';
     c.beginPath();
-    c.ellipse(x, y - ww * 0.08, ww * 0.42, ww * 0.38, 0, 0, P2);
+    c.ellipse(0, 0, ww * 0.34, ww * 0.4, 0, 0, P2);
     c.fill();
+    c.fillStyle = '#0e120a';
+    c.beginPath();
+    c.ellipse(0, 0, ww * 0.26, ww * 0.32, 0, 0, P2);
+    c.fill();
+    c.restore();
   }
-  // the light along its top, and the scales' sheen
-  c.strokeStyle = 'rgba(190,204,150,0.4)';
-  c.lineWidth = thick * 0.16;
-  c.beginPath();
-  C.forEach(([x, y], i) => {
-    const ww = wid((i / n) * len) * 0.3;
-    if (i) c.lineTo(x, y - ww);
-    else c.moveTo(x, y - ww);
-  });
-  c.stroke();
-  c.fillStyle = 'rgba(220,230,180,0.25)';
-  for (let s = 6; s < len; s += 4) {
+  // the scales' sheen: the sky caught along the round of the back
+  run(0.12, -0.24, 'rgba(196,210,170,0.42)');
+  c.fillStyle = 'rgba(220,232,190,0.3)';
+  for (let s = 5; s < len * 0.9; s += 3.2) {
     const [x, y] = at(s);
-    c.fillRect(x, y - wid(s) * 0.2, 1, 1);
+    c.fillRect(x, y - wid(s) * 0.26, 1, 0.8);
   }
-  c.restore();
-  c.strokeStyle = '#121408';
-  c.lineWidth = 1;
-  body(c);
-  c.stroke();
   // the head: a blunt wedge, a little wider than the neck, its eye and the tongue flickering out
   const [hx0, hy0] = at(0);
   const [nx0, ny0] = at(6);
@@ -3503,13 +2934,18 @@ function snakeFrame(c: Ctx, ph: number): void {
   c.quadraticCurveTo(thick * 1.1, 0, thick * 1.0, thick * 0.15);
   c.quadraticCurveTo(thick * 0.6, thick * 0.6, -thick * 0.3, thick * 0.45);
   c.closePath();
-  c.fillStyle = '#5a5c2e';
+  c.fillStyle = '#2c3a20';
   c.fill();
-  c.strokeStyle = '#121408';
+  c.strokeStyle = '#0c1008';
+  c.lineWidth = 1;
   c.stroke();
-  c.fillStyle = 'rgba(200,214,150,0.45)';
+  c.fillStyle = 'rgba(150,170,110,0.5)';
   c.beginPath();
-  c.ellipse(thick * 0.3, -thick * 0.28, thick * 0.4, thick * 0.12, 0, 0, P2);
+  c.ellipse(thick * 0.3, -thick * 0.26, thick * 0.42, thick * 0.12, 0, 0, P2);
+  c.fill();
+  c.fillStyle = '#0e120a';
+  c.beginPath();
+  c.ellipse(-thick * 0.05, 0, thick * 0.22, thick * 0.3, 0, 0, P2);
   c.fill();
   c.fillStyle = '#e8d860';
   c.beginPath();
@@ -3672,8 +3108,55 @@ function table(ctx: Ctx, r: R): void {
 // The grade is the warm/cool split laid as one plain-alpha mix (source-atop), as the Heart of the Maze does: linear,
 // so a baked piece gets exactly the colour it has in the still, and it costs one fill instead of a pass over pixels.
 
+/** Where the night has fallen (0…1, a small map stretched over the screen): deep over the court and its walls, the
+ * sky still clear, and lifted where the braziers' fire and the pool's green reach. */
+let nightMap: HTMLCanvasElement | null = null;
+const NM = 8;
+function night(): HTMLCanvasElement {
+  if (nightMap) return nightMap;
+  const [c, g] = makeCanvas(W / NM, 1080 / NM);
+  g.scale(1 / NM, 1 / NM);
+  // the court under the sky's last light: darker low down, and darker towards the sides
+  const v = g.createLinearGradient(0, 300, 0, TY);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(0.3, 'rgba(0,0,0,0.3)');
+  v.addColorStop(1, 'rgba(0,0,0,0.46)');
+  g.fillStyle = v;
+  g.fillRect(0, 0, W, TY);
+  // lifted round the fires, and over the pool and up the portico it lights
+  g.globalCompositeOperation = 'destination-out';
+  const lift = (x: number, y: number, rx: number, ry: number, a: number) => {
+    const gr = g.createRadialGradient(x, y, 0, x, y, rx);
+    gr.addColorStop(0, `rgba(0,0,0,${a})`);
+    gr.addColorStop(0.45, `rgba(0,0,0,${a * 0.6})`);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.save();
+    g.translate(x, y);
+    g.scale(1, ry / rx);
+    g.translate(-x, -y);
+    g.fillStyle = gr;
+    g.fillRect(x - rx, y - rx, rx * 2, rx * 2);
+    g.restore();
+  };
+  for (let i = 0; i < BRAZIERS.length; i++) {
+    const { x, y, k } = fireAt(i);
+    lift(x, y + k * 0.3, k * 2.2, k * 1.9, 0.95);
+  }
+  lift(960, WATER_BOX.y + WATER_BOX.h * 0.4, 620, 170, 0.6);
+  lift(960, sy(1.2, CO.z), 520, 150, 0.45);
+  // (its colour: a deep blue-violet)
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = '#0a0a1c';
+  g.fillRect(0, 0, c.width, c.height);
+  nightMap = c;
+  return c;
+}
+
 function grade(ctx: Ctx): void {
   ctx.globalCompositeOperation = 'source-atop';
+  // night over the court (plain alpha towards a deep blue-violet: pixel-local, as a grade must be)
+  ctx.drawImage(night(), 0, 0, W, 1080);
   const g = ctx.createLinearGradient(0, 0, W * 0.8, 1080);
   g.addColorStop(0, rgba('#ffa878', 0.1));
   g.addColorStop(0.4, rgba('#ffa878', 0));
@@ -3855,6 +3338,8 @@ export const MEDUSA: SceneSpec = {
     { id: 'statL', box: STAT_L_BOX, draw: statueL },
     { id: 'propsL', box: PROPS_L_BOX, draw: propsL },
     { id: 'statR', box: STAT_R_BOX, draw: statueR },
+    ...BRAZIERS.map((_, i) => ({ id: 'brazier' + i, box: brazierBox(i), draw: (c: Ctx) => brazier(c, i) })),
+    { id: 'firesStill', stillOnly: true, draw: firesStill },
     { id: 'snakesStill', stillOnly: true, draw: snakesStill },
     { id: 'table', box: TABLE_BOX, draw: table },
     { id: 'under', box: { x: 0, y: 0, w: W, h: 1080 }, motion: 'slot', draw: () => {} },
@@ -3866,25 +3351,38 @@ export const MEDUSA: SceneSpec = {
 
 // ——— live ———
 
-interface Gorgon {
-  alive: boolean;
-  type?: { id: string };
-  hoverY: number | null;
+/** A bank of low mist (white, soft: the live layer tints it). */
+function mistTex(c: Ctx): void {
+  const r = rng(hashStr('md:mist'));
+  for (let i = 0; i < 16; i++) {
+    const x = 50 + r() * 284;
+    const y = 30 + r() * 16;
+    const rad = 26 + r() * 40;
+    const g = c.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, 'rgba(255,255,255,0.3)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g;
+    c.save();
+    c.translate(x, y);
+    c.scale(1.8, 0.45);
+    c.translate(-x, -y);
+    c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    c.restore();
+  }
 }
 
 /** Points on the statues (and the pediment) that shed grit when the ground shakes: where it falls from, where it
  * lands. */
 const GRIT: { x: number; y: number; floor: number }[] = (() => {
   const out: { x: number; y: number; floor: number }[] = [];
-  const add = (st: { X: number; z: number }, pose: Pose, dir: number, ph: number) => {
-    const k = ppu(st.z);
-    const [x, y] = P(st.X, ph, st.z);
-    for (const p of [pose.head, pose.sh[0], pose.sh[1], pose.el[0], pose.el[1], pose.ha[0]]) out.push({ x: x + dir * p[0] * k, y: y - p[1] * k, floor: y + 4 });
-  };
-  add(MD.statL, POSE.hoplite, 1, 0.55);
-  add(MD.statR, POSE.youth, -1, 0.55);
-  add(MD.statBL, POSE.archer, 1, 0.3);
-  add(MD.statBR, POSE.spear, -1, 0.3);
+  for (const id of ['hoplite', 'youth', 'woman', 'spearman'] as const) {
+    const c = HEROES[id];
+    const floor = P(c.X, c.ph, c.z)[1] + 4;
+    for (const [u, v] of TOPS[id]) {
+      const [x, y] = heroAt(c, u, v);
+      out.push({ x, y, floor });
+    }
+  }
   for (let X = -5; X <= 4; X += 1.5) {
     const [x, y] = P(X, EN.Y1, EN.z);
     out.push({ x, y, floor: sy(0.45, TOPZ) });
@@ -3893,17 +3391,16 @@ const GRIT: { x: number; y: number; floor: number }[] = (() => {
 })();
 /** The crack in the recoiling youth that drops pebbles. */
 const CRACKED = (() => {
-  const st = MD.statR;
-  const k = ppu(st.z);
-  const [x, y] = P(st.X, 0.55, st.z);
-  return { x: x - POSE.youth.cracks![0][0] * k, y: y - POSE.youth.cracks![0][1] * k, floor: y + 6 };
+  const c = HEROES.youth;
+  const [x, y] = heroAt(c, c.cracks![0][0], c.cracks![0][1]);
+  return { x, y, floor: P(c.X, c.ph, c.z)[1] + 6 };
 })();
 /** Where the green flash lights the garden (statue by statue, out from the pool). */
 const FLASH_AT: { x: number; y: number; r: number; sy: number }[] = [
   { x: sx(MD.statBL.X, MD.statBL.z), y: sy(1.2, MD.statBL.z), r: 90, sy: 1.8 },
   { x: sx(MD.statBR.X, MD.statBR.z), y: sy(1.2, MD.statBR.z), r: 90, sy: 1.8 },
   { x: 960, y: sy(2.0, CO.z), r: 340, sy: 0.6 },
-  { x: sx(FALL.X + 0.8, FALL.z), y: sy(0.2, FALL.z), r: 160, sy: 0.6 },
+  { x: sx(FALL.X, FALL.z), y: sy(0.3, FALL.z), r: 140, sy: 0.8 },
   { x: sx(MD.statL.X, MD.statL.z), y: sy(1.6, MD.statL.z), r: 170, sy: 1.9 },
   { x: sx(MD.statR.X, MD.statR.z), y: sy(1.6, MD.statR.z), r: 170, sy: 1.9 },
 ];
@@ -3912,11 +3409,6 @@ registerKitScene(MEDUSA, (k: KitLive) => {
   const ADD = Phaser.BlendModes.ADD;
   const top = k.slot('top');
   const under = k.slot('under');
-  const sc = k.sc as unknown as { core?: { bossFoot?: Gorgon | null } };
-  const gorgon = (): Gorgon | null => {
-    const f = sc.core?.bossFoot;
-    return f && f.alive && f.type?.id === 'medusa' ? f : null;
-  };
 
   // ——— the cypresses and the ivy, stirring ———
   const cyps = CYP.map((c, i) => new Swing(k.pivot(k.sprite('cyp' + i), c.x, CUT), { k: 5, c: 0.8, idle: 0.004 + 0.003 * (1 - c.depth), seed: i * 1.9, speed: 0.45 + i * 0.04 }));
@@ -3927,7 +3419,7 @@ registerKitScene(MEDUSA, (k: KitLive) => {
   const PAD = 8;
   const reflKey = k.tex('md_refl', wb.w + PAD * 2, wb.h, (c) => {
     c.translate(-(wb.x - PAD), -wb.y);
-    reflection(c, rng(7), PAD);
+    reflection(c, rng(7), PAD, false);
     grade(c);
   });
   const poolC = k.sc.add.container(0, 0);
@@ -3945,17 +3437,22 @@ registerKitScene(MEDUSA, (k: KitLive) => {
     return im;
   });
   const wob = new Spring(0, 30, 2.2);
+  // the light the ripples gather into a web over the depths, shimmering (its own frames)
+  const NC = 10;
+  const caKey = sheet(k, 'md_caustic', Math.ceil(wb.w * CAUSTIC_RES), Math.ceil(wb.h * CAUSTIC_RES), NC, (c, _ph, i) => c.drawImage(causticArt(i), 0, 0));
+  const caustic = new Loop(k, caKey, NC, wb.x, wb.y, { into: poolC, origin: [0, 0], scale: 1 / CAUSTIC_RES, fps: 2.2, add: true });
   // the slow rings from the drips and the swells (painted at 12 phases)
   const RR = 0.5;
   const ripKey = sheet(k, 'md_ripple', wb.w * RR, wb.h * RR, 12, (c, ph) => rippleFrame(c, ph, RR));
   const ripple = new Loop(k, ripKey, 12, wb.x, wb.y, { into: poolC, origin: [0, 0], scale: 1 / RR, fps: 2.4 });
   // the glow down in it, breathing
-  const deep = k.glow(990, wb.y + wb.h * 0.64, 220, GLOW_N, 0.06, { into: poolC, sy: 0.3 });
+  const deep = k.glow(GLOW_AT[0], GLOW_AT[1], 220, GLOW_N, 0.06, { into: poolC, sy: 0.3 });
   const airGlow = k.glow(960, wb.y + wb.h * 0.3, 640, GLOW_N, 0, { into: top, sy: 0.32 });
   // a stomp's rings
   const ringKey = k.tex('md_ring', 256, 80, ringTex);
   const rings: { im: Phaser.GameObjects.Image; t: number; life: number; r0: number; r1: number; sq: number; delay: number }[] = [];
   const ringAt = (x: number, y: number, p: number) => {
+    if (rings.length > 30) return;
     const z = ((EH - PL.wY) * F) / Math.max(1, y - VY);
     const sq = (EH - PL.wY) / z;
     const kk = ppu(z);
@@ -3976,6 +3473,38 @@ registerKitScene(MEDUSA, (k: KitLive) => {
     motes.spawn({ x, y: y - 2, vx: (crand() - 0.5) * 10, vy: -(8 + crand() * 18) * (1 + boost), life: 3.5 + crand() * 3, r0: (0.012 + crand() * 0.012) * kk, r1: 0.6, a: 0.75, tint: crand() < 0.6 ? 0xb4ff9a : 0xe4ffc8, grav: -3, drag: 0.25, fade: 0.25 });
   };
   for (let i = 0; i < 25; i++) mote();
+
+  // ——— mist lying on the water and creeping over the paving, lit green from the pool ———
+  const mistKey = k.tex('md_mist', 384, 72, mistTex);
+  const mists = Array.from({ length: 7 }, (_, i) => {
+    const y = wb.y + 14 + (i / 6) * (wb.h + 40);
+    const im = k.sc.add.image(0, y, mistKey).setTint(i % 2 ? 0x9ad8a8 : 0xa8b8c8).setAlpha(0);
+    under.add(im);
+    const kk = ppu(((EH - PL.wY) * F) / Math.max(1, y - VY));
+    im.setScale((kk / 130) * (1.6 + crand() * 0.8), (kk / 130) * (0.8 + crand() * 0.4));
+    return { im, x: 560 + crand() * 800, v: (crand() < 0.5 ? -1 : 1) * (5 + crand() * 7), a: 0.14 + crand() * 0.1, seed: i * 1.7 };
+  });
+
+  // ——— the braziers' fires: their flames, the light breathing round them, sparks going up ———
+  const FW = 120;
+  const FH = 150;
+  const RF = 0.8;
+  const fireKey = sheet(k, 'md_fire', FW * RF, FH * RF, 10, (c, ph) => {
+    c.scale(RF, RF);
+    fireFrame(c, FW / 2, FH - 6, FW * 0.82, FH * 0.86, ph, { tongues: 6, seed: 2 });
+  });
+  const fires = BRAZIERS.map((_, i) => {
+    const { x, y, k: kk } = fireAt(i);
+    const s = (kk * 0.46) / (FW * 0.82);
+    const fl = new Loop(k, fireKey, 10, x, y, { into: top, origin: [0.5, (FH - 6) / FH], scale: s / RF, fps: 12 + i, phase: i * 5 });
+    const halo = k.glow(x, y - kk * 0.25, kk * 0.75, 0xff9a40, 0.18, { into: top });
+    const spill = k.glow(x, sy(0, BRAZIERS[i].z), kk * 1.7, 0xff8a3a, 0.05, { into: under, sy: 0.32 });
+    return { x, y, kk, fl, halo, spill, seed: i * 2.9, gust: 0 };
+  });
+  const sparks = new Parts(k, { frame: 'spark', add: true, into: top, max: 50 });
+  const sparkRate = [new Rate(), new Rate()];
+  const spark = (f: (typeof fires)[number], boost = 0) =>
+    sparks.spawn({ x: f.x + (crand() - 0.5) * f.kk * 0.25, y: f.y - f.kk * 0.25, vx: (crand() - 0.5) * 22, vy: -(40 + crand() * 60) * (1 + boost), life: 1 + crand() * 1.4, r0: 1.4 + crand() * 1.4, r1: 0.3, a: 0.95, tint: crand() < 0.5 ? 0xffc070 : 0xff8a30, grav: -10, drag: 0.6, fade: 0.3 });
 
   // ——— the snakes sliding over the stones ———
   const SN = 12;
@@ -4015,12 +3544,60 @@ registerKitScene(MEDUSA, (k: KitLive) => {
   const eyes = GORGON_EYES.map(([x, y]) => k.glow(x, y, Math.max(5, GORGON.R * 0.35), GLOW_N, 0.15, { into: top }));
   let flashT = 99;
   let flashA = 0;
-  let wasGlowing = false;
+  /** Her eyes glowing (from the stare until it turns a pizza to stone, or the fight ends). */
+  let glowing = false;
   const env = (t: number) => (t < 0 ? 0 : t < 0.12 ? t / 0.12 : Math.exp(-(t - 0.12) * 1.6));
   const flash = (a: number) => {
     flashT = 0;
     flashA = a;
   };
+  // the fight's cues
+  const onStare = () => {
+    glowing = true;
+    flash(0.75);
+  };
+  const onStone = () => {
+    glowing = false;
+    flash(1);
+    ringAt(990, wb.y + wb.h * 0.6, 1);
+    shed(12, 0.6);
+    for (const f of fires) f.gust = 1;
+  };
+  const onHiss = () => {
+    startle = 1.5;
+    for (const s of snakes) if (s.state === 0) s.wait = Math.min(s.wait, crand() * 0.6);
+  };
+  const onDeath = () => {
+    glowing = false;
+    flash(1.4);
+    for (let i = 0; i < 3; i++) ringAt(760 + i * 200, wb.y + wb.h * (0.45 + i * 0.12), 1);
+    shed(24, 1);
+    pebble(1);
+    for (let i = 0; i < 20; i++) mote(2);
+  };
+  // (the fight's beats: src/core/bosses/act9.ts, heard through the scene's BossViews)
+  const views = (k.sc as unknown as { bossViews?: BossViews }).bossViews;
+  type Beat<K extends MedusaBeat['beat']> = Extract<MedusaBeat, { beat: K }>;
+  const offs = views
+    ? [
+        views.on<Beat<'stare'>>('medusa', 'stare', () => onStare()),
+        views.on<Beat<'coneStop'>>('medusa', 'coneStop', () => onStone()),
+        views.on<Beat<'coneGone'>>('medusa', 'coneGone', () => (glowing = false)),
+        views.on<Beat<'hiss'>>('medusa', 'hiss', () => onHiss()),
+        views.on<Beat<'crumbled'>>('medusa', 'crumbled', () => shed(10, 0.8)),
+        views.on<Beat<'stoned'>>('medusa', 'stoned', () => onDeath()),
+      ]
+    : [];
+  const ev = k.sc.events;
+  const unlisten = () => {
+    offs.forEach((off) => off());
+    ev.off(Phaser.Scenes.Events.SHUTDOWN, unlisten);
+  };
+  ev.once(Phaser.Scenes.Events.SHUTDOWN, unlisten);
+  /** In a fight (the game scene has its core), or on the stages page. */
+  const inFight = 'core' in (k.sc as object);
+  let demo = 0;
+  let demoStare = 0;
 
   return {
     impact(x, _y, p) {
@@ -4036,20 +3613,27 @@ registerKitScene(MEDUSA, (k: KitLive) => {
       startle = Math.min(1.5, startle + p);
       for (const c of cyps) c.kick((crand() - 0.5) * 0.012 * p);
       for (const v of ivies) v.kick((crand() < 0.5 ? -1 : 1) * 0.08 * p);
+      for (const f of fires) {
+        f.gust = Math.max(f.gust, p);
+        for (let i = 0; i < Math.round(p * 6); i++) spark(f, p);
+      }
       for (let i = 0; i < 6 * p; i++) mote(1);
+      // (on the stages page, with no fight to hear, the biggest blows play the fight's cues in turn)
+      if (!inFight && p >= 0.95) {
+        const cue = demo++ % 3;
+        if (cue === 0) {
+          onStare();
+          demoStare = 2.2;
+        } else if (cue === 1) onHiss();
+        else onDeath();
+      }
     },
     update(dt, t) {
       const cm = calm();
-      // her stare (the boss leans in low while her eyes glow): flash out over the garden; when it ends, the stone
-      const f = gorgon();
-      const glowing = !!f && f.hoverY === 640;
-      if (glowing && !wasGlowing) flash(0.75);
-      if (!glowing && wasGlowing && f) {
-        flash(1);
-        ringAt(990, wb.y + wb.h * 0.6, 1);
-        shed(12, 0.6);
+      if (demoStare > 0) {
+        demoStare -= dt;
+        if (demoStare <= 0) onStone();
       }
-      wasGlowing = glowing;
       flashT += dt;
       const e = env(flashT) * flashA;
       wash.setAlpha(0.09 * e);
@@ -4058,7 +3642,7 @@ registerKitScene(MEDUSA, (k: KitLive) => {
       for (const im of eyes) im.setAlpha(Math.max(eyeA, 0.9 * e));
       // the pool: the glow breathing; dead still while she stares
       const breathe = 0.5 + 0.5 * Math.sin(t * 0.85);
-      deep.setAlpha(0.05 + 0.05 * breathe + 0.3 * e + (glowing ? 0.08 : 0));
+      deep.setAlpha(0.06 + 0.06 * breathe + 0.3 * e + (glowing ? 0.1 : 0));
       airGlow.setAlpha(0.03 + 0.02 * breathe + 0.16 * e);
       const still = glowing ? 0.25 : 1;
       const jolt = wob.step(0, dt);
@@ -4068,6 +3652,8 @@ registerKitScene(MEDUSA, (k: KitLive) => {
         const dx = amp * (Math.sin(t * 1.3 + i * 0.85) * 0.7 + Math.sin(t * 2.9 - i * 1.7) * 0.3);
         im.setPosition(wb.x - PAD + dx, wb.y);
       }
+      caustic.alpha = Math.min(1, 0.7 + 0.2 * breathe + e * 0.8 + (glowing ? 0.3 : 0));
+      caustic.step(dt, (0.4 + 0.6 * still) * cm);
       ripple.step(dt, still * cm);
       ripple.alpha = 0.85 * still;
       for (let i = rings.length - 1; i >= 0; i--) {
@@ -4084,6 +3670,23 @@ registerKitScene(MEDUSA, (k: KitLive) => {
         rg.im.setScale(rad / 118, (rad * rg.sq) / 28.5).setAlpha(Math.pow(1 - tt, 1.5) * 0.75);
       }
       moteRate.tick((2.2 + e * 30) * cm, dt, () => mote(e));
+      // the mist drifting
+      for (const m of mists) {
+        m.x += m.v * dt * cm;
+        if (m.x < 380) m.v = Math.abs(m.v);
+        if (m.x > 1540) m.v = -Math.abs(m.v);
+        m.im.setPosition(m.x, m.im.y).setAlpha(m.a * (0.75 + 0.25 * Math.sin(t * 0.3 + m.seed)) * (1 + e));
+      }
+      // the fires: flickering, the light round them breathing with them, sparks going up
+      for (const [i, f] of fires.entries()) {
+        f.gust = Math.max(0, f.gust - dt * 0.8);
+        const fk = 0.85 + 0.15 * flicker(t * 1.2, f.seed) + f.gust * 0.3;
+        f.fl.step(dt, (1 + f.gust) * cm);
+        f.fl.each((im) => im.setScale(((f.kk * 0.46) / (FW * 0.82) / RF) * (0.95 + 0.05 * fk), ((f.kk * 0.46) / (FW * 0.82) / RF) * fk));
+        f.halo.setAlpha(0.14 + 0.08 * fk);
+        f.spill.setAlpha(0.03 + 0.04 * fk);
+        sparkRate[i].tick((1.2 + f.gust * 8) * cm, dt, () => spark(f));
+      }
       // the snakes
       startle = Math.max(0, startle - dt * 0.8);
       for (const s of snakes) {
@@ -4117,11 +3720,13 @@ registerKitScene(MEDUSA, (k: KitLive) => {
       const m = k.root.getWorldTransformMatrix();
       mask.setPosition(m.tx, m.ty).setScale(m.scaleX, m.scaleY);
       motes.update(dt);
+      sparks.update(dt);
       grit.update(dt);
       pebbles.update(dt);
       dust.update(dt);
     },
     destroy() {
+      unlisten();
       mask.destroy();
     },
   };
