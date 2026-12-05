@@ -67,6 +67,8 @@ import { ridgeAt } from '../../core/bosses/titanDevour';
 import type { TitanBeat } from '../../core/bosses/titanking';
 import type { BossViews } from '../../game/view/bosses';
 import { BRZ, KEY_U, SLAB, rimBand } from './scene-tartarus';
+import { BROKEN, DEFIANT, type TitanFigure, titanForms } from './titanFigures';
+import { MATS, carve, coverage, sculptBox, sculptFrame } from '../../art/scene/sculpt';
 
 type Pt = [number, number];
 type Box = { x: number; y: number; w: number; h: number };
@@ -136,11 +138,11 @@ export const TK = {
     { X: -13.4, z: 20.5, w: 0.34 },
     { X: 13.6, z: 20.5, w: 0.34 },
   ],
-  /** The Titans chained before the far wall either side of the dial, sunk to the waist in the lava: X, z, size, how
-   * far they lean, and a little variety in their poses (0…1). */
+  /** The Titans chained before the far wall either side of the dial, sunk to the waist in the lava: X, z, size (units
+   * per metre of his figure, titanFigures.ts: the left one broken, the right one defiant) and how far they lean. */
   titans: [
-    { X: -12.7, z: 50, s: 1.18, lean: -0.03, vr: 0 },
-    { X: 12.6, z: 52, s: 1.16, lean: 0.03, vr: 1 },
+    { X: -12.7, z: 50, s: 19, lean: -0.03 },
+    { X: 12.6, z: 52, s: 19.6, lean: 0.03 },
   ],
 };
 /** The lip of the overhanging cliffs at the top corners (screen y at screen x, 0 where they end). */
@@ -804,145 +806,51 @@ function farWall(ctx: Ctx, r: R): void {
 
 // ——— the Titans, chained before the far wall ———
 //
-// Each Titan is modelled rather than drawn: a simple rig of parts (ellipsoids for the masses of his trunk, chest,
-// shoulders and head, tapered limbs for his arms) blended into one continuous form as a height field, then shaded
-// pixel by pixel under the place's lights: the lava's glow from below and in front (hot and orange near it, fading up
-// his body), the cool of the smoke from above, a red rim where the lit smoke is behind him, occlusion in the creases
-// between his muscles. His flesh is the same stone as the head that rises in the fight: grey basalt, mottled, split
-// by fissures with the magma's light in them (most of them low down, where the lava's heat is in him). One arm is
-// hauled up by a chain running up into the dark, the other hangs, chained down into the lava; his head is bowed on
-// his chest, his beard on it, two embers of eyes under his brow. Painted once and kept: the still and the live bake
-// share it. (u across his body, his outer side +; v up from the lava; w towards us; all in his own units.)
-
-type Part = {
-  /** An ellipsoid (centre u, v, w; radii rx, ry across and rz deep; turned by a), or a tapered limb from (u, v, w) to
-   * limb's (u1, v1, w1), its radius rx to r1. */
-  u: number;
-  v: number;
-  w: number;
-  rx: number;
-  ry: number;
-  rz: number;
-  a: number;
-  limb?: { u1: number; v1: number; w1: number; r1: number };
-  /** How softly it blends into what it joins (units). */
-  b: number;
-  hair?: boolean;
-};
-
-const E = (u: number, v: number, w: number, rx: number, ry: number, rz: number, a = 0, b = 0.5): Part => ({ u, v, w, rx, ry, rz, a, b });
-const LIMB = (u: number, v: number, w: number, u1: number, v1: number, w1: number, r0: number, r1: number, b = 0.35): Part => ({ u, v, w, rx: r0, ry: r0, rz: r0, a: 0, b, limb: { u1, v1, w1, r1 } });
-
-/** A Titan's rig, and the points of it his chains, shackles and face hang on. vr (0…1) sets him apart from the
- * other: 0 bows his head on his chest, his raised arm hauled out wide; 1 lifts his head (his face to the dark his
- * chain runs up into, his beard longer), his shoulder heaved higher, his raised arm drawn in more steeply. */
-interface Rig {
-  parts: Part[];
-  /** His face's middle (u) and his eyes' height (v). */
-  head: number;
-  eyeV: number;
-  elbowUp: Pt;
-  wristUp: Pt;
-  elbowDown: Pt;
-  wristDown: Pt;
-}
-function titanRig(vr: number): Rig {
-  const hu = -0.5 - vr * 0.25;
-  const lift = vr * 0.65;
-  const sh = vr * 0.3;
-  const elbowUp: Pt = [7.55 - vr * 0.2, 10.9 + vr * 0.55];
-  const wristUp: Pt = [7.2 - vr * 0.1, 13.1 + vr * 0.5];
-  const elbowDown: Pt = [-6.75, 4.75];
-  const wristDown: Pt = [-7.2, 1.5];
-  const hair = (p: Part): Part => ({ ...p, hair: true });
-  const parts: Part[] = [
-    // his trunk: the narrow waist, belly, the obliques over his hips, the deep ribcage
-    E(0, 0.2, 0.3, 2.6, 2.2, 1.9),
-    E(0.05, 2.6, 0.9, 2.4, 2.2, 1.7, 0, 0.45),
-    E(-2.2, 2.3, 0.5, 1.0, 2.1, 1.2, 0.18, 0.4),
-    E(2.25, 2.4, 0.5, 1.0, 2.1, 1.2, -0.18, 0.4),
-    E(0.15, 6.0, 0.7, 3.9, 2.9, 2.3, 0.04),
-    // the muscles of his belly, in their rows (sunk into it, so only their swell shows)
-    E(-0.76, 4.05, 1.75, 0.76, 0.68, 0.95, 0, 0.3),
-    E(0.76, 4.05, 1.75, 0.76, 0.68, 0.95, 0, 0.3),
-    E(-0.73, 2.75, 1.7, 0.74, 0.66, 0.95, 0, 0.3),
-    E(0.73, 2.75, 1.7, 0.74, 0.66, 0.95, 0, 0.3),
-    E(-0.7, 1.45, 1.6, 0.72, 0.7, 0.9, 0, 0.3),
-    E(0.7, 1.45, 1.6, 0.72, 0.7, 0.9, 0, 0.3),
-    // his back's great muscles flaring out under his arms (the V of him)
-    E(-3.75, 5.9, 0.1, 1.25, 2.5, 1.1, -0.35, 0.45),
-    E(3.85, 6.3 + sh * 0.5, 0.1, 1.25, 2.6, 1.1, 0.4, 0.45),
-    // his chest: the outer side hauled up with the raised arm
-    E(-1.85, 6.75, 1.9, 2.15, 1.4, 1.5, 0.2, 0.32),
-    E(2.0, 7.2 + sh * 0.5, 1.9, 2.25, 1.45, 1.5, -0.25, 0.32),
-    // the yoke of his shoulders and neck, heaved up round his head, and his shoulders
-    E(0.1, 9.0 + sh * 0.3, 0.4, 3.0, 1.5, 1.5, -0.08),
-    E(-4.75, 8.3, 1.1, 1.9, 1.8, 1.5, 0.35, 0.32),
-    E(4.85, 9.45 + sh, 1.0, 1.9, 1.95, 1.5, 0.2, 0.32),
-    // the raised arm, bent: the upper arm out from his shoulder, its biceps, the forearm up, the fist in its shackle
-    LIMB(5.1, 9.7 + sh, 0.9, elbowUp[0], elbowUp[1], 0.9, 1.5, 1.2),
-    E((5.1 + elbowUp[0]) / 2 + 0.1, (9.9 + sh + elbowUp[1]) / 2 + 0.3, 1.45, 1.5, 0.95, 0.85, Math.atan2(elbowUp[1] - 9.7 - sh, elbowUp[0] - 5.1), 0.26),
-    LIMB(elbowUp[0], elbowUp[1], 0.9, wristUp[0], wristUp[1], 0.8, 1.3, 0.88),
-    E(wristUp[0], wristUp[1] + 0.9, 0.85, 1.0, 1.1, 0.9, 0, 0.22),
-    // the hanging arm, held off his side by its chain
-    LIMB(-4.85, 8.1, 1.3, elbowDown[0], elbowDown[1], 1.6, 1.5, 1.15),
-    E(-5.75, 6.5, 2.0, 0.92, 1.65, 0.85, 0.42, 0.26),
-    LIMB(elbowDown[0], elbowDown[1], 1.6, wristDown[0], wristDown[1], 2.0, 1.28, 0.85),
-    E(wristDown[0] - 0.05, wristDown[1] - 0.85, 2.1, 1.0, 1.05, 0.9, 0, 0.22),
-    // his head: skull, jaw, the heavy brow, cheekbones, nose; his hair over his crown and falling either side of his
-    // face onto his shoulders, his beard down his chest
-    E(hu, 9.75 + lift, 2.5 - lift * 0.3, 1.55, 1.7, 1.6, 0, 0.28),
-    E(hu, 8.45 + lift, 3.2, 1.25, 0.9, 1.0, 0, 0.25),
-    E(hu, 8.95 + lift, 3.75, 1.28, 0.4, 0.55, 0, 0.22),
-    E(hu - 0.72, 8.2 + lift, 3.6, 0.5, 0.36, 0.45, 0, 0.2),
-    E(hu + 0.72, 8.2 + lift, 3.6, 0.5, 0.36, 0.45, 0, 0.2),
-    E(hu, 8.4 + lift, 4.15, 0.28, 0.55, 0.42, 0, 0.16),
-    hair(E(hu, 10.5 + lift, 2.5 - lift * 0.3, 1.62, 1.05, 1.5, 0, 0.3)),
-    hair(E(hu - 1.5, 8.5 + lift, 2.5, 0.8, 2.15, 0.85, -0.12, 0.3)),
-    hair(E(hu + 1.5, 8.5 + lift, 2.5, 0.8, 2.15, 0.85, 0.12, 0.3)),
-    hair(E(hu * 0.95, 6.45 + lift * 0.5 - vr * 0.3, 2.9, 1.4, 2.15 + vr * 0.45, 1.3, 0, 0.35)),
-  ];
-  return { parts, head: hu, eyeV: 8.22 + lift, elbowUp, wristUp, elbowDown, wristDown };
-}
+// Each Titan is carved rather than drawn (titanFigures.ts: one anatomy, two poses and builds, as forms for the
+// location kit's carve(), melted into one solid as a height field), then his stone is split and lit here, pixel by
+// pixel, under the place's lights. His flesh is the same stone as the head that rises in the fight: grey basalt,
+// mottled and pitted, streaked with soot running down from his tops and dusted with ash on them, split into plates by
+// cracks cut into him (great ones a hand's breadth apart, finer fractures between), the magma glowing in them low down
+// where the lava's heat is in him; his cuffs iron, rusted. The lava lights him from below and in front (hot and
+// orange near it, fading up his body), the smoke coolly from above, a red rim where the lit smoke is behind him,
+// occlusion in the creases between his muscles; the embers of his eyes (and the fire in the defiant one's roaring
+// mouth) glow. Carved and painted once and kept: the still and the live bake share them. (u across his body, his
+// raised arm's side +; v up from the lava; w towards us; metres of a man's proportions, `s` screen units each.)
 
 type Titan = (typeof TK.titans)[number];
-/** His frame: screen px per unit, where his waist meets the lava, and the screen point of a point (u, v) of him. */
+/** The two Titans' figures (the left one broken, the right one defiant), and how their eyes and mouths burn. */
+const TITAN_FIGS: TitanFigure[] = [titanForms(BROKEN), titanForms(DEFIANT)];
+const TITAN_LOOK = [
+  { eyes: 0.32, mouth: 0 },
+  { eyes: 0.75, mouth: 0.85 },
+];
+/** His frame: screen px per metre of him, where his waist meets the lava, the screen point of a point (u, v) of him
+ * (his raised arm outwards: mirrored on the left), and its options for carve(). */
 function titanFrame(t: Titan, side: -1 | 1) {
   const k = pz(t.z) * t.s;
   const [cx, yl] = P(t.X, 0, t.z);
-  const at = (u: number, v: number): Pt => [cx + (u * side + v * t.lean) * k, yl - v * k];
-  return { k, cx, yl, at };
+  const fo = { k, x: cx, y: yl, rot: t.lean, flip: side < 0 };
+  const { at } = sculptFrame(fo);
+  return { k, cx, yl, at, fo };
 }
-/** Where his upper chain runs up out of the frame (u, v), from his raised wrist. */
-const chainTop = (wu: Pt): Pt => [wu[0] + 0.2, wu[1] + 22];
-/** Where his lower chain goes into the lava (u, v), from his hanging wrist. */
-const chainFoot = (wd: Pt): Pt => [wd[0] - 1.15, -0.45];
+/** Where his upper chain leaves the top of the frame (screen x). */
+function chainOutX(i: number): number {
+  const { at } = titanFrame(TK.titans[i], i ? 1 : -1);
+  const [a, b] = TITAN_FIGS[i].chainUp.map((p) => at(p[0], p[1]));
+  return a[0] + ((b[0] - a[0]) * a[1]) / Math.max(1, a[1] - b[1]);
+}
 
-/** What each Titan paints (his body and its chains, the magma's light in him): screen px. */
+/** What each Titan paints (his body and its chains, the magma's light in him): screen px. From above the frame (his
+ * chain runs on out of it as he breathes and strains) to just under the lava's line. */
 const TITAN_BOXES: Box[] = TK.titans.map((t, i) => {
-  const { k, yl, at } = titanFrame(t, i ? 1 : -1);
-  const { parts, wristUp } = titanRig(t.vr);
-  const pts: Pt[] = [at(...chainTop(wristUp))];
-  for (const p of parts) {
-    const r = Math.max(p.rx, p.ry) + 0.6;
-    for (const [u, v] of p.limb ? [[p.u, p.v], [p.limb.u1, p.limb.v1]] : [[p.u, p.v]]) pts.push(at(u - r, v - r), at(u + r, v + r), at(u - r, v + r), at(u + r, v - r));
-  }
-  const b = boxOfPts(pts, 0.4 * k);
-  // (from above the frame: his chain runs on out of it as he breathes and strains)
-  const y = Math.max(b.y, -24);
-  return { x: b.x, y, w: b.w, h: Math.ceil(yl + 0.7 * k - y) };
+  const { k, yl, at, fo } = titanFrame(t, i ? 1 : -1);
+  const b = sculptBox(TITAN_FIGS[i].forms, fo);
+  const top = at(...TITAN_FIGS[i].chainUp[1]);
+  const x = Math.floor(Math.min(b.x, top[0] - 0.05 * k));
+  const y = -24;
+  return { x, y, w: Math.ceil(Math.max(b.x + b.w, top[0] + 0.05 * k)) - x, h: Math.ceil(yl + 0.05 * k - y) };
 });
 
-/** How a mass of him swells from its edge (a half, a ball; more, flatter muscle that melts into what's round it). */
-const PROFILE = 0.65;
-const smax = (a: number, b: number, k: number) => {
-  const h = Math.max(k - Math.abs(a - b), 0) / k;
-  return Math.max(a, b) + h * h * k * 0.25;
-};
-const smin = (a: number, b: number, k: number) => {
-  const h = Math.max(k - Math.abs(a - b), 0) / k;
-  return Math.min(a, b) - h * h * k * 0.25;
-};
 const norm3 = (x: number, y: number, z: number): [number, number, number] => {
   const l = Math.sqrt(x * x + y * y + z * z);
   return [x / l, y / l, z / l];
@@ -963,9 +871,10 @@ function cellHash(i: number, j: number, seed: number): number {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
 /** Stone cracked into plates (a jittered cell pattern): how far (x, y) is from the nearest crack between two plates
- * (in cells: half the gap between its nearest two plates' centres), its plate's tone and which way it's tilted (0…1).
- * (One object, reused: read it before the next call.) */
-const plate = { edge: 0, tone: 0, tilt: 0 };
+ * (in cells: half the gap between its nearest two plates' centres), its plate's tone and which way it's tilted, and a
+ * hash of that pair of plates (so only some of the joints between them open into cracks) (0…1). (One object, reused:
+ * read it before the next call.) */
+const plate = { edge: 0, tone: 0, tilt: 0, pair: 0 };
 function plates(x: number, y: number, seed: number): typeof plate {
   const xi = Math.floor(x);
   const yi = Math.floor(y);
@@ -974,6 +883,8 @@ function plates(x: number, y: number, seed: number): typeof plate {
   let id = 0;
   let ci1 = 0;
   let cj1 = 0;
+  let ci2 = 0;
+  let cj2 = 0;
   for (let dj = -1; dj <= 1; dj++)
     for (let di = -1; di <= 1; di++) {
       const ci = xi + di;
@@ -983,219 +894,192 @@ function plates(x: number, y: number, seed: number): typeof plate {
       const d = (x - px) * (x - px) + (y - py) * (y - py);
       if (d < f1) {
         f2 = f1;
+        ci2 = ci1;
+        cj2 = cj1;
         f1 = d;
         id = cellHash(ci, cj, seed + 2);
         ci1 = ci;
         cj1 = cj;
-      } else if (d < f2) f2 = d;
+      } else if (d < f2) {
+        f2 = d;
+        ci2 = ci;
+        cj2 = cj;
+      }
     }
   plate.edge = (Math.sqrt(f2) - Math.sqrt(f1)) / 2;
   plate.tone = id;
   plate.tilt = cellHash(ci1, cj1, seed + 3);
+  plate.pair = cellHash(ci1 + ci2, cj1 + cj2, seed + 4 + Math.abs(ci1 - ci2) * 3 + Math.abs(cj1 - cj2) * 7);
   return plate;
 }
 
-/** A box blur of a field (radius r px), for the occlusion. */
-function boxBlur(src: Float32Array, w: number, h: number, r: number): Float32Array {
-  const tmp = new Float32Array(src.length);
-  const out = new Float32Array(src.length);
-  const n = r * 2 + 1;
-  for (let j = 0; j < h; j++) {
-    const row = j * w;
-    let s = 0;
-    for (let i = -r; i <= r; i++) s += src[row + Math.max(0, Math.min(w - 1, i))];
-    for (let i = 0; i < w; i++) {
-      tmp[row + i] = s / n;
-      s += src[row + Math.min(w - 1, i + r + 1)] - src[row + Math.max(0, i - r)];
-    }
-  }
-  for (let i = 0; i < w; i++) {
-    let s = 0;
-    for (let j = -r; j <= r; j++) s += tmp[Math.max(0, Math.min(h - 1, j)) * w + i];
-    for (let j = 0; j < h; j++) {
-      out[j * w + i] = s / n;
-      s += tmp[Math.min(h - 1, j + r + 1) * w + i] - tmp[Math.max(0, j - r) * w + i];
-    }
-  }
-  return out;
-}
+/** The great plates' size (m across, up) and the fine fractures'. */
+const PLATE: Pt = [0.11, 0.09];
+const FINE: Pt = [0.034, 0.028];
 
-/** One Titan painted: his body (cut to his shape, his chains and shackles on it) and the magma's light in him. */
-function paintTitan(t: Titan, side: -1 | 1, box: Box): { body: HTMLCanvasElement; glow: HTMLCanvasElement } {
-  const { k, cx, yl, at } = titanFrame(t, side);
-  const rig = titanRig(t.vr);
-  const { parts, head, eyeV } = rig;
-  const bw = box.w;
-  const bh = box.h;
+/** One Titan carved and painted: his body (cut to his shape, his chains on it) and the magma's light in him. */
+function paintTitan(t: Titan, side: -1 | 1, box: Box, fig: TitanFigure, look: { eyes: number; mouth: number }): { body: HTMLCanvasElement; glow: HTMLCanvasElement } {
+  const { k, fo } = titanFrame(t, side);
+  const cv = carve(fig.forms, fo);
+  const { Hf, Sf, Mf, U, V } = cv;
+  const cb = cv.box;
+  const bw = cb.w;
+  const bh = cb.h;
   const N = bw * bh;
-  const Hf = new Float32Array(N).fill(-50);
-  const Sf = new Float32Array(N).fill(50);
-  const hairF = new Float32Array(N);
-  const U = (px: number, v: number) => ((px - cx) / k - v * t.lean) * side;
-  // the parts blended into one form: its height (towards us), and how far inside it each pixel is
-  for (const p of parts) {
-    const r = Math.max(p.rx, p.ry) + p.b + 0.3;
-    const pts: Pt[] = [];
-    for (const [u, v] of p.limb ? [[p.u, p.v], [p.limb.u1, p.limb.v1]] : [[p.u, p.v]]) pts.push(at(u - r, v - r), at(u + r, v + r), at(u - r, v + r), at(u + r, v - r));
-    const pb = boxOfPts(pts, 1);
-    const i0 = Math.max(0, pb.x - box.x);
-    const i1 = Math.min(bw, pb.x + pb.w - box.x);
-    const j0 = Math.max(0, pb.y - box.y);
-    const j1 = Math.min(bh, pb.y + pb.h - box.y);
-    const ca = Math.cos(p.a);
-    const sa = Math.sin(p.a);
-    for (let j = j0; j < j1; j++) {
-      const v = (yl - (box.y + j + 0.5)) / k;
-      for (let i = i0; i < i1; i++) {
-        const u = U(box.x + i + 0.5, v);
-        let sd: number;
-        let h: number;
-        if (p.limb) {
-          const L = p.limb;
-          const du = L.u1 - p.u;
-          const dv = L.v1 - p.v;
-          const s = clamp01(((u - p.u) * du + (v - p.v) * dv) / (du * du + dv * dv));
-          const eu = u - p.u - du * s;
-          const ev = v - p.v - dv * s;
-          const d = Math.sqrt(eu * eu + ev * ev);
-          const rr = p.rx + (L.r1 - p.rx) * s;
-          const w = p.w + (L.w1 - p.w) * s;
-          const q = d / rr;
-          sd = d - rr;
-          h = q < 1 ? w + rr * (1 - q * q) ** 0.6 : w - rr * (q - 1) * 1.6;
-        } else {
-          const du = u - p.u;
-          const dv = v - p.v;
-          const x = (du * ca + dv * sa) / p.rx;
-          const y = (-du * sa + dv * ca) / p.ry;
-          const q = Math.sqrt(x * x + y * y);
-          sd = (q - 1) * Math.min(p.rx, p.ry);
-          h = q < 1 ? p.w + p.rz * (1 - q * q) ** PROFILE : p.w - p.rz * (q - 1) * 1.6;
-        }
-        const o = j * bw + i;
-        if (p.hair) {
-          if (h > Hf[o] - 0.1) hairF[o] = Math.max(hairF[o], clamp01(-sd * 3));
-        } else if (h > Hf[o]) hairF[o] *= clamp01(1 - (h - Hf[o]) * 4);
-        Hf[o] = smax(Hf[o], h, p.b * 1.4);
-        Sf[o] = smin(Sf[o], sd, p.b * 0.6);
-      }
-    }
-  }
-  // how much of each pixel he covers (cut at the lava lapping round his waist)
-  const alpha = new Float32Array(N);
-  const Hc = new Float32Array(N);
-  for (let j = 0; j < bh; j++) {
-    const v = (yl - (box.y + j + 0.5)) / k;
-    for (let i = 0; i < bw; i++) {
-      const o = j * bw + i;
-      const u = U(box.x + i + 0.5, v);
-      const vl = 0.14 * Math.sin(u * 1.9 + side) + 0.07 * Math.sin(u * 5.3 + 1);
-      alpha[o] = clamp01(0.5 - Sf[o] * k) * clamp01((v - vl) * k + 0.5);
-      Hc[o] = alpha[o] > 0 ? Hf[o] : 0;
-    }
-  }
-  // occlusion: the height against a soft blur of it (deep in a crease, the blur stands above it)
-  const rb = Math.round(0.7 * k);
-  const blur = boxBlur(boxBlur(Hc, bw, bh, rb), bw, bh, rb);
-  const [body, bq] = makeCanvas(bw, bh);
-  const [glow, gq] = makeCanvas(bw, bh);
-  const bi = bq.createImageData(bw, bh);
-  const gi = gq.createImageData(bw, bh);
   const seed = side < 0 ? 0 : 50;
+  const { stone: STONE, hair: HAIR, break: BREAK, metal: METAL } = MATS;
+  // his stone split into plates: the cracks cut into him (great ones where he's cracked, fine fractures in patches),
+  // so the light catches their edges and the occlusion darkens them
+  const ED = new Float32Array(N).fill(1);
+  const CR = new Float32Array(N);
+  const OPEN = new Float32Array(N);
+  const TONE = new Float32Array(N);
+  const TILT = new Float32Array(N);
+  for (let o = 0; o < N; o++) {
+    if (Sf[o] * k > 1.5) continue;
+    const m = Mf[o];
+    if (m === METAL) continue;
+    const u = U[o];
+    const v = V[o];
+    const wu = u + (vn(u * 9 + seed, v * 9, 421) - 0.5) * 0.05;
+    const wv = v + (vn(u * 9 + seed, v * 9 + 9, 423) - 0.5) * 0.05;
+    const pl = plates(wu / PLATE[0], wv / PLATE[1], 427 + seed);
+    ED[o] = pl.edge * PLATE[0];
+    // (most joints between plates stay shut, faint; some open into cracks, so they run and branch rather than net)
+    OPEN[o] = pl.pair < 0.45 ? 1 : 0.18;
+    TONE[o] = pl.tone;
+    TILT[o] = pl.tilt;
+    const heat = Math.exp(-Math.max(0, v) / 0.38);
+    const cracked = smooth(0.3, 0.6, vn(u * 5 + 7 + seed, v * 5, 433) + heat * 0.35) * (m === HAIR ? 0.4 : 1);
+    CR[o] = cracked;
+    Hf[o] -= 0.007 * (1 - smooth(0.0012, 0.006, ED[o])) * cracked * OPEN[o];
+    const fineM = smooth(0.48, 0.72, vn(u * 8 + seed, v * 8, 467)) * (0.35 + 0.65 * cracked);
+    if (fineM > 0) Hf[o] -= 0.0022 * (1 - smooth(0.0006, 0.0028, plates(wu / FINE[0], wv / FINE[1], 461 + seed).edge * FINE[0])) * fineM;
+  }
+  const { alpha, blur } = coverage(cv, k);
+  // (cut at the lava lapping round his waist)
+  for (let o = 0; o < N; o++) {
+    if (alpha[o] <= 0) continue;
+    const u = U[o];
+    const vl = 0.009 * Math.sin(u * 30 + side) + 0.0045 * Math.sin(u * 84 + 1);
+    alpha[o] *= clamp01((V[o] - vl) * k + 0.5);
+  }
+  const [carved, cq] = makeCanvas(bw, bh);
+  const [cglow, cgq] = makeCanvas(bw, bh);
+  const bi = cq.createImageData(bw, bh);
+  const gi = cgq.createImageData(bw, bh);
   const hz0 = rgbOf(hazeAt(0));
   const hz1 = rgbOf(hazeAt(12));
-  for (let j = 0; j < bh; j++) {
-    const v = (yl - (box.y + j + 0.5)) / k;
-    const heat = Math.exp(-Math.max(0, v) / 6);
-    const low = clamp01(1.15 - v / 12);
-    const hm = clamp01(v / 12);
-    const hz = 0.12 + 0.14 * low + 0.12 * hm;
-    const hR = (hz0[0] + (hz1[0] - hz0[0]) * hm) / 255;
-    const hG = (hz0[1] + (hz1[1] - hz0[1]) * hm) / 255;
-    const hB = (hz0[2] + (hz1[2] - hz0[2]) * hm) / 255;
+  const drop = 0.03;
+  const [m0, m1] = fig.mouth;
+  for (let j = 0; j < bh; j++)
     for (let i = 0; i < bw; i++) {
       const o = j * bw + i;
       const a = alpha[o];
       if (a <= 0) continue;
-      const u = U(box.x + i + 0.5, v);
+      const u = U[o];
+      const v = V[o];
+      const m = Mf[o];
+      const heat = Math.exp(-Math.max(0, v) / 0.38);
+      const low = clamp01(1.15 - v / 0.76);
+      const hm = clamp01(v / 0.76);
+      const hz = 0.12 + 0.14 * low + 0.12 * hm;
+      const hR = (hz0[0] + (hz1[0] - hz0[0]) * hm) / 255;
+      const hG = (hz0[1] + (hz1[1] - hz0[1]) * hm) / 255;
+      const hB = (hz0[2] + (hz1[2] - hz0[2]) * hm) / 255;
       // the normal, from the height's slope (where a neighbour is off him, the surface turning away)
       const h0 = Hf[o];
-      const hl = i > 0 && alpha[o - 1] > 0 ? Hf[o - 1] : h0 - 0.5;
-      const hr = i < bw - 1 && alpha[o + 1] > 0 ? Hf[o + 1] : h0 - 0.5;
-      const ht = j > 0 && alpha[o - bw] > 0 ? Hf[o - bw] : h0 - 0.5;
-      const hd = j < bh - 1 && alpha[o + bw] > 0 ? Hf[o + bw] : h0 - 0.5;
-      const hair = hairF[o];
-      const stone = 1 - hair;
-      // his stone: plates split by a network of cracks, each its own tone and hewn a little flat and tilted its own
-      // way (so he reads as rock, not skin), mottled; the magma in the cracks where he's hot (low down, in patches)
-      const wu = u + (vn(u * 0.55 + seed, v * 0.55, 421) - 0.5) * 1.1;
-      const wv = v + (vn(u * 0.55 + seed, v * 0.55 + 9, 423) - 0.5) * 1.1;
-      const pl = plates(wu / 2.8, wv / 2.3, 427 + seed);
-      const ed = pl.edge * 2.5;
-      const cell = pl.tone;
-      const ta = pl.tilt * P2;
-      const facet = 0.3 * stone * smooth(0.02, 0.12, ed);
-      const gx = ((hl - hr) / 2) * k + Math.cos(ta) * facet;
-      const gy = ((ht - hd) / 2) * k + Math.sin(ta) * facet;
+      const hl = i > 0 && alpha[o - 1] > 0 ? Hf[o - 1] : h0 - drop;
+      const hr = i < bw - 1 && alpha[o + 1] > 0 ? Hf[o + 1] : h0 - drop;
+      const ht = j > 0 && alpha[o - bw] > 0 ? Hf[o - bw] : h0 - drop;
+      const hd = j < bh - 1 && alpha[o + bw] > 0 ? Hf[o + bw] : h0 - drop;
+      const stone = m === STONE || m === BREAK ? 1 : 0;
+      const ed = ED[o];
+      const cracked = CR[o] * OPEN[o];
+      // (each plate hewn a little flat and tilted its own way, so he reads as rock, not skin)
+      const ta = TILT[o] * P2;
+      const facet = 0.08 * stone * smooth(0.002, 0.012, ed);
+      let gx = ((hl - hr) / 2) * k + Math.cos(ta) * facet;
+      let gy = ((ht - hd) / 2) * k + Math.sin(ta) * facet;
+      if (m === BREAK) {
+        gx += (vn(u * 300, v * 300, seed + 7) - 0.5) * 1.2;
+        gy += (vn(u * 300 + 5, v * 300, seed + 8) - 0.5) * 1.2;
+      }
       const nl = 1 / Math.sqrt(gx * gx + gy * gy + 1);
       const nx = gx * nl;
       const ny = gy * nl;
       const nz = nl;
-      const n1 = fbm(u * 0.5 + seed, v * 0.5, 401);
-      const n2 = vn(u * 2.6 + seed, v * 2.6, 409);
-      let alb = (0.7 + n1 * 0.55 + (n2 - 0.5) * 0.3) * (0.85 + cell * 0.3);
-      const cracked = smooth(0.3, 0.6, vn(u * 0.32 + 7 + seed, v * 0.32, 433) + heat * 0.35);
-      const crackA = (1 - smooth(0.025, 0.08, ed)) * cracked;
-      alb *= 1 - 0.55 * crackA * stone;
+      // his stone: mottled at two scales, a fine grain, pitted, each plate its own tone, darker in its cracks, soot
+      // streaks running down from his tops
+      let alb = (0.8 + (fbm(u * 6 + seed, v * 6, 401) - 0.5) * 0.5 + (vn(u * 40 + seed, v * 40, 409) - 0.5) * 0.22 + (vn(u * 170, v * 170, 411) - 0.5) * 0.16) * (0.93 + TONE[o] * 0.14);
+      alb *= 1 - 0.4 * smooth(0.8, 0.88, vn(u * 90 + seed, v * 90, 413));
+      const crackA = (1 - smooth(0.0015, 0.0065, ed)) * cracked;
+      alb *= 1 - 0.5 * crackA;
+      const streak = smooth(0.6, 0.86, vn(u * 45 + seed, v * 1.8, 415));
+      if (streak > 0) alb *= 1 - 0.4 * streak * smooth(0.4, 0.75, vn(u * 12, v * 3.5, 417));
       // his eyes set deep in shadow under his brow
-      const eu0 = u - head + 0.55;
-      const eu1 = u - head - 0.55;
-      const ev = v - eyeV;
-      alb *= 1 - 0.6 * (Math.exp(-(eu0 * eu0 + ev * ev) / 0.16) + Math.exp(-(eu1 * eu1 + ev * ev) / 0.16));
-      const patch = smooth(0.42, 0.68, vn(u * 0.2 + 3 + seed, v * 0.2, 437));
-      const hot = clamp01(patch * 0.4 * (0.4 + heat) + heat * 1.3 - 0.42) * stone * cracked;
-      const fis = (1 - smooth(0.012, 0.05, ed)) * hot;
-      const seep = (1 - smooth(0.04, 0.22, ed)) * hot * 0.35;
-      let ar = 0.3 * alb;
-      let ag = 0.27 * alb;
-      let ab = 0.28 * alb;
-      if (hair > 0) {
-        // (its locks: falling straight beside his face and down his beard, parted from the crown over his head)
-        const cu = u - head;
-        const cv = v - eyeV - 2.3;
-        const crown = smooth(-1.2, 0.2, cv);
-        const strand = vn(cu * 7 + seed, v * 0.9, 449) * (1 - crown) + vn(Math.atan2(cu, cv) * 9 + seed, Math.sqrt(cu * cu + cv * cv) * 0.9, 451) * crown;
-        const hv = 0.11 + strand * 0.14;
-        ar += (hv * 1.1 - ar) * hair;
-        ag += (hv * 0.9 - ag) * hair;
-        ab += (hv * 0.95 - ab) * hair;
+      let eye = 0;
+      for (const [eu, ev] of fig.eyes) {
+        const d2 = (u - eu) * (u - eu) + (v - ev) * (v - ev);
+        alb *= 1 - 0.55 * Math.exp(-d2 / 0.0006);
+        eye += Math.exp(-d2 / 0.00012);
       }
+      let ar = 0.42 * alb;
+      let ag = 0.38 * alb;
+      let ab = 0.39 * alb;
+      if (m === HAIR) {
+        ar *= 0.92;
+        ag *= 0.86;
+        ab *= 0.9;
+      } else if (m === METAL) {
+        // iron, rusted
+        const rust = smooth(0.5, 0.8, vn(u * 60 + seed, v * 60, 419)) * 0.7;
+        const ir = 0.1 + (vn(u * 120, v * 120, 429) - 0.5) * 0.04;
+        ar = ir + (0.24 - ir) * rust;
+        ag = ir * 0.95 + (0.1 - ir * 0.95) * rust;
+        ab = ir + (0.06 - ir) * rust;
+      } else if (m === BREAK) {
+        ar *= 1.2;
+        ag *= 1.2;
+        ab *= 1.2;
+      }
+      // ash on what faces up (his shoulders, his crown, the tops of his arms)
+      const up = clamp01(-ny * 1.6 - 0.2);
+      const ash = up > 0 ? smooth(0.38, 0.7, fbm(u * 9 + seed, v * 9, 425)) * up * (0.35 + 0.65 * hm) * (m === METAL ? 0.4 : 1) : 0;
+      ar += (0.5 - ar) * ash * 0.5;
+      ag += (0.46 - ag) * ash * 0.5;
+      ab += (0.46 - ab) * ash * 0.5;
       // the lights: the lava's from below, the smoke's from above, occlusion in the creases
       const dU = Math.max(0, (nx * L_LAVA[0] + ny * L_LAVA[1] + nz * L_LAVA[2] + 0.1) / 1.1);
       const dT = Math.max(0, (nx * L_SMOKE[0] + ny * L_SMOKE[1] + nz * L_SMOKE[2] + 0.1) / 1.1);
-      const ao = Math.max(0.3, Math.min(1.15, 1 + (h0 - blur[o]) * 0.85));
-      const uI = 0.45 + 2.6 * heat;
+      const ao = Math.max(0.25, Math.min(1.2, 1 + (h0 - blur[o]) * 16));
+      const uI = 0.75 + 2.8 * heat;
       let R = ar * (0.06 + (0.95 + 0.05 * heat) * uI * dU + 0.26 * dT) * ao;
       let G = ag * (0.04 + (0.32 + 0.3 * heat) * uI * dU + 0.29 * dT) * ao;
       let B = ab * (0.05 + (0.12 + 0.14 * heat) * uI * dU + 0.4 * dT) * ao;
-      // the rim: the lit smoke behind him, red low down, dusky rose higher
-      const rim = (1 - nz) ** 2.2 * 1.05 * Math.sqrt(ao);
+      // the rim: the lit smoke behind him, red low down, dusky rose higher (only round his outline: a form turning
+      // away inside him is in his own shadow)
+      const rim = (1 - nz) ** 2.2 * 1.05 * Math.sqrt(ao) * (1 - smooth(1, 0.03 * k, -Sf[o] * k));
       R += rim * (0.42 + 0.5 * low);
       G += rim * (0.24 + 0.08 * low);
       B += rim * (0.3 - 0.16 * low);
       // (and the smoke's dusky light along his tops, his shoulders and crown against the dark wall)
-      const top = (1 - nz) ** 1.6 * Math.max(0, -ny) * 0.55 * (1 - low * 0.6);
+      const top = (1 - nz) ** 1.6 * Math.max(0, -ny) * 0.8 * (1 - low * 0.6);
       R += top * 0.62;
       G += top * 0.44;
       B += top * 0.52;
-      // a hot sheen on his stone where it faces the lava
-      const sp = Math.max(0, nx * H_LAVA[0] + ny * H_LAVA[1] + nz * H_LAVA[2]) ** 14 * 0.32 * heat * stone * (1 - crackA);
+      // a hot sheen where he faces the lava (iron's sharper)
+      const hdot = Math.max(0, nx * H_LAVA[0] + ny * H_LAVA[1] + nz * H_LAVA[2]);
+      const sp = m === METAL ? hdot ** 30 * (0.5 + heat) : hdot ** 14 * 0.32 * heat * stone * (1 - crackA);
       R += sp;
       G += sp * 0.6;
       B += sp * 0.32;
-      // the magma in his cracks, and two embers of eyes under his brow
-      const eye = Math.exp(-(eu0 * eu0 + ev * ev) / 0.025) + Math.exp(-(eu1 * eu1 + ev * ev) / 0.025);
-      const em = fis * (0.5 + 1.4 * heat) + seep * (0.4 + heat) + eye * 0.5;
+      // the magma in his cracks (low down, in patches), the embers of his eyes, the fire in his mouth
+      const hot = stone * cracked > 0 ? clamp01(smooth(0.42, 0.68, vn(u * 3.2 + 3 + seed, v * 3.2, 437)) * 0.5 * (0.4 + heat) + heat * 1.2 - 0.55) * stone * cracked * OPEN[o] : 0;
+      const fis = (1 - smooth(0.0008, 0.0032, ed)) * hot;
+      const seep = (1 - smooth(0.0025, 0.012, ed)) * hot * 0.35;
+      const mq = ((u - m0) / 0.026) ** 2 + ((v - m1) / 0.016) ** 2;
+      const em = fis * (0.5 + 1.4 * heat) + seep * (0.4 + heat) + eye * look.eyes + Math.exp(-mq * 1.5) * look.mouth;
       const ew = clamp01(em * 0.8);
       const eR = 0.9 + 0.1 * ew;
       const eG = 0.2 + 0.58 * ew * ew;
@@ -1224,11 +1108,14 @@ function paintTitan(t: Titan, side: -1 | 1, box: Box): { body: HTMLCanvasElement
         gi.data[q + 3] = Math.min(1, em) * a * 255;
       }
     }
-  }
-  bq.putImageData(bi, 0, 0);
-  gq.putImageData(gi, 0, 0);
+  cq.putImageData(bi, 0, 0);
+  cgq.putImageData(gi, 0, 0);
+  const [body, bq] = makeCanvas(box.w, box.h);
+  const [glow, gq] = makeCanvas(box.w, box.h);
+  bq.drawImage(carved, cb.x - box.x, cb.y - box.y);
+  gq.drawImage(cglow, cb.x - box.x, cb.y - box.y);
   bq.translate(-box.x, -box.y);
-  titanDetail(bq, t, side, rig);
+  titanDetail(bq, t, side, fig);
   return { body, glow };
 }
 
@@ -1278,107 +1165,38 @@ function ironChain(ctx: Ctx, a: Pt, b: Pt, s: number, litAt: (y: number) => numb
   }
 }
 
-/** His hair's and beard's locks, the lava lapping his waist, his shackles and his chains, over the modelled body
- * (screen px). */
-function titanDetail(ctx: Ctx, t: Titan, side: -1 | 1, rig: Rig): void {
+/** The lava's light on him where it laps his waist and the arm it holds down, and his chains (screen px). */
+function titanDetail(ctx: Ctx, t: Titan, side: -1 | 1, fig: TitanFigure): void {
   const { k, yl, at } = titanFrame(t, side);
-  const { head, eyeV, elbowUp, wristUp, elbowDown, wristDown } = rig;
-  const rr = rng(hashStr('tk:titanHair' + side));
   ctx.save();
   ctx.globalCompositeOperation = 'source-atop';
-  ctx.lineCap = 'round';
-  // a few heavy locks standing out of the mass of his hair and beard: a dark parting beside each, lit orange along
-  // its underside by the lava (the rest of their strands are in the stone's shading)
-  const lock = (p0: Pt, p1: Pt, bend: number, w: number) => {
-    const mx = (p0[0] + p1[0]) / 2 + bend * k;
-    const my = (p0[1] + p1[1]) / 2;
-    for (const [col, lw, dx] of [
-      [rgba('#050304', 0.32), w, -w * 0.5],
-      [rgba('#d0602c', 0.22), w * 0.4, w * 0.15],
-    ] as const) {
-      ctx.strokeStyle = col;
-      ctx.lineWidth = lw;
-      ctx.beginPath();
-      ctx.moveTo(p0[0] + dx, p0[1]);
-      ctx.quadraticCurveTo(mx + dx, my, p1[0] + dx, p1[1]);
-      ctx.stroke();
-    }
-  };
-  for (let i = 0; i < 6; i++) {
-    const sd = i % 2 ? 1 : -1;
-    const uu = sd * (1.15 + rr() * 0.8);
-    lock(at(head + uu * 0.8, eyeV + 2.2 - rr() * 0.8), at(head + uu * 1.05 + sd * rr() * 0.4, eyeV - 1.2 + rr() * 1.6), sd * (rr() - 0.2) * 0.5, k * (0.1 + rr() * 0.08));
-  }
-  const beardLen = 2.9 + t.vr * 0.45;
-  for (let i = 0; i < 5; i++) {
-    const uu = (rr() - 0.5) * 2.2;
-    lock(at(head * 0.95 + uu, eyeV - 0.5 - Math.abs(uu) * 0.2 - rr() * 0.3), at(head * 0.95 + uu * 0.4, eyeV - beardLen * (0.6 + rr() * 0.4) + Math.abs(uu) * 0.5), -uu * 0.35 + (rr() - 0.5) * 0.3, k * (0.1 + rr() * 0.08));
-  }
-  // the lava's light on his waist where it laps him, bright at the line
-  const [lx0] = at(-3.6, 0);
-  const [lx1] = at(3.6, 0);
-  vfill(ctx, Math.min(lx0, lx1), yl - 1.6 * k, Math.abs(lx1 - lx0), 1.6 * k + 4, [[0, 'rgba(255,110,40,0)'], [0.6, rgba('#ff6a24', 0.32)], [0.92, rgba('#ffb050', 0.7)], [1, rgba('#fff0c0', 0.9)]]);
+  const [lx0] = at(-0.55, 0);
+  const [lx1] = at(0.3, 0);
+  vfill(ctx, Math.min(lx0, lx1), yl - 0.1 * k, Math.abs(lx1 - lx0), 0.1 * k + 4, [[0, 'rgba(255,110,40,0)'], [0.6, rgba('#ff6a24', 0.32)], [0.92, rgba('#ffb050', 0.7)], [1, rgba('#fff0c0', 0.9)]]);
   ctx.restore();
-  // his chains, to his scale: one hauling his raised arm up into the dark, one from the other down into the lava
-  const s = 0.48 * k;
-  const litAt = (y: number) => 0.25 + 0.75 * clamp01((y - (yl - 14 * k)) / (14 * k));
-  ironChain(ctx, at(wristUp[0], wristUp[1] + 1.95), at(...chainTop(wristUp)), s, litAt);
-  ironChain(ctx, at(wristDown[0] - 0.95, wristDown[1] - 0.1), at(...chainFoot(wristDown)), s, litAt);
-  // the shackles round his wrists: heavy iron cuffs, riveted, lit from below
-  for (const [w, e] of [
-    [wristUp, elbowUp],
-    [wristDown, elbowDown],
-  ] as const) {
-    const [x, y] = at(w[0], w[1] + 0.1);
-    const [ex, ey] = at(e[0], e[1]);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(Math.atan2(y - ey, x - ex) + Math.PI / 2);
-    const cw = 2.15 * k;
-    const ch = 0.78 * k;
-    ctx.fillStyle = '#0a0809';
-    ctx.beginPath();
-    ctx.roundRect(-cw / 2, -ch / 2, cw, ch, ch * 0.25);
-    ctx.fill();
-    const g = ctx.createLinearGradient(0, -ch / 2, 0, ch / 2);
-    g.addColorStop(0, '#26222c');
-    g.addColorStop(0.5, '#141114');
-    g.addColorStop(1, '#3a1e14');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.roundRect(-cw / 2 + 1, -ch / 2 + 1, cw - 2, ch - 2, ch * 0.2);
-    ctx.fill();
-    // (its lava-lit edge: the one facing down)
-    const down = Math.cos(Math.atan2(y - ey, x - ex) + Math.PI / 2) >= 0 ? 1 : -1;
-    ctx.fillStyle = rgba('#ff8a4a', 0.5);
-    ctx.fillRect(-cw / 2 + 2, down > 0 ? ch / 2 - Math.max(1, ch * 0.14) - 1 : -ch / 2 + 1, cw - 4, Math.max(1, ch * 0.14));
-    for (let n = 0; n < 4; n++) {
-      const rx = -cw / 2 + cw * (0.15 + n * 0.233);
-      ctx.fillStyle = '#050304';
-      ctx.beginPath();
-      ctx.arc(rx, 0, ch * 0.14, 0, P2);
-      ctx.fill();
-      ctx.fillStyle = rgba('#ff9a5a', 0.4);
-      ctx.beginPath();
-      ctx.arc(rx, ch * 0.05 * down, ch * 0.07, down > 0 ? 0 : Math.PI, down > 0 ? Math.PI : P2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
+  // his chains, to his scale: one from his raised fist up into the dark, one from his other cuff down into the lava
+  const s = 0.03 * k;
+  const litAt = (y: number) => 0.25 + 0.75 * clamp01((y - (yl - 0.9 * k)) / (0.9 * k));
+  ironChain(ctx, at(...fig.chainUp[0]), at(...fig.chainUp[1]), s, litAt);
+  ironChain(ctx, at(...fig.chainDown[0]), at(...fig.chainDown[1]), s, litAt);
 }
 
 /** The Titans painted (once: the still and the live bake share them). */
 let titanArt: { body: HTMLCanvasElement; glow: HTMLCanvasElement }[] | null = null;
-const titanPaint = () => (titanArt ??= TK.titans.map((t, i) => paintTitan(t, i ? 1 : -1, TITAN_BOXES[i])));
+const titanPaint = () => (titanArt ??= TK.titans.map((t, i) => paintTitan(t, i ? 1 : -1, TITAN_BOXES[i], TITAN_FIGS[i], TITAN_LOOK[i])));
 
 /** The air round the Titans: the smoke behind each lit, so his dark shape stands against it; and the lava round his
  * waist, a collar of crust pushed up against him with the melt glowing hot between it and him, rings spreading from
- * him, and a hot spot where his chain goes in. */
+ * him, and a hot spot where his chain and his arm go in. (Sizes in the old units of a twentieth of a metre of him.) */
 const TITAN_AIR_BOX: Box = { x: 220, y: -24, w: W - 440, h: 604 };
+const UNIT = 0.063;
 function titanAir(ctx: Ctx): void {
   TK.titans.forEach((t, i) => {
     const side = i ? 1 : -1;
-    const { k, cx, yl, at } = titanFrame(t, side);
+    const fr = titanFrame(t, side);
+    const { cx, yl } = fr;
+    const k = fr.k * UNIT;
+    const at = (u: number, v: number) => fr.at(u * UNIT, v * UNIT);
     const [bx, by] = at(0.5, 8);
     lightPool(ctx, bx, by, 15 * k, 11 * k, '#6a3040', 0.34);
     lightPool(ctx, bx, by + 5 * k, 12 * k, 5 * k, '#a8401e', 0.3);
@@ -1412,8 +1230,12 @@ function titanAir(ctx: Ctx): void {
       ctx.ellipse(cx, yl - 0.05 * k, rx * k, ry * k, 0, 0.35, Math.PI - 0.35);
       ctx.stroke();
     }
-    const [fx, fy] = at(...chainFoot(titanRig(t.vr).wristDown));
+    const fig = TITAN_FIGS[i];
+    const [fx, fy] = fr.at(...fig.chainDown[1]);
     lightPool(ctx, fx, fy, 1.1 * k, 0.3 * k, '#ffb050', 0.6);
+    // (and where his hanging arm goes into it)
+    const [ax, ay] = fr.at(fig.armIn, 0);
+    lightPool(ctx, ax, ay, 1.6 * k, 0.4 * k, '#ff8a3a', 0.5);
   });
 }
 
@@ -3329,13 +3151,12 @@ registerKitScene(TITANKING, (k: KitLive) => {
   // ——— the Titans: breathing, straining on their chains ———
   const giants = TK.titans.map((t, i) => {
     const side: -1 | 1 = i ? 1 : -1;
-    const { k: kk, cx, yl, at } = titanFrame(t, side);
+    const { k: kk, cx, yl } = titanFrame(t, side);
     const body = k.pivot(k.sprite(i ? 'titanR' : 'titanL'), cx, yl);
     const glow = k.pivot(k.sprite(i ? 'titanGlowR' : 'titanGlowL'), cx, yl);
     glow.setBlendMode(Phaser.BlendModes.ADD);
-    const { wristUp } = titanRig(t.vr);
     // where his chain runs up into the dark (just inside the frame)
-    const [chx] = at(...chainTop(wristUp));
+    const chx = chainOutX(i);
     return { body, glow, side, kk, chx, yl, sx0: body.scaleX, sy0: body.scaleY, gx0: glow.scaleX, gy0: glow.scaleY, ph: i * 2.6, period: 7.2 + i * 1.5, heave: 0, heaveT: 0, next: 6 + crand() * 10 + i * 5 };
   });
   let strain = 0;

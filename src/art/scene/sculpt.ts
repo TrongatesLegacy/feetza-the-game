@@ -32,8 +32,10 @@ export interface Folds {
   hem?: number;
 }
 
-export type Mat = 'stone' | 'hair' | 'cloth' | 'break';
-const MAT: Record<Mat, number> = { stone: 0, hair: 1, cloth: 2, break: 3 };
+/** What a form is: stone, hair, cloth, a fracture (rough fresh stone), or iron (a shackle: sculpt() lights it as
+ * stone; a figure lit its own way gives it its own look). */
+export type Mat = 'stone' | 'hair' | 'cloth' | 'break' | 'metal';
+const MAT: Record<Mat, number> = { stone: 0, hair: 1, cloth: 2, break: 3, metal: 4 };
 
 export interface Form {
   a: V2;
@@ -145,6 +147,19 @@ function knots(u: number, v: number, seed: number): number {
   return Math.sqrt(Math.max(0, 1 - best / 0.36));
 }
 
+/** Folds' ridges at (u, v): -0.64…0.36 or so, scaled by the folds' own noise. */
+function folds(fo: Folds, u: number, v: number, fseed: number): number {
+  const du = u - fo.src[0];
+  const dv = v - fo.src[1];
+  const th = Math.atan2(du, -dv);
+  const dist = Math.sqrt(du * du + dv * dv);
+  const ph = th * fo.n * Math.PI + (vnoise(dist * 3.2, th * 2.1, fseed) - 0.5) * 2.4;
+  return (Math.abs(Math.sin(ph)) - 0.64) * (0.45 + vnoise(th * fo.n * 1.1, dist * 2.3, fseed + 5) * 1.1);
+}
+/** How far outside a form (past its blend, m) its folds can't change what's carved: its height there has fallen
+ * away by more than any form's blend. */
+const FAR = 0.05;
+
 /** A figure's frame on the screen: its point (u, v) in screen px, and back. */
 export function sculptFrame(o: Pick<SculptOpts, 'k' | 'x' | 'y' | 'rot' | 'squash' | 'flip'>) {
   const c = Math.cos(o.rot ?? 0);
@@ -173,7 +188,7 @@ function reach(f: Form, pad: number): V2[] {
 }
 
 /** A box blur of a field (radius r px). */
-function boxBlur(src: Float32Array, w: number, h: number, r: number): Float32Array {
+export function boxBlur(src: Float32Array, w: number, h: number, r: number): Float32Array {
   const tmp = new Float32Array(src.length);
   const out = new Float32Array(src.length);
   const n = r * 2 + 1;
@@ -197,16 +212,37 @@ function boxBlur(src: Float32Array, w: number, h: number, r: number): Float32Arr
   return out;
 }
 
-/** The forms carved and lit: a canvas the size of the box they fill on the screen (draw it at box.x, box.y). */
-export function sculpt(forms: Form[], o: SculptOpts): { canvas: HTMLCanvasElement; box: Box } {
-  const { k } = o;
-  const { at, uvOf } = sculptFrame(o);
+type FrameOpts = Pick<SculptOpts, 'k' | 'x' | 'y' | 'rot' | 'squash' | 'flip'>;
+
+/** The box the forms fill on the screen (what sculpt() and carve() paint). */
+export function sculptBox(forms: Form[], o: FrameOpts): Box {
+  const { at } = sculptFrame(o);
   const pts = forms.flatMap((f) => reach(f, 0.02).map(([u, v]) => at(u, v)));
   const x0 = Math.floor(Math.min(...pts.map((p) => p[0])));
   const y0 = Math.floor(Math.min(...pts.map((p) => p[1])));
   const bw = Math.ceil(Math.max(...pts.map((p) => p[0]))) - x0 + 1;
   const bh = Math.ceil(Math.max(...pts.map((p) => p[1]))) - y0 + 1;
-  const box: Box = { x: x0, y: y0, w: bw, h: bh };
+  return { x: x0, y: y0, w: bw, h: bh };
+}
+
+/** The forms carved, unlit: over its box (row by row), each pixel's height towards us (m), how far inside the stone
+ * it is (m, negative inside), its material (MATS) and its point (u, v) of the figure. For a figure lit its own way
+ * (sculpt() lights the rest). */
+export interface Carving {
+  box: Box;
+  Hf: Float32Array;
+  Sf: Float32Array;
+  Mf: Uint8Array;
+  U: Float32Array;
+  V: Float32Array;
+}
+/** The materials' numbers in a Carving's Mf. */
+export const MATS = MAT;
+
+export function carve(forms: Form[], o: FrameOpts): Carving {
+  const { at, uvOf } = sculptFrame(o);
+  const box = sculptBox(forms, o);
+  const { x: x0, y: y0, w: bw, h: bh } = box;
   const N = bw * bh;
   const NONE = -1e9;
   const Hf = new Float32Array(N).fill(NONE);
@@ -236,6 +272,7 @@ export function sculpt(forms: Form[], o: SculptOpts): { canvas: HTMLCanvasElemen
     const fo = f.folds;
     const fseed = fo?.seed ?? 0;
     const lb = f.b ? Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]) || 1e-6 : 0;
+    const hemmed = !!(f.b && f.open && fo?.hem);
     for (let j = j0; j < j1; j++)
       for (let i = i0; i < i1; i++) {
         const o2 = j * bw + i;
@@ -245,14 +282,9 @@ export function sculpt(forms: Form[], o: SculptOpts): { canvas: HTMLCanvasElemen
         let sd: number;
         let h: number;
         let ridge = 0;
-        if (fo) {
-          const du = u - fo.src[0];
-          const dv = v - fo.src[1];
-          const th = Math.atan2(du, -dv);
-          const dist = Math.sqrt(du * du + dv * dv);
-          const ph = th * fo.n * Math.PI + (vnoise(dist * 3.2, th * 2.1, fseed) - 0.5) * 2.4;
-          ridge = (Math.abs(Math.sin(ph)) - 0.64) * (0.45 + vnoise(th * fo.n * 1.1, dist * 2.3, fseed + 5) * 1.1);
-        }
+        // (the folds' ridges, worked out first only where they move a hem; elsewhere only once we know the pixel is
+        // near enough the form for them to matter)
+        if (fo && hemmed) ridge = folds(fo, u, v, fseed);
         if (f.b) {
           const du = f.b[0] - f.a[0];
           const dv = f.b[1] - f.a[1];
@@ -282,6 +314,7 @@ export function sculpt(forms: Form[], o: SculptOpts): { canvas: HTMLCanvasElemen
           h = q < 1 ? w0 + rz * (1 - q * q) ** (f.prof ?? 0.5) : w0 - rz * (q - 1) * 1.6 - Math.max(0, sd - bl) * 30;
           if (f.rim && q < 1 && q > 1 - f.rim[0]) h += f.rim[1] * Math.sin((Math.PI * (q - 1 + f.rim[0])) / f.rim[0]);
         }
+        if (fo && !hemmed && sd < bl + FAR) ridge = folds(fo, u, v, fseed);
         if (fo) h += fo.amp * ridge;
         if (f.curl && q < 1) h += f.curl * 0.45 * knots(u / f.curl, v / f.curl, fseed + 31) * Math.min(1, (1 - q) * 4);
         if (f.cut) {
@@ -301,8 +334,16 @@ export function sculpt(forms: Form[], o: SculptOpts): { canvas: HTMLCanvasElemen
         Sf[o2] = smin(Sf[o2], sd, bl * 0.5);
       }
   }
+  return { box, Hf, Sf, Mf, U, V };
+}
 
-  // how much of each pixel the stone covers, and the occlusion (the height against a soft blur of it)
+/** How much of each pixel the stone covers (its edge antialiased), and a soft blur of its height for the occlusion
+ * (deep in a crease the blur stands above it). */
+export function coverage(cv: Carving, k: number): { alpha: Float32Array; blur: Float32Array } {
+  const { Hf, Sf, box } = cv;
+  const bw = box.w;
+  const bh = box.h;
+  const N = bw * bh;
   const alpha = new Float32Array(N);
   const Hc = new Float32Array(N);
   let floorH = 1e9;
@@ -313,7 +354,16 @@ export function sculpt(forms: Form[], o: SculptOpts): { canvas: HTMLCanvasElemen
   for (let o2 = 0; o2 < N; o2++) Hc[o2] = alpha[o2] > 0 ? Hf[o2] : floorH;
   const rb = Math.max(1, Math.round(0.045 * k));
   const blur = boxBlur(boxBlur(Hc, bw, bh, rb), bw, bh, rb);
+  return { alpha, blur };
+}
 
+/** The forms carved and lit: a canvas the size of the box they fill on the screen (draw it at box.x, box.y). */
+export function sculpt(forms: Form[], o: SculptOpts): { canvas: HTMLCanvasElement; box: Box } {
+  const { k } = o;
+  const cv = carve(forms, o);
+  const { box, Hf, Sf, Mf, U, V } = cv;
+  const { x: x0, y: y0, w: bw, h: bh } = box;
+  const { alpha, blur } = coverage(cv, k);
   const lamps = o.lamps.map((l) => ({ ...l, dir: l.dir ? norm3(l.dir) : undefined, wrap: l.wrap ?? 0.35 }));
   // (the sheen is off the first lamp that has a direction)
   const keyLamp = lamps.find((l) => l.dir);
