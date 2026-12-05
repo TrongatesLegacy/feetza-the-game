@@ -217,7 +217,7 @@ export function peelRole(peelId: string): PeelRole | null {
 
 /** A peel's measured grade (undefined: none yet, which the check reports). */
 export function peelGrade(peelId: string): PeelGrade | undefined {
-  return PEEL_GRADES[peelId];
+  return PEEL_GRADES[peelId]?.[0];
 }
 
 /** What's wrong with the ranks of these peels: one with no role or no grade, a grade for a peel that isn't one, an
@@ -226,7 +226,10 @@ export function peelRankProblems(ids: readonly string[]): string[] {
   const out: string[] = [];
   for (const id of ids) {
     if (!peelRole(id)) out.push(`peel ${id} has no role: give its ability's first action a role (src/data/itemRoles.ts) or add it to ROLE_OVERRIDE (src/game/peelRanks.ts)`);
-    if (!PEEL_GRADES[id]) out.push(`peel ${id} has no grade: regenerate src/data/peelGrades.ts (node scripts/peel-ranks/run.mjs)`);
+    const graded = PEEL_GRADES[id];
+    if (!graded) out.push(`peel ${id} has no grade: regenerate src/data/peelGrades.ts (node scripts/peel-ranks/run.mjs)`);
+    // (a grade is a rank within a role: one graded in another role is out of date)
+    else if (peelRole(id) && graded[1] !== peelRole(id)) out.push(`peel ${id} was graded as ${graded[1]}, but its role is ${peelRole(id)} now: re-grade (node scripts/peel-ranks/run.mjs --grade-only)`);
   }
   const known = new Set(ids);
   for (const id of Object.keys(PEEL_GRADES)) if (!known.has(id)) out.push(`src/data/peelGrades.ts grades ${id}, which isn't a peel: regenerate it`);

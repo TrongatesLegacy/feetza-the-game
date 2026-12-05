@@ -8,6 +8,7 @@
 
 import { audio } from '../systems/audio';
 import { h } from './ui';
+import './dropdown.css';
 
 export interface DropChoice {
   value: string;
@@ -107,8 +108,10 @@ export function dropdown(caption: string, fk: string, onPick: (value: string) =>
     target?.focus({ preventScroll: true });
     // (the list scrolls itself to the choice, not the window behind it)
     if (target) list.scrollTop = target.offsetTop - (list.clientHeight - target.offsetHeight) / 2;
-    // (after this press: the press that opened it mustn't close it)
-    setTimeout(() => document.addEventListener('pointerdown', onOutside, true), 0);
+    // (after this press: the press that opened it mustn't close it; nor if it closed again meanwhile)
+    setTimeout(() => {
+      if (isOpen()) document.addEventListener('pointerdown', onOutside, true);
+    }, 0);
   };
   const close = (focusButton = false) => {
     if (!isOpen()) return;

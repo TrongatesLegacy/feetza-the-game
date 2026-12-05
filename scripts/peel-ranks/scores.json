@@ -29,11 +29,8 @@
   ],
   "ex": {
    "count": 5,
-   "top": 0.05,
-   "groups": [
-    "god",
-    "hero"
-   ]
+   "heroesInTop": 0.05,
+   "always": "the God Peel"
   },
   "stalled": [
    "foot:wendy seed 2 (wave 14)",

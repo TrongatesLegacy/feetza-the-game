@@ -2768,9 +2768,16 @@ class UI {
     /** The peels these filters show (Unlocked only included). */
     const matching = (src: Source, rk: PeelGrade | 'all', rl: PeelRole | 'all') => {
       const inSrc = inSource(src);
-      return shown(PEELS.filter((d) => inSrc(d) && (rk === 'all' || (!secret(d) && peelGrade(d.id) === rk)) && (rl === 'all' || peelRole(d.id) === rl)));
+      return shown(PEELS.filter((d) => inSrc(d) && (rk === 'all' || (!secret(d) && peelGrade(d.id) === rk)) && (rl === 'all' || (!secret(d) && peelRole(d.id) === rl))));
     };
     const inView = () => matching(source, rank, role);
+    /** The goals view: the achievements closest to done, at most GOALS_SHOWN. */
+    const GOALS_SHOWN = 40;
+    const closestGoals = (list: PeelDef[]) =>
+      list
+        .map((d) => ({ d, p: d.progress!() }))
+        .sort((a, b) => b.p[0] / b.p[1] - a.p[0] / a.p[1] || a.p[1] - b.p[1])
+        .slice(0, GOALS_SHOWN);
     // thumbnails are made lazily as tiles scroll into view, a few per frame (from the art cache where it has them,
     // drawn otherwise), so the window keeps scrolling while they fill in; tiles on screen go first
     const thumbQ: HTMLImageElement[] = [];
@@ -2948,10 +2955,11 @@ class UI {
       const list = matching(src, rk, rl);
       unlockedOnly = was;
       const god = src === 'all' && (rk === 'all' || rk === peelGrade(GOD_PEEL)) && (rl === 'all' || rl === peelRole(GOD_PEEL)) ? [PEEL_BY_ID[GOD_PEEL]] : [];
-      return src === 'goals' ? `${list.length}` : count([...list, ...god]);
+      return src === 'goals' ? `${Math.min(GOALS_SHOWN, list.length)}` : count([...list, ...god]);
     };
     // (a choice that would show nothing is quieter)
-    const quiet = <T extends { count: string }>(o: T) => ({ ...o, none: /^0(\/0)?$/.test(o.count) });
+    // (with Unlocked only, a choice with none unlocked: "0/12")
+    const quiet = <T extends { count: string }>(o: T) => ({ ...o, none: (unlockedOnly ? /^0(\/\d+)?$/ : /^0(\/0)?$/).test(o.count) });
     const renderFilters = () => {
       rankDrop.set(
         [{ value: 'all', label: 'All', count: choiceCount(source, 'all', role) }, ...PEEL_GRADE_ORDER.map((g) => ({ value: g, label: g === 'EX' ? 'EX' : `${g} rank`, count: choiceCount(source, g, role), icon: () => rankBadge(g, 'opt') })).map(quiet)],
@@ -2966,7 +2974,7 @@ class UI {
     };
     // a filter changed: keep the selected peel if it's still in view, otherwise show the equipped one or the first
     const refilter = () => {
-      const list = inView();
+      const list = source === 'goals' ? closestGoals(inView()).map((g) => g.d) : inView();
       if (selected.id !== GOD_PEEL && !list.some((d) => d.id === selected.id)) selected = list.find((d) => d.id === equippedPeel().id) ?? list[0] ?? selected;
       body.scrollTop = 0;
       render();
@@ -2983,10 +2991,7 @@ class UI {
       const filtered = rank !== 'all' || role !== 'all';
       if (source === 'goals') {
         // the achievements closest to done
-        const goals = list
-          .map((d) => ({ d, p: d.progress!() }))
-          .sort((a, b) => b.p[0] / b.p[1] - a.p[0] / a.p[1] || a.p[1] - b.p[1])
-          .slice(0, 40);
+        const goals = closestGoals(list);
         body.replaceChildren(
           goals.length
             ? h(
@@ -3013,6 +3018,8 @@ class UI {
             ...section('SHINY FEET', (d) => d.group === 'shinyFoot', 'Any foot can rarely turn up shiny. Defeat it for its shiny peel.', list),
             ...section('EVENT SHINIES', (d) => d.group === 'shinyEvent', 'Rare drops from wave events, and a few extremely rare jewels.', list),
           ];
+        } else if (source === 'heroes') {
+          parts = HERO_SUBS.filter(([sub]) => sub === 'heroes').flatMap(([sub, title, note]) => section(title, (d) => d.group === 'hero' && d.sub === sub, note, list));
         } else if (source === 'gods') {
           // the Greek and Norse gods, each with its own count
           parts = HERO_SUBS.filter(([sub]) => sub !== 'heroes').flatMap(([sub, title, note]) => section(title, (d) => d.group === 'hero' && d.sub === sub, note, list));
@@ -3076,6 +3083,8 @@ class UI {
     this.onClose(s, () => {
       io.disconnect();
       stopLookOverlays();
+      // (an open list's listeners go with it)
+      for (const d of [rankDrop, roleDrop, sourceDrop]) d.close();
     });
     this.godReveal(() => refresh());
     // start with the equipped peel in view

@@ -95,10 +95,3 @@
     transform: translate(0.3em, -0.2em) rotate(8deg);
   }
 }
-
-/* the HEROES tab makes ten: a touch tighter so they still fit beside the filter */
-.locker .locker-tabs .btn {
-  font-size: 0.9em;
-  padding-left: 0.42em;
-  padding-right: 0.42em;
-}

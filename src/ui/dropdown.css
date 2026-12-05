@@ -1,0 +1,188 @@
+/* ——— The game's dropdown (src/ui/dropdown.ts), and the Peel Locker's row of them ——— */
+
+/* the filters: Rank, Type and Source, then Unlocked only, in one row */
+.locker .locker-bar {
+  gap: 0.6em;
+  flex-wrap: nowrap;
+}
+
+.dd {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.dd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  min-width: 10.5em;
+  max-width: 100%;
+  font: 400 1.15em 'Lilita One', sans-serif;
+  color: var(--ink);
+  background: linear-gradient(180deg, #fffaf0 0%, var(--paper-d) 100%);
+  border: 0.14em solid var(--ink);
+  border-radius: 0.7em;
+  box-shadow: 0 0.16em 0 var(--ink), inset 0 0.12em 0 rgba(255, 255, 255, 0.8);
+  padding: 0.28em 0.6em 0.28em 0.7em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+
+.dd-btn:hover {
+  background: linear-gradient(180deg, #fffdf7 0%, #f6dfae 100%);
+}
+
+.dd-btn:active,
+.dd.open .dd-btn {
+  transform: translateY(0.12em);
+  box-shadow: 0 0.04em 0 var(--ink), inset 0 0.12em 0 rgba(255, 255, 255, 0.8);
+}
+
+.dd-btn:focus-visible,
+.dd-opt:focus-visible {
+  outline: 0.2em solid var(--tomato);
+  outline-offset: 0.12em;
+}
+
+/* its caption, small and quiet, before the choice */
+.dd-cap {
+  font: 700 0.68em 'Fredoka', sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.dd-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dd-caret {
+  margin-left: auto;
+  width: 0;
+  height: 0;
+  border-left: 0.32em solid transparent;
+  border-right: 0.32em solid transparent;
+  border-top: 0.4em solid var(--ink);
+  transition: transform 0.15s;
+}
+
+.dd.open .dd-caret {
+  transform: rotate(180deg);
+}
+
+/* the list, over the window below its button */
+.dd-list {
+  display: none;
+  position: absolute;
+  top: calc(100% + 0.45em);
+  left: 0;
+  z-index: 40;
+  min-width: 100%;
+  max-height: min(27em, 66cqh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 0.35em;
+  background: linear-gradient(180deg, var(--cream), var(--paper));
+  border: 0.16em solid var(--ink);
+  border-radius: 0.9em;
+  box-shadow: 0 0.28em 0 var(--ink), 0 0.9em 1.8em rgba(0, 0, 0, 0.38);
+}
+
+.dd.open .dd-list {
+  display: block;
+  animation: ddIn 0.14s ease-out;
+}
+
+@keyframes ddIn {
+  from {
+    opacity: 0;
+    transform: translateY(-0.3em);
+  }
+}
+
+.dd-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.34em 0.55em;
+  border-radius: 0.55em;
+  font: 400 1.2em 'Lilita One', sans-serif;
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dd-opt small {
+  margin-left: auto;
+  padding-left: 1.2em;
+  font: 700 0.72em 'Fredoka', sans-serif;
+  color: var(--ink-soft);
+}
+
+.dd-opt:hover,
+.dd-opt:focus {
+  background: rgba(255, 210, 63, 0.38);
+}
+
+.dd-opt[aria-selected='true'] {
+  background: var(--cheese);
+  box-shadow: inset 0 0 0 0.12em var(--ink);
+}
+
+/* a choice that would show nothing with the other filters as they are: still there, quieter */
+.dd-opt.none {
+  opacity: 0.5;
+}
+
+/* the Source button fits its longest choice, so the row doesn't shift */
+.dd-btn[data-fk='filter:source'] {
+  min-width: 13.5em;
+}
+
+/* a choice that starts a group of its own (Closest goals) */
+.dd-opt.div {
+  margin-top: 0.45em;
+  position: relative;
+}
+
+.dd-opt.div::before {
+  content: '';
+  position: absolute;
+  left: 0.3em;
+  right: 0.3em;
+  top: -0.28em;
+  border-top: 0.1em dashed rgba(42, 24, 16, 0.35);
+}
+
+/* phones (the overlay's text is smaller there): bigger buttons and choices, easy to tap */
+@container (max-width: 900px) {
+  .dd-btn {
+    font-size: 1.55em;
+    min-width: 10em;
+  }
+
+  .dd-opt {
+    font-size: 1.75em;
+    padding: 0.42em 0.6em;
+  }
+
+  .dd-list {
+    max-height: 64cqh;
+  }
+
+  .locker .locker-filter {
+    font-size: 1.45em;
+  }
+
+  .dd-btn[data-fk='filter:source'] {
+    min-width: 12.5em;
+  }
+}
