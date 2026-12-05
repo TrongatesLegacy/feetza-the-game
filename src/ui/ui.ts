@@ -2950,15 +2950,17 @@ class UI {
       const god = src === 'all' && (rk === 'all' || rk === peelGrade(GOD_PEEL)) && (rl === 'all' || rl === peelRole(GOD_PEEL)) ? [PEEL_BY_ID[GOD_PEEL]] : [];
       return src === 'goals' ? `${list.length}` : count([...list, ...god]);
     };
+    // (a choice that would show nothing is quieter)
+    const quiet = <T extends { count: string }>(o: T) => ({ ...o, none: /^0(\/0)?$/.test(o.count) });
     const renderFilters = () => {
       rankDrop.set(
-        [{ value: 'all', label: 'All', count: choiceCount(source, 'all', role) }, ...PEEL_GRADE_ORDER.map((g) => ({ value: g, label: g === 'EX' ? 'EX' : `${g} rank`, count: choiceCount(source, g, role), icon: () => rankBadge(g, 'opt') }))],
+        [{ value: 'all', label: 'All', count: choiceCount(source, 'all', role) }, ...PEEL_GRADE_ORDER.map((g) => ({ value: g, label: g === 'EX' ? 'EX' : `${g} rank`, count: choiceCount(source, g, role), icon: () => rankBadge(g, 'opt') })).map(quiet)],
         rank,
       );
-      roleDrop.set([{ value: 'all', label: 'All', count: choiceCount(source, rank, 'all') }, ...PEEL_ROLES.map(([r, name]) => ({ value: r, label: name, count: choiceCount(source, rank, r), icon: () => roleIcon(r) }))], role);
+      roleDrop.set([{ value: 'all', label: 'All', count: choiceCount(source, rank, 'all') }, ...PEEL_ROLES.map(([r, name]) => ({ value: r, label: name, count: choiceCount(source, rank, r), icon: () => roleIcon(r) })).map(quiet)], role);
       sourceDrop.set(
         // (Closest goals are all locked: not with Unlocked only)
-        SOURCES.filter(([k]) => k !== 'goals' || !unlockedOnly).map(([k, label]) => ({ value: k, label, count: choiceCount(k, rank, role), divider: k === 'goals' })),
+        SOURCES.filter(([k]) => k !== 'goals' || !unlockedOnly).map(([k, label]) => ({ value: k, label, count: choiceCount(k, rank, role), divider: k === 'goals' })).map(quiet),
         source,
       );
     };

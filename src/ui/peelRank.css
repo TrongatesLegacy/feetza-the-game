@@ -85,7 +85,7 @@
   left: 0;
   z-index: 40;
   min-width: 100%;
-  max-height: min(18em, 62cqh);
+  max-height: min(27em, 66cqh);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -137,6 +137,16 @@
   box-shadow: inset 0 0 0 0.12em var(--ink);
 }
 
+/* a choice that would show nothing with the other filters as they are: still there, quieter */
+.dd-opt.none {
+  opacity: 0.5;
+}
+
+/* the Source button fits its longest choice, so the row doesn't shift */
+.dd-btn[data-fk='filter:source'] {
+  min-width: 13.5em;
+}
+
 /* a choice that starts a group of its own (Closest goals) */
 .dd-opt.div {
   margin-top: 0.45em;
@@ -170,6 +180,16 @@
 
   .locker .locker-filter {
     font-size: 1.45em;
+  }
+
+  .dd-btn[data-fk='filter:source'] {
+    min-width: 12.5em;
+  }
+
+  /* and the tiles' badges readable */
+  .peel-tile .rk-at-tile {
+    font-size: 1.25em;
+    top: 5.05em;
   }
 }
 
@@ -250,7 +270,7 @@
 .rk-c {
   background:
     repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0 0.08em, transparent 0.08em 0.2em),
-    linear-gradient(170deg, #e9eff5, #aebccb 55%, #8d9db0);
+    linear-gradient(175deg, #b9c9d9, #9db1c5 60%, #899fb5);
 }
 
 /* B: bronze */
@@ -260,14 +280,15 @@
 
 /* A: polished silver, a faint glint running round its edge every few seconds */
 .rk-a {
-  background: linear-gradient(165deg, #ffffff, #e3e8ee 35%, #b9c3cf 70%, #9aa6b5);
+  background: linear-gradient(170deg, #ffffff 0%, #fbfcfd 22%, #d6dbe2 48%, #f3f5f8 62%, #c3c9d1 100%);
+  box-shadow: 0 0.12em 0 var(--ink), inset 0 0.16em 0 #fff, inset 0 -0.14em 0 rgba(0, 0, 0, 0.14), 0 0 0.3em rgba(255, 255, 255, 0.8);
 }
 
 .rk-a .rk-fx {
   border-radius: inherit;
   /* (only the plate's rim: a ring masked out of the middle) */
-  padding: 0.12em;
-  background: conic-gradient(from var(--rk-glint, 0deg), transparent 0 80%, rgba(255, 255, 255, 0.95) 88%, transparent 96%);
+  padding: 0.2em;
+  background: conic-gradient(from var(--rk-glint, 0deg), transparent 0 68%, #fff 84%, transparent 98%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -288,11 +309,11 @@
     opacity: 0;
     --rk-glint: 0deg;
   }
-  70% {
-    opacity: 0.9;
+  68% {
+    opacity: 1;
   }
-  92% {
-    opacity: 0.9;
+  94% {
+    opacity: 1;
   }
   100% {
     opacity: 0;
@@ -308,7 +329,7 @@
 
 .rk-s .rk-fx {
   inset: -10% -60%;
-  background: linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, 0.95) 48%, rgba(255, 250, 220, 0.7) 52%, transparent 62%);
+  background: linear-gradient(110deg, transparent 32%, #fff 46%, rgba(255, 250, 220, 0.9) 54%, transparent 68%);
   transform: translateX(-70%);
   animation: rkSweep 3.8s ease-in-out infinite;
 }
@@ -317,7 +338,7 @@
   0% {
     transform: translateX(-70%);
   }
-  28%,
+  36%,
   100% {
     transform: translateX(70%);
   }
@@ -327,7 +348,10 @@
 .rk-ex {
   min-width: 2.1em;
   border-color: #3a2058;
-  background: linear-gradient(120deg, #ffb3e1, #ffe98f, #a8ffd4, #9ddcff, #d6b0ff, #ffb3e1) 0 0 / 300% 100%;
+  /* a still diagonal sheen over the foil's colours, which drift sideways (a straight band, tiled seamlessly) */
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.5), transparent 38%, rgba(255, 255, 255, 0.28) 66%, transparent 90%),
+    linear-gradient(90deg, #ffb3e1, #ffe98f, #a8ffd4, #9ddcff, #d6b0ff, #ffb3e1) 0 0 / 4em 100%;
   box-shadow: 0 0.12em 0 #3a2058, inset 0 0.14em 0 rgba(255, 255, 255, 0.8), 0 0 0.45em 0.08em rgba(214, 160, 255, 0.85);
   animation: rkHolo 7s linear infinite, rkGlow 5s ease-in-out infinite;
   color: #2a1440;
@@ -376,8 +400,15 @@
 }
 
 @keyframes rkHolo {
+  from {
+    background-position:
+      0 0,
+      0 0;
+  }
   to {
-    background-position: 300% 0;
+    background-position:
+      0 0,
+      4em 0;
   }
 }
 
@@ -445,19 +476,18 @@ body.reduced-motion .rk-s .rk-fx {
 }
 
 .goal .rk-at-tile {
-  top: auto;
-  bottom: 0.3em;
+  top: 0.3em;
   right: auto;
-  left: 2.7em;
-  font-size: 0.72em;
+  left: 0.35em;
+  font-size: 0.78em;
 }
 
-/* the God Peel's slot */
+/* the God Peel's slot (its picture clips: the badge sits inside it) */
 .gs-pic .rk-at-tile {
   top: auto;
-  bottom: -0.15em;
-  right: -0.35em;
-  font-size: 0.62em;
+  bottom: 0.08em;
+  right: 0.06em;
+  font-size: 0.72em;
 }
 
 /* the detail view's chip: the badge, the role's mark and its name */

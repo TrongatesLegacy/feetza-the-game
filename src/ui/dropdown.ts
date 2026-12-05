@@ -19,6 +19,8 @@ export interface DropChoice {
   icon?: () => HTMLElement;
   /** A line above it in the list, starting a group of its own. */
   divider?: boolean;
+  /** It would show nothing as things are: shown quieter (still pickable). */
+  none?: boolean;
 }
 
 export interface Dropdown {
@@ -59,7 +61,7 @@ export function dropdown(caption: string, fk: string, onPick: (value: string) =>
       ...choices.map((c, i) => {
         const o = h(
           'div',
-          { class: `dd-opt${c.divider ? ' div' : ''}`, role: 'option', id: `${id}-o${i}`, 'aria-selected': c.value === value ? 'true' : 'false', tabindex: isOpen() ? '0' : '-1', 'data-fk': `${fk}:${c.value}`, 'data-v': c.value },
+          { class: `dd-opt${c.divider ? ' div' : ''}${c.none ? ' none' : ''}`, role: 'option', id: `${id}-o${i}`, 'aria-selected': c.value === value ? 'true' : 'false', tabindex: isOpen() ? '0' : '-1', 'data-fk': `${fk}:${c.value}`, 'data-v': c.value },
           ...(c.icon ? [c.icon()] : []),
           h('span', { class: 'dd-l' }, c.label),
           c.count !== undefined ? h('small', {}, c.count) : null,
@@ -80,8 +82,17 @@ export function dropdown(caption: string, fk: string, onPick: (value: string) =>
     render();
     onPick(v);
   };
+  // a press outside closes the list and does nothing else (as a native list's does): its click is swallowed
+  const swallow = (e: Event) => {
+    e.stopPropagation();
+    e.preventDefault();
+  };
   const onOutside = (e: Event) => {
-    if (!el.contains(e.target as Node)) close(false);
+    if (el.contains(e.target as Node)) return;
+    close(false);
+    document.addEventListener('click', swallow, { capture: true, once: true });
+    // (a press that never became a click, a drag, mustn't eat the next one)
+    setTimeout(() => document.removeEventListener('click', swallow, true), 600);
   };
   const open = (at: 'current' | 'first' | 'last' = 'current') => {
     if (isOpen()) return;

@@ -1,6 +1,6 @@
 // A peel's rank in the Peel Locker: its grade's badge (a thumbnail's corner, the detail view, the Rank filter) and its
 // role's mark (the detail view, the Type filter). The grades and roles are src/game/peelRanks.ts's. The badges'
-// materials and motion are in style.css (.rk-*): EX holographic, slowly shifting, with a soft glow; S gold with a
+// materials and motion are in peelRank.css (.rk-*): EX holographic, slowly shifting, with a soft glow; S gold with a
 // shimmer sweep every few seconds; A silver with a faint glint along its edge; B bronze, C steel and D plain, still.
 // Only EX, S and A move, and none of them with reduced motion.
 
