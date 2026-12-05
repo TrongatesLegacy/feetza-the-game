@@ -23,7 +23,7 @@ export const feet: FootType[] = [
   {
     id: 'nonna',
     name: "NONNA'S SLIPPER",
-    desc: 'Boss. The slipper every child fears. Barely hovers before it strikes, and gets angrier when hurt. Brings the whole kitchen with her.',
+    desc: 'Boss. The slipper every child fears. Barely hovers before it strikes, and gets angrier when hurt. Brings the whole kitchen with her: Dough Toes, Garlic Gary, Saucy Sal, Fruit Fly Fiona, the Meat Mallet Boots and Oven Mitt Mitch.',
     hp: 4200, speed: 0.62, armor: 3, stompDmg: 2, coins: 230, score: 27000, scale: 2.2, minWave: 35, weight: 0,
     traits: [Trait.Rush, Trait.Enrage],
     boss: true,
@@ -36,7 +36,7 @@ export const feet: FootType[] = [
   {
     id: 'gargoyle',
     name: 'THE GARGOYLE',
-    desc: 'Boss. Carved stone with claws and wings. Shrugs off knockback, but every smack chips its armour. Brings the old town\'s rooftops with him: pigeons, sweeps and rain.',
+    desc: 'Boss. Carved stone with claws and wings. Shrugs off knockback, but every smack chips its armour. Brings the old town\'s rooftops and lanes with him: pigeons, sweeps, rain and the Cobble Couriers.',
     hp: 4700, speed: 0.55, armor: 7, stompDmg: 3, coins: 260, score: 31000, scale: 2.2, minWave: 40, weight: 0,
     traits: [Trait.Heavy, Trait.Crack],
     boss: true,

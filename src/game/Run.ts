@@ -254,12 +254,12 @@ export const THEMED_TAPER = 0;
  * evictArt both go by footPool). Acts not listed: 1. */
 export const EVERYDAY_WEIGHT: Record<number, number> = {
   3: 0,
+  4: 0,
   5: 0,
   6: 0,
   8: 0,
   9: 0,
-  // Acts 4 and 7 keep the everyday feet until their own new feet land (too few themed kinds yet): then 0 too
-  4: 1,
+  // Act 7 keeps the everyday feet until its own new feet land (too few themed kinds yet): then 0 too
   7: 1,
 };
 const everydayWeight = (act: number): number => EVERYDAY_WEIGHT[act] ?? 1;

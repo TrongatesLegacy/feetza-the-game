@@ -327,7 +327,7 @@ export const feet: FootType[] = [
     id: 'doughtoes',
     name: 'Dough Toes',
     desc: 'Raw pizza dough with toes, and a smack stretches it into two smaller lumps.',
-    hp: 60, speed: 0.85, armor: 0, stompDmg: 1, coins: 12, score: 380, scale: 1.08, minWave: 32, weight: 4,
+    hp: 60, speed: 0.85, armor: 0, stompDmg: 1, coins: 12, score: 380, scale: 1.08, minWave: 31, weight: 4,
     traits: [Trait.Split],
     home: 'kitchen',
     howTo: 'Be ready to smack the two lumps it splits into',

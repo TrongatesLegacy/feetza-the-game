@@ -176,8 +176,10 @@ export const BOSS_CREW: Record<string, string[]> = {
   trex: ['dino'],
   colossus: ['stompalot', 'gus', 'boot'],
   cosmiccroc: ['xeno', 'alienal', 'robosock', 'comet', 'gravity', 'moe'],
-  nonna: ['doughtoes', 'garlicgary', 'saucysal', 'fruitfly'],
-  gargoyle: ['pigeon', 'chimney', 'rainy'],
+  // (her butcher's and her oven hands come out of the kitchen with her)
+  nonna: ['doughtoes', 'garlicgary', 'saucysal', 'fruitfly', 'meatmallet', 'ovenmitt'],
+  // (the couriers run the lanes under his tower)
+  gargoyle: ['pigeon', 'chimney', 'rainy', 'courier'],
   kraken: ['flipper', 'crabby', 'pete', 'seaweed'],
   rinkqueen: ['disco', 'jukebox', 'skateboard', 'rita'],
   yeti: ['fred', 'snowshoe', 'skier', 'hiking'],
