@@ -3391,11 +3391,45 @@
   },
   {
     "file": "sfx_hero_nightfalls.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "Breaker-1.wav",
+    "author": "Deathscyp (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (nightfalls); a synthesized lights-off clunk and a fluttering bat swarm, made with ffmpeg and Python and released as CC0, layered with Kenney Interface Sounds switch_007 and Impact Sounds impactPlate_heavy_001 (CC0, kenney.nl)"
+    "url": "https://freesound.org/people/Deathscyp/sounds/404049/",
+    "notes": "Hero peels: a hero peel move (nightfalls); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a big breaker switch thrown, lower, for the lights going off, a cloth flapped hard for the cape, bat wings beating fast (and again, lower), an umbrella flapped like bat wings and a bush rustling. This source: the switch; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_nightfalls.mp3",
+    "title": "Cloth flaps",
+    "author": "Maraboop (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Maraboop/sounds/844390/",
+    "notes": "Hero peels: a hero peel move (nightfalls): the cape; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_nightfalls.mp3",
+    "title": "Bat Wings (Fast)",
+    "author": "Natty23 (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/Natty23/sounds/349225/",
+    "notes": "Hero peels: a hero peel move (nightfalls): the bats; trimmed, pitch-shifted and layered",
+    "attribution": "\"Bat Wings (Fast)\" by Natty23 (freesound.org), https://freesound.org/people/Natty23/sounds/349225/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_hero_nightfalls.mp3",
+    "title": "WINGMisc-CU_Bat Wings, Flapping_Nicholas Judy_TDC",
+    "author": "designerschoice (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/designerschoice/sounds/811528/",
+    "notes": "Hero peels: a hero peel move (nightfalls): more wings; trimmed and layered",
+    "attribution": "\"WINGMisc-CU_Bat Wings, Flapping_Nicholas Judy_TDC\" by designerschoice (freesound.org), https://freesound.org/people/designerschoice/sounds/811528/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed and layered into this sound"
+  },
+  {
+    "file": "sfx_hero_nightfalls.mp3",
+    "title": "The Rustle of a Bush",
+    "author": "Montacue (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Montacue/sounds/178615/",
+    "notes": "Hero peels: a hero peel move (nightfalls): the leaves; trimmed and layered"
   },
   {
     "file": "sfx_hero_speedforce.mp3",
@@ -3407,11 +3441,52 @@
   },
   {
     "file": "sfx_hero_suitup.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "hit - metallic - trailer - metal fender 02.wav",
+    "author": "Anthousai (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (suitup); synthesized servo whirs between the armour clanks, made with ffmpeg and Python and released as CC0, layered with Kenney Impact Sounds impactMetal_medium_000, impactMetal_light_002, impactPlate_medium_001, impactMetal_heavy_000 and Sci-fi Sounds forceField_000 (CC0, kenney.nl)"
+    "url": "https://freesound.org/people/Anthousai/sounds/406559/",
+    "notes": "Hero peels: a hero peel move (suitup); built from real recordings with ffmpeg (scripts/real-sfx/build.py): four real metal strikes one after another (a trailer's fender, a hammer on steel on a big anvil, a hammer on an anvil, an anvil struck on its back) and a big steel gong, lower. This source: the first clank; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_suitup.mp3",
+    "title": "Large Anvil & Steel Hammer 2.wav",
+    "author": "Benboncan (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/Benboncan/sounds/103630/",
+    "notes": "Hero peels: a hero peel move (suitup): the second; trimmed, pitch-shifted and layered",
+    "attribution": "\"Large Anvil & Steel Hammer 2.wav\" by Benboncan (freesound.org), https://freesound.org/people/Benboncan/sounds/103630/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_hero_suitup.mp3",
+    "title": "Anvil - Lokomo 125 kg - Hammer on 3mm steel 1 time",
+    "author": "ldezem (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/ldezem/sounds/386111/",
+    "notes": "Hero peels: a hero peel move (suitup): the third; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_suitup.mp3",
+    "title": "Anvil - Lokomo A 100 kg - Hammer on back 1 time and bright",
+    "author": "ldezem (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/ldezem/sounds/386105/",
+    "notes": "Hero peels: a hero peel move (suitup): the fourth; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_suitup.mp3",
+    "title": "gong_streaked_100cm_felt_mallet",
+    "author": "glenm8 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/glenm8/sounds/853152/",
+    "notes": "Hero peels: a hero peel move (suitup): the gong; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_berserker.mp3",
+    "title": "Bear Angry Growl",
+    "author": "celldroid (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/celldroid/sounds/763026/",
+    "notes": "Hero peels: a hero peel move (berserker); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a black bear's angry growl, lower and far lower, under the old synthesized growl and claws. This source: the growl; trimmed, pitch-shifted and layered"
   },
   {
     "file": "sfx_hero_berserker.mp3",
@@ -3419,7 +3494,24 @@
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (berserker); a synthesized growl under the claws popping out, made with ffmpeg and Python and released as CC0, layered with Kenney RPG Audio drawKnife2 (CC0, kenney.nl)"
+    "notes": "Hero peels: a hero peel move (berserker): the old synthesized version, of which all is kept, the real recordings layered with it; a synthesized growl under the claws popping out, made with ffmpeg and Python and released as CC0, layered with Kenney RPG Audio drawKnife2 (CC0, kenney.nl)"
+  },
+  {
+    "file": "sfx_hero_giant.mp3",
+    "title": "20lb Weight Impacts Concrete",
+    "author": "loganzsound (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/loganzsound/sounds/850718/",
+    "notes": "Hero peels: a hero peel move (giant); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a 20 lb weight dropped on concrete, lower, and a foot stomp an octave down, on the old synthesized growth's thud. This source: the impact; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_giant.mp3",
+    "title": "Foot Stomp C.wav",
+    "author": "patchen (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/patchen/sounds/20185/",
+    "notes": "Hero peels: a hero peel move (giant): the stomp; trimmed, pitch-shifted and layered",
+    "attribution": "\"Foot Stomp C.wav\" by patchen (freesound.org), https://freesound.org/people/patchen/sounds/20185/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
   },
   {
     "file": "sfx_hero_giant.mp3",
@@ -3427,7 +3519,15 @@
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (giant); a synthesized swelling growth and a deep thud, made with ffmpeg and Python and released as CC0, layered with Kenney Impact Sounds impactPunch_heavy_002 (CC0, kenney.nl)"
+    "notes": "Hero peels: a hero peel move (giant): the old synthesized version, of which all is kept, the real recordings layered with it; a synthesized swelling growth and a deep thud, made with ffmpeg and Python and released as CC0, layered with Kenney Impact Sounds impactPunch_heavy_002 (CC0, kenney.nl)"
+  },
+  {
+    "file": "sfx_hero_radar.mp3",
+    "title": "Heartbeat",
+    "author": "JonasTisell (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/JonasTisell/sounds/670465/",
+    "notes": "Hero peels: a hero peel move (radar); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a real resting heartbeat's lub and dub under the old synthesized radar ping. This source: the heartbeat; trimmed, pitch-shifted and layered"
   },
   {
     "file": "sfx_hero_radar.mp3",
@@ -3435,15 +3535,23 @@
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (radar); a synthesized radar ping and heartbeat, made with ffmpeg and Python and released as CC0, layered with Kenney Sci-fi Sounds forceField_002 (CC0, kenney.nl)"
+    "notes": "Hero peels: a hero peel move (radar): the old synthesized version, of which all is kept, the real recordings layered with it; a synthesized radar ping and heartbeat, made with ffmpeg and Python and released as CC0, layered with Kenney Sci-fi Sounds forceField_002 (CC0, kenney.nl)"
   },
   {
     "file": "sfx_hero_tapeclick.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "cassette tape deck rewind slow +start, stop clicks.flac",
+    "author": "kyles (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (tapeclick); a synthesized tape-deck clunk and spin-up, made with ffmpeg and Python and released as CC0, layered with Kenney Interface Sounds switch_003 and Impact Sounds impactPlate_light_001 (CC0, kenney.nl)"
+    "url": "https://freesound.org/people/kyles/sounds/452903/",
+    "notes": "Hero peels: a hero peel move (tapeclick); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a cassette deck's key clunking down, a tape machine's slot shut hard, lower, and the deck's motor starting up. This source: the clunk and the motor; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_tapeclick.mp3",
+    "title": "reel to reel tape machine or cassette deck slot open close hard close spring nice.flac",
+    "author": "kyles (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/kyles/sounds/635656/",
+    "notes": "Hero peels: a hero peel move (tapeclick): the slot; trimmed, pitch-shifted and layered"
   },
   {
     "file": "sfx_hero_binary.mp3",
@@ -3455,11 +3563,27 @@
   },
   {
     "file": "sfx_hero_shazamozza.mp3",
+    "title": "Thunder, Close",
+    "author": "Fission9 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Fission9/sounds/505113/",
+    "notes": "Hero peels: a hero peel move (shazamozza); built from real recordings with ffmpeg (scripts/real-sfx/build.py): close thunder rolling under the old synthesized shout and a real crack of thunder on its lightning strike (no real recording of the shout exists, so the synthesized one is kept). This source: the roll; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_shazamozza.mp3",
+    "title": "Thunder (Kraków, Poland, 20.05.2013)",
+    "author": "vonz (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/vonz/sounds/188767/",
+    "notes": "Hero peels: a hero peel move (shazamozza): the crack; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_shazamozza.mp3",
     "title": "Original synthesized sound",
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (shazamozza); a synthesized shout of \"SHAZAMOZZA!\" over a lightning strike, made with ffmpeg and Python and released as CC0, layered with Kenney Sci-fi Sounds explosionCrunch_000 (CC0, kenney.nl)"
+    "notes": "Hero peels: a hero peel move (shazamozza): the old synthesized version, of which all is kept, the real recordings layered with it; a synthesized shout of \"SHAZAMOZZA!\" over a lightning strike, made with ffmpeg and Python and released as CC0, layered with Kenney Sci-fi Sounds explosionCrunch_000 (CC0, kenney.nl)"
   },
   {
     "file": "sfx_hero_sidekick.mp3",
@@ -3519,19 +3643,61 @@
   },
   {
     "file": "sfx_hero_firedup.mp3",
+    "title": "Fire Burst Flash",
+    "author": "Za-Games (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Za-Games/sounds/539972/",
+    "notes": "Hero peels: a hero peel move (firedup); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a fire bursting into flame and a fireball roaring, a little lower, under the old synthesized shout. This source: the burst; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_firedup.mp3",
+    "title": "Fireball",
+    "author": "NearTheAtmoshphere (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/NearTheAtmoshphere/sounds/683179/",
+    "notes": "Hero peels: a hero peel move (firedup): the roar; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_firedup.mp3",
     "title": "Original synthesized sound",
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (firedup); a synthesized \"FIRED UP!\" shout and a roaring ignition, made with ffmpeg and Python and released as CC0, layered with Kenney Sci-fi Sounds thrusterFire_002 (CC0, kenney.nl)"
+    "notes": "Hero peels: a hero peel move (firedup): the old synthesized version, of which all is kept, the real recordings layered with it; a synthesized \"FIRED UP!\" shout and a roaring ignition, made with ffmpeg and Python and released as CC0, layered with Kenney Sci-fi Sounds thrusterFire_002 (CC0, kenney.nl)"
   },
   {
     "file": "sfx_hero_bulk.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "Tiger Roar",
+    "author": "lauramellis (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (bulk); a synthesized \"GREEN RAGE!\" roar, made with ffmpeg and Python and released as CC0, layered with Kenney Impact Sounds impactPunch_heavy_004 and Sci-fi Sounds lowFrequency_explosion_000 (CC0, kenney.nl)"
+    "url": "https://freesound.org/people/lauramellis/sounds/263115/",
+    "notes": "Hero peels: a hero peel move (bulk); built from real recordings with ffmpeg (scripts/real-sfx/build.py): two tigers' roars and a black bear's angry growl, lower, with a foot stomp an octave down. This source: the roar; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_bulk.mp3",
+    "title": "tiger roar",
+    "author": "videog (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/videog/sounds/149190/",
+    "notes": "Hero peels: a hero peel move (bulk): the second tiger; trimmed, pitch-shifted and layered",
+    "attribution": "\"tiger roar\" by videog (freesound.org), https://freesound.org/people/videog/sounds/149190/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_hero_bulk.mp3",
+    "title": "Bear Angry Growl",
+    "author": "celldroid (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/celldroid/sounds/763026/",
+    "notes": "Hero peels: a hero peel move (bulk): the bear; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_bulk.mp3",
+    "title": "Foot Stomp C.wav",
+    "author": "patchen (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/patchen/sounds/20185/",
+    "notes": "Hero peels: a hero peel move (bulk): the stomp; trimmed, pitch-shifted and layered",
+    "attribution": "\"Foot Stomp C.wav\" by patchen (freesound.org), https://freesound.org/people/patchen/sounds/20185/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
   },
   {
     "file": "sfx_hero_heatvision.mp3",
@@ -3543,27 +3709,60 @@
   },
   {
     "file": "sfx_hero_lasso.mp3",
+    "title": "Lasso rope being spun, spinning through air then throw",
+    "author": "zapsplat.com (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/zapsplat.com/sounds/719638/",
+    "notes": "Hero peels: a hero peel move (lasso); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a lasso swung round and thrown under the old synthesized golden shimmer. This source: the lasso; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_lasso.mp3",
     "title": "Original synthesized sound",
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (lasso); a synthesized lasso swing and a golden shimmer, made with ffmpeg and Python and released as CC0, layered with Kenney RPG Audio beltHandle1 (CC0, kenney.nl)"
+    "notes": "Hero peels: a hero peel move (lasso): the old synthesized version, of which all is kept, the real recordings layered with it; a synthesized lasso swing and a golden shimmer, made with ffmpeg and Python and released as CC0, layered with Kenney RPG Audio beltHandle1 (CC0, kenney.nl)"
   },
   {
     "file": "sfx_hero_calldeep.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "Crashing Waves into Rocks 1",
+    "author": "amholma (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (calldeep); a synthesized deep surge and bubbling water, made with ffmpeg and Python and released as CC0"
+    "url": "https://freesound.org/people/amholma/sounds/376799/",
+    "notes": "Hero peels: a hero peel move (calldeep); built from real recordings with ffmpeg (scripts/real-sfx/build.py): waves crashing into rocks, lower, water vortexing down a sink, a bottle glugging, far lower, and bubbles. This source: the surge; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_calldeep.mp3",
+    "title": "Water Gurgling in Sink - Bubbling Vortex Whirlpool",
+    "author": "Funkelfang (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/Funkelfang/sounds/847049/",
+    "notes": "Hero peels: a hero peel move (calldeep): the vortex; trimmed, pitch-shifted and layered",
+    "attribution": "\"Water Gurgling in Sink - Bubbling Vortex Whirlpool\" by Funkelfang (freesound.org), https://freesound.org/people/Funkelfang/sounds/847049/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_hero_calldeep.mp3",
+    "title": "bottle-glugs.wav",
+    "author": "isbeorn (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/isbeorn/sounds/553954/",
+    "notes": "Hero peels: a hero peel move (calldeep): the glug; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_calldeep.mp3",
+    "title": "Bubbles 002.wav",
+    "author": "ristooooo1 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/ristooooo1/sounds/539822/",
+    "notes": "Hero peels: a hero peel move (calldeep): the bubbles; trimmed and layered"
   },
   {
     "file": "sfx_hero_bite.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "Dog Teeth Clattering Clicking",
+    "author": "qubodup (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (bite); a synthesized snap of jaws, made with ffmpeg and Python and released as CC0, layered with Kenney Impact Sounds impactPunch_medium_003 and RPG Audio chop (CC0, kenney.nl)"
+    "url": "https://freesound.org/people/qubodup/sounds/841350/",
+    "notes": "Hero peels: a hero peel move (bite); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a dog's teeth snapping shut twice, lower. This source: the snaps; trimmed, pitch-shifted and layered"
   },
   {
     "file": "sfx_hero_construct.mp3",
@@ -3623,19 +3822,27 @@
   },
   {
     "file": "sfx_hero_ledger.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "Pencil writing on paper (3 strokes, Take A)",
+    "author": "ani_music (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (ledger); a synthesized pen scratch and a low sting, made with ffmpeg and Python and released as CC0, layered with Kenney Interface Sounds scratch_003, scratch_001 (CC0, kenney.nl)"
+    "url": "https://freesound.org/people/ani_music/sounds/632471/",
+    "notes": "Hero peels: a hero peel move (ledger); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a pencil's three quick strokes on paper and a pen scratching across it. This source: the strokes; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_ledger.mp3",
+    "title": "writing - pen - wide 01.wav",
+    "author": "Anthousai (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Anthousai/sounds/337087/",
+    "notes": "Hero peels: a hero peel move (ledger): the pen; trimmed and layered"
   },
   {
     "file": "sfx_hero_quiver.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "ARROW_SHOOT_SINGLE_01_BRIGHT.WAV",
+    "author": "JoeDinesSound (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (quiver); synthesized bowstring twangs, made with ffmpeg and Python and released as CC0, layered with Kenney RPG Audio drawKnife1 (CC0, kenney.nl)"
+    "url": "https://freesound.org/people/JoeDinesSound/sounds/534942/",
+    "notes": "Hero peels: a hero peel move (quiver); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a longbow loosing an arrow, four times, each a semitone higher. This source: the bow; trimmed, pitch-shifted and layered"
   },
   {
     "file": "sfx_hero_slash.mp3",
@@ -3647,19 +3854,43 @@
   },
   {
     "file": "sfx_hero_storm.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "G55-07-Howling wind.wav",
+    "author": "craigsmith (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (storm); a synthesized rolling thunderhead and wind, made with ffmpeg and Python and released as CC0, layered with Kenney Sci-fi Sounds lowFrequency_explosion_001 (CC0, kenney.nl)"
+    "url": "https://freesound.org/people/craigsmith/sounds/438861/",
+    "notes": "Hero peels: a hero peel move (storm); built from real recordings with ffmpeg (scripts/real-sfx/build.py): howling wind gusting, a mountain gale and thunder rolling, lower. This source: the wind; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_storm.mp3",
+    "title": "mountain wind heavy strong gusts Swiss Alps.flac",
+    "author": "kyles (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/kyles/sounds/454092/",
+    "notes": "Hero peels: a hero peel move (storm): the gale; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_storm.mp3",
+    "title": "Thunder Clap",
+    "author": "DaniloSFX (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/DaniloSFX/sounds/672776/",
+    "notes": "Hero peels: a hero peel move (storm): the thunder; trimmed, pitch-shifted and layered"
   },
   {
     "file": "sfx_hero_thunder.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "thunder1.wav",
+    "author": "nednednerb (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (thunder); a synthesized lightning crack and rumble, made with ffmpeg and Python and released as CC0"
+    "url": "https://freesound.org/people/nednednerb/sounds/38244/",
+    "notes": "Hero peels: a hero peel move (thunder); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a real crack of thunder and close thunder rumbling, lower. This source: the crack; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_thunder.mp3",
+    "title": "Thunder, Close",
+    "author": "Fission9 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Fission9/sounds/505113/",
+    "notes": "Hero peels: a hero peel move (thunder): the rumble; trimmed, pitch-shifted and layered"
   },
   {
     "file": "sfx_hero_optic.mp3",
@@ -3679,11 +3910,19 @@
   },
   {
     "file": "sfx_hero_timestone.mp3",
+    "title": "cassette tape deck rewind slow +start, stop clicks.flac",
+    "author": "kyles (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/kyles/sounds/452903/",
+    "notes": "Hero peels: a hero peel move (timestone); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a cassette deck starting to rewind and its key clunking up, under the old synthesized reversed chime and rewind. This source: the tape deck; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_timestone.mp3",
     "title": "Original synthesized sound",
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (timestone); a synthesized reversed chime and tape rewind, made with ffmpeg and Python and released as CC0"
+    "notes": "Hero peels: a hero peel move (timestone): the old synthesized version, of which all is kept, the real recordings layered with it; a synthesized reversed chime and tape rewind, made with ffmpeg and Python and released as CC0"
   },
   {
     "file": "sfx_hero_mystic.mp3",
@@ -3711,11 +3950,19 @@
   },
   {
     "file": "sfx_hero_coins.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "Coins Drop - 2",
+    "author": "SpaceJoe (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (coins); a synthesized rattle of tossed coins, made with ffmpeg and Python and released as CC0, layered with Kenney RPG Audio handleCoins2, handleCoins (CC0, kenney.nl)"
+    "url": "https://freesound.org/people/SpaceJoe/sounds/485751/",
+    "notes": "Hero peels: a hero peel move (coins); built from real recordings with ffmpeg (scripts/real-sfx/build.py): handfuls of coins dropped and gold coins scattered on the ground. This source: the handfuls; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_coins.mp3",
+    "title": "Gold coins - Gather II",
+    "author": "Vrymaa (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Vrymaa/sounds/770099/",
+    "notes": "Hero peels: a hero peel move (coins): the scatter; trimmed, pitch-shifted and layered"
   },
   {
     "file": "sfx_hero_board.mp3",
@@ -3727,11 +3974,35 @@
   },
   {
     "file": "sfx_hero_whoosh.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "Swinging staff whoosh (strong) 05.wav",
+    "author": "Nightflame (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (whoosh); a synthesized silver whoosh, made with ffmpeg and Python and released as CC0"
+    "url": "https://freesound.org/people/Nightflame/sounds/422510/",
+    "notes": "Hero peels: a hero peel move (whoosh); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a bamboo staff swung hard, twice. This source: the first swing; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_whoosh.mp3",
+    "title": "Swinging staff whoosh (strong) 03.wav",
+    "author": "Nightflame (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Nightflame/sounds/422508/",
+    "notes": "Hero peels: a hero peel move (whoosh): the second; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_crust.mp3",
+    "title": "Creaking Wood 13.wav",
+    "author": "Greg_Surr (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Greg_Surr/sounds/590154/",
+    "notes": "Hero peels: a hero peel move (crust); built from real recordings with ffmpeg (scripts/real-sfx/build.py): creaking wood, lower, under the old synthesized growth and hum. This source: the creak; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_crust.mp3",
+    "title": "Creaking Wood 12.wav",
+    "author": "Greg_Surr (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Greg_Surr/sounds/590147/",
+    "notes": "Hero peels: a hero peel move (crust): the second creak; trimmed, pitch-shifted and layered"
   },
   {
     "file": "sfx_hero_crust.mp3",
@@ -3739,7 +4010,7 @@
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (crust); a synthesized creaking growth and a warm \"I am Crust\" hum, made with ffmpeg and Python and released as CC0, layered with Kenney RPG Audio creak2, creak1 (CC0, kenney.nl)"
+    "notes": "Hero peels: a hero peel move (crust): the old synthesized version, of which all is kept, the real recordings layered with it; a synthesized creaking growth and a warm \"I am Crust\" hum, made with ffmpeg and Python and released as CC0, layered with Kenney RPG Audio creak2, creak1 (CC0, kenney.nl)"
   },
   {
     "file": "sfx_hero_biggun.mp3",
@@ -3767,11 +4038,20 @@
   },
   {
     "file": "sfx_hero_boing.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "jaw_harp20.mp3",
+    "author": "3bagbrew (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (boing); a synthesized rubber boing, made with ffmpeg and Python and released as CC0"
+    "url": "https://freesound.org/people/3bagbrew/sounds/95601/",
+    "notes": "Hero peels: a hero peel move (boing); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a jaw harp's boing and a doorstop spring twanged. This source: the boing; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_boing.mp3",
+    "title": "RBH_Household_door spring.wav",
+    "author": "RHumphries (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/RHumphries/sounds/1004/",
+    "notes": "Hero peels: a hero peel move (boing): the spring; trimmed and layered",
+    "attribution": "\"RBH_Household_door spring.wav\" by RHumphries (freesound.org), https://freesound.org/people/RHumphries/sounds/1004/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed and layered into this sound"
   },
   {
     "file": "sfx_hero_arrow.mp3",
@@ -3783,11 +4063,46 @@
   },
   {
     "file": "sfx_hero_boxing.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "RBH_Household_door spring.wav",
+    "author": "RHumphries (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/RHumphries/sounds/1004/",
+    "notes": "Hero peels: a hero peel move (boxing); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a doorstop spring twanged, a foot stomp, lower, for the glove and a staff swung for the punch. This source: the spring; trimmed and layered",
+    "attribution": "\"RBH_Household_door spring.wav\" by RHumphries (freesound.org), https://freesound.org/people/RHumphries/sounds/1004/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed and layered into this sound"
+  },
+  {
+    "file": "sfx_hero_boxing.mp3",
+    "title": "Foot Stomp C.wav",
+    "author": "patchen (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/patchen/sounds/20185/",
+    "notes": "Hero peels: a hero peel move (boxing): the glove; trimmed, pitch-shifted and layered",
+    "attribution": "\"Foot Stomp C.wav\" by patchen (freesound.org), https://freesound.org/people/patchen/sounds/20185/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_hero_boxing.mp3",
+    "title": "Swinging staff whoosh (strong) 03.wav",
+    "author": "Nightflame (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (boxing); a synthesized spring boing under the punch, made with ffmpeg and Python and released as CC0, layered with Kenney Impact Sounds impactPunch_heavy_001 (CC0, kenney.nl)"
+    "url": "https://freesound.org/people/Nightflame/sounds/422508/",
+    "notes": "Hero peels: a hero peel move (boxing): the whoosh; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_dive.mp3",
+    "title": "20lb Weight Impacts Concrete",
+    "author": "loganzsound (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/loganzsound/sounds/850718/",
+    "notes": "Hero peels: a hero peel move (dive); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a 20 lb weight dropped on concrete, lower, and a foot stomp an octave down, on the old synthesized dive's slam. This source: the impact; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_dive.mp3",
+    "title": "Foot Stomp C.wav",
+    "author": "patchen (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/patchen/sounds/20185/",
+    "notes": "Hero peels: a hero peel move (dive): the stomp; trimmed, pitch-shifted and layered",
+    "attribution": "\"Foot Stomp C.wav\" by patchen (freesound.org), https://freesound.org/people/patchen/sounds/20185/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
   },
   {
     "file": "sfx_hero_dive.mp3",
@@ -3795,7 +4110,7 @@
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (dive); a synthesized screaming dive and a ground slam, made with ffmpeg and Python and released as CC0, layered with Kenney Impact Sounds impactPunch_heavy_000 (CC0, kenney.nl)"
+    "notes": "Hero peels: a hero peel move (dive): the old synthesized version, of which all is kept, the real recordings layered with it; a synthesized screaming dive and a ground slam, made with ffmpeg and Python and released as CC0, layered with Kenney Impact Sounds impactPunch_heavy_000 (CC0, kenney.nl)"
   },
   {
     "file": "sfx_hero_blast.mp3",
@@ -3807,11 +4122,20 @@
   },
   {
     "file": "sfx_hero_sponsored.mp3",
+    "title": "Cash Register",
+    "author": "kiddpark (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/kiddpark/sounds/201159/",
+    "notes": "Hero peels: a hero peel move (sponsored); built from real recordings with ffmpeg (scripts/real-sfx/build.py): an old cash register opening, its bell ringing, under the old synthesized golden beam. This source: the register; trimmed and layered",
+    "attribution": "\"Cash Register\" by kiddpark (freesound.org), https://freesound.org/people/kiddpark/sounds/201159/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed and layered into this sound"
+  },
+  {
+    "file": "sfx_hero_sponsored.mp3",
     "title": "Original synthesized sound",
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (sponsored); a synthesized cash-register ding and a golden beam, made with ffmpeg and Python and released as CC0, layered with Kenney RPG Audio handleCoins (CC0, kenney.nl)"
+    "notes": "Hero peels: a hero peel move (sponsored): the old synthesized version, of which all is kept, the real recordings layered with it; a synthesized cash-register ding and a golden beam, made with ffmpeg and Python and released as CC0, layered with Kenney RPG Audio handleCoins (CC0, kenney.nl)"
   },
   {
     "file": "sfx_hero_backwards.mp3",
@@ -3823,11 +4147,35 @@
   },
   {
     "file": "sfx_hero_bog.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "Schlorp",
+    "author": "Clagnar (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (bog); a synthesized swampy gloop and bubbles, made with ffmpeg and Python and released as CC0, layered with Kenney Sci-fi Sounds slime_001 (CC0, kenney.nl)"
+    "url": "https://freesound.org/people/Clagnar/sounds/557647/",
+    "notes": "Hero peels: a hero peel move (bog); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a wet schlorp and a blorp, lower, mud squelching and a stew bubbling for the swamp gas. This source: the schlorp; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_bog.mp3",
+    "title": "Blorp",
+    "author": "Clagnar (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Clagnar/sounds/558578/",
+    "notes": "Hero peels: a hero peel move (bog): the blorp; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_bog.mp3",
+    "title": "squelching.mp3",
+    "author": "tiddles451 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/tiddles451/sounds/547446/",
+    "notes": "Hero peels: a hero peel move (bog): the squelch; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_bog.mp3",
+    "title": "Swamp Gas.mp3",
+    "author": "Yin_Yang_Jake007 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Yin_Yang_Jake007/sounds/411887/",
+    "notes": "Hero peels: a hero peel move (bog): the bubbling; trimmed and layered"
   },
   {
     "file": "sfx_hero_stick.mp3",
@@ -3839,11 +4187,43 @@
   },
   {
     "file": "sfx_hero_penance.mp3",
+    "title": "Fire crackling in fireplace",
+    "author": "Davor (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Davor/sounds/382616/",
+    "notes": "Hero peels: a hero peel move (penance); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a fire crackling, diesel thrown on it, a fire bursting into flame and a fireball, under the old synthesized hellish drone. This source: the crackle; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_penance.mp3",
+    "title": "fire-whoosh.wav",
+    "author": "hnhnh (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/hnhnh/sounds/244926/",
+    "notes": "Hero peels: a hero peel move (penance): the whoomph; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_penance.mp3",
+    "title": "Fire Burst Flash",
+    "author": "Za-Games (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Za-Games/sounds/539972/",
+    "notes": "Hero peels: a hero peel move (penance): the burst; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_penance.mp3",
+    "title": "Fireball",
+    "author": "NearTheAtmoshphere (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/NearTheAtmoshphere/sounds/683179/",
+    "notes": "Hero peels: a hero peel move (penance): the fireball; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_penance.mp3",
     "title": "Original synthesized sound",
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (penance); a synthesized hellish drone and a fire burst, made with ffmpeg and Python and released as CC0, layered with Kenney Sci-fi Sounds thrusterFire_000 (CC0, kenney.nl)"
+    "notes": "Hero peels: a hero peel move (penance): the old synthesized version, of which all is kept, the real recordings layered with it; a synthesized hellish drone and a fire burst, made with ffmpeg and Python and released as CC0, layered with Kenney Sci-fi Sounds thrusterFire_000 (CC0, kenney.nl)"
   },
   {
     "file": "sfx_hero_chain.mp3",
@@ -3863,19 +4243,28 @@
   },
   {
     "file": "sfx_hero_objection.mp3",
+    "title": "Gavel on wooden desk",
+    "author": "Aerny (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Aerny/sounds/618138/",
+    "notes": "Hero peels: a hero peel move (objection); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a wooden gavel slammed on a desk, twice, the second lower, on the old synthesized shout's bang. This source: the gavel; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_objection.mp3",
     "title": "Original synthesized sound",
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (objection); a synthesized \"OBJECTION!\" shout and a gavel bang, made with ffmpeg and Python and released as CC0, layered with Kenney Impact Sounds impactWood_heavy_002, impactPlank_medium_001 (CC0, kenney.nl)"
+    "notes": "Hero peels: a hero peel move (objection): the old synthesized version, of which all is kept, the real recordings layered with it; a synthesized \"OBJECTION!\" shout and a gavel bang, made with ffmpeg and Python and released as CC0, layered with Kenney Impact Sounds impactWood_heavy_002, impactPlank_medium_001 (CC0, kenney.nl)"
   },
   {
     "file": "sfx_hero_buzz.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
-    "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (buzz); a synthesized wasp buzz, made with ffmpeg and Python and released as CC0"
+    "title": "wasp 02",
+    "author": "spalena (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/spalena/sounds/361443/",
+    "notes": "Hero peels: a hero peel move (buzz); built from real recordings with ffmpeg (scripts/real-sfx/build.py): two wasps flying about, one a little higher, held steady. This source: the wasps; trimmed, pitch-shifted and layered",
+    "attribution": "\"wasp 02\" by spalena (freesound.org), https://freesound.org/people/spalena/sounds/361443/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
   },
   {
     "file": "sfx_hero_cards.mp3",
@@ -3887,27 +4276,85 @@
   },
   {
     "file": "sfx_hero_ice.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "Ice Crack 1",
+    "author": "j_p_higgins (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (ice); a synthesized crackling freeze, made with ffmpeg and Python and released as CC0, layered with Kenney Impact Sounds impactGlass_medium_002 (CC0, kenney.nl)"
+    "url": "https://freesound.org/people/j_p_higgins/sounds/262635/",
+    "notes": "Hero peels: a hero peel move (ice); built from real recordings with ffmpeg (scripts/real-sfx/build.py): ice cracking, crackling under pressure (twice) and cracking as it melts, a hockey stop's ice spray and a skate blade's stroke. This source: the crack; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_ice.mp3",
+    "title": "Ice crackles under pressure",
+    "author": "Wigglesworth (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Wigglesworth/sounds/838106/",
+    "notes": "Hero peels: a hero peel move (ice): the crackle; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_ice.mp3",
+    "title": "Ice Crack 3",
+    "author": "j_p_higgins (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/j_p_higgins/sounds/262633/",
+    "notes": "Hero peels: a hero peel move (ice): the melt; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_ice.mp3",
+    "title": "Ice Hockey Sound Library_LR Strides with stop",
+    "author": "AudioAlchemyDesigns (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/AudioAlchemyDesigns/sounds/826196/",
+    "notes": "Hero peels: a hero peel move (ice): the spray; trimmed and layered",
+    "attribution": "\"Ice Hockey Sound Library_LR Strides with stop\" by AudioAlchemyDesigns (freesound.org), https://freesound.org/people/AudioAlchemyDesigns/sounds/826196/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed and layered into this sound"
+  },
+  {
+    "file": "sfx_hero_ice.mp3",
+    "title": "Skates on Ice.wav",
+    "author": "Rehanjo (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Rehanjo/sounds/593623/",
+    "notes": "Hero peels: a hero peel move (ice): the skate; trimmed, pitch-shifted and layered"
   },
   {
     "file": "sfx_hero_elastic.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "RBH_Household_door spring.wav",
+    "author": "RHumphries (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/RHumphries/sounds/1004/",
+    "notes": "Hero peels: a hero peel move (elastic); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a doorstop spring wobbled for the stretch over a jaw harp twanging, then the jaw harp's boing, higher, and the spring twanged for the snap back. This source: the spring; trimmed, pitch-shifted and layered",
+    "attribution": "\"RBH_Household_door spring.wav\" by RHumphries (freesound.org), https://freesound.org/people/RHumphries/sounds/1004/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_hero_elastic.mp3",
+    "title": "jaw_harp20.mp3",
+    "author": "3bagbrew (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (elastic); a synthesized boingy stretch-and-snap, made with ffmpeg and Python and released as CC0, layered with Kenney Impact Sounds impactPunch_medium_002 (CC0, kenney.nl)"
+    "url": "https://freesound.org/people/3bagbrew/sounds/95601/",
+    "notes": "Hero peels: a hero peel move (elastic): the jaw harp; trimmed, pitch-shifted and layered"
   },
   {
     "file": "sfx_hero_squirrels.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "Rodents - Eastern Gray Squirrel; Chatter, Close Perspective",
+    "author": "TheKingOfGeeks360 (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero peel move (squirrels); synthesized chittering and pattering feet, made with ffmpeg and Python and released as CC0, layered with Kenney Impact Sounds footstep_carpet_000, footstep_carpet_001, footstep_carpet_002, footstep_carpet_003, footstep_carpet_004 (CC0, kenney.nl)"
+    "url": "https://freesound.org/people/TheKingOfGeeks360/sounds/852386/",
+    "notes": "Hero peels: a hero peel move (squirrels); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a grey squirrel's chatter cut into bursts at a few pitches, a second squirrel chattering, and grass rustling, higher, for the pattering feet. This source: the chatter; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_squirrels.mp3",
+    "title": "Rodents - Eastern Gray Squirrel, Bark and Chatter, Slightly Reverberant, B/G Insects, Distant",
+    "author": "TheKingOfGeeks360 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/TheKingOfGeeks360/sounds/753942/",
+    "notes": "Hero peels: a hero peel move (squirrels): the second squirrel; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_squirrels.mp3",
+    "title": "Rustling Grass 2.wav",
+    "author": "morganpurkis (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/morganpurkis/sounds/396013/",
+    "notes": "Hero peels: a hero peel move (squirrels): the feet; trimmed, pitch-shifted and layered"
   },
   {
     "file": "sfx_hero_gadget.mp3",
@@ -3943,11 +4390,19 @@
   },
   {
     "file": "sfx_hero_flyby.mp3",
+    "title": "Jet Flyby 01",
+    "author": "mrspivey (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/mrspivey/sounds/805168/",
+    "notes": "Hero peels: a hero sighting streaks past (flyby); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a jet flying by under the old synthesized whoosh. This source: the jet; trimmed and layered"
+  },
+  {
+    "file": "sfx_hero_flyby.mp3",
     "title": "Original synthesized sound",
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero sighting streaks past (flyby); a synthesized doppler whoosh, made with ffmpeg and Python and released as CC0"
+    "notes": "Hero peels: a hero sighting streaks past (flyby): the old synthesized version, of which all is kept, the real recordings layered with it; a synthesized doppler whoosh, made with ffmpeg and Python and released as CC0"
   },
   {
     "file": "sfx_hero_glint.mp3",
@@ -3975,11 +4430,19 @@
   },
   {
     "file": "sfx_hero_squeak.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "Rodents - Brown Rats; Several Babies Squeaking, Close Perspective",
+    "author": "TheKingOfGeeks360 (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "Hero peels: a hero sighting streaks past (squeak); synthesized squeaky chitters, made with ffmpeg and Python and released as CC0"
+    "url": "https://freesound.org/people/TheKingOfGeeks360/sounds/841571/",
+    "notes": "Hero peels: a hero sighting streaks past (squeak); built from real recordings with ffmpeg (scripts/real-sfx/build.py): baby rats squeaking and a grey squirrel's chatter, higher. This source: the rats; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_squeak.mp3",
+    "title": "Rodents - Eastern Gray Squirrel; Chatter, Close Perspective",
+    "author": "TheKingOfGeeks360 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/TheKingOfGeeks360/sounds/852386/",
+    "notes": "Hero peels: a hero sighting streaks past (squeak): the squirrel; trimmed, pitch-shifted and layered"
   },
   {
     "file": "sfx_hero_catch.mp3",
@@ -4659,11 +5122,19 @@
   },
   {
     "file": "music_heartbeat.mp3",
+    "title": "Heartbeat",
+    "author": "JonasTisell (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/JonasTisell/sounds/670465/",
+    "notes": "The Last Slice; built from real recordings with ffmpeg (scripts/real-sfx/build.py): a real resting heartbeat, one beat on each of the loop's eight, under the old synthesized lub-dub, drone and air, a 7.5 s loop. This source: the heartbeat; trimmed and layered into the loop"
+  },
+  {
+    "file": "music_heartbeat.mp3",
     "title": "Original synthesized sound",
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "The Last Slice: a single slow heartbeat (64 bpm lub-dub with a sub thump) over a faint high drone and air, a 7.5 s seamless loop synthesized with ffmpeg and Python and released as CC0"
+    "notes": "The Last Slice: the old synthesized version, of which all is kept, the real recordings layered with it; a single slow heartbeat (64 bpm lub-dub with a sub thump) over a faint high drone and air, a 7.5 s seamless loop synthesized with ffmpeg and Python and released as CC0"
   },
   {
     "file": "ambience_oven.mp3",
@@ -6025,11 +6496,28 @@
   },
   {
     "file": "sfx_hero_apples.mp3",
-    "title": "Original synthesized sound",
-    "author": "Made for Feetza",
+    "title": "door meet apple.mp3",
+    "author": "sidequesting (freesound.org)",
     "license": "CC0 1.0",
-    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "God peels: Idun’s Golden Apples; synthesized falling-apple thunks and a golden chime, made with ffmpeg and Python and released as CC0"
+    "url": "https://freesound.org/people/sidequesting/sounds/528033/",
+    "notes": "God peels: Idun’s Golden Apples; built from real recordings with ffmpeg (scripts/real-sfx/build.py): apples thudding on a wooden door and on the floor, one bouncing, and a garden chime struck (and again, a fifth higher) for the gold. This source: the door thuds; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_hero_apples.mp3",
+    "title": "Apple fall and rolling",
+    "author": "IENBA (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/IENBA/sounds/545478/",
+    "notes": "God peels: Idun’s Golden Apples: the floor; trimmed, pitch-shifted and layered",
+    "attribution": "\"Apple fall and rolling\" by IENBA (freesound.org), https://freesound.org/people/IENBA/sounds/545478/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_hero_apples.mp3",
+    "title": "Single Chime 2",
+    "author": "steffcaffrey (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/steffcaffrey/sounds/449947/",
+    "notes": "God peels: Idun’s Golden Apples: the chime; trimmed, pitch-shifted and layered"
   },
   {
     "file": "sfx_hero_saga.mp3",
@@ -6057,11 +6545,61 @@
   },
   {
     "file": "sfx_divinefeast.mp3",
+    "title": "aah2.wav",
+    "author": "HuntersCrossbow (freesound.org)",
+    "license": "CC-BY 3.0",
+    "url": "https://freesound.org/people/HuntersCrossbow/sounds/162168/",
+    "notes": "The God Peel: Divine Feast; built from real recordings with ffmpeg (scripts/real-sfx/build.py): a sung \"aah\" and a crowd singing \"aah\", both pitched to the chord's C, a real crack of thunder and a clap of thunder rolling on, under the old synthesized choir and shimmer. This source: the \"aah\"; trimmed, pitch-shifted and layered",
+    "attribution": "\"aah2.wav\" by HuntersCrossbow (freesound.org), https://freesound.org/people/HuntersCrossbow/sounds/162168/, licensed under Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_divinefeast.mp3",
+    "title": "CRWDSing_Ahh Vowel Sung Near F 02_ShaneVincent_GSC24_MSDEC-MKH435-Spirit.wav",
+    "author": "ShangusBurger (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/ShangusBurger/sounds/764221/",
+    "notes": "The God Peel: Divine Feast: the crowd; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_divinefeast.mp3",
+    "title": "Thunder (Kraków, Poland, 20.05.2013)",
+    "author": "vonz (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/vonz/sounds/188767/",
+    "notes": "The God Peel: Divine Feast: the crack; trimmed and layered"
+  },
+  {
+    "file": "sfx_divinefeast.mp3",
+    "title": "Thunder Clap",
+    "author": "DaniloSFX (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/DaniloSFX/sounds/672776/",
+    "notes": "The God Peel: Divine Feast: the roll; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_divinefeast.mp3",
     "title": "Original synthesized sound",
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "The God Peel: Divine Feast; a synthesized heavenly choir swell, a thunder clap and a golden shimmer, made with ffmpeg and Python and released as CC0"
+    "notes": "The God Peel: Divine Feast: the old synthesized version, of which all is kept, the real recordings layered with it; a synthesized heavenly choir swell, a thunder clap and a golden shimmer, made with ffmpeg and Python and released as CC0"
+  },
+  {
+    "file": "sfx_godreveal.mp3",
+    "title": "CRWDSing_Ahh Vowel Sung Near F 02_ShaneVincent_GSC24_MSDEC-MKH435-Spirit.wav",
+    "author": "ShangusBurger (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/ShangusBurger/sounds/764221/",
+    "notes": "The God Peel: its first-unlock reveal (a choir sting); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a crowd's \"aah\" rising on the old rise's G, then a sung \"aah\" and the crowd on the chord's C, under the old synthesized choir sting and bells. This source: the crowd; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_godreveal.mp3",
+    "title": "aah2.wav",
+    "author": "HuntersCrossbow (freesound.org)",
+    "license": "CC-BY 3.0",
+    "url": "https://freesound.org/people/HuntersCrossbow/sounds/162168/",
+    "notes": "The God Peel: its first-unlock reveal (a choir sting): the \"aah\"; trimmed, pitch-shifted and layered",
+    "attribution": "\"aah2.wav\" by HuntersCrossbow (freesound.org), https://freesound.org/people/HuntersCrossbow/sounds/162168/, licensed under Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/); trimmed, pitch-shifted and layered into this sound"
   },
   {
     "file": "sfx_godreveal.mp3",
@@ -6069,7 +6607,7 @@
     "author": "Made for Feetza",
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "notes": "The God Peel: its first-unlock reveal (a choir sting); a synthesized choir sting: a rising “aah” to a bright major chord and bells, made with ffmpeg and Python and released as CC0"
+    "notes": "The God Peel: its first-unlock reveal (a choir sting): the old synthesized version, of which all is kept, the real recordings layered with it; a synthesized choir sting: a rising “aah” to a bright major chord and bells, made with ffmpeg and Python and released as CC0"
   },
   {
     "file": "sfx_trumpet.mp3",

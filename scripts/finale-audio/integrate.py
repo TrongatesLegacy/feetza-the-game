@@ -51,7 +51,8 @@ rep = json.load(open(os.path.join(sfxdir, 'report.json')))
 # copied over, so running this again doesn't put the synthesized versions back (their credits are only ever added
 # when missing, and the TRIM entries are by hand, so both are left as they are too).
 REAL = {'sfx_' + k for k in '''soleprop_enter soleprop_voice soleprop_cash soleprop_clock soleprop_bell ghostfuture_rewind
-    soleunbound_enter soleunbound_fist soleunbound_frost soleunbound_fire soleunbound_douse'''.split()} | {'ambience_firstpizzeria'}
+    soleunbound_enter soleunbound_fist soleunbound_frost soleunbound_fire soleunbound_douse'''.split()} | {
+    'ambience_firstpizzeria', 'music_heartbeat'}
 for d in rep:
     if d['key'] not in REAL:
         shutil.copy(os.path.join(sfxdir, d['key'] + '.mp3'), os.path.join(A, d['key'] + '.mp3'))

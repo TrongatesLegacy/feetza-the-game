@@ -77,7 +77,15 @@ fetched nothing new (Freesound's API had no requests left that day): it uses onl
        539972 571296 577768 590147 594961 623449 643766 651753 672776 684459 693938 744100 760672 764221 765844 784152 \\
        827424 838106 842313 850718 853153 867997 871034 --out SRC_DIR
 
-(30158, 178615, 276600, 484267, 590147 and 850718 of them from batch 6's saved previews). Some recipes in
+(30158, 178615, 276600, 484267, 590147 and 850718 of them from batch 6's saved previews), and for batch 8:
+
+  node scripts/sfx-fetch/freesound.mjs get 1004 95601 103630 162168 337087 361443 404049 406559 411887 422508 422510 \\
+       449947 452903 485751 528033 534942 545478 590154 618138 632471 635656 670465 753942 770099 811528 841350 841571 \\
+       844390 852386 853152 --out SRC_DIR
+
+(it also uses 20185, 38244, 149190, 178615, 188767, 201159, 244926, 262633, 262635, 263115, 349225, 376799, 382616,
+386105, 386111, 396013, 438861, 454092, 505113, 539822, 539972, 547446, 553954, 557647, 558578, 590147, 593623, 672776,
+683179, 719638, 763026, 764221, 805168, 826196, 838106, 847049 and 850718 from the earlier sets). Some recipes in
 every batch keep a layer of the synthesized file they replace, read from git at OLD_REV, so they need the repo's
 history (a shallow clone won't do).
 
@@ -89,7 +97,9 @@ hincrediblebulkendgame ... hwasabiwaspendgame) and its loop (firstpizzeria), the
 Tartarus, tkenter ... zeusdeath, and Leonidas's Hot Gates, trumpet ... herohotgates) and its loop (hotgates), then batch 6's
 (Batpeel's Goth-Ham, bunionenter ... darkfalls, the comics villains, redsoleenter ... cheetoedeath, and the hero variants,
 ghostsparta ... amazon) and its loop (gotham), then batch 7's (the god peels' charged moves, herozeus ... verse) and the
-Kratos Peel's fire loop (rage, LOOPS: a 2 s mono loop the game plays on repeat, made by loop_master()). Each sound is
+Kratos Peel's fire loop (rage, LOOPS: a 2 s mono loop the game plays on repeat, made by loop_master()), then batch 8's
+(the last hero peels' charged moves, the God Peel and the sightings, nightfalls ... squeak) and the Last Slice's
+heartbeat loop (heartbeat, a 7.5 s stereo music loop through amb_loop at 128 kbps). Each sound is
 cut, pitched, layered and placed by the recipe below (the Spartan, Skald and Siren sounds, and batch 5's Spartan roar,
 King Leonidas's Hot Gates war cry and Kronos's gulp, are also given a short convolution room, and Xerxes's laugh a hall),
 then levelled to a 50 ms RMS peak (the same measure
@@ -1257,10 +1267,10 @@ def lufs_i(p):
     return float([ln for ln in e.splitlines() if ln.strip().startswith('I:')][-1].split()[1])
 
 
-def amb_loop(name, loop, target=-16.5, limit=0.75):
+def amb_loop(name, loop, target=-16.5, limit=0.75, kbps=96):
     """level a stereo loop (float samples) to <target> LUFS integrated, limited under -2.5 dBFS (its ice cracks overshoot
-    once encoded; a loop may set a lower <limit>), and save it as a 96 kbps stereo MP3: three copies end to end go through the filters and the middle
-    one is kept, so no filter edge touches the seam."""
+    once encoded; a loop may set a lower <limit>), and save it as a 96 kbps stereo MP3 (or <kbps>): three copies end to end
+    go through the filters and the middle one is kept, so no filter edge touches the seam."""
     raw = tmp('f32')
     open(raw, 'wb').write(loop.tobytes())
     one = tmp()
@@ -1272,7 +1282,7 @@ def amb_loop(name, loop, target=-16.5, limit=0.75):
     for _ in range(3):  # the limiter takes back a little: measure the encoded file and correct
         p = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', raw, '-af',
                             'volume=%.2fdB,alimiter=limit=%.2f:level=false' % (g, limit), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '96k', out],
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '%dk' % kbps, out],
                        input=p[nb:2 * nb], check=True)
         got = lufs_i(out)
         if abs(got - target) < 0.1:
@@ -3224,6 +3234,356 @@ def verse():
                   lyre('A3', 0.180, 0.40, 0, 0.0)])  # a falling run on the iron-age lyre
 
 
+# =============================== Audio pass, batch 8: the last 37 (hero peels' charged moves, the God Peel, the
+# sightings, the Last Slice's heartbeat) ===============================================================================
+# As batches 1–7: each replaces (or layers with) a synthesized file under the same name, on the old file's beats, and
+# its level (RECIPES) sits halfway between the old file's 50 ms RMS peak and the level matching its momentary loudness.
+# No real recording of a shouted "SHAZAMOZZA!" exists, so that one keeps its synthesized shout with real thunder under
+# it (the plan's fallback). The Last Slice's heartbeat loop keeps its drone and a real heartbeat goes under it, placed
+# on the loop's own beats and folded round its end (heartbeatloop, AMB).
+
+def catch(p, crest=6.0):
+    """a render's sharpest clicks and slaps held to <crest> dB over its 50 ms RMS peak by a fast limiter, before master(),
+    so master()'s own limiter has little left to do and the level is reached (bows, coins, ice, chitters, springs, keys)."""
+    g = -20.0 - rms50(read(p))
+    return fx(p, 'volume=%.2fdB,alimiter=limit=%.4f:attack=0.3:release=5:level=0' % (g, 10 ** ((-20.0 + crest) / 20)))
+
+
+# --- the hero peels' transformations ---
+def nightfalls():
+    return layer([
+        L(404049, 0.000, 0.35, 0.000, -4.0, 4, fin=0.001, fout=0.15),           # a big breaker switch thrown, lower: lights off
+        L(844390, 1.330, 0.40, 0.080, -2.0, 1, fin=0.005, fout=0.15),           # a cloth flapped hard, a little lower: the cape
+        L(349225, 0.050, 1.05, 0.150, 0.0, -4, fin=0.15, fout=0.4),             # bat wings beating fast
+        L(349225, 0.600, 1.00, 0.200, -3.0, -8, fin=0.15, fout=0.4),            # and again, lower, a few more bats
+        L(811528, 1.000, 1.00, 0.180, 0.0, 4, fin=0.15, fout=0.4),              # an umbrella flapped like bat wings (foley)
+        L(178615, 0.000, 1.00, 0.200, 0.0, 16, fin=0.1, fout=0.4),              # and a bush rustling: the leaves they stir
+    ])
+
+
+def suitup():
+    return layer([
+        L(406559, 0.000, 0.60, 0.000, 0.0, 5, fin=0.001, fout=0.3),             # a trailer's metal fender struck
+        L(103630, 0.000, 0.80, 0.160, 2.0, -1, fin=0.001, fout=0.4),            # a hammer on steel on a big anvil, a little higher
+        L(386111, 0.000, 0.60, 0.320, 0.0, -7, fin=0.001, fout=0.3),            # a hammer on steel on an anvil
+        L(386105, 0.000, 0.90, 0.480, -3.0, -1, fin=0.001, fout=0.4),           # an anvil hammered on its back, lower
+        L(853152, 0.000, 0.60, 0.600, -5.0, -7, fin=0.002, fout=0.3),           # and a big steel gong, lower: the suit's hum
+    ])
+
+
+def berserker():
+    return layer([
+        L('old:sfx_hero_berserker', 0.0, 0.77, 0.0, 0.0, 0, fin=0.002, fout=0.08),
+        L(763026, 2.760, 0.65, 0.120, -5.0, 4, fin=0.05, fout=0.2),             # a black bear's angry growl, lower,
+        L(763026, 2.760, 0.65, 0.130, -10.0, 0, fin=0.05, fout=0.2, fx='lowpass=f=900'),  # and far lower under it
+    ])
+
+
+def giant():
+    return layer([
+        L('old:sfx_hero_giant', 0.0, 1.40, 0.0, 0.0, 0, fin=0.002, fout=0.2),
+        L(850718, 0.040, 0.50, 0.900, -5.0, 21, fin=0.001, fout=0.3),           # a 20 lb weight dropped on concrete, lower,
+        L(20185, 0.000, 0.40, 0.900, -12.0, -10, fin=0.001, fout=0.25, keep=False, fx='lowpass=f=600'),  # and a foot stomp an octave down
+    ])
+
+
+def radar():
+    return layer([
+        L('old:sfx_hero_radar', 0.0, 0.86, 0.0, 0.0, 0, fin=0.002, fout=0.08),
+        L(670465, 0.085, 0.22, 0.085, 0.0, -12, fin=0.003, fout=0.08),          # a real resting heartbeat: its lub,
+        L(670465, 0.385, 0.20, 0.325, 0.0, -9, fin=0.003, fout=0.08),           # and its dub, a little sooner
+    ])
+
+
+def tapeclick():
+    return catch(layer([
+        L(452903, 7.680, 0.20, 0.000, 0.0, 1, fin=0.001, fout=0.08),            # a cassette deck's key clunking down
+        L(635656, 2.000, 0.30, 0.010, -3.0, 5, fin=0.001, fout=0.12),           # a tape machine's slot shut hard, lower
+        L(452903, 0.100, 0.65, 0.080, 0.0, 8, fin=0.01, fout=0.2),              # and the deck's motor starting up
+    ]))
+
+
+def shazamozza():
+    return layer([
+        L('old:sfx_hero_shazamozza', 0.0, 1.60, 0.0, 0.0, 0, fin=0.002, fout=0.2),
+        L(505113, 0.500, 1.50, 0.000, 0.0, -4, fin=0.3, fout=0.4, fx='lowpass=f=800'),  # close thunder rolling under the shout,
+        L(188767, 0.170, 0.55, 1.050, 0.0, -6, fin=0.002, fout=0.3),            # and a real crack of thunder on the strike
+    ])
+
+
+def firedup():
+    return layer([
+        L('old:sfx_hero_firedup', 0.0, 1.30, 0.0, 0.0, 0, fin=0.002, fout=0.2),
+        L(539972, 0.000, 0.76, 0.300, 0.0, -5, fin=0.002, fout=0.3),            # a fire bursting into flame,
+        L(683179, 0.000, 1.00, 0.320, -2.0, -6, fin=0.01, fout=0.4),            # and a fireball roaring, a little lower
+    ])
+
+
+def bulk():
+    return layer([
+        L(263115, 0.950, 1.20, 0.000, -2.0, 3, fin=0.03, fout=0.35),            # a tiger's roar at a zoo, a little lower
+        L(149190, 5.880, 0.62, 0.050, -3.0, -15, fin=0.05, fout=0.25, fx='lowpass=f=2500'),  # a second tiger's, lower
+        L(763026, 2.760, 1.20, 0.000, -4.0, 4, fin=0.05, fout=0.35),            # a black bear's angry growl, lower
+        L(20185, 0.000, 0.40, 0.000, -12.0, -11, fin=0.001, fout=0.25, keep=False, fx='lowpass=f=600'),  # a foot stomp an octave down
+    ])
+
+
+# --- the hero peels' signature moves ---
+def lasso():
+    return layer([
+        L('old:sfx_hero_lasso', 0.0, 0.82, 0.0, 0.0, 0, fin=0.002, fout=0.08),
+        L(719638, 0.800, 0.80, 0.000, 0.0, -3, fin=0.02, fout=0.2, fx='highpass=f=80'),  # a lasso swung round and thrown
+    ])
+
+
+def calldeep():
+    return layer([
+        L(376799, 0.900, 1.17, 0.000, -3.0, 9, fin=0.3, fout=0.4),              # waves crashing into rocks, lower: the surge
+        L(847049, 2.000, 1.00, 0.050, -3.0, -1, fin=0.1, fout=0.3),             # water vortexing down a sink, lower
+        L(553954, 0.100, 1.00, 0.250, -6.0, -4, fin=0.01, fout=0.2),            # a bottle glugging, far lower
+        L(539822, 4.680, 0.90, 0.200, 0.0, 6, fin=0.03, fout=0.2),              # and bubbles
+    ])
+
+
+def bite():
+    return layer([
+        L(841350, 0.640, 0.20, 0.000, -2.0, 8, fin=0.001, fout=0.08),           # a dog's teeth snapping shut, a little lower,
+        L(841350, 0.940, 0.20, 0.012, -4.0, 11, fin=0.001, fout=0.08),          # and a second snap, lower, for a bigger jaw
+    ])
+
+
+def ledger():
+    return layer([
+        L(632471, 0.000, 0.65, 0.000, 0.0, 6, fin=0.002, fout=0.1),             # a pencil's three quick strokes on paper
+        L(337087, 1.500, 0.50, 0.200, 0.0, 13, fin=0.01, fout=0.15),            # and a pen scratching across it
+    ])
+
+
+def quiver():
+    return catch(layer([L(534942, 0.000, 0.26 if i < 3 else 0.50, 0.17 * i, float(i), 11, fin=0.001, fout=0.1) for i in range(4)]))
+    # a longbow loosing an arrow, four times, each a semitone higher
+
+
+def storm():
+    return layer([
+        L(438861, 8.300, 1.50, 0.000, 0.0, 12, fin=0.3, fout=0.4),              # howling wind gusting
+        L(454092, 142.50, 1.50, 0.000, 0.0, 16, fin=0.4, fout=0.4, fx='highpass=f=200'),  # a mountain gale
+        L(672776, 0.380, 1.50, 0.000, -4.0, -4, fin=0.1, fout=0.5, fx='lowpass=f=600'),   # and thunder rolling, lower: the thunderhead
+    ])
+
+
+def herothunder():
+    return layer([
+        L(38244, 1.560, 0.85, 0.000, 0.0, -8, fin=0.002, fout=0.3),             # a real crack of thunder,
+        L(505113, 0.500, 0.80, 0.030, -3.0, -3, fin=0.02, fout=0.3, fx='lowpass=f=1200'),  # and close thunder rumbling, lower
+    ])
+
+
+def timestone():
+    return layer([
+        L('old:sfx_hero_timestone', 0.0, 1.48, 0.0, 0.0, 0, fin=0.002, fout=0.2),
+        L(452903, 0.100, 1.30, 0.000, 0.0, 6, fin=0.01, fout=0.3),              # a cassette deck starting to rewind,
+        L(452903, 7.680, 0.20, 1.150, 0.0, -4, fin=0.001, fout=0.08),           # and its key clunking up
+    ])
+
+
+def coins():
+    return catch(layer([
+        L(485751, 0.400, 1.00, 0.000, 0.0, 8, fin=0.002, fout=0.3),             # a handful of coins dropped,
+        L(485751, 2.300, 0.80, 0.250, 2.0, 12, fin=0.002, fout=0.3),            # more of them, a little higher,
+        L(770099, 9.950, 0.80, 0.100, 0.0, 1, fin=0.01, fout=0.3),              # gold coins scattered on the ground,
+        L(770099, 10.00, 0.50, 0.400, 2.0, -1, fin=0.01, fout=0.2),             # more, a little higher,
+        L(770099, 12.70, 0.35, 0.450, 1.0, 0, fin=0.005, fout=0.15),            # and a last few, a little higher
+    ]))
+
+
+def whoosh():
+    return layer([
+        L(422510, 0.000, 0.36, 0.000, 0.0, 4, fin=0.002, fout=0.1),             # a bamboo staff swung hard
+        L(422508, 0.000, 0.29, 0.120, 2.0, -1, fin=0.002, fout=0.1),            # and again, a little higher, on its tail
+    ])
+
+
+def crust():
+    return layer([
+        L('old:sfx_hero_crust', 0.0, 1.18, 0.0, 0.0, 0, fin=0.002, fout=0.2),
+        L(590154, 0.000, 1.18, 0.000, -2.0, 6, fin=0.01, fout=0.3),             # creaking wood, a little lower,
+        L(590147, 0.000, 0.90, 0.200, -4.0, 2, fin=0.01, fout=0.3),             # and more, lower: the crust growing
+    ])
+
+
+def boing():
+    return layer([
+        L(95601, 0.020, 0.35, 0.000, 0.0, 8, fin=0.002, fout=0.1),              # a jaw harp's boing
+        L(1004, 2.800, 0.30, 0.000, 0.0, 5, fin=0.002, fout=0.1),               # and a doorstop spring twanged
+    ])
+
+
+def boxing():
+    return layer([
+        L(1004, 2.800, 0.45, 0.030, 0.0, 9, fin=0.002, fout=0.15),              # a doorstop spring twanged
+        L(20185, 0.000, 0.30, 0.000, -6.0, -7, fin=0.001, fout=0.15, keep=False, fx='lowpass=f=1500'),  # a foot stomp, lower: the glove
+        L(422508, 0.000, 0.29, 0.000, 0.0, 1, fin=0.002, fout=0.1),             # and a staff swung: the punch's whoosh
+    ])
+
+
+def dive():
+    return layer([
+        L('old:sfx_hero_dive', 0.0, 0.95, 0.0, 0.0, 0, fin=0.002, fout=0.15),
+        L(850718, 0.040, 0.50, 0.380, -5.0, 22, fin=0.001, fout=0.3),           # a 20 lb weight dropped on concrete, lower,
+        L(20185, 0.000, 0.40, 0.380, -12.0, -9, fin=0.001, fout=0.25, keep=False, fx='lowpass=f=600'),  # and a foot stomp an octave down
+    ])
+
+
+def sponsored():
+    return layer([
+        L('old:sfx_hero_sponsored', 0.0, 1.24, 0.0, 0.0, 0, fin=0.002, fout=0.2),
+        L(201159, 0.050, 1.20, 0.000, 0.0, 2, fin=0.002, fout=0.4),             # an old cash register opening, its bell ringing
+    ])
+
+
+def bog():
+    return layer([
+        L(557647, 0.000, 0.90, 0.000, -3.0, -1, fin=0.005, fout=0.3),           # a wet schlorp, lower,
+        L(558578, 0.000, 0.90, 0.350, -2.0, 2, fin=0.005, fout=0.3),            # a blorp, a little lower,
+        L(547446, 0.550, 0.40, 0.750, -2.0, 7, fin=0.01, fout=0.15),            # mud squelching,
+        L(411887, 1.400, 1.40, 0.000, 0.0, 3, fin=0.1, fout=0.4),               # and a stew bubbling: the swamp gas
+    ])
+
+
+def penance():
+    return layer([
+        L('old:sfx_hero_penance', 0.0, 1.59, 0.0, 0.0, 0, fin=0.002, fout=0.2),
+        L(382616, 9.250, 1.50, 0.000, 0.0, 1, fin=0.2, fout=0.4),               # a fire crackling,
+        L(244926, 0.000, 0.70, 0.850, -2.0, -13, fin=0.01, fout=0.3),           # diesel thrown on it, a little lower: the whoomph,
+        L(539972, 0.000, 0.70, 0.900, 0.0, -4, fin=0.002, fout=0.3),            # a fire bursting into flame,
+        L(683179, 0.000, 0.69, 0.920, -2.0, -5, fin=0.01, fout=0.3),            # and a fireball, a little lower
+    ])
+
+
+def objection():
+    return layer([
+        L('old:sfx_hero_objection', 0.0, 1.33, 0.0, 0.0, 0, fin=0.002, fout=0.2),
+        L(618138, 0.000, 0.50, 0.800, 0.0, -1, fin=0.001, fout=0.25),           # a wooden gavel slammed on a desk,
+        L(618138, 1.120, 0.50, 0.810, -3.0, -6, fin=0.001, fout=0.25),          # and its second slam, lower, under it
+    ])
+
+
+def buzz():
+    w = 'highpass=f=150'
+    return layer([
+        L(361443, 0.200, 1.20, 0.000, 0.0, 20, fin=0.1, fout=0.25, fx=w),       # a wasp flying about
+        L(361443, 8.900, 1.20, 0.000, 3.0, 12, fin=0.1, fout=0.25, fx=w),       # and another, a little higher
+    ], post='acompressor=threshold=-30dB:ratio=4:attack=10:release=120:knee=6')  # held steady, as one long buzz
+
+
+def ice():
+    return catch(layer([
+        L(262635, 0.120, 0.30, 0.000, 0.0, 11, fin=0.001, fout=0.1),            # ice cracking,
+        L(838106, 1.350, 0.90, 0.050, 0.0, 8, fin=0.01, fout=0.3, fx='highpass=f=1200'),  # crackling under pressure,
+        L(262633, 0.300, 0.65, 0.250, 2.0, 20, fin=0.01, fout=0.2),             # cracking as it melts, a little higher,
+        L(838106, 0.200, 0.70, 0.300, 2.0, 15, fin=0.01, fout=0.2, fx='highpass=f=1200'),  # more crackling, a little higher,
+        L(826196, 4.300, 0.40, 0.000, 0.0, 16, fin=0.01, fout=0.15),            # a hockey stop's ice spray,
+        L(593623, 2.200, 0.20, 0.450, 3.0, 3, fin=0.01, fout=0.08),             # and a skate blade's stroke, higher
+    ]))
+
+
+def elastic():
+    return catch(layer([
+        L(1004, 0.000, 0.70, 0.000, 2.0, 11, fin=0.02, fout=0.1),              # a doorstop spring wobbled, a little higher: the stretch,
+        L(95601, 0.020, 0.60, 0.000, 0.0, 6, fin=0.01, fout=0.2),               # a jaw harp twanging under it,
+        L(95601, 0.020, 0.40, 0.300, 2.0, 4, fin=0.01, fout=0.15),              # and again, a little higher, as it stretches
+        L(95601, 0.020, 0.25, 0.660, 3.0, 8, fin=0.002, fout=0.1),              # a jaw harp's boing, higher: the snap back
+        L(1004, 2.800, 0.25, 0.680, 0.0, 6, fin=0.002, fout=0.1),               # and the spring twanged
+    ]))
+
+
+def squirrels():
+    h = 'highpass=f=800'
+    return catch(layer([
+        L(852386, 1.880, 0.20, 0.000, 0.0, 20, fin=0.005, fout=0.05, fx=h),     # a grey squirrel's chatter,
+        L(852386, 2.840, 0.26, 0.110, 1.0, 21, fin=0.005, fout=0.06, fx=h),     # cut into its bursts, each at
+        L(852386, 2.840, 0.26, 0.220, 2.0, 23, fin=0.005, fout=0.06, fx=h),     # another pitch: a few squirrels
+        L(852386, 1.880, 0.20, 0.360, -2.0, 18, fin=0.005, fout=0.05, fx=h),
+        L(852386, 1.880, 0.20, 0.500, 3.0, 18, fin=0.005, fout=0.05, fx=h),
+        L(852386, 2.840, 0.26, 0.610, 2.0, 20, fin=0.005, fout=0.06, fx=h),
+        L(852386, 2.840, 0.26, 0.720, -1.0, 22, fin=0.005, fout=0.06, fx=h),
+        L(852386, 1.880, 0.20, 0.860, 0.0, 18, fin=0.005, fout=0.05, fx=h),
+        L(753942, 0.040, 0.90, 0.050, 2.0, 27, fin=0.05, fout=0.2, fx='highpass=f=1500'),  # a second squirrel chattering
+        L(753942, 4.400, 0.60, 0.400, 2.0, 24, fin=0.05, fout=0.15, fx='highpass=f=1500'),
+        L(396013, 0.000, 0.60, 0.100, 5.0, 22, fin=0.01, fout=0.15, fx=h),      # and grass rustling, higher: the pattering feet
+    ]))
+
+
+# --- Idun's Golden Apples, the God Peel ---
+def apples():
+    return layer([
+        L(528033, 0.500, 0.25, 0.000, 0.0, 4, fin=0.001, fout=0.1),             # an apple thrown at a wooden door,
+        L(545478, 2.010, 0.20, 0.120, 1.0, 8, fin=0.001, fout=0.1),             # one dropped on the floor, a little higher,
+        L(528033, 0.500, 0.25, 0.240, -2.0, 2, fin=0.001, fout=0.1),            # the door again, lower,
+        L(545478, 0.030, 0.20, 0.360, 2.0, 9, fin=0.001, fout=0.1),             # the floor, higher,
+        L(528033, 1.030, 0.25, 0.500, 0.0, 8, fin=0.001, fout=0.1),             # and the first one's bounce
+        L(449947, 0.000, 0.85, 0.400, 0.0, -2, fin=0.002, fout=0.5),            # a garden chime struck: the gold,
+        L(449947, 0.000, 0.75, 0.480, 7.0, -8, fin=0.002, fout=0.5),            # and again, a fifth higher
+    ])
+
+
+def divinefeast():
+    return layer([
+        L('old:sfx_divinefeast', 0.0, 2.19, 0.0, 0.0, 0, fin=0.002, fout=0.3),
+        L(162168, 0.000, 2.20, 0.000, -1.0, -7, fin=0.4, fout=0.5),             # a sung "aah", down a semitone to the chord's C,
+        L(764221, 1.400, 2.20, 0.000, -5.0, 6, fin=0.5, fout=0.5),              # a crowd singing "aah", down to C: the swell,
+        L(188767, 0.170, 0.80, 0.500, 0.0, -6, fin=0.002, fout=0.3),            # a real crack of thunder,
+        L(672776, 0.380, 1.50, 0.550, -2.0, -4, fin=0.05, fout=0.5),            # and a clap of thunder rolling on, a little lower
+    ])
+
+
+def godreveal():
+    return layer([
+        L('old:sfx_godreveal', 0.0, 2.79, 0.0, 0.0, 0, fin=0.002, fout=0.4),
+        L(764221, 1.400, 1.00, 0.000, 2.0, 8, fin=0.9, fout=0.1),               # a crowd's "aah" rising, up to the G under the rise,
+        L(162168, 0.000, 1.80, 0.950, -1.0, -6, fin=0.03, fout=0.6),            # then a sung "aah", down to the chord's C,
+        L(764221, 2.400, 1.80, 0.950, -5.0, 6, fin=0.03, fout=0.6),             # and the crowd's, down to C
+    ])
+
+
+# --- the hero sightings ---
+def flyby():
+    return layer([
+        L('old:sfx_hero_flyby', 0.0, 1.47, 0.0, 0.0, 0, fin=0.002, fout=0.2),
+        L(805168, 0.600, 1.47, 0.000, 0.0, -1, fin=0.3, fout=0.4, fx='highpass=f=150'),  # a jet flying by
+    ])
+
+
+def squeak():
+    h = 'highpass=f=1000'
+    return layer([
+        L(841571, 0.000, 1.06, 0.000, 0.0, 19, fin=0.01, fout=0.2, fx=h),       # baby rats squeaking,
+        L(841571, 1.000, 1.06, 0.030, 2.0, 18, fin=0.01, fout=0.2, fx=h),       # more of them, a little higher,
+        L(852386, 1.940, 0.18, 0.300, 5.0, 16, fin=0.005, fout=0.05, fx=h),     # and a grey squirrel's chatter, higher
+        L(852386, 2.840, 0.26, 0.700, 5.0, 19, fin=0.005, fout=0.06, fx=h),
+    ])
+
+
+# --- the Last Slice's heartbeat (Act 10): the old 7.5 s loop kept whole (its 64 bpm lub-dub, sub thump, high drone
+# and air), with a real resting heartbeat's beats under it, one on each of the loop's 8 (at (k + 0.4) beats of
+# 60/64 s, as scripts/finale-audio/heartbeat.py places them), each a different beat of the recording, its sub cut (the
+# old sub thump carries the low end; the two together partly cancelled); the last one runs past the loop's end and is
+# folded round onto its start, so the seam is the loop's own hush between beats ---
+HB_BEATS = (0.10, 1.09, 2.13, 3.18, 4.19, 5.16, 6.09, 7.12)  # the recording's lub onsets
+
+
+def heartbeatloop():
+    n = int(7.5 * SR)
+    beats = layer([L(670465, t - 0.03, 0.66, (k + 0.4) * 60 / 64 - 0.03, 0.0, -4, fin=0.003, fout=0.15)
+                   for k, t in enumerate(HB_BEATS)], post='highpass=f=80,lowpass=f=2500')
+    real = read(beats)
+    real += [0.0] * max(0, 2 * n - len(real))
+    real = [real[i] + real[i + n] for i in range(n)]  # fold the tail past the loop's end round onto its start
+    old = read2(src('old:music_heartbeat'))
+    return array.array('f', (old[i] + real[i // 2] for i in range(2 * n)))
+
+
 def loop_master(name, p, dur, level, xf=0.25, limit=0.84, comp='acompressor=threshold=-20dB:ratio=2.5:attack=6:release=90:knee=4'):
     """a mono one-shot that the game loops (the Kratos Peel's fire): <dur> s from <xf> s into the render, its last <xf> s
     crossfaded (equal power) into the first <xf> s, so its end runs on into its start; levelled to a 50 ms RMS peak of
@@ -3257,7 +3617,8 @@ def loop_master(name, p, dur, level, xf=0.25, limit=0.84, comp='acompressor=thre
 AMB = {'jotunheim': ('ambience_jotunheim', lambda: wrap(jotunheim())), 'bifrost': ('ambience_bifrost', bifrost),
        'firstpizzeria': ('ambience_firstpizzeria', lambda: wrap(firstpizzeria()), dict(limit=0.62)),
        'hotgates': ('ambience_hotgates', lambda: wrap(hotgatesloop())),
-       'gotham': ('ambience_gotham', lambda: wrap(gothamloop()))}
+       'gotham': ('ambience_gotham', lambda: wrap(gothamloop())),
+       'heartbeat': ('music_heartbeat', heartbeatloop, dict(kbps=128, limit=0.89))}
 
 RECIPES = {
     'spartanchant': ('sfx_hero_spartanchant', chant, 2.25, -10.3, 0.3),
@@ -3602,6 +3963,46 @@ RECIPES = {
     'freeze': ('sfx_hero_freeze', freeze, 0.30, -14.3, 0.06),
     'saga': ('sfx_hero_saga', saga, 1.40, -10.7, 0.28),
     'verse': ('sfx_hero_verse', verse, 0.55, -13.1, 0.11),
+    # batch 8 (the same rule for the level). The click-heavy ones (the tape deck's clunk, the coins, the ice, the
+    # elastic's springs, the squirrels' chatter) are caught (catch()) and kept under the light compressor, and master()
+    # still stops 0.2-1.4 dB short of their level, warning so: their clicks' peaks hold them under the limit. Each lands
+    # within 2 dB of its old file on both the 50 ms RMS peak and the max momentary loudness; their TRIM entries are kept.
+    'nightfalls': ('sfx_hero_nightfalls', nightfalls, 1.24, -10.8, 0.25),
+    'suitup': ('sfx_hero_suitup', suitup, 1.20, -12.3, 0.24),
+    'berserker': ('sfx_hero_berserker', berserker, 0.77, -11.5, 0.15),
+    'giant': ('sfx_hero_giant', giant, 1.40, -11.9, 0.28),
+    'radar': ('sfx_hero_radar', radar, 0.86, -11.9, 0.17),
+    'tapeclick': ('sfx_hero_tapeclick', tapeclick, 0.80, -12.4, 0.16, 0.70, LIGHT),
+    'shazamozza': ('sfx_hero_shazamozza', shazamozza, 1.60, -10.3, 0.32),
+    'firedup': ('sfx_hero_firedup', firedup, 1.30, -10.9, 0.26),
+    'bulk': ('sfx_hero_bulk', bulk, 1.20, -9.4, 0.24),
+    'lasso': ('sfx_hero_lasso', lasso, 0.82, -12.6, 0.16),
+    'calldeep': ('sfx_hero_calldeep', calldeep, 1.17, -12.9, 0.23),
+    'bite': ('sfx_hero_bite', bite, 0.23, -12.3, 0.05),
+    'ledger': ('sfx_hero_ledger', ledger, 0.70, -13.8, 0.14),
+    'quiver': ('sfx_hero_quiver', quiver, 0.76, -13.2, 0.15, 0.84, LIGHT),
+    'storm': ('sfx_hero_storm', storm, 1.50, -12.9, 0.30),
+    'herothunder': ('sfx_hero_thunder', herothunder, 0.85, -13.4, 0.17),
+    'timestone': ('sfx_hero_timestone', timestone, 1.48, -10.6, 0.30),
+    'coins': ('sfx_hero_coins', coins, 1.06, -10.3, 0.21, 0.66, LIGHT),
+    'whoosh': ('sfx_hero_whoosh', whoosh, 0.44, -12.3, 0.09),
+    'crust': ('sfx_hero_crust', crust, 1.18, -10.7, 0.24),
+    'boing': ('sfx_hero_boing', boing, 0.35, -13.0, 0.07, 0.84, LIGHT),
+    'boxing': ('sfx_hero_boxing', boxing, 0.49, -11.9, 0.10),
+    'dive': ('sfx_hero_dive', dive, 0.95, -11.8, 0.19),
+    'sponsored': ('sfx_hero_sponsored', sponsored, 1.24, -11.0, 0.25),
+    'bog': ('sfx_hero_bog', bog, 1.42, -12.2, 0.28),
+    'penance': ('sfx_hero_penance', penance, 1.59, -10.2, 0.32),
+    'objection': ('sfx_hero_objection', objection, 1.33, -10.3, 0.27),
+    'buzz': ('sfx_hero_buzz', buzz, 1.20, -11.4, 0.24),
+    'ice': ('sfx_hero_ice', ice, 0.98, -10.6, 0.20, 0.70, LIGHT),
+    'elastic': ('sfx_hero_elastic', elastic, 0.92, -10.5, 0.18, 0.84, LIGHT),
+    'squirrels': ('sfx_hero_squirrels', squirrels, 1.01, -10.0, 0.20, 0.70, LIGHT),
+    'apples': ('sfx_hero_apples', apples, 1.28, -12.0, 0.26),
+    'divinefeast': ('sfx_divinefeast', divinefeast, 2.19, -10.7, 0.40),
+    'godreveal': ('sfx_godreveal', godreveal, 2.79, -10.7, 0.40),
+    'flyby': ('sfx_hero_flyby', flyby, 1.47, -12.4, 0.29),
+    'squeak': ('sfx_hero_squeak', squeak, 1.06, -12.0, 0.21),
 }
 
 # the one-shots the game loops (batch 7): name -> (file, render, loop length s, 50 ms RMS peak dB); see loop_master()

@@ -52,6 +52,14 @@ REAL = {
     'sfx_hero_allfather', 'sfx_hero_thundergod', 'sfx_hero_mjolnir', 'sfx_hero_mischief', 'sfx_hero_falcon',
     'sfx_hero_boar', 'sfx_hero_oath', 'sfx_hero_gjallarhorn', 'sfx_hero_radiance', 'sfx_hero_halfdeath',
     'sfx_hero_seawind', 'sfx_hero_winterhunt', 'sfx_hero_freeze', 'sfx_hero_saga', 'sfx_hero_verse',
+    # batch 8: the last hero peels' charged moves, Idun's apples, the God Peel and the sightings
+    'sfx_hero_nightfalls', 'sfx_hero_suitup', 'sfx_hero_berserker', 'sfx_hero_giant', 'sfx_hero_radar',
+    'sfx_hero_tapeclick', 'sfx_hero_shazamozza', 'sfx_hero_firedup', 'sfx_hero_bulk', 'sfx_hero_lasso',
+    'sfx_hero_calldeep', 'sfx_hero_bite', 'sfx_hero_ledger', 'sfx_hero_quiver', 'sfx_hero_storm', 'sfx_hero_thunder',
+    'sfx_hero_timestone', 'sfx_hero_coins', 'sfx_hero_whoosh', 'sfx_hero_crust', 'sfx_hero_boing', 'sfx_hero_boxing',
+    'sfx_hero_dive', 'sfx_hero_sponsored', 'sfx_hero_bog', 'sfx_hero_penance', 'sfx_hero_objection', 'sfx_hero_buzz',
+    'sfx_hero_ice', 'sfx_hero_elastic', 'sfx_hero_squirrels', 'sfx_hero_apples', 'sfx_divinefeast', 'sfx_godreveal',
+    'sfx_hero_flyby', 'sfx_hero_squeak',
 }
 for d in rep:
     if d['key'] not in REAL:
