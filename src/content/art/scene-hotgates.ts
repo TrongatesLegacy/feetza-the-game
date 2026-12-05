@@ -17,7 +17,7 @@
 // all of it. The table is the platform: big worn flags, low in contrast, a Greek key cut along its front.
 //
 // The stage's four waves (the light, the host's dust and fires, and the sea carry them):
-// 1. dawn: a low sun over the far shore, its rays fanning up through the cirrus, towering cloud over the far range lit
+// 1. dawn: a low sun over the far shore, its rays fanning up the sky, towering cloud over the far range lit
 //    rose, the sky rose and gold, the cliff's upper face glowing, long warm light across the wall;
 // 2. noon: a bleached sky, hard white glare, the sea glittering, the dust rising off the plain;
 // 3. the arrows: the host looses volley after volley; the sky goes dark with dust and arrows, which come down on the
@@ -40,7 +40,7 @@ import { type Air, type Ctx, type R, TY, W, airMix, calmLanes, castShadow, crevi
 import type { SceneSpec } from '../../art/scene/layers';
 import { tableFalloff, tableSeam } from '../../art/scene/materials';
 import { crack, drift, lay, noiseMask, softly, streaks, surface } from '../../art/scene/paint';
-import { cirrus, cloud, farLand, rays, skyFill, sun } from '../../art/scene/sky';
+import { cloud, farLand, rays, skyFill, sun } from '../../art/scene/sky';
 import { ZB, xAt, yAt, zFront } from '../../art/sceneKit';
 import { hashStr, makeCanvas, rgba, rng, shade } from '../../art/util';
 import { crand } from '../../systems/cosmeticRandom';
@@ -85,8 +85,8 @@ function along(pts: Pt[], v: number, key: 0 | 1): number {
 /** The sea's horizon (eye height) and the point down the pass the road and the cliff's beds run to. */
 const HZ = 418;
 const VPX = 1040;
-/** The cliff's silhouette against the sky, top down to its far end on the plain, then its foot along the pass. */
-/** (stepped: each bed's ledge running down towards the pass, then the drop to the next) */
+/** The cliff's silhouette against the sky, top down to its far end on the plain (stepped: each bed's ledge running
+ * down towards the pass, then the drop to the next, a pinnacle standing off it), then its foot along the pass. */
 const CLIFF_SKY: Pt[] = [[1352, -6], [1349, 18], [1336, 24], [1338, 52], [1330, 58], [1334, 104], [1316, 118], [1319, 140], [1309, 146], [1306, 176], [1298, 170], [1294, 150], [1289, 162], [1291, 214], [1279, 226], [1282, 262], [1270, 266], [1266, 300], [1258, 310], [1259, 330], [1249, 344], [1244, 384], [1236, 392], [1232, 412], [1220, 428]];
 const CLIFF_FOOT: Pt[] = [[1220, 428], [1252, 446], [1300, 480], [1360, 526], [1420, 580], [1478, 634], [1526, 682], [1562, 700], [1640, 707], [1760, 711], [1930, 715]];
 const CLIFF: Pt[] = [...CLIFF_SKY, ...CLIFF_FOOT.slice(1), [1930, -6]];
@@ -179,9 +179,8 @@ interface SkyPal {
   clouds: [number, number, number, number, 'cumulus' | 'stratus' | 'bank'][];
   /** A pall of dust or smoke over the plain (colour, strength). */
   pall?: [string, number];
-  /** Crepuscular rays fanning up from the sun (colour, strength), and high cirrus (colour, strength). */
+  /** Crepuscular rays fanning up from the sun (colour, strength). */
   rays?: [string, number];
-  cirrus?: [string, number];
   /** The air the far mountains are seen through under this sky, and their lit ridges. */
   air: Air;
   lit: string;
@@ -268,8 +267,15 @@ function skyPaint(ctx: Ctx, r: R, p: SkyPal, withRanges = false): void {
   ctx.fillStyle = g;
   ctx.fillRect(b.x, HZ - 900, b.w, 1000);
   ctx.restore();
-  if (p.cirrus) cirrus(ctx, r, { x: 0, y: 10, w: b.w, h: 200 }, p.cirrus[0], p.cirrus[1], -0.08, 16);
-  if (p.rays) rays(ctx, r, p.sun[0], p.sun[1], 15, 1150, p.rays[0], p.rays[1], Math.PI * 0.95, -Math.PI / 2 + 0.32);
+  if (p.rays) {
+    // (kept to the sky's box: the fan's last rays point a little below the horizon)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(b.x, b.y, b.w, b.h);
+    ctx.clip();
+    rays(ctx, r, p.sun[0], p.sun[1], 15, 1150, p.rays[0], p.rays[1], Math.PI * 0.95, -Math.PI / 2 + 0.32);
+    ctx.restore();
+  }
   sun(ctx, p.sun[0], p.sun[1], p.sunR, { disc: p.disc, glow: p.glow, a: p.sunA, bloom: p.bloom, squash: p.sun[1] > 300 ? 0.55 : 1 });
   for (const [x, y, w, h, kind] of p.clouds) {
     cloud(ctx, r, x, y, w, h, { ...p.cloud, sunX: p.sun[0], sunY: p.sun[1], kind, rim: kind === 'bank' ? 0.25 : 0.6, depth: Math.min(0.8, y / 420) + (kind === 'cumulus' ? 0.1 : 0), air: p.air, res: 0.4 });
@@ -1396,6 +1402,19 @@ function overhang(): { lip: Pt[]; foot: Pt[]; under: Pt[] } {
   return { lip, foot, under };
 }
 
+/** The screen height of the first ledge (a block standing out under the one above) on the pillar over x, between
+ * y 120 and 480; `fallback` if it has none. */
+function pineLedge(x: number, fallback: number): number {
+  const p = PILLARS.find((q) => q.x0 <= x && q.x1 > x);
+  if (!p) return fallback;
+  for (const [i, b] of p.blocks.entries()) {
+    const up = p.blocks[i - 1];
+    const y = bedY(b.yT, x);
+    if (up && up.out - b.out < -0.08 && y > 120 && y < 480) return y;
+  }
+  return fallback;
+}
+
 /** The cliff's rock in the dawn: lit flank, shaded front, the deep shade between pillars. */
 const ROCK = { lit: '#e0c4a2', litLow: '#b8967e', front: '#867286', frontLow: '#5a4c64', deep: '#261e30', ink: '#20162a' };
 
@@ -1643,7 +1662,14 @@ function cliff(ctx: Ctx, r: R): void {
       ctx.fillStyle = g;
       ctx.fillRect(bb.x, bb.y, bb.w, bb.h);
       surface(ctx, r, bb, '#a8907e', { over: true, vary: 0.4, cells: 4, mottle: 0.6, strokes: 0, grain: 0.25, grainKind: 'speckle', seed: 71 });
-      crevice(ctx, bb.x, bb.x + bb.w, bb.y + bb.h, -bb.h * 0.6, 0.45, ROCK.deep);
+      // occlusion gathering along its rough foot
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = rgba(ROCK.deep, 0.3);
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      foot.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.stroke();
     });
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -1675,7 +1701,7 @@ function cliff(ctx: Ctx, r: R): void {
         scrub(ctx, r, x, y, 4 + p.near * 11 + gr() * 3, faceDepth(x));
       }
     }
-    pine(ctx, r, 1470, bedY(PILLARS[3]?.blocks[4]?.yT ?? 200, 1470), 1.5, -0.6, faceDepth(1470));
+    pine(ctx, r, 1470, pineLedge(1470, 330), 1.5, -0.6, faceDepth(1470));
     pine(ctx, r, 1712, 420, 2.2, -0.45, faceDepth(1712));
     olive(ctx, r, 1576, 160, 1.3, faceDepth(1576));
     // the upper reaches going into the haze, the foot into the shadow of the pass, the top corner shaded (the HUD's)
@@ -1702,7 +1728,7 @@ function cliff(ctx: Ctx, r: R): void {
 
 /** The dawn on the cliff: the low sun turns the upper face's lit flanks rose and gold (the foot still in the pass's
  * shadow). Added over the still; live, it fades out by noon and breathes as the light comes and goes. */
-export const GLOW_BOX: Box = { x: 1208, y: 0, w: 712, h: 560 };
+const GLOW_BOX: Box = { x: 1208, y: 0, w: 712, h: 560 };
 function alpenglow(ctx: Ctx): void {
   ctx.save();
   polyPath(CLIFF)(ctx);
@@ -3037,8 +3063,8 @@ function gullFrame(c: Ctx, ph: number): void {
 }
 /** A bird of prey riding the air off the cliff, seen from below: long broad wings with fingered tips, a short fanned
  * tail, the low sun catching the leading edges. Phase 0 is the glide; through the cycle the wings beat once. */
-export const EAGLE = { w: 96, h: 44 };
-export function eagleFrame(c: Ctx, ph: number): void {
+const EAGLE = { w: 96, h: 44 };
+function eagleFrame(c: Ctx, ph: number): void {
   const cx = EAGLE.w / 2;
   const cy = EAGLE.h / 2 + 2;
   const flap = Math.sin(ph * P2);
@@ -3358,11 +3384,14 @@ registerKitScene(HOTGATES, (k: KitLive, wave0: number) => {
   const fallDust = new Parts(k, { frame: 'puff', into: top, max: 30 });
   let rockT = 4 + crand() * 6;
   const rockfall = (p: number) => {
-    const x = 1300 + crand() * 300;
-    const y = 90 + crand() * Math.max(40, footY(x) - 220);
+    // (a spot on the face: right of its skyline, above its foot)
+    const y0 = 90 + crand() * 330;
+    // (where the cliff's foot shows: beyond the wall's top at the far end, or past the wall's end)
+    const x = Math.max(along(CLIFF_SKY, y0, 1) + 14, crand() < 0.5 ? 1290 + crand() * 80 : 1548 + crand() * 70);
+    const y = Math.min(y0, footY(x) - 120);
     const floor = footY(x) - 4;
     for (let i = 0; i < 3 + p * 8; i++) {
-      pebbles.spawn({ x: x + (crand() - 0.5) * 10, y, vx: -6 - crand() * 18, vy: crand() * 20, life: 3.5, r0: 0.9 + crand() * (1.2 + p), a: 0.95, tint: lerpCol(0xd8c4a8, lightTint, 0.5), grav: 520, drag: 0.1, floor: floor + crand() * 10, bounce: 0.3, fade: 0.05 });
+      pebbles.spawn({ x: x + (crand() - 0.5) * 10, y, vx: -2 - crand() * 6, vy: crand() * 20, life: 3.5, r0: 0.9 + crand() * (1.2 + p), a: 0.95, tint: lerpCol(0xd8c4a8, lightTint, 0.5), grav: 520, drag: 0.1, floor: floor + crand() * 10, bounce: 0.3, fade: 0.05 });
     }
     for (let i = 0; i < 2 + p * 3; i++) {
       fallDust.spawn({ x: x - 4 - crand() * 8, y: y + i * 26, vx: -4 - crand() * 6, vy: 30 + crand() * 30, life: 2 + crand(), r0: 3, r1: 16 + crand() * 12, a: 0.32, tint: lerpCol(0xe8d4b8, lightTint, 0.6), drag: 0.9, fade: 0.15 });
@@ -3582,7 +3611,8 @@ registerKitScene(HOTGATES, (k: KitLive, wave0: number) => {
       lightTint = lerpCol(lerpCol(lerpCol(0xffffff, 0xfff8f0, noonK), 0x8a909e, arrowK), 0xd88a70, duskK);
       // the cliff's glow: gone by noon, back blood red at dusk; it swells and fades as thin cloud drifts over the sun
       const dawnK = 1 - ease(clamp01(shown * 3));
-      const veil = 0.86 + 0.09 * Math.sin(t * 0.21) + 0.05 * Math.sin(t * 0.53 + 1.3);
+      // (at most the still's full strength)
+      const veil = 1 - 0.1 * (0.5 + 0.5 * Math.sin(t * 0.21)) - 0.05 * (0.5 + 0.5 * Math.sin(t * 0.53 + 1.3));
       glow.setAlpha(Math.max(dawnK, duskK * 0.85) * veil).setTint(lerpCol(0xffffff, 0xff5a3a, duskK));
 
       // the eagles: circling, banking with the turn, a few wingbeats now and then
@@ -3600,8 +3630,8 @@ registerKitScene(HOTGATES, (k: KitLive, wave0: number) => {
           e.beat -= dt * 2.6 * cm;
           ph = (1 - (e.beat % 1)) * 8;
         }
-        e.l.show(ph % 8);
         e.l.alpha = e.a * (1 - arrowK * 0.7);
+        e.l.show(ph % 8);
         e.l.each((im) => im.setPosition(x, y).setRotation(Math.cos(tt) * 0.22).setTint(lightTint));
       }
       // now and then a stone works loose
