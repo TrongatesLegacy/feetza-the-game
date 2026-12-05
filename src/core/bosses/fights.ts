@@ -16,6 +16,15 @@
 //   the fight, wording per heat where it differs. Its music (public/audio/music_boss_<id>.mp3), a sound for every move,
 //   a proper entrance and death. npm run check fails on a missing name, info line, card, howTo or music track
 //   (src/devContentAudit.ts).
+// - Its crowd: a boss names its crew in BOSS_CREW (src/data/stages.ts, by boss id), and its boss wave's queued crowd
+//   (still about a third of a normal wave) is picked only from it, whatever their minWave or home, so the crew
+//   follows it through nemesis swaps and Endless+ deals (crewOf in planWave, src/game/Run.ts). A mini-boss names
+//   its escort in MINI_ESCORT: 2–4 arrive with it and the rest of its wave leans three to one their way
+//   (escortArrival). Crew and escort feet are ordinary wave feet (never `summoned`, so zombifiable unless `undead`);
+//   anything the fight's moves spawn is a summon (g.waves.spawn). A fight that holds the wave's crowd back for its
+//   own (Kronos's Hoplites, the Immortal Brute's Immortals: g.spawnsPaused) names no crew or escort. Xerxes's war
+//   band marches in at the head of his crew (BAND_BOSSES), and his elephants come from his moves. A boss with no
+//   crew keeps the wave's usual crowd. Its info line says who it brings.
 // - Play every phase in the boss lab (?dev, ☰ Bosses) on Mild and Hot, and check its cards.
 
 import { ACT1A } from './act1a';
