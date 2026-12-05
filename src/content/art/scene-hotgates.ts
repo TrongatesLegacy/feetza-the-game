@@ -3,8 +3,10 @@
 // scene-medusa.ts, scene-tartarus.ts). Ancient Greece, not a film: every emblem and banner here is our own.
 //
 // We stand on a worn limestone platform on the Greek side of the narrow pass at Thermopylae and look across it. On the
-// right, the sheer limestone face of the mountain runs away along the pass to the plain: bedded, jointed, stained rust
-// and grey, scrub on its ledges, its far end lost in the haze. On the left the sea breaks on the rocks, the far shore's
+// right, the sheer limestone face of the mountain runs away along the pass to the plain: great pillars of bedded rock
+// standing out of it, each stacked of blocks that step in and out along the beds (lit ledges, overhangs with their
+// shadows, a long overhang high up), split by joints, fluted by the rain, stained grey and rust, scrub and pines on
+// its ledges; the dawn turns their sunward flanks rose and gold, and the far end is lost in the haze. On the left the sea breaks on the rocks, the far shore's
 // mountains pale across the gulf. Across the pass, the old Phocian wall the Greeks have rebuilt: rough drystone,
 // chinked with small stones, the new courses paler on top; a gap broken in it, filled with sharpened stakes, a red
 // cloak snagged on one. Round bronze shields stand propped along its foot (a lambda, a star, a club, a meander rim:
@@ -15,7 +17,8 @@
 // all of it. The table is the platform: big worn flags, low in contrast, a Greek key cut along its front.
 //
 // The stage's four waves (the light, the host's dust and fires, and the sea carry them):
-// 1. dawn: a low sun over the far shore, the sky rose and gold, long warm light across the cliff and the wall;
+// 1. dawn: a low sun over the far shore, its rays fanning up through the cirrus, towering cloud over the far range lit
+//    rose, the sky rose and gold, the cliff's upper face glowing, long warm light across the wall;
 // 2. noon: a bleached sky, hard white glare, the sea glittering, the dust rising off the plain;
 // 3. the arrows: the host looses volley after volley; the sky goes dark with dust and arrows, which come down on the
 //    plain beyond the wall (never over the table), and stick there;
@@ -25,16 +28,19 @@
 // - the surf: painted at 12 phases (a swell rolling in, bursting white over the rocks, pouring off them as lace);
 // - the host: its banners rippling (painted cloth frames), dust rolling across it, the campfires' smoke (painted
 //   frames), the volley (a painted, fluttering cloud of arrows flying in arcs, arrows thudding in and staying);
-// - the springs' steam (painted frames) and the gulls (painted wingbeats) wheeling over the sea and perching on the wall.
+// - the springs' steam (painted frames) and the gulls (painted wingbeats) wheeling over the sea and perching on the wall;
+// - the cliff: its dawn glow swelling and fading as thin cloud drifts over the sun, gone by noon and back blood red at
+//   dusk; two eagles riding the air off it, now and then beating their wings; now and then a stone working loose and
+//   falling down the face in a trickle of grit and dust.
 // Stomps: the shields rattle on their rims and one slides down flat, dust and grit shake off the wall, the gulls on it
-// take off.
+// take off, and a hard one shakes stones loose from the cliff.
 
 import Phaser from 'phaser';
 import { type Air, type Ctx, type R, TY, W, airMix, calmLanes, castShadow, crevice, groundShadow, lightPool, polyPath, vfill, vignetteAll, within } from '../../art/scene/kit';
 import type { SceneSpec } from '../../art/scene/layers';
 import { tableFalloff, tableSeam } from '../../art/scene/materials';
 import { crack, drift, lay, noiseMask, softly, streaks, surface } from '../../art/scene/paint';
-import { cloud, farLand, skyFill, sun } from '../../art/scene/sky';
+import { cirrus, cloud, farLand, rays, skyFill, sun } from '../../art/scene/sky';
 import { ZB, xAt, yAt, zFront } from '../../art/sceneKit';
 import { hashStr, makeCanvas, rgba, rng, shade } from '../../art/util';
 import { crand } from '../../systems/cosmeticRandom';
@@ -80,7 +86,8 @@ function along(pts: Pt[], v: number, key: 0 | 1): number {
 const HZ = 418;
 const VPX = 1040;
 /** The cliff's silhouette against the sky, top down to its far end on the plain, then its foot along the pass. */
-const CLIFF_SKY: Pt[] = [[1352, -6], [1344, 30], [1349, 58], [1334, 84], [1337, 118], [1322, 150], [1318, 194], [1305, 214], [1301, 248], [1286, 276], [1279, 312], [1264, 342], [1255, 372], [1238, 398], [1228, 416], [1220, 428]];
+/** (stepped: each bed's ledge running down towards the pass, then the drop to the next) */
+const CLIFF_SKY: Pt[] = [[1352, -6], [1350, 22], [1338, 30], [1341, 68], [1326, 80], [1329, 116], [1314, 126], [1316, 164], [1300, 176], [1303, 212], [1289, 222], [1287, 258], [1272, 270], [1274, 304], [1259, 316], [1257, 350], [1244, 360], [1241, 390], [1230, 400], [1227, 416], [1220, 428]];
 const CLIFF_FOOT: Pt[] = [[1220, 428], [1252, 446], [1300, 480], [1360, 526], [1420, 580], [1478, 634], [1526, 682], [1562, 700], [1640, 707], [1760, 711], [1930, 715]];
 const CLIFF: Pt[] = [...CLIFF_SKY, ...CLIFF_FOOT.slice(1), [1930, -6]];
 const SHORE: Pt[] = [[766, 419], [730, 421], [700, 424], [688, 428], [660, 430], [630, 434], [612, 440], [596, 444], [580, 452], [566, 456], [552, 464], [530, 472], [520, 480], [506, 488], [498, 498], [486, 506], [470, 516], [462, 528], [452, 540], [446, 552], [432, 566], [426, 580], [414, 600], [408, 620], [398, 642], [390, 664], [380, 690], [364, 712], [346, 734], [322, 764]];
@@ -172,6 +179,9 @@ interface SkyPal {
   clouds: [number, number, number, number, 'cumulus' | 'stratus' | 'bank'][];
   /** A pall of dust or smoke over the plain (colour, strength). */
   pall?: [string, number];
+  /** Crepuscular rays fanning up from the sun (colour, strength), and high cirrus (colour, strength). */
+  rays?: [string, number];
+  cirrus?: [string, number];
   /** The air the far mountains are seen through under this sky, and their lit ridges. */
   air: Air;
   lit: string;
@@ -179,17 +189,20 @@ interface SkyPal {
 
 export const SKY_BOX: Box = { x: 0, y: 0, w: 1350, h: HZ + 12 };
 const DAWN: SkyPal = {
-  stops: [[0, '#4e5e98'], [0.32, '#8c86b2'], [0.62, '#e0aaa6'], [0.84, '#f8c8a2'], [1, '#ffe0b0']],
+  stops: [[0, '#34407c'], [0.3, '#7472a8'], [0.58, '#d496a0'], [0.8, '#f6b48e'], [1, '#ffd89e']],
   sun: SUN_AT,
   sunR: 22,
   disc: '#fff4d8',
-  glow: '#ffb478',
-  sunA: 0.75,
-  bloom: 10,
-  hz: '#ffd2a0',
-  hzA: 0.55,
-  cloud: { lit: '#ffd2aa', body: '#b494b0', shadow: '#6e6292' },
-  clouds: [[520, 150, 420, 34, 'stratus'], [980, 96, 520, 40, 'stratus'], [300, 236, 300, 22, 'stratus'], [820, 262, 260, 18, 'stratus'], [1180, 196, 240, 24, 'stratus']],
+  glow: '#ffa868',
+  sunA: 0.85,
+  bloom: 12,
+  hz: '#ffc890',
+  hzA: 0.62,
+  cloud: { lit: '#ffc8a0', body: '#a88aa8', shadow: '#5a5288' },
+  // a line of towering cloud over the far range, lit rose on the sun's side; long bars of stratus over the gulf
+  clouds: [[880, 322, 280, 110, 'cumulus'], [1120, 334, 220, 92, 'cumulus'], [690, 344, 150, 52, 'cumulus'], [560, 172, 440, 34, 'stratus'], [1000, 100, 520, 40, 'stratus'], [300, 252, 300, 20, 'stratus'], [1180, 214, 220, 22, 'stratus']],
+  rays: ['#ffd8a8', 0.16],
+  cirrus: ['#ffd0b8', 0.16],
   air: AIR,
   lit: '#ffd8b4',
 };
@@ -256,9 +269,11 @@ function skyPaint(ctx: Ctx, r: R, p: SkyPal, withRanges = false): void {
   ctx.fillStyle = g;
   ctx.fillRect(b.x, HZ - 900, b.w, 1000);
   ctx.restore();
+  if (p.cirrus) cirrus(ctx, r, { x: 0, y: 10, w: b.w, h: 200 }, p.cirrus[0], p.cirrus[1], -0.08, 16);
+  if (p.rays) rays(ctx, r, p.sun[0], p.sun[1], 15, 1150, p.rays[0], p.rays[1], Math.PI * 0.95, -Math.PI / 2 + 0.32);
   sun(ctx, p.sun[0], p.sun[1], p.sunR, { disc: p.disc, glow: p.glow, a: p.sunA, bloom: p.bloom, squash: p.sun[1] > 300 ? 0.55 : 1 });
   for (const [x, y, w, h, kind] of p.clouds) {
-    cloud(ctx, r, x, y, w, h, { ...p.cloud, sunX: p.sun[0], sunY: p.sun[1], kind, rim: kind === 'bank' ? 0.25 : 0.6, depth: Math.min(0.8, y / 420), air: p.air, res: 0.4 });
+    cloud(ctx, r, x, y, w, h, { ...p.cloud, sunX: p.sun[0], sunY: p.sun[1], kind, rim: kind === 'bank' ? 0.25 : 0.6, depth: Math.min(0.8, y / 420) + (kind === 'cumulus' ? 0.1 : 0), air: p.air, res: 0.4 });
   }
   // (a later wave's sky brings the far mountains in its own air: they're cut out of the base with it)
   if (withRanges) farRanges(ctx, r, p.air, p.lit, false);
@@ -1181,7 +1196,6 @@ export const SMOKE_STILL_BOX: Box = { x: 660, y: 220, w: 620, h: 210 };
 // ——— the cliff ———
 
 export const CLIFF_BOX: Box = { x: 1208, y: 0, w: 712, h: 720 };
-const BUTTRESS: Pt[] = [[1796, -6], [1778, 70], [1790, 170], [1768, 290], [1778, 400], [1758, 520], [1774, 630], [1800, 712], [1930, 716], [1930, -6]];
 /** How far (0 near … 1 far end) a point on the cliff's face is down the pass. */
 const faceDepth = (x: number) => clamp01((1920 - x) / 700) ** 1.4 * 0.9;
 /** The beds' vanishing point (a little above the pass's: they dip towards us). */
@@ -1249,327 +1263,397 @@ function pine(ctx: Ctx, r: R, x: number, y: number, s: number, lean: number, dep
   }
 }
 
-/** The massif's buttresses, far to near: each a tower of rock standing out of the face. */
-const BUTTS = (() => {
-  const rr = rng(hashStr('hg:butts'));
-  const out: { x0: number; x1: number; top: number; arris: number; seed: number }[] = [];
-  let x = 1236;
-  while (x < 1930) {
-    const near = clamp01((x - 1220) / 700);
-    const w = [0.3, 0.6, 1, 1.7, 2.4][Math.floor(rr() * 5)] * (30 + near * 90 + rr() * (20 + near * 60));
-    const x1 = Math.min(1940, x + w);
-    const top = x < 1345 ? along([...CLIFF_SKY].reverse(), x + w * 0.4, 0) + 10 : -20;
-    out.push({ x0: x, x1, top, arris: 0.3 + rr() * 0.25, seed: Math.floor(rr() * 1e6) });
-    if (x1 >= 1930) break;
-    x = x1 - w * (0.1 + rr() * 0.15);
+const footY = (x: number) => along(CLIFF_FOOT, Math.max(1220, x), 0);
+
+/** A bed's line across the face: at height yR on the near edge (x 1920), converging on BED_VP down the pass. */
+const bedY = (yR: number, x: number) => yR + (BED_VP[1] - yR) * ((1920 - x) / (1920 - BED_VP[0]));
+
+/** One block of a pillar, between two beds (yT, yB in the near edge's heights): its sunward edge (`edge`, top to
+ * bottom, weathered round at its corners) stands out by `out`; the arris at `xa` splits its lit flank from its
+ * shaded front. */
+interface Block { yT: number; yB: number; xl: number; xa: number; xr: number; out: number; seed: number; edge: Pt[] }
+interface Pillar { x0: number; x1: number; near: number; depth: number; blocks: Block[]; seed: number; spur: boolean }
+
+/** The massif: limestone pillars standing out of the face, far to near, each stacked of blocks along the beds (they
+ * step in and out, so a bed is a ledge lit on top, an overhang with its shadow under it, or a faint joint). The last,
+ * the near spur, stands in the shade of the others. */
+const PILLARS: Pillar[] = (() => {
+  const rr = rng(hashStr('hg:pillars'));
+  const out: Pillar[] = [];
+  // across the face in its own length (0 far end … 1 near edge), widths growing towards us
+  const xAtU = (u: number) => 1214 + 716 * u ** 1.55;
+  let u = 0;
+  while (u < 1) {
+    const du = 0.06 + rr() * 0.1;
+    const spur = u + du >= 0.86;
+    const u1 = spur ? 1.02 : u + du;
+    const x0 = xAtU(u) + (rr() - 0.3) * 6;
+    const x1 = xAtU(u1);
+    const w = x1 - x0;
+    const near = clamp01((x0 - 1214) / 640);
+    const f = (1920 - x0) / (1920 - BED_VP[0]);
+    // how much of it faces the sun: some pillars broad and lit, some turned away
+    const lf = spur ? 0.5 : 0.22 + rr() * 0.6;
+    // the beds from above the frame (far down the pass they're squeezed together) to below the foot
+    const blocks: Block[] = [];
+    let yR = (-30 - BED_VP[1] * f) / Math.max(0.05, 1 - f) - rr() * 40;
+    let o = 0;
+    while (yR < 780) {
+      const h = (40 + rr() ** 1.6 * 150) * (0.8 + near * 0.4);
+      // a bed that steps in or out, or the same face carrying on
+      if (rr() < (spur ? 0.8 : 0.6)) o = Math.max(-0.6, Math.min(1, o * 0.3 + (rr() - 0.45) * (spur ? 1.9 : 1.5)));
+      const xl = x0 - o * Math.min(40, w * 0.14);
+      const xa = xl + (x1 - xl) * (lf + (rr() - 0.5) * 0.12);
+      const seed = Math.floor(rr() * 1e6);
+      // its sunward edge: jagged, the corners weathered round
+      const er = rng(seed);
+      const yt = bedY(yR, xl);
+      const yb = bedY(yR + h, xl);
+      const hh = yb - yt;
+      const ch = Math.min(hh * 0.3, 2 + near * 9) * (0.4 + er() * 0.6);
+      const cb = Math.min(hh * 0.3, 2 + near * 9) * (0.3 + er() * 0.7);
+      const edge: Pt[] = [[xl + ch * 1.4, bedY(yR, xl + ch * 1.4)], [xl + ch * 0.25, yt + ch * 0.7]];
+      const n = 1 + Math.floor(hh / (14 + near * 10));
+      for (let i = 1; i < n; i++) edge.push([xl + (er() - 0.4) * (1.5 + near * 5), yt + (hh * i) / n]);
+      edge.push([xl + cb * 0.3, yb - cb * 0.6], [xl + cb * 1.2, bedY(yR + h, xl + cb * 1.2)]);
+      blocks.push({ yT: yR, yB: yR + h, xl, xa, xr: x1 + (rr() - 0.5) * w * 0.03, out: o, seed, edge });
+      yR += h;
+    }
+    out.push({ x0, x1, near, depth: (1 - near) * 0.82, blocks, seed: Math.floor(rr() * 1e6), spur });
+    if (spur) break;
+    // a chimney between pillars, now and then
+    u = u1 + (rr() < 0.45 ? 0.01 + rr() * 0.02 : -0.004);
   }
   return out;
 })();
 
-const footY = (x: number) => along(CLIFF_FOOT, Math.max(1220, x), 0);
+/** A block's lit flank: its sunward edge, then the broken arris back up. */
+function litPts(b: Block): Pt[] {
+  const br = rng(b.seed + 1);
+  const ar: Pt[] = [];
+  for (let k = 4; k >= 0; k--) {
+    const x = b.xa + (br() - 0.5) * (b.xr - b.xl) * 0.14;
+    ar.push([x, bedY(b.yT + ((b.yB - b.yT) * k) / 4, x)]);
+  }
+  return [...b.edge, ...ar];
+}
+
+/** A great overhang along one bed (its ends, its bed in the near edge's heights, the depth of the shade under it). */
+const OVER = { x0: 1452, x1: 1930, yR: 206, h: 46 };
+/** The overhang's lip and the bottom of the shade under it, far to near. */
+function overhang(): { lip: Pt[]; under: Pt[] } {
+  const lip: Pt[] = [];
+  const under: Pt[] = [];
+  const cr = rng(hashStr('hg:over'));
+  for (let k = 0; k <= 24; k++) {
+    const t = k / 24;
+    const x = OVER.x0 + (OVER.x1 - OVER.x0) * t;
+    const s = 1 - (1920 - x) / (1920 - BED_VP[0]);
+    const end = Math.min(1, t * 5);
+    const y = bedY(OVER.yR, x) + (cr() - 0.5) * 3 * s;
+    lip.push([x, y]);
+    under.push([x, y + (6 + OVER.h * s * end) * (0.7 + cr() * 0.5)]);
+  }
+  return { lip, under };
+}
+
+/** The cliff's rock in the dawn: lit flank, shaded front, the deep shade between pillars. */
+const ROCK = { lit: '#ecd0ac', litLow: '#c09e88', front: '#867286', frontLow: '#5a4c64', deep: '#261e30', ink: '#20162a' };
+
+function pillarPaint(ctx: Ctx, r: R, p: Pillar): void {
+  const pr = rng(p.seed);
+  const air = (c: string, k = 1) => airMix(c, p.depth * k, AIR);
+  // the spur stands in the shadow the others cast: its flank only half lit
+  const lit = p.spur ? mixHex(ROCK.lit, ROCK.front, 0.5) : ROCK.lit;
+  const litLow = p.spur ? mixHex(ROCK.litLow, ROCK.frontLow, 0.45) : ROCK.litLow;
+  const front = p.spur ? mixHex(ROCK.front, ROCK.deep, 0.3) : ROCK.front;
+  const frontLow = p.spur ? mixHex(ROCK.frontLow, ROCK.deep, 0.35) : ROCK.frontLow;
+  const outline: Pt[] = [];
+  for (const b of p.blocks) outline.push(...b.edge);
+  for (const b of [...p.blocks].reverse()) outline.push([b.xr, bedY(b.yB, b.xr)], [b.xr, bedY(b.yT, b.xr)]);
+  const shape = polyPath(outline);
+  // its shadow on the face behind, thrown right
+  castShadow(ctx, shape, 10 + p.near * 26, 10 + p.near * 16, 0.55, ROCK.deep);
+  const bx = boxOfPts(outline, 2);
+  bx.y = Math.max(-4, bx.y);
+  bx.h = Math.min(730, bx.y + bx.h) - bx.y;
+  within(ctx, shape, () => {
+    // the shaded front, darkening down to the foot
+    vfill(ctx, bx.x, bx.y, bx.w, bx.h, [[0, air(front)], [1, air(frontLow)]]);
+    for (const [i, b] of p.blocks.entries()) {
+      const yTa = bedY(b.yT, b.xa);
+      if (bedY(b.yB, b.xl) < -4 || yTa > 730) continue;
+      // the lit flank: brightest at its sunward edge, falling off to the arris
+      polyPath(litPts(b))(ctx);
+      const gl = ctx.createLinearGradient(b.xl, 0, b.xa + 4, 0);
+      gl.addColorStop(0, air(shade(lit, 0.05)));
+      gl.addColorStop(0.5, air(lit));
+      gl.addColorStop(1, air(litLow));
+      ctx.fillStyle = gl;
+      ctx.fill();
+      // the bed above: an overhang throws its shadow down this block; a block standing out shows its lit top
+      const up = p.blocks[i - 1];
+      if (!up) continue;
+      const d = up.out - b.out;
+      const x0 = b.xl - 6;
+      const x1 = b.xr + 4;
+      if (d > 0.08) {
+        const sh = (5 + d * 26) * (0.5 + p.near);
+        const g = ctx.createLinearGradient(0, yTa, 0, yTa + sh);
+        g.addColorStop(0, rgba(ROCK.deep, 0.66));
+        g.addColorStop(0.45, rgba(ROCK.deep, 0.32));
+        g.addColorStop(1, rgba(ROCK.deep, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(x0, bedY(b.yT, x0));
+        ctx.lineTo(x1, bedY(b.yT, x1));
+        ctx.lineTo(x1, bedY(b.yT, x1) + sh);
+        ctx.lineTo(x0, bedY(b.yT, x0) + sh);
+        ctx.closePath();
+        ctx.fill();
+      } else if (d < -0.08) {
+        // the ledge's top: a lit strip, going into the front's shade
+        const lh = Math.min(9, (1.5 + -d * 6) * (0.5 + p.near));
+        const g = ctx.createLinearGradient(b.xl, 0, b.xr, 0);
+        g.addColorStop(0, air('#fff2da'));
+        g.addColorStop(clamp01((b.xa - b.xl) / (b.xr - b.xl)), air(shade(lit, 0.02)));
+        g.addColorStop(1, air(shade(front, 0.08)));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(b.xl, bedY(b.yT, b.xl));
+        ctx.lineTo(x1, bedY(b.yT, x1));
+        ctx.lineTo(x1, bedY(b.yT, x1) + lh * 0.6);
+        ctx.lineTo(b.xl, bedY(b.yT, b.xl) + lh);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = rgba(ROCK.ink, 0.4);
+        ctx.lineWidth = 0.8 + p.near;
+        ctx.beginPath();
+        ctx.moveTo(b.xl, bedY(b.yT, b.xl) + lh);
+        ctx.lineTo(x1, bedY(b.yT, x1) + lh * 0.6);
+        ctx.stroke();
+      } else {
+        // the same face carrying on: a faint, broken joint
+        const br = rng(b.seed + 2);
+        const s0 = b.xl + br() * (b.xr - b.xl) * 0.3;
+        const s1 = s0 + (b.xr - b.xl) * (0.3 + br() * 0.5);
+        ctx.strokeStyle = rgba(ROCK.ink, 0.22 + p.near * 0.12);
+        ctx.lineWidth = 0.7 + p.near;
+        ctx.beginPath();
+        ctx.moveTo(s0, bedY(b.yT, s0));
+        ctx.lineTo(s1, bedY(b.yT, s1) + (br() - 0.5) * 3);
+        ctx.stroke();
+      }
+    }
+    // vertical joints splitting the beds, their lips lit on the sunward side
+    for (const b of p.blocks) {
+      const br = rng(b.seed + 3);
+      if (br() > 0.4) continue;
+      let jx = b.xl + (b.xr - b.xl) * (0.2 + br() * 0.65);
+      let jy = bedY(b.yT, jx) + 1;
+      const end = bedY(b.yB, jx) - br() * (b.yB - b.yT) * 0.4;
+      const pts: Pt[] = [[jx, jy]];
+      while (jy < end) {
+        jy += 5 + br() * 6;
+        jx += (br() - 0.5) * 3;
+        pts.push([jx, jy]);
+      }
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = rgba(ROCK.ink, 0.42);
+      ctx.lineWidth = 0.8 + p.near * 1.3;
+      ctx.beginPath();
+      pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.stroke();
+      ctx.strokeStyle = rgba('#fff0d8', jx < b.xa ? 0.32 : 0.1);
+      ctx.lineWidth = 0.6 + p.near * 0.6;
+      ctx.beginPath();
+      pts.forEach(([x, y], k) => (k ? ctx.lineTo(x - 1.4, y) : ctx.moveTo(x - 1.4, y)));
+      ctx.stroke();
+    }
+    // the stone itself: fluted by the rain (long vertical strokes), mottled, speckled
+    surface(ctx, r, bx, '#a8907e', { over: true, vary: 0.5, cells: 3, mottle: 0.6, strokes: 1.8, strokeAng: Math.PI / 2, strokeLen: 50 + p.near * 110, strokeW: 2 + p.near * 6, grain: 0.22, grainKind: 'speckle', seed: 61 + (p.seed % 17) });
+    // stains washed down from the ledges: grey-black where water runs, rust where the iron bleeds out
+    for (const b of p.blocks) {
+      if (pr() > 0.35) continue;
+      const x = b.xl + pr() * (b.xr - b.xl) * 0.8;
+      const y = bedY(b.yB, x);
+      if (y < 0 || y > 700) continue;
+      streaks(ctx, r, x, y - 2, 8 + p.near * 26, 40 + p.near * 160, pr() < 0.6 ? '#2e2838' : '#9a5a34', 0.16 + p.near * 0.12, 3);
+    }
+    // high up, the morning haze; low down, the pass's shade
+    vfill(ctx, bx.x, bx.y, bx.w, bx.h, [[0, rgba('#fff0e8', 0.08)], [0.5, rgba('#fff0e8', 0)], [0.8, rgba(ROCK.deep, 0)], [1, rgba(ROCK.deep, 0.25)]]);
+  });
+  // its sunward edge: a warm rim where the light grazes it; ink down its side
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = rgba(air(p.spur ? '#f0b890' : '#fff2d6'), p.spur ? 0.55 : 0.65);
+  ctx.lineWidth = 1.2 + p.near * 2.2;
+  ctx.beginPath();
+  for (const b of p.blocks) b.edge.forEach(([x, y], k) => (k ? ctx.lineTo(x + 1.4, y) : ctx.moveTo(x + 1.4, y)));
+  ctx.stroke();
+  ctx.strokeStyle = air(ROCK.ink, 0.9);
+  ctx.lineWidth = lineAtD(p.depth);
+  ctx.beginPath();
+  for (const b of p.blocks) b.edge.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+}
+
+/** The scree at the cliff's foot and the blocks fallen out of it onto the plain. */
+function talus(ctx: Ctx, r: R): void {
+  const pts: Pt[] = [];
+  for (const [x, y] of CLIFF_FOOT.slice(0, 7)) pts.push([x + 2, y - 10 - (y - HZ) * 0.12]);
+  for (const [x, y] of [...CLIFF_FOOT.slice(0, 7)].reverse()) pts.push([x - 10 - (y - HZ) * 0.2, y + 3]);
+  const tp = smoothPath(pts);
+  castShadow(ctx, tp, 4, 6, 0.25, '#2a1e2a');
+  within(ctx, tp, () => {
+    vfill(ctx, 1200, HZ, 380, 290, [[0, airMix('#c8b0a0', 0.6, AIR)], [1, '#a08672']]);
+    // the scree's lit sunward slope, its foot in the cliff's shade
+    softly(ctx, { x: 1190, y: HZ - 10, w: 400, h: 310 }, (c) => {
+      for (const [x, y] of CLIFF_FOOT.slice(0, 7)) {
+        const g = c.createRadialGradient(x - 14, y, 0, x - 14, y, 40 + (y - HZ) * 0.2);
+        g.addColorStop(0, rgba('#fff0d8', 0.4));
+        g.addColorStop(1, rgba('#fff0d8', 0));
+        c.fillStyle = g;
+        c.fillRect(x - 80, y - 60, 160, 120);
+      }
+    }, 0.33);
+    for (let i = 0; i < 340; i++) {
+      const y = HZ + 6 + r() ** 0.8 * 280;
+      const x = cliffX(y) - r() * (12 + (y - HZ) * 0.22);
+      const s = 0.6 + (y - HZ) / 70;
+      ctx.fillStyle = rgba('#2a2026', 0.35);
+      ctx.fillRect(x + s * 0.5, y + s * 0.6, s * 2.2, s * 0.7);
+      ctx.fillStyle = r() < 0.55 ? '#ecdcc2' : r() < 0.5 ? '#9a8474' : '#6a5a5e';
+      ctx.fillRect(x, y, s * 2, s * 1.1);
+    }
+  });
+  const BLOCKS: [number, number, number][] = [[1296, 490, 8], [1346, 534, 12], [1392, 572, 16], [1440, 614, 20], [1478, 652, 15], [1520, 680, 11]];
+  for (const [bx, by, s] of BLOCKS) {
+    groundShadow(ctx, bx + s * 0.9, by + 1, s * 1.4, s * 0.3, 0.55, '#2a1e1c', 1.4);
+    const st = smoothPath([[bx - s, by], [bx - s * 0.95, by - s * 0.7], [bx - s * 0.3, by - s * 1.15], [bx + s * 0.5, by - s * 1.05], [bx + s * 1.1, by - s * 0.5], [bx + s * 1.15, by]]);
+    const g = ctx.createLinearGradient(bx - s, by - s, bx + s, by);
+    g.addColorStop(0, '#f4dcb8');
+    g.addColorStop(0.45, '#b49a84');
+    g.addColorStop(1, '#5a4c5c');
+    st(ctx);
+    ctx.fillStyle = g;
+    ctx.fill();
+    within(ctx, st, () => {
+      ctx.strokeStyle = rgba('#2a1e2a', 0.4);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(bx - s * 0.1, by - s * 1.1);
+      ctx.lineTo(bx + s * 0.2, by - s * 0.4);
+      ctx.lineTo(bx + s * 0.1, by);
+      ctx.stroke();
+    });
+    ctx.strokeStyle = '#2a1e22';
+    ctx.lineWidth = 1.2;
+    st(ctx);
+    ctx.stroke();
+  }
+}
 
 function cliff(ctx: Ctx, r: R): void {
   const path = polyPath(CLIFF);
   within(ctx, path, () => {
-    // the recesses between the buttresses: deep cool shade
-    vfill(ctx, 1208, 0, 712, 720, [[0, '#585262'], [0.6, '#48424e'], [1, '#383240']]);
-    // the buttresses, far to near: each a tower lit warm on its sunward face, its front in cool shade, an ink edge
-    for (const b of BUTTS) {
-      const br = rng(b.seed);
-      const near = clamp01((b.x0 - 1220) / 700);
-      const depth = (1 - near) * 0.85;
-      const bot = footY(b.x1) + 4;
-      const left: Pt[] = [];
-      const right: Pt[] = [];
-      for (let y = b.top; y <= bot; y += 18 + br() * 26) {
-        left.push([b.x0 + (br() - 0.5) * 8 * (0.4 + near) + (y - b.top) * 0.02, y]);
-        right.push([b.x1 + (br() - 0.5) * 10 * (0.4 + near), y]);
-      }
-      left.push([b.x0, bot]);
-      right.push([b.x1, bot]);
-      const top: Pt[] = [];
-      for (let k = 0; k <= 4; k++) top.push([b.x1 + ((b.x0 - b.x1) * k) / 4, b.top - br() * 12]);
-      const outline: Pt[] = [...left, ...right.reverse(), ...top];
-      const bp = polyPath(outline);
-      castShadow(ctx, bp, 10 + near * 20, 12 + near * 14, 0.35, '#1e1828');
-      const ax = b.x0 + (b.x1 - b.x0) * b.arris;
-      within(ctx, bp, () => {
-        // the sunward face and the shaded front, the arris between them broken
-        const lit = airMix('#e6c6a0', depth, AIR);
-        const sh = airMix('#76686e', depth * 0.8, AIR);
-        ctx.fillStyle = sh;
-        ctx.fillRect(b.x0 - 10, b.top - 20, b.x1 - b.x0 + 20, bot - b.top + 30);
-        ctx.fillStyle = lit;
-        ctx.beginPath();
-        ctx.moveTo(b.x0 - 10, b.top - 20);
-        let xx = ax;
-        ctx.lineTo(xx, b.top - 20);
-        for (let y = b.top; y <= bot + 10; y += 14) {
-          xx += (br() - 0.5) * 10 * (0.4 + near);
-          ctx.lineTo(xx, y);
-        }
-        ctx.lineTo(b.x0 - 10, bot + 10);
-        ctx.closePath();
-        ctx.fill();
-        const bx = { x: b.x0 - 10, y: Math.max(0, b.top - 20), w: b.x1 - b.x0 + 20, h: bot - Math.max(0, b.top - 20) + 10 };
-        surface(ctx, r, bx, '#a89280', { over: true, vary: 0.5, cells: 3, mottle: 0.5, strokes: 1.4, strokeAng: 1.5, strokeLen: 60 + near * 80, strokeW: 4 + near * 8, grain: 0.18, grainKind: 'speckle', seed: 61 + (b.seed % 13) });
-        // fractured planes: a few big facets of lighter and darker rock
-        for (let i = 0; i < 3 + near * 5; i++) {
-          const fx = b.x0 + br() * (b.x1 - b.x0);
-          const fy = b.top + br() * (bot - b.top);
-          const fs = (20 + br() * 60) * (0.5 + near);
-          ctx.fillStyle = br() < 0.5 ? rgba('#fff0d8', 0.12 + br() * 0.1) : rgba('#2e2840', 0.14 + br() * 0.14);
-          ctx.beginPath();
-          ctx.moveTo(fx, fy);
-          ctx.lineTo(fx + fs * (0.3 + br() * 0.5), fy + fs * (0.2 + br() * 0.3));
-          ctx.lineTo(fx + fs * (0.1 + br() * 0.3), fy + fs * (0.8 + br() * 0.6));
-          ctx.lineTo(fx - fs * 0.2, fy + fs * 0.5);
-          ctx.closePath();
-          ctx.fill();
-        }
-        // a short bedding crack or two, at their own heights, and an overhang with its shadow
-        for (let i = 0; i < 1 + near * 3; i++) {
-          const cy = b.top + 40 + br() * (bot - b.top - 60);
-          const x0 = b.x0 + br() * (b.x1 - b.x0) * 0.4;
-          const x1 = x0 + (b.x1 - b.x0) * (0.3 + br() * 0.5);
-          const sl = (cy - BED_VP[1]) * -0.04;
-          if (br() < 0.45) {
-            ctx.fillStyle = rgba('#1e1828', 0.4);
-            ctx.beginPath();
-            ctx.moveTo(x0, cy);
-            ctx.lineTo(x1, cy + sl);
-            ctx.lineTo(x1 - 4, cy + sl + 6 + near * 12);
-            ctx.lineTo(x0 + 6, cy + 4 + near * 8);
-            ctx.closePath();
-            ctx.fill();
-          }
-          ctx.strokeStyle = rgba('#241c2c', 0.5);
-          ctx.lineWidth = 1 + near * 1.4;
-          ctx.beginPath();
-          ctx.moveTo(x0, cy);
-          ctx.lineTo((x0 + x1) / 2, cy + sl * 0.5 + (br() - 0.5) * 4);
-          ctx.lineTo(x1, cy + sl);
-          ctx.stroke();
-          ctx.strokeStyle = rgba('#fff0d4', 0.35);
-          ctx.lineWidth = 0.8 + near;
-          ctx.beginPath();
-          ctx.moveTo(x0, cy - 1.5);
-          ctx.lineTo(x1, cy + sl - 1.5);
-          ctx.stroke();
-        }
-        // a vertical fissure down it
-        if (br() < 0.7) {
-          let fx = b.x0 + (b.x1 - b.x0) * (0.45 + br() * 0.4);
-          ctx.strokeStyle = rgba('#18121e', 0.55);
-          ctx.lineWidth = 1 + near * 2;
-          ctx.beginPath();
-          let fy = b.top + br() * 80;
-          ctx.moveTo(fx, fy);
-          while (fy < bot - 20) {
-            fy += 12;
-            fx += (br() - 0.5) * 6;
-            ctx.lineTo(fx, fy);
-          }
-          ctx.stroke();
-        }
-        // rust and grey stains run down it
-        for (let i = 0; i < 1 + near * 2; i++) streaks(ctx, r, b.x0 + br() * (b.x1 - b.x0), b.top + br() * (bot - b.top) * 0.5, 10 + near * 24, 80 + near * 200, br() < 0.5 ? '#9a5a34' : '#3e3a44', 0.12 + near * 0.1, 3);
-        // its foot in shadow, its upper reaches into the morning haze
-        vfill(ctx, b.x0 - 10, bot - 80, b.x1 - b.x0 + 20, 90, [[0, rgba('#2a2238', 0)], [1, rgba('#2a2238', 0.4)]]);
-      });
-      ctx.strokeStyle = airMix('#2a1e26', depth, AIR);
-      ctx.lineWidth = lineAtD(depth);
-      ctx.lineJoin = 'round';
-      polyPath([...left.slice(0, -1)])(ctx);
-      ctx.stroke();
-    }
-    // a great fault running down across the face, the rock beyond it slipped and in shade
-    softly(ctx, CLIFF_BOX, (c) => {
-      c.fillStyle = rgba('#241c34', 0.42);
-      c.beginPath();
-      c.moveTo(1392, 40);
-      c.lineTo(1430, 40);
-      c.lineTo(1660, 520);
-      c.lineTo(1610, 520);
-      c.closePath();
+    // the face behind the pillars: deep, cool shade, paler with the haze down the pass
+    vfill(ctx, 1208, 0, 712, 720, [[0, '#4a3e52'], [0.6, '#3a3046'], [1, '#2c2436']]);
+    const hz = ctx.createLinearGradient(1208, 0, 1520, 0);
+    hz.addColorStop(0, rgba(AIR.color, 0.5));
+    hz.addColorStop(1, rgba(AIR.color, 0));
+    ctx.fillStyle = hz;
+    ctx.fillRect(1208, 0, 320, 720);
+    for (const p of PILLARS) pillarPaint(ctx, r, p);
+    // a great overhang running along one bed across the face: its lip lit, the rock under it in deep shade
+    const { lip, under } = overhang();
+    softly(ctx, boxOfPts([...lip, ...under], 20), (c) => {
+      polyPath([...lip, ...[...under].reverse()])(c);
+      c.fillStyle = rgba(ROCK.deep, 0.78);
       c.fill();
-    }, 0.33);
+    }, 0.5);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    const fault: Pt[] = [];
-    for (let t = 0; t <= 1; t += 0.05) fault.push([1394 + t * 236 + Math.sin(t * 23) * 5, 40 + t * 480]);
-    ctx.strokeStyle = rgba('#140e1a', 0.75);
-    ctx.lineWidth = 3.2;
-    polyPath(fault)(ctx);
+    ctx.strokeStyle = rgba(ROCK.ink, 0.85);
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    fault.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    lip.forEach(([x, y], k) => (k ? ctx.lineTo(x, y + 1) : ctx.moveTo(x, y + 1)));
     ctx.stroke();
-    ctx.strokeStyle = rgba('#fff0d4', 0.4);
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = rgba('#fff2da', 0.8);
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    fault.forEach(([x, y], k) => (k ? ctx.lineTo(x - 3, y) : ctx.moveTo(x - 3, y)));
+    lip.forEach(([x, y], k) => (k ? ctx.lineTo(x, y - 1.5) : ctx.moveTo(x, y - 1.5)));
     ctx.stroke();
-    // a great overhang: a lip of rock standing out, the face under it in deep shadow
-    softly(ctx, CLIFF_BOX, (c) => {
-      c.fillStyle = rgba('#18121e', 0.55);
-      c.beginPath();
-      c.moveTo(1488, 236);
-      c.bezierCurveTo(1560, 226, 1660, 222, 1756, 236);
-      c.lineTo(1750, 300);
-      c.bezierCurveTo(1660, 280, 1570, 276, 1500, 262);
-      c.closePath();
-      c.fill();
-    }, 0.33);
-    // (its lip: the sun along its top edge, an ink line under it where the shadow starts)
-    ctx.strokeStyle = rgba('#fff0d4', 0.55);
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(1490, 234);
-    ctx.bezierCurveTo(1560, 224, 1660, 220, 1754, 232);
-    ctx.stroke();
-    ctx.strokeStyle = rgba('#1a121e', 0.7);
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(1490, 238);
-    ctx.bezierCurveTo(1560, 229, 1660, 225, 1754, 237);
-    ctx.stroke();
-    // a deep gully cut into the face, its walls in shadow; scree and maquis climbing up into its mouth
-    const gully: Pt[] = [[1632, 300], [1664, 296], [1690, 380], [1704, 480], [1722, 600], [1740, 700], [1616, 700], [1630, 600], [1636, 480], [1628, 380]];
-    softly(ctx, CLIFF_BOX, (c) => {
-      polyPath(gully)(c);
-      c.fillStyle = rgba('#120e18', 0.62);
-      c.fill();
-    }, 0.33);
-    const cone = smoothPath([[1590, 708], [1626, 650], [1656, 604], [1680, 612], [1716, 662], [1748, 708]]);
-    within(ctx, cone, () => {
-      vfill(ctx, 1590, 600, 160, 110, [[0, '#7a6c66'], [1, '#a8947e']]);
-      for (let i = 0; i < 120; i++) {
-        const y = 560 + r() * 144;
-        const x = 1610 + r() * 120;
-        const sz = 1 + (y - 560) / 40;
-        ctx.fillStyle = rgba('#2a2026', 0.3);
-        ctx.fillRect(x + sz * 0.4, y + sz * 0.5, sz * 2, sz * 0.5);
-        ctx.fillStyle = r() < 0.5 ? '#e8d6bc' : '#8a7868';
-        ctx.fillRect(x, y, sz * 1.8, sz);
+    // what grows on the ledges: maquis, pines leaning out of the cracks, a wild olive
+    const gr = rng(hashStr('hg:ledges'));
+    for (const p of PILLARS) {
+      for (const [i, b] of p.blocks.entries()) {
+        const up = p.blocks[i - 1];
+        if (!up || up.out - b.out > -0.1 || gr() > 0.45) continue;
+        const x = b.xl + 4 + gr() * (b.xa - b.xl) * 0.8;
+        const y = bedY(b.yT, x) + 1;
+        if (y > footY(x) - 20 || y < 20) continue;
+        scrub(ctx, r, x, y, 4 + p.near * 11 + gr() * 3, faceDepth(x));
       }
-    });
-    for (const [mx, my, ms] of [[1650, 606, 10], [1688, 640, 12], [1630, 660, 13], [1712, 672, 12], [1664, 690, 14]] as [number, number, number][]) scrub(ctx, r, mx, my, ms, 0.1);
-    // the beds breaking across them: long shelves running down the pass, here and there, a shadow under each
-    for (const [yR, xs, xe] of [[90, 1300, 1560], [330, 1420, 1760], [610, 1280, 1500]] as [number, number, number][]) {
-      const yAtX = (x: number) => yR + (BED_VP[1] - yR) * ((1920 - x) / (1920 - BED_VP[0]));
-      const pts: Pt[] = [];
-      for (let x = xs; x <= xe; x += 12) pts.push([x, yAtX(x) + (r() - 0.5) * 4]);
-      softly(ctx, { x: xs - 20, y: Math.min(yAtX(xs), yAtX(xe)) - 20, w: xe - xs + 40, h: Math.abs(yAtX(xs) - yAtX(xe)) + 70 }, (c) => {
-        c.strokeStyle = rgba('#1e1828', 0.45);
-        c.lineCap = 'round';
-        c.lineJoin = 'round';
-        c.lineWidth = 12;
-        c.beginPath();
-        pts.forEach(([x, y], k) => (k ? c.lineTo(x, y + 8) : c.moveTo(x, y + 8)));
-        c.stroke();
-      }, 0.33);
-      ctx.strokeStyle = rgba('#fff0d4', 0.42);
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y - 1) : ctx.moveTo(x, y - 1)));
-      ctx.stroke();
-      ctx.strokeStyle = rgba('#241c2c', 0.5);
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y + 1.5) : ctx.moveTo(x, y + 1.5)));
-      ctx.stroke();
     }
-    // the near spur, its front to us in shade
-    const bp = polyPath(BUTTRESS);
-    castShadow(ctx, bp, 30, 30, 0.35, '#2a2238');
-    within(ctx, bp, () => {
-      vfill(ctx, 1750, 0, 180, 720, [[0, '#5a4c5c'], [0.5, '#746062'], [1, '#56484e']]);
-      surface(ctx, r, { x: 1750, y: 0, w: 180, h: 720 }, '#6a5a60', { over: true, vary: 0.4, cells: 3, mottle: 0.5, strokes: 1, strokeAng: 1.5, strokeLen: 80, strokeW: 10, grain: 0.22, grainKind: 'speckle', seed: 67 });
-      softly(ctx, { x: 1740, y: 0, w: 190, h: 720 }, (c) => {
-        for (let i = 0; i < 16; i++) {
-          const cx = 1760 + r() * 170;
-          const cy = r() * 720;
-          const s = 30 + r() * 50;
-          c.fillStyle = r() < 0.5 ? rgba('#c8a898', 0.2) : rgba('#241c24', 0.24);
-          c.beginPath();
-          c.moveTo(cx - s * 0.5, cy - s * 0.3);
-          c.lineTo(cx + s * 0.6, cy - s * 0.1);
-          c.lineTo(cx + s * 0.4, cy + s * 0.6);
-          c.lineTo(cx - s * 0.4, cy + s * 0.4);
-          c.closePath();
-          c.fill();
-        }
-      }, 0.33);
-      let fy = 30 + r() * 40;
-      while (fy < 680) {
-        const h = 50 + r() * 110;
-        ctx.strokeStyle = rgba('#241c24', 0.42);
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(1760 + r() * 30, fy + h);
-        ctx.lineTo(1850 + r() * 40, fy + h + 8 + (r() - 0.5) * 10);
-        ctx.stroke();
-        fy += h;
-      }
-      // its sunward edge catches the dawn
-      ctx.strokeStyle = rgba('#ffc896', 0.45);
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      BUTTRESS.slice(0, 8).forEach(([px, py], i) => (i ? ctx.lineTo(px + 3, py) : ctx.moveTo(px + 3, py)));
-      ctx.stroke();
-    });
-    // what grows in the crevices, at its own odd spots: maquis, a wild olive, pines leaning out
-    const SPOTS: [number, number, number][] = [[1296, 296, 5], [1322, 470, 7], [1378, 210, 8], [1408, 524, 10], [1474, 384, 11], [1544, 612, 14], [1596, 252, 12], [1632, 476, 15], [1712, 560, 16], [1834, 330, 16], [1880, 604, 17]];
-    for (const [sx, sy, s] of SPOTS) scrub(ctx, r, sx, sy, s, faceDepth(sx));
-    pine(ctx, r, 1452, 306, 1.5, -0.6, faceDepth(1452));
-    pine(ctx, r, 1700, 426, 2.1, -0.45, faceDepth(1700));
-    olive(ctx, r, 1566, 176, 1.3, faceDepth(1566));
-    // the upper reaches fading into the sky's haze, and shade in the top corner (the HUD's)
-    vfill(ctx, 1208, 0, 712, 300, [[0, rgba('#8a84a8', 0.45)], [1, rgba('#8a84a8', 0)]]);
-    vfill(ctx, 1600, 0, 320, 140, [[0, rgba('#241e34', 0.4)], [1, rgba('#241e34', 0)]]);
-    vfill(ctx, 1208, 560, 712, 160, [[0, rgba('#3a3050', 0)], [1, rgba('#3a3050', 0.32)]]);
+    pine(ctx, r, 1470, bedY(PILLARS[3]?.blocks[4]?.yT ?? 200, 1470), 1.5, -0.6, faceDepth(1470));
+    pine(ctx, r, 1712, 420, 2.2, -0.45, faceDepth(1712));
+    olive(ctx, r, 1576, 160, 1.3, faceDepth(1576));
+    // the upper reaches going into the haze, the foot into the shadow of the pass, the top corner shaded (the HUD's)
+    vfill(ctx, 1208, 0, 712, 240, [[0, rgba('#a094b8', 0.4)], [1, rgba('#a094b8', 0)]]);
+    vfill(ctx, 1600, 0, 320, 160, [[0, rgba('#1e1830', 0.45)], [1, rgba('#1e1830', 0)]]);
+    vfill(ctx, 1208, 520, 712, 200, [[0, rgba('#2a2240', 0)], [1, rgba('#2a2240', 0.4)]]);
   });
   // the silhouette's lit edge against the sky
   ctx.save();
   ctx.lineCap = 'round';
-  ctx.strokeStyle = rgba('#ffd8b0', 0.45);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = rgba('#fff0d0', 0.7);
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   CLIFF_SKY.forEach(([x, y], i) => (i ? ctx.lineTo(x + 1.5, y) : ctx.moveTo(x + 1.5, y)));
   ctx.stroke();
   ctx.restore();
-  // the scree at its foot: a talus of broken stone, fallen blocks lying out on the plain
-  const talus: Pt[] = [];
-  for (const [x, y] of CLIFF_FOOT.slice(0, 7)) talus.push([x + 2, y]);
-  for (const [x, y] of [...CLIFF_FOOT.slice(0, 7)].reverse()) talus.push([x - 6 - (y - HZ) * 0.16, y + 2]);
-  const tp = smoothPath(talus);
-  within(ctx, tp, () => {
-    vfill(ctx, 1210, HZ, 340, 290, [[0, airMix('#c8b8a8', 0.6, AIR)], [1, '#a89480']]);
-    for (let i = 0; i < 260; i++) {
-      const y = HZ + 8 + r() * 274;
-      const x = cliffX(y) - r() * (8 + (y - HZ) * 0.18);
-      const s = 0.6 + (y - HZ) / 80;
-      ctx.fillStyle = rgba('#2a2026', 0.3);
-      ctx.fillRect(x + s * 0.4, y + s * 0.5, s * 2.2, s * 0.6);
-      ctx.fillStyle = r() < 0.5 ? '#e8d6bc' : '#8a7868';
-      ctx.fillRect(x, y, s * 2, s * 1.1);
+  talus(ctx, r);
+}
+
+/** The dawn on the cliff: the low sun turns the upper face's lit flanks rose and gold (the foot still in the pass's
+ * shadow). Added over the still; live, it fades out by noon and breathes as the light comes and goes. */
+export const GLOW_BOX: Box = { x: 1208, y: 0, w: 712, h: 560 };
+function alpenglow(ctx: Ctx): void {
+  ctx.save();
+  polyPath(CLIFF)(ctx);
+  ctx.clip();
+  const { lip, under } = overhang();
+  ctx.beginPath();
+  ctx.rect(GLOW_BOX.x, GLOW_BOX.y, GLOW_BOX.w, GLOW_BOX.h);
+  [...lip, ...[...under].reverse()].forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.clip('evenodd');
+  ctx.globalCompositeOperation = 'lighter';
+  for (const p of PILLARS) {
+    const k = p.spur ? 0.35 : 1;
+    for (const b of p.blocks) {
+      const pts = litPts(b);
+      const top = Math.min(pts[0][1], pts[1][1]);
+      if (top > 520) continue;
+      polyPath(pts)(ctx);
+      const g = ctx.createLinearGradient(0, -40, 0, 520);
+      g.addColorStop(0, rgba('#ff9a5a', 0.44 * k));
+      g.addColorStop(0.45, rgba('#ff8a5a', 0.32 * k));
+      g.addColorStop(0.8, rgba('#e0604a', 0.12 * k));
+      g.addColorStop(1, rgba('#e0604a', 0));
+      ctx.fillStyle = g;
+      ctx.fill();
     }
-  });
-  const BLOCKS: [number, number, number][] = [[1306, 492, 9], [1352, 532, 12], [1388, 566, 15], [1436, 610, 18], [1470, 648, 16]];
-  for (const [bx, by, s] of BLOCKS) {
-    groundShadow(ctx, bx + s * 0.6, by + 1, s * 1.1, s * 0.25, 0.5, '#2a1e1c');
-    const st = smoothPath([[bx - s, by], [bx - s * 0.9, by - s * 0.8], [bx - s * 0.1, by - s * 1.1], [bx + s * 0.9, by - s * 0.7], [bx + s * 1.1, by]]);
-    const g = ctx.createLinearGradient(bx - s, by - s, bx + s, by);
-    g.addColorStop(0, '#e8d0b0');
-    g.addColorStop(0.5, '#a8927e');
-    g.addColorStop(1, '#5e5060');
-    st(ctx);
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.strokeStyle = '#2a1e22';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
   }
+  // the whole upper face warmed a little, the shade too (light off the sky)
+  const g = ctx.createLinearGradient(0, 0, 0, 480);
+  g.addColorStop(0, rgba('#a04a50', 0.22));
+  g.addColorStop(1, rgba('#a04a50', 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(GLOW_BOX.x, GLOW_BOX.y, GLOW_BOX.w, GLOW_BOX.h);
+  ctx.restore();
 }
 
 // ——— the hot springs at the cliff's foot ———
@@ -2497,7 +2581,7 @@ function table(ctx: Ctx, r: R): void {
       ctx.save();
       polyPath(q)(ctx);
       ctx.clip();
-      ctx.fillStyle = rgba(r() < 0.5 ? '#c4b49c' : '#3e342a', 0.06 + r() * 0.1);
+      ctx.fillStyle = rgba(r() < 0.5 ? '#ccb498' : '#3a3030', 0.08 + r() * 0.12);
       ctx.fillRect(qb.x, qb.y, qb.w, qb.h);
       // worn: the middle polished paler, grime gathered along the joints
       const jg = ctx.createLinearGradient(0, qb.y, 0, qb.y + qb.h);
@@ -2548,11 +2632,15 @@ function table(ctx: Ctx, r: R): void {
   lay(ctx, noiseMask(14, 129, { cover: 0.22, soft: 0.06, col: '#9a9a6a', w: 200, h: 40 }), { x: W - 260, y: TY, w: 260, h: f - TY }, 0.3);
   // the dawn across it from the left, dying away to the right; the sea's cool on the far left
   const lg = ctx.createLinearGradient(0, TY, W * 0.8, f + 200);
-  lg.addColorStop(0, 'rgba(255,214,170,0.1)');
-  lg.addColorStop(0.5, 'rgba(255,214,170,0)');
-  lg.addColorStop(1, 'rgba(20,16,36,0.2)');
+  lg.addColorStop(0, 'rgba(255,200,150,0.2)');
+  lg.addColorStop(0.45, 'rgba(255,200,150,0.03)');
+  lg.addColorStop(1, 'rgba(24,18,44,0.28)');
   ctx.fillStyle = lg;
   ctx.fillRect(0, TY, W, f - TY);
+  // the low sun's glare on the worn stone, along the back where the light skims it, and its path on the polish
+  // under the sun (out at the left, clear of the pizzas)
+  lightPool(ctx, 330, TY + 26, 520, 34, '#ffc890', 0.12);
+  lightPool(ctx, SUN_AT[0] + 20, TY + 10, 110, 240, '#ffcc98', 0.15);
   ctx.restore();
   tableFalloff(ctx, f, 0.3, '#140e14');
   tableSeam(ctx, 0.45, '#22180f', false);
@@ -2864,6 +2952,73 @@ function gullFrame(c: Ctx, ph: number): void {
   c.fillStyle = '#e8c040';
   c.fillRect(cx - 0.6, cy - 7.5, 1.2, 2);
 }
+/** A bird of prey riding the air off the cliff, seen from below: long broad wings with fingered tips, a short fanned
+ * tail, the low sun catching the leading edges. Phase 0 is the glide; through the cycle the wings beat once. */
+export const EAGLE = { w: 96, h: 44 };
+export function eagleFrame(c: Ctx, ph: number): void {
+  const cx = EAGLE.w / 2;
+  const cy = EAGLE.h / 2 + 2;
+  const flap = Math.sin(ph * P2);
+  // (a beat foreshortens the wings as they come up or go down)
+  const span = 42 * (1 - Math.abs(flap) * 0.22);
+  for (const d of [-1, 1]) {
+    const tipY = cy - 3 - flap * 15;
+    const wrY = cy - 2 - flap * 8;
+    const wrX = cx + d * span * 0.62;
+    // the arm and hand: a broad plank, its trailing edge bowed
+    c.fillStyle = '#2e221e';
+    c.beginPath();
+    c.moveTo(cx + d * 3, cy - 3);
+    c.quadraticCurveTo(cx + d * span * 0.3, wrY - 4, wrX, wrY - 2);
+    c.lineTo(cx + d * span * 0.86, tipY - 1);
+    c.lineTo(cx + d * span * 0.9, tipY + 6);
+    c.quadraticCurveTo(cx + d * span * 0.45, wrY + 9, cx + d * 4, cy + 5);
+    c.closePath();
+    c.fill();
+    // the fingers: five primaries spread at the tip
+    c.strokeStyle = '#241a18';
+    c.lineCap = 'round';
+    for (let i = 0; i < 5; i++) {
+      const fy = tipY - 1 + i * 1.8;
+      c.lineWidth = 2.2 - i * 0.2;
+      c.beginPath();
+      c.moveTo(cx + d * span * 0.84, fy);
+      c.lineTo(cx + d * (span + 2 - i * 1.2), fy - 2 + i * 1.6 + flap * 1.5);
+      c.stroke();
+    }
+    // the paler flight feathers along the trailing edge, and the sun along the leading edge
+    c.strokeStyle = 'rgba(150,118,96,0.6)';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(cx + d * 5, cy + 4);
+    c.quadraticCurveTo(cx + d * span * 0.45, wrY + 7.5, cx + d * span * 0.86, tipY + 4.5);
+    c.stroke();
+    c.strokeStyle = 'rgba(255,214,170,0.7)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(cx + d * 4, cy - 3.4);
+    c.quadraticCurveTo(cx + d * span * 0.3, wrY - 4.6, wrX, wrY - 2.8);
+    c.stroke();
+  }
+  // the body, the head jutting, the tail fanned
+  c.fillStyle = '#3a2a22';
+  c.beginPath();
+  c.moveTo(cx - 5, cy + 6);
+  c.lineTo(cx + 5, cy + 6);
+  c.lineTo(cx + 7, cy + 14);
+  c.lineTo(cx - 7, cy + 14);
+  c.closePath();
+  c.fill();
+  c.fillStyle = '#2a1e1a';
+  c.beginPath();
+  c.ellipse(cx, cy + 1, 4.6, 8, 0, 0, P2);
+  c.fill();
+  c.fillStyle = '#c8b090';
+  c.beginPath();
+  c.ellipse(cx, cy - 8, 2.8, 3.4, 0, 0, P2);
+  c.fill();
+}
+
 /** A gull standing (side on, facing left), its own soft shadow under it. */
 function gullPerched(c: Ctx): void {
   c.fillStyle = 'rgba(20,12,10,0.35)';
@@ -3020,6 +3175,7 @@ export const HOTGATES: SceneSpec = {
     { id: 'smokeStill', box: SMOKE_STILL_BOX, stillOnly: true, draw: (c) => smokeStill(c) },
     { id: 'rocks', box: ROCKS_BOX, draw: rocks },
     { id: 'cliff', box: CLIFF_BOX, draw: cliff },
+    { id: 'glowStill', box: GLOW_BOX, stillOnly: true, draw: (c) => alpenglow(c) },
     { id: 'noonSky', box: SKY_BOX, liveOnly: true, res: 0.5, draw: skyCut(NOON) },
     { id: 'arrowSky', box: SKY_BOX, liveOnly: true, res: 0.5, draw: skyCut(ARROWS) },
     { id: 'duskSky', box: SKY_BOX, liveOnly: true, res: 0.5, draw: skyCut(DUSK) },
@@ -3044,6 +3200,14 @@ registerKitScene(HOTGATES, (k: KitLive, wave0: number) => {
   const MUL = Phaser.BlendModes.MULTIPLY;
   const SCR = Phaser.BlendModes.SCREEN;
   const top = k.slot('top');
+  // the dawn on the cliff (and the dusk's, redder): added over the rock, under everything that moves
+  const GL_R = 0.5;
+  const glowKey = k.tex('hg_glow', GLOW_BOX.w * GL_R, GLOW_BOX.h * GL_R, (c) => {
+    c.scale(GL_R, GL_R);
+    c.translate(-GLOW_BOX.x, -GLOW_BOX.y);
+    alpenglow(c);
+  });
+  const glow = k.img(glowKey, GLOW_BOX.x, GLOW_BOX.y, { into: top, origin: [0, 0], scale: 1 / GL_R, add: true });
   const noonSky = k.sprite('noonSky');
   const arrowSky = k.sprite('arrowSky');
   const duskSky = k.sprite('duskSky');
@@ -3094,6 +3258,33 @@ registerKitScene(HOTGATES, (k: KitLive, wave0: number) => {
     fly.show(0);
     return { im, x, y, s, fly, state: 0, t: 0, vx: 0, vy: 0, fx: x, fy: y };
   });
+
+  // ——— the eagles riding the air off the cliff, a near one and a far one; now and then a few wingbeats ———
+  const eagleKey = sheet(k, 'hg_eagle', EAGLE.w, EAGLE.h, 8, (c, ph) => eagleFrame(c, ph));
+  const eagles = [
+    { cx: 1450, cy: 176, ax: 170, ay: 34, w: 0.16, s: 0.85, a: 1, ph: 0.6 },
+    { cx: 1100, cy: 236, ax: 120, ay: 22, w: 0.12, s: 0.42, a: 0.75, ph: 2.9 },
+  ].map((e) => {
+    const l = new Loop(k, eagleKey, 8, e.cx, e.cy, { into: top, fps: 0, scale: e.s });
+    l.show(0);
+    return { ...e, l, beat: 0, next: 3 + crand() * 6 };
+  });
+
+  // ——— stones working loose from the cliff: a trickle of grit and a puff of dust down the face ———
+  const pebbles = new Parts(k, { frame: 'mote', into: top, max: 40 });
+  const fallDust = new Parts(k, { frame: 'puff', into: top, max: 30 });
+  let rockT = 4 + crand() * 6;
+  const rockfall = (p: number) => {
+    const x = 1300 + crand() * 300;
+    const y = 90 + crand() * Math.max(40, footY(x) - 220);
+    const floor = footY(x) - 4;
+    for (let i = 0; i < 3 + p * 8; i++) {
+      pebbles.spawn({ x: x + (crand() - 0.5) * 10, y, vx: -6 - crand() * 18, vy: crand() * 20, life: 3.5, r0: 0.9 + crand() * (1.2 + p), a: 0.95, tint: lerpCol(0xd8c4a8, lightTint, 0.5), grav: 520, drag: 0.1, floor: floor + crand() * 10, bounce: 0.3, fade: 0.05 });
+    }
+    for (let i = 0; i < 2 + p * 3; i++) {
+      fallDust.spawn({ x: x - 4 - crand() * 8, y: y + i * 26, vx: -4 - crand() * 6, vy: 30 + crand() * 30, life: 2 + crand(), r0: 3, r1: 16 + crand() * 12, a: 0.32, tint: lerpCol(0xe8d4b8, lightTint, 0.6), drag: 0.9, fade: 0.15 });
+    }
+  };
 
   // ——— the host: banners rippling, dust rolling, the camp's smoke, its fires at dusk ———
   const BK = 2;
@@ -3275,6 +3466,7 @@ registerKitScene(HOTGATES, (k: KitLive, wave0: number) => {
         fall.t = 0;
       }
       cloakSw.kick((x < SNAG[0] ? 1 : -1) * (0.3 + p * 0.8));
+      if (p > 0.4) rockfall(p);
       gust = Math.min(1.5, gust + p);
       // the gulls on the wall take off
       for (const g of perched) {
@@ -3305,6 +3497,36 @@ registerKitScene(HOTGATES, (k: KitLive, wave0: number) => {
       dimW.setAlpha(duskK * 0.22);
       sunGlow.setAlpha(duskK * 0.28);
       lightTint = lerpCol(lerpCol(lerpCol(0xffffff, 0xfff8f0, noonK), 0x8a909e, arrowK), 0xd88a70, duskK);
+      // the cliff's glow: gone by noon, back blood red at dusk; it swells and fades as thin cloud drifts over the sun
+      const dawnK = 1 - ease(clamp01(shown * 3));
+      const veil = 0.86 + 0.09 * Math.sin(t * 0.21) + 0.05 * Math.sin(t * 0.53 + 1.3);
+      glow.setAlpha(Math.max(dawnK, duskK * 0.85) * veil).setTint(lerpCol(0xffffff, 0xff5a3a, duskK));
+
+      // the eagles: circling, banking with the turn, a few wingbeats now and then
+      for (const e of eagles) {
+        const tt = t * e.w * cm + e.ph;
+        const x = e.cx + Math.sin(tt) * e.ax;
+        const y = e.cy + Math.sin(tt * 2 + 0.4) * e.ay;
+        e.next -= dt;
+        if (e.next <= 0 && e.beat <= 0) {
+          e.beat = 2 + Math.floor(crand() * 3);
+          e.next = 6 + crand() * 8;
+        }
+        let ph = 0;
+        if (e.beat > 0) {
+          e.beat -= dt * 2.6 * cm;
+          ph = (1 - (e.beat % 1)) * 8;
+        }
+        e.l.show(ph % 8);
+        e.l.alpha = e.a * (1 - arrowK * 0.7);
+        e.l.each((im) => im.setPosition(x, y).setRotation(Math.cos(tt) * 0.22).setTint(lightTint));
+      }
+      // now and then a stone works loose
+      rockT -= dt * cm;
+      if (rockT <= 0) {
+        rockT = 7 + crand() * 9;
+        rockfall(0.1);
+      }
 
       // the sea: the sun's glitter, the surf (rougher as the day goes on)
       const gx = 232 + duskK * 70;
@@ -3505,6 +3727,8 @@ registerKitScene(HOTGATES, (k: KitLive, wave0: number) => {
       landDust.update(dt);
       grit.update(dt);
       wallDust.update(dt);
+      pebbles.update(dt);
+      fallDust.update(dt);
     },
   };
 });
