@@ -677,7 +677,7 @@ function layoutCredits(items: Cred[], stars: { feet: number; bosses: number }): 
     const by = new Map<string, Cred>();
     for (const c of sfx) if (/BY/.test(c.license)) by.set(`${c.title}|${c.author}`, c);
     if (by.size) {
-      one([{ text: 'Used under Creative Commons: By Attribution 4.0', s: 'role' }], 14);
+      one([{ text: 'Used under Creative Commons: By Attribution (each with its version)', s: 'role' }], 14);
       grid([...by.values()].map((c) => [{ text: titled(c.title), s: 'title', max: 2 }, { text: c.author, s: 'sub', max: 2 }, { text: licence(c.license), s: 'lic', max: 1 }]), cols, colW);
       y += 30;
     }

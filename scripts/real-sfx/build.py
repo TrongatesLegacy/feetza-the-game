@@ -3347,9 +3347,9 @@ def calldeep():
 
 def bite():
     return layer([
-        L(841350, 0.640, 0.20, 0.000, -2.0, 8, fin=0.001, fout=0.08),           # a dog's teeth snapping shut, a little lower,
-        L(841350, 0.940, 0.20, 0.012, -4.0, 11, fin=0.001, fout=0.08),          # and a second snap, lower, for a bigger jaw
-    ])
+        L(841350, 0.640, 0.20, 0.000, -2.0, 8, fin=0.001, fout=0.08, fx='highpass=f=300'),   # a dog's teeth snapping shut, a
+        L(841350, 0.940, 0.20, 0.012, -4.0, 11, fin=0.001, fout=0.08, fx='highpass=f=300'),  # little lower, and a second snap,
+    ])  # lower, for a bigger jaw (their thud cut, so they read as a snap)
 
 
 def ledger():
@@ -3502,17 +3502,13 @@ def squirrels():
     h = 'highpass=f=800'
     return catch(layer([
         L(852386, 1.880, 0.20, 0.000, 0.0, 20, fin=0.005, fout=0.05, fx=h),     # a grey squirrel's chatter,
-        L(852386, 2.840, 0.26, 0.110, 1.0, 21, fin=0.005, fout=0.06, fx=h),     # cut into its bursts, each at
-        L(852386, 2.840, 0.26, 0.220, 2.0, 23, fin=0.005, fout=0.06, fx=h),     # another pitch: a few squirrels
-        L(852386, 1.880, 0.20, 0.360, -2.0, 18, fin=0.005, fout=0.05, fx=h),
-        L(852386, 1.880, 0.20, 0.500, 3.0, 18, fin=0.005, fout=0.05, fx=h),
-        L(852386, 2.840, 0.26, 0.610, 2.0, 20, fin=0.005, fout=0.06, fx=h),
+        L(852386, 2.840, 0.26, 0.220, 2.0, 23, fin=0.005, fout=0.06, fx=h),     # cut into its bursts, each at another
+        L(852386, 1.880, 0.20, 0.500, 3.0, 18, fin=0.005, fout=0.05, fx=h),     # pitch, with gaps: a few squirrels
         L(852386, 2.840, 0.26, 0.720, -1.0, 22, fin=0.005, fout=0.06, fx=h),
-        L(852386, 1.880, 0.20, 0.860, 0.0, 18, fin=0.005, fout=0.05, fx=h),
         L(753942, 0.040, 0.90, 0.050, 2.0, 27, fin=0.05, fout=0.2, fx='highpass=f=1500'),  # a second squirrel chattering
         L(753942, 4.400, 0.60, 0.400, 2.0, 24, fin=0.05, fout=0.15, fx='highpass=f=1500'),
         L(396013, 0.000, 0.60, 0.100, 5.0, 22, fin=0.01, fout=0.15, fx=h),      # and grass rustling, higher: the pattering feet
-    ]))
+    ]), crest=9.0)  # caught less hard, so the bursts stay apart
 
 
 # --- Idun's Golden Apples, the God Peel ---
@@ -3963,11 +3959,12 @@ RECIPES = {
     'freeze': ('sfx_hero_freeze', freeze, 0.30, -14.3, 0.06),
     'saga': ('sfx_hero_saga', saga, 1.40, -10.7, 0.28),
     'verse': ('sfx_hero_verse', verse, 0.55, -13.1, 0.11),
-    # batch 8 (the same rule for the level). The click-heavy ones (the tape deck's clunk, the coins, the ice, the
+    # batch 8 (the same rule for the level; the three under 0.4 s, bite, whoosh and boing, measured padded with silence,
+    # as ebur128 gives nothing for them). The click-heavy ones (the tape deck's clunk, the bow, the coins, the ice, the
     # elastic's springs, the squirrels' chatter) are caught (catch()) and kept under the light compressor, and master()
-    # still stops 0.2-1.4 dB short of their level, warning so: their clicks' peaks hold them under the limit. Each lands
+    # still stops 0.2-2.0 dB short of their level, warning so: their clicks' peaks hold them under the limit. Each lands
     # within 2 dB of its old file on both the 50 ms RMS peak and the max momentary loudness; their TRIM entries are kept.
-    'nightfalls': ('sfx_hero_nightfalls', nightfalls, 1.24, -10.8, 0.25),
+    'nightfalls': ('sfx_hero_nightfalls', nightfalls, 1.24, -10.8, 0.25, 0.75),
     'suitup': ('sfx_hero_suitup', suitup, 1.20, -12.3, 0.24),
     'berserker': ('sfx_hero_berserker', berserker, 0.77, -11.5, 0.15),
     'giant': ('sfx_hero_giant', giant, 1.40, -11.9, 0.28),
@@ -3978,26 +3975,26 @@ RECIPES = {
     'bulk': ('sfx_hero_bulk', bulk, 1.20, -9.4, 0.24),
     'lasso': ('sfx_hero_lasso', lasso, 0.82, -12.6, 0.16),
     'calldeep': ('sfx_hero_calldeep', calldeep, 1.17, -12.9, 0.23),
-    'bite': ('sfx_hero_bite', bite, 0.23, -12.3, 0.05),
+    'bite': ('sfx_hero_bite', bite, 0.23, -14.0, 0.05),
     'ledger': ('sfx_hero_ledger', ledger, 0.70, -13.8, 0.14),
     'quiver': ('sfx_hero_quiver', quiver, 0.76, -13.2, 0.15, 0.84, LIGHT),
     'storm': ('sfx_hero_storm', storm, 1.50, -12.9, 0.30),
     'herothunder': ('sfx_hero_thunder', herothunder, 0.85, -13.4, 0.17),
     'timestone': ('sfx_hero_timestone', timestone, 1.48, -10.6, 0.30),
-    'coins': ('sfx_hero_coins', coins, 1.06, -10.3, 0.21, 0.66, LIGHT),
-    'whoosh': ('sfx_hero_whoosh', whoosh, 0.44, -12.3, 0.09),
+    'coins': ('sfx_hero_coins', coins, 1.06, -10.3, 0.21, 0.60, LIGHT),
+    'whoosh': ('sfx_hero_whoosh', whoosh, 0.44, -10.4, 0.09),
     'crust': ('sfx_hero_crust', crust, 1.18, -10.7, 0.24),
-    'boing': ('sfx_hero_boing', boing, 0.35, -13.0, 0.07, 0.84, LIGHT),
+    'boing': ('sfx_hero_boing', boing, 0.35, -15.4, 0.07, 0.84, LIGHT),
     'boxing': ('sfx_hero_boxing', boxing, 0.49, -11.9, 0.10),
     'dive': ('sfx_hero_dive', dive, 0.95, -11.8, 0.19),
-    'sponsored': ('sfx_hero_sponsored', sponsored, 1.24, -11.0, 0.25),
+    'sponsored': ('sfx_hero_sponsored', sponsored, 1.24, -11.0, 0.25, 0.75),
     'bog': ('sfx_hero_bog', bog, 1.42, -12.2, 0.28),
     'penance': ('sfx_hero_penance', penance, 1.59, -10.2, 0.32),
     'objection': ('sfx_hero_objection', objection, 1.33, -10.3, 0.27),
     'buzz': ('sfx_hero_buzz', buzz, 1.20, -11.4, 0.24),
     'ice': ('sfx_hero_ice', ice, 0.98, -10.6, 0.20, 0.70, LIGHT),
     'elastic': ('sfx_hero_elastic', elastic, 0.92, -10.5, 0.18, 0.84, LIGHT),
-    'squirrels': ('sfx_hero_squirrels', squirrels, 1.01, -10.0, 0.20, 0.70, LIGHT),
+    'squirrels': ('sfx_hero_squirrels', squirrels, 1.01, -10.0, 0.20, 0.64, LIGHT),
     'apples': ('sfx_hero_apples', apples, 1.28, -12.0, 0.26),
     'divinefeast': ('sfx_divinefeast', divinefeast, 2.19, -10.7, 0.40),
     'godreveal': ('sfx_godreveal', godreveal, 2.79, -10.7, 0.40),
