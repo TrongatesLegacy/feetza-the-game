@@ -697,6 +697,7 @@ export class GameScene extends Phaser.Scene implements Arena {
   create(): void {
     // the run's random streams start (from the dev seed or the sim's, if one is pinned: src/core/rng.ts)
     rng.start();
+    this.skipEnding = null;
     this.resetState();
     this.core.clock.clear();
     bindClock(this, this.core.clock);

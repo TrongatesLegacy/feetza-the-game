@@ -824,7 +824,8 @@ export class Game<F extends FootState, P extends PizzaState> {
   }
 
   /** The first sighting of a foot: its NEW FOOT card shows once the banner on screen has gone, and on Mild and Regular
-   *  the fight slows as it does (on the game clock). */
+   *  the fight slows as it does (on the game clock: the wait is the banner's real time, so a hit-stop meanwhile
+   *  delays the slow-down a little; the browser and Node alike). */
   newFootCard(type: FootType): void {
     const wait = Math.round(Math.max(0, this.bannerUntil - this.host.realNow()) * 1000);
     this.host.newFootCard(type, wait);

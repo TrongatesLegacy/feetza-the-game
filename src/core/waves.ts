@@ -175,13 +175,13 @@ export class Waves<F extends FootState, P extends PizzaState> {
         g.look.newPlace(n, loc, isActStart(n));
         g.clock.after(2300, () => {
           g.bannerShown();
-          g.bannerShown();
-      g.look.waveBanner(n, this.waveSubtitle(n));
+          g.look.waveBanner(n, this.waveSubtitle(n));
         });
         g.clock.after(2300, () => (g.waveActive = true));
         g.look.preload(n);
         return;
       }
+      g.bannerShown();
       g.look.waveBanner(n, this.waveSubtitle(n));
       g.waveActive = true;
       if (g.tutorial && n === 1) g.look.tutorialHint();

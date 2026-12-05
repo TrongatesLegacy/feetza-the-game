@@ -930,7 +930,7 @@ class GuardFx {
   /** The piece as it is now, as a picture of its own (for a throw), and hide it. Null if it isn't showing. (Where it
    *  flies from is the core's: where it rests on the foot, src/core/foot.ts guardRest.) */
   private snapshot(): GuardPic | null {
-    if (!this.piece || !this.tex || !this.def || !this.piece.visible) return null;
+    if (!this.piece || !this.tex || !this.def || !this.img) return null;
     this.piece.setVisible(false);
     // a texture of its own for the frame it's on (as dented as it is), for a plain image to fly
     const cut = (fr: Phaser.Textures.Frame, key: string) => {
@@ -949,7 +949,8 @@ class GuardFx {
       back = `${fr.texture.key}_s0`;
       cut(fr.texture.get(0), back);
     }
-    return { key, back, px: this.tex.res };
+    // (its texels per design px: the texture is drawn at the type's scale)
+    return { key, back, px: this.tex.res * this.f.type.scale };
   }
 
   /** Knocked off with nothing to catch it: it spins up and away whole, tumbling face over underside, and drops off. */
@@ -1057,7 +1058,7 @@ class GuardFx {
     this.mode = 'flight';
     this.modeT = 0;
     this.f.leanExtra = 0;
-    if (!this.piece || !this.tex || !this.def || !this.piece.visible) return null;
+    if (!this.piece || !this.tex || !this.def || !this.img) return null;
     this.piece.setVisible(false);
     // a texture of its own for the frame it's on (as cracked as it is), for a plain image to fly (from where the core
     // says it rests on the foot)
@@ -1068,7 +1069,7 @@ class GuardFx {
       g.drawImage(fr.source.image as HTMLCanvasElement, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, 0, 0, fr.cutWidth, fr.cutHeight);
       this.sc.textures.addCanvas(key, c);
     }
-    return { key, back: key, px: this.tex.res };
+    return { key, back: key, px: this.tex.res * this.f.type.scale };
   }
 
 
