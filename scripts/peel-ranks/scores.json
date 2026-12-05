@@ -1,0 +1,3381 @@
+{
+ "meta": {
+  "heat": "extrahot",
+  "to": 40,
+  "seeds": 8,
+  "runs": 5304,
+  "measure": "how far a run gets from wave 1: the wave it reaches, then fewer slices lost; each run a percentile of its seed",
+  "cutoffs": [
+   [
+    "S",
+    0.1
+   ],
+   [
+    "A",
+    0.2
+   ],
+   [
+    "B",
+    0.4
+   ],
+   [
+    "C",
+    0.2
+   ],
+   [
+    "D",
+    0.1
+   ]
+  ],
+  "ex": {
+   "count": 5,
+   "top": 0.05,
+   "groups": [
+    "god",
+    "hero"
+   ]
+  },
+  "stalled": [
+   "foot:wendy seed 2 (wave 14)",
+   "hero:leonidas seed 1 (wave 30)",
+   "boss:ghostfuture seed 2 (wave 30)",
+   "pizza:marshmallow seed 4 (wave 20)",
+   "foot:crusty seed 5 (wave 13)",
+   "hero:hestia seed 4 (wave 20)",
+   "pizza:untouchable seed 6 (wave 20)",
+   "foot:mummy seed 7 (wave 30)",
+   "hero:batpeel seed 7 (wave 13)",
+   "pizza:marshmallow seed 8 (wave 20)",
+   "pizza:burrata seed 8 (wave 20)",
+   "pizza:untouchable seed 8 (wave 20)",
+   "pizza:sandcastlecitadel seed 8 (wave 20)"
+  ],
+  "stability": {
+   "abilities": 663,
+   "sameGrade": 0.403,
+   "withinOne": 0.863,
+   "reliability": {
+    "icc": 0.305,
+    "ofMean": 0.778
+   }
+  },
+  "dropped": "a kit start at wave 30 on Hot to wave 42 (2 seeds, 1,120 runs), scored on slices lost, seconds a wave and tips: seed-to-seed correlation -0.002, -0.018 and 0.080; 27 deaths in 1,120 runs"
+ },
+ "abilities": {
+  "act:1": {
+   "score": 0.3317,
+   "wave": 10.875,
+   "n": 8
+  },
+  "act:10": {
+   "score": 0.7159,
+   "wave": 22.375,
+   "n": 8
+  },
+  "act:2": {
+   "score": 0.3732,
+   "wave": 14,
+   "n": 8
+  },
+  "act:3": {
+   "score": 0.5365,
+   "wave": 16.75,
+   "n": 8
+  },
+  "act:4": {
+   "score": 0.3557,
+   "wave": 11.75,
+   "n": 8
+  },
+  "act:5": {
+   "score": 0.3139,
+   "wave": 10.75,
+   "n": 8
+  },
+  "act:6": {
+   "score": 0.3005,
+   "wave": 11.125,
+   "n": 8
+  },
+  "act:7": {
+   "score": 0.4271,
+   "wave": 12.5,
+   "n": 8
+  },
+  "act:8": {
+   "score": 0.3867,
+   "wave": 11.125,
+   "n": 8
+  },
+  "act:9": {
+   "score": 0.4963,
+   "wave": 15.875,
+   "n": 8
+  },
+  "amethyst": {
+   "score": 0.4841,
+   "wave": 18.375,
+   "n": 8
+  },
+  "boss:bigfoot": {
+   "score": 0.4995,
+   "wave": 13.75,
+   "n": 8
+  },
+  "boss:bunion": {
+   "score": 0.7401,
+   "wave": 22.875,
+   "n": 8
+  },
+  "boss:cerberus": {
+   "score": 0.5755,
+   "wave": 14.625,
+   "n": 8
+  },
+  "boss:cheetoe": {
+   "score": 0.2645,
+   "wave": 10,
+   "n": 8
+  },
+  "boss:clownking": {
+   "score": 0.6108,
+   "wave": 18,
+   "n": 8
+  },
+  "boss:colossus": {
+   "score": 0.5728,
+   "wave": 16.375,
+   "n": 8
+  },
+  "boss:cosmiccroc": {
+   "score": 0.4437,
+   "wave": 12.25,
+   "n": 8
+  },
+  "boss:doomstomp": {
+   "score": 0.5368,
+   "wave": 14.125,
+   "n": 8
+  },
+  "boss:doughboy": {
+   "score": 0.2728,
+   "wave": 10.875,
+   "n": 8
+  },
+  "boss:fenrir": {
+   "score": 0.4144,
+   "wave": 11.875,
+   "n": 8
+  },
+  "boss:gargoyle": {
+   "score": 0.3244,
+   "wave": 10.25,
+   "n": 8
+  },
+  "boss:ghostfuture": {
+   "score": 0.8167,
+   "wave": 28.375,
+   "n": 8
+  },
+  "boss:hades": {
+   "score": 0.4743,
+   "wave": 12.625,
+   "n": 8
+  },
+  "boss:headwaiter": {
+   "score": 0.7534,
+   "wave": 22.875,
+   "n": 8
+  },
+  "boss:iceskate": {
+   "score": 0.5784,
+   "wave": 19.375,
+   "n": 8
+  },
+  "boss:immortalbrute": {
+   "score": 0.6448,
+   "wave": 16.75,
+   "n": 8
+  },
+  "boss:ironheel": {
+   "score": 0.3917,
+   "wave": 10.125,
+   "n": 8
+  },
+  "boss:jellyfish": {
+   "score": 0.8488,
+   "wave": 31.625,
+   "n": 8
+  },
+  "boss:jokester": {
+   "score": 0.501,
+   "wave": 15.75,
+   "n": 8
+  },
+  "boss:jormungandr": {
+   "score": 0.4586,
+   "wave": 13,
+   "n": 8
+  },
+  "boss:kraken": {
+   "score": 0.4667,
+   "wave": 11.75,
+   "n": 8
+  },
+  "boss:lexlugtoe": {
+   "score": 0.2148,
+   "wave": 9.5,
+   "n": 8
+  },
+  "boss:lumberjack": {
+   "score": 0.437,
+   "wave": 14.5,
+   "n": 8
+  },
+  "boss:medusa": {
+   "score": 0.5193,
+   "wave": 15.5,
+   "n": 8
+  },
+  "boss:milkshake": {
+   "score": 0.4711,
+   "wave": 15.375,
+   "n": 8
+  },
+  "boss:minotaur": {
+   "score": 0.418,
+   "wave": 10.625,
+   "n": 8
+  },
+  "boss:mirrorpeel": {
+   "score": 0.2284,
+   "wave": 8.75,
+   "n": 8
+  },
+  "boss:nonna": {
+   "score": 0.532,
+   "wave": 19,
+   "n": 8
+  },
+  "boss:phantomking": {
+   "score": 0.5491,
+   "wave": 12.875,
+   "n": 8
+  },
+  "boss:pigeonking": {
+   "score": 0.4572,
+   "wave": 14.375,
+   "n": 8
+  },
+  "boss:poltergeist": {
+   "score": 0.6059,
+   "wave": 19.125,
+   "n": 8
+  },
+  "boss:redsole": {
+   "score": 0.5861,
+   "wave": 20.375,
+   "n": 8
+  },
+  "boss:rinkqueen": {
+   "score": 0.491,
+   "wave": 12.375,
+   "n": 8
+  },
+  "boss:sandcastle": {
+   "score": 0.3422,
+   "wave": 16.625,
+   "n": 8
+  },
+  "boss:shortorder": {
+   "score": 0.3296,
+   "wave": 14.25,
+   "n": 8
+  },
+  "boss:soleprop": {
+   "score": 0.391,
+   "wave": 17.375,
+   "n": 8
+  },
+  "boss:soleunbound": {
+   "score": 0.7302,
+   "wave": 23.875,
+   "n": 8
+  },
+  "boss:surtr": {
+   "score": 0.4877,
+   "wave": 15.25,
+   "n": 8
+  },
+  "boss:sweep": {
+   "score": 0.4048,
+   "wave": 11.625,
+   "n": 8
+  },
+  "boss:thanfoot": {
+   "score": 0.234,
+   "wave": 9,
+   "n": 8
+  },
+  "boss:thrym": {
+   "score": 0.6473,
+   "wave": 18.875,
+   "n": 8
+  },
+  "boss:titanking": {
+   "score": 0.3306,
+   "wave": 11,
+   "n": 8
+  },
+  "boss:trex": {
+   "score": 0.4647,
+   "wave": 17.5,
+   "n": 8
+  },
+  "boss:ufotoe": {
+   "score": 0.7162,
+   "wave": 26.75,
+   "n": 8
+  },
+  "boss:ultoe": {
+   "score": 0.5678,
+   "wave": 12.75,
+   "n": 8
+  },
+  "boss:venomnom": {
+   "score": 0.3891,
+   "wave": 15.375,
+   "n": 8
+  },
+  "boss:xerxes": {
+   "score": 0.4466,
+   "wave": 13.625,
+   "n": 8
+  },
+  "boss:yeti": {
+   "score": 0.5597,
+   "wave": 18.625,
+   "n": 8
+  },
+  "boss:zeus": {
+   "score": 0.8394,
+   "wave": 29.5,
+   "n": 8
+  },
+  "classic": {
+   "score": 0.653,
+   "wave": 20,
+   "n": 8
+  },
+  "copper": {
+   "score": 0.3977,
+   "wave": 11.875,
+   "n": 8
+  },
+  "diamond": {
+   "score": 0.4061,
+   "wave": 11.625,
+   "n": 8
+  },
+  "emerald": {
+   "score": 0.5092,
+   "wave": 17.75,
+   "n": 8
+  },
+  "event:balloon": {
+   "score": 0.2914,
+   "wave": 10.625,
+   "n": 8
+  },
+  "event:charybdis": {
+   "score": 0.4641,
+   "wave": 11.75,
+   "n": 8
+  },
+  "event:chest": {
+   "score": 0.4632,
+   "wave": 16.125,
+   "n": 8
+  },
+  "event:drone": {
+   "score": 0.3254,
+   "wave": 13.875,
+   "n": 8
+  },
+  "event:mimic": {
+   "score": 0.2327,
+   "wave": 9.5,
+   "n": 8
+  },
+  "event:moth": {
+   "score": 0.4279,
+   "wave": 12.375,
+   "n": 8
+  },
+  "event:seagull": {
+   "score": 0.4789,
+   "wave": 12.625,
+   "n": 8
+  },
+  "event:sighting": {
+   "score": 0.3333,
+   "wave": 11.25,
+   "n": 8
+  },
+  "foot:alienal": {
+   "score": 0.5776,
+   "wave": 20.125,
+   "n": 8
+  },
+  "foot:antenna": {
+   "score": 0.2781,
+   "wave": 9.5,
+   "n": 8
+  },
+  "foot:archer": {
+   "score": 0.4201,
+   "wave": 12.5,
+   "n": 8
+  },
+  "foot:arthur": {
+   "score": 0.4817,
+   "wave": 15.25,
+   "n": 8
+  },
+  "foot:atlas": {
+   "score": 0.4979,
+   "wave": 13.125,
+   "n": 8
+  },
+  "foot:baby": {
+   "score": 0.4653,
+   "wave": 12.875,
+   "n": 8
+  },
+  "foot:batfeet": {
+   "score": 0.4346,
+   "wave": 14.5,
+   "n": 8
+  },
+  "foot:bella": {
+   "score": 0.4438,
+   "wave": 12.75,
+   "n": 8
+  },
+  "foot:berserker": {
+   "score": 0.383,
+   "wave": 14.375,
+   "n": 8
+  },
+  "foot:bill": {
+   "score": 0.2683,
+   "wave": 9.625,
+   "n": 8
+  },
+  "foot:blacksmith": {
+   "score": 0.5408,
+   "wave": 16.375,
+   "n": 8
+  },
+  "foot:bob": {
+   "score": 0.5041,
+   "wave": 12.5,
+   "n": 8
+  },
+  "foot:boot": {
+   "score": 0.4711,
+   "wave": 13.875,
+   "n": 8
+  },
+  "foot:bowling": {
+   "score": 0.2271,
+   "wave": 8.75,
+   "n": 8
+  },
+  "foot:bunny": {
+   "score": 0.5123,
+   "wave": 14.375,
+   "n": 8
+  },
+  "foot:cavalry": {
+   "score": 0.6237,
+   "wave": 19.875,
+   "n": 8
+  },
+  "foot:chariot": {
+   "score": 0.1834,
+   "wave": 9,
+   "n": 8
+  },
+  "foot:chimney": {
+   "score": 0.545,
+   "wave": 15,
+   "n": 8
+  },
+  "foot:clara": {
+   "score": 0.2577,
+   "wave": 10.25,
+   "n": 8
+  },
+  "foot:clown": {
+   "score": 0.4578,
+   "wave": 12.5,
+   "n": 8
+  },
+  "foot:clyde": {
+   "score": 0.337,
+   "wave": 11,
+   "n": 8
+  },
+  "foot:coconut": {
+   "score": 0.3931,
+   "wave": 14.125,
+   "n": 8
+  },
+  "foot:comet": {
+   "score": 0.4165,
+   "wave": 11.75,
+   "n": 8
+  },
+  "foot:cowboy": {
+   "score": 0.386,
+   "wave": 11.5,
+   "n": 8
+  },
+  "foot:crabby": {
+   "score": 0.7073,
+   "wave": 19.5,
+   "n": 8
+  },
+  "foot:crusty": {
+   "score": 0.3336,
+   "wave": 10.25,
+   "n": 8
+  },
+  "foot:cyclops": {
+   "score": 0.4479,
+   "wave": 15.5,
+   "n": 8
+  },
+  "foot:dad": {
+   "score": 0.7017,
+   "wave": 24.875,
+   "n": 8
+  },
+  "foot:deliverywaiter": {
+   "score": 0.3707,
+   "wave": 11.875,
+   "n": 8
+  },
+  "foot:dino": {
+   "score": 0.4417,
+   "wave": 11.75,
+   "n": 8
+  },
+  "foot:disco": {
+   "score": 0.1782,
+   "wave": 8.75,
+   "n": 8
+  },
+  "foot:doughtoes": {
+   "score": 0.1383,
+   "wave": 8.75,
+   "n": 8
+  },
+  "foot:draugr": {
+   "score": 0.188,
+   "wave": 9.5,
+   "n": 8
+  },
+  "foot:dwarfboot": {
+   "score": 0.917,
+   "wave": 37,
+   "n": 8
+  },
+  "foot:echobot": {
+   "score": 0.6816,
+   "wave": 19.125,
+   "n": 8
+  },
+  "foot:echoclown": {
+   "score": 0.3751,
+   "wave": 14.125,
+   "n": 8
+  },
+  "foot:echocowboy": {
+   "score": 0.5136,
+   "wave": 19.25,
+   "n": 8
+  },
+  "foot:echodino": {
+   "score": 0.7635,
+   "wave": 23.375,
+   "n": 8
+  },
+  "foot:echoghost": {
+   "score": 0.3017,
+   "wave": 10.125,
+   "n": 8
+  },
+  "foot:elephant": {
+   "score": 0.335,
+   "wave": 11.125,
+   "n": 8
+  },
+  "foot:espresso": {
+   "score": 0.256,
+   "wave": 12.875,
+   "n": 8
+  },
+  "foot:fireside": {
+   "score": 0.1676,
+   "wave": 8.25,
+   "n": 8
+  },
+  "foot:flipflop": {
+   "score": 0.3452,
+   "wave": 9.875,
+   "n": 8
+  },
+  "foot:flipper": {
+   "score": 0.2709,
+   "wave": 8.875,
+   "n": 8
+  },
+  "foot:fred": {
+   "score": 0.4902,
+   "wave": 15.875,
+   "n": 8
+  },
+  "foot:frostgiant": {
+   "score": 0.7566,
+   "wave": 27.125,
+   "n": 8
+  },
+  "foot:fruitfly": {
+   "score": 0.4732,
+   "wave": 12.25,
+   "n": 8
+  },
+  "foot:frycook": {
+   "score": 0.3357,
+   "wave": 10.5,
+   "n": 8
+  },
+  "foot:gargoylet": {
+   "score": 0.6189,
+   "wave": 17.875,
+   "n": 8
+  },
+  "foot:garlicgary": {
+   "score": 0.2683,
+   "wave": 9.5,
+   "n": 8
+  },
+  "foot:ghost": {
+   "score": 0.3553,
+   "wave": 13.875,
+   "n": 8
+  },
+  "foot:golden": {
+   "score": 0.2751,
+   "wave": 10,
+   "n": 8
+  },
+  "foot:goon": {
+   "score": 0.5311,
+   "wave": 17.125,
+   "n": 8
+  },
+  "foot:gorgonsnake": {
+   "score": 0.4575,
+   "wave": 18,
+   "n": 8
+  },
+  "foot:graffiti": {
+   "score": 0.4452,
+   "wave": 15.25,
+   "n": 8
+  },
+  "foot:gravity": {
+   "score": 0.4703,
+   "wave": 16.25,
+   "n": 8
+  },
+  "foot:gus": {
+   "score": 0.3449,
+   "wave": 11,
+   "n": 8
+  },
+  "foot:gymbro": {
+   "score": 0.5777,
+   "wave": 15.375,
+   "n": 8
+  },
+  "foot:harold": {
+   "score": 0.3653,
+   "wave": 11.625,
+   "n": 8
+  },
+  "foot:harpy": {
+   "score": 0.3475,
+   "wave": 12.5,
+   "n": 8
+  },
+  "foot:henchman": {
+   "score": 0.4923,
+   "wave": 12.75,
+   "n": 8
+  },
+  "foot:hiking": {
+   "score": 0.2891,
+   "wave": 10,
+   "n": 8
+  },
+  "foot:hoplite": {
+   "score": 0.4817,
+   "wave": 15.25,
+   "n": 8
+  },
+  "foot:hottub": {
+   "score": 0.3557,
+   "wave": 11.75,
+   "n": 8
+  },
+  "foot:hyperion": {
+   "score": 0.5229,
+   "wave": 16.25,
+   "n": 8
+  },
+  "foot:immortal": {
+   "score": 0.1318,
+   "wave": 7.875,
+   "n": 8
+  },
+  "foot:jetpack": {
+   "score": 0.5852,
+   "wave": 20.25,
+   "n": 8
+  },
+  "foot:jingle": {
+   "score": 0.3868,
+   "wave": 12.625,
+   "n": 8
+  },
+  "foot:jukebox": {
+   "score": 0.5854,
+   "wave": 17,
+   "n": 8
+  },
+  "foot:ketchup": {
+   "score": 0.4275,
+   "wave": 12.75,
+   "n": 8
+  },
+  "foot:kronos": {
+   "score": 0.708,
+   "wave": 24.875,
+   "n": 8
+  },
+  "foot:lava": {
+   "score": 0.3785,
+   "wave": 13.375,
+   "n": 8
+  },
+  "foot:lifeguard": {
+   "score": 0.4587,
+   "wave": 17.125,
+   "n": 8
+  },
+  "foot:magnet": {
+   "score": 0.2893,
+   "wave": 10,
+   "n": 8
+  },
+  "foot:mime": {
+   "score": 0.2609,
+   "wave": 10,
+   "n": 8
+  },
+  "foot:mimic": {
+   "score": 0.3311,
+   "wave": 11.75,
+   "n": 8
+  },
+  "foot:mitosis": {
+   "score": 0.3051,
+   "wave": 11.125,
+   "n": 8
+  },
+  "foot:moe": {
+   "score": 0.4553,
+   "wave": 15,
+   "n": 8
+  },
+  "foot:moose": {
+   "score": 0.3738,
+   "wave": 11.75,
+   "n": 8
+  },
+  "foot:mummy": {
+   "score": 0.7878,
+   "wave": 27.375,
+   "n": 8
+  },
+  "foot:muspel": {
+   "score": 0.5004,
+   "wave": 10.875,
+   "n": 8
+  },
+  "foot:neon": {
+   "score": 0.4057,
+   "wave": 11.375,
+   "n": 8
+  },
+  "foot:parkour": {
+   "score": 0.2353,
+   "wave": 9.625,
+   "n": 8
+  },
+  "foot:patty": {
+   "score": 0.6113,
+   "wave": 17.75,
+   "n": 8
+  },
+  "foot:pete": {
+   "score": 0.4159,
+   "wave": 12,
+   "n": 8
+  },
+  "foot:pigeon": {
+   "score": 0.3844,
+   "wave": 13.625,
+   "n": 8
+  },
+  "foot:pogo": {
+   "score": 0.5821,
+   "wave": 20.25,
+   "n": 8
+  },
+  "foot:quack": {
+   "score": 0.9387,
+   "wave": 39,
+   "n": 8
+  },
+  "foot:rainy": {
+   "score": 0.301,
+   "wave": 9.375,
+   "n": 8
+  },
+  "foot:raven": {
+   "score": 0.5258,
+   "wave": 16.125,
+   "n": 8
+  },
+  "foot:riot": {
+   "score": 0.2526,
+   "wave": 9.75,
+   "n": 8
+  },
+  "foot:rita": {
+   "score": 0.5339,
+   "wave": 18.25,
+   "n": 8
+  },
+  "foot:robo": {
+   "score": 0.4542,
+   "wave": 11.375,
+   "n": 8
+  },
+  "foot:robosock": {
+   "score": 0.1949,
+   "wave": 8.875,
+   "n": 8
+  },
+  "foot:rover": {
+   "score": 0.2809,
+   "wave": 9.875,
+   "n": 8
+  },
+  "foot:sandy": {
+   "score": 0.3209,
+   "wave": 14.5,
+   "n": 8
+  },
+  "foot:sasha": {
+   "score": 0.3407,
+   "wave": 10.875,
+   "n": 8
+  },
+  "foot:satrap": {
+   "score": 0.1489,
+   "wave": 9.125,
+   "n": 8
+  },
+  "foot:satyr": {
+   "score": 0.7542,
+   "wave": 23.375,
+   "n": 8
+  },
+  "foot:saucysal": {
+   "score": 0.2381,
+   "wave": 9.875,
+   "n": 8
+  },
+  "foot:seaweed": {
+   "score": 0.2508,
+   "wave": 9.625,
+   "n": 8
+  },
+  "foot:shieldmaiden": {
+   "score": 0.8539,
+   "wave": 31.5,
+   "n": 8
+  },
+  "foot:siren": {
+   "score": 0.3861,
+   "wave": 11.875,
+   "n": 8
+  },
+  "foot:skald": {
+   "score": 0.3319,
+   "wave": 11,
+   "n": 8
+  },
+  "foot:skate": {
+   "score": 0.5251,
+   "wave": 13.875,
+   "n": 8
+  },
+  "foot:skateboard": {
+   "score": 0.6592,
+   "wave": 22.5,
+   "n": 8
+  },
+  "foot:skier": {
+   "score": 0.3125,
+   "wave": 10.5,
+   "n": 8
+  },
+  "foot:sneaker": {
+   "score": 0.1629,
+   "wave": 8.625,
+   "n": 8
+  },
+  "foot:snowshoe": {
+   "score": 0.4043,
+   "wave": 12.5,
+   "n": 8
+  },
+  "foot:sock": {
+   "score": 0.3297,
+   "wave": 13.375,
+   "n": 8
+  },
+  "foot:spartan": {
+   "score": 0.2965,
+   "wave": 10.625,
+   "n": 8
+  },
+  "foot:spidersocks": {
+   "score": 0.3476,
+   "wave": 11,
+   "n": 8
+  },
+  "foot:stan": {
+   "score": 0.2722,
+   "wave": 10.125,
+   "n": 8
+  },
+  "foot:starlight": {
+   "score": 0.1627,
+   "wave": 8.125,
+   "n": 8
+  },
+  "foot:stompalot": {
+   "score": 0.3742,
+   "wave": 10.875,
+   "n": 8
+  },
+  "foot:striker": {
+   "score": 0.4561,
+   "wave": 11.875,
+   "n": 8
+  },
+  "foot:sue": {
+   "score": 0.4922,
+   "wave": 12.375,
+   "n": 8
+  },
+  "foot:surfsully": {
+   "score": 0.4603,
+   "wave": 12.125,
+   "n": 8
+  },
+  "foot:tappy": {
+   "score": 0.2607,
+   "wave": 8.875,
+   "n": 8
+  },
+  "foot:thief": {
+   "score": 0.3296,
+   "wave": 11.125,
+   "n": 8
+  },
+  "foot:tidepool": {
+   "score": 0.1548,
+   "wave": 8.625,
+   "n": 8
+  },
+  "foot:tina": {
+   "score": 0.4713,
+   "wave": 12.375,
+   "n": 8
+  },
+  "foot:titantoes": {
+   "score": 0.4402,
+   "wave": 13.875,
+   "n": 8
+  },
+  "foot:tony": {
+   "score": 0.2522,
+   "wave": 10.25,
+   "n": 8
+  },
+  "foot:troll": {
+   "score": 0.6174,
+   "wave": 15.75,
+   "n": 8
+  },
+  "foot:ultodrone": {
+   "score": 0.3159,
+   "wave": 11,
+   "n": 8
+  },
+  "foot:valkyrie": {
+   "score": 0.5254,
+   "wave": 15.875,
+   "n": 8
+  },
+  "foot:waffle": {
+   "score": 0.3819,
+   "wave": 11.5,
+   "n": 8
+  },
+  "foot:waiter": {
+   "score": 0.5992,
+   "wave": 21.375,
+   "n": 8
+  },
+  "foot:wally": {
+   "score": 0.3319,
+   "wave": 10.125,
+   "n": 8
+  },
+  "foot:wendy": {
+   "score": 0.4879,
+   "wave": 17.75,
+   "n": 8
+  },
+  "foot:wolfpup": {
+   "score": 0.3156,
+   "wave": 12.875,
+   "n": 8
+  },
+  "foot:xeno": {
+   "score": 0.4965,
+   "wave": 19.625,
+   "n": 8
+  },
+  "foot:zombie": {
+   "score": 0.4346,
+   "wave": 17.875,
+   "n": 8
+  },
+  "god:pizzagods": {
+   "score": 0.956,
+   "wave": 39,
+   "n": 8
+  },
+  "gold": {
+   "score": 0.8193,
+   "wave": 33.25,
+   "n": 8
+  },
+  "hero:amazonqueen": {
+   "score": 0.8055,
+   "wave": 29.875,
+   "n": 8
+  },
+  "hero:antpan": {
+   "score": 0.4792,
+   "wave": 11.875,
+   "n": 8
+  },
+  "hero:antpanendgame": {
+   "score": 0.55,
+   "wave": 13.5,
+   "n": 8
+  },
+  "hero:aphrodite": {
+   "score": 0.566,
+   "wave": 22.25,
+   "n": 8
+  },
+  "hero:apollo": {
+   "score": 0.4895,
+   "wave": 12.375,
+   "n": 8
+  },
+  "hero:aquatoe": {
+   "score": 0.3799,
+   "wave": 11.75,
+   "n": 8
+  },
+  "hero:ares": {
+   "score": 0.3961,
+   "wave": 10.25,
+   "n": 8
+  },
+  "hero:artemis": {
+   "score": 0.536,
+   "wave": 16.5,
+   "n": 8
+  },
+  "hero:athena": {
+   "score": 0.4524,
+   "wave": 15,
+   "n": 8
+  },
+  "hero:baldur": {
+   "score": 0.6954,
+   "wave": 27.375,
+   "n": 8
+  },
+  "hero:batpeel": {
+   "score": 0.5703,
+   "wave": 16.5,
+   "n": 8
+  },
+  "hero:blackpanther": {
+   "score": 0.4849,
+   "wave": 16.125,
+   "n": 8
+  },
+  "hero:blackpantherendgame": {
+   "score": 0.4455,
+   "wave": 13.625,
+   "n": 8
+  },
+  "hero:blackwindow": {
+   "score": 0.5803,
+   "wave": 17,
+   "n": 8
+  },
+  "hero:blackwindowendgame": {
+   "score": 0.7583,
+   "wave": 25.75,
+   "n": 8
+  },
+  "hero:bluebeetroot": {
+   "score": 0.6546,
+   "wave": 23.875,
+   "n": 8
+  },
+  "hero:boostergouda": {
+   "score": 0.2115,
+   "wave": 8.25,
+   "n": 8
+  },
+  "hero:bragi": {
+   "score": 0.3596,
+   "wave": 11.375,
+   "n": 8
+  },
+  "hero:captainmarvellous": {
+   "score": 0.4868,
+   "wave": 13.125,
+   "n": 8
+  },
+  "hero:captainmarvellousendgame": {
+   "score": 0.4846,
+   "wave": 12.125,
+   "n": 8
+  },
+  "hero:captainpizzeria": {
+   "score": 0.3207,
+   "wave": 10.625,
+   "n": 8
+  },
+  "hero:cattoewoman": {
+   "score": 0.335,
+   "wave": 11.5,
+   "n": 8
+  },
+  "hero:cyclopizza": {
+   "score": 0.469,
+   "wave": 13,
+   "n": 8
+  },
+  "hero:cypork": {
+   "score": 0.6191,
+   "wave": 18.625,
+   "n": 8
+  },
+  "hero:daredough": {
+   "score": 0.4552,
+   "wave": 13.25,
+   "n": 8
+  },
+  "hero:darkkneader": {
+   "score": 0.6362,
+   "wave": 18.5,
+   "n": 8
+  },
+  "hero:deadpeel": {
+   "score": 0.3065,
+   "wave": 10.875,
+   "n": 8
+  },
+  "hero:demeter": {
+   "score": 0.6979,
+   "wave": 33,
+   "n": 8
+  },
+  "hero:dionysus": {
+   "score": 0.3433,
+   "wave": 12.5,
+   "n": 8
+  },
+  "hero:flashfoot": {
+   "score": 0.5922,
+   "wave": 14.125,
+   "n": 8
+  },
+  "hero:freya": {
+   "score": 0.6061,
+   "wave": 18.125,
+   "n": 8
+  },
+  "hero:freyr": {
+   "score": 0.2494,
+   "wave": 9.75,
+   "n": 8
+  },
+  "hero:frigg": {
+   "score": 0.4151,
+   "wave": 12,
+   "n": 8
+  },
+  "hero:gambeet": {
+   "score": 0.3534,
+   "wave": 14.125,
+   "n": 8
+  },
+  "hero:ghostofsparta": {
+   "score": 0.9485,
+   "wave": 37.875,
+   "n": 8
+  },
+  "hero:ghostroaster": {
+   "score": 0.6175,
+   "wave": 15.5,
+   "n": 8
+  },
+  "hero:greenlampshade": {
+   "score": 0.5164,
+   "wave": 12,
+   "n": 8
+  },
+  "hero:greenpepperarrow": {
+   "score": 0.4016,
+   "wave": 14.5,
+   "n": 8
+  },
+  "hero:hades": {
+   "score": 0.4315,
+   "wave": 14.75,
+   "n": 8
+  },
+  "hero:hawkcrust": {
+   "score": 0.329,
+   "wave": 11.625,
+   "n": 8
+  },
+  "hero:hawkeyetalian": {
+   "score": 0.487,
+   "wave": 18.75,
+   "n": 8
+  },
+  "hero:hawkeyetalianendgame": {
+   "score": 0.6026,
+   "wave": 14.5,
+   "n": 8
+  },
+  "hero:heimdall": {
+   "score": 0.8424,
+   "wave": 32,
+   "n": 8
+  },
+  "hero:hel": {
+   "score": 0.3561,
+   "wave": 11.75,
+   "n": 8
+  },
+  "hero:hephaestus": {
+   "score": 0.5559,
+   "wave": 12.25,
+   "n": 8
+  },
+  "hero:hera": {
+   "score": 0.5287,
+   "wave": 19.25,
+   "n": 8
+  },
+  "hero:hermes": {
+   "score": 0.7766,
+   "wave": 24.625,
+   "n": 8
+  },
+  "hero:hestia": {
+   "score": 0.8422,
+   "wave": 35.75,
+   "n": 8
+  },
+  "hero:hotgates": {
+   "score": 0.9033,
+   "wave": 35.75,
+   "n": 8
+  },
+  "hero:humanscorch": {
+   "score": 0.3792,
+   "wave": 11.375,
+   "n": 8
+  },
+  "hero:iamcrust": {
+   "score": 0.5382,
+   "wave": 14.5,
+   "n": 8
+  },
+  "hero:iamcrustendgame": {
+   "score": 0.5955,
+   "wave": 13.625,
+   "n": 8
+  },
+  "hero:icecreamman": {
+   "score": 0.3199,
+   "wave": 9.125,
+   "n": 8
+  },
+  "hero:idun": {
+   "score": 0.2734,
+   "wave": 11.25,
+   "n": 8
+  },
+  "hero:incrediblebulk": {
+   "score": 0.5407,
+   "wave": 16.375,
+   "n": 8
+  },
+  "hero:incrediblebulkendgame": {
+   "score": 0.3493,
+   "wave": 13.25,
+   "n": 8
+  },
+  "hero:ironpan": {
+   "score": 0.409,
+   "wave": 12.25,
+   "n": 8
+  },
+  "hero:ironpaninfinity": {
+   "score": 0.5421,
+   "wave": 18.875,
+   "n": 8
+  },
+  "hero:kratos": {
+   "score": 0.8951,
+   "wave": 37,
+   "n": 8
+  },
+  "hero:leonidas": {
+   "score": 0.7162,
+   "wave": 23.75,
+   "n": 8
+  },
+  "hero:loki": {
+   "score": 0.3486,
+   "wave": 11,
+   "n": 8
+  },
+  "hero:martianmozzarella": {
+   "score": 0.4714,
+   "wave": 12.25,
+   "n": 8
+  },
+  "hero:moonknife": {
+   "score": 0.4434,
+   "wave": 12.125,
+   "n": 8
+  },
+  "hero:mrelasticcheese": {
+   "score": 0.501,
+   "wave": 13.375,
+   "n": 8
+  },
+  "hero:nightwings": {
+   "score": 0.4495,
+   "wave": 12,
+   "n": 8
+  },
+  "hero:nike": {
+   "score": 0.1496,
+   "wave": 8.5,
+   "n": 8
+  },
+  "hero:njord": {
+   "score": 0.5217,
+   "wave": 13.75,
+   "n": 8
+  },
+  "hero:nyx": {
+   "score": 0.5845,
+   "wave": 20.625,
+   "n": 8
+  },
+  "hero:odin": {
+   "score": 0.3595,
+   "wave": 13,
+   "n": 8
+  },
+  "hero:odinascended": {
+   "score": 0.6112,
+   "wave": 20.875,
+   "n": 8
+  },
+  "hero:persephone": {
+   "score": 0.4739,
+   "wave": 19.5,
+   "n": 8
+  },
+  "hero:plasticpan": {
+   "score": 0.3676,
+   "wave": 14.375,
+   "n": 8
+  },
+  "hero:poseidon": {
+   "score": 0.6722,
+   "wave": 18,
+   "n": 8
+  },
+  "hero:robinpizza": {
+   "score": 0.5001,
+   "wave": 15.875,
+   "n": 8
+  },
+  "hero:rocketrucola": {
+   "score": 0.3742,
+   "wave": 11.25,
+   "n": 8
+  },
+  "hero:rocketrucolaendgame": {
+   "score": 0.3402,
+   "wave": 9.5,
+   "n": 8
+  },
+  "hero:scarletpitch": {
+   "score": 0.4359,
+   "wave": 14.875,
+   "n": 8
+  },
+  "hero:scarletpitchendgame": {
+   "score": 0.5148,
+   "wave": 15.25,
+   "n": 8
+  },
+  "hero:shazamozza": {
+   "score": 0.482,
+   "wave": 13.5,
+   "n": 8
+  },
+  "hero:shebulk": {
+   "score": 0.6325,
+   "wave": 20,
+   "n": 8
+  },
+  "hero:shieldofliberty": {
+   "score": 0.699,
+   "wave": 18.875,
+   "n": 8
+  },
+  "hero:silverslicer": {
+   "score": 0.3499,
+   "wave": 14.125,
+   "n": 8
+  },
+  "hero:skadi": {
+   "score": 0.4289,
+   "wave": 12.625,
+   "n": 8
+  },
+  "hero:spiderpan": {
+   "score": 0.4079,
+   "wave": 13.875,
+   "n": 8
+  },
+  "hero:squirrelgourmet": {
+   "score": 0.4379,
+   "wave": 14.625,
+   "n": 8
+  },
+  "hero:starlard": {
+   "score": 0.7296,
+   "wave": 20.875,
+   "n": 8
+  },
+  "hero:starlardendgame": {
+   "score": 0.6999,
+   "wave": 25.375,
+   "n": 8
+  },
+  "hero:staticcling": {
+   "score": 0.4255,
+   "wave": 11.5,
+   "n": 8
+  },
+  "hero:stormyweather": {
+   "score": 0.636,
+   "wave": 21.625,
+   "n": 8
+  },
+  "hero:strangeloaf": {
+   "score": 0.3323,
+   "wave": 12,
+   "n": 8
+  },
+  "hero:strangeloafendgame": {
+   "score": 0.4763,
+   "wave": 18.875,
+   "n": 8
+  },
+  "hero:superpeel": {
+   "score": 0.603,
+   "wave": 15.5,
+   "n": 8
+  },
+  "hero:superpeelprime": {
+   "score": 0.7485,
+   "wave": 23,
+   "n": 8
+  },
+  "hero:swampthincrust": {
+   "score": 0.6405,
+   "wave": 16.875,
+   "n": 8
+  },
+  "hero:symbiotepan": {
+   "score": 0.6563,
+   "wave": 22.5,
+   "n": 8
+  },
+  "hero:thor": {
+   "score": 0.5399,
+   "wave": 14.125,
+   "n": 8
+  },
+  "hero:thorunleashed": {
+   "score": 0.7421,
+   "wave": 22.25,
+   "n": 8
+  },
+  "hero:tyr": {
+   "score": 0.4287,
+   "wave": 12.875,
+   "n": 8
+  },
+  "hero:wasabiwasp": {
+   "score": 0.4346,
+   "wave": 16.875,
+   "n": 8
+  },
+  "hero:wasabiwaspendgame": {
+   "score": 0.4993,
+   "wave": 16.5,
+   "n": 8
+  },
+  "hero:wolverpeel": {
+   "score": 0.5402,
+   "wave": 15.75,
+   "n": 8
+  },
+  "hero:wonderwedge": {
+   "score": 0.3758,
+   "wave": 12.5,
+   "n": 8
+  },
+  "hero:zatannapanna": {
+   "score": 0.3735,
+   "wave": 11.875,
+   "n": 8
+  },
+  "hero:zeus": {
+   "score": 0.7868,
+   "wave": 24.625,
+   "n": 8
+  },
+  "hero:zeusunbound": {
+   "score": 0.7627,
+   "wave": 28,
+   "n": 8
+  },
+  "marble": {
+   "score": 0.334,
+   "wave": 10.125,
+   "n": 8
+  },
+  "master:amethyst": {
+   "score": 0.6839,
+   "wave": 21.25,
+   "n": 8
+  },
+  "master:classic": {
+   "score": 0.6012,
+   "wave": 19.5,
+   "n": 8
+  },
+  "master:copper": {
+   "score": 0.4236,
+   "wave": 11.75,
+   "n": 8
+  },
+  "master:diamond": {
+   "score": 0.3896,
+   "wave": 11,
+   "n": 8
+  },
+  "master:emerald": {
+   "score": 0.8656,
+   "wave": 41,
+   "n": 8
+  },
+  "master:gold": {
+   "score": 0.7344,
+   "wave": 30.375,
+   "n": 8
+  },
+  "master:marble": {
+   "score": 0.5884,
+   "wave": 17.25,
+   "n": 8
+  },
+  "master:neon": {
+   "score": 0.6807,
+   "wave": 18.25,
+   "n": 8
+  },
+  "master:obsidian": {
+   "score": 0.6276,
+   "wave": 18.125,
+   "n": 8
+  },
+  "master:pearl": {
+   "score": 0.6591,
+   "wave": 17.125,
+   "n": 8
+  },
+  "master:ruby": {
+   "score": 0.1705,
+   "wave": 8.75,
+   "n": 8
+  },
+  "master:sapphire": {
+   "score": 0.5873,
+   "wave": 18.25,
+   "n": 8
+  },
+  "master:silver": {
+   "score": 0.6262,
+   "wave": 17.625,
+   "n": 8
+  },
+  "neon": {
+   "score": 0.5223,
+   "wave": 13.125,
+   "n": 8
+  },
+  "obsidian": {
+   "score": 0.5931,
+   "wave": 17.625,
+   "n": 8
+  },
+  "pearl": {
+   "score": 0.3244,
+   "wave": 10.25,
+   "n": 8
+  },
+  "pizza:anniversary": {
+   "score": 0.2434,
+   "wave": 9.5,
+   "n": 8
+  },
+  "pizza:arcobaleno": {
+   "score": 0.4217,
+   "wave": 11.25,
+   "n": 8
+  },
+  "pizza:ariadnethread": {
+   "score": 0.4877,
+   "wave": 16,
+   "n": 8
+  },
+  "pizza:bbq": {
+   "score": 0.4695,
+   "wave": 15.625,
+   "n": 8
+  },
+  "pizza:bianca": {
+   "score": 0.245,
+   "wave": 10,
+   "n": 8
+  },
+  "pizza:bifrostrainbow": {
+   "score": 0.7749,
+   "wave": 31.375,
+   "n": 8
+  },
+  "pizza:bigtoppie": {
+   "score": 0.3469,
+   "wave": 10.875,
+   "n": 8
+  },
+  "pizza:birthday": {
+   "score": 0.184,
+   "wave": 9.375,
+   "n": 8
+  },
+  "pizza:blackolivehole": {
+   "score": 0.5067,
+   "wave": 13.625,
+   "n": 8
+  },
+  "pizza:blueplate": {
+   "score": 0.1924,
+   "wave": 9.5,
+   "n": 8
+  },
+  "pizza:bolognese": {
+   "score": 0.4071,
+   "wave": 11.875,
+   "n": 8
+  },
+  "pizza:brainfreeze": {
+   "score": 0.5025,
+   "wave": 15.75,
+   "n": 8
+  },
+  "pizza:breakfast": {
+   "score": 0.5448,
+   "wave": 16.875,
+   "n": 8
+  },
+  "pizza:bufala": {
+   "score": 0.3276,
+   "wave": 11.625,
+   "n": 8
+  },
+  "pizza:buffalo": {
+   "score": 0.3345,
+   "wave": 14.125,
+   "n": 8
+  },
+  "pizza:burrata": {
+   "score": 0.9444,
+   "wave": 38.375,
+   "n": 8
+  },
+  "pizza:cajun": {
+   "score": 0.2654,
+   "wave": 10,
+   "n": 8
+  },
+  "pizza:calabrese": {
+   "score": 0.4956,
+   "wave": 13.125,
+   "n": 8
+  },
+  "pizza:calzone": {
+   "score": 0.9391,
+   "wave": 39,
+   "n": 8
+  },
+  "pizza:capricciosa": {
+   "score": 0.4405,
+   "wave": 15,
+   "n": 8
+  },
+  "pizza:carbonara": {
+   "score": 0.4391,
+   "wave": 15,
+   "n": 8
+  },
+  "pizza:cathedralcrust": {
+   "score": 0.8335,
+   "wave": 28.75,
+   "n": 8
+  },
+  "pizza:caviar": {
+   "score": 0.2394,
+   "wave": 9.75,
+   "n": 8
+  },
+  "pizza:cellarmushroom": {
+   "score": 0.4964,
+   "wave": 12.875,
+   "n": 8
+  },
+  "pizza:century": {
+   "score": 0.6382,
+   "wave": 26.625,
+   "n": 8
+  },
+  "pizza:champagne": {
+   "score": 0.3348,
+   "wave": 11,
+   "n": 8
+  },
+  "pizza:charybdisswirl": {
+   "score": 0.2575,
+   "wave": 9.25,
+   "n": 8
+  },
+  "pizza:chickenpesto": {
+   "score": 0.4082,
+   "wave": 10.875,
+   "n": 8
+  },
+  "pizza:chimneysoot": {
+   "score": 0.5551,
+   "wave": 17.25,
+   "n": 8
+  },
+  "pizza:chorizo": {
+   "score": 0.4508,
+   "wave": 11.375,
+   "n": 8
+  },
+  "pizza:clover": {
+   "score": 0.364,
+   "wave": 11.75,
+   "n": 8
+  },
+  "pizza:colossusforge": {
+   "score": 0.4939,
+   "wave": 14.25,
+   "n": 8
+  },
+  "pizza:comboking": {
+   "score": 0.2426,
+   "wave": 10,
+   "n": 8
+  },
+  "pizza:cometcalzone": {
+   "score": 0.5324,
+   "wave": 17.25,
+   "n": 8
+  },
+  "pizza:cosmiccrouton": {
+   "score": 0.4373,
+   "wave": 14.5,
+   "n": 8
+  },
+  "pizza:creampie": {
+   "score": 0.418,
+   "wave": 12.375,
+   "n": 8
+  },
+  "pizza:deepdish": {
+   "score": 0.3003,
+   "wave": 13.5,
+   "n": 8
+  },
+  "pizza:dessert": {
+   "score": 0.1421,
+   "wave": 8.875,
+   "n": 8
+  },
+  "pizza:detroit": {
+   "score": 0.395,
+   "wave": 11.375,
+   "n": 8
+  },
+  "pizza:diavola": {
+   "score": 0.4076,
+   "wave": 10.625,
+   "n": 8
+  },
+  "pizza:discodiner": {
+   "score": 0.2711,
+   "wave": 9.75,
+   "n": 8
+  },
+  "pizza:doomgauntlet": {
+   "score": 0.3402,
+   "wave": 10.25,
+   "n": 8
+  },
+  "pizza:dragonfruit": {
+   "score": 0.3929,
+   "wave": 9.75,
+   "n": 8
+  },
+  "pizza:duck": {
+   "score": 0.4359,
+   "wave": 12.25,
+   "n": 8
+  },
+  "pizza:echoslice": {
+   "score": 0.5661,
+   "wave": 19.5,
+   "n": 8
+  },
+  "pizza:embershade": {
+   "score": 0.219,
+   "wave": 9.25,
+   "n": 8
+  },
+  "pizza:fantasma": {
+   "score": 0.6261,
+   "wave": 21.125,
+   "n": 8
+  },
+  "pizza:fenrirshowl": {
+   "score": 0.5671,
+   "wave": 17,
+   "n": 8
+  },
+  "pizza:fig": {
+   "score": 0.334,
+   "wave": 10.75,
+   "n": 8
+  },
+  "pizza:figrose": {
+   "score": 0.2597,
+   "wave": 10.25,
+   "n": 8
+  },
+  "pizza:firstbake": {
+   "score": 0.6159,
+   "wave": 25.5,
+   "n": 8
+  },
+  "pizza:flambee": {
+   "score": 0.4167,
+   "wave": 11.625,
+   "n": 8
+  },
+  "pizza:formaggi": {
+   "score": 0.2894,
+   "wave": 10.5,
+   "n": 8
+  },
+  "pizza:fritta": {
+   "score": 0.3387,
+   "wave": 11.25,
+   "n": 8
+  },
+  "pizza:frostbite": {
+   "score": 0.3926,
+   "wave": 11.75,
+   "n": 8
+  },
+  "pizza:funghi": {
+   "score": 0.5597,
+   "wave": 22.75,
+   "n": 8
+  },
+  "pizza:garlicbread": {
+   "score": 0.3557,
+   "wave": 11.75,
+   "n": 8
+  },
+  "pizza:golden": {
+   "score": 0.237,
+   "wave": 9.875,
+   "n": 8
+  },
+  "pizza:goldenfleece": {
+   "score": 0.2242,
+   "wave": 9.625,
+   "n": 8
+  },
+  "pizza:goldmargherita": {
+   "score": 0.2589,
+   "wave": 10.625,
+   "n": 8
+  },
+  "pizza:gorgonlastlook": {
+   "score": 0.4931,
+   "wave": 17.125,
+   "n": 8
+  },
+  "pizza:gorgonsgaze": {
+   "score": 0.4012,
+   "wave": 11.875,
+   "n": 8
+  },
+  "pizza:grandma": {
+   "score": 0.3309,
+   "wave": 11.625,
+   "n": 8
+  },
+  "pizza:granite": {
+   "score": 0.8206,
+   "wave": 29.75,
+   "n": 8
+  },
+  "pizza:greek": {
+   "score": 0.4458,
+   "wave": 14.875,
+   "n": 8
+  },
+  "pizza:hammerfeast": {
+   "score": 0.4084,
+   "wave": 11.875,
+   "n": 8
+  },
+  "pizza:hammushroom": {
+   "score": 0.5898,
+   "wave": 17.75,
+   "n": 8
+  },
+  "pizza:hammyha": {
+   "score": 0.4124,
+   "wave": 10.625,
+   "n": 8
+  },
+  "pizza:harpyfeather": {
+   "score": 0.5961,
+   "wave": 18,
+   "n": 8
+  },
+  "pizza:haunted": {
+   "score": 0.3629,
+   "wave": 11.75,
+   "n": 8
+  },
+  "pizza:hawaiian": {
+   "score": 0.2132,
+   "wave": 9.625,
+   "n": 8
+  },
+  "pizza:honeychicken": {
+   "score": 0.3614,
+   "wave": 10.625,
+   "n": 8
+  },
+  "pizza:hothoney": {
+   "score": 0.4192,
+   "wave": 14.5,
+   "n": 8
+  },
+  "pizza:infernocalzone": {
+   "score": 0.4099,
+   "wave": 11.75,
+   "n": 8
+  },
+  "pizza:jerk": {
+   "score": 0.373,
+   "wave": 11.125,
+   "n": 8
+  },
+  "pizza:kebab": {
+   "score": 0.3766,
+   "wave": 10.625,
+   "n": 8
+  },
+  "pizza:kitchensink": {
+   "score": 0.3051,
+   "wave": 11,
+   "n": 8
+  },
+  "pizza:krakenshoard": {
+   "score": 0.534,
+   "wave": 14.375,
+   "n": 8
+  },
+  "pizza:labyrinthlasagne": {
+   "score": 0.1844,
+   "wave": 9.625,
+   "n": 8
+  },
+  "pizza:lahmacun": {
+   "score": 0.4482,
+   "wave": 13.25,
+   "n": 8
+  },
+  "pizza:lodgefondue": {
+   "score": 0.2246,
+   "wave": 9.375,
+   "n": 8
+  },
+  "pizza:maccheese": {
+   "score": 0.5312,
+   "wave": 22.625,
+   "n": 8
+  },
+  "pizza:margherita": {
+   "score": 0.5249,
+   "wave": 13.75,
+   "n": 8
+  },
+  "pizza:marinara": {
+   "score": 0.3954,
+   "wave": 14,
+   "n": 8
+  },
+  "pizza:marrow": {
+   "score": 0.5252,
+   "wave": 16.375,
+   "n": 8
+  },
+  "pizza:marshmallow": {
+   "score": 0.8869,
+   "wave": 31.75,
+   "n": 8
+  },
+  "pizza:meat": {
+   "score": 0.411,
+   "wave": 13.75,
+   "n": 8
+  },
+  "pizza:mediterranean": {
+   "score": 0.291,
+   "wave": 10.5,
+   "n": 8
+  },
+  "pizza:meteorite": {
+   "score": 0.2532,
+   "wave": 9.375,
+   "n": 8
+  },
+  "pizza:midnightslice": {
+   "score": 0.2904,
+   "wave": 9.25,
+   "n": 8
+  },
+  "pizza:mooncheese": {
+   "score": 0.6519,
+   "wave": 17.875,
+   "n": 8
+  },
+  "pizza:mysterymeat": {
+   "score": 0.2516,
+   "wave": 10.5,
+   "n": 8
+  },
+  "pizza:napoletana": {
+   "score": 0.4045,
+   "wave": 10.125,
+   "n": 8
+  },
+  "pizza:napolidoc": {
+   "score": 0.4344,
+   "wave": 14,
+   "n": 8
+  },
+  "pizza:nduja": {
+   "score": 0.209,
+   "wave": 9.375,
+   "n": 8
+  },
+  "pizza:nightshift": {
+   "score": 0.4487,
+   "wave": 12.75,
+   "n": 8
+  },
+  "pizza:nonnasecret": {
+   "score": 0.372,
+   "wave": 14.25,
+   "n": 8
+  },
+  "pizza:nonnasmasterpiece": {
+   "score": 0.6109,
+   "wave": 21.125,
+   "n": 8
+  },
+  "pizza:nyslice": {
+   "score": 0.2101,
+   "wave": 9.375,
+   "n": 8
+  },
+  "pizza:okonomiyaki": {
+   "score": 0.5407,
+   "wave": 16.625,
+   "n": 8
+  },
+  "pizza:oldtowntarte": {
+   "score": 0.2596,
+   "wave": 10.75,
+   "n": 8
+  },
+  "pizza:olympian": {
+   "score": 0.543,
+   "wave": 16.625,
+   "n": 8
+  },
+  "pizza:ovenbetweenworlds": {
+   "score": 0.3739,
+   "wave": 10.875,
+   "n": 8
+  },
+  "pizza:oyster": {
+   "score": 0.4817,
+   "wave": 15.25,
+   "n": 8
+  },
+  "pizza:peelcollector": {
+   "score": 0.3475,
+   "wave": 11.625,
+   "n": 8
+  },
+  "pizza:pepperoni": {
+   "score": 0.4635,
+   "wave": 12.25,
+   "n": 8
+  },
+  "pizza:perfectpie": {
+   "score": 0.5368,
+   "wave": 16.5,
+   "n": 8
+  },
+  "pizza:pesto": {
+   "score": 0.2996,
+   "wave": 9.625,
+   "n": 8
+  },
+  "pizza:phantomwaltz": {
+   "score": 0.2794,
+   "wave": 10.375,
+   "n": 8
+  },
+  "pizza:philly": {
+   "score": 0.4217,
+   "wave": 11.875,
+   "n": 8
+  },
+  "pizza:pickle": {
+   "score": 0.7789,
+   "wave": 26,
+   "n": 8
+  },
+  "pizza:pigeoncatch": {
+   "score": 0.2757,
+   "wave": 12.5,
+   "n": 8
+  },
+  "pizza:pinata": {
+   "score": 0.2797,
+   "wave": 10,
+   "n": 8
+  },
+  "pizza:pirate": {
+   "score": 0.4855,
+   "wave": 14,
+   "n": 8
+  },
+  "pizza:pomodori": {
+   "score": 0.5121,
+   "wave": 13.125,
+   "n": 8
+  },
+  "pizza:porcini": {
+   "score": 0.4083,
+   "wave": 10.625,
+   "n": 8
+  },
+  "pizza:proprietorsdeed": {
+   "score": 0.3909,
+   "wave": 14.625,
+   "n": 8
+  },
+  "pizza:prosciutto": {
+   "score": 0.5198,
+   "wave": 15.875,
+   "n": 8
+  },
+  "pizza:pugliese": {
+   "score": 0.1412,
+   "wave": 8.75,
+   "n": 8
+  },
+  "pizza:pumpkin": {
+   "score": 0.5278,
+   "wave": 12.375,
+   "n": 8
+  },
+  "pizza:puttanesca": {
+   "score": 0.4923,
+   "wave": 12.125,
+   "n": 8
+  },
+  "pizza:queensglide": {
+   "score": 0.3001,
+   "wave": 9.5,
+   "n": 8
+  },
+  "pizza:raclette": {
+   "score": 0.294,
+   "wave": 10.75,
+   "n": 8
+  },
+  "pizza:ragnarok": {
+   "score": 0.6701,
+   "wave": 20.375,
+   "n": 8
+  },
+  "pizza:rainbowbridge": {
+   "score": 0.5734,
+   "wave": 15.75,
+   "n": 8
+  },
+  "pizza:rinkpretzel": {
+   "score": 0.5162,
+   "wave": 15.5,
+   "n": 8
+  },
+  "pizza:roarroast": {
+   "score": 0.2959,
+   "wave": 12.75,
+   "n": 8
+  },
+  "pizza:romana": {
+   "score": 0.2587,
+   "wave": 12.875,
+   "n": 8
+  },
+  "pizza:rooftoprosemary": {
+   "score": 0.6872,
+   "wave": 22.125,
+   "n": 8
+  },
+  "pizza:royalwedding": {
+   "score": 0.2839,
+   "wave": 9.75,
+   "n": 8
+  },
+  "pizza:saffronlobster": {
+   "score": 0.4551,
+   "wave": 14.25,
+   "n": 8
+  },
+  "pizza:salmon": {
+   "score": 0.6567,
+   "wave": 18.25,
+   "n": 8
+  },
+  "pizza:salsiccia": {
+   "score": 0.6492,
+   "wave": 22,
+   "n": 8
+  },
+  "pizza:sandcastlecitadel": {
+   "score": 0.8583,
+   "wave": 28.375,
+   "n": 8
+  },
+  "pizza:sandcastlesundae": {
+   "score": 0.8735,
+   "wave": 30,
+   "n": 8
+  },
+  "pizza:seafood": {
+   "score": 0.5832,
+   "wave": 19.25,
+   "n": 8
+  },
+  "pizza:seance": {
+   "score": 0.3202,
+   "wave": 11.5,
+   "n": 8
+  },
+  "pizza:seasidefritto": {
+   "score": 0.5132,
+   "wave": 13.5,
+   "n": 8
+  },
+  "pizza:secondrise": {
+   "score": 0.176,
+   "wave": 8.875,
+   "n": 8
+  },
+  "pizza:serpentscoil": {
+   "score": 0.2977,
+   "wave": 10.5,
+   "n": 8
+  },
+  "pizza:sicilian": {
+   "score": 0.4839,
+   "wave": 13.625,
+   "n": 8
+  },
+  "pizza:silverservice": {
+   "score": 0.6648,
+   "wave": 20.375,
+   "n": 8
+  },
+  "pizza:sirenssong": {
+   "score": 0.4816,
+   "wave": 15.5,
+   "n": 8
+  },
+  "pizza:skaldssaga": {
+   "score": 0.2485,
+   "wave": 10.625,
+   "n": 8
+  },
+  "pizza:slayer": {
+   "score": 0.3526,
+   "wave": 10.875,
+   "n": 8
+  },
+  "pizza:sloppyjoe": {
+   "score": 0.4346,
+   "wave": 12,
+   "n": 8
+  },
+  "pizza:smores": {
+   "score": 0.6806,
+   "wave": 24.875,
+   "n": 8
+  },
+  "pizza:snowballpie": {
+   "score": 0.5164,
+   "wave": 16.875,
+   "n": 8
+  },
+  "pizza:speedslice": {
+   "score": 0.5368,
+   "wave": 16.375,
+   "n": 8
+  },
+  "pizza:spinach": {
+   "score": 0.3552,
+   "wave": 10.875,
+   "n": 8
+  },
+  "pizza:squidinknero": {
+   "score": 0.4639,
+   "wave": 15,
+   "n": 8
+  },
+  "pizza:stagioni": {
+   "score": 0.4377,
+   "wave": 11.875,
+   "n": 8
+  },
+  "pizza:stargazer": {
+   "score": 0.4263,
+   "wave": 11.75,
+   "n": 8
+  },
+  "pizza:starspangled": {
+   "score": 0.3836,
+   "wave": 12,
+   "n": 8
+  },
+  "pizza:steambun": {
+   "score": 0.5967,
+   "wave": 20.375,
+   "n": 8
+  },
+  "pizza:stromboli": {
+   "score": 0.304,
+   "wave": 10.25,
+   "n": 8
+  },
+  "pizza:surtrsember": {
+   "score": 0.344,
+   "wave": 13.375,
+   "n": 8
+  },
+  "pizza:taco": {
+   "score": 0.4275,
+   "wave": 12.875,
+   "n": 8
+  },
+  "pizza:taglio": {
+   "score": 0.2809,
+   "wave": 9.875,
+   "n": 8
+  },
+  "pizza:tandoori": {
+   "score": 0.2101,
+   "wave": 9.375,
+   "n": 8
+  },
+  "pizza:thermidor": {
+   "score": 0.4131,
+   "wave": 14.625,
+   "n": 8
+  },
+  "pizza:thousand": {
+   "score": 0.5346,
+   "wave": 20.25,
+   "n": 8
+  },
+  "pizza:threeheaded": {
+   "score": 0.5323,
+   "wave": 16.125,
+   "n": 8
+  },
+  "pizza:tidaltiki": {
+   "score": 0.5022,
+   "wave": 17.125,
+   "n": 8
+  },
+  "pizza:tikka": {
+   "score": 0.5156,
+   "wave": 14.625,
+   "n": 8
+  },
+  "pizza:trexribs": {
+   "score": 0.4647,
+   "wave": 12.25,
+   "n": 8
+  },
+  "pizza:triplecrown": {
+   "score": 0.6292,
+   "wave": 18.625,
+   "n": 8
+  },
+  "pizza:truffle": {
+   "score": 0.2173,
+   "wave": 9.625,
+   "n": 8
+  },
+  "pizza:tunasweetcorn": {
+   "score": 0.3475,
+   "wave": 9.75,
+   "n": 8
+  },
+  "pizza:unicorn": {
+   "score": 0.4833,
+   "wave": 15.375,
+   "n": 8
+  },
+  "pizza:untouchable": {
+   "score": 0.8878,
+   "wave": 33,
+   "n": 8
+  },
+  "pizza:valhallafeast": {
+   "score": 0.3224,
+   "wave": 11,
+   "n": 8
+  },
+  "pizza:veggie": {
+   "score": 0.1548,
+   "wave": 8.625,
+   "n": 8
+  },
+  "pizza:veggiesupreme": {
+   "score": 0.1548,
+   "wave": 8.625,
+   "n": 8
+  },
+  "pizza:veryfirstslice": {
+   "score": 0.2218,
+   "wave": 9.875,
+   "n": 8
+  },
+  "pizza:victorylap": {
+   "score": 0.3649,
+   "wave": 13.375,
+   "n": 8
+  },
+  "pizza:volcano": {
+   "score": 0.5452,
+   "wave": 17,
+   "n": 8
+  },
+  "pizza:wagyu": {
+   "score": 0.2412,
+   "wave": 10.125,
+   "n": 8
+  },
+  "pizza:whitepie": {
+   "score": 0.2738,
+   "wave": 9.5,
+   "n": 8
+  },
+  "pizza:witchinghour": {
+   "score": 0.5463,
+   "wave": 20.625,
+   "n": 8
+  },
+  "pizza:yetiigloo": {
+   "score": 0.4489,
+   "wave": 11.75,
+   "n": 8
+  },
+  "place:beach": {
+   "score": 0.3907,
+   "wave": 13.625,
+   "n": 8
+  },
+  "place:bifrost": {
+   "score": 0.5159,
+   "wave": 12.5,
+   "n": 8
+  },
+  "place:cellar": {
+   "score": 0.659,
+   "wave": 21.25,
+   "n": 8
+  },
+  "place:diner": {
+   "score": 0.4211,
+   "wave": 12.25,
+   "n": 8
+  },
+  "place:doomlab": {
+   "score": 0.3013,
+   "wave": 10.375,
+   "n": 8
+  },
+  "place:firstpizzeria": {
+   "score": 0.3124,
+   "wave": 11,
+   "n": 8
+  },
+  "place:gotham": {
+   "score": 0.6027,
+   "wave": 17.375,
+   "n": 8
+  },
+  "place:hotgates": {
+   "score": 0.6625,
+   "wave": 19.875,
+   "n": 8
+  },
+  "place:jotunheim": {
+   "score": 0.472,
+   "wave": 18.5,
+   "n": 8
+  },
+  "place:kitchen": {
+   "score": 0.3828,
+   "wave": 11.875,
+   "n": 8
+  },
+  "place:labyrinth": {
+   "score": 0.4322,
+   "wave": 14.625,
+   "n": 8
+  },
+  "place:lodge": {
+   "score": 0.5326,
+   "wave": 16.25,
+   "n": 8
+  },
+  "place:metropizza": {
+   "score": 0.5214,
+   "wave": 15,
+   "n": 8
+  },
+  "place:oldtown": {
+   "score": 0.5072,
+   "wave": 13.125,
+   "n": 8
+  },
+  "place:oven": {
+   "score": 0.8221,
+   "wave": 29.125,
+   "n": 8
+  },
+  "place:pier": {
+   "score": 0.4315,
+   "wave": 14.125,
+   "n": 8
+  },
+  "place:rink": {
+   "score": 0.605,
+   "wave": 20,
+   "n": 8
+  },
+  "place:rooftop": {
+   "score": 0.6532,
+   "wave": 15.625,
+   "n": 8
+  },
+  "place:slopes": {
+   "score": 0.7155,
+   "wave": 22.625,
+   "n": 8
+  },
+  "place:space": {
+   "score": 0.413,
+   "wave": 15.375,
+   "n": 8
+  },
+  "place:tartarus": {
+   "score": 0.3382,
+   "wave": 13.875,
+   "n": 8
+  },
+  "place:trattoria": {
+   "score": 0.2091,
+   "wave": 9.625,
+   "n": 8
+  },
+  "ruby": {
+   "score": 0.2948,
+   "wave": 13.125,
+   "n": 8
+  },
+  "sapphire": {
+   "score": 0.6011,
+   "wave": 17.625,
+   "n": 8
+  },
+  "silver": {
+   "score": 0.3559,
+   "wave": 11.125,
+   "n": 8
+  },
+  "topping:saffroncrown": {
+   "score": 0.6284,
+   "wave": 19.375,
+   "n": 8
+  },
+  "ultra:blackdiamond": {
+   "score": 0.7167,
+   "wave": 22,
+   "n": 8
+  },
+  "ultra:cosmic": {
+   "score": 0.6444,
+   "wave": 18.875,
+   "n": 8
+  },
+  "ultra:crownjewel": {
+   "score": 0.952,
+   "wave": 36.375,
+   "n": 8
+  },
+  "ultra:goldfeather": {
+   "score": 0.6846,
+   "wave": 17.125,
+   "n": 8
+  },
+  "ultra:opal": {
+   "score": 0.5211,
+   "wave": 14,
+   "n": 8
+  },
+  "ultra:platinum": {
+   "score": 0.5695,
+   "wave": 19,
+   "n": 8
+  },
+  "ultra:prism": {
+   "score": 0.5247,
+   "wave": 12.75,
+   "n": 8
+  },
+  "ultra:rosegold": {
+   "score": 0.6258,
+   "wave": 17.875,
+   "n": 8
+  },
+  "zombie:alienal": {
+   "score": 0.7757,
+   "wave": 25.375,
+   "n": 8
+  },
+  "zombie:antenna": {
+   "score": 0.6897,
+   "wave": 24.5,
+   "n": 8
+  },
+  "zombie:archer": {
+   "score": 0.6272,
+   "wave": 17.625,
+   "n": 8
+  },
+  "zombie:arthur": {
+   "score": 0.6906,
+   "wave": 18.875,
+   "n": 8
+  },
+  "zombie:baby": {
+   "score": 0.6579,
+   "wave": 20.875,
+   "n": 8
+  },
+  "zombie:batfeet": {
+   "score": 0.7745,
+   "wave": 30.625,
+   "n": 8
+  },
+  "zombie:bella": {
+   "score": 0.5467,
+   "wave": 15.75,
+   "n": 8
+  },
+  "zombie:berserker": {
+   "score": 0.6411,
+   "wave": 21.875,
+   "n": 8
+  },
+  "zombie:bill": {
+   "score": 0.627,
+   "wave": 23.625,
+   "n": 8
+  },
+  "zombie:bob": {
+   "score": 0.5432,
+   "wave": 13.75,
+   "n": 8
+  },
+  "zombie:boot": {
+   "score": 0.831,
+   "wave": 29.125,
+   "n": 8
+  },
+  "zombie:bowling": {
+   "score": 0.6674,
+   "wave": 18.875,
+   "n": 8
+  },
+  "zombie:bunny": {
+   "score": 0.7114,
+   "wave": 24.125,
+   "n": 8
+  },
+  "zombie:cavalry": {
+   "score": 0.7745,
+   "wave": 26,
+   "n": 8
+  },
+  "zombie:chariot": {
+   "score": 0.5694,
+   "wave": 19,
+   "n": 8
+  },
+  "zombie:chimney": {
+   "score": 0.7345,
+   "wave": 24.125,
+   "n": 8
+  },
+  "zombie:clara": {
+   "score": 0.6394,
+   "wave": 17.625,
+   "n": 8
+  },
+  "zombie:clown": {
+   "score": 0.5422,
+   "wave": 17.75,
+   "n": 8
+  },
+  "zombie:clyde": {
+   "score": 0.7633,
+   "wave": 30.625,
+   "n": 8
+  },
+  "zombie:coconut": {
+   "score": 0.6995,
+   "wave": 21.5,
+   "n": 8
+  },
+  "zombie:comet": {
+   "score": 0.6284,
+   "wave": 18.25,
+   "n": 8
+  },
+  "zombie:cowboy": {
+   "score": 0.8262,
+   "wave": 32.5,
+   "n": 8
+  },
+  "zombie:crabby": {
+   "score": 0.8491,
+   "wave": 30.5,
+   "n": 8
+  },
+  "zombie:crusty": {
+   "score": 0.5961,
+   "wave": 22.25,
+   "n": 8
+  },
+  "zombie:cyclops": {
+   "score": 0.7817,
+   "wave": 28,
+   "n": 8
+  },
+  "zombie:dad": {
+   "score": 0.7992,
+   "wave": 27.25,
+   "n": 8
+  },
+  "zombie:dino": {
+   "score": 0.5636,
+   "wave": 17.5,
+   "n": 8
+  },
+  "zombie:disco": {
+   "score": 0.5053,
+   "wave": 15.75,
+   "n": 8
+  },
+  "zombie:doughtoes": {
+   "score": 0.6437,
+   "wave": 18.875,
+   "n": 8
+  },
+  "zombie:dwarfboot": {
+   "score": 0.9545,
+   "wave": 39,
+   "n": 8
+  },
+  "zombie:echobot": {
+   "score": 0.8362,
+   "wave": 32.5,
+   "n": 8
+  },
+  "zombie:echoclown": {
+   "score": 0.5529,
+   "wave": 22.375,
+   "n": 8
+  },
+  "zombie:echocowboy": {
+   "score": 0.791,
+   "wave": 29.25,
+   "n": 8
+  },
+  "zombie:elephant": {
+   "score": 0.6761,
+   "wave": 20.25,
+   "n": 8
+  },
+  "zombie:espresso": {
+   "score": 0.5031,
+   "wave": 14.875,
+   "n": 8
+  },
+  "zombie:fireside": {
+   "score": 0.4538,
+   "wave": 12.25,
+   "n": 8
+  },
+  "zombie:flipflop": {
+   "score": 0.6149,
+   "wave": 21.375,
+   "n": 8
+  },
+  "zombie:flipper": {
+   "score": 0.5056,
+   "wave": 12.25,
+   "n": 8
+  },
+  "zombie:fred": {
+   "score": 0.4407,
+   "wave": 14.25,
+   "n": 8
+  },
+  "zombie:frostgiant": {
+   "score": 0.9214,
+   "wave": 38.375,
+   "n": 8
+  },
+  "zombie:fruitfly": {
+   "score": 0.7209,
+   "wave": 23,
+   "n": 8
+  },
+  "zombie:frycook": {
+   "score": 0.5941,
+   "wave": 13.75,
+   "n": 8
+  },
+  "zombie:garlicgary": {
+   "score": 0.6555,
+   "wave": 20.875,
+   "n": 8
+  },
+  "zombie:golden": {
+   "score": 0.5431,
+   "wave": 21.125,
+   "n": 8
+  },
+  "zombie:goon": {
+   "score": 0.766,
+   "wave": 28,
+   "n": 8
+  },
+  "zombie:graffiti": {
+   "score": 0.7055,
+   "wave": 20.875,
+   "n": 8
+  },
+  "zombie:gravity": {
+   "score": 0.7172,
+   "wave": 24.625,
+   "n": 8
+  },
+  "zombie:gus": {
+   "score": 0.6267,
+   "wave": 22.875,
+   "n": 8
+  },
+  "zombie:gymbro": {
+   "score": 0.791,
+   "wave": 24.625,
+   "n": 8
+  },
+  "zombie:harold": {
+   "score": 0.5561,
+   "wave": 17.75,
+   "n": 8
+  },
+  "zombie:harpy": {
+   "score": 0.6071,
+   "wave": 19,
+   "n": 8
+  },
+  "zombie:henchman": {
+   "score": 0.6411,
+   "wave": 19.625,
+   "n": 8
+  },
+  "zombie:hiking": {
+   "score": 0.7792,
+   "wave": 26.75,
+   "n": 8
+  },
+  "zombie:hottub": {
+   "score": 0.6119,
+   "wave": 20.25,
+   "n": 8
+  },
+  "zombie:jetpack": {
+   "score": 0.7533,
+   "wave": 24,
+   "n": 8
+  },
+  "zombie:jingle": {
+   "score": 0.5042,
+   "wave": 14.375,
+   "n": 8
+  },
+  "zombie:jukebox": {
+   "score": 0.751,
+   "wave": 25.375,
+   "n": 8
+  },
+  "zombie:ketchup": {
+   "score": 0.776,
+   "wave": 28,
+   "n": 8
+  },
+  "zombie:lava": {
+   "score": 0.5134,
+   "wave": 14.5,
+   "n": 8
+  },
+  "zombie:lifeguard": {
+   "score": 0.7002,
+   "wave": 30.625,
+   "n": 8
+  },
+  "zombie:magnet": {
+   "score": 0.6754,
+   "wave": 19.5,
+   "n": 8
+  },
+  "zombie:mime": {
+   "score": 0.5442,
+   "wave": 18.25,
+   "n": 8
+  },
+  "zombie:mimic": {
+   "score": 0.5914,
+   "wave": 20.125,
+   "n": 8
+  },
+  "zombie:mitosis": {
+   "score": 0.6782,
+   "wave": 26.75,
+   "n": 8
+  },
+  "zombie:moe": {
+   "score": 0.5412,
+   "wave": 12.5,
+   "n": 8
+  },
+  "zombie:moose": {
+   "score": 0.687,
+   "wave": 19.5,
+   "n": 8
+  },
+  "zombie:muspel": {
+   "score": 0.7121,
+   "wave": 22.875,
+   "n": 8
+  },
+  "zombie:neon": {
+   "score": 0.7354,
+   "wave": 25.625,
+   "n": 8
+  },
+  "zombie:parkour": {
+   "score": 0.3904,
+   "wave": 13.375,
+   "n": 8
+  },
+  "zombie:patty": {
+   "score": 0.7109,
+   "wave": 23.875,
+   "n": 8
+  },
+  "zombie:pete": {
+   "score": 0.8233,
+   "wave": 29,
+   "n": 8
+  },
+  "zombie:pigeon": {
+   "score": 0.7418,
+   "wave": 28,
+   "n": 8
+  },
+  "zombie:pogo": {
+   "score": 0.5203,
+   "wave": 17,
+   "n": 8
+  },
+  "zombie:quack": {
+   "score": 0.9594,
+   "wave": 39,
+   "n": 8
+  },
+  "zombie:rainy": {
+   "score": 0.6129,
+   "wave": 17,
+   "n": 8
+  },
+  "zombie:raven": {
+   "score": 0.801,
+   "wave": 27.25,
+   "n": 8
+  },
+  "zombie:riot": {
+   "score": 0.5738,
+   "wave": 17.375,
+   "n": 8
+  },
+  "zombie:rita": {
+   "score": 0.5804,
+   "wave": 17,
+   "n": 8
+  },
+  "zombie:robo": {
+   "score": 0.7397,
+   "wave": 25.75,
+   "n": 8
+  },
+  "zombie:robosock": {
+   "score": 0.6664,
+   "wave": 22.125,
+   "n": 8
+  },
+  "zombie:rover": {
+   "score": 0.6199,
+   "wave": 14.375,
+   "n": 8
+  },
+  "zombie:sandy": {
+   "score": 0.5194,
+   "wave": 17.625,
+   "n": 8
+  },
+  "zombie:sasha": {
+   "score": 0.653,
+   "wave": 20.25,
+   "n": 8
+  },
+  "zombie:satrap": {
+   "score": 0.5418,
+   "wave": 17.5,
+   "n": 8
+  },
+  "zombie:satyr": {
+   "score": 0.9576,
+   "wave": 39,
+   "n": 8
+  },
+  "zombie:saucysal": {
+   "score": 0.6351,
+   "wave": 21.625,
+   "n": 8
+  },
+  "zombie:seaweed": {
+   "score": 0.7891,
+   "wave": 28.375,
+   "n": 8
+  },
+  "zombie:shieldmaiden": {
+   "score": 0.9502,
+   "wave": 38.75,
+   "n": 8
+  },
+  "zombie:siren": {
+   "score": 0.8107,
+   "wave": 32.875,
+   "n": 8
+  },
+  "zombie:skald": {
+   "score": 0.7934,
+   "wave": 29.375,
+   "n": 8
+  },
+  "zombie:skate": {
+   "score": 0.8708,
+   "wave": 31.125,
+   "n": 8
+  },
+  "zombie:skateboard": {
+   "score": 0.7063,
+   "wave": 20.875,
+   "n": 8
+  },
+  "zombie:skier": {
+   "score": 0.622,
+   "wave": 22,
+   "n": 8
+  },
+  "zombie:sneaker": {
+   "score": 0.5239,
+   "wave": 14.125,
+   "n": 8
+  },
+  "zombie:snowshoe": {
+   "score": 0.6248,
+   "wave": 18.25,
+   "n": 8
+  },
+  "zombie:sock": {
+   "score": 0.5442,
+   "wave": 18.75,
+   "n": 8
+  },
+  "zombie:spartan": {
+   "score": 0.53,
+   "wave": 18.75,
+   "n": 8
+  },
+  "zombie:spidersocks": {
+   "score": 0.5783,
+   "wave": 17.875,
+   "n": 8
+  },
+  "zombie:stan": {
+   "score": 0.5447,
+   "wave": 13.75,
+   "n": 8
+  },
+  "zombie:starlight": {
+   "score": 0.5136,
+   "wave": 15.75,
+   "n": 8
+  },
+  "zombie:stompalot": {
+   "score": 0.68,
+   "wave": 21.5,
+   "n": 8
+  },
+  "zombie:striker": {
+   "score": 0.6238,
+   "wave": 18.375,
+   "n": 8
+  },
+  "zombie:sue": {
+   "score": 0.7922,
+   "wave": 28,
+   "n": 8
+  },
+  "zombie:surfsully": {
+   "score": 0.7019,
+   "wave": 25.5,
+   "n": 8
+  },
+  "zombie:tappy": {
+   "score": 0.8319,
+   "wave": 29.5,
+   "n": 8
+  },
+  "zombie:thief": {
+   "score": 0.5705,
+   "wave": 19.625,
+   "n": 8
+  },
+  "zombie:tidepool": {
+   "score": 0.4322,
+   "wave": 15.5,
+   "n": 8
+  },
+  "zombie:tina": {
+   "score": 0.7547,
+   "wave": 28,
+   "n": 8
+  },
+  "zombie:titantoes": {
+   "score": 0.7862,
+   "wave": 27.25,
+   "n": 8
+  },
+  "zombie:tony": {
+   "score": 0.5844,
+   "wave": 19.375,
+   "n": 8
+  },
+  "zombie:troll": {
+   "score": 0.8189,
+   "wave": 29.875,
+   "n": 8
+  },
+  "zombie:valkyrie": {
+   "score": 0.8208,
+   "wave": 30.75,
+   "n": 8
+  },
+  "zombie:waffle": {
+   "score": 0.9063,
+   "wave": 39,
+   "n": 8
+  },
+  "zombie:waiter": {
+   "score": 0.854,
+   "wave": 35.75,
+   "n": 8
+  },
+  "zombie:wally": {
+   "score": 0.669,
+   "wave": 27.125,
+   "n": 8
+  },
+  "zombie:wendy": {
+   "score": 0.5586,
+   "wave": 19,
+   "n": 8
+  },
+  "zombie:wolfpup": {
+   "score": 0.7053,
+   "wave": 23.125,
+   "n": 8
+  },
+  "zombie:xeno": {
+   "score": 0.765,
+   "wave": 22.75,
+   "n": 8
+  }
+ }
+}

@@ -179,6 +179,19 @@ export function installDevTools(game: Phaser.Game): void {
     /** The content rules CLAUDE.md asks of anything new (src/devContentAudit.ts): peels' abilities, the fights' howTo,
      *  names, info and phase cards, every place's and fight's own music, the undead marked, each Legendary's parts. */
     contentProblems: async () => (await import('./devContentAudit')).contentProblems(),
+    /** Every peel's rank, counted by role and grade (src/game/peelRanks.ts): the golden check's summary line. */
+    peelRanks: async () => {
+      const { PEELS } = await import('./game/peels');
+      const { peelGrade, peelRole } = await import('./game/peelRanks');
+      const by: Record<string, Record<string, number>> = {};
+      for (const p of PEELS) {
+        const r = peelRole(p.id) ?? 'none';
+        by[r] ??= {};
+        const g = peelGrade(p.id) ?? 'none';
+        by[r][g] = (by[r][g] ?? 0) + 1;
+      }
+      return { peels: PEELS.length, by };
+    },
     /** With the shop open: every topping's card text, all levels, both heats, that doesn't fit a shop card's 4-line
      *  text block in one of the shop's layouts (empty: all fit). */
     cardTextFit: async () => (await import('./devCardText')).fit(),

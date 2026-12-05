@@ -9,7 +9,7 @@
 //                              rows, at desktop and phone size, and every peel's generated ability line fits the
 //                              Peel Locker and every foot's generated trait lines the new-foot card (both sizes);
 //                              every topping and pizza in its role's file (src/devItemRoles.ts); the effects audit (src/devEffectsAudit.ts); and the content
-//                              rules (src/devContentAudit.ts: every peel's ability, every signature's words from
+//                              rules (src/devContentAudit.ts: every peel's ability, role and grade, every signature's words from
 //                              its move's numbers, every fight's howTo and phase
 //                              cards, every place's and fight's own music, the undead marked, every Legendary's
 //                              parts) (exit 1 on any problem)
@@ -148,6 +148,10 @@ try {
   const content = await evalJs('return F.contentProblems()');
   contentProblems.push(...content);
   console.log(`Content: ${content.length ? `${content.length} problem(s)` : 'every peel, fight, place and Legendary has its parts'}`);
+  // the peels' ranks (src/game/peelRanks.ts; a missing role or grade is a content problem above)
+  const ranks = await evalJs('return F.peelRanks()');
+  const order = ['EX', 'S', 'A', 'B', 'C', 'D', 'none'];
+  console.log(`Peel ranks: ${ranks.peels} peels; ${Object.entries(ranks.by).map(([r, g]) => `${r} ${order.filter((k) => g[k]).map((k) => `${k} ${g[k]}`).join(' ')}`).join('; ')}`);
   await evalJs(`F.startGame({ upgrades: {}, coins: 500, wave: 12, intros: false, seed: 1 });
     for (let i = 0; i < 200 && !document.querySelector('.shop2 .cards .card'); i++) await new Promise((r) => setTimeout(r, 50));
     await new Promise((r) => setTimeout(r, 800)); return true`);

@@ -1,6 +1,8 @@
 // Dev-only: the content rules CLAUDE.md asks of anything new a player can meet, as a check. `npm run golden` (so
 // `npm run check`) runs it on a live Game scene (F.contentProblems()) and fails on any problem:
 // - every peel but the Classic has its own ability in ABILITIES (src/game/abilities.ts);
+// - every peel has a role and a measured grade (src/game/peelRanks.ts, the table src/data/peelGrades.ts), the table
+//   grades no peel that isn't one, and no role override says what the derivation already does;
 // - every signature move's words are its Says (src/game/says.ts): no number written into them (each is a slot from
 //   its table, the numbers its code reads: src/data/moveNums.ts), every slot in its table, and a move's words read
 //   its own move's table;
@@ -33,6 +35,7 @@ import { LEGEND_LOOK } from './game/legendary';
 import { NEMESES } from './game/nemesis';
 import { AURAS, SIGNATURES } from './game/pizzaAlive';
 import { PEELS } from './game/peels';
+import { peelRankProblems } from './game/peelRanks';
 import { LOCATION_AMBIENCE, LOCATION_MUSIC } from './game/Run';
 import { audio } from './systems/audio';
 
@@ -53,6 +56,7 @@ export function contentProblems(): string[] {
   const out: string[] = [];
   // ——— peels ———
   for (const id of peelsWithoutAbility(PEELS.map((p) => p.id))) out.push(`peel ${id} has no ability (it falls back to the Peel Slam): add it to ABILITIES in src/game/abilities.ts`);
+  out.push(...peelRankProblems(PEELS.map((p) => p.id)));
   // ——— signature words ———
   for (const p of PEELS) {
     const a = ABILITIES[p.id];
