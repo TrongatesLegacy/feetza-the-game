@@ -44,6 +44,9 @@ export interface FootFx {
   /** The pizza it stomped burns another slice (the 'scorch' trait, a moment after the stomp). Return true if it played
    * its own sound (then the stock fire sound is skipped). */
   scorch?(a: Arena, f: Foot): boolean;
+  /** Its stink cloud filled and spoiled a slice (the 'stink' trait). Return true if it played its own sound (then the
+   * stock squelch is skipped). */
+  stink?(a: Arena, f: Foot): boolean;
   /** Return true to cancel a killing blow (the foot stays on 1 HP or whatever the hook sets). */
   spare?(a: Arena, f: Foot, source: string): boolean;
 }
@@ -63,6 +66,7 @@ for (const [id, h] of Object.entries(CORE_FOOT_FX)) {
     parry: h.parry && ((a, f) => h.parry!(a.core, f)),
     steal: h.steal && ((a, f, n) => h.steal!(a.core, f, n)),
     scorch: h.scorch && ((a, f) => h.scorch!(a.core, f)),
+    stink: h.stink && ((a, f) => h.stink!(a.core, f)),
     spare: h.spare && ((a, f, source) => h.spare!(a.core, f, source as Src)),
   };
 }
@@ -114,6 +118,9 @@ export const contentFx = {
   },
   scorch(a: Arena, f: Foot): boolean {
     return FEET[f.type.id]?.scorch?.(a, f) ?? false;
+  },
+  stink(a: Arena, f: Foot): boolean {
+    return FEET[f.type.id]?.stink?.(a, f) ?? false;
   },
   kill(a: Arena, f: Foot): void {
     if (current !== null) {

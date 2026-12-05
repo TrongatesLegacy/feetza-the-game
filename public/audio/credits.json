@@ -12847,5 +12847,424 @@
     "license": "CC0 1.0",
     "url": "https://creativecommons.org/publicdomain/zero/1.0/",
     "notes": "Roar Roast's perk: the Alpine Lodge's hearth roaring up the chimney, a low rough growl of flame, a rush of filtered noise opening up, a thump and the logs crackling after; synthesized (scripts/pizza-sfx/legends.py)"
+  },
+  {
+    "file": "sfx_meatmalletspawn.mp3",
+    "title": "Heavy Footstep 4",
+    "author": "Sabacky (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/Sabacky/sounds/766396/",
+    "notes": "Meat Mallet Boots: a heavy boot coming down, its steel cap ringing (as it arrives); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): a heavy footstep pitched down, a metal plate hit and a meat slap. This source: the footstep; trimmed, pitch-shifted and layered",
+    "attribution": "\"Heavy Footstep 4\" by Sabacky (freesound.org), https://freesound.org/people/Sabacky/sounds/766396/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_meatmalletspawn.mp3",
+    "title": "Metal Plate Hit 1",
+    "author": "loganzsound (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/loganzsound/sounds/784152/",
+    "notes": "Meat Mallet Boots: a heavy boot coming down, its steel cap ringing: the cap ringing; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_meatmalletspawn.mp3",
+    "title": "Meat Slap 2",
+    "author": "magnuswaker (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/magnuswaker/sounds/540076/",
+    "notes": "Meat Mallet Boots: a heavy boot coming down, its steel cap ringing: the thwack; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_meatmallethurt.mp3",
+    "title": "Greasy Meat Slap",
+    "author": "Christopherderp (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Christopherderp/sounds/266890/",
+    "notes": "Meat Mallet Boots: a greasy thwack on steel and a grunt (smacked); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): a meat slap, a metal plate hit and a grunt. This source: the slap; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_meatmallethurt.mp3",
+    "title": "Metal Plate Hit 4",
+    "author": "loganzsound (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/loganzsound/sounds/784155/",
+    "notes": "Meat Mallet Boots: a greasy thwack on steel and a grunt: the steel; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_meatmallethurt.mp3",
+    "title": "Voice_AdultMale_PainGrunts_02.wav",
+    "author": "MrFossy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MrFossy/sounds/547202/",
+    "notes": "Meat Mallet Boots: a greasy thwack on steel and a grunt: the grunt; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_meatmallettender.mp3",
+    "title": "Metal Plate Hit 6",
+    "author": "loganzsound (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/loganzsound/sounds/784157/",
+    "notes": "Meat Mallet Boots: a cracked clang and a wet thwack as the last of its armour goes (TENDERISED!); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): two metal plate hits, one pitched up, and a meat slap. This source: the clang; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_meatmallettender.mp3",
+    "title": "Meat Slap 2",
+    "author": "magnuswaker (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/magnuswaker/sounds/540076/",
+    "notes": "Meat Mallet Boots: a cracked clang and a wet thwack as the last of its armour goes: the thwack; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_meatmallettender.mp3",
+    "title": "Metal Plate Hit 2",
+    "author": "loganzsound (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/loganzsound/sounds/784153/",
+    "notes": "Meat Mallet Boots: a cracked clang and a wet thwack as the last of its armour goes: the ring as it splits; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_meatmalletdie.mp3",
+    "title": "Voice_AdultMale_PainGrunts_11.wav",
+    "author": "MrFossy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MrFossy/sounds/547194/",
+    "notes": "Meat Mallet Boots: a groan, a heavy fall and its steel cap clanging (defeated); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): a grunt pitched down, a heavy footstep and two metal plate hits. This source: the groan; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_meatmalletdie.mp3",
+    "title": "Heavy Footstep 1",
+    "author": "Sabacky (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/Sabacky/sounds/766393/",
+    "notes": "Meat Mallet Boots: a groan, a heavy fall and its steel cap clanging: the fall; trimmed, pitch-shifted and layered",
+    "attribution": "\"Heavy Footstep 1\" by Sabacky (freesound.org), https://freesound.org/people/Sabacky/sounds/766393/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_meatmalletdie.mp3",
+    "title": "Metal Plate Hit 2",
+    "author": "loganzsound (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/loganzsound/sounds/784153/",
+    "notes": "Meat Mallet Boots: a groan, a heavy fall and its steel cap clanging: the clang; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_meatmalletdie.mp3",
+    "title": "Metal Plate Hit 4",
+    "author": "loganzsound (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/loganzsound/sounds/784155/",
+    "notes": "Meat Mallet Boots: a groan, a heavy fall and its steel cap clanging: the bounce; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ovenmittspawn.mp3",
+    "title": "Pan Hit 2.wav",
+    "author": "Kane53126 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Kane53126/sounds/257947/",
+    "notes": "Oven Mitt Mitch: a hot pan set down, its sizzle and the mitt rustling (as it arrives); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): a frying pan, a hot pan sizzling and a cloth rustle. This source: the pan; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ovenmittspawn.mp3",
+    "title": "hotpan.wav",
+    "author": "AlfredGoldman89 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/AlfredGoldman89/sounds/320772/",
+    "notes": "Oven Mitt Mitch: a hot pan set down, its sizzle and the mitt rustling: the sizzle; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ovenmittspawn.mp3",
+    "title": "Jacket/Cloth Rustle 3",
+    "author": "brandondelehoy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/brandondelehoy/sounds/494789/",
+    "notes": "Oven Mitt Mitch: a hot pan set down, its sizzle and the mitt rustling: the mitt; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ovenmitthurt.mp3",
+    "title": "Jacket/Cloth Rustle 8",
+    "author": "brandondelehoy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/brandondelehoy/sounds/494792/",
+    "notes": "Oven Mitt Mitch: a rustle, a grunt and a hiss (smacked); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): a cloth rustle, a grunt and a short sizzle. This source: the rustle; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ovenmitthurt.mp3",
+    "title": "Voice_AdultMale_PainGrunts_04.wav",
+    "author": "MrFossy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MrFossy/sounds/547200/",
+    "notes": "Oven Mitt Mitch: a rustle, a grunt and a hiss: the grunt; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ovenmitthurt.mp3",
+    "title": "Sizzle",
+    "author": "roboroo (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/roboroo/sounds/436791/",
+    "notes": "Oven Mitt Mitch: a rustle, a grunt and a hiss: the hiss; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ovenmittscorch.mp3",
+    "title": "Sizzle.wav",
+    "author": "CHEATSman115 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/CHEATSman115/sounds/234124/",
+    "notes": "Oven Mitt Mitch: a fat sizzle as the pizza it stomped singes (its scorch); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): two sizzles. This source: the sizzle; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ovenmittscorch.mp3",
+    "title": "Sizzle",
+    "author": "roboroo (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/roboroo/sounds/436791/",
+    "notes": "Oven Mitt Mitch: a fat sizzle as the pizza it stomped singes: the hiss; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ovenmittdie.mp3",
+    "title": "Voice_AdultMale_PainGrunts_11.wav",
+    "author": "MrFossy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MrFossy/sounds/547194/",
+    "notes": "Oven Mitt Mitch: a grunt, the pan clanging down and a last hiss (defeated); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): a grunt, a pan hit and a sizzle. This source: the grunt; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ovenmittdie.mp3",
+    "title": "Pan Hit.wav",
+    "author": "Kane53126 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Kane53126/sounds/257946/",
+    "notes": "Oven Mitt Mitch: a grunt, the pan clanging down and a last hiss: the pan; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ovenmittdie.mp3",
+    "title": "Sizzle",
+    "author": "roboroo (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/roboroo/sounds/436791/",
+    "notes": "Oven Mitt Mitch: a grunt, the pan clanging down and a last hiss: the hiss; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_cheeseclogspawn.mp3",
+    "title": "Squelching SFX [3]",
+    "author": "SoundDesignForYou (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/SoundDesignForYou/sounds/649977/",
+    "notes": "Stinky Cheese Clogs: a ripe squelch and a fly buzzing round it (as it arrives); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): a squelch pitched down and a fly. This source: the squelch; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_cheeseclogspawn.mp3",
+    "title": "Fly.wav",
+    "author": "JanzigDoplin (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/JanzigDoplin/sounds/670771/",
+    "notes": "Stinky Cheese Clogs: a ripe squelch and a fly buzzing round it: the fly; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_cheesecloghurt.mp3",
+    "title": "Squelching SFX [9]",
+    "author": "SoundDesignForYou (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/SoundDesignForYou/sounds/649978/",
+    "notes": "Stinky Cheese Clogs: a squelch (smacked); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): a squelch. This source: the squelch; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_cheeseclogstink.mp3",
+    "title": "Squelching SFX [1]",
+    "author": "SoundDesignForYou (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/SoundDesignForYou/sounds/649969/",
+    "notes": "Stinky Cheese Clogs: a long squelch and a disgusted \"eww\" as its stink spoils a slice; built from real recordings with ffmpeg (scripts/act4-sfx/build.py): a squelch and a disgusted voice, far under it. This source: the squelch; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_cheeseclogstink.mp3",
+    "title": "Yuck Eww Disgusted Male",
+    "author": "qubodup (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/qubodup/sounds/804623/",
+    "notes": "Stinky Cheese Clogs: a long squelch and a disgusted \"eww\" as its stink spoils a slice: the \"eww\"; trimmed, pitch-shifted and layered",
+    "attribution": "\"Yuck Eww Disgusted Male\" by qubodup (freesound.org), https://freesound.org/people/qubodup/sounds/804623/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_cheeseclogdie.mp3",
+    "title": "Squelching SFX [15]",
+    "author": "SoundDesignForYou (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/SoundDesignForYou/sounds/649971/",
+    "notes": "Stinky Cheese Clogs: a collapsing squelch and its flies buzzing off (defeated); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): a squelch pitched down and a bluebottle. This source: the squelch; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_cheeseclogdie.mp3",
+    "title": "Insects - Fly; Large Bluebottle Fly Buzzing at a Window; Close Perspective",
+    "author": "TheKingOfGeeks360 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/TheKingOfGeeks360/sounds/835123/",
+    "notes": "Stinky Cheese Clogs: a collapsing squelch and its flies buzzing off: the flies; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_courierspawn.mp3",
+    "title": "bicycle-bell_13.wav",
+    "author": "newagesoup (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/newagesoup/sounds/383624/",
+    "notes": "Cobble Courier: his bell and quick running steps on stone (as he arrives); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): a bicycle bell and four running steps on stone. This source: the bell; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_courierspawn.mp3",
+    "title": "LoFiFootsteps_Stone_Running-01",
+    "author": "Wavewire (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/Wavewire/sounds/815752/",
+    "notes": "Cobble Courier: his bell and quick running steps on stone: a step; trimmed, pitch-shifted and layered",
+    "attribution": "\"LoFiFootsteps_Stone_Running-01\" by Wavewire (freesound.org), https://freesound.org/people/Wavewire/sounds/815752/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_courierspawn.mp3",
+    "title": "LoFiFootsteps_Stone_Running-02",
+    "author": "Wavewire (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/Wavewire/sounds/815753/",
+    "notes": "Cobble Courier: his bell and quick running steps on stone: the steps; trimmed, pitch-shifted and layered",
+    "attribution": "\"LoFiFootsteps_Stone_Running-02\" by Wavewire (freesound.org), https://freesound.org/people/Wavewire/sounds/815753/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_courierspawn.mp3",
+    "title": "LoFiFootsteps_Stone_Running-03",
+    "author": "Wavewire (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/Wavewire/sounds/815754/",
+    "notes": "Cobble Courier: his bell and quick running steps on stone: a step; trimmed, pitch-shifted and layered",
+    "attribution": "\"LoFiFootsteps_Stone_Running-03\" by Wavewire (freesound.org), https://freesound.org/people/Wavewire/sounds/815754/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_courierhurt.mp3",
+    "title": "Oof (original)",
+    "author": "unfa (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/unfa/sounds/719053/",
+    "notes": "Cobble Courier: an \"oof\" and his parcel bumping (smacked); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): an \"oof\" and a cardboard box. This source: the \"oof\"; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_courierhurt.mp3",
+    "title": "cardboard box on street 002 241126_0952",
+    "author": "klankbeeld (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/klankbeeld/sounds/772165/",
+    "notes": "Cobble Courier: an \"oof\" and his parcel bumping: the parcel; trimmed, pitch-shifted and layered",
+    "attribution": "\"cardboard box on street 002 241126_0952\" by klankbeeld (freesound.org), https://freesound.org/people/klankbeeld/sounds/772165/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_courierdie.mp3",
+    "title": "HomemadeOof.wav",
+    "author": "LucyTheDev (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/LucyTheDev/sounds/438912/",
+    "notes": "Cobble Courier: an \"oof\", his parcel tumbling down and a last sad ding (defeated); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): an \"oof\", a box falling and the bell pitched down. This source: the \"oof\"; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_courierdie.mp3",
+    "title": "Box Falling Down",
+    "author": "danlucaz (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/danlucaz/sounds/500283/",
+    "notes": "Cobble Courier: an \"oof\", his parcel tumbling down and a last sad ding: the parcel; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_courierdie.mp3",
+    "title": "bicycle-bell_13.wav",
+    "author": "newagesoup (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/newagesoup/sounds/383624/",
+    "notes": "Cobble Courier: an \"oof\", his parcel tumbling down and a last sad ding: the ding; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_lamplighterspawn.mp3",
+    "title": "Match strike 01",
+    "author": "scalywhale (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/scalywhale/sounds/423809/",
+    "notes": "Lamplighter Lou: a match struck, his lantern rattling and a chuckle (as he arrives); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): a match strike, a lantern clatter and an old man's laugh. This source: the match; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_lamplighterspawn.mp3",
+    "title": "Lantern clatter",
+    "author": "Fjordly (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/Fjordly/sounds/532876/",
+    "notes": "Lamplighter Lou: a match struck, his lantern rattling and a chuckle: the lantern; trimmed, pitch-shifted and layered",
+    "attribution": "\"Lantern clatter\" by Fjordly (freesound.org), https://freesound.org/people/Fjordly/sounds/532876/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_lamplighterspawn.mp3",
+    "title": "Laugh_old_man_1.wav",
+    "author": "deleted_user_2104797 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/deleted_user_2104797/sounds/166142/",
+    "notes": "Lamplighter Lou: a match struck, his lantern rattling and a chuckle: the chuckle; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_lamplighterhurt.mp3",
+    "title": "Lantern clatter",
+    "author": "Fjordly (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/Fjordly/sounds/532876/",
+    "notes": "Lamplighter Lou: his lantern rattling and a grunt (smacked); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): a lantern clatter and a grunt. This source: the lantern; trimmed, pitch-shifted and layered",
+    "attribution": "\"Lantern clatter\" by Fjordly (freesound.org), https://freesound.org/people/Fjordly/sounds/532876/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_lamplighterhurt.mp3",
+    "title": "Voice_AdultMale_PainGrunts_04.wav",
+    "author": "MrFossy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MrFossy/sounds/547200/",
+    "notes": "Lamplighter Lou: his lantern rattling and a grunt: the grunt; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_lamplighterlight.mp3",
+    "title": "Match strike 03",
+    "author": "scalywhale (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/scalywhale/sounds/423811/",
+    "notes": "Lamplighter Lou: a match flaring and the gas catching as he lights a lamp (his cheer); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): a match strike and a lighter's ignition. This source: the match; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_lamplighterlight.mp3",
+    "title": "Lighter Ignition.wav",
+    "author": "Angel_Perez_Grandi (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/Angel_Perez_Grandi/sounds/43745/",
+    "notes": "Lamplighter Lou: a match flaring and the gas catching as he lights a lamp: the gas catching; trimmed, pitch-shifted and layered",
+    "attribution": "\"Lighter Ignition.wav\" by Angel_Perez_Grandi (freesound.org), https://freesound.org/people/Angel_Perez_Grandi/sounds/43745/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_lamplighterdie.mp3",
+    "title": "Voice_AdultMale_PainGrunts_11.wav",
+    "author": "MrFossy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MrFossy/sounds/547194/",
+    "notes": "Lamplighter Lou: a groan, his lantern's glass breaking as it falls and its flame going out (defeated); built from real recordings with ffmpeg (scripts/act4-sfx/build.py): a grunt, a small glass break, a lantern dropped on wood and a candle blown out. This source: the groan; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_lamplighterdie.mp3",
+    "title": "Small Glass Break",
+    "author": "Natty23 (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/Natty23/sounds/322602/",
+    "notes": "Lamplighter Lou: a groan, his lantern's glass breaking as it falls and its flame going out: the glass; trimmed, pitch-shifted and layered",
+    "attribution": "\"Small Glass Break\" by Natty23 (freesound.org), https://freesound.org/people/Natty23/sounds/322602/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_lamplighterdie.mp3",
+    "title": "Lantern Drop On Wood",
+    "author": "jamesdrake89 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/jamesdrake89/sounds/637099/",
+    "notes": "Lamplighter Lou: a groan, his lantern's glass breaking as it falls and its flame going out: the lantern falling; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_lamplighterdie.mp3",
+    "title": "Candle flame flickers, blown out",
+    "author": "DeqstersLab (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/DeqstersLab/sounds/826338/",
+    "notes": "Lamplighter Lou: a groan, his lantern's glass breaking as it falls and its flame going out: the flame going out; trimmed, pitch-shifted and layered"
   }
 ]

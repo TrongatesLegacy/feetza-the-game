@@ -56,7 +56,22 @@
     "ofMean": 0.778
    }
   },
-  "dropped": "a kit start at wave 30 on Hot to wave 42 (2 seeds, 1,120 runs), scored on slices lost, seconds a wave and tips: seed-to-seed correlation -0.002, -0.018 and 0.080; 27 deaths in 1,120 runs"
+  "dropped": "a kit start at wave 30 on Hot to wave 42 (2 seeds, 1,120 runs), scored on slices lost, seconds a wave and tips: seed-to-seed correlation -0.002, -0.018 and 0.080; 27 deaths in 1,120 runs",
+  "estimated": {
+   "abilities": [
+    "foot:meatmallet",
+    "foot:ovenmitt",
+    "foot:cheeseclog",
+    "foot:courier",
+    "foot:lamplighter",
+    "zombie:meatmallet",
+    "zombie:ovenmitt",
+    "zombie:cheeseclog",
+    "zombie:courier",
+    "zombie:lamplighter"
+   ],
+   "how": "measured alone (8 seeds, the same runs) beside a panel of 48 already-measured abilities spread over the score range; each run a percentile among the panel and the new ones on its seed, placed on this measure's scale by a straight-line fit of the panel's old scores on their panel percentiles (R2 1.00). A full measure replaces it."
+  }
  },
  "abilities": {
   "act:1": {
@@ -504,6 +519,11 @@
    "wave": 9,
    "n": 8
   },
+  "foot:cheeseclog": {
+   "score": 0.3685,
+   "wave": 13.25,
+   "n": 8
+  },
   "foot:chimney": {
    "score": 0.545,
    "wave": 15,
@@ -532,6 +552,11 @@
   "foot:comet": {
    "score": 0.4165,
    "wave": 11.75,
+   "n": 8
+  },
+  "foot:courier": {
+   "score": 0.281,
+   "wave": 9.875,
    "n": 8
   },
   "foot:cowboy": {
@@ -774,6 +799,11 @@
    "wave": 24.875,
    "n": 8
   },
+  "foot:lamplighter": {
+   "score": 0.3783,
+   "wave": 14.625,
+   "n": 8
+  },
   "foot:lava": {
    "score": 0.3785,
    "wave": 13.375,
@@ -787,6 +817,11 @@
   "foot:magnet": {
    "score": 0.2893,
    "wave": 10,
+   "n": 8
+  },
+  "foot:meatmallet": {
+   "score": 0.467,
+   "wave": 12.125,
    "n": 8
   },
   "foot:mime": {
@@ -827,6 +862,11 @@
   "foot:neon": {
    "score": 0.4057,
    "wave": 11.375,
+   "n": 8
+  },
+  "foot:ovenmitt": {
+   "score": 0.4101,
+   "wave": 11.125,
    "n": 8
   },
   "foot:parkour": {
@@ -2859,6 +2899,11 @@
    "wave": 19,
    "n": 8
   },
+  "zombie:cheeseclog": {
+   "score": 0.7383,
+   "wave": 22.75,
+   "n": 8
+  },
   "zombie:chimney": {
    "score": 0.7345,
    "wave": 24.125,
@@ -2887,6 +2932,11 @@
   "zombie:comet": {
    "score": 0.6284,
    "wave": 18.25,
+   "n": 8
+  },
+  "zombie:courier": {
+   "score": 0.5293,
+   "wave": 16.375,
    "n": 8
   },
   "zombie:cowboy": {
@@ -3074,6 +3124,11 @@
    "wave": 28,
    "n": 8
   },
+  "zombie:lamplighter": {
+   "score": 0.7657,
+   "wave": 23.375,
+   "n": 8
+  },
   "zombie:lava": {
    "score": 0.5134,
    "wave": 14.5,
@@ -3087,6 +3142,11 @@
   "zombie:magnet": {
    "score": 0.6754,
    "wave": 19.5,
+   "n": 8
+  },
+  "zombie:meatmallet": {
+   "score": 0.7569,
+   "wave": 29.25,
    "n": 8
   },
   "zombie:mime": {
@@ -3122,6 +3182,11 @@
   "zombie:neon": {
    "score": 0.7354,
    "wave": 25.625,
+   "n": 8
+  },
+  "zombie:ovenmitt": {
+   "score": 0.6475,
+   "wave": 17.75,
    "n": 8
   },
   "zombie:parkour": {

@@ -167,7 +167,7 @@ export class Passives<F extends FootState, P extends PizzaState> {
         if (f.stink >= 1) {
           f.stink = 0;
           g.look.fx.quip(t.x, t.surfaceY - 120, 'PEE-YEW!', '#b8e05a', 46);
-          g.look.sfx('sfx_squish', { rate: 0.7 });
+          if (!g.host.content.stink(f)) g.look.sfx('sfx_squish', { rate: 0.7 });
           const removed = t.takeSlices(1, t.x);
           g.waveSlicesLost += removed.length;
           g.run.slicesLost += removed.length;

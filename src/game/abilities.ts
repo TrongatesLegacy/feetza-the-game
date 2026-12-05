@@ -2081,6 +2081,67 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Rain(Colour.Blue),
   ),
+  // Act 4's own new feet (src/content/feet/act4.ts)
+  // a smack now and then tenderises the foot: it takes more from everything for a while, and the mallet comes down again
+  'foot:meatmallet': Ability(
+    'Tenderiser',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(4), Target.Smacked()),
+        Action.Damage(Unit.Mult(1.5), Target.Smacked()),
+      ),
+    ],
+    Look.Slam(Colour.Silver),
+  ),
+  // the hot pan comes out of the oven: the toughest foot is set burning and the one beside it singed
+  'foot:ovenmitt': Ability(
+    'Hot Pan',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Burn(Unit.Mult(2.5), Unit.Seconds(4), Target.Toughest(Unit.Count(1))),
+        Action.Burn(Unit.Mult(1.2), Unit.Seconds(3), Target.Random(Unit.Count(2))),
+      ),
+    ],
+    Look.Fire(Colour.Scarlet),
+  ),
+  // the reek rolls over the whole table: every foot staggers, slowed, and the front ones gag
+  'foot:cheeseclog': Ability(
+    'Ripe Rind',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Slow(Unit.Percent(35), Unit.Seconds(3), Target.All),
+        Action.Stun(Unit.Seconds(0.6), Target.Front(Unit.Count(2))),
+      ),
+    ],
+    Look.Ink(Colour.Lime),
+  ),
+  // a kill may bring a delivery: tips for the table, and the next parcel lands on another foot
+  'foot:courier': Ability(
+    'Express Delivery',
+    [
+      Effect.OnKill(
+        Unit.Chance(35),
+        Action.Tips(Unit.Amount(2)),
+        Action.Damage(Unit.Mult(1.5), Target.Random(Unit.Count(1))),
+      ),
+    ],
+    Look.Wind(Colour.Tawny),
+  ),
+  // he lights the lamps: every foot shows up in the light and takes more, and the front two are dazzled
+  'foot:lamplighter': Ability(
+    'Lamps Are Lit',
+    [
+      Effect.Every(
+        Unit.Seconds(8),
+        Action.Mark(Unit.Mult(1.3), Unit.Seconds(4), Target.All),
+        Action.Stun(Unit.Seconds(0.6), Target.Front(Unit.Count(2))),
+      ),
+    ],
+    Look.Gold(Colour.Amber),
+  ),
   'foot:gymbro': Ability(
     'Gains',
     [
