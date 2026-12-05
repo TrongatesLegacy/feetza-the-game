@@ -328,7 +328,7 @@ function riftTear(ctx: Ctx, k = 1): void {
   ctx.globalCompositeOperation = 'lighter';
   const b = boxOfPts([...RIFT_LIPS.top, ...RIFT_LIPS.bot], 2);
   softly(ctx, { x: b.x - 160, y: b.y - 120, w: b.w + 320, h: b.h + 240 }, (q) => {
-    q.fillStyle = rgba('#5a46c8', 0.4 * k);
+    q.fillStyle = rgba('#5a46c8', 0.26 * k);
     riftPath(5)(q);
     q.fill();
     q.fillStyle = rgba('#5ab4ff', 0.45 * k);
@@ -385,7 +385,7 @@ function riftTear(ctx: Ctx, k = 1): void {
 // still paints them where they start; live, each ring is one texture turning in the storm's slot (the tear, added
 // over them, shines through).
 
-export const VORTEX = { x: RF.x, y: RF.y + 22, R: 470, sq: 0.36 };
+export const VORTEX = { x: RF.x, y: RF.y + 8, R: 470, sq: 0.42 };
 const VORT_RINGS = [
   { r0: 70, r1: 300, arms: 4, seed: 11, pitch: 0.34 },
   { r0: 220, r1: VORTEX.R, arms: 5, seed: 23, pitch: 0.3 },
@@ -898,6 +898,14 @@ function floor(ctx: Ctx, clip: Box): void {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     lightPool(ctx, 960, 520, 620, 70, '#aab8e8', 0.22);
+    // and the red of Tartarus welling up over the platform's edges from the gaps in the cloud far below: the one
+    // warm light in the hall, against the storm's cold
+    for (const sd of [-1, 1]) {
+      for (const z of [12.5, 17, 23, 30]) {
+        const [ex, ey] = P(sd * ZS.edgeX, 0, z);
+        lightPool(ctx, ex, ey, pz(z) * 3.2, pz(z) * 0.9, '#d8582c', 0.16 * (14 / z));
+      }
+    }
     ctx.restore();
     // each slab its own stone: a touch lighter or darker, a grey vein or two crossing it
     for (let z = Z0 + 0.475; z < 47; z += GZ) {
@@ -1977,8 +1985,10 @@ function throne(ctx: Ctx): void {
     panel(ctx);
     ctx.stroke();
     ctx.restore();
-    // veined like the rest of the hall's marble
-    lay(ctx, noiseMask(5, 431, { kind: 'web', cover: 0.18, soft: 0.04, col: MARB.vein, w: 60, h: 90 }), bb, 0.25);
+    // veined like the rest of the hall's marble, its stone clouded, lighter where the rift's light reaches over the top
+    lay(ctx, drift('#9a9cc0', '#4a4c78', 3, 433, 40, 60), bb, 0.3, 'soft-light');
+    vfill(ctx, bb.x, bb.y, bb.w, bb.h, [[0, rgba('#d8e0ff', 0.16)], [0.45, 'rgba(0,0,0,0)']]);
+    marbleVeins(ctx, rng(hashStr('zs:throneVeins')), bb, (u, v) => [bb.x + u * bb.w, bb.y + v * bb.h], { n: 4, col: '#4a4c70', a: 0.3, w: 2.2, halo: 0.8, ang: 1.1, wander: 0.5, hair: 6 });
     // the rays: eighteen round the bolt carved in relief, each a ridge with a facet either side (lit on the side
     // turned up and left to the key, in shade on the other), every other one inlaid with gold
     const LD: Pt = [-0.62, -0.78];
@@ -1995,8 +2005,8 @@ function throne(ctx: Ctx): void {
         const n: Pt = [Math.cos(a + (side * Math.PI) / 2), Math.sin(a + (side * Math.PI) / 2)];
         const lk = clamp01(n[0] * LD[0] + n[1] * LD[1]);
         const facet = polyPath([mid, base, tip]);
-        if (gold) fillPath(ctx, facet, lin(ctx, mid, tip, [[0, mix(GOLD.shade, GOLD.white, 0.3 + lk * 0.6)], [0.6, mix(GOLD.deep, GOLD.lit, 0.25 + lk * 0.6)], [1, mix(GOLD.deep, GOLD.body, 0.4 + lk * 0.4)]]));
-        else fillPath(ctx, facet, lk > 0.3 ? rgba('#eef0ff', 0.08 + lk * 0.22) : rgba('#141438', 0.28 - lk * 0.3));
+        if (gold) fillPath(ctx, facet, lin(ctx, mid, tip, [[0, mix(GOLD.deep, GOLD.white, 0.15 + lk * 0.8)], [0.6, mix(GOLD.deep, GOLD.lit, 0.1 + lk * 0.85)], [1, mix(GOLD.deep, GOLD.body, 0.3 + lk * 0.6)]]));
+        else fillPath(ctx, facet, lk > 0.3 ? rgba('#eef0ff', 0.14 + lk * 0.36) : rgba('#141438', 0.42 - lk * 0.4));
       }
       // the ridge catching the light
       line(ctx, mid, tip, gold ? rgba(GOLD.white, 0.55) : 'rgba(255,250,240,0.28)', gold ? 1.1 : 0.9);
@@ -2644,7 +2654,7 @@ function table(ctx: Ctx, r: R): void {
       return [xAt(Xa + (Xb - Xa) * u, z), yAt(z)];
     };
     within(ctx, polyPath([map(0, 0), map(1, 0), map(1, 1.02), map(0, 1.02)]), () => {
-      marbleVeins(ctx, r, box, map, { n: 5, col: '#5a5870', a: 0.24, w: 3.2, halo: 0.9, ang: -0.3 + (r() - 0.5) * 0.5, wander: 0.4, accent: '#c89a3a', accentEvery: n % 2 === 0 ? 4 : 0, hair: 10 });
+      marbleVeins(ctx, r, box, map, { n: 5, col: '#625f7a', a: 0.32, w: 3.8, halo: 1, ang: -0.3 + (r() - 0.5) * 0.5, wander: 0.4, accent: '#c89a3a', accentEvery: n % 2 === 0 ? 4 : 0, hair: 10 });
     });
   }
   // the slabs' joints on the rim's spacing
@@ -2674,7 +2684,7 @@ function table(ctx: Ctx, r: R): void {
     }, 0.05, 'lighter');
   };
   sheen(960, '#e8ecff', 0.1, 240);
-  for (const fa of FIRE_AT) sheen(fa.x, '#4aa8ff', 0.07, 90);
+  for (const fa of FIRE_AT) sheen(fa.x, '#4aa8ff', 0.05, 80);
   ctx.restore();
   vfill(ctx, 0, TY, W, 50, [[0, rgba('#20244a', 0.25)], [1, rgba('#20244a', 0)]]);
   grain(ctx, box, 'grain', 0.05, 1.2);

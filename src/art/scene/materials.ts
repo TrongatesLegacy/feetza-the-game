@@ -694,9 +694,9 @@ export function marbleVeins(ctx: Ctx, r: R, box: Box, map: (u: number, v: number
     return Math.hypot(x1 - x0, y1 - y0) / 0.01;
   };
   const near = pxAt(0.5, 1) || 1;
-  type Vein = { pts: [number, number][]; w: number[]; col: string; a: number };
+  type Vein = { pts: [number, number][]; w: number[]; col: string; a: number; accent: boolean };
   const veins: Vein[] = [];
-  const walk = (u: number, v: number, ang: number, len: number, wk: number, c: string, al: number, depth: number) => {
+  const walk = (u: number, v: number, ang: number, len: number, wk: number, c: string, al: number, depth: number, accent = false) => {
     const pts: [number, number][] = [];
     const ws: number[] = [];
     const steps = Math.max(4, Math.round(len / 0.012));
@@ -705,34 +705,36 @@ export function marbleVeins(ctx: Ctx, r: R, box: Box, map: (u: number, v: number
       if (u < -0.1 || u > 1.1 || v < -0.1 || v > 1.1) break;
       const t = i / steps;
       pts.push(map(u, v));
-      // swelling in the middle, thinning to nothing at the ends, pinched here and there
-      ws.push(wk * Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.92)) ** 0.6 * (0.55 + 0.45 * Math.abs(Math.sin(t * 17 + u * 9))) * (pxAt(u, v) / near));
+      // swelling in the middle, thinning to nothing at the ends, slowly fuller and leaner along the way
+      ws.push(wk * Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.92)) ** 0.6 * (0.6 + 0.4 * Math.abs(Math.sin(t * 5 + u * 3))) * (pxAt(u, v) / near));
       da = da * 0.8 + (r() - 0.5) * wander;
       const a2 = ang + da;
       u += Math.cos(a2) * 0.012;
       // (v runs across the surface's depth: it's shorter, so the veins run along u)
       v += Math.sin(a2) * 0.012 * 1.6;
-      // forks
-      if (depth < 2 && i > 3 && i < steps - 3 && r() < 0.05) {
+      // forks: few, peeling off at a shallow angle (sharp, many-pronged forks read as cracks)
+      if (depth < 1 && i > 4 && i < steps - 4 && r() < 0.03) {
         const side = r() < 0.5 ? -1 : 1;
-        walk(u, v, a2 + side * (0.4 + r() * 0.7), len * (0.2 + r() * 0.3) * (1 - t * 0.5), wk * 0.55, c, al * 0.85, depth + 1);
+        walk(u, v, a2 + side * (0.18 + r() * 0.3), len * (0.25 + r() * 0.3) * (1 - t * 0.5), wk * 0.6, c, al * 0.85, depth + 1, accent);
       }
     }
-    if (pts.length > 2) veins.push({ pts, w: ws, col: c, a: al });
+    if (pts.length > 2) veins.push({ pts, w: ws, col: c, a: al, accent });
   };
   for (let i = 0; i < n; i++) {
     const accent = o.accent && o.accentEvery && i % o.accentEvery === o.accentEvery - 1;
-    walk(-0.05 + r() * 0.9, r(), ang0 + (r() - 0.5) * 1.1, 0.4 + r() * 0.7, w0 * (0.5 + r() * 0.8), accent ? o.accent! : col, a * (0.6 + r() * 0.4), 0);
+    // (an accent thread is finer and crisper than the grey seams: an inlay, not a stain)
+    walk(-0.05 + r() * 0.9, r(), ang0 + (r() - 0.5) * 1.1, 0.4 + r() * 0.7, w0 * (0.5 + r() * 0.8) * (accent ? 0.5 : 1), accent ? o.accent! : col, a * (0.6 + r() * 0.4) * (accent ? 1.6 : 1), 0, !!accent);
   }
   // the hairline net
   const hair = o.hair ?? n * 2;
-  for (let i = 0; i < hair; i++) walk(r(), r(), ang0 + (r() - 0.5) * 2.4, 0.08 + r() * 0.2, w0 * 0.3, col, a * 0.45, 2);
+  for (let i = 0; i < hair; i++) walk(r(), r(), ang0 + (r() - 0.5) * 1.6, 0.1 + r() * 0.25, w0 * 0.3, col, a * 0.4, 1);
   // 1) the colour bled into the stone round each vein (soft: painted small and drawn up)
   if (halo > 0) {
     softly(ctx, box, (q) => {
       q.lineCap = 'round';
       q.lineJoin = 'round';
       for (const v of veins) {
+        if (v.accent) continue;
         q.strokeStyle = rgba(v.col, v.a * halo * 0.35);
         q.lineWidth = Math.max(4, (v.w[v.w.length >> 1] ?? 1) * 7);
         q.beginPath();
@@ -741,27 +743,38 @@ export function marbleVeins(ctx: Ctx, r: R, box: Box, map: (u: number, v: number
       }
     }, 0.25);
   }
-  // 2) the crisp veins, their width following the seam
+  // 2) the veins, their width following the seam and fading in and out along it: a pale bloom in the stone beside
+  // each grey seam, then the seam; an accent thread with a bright line along it
   // (in short runs of one width each, butted end to end: no beads where translucent strokes would overlap)
   ctx.save();
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
   const RUN = 5;
+  const run = (v: Vein, i0: number, i1: number, col: string, al: number, wk: number) => {
+    let wd = 0;
+    for (let i = i0; i <= i1; i++) wd += v.w[i];
+    wd = (wd / (i1 - i0 + 1)) * wk;
+    if (wd < 0.25) return;
+    const t = (i0 + i1) / 2 / (v.pts.length - 1);
+    ctx.strokeStyle = rgba(col, al * (0.2 + 0.8 * Math.sin(Math.PI * t) ** 0.8));
+    ctx.lineWidth = wd;
+    ctx.beginPath();
+    for (let i = i0; i <= i1; i++) {
+      if (i === i0) ctx.moveTo(v.pts[i][0], v.pts[i][1]);
+      else ctx.lineTo(v.pts[i][0], v.pts[i][1]);
+    }
+    ctx.stroke();
+  };
   for (const v of veins) {
-    ctx.strokeStyle = rgba(v.col, v.a);
     for (let i0 = 0; i0 < v.pts.length - 1; i0 += RUN) {
       const i1 = Math.min(v.pts.length - 1, i0 + RUN);
-      let wd = 0;
-      for (let i = i0; i <= i1; i++) wd += v.w[i];
-      wd /= i1 - i0 + 1;
-      if (wd < 0.25) continue;
-      ctx.lineWidth = wd;
-      ctx.beginPath();
-      for (let i = i0; i <= i1; i++) {
-        if (i === i0) ctx.moveTo(v.pts[i][0], v.pts[i][1]);
-        else ctx.lineTo(v.pts[i][0], v.pts[i][1]);
+      if (v.accent) {
+        run(v, i0, i1, v.col, v.a, 1);
+        run(v, i0, i1, mix(v.col, '#ffffff', 0.55), v.a * 0.8, 0.4);
+      } else {
+        run(v, i0, i1, '#ffffff', v.a * 0.14, 3.2);
+        run(v, i0, i1, v.col, v.a, 1);
       }
-      ctx.stroke();
     }
   }
   ctx.restore();
