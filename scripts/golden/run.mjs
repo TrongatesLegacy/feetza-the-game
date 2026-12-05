@@ -33,21 +33,33 @@ const cacheDir = ci >= 0 ? argv[ci + 1] : process.env.SIM_CACHE_DIR;
 const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const TOL = 1e-9;
 
-const freePort = () =>
-  new Promise((res) => {
-    const s = netServer();
-    s.listen(0, () => {
-      const { port } = s.address();
-      s.close(() => res(port));
+/** A free port in [lo, hi] (the machine's ranges, as the sim's: Vite 5600–5700, Chrome's CDP 9400–9800, never one in
+ *  `skip`), or any free one. */
+const freePort = async (lo, hi, skip = []) => {
+  const tryPort = (port) =>
+    new Promise((res) => {
+      const s = netServer();
+      s.once('error', () => res(null));
+      s.listen(port, '127.0.0.1', () => {
+        const got = s.address().port;
+        s.close(() => res(got));
+      });
     });
-  });
+  const n = hi - lo + 1;
+  const from = Math.floor(Math.random() * n);
+  for (let i = 0; i < n; i++) {
+    const p = lo + ((from + i) % n);
+    if (!skip.includes(p) && (await tryPort(p))) return p;
+  }
+  return tryPort(0);
+};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const { createServer } = await import(join(ROOT, 'node_modules/vite/dist/node/index.js'));
-const vite = await createServer({ root: ROOT, logLevel: 'error', ...(cacheDir ? { cacheDir: resolve(cacheDir) } : {}), server: { port: await freePort(), host: '127.0.0.1', fs: { strict: false } } });
+const vite = await createServer({ root: ROOT, logLevel: 'error', ...(cacheDir ? { cacheDir: resolve(cacheDir) } : {}), server: { port: await freePort(5600, 5700), host: '127.0.0.1', fs: { strict: false } } });
 await vite.listen();
 const url = vite.resolvedUrls.local[0];
-const cdpPort = await freePort();
+const cdpPort = await freePort(9400, 9800, [9444]);
 const profileDir = mkdtempSync(join(tmpdir(), 'feetza-golden-'));
 const browser = spawn(chrome, ['--headless=new', '--mute-audio', `--remote-debugging-port=${cdpPort}`, `--user-data-dir=${profileDir}`, '--no-first-run', '--no-default-browser-check', '--window-size=1280,720', 'about:blank'], { stdio: 'ignore' });
 const shutdown = async () => {
