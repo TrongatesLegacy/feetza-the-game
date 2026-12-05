@@ -13,8 +13,8 @@
 // The game's random streams are its own (src/core/rng.ts), never the page's Math.random that Phaser's particle
 // emitters and random helpers draw from, so a seed plays the same run with a view (Chrome) or without one (Node).
 //
-// First it checks that Node sorts as Chrome does (scripts/sim/v8sort.mjs, which the Node sim plays with): a sort whose
-// comparator draws from the gameplay stream draws as often as its comparator is called.
+// First it checks that Node sorts as Chrome does, cold (scripts/sim/v8sort.mjs, which the Node sim plays with). No
+// comparator in the game draws (Chrome's sort changes once it's hot), so a sort's order is the same either way.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

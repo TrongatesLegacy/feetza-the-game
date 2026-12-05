@@ -93,8 +93,8 @@ if (!isMainThread) {
   // Node has none of the page's globals; the few it has of its own go too, so a read of one fails as it would in the
   // core test (scripts/core-node/test.mjs)
   for (const k of ['navigator', 'fetch', 'self']) delete globalThis[k];
-  // the browser's sort, comparison for comparison (a sort whose comparator draws from the gameplay stream draws as
-  // often as Chrome's: scripts/sim/v8sort.mjs)
+  // the browser's sort, comparison for comparison, cold (no comparator in the game draws, so the order is the same
+  // whichever sort runs it: scripts/sim/v8sort.mjs)
   const { chromeSort } = await import('./v8sort.mjs');
   Object.defineProperty(Array.prototype, 'sort', { value: chromeSort, writable: true, configurable: true, enumerable: false });
   const href = pathToFileURL(workerData.file).href;

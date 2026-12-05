@@ -9,7 +9,7 @@
 import type { ClockTween } from '../clock';
 import type { FootState } from '../foot';
 import type { PizzaState } from '../pizza';
-import { rng } from '../rng';
+import { rng, shuffle } from '../rng';
 import type { FightGame } from './beats';
 import { type Brain, Every } from './brain';
 import { type MarkHandle, type Prop, bossMove, dropOn, heat, hitProp, laneOf, mark, retreat, rnd, twin } from './kit';
@@ -306,7 +306,7 @@ const trex = (): Brain<G> => {
     const y = 948;
     const feetY = y + 62;
     const DS = 0.5;
-    const ps = [...g.alivePizzas()].sort(() => rng.play() - 0.5).slice(0, n);
+    const ps = shuffle([...g.alivePizzas()]).slice(0, n);
     ps.forEach((p, i) => {
       // start as far from its pizza as the screen allows (clear of the sound buttons and the Peel Slam button)
       const fromLeft = p.x > 960;

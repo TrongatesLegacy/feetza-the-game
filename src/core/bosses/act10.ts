@@ -26,7 +26,7 @@ import { ABILITIES, type Ability } from '../../game/abilities';
 import type { ClockTween } from '../clock';
 import type { FootState } from '../foot';
 import type { PizzaState } from '../pizza';
-import { rng } from '../rng';
+import { rng, shuffle } from '../rng';
 import { Bin } from './act2b';
 import type { FightGame } from './beats';
 import { type Brain, Every } from './brain';
@@ -252,7 +252,7 @@ const mirrorpeel = (): Brain<G> => {
     const kinds = mirrorKinds(ab);
     const wide = ab.acts.some((e) => 'at' in e && 'to' in e.at && (e.at.to === 'all' || e.at.to === 'blast'));
     const n = h.rank === 0 ? 1 : wide ? 2 : 1;
-    const targets = [...g.alivePizzas()].sort(() => rng.play() - 0.5).slice(0, n);
+    const targets = shuffle([...g.alivePizzas()]).slice(0, n);
     const sec = h.windup(2.6);
     const need = h.hits(3);
     charging = true;
@@ -932,7 +932,7 @@ const soleunbound = (): Brain<G> => {
     const h = heat(g);
     const ps = g.alivePizzas();
     const n = h.rank >= 3 ? 2 : 1;
-    const picks = [...ps].sort(() => rng.play() - 0.5).slice(0, n);
+    const picks = shuffle([...ps]).slice(0, n);
     ubBeat(g, { beat: 'fist' });
     for (const p of picks) {
       laneDrop(
@@ -962,7 +962,7 @@ const soleunbound = (): Brain<G> => {
   // ——— Phase 2: frost and fire ———
   const frostAndFire = (g: G) => {
     const h = heat(g);
-    const ps = [...g.alivePizzas()].sort(() => rng.play() - 0.5);
+    const ps = shuffle([...g.alivePizzas()]);
     const icy = ps[0];
     const hot = ps[1] ?? null;
     if (icy) {

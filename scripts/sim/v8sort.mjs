@@ -1,7 +1,10 @@
 // The browser's Array.prototype.sort, comparison for comparison, for the Node sim (scripts/sim/node.mjs installs it).
 //
-// The game sorts with comparators that draw from the gameplay stream (src/core/lanes.ts: a foot's pizza and lane, by
-// load with a random tie-break), so how many times a sort calls its comparator decides the draws that follow. Node's
+// No comparator in the game draws from the gameplay stream any more (a random tie-break is drawn for each element
+// before the sort: src/core/lanes.ts), so a sort gives the same order whichever engine runs it, and this only keeps the
+// comparator's calls in Chrome's order too. It can't be exact: Chrome's own sort changes once its caller is hot (the
+// JIT's sort scans for runs first, as Node's does), so a comparator that drew would draw a different number of times
+// from one run to the next in the same Chrome. Node's
 // V8 and Chrome's sort differently: Node's is V8's TimSort (a run found, short runs boosted by binary insertion, merged
 // as runs pile up); Chrome's (158) sorts 15 elements or fewer by binary insertion alone, and merges runs by powersort's
 // policy with CPython 3.14's minimum runs (the list split into 2^e nearly equal pieces). This is Chrome's, matched call

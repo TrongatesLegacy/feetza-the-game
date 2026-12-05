@@ -31,7 +31,7 @@ import { FOOT_BY_ID } from '../../data/feet';
 import { usesMeter } from '../../game/abilities';
 import type { FootState } from '../foot';
 import type { PizzaState } from '../pizza';
-import { rng, say } from '../rng';
+import { rng, say, shuffle } from '../rng';
 import { Bin } from './act2b';
 import type { FightGame } from './beats';
 import { type Brain, Every } from './brain';
@@ -236,7 +236,7 @@ const lexlugtoe = (): Brain<G> => {
         // never the last pizza standing (that would leave nothing to defend)
         if (free.length > 1) {
           const n = Math.min(free.length - 1, f.phase >= 2 ? 2 : 1);
-          const pick = [...free].sort(() => rng.play() - 0.5).slice(0, n);
+          const pick = shuffle([...free]).slice(0, n);
           pick.forEach((p, i) => g.clock.after(i * 350, () => f.alive && acquirePizza(g, f, p)));
         }
       }
@@ -344,7 +344,7 @@ const doomstomp = (): Brain<G> => {
     // the tell: he paws the table (spikes glow red); 4 smacks stop the charge
     windup(g, f, h.windup(1.6), 'RAMPAGE!', h.hits(4), () => {
       const hops = f.phase >= 2 ? 3 : 2;
-      const order = [...g.alivePizzas()].sort(() => rng.play() - 0.5).slice(0, hops);
+      const order = shuffle([...g.alivePizzas()]).slice(0, hops);
       let i = 0;
       f.puppet = true;
       const hop = () => {
@@ -407,7 +407,7 @@ const doomstomp = (): Brain<G> => {
     busy = true;
     dmBeat(g, { beat: 'quake', f });
     const n = Math.min(g.alivePizzas().length, f.phase >= 3 ? 3 : 2);
-    const picks = [...g.alivePizzas()].sort(() => rng.play() - 0.5).slice(0, n);
+    const picks = shuffle([...g.alivePizzas()]).slice(0, n);
     for (const p of picks) {
       const warn = h.windup(0.9);
       mark(g, 'p_reticle', p.x, p.surfaceY - 20, warn, 0.8);

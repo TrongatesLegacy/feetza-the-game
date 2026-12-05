@@ -220,14 +220,23 @@ export class Lanes<F extends FootState, P extends PizzaState> {
     const load = (p: P) => this.g.feet.filter((o) => o !== f && o.alive && !o.isBossLike && o.target === p).length;
     const ordered = this.orderedPizza();
     const want = prefer && !prefer.dead ? prefer : ordered;
-    const pick = free.sort((a, b) => {
-      const pa = lanes[a].p;
-      const pb = lanes[b].p;
-      if (want && (pa === want) !== (pb === want)) return pa === want ? -1 : 1;
-      const la = load(pa) - load(pb);
-      if (la) return la + (rng.play() - 0.5) * 0.9;
-      return Math.abs(lanes[a].x - f.x) - Math.abs(lanes[b].x - f.x) + (rng.play() - 0.5) * 200;
-    })[0];
+    // (each lane's random tie-break is drawn before the sort, one a lane in order: a comparator that draws draws as
+    // often as the engine's sort calls it, and Chrome's sort calls it differently once it's hot)
+    const jit = free.map(() => rng.play() - 0.5);
+    const order = free.map((_, k) => k);
+    const pick =
+      free[
+        order.sort((ka, kb) => {
+          const a = free[ka];
+          const b = free[kb];
+          const pa = lanes[a].p;
+          const pb = lanes[b].p;
+          if (want && (pa === want) !== (pb === want)) return pa === want ? -1 : 1;
+          const la = load(pa) - load(pb);
+          if (la) return la + (jit[ka] - jit[kb]) * 0.45;
+          return Math.abs(lanes[a].x - f.x) - Math.abs(lanes[b].x - f.x) + (jit[ka] - jit[kb]) * 100;
+        })[0]
+      ];
     const p = lanes[pick].p;
     if (p === ordered && f.target !== p) this.g.orders.set(ordered, (this.g.orders.get(ordered) ?? 1) - 1);
     f.target = p;
@@ -372,7 +381,9 @@ export class Lanes<F extends FootState, P extends PizzaState> {
     const ordered = this.orderedPizza();
     if (ordered && (!f || f.state === 'enter')) return ordered;
     const load = (p: P) => this.g.feet.filter((o) => o !== f && o.alive && o.target === p).reduce((n, o) => n + (o.isBossLike ? 3 : 1), 0);
-    const sorted = [...alive].sort((a, b) => load(a) - load(b) + (rng.play() - 0.5) * 1.2);
+    // (the random tie-breaks drawn before the sort, one a pizza in order: see assignLane)
+    const jit = new Map(alive.map((p) => [p, rng.play() - 0.5]));
+    const sorted = [...alive].sort((a, b) => load(a) - load(b) + (jit.get(a)! - jit.get(b)!) * 0.6);
     return sorted[0];
   }
 }

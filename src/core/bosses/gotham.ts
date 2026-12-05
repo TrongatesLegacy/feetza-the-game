@@ -39,7 +39,7 @@ import { H, HOVER_Y, TABLE_Y, W } from '../../config';
 import { BUNION_CONTACT, VIALS } from '../../content/art/gotham';
 import type { FootState } from '../foot';
 import type { PizzaState } from '../pizza';
-import { rng, say } from '../rng';
+import { rng, say, shuffle } from '../rng';
 import { Bin } from './act2b';
 import type { FightGame } from './beats';
 import { type Brain, type PhaseCard, Every } from './brain';
@@ -246,7 +246,7 @@ const bunion = (): Brain<G> => {
     const h = heat(g);
     rampaging = true;
     f.puppet = true;
-    const order = [...g.alivePizzas()].sort(() => rng.play() - 0.5).slice(0, h.rank >= 2 ? 3 : 2);
+    const order = shuffle([...g.alivePizzas()]).slice(0, h.rank >= 2 ? 3 : 2);
     let i = 0;
     const done = () => {
       rampaging = false;
@@ -801,13 +801,13 @@ const jokester = (): Brain<G> => {
   };
 
   const boxes = (g: G, f: Foot, n: number) => {
-    const ps = [...g.alivePizzas()].sort(() => rng.play() - 0.5).slice(0, n);
+    const ps = shuffle([...g.alivePizzas()]).slice(0, n);
     if (!ps.length) return;
     const line = say(['PRESENTS!', 'I GOT YOU SOMETHING!', 'OPEN IT! OPEN IT!', 'GUESS WHICH ONE!'])!;
     jb(g, { beat: 'boxes', f, line });
     // at least one bomb, at least one gift when there are two or more
     const bombs = ps.map((_, i) => (ps.length === 1 ? true : i === 0 ? true : i === 1 ? false : rng.play() < 0.5));
-    bombs.sort(() => rng.play() - 0.5);
+    shuffle(bombs);
     ps.forEach((p, i) => g.clock.after(i * 260, () => f.alive && g.inWave() && toss(g, f, p, bombs[i])));
   };
 
@@ -815,7 +815,7 @@ const jokester = (): Brain<G> => {
   const gas = (g: G, f: Foot, n: number) => {
     const h = heat(g);
     const free = g.alivePizzas().filter((p) => !clouds.some((c) => Math.abs(c.x - p.x) < 200));
-    const ps = [...free].sort(() => rng.play() - 0.5).slice(0, n);
+    const ps = shuffle([...free]).slice(0, n);
     if (!ps.length) return;
     // the tell: his lapel flower swells and hisses
     jb(g, { beat: 'gas', f, ms: h.windup(800) });
@@ -1043,7 +1043,7 @@ const jokester = (): Brain<G> => {
   const startRound = (g: G, f: Foot) => {
     const h = heat(g);
     const n = [3, 4, 4, 5, 5][h.rank];
-    const list = [...TRICKS].sort(() => rng.play() - 0.5);
+    const list = shuffle([...TRICKS]);
     while (list.length < n) list.push(rnd(TRICKS)!);
     shield(g, f, true);
     const endRetreat = retreat(g);
