@@ -588,16 +588,31 @@ export class Game<F extends FootState, P extends PizzaState> {
     if (o.tips) run.coins = o.tips;
   }
 
-  /** Dev starter kit for a run begun at wave w: 5 pizzas (placed by the view), about a topping per 3 waves (epics from
-   *  wave 30, legendaries from 60), and roughly the tips a run holds by then. The old Act 2 start: 6 at w = 31. */
+  /** Dev starter kit for a run begun at wave w: 5 pizzas (placed by the view), the toppings a played run has bought by
+   *  then and roughly the tips it holds. A played run (the balance sim, Mild to Hot) buys about one and a half cards a
+   *  wave, a little over half of them Common, a quarter Rare, an eighth Epic and the odd Legendary (its first Epics
+   *  by wave 10, Legendaries by 20): the kit deals as many, in those shares. (It dealt a topping per 3 waves, a
+   *  quarter of a played run's, Common or Rare until wave 30: kit starts lost bosses that played runs beat, T-Rex
+   *  Toes at wave 20 6 times in 8.) The old Act 2 start: 6, Common or Rare, at w = 31. */
   private devKit(w: number, act2: boolean, tips: number | undefined): void {
     const run = this.run;
     run.act2Start = act2;
-    const rarest = w >= 60 ? Rarity.Legendary : w >= 30 && !act2 ? Rarity.Epic : Rarity.Rare;
-    const pool = UPGRADES.filter((u) => kindOf(u) === UpgradeKind.Permanent && Rarity.atMost(u.rarity, rarest));
-    for (let i = 0; i < (act2 ? 6 : Math.round(w / 3)); i++) {
-      const u = pick(pool);
-      run.owned[u.id] = Math.min(u.maxLevel, (run.owned[u.id] ?? 0) + 1);
+    const permanent = (keep: (r: Rarity) => boolean) => UPGRADES.filter((u) => kindOf(u) === UpgradeKind.Permanent && keep(u.rarity));
+    const give = (u: (typeof UPGRADES)[number]) => (run.owned[u.id] = Math.min(u.maxLevel, (run.owned[u.id] ?? 0) + 1));
+    if (act2) {
+      const pool = permanent((r) => Rarity.atMost(r, Rarity.Rare));
+      for (let i = 0; i < 6; i++) give(pick(pool));
+    } else {
+      const tiers = [Rarity.Common, Rarity.Rare, Rarity.Epic, Rarity.Legendary];
+      const pools = tiers.map((t) => permanent((r) => r === t));
+      // (the shares: Common 55, Rare 28, Epic 13, Legendary 4; none rarer than wave w deals)
+      const shares = [55, 28, w >= 10 ? 13 : 0, w >= 20 ? 4 : 0];
+      const total = shares.reduce((s, x) => s + x, 0);
+      for (let i = 0; i < Math.round(w * 1.5); i++) {
+        let roll = rng.play() * total;
+        const tier = shares.findIndex((s) => (roll -= s) < 0);
+        give(pick(pools[Math.max(0, tier)]));
+      }
     }
     run.coins = tips ?? Math.round(w * 14);
     run.pizzasBought = 2;
