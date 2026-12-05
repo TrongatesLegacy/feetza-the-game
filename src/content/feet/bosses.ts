@@ -142,7 +142,9 @@ export const feet: FootType[] = [
     id: 'iceskate',
     name: 'ICE SKATE IVY',
     desc: 'Mini-boss. A figure skater with a gleaming blade. Weaves in and won\'t be slowed. Arrives with an Ice Queen or two.',
-    hp: 1280, speed: 0.95, armor: 3, stompDmg: 2, coins: 75, score: 6600, scale: 1.6, minWave: 23, weight: 0,
+    // (1000, was 1280: her wave 23 cost more slices than T-Rex Toes' boss wave before it (kit starts: 22 on Regular,
+    // 33 on Hot, against 11 at the other early mini-bosses), mostly her skaters' stomps while the long fight lasted)
+    hp: 1000, speed: 0.95, armor: 3, stompDmg: 2, coins: 75, score: 6600, scale: 1.6, minWave: 23, weight: 0,
     traits: [Trait.Zigzag, Trait.ImmuneSlow],
     mini: true,
     home: 'lodge',

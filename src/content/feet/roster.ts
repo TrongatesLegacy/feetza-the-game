@@ -146,7 +146,9 @@ export const feet: FootType[] = [
     id: 'riot',
     name: 'Riot Ryan',
     desc: 'A tactical boot behind a riot shield that never comes down. Every smack on it cracks it, and enough of them (6 on Regular) shatter it; a Peel Slam takes 3 at once, and what fires by itself (toppings, drones, a peel’s passive throws, chain lightning) only wears it down slowly and can’t break it, and nothing burns him while it’s up. 9 seconds later (on Regular) someone tosses him a new one, good as new.',
-    hp: 48, speed: 0.85, armor: 3, stompDmg: 1, coins: 8, score: 270, scale: 1.05, minWave: 16, weight: 4,
+    // (weight 2, was 4: new and at home in the diner he came ×9 as often in waves 16–20, nearly every foot; on Hot
+    // that stage ended a third of the full bot's runs, his stomps 23 slices of each of them)
+    hp: 48, speed: 0.85, armor: 3, stompDmg: 1, coins: 8, score: 270, scale: 1.05, minWave: 16, weight: 2,
     traits: [Trait.Guard],
     home: 'diner',
     howTo: 'Smash the shield: 6 smacks (4 on Mild, 8 from Extra Hot) or a Peel Slam for 3; what fires by itself only wears it down and can’t break it, and it’s burn-proof while up. Then hit him hard before he catches a new one (9 s; 12 on Mild, 7.5 from Extra Hot)',

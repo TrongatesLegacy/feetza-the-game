@@ -245,7 +245,10 @@ export const FEET: FootType[] = [
     id: 'skate',
     name: 'Ice Queen',
     desc: 'Glides in on a razor blade. Cold-blooded: immune to slows.',
-    hp: 30, speed: 1.35, armor: 1, stompDmg: 2, coins: 6, score: 200, scale: 1, minWave: 21, weight: 3,
+    // (a 1-slice stomp, was 2, wherever she turns up: the fastest feet of their act, slow-proof, and stomping 2; Ice
+    // Skate Ivy's crew is nothing but Ice Queens, and her wave 23 cost more slices than T-Rex Toes' boss wave before it
+    // (kit starts: 21 on Regular, 30 on Hot, against 11 at the other early mini-bosses), most of them theirs)
+    hp: 30, speed: 1.35, armor: 1, stompDmg: 1, coins: 6, score: 200, scale: 1, minWave: 21, weight: 3,
     traits: [Trait.ImmuneSlow],
     home: 'lodge',
     art: { kind: 'skate', skin: SKIN.pale, primary: '#f7f9fc', secondary: '#9fd8ff', leg: 'tights', legColor: '#bfe6ff' },
@@ -565,7 +568,10 @@ export const FEET: FootType[] = [
     id: 'trex',
     name: 'T-REX TOES',
     desc: 'Boss. A prehistoric mega-stomp. Shrugs off knockback entirely. Only his dinos come with him.',
-    hp: 2600, speed: 0.6, armor: 4, stompDmg: 2, coins: 150, score: 16000, scale: 2.2, minWave: 20, weight: 0,
+    // (2000, was 2600: at wave 20 his fight was the journey's first wall: 17 slices lost on Regular, 5 of 36 Hot
+    // runs ended there, and 3 of a casual player's 8 Mild losses; at 2200 he still ended 8 of the 31 Hot runs that
+    // reached him)
+    hp: 2000, speed: 0.6, armor: 4, stompDmg: 2, coins: 150, score: 16000, scale: 2.2, minWave: 20, weight: 0,
     traits: [Trait.Heavy, Trait.ImmuneSlow],
     boss: true,
     art: { kind: 'dino', skin: '#4a7a3a', primary: '#4a7a3a', secondary: '#ffcc33', leg: 'scales', legColor: '#4a7a3a' },
