@@ -44,7 +44,7 @@ const MAX_PHASES = { boss: 5, mini: 4 };
 const SHARES_PLACE_MUSIC = new Set(['headwaiter', 'sweep', 'sandcastle', 'shortorder', 'iceskate', 'ufotoe', 'doughboy', 'pigeonking', 'jellyfish', 'milkshake', 'lumberjack', 'poltergeist']);
 
 /** Places still waiting for a track of their own (they play the next in their list): take one off when it lands. */
-const NO_OWN_TRACK_YET = new Set(['music:lodge']);
+const NO_OWN_TRACK_YET = new Set<string>();
 
 /** Words in a foot's id or name that mean it's undead or not quite alive. */
 const UNDEAD_WORDS = /ghost|zombie|skelet|mumm|undead|spectr|wraith|phantom|poltergeist|lich|vampir|banshee|revenant|immortal|skull/i;

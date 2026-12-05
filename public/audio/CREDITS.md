@@ -31,6 +31,8 @@ Files were trimmed, converted to MP3 (44.1 kHz) and loudness-normalised for the 
   Source: https://incompetech.com/music/royalty-free/mp3-royaltyfree/Surf%20Shimmy.mp3
 - `music_diner.mp3` — "Malt Shop Bop" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/  
   Source: https://incompetech.com/music/royalty-free/mp3-royaltyfree/Malt%20Shop%20Bop.mp3
+- `music_lodge.mp3` — "Achaidh Cheide" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/  
+  Source: https://incompetech.com/music/royalty-free/mp3-royaltyfree/Achaidh%20Cheide.mp3 (Alpine Lodge; a loopable excerpt with a short crossfade at the loop point)
 - `music_space.mp3` — "Mesmerizing Galaxy" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/  
   Source: https://incompetech.com/music/royalty-free/mp3-royaltyfree/Mesmerizing%20Galaxy%20Loop.mp3
 - `music_kitchen.mp3` — "Suave Standpipe" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/  
