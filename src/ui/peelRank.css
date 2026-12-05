@@ -1,0 +1,469 @@
+/* ——— Peel ranks: the Peel Locker's filters (src/ui/dropdown.ts) and the rank badges (src/ui/peelRank.ts) ——— */
+
+/* the filters: Rank, Type and Source, then Unlocked only, in one row */
+.locker .locker-bar {
+  gap: 0.6em;
+  flex-wrap: nowrap;
+}
+
+.dd {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.dd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  min-width: 10.5em;
+  max-width: 100%;
+  font: 400 1.15em 'Lilita One', sans-serif;
+  color: var(--ink);
+  background: linear-gradient(180deg, #fffaf0 0%, var(--paper-d) 100%);
+  border: 0.14em solid var(--ink);
+  border-radius: 0.7em;
+  box-shadow: 0 0.16em 0 var(--ink), inset 0 0.12em 0 rgba(255, 255, 255, 0.8);
+  padding: 0.28em 0.6em 0.28em 0.7em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+
+.dd-btn:hover {
+  background: linear-gradient(180deg, #fffdf7 0%, #f6dfae 100%);
+}
+
+.dd-btn:active,
+.dd.open .dd-btn {
+  transform: translateY(0.12em);
+  box-shadow: 0 0.04em 0 var(--ink), inset 0 0.12em 0 rgba(255, 255, 255, 0.8);
+}
+
+.dd-btn:focus-visible,
+.dd-opt:focus-visible {
+  outline: 0.2em solid var(--tomato);
+  outline-offset: 0.12em;
+}
+
+/* its caption, small and quiet, before the choice */
+.dd-cap {
+  font: 700 0.68em 'Fredoka', sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.dd-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dd-caret {
+  margin-left: auto;
+  width: 0;
+  height: 0;
+  border-left: 0.32em solid transparent;
+  border-right: 0.32em solid transparent;
+  border-top: 0.4em solid var(--ink);
+  transition: transform 0.15s;
+}
+
+.dd.open .dd-caret {
+  transform: rotate(180deg);
+}
+
+/* the list, over the window below its button */
+.dd-list {
+  display: none;
+  position: absolute;
+  top: calc(100% + 0.45em);
+  left: 0;
+  z-index: 40;
+  min-width: 100%;
+  max-height: min(18em, 62cqh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 0.35em;
+  background: linear-gradient(180deg, var(--cream), var(--paper));
+  border: 0.16em solid var(--ink);
+  border-radius: 0.9em;
+  box-shadow: 0 0.28em 0 var(--ink), 0 0.9em 1.8em rgba(0, 0, 0, 0.38);
+}
+
+.dd.open .dd-list {
+  display: block;
+  animation: ddIn 0.14s ease-out;
+}
+
+@keyframes ddIn {
+  from {
+    opacity: 0;
+    transform: translateY(-0.3em);
+  }
+}
+
+.dd-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.34em 0.55em;
+  border-radius: 0.55em;
+  font: 400 1.2em 'Lilita One', sans-serif;
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dd-opt small {
+  margin-left: auto;
+  padding-left: 1.2em;
+  font: 700 0.72em 'Fredoka', sans-serif;
+  color: var(--ink-soft);
+}
+
+.dd-opt:hover,
+.dd-opt:focus {
+  background: rgba(255, 210, 63, 0.38);
+}
+
+.dd-opt[aria-selected='true'] {
+  background: var(--cheese);
+  box-shadow: inset 0 0 0 0.12em var(--ink);
+}
+
+/* a choice that starts a group of its own (Closest goals) */
+.dd-opt.div {
+  margin-top: 0.45em;
+  position: relative;
+}
+
+.dd-opt.div::before {
+  content: '';
+  position: absolute;
+  left: 0.3em;
+  right: 0.3em;
+  top: -0.28em;
+  border-top: 0.1em dashed rgba(42, 24, 16, 0.35);
+}
+
+/* phones (the overlay's text is smaller there): bigger buttons and choices, easy to tap */
+@container (max-width: 900px) {
+  .dd-btn {
+    font-size: 1.55em;
+    min-width: 10em;
+  }
+
+  .dd-opt {
+    font-size: 1.75em;
+    padding: 0.42em 0.6em;
+  }
+
+  .dd-list {
+    max-height: 64cqh;
+  }
+
+  .locker .locker-filter {
+    font-size: 1.45em;
+  }
+}
+
+/* ——— a role's mark ——— */
+.role-ico {
+  display: inline-grid;
+  place-items: center;
+  width: 1.05em;
+  height: 1.05em;
+  flex-shrink: 0;
+}
+
+.role-ico svg {
+  width: 100%;
+  height: 100%;
+}
+
+.role-attack {
+  color: var(--tomato-d);
+}
+
+.role-defence {
+  color: var(--basil-d);
+}
+
+.role-control {
+  color: #1f5f9e;
+}
+
+.role-economy {
+  color: #9a6400;
+}
+
+/* ——— the rank badge: a small bevelled plate, its material its grade's ——— */
+.rk {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  min-width: 1.6em;
+  height: 1.6em;
+  padding: 0 0.3em;
+  box-sizing: border-box;
+  font: 400 1em 'Lilita One', sans-serif;
+  line-height: 1;
+  color: var(--ink);
+  border: 0.12em solid var(--ink);
+  border-radius: 0.5em;
+  box-shadow: 0 0.12em 0 var(--ink), inset 0 0.14em 0 rgba(255, 255, 255, 0.65), inset 0 -0.14em 0 rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: auto;
+}
+
+.rk b {
+  position: relative;
+  z-index: 2;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  /* a thin light rim keeps the letters crisp on every material */
+  text-shadow: 0 0.06em 0 rgba(255, 255, 255, 0.55);
+}
+
+.rk-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* D: plain paper */
+.rk-d {
+  background: linear-gradient(170deg, #fffaf0, #eadbbd);
+  color: var(--ink-soft);
+}
+
+/* C: brushed steel */
+.rk-c {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0 0.08em, transparent 0.08em 0.2em),
+    linear-gradient(170deg, #e9eff5, #aebccb 55%, #8d9db0);
+}
+
+/* B: bronze */
+.rk-b {
+  background: linear-gradient(165deg, #ffe2c2, #e8a86e 45%, #d18a4f 80%, #c98249);
+}
+
+/* A: polished silver, a faint glint running round its edge every few seconds */
+.rk-a {
+  background: linear-gradient(165deg, #ffffff, #e3e8ee 35%, #b9c3cf 70%, #9aa6b5);
+}
+
+.rk-a .rk-fx {
+  border-radius: inherit;
+  /* (only the plate's rim: a ring masked out of the middle) */
+  padding: 0.12em;
+  background: conic-gradient(from var(--rk-glint, 0deg), transparent 0 80%, rgba(255, 255, 255, 0.95) 88%, transparent 96%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  animation: rkGlint 5.5s ease-in-out infinite;
+}
+
+@property --rk-glint {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes rkGlint {
+  0%,
+  62% {
+    opacity: 0;
+    --rk-glint: 0deg;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  92% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    --rk-glint: 360deg;
+  }
+}
+
+/* S: gold, a shimmer sweeping across it every few seconds */
+.rk-s {
+  background: linear-gradient(165deg, #fff4b8, #ffd23f 35%, #f0ad16 68%, #c4860a);
+  box-shadow: 0 0.12em 0 var(--ink), inset 0 0.14em 0 rgba(255, 255, 255, 0.75), inset 0 -0.14em 0 rgba(120, 70, 0, 0.3), 0 0 0.35em rgba(255, 200, 40, 0.55);
+}
+
+.rk-s .rk-fx {
+  inset: -10% -60%;
+  background: linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, 0.95) 48%, rgba(255, 250, 220, 0.7) 52%, transparent 62%);
+  transform: translateX(-70%);
+  animation: rkSweep 3.8s ease-in-out infinite;
+}
+
+@keyframes rkSweep {
+  0% {
+    transform: translateX(-70%);
+  }
+  28%,
+  100% {
+    transform: translateX(70%);
+  }
+}
+
+/* EX: holographic foil, its colours slowly drifting, with a soft glow round it */
+.rk-ex {
+  min-width: 2.1em;
+  border-color: #3a2058;
+  background: linear-gradient(120deg, #ffb3e1, #ffe98f, #a8ffd4, #9ddcff, #d6b0ff, #ffb3e1) 0 0 / 300% 100%;
+  box-shadow: 0 0.12em 0 #3a2058, inset 0 0.14em 0 rgba(255, 255, 255, 0.8), 0 0 0.45em 0.08em rgba(214, 160, 255, 0.85);
+  animation: rkHolo 7s linear infinite, rkGlow 5s ease-in-out infinite;
+  color: #2a1440;
+}
+
+.rk-ex .rk-fx {
+  /* the foil's sparkle: fine diagonal lines catching the light */
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.35) 0 0.06em, transparent 0.06em 0.22em),
+    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.9), transparent 45%);
+  mix-blend-mode: soft-light;
+}
+
+.rk-ex b {
+  text-shadow: 0 0 0.25em rgba(255, 255, 255, 0.95), 0 0.06em 0 rgba(255, 255, 255, 0.7);
+}
+
+/* and a star that twinkles in its corner now and then */
+.rk-ex::after {
+  content: '';
+  position: absolute;
+  top: 0.1em;
+  right: 0.12em;
+  z-index: 3;
+  width: 0.42em;
+  height: 0.42em;
+  background: #fff;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  filter: drop-shadow(0 0 0.08em #fff);
+  transform: scale(0);
+  animation: rkTwinkle 3.4s ease-in-out infinite;
+}
+
+@keyframes rkTwinkle {
+  0%,
+  55%,
+  100% {
+    transform: scale(0) rotate(0deg);
+  }
+  70% {
+    transform: scale(1) rotate(45deg);
+  }
+  85% {
+    transform: scale(0.2) rotate(90deg);
+  }
+}
+
+@keyframes rkHolo {
+  to {
+    background-position: 300% 0;
+  }
+}
+
+@keyframes rkGlow {
+  0%,
+  100% {
+    box-shadow: 0 0.12em 0 #3a2058, inset 0 0.14em 0 rgba(255, 255, 255, 0.8), 0 0 0.45em 0.08em rgba(214, 160, 255, 0.85);
+  }
+  50% {
+    box-shadow: 0 0.12em 0 #3a2058, inset 0 0.14em 0 rgba(255, 255, 255, 0.8), 0 0 0.6em 0.12em rgba(120, 220, 255, 0.85);
+  }
+}
+
+/* reduced motion: every badge holds still (the EX keeps its foil and glow, the S its shine half way) */
+@media (prefers-reduced-motion: reduce) {
+  .rk,
+  .rk::after,
+  .rk .rk-fx {
+    animation: none !important;
+  }
+
+  .rk-ex::after {
+    transform: scale(0.8) rotate(45deg);
+  }
+
+  .rk-s .rk-fx {
+    transform: translateX(-12%);
+  }
+}
+
+body.reduced-motion .rk,
+body.reduced-motion .rk::after,
+body.reduced-motion .rk .rk-fx {
+  animation: none !important;
+}
+
+body.reduced-motion .rk-ex::after {
+  transform: scale(0.8) rotate(45deg);
+}
+
+body.reduced-motion .rk-s .rk-fx {
+  transform: translateX(-12%);
+}
+
+/* where it sits: a thumbnail's bottom corner, clear of the handle, the tags and the pizza tier's gem */
+.rk-at-tile {
+  position: absolute;
+  top: 6.85em;
+  right: 0.5em;
+  z-index: 3;
+  font-size: 0.92em;
+}
+
+.rk-at-opt {
+  font-size: 0.78em;
+}
+
+.rk-at-detail {
+  font-size: 0.95em;
+}
+
+/* the closest goals: over the row's picture */
+.goal {
+  position: relative;
+}
+
+.goal .rk-at-tile {
+  top: auto;
+  bottom: 0.3em;
+  right: auto;
+  left: 2.7em;
+  font-size: 0.72em;
+}
+
+/* the God Peel's slot */
+.gs-pic .rk-at-tile {
+  top: auto;
+  bottom: -0.15em;
+  right: -0.35em;
+  font-size: 0.62em;
+}
+
+/* the detail view's chip: the badge, the role's mark and its name */
+.chip.rank-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding-left: 0.2em;
+}

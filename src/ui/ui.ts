@@ -37,8 +37,11 @@ import { applyA11y } from './a11y';
 import { abilityFor, abilityKindLabel, describeAbility } from '../game/abilities';
 import { animateLookImg, hasAnimatedLook, smackLookImg, stopLookOverlays } from '../art/animatedLooks';
 import { GOD_PEEL } from '../data/moveNames';
-import { PEELS, PEEL_BY_ID, buyPeel, checkPeelAchievements, equipPeel, equippedPeel, hasPeel, peelThumbAsync, peelThumbReady, peelThumbURL, wearSkin, wornSkin, type PeelDef, type PeelGroup } from '../game/peels';
+import { PEELS, PEEL_BY_ID, buyPeel, checkPeelAchievements, equipPeel, equippedPeel, hasPeel, peelThumbAsync, peelThumbReady, peelThumbURL, wearSkin, wornSkin, type PeelDef } from '../game/peels';
 import { HERO_SUBS } from '../content/heroPeels';
+import { PEEL_GRADE_ORDER, PEEL_ROLES, peelGrade, peelRole, type PeelGrade, type PeelRole } from '../game/peelRanks';
+import { dropdown } from './dropdown';
+import { rankBadge, rankChip, roleIcon } from './peelRank';
 import './gods.css';
 import { Route } from '../data/pizzaNames';
 
@@ -309,6 +312,19 @@ function perkDiff(base: string, now: string): HTMLElement {
 function abilityLine(peelId: string): HTMLElement {
   const [chip, name, desc] = abilityBits(peelId);
   return h('div', { class: 'abl' }, chip, name, h('span', {}, desc));
+}
+
+/** A peel's rank badge, for a thumbnail's corner (src/game/peelRanks.ts; none: no grade, which the check catches). */
+function tileBadge(peelId: string): HTMLElement | null {
+  const g = peelGrade(peelId);
+  return g ? rankBadge(g, 'tile', peelRole(peelId) ?? undefined) : null;
+}
+
+/** A peel's rank and role, for its detail view. */
+function rankChipFor(peelId: string): HTMLElement | null {
+  const g = peelGrade(peelId);
+  const r = peelRole(peelId);
+  return g && r ? rankChip(g, r) : null;
 }
 
 /** A peel's ability as parts: its kind pill, its name and what it does (for layouts that split them up). */
@@ -2689,27 +2705,33 @@ class UI {
   // ——— Peel Locker: every peel, the achievements that unlock them, and what you equip and wear ———
   locker(onClose: () => void, pickMode: 'ability' | 'look' | null = null): HTMLElement {
     const pick = !!pickMode;
-    type Tab = 'all' | 'goals' | 'crusts' | 'feet' | 'bosses' | 'pizzas' | 'places' | 'acts' | 'events' | 'shiny' | 'zombies' | 'heroes';
-    const TAB_GROUPS: Record<Exclude<Tab, 'goals'>, PeelGroup[]> = {
-      all: [...new Set(PEELS.map((d) => d.group))].filter((g) => g !== 'god'),
-      crusts: ['classic', 'golden', 'jewel', 'master'],
-      feet: ['foot'],
-      bosses: ['boss'],
-      pizzas: ['pizza'],
-      places: ['place'],
-      acts: ['act'],
-      events: ['event'],
-      shiny: ['shinyFoot', 'shinyEvent'],
-      zombies: ['zombieFoot'],
-      heroes: ['hero'],
-    };
-    const NAMES: Record<Tab, string> = { all: 'ALL', goals: 'GOALS', crusts: 'CRUSTS', feet: 'FEET', bosses: 'BOSSES', pizzas: 'PIZZAS', places: 'PLACES', acts: 'ACTS', events: 'EVENTS', shiny: 'SHINY', zombies: 'ZOMBIES', heroes: 'HEROES' };
+    // three filters, each defaulting to All: the peel's rank, its role, and where it comes from (the old tabs' groups;
+    // Closest goals, the achievements nearest done, is the last)
+    type Source = 'all' | 'feet' | 'bosses' | 'pizzas' | 'places' | 'events' | 'acts' | 'heroes' | 'gods' | 'crusts' | 'shiny' | 'zombies' | 'goals';
+    const SOURCES: [Source, string, (d: PeelDef) => boolean][] = [
+      ['all', 'All', (d) => d.group !== 'god'],
+      ['feet', 'Feet', (d) => d.group === 'foot'],
+      ['bosses', 'Bosses', (d) => d.group === 'boss'],
+      ['pizzas', 'Pizzas', (d) => d.group === 'pizza'],
+      ['places', 'Places', (d) => d.group === 'place'],
+      ['events', 'Events', (d) => d.group === 'event'],
+      ['acts', 'Acts', (d) => d.group === 'act'],
+      ['heroes', 'Heroes', (d) => d.group === 'hero' && d.sub === 'heroes'],
+      ['gods', 'Gods', (d) => d.group === 'hero' && d.sub !== 'heroes'],
+      ['crusts', 'Crusts', (d) => d.group === 'classic' || d.group === 'golden' || d.group === 'jewel' || d.group === 'master'],
+      ['shiny', 'Shiny', (d) => d.group === 'shinyFoot' || d.group === 'shinyEvent'],
+      ['zombies', 'Zombies', (d) => d.group === 'zombieFoot'],
+      ['goals', 'Closest goals', (d) => !!d.progress && !hasPeel(d.id) && d.group !== 'god'],
+    ];
+    const inSource = (src: Source) => (SOURCES.find(([k]) => k === src) ?? SOURCES[0])[2];
     // catch up on goals already met (older saves, bosses beaten before peels existed)
     checkPeelAchievements();
     const fresh = new Set(save.peelsNew);
     save.peelsNew = [];
     persist();
-    let tab: Tab = 'all';
+    let source: Source = 'all';
+    let rank: PeelGrade | 'all' = 'all';
+    let role: PeelRole | 'all' = 'all';
     // the picker opens on what you can use right now; the locker on everything
     let unlockedOnly = pick;
     let selected: PeelDef = pickMode === 'look' ? wornSkin() ?? equippedPeel() : equippedPeel();
@@ -2718,21 +2740,37 @@ class UI {
       this.close(s);
       onClose();
     };
-    const tabs = h('div', { class: 'tabs locker-tabs' });
-    const tabSelect = h('select', { class: 'locker-select', 'aria-label': 'Peel type' }) as HTMLSelectElement;
+    const rankDrop = dropdown('Rank', 'filter:rank', (v) => {
+      rank = v as PeelGrade | 'all';
+      refilter();
+    });
+    const roleDrop = dropdown('Type', 'filter:type', (v) => {
+      role = v as PeelRole | 'all';
+      refilter();
+    });
+    const sourceDrop = dropdown('Source', 'filter:source', (v) => {
+      source = v as Source;
+      refilter();
+    });
     const filter = h('button', { class: 'locker-filter', type: 'button', 'data-fk': 'filter:unlocked' }) as HTMLButtonElement;
-    const toolbar = h('div', { class: 'locker-bar' }, tabs, tabSelect, filter);
+    const toolbar = h('div', { class: 'locker-bar' }, rankDrop.el, roleDrop.el, sourceDrop.el, filter);
     const detail = h('div', { class: 'detail peel-detail' });
     const body = h('div', { class: 'scroll' });
-    // the God Peel's gold slot, pinned above the tabs
+    // the God Peel's gold slot, pinned above the filters
     const godSlot = h('div', { class: 'god-slot', tabindex: 0, role: 'button', 'data-fk': 'god-slot' });
     const crustLine = h('div', { class: 'crusts' });
     // undiscovered shinies stay a mystery
     const hidden = (d: PeelDef) => !!d.shiny && (d.group === 'shinyFoot' || d.group === 'shinyEvent') && !hasPeel(d.id);
     const shownName = (d: PeelDef) => (hidden(d) && d.ultra ? '???' : d.name);
-    const inTab = (t: Exclude<Tab, 'goals'>) => PEELS.filter((d) => TAB_GROUPS[t].includes(d.group));
+    // (an undiscovered ultra-rare jewel keeps its rank to itself, as it keeps its ability)
+    const secret = (d: PeelDef) => hidden(d) && !!d.ultra;
     const shown = (list: PeelDef[]) => (unlockedOnly ? list.filter((d) => hasPeel(d.id)) : list);
-    const tabsShown = () => (Object.keys(NAMES) as Tab[]).filter((t) => !(t === 'goals' && unlockedOnly));
+    /** The peels these filters show (Unlocked only included). */
+    const matching = (src: Source, rk: PeelGrade | 'all', rl: PeelRole | 'all') => {
+      const inSrc = inSource(src);
+      return shown(PEELS.filter((d) => inSrc(d) && (rk === 'all' || (!secret(d) && peelGrade(d.id) === rk)) && (rl === 'all' || peelRole(d.id) === rl)));
+    };
+    const inView = () => matching(source, rank, role);
     // thumbnails are made lazily as tiles scroll into view, a few per frame (from the art cache where it has them,
     // drawn otherwise), so the window keeps scrolling while they fill in; tiles on screen go first
     const thumbQ: HTMLImageElement[] = [];
@@ -2833,6 +2871,8 @@ class UI {
         h('span', { class: 'chip' }, owned ? '✅ Unlocked' : '🔒 Locked'),
         d.shiny ? h('span', { class: 'chip shiny-chip' }, d.ultra ? '💎 Ultra rare' : '✨ Shiny') : null,
         worn ? h('span', { class: 'chip look-chip' }, '👕 Worn look') : null,
+        // its rank within its role (src/game/peelRanks.ts)
+        secret(d) ? null : rankChipFor(d.id),
       ];
       // hear its smack (alternate presses play the heavy, crit version)
       let hear: HTMLElement | null = null;
@@ -2878,6 +2918,8 @@ class UI {
         worn ? h('span', { class: 'tag look', title: 'Worn look' }, 'LOOK') : null,
         // a pizza peel: its pizza's tier (a Legendary topping's peel: its topping's)
         d.group === 'pizza' && PIZZA_BY_ID[d.id.slice(6)] ? tierGem(PIZZA_BY_ID[d.id.slice(6)].rarity) : d.group === 'pizza' && UPGRADE_BY_ID[d.id.slice(d.id.indexOf(':') + 1)] ? tierGem(UPGRADE_BY_ID[d.id.slice(d.id.indexOf(':') + 1)].rarity) : null,
+        // its rank, in the thumbnail's bottom corner (clear of the handle, and of the tags and the tier gem above)
+        secret(d) ? null : tileBadge(d.id),
       );
       activatable(t);
       // (its living look starts once the thumbnail is in: the observer above)
@@ -2890,53 +2932,56 @@ class UI {
       });
       return t;
     };
-    const grid = (list: PeelDef[]) => h('div', { class: 'grid peel-grid' }, ...shown(list).map(tile));
-    const section = (title: string, groups: PeelGroup[], note: string, list: PeelDef[]) => {
-      const mine = shown(list.filter((d) => groups.includes(d.group)));
-      return mine.length ? [h('div', { class: 'sec-head' }, `${title} · ${count(groups)}`, h('span', {}, note)), grid(mine)] : [];
+    const grid = (list: PeelDef[]) => h('div', { class: 'grid peel-grid' }, ...list.map(tile));
+    const count = (list: PeelDef[]) => `${list.filter((d) => hasPeel(d.id)).length}/${list.length}`;
+    // a section of the view: its count is of every peel of its kind under the rank and type filters
+    const section = (title: string, of: (d: PeelDef) => boolean, note: string, list: PeelDef[]) => {
+      const mine = list.filter(of);
+      const all = PEELS.filter((d) => of(d) && (rank === 'all' || (!secret(d) && peelGrade(d.id) === rank)) && (role === 'all' || peelRole(d.id) === role));
+      return mine.length ? [h('div', { class: 'sec-head' }, `${title} · ${count(all)}`, h('span', {}, note)), grid(mine)] : [];
     };
-    const count = (groups: PeelGroup[]) => {
-      const list = PEELS.filter((d) => groups.includes(d.group));
-      return `${list.filter((d) => hasPeel(d.id)).length}/${list.length}`;
+    // a choice's count: the peels it would show with the other two filters as they are (unlocked of all; All counts
+    // the God Peel too, pinned in its slot above the grid, so it agrees with the header's count of every peel)
+    const choiceCount = (src: Source, rk: PeelGrade | 'all', rl: PeelRole | 'all') => {
+      const was = unlockedOnly;
+      unlockedOnly = false;
+      const list = matching(src, rk, rl);
+      unlockedOnly = was;
+      const god = src === 'all' && (rk === 'all' || rk === peelGrade(GOD_PEEL)) && (rl === 'all' || rl === peelRole(GOD_PEEL)) ? [PEEL_BY_ID[GOD_PEEL]] : [];
+      return src === 'goals' ? `${list.length}` : count([...list, ...god]);
     };
-    // a tab's count: ALL counts the God Peel too (pinned in its slot above the tabs rather than on the grid), so it
-    // agrees with the header's count of every peel
-    const tabCount = (t: Exclude<Tab, 'goals'>) => count(t === 'all' ? [...TAB_GROUPS.all, 'god'] : TAB_GROUPS[t]);
-    const setTab = (t: Tab) => {
-      tab = t;
-      // keep the selected peel if it's on this tab, otherwise show the equipped one or the tab's first
-      if (t !== 'goals') {
-        const list = shown(inTab(t));
-        if (!list.some((d) => d.id === selected.id)) selected = list.find((d) => d.id === equippedPeel().id) ?? list[0] ?? selected;
-      }
+    const renderFilters = () => {
+      rankDrop.set(
+        [{ value: 'all', label: 'All', count: choiceCount(source, 'all', role) }, ...PEEL_GRADE_ORDER.map((g) => ({ value: g, label: g === 'EX' ? 'EX' : `${g} rank`, count: choiceCount(source, g, role), icon: () => rankBadge(g, 'opt') }))],
+        rank,
+      );
+      roleDrop.set([{ value: 'all', label: 'All', count: choiceCount(source, rank, 'all') }, ...PEEL_ROLES.map(([r, name]) => ({ value: r, label: name, count: choiceCount(source, rank, r), icon: () => roleIcon(r) }))], role);
+      sourceDrop.set(
+        // (Closest goals are all locked: not with Unlocked only)
+        SOURCES.filter(([k]) => k !== 'goals' || !unlockedOnly).map(([k, label]) => ({ value: k, label, count: choiceCount(k, rank, role), divider: k === 'goals' })),
+        source,
+      );
+    };
+    // a filter changed: keep the selected peel if it's still in view, otherwise show the equipped one or the first
+    const refilter = () => {
+      const list = inView();
+      if (selected.id !== GOD_PEEL && !list.some((d) => d.id === selected.id)) selected = list.find((d) => d.id === equippedPeel().id) ?? list[0] ?? selected;
+      body.scrollTop = 0;
+      render();
     };
     const render = () => {
-      if (!tabsShown().includes(tab)) setTab('all');
-      const label = (t: Tab) => (t === 'goals' ? NAMES[t] : `${NAMES[t]} <small>${tabCount(t)}</small>`);
-      tabs.replaceChildren(
-        ...tabsShown().map((t) =>
-          btn(label(t), `small ${tab === t ? 'active' : ''}`, () => {
-            setTab(t);
-            keepFocus(tabs, render);
-          }, { 'data-fk': `tab:${t}`, 'aria-pressed': tab === t ? 'true' : 'false' }),
-        ),
-      );
-      // narrow screens: the same tabs as a dropdown
-      tabSelect.replaceChildren(
-        ...tabsShown().map((t) => {
-          const o = h('option', { value: t }, t === 'goals' ? 'Goals' : `${NAMES[t][0]}${NAMES[t].slice(1).toLowerCase()} · ${tabCount(t)}`) as HTMLOptionElement;
-          o.selected = tab === t;
-          return o;
-        }),
-      );
+      if (source === 'goals' && unlockedOnly) source = 'all';
+      renderFilters();
       filter.classList.toggle('on', unlockedOnly);
       filter.setAttribute('aria-pressed', unlockedOnly ? 'true' : 'false');
       filter.innerHTML = `<i>${unlockedOnly ? '✔' : ''}</i>Unlocked only`;
       crustLine.innerHTML = `${CRUST_SVG} <b>${fmt(save.crusts)}</b> Golden Crusts · ${PEELS.filter((d) => hasPeel(d.id)).length}/${PEELS.length} peels`;
       renderGodSlot();
-      if (tab === 'goals') {
+      const list = inView();
+      const filtered = rank !== 'all' || role !== 'all';
+      if (source === 'goals') {
         // the achievements closest to done
-        const goals = PEELS.filter((d) => d.progress && !hasPeel(d.id))
+        const goals = list
           .map((d) => ({ d, p: d.progress!() }))
           .sort((a, b) => b.p[0] / b.p[1] - a.p[0] / a.p[1] || a.p[1] - b.p[1])
           .slice(0, 40);
@@ -2948,7 +2993,7 @@ class UI {
                 ...goals.map(({ d, p }) => {
                   const img = h('img', { alt: '', 'data-peel': d.id });
                   io.observe(img);
-                  const row = activatable(h('div', { class: 'goal', tabindex: 0, 'data-fk': `goal:${d.id}` }, img, h('div', { class: 'gt' }, h('b', {}, d.name), h('span', {}, d.how)), bar(p[0], p[1])));
+                  const row = activatable(h('div', { class: 'goal', tabindex: 0, 'data-fk': `goal:${d.id}` }, img, h('div', { class: 'gt' }, h('b', {}, d.name), h('span', {}, d.how)), bar(p[0], p[1]), tileBadge(d.id)));
                   row.addEventListener('click', () => {
                     audio.sfx('sfx_click');
                     selected = d;
@@ -2957,30 +3002,26 @@ class UI {
                   return row;
                 }),
               )
-            : h('p', { class: 'hint' }, 'Every achievement peel is unlocked. Shinies are still out there…'),
+            : h('p', { class: 'hint' }, filtered ? 'No goals left with this rank and type.' : 'Every achievement peel is unlocked. Shinies are still out there…'),
         );
       } else {
-        const list = inTab(tab);
         let parts: HTMLElement[];
-        if (tab === 'shiny') {
+        if (source === 'shiny') {
           parts = [
-            ...section('SHINY FEET', ['shinyFoot'], 'Any foot can rarely turn up shiny. Defeat it for its shiny peel.', list),
-            ...section('EVENT SHINIES', ['shinyEvent'], 'Rare drops from wave events, and a few extremely rare jewels.', list),
+            ...section('SHINY FEET', (d) => d.group === 'shinyFoot', 'Any foot can rarely turn up shiny. Defeat it for its shiny peel.', list),
+            ...section('EVENT SHINIES', (d) => d.group === 'shinyEvent', 'Rare drops from wave events, and a few extremely rare jewels.', list),
           ];
-        } else if (tab === 'heroes') {
-          // heroes, then the Greek and Norse gods, each with its own count
-          parts = HERO_SUBS.flatMap(([sub, title, note]) => {
-            const mine = list.filter((d) => d.sub === sub);
-            const shownHere = shown(mine);
-            return shownHere.length ? [h('div', { class: 'sec-head' }, `${title} · ${mine.filter((d) => hasPeel(d.id)).length}/${mine.length}`, h('span', {}, note)), grid(mine)] : [];
-          });
-        } else if (tab === 'zombies') {
-          parts = section('ZOMBIFIED FEET', ['zombieFoot'], 'Defeat a zombified foot for its peel: its own ability plus Zombie Outbreak.', list);
-        } else if (tab === 'crusts') {
-          parts = [grid(list.filter((d) => d.group !== 'jewel')), ...section('THE JEWELLERY BOX', ['jewel'], 'Shiny peels for serious crust savers.', list)];
-        } else parts = [grid(list)];
-        const any = parts.some((p) => p.querySelector('.tile'));
-        body.replaceChildren(...(any ? parts : [h('p', { class: 'hint' }, 'None unlocked here yet. Turn off “Unlocked only” to see how to get them.')]));
+        } else if (source === 'gods') {
+          // the Greek and Norse gods, each with its own count
+          parts = HERO_SUBS.filter(([sub]) => sub !== 'heroes').flatMap(([sub, title, note]) => section(title, (d) => d.group === 'hero' && d.sub === sub, note, list));
+        } else if (source === 'zombies') {
+          parts = section('ZOMBIFIED FEET', (d) => d.group === 'zombieFoot', 'Defeat a zombified foot for its peel: its own ability plus Zombie Outbreak.', list);
+        } else if (source === 'crusts') {
+          const plain = list.filter((d) => d.group !== 'jewel');
+          parts = [...(plain.length ? [grid(plain)] : []), ...section('THE JEWELLERY BOX', (d) => d.group === 'jewel', 'Shiny peels for serious crust savers.', list)];
+        } else parts = list.length ? [grid(list)] : [];
+        const none = unlockedOnly && !filtered ? 'None unlocked here yet. Turn off “Unlocked only” to see how to get them.' : `No peels${unlockedOnly ? ' unlocked' : ''} match these filters. Set one back to All to see more.`;
+        body.replaceChildren(...(parts.length ? parts : [h('p', { class: 'hint' }, none)]));
       }
       showDetail();
     };
@@ -2991,7 +3032,7 @@ class UI {
       godSlot.className = `god-slot${owned ? ' owned' : ' sealed'}${selected.id === GOD_PEEL ? ' selected' : ''}${pick && !owned ? ' hide' : ''}`;
       godSlot.title = owned ? g.name : 'The God Peel: sealed until every other peel is yours, the shinies and the ultra-rare jewels included.';
       godSlot.replaceChildren(
-        h('div', { class: 'gs-pic' }, h('i', { class: 'gs-halo' }), h('img', { src: peelThumbURL(GOD_PEEL, 200), alt: '' }), owned ? null : h('span', { class: 'gs-seal', 'aria-hidden': 'true' }, '🔒')),
+        h('div', { class: 'gs-pic' }, h('i', { class: 'gs-halo' }), h('img', { src: peelThumbURL(GOD_PEEL, 200), alt: '' }), owned ? null : h('span', { class: 'gs-seal', 'aria-hidden': 'true' }, '🔒'), tileBadge(GOD_PEEL)),
         h(
           'div',
           { class: 'gs-body' },
@@ -3010,16 +3051,10 @@ class UI {
       renderGodSlot();
       showDetail();
     });
-    tabSelect.addEventListener('change', () => {
-      audio.sfx('sfx_click');
-      setTab(tabSelect.value as Tab);
-      body.scrollTop = 0;
-      render();
-    });
     filter.addEventListener('click', () => {
       audio.sfx('sfx_click');
       unlockedOnly = !unlockedOnly;
-      if (unlockedOnly && !hasPeel(selected.id)) selected = equippedPeel();
+      if (unlockedOnly && !hasPeel(selected.id)) selected = inView().find((d) => d.id === equippedPeel().id) ?? inView()[0] ?? equippedPeel();
       body.scrollTop = 0;
       keepFocus(toolbar, render);
     });
