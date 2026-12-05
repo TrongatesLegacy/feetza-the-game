@@ -12,7 +12,7 @@
 // Gameplay randomness is rng.play (through the kit's `rnd`), in the order it always drew; cosmetic randomness is the
 // view's.
 
-import { HEAD_O, MOUTH_PT } from '../../content/art/jormungandr';
+import { HEAD_O, MOUTH_PT, headHit } from '../../content/art/jormungandr';
 import type { FootState } from '../foot';
 import type { PizzaState } from '../pizza';
 import { Bin } from './act2b';
@@ -626,3 +626,64 @@ const jormungandr = (): Brain<G> => {
 };
 
 export const JORM: Record<string, () => Brain<G>> = { jormungandr };
+
+/** The view's hand-off answered with no view (the core in Node, src/core/node.ts): the rig is ready at once (there are
+ *  no textures to paint), and the head's hit shape is the head where the view's rig (src/game/view/bosses/jormRig.ts:
+ *  headContains, headDistance) puts it: the skull and jaw at H, turned by its tilt and a smack's kick, hidden by the sea
+ *  at the waterline while it's masked. Without it the fight never began in Node (the sim stalled at wave 78). */
+export function headlessSerpent(): (e: JormBeat) => void {
+  const kicks = new WeakMap<Serpent, number>();
+  const rot = new WeakMap<Serpent, number>();
+  const shownOf = (sp: Serpent) => {
+    const st = sp.cycle.stage;
+    return { shown: sp.H.up || st === 'tell' || st === 'rise' || st === 'dive' || st === 'bite' || st === 'dazed', masked: st === 'tell' || st === 'rise' || (st === 'dive' && sp.H.plunged) || st === 'wait' };
+  };
+  const local = (sp: Serpent, px: number, py: number): [number, number] | null => {
+    const { H } = sp;
+    if (!shownOf(sp).shown) return null;
+    const k = HEAD_S * H.scale;
+    const r = rot.get(sp) ?? 0;
+    const c = Math.cos(-r);
+    const s = Math.sin(-r);
+    const dx = px - H.x;
+    const dy = py - H.y;
+    const lx = (dx * c - dy * s) / k;
+    const ly = (dx * s + dy * c) / k;
+    return [HEAD_O.x + (H.face > 0 ? -lx : lx), HEAD_O.y + ly];
+  };
+  const contains = (sp: Serpent, px: number, py: number) => {
+    const l = local(sp, px, py);
+    if (!l) return false;
+    if (shownOf(sp).masked && py > EDGE_Y - 4) return false;
+    return headHit(l[0], l[1], sp.H.jaw);
+  };
+  return (e) => {
+    if (e.beat === 'rise') {
+      const sp = e.sp;
+      sp.dist = (px, py) => {
+        if (contains(sp, px, py)) return 0;
+        const l = local(sp, px, py);
+        if (!l) return 1e6;
+        const k = HEAD_S * sp.H.scale;
+        const ex = (l[0] - 410) / 380;
+        const ey = (l[1] - (290 + sp.H.jaw * 110)) / (170 + sp.H.jaw * 110);
+        return Math.max(1, (Math.hypot(ex, ey) - 1) * 200 * k);
+      };
+    } else if (e.beat === 'build') e.sp.ready = true;
+    else if (e.beat === 'headHit') kicks.set(e.sp, 0);
+    else if (e.beat === 'place') {
+      // (as the rig's update: a smack knocks the snout up, and it swings back on its neck)
+      const sp = e.sp;
+      let t = kicks.get(sp) ?? -1;
+      let kick = 0;
+      if (t >= 0) {
+        t += e.dt;
+        kick = Math.exp(-5 * t) * Math.cos(11 * t);
+        if (t > 1.2) t = -1;
+        kicks.set(sp, t);
+      }
+      const side = sp.H.face > 0 ? -1 : 1;
+      rot.set(sp, -(sp.H.tilt - 0.24 * kick) * side);
+    }
+  };
+}

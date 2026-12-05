@@ -48,6 +48,7 @@ import { applyDevStart, playSim, simDefaults, simProfile, type SimHost, type Sim
 // (the sim's defaults, for scripts/sim/run.mjs: an errored run's options, as a played one's)
 export { simDefaults } from './bot';
 import { footShape } from '../art/feetArt';
+import { type JormBeat, headlessSerpent } from './bosses/jormungandr';
 import { Trait } from '../effects/trait';
 import { typeHas } from '../data/footTraits';
 import '../content/footKinds';
@@ -259,8 +260,13 @@ export function nodeGame(o: NodeStart, page: NodePage = new NodePage()): NodeGam
     const w: NodeWindow = { kind, press: () => press(() => page.close(w)) };
     page.open(w);
   };
+  // (a fight whose view hands something back, answered from its state)
+  const serpent = headlessSerpent();
   const look = nullLook<GameLook<FootState, PizzaState>>({
     portrait: () => '',
+    boss: (fight, e) => {
+      if (fight === 'jormungandr') serpent(e as JormBeat);
+    },
     peelLook: () => 0xffd23f,
     // (the shop's windows wait for the bot: it presses the first card or tile, or the button as the window offers it)
     pickWindow: (w) =>
