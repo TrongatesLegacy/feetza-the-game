@@ -26,7 +26,7 @@ choreo<Act4FeetBeat<Foot>>('act4feet', {
   },
   lamp: ({ f, reach }, v) => {
     v.sfx('sfx_lamplighterlight', { volume: 0.8, throttle: 2500 });
-    v.quip(f.x, Math.max(260, f.cy - 150), 'LAMPS ARE LIT!', '#ffd88a', 34);
+    v.quip(f.x + 40, Math.max(260, f.cy - 190), 'LAMPS ARE LIT!', '#ffe9a8', 38);
     v.fx.ring(f.cx, f.cy, LAMP, 1.4, 0.6);
     // the light spills over the feet near him: each one it reaches glows for a moment
     for (const o of v.core.feet) {

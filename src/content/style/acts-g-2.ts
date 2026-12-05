@@ -8,7 +8,7 @@ import { Sil } from '../../art/style/sil';
 import { registerStyle } from '../../art/style/registry';
 import { blotches, eyelet, rivet, stitches } from '../../art/style/details';
 import { type Ctx, mix, rgba, shade } from '../../art/util';
-import { CX, ell, glowDot, piece, prop, rrect, vgrad, within } from './roster-kit';
+import { CX, ell, glowDot, hgrad, piece, prop, rrect, vgrad, within } from './roster-kit';
 import { DMAT, oneLight } from './acts-d-kit';
 
 type Opts = { live: boolean; emissive?: boolean; heat?: boolean };
@@ -272,7 +272,7 @@ function drawCourier(ctx: Ctx, art: FootArt, p: Pose, o: Opts): void {
     for (const s of [-1, 1]) crease(g, (c) => { c.moveTo(CX + s * 30, -4); c.quadraticCurveTo(CX + s * 36, 60, CX + s * 28, 138); }, 2.4, '#1a0404', 0.55, 0.35);
     laces(g, [22, 46, 70, 94, 118], (i) => 33 - i * 1.2, '#f8f4ec', 3.2);
     // the brass post horn on the tongue, above the laces
-    postHorn(g, CX - 2, 8, 1.1);
+    postHorn(g, CX - 4, 10, 1.45);
   });
   // the padded collar
   softStroke(g, (c) => { c.moveTo(CX - 62, 8); c.quadraticCurveTo(CX, 20, CX + 62, 8); }, rgba('#1a0404', 0.4), 6, 3);
@@ -303,7 +303,7 @@ registerStyle('courier', {
 const LAMP_TOE = 248;
 const lampBody = (flex: number) => shoePath(58, 98, 164, LAMP_TOE, flex);
 /** The lantern: where it hangs from (its pivot), its centre and half size. */
-export const LANTERN = { pivot: [CX - 96, 58] as P2, x: CX - 110, y: 128, hw: 20, hh: 30, tilt: 0.05 };
+export const LANTERN = { pivot: [CX - 72, 66] as P2, x: CX - 94, y: 134, hw: 20, hh: 30, tilt: 0.05 };
 /** Where the spat ends over the vamp at x. */
 const spatBottom = (x: number): number => 138 + Math.pow((x - CX) / 100, 2) * 26;
 
@@ -418,13 +418,13 @@ function drawLamp(ctx: Ctx, art: FootArt, p: Pose, o: Opts): void {
     }, 2.4, '#000000', 0.7, 0.3);
     for (let x = CX - 90; x <= CX + 90; x += 7) {
       const y = capY(x) + 6;
-      g.fillStyle = rgba('#000000', 0.9);
+      g.fillStyle = rgba('#000000', 0.95);
       g.beginPath();
-      g.arc(x, y, 1.6, 0, Math.PI * 2);
+      g.arc(x, y, 2.2, 0, Math.PI * 2);
       g.fill();
-      g.fillStyle = rgba('#8a8aa0', 0.35);
+      g.fillStyle = rgba('#a8a8c0', 0.55);
       g.beginPath();
-      g.arc(x - 0.4, y - 0.6, 0.8, 0, Math.PI * 2);
+      g.arc(x + 0.5, y + 0.8, 1.1, 0, Math.PI * 2);
       g.fill();
     }
     for (let k = 0; k < 9; k++) {
@@ -435,9 +435,9 @@ function drawLamp(ctx: Ctx, art: FootArt, p: Pose, o: Opts): void {
       g.fill();
     }
     // the polish: a long window reflection over the toe, a hard glint, the rim of cool light
-    spec(g, CX - 40, 214 - flex * 4, 34, 9, 0.6, -0.1, '#eef2ff');
-    spec(g, CX - 70, 196, 8, 18, 0.4, 0.3, '#eef2ff');
-    glint(g, CX - 54, 208, 3, 0.85);
+    spec(g, CX - 46, 200 - flex * 4, 32, 9, 0.6, -0.3, '#eef2ff');
+    spec(g, CX - 74, 186, 8, 16, 0.4, 0.3, '#eef2ff');
+    glint(g, CX - 60, 196, 3, 0.85);
     // soot on the toe where he knelt at the lamp posts
     blotches(g, { x: CX - 100, y: 200, w: 200, h: 50 }, '#5a5a5a', 0.2, 4, 0.72, 0.25, 1201);
   });
@@ -459,7 +459,7 @@ function drawLamp(ctx: Ctx, art: FootArt, p: Pose, o: Opts): void {
       for (const [y, a] of [[30, 0.3], [74, 0.22]] as const) {
         softStroke(g, (c) => { c.moveTo(CX - 74, y + 8); c.quadraticCurveTo(CX - 20, y - 4, CX + 10, y + 2); c.quadraticCurveTo(CX + 40, y + 6, CX + 70, y); }, rgba('#141420', a), 7, 5);
       }
-      blotches(g, { x: CX - 100, y: -6, w: 200, h: 170 }, '#1a1a1e', 0.35, 10, 0.62, 0.3, 1203);
+      blotches(g, { x: CX - 100, y: -6, w: 200, h: 170 }, '#1a1a1e', 0.22, 10, 0.68, 0.3, 1203);
       blotches(g, { x: CX - 100, y: 60, w: 200, h: 100 }, '#0a0a0c', 0.25, 5, 0.72, 0.25, 1205);
       // its strap's shadow along the bottom edge
       softStroke(g, (c) => {
@@ -470,7 +470,18 @@ function drawLamp(ctx: Ctx, art: FootArt, p: Pose, o: Opts): void {
         c.moveTo(CX - 96, spatBottom(CX - 96) - 7);
         for (let x = CX - 90; x <= CX + 96; x += 6) c.lineTo(x, spatBottom(x) - 7);
       }, rgba('#d8d4c8', 0.6), 1, 3, 2.4);
-      spec(g, CX - 50, 50, 22, 40, 0.12, 0.15, '#f0f0ff');
+      // the felt's nap: fine vertical fibres, lit on the near side and falling into shade on the far one
+      for (let x = CX - 96; x < CX + 100; x += 3.2) {
+        g.strokeStyle = rgba(x < CX ? '#d8d8e0' : '#2a2a34', 0.06 + Math.abs(x - CX) / 2400);
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(x, -6);
+        g.lineTo(x + (x - CX) * 0.12, spatBottom(x));
+        g.stroke();
+      }
+      g.fillStyle = hgrad(g, CX - 100, CX + 100, [[0, rgba(LIGHT.key, 0.22)], [0.35, rgba(LIGHT.key, 0.04)], [0.7, rgba('#0a0a14', 0.12)], [1, rgba('#0a0a14', 0.4)]]);
+      g.fillRect(CX - 104, -8, 208, 172);
+      spec(g, CX - 52, 46, 24, 44, 0.22, 0.15, '#f0f0ff');
     });
     // the button stand up its far side: a placket and five black boot buttons
     crease(g, (c) => { c.moveTo(CX + 52, -4); c.quadraticCurveTo(CX + 64, 70, CX + 84, 140); }, 2.2, '#1a1a24', 0.6, 0.35);
@@ -490,7 +501,7 @@ function drawLamp(ctx: Ctx, art: FootArt, p: Pose, o: Opts): void {
       glint(g, bx - 1.6, by - 1.8, 1.4, 0.9);
     }
     // a small brass hook on the near side, for the lantern
-    rivet(g, CX - 96, 58, 3.4, '#d8a84a');
+    rivet(g, LANTERN.pivot[0], LANTERN.pivot[1], 3.6, '#d8a84a');
   });
   lightWash(g, box, 0.1, 0.3, '#04040a');
   oneLight(sil, '#04040a', 0.38, 18);

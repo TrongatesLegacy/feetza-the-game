@@ -534,6 +534,22 @@ function drawMitt(ctx: Ctx, art: FootArt, p: Pose, o: Opts): void {
   g.restore();
   const label = rrect(CX + 34, 54, 26, 16, 2);
   piece(g, label, { x: CX + 34, y: 54, w: 26, h: 16 }, 'linen', '#f4ecd8', { shadow: 0.5, size: 3 });
+  within(g, label, () => {
+    // its woven mark: a little red flame and two printed lines, the cloth's weave over it, shade at its far edge
+    g.fillStyle = shade(cloth, -0.05);
+    g.beginPath();
+    g.moveTo(CX + 40, 67);
+    g.quadraticCurveTo(CX + 36, 61, CX + 40, 56);
+    g.quadraticCurveTo(CX + 41, 60, CX + 43, 61);
+    g.quadraticCurveTo(CX + 44, 64, CX + 40, 67);
+    g.fill();
+    g.fillStyle = rgba('#5a3020', 0.6);
+    g.fillRect(CX + 46, 59, 11, 1.4);
+    g.fillRect(CX + 46, 63, 8, 1.4);
+    texture(g, 'canvas', { x: CX + 34, y: 54, w: 26, h: 16 }, 0.35, 0.6);
+    g.fillStyle = hgrad(g, CX + 34, CX + 60, [[0, rgba(LIGHT.key, 0.2)], [1, rgba('#2a1010', 0.3)]]);
+    g.fillRect(CX + 34, 54, 26, 16);
+  });
   stitches(g, (c) => { label(c); }, rgba('#5a3020', 0.7), 0.9, 2, 1.6);
   lightWash(g, box, 0.1, 0.34, '#1a0410');
   oneLight(sil, '#1a0410', 0.4, 18);
@@ -741,14 +757,17 @@ function drawCheese(ctx: Ctx, art: FootArt, p: Pose, o: Opts): void {
       fz.addColorStop(1, rgba('#f4fbf6', 0));
       g.fillStyle = fz;
       g.fillRect(x - rr * 2.5, y - rr * 2.5, rr * 5, rr * 5);
-      const mg = g.createRadialGradient(x - rr * 0.3, y - rr * 0.3, 0, x, y, rr);
-      mg.addColorStop(0, rgba('#6aa898', 0.85));
-      mg.addColorStop(0.7, rgba('#2e5a5a', 0.75));
-      mg.addColorStop(1, rgba('#2e5a5a', 0));
-      g.fillStyle = mg;
-      g.beginPath();
-      g.arc(x, y, rr, 0, Math.PI * 2);
-      g.fill();
+      // a ragged patch: a few overlapping soft specks, teal at heart
+      for (let k = 0; k < 5; k++) {
+        const px = x + (r() - 0.5) * rr * 1.6;
+        const py = y + (r() - 0.5) * rr * 1.2;
+        const pr = rr * (0.35 + r() * 0.45);
+        const mg = g.createRadialGradient(px, py, 0, px, py, pr);
+        mg.addColorStop(0, rgba(k % 2 ? '#4a8a7a' : '#2e5a5a', 0.7));
+        mg.addColorStop(1, rgba('#2e5a5a', 0));
+        g.fillStyle = mg;
+        g.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+      }
     }
     blotches(g, { x: CX - 110, y: 150, w: 220, h: 70 }, '#e8f4ee', 0.22, 4, 0.8, 0.25, 939);
     spec(g, CX - 52, 140, 24, 40, 0.2, 0.15, '#fffbe8');
