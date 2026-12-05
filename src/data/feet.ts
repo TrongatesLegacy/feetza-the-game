@@ -247,7 +247,7 @@ export const FEET: FootType[] = [
     desc: 'Glides in on a razor blade. Cold-blooded: immune to slows.',
     // (a 1-slice stomp, was 2, wherever she turns up: the fastest feet of their act, slow-proof, and stomping 2; Ice
     // Skate Ivy's crew is nothing but Ice Queens, and her wave 23 cost more slices than T-Rex Toes' boss wave before it
-    // (kit starts: 21 on Regular, 30 on Hot, against 11 at the other early mini-bosses), most of them theirs)
+    // (kit starts: 22 on Regular, 33 on Hot, against 11 at the other early mini-bosses), most of them theirs)
     hp: 30, speed: 1.35, armor: 1, stompDmg: 1, coins: 6, score: 200, scale: 1, minWave: 21, weight: 3,
     traits: [Trait.ImmuneSlow],
     home: 'lodge',

@@ -222,7 +222,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     }
     let dmg = amount;
     const auto = o.auto || AUTO_SOURCES.has(o.source);
-    // topping damage that hits by itself is scaled down by the heat (autoDmg: 0.35 on Mild to 0.7 from Extra Hot), so
+    // topping damage that hits by itself is scaled down by the heat (autoDmg: 0.5 on Mild and Regular, 0.65 on Hot, 0.7 from Extra Hot), so
     // smacking stays the main damage; a peel's own ability and hero passives aren't (`passive` only matters to shields).
     // It also runs on momentum: full while the player keeps smacking, down to the heat's floor when they stop
     // (src/game/momentum.ts). The guard-shield wear below is worked out from this, so it cools too.

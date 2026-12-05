@@ -121,8 +121,9 @@ export interface NodeStart {
   lineup?: string[];
   /** The wave the run begins at (default 1). */
   wave?: number;
-  /** A dev kit start at `wave` (the scene's ?kit start): five pizzas, a topping per 3 waves and the tips a run holds
-   *  by then, the run opening in the shop before it. */
+  /** A dev kit start at `wave` (the scene's ?kit start): five pizzas, the toppings a played run has bought by then
+   *  (about one and a half a wave, in a played run's rarities: Game.devKit) and the tips it holds, the run opening in
+   *  the shop before it. */
   kit?: boolean;
   /** The ability peel played (default the Classic): any peel, a hero's, a god's or a zombie peel too, unlocked for the
    *  run as the sim unlocks it (src/core/bot.ts simProfile). */

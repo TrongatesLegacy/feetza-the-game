@@ -69,7 +69,8 @@ function declare(): Record<HeatId, readonly EffectData[]> {
         Op.Mul(Unit.Mult(0.8)),
       ),
       // (×1.4, was ×1.2: Mild's fewer feet (×0.8, its crowd capped at 40, fewer elites) earned it less than Regular,
-      // 10–20% less through waves 11–30 and more later on; now about as much a wave, and a little more early)
+      // 10–20% less through waves 11–30 and less still later on (veteran runs: 0.7 of Regular's past wave 70); now
+      // about as much a wave, and a little more early)
       Effect.Stat(
         Stat.HeatTips,
         Op.Mul(Unit.Mult(1.4)),

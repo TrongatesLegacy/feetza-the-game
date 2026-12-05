@@ -169,8 +169,8 @@ export function installBossLab(game: Phaser.Game): void {
     const n = phaseCount(mini, h, id);
     const hp = phase > 1 ? Math.max(0.02, 1 - (phase - 1) / n - 0.02) : undefined;
     last = { id, phase, heat: h };
-    // with a build: the starter kit a run would have by this fight (5 pizzas, a topping per 3 waves of the right
-    // rarities, tips), straight into the fight rather than the shop
+    // with a build: the starter kit a run would have by this fight (5 pizzas, about one and a half toppings a wave in a
+    // played run's rarities, tips), straight into the fight rather than the shop
     const wave = FOOT_BY_ID[id]?.minWave ?? 5;
     api().startGame({ heat: h, boss: { id, hp }, intros: false, ...(withKit ? { kit: true, wave } : {}) });
   }

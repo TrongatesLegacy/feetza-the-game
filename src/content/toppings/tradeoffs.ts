@@ -16,8 +16,8 @@ export const toppings: Upgrade[] = [
     id: 'glasspeel', name: 'Glass Peel', icon: '🔍',
     rarity: Rarity.Common,
     maxLevel: 3,
-    // (×1.3 a level, was ×1.4: a Common that matched the Epic Berserker (×1.35, no cost) in the balance sim, ×2.7 at
-    // LV3; now ×2.2, still ahead of Heavy Hand's ×1.25 a level for its smaller peel)
+    // (×1.3 a level, was ×1.4: a Common that matched the Epic Berserker (×1.35 a level, no cost) in the balance sim:
+    // ×2.7 at LV3, now ×2.2, still ahead of Heavy Hand's ×1.25 a level for its smaller peel)
     effects: [
       Effect.Stat(
         Stat.Damage,
@@ -69,7 +69,8 @@ export const toppings: Upgrade[] = [
     maxLevel: 3,
     effects: [
       // (+60% a level, was +40%, and ×0.95 damage, was ×0.9: the faster Peel Slam never made up for the lost damage: a
-      // fight with it took longer and cost more slices than one without, at T-Rex Toes and at the Yeti on Hot)
+      // fight with it took longer and cost more slices than one without, at T-Rex Toes and at the Yeti on Hot (+9 at the
+      // Yeti); now 1–3 slices more, for the faster Slam)
       Effect.Stat(
         Stat.SuperGain,
         Op.Add(Unit.Percent(60)),
