@@ -13,7 +13,7 @@
 // Paint it at its size on the screen: it costs a pass over its box per form, then one to light it.
 
 import { fbm, vnoise } from '../style/kit';
-import { type Ctx, makeCanvas } from '../util';
+import { makeCanvas } from '../util';
 import type { Box } from './kit';
 import { smooth } from './paint';
 
@@ -57,7 +57,8 @@ export interface Form {
   curl?: number;
   /** A hollow this deep cut into the forms already there. */
   cut?: number;
-  /** Cloth this thick laid over the forms already there (they push it out). */
+  /** Cloth laid over the forms already there: they push it out where they stand more than this far proud of its own
+   * surface (a knee, a breast under it), so it clings to them without swallowing them. */
   drape?: number;
   /** A limb ends flat at both ends (a skirt from its belt to its hem; a shaft snapped off). */
   open?: boolean;
@@ -109,7 +110,7 @@ export interface SculptOpts {
   /** The stone's fine grain, and how pitted it is (0…1). */
   grain?: number;
   pits?: number;
-  /** A sheen off the first lamp (polished stone). */
+  /** A sheen off the first lamp with a direction (polished stone). */
   sheen?: number;
 }
 
@@ -314,7 +315,10 @@ export function sculpt(forms: Form[], o: SculptOpts): { canvas: HTMLCanvasElemen
   const blur = boxBlur(boxBlur(Hc, bw, bh, rb), bw, bh, rb);
 
   const lamps = o.lamps.map((l) => ({ ...l, dir: l.dir ? norm3(l.dir) : undefined, wrap: l.wrap ?? 0.35 }));
-  const key = lamps[0]?.dir ?? norm3([-0.5, -0.6, 0.6]);
+  // (the sheen is off the first lamp that has a direction)
+  const keyLamp = lamps.find((l) => l.dir);
+  const key = keyLamp?.dir ?? norm3([-0.5, -0.6, 0.6]);
+  const keyCol = keyLamp?.col ?? [1, 1, 1];
   const half = norm3([key[0], key[1], key[2] + 1]);
   const [c, g] = makeCanvas(bw, bh);
   const img = g.createImageData(bw, bh);
@@ -409,9 +413,9 @@ export function sculpt(forms: Form[], o: SculptOpts): { canvas: HTMLCanvasElemen
       B *= LB * occ;
       if (o.sheen) {
         const sp = Math.max(0, nx * half[0] + ny * half[1] + nz * half[2]) ** 18 * o.sheen * occ;
-        R += sp * lamps[0].col[0];
-        G += sp * lamps[0].col[1];
-        B += sp * lamps[0].col[2];
+        R += sp * keyCol[0];
+        G += sp * keyCol[1];
+        B += sp * keyCol[2];
       }
       R += (air[0] - R) * airK;
       G += (air[1] - G) * airK;
@@ -428,9 +432,4 @@ export function sculpt(forms: Form[], o: SculptOpts): { canvas: HTMLCanvasElemen
     }
   g.putImageData(img, 0, 0);
   return { canvas: c, box };
-}
-
-/** A sculpted figure drawn where it stands. */
-export function drawSculpt(ctx: Ctx, s: { canvas: HTMLCanvasElement; box: Box }): void {
-  ctx.drawImage(s.canvas, s.box.x, s.box.y);
 }

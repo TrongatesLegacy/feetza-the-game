@@ -3,10 +3,10 @@
 // faces us, front-on, his toes to the camera, caught as her stare took him:
 //
 // - the hoplite: braced, his round shield up on his left arm with its blazon (a scorpion) in relief, his sword raised
-//   over his head in his right (snapped off a hand above the guard); a Corinthian helmet with its crest worn across,
-//   a muscled cuirass over a skirt of leather strips, greaves;
+//   over his head in his right (snapped off a hand above the guard), his weight on one leg; a crested Corinthian
+//   helmet, a muscled cuirass over a skirt of leather strips, greaves;
 // - the youth: recoiling a step, one forearm flung across his eyes (too late), the other arm thrown out behind (its
-//   forearm broken away); a short belted chiton, his cloak flying out behind his shoulder;
+//   hand broken off at the wrist); a short belted chiton, his cloak flying out behind his shoulder;
 // - the woman by the portico: her hands at her face, in a long peplos, its overfold falling to her hips;
 // - the spearman by the portico: his spear upright in one fist (snapped above it), the other hand up, palm out;
 // - the colossus: the head of a giant hero's statue, toppled and lying on its cheek.
@@ -260,10 +260,11 @@ export function youthForms(): Form[] {
   F.push(hollow([0.0, 1.5], 0.07, 0.05, 0.03));
   F.push(skirt([-0.005, 1.03, 0.0], [0.0, 0.62, 0.02], 0.195, 0.25, { n: 18, amp: 0.024, rz: 0.1, seed: 11, hemAmp: 0.03 }));
   F.push(limb([-0.19, 1.04, 0.11], [0.19, 1.03, 0.11], 0.014, 0.014, { rz: 0.02, blend: 0.012 }));
-  // the thrown arm's forearm broken off: its fracture
+  // the thrown arm's hand broken off at the wrist: its fracture
   F.push(mass([-0.46, 1.15, -0.04], 0.03, 0.03, { rz: 0.012, mat: 'break', blend: 0.004 }));
   F.push(...headForms(p, { hair: true, mouth: 1 }));
-  // the forearm across his eyes and the hand, palm out
+  // the forearm across his eyes carved again over his face (the head's hollows, cut after the body, would have cut
+  // into it too), and the hand, palm out
   F.push(limb(p.el[1], p.wr[1], 0.044, 0.032, { blend: 0.03 }));
   F.push(...hand(p.wr[1], [-0.09, 1.75, 0.21], 'open'));
   return F;

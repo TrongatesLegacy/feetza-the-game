@@ -13,7 +13,7 @@
 // carved as solid stone with the location kit's sculpt() (their forms in medusaStatues.ts), every one facing us as her
 // stare caught him. On the left a hoplite braced behind his round shield (its blazon a scorpion), sword raised over his
 // head and snapped off above the guard; on the right a youth recoiling, a forearm flung across his eyes too late, his
-// cloak flying out behind him, his other forearm broken away (the hand lies on his plinth's foot); by the portico a
+// cloak flying out behind him, the hand of his other arm broken off (it lies on his plinth's foot); by the portico a
 // woman with her hands at her face and a spearman with his hand up, palm out; and on the paving by the pool the head of
 // a colossus, toppled and lying on its cheek. Moss in their folds, black streaks down them where the rain runs, lichen.
 //
@@ -34,7 +34,7 @@
 // - the cypresses and the ivy stir;
 // - a stomp shakes grit off the statues and a pebble off the cracked one, bouncing where they land;
 // - when her eyes glow ('stare') a green flash runs out from the pool over the garden, statue by statue, the
-//   Gorgoneion's eyes flare and the pool goes still; when the stare turns a pizza to stone ('coneStop') the pool flares
+//   Gorgoneion's eyes flare and the pool goes still; when the stare turns a pizza to stone ('petrified') the pool flares
 //   and rings and the fires gust; when she is turned to stone herself ('stoned') the whole garden flashes.
 
 import Phaser from 'phaser';
@@ -1076,6 +1076,8 @@ const stepZ = (i: number) => ST.z0 + i * ST.tread;
 const TOPZ = stepZ(3);
 /** Where the ruin breaks off the entablature and the pediment (X). */
 const BREAK_X = 4.62;
+/** (Its left edge only just clears the cypress sprite cyp1's box: keep it so, or the portico, which holds the pool's
+ * green light thrown up over its steps, becomes an overlay and that light reads as fog.) */
 export const PORTICO_BOX = (() => {
   const a = P(-PD.X - 0.3, 0, ST.z0 - 0.5);
   const b = P(PD.X + 0.3, EN.Y1 + PD.h + 0.6, EN.z);
@@ -1909,16 +1911,15 @@ function pool(ctx: Ctx, r: R): void {
 
 /** Where the glow in the pool's depths is brightest (screen). */
 const GLOW_AT: Pt = [990, WATER_BOX.y + WATER_BOX.h * 0.64];
-/** The caustic web's frames (the water box at half size), made once. */
+/** The caustic web's frames (the water box at half size). The still's one is kept; the live layer's go into its sheet. */
 const CAUSTIC_RES = 0.5;
-const causticFrames: HTMLCanvasElement[] = [];
+let causticStill: HTMLCanvasElement | null = null;
 function causticArt(i: number): HTMLCanvasElement {
-  if (!causticFrames[i]) {
-    const [c, g] = makeCanvas(Math.ceil(WATER_BOX.w * CAUSTIC_RES), Math.ceil(WATER_BOX.h * CAUSTIC_RES));
-    causticFrame(g, i / 10);
-    causticFrames[i] = c;
-  }
-  return causticFrames[i];
+  if (i === 0 && causticStill) return causticStill;
+  const [c, g] = makeCanvas(Math.ceil(WATER_BOX.w * CAUSTIC_RES), Math.ceil(WATER_BOX.h * CAUSTIC_RES));
+  causticFrame(g, i / 10);
+  if (i === 0) causticStill = c;
+  return c;
 }
 /** One frame (phase 0…1, looping) of the light the ripples gather into a web over the depths: cells of a jittered
  * lattice (flattened by the angle we see the water at, finer far off) whose centres wheel round slowly, their edges
@@ -2000,22 +2001,31 @@ const MIRROR_BOX = (() => {
 })();
 let farCourtArt: HTMLCanvasElement | null = null;
 /** The far court as the still paints it (the sky, the terrace and its cypresses, the walls and their ivy, the
- * portico), cut to what the water mirrors: painted once and kept (the still's water and the live layer's share it). */
+ * portico), cut to what the water mirrors: painted once at half size (it lies under dark, rippled glass) and kept (the
+ * still's water and the live layer's share it). */
+const MIRROR_RES = 0.5;
 function farCourt(): HTMLCanvasElement {
   if (farCourtArt) return farCourtArt;
   const b = MIRROR_BOX;
-  const [c, g] = makeCanvas(b.w, b.h);
+  const [c, g] = makeCanvas(Math.ceil(b.w * MIRROR_RES), Math.ceil(b.h * MIRROR_RES));
+  g.scale(MIRROR_RES, MIRROR_RES);
   g.translate(-b.x, -b.y);
   g.beginPath();
   g.rect(b.x, b.y, b.w, b.h);
   g.clip();
   const lr = (id: string) => rng(hashStr(`scene:medusa:${id}`));
-  sky(g, lr('sky'));
-  terrace(g, lr('terrace'));
-  CYP.forEach((_, i) => cypCrown(g, i));
-  walls(g, lr('walls'));
-  IVY.forEach((_, i) => ivyCurtain(g, i));
-  portico(g, lr('portico'));
+  // (each in its own save and restore, as the still paints its layers)
+  const layer = (fn: () => void) => {
+    g.save();
+    fn();
+    g.restore();
+  };
+  layer(() => sky(g, lr('sky')));
+  layer(() => terrace(g, lr('terrace')));
+  CYP.forEach((_, i) => layer(() => cypCrown(g, i)));
+  layer(() => walls(g, lr('walls')));
+  IVY.forEach((_, i) => layer(() => ivyCurtain(g, i)));
+  layer(() => portico(g, lr('portico')));
   farCourtArt = c;
   return c;
 }
@@ -2037,7 +2047,7 @@ function reflection(ctx: Ctx, r: R, pad: number, still = true): void {
       // (deeper in the reflection, nearer us, the surface's slow swell shifts it more)
       const t = clamp01((MIRROR_Y - y) / fb.h);
       const dx = Math.sin(y * 0.09) * (0.2 + t * 1.1) + Math.sin(y * 0.031 + 1.3) * t * 1.4;
-      ctx.drawImage(far, 0, y - fb.y, fb.w, STRIP, fb.x + dx, y, fb.w, STRIP);
+      ctx.drawImage(far, 0, (y - fb.y) * MIRROR_RES, fb.w * MIRROR_RES, STRIP * MIRROR_RES, fb.x + dx, y, fb.w, STRIP);
     }
     ctx.restore();
     // the two statues by the portico, upside down
@@ -3444,6 +3454,9 @@ registerKitScene(MEDUSA, (k: KitLive) => {
   const wob = new Spring(0, 30, 2.2);
   // the light the ripples gather into a web over the depths, shimmering (its own frames)
   const NC = 10;
+  // (live it lies over the scum and isn't graded: as dark as the night leaves it over the pool, and a little less)
+  const nightAt = night().getContext('2d')!.getImageData(Math.floor(GLOW_AT[0] / NM), Math.floor(GLOW_AT[1] / NM), 1, 1).data[3] / 255;
+  const CAUSTIC_LIVE = (1 - nightAt) * 0.75;
   const caKey = sheet(k, 'md_caustic', Math.ceil(wb.w * CAUSTIC_RES), Math.ceil(wb.h * CAUSTIC_RES), NC, (c, _ph, i) => c.drawImage(causticArt(i), 0, 0));
   const caustic = new Loop(k, caKey, NC, wb.x, wb.y, { into: poolC, origin: [0, 0], scale: 1 / CAUSTIC_RES, fps: 2.2, add: true });
   // the slow rings from the drips and the swells (painted at 12 phases)
@@ -3586,7 +3599,11 @@ registerKitScene(MEDUSA, (k: KitLive) => {
   const offs = views
     ? [
         views.on<Beat<'stare'>>('medusa', 'stare', () => onStare()),
-        views.on<Beat<'coneStop'>>('medusa', 'coneStop', () => onStone()),
+        views.on<Beat<'coneStop'>>('medusa', 'coneStop', () => (glowing = false)),
+        views.on<Beat<'petrified'>>('medusa', 'petrified', () => {
+          if (stonedAt < t0 - 0.5) onStone();
+          stonedAt = t0;
+        }),
         views.on<Beat<'coneGone'>>('medusa', 'coneGone', () => (glowing = false)),
         views.on<Beat<'hiss'>>('medusa', 'hiss', () => onHiss()),
         views.on<Beat<'crumbled'>>('medusa', 'crumbled', () => shed(10, 0.8)),
@@ -3603,6 +3620,9 @@ registerKitScene(MEDUSA, (k: KitLive) => {
   const inFight = 'core' in (k.sc as object);
   let demo = 0;
   let demoStare = 0;
+  /** The scene's clock, and when the stare last turned a pizza to stone. */
+  let t0 = 0;
+  let stonedAt = -9;
 
   return {
     impact(x, _y, p) {
@@ -3635,6 +3655,7 @@ registerKitScene(MEDUSA, (k: KitLive) => {
     },
     update(dt, t) {
       const cm = calm();
+      t0 = t;
       if (demoStare > 0) {
         demoStare -= dt;
         if (demoStare <= 0) onStone();
@@ -3657,7 +3678,7 @@ registerKitScene(MEDUSA, (k: KitLive) => {
         const dx = amp * (Math.sin(t * 1.3 + i * 0.85) * 0.7 + Math.sin(t * 2.9 - i * 1.7) * 0.3);
         im.setPosition(wb.x - PAD + dx, wb.y);
       }
-      caustic.alpha = Math.min(1, 0.7 + 0.2 * breathe + e * 0.8 + (glowing ? 0.3 : 0));
+      caustic.alpha = Math.min(1, (0.7 + 0.2 * breathe) * CAUSTIC_LIVE + e * 0.8 + (glowing ? 0.3 : 0));
       caustic.step(dt, (0.4 + 0.6 * still) * cm);
       ripple.step(dt, still * cm);
       ripple.alpha = 0.85 * still;
