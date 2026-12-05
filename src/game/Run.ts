@@ -248,7 +248,7 @@ const homeAct = (f: FootType) => actOfLocation(f.home);
 /** Themed feet (with a home location) only appear in their own act; everyday feet (no home) anywhere. So at any
  * time the game needs only one act's feet in memory (their art is released when the act is left). */
 export const THEMED_TAPER = 0;
-/** Everyday feet's (no home) weight by act. Acts 3–9 are made of their own themed feet; the everyday cast stays in
+/** Everyday feet's (no home) weight by act. Acts 3–9 are made of their own themed feet (Act 7 once its new feet land); the everyday cast stays in
  * Acts 1–2 and comes back at full weight in Act 10 for the reunion. At 0 they're out of the act's pool altogether
  * (footPool), so weightedPick never sees them and their art isn't warmed or kept there (GameScene.warmFeet and
  * evictArt both go by footPool). Acts not listed: 1. */

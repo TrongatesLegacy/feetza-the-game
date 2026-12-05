@@ -2094,7 +2094,7 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Slam(Colour.Silver),
   ),
-  // the hot pan comes out of the oven: the toughest foot is set burning and the one beside it singed
+  // the hot pan comes out of the oven: the toughest foot is set burning and two others singed
   'foot:ovenmitt': Ability(
     'Hot Pan',
     [

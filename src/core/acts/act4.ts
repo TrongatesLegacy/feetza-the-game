@@ -51,10 +51,14 @@ const meatmallet: CoreFootFx = {
     f.brain.armorSeen = f.armor;
     sfx(g, 'sfx_meatmalletspawn', { volume: 0.8, throttle: 500 });
   },
+  // the armour it has each step (a crest or a buff can give some back: the next crack is counted from there, and
+  // TENDERISED! can ring again once it has armour to lose)
+  tick: (_g, f) => {
+    f.brain.armorSeen = f.armor;
+    if (f.armor > 0) f.brain.tender = false;
+  },
   hit: (g, f, dealt, source) => {
     // the crack trait strips its armour on a smack, just before this hook
-    // (armour it gains back, a crest's or a buff's, raises the mark the next crack is counted from)
-    if (f.armor > Number(f.brain.armorSeen ?? f.armor)) f.brain.armorSeen = f.armor;
     const seen = Number(f.brain.armorSeen ?? f.armor);
     if (f.armor < seen && f.hp > 0) {
       f.brain.armorSeen = f.armor;

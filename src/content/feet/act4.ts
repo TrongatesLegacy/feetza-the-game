@@ -65,9 +65,9 @@ export const feet: FootType[] = [
     hp: 52, speed: 0.92, armor: 1, stompDmg: 1, coins: 13, score: 430, scale: 1.02, minWave: 36, weight: 4,
     traits: [Trait.Cheer],
     home: 'oldtown',
-    howTo: 'Take him out first: while his lantern is lit, every foot near him moves faster',
+    howTo: 'Take him out first: while he is on the table, every foot near him moves faster',
     tell: 'His lantern flares and warm light spills round the feet near him when he lights a lamp',
-    quips: ['LET THERE BE LIGHT!', 'EVENING, ALL!', 'LAMPS ARE LIT!'],
+    quips: ['LET THERE BE LIGHT!', 'EVENING, ALL!', 'MIND THE DARK!'],
     art: { kind: 'boot', skin: '#e0b090', primary: '#1e1c22', secondary: '#c89a3a', leg: 'suit', legColor: '#2a2a30' },
   },
 ];
