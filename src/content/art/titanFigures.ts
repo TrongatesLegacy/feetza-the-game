@@ -120,8 +120,7 @@ function trunk(p: TitanPose): Form[] {
         F.push(hollowLine([s * 0.085 * g, v0 + 0.004], mid, 0.012, 0.007 * p.ribs), hollowLine(mid, [s * 0.19 * g, v0 - 0.05 - i * 0.008], 0.012, 0.007 * p.ribs));
       }
   }
-  // the pit of the neck, the clavicles out to the shoulders
-  F.push(hollow([0, 0.522], 0.026, 0.017, 0.02));
+  // the clavicles out to the shoulders
   for (const s of [0, 1]) {
     const sd = s ? 1 : -1;
     F.push(limb([sd * 0.026, 0.515, 0.06], [p.sh[s][0] - sd * 0.05, p.sh[s][1] + 0.005, 0.05], 0.011, 0.01, { rz: 0.008, blend: 0.035 }));
@@ -135,6 +134,8 @@ function trunk(p: TitanPose): Form[] {
   F.push(limb([0, 0.48, 0.0], neckTop, 0.078 * g, 0.066 * g, { rz: 0.07, blend: 0.045 }));
   // the cords of the neck from behind the ears to its pit
   for (const s of [-1, 1]) F.push(limb(add(p.head, [s * 0.06, -0.06, -0.01]), [s * 0.022, 0.53, 0.075], 0.017 * g, 0.015 * g, { rz: 0.018, blend: 0.02 }));
+  // the pit of the neck between them (cut last, so the neck doesn't fill it)
+  F.push(hollow([0, 0.522], 0.026, 0.017, 0.02));
   return F;
 }
 
@@ -300,7 +301,7 @@ function head(p: TitanPose, out: { eyes: V2[]; mouth: V2 }): Form[] {
 
 export function titanForms(p: TitanPose): TitanFigure {
   const out = { eyes: [] as V2[], mouth: [0, 0] as V2 };
-  // (the arms first, so the trunk's chest melts over where they join; the head last, over its neck)
+  // (the trunk, then the arms melting into its shoulders, then the head over its neck)
   const forms = [...trunk(p), ...arm(p, 0), ...arm(p, 1), ...head(p, out)];
   const up = p.hand[1];
   const dn = p.wr[0];

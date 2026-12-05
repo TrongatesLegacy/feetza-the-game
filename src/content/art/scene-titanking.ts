@@ -14,9 +14,10 @@
 // prison's great dial, a colossal carved disc tilted over and half sunk in the lava (a stone ring of twelve moons,
 // new at the top and full under the lava, lit red from below, a band of running waves, a bronze pin at its hub and one hand left, a sickle, the other snapped off; cracked right through,
 // a piece of the ring fallen out), and before it, either side of it, a Titan sunk to the waist in the lava, as tall
-// out of it as the broken column: a giant of cracked grey stone, his beard on his chest, two embers of eyes deep
-// under his brow (one bows his head, the other lifts his face to the dark); one arm hauled up by a chain running up into the dark, the other hanging, chained by
-// the wrist down into the lava. He's lit as the lava lights everything here: hot orange from below on every surface
+// out of it as the broken column: a giant carved of cracked grey stone (titanFigures.ts), two embers of eyes deep under
+// his brow, one arm hauled up by a chain running up into the dark, the other chained by the wrist down into the lava.
+// One is broken (gaunt, hanging from his chain, his head bowed on his chest, a long beard down it), the other defiant
+// (massive, his raised arm flexed, his other fist pulling on its chain, his head flung back roaring fire). He's lit as the lava lights everything here: hot orange from below on every surface
 // facing down, his front in shadow, a red rim where the lit smoke is behind him, the magma glowing in the cracks of
 // his stone (most of them low down, where its heat is in him). Golden sand pours in two streams (stolen time) out of
 // cracks in the overhangs into the lava, hissing and glittering where it lands.
@@ -858,7 +859,7 @@ const TITAN_BOXES: Box[] = TK.titans.map((t, i) => {
   const top = at(...TITAN_FIGS[i].chainUp[1]);
   const x = Math.floor(Math.min(b.x, top[0] - 0.05 * k));
   const y = -24;
-  return { x, y, w: Math.ceil(Math.max(b.x + b.w, top[0] + 0.05 * k)) - x, h: Math.ceil(yl + 0.05 * k - y) };
+  return { x, y, w: Math.ceil(Math.max(b.x + b.w, top[0] + 0.05 * k)) - x, h: Math.ceil(yl + 0.08 * k - y) };
 });
 
 const norm3 = (x: number, y: number, z: number): [number, number, number] => {
@@ -937,7 +938,7 @@ function paintTitan(t: Titan, side: -1 | 1, box: Box, fig: TitanFigure, look: Ti
   const bh = cb.h;
   const N = bw * bh;
   const seed = side < 0 ? 0 : 50;
-  const { stone: STONE, hair: HAIR, break: BREAK, metal: METAL } = MATS;
+  const { stone: STONE, hair: HAIR, metal: METAL } = MATS;
   // his stone split into plates: the cracks cut into him (great ones where he's cracked, fine fractures in patches),
   // so the light catches their edges and the occlusion darkens them
   const ED = new Float32Array(N).fill(1);
@@ -980,6 +981,7 @@ function paintTitan(t: Titan, side: -1 | 1, box: Box, fig: TitanFigure, look: Ti
   const gi = cgq.createImageData(bw, bh);
   const hz0 = rgbOf(hazeAt(0));
   const hz1 = rgbOf(hazeAt(12));
+  // (how far the surface falls past his outline: a hard turn, so his edges catch the rim)
   const drop = 0.03;
   const [m0, m1] = fig.mouth;
   for (let j = 0; j < bh; j++)
@@ -1003,18 +1005,14 @@ function paintTitan(t: Titan, side: -1 | 1, box: Box, fig: TitanFigure, look: Ti
       const hr = i < bw - 1 && alpha[o + 1] > 0 ? Hf[o + 1] : h0 - drop;
       const ht = j > 0 && alpha[o - bw] > 0 ? Hf[o - bw] : h0 - drop;
       const hd = j < bh - 1 && alpha[o + bw] > 0 ? Hf[o + bw] : h0 - drop;
-      const stone = m === STONE || m === BREAK ? 1 : 0;
+      const stone = m === STONE ? 1 : 0;
       const ed = ED[o];
       const cracked = CR[o] * OPEN[o];
       // (each plate hewn a little flat and tilted its own way, so he reads as rock, not skin)
       const ta = TILT[o] * P2;
       const facet = 0.16 * stone * smooth(0.002, 0.014, ed);
-      let gx = ((hl - hr) / 2) * k + Math.cos(ta) * facet;
-      let gy = ((ht - hd) / 2) * k + Math.sin(ta) * facet;
-      if (m === BREAK) {
-        gx += (vn(u * 300, v * 300, seed + 7) - 0.5) * 1.2;
-        gy += (vn(u * 300 + 5, v * 300, seed + 8) - 0.5) * 1.2;
-      }
+      const gx = ((hl - hr) / 2) * k + Math.cos(ta) * facet;
+      const gy = ((ht - hd) / 2) * k + Math.sin(ta) * facet;
       const nl = 1 / Math.sqrt(gx * gx + gy * gy + 1);
       const nx = gx * nl;
       const ny = gy * nl;
@@ -1050,10 +1048,6 @@ function paintTitan(t: Titan, side: -1 | 1, box: Box, fig: TitanFigure, look: Ti
         ar = ir + (0.24 - ir) * rust;
         ag = ir * 0.95 + (0.1 - ir * 0.95) * rust;
         ab = ir + (0.06 - ir) * rust;
-      } else if (m === BREAK) {
-        ar *= 1.2;
-        ag *= 1.2;
-        ab *= 1.2;
       }
       // ash on what faces up (his shoulders, his crown, the tops of his arms)
       const up = clamp01(-ny * 1.6 - 0.2);
@@ -1207,7 +1201,7 @@ const titanPaint = () => (titanArt ??= TK.titans.map((t, i) => paintTitan(t, i ?
 
 /** The air round the Titans: the smoke behind each lit, so his dark shape stands against it; and the lava round his
  * waist, a collar of crust pushed up against him with the melt glowing hot between it and him, rings spreading from
- * him, and a hot spot where his chain and his arm go in. (Sizes in the old units of a twentieth of a metre of him.) */
+ * him, and a hot spot where his chain and his arm go in. (Sizes in the first pass's units, about a sixteenth of a metre of him.) */
 const TITAN_AIR_BOX: Box = { x: 220, y: -24, w: W - 440, h: 604 };
 const UNIT = 0.063;
 function titanAir(ctx: Ctx): void {
