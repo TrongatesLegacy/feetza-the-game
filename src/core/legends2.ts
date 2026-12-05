@@ -14,17 +14,19 @@
 //   mini-bosses knocked back; feet a fight moves by hand and friendly zombies left alone) and every pizza gets a slice
 //   back (one for each Tidal Tiki on the table). One tide however many copies.
 //
-// One hit still lands on a picture's time: the cannon pie's flight is its picture's Phaser tween (360 ms), and the
-// view calls `land` as it ends (as it always did; moving it onto the game clock shifts seeded runs).
+// The cannon pie flies on the game clock (Action.Fly, src/core/fly.ts: 360 ms) from the cannon's muzzle, where the
+// cannon stands and aims as data.
 //
-// Gameplay randomness is rng.play (src/core/rng.ts; none is needed here), cosmetic crand (the view's); gameplay timing is on the
-// game clock, but for the pie's flight above.
+// Gameplay randomness is rng.play (src/core/rng.ts; none is needed here), cosmetic crand (the view's); gameplay timing is
+// on the game clock.
 
 import { HOVER_Y, W } from '../config';
 import { TILT } from './pizzaShape';
 import type { PizzaPerk } from '../data/pizzaNames';
 import { Action, Hit, Target, Unit } from '../effects';
 import type { FootState } from './foot';
+import { fly, type Flying } from './fly';
+import type { ActionData } from '../effects/actions';
 import { Act1Legends } from './legends1';
 import type { LegendArena, LegendHost } from './legendHost';
 import type { PizzaState } from './pizza';
@@ -32,15 +34,25 @@ import { Trait } from '../effects/trait';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** King Honk's cannon: the pie it rolls up beside, the foot it's aimed at, and whether the scene went before it fired. */
+/** King Honk's cannon: the pie it rolls up beside, the foot it's aimed at, whether the scene went before its pie
+ *  landed; where it stands (beside its pie, on the side towards the target), which way it faces and its barrel's aim
+ *  (radians: kept above the horizon). */
 export interface Cannon {
   src: PizzaState;
   pies: PizzaState[];
   target: FootState;
   light: boolean;
-  /** The scene went (the kit cleared) before it fired. */
+  /** The scene went (the kit cleared) before its pie landed. */
   cut: boolean;
+  dir: number;
+  cx: number;
+  cy: number;
+  aim: number;
 }
+
+/** The cannon's size (its picture's scale) and its barrel's length to the muzzle at that size (design px). */
+export const CANNON_K = 0.62;
+const MUZZLE = 300 * 0.84 * CANNON_K;
 
 /** One Citadel pie's walls this wave (it lasts the wave even if its pie is lost). */
 export interface CitadelWall {
@@ -70,10 +82,11 @@ export interface Legends2Look {
   /** The cannon rolls up beside its pie (then aims, 260 ms on). */
   cannonUp: (c: Cannon) => void;
   cannonAim: (c: Cannon) => void;
-  /** It fires (500 ms on): the pie flies to the foot on its picture's tween, and `land` is called as it lands. */
-  cannonFire: (c: Cannon, land: () => void) => void;
-  /** The pie lands: SPLAT (before the hit; the target flashes if it's still up). */
-  splat: (c: Cannon) => void;
+  /** It fires (500 ms on): its pie (Action.Fly) sets off from the muzzle, and flew on. */
+  cannonFire: (c: Cannon, pie: Flying) => void;
+  cannonPieAt: (c: Cannon, pie: Flying) => void;
+  /** The pie lands where it flew to: SPLAT (before the hit; the target flashes if it's still up). */
+  splat: (c: Cannon, pie: Flying) => void;
   /** The ×8 landed on the target (still up as it hit). */
   splatHit: (c: Cannon) => void;
   /** Every foot laughs: `feet` the ones on the table (a giggle), each one in turn (after its stun or slow; "HA!"s over
@@ -127,26 +140,39 @@ export class Act2Legends {
     const pies = this.h.granting('bigTopCannon');
     const src = pies[0];
     if (!src) return;
-    const c: Cannon = { src, pies, target, light: this.h.bossFight(), cut: false };
+    const dir = target.cx >= src.x ? 1 : -1;
+    const c: Cannon = { src, pies, target, light: this.h.bossFight(), cut: false, dir, cx: clamp(src.x + dir * src.radius * 1.25, 80, W - 80), cy: src.surfaceY - 24, aim: dir > 0 ? -0.2 : -Math.PI + 0.2 };
     this.cannons.add(c);
     this.view.cannonUp(c);
-    // it swings round to aim (anticipation), squashes, and fires
+    // it swings round to aim at the foot (anticipation), squashes, and fires
     this.clock.after(260, () => {
-      if (!c.cut) this.view.cannonAim(c);
+      if (c.cut) return;
+      const ang = Math.atan2(target.cy - c.cy, target.cx - c.cx);
+      c.aim = dir > 0 ? clamp(ang, -1.1, -0.3) : clamp(ang, -Math.PI + 0.3, -Math.PI + 1.1);
+      this.view.cannonAim(c);
     });
     this.clock.after(500, () => {
       if (c.cut) return;
-      this.cannons.delete(c);
-      this.view.cannonFire(c, () => this.splat(c));
+      // the pie flies from the muzzle in a short arc to wherever the foot is now, and lands for ×8 (Legendary-scaled)
+      const from = { x: c.cx + Math.cos(c.aim) * MUZZLE, y: c.cy + Math.sin(c.aim) * MUZZLE };
+      const act = Action.Fly(Unit.Seconds(0.36), Action.Damage(Hit.Legend(Unit.Mult(8)), Target.Struck).Knock(Unit.Amount(350)));
+      const pie = fly(this.clock, act, { from, to: target, follow: true, ease: 'Sine.In', lift: 90, scale: [0.42, 0.64] }, {
+        at: (fl) => this.view.cannonPieAt(c, fl),
+        land: (fl, hit) => {
+          this.cannons.delete(c);
+          if (!c.cut) this.splat(c, fl, hit);
+        },
+      });
+      this.view.cannonFire(c, pie);
     });
   }
 
   /** The pie lands: SPLAT, cream everywhere, ×8 (Legendary-scaled), then every foot laughs. */
-  private splat(c: Cannon): void {
+  private splat(c: Cannon, pie: Flying, hit: readonly ActionData[]): void {
     const target = c.target;
-    this.view.splat(c);
+    this.view.splat(c, pie);
     if (target.alive) {
-      this.h.strike(target, 'bigTopCannon', Action.Damage(Hit.Legend(Unit.Mult(8)), Target.Struck).Knock(Unit.Amount(350)));
+      for (const act of hit) this.h.strike(target, 'bigTopCannon', act);
       this.view.splatHit(c);
     }
     this.clock.after(220, () => this.laugh(c));
@@ -293,7 +319,7 @@ export class Act2Legends {
 
   // ——— the scene ———
 
-  /** The scene is going: a cannon not fired yet never fires. */
+  /** The scene is going: a cannon not fired yet never fires, and a pie in the air never lands. */
   clear(): void {
     for (const c of this.cannons) c.cut = true;
     this.cannons.clear();

@@ -626,12 +626,10 @@ choreo<TitanBeat<Foot, Pizza>>('titanking', {
   },
 
   // ——— the rocks ———
-  rockAim: ({ r }) => {
-    r.x = r.p.x + pm() * 40;
-  },
+  rockAim: () => {},
   rock: ({ r }, v) => {
     const RS = TF.rock.px / TF.RES;
-    const { x, top, at } = r;
+    const { x, top } = r;
     const img = v.sc.add.image(x, top - 90, 'tk_rock0').setScale(RS * 0.5).setAngle(pm() * 30).setAlpha(0);
     const rim = v.sc.add.image(x, top - 90, 'glow').setTint(0xff7a2a).setBlendMode(Phaser.BlendModes.ADD).setScale(0.9).setAlpha(0);
     v.fxLayer.add([rim, img]);
@@ -645,9 +643,7 @@ choreo<TitanBeat<Foot, Pizza>>('titanking', {
     v.sfx('sfx_titanking_rockcrack', { throttle: 150 });
     debris(v, x, top - 90, 'shard', 4, { tints: [0x4a4448], scale: 0.4, spread: 200, up: 50 });
     rockPics.set(r, { img, rim, rimEv, sh });
-    // it breaks loose, wobbling down out of the roof
-    // (on Phaser's time still, a tween of its state, as it always has: core-split debt)
-    v.sc.tweens.add({ targets: at, y: top, duration: r.warn * 1000, ease: 'Back.Out', onUpdate: () => (img.y = at.y) });
+    // it breaks loose, wobbling down out of the roof (its place: the core's, on the game clock)
     v.sc.tweens.add({ targets: img, angle: img.angle + 8, duration: 90, yoyo: true, repeat: 2 });
   },
   rockFall: ({ r }, v) => {

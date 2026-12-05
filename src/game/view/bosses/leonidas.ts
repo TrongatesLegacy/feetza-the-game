@@ -177,8 +177,7 @@ choreo<XerxesBeat<Foot, Pizza>>('xerxes', {
     rhinos.set(r, { unCol: laneColumn(v, r.p, r.y, 0xff5a3a) });
   },
   rhinoUp: ({ r, prop }, v) => {
-    // (its jolt moves where it's hit: on Phaser's time, as it always was)
-    v.sc.tweens.add({ targets: prop.at, y: r.y + 10, duration: 140, yoyo: true, repeat: -1 });
+    // (its jolt is the core's, on the game clock)
     const img = propImage(prop);
     if (img) v.sc.tweens.add({ targets: img, angle: { from: -4, to: 4 }, duration: 140, yoyo: true, repeat: -1 });
     const pic = rhinos.get(r);

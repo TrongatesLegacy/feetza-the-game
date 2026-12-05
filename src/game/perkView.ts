@@ -9,7 +9,7 @@ import Phaser from 'phaser';
 import { drawChest, drawDiscoBall, drawGhostRing, drawLightBeam, drawMeatball, drawMeteor, drawMusicNote, drawWaltzGhost, drawComet, drawSandWall, drawMaze, drawEmbers, drawFeather, drawFleece } from '../art/perkProps';
 import { drawBifrostBand, drawHowlingWolf, drawRuneStone, drawSerpentCoil } from '../art/perkPropsNorse';
 import type { FootState } from '../core/foot';
-import type { Arc, Bridge, Chest, Ember, Flight, Ghost, PerkLook, Ring, Splat, Wander } from '../core/perkKit';
+import type { Bridge, Chest, Ember, Flight, Ghost, PerkLook, Ring, Splat, Wander } from '../core/perkKit';
 import type { PizzaState } from '../core/pizza';
 import { BORROW_POOL, SINK_PICKS, perkTextOf } from '../core/pizzaBorrow';
 import { audio } from '../systems/audio';
@@ -75,7 +75,7 @@ export class PerkView implements PerkLook {
   private sc: Phaser.Scene;
   /** When a quip (or a pizza's moment) of each kind last played (they'd stack up over a busy wave). */
   private quipAt: Record<string, number> = {};
-  private flights = new Map<Flight | Arc, Img[]>();
+  private flights = new Map<Flight, Img[]>();
   private rings = new Map<Ring, { img: Img; glow: Img }>();
   private ghosts = new Map<Ghost, GhostLook>();
   private splats = new Map<PizzaState, Img>();
@@ -329,11 +329,11 @@ export class PerkView implements PerkLook {
 
   // ════════════════════════════ flights ════════════════════════════
 
-  private flown(k: Flight | Arc): Img[] {
+  private flown(k: Flight): Img[] {
     return this.flights.get(k) ?? [];
   }
 
-  private land(k: Flight | Arc): void {
+  private land(k: Flight): void {
     for (const o of this.flown(k)) o.destroy();
     this.flights.delete(k);
   }
@@ -363,12 +363,12 @@ export class PerkView implements PerkLook {
     this.a.quip(f.x, f.cy - 130, 'METEOR!', '#ff9a3a', 40);
   }
 
-  comet(head: Flight, halo: Flight, f: FootState, pies: PizzaState[], _light: boolean): void {
+  comet(head: Flight, f: FootState, pies: PizzaState[], _light: boolean): void {
     const a = this.a;
     const dir = f.cx > 1200 ? -1 : 1;
     // (its tail streams up behind it, whichever side it comes from)
     const m = this.sc.add.image(head.x, head.y, 'pk_comet').setScale(0.9).setFlipX(dir < 0).setOrigin(dir < 0 ? 1 - 110 / 320 : 110 / 320, 210 / 320);
-    const hl = this.sc.add.image(halo.x, halo.y, 'glow').setTint(0x7ab8ff).setBlendMode(Phaser.BlendModes.ADD).setScale(1.1).setAlpha(0.8);
+    const hl = this.sc.add.image(head.x, head.y, 'glow').setTint(0x7ab8ff).setBlendMode(Phaser.BlendModes.ADD).setScale(1.1).setAlpha(0.8);
     a.fxLayer.add([hl, m]);
     this.flights.set(head, [m, hl]);
     a.sfx('sfx_cosmiccroc_meteor', { volume: 0.6, throttle: 200 });
@@ -456,7 +456,7 @@ export class PerkView implements PerkLook {
     if (f.alive) this.a.fx.explosion(b.x, b.y, 140);
   }
 
-  snowball(a: Arc, p: PizzaState): void {
+  snowball(a: Flight, p: PizzaState): void {
     const ball = this.sc.add.image(a.x0, a.y0, 'p_snowball').setScale(0.85);
     this.a.fxLayer.add(ball);
     this.flights.set(a, [ball]);
@@ -464,15 +464,14 @@ export class PerkView implements PerkLook {
     pizzaPic(p).perkFired({ quip: false });
   }
 
-  snowballAt(s: Arc): void {
+  snowballAt(s: Flight): void {
     const [ball] = this.flown(s);
     if (!ball) return;
-    const u = s.u;
-    ball.setPosition(s.x0 + (s.tx() - s.x0) * u, s.y0 + (s.ty() - s.y0) * u - Math.sin(Math.PI * u) * s.lift).setRotation(u * 7);
+    ball.setPosition(s.x, s.y).setRotation(s.u * 7);
     if (crand() < 0.35) this.a.fx.propTrail(ball.x, ball.y, 0xdff2ff, 0.4);
   }
 
-  snowballHit(s: Arc, t: FootState): void {
+  snowballHit(s: Flight, t: FootState): void {
     const a = this.a;
     this.land(s);
     a.fx.frost(t.cx, t.cy);
@@ -499,24 +498,21 @@ export class PerkView implements PerkLook {
     if (this.every('surtrFire', 1.5)) this.fired(pies);
   }
 
-  private spreadPrev = new WeakMap<Arc, { px: number; py: number }>();
+  private spreadPrev = new WeakMap<Flight, { px: number; py: number }>();
 
-  spreadBall(s: Arc): void {
+  spreadBall(s: Flight): void {
     const ball = this.sc.add.image(s.x0, s.y0, 'p_fireball').setScale(0.5);
     this.a.fxLayer.add(ball);
     this.flights.set(s, [ball]);
     this.spreadPrev.set(s, { px: s.x0, py: s.y0 });
   }
 
-  spreadAt(s: Arc): void {
+  spreadAt(s: Flight): void {
     const [ball] = this.flown(s);
     const prev = this.spreadPrev.get(s);
     if (!ball || !prev) return;
-    const u = s.u;
-    const tx = s.tx();
-    const ty = s.ty();
-    const bx = s.x0 + (tx - s.x0) * u;
-    const by = s.y0 + (ty - s.y0) * u - Math.sin(Math.PI * u) * s.lift;
+    const bx = s.x;
+    const by = s.y;
     // (it points the way it flies, its flames trailing: the drawing falls head down)
     if (bx !== prev.px || by !== prev.py) ball.setRotation(Math.atan2(by - prev.py, bx - prev.px) - Math.PI / 2);
     ball.setPosition(bx, by);
@@ -525,10 +521,9 @@ export class PerkView implements PerkLook {
     if (crand() < 0.6) this.a.fx.propTrail(bx, by, crand() < 0.5 ? 0xff7a1a : 0xffd070, 0.45);
   }
 
-  spreadLand(s: Arc, o: FootState, caught: boolean): void {
+  spreadLand(s: Flight, o: FootState, caught: boolean): void {
     const a = this.a;
-    const tx = s.tx();
-    const ty = s.ty();
+    const { tx, ty } = s;
     this.land(s);
     a.fx.burn(tx, ty);
     a.fx.ring(tx, ty + 20, 0xff7a1a, 1.1, 0.45);

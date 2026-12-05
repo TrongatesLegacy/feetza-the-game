@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// The parity check (core split stage 8): a small fixed set of seeded runs played by the Chrome sim and the Node sim
-// (scripts/sim/run.mjs, and run.mjs --node), compared run by run, field by field (scripts/sim/compare.mjs). Exit 1 on
-// any difference.
+// The parity check (in npm run check): a small fixed set of seeded runs played by the Node sim and the Chrome sim
+// (scripts/sim/run.mjs, and run.mjs --chrome), compared run by run, field by field (scripts/sim/compare.mjs). Exit 1 on
+// any difference: the balance sim's numbers (Node's) are the game's (the browser's) only while they play alike.
 //
-//   npm run sim:parity                      (about 3 minutes: Chrome's half; Node's takes seconds)
+//   npm run sim:parity                      (about 2 minutes: Chrome's half; Node's takes seconds)
 //   npm run sim:parity -- --cache-dir <dir> (Vite's cache for the Chrome half; or SIM_CACHE_DIR)
 //   npm run sim:parity -- --out <dir>       (keep both sims' results.json there)
 //
@@ -67,7 +67,7 @@ try {
   };
   console.log(`\nPlaying ${jobs.length} runs on each…`);
   const node = play('node', ['--node']);
-  const chromeRuns = play('chrome', ['--workers', String(arg('--workers', 3))]);
+  const chromeRuns = play('chrome', ['--chrome', '--workers', String(arg('--workers', 3))]);
 
   // ——— compared ———
   const total = { runs: 0, fields: 0, matchRuns: 0, matchFields: 0, leaves: 0, matchLeaves: 0 };

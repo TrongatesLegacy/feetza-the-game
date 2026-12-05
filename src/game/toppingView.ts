@@ -1,11 +1,7 @@
 // The topping kit's looks and sounds: the choreography of the rules in src/core/toppingKit.ts. It draws what the rules tell it (the Pizza Drone, laces, cheese strings, dip pots, crumbs, the pizza stone,
 // Sixth Sense glows, the fireballs and napkins in flight) and decides nothing; cosmetic randomness is crand().
-//
-// One prop's place is still moved here, on Phaser's time: the Garlic Dip pot's fall (its `at`, which the smack reads),
-// as it always was.
 
 import Phaser from 'phaser';
-import { TABLE_Y } from '../config';
 import { aliasTweens } from '../core/clock';
 import type { FootState } from '../core/foot';
 import type { PizzaState } from '../core/pizza';
@@ -315,12 +311,14 @@ export class ToppingView implements ToppingLook {
     const pot = this.h.sc.add.image(at.x, at.y, 'tp_dip').setScale(0.5);
     aliasTweens(pot, at);
     this.h.fxLayer.add(pot);
-    const floor = TABLE_Y - 70;
-    // (it lands on Phaser's time still, as it always has: core-split debt)
-    this.h.sc.tweens.add({ targets: at, y: floor, duration: 520, ease: 'Bounce.Out', onUpdate: () => (pot.y = at.y) });
     this.h.sc.tweens.add({ targets: pot, scale: { from: 0.3, to: 0.5 }, duration: 260, ease: 'Back.Out' });
     const wob = this.h.sc.tweens.add({ targets: pot, angle: { from: -6, to: 6 }, duration: 260, yoyo: true, repeat: -1, delay: 600 });
     this.pots.set(d, { pot, wob });
+  }
+
+  dipAt(d: Dip): void {
+    const pic = this.pots.get(d);
+    if (pic?.pot.active) pic.pot.y = d.at.y;
   }
 
   dipTaken(d: Dip): void {

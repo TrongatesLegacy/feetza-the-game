@@ -17,7 +17,8 @@ import { W } from '../config';
 import { drawCannonBarrel, drawCannonCart, drawCannonPie, drawCitadelWall, drawConfetti, drawFoam, drawPennant, drawSandGrain, drawTideWave } from '../art/perkPropsLegend2';
 import { TILT } from '../art/pizzaArt';
 import type { FootState } from '../core/foot';
-import type { Cannon, CitadelWall, Legends2Look, Tide } from '../core/legends2';
+import { CANNON_K, type Cannon, type CitadelWall, type Legends2Look, type Tide } from '../core/legends2';
+import type { Flying } from '../core/fly';
 import type { PizzaState } from '../core/pizza';
 import type { PizzaPerk } from '../data/pizzaNames';
 import { crand } from '../systems/cosmeticRandom';
@@ -41,7 +42,8 @@ function ensure2(sc: Phaser.Scene): void {
   for (const [k, draw] of tex) if (!sc.textures.exists(k)) sc.textures.addCanvas(k, draw());
 }
 
-/** The cannon as drawn: its cart and barrel, where it stands and which way it faces; where its pie landed. */
+/** The cannon as drawn: its cart and barrel (where it stands, which way it faces and its aim are the core's), and its
+ *  pie in the air. */
 interface CannonLook {
   cart: Phaser.GameObjects.Image;
   barrel: Phaser.GameObjects.Image;
@@ -49,8 +51,7 @@ interface CannonLook {
   cx: number;
   cy: number;
   k: number;
-  px: number;
-  py: number;
+  pie: Phaser.GameObjects.Image | null;
 }
 
 export class Legends2View implements Legends2Look {
@@ -72,18 +73,16 @@ export class Legends2View implements Legends2Look {
 
   cannonUp(c: Cannon): void {
     const a = this.a;
-    const { src, target } = c;
+    const { src } = c;
     const look = legendLook('bigtoppie');
     for (const p of c.pies) pizzaPic(p).perkFired({ quip: false });
     // the cannon rolls up beside its pie, on the side towards the target, clear of its plate
-    const dir = target.cx >= src.x ? 1 : -1;
-    const cx = Phaser.Math.Clamp(src.x + dir * src.radius * 1.25, 80, W - 80);
-    const cy = src.surfaceY - 24;
-    const k = 0.62;
+    const { dir, cx, cy } = c;
+    const k = CANNON_K;
     const cart = this.img(cx, cy + 40, 'pk_cannoncart').setOrigin(0.5, 0.42).setScale(k * 0.6).setAlpha(0).setFlipX(dir < 0);
     const barrel = this.img(cx, cy + 40, 'pk_cannonbarrel').setOrigin(0.16, 0.5).setScale(k * 0.6).setAlpha(0).setFlipY(dir < 0);
-    barrel.setRotation(dir > 0 ? -0.2 : -Math.PI + 0.2);
-    this.cannons.set(c, { cart, barrel, dir, cx, cy, k, px: 0, py: 0 });
+    barrel.setRotation(c.aim);
+    this.cannons.set(c, { cart, barrel, dir, cx, cy, k, pie: null });
     a.sfx('sfx_clownking_honkwind', { volume: 0.6 });
     a.quip(src.x, src.surfaceY - 320, 'BIG TOP!', look.css, 50);
     this.sc.tweens.add({ targets: [cart, barrel], y: cy, alpha: 1, scale: k, duration: 260, ease: 'Back.Out' });
@@ -92,25 +91,21 @@ export class Legends2View implements Legends2Look {
   cannonAim(c: Cannon): void {
     const L = this.cannons.get(c);
     if (!L || !L.barrel.active) return;
-    const { cart, barrel, dir, cx, cy, k } = L;
-    const target = c.target;
-    // (aim: from the trunnion at the target, kept above the horizon)
-    const ang = Math.atan2(target.cy - cy, target.cx - cx);
-    const aim = dir > 0 ? Phaser.Math.Clamp(ang, -1.1, -0.3) : Phaser.Math.Clamp(ang, -Math.PI + 0.3, -Math.PI + 1.1);
-    this.sc.tweens.add({ targets: barrel, rotation: aim, duration: 220, ease: 'Sine.InOut' });
+    const { cart, barrel, k } = L;
+    // (aim: the core's, from the trunnion at the target, kept above the horizon)
+    this.sc.tweens.add({ targets: barrel, rotation: c.aim, duration: 220, ease: 'Sine.InOut' });
     this.sc.tweens.add({ targets: [cart, barrel], scaleY: k * 0.9, scaleX: k * 1.06, duration: 200, ease: 'Quad.In' });
   }
 
-  cannonFire(c: Cannon, land: () => void): void {
+  cannonFire(c: Cannon, pie: Flying): void {
     const a = this.a;
     const L = this.cannons.get(c);
     if (!L) return;
-    const { cart, barrel, dir, cx, cy, k } = L;
-    const { target, light } = c;
-    const ang = barrel.rotation;
-    const len = 300 * 0.84 * k;
-    const mx = cx + Math.cos(ang) * len;
-    const my = cy + Math.sin(ang) * len;
+    const { cart, barrel, cx, cy, k } = L;
+    const { light } = c;
+    const ang = c.aim;
+    const mx = pie.x0;
+    const my = pie.y0;
     a.sfx('sfx_hitboom', { volume: light ? 0.5 : 0.7 });
     a.sfx('sfx_clownking_honk', { volume: 0.5 });
     a.shake(light ? 90 : 160, light ? 0.003 : 0.006);
@@ -122,39 +117,8 @@ export class Legends2View implements Legends2Look {
     this.sc.tweens.add({ targets: flash, scale: 1.8, alpha: 0, duration: 260, onComplete: () => flash.destroy() });
     for (let i = 0; i < (light ? 2 : 4); i++) a.fx.puff(mx + (crand() - 0.5) * 30, my + (crand() - 0.5) * 20, 2);
     this.confetti(mx, my, ang, light ? 10 : 22);
-    // the pie flies, spinning, in a short arc to wherever the foot is now
-    const pie = this.img(mx, my, 'pk_cannonpie').setScale(0.42).setRotation(crand() * 0.6);
-    const x0 = mx;
-    const y0 = my;
-    const ms = 360;
-    // (where it's going: the foot, or where it last was if it falls first)
-    let lx = target.cx;
-    let ly = target.cy;
-    this.sc.tweens.addCounter({
-      from: 0,
-      to: 1,
-      duration: ms,
-      ease: 'Sine.In',
-      onUpdate: (tw) => {
-        if (!pie.active) return;
-        const u = tw.getValue() ?? 0;
-        if (target.alive) {
-          lx = target.cx;
-          ly = target.cy;
-        }
-        pie.setPosition(x0 + (lx - x0) * u, y0 + (ly - y0) * u - Math.sin(u * Math.PI) * 90);
-        pie.rotation += 0.25 * dir;
-        pie.setScale(0.42 + u * 0.22);
-        if (!light && crand() < 0.6) a.fx.propTrail(pie.x - Math.cos(ang) * 30, pie.y, crand() < 0.5 ? 0xffffff : 0xffd23f, 0.5);
-      },
-      // phaser-time debt: the pie's ×8 lands as its picture's flight ends, as it always has
-      onComplete: () => {
-        L.px = pie.x;
-        L.py = pie.y;
-        pie.destroy();
-        land();
-      },
-    });
+    // the pie flies, spinning, in a short arc to wherever the foot is now (the core's flight: cannonPieAt)
+    L.pie = this.img(mx, my, 'pk_cannonpie').setScale(pie.scale).setRotation(crand() * 0.6);
     // the cannon rolls away
     this.sc.tweens.add({ targets: [cart, barrel], alpha: 0, y: cy + 50, delay: 700, duration: 320, ease: 'Quad.In', onComplete: () => {
       cart.destroy();
@@ -162,12 +126,22 @@ export class Legends2View implements Legends2Look {
     } });
   }
 
-  splat(c: Cannon): void {
+  cannonPieAt(c: Cannon, pie: Flying): void {
+    const L = this.cannons.get(c);
+    const img = L?.pie;
+    if (!L || !img?.active) return;
+    img.setPosition(pie.x, pie.y);
+    img.rotation += 0.25 * L.dir;
+    img.setScale(pie.scale);
+    if (!c.light && crand() < 0.6) this.a.fx.propTrail(img.x - Math.cos(c.aim) * 30, img.y, crand() < 0.5 ? 0xffffff : 0xffd23f, 0.5);
+  }
+
+  splat(c: Cannon, pie: Flying): void {
     const a = this.a;
     const L = this.cannons.get(c);
     this.cannons.delete(c);
-    const x = L?.px ?? c.target.cx;
-    const y = L?.py ?? c.target.cy;
+    L?.pie?.destroy();
+    const { x, y } = pie;
     const light = c.light;
     a.sfx('sfx_clownking_piesplat', { volume: 0.8 });
     a.fx.ring(x, y, 0xffffff, 1.8, 0.5);

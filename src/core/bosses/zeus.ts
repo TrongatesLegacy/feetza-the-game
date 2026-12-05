@@ -23,9 +23,8 @@
 //   each). Break all three and the crown shatters: he's stunned 2.5 s and takes 4%. While crowned, his clouds come
 //   twice as often. The crown comes back every 18 s.
 //
-// Two things the view still decides, handed over as they always were (core-split debt): a storm cloud rattles
-// where it's hit on a Phaser tween of its place (`PropState.at`, on the 'cloud' beat's rattle), and the peacock gems
-// circle the crown by an angle a scene timer turns (`Crown.ang`, on the 'crown' beat).
+// One thing the view still decides, handed over as it always was (core-split debt): the peacock gems circle the crown
+// by an angle a scene timer turns (`Crown.ang`, on the 'crown' beat). A storm cloud's rattle is the core's.
 //
 // Gameplay randomness is rng.play (through the kit's `rnd`); his lines are the core's cosmetic draws (rng.look, `say`);
 // the view's cosmetic randomness is its own.
@@ -224,11 +223,13 @@ const zeus = (): Brain<G> => {
     const c: Cloud = { x, y, bottom: p.surfaceY };
     zb(g, { beat: 'cloud', c, p });
     const forget = bin.add(() => {
+      rattle.stop();
       zb(g, { beat: 'cloudGone', c });
       prop.destroy();
     });
     const done = () => {
       clouds--;
+      rattle.stop();
       zb(g, { beat: 'cloudGone', c });
       forget();
     };
@@ -253,7 +254,8 @@ const zeus = (): Brain<G> => {
         hitSoft(g, p, h.slices(1), 'ZAPPED!', '#9fd8ff');
       },
     });
-    // (its rattle moves where it's hit: on Phaser's time still, as it always was; the view's)
+    // it rattles (where it's hit: on the game clock)
+    const rattle = g.clock.tween({ targets: prop.at, x: { from: c.x - 6, to: c.x + 6 }, duration: 90, yoyo: true, repeat: -1 });
     zb(g, { beat: 'cloudRattle', c, at: prop.at });
   };
 

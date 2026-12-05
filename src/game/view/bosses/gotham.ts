@@ -212,7 +212,7 @@ choreo<BunionBeat<Foot, Pizza>>('bunion', {
 const boxPics = new WeakMap<Box, Phaser.GameObjects.Image>();
 const bombs = new WeakMap<Box, { shake: Phaser.Tweens.Tween; tick: Phaser.Time.TimerEvent }>();
 const sparkles = new WeakMap<Gift, Phaser.Time.TimerEvent>();
-const teethPics = new WeakMap<Teeth, { chatter: Phaser.Time.TimerEvent; mover: Phaser.Tweens.Tween }>();
+const teethPics = new WeakMap<Teeth, { chatter: Phaser.Time.TimerEvent }>();
 const jacks = new WeakMap<JackBox, Phaser.GameObjects.Image>();
 /** Where a dancing foot's picture stood before it began to dance (its bounce is drawn round it). */
 const dancing = new WeakMap<Foot, { sx: number; sy: number }>();
@@ -269,11 +269,13 @@ choreo<JokesterBeat<Foot, Pizza>>('jokester', {
     const img = boxPics.get(gf.box);
     if (!img) return;
     const { s } = gf.box;
-    const at = gf.at;
-    aliasTweens(img, at);
+    aliasTweens(img, gf.at);
     sparkles.set(gf, v.sc.time.addEvent({ delay: 260, loop: true, callback: () => img.active && v.fx.glint(img.x + (crand() - 0.5) * 80 * s * 5, img.y - 30) }));
-    // (its bob moves where it's hit: on Phaser's time, as it always was)
-    v.sc.tweens.add({ targets: at, y: at.y - 10, duration: 400, yoyo: true, repeat: -1, ease: 'Sine.InOut', onUpdate: () => img.active && (img.y = at.y) });
+  },
+  // (its bob is the core's, on the game clock)
+  giftAt: ({ gf }) => {
+    const img = boxPics.get(gf.box);
+    if (img?.active) img.y = gf.at.y;
   },
   giftDone: ({ gf }, v) => {
     sparkles.get(gf)?.remove();
@@ -394,9 +396,7 @@ choreo<JokesterBeat<Foot, Pizza>>('jokester', {
   teeth: ({ t, prop }, v) => {
     v.sfx('sfx_jokester_teeth');
     const chatter = v.sc.time.addEvent({ delay: 1100, loop: true, callback: () => v.sfx('sfx_jokester_teeth', { volume: 0.7, throttle: 500 }) });
-    // (they walk to their pizza on Phaser's time, as they always did)
-    const mover = v.sc.tweens.add({ targets: t.pos, x: t.to, duration: t.sec * 1000, ease: 'Linear' });
-    teethPics.set(t, { chatter, mover });
+    teethPics.set(t, { chatter });
     const img = propImage(prop);
     if (!img) return;
     img.setFlipX(!t.left);
@@ -408,7 +408,6 @@ choreo<JokesterBeat<Foot, Pizza>>('jokester', {
   teethGone: ({ t }) => {
     const pic = teethPics.get(t);
     pic?.chatter.remove();
-    pic?.mover.remove();
   },
   chomp: ({ p }, v) => impactWord(v, p.x, p.surfaceY - 160, 1, 'CHOMP!'),
   gunUp: (_e, v) => v.sfx('sfx_warning', { volume: 0.4, rate: 1.4 }),

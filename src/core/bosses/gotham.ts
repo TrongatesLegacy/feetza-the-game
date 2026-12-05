@@ -27,10 +27,10 @@
 //   your peel (1 smack or a 1 s peel stun). When the round is over his guard drops for 6.5 s, dizzy (2 s more and
 //   a big hit if you beat every prop). Mild: 3 props, slower, never a pizza's last slice.
 //
-// Things the view still decides, handed over as they always were (core-split debt): Bunion's vials ride his foot
-// as drawn, its squash and stretch included (`Rig.sx`, `sy`: the picture's root scale, filled in by the view on the
-// 'rigAim' beat each step), so where a vial is smacked follows his picture; a gift bobs where it's hit and the wind-up
-// teeth walk to their pizza on Phaser tweens of their places (`Gift.at`, `Teeth.pos`, on their beats).
+// One thing the view still decides, handed over as it always was (core-split debt): Bunion's vials ride his foot as
+// drawn, its squash and stretch included (`Rig.sx`, `sy`: the picture's root scale, filled in by the view on the
+// 'rigAim' beat each step), so where a vial is smacked follows his picture. A gift's bob and the wind-up teeth's walk
+// are the core's, on the game clock.
 //
 // Gameplay randomness is rng.play (through the kit's `rnd`); the Jokester's lines are the core's cosmetic draws (rng.look, `say`);
 // the view's cosmetic randomness is its own.
@@ -593,6 +593,8 @@ export type JokesterBeat<F = FootState, P = PizzaState> =
   /** A gift sitting (its bob: the view tweens its place, as it always did); done; YOU BROKE IT!; opened, A SLICE
    *  BACK! or A SHIELD!; gone at the fight's end. */
   | { beat: 'gift'; gf: Gift }
+  /** It bobbed (its `at`). */
+  | { beat: 'giftAt'; gf: Gift }
   | { beat: 'giftDone'; gf: Gift }
   | { beat: 'giftBroke'; gf: Gift }
   | { beat: 'giftOpened'; gf: Gift }
@@ -753,8 +755,11 @@ const jokester = (): Brain<G> => {
     const gf: Gift = { box: b, at: { x: b.at.x, y: b.at.y }, done: false };
     const at = gf.at;
     jb(g, { beat: 'gift', gf });
+    // it bobs (where it's hit: on the game clock)
+    const bob = g.clock.tween({ targets: at, y: at.y - 10, duration: 400, yoyo: true, repeat: -1, ease: 'Sine.InOut', onUpdate: () => jb(g, { beat: 'giftAt', gf }) });
     const finish = () => {
       gf.done = true;
+      bob.stop();
       jb(g, { beat: 'giftDone', gf });
     };
     g.addClickable({
@@ -972,6 +977,7 @@ const jokester = (): Brain<G> => {
       label: 'WOUND DOWN!',
       follow: () => pos,
       onClear: () => {
+        mover.stop();
         jb(g, { beat: 'teethGone', t });
         done(true);
       },
@@ -984,9 +990,11 @@ const jokester = (): Brain<G> => {
         done(false);
       },
     });
-    // (they walk to their pizza on Phaser's time, as they always did: the view's; its chatter too)
+    // they walk to their pizza (on the game clock: where the smack finds them)
+    const mover = g.clock.tween({ targets: pos, x: t.to, duration: sec * 1000, ease: 'Linear' });
     jb(g, { beat: 'teeth', t, prop: prop.p });
     bin.add(() => {
+      mover.stop();
       jb(g, { beat: 'teethGone', t });
       prop.destroy();
     });

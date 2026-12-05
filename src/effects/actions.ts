@@ -92,7 +92,7 @@ import type { MoveId } from '../data/moveNames';
 
 /** Every action, as data. */
 export type ActionData =
-  | { a: 'damage'; hit: HitData; at: FootTargetData; knock?: Amount; push?: Amount }
+  | { a: 'damage'; hit: HitData; at: FootTargetData; knock?: Amount; push?: Amount; source?: DamageSourceId }
   | { a: 'burn'; dps: DpsData; sec: MaybeEnh<Seconds>; at: FootTargetData }
   | { a: 'slow'; pct: Percent; sec: MaybeEnh<Seconds>; at: FootTargetData; stack?: SlowStackId; fixed?: boolean }
   | { a: 'stun'; sec: MaybeEnh<Seconds>; at: FootTargetData }
@@ -116,8 +116,24 @@ export type ActionData =
   | { a: 'announce' }
   | { a: 'area'; area: AreaData; acts: ActionData[] }
   | { a: 'later'; sec: Seconds; acts: ActionData[] }
-  | { a: 'otherwise'; acts: ActionData[] };
+  | { a: 'otherwise'; acts: ActionData[] }
+  | FlyData;
 export type ActionKindId = ActionData['a'];
+
+/** How a hit is dealt, as the game files it (src/core/combat.ts DamageOpts: an automatic source counts towards
+ *  momentum's automatic damage). Action.Damage's default is the runner's own. */
+export type DamageSourceId = 'explode' | 'olive' | 'cutter' | 'direct';
+
+/** A shared flight (Action.Fly, flown by src/core/fly.ts): a kit's prop flies to its foot on the game clock, and its
+ *  hit lands as it arrives, through the kit's own runner (an Action.Damage through the shared damage path, with its
+ *  riders). The prop, its path and its look are the kit's. */
+export interface FlyData {
+  a: 'fly';
+  sec: Seconds;
+  /** What lands on the foot it reaches (its target: Target.Struck); none for a prop whose landing is the kit's own
+   *  (a heal, a freeze, a fire caught). */
+  hit: ActionData[];
+}
 
 /** The numbers a one-off declares on its pizza (`Action.Custom(Custom.Meteor, { hit: Unit.Mult(3) })`): what the kit
  *  reads when it runs it, and what its card words say (src/game/customCard.ts). A value may differ when enhanced. */
@@ -164,6 +180,8 @@ interface DamageMods {
   Knock(n: Amount): this;
   /** A push back up first (Legendaries). */
   Push(n: Amount): this;
+  /** How the game files the hit (an automatic source, a Bolognese meatball's 'olive', counts as automatic damage). */
+  Source(s: DamageSourceId): this;
 }
 interface SlowMods {
   /** How it stacks with a slow already on the foot (SlowStack.Refresh unless it says). */
@@ -184,6 +202,9 @@ const DAMAGE_MODS: DamageMods = {
   },
   Push(n) {
     return withField(this, 'push', n);
+  },
+  Source(s) {
+    return withField(this, 'source', s);
   },
 };
 const SLOW_MODS: SlowMods = {
@@ -267,6 +288,9 @@ export const Action = {
   // ——— shapes ———
   /** Do the actions to every foot in an area, one by one, each as the moment's foot (Target.Each). */
   Area: kind('area', <A extends Moment = never>(area: AreaData, ...acts: Acts<A>): Act<Exclude<A, 'each'>> => ({ a: 'area', area, acts: [...acts] })),
+  /** A kit's prop flies to the foot for `sec` on the game clock, and its hit (Target.Struck) lands as it arrives
+   *  (src/core/fly.ts: the kits' one shared flight). */
+  Fly: kind('fly', (sec: Seconds, ...hit: Act<'struck'>[]): FlyData => ({ a: 'fly', sec, hit: [...hit] })),
   /** Later on the scene's clock (skipped if the firing pizza is gone by then). */
   Later: kind('later', <M extends Moment = never>(sec: Seconds, ...acts: Acts<M>): Act<M> => ({ a: 'later', sec, acts: [...acts] })),
   /** An aura's: what it does to a foot on a frame it doesn't hold for (Chicken Pesto lets its count go). */
@@ -315,7 +339,7 @@ export interface ActionHost {
   /** A Legendary's hit: m × your smack damage × the heat's Legendary scale (legendDmg). */
   legendDmg(m: number): number;
   /** Deal a hit to a foot (Action.Damage), filed under the firing perk. */
-  hurt(f: Foot, amount: number, o: { knock?: number; push?: number }, fire: Fire): void;
+  hurt(f: Foot, amount: number, o: { knock?: number; push?: number; source?: DamageSourceId }, fire: Fire): void;
   /** The peel's runner (the scene's ability vocabulary: targets picked from the field, throws, marks, chains): it
    *  takes a trigger's actions whole. Only the peel's bus has it; without it each action runs here (runAction). */
   actions?(list: readonly ActionData[], fire: Fire): void;
@@ -469,7 +493,7 @@ function runOne(a: ActionData, host: ActionHost, fire: Fire): boolean {
       const f = momentFoot(a.at, fire);
       if (!f || !f.alive) return false;
       const m = a.hit.h === 'plain' ? a.hit.m : a.hit.m * fire.k();
-      host.hurt(f, a.hit.h === 'legend' ? host.legendDmg(m) : m * host.damage(), { knock: a.knock, push: a.push }, fire);
+      host.hurt(f, a.hit.h === 'legend' ? host.legendDmg(m) : m * host.damage(), { knock: a.knock, push: a.push, source: a.source }, fire);
       return true;
     }
     case 'later': {
@@ -497,6 +521,10 @@ function runOne(a: ActionData, host: ActionHost, fire: Fire): boolean {
     case 'move':
       if (import.meta.env?.DEV) console.error(`[effects] ${fire.perk}: ${a.a} is the peel's runner's (src/core/peel.ts Peel.run)`);
       return false;
+    // (the kits' own: their props fly it, src/core/fly.ts)
+    case 'fly':
+      if (import.meta.env?.DEV) console.error(`[effects] ${fire.perk}: Action.Fly is a kit's (src/core/fly.ts)`);
+      return false;
   }
 }
 
@@ -522,6 +550,8 @@ export function actionTags(a: ActionData): TagId[] {
       return [Tag.Action('area'), ...condTags(a.area.of), ...a.acts.flatMap(actionTags)];
     case 'throw':
       return [Tag.Action('throw'), ...(a.on ?? []).flatMap(actionTags)];
+    case 'fly':
+      return [Tag.Action('fly'), ...a.hit.flatMap(actionTags)];
     default:
       return [Tag.Action(a.a)];
   }

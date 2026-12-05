@@ -29,7 +29,7 @@ import { applyAll, Effect, Grows, Op, Phase, Stat, Unit, UnitKind, type EffectDa
 import { isGrowing, type Ledger, type ValueCtx } from '../effects/ledger';
 import { Source, type PizzaSource, type SourceKey, type SourceRef, type SourceShare } from '../effects/source';
 import { STAT_DEFS } from '../effects/stats';
-import { Ally, Answer, GameEvent, HitStat, grantsPerk, type ActionHost, type Fire, type HitQuery, type HitStatId } from '../effects';
+import { Action, Ally, Answer, GameEvent, Hit, HitStat, Target, grantsPerk, type ActionHost, type Fire, type HitQuery, type HitStatId } from '../effects';
 import { runAction, type CustomNums } from '../effects/actions';
 import { legendDmg } from '../game/legendary';
 import type { ActionData, AtData } from '../effects/actions';
@@ -42,6 +42,7 @@ import { boostOf, declares, hasRule, perksWith, pizzaWeight } from '../game/perk
 import type { RuleId } from '../effects/rule';
 import { atStrength, beyond, ByStrength, ENHANCED_STRENGTH, pickEnh, type ByStrengthId, type MaybeEnh } from '../effects/status';
 import type { GameClock } from './clock';
+import { fly, type Flying } from './fly';
 import type { FootState } from './foot';
 import type { LegendActs, LegendHost } from './legendHost';
 import type { PizzaState } from './pizza';
@@ -142,22 +143,9 @@ export interface PerkHost {
 
 // ——— the props' state (the view draws each) ———
 
-/** A thing in flight on the game clock (a meteor, a meatball, a lava bomb, a comet and its halo). */
-export interface Flight {
-  x: number;
-  y: number;
-  angle: number;
-}
-/** A counter on the game clock (an arc's progress: the snowball, Surtr's fireballs). */
-export interface Arc {
-  x0: number;
-  y0: number;
-  /** Where it's going (the foot, as it was or as it is). */
-  tx: () => number;
-  ty: () => number;
-  lift: number;
-  u: number;
-}
+/** A prop in flight on the game clock (a meteor, a meatball, a lava bomb, a comet; the snowball and Surtr's fire on
+ *  their arcs): Action.Fly's shared flight (src/core/fly.ts). */
+export type Flight = Flying;
 /** Haunted Hawaiian's ring: its pizza and which of its rings, and where it is this frame. */
 export interface Ring {
   p: PizzaState;
@@ -232,7 +220,7 @@ export interface PerkLook {
   meteorAt: (m: Flight) => void;
   meteorHit: (m: Flight, f: FootState) => void;
   meteorQuip: (f: FootState) => void;
-  comet: (head: Flight, halo: Flight, f: FootState, pies: PizzaState[], light: boolean) => void;
+  comet: (head: Flight, f: FootState, pies: PizzaState[], light: boolean) => void;
   cometAt: (head: Flight) => void;
   cometHit: (head: Flight, f: FootState, light: boolean) => void;
   cometQuip: (f: FootState) => void;
@@ -247,14 +235,14 @@ export interface PerkLook {
   lavaAt: (b: Flight) => void;
   /** A lava bomb lands (its blast if the foot's still up, before the hit). */
   lavaHit: (b: Flight, f: FootState) => void;
-  snowball: (a: Arc, p: PizzaState) => void;
-  snowballAt: (a: Arc) => void;
-  snowballHit: (a: Arc, t: FootState) => void;
+  snowball: (a: Flight, p: PizzaState) => void;
+  snowballAt: (a: Flight) => void;
+  snowballHit: (a: Flight, t: FootState) => void;
   snowballQuip: (t: FootState, frozen: boolean) => void;
   spreadStart: (x: number, y: number, pies: PizzaState[]) => void;
-  spreadBall: (a: Arc) => void;
-  spreadAt: (a: Arc) => void;
-  spreadLand: (a: Arc, o: FootState, caught: boolean) => void;
+  spreadBall: (a: Flight) => void;
+  spreadAt: (a: Flight) => void;
+  spreadLand: (a: Flight, o: FootState, caught: boolean) => void;
   // ——— timers and kills ———
   steamVents: (pies: PizzaState[], light: boolean) => void;
   steamJet: (f: FootState, light: boolean) => void;
@@ -501,7 +489,7 @@ export class PizzaPerkKit {
       legendDmg: (m) => legendDmg(m, this.run.stats.damage, this.run.heat),
       hurt: (f, n, o, fire) => {
         if (o.push) f.knock(o.push);
-        h.dealDamage(f, n, 'explode', o.knock, `perk:${fire.perk}`);
+        h.dealDamage(f, n, o.source ?? 'explode', o.knock, `perk:${fire.perk}`);
       },
       factor: (id, q) => this.FACTORS[id as FactorId](q),
       flag: (id) => this.FLAGS[id as FlagId](),
@@ -511,9 +499,9 @@ export class PizzaPerkKit {
 
   /** The ported perks' one-offs (Action.Custom): each the kit's own, its look told to the view. False: it didn't happen. */
   private readonly CUSTOM: Record<CustomId, (fire: Fire, n?: CustomNums) => boolean | void> = {
-    [Custom.Meteor]: ({ foot }, n) => void (foot && this.meteor(foot, this.run.stats.damage * num(n, 'hit'))),
+    [Custom.Meteor]: (fire, n) => void (fire.foot && this.meteor(fire, fire.foot, num(n, 'hit'))),
     [Custom.SteamVents]: (_fire, n) => this.steamVents(num(n, 'knock')),
-    [Custom.Comet]: ({ foot }, n) => void (foot && this.comet(foot, num(n, 'hit'))),
+    [Custom.Comet]: (fire, n) => void (fire.foot && this.comet(fire, fire.foot, num(n, 'hit'))),
     [Custom.SirenSong]: (_fire, n) => this.sirenSong(num(n, 'stun'), num(n, 'lull')),
     [Custom.PieSplat]: ({ foot }) => void (foot && this.pieSplat(foot)),
     [Custom.Embers]: ({ foot }, n) => void (foot && this.dropEmbers(foot, num(n, 'max'))),
@@ -537,7 +525,7 @@ export class PizzaPerkKit {
       const hit = num(n, 'hit');
       const x = f.cx;
       const y = f.cy;
-      this.clock.after(120, () => this.meatball(x, y, t, k, hit));
+      this.clock.after(120, () => this.meatball(fire, x, y, t, k, hit));
     },
     [Custom.InkSpray]: ({ foot, pizzas }, n) => void (foot && this.inkSpray(foot, pizzas, n)),
     [Custom.Snowball]: ({ pizza }, n) => !!pizza && this.snowball(pizza, n),
@@ -742,9 +730,9 @@ export class PizzaPerkKit {
       if (p) p.flags.citadelLeft = 4;
     },
     // Volcano Calzone: ×10 to every foot on the screen
-    [Custom.Erupt]: ({ ev }, n) => {
-      const p = pizzaOf(ev);
-      if (p) this.erupt(p, this.at(n, 'hit', p));
+    [Custom.Erupt]: (fire, n) => {
+      const p = pizzaOf(fire.ev);
+      if (p) this.erupt(fire, p, this.at(n, 'hit', p));
     },
     // Olympian Feast: the gods say not today (once a run)
     [Custom.Olympian]: ({ ev }, n) => {
@@ -1406,9 +1394,10 @@ export class PizzaPerkKit {
 
   // ——— the one-offs ———
 
-  /** Bolognese: a meatball drops from the defeated foot onto the pizza (260 ms), then rolls into the next foot (380 ms). */
-  private meatball(x: number, y: number, from: PizzaState, k: number, mult: number): void {
-    const b: Flight = { x, y, angle: 0 };
+  /** Bolognese: a meatball drops from the defeated foot onto the pizza (260 ms), then rolls into the next foot (380 ms:
+   *  Action.Fly, its hit ×k smacks, filed as automatic damage). */
+  private meatball(fire: Fire, x: number, y: number, from: PizzaState, k: number, mult: number): void {
+    const b: Flight = { x, y, angle: 0, scale: 1, u: 0, x0: x, y0: y, tx: x, ty: y, lift: 0 };
     this.view.meatball(b);
     const targets = this.a.allFeet().filter((o) => o.hittable).sort((p, q) => Math.abs(p.cx - x) - Math.abs(q.cx - x));
     const t = targets[0];
@@ -1422,29 +1411,28 @@ export class PizzaPerkKit {
       ease: 'Bounce.Out',
       onUpdate: () => this.view.meatballAt(b),
       onComplete: () => {
-        const tx = t ? t.cx : x + (x < 960 ? -700 : 700);
-        const ty = t ? t.cy : floor;
         // (its spin goes on from the angle its picture reads back: Phaser wraps it into −180…180)
-        b.angle = -180 + ((((b.angle + 180) % 360) + 360) % 360);
+        const a0 = -180 + ((((b.angle + 180) % 360) + 360) % 360);
+        const to = t ?? { x: x + (x < 960 ? -700 : 700), y: floor };
+        const tx = t ? t.cx : to.x;
         this.view.meatballRoll(b);
-        this.clock.tween({
-          targets: b,
-          x: tx,
-          y: ty,
-          angle: 180 + (tx > x ? 720 : -720),
-          duration: 380,
-          ease: 'Quad.In',
-          onUpdate: () => this.view.meatballAt(b),
-          onComplete: () => {
-            const hit = t && t.alive ? t : undefined;
-            this.view.meatballGone(b);
-            if (!hit) return;
-            this.h.dealDamage(hit, this.run.stats.damage * k * mult, 'olive', 300, 'perk:meatball');
-            this.view.meatballHit(hit);
+        fly(this.clock, Action.Fly(Unit.Seconds(0.38), Action.Damage(Hit.Smack(Unit.Mult(mult)), Target.Struck).Knock(Unit.Amount(300)).Source('olive')), { from: { x: b.x, y: b.y }, to, ease: 'Quad.In', angle: [a0, 180 + (tx > x ? 720 : -720)] }, {
+          at: (fl) => this.view.meatballAt(fl),
+          land: (fl, hit) => {
+            this.view.meatballGone(fl);
+            if (!t || !t.alive) return;
+            this.land(hit, { ...fire, foot: t, k: () => k });
+            this.view.meatballHit(t);
           },
-        });
+        }, b);
       },
     });
+  }
+
+  /** A flight's hit lands on its foot through the shared actions' runner (Action.Damage: the shared damage path,
+   *  filed under the firing perk). */
+  private land(hit: readonly ActionData[], fire: Fire): void {
+    for (const act of hit) runAction(act, this.host, fire);
   }
 
   /** Granite Crust: the stomp turns to stone on the pie; the foot is knocked off and stunned (a boss is only blocked). */
@@ -1473,56 +1461,42 @@ export class PizzaPerkKit {
   }
 
   /** Volcano Calzone: ×10 to every foot on the screen, the lava bombs landing on the clock. */
-  private erupt(p: PizzaState, hit: number): void {
-    const dmg = this.run.stats.damage * hit;
+  private erupt(fire: Fire, p: PizzaState, hit: number): void {
     this.view.erupt(p);
     // (its moment of slow motion: the world's pace, the core's)
     this.a.dramatic(0.6);
-    // lava bombs arc out of the calzone onto every foot
+    // lava bombs arc out of the calzone onto every foot (each Action.Fly, its hit ×hit smacks, then the foot burns)
     for (const f of this.a.allFeet()) {
       if (!f.hittable) continue;
-      const b: Flight = { x: p.x, y: p.surfaceY - 40, angle: 0 };
-      this.view.lavaBomb(b);
-      const tx = f.cx;
-      const ty = f.cy;
-      this.clock.tween({
-        targets: b,
-        x: tx,
-        y: ty,
-        duration: 420 + rng.play() * 200,
-        ease: 'Quad.In',
-        onUpdate: () => this.view.lavaAt(b),
-        onComplete: () => {
-          this.view.lavaHit(b, f);
+      const sec = (420 + rng.play() * 200) / 1000;
+      const b = fly(this.clock, Action.Fly(Unit.Seconds(sec), Action.Damage(Unit.Mult(hit), Target.Struck).Knock(Unit.Amount(700))), { from: { x: p.x, y: p.surfaceY - 40 }, to: f, ease: 'Quad.In' }, {
+        at: (fl) => this.view.lavaAt(fl),
+        land: (fl, hits) => {
+          this.view.lavaHit(fl, f);
           if (!f.alive) return;
-          this.h.dealDamage(f, dmg, 'explode', 700, 'perk:erupt');
+          this.land(hits, { ...fire, foot: f });
           if (f.alive && !f.native(Trait.ImmuneBurn)) {
             f.burnT = Math.max(f.burnT, 4);
             f.burnDps = Math.max(f.burnDps, this.run.stats.damage);
           }
         },
       });
+      this.view.lavaBomb(b);
     }
   }
 
-  private meteor(f: FootState, dmg: number): void {
-    const m: Flight = { x: f.cx + 520, y: -120, angle: 0 };
-    this.view.meteor(m);
-    this.clock.tween({
-      targets: m,
-      x: f.cx,
-      y: f.cy,
-      duration: 480,
-      ease: 'Quad.In',
-      onUpdate: () => this.view.meteorAt(m),
-      onComplete: () => {
-        this.view.meteorHit(m, f);
-        if (f.alive) {
-          this.h.dealDamage(f, dmg, 'explode', 500, 'perk:meteor');
-          this.view.meteorQuip(f);
-        }
+  /** Meteorite Margherita: a meteor falls from the sky onto the foot (Action.Fly, its hit ×hit smacks). */
+  private meteor(fire: Fire, f: FootState, hit: number): void {
+    const m = fly(this.clock, Action.Fly(Unit.Seconds(0.48), Action.Damage(Unit.Mult(hit), Target.Struck).Knock(Unit.Amount(500))), { from: { x: f.cx + 520, y: -120 }, to: f, ease: 'Quad.In' }, {
+      at: (fl) => this.view.meteorAt(fl),
+      land: (fl, hits) => {
+        this.view.meteorHit(fl, f);
+        if (!f.alive) return;
+        this.land(hits, { ...fire, foot: f });
+        this.view.meteorQuip(f);
       },
     });
+    this.view.meteor(m);
   }
 
   /** Haunted Hawaiian's pineapple rings circle above it, hitting feet (×1). */
@@ -1646,18 +1620,11 @@ export class PizzaPerkKit {
     const pool = feet.filter((f) => !f.isBossLike);
     const t = (pool.length ? pool : feet).sort((x, y) => y.y - x.y)[0];
     if (!t) return false;
-    const a: Arc = { x0: p.x, y0: p.surfaceY - 70, tx: () => t.cx, ty: () => t.cy, lift: 170, u: 0 };
-    this.view.snowball(a, p);
-    this.clock.tween({
-      from: 0,
-      to: 1,
-      duration: 380,
-      onUpdate: (tw) => {
-        a.u = tw.getValue() ?? 0;
-        this.view.snowballAt(a);
-      },
-      onComplete: () => {
-        this.view.snowballHit(a, t);
+    // (Action.Fly with no hit of its own: its freeze or chill is the kit's)
+    const a = fly(this.clock, Action.Fly(Unit.Seconds(0.38)), { from: { x: p.x, y: p.surfaceY - 70 }, to: t, follow: true, lift: 170 }, {
+      at: (fl) => this.view.snowballAt(fl),
+      land: (fl) => {
+        this.view.snowballHit(fl, t);
         if (!t.alive) return;
         if (!t.isBossLike) {
           t.stun(num(n, 'freeze'), true);
@@ -1672,6 +1639,7 @@ export class PizzaPerkKit {
         }
       },
     });
+    this.view.snowball(a, p);
     return true;
   }
 
@@ -1778,28 +1746,20 @@ export class PizzaPerkKit {
     this.view.sooted(f, t);
   }
 
-  /** Comet Calzone: the Cosmic Croc's comet streaks down onto the toughest foot on the table for ×4. */
-  private comet(f: FootState, hit: number): void {
-    const dmg = this.run.stats.damage * hit;
+  /** Comet Calzone: the Cosmic Croc's comet streaks down onto the toughest foot on the table for ×4 (Action.Fly). */
+  private comet(fire: Fire, f: FootState, hit: number): void {
     const light = this.bossOn();
     const dir = f.cx > 1200 ? -1 : 1;
-    const head: Flight = { x: f.cx + dir * 640, y: -90, angle: 0 };
-    const halo: Flight = { x: head.x, y: head.y, angle: 0 };
-    this.view.comet(head, halo, f, this.with('comet'), light);
-    this.clock.tween({
-      targets: [head, halo],
-      x: f.cx,
-      y: f.cy,
-      duration: 480,
-      ease: 'Sine.In',
-      onUpdate: () => this.view.cometAt(head),
-      onComplete: () => {
-        this.view.cometHit(head, f, light);
+    const head = fly(this.clock, Action.Fly(Unit.Seconds(0.48), Action.Damage(Unit.Mult(hit), Target.Struck).Knock(Unit.Amount(500))), { from: { x: f.cx + dir * 640, y: -90 }, to: f, ease: 'Sine.In' }, {
+      at: (fl) => this.view.cometAt(fl),
+      land: (fl, hits) => {
+        this.view.cometHit(fl, f, light);
         if (!f.alive) return;
-        this.h.dealDamage(f, dmg, 'explode', 500, 'perk:comet');
+        this.land(hits, { ...fire, foot: f });
         this.view.cometQuip(f);
       },
     });
+    this.view.comet(head, f, this.with('comet'), light);
   }
 
   /** Phantom Waltz: a fallen foot rises as a friendly ghost of the Phantom King's court. It waltzes a turn, then glides
@@ -2225,18 +2185,11 @@ export class PizzaPerkKit {
     for (const o of near) {
       const tx = o.cx;
       const ty = o.cy;
-      // (it arcs over, less near the top of the screen so it stays in sight)
-      const a: Arc = { x0: x, y0: y, tx: () => tx, ty: () => ty, lift: clamp(Math.min(y, ty) - 70, 20, 120), u: 0 };
-      this.view.spreadBall(a);
-      this.clock.tween({
-        from: 0,
-        to: 1,
-        duration: 360,
-        onUpdate: (tw) => {
-          a.u = tw.getValue() ?? 0;
-          this.view.spreadAt(a);
-        },
-        onComplete: () => {
+      // (it arcs over, less near the top of the screen so it stays in sight: Action.Fly with no hit of its own, the fire
+      // it lights is the kit's)
+      const a = fly(this.clock, Action.Fly(Unit.Seconds(0.36)), { from: { x, y }, to: { x: tx, y: ty }, lift: clamp(Math.min(y, ty) - 70, 20, 120) }, {
+        at: (fl) => this.view.spreadAt(fl),
+        land: (fl) => {
           const caught = o.alive && !o.insulated && !o.native(Trait.ImmuneBurn);
           if (caught) {
             // (whose fire it is: a foot that wasn't burning takes the spread fire's source with it)
@@ -2244,9 +2197,10 @@ export class PizzaPerkKit {
             o.burnT = Math.max(o.burnT, sec);
             o.burnDps = Math.max(o.burnDps, dps);
           }
-          this.view.spreadLand(a, o, caught);
+          this.view.spreadLand(fl, o, caught);
         },
       });
+      this.view.spreadBall(a);
     }
   }
 

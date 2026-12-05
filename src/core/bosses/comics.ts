@@ -32,8 +32,7 @@
 //   stunned for 2.5 s and 4%, or she ambushes a pizza for a slice). Her arena hears 'pounce' (x), 'frenzy', 'hunt',
 //   'flush' (x, y), 'ambush' and 'huntEnd' (however the hunt ends).
 //
-// Things the view still decides, handed over as they always were (core-split debt): the Cosmic Crouton bobs where
-// it's hit on a Phaser tween of its place (`PropState.at`, on the 'cubeUp' beat), and Venomnom's tongue starts from its
+// One thing the view still decides, handed over as it always was (core-split debt): Venomnom's tongue starts from its
 // mouth as drawn, its squash and stretch included (`Lash.sx`, `sy`: the picture's root scale, filled in by the view on
 // each step's 'tongueAim' beat).
 //
@@ -143,6 +142,7 @@ const redsole = (): Brain<G> => {
     const done = () => {
       c.live = false;
       cubeUp = false;
+      bob.stop();
       rb(g, { beat: 'cubeOff', c });
       forget();
     };
@@ -176,11 +176,13 @@ const redsole = (): Brain<G> => {
         if (!p.dead) g.freezePerk(p, h.stun(4));
       },
     });
-    // (its bob moves where it's hit: on Phaser's time still, as it always was; the view's)
+    // it bobs (where it's hit: on the game clock)
+    const bob = g.clock.tween({ targets: prop.at, y: c.y - 12, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     rb(g, { beat: 'cubeUp', c, at: prop.at });
     const forget = bin.add(() => {
       c.live = false;
       cubeUp = false;
+      bob.stop();
       rb(g, { beat: 'cubeEnd', c });
       prop.destroy();
     });

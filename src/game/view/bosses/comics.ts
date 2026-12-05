@@ -1,7 +1,7 @@
 // The choreography of the comic heroes' nemesis minis (src/core/bosses/comics.ts): the Red Sole, Venomnom and the
 // Cheetoe, played from their beats, with the act's comic print (speech bubbles and impact words: src/game/view/acts/act7.ts).
-// Looks only: nothing here changes the state, apart from the hand-overs the fights read back as they always did (the
-// Cosmic Crouton bobs on a Phaser tween of its place; Venomnom's tongue starts from its mouth as drawn: `Lash.sx`, `sy`)
+// Looks only: nothing here changes the state, apart from the hand-over a fight reads back as it always did (Venomnom's
+// tongue starts from its mouth as drawn: `Lash.sx`, `sy`)
 // and the boasts' timing (a cosmetic draw, as it always was: `Taunt`). Cosmetic randomness is crand.
 //
 // Their arenas (src/content/art/scene-redsole.ts, scene-venomnom.ts, scene-cheetoe.ts) listen to these beats too
@@ -65,9 +65,7 @@ choreo<RedSoleBeat<Foot, Pizza>>('redsole', {
     v.sfx('sfx_redsole_cube');
     cubes.set(c, { unCol: laneColumn(v, c.p, c.y, 0x5fb8ff) });
   },
-  cubeUp: ({ c, at }, v) => {
-    // (its bob moves where it's hit: on Phaser's time, as it always was)
-    v.sc.tweens.add({ targets: at, y: c.y - 12, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+  cubeUp: ({ c }, v) => {
     const pic = cubes.get(c);
     if (pic) pic.ring = timerRing(v, () => (c.live ? { x: c.x, y: c.y } : null), 110, 0x5fb8ff, () => 1 - (v.now() - c.t0) / c.sec);
   },

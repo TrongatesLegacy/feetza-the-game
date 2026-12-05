@@ -300,7 +300,7 @@ export interface ContentHooks<F> {
 }
 
 /** What the core reaches that only the page has: the feet's and pizzas' pictures (made with their state), the content's
- *  looks' hooks, the art's warming and packs, real time, the page's windows, and a few reads of the view (`shown`).
+ *  looks' hooks, the art's warming and packs, real time and the page's windows.
  *  Each is named for what it does; Node answers each from state (src/core/node.ts). */
 export interface GameHost<F extends FootState, P extends PizzaState> {
   content: ContentHooks<F>;

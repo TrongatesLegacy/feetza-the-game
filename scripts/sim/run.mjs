@@ -12,16 +12,18 @@
 //   npm run sim -- --heat mild --runs 2 --waves 15 --lineup meteorite,discodiner --enhance
 //                   (every run starts with that table, enhanced: a perk family before and after a refactor)
 //
-// --node plays the runs in Node instead (scripts/sim/node.mjs: the core with no view, the same bot, on worker threads,
-// under nice; --workers defaults to 3): the same options, results.json and report. An option
-// the Node sim can't play as the Chrome sim plays it is refused, naming it. The Chrome sim is the parity check:
-// npm run sim:parity plays a fixed set on both and compares every field (scripts/sim/parity.mjs).
+// The runs play in Node (scripts/sim/node.mjs: the core with no view, the sim's bot, on worker threads, under nice;
+// --workers defaults to 3). A seed plays the same run in Node as in the browser (npm run sim:parity checks it, in
+// npm run check). An option the Node sim can't play as the Chrome sim plays it is refused, naming it.
 //
-//   npm run sim -- --node --heat mild,regular --runs 20 --waves 15
+// --chrome plays them in the real game in a browser instead (the parity check's other half, and for anything only the
+// page shows): the same options, results.json and report. It starts its own Vite dev server and a headless Chrome
+// (muted, its own throwaway profile, so the game's save in your browser is never touched; its binary: CHROME or
+// --chrome-bin), opens one window per worker and hands each runs to play with F.sim.run (src/devSim.ts).
 //
-// Without --node it starts its own Vite dev server and a headless Chrome (muted, its own throwaway profile, so the
-// game's save in your browser is never touched), opens one window per worker and hands each runs to play with F.sim.run
-// (src/devSim.ts). Results land in .sim/<date-time>-<pid>/results.json and report.html (see report.mjs).
+//   npm run sim -- --chrome --heat mild,regular --runs 20 --waves 15
+//
+// Results land in .sim/<date-time>-<pid>/results.json and report.html (see report.mjs).
 //
 // Repeatable: the same seeds give the same runs, every field, whatever unrelated code changes, and whichever tab or
 // how many workers play them. Each worker has a
@@ -52,8 +54,8 @@ const arg = (name, def) => {
 };
 const list = (v) => String(v).split(',').map((s) => s.trim()).filter(Boolean);
 const check = !!arg('check', false);
-// the runs in Node (scripts/sim/node.mjs) instead of Chrome
-const nodeMode = argv.includes('--node');
+// the runs in Node (scripts/sim/node.mjs), or with --chrome in the browser (--node: Node, as by default)
+const nodeMode = !argv.includes('--chrome');
 const heats = list(arg('heat', 'regular'));
 const peels = list(arg('peel', 'classic'));
 const runs = Number(arg('runs', check ? 3 : 10));
@@ -65,7 +67,7 @@ const seedBase = Number(arg('seed', 1));
 const accuracy = Number(arg('accuracy', 0.9));
 const dt = Number(arg('dt', 1000 / 60));
 const profile = String(arg('profile', 'fresh'));
-const chrome = String(arg('chrome', process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'));
+const chrome = String(arg('chrome-bin', process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'));
 const quiet = !!arg('quiet', false);
 const trace = Number(arg('trace', 0));
 const idleFrom = Number(arg('idle-from', 0));
@@ -95,7 +97,7 @@ const freshEvery = argv.includes('--reuse') ? 8 : 1;
 
 if (argv.includes('--help')) {
   console.log(`npm run sim -- [--heat mild,regular,hot,extrahot,inferno] [--runs N] [--waves N] [--peel id,id]
-                 [--node] [--workers N] [--seed N] [--accuracy 0..1] [--dt ms] [--profile fresh|veteran] [--check]
+                 [--chrome] [--chrome-bin path] [--workers N] [--seed N] [--accuracy 0..1] [--dt ms] [--profile fresh|veteran] [--check]
                  [--from wave] [--shop rarity|auto] [--idle-from wave] [--bot full,light,idle] [--light-rate ms]
                  [--jobs file.json] [--out dir]
                  [--momentum floor=0.15,drain=6,grace=2.5,smackGain=0.6,slamGain=1]`);
@@ -139,7 +141,7 @@ const freePort = async (lo, hi, skip = []) => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ——— the dev server and Chrome (or, with --node, the core bundled for Node's workers) ———
+// ——— the core bundled for Node's workers (or, with --chrome, the dev server and Chrome) ———
 let vite = null;
 let url = '';
 let cdpPort = 0;
@@ -163,7 +165,7 @@ if (nodeMode) {
   nodeDefaults = simDefaults;
   const refused = [...new Set(jobs.map((j) => simNodeRefuses(j)).filter(Boolean))];
   if (refused.length) {
-    console.error(`The Node sim can't play: ${refused.join('; ')}. Run it without --node.`);
+    console.error(`The Node sim can't play: ${refused.join('; ')}. Run it with --chrome.`);
     rmSync(simDir, { recursive: true, force: true });
     process.exit(2);
   }

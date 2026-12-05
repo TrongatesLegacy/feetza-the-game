@@ -59,10 +59,8 @@ choreo<ZeusBeat<Foot, Pizza>>('zeus', {
     v.sc.tweens.add({ targets: col, alpha: { from: 0.4, to: 1 }, duration: 220, yoyo: true, repeat: -1 });
     cols.set(c, col);
   },
-  // (its rattle moves where it's hit: on Phaser's time, as it always was)
-  cloudRattle: ({ c, at }, v) => {
-    v.sc.tweens.add({ targets: at, x: { from: c.x - 6, to: c.x + 6 }, duration: 90, yoyo: true, repeat: -1 });
-  },
+  // (its rattle is the core's, on the game clock)
+  cloudRattle: () => {},
   cloudGone: ({ c }) => {
     cols.get(c)?.destroy();
   },

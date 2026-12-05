@@ -6,12 +6,9 @@
 // in run.kit and its props' state here (the laces, the cheese strings, the dip pots, the pizza stone's pizza, the
 // fireballs and napkins in flight).
 //
-// One prop still moves on Phaser's time: the Garlic Dip pot's landing (its place, `at`, is tweened by its picture's
-// Phaser tween in the view, as it always was).
-//
 // Gameplay randomness is rng.play (src/core/rng.ts); gameplay timing is on the game clock.
 
-import { HOVER_Y } from '../config';
+import { HOVER_Y, TABLE_Y } from '../config';
 import type { ActionData } from '../effects/actions';
 import { rollEvent, type EventId } from './waveEvents';
 import type { Run } from '../game/Run';
@@ -19,6 +16,7 @@ import { Action, Flight, Hit, Prop, Target, Trick, applyAll, Effect as Eff, Op, 
 import { Source, type SourceKey } from '../effects/source';
 import type { Ledger } from '../effects/ledger';
 import type { GameClock } from './clock';
+import { fly, type Flying } from './fly';
 import type { FootState } from './foot';
 import type { PizzaState } from './pizza';
 import { throwable } from './targets';
@@ -70,13 +68,8 @@ export interface Tie {
   t: number;
 }
 
-/** A flight on the game clock (Wood-Fired's fireball, Spare Napkin's napkin): where it is now. */
-export interface Flier {
-  x: number;
-  y: number;
-  scale: number;
-  angle: number;
-}
+/** A flight on the game clock (Wood-Fired's fireball, Spare Napkin's napkin): Action.Fly's (src/core/fly.ts). */
+export type Flier = Flying;
 
 /** A Garlic Dip pot on the table: where it is (the smack reads it; its picture follows) and whether it's been taken. */
 export interface Dip {
@@ -130,6 +123,8 @@ export interface ToppingLook {
   napkinHeal: (p: PizzaState) => void;
   shinyCrusts: (f: FootState, pay: number) => void;
   dipDrop: (d: Dip) => void;
+  /** It fell further (its `at`). */
+  dipAt: (d: Dip) => void;
   dipTaken: (d: Dip) => void;
   dipGone: (d: Dip) => void;
   crumb: (x: number, y: number) => void;
@@ -600,25 +595,20 @@ export class ToppingKit {
     this.view.web(f);
   }
 
-  /** Wood-Fired: a fireball flies from the peel to the foot (160 ms on the game clock) and bursts on it. */
+  /** Wood-Fired: a fireball flies from the peel to the foot (Action.Fly: 160 ms on the game clock) and bursts on it. */
   private fireball(f: FootState): void {
     const p = this.h.peelPos();
-    const b: Flier = { x: p.x, y: p.y, scale: 0.9, angle: 0 };
-    this.view.fireball(b);
-    this.h.clock().tween({
-      targets: b,
-      x: f.cx,
-      y: f.cy,
-      scale: 0.5,
-      duration: 160,
-      onUpdate: () => this.view.fireballAt(b),
-      onComplete: () => {
-        this.view.fireballEnd(b);
+    const act = Action.Fly(Unit.Seconds(0.16), Action.Damage(Unit.Mult(4), Target.Struck), Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Struck));
+    const b = fly(this.h.clock(), act, { from: p, to: f, scale: [0.9, 0.5] }, {
+      at: (fl) => this.view.fireballAt(fl),
+      land: (fl, hit) => {
+        this.view.fireballEnd(fl);
         if (!f.alive) return;
         this.view.fireballHit(f);
-        this.again(() => this.h.effects([Action.Damage(Unit.Mult(4), Target.Struck), Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Struck)], { foot: f }, 0xff7a2a, 'fire', 'kit:woodfired'), f);
+        this.again(() => this.h.effects([...hit], { foot: f }, 0xff7a2a, 'fire', 'kit:woodfired'), f);
       },
     });
+    this.view.fireball(b);
   }
 
   private echo(x: number, y: number): void {
@@ -659,29 +649,25 @@ export class ToppingKit {
   /** Spare Napkin: a napkin floats down onto the pizza (520 ms on the game clock) and a slice grows back. */
   private napkin(p: PizzaState): void {
     if (p.dead || p.removed) return;
-    const n: Flier = { x: p.x + 140, y: p.surfaceY - 260, scale: 0.6, angle: -30 };
-    this.view.napkin(n);
-    this.h.clock().tween({
-      targets: n,
-      x: p.x,
-      y: p.surfaceY - 40,
-      angle: 12,
-      duration: 520,
-      ease: 'Sine.InOut',
-      onUpdate: () => this.view.napkinAt(n),
-      onComplete: () => {
-        this.view.napkinEnd(n);
+    // (Action.Fly with no hit on a foot: it lands on the pizza, which grows its slice back)
+    const n = fly(this.h.clock(), Action.Fly(Unit.Seconds(0.52)), { from: { x: p.x + 140, y: p.surfaceY - 260 }, to: { x: p.x, y: p.surfaceY - 40 }, ease: 'Sine.InOut', angle: [-30, 12], scale: [0.6, 0.6] }, {
+      at: (fl) => this.view.napkinAt(fl),
+      land: (fl) => {
+        this.view.napkinEnd(fl);
         if (p.dead) return;
         this.h.heal(p, 1);
         this.view.napkinHeal(p);
       },
     });
+    this.view.napkin(n);
   }
 
   /** Garlic Dip: a dip pot drops to the table; smack it for tips before it goes. */
   private dropDip(x: number, y: number): void {
     const d: Dip = { at: { x, y }, done: false };
     this.view.dipDrop(d);
+    // it bounces down onto the table (its place, which the smack reads, on the game clock)
+    this.h.clock().tween({ targets: d.at, y: TABLE_Y - 70, duration: 520, ease: 'Bounce.Out', onUpdate: () => this.view.dipAt(d) });
     this.h.addClickable({
       get x() {
         return d.at.x;

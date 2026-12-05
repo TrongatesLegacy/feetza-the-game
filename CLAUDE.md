@@ -2,7 +2,7 @@
 
 ## Run `npm run check` before merging
 
-Every change runs `npm run check` (typecheck, the lint rules and their tests, the core run in Node with no Phaser or page (`npm run core:node`), and the golden check: stats, card text, the effects audit, item roles and the content check) and, for anything gameplay, `npm run sim:repeat`. Fix layout with `npx eslint --fix <files>` on the files you changed; never run a whole-repo formatter.
+Every change runs `npm run check` (typecheck, the lint rules and their tests, the core run in Node with no Phaser or page (`npm run core:node`), the golden check: stats, card text, the effects audit, item roles and the content check, and the parity check: a seed plays the same run in Node as in the browser, `npm run sim:parity`) and, for anything gameplay, `npm run sim:repeat`. The balance sim (`npm run sim`) plays in Node by default; `--chrome` plays the real page. Fix layout with `npx eslint --fix <files>` on the files you changed; never run a whole-repo formatter.
 
 The how-tos live as comments where you'd make the change: a peel ability at the top of `src/game/abilities.ts`, a pizza at `src/data/pizzaDefs.ts`, a Legendary at `src/game/legendary.ts`, a topping at `src/data/toppingDefs.ts`, the effect vocabulary at `src/effects/index.ts`, a fight at `src/core/bosses/fights.ts`, gameplay rules at `src/core/game.ts`, peels at `buildPeelDefs()` in `src/data/peelDefs.ts` (their looks in `src/game/peels.ts`), art packs at `scripts/prebuild/run.mjs`, sounds at `scripts/real-sfx/build.py`.
 

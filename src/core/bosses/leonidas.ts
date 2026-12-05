@@ -22,9 +22,6 @@
 //   Feet stomp in and a golden ward makes him untouchable while they stand, 14 s at most). Mild: arrows, elephants;
 //   Regular and Hot: arrows, rhino, elephants; Extra Hot and up add THE GOD-KING (all three in turn, faster).
 //
-// One thing the view still decides, handed over as it always was (core-split debt): the war rhino jolts where it's
-// hit on a Phaser tween of its place (`PropState.at`, on the 'rhinoUp' beat).
-//
 // Gameplay randomness is rng.play (through the kit's `rnd`), in the order it always drew; cosmetic randomness is the
 // view's.
 
@@ -544,15 +541,18 @@ const xerxes = (): Brain<G> => {
         });
       },
     });
-    // (its jolt moves where it's hit: on Phaser's time still, as it always was; the view's)
+    // it jolts (where it's hit: on the game clock)
+    const jolt = g.clock.tween({ targets: prop.at, y: r.y + 10, duration: 140, yoyo: true, repeat: -1 });
     xb(g, { beat: 'rhinoUp', r, prop: prop.p });
     const end = () => {
       r.live = false;
+      jolt.stop();
       xb(g, { beat: 'rhinoEnd', r });
       forget();
     };
     const forget = bin.add(() => {
       r.live = false;
+      jolt.stop();
       xb(g, { beat: 'rhinoEnd', r });
       prop.destroy();
     });

@@ -1,5 +1,5 @@
 // The core with no view: a `Game` whose look draws nothing and whose host answers from state, run in Node by
-// npm run check's core test (scripts/core-node/test.mjs) and by the Node sim (`simNode`: scripts/sim/run.mjs --node,
+// npm run check's core test (scripts/core-node/test.mjs) and by the Node sim (`simNode`: scripts/sim/run.mjs,
 // scripts/sim/node.mjs). No Phaser, no page, no canvas: anything the core still reaches for there fails the test.
 //
 // - Feet and pizzas are the core's own state (FootState, PizzaState) with no picture (`look` null).
@@ -8,14 +8,13 @@
 // - The content's rules (the acts' feet, their act rules and the acts' hero moves: src/core/content.ts) run here as on
 //   the scene; a view's hand-off they read (the chariot's hub, the goon's bomb) is answered from the foot's state.
 // - The run's flow, the thrown props, the wave events and the peels' unlocks are the core's and run here as on the
-//   scene. Their looks answer what the rules wait on: a first-time card is taken as seen at once, the ending plays at
-//   once, the Signal fades and drifts on the game clock (the browser's on Phaser's time), Zombie Outbreak's turn needs
-//   no look.
-// - What the page does around the scene is kept as the page keeps it (NodePage): the shop's windows and ACT COMPLETE's
-//   wait for the bot to press them, as the sim's bot presses the page's; the page's timers run on the sim's clock (the
-//   NEW FOOT card's slow-down after the banner on screen), the scene's on its Phaser time (the peels earned a moment
-//   after a wave clears); the scene's frame is played as its update plays it (nodeFrame). Every foot is shown and the
-//   next stage's art always ready. What still differs from the browser is listed in .claude/plans/core-split.md.
+//   scene. Their looks answer what the rules wait on: a first-time card is taken as seen at once, Zombie Outbreak's
+//   turn needs no look.
+// - What the page does around the scene is kept as the page keeps it (NodePage): the shop's windows, ACT COMPLETE's and
+//   the ending wait for the bot to press them, as the sim's bot presses the page's; the page's timers run on the sim's
+//   clock; the scene's frame is played as its update plays it (nodeFrame). The next
+//   stage's art is always ready. A seed plays the same run as in the browser (npm run sim:parity); what still differs,
+//   out of the parity set, is listed in .claude/plans/core-split.md.
 
 import { FOOT_DISPLAY, FootState, type GuardLook } from './foot';
 import { Game, type GameHost, type GameLook } from './game';
@@ -165,9 +164,8 @@ interface NodeWindow {
 const WINDOW_ORDER: NodeWindow['kind'][] = ['pick', 'crown', 'swap', 'ending', 'act'];
 
 /** What the page keeps around the scene, kept in Node as the page keeps it under the sim: the windows open, the
- *  page's timers on the sim's clock (src/devSim.ts GameClock: due after each step, earliest first), the scene's
- *  Phaser timers on its frames (Phaser's Clock: added this frame, counted from the next; due before the frame's
- *  update), the HUD's centre banner (the NEW FOOT card waits for it) and the scene's real seconds. */
+ *  page's timers on the sim's clock (src/devSim.ts GameClock: due after each step, earliest first) and the scene's
+ *  real seconds. */
 export class NodePage {
   /** The scene's real seconds (its frames' time, each capped at 50 ms): the hero goals' and the sweeps' clock. */
   realSec = 0;
@@ -178,8 +176,6 @@ export class NodePage {
   onSmack: ((x: number, y: number, blocked?: string, result?: string) => void) | null = null;
   private timers: { id: number; at: number; fn: () => void }[] = [];
   private nextId = 1;
-  private phaserNew: { elapsed: number; delay: number; fn: () => void; done: boolean }[] = [];
-  private phaserOn: { elapsed: number; delay: number; fn: () => void; done: boolean }[] = [];
   /** performance.now() and Date.now() on the page. */
   perfNow(): number {
     return PERF_BASE + this.ms;
@@ -201,24 +197,6 @@ export class NodePage {
       this.timers.splice(this.timers.indexOf(due), 1);
       due.fn();
     }
-  }
-  /** The scene's `this.time.delayedCall`. */
-  delayedCall(ms: number, fn: () => void): void {
-    this.phaserNew.push({ elapsed: 0, delay: ms, fn, done: false });
-  }
-  /** The scene's Phaser clock at the start of its frame: the timers added since the last frame join, then each moves on
-   *  by the frame's delta and fires once it's due. */
-  phaserStep(delta: number): void {
-    this.phaserOn.push(...this.phaserNew.splice(0));
-    for (const e of this.phaserOn) {
-      if (e.done) continue;
-      e.elapsed += delta;
-      if (e.elapsed >= e.delay) {
-        e.done = true;
-        e.fn();
-      }
-    }
-    this.phaserOn = this.phaserOn.filter((e) => !e.done);
   }
   open(w: NodeWindow): void {
     this.windows.push(w);
@@ -324,8 +302,8 @@ export function nodeGame(o: NodeStart, page: NodePage = new NodePage()): NodeGam
       });
     },
     // (the run's flow with no page: a card is taken as seen at once, a phase card never shows (they're muted, as in
-    // the sim), the ending plays at once; ACT COMPLETE's and the endless victory's Keep Going wait for the bot, the
-    // run's end closes every window)
+    // the sim); the ending, ACT COMPLETE's and the endless victory's Keep Going wait for the bot, the run's end closes
+    // every window)
     events: nullLook<EventsLook<FootState>>(),
     flow: nullLook<RunFlowLook<FootState>>({
       intro: (_id, closed) => {
@@ -511,7 +489,6 @@ export function playNode(o: NodeRun): NodeResult {
         out.toppings = Object.values(g.run.owned).reduce((n, v) => n + v, 0) + g.run.armed.length;
         out.enhanced = g.pizzas.filter((p) => p.flags.enhanced).length;
       }
-      page.phaserStep(DT_MS);
       nodeFrame(g, page, DT_MS);
       page.advance(DT_MS);
       ms += DT_MS;
@@ -611,7 +588,6 @@ export async function simNode(o: SimOpts): Promise<SimResult> {
     step: () => {
       // (the scene is made on its first step, as the page's is)
       g ??= nodeGame(start, page);
-      page.phaserStep(opts.dt);
       nodeFrame(g, page, opts.dt);
       page.advance(opts.dt);
     },
