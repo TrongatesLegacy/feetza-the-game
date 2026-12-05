@@ -12,8 +12,9 @@
 // column of the right colonnade is snapped off, its drums lying where they fell; rubble lies along the break.
 //
 // At the far end, on a stepped dais of white marble edged in gold, the god's colossal throne: a marble seat with gold
-// mounts, a storm-blue cushion, arms ending in gold eagles' heads, a towering back of white marble carved with rays
-// of storm-light bursting from a gold thunderbolt, a gold eagle standing on its top, rising through the gap in the
+// mounts, a storm-blue cushion, arms ending in gold eagles' heads, a towering back of white marble carved in relief
+// with rays of storm-light (every other one gold) bursting from a domed lapis roundel with a gold thunderbolt inlaid,
+// a gold eagle standing on its top, rising through the gap in the
 // broken lintels into the split in the sky (the rift) where the light and the lightning pour through. Beside it,
 // smaller and empty, the thrones of two of the other Olympians: the sea god's (a trident of three wave-crests on a
 // sea-green panel, cracked through, its corner fallen) and the queen's (a fan of peacock eyes); by the left colonnade
@@ -21,23 +22,27 @@
 // of the fight's own trident, helm and peacock gems. Two gold tripod braziers on the floor burn with blue
 // lightning-fire.
 //
-// The sky is a vortex of storm cloud round the rift; far below, through gaps in the cloud sea, the red glow of
+// The sky is a vortex of storm cloud round the rift: spiral arms wheeling round it, their inner edges lit by it; far
+// below, through gaps in the cloud sea, the red glow of
 // Tartarus. The floor is wet with rain, mirroring the columns and the rift, scarred by lightning, cracked where the
-// end broke away. The table is a slab of the same white marble, veined grey and gold, its front a marble step inlaid
-// with a gold meander. Every emblem is our own.
+// end broke away. The table is slabs of the same white marble, each cut from its own block (its grey seams and gold
+// threads break at the joints), polished, its front a marble step inlaid with a gold meander. Every emblem is our own.
 //
 // Live, the heroes:
 // - the lightning: forks poured down through the rift into the cloud sea, crawlers along the clouds' bases, flashes
 //   inside the cloud sea; each a structured channel (a main stroke, branches, restrikes) painted to a canvas, flickering
 //   in a strike pattern, the rift flaring and the whole hall lit white with it (a live-only relight of the marble);
 // - the braziers' blue lightning-fire (a painted frame loop, arcs crackling through the tongues), sparks rising;
+// - the vortex turning round the rift (its inner arms faster than its outer), winding up with every bolt and with
+//   Poseidon's heave;
+// - the flashes mirrored in the table's polish;
 // - the cloud sea drifting below and round the hall (painted cloud wisps at their depths), storm scud racing over
 //   the sky, the red of Tartarus breathing in the gaps, and rain falling in the rift's light.
 // Stomps knock marble dust and grit off the entablature, duck the braziers' fires and break a chunk off the fallen
 // end or the platform's edge, which falls away into the cloud.
 //
 // It answers the fight (the zeus fight in src/core/bosses/zeus.ts tells these beats):
-// - 'bolt' and 'deathBolt' (x): a bolt pours out of the rift and the hall lights white;
+// - 'bolt' and 'deathBolt' (x): a bolt pours out of the rift, the hall lights white and the vortex winds up;
 // - 'olympian' ('poseidon' | 'ares' | 'hera'): the cloud sea heaves, the fires flare red, or a gold and
 //   turquoise shimmer runs over the gold;
 // - 'crown' and 'crownEnd' (Hera's crown settles on him, and goes): the shimmer holds while he's crowned and
@@ -47,13 +52,13 @@
 import Phaser from 'phaser';
 import type { ZeusBeat } from '../../core/bosses/zeus';
 import type { BossViews } from '../../game/view/bosses';
-import { type Ctx, type R, TY, W, calmLanes, castShadow, crevice, groundShadow, haze, lightPool, polyPath, vfill, vignetteAll, within } from '../../art/scene/kit';
+import { type Ctx, HY, type R, TY, W, calmLanes, castShadow, crevice, groundShadow, haze, lightPool, polyPath, vfill, vignetteAll, within } from '../../art/scene/kit';
 import type { SceneSpec } from '../../art/scene/layers';
-import { grain, tableFalloff } from '../../art/scene/materials';
+import { grain, marbleVeins, tableFalloff } from '../../art/scene/materials';
 import { crack, drift, lay, noiseMask, softly, streaks, surface } from '../../art/scene/paint';
 import { cloud, skyFill } from '../../art/scene/sky';
 import { shaft } from '../../art/scene/light';
-import { ZB, xAt, yAt, zFront } from '../../art/sceneKit';
+import { FOC, ZB, xAt, yAt, zFront } from '../../art/sceneKit';
 import { hashStr, makeCanvas, mix, rgba, rng, shade } from '../../art/util';
 import { crand } from '../../systems/cosmeticRandom';
 import { save } from '../../systems/save';
@@ -373,6 +378,156 @@ function riftTear(ctx: Ctx, k = 1): void {
   ctx.restore();
 }
 
+// ——— the vortex: the storm wheeling round the rift ———
+//
+// Spiral arms of cloud round the rift, painted flat (a disc seen from straight below, the rift's light at its middle)
+// and seen squashed (sq) as the storm's ceiling: an inner ring of arms and an outer, the inner turning faster. The
+// still paints them where they start; live, each ring is one texture turning in the storm's slot (the tear, added
+// over them, shines through).
+
+export const VORTEX = { x: RF.x, y: RF.y + 22, R: 470, sq: 0.36 };
+const VORT_RINGS = [
+  { r0: 70, r1: 300, arms: 4, seed: 11, pitch: 0.34 },
+  { r0: 220, r1: VORTEX.R, arms: 5, seed: 23, pitch: 0.3 },
+] as const;
+/** The canvas a ring is painted at (a fraction of its size: the arms are soft). */
+export const VORT_RES = 0.5;
+const sm01 = (e0: number, e1: number, v: number) => {
+  const t = clamp01((v - e0) / (e1 - e0));
+  return t * t * (3 - 2 * t);
+};
+
+/** One ring of the vortex's arms into a square canvas (2R × res): each arm a log spiral of cloud lumps drawn out
+ * along it, their inner edges (towards the rift) lit cold white, long lit filaments combed along the spiral, the
+ * whole eaten into wisps; faded in from the eye and out at the rim. */
+function vortexRing(q: Ctx, i: number): void {
+  const { R } = VORTEX;
+  const ring = VORT_RINGS[i];
+  const r = rng(hashStr('zs:vortex' + i));
+  q.save();
+  q.scale(VORT_RES, VORT_RES);
+  q.translate(R, R);
+  const span = Math.log(ring.r1 / ring.r0);
+  const fade = (rad: number) => sm01(ring.r0, ring.r0 + (ring.r1 - ring.r0) * 0.38, rad) * (1 - sm01(ring.r1 - (ring.r1 - ring.r0) * 0.32, ring.r1, rad));
+  type Lump = { x: number; y: number; a: number; b: number; ang: number; f: number; rad: number; th: number };
+  const lumps: Lump[] = [];
+  const paths: Pt[][] = [];
+  for (let k = 0; k < ring.arms; k++) {
+    const th0 = (k / ring.arms) * P2 + (r() - 0.5) * 0.6;
+    const n = 34 + Math.floor(r() * 10);
+    const path: Pt[] = [];
+    let wob = 0;
+    for (let j = 0; j < n; j++) {
+      const t = (j + r() * 0.7) / n;
+      const rad = ring.r0 * Math.exp(t * span);
+      wob += (r() - 0.5) * 0.08;
+      // (winding inwards clockwise: dθ/dr = 1 / (pitch · r))
+      const th = th0 - Math.log(rad / ring.r0) / ring.pitch + wob;
+      const f = fade(rad);
+      const x = Math.cos(th) * rad;
+      const y = Math.sin(th) * rad;
+      path.push([x, y]);
+      if (f < 0.04) continue;
+      // along the spiral's tangent
+      const ang = Math.atan2(-ring.pitch * Math.sin(th) + Math.cos(th), -ring.pitch * Math.cos(th) - Math.sin(th));
+      // (kept inside the disc: none spills over the canvas's edge)
+      const a = Math.min(rad * (0.2 + r() * 0.16), (R - rad) / 0.95);
+      if (a < 6) continue;
+      lumps.push({ x: x + (r() - 0.5) * rad * 0.06, y: y + (r() - 0.5) * rad * 0.06, a, b: a * (0.3 + r() * 0.18), ang, f, rad, th });
+    }
+    paths.push(path);
+  }
+  // 1) the body: dark storm cloud, denser where the lumps pile up
+  for (const L of lumps) {
+    q.save();
+    q.translate(L.x, L.y);
+    q.rotate(L.ang);
+    q.scale(1, L.b / L.a);
+    const g = q.createRadialGradient(0, 0, 0, 0, 0, L.a);
+    const body = mix('#060818', '#161c44', clamp01(1 - (L.rad - 80) / 400));
+    g.addColorStop(0, rgba(body, 0.85 * L.f));
+    g.addColorStop(0.6, rgba(body, 0.6 * L.f));
+    g.addColorStop(1, rgba(body, 0));
+    q.fillStyle = g;
+    q.fillRect(-L.a, -L.a, L.a * 2, L.a * 2);
+    q.restore();
+  }
+  // 2) their inner edges lit by the rift (only where there's cloud), brighter nearer it
+  q.save();
+  q.globalCompositeOperation = 'source-atop';
+  for (const L of lumps) {
+    const near = clamp01(1 - (L.rad - 60) / 420);
+    const ex = L.x - Math.cos(L.th) * L.b * 0.7;
+    const ey = L.y - Math.sin(L.th) * L.b * 0.7;
+    const g = q.createRadialGradient(ex, ey, 0, ex, ey, L.b * 1.3);
+    const lit = mix('#5a6aa8', '#d4e0ff', near);
+    g.addColorStop(0, rgba(lit, (0.45 + near * 0.5) * L.f));
+    g.addColorStop(1, rgba(lit, 0));
+    q.fillStyle = g;
+    q.fillRect(ex - L.b * 1.3, ey - L.b * 1.3, L.b * 2.6, L.b * 2.6);
+  }
+  q.restore();
+  // 3) filaments combed along the arms: thin streaks of lit cloud, fading with the arms
+  q.lineCap = 'round';
+  for (const path of paths) {
+    for (let s = 0; s < 3; s++) {
+      const off = (r() - 0.5) * 0.12;
+      const j0 = Math.floor(r() * path.length * 0.3);
+      const j1 = Math.min(path.length - 1, j0 + 8 + Math.floor(r() * path.length * 0.6));
+      for (let j = j0; j < j1; j++) {
+        const [x0, y0] = path[j];
+        const [x1, y1] = path[j + 1];
+        const rad = Math.hypot(x0, y0);
+        const f = fade(rad) * Math.sin(((j - j0) / (j1 - j0)) * Math.PI);
+        if (f < 0.03) continue;
+        const near = clamp01(1 - (rad - 60) / 420);
+        q.strokeStyle = rgba(mix('#4a5894', '#b8c8f8', near), 0.22 * f);
+        q.lineWidth = (1.5 + rad * 0.012) * (0.6 + r() * 0.8);
+        q.beginPath();
+        q.moveTo(x0 * (1 + off), y0 * (1 + off));
+        q.lineTo(x1 * (1 + off), y1 * (1 + off));
+        q.stroke();
+      }
+    }
+  }
+  q.restore();
+  // 4) eaten into wisps
+  q.save();
+  q.setTransform(1, 0, 0, 1, 0, 0);
+  const size = q.canvas.width;
+  lay(q, noiseMask(7, ring.seed, { cover: 0.42, soft: 0.3 }), { x: 0, y: 0, w: size, h: size }, 0.5, 'destination-out');
+  q.restore();
+}
+/** A ring's canvas, made once (the still and the live layer both draw it). */
+const vortexCanvas = (() => {
+  const cache: HTMLCanvasElement[] = [];
+  return (i: number): HTMLCanvasElement => {
+    if (!cache[i]) {
+      const s = Math.round(VORTEX.R * 2 * VORT_RES);
+      const [c, g] = makeCanvas(s, s);
+      vortexRing(g, i);
+      cache[i] = c;
+    }
+    return cache[i];
+  };
+})();
+/** The tear and its glow (riftTear paints within this). */
+const TEAR_BOX: Box = (() => {
+  const b = boxOfPts([...RIFT_LIPS.top, ...RIFT_LIPS.bot], 2);
+  const x = Math.max(0, b.x - 160);
+  return { x, y: 0, w: Math.min(W, b.x + b.w + 160) - x, h: b.y + b.h + 120 };
+})();
+export const VORTEX_BOX: Box = { x: 482, y: 0, w: 961, h: Math.ceil(VORTEX.y + VORTEX.R * VORTEX.sq) + 4 };
+/** The vortex as the still shows it (live, the rings turn in the storm's slot). */
+function vortexStill(ctx: Ctx): void {
+  ctx.save();
+  ctx.translate(VORTEX.x, VORTEX.y);
+  ctx.scale(1, VORTEX.sq);
+  ctx.imageSmoothingEnabled = true;
+  for (let i = 0; i < VORT_RINGS.length; i++) ctx.drawImage(vortexCanvas(i), -VORTEX.R, -VORTEX.R, VORTEX.R * 2, VORTEX.R * 2);
+  ctx.restore();
+}
+
 function sky(ctx: Ctx, r: R): void {
   const b = SKY_BOX;
   skyFill(ctx, b, [[0, '#05060f'], [0.3, '#0b1026'], [0.62, '#18204a'], [0.86, '#2a3060'], [1, '#363a68']], 0.04);
@@ -391,6 +546,8 @@ function sky(ctx: Ctx, r: R): void {
   }
   ring.sort((p, q) => Math.hypot(q[0] - RF.x, (q[1] - RF.y) * 2) - Math.hypot(p[0] - RF.x, (p[1] - RF.y) * 2));
   for (const [x, y, w, h] of ring) {
+    // (those within the vortex are its arms now)
+    if (Math.hypot((x - VORTEX.x) / (VORTEX.R + w * 0.35), (y - VORTEX.y) / ((VORTEX.R + w * 0.35) * VORTEX.sq)) < 1) continue;
     const d = Math.hypot(x - RF.x, (y - RF.y) * 2.2);
     const near = clamp01(1 - d / 900);
     cloud(ctx, r, x, y, w, h, {
@@ -413,7 +570,7 @@ function sky(ctx: Ctx, r: R): void {
     const y = RF.y + (up ? -34 : 46) + (r() - 0.5) * 10;
     cloud(ctx, r, x, y + (up ? 0 : 24), 150 + r() * 90, 34 + r() * 18, { kind: 'bank', lit: '#dce8ff', body: '#1c244c', shadow: '#060818', sunX: RF.x, sunY: RF.y + (up ? 30 : -30), rim: 1, wisp: 0.6, a: 0.9 });
   }
-  riftTear(ctx);
+  // (the tear itself is its own layer, over the vortex)
   ctx.save();
   shaft(ctx, r, [RF.x - 150, RF.y + 30, RF.x + 130, RF.y + 30], [RF.x - 330, HZ + 70, RF.x + 310, HZ + 70], '#c8d8ff', 0.16, { streaks: 7, motes: 0 });
   ctx.restore();
@@ -1820,32 +1977,68 @@ function throne(ctx: Ctx): void {
     panel(ctx);
     ctx.stroke();
     ctx.restore();
-    // the rays: sixteen round the bolt, carved grooves between gold inlay
+    // veined like the rest of the hall's marble
+    lay(ctx, noiseMask(5, 431, { kind: 'web', cover: 0.18, soft: 0.04, col: MARB.vein, w: 60, h: 90 }), bb, 0.25);
+    // the rays: eighteen round the bolt carved in relief, each a ridge with a facet either side (lit on the side
+    // turned up and left to the key, in shade on the other), every other one inlaid with gold
+    const LD: Pt = [-0.62, -0.78];
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * P2 + 0.09;
+      const gold = i % 2 === 1;
       const L = pk * 9;
-      const w0 = 0.08;
-      const pts: Pt[] = [[ex + Math.cos(a - w0) * pk * 1.3, ey + Math.sin(a - w0) * pk * 1.3], [ex + Math.cos(a) * L, ey + Math.sin(a) * L], [ex + Math.cos(a + w0) * pk * 1.3, ey + Math.sin(a + w0) * pk * 1.3]];
-      if (i % 2) {
-        fillPath(ctx, polyPath(pts), lin(ctx, [ex, ey], [ex + Math.cos(a) * L * 0.5, ey + Math.sin(a) * L * 0.5], [[0, GOLD.lit], [0.5, GOLD.body], [1, GOLD.shade]]));
-      } else {
-        fillPath(ctx, polyPath(pts), 'rgba(20,18,50,0.2)');
-        line(ctx, pts[0], pts[1], 'rgba(255,250,240,0.3)', 1);
+      const w0 = gold ? 0.13 : 0.1;
+      const r0 = pk * 1.55;
+      const tip: Pt = [ex + Math.cos(a) * L, ey + Math.sin(a) * L];
+      const mid: Pt = [ex + Math.cos(a) * r0, ey + Math.sin(a) * r0];
+      for (const side of [-1, 1]) {
+        const base: Pt = [ex + Math.cos(a + side * w0) * r0, ey + Math.sin(a + side * w0) * r0];
+        const n: Pt = [Math.cos(a + (side * Math.PI) / 2), Math.sin(a + (side * Math.PI) / 2)];
+        const lk = clamp01(n[0] * LD[0] + n[1] * LD[1]);
+        const facet = polyPath([mid, base, tip]);
+        if (gold) fillPath(ctx, facet, lin(ctx, mid, tip, [[0, mix(GOLD.shade, GOLD.white, 0.3 + lk * 0.6)], [0.6, mix(GOLD.deep, GOLD.lit, 0.25 + lk * 0.6)], [1, mix(GOLD.deep, GOLD.body, 0.4 + lk * 0.4)]]));
+        else fillPath(ctx, facet, lk > 0.3 ? rgba('#eef0ff', 0.08 + lk * 0.22) : rgba('#141438', 0.28 - lk * 0.3));
       }
+      // the ridge catching the light
+      line(ctx, mid, tip, gold ? rgba(GOLD.white, 0.55) : 'rgba(255,250,240,0.28)', gold ? 1.1 : 0.9);
     }
-    // a carved roundel of cloud round the bolt, its lip catching the light
-    ctx.fillStyle = lit(MARB.body, 0, 9, BACK.z0, [0, 0.2, -1], { key: 0.6, rift: 0 });
+    // the roundel: a domed boss of lapis in a gold ring, the bolt inlaid on it, its dome catching the rift's light
+    const rx = pk * 1.5;
+    const ry = pk * 2.1;
+    ctx.save();
+    ctx.shadowColor = 'rgba(8,8,28,0.6)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetX = 3;
+    ctx.shadowOffsetY = 4;
+    ctx.fillStyle = GOLD.shade;
     ctx.beginPath();
-    ctx.ellipse(ex, ey, pk * 1.45, pk * 2.05, 0, 0, P2);
+    ctx.ellipse(ex, ey, rx, ry, 0, 0, P2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(20,18,50,0.4)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.strokeStyle = rgba(GOLD.body, 0.85);
-    ctx.lineWidth = 1.5;
+    ctx.restore();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = lin(ctx, [ex - rx, ey - ry], [ex + rx, ey + ry], [[0, GOLD.white], [0.35, GOLD.lit], [0.7, GOLD.body], [1, GOLD.deep]]);
     ctx.beginPath();
-    ctx.ellipse(ex, ey, pk * 1.32, pk * 1.92, 0, 0, P2);
+    ctx.ellipse(ex, ey, rx - 1.5, ry - 1.5, 0, 0, P2);
     ctx.stroke();
+    const dome = ctx.createRadialGradient(ex - rx * 0.35, ey - ry * 0.4, 1, ex, ey, ry * 1.05);
+    dome.addColorStop(0, LAPIS.lit);
+    dome.addColorStop(0.45, LAPIS.body);
+    dome.addColorStop(1, LAPIS.deep);
+    ctx.fillStyle = dome;
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, rx - 3.2, ry - 3.2, 0, 0, P2);
+    ctx.fill();
+    // flecks of pyrite in the lapis
+    const fr = rng(hashStr('zs:lapis'));
+    for (let i = 0; i < 26; i++) {
+      const fa = fr() * P2;
+      const fd = Math.sqrt(fr()) * 0.85;
+      ctx.fillStyle = rgba(GOLD.lit, 0.35 + fr() * 0.4);
+      ctx.fillRect(ex + Math.cos(fa) * (rx - 4) * fd, ey + Math.sin(fa) * (ry - 4) * fd, 1.2, 1.2);
+    }
+    ctx.fillStyle = 'rgba(230,240,255,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(ex - rx * 0.32, ey - ry * 0.48, rx * 0.34, ry * 0.18, -0.5, 0, P2);
+    ctx.fill();
     vfill(ctx, bb.x, bb.y, bb.w, bb.h, [[0, 'rgba(255,255,255,0.04)'], [1, 'rgba(20,18,50,0.25)']]);
   });
   strokePath(ctx, panel, 'rgba(30,16,4,0.6)', 1);
@@ -2432,62 +2625,27 @@ function table(ctx: Ctx, r: R): void {
   const f = ZS.front;
   const zf = zFront(f);
   const box = { x: 0, y: TY, w: W, h: f - TY };
-  const T = (X: number, z: number): Pt => [xAt(X, z), yAt(z)];
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, TY, W, f - TY + 4);
   ctx.clip();
   vfill(ctx, 0, TY, W, f - TY + 4, [[0, '#94919e'], [0.5, '#a4a0ac'], [1, '#aca8b2']]);
-  surface(ctx, r, box, '#a4a0ac', { over: true, vary: 0.18, cells: 3, mottle: 0.08, strokes: 0.03, strokeAng: 0, strokeLen: 400, strokeW: 3, grain: 0.03, grainKind: 'stone', warm: '#c4bcb4', cool: '#8a8aa6', seed: 95 });
-  // long soft veins of grey running across the whole slab, over its joints, each with a faint cloud round it
-  softly(ctx, box, (q) => {
-    const rv = rng(hashStr('zs:tableveins'));
-    for (let i = 0; i < 7; i++) {
-      let x = -100 + rv() * 2100;
-      let y = TY + rv() * (f - TY);
-      const a0 = -0.35 + (rv() - 0.5) * 0.4;
-      q.strokeStyle = rgba('#7a7890', 0.16);
-      q.lineWidth = 10 + rv() * 14;
-      q.beginPath();
-      q.moveTo(x, y);
-      for (let j = 0; j < 30; j++) {
-        x += Math.cos(a0 + Math.sin(j * 0.7 + i) * 0.4) * 40;
-        y += Math.sin(a0 + Math.sin(j * 0.7 + i) * 0.4) * 14;
-        q.lineTo(x, y);
-      }
-      q.stroke();
-    }
-  }, 0.25);
-  // its veins: long seams of grey and threads of gold wandering across the slab in its perspective
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 26; i++) {
-    const z0 = ZB + (zf - ZB) * r();
-    const X0 = (r() - 0.5) * 5;
-    const ang = (r() - 0.5) * 1.2;
-    const len = 1 + r() * 2.5;
-    const ph = r() * 9;
-    const gold = i % 4 === 0;
-    const pts: Pt[] = [];
-    for (let t = 0; t <= 1.001; t += 0.05) {
-      const X = X0 + Math.cos(ang) * len * t + Math.sin(t * 6 + ph) * 0.05;
-      const z = z0 + Math.sin(ang) * len * t * 0.3 + Math.sin(t * 9 + ph) * 0.02;
-      pts.push(T(X, Math.max(ZB, Math.min(zf, z))));
-    }
-    const near = (pts[0][1] - TY) / (f - TY);
-    ctx.strokeStyle = gold ? rgba(GOLD.body, 0.28) : rgba('#5a586e', 0.1 + r() * 0.08);
-    ctx.lineWidth = (0.6 + r() * 1.4) * (0.5 + near);
-    ctx.beginPath();
-    pts.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.stroke();
-    if (r() < 0.6) {
-      const j = Math.floor(r() * pts.length);
-      const [bx, by] = pts[j];
-      ctx.lineWidth *= 0.6;
-      ctx.beginPath();
-      ctx.moveTo(bx, by);
-      ctx.quadraticCurveTo(bx + (r() - 0.5) * 80, by + (r() - 0.5) * 20, bx + (r() - 0.5) * 140, by + (r() - 0.3) * 40 * (0.5 + near));
-      ctx.stroke();
-    }
+  surface(ctx, r, box, '#a4a0ac', { over: true, vary: 0.16, cells: 3, mottle: 0.05, strokes: 0.02, strokeAng: 0, strokeLen: 400, strokeW: 3, grain: 0.02, grainKind: 'grain', warm: '#c4bcb4', cool: '#8a8aa6', seed: 95 });
+  // the stone's depth: soft clouds of grey drifting through the white, drawn out along the slab
+  lay(ctx, drift('#b2aebb', '#8c8a9e', 4, 97, 120, 40), box, 0.35, 'multiply');
+  // its veins, slab by slab in the table's perspective (each slab cut from its own block: the veins break at the
+  // joints): grey seams that meander, fork and bleed into the stone, a gold thread now and then, a hairline net
+  const jointX = (n: number) => ((KEY_U * SLAB * (n + 0.5)) * zf) / FOC;
+  for (let n = -5; n <= 4; n++) {
+    const Xa = jointX(n);
+    const Xb = jointX(n + 1);
+    const map = (u: number, v: number): Pt => {
+      const z = FOC / (TY + (f - TY) * v - HY);
+      return [xAt(Xa + (Xb - Xa) * u, z), yAt(z)];
+    };
+    within(ctx, polyPath([map(0, 0), map(1, 0), map(1, 1.02), map(0, 1.02)]), () => {
+      marbleVeins(ctx, r, box, map, { n: 5, col: '#5a5870', a: 0.24, w: 3.2, halo: 0.9, ang: -0.3 + (r() - 0.5) * 0.5, wander: 0.4, accent: '#c89a3a', accentEvery: n % 2 === 0 ? 4 : 0, hair: 10 });
+    });
   }
   // the slabs' joints on the rim's spacing
   for (let n = -4; n <= 4; n++) {
@@ -2519,7 +2677,7 @@ function table(ctx: Ctx, r: R): void {
   for (const fa of FIRE_AT) sheen(fa.x, '#4aa8ff', 0.07, 90);
   ctx.restore();
   vfill(ctx, 0, TY, W, 50, [[0, rgba('#20244a', 0.25)], [1, rgba('#20244a', 0)]]);
-  grain(ctx, box, 'stone', 0.05, 1.4);
+  grain(ctx, box, 'grain', 0.05, 1.2);
   ctx.restore();
   tableFalloff(ctx, f, 0.3, '#14162e');
   crevice(ctx, 0, W, TY, 26, 0.45, '#10122a');
@@ -2595,6 +2753,25 @@ function goldRim(ctx: Ctx, f: number): void {
   ctx.restore();
 }
 
+/** The table's top (above its gold-inlaid front). */
+const TABLE_TOP: Box = { x: 0, y: TY, w: W, h: ZS.front - TY };
+/** A flash of lightning mirrored in the table's polish (live-only, added): the rift's light down its middle, the
+ * hall's white over the rest, fading towards us. */
+function tableFlash(ctx: Ctx): void {
+  const b = TABLE_TOP;
+  vfill(ctx, 0, b.y, W, b.h, [[0, rgba('#c8d4ff', 0.35)], [0.5, rgba('#a8b8f0', 0.12)], [1, rgba('#a8b8f0', 0)]]);
+  ctx.save();
+  ctx.translate(960, b.y);
+  ctx.scale(1, 0.55);
+  const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 640);
+  g.addColorStop(0, rgba('#ffffff', 0.7));
+  g.addColorStop(0.35, rgba('#d8e4ff', 0.3));
+  g.addColorStop(1, rgba('#d8e4ff', 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(-960, 0, W, b.h / 0.55);
+  ctx.restore();
+}
+
 // ——— the shade ———
 
 function shadeOver(ctx: Ctx): void {
@@ -2633,8 +2810,12 @@ export const ZEUS: SceneSpec = {
   layers: [
     { id: 'sky', box: SKY_BOX, draw: sky },
     { id: 'sea', box: SEA_BOX, draw: sea },
+    { id: 'vortex', box: VORTEX_BOX, stillOnly: true, draw: (c) => vortexStill(c) },
+    { id: 'tearStill', box: TEAR_BOX, stillOnly: true, draw: (c) => riftTear(c) },
     { id: 'riftGlow', box: RIFT_BOX, liveOnly: true, res: 0.5, draw: (c, r) => riftLight(c, r, 1) },
     { id: 'storm', box: STORM_BOX, motion: 'slot', draw: () => {} },
+    // (live, the tear is added over the turning vortex)
+    { id: 'tear', box: TEAR_BOX, liveOnly: true, draw: (c) => riftTear(c) },
     { id: 'fallen', box: FALLEN_BOX, draw: fallen },
     { id: 'floorFar', box: FLOOR_FAR, draw: (c) => floor(c, FLOOR_FAR) },
     { id: 'floorNear', box: FLOOR_NEAR, draw: (c) => floor(c, FLOOR_NEAR) },
@@ -2663,6 +2844,7 @@ export const ZEUS: SceneSpec = {
     { id: 'firesStill', box: FIRES_BOX, stillOnly: true, draw: (c) => firesStill(c) },
     { id: 'flash', box: FLASH_BOX, liveOnly: true, res: 0.4, draw: (c) => flashLight(c) },
     { id: 'table', box: TABLE_BOX, draw: table },
+    { id: 'tableFlash', box: TABLE_TOP, liveOnly: true, res: 0.25, draw: (c) => tableFlash(c) },
     { id: 'top', motion: 'top', draw: () => {} },
   ],
   shade: shadeOver,
@@ -2779,6 +2961,21 @@ registerKitScene(ZEUS, (k: KitLive) => {
   // ——— the rift's glow and the hall's flash (live-only layers, added over the stack) ———
   const riftG = k.sprite('riftGlow').setBlendMode(ADD);
   const flashS = k.sprite('flash').setBlendMode(ADD);
+  const tableF = k.sprite('tableFlash').setBlendMode(ADD);
+  // the tear, added over the turning vortex so it shines through it
+  k.sprite('tear').setBlendMode(ADD).setAlpha(1);
+
+  // ——— the vortex: its rings turning round the rift (the inner faster), squashed into the storm's ceiling ———
+  const vortex = VORT_RINGS.map((_ring, i) => {
+    const key = k.tex('zs_vortex' + i, Math.round(VORTEX.R * 2 * VORT_RES), Math.round(VORTEX.R * 2 * VORT_RES), (c) => c.drawImage(vortexCanvas(i), 0, 0));
+    const box = sc.add.container(VORTEX.x, VORTEX.y).setScale(1, VORTEX.sq);
+    const img = sc.add.image(0, 0, key).setDisplaySize(VORTEX.R * 2, VORTEX.R * 2);
+    box.add(img);
+    storm.add(box);
+    return { img, w: i === 0 ? 0.034 : 0.016 };
+  });
+  /** The storm winding up (a bolt, Poseidon's heave): the vortex turns faster for a while. */
+  let windUp = 0;
 
   // ——— the lightning ———
   const BW = 600;
@@ -2992,10 +3189,14 @@ registerKitScene(ZEUS, (k: KitLive) => {
   let shimmer = 0;
   let crown = 0;
   let crownT = 0;
-  const onBolt = (x?: number) => fire('rift', 1.35, typeof x === 'number' ? x : undefined);
+  const onBolt = (x?: number) => {
+    fire('rift', 1.35, typeof x === 'number' ? x : undefined);
+    windUp = Math.min(1.5, windUp + 0.8);
+  };
   const onOlympian = (who?: Olympian) => {
     if (who === 'poseidon') {
       heave = 1;
+      windUp = 1.5;
       fire('sea', 1.2);
     } else if (who === 'ares') {
       war = 1;
@@ -3088,6 +3289,7 @@ registerKitScene(ZEUS, (k: KitLive) => {
       boltImg.setAlpha(Math.min(1, st * pw) * (fk < 1 ? 0.6 : 1));
       riftG.setAlpha(Math.min(1, (0.1 + 0.05 * Math.sin(t * 0.7) + st * (kind === 'rift' ? 0.9 : 0.3) * pw) * (fk < 1 ? Math.min(1, 0.4 + 0.6 * fk) : 1)));
       flashS.setAlpha(Math.min(1, st * (kind === 'rift' ? 0.8 : kind === 'crawl' ? 0.38 : 0.18) * pw * fk));
+      tableF.setAlpha(Math.min(1, st * (kind === 'rift' ? 0.55 : kind === 'crawl' ? 0.25 : 0.1) * pw * fk));
       cloudGlow.setAlpha(st * (kind === 'crawl' ? 0.55 : 0.35) * fk);
       seaGlow.setAlpha(st * (kind === 'sea' ? 0.6 : 0.4) * fk);
       seaGlow.setTint(heave > 0.2 ? 0x8ae8ff : 0xb8c8ff);
@@ -3130,6 +3332,9 @@ registerKitScene(ZEUS, (k: KitLive) => {
         w.img.setTint(lit > 0.02 ? Phaser.Display.Color.GetColor(...([base >> 16, (base >> 8) & 255, base & 255].map((c) => Math.round(c + (255 - c) * lit)) as [number, number, number])) : base);
       }
       teal.setAlpha(hv * 0.35 * (0.7 + 0.3 * Math.sin(t * 3)));
+      // the vortex turning, faster while the storm winds up (the cloud's glow lights it with each flash)
+      windUp = Math.max(0, windUp - dt * 0.25);
+      for (const v of vortex) v.img.setRotation(v.img.rotation + v.w * dt * cm * (1 + windUp * 2.5));
       for (const g of gapGlows) g.img.setAlpha((0.14 + 0.06 * flicker(t * 0.5, g.seed) + war * 0.12) * cm + 0.03);
 
       // ——— rain in the rift's light

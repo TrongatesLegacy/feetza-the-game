@@ -652,6 +652,121 @@ export function planksPlane(ctx: Ctx, r: R, front: number, base: string, period 
   ctx.restore();
 }
 
+// ——— marble ———
+
+export interface VeinOpts {
+  /** How many main veins (default 12). */
+  n?: number;
+  /** The veins' colour, their strength (0…1) and core width at the nearest part of the surface (px). */
+  col?: string;
+  a?: number;
+  w?: number;
+  /** The soft cloud of colour bled round each vein (0…1 of a, default 0.5). */
+  halo?: number;
+  /** Their general run across the surface (radians in u, v; default a shallow diagonal) and how far they wander. */
+  ang?: number;
+  wander?: number;
+  /** Every nth vein in an accent colour (a gold thread), default none. */
+  accent?: string;
+  accentEvery?: number;
+  /** The fine net of hairline veins between the big ones (count, default n × 2). */
+  hair?: number;
+}
+
+/**
+ * Veins through polished marble, laid on any surface in its own perspective: `map` takes (u, v), each 0…1 across the
+ * surface, to the screen, and `box` holds the surface (for the halo's soft pass). Each main vein is a long seam that
+ * meanders, swells and thins, forks into branches that die away, and bleeds a soft cloud of its colour into the
+ * stone round it; a net of hairlines runs between them. Widths follow the surface's perspective.
+ */
+export function marbleVeins(ctx: Ctx, r: R, box: Box, map: (u: number, v: number) => [number, number], o: VeinOpts = {}): void {
+  const n = o.n ?? 12;
+  const col = o.col ?? '#6a6878';
+  const a = o.a ?? 0.35;
+  const w0 = o.w ?? 2.4;
+  const halo = o.halo ?? 0.5;
+  const ang0 = o.ang ?? -0.35;
+  const wander = o.wander ?? 0.5;
+  // px per unit u at a point, against the nearest part of the surface (v = 1): the veins thin with distance
+  const pxAt = (u: number, v: number) => {
+    const [x0, y0] = map(u, v);
+    const [x1, y1] = map(u + 0.01, v);
+    return Math.hypot(x1 - x0, y1 - y0) / 0.01;
+  };
+  const near = pxAt(0.5, 1) || 1;
+  type Vein = { pts: [number, number][]; w: number[]; col: string; a: number };
+  const veins: Vein[] = [];
+  const walk = (u: number, v: number, ang: number, len: number, wk: number, c: string, al: number, depth: number) => {
+    const pts: [number, number][] = [];
+    const ws: number[] = [];
+    const steps = Math.max(4, Math.round(len / 0.012));
+    let da = 0;
+    for (let i = 0; i <= steps; i++) {
+      if (u < -0.1 || u > 1.1 || v < -0.1 || v > 1.1) break;
+      const t = i / steps;
+      pts.push(map(u, v));
+      // swelling in the middle, thinning to nothing at the ends, pinched here and there
+      ws.push(wk * Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.92)) ** 0.6 * (0.55 + 0.45 * Math.abs(Math.sin(t * 17 + u * 9))) * (pxAt(u, v) / near));
+      da = da * 0.8 + (r() - 0.5) * wander;
+      const a2 = ang + da;
+      u += Math.cos(a2) * 0.012;
+      // (v runs across the surface's depth: it's shorter, so the veins run along u)
+      v += Math.sin(a2) * 0.012 * 1.6;
+      // forks
+      if (depth < 2 && i > 3 && i < steps - 3 && r() < 0.05) {
+        const side = r() < 0.5 ? -1 : 1;
+        walk(u, v, a2 + side * (0.4 + r() * 0.7), len * (0.2 + r() * 0.3) * (1 - t * 0.5), wk * 0.55, c, al * 0.85, depth + 1);
+      }
+    }
+    if (pts.length > 2) veins.push({ pts, w: ws, col: c, a: al });
+  };
+  for (let i = 0; i < n; i++) {
+    const accent = o.accent && o.accentEvery && i % o.accentEvery === o.accentEvery - 1;
+    walk(-0.05 + r() * 0.9, r(), ang0 + (r() - 0.5) * 1.1, 0.4 + r() * 0.7, w0 * (0.5 + r() * 0.8), accent ? o.accent! : col, a * (0.6 + r() * 0.4), 0);
+  }
+  // the hairline net
+  const hair = o.hair ?? n * 2;
+  for (let i = 0; i < hair; i++) walk(r(), r(), ang0 + (r() - 0.5) * 2.4, 0.08 + r() * 0.2, w0 * 0.3, col, a * 0.45, 2);
+  // 1) the colour bled into the stone round each vein (soft: painted small and drawn up)
+  if (halo > 0) {
+    softly(ctx, box, (q) => {
+      q.lineCap = 'round';
+      q.lineJoin = 'round';
+      for (const v of veins) {
+        q.strokeStyle = rgba(v.col, v.a * halo * 0.35);
+        q.lineWidth = Math.max(4, (v.w[v.w.length >> 1] ?? 1) * 7);
+        q.beginPath();
+        v.pts.forEach(([x, y], i) => (i ? q.lineTo(x, y) : q.moveTo(x, y)));
+        q.stroke();
+      }
+    }, 0.25);
+  }
+  // 2) the crisp veins, their width following the seam
+  // (in short runs of one width each, butted end to end: no beads where translucent strokes would overlap)
+  ctx.save();
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'round';
+  const RUN = 5;
+  for (const v of veins) {
+    ctx.strokeStyle = rgba(v.col, v.a);
+    for (let i0 = 0; i0 < v.pts.length - 1; i0 += RUN) {
+      const i1 = Math.min(v.pts.length - 1, i0 + RUN);
+      let wd = 0;
+      for (let i = i0; i <= i1; i++) wd += v.w[i];
+      wd /= i1 - i0 + 1;
+      if (wd < 0.25) continue;
+      ctx.lineWidth = wd;
+      ctx.beginPath();
+      for (let i = i0; i <= i1; i++) {
+        if (i === i0) ctx.moveTo(v.pts[i][0], v.pts[i][1]);
+        else ctx.lineTo(v.pts[i][0], v.pts[i][1]);
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 /** The back edge of the table against what's behind it: occlusion above and below the seam, a dark lip line. */
 export function tableSeam(ctx: Ctx, a = 0.5, lip = '#2a1810', above = true): void {
   if (above) crevice(ctx, 0, W, TY, -60, a * 0.6);
