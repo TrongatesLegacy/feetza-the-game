@@ -1,9 +1,9 @@
 // The balance sim's bot and its run (core split stage 8): one run of the game played by a bot that reads the core's
 // state and sends it commands, wherever the game runs. Two hosts play it:
 // - the page (src/devSim.ts, `F.sim.run`): the real game scene, stepped by hand under the sim's own clock, its windows
-//   pressed in the page (the Chrome sim, scripts/sim/run.mjs);
-// - Node (src/core/node.ts `simNode`): the core with no view, stepped as the scene steps it (scripts/sim/run.mjs
-//   --node, scripts/sim/node.mjs).
+//   pressed in the page (the Chrome sim, scripts/sim/run.mjs --chrome);
+// - Node (src/core/node.ts `simNode`): the core with no view, stepped as the scene steps it (scripts/sim/run.mjs, by
+//   default, scripts/sim/node.mjs).
 // Both hand the same decisions to the same rules, in the same order: where it smacks (and its accuracy draws), the
 // slam, the shop's buying (`rarity` or `auto`), the light and idle bots, `idleFrom`, the momentum overrides, the dev
 // start (`lineup`, `enhance`, `toppings`), the watchdog and the result's every field (scripts/sim/report.mjs reads them).

@@ -1,6 +1,6 @@
 // The balance sim in Node (core split stage 8): the game's core with no view (src/core/node.ts simNode), played by the
 // sim's own bot (src/core/bot.ts, the one the Chrome sim plays) on a pool of worker threads, one run at a time on each.
-// No Vite, no Chrome, no page. scripts/sim/run.mjs --node plays its runs here, with the same options, the same
+// No Vite, no Chrome, no page. scripts/sim/run.mjs plays its runs here (unless --chrome), with the same options, the same
 // results.json and the same report.
 //
 // The core is bundled once (scripts/core-node/bundle.mjs) and each run imports a fresh copy of it (its modules keep a

@@ -66,7 +66,7 @@ try {
     return readResults(join(out, 'results.json'));
   };
   console.log(`\nPlaying ${jobs.length} runs on each…`);
-  const node = play('node', ['--node']);
+  const node = play('node', []);
   const chromeRuns = play('chrome', ['--chrome', '--workers', String(arg('--workers', 3))]);
 
   // ——— compared ———
