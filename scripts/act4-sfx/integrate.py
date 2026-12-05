@@ -16,6 +16,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, os.path.join(HERE, '..', 'real-sfx'))
 import build as rs  # noqa: E402  (scripts/real-sfx/build.py: read, rms50)
+import importlib.util  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location('act4build', os.path.join(HERE, 'build.py'))
+act4 = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(act4)
+# each sound's target is its recipe's level (scripts/act4-sfx/build.py)
+LEVEL = {v[0]: v[3] for v in act4.RECIPES.values()}
 
 SRC = os.path.abspath(sys.argv[1])
 LIC = {
@@ -105,7 +112,8 @@ ts = open(ap).read()
 if 'sfx_meatmalletspawn' not in ts:
     lines = ['  // Act 4, new Kitchen and Old Town feet (scripts/act4-sfx/build.py): arrivals as tells, hurt sounds low (they play',
              '  // on many smacks), deaths at the slap, trait moments a little over.']
-    for key, (who, what, _how, lvl, _srcs) in SOUNDS.items():
+    for key, (who, what, _how, _lvl, _srcs) in SOUNDS.items():
+        lvl = LEVEL[key]
         got = rs.rms50(rs.read(os.path.join(dst, key + '.mp3')))
         trim = round(10 ** ((lvl - got) / 20), 2)
         after = round(got + 20 * math.log10(trim), 1)

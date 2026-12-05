@@ -28,6 +28,11 @@ import build as rs  # noqa: E402  (the real-sfx helpers; its own recipes only ru
 from build import L, layer, master  # noqa: E402
 
 TELL, LOW, REF, MOMENT = -11.0, -13.5, -10.5, -10.0
+# (sounds that hold their level, a sizzle or a bell's ring, sound louder than their 50 ms peak says: these sit lower, to
+# land near Act 8's arrivals and trait moments in loudness, -12 to -15 LUFS momentary)
+HELD_TELL, HELD_MOMENT = -14.0, -15.0
+# (a limiter ceiling for the bright ones, whose MP3 encoding otherwise overshoots -1 dBTP)
+BRIGHT = 0.62
 
 
 # ======================= Meat Mallet Boots =======================
@@ -35,16 +40,16 @@ def malletspawn():
     # a heavy boot coming down, its steel cap ringing, and the wet thwack of the mallet against it
     return layer([
         L(766396, 0.0, 0.6, 0.0, -2.0, 0),
-        L(784152, 0.0, 0.9, 0.012, -3.0, -1, fout=0.3),
-        L(540076, 0.04, 0.5, 0.02, -1.0, -2),
+        L(784152, 0.0, 0.9, 0.012, -3.0, 4, fout=0.3),
+        L(540076, 0.04, 0.5, 0.02, -1.0, 3),
     ])
 
 
 def mallethurt():
     return layer([
         L(266890, 0.0, 0.29, 0.0, -1.0, 0),
-        L(784155, 0.0, 0.4, 0.0, 2.0, -3, fout=0.15),
-        L(547202, 0.0, 0.25, 0.03, -3.0, -6),
+        L(784155, 0.0, 0.4, 0.0, 2.0, 9, fout=0.15),
+        L(547202, 0.0, 0.25, 0.03, -3.0, -1),
     ])
 
 
@@ -53,7 +58,7 @@ def mallettender():
     return layer([
         L(784157, 0.0, 0.75, 0.0, 0.0, 0, fout=0.25),
         L(540076, 0.04, 0.5, 0.0, 0.0, -1),
-        L(784153, 0.0, 0.6, 0.08, 5.0, -7, fout=0.25),
+        L(784153, 0.0, 0.6, 0.1, 5.0, 4, fout=0.25),
     ])
 
 
@@ -80,7 +85,7 @@ def mitthurt():
     return layer([
         L(494792, 0.1, 0.4, 0.0, 0.0, 0),
         L(547200, 0.0, 0.33, 0.02, 2.0, -6),
-        L(436791, 0.05, 0.35, 0.05, 0.0, -14, fout=0.12),
+        L(436791, 0.05, 0.35, 0.08, 0.0, -3, fout=0.12),
     ])
 
 
@@ -104,7 +109,7 @@ def mittdie():
 def cheesespawn():
     # a wet, ripe squelch and a fly buzzing round it
     return layer([
-        L(649977, 0.25, 0.9, 0.0, -2.0, 0, fout=0.2),
+        L(649977, 0.4, 0.8, 0.0, -2.0, 0, fout=0.2),
         L(670771, 0.0, 0.9, 0.1, 0.0, 4, fin=0.06, fout=0.2),
     ])
 
@@ -143,7 +148,7 @@ def courierspawn():
 def courierhurt():
     return layer([
         L(719053, 0.0, 0.27, 0.0, 1.0, 0),
-        L(772165, 0.0, 0.35, 0.01, 0.0, -5),
+        L(772165, 0.0, 0.35, 0.03, 0.0, 4),
     ])
 
 
@@ -194,19 +199,19 @@ def lampdie():
 # name -> (file, render, max seconds, 50 ms RMS peak dB, fade-out s[, limiter ceiling: lower for a bright transient
 # that MP3 encoding pushes past the usual one])
 RECIPES = {
-    'malletspawn': ('sfx_meatmalletspawn', malletspawn, 1.0, TELL, 0.25),
-    'mallethurt': ('sfx_meatmallethurt', mallethurt, 0.45, LOW, 0.1),
-    'mallettender': ('sfx_meatmallettender', mallettender, 0.9, MOMENT, 0.25),
+    'malletspawn': ('sfx_meatmalletspawn', malletspawn, 1.0, TELL + 1.5, 0.25),
+    'mallethurt': ('sfx_meatmallethurt', mallethurt, 0.45, LOW - 1.5, 0.1, BRIGHT),
+    'mallettender': ('sfx_meatmallettender', mallettender, 0.9, MOMENT, 0.25, BRIGHT),
     'malletdie': ('sfx_meatmalletdie', malletdie, 1.3, REF, 0.35),
-    'mittspawn': ('sfx_ovenmittspawn', mittspawn, 1.2, TELL, 0.3),
+    'mittspawn': ('sfx_ovenmittspawn', mittspawn, 1.2, HELD_TELL, 0.3, BRIGHT),
     'mitthurt': ('sfx_ovenmitthurt', mitthurt, 0.45, LOW, 0.1),
-    'mittscorch': ('sfx_ovenmittscorch', mittscorch, 1.0, MOMENT, 0.3, 0.72),
+    'mittscorch': ('sfx_ovenmittscorch', mittscorch, 1.0, HELD_MOMENT, 0.3, BRIGHT),
     'mittdie': ('sfx_ovenmittdie', mittdie, 1.4, REF, 0.4),
-    'cheesespawn': ('sfx_cheeseclogspawn', cheesespawn, 1.1, TELL, 0.25),
+    'cheesespawn': ('sfx_cheeseclogspawn', cheesespawn, 1.1, HELD_TELL, 0.25, BRIGHT),
     'cheesehurt': ('sfx_cheesecloghurt', cheesehurt, 0.5, LOW, 0.1),
     'cheesestink': ('sfx_cheeseclogstink', cheesestink, 1.1, MOMENT, 0.3),
-    'cheesedie': ('sfx_cheeseclogdie', cheesedie, 1.4, REF, 0.4),
-    'courierspawn': ('sfx_courierspawn', courierspawn, 1.0, TELL, 0.3),
+    'cheesedie': ('sfx_cheeseclogdie', cheesedie, 1.4, REF, 0.4, BRIGHT),
+    'courierspawn': ('sfx_courierspawn', courierspawn, 1.0, HELD_TELL, 0.3),
     'courierhurt': ('sfx_courierhurt', courierhurt, 0.35, LOW, 0.08),
     'courierdie': ('sfx_courierdie', courierdie, 1.0, REF, 0.3),
     'lampspawn': ('sfx_lamplighterspawn', lampspawn, 1.2, TELL, 0.3),
