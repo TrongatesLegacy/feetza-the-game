@@ -37,7 +37,7 @@ export const feet: FootType[] = [
     id: 'cheeseclog',
     name: 'Stinky Cheese Clogs',
     desc: 'A clog carved out of a wheel of very ripe cheese, sticky orange rind and all. It reeks: hover it over a pizza and the stink spoils a slice.',
-    hp: 46, speed: 0.9, armor: 1, stompDmg: 1, coins: 12, score: 390, scale: 1.02, minWave: 31, weight: 4,
+    hp: 38, speed: 0.9, armor: 1, stompDmg: 1, coins: 12, score: 390, scale: 1.02, minWave: 31, weight: 3,
     traits: [Trait.Stink],
     home: 'kitchen',
     howTo: 'Smack it the moment it starts hovering: the stink cloud builds over the pizza below and costs a slice each time it fills',

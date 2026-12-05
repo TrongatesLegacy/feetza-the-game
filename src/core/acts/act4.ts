@@ -53,6 +53,8 @@ const meatmallet: CoreFootFx = {
   },
   hit: (g, f, dealt, source) => {
     // the crack trait strips its armour on a smack, just before this hook
+    // (armour it gains back, a crest's or a buff's, raises the mark the next crack is counted from)
+    if (f.armor > Number(f.brain.armorSeen ?? f.armor)) f.brain.armorSeen = f.armor;
     const seen = Number(f.brain.armorSeen ?? f.armor);
     if (f.armor < seen && f.hp > 0) {
       f.brain.armorSeen = f.armor;
