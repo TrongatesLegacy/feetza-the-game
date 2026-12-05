@@ -68,17 +68,21 @@ function declare(): Record<HeatId, readonly EffectData[]> {
         Stat.HeatCount,
         Op.Mul(Unit.Mult(0.8)),
       ),
+      // (×1.4, was ×1.2: Mild's fewer feet (×0.8, its crowd capped at 40, fewer elites) earned it less than Regular,
+      // 10–20% less through waves 11–30 and more later on; now about as much a wave, and a little more early)
       Effect.Stat(
         Stat.HeatTips,
-        Op.Mul(Unit.Mult(1.2)),
+        Op.Mul(Unit.Mult(1.4)),
       ),
       Effect.Stat(
         Stat.HeatCrusts,
         Op.Mul(Unit.Mult(0.5)),
       ),
+      // (×0.5, as Regular's, was ×0.35: a casual player leans on the toppings; with the longer hover below, a casual
+      // player's Mild wins went from 12 runs in 36 to 25)
       Effect.Stat(
         Stat.AutoDmg,
-        Op.Mul(Unit.Mult(0.35)),
+        Op.Mul(Unit.Mult(0.5)),
       ),
       Effect.Stat(
         Stat.BossPhases,
@@ -124,9 +128,13 @@ function declare(): Record<HeatId, readonly EffectData[]> {
         Stat.EliteCap,
         Op.Set(Unit.Chance(10)),
       ),
+      // (×1.6, was ×1.35: a casual player (a smack every 450 ms, 3 in 4 landing) won 12 Mild runs in 36, losing to the
+      // early bosses and mini-bosses (Ironheel, the Clown King, T-Rex Toes, the Colossus) before the run's toppings
+      // took over; past wave 30 none lost. More time before each dive rather than softer feet: a Legendary's damage is
+      // set against Mild's feet health)
       Effect.Stat(
         Stat.HoverMul,
-        Op.Set(Unit.Mult(1.35)),
+        Op.Set(Unit.Mult(1.6)),
       ),
       Effect.Stat(
         Stat.DeepGrowth,
