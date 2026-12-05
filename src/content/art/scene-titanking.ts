@@ -14,8 +14,8 @@
 // prison's great dial, a colossal carved disc tilted over and half sunk in the lava (a stone ring of twelve moons,
 // new at the top and full under the lava, lit red from below, a band of running waves, a bronze pin at its hub and one hand left, a sickle, the other snapped off; cracked right through,
 // a piece of the ring fallen out), and before it, either side of it, a Titan sunk to the waist in the lava, as tall
-// out of it as the broken column: a giant of cracked grey stone, his head bowed on his chest, his beard on it, two
-// embers of eyes under his brow; one arm hauled up by a chain running up into the dark, the other hanging, chained by
+// out of it as the broken column: a giant of cracked grey stone, his beard on his chest, two embers of eyes deep
+// under his brow (one bows his head, the other lifts his face to the dark); one arm hauled up by a chain running up into the dark, the other hanging, chained by
 // the wrist down into the lava. He's lit as the lava lights everything here: hot orange from below on every surface
 // facing down, his front in shadow, a red rim where the lit smoke is behind him, the magma glowing in the cracks of
 // his stone (most of them low down, where its heat is in him). Golden sand pours in two streams (stolen time) out of
@@ -131,7 +131,7 @@ export const TK = {
   front: 1040,
   /** The dial cut in the far wall: its centre and radius (screen px), half sunk in the lava. */
   dial: { x: 960, y: 452, r: 214 },
-  /** The sand streams: X and z where they pour into the lava (out of the dark above), and how thick (units). */
+  /** The sand streams: X and z where they pour into the lava (out of cracks in the overhangs above), and how thick (units). */
   sand: [
     { X: -13.4, z: 20.5, w: 0.34 },
     { X: 13.6, z: 20.5, w: 0.34 },
@@ -149,10 +149,10 @@ const overhangY = (x: number): number => {
   const t = Math.min(1, d / 640);
   return Math.max(0, 150 * (1 - t) ** 1.6 - 14 * t + Math.sin(d * 0.07) * 4);
 };
-/** Each sand stream on screen: x, its top (out of the dark above the frame), its foot (the lava), its width, scale. */
+/** Each sand stream on screen: x, its top (a crack in the overhang above), its foot (the lava), its width, scale. */
 const STREAMS = TK.sand.map((s) => {
   const [x] = P(s.X, 0, s.z);
-  return { x, top: overhangY(x) - 6, bot: lavaY(s.z), w: s.w * pz(s.z), k: pz(s.z) / pz(20), z: s.z };
+  return { x, top: overhangY(x) - 6, bot: lavaY(s.z), w: s.w * pz(s.z), k: pz(s.z) / pz(20) };
 });
 
 // ——— colours and light ———
@@ -928,7 +928,8 @@ const TITAN_BOXES: Box[] = TK.titans.map((t, i) => {
     for (const [u, v] of p.limb ? [[p.u, p.v], [p.limb.u1, p.limb.v1]] : [[p.u, p.v]]) pts.push(at(u - r, v - r), at(u + r, v + r), at(u - r, v + r), at(u + r, v - r));
   }
   const b = boxOfPts(pts, 0.4 * k);
-  const y = Math.max(0, b.y);
+  // (from above the frame: his chain runs on out of it as he breathes and strains)
+  const y = Math.max(b.y, -24);
   return { x: b.x, y, w: b.w, h: Math.ceil(yl + 0.7 * k - y) };
 });
 
@@ -1151,7 +1152,6 @@ function paintTitan(t: Titan, side: -1 | 1, box: Box): { body: HTMLCanvasElement
       const eu1 = u - head - 0.55;
       const ev = v - eyeV;
       alb *= 1 - 0.6 * (Math.exp(-(eu0 * eu0 + ev * ev) / 0.16) + Math.exp(-(eu1 * eu1 + ev * ev) / 0.16));
-      // (the lit lip of each plate along its upper edge)
       const patch = smooth(0.42, 0.68, vn(u * 0.2 + 3 + seed, v * 0.2, 437));
       const hot = clamp01(patch * 0.4 * (0.4 + heat) + heat * 1.3 - 0.42) * stone * cracked;
       const fis = (1 - smooth(0.012, 0.05, ed)) * hot;
@@ -1374,7 +1374,7 @@ const titanPaint = () => (titanArt ??= TK.titans.map((t, i) => paintTitan(t, i ?
 /** The air round the Titans: the smoke behind each lit, so his dark shape stands against it; and the lava round his
  * waist, a collar of crust pushed up against him with the melt glowing hot between it and him, rings spreading from
  * him, and a hot spot where his chain goes in. */
-const TITAN_AIR_BOX: Box = { x: 300, y: 0, w: W - 600, h: Math.ceil(lavaY(48) + 10) };
+const TITAN_AIR_BOX: Box = { x: 220, y: -24, w: W - 440, h: 604 };
 function titanAir(ctx: Ctx): void {
   TK.titans.forEach((t, i) => {
     const side = i ? 1 : -1;
@@ -1429,7 +1429,6 @@ function titanGlow(ctx: Ctx, i: number, a = 1): void {
   const b = TITAN_BOXES[i];
   const g = titanPaint()[i].glow;
   ctx.save();
-  ctx.globalAlpha = a;
   ctx.globalAlpha = a * 0.8;
   softly(ctx, b, (q) => q.drawImage(g, b.x, b.y), 0.15, 'lighter');
   ctx.globalAlpha = a * 0.45;
@@ -3337,7 +3336,7 @@ registerKitScene(TITANKING, (k: KitLive) => {
     const { wristUp } = titanRig(t.vr);
     // where his chain runs up into the dark (just inside the frame)
     const [chx] = at(...chainTop(wristUp));
-    return { body, glow, side, kk, chx, sx0: body.scaleX, sy0: body.scaleY, gx0: glow.scaleX, gy0: glow.scaleY, ph: i * 2.6, period: 7.2 + i * 1.5, heave: 0, heaveT: 0, next: 6 + crand() * 10 + i * 5 };
+    return { body, glow, side, kk, chx, yl, sx0: body.scaleX, sy0: body.scaleY, gx0: glow.scaleX, gy0: glow.scaleY, ph: i * 2.6, period: 7.2 + i * 1.5, heave: 0, heaveT: 0, next: 6 + crand() * 10 + i * 5 };
   });
   let strain = 0;
   let strainT = 0;
@@ -3347,7 +3346,7 @@ registerKitScene(TITANKING, (k: KitLive) => {
     g.heaveT = Math.max(g.heaveT, p);
     for (let i = 0; i < Math.round(3 + p * 6); i++) {
       const x = g.chx + (crand() - 0.5) * 30;
-      grit.spawn({ x, y: -6 + crand() * 30, vx: (crand() - 0.5) * 14, vy: 20 + crand() * 40, life: 3, r0: 0.7 + crand() * 1.1, a: 0.8, tint: crand() < 0.5 ? 0x8a6a68 : 0x5a4a50, grav: 600, drag: 0.4, floor: lavaY(50) - 4 - crand() * 200, fade: 0.25 });
+      grit.spawn({ x, y: -6 + crand() * 30, vx: (crand() - 0.5) * 14, vy: 20 + crand() * 40, life: 3, r0: 0.7 + crand() * 1.1, a: 0.8, tint: crand() < 0.5 ? 0x8a6a68 : 0x5a4a50, grav: 600, drag: 0.4, floor: g.yl + 2, onFloor: (fx, fy) => plop(fx, fy, 0.5), fade: 0.05 });
     }
     dust.spawn({ x: g.chx, y: 10 + crand() * 20, vx: (crand() - 0.5) * 10, vy: 14 + crand() * 14, life: 2.6, r0: 6, r1: 26 + crand() * 14, a: 0.14 * p + 0.04, tint: 0x6a5056, grav: 10, drag: 1.1, fade: 0.2 });
   };
