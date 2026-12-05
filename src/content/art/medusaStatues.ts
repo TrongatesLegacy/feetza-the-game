@@ -54,16 +54,18 @@ function foot(an: V3, side: number, raised = 0): Form[] {
 /** The body from one set of proportions: legs, pelvis and trunk, the shoulders' yoke, the neck and the arms (not the
  * hands or the head). `chest`: the pectorals and belly modelled (a nude torso, or the muscles a cuirass is beaten
  * into). */
-function bodyForms(p: Pose, o: { chest?: boolean; raised?: [number, number] } = {}): Form[] {
+function bodyForms(p: Pose, o: { chest?: boolean; lines?: boolean; raised?: [number, number]; th?: number } = {}): Form[] {
   const F: Form[] = [];
   const mid = (a: V3, b: V3) => along(a, b, 0.5);
+  // (thicker for the far ones, so they hold up small)
+  const th = o.th ?? 1;
   for (const s of [0, 1]) {
     const side = s ? 1 : -1;
-    // the thigh swelling below the hip and tapering to the knee, the knee's cap, the calf swelling a third of the way
-    // down and the shin narrowing to the ankle
-    F.push(limb(add(p.hip[s], [side * 0.01, 0, 0]), p.knee[s], 0.09, 0.054, { bulge: [0.3, 0.012], blend: 0.06 }));
-    F.push(mass(add(p.knee[s], [0, 0.01, 0.045]), 0.036, 0.04, { rz: 0.03, prof: 1.2, blend: 0.03 }));
-    F.push(limb(p.knee[s], p.ankle[s], 0.05, 0.032, { bulge: [0.28, 0.014], blend: 0.045 }));
+    // the thigh swelling below the hip and tapering to the knee, the knee's cap standing out, the calf swelling a
+    // third of the way down and the shin narrowing to the ankle
+    F.push(limb(add(p.hip[s], [side * 0.01, 0, 0]), p.knee[s], 0.09 * th, 0.052 * th, { bulge: [0.3, 0.018 * th], blend: 0.06 }));
+    F.push(mass(add(p.knee[s], [0, 0.012, 0.042]), 0.04 * th, 0.046 * th, { rz: 0.044, prof: 0.9, blend: 0.025 }));
+    F.push(limb(p.knee[s], p.ankle[s], 0.048 * th, 0.03 * th, { bulge: [0.27, 0.022 * th], blend: 0.04 }));
     F.push(...foot(p.ankle[s], side, o.raised?.[s] ?? 0));
   }
   const hipC = mid(p.hip[0], p.hip[1]);
@@ -71,25 +73,29 @@ function bodyForms(p: Pose, o: { chest?: boolean; raised?: [number, number] } = 
   const tilt = Math.atan2(p.hip[1][1] - p.hip[0][1], p.hip[1][0] - p.hip[0][0]);
   // the pelvis, the belly and waist, the ribcage
   F.push(mass(add(hipC, [0, 0.02, 0]), 0.165, 0.12, { rz: 0.11, rot: tilt, blend: 0.06 }));
-  F.push(limb(add(hipC, [0, 0.06, 0.005]), add(shC, [0, -0.26, 0.01]), 0.138, 0.15, { rz: 0.115, blend: 0.07 }));
-  F.push(mass(add(shC, [0, -0.15, 0.0]), 0.168, 0.19, { rz: 0.12, blend: 0.07 }));
+  F.push(limb(add(hipC, [0, 0.06, 0.005]), add(shC, [0, -0.26, 0.01]), 0.128, 0.15, { rz: 0.11, blend: 0.07 }));
+  F.push(mass(add(shC, [0, -0.15, 0.0]), 0.176, 0.19, { rz: 0.12, blend: 0.07 }));
   if (o.chest) {
     // the pectorals, the belly's muscles (just their swell), the line down the middle and the navel
-    for (const s of [-1, 1]) F.push(mass(add(shC, [s * 0.08, -0.1, 0.07]), 0.088, 0.064, { rz: 0.055, rot: s * -0.18, prof: 1, blend: 0.035 }));
-    for (const [dv, r] of [[-0.3, 0.05], [-0.38, 0.05], [-0.46, 0.048]] as V2[]) for (const s of [-1, 1]) F.push(mass(add(shC, [s * 0.042, dv, 0.1]), r * 0.85, 0.038, { rz: 0.02, prof: 1.4, blend: 0.025 }));
-    F.push(hollowLine([shC[0], shC[1] - 0.24], [shC[0], shC[1] - 0.5], 0.008, 0.008));
-    F.push(hollow([shC[0], shC[1] - 0.52], 0.01, 0.012, 0.014));
-    // the iliac line: where the belly meets the thighs
-    for (const s of [-1, 1]) F.push(hollowLine([hipC[0] + s * 0.13, hipC[1] + 0.1], [hipC[0] + s * 0.04, hipC[1] - 0.04], 0.008, 0.008));
+    for (const s of [-1, 1]) F.push(mass(add(shC, [s * 0.08, -0.1, 0.06]), 0.09, 0.066, { rz: 0.075, rot: s * -0.18, prof: 0.8, blend: 0.03 }));
+    for (const [dv, r] of [[-0.3, 0.05], [-0.38, 0.05], [-0.46, 0.048]] as V2[]) for (const s of [-1, 1]) F.push(mass(add(shC, [s * 0.042, dv, 0.095]), r * 0.85, 0.038, { rz: 0.03, prof: 1.1, blend: 0.022 }));
+    if (o.lines !== false) {
+      F.push(hollowLine([shC[0], shC[1] - 0.24], [shC[0], shC[1] - 0.5], 0.01, 0.006));
+      F.push(hollow([shC[0], shC[1] - 0.52], 0.01, 0.012, 0.014));
+      // the iliac line: where the belly meets the thighs
+      for (const s of [-1, 1]) F.push(hollowLine([hipC[0] + s * 0.13, hipC[1] + 0.1], [hipC[0] + s * 0.04, hipC[1] - 0.04], 0.01, 0.008));
+    }
   }
   // the yoke of the shoulders and the trapezius up into the neck; the deltoids
   F.push(limb(add(p.sh[0], [0.03, 0.01, -0.01]), add(p.sh[1], [-0.03, 0.01, -0.01]), 0.06, 0.06, { rz: 0.065, blend: 0.06 }));
   for (const s of [0, 1]) F.push(mass(add(p.sh[s], [0, -0.012, 0.005]), 0.07, 0.08, { rz: 0.06, prof: 0.8, blend: 0.05 }));
   F.push(limb(add(shC, [0, 0.0, -0.005]), add(p.head, [0, -0.1, -0.012]), 0.056, 0.05, { blend: 0.04 }));
-  // the arms: the upper arm swelling at its biceps, the forearm swelling below the elbow and tapering to the wrist
+  // the arms: the upper arm swelling at its biceps, the point of the elbow, the forearm swelling below it and
+  // tapering to the wrist
   for (const s of [0, 1]) {
-    F.push(limb(p.sh[s], p.el[s], 0.05, 0.038, { bulge: [0.45, 0.01], blend: 0.04 }));
-    F.push(limb(p.el[s], p.wr[s], 0.04, 0.027, { bulge: [0.25, 0.008], blend: 0.03 }));
+    F.push(limb(p.sh[s], p.el[s], 0.05 * th, 0.036 * th, { bulge: [0.45, 0.014 * th], blend: 0.04 }));
+    F.push(mass(p.el[s], 0.034 * th, 0.034 * th, { rz: 0.04 * th, prof: 0.9, blend: 0.025 }));
+    F.push(limb(p.el[s], p.wr[s], 0.04 * th, 0.026 * th, { bulge: [0.22, 0.012 * th], blend: 0.03 }));
   }
   return F;
 }
@@ -145,11 +151,11 @@ function headForms(p: Pose, o: { hair?: boolean; beard?: boolean; mouth?: number
     ...[-1, 1].map((s) => mass(at(s * 0.087, 0.0, -0.012), 0.015, 0.03, { rz: 0.022, blend: 0.012 })),
   ];
   if (o.hair) {
-    F.push(mass(at(0, 0.046, -0.008), 0.096, 0.088, { rz: 0.094, rot: roll, mat: 'hair', curl: 0.026, blend: 0.015 }));
-    for (const s of [-1, 1]) F.push(mass(at(s * 0.072, 0.0, -0.01), 0.03, 0.05, { rz: 0.05, mat: 'hair', curl: 0.022, blend: 0.015 }));
+    F.push(mass(at(0, 0.064, -0.03), 0.1, 0.086, { rz: 0.1, rot: roll, mat: 'hair', curl: 0.024, blend: 0.012 }));
+    for (const s of [-1, 1]) F.push(mass(at(s * 0.078, 0.02, -0.035), 0.028, 0.05, { rz: 0.06, rot: roll, mat: 'hair', curl: 0.02, blend: 0.012 }));
   }
   if (o.bun) F.push(mass(at(0, 0.11, -0.06), 0.05, 0.042, { rz: 0.05, mat: 'hair', curl: 0.02, blend: 0.015 }));
-  if (o.beard) F.push(mass(at(0, -0.075, 0.04), 0.06, 0.05, { rz: 0.05, rot: roll, mat: 'hair', curl: 0.02, blend: 0.02 }), hollow(at2(0, -0.052), 0.018, 0.006 + m * 0.012, 0.014 + m * 0.03, roll));
+  if (o.beard) F.push(mass(at(0, -0.08, 0.035), 0.056, 0.046, { rz: 0.055, rot: roll, mat: 'hair', curl: 0.016, blend: 0.02 }), hollow(at2(0, -0.052), 0.018, 0.006 + m * 0.012, 0.014 + m * 0.03, roll));
   return F;
 }
 
@@ -186,9 +192,9 @@ function skirt(top: V3, hem: V3, r0: number, r1: number, o: { n?: number; amp?: 
 
 export const HOPLITE: Pose = {
   ankle: [[-0.155, 0.075, 0.0], [0.16, 0.075, 0.0]],
-  knee: [[-0.14, 0.5, 0.03], [0.15, 0.5, 0.03]],
-  hip: [[-0.09, 0.92, 0.0], [0.09, 0.92, 0.0]],
-  sh: [[-0.2, 1.44, 0.0], [0.2, 1.44, 0.0]],
+  knee: [[-0.13, 0.5, 0.02], [0.17, 0.5, 0.08]],
+  hip: [[-0.09, 0.935, 0.0], [0.09, 0.9, 0.0]],
+  sh: [[-0.2, 1.425, 0.0], [0.2, 1.45, 0.0]],
   el: [[-0.34, 1.68, 0.03], [0.38, 1.22, 0.1]],
   wr: [[-0.25, 1.9, 0.06], [0.33, 1.12, 0.2]],
   head: [0.0, 1.7, 0.01],
@@ -210,23 +216,23 @@ export function hopliteForms(): Form[] {
   // the raised fist, the sword's guard and its blade snapped off a hand above it
   F.push(...hand(p.wr[0], [-0.22, 2.0, 0.08], 'fist'));
   F.push(limb([-0.285, 2.0, 0.085], [-0.165, 2.0, 0.085], 0.012, 0.012, { blend: 0.005 }));
-  F.push(limb([-0.225, 2.0, 0.08], [-0.205, 2.13, 0.06], 0.024, 0.018, { rz: 0.008, open: true, blend: 0.005 }));
-  F.push(mass([-0.205, 2.125, 0.062], 0.019, 0.01, { rz: 0.008, mat: 'break', blend: 0.004 }));
+  F.push(limb([-0.225, 2.0, 0.08], [-0.2, 2.2, 0.06], 0.026, 0.02, { rz: 0.01, open: true, blend: 0.005 }));
+  F.push(mass([-0.2, 2.195, 0.062], 0.021, 0.012, { rz: 0.008, rot: 0.4, mat: 'break', blend: 0.004 }));
   F.push(...helmet(p, false));
   F.push(mass([0.0, 1.565, 0.045], 0.045, 0.035, { rz: 0.04, mat: 'hair', curl: 0.016, blend: 0.015 }));
   // the shield on his left arm, its rim rolled, the scorpion of his blazon in low relief
   const S: V3 = [0.36, 1.1, 0.2];
-  F.push(mass(S, 0.32, 0.37, { rz: 0.06, rim: [0.1, 0.02], blend: 0 }));
-  const rel = (du: number, dv: number): V3 => [S[0] + du, S[1] + dv, S[2] + 0.05];
-  F.push(mass(rel(0, -0.02), 0.034, 0.07, { rz: 0.016, blend: 0.006 }));
-  F.push(mass(rel(0, 0.06), 0.026, 0.026, { rz: 0.014, blend: 0.006 }));
+  F.push(mass(S, 0.31, 0.37, { rz: 0.07, rot: -0.12, rim: [0.1, 0.026], blend: 0 }));
+  const rel = (du: number, dv: number): V3 => [S[0] + du, S[1] + dv, S[2] + 0.058];
+  F.push(mass(rel(0, -0.02), 0.036, 0.072, { rz: 0.028, blend: 0.006 }));
+  F.push(mass(rel(0, 0.06), 0.028, 0.028, { rz: 0.024, blend: 0.006 }));
   const tail: V2[] = [[0, -0.08], [0.02, -0.15], [0.07, -0.18], [0.11, -0.14], [0.1, -0.08]];
-  for (let i = 0; i < tail.length - 1; i++) F.push(limb(rel(...tail[i]), rel(...tail[i + 1]), 0.014 - i * 0.002, 0.012 - i * 0.002, { rz: 0.012, blend: 0.004 }));
-  F.push(limb(rel(0.1, -0.08), rel(0.08, -0.05), 0.01, 0.004, { rz: 0.01, blend: 0.003 }));
+  for (let i = 0; i < tail.length - 1; i++) F.push(limb(rel(...tail[i]), rel(...tail[i + 1]), 0.017 - i * 0.002, 0.015 - i * 0.002, { rz: 0.022, blend: 0.004 }));
+  F.push(limb(rel(0.1, -0.08), rel(0.08, -0.05), 0.012, 0.005, { rz: 0.02, blend: 0.003 }));
   for (const s of [-1, 1]) {
-    F.push(limb(rel(s * 0.02, 0.07), rel(s * 0.07, 0.12), 0.01, 0.009, { rz: 0.01, blend: 0.004 }));
-    F.push(mass(rel(s * 0.085, 0.145), 0.022, 0.016, { rz: 0.012, rot: s * 0.6, blend: 0.004 }));
-    for (const dv of [-0.04, 0, 0.04]) F.push(limb(rel(s * 0.02, dv), rel(s * 0.075, dv - 0.025), 0.005, 0.004, { rz: 0.008, blend: 0.003 }));
+    F.push(limb(rel(s * 0.02, 0.07), rel(s * 0.07, 0.12), 0.012, 0.011, { rz: 0.02, blend: 0.004 }));
+    F.push(mass(rel(s * 0.085, 0.145), 0.026, 0.019, { rz: 0.022, rot: s * 0.6, blend: 0.004 }));
+    for (const dv of [-0.04, 0, 0.04]) F.push(limb(rel(s * 0.02, dv), rel(s * 0.075, dv - 0.025), 0.006, 0.005, { rz: 0.016, blend: 0.003 }));
   }
   return F;
 }
@@ -248,10 +254,10 @@ export function youthForms(): Form[] {
   const F: Form[] = [];
   // his cloak, pinned at his shoulder, flying out behind him
   F.push(limb([-0.17, 1.47, -0.1], [-0.5, 0.74, -0.14], 0.09, 0.17, { rz: 0.05, open: true, mat: 'cloth', folds: { src: [-0.25, 2.4], n: 16, amp: 0.03, seed: 7, hem: 0.05 }, blend: 0.02 }));
-  F.push(...bodyForms(p, { chest: true, raised: [0, 1] }));
+  F.push(...bodyForms(p, { chest: true, lines: false, raised: [0, 1] }));
   // the chiton over his trunk (his chest pushing it out), belted, its skirt falling to mid-thigh
-  F.push(limb([-0.005, 1.03, 0.0], [0, 1.5, 0.0], 0.185, 0.165, { rz: 0.11, open: true, drape: 0.012, mat: 'cloth', folds: { src: [0.14, 1.66], n: 4, amp: 0.016, seed: 9 }, blend: 0.03 }));
-  F.push(hollow([0.0, 1.5], 0.07, 0.06, 0.03));
+  F.push(mass([-0.005, 1.24, 0.0], 0.195, 0.29, { rz: 0.115, drape: 0.012, mat: 'cloth', folds: { src: [0.14, 1.66], n: 4, amp: 0.016, seed: 9 }, blend: 0.03 }));
+  F.push(hollow([0.0, 1.5], 0.07, 0.05, 0.03));
   F.push(skirt([-0.005, 1.03, 0.0], [0.0, 0.62, 0.02], 0.195, 0.25, { n: 18, amp: 0.024, rz: 0.1, seed: 11, hemAmp: 0.03 }));
   F.push(limb([-0.19, 1.04, 0.11], [0.19, 1.03, 0.11], 0.014, 0.014, { rz: 0.02, blend: 0.012 }));
   // the thrown arm's forearm broken off: its fracture
@@ -276,7 +282,7 @@ export const WOMAN: Pose = {
 
 export function womanForms(): Form[] {
   const p = WOMAN;
-  const F = bodyForms(p);
+  const F = bodyForms(p, { th: 1.25 });
   for (const s of [-1, 1]) F.push(mass([s * 0.08, 1.31, 0.09], 0.075, 0.06, { rz: 0.05, blend: 0.03 }));
   // the peplos: to her feet, its overfold to her hips, pinned at the shoulders
   F.push(skirt([0, 1.0, 0.0], [0, 0.035, 0.04], 0.19, 0.27, { n: 22, amp: 0.026, rz: 0.11, seed: 13, hemAmp: 0.014 }));
@@ -302,12 +308,12 @@ export const SPEARMAN: Pose = {
 
 export function spearmanForms(): Form[] {
   const p = SPEARMAN;
-  const F = bodyForms(p, { chest: true });
+  const F = bodyForms(p, { chest: true, th: 1.3 });
   F.push(skirt([0, 0.99, 0.0], [0, 0.66, 0.02], 0.195, 0.235, { n: 22, amp: 0.02, rz: 0.1, seed: 17 }));
   F.push(limb([-0.19, 0.99, 0.11], [0.19, 0.99, 0.11], 0.016, 0.016, { rz: 0.02, blend: 0.012 }));
   // the spear upright in his fist, snapped off above it
-  F.push(limb([-0.28, 0.25, 0.12], [-0.28, 1.72, 0.12], 0.017, 0.016, { rz: 0.016, open: true, blend: 0.004 }));
-  F.push(mass([-0.28, 1.715, 0.12], 0.018, 0.012, { rz: 0.01, mat: 'break', blend: 0.003 }));
+  F.push(limb([-0.28, 0.25, 0.12], [-0.28, 1.72, 0.12], 0.024, 0.022, { rz: 0.022, open: true, blend: 0.004 }));
+  F.push(mass([-0.28, 1.715, 0.12], 0.024, 0.014, { rz: 0.012, mat: 'break', blend: 0.003 }));
   F.push(...hand(p.wr[0], [-0.28, 1.27, 0.16], 'fist'));
   F.push(...hand(p.wr[1], [0.3, 1.93, 0.08], 'open'));
   F.push(...headForms(p, { hair: true, beard: true, mouth: 0.6 }));
@@ -317,7 +323,7 @@ export function spearmanForms(): Form[] {
 /** A colossal head, toppled from a giant's statue: a bearded hero's face, its neck broken off. */
 export function colossusForms(): Form[] {
   const p: Pose = { ...HOPLITE, head: [0, 0, 0], roll: 0, back: 0 };
-  return [...headForms(p, { hair: true, beard: true, mouth: 0.35 }), mass([0, -0.15, -0.02], 0.065, 0.045, { rz: 0.03, mat: 'break', blend: 0.004 })];
+  return [limb([0, -0.08, -0.02], [0, -0.2, -0.02], 0.052, 0.058, { open: true, blend: 0.03 }), mass([0, -0.2, -0.02], 0.058, 0.014, { rz: 0.012, mat: 'break', blend: 0.004 }), ...headForms(p, { hair: true, beard: true, mouth: 0.35 })];
 }
 
 /** Points on a hero that shed grit when the ground shakes (his own frame). */

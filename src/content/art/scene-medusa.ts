@@ -182,12 +182,11 @@ function sky(ctx: Ctx, r: R): void {
   // long bars of cloud lit from below by the sun under the horizon: rose undersides, dusky violet tops
   const cl = (x: number, y: number, w: number, h: number, a: number, lit: string, kind: 'cumulus' | 'stratus') =>
     cloud(ctx, r, x, y, w, h, { lit, body: '#56466a', shadow: '#2c2a4c', sunX: SUN_AT[0] - 200, sunY: SUN_AT[1] + 420, rim: 0.9, kind, wisp: 0.5, a, depth: 0.4, air: AIR, res: 0.5 });
-  cl(1330, 186, 760, 40, 0.85, '#ffaa88', 'stratus');
-  cl(1520, 232, 420, 22, 0.6, '#f0a090', 'stratus');
-  cl(640, 262, 900, 44, 0.9, '#ffbc8c', 'stratus');
-  cl(260, 336, 640, 34, 0.88, '#ffc898', 'stratus');
-  cl(1020, 118, 560, 24, 0.5, '#d898a0', 'stratus');
-  cl(1700, 318, 420, 22, 0.6, '#d8909a', 'stratus');
+  cl(1400, 200, 460, 120, 0.92, '#ffb48a', 'cumulus');
+  cl(620, 262, 520, 96, 0.9, '#ffbc8c', 'cumulus');
+  cl(250, 344, 380, 74, 0.85, '#ffc898', 'cumulus');
+  cl(1000, 120, 380, 64, 0.55, '#e8a0a0', 'cumulus');
+  cl(1700, 330, 300, 30, 0.6, '#d8909a', 'stratus');
   // a thin crescent moon rising in the east, where the night is coming
   const [mx, my, mr] = [1742, 96, 19];
   glowAt(ctx, mx, my, mr * 5, '#c8d0ff', 0.12);
@@ -1929,7 +1928,7 @@ function causticFrame(g: Ctx, ph: number): void {
   const h = g.canvas.height;
   const img = g.createImageData(w, h);
   const d = img.data;
-  const [gr, gg, gb] = [0x9c, 0xff, 0x9a];
+  const [gr, gg, gb] = [0x7a, 0xff, 0xd4];
   for (let j = 0; j < h; j++) {
     const sy0 = WATER_BOX.y + j / CAUSTIC_RES;
     const [x0, x1] = waterSpan(sy0);
@@ -1938,8 +1937,8 @@ function causticFrame(g: Ctx, ph: number): void {
     for (let i = 0; i < w; i++) {
       const sx0 = WATER_BOX.x + i / CAUSTIC_RES;
       if (sx0 < x0 || sx0 > x1) continue;
-      const u0 = ((sx0 - 960) * zz) / F / 0.3;
-      const v0 = zz / 0.3;
+      const u0 = ((sx0 - 960) * zz) / F / 0.55;
+      const v0 = zz / 0.55;
       // (warped, so its lines curve as light gathered by ripples does)
       const u = u0 + 0.38 * Math.sin(v0 * 1.3 + P2 * ph) + 0.2 * Math.sin(v0 * 2.9 - u0 * 0.7);
       const v = v0 + 0.38 * Math.sin(u0 * 1.1 - P2 * ph) + 0.2 * Math.sin(u0 * 2.3 + v0 * 0.9);
@@ -1965,11 +1964,13 @@ function causticFrame(g: Ctx, ph: number): void {
           } else if (dd < f2) f2 = dd;
         }
       const e = Math.sqrt(f2) - Math.sqrt(f1);
-      const line = Math.max(0, 1 - e / 0.14) ** 2.4;
+      const line = Math.max(0, 1 - e / 0.2) ** 1.6;
       const dx = (sx0 - GLOW_AT[0]) / 420;
       const dy = (sy0 - GLOW_AT[1]) / 70;
       const fall = Math.exp(-(dx * dx + dy * dy)) * Math.min(1, (sx0 - x0) / 60, (x1 - sx0) / 60);
-      const a = line * fall * 0.42;
+      // (in patches where the surface is stirring, not a net over all of it)
+      const patch = Math.max(0, Math.min(1, (Math.sin(u0 * 0.9 + 1.7) * Math.sin(v0 * 1.3 + u0 * 0.4) + 0.25) * 1.6));
+      const a = line * fall * patch * 0.3;
       if (a <= 0.004) continue;
       const o = (j * w + i) * 4;
       d[o] = gr;
@@ -1985,9 +1986,9 @@ function causticFrame(g: Ctx, ph: number): void {
  * (painted with the portico). */
 function poolUp(ctx: Ctx): void {
   const y0 = sy(0.2, TOPZ);
-  lightPool(ctx, 960, y0, 470, 60, GLOW, 0.1);
-  lightPool(ctx, 960, sy(0.7, CO.z), 420, 120, GLOW, 0.06);
-  lightPool(ctx, 980, y0 + 14, 260, 26, '#c8ffb0', 0.06);
+  lightPool(ctx, 960, y0, 480, 64, GLOW, 0.18);
+  lightPool(ctx, 960, sy(0.7, CO.z), 440, 130, GLOW, 0.1);
+  lightPool(ctx, 980, y0 + 14, 280, 28, '#c8ffb0', 0.1);
 }
 
 /** The water line under the portico: the far court hangs upside down about it. */
@@ -2400,12 +2401,12 @@ function carve(c: Carving): { canvas: HTMLCanvasElement; box: Box } {
   const k = c.k ?? kz;
   const [x, y] = c.at ?? P(c.X, c.ph, c.z);
   const lamps: Lamp[] = [
-    { dir: [0.12, -1, 0.55], col: [0.3, 0.3, 0.46], wrap: 0.3 },
-    { dir: [-0.85, -0.32, 0.42], col: [0.42, 0.26, 0.18], wrap: 0.2 },
+    { dir: [0.12, -1, 0.55], col: [0.36, 0.38, 0.52], wrap: 0.3 },
+    { dir: [-0.85, -0.32, 0.42], col: [0.34, 0.24, 0.2], wrap: 0.2 },
     { dir: [c.pool * 0.5, 0.82, 0.45], col: [0.1 * c.up, 0.4 * c.up, 0.16 * c.up], wrap: 0.25 },
     ...BRAZIERS.map((b): Lamp => {
       const [bx, by] = P(b.X, FLAME_Y, b.z);
-      return { at: [bx, by, (c.z - b.z + 0.5) * kz], col: [1.35 * c.fire, 0.8 * c.fire, 0.44 * c.fire], reach: 1.3 * kz, wrap: 0.1 };
+      return { at: [bx, by, (c.z - b.z + 0.3) * kz], col: [1.25 * c.fire, 0.76 * c.fire, 0.44 * c.fire], reach: 1.2 * kz, wrap: 0 };
     }),
   ];
   const s = sculpt(c.forms(), {
@@ -2416,12 +2417,13 @@ function carve(c: Carving): { canvas: HTMLCanvasElement; box: Box } {
     squash: c.squash,
     lamps,
     ambient: [0.05, 0.055, 0.08],
-    stone: [0.96, 0.94, 0.9],
+    stone: [0.86, 0.87, 0.88],
     seed: c.seed,
     streaks: 0.45,
     moss: c.moss ?? 0.55,
     mossCol: [0.26, 0.32, 0.15],
-    lichen: 0.35,
+    lichen: 0.45,
+    pits: 0.7,
     air: rgb01(AIR.color),
     airK: c.depth * AIR.far,
     ink: 0.55,
@@ -2444,8 +2446,8 @@ function carve(c: Carving): { canvas: HTMLCanvasElement; box: Box } {
 const HEROES: Record<'hoplite' | 'youth' | 'woman' | 'spearman', Carving> = {
   hoplite: { id: 'hoplite', forms: hopliteForms, ...MD.statL, ph: 0.55, pool: 1, up: 0.7, fire: 1.15, depth: 0.1, seed: 11, cracks: [[-0.06, 1.3, 1.9, 0.2], [0.14, 0.4, 1.4, 0.16]] },
   youth: { id: 'youth', forms: youthForms, ...MD.statR, ph: 0.55, pool: -1, up: 0.7, fire: 1.15, depth: 0.1, seed: 23, cracks: [[0.02, 1.38, 2.2, 0.55], [-0.1, 0.72, 1.5, 0.3]] },
-  woman: { id: 'woman', forms: womanForms, ...MD.statBL, ph: 0.3, pool: 1, up: 1.5, fire: 0.6, depth: 0.55, seed: 41 },
-  spearman: { id: 'spearman', forms: spearmanForms, ...MD.statBR, ph: 0.3, pool: -1, up: 1.5, fire: 0.6, depth: 0.55, seed: 43 },
+  woman: { id: 'woman', forms: womanForms, ...MD.statBL, ph: 0.3, pool: 1, up: 0.9, fire: 0.6, depth: 0.45, seed: 41 },
+  spearman: { id: 'spearman', forms: spearmanForms, ...MD.statBR, ph: 0.3, pool: -1, up: 0.9, fire: 0.6, depth: 0.45, seed: 43 },
 };
 /** A point of a hero (his own frame) on the screen. */
 const heroAt = (c: Carving, u: number, v: number): Pt => {
@@ -2661,6 +2663,8 @@ const brazierBox = (i: number): Box => {
   const b = BRAZIERS[i];
   return boxOfPts([P(b.X - 0.3, BOWL_Y + 0.08, b.z), P(b.X + 0.3, -0.06, b.z)], 6);
 };
+/** The fire's colours: deep, body, core (the core kept warm, not white, so it doesn't outshine the play). */
+const FIRE_COLS: [string, string, string] = ['#d0400e', '#ff8420', '#ffc868'];
 /** Where a brazier's fire burns (screen), and its scale (px per metre). */
 const fireAt = (i: number): { x: number; y: number; k: number } => {
   const b = BRAZIERS[i];
@@ -2779,8 +2783,9 @@ function brazier(ctx: Ctx, i: number): void {
 function firesStill(ctx: Ctx): void {
   for (let i = 0; i < BRAZIERS.length; i++) {
     const { x, y, k } = fireAt(i);
-    glowAt(ctx, x, y - k * 0.22, k * 0.9, '#ff8a3a', 0.2);
-    fireFrame(ctx, x, y, k * 0.46, k * 0.7, 0.2 + i * 0.45, { tongues: 6, seed: 2 + i });
+    glowAt(ctx, x, y - k * 0.3, k * 1.7, '#ff8a3a', 0.1);
+    glowAt(ctx, x, y - k * 0.22, k * 0.8, '#ff9a4a', 0.16);
+    fireFrame(ctx, x, y, k * 0.46, k * 0.7, 0.2 + i * 0.45, { tongues: 6, seed: 2 + i, cols: FIRE_COLS });
   }
 }
 
@@ -2790,15 +2795,15 @@ function fireFloor(ctx: Ctx): void {
     const b = BRAZIERS[i];
     const k = ppu(b.z);
     const [x, y] = P(b.X, 0, b.z);
-    lightPool(ctx, x, y - k * 0.05, k * 2.2, k * 0.7, '#ff9a4a', 0.26);
-    lightPool(ctx, x, y, k * 0.8, k * 0.24, '#ffb060', 0.22);
+    lightPool(ctx, x, y - k * 0.05, k * 2.4, k * 0.75, '#ff9a4a', 0.34);
+    lightPool(ctx, x, y, k * 0.9, k * 0.26, '#ffb060', 0.3);
   }
 }
 /** Their light on the side walls beyond them, faint at that distance (painted with the walls). */
 function fireWalls(ctx: Ctx): void {
   for (const s of [-1, 1]) {
     const within2 = (fn: () => void) => within(ctx, sideAt(s * WL.x, NEAR_Z, WL.z, 0, WL.h), fn);
-    within2(() => lightPool(ctx, sx(s * WL.x, 4.6), sy(0.7, 4.6), 260, 190, '#ff9050', 0.12));
+    within2(() => lightPool(ctx, sx(s * WL.x, 4.6), sy(0.7, 4.6), 300, 220, '#ff9050', 0.2));
   }
 }
 
@@ -3143,7 +3148,7 @@ function night(): HTMLCanvasElement {
     lift(x, y + k * 0.3, k * 2.2, k * 1.9, 0.95);
   }
   lift(960, WATER_BOX.y + WATER_BOX.h * 0.4, 620, 170, 0.6);
-  lift(960, sy(1.2, CO.z), 520, 150, 0.45);
+  lift(960, sy(1.2, CO.z), 540, 170, 0.62);
   // (its colour: a deep blue-violet)
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalCompositeOperation = 'source-in';
@@ -3491,7 +3496,7 @@ registerKitScene(MEDUSA, (k: KitLive) => {
   const RF = 0.8;
   const fireKey = sheet(k, 'md_fire', FW * RF, FH * RF, 10, (c, ph) => {
     c.scale(RF, RF);
-    fireFrame(c, FW / 2, FH - 6, FW * 0.82, FH * 0.86, ph, { tongues: 6, seed: 2 });
+    fireFrame(c, FW / 2, FH - 6, FW * 0.82, FH * 0.86, ph, { tongues: 6, seed: 2, cols: FIRE_COLS });
   });
   const fires = BRAZIERS.map((_, i) => {
     const { x, y, k: kk } = fireAt(i);

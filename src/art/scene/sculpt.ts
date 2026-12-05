@@ -106,6 +106,9 @@ export interface SculptOpts {
   /** The outline's strength, and the occlusion's. */
   ink?: number;
   ao?: number;
+  /** The stone's fine grain, and how pitted it is (0…1). */
+  grain?: number;
+  pits?: number;
   /** A sheen off the first lamp (polished stone). */
   sheen?: number;
 }
@@ -349,7 +352,9 @@ export function sculpt(forms: Form[], o: SculptOpts): { canvas: HTMLCanvasElemen
       const nz = nl;
       const occ = Math.max(0.35, Math.min(1.12, 1 + (h0 - blur[o2]) * 9 * aoK));
       // the stone: mottled, weathered
-      let alb = 0.86 + (fbm(u * 3.1 + seed, v * 3.1, 3, seed) - 0.5) * 0.36 + (vnoise(u * 40, v * 40, seed + 2) - 0.5) * 0.08;
+      // (mottled at two scales, a fine grain, and pitted where the weather has eaten into it)
+      let alb = 0.86 + (fbm(u * 3.1 + seed, v * 3.1, 3, seed) - 0.5) * 0.36 + (vnoise(u * 40, v * 40, seed + 2) - 0.5) * 0.1 + (vnoise(u * 160, v * 160, seed + 3) - 0.5) * 0.14 * (o.grain ?? 1);
+      if (m !== 3) alb *= 1 - 0.45 * smooth(0.78, 0.86, vnoise(u * 70 + seed, v * 70, seed + 4)) * (o.pits ?? 0);
       if (m === 1) alb *= 0.9;
       if (m === 3) alb *= 1.12;
       let R = o.stone[0] * alb;
