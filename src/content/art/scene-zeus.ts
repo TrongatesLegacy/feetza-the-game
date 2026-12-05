@@ -22,6 +22,7 @@
 // of the fight's own trident, helm and peacock gems. Two gold tripod braziers on the floor burn with blue
 // lightning-fire.
 //
+// The only warm light in the hall is the red of Tartarus welling up over the platform's edges from the gaps far below.
 // The sky is a vortex of storm cloud round the rift: spiral arms wheeling round it, their inner edges lit by it; far
 // below, through gaps in the cloud sea, the red glow of
 // Tartarus. The floor is wet with rain, mirroring the columns and the rift, scarred by lightning, cracked where the
@@ -407,6 +408,10 @@ function vortexRing(q: Ctx, i: number): void {
   q.save();
   q.scale(VORT_RES, VORT_RES);
   q.translate(R, R);
+  // (clipped to the disc: no lump's edge is cut straight by the canvas, to turn with the ring live)
+  q.beginPath();
+  q.arc(0, 0, R - 1, 0, P2);
+  q.clip();
   const span = Math.log(ring.r1 / ring.r0);
   const fade = (rad: number) => sm01(ring.r0, ring.r0 + (ring.r1 - ring.r0) * 0.38, rad) * (1 - sm01(ring.r1 - (ring.r1 - ring.r0) * 0.32, ring.r1, rad));
   type Lump = { x: number; y: number; a: number; b: number; ang: number; f: number; rad: number; th: number };
@@ -421,7 +426,7 @@ function vortexRing(q: Ctx, i: number): void {
       const t = (j + r() * 0.7) / n;
       const rad = ring.r0 * Math.exp(t * span);
       wob += (r() - 0.5) * 0.08;
-      // (winding inwards clockwise: dθ/dr = 1 / (pitch · r))
+      // (dθ/dr = −1 / (pitch · r): the arms trail as the rings turn the other way)
       const th = th0 - Math.log(rad / ring.r0) / ring.pitch + wob;
       const f = fade(rad);
       const x = Math.cos(th) * rad;
@@ -2629,7 +2634,7 @@ function flashLight(ctx: Ctx): void {
 
 export const RIFT_BOX: Box = { x: 480, y: 0, w: 960, h: HZ };
 
-// ——— the table: a slab of the hall's white marble, veined grey and gold; its front a step inlaid with a meander ———
+// ——— the table: slabs of the hall's white marble, each veined grey and gold; its front a step inlaid with a meander ———
 
 function table(ctx: Ctx, r: R): void {
   const f = ZS.front;
@@ -2822,9 +2827,9 @@ export const ZEUS: SceneSpec = {
     { id: 'sea', box: SEA_BOX, draw: sea },
     { id: 'vortex', box: VORTEX_BOX, stillOnly: true, draw: (c) => vortexStill(c) },
     { id: 'tearStill', box: TEAR_BOX, stillOnly: true, draw: (c) => riftTear(c) },
-    { id: 'riftGlow', box: RIFT_BOX, liveOnly: true, res: 0.5, draw: (c, r) => riftLight(c, r, 1) },
     { id: 'storm', box: STORM_BOX, motion: 'slot', draw: () => {} },
-    // (live, the tear is added over the turning vortex)
+    // (live, the rift's flare and its tear are added over the turning vortex: its light shines through the arms)
+    { id: 'riftGlow', box: RIFT_BOX, liveOnly: true, res: 0.5, draw: (c, r) => riftLight(c, r, 1) },
     { id: 'tear', box: TEAR_BOX, liveOnly: true, draw: (c) => riftTear(c) },
     { id: 'fallen', box: FALLEN_BOX, draw: fallen },
     { id: 'floorFar', box: FLOOR_FAR, draw: (c) => floor(c, FLOOR_FAR) },
@@ -2977,7 +2982,9 @@ registerKitScene(ZEUS, (k: KitLive) => {
 
   // ——— the vortex: its rings turning round the rift (the inner faster), squashed into the storm's ceiling ———
   const vortex = VORT_RINGS.map((_ring, i) => {
-    const key = k.tex('zs_vortex' + i, Math.round(VORTEX.R * 2 * VORT_RES), Math.round(VORTEX.R * 2 * VORT_RES), (c) => c.drawImage(vortexCanvas(i), 0, 0));
+    // (the painted ring itself is the texture: one canvas for the still and the live layer)
+    const key = 'zs_vortex' + i;
+    if (!sc.textures.exists(key)) sc.textures.addCanvas(key, vortexCanvas(i));
     const box = sc.add.container(VORTEX.x, VORTEX.y).setScale(1, VORTEX.sq);
     const img = sc.add.image(0, 0, key).setDisplaySize(VORTEX.R * 2, VORTEX.R * 2);
     box.add(img);
