@@ -27,8 +27,8 @@
 // where it's hit on a Phaser tween of its place (`PropState.at`, on the 'cloud' beat's rattle), and the peacock gems
 // circle the crown by an angle a scene timer turns (`Crown.ang`, on the 'crown' beat).
 //
-// Gameplay randomness is rng.play (through the kit's `rnd`), in the order it always drew; cosmetic randomness is the
-// view's.
+// Gameplay randomness is rng.play (through the kit's `rnd`); his lines are the core's cosmetic draws (rng.look, `say`);
+// the view's cosmetic randomness is its own.
 
 import { W } from '../../config';
 import { heatStats } from '../../data/heatEffects';
@@ -39,6 +39,7 @@ import { Bin } from './act2b';
 import type { FightGame } from './beats';
 import { type Brain, type PhaseCard, type PhaseShow, Every } from './brain';
 import { type Prop, type PropState, bossMove, heat, hitProp, rnd, shield, throwAtPeel } from './kit';
+import { say } from '../rng';
 import { SAFE_TOP, enterArena, entrance, hitSoft, once } from './nzkit';
 
 type G = FightGame;
@@ -259,7 +260,7 @@ const zeus = (): Brain<G> => {
   // ——— a thunderbolt hurled at the peel: smack it back at him ———
   const hurl = (f: Foot, g: G) => {
     const h = heat(g);
-    const line = rnd(['KNEEL!', 'FEEL MY WRATH!', 'CATCH!'])!;
+    const line = say(['KNEEL!', 'FEEL MY WRATH!', 'CATCH!'])!;
     zb(g, { beat: 'hurl', f, line });
     throwAtPeel(
       g,

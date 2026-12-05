@@ -115,6 +115,8 @@ export interface PerkArena {
   inWave(): boolean;
   /** A moment of slow motion (Volcano Calzone's eruption): the world's pace, so the core's. */
   dramatic(sec: number): void;
+  /** A centre banner (Nonna's Secret): the core's, as every one is (the NEW FOOT card waits for it). */
+  banner(big: string, small: string, kind: 'boss' | 'loc' | 'clear' | 'phase'): void;
   addClickable(c: { x: number; y: number; r: number; priority?: number; alive(): boolean; hit(): void }): void;
 }
 
@@ -1566,6 +1568,7 @@ export class PizzaPerkKit {
     if (!low) return;
     nonna.flags.nonnaAct = act;
     nonna.flags.nonnaUses = uses + 1;
+    this.a.banner("NONNA'S SECRET!", 'Every pizza back to full', 'clear');
     this.view.nonna();
     for (const p of this.a.alivePizzas()) {
       this.h.healPizza(p, p.maxSlices);

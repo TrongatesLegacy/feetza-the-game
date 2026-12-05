@@ -21,8 +21,8 @@
 // One thing a picture still decides, handed over as it always was (core-split debt): Thanfoot's sockets sit on
 // his foot as drawn, its squashes and stretches included (`Sock.scale`, filled in by the view).
 //
-// Gameplay randomness is rng.play (through the kit's `rnd`), in the order it always drew (Doomstomp's roar line and
-// last-ditch words included: they were always gameplay draws); cosmetic randomness is the view's.
+// Gameplay randomness is rng.play (through the kit's `rnd`); the words and numbers it only shows (Doomstomp's roar
+// line and last-ditch words, Lex's price) are the core's cosmetic draws (rng.look, `say`); the view's are its own.
 
 import { HOVER_Y, W } from '../../config';
 import { SOCKETS } from '../../content/art/act7';
@@ -31,7 +31,7 @@ import { FOOT_BY_ID } from '../../data/feet';
 import { usesMeter } from '../../game/abilities';
 import type { FootState } from '../foot';
 import type { PizzaState } from '../pizza';
-import { rng } from '../rng';
+import { rng, say } from '../rng';
 import { Bin } from './act2b';
 import type { FightGame } from './beats';
 import { type Brain, Every } from './brain';
@@ -228,7 +228,7 @@ const lexlugtoe = (): Brain<G> => {
       priceT += dt;
       if (priceT > 3) {
         priceT = 0;
-        lx.price += 1 + Math.floor(rng.play() * 3);
+        lx.price += 1 + Math.floor(rng.look() * 3);
       }
       acquire.every = h.cooldown(f.phase >= 2 ? 9 : 10);
       if (acquire.tick(dt) && g.inWave()) {
@@ -339,7 +339,7 @@ const doomstomp = (): Brain<G> => {
     // the roar line waits for the RAMPAGE! callout to clear (they sat on top of each other)
     dmBeat(g, { beat: 'rampage', f });
     g.clock.after(1100, () => {
-      if (f.alive) dmBeat(g, { beat: 'roarLine', f, line: rnd(['DOOMSTOMP SMASH!', 'RAAAARGH!', 'MORE PIZZA FOR DOOMSTOMP!'])! });
+      if (f.alive) dmBeat(g, { beat: 'roarLine', f, line: say(['DOOMSTOMP SMASH!', 'RAAAARGH!', 'MORE PIZZA FOR DOOMSTOMP!'])! });
     });
     // the tell: he paws the table (spikes glow red); 4 smacks stop the charge
     windup(g, f, h.windup(1.6), 'RAMPAGE!', h.hits(4), () => {
@@ -517,6 +517,7 @@ const doomstomp = (): Brain<G> => {
           st.dazedT = 0;
           stopMoves(f);
           f.puppet = true;
+          g.banner('FINISH IT!', 'Peel Slam or your peel ability', 'phase', 'He only goes down to your signature move · Smack him to fill the meter, then use it');
           dmBeat(g, { beat: 'dazed', f });
           g.clock.tween({ targets: f, y: (f.hoverY ?? HOVER_Y) + 120, duration: 500, ease: 'Bounce.Out' });
           dmBeat(g, { beat: 'dazedStars', f });
@@ -531,6 +532,7 @@ const doomstomp = (): Brain<G> => {
         const limit = h.rank === 0 ? 9 : 12;
         if (st.dazedT > limit && !st.lastDitch) {
           st.lastDitch = 5;
+          g.banner('LAST-DITCH!', 'Five smacks will do it', 'phase', 'Your peel has no finisher ready · Smack him five times to finish him');
           dmBeat(g, { beat: 'lastDitch' });
         }
         return;
@@ -556,7 +558,7 @@ const doomstomp = (): Brain<G> => {
       if (st.dazed) {
         if (st.lastDitch > 0) {
           st.lastDitch--;
-          dmBeat(g, { beat: 'lastDitchHit', f, word: rnd(['POW!', 'BAM!', 'WHAM!'])! });
+          dmBeat(g, { beat: 'lastDitchHit', f, word: say(['POW!', 'BAM!', 'WHAM!'])! });
           if (st.lastDitch <= 0) {
             st.allow = true;
             g.combat.damageFoot(f, f.hp + 1000);
@@ -662,6 +664,7 @@ const ultoe = (): Brain<G> => {
       f.target = host.target;
       f.setState('hover');
       host.brain.dying = true;
+      host.hidden = true;
       ulBeat(g, { beat: 'hostGone', host });
       host.die();
       const shell = g.waves.spawn('ultodrone', old.target ?? null, old.x);
@@ -876,6 +879,7 @@ const thanfoot = (): Brain<G> => {
     if (snapping) {
       snapping = false;
       snapCancel?.();
+      g.banner('SNAP STOPPED!', 'One stone short', 'clear');
       thBeat(g, { beat: 'snapStopped' });
     }
   };
@@ -944,6 +948,7 @@ const thanfoot = (): Brain<G> => {
     const sec = h.windup(3);
     // the sock blazes and the screen darkens towards the snap
     const sn: Snap = { sec };
+    g.banner('THE SNAP!', 'Knock out a stone to stop it', 'phase', 'All six stones are in · Knock any one out before he snaps');
     thBeat(g, { beat: 'snapWind', f, sn });
     const ev = g.clock.after(sec * 1000, () => {
       thBeat(g, { beat: 'snapGlowGone', sn });

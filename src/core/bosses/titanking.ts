@@ -766,6 +766,7 @@ const titanking = (): TitanBrain => {
     // drags along the table, left to right
     const rp: Rip = { p, e: { x: p.anchor[0], y: p.anchor[1] }, y0: H - 70 };
     const e = rp.e;
+    g.banner('TIME’S UP!', 'The Titan rips his chain from the wall', 'boss');
     tell(g, { beat: 'rip', f, rp, tk });
     const sx = p.s < 0 ? -200 : W + 200;
     const sx1 = p.s < 0 ? W + 260 : -260;
@@ -839,6 +840,7 @@ const titanking = (): TitanBrain => {
       raiseShield(f, g);
       bossMove(g, f, 'THE TITAN’S SHIELD', SHIELD_INFO);
       tell(g, { beat: 'shieldBanner', f, tk, info: SHIELD_INFO });
+      g.clock.after(1100, () => f.alive && tk.p3?.part === 'B' && g.banner('UNCHAINED!', 'He raises his shield', 'phase', SHIELD_INFO));
       hourT.t = 6;
       devourT.t = 9;
     });

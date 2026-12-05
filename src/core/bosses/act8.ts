@@ -126,6 +126,7 @@ const fenrir = (): Brain<G> => {
     loose = true;
     strain = 0;
     const h = heat(g);
+    g.banner('FENRIR IS LOOSE!', 'Smack the fallen links to bind it again', 'phase');
     fnBeat(g, { beat: 'loose', f, ankleY: ankleOf(f) });
     f.puppet = true;
     f.setState('hover');
@@ -166,6 +167,7 @@ const fenrir = (): Brain<G> => {
     race?.mark?.gone();
     race = null;
     const h = heat(g);
+    g.banner('BOUND AGAIN!', 'It’s stunned: hit it now', 'clear');
     fnBeat(g, { beat: 'rebound', f });
     f.puppet = false;
     f.vy = -200;
@@ -494,6 +496,7 @@ const thrym = (): Brain<G> => {
   const seal = (f: Foot, g: G) => {
     if (sealed) return;
     const h = heat(g);
+    g.banner('THE FORTRESS IS SEALED!', 'Smash the keystone to break it', 'phase');
     thBeat(g, { beat: 'sealed' });
     // the blocks lock into a wall (no longer smackable one by one)
     for (const s of slots) {
@@ -933,6 +936,7 @@ const surtr = (): Brain<G> => {
     if (!sword || sword.countered) return;
     sword.countered = true;
     const h = heat(g);
+    g.banner('PARRIED!', 'The sword shatters', 'clear');
     suBeat(g, { beat: 'parried', s: sword });
     g.dramatic(0.8);
     suBeat(g, { beat: 'swordShatter', s: sword });

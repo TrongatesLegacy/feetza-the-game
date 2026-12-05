@@ -163,6 +163,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
     if (boss) {
       const id = plan.boss!;
       // (Xerxes's war band marches in ahead of him; see also his howTo)
+      g.bannerShown(!!plan.band);
       g.look.bossIncoming(id, !!plan.band);
       g.bossPending = true;
       g.clock.after(2600, () => this.spawnBoss(id, devBoss?.hp));
@@ -170,8 +171,13 @@ export class Waves<F extends FootState, P extends PizzaState> {
     } else {
       if (locChanged && n > 1) {
         // a new act opens with its name; any other new stage with the place's
+        g.bannerShown();
         g.look.newPlace(n, loc, isActStart(n));
-        g.clock.after(2300, () => g.look.waveBanner(n, this.waveSubtitle(n)));
+        g.clock.after(2300, () => {
+          g.bannerShown();
+          g.bannerShown();
+      g.look.waveBanner(n, this.waveSubtitle(n));
+        });
         g.clock.after(2300, () => (g.waveActive = true));
         g.look.preload(n);
         return;
@@ -259,8 +265,8 @@ export class Waves<F extends FootState, P extends PizzaState> {
     g.flow.introCard('mini', () => {
       // its first phase's card (the first time), then a short banner; or the banner that explains the move
       if (mv && f.alive) {
-        if (!g.flow.phaseCard(f, () => f.alive && g.look.banner('MINI-BOSS!', `${t.name} · ${mv.name}`, 'boss'))) g.look.banner('MINI-BOSS!', `${t.name} · ${mv.name}`, 'boss', mv.info);
-      } else g.look.banner('MINI-BOSS!', t.name, 'boss');
+        if (!g.flow.phaseCard(f, () => f.alive && g.banner('MINI-BOSS!', `${t.name} · ${mv.name}`, 'boss'))) g.banner('MINI-BOSS!', `${t.name} · ${mv.name}`, 'boss', mv.info);
+      } else g.banner('MINI-BOSS!', t.name, 'boss');
     });
   }
 
@@ -317,7 +323,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
       g.kit.shinySpawned();
     }
     // first sighting: a NEW FOOT card with its ability and how to beat it
-    if (markFootSeen(type.id) && !type.boss) g.host.newFootCard(type);
+    if (markFootSeen(type.id) && !type.boss) g.newFootCard(type);
     return f;
   }
 
@@ -384,7 +390,10 @@ export class Waves<F extends FootState, P extends PizzaState> {
       const band = plan.band;
       const inBand = !!band && plan.queue.length <= band.at && plan.queue.length > band.at - band.size;
       // (in a boss wave the BOSS INCOMING banner has already called it out)
-      if (band && plan.queue.length === band.at && !g.minionPool) g.look.warBand(!!plan.boss);
+      if (band && plan.queue.length === band.at && !g.minionPool) {
+        if (!plan.boss) g.bannerShown();
+        g.look.warBand(!!plan.boss);
+      }
       let id = plan.queue.shift()!;
       // during some boss fights the only feet are the boss's own kind
       if (g.minionPool) id = pick(g.minionPool);
@@ -489,7 +498,8 @@ export class Waves<F extends FootState, P extends PizzaState> {
     if (g.alivePizzas().some((p) => p.flags.crowned)) save.pizzaWaves[CROWN_ID] = (save.pizzaWaves[CROWN_ID] ?? 0) + 1;
     const eqId = g.peelId;
     save.peelBest[eqId] = Math.max(save.peelBest[eqId] ?? 0, n);
-    g.host.peelAchievementsSoon();
+    // new peels unlocked (their toasts) a moment after the clear, on the game clock
+    g.clock.after(1200, () => g.earnPeels());
     const boss = isBossWave(n);
     if (g.tutorial) {
       g.tutorial = false;
@@ -510,6 +520,7 @@ export class Waves<F extends FootState, P extends PizzaState> {
     g.kit.waveEnd(boss);
     const crustNote = boss && g.lastBossCrusts ? ` · +${g.lastBossCrusts} Golden Crusts` : perfect ? ' · no slices lost' : '';
     g.lastBossCrusts = 0;
+    g.bannerShown();
     g.look.waveCleared(boss, perfect, bonus, crustNote);
     // regrowth
     const st = g.run.stats;

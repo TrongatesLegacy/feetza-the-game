@@ -9,6 +9,8 @@ import { Trait, type TraitId, type TraitNums } from '../effects/trait';
 import type { GameClock } from './clock';
 import type { PizzaState } from './pizza';
 import { rng } from './rng';
+import { styleFor } from '../art/style/registry';
+import { CX } from '../art/feetCommon';
 
 /** Where a foot is in its stomp: coming in, hovering, diving, stomping, lifting off, dying or gone. */
 export type FootMode = 'enter' | 'hover' | 'descend' | 'stomp' | 'lift' | 'dying' | 'gone';
@@ -37,18 +39,45 @@ export interface FootShape {
   readonly legWidth: number;
 }
 
-/** A guard foot's shield piece as it leaves the foot whole (its texture and where it is on screen): handed to the
- *  foot's own throw (FootState.guardCatch). */
-export interface GuardSnap {
+/** A guard foot's shield piece's picture (src/game/guardShield.ts): its face's and underside's textures, and their
+ *  pixels per design px (the picture's scale is the snap's divided by it). */
+export interface GuardPic {
   key: string;
   back: string;
+  px: number;
+}
+
+/** A guard foot's shield piece as it leaves the foot whole: where it is and its size (data: where it rests on the foot,
+ *  never where the drawn rig holds it this frame, so a seed flings it from the same place with a view or without
+ *  one), and its picture. Handed to the foot's own throw (FootState.guardCatch). */
+export interface GuardSnap extends GuardPic {
   x: number;
   y: number;
   scale: number;
   rot: number;
-  /** Its face's and underside's textures' widths (a thrown tray's hit shape is as wide as the face showing). */
+  /** Its face's and underside's widths in design px (a thrown tray's hit shape is as wide as the face showing). */
   kw: number;
   bw: number;
+}
+
+/** The shield texture's padding round its style's box (design px: src/game/guardShield.ts PAD). */
+export const SHIELD_PAD = 12;
+
+/** Where a guard foot's shield rests on it, from its style's box at the foot's scale (null: no shield piece), and
+ *  whether it's a silver tray (knocked off whole instead of shattering). */
+export function guardRest(f: FootState): (Omit<GuardSnap, keyof GuardPic> & { silver: boolean }) | null {
+  const def = styleFor(f.type.id)?.shield;
+  if (!def) return null;
+  const w = def.box.w + 2 * SHIELD_PAD;
+  return { x: f.x + (def.box.x + def.box.w / 2 - CX) * f.scale, y: f.y + (def.box.y + def.box.h / 2 - f.shape.footHeight) * f.scale, scale: f.scale, rot: 0, kw: w, bw: w, silver: def.material === 'silver' };
+}
+
+/** The shield's snap: its rest and its picture (none with no view). */
+function guardSnap(f: FootState, pic: GuardPic | null | undefined): GuardSnap | null {
+  const rest = guardRest(f);
+  if (!rest) return null;
+  const { silver: _silver, ...at } = rest;
+  return { ...at, key: pic?.key ?? '', back: pic?.back ?? '', px: pic?.px ?? 1 };
 }
 
 /** The shield's picture and badge (src/game/guardShield.ts), as the rules see it: told what happens to the shield. */
@@ -58,18 +87,18 @@ export interface GuardLook {
   chipped(): void;
   /** Automatic damage glanced off the raised shield: true if it showed (a ting and a shiver, throttled). */
   deflected(): boolean;
-  /** It's broken: its pieces burst off, or (a silver tray) it's knocked off whole: where it is and how it looks, for
-   *  the foot's own throw (guardCatch) or to spin away (flyOff); null for a shield that shatters. */
-  broke(): GuardSnap | null;
+  /** It's broken: its pieces burst off, or (a silver tray) it's knocked off whole: its picture, for the foot's own
+   *  throw (guardCatch) or to spin away (flyOff). */
+  broke(): GuardPic | null;
   /** A tray knocked off whole with nothing to catch it: it spins up and away. */
   flyOff(snap: GuardSnap): void;
-  /** The shield leaves the foot whole (guardAway): where it is and how it looks, or null. */
-  away(): GuardSnap | null;
+  /** The shield leaves the foot whole (guardAway): its picture. */
+  away(): GuardPic | null;
   /** A new shield is handed over from (x, y) on screen (guardRestore), or just raised. */
   receive(from?: { x: number; y: number; k?: number }): void;
   /** A raging foot rears back with its shield (gods.ts), then throws it: where it leaves from, or null. */
   windup(): void;
-  throwOff(): { key: string; x: number; y: number; scale: number } | null;
+  throwOff(): GuardPic | null;
   /** Done with shields: the badge says RAGE. */
   rage(): void;
   /** Hide its leg badge while another one stands in (a friendly zombie's: src/core/outbreak.ts). */
@@ -266,6 +295,9 @@ export class FootState {
   private hopped = false;
   /** Sandy: buried (untouchable) while hovering. */
   buried = false;
+  /** Off the field for its fight (Cerberus waiting while his heads fight, the Jokester in his box, the Ultoe's host
+   *  gone): its picture is hidden, and the lanes don't count where it is. */
+  hidden = false;
   /** Seconds the foot stays visible after being revealed (Mime). */
   revealT = 0;
   /** Tips stolen by a Thief, returned when it is smacked down. */
@@ -515,9 +547,10 @@ export class FootState {
     this.guardFetchT = -1;
     this.guardWarned = false;
     this.guardOpen = 0;
-    const snap = this.guardFx?.broke() ?? null;
+    const pic = this.guardFx?.broke();
     // a silver tray knocked off whole: into the foot's own throw (Waiter Walt's fling, the Head Waiter's toss), or it
     // spins away
+    const snap = guardRest(this)?.silver ? guardSnap(this, pic) : null;
     if (snap) {
       if (this.guardCatch) this.guardCatch(snap);
       else this.guardFx?.flyOff(snap);
@@ -537,7 +570,7 @@ export class FootState {
     this.guardFetchT = -1;
     this.guardWarned = false;
     this.guardOpen = 0;
-    return this.guardFx?.away() ?? null;
+    return guardSnap(this, this.guardFx?.away());
   }
 
   /** A new shield handed over (a delivery waiter's tray): at full strength at once, swung into place from `from` (a

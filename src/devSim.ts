@@ -153,6 +153,11 @@ function clearWindows(g: AnyScene): boolean {
   if (click('.swap2 .swapfoot .btn.green')) return true;
   // the second chance offer: decline (it costs crusts the sim doesn't spend)
   if (click('.second .btn.cream')) return true;
+  // the ending: skipped at once (as Node's bot skips it), its victory screen next
+  if (g.skipEnding) {
+    g.skipEnding();
+    return true;
+  }
   if (g.core.inUpgrade && !g.core.shop.cur && g.actEl) {
     const b = g.actEl.querySelector('.v-choice .btn.green') as HTMLElement | null;
     if (b) return b.click(), true;
@@ -229,14 +234,14 @@ export async function simRun(game: Phaser.Game, o: SimOpts, start: (opts: Record
     }
     game.scene.add('Game', GameScene, false);
     for (const k of game.scene.getScenes(true).map((x) => x.sys.settings.key)) if (k !== 'Game') game.scene.stop(k);
-    // (the parity check's: the gameplay stream on its own generator, apart from the page's Math.random)
-    if (opts.stream === 'own') rng.own(opts.seed);
+    // (the run's streams start from its seed as the scene sets the run up: src/core/rng.ts)
+    rng.pin(opts.seed);
     start({ heat: opts.heat, intros: false, seed: opts.seed, ...(opts.from ? { wave: opts.from, kit: true } : opts.lineup?.length ? { lineup: opts.lineup } : {}) });
     return await playSim(host, opts);
   } finally {
     // leave the game quiet for the next run, and put the browser's save back
     window.removeEventListener('error', onErr);
-    rng.own(null);
+    rng.pin(null);
     clock.uninstall();
     Object.assign(loop, loopBefore);
     game.loop.wake();

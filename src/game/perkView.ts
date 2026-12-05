@@ -1577,7 +1577,6 @@ export class PerkView implements PerkLook {
   }
 
   nonna(): void {
-    this.a.banner("NONNA'S SECRET!", 'Every pizza back to full', 'clear');
     this.a.sfx('sfx_heal');
     this.a.sfx('sfx_levelup', { volume: 0.6 });
   }

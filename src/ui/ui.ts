@@ -662,9 +662,9 @@ class Hud {
     this.toasts.classList.toggle('faded', on);
   }
 
-  /** NEW FOOT card on first sighting: name, abilities and how to beat it. */
-  /** Returns how long (ms) until the card actually shows. */
-  newFoot(img: string, f: FootType, label: string): number {
+  /** NEW FOOT card on first sighting: name, abilities and how to beat it. It shows in `wait` ms: once the centre banner
+   *  on screen has gone, so the two never overlap (the core keeps the banners' time: src/core/game.ts newFootCard). */
+  newFoot(img: string, f: FootType, label: string, wait: number): void {
     this.newFootEl?.remove();
     const chips = h('div', { class: 'nf-traits' }, ...f.traits.filter((t) => t !== Trait.Tiny).slice(0, 3).map((t) => h('span', { class: 'chip' }, TRAIT_INFO[t])));
     const el = h(
@@ -676,8 +676,6 @@ class Hud {
       tellFor(f) ? h('div', { class: 'nf-tell' }, h('b', {}, 'Watch for: '), tellFor(f)!) : null,
     );
     this.newFootEl = el;
-    // it waits for a centre banner (WAVE N · New: …) to finish, so the two never overlap
-    const wait = Math.max(0, this.bannerUntil - performance.now());
     setTimeout(() => {
       if (this.newFootEl !== el) return;
       // the new-foot card joins the one notification stack (bottom left), at its foot
@@ -687,7 +685,6 @@ class Hud {
         setTimeout(() => el.remove(), 300);
       }, 5200);
     }, wait);
-    return wait;
   }
 
   setFps(n: number): void {

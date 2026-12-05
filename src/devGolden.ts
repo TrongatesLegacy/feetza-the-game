@@ -17,6 +17,7 @@ import { save } from './systems/save';
 import { Rarity } from './data/rarity';
 import { PizzaId } from './data/pizzaNames';
 import { Section, STAT_DEFS } from './effects/stats';
+import { rng as streams } from './core/rng';
 
 type AnyScene = Phaser.Scene & Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -134,6 +135,8 @@ export function goldenRun(g: AnyScene): Record<string, Record<string, number> & 
   try {
     builds.forEach((b, i) => {
       Math.random = rng(1000 + i);
+      // (the gameplay stream: Arcobaleno's and Mystery Meat's picks, on the same sequence)
+      streams.start(1000 + i);
       const r = g.core.run;
       r.heat = b.heat ?? 'regular';
       setRunHeat(r.heat);

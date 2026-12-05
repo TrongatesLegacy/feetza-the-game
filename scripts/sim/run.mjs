@@ -70,9 +70,6 @@ const quiet = !!arg('quiet', false);
 const trace = Number(arg('trace', 0));
 const idleFrom = Number(arg('idle-from', 0));
 const shopMode = String(arg('shop', 'rarity'));
-// the parity check's: the gameplay stream on a generator of its own, apart from the page's Math.random (src/core/bot.ts
-// SimOpts.stream: 'own'; 'page' is the game's)
-const stream = arg('stream', '');
 // Vite's dependency cache (default: node_modules/.vite); give a separate one when several checkouts share node_modules
 const cacheDir = arg('cache-dir', process.env.SIM_CACHE_DIR ?? '');
 // how the bot plays (src/devSim.ts SimOpts.bot): full, light (a smack every --light-rate ms) or idle (never smacks)
@@ -100,7 +97,7 @@ if (argv.includes('--help')) {
   console.log(`npm run sim -- [--heat mild,regular,hot,extrahot,inferno] [--runs N] [--waves N] [--peel id,id]
                  [--node] [--workers N] [--seed N] [--accuracy 0..1] [--dt ms] [--profile fresh|veteran] [--check]
                  [--from wave] [--shop rarity|auto] [--idle-from wave] [--bot full,light,idle] [--light-rate ms]
-                 [--stream page|own] [--jobs file.json] [--out dir]
+                 [--jobs file.json] [--out dir]
                  [--momentum floor=0.15,drain=6,grace=2.5,smackGain=0.6,slamGain=1]`);
   process.exit(0);
 }
@@ -112,7 +109,7 @@ for (const heat of heats)
   for (const peel of peels)
     for (const bot of bots)
       for (let i = 0; i < runs; i++) {
-        const job = { seed: seedBase + i, heat, peel, waves, accuracy, dt, profile, ...(trace ? { trace } : {}), ...(idleFrom ? { idleFrom } : {}), ...(from ? { from } : {}), ...(lineup.length ? { lineup } : {}), ...(enhance ? { enhance } : {}), ...(Object.keys(toppings).length ? { toppings } : {}), shop: shopMode, bot, lightRate, ...(Object.keys(momentum).length ? { momentum } : {}), ...(stream ? { stream } : {}) };
+        const job = { seed: seedBase + i, heat, peel, waves, accuracy, dt, profile, ...(trace ? { trace } : {}), ...(idleFrom ? { idleFrom } : {}), ...(from ? { from } : {}), ...(lineup.length ? { lineup } : {}), ...(enhance ? { enhance } : {}), ...(Object.keys(toppings).length ? { toppings } : {}), shop: shopMode, bot, lightRate, ...(Object.keys(momentum).length ? { momentum } : {}) };
         jobs.push(job);
       }
 // (--jobs <file>: a fixed list of runs instead, each a job as above with the defaults filled in: sim:parity's)

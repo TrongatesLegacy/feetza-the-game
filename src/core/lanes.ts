@@ -89,7 +89,7 @@ export class Lanes<F extends FootState, P extends PizzaState> {
   bossReach(o: F): { lo: number; hi: number; xs: number[] } {
     const half = o.shape.halfWidth * o.scale;
     const to = o.laneX ?? o.target?.x ?? o.x;
-    const xs = o.y > -20 && this.g.host.shown(o) ? [o.x, to] : [to];
+    const xs = o.y > -20 && !o.hidden ? [o.x, to] : [to];
     return { lo: Math.min(...xs) - half, hi: Math.max(...xs) + half, xs };
   }
 

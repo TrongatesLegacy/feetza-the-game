@@ -81,14 +81,13 @@ export interface Whirlpool {
   t: number;
 }
 
-/** The Signal in the night sky: where it is and how strongly it shows (the view fades and drifts it). */
+/** The Signal in the night sky: where it is and how strongly it shows (it fades and drifts on the game clock). */
 export interface Signal {
   at: { x: number; y: number; alpha: number };
   done: boolean;
 }
 
-/** The events' pictures and sounds. None changes state, but for the Signal's fade and drift (a hand-off, on Phaser's
- *  time in the browser as it always was). */
+/** The events' pictures and sounds. None changes state. */
 export interface EventsLook<F extends FootState> {
   /** A flyer (or a sighting) appears at its start. */
   flyerIn(fl: Flyer): void;
@@ -109,12 +108,17 @@ export interface EventsLook<F extends FootState> {
   charybdisTick(w: Whirlpool, dt: number, pull: number, feet: readonly F[]): void;
   charybdisHit(w: Whirlpool): void;
   charybdisGone(w: Whirlpool, feet: readonly F[]): void;
-  /** The Signal shows: the view fades `at.alpha` in and out and drifts `at.x` (the hand-off). */
+  /** The Signal shows; it faded or drifted (`at`); it was found; it faded out unfound. */
   signalIn(s: Signal): void;
+  signalAt(s: Signal): void;
   signalFound(s: Signal): void;
+  signalGone(s: Signal): void;
   /** A new run: whatever was showing has gone with the last one. */
   reset(): void;
 }
+
+/** How long the Signal shows, fades included (ms on the game clock). */
+const SIGNAL_MS = 6000;
 
 export class WaveEvents<F extends FootState, P extends PizzaState> {
   constructor(private g: Game<F, P>) {}
@@ -516,6 +520,22 @@ export class WaveEvents<F extends FootState, P extends PizzaState> {
     const y = 110 + rng.play() * 60;
     const s: Signal = { at: { x, y, alpha: 0 }, done: false };
     this.look.signalIn(s);
+    // it fades in (0.9 s), shows (4.2 s), fades out (0.9 s), drifting 40 px right all the while
+    const st = { t: 0 };
+    g.clock.tween({
+      targets: st,
+      t: 1,
+      duration: SIGNAL_MS,
+      onUpdate: () => {
+        const ms = st.t * SIGNAL_MS;
+        s.at.x = x + 40 * st.t;
+        s.at.alpha = ms < 900 ? (0.75 * ms) / 900 : ms < SIGNAL_MS - 900 ? 0.75 : (0.75 * (SIGNAL_MS - ms)) / 900;
+        if (!s.done) this.look.signalAt(s);
+      },
+      onComplete: () => {
+        if (!s.done) this.look.signalGone(s);
+      },
+    });
     g.addClickable({
       get x() {
         return s.at.x;

@@ -239,7 +239,6 @@ choreo<DoomBeat<Foot, Pizza>>('doomstomp', {
   dazed: ({ f }, v) => {
     f.tint(null);
     v.sfx('sfx_doomstomp_dazed');
-    v.banner('FINISH IT!', 'Peel Slam or your peel ability', 'phase', 'He only goes down to your signature move · Smack him to fill the meter, then use it');
     v.sc.tweens.add({ targets: f.root, angle: -14, duration: 400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
   },
   dazedStars: ({ f }, v) => {
@@ -253,7 +252,7 @@ choreo<DoomBeat<Foot, Pizza>>('doomstomp', {
     stars.get(f)?.setPosition(f.x, f.cy - 150);
   },
   nudge: ({ f }, v) => v.quip(f.x, f.cy - 210, 'USE YOUR SIGNATURE MOVE!', '#ffd23f', 38),
-  lastDitch: (_e, v) => v.banner('LAST-DITCH!', 'Five smacks will do it', 'phase', 'Your peel has no finisher ready · Smack him five times to finish him'),
+  lastDitch: () => {},
   lastDitchHit: ({ f, word }, v) => impactWord(v, f.cx, f.cy - 60, 1, word),
   charged: ({ f }, v) => v.fx.glint(f.cx + (crand() - 0.5) * 80, f.cy),
   starsGone: ({ f }) => dropStars(f),
@@ -462,7 +461,6 @@ choreo<ThanfootBeat<Foot, Pizza>>('thanfoot', {
   },
   snapWind: ({ f, sn }, v) => {
     v.sfx('sfx_thanfoot_snapwind');
-    v.banner('THE SNAP!', 'Knock out a stone to stop it', 'phase', 'All six stones are in · Knock any one out before he snaps');
     bubble(v, 'I AM INEVITABLE.', f, 2200);
     // the sock blazes and the screen darkens towards the snap
     const glow = v.sc.add.image(f.cx, f.cy - 60, 'glow').setTint(0xffe08a).setBlendMode(Phaser.BlendModes.ADD).setScale(2).setAlpha(0.2);
@@ -470,7 +468,7 @@ choreo<ThanfootBeat<Foot, Pizza>>('thanfoot', {
     v.sc.tweens.add({ targets: glow, scale: 5, alpha: 0.75, duration: sn.sec * 1000 });
     snapGlows.set(sn, glow);
   },
-  snapStopped: (_e, v) => v.banner('SNAP STOPPED!', 'One stone short', 'clear'),
+  snapStopped: () => {},
   snapCancelled: ({ sn }, v) => {
     const glow = snapGlows.get(sn);
     if (!glow) return;

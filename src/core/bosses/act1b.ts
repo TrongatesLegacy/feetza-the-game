@@ -3,9 +3,8 @@
 // on the game clock, its props core clickables, its outcomes commands on the game; each moment it names is a beat
 // (`<Fight>Beat` below) whose choreography is src/game/view/bosses/act1b.ts.
 //
-// Gameplay randomness is rng.play (through the kit's `rnd`), in the order it always drew; cosmetic randomness is the
-// view's, but for one leak kept as it was: the T-Rex's frightened feet leave the table after a delay the view draws
-// (`flee`'s `delay`: core-split debt).
+// Gameplay randomness is rng.play (through the kit's `rnd`), the T-Rex's frightened feet's moment to leave included;
+// cosmetic randomness is the view's.
 
 import type { ClockTween } from '../clock';
 import type { FootState } from '../foot';
@@ -252,7 +251,7 @@ export interface Dino<P = PizzaState> {
 }
 
 export type TrexBeat<F = FootState, P = PizzaState> =
-  /** A foot that isn't a dino runs off (`delay`: ms before it goes, filled in by the view). */
+  /** A foot that isn't a dino runs off (`delay`: ms before it goes). */
   | { beat: 'flee'; o: F; delay: number }
   | { beat: 'hungry'; p: P }
   /** A dino pops in (its shadow and run line); its prop is up; where it is now; dust as it runs; knocked out; a chomp. */
@@ -490,10 +489,9 @@ const trex = (): Brain<G> => {
         for (const o of g.feet) {
           if (!o.alive || o.isBossLike || o.type.id === 'dino') continue;
           o.setState('dying');
-          // (the view picks the moment it goes: a look's draw, as it always was)
-          const e: Extract<TrexBeat, { beat: 'flee' }> = { beat: 'flee', o, delay: 0 };
-          trBeat(g, e);
-          g.clock.tween({ duration: 600, delay: e.delay, ease: 'Back.In', onComplete: () => o.destroy() });
+          const delay = rng.play() * 300;
+          trBeat(g, { beat: 'flee', o, delay });
+          g.clock.tween({ duration: 600, delay, ease: 'Back.In', onComplete: () => o.destroy() });
         }
       }
       if (!g.inWave()) return;

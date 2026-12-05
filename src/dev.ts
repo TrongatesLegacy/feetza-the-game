@@ -4,13 +4,16 @@ import type { HeatId } from './data/difficulty';
 import type { RunSnapshot } from './game/snapshot';
 import { phaseCardsMuted, save } from './systems/save';
 import { PizzaId } from './data/pizzaNames';
+import { rng } from './core/rng';
 
 type AnyScene = Phaser.Scene & Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 let realRandom = Math.random;
 
-/** Replace Math.random with a seeded generator (mulberry32). seed(null) restores it. */
+/** Seed the runs: the game's random streams (src/core/rng.ts: every run from now on starts from n) and Math.random
+ *  (a seeded generator, mulberry32: the page's own draws). seed(null) restores both. */
 function seed(n: number | null): void {
+  rng.pin(n);
   if (n === null) {
     Math.random = realRandom;
     return;

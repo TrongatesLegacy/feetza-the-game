@@ -5,7 +5,6 @@
 
 import Phaser from 'phaser';
 import { W } from '../config';
-import { aliasTweens } from '../core/clock';
 import { CHARYBDIS, SIGHTING_PATH, type Chest, type EventsLook, type Flyer, type FlyerId, type Signal, type Whirlpool } from '../core/events';
 import type { SightingId } from './heroGoals';
 import { crand } from '../systems/cosmeticRandom';
@@ -238,24 +237,15 @@ export function eventsLook(a: Arena): EventsLook<Foot> {
       // behind the feet, in the sky
       a.underLayer.add(img);
       signals.set(s, img);
-      // (where it is and how strongly it shows: state the smack reads; the picture follows it. Its fade and drift run
-      // on Phaser's time still, as they always have)
-      const at = s.at;
-      aliasTweens(img, at);
-      sc.tweens.add({
-        targets: at,
-        alpha: 0.75,
-        duration: 900,
-        yoyo: true,
-        hold: 4200,
-        onUpdate: () => img.active && img.setAlpha(at.alpha),
-        onComplete: () => {
-          if (s.done) return;
-          img.destroy();
-          signals.delete(s);
-        },
-      });
-      sc.tweens.add({ targets: at, x: x + 40, duration: 6000, onUpdate: () => img.active && (img.x = at.x) });
+    },
+    // (where it is and how strongly it shows: the core's, on the game clock; the picture follows it)
+    signalAt: (s) => {
+      const img = signals.get(s);
+      if (img?.active) img.setAlpha(s.at.alpha).setX(s.at.x);
+    },
+    signalGone: (s) => {
+      signals.get(s)?.destroy();
+      signals.delete(s);
     },
     reset: () => {
       flyers.clear();

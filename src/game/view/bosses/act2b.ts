@@ -573,7 +573,6 @@ choreo<PhantomKingBeat<Foot, Pizza>>('phantomking', {
   },
   curse: (_e, v) => v.sfx('sfx_phantomking_curse'),
   exorcised: (_e, v) => {
-    v.banner('EXORCISED!', 'The curse is broken', 'clear');
     v.sfx('sfx_phantomking_exorcise');
   },
 });

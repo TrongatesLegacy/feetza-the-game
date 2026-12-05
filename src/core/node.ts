@@ -17,7 +17,7 @@
 //   after a wave clears); the scene's frame is played as its update plays it (nodeFrame). Every foot is shown and the
 //   next stage's art always ready. What still differs from the browser is listed in .claude/plans/core-split.md.
 
-import { FOOT_DISPLAY, FootState, type GuardLook, type GuardSnap } from './foot';
+import { FOOT_DISPLAY, FootState, type GuardLook } from './foot';
 import { Game, type GameHost, type GameLook } from './game';
 import { PizzaState } from './pizza';
 import { heroKitHost, outbreakHost, perkKitArena, perkKitHost, runView, throwsHost, toppingKitHost } from './hosts';
@@ -49,8 +49,6 @@ import { applyDevStart, playSim, simDefaults, simProfile, type SimHost, type Sim
 // (the sim's defaults, for scripts/sim/run.mjs: an errored run's options, as a played one's)
 export { simDefaults } from './bot';
 import { footShape } from '../art/feetArt';
-import { CX } from '../art/feetCommon';
-import { styleFor } from '../art/style/registry';
 import { Trait } from '../effects/trait';
 import { typeHas } from '../data/footTraits';
 import '../content/footKinds';
@@ -139,22 +137,15 @@ export interface NodeStart {
   endlessPlus?: boolean;
   /** A saved run resumed in its shop (its heat and its peel are the save's, as the scene resumes one). */
   snapshot?: RunSnapshot;
+  /** The run's seed (its random streams', src/core/rng.ts; default: the pinned seed, else a fresh one). */
+  seed?: number;
 }
 
-/** A guard foot's shield with no picture: a silver tray knocked off or thrown is handed to the core from where it
- *  rests on the foot (its style's box, at the foot's scale), not where the drawn rig holds it this frame (the
- *  view's GuardSnap: src/game/guardShield.ts). Its widths are the box's with the texture's padding. */
-function nodeGuard(f: FootState): GuardLook {
-  const def = styleFor(f.type.id)?.shield;
-  const snap = (): GuardSnap | null => {
-    if (!def) return null;
-    const w = def.box.w + 2 * SHIELD_PAD;
-    return { key: '', back: '', x: f.x + (def.box.x + def.box.w / 2 - CX) * f.scale, y: f.y + (def.box.y + def.box.h / 2 - f.shape.footHeight) * f.scale, scale: f.scale, rot: 0, kw: w, bw: w };
-  };
-  return nullLook<GuardLook>({ away: snap, broke: () => (def?.material === 'silver' ? snap() : null), deflected: () => false, throwOff: () => null });
+/** A guard foot's shield with no picture: a silver tray knocked off or thrown flies from where it rests on the foot
+ *  (the core's guardRest, as in the browser) with no picture of its own. */
+function nodeGuard(): GuardLook {
+  return nullLook<GuardLook>({ away: () => null, broke: () => null, deflected: () => false, throwOff: () => null });
 }
-/** The shield texture's padding round its box (design px: src/game/guardShield.ts PAD). */
-const SHIELD_PAD = 12;
 
 // ——— the page around the scene ———
 
@@ -167,11 +158,11 @@ const DATE_BASE = Date.UTC(2026, 0, 5, 12);
  *  a pick (a free pick, Peel Roulette, Pizza Slots' prize), the Saffron Crown's picker, the pizza swap, ACT COMPLETE's
  *  or the endless victory's Keep Going. `press` is false while it can't be pressed. */
 interface NodeWindow {
-  kind: 'pick' | 'crown' | 'swap' | 'act';
+  kind: 'pick' | 'crown' | 'swap' | 'ending' | 'act';
   press(): boolean;
 }
 /** The order the sim's bot looks for them in. */
-const WINDOW_ORDER: NodeWindow['kind'][] = ['pick', 'crown', 'swap', 'act'];
+const WINDOW_ORDER: NodeWindow['kind'][] = ['pick', 'crown', 'swap', 'ending', 'act'];
 
 /** What the page keeps around the scene, kept in Node as the page keeps it under the sim: the windows open, the
  *  page's timers on the sim's clock (src/devSim.ts GameClock: due after each step, earliest first), the scene's
@@ -185,7 +176,6 @@ export class NodePage {
   windows: NodeWindow[] = [];
   /** The smack log (the sim's trace). */
   onSmack: ((x: number, y: number, blocked?: string, result?: string) => void) | null = null;
-  private bannerUntil = 0;
   private timers: { id: number; at: number; fn: () => void }[] = [];
   private nextId = 1;
   private phaserNew: { elapsed: number; delay: number; fn: () => void; done: boolean }[] = [];
@@ -230,14 +220,6 @@ export class NodePage {
     }
     this.phaserOn = this.phaserOn.filter((e) => !e.done);
   }
-  /** A centre banner shows for `ms` (src/ui/ui.ts banner). */
-  banner(ms = 2300): void {
-    this.bannerUntil = this.perfNow() + ms;
-  }
-  /** How long a NEW FOOT card waits for the banner on screen (src/ui/ui.ts newFoot). */
-  bannerWait(): number {
-    return Math.max(0, this.bannerUntil - this.perfNow());
-  }
   open(w: NodeWindow): void {
     this.windows.push(w);
   }
@@ -254,7 +236,7 @@ export class NodePage {
   }
   /** What's open, by the page's names for them (a stall's report). */
   names(): string[] {
-    return this.windows.map((w) => ({ pick: 'pickwin', crown: 'swap2 crown2', swap: 'swap2', act: 'act' })[w.kind]);
+    return this.windows.map((w) => ({ pick: 'pickwin', crown: 'swap2 crown2', swap: 'swap2', ending: 'ending', act: 'act' })[w.kind]);
   }
 }
 
@@ -274,24 +256,11 @@ function nodeHost(gr: () => NodeGame, page: NodePage): GameHost<FootState, Pizza
     realNow: () => page.realSec,
     makeFoot: (type, x, opts) => {
       const f = new FootState(type, x, { ...opts, displayScale: FOOT_DISPLAY, shape: footShape(type), clock: () => g().clock });
-      if (typeHas(type, Trait.Guard)) f.guardFx = nodeGuard(f);
+      if (typeHas(type, Trait.Guard)) f.guardFx = nodeGuard();
       return f;
     },
-    shown: () => true,
     wave: (n) => coreActs.wave(g(), n),
-    // (the card shows once the banner on screen has gone, and on Mild and Regular the fight slows as it does: the
-    // page's timer, as the scene's)
-    newFootCard: () => {
-      const wait = page.bannerWait();
-      const st = save.settings;
-      if (st.slowNewCards && !st.reducedMotion && (g().run.heat === 'mild' || g().run.heat === 'regular')) {
-        page.setTimeout(() => {
-          if (!g().over) g().slowMo = Math.max(g().slowMo, 0.6);
-        }, wait);
-      }
-    },
-    // (the scene's are on its own timer, Phaser's)
-    peelAchievementsSoon: () => page.delayedCall(1200, () => g().earnPeels()),
+    newFootCard: () => {},
     placePeelNear: () => {},
     evictArt: () => {},
     warmFeet: () => {},
@@ -301,12 +270,11 @@ function nodeHost(gr: () => NodeGame, page: NodePage): GameHost<FootState, Pizza
   };
 }
 
-/** The phase banners' time on screen with an explanation (the scene's banner: longer on Mild). */
-const explainedMs = (heat: HeatId) => (heat === 'mild' ? 4800 : 3800);
-
 /** A new run's `Game` with no view, set up as the scene sets one up (src/scenes/GameScene.ts create) with the run's
  *  peel; its first wave begins 700 ms into the game clock. `page` keeps what the page around the scene keeps. */
 export function nodeGame(o: NodeStart, page: NodePage = new NodePage()): NodeGame {
+  // (the run's streams start as the scene's create starts them)
+  rng.start(o.seed ?? null);
   let game: NodeGame | null = null;
   const gg = () => game!;
   const opened = (kind: NodeWindow['kind'], press: (close: () => void) => boolean) => {
@@ -316,13 +284,6 @@ export function nodeGame(o: NodeStart, page: NodePage = new NodePage()): NodeGam
   const look = nullLook<GameLook<FootState, PizzaState>>({
     portrait: () => '',
     peelLook: () => 0xffd23f,
-    // (the centre banners the NEW FOOT card waits for: the core's, as the scene shows them)
-    banner: (_big, _small, _kind, desc) => page.banner(desc ? explainedMs(gg().run.heat) : undefined),
-    bossIncoming: (_id, band) => page.banner(band ? explainedMs(gg().run.heat) : undefined),
-    newPlace: () => page.banner(),
-    waveBanner: () => page.banner(),
-    waveCleared: () => page.banner(),
-    warBand: (boss) => void (!boss && page.banner()),
     // (the shop's windows wait for the bot: it presses the first card or tile, or the button as the window offers it)
     pickWindow: (w) =>
       opened('pick', (close) => {
@@ -365,30 +326,20 @@ export function nodeGame(o: NodeStart, page: NodePage = new NodePage()): NodeGam
     // (the run's flow with no page: a card is taken as seen at once, a phase card never shows (they're muted, as in
     // the sim), the ending plays at once; ACT COMPLETE's and the endless victory's Keep Going wait for the bot, the
     // run's end closes every window)
-    // (the Signal's fade and drift, which the browser runs on Phaser's time: here on the game clock, as long)
-    events: nullLook<EventsLook<FootState>>({
-      signalIn: (sg) => {
-        const { x } = sg.at;
-        const st = { t: 0 };
-        game!.clock.tween({
-          targets: st,
-          t: 1,
-          duration: 6000,
-          onUpdate: () => {
-            const ms = st.t * 6000;
-            sg.at.x = x + 40 * st.t;
-            sg.at.alpha = ms < 900 ? (0.75 * ms) / 900 : ms < 5100 ? 0.75 : (0.75 * (6000 - ms)) / 900;
-          },
-        });
-      },
-    }),
+    events: nullLook<EventsLook<FootState>>(),
     flow: nullLook<RunFlowLook<FootState>>({
       intro: (_id, closed) => {
         closed();
         return () => {};
       },
       phaseCard: () => null,
-      ending: (done) => done(),
+      // (the ending: a window the bot skips at once, as the sim's bot skips the page's)
+      ending: (done) =>
+        opened('ending', (close) => {
+          close();
+          done();
+          return true;
+        }),
       actComplete: () =>
         opened('act', (close) => {
           const g = gg();
@@ -623,7 +574,6 @@ export function simNodeRefuses(o: SimOpts): string | null {
   if (o.bot && !['full', 'light', 'idle'].includes(o.bot)) return `bot '${o.bot}' (full, light or idle)`;
   if (o.shop && o.shop !== 'rarity' && o.shop !== 'auto') return `shop '${o.shop}' (rarity or auto)`;
   if (!(Number(o.dt ?? 1) > 0)) return `dt ${o.dt}`;
-  if (o.stream && o.stream !== 'page' && o.stream !== 'own') return `stream '${o.stream}' (page or own)`;
   return null;
 }
 
@@ -651,11 +601,11 @@ export async function simNode(o: SimOpts): Promise<SimResult> {
   (SimDate as unknown as { prototype: Date }).prototype = RealDate.prototype;
   SimDate.now = () => page.dateNow();
   globalThis.Date = SimDate;
-  // (F.startGame's seed; and the parity check's own stream)
+  // (F.startGame's seed: the page's Math.random, which nothing in the core draws from; the run's streams start from
+  // it as nodeGame sets the run up, src/core/rng.ts)
   Math.random = seeded(opts.seed);
-  if (opts.stream === 'own') rng.own(opts.seed);
   let g: NodeGame | null = null;
-  const start: NodeStart = { heat: opts.heat, peel: opts.peel, ...(opts.from ? { wave: opts.from, kit: true } : opts.lineup?.length ? { lineup: opts.lineup } : {}) };
+  const start: NodeStart = { heat: opts.heat, peel: opts.peel, seed: opts.seed, ...(opts.from ? { wave: opts.from, kit: true } : opts.lineup?.length ? { lineup: opts.lineup } : {}) };
   const host: SimHost = {
     core: () => g,
     step: () => {
@@ -692,6 +642,5 @@ export async function simNode(o: SimOpts): Promise<SimResult> {
     performance.now = realPerf;
     globalThis.Date = RealDate;
     Math.random = realRandom;
-    rng.own(null);
   }
 }

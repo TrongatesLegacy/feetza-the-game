@@ -197,7 +197,7 @@ export async function peelFit(screen: keyof typeof LOCKER_LINES): Promise<{ wher
   // ——— the new-foot card ———
   const f0 = FEET.find((f) => !f.boss && !f.mini) ?? FEET[0];
   for (const old of document.querySelectorAll('.newfoot')) old.remove();
-  ui.hud.newFoot('', f0, 'NEW FOOT');
+  ui.hud.newFoot('', f0, 'NEW FOOT', 0);
   let card: HTMLElement | null = null;
   for (let i = 0; i < 100 && !(card = document.querySelector<HTMLElement>('.newfoot')); i++) await wait(50);
   if (!card) throw new Error('peelTextFit: the new-foot card never showed');

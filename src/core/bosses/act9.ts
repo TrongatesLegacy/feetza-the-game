@@ -886,6 +886,7 @@ const cerberus = (): Brain<G> => {
     upkeep: (f, _dt, g) => {
       start(() => {
         // the boss itself is the shared health bar: it waits off screen while its three paws fight
+        f.hidden = true;
         ceBeat(g, { beat: 'hidden', f });
         enterArena(g, 'cerberus', true);
         const ps = shuffled(lanePizzas(g));

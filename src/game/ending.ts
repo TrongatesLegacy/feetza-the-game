@@ -844,6 +844,9 @@ export interface EndingOpts {
   preview?: boolean;
   /** Dev: march every foot of the journey, as if all had been fought. */
   all?: boolean;
+  /** Dev (the balance sim's bot): handed a skip that ends it at once, the victory screen straight after (src/devSim.ts
+   *  clearWindows presses it, as Node's bot presses its own: src/core/node.ts). */
+  skip?: (skip: () => void) => void;
 }
 
 export function playEnding(sc: Phaser.Scene, done: () => void, o: EndingOpts = {}): void {
@@ -859,9 +862,15 @@ export function playEnding(sc: Phaser.Scene, done: () => void, o: EndingOpts = {
   let finished = false;
   let live: LiveScene | null = null;
   let tick: (() => void) | null = null;
-  const finish = () => {
+  const finish = (atOnce = false) => {
     if (finished) return;
     finished = true;
+    if (atOnce) {
+      root.destroy(true);
+      ui.showHud(true);
+      done();
+      return;
+    }
     sc.tweens.add({
       targets: root,
       alpha: 0,
@@ -873,6 +882,7 @@ export function playEnding(sc: Phaser.Scene, done: () => void, o: EndingOpts = {
       },
     });
   };
+  o.skip?.(() => finish(true));
   root.once('destroy', () => {
     if (tick) sc.events.off('update', tick);
     live?.destroy();
@@ -1376,7 +1386,7 @@ export function playEnding(sc: Phaser.Scene, done: () => void, o: EndingOpts = {
         legend = true;
         sc.tweens.add({ targets: plate, alpha: 0, duration: 700 });
         if (roll) sc.tweens.add({ targets: roll, alpha: 0, y: '-=30', duration: 600, ease: 'Sine.In' });
-        legendCard(sc, root, firstTime, finish, live, quake);
+        legendCard(sc, root, firstTime, () => finish(), live, quake);
         // the card is the end: SKIP becomes CONTINUE, over the confetti
         skip.setText('CONTINUE  ▸');
         root.bringToTop(skip);

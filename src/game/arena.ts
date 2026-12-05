@@ -45,7 +45,6 @@ export interface Arena {
   /** Lock the peel (no smacks) for a moment. */
   stunPeel(sec: number, label: string): void;
   addClickable(c: Clickable): void;
-  banner(big: string, small: string, kind?: 'boss' | 'loc' | 'clear' | 'phase', desc?: string): void;
   quip(x: number, y: number, msg: string, color?: string, size?: number): void;
   sfx(key: string, opts?: { volume?: number; rate?: number; throttle?: number }): void;
   shake(ms: number, intensity: number): void;

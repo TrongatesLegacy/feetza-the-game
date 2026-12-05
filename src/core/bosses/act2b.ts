@@ -6,14 +6,14 @@
 // below, the act's lane fall and its bin are shared with Act 7 and Act 8's fights (src/core/bosses/act7.ts, act8.ts,
 // jormungandr.ts), the Loafer's zombies are only these six's. This batch's props are drawn in src/content/props/act2b.ts.
 //
-// Gameplay randomness is rng.play (through the kit's `rnd` and the rng module's `shuffle`), in the order it always
-// drew; cosmetic randomness is the view's.
+// Gameplay randomness is rng.play (through the kit's `rnd` and the rng module's `shuffle`); the sick pizza's groan is
+// the core's cosmetic draw (rng.look, `say`); the view's cosmetic randomness is its own.
 
 import { runHeatRank, zombieRevive, zombieReviveText } from '../../game/heatRules';
 import type { ClockTween } from '../clock';
 import type { FootState } from '../foot';
 import type { PizzaState } from '../pizza';
-import { rng, shuffle } from '../rng';
+import { rng, say, shuffle } from '../rng';
 import { canZombify } from '../zombify';
 import type { FightGame } from './beats';
 import { type Brain, Every } from './brain';
@@ -1222,7 +1222,7 @@ const poltergeist = (): Brain<G> => {
                 if (p.dead || !f.alive || !g.inWave()) return;
                 zlBeat(g, { beat: 'sickGlow', p });
                 g.freezePerk(p, 9999);
-                const groan = rnd(GROANS)!;
+                const groan = say(GROANS)!;
                 const prop = hitProp(g, {
                   key: 'p_cough',
                   x: p.x,
@@ -1472,6 +1472,7 @@ const phantomking = (): Brain<G> => {
         if (g.possessedPizza && !f.phased && g.clock.now - g.peel.lastSlam < 0.2) {
           g.possess(null);
           f.stun(2.5);
+          g.banner('EXORCISED!', 'The curse is broken', 'clear');
           pkBeat(g, { beat: 'exorcised' });
           g.clock.after(9000, () => {
             if (!f.alive || !g.inWave()) return;

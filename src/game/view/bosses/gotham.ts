@@ -88,7 +88,6 @@ choreo<BunionBeat<Foot, Pizza>>('bunion', {
   surge: () => {},
   surging: ({ f, s }, v) => {
     v.sfx('sfx_bunion_surge');
-    v.banner('VENOM SURGE!', 'Drain a vial to stop it', 'phase');
     bubble(v, 'THE OVEN RISES!', f, 1600);
     f.tint(0xa8ff90);
     v.flash(180, 120, 255, 90);
@@ -119,7 +118,6 @@ choreo<BunionBeat<Foot, Pizza>>('bunion', {
   break: () => {},
   grab: (_e, v) => v.sfx('sfx_bunion_grab'),
   breakBanner: ({ f }, v) => {
-    v.banner('THE BREAK!', 'Smack him to make him let go', 'phase');
     bubble(v, 'I WILL BREAK YOUR PIZZA.', f, 2000);
   },
   strain: ({ s }, v) => {
@@ -425,10 +423,7 @@ choreo<JokesterBeat<Foot, Pizza>>('jokester', {
     v.sc.tweens.add({ targets: flag, scale: 0.8, duration: 160, ease: 'Back.Out' });
     v.sc.tweens.add({ targets: flag, alpha: 0, delay: 900, duration: 300, onComplete: () => flag.destroy() });
   },
-  dizzy: ({ flawless }, v) => {
-    v.sfx('sfx_jokester_window');
-    v.banner(flawless ? 'FLAWLESS!' : 'HE\'S DIZZY!', 'Hit him now', 'phase');
-  },
+  dizzy: (_e, v) => v.sfx('sfx_jokester_window'),
   kapow: ({ f }, v) => impactWord(v, f.cx, f.cy - 80, 1.8, 'KAPOW!'),
   stars: ({ f, windowT }, v) => {
     stars?.destroy();

@@ -13,14 +13,14 @@
 //   stomps 40% sooner, and it hurls its shield at your peel (smack it away, or it stuns the peel); it's done with
 //   shields after that.
 //
-// As it always was: the trunk's side is drawn on the page's Math.random (rng.page: not the gameplay stream).
+// The trunk's side is a gameplay draw (rng.play).
 
 import { heatScale } from '../bosses/brain';
 import { rng } from '../rng';
 import { throwAtPeel } from '../bosses/kit';
 import type { FightGame } from '../bosses/beats';
 import type { CoreFootFx } from '../content';
-import type { FootState } from '../foot';
+import { type FootState, guardRest } from '../foot';
 import type { PizzaState } from '../pizza';
 import { takeCentre } from './persians';
 
@@ -57,7 +57,7 @@ function elephantTick(g: FightGame, f: FootState, dt: number): void {
   // the tell: the trunk curls up and it trumpets as it starts its dive
   if (f.state === 'descend' && !f.brain.trumpeted) {
     f.brain.trumpeted = 1;
-    f.brain.trunkSide = rng.page() < 0.5 ? 1 : 0;
+    f.brain.trunkSide = rng.play() < 0.5 ? 1 : 0;
     beat(g, { beat: 'trumpet' });
   }
   if (f.state === 'hover') f.brain.trumpeted = 0;
@@ -112,12 +112,14 @@ const THROW_WINDUP = 0.35;
  * way the shield is gone for good. Flight 1.2 s on Mild, 0.9 on Regular and Hot, 0.8 from Extra Hot; the stun 0.6,
  * 1 and 1.3 s. */
 function throwShield(g: FightGame, f: FootState): void {
-  const from = f.guardFx?.throwOff();
-  if (!from) {
+  // (where it leaves from is where it rests on him: data, not the drawn rig)
+  const rest = guardRest(f);
+  if (!rest || f.guardBroken || !f.alive) {
     // (nothing left to throw: broken in the wind-up, or no shield piece)
     f.guardFx?.rage();
     return;
   }
+  const pic = f.guardFx?.throwOff();
   const r = heatScale(g.run.heat).rank;
   const flight = r <= 0 ? 1.2 : r >= 3 ? 0.8 : 0.9;
   const stun = r <= 0 ? 0.6 : r >= 3 ? 1.3 : 1;
@@ -126,8 +128,8 @@ function throwShield(g: FightGame, f: FootState): void {
   g.clock.after((flight + 0.1) * 1000, () => f.guardFx?.rage());
   throwAtPeel(
     g,
-    from.key,
-    from,
+    pic?.key ?? '',
+    rest,
     flight,
     () => {
       f.guardFx?.rage();
@@ -139,7 +141,7 @@ function throwShield(g: FightGame, f: FootState): void {
       beat(g, { beat: 'deflected' });
     },
     9,
-    { scale: from.scale },
+    { scale: rest.scale / (pic?.px ?? 1) },
   );
 }
 

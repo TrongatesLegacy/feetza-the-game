@@ -316,15 +316,11 @@ export interface GameHost<F extends FootState, P extends PizzaState> {
   realNow(): number;
   /** A foot with its picture, in the scene's layers. */
   makeFoot(type: FootType, x: number, opts: { hpMult: number; speedMult: number; elite: boolean; hooks: FootHooksOf<F, P> }): F;
-  /** Is the foot's picture showing? (A lane read of the view, as it always was: stage 7's Node test finds it.) */
-  shown(f: F): boolean;
   /** The content's hooks for a wave's place (src/game/contentFx.ts). */
   wave(n: number): void;
-  /** The first sighting of a foot: its NEW FOOT card (and the slow-down as it shows). */
-  newFootCard(type: FootType): void;
-  /** New peels unlocked (their toasts) a moment after a wave clears, and the next place peel's window painted ahead
-   *  of its unlock. */
-  peelAchievementsSoon(): void;
+  /** The first sighting of a foot: its NEW FOOT card, shown in `wait` ms (once the banner on screen has gone). */
+  newFootCard(type: FootType, wait: number): void;
+  /** The next place peel's window painted ahead of its unlock. */
   placePeelNear(where: string): void;
   /** The stage's art: let go of what the next stage won't use, warm what it will. */
   evictArt(n: number): void;
@@ -353,6 +349,10 @@ export function freshHeroT() {
 export function freshGuardStats() {
   return { blocked: 0, broken: 0, rearmed: 0, soaked: 0, deflected: 0, chipSteps: 0, slamSteps: 0, ttk: {} as Record<string, number[]>, stomps: {} as Record<string, number> };
 }
+
+/** A centre banner's seconds on screen (src/ui/ui.ts banner), and with an explanation (longer on Mild). */
+const BANNER_SEC = 2.3;
+const bannerExplainedSec = (heat: string) => (heat === 'mild' ? 4.8 : 3.8);
 
 export class Game<F extends FootState, P extends PizzaState> {
   readonly host: GameHost<F, P>;
@@ -470,6 +470,9 @@ export class Game<F extends FootState, P extends PizzaState> {
   /** A crit's hit-stop and a slow-mo: seconds left (the world's step slows while they run). */
   hitStop = 0;
   slowMo = 0;
+  /** When the centre banner on screen goes (the page's real seconds, host.realNow()): the NEW FOOT card waits for it.
+   *  Every centre banner is the core's (`banner`, `bannerShown`), the ones a fight shows on its beats too. */
+  bannerUntil = 0;
 
   // ——— combat's counters ———
   smackCount = 0;
@@ -550,6 +553,7 @@ export class Game<F extends FootState, P extends PizzaState> {
     this.stageLost = false;
     this.hitStop = 0;
     this.slowMo = 0;
+    this.bannerUntil = 0;
     this.smackCount = 0;
     this.lastKillAt = -9;
     this.autoDealt = 0;
@@ -803,6 +807,33 @@ export class Game<F extends FootState, P extends PizzaState> {
   healPizza(p: P, n: number): void {
     const healed = p.heal(n);
     if (healed) this.look.healed(p, healed);
+  }
+
+  // ——— the centre banners and the NEW FOOT card ———
+
+  /** A centre banner (the look draws it), with its time on screen (bannerShown). */
+  banner(big: string, small: string, kind: 'boss' | 'loc' | 'clear' | 'phase' = 'boss', desc?: string): void {
+    this.bannerShown(!!desc);
+    this.look.banner(big, small, kind, desc);
+  }
+
+  /** A centre banner shows (the core's own: a wave's, a place's, a boss's incoming…): on screen 2.3 s, or with an
+   *  explanation long enough to read (3.8 s, 4.8 on Mild: the scene's banner shows it as long). */
+  bannerShown(explained = false): void {
+    this.bannerUntil = this.host.realNow() + (explained ? bannerExplainedSec(this.run.heat) : BANNER_SEC);
+  }
+
+  /** The first sighting of a foot: its NEW FOOT card shows once the banner on screen has gone, and on Mild and Regular
+   *  the fight slows as it does (on the game clock). */
+  newFootCard(type: FootType): void {
+    const wait = Math.round(Math.max(0, this.bannerUntil - this.host.realNow()) * 1000);
+    this.host.newFootCard(type, wait);
+    const st = save.settings;
+    if (st.slowNewCards && !st.reducedMotion && (this.run.heat === 'mild' || this.run.heat === 'regular')) {
+      this.clock.after(wait, () => {
+        if (!this.over) this.slowMo = Math.max(this.slowMo, 0.6);
+      });
+    }
   }
 
   // ——— the peels' unlocks (src/data/peelDefs.ts) ———

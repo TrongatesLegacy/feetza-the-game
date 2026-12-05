@@ -265,7 +265,7 @@ export class RunFlow<F extends FootState, P extends PizzaState> {
     const g = this.g;
     // (an extra of a boss changes phase quietly: its own bar shows it)
     if (f !== g.bossFoot && f !== g.miniFoot && f.brain.extraBoss) return;
-    if (!this.phaseCard(f, () => f.alive && g.look.banner(`PHASE ${f.phase}`, name, 'phase'))) g.look.banner(`PHASE ${f.phase}`, name, 'phase', info);
+    if (!this.phaseCard(f, () => f.alive && g.banner(`PHASE ${f.phase}`, name, 'phase'))) g.banner(`PHASE ${f.phase}`, name, 'phase', info);
   }
 
   // ——— the acts' ends and the journey's ———
@@ -416,6 +416,7 @@ export class RunFlow<F extends FootState, P extends PizzaState> {
     g.host.possess(null);
     g.build.recompute();
     const w = g.run.wave;
+    g.bannerShown();
     this.look.secondChance(w, 'taken');
     g.clock.after(1800, () => g.waves.beginWave(w));
     return true;

@@ -492,6 +492,7 @@ const soleprop = (): Brain<G> => {
               ease: 'Quad.In',
               onComplete: () => {
                 // (the office answers: the ticker spikes, papers burst off the desk; scene-soleprop.ts hears it)
+                g.banner('SHOP BOUGHT OUT!', 'The next shop: every price doubled', 'boss');
                 spBeat(g, { beat: 'sold', d });
                 finaleState.buyout = true;
               },
@@ -515,6 +516,7 @@ const soleprop = (): Brain<G> => {
               g.minionPool = pool;
               // his gold pocket watch hangs top right, counting down your shift
               spBeat(g, { beat: 'agents' });
+              g.banner('COLLECTION AGENTS!', `Survive ${SURVIVE_SEC} seconds`, 'boss');
               bin.add(() => spBeat(g, { beat: 'watchGone' }));
             },
           });
@@ -553,6 +555,7 @@ const soleprop = (): Brain<G> => {
         // shift over: the agents clock off with him
         stage = 3;
         // (his clock strikes twelve, the ticker reads it, papers burst off the desk: scene-soleprop.ts hears it)
+        g.banner('SHIFT OVER!', "He'll see you at the First Pizzeria", 'clear');
         spBeat(g, { beat: 'shiftOver' });
         f.shielded = false;
         f.brain.wasShielded = false;
@@ -1137,6 +1140,7 @@ const soleunbound = (): Brain<G> => {
     });
     g.clock.after(1300 + eaten.length * 650, () => {
       if (!f.alive) return;
+      g.banner('THE LAST SLICE', 'Every peel on the wall lends you its power', 'phase');
       ubBeat(g, { beat: 'lastSlice' });
       gather(f, g);
     });
@@ -1204,6 +1208,7 @@ const soleunbound = (): Brain<G> => {
       f.vuln = 0;
       f.hp = Math.min(f.hp, Math.max(1, f.maxHp * 0.01));
       f.stun(999);
+      g.banner('SMACK HIM FOR GOOD!', 'One smack. Make it count.', 'clear');
       ubBeat(g, { beat: 'smackHim', f });
       mark(g, 'p_reticle', f.cx, f.cy, 30, 1.2);
       ubBeat(g, { beat: 'wallDim' });

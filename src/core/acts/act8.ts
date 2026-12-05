@@ -13,7 +13,7 @@
 //   the berserker's rage, the shield's clang, which also tells its live layer to swing the shield).
 // The Norse backdrops' wave of the stage is the act layer's (src/game/view/acts/act8.ts).
 //
-// The sun-gap's place is drawn on the page's Math.random (rng.page, as it always was: not the gameplay stream).
+// The sun-gap's place is a gameplay draw (rng.play).
 
 import { heatRank } from '../../data/difficulty';
 import { rng } from '../rng';
@@ -122,7 +122,7 @@ function sunFor(g: FightGame): Sun {
   const have = suns.get(g.run);
   if (have) return have;
   const xs = pizzaXs(g);
-  const x = xs.length ? xs[Math.floor(rng.page() * xs.length)] : 960;
+  const x = xs.length ? xs[Math.floor(rng.play() * xs.length)] : 960;
   const s: Sun = { x, next: null, t: SUN_STAY, alpha: 0, frame: -1 };
   suns.set(g.run, s);
   beat(g, { beat: 'sunUp', s });
@@ -143,7 +143,7 @@ function tickSun(g: FightGame, dt: number): Sun {
     // the clouds part over another pizza first
     const xs = pizzaXs(g).filter((x) => Math.abs(x - s.x) > 60);
     if (xs.length) {
-      s.next = xs[Math.floor(rng.page() * xs.length)];
+      s.next = xs[Math.floor(rng.play() * xs.length)];
       beat(g, { beat: 'sunNext', s });
     } else s.t = SUN_STAY;
   }

@@ -279,7 +279,6 @@ choreo<SolePropBeat<Foot>>('soleprop', {
     v.sfx('sfx_soleprop_stamp');
     v.shake(400, 0.014);
     v.rumble(1, 300);
-    v.banner('SHOP BOUGHT OUT!', 'The next shop: every price doubled', 'boss');
   },
   leave: ({ f }, v) => {
     v.sfx('sfx_soleprop_leave');
@@ -298,7 +297,6 @@ choreo<SolePropBeat<Foot>>('soleprop', {
     v.sc.tweens.add({ targets: box, scale: 1, duration: 400, ease: 'Back.Out' });
     v.sc.tweens.add({ targets: box, angle: { from: -6, to: 6 }, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     watch = { box, hands, secs };
-    v.banner('COLLECTION AGENTS!', `Survive ${SURVIVE_SEC} seconds`, 'boss');
   },
   watchGone: (_e, v) => {
     if (!watch) return;
@@ -334,7 +332,6 @@ choreo<SolePropBeat<Foot>>('soleprop', {
   // (his clock strikes twelve, the ticker reads it, papers burst off the desk: scene-soleprop.ts listens)
   shiftOver: (_e, v) => {
     v.sfx('sfx_soleprop_bell');
-    v.banner('SHIFT OVER!', "He'll see you at the First Pizzeria", 'clear');
   },
   cantAfford: ({ f }, v) => v.quip(f.x, f.cy - 140, "YOU CAN'T AFFORD ME.", '#ffd23f', 34),
 });
@@ -646,7 +643,7 @@ choreo<UnboundBeat<Foot, Pizza>>('soleunbound', {
     v.quip(p.x, p.surfaceY - 160, 'GULP!', '#ff4fd8', 48);
     v.sc.tweens.add({ targets: p.root, x: f.cx, y: f.cy, scaleX: 0.1, scaleY: 0.1, alpha: 0, duration: 420, ease: 'Back.In', onComplete: () => p.root.setVisible(false) });
   },
-  lastSlice: (_e, v) => v.banner('THE LAST SLICE', 'Every peel on the wall lends you its power', 'phase'),
+  lastSlice: () => {},
   gather: (_e, v) => {
     v.sfx('sfx_soleunbound_gather');
     const wall = finaleOf(v.sc)?.wallImgs ?? [];
@@ -708,7 +705,6 @@ choreo<UnboundBeat<Foot, Pizza>>('soleunbound', {
   smackHim: ({ f }, v) => {
     f.tint(0xfff2a0);
     v.flash(300, 255, 242, 160);
-    v.banner('SMACK HIM FOR GOOD!', 'One smack. Make it count.', 'clear');
   },
   wallDim: (_e, v) => {
     for (const w of finaleOf(v.sc)?.wallImgs ?? []) if (w.img.active) w.img.clearTint();

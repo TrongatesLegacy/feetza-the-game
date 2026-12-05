@@ -33,9 +33,10 @@ import { crand } from '../systems/cosmeticRandom';
 import type { Foot } from './Foot';
 import { LegBadge, type LegBadgeShow } from './legBadge';
 import { Trait } from '../effects/trait';
+import { type GuardPic, type GuardSnap, SHIELD_PAD } from '../core/foot';
 
 /** Design units of room round the shield's box (its outline, the rim glow). */
-const PAD = 12;
+const PAD = SHIELD_PAD;
 /** Crack stages drawn on the shield (frame 0 is whole). */
 export const CRACK_STAGES = 3;
 
@@ -73,20 +74,6 @@ interface ShieldTex {
 }
 
 const texCache = new Map<string, ShieldTex>();
-
-/** A shield piece leaving the foot whole (a tray knocked off or thrown): its textures (the face as dented as it is, and
- * the underside), where its centre is on screen, its scale and its turn. */
-export interface GuardSnap {
-  key: string;
-  back: string;
-  x: number;
-  y: number;
-  scale: number;
-  rot: number;
-  /** Its face's and underside's textures' widths (a thrown tray's hit shape is as wide as the face showing). */
-  kw: number;
-  bw: number;
-}
 
 /** The shield of a guard foot drawn in the style kit (none in legacy art mode). */
 export function shieldDefOf(type: FootType): ShieldDef | undefined {
@@ -911,7 +898,7 @@ class GuardFx {
   /** It shatters: the pieces burst off the blow and fall away, and the foot is open. A silver tray is knocked off
    * whole instead: its snapshot goes back to the core, into the foot's own throw (Foot.guardCatch) or spinning away
    * (flyOff). */
-  broke(): GuardSnap | null {
+  broke(): GuardPic | null {
     this.sfx('sfx_guardshatter', 1, 1);
     this.badge.bump();
     if (this.def?.material === 'silver') {
@@ -940,13 +927,10 @@ class GuardFx {
     return null;
   }
 
-  /** The piece as it is now, as a picture of its own (for a throw), and hide it. Null if it isn't showing. */
-  private snapshot(): GuardSnap | null {
+  /** The piece as it is now, as a picture of its own (for a throw), and hide it. Null if it isn't showing. (Where it
+   *  flies from is the core's: where it rests on the foot, src/core/foot.ts guardRest.) */
+  private snapshot(): GuardPic | null {
     if (!this.piece || !this.tex || !this.def || !this.piece.visible) return null;
-    const m = this.piece.getWorldTransformMatrix();
-    const ox = this.def.pivot[0] - this.def.box.x + PAD;
-    const oy = this.def.pivot[1] - this.def.box.y + PAD;
-    const p = m.transformPoint((this.tex.w / 2 - ox) * this.f.type.scale, (this.tex.h / 2 - oy) * this.f.type.scale);
     this.piece.setVisible(false);
     // a texture of its own for the frame it's on (as dented as it is), for a plain image to fly
     const cut = (fr: Phaser.Textures.Frame, key: string) => {
@@ -965,15 +949,14 @@ class GuardFx {
       back = `${fr.texture.key}_s0`;
       cut(fr.texture.get(0), back);
     }
-    const kw = this.sc.textures.getFrame(key).realWidth;
-    const bw = this.sc.textures.getFrame(back)?.realWidth ?? kw;
-    return { key, back, x: p.x, y: p.y, scale: Math.hypot(m.a, m.b) / this.tex.res, rot: m.rotation, kw, bw };
+    return { key, back, px: this.tex.res };
   }
 
   /** Knocked off with nothing to catch it: it spins up and away whole, tumbling face over underside, and drops off. */
   flyOff(snap: GuardSnap): void {
     const layer = this.f.root.parentContainer;
-    const img = this.sc.add.image(snap.x, snap.y, snap.key).setScale(snap.scale).setRotation(snap.rot);
+    const sk = snap.scale / snap.px;
+    const img = this.sc.add.image(snap.x, snap.y, snap.key).setScale(sk).setRotation(snap.rot);
     if (layer) layer.add(img);
     const dir = this.f.x < 960 ? 1 : -1;
     const vx = dir * (240 + crand() * 160);
@@ -988,7 +971,7 @@ class GuardFx {
         const c = Math.cos(t * 14);
         img.setPosition(snap.x + vx * t, snap.y + vy * t + 0.5 * 1700 * t * t);
         img.setTexture(c >= 0 ? snap.key : snap.back);
-        img.setScale(snap.scale, snap.scale * (0.12 + 0.88 * Math.abs(c)));
+        img.setScale(sk, sk * (0.12 + 0.88 * Math.abs(c)));
         img.setRotation(snap.rot + dir * t * 5);
         img.setAlpha(Math.min(1, ((life - t) / life) * 3));
       },
@@ -997,7 +980,7 @@ class GuardFx {
   }
 
   /** It leaves the foot whole (Foot.guardAway: thrown). */
-  away(): GuardSnap | null {
+  away(): GuardPic | null {
     this.recv = null;
     this.badge.bump();
     return this.snapshot();
@@ -1070,17 +1053,14 @@ class GuardFx {
     this.piece.setPosition(px + side * 70 * ts * e, py - 150 * ts * e).setRotation(side * 1.1 * e + Math.sin(this.t * 60) * 0.03 * e).setScale(1 - 0.25 * e, 1);
   }
 
-  throwOff(): { key: string; x: number; y: number; scale: number } | null {
+  throwOff(): GuardPic | null {
     this.mode = 'flight';
     this.modeT = 0;
     this.f.leanExtra = 0;
     if (!this.piece || !this.tex || !this.def || !this.piece.visible) return null;
-    const m = this.piece.getWorldTransformMatrix();
-    const ox = this.def.pivot[0] - this.def.box.x + PAD;
-    const oy = this.def.pivot[1] - this.def.box.y + PAD;
-    const p = m.transformPoint((this.tex.w / 2 - ox) * this.f.type.scale, (this.tex.h / 2 - oy) * this.f.type.scale);
     this.piece.setVisible(false);
-    // a texture of its own for the frame it's on (as cracked as it is), for a plain image to fly
+    // a texture of its own for the frame it's on (as cracked as it is), for a plain image to fly (from where the core
+    // says it rests on the foot)
     const fr = this.img!.frame;
     const key = `${fr.texture.key}_s${fr.name}`;
     if (!this.sc.textures.exists(key)) {
@@ -1088,8 +1068,9 @@ class GuardFx {
       g.drawImage(fr.source.image as HTMLCanvasElement, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, 0, 0, fr.cutWidth, fr.cutHeight);
       this.sc.textures.addCanvas(key, c);
     }
-    return { key, x: p.x, y: p.y, scale: Math.hypot(m.a, m.b) / this.tex.res };
+    return { key, back: key, px: this.tex.res };
   }
+
 
   rage(): void {
     if (this.fetching) this.endFetch();

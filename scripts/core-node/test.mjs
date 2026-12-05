@@ -94,9 +94,9 @@ try {
   const play = async (r) => {
     // a fresh copy of the core each run (its modules' state: the save, the run's heat…), on its own seed
     const core = await import(`${pathToFileURL(file).href}?run=${n++}`);
+    // (the page's Math.random, which the core never draws from; the run's streams start from its seed)
     Math.random = seeded(r.seed);
-    const { seed: _seed, ...o } = r;
-    return core.playNode(o);
+    return core.playNode(r);
   };
   for (const r of file ? RUNS : []) {
     const { seed, waves } = r;

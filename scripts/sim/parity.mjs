@@ -4,17 +4,14 @@
 // any difference.
 //
 //   npm run sim:parity                      (about 3 minutes: Chrome's half; Node's takes seconds)
-//   npm run sim:parity -- --stream page     (the game's own stream: see below)
 //   npm run sim:parity -- --cache-dir <dir> (Vite's cache for the Chrome half; or SIM_CACHE_DIR)
 //   npm run sim:parity -- --out <dir>       (keep both sims' results.json there)
 //
 // The set: sim:repeat's (the default table to wave 6, act1's projectiles, the zombie peel, top3's toppings) and one
 // boss wave in each act (a kit start at its fifth wave, on Mild).
 //
-// The runs are played with the gameplay stream on a generator of its own (--stream own, src/core/rng.ts): in the
-// browser the view's own draws on Math.random (Phaser's particle emitters, its random helpers) come out of the same
-// sequence as the game's and shift every seed from its first wave, which Node, with no view, can't follow. `--stream
-// page` compares the game's runs as they are (every run differs).
+// The game's random streams are its own (src/core/rng.ts), never the page's Math.random that Phaser's particle
+// emitters and random helpers draw from, so a seed plays the same run with a view (Chrome) or without one (Node).
 //
 // First it checks that Node sorts as Chrome does (scripts/sim/v8sort.mjs, which the Node sim plays with): a sort whose
 // comparator draws from the gameplay stream draws as often as its comparator is called.
@@ -29,15 +26,14 @@ import { compareRuns, describe, readResults } from './compare.mjs';
 const RUN = join(import.meta.dirname, 'run.mjs');
 const argv = process.argv.slice(2);
 const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
-const stream = arg('--stream', 'own');
 const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const keep = arg('--out', '');
-const own = ['--stream', '--out'];
+const own = ['--out'];
 const pass = argv.filter((a, i) => !own.includes(a) && !own.includes(argv[i - 1]));
 
 // ——— the runs ———
 /** A job as run.mjs builds one (its defaults filled in). */
-const job = (o) => ({ seed: 1, peel: 'classic', accuracy: 0.9, dt: 1000 / 60, profile: 'fresh', shop: 'auto', bot: 'full', lightRate: 2000, ...o, stream });
+const job = (o) => ({ seed: 1, peel: 'classic', accuracy: 0.9, dt: 1000 / 60, profile: 'fresh', shop: 'auto', bot: 'full', lightRate: 2000, ...o });
 const TOP3 = { pizzastone: 2, midnightsnack: 1, deliveryrush: 2, tipinterest: 1, tiedlaces: 2, sixthsense: 1, doorbell: 1, coldfeet: 1 };
 const SETS = [
   ['the default table to wave 6', [job({ heat: 'mild', waves: 6 }), job({ heat: 'regular', waves: 6 })]],
@@ -69,7 +65,7 @@ try {
     console.log(`${name}: ${jobs.length} runs in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     return readResults(join(out, 'results.json'));
   };
-  console.log(`\nPlaying ${jobs.length} runs on each (stream: ${stream})…`);
+  console.log(`\nPlaying ${jobs.length} runs on each…`);
   const node = play('node', ['--node']);
   const chromeRuns = play('chrome', ['--workers', String(arg('--workers', 3))]);
 

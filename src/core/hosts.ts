@@ -85,6 +85,7 @@ export function perkKitArena<F extends FootState, P extends PizzaState>(g: Game<
     possessed: () => g.possessedPizza,
     inWave: () => g.inWave(),
     dramatic: (sec) => g.dramatic(sec),
+    banner: (big, small, kind) => g.banner(big, small, kind),
     addClickable: (c) => g.addClickable(c),
   };
 }

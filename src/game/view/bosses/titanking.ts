@@ -716,7 +716,6 @@ choreo<TitanBeat<Foot, Pizza>>('titanking', {
   // ——— the pull runs out ———
   rip: ({ f, rp, tk }, v) => {
     const p = rp.p;
-    v.banner('TIME’S UP!', 'The Titan rips his chain from the wall', 'boss');
     v.sfx('sfx_titanking_rip');
     v.flash(140, 255, 70, 40);
     v.shake(900, 0.018);
@@ -868,9 +867,8 @@ choreo<TitanBeat<Foot, Pizza>>('titanking', {
     v.sc.tweens.add({ targets: pic.sheen, alpha: 0.1, duration: 520 });
     v.sc.tweens.add({ targets: pic.img, alpha: { from: 0.5, to: 0.34 }, scaleX: DS * 1.02, scaleY: DS * 0.985, duration: 900, delay: 520, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
   },
-  shieldBanner: ({ f, tk, info }, v) => {
-    v.sc.time.delayedCall(1100, () => f.alive && tk.p3?.part === 'B' && v.banner('UNCHAINED!', 'He raises his shield', 'phase', info));
-  },
+  // (its banner is the core's, 1.1 s on)
+  shieldBanner: () => {},
   domeGone: ({ d }) => {
     domePics.get(d)?.destroy();
   },

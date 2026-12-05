@@ -32,14 +32,14 @@
 // 'rigAim' beat each step), so where a vial is smacked follows his picture; a gift bobs where it's hit and the wind-up
 // teeth walk to their pizza on Phaser tweens of their places (`Gift.at`, `Teeth.pos`, on their beats).
 //
-// Gameplay randomness is rng.play (through the kit's `rnd`), in the order it always drew; cosmetic randomness is the
-// view's.
+// Gameplay randomness is rng.play (through the kit's `rnd`); the Jokester's lines are the core's cosmetic draws (rng.look, `say`);
+// the view's cosmetic randomness is its own.
 
 import { H, HOVER_Y, TABLE_Y, W } from '../../config';
 import { BUNION_CONTACT, VIALS } from '../../content/art/gotham';
 import type { FootState } from '../foot';
 import type { PizzaState } from '../pizza';
-import { rng } from '../rng';
+import { rng, say } from '../rng';
 import { Bin } from './act2b';
 import type { FightGame } from './beats';
 import { type Brain, type PhaseCard, Every } from './brain';
@@ -227,6 +227,7 @@ const bunion = (): Brain<G> => {
     surging = true;
     const s: Surge = { surge: true };
     bb(g, { beat: 'surge' });
+    g.banner('VENOM SURGE!', 'Drain a vial to stop it', 'phase');
     bb(g, { beat: 'surging', f, s });
     g.clock.after(h.windup(2) * 1000, () => {
       surging = false;
@@ -308,6 +309,7 @@ const bunion = (): Brain<G> => {
     bb(g, { beat: 'break' });
     bb(g, { beat: 'grab' });
     bossMove(g, f, 'THE BREAK', 'He grabs a pizza to break it · Smack him again and again to make him let go');
+    g.banner('THE BREAK!', 'Smack him to make him let go', 'phase');
     bb(g, { beat: 'breakBanner', f });
     const end = retreat(g);
     const hold = takeLane(g, f, p);
@@ -796,7 +798,7 @@ const jokester = (): Brain<G> => {
   const boxes = (g: G, f: Foot, n: number) => {
     const ps = [...g.alivePizzas()].sort(() => rng.play() - 0.5).slice(0, n);
     if (!ps.length) return;
-    const line = rnd(['PRESENTS!', 'I GOT YOU SOMETHING!', 'OPEN IT! OPEN IT!', 'GUESS WHICH ONE!'])!;
+    const line = say(['PRESENTS!', 'I GOT YOU SOMETHING!', 'OPEN IT! OPEN IT!', 'GUESS WHICH ONE!'])!;
     jb(g, { beat: 'boxes', f, line });
     // at least one bomb, at least one gift when there are two or more
     const bombs = ps.map((_, i) => (ps.length === 1 ? true : i === 0 ? true : i === 1 ? false : rng.play() < 0.5));
@@ -1038,7 +1040,7 @@ const jokester = (): Brain<G> => {
     shield(g, f, true);
     const endRetreat = retreat(g);
     round = { left: n, fails: 0, endRetreat };
-    const line = rnd(['HERE COMES THE PUNCHLINE!', 'TRICK OR TREAT? TRICK!', 'AND FOR MY NEXT TRICK…'])!;
+    const line = say(['HERE COMES THE PUNCHLINE!', 'TRICK OR TREAT? TRICK!', 'AND FOR MY NEXT TRICK…'])!;
     jb(g, { beat: 'punchline', f, line });
     list.slice(0, n).forEach((trick, i) =>
       g.clock.after(800 + i * h.windup(2.2) * 1000, () => {
@@ -1062,6 +1064,7 @@ const jokester = (): Brain<G> => {
     const h = heat(g);
     windowT = (h.rank === 0 ? 8 : 6.5) + (flawless ? 2 : 0);
     shield(g, f, false);
+    g.banner(flawless ? 'FLAWLESS!' : 'HE\'S DIZZY!', 'Hit him now', 'phase');
     jb(g, { beat: 'dizzy', flawless });
     if (flawless) {
       jb(g, { beat: 'kapow', f });
@@ -1101,12 +1104,14 @@ const jokester = (): Brain<G> => {
         f.x = W / 2;
         f.y = TABLE_Y + 120;
         const box: JackBox = { jack: true };
+        f.hidden = true;
         jb(g, { beat: 'hidden', f, box });
         g.clock.after(2000, () => {
           jb(g, { beat: 'spring', box });
           jb(g, { beat: 'phase', phase: 1 });
           jb(g, { beat: 'sprung', box });
           if (!f.alive) return;
+          f.hidden = false;
           jb(g, { beat: 'surprise', f });
           g.clock.tween({
             targets: f,

@@ -587,7 +587,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
       this.g.shop.freeConsumable();
       this.g.look.fx.party(f.cx, f.cy, 60);
       this.g.look.sfx('sfx_levelup', { volume: 0.8 });
-      this.g.look.banner('MINI-BOSS DOWN!', `${f.type.name} · +${crusts} Golden Crusts`, 'clear');
+      this.g.banner('MINI-BOSS DOWN!', `${f.type.name} · +${crusts} Golden Crusts`, 'clear');
       return;
     }
     // the first boss of every run brings a new pizza to a small table

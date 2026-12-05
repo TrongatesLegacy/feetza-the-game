@@ -114,7 +114,6 @@ choreo<FenrirBeat<Foot, Pizza>>('fenrir', {
     if (chain) shatter(v, chain.x, ankleY - 80, 'p_chainlink', 2, { scale: 0.3 });
   },
   loose: ({ f, ankleY }, v) => {
-    v.banner('FENRIR IS LOOSE!', 'Smack the fallen links to bind it again', 'phase');
     v.sfx('sfx_fenrir_snap');
     v.sfx('sfx_fenrir_howl');
     v.shake(600, 0.01);
@@ -127,7 +126,6 @@ choreo<FenrirBeat<Foot, Pizza>>('fenrir', {
   },
   rebound: ({ f }, v) => {
     v.sfx('sfx_fenrir_bind');
-    v.banner('BOUND AGAIN!', 'It’s stunned: hit it now', 'clear');
     v.fx.ring(f.cx, f.cy, 0xd8d0f0, 2, 0.6);
     v.flash(200, 220, 210, 255);
   },
@@ -220,7 +218,6 @@ choreo<ThrymBeat<Foot, Pizza>>('thrym', {
   },
   crackGone: ({ s }) => dropCrack(s),
   sealed: (_e, v) => {
-    v.banner('THE FORTRESS IS SEALED!', 'Smash the keystone to break it', 'phase');
     v.sfx('sfx_thrym_close');
     v.shake(700, 0.012);
     v.flash(300, 190, 230, 255);
@@ -427,7 +424,6 @@ choreo<SurtrBeat<Foot, Pizza>>('surtr', {
   },
   parried: (_e, v) => {
     v.sfx('sfx_surtr_parry');
-    v.banner('PARRIED!', 'The sword shatters', 'clear');
     v.flash(300, 255, 255, 255);
     v.shake(700, 0.014);
   },

@@ -110,8 +110,6 @@ choreo<TrexBeat<Foot, Pizza>>('trex', {
     const o = e.o;
     v.quip(o.x, Math.max(140, o.cy - 120), 'EEK!', '#ffffff', 34);
     o.shadow.setVisible(false);
-    // (when it goes is this look's own draw: the fight waits for it)
-    e.delay = crand() * 300;
     clockOf(v.sc).tween({ targets: o.root, y: -600, duration: 600, delay: e.delay, ease: 'Back.In' });
   },
   hungry: ({ p }, v) => {

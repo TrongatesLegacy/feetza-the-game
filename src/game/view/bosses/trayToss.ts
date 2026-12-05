@@ -23,7 +23,8 @@ const pics = new WeakMap<Tray, TrayPic>();
 /** A tray with nowhere to go (no pizza, the wave over): it spins up and away whole, tumbling, and drops off. */
 export function drawSpinAway(v: Arena, snap: GuardSnap, dir: number): void {
   const sc = v.sc;
-  const img = sc.add.image(snap.x, snap.y, snap.key).setScale(snap.scale).setRotation(snap.rot);
+  const sk = snap.scale / snap.px;
+  const img = sc.add.image(snap.x, snap.y, snap.key).setScale(sk).setRotation(snap.rot);
   v.fxLayer.add(img);
   const vx = dir * (240 + crand() * 160);
   const vy = -620 - crand() * 160;
@@ -37,7 +38,7 @@ export function drawSpinAway(v: Arena, snap: GuardSnap, dir: number): void {
       const c = Math.cos(t * 14);
       img.setPosition(snap.x + vx * t, snap.y + vy * t + 0.5 * 1700 * t * t);
       img.setTexture(c >= 0 ? snap.key : snap.back);
-      img.setScale(snap.scale, snap.scale * (0.12 + 0.88 * Math.abs(c)));
+      img.setScale(sk, sk * (0.12 + 0.88 * Math.abs(c)));
       img.setRotation(snap.rot + dir * t * 5);
       img.setAlpha(Math.min(1, ((life - t) / life) * 3));
     },
@@ -48,7 +49,8 @@ export function drawSpinAway(v: Arena, snap: GuardSnap, dir: number): void {
 const trayChoreo: Choreo<TrayBeat<Foot, Pizza>, Arena> = {
   toss: ({ tr }, v) => {
     const { snap, p } = tr;
-    const img = v.sc.add.image(snap.x, snap.y, snap.key).setScale(snap.scale).setRotation(snap.rot);
+    // (the picture's scale: the core's, in its texture's pixels)
+    const img = v.sc.add.image(snap.x, snap.y, snap.key).setScale(snap.scale / snap.px).setRotation(snap.rot);
     v.fxLayer.add(img);
     const shadow = v.sc.add.ellipse(p.x, p.surfaceY - 10, p.radius * 1.4, p.radius * 0.42, 0x1a0e08, 0).setScale(0.35);
     v.fxLayer.add(shadow);
@@ -74,7 +76,7 @@ const trayChoreo: Choreo<TrayBeat<Foot, Pizza>, Arena> = {
     if (!pic) return;
     const { img, shadow } = pic;
     const c = Math.cos(tr.spin);
-    const s = tr.at.sx;
+    const s = tr.at.sx / tr.snap.px;
     img.setScale(s, s * (0.14 + 0.66 * Math.abs(c)));
     img.setTexture(tr.at.face);
     img.rotation = Math.sin(tr.spin * 0.5) * 0.22;

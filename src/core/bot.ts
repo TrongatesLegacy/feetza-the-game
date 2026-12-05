@@ -71,15 +71,10 @@ export interface SimOpts {
   /** Dev: toppings owned from the start, by id and level (a one-use topping is armed instead): checking a topping
    *  family before and after a refactor. */
   toppings?: Record<string, number>;
-  /** Dev (the parity check, scripts/sim/parity.mjs): the gameplay stream (src/core/rng.ts) on the page's
-   *  Math.random ('page', the game's), or on a generator of its own seeded with the run's seed ('own'). In the browser
-   *  the view's own draws on Math.random (Phaser's particle emitters and random helpers) come out of the page's
-   *  sequence too, so only 'own' plays a seed in Chrome as Node plays it; 'own' plays every seed differently. */
-  stream?: 'page' | 'own';
 }
 
-/** The options with the sim's defaults (`stream` only when it's given: the results' options are as they were). */
-export type SimRun = Required<Omit<SimOpts, 'stream'>> & Pick<SimOpts, 'stream'>;
+/** The options with the sim's defaults. */
+export type SimRun = Required<SimOpts>;
 
 export interface WaveRow {
   wave: number;
@@ -288,14 +283,11 @@ type ShopFn = (...a: unknown[]) => unknown;
  *  the shop log, the damage split, the watchdog and the result. The host puts its page back afterwards; a traced run's
  *  counting wrapper goes whatever happens (a run that fails to start too). */
 export async function playSim(host: SimHost, opts: SimRun): Promise<SimResult> {
-  const was = { random: Math.random, play: rng.play };
+  const was = rng.play;
   try {
     return await playRun(host, opts);
   } finally {
-    if (opts.trace) {
-      Math.random = was.random;
-      rng.play = was.play;
-    }
+    if (opts.trace) rng.play = was;
   }
 }
 
@@ -318,9 +310,8 @@ async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
   const where: Record<string, number> = {};
   const seq: string[] = [];
   const frames: string[] = [];
-  // (the stream's draws: on the page's Math.random, or its own generator's with `stream: 'own'`)
-  const onOwn = opts.stream === 'own';
-  const seeded = onOwn ? rng.play : Math.random;
+  // (the gameplay stream's draws, src/core/rng.ts)
+  const seeded = rng.play;
   if (opts.trace) {
     const counted = () => {
       const w = host.core()?.run?.wave ?? 0;
@@ -332,8 +323,7 @@ async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
       }
       return seeded();
     };
-    if (onOwn) rng.play = counted;
-    else Math.random = counted;
+    rng.play = counted;
   }
   let g: SimGame | null = null;
   for (let i = 0; i < 600 && !(g?.run && (g.waveActive || g.inUpgrade)); i++) {
@@ -620,8 +610,7 @@ async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
     peakZombies,
   };
   if (opts.trace) {
-    if (onOwn) rng.play = seeded;
-    else Math.random = seeded;
+    rng.play = seeded;
     (result as unknown as Record<string, unknown>).trace = { draws, where, seq, frames };
   }
   // momentum's numbers put back

@@ -1,6 +1,7 @@
 import { bindClock, tweenAliases } from '../core/clock';
 import { Game, type GameHost, type GameLook } from '../core/game';
 import { heroKitHost, outbreakHost, perkKitArena, perkKitHost, runView, throwsHost, toppingKitHost } from '../core/hosts';
+import { rng } from '../core/rng';
 import { Throws } from '../core/throws';
 import type { Olive } from '../core/passives';
 import { SUMMONED } from '../core/waves';
@@ -156,6 +157,8 @@ export class GameScene extends Phaser.Scene implements Arena {
   private touch = { on: false, lastMove: 0 };
   private displayCoins = 0;
   private nowT = 0;
+  /** The ending's skip while it plays (the balance sim's bot presses it: src/devSim.ts clearWindows). */
+  skipEnding: (() => void) | null = null;
   /** Draw the feet between their last two steps (the sim turns it off: its pictures stay where the state is). */
   lerpFeet = true;
   /** The one-time "PEEL SLAM READY!" toast has nothing left to say (a screen's flag: Surtr's sword caption sets it). */
@@ -292,18 +295,9 @@ export class GameScene extends Phaser.Scene implements Arena {
       logSmack: (x, y, blocked, result) => this.logSmack(x, y, blocked, result),
       realNow: () => this.nowT, // real-time: the hero goals time the player, like the run timer
       makeFoot: (type, x, opts) => new Foot(this, this.feetLayer, this.shadowLayer, type, x, opts),
-      shown: (f) => f.root.visible,
       wave: (n) => contentFx.wave(this, n),
-      newFootCard: (type) => {
-        const wait = ui.hud.newFoot(footPortraitURL(type.id), type, type.mini ? 'NEW MINI-BOSS' : 'NEW FOOT');
-        // the slow-down lands when the card appears (it waits for any centre banner first)
-        if (save.settings.slowNewCards && !save.settings.reducedMotion && (this.core.run.heat === 'mild' || this.core.run.heat === 'regular')) {
-          window.setTimeout(() => {
-            if (this.sys.isActive() && !this.core.over) this.core.slowMo = Math.max(this.core.slowMo, 0.6);
-          }, wait);
-        }
-      },
-      peelAchievementsSoon: () => this.time.delayedCall(1200, () => this.peelToasts(checkPeelAchievements())),
+      // (the card waits for the centre banner on screen to go: the core says how long, and slows the fight as it shows)
+      newFootCard: (type, wait) => ui.hud.newFoot(footPortraitURL(type.id), type, type.mini ? 'NEW MINI-BOSS' : 'NEW FOOT', wait),
       placePeelNear: (where) => {
         if (!hasPeel(`place:${where}`) && (save.stageWaves[where] ?? 0) >= 6) void placePeelReady(`place:${where}`);
       },
@@ -701,6 +695,8 @@ export class GameScene extends Phaser.Scene implements Arena {
   }
 
   create(): void {
+    // the run's random streams start (from the dev seed or the sim's, if one is pinned: src/core/rng.ts)
+    rng.start();
     this.resetState();
     this.core.clock.clear();
     bindClock(this, this.core.clock);
@@ -1350,7 +1346,10 @@ export class GameScene extends Phaser.Scene implements Arena {
       actComplete: (n) => this.actComplete(n),
       ending: (done) => {
         ui.setPlaying(false);
-        playEnding(this, done);
+        playEnding(this, () => {
+          this.skipEnding = null;
+          done();
+        }, { skip: (s) => (this.skipEnding = s) });
       },
       victory: (legend) => this.victory(legend),
       over: (quit) => {
