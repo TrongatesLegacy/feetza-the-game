@@ -61,7 +61,8 @@ const gull: CoreFootFx = {
   // a smack knocks it back and it flaps straight back (the flutter trait): a squawk and a flurry of wings
   hit: (g, f, dealt, source) => {
     hurt('sfx_gullhurt', 0.6, 220)(g, f, dealt, source);
-    if (f.hp > 0 && source === 'smack' && g.clock.now - Number(f.brain.flapT ?? -9) > 0.6) {
+    // (only when the smack sends it flying: not mid-stomp or while it's stunned)
+    if (f.hp > 0 && source === 'smack' && f.state !== 'stomp' && f.stunT <= 0 && g.clock.now - Number(f.brain.flapT ?? -9) > 0.6) {
       f.brain.flapT = g.clock.now;
       beat(g, { beat: 'flap', f });
     }
@@ -107,7 +108,8 @@ const shade: CoreFootFx = {
     const was = !!f.brain.wasPhased;
     if (f.phased === was) return;
     f.brain.wasPhased = f.phased;
-    if (f.phased) beat(g, { beat: 'fade', f });
+    // (not while it waits off screen for a lane)
+    if (f.phased && !f.held && f.y > 0) beat(g, { beat: 'fade', f });
   },
   hit: hurt('sfx_shadehurt', 0.7),
   kill: dies('sfx_shadedie', 'shade'),
