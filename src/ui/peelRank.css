@@ -260,9 +260,9 @@ body.reduced-motion .rk-s .rk-fx {
   transform: translateX(-12%);
 }
 
-/* where it sits: a tab filling the thumbnail's top-left corner (its outer corner follows the card's rounded inner
-   edge, so it reads as part of the card; no drop shadow, only its own bevel). The ON/NEW and LOOK tags sit top right,
-   a pizza peel's tier gem under the tab. */
+/* where it sits: a flat tab filling the thumbnail's top-left corner. The card clips it (.peel-tile's overflow), so
+   its outer corner is exactly the card's own curve; its open edges are drawn in the card's line, and there is no
+   shadow or dark bevel. The ON/NEW and LOOK tags sit top right, a pizza peel's tier gem under the tab. */
 .rk-at-tile {
   position: absolute;
   top: 0;
@@ -271,25 +271,21 @@ body.reduced-motion .rk-s .rk-fx {
   font-size: 0.92em;
   height: 1.8em;
   min-width: 2em;
-  padding: 0.06em 0.4em 0 0.45em;
-  border-width: 0 0.12em 0.12em 0;
-  /* the card's corner is 1em at its own size, inside a 0.16em border: about 0.9em at the tab's */
-  border-radius: 0.9em 0 0.6em 0;
-  box-shadow: inset 0 0.14em 0 rgba(255, 255, 255, 0.6), inset 0 -0.12em 0 rgba(0, 0, 0, 0.16);
+  padding: 0 0.4em 0 0.45em;
+  border-width: 0 0.17em 0.17em 0;
+  border-radius: 0 0 0.6em 0;
+  box-shadow: inset 0 0.14em 0 rgba(255, 255, 255, 0.45);
 }
 
-.rk-at-tile.rk-a {
-  box-shadow: inset 0 0.16em 0 #fff, inset 0 -0.12em 0 rgba(0, 0, 0, 0.14);
-}
-
+.rk-at-tile.rk-a,
 .rk-at-tile.rk-s {
-  box-shadow: inset 0 0.14em 0 rgba(255, 255, 255, 0.75), inset 0 -0.12em 0 rgba(120, 70, 0, 0.3);
+  box-shadow: inset 0 0.14em 0 rgba(255, 255, 255, 0.6);
 }
 
 .rk-at-tile.rk-ex {
   min-width: 2.5em;
   animation: rkHolo 7s linear infinite;
-  box-shadow: inset 0 0.14em 0 rgba(255, 255, 255, 0.8), 0 0 0.5em rgba(214, 160, 255, 0.7);
+  box-shadow: inset 0 0.14em 0 rgba(255, 255, 255, 0.7);
 }
 
 /* phones: the tiles' tabs bigger, readable */

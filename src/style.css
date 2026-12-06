@@ -4290,6 +4290,8 @@ body.reduced-motion *::after {
 
 .peel-tile {
   position: relative;
+  /* (clips the rank's corner tab to the card's own curve) */
+  overflow: hidden;
   /* name in the middle, progress (or price) always pinned to the bottom of the card */
   display: flex;
   flex-direction: column;
