@@ -717,27 +717,66 @@ function drawBrute(ctx: Ctx, art: FootArt, p: Pose, o: Opts): void {
     facet(g, [[HEAD.x0 - 2, HEAD.y0 + 14], [HEAD.x0 + i, HEAD.y0 + i], [HEAD.x0 + i, b - i], [HEAD.x0 - 2, b - 14]], mix(shade(glass, 0.6), sheen, 0.4), 0.8);
     facet(g, [[HEAD.x1 + 2, HEAD.y0 + 14], [HEAD.x1 + 2, b - 14], [HEAD.x1 - i, b - i], [HEAD.x1 - i, HEAD.y0 + i]], shade(glass, -0.3), 0.3);
     facet(g, [[HEAD.x0 + 10, b], [HEAD.x1 - 10, b], [HEAD.x1 - i, b - i], [HEAD.x0 + i, b - i]], shade(glass, -0.4), 0.3);
-    // the striking face: flat, a broad soft reflection of the room across it
-    const face = rrect(HEAD.x0 + i, HEAD.y0 + i, HEAD.x1 - HEAD.x0 - i * 2, b - HEAD.y0 - i * 2, 3);
-    g.fillStyle = vgrad(g, HEAD.y0 + i, b - i, [[0, mix(shade(glass, 0.35), sheen, 0.4)], [0.35, mix(glass, sheen, 0.12)], [0.62, shade(glass, -0.1)], [1, mix(shade(glass, 0.1), sheen, 0.25)]]);
-    face(g);
-    g.fill();
+    // the striking face: knapped flat, broad shallow facets of the same black glass (a hammer of stone, not a pane),
+    // each lit by its angle, a little violet in the ones that face the light
+    const fx0 = HEAD.x0 + i;
+    const fx1 = HEAD.x1 - i;
+    const fy0 = HEAD.y0 + i;
+    const fy1 = b - i;
+    const r = rng(hashStr('obsidian-face'));
+    const cols = 5;
+    const rows = 2;
+    const grid: P2[][] = [];
+    for (let j = 0; j <= rows; j++) {
+      const row: P2[] = [];
+      for (let k = 0; k <= cols; k++) {
+        const x = fx0 + (k / cols) * (fx1 - fx0) + (k > 0 && k < cols ? (r() - 0.5) * 18 : 0);
+        const y = fy0 + (j / rows) * (fy1 - fy0) + (j > 0 && j < rows ? (r() - 0.5) * 16 : 0);
+        row.push([x, y]);
+      }
+      grid.push(row);
+    }
+    for (let j = 0; j < rows; j++) {
+      for (let k = 0; k < cols; k++) {
+        const [p00, p10, p11, p01] = [grid[j][k], grid[j][k + 1], grid[j + 1][k + 1], grid[j + 1][k]];
+        const bias = 1 - (k / cols) * 0.55 - (j / rows) * 0.35;
+        const tone = (n: number) => {
+          const v = r();
+          return mix(shade(glass, -0.15 + v * 0.3 * bias + n * 0.06), sheen, v * 0.2 * bias);
+        };
+        if ((j + k) % 2) {
+          facet(g, [p00, p10, p11], tone(1), 0.2, 0.4);
+          facet(g, [p00, p11, p01], tone(0), 0.14, 0.4);
+        } else {
+          facet(g, [p00, p10, p01], tone(1), 0.2, 0.4);
+          facet(g, [p10, p11, p01], tone(0), 0.14, 0.4);
+        }
+      }
+    }
+    const face = rrect(fx0, fy0, fx1 - fx0, fy1 - fy0, 3);
     within(g, face, () => {
-      // the room's reflection: a window's bright band across the top and a diagonal streak
+      // one cold reflection raking across the facets, and a faint violet bloom low on the face
       g.save();
       g.globalCompositeOperation = 'screen';
-      g.fillStyle = hgrad(g, HEAD.x0, HEAD.x1, [[0, rgba('#d8ccff', 0)], [0.25, rgba('#d8ccff', 0.35)], [0.5, rgba('#d8ccff', 0.08)], [1, rgba('#d8ccff', 0)]]);
-      g.fillRect(HEAD.x0, HEAD.y0 + i + 4, HEAD.x1 - HEAD.x0, 16);
-      g.translate(CX - 40, 0);
+      g.translate(CX - 50, 0);
       g.transform(1, 0, -0.5, 1, 0, 0);
-      g.fillStyle = hgrad(g, 0, 30, [[0, rgba('#ffffff', 0)], [0.5, rgba('#ffffff', 0.35)], [1, rgba('#ffffff', 0)]]);
-      g.fillRect(0, HEAD.y0, 30, 120);
-      g.fillStyle = hgrad(g, 46, 56, [[0, rgba('#ffffff', 0)], [0.5, rgba('#ffffff', 0.3)], [1, rgba('#ffffff', 0)]]);
-      g.fillRect(46, HEAD.y0, 10, 120);
+      g.fillStyle = hgrad(g, 0, 24, [[0, rgba('#ffffff', 0)], [0.5, rgba('#e8e0ff', 0.22)], [1, rgba('#ffffff', 0)]]);
+      g.fillRect(0, HEAD.y0, 24, 120);
       g.restore();
-      spec(g, CX + 40, HEAD.y0 + 74, 30, 5, 0.18, -0.08, '#c8b8ff');
-      blotches(g, { x: HEAD.x0, y: HEAD.y0, w: HEAD.x1 - HEAD.x0, h: 110 }, '#5a4a8a', 0.15, 7, 0.66, 0.2, 7211, 'screen');
+      blotches(g, { x: HEAD.x0, y: HEAD.y0, w: HEAD.x1 - HEAD.x0, h: 110 }, '#5a4a8a', 0.12, 7, 0.66, 0.2, 7211, 'screen');
     });
+    // the iron collar binding the head to the boot: a riveted strap across its top, under the bevel's lit edge
+    const band = rrect(HEAD.x0 + 4, HEAD.y0 + i - 4, HEAD.x1 - HEAD.x0 - 8, 13, 3);
+    softFill(g, (c) => { c.save(); c.translate(0, 3); band(c); c.restore(); }, rgba('#000000', 0.55), 3);
+    g.fillStyle = vgrad(g, HEAD.y0 + i - 4, HEAD.y0 + i + 9, [[0, '#8a8a96'], [0.4, '#4a4a54'], [1, '#18181e']]);
+    band(g);
+    g.fill();
+    texture(g, 'cast', { x: HEAD.x0, y: HEAD.y0 + i - 4, w: HEAD.x1 - HEAD.x0, h: 13 }, 0.35, 0.6);
+    g.strokeStyle = rgba('#08080c', 0.9);
+    g.lineWidth = 1.4;
+    band(g);
+    g.stroke();
+    for (let k = 0; k < 6; k++) rivet(g, HEAD.x0 + 22 + k * ((HEAD.x1 - HEAD.x0 - 44) / 5), HEAD.y0 + i + 2.5, 3.2, '#9a9aa6');
     glint(g, HEAD.x0 + 22, HEAD.y0 + 6, 2.6, 1);
   });
   // the chain round the ankle
