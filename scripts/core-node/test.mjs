@@ -31,16 +31,14 @@ const setup = {
   ...(argv.includes('--enhance') ? { enhance: true } : {}),
   ...(argv.includes('--toppings') ? { toppings: Object.fromEntries(arg('--toppings').split(',').map((kv) => kv.split(':')).map(([k, v]) => [k, Number(v ?? 1)])) } : {}),
 };
-/** The runs: seeds 3 and 2 on Regular from wave 1 to 10, and a kit start in each late act to its fifth wave (the act's
+/** The runs: seeds 1 and 2 on Regular from wave 1 to 10, and a kit start in each late act to its fifth wave (the act's
  *  first boss) on Mild; or the one set the options give. */
 const RUNS = custom
   ? arg('--seed', '1,2')
       .split(',')
       .map((s) => ({ seed: Number(s), heat: arg('--heat', 'regular'), waves: Number(arg('--waves', 10)), ...(from ? { wave: Number(from), kit: true } : {}), ...setup }))
   : [
-      // (seed 3, not 1: with the Classic's slower Peel Slam, .claude/plans/crust-peel-ladder.md, seed 1 dies on wave 9,
-      // short of the boss this run is here to play)
-      { seed: 3, heat: 'regular', waves: 10 },
+      { seed: 1, heat: 'regular', waves: 10 },
       { seed: 2, heat: 'regular', waves: 10 },
       { seed: 2, heat: 'mild', waves: 65, wave: 61, kit: true },
       { seed: 1, heat: 'mild', waves: 75, wave: 71, kit: true },

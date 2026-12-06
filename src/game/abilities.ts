@@ -286,12 +286,12 @@ export function usesMeter(a: Ability): boolean {
   return a.kind === 'active' || a.kind === 'auto';
 }
 
-/** The Classic Peel's Peel Slam (src/core/peel.ts slam): `base + perDamage × smack damage` to every foot (×10 a smack
- *  at the starting smack damage, 10), knocked back `knock`, its meter filling at `charge` the usual speed
- *  (src/core/combat.ts), as its entry in ABILITIES says (what Act 10 reads for a peel with no ability). The crust
- *  ladder (.claude/plans/crust-peel-ladder.md) slowed its meter from full speed to a third, its hit as it was: it graded
- *  A; a slam that does nothing measures about the same as this one, so the hit is kept for the early waves. */
-export const PEEL_SLAM = { base: 60, perDamage: 4, knock: 1100, charge: 0.35 };
+/** The Classic Peel's Peel Slam (src/core/peel.ts slam): `base + perDamage × smack damage` to every foot, knocked back
+ *  `knock`, its meter filling at `charge` the usual speed (src/core/combat.ts). Its entry in ABILITIES (what Act 10 and
+ *  a Shape-Shift back to the Classic read) says ×10 a smack: the same hit at the starting smack damage (10). The crust
+ *  ladder (.claude/plans/crust-peel-ladder.md) slowed its meter to half speed, its hit as it was (it graded A): a slam
+ *  that does nothing measures about the same as this one, so the hit stays for the early waves. */
+export const PEEL_SLAM = { base: 60, perDamage: 4, knock: 1100, charge: 0.5 };
 
 /** Ability per peel type (shiny peels use their base type's key). */
 export const ABILITIES: Record<string, Ability> = {
@@ -302,7 +302,7 @@ export const ABILITIES: Record<string, Ability> = {
       Effect.Charged(
         Meter.Press,
         Action.Damage(Unit.Mult(10), Target.All).Knock(Unit.Amount(1100)),
-      ).Speed(Unit.Mult(0.35)),
+      ).Speed(Unit.Mult(PEEL_SLAM.charge)),
     ],
     Look.Slam(Colour.Gold),
   ),
