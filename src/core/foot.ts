@@ -898,7 +898,11 @@ export class FootState {
     if (this.isBossLike) p *= 0.4;
     if (this.state === 'hover') {
       this.y -= p * 0.12;
-      this.stateT = Math.min(this.stateT, this.hoverTime * 0.5);
+      // its dive waits, but a buried foot's surfacing doesn't (Bury reads the same clock): knocked back each time he
+      // came up, by a pizza cutter's orbit or any smack's knock, Sandcastle Sam stayed buried for good, unhittable
+      // and never diving, and with his feet off the table for want of a lane his wave could never end
+      const up = this.has(Trait.Bury) ? Math.min(this.stateT, this.hoverTime * this.trait(Trait.Bury).until) : 0;
+      this.stateT = Math.max(up, Math.min(this.stateT, this.hoverTime * 0.5));
       return;
     }
     this.vy = Math.min(this.vy, 0) - p;
