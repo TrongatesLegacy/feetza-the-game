@@ -2142,6 +2142,75 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Gold(Colour.Amber),
   ),
+  // Act 7's own new feet (src/content/feet/act7.ts)
+  // a red blur round the table: four quick hits on four feet, faster than the eye can follow
+  'foot:speedster': Ability(
+    'Red Blur',
+    [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Damage(Unit.Mult(1.2), Target.Random(Unit.Count(4))),
+      ),
+    ],
+    Look.Wind(Colour.Crimson),
+  ),
+  // the sidekick's satchel of plasters: your weakest pizza is patched up now and then
+  'foot:sidekick': Ability(
+    'Patch Job',
+    [
+      Effect.Every(
+        Unit.Seconds(12),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+      ),
+    ],
+    Look.Heal(Colour.Green),
+  ),
+  // a smack sets the pack on: now and then three more feet are clawed
+  'foot:outrunner': Ability(
+    'Pour In',
+    [
+      Effect.OnSmack(
+        Unit.Chance(25),
+        Action.Damage(Unit.Mult(1), Target.Random(Unit.Count(3))),
+      ),
+    ],
+    Look.Wind(Colour.Ash),
+  ),
+  // a volley from the blaster: bolts at two feet on a steady beat
+  'foot:chitoeri': Ability(
+    'Blaster Volley',
+    [
+      Effect.Every(
+        Unit.Seconds(4),
+        Action.Throw(Prop.Bolt, Flight.Straight, Unit.Mult(1.6), Target.Random(Unit.Count(2))),
+      ),
+    ],
+    Look.Zap(Colour.Cyan),
+  ),
+  // its mind takes hold of the front of the crowd: thrown back up and held a moment
+  'foot:ebonytoe': Ability(
+    'Telekinesis',
+    [
+      Effect.Every(
+        Unit.Seconds(7),
+        Action.Knock(Unit.Amount(900), Target.Front(Unit.Count(3))),
+        Action.Stun(Unit.Seconds(0.8), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Ink(Colour.Violet),
+  ),
+  // the brute's hammer: a smack now and then comes down twice as hard, and dazes
+  'foot:obsidian': Ability(
+    'Glass Hammer',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Damage(Unit.Mult(2.5), Target.Smacked()),
+        Action.Stun(Unit.Seconds(1), Target.Smacked()),
+      ),
+    ],
+    Look.Slam(Colour.Void),
+  ),
   'foot:gymbro': Ability(
     'Gains',
     [

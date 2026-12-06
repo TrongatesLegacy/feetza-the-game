@@ -214,11 +214,14 @@ export class Passives<F extends FootState, P extends PizzaState> {
     }
     if (f.has(Trait.Medic) && rng.play() < dt * f.trait(Trait.Medic).rate) {
       const med = f.trait(Trait.Medic);
+      let n = 0;
       for (const o of g.feet) {
         if (o === f || !o.alive || o.isBossLike || Math.abs(o.x - f.x) > med.reach || o.hp >= o.maxHp) continue;
         o.hp = Math.min(o.maxHp, o.hp + o.maxHp * med.heal);
         g.look.fx.healBurst(o.cx, o.cy);
+        n++;
       }
+      if (n) g.host.content.medic(f, n);
     }
     const t = f.target as P | null;
     const mark = t && !t.dead ? ruleAt(t, Rule.MarkFirst, g.perkKit.beyond(t)) : undefined;

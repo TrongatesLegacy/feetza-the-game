@@ -68,9 +68,21 @@
     "zombie:ovenmitt",
     "zombie:cheeseclog",
     "zombie:courier",
-    "zombie:lamplighter"
+    "zombie:lamplighter",
+    "foot:speedster",
+    "foot:sidekick",
+    "foot:outrunner",
+    "foot:chitoeri",
+    "foot:ebonytoe",
+    "foot:obsidian",
+    "zombie:speedster",
+    "zombie:sidekick",
+    "zombie:outrunner",
+    "zombie:chitoeri",
+    "zombie:ebonytoe",
+    "zombie:obsidian"
    ],
-   "how": "measured alone (8 seeds, the same runs) beside a panel of 48 already-measured abilities spread over the score range; each run a percentile among the panel and the new ones on its seed, placed on this measure's scale by a straight-line fit of the panel's old scores on their panel percentiles (R2 1.00). A full measure replaces it."
+   "how": "measured alone (8 seeds, the same runs) beside a panel of 48 already-measured abilities spread over the score range; each run a percentile among the panel and the new ones on its seed, placed on this measure's scale by a straight-line fit of the panel's old scores on their panel percentiles (R2 0.99). A full measure replaces it."
   }
  },
  "abilities": {
@@ -529,6 +541,11 @@
    "wave": 15,
    "n": 8
   },
+  "foot:chitoeri": {
+   "score": 0.4264,
+   "wave": 12.5,
+   "n": 8
+  },
   "foot:clara": {
    "score": 0.2577,
    "wave": 10.25,
@@ -612,6 +629,11 @@
   "foot:dwarfboot": {
    "score": 0.917,
    "wave": 37,
+   "n": 8
+  },
+  "foot:ebonytoe": {
+   "score": 0.5655,
+   "wave": 17.125,
    "n": 8
   },
   "foot:echobot": {
@@ -864,6 +886,16 @@
    "wave": 11.375,
    "n": 8
   },
+  "foot:obsidian": {
+   "score": 0.7121,
+   "wave": 21.5,
+   "n": 8
+  },
+  "foot:outrunner": {
+   "score": 0.4986,
+   "wave": 12.75,
+   "n": 8
+  },
   "foot:ovenmitt": {
    "score": 0.4101,
    "wave": 11.125,
@@ -969,6 +1001,11 @@
    "wave": 31.5,
    "n": 8
   },
+  "foot:sidekick": {
+   "score": 0.3658,
+   "wave": 15.25,
+   "n": 8
+  },
   "foot:siren": {
    "score": 0.3861,
    "wave": 11.875,
@@ -1012,6 +1049,11 @@
   "foot:spartan": {
    "score": 0.2965,
    "wave": 10.625,
+   "n": 8
+  },
+  "foot:speedster": {
+   "score": 0.522,
+   "wave": 14.25,
    "n": 8
   },
   "foot:spidersocks": {
@@ -2909,6 +2951,11 @@
    "wave": 24.125,
    "n": 8
   },
+  "zombie:chitoeri": {
+   "score": 0.7004,
+   "wave": 22.125,
+   "n": 8
+  },
   "zombie:clara": {
    "score": 0.6394,
    "wave": 17.625,
@@ -2982,6 +3029,11 @@
   "zombie:dwarfboot": {
    "score": 0.9545,
    "wave": 39,
+   "n": 8
+  },
+  "zombie:ebonytoe": {
+   "score": 0.727,
+   "wave": 25.75,
    "n": 8
   },
   "zombie:echobot": {
@@ -3184,6 +3236,16 @@
    "wave": 25.625,
    "n": 8
   },
+  "zombie:obsidian": {
+   "score": 0.9458,
+   "wave": 41.0,
+   "n": 8
+  },
+  "zombie:outrunner": {
+   "score": 0.6526,
+   "wave": 19.625,
+   "n": 8
+  },
   "zombie:ovenmitt": {
    "score": 0.6475,
    "wave": 17.75,
@@ -3289,6 +3351,11 @@
    "wave": 38.75,
    "n": 8
   },
+  "zombie:sidekick": {
+   "score": 0.7727,
+   "wave": 32.875,
+   "n": 8
+  },
   "zombie:siren": {
    "score": 0.8107,
    "wave": 32.875,
@@ -3332,6 +3399,11 @@
   "zombie:spartan": {
    "score": 0.53,
    "wave": 18.75,
+   "n": 8
+  },
+  "zombie:speedster": {
+   "score": 0.8502,
+   "wave": 30.5,
    "n": 8
   },
   "zombie:spidersocks": {

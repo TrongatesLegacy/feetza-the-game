@@ -248,7 +248,7 @@ const homeAct = (f: FootType) => actOfLocation(f.home);
 /** Themed feet (with a home location) only appear in their own act; everyday feet (no home) anywhere. So at any
  * time the game needs only one act's feet in memory (their art is released when the act is left). */
 export const THEMED_TAPER = 0;
-/** Everyday feet's (no home) weight by act. Acts 3–9 are made of their own themed feet (Act 7 once its new feet land); the everyday cast stays in
+/** Everyday feet's (no home) weight by act. Acts 3–9 are made of their own themed feet; the everyday cast stays in
  * Acts 1–2 and comes back at full weight in Act 10 for the reunion. At 0 they're out of the act's pool altogether
  * (footPool), so weightedPick never sees them and their art isn't warmed or kept there (GameScene.warmFeet and
  * evictArt both go by footPool). Acts not listed: 1. */
@@ -257,10 +257,9 @@ export const EVERYDAY_WEIGHT: Record<number, number> = {
   4: 0,
   5: 0,
   6: 0,
+  7: 0,
   8: 0,
   9: 0,
-  // Act 7 keeps the everyday feet until its own new feet land (too few themed kinds yet): then 0 too
-  7: 1,
 };
 const everydayWeight = (act: number): number => EVERYDAY_WEIGHT[act] ?? 1;
 /** Act 9 (Greek myths) is where Persian Elephant Feet gather (300 of them unlock the Kratos Peel). */

@@ -135,7 +135,8 @@ export const BOSS_MINION: Record<string, string> = {
   yeti: 'skier',
   // ——— Act 7 · Comics ———
   doomstomp: 'henchman',
-  thanfoot: 'jetpack',
+  // (his kennels' Outrunner Claws, one at a time, to reinforce his army)
+  thanfoot: 'outrunner',
   // ——— Act 8 · Norse ———
   fenrir: 'troll',
   thrym: 'frostgiant',
@@ -184,8 +185,11 @@ export const BOSS_CREW: Record<string, string[]> = {
   rinkqueen: ['disco', 'jukebox', 'skateboard', 'rita'],
   yeti: ['fred', 'snowshoe', 'skier', 'hiking'],
   phantomking: ['ghost', 'mummy', 'zombie', 'neon'],
-  // ——— Act 7 · Comics (Thanfoot's army is new feet, still to come: he keeps the usual crowd) ———
-  doomstomp: ['henchman', 'goon', 'jetpack'],
+  // ——— Act 7 · Comics ———
+  // (his sidekick patches the gang up between rampages)
+  doomstomp: ['henchman', 'goon', 'jetpack', 'sidekick'],
+  // (his army: the pack, the troopers with their blasters, his herald and his brute)
+  thanfoot: ['outrunner', 'chitoeri', 'ebonytoe', 'obsidian'],
   // ——— Act 8 · Norse ———
   // (the giants keep Fenrir's kin: the wolf pups run in his hall; and dwarf smiths work his forge)
   thrym: ['frostgiant', 'troll', 'wolfpup', 'dwarfboot'],

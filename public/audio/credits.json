@@ -13266,5 +13266,432 @@
     "license": "CC0 1.0",
     "url": "https://freesound.org/people/DeqstersLab/sounds/826338/",
     "notes": "Lamplighter Lou: a groan, his lantern's glass breaking as it falls and its flame going out: the flame going out; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_speedsterspawn.mp3",
+    "title": "Whoosh Fast Pass-By",
+    "author": "Qvantor (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Qvantor/sounds/877978/",
+    "notes": "Speedster Sneakers: a fast pass-by and a crackle of static (as it arrives); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a whoosh pass-by and an electric zap. This source: the pass-by; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_speedsterspawn.mp3",
+    "title": "Electric zap.wav",
+    "author": "michael_grinnell (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/michael_grinnell/sounds/512471/",
+    "notes": "Speedster Sneakers: a fast pass-by and a crackle of static: the static; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_speedsterhurt.mp3",
+    "title": "Oof (original)",
+    "author": "unfa (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/unfa/sounds/719053/",
+    "notes": "Speedster Sneakers: an \"oof\" and a flick of wind (smacked); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): an \"oof\" and the tail of a whoosh. This source: the \"oof\"; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_speedsterhurt.mp3",
+    "title": "hi speed electronic whoosh 1.wav",
+    "author": "martian (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/martian/sounds/19307/",
+    "notes": "Speedster Sneakers: an \"oof\" and a flick of wind: the wind; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_speedsterfeint.mp3",
+    "title": "Stick - Whoosh 11 (Reverse)",
+    "author": "Sadiquecat (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Sadiquecat/sounds/802453/",
+    "notes": "Speedster Sneakers: a short reverse whoosh and a zap as it fakes its dive and snaps back up; built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a reversed whoosh and an electric zap pitched up. This source: the whoosh; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_speedsterfeint.mp3",
+    "title": "Electric zap.wav",
+    "author": "michael_grinnell (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/michael_grinnell/sounds/512471/",
+    "notes": "Speedster Sneakers: a short reverse whoosh and a zap as it fakes its dive and snaps back up: the zap; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_speedsterdie.mp3",
+    "title": "Voice_AdultMale_PainGrunts_11.wav",
+    "author": "MrFossy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MrFossy/sounds/547194/",
+    "notes": "Speedster Sneakers: a grunt, its whoosh running down and a fizzle of static (defeated); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a grunt, a whoosh pitched down and an electric zap. This source: the grunt; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_speedsterdie.mp3",
+    "title": "hi speed electronic whoosh 1.wav",
+    "author": "martian (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/martian/sounds/19307/",
+    "notes": "Speedster Sneakers: a grunt, its whoosh running down and a fizzle of static: the whoosh; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_speedsterdie.mp3",
+    "title": "Electric Zap",
+    "author": "Qvantor (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Qvantor/sounds/881272/",
+    "notes": "Speedster Sneakers: a grunt, its whoosh running down and a fizzle of static: the fizzle; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_sidekickspawn.mp3",
+    "title": "cloth flap",
+    "author": "ssierra1202 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/ssierra1202/sounds/391945/",
+    "notes": "Sidekick Slippers: its cape snapping out and a little cheer (as it arrives); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a cloth flap and a \"yay\". This source: the cape; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_sidekickspawn.mp3",
+    "title": "funny yay.wav",
+    "author": "Reitanna (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Reitanna/sounds/323703/",
+    "notes": "Sidekick Slippers: its cape snapping out and a little cheer: the cheer; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_sidekickhurt.mp3",
+    "title": "Voice_AdultMale_PainGrunts_04.wav",
+    "author": "MrFossy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MrFossy/sounds/547200/",
+    "notes": "Sidekick Slippers: a yelp and a rustle (smacked); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a grunt pitched up and a cloth rustle. This source: the yelp; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_sidekickhurt.mp3",
+    "title": "Jacket/Cloth Rustle 8",
+    "author": "brandondelehoy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/brandondelehoy/sounds/494792/",
+    "notes": "Sidekick Slippers: a yelp and a rustle: the rustle; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_sidekickpatch.mp3",
+    "title": "Velcro Pull Short",
+    "author": "Rudmer_Rotteveel (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Rudmer_Rotteveel/sounds/536228/",
+    "notes": "Sidekick Slippers: a plaster peeled and slapped on and a little sparkle as it patches feet up (its medic); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a velcro pull and a sparkle. This source: the plaster; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_sidekickpatch.mp3",
+    "title": "Cartoon Wink Sparkle",
+    "author": "Qvantor (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Qvantor/sounds/880770/",
+    "notes": "Sidekick Slippers: a plaster peeled and slapped on and a little sparkle as it patches feet up: the sparkle; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_sidekickdie.mp3",
+    "title": "Voice_AdultMale_PainGrunts_11.wav",
+    "author": "MrFossy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MrFossy/sounds/547194/",
+    "notes": "Sidekick Slippers: a yelp, its cape crumpling and a sad little chime falling (defeated); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a grunt pitched up, a cloth rustle and a celesta run. This source: the yelp; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_sidekickdie.mp3",
+    "title": "Jacket/Cloth Rustle 5",
+    "author": "brandondelehoy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/brandondelehoy/sounds/494795/",
+    "notes": "Sidekick Slippers: a yelp, its cape crumpling and a sad little chime falling: the cape; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_sidekickdie.mp3",
+    "title": "Celesta Chime Descending",
+    "author": "Qvantor (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Qvantor/sounds/879801/",
+    "notes": "Sidekick Slippers: a yelp, its cape crumpling and a sad little chime falling: the chime; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_outrunnerspawn.mp3",
+    "title": "creaturechitter.wav",
+    "author": "j1987 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/j1987/sounds/106126/",
+    "notes": "Outrunner Claws: the pack chittering and a skitter of claws (as they arrive); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a creature chitter and a scratchy creature. This source: the chitter; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_outrunnerspawn.mp3",
+    "title": "creatures-scratchy.wav",
+    "author": "MinigunFiend (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MinigunFiend/sounds/175216/",
+    "notes": "Outrunner Claws: the pack chittering and a skitter of claws: the claws; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_outrunnerhurt.mp3",
+    "title": "Creepy Creature Screeching 1_2",
+    "author": "Joao_Janz (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Joao_Janz/sounds/483771/",
+    "notes": "Outrunner Claws: a short screech (smacked); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a creature screech pitched up. This source: the screech; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_outrunnerdie.mp3",
+    "title": "monster_sound_medium_death.wav",
+    "author": "Leadstarson (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Leadstarson/sounds/559621/",
+    "notes": "Outrunner Claws: a squealing death and a last scratch (defeated); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a monster death pitched up and a scratchy creature. This source: the squeal; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_outrunnerdie.mp3",
+    "title": "creatures-scratchy.wav",
+    "author": "MinigunFiend (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MinigunFiend/sounds/175216/",
+    "notes": "Outrunner Claws: a squealing death and a last scratch: the scratch; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_chitoerispawn.mp3",
+    "title": "Footstep_Metal_Crouch_2.wav",
+    "author": "GiocoSound (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/GiocoSound/sounds/421146/",
+    "notes": "Chitoeri Trooper: an armoured step, its servos whirring and its blaster humming on (as it arrives); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a metal footstep pitched down, a servo and an electric zap pitched down. This source: the step; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_chitoerispawn.mp3",
+    "title": "MOTRSrvo_Robotic Servo Short Arm Movement",
+    "author": "harrisonlace (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/harrisonlace/sounds/875419/",
+    "notes": "Chitoeri Trooper: an armoured step, its servos whirring and its blaster humming on: the servos; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_chitoerispawn.mp3",
+    "title": "ELECTRIC_ZAP_001.wav",
+    "author": "JoelAudio (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/JoelAudio/sounds/136542/",
+    "notes": "Chitoeri Trooper: an armoured step, its servos whirring and its blaster humming on: the blaster; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_chitoerihurt.mp3",
+    "title": "hit - metallic - trailer - metal fender 02.wav",
+    "author": "Anthousai (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Anthousai/sounds/406559/",
+    "notes": "Chitoeri Trooper: a clank on its armour and a grunt (smacked); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a metal hit and a grunt. This source: the clank; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_chitoerihurt.mp3",
+    "title": "Voice_AdultMale_PainGrunts_02.wav",
+    "author": "MrFossy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MrFossy/sounds/547202/",
+    "notes": "Chitoeri Trooper: a clank on its armour and a grunt: the grunt; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_chitoericharge.mp3",
+    "title": "Laser Charge Up",
+    "author": "magnuswaker (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/magnuswaker/sounds/588242/",
+    "notes": "Chitoeri Trooper: its blaster charging with a rising whine (the shot’s tell); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a laser charge-up and a railgun charge loop. This source: the charge; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_chitoericharge.mp3",
+    "title": "Railgun_ChargeLoop",
+    "author": "BaggoNotes (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/BaggoNotes/sounds/785400/",
+    "notes": "Chitoeri Trooper: its blaster charging with a rising whine: the whine; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_chitoerishot.mp3",
+    "title": "Blaster Shot",
+    "author": "Qvantor (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Qvantor/sounds/881256/",
+    "notes": "Chitoeri Trooper: its energy bolt fired: a blaster shot and a crackle (its shot); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a blaster shot and an electric zap pitched up. This source: the shot; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_chitoerishot.mp3",
+    "title": "ELECTRIC_ZAP_001.wav",
+    "author": "JoelAudio (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/JoelAudio/sounds/136542/",
+    "notes": "Chitoeri Trooper: its energy bolt fired: a blaster shot and a crackle: the crackle; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_chitoeridie.mp3",
+    "title": "Voice_AdultMale_PainGrunts_11.wav",
+    "author": "MrFossy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MrFossy/sounds/547194/",
+    "notes": "Chitoeri Trooper: a grunt, its armour shorting out and a clank as it drops (defeated); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a grunt pitched down, a short circuit and a metal hit. This source: the grunt; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_chitoeridie.mp3",
+    "title": "Short Circuit",
+    "author": "Qvantor (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Qvantor/sounds/881277/",
+    "notes": "Chitoeri Trooper: a grunt, its armour shorting out and a clank as it drops: the short circuit; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_chitoeridie.mp3",
+    "title": "hit - metallic - trailer - metal fender 01.wav",
+    "author": "Anthousai (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Anthousai/sounds/406560/",
+    "notes": "Chitoeri Trooper: a grunt, its armour shorting out and a clank as it drops: the clank; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ebonytoespawn.mp3",
+    "title": "Mage Teleport Skill",
+    "author": "EminYILDIRIM (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/EminYILDIRIM/sounds/554791/",
+    "notes": "Ebony Toe: a whisper and a cold shimmer as its mind reaches out (as it arrives); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a mage’s teleport and a whisper, both pitched down. This source: the shimmer; trimmed, pitch-shifted and layered",
+    "attribution": "\"Mage Teleport Skill\" by EminYILDIRIM (freesound.org), https://freesound.org/people/EminYILDIRIM/sounds/554791/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_ebonytoespawn.mp3",
+    "title": "ewspr_20.wav",
+    "author": "artfwo (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/artfwo/sounds/120673/",
+    "notes": "Ebony Toe: a whisper and a cold shimmer as its mind reaches out: the whisper; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ebonytoehurt.mp3",
+    "title": "Voice_AdultMale_PainGrunts_05.wav",
+    "author": "MrFossy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MrFossy/sounds/547207/",
+    "notes": "Ebony Toe: a grunt and a tinkle of the glass round it (smacked); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a grunt pitched down and glass shattering pitched up. This source: the grunt; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ebonytoehurt.mp3",
+    "title": "glass-shattering_03.ogg",
+    "author": "C_Rogers (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/C_Rogers/sounds/203373/",
+    "notes": "Ebony Toe: a grunt and a tinkle of the glass round it: the glass; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ebonytoepull.mp3",
+    "title": "Railgun_ChargeLoop",
+    "author": "BaggoNotes (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/BaggoNotes/sounds/785400/",
+    "notes": "Ebony Toe: a rising hum as its mind takes hold of your peel (its pull); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a railgun charge loop and a mage’s teleport, both pitched down. This source: the hum; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ebonytoepull.mp3",
+    "title": "Mage Teleport Skill",
+    "author": "EminYILDIRIM (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/EminYILDIRIM/sounds/554791/",
+    "notes": "Ebony Toe: a rising hum as its mind takes hold of your peel: the shimmer; trimmed, pitch-shifted and layered",
+    "attribution": "\"Mage Teleport Skill\" by EminYILDIRIM (freesound.org), https://freesound.org/people/EminYILDIRIM/sounds/554791/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_ebonytoedie.mp3",
+    "title": "Voice_AdultMale_PainGrunts_05.wav",
+    "author": "MrFossy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MrFossy/sounds/547207/",
+    "notes": "Ebony Toe: a grunt, a rush sucked away and a fading whisper (defeated); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a grunt pitched down, reversed whooshes and a whisper pitched down. This source: the grunt; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ebonytoedie.mp3",
+    "title": "Stick - Reverse Whooshes",
+    "author": "Sadiquecat (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Sadiquecat/sounds/802450/",
+    "notes": "Ebony Toe: a grunt, a rush sucked away and a fading whisper: the rush; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_ebonytoedie.mp3",
+    "title": "ewspr_15.wav",
+    "author": "artfwo (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/artfwo/sounds/120668/",
+    "notes": "Ebony Toe: a grunt, a rush sucked away and a fading whisper: the whisper; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_obsidianspawn.mp3",
+    "title": "impact-stone-heavy.wav",
+    "author": "kasparsj (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/kasparsj/sounds/513694/",
+    "notes": "Obsidian Brute: a heavy foot of stone and glass coming down, its chain rattling (as it arrives); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a heavy stone impact pitched down and a chain rattle. This source: the stone; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_obsidianspawn.mp3",
+    "title": "Chain rattling",
+    "author": "georgesavic (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/georgesavic/sounds/593458/",
+    "notes": "Obsidian Brute: a heavy foot of stone and glass coming down, its chain rattling: the chain; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_obsidianhurt.mp3",
+    "title": "Hard Glass Impact",
+    "author": "deleted_user_3656686 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/deleted_user_3656686/sounds/418194/",
+    "notes": "Obsidian Brute: a hard knock on glass and stone (smacked); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a glass impact and a large stone, pitched down. This source: the glass; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_obsidianhurt.mp3",
+    "title": "Laying Down Large Stone on Pile of Large Stones 1.wav",
+    "author": "F.M.Audio (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/F.M.Audio/sounds/570534/",
+    "notes": "Obsidian Brute: a hard knock on glass and stone: the stone; trimmed, pitch-shifted and layered",
+    "attribution": "\"Laying Down Large Stone on Pile of Large Stones 1.wav\" by F.M.Audio (freesound.org), https://freesound.org/people/F.M.Audio/sounds/570534/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_obsidiancrack.mp3",
+    "title": "glass-shattering_04.ogg",
+    "author": "C_Rogers (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/C_Rogers/sounds/203372/",
+    "notes": "Obsidian Brute: its glass cracking as its armour comes off (and SHATTERED!); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): glass shattering and a glass impact, pitched down. This source: the crack; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_obsidiancrack.mp3",
+    "title": "Hard Glass Impact",
+    "author": "deleted_user_3656686 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/deleted_user_3656686/sounds/418194/",
+    "notes": "Obsidian Brute: its glass cracking as its armour comes off: the knock; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_obsidiandie.mp3",
+    "title": "Deep Growl 1.wav",
+    "author": "noahpardo (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/noahpardo/sounds/345733/",
+    "notes": "Obsidian Brute: a growl, falling rubble and glass shattering (defeated); built from real recordings with ffmpeg (scripts/act7feet-sfx/build.py): a deep growl, falling debris and glass shattering. This source: the growl; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_obsidiandie.mp3",
+    "title": "Fall debris (crash)",
+    "author": "xkeril (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/xkeril/sounds/703248/",
+    "notes": "Obsidian Brute: a growl, falling rubble and glass shattering: the rubble; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_obsidiandie.mp3",
+    "title": "glass-shattering_01.ogg",
+    "author": "C_Rogers (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/C_Rogers/sounds/203375/",
+    "notes": "Obsidian Brute: a growl, falling rubble and glass shattering: the glass; trimmed, pitch-shifted and layered"
   }
 ]

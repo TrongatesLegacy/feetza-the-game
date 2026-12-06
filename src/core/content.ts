@@ -15,6 +15,7 @@ import type { ContentHooks } from './game';
 import { footFx as trattoria } from './acts/trattoria';
 import { footFx as act4 } from './acts/act4';
 import { footFx as act7 } from './acts/act7';
+import { footFx as act7b } from './acts/act7b';
 import { footFx as act8, frame as act8Frame } from './acts/act8';
 import { footFx as gods } from './acts/gods';
 import { footFx as persians } from './acts/persians';
@@ -43,11 +44,13 @@ export interface CoreFootFx {
   /** Its stink cloud filled over the pizza below and spoiled a slice (the 'stink' trait). True if it played its own
    *  sound. */
   stink?(g: FightGame, f: FootState): boolean;
+  /** Its medic patched up `n` feet near it (the 'medic' trait). */
+  medic?(g: FightGame, f: FootState, n: number): void;
   /** True to cancel a killing blow (the foot stays on 1 HP or whatever the hook sets). */
   spare?(g: FightGame, f: FootState, source: DamageOpts['source']): boolean;
 }
 
-export const CORE_FOOT_FX: Record<string, CoreFootFx> = { ...trattoria, ...act4, ...act7, ...act8, ...gods, ...persians, ...act9 };
+export const CORE_FOOT_FX: Record<string, CoreFootFx> = { ...trattoria, ...act4, ...act7, ...act7b, ...act8, ...gods, ...persians, ...act9 };
 
 /** An act's own rules (its feet's are CoreFootFx). */
 export interface CoreActFx {
@@ -135,6 +138,7 @@ export function coreContentHooks(gr: () => FightGame): ContentHooks<FootState> {
     steal: (f, n) => fx(f)?.steal?.(gr(), f, n) ?? false,
     scorch: (f) => fx(f)?.scorch?.(gr(), f) ?? false,
     stink: (f) => fx(f)?.stink?.(gr(), f) ?? false,
+    medic: (f, n) => fx(f)?.medic?.(gr(), f, n),
     footTick: (f, dt) => coreFootTick(gr(), f, dt),
     abilityChanged: () => coreActs.abilityChanged(gr()),
   };

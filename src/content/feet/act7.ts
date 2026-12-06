@@ -1,6 +1,9 @@
 // Act 7 · Comics (waves 61–70): the feet's villains. Metropizza Rooftops (61–65) and The Doom Lab (66–70).
 // Regular villain feet: Henchman Spats (gangs of 4), Jetpack Jackboots (fly in sideways) and Goon Galoshes
-// (bombs that land on pizzas unless smacked mid-air); their behaviours live in src/core/acts/act7.ts.
+// (bombs that land on pizzas unless smacked mid-air); their behaviours live in src/core/acts/act7.ts. Act 7's own new
+// feet (Speedster Sneakers, Sidekick Slippers, Outrunner Claws, Chitoeri Trooper, Ebony Toe, Obsidian Brute) follow
+// them; theirs live in src/core/acts/act7b.ts. With Bat Feet and Spider Socks (heroes.ts), six kinds are out from
+// wave 61 (Henchman Spats, Jetpack Jackboots, Bat Feet, Spider Socks, Speedster Sneakers, Sidekick Slippers).
 // Ultoe Drones only come from the Ultoe fight. Bosses: Lex Lugtoe (mini, 63), Doomstomp (65), Ultoe (mini, 68)
 // and Thanfoot (70); their fights are in src/core/bosses/act7.ts (their choreography src/game/view/bosses/act7.ts). Art kinds are drawn in src/content/art/act7.ts.
 
@@ -25,7 +28,7 @@ export const feet: FootType[] = [
     id: 'jetpack',
     name: 'Jetpack Jackboots',
     desc: 'Hobnailed jackboots with rocket heels. They fly in from the side of the screen instead of dropping from above.',
-    hp: 40, speed: 1.15, armor: 2, stompDmg: 1, coins: 13, score: 420, scale: 0.95, minWave: 62, weight: 4,
+    hp: 40, speed: 1.15, armor: 2, stompDmg: 1, coins: 13, score: 420, scale: 0.95, minWave: 61, weight: 4,
     traits: [Trait.Flutter],
     home: 'metropizza',
     howTo: 'Watch the edges: catch them while they cruise in sideways',
@@ -44,6 +47,81 @@ export const feet: FootType[] = [
     tell: 'It lights the fuse (a fizzing spark) before it lets go of the bomb',
     quips: ['SPECIAL DELIVERY!', 'CATCH!', 'TICK TOCK!'],
     art: { kind: 'a7_galosh', skin: '#d99a6c', primary: '#f2c230', secondary: '#2a2a32', leg: 'jeans', legColor: '#4a4f5e' },
+  },
+  // ——— Act 7's own new feet (Act 7 is its own feet only: EVERYDAY_WEIGHT in src/game/Run.ts). Art:
+  // src/content/style/acts-h-1.ts (Metropizza) and acts-h-2.ts (Doom Lab); life in play: src/content/styleLive/act7.ts;
+  // voices, the trooper's bolts and the trait moments: src/core/acts/act7b.ts (looks: src/game/view/acts/act7b.ts) ———
+  {
+    id: 'speedster',
+    name: 'Speedster Sneakers',
+    desc: 'A crimson running shoe with gold wind-fins, gone in a red blur. It barely stops before it dives, and its first dive is a fake: it pulls up halfway and comes again.',
+    hp: 34, speed: 1.5, armor: 0, stompDmg: 1, coins: 13, score: 430, scale: 0.95, minWave: 61, weight: 4,
+    traits: [Trait.Rush, Trait.Feint],
+    home: 'metropizza',
+    howTo: 'Don’t chase the first dive: it pulls up halfway. Smack it as it hangs at the top of the fake, or as it comes down again',
+    tell: 'A red streak and a crackle of static as it arrives; it dips, flickers and snaps back up',
+    quips: ['TOO SLOW!', 'CATCH ME IF YOU CAN!', 'BLINK AND YOU MISSED IT!'],
+    art: { kind: 'sneaker', skin: '#efc0a0', primary: '#c81e24', secondary: '#f2c230', leg: 'tights', legColor: '#a8161c' },
+  },
+  {
+    id: 'sidekick',
+    name: 'Sidekick Slippers',
+    desc: 'The villains’ eager little helper: green pixie slippers, a yellow cape and a satchel of sticking plasters. It patches up every foot near it.',
+    hp: 46, speed: 0.95, armor: 1, stompDmg: 1, coins: 14, score: 450, scale: 0.95, minWave: 61, weight: 3,
+    traits: [Trait.Medic],
+    home: 'metropizza',
+    howTo: 'Take it out first: while it’s on the table, the feet near it keep getting patched up',
+    tell: 'Its cape flaps and green crosses pop over the feet it patches',
+    quips: ['I GOT YOU, BOSS!', 'HOLD STILL!', 'PLASTERS ON!'],
+    art: { kind: 'slipper', skin: '#efc0a0', primary: '#2f8a3a', secondary: '#f2c230', leg: 'tights', legColor: '#2a6a32', legAccent: '#c8323a' },
+  },
+  {
+    id: 'outrunner',
+    name: 'Outrunner Claws',
+    desc: 'Pale, eyeless, six-toed feet from the titan’s kennels. They pour in three at a time, claws out, and barely stop before they dive.',
+    hp: 16, speed: 1.45, armor: 0, stompDmg: 1, coins: 6, score: 220, scale: 0.7, minWave: 66, weight: 5,
+    traits: [Trait.Swarm, Trait.Rush],
+    home: 'doomlab',
+    howTo: 'They come as a pack of three and barely hover: smack the lowest one each time, one smack each',
+    tell: 'A chitter and a skitter of claws as the pack pours in',
+    quips: ['SKREEEE!', 'HSSSS!', 'KKKK-KKK!'],
+    art: { kind: 'bare', skin: '#c8cbc0', nails: '#2a2a2e', leg: 'skin' },
+  },
+  {
+    id: 'chitoeri',
+    name: 'Chitoeri Trooper',
+    desc: 'An armoured foot soldier of the titan’s army with an energy blaster on its strap. It hangs back near the top and fires bolts at your pizzas.',
+    hp: 44, speed: 0.9, armor: 2, stompDmg: 1, coins: 16, score: 520, scale: 1.0, minWave: 66, weight: 4,
+    traits: [],
+    home: 'doomlab',
+    howTo: 'Watch for the target ring on a pizza: smack the bolt in flight to send it back at the trooper, or smack the trooper while its blaster charges to spoil the shot',
+    tell: 'Its blaster glows and whines as it charges, and a ring locks onto the pizza it will hit',
+    quips: ['FOR THE TITAN!', 'TARGET LOCKED!', 'OPEN FIRE!'],
+    art: { kind: 'boot', skin: '#c8cbc0', primary: '#6a6458', secondary: '#4ad8ff', leg: 'armor', legColor: '#4a463e', legAccent: '#e0a828' },
+  },
+  {
+    id: 'ebonytoe',
+    name: 'Ebony Toe',
+    desc: 'The titan’s silver-tongued herald: a long grey slipper under a dark robe, bits of the lab drifting round it. Its mind reaches out and drags your aim towards it.',
+    hp: 56, speed: 0.85, armor: 2, stompDmg: 1, coins: 16, score: 500, scale: 1.02, minWave: 67, weight: 3,
+    traits: [Trait.Magnet],
+    home: 'doomlab',
+    howTo: 'Its pull drags your peel towards it: aim a little past what you want to hit, or take it out first',
+    tell: 'Violet threads reach from its toe to your peel as the pull takes hold',
+    quips: ['KNEEL.', 'REJOICE, YOU ARE CHOSEN.', 'HEAR ME.'],
+    art: { kind: 'slipper', skin: '#9aa0a8', primary: '#3a3a44', secondary: '#c8ccd8', leg: 'suit', legColor: '#22222a', legAccent: '#8a6ad8' },
+  },
+  {
+    id: 'obsidian',
+    name: 'Obsidian Brute',
+    desc: 'A hulking boot of black volcanic glass with a hammer head for a toe. Smacks barely move it and its stomp squashes the pizzas either side, but every smack chips its armour.',
+    hp: 96, speed: 0.6, armor: 4, stompDmg: 1, coins: 22, score: 660, scale: 1.3, minWave: 67, weight: 3,
+    traits: [Trait.Heavy, Trait.Wide, Trait.Crack],
+    home: 'doomlab',
+    howTo: 'Stop it early: knockback barely moves it and its stomp hits the pizzas beside its own too. Every smack chips off armour, so keep at it',
+    tell: 'Its glass cracks a little more with every smack, and it shatters its armour with a crash when the last plate goes',
+    quips: ['CRUSH!', 'BROTHER SMASH!', 'FOR THE TITAN!'],
+    art: { kind: 'boot', skin: '#8a8a90', primary: '#16141c', secondary: '#7a5ac8', leg: 'armor', legColor: '#1e1c24' },
   },
   {
     id: 'ultodrone',
@@ -78,7 +156,7 @@ export const feet: FootType[] = [
   {
     id: 'doomstomp',
     name: 'DOOMSTOMP',
-    desc: 'Boss. A bone-spiked monster boot that comes back bigger every time you knock it out. Three lives, and the last one only ends with your signature move. Brings his henchmen and goons.',
+    desc: 'Boss. A bone-spiked monster boot that comes back bigger every time you knock it out. Three lives, and the last one only ends with your signature move. Brings his henchmen, goons, jetpacks and a sidekick to patch them up.',
     hp: 7200, speed: 0.6, armor: 5, stompDmg: 3, coins: 380, score: 46000, scale: 1.9, minWave: 65, weight: 0,
     traits: [Trait.Heavy],
     boss: true,
@@ -104,7 +182,7 @@ export const feet: FootType[] = [
   {
     id: 'thanfoot',
     name: 'THANFOOT',
-    desc: 'Boss. A purple titan of a foot in the Infinity Sock. He collects six stones; if all six sit in the sock at once, he snaps and every pizza loses half its slices.',
+    desc: 'Boss. A purple titan of a foot in the Infinity Sock. He collects six stones; if all six sit in the sock at once, he snaps and every pizza loses half its slices. Brings his army: Outrunner Claws, Chitoeri Troopers firing bolts at your pizzas, the Ebony Toe and the Obsidian Brute.',
     hp: 8000, speed: 0.58, armor: 5, stompDmg: 3, coins: 420, score: 50000, scale: 2.0, minWave: 70, weight: 0,
     traits: [Trait.Heavy],
     boss: true,

@@ -295,6 +295,8 @@ export interface ContentHooks<F> {
   scorch(f: F): boolean;
   /** Its stink cloud filled and spoiled a slice (the 'stink' trait): true if the content played its own sound. */
   stink(f: F): boolean;
+  /** Its medic patched up `n` feet near it (the 'medic' trait). */
+  medic(f: F, n: number): void;
   /** A foot's own per-step moment (the acts' rules and looks). */
   footTick(f: F, dt: number): void;
   /** The peel's ability changed (Act 9's home ground follows it). */
