@@ -18,7 +18,7 @@
 // - Cosmic Crust: a polished dome with a galaxy turning slowly in it, nebulae drifting, stars twinkling.
 // - the Crown Jewel: a great cushion-cut stone on purple velvet, ringed with diamonds.
 // - Sunstone Supreme (the top of the crust ladder): a great fiery sunstone, glowing from within like an oven's heart,
-//   set in an engine-turned gold sun and ringed with diamonds; it blooms as the ultra-rares do.
+//   set in a gold sun engraved with rays and ringed with diamonds; it blooms as the ultra-rares do.
 //
 // A smack sends a ring of light out through the facets (every facet it crosses flares, the diamonds' in colour), the
 // metal chimes (a quick hum), the studs light from the top out, and glints and motes of the stone's colour are thrown
@@ -57,7 +57,7 @@ const SILVER: Metal = { hi: '#ffffff', mid: '#cdd3dc', lo: '#7e8898', deep: '#36
 const PLAT: Metal = { hi: '#ffffff', mid: '#e0e5ec', lo: '#9aa4b2', deep: '#46505e' };
 const ROSE: Metal = { hi: '#ffece4', mid: '#eaa892', lo: '#a85e4c', deep: '#4e2218' };
 const BLACK: Metal = { hi: '#b4aec8', mid: '#4e4860', lo: '#25212e', deep: '#0c0a12' };
-const SUNGOLD: Metal = { hi: '#ffe27a', mid: '#f0a01c', lo: '#a04e06', deep: '#461c00' };
+const SUNGOLD: Metal = { hi: '#ffe89a', mid: '#f6bc3a', lo: '#c47812', deep: '#4a2400' };
 const NIGHT: Metal = { hi: '#c4b4ff', mid: '#54449a', lo: '#2a1f5a', deep: '#0e0a26' };
 
 interface Stone {
@@ -82,7 +82,7 @@ const PINK: Stone = { cut: 'brilliant', body: ['#ffe0e8', '#f294b0', '#8a2a4a'],
 const ASSCHER: Stone = { cut: 'step', body: ['#ffffff', '#dcecf6', '#7a98b0'], flash: '#ffffff', fire: 0.8, spec: 1.15, dark: 0.45 };
 const CROWN: Stone = { cut: 'brilliant', body: ['#ff86a4', '#e0123e', '#4a0012'], flash: '#ff7a9a', fire: 0.25, spec: 1.1, dark: 0.42 };
 const PRISM: Stone = { cut: 'brilliant', body: ['#ffffff', '#e8e4f4', '#6a6090'], flash: '#ffffff', fire: 1.6, spec: 1.2, dark: 0.55 };
-const SUN: Stone = { cut: 'brilliant', body: ['#fff2a0', '#ff6a0a', '#7a1200'], flash: '#fff0a0', fire: 1.3, spec: 1.25, dark: 0.3 };
+const SUN: Stone = { cut: 'brilliant', body: ['#fffbe0', '#ffc02a', '#d04a00'], flash: '#fff4c0', fire: 0.4, spec: 1.25, dark: 0.2 };
 const BLACKD: Stone = { cut: 'brilliant', body: ['#5c5270', '#1c1824', '#040306'], flash: '#e4dcff', fire: 0.22, spec: 1.9, dark: 0.1 };
 
 /** What a smack throws besides glints. */
@@ -124,7 +124,7 @@ const GEMS: Record<string, GemDef> = {
   blackdiamond: { form: 'stone', metal: BLACK, stone: BLACKD, studs: 'stone', mote: 'violet', ultra: true },
   crownjewel: { form: 'velvet', metal: GOLD, centre: { r: 33, stone: CROWN, outline: 'cushion', claws: 4 }, studs: 'bead', mote: 'red', ultra: true },
   cosmic: { form: 'cosmic', metal: NIGHT, studs: 'stone', mote: 'violet', ultra: true },
-  sunstone: { form: 'plate', metal: SUNGOLD, engrave: 'guilloche', centre: { r: 40, stone: SUN, outline: 'round', claws: 8 }, halo: true, glow: '#ff8a1a', studs: 'bead', mote: 'fire', ultra: true },
+  sunstone: { form: 'plate', metal: SUNGOLD, centre: { r: 40, stone: SUN, outline: 'round', claws: 8 }, halo: true, glow: '#ff8a1a', studs: 'stone', mote: 'fire', ultra: true },
 };
 
 /** The gem ids (the jewellery box's and the ultra-rares' own ids, without 'ultra:'). */
@@ -335,7 +335,8 @@ function makeGeo(c: Pt, rad: Float32Array, cut: Geo['cut'], seed: string): Geo {
 const geoCache = new Map<string, Geo>();
 /** The head's stone (or plate) for a jewel: inside the band. */
 function headGeo(look: PeelLook, d: GemDef): Geo {
-  const cut: Geo['cut'] = d.form === 'stone' ? d.stone!.cut : d.form === 'plate' && d.engrave === 'guilloche' ? 'brilliant' : d.form === 'plate' && d.centre && !d.engrave ? 'brilliant' : 'none';
+  // (a haloed plate is a plain field: its own rays are its engraving)
+  const cut: Geo['cut'] = d.form === 'stone' ? d.stone!.cut : d.halo ? 'none' : d.form === 'plate' && d.engrave === 'guilloche' ? 'brilliant' : d.form === 'plate' && d.centre && !d.engrave ? 'brilliant' : 'none';
   const k = `${look.shape}:${cut}:${look.jewel}`;
   let g = geoCache.get(k);
   if (!g) geoCache.set(k, (g = makeGeo(CENTRE[look.shape], headRadii(look.shape, CENTRE[look.shape], BAND), cut, k)));
@@ -1176,6 +1177,8 @@ export function gemUnder(ctx: Ctx, look: PeelLook): void {
   const cg = centreGeo(look, d);
   if (cg) {
     dab(ctx, cg.c[0] + 1.5, cg.c[1] + 2.5, d.centre!.r * 1.35, '#000000', 0.3);
+    // (a glowing stone lights the plate round it, in the still too: Sunstone Supreme's heat)
+    if (d.glow && d.form === 'plate') dab(ctx, cg.c[0], cg.c[1], d.centre!.r * 1.6, '#ffe9a0', 0.25);
     stoneBase(ctx, cg, d.centre!.stone);
   }
 }
@@ -1188,7 +1191,7 @@ function sunRays(ctx: Ctx, g: Geo, r0: number, m: Metal): void {
   for (let i = 0; i < n; i++) {
     const a = -Math.PI / 2 + ((i + 0.5) / n) * TAU;
     const r1 = radAt(g.rad, a) - 4;
-    const w = (i % 2 ? 0.07 : 0.11) * (r1 > r0 ? 1 : 0);
+    const w = (i % 2 ? 0.1 : 0.16) * (r1 > r0 ? 1 : 0);
     const len = i % 2 ? r0 + (r1 - r0) * 0.7 : r1;
     const p = (rr: number, da: number): Pt => [cx + Math.cos(a + da) * rr, cy + Math.sin(a + da) * rr];
     const lit = Math.cos(a - L0) > 0;
@@ -1197,7 +1200,7 @@ function sunRays(ctx: Ctx, g: Geo, r0: number, m: Metal): void {
     ctx.lineTo(...p(len, 0));
     ctx.lineTo(...p(r0 + 4, w));
     ctx.closePath();
-    ctx.fillStyle = rgba(lit ? m.hi : m.lo, lit ? 0.55 : 0.4);
+    ctx.fillStyle = rgba(lit ? m.hi : m.lo, lit ? 0.85 : 0.6);
     ctx.fill();
     ctx.strokeStyle = rgba(m.deep, 0.35);
     ctx.lineWidth = 0.8;
