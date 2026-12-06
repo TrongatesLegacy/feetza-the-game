@@ -1027,10 +1027,11 @@ export type SweepBeat<F = FootState, P = PizzaState> =
 
 const swBeat = (g: G, e: SweepBeat) => g.look.boss('sweep', e);
 
-/** Mild and Regular: seconds he stops to brush off after each stomp (a window to smack him, and fewer stomps), by heat
- *  (Mild … Inferno); his stomp there takes a slice (SOFT_STOMP). Every slow dive of his landed for a relaxed player
- *  (the sim's casual bot: a smack every 450 ms, 3 in 4 landing, never knocked him back), four or five stomps of 2
- *  slices a fight, and his wave was the end of 24 Regular runs in 48. The hotter heats keep him relentless. */
+/** Mild and Regular: seconds he stops to brush off once he's back up from each stomp, hovering where he is (a window to
+ *  smack him, and fewer stomps), by heat (Mild … Inferno); his stomp there takes a slice (SOFT_STOMP). Every slow dive
+ *  of his landed for a relaxed player (the sim's casual bot: a smack every 450 ms, 3 in 4 landing, never knocked him
+ *  back), four or five stomps of 2 slices a fight, and his wave was the end of 24 Regular runs in 48. The hotter heats
+ *  keep him relentless. */
 const BRUSH_OFF = [3, 3, 0, 0, 0];
 /** Seconds the soot puffs out of the chimney he'll pop out of, before he hops (heat-scaled: windup). */
 const HOP_TELL = 0.8;
@@ -1042,8 +1043,14 @@ const sweep = (): Brain<G> => {
   const brick = new Every(3.5, 2);
   let pending = false;
   let hopping = false;
-  /** His state last step (a stomp just ended: he brushes off). */
+  /** His state last step, and a brush-off due once he's back up from a stomp. */
   let was = '';
+  let brushDue = false;
+  /** Hold his hover for `sec` (a brush-off, a hop's tell), and keep him from blinking away (his Teleport) meanwhile. */
+  const stay = (f: Foot, sec: number) => {
+    f.brain.holdHoverT = Math.max(Number(f.brain.holdHoverT ?? 0), sec);
+    f.brain.stayPut = true;
+  };
   let chimneys: Chimney[] = [];
   const BRICK = 30;
   const MAX_BRICKS = 5;
@@ -1070,7 +1077,7 @@ const sweep = (): Brain<G> => {
       },
       {
         what: 'He hops to other chimneys: soot puffs out where he’ll pop up',
-        hit: 'Keep clearing the soot, and be ready where the puff rises',
+        hit: (heat) => (heatScale(heat).rank <= 1 ? 'Keep clearing the soot, and smack him where the puff rises and while he brushes off' : 'Keep clearing the soot, and be ready where the puff rises'),
         miss: 'Feet hide in the soot, out of your peel’s reach',
         show: [{ key: 'p_sootcol', label: 'Soot cloud', hits: (h) => h.hits(4) }],
       },
@@ -1115,12 +1122,15 @@ const sweep = (): Brain<G> => {
       if (!g.inWave()) return;
       const hz = heat(g);
       f.stompDmg = SOFT_STOMP[hz.rank];
-      // a stomp just ended: on Mild and Regular he stops (hovering) to brush the soot off his boot
+      // on Mild and Regular, back up from a stomp, he stops (hovering, where he is) to brush the soot off his boot
       const rest = BRUSH_OFF[hz.rank];
-      if (rest > 0 && was === 'stomp' && f.state === 'lift') {
-        f.brain.holdHoverT = Math.max(Number(f.brain.holdHoverT ?? 0), rest);
+      if (rest > 0 && was === 'stomp' && f.state === 'lift') brushDue = true;
+      if (brushDue && f.state === 'hover') {
+        brushDue = false;
+        stay(f, rest);
         swBeat(g, { beat: 'brushOff', f, sec: rest });
       }
+      if (f.brain.stayPut && !(Number(f.brain.holdHoverT ?? 0) > 0)) f.brain.stayPut = false;
       was = f.state;
       const fast = f.phase >= 3 ? 0.7 : 1;
       soot.every = hz.cooldown(7) * fast;
@@ -1147,10 +1157,12 @@ const sweep = (): Brain<G> => {
           if (p) {
             const sec = hz.windup(HOP_TELL);
             hopping = true;
+            // he waits out the tell where he is (so the puff is never for nothing)
+            stay(f, sec + 0.1);
             swBeat(g, { beat: 'hopTell', p, sec });
             g.clock.after(sec * 1000, () => {
               hopping = false;
-              if (!f.alive || p.dead || !g.inWave() || f.puppet || (f.state !== 'hover' && f.state !== 'lift')) return;
+              if (!f.alive || p.dead || !g.inWave() || f.puppet || f.stunT > 0 || (f.state !== 'hover' && f.state !== 'lift')) return;
               const from = { x: f.x, cy: f.cy };
               f.target = p;
               f.x = p.x;

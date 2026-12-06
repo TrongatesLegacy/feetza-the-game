@@ -742,7 +742,8 @@ export class FootState {
         this.x += (hoverX - this.x) * Math.min(1, dt * 3);
         const hy = this.hoverAt();
         this.y += ((this.waiting ? hy - 170 : hy) - this.y) * Math.min(1, dt * 3);
-        if (this.native(Trait.Teleport) && this.stateT > this.hoverTime * this.trait(Trait.Teleport).after && rng.play() < dt * this.trait(Trait.Teleport).rate) {
+        // (a fight can keep it where it is for a moment: the Chimney Sweep brushing off, or waiting out his hop's tell)
+        if (this.native(Trait.Teleport) && !this.brain.stayPut && this.stateT > this.hoverTime * this.trait(Trait.Teleport).after && rng.play() < dt * this.trait(Trait.Teleport).rate) {
           const from = this.target;
           const other = this.hooks.relane?.(this);
           if (other && other !== from) this.blinkTo(other);
