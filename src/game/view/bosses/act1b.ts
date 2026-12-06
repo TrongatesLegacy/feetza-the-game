@@ -215,9 +215,11 @@ choreo<TrexBeat<Foot, Pizza>>('trex', {
     s.shadow.setVisible(false);
     clockOf(v.sc).tween({ targets: s.root, scaleX: 0, scaleY: 0, y: f.y - 120, duration: 260, ease: 'Quad.In' });
   },
-  healed: ({ f, heal, vy }, v) => {
+  healed: ({ f, heal, vy, full }, v) => {
     v.fx.ring(f.x, f.y - 60, 0x7dff9a, 1.6, 0.5);
     v.quip(Phaser.Math.Clamp(f.x + 200, 200, 1720), vy - 60, `+${heal} HP`, '#7dff9a', 46);
+    // his last snack this phase: he's full, and the snacking stops until the next phase
+    if (full) v.quip(Phaser.Math.Clamp(f.x, 200, 1720), Math.max(f.y + 40, 320), 'FULL!', '#ffd166', 46);
     syncBar(v, f);
   },
   released: ({ v: s }) => {

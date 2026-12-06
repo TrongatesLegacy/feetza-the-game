@@ -49,6 +49,10 @@ const fullCrowd = (): EffectData[] => [
     Stat.DeepHp,
     Op.Set(Unit.Percent(6)),
   ),
+  Effect.Stat(
+    Stat.SummonGap,
+    Op.Set(Unit.Seconds(6.5)),
+  ),
 ];
 
 /** Every heat's effects. */
@@ -145,6 +149,14 @@ function declare(): Record<HeatId, readonly EffectData[]> {
         Stat.DeepHp,
         Op.Set(Unit.Percent(10)),
       ),
+      // (13 s, was 6.5 s as every heat's: a boss calls in a minion every so often, so the longer a fight runs the more
+      // feet it brings, and a relaxed player's slow fights bled the most: Ironheel's robots, T-Rex Toes' snacks. The
+      // sim's casual bot won 52% of Mild journeys, 65% with Act 1's softer walls and Regular's 10 s, 71% at 13 s; the
+      // hotter heats keep 6.5 s, fullCrowd)
+      Effect.Stat(
+        Stat.SummonGap,
+        Op.Set(Unit.Seconds(13)),
+      ),
     ],
     // Regular: the game as designed
     regular: [
@@ -208,6 +220,12 @@ function declare(): Record<HeatId, readonly EffectData[]> {
       Effect.Stat(
         Stat.DeepHp,
         Op.Set(Unit.Percent(4)),
+      ),
+      // (10 s, was 6.5 s as every heat's: see Mild's; with Act 1's softer walls, the Chimney Sweep's and the Iron
+      // Heel's, src/core/bosses/act1a.ts)
+      Effect.Stat(
+        Stat.SummonGap,
+        Op.Set(Unit.Seconds(10)),
       ),
     ],
     // Hot: tougher, faster, more feet

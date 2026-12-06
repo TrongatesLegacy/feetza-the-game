@@ -16,7 +16,7 @@ import type { FootState, GuardSnap } from '../foot';
 import type { PizzaState } from '../pizza';
 import { rng, shuffle } from '../rng';
 import type { FightGame } from './beats';
-import { type Brain, type HeatScale, Every } from './brain';
+import { type Brain, type HeatScale, Every, heatScale } from './brain';
 import { type Prop, heat, hitProp, hitWindup, laneOf, mark, rnd, shield, takeLane, twin, windup } from './kit';
 import { move } from './script';
 import { type Flying, spinAway, tossTray } from './trayToss';
@@ -118,6 +118,10 @@ function due(e: Every, dt: number, ready: boolean): boolean {
   e.t = e.every;
   return true;
 }
+
+/** The rooftop bosses' stomps (the Chimney Sweep's and the Iron Heel's), by heat (Mild … Inferno): a slice on Mild and
+ *  Regular, their type's two on the hotter heats (null). Act 1's walls for a relaxed player (BRUSH_OFF, BLAST_PASSES). */
+const SOFT_STOMP: (number | null)[] = [1, 1, null, null, null];
 
 /** Stun seconds by heat (Mild longest). */
 const stunFor = (g: G, base: number) => base * [1.4, 1.15, 1, 0.85, 0.75][heat(g).rank];
@@ -1013,11 +1017,23 @@ export type SweepBeat<F = FootState, P = PizzaState> =
   /** The tell: he shakes his brush and soot puffs at the top of the lane; then the soot comes down. */
   | { beat: 'sootTell'; f: F; p: P }
   | { beat: 'soot'; p: P }
+  /** The hop's tell: soot puffs out of the chimney over `p` (he pops out there after `sec`). */
+  | { beat: 'hopTell'; p: P; sec: number }
   /** He pops out of another chimney (`from`: where he was). */
   | { beat: 'hop'; f: F; from: { x: number; cy: number } }
+  /** Mild and Regular: after a stomp he stops to brush the soot off his boot (`sec`), open to smacks. */
+  | { beat: 'brushOff'; f: F; sec: number }
   | { beat: 'brick' };
 
 const swBeat = (g: G, e: SweepBeat) => g.look.boss('sweep', e);
+
+/** Mild and Regular: seconds he stops to brush off after each stomp (a window to smack him, and fewer stomps), by heat
+ *  (Mild … Inferno); his stomp there takes a slice (SOFT_STOMP). Every slow dive of his landed for a relaxed player
+ *  (the sim's casual bot: a smack every 450 ms, 3 in 4 landing, never knocked him back), four or five stomps of 2
+ *  slices a fight, and his wave was the end of 24 Regular runs in 48. The hotter heats keep him relentless. */
+const BRUSH_OFF = [3, 3, 0, 0, 0];
+/** Seconds the soot puffs out of the chimney he'll pop out of, before he hops (heat-scaled: windup). */
+const HOP_TELL = 0.8;
 
 const sweep = (): Brain<G> => {
   const covers = new Covers();
@@ -1025,6 +1041,9 @@ const sweep = (): Brain<G> => {
   const hop = new Every(4.5, 3);
   const brick = new Every(3.5, 2);
   let pending = false;
+  let hopping = false;
+  /** His state last step (a stomp just ended: he brushes off). */
+  let was = '';
   let chimneys: Chimney[] = [];
   const BRICK = 30;
   const MAX_BRICKS = 5;
@@ -1039,19 +1058,19 @@ const sweep = (): Brain<G> => {
     names: ['SOOT CLOUD', 'CHIMNEY HOP', 'ENRAGED'],
     info: [
       'Soots a lane: feet inside wait at the top, safe · smack the soot to clear it, or wait it out',
-      'Hops lanes without warning and keeps sooting · keep the lanes clear',
+      'Hops to another chimney (soot puffs out where he’ll pop up) and keeps sooting · keep the lanes clear',
       'Faster, and chimneys push the pizzas up at the feet · clear the soot, smack the chimneys down',
     ],
     cards: [
       {
         what: 'He brushes a cloud of soot down over a lane',
-        hit: 'Smack the soot to clear it, or wait it out',
+        hit: (heat) => (heatScale(heat).rank <= 1 ? 'Smack the soot to clear it, and smack him while he brushes off after a stomp' : 'Smack the soot to clear it, or wait it out'),
         miss: 'Feet hide in the soot, out of your peel’s reach',
         show: [{ key: 'p_sootcol', label: 'Soot cloud', hits: (h) => h.hits(4) }],
       },
       {
-        what: 'He pops out of other chimneys without warning',
-        hit: 'Keep clearing the soot from the lanes',
+        what: 'He hops to other chimneys: soot puffs out where he’ll pop up',
+        hit: 'Keep clearing the soot, and be ready where the puff rises',
         miss: 'Feet hide in the soot, out of your peel’s reach',
         show: [{ key: 'p_sootcol', label: 'Soot cloud', hits: (h) => h.hits(4) }],
       },
@@ -1095,6 +1114,14 @@ const sweep = (): Brain<G> => {
     update: (f, dt, g) => {
       if (!g.inWave()) return;
       const hz = heat(g);
+      f.stompDmg = SOFT_STOMP[hz.rank];
+      // a stomp just ended: on Mild and Regular he stops (hovering) to brush the soot off his boot
+      const rest = BRUSH_OFF[hz.rank];
+      if (rest > 0 && was === 'stomp' && f.state === 'lift') {
+        f.brain.holdHoverT = Math.max(Number(f.brain.holdHoverT ?? 0), rest);
+        swBeat(g, { beat: 'brushOff', f, sec: rest });
+      }
+      was = f.state;
       const fast = f.phase >= 3 ? 0.7 : 1;
       soot.every = hz.cooldown(7) * fast;
       if (!pending && soot.tick(dt) && covers.live().length < (hz.rank >= 2 ? 2 : 1)) {
@@ -1114,14 +1141,21 @@ const sweep = (): Brain<G> => {
       }
       if (f.phase >= 2) {
         hop.every = hz.cooldown(4.5) * fast;
-        // no warning: he just pops out of another chimney
-        if (due(hop, dt, f.state === 'hover' || f.state === 'lift')) {
+        // the tell: soot puffs out of the chimney he's about to pop out of, then he hops there
+        if (due(hop, dt, !hopping && (f.state === 'hover' || f.state === 'lift'))) {
           const p = rnd(g.alivePizzas().filter((q) => q !== f.target));
           if (p) {
-            const from = { x: f.x, cy: f.cy };
-            f.target = p;
-            f.x = p.x;
-            swBeat(g, { beat: 'hop', f, from });
+            const sec = hz.windup(HOP_TELL);
+            hopping = true;
+            swBeat(g, { beat: 'hopTell', p, sec });
+            g.clock.after(sec * 1000, () => {
+              hopping = false;
+              if (!f.alive || p.dead || !g.inWave() || f.puppet || (f.state !== 'hover' && f.state !== 'lift')) return;
+              const from = { x: f.x, cy: f.cy };
+              f.target = p;
+              f.x = p.x;
+              swBeat(g, { beat: 'hop', f, from });
+            });
           }
         }
       }
@@ -1220,6 +1254,12 @@ export type IronHeelBeat<F = FootState, P = PizzaState> =
 
 const ihBeat = (g: G, e: IronHeelBeat) => g.look.boss('ironheel', e);
 
+/** Passes of the launcher under his lane before the Power Blast fires, by heat (Mild … Inferno): Mild and Regular give
+ *  one more pass to answer it (and fire it less often). With his stomp a slice there (SOFT_STOMP) and a boss's summons
+ *  less often (the heat's summonGap), the sim's casual bot got past him in 48 Mild runs of 48 (was 42) and 9 Regular
+ *  runs (was 3), most of the rest arriving with half their slices gone. */
+const BLAST_PASSES = [5, 5, 4, 4, 4];
+
 const ironheel = (): Brain<G> => {
   const vent = new Every(4.5, 2);
   const press = new Every(4.2, 1.5);
@@ -1252,7 +1292,7 @@ const ironheel = (): Brain<G> => {
     const ly = p.surfaceY - 150;
     const lx0 = p.x - lo > hi - p.x ? lo : hi;
     // his lane glows, with arrows down to the launcher's rail, so you know where it has to be
-    const b: Blast = { p, lo, hi, ly, half: p.radius * 0.75, railY: ly + 92, top: HOVER_Y + 40, lx: lx0, need: 4, passes: 0, inLane: false, reload: 0 };
+    const b: Blast = { p, lo, hi, ly, half: p.radius * 0.75, railY: ly + 92, top: HOVER_Y + 40, lx: lx0, need: BLAST_PASSES[hz.rank], passes: 0, inLane: false, reload: 0 };
     let dir = b.lx === lo ? 1 : -1;
     let speed = [620, 700, 780, 860, 940][hz.rank];
     let fireIn = -1;
@@ -1381,7 +1421,7 @@ const ironheel = (): Brain<G> => {
       {
         what: 'He charges a beam over a pizza, shielded',
         hit: 'Smack the launcher as it slides under his lane',
-        miss: 'Four passes and the blast takes a slice',
+        miss: (heat) => `${heatScale(heat).rank <= 1 ? 'Five' : 'Four'} passes and the blast takes a slice`,
         show: [{ key: 'p_launcher', label: 'Rocket launcher', hits: 1 }],
       },
       {
@@ -1455,6 +1495,7 @@ const ironheel = (): Brain<G> => {
         return;
       }
       const hz = heat(g);
+      f.stompDmg = SOFT_STOMP[hz.rank];
       if (blast) return blast.tick(dt);
       if (f.phase === 1) {
         blastT -= dt;

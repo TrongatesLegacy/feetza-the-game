@@ -107,7 +107,7 @@ export const feet: FootType[] = [
     traits: [Trait.Teleport],
     mini: true,
     home: 'rooftop',
-    howTo: 'Watch for the soot cloud: that is where it lands.',
+    howTo: 'Clear the soot clouds, and watch for the puff of soot where it pops out next.',
     tell: 'A puff of soot rises where it will reappear.',
     quips: ['CHIM-CHIMINEY!', 'MIND THE SOOT!', 'UP THE FLUE!'],
     art: { kind: 'sweep', skin: '#efc0a0', primary: '#3a3638', secondary: '#8a6a4a', leg: 'suit', legColor: '#2b2a30' },

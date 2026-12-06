@@ -766,7 +766,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
       return;
     }
     if (f.has(Trait.Double)) f.brain.stompedOnce = !f.brain.stompedOnce;
-    let dmg = f.type.stompDmg + (f.elite ? 1 : 0) + (f.type.id === 'mimic' ? 1 : 0);
+    let dmg = (f.stompDmg ?? f.type.stompDmg) + (f.elite ? 1 : 0) + (f.type.id === 'mimic' ? 1 : 0);
     dmg = Math.max(1, dmg);
     if (tagged) {
       dmg *= 2;

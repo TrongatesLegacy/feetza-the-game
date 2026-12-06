@@ -385,6 +385,21 @@ choreo<SweepBeat<Foot, Pizza>>('sweep', {
   soot: (_e, v) => {
     v.sfx('sfx_sweep_soot');
   },
+  // the hop's tell: soot puffs up out of the chimney over that pizza, where he'll pop out
+  hopTell: ({ p, sec }, v) => {
+    v.fx.ring(p.x, 300, 0x3a3638, 1.2, 0.35);
+    v.quip(p.x, 200, 'PUFF!', '#cfcfcf', 34);
+    const n = Math.max(3, Math.round(sec / 0.16));
+    for (let i = 0; i < n; i++) v.sc.time.delayedCall((i * sec * 1000) / n, () => v.fx.puff(p.x + (crand() - 0.5) * 70, 320 - i * 14, 6));
+    v.sfx('sfx_sweep_soot', { volume: 0.45 });
+  },
+  // Mild and Regular: he stops to brush the soot off his boot (open to smacks)
+  brushOff: ({ f, sec }, v) => {
+    v.quip(f.x, Math.max(f.cy - 150, 140), 'BRUSHING OFF…', '#cfcfcf', 34);
+    const n = Math.max(2, Math.round(sec / 0.5));
+    for (let i = 0; i < n; i++) v.sc.time.delayedCall(i * 500 + 250, () => f.alive && v.fx.puff(f.x + (crand() - 0.5) * 60, f.y - 20, 4));
+    v.sfx('sfx_sweep_brush', { volume: 0.6 });
+  },
   hop: ({ f, from }, v) => {
     v.fx.puff(from.x, from.cy, 10);
     v.fx.puff(f.x, f.cy, 10);

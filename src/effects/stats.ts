@@ -272,6 +272,7 @@ export const STAT_DEFS = {
   hoverMul: def({ unit: UnitKind.Mult, stack: Max, base: 0, label: 'Hover time', icon: '🛸', section: Heat, better: Up, show: Show.x(), note: 'before a foot dives: time to react', words: { say: (c) => `feet hover ${c.times} as long` } }),
   laneSwitchWave: def({ unit: UnitKind.Count, stack: Max, base: 0, label: 'Feet hop lanes from', icon: '🔀', section: Heat, better: Up, zeroIsNever: true, show: (v) => (v > 0 ? { num: v, fmt: 'int', pre: 'wave ' } : { num: 0, fmt: 'text', text: 'NEVER' }), note: 'hovering feet hop to a free lane', words: { say: (c) => `hovering feet hop lanes from wave ${c.size}` } }),
   deepGrowth: def({ unit: UnitKind.Percent, stack: Max, base: 0, label: 'Crowd growth to wave 100', icon: '📊', section: Heat, better: Down, show: Show.pct('+'), note: 'the crowd caps, past wave 60', words: { say: (c) => `the crowd caps grow ${c.size} by wave 100` } }),
+  summonGap: def({ unit: UnitKind.Seconds, stack: Max, base: 0, label: 'Boss summons', icon: '📯', section: Heat, better: Up, show: Show.secs(), note: 'a boss calls in a minion this often', words: { say: (c) => `a boss summons every ${c.size}` } }),
   deepHp: def({ unit: UnitKind.Percent, stack: Max, base: 0, label: 'Health a wave past 60', icon: '❤️', section: Heat, better: Down, show: Show.pct('+'), note: 'added to the feet’s health for each wave past wave 60', words: { say: (c) => `feet gain ${c.size} health a wave past wave 60` } }),
   // ——— the place (what a place changes about play, declared in src/data/placeEffects.ts with Source.Place; the core
   // reads them by placeStats(id)) ———
@@ -399,6 +400,7 @@ export const Stat = {
   LaneSwitchWave: 'laneSwitchWave',
   DeepGrowth: 'deepGrowth',
   DeepHp: 'deepHp',
+  SummonGap: 'summonGap',
   HomeGround: 'homeGround',
   Charybdis: 'charybdis',
 } as const satisfies Record<string, StatKey>;

@@ -41,6 +41,8 @@ export interface ResolvedPhaseCard {
 }
 
 const clean = (s: string) => s.trim().replace(/\s+/g, ' ');
+/** A card line on a heat (its wording may depend on it). */
+const onHeat = (s: string | ((heat: HeatId) => string), heat: HeatId) => (typeof s === 'function' ? s(heat) : s);
 
 /** The card for phase `phase` (of `phases`) of boss `id` on a heat, or null for a foot with no fight. */
 export function phaseCardFor(id: string, phase: number, phases: number, heat: HeatId): ResolvedPhaseCard | null {
@@ -64,9 +66,9 @@ export function phaseCardFor(id: string, phase: number, phases: number, heat: He
     phase,
     phases,
     name,
-    what: clean(c?.what ?? does ?? info),
-    hit: clean(c?.hit ?? answer ?? 'Keep smacking it'),
-    miss: c?.miss ? clean(typeof c.miss === 'function' ? c.miss(heat) : c.miss) : undefined,
+    what: clean(c?.what ? onHeat(c.what, heat) : (does ?? info)),
+    hit: clean(c?.hit ? onHeat(c.hit, heat) : (answer ?? 'Keep smacking it')),
+    miss: c?.miss ? clean(onHeat(c.miss, heat)) : undefined,
     show: (c?.show ?? []).map((s) => ({ key: s.key, label: s.label, hits: typeof s.hits === 'function' ? s.hits(h) : s.hits, watch: s.watch, tint: s.tint })),
     icon: c?.icon ?? (enraged ? '🔥' : '⚔️'),
     art: b.cardArt?.() ?? {},

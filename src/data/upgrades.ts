@@ -156,7 +156,8 @@ export interface Stats {
    *  gap between spawns (seconds), the top speed growth across a run (before heatSpeed), the highest elite chance, the
    *  hover-time multiplier before a foot dives (longer = more time to react), the first wave in which hovering feet hop
    *  to another free lane (0 = never), how much the crowd caps keep growing past DEEP_FROM (up to ×(1 + deepGrowth) by
-   *  wave 100), and the foot health added per wave past DEEP_FROM (before heatHp; 0.06 a wave before it). */
+   *  wave 100), the foot health added per wave past DEEP_FROM (before heatHp; 0.06 a wave before it), and the seconds
+   *  between a boss's summons (its minion, src/data/stages.ts BOSS_MINION). */
   crowdPerWave: number;
   crowdCap: number;
   aliveCap: number;
@@ -167,6 +168,7 @@ export interface Stats {
   laneSwitchWave: number;
   deepGrowth: number;
   deepHp: number;
+  summonGap: number;
   // ——— the place's (src/data/placeEffects.ts; the core reads them by placeStats(id)) ———
   /** A Greek god peel's ability and damage on its home ground (×(1 + homeGround)). */
   homeGround: number;

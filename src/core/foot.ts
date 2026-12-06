@@ -216,8 +216,10 @@ export class FootState {
   trapped = false;
   hitOnce = false;
   lastHitBy = 0;
-  /** Seconds before a regrowing boss starts to heal again after a hit (GameScene sets it on damage). */
+  /** Seconds before a regrowing foot starts to heal again after a hit (combat sets it on damage: 2 s). */
   regenHold = 0;
+  /** A fight's own stomp damage for this foot (a heat's softer stomp), in place of its type's; null: its type's. */
+  stompDmg: number | null = null;
   golden = false; // converted by Golden Touch
   slowAbove = 0;
   /** Speed boost from a nearby Jingle Toes (0..1). */
@@ -698,9 +700,11 @@ export class FootState {
     }
 
     if (this.regenHold > 0) this.regenHold -= dt;
-    // regrowing feet heal 4% a second; a boss (the Kraken) only 1%, and only between flurries of hits, so steady
-    // smacking always wins (at 4% its regrowth outpaced a whole Mild build and the fight could never end)
-    if (this.has(Trait.Regen) && this.alive && this.hp < this.maxHp && !(this.isBossLike && this.regenHold > 0)) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * (this.isBossLike ? this.trait(Trait.Regen).boss : this.trait(Trait.Regen).rate) * dt);
+    // regrowing feet heal 4% a second, and only between smacks: any damage holds it for 2 s (combat's regenHold), so
+    // steady smacking always wins, as their text says (healing through the smacks, a regrowing foot a knockback peel
+    // kept off the table was never finished); a boss (the Kraken) heals only 1% (at 4% its regrowth outpaced a whole
+    // Mild build and the fight could never end)
+    if (this.has(Trait.Regen) && this.alive && this.hp < this.maxHp && this.regenHold <= 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * (this.isBossLike ? this.trait(Trait.Regen).boss : this.trait(Trait.Regen).rate) * dt);
     const slowF =
       (this.slowT > 0 && !this.native(Trait.ImmuneSlow) ? 1 - this.slowPct : 1) *
       globalSlow *

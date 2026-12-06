@@ -267,7 +267,8 @@ export type TrexBeat<F = FootState, P = PizzaState> =
   | { beat: 'lunge' }
   | { beat: 'bite'; f: F; v: F; vy: number }
   | { beat: 'eaten'; f: F; v: F }
-  | { beat: 'healed'; f: F; heal: number; vy: number }
+  /** `full`: that was his last snack this phase (SNACK_MAX). */
+  | { beat: 'healed'; f: F; heal: number; vy: number; full: boolean }
   /** The snack let go (its trembling stops). */
   | { beat: 'released'; v: F }
   | { beat: 'roarStopped'; f: F }
@@ -278,10 +279,21 @@ export type TrexBeat<F = FootState, P = PizzaState> =
 
 const trBeat = (g: G, e: TrexBeat) => g.look.boss('trex', e);
 
+/** SNACK TIME: the first snack in a phase heals his health × this, by heat (Mild … Inferno); each one after it heals
+ *  SNACK_FADE of the one before, and after SNACK_MAX in a phase he's full and snacks no more until the next phase. (Each
+ *  heal was the same and came every 13 s, and his crew keeps arriving, so clearing it never starved him: a weak build's
+ *  fight ran 20 minutes and more. Now a phase's snacks heal at most about 2.2 × the first: 6.5% Mild … 15% Inferno.) */
+const SNACK_HEAL = [0.03, 0.04, 0.05, 0.06, 0.07];
+const SNACK_FADE = 0.6;
+const SNACK_MAX = 4;
+
 const trex = (): Brain<G> => {
   const roar = new Every(9, 4);
   let dinoT = 3;
   let snackT = 4;
+  /** Snacks eaten this phase (SNACK_MAX: he's full), and the phase they count in. */
+  let snacks = 0;
+  let snackPhase = 0;
   let roaring = 0;
   let snacking = false;
   let started = false;
@@ -435,9 +447,11 @@ const trex = (): Brain<G> => {
             trBeat(g, { beat: 'eaten', f, v });
             g.clock.tween({ duration: 260, ease: 'Quad.In', onComplete: () => v.destroy() });
           }
-          const heal = Math.round(f.maxHp * [0.03, 0.04, 0.05, 0.06, 0.07][heat(g).rank]);
+          // each snack this phase heals less than the last (counted when he bites, so one that got away is free)
+          const heal = Math.round(f.maxHp * SNACK_HEAL[heat(g).rank] * SNACK_FADE ** snacks);
+          snacks++;
           f.hp = Math.min(f.maxHp, f.hp + heal);
-          trBeat(g, { beat: 'healed', f, heal, vy });
+          trBeat(g, { beat: 'healed', f, heal, vy, full: snacks >= SNACK_MAX });
           // he stays over this lane: the move swung him across the table (he rises back to his hover)
           f.target = laneOf(g, f);
           g.clock.after(350, () => {
@@ -456,7 +470,7 @@ const trex = (): Brain<G> => {
     names: ['HUNGRY DINOS', 'SNACK TIME', 'ROAR'],
     info: [
       'Baby dinos run along the table for the marked pizzas · one whack each before they reach it',
-      "Shakes, then swings over and eats one of his own feet to heal · it can't be stopped: clear the feet to starve him",
+      "Shakes, then swings over and eats one of his own feet to heal, less each time, till he's full after four · it can't be stopped: clear the feet to starve him",
       'A deep breath, then a roar: every foot hurries and stomps twice · Peel Slam during the roar to stop it',
     ],
     cards: [
@@ -469,7 +483,7 @@ const trex = (): Brain<G> => {
       {
         what: 'He grabs one of his own feet to eat and heal',
         hit: 'It can’t be stopped: clear his feet to starve him',
-        miss: 'Every foot he eats heals him a little',
+        miss: 'Each foot he eats heals him, a little less each time, till he’s full after four',
         show: [
           { key: '@foot:dino', label: 'His dinos' },
           { key: '@foot:raptor', label: 'His raptors' },
@@ -534,8 +548,13 @@ const trex = (): Brain<G> => {
         dinoT = heat(g).cooldown(7);
         hungryDinos(g);
       }
+      if (f.phase !== snackPhase) {
+        snackPhase = f.phase;
+        snacks = 0;
+      }
       if (f.phase >= 2) snackT -= dt;
-      if (f.phase >= 2 && !f.puppet && f.state === 'hover') {
+      // (full: no more snacks this phase)
+      if (f.phase >= 2 && snacks < SNACK_MAX && !f.puppet && f.state === 'hover') {
         // never on top of a dino run that's just starting
         if (snackT <= 0 && dinoT > 2.5) {
           snackT = snackTime(f, g) ? heat(g).cooldown(13) : 2;

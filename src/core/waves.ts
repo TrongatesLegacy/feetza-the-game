@@ -445,7 +445,8 @@ export class Waves<F extends FootState, P extends PizzaState> {
     if (boss && boss.alive) {
       g.bossSummonT -= dt;
       if (g.bossSummonT <= 0 && alive < plan.maxAlive + 1 && !g.retreating && !g.spawnsPaused && g.lanes.hasFreeLane()) {
-        g.bossSummonT = boss.brain.summonFast ? 3.2 : 6.5;
+        // (the heat's gap: Mild and Regular 10 s, the hotter heats 6.5 s)
+        g.bossSummonT = boss.brain.summonFast ? 3.2 : g.run.heatStats.summonGap;
         const minion = g.minionPool ? pick(g.minionPool) : (BOSS_MINION[boss.type.id] ?? 'bob');
         const t = g.lanes.pickTarget(null);
         if (t && FOOT_BY_ID[minion]) this.spawnFoot(FOOT_BY_ID[minion], t, false);

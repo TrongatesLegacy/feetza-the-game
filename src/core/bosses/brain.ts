@@ -36,10 +36,11 @@ export interface Brain<A, F extends FootState = FootState, P extends PizzaState 
 /** One phase's intro card: what's happening, what to hit and what happens if you don't, with pictures of the
  *  actual targets drawn from the fight's own textures. */
 export interface PhaseCard {
-  /** What's happening, one short plain line ("The great hourglass flips over"). */
-  what: string;
-  /** What to hit or do ("Smash the hourglass before its sand runs out"). */
-  hit: string;
+  /** What's happening, one short plain line ("The great hourglass flips over"); a function for wording that depends
+   *  on the card's heat, as `miss`. */
+  what: string | ((heat: HeatId) => string);
+  /** What to hit or do ("Smash the hourglass before its sand runs out"); a function for wording by heat, as `miss`. */
+  hit: string | ((heat: HeatId) => string);
   /** What happens if you don't ("He eats the time: your peel slows down"); a function for wording that depends on the
    *  card's heat (a number that changes with it). */
   miss?: string | ((heat: HeatId) => string);
