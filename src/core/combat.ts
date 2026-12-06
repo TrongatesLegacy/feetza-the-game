@@ -14,6 +14,7 @@ import { Rule } from '../effects/rule';
 import { markOf } from '../effects/status';
 import { guardAutoWear, slamSteps } from '../game/heatRules';
 import { legendHeatOk } from '../game/legendary';
+import { PEEL_SLAM } from '../game/abilities';
 import { PeelGroup } from '../game/peelBus';
 import { hasRule, ruleAt, ruleOf, tableRule } from '../game/perkRules';
 import { DOUBLE_CAP } from '../game/Run';
@@ -365,7 +366,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
         this.g.look.sfx('sfx_combo', { rate: 1 + Math.min(0.6, this.g.run.combo / 100) });
         this.g.look.fx.quip(W / 2, 330, `${this.g.run.combo} COMBO!`, '#ffd23f', 56, 0);
       }
-      this.g.run.super = Math.min(1, this.g.run.super + 0.018 * st.superGain * (this.g.ability ? this.g.ability.charge : 1) * this.g.heroes.meterMult());
+      this.g.run.super = Math.min(1, this.g.run.super + 0.018 * st.superGain * (this.g.ability ? this.g.ability.charge : PEEL_SLAM.charge) * this.g.heroes.meterMult());
       if (st.burnDps > 0 && !f.native(Trait.ImmuneBurn)) {
         f.burnFromAbility = false;
         f.burnT = 3;
@@ -493,7 +494,7 @@ export class Combat<F extends FootState, P extends PizzaState> {
     // (kills by automatic damage charge it on momentum too: fully while the player is smacking, at the heat's floor when
     // they've gone idle, so toppings can't fill the slam for an idle player)
     const autoKill = AUTO_SOURCES.has(source) ? this.g.momentum.mult() : 1;
-    if (source !== 'slam' && source !== 'ability' && !(source === 'burn' && f.burnFromAbility)) this.g.run.super = Math.min(1, this.g.run.super + 0.05 * autoKill * st.superGain * (this.g.ability ? this.g.ability.charge : 1) * this.g.heroes.meterMult());
+    if (source !== 'slam' && source !== 'ability' && !(source === 'burn' && f.burnFromAbility)) this.g.run.super = Math.min(1, this.g.run.super + 0.05 * autoKill * st.superGain * (this.g.ability ? this.g.ability.charge : PEEL_SLAM.charge) * this.g.heroes.meterMult());
     // the peel's ability and the procs (never for the ability's own kill), Zombie Outbreak (a kill may heal a slice; its
     // own bites and bursts heal by their own rule)
     this.g.peelBus.emit(GameEvent.Kill, { foot: f, coins, echo: echoCut < 1, byAbility: source === 'ability', x: f.cx, y: f.cy });

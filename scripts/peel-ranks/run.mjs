@@ -28,7 +28,9 @@
 // - Grades within a role, by rank among its abilities (CUTOFFS): the top 10% S, then A (20%), B (40%), C (20%) and
 //   D (the last 10%). EX, above S, is the plan's "the God Peel and the best hero peels": the God Peel always, then
 //   the hero peels that score in the top EX_TOP of every ability, best first, EX_COUNT in all. (The very top of the
-//   measure is otherwise zombified feet whose outbreak heals, and stomp-guarding peels: they're S.)
+//   measure is otherwise zombified feet whose outbreak heals, and stomp-guarding peels: they're S.) Besides those,
+//   the top of the crust ladder (src/data/peelDefs.ts CRUST_TOP, the 20,000-crust peel) is EX when it scores in the
+//   top EX_TOP too, outside EX_COUNT (.claude/plans/crust-peel-ladder.md: the only crust peel at EX).
 // - Precision: a grade is good to about one either way. Re-measured, about half the grades would move by one (the
 //   stability below), so a letter that moves after a re-measure isn't a balance change by itself.
 // - Stability: the seeds are split in two halves and each half graded alone; how often the halves agree is printed
@@ -93,6 +95,7 @@ if (noRole.length) {
 }
 const roleOf = Object.fromEntries(inputs.map((p) => [p.key, p.role]));
 const groupOf = Object.fromEntries(inputs.map((p) => [p.key, p.group]));
+const crustTop = new Set(inputs.filter((p) => p.crustTop).map((p) => p.key));
 const keys = [...new Set(inputs.map((p) => p.key))];
 const measured = keys;
 
@@ -207,6 +210,7 @@ function grade(m) {
   const top = all.slice(0, Math.ceil(all.length * EX_TOP));
   const ex = [...all.filter((x) => groupOf[x] === 'god'), ...top.filter((x) => groupOf[x] === EX_HEROES)].slice(0, EX_COUNT);
   for (const k of ex) g[k] = 'EX';
+  for (const k of top) if (crustTop.has(k)) g[k] = 'EX';
   for (const role of new Set(Object.values(roleOf))) {
     const list = Object.keys(m)
       .filter((k) => roleOf[k] === role)
@@ -282,7 +286,7 @@ if (gradeOnly) {
       runs: runs.length,
       measure: 'how far a run gets from wave 1: the wave it reaches, then fewer slices lost; each run a percentile of its seed',
       cutoffs: CUTOFFS,
-      ex: { count: EX_COUNT, heroesInTop: EX_TOP, always: 'the God Peel' },
+      ex: { count: EX_COUNT, heroesInTop: EX_TOP, always: 'the God Peel', crustTop: 'the top of the crust ladder when in the top heroesInTop, outside the count' },
       stalled: runs.filter((r) => r.stalled).map((r) => `${r.key} seed ${r.seed} (wave ${r.wave})`),
       stability,
       dropped: 'a kit start at wave 30 on Hot to wave 42 (2 seeds, 1,120 runs), scored on slices lost, seconds a wave and tips: seed-to-seed correlation -0.002, -0.018 and 0.080; 27 deaths in 1,120 runs',

@@ -165,6 +165,10 @@ export function ultraStyle(id: string, look: PeelLook): GlowStyle {
       return { ...base, aura: 0x7a6ad8, bits: [bit(Bit.Glint, 0xffffff, 0x9a8ad8, { rate: 3, move: 1.5, size: 9, life: 0.55, vy: 0, spread: 0, where: 'head' }), bit(Bit.Smoke, 0x6a5aa8, 0x24202c, { rate: 1.5, move: 1, size: 16, life: 1.2, vy: -30, where: 'around' })], trail: ribbon(0x5a4aa8, 32, 0.85, 0.4), dust: { ...base.dust!, c1: 0x9a8ad8 } };
     case 'ultra:crownjewel':
       return { ...base, aura: 0xb03ad8, bits: [bit(Bit.Star, 0xffe27a, 0xffd23f, { rate: 2.4, move: 1.5, size: 8, life: 0.8, vy: -18 }), bit(Bit.Glint, 0xffffff, 0xff3d6e, { rate: 2, size: 7, vy: 0, spread: 0, where: 'head', life: 0.6 })], trail: prism(32, 0.85) };
+    case 'sunstone':
+      // Sunstone Supreme (the top of the crust ladder): an ember-gold aura, sparks rising like heat off an oven, a
+      // ribbon of fire and gold dust
+      return { ...base, aura: 0xff9a2a, auraA: 0.4, bits: [bit(Bit.Star, 0xfff4b0, 0xff8a1a, { rate: 2.6, move: 1.6, size: 8, life: 0.8, vy: -22 }), bit(Bit.Mote, 0xffd23f, 0xff5a1a, { rate: 2, move: 1.2, size: 3.5, life: 1.1, vy: -36, where: 'around' })], trail: ribbon(0xffa02a, 34, 0.9, 0.42), dust: { ...base.dust!, c1: 0xff8a1a } };
     case 'ultra:cosmic':
       // a starry trail: no ribbon, a stream of stars and a nebula glow
       return { ...base, aura: 0x7a5aff, auraA: 0.4, bits: [bit(Bit.Star, 0xffffff, 0xa77dff, { rate: 3, move: 1, size: 7, life: 0.9, vy: -10, where: 'around' }), bit(Bit.Mote, 0xc8b8ff, 0x7a5aff, { rate: 2, move: 1, size: 3, life: 1.2, vy: -14, where: 'around' })], dust: bit(Bit.Star, 0xffffff, 0x7ad0ff, { move: 6, size: 7, life: 0.8, vy: 0, grav: 0, spread: 40 }), trail: ribbon(0x5a3ad8, 26, 0.6, 0.35) };

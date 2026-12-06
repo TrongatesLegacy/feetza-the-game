@@ -1,5 +1,5 @@
 // The gem peels: the jewellery box (Sterling Silver, Solid Gold, Ruby Crown, Sapphire Tide, Emerald Isle, Amethyst
-// Dream, Pearl Diver, Chef’s Diamond), their mastered versions and the ultra-rare jewels (Rose Gold, Platinum Prop,
+// Dream, Pearl Diver, Chef’s Diamond, Sunstone Supreme), their mastered versions and the ultra-rare jewels (Rose Gold, Platinum Prop,
 // Fire Opal, Golden Feather, Prismatic, Black Diamond, Crown Jewel, Cosmic Crust), a crafted kind, 'gem'
 // (src/art/peelCraft.ts). Each keeps its peel's shape, colours and studs and is made of what it is named for:
 //
@@ -17,6 +17,8 @@
 // - the Fire Opal: play of colour, patches flashing green, blue, violet and red as the light turns (and its fire).
 // - Cosmic Crust: a polished dome with a galaxy turning slowly in it, nebulae drifting, stars twinkling.
 // - the Crown Jewel: a great cushion-cut stone on purple velvet, ringed with diamonds.
+// - Sunstone Supreme (the top of the crust ladder): a great fiery sunstone, glowing from within like an oven's heart,
+//   set in an engine-turned gold sun and ringed with diamonds; it blooms as the ultra-rares do.
 //
 // A smack sends a ring of light out through the facets (every facet it crosses flares, the diamonds' in colour), the
 // metal chimes (a quick hum), the studs light from the top out, and glints and motes of the stone's colour are thrown
@@ -55,6 +57,7 @@ const SILVER: Metal = { hi: '#ffffff', mid: '#cdd3dc', lo: '#7e8898', deep: '#36
 const PLAT: Metal = { hi: '#ffffff', mid: '#e0e5ec', lo: '#9aa4b2', deep: '#46505e' };
 const ROSE: Metal = { hi: '#ffece4', mid: '#eaa892', lo: '#a85e4c', deep: '#4e2218' };
 const BLACK: Metal = { hi: '#b4aec8', mid: '#4e4860', lo: '#25212e', deep: '#0c0a12' };
+const SUNGOLD: Metal = { hi: '#ffe27a', mid: '#f0a01c', lo: '#a04e06', deep: '#461c00' };
 const NIGHT: Metal = { hi: '#c4b4ff', mid: '#54449a', lo: '#2a1f5a', deep: '#0e0a26' };
 
 interface Stone {
@@ -79,6 +82,7 @@ const PINK: Stone = { cut: 'brilliant', body: ['#ffe0e8', '#f294b0', '#8a2a4a'],
 const ASSCHER: Stone = { cut: 'step', body: ['#ffffff', '#dcecf6', '#7a98b0'], flash: '#ffffff', fire: 0.8, spec: 1.15, dark: 0.45 };
 const CROWN: Stone = { cut: 'brilliant', body: ['#ff86a4', '#e0123e', '#4a0012'], flash: '#ff7a9a', fire: 0.25, spec: 1.1, dark: 0.42 };
 const PRISM: Stone = { cut: 'brilliant', body: ['#ffffff', '#e8e4f4', '#6a6090'], flash: '#ffffff', fire: 1.6, spec: 1.2, dark: 0.55 };
+const SUN: Stone = { cut: 'brilliant', body: ['#fff2a0', '#ff6a0a', '#7a1200'], flash: '#fff0a0', fire: 1.3, spec: 1.25, dark: 0.3 };
 const BLACKD: Stone = { cut: 'brilliant', body: ['#5c5270', '#1c1824', '#040306'], flash: '#e4dcff', fire: 0.22, spec: 1.9, dark: 0.1 };
 
 /** What a smack throws besides glints. */
@@ -96,6 +100,8 @@ interface GemDef {
   glow?: string;
   zoning?: boolean;
   rainbow?: boolean;
+  /** A ring of diamonds round the centre stone, near the band (the velvet has its own). */
+  halo?: boolean;
   studs: 'stone' | 'bead' | 'pearl';
   mote: GemMote;
   ultra?: boolean;
@@ -118,6 +124,7 @@ const GEMS: Record<string, GemDef> = {
   blackdiamond: { form: 'stone', metal: BLACK, stone: BLACKD, studs: 'stone', mote: 'violet', ultra: true },
   crownjewel: { form: 'velvet', metal: GOLD, centre: { r: 33, stone: CROWN, outline: 'cushion', claws: 4 }, studs: 'bead', mote: 'red', ultra: true },
   cosmic: { form: 'cosmic', metal: NIGHT, studs: 'stone', mote: 'violet', ultra: true },
+  sunstone: { form: 'plate', metal: SUNGOLD, engrave: 'guilloche', centre: { r: 40, stone: SUN, outline: 'round', claws: 8 }, halo: true, glow: '#ff8a1a', studs: 'bead', mote: 'fire', ultra: true },
 };
 
 /** The gem ids (the jewellery box's and the ultra-rares' own ids, without 'ultra:'). */
@@ -1144,6 +1151,13 @@ export function gemUnder(ctx: Ctx, look: PeelLook): void {
       if (d.engrave === 'guilloche') guilloche(ctx, g, d.metal);
       if (d.engrave === 'circuit') circuitBase(ctx, circuit(look, g, d.centre!.r), d.metal);
       if (d.engrave === 'feather') featherBase(ctx, featherGeo(g), d.metal);
+      // a halo of diamonds, each in a soft hollow of its own, with sun rays engraved out to them from the centre stone
+      if (d.halo && d.centre) sunRays(ctx, g, d.centre.r, d.metal);
+      if (d.halo)
+        for (const [x, y, s] of crownRing(look, g).pts) {
+          dab(ctx, x + 0.8, y + 1.2, s * 1.8, d.metal.deep, 0.4);
+          smallStone(ctx, x, y, s, '#f4fbff', null);
+        }
       ctx.restore();
       break;
     case 'pearl':
@@ -1163,6 +1177,31 @@ export function gemUnder(ctx: Ctx, look: PeelLook): void {
   if (cg) {
     dab(ctx, cg.c[0] + 1.5, cg.c[1] + 2.5, d.centre!.r * 1.35, '#000000', 0.3);
     stoneBase(ctx, cg, d.centre!.stone);
+  }
+}
+
+/** Sunstone Supreme's rays: tapered spokes cut into the plate from the centre stone's collet out towards the band,
+ *  each with a dark cut on one side and a lit edge on the other (the light from the top left). */
+function sunRays(ctx: Ctx, g: Geo, r0: number, m: Metal): void {
+  const [cx, cy] = g.c;
+  const n = 20;
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + ((i + 0.5) / n) * TAU;
+    const r1 = radAt(g.rad, a) - 4;
+    const w = (i % 2 ? 0.07 : 0.11) * (r1 > r0 ? 1 : 0);
+    const len = i % 2 ? r0 + (r1 - r0) * 0.7 : r1;
+    const p = (rr: number, da: number): Pt => [cx + Math.cos(a + da) * rr, cy + Math.sin(a + da) * rr];
+    const lit = Math.cos(a - L0) > 0;
+    ctx.beginPath();
+    ctx.moveTo(...p(r0 + 4, -w));
+    ctx.lineTo(...p(len, 0));
+    ctx.lineTo(...p(r0 + 4, w));
+    ctx.closePath();
+    ctx.fillStyle = rgba(lit ? m.hi : m.lo, lit ? 0.55 : 0.4);
+    ctx.fill();
+    ctx.strokeStyle = rgba(m.deep, 0.35);
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
   }
 }
 
@@ -1229,7 +1268,7 @@ export function gemOver(ctx: Ctx, look: PeelLook): void {
   bandOver(ctx, look, d, g);
   const cg = centreGeo(look, d);
   if (cg) centreSetting(ctx, d, cg, m);
-  if (d.form === 'velvet') {
+  if (d.form === 'velvet' || d.halo) {
     for (const [x, y, s] of crownRing(look, g).pts) {
       ctx.beginPath();
       ctx.arc(x, y, s + 1.7, 0, TAU);
@@ -1412,7 +1451,7 @@ export function* gemMiniSteps(look: PeelLook, RR: number): Generator<void, GemMi
     yield;
   }
   const traces = def.engrave === 'circuit' ? circuit(look, geo, def.centre!.r) : [];
-  const ring = def.form === 'velvet' ? crownRing(look, geo) : null;
+  const ring = def.form === 'velvet' || def.halo ? crownRing(look, geo) : null;
   return { look, def, geo, centre, RR, layers, traces, ring };
 }
 
@@ -1785,6 +1824,8 @@ export class GemLive {
       girdlePath(ctx, mini.centre);
       ctx.clip();
       this.facets(ctx, mini.centre, d.centre!.stone, false, 1000);
+      // (a glowing centre stone: Sunstone Supreme's heat from within)
+      if (d.glow && d.form !== 'stone') this.fluoresce(ctx, d.glow, mini.centre);
       this.glass(ctx, 0.25, mini.centre);
       ctx.restore();
     }
@@ -1810,7 +1851,7 @@ export class GemLive {
       }
     }
     for (const w of this.tw) if (w.t < 0.5) this.glint(ctx, w.x, w.y, w.s * Math.sin((Math.PI * w.t) / 0.5), 1);
-    // the Crown Jewel's ring stones
+    // the Crown Jewel's (and Sunstone Supreme's) ring stones
     if (this.mini.ring)
       this.mini.ring.pts.forEach(([x, y, s], i) => {
         const f = this.ringFlash[i];
@@ -1996,10 +2037,11 @@ export class GemLive {
   }
 
   /** The ruby's red glow (it fluoresces), stronger where the light falls and on a smack. */
-  private fluoresce(ctx: Ctx, col: string): void {
-    const [cx, cy] = this.mini.geo.c;
+  private fluoresce(ctx: Ctx, col: string, g: Geo = this.mini.geo): void {
+    const [cx, cy] = g.c;
     const a = 0.16 + 0.06 * Math.sin(this.t * 1.3) + 0.4 * this.hit(0.6);
-    dab(ctx, cx + Math.cos(this.L + Math.PI) * 14, cy + Math.sin(this.L + Math.PI) * 14, this.mini.geo.r0 * 0.75, col, a);
+    const o = 14 * (g.r0 / this.mini.geo.r0);
+    dab(ctx, cx + Math.cos(this.L + Math.PI) * o, cy + Math.sin(this.L + Math.PI) * o, g.r0 * 0.75, col, a);
   }
 
   /** The amethyst flushes warmer and cooler as the light changes (its red flashes). */

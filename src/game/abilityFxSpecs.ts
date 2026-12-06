@@ -100,6 +100,17 @@ const S: Record<string, Spec> = {
     dim: 0.15,
     weight: 1.2,
   },
+  // Supreme Sunrise: the sunstone rises blazing, bursts into embers on every foot, and fire rolls over the table
+  sunstone: {
+    steps: [
+      { k: 'show', tex: 'afx_gem_ff9a1a', size: 320, glow: ORANGE, from: 'below', shatter: { tex: 'afx_gem_ffd23f', size: 70 } },
+      { k: 'flood', kind: 'fire', t: 100 },
+      { k: 'rings', color: GOLD, n: 2, icons: 'star5', nIcons: 12, t: 170 },
+    ],
+    sfx: [['sfx_smack_crystal_heavy'], ['sfx_colossus_shatter', 170], ['sfx_explosion', 180, 0.7], ['sfx_coin', 300]],
+    dim: 0.15,
+    weight: 1.5,
+  },
   // Grand Peel Slam: the Classic Peel itself, head first, slams down on the feet in gold
   'master:classic': {
     steps: [{ k: 'strike', tex: 'peel', size: 1.25, dust: GOLD, n: 3 }, { k: 'rings', color: GOLD, n: 2, icons: 'star5', nIcons: 12, t: 170 }],

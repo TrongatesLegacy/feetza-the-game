@@ -151,7 +151,13 @@ export const JEWELS: [string, string, number, Plain][] = [
   ['amethyst', 'Amethyst Dream', 2500, { shape: 'round', base: '#7a3ac8', pattern: 'facets', pc: '#e0c8ff', metal: true, handle: '#c9cfd8', studs: '#e0c8ff' }],
   ['pearl', 'Pearl Diver', 3000, { shape: 'oval', base: '#f4efe8', pattern: 'bubbles', pc: '#c8b8d8', metal: true, handle: '#e8e2d6', studs: '#ffffff' }],
   ['diamond', 'Chef’s Diamond', 5000, { shape: 'spade', base: '#d8f6ff', pattern: 'facets', pc: '#7ad0ff', metal: true, handle: '#e8edf2', studs: '#ffffff' }],
+  ['sunstone', 'Sunstone Supreme', 20000, { shape: 'round', base: '#ffb02a', pattern: 'facets', pc: '#c8580c', metal: true, handle: '#ffd23f', studs: '#fff4b0' }],
 ];
+
+/** The top of the crust ladder (.claude/plans/crust-peel-ladder.md): the dearest crust peel, the only one graded EX
+ *  (scripts/peel-ranks/run.mjs). It has no mastered take: it's already the top, and a mastered one would sit above
+ *  EX. */
+export const CRUST_TOP = 'sunstone';
 
 /** Event shinies: a common-ish shiny per event, plus extremely rare jewels. */
 const EVENT_SHINY_CHANCE = 1 / 40;
@@ -291,7 +297,8 @@ export function buildPeelDefs<L>(L: PeelLooks<L>): (PeelData & { look: L })[] {
     });
   });
   // prestige: reach wave 60 with a Classic, Golden Crust or jewellery peel to master it
-  for (const base of defs.filter((d) => d.group === 'classic' || d.group === 'golden' || d.group === 'jewel')) {
+  // (not the top of the ladder, CRUST_TOP: it's already above every mastered peel)
+  for (const base of defs.filter((d) => (d.group === 'classic' || d.group === 'golden' || d.group === 'jewel') && d.id !== CRUST_TOP)) {
     defs.push({
       id: `master:${base.id}`,
       name: `Mastered ${base.name.replace(/ Peel$/, '')}`,

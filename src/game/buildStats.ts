@@ -13,7 +13,7 @@ import type { Ability, AbilityKind, AbilityPart } from './abilities';
 import type { ActionData } from '../effects/actions';
 import type { FootTargetData } from '../effects/targets';
 import { atStrength, ByStrength, Enh, ENHANCED_STRENGTH, pickEnh, type ByStrengthId } from '../effects/status';
-import { describeAbility, throwCount } from './abilities';
+import { PEEL_SLAM, describeAbility, throwCount } from './abilities';
 import type { Stats } from '../data/upgrades';
 import { baseStats, kindOf, UpgradeKind } from '../data/upgrades';
 import { declaring, UPGRADE_BY_ID } from '../content/toppingData';
@@ -463,7 +463,7 @@ export function buildView(inp: BuildInput): BuildView {
 
   // ——— the peel's meter ———
   const a = inp.ability;
-  const charge = a ? a.charge : 1;
+  const charge = a ? a.charge : PEEL_SLAM.charge;
   const meterPerHit = 0.018 * st.superGain * charge * inp.hero.meter;
   const meterPerKill = 0.05 * st.superGain * charge * inp.hero.meter;
   const usesMeter = !a || a.kind === 'active' || a.kind === 'auto';
@@ -606,7 +606,7 @@ export function buildView(inp: BuildInput): BuildView {
 
   // the meter ability's damage per fill, shared over the time it takes to fill
   let slamHit = 0;
-  if (usesMeter) slamHit = a ? fxDamage(a.acts, dmg * g, auto, true).hit : (60 + 4 * dmg) * g;
+  if (usesMeter) slamHit = a ? fxDamage(a.acts, dmg * g, auto, true).hit : (PEEL_SLAM.base + PEEL_SLAM.perDamage * dmg) * g;
   const slamDps = fillSec ? slamHit / fillSec : null;
   const smackDps = pace !== null ? pace * (perSmack + smackExtras) + (slamDps ?? 0) : null;
   const totalDps = smackDps !== null ? smackDps + autoDps : null;

@@ -16,7 +16,7 @@
 // exist, or an override the derivation already agrees with (src/devContentAudit.ts, peelRankProblems).
 
 // (the peels and their abilities first: run as Node's entry, src/data/itemRoles.ts must come after them)
-import { peelData } from '../data/peelDefs';
+import { CRUST_TOP, peelData } from '../data/peelDefs';
 import { ABILITIES, abilityKey, type Ability } from './abilities';
 import { Role, actionRole, statRole } from '../data/itemRoles';
 import { PEEL_GRADES, type PeelGrade } from '../data/peelGrades';
@@ -242,7 +242,7 @@ export function peelRankProblems(ids: readonly string[]): string[] {
 }
 
 /** Every peel's rank inputs, in the locker's order (scripts/peel-ranks/run.mjs reads them in Node): its id, group,
- *  ranking key and role. */
-export function rankInputs(): { id: string; group: string; key: string; role: PeelRole | null }[] {
-  return peelData().map((p) => ({ id: p.id, group: p.group, key: rankKey(p.id), role: peelRole(p.id) }));
+ *  ranking key and role, and whether it's the top of the crust ladder (which can grade EX). */
+export function rankInputs(): { id: string; group: string; key: string; role: PeelRole | null; crustTop: boolean }[] {
+  return peelData().map((p) => ({ id: p.id, group: p.group, key: rankKey(p.id), role: peelRole(p.id), crustTop: p.id === CRUST_TOP }));
 }

@@ -12,7 +12,7 @@ import { styleFor, type LookData } from '../effects/looks';
 import { Rule } from '../effects/rule';
 import { markFoot, pickEnh } from '../effects/status';
 import type { FootTargetData } from '../effects/targets';
-import { abilityFor, abilityKey, usesMeter, type Ability } from '../game/abilities';
+import { PEEL_SLAM, abilityFor, abilityKey, usesMeter, type Ability } from '../game/abilities';
 import { setNemesisPeel } from '../game/nemesis';
 import { PeelCustom, PeelFlag, peelParts, type PeelCustomId, type PeelFlagId } from '../game/peelEffects';
 import { PeelGroup, type PeelBusHost, type PeelSource } from '../game/peelBus';
@@ -509,7 +509,7 @@ export class Peel<F extends FootState, P extends PizzaState> {
       for (const f of g.aliveFeet()) {
         if (f.phased) continue;
         g.look.fx.impact(f.cx, f.cy, true);
-        g.combat.dealDamage(f, 60 + st.damage * 4, { source: 'slam', knock: 1100 });
+        g.combat.dealDamage(f, PEEL_SLAM.base + st.damage * PEEL_SLAM.perDamage, { source: 'slam', knock: PEEL_SLAM.knock });
         if (st.freezeSlam && f.alive) {
           f.stun(3, true);
           g.look.frost(f.cx, f.cy);

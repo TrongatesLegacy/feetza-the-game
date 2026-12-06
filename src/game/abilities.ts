@@ -93,7 +93,7 @@ export interface Ability {
   also?: AbilityPart;
   /** Its always-on stats (both parts'), on the ledger's Peel phase. */
   stats: StatData[];
-  /** Meter speed for active and auto abilities (1 = the Peel Slam's). */
+  /** Meter speed for active and auto abilities (1: the usual speed; the Peel Slam's is PEEL_SLAM.charge). */
   charge: number;
   color: number;
   vfx: Vfx;
@@ -286,6 +286,13 @@ export function usesMeter(a: Ability): boolean {
   return a.kind === 'active' || a.kind === 'auto';
 }
 
+/** The Classic Peel's Peel Slam (src/core/peel.ts slam): `base + perDamage × smack damage` to every foot (×10 a smack
+ *  at the starting smack damage, 10), knocked back `knock`, its meter filling at `charge` the usual speed
+ *  (src/core/combat.ts), as its entry in ABILITIES says (what Act 10 reads for a peel with no ability). The crust
+ *  ladder (.claude/plans/crust-peel-ladder.md) slowed its meter from full speed to a third, its hit as it was: it graded
+ *  A; a slam that does nothing measures about the same as this one, so the hit is kept for the early waves. */
+export const PEEL_SLAM = { base: 60, perDamage: 4, knock: 1100, charge: 0.35 };
+
 /** Ability per peel type (shiny peels use their base type's key). */
 export const ABILITIES: Record<string, Ability> = {
   // ——— Classic, Golden Crust and jewellery ———
@@ -295,7 +302,7 @@ export const ABILITIES: Record<string, Ability> = {
       Effect.Charged(
         Meter.Press,
         Action.Damage(Unit.Mult(10), Target.All).Knock(Unit.Amount(1100)),
-      ),
+      ).Speed(Unit.Mult(0.35)),
     ],
     Look.Slam(Colour.Gold),
   ),
@@ -304,9 +311,9 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.Charged(
         Meter.Press,
-        Action.Damage(Unit.Mult(6), Target.All).Knock(Unit.Amount(600)),
-        Action.Stun(Unit.Seconds(2), Target.All),
-      ).Speed(Unit.Mult(1.1)),
+        Action.Damage(Unit.Mult(1.5), Target.All).Knock(Unit.Amount(300)),
+        Action.Stun(Unit.Seconds(0.5), Target.All),
+      ).Speed(Unit.Mult(0.5)),
     ],
     Look.Burst(Colour.White),
   ),
@@ -314,8 +321,8 @@ export const ABILITIES: Record<string, Ability> = {
     'Copper Conductor',
     [
       Effect.OnSmack(
-        Unit.Chance(25),
-        Action.Chain(Unit.Mult(1.2), Unit.Count(3), Target.Smacked()),
+        Unit.Chance(10),
+        Action.Chain(Unit.Mult(1), Unit.Count(2), Target.Smacked()),
       ),
     ],
     Look.Zap(Colour.Orange),
@@ -324,9 +331,9 @@ export const ABILITIES: Record<string, Ability> = {
     'Neon Pulse',
     [
       Effect.Every(
-        Unit.Seconds(5),
-        Action.Damage(Unit.Mult(2.5), Target.All),
-        Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.All),
+        Unit.Seconds(7),
+        Action.Damage(Unit.Mult(1.5), Target.All),
+        Action.Slow(Unit.Percent(20), Unit.Seconds(1.5), Target.All),
       ),
     ],
     Look.Zap(Colour.Pink),
@@ -336,11 +343,11 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.Stat(
         Stat.CritChance,
-        Op.Add(Unit.Chance(10)),
+        Op.Add(Unit.Chance(9)),
       ),
       Effect.Stat(
         Stat.CritMult,
-        Op.Add(Unit.Percent(100)),
+        Op.Add(Unit.Percent(90)),
       ),
     ],
     Look.Burst(Colour.Purple),
@@ -349,9 +356,9 @@ export const ABILITIES: Record<string, Ability> = {
     'Silver Lining',
     [
       Effect.WaveStart(
-        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza),
         Action.Heal(Unit.Count(1), Target.WeakestPizza),
-        Action.Tips(Unit.Amount(15)),
+        Action.Tips(Unit.Amount(5)),
       ),
     ],
     Look.Heal(Colour.White),
@@ -361,8 +368,8 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.Charged(
         Meter.Press,
-        Action.Damage(Unit.Mult(9), Target.All).Knock(Unit.Amount(1000)),
-        Action.Tips(Unit.Amount(40)),
+        Action.Damage(Unit.Mult(6), Target.All).Knock(Unit.Amount(800)),
+        Action.Tips(Unit.Amount(25)),
       ),
     ],
     Look.Gold(Colour.Gold),
@@ -371,9 +378,9 @@ export const ABILITIES: Record<string, Ability> = {
     'Ruby Rage',
     [
       Effect.OnKill(
-        Unit.Chance(40),
-        Action.Damage(Unit.Mult(2), Target.Killed(Unit.Px(180))),
-        Action.Burn(Unit.Mult(1), Unit.Seconds(3), Target.Killed(Unit.Px(180))),
+        Unit.Chance(100),
+        Action.Damage(Unit.Mult(40), Target.Killed(Unit.Px(600))),
+        Action.Burn(Unit.Mult(10), Unit.Seconds(5), Target.Killed(Unit.Px(600))),
       ),
     ],
     Look.Fire(Colour.Red),
@@ -383,9 +390,9 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.Charged(
         Meter.Auto,
-        Action.Damage(Unit.Mult(6), Target.All).Knock(Unit.Amount(900)),
-        Action.Slow(Unit.Percent(40), Unit.Seconds(4), Target.All),
-      ).Speed(Unit.Mult(0.9)),
+        Action.Damage(Unit.Mult(12), Target.All).Knock(Unit.Amount(900)),
+        Action.Slow(Unit.Percent(50), Unit.Seconds(5), Target.All),
+      ).Speed(Unit.Mult(1.25)),
     ],
     Look.Wind(Colour.Blue),
   ),
@@ -393,9 +400,9 @@ export const ABILITIES: Record<string, Ability> = {
     'Emerald Grove',
     [
       Effect.Every(
-        Unit.Seconds(8),
+        Unit.Seconds(5),
         Action.Heal(Unit.Count(1), Target.WeakestPizza),
-        Action.Damage(Unit.Mult(3), Target.NearPizzas(Unit.Px(220))),
+        Action.Damage(Unit.Mult(5), Target.NearPizzas(Unit.Px(260))),
       ),
     ],
     Look.Heal(Colour.Green),
@@ -405,16 +412,16 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.Charged(
         Meter.Press,
-        Action.Mark(Unit.Mult(2), Unit.Seconds(6), Target.All),
-        Action.Damage(Unit.Mult(4), Target.All),
-      ),
+        Action.Mark(Unit.Mult(2.5), Unit.Seconds(8), Target.All),
+        Action.Damage(Unit.Mult(6), Target.All),
+      ).Speed(Unit.Mult(1.2)),
     ],
     Look.Zap(Colour.Purple),
   ),
   pearl: Ability(
     'Pearl Shell',
     [
-      Effect.WaveStart(Action.Shield(Unit.Count(2), Target.EveryPizza)),
+      Effect.WaveStart(Action.Shield(Unit.Count(20), Target.EveryPizza)),
     ],
     Look.Heal(Colour.White),
   ),
@@ -423,11 +430,25 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.Charged(
         Meter.Press,
-        Action.Damage(Unit.Mult(16), Target.All).Knock(Unit.Amount(1200)),
-        Action.Stun(Unit.Seconds(1.5), Target.All),
-      ).Speed(Unit.Mult(0.85)),
+        Action.Damage(Unit.Mult(30), Target.All).Knock(Unit.Amount(1200)),
+        Action.Stun(Unit.Seconds(6), Target.All),
+      ).Speed(Unit.Mult(3)),
     ],
     Look.Slam(Colour.Cyan),
+  ),
+  // the top of the crust ladder (20,000 crusts): the only crust peel graded EX
+  sunstone: Ability(
+    'Supreme Sunrise',
+    [
+      Effect.Charged(
+        Meter.Press,
+        Action.Damage(Unit.Mult(14), Target.All).Knock(Unit.Amount(1200)),
+        Action.Burn(Unit.Mult(1.5), Unit.Seconds(3), Target.All),
+        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Tips(Unit.Amount(60)),
+      ),
+    ],
+    Look.Fire(Colour.Orange),
   ),
 
   // ——— Mastered (prestige): stronger takes on the Crust peels ———

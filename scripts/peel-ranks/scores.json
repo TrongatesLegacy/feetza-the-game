@@ -30,7 +30,8 @@
   "ex": {
    "count": 5,
    "heroesInTop": 0.05,
-   "always": "the God Peel"
+   "always": "the God Peel",
+   "crustTop": "the top of the crust ladder (CRUST_TOP) when in the top heroesInTop, outside the count"
   },
   "stalled": [
    "foot:wendy seed 2 (wave 14)",
@@ -91,6 +92,25 @@
     "zombie:penguin"
    ],
    "how": "measured alone (8 seeds, the same runs) beside a panel of 48 already-measured abilities spread over the score range; each run a percentile among the panel and the new ones on its seed, placed on this measure's scale by a straight-line fit of the panel's old scores on their panel percentiles (R2 0.99). A full measure replaces it."
+  },
+  "crustLadder": {
+   "abilities": [
+    "amethyst",
+    "classic",
+    "copper",
+    "diamond",
+    "emerald",
+    "gold",
+    "marble",
+    "neon",
+    "obsidian",
+    "pearl",
+    "ruby",
+    "sapphire",
+    "silver",
+    "sunstone"
+   ],
+   "how": "the crust ladder (.claude/plans/crust-peel-ladder.md): the Classic, the twelve crust peels and Sunstone Supreme re-measured after their retune on 32 seeds (seeds 1-32, the same setup), beside the same panel of 48 already-measured abilities on the same 32 seeds; each run a percentile among the panel on its seed, placed on this measure's scale by a straight-line fit of the panel's scores on their panel percentiles over seeds 1-8 (R2 0.985). Judged on the 32-seed mean. A full measure replaces it."
   }
  },
  "abilities": {
@@ -145,9 +165,9 @@
    "n": 8
   },
   "amethyst": {
-   "score": 0.4841,
-   "wave": 18.375,
-   "n": 8
+   "score": 0.65,
+   "wave": 21.25,
+   "n": 32
   },
   "boss:bigfoot": {
    "score": 0.4995,
@@ -395,24 +415,24 @@
    "n": 8
   },
   "classic": {
-   "score": 0.653,
-   "wave": 20,
-   "n": 8
+   "score": 0.3079,
+   "wave": 11.3438,
+   "n": 32
   },
   "copper": {
-   "score": 0.3977,
-   "wave": 11.875,
-   "n": 8
+   "score": 0.1966,
+   "wave": 9.1563,
+   "n": 32
   },
   "diamond": {
-   "score": 0.4061,
-   "wave": 11.625,
-   "n": 8
+   "score": 0.8455,
+   "wave": 31.0625,
+   "n": 32
   },
   "emerald": {
-   "score": 0.5092,
-   "wave": 17.75,
-   "n": 8
+   "score": 0.7371,
+   "wave": 31.4063,
+   "n": 32
   },
   "event:balloon": {
    "score": 0.2914,
@@ -1210,9 +1230,9 @@
    "n": 8
   },
   "gold": {
-   "score": 0.8193,
-   "wave": 33.25,
-   "n": 8
+   "score": 0.5247,
+   "wave": 17.125,
+   "n": 32
   },
   "hero:amazonqueen": {
    "score": 0.8055,
@@ -1740,9 +1760,9 @@
    "n": 8
   },
   "marble": {
-   "score": 0.334,
-   "wave": 10.125,
-   "n": 8
+   "score": 0.2544,
+   "wave": 10.4688,
+   "n": 32
   },
   "master:amethyst": {
    "score": 0.6839,
@@ -1810,19 +1830,19 @@
    "n": 8
   },
   "neon": {
-   "score": 0.5223,
-   "wave": 13.125,
-   "n": 8
+   "score": 0.3711,
+   "wave": 12.3438,
+   "n": 32
   },
   "obsidian": {
-   "score": 0.5931,
-   "wave": 17.625,
-   "n": 8
+   "score": 0.4719,
+   "wave": 14.5625,
+   "n": 32
   },
   "pearl": {
-   "score": 0.3244,
-   "wave": 10.25,
-   "n": 8
+   "score": 0.9298,
+   "wave": 38.25,
+   "n": 32
   },
   "pizza:anniversary": {
    "score": 0.2434,
@@ -2840,19 +2860,24 @@
    "n": 8
   },
   "ruby": {
-   "score": 0.2948,
-   "wave": 13.125,
-   "n": 8
+   "score": 0.6583,
+   "wave": 19,
+   "n": 32
   },
   "sapphire": {
-   "score": 0.6011,
-   "wave": 17.625,
-   "n": 8
+   "score": 0.6878,
+   "wave": 21.4375,
+   "n": 32
   },
   "silver": {
-   "score": 0.3559,
-   "wave": 11.125,
-   "n": 8
+   "score": 0.3098,
+   "wave": 12.75,
+   "n": 32
+  },
+  "sunstone": {
+   "score": 0.9648,
+   "wave": 39.5,
+   "n": 32
   },
   "topping:saffroncrown": {
    "score": 0.6284,

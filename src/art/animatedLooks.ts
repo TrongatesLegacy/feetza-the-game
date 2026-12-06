@@ -27,6 +27,7 @@ import { PEEL_H, PEEL_W } from './peelArt';
 import { PeelLive, drawPeelLive, hasPeelLive, requestRig } from './peelLive';
 import { CraftLive, craftOf, drawCraftLive, hasPeelCraft, requestCraftRig } from './peelCraft';
 import { makeCanvas } from './util';
+import { CRUST_TOP } from '../data/peelDefs';
 
 export type { LookFx, LookHost } from './lookKit';
 
@@ -728,6 +729,8 @@ function lookOf(id: string): AnimatedLook | null {
       const st = godStyle(id);
       out = st ? glowLook(godGlow(id, st), true) : null;
     } else if (d.ultra) out = glowLook(gemGlow(id, ultraStyle(id, d.look())), true);
+    // (the top of the crust ladder glows as the ultra-rares do, in its tile too: it's the chase item)
+    else if (id === CRUST_TOP) out = glowLook(gemGlow(id, ultraStyle(id, d.look())), true);
     else if (d.group === 'jewel') out = glowLook(gemGlow(id, jewelStyle(d.look())), false);
     else if (d.group === 'master') out = glowLook(gemGlow(id, masterStyle(d.look())), false);
     else if (d.group === 'hero') out = glowLook(heroGlow(id, heroStyle(d.look())), false);
