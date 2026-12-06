@@ -1049,6 +1049,8 @@ const sweep = (): Brain<G> => {
   /** His state last step, and a brush-off due once he's back up from a stomp. */
   let was = '';
   let brushDue = false;
+  /** Game time (s) his brush-off ends: no hop (nor its tell) before then, so he's where the card says to smack him. */
+  let brushUntil = 0;
   /** Hold his hover for `sec` (a brush-off, a hop's tell), and keep him from blinking away (his Teleport) meanwhile. */
   const stay = (f: Foot, sec: number) => {
     f.brain.holdHoverT = Math.max(Number(f.brain.holdHoverT ?? 0), sec);
@@ -1079,7 +1081,7 @@ const sweep = (): Brain<G> => {
         show: [{ key: 'p_sootcol', label: 'Soot cloud', hits: (h) => h.hits(4) }],
       },
       {
-        what: 'He hops to other chimneys: soot puffs out where he’ll pop up',
+        what: 'He hops chimneys: soot puffs out where he’ll pop up',
         hit: (heat) => (heatScale(heat).rank <= 1 ? 'Keep clearing the soot, and smack him where the puff rises and while he brushes off' : 'Keep clearing the soot, and be ready where the puff rises'),
         miss: 'Feet hide in the soot, out of your peel’s reach',
         show: [{ key: 'p_sootcol', label: 'Soot cloud', hits: (h) => h.hits(4) }],
@@ -1131,6 +1133,7 @@ const sweep = (): Brain<G> => {
       if (brushDue && f.state === 'hover') {
         brushDue = false;
         stay(f, rest);
+        brushUntil = g.clock.now + rest;
         swBeat(g, { beat: 'brushOff', f, sec: rest });
       }
       if (f.brain.stayPut && !(Number(f.brain.holdHoverT ?? 0) > 0)) f.brain.stayPut = false;
@@ -1155,7 +1158,8 @@ const sweep = (): Brain<G> => {
       if (f.phase >= 2) {
         hop.every = hz.cooldown(4.5) * fast;
         // the tell: soot puffs out of the chimney he's about to pop out of, then he hops there
-        if (due(hop, dt, !hopping && (f.state === 'hover' || f.state === 'lift'))) {
+        // (never while he brushes off, nor while he's on his way back up to start one)
+        if (due(hop, dt, !hopping && !brushDue && g.clock.now >= brushUntil && (f.state === 'hover' || f.state === 'lift'))) {
           const p = rnd(g.alivePizzas().filter((q) => q !== f.target));
           if (p) {
             const sec = hz.windup(HOP_TELL);
@@ -1165,7 +1169,7 @@ const sweep = (): Brain<G> => {
             swBeat(g, { beat: 'hopTell', p, sec });
             g.clock.after(sec * 1000, () => {
               hopping = false;
-              if (!f.alive || p.dead || !g.inWave() || f.puppet || f.stunT > 0 || (f.state !== 'hover' && f.state !== 'lift')) return;
+              if (!f.alive || p.dead || !g.inWave() || f.puppet || f.stunT > 0 || g.clock.now < brushUntil || (f.state !== 'hover' && f.state !== 'lift')) return;
               const from = { x: f.x, cy: f.cy };
               f.target = p;
               f.x = p.x;
