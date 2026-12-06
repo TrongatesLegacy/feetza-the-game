@@ -58,8 +58,8 @@ SOUNDS = {
                           [(570534, 'the knock'), (743243, 'the grind')]),
     'sfx_petrifiedslip': ('Petrified Feet', 'a clack and a scrape of stone as a smack skids off its polish (its glossy slip)', 'a pebble impact and a stone scrape, pitched up',
                           [(843546, 'the clack'), (667283, 'the scrape')]),
-    'sfx_petrifieddie': ('Petrified Feet', 'a muffled groan and the marble crumbling (defeated)', 'a grunt pitched down, a crumbling rock and falling stones',
-                         [(547207, 'the groan'), (391919, 'the crumble'), (729214, 'the stones')]),
+    'sfx_petrifieddie': ('Petrified Feet', 'a muffled groan, a heavy thud and the marble crumbling (defeated)', 'a grunt pitched down, a heavy stone impact pitched down, a crumbling rock and falling stones',
+                         [(547207, 'the groan'), (513694, 'the thud'), (391919, 'the crumble'), (729214, 'the stones')]),
     'sfx_shadespawn': ('Shade Slippers', 'a cold breeze and a whisper as it drifts up out of the dark (as it arrives)', 'a spectral whisper breeze and a whisper, pitched down',
                        [(856169, 'the breeze'), (832743, 'the whisper')]),
     'sfx_shadehurt': ('Shade Slippers', 'a hollow knock and a gasp (smacked)', 'a soul hit pitched down and a whisper', [(561544, 'the knock'), (832743, 'the gasp')]),
@@ -69,6 +69,16 @@ SOUNDS = {
 }
 
 meta = {c['id']: c for c in json.load(open(os.path.join(SRC, 'credits.json')))}
+
+# which sources each sound pitches (an L() call with semitones other than 0), from build.py's recipes
+import re  # noqa: E402
+_src = open(os.path.join(HERE, 'build.py')).read()
+PITCHED = {}
+for _name, _body in re.findall(r'def (\w+)\(\):\n(.*?)(?=\ndef |\n# name ->)', _src, re.S):
+    if _name in extra.RECIPES:
+        PITCHED[extra.RECIPES[_name][0]] = {int(i) for i, s in re.findall(r'L\((\d+), [^,]+, [^,]+, [^,]+, (-?[\d.]+)', _body) if float(s) != 0}
+def done_to(key, fid):
+    return 'trimmed, pitch-shifted and layered' if fid in PITCHED.get(key, ()) else 'trimmed and layered'
 dst = os.path.join(REPO, 'public', 'audio')
 
 rows_md = []
@@ -79,24 +89,24 @@ for key, (who, what, how, srcs) in SOUNDS.items():
         lic, lurl = LIC[m['license']]
         author = '%s (freesound.org)' % m['author']
         if n == 0:
-            notes = '%s: %s; %s: %s. This source: %s; trimmed, pitch-shifted and layered' % (who, what, HOW, how, part)
+            notes = '%s: %s; %s: %s. This source: %s; %s' % (who, what, HOW, how, part, done_to(key, fid))
         else:
-            notes = '%s: %s: %s; trimmed, pitch-shifted and layered' % (who, what.split(' (')[0], part)
+            notes = '%s: %s: %s; %s' % (who, what.split(' (')[0], part, done_to(key, fid))
         row = dict(file=key + '.mp3', title=m['title'], author=author, license=lic, url=m['url'], notes=notes)
         if lic.startswith('CC-BY'):
-            row['attribution'] = '"%s" by %s, %s, licensed under Creative Commons Attribution 4.0 (%s); trimmed, pitch-shifted and layered into this sound' % (m['title'], author, m['url'], lurl)
+            row['attribution'] = '"%s" by %s, %s, licensed under Creative Commons Attribution 4.0 (%s); %s into this sound' % (m['title'], author, m['url'], lurl, done_to(key, fid))
         rows_json.append(row)
         rows_md.append('| `%s` | %s | %s | [%s](%s) | %s | %s |' % (row['file'], m['title'], author, lic, lurl, m['url'], notes))
 
 jp = os.path.join(dst, 'credits.json')
-cj = json.load(open(jp))
+cj = [c for c in json.load(open(jp)) if c['file'][:-4] not in SOUNDS]
 have = {(c['file'], c.get('url')) for c in cj}
 cj += [r for r in rows_json if (r['file'], r['url']) not in have]
 with open(jp, 'w') as f:
     f.write(json.dumps(cj, indent=2, ensure_ascii=False) + '\n')
 
 mp = os.path.join(dst, 'CREDITS.md')
-md = open(mp).read()
+md = '\n'.join(ln for ln in open(mp).read().split('\n') if not any(ln.startswith('| `%s.mp3` |' % k) for k in SOUNDS))
 new = [r for r in rows_md if r not in md]
 if new:
     i = md.index('\nCC0 sounds need no attribution')

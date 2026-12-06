@@ -117,7 +117,7 @@ def petrifiedspawn():
     # a heavy marble foot set down, grinding stone on stone
     return layer([
         L(513694, 0.09, 0.8, 0.0, -3.0, 0, fout=0.3),
-        L(667284, 0.0, 0.7, 0.12, -4.0, -6, fout=0.2),
+        L(667284, 0.0, 0.7, 0.12, -4.0, 0, fout=0.2, fx='lowpass=f=5000'),
     ])
 
 
@@ -132,13 +132,14 @@ def petrifiedslip():
     # the smack skids off the polish: a clack and a scrape of stone
     return layer([
         L(843546, 0.0, 0.15, 0.0, 2.0, 0),
-        L(667283, 0.05, 0.5, 0.03, 4.0, -4, fout=0.15),
+        L(667283, 0.05, 0.35, 0.03, 4.0, -4, fout=0.2, fx='lowpass=f=6000'),
     ])
 
 
 def petrifieddie():
     return layer([
         L(547207, 0.0, 0.22, 0.0, -5.0, -4),
+        L(513694, 0.09, 0.8, 0.05, -5.0, -4, fout=0.3),
         L(391919, 0.0, 1.2, 0.1, -2.0, 0, fout=0.3),
         L(729214, 0.0, 1.0, 0.25, -3.0, -5, fout=0.3),
     ])
@@ -175,24 +176,24 @@ def shadedie():
 # name -> (file, render, max seconds, 50 ms RMS peak dB, fade-out s[, limiter ceiling])
 RECIPES = {
     'raptorspawn': ('sfx_raptorspawn', raptorspawn, 1.0, TELL, 0.25, BRIGHT),
-    'raptorhurt': ('sfx_raptorhurt', raptorhurt, 0.45, LOW - 3, 0.12),
+    'raptorhurt': ('sfx_raptorhurt', raptorhurt, 0.45, LOW - 5, 0.12),
     'raptordie': ('sfx_raptordie', raptordie, 1.0, REF - 1, 0.3),
     'gullspawn': ('sfx_gullspawn', gullspawn, 0.9, TELL, 0.25),
-    'gullhurt': ('sfx_gullhurt', gullhurt, 0.3, LOW - 3, 0.06),
+    'gullhurt': ('sfx_gullhurt', gullhurt, 0.3, LOW + 0.5, 0.06),
     'gullflap': ('sfx_gullflap', gullflap, 0.6, MOMENT - 3, 0.12),
     'gulldie': ('sfx_gulldie', gulldie, 0.8, REF - 1, 0.2),
-    'penguinspawn': ('sfx_penguinspawn', penguinspawn, 1.3, TELL, 0.3),
-    'penguinhurt': ('sfx_penguinhurt', penguinhurt, 0.25, LOW - 3, 0.05),
+    'penguinspawn': ('sfx_penguinspawn', penguinspawn, 1.3, TELL + 2, 0.3, BRIGHT),
+    'penguinhurt': ('sfx_penguinhurt', penguinhurt, 0.25, LOW, 0.05),
     'penguintrip': ('sfx_penguintrip', penguintrip, 0.65, MOMENT - 2, 0.15),
     'penguindie': ('sfx_penguindie', penguindie, 0.8, REF - 1, 0.2),
-    'petrifiedspawn': ('sfx_petrifiedspawn', petrifiedspawn, 0.9, TELL, 0.3),
+    'petrifiedspawn': ('sfx_petrifiedspawn', petrifiedspawn, 0.9, TELL + 2, 0.3, BRIGHT),
     'petrifiedhurt': ('sfx_petrifiedhurt', petrifiedhurt, 0.4, LOW, 0.1),
-    'petrifiedslip': ('sfx_petrifiedslip', petrifiedslip, 0.55, MOMENT, 0.15, BRIGHT),
-    'petrifieddie': ('sfx_petrifieddie', petrifieddie, 1.3, REF, 0.4),
+    'petrifiedslip': ('sfx_petrifiedslip', petrifiedslip, 0.5, MOMENT - 3, 0.25, BRIGHT),
+    'petrifieddie': ('sfx_petrifieddie', petrifieddie, 1.3, REF, 0.4, BRIGHT),
     'shadespawn': ('sfx_shadespawn', shadespawn, 1.5, HELD_TELL, 0.4),
-    'shadehurt': ('sfx_shadehurt', shadehurt, 0.4, LOW, 0.12),
+    'shadehurt': ('sfx_shadehurt', shadehurt, 0.4, LOW - 2, 0.12),
     'shadefade': ('sfx_shadefade', shadefade, 0.95, HELD_MOMENT, 0.2),
-    'shadedie': ('sfx_shadedie', shadedie, 1.4, REF, 0.45),
+    'shadedie': ('sfx_shadedie', shadedie, 1.4, REF - 2, 0.45),
 }
 
 if __name__ == '__main__':

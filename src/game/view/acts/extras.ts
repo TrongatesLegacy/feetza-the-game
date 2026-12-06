@@ -32,7 +32,7 @@ choreo<ExtrasBeat<Foot>>('extras', {
     for (let i = 0; i < 4; i++) v.fx.propTrail(f.cx + (crand() - 0.5) * 80 * f.scale, f.cy + (crand() - 0.5) * 60 * f.scale, MARBLE, 0.3);
   },
   fade: ({ f }, v) => {
-    v.sfx('sfx_shadefade', { volume: 0.6, throttle: 900 });
+    v.sfx('sfx_shadefade', { volume: 0.75, throttle: 900 });
     v.fx.ring(f.cx, f.cy, SHADE, 0.8, 0.5);
   },
   killFx: ({ f, kind }, v) => {
