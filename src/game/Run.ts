@@ -251,8 +251,8 @@ export const THEMED_TAPER = 0;
 /** Everyday feet's (no home) weight by act. Acts 3–9 are made of their own themed feet; the everyday cast stays in
  * Acts 1–2 and comes back at full weight in Act 10 for the reunion. At 0 they're out of the act's pool altogether
  * (footPool), so weightedPick never sees them and their art isn't warmed or kept there (GameScene.warmFeet and
- * evictArt both go by footPool). Act 10 is the reunion: the whole everyday cast back at full weight beside the echoes
- * (×1: with dozens of kinds to the echoes' five they're already most of the crowd, so no more is needed). Acts not listed: 1. */
+ * evictArt both go by footPool). (Act 10's x1 is written down: with dozens of kinds to the echoes' five they're already
+ * most of the crowd, so no more is needed.) Acts not listed: 1. */
 export const EVERYDAY_WEIGHT: Record<number, number> = {
   3: 0,
   4: 0,

@@ -6,7 +6,7 @@ measured 50 ms RMS peak to its target.
   python3 -I scripts/extrafeet-sfx/integrate.py SRC_DIR
 
 SRC_DIR is the folder the sources were fetched to (its credits.json, written by scripts/sfx-fetch/freesound.mjs, gives
-each source's title, author and licence). Re-running skips credits that are already there and writes the TRIM entries again."""
+each source's title, author and licence). Re-running rewrites this batch's credit rows and its TRIM entries."""
 import json
 import math
 import os

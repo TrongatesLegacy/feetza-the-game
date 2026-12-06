@@ -2264,7 +2264,7 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Slam(Colour.Stone),
   ),
-  // a smack passes straight through, chilling the feet beyond; the dead pay their coin now and then
+  // a smack passes straight through, on into the feet beyond (a chain); the dead pay their coin now and then
   'foot:shade': Ability(
     'Pass Through',
     [

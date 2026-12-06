@@ -47,7 +47,7 @@ export const feet: FootType[] = [
     traits: [Trait.Swarm, Trait.Clumsy],
     home: 'slopes',
     howTo: 'They trip on the way down and flail back up: smack them while they’re off balance',
-    tell: 'They wobble and flap their flippers before they trip',
+    tell: 'WHOOPS! and a flail of flippers as one trips and bobs back up',
     quips: ['WADDLE WADDLE!', 'WHOOPS!', 'BRRR!'],
     art: { kind: 'bare', skin: '#55525e', nails: '#1c1c22', primary: '#1c1c24', secondary: '#d8343f', leg: 'fur', legColor: '#24242c', legAccent: '#f4f2ec' },
   },

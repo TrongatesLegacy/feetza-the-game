@@ -54,7 +54,7 @@ const RAPTOR_TOES: LToe[] = [
 ];
 
 /** The sickle claw's size: how high it stands off the raised toe and how thick it is at its root. */
-export const SICKLE = { len: 72, w: 24 };
+const SICKLE = { len: 72, w: 24 };
 
 const raptorShank: PathFn = (c) => {
   c.beginPath();
@@ -232,7 +232,7 @@ const GULL_TOES: LToe[] = [
   { x0: CX + 18, y0: 150, x1: CX + 82, y1: 222, w0: 22, w1: 14 },
 ];
 /** The wings' roots (sway parts). */
-export const GULL_WINGS: { s: number; root: P2 }[] = [
+const GULL_WINGS: { s: number; root: P2 }[] = [
   { s: -1, root: [CX - 56, 40] },
   { s: 1, root: [CX + 56, 40] },
 ];
@@ -348,7 +348,7 @@ function paintChip(g: Ctx, x: number, y: number, rot: number): void {
 }
 
 /** Where the chip sits (between the middle and right toes, part way down). */
-export const GULL_CHIP = { u: 0.62, rot: -0.45 };
+const GULL_CHIP = { u: 0.62, rot: -0.45 };
 
 function drawGull(ctx: Ctx, art: FootArt, p: Pose, o: Opts): void {
   if (o.emissive || o.heat) return;
@@ -438,11 +438,11 @@ const PENGUIN_TOES: LToe[] = [
   { x0: CX + 22, y0: 132, x1: CX + 86, y1: 210, w0: 34, w1: 24 },
 ];
 /** The flippers' roots and the scarf end's knot (sway parts). */
-export const PENGUIN_FLIPPERS: { s: number; root: P2 }[] = [
+const PENGUIN_FLIPPERS: { s: number; root: P2 }[] = [
   { s: -1, root: [CX - 74, 32] },
   { s: 1, root: [CX + 74, 32] },
 ];
-export const PENGUIN_SCARF: P2 = [CX - 40, 22];
+const PENGUIN_SCARF: P2 = [CX - 40, 22];
 
 const penguinBody: PathFn = (c) => {
   c.beginPath();
