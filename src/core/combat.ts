@@ -197,8 +197,10 @@ export class Combat<F extends FootState, P extends PizzaState> {
       f.glossy = false;
       this.g.look.footFlash(f, 0xff9fd0, 90);
       f.knock(120);
-      this.g.look.fx.quip(f.x, f.cy - 110, 'SLIPPED!', '#ff7ab8', 40);
-      this.g.look.sfx('sfx_boing', { volume: 0.5, rate: 1.6 });
+      if (!this.g.host.content.slip(f)) {
+        this.g.look.fx.quip(f.x, f.cy - 110, 'SLIPPED!', '#ff7ab8', 40);
+        this.g.look.sfx('sfx_boing', { volume: 0.5, rate: 1.6 });
+      }
       return;
     }
     if (smack && f.has(Trait.Parry) && f.parryReady && f.state === 'descend') {

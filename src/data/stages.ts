@@ -173,17 +173,19 @@ export const BOSS_CREW: Record<string, string[]> = {
   bigfoot: ['bunny', 'quack', 'harold'],
   ironheel: ['boot', 'robo', 'parkour', 'antenna'],
   clownking: ['clown', 'bella', 'tappy', 'clara'],
-  // (Raptor Claws joins him once it lands)
-  trex: ['dino'],
+  // (his dinos, and a pack of raptors running with him)
+  trex: ['dino', 'raptor'],
   colossus: ['stompalot', 'gus', 'boot'],
   cosmiccroc: ['xeno', 'alienal', 'robosock', 'comet', 'gravity', 'moe'],
   // (her butcher's and her oven hands come out of the kitchen with her)
   nonna: ['doughtoes', 'garlicgary', 'saucysal', 'fruitfly', 'meatmallet', 'ovenmitt'],
   // (the couriers run the lanes under his tower)
   gargoyle: ['pigeon', 'chimney', 'rainy', 'courier'],
-  kraken: ['flipper', 'crabby', 'pete', 'seaweed'],
+  // (the gulls follow him in off the pier)
+  kraken: ['flipper', 'crabby', 'pete', 'seaweed', 'gull'],
   rinkqueen: ['disco', 'jukebox', 'skateboard', 'rita'],
-  yeti: ['fred', 'snowshoe', 'skier', 'hiking'],
+  // (a flock of penguins waddles down the summit with his party)
+  yeti: ['fred', 'snowshoe', 'skier', 'hiking', 'penguin'],
   phantomking: ['ghost', 'mummy', 'zombie', 'neon'],
   // ——— Act 7 · Comics ———
   // (his sidekick patches the gang up between rampages)
@@ -196,8 +198,10 @@ export const BOSS_CREW: Record<string, string[]> = {
   // (his fire giants cross the burning bridge with him)
   surtr: ['muspel', 'lava', 'draugr'],
   // ——— Act 9 · Greek myths ———
-  medusa: ['harpy', 'siren', 'satyr'],
-  hades: ['hoplite'],
+  // (her stone victims, polished marble, stand with her)
+  medusa: ['harpy', 'siren', 'satyr', 'petrified'],
+  // (the shades of the dead drift up with his skeletons)
+  hades: ['hoplite', 'shade'],
   // ——— Act 10 · Finale (the Unbound keeps the usual crowd: Act 10's is already the everyday cast's reunion) ———
   soleprop: ['echobot', 'echoghost', 'echocowboy'],
   // ——— Nemesis bosses ———

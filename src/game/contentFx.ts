@@ -49,6 +49,10 @@ export interface FootFx {
   stink?(a: Arena, f: Foot): boolean;
   /** Its medic patched up `n` feet near it (the 'medic' trait). */
   medic?(a: Arena, f: Foot, n: number): void;
+  /** A smack slipped off its polish (the 'glossy' trait). Return true if it played its own sound and words. */
+  slip?(a: Arena, f: Foot): boolean;
+  /** It tripped on the way down (the 'clumsy' trait). Return true if it played its own sound and words. */
+  trip?(a: Arena, f: Foot): boolean;
   /** It's been held as a friendly zombie: its tick stops, so drop what it had going. */
   zombieHeld?(a: Arena, f: Foot): void;
   /** Return true to cancel a killing blow (the foot stays on 1 HP or whatever the hook sets). */
@@ -72,6 +76,8 @@ for (const [id, h] of Object.entries(CORE_FOOT_FX)) {
     scorch: h.scorch && ((a, f) => h.scorch!(a.core, f)),
     stink: h.stink && ((a, f) => h.stink!(a.core, f)),
     medic: h.medic && ((a, f, n) => h.medic!(a.core, f, n)),
+    slip: h.slip && ((a, f) => h.slip!(a.core, f)),
+    trip: h.trip && ((a, f) => h.trip!(a.core, f)),
     zombieHeld: h.zombieHeld && ((a, f) => h.zombieHeld!(a.core, f)),
     spare: h.spare && ((a, f, source) => h.spare!(a.core, f, source as Src)),
   };
@@ -130,6 +136,12 @@ export const contentFx = {
   },
   medic(a: Arena, f: Foot, n: number): void {
     FEET[f.type.id]?.medic?.(a, f, n);
+  },
+  slip(a: Arena, f: Foot): boolean {
+    return FEET[f.type.id]?.slip?.(a, f) ?? false;
+  },
+  trip(a: Arena, f: Foot): boolean {
+    return FEET[f.type.id]?.trip?.(a, f) ?? false;
   },
   zombieHeld(a: Arena, f: Foot): void {
     FEET[f.type.id]?.zombieHeld?.(a, f);

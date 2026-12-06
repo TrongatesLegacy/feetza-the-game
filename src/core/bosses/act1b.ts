@@ -14,6 +14,7 @@ import type { FightGame } from './beats';
 import { type Brain, Every } from './brain';
 import { type MarkHandle, type Prop, bossMove, dropOn, heat, hitProp, laneOf, mark, retreat, rnd, twin } from './kit';
 import { move } from './script';
+import { BOSS_CREW } from '../../data/stages';
 
 type G = FightGame;
 type Foot = FootState;
@@ -471,6 +472,7 @@ const trex = (): Brain<G> => {
         miss: 'Every foot he eats heals him a little',
         show: [
           { key: '@foot:dino', label: 'His dinos' },
+          { key: '@foot:raptor', label: 'His raptors' },
           { key: 'p_babydino', label: 'Baby dino', hits: 1 },
         ],
       },
@@ -484,10 +486,11 @@ const trex = (): Brain<G> => {
     update: (f, dt, g) => {
       if (!started) {
         started = true;
-        // only dinos join this fight: anything else already on the table runs for it
-        g.minionPool = ['dino'];
+        // only his own join this fight (his crew, BOSS_CREW: the dinos and the raptor pack, which the wave's queue
+        // already brings): anything else already on the table runs for it
+        const own = new Set(BOSS_CREW.trex ?? ['dino']);
         for (const o of g.feet) {
-          if (!o.alive || o.isBossLike || o.type.id === 'dino') continue;
+          if (!o.alive || o.isBossLike || own.has(o.type.id)) continue;
           o.setState('dying');
           const delay = rng.play() * 300;
           trBeat(g, { beat: 'flee', o, delay });
@@ -552,7 +555,6 @@ const trex = (): Brain<G> => {
     },
     onDeath: (f, g) => {
       dead = true;
-      g.minionPool = null;
       for (const d of dinos) d.destroy();
       dinos.length = 0;
       for (const m of marks) m.h.gone();

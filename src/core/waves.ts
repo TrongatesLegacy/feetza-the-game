@@ -295,6 +295,8 @@ export class Waves<F extends FootState, P extends PizzaState> {
         onTrait: (ft, trait) => {
           if (trait === 'guardBreak') g.guardStats.broken++;
           else if (trait === 'guardRearm') g.guardStats.rearmed++;
+          // (a foot that trips in its own way says so itself)
+          if (trait === 'clumsy' && g.host.content.trip(ft)) return;
           g.look.trait(ft, trait);
         },
         onTick: (ft, dt) => g.passives.footTick(ft, dt),

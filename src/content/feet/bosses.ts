@@ -49,7 +49,7 @@ export const feet: FootType[] = [
   {
     id: 'kraken',
     name: 'KRAKEN TOES',
-    desc: 'Boss. Five tentacles, endless suckers. Squashes the neighbouring pizzas and slowly regrows. Brings a crew up from the deep.',
+    desc: 'Boss. Five tentacles, endless suckers. Squashes the neighbouring pizzas and slowly regrows. Brings a crew up from the deep, and a flock of Seagull Feet off the pier.',
     hp: 5200, speed: 0.58, armor: 3, stompDmg: 2, coins: 290, score: 35000, scale: 2.2, minWave: 45, weight: 0,
     traits: [Trait.Wide, Trait.Regen],
     boss: true,
@@ -75,7 +75,7 @@ export const feet: FootType[] = [
   {
     id: 'yeti',
     name: 'THE YETI SKI BOOT',
-    desc: 'Boss. A huge furry foot jammed in a ski boot. Nothing knocks it back and nothing slows it down. Brings a party down from the slopes.',
+    desc: 'Boss. A huge furry foot jammed in a ski boot. Nothing knocks it back and nothing slows it down. Brings a party down from the slopes, Penguin Paddlers and all.',
     hp: 6200, speed: 0.55, armor: 6, stompDmg: 3, coins: 350, score: 43000, scale: 2.2, minWave: 55, weight: 0,
     traits: [Trait.Heavy, Trait.ImmuneSlow],
     boss: true,

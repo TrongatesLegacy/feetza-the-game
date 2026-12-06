@@ -2211,6 +2211,74 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Slam(Colour.Void),
   ),
+  // the themed feet's last batch (src/content/feet/extras.ts)
+  // the pack picks out the biggest foot: the killing claw strikes it, and two more are nipped
+  'foot:raptor': Ability(
+    'Sickle Claw',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(2.5), Target.Toughest(Unit.Count(1))),
+        Action.Damage(Unit.Mult(1), Target.Random(Unit.Count(2))),
+      ),
+    ],
+    Look.Wind(Colour.Tawny),
+  ),
+  // the flock dive-bombs the front of the crowd, and now and then a kill drops a chip (a tip)
+  'foot:gull': Ability(
+    'Squabble',
+    [
+      Effect.Every(
+        Unit.Seconds(5),
+        Action.Damage(Unit.Mult(1.5), Target.Front(Unit.Count(3))),
+        Action.Knock(Unit.Amount(500), Target.Front(Unit.Count(3))),
+      ),
+      Effect.OnKill(
+        Unit.Chance(20),
+        Action.Tips(Unit.Amount(1)),
+      ),
+    ],
+    Look.Rain(Colour.White),
+  ),
+  // the flock belly-slides along the front: the feet there are bowled and slip about
+  'foot:penguin': Ability(
+    'Belly Slide',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Damage(Unit.Mult(1.5), Target.Front(Unit.Count(3))),
+        Action.Slow(Unit.Percent(35), Unit.Seconds(2.5), Target.Front(Unit.Count(3))),
+      ),
+    ],
+    Look.Frost(Colour.Ice),
+  ),
+  // the gorgon's curse in your peel: now and then a smack sets the foot like stone, frozen and brittle
+  'foot:petrified': Ability(
+    'Marble Curse',
+    [
+      Effect.OnSmack(
+        Unit.Chance(15),
+        Action.Freeze(Unit.Seconds(1.5), Target.Smacked()),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(3), Target.Smacked()),
+      ),
+    ],
+    Look.Slam(Colour.Stone),
+  ),
+  // a smack passes straight through, chilling the feet beyond; the dead pay their coin now and then
+  'foot:shade': Ability(
+    'Pass Through',
+    [
+      Effect.OnSmack(
+        Unit.Chance(20),
+        Action.Chain(Unit.Mult(1), Unit.Count(3), Target.Smacked()),
+      ),
+      Effect.OnKill(
+        Unit.Chance(20),
+        Action.Tips(Unit.Amount(1)),
+      ),
+    ],
+    Look.Ink(Colour.Wraith),
+  ),
   'foot:gymbro': Ability(
     'Gains',
     [

@@ -16,6 +16,7 @@ import { footFx as trattoria } from './acts/trattoria';
 import { footFx as act4 } from './acts/act4';
 import { footFx as act7 } from './acts/act7';
 import { footFx as act7b } from './acts/act7b';
+import { footFx as extras } from './acts/extras';
 import { footFx as act8, frame as act8Frame } from './acts/act8';
 import { footFx as gods } from './acts/gods';
 import { footFx as persians } from './acts/persians';
@@ -46,13 +47,19 @@ export interface CoreFootFx {
   stink?(g: FightGame, f: FootState): boolean;
   /** Its medic patched up `n` feet near it (the 'medic' trait). */
   medic?(g: FightGame, f: FootState, n: number): void;
+  /** A smack slipped off its polish (the 'glossy' trait). True if it played its own sound and words (then the stock
+   *  SLIPPED! and boing are skipped). */
+  slip?(g: FightGame, f: FootState): boolean;
+  /** It tripped on the way down (the 'clumsy' trait). True if it played its own sound and words (then the stock
+   *  WHOOPS! is skipped). */
+  trip?(g: FightGame, f: FootState): boolean;
   /** It's been held as a friendly zombie: its tick stops, so drop what it had going. */
   zombieHeld?(g: FightGame, f: FootState): void;
   /** True to cancel a killing blow (the foot stays on 1 HP or whatever the hook sets). */
   spare?(g: FightGame, f: FootState, source: DamageOpts['source']): boolean;
 }
 
-export const CORE_FOOT_FX: Record<string, CoreFootFx> = { ...trattoria, ...act4, ...act7, ...act7b, ...act8, ...gods, ...persians, ...act9 };
+export const CORE_FOOT_FX: Record<string, CoreFootFx> = { ...trattoria, ...act4, ...act7, ...act7b, ...act8, ...gods, ...persians, ...act9, ...extras };
 
 /** An act's own rules (its feet's are CoreFootFx). */
 export interface CoreActFx {
@@ -141,6 +148,8 @@ export function coreContentHooks(gr: () => FightGame): ContentHooks<FootState> {
     scorch: (f) => fx(f)?.scorch?.(gr(), f) ?? false,
     stink: (f) => fx(f)?.stink?.(gr(), f) ?? false,
     medic: (f, n) => fx(f)?.medic?.(gr(), f, n),
+    slip: (f) => fx(f)?.slip?.(gr(), f) ?? false,
+    trip: (f) => fx(f)?.trip?.(gr(), f) ?? false,
     zombieHeld: (f) => fx(f)?.zombieHeld?.(gr(), f),
     footTick: (f, dt) => coreFootTick(gr(), f, dt),
     abilityChanged: () => coreActs.abilityChanged(gr()),

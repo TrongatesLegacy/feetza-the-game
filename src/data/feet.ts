@@ -567,7 +567,7 @@ export const FEET: FootType[] = [
   {
     id: 'trex',
     name: 'T-REX TOES',
-    desc: 'Boss. A prehistoric mega-stomp. Shrugs off knockback entirely. Only his dinos come with him.',
+    desc: 'Boss. A prehistoric mega-stomp. Shrugs off knockback entirely. Only his dinos and a pack of Raptor Claws come with him.',
     // (2000, was 2600: at wave 20 his fight was the journey's first wall: 17 slices lost on Regular, 5 of 36 Hot
     // runs ended there, and 3 of a casual player's 8 Mild losses; at 2200 he still ended 8 of the 31 Hot runs that
     // reached him)

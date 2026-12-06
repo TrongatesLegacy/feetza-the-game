@@ -13693,5 +13693,297 @@
     "license": "CC0 1.0",
     "url": "https://freesound.org/people/C_Rogers/sounds/203375/",
     "notes": "Obsidian Brute: a growl, falling rubble and glass shattering: the glass; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_raptorspawn.mp3",
+    "title": "TriassicZooraptor.wav",
+    "author": "Nerdwizard78 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Nerdwizard78/sounds/642548/",
+    "notes": "Raptor Claws: the pack shrieking and a clatter of claws as they run in (as they arrive); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a raptor cry pitched up, dry scratches and a scratchy creature. This source: the shriek; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_raptorspawn.mp3",
+    "title": "scratch_short_dry",
+    "author": "perspektywa_tn (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/perspektywa_tn/sounds/844109/",
+    "notes": "Raptor Claws: the pack shrieking and a clatter of claws as they run in: the claws; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_raptorspawn.mp3",
+    "title": "creatures-scratchy.wav",
+    "author": "MinigunFiend (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MinigunFiend/sounds/175216/",
+    "notes": "Raptor Claws: the pack shrieking and a clatter of claws as they run in: the skitter; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_raptorhurt.mp3",
+    "title": "Dinosaur_13.wav",
+    "author": "LittleRobotSoundFactory (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/LittleRobotSoundFactory/sounds/316409/",
+    "notes": "Raptor Claws: a short yelp (smacked); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a dinosaur call pitched up. This source: the yelp; trimmed, pitch-shifted and layered",
+    "attribution": "\"Dinosaur_13.wav\" by LittleRobotSoundFactory (freesound.org), https://freesound.org/people/LittleRobotSoundFactory/sounds/316409/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_raptordie.mp3",
+    "title": "raptorgoesextinct.wav",
+    "author": "Nerdwizard78 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Nerdwizard78/sounds/643928/",
+    "notes": "Raptor Claws: a dying screech and a last scrape of claws (defeated); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a raptor death cry pitched up and a dry scratch. This source: the screech; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_raptordie.mp3",
+    "title": "scratch_short_dry",
+    "author": "perspektywa_tn (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/perspektywa_tn/sounds/844109/",
+    "notes": "Raptor Claws: a dying screech and a last scrape of claws: the scrape; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_gullspawn.mp3",
+    "title": "16_2_Gaviotas_peleando.wav",
+    "author": "ChristianAnd (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/ChristianAnd/sounds/468836/",
+    "notes": "Seagull Feet: the flock squabbling and a beat of wings as it wheels in (as they arrive); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): seagulls fighting and a bird’s wing flap. This source: the squabble; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_gullspawn.mp3",
+    "title": "Bird Flap B 01.wav",
+    "author": "deleted_user_2104797 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/deleted_user_2104797/sounds/330966/",
+    "notes": "Seagull Feet: the flock squabbling and a beat of wings as it wheels in: the wings; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_gullhurt.mp3",
+    "title": "Seagull single call",
+    "author": "steaq (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/steaq/sounds/263786/",
+    "notes": "Seagull Feet: a squawk (smacked); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a seagull call pitched up. This source: the squawk; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_gullflap.mp3",
+    "title": "Flapping wings of a bird",
+    "author": "Raclure (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Raclure/sounds/405552/",
+    "notes": "Seagull Feet: a flurry of wings as it flaps straight back after a smack (its flutter); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): two bird wing flaps. This source: the flap; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_gullflap.mp3",
+    "title": "Bird Flap B 01.wav",
+    "author": "deleted_user_2104797 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/deleted_user_2104797/sounds/330966/",
+    "notes": "Seagull Feet: a flurry of wings as it flaps straight back after a smack: the flurry; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_gulldie.mp3",
+    "title": "Seagull trill and whine.wav",
+    "author": "nigelcoop (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/nigelcoop/sounds/75195/",
+    "notes": "Seagull Feet: a falling whine and a last flap (defeated); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a seagull’s trill and whine and a wing flap pitched down. This source: the whine; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_gulldie.mp3",
+    "title": "Flapping wings of a bird",
+    "author": "Raclure (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Raclure/sounds/405552/",
+    "notes": "Seagull Feet: a falling whine and a last flap: the flap; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_penguinspawn.mp3",
+    "title": "Waterfowl - Egyptian Goose, Soft Honks",
+    "author": "TheKingOfGeeks360 (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/TheKingOfGeeks360/sounds/864291/",
+    "notes": "Penguin Paddlers: the flock honking as it waddles in (as they arrive); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): soft goose honks pitched up and a cartoon waddle. This source: the honks; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_penguinspawn.mp3",
+    "title": "waddle.mp3",
+    "author": "Mamboman (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/Mamboman/sounds/212786/",
+    "notes": "Penguin Paddlers: the flock honking as it waddles in: the waddle; trimmed, pitch-shifted and layered",
+    "attribution": "\"waddle.mp3\" by Mamboman (freesound.org), https://freesound.org/people/Mamboman/sounds/212786/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_penguinhurt.mp3",
+    "title": "Cartoon, Penguin 01.wav",
+    "author": "LilMati (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/LilMati/sounds/459156/",
+    "notes": "Penguin Paddlers: a squeak (smacked); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a cartoon penguin squeak. This source: the squeak; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_penguintrip.mp3",
+    "title": "slide.wav",
+    "author": "03Thib (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/03Thib/sounds/488508/",
+    "notes": "Penguin Paddlers: a skid on the ice and an alarmed honk as it trips (its clumsy trip); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a slide and a bird honk pitched up. This source: the skid; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_penguintrip.mp3",
+    "title": "Bird Honk - 1.wav",
+    "author": "SpaceJoe (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/SpaceJoe/sounds/510940/",
+    "notes": "Penguin Paddlers: a skid on the ice and an alarmed honk as it trips: the honk; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_penguindie.mp3",
+    "title": "Bird Honk - 2.wav",
+    "author": "SpaceJoe (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/SpaceJoe/sounds/510939/",
+    "notes": "Penguin Paddlers: a sad honk and a flop into the snow (defeated); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a bird honk pitched up and a footstep in snow. This source: the honk; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_penguindie.mp3",
+    "title": "Footstep in the snow_04 [RAW]",
+    "author": "cabled_mess (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/cabled_mess/sounds/384424/",
+    "notes": "Penguin Paddlers: a sad honk and a flop into the snow: the flop; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_petrifiedspawn.mp3",
+    "title": "impact-stone-heavy.wav",
+    "author": "kasparsj (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/kasparsj/sounds/513694/",
+    "notes": "Petrified Feet: a heavy marble foot set down, stone grinding on stone (as it arrives); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a heavy stone impact and a stone scrape, pitched down. This source: the stone; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_petrifiedspawn.mp3",
+    "title": "Stone Scrape",
+    "author": "alegemaate (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/alegemaate/sounds/667284/",
+    "notes": "Petrified Feet: a heavy marble foot set down, stone grinding on stone: the grind; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_petrifiedhurt.mp3",
+    "title": "Laying Down Large Stone on Pile of Large Stones 1.wav",
+    "author": "F.M.Audio (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/F.M.Audio/sounds/570534/",
+    "notes": "Petrified Feet: a hard knock on stone (smacked); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a large stone laid on a pile and a stone being moved, pitched down. This source: the knock; trimmed, pitch-shifted and layered",
+    "attribution": "\"Laying Down Large Stone on Pile of Large Stones 1.wav\" by F.M.Audio (freesound.org), https://freesound.org/people/F.M.Audio/sounds/570534/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_petrifiedhurt.mp3",
+    "title": "Move Stone Rune 1",
+    "author": "qubodup (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/qubodup/sounds/743243/",
+    "notes": "Petrified Feet: a hard knock on stone: the grind; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_petrifiedslip.mp3",
+    "title": "ROCK_IMPACT_GALETS_OUTDOORS_260128 47",
+    "author": "kevinklang (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/kevinklang/sounds/843546/",
+    "notes": "Petrified Feet: a clack and a scrape of stone as a smack skids off its polish (its glossy slip); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a pebble impact and a stone scrape, pitched up. This source: the clack; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_petrifiedslip.mp3",
+    "title": "Stone Scrape 2",
+    "author": "alegemaate (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/alegemaate/sounds/667283/",
+    "notes": "Petrified Feet: a clack and a scrape of stone as a smack skids off its polish: the scrape; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_petrifieddie.mp3",
+    "title": "Voice_AdultMale_PainGrunts_05.wav",
+    "author": "MrFossy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/MrFossy/sounds/547207/",
+    "notes": "Petrified Feet: a muffled groan and the marble crumbling (defeated); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a grunt pitched down, a crumbling rock and falling stones. This source: the groan; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_petrifieddie.mp3",
+    "title": "PiedraDesmoronandose.wav",
+    "author": "Trancox (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Trancox/sounds/391919/",
+    "notes": "Petrified Feet: a muffled groan and the marble crumbling: the crumble; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_petrifieddie.mp3",
+    "title": "stonefall3",
+    "author": "TechspiredMinds (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/TechspiredMinds/sounds/729214/",
+    "notes": "Petrified Feet: a muffled groan and the marble crumbling: the stones; trimmed, pitch-shifted and layered",
+    "attribution": "\"stonefall3\" by TechspiredMinds (freesound.org), https://freesound.org/people/TechspiredMinds/sounds/729214/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_shadespawn.mp3",
+    "title": "Spectral Ghost Whisper Breeze Whoosh",
+    "author": "brktkrgll (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/brktkrgll/sounds/856169/",
+    "notes": "Shade Slippers: a cold breeze and a whisper as it drifts up out of the dark (as it arrives); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a spectral whisper breeze and a whisper, pitched down. This source: the breeze; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_shadespawn.mp3",
+    "title": "Whisper2",
+    "author": "EvaMusik (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/EvaMusik/sounds/832743/",
+    "notes": "Shade Slippers: a cold breeze and a whisper as it drifts up out of the dark: the whisper; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_shadehurt.mp3",
+    "title": "Soul Hit",
+    "author": "ToastHatter (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/ToastHatter/sounds/561544/",
+    "notes": "Shade Slippers: a hollow knock and a gasp (smacked); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a soul hit pitched down and a whisper. This source: the knock; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_shadehurt.mp3",
+    "title": "Whisper2",
+    "author": "EvaMusik (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/EvaMusik/sounds/832743/",
+    "notes": "Shade Slippers: a hollow knock and a gasp: the gasp; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_shadefade.mp3",
+    "title": "Whosh - Reversed/Reverbed breath",
+    "author": "PrdiChlp (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/PrdiChlp/sounds/181889/",
+    "notes": "Shade Slippers: a breath drawn in backwards as it fades out (its phase); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a reversed, reverbed breath. This source: the breath; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_shadedie.mp3",
+    "title": "Ghost Moan 1.wav",
+    "author": "SirBedlam (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/SirBedlam/sounds/329519/",
+    "notes": "Shade Slippers: a ghostly moan and its ferryman’s coin dropping (defeated); built from real recordings with ffmpeg (scripts/extrafeet-sfx/build.py): a ghost’s moan and a coin dropped on a table. This source: the moan; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_shadedie.mp3",
+    "title": "Coin dropped on table 4",
+    "author": "HoseNoseSounds (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/HoseNoseSounds/sounds/510731/",
+    "notes": "Shade Slippers: a ghostly moan and its ferryman’s coin dropping: the coin; trimmed, pitch-shifted and layered"
   }
 ]

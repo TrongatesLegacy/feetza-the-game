@@ -414,6 +414,27 @@ const TRIM: Record<string, number> = {
   sfx_lamplighterhurt: 0.99, // -13.4 dB → -13.5: his lantern rattling and a grunt (smacked)
   sfx_lamplighterlight: 1.07, // -10.6 dB → -10.0: a match flaring and the gas catching as he lights a lamp (his cheer)
   sfx_lamplighterdie: 1.01, // -10.6 dB → -10.5: a groan, his lantern's glass breaking as it falls and its flame going out (defeated)
+  // The themed feet's last batch, the swarms and crew extras (scripts/extrafeet-sfx/build.py): arrivals as tells, hurt
+  // sounds low (they play on many smacks; a swarm's lower still), deaths at the slap, trait moments a little over.
+  sfx_raptorspawn: 1.07, // -11.6 dB → -11.0: the pack shrieking and a clatter of claws as they run in (as they arrive)
+  sfx_raptorhurt: 1.01, // -16.6 dB → -16.5: a short yelp (smacked)
+  sfx_raptordie: 1.01, // -11.6 dB → -11.5: a dying screech and a last scrape of claws (defeated)
+  sfx_gullspawn: 0.99, // -10.9 dB → -11.0: the flock squabbling and a beat of wings as it wheels in (as they arrive)
+  sfx_gullhurt: 0.98, // -16.4 dB → -16.5: a squawk (smacked)
+  sfx_gullflap: 1.01, // -13.1 dB → -13.0: a flurry of wings as it flaps straight back after a smack (its flutter)
+  sfx_gulldie: 1.01, // -11.6 dB → -11.5: a falling whine and a last flap (defeated)
+  sfx_penguinspawn: 1.01, // -11.1 dB → -11.0: the flock honking as it waddles in (as they arrive)
+  sfx_penguinhurt: 0.99, // -16.4 dB → -16.5: a squeak (smacked)
+  sfx_penguintrip: 1.01, // -12.1 dB → -12.0: a skid on the ice and an alarmed honk as it trips (its clumsy trip)
+  sfx_penguindie: 1.01, // -11.6 dB → -11.5: a sad honk and a flop into the snow (defeated)
+  sfx_petrifiedspawn: 1.01, // -11.1 dB → -11.0: a heavy marble foot set down, stone grinding on stone (as it arrives)
+  sfx_petrifiedhurt: 1.01, // -13.6 dB → -13.5: a hard knock on stone (smacked)
+  sfx_petrifiedslip: 1.15, // -11.2 dB → -10.0: a clack and a scrape of stone as a smack skids off its polish (its glossy slip)
+  sfx_petrifieddie: 1.02, // -10.6 dB → -10.5: a muffled groan and the marble crumbling (defeated)
+  sfx_shadespawn: 0.98, // -13.9 dB → -14.0: a cold breeze and a whisper as it drifts up out of the dark (as it arrives)
+  sfx_shadehurt: 0.98, // -13.4 dB → -13.5: a hollow knock and a gasp (smacked)
+  sfx_shadefade: 1.0, // -15.0 dB → -15.0: a breath drawn in backwards as it fades out (its phase)
+  sfx_shadedie: 1.0, // -10.5 dB → -10.5: a ghostly moan and its ferryman’s coin dropping (defeated)
   // Act 7, new Metropizza and Doom Lab feet (scripts/act7feet-sfx/build.py): arrivals as tells, hurt sounds low (they
   // play on many smacks), deaths at the slap, trait moments a little over.
   sfx_speedsterspawn: 1.17, // -12.4 dB → -11.0: a fast pass-by and a crackle of static (as it arrives)

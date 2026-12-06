@@ -80,7 +80,15 @@
     "zombie:outrunner",
     "zombie:chitoeri",
     "zombie:ebonytoe",
-    "zombie:obsidian"
+    "zombie:obsidian",
+    "foot:raptor",
+    "foot:gull",
+    "foot:penguin",
+    "foot:petrified",
+    "foot:shade",
+    "zombie:raptor",
+    "zombie:gull",
+    "zombie:penguin"
    ],
    "how": "measured alone (8 seeds, the same runs) beside a panel of 48 already-measured abilities spread over the score range; each run a percentile among the panel and the new ones on its seed, placed on this measure's scale by a straight-line fit of the panel's old scores on their panel percentiles (R2 0.99). A full measure replaces it."
   }
@@ -746,6 +754,11 @@
    "wave": 16.25,
    "n": 8
   },
+  "foot:gull": {
+   "score": 0.4463,
+   "wave": 17.75,
+   "n": 8
+  },
   "foot:gus": {
    "score": 0.3449,
    "wave": 11,
@@ -911,9 +924,19 @@
    "wave": 17.75,
    "n": 8
   },
+  "foot:penguin": {
+   "score": 0.2029,
+   "wave": 8.875,
+   "n": 8
+  },
   "foot:pete": {
    "score": 0.4159,
    "wave": 12,
+   "n": 8
+  },
+  "foot:petrified": {
+   "score": 0.4881,
+   "wave": 14.5,
    "n": 8
   },
   "foot:pigeon": {
@@ -934,6 +957,11 @@
   "foot:rainy": {
    "score": 0.301,
    "wave": 9.375,
+   "n": 8
+  },
+  "foot:raptor": {
+   "score": 0.411,
+   "wave": 12.125,
    "n": 8
   },
   "foot:raven": {
@@ -994,6 +1022,11 @@
   "foot:seaweed": {
    "score": 0.2508,
    "wave": 9.625,
+   "n": 8
+  },
+  "foot:shade": {
+   "score": 0.248,
+   "wave": 9.5,
    "n": 8
   },
   "foot:shieldmaiden": {
@@ -3121,6 +3154,11 @@
    "wave": 24.625,
    "n": 8
   },
+  "zombie:gull": {
+   "score": 0.693,
+   "wave": 21.5,
+   "n": 8
+  },
   "zombie:gus": {
    "score": 0.6267,
    "wave": 22.875,
@@ -3238,7 +3276,7 @@
   },
   "zombie:obsidian": {
    "score": 0.9458,
-   "wave": 41.0,
+   "wave": 41,
    "n": 8
   },
   "zombie:outrunner": {
@@ -3259,6 +3297,11 @@
   "zombie:patty": {
    "score": 0.7109,
    "wave": 23.875,
+   "n": 8
+  },
+  "zombie:penguin": {
+   "score": 0.6291,
+   "wave": 19.375,
    "n": 8
   },
   "zombie:pete": {
@@ -3284,6 +3327,11 @@
   "zombie:rainy": {
    "score": 0.6129,
    "wave": 17,
+   "n": 8
+  },
+  "zombie:raptor": {
+   "score": 0.7733,
+   "wave": 28,
    "n": 8
   },
   "zombie:raven": {
