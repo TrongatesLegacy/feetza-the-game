@@ -286,6 +286,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         scorch: (f) => contentFx.scorch(this, f),
         stink: (f) => contentFx.stink(this, f),
         medic: (f, n) => contentFx.medic(this, f, n),
+        zombieHeld: (f) => contentFx.zombieHeld(this, f),
         footTick: (f, dt) => contentFx.footTick(this, f, dt),
         abilityChanged: () => contentFx.abilityChanged(this),
       },

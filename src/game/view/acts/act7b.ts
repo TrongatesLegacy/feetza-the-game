@@ -33,7 +33,7 @@ interface Charge {
   ring: Phaser.GameObjects.Image;
   p: Pizza;
 }
-const charges = new Map<Foot, Charge>();
+const charges = new WeakMap<Foot, Charge>();
 
 function dropCharge(f: Foot, v: Arena, spoiled: boolean): void {
   const c = charges.get(f);
@@ -51,7 +51,7 @@ function dropCharge(f: Foot, v: Arena, spoiled: boolean): void {
 
 // ——— the bolts in flight ———
 
-const bolts = new Map<Bolt<Foot>, Phaser.GameObjects.Container>();
+const bolts = new WeakMap<Bolt<Foot>, Phaser.GameObjects.Container>();
 
 function boltPic(v: Arena, b: Bolt<Foot>): Phaser.GameObjects.Container {
   const sc = v.sc;
@@ -195,7 +195,7 @@ choreo<Act7bBeat<Foot, Pizza>>('act7b', {
 });
 
 /** The target rings a bolt in flight leaves on its pizza until it lands. */
-const rings = new Map<Bolt<Foot>, Phaser.GameObjects.Image[]>();
+const rings = new WeakMap<Bolt<Foot>, Phaser.GameObjects.Image[]>();
 
 function clearBolt(v: Arena, b: Bolt<Foot>): void {
   const pic = bolts.get(b);
@@ -210,7 +210,7 @@ function clearBolt(v: Arena, b: Bolt<Foot>): void {
 
 // ——— the Ebony Toe's threads: violet strands from its toe to your peel while its pull holds ———
 
-const threads = new Map<Foot, Phaser.GameObjects.Graphics>();
+const threads = new WeakMap<Foot, Phaser.GameObjects.Graphics>();
 
 function drawThreads(v: Arena, f: Foot, _dt: number): void {
   let g = threads.get(f);

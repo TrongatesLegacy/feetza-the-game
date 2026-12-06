@@ -54,11 +54,11 @@ export const feet: FootType[] = [
   {
     id: 'speedster',
     name: 'Speedster Sneakers',
-    desc: 'A crimson running shoe with gold wind-fins, gone in a red blur. It barely stops before it dives, and its first dive is a fake: it pulls up halfway and comes again.',
+    desc: 'A crimson running shoe with gold wind-fins, gone in a red blur. It barely stops before it dives, and every dive starts with a fake: it pulls up halfway and comes again.',
     hp: 34, speed: 1.5, armor: 0, stompDmg: 1, coins: 13, score: 430, scale: 0.95, minWave: 61, weight: 4,
     traits: [Trait.Rush, Trait.Feint],
     home: 'metropizza',
-    howTo: 'Don’t chase the first dive: it pulls up halfway. Smack it as it hangs at the top of the fake, or as it comes down again',
+    howTo: 'Don’t chase its first drop: every dive starts with a fake that pulls up halfway. Smack it as it hangs at the top of the fake, or as it comes down again',
     tell: 'A red streak and a crackle of static as it arrives; it dips, flickers and snaps back up',
     quips: ['TOO SLOW!', 'CATCH ME IF YOU CAN!', 'BLINK AND YOU MISSED IT!'],
     art: { kind: 'sneaker', skin: '#efc0a0', primary: '#c81e24', secondary: '#f2c230', leg: 'tights', legColor: '#a8161c' },

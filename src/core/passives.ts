@@ -194,9 +194,15 @@ export class Passives<F extends FootState, P extends PizzaState> {
     const g = this.g;
     // a friendly zombie only keeps its looks moving (its magnet, medic and the rest are off while it's held)
     if (f.zombieHold) {
+      // (once as the hold starts: the content drops what it had going, a charge or a pull)
+      if (!f.brain.zombieHeldTold) {
+        f.brain.zombieHeldTold = true;
+        g.host.content.zombieHeld(f);
+      }
       g.look.styleLive(f, dt);
       return;
     }
+    f.brain.zombieHeldTold = false;
     g.host.content.footTick(f, dt);
     g.look.styleLive(f, dt);
     heroFootTick(g, f);

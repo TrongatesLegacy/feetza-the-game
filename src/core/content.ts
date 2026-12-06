@@ -46,6 +46,8 @@ export interface CoreFootFx {
   stink?(g: FightGame, f: FootState): boolean;
   /** Its medic patched up `n` feet near it (the 'medic' trait). */
   medic?(g: FightGame, f: FootState, n: number): void;
+  /** It's been held as a friendly zombie: its tick stops, so drop what it had going. */
+  zombieHeld?(g: FightGame, f: FootState): void;
   /** True to cancel a killing blow (the foot stays on 1 HP or whatever the hook sets). */
   spare?(g: FightGame, f: FootState, source: DamageOpts['source']): boolean;
 }
@@ -139,6 +141,7 @@ export function coreContentHooks(gr: () => FightGame): ContentHooks<FootState> {
     scorch: (f) => fx(f)?.scorch?.(gr(), f) ?? false,
     stink: (f) => fx(f)?.stink?.(gr(), f) ?? false,
     medic: (f, n) => fx(f)?.medic?.(gr(), f, n),
+    zombieHeld: (f) => fx(f)?.zombieHeld?.(gr(), f),
     footTick: (f, dt) => coreFootTick(gr(), f, dt),
     abilityChanged: () => coreActs.abilityChanged(gr()),
   };

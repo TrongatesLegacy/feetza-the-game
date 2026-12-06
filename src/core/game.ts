@@ -297,6 +297,8 @@ export interface ContentHooks<F> {
   stink(f: F): boolean;
   /** Its medic patched up `n` feet near it (the 'medic' trait). */
   medic(f: F, n: number): void;
+  /** It's been held as a friendly zombie (its own moments stop: a charge or a pull it had going is dropped). */
+  zombieHeld(f: F): void;
   /** A foot's own per-step moment (the acts' rules and looks). */
   footTick(f: F, dt: number): void;
   /** The peel's ability changed (Act 9's home ground follows it). */

@@ -92,7 +92,9 @@ const dies = (key: string, kind: Extract<Act7bBeat, { beat: 'killFx' }>['kind'],
 const speedster: CoreFootFx = {
   spawn: (g) => sfx(g, 'sfx_speedsterspawn', { volume: 0.8, throttle: 500 }),
   tick: (g, f) => {
-    // the feint trait pulls it back up halfway down its first dive (src/core/foot.ts): its moment
+    // the feint trait pulls it back up halfway down the first descent of every dive (src/core/foot.ts resets
+    // `feinted` as it lifts): its moment, once a dive
+    if (!f.feinted) f.brain.feintTold = false;
     if (f.feinted && !f.brain.feintTold) {
       f.brain.feintTold = true;
       beat(g, { beat: 'feint', f });
@@ -143,6 +145,11 @@ const ebonytoe: CoreFootFx = {
     if (on) beat(g, { beat: 'pulling', f, dt });
   },
   hit: hurt('sfx_ebonytoehurt', 0.7),
+  // held as a friendly zombie its pull is off: the threads go
+  zombieHeld: (g, f) => {
+    if (f.brain.pulling) beat(g, { beat: 'pull', f, on: false });
+    f.brain.pulling = 0;
+  },
   kill: (g, f) => {
     if (f.brain.pulling) beat(g, { beat: 'pull', f, on: false });
     f.brain.pulling = 0;
@@ -288,6 +295,8 @@ const chitoeri: CoreFootFx = {
     }
     hurt('sfx_chitoerihurt', 0.7)(g, f, dealt, source);
   },
+  // held as a friendly zombie it stops charging (a shot it had locked on is dropped)
+  zombieHeld: (g, f) => stopCharge(g, f, false),
   kill: (g, f) => {
     stopCharge(g, f, false);
     dies('sfx_chitoeridie', 'chitoeri')(g, f);
@@ -317,7 +326,7 @@ function fire(g: FightGame, f: FootState, p: PizzaState): void {
     onComplete: () => {
       if (b.done) return;
       b.done = true;
-      const hit = g.inWave() && !p.dead;
+      const hit = g.inWave() && !g.retreating && !p.dead;
       beat(g, { beat: 'boltLanded', b, hit });
       if (hit) g.combat.hitPizza(p, 1, 'ZAPPED!', '#7df4ff', { shield: true });
     },
