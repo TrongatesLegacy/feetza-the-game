@@ -309,8 +309,9 @@ export function botSmack(g: SimGame, accuracy: number, input: Pick<SimHost, 'sma
   const marked = ts.find((f) => f.brain?.marked && !f.shielded);
   const extras = ts.filter((f) => f.isBossLike && !f.shielded && ts.some((o) => o !== f && o.type.id === f.type.id && (o.brain?.extraBoss || f.brain?.extraBoss)));
   const twins = extras.sort((a, b) => a.hp - b.hp)[0];
-  // (no draw: the field alone picks the focus)
-  const focused = focus ? focusOn(focus.state, ts, focus.now, focus.dt) : null;
+  // (no draw: the field alone picks the focus; only asked when it's the one smacked, so the time a focus goes unhurt
+  // counts only while the bot is on it)
+  const focused = focus && !marked && !twins ? focusOn(focus.state, ts, focus.now, focus.dt) : null;
   const t = marked ?? twins ?? focused ?? ts.find((f) => !f.shielded && !f.guardUp) ?? ts.find((f) => !f.shielded) ?? ts[0];
   if (prop && rng.play() < accuracy) {
     g.peel.pointer.x = prop.x;
