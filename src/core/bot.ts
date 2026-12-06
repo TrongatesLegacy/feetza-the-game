@@ -255,10 +255,51 @@ export function shopOnce(g: SimGame, mode: 'rarity' | 'auto' = 'rarity'): boolea
   return false;
 }
 
+/** A wave that has run this long (game time) is a stand-off: the bot focuses (see Focus). */
+export const FOCUS_MS = 300_000;
+/** A focused target that has lost no health for this long is let go, and passed over for FOCUS_SKIP_MS (a foot
+ *  something else protects: a boss warded until its summons are down). */
+const FOCUS_DROP_MS = 15_000;
+const FOCUS_SKIP_MS = 30_000;
+
+/** The bot's focus in a stand-off. Smacking the lowest foot, the bot's damage can spread over feet that are never
+ *  finished: regrowing feet a knockback peel keeps from landing (each knocked up, the next lowest takes the smacks
+ *  and the first heals back), or a boss that eats the summons it keeps calling while the bot clears them. Neither
+ *  side wins and the wave never ends. A player picks one and finishes it; so does the bot once a wave has run
+ *  FOCUS_MS: the boss first, else the weakest foot, until it's down. Only a wave that long plays differently. */
+export interface Focus {
+  target: FootState | null;
+  /** Its health when last smacked, and game ms since it last lost any. */
+  hp: number;
+  still: number;
+  /** Feet passed over (focused on, but nothing hurt them), until this game ms. */
+  skip: Map<FootState, number>;
+}
+
+export const newFocus = (): Focus => ({ target: null, hp: 0, still: 0, skip: new Map() });
+
+/** The foot the bot focuses on (keeping the one it has while it's still losing health), or null. */
+function focusOn(focus: Focus, ts: FootState[], now: number, dt: number): FootState | null {
+  const ok = (f: FootState) => f.alive && f.hittable && !f.shielded && !f.guardUp && (focus.skip.get(f) ?? -1) < now;
+  let t = focus.target;
+  if (t && ok(t)) {
+    focus.still = t.hp < focus.hp ? 0 : focus.still + dt;
+    focus.hp = t.hp;
+    if (focus.still < FOCUS_DROP_MS) return t;
+    focus.skip.set(t, now + FOCUS_SKIP_MS);
+  }
+  const open = ts.filter(ok);
+  t = open.find((f) => f.isBossLike) ?? open.sort((a, b) => a.hp - b.hp)[0] ?? null;
+  focus.target = t;
+  focus.hp = t?.hp ?? 0;
+  focus.still = 0;
+  return t;
+}
+
 /** The bot's smack: a prop worth smacking, else a marked foot, a boss's twin, the lowest foot without a guard up (the
- *  raised shield only when that's all there is); each landing with `accuracy` (a gameplay draw); the slam when full,
- *  now and then or when a sword's window is open. */
-export function botSmack(g: SimGame, accuracy: number, input: Pick<SimHost, 'smack' | 'slam'>): void {
+ *  raised shield only when that's all there is), or in a stand-off its focus (Focus); each landing with `accuracy` (a
+ *  gameplay draw); the slam when full, now and then or when a sword's window is open. */
+export function botSmack(g: SimGame, accuracy: number, input: Pick<SimHost, 'smack' | 'slam'>, focus?: { state: Focus; now: number; dt: number }): void {
   const prop = (g.clickables ?? []).find((c) => c.alive() && (c.priority ?? 0) >= 2);
   // the lowest foot, skipping any with a guard up (as a player would) unless that's all there is: then it smacks the
   // raised shield, which cracks it and in the end breaks it (src/game/guardShield.ts)
@@ -268,7 +309,9 @@ export function botSmack(g: SimGame, accuracy: number, input: Pick<SimHost, 'sma
   const marked = ts.find((f) => f.brain?.marked && !f.shielded);
   const extras = ts.filter((f) => f.isBossLike && !f.shielded && ts.some((o) => o !== f && o.type.id === f.type.id && (o.brain?.extraBoss || f.brain?.extraBoss)));
   const twins = extras.sort((a, b) => a.hp - b.hp)[0];
-  const t = marked ?? twins ?? ts.find((f) => !f.shielded && !f.guardUp) ?? ts.find((f) => !f.shielded) ?? ts[0];
+  // (no draw: the field alone picks the focus)
+  const focused = focus ? focusOn(focus.state, ts, focus.now, focus.dt) : null;
+  const t = marked ?? twins ?? focused ?? ts.find((f) => !f.shielded && !f.guardUp) ?? ts.find((f) => !f.shielded) ?? ts[0];
   if (prop && rng.play() < accuracy) {
     g.peel.pointer.x = prop.x;
     g.peel.pointer.y = prop.y;
@@ -474,6 +517,8 @@ async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
   let lastSig = '';
   let stillMs = 0;
   let waveStartMs = 0;
+  // the bot's focus in a stand-off (a wave past FOCUS_MS), new each wave
+  let focus = newFocus();
   let wave = core.run.wave;
   let lostAtWave = core.run.slicesLost ?? 0;
   const rows: WaveRow[] = [];
@@ -553,13 +598,14 @@ async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
       }
       if (core.waveActive && !core.over && actMs >= actRate) {
         actMs = 0;
-        if (opts.bot !== 'idle' && (!opts.idleFrom || wave < opts.idleFrom)) botSmack(core, opts.accuracy, host);
+        if (opts.bot !== 'idle' && (!opts.idleFrom || wave < opts.idleFrom)) botSmack(core, opts.accuracy, host, gameMs - waveStartMs >= FOCUS_MS ? { state: focus, now: gameMs, dt: actRate } : undefined);
       }
       const w = core.run?.wave ?? wave;
       if (w !== wave) {
         row(wave);
         wave = w;
         waveStartMs = gameMs;
+        focus = newFocus();
         if (wave > opts.waves) {
           outcome = 'reached';
           break;
