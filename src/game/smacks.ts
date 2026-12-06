@@ -139,6 +139,7 @@ const GOLDEN_BASE: Record<string, Spec> = {
   amethyst: { family: 'crystal', layer: 'magic', rate: 1.06 },
   pearl: { family: 'ceramic', layer: 'bubble', rate: 1.08 },
   diamond: { family: 'crystal', layer: 'glass', rate: 1.14 },
+  sunstone: { family: 'crystal', layer: 'fire', rate: 0.9 },
 };
 
 const PATTERN: Partial<Record<PeelPattern, Family>> = {

@@ -289,8 +289,8 @@ export function usesMeter(a: Ability): boolean {
 /** The Classic Peel's Peel Slam (src/core/peel.ts slam): `base + perDamage × smack damage` to every foot, knocked back
  *  `knock`, its meter filling at `charge` the usual speed (src/core/combat.ts). Its entry in ABILITIES (what Act 10 and
  *  a Shape-Shift back to the Classic read) says ×10 a smack: the same hit at the starting smack damage (10). The crust
- *  ladder (.claude/plans/crust-peel-ladder.md) slowed its meter to half speed, its hit as it was (it graded A): a slam
- *  that does nothing measures about the same as this one, so the hit stays for the early waves. */
+ *  ladder (.claude/plans/crust-peel-ladder.md) slowed its meter to half speed and kept its hit: it graded A before, C
+ *  now, and a slam that does nothing measures about the same as this one, so the hit stays for the early waves. */
 export const PEEL_SLAM = { base: 60, perDamage: 4, knock: 1100, charge: 0.5 };
 
 /** Ability per peel type (shiny peels use their base type's key). */
@@ -378,7 +378,6 @@ export const ABILITIES: Record<string, Ability> = {
     'Ruby Rage',
     [
       Effect.OnKill(
-        Unit.Chance(100),
         Action.Damage(Unit.Mult(40), Target.Killed(Unit.Px(600))),
         Action.Burn(Unit.Mult(10), Unit.Seconds(5), Target.Killed(Unit.Px(600))),
       ),
@@ -451,7 +450,9 @@ export const ABILITIES: Record<string, Ability> = {
     Look.Fire(Colour.Orange),
   ),
 
-  // ——— Mastered (prestige): stronger takes on the Crust peels ———
+  // ——— Mastered (prestige): takes on the Crust peels ———
+  // (made as stronger takes; the crust ladder retuned their bases, not these, so Ruby's, Pearl's, Diamond's, Sapphire's
+  // and Amethyst's are now weaker than their base and Emerald's mixed: open, .claude/plans/crust-peel-ladder.md)
   'master:classic': Ability(
     'Grand Peel Slam',
     [
