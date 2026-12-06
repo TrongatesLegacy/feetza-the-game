@@ -120,7 +120,10 @@ function due(e: Every, dt: number, ready: boolean): boolean {
 }
 
 /** The rooftop bosses' stomps (the Chimney Sweep's and the Iron Heel's), by heat (Mild … Inferno): a slice on Mild and
- *  Regular, their type's two on the hotter heats (null). Act 1's walls for a relaxed player (BRUSH_OFF, BLAST_PASSES). */
+ *  Regular, their type's two on the hotter heats (null). Act 1's walls for a relaxed player (with BRUSH_OFF,
+ *  and the heat's summonGap). On Mild and Regular the Iron Heel's softer stomp got the sim's casual bot past him in
+ *  every Mild run (it lost 10 of 96 there before) and halved what his wave cost it; a fifth launcher pass before his
+ *  Power Blast was tried too and dropped: he's shielded while it slides, so his fight only ran longer. */
 const SOFT_STOMP: (number | null)[] = [1, 1, null, null, null];
 
 /** Stun seconds by heat (Mild longest). */
@@ -1266,11 +1269,6 @@ export type IronHeelBeat<F = FootState, P = PizzaState> =
 
 const ihBeat = (g: G, e: IronHeelBeat) => g.look.boss('ironheel', e);
 
-/** Passes of the launcher under his lane before the Power Blast fires, by heat (Mild … Inferno): Mild and Regular give
- *  one more pass to answer it (and fire it less often). With his stomp a slice there (SOFT_STOMP) and a boss's summons
- *  less often (the heat's summonGap), the sim's casual bot got past him in 48 Mild runs of 48 (was 42) and 9 Regular
- *  runs (was 3), most of the rest arriving with half their slices gone. */
-const BLAST_PASSES = [5, 5, 4, 4, 4];
 
 const ironheel = (): Brain<G> => {
   const vent = new Every(4.5, 2);
@@ -1304,7 +1302,7 @@ const ironheel = (): Brain<G> => {
     const ly = p.surfaceY - 150;
     const lx0 = p.x - lo > hi - p.x ? lo : hi;
     // his lane glows, with arrows down to the launcher's rail, so you know where it has to be
-    const b: Blast = { p, lo, hi, ly, half: p.radius * 0.75, railY: ly + 92, top: HOVER_Y + 40, lx: lx0, need: BLAST_PASSES[hz.rank], passes: 0, inLane: false, reload: 0 };
+    const b: Blast = { p, lo, hi, ly, half: p.radius * 0.75, railY: ly + 92, top: HOVER_Y + 40, lx: lx0, need: 4, passes: 0, inLane: false, reload: 0 };
     let dir = b.lx === lo ? 1 : -1;
     let speed = [620, 700, 780, 860, 940][hz.rank];
     let fireIn = -1;
@@ -1433,7 +1431,7 @@ const ironheel = (): Brain<G> => {
       {
         what: 'He charges a beam over a pizza, shielded',
         hit: 'Smack the launcher as it slides under his lane',
-        miss: (heat) => `${heatScale(heat).rank <= 1 ? 'Five' : 'Four'} passes and the blast takes a slice`,
+        miss: 'Four passes and the blast takes a slice',
         show: [{ key: 'p_launcher', label: 'Rocket launcher', hits: 1 }],
       },
       {
