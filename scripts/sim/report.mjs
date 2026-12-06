@@ -33,8 +33,8 @@ function groups(results) {
   }
   return [...by.values()].sort((a, b) => HEAT_ORDER.indexOf(a.heat) - HEAT_ORDER.indexOf(b.heat) || a.peel.localeCompare(b.peel) || BOT_ORDER.indexOf(a.bot) - BOT_ORDER.indexOf(b.bot));
 }
-const BOT_ORDER = ['full', 'light', 'idle'];
-const BOT_NAME = { full: 'busy bot', light: 'light bot', idle: 'idle bot' };
+const BOT_ORDER = ['full', 'casual', 'light', 'idle'];
+const BOT_NAME = { full: 'busy bot', casual: 'casual bot', light: 'light bot', idle: 'idle bot' };
 const nameOf = (g, many, bots) => `${HEAT_NAME[g.heat] ?? g.heat}${many ? ` · ${g.peel}` : ''}${bots ? ` · ${BOT_NAME[g.bot] ?? g.bot}` : ''}`;
 
 /** A line chart: x = wave, one line per series (≤ 8), y from 0 to yMax. */

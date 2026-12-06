@@ -52,9 +52,10 @@ export interface SimOpts {
   shop?: 'rarity' | 'auto';
   /** The bot stops smacking (and slamming) from this wave on: how far do the automatic toppings carry a run? */
   idleFrom?: number;
-  /** How the bot plays: 'full' (a smack every `rate` ms), 'light' (a smack every `lightRate` ms: a lazy player
-   *  leaning on the toppings) or 'idle' (never smacks or slams: the toppings alone). For tuning momentum. */
-  bot?: 'full' | 'light' | 'idle';
+  /** How the bot plays: 'full' (a smack every `rate` ms), 'casual' (a relaxed player: a smack every 450 ms, 3 in 4
+   *  landing, whatever `rate` and `accuracy` say; see CASUAL), 'light' (a smack every `lightRate` ms: a lazy player
+   *  leaning on the toppings) or 'idle' (never smacks or slams: the toppings alone). */
+  bot?: 'full' | 'casual' | 'light' | 'idle';
   /** Milliseconds between the light bot's smacks. */
   lightRate?: number;
   /** Momentum overrides for this run (src/data/difficulty.ts): the heat's floor, drain and grace (its momentumFloor,
@@ -184,6 +185,10 @@ export interface SimHost {
   /** The run's under way: the host's moment (the page hides the scene). */
   started?(): void;
 }
+
+/** The casual bot: a relaxed player's pace and aim (Regular should be beatable by it about a third to half the time;
+ *  .claude/plans/regular-casual.md). It shops as the full bot does, the rarest card it can afford (the obvious buy). */
+export const CASUAL = { rate: 450, accuracy: 0.75 };
 
 const STALL_MS = 120_000;
 /** No single wave may take longer than this much game time. */
@@ -346,7 +351,8 @@ async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
   // when it's done
   const moBefore = { ...MOMENTUM };
   const { smackGain, slamGain, floor, drain, grace } = opts.momentum;
-  const actRate = opts.bot === 'light' ? opts.lightRate : opts.rate;
+  const actRate = opts.bot === 'light' ? opts.lightRate : opts.bot === 'casual' ? CASUAL.rate : opts.rate;
+  const aim = opts.bot === 'casual' ? CASUAL.accuracy : opts.accuracy;
   const errors: string[] = [];
   const t0 = host.realNow();
   let gameMs = 0;
@@ -599,7 +605,7 @@ async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
       }
       if (core.waveActive && !core.over && actMs >= actRate) {
         actMs = 0;
-        if (opts.bot !== 'idle' && (!opts.idleFrom || wave < opts.idleFrom)) botSmack(core, opts.accuracy, host, gameMs - waveStartMs >= FOCUS_MS ? { state: focus, now: gameMs, dt: actRate } : undefined);
+        if (opts.bot !== 'idle' && (!opts.idleFrom || wave < opts.idleFrom)) botSmack(core, aim, host, gameMs - waveStartMs >= FOCUS_MS ? { state: focus, now: gameMs, dt: actRate } : undefined);
       }
       const w = core.run?.wave ?? wave;
       if (w !== wave) {

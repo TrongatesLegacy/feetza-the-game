@@ -74,7 +74,8 @@ const idleFrom = Number(arg('idle-from', 0));
 const shopMode = String(arg('shop', 'rarity'));
 // Vite's dependency cache (default: node_modules/.vite); give a separate one when several checkouts share node_modules
 const cacheDir = arg('cache-dir', process.env.SIM_CACHE_DIR ?? '');
-// how the bot plays (src/devSim.ts SimOpts.bot): full, light (a smack every --light-rate ms) or idle (never smacks)
+// how the bot plays (src/core/bot.ts SimOpts.bot): full, casual (a relaxed player: a smack every 450 ms, 3 in 4
+// landing), light (a smack every --light-rate ms) or idle (never smacks)
 const bots = list(arg('bot', 'full'));
 const lightRate = Number(arg('light-rate', 2000));
 // momentum overrides: floor=…,drain=…,grace=… for the heat (its momentum effects, src/data/heatEffects.ts tuneHeat),
@@ -98,7 +99,7 @@ const freshEvery = argv.includes('--reuse') ? 8 : 1;
 if (argv.includes('--help')) {
   console.log(`npm run sim -- [--heat mild,regular,hot,extrahot,inferno] [--runs N] [--waves N] [--peel id,id]
                  [--chrome] [--chrome-bin path] [--workers N] [--seed N] [--accuracy 0..1] [--dt ms] [--profile fresh|veteran] [--check]
-                 [--from wave] [--shop rarity|auto] [--idle-from wave] [--bot full,light,idle] [--light-rate ms]
+                 [--from wave] [--shop rarity|auto] [--idle-from wave] [--bot full,casual,light,idle] [--light-rate ms]
                  [--jobs file.json] [--out dir]
                  [--momentum floor=0.15,drain=6,grace=2.5,smackGain=0.6,slamGain=1]`);
   process.exit(0);

@@ -555,7 +555,7 @@ function seeded(n: number): () => number {
 /** What the Node sim can't play as the Chrome sim plays it: a reason to refuse the run, or null. */
 export function simNodeRefuses(o: SimOpts): string | null {
   if (o.profile && o.profile !== 'fresh' && o.profile !== 'veteran') return `profile '${o.profile}' (fresh or veteran)`;
-  if (o.bot && !['full', 'light', 'idle'].includes(o.bot)) return `bot '${o.bot}' (full, light or idle)`;
+  if (o.bot && !['full', 'casual', 'light', 'idle'].includes(o.bot)) return `bot '${o.bot}' (full, casual, light or idle)`;
   if (o.shop && o.shop !== 'rarity' && o.shop !== 'auto') return `shop '${o.shop}' (rarity or auto)`;
   if (!(Number(o.dt ?? 1) > 0)) return `dt ${o.dt}`;
   return null;
