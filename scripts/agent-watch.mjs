@@ -86,7 +86,7 @@ function processes() {
     .map((l) => /^\s*(\d+)\s+(\S+)\s+(.*)$/.exec(l))
     .filter(Boolean)
     .map(([, pid, et, args]) => ({ pid: Number(pid), secs: etime(et), args }))
-    .filter((p) => p.pid !== process.pid && /(^|\/)(node|npm|vite)$|chrome/i.test(p.args.split(' ')[0]));
+    .filter((p) => p.pid !== process.pid && (/(^|\/)(node|npm|vite)$/.test(p.args.split(' ')[0]) || /^\/Applications\/[^/]*Chrom|^\S*chrom(e|ium)\b/i.test(p.args)));
   if (!all.length) return [];
   // each one's working folder
   const lsof = spawnSync('lsof', ['-a', '-d', 'cwd', '-Fpn', '-p', all.map((p) => p.pid).join(',')], { encoding: 'utf8' }).stdout ?? '';

@@ -41,6 +41,10 @@ const WORKERS = 3;
 // the bench's own options; the rest goes to run.mjs as given
 const own = new Set(['--seeds', '--budget', '--rebase', '--runs', '--seed', '--out', '--workers', '--quiet']);
 const flags = new Set(['--rebase', '--quiet', '--enhance', '--chrome', '--check']);
+if (['--peel', '--bot'].some((k) => String(arg(k, '')).includes(','))) {
+  console.error('sim:bench takes one --peel and one --bot (a bench a peel or bot: run it again for another).');
+  process.exit(1);
+}
 if (argv.includes('--chrome') || argv.includes('--check')) {
   console.error('sim:bench plays in Node only (no --chrome or --check).');
   process.exit(1);
@@ -109,11 +113,13 @@ try {
     symlinkSync(join(ROOT, 'node_modules'), join(src, 'node_modules'));
     const r = await play(src, join(tmp, 'base-out'));
     base = { sha, args: pairs, seeds, runs: r.runs, partial: !r.done, seconds: Math.round((Date.now() - t0) / 1000) };
-    if (r.done) {
+    // (a baseline with an errored or stalled run isn't saved: the next bench plays it again)
+    const bad = r.runs.filter((x) => x.outcome === 'error' || x.outcome === 'stalled').length;
+    if (r.done && !bad) {
       mkdirSync(baseDir, { recursive: true });
       writeFileSync(baseFile, JSON.stringify(base));
     }
-    console.log(`Baseline: ${r.runs.length} runs in ${fmtMin(base.seconds)}${r.done ? `, saved (${baseFile})` : ' (partial: not saved)'}`);
+    console.log(`Baseline: ${r.runs.length} runs in ${fmtMin(base.seconds)}${r.done && !bad ? `, saved (${baseFile})` : r.done ? ` (${bad} errored or stalled: not saved)` : ' (partial: not saved)'}`);
   }
   // ——— this checkout ———
   const t0 = Date.now();

@@ -26,9 +26,8 @@ export function mainRoot() {
 
 /** Every file changed since `base`, committed or not, deleted or new (untracked, not ignored): paths from the root. */
 export function changedSince(base) {
-  const lines = [
-    git('diff', '--name-only', '--no-renames', base) ?? '',
-    git('ls-files', '--others', '--exclude-standard') ?? '',
-  ];
+  const lines = [git('diff', '--name-only', '--no-renames', base), git('ls-files', '--others', '--exclude-standard')];
+  // (git failed: no list, and the check runs everything rather than skip on an empty one)
+  if (lines.includes(null)) throw new Error(`git couldn't list the files changed since ${base}`);
   return [...new Set(lines.join('\n').split('\n').filter(Boolean))].sort();
 }

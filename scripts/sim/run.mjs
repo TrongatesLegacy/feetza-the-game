@@ -427,6 +427,8 @@ if (check) {
   const skip = new Set(['realMs', 'repeat', 'job']);
   const fields = (r) => Object.fromEntries(Object.entries(r).filter(([f]) => !skip.has(f)));
   for (const [, [a, b]] of pairs) {
+    // (stopped at the budget: a seed whose second run never came isn't a difference)
+    if (partial && !b) continue;
     const o = a.opts;
     const name = `${o.heat} ${o.peel}${o.bot !== 'full' ? ` ${o.bot} bot` : ''} seed ${o.seed}`;
     if (a && b && a.outcome !== 'error' && a.outcome !== 'stalled' && same(fields(a), fields(b))) continue;

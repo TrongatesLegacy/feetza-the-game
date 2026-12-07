@@ -6,7 +6,7 @@
 //   npm run shot -- "/?dev" --name menu --keep        (leave Vite and Chrome up for the next shot: it reuses them)
 //   npm run shot -- --stop                            (shut down the ones a --keep left up)
 //
-// It saves <name>-desk.png (1600×900) and <name>-phone.png (390×844, a mobile viewport with touch) in --out
+// It saves <name>-desk.png (1600×900) and <name>-phone.png (390×844 CSS px at 2× pixels, a mobile viewport with touch) in --out
 // (.cache/shots/ by default, git-ignored; --phone 844x390 for the phone held sideways, as the game asks) and prints F.layout() and F.contrast() for each. Screenshots shown to Tron
 // get a new name every time (the thread caches images by name).
 //
@@ -29,6 +29,8 @@ const argv = process.argv.slice(2);
 const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 const STATE = join(ROOT, '.cache/shot/state.json');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** The Vite and Chrome this shot started (for SIGINT). */
+let pair = null;
 
 
 /** A free port in [lo, hi], never one in `skip`. */
@@ -75,7 +77,8 @@ async function kept() {
 
 /** Shut a pair down (and forget it). */
 function stop(s) {
-  for (const pid of [s.vitePid, s.chromePid])
+  // (never pid 0: that would be this process's whole group)
+  for (const pid of [s.vitePid, s.chromePid].filter((x) => x > 0))
     try {
       process.kill(pid, 'SIGTERM');
     } catch {
@@ -97,6 +100,14 @@ async function start() {
   const chrome = spawn(chromeBin, ['--headless=new', '--mute-audio', `--remote-debugging-port=${cdpPort}`, `--user-data-dir=${profileDir}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', 'about:blank'], { detached: true, stdio: 'ignore' });
   chrome.unref();
   const s = { vitePid: vite.pid, chromePid: chrome.pid, url: `http://127.0.0.1:${port}/`, cdpPort, profileDir };
+  pair = s;
+  // (Chrome missing: stop the Vite already up)
+  const noChrome = new Promise((r) => chrome.once('error', (e) => r(e)));
+  noChrome.then((e) => {
+    stop({ ...s, chromePid: 0 });
+    console.error(`Chrome didn't start (${e.message}): set CHROME to its binary.`);
+    process.exit(1);
+  });
   for (let i = 0; i < 300 && !((await up(s.url)) && (await up(`http://127.0.0.1:${cdpPort}/json/version`))); i++) await sleep(100);
   if (!(await up(s.url))) {
     stop(s);
@@ -159,13 +170,13 @@ async function shoot() {
   const t0 = Date.now();
   let s = await kept();
   const reused = !!s;
-  s ??= await start();
-  console.log(`${reused ? 'Reusing' : 'Started'} Vite ${s.url} and Chrome (CDP ${s.cdpPort})`);
-  // (stopped part way: shut them down too, unless --keep)
+  // (stopped part way: shut them down too, unless --keep; `pair` is set as soon as they're spawned)
   process.on('SIGINT', () => {
-    if (!keep) stop(s);
+    if (pair && !keep) stop(pair);
     setTimeout(() => process.exit(130), 600);
   });
+  s ??= await start();
+  console.log(`${reused ? 'Reusing' : 'Started'} Vite ${s.url} and Chrome (CDP ${s.cdpPort})`);
   let failed = false;
   try {
     const [pw, ph] = String(arg('--phone', '390x844')).split('x').map(Number);

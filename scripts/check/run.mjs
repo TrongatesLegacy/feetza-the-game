@@ -16,7 +16,7 @@
 //   the audio the content check lists (public/audio);
 // - parity: everything the Node sim (src/core/node.ts) reaches, plus the page's sim harness and host (src/devSim.ts,
 //   src/dev.ts, src/main.ts, src/scenes, src/systems);
-// - both: src/core, src/data, src/effects, src/content, a deleted file under src, the sim's, golden's and the core
+// - both: src/core, src/data, src/effects, src/content, src/game/abilities.ts and legendary.ts, devContentAudit, a deleted file under src, the sim's, golden's and the core
 //   test's scripts, the lockfile, tsconfig.json, vite.config.ts and index.html.
 // What's left out is mostly the view (src/game's drawing, src/art, the dev labs): a change there can't move a stat or a
 // seeded run. When unsure, CHECK_ALL=1.
@@ -49,7 +49,13 @@ const node = process.execPath;
 // (CHECK_BASE=<commit> compares with another commit than main's merge-base: a check of one commit's diff)
 const base = process.env.CHECK_BASE ? git('rev-parse', process.env.CHECK_BASE) : mergeBase();
 const onMain = !base || (!process.env.CHECK_BASE && base === git('rev-parse', 'HEAD') && (branch() === 'main' || branch() === null));
-const changed = base ? changedSince(base) : [];
+let changed = [];
+let gitFailed = false;
+try {
+  changed = base ? changedSince(base) : [];
+} catch (e) {
+  gitFailed = String(e.message ?? e);
+}
 
 if (fast) {
   // ——— check:fast ———
@@ -68,7 +74,7 @@ if (fast) {
 
 // ——— the scope of golden and parity ———
 const { bundleInputs } = await import('../core-node/bundle.mjs');
-const BOTH = ['src/core/', 'src/data/', 'src/effects/', 'src/content/', 'scripts/sim/', 'scripts/golden/', 'scripts/core-node/', 'package-lock.json', 'tsconfig.json', 'vite.config.ts', 'index.html'];
+const BOTH = ['src/core/', 'src/data/', 'src/effects/', 'src/content/', 'src/game/abilities.ts', 'src/game/legendary.ts', 'src/devContentAudit.ts', 'scripts/sim/', 'scripts/golden/', 'scripts/core-node/', 'package-lock.json', 'tsconfig.json', 'vite.config.ts', 'index.html'];
 const GOLDEN = ['src/ui/', 'src/scenes/', 'src/style.css', 'public/audio/'];
 const PARITY = ['src/devSim.ts', 'src/dev.ts', 'src/main.ts', 'src/scenes/', 'src/systems/'];
 /** The changed files a check depends on: those it reaches, under one of its `prefixes`, or deleted under src. */
@@ -81,6 +87,7 @@ let parity = true;
 let why = '';
 if (process.env.CHECK_ALL) why = 'CHECK_ALL=1: everything';
 else if (onMain) why = 'on main (nothing to compare with): everything';
+else if (gitFailed) why = `${gitFailed}: everything`;
 else {
   const g = await hits(['src/devGolden.ts', 'src/devCardText.ts', 'src/devEffectsAudit.ts', 'src/devItemRoles.ts', 'src/devContentAudit.ts', 'src/game/peelRanks.ts'], [...BOTH, ...GOLDEN]);
   const p = await hits(['src/core/node.ts'], [...BOTH, ...PARITY]);
