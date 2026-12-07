@@ -305,7 +305,7 @@ export class AbilityFx {
     e.on(PeelFx.Finished, ({ foot: f }) => fx.quip(f.x, f.cy - 120, 'FINISHED!', '#ff8a6a', 36));
     e.on(PeelFx.Shield, (d) => fx.ring(d.x, d.y, d.color, 0.8, 0.4));
     e.on(PeelFx.ShieldMax, (d) => {
-      fx.quip(d.x, d.y - 70, 'MAX', '#9fb4c0', 30, 0);
+      fx.quip(d.x, d.y - 100, 'MAX', '#d6e2ea', 34, 0);
       audio.sfx('sfx_shield', { volume: 0.3, rate: 0.6, throttle: 150 });
     });
     e.on(PeelFx.Blast, (d) => fx.explosion(d.x, d.y, d.r));

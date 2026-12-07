@@ -1216,6 +1216,12 @@
   font-size: 1.2em;
 }
 
+.st-tile.xxlong .st-num,
+.st-tile.big.xxlong .st-num,
+.st-tile.xxlong .st-num.txt {
+  font-size: 1em;
+}
+
 .st-tile .st-lbl {
   font-size: 0.98em;
 }

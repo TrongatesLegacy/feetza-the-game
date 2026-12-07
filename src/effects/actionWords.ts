@@ -204,10 +204,15 @@ function shieldWords(f: Extract<ActionData, { a: 'shield' }>): string {
   return `give ${whom} ${f.n > 1 ? `${f.n} stomp shields` : 'a stomp shield'}${cap}`;
 }
 
-/** What a trigger's every-n-th action counts, by the trigger's kind ("every 3rd stomp"; a meter's or a timer's: "time"). */
-const NTH_NOUN: Record<string, string> = { onStomp: 'stomp', onKill: 'kill', onSmack: 'smack', waveStart: 'wave' };
+/** What a trigger's every-n-th action counts, by the trigger's kind ("on every 3rd stomp"; a meter's: "slam"; anything
+ *  else: "every 3rd time,"). */
+const NTH_NOUN: Record<string, string> = { onStomp: 'stomp', onKill: 'kill', onSmack: 'smack', waveStart: 'wave', charged: 'slam' };
 /** An action that goes off only every n-th time its trigger fires (Action.Shield(…).EveryNth), led by its count. */
-const nthLed = (f: ActionData, text: string, kind?: string) => ('nth' in f && f.nth ? `every ${nth(f.nth)} ${NTH_NOUN[kind ?? ''] ?? 'time'}, ${text}` : text);
+function nthLed(f: ActionData, text: string, kind?: string): string {
+  if (!('nth' in f) || !f.nth) return text;
+  const noun = NTH_NOUN[kind ?? ''];
+  return noun ? `on every ${nth(f.nth)} ${noun} ${text}` : `every ${nth(f.nth)} time, ${text}`;
+}
 
 const dpsM = (f: Extract<ActionData, { a: 'burn' }>) => (f.dps.d === 'smack' ? f.dps.m : f.dps.n);
 

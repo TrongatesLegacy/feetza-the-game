@@ -971,12 +971,12 @@ body.reduced-motion .slam .furnace * {
   position: absolute;
   z-index: 3;
   left: 50%;
-  top: -1.1em;
+  top: -1.6em;
   transform: translateX(-50%);
   display: none;
   align-items: center;
-  gap: 0.22em;
-  padding: 0.22em 0.45em;
+  gap: max(0.22em, 3px);
+  padding: max(0.22em, 3px) max(0.45em, 6px);
   border-radius: 1em;
   background: #1d2a33;
   border: 0.16em solid var(--ink);
@@ -989,8 +989,8 @@ body.reduced-motion .slam .furnace * {
 }
 
 .slam .nth svg {
-  width: 0.95em;
-  height: 1.05em;
+  width: max(0.95em, 12px);
+  height: max(1.05em, 13px);
   margin-right: 0.08em;
 }
 
@@ -1001,8 +1001,9 @@ body.reduced-motion .slam .furnace * {
 }
 
 .slam .nth b {
-  width: 0.62em;
-  height: 0.62em;
+  /* (a floor in px, so the pips still read on a phone, where the HUD's em is small) */
+  width: max(0.62em, 9px);
+  height: max(0.62em, 9px);
   border-radius: 50%;
   background: #47555e;
   border: 0.1em solid var(--ink);
