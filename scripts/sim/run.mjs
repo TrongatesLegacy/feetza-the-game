@@ -25,6 +25,12 @@
 //
 // Results land in .sim/<date-time>-<pid>/results.json and report.html (see report.mjs).
 //
+// Budget (scripts/sim/budget.mjs): --budget <minutes>, 2 by default. The job's real time is estimated up front and
+// printed; over the budget it doesn't start and says how to shrink it. At the budget it stops cleanly: the runs that
+// finished are kept, reported and marked partial (exit 3). --budget 0 for none (sim:repeat and sim:parity). In Node a
+// run is stopped after 60 s of real time (--run-cap <s> for another), logged as an error with its seed, and the job
+// carries on.
+//
 // Repeatable: the same seeds give the same runs, every field, whatever unrelated code changes, and whichever tab or
 // how many workers play them. Each worker has a
 // window of its own (a background tab gets no animation frames and never finished booting); under ?sim the game draws
@@ -41,6 +47,7 @@ import { join, resolve } from 'node:path';
 import { createServer as netServer } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import { writeReport } from './report.mjs';
+import { budgetMinutes, checkBudget, deadline, estimateSeconds, fmtMin } from './budget.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 
@@ -100,7 +107,7 @@ if (argv.includes('--help')) {
   console.log(`npm run sim -- [--heat mild,regular,hot,extrahot,inferno] [--runs N] [--waves N] [--peel id,id]
                  [--chrome] [--chrome-bin path] [--workers N] [--seed N] [--accuracy 0..1] [--dt ms] [--profile fresh|veteran] [--check]
                  [--from wave] [--shop rarity|auto] [--idle-from wave] [--bot full,casual,light,idle] [--light-rate ms]
-                 [--jobs file.json] [--out dir]
+                 [--jobs file.json] [--out dir] [--budget minutes (2; 0 none)] [--run-cap seconds (60)]
                  [--momentum floor=0.15,drain=6,grace=2.5,smackGain=0.6,slamGain=1]`);
   process.exit(0);
 }
@@ -119,6 +126,18 @@ for (const heat of heats)
 const jobsFile = arg('jobs', '');
 if (jobsFile) jobs.splice(0, jobs.length, ...JSON.parse(readFileSync(resolve(String(jobsFile)), 'utf8')));
 if (check) jobs.push(...jobs.map((j) => ({ ...j, repeat: true })).reverse());
+
+// ——— the budget: refused before anything starts when the estimate is over it ———
+const budget = budgetMinutes(argv);
+const runCapMs = Number(arg('run-cap', 60)) * 1000;
+{
+  const seconds = estimateSeconds(jobs, Math.min(workers, jobs.length), !nodeMode);
+  const fits = Math.max(1, Math.floor(runs * Math.min(1, (budget * 60) / seconds)));
+  const shrink = jobsFile ? 'fewer jobs in the --jobs file' : `--runs ${fits}${runs > fits ? '' : ' or fewer'}, fewer --waves or heats, a later --from`;
+  if (!checkBudget({ what: `Estimate for ${jobs.length} runs on ${Math.min(workers, jobs.length)} ${nodeMode ? 'Node workers' : 'tabs'}${nodeMode ? '' : ' (Chrome: a rough 10× the Node sim)'}`, seconds, minutes: budget, shrink })) process.exit(2);
+}
+const stopAt = deadline(budget);
+let stopped = 0;
 
 /** A free port in [lo, hi] (the machine's ranges for the sim's Vite and Chrome; never one in `skip`), or any free one. */
 const freePort = async (lo, hi, skip = []) => {
@@ -342,15 +361,21 @@ const label = (j) => `${j.heat} ${j.peel}${bots.length > 1 || j.bot !== 'full' ?
 console.log(`Feetza balance sim: ${jobs.length} runs (${heats.join(', ')} × ${peels.join(', ')} × ${runs} seeds, to wave ${waves}) on ${workers} ${nodeMode ? 'Node workers' : 'tabs'}`);
 
 const worker = async () => {
-  const tab = nodeMode ? new (await import('./node.mjs')).NodeTab(simFile) : new Tab();
+  const tab = nodeMode ? new (await import('./node.mjs')).NodeTab(simFile, { capMs: runCapMs }) : new Tab();
   tabs.push(tab);
   await tab.open();
-  while (next < jobs.length) {
+  while (next < jobs.length && !stopAt.over()) {
     const job = jobs[next++];
     const { repeat, ...opts } = job;
     let r;
     try {
-      r = await tab.play(opts);
+      // (at the budget the run in hand is abandoned: its worker or page is closed)
+      r = await stopAt.race(tab.play(opts));
+      if (r === undefined) {
+        stopped++;
+        await tab.close?.().catch(() => {});
+        return;
+      }
     } catch (e) {
       r = { opts: nodeMode ? nodeDefaults(opts) : opts, outcome: 'error', wave: 0, gameSec: 0, realMs: 0, waves: [], boss: null, field: [], table: [], owned: {}, crusts: 0, error: String(e.message ?? e).split('\n').slice(0, 6).join(' | ') };
       await tab.load().catch(() => {});
@@ -378,15 +403,17 @@ try {
 } finally {
   await shutdown();
 }
+const partial = results.length < jobs.length;
 
 const secs = (Date.now() - t0) / 1000;
 const gameSecs = results.reduce((n, r) => n + (r.gameSec ?? 0), 0);
-const meta = { heats, peels, bots, lightRate, momentum, runs, waves, workers, accuracy, dt, profile, check, runner: nodeMode ? 'node' : 'chrome', seconds: Math.round(secs), gameSeconds: gameSecs, when: new Date().toISOString() };
+const meta = { heats, peels, bots, lightRate, momentum, runs, waves, workers, accuracy, dt, profile, check, runner: nodeMode ? 'node' : 'chrome', seconds: Math.round(secs), gameSeconds: gameSecs, when: new Date().toISOString(), ...(partial ? { partial: true, planned: jobs.length } : {}) };
 writeFileSync(join(out, 'results.json'), JSON.stringify({ meta, results }, null, 0));
 const report = writeReport(out, meta, results);
 const bad = results.filter((r) => r.outcome === 'stalled' || r.outcome === 'error').length;
 console.log(`\nDone: ${results.length} runs in ${secs.toFixed(0)} s, ${(gameSecs / 3600).toFixed(1)} h of game time (${Math.round(gameSecs / secs)}× real time overall).`);
 if (bad) console.log(`⚠ ${bad} run(s) stalled or errored: see the report before trusting the numbers.`);
+if (partial) console.log(`⚠ PARTIAL: stopped at the ${budget} min budget (${fmtMin(secs)}) with ${results.length} of ${jobs.length} runs finished${stopped ? ` (${stopped} abandoned part way)` : ''}; the report holds only those.`);
 // --check: every field of a seed's two runs must match (all but the real time they took)
 let differ = 0;
 if (check) {
@@ -412,3 +439,4 @@ if (check) {
 }
 console.log(`Report: ${report}`);
 if (differ) process.exit(1);
+if (partial) process.exit(3);

@@ -7,6 +7,11 @@
 //   nice node scripts/peel-ranks/run.mjs --grade-only    re-grade from scripts/peel-ranks/scores.json (no runs): after
 //                                                        a role changes, or a new peel shares a measured ability
 //   --seeds N (24)  --workers N (3, at most 3)  --runs <file> (.sim/peel-ranks/runs.jsonl: the measured runs, one a line)
+//   --remeasure a,b   measure only those abilities (keys, as scores.json lists them) again, on the seeds of the saved
+//                     measure (scores.json meta.seeds, unless --seeds), their old runs dropped first; the rest keep theirs
+//   --budget <min>    2 by default (scripts/sim/budget.mjs): the measure's real time is estimated first and a measure
+//                     over it doesn't start; at the budget it stops cleanly, the runs it finished kept in runs.jsonl
+//                     (a measure resumes), nothing scored or graded. --budget 0 for none (a full measure, agreed first).
 //
 // Regenerate after a change that makes a peel stronger or weaker, or adds one (the check fails on a peel with no
 // grade). A full measure is about 700 abilities × 24 seeds × 2 runs (about 33,000 runs), most of a day on 3 workers:
@@ -54,6 +59,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { getPriority, setPriority, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { budgetMinutes, checkBudget, deadline, estimateSeconds } from '../sim/budget.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const SCORES = join(import.meta.dirname, 'scores.json');
@@ -65,7 +71,10 @@ const arg = (name, def) => {
   return i < 0 ? def : argv[i + 1];
 };
 const gradeOnly = argv.includes('--grade-only');
-const SEEDS = Number(arg('seeds', 24));
+// (--remeasure a,b: those abilities only, on the saved measure's seeds)
+const again = new Set(String(arg('remeasure', '')).split(',').filter(Boolean));
+const savedSeeds = existsSync(SCORES) ? JSON.parse(readFileSync(SCORES, 'utf8')).meta?.seeds : undefined;
+const SEEDS = Number(arg('seeds', again.size && savedSeeds ? savedSeeds : 24));
 const WORKERS = Math.max(1, Math.min(3, Number(arg('workers', 3))));
 const RUNS = resolve(String(arg('runs', join(ROOT, '.sim/peel-ranks/runs.jsonl'))));
 
@@ -146,22 +155,42 @@ const readRuns = (u) => [
 
 if (!gradeOnly) {
   mkdirSync(dirname(RUNS), { recursive: true });
-  // (--remeasure a,b: drop those abilities' runs first, after their numbers change; a resumed measure otherwise keeps
-  // the old runs of a peel that's since got stronger or weaker)
-  const again = new Set(String(arg('remeasure', '')).split(',').filter(Boolean));
+  // (--remeasure a,b: only those abilities, their runs dropped first, after their numbers change; a resumed measure
+  // otherwise keeps the old runs of a peel that's since got stronger or weaker)
+  const unknown = [...again].filter((k) => !keys.includes(k));
+  if (unknown.length) {
+    console.error(`--remeasure: no ability ${unknown.join(', ')} (keys as scores.json lists them: a shiny is measured as its base)`);
+    process.exit(1);
+  }
+  const done = new Set(SETUPS.flatMap((u) => readRuns(u).filter((r) => !again.has(r.key)).map((r) => `${u.run}|${r.key}|${r.seed}`)));
+  // (seed by seed, both runs of an ability together: a measure stopped part way has whole seeds to look at)
+  const jobs = [];
+  for (let seed = 1; seed <= SEEDS; seed++)
+    for (const key of again.size ? [...again] : measured) for (const u of SETUPS) if (!done.has(`${u.run}|${key}|${seed}`)) jobs.push({ key, seed, u });
+  // (--limit N: only the first N runs, a trial)
+  if (arg('limit')) jobs.splice(Number(arg('limit')));
+  const trial = arg('limit') !== undefined;
+  console.log(`Peel ranks: ${again.size ? `${again.size} of ` : ''}${measured.length} abilities × ${SEEDS} seeds × ${SETUPS.length} runs; ${jobs.length} runs to play on ${WORKERS} workers`);
+  // the budget, before a run is dropped or played
+  // (a run is costed to the mean wave the saved runs of its setup reached: most early runs die long before wave 40)
+  const budget = budgetMinutes(argv);
+  const reach = Object.fromEntries(
+    SETUPS.map((u) => {
+      const rs = readRuns(u);
+      return [u.run, rs.length ? Math.round(rs.reduce((n, r) => n + r.wave, 0) / rs.length) : u.to];
+    }),
+  );
+  const est = estimateSeconds(
+    jobs.map(({ u }) => ({ heat: u.heat, from: u.from, waves: reach[u.run] })),
+    WORKERS,
+  );
+  if (!checkBudget({ what: `Estimate for ${jobs.length} runs`, seconds: est, minutes: budget, shrink: '--remeasure only the abilities that changed, fewer --seeds, or --limit N for a trial' })) process.exit(2);
   if (again.size && existsSync(RUNS)) {
     const kept = readFileSync(RUNS, 'utf8').split('\n').filter((l) => l && !again.has(JSON.parse(l).key));
     writeFileSync(RUNS, kept.map((l) => l + '\n').join(''));
   }
-  const done = new Set(SETUPS.flatMap((u) => readRuns(u).map((r) => `${u.run}|${r.key}|${r.seed}`)));
-  // (seed by seed, both runs of an ability together: a measure stopped part way has whole seeds to look at)
-  const jobs = [];
-  for (let seed = 1; seed <= SEEDS; seed++)
-    for (const key of measured) for (const u of SETUPS) if (!done.has(`${u.run}|${key}|${seed}`)) jobs.push({ key, seed, u });
-  // (--limit N: only the first N runs, a trial)
-  if (arg('limit')) jobs.splice(Number(arg('limit')));
-  const trial = arg('limit') !== undefined;
-  console.log(`Peel ranks: ${measured.length} abilities × ${SEEDS} seeds × ${SETUPS.length} runs; ${jobs.length} runs to play on ${WORKERS} workers`);
+  const stopAt = deadline(budget);
+  let partial = false;
   const { NodeTab, bundleSim } = await import('../sim/node.mjs');
   const simDir = mkdtempSync(join(tmpdir(), 'feetza-peel-ranks-sim-'));
   const tabs = [];
@@ -175,11 +204,21 @@ if (!gradeOnly) {
       tabs.push(tab);
       await tab.open();
       while (next < jobs.length) {
+        if (stopAt.over()) {
+          partial = true;
+          return;
+        }
         const { key, seed, u } = jobs[next++];
         const job = { seed, heat: u.heat, peel: key, waves: u.to, ...(u.from ? { from: u.from } : {}), accuracy: 0.9, dt: 1000 / 60, profile: 'fresh', shop: 'rarity', bot: 'full', lightRate: 2000 };
         let row;
         try {
-          const r = await tab.play(job);
+          const r = await stopAt.race(tab.play(job));
+          // (at the budget the run in hand is abandoned, its worker closed)
+          if (r === undefined) {
+            partial = true;
+            await tab.close().catch(() => {});
+            return;
+          }
           if (r.outcome === 'error') throw new Error(r.error ?? r.outcome);
           const lost = r.waves.reduce((n, w) => n + (w.lost ?? 0), 0);
           const tips = r.waves.reduce((n, w) => n + (w.shop?.earned ?? 0), 0);
@@ -203,6 +242,10 @@ if (!gradeOnly) {
   } finally {
     for (const t of tabs) await t.close().catch(() => {});
     rmSync(simDir, { recursive: true, force: true });
+  }
+  if (partial) {
+    console.log(`PARTIAL: stopped at the ${budget} min budget; the runs it finished are in ${RUNS} (run it again to resume). Nothing scored or graded.`);
+    process.exit(3);
   }
   if (trial) {
     console.log('A --limit trial: measured only, the scores and grades are left as they were.');

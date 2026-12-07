@@ -16,7 +16,8 @@ import { join } from 'node:path';
 const RUN = join(import.meta.dirname, 'run.mjs');
 const pass = process.argv.slice(2);
 // (options given on the command line come first, then a set's own: run.mjs takes the first of each)
-const common = ['--check', '--runs', '1', '--shop', 'auto', '--workers', '2', '--quiet'];
+// (--budget 0: a fixed set, about 2 minutes in all, exempt from the sim's budget)
+const common = ['--check', '--runs', '1', '--shop', 'auto', '--workers', '2', '--quiet', '--budget', '0'];
 const SETS = [
   ['the default table to wave 6', ['--heat', 'mild,regular', '--waves', '6']],
   ['projectiles (act1, Mild seed 2) to wave 15', ['--heat', 'mild', '--seed', '2', '--waves', '15', '--lineup', 'dragonfruit,discodiner,meteorite,cometcalzone,snowballpie']],

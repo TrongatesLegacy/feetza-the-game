@@ -14,9 +14,11 @@ import { pathToFileURL } from 'node:url';
 
 /** Runs a worker plays before it's replaced by a fresh one (each run's copy of the modules stays in its memory). */
 const RUNS_PER_WORKER = 8;
-/** Real time a run may take past its own cap (`maxRealMs`, checked between steps) before its worker is stopped: a
- *  step that never returns. */
-const HANG_MS = 60_000;
+/** Real time a run may take before its worker is stopped and the run counted as an error (logged with its seed; the
+ *  job carries on with the next run). A normal run takes 0.5-10 s; a job's `maxRealMs` sets another. (The core's own
+ *  cap, `maxRealMs` in src/core/bot.ts simDefaults, 10 min, ends a run as stalled between steps; this one also stops
+ *  a step that never returns.) */
+export const RUN_CAP_MS = 60_000;
 
 /** The core's sim bundled for Node into `dir`: its path. */
 export async function bundleSim(dir) {
@@ -26,8 +28,10 @@ export async function bundleSim(dir) {
 
 /** A worker thread that plays runs, one at a time (as run.mjs's Tab plays them in a page). */
 export class NodeTab {
-  constructor(file) {
+  /** `capMs`: the per-run cap (RUN_CAP_MS by default). */
+  constructor(file, { capMs = RUN_CAP_MS } = {}) {
     this.file = file;
+    this.capMs = capMs;
     this.worker = null;
     this.played = 0;
   }
@@ -50,12 +54,13 @@ export class NodeTab {
     this.played++;
     const w = this.worker;
     return new Promise((resolve, reject) => {
+      const cap = job.maxRealMs ? job.maxRealMs + 10_000 : this.capMs;
       const limit = setTimeout(() => {
         done();
         this.worker = null;
         void w.terminate();
-        reject(new Error(`the run took over ${Math.round(((job.maxRealMs ?? 600_000) + HANG_MS) / 1000)} s of real time: its worker was stopped`));
-      }, (job.maxRealMs ?? 600_000) + HANG_MS);
+        reject(new Error(`the run took over ${Math.round(cap / 1000)} s of real time (the per-run cap): its worker was stopped`));
+      }, cap);
       const done = () => {
         clearTimeout(limit);
         w.off('message', onMsg);

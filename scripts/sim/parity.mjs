@@ -60,7 +60,8 @@ try {
   const play = (name, extra) => {
     const out = join(dir, name);
     const t0 = Date.now();
-    const r = spawnSync(process.execPath, [RUN, ...pass, '--jobs', jobsFile, '--out', out, '--quiet', ...extra], { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' });
+    // (--budget 0: a fixed set, exempt from the sim's budget)
+    const r = spawnSync(process.execPath, [RUN, ...pass, '--jobs', jobsFile, '--out', out, '--quiet', '--budget', '0', ...extra], { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' });
     if (r.status !== 0) throw new Error(`${name}: run.mjs failed (${r.status})\n${r.stdout}`);
     console.log(`${name}: ${jobs.length} runs in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     return readResults(join(out, 'results.json'));
