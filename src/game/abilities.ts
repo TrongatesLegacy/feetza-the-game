@@ -429,15 +429,15 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Zap(Colour.Purple),
   ),
-  // (a pearl grows back on every pizza that's lost its shield, up to 12 a wave, and the oyster's nacre mends the weakest:
-  // cover all through an ordinary wave, never a pile, and a long boss wave wears through it. It had 20 shields a pizza
+  // (a pearl grows back on every pizza that's lost its shield, up to 3 a wave, and the oyster's nacre mends the weakest:
+  // cover through an ordinary wave, never a pile, and a long boss wave wears through it. It had 20 shields a pizza
   // at each wave's start: .claude/plans/shield-cap.md)
   pearl: Ability(
     'Pearl Shell',
     [
       Effect.Every(
         Unit.Seconds(0.5),
-        Action.Shield(Unit.Count(1), Target.EveryPizza).Bare.Cap(Unit.Count(12)),
+        Action.Shield(Unit.Count(1), Target.EveryPizza).Bare.Cap(Unit.Count(3)),
       ),
       Effect.Every(
         Unit.Seconds(2),

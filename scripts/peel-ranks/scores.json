@@ -1711,8 +1711,8 @@
    "n": 8
   },
   "hero:shieldofliberty": {
-   "score": 0.4328,
-   "wave": 14.0625,
+   "score": 0.4858,
+   "wave": 15.5312,
    "n": 32
   },
   "hero:silverslicer": {
@@ -1916,8 +1916,8 @@
    "n": 32
   },
   "pearl": {
-   "score": 0.834,
-   "wave": 39.875,
+   "score": 0.8536,
+   "wave": 39.7812,
    "n": 32
   },
   "pizza:anniversary": {
@@ -1946,8 +1946,8 @@
    "n": 8
   },
   "pizza:bifrostrainbow": {
-   "score": 0.6053,
-   "wave": 24.375,
+   "score": 0.6456,
+   "wave": 25.1875,
    "n": 32
   },
   "pizza:bigtoppie": {
@@ -1996,8 +1996,8 @@
    "n": 8
   },
   "pizza:burrata": {
-   "score": 0.4624,
-   "wave": 17.8438,
+   "score": 0.6081,
+   "wave": 25.875,
    "n": 32
   },
   "pizza:cajun": {
@@ -2951,8 +2951,8 @@
    "n": 32
   },
   "sunstone": {
-   "score": 0.8791,
-   "wave": 33.2188,
+   "score": 1.0207,
+   "wave": 39.2812,
    "n": 32
   },
   "topping:saffroncrown": {
@@ -2971,8 +2971,8 @@
    "n": 8
   },
   "ultra:crownjewel": {
-   "score": 0.7731,
-   "wave": 26.4688,
+   "score": 0.886,
+   "wave": 32.1562,
    "n": 32
   },
   "ultra:goldfeather": {

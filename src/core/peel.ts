@@ -11,6 +11,7 @@ import type { AnyEvent } from '../effects/events';
 import { styleFor, type LookData } from '../effects/looks';
 import { Rule } from '../effects/rule';
 import { markFoot, pickEnh } from '../effects/status';
+import { nthFires, shieldRoom, shieldTaken } from '../effects/shieldLevers';
 import type { FootTargetData } from '../effects/targets';
 import { PEEL_SLAM, abilityFor, abilityKey, usesMeter, type Ability } from '../game/abilities';
 import { setNemesisPeel } from '../game/nemesis';
@@ -439,27 +440,18 @@ export class Peel<F extends FootState, P extends PizzaState> {
         // (the levers that keep a peel's shields from piling up, src/effects/actions.ts ShieldData: counted, they're
         // the ability's or the proc's own, by its tag)
         const src = tag ?? 'peel';
-        if (e.nth) {
-          const n = (g.run.nthCounts[src] ?? 0) + 1;
-          g.run.nthCounts[src] = n >= e.nth ? 0 : n;
-          if (n < e.nth) break;
-        }
+        if (!nthFires(g.run.nthCounts, src, e.nth)) break;
         const weakest = (list: P[]) => [...list].sort((a, b) => a.shieldCharges - b.shieldCharges || a.slices - b.slices).slice(0, 1);
         const ps = g.alivePizzas().filter((p) => !e.bare || p.shieldCharges === 0);
-        // a cap: what each pizza has had from it this wave (in its saved flags)
-        const capW = `capW:${src}`;
-        const capN = `capN:${src}`;
-        const had = (p: P) => (p.flags[capW] === g.run.wave ? Number(p.flags[capN] ?? 0) : 0);
-        const room = (p: P) => (e.cap === undefined ? e.n : Math.max(0, Math.min(e.n, e.cap - had(p))));
+        // a cap: what each pizza has had from it this wave (in its saved flags: src/effects/shieldLevers.ts)
+        const wave = g.run.wave;
+        const room = (p: P) => shieldRoom(p.flags, src, wave, e);
         const open = ps.filter((p) => room(p) > 0);
         const list = e.to.to === 'everyPizza' ? open : weakest(open);
         for (const p of list) {
           const n = room(p);
           p.setShield(p.shieldCharges + n);
-          if (e.cap !== undefined) {
-            p.flags[capW] = g.run.wave;
-            p.flags[capN] = had(p) + n;
-          }
+          if (e.cap !== undefined) shieldTaken(p.flags, src, wave, n);
           g.look.peelFx(PeelFx.Shield, { x: p.x, y: p.surfaceY - 40, color });
         }
         // a capped grant with nowhere left to go fizzles: MAX on the pizzas it passed over

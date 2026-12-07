@@ -90,6 +90,24 @@ try {
   } catch (e) {
     problems.push(String(e.message ?? e));
   }
+  // a shield's levers (src/effects/shieldLevers.ts): a cap starts afresh each wave, every n-th fires on the n-th
+  try {
+    const sl = await import(pathToFileURL(await bundleCore('src/effects/shieldLevers.ts', join(out, 'levers'))).href);
+    const flags = {};
+    const capped = { n: 1, cap: 3 };
+    const got = [];
+    for (const wave of [1, 1, 1, 1, 2, 2, 2, 2, 3]) {
+      const k = sl.shieldRoom(flags, 'peel', wave, capped);
+      if (k) sl.shieldTaken(flags, 'peel', wave, k);
+      got.push(k);
+    }
+    if (got.join('') !== '111011101') problems.push(`a capped shield (3 a wave) gave ${got.join('')} over waves 1,1,1,1,2,2,2,2,3 (wanted 111011101)`);
+    const counts = {};
+    const fires = [1, 2, 3, 4, 5, 6].map(() => (sl.nthFires(counts, 'peel', 3) ? 1 : 0)).join('');
+    if (fires !== '001001') problems.push(`an every-3rd shield fired ${fires} (wanted 001001)`);
+  } catch (e) {
+    problems.push(`the shield levers: ${e.stack ?? e}`);
+  }
   let n = 0;
   const play = async (r) => {
     // a fresh copy of the core each run (its modules' state: the save, the run's heat…), on its own seed
