@@ -60,8 +60,8 @@ export interface PhaseShow {
   hits?: number | ((h: HeatScale) => number);
   /** Not a target: something to dodge or watch (a red WATCH OUT instead of HIT THIS). */
   watch?: boolean;
-  /** Not this move's target: a foot of the boss's crew (BOSS_CREW), the crowd it brings to the whole fight (a plain
-   *  CREW flag instead of HIT THIS). On the fight's first card, so the player meets them as the fight starts. */
+  /** Not this move's target: a foot of the boss's crew (BOSS_CREW), the crowd it brings to the whole fight (drawn beside
+   *  the boss, before the arrow, smaller, under a BRINGS flag instead of HIT THIS). On the fight's first card, so the player meets them as the fight starts. */
   crew?: boolean;
   /** Tint, as the fight draws it. */
   tint?: number;

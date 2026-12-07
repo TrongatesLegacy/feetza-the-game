@@ -165,15 +165,40 @@ choreo<Act7bBeat<Foot, Pizza>>('act7b', {
     v.sfx('sfx_slap_2', { volume: 0.8 });
     v.quip(x, y - 60, 'DEFLECTED!', '#7dff9a', 34);
   },
-  // smacked with its trooper gone (or out of reach): it sputters out where it was, a puff and a few dying sparks
+  // smacked with its trooper gone (or out of reach): it sputters out where it was: a white flash, the bolt flickering
+  // and shrinking away for a moment, and a shower of sparks falling off it
   boltFizzled: ({ b }, v) => {
     const pic = bolts.get(b);
     const x = pic?.x ?? b.at.x;
     const y = pic?.y ?? b.at.y;
+    // (the bolt's picture is kept a moment for its flicker; the rings go as usual)
+    bolts.delete(b);
     clearBolt(v, b);
+    const sc = v.sc;
+    if (pic) {
+      sc.tweens.add({ targets: pic, scale: pic.scale * 0.25, duration: 260, ease: 'Quad.In', onComplete: () => pic.destroy() });
+      if (!reduced()) sc.tweens.add({ targets: pic, alpha: 0.15, duration: 45, yoyo: true, repeat: 2 });
+      else sc.tweens.add({ targets: pic, alpha: 0, duration: 260 });
+    }
+    const flash = sc.add.image(x, y, 'glow').setTint(0xffffff).setBlendMode(Phaser.BlendModes.ADD).setScale(1.5).setAlpha(0.95);
+    v.fxLayer.add(flash);
+    sc.tweens.add({ targets: flash, scale: 0.6, alpha: 0, duration: 160, ease: 'Quad.Out', onComplete: () => flash.destroy() });
+    v.fx.ring(x, y, CYAN, 0.6, 0.35);
     v.fx.puff(x, y, 4);
-    v.fx.ring(x, y, CYAN, 0.45, 0.3);
-    for (let i = 0; i < (reduced() ? 2 : 5); i++) v.fx.propTrail(x + (crand() - 0.5) * 70, y + (crand() - 0.5) * 50, i % 2 ? 0xffffff : CYAN, 0.3);
+    for (let i = 0; i < (reduced() ? 3 : 8); i++) {
+      const spark = sc.add.image(x, y, 'soft').setTint(i % 2 ? 0xffffff : 0x9af4ff).setBlendMode(Phaser.BlendModes.ADD).setScale(0.16 + crand() * 0.08);
+      v.fxLayer.add(spark);
+      sc.tweens.add({
+        targets: spark,
+        x: x + (crand() - 0.5) * 140,
+        y: y + 50 + crand() * 90,
+        scale: 0.03,
+        alpha: 0,
+        duration: 380 + crand() * 220,
+        ease: 'Quad.In',
+        onComplete: () => spark.destroy(),
+      });
+    }
     v.sfx('sfx_zap', { volume: 0.4, rate: 0.5, throttle: 120 });
     v.quip(x, y - 60, 'FIZZLE…', '#9af0ff', 30);
   },

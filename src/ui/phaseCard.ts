@@ -1,6 +1,6 @@
-// The phase intro card (src/game/phaseCards.ts): the boss and its phase, a picture row (the boss's portrait, then
-// each thing to hit in a gold HIT THIS ring with its hit count, anything to watch out for in red, and the crew the
-// boss brings under a plain CREW flag), and three short lines: what's happening, what to hit, and what happens if you
+// The phase intro card (src/game/phaseCards.ts): the boss and its phase, a picture row (the boss's portrait, any crew
+// it brings beside it under a smaller BRINGS flag, then each thing to hit in a gold HIT THIS ring with its hit count
+// and anything to watch out for in red), and three short lines: what's happening, what to hit, and what happens if you
 // don't. Pictures are drawn from the game's own textures, so they match what's on the table.
 
 import { FOOT_BY_ID } from '../data/feet';
@@ -42,7 +42,7 @@ function picture(c: ResolvedPhaseCard, s: CardShow, i: number): HTMLElement | nu
   return h(
     'figure',
     { class: `pc-pic ${kind}`, style: `--i:${i}` },
-    h('span', { class: 'pc-flag' }, kind === 'watch' ? 'WATCH OUT' : kind === 'crew' ? 'CREW' : 'HIT THIS'),
+    h('span', { class: 'pc-flag' }, kind === 'watch' ? 'WATCH OUT' : kind === 'crew' ? 'BRINGS' : 'HIT THIS'),
     h('div', { class: 'pc-well' }, h('i', { class: 'pc-ring' }), art, s.hits && s.hits > 1 && kind === 'hit' ? h('b', { class: 'pc-count', 'aria-label': `${s.hits} hits` }, `×${s.hits}`) : null),
     h('figcaption', {}, s.label),
   );
@@ -50,7 +50,10 @@ function picture(c: ResolvedPhaseCard, s: CardShow, i: number): HTMLElement | nu
 
 /** The card's panel. `ok` closes it; `off` closes it and turns phase cards off. */
 export function phaseCardPanel(c: ResolvedPhaseCard, ok: () => void, off: () => void): HTMLElement {
-  const pics = c.show.slice(0, 3).map((s, i) => picture(c, s, i + 1)).filter((e): e is HTMLElement => !!e);
+  // the crew stands with the boss, before the arrow: who it brings, not what to hit
+  const shows = c.show.slice(0, 3);
+  const crew = shows.filter((s) => s.crew).map((s, i) => picture(c, s, i + 1)).filter((e): e is HTMLElement => !!e);
+  const pics = shows.filter((s) => !s.crew).map((s, i) => picture(c, s, crew.length + i + 1)).filter((e): e is HTMLElement => !!e);
   // nothing to point at (or its art is missing): the boss and a big icon
   if (!pics.length) pics.push(h('figure', { class: 'pc-pic icon', style: '--i:1' }, h('span', { class: 'pc-flag' }, 'THIS PHASE'), h('div', { class: 'pc-well' }, h('span', { class: 'pc-emoji', 'aria-hidden': 'true' }, c.icon)), h('figcaption', {}, c.name.toLowerCase())));
   const portrait = h(
@@ -74,7 +77,7 @@ export function phaseCardPanel(c: ResolvedPhaseCard, ok: () => void, off: () => 
     h(
       'div',
       { class: 'pc-body' },
-      h('div', { class: `pc-stage n${pics.length + 1}` }, portrait, h('span', { class: 'pc-arrow', 'aria-hidden': 'true' }), ...pics),
+      h('div', { class: `pc-stage n${pics.length + crew.length + 1}` }, portrait, ...crew, h('span', { class: 'pc-arrow', 'aria-hidden': 'true' }), ...pics),
       h('ul', { class: 'pc-lines' }, line('what', 'WHAT', c.what), line('hit', 'HIT', c.hit), c.miss ? line('miss', 'IF NOT', c.miss) : null),
     ),
     h('div', { class: 'row pc-row' }, okBtn, btn("OK, DON'T SHOW PHASE CARDS AGAIN", 'cream small pc-off', off)),

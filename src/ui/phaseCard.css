@@ -454,7 +454,14 @@
   gap: 0.8em;
 }
 
-/* CREW: the feet the boss brings to the fight, not this move's target: a quiet cream ring that doesn't turn or pulse */
+/* BRINGS: the crew the boss brings to the fight, beside its portrait before the arrow (not a target): smaller, a
+   cream flag and a quiet ring that doesn't turn or pulse */
+.phasecard .pc-pic.crew {
+  font-size: 0.78em;
+  align-self: flex-end;
+  margin-left: -0.3em;
+}
+
 .phasecard .pc-pic.crew .pc-flag {
   color: var(--ink);
   background: var(--cream);
