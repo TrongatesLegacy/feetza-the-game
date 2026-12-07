@@ -15,7 +15,8 @@
 //
 // Regenerate after a change that makes a peel stronger or weaker, or adds one (the check fails on a peel with no
 // grade). A full measure is about 700 abilities × 24 seeds × 2 runs (about 33,000 runs), most of a day on 3 workers:
-// run it under nice and in the background (nohup); it resumes where it stopped, so a stopped measure loses nothing.
+// run it under nice and in the background (nohup) with --budget 0, once agreed; it resumes where it stopped, so a
+// stopped measure loses nothing.
 // Don't run it while someone is playing.
 //
 // How it measures:

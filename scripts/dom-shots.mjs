@@ -1,3 +1,5 @@
+// Prefer npm run shot (scripts/shot.mjs): one command that starts its own Vite and Chrome and saves desktop and phone
+// shots with F.layout() and F.contrast(). This older script drives a Chrome you started, step by step.
 // Real screenshots of DOM screens (menus, HUD, banners) for visual passes: the canvas-only F.shot
 // misses them. Start headless Chrome first:
 //   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --mute-audio --remote-debugging-port=9333 --user-data-dir=/tmp/feetza-chrome about:blank &
