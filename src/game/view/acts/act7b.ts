@@ -165,6 +165,18 @@ choreo<Act7bBeat<Foot, Pizza>>('act7b', {
     v.sfx('sfx_slap_2', { volume: 0.8 });
     v.quip(x, y - 60, 'DEFLECTED!', '#7dff9a', 34);
   },
+  // smacked with its trooper gone (or out of reach): it sputters out where it was, a puff and a few dying sparks
+  boltFizzled: ({ b }, v) => {
+    const pic = bolts.get(b);
+    const x = pic?.x ?? b.at.x;
+    const y = pic?.y ?? b.at.y;
+    clearBolt(v, b);
+    v.fx.puff(x, y, 4);
+    v.fx.ring(x, y, CYAN, 0.45, 0.3);
+    for (let i = 0; i < (reduced() ? 2 : 5); i++) v.fx.propTrail(x + (crand() - 0.5) * 70, y + (crand() - 0.5) * 50, i % 2 ? 0xffffff : CYAN, 0.3);
+    v.sfx('sfx_zap', { volume: 0.4, rate: 0.5, throttle: 120 });
+    v.quip(x, y - 60, 'FIZZLE…', '#9af0ff', 30);
+  },
   killFx: ({ f, kind }, v) => {
     const s = f.scale;
     if (kind === 'speedster') {

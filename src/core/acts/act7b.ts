@@ -14,7 +14,8 @@
 // hovering, charges its blaster (the tell: the blaster glows and whines, and a target ring locks onto the pizza it
 // will hit, for a heat's windup of CHARGE s), then fires an energy bolt at that pizza: it flies straight at it for a
 // windup of FLIGHT s. Smack the bolt in flight to send it back at the trooper (through the thrown props,
-// src/core/throws.ts: RETURN FIRE!); a bolt that lands takes a slice (a stomp shield blocks it, as a chariot's chip).
+// src/core/throws.ts: RETURN FIRE!; if the trooper is dead by then, or can't be thrown at, the bolt fizzles out
+// harmlessly); a bolt that lands takes a slice (a stomp shield blocks it, as a chariot's chip).
 // Hit the trooper while it charges and the shot is spoiled (it starts over); knocked out of its hover, stunned or
 // held, it stops charging. It fires once a hover on Mild, Regular and Hot, twice on Extra Hot and Inferno, then
 // dives as any foot does; it holds its hover for its shots, never more than HOLD_MAX s past its own.
@@ -27,6 +28,7 @@ import { Action, Flight, Prop, Target, Unit } from '../../effects';
 import { Trait } from '../../effects/trait';
 import { heatScale } from '../bosses/brain';
 import { pick } from '../rng';
+import { throwable } from '../targets';
 import type { FightGame } from '../bosses/beats';
 import type { CoreFootFx } from '../content';
 import type { DamageOpts } from '../combat';
@@ -59,11 +61,13 @@ export type Act7bBeat<F = FootState, P = PizzaState> =
   | { beat: 'charge'; f: F; p: P }
   | { beat: 'charging'; f: F; p: P; k: number; dt: number }
   | { beat: 'chargeOff'; f: F; spoiled: boolean }
-  /** The bolt leaves the muzzle, moves, lands (`hit`: it took a slice or a shield), or is smacked back. */
+  /** The bolt leaves the muzzle, moves, lands (`hit`: it took a slice or a shield), or is smacked back (or fizzles). */
   | { beat: 'fired'; b: Bolt<F> }
   | { beat: 'boltAt'; b: Bolt<F> }
   | { beat: 'boltLanded'; b: Bolt<F>; hit: boolean }
   | { beat: 'boltReturned'; b: Bolt<F> }
+  /** Smacked while its trooper is dead or can't be thrown at: it fizzles out where it was, harmlessly. */
+  | { beat: 'boltFizzled'; b: Bolt<F> }
   /** A death's own little moment. */
   | { beat: 'killFx'; f: F; kind: 'speedster' | 'sidekick' | 'outrunner' | 'chitoeri' | 'ebonytoe' | 'obsidian' };
 
@@ -346,10 +350,16 @@ function fire(g: FightGame, f: FootState, p: PizzaState): void {
       if (b.done) return;
       b.done = true;
       tw.remove();
+      // its trooper is gone, or can't be thrown at (phased, held, shielded, off the table): the bolt fizzles out
+      // harmlessly where it was smacked (thrown props pick another foot when theirs can't be hit: not this one)
+      if (!throwable(f)) {
+        beat(g, { beat: 'boltFizzled', b });
+        return;
+      }
       beat(g, { beat: 'boltReturned', b });
-      // the peel sends it home: a bolt through the projectile system, at the trooper if it can be hit
+      // the peel sends it home: a bolt through the projectile system, at the trooper
       const dmg = g.run.stats.damage;
-      g.throws.launch(Action.Throw(Prop.Bolt, Flight.Straight, Unit.Mult(2), Target.Struck), f.alive ? [f] : [], 0x4ad8ff, (ft, smacks) => {
+      g.throws.launch(Action.Throw(Prop.Bolt, Flight.Straight, Unit.Mult(2), Target.Struck), [f], 0x4ad8ff, (ft, smacks) => {
         if (ft.alive) g.combat.damageFoot(ft, smacks * dmg, ft === f ? 'RETURN FIRE!' : undefined);
       });
     },
