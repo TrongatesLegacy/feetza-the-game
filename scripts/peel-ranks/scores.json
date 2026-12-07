@@ -84,9 +84,7 @@
     "zombie:obsidian",
     "foot:raptor",
     "foot:gull",
-    "foot:penguin",
     "foot:petrified",
-    "foot:shade",
     "zombie:raptor",
     "zombie:gull",
     "zombie:penguin"
@@ -187,6 +185,13 @@
     "hero:ghostofsparta",
     "zombie:satyr"
    ]
+  },
+  "themedLeftovers": {
+   "abilities": [
+    "foot:penguin",
+    "foot:shade"
+   ],
+   "how": "the themed leftovers (.claude/plans/themed-leftovers.md): both re-measured as meta.shieldCap was, on 32 seeds (seeds 1-32, the same setup) beside its fixed panel of 48, each run a percentile among the panel on its seed, placed by the panel fit (score = 0.016 + 1.058 x percentile, R2 0.836: the same fit re-derived). Belly Slide unchanged: 0.424 +- 0.049 (its first 8-seed measure, 0.203, was low luck and an older game: seeds 1-8 alone now give 0.327). Pass Through 0.287 +- 0.035 as it was (20% chance, chain x1); 30% x1 0.314; 30% x1.5 0.472; kept 30% x1.25: 0.374 +- 0.032. A full measure replaces it."
   }
  },
  "abilities": {
@@ -1021,9 +1026,9 @@
    "n": 8
   },
   "foot:penguin": {
-   "score": 0.2029,
-   "wave": 8.875,
-   "n": 8
+   "score": 0.424,
+   "wave": 14.3,
+   "n": 32
   },
   "foot:pete": {
    "score": 0.4159,
@@ -1121,9 +1126,9 @@
    "n": 8
   },
   "foot:shade": {
-   "score": 0.248,
-   "wave": 9.5,
-   "n": 8
+   "score": 0.374,
+   "wave": 11.4,
+   "n": 32
   },
   "foot:shieldmaiden": {
    "score": 0.7772,

@@ -2314,8 +2314,8 @@ export const ABILITIES: Record<string, Ability> = {
     'Pass Through',
     [
       Effect.OnSmack(
-        Unit.Chance(20),
-        Action.Chain(Unit.Mult(1), Unit.Count(3), Target.Smacked()),
+        Unit.Chance(30),
+        Action.Chain(Unit.Mult(1.25), Unit.Count(3), Target.Smacked()),
       ),
       Effect.OnKill(
         Unit.Chance(20),
