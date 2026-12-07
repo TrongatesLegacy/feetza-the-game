@@ -131,7 +131,9 @@ export interface ShieldData {
   cap?: Count;
   /** Only pizzas with no shield right now (.Bare). */
   bare?: boolean;
-  /** Only every n-th time its trigger fires (.EveryNth): the rest of the trigger's actions every time. */
+  /** Only every n-th time its trigger fires (.EveryNth): the rest of the trigger's actions every time. One a trigger:
+   *  the count is its source's, so two in one trigger would each count every firing twice. Not the trigger's own
+   *  .Nth(n, flag), which counts a pizza perk's moments in that pizza's flags. */
   nth?: Count;
 }
 

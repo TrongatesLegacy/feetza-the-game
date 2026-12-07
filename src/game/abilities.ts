@@ -37,8 +37,9 @@
 // - Stomp shields: no peel may make the table invincible. A grant's Count stays small, and anything that can fire
 //   more than once a wave (a meter, a stomp, a timer, a kill) takes a lever that fits its idea (.claude/plans/
 //   shield-cap.md): .Cap(Unit.Count(n)) a pizza each wave (its words say the cap), .Bare (only unshielded pizzas),
-//   .EveryNth(Unit.Count(n)) (the slam button counts it), or a slower meter (.Speed). A wave's start already fires
-//   once a wave (shields start each wave afresh), so it needs none.
+//   .EveryNth(Unit.Count(n)) (the slam button counts it; on the ability's own part only), or a slower meter (.Speed). A
+//   wave's start already fires once a wave (shields start each wave afresh), so it needs none. The effects audit checks
+//   the declared ones; a hand-built move's own shields (runFx) need their lever by hand (Shield of Liberty's .Cap).
 
 import type { Stats } from '../data/upgrades';
 import { slamPrompt } from '../systems/gamepad';

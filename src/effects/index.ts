@@ -29,6 +29,9 @@
 // - Order is part of the rules: triggers on a moment run in the order they're listed (a pizza's in
 //   src/data/perkOrder.ts), and gameplay draws (ctx.roll, rng.play) land where they are. Looks draw from crand().
 // - Words: every kind's describe() is player-ready card text; npm run golden checks hand-written text against it.
+// - Stomp shields have levers so a peel's never pile up (Action.Shield(…).Cap(n) a pizza each wave, .Bare, .EveryNth(n):
+//   src/effects/actions.ts ShieldData, their bookkeeping src/effects/shieldLevers.ts); a peel's how-to is at the top of
+//   src/game/abilities.ts.
 
 import { EveryEffect } from './every';
 import type { EffectCtx, KindSpec } from './kind';

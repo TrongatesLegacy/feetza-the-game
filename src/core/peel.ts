@@ -11,7 +11,7 @@ import type { AnyEvent } from '../effects/events';
 import { styleFor, type LookData } from '../effects/looks';
 import { Rule } from '../effects/rule';
 import { markFoot, pickEnh } from '../effects/status';
-import { nthFires, shieldRoom, shieldTaken } from '../effects/shieldLevers';
+import { forgetShields, nthFires, PEEL_SOURCES, shieldMaxFirst, shieldRoom, shieldTaken } from '../effects/shieldLevers';
 import type { FootTargetData } from '../effects/targets';
 import { PEEL_SLAM, abilityFor, abilityKey, usesMeter, type Ability } from '../game/abilities';
 import { setNemesisPeel } from '../game/nemesis';
@@ -447,6 +447,8 @@ export class Peel<F extends FootState, P extends PizzaState> {
         const wave = g.run.wave;
         const room = (p: P) => shieldRoom(p.flags, src, wave, e);
         const open = ps.filter((p) => room(p) > 0);
+        // (the pizzas it passes over: capped before this grant)
+        const capped = ps.filter((p) => room(p) === 0);
         const list = e.to.to === 'everyPizza' ? open : weakest(open);
         for (const p of list) {
           const n = room(p);
@@ -454,9 +456,8 @@ export class Peel<F extends FootState, P extends PizzaState> {
           if (e.cap !== undefined) shieldTaken(p.flags, src, wave, n);
           g.look.peelFx(PeelFx.Shield, { x: p.x, y: p.surfaceY - 40, color });
         }
-        // a capped grant with nowhere left to go fizzles: MAX on the pizzas it passed over
-        const capped = ps.filter((p) => room(p) === 0);
-        for (const p of e.to.to === 'everyPizza' ? capped : list.length ? [] : weakest(capped)) g.look.peelFx(PeelFx.ShieldMax, { x: p.x, y: p.surfaceY - 40 });
+        // a capped grant with nowhere left to go fizzles: MAX on the pizzas it passed over, once a wave each
+        for (const p of e.to.to === 'everyPizza' ? capped : list.length ? [] : weakest(capped)) if (shieldMaxFirst(p.flags, src, wave)) g.look.peelFx(PeelFx.ShieldMax, { x: p.x, y: p.surfaceY - 40 });
         break;
       }
       case 'freshen': {
@@ -605,8 +606,7 @@ export class Peel<F extends FootState, P extends PizzaState> {
     g.ability = id !== 'classic' ? abilityFor(id) : null;
     this.syncBus(true);
     g.run.super = 0;
-    // (a new ability counts its every-n-th from the start)
-    delete g.run.nthCounts.peel;
+    this.shieldsAfresh();
     this.abilitySet(id);
     this.slamless(!!g.ability && !usesMeter(g.ability));
     g.build.recompute();
@@ -615,11 +615,20 @@ export class Peel<F extends FootState, P extends PizzaState> {
     g.look.peelSwapped(id, g.ability);
   }
 
+  /** A new ability's shield levers start afresh: its every-n-th counts and its caps this wave (src/effects/shieldLevers.ts). */
+  private shieldsAfresh(): void {
+    const g = this.g;
+    for (const src of PEEL_SOURCES) {
+      delete g.run.nthCounts[src];
+      for (const p of g.pizzas) forgetShields(p.flags, src);
+    }
+  }
+
   /** Shape-Shift (Martian Mozzarella): play as another peel for a while (null: back to the hero). */
   swapAbility(id: string | null): void {
     const g = this.g;
     g.ability = id ? abilityFor(id) : abilityFor(g.peelId);
-    delete g.run.nthCounts.peel;
+    this.shieldsAfresh();
     g.look.abilityReady(g.ability, id ?? g.peelId);
     g.look.borrowedLook(id);
     setSlamMode(g.ability);

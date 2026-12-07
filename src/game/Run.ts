@@ -465,8 +465,8 @@ export class Run {
   /** Consumables bought and waiting to trigger. */
   armed: string[] = [];
   super = 0;
-  /** An every-n-th action's count so far (Action.Shield(…).EveryNth), by its source ('peel': the peel's ability; a
-   *  topping proc's id): the slam button shows the peel's. */
+  /** An every-n-th action's count so far (Action.Shield(…).EveryNth), by its source ('peel': the peel's ability;
+   *  'ability': its passive part; 'proc:<id>': a topping's proc): the slam button shows the peel's. */
   nthCounts: Record<string, number> = {};
   rerollCost = REROLL_BASE;
   reheatUses = 0;

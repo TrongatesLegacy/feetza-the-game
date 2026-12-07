@@ -118,12 +118,17 @@ function runnerProblems(who: string, list: readonly EffectData[], peel: boolean)
  *  moment but a wave's start (which comes once, and shields start each wave afresh) needs a lever: a cap a pizza each
  *  wave, bare pizzas only, every n-th firing, or a meter at half speed or slower. */
 const SLOW_METER = 0.5;
-function shieldProblems(who: string, list: readonly EffectData[]): string[] {
+function shieldProblems(who: string, list: readonly EffectData[], own: EffectData | null): string[] {
   const out: string[] = [];
   for (const e of list) {
-    if (!('actions' in e) || e.kind === 'waveStart') continue;
+    if (!('actions' in e)) continue;
+    const shields = actionsIn(e.actions).filter((a) => a.a === 'shield');
+    // (the slam button counts the ability's own every-n-th; a passive part's would count unseen)
+    if (e !== own && shields.some((a) => a.nth)) out.push(`${who} ${e.kind}: an every-n-th shield on a passive part (only the ability's own part can count)`);
+    if (shields.filter((a) => a.nth).length > 1) out.push(`${who} ${e.kind}: two every-n-th shields in one trigger share one count`);
+    if (e.kind === 'waveStart') continue;
     const slow = e.kind === 'charged' && e.speed !== undefined && e.speed <= SLOW_METER;
-    for (const a of actionsIn(e.actions)) if (a.a === 'shield' && a.cap === undefined && !a.bare && !a.nth && !slow) out.push(`${who} ${e.kind}: its shields can pile up over a long wave (give it .Cap, .Bare, .EveryNth or a slower meter)`);
+    for (const a of shields) if (a.cap === undefined && !a.bare && !a.nth && !slow) out.push(`${who} ${e.kind}: its shields can pile up over a long wave (give it .Cap, .Bare, .EveryNth or a slower meter)`);
   }
   return out;
 }
@@ -240,7 +245,7 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
       out.rows.peels.push({ id, name: a.name, effects: list.length, kinds: kindsOf(list) });
       if (!list.some(doesSomething)) out.noEffects.peels.push(id);
       out.runners.push(...runnerProblems(`peel ${id}`, a.effects, true));
-      out.runners.push(...shieldProblems(`peel ${id}`, a.effects));
+      out.runners.push(...shieldProblems(`peel ${id}`, a.effects, a.main));
       adapt(`peel ${id}`, list);
       g.core.ability = a;
       const v: BuildView = g.statsView();
