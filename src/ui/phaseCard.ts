@@ -1,7 +1,7 @@
 // The phase intro card (src/game/phaseCards.ts): the boss and its phase, a picture row (the boss's portrait, then
-// each thing to hit in a gold HIT THIS ring with its hit count, and anything to watch out for in red), and three
-// short lines: what's happening, what to hit, and what happens if you don't. Pictures are drawn from the game's
-// own textures, so they match what's on the table.
+// each thing to hit in a gold HIT THIS ring with its hit count, anything to watch out for in red, and the crew the
+// boss brings under a plain CREW flag), and three short lines: what's happening, what to hit, and what happens if you
+// don't. Pictures are drawn from the game's own textures, so they match what's on the table.
 
 import { FOOT_BY_ID } from '../data/feet';
 import { footPortraitURL, textureCanvas } from '../game/assets';
@@ -38,12 +38,12 @@ function picture(c: ResolvedPhaseCard, s: CardShow, i: number): HTMLElement | nu
   if (foot && !FOOT_BY_ID[foot]) return null;
   const art = foot ? portrait(footPortraitURL(foot), s.tint) : textureCanvas(s.key, PIC, PIC, c.art[s.key], s.tint);
   if (!art) return null;
-  const kind = s.watch ? 'watch' : 'hit';
+  const kind = s.watch ? 'watch' : s.crew ? 'crew' : 'hit';
   return h(
     'figure',
     { class: `pc-pic ${kind}`, style: `--i:${i}` },
-    h('span', { class: 'pc-flag' }, s.watch ? 'WATCH OUT' : 'HIT THIS'),
-    h('div', { class: 'pc-well' }, h('i', { class: 'pc-ring' }), art, s.hits && s.hits > 1 && !s.watch ? h('b', { class: 'pc-count', 'aria-label': `${s.hits} hits` }, `×${s.hits}`) : null),
+    h('span', { class: 'pc-flag' }, kind === 'watch' ? 'WATCH OUT' : kind === 'crew' ? 'CREW' : 'HIT THIS'),
+    h('div', { class: 'pc-well' }, h('i', { class: 'pc-ring' }), art, s.hits && s.hits > 1 && kind === 'hit' ? h('b', { class: 'pc-count', 'aria-label': `${s.hits} hits` }, `×${s.hits}`) : null),
     h('figcaption', {}, s.label),
   );
 }

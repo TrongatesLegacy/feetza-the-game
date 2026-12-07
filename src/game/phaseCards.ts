@@ -21,6 +21,7 @@ export interface CardShow {
   label: string;
   hits?: number;
   watch?: boolean;
+  crew?: boolean;
   tint?: number;
 }
 
@@ -69,7 +70,7 @@ export function phaseCardFor(id: string, phase: number, phases: number, heat: He
     what: clean(c?.what ? onHeat(c.what, heat) : (does ?? info)),
     hit: clean(c?.hit ? onHeat(c.hit, heat) : (answer ?? 'Keep smacking it')),
     miss: c?.miss ? clean(onHeat(c.miss, heat)) : undefined,
-    show: (c?.show ?? []).map((s) => ({ key: s.key, label: s.label, hits: typeof s.hits === 'function' ? s.hits(h) : s.hits, watch: s.watch, tint: s.tint })),
+    show: (c?.show ?? []).map((s) => ({ key: s.key, label: s.label, hits: typeof s.hits === 'function' ? s.hits(h) : s.hits, watch: s.watch, crew: s.crew, tint: s.tint })),
     icon: c?.icon ?? (enraged ? '🔥' : '⚔️'),
     art: b.cardArt?.() ?? {},
   };

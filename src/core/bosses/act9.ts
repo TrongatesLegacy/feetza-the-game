@@ -20,7 +20,7 @@ import type { PizzaState } from '../pizza';
 import { rng, shuffle } from '../rng';
 import { Bin } from './act2b';
 import type { FightGame } from './beats';
-import { type Brain, type PhaseCard, Every } from './brain';
+import { type Brain, type PhaseCard, type PhaseShow, Every } from './brain';
 import { type Prop, type PropState, type Takeover, dropOn, heat, hitProp, laneOf, mark, rnd, shield, takeLane, throwAtPeel } from './kit';
 import { SAFE_TOP, enterArena, leaveArena, once } from './nzkit';
 
@@ -593,6 +593,8 @@ const medusa = (): Brain<G> => {
         show: [
           { key: 'p9_mirror', label: 'Mirror', hits: 3 },
           { key: 'p9_stone', label: 'Stone pizza', watch: true },
+          // (her crew, BOSS_CREW: the heroes who met her eye)
+          { key: '@foot:petrified', label: 'Petrified Feet', crew: true },
         ],
       },
       {
@@ -1028,9 +1030,17 @@ const TITAN_CARD: Record<Titan | 'hades', PhaseCard> = {
 /** A Titan's health, as a share of Hades's. */
 const TITAN_HP = [0.1, 0.12, 0.13, 0.14, 0.15];
 
+/** On the fight's first card, whichever phase that is: the shades of his crew (BOSS_CREW), drifting up with his
+ *  skeletons. */
+const HADES_CREW: PhaseShow = { key: '@foot:shade', label: 'Shade Slippers', crew: true };
+
 function hadesPlan(phases: number): { order: (Titan | null)[]; names: string[]; info: string[]; cards: PhaseCard[] } {
   const order = TITANS_FOR[Math.max(1, Math.min(4, phases))];
-  return { order, names: order.map((t) => TITAN_INFO[t ?? 'hades'][0]), info: order.map((t) => TITAN_INFO[t ?? 'hades'][1]), cards: order.map((t) => TITAN_CARD[t ?? 'hades']) };
+  const cards = order.map((t, i) => {
+    const c = TITAN_CARD[t ?? 'hades'];
+    return i === 0 ? { ...c, show: [...(c.show ?? []), HADES_CREW] } : c;
+  });
+  return { order, names: order.map((t) => TITAN_INFO[t ?? 'hades'][0]), info: order.map((t) => TITAN_INFO[t ?? 'hades'][1]), cards };
 }
 
 /** The rift a Titan climbs out of (its chains snap on the way). */

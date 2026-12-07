@@ -453,3 +453,19 @@
   font-size: 0.86em;
   gap: 0.8em;
 }
+
+/* CREW: the feet the boss brings to the fight, not this move's target: a quiet cream ring that doesn't turn or pulse */
+.phasecard .pc-pic.crew .pc-flag {
+  color: var(--ink);
+  background: var(--cream);
+}
+
+.phasecard .pc-pic.crew .pc-ring {
+  border: 0.18em solid rgba(255, 246, 226, 0.55);
+  box-shadow: none;
+  animation: none;
+}
+
+.phasecard .pc-pic.crew .pc-ring::after {
+  content: none;
+}

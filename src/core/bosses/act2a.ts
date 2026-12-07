@@ -1270,7 +1270,11 @@ const kraken = (): Brain<G> => {
         what: 'It hurls water at the pizza below it',
         hit: 'Smack each splash before it lands',
         miss: 'That pizza loses a slice and some freshness',
-        show: [{ key: 'p_snowball', label: 'Splash', hits: 1, tint: 0x5ab8ff }],
+        show: [
+          { key: 'p_snowball', label: 'Splash', hits: 1, tint: 0x5ab8ff },
+          // (its crew, BOSS_CREW: the gulls follow it in off the pier)
+          { key: '@foot:gull', label: 'Seagull Feet', crew: true },
+        ],
       },
       {
         what: 'A huge tentacle grabs a pizza to drag it under',

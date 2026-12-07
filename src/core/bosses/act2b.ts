@@ -653,7 +653,11 @@ const yeti = (): Brain<G> => {
         what: 'It drops icicles on the pizza below it',
         hit: 'Smack each icicle as it falls',
         miss: 'That pizza’s perk freezes for a while',
-        show: [{ key: 'p_icicle', label: 'Icicle', hits: 1 }],
+        show: [
+          { key: 'p_icicle', label: 'Icicle', hits: 1 },
+          // (its crew, BOSS_CREW: the penguins waddle down with its party)
+          { key: '@foot:penguin', label: 'Penguin Paddlers', crew: true },
+        ],
       },
       {
         what: 'It hurls snowballs at your peel',
