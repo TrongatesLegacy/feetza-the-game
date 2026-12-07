@@ -135,21 +135,21 @@ const peelName = (name: string) => (/\bPeel$/.test(name) ? name : `${name} Peel`
 
 /** Golden Crust peels (not shiny). */
 export const GOLDEN: [string, string, number, Plain][] = [
-  ['marble', 'Marble Slab', 400, { shape: 'square', base: '#efe9e2', pattern: 'marble', pc: '#7a7a8a', handle: '#c7ccd4' }],
-  ['copper', 'Copper Pan', 600, { shape: 'round', base: '#c8743a', pattern: 'plain', pc: '#ffd2a8', metal: true, handle: '#3a2a20' }],
-  ['neon', 'Neon Night', 900, { shape: 'paddle', base: '#1a1030', pattern: 'circuit', pc: '#3ae8ff', handle: '#ff4fa3' }],
+  ['marble', 'Marble Slab', 900, { shape: 'square', base: '#efe9e2', pattern: 'marble', pc: '#7a7a8a', handle: '#c7ccd4' }],
+  ['copper', 'Copper Pan', 400, { shape: 'round', base: '#c8743a', pattern: 'plain', pc: '#ffd2a8', metal: true, handle: '#3a2a20' }],
+  ['neon', 'Neon Night', 600, { shape: 'paddle', base: '#1a1030', pattern: 'circuit', pc: '#3ae8ff', handle: '#ff4fa3' }],
   ['obsidian', 'Obsidian', 1200, { shape: 'oval', base: '#1d1a24', pattern: 'marble', pc: '#8a7ad8', metal: true, handle: '#2a2430' }],
 ];
 
 /** The jewellery set: shiny, bought with Golden Crusts. */
 export const JEWELS: [string, string, number, Plain][] = [
   ['silver', 'Sterling Silver', 800, { shape: 'round', base: '#c9cfd8', pattern: 'facets', pc: '#7a8494', metal: true, handle: '#e8edf2', studs: '#ffffff' }],
-  ['gold', 'Solid Gold', 1500, { shape: 'spade', base: '#ffc93a', pattern: 'facets', pc: '#b07a10', metal: true, handle: '#ffd23f', studs: '#fff4b0' }],
-  ['ruby', 'Ruby Crown', 2000, { shape: 'spade', base: '#c8102e', pattern: 'gems', pc: '#ffd23f', gem: '#ff4d6d', metal: true, handle: '#ffd23f', studs: '#ffd23f' }],
-  ['sapphire', 'Sapphire Tide', 2000, { shape: 'oval', base: '#1f4fbf', pattern: 'gems', pc: '#e8edf2', gem: '#5fa8ff', metal: true, handle: '#c9cfd8', studs: '#e8edf2' }],
-  ['emerald', 'Emerald Isle', 2000, { shape: 'square', base: '#128a4a', pattern: 'gems', pc: '#ffd23f', gem: '#5fe89a', metal: true, handle: '#ffd23f', studs: '#ffd23f' }],
-  ['amethyst', 'Amethyst Dream', 2500, { shape: 'round', base: '#7a3ac8', pattern: 'facets', pc: '#e0c8ff', metal: true, handle: '#c9cfd8', studs: '#e0c8ff' }],
-  ['pearl', 'Pearl Diver', 3000, { shape: 'oval', base: '#f4efe8', pattern: 'bubbles', pc: '#c8b8d8', metal: true, handle: '#e8e2d6', studs: '#ffffff' }],
+  ['gold', 'Solid Gold', 2000, { shape: 'spade', base: '#ffc93a', pattern: 'facets', pc: '#b07a10', metal: true, handle: '#ffd23f', studs: '#fff4b0' }],
+  ['ruby', 'Ruby Crown', 2500, { shape: 'spade', base: '#c8102e', pattern: 'gems', pc: '#ffd23f', gem: '#ff4d6d', metal: true, handle: '#ffd23f', studs: '#ffd23f' }],
+  ['sapphire', 'Sapphire Tide', 3000, { shape: 'oval', base: '#1f4fbf', pattern: 'gems', pc: '#e8edf2', gem: '#5fa8ff', metal: true, handle: '#c9cfd8', studs: '#e8edf2' }],
+  ['emerald', 'Emerald Isle', 1500, { shape: 'square', base: '#128a4a', pattern: 'gems', pc: '#ffd23f', gem: '#5fe89a', metal: true, handle: '#ffd23f', studs: '#ffd23f' }],
+  ['amethyst', 'Amethyst Dream', 2000, { shape: 'round', base: '#7a3ac8', pattern: 'facets', pc: '#e0c8ff', metal: true, handle: '#c9cfd8', studs: '#e0c8ff' }],
+  ['pearl', 'Pearl Diver', 2000, { shape: 'oval', base: '#f4efe8', pattern: 'bubbles', pc: '#c8b8d8', metal: true, handle: '#e8e2d6', studs: '#ffffff' }],
   ['diamond', 'Chef’s Diamond', 5000, { shape: 'spade', base: '#d8f6ff', pattern: 'facets', pc: '#7ad0ff', metal: true, handle: '#e8edf2', studs: '#ffffff' }],
   ['sunstone', 'Sunstone Supreme', 20000, { shape: 'round', base: '#ffb02a', pattern: 'facets', pc: '#c8580c', metal: true, handle: '#ffd23f', studs: '#fff4b0' }],
 ];

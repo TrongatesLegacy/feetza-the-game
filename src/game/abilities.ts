@@ -464,11 +464,12 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.Charged(
         Meter.Press,
-        Action.Damage(Unit.Mult(14), Target.All).Knock(Unit.Amount(1200)),
+        Action.Damage(Unit.Mult(24), Target.All).Knock(Unit.Amount(1200)),
+        Action.Stun(Unit.Seconds(3), Target.All),
         Action.Burn(Unit.Mult(1.5), Unit.Seconds(3), Target.All),
         Action.Shield(Unit.Count(1), Target.EveryPizza).Cap(Unit.Count(3)),
         Action.Tips(Unit.Amount(60)),
-      ),
+      ).Speed(Unit.Mult(2)),
     ],
     Look.Fire(Colour.Orange),
   ),
