@@ -37,7 +37,7 @@
 // - Each run is scored against every other ability's same run on its seed, as a percentile (0 the worst, 1 the best);
 //   the two blended by their weights (half each: meta.blend says why), and an ability's score is the blend's mean over
 //   the seeds. Percentiles, so one lucky or disastrous seed can't swamp the rest. A run whose wave never ends (the bot
-//   unable to finish it in 10 minutes: stalled) counts as far as it got, alive; scores.json lists them.
+//   unable to finish it in 10 minutes: stalled) counts as far as it got (ranked as a death on that wave would be); scores.json lists them.
 // - Grades within a role, by rank among its abilities (CUTOFFS): the top 10% S, then A (20%), B (40%), C (20%) and
 //   D (the last 10%). EX, above S, is the plan's "the God Peel and the best hero peels": the God Peel always, then
 //   the hero peels that score in the top EX_TOP of every ability, best first, EX_COUNT in all. (The very top of the
@@ -130,17 +130,29 @@ const measured = keys;
 /** A setup's runs in the file (an older setup's runs in the same file are left alone; the early rows written before
  *  the late run was added carry no `run` or `from`). */
 const ofSetup = (r, u) => r.heat === u.heat && (r.from ?? 0) === u.from && r.to === u.to;
-const readRuns = (u) =>
+const readRuns = (u) => [
+  ...(
   existsSync(RUNS)
     ? readFileSync(RUNS, 'utf8')
         .split('\n')
         .filter(Boolean)
         .map((l) => JSON.parse(l))
         .filter((r) => ofSetup(r, u))
-    : [];
+        // (one row a key and seed: a row written twice, by two measures at once or a hand edit, keeps its last)
+        .reduce((by, r) => by.set(`${r.key}|${r.seed}`, r), new Map())
+    : new Map()
+  ).values(),
+];
 
 if (!gradeOnly) {
   mkdirSync(dirname(RUNS), { recursive: true });
+  // (--remeasure a,b: drop those abilities' runs first, after their numbers change; a resumed measure otherwise keeps
+  // the old runs of a peel that's since got stronger or weaker)
+  const again = new Set(String(arg('remeasure', '')).split(',').filter(Boolean));
+  if (again.size && existsSync(RUNS)) {
+    const kept = readFileSync(RUNS, 'utf8').split('\n').filter((l) => l && !again.has(JSON.parse(l).key));
+    writeFileSync(RUNS, kept.map((l) => l + '\n').join(''));
+  }
   const done = new Set(SETUPS.flatMap((u) => readRuns(u).map((r) => `${u.run}|${r.key}|${r.seed}`)));
   // (seed by seed, both runs of an ability together: a measure stopped part way has whole seeds to look at)
   const jobs = [];
@@ -148,6 +160,7 @@ if (!gradeOnly) {
     for (const key of measured) for (const u of SETUPS) if (!done.has(`${u.run}|${key}|${seed}`)) jobs.push({ key, seed, u });
   // (--limit N: only the first N runs, a trial)
   if (arg('limit')) jobs.splice(Number(arg('limit')));
+  const trial = arg('limit') !== undefined;
   console.log(`Peel ranks: ${measured.length} abilities × ${SEEDS} seeds × ${SETUPS.length} runs; ${jobs.length} runs to play on ${WORKERS} workers`);
   const { NodeTab, bundleSim } = await import('../sim/node.mjs');
   const simDir = mkdtempSync(join(tmpdir(), 'feetza-peel-ranks-sim-'));
@@ -170,7 +183,7 @@ if (!gradeOnly) {
           if (r.outcome === 'error') throw new Error(r.error ?? r.outcome);
           const lost = r.waves.reduce((n, w) => n + (w.lost ?? 0), 0);
           const tips = r.waves.reduce((n, w) => n + (w.shop?.earned ?? 0), 0);
-          // (a run whose wave never ends, the bot unable to finish it in 10 minutes, counts as far as it got: alive)
+          // (a run whose wave never ends, the bot unable to finish it in 10 minutes, counts as far as it got, ranked as a death on that wave would be)
           if (r.outcome === 'stalled') console.log(`  ${key} seed ${seed} (${u.run}): stalled at wave ${r.wave} (${String(r.stall?.screen ?? '').split('\n')[0]})`);
           row = { key, seed, run: u.run, heat: u.heat, ...(u.from ? { from: u.from } : {}), to: u.to, dead: r.outcome === 'dead', ...(r.outcome === 'stalled' ? { stalled: true } : {}), wave: r.wave, lost, tips };
         } catch (e) {
@@ -190,6 +203,10 @@ if (!gradeOnly) {
   } finally {
     for (const t of tabs) await t.close().catch(() => {});
     rmSync(simDir, { recursive: true, force: true });
+  }
+  if (trial) {
+    console.log('A --limit trial: measured only, the scores and grades are left as they were.');
+    process.exit(0);
   }
 }
 
@@ -328,12 +345,20 @@ if (gradeOnly) {
     process.exit(1);
   }
   scores = JSON.parse(readFileSync(SCORES, 'utf8'));
+  const same = Array.isArray(scores.meta?.runs) && scores.meta.runs.length === SETUPS.length && SETUPS.every((u, i) => ofSetup(scores.meta.runs[i], u));
+  if (!same) {
+    console.error(`${SCORES} is from an older measure (other runs): re-measure (run without --grade-only).`);
+    process.exit(1);
+  }
 } else {
   const runsBy = Object.fromEntries(SETUPS.map((u) => [u.run, readRuns(u).filter((r) => r.seed <= SEEDS && measured.includes(r.key))]));
   const rows = rowsOf(runsBy);
-  const missing = measured.filter((k) => !rows.some((r) => r.key === k));
+  // every ability on every seed 1..SEEDS, both runs: a part-played seed would rank its abilities among only those that
+  // reached it, and an ability short of seeds would average fewer (a stopped measure, a --limit trial, an errored run)
+  const have = new Set(SETUPS.flatMap((u) => runsBy[u.run].map((r) => `${u.run}|${r.key}|${r.seed}`)));
+  const missing = measured.filter((k) => SETUPS.some((u) => Array.from({ length: SEEDS }, (_, i) => i + 1).some((sd) => !have.has(`${u.run}|${k}|${sd}`))));
   if (missing.length) {
-    console.error(`Not measured yet (or every run errored): ${missing.length} abilities, ${missing.slice(0, 10).join(', ')}…`);
+    console.error(`Not measured on every seed 1-${SEEDS} (stopped part way, a trial, or a run errored): ${missing.length} abilities, ${missing.slice(0, 10).join(', ')}…; finish the measure, or pass --seeds with the seeds every ability has.`);
     process.exit(1);
   }
   const { m } = scoresOf(rows);
