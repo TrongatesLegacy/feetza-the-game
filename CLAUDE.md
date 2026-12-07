@@ -1,8 +1,17 @@
 # Feetza: project rules
 
+## Working fast
+
+- **Sim budget:** 2 min a command, 10 min an item; more needs Tron's OK. `npm run sim`, `sim:bench` and the peel-ranks script take `--budget <min>` (2 by default): they print their estimate, refuse to start over it and stop cleanly at it, keeping what finished. Shrink the job (fewer runs, waves or heats, a later `--from`) before raising it.
+- **No polling:** no `sleep` loops on a job. Anything over about 2 minutes runs in the background and you wait for its notification.
+- **Checks:** `npm run check:fast` (about 25 s: incremental tsc, eslint on the changed files, core:node) while working; the full `npm run check` once before the final commit.
+- **Balance changes:** `npm run sim:bench -- --from W --waves N --heat h` plays 6 fixed seeds before (main) and after (your checkout), seed by seed. Start a few waves before the change shows. Peels: `node scripts/peel-ranks/run.mjs --remeasure <keys>` measures only those.
+- **Screenshots:** `npm run shot -- "/?dev…" --name x [--js "<code>"]` saves `x-desk.png` and `x-phone.png` with `F.layout()` and `F.contrast()`, and shuts its own Vite and Chrome down. Use a new name every time.
+- **Reviewers** run one after another, in the foreground, read-only, after the final commit; they don't re-sim.
+
 ## Run `npm run check` before merging
 
-Every change runs `npm run check` (typecheck, the lint rules and their tests, the core run in Node with no Phaser or page (`npm run core:node`), the golden check: stats, card text, the effects audit, item roles and the content check, and the parity check: a seed plays the same run in Node as in the browser, `npm run sim:parity`) and, for anything gameplay, `npm run sim:repeat`. The balance sim (`npm run sim`) plays in Node by default; `--chrome` plays the real page. Fix layout with `npx eslint --fix <files>` on the files you changed; never run a whole-repo formatter.
+`npm run check:fast` while you work; `npm run check` once before the final commit. The full check runs typecheck, the lint rules and their tests, the core run in Node with no Phaser or page (`npm run core:node`), the golden check (stats, card text, the effects audit, item roles and the content check) and the parity check (a seed plays the same run in Node as in the browser, `npm run sim:parity`). Golden and parity run only when a file they depend on changed since main; the check says what it skipped and why, and `CHECK_ALL=1` runs everything. For anything gameplay, also run `npm run sim:repeat`. The balance sim (`npm run sim`) plays in Node by default; `--chrome` plays the real page. Fix layout with `npx eslint --fix <files>` on the files you changed; never run a whole-repo formatter.
 
 The how-tos live as comments where you'd make the change: a peel ability at the top of `src/game/abilities.ts`, a pizza at `src/data/pizzaDefs.ts`, a Legendary at `src/game/legendary.ts`, a topping at `src/data/toppingDefs.ts`, the effect vocabulary at `src/effects/index.ts`, a fight at `src/core/bosses/fights.ts`, gameplay rules at `src/core/game.ts`, peels at `buildPeelDefs()` in `src/data/peelDefs.ts` (their looks in `src/game/peels.ts`), art packs at `scripts/prebuild/run.mjs`, sounds at `scripts/real-sfx/build.py`.
 

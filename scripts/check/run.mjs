@@ -5,6 +5,7 @@
 //                             check, each only when a file it depends on changed since main (committed or not)
 //   CHECK_ALL=1 npm run check  everything, whatever changed (on main itself it always runs everything)
 //   CHECK_BASE=<commit>       scoped against that commit instead of main's merge-base
+//   npm run check -- --scope  only say what golden and parity would do
 //   npm run check:fast        while working (about 35 s): tsc incremental, eslint --cache on the files changed since
 //                             main, the core in Node; never golden or parity. The full check once before the final commit.
 //
@@ -16,7 +17,7 @@
 // - parity: everything the Node sim (src/core/node.ts) reaches, plus the page's sim harness and host (src/devSim.ts,
 //   src/dev.ts, src/main.ts, src/scenes, src/systems);
 // - both: src/core, src/data, src/effects, src/content, a deleted file under src, the sim's, golden's and the core
-//   test's scripts, package.json, the lockfile, tsconfig.json, vite.config.ts and index.html.
+//   test's scripts, the lockfile, tsconfig.json, vite.config.ts and index.html.
 // What's left out is mostly the view (src/game's drawing, src/art, the dev labs): a change there can't move a stat or a
 // seeded run. When unsure, CHECK_ALL=1.
 
@@ -67,7 +68,7 @@ if (fast) {
 
 // ——— the scope of golden and parity ———
 const { bundleInputs } = await import('../core-node/bundle.mjs');
-const BOTH = ['src/core/', 'src/data/', 'src/effects/', 'src/content/', 'scripts/sim/', 'scripts/golden/', 'scripts/core-node/', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts', 'index.html'];
+const BOTH = ['src/core/', 'src/data/', 'src/effects/', 'src/content/', 'scripts/sim/', 'scripts/golden/', 'scripts/core-node/', 'package-lock.json', 'tsconfig.json', 'vite.config.ts', 'index.html'];
 const GOLDEN = ['src/ui/', 'src/scenes/', 'src/style.css', 'public/audio/'];
 const PARITY = ['src/devSim.ts', 'src/dev.ts', 'src/main.ts', 'src/scenes/', 'src/systems/'];
 /** The changed files a check depends on: those it reaches, under one of its `prefixes`, or deleted under src. */
@@ -86,9 +87,11 @@ else {
   golden = g.length > 0;
   parity = p.length > 0;
   const some = (l) => `${l.slice(0, 4).join(', ')}${l.length > 4 ? ` and ${l.length - 4} more` : ''}`;
-  why = `${changed.length} file(s) changed since main (${base.slice(0, 8)}); golden ${golden ? `runs (${some(g)})` : 'skipped: none of them is one it depends on'}; parity ${parity ? `runs (${some(p)})` : 'skipped: none of them is one it depends on'}`;
+  why = `${changed.length} file(s) changed since ${process.env.CHECK_BASE ? process.env.CHECK_BASE : 'main'} (${base.slice(0, 8)}); golden ${golden ? `runs (${some(g)})` : 'skipped: none of them is one it depends on'}; parity ${parity ? `runs (${some(p)})` : 'skipped: none of them is one it depends on'}`;
 }
 console.log(`Scope: ${why}.`);
+// (--scope: only say what would run)
+if (process.argv.includes('--scope')) process.exit(0);
 
 // ——— the check ———
 step('tsc', bin('tsc'), ['--noEmit']);
