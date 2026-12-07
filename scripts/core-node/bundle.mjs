@@ -5,6 +5,7 @@
 //
 //   import { bundleCore } from './bundle.mjs';
 //   const file = await bundleCore('src/core/node.ts', outDir);   // an ES module to import()
+//   const files = await bundleInputs(['src/devGolden.ts']);     // every file the entries reach (npm run check's scope)
 
 import { globSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -38,23 +39,18 @@ function expandGlobs(file, src) {
   return imports.join('\n') + '\n' + out;
 }
 
-/** Bundle `entry` (a path from the repo's root) for Node into `outDir`; returns the bundle's path. Fails on an import
- *  of Phaser or of a Vite virtual module, with the chain of imports that reached it. */
-export async function bundleCore(entry, outDir) {
-  mkdirSync(outDir, { recursive: true });
-  const outfile = join(outDir, 'core.mjs');
-  const banned = [];
-  await build({
-    entryPoints: [join(ROOT, entry)],
-    bundle: true,
-    platform: 'node',
-    format: 'esm',
-    target: 'node22',
-    outfile,
-    metafile: true,
-    sourcemap: 'inline',
-    logLevel: 'silent',
-    tsconfig: join(ROOT, 'tsconfig.json'),
+/** esbuild's options for the core's bundle of `entries`: Phaser's and Vite's virtual modules' imports listed in
+ *  `banned` (and left empty). */
+const options = (entries, banned) => ({
+  entryPoints: entries.map((e) => join(ROOT, e)),
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  metafile: true,
+  logLevel: 'silent',
+  tsconfig: join(ROOT, 'tsconfig.json'),
+  absWorkingDir: ROOT,
     // (as Vite's dev server has it, where the sim and the golden check run: the rules' own dev checks are on)
     define: { 'import.meta.env': JSON.stringify({ DEV: true, PROD: false, MODE: 'node', SSR: false, BASE_URL: '/' }) },
     // (the art's own pictures, sounds and styles are never loaded in Node)
@@ -75,7 +71,23 @@ export async function bundleCore(entry, outDir) {
         },
       },
     ],
-  }).then((r) => {
+});
+
+/** Every file (from the repo's root) that `entries` reach, as the core's bundle reaches them (eager globs expanded;
+ *  Phaser and the virtual modules left out: their names listed as `phaser`, `virtual:…`). Nothing is written. */
+export async function bundleInputs(entries) {
+  const banned = [];
+  const r = await build({ ...options(entries, banned), write: false, outdir: join(ROOT, '.bundle-inputs') });
+  return [...new Set([...Object.keys(r.metafile.inputs).filter((f) => !f.startsWith('banned:')), ...banned.map((b) => b.what)])].sort();
+}
+
+/** Bundle `entry` (a path from the repo's root) for Node into `outDir`; returns the bundle's path. Fails on an import
+ *  of Phaser or of a Vite virtual module, with the chain of imports that reached it. */
+export async function bundleCore(entry, outDir) {
+  mkdirSync(outDir, { recursive: true });
+  const outfile = join(outDir, 'core.mjs');
+  const banned = [];
+  await build({ ...options([entry], banned), outfile, sourcemap: 'inline' }).then((r) => {
     if (!banned.length) return;
     // the chain from the entry to each importer of a banned module
     const inputs = r.metafile.inputs;

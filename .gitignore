@@ -18,3 +18,6 @@ __pycache__/
 # pre-built art packs (npm run prebuild, which npm run build runs first)
 public/packs/
 .prebuild/
+
+# tool caches (npm run check:fast: tsc incremental, eslint --cache; npm run shot)
+.cache/
