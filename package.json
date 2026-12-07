@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Feetza \u2014 stop the feet from stomping the pizza. A browser arcade roguelike.",
+  "description": "Feetza — stop the feet from stomping the pizza. A browser arcade roguelike.",
   "scripts": {
     "dev": "vite",
     "prebuild": "tsc --noEmit && node scripts/prebuild/run.mjs",
@@ -15,6 +15,7 @@
     "sim": "node scripts/sim/run.mjs",
     "sim:repeat": "node scripts/sim/repeat.mjs",
     "sim:parity": "node scripts/sim/parity.mjs",
+    "sim:bench": "node scripts/sim/bench.mjs",
     "golden": "node scripts/golden/run.mjs",
     "lint": "eslint src scripts tools",
     "lint:test": "node tools/eslint/effects.test.js",

@@ -9,7 +9,8 @@
 // runs die early finishes well inside it; a hero or god peel, a casual or idle bot, or a busy machine can take longer.
 //
 // Measured (one run's real time ÷ waves played): Mild waves 1-10 0.14 s a wave, Regular 0.18, Extra Hot 0.31; a kit
-// start at 40 to 45 Mild 0.28, Hot 0.73; at 80 to 85 Mild 0.30, Hot 0.36-0.87, Inferno 0.78. So a wave costs about
+// start at 36 to 42 Extra Hot 0.45-1.2 (a boss wave), at 40 to 45 Mild 0.28, Hot 0.73; at 80 to 85 Mild 0.30, Hot 0.36-0.87,
+// Inferno 0.78; at 80 to 90 Extra Hot 0.65 (the peel ranks' late run). So a wave costs about
 // 0.14 s at wave 1 rising to 0.29 s by wave 40 (then flat), times the heat's factor below.
 
 /** Real seconds a wave, one worker, Mild: at wave 1 and from wave 40 on (linear between). */
@@ -17,7 +18,7 @@ const WAVE_S_FIRST = 0.14;
 const WAVE_S_DEEP = 0.29;
 const DEEP_FROM = 40;
 /** The heat's factor on a wave's cost. */
-const HEAT_FACTOR = { mild: 1, regular: 1.3, hot: 2.5, extrahot: 2.4, inferno: 2.8 };
+const HEAT_FACTOR = { mild: 1, regular: 1.3, hot: 2.6, extrahot: 3, inferno: 3.2 };
 /** Real seconds a run costs besides its waves (a fresh copy of the core, the kit or the start). */
 const RUN_S = 0.3;
 /** Real seconds to start (bundling the core, the workers' first imports). */
