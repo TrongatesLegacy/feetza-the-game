@@ -50,10 +50,12 @@ function picture(c: ResolvedPhaseCard, s: CardShow, i: number): HTMLElement | nu
 
 /** The card's panel. `ok` closes it; `off` closes it and turns phase cards off. */
 export function phaseCardPanel(c: ResolvedPhaseCard, ok: () => void, off: () => void): HTMLElement {
-  // the crew stands with the boss, before the arrow: who it brings, not what to hit
-  const shows = c.show.slice(0, 3);
-  const crew = shows.filter((s) => s.crew).map((s, i) => picture(c, s, i + 1)).filter((e): e is HTMLElement => !!e);
-  const pics = shows.filter((s) => !s.crew).map((s, i) => picture(c, s, crew.length + i + 1)).filter((e): e is HTMLElement => !!e);
+  // the crew stands with the boss, before the arrow: who it brings, not what to hit. Three pictures at most beside the
+  // boss, wherever the crew sits in `show`: what to hit first, the crew in what room is left
+  const targets = c.show.filter((s) => !s.crew).slice(0, 3);
+  const crewShows = c.show.filter((s) => s.crew).slice(0, 3 - targets.length);
+  const crew = crewShows.map((s, i) => picture(c, s, i + 1)).filter((e): e is HTMLElement => !!e);
+  const pics = targets.map((s, i) => picture(c, s, crew.length + i + 1)).filter((e): e is HTMLElement => !!e);
   // nothing to point at (or its art is missing): the boss and a big icon
   if (!pics.length) pics.push(h('figure', { class: 'pc-pic icon', style: '--i:1' }, h('span', { class: 'pc-flag' }, 'THIS PHASE'), h('div', { class: 'pc-well' }, h('span', { class: 'pc-emoji', 'aria-hidden': 'true' }, c.icon)), h('figcaption', {}, c.name.toLowerCase())));
   const portrait = h(
