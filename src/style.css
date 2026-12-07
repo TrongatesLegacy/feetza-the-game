@@ -965,6 +965,57 @@ body.reduced-motion .slam .furnace * {
   letter-spacing: 0.08em;
 }
 
+/* an ability that shields every n-th time it fires: its count as pips on a tab over the button (Hud.setNth); the
+   tab glows when the next time is the one that shields */
+.slam .nth {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: -1.1em;
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  gap: 0.22em;
+  padding: 0.22em 0.45em;
+  border-radius: 1em;
+  background: #1d2a33;
+  border: 0.16em solid var(--ink);
+  box-shadow: 0 0.15em 0 var(--ink);
+  pointer-events: none;
+}
+
+.slam .nth.on {
+  display: flex;
+}
+
+.slam .nth svg {
+  width: 0.95em;
+  height: 1.05em;
+  margin-right: 0.08em;
+}
+
+.slam .nth svg path {
+  fill: #8ff0ff;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+
+.slam .nth b {
+  width: 0.62em;
+  height: 0.62em;
+  border-radius: 50%;
+  background: #47555e;
+  border: 0.1em solid var(--ink);
+}
+
+.slam .nth b.lit {
+  background: #8ff0ff;
+}
+
+.slam .nth.next {
+  box-shadow: 0 0.15em 0 var(--ink), 0 0 0.8em 0.15em rgba(143, 240, 255, 0.8);
+}
+
 /* passive abilities: the ring shows the timer (or nothing); never pulses */
 .slam.passive {
   cursor: default;

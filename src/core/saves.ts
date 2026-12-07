@@ -32,6 +32,7 @@ export class Saves<F extends FootState, P extends PizzaState> {
       cooldowns: { ...r.cooldowns },
       armed: [...r.armed],
       super: r.super,
+      nthCounts: { ...r.nthCounts },
       rerollCost: r.rerollCost,
       healCost: this.g.shop.healCost,
       reviveCost: 120,
@@ -93,6 +94,7 @@ export class Saves<F extends FootState, P extends PizzaState> {
     r.cooldowns = { ...s.cooldowns };
     r.armed = [...s.armed];
     r.super = s.super;
+    r.nthCounts = { ...(s.nthCounts ?? {}) };
     r.rerollCost = s.rerollCost;
     this.g.shop.healCost = s.healCost;
     // (saves from before per-pizza rebakes: the old climbing price shows whether one was bought)

@@ -56,7 +56,7 @@ export const ChargedEffect = effectKind('charged', make, {
     const full: TriggerData = e.meter === Meter.Auto ? { ...e, when: e.when ? Cond.All(Cond.AutoSlam, e.when) : Cond.AutoSlam } : e;
     play.on(GameEvent.Slam, (ev) => void fireTrigger(full, play, ev), e.scope);
   },
-  describe: (e, words: Words = 'card') => `${e.meter === Meter.Auto ? 'Fires by itself when the meter fills' : '{slam} when the meter is full'}: ${describeActs(e.actions, words)}`,
+  describe: (e, words: Words = 'card') => `${e.meter === Meter.Auto ? 'Fires by itself when the meter fills' : '{slam} when the meter is full'}: ${describeActs(e.actions, words, 'charged')}`,
   scale: (e) => e,
   tags: (e) => triggerTags(TriggerKind.Charged, e),
 });

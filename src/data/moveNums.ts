@@ -60,7 +60,7 @@ export const MOVE_N = {
   darkFalls: nums({ sec: Num.Seconds(18), slow: Num.Percent(35), every: Num.Seconds(1.6), out: Num.Mult(2.5), back: Num.Mult(2.5), half: Num.Mult(1.5) }),
   heatVisionPrime: nums({ hit: Num.Mult(12), stun: Num.Seconds(1.5) }),
   suitUpInfinity: nums({ second: Num.Mult(2), sweep: Num.Mult(15) }),
-  shieldLiberty: nums({ bounces: Num.Count(16), hit: Num.Mult(3) }),
+  shieldLiberty: nums({ bounces: Num.Count(16), hit: Num.Mult(3), cap: Num.Count(2) }),
   webSymbiote: nums({ every: Num.Seconds(0.7), held: Num.Seconds(2), hit: Num.Mult(1) }),
   lassoQueen: nums({ feet: Num.Count(3), stun: Num.Seconds(1.5), mark: Num.Mult(3), sec: Num.Seconds(8) }),
   holdTheLine: nums({ sec: Num.Seconds(10) }),

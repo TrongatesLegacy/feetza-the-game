@@ -111,6 +111,82 @@
     "sunstone"
    ],
    "how": "the crust ladder (.claude/plans/crust-peel-ladder.md): the Classic, the twelve crust peels and Sunstone Supreme re-measured after their retune on 32 seeds (seeds 1-32, the same setup), beside the same panel of 48 already-measured abilities on the same 32 seeds; each run a percentile among the panel on its seed, placed on this measure's scale by a straight-line fit of the panel's scores on their panel percentiles over seeds 1-8 (R2 0.985). Judged on the 32-seed mean. A full measure replaces it."
+  },
+  "shieldCap": {
+   "abilities": [
+    "boss:immortalbrute",
+    "boss:zeus",
+    "foot:dwarfboot",
+    "foot:quack",
+    "foot:shieldmaiden",
+    "hero:shieldofliberty",
+    "pearl",
+    "pizza:bifrostrainbow",
+    "pizza:burrata",
+    "pizza:calzone",
+    "pizza:cathedralcrust",
+    "pizza:granite",
+    "pizza:marshmallow",
+    "pizza:sandcastlecitadel",
+    "pizza:sandcastlesundae",
+    "pizza:untouchable",
+    "sunstone",
+    "ultra:crownjewel",
+    "zombie:dwarfboot",
+    "zombie:quack",
+    "zombie:shieldmaiden"
+   ],
+   "how": "the shield peels' levers (.claude/plans/shield-cap.md): each changed ability re-measured on 32 seeds (seeds 1-32, the same setup) beside a fixed panel of 48 already-measured abilities spread evenly over the score range (none of them shields, none estimated or on the crust ladder: panel), each run a percentile among the panel on its seed (the share of the panel's runs it beats, ties half), placed on this measure's scale by a straight line fitted on the panel's scores on their panel percentiles over seeds 1-8 (score = 0.016 + 1.058 x percentile, R2 0.836). Judged on the 32-seed mean (about +-0.04). A full measure replaces it.",
+   "panel": [
+    "foot:immortal",
+    "hero:nike",
+    "foot:fireside",
+    "pizza:labyrinthlasagne",
+    "pizza:nduja",
+    "pizza:embershade",
+    "pizza:golden",
+    "foot:espresso",
+    "foot:stan",
+    "pizza:midnightslice",
+    "hero:deadpeel",
+    "event:drone",
+    "hero:dionysus",
+    "hero:bragi",
+    "foot:lava",
+    "pizza:marinara",
+    "place:space",
+    "hero:hades",
+    "pizza:lahmacun",
+    "foot:baby",
+    "pizza:unicorn",
+    "boss:jokester",
+    "boss:medusa",
+    "hero:artemis",
+    "zombie:echoclown",
+    "zombie:thief",
+    "pizza:hammushroom",
+    "hero:freya",
+    "zombie:striker",
+    "zombie:berserker",
+    "place:cellar",
+    "zombie:elephant",
+    "hero:baldur",
+    "zombie:bunny",
+    "hero:starlard",
+    "hero:superpeelprime",
+    "zombie:xeno",
+    "zombie:cyclops",
+    "zombie:dad",
+    "boss:ghostfuture",
+    "zombie:echobot",
+    "zombie:waiter",
+    "zombie:skate",
+    "hero:kratos",
+    "zombie:waffle",
+    "zombie:frostgiant",
+    "hero:ghostofsparta",
+    "zombie:satyr"
+   ]
   }
  },
  "abilities": {
@@ -245,9 +321,9 @@
    "n": 8
   },
   "boss:immortalbrute": {
-   "score": 0.6448,
-   "wave": 16.75,
-   "n": 8
+   "score": 0.4972,
+   "wave": 13.9062,
+   "n": 32
   },
   "boss:ironheel": {
    "score": 0.3917,
@@ -410,9 +486,9 @@
    "n": 8
   },
   "boss:zeus": {
-   "score": 0.8394,
-   "wave": 29.5,
-   "n": 8
+   "score": 0.7803,
+   "wave": 27.2188,
+   "n": 32
   },
   "classic": {
    "score": 0.3756,
@@ -655,9 +731,9 @@
    "n": 8
   },
   "foot:dwarfboot": {
-   "score": 0.917,
-   "wave": 37,
-   "n": 8
+   "score": 0.4986,
+   "wave": 18.0938,
+   "n": 32
   },
   "foot:ebonytoe": {
    "score": 0.5655,
@@ -970,9 +1046,9 @@
    "n": 8
   },
   "foot:quack": {
-   "score": 0.9387,
-   "wave": 39,
-   "n": 8
+   "score": 0.5296,
+   "wave": 18.1875,
+   "n": 32
   },
   "foot:rainy": {
    "score": 0.301,
@@ -1050,9 +1126,9 @@
    "n": 8
   },
   "foot:shieldmaiden": {
-   "score": 0.8539,
-   "wave": 31.5,
-   "n": 8
+   "score": 0.7772,
+   "wave": 30.375,
+   "n": 32
   },
   "foot:sidekick": {
    "score": 0.3658,
@@ -1635,9 +1711,9 @@
    "n": 8
   },
   "hero:shieldofliberty": {
-   "score": 0.699,
-   "wave": 18.875,
-   "n": 8
+   "score": 0.4328,
+   "wave": 14.0625,
+   "n": 32
   },
   "hero:silverslicer": {
    "score": 0.3499,
@@ -1840,8 +1916,8 @@
    "n": 32
   },
   "pearl": {
-   "score": 0.9298,
-   "wave": 38.25,
+   "score": 0.834,
+   "wave": 39.875,
    "n": 32
   },
   "pizza:anniversary": {
@@ -1870,9 +1946,9 @@
    "n": 8
   },
   "pizza:bifrostrainbow": {
-   "score": 0.7749,
-   "wave": 31.375,
-   "n": 8
+   "score": 0.6053,
+   "wave": 24.375,
+   "n": 32
   },
   "pizza:bigtoppie": {
    "score": 0.3469,
@@ -1920,9 +1996,9 @@
    "n": 8
   },
   "pizza:burrata": {
-   "score": 0.9444,
-   "wave": 38.375,
-   "n": 8
+   "score": 0.4624,
+   "wave": 17.8438,
+   "n": 32
   },
   "pizza:cajun": {
    "score": 0.2654,
@@ -1935,9 +2011,9 @@
    "n": 8
   },
   "pizza:calzone": {
-   "score": 0.9391,
-   "wave": 39,
-   "n": 8
+   "score": 0.4934,
+   "wave": 15.9375,
+   "n": 32
   },
   "pizza:capricciosa": {
    "score": 0.4405,
@@ -1950,9 +2026,9 @@
    "n": 8
   },
   "pizza:cathedralcrust": {
-   "score": 0.8335,
-   "wave": 28.75,
-   "n": 8
+   "score": 0.5757,
+   "wave": 18.75,
+   "n": 32
   },
   "pizza:caviar": {
    "score": 0.2394,
@@ -2160,9 +2236,9 @@
    "n": 8
   },
   "pizza:granite": {
-   "score": 0.8206,
-   "wave": 29.75,
-   "n": 8
+   "score": 0.542,
+   "wave": 18.9062,
+   "n": 32
   },
   "pizza:greek": {
    "score": 0.4458,
@@ -2270,9 +2346,9 @@
    "n": 8
   },
   "pizza:marshmallow": {
-   "score": 0.8869,
-   "wave": 31.75,
-   "n": 8
+   "score": 0.4948,
+   "wave": 17.1562,
+   "n": 32
   },
   "pizza:meat": {
    "score": 0.411,
@@ -2510,14 +2586,14 @@
    "n": 8
   },
   "pizza:sandcastlecitadel": {
-   "score": 0.8583,
-   "wave": 28.375,
-   "n": 8
+   "score": 0.5551,
+   "wave": 21.5,
+   "n": 32
   },
   "pizza:sandcastlesundae": {
-   "score": 0.8735,
-   "wave": 30,
-   "n": 8
+   "score": 0.7696,
+   "wave": 27.6875,
+   "n": 32
   },
   "pizza:seafood": {
    "score": 0.5832,
@@ -2695,9 +2771,9 @@
    "n": 8
   },
   "pizza:untouchable": {
-   "score": 0.8878,
-   "wave": 33,
-   "n": 8
+   "score": 0.4294,
+   "wave": 16.125,
+   "n": 32
   },
   "pizza:valhallafeast": {
    "score": 0.3224,
@@ -2875,8 +2951,8 @@
    "n": 32
   },
   "sunstone": {
-   "score": 0.9648,
-   "wave": 39.5,
+   "score": 0.8791,
+   "wave": 33.2188,
    "n": 32
   },
   "topping:saffroncrown": {
@@ -2895,9 +2971,9 @@
    "n": 8
   },
   "ultra:crownjewel": {
-   "score": 0.952,
-   "wave": 36.375,
-   "n": 8
+   "score": 0.7731,
+   "wave": 26.4688,
+   "n": 32
   },
   "ultra:goldfeather": {
    "score": 0.6846,
@@ -3085,9 +3161,9 @@
    "n": 8
   },
   "zombie:dwarfboot": {
-   "score": 0.9545,
-   "wave": 39,
-   "n": 8
+   "score": 0.8492,
+   "wave": 34.0625,
+   "n": 32
   },
   "zombie:ebonytoe": {
    "score": 0.727,
@@ -3345,9 +3421,9 @@
    "n": 8
   },
   "zombie:quack": {
-   "score": 0.9594,
-   "wave": 39,
-   "n": 8
+   "score": 0.9032,
+   "wave": 37.875,
+   "n": 32
   },
   "zombie:rainy": {
    "score": 0.6129,
@@ -3420,9 +3496,9 @@
    "n": 8
   },
   "zombie:shieldmaiden": {
-   "score": 0.9502,
-   "wave": 38.75,
-   "n": 8
+   "score": 0.9938,
+   "wave": 38.5,
+   "n": 32
   },
   "zombie:sidekick": {
    "score": 0.7727,

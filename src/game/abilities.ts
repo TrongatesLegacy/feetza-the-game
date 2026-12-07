@@ -34,6 +34,11 @@
 //   Says.Move(MOVE_N.x, '…').Passive(…), …passive); one with no button NoButton(name, Move.X, look, says). A zombified foot's peel is built from its
 //   foot's ability plus the zombie perk, so a new zombifiable foot needs nothing more here.
 // - The game reads what it needs from the declaration once (kind, seconds, chance, charge, colour…): never by name.
+// - Stomp shields: no peel may make the table invincible. A grant's Count stays small, and anything that can fire
+//   more than once a wave (a meter, a stomp, a timer, a kill) takes a lever that fits its idea (.claude/plans/
+//   shield-cap.md): .Cap(Unit.Count(n)) a pizza each wave (its words say the cap), .Bare (only unshielded pizzas),
+//   .EveryNth(Unit.Count(n)) (the slam button counts it), or a slower meter (.Speed). A wave's start already fires
+//   once a wave (shields start each wave afresh), so it needs none.
 
 import type { Stats } from '../data/upgrades';
 import { slamPrompt } from '../systems/gamepad';
@@ -286,6 +291,13 @@ export function usesMeter(a: Ability): boolean {
   return a.kind === 'active' || a.kind === 'auto';
 }
 
+/** How often an ability's shield goes off when it's every n-th time (Action.Shield(…).EveryNth): its n, or 0. The slam
+ *  button counts it (Run.nthCounts.peel). */
+export function shieldNth(a: Ability): number {
+  for (const x of a.acts) if (x.a === 'shield' && x.nth) return x.nth;
+  return 0;
+}
+
 /** The Classic Peel's Peel Slam (src/core/peel.ts slam): `base + perDamage × smack damage` to every foot, knocked back
  *  `knock`, its meter filling at `charge` the usual speed (src/core/combat.ts). Its entry in ABILITIES (what Act 10 and
  *  a Shape-Shift back to the Classic read) says ×10 a smack: the same hit at the starting smack damage (10). The crust
@@ -417,10 +429,20 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Zap(Colour.Purple),
   ),
+  // (a pearl grows back on every pizza that's lost its shield, up to 12 a wave, and the oyster's nacre mends the weakest:
+  // cover all through an ordinary wave, never a pile, and a long boss wave wears through it. It had 20 shields a pizza
+  // at each wave's start: .claude/plans/shield-cap.md)
   pearl: Ability(
     'Pearl Shell',
     [
-      Effect.WaveStart(Action.Shield(Unit.Count(20), Target.EveryPizza)),
+      Effect.Every(
+        Unit.Seconds(0.5),
+        Action.Shield(Unit.Count(1), Target.EveryPizza).Bare.Cap(Unit.Count(12)),
+      ),
+      Effect.Every(
+        Unit.Seconds(2),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+      ),
     ],
     Look.Heal(Colour.White),
   ),
@@ -443,7 +465,7 @@ export const ABILITIES: Record<string, Ability> = {
         Meter.Press,
         Action.Damage(Unit.Mult(14), Target.All).Knock(Unit.Amount(1200)),
         Action.Burn(Unit.Mult(1.5), Unit.Seconds(3), Target.All),
-        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Shield(Unit.Count(1), Target.EveryPizza).Cap(Unit.Count(3)),
         Action.Tips(Unit.Amount(60)),
       ),
     ],
@@ -679,7 +701,7 @@ export const ABILITIES: Record<string, Ability> = {
       Effect.Charged(
         Meter.Press,
         Action.Damage(Unit.Mult(10), Target.All).Knock(Unit.Amount(1000)),
-        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Shield(Unit.Count(1), Target.EveryPizza).Cap(Unit.Count(3)),
         Action.Tips(Unit.Amount(50)),
       ).Speed(Unit.Mult(0.95)),
     ],
@@ -1687,7 +1709,7 @@ export const ABILITIES: Record<string, Ability> = {
   'foot:quack': Ability(
     'Duck and Cover',
     [
-      Effect.OnStomp(Action.Shield(Unit.Count(1), Target.WeakestPizza)),
+      Effect.OnStomp(Action.Shield(Unit.Count(1), Target.WeakestPizza).EveryNth(Unit.Count(2))),
       Effect.Every(
         Unit.Seconds(6),
         Action.Throw(Prop.Duck, Flight.Lob, Unit.Mult(1), Target.Random(Unit.Count(1)), Action.Stun(Unit.Seconds(1), Target.Struck)),
@@ -2767,7 +2789,7 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.OnStomp(
         Action.Damage(Unit.Mult(4), Target.Stomper()),
-        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza).EveryNth(Unit.Count(2)),
       ),
     ],
     Look.Burst(Colour.Gold),
@@ -3200,7 +3222,7 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.OnStomp(
         Action.Knock(Unit.Amount(1300), Target.Stomper()),
-        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza).EveryNth(Unit.Count(2)),
       ),
     ],
     Look.Wind(Colour.Pink),
@@ -3429,7 +3451,7 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.OnStomp(
         Action.Heal(Unit.Count(1), Target.WeakestPizza),
-        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza).Cap(Unit.Count(2)),
       ),
     ],
     Look.Heal(Colour.White),
@@ -3647,7 +3669,7 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.OnStomp(
         Action.Knock(Unit.Amount(1400), Target.Stomper()),
-        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza).EveryNth(Unit.Count(2)),
       ),
     ],
     Look.Wind(Colour.White),
@@ -3965,7 +3987,7 @@ export const ABILITIES: Record<string, Ability> = {
       Effect.Charged(
         Meter.Press,
         Action.Freeze(Unit.Seconds(2), Target.All),
-        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Shield(Unit.Count(1), Target.EveryPizza).EveryNth(Unit.Count(2)),
       ).Speed(Unit.Mult(0.9)),
     ],
     Look.Burst(Colour.Granite),
@@ -4021,7 +4043,7 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.Charged(
         Meter.Press,
-        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Shield(Unit.Count(1), Target.EveryPizza).Bare,
         Action.Knock(Unit.Amount(1100), Target.All),
         Action.Damage(Unit.Mult(4), Target.All),
       ).Speed(Unit.Mult(0.9)),
@@ -4323,7 +4345,7 @@ export const ABILITIES: Record<string, Ability> = {
         Action.Knock(Unit.Amount(1300), Target.Stomper()),
         Action.Stun(Unit.Seconds(1.5), Target.Stomper()),
         Action.Damage(Unit.Mult(3), Target.Stomper()),
-        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza).EveryNth(Unit.Count(2)),
       ),
     ],
     Look.Slam(Colour.Sand),
@@ -4409,7 +4431,7 @@ export const ABILITIES: Record<string, Ability> = {
         Meter.Press,
         Action.Stun(Unit.Seconds(2), Target.All),
         Action.Damage(Unit.Mult(4), Target.All),
-        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Shield(Unit.Count(1), Target.EveryPizza).EveryNth(Unit.Count(2)),
       ).Speed(Unit.Mult(0.9)),
     ],
     Look.Slam(Colour.Lilac),
@@ -4528,7 +4550,7 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.Charged(
         Meter.Press,
-        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Shield(Unit.Count(1), Target.EveryPizza).Cap(Unit.Count(2)),
         Action.Heal(Unit.Count(1), Target.EveryPizza),
         Action.Damage(Unit.Mult(3), Target.All),
         Action.Slow(Unit.Percent(30), Unit.Seconds(2), Target.All),
@@ -4913,7 +4935,7 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.Every(
         Unit.Seconds(9),
-        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza).Bare,
         Action.Knock(Unit.Amount(650), Target.Front(Unit.Count(2))),
       ),
     ],
@@ -4952,7 +4974,7 @@ export const ABILITIES: Record<string, Ability> = {
     'Rune-Forged',
     [
       Effect.OnStomp(
-        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza).EveryNth(Unit.Count(2)),
         Action.Damage(Unit.Mult(2.5), Target.Stomper(Unit.Px(160))),
         Action.Stun(Unit.Seconds(0.8), Target.Stomper(Unit.Px(160))),
       ),
@@ -5351,7 +5373,7 @@ export const ABILITIES: Record<string, Ability> = {
         Meter.Press,
         Action.Damage(Unit.Mult(7), Target.All).Knock(Unit.Amount(400)),
         Action.Stun(Unit.Seconds(1.5), Target.All),
-        Action.Shield(Unit.Count(1), Target.EveryPizza),
+        Action.Shield(Unit.Count(1), Target.EveryPizza).Bare,
       ).Speed(Unit.Mult(0.9)),
       Effect.Every(
         Unit.Seconds(7),
@@ -5429,7 +5451,7 @@ export const ABILITIES: Record<string, Ability> = {
       ),
       Effect.OnKill(
         Unit.Chance(15),
-        Action.Shield(Unit.Count(1), Target.WeakestPizza),
+        Action.Shield(Unit.Count(1), Target.WeakestPizza).Cap(Unit.Count(1)),
       ),
     ],
     Look.Wind(Colour.Iron),

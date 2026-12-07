@@ -444,6 +444,9 @@ function slotsRow(sl: NonNullable<ShopState['slots']>, pull: (pay: 'tips' | 'cru
   return row;
 }
 
+/** The shield beside the every-n-th pips (Hud.setNth). */
+const SHIELD_PIP = '<svg viewBox="0 0 20 22"><path d="M10 1 L18 4 V10 C18 15.5 14.5 19.5 10 21 C5.5 19.5 2 15.5 2 10 V4 Z"/></svg>';
+
 class Hud {
   root: HTMLElement;
   private score = h('div', { class: 'score' }, '0');
@@ -481,6 +484,9 @@ class Hud {
    *  they stop (src/game/momentum.ts). No ring and no numbers: the slam's own charge is the yellow ring outside. */
   private furnace = furnaceEl();
   private lastMomentum = -1;
+  /** An ability that shields only every n-th time it fires: its count, as pips over the slam button (setNth). */
+  private nth = h('div', { class: 'nth', 'aria-hidden': 'true' });
+  private lastNth = '';
   private owned = h('div', { class: 'owned' });
   private toasts = h('div', { class: 'toasts' });
   private tutorialEl: HTMLElement | null = null;
@@ -500,6 +506,7 @@ class Hud {
     this.boss.append(h('div', { class: 'bossname' }, this.bossName, this.bossPhase), h('div', { class: 'track' }, this.bossTrail, this.bossHp, this.bossNotches), this.boss2, this.bossMove);
     this.slam.innerHTML = '<span>PEEL<br>SLAM<small class="kb">SPACE</small><small class="pd" data-glyph="X">X</small></span>';
     this.slam.prepend(this.furnace);
+    this.slam.append(this.nth);
     this.slam.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       this.onSlam();
@@ -612,6 +619,7 @@ class Hud {
     if (!name) {
       this.slam.innerHTML = '<span>PEEL<br>SLAM<small class="kb">SPACE</small><small class="pd" data-glyph="X">X</small></span>';
       this.slam.prepend(this.furnace);
+      this.slam.append(this.nth);
       this.slam.classList.remove('ability', 'passive');
       this.slam.setAttribute('aria-label', 'Peel Slam');
       return;
@@ -623,9 +631,22 @@ class Hud {
     const size = Math.min(1, 5 / longest, 2.4 / words.length);
     this.slam.innerHTML = `<span><b class="an" style="font-size:${size.toFixed(2)}em">${words.join('<br>')}</b>${passive ? `<small class="pk">${kind}</small>` : '<small class="kb">SPACE</small><small class="pd" data-glyph="X">X</small>'}</span>`;
     this.slam.prepend(this.furnace);
+    this.slam.append(this.nth);
     this.slam.classList.add('ability');
     this.slam.classList.toggle('passive', passive);
     this.slam.setAttribute('aria-label', name);
+  }
+
+  /** The every-n-th count of an ability's shield (Action.Shield(…).EveryNth): `of` pips over the slam button, `done`
+   *  of them lit; it glows when the next time it fires is the one that shields. of 0: none. */
+  setNth(of: number, done: number): void {
+    const key = `${of}:${done}`;
+    if (key === this.lastNth) return;
+    this.lastNth = key;
+    this.nth.classList.toggle('on', of > 0);
+    this.nth.classList.toggle('next', of > 0 && done === of - 1);
+    if (!of) return;
+    this.nth.innerHTML = `${SHIELD_PIP}${Array.from({ length: of }, (_, i) => `<b class="${i < done ? 'lit' : ''}"></b>`).join('')}`;
   }
 
   setSuper(frac: number): void {

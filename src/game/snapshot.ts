@@ -41,6 +41,8 @@ export interface RunSnapshot {
   /** Consumables bought and waiting to trigger (Pizza Angel, Emergency Dough, Leftovers Box). */
   armed: string[];
   super: number;
+  /** Every-n-th actions' counts (Run.nthCounts; older saves: none). */
+  nthCounts?: Record<string, number>;
   rerollCost: number;
   healCost: number;
   /** Old saves: the climbing rebake price (rebakes now go by the pizza's own price). */

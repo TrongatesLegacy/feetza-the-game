@@ -118,7 +118,7 @@ export function fullAction(f: ActionData): string {
     case 'heal':
       return `heal ${pizzas(f.to, f.n)}`;
     case 'shield':
-      return `give ${f.to.to === 'everyPizza' ? 'every pizza' : 'your weakest pizza'} ${f.n > 1 ? `${f.n} stomp shields` : 'a stomp shield'}`;
+      return shieldWords(f);
     case 'freshen':
       return f.to.to === 'everyPizza' ? `+${f.n} freshness on every pizza` : `+${f.n} freshness on your stalest pizza`;
     case 'tips':
@@ -195,6 +195,20 @@ export function pizzaAction(f: ActionData, same: boolean, k = 1, enhanced = fals
   }
 }
 
+/** "give every unshielded pizza a stomp shield (up to 2 a pizza each wave)": a capped one says its cap, an uncapped one
+ *  says nothing of caps. (Every n-th is said by the list: describeActs.) */
+function shieldWords(f: Extract<ActionData, { a: 'shield' }>): string {
+  const every = f.to.to === 'everyPizza';
+  const whom = every ? (f.bare ? 'every unshielded pizza' : 'every pizza') : f.bare ? 'your weakest unshielded pizza' : 'your weakest pizza';
+  const cap = f.cap === undefined ? '' : ` (up to ${f.cap} a pizza each wave)`;
+  return `give ${whom} ${f.n > 1 ? `${f.n} stomp shields` : 'a stomp shield'}${cap}`;
+}
+
+/** What a trigger's every-n-th action counts, by the trigger's kind ("every 3rd stomp"; a meter's or a timer's: "time"). */
+const NTH_NOUN: Record<string, string> = { onStomp: 'stomp', onKill: 'kill', onSmack: 'smack', waveStart: 'wave' };
+/** An action that goes off only every n-th time its trigger fires (Action.Shield(…).EveryNth), led by its count. */
+const nthLed = (f: ActionData, text: string, kind?: string) => ('nth' in f && f.nth ? `every ${nth(f.nth)} ${NTH_NOUN[kind ?? ''] ?? 'time'}, ${text}` : text);
+
 const dpsM = (f: Extract<ActionData, { a: 'burn' }>) => (f.dps.d === 'smack' ? f.dps.m : f.dps.n);
 
 function tipsWords(f: Extract<ActionData, { a: 'tips' }>): string {
@@ -233,18 +247,18 @@ function otherWords(f: ActionData, words: Words): string {
 const sameAt = (a: ActionData, b: ActionData | undefined) => !!b && 'at' in a && 'at' in b && typeof a.at === 'object' && typeof b.at === 'object' && 'to' in a.at && 'to' in b.at && JSON.stringify(a.at) === JSON.stringify(b.at);
 
 /** A trigger's actions in words: a card's join "…, then them"; the Peel Locker's say each once. */
-export function describeActs(list: readonly ActionData[], words: Words = 'card', _kind?: string): string {
+export function describeActs(list: readonly ActionData[], words: Words = 'card', kind?: string): string {
   if (words === 'full') {
     const parts: string[] = [];
     for (const f of list) {
-      const t = fullAction(f);
+      const t = nthLed(f, fullAction(f), kind);
       if (t && !parts.includes(t)) parts.push(t);
     }
     return parts.join(', then ');
   }
   const one = words === 'pizza' ? pizzaAction : cardAction;
   return list
-    .map((f, i) => one(f, sameAt(f, list[i - 1])))
+    .map((f, i) => nthLed(f, one(f, sameAt(f, list[i - 1])), kind))
     .filter(Boolean)
     .join(words === 'pizza' ? ', ' : ', then ');
 }

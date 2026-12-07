@@ -103,7 +103,7 @@ export type ActionData =
   | { a: 'chain'; x: Mult; jumps: Count; at: FootTargetData }
   | { a: 'execute'; below: Percent; at: FootTargetData }
   | { a: 'heal'; n: Count; to: PizzaTargetData }
-  | { a: 'shield'; n: Count; to: PizzaTargetData }
+  | ShieldData
   | { a: 'freshen'; n: Count; to: PizzaTargetData }
   | { a: 'tips'; pay: PayData; at: AtData }
   | ThrowData
@@ -119,6 +119,21 @@ export type ActionData =
   | { a: 'otherwise'; acts: ActionData[] }
   | FlyData;
 export type ActionKindId = ActionData['a'];
+
+/** Stomp shields (Action.Shield), with the levers that keep a peel's shields from piling up (src/core/peel.ts runs
+ *  them): at most `cap` a pizza each wave from it, only pizzas with none right now (`bare`), only on every `nth` time
+ *  its trigger fires. */
+export interface ShieldData {
+  a: 'shield';
+  n: Count;
+  to: PizzaTargetData;
+  /** At most this many a pizza each wave from it (.Cap). */
+  cap?: Count;
+  /** Only pizzas with no shield right now (.Bare). */
+  bare?: boolean;
+  /** Only every n-th time its trigger fires (.EveryNth): the rest of the trigger's actions every time. */
+  nth?: Count;
+}
 
 /** How a hit is dealt, as the game files it (src/core/combat.ts DamageOpts: an automatic source counts towards
  *  momentum's automatic damage). Action.Damage's default is the runner's own. */
@@ -196,6 +211,16 @@ interface ThrowMods {
   /** Ropes every foot it hits together for this long. */
   Ties(s: Seconds): this;
 }
+interface ShieldMods {
+  /** At most n shields a pizza each wave from it: a pizza that's had them is passed over (the weakest that can still
+   *  take one gets it), and a grant with nowhere left to go fizzles (MAX on the pizza). Its words say the cap. */
+  Cap(n: Count): this;
+  /** Only pizzas with no shield right now: cover spread over the table, never stacked on one pizza. */
+  readonly Bare: this;
+  /** Only on every n-th time its trigger fires (every 3rd slam, every 2nd stomp); the trigger's other actions go off
+   *  every time. The count shows on the slam button. */
+  EveryNth(n: Count): this;
+}
 const DAMAGE_MODS: DamageMods = {
   Knock(n) {
     return withField(this, 'knock', n);
@@ -224,6 +249,17 @@ const THROW_MODS: ThrowMods = {
   },
   Ties(s) {
     return withField(this, 'tether', s);
+  },
+};
+const SHIELD_MODS: ShieldMods = {
+  Cap(n) {
+    return withField(this, 'cap', n);
+  },
+  get Bare() {
+    return withField(this, 'bare', true);
+  },
+  EveryNth(n) {
+    return withField(this, 'nth', n);
   },
 };
 const withMods = <D extends object, C extends object>(data: D, mods: C): Self<D, C> => Object.assign(Object.create(mods) as C, data);
@@ -263,8 +299,8 @@ export const Action = {
 
   // ——— on pizzas ———
   Heal: kind('heal', (n: Count, to: PizzaTarget): Act => ({ a: 'heal', n, to })),
-  /** Stomp shields. */
-  Shield: kind('shield', (n: Count, to: PizzaTarget): Act => ({ a: 'shield', n, to })),
+  /** Stomp shields (a peel's: .Cap(n) a pizza each wave, .Bare pizzas only, .EveryNth(n) firing). */
+  Shield: kind('shield', (n: Count, to: PizzaTarget) => withMods({ a: 'shield', n, to } as ShieldData, SHIELD_MODS) as ShieldData & Act & ShieldMods),
   /** Freshness back. */
   Freshen: kind('freshen', (n: Count, to: PizzaTarget): Act => ({ a: 'freshen', n, to })),
 

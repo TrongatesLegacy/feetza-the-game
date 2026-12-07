@@ -27,6 +27,8 @@ export const PeelFx = {
   Finished: 'finished',
   /** A pizza's shield up. */
   Shield: 'shield',
+  /** A capped shield with nowhere left to go (Action.Shield(…).Cap): MAX and a dull clink on the pizza. */
+  ShieldMax: 'shieldMax',
   /** A blast going off, and its sound (once for the lot). */
   Blast: 'blast',
   BlastSound: 'blastSound',
@@ -47,6 +49,7 @@ export interface PeelFxData<F = Foot> {
   chain: { x1: number; y1: number; x2: number; y2: number };
   finished: { foot: F };
   shield: { x: number; y: number; color: number };
+  shieldMax: { x: number; y: number };
   blast: { x: number; y: number; r: number };
   blastSound: Record<string, never>;
 }

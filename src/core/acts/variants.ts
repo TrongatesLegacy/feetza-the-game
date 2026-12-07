@@ -406,7 +406,7 @@ registerMoves({
       if (!k.host.inWave()) return;
       const p = [...k.host.pizzas()].filter((q) => !q.dead).sort((a, b) => a.slices / a.maxSlices - b.slices / b.maxSlices)[0];
       if (!p) return;
-      k.host.runFx([Action.Shield(Unit.Count(1), Target.WeakestPizza)], { x: p.x, y: p.surfaceY }, 0xffd23f);
+      k.host.runFx([Action.Shield(Unit.Count(1), Target.WeakestPizza).Cap(Unit.Count(N.cap))], { x: p.x, y: p.surfaceY }, 0xffd23f);
       k.look.quip(p.x, p.surfaceY - 140, 'LIBERTY!', '#ffd23f', 40);
       sfx(k, 'sfx_hero_liberty', 0.6);
     });

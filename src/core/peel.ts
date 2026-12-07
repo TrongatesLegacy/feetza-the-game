@@ -45,6 +45,9 @@ export interface HitRec {
 /** A peel ability's hit is elemental when it's fiery, frosty or zapping (insulated feet take none of it). */
 const elementOf = (vfx: Ability['vfx']): DamageOpts['element'] => (vfx === 'fire' || vfx === 'frost' || vfx === 'zap' ? vfx : undefined);
 
+/** The least time between a timed ability saying its name over the peel, in seconds. */
+const NAME_GAP = 2;
+
 export class Peel<F extends FootState, P extends PizzaState> {
   private readonly g: Game<F, P>;
   /** Where the peel actually is: it trails the pointer while slowed, offset by magnets. */
@@ -65,6 +68,8 @@ export class Peel<F extends FootState, P extends PizzaState> {
   private busFor: Ability | null | undefined = undefined;
   /** While a meter ability's effects run: the feet they reach (for its visual). */
   private hits: Map<F, HitRec> | null = null;
+  /** When a timed or wave-start ability last said its name (the game clock's time). */
+  private namedAt = -99;
 
   constructor(g: Game<F, P>) {
     this.g = g;
@@ -75,6 +80,7 @@ export class Peel<F extends FootState, P extends PizzaState> {
     this.stunT = 0;
     this.slowT = 0;
     this.lastSlam = -99;
+    this.namedAt = -99;
   }
 
   // ——— the peel's place ———
@@ -278,7 +284,9 @@ export class Peel<F extends FootState, P extends PizzaState> {
     } else if (big) {
       // hand-built moves stage their own moment
       this.lastSlam = g.clock.now;
-    } else if (a.kind === 'every' || a.kind === 'wave') {
+    } else if ((a.kind === 'every' || a.kind === 'wave') && g.clock.now - this.namedAt >= NAME_GAP) {
+      // (a quick timer, Pearl Shell's, says its name at most every NAME_GAP seconds)
+      this.namedAt = g.clock.now;
       g.look.peelFx(PeelFx.Named, { name: a.name, color, x: ctx.x ?? this.pos.x, y: ctx.y ?? this.pos.y, big: false });
     }
     // (an ability that fires itself on a timer or a hit is passive: it glances off held shields like a topping)
@@ -428,12 +436,35 @@ export class Peel<F extends FootState, P extends PizzaState> {
         break;
       }
       case 'shield': {
-        const ps = g.alivePizzas();
-        const list = e.to.to === 'everyPizza' ? ps : [...ps].sort((a, b) => a.shieldCharges - b.shieldCharges || a.slices - b.slices).slice(0, 1);
+        // (the levers that keep a peel's shields from piling up, src/effects/actions.ts ShieldData: counted, they're
+        // the ability's or the proc's own, by its tag)
+        const src = tag ?? 'peel';
+        if (e.nth) {
+          const n = (g.run.nthCounts[src] ?? 0) + 1;
+          g.run.nthCounts[src] = n >= e.nth ? 0 : n;
+          if (n < e.nth) break;
+        }
+        const weakest = (list: P[]) => [...list].sort((a, b) => a.shieldCharges - b.shieldCharges || a.slices - b.slices).slice(0, 1);
+        const ps = g.alivePizzas().filter((p) => !e.bare || p.shieldCharges === 0);
+        // a cap: what each pizza has had from it this wave (in its saved flags)
+        const capW = `capW:${src}`;
+        const capN = `capN:${src}`;
+        const had = (p: P) => (p.flags[capW] === g.run.wave ? Number(p.flags[capN] ?? 0) : 0);
+        const room = (p: P) => (e.cap === undefined ? e.n : Math.max(0, Math.min(e.n, e.cap - had(p))));
+        const open = ps.filter((p) => room(p) > 0);
+        const list = e.to.to === 'everyPizza' ? open : weakest(open);
         for (const p of list) {
-          p.setShield(p.shieldCharges + e.n);
+          const n = room(p);
+          p.setShield(p.shieldCharges + n);
+          if (e.cap !== undefined) {
+            p.flags[capW] = g.run.wave;
+            p.flags[capN] = had(p) + n;
+          }
           g.look.peelFx(PeelFx.Shield, { x: p.x, y: p.surfaceY - 40, color });
         }
+        // a capped grant with nowhere left to go fizzles: MAX on the pizzas it passed over
+        const capped = ps.filter((p) => room(p) === 0);
+        for (const p of e.to.to === 'everyPizza' ? capped : list.length ? [] : weakest(capped)) g.look.peelFx(PeelFx.ShieldMax, { x: p.x, y: p.surfaceY - 40 });
         break;
       }
       case 'freshen': {
@@ -582,6 +613,8 @@ export class Peel<F extends FootState, P extends PizzaState> {
     g.ability = id !== 'classic' ? abilityFor(id) : null;
     this.syncBus(true);
     g.run.super = 0;
+    // (a new ability counts its every-n-th from the start)
+    delete g.run.nthCounts.peel;
     this.abilitySet(id);
     this.slamless(!!g.ability && !usesMeter(g.ability));
     g.build.recompute();
@@ -594,6 +627,7 @@ export class Peel<F extends FootState, P extends PizzaState> {
   swapAbility(id: string | null): void {
     const g = this.g;
     g.ability = id ? abilityFor(id) : abilityFor(g.peelId);
+    delete g.run.nthCounts.peel;
     g.look.abilityReady(g.ability, id ?? g.peelId);
     g.look.borrowedLook(id);
     setSlamMode(g.ability);

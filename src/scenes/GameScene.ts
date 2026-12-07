@@ -53,7 +53,7 @@ import { WAVES_PER_STAGE } from '../data/stages';
 import { setSlamMode } from '../game/slamMode';
 import { setRunHeat } from '../game/heatRules';
 import { evictShieldArt, shieldDefOf } from '../game/guardShield';
-import { abilityKindLabel, partOf, usesMeter } from '../game/abilities';
+import { abilityKindLabel, partOf, shieldNth, usesMeter } from '../game/abilities';
 import { styleFor } from '../effects/looks';
 import { levelEffect } from '../effects/procLevel';
 import { randomLineup } from '../core/shop';
@@ -1446,6 +1446,9 @@ export class GameScene extends Phaser.Scene implements Arena {
     const ab = this.core.ability;
     if (!ab || usesMeter(ab)) ui.hud.setSuper(r.super);
     else ui.hud.setSuper(this.core.peelBus.clockFill() ?? 0);
+    // (an ability that shields every n-th time: its count over the slam button)
+    const nth = ab ? shieldNth(ab) : 0;
+    ui.hud.setNth(nth, nth ? (r.nthCounts.peel ?? 0) : 0);
     ui.hud.setMomentum(this.core.momentum.value);
     if (ab && ab.kind !== 'active') this.slamHinted = true;
     if (r.super >= 1 && !this.slamHinted && this.core.waveActive) {
