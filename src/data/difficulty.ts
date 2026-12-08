@@ -49,9 +49,9 @@ export const MOMENTUM = {
 export const DEEP_FROM = 60;
 /** Waves over which the deep ramp reaches its full value (wave 100). */
 export const DEEP_SPAN = 40;
-/** From the wave after this (acts 8–10 on the first time through) the hot heats' crowds lean towards their shield
- *  (Guard) feet, more each wave to wave 100: the heat's lateGuard (src/data/heatEffects.ts). */
-export const LATE_FROM = 70;
+/** From the wave after this (on the first time through) the hot heats' crowds lean towards their shield (Guard) feet,
+ *  more each wave: the heat's lateGuard (src/data/heatEffects.ts). */
+export const LATE_GUARD_FROM = 70;
 
 export const HEATS: Heat[] = [
   { id: 'mild', name: 'Mild', chilis: 1, desc: 'Slower, softer feet. Freshness off.' },

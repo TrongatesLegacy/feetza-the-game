@@ -17,7 +17,7 @@ import type { HeatId } from './difficulty';
 /** The wave crowd's numbers every hot heat shares (Hot, Extra Hot and Inferno each add their hover time and lane
  *  hopping): lanes cap how many feet are on screen, so the hotter heats get their pressure from tempo instead.
  *  `deepHp`: the foot health each wave past DEEP_FROM adds, in percent (Hot's own is steeper); `lateGuard`: how much more
- *  often shield feet come for each wave past LATE_FROM, in percent. */
+ *  often shield feet come for each wave past LATE_GUARD_FROM, in percent. */
 const fullCrowd = (deepHp: number, lateGuard: number): EffectData[] => [
   Effect.Stat(
     Stat.CrowdPerWave,
@@ -54,11 +54,10 @@ const fullCrowd = (deepHp: number, lateGuard: number): EffectData[] => [
     Stat.DeepHp,
     Op.Set(Unit.Percent(deepHp)),
   ),
-  // (late pressure from what comes rather than more health: past Hot's 0.20 its feet would outlast Extra Hot's, and
-  // Hot's late slices lost still fell with the late shop's sinks. From wave 71 the crowd leans towards its shield
-  // feet (Act 8's Dwarf-Forged Boots, Act 9's Skeleton Hoplites and Spartans; Act 10's crowd has none): what fires by
-  // itself can't break a shield, so the late builds that clear everything on their own have to smack. More elites
-  // (×1.8 health) did nothing: 100% of them by wave 94 left Hot's late slices lost where they were)
+  // (from wave 71 the crowd leans towards its shield feet, the Dwarf-Forged Boots from wave 74, the Spartans and the
+  // Skeleton Hoplites in Act 9: what fires by itself can't break a shield, so a late build that clears everything on
+  // its own has to smack. ×3 by wave 90 on Hot, ×5 on the hotter heats. Pressure from what comes, not more health:
+  // past Hot's 0.20 its feet would outlast Extra Hot's; more elites did nothing)
   Effect.Stat(
     Stat.LateGuard,
     Op.Set(Unit.Percent(lateGuard)),
