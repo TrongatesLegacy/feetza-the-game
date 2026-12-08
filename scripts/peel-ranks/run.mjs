@@ -329,7 +329,7 @@ function grade(m) {
   const ex = [...all.filter((x) => groupOf[x] === 'god'), ...top.filter((x) => groupOf[x] === EX_HEROES)].slice(0, EX_COUNT);
   for (const k of ex) g[k] = 'EX';
   for (const k of top) if (crustTop.has(k)) g[k] = 'EX';
-  // (the economy's chase peel: EX when it's the top of its role)
+  // (the economy's chase peel: EX when it scores top of the economy role)
   const econ = Object.keys(m)
     .filter((k) => roleOf[k] === 'economy')
     .sort(byScore);

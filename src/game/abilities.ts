@@ -5277,7 +5277,9 @@ export const ABILITIES: Record<string, Ability> = {
     Look.Zap(Colour.Purple),
   ),
   // (the economy's EX (.claude/plans/peel-strength.md): every foot he sent pays a fixed buyout, so the tips are big
-  // early and a modest share late, where a wave's tips are thousands; he buys, so the shop is cheaper and better)
+  // early and a modest share late, where a wave's tips are thousands; he buys, so the shop is cheaper and better. Waves
+  // 80-90 on Extra Hot earned about 22% more tips than the average peel, under King Midas's; the discount isn't in that
+  // count, so the late-game tip sink (.claude/plans/late-game.md) should look at his banked tips too)
   'boss:soleprop': Ability(
     'Hostile Takeover',
     [
