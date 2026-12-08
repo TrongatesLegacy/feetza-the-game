@@ -59,17 +59,24 @@ const styled = units.filter(([id, u]) => id.startsWith('feet:') && Object.keys(u
   ok(styled.length > 0 && styled.every((u) => st.includes(u)), `src/art/style/kit.ts: all ${styled.length} styled feet units stale (${kinds(st)})`);
 }
 
-// a foot style file: the feet registered there, and thumbnails; no backdrop, pizza or sprite
+// a foot style file: the feet registered there, their live textures, and thumbnails; no backdrop, pizza or sprite
 for (const file of ['src/content/style/roster-2.ts', 'src/content/style/acts-d-4.ts', 'src/content/style/bosses.ts']) {
   const owners = units.filter(([id, u]) => id.startsWith('feet:') && Object.entries(u.regs).some(([k, v]) => k.startsWith('styles/') && v.includes(file))).map(([id]) => id);
   const st = staleAfter(file);
-  ok(owners.length > 0 && owners.every((u) => st.includes(u)) && st.every((u) => u.startsWith('feet:') || u.startsWith('thumbs:')), `${file}: ${st.filter((u) => u.startsWith('feet:')).join(' ')} + ${st.filter((u) => u.startsWith('thumbs:')).length} thumbnail chunks`);
+  ok(owners.length > 0 && owners.every((u) => st.includes(u)) && st.every((u) => u.startsWith('feet:') || u.startsWith('live:') || u.startsWith('thumbs:')), `${file}: ${st.filter((u) => u.startsWith('feet:') || u.startsWith('live:')).join(' ')} + ${st.filter((u) => u.startsWith('thumbs:')).length} thumbnail chunks`);
 }
 
 // a pizza topping file: pizzas (and what shows pizzas), no backdrop or foot
 {
   const st = staleAfter('src/content/art/toppings-new.ts');
   ok(st.some((u) => u.startsWith('pizzas:')) && !st.some((u) => u.startsWith('bg:') || u.startsWith('feet:')), `src/content/art/toppings-new.ts: ${kinds(st)} (${st.length} units)`);
+}
+
+// the live kit: every foot's live textures (and the backdrops and thumbnails that use its effects); no pizza
+{
+  const st = staleAfter('src/game/liveKit.ts');
+  const live = units.filter(([id]) => id.startsWith('live:')).map(([id]) => id);
+  ok(live.length > 0 && live.every((u) => st.includes(u)) && !st.some((u) => u.startsWith('pizzas:')), `src/game/liveKit.ts: ${kinds(st)} (${st.length} units)`);
 }
 
 // hero and god peels: their thumbnails are drawn from closures their content files build at load

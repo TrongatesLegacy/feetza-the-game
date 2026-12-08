@@ -8,10 +8,15 @@
 //   npm run prebuild -- --verify     (paint every unit again and compare with the packs: any unit whose pixels
 //                                     changed though its version didn't is a dependency the versions miss; fails)
 //   npm run prebuild -- --check      (compare a sample of packed art with the painters, pixel by pixel)
+//   node scripts/prebuild/run.mjs --current   (paint nothing: keep only the units still current for this source, so
+//                                     a build serves them and the game paints the rest; the quick deploy runs it on
+//                                     the last deploy's packs. It runs the plan page: registrations can change
+//                                     outside a unit's files)
 //   options: --jobs N (pages painting at once; default: CI 3, else half the cores, at most 4), --encode-jobs N (cwebp
 //            processes at once; default: CI as many as --jobs, else 1), --only a,b (unit ids
 //            or prefixes, e.g. bg:rooftop,feet:), --sample N (check), --out DIR, --cdp-port N, --vite-port N,
 //            --cache-dir DIR, --z 0-9 (lossless effort), --q 0-100 (lossy quality, opaque backdrop layers),
+//            --nl 0-100 (near-lossless level of everything else; 100: exactly lossless),
 //            --require (fail instead of skipping when there's no Chrome)
 //
 // It starts its own Vite dev server and one headless Chrome (muted, a throwaway profile). A plan page lists the units
@@ -23,8 +28,10 @@
 // as they are. The new set is staged and swapped in whole: a failed or interrupted run leaves the old packs.
 //
 // Rules for new art and new registries:
-// - Packed: fixed art only. Art painted with randomness (crand, Math.random) is found and left out (painted at run
-//   time), and so is a key two backdrops paint: give each its own name (or move a true duplicate to 'shared').
+// - Packed: fixed art only, as near-lossless WebP (--nl; the opaque backdrop layers lossy, --q), each image without
+//   its transparent margins (src/game/packs.ts: crop puts them back). Art painted with randomness (crand,
+//   Math.random) is found and left out (painted at run time), and so is a key two backdrops paint: give each its own
+//   name (or move a true duplicate to 'shared').
 // - A unit depends on the files whose code ran while it was painted, the files that registered what it looked up, the
 //   data files it read (traceData) and what those import. A content module that changes shared state at load time
 //   other than through a traced registry is invisible to it: give any new registry `traced(…)` / `tracedMap(…)`
@@ -52,11 +59,16 @@ const arg = (name, def) => {
 const check = !!arg('check', false);
 const verify = !!arg('verify', false);
 const dry = !!arg('dry', false);
+const current = !!arg('current', false);
 const force = !!arg('force', false) || verify;
 const require_ = !!arg('require', false) || process.env.PREBUILD_REQUIRED === '1';
 const OUT = resolve(ROOT, String(arg('out', 'public/packs'))).replace(/\/+$/, '');
 const Z = Number(arg('z', 6));
 const Q = Number(arg('q', 90));
+/** Near-lossless level of the atlases that aren't lossy (cwebp -near_lossless: 100 is exactly lossless). At 40 a
+ * colour or alpha moves by at most 4 levels in 255 (sprites, feet, pizzas, parts and thumbnails: 20–40% smaller,
+ * about 50 dB, nothing to see); src/devPrebuild.ts's check holds them to that. */
+const NL = Math.max(0, Math.min(100, Number(arg('nl', 40))));
 const sample = Number(arg('sample', 40));
 const cores = availableParallelism();
 const JOBS = Math.max(1, Number(arg('jobs', 0)) || (process.env.CI ? Math.max(1, cores - 1) : Math.min(4, Math.max(1, Math.floor(cores / 2)))));
@@ -64,7 +76,7 @@ const JOBS = Math.max(1, Number(arg('jobs', 0)) || (process.env.CI ? Math.max(1,
 const ENC_JOBS = Math.max(1, Number(arg('encode-jobs', 0)) || (process.env.CI ? JOBS : 1));
 const only = arg('only', '') ? String(arg('only')).split(',') : null;
 /** Build-file format (bump when its layout or the manifest's changes). */
-const FORMAT = 2;
+const FORMAT = 3;
 
 const chrome = findChrome();
 if (!chrome) {
@@ -77,7 +89,7 @@ if (!chrome) {
   process.exit(0);
 }
 const cwebp = spawnSync('cwebp', ['-version'], { encoding: 'utf8' }).status === 0 ? 'cwebp' : null;
-if (!cwebp && !check) console.warn('[prebuild] cwebp not found: atlases are kept as PNG (larger). brew install webp / apt install webp');
+if (!cwebp && !check && !current) console.warn('[prebuild] cwebp not found: atlases are kept as PNG (larger). brew install webp / apt install webp');
 
 const t0 = Date.now();
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -90,7 +102,7 @@ rmSync(pngDir, { recursive: true, force: true });
 mkdirSync(join(stage, 'a'), { recursive: true });
 mkdirSync(pngDir, { recursive: true });
 // what else shapes the files besides the source: the encoder and its settings (a change re-encodes everything)
-const ENC = cwebp ? `${spawnSync('cwebp', ['-version'], { encoding: 'utf8' }).stdout.trim()} q${Q} z${Z}` : 'png';
+const ENC = cwebp ? `${spawnSync('cwebp', ['-version'], { encoding: 'utf8' }).stdout.trim()} q${Q} z${Z}${NL < 100 ? ` nl${NL}` : ''}` : 'png';
 const snap = snapshotSrc(ROOT);
 const read = fileReader(ROOT);
 const base = baseHash(ROOT);
@@ -157,8 +169,10 @@ function encodeAtlas(ref, name, png, lossy) {
         let ext = 'png';
         if (cwebp) {
           const dst = join(pngDir, `${ref}.webp`);
-          // opaque backdrop layers: lossy, sharp colour; everything else lossless, transparent pixels kept exactly
-          const opts = lossy ? ['-q', String(Q), '-sharp_yuv', '-m', '5'] : ['-lossless', '-exact', '-z', String(Z)];
+          // opaque backdrop layers: lossy, sharp colour; everything else near-lossless (cwebp ignores -near_lossless
+          // with -exact; the colour under a transparent pixel never shows: the game draws these premultiplied), or
+          // lossless with its transparent pixels kept exactly at --nl 100
+          const opts = lossy ? ['-q', String(Q), '-sharp_yuv', '-m', '5'] : NL < 100 ? ['-lossless', '-near_lossless', String(NL), '-z', String(Z)] : ['-lossless', '-exact', '-z', String(Z)];
           if ((await run(cwebp, ['-quiet', ...opts, src, '-o', dst])) === 0 && existsSync(dst)) {
             data = readFileSync(dst);
             ext = 'webp';
@@ -269,6 +283,61 @@ function servedCode(u) {
   return served.get(u);
 }
 
+/** The players' manifest from a build file: every unit's atlases and entries, by pack (`keep`: only these units).
+ * Keys painted by more than one backdrop are left out (possibly two textures under one name), counted over every
+ * unit of the build, kept or not. */
+function manifestOf(build, keep = null) {
+  const owners = new Map();
+  for (const [id, u] of Object.entries(build.units)) if (id.startsWith('bg:')) for (const k of u.keys) owners.set(k, (owners.get(k) ?? 0) + 1);
+  const shared = [...owners].filter(([, n]) => n > 1).map(([k]) => k);
+  const manifest = { format: FORMAT, units: {}, packs: {} };
+  for (const [id, u] of Object.entries(build.units)) {
+    if (keep && !keep.has(id)) continue;
+    manifest.units[id] = u.v;
+    const p = (manifest.packs[u.pack] ??= { atlases: [], entries: {} });
+    const off = p.atlases.length;
+    for (const a of u.atlases) p.atlases.push({ file: a.file, w: a.w, h: a.h, bytes: a.bytes, ...(a.lossy ? { lossy: true } : a.near !== undefined ? { near: a.near } : {}) });
+    for (const [k, e] of Object.entries(u.entries)) {
+      if (shared.includes(k)) continue;
+      p.entries[k] = { ...e, f: e.f.map(([i, ...r]) => [i + off, ...r]), u: id };
+    }
+  }
+  return { manifest, shared };
+}
+
+/**
+ * --current (the quick deploy): paint nothing, keep only the units still current for this source (their files,
+ * members and registrations as when they were painted) and say the packs were checked against it, so a build
+ * serves those and the game paints the rest. The atlases of the units left out are deleted (they'd only be copied
+ * into the build). Without packs the build serves none.
+ */
+function serveCurrent(units, why) {
+  if (!old) {
+    logLine('current: no packs to keep');
+    return;
+  }
+  const keep = new Set(units.filter((u) => old.units[u.id] && !why.get(u.id)).map((u) => u.id));
+  const build = { ...old, checked: snapshotHash(snap), units: Object.fromEntries(Object.entries(old.units).filter(([id]) => keep.has(id))) };
+  const { manifest } = manifestOf(old, keep);
+  const files = new Set(Object.values(build.units).flatMap((u) => u.atlases.map((a) => a.file)));
+  // (the manifest first, then the build file, then the atlases no longer named: a run stopped anywhere leaves
+  // nothing served that isn't there)
+  const tmp = join(ROOT, '.prebuild');
+  mkdirSync(tmp, { recursive: true });
+  writeFileSync(join(tmp, 'manifest.json'), JSON.stringify(manifest));
+  renameSync(join(tmp, 'manifest.json'), join(OUT, 'manifest.json'));
+  writeFileSync(join(tmp, 'build.json'), JSON.stringify(build));
+  renameSync(join(tmp, 'build.json'), join(OUT, 'build.json'));
+  let dropped = 0;
+  for (const f of readdirSync(join(OUT, 'a'))) {
+    if (files.has(`a/${f}`)) continue;
+    rmSync(join(OUT, 'a', f), { force: true });
+    dropped++;
+  }
+  const stale = units.filter((u) => why.get(u.id)).map((u) => u.id);
+  logLine(`current: ${keep.size} of ${units.length} units served as they are; ${stale.length} left to the game to paint${stale.length ? ` (${stale.slice(0, 8).join(', ')}${stale.length > 8 ? '…' : ''})` : ''}; ${dropped} atlases dropped`);
+}
+
 const graph = new Graph(ROOT);
 const logLine = (s) => console.log(`[prebuild] ${s}`);
 
@@ -288,7 +357,7 @@ try {
     const res = await tab.eval('return window.__prebuild.results');
     const bad = res.filter((r) => !r.ok);
     for (const r of res) console.log(`  ${r.ok ? 'ok  ' : 'DIFF'} ${r.key}  max ${r.max}  ${r.diff}/${r.px * 4} channels${r.note ? `  (${r.note})` : ''}`);
-    console.log(`[prebuild] check: ${res.length - bad.length}/${res.length} match (lossless within 1/255 of the colour shown, lossy at 38 dB or better)`);
+    console.log(`[prebuild] check: ${res.length - bad.length}/${res.length} match (lossless within 1/255 of the colour shown, near-lossless within its level's bound, lossy at 38 dB or better)`);
     await shutdown();
     process.exit(bad.length ? 1 : 0);
   }
@@ -310,11 +379,17 @@ try {
     let w = null;
     if (!o) w = 'new';
     else if (force) w = verify ? 'verify' : 'forced';
-    else if (old.enc !== ENC) w = 'encoder changed';
+    // (--current paints nothing: how an atlas was encoded doesn't make it stale)
+    else if (old.enc !== ENC && !current) w = 'encoder changed';
     else if (o.sig !== sigOf(u)) w = 'members changed';
     else if (o.v !== unitVersion(base, o.deps, read)) w = `source changed (${o.deps.filter((f) => !o.hashes || o.hashes[f] !== (snap.get(f) ?? null)).slice(0, 3).join(', ') || 'base'})`;
     else if (JSON.stringify(regSig(Object.keys(o.regs), registrants)) !== JSON.stringify(o.regs)) w = 'registrations changed';
     if (w) why.set(u.id, w);
+  }
+  if (current) {
+    serveCurrent(units, why);
+    await shutdown();
+    process.exit(0);
   }
   const todo = units.filter((u) => why.get(u.id));
   const skipped = units.filter((u) => why.has(u.id) && !why.get(u.id));
@@ -444,7 +519,7 @@ try {
     for (const a of d.atlases) {
       const got = await atlasOf.get(a.ref);
       if (got.from === 'old') keepFile(got.file);
-      atlases.push({ file: got.file, w: a.w, h: a.h, bytes: got.bytes, png: got.png, ...(a.lossy ? { lossy: true } : {}) });
+      atlases.push({ file: got.file, w: a.w, h: a.h, bytes: got.bytes, png: got.png, ...(a.lossy ? { lossy: true } : cwebp && NL < 100 ? { near: NL } : {}) });
     }
     build.units[u.id] = {
       v: unitVersion(base, d.deps, read),
@@ -461,21 +536,7 @@ try {
     };
   }
 
-  // keys painted by more than one backdrop are left out (possibly two textures under one name)
-  const owners = new Map();
-  for (const [id, u] of Object.entries(build.units)) if (id.startsWith('bg:')) for (const k of u.keys) owners.set(k, (owners.get(k) ?? 0) + 1);
-  const shared = [...owners].filter(([, n]) => n > 1).map(([k]) => k);
-  const manifest = { format: FORMAT, units: {}, packs: {} };
-  for (const [id, u] of Object.entries(build.units)) {
-    manifest.units[id] = u.v;
-    const p = (manifest.packs[u.pack] ??= { atlases: [], entries: {} });
-    const off = p.atlases.length;
-    for (const a of u.atlases) p.atlases.push({ file: a.file, w: a.w, h: a.h, bytes: a.bytes, ...(a.lossy ? { lossy: true } : {}) });
-    for (const [k, e] of Object.entries(u.entries)) {
-      if (shared.includes(k)) continue;
-      p.entries[k] = { ...e, f: e.f.map(([i, ...r]) => [i + off, ...r]), u: id };
-    }
-  }
+  const { manifest, shared } = manifestOf(build);
   writeFileSync(join(stage, 'manifest.json'), JSON.stringify(manifest));
   writeFileSync(join(stage, 'build.json'), JSON.stringify(build));
   const random = Object.values(build.units).reduce((n, u) => n + u.random.length, 0);

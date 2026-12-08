@@ -7,8 +7,9 @@
 // another depends on) and versioned on its own:
 // - every backdrop: its still (Animated stages off), then its live layer run through every wave of its stage with a
 //   few stomps (its live base, baked pieces, shade and frame sheets);
-// - the sprites; each act's feet (the everyday feet in four buckets); the pizzas in eight buckets; the Peel Locker's
-//   thumbnails, by Locker group, in chunks.
+// - the sprites; each act's feet (the everyday feet in four buckets); the live textures of the feet that move in play
+//   (src/game/liveKit.ts: their body, toe band and parts' frames, glow and heat), in the same groups as the feet, a
+//   unit of their own; the pizzas in eight buckets; the Peel Locker's thumbnails, by Locker group, in chunks.
 //
 // - ?prebuild=plan: lists the units, and who registers what (src/game/packTrace.ts);
 // - ?prebuild=unit: boots, says 'ready', and paints the unit the runner then hands it (window.__prebuildGo);
@@ -17,14 +18,16 @@
 import Phaser from 'phaser';
 import PACK_VERSIONS from 'virtual:pack-versions';
 import { BACKDROPS, type BackdropId } from './art/backdrops';
-import { FEET, type FootType } from './data/feet';
+import { FEET, FOOT_BY_ID, type FootType } from './data/feet';
 import { PIZZAS } from './content/pizzaData';
 import { BOSS_MINION, STAGES } from './data/stages';
 import { BackdropView } from './game/BackdropView';
 import { setArtRecorder } from './game/artCache';
 import { ensureBackdrop, ensureFootArt, ensurePizzaArt, generateAll, setGame } from './game/assets';
 import { releaseLive } from './game/liveBackdrop';
-import { type PackEntry, type PackManifest, countRandom, packKey, setPackRecorder } from './game/packs';
+import { liveDefOf, prewarmLive } from './game/liveKit';
+import { styleFor } from './art/style/registry';
+import { type Frame, type PackEntry, type PackManifest, countRandom, crop, packKey, setPackRecorder } from './game/packs';
 import { beginTrace, endTrace, registrants } from './game/packTrace';
 import { PEELS, peelThumbAsync } from './game/peels';
 import { overrideBackdropAnim } from './systems/graphics';
@@ -41,7 +44,7 @@ const THUMB_CHUNK = 32;
 
 export interface Unit {
   id: string;
-  kind: 'bg' | 'sprites' | 'feet' | 'pizzas' | 'thumbs';
+  kind: 'bg' | 'sprites' | 'feet' | 'live' | 'pizzas' | 'thumbs';
   pack: string;
   members: string[];
 }
@@ -113,6 +116,15 @@ function plan(): Unit[] {
     feet.get(u)!.push(f.id);
   }
   for (const [u, m] of [...feet].sort()) units.push({ id: u, kind: 'feet', pack: u.startsWith('feet:shared') ? 'shared' : u.slice(5), members: m });
+  const live = new Map<string, string[]>();
+  for (const f of FEET) {
+    if (!liveDefOf(f.id) || !styleFor(f.id)) continue;
+    const p = footPack(f);
+    const u = p === 'shared' ? `live:shared${hash(f.id) % FEET_BUCKETS}` : `live:${p}`;
+    if (!live.has(u)) live.set(u, []);
+    live.get(u)!.push(f.id);
+  }
+  for (const [u, m] of [...live].sort()) units.push({ id: u, kind: 'live', pack: u.startsWith('live:shared') ? 'shared' : u.slice(5), members: m });
   const pz = new Map<string, string[]>();
   for (const p of PIZZAS) {
     const u = `pizzas:${hash(p.id) % PIZZA_BUCKETS}`;
@@ -137,11 +149,35 @@ async function post(path: string, body: Blob | string): Promise<{ ref: string }>
   return r.json();
 }
 
+/** Where an image has anything drawn (alpha above 0): [x, y, w, h], or null when it's all transparent. */
+function drawnBox(c: HTMLCanvasElement): [number, number, number, number] | null {
+  const d = c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height).data;
+  let [x0, y0, x1, y1] = [c.width, c.height, -1, -1];
+  for (let y = 0; y < c.height; y++) {
+    const row = y * c.width * 4;
+    for (let x = 0; x < c.width; x++) {
+      if (!d[row + x * 4 + 3]) continue;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  }
+  return x1 < 0 ? null : [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
+}
+
 /** Shelf-pack items into atlases of at most max × max (an image wider or taller gets one of its own), draw and post
- * them, and enter their frames (atlas indices within the unit). */
+ * them, and enter their frames (atlas indices within the unit). Images are packed without their transparent margins
+ * (the reader puts them back: packs.ts crop), except the opaque layers (`lossy`). */
 async function packItems(out: { atlases: UnitAtlas[]; entries: Record<string, PackEntry> }, name: string, items: Item[], max: number, lossy = false): Promise<void> {
   if (!items.length) return;
-  const imgs = items.flatMap((it, ii) => it.canvases.map((c, ci) => ({ ii, ci, c, w: c.width, h: c.height })));
+  const imgs = items.flatMap((it, ii) =>
+    it.canvases.map((c, ci) => {
+      const box = lossy ? null : drawnBox(c);
+      const [sx, sy, w, h] = box ?? [0, 0, c.width, c.height];
+      return { ii, ci, c, sx, sy, w, h, trimmed: w !== c.width || h !== c.height };
+    }),
+  );
   // (tallest first; equal heights keep their order: the Locker's thumbnails stay in the Locker's order)
   imgs.sort((a, b) => b.h - a.h);
   interface Sheet { w: number; h: number; place: { img: (typeof imgs)[number]; x: number; y: number }[] }
@@ -175,7 +211,7 @@ async function packItems(out: { atlases: UnitAtlas[]; entries: Record<string, Pa
     cur.w = Math.max(cur.w, x);
     cur.h = Math.max(cur.h, y + row);
   }
-  const frames = new Map<string, [number, number, number, number, number]>();
+  const frames = new Map<string, Frame>();
   for (const [si, s] of sheets.entries()) {
     const index = out.atlases.length;
     const c = document.createElement('canvas');
@@ -183,8 +219,8 @@ async function packItems(out: { atlases: UnitAtlas[]; entries: Record<string, Pa
     c.height = s.h;
     const ctx = c.getContext('2d')!;
     for (const { img, x, y } of s.place) {
-      ctx.drawImage(img.c, x, y);
-      frames.set(`${img.ii}/${img.ci}`, [index, x, y, img.w, img.h]);
+      ctx.drawImage(img.c, img.sx, img.sy, img.w, img.h, x, y, img.w, img.h);
+      frames.set(`${img.ii}/${img.ci}`, img.trimmed ? [index, x, y, img.w, img.h, img.sx, img.sy, img.c.width, img.c.height] : [index, x, y, img.w, img.h]);
     }
     // the pixels as getImageData reads them, encoded from a copy (as the art cache does: a GPU canvas's own toBlob
     // rounds faint edges its own way)
@@ -361,6 +397,17 @@ async function unitPage(): Promise<void> {
       }
       const want = new Set(u.members.map((id) => `foot:${id}`));
       keep = (k) => (want.has(k) ? k : null);
+    } else if (u.kind === 'live') {
+      for (const id of u.members) {
+        try {
+          prewarmLive(sc, FOOT_BY_ID[id]);
+        } catch (e) {
+          say(`live ${id} failed: ${String(e)}`);
+        }
+        await breathe();
+      }
+      const want = new Set(u.members.map((id) => `live:${id}`));
+      keep = (k) => (want.has(k) ? k : null);
     } else if (u.kind === 'pizzas') {
       for (const id of u.members) {
         ensurePizzaArt(id);
@@ -387,7 +434,7 @@ async function unitPage(): Promise<void> {
       if (k) list.push({ ...it, key: k });
     }
     // (the Locker's order, as the peels were painted)
-    await packItems(out, name(u.id.replace(/^[a-z]+:/, '').replace(/[^a-z0-9]+/gi, '-') || u.kind), list, SMALL);
+    await packItems(out, name(`${u.kind === 'live' ? 'live-' : ''}${u.id.replace(/^[a-z]+:/, '').replace(/[^a-z0-9]+/gi, '-') || u.kind}`), list, SMALL);
   }
   const trace = endTrace();
   state.result = { ...out, keys: [...seen], random, regs: trace.regs, data: trace.data, ms: Math.round(performance.now() - t0) };
@@ -454,6 +501,7 @@ async function check(): Promise<void> {
           releaseLive(sc, e.b as BackdropId);
           for (const k of sc.textures.getTextureKeys()) if (k === `bg_${e.b}` || k.startsWith(`bgk_${e.b}_`)) sc.textures.remove(k);
         } else if (key.startsWith('foot:')) ensureFootArt(null, key.slice(5));
+        else if (key.startsWith('live:')) prewarmLive(sc, FOOT_BY_ID[key.slice(5)]);
         else if (key.startsWith('pizza:')) ensurePizzaArt(key.slice(6));
         else if (key.startsWith('thumb:')) await peelThumbAsync(key.slice(6).replace(/@\d+$/, ''));
       }
@@ -467,11 +515,17 @@ async function check(): Promise<void> {
       let px = 0;
       let se = 0;
       const lossy = e.f.some((f) => m.packs[name].atlases[f[0]].lossy);
+      // (near-lossless at level L moves a colour and its alpha each by at most q = 2^(4 - floor(L / 20)), 4 in 255 at
+      // 40: as shown, colour times alpha, the two add up to 2q; and a level of rounding on top, as for lossless)
+      const nears = e.f.map((f) => m.packs[name].atlases[f[0]].near).filter((n): n is number => n !== undefined);
+      const near = nears.length ? Math.min(...nears) : null;
+      const bound = near === null ? 1 : 2 * 2 ** Math.max(0, 4 - Math.floor(near / 20)) + 1;
       for (const [i, f] of e.f.entries()) {
-        const [ai, fx, fy, w, h] = f;
+        // (cut as the game cuts it: a trimmed frame put back in its margins)
+        const bm = await crop(await atlas(name, f[0]), f);
+        const [w, h] = [bm.width, bm.height];
         const c = got[i];
         if (!c || c.width !== w || c.height !== h) throw new Error(`size ${c?.width}×${c?.height} ≠ ${w}×${h}`);
-        const bm = await createImageBitmap(await atlas(name, ai), fx, fy, w, h, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
         const a = pixels(bm, w, h);
         bm.close();
         const b = pixels(c, w, h);
@@ -488,9 +542,10 @@ async function check(): Promise<void> {
           }
         }
       }
-      // lossless: within 1/255 everywhere (as shown); lossy (opaque backdrop layers): a PSNR of 38 dB or better
+      // lossless: within 1/255 everywhere (as shown); near-lossless: within its bound; lossy (opaque backdrop
+      // layers): a PSNR of 38 dB or better
       const psnr = se ? 10 * Math.log10((255 * 255) / (se / (px * 4))) : 99;
-      results.push({ key, ok: lossy ? psnr >= 38 : max <= 1, max, diff, px, note: lossy ? `lossy, PSNR ${psnr.toFixed(1)} dB` : undefined });
+      results.push({ key, ok: lossy ? psnr >= 38 : max <= bound, max, diff, px, note: lossy ? `lossy, PSNR ${psnr.toFixed(1)} dB` : near !== null ? `near-lossless ${near}, PSNR ${psnr.toFixed(1)} dB` : undefined });
     } catch (err) {
       results.push({ key, ok: false, max: -1, diff: 0, px: 0, note: String(err) });
     }

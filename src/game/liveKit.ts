@@ -14,7 +14,8 @@
 // A foot's behaviour is declared with registerLive(id, def) (src/content/styleLive/*.ts). Everything cosmetic
 // uses crand() (never Math.random, the game's seeded generator). Reduced motion calms everything down, and the
 // emitters thin out when many live feet are on screen. Textures are built once per foot type, on its first spawn
-// (or ahead of time with prewarmLive).
+// (or ahead of time with prewarmLive). The prebuild packs them too (`live:<foot>`, src/devPrebuild.ts): warmLive reads
+// a packed foot's from its pack, decoded off the main thread, and paints only what the packs don't have.
 
 import { feetAnimated } from '../systems/graphics';
 import Phaser from 'phaser';
@@ -27,6 +28,8 @@ import type { FootType } from '../data/feet';
 import { crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
 import type { Foot } from './Foot';
+import { artRecording, bitmapCanvas, cachedArt, readArt, recordArt } from './artCache';
+import { randomCount } from './packs';
 import { traced } from './packTrace';
 
 // ════════════════════════════ textures ════════════════════════════
@@ -72,6 +75,8 @@ function addTex(sc: Phaser.Scene, key: string, c: HTMLCanvasElement): string {
 function* liveSteps(sc: Phaser.Scene, type: FootType, def: LiveDef): Generator<void, LiveTex> {
   const hit = texCache.get(type.id);
   if (hit && sc.textures.exists(hit.body)) return hit;
+  // (the prebuild packs them: only when painted without randomness)
+  const r0 = randomCount();
   const st = styleFor(type.id)!;
   const s = type.scale * footRes(type);
   const out: LiveTex = { body: `lk_${type.id}_body`, parts: {} };
@@ -200,7 +205,110 @@ function* liveSteps(sc: Phaser.Scene, type: FootType, def: LiveDef): Generator<v
     out[layer] = key;
   }
   texCache.set(type.id, out);
+  if (artRecording() && randomCount() === r0) recordLive(sc, type.id, out);
   return out;
+}
+
+// ——— pre-built (src/game/packs.ts) ———
+
+/** What a packed foot's live textures keep besides their images: the toe band [y0, frames, wiggle], each part's name
+ * and frame count, and whether there's a glow and a heat layer. Images: the body, the band's frames, each part's
+ * frames, the glow, the heat. */
+interface PackedLive {
+  band: [number, number, number] | null;
+  parts: [string, number][];
+  glow: boolean;
+  heat: boolean;
+}
+
+/** The prebuild records a foot's live textures as single frames (the sheets cut up, so they pack into atlases). */
+function recordLive(sc: Phaser.Scene, id: string, t: LiveTex): void {
+  const src = (key: string) => sc.textures.get(key).getSourceImage() as HTMLCanvasElement;
+  const cut = (key: string, n: number) => {
+    const c = src(key);
+    const fw = c.width / n;
+    return Array.from({ length: n }, (_, i) => {
+      const [f, fx] = makeCanvas(fw, c.height);
+      fx.drawImage(c, -i * fw, 0);
+      return f;
+    });
+  };
+  const parts = Object.entries(t.parts).map(([name, key]) => [name, sc.textures.get(key).frameTotal - 1] as [string, number]);
+  const canvases = [src(t.body), ...(t.band ? cut(t.band.key, t.band.n) : []), ...parts.flatMap(([name, n]) => cut(t.parts[name], n)), ...(t.glow ? [src(t.glow)] : []), ...(t.heat ? [src(t.heat)] : [])];
+  const data: PackedLive = { band: t.band ? [t.band.y0, t.band.n, t.band.wiggle ? 1 : 0] : null, parts, glow: !!t.glow, heat: !!t.heat };
+  recordArt(`live:${id}`, canvases, data);
+}
+
+/** Install a foot's packed live textures (false: not what this build expects; it's painted instead). */
+function installPacked(sc: Phaser.Scene, id: string, bitmaps: ImageBitmap[], data: unknown): boolean {
+  const d = data as PackedLive | null;
+  const n = d ? 1 + (d.band?.[1] ?? 0) + d.parts.reduce((s, [, k]) => s + k, 0) + (d.glow ? 1 : 0) + (d.heat ? 1 : 0) : -1;
+  if (!d || n !== bitmaps.length) return false;
+  const out: LiveTex = { body: `lk_${id}_body`, parts: {} };
+  let i = 0;
+  const one = (key: string) => {
+    const b = bitmaps[i++];
+    if (!sc.textures.exists(key)) addTex(sc, key, bitmapCanvas(b));
+    return key;
+  };
+  const sheet = (key: string, k: number) => {
+    const fr = bitmaps.slice(i, (i += k));
+    if (sc.textures.exists(key)) return key;
+    const fw = fr[0].width;
+    const fh = fr[0].height;
+    const [c, ctx] = makeCanvas(fw * k, fh);
+    fr.forEach((f, j) => ctx.drawImage(f, j * fw, 0));
+    const tex = sc.textures.addImage(key, c as unknown as HTMLImageElement);
+    fr.forEach((_, j) => tex?.add(j, 0, j * fw, 0, fw, fh));
+    return key;
+  };
+  one(out.body);
+  if (d.band) out.band = { key: sheet(`lk_${id}_band`, d.band[1]), y0: d.band[0], n: d.band[1], wiggle: !!d.band[2] };
+  for (const [name, k] of d.parts) out.parts[name] = sheet(`lk_${id}_p_${name}`, k);
+  if (d.glow) out.glow = one(`lk_${id}_glow`);
+  if (d.heat) out.heat = one(`lk_${id}_heat`);
+  texCache.set(id, out);
+  return true;
+}
+
+/** Packed live textures being read (decoded off the main thread), by foot id, with the scene they're for. */
+const loadingLive = new Map<string, { sc: Phaser.Scene; p: Promise<boolean> }>();
+const liveStatsNow = { painted: 0, paintMs: 0, packed: 0, packMs: 0 };
+/** ?noLivePacks (dev: before/after timings): every foot's live textures painted, as before they were packed. */
+const NO_LIVE_PACKS = !!import.meta.env?.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('noLivePacks');
+
+/** Read a foot's live textures from the packs; false when they aren't there (or can't be read): then they're painted. */
+function loadPacked(sc: Phaser.Scene, type: FootType): Promise<boolean> {
+  const id = type.id;
+  const job = loadingLive.get(id);
+  if (job?.sc === sc) return job.p;
+  const p: Promise<boolean> = readArt(`live:${id}`)
+    .then((r) => {
+      if (!r) return false;
+      try {
+        // (made meanwhile: a foot that spawned first builds its own)
+        const hit = texCache.get(id);
+        if (hit && sc.textures.exists(hit.body)) return true;
+        if (!sc.sys?.game || !sc.sys.textures) return false;
+        const t0 = performance.now();
+        const ok = installPacked(sc, id, r.bitmaps, r.data);
+        liveStatsNow.packMs += performance.now() - t0;
+        if (ok) {
+          liveStatsNow.packed++;
+          // a warm-up queued meanwhile isn't needed now
+          if (building.get(id)?.sc === sc) building.delete(id);
+        }
+        return ok;
+      } finally {
+        for (const b of r.bitmaps) b.close();
+      }
+    })
+    .catch(() => false)
+    .finally(() => {
+      if (loadingLive.get(id)?.p === p) loadingLive.delete(id);
+    });
+  loadingLive.set(id, { sc, p });
+  return p;
 }
 
 /** Live textures being built a step at a time (warmLive), by foot id. */
@@ -211,9 +319,14 @@ function liveTextures(sc: Phaser.Scene, type: FootType, def: LiveDef): LiveTex {
   const job = building.get(type.id);
   building.delete(type.id);
   const gen = job && job.sc === sc ? job.gen : liveSteps(sc, type, def);
+  const t0 = performance.now();
   for (;;) {
     const r = gen.next();
-    if (r.done) return r.value;
+    if (r.done) {
+      liveStatsNow.paintMs += performance.now() - t0;
+      liveStatsNow.painted++;
+      return r.value;
+    }
   }
 }
 
@@ -251,6 +364,7 @@ function pump(d?: IdleDeadline): void {
     forced = false;
     const [id, job] = building.entries().next().value!;
     let done = true;
+    const t0 = performance.now();
     try {
       // (a job whose game has gone is dropped)
       done = !job.sc.sys?.game || !job.sc.sys.textures || !!job.gen.next().done;
@@ -258,7 +372,11 @@ function pump(d?: IdleDeadline): void {
       if (import.meta.env?.DEV) console.error('[liveKit] building', id, e);
     }
     lastStep = performance.now();
-    if (done) building.delete(id);
+    liveStatsNow.paintMs += lastStep - t0;
+    if (done) {
+      building.delete(id);
+      liveStatsNow.painted++;
+    }
     if (!d) break;
   }
   if (building.size) idle(pump);
@@ -275,9 +393,21 @@ export function warmLive(sc: Phaser.Scene, ids: Iterable<string>, types: Record<
     const def = defs[id];
     if (!type || !def || !styleFor(id)) continue;
     // queued for another (gone) game: start again for this one
-    if (building.get(id)?.sc === sc) continue;
+    if (building.get(id)?.sc === sc || loadingLive.get(id)?.sc === sc) continue;
     const hit = texCache.get(id);
     if (hit && sc.textures.exists(hit.body)) continue;
+    // pre-built: read from the packs (decoded off the main thread), painted only if that fails
+    if (!NO_LIVE_PACKS && cachedArt(`live:${id}`)) {
+      void loadPacked(sc, type).then((ok) => {
+        if (ok || liveWarm(sc, id)) return;
+        building.set(id, { sc, gen: liveSteps(sc, type, def) });
+        if (!pumping) {
+          pumping = true;
+          idle(pump);
+        }
+      });
+      continue;
+    }
     building.set(id, { sc, gen: liveSteps(sc, type, def) });
   }
   if (building.size && !pumping) {
@@ -309,9 +439,14 @@ export function evictLive(sc: Phaser.Scene, keep: Set<string>, inUse: Set<string
   return out;
 }
 
-/** Dev: how many feet are still waiting for their live textures. */
+/** Dev: how many feet are still waiting for their live textures (being painted or read from the packs). */
 export function liveWarmPending(): number {
-  return building.size;
+  return building.size + loadingLive.size;
+}
+
+/** Dev: live textures painted (and the main thread's ms on them) and read from the packs (ms installing them). */
+export function liveStats(): Record<string, number> {
+  return { painted: liveStatsNow.painted, paintMs: Math.round(liveStatsNow.paintMs), packed: liveStatsNow.packed, packMs: Math.round(liveStatsNow.packMs) };
 }
 
 /** Effect particle textures: one atlas so every emitter batches. */

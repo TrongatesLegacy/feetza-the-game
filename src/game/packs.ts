@@ -1,18 +1,21 @@
 // Pre-built art packs: the game's fixed art painted at build time (scripts/prebuild/run.mjs runs the same painters
-// in a headless Chrome) and shipped as lossless WebP atlases, so a first visit downloads and decodes the art instead
-// of painting it. How the packs are built: scripts/prebuild/run.mjs.
+// in a headless Chrome) and shipped as WebP atlases (near-lossless; the opaque backdrop layers lossy), so a first visit
+// downloads and decodes the art instead of painting it. Images are packed without their transparent margins (crop
+// puts them back). How the packs are built: scripts/prebuild/run.mjs.
 //
 // - The manifest (packs/manifest.json) maps each key the painters use to its pack, its atlas frames and any data the
-//   painter returns. Packs: 'shared' (sprites, pizzas, everyday feet), 'peels' (the Peel Locker's thumbnails and the
-//   peel art they're drawn from), one per act ('act1' … : its locations, arenas, themed feet and bosses) and 'extra'
-//   (places outside the journey).
+//   painter returns. Packs: 'shared' (sprites, pizzas, everyday feet and their live textures), 'peels' (the Peel
+//   Locker's thumbnails and the peel art they're drawn from), one per act ('act1' … : its locations, arenas, themed
+//   feet and bosses) and 'extra' (places outside the journey).
 // - Never stale: the art is painted in units (a backdrop, an act's feet, a bucket of pizzas, a chunk of the Locker's
 //   thumbnails…), and the manifest records each unit's version: a hash of the source files that unit's painters
 //   depend on (scripts/prebuild/deps.mjs). This build's own versions of them (vite.config.ts: virtual:pack-versions,
 //   the same hash over the files as they are now) must match, unit by unit: a unit whose files changed since is
 //   ignored and painted, exactly as without packs, while the rest are still served.
-// - Two ways in. Art the art cache keeps (feet, pizzas, sprites, peel thumbnails, crops: src/game/artCache.ts) is
-//   read from a pack as from the cache (packHas / readPacked: fetched on first need, decoded off the main thread).
+// - Boot fetches the title's atlases while the page's sounds load (assets.ts: bootPrefetch).
+// - Two ways in. Art the art cache keeps (feet, pizzas, sprites, peel thumbnails, crops: src/game/artCache.ts), and
+//   the feet's live textures (src/game/liveKit.ts: warmLive), is read from a pack as from the cache (packHas /
+//   readPacked: fetched on first need, decoded off the main thread).
 //   Backdrop textures (stills, live bases and pieces, frame sheets) are made synchronously by their painters, so a
 //   backdrop's frames are decoded ahead (prepareBackdrop: while loading, during the shop before a stage) and its
 //   painters take them (packedCanvas) instead of painting.
@@ -23,10 +26,11 @@ import { regSig } from './packTrace';
 import { crandCount } from '../systems/cosmeticRandom';
 
 /** Bump when the manifest's layout changes. */
-const FORMAT = 2;
+const FORMAT = 3;
 
-/** A frame: [atlas index in its pack, x, y, w, h]. */
-type Frame = [number, number, number, number, number];
+/** A frame: [atlas index in its pack, x, y, w, h], and for an image packed without its transparent margins, where
+ * that part sits in the whole image and the whole image's size: [ …, ox, oy, fullW, fullH]. */
+export type Frame = [number, number, number, number, number] | [number, number, number, number, number, number, number, number, number];
 
 export interface PackEntry {
   /** Its images, in the painter's order. */
@@ -41,8 +45,9 @@ export interface PackEntry {
 }
 
 export interface PackInfo {
-  /** `lossy`: an atlas of opaque backdrop layers, lossy WebP (the rest are lossless). */
-  atlases: { file: string; w: number; h: number; bytes: number; lossy?: boolean }[];
+  /** `lossy`: an atlas of opaque backdrop layers, lossy WebP; `near`: near-lossless at that level (cwebp's
+   * -near_lossless: at 40 no level moves by more than 4 in 255); else lossless. */
+  atlases: { file: string; w: number; h: number; bytes: number; lossy?: boolean; near?: number }[];
   entries: Record<string, PackEntry>;
 }
 
@@ -231,7 +236,20 @@ function trimDecoded(): void {
   }
 }
 
-const crop = (bm: ImageBitmap, [, x, y, w, h]: Frame): Promise<ImageBitmap> => createImageBitmap(bm, x, y, w, h, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+const STRAIGHT: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+
+/** A frame cut from its atlas, at its whole size (a trimmed one put back in its transparent margins). */
+export async function crop(bm: ImageBitmap, f: Frame): Promise<ImageBitmap> {
+  const [, x, y, w, h] = f;
+  const part = await createImageBitmap(bm, x, y, w, h, STRAIGHT);
+  if (f.length < 9) return part;
+  const [, , , , , ox, oy, fw, fh] = f as [number, number, number, number, number, number, number, number, number];
+  // (cut again with the margins around it: a crop reaching outside its source is transparent there. No canvas: a
+  // copy drawn through one cost the boot a second main-thread pass over every pixel, margins and all)
+  const full = await createImageBitmap(part, -ox, -oy, fw, fh, STRAIGHT);
+  part.close();
+  return full;
+}
 
 async function frames(name: string, e: PackEntry): Promise<ImageBitmap[] | null> {
   const ids = [...new Set(e.f.map((f) => f[0]))];
@@ -284,14 +302,38 @@ export async function readPackedBlob(key: string): Promise<Blob | null> {
 }
 
 /** Fetch a pack's atlases ahead of need (`low`: quietly, the next act's a few waves in): its feet, and its
- * backdrops' live-layer atlases with Animated stages on (`live`), their stills otherwise. Resolves when they're in. */
+ * backdrops' live-layer atlases with Animated stages on (`live`), their stills otherwise. The feet's live textures
+ * only quietly: in a hurry (the act starting now) the backdrop and the stills come first, and the live textures are
+ * fetched foot by foot as they're warmed (liveKit.ts: warmLive). Resolves when they're in. */
 export function prefetchPack(name: string, live: boolean, low = true): Promise<void> {
   const p = manifest?.packs[name];
   if (!p) return Promise.resolve();
   const want = new Set<number>();
-  for (const e of Object.values(p.entries)) if (!e.b || e.m === (live ? 'l' : 's')) for (const f of e.f) if (!fetchedOnce.has(`${name}/${f[0]}`)) want.add(f[0]);
+  for (const [k, e] of Object.entries(p.entries)) {
+    if ((e.b && e.m !== (live ? 'l' : 's')) || (!low && k.startsWith('live:'))) continue;
+    for (const f of e.f) if (!fetchedOnce.has(`${name}/${f[0]}`)) want.add(f[0]);
+  }
   // (into the browser's cache: the copies aren't held here, a read fetches them again from there)
   return Promise.all([...want].map((i) => atlasBlob(name, i, low).then(() => void blobs.delete(`${name}/${i}`)))).then(() => {});
+}
+
+/** Start fetching the atlases these keys (and these backdrops' textures, for the mode shown) are read from, held
+ * until they're decoded: boot asks for what the title needs while the rest of the page loads. */
+export function prefetchKeys(keys: string[], backdrops: string[] = [], live = true): void {
+  const want = new Set<string>();
+  for (const k of keys) {
+    const got = entryOf(k);
+    if (got) for (const f of got[1].f) want.add(`${got[0]}/${f[0]}`);
+  }
+  for (const b of backdrops)
+    for (const k of byBackdrop.get(b) ?? []) {
+      const got = entryOf(k);
+      if (got && got[1].m === (live ? 'l' : 's')) for (const f of got[1].f) want.add(`${got[0]}/${f[0]}`);
+    }
+  for (const id of want) {
+    const [name, i] = id.split('/');
+    void atlasBlob(name, Number(i));
+  }
 }
 
 /** The pack holding a backdrop's textures, if any. */
@@ -369,6 +411,8 @@ let recorder: Recorder | null = null;
 /** Math.random calls while recording (the prebuild counts them); the cosmetic generator counts its own. */
 let randomCalls = 0;
 const randomNow = () => randomCalls + crandCount.n;
+/** The randomness used so far while recording (a painter that isn't packedCanvas compares it before and after). */
+export const randomCount = randomNow;
 
 /** The prebuild (src/devPrebuild.ts) records what the painters make, and whether they used randomness. */
 export function setPackRecorder(r: Recorder | null): void {

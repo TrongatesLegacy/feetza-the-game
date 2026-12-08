@@ -114,6 +114,11 @@ export function cachedArt(key: string): boolean {
   return (!disabled && index.has(key)) || packHas(key);
 }
 
+/** Is this key in the browser's own cache (this version)? */
+export function inArtIndex(key: string): boolean {
+  return !disabled && index.has(key);
+}
+
 /** A packed entry, raced against the caller's timeout (a pack still downloading on a slow line: the art is drawn
  * instead). */
 async function fromPack<T>(key: string, read: (k: string) => Promise<T | null>, ms: number, drop: (v: T) => void): Promise<T | null> {
@@ -214,6 +219,12 @@ let artRecorder: ((key: string, canvases: HTMLCanvasElement[], data: unknown) =>
 export function setArtRecorder(r: typeof artRecorder): void {
   artRecorder = r;
 }
+
+/** Art only the packs keep (never the browser's cache): handed to the prebuild while it records, else nothing. */
+export function recordArt(key: string, canvases: HTMLCanvasElement[], data: unknown): void {
+  if (artRecorder && fontsReady()) artRecorder(key, canvases, data);
+}
+export const artRecording = (): boolean => !!artRecorder;
 
 const writes: (() => Promise<void>)[] = [];
 let writing = false;

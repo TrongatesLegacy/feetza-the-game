@@ -19,8 +19,9 @@ import { legacyArt } from '../art/style/registry';
 import { scrollingNow } from '../art/scrolling';
 import { FOOT_BY_ID } from '../data/feet';
 import { PIZZA_BY_ID } from '../content/pizzaData';
-import { bitmapCanvas, cachedArt, openArtCache, readArt, writeArt } from './artCache';
-import { initPacks, packedCanvas, prefetchPack } from './packs';
+import { bitmapCanvas, cachedArt, inArtIndex, openArtCache, readArt, writeArt } from './artCache';
+import { initPacks, packedCanvas, prefetchKeys, prefetchPack } from './packs';
+import { backdropsAnimated } from '../systems/graphics';
 import { prepareLive, preparePacked } from './liveBackdrop';
 
 export interface FootMeta {
@@ -442,6 +443,20 @@ async function backdropFromCache(scene: Phaser.Scene, id: BackdropId): Promise<b
   return ok;
 }
 
+/**
+ * The first thing boot does (BootScene.preload, while the sounds load): open the art cache, fetch the packs'
+ * manifest, and start fetching the atlases the title needs (the sprites, the menu's foot and pizzas, the trattoria as
+ * it'll be shown) that the browser's own cache doesn't have. generateAll then decodes what has come in.
+ */
+export function bootPrefetch(feet: string[], pizzas: string[]): void {
+  void Promise.all([openArtCache(), initPacks()]).then(([, packed]) => {
+    if (!packed) return;
+    // (not the menu foot's live textures: the menu reads those once it's up, and on a slow line they'd hold the title)
+    const keys = ['sprites', ...feet.map((id) => `foot:${id}`), ...pizzas.map((id) => `pizza:${id}`)];
+    prefetchKeys(keys.filter((k) => !inArtIndex(k)), ['trattoria'], backdropsAnimated());
+  });
+}
+
 let booted = false;
 /** Has boot built the title screen's art? */
 export function artBooted(): boolean {
@@ -455,15 +470,17 @@ export function artBooted(): boolean {
  */
 export async function generateAll(scene: Phaser.Scene, progress: (p: number, label: string) => void, feet: string[] = [], pizzas: string[] = []): Promise<void> {
   const t0 = performance.now();
-  // the art cache, and the pre-built packs' manifest (then the title's backdrop decoded from its pack)
+  // the art cache, and the pre-built packs' manifest (bootPrefetch has usually asked for them already)
   const [, packed] = await Promise.all([openArtCache(), initPacks()]);
-  if (packed) await preparePacked(scene, 'trattoria', 4000);
   const timing: [string, number][] = [];
+  // the cache first, all at once (decoding runs off the main thread): the sprites, the menu's feet and pizzas, and
+  // the title's backdrop decoded from its pack alongside (its painters wait for that, then take its frames)
+  const reads = Promise.all([spritesFromCache(scene), ...feet.map((id) => loadArt(`foot:${id}`, 2500)), ...pizzas.map((id) => loadArt(`pizza:${id}`, 2500))]);
+  if (packed) await preparePacked(scene, 'trattoria', 4000);
   // with Animated stages on the room is shown live (its live base and moving parts: src/game/liveBackdrop.ts), not
   // the still
   const liveBg = prepareLive(scene, 'trattoria');
-  // the cache first, all at once (decoding runs off the main thread)
-  const [spritesHit, bgHit] = await Promise.all([spritesFromCache(scene), liveBg || backdropFromCache(scene, 'trattoria'), ...feet.map((id) => loadArt(`foot:${id}`, 2500)), ...pizzas.map((id) => loadArt(`pizza:${id}`, 2500))]);
+  const [[spritesHit], bgHit] = await Promise.all([reads, liveBg || backdropFromCache(scene, 'trattoria')]);
   timing.push(['cache', Math.round(performance.now() - t0)]);
   const jobs: [string, () => void][] = [];
   if (!spritesHit) jobs.push(['Polishing plates', () => drawSprites(scene)]);

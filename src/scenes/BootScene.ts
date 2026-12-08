@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { FEET } from '../data/feet';
 import { BOSS_MINION, WAVES_PER_STAGE } from '../data/stages';
-import { generateAll, warmLaterArt } from '../game/assets';
+import { bootPrefetch, generateAll, warmLaterArt } from '../game/assets';
 import { bossFor, isMiniWave, miniFor } from '../game/Run';
 import { save } from '../systems/save';
 import { peekDemoFoot, peekMenuLineup } from './MenuScene';
@@ -18,6 +18,8 @@ export class BootScene extends Phaser.Scene {
     this.registry.set('loadingBar', bar);
     this.load.on(Phaser.Loader.Events.PROGRESS, (p: number) => bar.set(p * 0.35, 'Tuning the jukebox…'));
     for (const key of BOOT_AUDIO) this.load.audio(key, `audio/${key}.mp3`);
+    // the title's art from the packs, fetched alongside the sounds (generateAll decodes it)
+    bootPrefetch([peekDemoFoot()], peekMenuLineup());
   }
 
   async create(): Promise<void> {

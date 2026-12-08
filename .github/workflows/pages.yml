@@ -5,8 +5,9 @@ name: Deploy to GitHub Pages
 # over into each deploy.
 #
 # Two steps, so a push is live in a couple of minutes:
-# 1. quick: the game without fresh art packs (the packs it finds are for older art, so it paints instead: exactly how
-#    the game worked before the prebuild). Live right away.
+# 1. quick: the game with the last deploy's art packs, each unit served only while it's current for this source (a
+#    push that touches no art keeps them all; art that changed is painted by the game, exactly how it worked before
+#    the prebuild). Live right away.
 # 2. packs: paints the art packs again where the art changed, then deploys again with them. It starts from the last
 #    deploy's packs (actions/cache) and repaints only the units whose source changed (a backdrop
 #    edit is a minute or two, a non-art change seconds; a full repaint about ten minutes). Skipped if a newer commit
@@ -33,6 +34,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # the last deploy's packs, read only (the packs job saves them): every unit still current for this source is
+      # served as it is, so a push that touches no art never drops the packs; the rest are painted by the game until
+      # the packs job deploys them. --current paints nothing, it runs the plan page in the runner's Chrome
+      # (registrations can change outside a unit's files); with no packs or no Chrome the build serves none
+      - uses: actions/cache/restore@v4
+        with:
+          path: public/packs
+          key: packs-${{ github.sha }}
+          restore-keys: packs-
+      - run: node scripts/prebuild/run.mjs --current
       # (no art prebuild: npm run build would run it first)
       - run: npx tsc --noEmit && npx vite build
       - name: Carry over PR previews

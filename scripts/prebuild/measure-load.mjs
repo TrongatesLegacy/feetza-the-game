@@ -1,0 +1,159 @@
+#!/usr/bin/env node
+// Load timings for the art packs, each the median of --runs (3) runs in a fresh Chrome profile (nothing in the HTTP
+// cache or the art cache):
+//
+//   boot   a production build (--dist DIR, built with packs: npx vite build --outDir DIR) served as static files:
+//          page load → the title's splash on screen, the bytes fetched by then (all, and the packs' share), and the
+//          main thread's long tasks. --net 20 caps the line at 20 Mbit/s with 40 ms of latency (0: no cap).
+//   stage  the dev server (?dev): a run started at --wave (6: stage 2's first wave) → the live textures it warms
+//          (src/game/liveKit.ts) all made (nothing queued for a second), and the long tasks meanwhile: the paint a
+//          stage start costs, with liveKit's own count of feet painted or read from the packs and their main-thread
+//          ms. --noPacks paints everything instead, --noLivePacks only the live textures. --list (boot) prints the
+//          biggest files fetched.
+//
+//   node scripts/prebuild/measure-load.mjs boot --dist .cache/dist [--net 20] [--runs 3]
+//   node scripts/prebuild/measure-load.mjs stage [--wave 6] [--runs 3] [--noPacks | --noLivePacks]
+
+import { createServer } from 'node:http';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
+import { loadavg } from 'node:os';
+import { gzipSync } from 'node:zlib';
+import { ROOT, freePort, sleep, startChrome, startVite } from './harness.mjs';
+
+const argv = process.argv.slice(2);
+const what = argv[0];
+const arg = (n, d) => (argv.includes(`--${n}`) ? argv[argv.indexOf(`--${n}`) + 1] : d);
+const runs = Number(arg('runs', 3));
+const median = (xs) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length % 2 ? s[(s.length - 1) / 2] : Math.round((s[s.length / 2 - 1] + s[s.length / 2]) / 2);
+};
+const LT = `
+  window.__lt = [];
+  new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true });
+  window.__ltSum = (a, b) => Math.round(window.__lt.filter(([t]) => t >= a && t <= b).reduce((n, [, d]) => n + d, 0));
+`;
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+
+async function boot() {
+  const dist = resolve(ROOT, String(arg('dist', '.cache/dist')));
+  if (!existsSync(join(dist, 'index.html'))) throw new Error(`no build in ${dist} (npx vite build --outDir ${dist})`);
+  const mbit = Number(arg('net', 0));
+  const gz = new Map();
+  const server = createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    const f = join(dist, p);
+    if (!f.startsWith(dist) || !existsSync(f) || !statSync(f).isFile()) {
+      res.statusCode = 404;
+      return res.end();
+    }
+    res.setHeader('content-type', TYPES[extname(f)] ?? 'application/octet-stream');
+    // (text gzipped, as GitHub Pages serves it)
+    if (/\.(js|css|json|html|svg)$/.test(f) && /gzip/.test(req.headers['accept-encoding'] ?? '')) {
+      if (!gz.has(f)) gz.set(f, gzipSync(readFileSync(f)));
+      res.setHeader('content-encoding', 'gzip');
+      return res.end(gz.get(f));
+    }
+    res.end(readFileSync(f));
+  });
+  const port = await freePort(undefined, 5600, 5700);
+  await new Promise((r) => server.listen(port, '127.0.0.1', r));
+  const out = [];
+  for (let i = 0; i < runs; i++) {
+    const browser = await startChrome({ size: '1600,900' });
+    try {
+      const tab = await browser.open();
+      const bytes = { all: 0, packs: 0, audio: 0, js: 0, n: 0, list: [] };
+      const urls = new Map();
+      const prev = tab.ws.onmessage;
+      tab.ws.onmessage = (m) => {
+        const d = JSON.parse(m.data);
+        if (d.method === 'Network.responseReceived') urls.set(d.params.requestId, d.params.response.url);
+        if (d.method === 'Network.loadingFinished' && !tab.splashAt) {
+          bytes.all += d.params.encodedDataLength;
+          bytes.n++;
+          const u = urls.get(d.params.requestId) ?? '';
+          if (/\/packs\//.test(u)) bytes.packs += d.params.encodedDataLength;
+          if (/\.mp3$/.test(u)) bytes.audio += d.params.encodedDataLength;
+          if (/\.js$/.test(u)) bytes.js += d.params.encodedDataLength;
+          if (argv.includes('--list')) bytes.list.push([d.params.encodedDataLength, u.replace(/^.*\/\/[^/]+\//, '')]);
+        }
+        prev(m);
+      };
+      await tab.send('Network.enable');
+      await tab.send('Network.setCacheDisabled', { cacheDisabled: false });
+      if (mbit) await tab.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: (mbit * 1e6) / 8, uploadThroughput: (10 * 1e6) / 8 });
+      await tab.send('Page.addScriptToEvaluateOnNewDocument', {
+        // (Math.random seeded: the same menu foot and pizzas every run, and in every build)
+        source: `${LT}
+          { let s = 12345; Math.random = () => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296); }
+          new MutationObserver((_, o) => { if (document.querySelector('.splash-hint')) { window.__splash = performance.now(); o.disconnect(); } }).observe(document, { childList: true, subtree: true });`,
+      });
+      await tab.go(`http://127.0.0.1:${port}/`);
+      const r = await tab.until(`window.__splash && { splash: Math.round(window.__splash), art: Math.round(performance.getEntriesByName('feetza:art')[0]?.detail ?? -1), lt: __ltSum(0, window.__splash) }`, 180_000, 50);
+      tab.splashAt = true;
+      for (const [n, u] of bytes.list.sort((a, b) => b[0] - a[0]).slice(0, 30)) console.log(`    ${(n / 1048576).toFixed(2)} MB  ${u}`);
+      const mb = (n) => +(n / 1048576).toFixed(2);
+      out.push({ ...r, mb: mb(bytes.all), packsMb: mb(bytes.packs), jsMb: mb(bytes.js), audioMb: mb(bytes.audio), requests: bytes.n });
+      console.log(`  run ${i + 1}: ${JSON.stringify(out.at(-1))}`);
+    } finally {
+      await browser.close();
+    }
+    await sleep(500);
+  }
+  server.close();
+  return out;
+}
+
+async function stage() {
+  const wave = Number(arg('wave', 6));
+  const flags = ['noPacks', 'noLivePacks'].filter((f) => argv.includes(`--${f}`)).map((f) => `&${f}`).join('');
+  const { vite, url } = await startVite({ cacheDir: resolve(ROOT, '.cache/measure-load/vite') });
+  const out = [];
+  try {
+    for (let i = 0; i < runs; i++) {
+      const browser = await startChrome({ size: '1600,900' });
+      try {
+        const tab = await browser.open();
+        await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: LT });
+        await tab.go(`${url}?dev${flags}`);
+        await tab.until('window.F && F.boot', 120_000);
+        await tab.eval('await F.boot()');
+        // (the title's own warming done first: the menu's demo foot, the first stage's art)
+        await tab.eval('for (let i = 0; i < 600 && (await F.artCache.pending()) > 0; i++) await new Promise((r) => setTimeout(r, 50))', 60_000);
+        await sleep(1500);
+        const r = await tab.eval(`
+          const lk = await import('/src/game/liveKit.ts');
+          const t0 = performance.now();
+          F.startGame({ wave: ${wave}, intros: false, seed: 1 });
+          const g = () => F.game.scene.getScene('Game');
+          // until the live textures the stage start asked for are all made (none queued for 1 s)
+          let quiet = 0;
+          let last = t0;
+          for (let i = 0; i < 3000 && quiet < 50; i++) {
+            await new Promise((r) => setTimeout(r, 20));
+            if (lk.liveWarmPending() > 0 || (lk.liveLoading ? lk.liveLoading() : 0) > 0) { quiet = 0; last = performance.now(); } else quiet++;
+          }
+          const made = F.game.textures.getTextureKeys().filter((k) => /^lk_.*_body$/.test(k)).length;
+          return { ms: Math.round(last - t0), lt: __ltSum(t0, last + 50), made, ...(lk.liveStats ? lk.liveStats() : {}) };`, 180_000);
+        out.push(r);
+        console.log(`  run ${i + 1}: ${JSON.stringify(r)}`);
+      } finally {
+        await browser.close();
+      }
+      await sleep(500);
+    }
+  } finally {
+    await vite.close();
+  }
+  return out;
+}
+
+console.log(`[measure] ${what}, ${runs} runs; load average ${loadavg().map((x) => x.toFixed(1)).join(' ')}`);
+const res = what === 'boot' ? await boot() : what === 'stage' ? await stage() : (console.error('boot or stage'), process.exit(2));
+const keys = Object.keys(res[0]).filter((k) => typeof res[0][k] === 'number');
+console.log(`[measure] median: ${JSON.stringify(Object.fromEntries(keys.map((k) => [k, median(res.map((r) => r[k]))])))}`);
+process.exit(0);

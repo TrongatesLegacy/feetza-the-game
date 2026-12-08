@@ -102,6 +102,10 @@ export function traceData<T extends object>(dir: string, globKey: string, list: 
   const file = `${dir}/${globKey.replace(/^\.\//, '')}`;
   for (const o of list) {
     for (const k of Object.keys(o)) {
+      // (a getter is left as it is: a pizza's perkText, worked out from fields that are themselves traced; it's
+      // defined non-configurable, and redefining it threw and stopped the prebuild's page loading)
+      const desc = Object.getOwnPropertyDescriptor(o, k);
+      if (!desc || desc.get || desc.set || !desc.configurable) continue;
       let v = (o as Record<string, unknown>)[k];
       Object.defineProperty(o, k, {
         enumerable: true,
