@@ -309,7 +309,18 @@ function draw(s: Shown): void {
   }
 }
 
-/** 'fill': the whole scene covering the element, blurred and a little darker (the ambient backdrop), then the focus
+/** Two scratch canvases for drawFill (cleared on resize: a still's draw is the only user, one at a time). */
+const scratches: HTMLCanvasElement[] = [];
+function scratch(i: number, w: number, h: number): HTMLCanvasElement {
+  const c = (scratches[i] ??= document.createElement('canvas'));
+  if (c.width !== w || c.height !== h) {
+    c.width = w;
+    c.height = h;
+  } else c.getContext('2d')!.clearRect(0, 0, w, h);
+  return c;
+}
+
+/** 'fill': the whole scene covering the element, out of focus and a little darker (the ambient backdrop), then the focus
  * sharp over its left part, feathered into it on its right. */
 function drawFill(ctx: CanvasRenderingContext2D, art: CardArt, cw: number, ch: number, sharpK: number): void {
   const spec = art.spec;
@@ -323,19 +334,20 @@ function drawFill(ctx: CanvasRenderingContext2D, art: CardArt, cw: number, ch: n
   const bh = ch / k;
   const by = Math.max(0, Math.min(F.h - bh, spec.focus.y - bh / 2));
   const bx = Math.max(0, Math.min(F.w - bw, spec.focus.x - bw / 2));
-  ctx.save();
-  ctx.filter = `blur(${Math.max(2, ch * 0.06).toFixed(1)}px) brightness(0.78)`;
-  // (drawn a little larger, so the blur keeps the edges full)
-  const m = ch * 0.08;
-  ctx.drawImage(st, bx * r, by * r, bw * r, bh * r, -m, -m, cw + m * 2, ch + m * 2);
-  ctx.restore();
+  // (out of focus by drawing it small and stretching it back: every browser smooths that, where a canvas filter
+  // isn't everywhere yet; then a little darker)
+  const small = scratch(0, Math.max(8, Math.round(cw / 10)), Math.max(4, Math.round(ch / 10)));
+  const smx = small.getContext('2d')!;
+  smx.imageSmoothingQuality = 'high';
+  smx.drawImage(st, bx * r, by * r, bw * r, bh * r, 0, 0, small.width, small.height);
+  ctx.drawImage(small, 0, 0, cw, ch);
+  ctx.fillStyle = 'rgba(10, 4, 2, 0.24)';
+  ctx.fillRect(0, 0, cw, ch);
   // the focus, sharp, on its own canvas so its right edge can feather
   const sw = Math.min(cw, Math.round(ch * sharpK));
   const fw = Math.min(sw, Math.round(ch * FILL_FEATHER));
   const vb = stripCrop(spec, sw / ch);
-  const sharp = document.createElement('canvas');
-  sharp.width = sw;
-  sharp.height = ch;
+  const sharp = scratch(1, sw, ch);
   const sx = sharp.getContext('2d')!;
   sx.imageSmoothingQuality = 'high';
   sx.drawImage(st, vb.x * r, vb.y * r, vb.w * r, vb.h * r, 0, 0, sw, ch);
@@ -429,6 +441,16 @@ export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElemen
 export function redrawArt(el: Element | null): void {
   const s = el && byEl.get(el);
   if (s) draw(s);
+}
+
+/** Art back on the page after it was taken off (a list row a filter hid, then shows again): watched and drawn again,
+ *  in case it was let go while it was off. */
+export function rewatchArt(el: Element | null): void {
+  const s = el && byEl.get(el);
+  if (!s || shown.has(s) || !s.el.isConnected) return;
+  shown.add(s);
+  observe(s);
+  draw(s);
 }
 
 /** A still's small pop when its card is bought (every rarity's window takes it; it's a Common's only motion). */

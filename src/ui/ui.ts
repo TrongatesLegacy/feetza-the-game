@@ -41,7 +41,7 @@ import { PEELS, PEEL_BY_ID, buyPeel, checkPeelAchievements, equipPeel, equippedP
 import { HERO_SUBS } from '../content/heroPeels';
 import { PEEL_GRADE_ORDER, PEEL_ROLES, peelGrade, peelRole, type PeelGrade, type PeelRole } from '../game/peelRanks';
 import { dropdown } from './dropdown';
-import { cartPop, redrawArt, toppingArt, toppingHasArt, useDeviceTilt } from './cardArt';
+import { cartPop, redrawArt, rewatchArt, toppingArt, toppingHasArt, useDeviceTilt } from './cardArt';
 import { rankBadge, rankChip, roleIcon } from './peelRank';
 import './gods.css';
 import { Route } from '../data/pizzaNames';
@@ -894,8 +894,9 @@ function ytopFit(row: HTMLElement): void {
       if (!e.target.isConnected) ytopRO?.unobserve(e.target);
       if (!width) continue;
       const wide = e.target.classList.contains('wide');
-      // (a banner stays one unless its row gets narrow: it's never shorter than the strip's)
-      const want = width >= YTOP_BANNER.w && (wide || height >= YTOP_BANNER.h);
+      // (a banner stays one unless its row gets narrow, by a margin, so a scrollbar coming and going can't flip it: it's
+      // never shorter than the strip's)
+      const want = wide ? width >= YTOP_BANNER.w - 24 : width >= YTOP_BANNER.w && height >= YTOP_BANNER.h;
       if (want !== wide) set.push([e.target, want]);
     }
     if (set.length)
@@ -908,6 +909,8 @@ function ytopFit(row: HTMLElement): void {
       );
   });
   ytopRO.observe(row, { box: 'border-box' });
+  // (its art, let go if another card's art was made while the row was off the page)
+  rewatchArt(row.querySelector('.cart'));
 }
 
 class UI {
@@ -1712,7 +1715,7 @@ class UI {
         { class: `ytop${y.back !== null ? ' used' : ''}${full ? ' full-art' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
         // its art at the row's full height (a strip, or a banner fading out under the text: ytopFit), or its icon on
         // the same shape's rarity-tinted backdrop while it has none
-        (full ? toppingArt(u.id, 'fill') : toppingArt(u.id, 'strip')) ?? h('div', { class: 'cart cart-strip no-art' }, h('span', { class: 'icon' }, u.icon)),
+        (full ? toppingArt(u.id, 'fill') : toppingArt(u.id, 'strip')) ?? h('div', { class: 'cart cart-strip no-art', 'aria-hidden': 'true' }, h('span', { class: 'icon' }, u.icon)),
         h('div', { class: 'tx' }, h('div', { class: 'yt-head' }, h('b', {}, u.name), h('span', { class: `rar ${u.rarity}` }, u.rarity), status), h('span', {}, now), next ? h('small', { class: 'next' }, `Next level: ${next}`) : null, isAutoTopping(u) ? h('small', { class: 'next auto' }, AUTO_TOPPING_NOTE) : null, text.down ? h('em', { class: 'down' }, `▼ ${text.down}`) : null),
       );
       return { row, rarity: u.rarity as string, text: `${u.name} ${now} ${u.rarity} ${text.down ?? ''}`.toLowerCase() };

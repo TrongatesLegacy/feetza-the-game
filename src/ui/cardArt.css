@@ -163,7 +163,8 @@
 /* a Legendary row is full art (its card is): the scene under the whole row ('fill'), the text on a cream plaque in the
    same place as the other rows' text, opaque as the Legendary card's plaque */
 .ytop.full-art { background: #170a05; }
-/* (its sharp part: the row's left part, clear of the plaque, in row heights: a strip row's 8em, a banner row's 12em) */
+/* (its sharp part, in row heights: about the left part a usual row keeps clear of its plaque, 8em or 12em; a taller row's
+   runs under the plaque, a shorter one's leaves a little of the soft backdrop before it) */
 .ytop > .cart-fill { position: absolute; inset: 0; --fill-sharp: 1.35; }
 .ytop.wide > .cart-fill { --fill-sharp: 1.85; }
 .ytop.used > .cart-fill { filter: saturate(0.45); }
