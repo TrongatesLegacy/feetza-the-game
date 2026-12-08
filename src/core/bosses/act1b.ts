@@ -901,7 +901,8 @@ const colossus = (): Brain<G> => {
   /** The tell: he rears back and stokes the furnace; reticles on the pizzas it'll cross. */
   const stoke = (f: Foot, g: G) => {
     targets = pickTargets(f, g);
-    if (!targets.length) return;
+    // (no pizza to fire at: try again in a moment rather than every step)
+    if (!targets.length) return void (beamT = 1);
     const b = colossusBeam(heat(g), f.phase);
     stage = 'stoke';
     at = 0;
@@ -1235,6 +1236,8 @@ const colossus = (): Brain<G> => {
       slit?.destroy();
       slit = null;
       stage = 'idle';
+      f.brain.open = false;
+      f.puppet = false;
       dropLine(g);
       g.minionPool = null;
       if (smith?.alive) smith.die();

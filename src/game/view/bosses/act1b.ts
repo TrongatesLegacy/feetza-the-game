@@ -360,8 +360,10 @@ interface FurnaceBeam {
   end: { x: number; y: number };
   tick: () => void;
   embers: Phaser.Time.TimerEvent | null;
-  /** His body's scale before he reared back (the beam's anticipation and recoil spring back to it). */
+  /** His body's scale before he reared back (the beam's anticipation and recoil spring back to it), and the
+   *  rear-back tween (stopped if the beam ends before it does). */
   base: { x: number; y: number };
+  rear: Phaser.Tweens.Tween | null;
 }
 let fb: FurnaceBeam | null = null;
 /** The blacksmith's line to him. */
@@ -379,8 +381,8 @@ function drawBeam(b: FurnaceBeam): void {
   const len = Math.max(1, Math.hypot(dx, dy));
   const rot = Math.atan2(dy, dx);
   // (the beam's width breathes a little: a roaring jet, not a laser)
-  // real-time: the beam's flicker and the sightline's pulse are looks
-  const t = performance.now();
+  // real-time: the beam's flicker and the sightline's pulse are looks (the scene's clock: they pause with the game)
+  const t = b.f.scene.time.now;
   b.beam?.setPosition(s.x, s.y + 6).setRotation(rot).setDisplaySize(len, BEAM_W * (0.92 + Math.sin(t / 55) * 0.08));
   b.pool?.setPosition(b.end.x, b.end.y + 14);
   b.glow?.setPosition(s.x, s.y);
@@ -394,7 +396,7 @@ function drawBeam(b: FurnaceBeam): void {
 function beamOf(v: Arena, f: Foot): FurnaceBeam {
   if (fb && fb.f === f) return fb;
   endBeam(v);
-  const b: FurnaceBeam = { f, beam: null, pool: null, glow: null, sight: null, end: { x: f.x, y: 700 }, tick: () => drawBeam(b), embers: null, base: { x: f.root.scaleX, y: f.root.scaleY } };
+  const b: FurnaceBeam = { f, beam: null, pool: null, glow: null, sight: null, end: { x: f.x, y: 700 }, tick: () => drawBeam(b), embers: null, base: { x: f.root.scaleX, y: f.root.scaleY }, rear: null };
   v.sc.events.on('update', b.tick);
   fb = b;
   return b;
@@ -405,12 +407,16 @@ function endBeam(v: Arena): void {
   const b = fb;
   if (!b) return;
   fb = null;
-  if (b.f.root.active) v.sc.tweens.add({ targets: b.f.root, scaleX: b.base.x, scaleY: b.base.y, duration: 220, ease: 'Sine.Out' });
+  b.rear?.stop();
+  const root = b.f.root;
+  if (root.active) v.sc.tweens.add({ targets: root, scaleX: b.base.x, scaleY: b.base.y, duration: 220, ease: 'Sine.Out', onComplete: () => root.active && root.setScale(b.base.x, b.base.y) });
   v.sc.events.off('update', b.tick);
   b.embers?.remove();
   b.sight?.destroy();
   for (const img of [b.beam, b.pool, b.glow]) {
     if (!img?.active) continue;
+    // (its own looping tweens go first: they'd fight the fade and outlive the image)
+    v.sc.tweens.killTweensOf(img);
     v.sc.tweens.add({ targets: img, alpha: 0, duration: 260, onComplete: () => img.destroy() });
   }
 }
@@ -503,7 +509,7 @@ choreo<ColossusBeat<Foot, Pizza>>('colossus', {
     v.sfx('sfx_colossus_stoke');
     v.quip(s.x, Math.max(SAFE_TOP + 30, s.y - 150), 'STOKING!', '#ffb347', 44);
     // anticipation: he rears back (stretches tall) as the fire builds, then holds
-    v.sc.tweens.add({ targets: f.root, scaleY: b.base.y * 1.07, scaleX: b.base.x * 0.96, duration: warn * 900, ease: 'Sine.InOut' });
+    b.rear = v.sc.tweens.add({ targets: f.root, scaleY: b.base.y * 1.07, scaleX: b.base.x * 0.96, duration: warn * 900, ease: 'Sine.InOut' });
     f.tint(0xffc8a0);
   },
   snuffed: ({ f }, v) => {
@@ -533,6 +539,8 @@ choreo<ColossusBeat<Foot, Pizza>>('colossus', {
     v.shake(260, 0.006);
     v.flash(90, 255, 180, 90);
     // follow-through: the recoil squashes him back down
+    b.rear?.stop();
+    b.rear = null;
     const { x: bx, y: by } = b.base;
     v.sc.tweens.add({
       targets: f.root,
