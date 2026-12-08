@@ -589,7 +589,7 @@ choreo<ColossusBeat<Foot, Pizza>>('colossus', {
     v.shake(160, 0.006);
     // (beside him, towards the middle: clear of the backfire's words over him)
     const s = colossusSlitAt(f);
-    v.quip(f.x + (f.x < 960 ? 330 : -330), Math.max(SAFE_TOP + 60, s.y - 60), left ? `PLATE UP! (${left} LEFT)` : 'ARMOUR UP AND AWAY!', '#7dff9a', 38);
+    v.quip(f.x + (f.x < 960 ? 280 : -280), Math.max(SAFE_TOP + 60, s.y - 60), left ? `PLATE UP! (${left} LEFT)` : 'ARMOUR UP AND AWAY!', '#7dff9a', 38);
   },
   shed: ({ f, from, left }, v) => {
     if (from <= left) return;

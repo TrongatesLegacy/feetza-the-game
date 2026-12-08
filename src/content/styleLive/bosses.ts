@@ -152,7 +152,8 @@ registerLive('colossus', {
   glow: { rate: 0.5, depth: 0.45, base: 0.5 },
   heat: {},
   rig: { swing: 0.45, squash: 0.8, breath: 0.6 },
-  sway: Object.fromEntries(CO_PART_NAMES.map((name, i) => [name, { k: 150, c: 7, gain: name === 'door' ? 0.25 : 0.12, idle: 0.006, flop: i % 2 ? -0.7 : 0.7 }])),
+  // (only the lames rattle on springs of their own; the door, the lip and the hot copies follow their lame)
+  sway: Object.fromEntries(CO_PART_NAMES.map((name, i) => [name, name.startsWith('lame') && !name.startsWith('lameHot') ? { k: 150, c: 7, gain: 0.12, idle: 0.006, flop: i % 2 ? -0.7 : 0.7 } : { gain: 0, idle: 0 }])),
   setup: (k) => ({
     steam: steamEm(k),
     embers: k.emitter({ frame: 'ember', add: true, drag: 0.6, max: 70 }),
@@ -163,8 +164,8 @@ registerLive('colossus', {
     shed: CO_LAMES.map(() => 0),
     to: CO_LAMES.map(() => 0),
     hot: CO_LAMES.map(() => 0),
-    /** Each part image's own scale and x as placed (src/game/liveKit.ts), before the fold changes them. */
-    base: {} as Record<string, { k: number; x: number }>,
+    /** Each part image's own scale as placed (src/game/liveKit.ts), before the fold changes them. */
+    base: {} as Record<string, { k: number }>,
   }),
   tick(k, dt, st) {
     const { steam, embers, dust, grit } = st;
@@ -181,7 +182,7 @@ registerLive('colossus', {
     const ly = (y: number) => (y - k.f.meta.footHeight) * s;
     const part = (name: string) => {
       const img = k.swayImg(name);
-      if (img) st.base[name] ??= { k: img.scaleX, x: img.x };
+      if (img) st.base[name] ??= { k: img.scaleX };
       return img;
     };
     // each lame hangs from the one above, at its place on it (a folded lame carries the ones below it up with it)

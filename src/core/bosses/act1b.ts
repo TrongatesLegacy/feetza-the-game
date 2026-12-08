@@ -786,7 +786,7 @@ export type ColossusBeat<F = FootState, P = PizzaState> =
   | { beat: 'plateOff'; f: F; left: number }
   | { beat: 'shed'; f: F; from: number; left: number }
   | { beat: 'plateOn'; f: F; side: number; left: number }
-  /** A smack on his riveted plates (a clang now and then). */
+  /** A smack on his riveted shell (a clang now and then). */
   | { beat: 'clang'; x: number; y: number }
   /** A blacksmith: on its way; its line to him; HAMMER TIME; its pose; its swing; its blows; it leaves. */
   | { beat: 'smith'; s: F }
@@ -1123,7 +1123,7 @@ const colossus = (): Brain<G> => {
     names: ['RIVETED', 'SHEDDING', 'MELTDOWN', 'FURNACE ROAR'],
     info: [
       'His toe slit opens and fires a heat beam at a pizza · smack the open slit to slam it shut; while it\'s open every smack hits him in full',
-      'His shell folds away and the beam sweeps across two pizzas · smack the slit shut before it sweeps on',
+      'His shell starts folding away and the beam sweeps across two pizzas · smack the slit shut before it sweeps on',
       'Bare iron: blacksmiths rivet his shell back on, the beam sweeps all three pizzas · smack the blacksmiths, and the slit shut',
       'His furnace roars: the beam comes sooner and he moves faster · keep the slit shut and the blacksmiths down',
     ],
@@ -1139,7 +1139,7 @@ const colossus = (): Brain<G> => {
         ],
       },
       {
-        what: 'His shell folds away: the beam sweeps across two pizzas',
+        what: 'His shell starts folding away: the beam sweeps across two pizzas',
         hit: (h) => `Smack the slit ${hitsOn(h)} times before it sweeps on: while it's open, every smack hits him in full`,
         miss: (h) => sear(h, 'Each pizza the beam crosses loses'),
         show: [
@@ -1186,7 +1186,7 @@ const colossus = (): Brain<G> => {
       shut(f, g);
       const from = plates;
       if (ph === 2) {
-        // his plates fall away: three at most stay on
+        // his shell starts folding away: three plates at most stay on
         setPlates(f, Math.min(plates, 3));
         coBeat(g, { beat: 'shed', f, from, left: plates });
         beamT = 2;

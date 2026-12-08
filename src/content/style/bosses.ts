@@ -1118,6 +1118,19 @@ function coLameHot(g: Ctx, i: number): void {
       }),
     ),
   );
+  // its seam line and rivets again over the heat, so it still reads as a riveted iron plate
+  const seam = L.seam;
+  if (seam)
+    clip(g, coBody(3), () => {
+      g.save();
+      g.beginPath();
+      seamTrace(seam, -0.4)(g);
+      g.lineWidth = 2.6;
+      g.strokeStyle = CO.ink;
+      g.stroke();
+      g.restore();
+      coRivetRow(g, seam - 8, CX - 104, CX + 104, 23, 2.3, "#8a3a1a");
+    });
 }
 
 /** The furnace door in the toe, with the slit in it: a heavy visor of the same iron, four dark brass studs. */
@@ -1181,11 +1194,7 @@ function drawColossus(ctx: Ctx, o: Opts): void {
     return;
   }
   if (o.heat) {
-    // the seams and the door's rim run hottest
-    softStroke(g, (c) => {
-      for (const sy of CO_SEAMS) seamTrace(sy, 0, CX - 112, CX + 112)(c);
-      coDoor(c);
-    }, rgba('#ffd27a', 0.7), 4, 2);
+    // (from the sole up over the whole boot: nothing on the seams or the door, which fold away from where this sits)
     heatLayer(sil, box, { seed: 49, y0: 266, y1: 10 });
     return;
   }
