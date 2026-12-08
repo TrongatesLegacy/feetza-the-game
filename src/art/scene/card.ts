@@ -25,10 +25,11 @@ import { type Ctx, hashStr, makeCanvas, rgba, rng } from '../util';
 
 /** The frames a card scene is painted in (card units). The shop's cards change width with how many it deals (three
  * wide ones to a scrolling row of narrow ones) while the art window keeps its height, so a window's art is painted
- * wide (3.6:1) and shown covering windows from about 2.6:1 to 4.6:1; the full card's covers cards from about 0.6:1
- * to 1.2:1. Keep the subject inside CARD_SAFE: it shows in every one of them. */
+ * at about 1.9:1 and shown covering windows from about 1.3:1 (a scrolling row) to 2.4:1 (a wide card, its window
+ * capped); the full card's covers cards from about 0.6:1 to 1.2:1. Keep the subject inside CARD_SAFE: it shows in
+ * every one of them. */
 export const CARD_FRAME = {
-  window: { w: 720, h: 200 },
+  window: { w: 560, h: 300 },
   full: { w: 560, h: 600 },
 } as const;
 export type CardFrame = keyof typeof CARD_FRAME;
@@ -41,7 +42,7 @@ export const CARD_LINE = 2.2;
  * card clear of the plaque below (the name, text, level line and button: from about a third of the card's height
  * down, less on a wide card). */
 export const CARD_SAFE: Record<CardFrame, Box> = {
-  window: { x: 150, y: 24, w: 420, h: 152 },
+  window: { x: 90, y: 36, w: 380, h: 228 },
   full: { x: 130, y: 40, w: 300, h: 150 },
 };
 
@@ -74,19 +75,35 @@ export interface CardSceneSpec {
   grade?(ctx: Ctx): void;
   /** Darkening over everything, with plain alpha (a vignette): laid over the live stack as one small texture. */
   shade?(ctx: Ctx): void;
-  /** Painted at this many texels per card unit (default 1: a window is 720 px, about twice the widest card's). */
+  /** Painted at this many texels per card unit (default 1: a window is 560 px, about twice a desktop card's). */
   res?: number;
+  /**
+   * The layers are laid out in units of their own, drawn into the frame scaled by k and moved by (x, y) (a scene
+   * reframed for a new window without moving each thing it paints). Layer boxes, the live code's sprite pivots and
+   * offsets and its `top` drawing are in those units too; `focus` is in the frame's.
+   */
+  view?: { x: number; y: number; k: number };
+}
+
+/** A box in a scene's layout units, in its frame's. */
+export function toFrame(spec: Pick<CardSceneSpec, 'view'>, b: Box): Box {
+  const v = spec.view;
+  return v ? { x: b.x * v.k + v.x, y: b.y * v.k + v.y, w: b.w * v.k, h: b.h * v.k } : b;
 }
 
 export const frameOf = (spec: Pick<CardSceneSpec, 'frame'>) => CARD_FRAME[spec.frame];
 const FULL = (spec: CardSceneSpec): Box => ({ x: 0, y: 0, ...frameOf(spec) });
-const boxOf = (spec: CardSceneSpec, l: CardLayer): Box => l.box ?? FULL(spec);
+const boxOf = (spec: CardSceneSpec, l: CardLayer): Box => (l.box ? toFrame(spec, l.box) : FULL(spec));
 
 /** A layer's own random stream (the same alone as in the still). */
 export const cardLayerRng = (spec: CardSceneSpec, l: CardLayer) => rng(hashStr(`card:${spec.id}:${l.id}`));
 
 function paintLayer(ctx: Ctx, spec: CardSceneSpec, l: CardLayer): void {
   ctx.save();
+  if (spec.view) {
+    ctx.translate(spec.view.x, spec.view.y);
+    ctx.scale(spec.view.k, spec.view.k);
+  }
   l.draw(ctx, cardLayerRng(spec, l));
   ctx.restore();
 }

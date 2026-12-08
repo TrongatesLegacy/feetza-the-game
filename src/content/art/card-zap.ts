@@ -18,11 +18,11 @@ import { footIn, patch, pizzaOnTable } from './cardBits';
 
 const W = 720;
 const GARLIC = { x: 360, y: 66, r: 36 };
-const GARY = { x: 214, y: 186, w: 104 };
-const RAY = { x: 508, y: 186, w: 104 };
+const GARY = { x: 250, y: 186, w: 104 };
+const RAY = { x: 474, y: 186, w: 104 };
 /** Where each bolt lands (the top of each foot) and the chain between them. */
-const HIT_GARY: [number, number] = [218, 96];
-const HIT_RAY: [number, number] = [502, 92];
+const HIT_GARY: [number, number] = [254, 96];
+const HIT_RAY: [number, number] = [468, 92];
 
 /** A bulb of garlic: papery white skin over its cloves, purple streaks at its base, a dry stem and a tuft of roots.
  * Centred at (x, y), r its half width. */
@@ -103,8 +103,10 @@ export const ZAP_CARD: CardSceneSpec = {
   id: 'zap',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 360, y: 84, r: 84 },
-  budget: 1.75 * 1048576,
+  // (laid out for the first, wider window: drawn 1.5 times as big into the taller one, round its subject)
+  view: { x: -263, y: 0, k: 1.5 },
+  focus: { x: 277, y: 126, r: 115 },
+  budget: 2.25 * 1048576,
   layers: [
     {
       // the Old Town at night, its rooftops and towers under a storm (the place's own, darkened and cooled)

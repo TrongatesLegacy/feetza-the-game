@@ -185,10 +185,10 @@ function disarmGolden(): void {
 const toppingFrame = (): HTMLElement => h('span', { class: 'tfx', 'aria-hidden': 'true' });
 
 /** A small topping card's top (the tip card, the Pizzeria's list): its art in a window with the kind tag on it, or
- *  its icon beside the tag. */
+ *  its icon in the same window. */
 function tcardTop(id: string, icon: string, tag: HTMLElement): HTMLElement[] {
   const art = toppingArt(id, 'window');
-  return art ? [h('div', { class: 'cwin has-art' }, tag, art)] : [h('div', { class: 'tc-top' }, h('span', { class: 'ic' }, icon), tag)];
+  return [h('div', { class: `cwin ${art ? 'has-art' : 'no-art'}` }, art ?? h('div', { class: 'icon' }, icon), tag)];
 }
 
 /** A topping card's art row (src/ui/cardArt.ts): its window, framed in its rarity, the kind tag on it, holding its
@@ -196,7 +196,7 @@ function tcardTop(id: string, icon: string, tag: HTMLElement): HTMLElement[] {
  *  this row keeps only the tag. */
 function artRow(id: string, icon: string, tag: HTMLElement | null, full: boolean): HTMLElement {
   const art = full ? null : toppingArt(id, 'window');
-  return h('div', { class: `cwin${art ? ' has-art' : ''}${full ? ' over-art' : ''}` }, art ?? (full ? null : h('div', { class: 'icon' }, icon)), tag);
+  return h('div', { class: `cwin${art ? ' has-art' : full ? ' over-art' : ' no-art'}` }, art ?? (full ? null : h('div', { class: 'icon' }, icon)), tag);
 }
 
 /** A topping's shop card as the shop deals it (NEW, its level 1 text, its price), outside a shop: the card art's

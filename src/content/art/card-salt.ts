@@ -107,8 +107,10 @@ export const SALT_CARD: CardSceneSpec = {
   id: 'salt',
   frame: 'window',
   motion: 'still',
-  focus: { x: 360, y: 92, r: 78 },
-  budget: 0.75 * 1048576,
+  // (laid out for the first, wider window: drawn 1.5 times as big into the taller one, round its subject)
+  view: { x: -270, y: 0, k: 1.5 },
+  focus: { x: 270, y: 138, r: 110 },
+  budget: 0.8 * 1048576,
   layers: [
     {
       // the Beach (the shack's deck, the sand, the sea and its sun), softened: the window looks past the foot

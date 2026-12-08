@@ -157,7 +157,8 @@ try {
   await evalJs(`F.startGame({ upgrades: {}, coins: 500, wave: 12, intros: false, seed: 1 });
     for (let i = 0; i < 200 && !document.querySelector('.shop2 .cards .card'); i++) await new Promise((r) => setTimeout(r, 50));
     await new Promise((r) => setTimeout(r, 800)); return true`);
-  for (const [name, width, height] of [['desktop', 1280, 720], ['phone', 844, 390]]) {
+  // (1600 × 900 too: the cards are a little wider there, and a card's text that fitted at 1280 was cut off)
+  for (const [name, width, height] of [['desktop', 1280, 720], ['desktop', 1600, 900], ['phone', 844, 390]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: name === 'phone' });
     await sleep(400);
     const fails = await evalJs('return F.cardTextFit()');

@@ -261,8 +261,11 @@ function draw(s: Shown): void {
         }
         ctx.globalAlpha = Math.min(1, sp.alpha);
         ctx.globalCompositeOperation = sp.blend;
-        const [px, py] = sp.pivot;
-        ctx.translate(px + sp.x, py + sp.y);
+        // (pivot and offsets in the scene's layout units: through its view to the frame's)
+        const v = art.spec.view ?? { x: 0, y: 0, k: 1 };
+        const px = v.x + sp.pivot[0] * v.k;
+        const py = v.y + sp.pivot[1] * v.k;
+        ctx.translate(px + sp.x * v.k, py + sp.y * v.k);
         ctx.rotate(sp.rotation);
         ctx.scale(sp.scaleX, sp.scaleY);
         ctx.translate(-px, -py);
@@ -274,6 +277,11 @@ function draw(s: Shown): void {
   if (s.hooks.draw) {
     ctx.save();
     if (tilt) ctx.translate(s.tilt.x * 14, s.tilt.y * 10);
+    const v = art.spec.view;
+    if (v) {
+      ctx.translate(v.x, v.y);
+      ctx.scale(v.k, v.k);
+    }
     s.hooks.draw(ctx, s.t);
     ctx.restore();
   }
@@ -292,7 +300,10 @@ function start(s: Shown, art: CardArt): void {
       if (!sp) {
         const p = art.pieces.find((q) => q.piece.kind === 'sprite' && q.piece.id === id);
         if (!p) throw new Error(`card ${s.id}: no sprite layer ${id}`);
-        const b = p.piece.box;
+        // (the pivot in the scene's layout units, as the live code sets it)
+        const v = art.spec.view;
+        const fb = p.piece.box;
+        const b = v ? { x: (fb.x - v.x) / v.k, y: (fb.y - v.y) / v.k, w: fb.w / v.k, h: fb.h / v.k } : fb;
         sp = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1, alpha: 1, visible: true, blend: p.piece.blend, pivot: [b.x + b.w / 2, b.y + b.h / 2] };
         if (p.piece.liveOnly) sp.alpha = 0;
         s.sprites.set(id, sp);

@@ -16,8 +16,8 @@ import { footIn, patch, pizzaOnTable } from './cardBits';
 
 const W = 720;
 const BOOM = { x: 366, y: 114, r: 50 };
-const KEV = { x: 238, y: 200, w: 118 };
-const CRAIG = { x: 496, y: 200, w: 118 };
+const KEV = { x: 262, y: 200, w: 118 };
+const CRAIG = { x: 470, y: 200, w: 118 };
 /** The next pineapple, falling in on its fuse. */
 const NEXT = { x: 448, y: 44, s: 0.7 };
 
@@ -138,8 +138,10 @@ export const PINEAPPLE_CARD: CardSceneSpec = {
   id: 'pineapple',
   frame: 'window',
   motion: 'moving',
-  focus: { x: 366, y: 112, r: 80 },
-  budget: 2 * 1048576,
+  // (laid out for the first, wider window: drawn 1.5 times as big into the taller one, round its subject)
+  view: { x: -269, y: 0, k: 1.5 },
+  focus: { x: 280, y: 168, r: 115 },
+  budget: 2.25 * 1048576,
   layers: [
     {
       // the Pier: its sky, the sea and the railing, gone dark with smoke and lit orange by the blast
