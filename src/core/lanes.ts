@@ -81,13 +81,13 @@ export class Lanes<F extends FootState, P extends PizzaState> {
 
   /** How many lanes a foot needs: wide feet take two. */
   laneSpan(f: F): number {
-    return f.shape.halfWidth * 2 * f.scale > this.laneSpacing() * 1.3 ? 2 : 1;
+    return f.shape.halfWidth * 2 * f.hitScale > this.laneSpacing() * 1.3 ? 2 : 1;
   }
 
   /** Where a boss's (or stand-in's) body is and where it's headed (its lane, or its pizza): the centres, and the
    *  stretch of table between them that its body covers. Where it is now only counts while it's on screen. */
   bossReach(o: F): { lo: number; hi: number; xs: number[] } {
-    const half = o.shape.halfWidth * o.scale;
+    const half = o.shape.halfWidth * o.hitScale;
     const to = o.laneX ?? o.target?.x ?? o.x;
     const xs = o.y > -20 && !o.hidden ? [o.x, to] : [to];
     return { lo: Math.min(...xs) - half, hi: Math.max(...xs) + half, xs };

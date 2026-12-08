@@ -933,9 +933,10 @@ const colossus = (): Brain<G> => {
       y: pos.y,
       scale: (COLOSSUS_SLIT.hw * 2 * f.scale) / COLOSSUS_SLIT_TEX_W,
       hits: b.hits,
+      // (the target is sized at his hit scale: he's drawn smaller than he's hit)
       contains: (x, y) => {
         const c = colossusSlitAt(f);
-        return Math.abs(x - c.x) < COLOSSUS_SLIT.hw * f.scale + 34 && Math.abs(y - c.y) < COLOSSUS_SLIT.hh * f.scale + 46;
+        return Math.abs(x - c.x) < COLOSSUS_SLIT.hw * f.hitScale + 34 && Math.abs(y - c.y) < COLOSSUS_SLIT.hh * f.hitScale + 46;
       },
       follow: () => (f.alive ? colossusSlitAt(f) : null),
       badgeDy: -100,
@@ -1168,8 +1169,6 @@ const colossus = (): Brain<G> => {
       start(() => {
         // (a start at a later phase has set his plates in onPhase already)
         if (f.brain.plates === undefined) setPlates(f, COLOSSUS_PLATES);
-        // he hangs a little lower than a boss's usual, so his collar clears the top of the screen too
-        f.hoverY = f.showAllY() + 22;
         entrance(g, f, {
           sfx: 'sfx_colossus_enter',
           quip: 'THE FURNACE WAKES!',

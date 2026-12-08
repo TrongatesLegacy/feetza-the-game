@@ -170,6 +170,11 @@ export class FootState {
   get scale(): number {
     return this.baseScale * this.sizeMul;
   }
+  /** The scale its body is hit and takes room at (its hit area, the lanes it fills): its scale, unless its type keeps
+   *  its hit shapes at another size than it's drawn (FootType.hitScale). */
+  get hitScale(): number {
+    return this.type.hitScale ? (this.scale * this.type.hitScale) / this.type.scale : this.scale;
+  }
   /** Overrides where this foot hovers (contact y) before diving; null = the usual HOVER_Y. */
   hoverY: number | null = null;
 
@@ -412,7 +417,7 @@ export class FootState {
 
   /** Distance from point to this foot's body (foot + lower leg), in world px. */
   distanceTo(px: number, py: number): number {
-    const s = this.scale;
+    const s = this.hitScale;
     const hw = this.shape.halfWidth * s * 0.92;
     const fh = this.shape.footHeight * s;
     const top = this.y - fh;
