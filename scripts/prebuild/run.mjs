@@ -11,7 +11,9 @@
 //   node scripts/prebuild/run.mjs --current   (paint nothing: keep only the units still current for this source, so
 //                                     a build serves them and the game paints the rest; the quick deploy runs it on
 //                                     the last deploy's packs. It runs the plan page: registrations can change
-//                                     outside a unit's files)
+//                                     outside a unit's files. It rewrites --out in place, deleting what it doesn't
+//                                     keep: locally, point --out at a copy; with no packs, no Chrome or a failure
+//                                     it deletes them all)
 //   options: --jobs N (pages painting at once; default: CI 3, else half the cores, at most 4), --encode-jobs N (cwebp
 //            processes at once; default: CI as many as --jobs, else 1), --only a,b (unit ids
 //            or prefixes, e.g. bg:rooftop,feet:), --sample N (check), --out DIR, --cdp-port N, --vite-port N,
@@ -78,6 +80,12 @@ const only = arg('only', '') ? String(arg('only')).split(',') : null;
 /** Build-file format (bump when its layout or the manifest's changes). */
 const FORMAT = 3;
 
+/** --current with nothing it can serve: the packs out of the way (a build serves none without them). */
+function dropPacks() {
+  rmSync(OUT, { recursive: true, force: true });
+  console.log('[prebuild] current: no packs served (the game paints the art)');
+}
+
 const chrome = findChrome();
 if (!chrome) {
   const msg = '[prebuild] no Chrome found (set CHROME=/path/to/chrome): the art is not pre-built, the game paints it as before';
@@ -86,6 +94,8 @@ if (!chrome) {
     process.exit(1);
   }
   console.warn(msg);
+  // (--current: nothing can be checked, so nothing is kept; packs left there would only be copied into the build)
+  if (current) dropPacks();
   process.exit(0);
 }
 const cwebp = spawnSync('cwebp', ['-version'], { encoding: 'utf8' }).status === 0 ? 'cwebp' : null;
@@ -309,13 +319,10 @@ function manifestOf(build, keep = null) {
  * --current (the quick deploy): paint nothing, keep only the units still current for this source (their files,
  * members and registrations as when they were painted) and say the packs were checked against it, so a build
  * serves those and the game paints the rest. The atlases of the units left out are deleted (they'd only be copied
- * into the build). Without packs the build serves none.
+ * into the build). Without packs (or with another format's) they're all deleted, and the build serves none.
  */
 function serveCurrent(units, why) {
-  if (!old) {
-    logLine('current: no packs to keep');
-    return;
-  }
+  if (!old) return dropPacks();
   const keep = new Set(units.filter((u) => old.units[u.id] && !why.get(u.id)).map((u) => u.id));
   const build = { ...old, checked: snapshotHash(snap), units: Object.fromEntries(Object.entries(old.units).filter(([id]) => keep.has(id))) };
   const { manifest } = manifestOf(old, keep);
@@ -554,6 +561,7 @@ try {
 } catch (e) {
   console.error(`[prebuild] failed: ${e.stack ?? e}`);
   await shutdown();
+  if (current) dropPacks();
   process.exit(require_ || check || verify ? 1 : 0);
 }
 await shutdown();

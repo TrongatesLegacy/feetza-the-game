@@ -37,13 +37,14 @@ jobs:
       # the last deploy's packs, read only (the packs job saves them): every unit still current for this source is
       # served as it is, so a push that touches no art never drops the packs; the rest are painted by the game until
       # the packs job deploys them. --current paints nothing, it runs the plan page in the runner's Chrome
-      # (registrations can change outside a unit's files); with no packs or no Chrome the build serves none
+      # (registrations can change outside a unit's files); with no packs, no Chrome or any failure (or after five
+      # minutes) it deletes them and the build serves none, so the quick deploy never waits on it
       - uses: actions/cache/restore@v4
         with:
           path: public/packs
           key: packs-${{ github.sha }}
           restore-keys: packs-
-      - run: node scripts/prebuild/run.mjs --current
+      - run: timeout 300 node scripts/prebuild/run.mjs --current || rm -rf public/packs
       # (no art prebuild: npm run build would run it first)
       - run: npx tsc --noEmit && npx vite build
       - name: Carry over PR previews

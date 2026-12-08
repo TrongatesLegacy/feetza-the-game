@@ -302,15 +302,15 @@ export async function readPackedBlob(key: string): Promise<Blob | null> {
 }
 
 /** Fetch a pack's atlases ahead of need (`low`: quietly, the next act's a few waves in): its feet, and its
- * backdrops' live-layer atlases with Animated stages on (`live`), their stills otherwise. The feet's live textures
- * only quietly: in a hurry (the act starting now) the backdrop and the stills come first, and the live textures are
- * fetched foot by foot as they're warmed (liveKit.ts: warmLive). Resolves when they're in. */
+ * backdrops' live-layer atlases with Animated stages on (`live`), their stills otherwise. Not the feet's live
+ * textures (an act's are 10–40 MB): those are fetched foot by foot as they're warmed (liveKit.ts: warmLive). Resolves
+ * when they're in. */
 export function prefetchPack(name: string, live: boolean, low = true): Promise<void> {
   const p = manifest?.packs[name];
   if (!p) return Promise.resolve();
   const want = new Set<number>();
   for (const [k, e] of Object.entries(p.entries)) {
-    if ((e.b && e.m !== (live ? 'l' : 's')) || (!low && k.startsWith('live:'))) continue;
+    if ((e.b && e.m !== (live ? 'l' : 's')) || k.startsWith('live:')) continue;
     for (const f of e.f) if (!fetchedOnce.has(`${name}/${f[0]}`)) want.add(f[0]);
   }
   // (into the browser's cache: the copies aren't held here, a read fetches them again from there)
