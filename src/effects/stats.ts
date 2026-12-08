@@ -274,6 +274,7 @@ export const STAT_DEFS = {
   deepGrowth: def({ unit: UnitKind.Percent, stack: Max, base: 0, label: 'Crowd growth to wave 100', icon: '📊', section: Heat, better: Down, show: Show.pct('+'), note: 'the crowd caps, past wave 60', words: { say: (c) => `the crowd caps grow ${c.size} by wave 100` } }),
   summonGap: def({ unit: UnitKind.Seconds, stack: Max, base: 0, label: 'Boss summons', icon: '📯', section: Heat, better: Up, show: Show.secs(), note: 'a boss calls in a minion this often', words: { say: (c) => `a boss summons every ${c.size}` } }),
   deepHp: def({ unit: UnitKind.Percent, stack: Max, base: 0, label: 'Health a wave past 60', icon: '❤️', section: Heat, better: Down, show: Show.pct('+'), note: 'added to the feet’s health for each wave past wave 60', words: { say: (c) => `feet gain ${c.size} health a wave past wave 60` } }),
+  lateGuard: def({ unit: UnitKind.Percent, stack: Max, base: 0, label: 'Shield feet a wave past 70', icon: '🛡️', section: Heat, better: Down, show: Show.pct('+'), note: 'how much more often feet with a shield come, for each wave past wave 70', words: { say: (c) => `shield feet come ${c.size} more often a wave past wave 70` } }),
   // ——— the place (what a place changes about play, declared in src/data/placeEffects.ts with Source.Place; the core
   // reads them by placeStats(id)) ———
   homeGround: def({ unit: UnitKind.Percent, stack: Add, base: 0, label: 'Greek gods at home', icon: '🏛️', section: Place, better: Up, show: Show.pct('+'), note: 'a Greek god peel’s ability and damage', words: { say: (c) => `${c.signed} to a Greek god peel’s ability and damage` } }),
@@ -400,6 +401,7 @@ export const Stat = {
   LaneSwitchWave: 'laneSwitchWave',
   DeepGrowth: 'deepGrowth',
   DeepHp: 'deepHp',
+  LateGuard: 'lateGuard',
   SummonGap: 'summonGap',
   HomeGround: 'homeGround',
   Charybdis: 'charybdis',

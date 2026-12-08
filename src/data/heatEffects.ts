@@ -16,8 +16,9 @@ import type { HeatId } from './difficulty';
 
 /** The wave crowd's numbers every hot heat shares (Hot, Extra Hot and Inferno each add their hover time and lane
  *  hopping): lanes cap how many feet are on screen, so the hotter heats get their pressure from tempo instead.
- *  `deepHp`: the foot health each wave past DEEP_FROM adds, in percent (Hot's own is steeper). */
-const fullCrowd = (deepHp = 13): EffectData[] => [
+ *  `deepHp`: the foot health each wave past DEEP_FROM adds, in percent (Hot's own is steeper); `lateGuard`: how much more
+ *  often shield feet come for each wave past LATE_FROM, in percent. */
+const fullCrowd = (deepHp: number, lateGuard: number): EffectData[] => [
   Effect.Stat(
     Stat.CrowdPerWave,
     Op.Set(Unit.Amount(2.1)),
@@ -52,6 +53,15 @@ const fullCrowd = (deepHp = 13): EffectData[] => [
   Effect.Stat(
     Stat.DeepHp,
     Op.Set(Unit.Percent(deepHp)),
+  ),
+  // (late pressure from what comes rather than more health: past Hot's 0.20 its feet would outlast Extra Hot's, and
+  // Hot's late slices lost still fell with the late shop's sinks. From wave 71 the crowd leans towards its shield
+  // feet (Act 8's Dwarf-Forged Boots, Act 9's Skeleton Hoplites and Spartans; Act 10's crowd has none): what fires by
+  // itself can't break a shield, so the late builds that clear everything on their own have to smack. More elites
+  // (×1.8 health) did nothing: 100% of them by wave 94 left Hot's late slices lost where they were)
+  Effect.Stat(
+    Stat.LateGuard,
+    Op.Set(Unit.Percent(lateGuard)),
   ),
   Effect.Stat(
     Stat.SummonGap,
@@ -277,7 +287,7 @@ function declare(): Record<HeatId, readonly EffectData[]> {
       ),
       // (0.20 a wave past wave 60: the steepest, as Hot banked the most tips; kept under the point where its late feet
       // would outlast Extra Hot's, ×1.3 health against ×1.7)
-      ...fullCrowd(20),
+      ...fullCrowd(20, 10),
       Effect.Stat(
         Stat.HoverMul,
         Op.Set(Unit.Mult(0.95)),
@@ -329,7 +339,7 @@ function declare(): Record<HeatId, readonly EffectData[]> {
         Stat.MomentumGrace,
         Op.Set(Unit.Seconds(1.5)),
       ),
-      ...fullCrowd(),
+      ...fullCrowd(13, 20),
       Effect.Stat(
         Stat.HoverMul,
         Op.Set(Unit.Mult(0.85)),
@@ -389,7 +399,7 @@ function declare(): Record<HeatId, readonly EffectData[]> {
         Stat.MomentumGrace,
         Op.Set(Unit.Seconds(1.5)),
       ),
-      ...fullCrowd(),
+      ...fullCrowd(13, 20),
       Effect.Stat(
         Stat.HoverMul,
         Op.Set(Unit.Mult(0.75)),

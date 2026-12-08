@@ -1,7 +1,7 @@
 // Run state: owned upgrades, stat aggregation and wave planning over the journey (STAGES, 10-wave acts).
 
 import type { ArenaId, BackdropId, LocationId } from '../art/backdrops';
-import { DEEP_FROM, DEEP_SPAN, HEAT_BY_ID, type HeatId } from '../data/difficulty';
+import { DEEP_FROM, DEEP_SPAN, HEAT_BY_ID, LATE_FROM, type HeatId } from '../data/difficulty';
 import { heatEffects, heatStats } from '../data/heatEffects';
 import { placeEffects } from '../data/placeEffects';
 import { FEET, FOOT_BY_ID, type FootType } from '../data/feet';
@@ -371,6 +371,8 @@ export function planWave(n: number, luck: number, heatId: HeatId = 'regular', bo
   // acts 7–10 (waves 61–100 the first time through): health and the crowd caps keep climbing, gently
   const deep = Math.min(DEEP_SPAN, Math.max(0, inLoop - DEEP_FROM));
   const deepUp = 1 + (deep / DEEP_SPAN) * heat.deepGrowth;
+  // from wave 71 the hot heats' crowds lean towards their shield feet (lateGuard); endless loops keep wave 100's lean
+  const lateN = loop > 0 ? DEEP_FROM + DEEP_SPAN - LATE_FROM : Math.max(0, Math.min(inLoop, DEEP_FROM + DEEP_SPAN) - LATE_FROM);
   // foot health climbs through the journey; an endless loop carries on from where the last one ended (it used to
   // restart from wave 1's level ×1.5, so wave 101's feet had a fifth of wave 100's health)
   const climb = (w: number) => Math.min(w - 1, 29) * 0.1 + (Math.min(w, DEEP_FROM) - Math.min(w, 30)) * 0.06 + Math.min(DEEP_SPAN, Math.max(0, w - DEEP_FROM)) * heat.deepHp;
@@ -391,6 +393,8 @@ export function planWave(n: number, luck: number, heatId: HeatId = 'regular', bo
     if (f.id === 'elephant' && act === ELEPHANT_ACT) return f.weight * ELEPHANT_ACT_MULT;
     const own = homeAct(f);
     return f.weight * (f.minWave >= inLoop - 1 && loop === 0 ? 3 : 1) * (f.home === home ? 3 : 1)
+      // late on the hot heats, shield feet come more often each wave (lateGuard)
+      * (typeHas(f, Trait.Guard) ? 1 + lateN * heat.lateGuard : 1)
       // themed feet taper off outside their own act (an act's feet stay its own)
       * (own !== null && own !== act ? THEMED_TAPER : 1)
       // and everyday feet by the act (EVERYDAY_WEIGHT)
