@@ -104,7 +104,7 @@ export const ZAP_CARD: CardSceneSpec = {
   frame: 'window',
   motion: 'idle',
   focus: { x: 360, y: 84, r: 84 },
-  budget: 1.5 * 1048576,
+  budget: 1.75 * 1048576,
   layers: [
     {
       // the Old Town at night, its rooftops and towers under a storm (the place's own, darkened and cooled)

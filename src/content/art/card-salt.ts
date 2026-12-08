@@ -14,7 +14,7 @@ import { registerCardScene } from '../../game/cardArt';
 import { crystal, footIn, jolt, patch, pizzaOnTable, pour, sweatDrop } from './cardBits';
 
 /** Where things are (card units: the window is 720 × 200). */
-const FOOT = { x: 322, y: 182, w: 112 };
+const FOOT = { x: 322, y: 190, w: 128 };
 const CAP: [number, number] = [404, 52];
 
 /** The shaker: a faceted glass body and a chrome cap, its cap end at (0, 0), its body up the −y axis (it's drawn
@@ -153,7 +153,7 @@ export const SALT_CARD: CardSceneSpec = {
           patch(c, 350, 84, 36, 28, '#ff4a3a', 0.42);
           patch(c, 322, 110, 24, 16, '#ff4a3a', 0.3);
           // the sun on her from the top left, warm
-          patch(c, 280, 40, 70, 60, LIGHT.key, 0.16, 'source-atop');
+          patch(c, 290, 60, 80, 80, LIGHT.key, 0.3, 'source-atop');
         });
       },
     },

@@ -16,8 +16,8 @@ import { footIn, patch, pizzaOnTable } from './cardBits';
 
 const W = 720;
 const BOOM = { x: 366, y: 114, r: 50 };
-const KEV = { x: 222, y: 192, w: 100 };
-const CRAIG = { x: 512, y: 192, w: 100 };
+const KEV = { x: 238, y: 200, w: 118 };
+const CRAIG = { x: 496, y: 200, w: 118 };
 /** The next pineapple, falling in on its fuse. */
 const NEXT = { x: 448, y: 44, s: 0.7 };
 
@@ -184,7 +184,7 @@ export const PINEAPPLE_CARD: CardSceneSpec = {
         groundShadow(ctx, KEV.x + 20, 192, 50, 6, 0.45);
         groundShadow(ctx, CRAIG.x - 10, 192, 50, 6, 0.45);
         const fire = (fx: number) => (c: Ctx) => {
-          patch(c, fx, 110, 70, 80, '#ffb84a', 0.55);
+          patch(c, fx, 110, 80, 90, '#ffc860', 0.65);
           patch(c, fx, 110, 40, 50, '#fff0b0', 0.3);
         };
         footIn(ctx, 'coconut', { ...STANCES.thrown, tilt: -0.38 }, KEV.x, KEV.y, KEV.w, fire(KEV.x + 60));

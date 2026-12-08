@@ -287,7 +287,7 @@ export const EXCLUSIVE_MENU_CARD: CardSceneSpec = {
   id: 'exclusivemenu',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 258, y: 118, r: 80 },
+  focus: { x: 262, y: 112, r: 62 },
   budget: 4.5 * 1048576,
   layers: [
     {
