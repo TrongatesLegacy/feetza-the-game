@@ -52,6 +52,9 @@ export interface Settings {
   animBackdrops: boolean;
   /** The peels' animation. */
   animPeels: boolean;
+  /** Legendary topping cards tilt with the phone (off by default: iPhones ask before sharing it; a finger or the
+   * pointer over the card always tilts it). */
+  cardTilt: boolean;
 }
 
 export interface Best {
@@ -173,6 +176,7 @@ const DEFAULT_SETTINGS: Settings = {
   animFeet: true,
   animBackdrops: true,
   animPeels: true,
+  cardTilt: false,
 };
 
 const DEFAULTS: SaveData = {

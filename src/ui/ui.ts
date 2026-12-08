@@ -41,6 +41,7 @@ import { PEELS, PEEL_BY_ID, buyPeel, checkPeelAchievements, equipPeel, equippedP
 import { HERO_SUBS } from '../content/heroPeels';
 import { PEEL_GRADE_ORDER, PEEL_ROLES, peelGrade, peelRole, type PeelGrade, type PeelRole } from '../game/peelRanks';
 import { dropdown } from './dropdown';
+import { cartPop, toppingArt, toppingHasArt, useDeviceTilt } from './cardArt';
 import { rankBadge, rankChip, roleIcon } from './peelRank';
 import './gods.css';
 import { Route } from '../data/pizzaNames';
@@ -100,7 +101,7 @@ export function previewCard(key: string, el: HTMLElement): HTMLElement | null {
       { class: `tcard tframed ${u.rarity} tip-card`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
       toppingFrame(),
       h('div', { class: 'rarity ttab' }, u.rarity),
-      h('div', { class: 'tc-top' }, h('span', { class: 'ic' }, u.icon), h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag)),
+      ...tcardTop(u.id, u.icon, h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag)),
       h('div', { class: 'nm' }, `${u.name}${u.maxLevel > 1 ? ` LV${lvl}` : ''}`),
       ...cardTextBlock(cardText(u, lvl), 'ds'),
     );
@@ -182,6 +183,46 @@ function disarmGolden(): void {
 }
 
 const toppingFrame = (): HTMLElement => h('span', { class: 'tfx', 'aria-hidden': 'true' });
+
+/** A small topping card's top (the tip card, the Pizzeria's list): its art in a window with the kind tag on it, or
+ *  its icon beside the tag. */
+function tcardTop(id: string, icon: string, tag: HTMLElement): HTMLElement[] {
+  const art = toppingArt(id, 'window');
+  return art ? [h('div', { class: 'cwin has-art' }, tag, art)] : [h('div', { class: 'tc-top' }, h('span', { class: 'ic' }, icon), tag)];
+}
+
+/** A topping card's art row (src/ui/cardArt.ts): its window, framed in its rarity, the kind tag on it, holding its
+ *  art or, without art, its icon. `full`: a Legendary's art fills the card (the caller lays it under everything) and
+ *  this row keeps only the tag. */
+function artRow(id: string, icon: string, tag: HTMLElement | null, full: boolean): HTMLElement {
+  const art = full ? null : toppingArt(id, 'window');
+  return h('div', { class: `cwin${art ? ' has-art' : ''}${full ? ' over-art' : ''}` }, art ?? (full ? null : h('div', { class: 'icon' }, icon)), tag);
+}
+
+/** A topping's shop card as the shop deals it (NEW, its level 1 text, its price), outside a shop: the card art's
+ *  dev sheet (src/devCards.ts). */
+export function toppingCardSample(id: string): HTMLElement {
+  const u = UPGRADE_BY_ID[id];
+  const k = kindOf(u);
+  const t = cardText(u, 1);
+  const full = u.rarity === Rarity.Legendary && toppingHasArt(id);
+  const el = h(
+    'div',
+    { class: `card tframed dealt ${u.rarity}${full ? ' full-art' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
+    toppingFrame(),
+    h('div', { class: 'rarity ttab' }, u.rarity),
+    artRow(id, u.icon, h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag), full),
+    ...plaqued(full, h('div', { class: 'name' }, u.name), h('div', { class: 'ctext' }, ...cardTextBlock(t, 'desc')), h('div', { class: 'lvl' }, 'NEW'), btn('BUY · 100', 'green small', () => {})),
+  );
+  if (full) el.querySelector('.cwin')?.before(toppingArt(id, 'full', { host: el }) ?? '');
+  return el;
+}
+
+/** A card's name, text, level line and button: on a full-art card, standing on a plaque (a subgrid of the card's
+ *  rows, so they sit where every other card has them). */
+function plaqued(full: boolean, ...rows: HTMLElement[]): HTMLElement[] {
+  return full ? [h('div', { class: 'plaque' }, ...rows)] : rows;
+}
 
 /** The late game's shop cards' tabs (src/data/prices.ts: the Late Menu, Prime levels). */
 const LATE_TAG: Record<NonNullable<ShopCard['late']>, { text: string; title: string }> = {
@@ -1315,30 +1356,38 @@ class UI {
         const was = '';
         const b = btn(c.sold ? 'BOUGHT' : c.free ? 'FREE' : st.coins >= c.price ? `BUY · ${was}${fmt(c.price)}` : `NEED ${was}${fmt(c.price)}`, c.sold ? 'cream small' : c.free || st.coins >= c.price ? 'green small' : 'small', () => act.buy(c.id));
         b.disabled = c.sold || (!c.free && st.coins < c.price);
+        const full = c.rarity === Rarity.Legendary && toppingHasArt(c.id);
         const el = h(
           'div',
-          { class: `card tframed ${c.rarity}${c.sold ? ' sold' : ''}${c.exclusive ? ' exclusive' : ''}${c.late ? ` late-${c.late}` : ''}${dealt.has(c.id) ? ' dealt' : ''}`, tabindex: 0, role: 'button', 'data-id': c.id, 'aria-label': `${c.exclusive ? 'Exclusive: ' : c.late ? `${LATE_TAG[c.late].text}: ` : ''}${c.name}: ${c.desc}` },
+          { class: `card tframed ${c.rarity}${c.sold ? ' sold' : ''}${c.exclusive ? ' exclusive' : ''}${c.late ? ` late-${c.late}` : ''}${dealt.has(c.id) ? ' dealt' : ''}${full ? ' full-art' : ''}`, tabindex: 0, role: 'button', 'data-id': c.id, 'aria-label': `${c.exclusive ? 'Exclusive: ' : c.late ? `${LATE_TAG[c.late].text}: ` : ''}${c.name}: ${c.desc}` },
           toppingFrame(),
           // its rarity, a tab of its frame
           h('div', { class: 'rarity ttab' }, c.rarity),
           h('div', { class: 'key' }, String(i + 1)),
-          h('span', { class: `kind ${c.kind}` }, UPGRADE_KIND_DEFS[c.kind].tag),
           // Exclusive Menu's guaranteed card: marked, so it's clear which one a reroll gives up
           c.exclusive && !c.sold ? h('span', { class: 'xtag', title: 'Exclusive Menu: this shop’s guaranteed Epic-or-better card. A reroll gives it up.' }, 'EXCLUSIVE') : null,
           // the late game's: a Late Menu topping, or a Prime level past the cap (Exclusive's tab wins when both are)
           c.late && !c.exclusive && !c.sold ? h('span', { class: `xtag ${c.late}`, title: LATE_TAG[c.late].title }, LATE_TAG[c.late].text) : null,
-          h('div', { class: 'icon' }, c.icon),
-          h('div', { class: 'name' }, c.name),
-          // the card's text: one block of a fixed height (up to 4 lines, the downside included), so every card's name,
-          // text, level line and button sit in the same places, whatever its rarity and however long its text
-          // (F.cardTextFit() checks every topping's text fits)
-          h('div', { class: 'ctext', title: c.downside ? `${c.desc} · ▼ ${c.downside}` : c.desc }, h('div', { class: 'desc' }, c.desc), c.downside ? h('div', { class: 'down' }, `▼ ${c.downside}`) : null),
-          // a deal (FREE, HALF PRICE…) rides on the level line, clear of everything else
-          h('div', { class: 'lvl' }, c.lvl, !c.sold && (c.free || c.tag) ? h('span', { class: `ptag ${c.free ? 'free' : c.tag!.kind}` }, c.free ? 'FREE' : c.tag!.text) : null),
-          b,
+          // its art (src/ui/cardArt.ts) in a framed window with the kind tag on it, or its icon there; a Legendary's
+          // art fills the card, the name, text and button on a plaque over it
+          artRow(c.id, c.icon, h('span', { class: `kind ${c.kind}` }, UPGRADE_KIND_DEFS[c.kind].tag), full),
+          ...plaqued(
+            full,
+            h('div', { class: 'name' }, c.name),
+            // the card's text: one block of a fixed height (up to 4 lines, the downside included), so every card's name,
+            // text, level line and button sit in the same places, whatever its rarity and however long its text
+            // (F.cardTextFit() checks every topping's text fits)
+            h('div', { class: 'ctext', title: c.downside ? `${c.desc} · ▼ ${c.downside}` : c.desc }, h('div', { class: 'desc' }, c.desc), c.downside ? h('div', { class: 'down' }, `▼ ${c.downside}`) : null),
+            // a deal (FREE, HALF PRICE…) rides on the level line, clear of everything else
+            h('div', { class: 'lvl' }, c.lvl, !c.sold && (c.free || c.tag) ? h('span', { class: `ptag ${c.free ? 'free' : c.tag!.kind}` }, c.free ? 'FREE' : c.tag!.text) : null),
+            b,
+          ),
         );
+        if (full) el.querySelector('.cwin')?.before(toppingArt(c.id, 'full', { host: el }) ?? '');
         el.addEventListener('click', () => !c.sold && act.buy(c.id));
         el.addEventListener('keydown', (e) => e.key === 'Enter' && !c.sold && act.buy(c.id));
+        // (bought just now: its art pops)
+        if (c.sold && !soldSeen.has(c.id)) requestAnimationFrame(() => cartPop(el));
         return el;
       });
       const yoursBtn = btn('YOUR TOPPINGS', 'small cream', () => act.toppings(), { title: 'Every topping you have, its level, and when used ones come back', 'aria-label': `Your toppings: ${st.yours.filter((y) => y.back === null).length}` });
@@ -1550,13 +1599,20 @@ class UI {
         h('div', { class: 'shop-foot' }, prog, h('span', { class: 'hint kbd-hint', html: `<span class="kbd">1</span>–<span class="kbd">${st.cards.length}</span> buy · <span class="kbd">R</span> reroll · <span class="kbd">Enter</span> next wave · <span class="kbd">Esc</span> menu` }), h('span', { class: 'hint pad-hint', html: `<span class="glyph">${glyph('A')}</span> buy · <span class="glyph">${glyph('Y')}</span> reroll · <span class="glyph">${glyph('LB')}</span><span class="glyph">${glyph('RB')}</span> sections · hold <span class="glyph">${glyph('MENU')}</span> next wave` })),
       );
     };
+    /** Cards already shown sold (a card bought since pops its art). */
+    const soldSeen = new Set<string>();
+    const seeSold = () => {
+      for (const c of st.cards) if (c.sold) soldSeen.add(c.id);
+    };
     render();
+    seeSold();
     for (const c of st.cards) dealt.add(c.id);
     screen = this.open(wrap);
     this.shops.set(screen, (s) => {
       st = s;
       const focusIdx = [...wrap.querySelectorAll('button, [tabindex="0"]')].indexOf(document.activeElement as Element);
       render();
+      seeSold();
       for (const c of st.cards) dealt.add(c.id);
       if (focusIdx >= 0) (wrap.querySelectorAll<HTMLElement>('button, [tabindex="0"]')[focusIdx] ?? null)?.focus();
     });
@@ -1616,7 +1672,7 @@ class UI {
       const row = h(
         'div',
         { class: `ytop${y.back !== null ? ' used' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
-        h('div', { class: 'ic' }, u.icon),
+        toppingArt(u.id, 'chip') ?? h('div', { class: 'ic' }, u.icon),
         h('div', { class: 'tx' }, h('div', { class: 'yt-head' }, h('b', {}, u.name), h('span', { class: `rar ${u.rarity}` }, u.rarity), status), h('span', {}, now), next ? h('small', { class: 'next' }, `Next level: ${next}`) : null, isAutoTopping(u) ? h('small', { class: 'next auto' }, AUTO_TOPPING_NOTE) : null, text.down ? h('em', { class: 'down' }, `▼ ${text.down}`) : null),
       );
       return { row, rarity: u.rarity as string, text: `${u.name} ${now} ${u.rarity} ${text.down ?? ''}`.toLowerCase() };
@@ -2014,10 +2070,17 @@ class UI {
       });
       return h('label', { class: 'setting' }, h('span', {}, label), input, out);
     };
-    const toggle = (key: 'muted' | 'screenShake' | 'damageNumbers' | 'flashes' | 'showFps' | 'showTimer' | 'traitIcons' | 'reducedMotion' | 'slowNewCards' | 'vibration' | 'animFeet' | 'animBackdrops' | 'animPeels', label: string) => {
+    const toggle = (key: 'muted' | 'screenShake' | 'damageNumbers' | 'flashes' | 'showFps' | 'showTimer' | 'traitIcons' | 'reducedMotion' | 'slowNewCards' | 'vibration' | 'animFeet' | 'animBackdrops' | 'animPeels' | 'cardTilt', label: string) => {
       const input = h('input', { type: 'checkbox' }) as HTMLInputElement;
       input.checked = save.settings[key];
       input.addEventListener('change', () => {
+        // (the phone's tilt: asked for in this click, as iPhones need; refused, the switch goes back off)
+        if (key === 'cardTilt') void useDeviceTilt(input.checked).then((ok) => {
+          if (input.checked && !ok) {
+            input.checked = false;
+            updateSettings({ cardTilt: false });
+          }
+        });
         updateSettings({ [key]: input.checked } as Partial<Settings>);
         // the graphics switches move the preset (to Custom, or to the one they now match)
         if (key.startsWith('anim')) render();
@@ -2133,6 +2196,8 @@ class UI {
           h('div', { class: 'section-title' }, 'ANIMATION'),
           h('div', { class: 'toggles' }, toggle('animFeet', 'Animated feet'), toggle('animBackdrops', 'Animated stages'), toggle('animPeels', 'Animated peels')),
           h('div', { class: 'hint' }, 'Animated feet: still feet show their full art and only move as a whole. Changes apply to feet that arrive after the change. Animated peels: foot peels come alive and looks glow, burn and spark; off, each peel keeps a still of its look.'),
+          h('div', { class: 'toggles' }, toggle('cardTilt', 'Tilt Legendary cards with the phone')),
+          h('div', { class: 'hint' }, 'Legendary topping cards tilt as you move a finger or the pointer over them; this also tilts them as you tilt your phone.'),
         );
       } else if (tab === 'controls')
         body.replaceChildren(
@@ -2447,7 +2512,7 @@ class UI {
           { class: `tcard tframed ${u.rarity}${runs ? ' bought' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
           toppingFrame(),
           h('div', { class: 'rarity ttab' }, u.rarity),
-          h('div', { class: 'tc-top' }, h('span', { class: 'ic' }, u.icon), h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag)),
+          ...tcardTop(u.id, u.icon, h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag)),
           h('div', { class: 'nm' }, u.name),
           ...cardTextBlock(cardText(u, 1), 'ds'),
           runs ? h('div', { class: 'runs' }, h('span', { class: 'tick', 'aria-hidden': 'true' }, '✔'), `Bought in ${runs} run${runs === 1 ? '' : 's'}`) : null,

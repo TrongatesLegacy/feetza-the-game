@@ -1,0 +1,332 @@
+// A topping card's art on a page (src/game/cardArt.ts has the registry and the pieces): one element, the same art
+// wherever the card shows: the shop card, the STATS tab's tip card, the Pizzeria's and the shop's topping lists, the
+// pick windows. Toppings without art keep their icon (the caller's fallback).
+//
+// - 'window': the framed window of a Common, Rare or Epic card (and a small card's window for any rarity), the scene
+//   covering it round its safe area. 'full': a Legendary card's whole face. 'chip': a small square, cropped to the
+//   scene's focus (the part that reads small), a still.
+// - Motion by rarity (the scene's `motion`): a still pops when bought (cartPop); an idle loop, always moving, or
+//   layered with tilt (the pointer or a finger over the card; the phone's tilt only when Settings → Graphics asks for
+//   it). Only cards on screen and on the top window animate: off screen, under another window, in a hidden tab or
+//   with reduced motion they hold still (one rAF loop for every card, stopped when none moves).
+
+import { CARD_SAFE, focusCrop, frameOf } from '../art/scene/card';
+import { type CardArt, type CardHooks, type CardSprite, cardArt, cardArtNow, cardLiveFn, cardScene, hasCardArt } from '../game/cardArt';
+import { crand } from '../systems/cosmeticRandom';
+import { save } from '../systems/save';
+import './cardArt.css';
+
+export type CardArtMode = 'window' | 'full' | 'chip';
+
+const reduced = (): boolean => save.settings.reducedMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+/** Device pixels per CSS pixel the art is drawn at (capped: a card is small). */
+const dpr = (): number => Math.min(2, window.devicePixelRatio || 1);
+
+/** Does this topping have card art? */
+export const toppingHasArt = hasCardArt;
+
+interface Shown {
+  el: HTMLElement;
+  canvas: HTMLCanvasElement;
+  id: string;
+  mode: CardArtMode;
+  art: CardArt | null;
+  hooks: CardHooks | null;
+  sprites: Map<string, CardSprite>;
+  tilt: { x: number; y: number };
+  aim: { x: number; y: number };
+  t: number;
+  onScreen: boolean;
+  /** Width and height (CSS px) last drawn at. */
+  w: number;
+  h: number;
+  host: HTMLElement | null;
+}
+
+const shown = new Set<Shown>();
+const byEl = new WeakMap<Element, Shown>();
+let io: IntersectionObserver | null = null;
+let ro: ResizeObserver | null = null;
+let raf = 0;
+let last = 0;
+
+function observe(s: Shown): void {
+  io ??= new IntersectionObserver((es) => {
+    for (const e of es) {
+      const x = byEl.get(e.target);
+      if (!x) continue;
+      x.onScreen = e.isIntersecting;
+      if (x.onScreen) {
+        draw(x);
+        kick();
+      }
+    }
+  });
+  ro ??= new ResizeObserver((es) => {
+    for (const e of es) {
+      const x = byEl.get(e.target);
+      if (x) draw(x);
+    }
+  });
+  io.observe(s.el);
+  ro.observe(s.el);
+}
+
+/** Is the card's window the one on top (no other window over it)? */
+function onTop(el: HTMLElement): boolean {
+  const scr = el.closest('.screen');
+  if (!scr) return true;
+  const all = [...(scr.parentElement?.children ?? [])].filter((c) => c.classList.contains('screen') && !c.classList.contains('leaving'));
+  return all[all.length - 1] === scr;
+}
+
+const moving = (s: Shown): boolean => !!s.hooks && s.onScreen && s.el.isConnected && !document.hidden && !reduced() && onTop(s.el);
+
+function kick(): void {
+  if (raf || ![...shown].some(moving)) return;
+  last = performance.now();
+  raf = requestAnimationFrame(frame);
+}
+
+function frame(now: number): void {
+  raf = 0;
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  let any = false;
+  for (const s of shown) {
+    if (!s.el.isConnected) {
+      // (gone from the page: let it go)
+      shown.delete(s);
+      io?.unobserve(s.el);
+      ro?.unobserve(s.el);
+      continue;
+    }
+    if (!moving(s)) continue;
+    any = true;
+    s.t += dt;
+    // the tilt eases towards where the pointer aims (and back to rest when it leaves)
+    const k = Math.min(1, dt * 7);
+    s.tilt.x += (s.aim.x - s.tilt.x) * k;
+    s.tilt.y += (s.aim.y - s.tilt.y) * k;
+    if (s.host && s.mode === 'full') {
+      s.host.style.setProperty('--tilt-x', s.tilt.x.toFixed(3));
+      s.host.style.setProperty('--tilt-y', s.tilt.y.toFixed(3));
+    }
+    s.hooks!.update(dt, s.t);
+    draw(s);
+  }
+  if (any) raf = requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange', () => !document.hidden && kick());
+
+// ——— the phone's tilt (Settings → Graphics: off by default, as iPhones ask before they share it) ———
+
+let orient: ((e: DeviceOrientationEvent) => void) | null = null;
+const phone = { x: 0, y: 0 };
+
+/** Turn the phone's tilt on or off for Legendary cards (call it from the switch's own click: iOS asks then). */
+export async function useDeviceTilt(on: boolean): Promise<boolean> {
+  if (!on) {
+    if (orient) removeEventListener('deviceorientation', orient);
+    orient = null;
+    phone.x = phone.y = 0;
+    return false;
+  }
+  const D = (window as unknown as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } }).DeviceOrientationEvent;
+  if (D?.requestPermission) {
+    try {
+      if ((await D.requestPermission()) !== 'granted') return false;
+    } catch {
+      return false;
+    }
+  }
+  if (!orient) {
+    orient = (e) => {
+      // held as you'd hold a phone to read it (about 45° back): the tilt from there, either way, up to ±25°
+      phone.x = Math.max(-1, Math.min(1, (e.gamma ?? 0) / 25));
+      phone.y = Math.max(-1, Math.min(1, ((e.beta ?? 45) - 45) / 25));
+      for (const s of shown) if (s.mode === 'full' && !s.host?.matches(':hover')) s.aim = { ...phone };
+      kick();
+    };
+    addEventListener('deviceorientation', orient);
+  }
+  return true;
+}
+if (typeof window !== 'undefined' && save.settings.cardTilt) void useDeviceTilt(true);
+
+// ——— drawing ———
+
+/** The scene's box (card units) a w × h element shows: covering it round the safe area's centre ('window', 'full'),
+ *  or the focus ('chip'). */
+function viewBox(s: Shown, w: number, h: number): { x: number; y: number; w: number; h: number } {
+  const spec = s.art!.spec;
+  const F = frameOf(spec);
+  if (s.mode === 'chip') return focusCrop(spec, w / h);
+  const k = Math.max(w / F.w, h / F.h);
+  const vw = w / k;
+  const vh = h / k;
+  const safe = CARD_SAFE[spec.frame];
+  // ('full': the top of the card shows the scene, the plaque covers the rest, so it keeps to the top)
+  const cx = safe.x + safe.w / 2;
+  const cy = s.mode === 'full' ? vh / 2 : safe.y + safe.h / 2;
+  return { x: Math.max(0, Math.min(F.w - vw, cx - vw / 2)), y: Math.max(0, Math.min(F.h - vh, cy - vh / 2)), w: vw, h: vh };
+}
+
+function draw(s: Shown): void {
+  const art = s.art;
+  if (!art) return;
+  const w = s.el.clientWidth;
+  const h = s.el.clientHeight;
+  if (w < 2 || h < 2) return;
+  const d = dpr();
+  const cw = Math.round(w * d);
+  const ch = Math.round(h * d);
+  if (s.canvas.width !== cw || s.canvas.height !== ch) {
+    s.canvas.width = cw;
+    s.canvas.height = ch;
+  }
+  s.w = w;
+  s.h = h;
+  const ctx = s.canvas.getContext('2d')!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cw, ch);
+  const vb = viewBox(s, w, h);
+  const k = cw / vb.w;
+  ctx.imageSmoothingQuality = 'high';
+  // a still (a chip, reduced motion, nothing moving)
+  if (!s.hooks || s.mode === 'chip' || !moving(s)) {
+    const st = art.still();
+    ctx.drawImage(st, vb.x * art.res, vb.y * art.res, vb.w * art.res, vb.h * art.res, 0, 0, cw, ch);
+    return;
+  }
+  ctx.setTransform(k, 0, 0, k, -vb.x * k, -vb.y * k);
+  const tilt = s.mode === 'full';
+  for (const p of art.pieces) {
+    const b = p.piece.box;
+    ctx.save();
+    if (tilt) {
+      // each depth slides its own way: the near ones most (card units), the far ones against them
+      const sh = (0.5 - p.piece.depth) * 26;
+      ctx.translate(s.tilt.x * sh, s.tilt.y * sh * 0.7);
+    }
+    ctx.globalCompositeOperation = p.piece.blend;
+    if (p.piece.kind === 'sprite') {
+      const sp = s.sprites.get(p.piece.id);
+      if (!sp && p.piece.liveOnly) {
+        ctx.restore();
+        continue;
+      }
+      if (sp) {
+        if (!sp.visible || sp.alpha <= 0) {
+          ctx.restore();
+          continue;
+        }
+        ctx.globalAlpha = Math.min(1, sp.alpha);
+        ctx.globalCompositeOperation = sp.blend;
+        const [px, py] = sp.pivot;
+        ctx.translate(px + sp.x, py + sp.y);
+        ctx.rotate(sp.rotation);
+        ctx.scale(sp.scaleX, sp.scaleY);
+        ctx.translate(-px, -py);
+      }
+    }
+    ctx.drawImage(p.img, b.x, b.y, b.w, b.h);
+    ctx.restore();
+  }
+  if (s.hooks.draw) {
+    ctx.save();
+    if (tilt) ctx.translate(s.tilt.x * 14, s.tilt.y * 10);
+    s.hooks.draw(ctx, s.t);
+    ctx.restore();
+  }
+  if (art.shade) {
+    const F = frameOf(art.spec);
+    ctx.drawImage(art.shade, 0, 0, F.w, F.h);
+  }
+}
+
+function start(s: Shown, art: CardArt): void {
+  s.art = art;
+  const live = cardLiveFn(s.id);
+  if (live && s.mode !== 'chip' && art.spec.motion !== 'still') {
+    const sprite = (id: string): CardSprite => {
+      let sp = s.sprites.get(id);
+      if (!sp) {
+        const p = art.pieces.find((q) => q.piece.kind === 'sprite' && q.piece.id === id);
+        if (!p) throw new Error(`card ${s.id}: no sprite layer ${id}`);
+        const b = p.piece.box;
+        sp = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1, alpha: 1, visible: true, blend: p.piece.blend, pivot: [b.x + b.w / 2, b.y + b.h / 2] };
+        if (p.piece.liveOnly) sp.alpha = 0;
+        s.sprites.set(id, sp);
+      }
+      return sp;
+    };
+    s.hooks = live({ sprite, tilt: s.tilt, get calm() {
+      return reduced();
+    } });
+  }
+  s.el.classList.add('ready');
+  draw(s);
+  kick();
+}
+
+/**
+ * A topping's art as an element (null when it has none: the caller shows its icon). `host`: the card it sits on (a
+ * Legendary's tilts with the pointer over it).
+ */
+export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElement | null; label?: string } = {}): HTMLElement | null {
+  const spec = cardScene(id);
+  if (!spec) return null;
+  const el = document.createElement('div');
+  el.className = `cart cart-${mode} m-${spec.motion}`;
+  el.setAttribute('aria-hidden', 'true');
+  el.dataset.cardArt = id;
+  const canvas = document.createElement('canvas');
+  el.append(canvas);
+  const s: Shown = { el, canvas, id, mode, art: null, hooks: null, sprites: new Map(), tilt: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, t: crand() * 4, onScreen: true, w: 0, h: 0, host: o.host ?? null };
+  shown.add(s);
+  byEl.set(el, s);
+  observe(s);
+  if (mode === 'full' && o.host) {
+    const host = o.host;
+    host.classList.add('cart-tilts');
+    const aimAt = (e: PointerEvent) => {
+      const r = host.getBoundingClientRect();
+      s.aim = { x: Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1)), y: Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1)) };
+      kick();
+    };
+    host.addEventListener('pointermove', aimAt);
+    host.addEventListener('pointerdown', aimAt);
+    const rest = () => {
+      s.aim = orient ? { ...phone } : { x: 0, y: 0 };
+      kick();
+    };
+    host.addEventListener('pointerleave', rest);
+    host.addEventListener('pointercancel', rest);
+  }
+  const now = cardArtNow(id);
+  if (now) queueMicrotask(() => start(s, now));
+  else void cardArt(id).then((a) => a && start(s, a));
+  return el;
+}
+
+/** A still's small pop when its card is bought (every rarity's window takes it; it's a Common's only motion). */
+export function cartPop(card: Element | null): void {
+  const el = card?.querySelector<HTMLElement>('.cart');
+  if (!el || reduced()) return;
+  el.classList.remove('pop');
+  void el.offsetWidth;
+  el.classList.add('pop');
+}
+
+/** Dev: every card art on the page, drawn again (after a tilt set by hand). */
+export function cartSetTilt(x: number, y: number): void {
+  for (const s of shown) if (s.mode === 'full') {
+    s.aim = { x, y };
+    s.tilt.x = x;
+    s.tilt.y = y;
+    s.host?.style.setProperty('--tilt-x', String(x));
+    s.host?.style.setProperty('--tilt-y', String(y));
+    draw(s);
+  }
+}

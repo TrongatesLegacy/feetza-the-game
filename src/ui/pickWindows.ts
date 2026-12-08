@@ -7,6 +7,7 @@ import { PEEL_BY_ID, peelThumbURL } from '../game/peels';
 import { audio } from '../systems/audio';
 import { slamPrompt } from '../systems/gamepad';
 import { btn, h, ui } from './ui';
+import { toppingArt } from './cardArt';
 
 export interface PickOption {
   u: Upgrade;
@@ -37,7 +38,7 @@ export function pickWindow(o: { title: string; rarity: Upgrade['rarity']; option
       h('div', { class: 'key' }, String(i + 1)),
       h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag),
       h('div', { class: 'rarity' }, p.u.rarity),
-      h('div', { class: 'icon' }, p.u.icon),
+      toppingArt(p.u.id, 'window') ?? h('div', { class: 'icon' }, p.u.icon),
       h('div', { class: 'name' }, p.u.name),
       h('div', { class: 'desc' }, p.desc),
       p.downside ? h('div', { class: 'down' }, `▼ ${p.downside}`) : null,
@@ -141,7 +142,7 @@ export function slotsPrizeWindow(o: { u: Upgrade; lvl: string; desc: string; dow
     { class: `card ${o.u.rarity} slots-card`, 'aria-label': `${o.u.name}: ${o.desc}` },
     h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag),
     h('div', { class: 'rarity' }, o.u.rarity),
-    h('div', { class: 'icon' }, o.u.icon),
+    toppingArt(o.u.id, 'window') ?? h('div', { class: 'icon' }, o.u.icon),
     h('div', { class: 'name' }, o.u.name),
     h('div', { class: 'desc' }, o.desc),
     o.downside ? h('div', { class: 'down' }, `▼ ${o.downside}`) : null,

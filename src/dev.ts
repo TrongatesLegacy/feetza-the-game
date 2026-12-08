@@ -87,6 +87,7 @@ export function installDevTools(game: Phaser.Game): void {
   void import('./devLookLab').then((m) => m.installLookLab());
   void import('./devStyleSheet').then((m) => m.installStyleSheet());
   void import('./devStages').then((m) => m.installStageSheet());
+  void import('./devCards').then((m) => m.installCardSheet());
   // the smack recorder is always on in dev (what each click did goes to .dev-logs/smacks.jsonl); the 🎯 Hitboxes
   // button (or ?dev&hitboxes) shows every target's hit area and where smacks land
   void import('./game/smackLog').then((m) => {
@@ -195,6 +196,12 @@ export function installDevTools(game: Phaser.Game): void {
     /** With the shop open: every topping's card text, all levels, both heats, that doesn't fit a shop card's 4-line
      *  text block in one of the shop's layouts (empty: all fit). */
     cardTextFit: async () => (await import('./devCardText')).fit(),
+    /** The topping cards' art: which toppings have none yet (the `[cards] … have no art` line), and scenes for none. */
+    cardArtAudit: async () => (await import('./game/cardArt')).cardArtAudit(),
+    /** Each card's art: its texture memory against its budget (src/art/scene/card.ts CardSceneSpec.budget). */
+    cardArtMemory: async () => (await import('./game/cardArt')).cardArtMemory(),
+    /** The topping cards' art sheet (src/devCards.ts; ?dev&cards): every card with art, alive, at every size. */
+    cardSheet: async () => (await import('./devCards')).openCardSheet(),
     /** With the shop open: every pizza's text (plain, enhanced, every meter wording) in the table tiles and counter rows (src/devCardText.ts). */
     pizzaTextFit: async () => (await import('./devCardText')).pizzaFit(),
     /** In a run: every peel's generated ability line in the Peel Locker and every foot's generated trait lines on the

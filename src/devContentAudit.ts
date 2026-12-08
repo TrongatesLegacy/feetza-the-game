@@ -19,6 +19,7 @@
 // (EVENT_LABEL, EVENT_NEED, EVENT_LOOK) are Records over the ids, and zombified peels are made for exactly the feet
 // zombifiableType allows.
 
+import { cardArtProblems } from './game/cardArt';
 import { LEGEND_PEEL } from './art/peelPizza';
 import { PIZZAS } from './content/pizzaData';
 import { FIGHTS } from './core/bosses/fights';
@@ -57,6 +58,9 @@ export function contentProblems(): string[] {
   // ——— peels ———
   for (const id of peelsWithoutAbility(PEELS.map((p) => p.id))) out.push(`peel ${id} has no ability (it falls back to the Peel Slam): add it to ABILITIES in src/game/abilities.ts`);
   out.push(...peelRankProblems(PEELS.map((p) => p.id)));
+  // ——— topping card art (src/game/cardArt.ts): a scene for no topping, a focus off its frame, motion without live
+  // code. Toppings with no art yet aren't a problem until the last one is drawn (F.cardArtAudit's [cards] line)
+  out.push(...cardArtProblems());
   // ——— signature words ———
   for (const p of PEELS) {
     const a = ABILITIES[p.id];

@@ -1,0 +1,123 @@
+/* ——— Topping card art (src/ui/cardArt.ts; the scenes: src/content/art/card-*.ts). Every card's top row is one window
+   of a fixed height, the kind tag on its top edge: a painted scene framed in the rarity's colour, or the topping's icon
+   while it has no art, so the name, the text block, the level line and BUY sit where they did on every card. A
+   Legendary with art is full art: the scene fills the card inside its frame, and the name, text, level line and
+   button stand on a plaque in the same places. ——— */
+.cart { position: relative; overflow: hidden; }
+.cart > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.25s ease; }
+.cart.ready > canvas { opacity: 1; }
+.cwin {
+  position: relative;
+  width: 100%;
+  /* (a wide card, one of two in a shop, keeps its window to the widest the art covers, centred) */
+  max-width: 19em;
+  justify-self: center;
+  height: 4.3em;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+.cwin > .kind {
+  position: absolute;
+  bottom: -0.45em;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  font-size: 0.68em;
+  box-shadow: 0 0.12em 0 rgba(42, 24, 16, 0.35);
+}
+.cwin > .icon { padding-bottom: 0.3em; }
+/* the name clears the tag on the window's edge */
+.shop2 .card .cwin + .name { margin-top: 0.3em; }
+.shop2 .card .cwin > .icon { font-size: 2.3em; line-height: 1.15; }
+.shop2 .cards.many .card .cwin > .icon { font-size: 2.1em; }
+.cwin > .cart-window {
+  position: absolute;
+  inset: 0;
+  border-radius: 0.7em;
+  background: color-mix(in srgb, var(--rc) 30%, #2a1810);
+  box-shadow: 0 0 0 0.12em var(--ink);
+}
+/* its frame, drawn over the art: the rarity's colour, a darker inner line, a lit top-left edge and a soft shadow in */
+.cwin > .cart-window::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 0.2em var(--rc), inset 0 0 0 0.3em color-mix(in srgb, var(--rc) 50%, #2a1810), inset 0.22em 0.22em 0 color-mix(in srgb, var(--rc) 45%, #ffffff), inset 0 0.4em 0.7em rgba(0, 0, 0, 0.35);
+}
+.shop2 .card { grid-template-rows: auto auto auto 1fr auto; }
+/* a still pops when it's bought */
+.cart.pop { animation: cartPop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes cartPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.07) rotate(-1deg); filter: brightness(1.25); }
+  100% { transform: scale(1); }
+}
+.card.sold .cart { filter: saturate(0.5); }
+
+/* the Legendary's full art: inside its gold frame, under everything */
+.card.full-art { background: #170a05; }
+.card.full-art > .cart-full {
+  position: absolute;
+  inset: 0.4em;
+  z-index: -1;
+  border-radius: 1em;
+}
+.card.full-art > .cwin { grid-row: 1; grid-column: 1; }
+/* the plaque: the card's last four rows as a subgrid, so the name, text, level line and button stay in their places */
+.card.full-art > .plaque {
+  grid-row: 2 / 6;
+  grid-column: 1;
+  align-self: stretch;
+  justify-self: stretch;
+  display: grid;
+  grid-template-rows: subgrid;
+  justify-items: center;
+  position: relative;
+  z-index: 1;
+  margin: -0.3em -0.45em -0.4em;
+  padding: 0.3em 0.45em 0.4em;
+  border-radius: 0.8em;
+  background: linear-gradient(rgb(255, 250, 236), rgb(246, 228, 190));
+  box-shadow: inset 0 0 0 0.1em color-mix(in srgb, var(--rc) 70%, #8a5a00), inset 0 0.12em 0 rgba(255, 255, 255, 0.7), 0 0.4em 1em rgba(0, 0, 0, 0.45);
+}
+.card.full-art > .plaque > .lvl { align-self: start; }
+.card.full-art > .plaque > .name { margin-top: 0.3em; }
+.card.full-art > .cwin { position: relative; z-index: 1; }
+.card.full-art > .key { color: #fff6e0; opacity: 0.85; z-index: 2; text-shadow: 0 0.08em 0 #000; }
+/* it tilts with the pointer or a finger over it (src/ui/cardArt.ts sets --tilt-x, --tilt-y: −1…1) */
+.shop2 .card.cart-tilts { touch-action: pan-y; }
+.shop2 .card.cart-tilts:hover,
+.shop2 .card.cart-tilts:focus-visible {
+  transform: translateY(-0.6em) scale(1.03) perspective(40em) rotateY(calc(var(--tilt-x, 0) * 7deg)) rotateX(calc(var(--tilt-y, 0) * -7deg));
+}
+@media (prefers-reduced-motion: reduce) {
+  .shop2 .card.cart-tilts:hover { transform: translateY(-0.6em) scale(1.03); }
+  .cart.pop { animation: none; }
+}
+
+/* the small cards (the STATS tip card, the Pizzeria's toppings) and the pick windows: the same window, smaller */
+.tcard .cwin { height: 3.6em; margin: 0.25em 0 0.1em; }
+.tcard .cwin > .kind { font-size: 0.6em; }
+.pickwin .card > .cart-window {
+  width: 100%;
+  height: 5em;
+  border-radius: 0.7em;
+  box-shadow: 0 0 0 0.12em var(--ink);
+}
+.pickwin .card > .cart-window::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 0.2em var(--rc), inset 0 0.4em 0.7em rgba(0, 0, 0, 0.35);
+}
+/* the shop's topping list: a chip cropped to the scene's focus */
+.ytop > .cart-chip {
+  width: 2.6em;
+  height: 2.6em;
+  border-radius: 0.6em;
+  box-shadow: 0 0 0 0.12em var(--ink), inset 0 0 0 0.16em var(--rc);
+}

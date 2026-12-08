@@ -275,8 +275,9 @@ export const SPLIT: Split = { warm: '#ffc27a', cool: '#5a78c8', a: 0.25 };
 
 /** Desaturate and tint the whole canvas (the scene's colour grade): per pixel, whatever its alpha, so a layer
  * baked on its own gets exactly the colour it has in the still. With `split`, the grade also lays the warm/cool
- * split across the screen (by each pixel's screen position, so a baked piece matches the still). */
-export function gradeAll(ctx: Ctx, desat: number, tint?: string, tintA = 0, split?: Split): void {
+ * split across the screen (by each pixel's screen position, so a baked piece matches the still). `frame`: the
+ * space the scene is painted in (the screen; a topping card's art is painted in its own: src/art/scene/card.ts). */
+export function gradeAll(ctx: Ctx, desat: number, tint?: string, tintA = 0, split?: Split, frame: { w: number; h: number } = { w: W, h: H }): void {
   const c = ctx.canvas;
   const cw = c.width;
   const ch = c.height;
@@ -301,12 +302,13 @@ export function gradeAll(ctx: Ctx, desat: number, tint?: string, tintA = 0, spli
   const ia = 1 / (m.a || 1);
   const idd = 1 / (m.d || 1);
   const [lx, ly] = LIGHT.dir;
-  const ku = -1 / (Math.hypot(lx, ly) * 1100);
+  // (the split's span: 1100 on the screen, as much of a smaller frame's diagonal)
+  const ku = -1 / (Math.hypot(lx, ly) * 1100 * (Math.hypot(frame.w, frame.h) / Math.hypot(W, H)));
   const sa = split?.a ?? 0;
   const du = ku * lx * ia;
   for (let j = 0; j < ch; j++) {
     const y = (j - m.f) * idd;
-    let u = 0.5 + ku * ((-m.e * ia - W / 2) * lx + (y - H / 2) * ly);
+    let u = 0.5 + ku * ((-m.e * ia - frame.w / 2) * lx + (y - frame.h / 2) * ly);
     for (let i = 0, p = j * cw * 4; i < cw; i++, p += 4, u += du) {
       if (d[p + 3] === 0) continue;
       let r = d[p];

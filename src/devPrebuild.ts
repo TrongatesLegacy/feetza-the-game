@@ -9,7 +9,8 @@
 //   few stomps (its live base, baked pieces, shade and frame sheets);
 // - the sprites; each act's feet (the everyday feet in four buckets); the live textures of the feet that move in play
 //   (src/game/liveKit.ts: their body, toe band and parts' frames, glow and heat), in the same groups as the feet, a
-//   unit of their own; the pizzas in eight buckets; the Peel Locker's thumbnails, by Locker group, in chunks.
+//   unit of their own; the pizzas in eight buckets; the Peel Locker's thumbnails, by Locker group, in chunks; the
+//   topping cards' art (src/game/cardArt.ts: each card's live pieces and shade) in four buckets, a pack of its own.
 //
 // - ?prebuild=plan: lists the units, and who registers what (src/game/packTrace.ts);
 // - ?prebuild=unit: boots, says 'ready', and paints the unit the runner then hands it (window.__prebuildGo);
@@ -30,6 +31,7 @@ import { styleFor } from './art/style/registry';
 import { type Frame, type PackEntry, type PackManifest, countRandom, crop, packKey, setPackRecorder } from './game/packs';
 import { beginTrace, endTrace, registrants } from './game/packTrace';
 import { PEELS, peelThumbAsync } from './game/peels';
+import { cardArtIds, prebuildCard } from './game/cardArt';
 import { overrideBackdropAnim } from './systems/graphics';
 
 /** Atlas sizes: a backdrop's (its full-screen layers, 2 × 3 of them) and everything else's (small: the art cache's
@@ -41,10 +43,12 @@ const SMALL = 1024;
 const FEET_BUCKETS = 4;
 const PIZZA_BUCKETS = 8;
 const THUMB_CHUNK = 32;
+/** The topping cards' buckets (by a hash of the id, as the pizzas). */
+const CARD_BUCKETS = 4;
 
 export interface Unit {
   id: string;
-  kind: 'bg' | 'sprites' | 'feet' | 'live' | 'pizzas' | 'thumbs';
+  kind: 'bg' | 'sprites' | 'feet' | 'live' | 'pizzas' | 'thumbs' | 'cards';
   pack: string;
   members: string[];
 }
@@ -138,6 +142,13 @@ function plan(): Unit[] {
     groups.get(d.group)!.push(d.id);
   }
   for (const [g, m] of groups) for (let i = 0; i < m.length; i += THUMB_CHUNK) units.push({ id: `thumbs:${g}:${i / THUMB_CHUNK}`, kind: 'thumbs', pack: 'peels', members: m.slice(i, i + THUMB_CHUNK) });
+  const cards = new Map<string, string[]>();
+  for (const id of cardArtIds()) {
+    const u = `cards:${hash(id) % CARD_BUCKETS}`;
+    if (!cards.has(u)) cards.set(u, []);
+    cards.get(u)!.push(id);
+  }
+  for (const [u, m] of [...cards].sort()) units.push({ id: u, kind: 'cards', pack: 'cards', members: m });
   return units;
 }
 
@@ -408,6 +419,17 @@ async function unitPage(): Promise<void> {
       }
       const want = new Set(u.members.map((id) => `live:${id}`));
       keep = (k) => (want.has(k) ? k : null);
+    } else if (u.kind === 'cards') {
+      for (const id of u.members) {
+        try {
+          await prebuildCard(id);
+        } catch (e) {
+          say(`card ${id} failed: ${String(e)}`);
+        }
+        await breathe();
+      }
+      const want = new Set(u.members.map((id) => `card:${id}`));
+      keep = (k) => (want.has(k) ? k : null);
     } else if (u.kind === 'pizzas') {
       for (const id of u.members) {
         ensurePizzaArt(id);
@@ -504,6 +526,7 @@ async function check(): Promise<void> {
         else if (key.startsWith('live:')) prewarmLive(sc, FOOT_BY_ID[key.slice(5)]);
         else if (key.startsWith('pizza:')) ensurePizzaArt(key.slice(6));
         else if (key.startsWith('thumb:')) await peelThumbAsync(key.slice(6).replace(/@\d+$/, ''));
+        else if (key.startsWith('card:')) await prebuildCard(key.slice(5));
       }
       const got = painted.get(key);
       if (!got) {

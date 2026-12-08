@@ -148,6 +148,8 @@ try {
   const content = await evalJs('return F.contentProblems()');
   contentProblems.push(...content);
   console.log(`Content: ${content.length ? `${content.length} problem(s)` : 'every peel, fight, place and Legendary has its parts'}`);
+  // the topping cards' art (src/game/cardArt.ts): how many still show their icon (not a failure until the last is drawn)
+  console.log((await evalJs('return F.cardArtAudit()')).line);
   // the peels' ranks (src/game/peelRanks.ts; a missing role or grade is a content problem above)
   const ranks = await evalJs('return F.peelRanks()');
   const order = ['EX', 'S', 'A', 'B', 'C', 'D', 'none'];

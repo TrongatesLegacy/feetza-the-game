@@ -1,0 +1,285 @@
+// Effects painted into a scene (a topping card's art, a peel, a place): lightning, a blast, sparks, a sting, smoke.
+// They match what the same thing looks like in play (src/game/Fx.ts: the chain lightning's cyan glow, pale core and
+// white heart; an explosion's gold ring, orange burst, sparks and smoke), lit and shaded as the kit paints, so a
+// card shows the effect the topping makes.
+
+import { type Ctx, mix, rgba } from '../util';
+import type { R } from './kit';
+import { glowAt } from './kit';
+import { softly } from './paint';
+import { cloud } from './sky';
+
+/** The in-play chain lightning's colours (Fx.lightning): its glow, its body, its heart. */
+export const BOLT = { glow: '#4cc9f0', body: '#bff4ff', core: '#ffffff' } as const;
+/** An explosion's (Fx.explosion): the ring, the burst, the hot core. */
+export const BLAST = { ring: '#ffd23f', burst: '#ff9f1c', core: '#fff3c4', smoke: '#3a2e2a' } as const;
+
+/** A jagged path from one point to another (kinks across the line, smaller near the ends). */
+export function jag(r: R, x0: number, y0: number, x1: number, y1: number, segs: number, amp: number): [number, number][] {
+  const pts: [number, number][] = [[x0, y0]];
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const l = Math.hypot(dx, dy) || 1;
+  const nx = -dy / l;
+  const ny = dx / l;
+  for (let i = 1; i < segs; i++) {
+    const t = i / segs;
+    const off = (r() - 0.5) * 2 * amp * Math.sin(t * Math.PI) ** 0.6;
+    pts.push([x0 + dx * t + nx * off + (r() - 0.5) * amp * 0.3, y0 + dy * t + ny * off]);
+  }
+  pts.push([x1, y1]);
+  return pts;
+}
+
+function strokePts(ctx: Ctx, pts: [number, number][], w: number, col: string): void {
+  ctx.lineWidth = w;
+  ctx.strokeStyle = col;
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+}
+
+export interface BoltOpts {
+  /** Width of its body (default 3). */
+  w?: number;
+  /** Kinks (default from its length) and how far they swing (default a seventh of its length). */
+  segs?: number;
+  amp?: number;
+  /** Forks off it (default 2), each a short bolt of its own. */
+  forks?: number;
+  /** Strength of the glow round it (0…1, default 1). */
+  glow?: number;
+  col?: Partial<typeof BOLT>;
+}
+
+/** A lightning bolt from (x0, y0) to (x1, y1): a wide soft glow, the pale body and a white heart, with forks. Added
+ * light: paint it in a still layer over what it lights, or a sprite over a dark layer. */
+export function bolt(ctx: Ctx, r: R, x0: number, y0: number, x1: number, y1: number, o: BoltOpts = {}): void {
+  const l = Math.hypot(x1 - x0, y1 - y0);
+  const w = o.w ?? 3;
+  const col = { ...BOLT, ...o.col };
+  const pts = jag(r, x0, y0, x1, y1, o.segs ?? Math.max(5, Math.round(l / 22)), o.amp ?? l / 7);
+  const forks: [number, number][][] = [];
+  for (let i = 0; i < (o.forks ?? 2); i++) {
+    const at = pts[1 + Math.floor(r() * (pts.length - 3))];
+    const ang = Math.atan2(y1 - y0, x1 - x0) + (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.7);
+    const fl = l * (0.18 + r() * 0.2);
+    forks.push(jag(r, at[0], at[1], at[0] + Math.cos(ang) * fl, at[1] + Math.sin(ang) * fl, 4, fl / 5));
+  }
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.globalCompositeOperation = 'lighter';
+  // the glow: soft, painted small and drawn up
+  const g = o.glow ?? 1;
+  const minX = Math.min(x0, x1) - l * 0.4;
+  const minY = Math.min(y0, y1) - l * 0.4;
+  softly(ctx, { x: minX, y: minY, w: Math.abs(x1 - x0) + l * 0.8, h: Math.abs(y1 - y0) + l * 0.8 }, (c) => {
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    strokePts(c, pts, w * 7, rgba(col.glow, 0.35 * g));
+    for (const f of forks) strokePts(c, f, w * 4, rgba(col.glow, 0.25 * g));
+  }, 0.25, 'lighter');
+  strokePts(ctx, pts, w * 2.6, rgba(col.glow, 0.45 * g));
+  for (const f of forks) strokePts(ctx, f, w * 1.4, rgba(col.glow, 0.4 * g));
+  strokePts(ctx, pts, w, rgba(col.body, 0.95));
+  for (const f of forks) strokePts(ctx, f, w * 0.55, rgba(col.body, 0.85));
+  strokePts(ctx, pts, w * 0.4, col.core);
+  ctx.restore();
+}
+
+/** Where a bolt strikes: a bright splash of light, a ring and a few sparks. */
+export function strike(ctx: Ctx, r: R, x: number, y: number, rad: number, col: Partial<typeof BOLT> = {}): void {
+  const c = { ...BOLT, ...col };
+  glowAt(ctx, x, y, rad * 2.2, c.glow, 0.35);
+  glowAt(ctx, x, y, rad, c.body, 0.6);
+  glowAt(ctx, x, y, rad * 0.35, c.core, 0.9);
+  sparks(ctx, r, x, y, 9, rad * 1.4, c.body, Math.max(0.8, rad * 0.06));
+}
+
+/** Sparks flying out from a point: short streaks, bright at their heads, fading back towards the point. */
+export function sparks(ctx: Ctx, r: R, x: number, y: number, n: number, rad: number, col: string, w = 1.6, o: { up?: number; spread?: number } = {}): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const a = o.spread !== undefined ? -Math.PI / 2 + (r() - 0.5) * o.spread : r() * Math.PI * 2;
+    const d0 = rad * (0.25 + r() * 0.35);
+    const d1 = d0 + rad * (0.2 + r() * 0.5);
+    const lift = (o.up ?? 0) * rad;
+    const ax = x + Math.cos(a) * d0;
+    const ay = y + Math.sin(a) * d0;
+    const bx = x + Math.cos(a) * d1;
+    const by = y + Math.sin(a) * d1 - lift * (d1 / rad) ** 2;
+    const g = ctx.createLinearGradient(ax, ay, bx, by);
+    g.addColorStop(0, rgba(col, 0));
+    g.addColorStop(1, rgba(col, 0.95));
+    ctx.strokeStyle = g;
+    ctx.lineWidth = w * (0.6 + r() * 0.8);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + lift * 0.1, bx, by);
+    ctx.stroke();
+    glowAt(ctx, bx, by, w * 2.2, col, 0.5);
+  }
+  ctx.restore();
+}
+
+/** A sting where something hurts (salt in a cut, a pinch): a star of sharp white-hot rays and a hot glow. */
+export function sting(ctx: Ctx, r: R, x: number, y: number, rad: number, col = '#ffe066'): void {
+  glowAt(ctx, x, y, rad * 1.8, mix(col, '#ff7a1a', 0.4), 0.35);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + (r() - 0.5) * 0.4;
+    const len = rad * (0.6 + r() * 0.7) * (i % 2 ? 0.6 : 1);
+    const wd = rad * 0.09;
+    ctx.fillStyle = rgba(i % 2 ? col : '#ffffff', 0.9);
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(a + Math.PI / 2) * wd, y + Math.sin(a + Math.PI / 2) * wd);
+    ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    ctx.lineTo(x + Math.cos(a - Math.PI / 2) * wd, y + Math.sin(a - Math.PI / 2) * wd);
+    ctx.closePath();
+    ctx.fill();
+  }
+  glowAt(ctx, x, y, rad * 0.45, '#ffffff', 0.9);
+  ctx.restore();
+}
+
+export interface BlastOpts {
+  /** The fire's colours, outside in: its dark red edge, the orange body, the yellow heart (default the in-play
+   * explosion's burst and ring). */
+  cols?: [string, string, string];
+  /** Smoke round it (0…1, default 0.8). */
+  smoke?: number;
+  /** The shock ring (0…1, default 0.7). */
+  ring?: number;
+  /** Sun position for the smoke's lit side (default the blast itself: the smoke is lit by the fire). */
+  sunX?: number;
+  sunY?: number;
+}
+
+/** A ragged blob: a circle whose edge swells into lobes (fire, smoke), as a path. */
+function lobes(c: Ctx, r: R, x: number, y: number, rad: number, n: number, rough: number, sy = 0.9): void {
+  c.beginPath();
+  const pts: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    const t = (i / n) * Math.PI * 2;
+    const rr = rad * (1 - rough * 0.5 + r() * rough);
+    pts.push([x + Math.cos(t) * rr, y + Math.sin(t) * rr * sy]);
+  }
+  for (let i = 0; i <= n; i++) {
+    const a = pts[i % n];
+    const b = pts[(i + 1) % n];
+    const mx = (a[0] + b[0]) / 2;
+    const my = (a[1] + b[1]) / 2;
+    if (!i) c.moveTo(mx, my);
+    else c.quadraticCurveTo(a[0], a[1], mx, my);
+  }
+  c.closePath();
+}
+
+/**
+ * An explosion at its height: a churning mass of smoke lit from inside, a fireball of lobed flame (dark red at its
+ * edge, orange, a yellow heart and a white-hot core), tongues of fire thrown out, a shock ring and sparks. Painted
+ * with plain alpha (it reads the same baked alone as a sprite), with a warm glow round it.
+ */
+export function blast(ctx: Ctx, r: R, x: number, y: number, rad: number, o: BlastOpts = {}): void {
+  const [edge, body, heart] = o.cols ?? ['#c8321a', BLAST.burst, BLAST.ring];
+  const sm = o.smoke ?? 0.8;
+  // the glow it throws on the air round it
+  const g0 = ctx.createRadialGradient(x, y, rad * 0.5, x, y, rad * 2.6);
+  g0.addColorStop(0, rgba(body, 0.45));
+  g0.addColorStop(0.5, rgba(edge, 0.16));
+  g0.addColorStop(1, rgba(edge, 0));
+  ctx.fillStyle = g0;
+  ctx.fillRect(x - rad * 2.6, y - rad * 2.6, rad * 5.2, rad * 5.2);
+  // smoke billowing up and out behind the fire, its underside lit by it
+  if (sm > 0) {
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI / 2 + (i - 2.5) * 0.55 + (r() - 0.5) * 0.3;
+      const d = rad * (0.7 + r() * 0.3);
+      cloud(ctx, r, x + Math.cos(a) * d * 1.1, y + Math.sin(a) * d * 0.85 + rad * 0.45, rad * (1.05 + r() * 0.4), rad * (0.75 + r() * 0.3), {
+        lit: mix(body, '#ffd8a0', 0.25),
+        body: mix(BLAST.smoke, '#4a3a34', r() * 0.6),
+        shadow: '#140e0c',
+        sunX: o.sunX ?? x,
+        sunY: o.sunY ?? y + rad * 0.6,
+        rim: 0.8,
+        kind: 'bank',
+        a: sm,
+        res: 0.5,
+      });
+    }
+  }
+  // tongues of fire thrown out past the ball
+  ctx.save();
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2 + (r() - 0.5) * 0.4;
+    const l = rad * (1.1 + r() * 0.7);
+    const wd = rad * (0.14 + r() * 0.1);
+    const tx = x + Math.cos(a) * l;
+    const ty = y + Math.sin(a) * l * 0.85;
+    const tg = ctx.createLinearGradient(x, y, tx, ty);
+    tg.addColorStop(0, body);
+    tg.addColorStop(0.7, rgba(edge, 0.85));
+    tg.addColorStop(1, rgba(edge, 0));
+    ctx.fillStyle = tg;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(a + 1.2) * wd, y + Math.sin(a + 1.2) * wd);
+    ctx.quadraticCurveTo(x + Math.cos(a + 0.12) * l * 0.6, y + Math.sin(a + 0.12) * l * 0.55, tx, ty);
+    ctx.quadraticCurveTo(x + Math.cos(a - 0.12) * l * 0.6, y + Math.sin(a - 0.12) * l * 0.55, x + Math.cos(a - 1.2) * wd, y + Math.sin(a - 1.2) * wd);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+  // the fireball: lobed shells, edge to heart, each soft at its rim
+  const shells: [number, string, number][] = [
+    [1, edge, 0.24],
+    [0.86, mix(edge, body, 0.5), 0.3],
+    [0.7, body, 0.34],
+    [0.5, heart, 0.4],
+    [0.3, mix(heart, '#ffffff', 0.6), 0.45],
+  ];
+  for (const [k, col, rough] of shells) {
+    ctx.save();
+    ctx.shadowColor = rgba(col, 0.9);
+    ctx.shadowBlur = rad * 0.18 * k * (ctx.getTransform().a || 1);
+    lobes(ctx, r, x, y - rad * 0.05 * (1 - k), rad * k, 11, rough);
+    const fg = ctx.createRadialGradient(x - rad * 0.2 * k, y - rad * 0.25 * k, 0, x, y, rad * k);
+    fg.addColorStop(0, mix(col, '#ffffff', 0.25));
+    fg.addColorStop(1, col);
+    ctx.fillStyle = fg;
+    ctx.fill();
+    ctx.restore();
+  }
+  // dark smoke curling over the fire's edge (the ball churning)
+  for (let i = 0; i < 5; i++) {
+    const a = r() * Math.PI * 2;
+    const d = rad * (0.75 + r() * 0.2);
+    ctx.fillStyle = rgba('#2a1a14', 0.35 + r() * 0.2);
+    lobes(ctx, r, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.85, rad * (0.16 + r() * 0.12), 7, 0.5);
+    ctx.fill();
+  }
+  // the shock ring, flattened on the ground plane a little
+  const ring = o.ring ?? 0.7;
+  if (ring > 0) {
+    ctx.save();
+    ctx.strokeStyle = rgba(heart, 0.6 * ring);
+    ctx.lineWidth = rad * 0.07;
+    ctx.beginPath();
+    ctx.ellipse(x, y + rad * 0.15, rad * 1.7, rad * 0.62, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#fff8e0', 0.5 * ring);
+    ctx.lineWidth = rad * 0.025;
+    ctx.stroke();
+    ctx.restore();
+  }
+  sparks(ctx, r, x, y, 22, rad * 2.2, heart, Math.max(1, rad * 0.04), { up: 0.25 });
+}
+
+/** A soft puff of smoke (dust, steam, a burnt-out blast): a small cloud bank. */
+export function puff(ctx: Ctx, r: R, x: number, y: number, w: number, h: number, body: string, lit: string, a = 0.8, sunX = x - w, sunY = y - h * 2): void {
+  cloud(ctx, r, x, y, w, h, { lit, body, shadow: mix(body, '#000000', 0.45), sunX, sunY, kind: 'bank', a, res: 0.5, rim: 0.4 });
+}

@@ -35,14 +35,15 @@ const kinds = (ids) => [...new Set(ids.map((id) => id.split(':')[0]))].sort().jo
 // every unit's recorded version is the one its files give now (the packs are current)
 ok(units.every(([, u]) => u.v === unitVersion(base, u.deps, read)), 'every unit is current (run npm run prebuild if not)');
 
-// a scene file: its own backdrop's units (and any backdrop that borrows from it), and thumbnails; nothing else
+// a scene file: its own backdrop's units (and any backdrop that borrows from it), thumbnails, and topping cards
+// painted with a corner of it (src/art/scene/card.ts kitCrop); nothing else
 const scenes = units.filter(([id]) => id.startsWith('bg:')).map(([id, u]) => [id.slice(3), u.regs[`scenes/${id.slice(3)}`] ?? []]);
 let n = 0;
 for (const [id, regs] of scenes) {
   const file = regs.find((f) => f.startsWith('src/content/art/scene-') || f.startsWith('src/content/art/scenes-'));
   if (!file || n++ >= 12) continue;
   const st = staleAfter(file);
-  ok(st.includes(`bg:${id}`) && st.every((u) => u.startsWith('bg:') || u.startsWith('thumbs:') || (u === 'sprites' && id === 'trattoria')), `${file}: ${st.filter((u) => u.startsWith('bg:')).join(' ')} + ${st.filter((u) => u.startsWith('thumbs:')).length} thumbnail chunks`);
+  ok(st.includes(`bg:${id}`) && st.every((u) => u.startsWith('bg:') || u.startsWith('thumbs:') || u.startsWith('cards:') || (u === 'sprites' && id === 'trattoria')), `${file}: ${st.filter((u) => u.startsWith('bg:')).join(' ')} + ${st.filter((u) => u.startsWith('thumbs:')).length} thumbnail chunks`);
 }
 
 // a shared scene kit file: every backdrop painted with the kit
