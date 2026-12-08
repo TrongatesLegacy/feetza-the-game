@@ -41,7 +41,7 @@ import { PEELS, PEEL_BY_ID, buyPeel, checkPeelAchievements, equipPeel, equippedP
 import { HERO_SUBS } from '../content/heroPeels';
 import { PEEL_GRADE_ORDER, PEEL_ROLES, peelGrade, peelRole, type PeelGrade, type PeelRole } from '../game/peelRanks';
 import { dropdown } from './dropdown';
-import { cartPop, toppingArt, toppingHasArt, useDeviceTilt } from './cardArt';
+import { cartPop, redrawArt, toppingArt, toppingHasArt, useDeviceTilt } from './cardArt';
 import { rankBadge, rankChip, roleIcon } from './peelRank';
 import './gods.css';
 import { Route } from '../data/pizzaNames';
@@ -898,7 +898,14 @@ function ytopFit(row: HTMLElement): void {
       const want = width >= YTOP_BANNER.w && (wide || height >= YTOP_BANNER.h);
       if (want !== wide) set.push([e.target, want]);
     }
-    if (set.length) requestAnimationFrame(() => set.forEach(([el, on]) => el.classList.toggle('wide', on)));
+    if (set.length)
+      requestAnimationFrame(() =>
+        set.forEach(([el, on]) => {
+          el.classList.toggle('wide', on);
+          // (a Legendary's full art keeps its sharp part clear of the text, which moved)
+          redrawArt(el.querySelector('.cart-fill'));
+        }),
+      );
   });
   ytopRO.observe(row, { box: 'border-box' });
 }

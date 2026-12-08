@@ -8,7 +8,8 @@
 //   aspect (a compact strip beside the text, or a wide banner fading out under it): the focus's height, widened
 //   sideways as the aspect allows (stripCrop), a still. 'fill': a Legendary's list row, full art as its card is: the
 //   whole row is its scene (out of focus behind, as an ambient backdrop), the focus sharp across the row's left part
-//   (FILL_SHARP), fading into it, a still; the row puts its text on a plaque over it.
+//   (as wide as the element's `--fill-sharp` times its height), fading into it, a still; the row puts its text on a
+//   plaque over it.
 // - Motion by rarity (the scene's `motion`): a still pops when bought (cartPop); an idle loop, always moving, or
 //   layered with tilt (the pointer or a finger over the card; the phone's tilt only when Settings → Graphics asks for
 //   it). Only cards on screen and on the top window animate: off screen, under another window, in a hidden tab or
@@ -23,10 +24,11 @@ import './cardArt.css';
 export type CardArtMode = 'window' | 'full' | 'chip' | 'strip' | 'fill';
 /** The modes shown as stills, cropped to the focus (small sizes and list rows: nothing in a list moves). */
 const STILL_MODES: readonly CardArtMode[] = ['chip', 'strip', 'fill'];
-/** A 'fill''s sharp part: up to this many times its height wide (about the left part a list row keeps clear of its
- * text, on a phone's row and a desktop's), then a feather of FILL_FEATHER heights into the backdrop. */
+/** A 'fill''s sharp part: its element's `--fill-sharp` times its height wide (the part of the row left clear of its
+ * text: the row's CSS sets it for each layout; this by default), then a feather of FILL_FEATHER heights into the
+ * backdrop. */
 const FILL_SHARP = 2;
-const FILL_FEATHER = 0.45;
+const FILL_FEATHER = 0.35;
 
 const reduced = (): boolean => save.settings.reducedMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 /** Device pixels per CSS pixel the art is drawn at (capped: a card is small). */
@@ -238,7 +240,11 @@ function draw(s: Shown): void {
   const ctx = s.canvas.getContext('2d')!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cw, ch);
-  if (s.mode === 'fill') return drawFill(ctx, art, cw, ch);
+  if (s.mode === 'fill') {
+    // (read here, not in a frame: a still draws only when its size, its art or its layout changes)
+    const k = parseFloat(getComputedStyle(s.el).getPropertyValue('--fill-sharp'));
+    return drawFill(ctx, art, cw, ch, k > 0 ? k : FILL_SHARP);
+  }
   const vb = viewBox(s, w, h);
   const k = cw / vb.w;
   // a still (a chip, reduced motion, nothing moving), drawn smooth; a moving frame a little cheaper
@@ -305,7 +311,7 @@ function draw(s: Shown): void {
 
 /** 'fill': the whole scene covering the element, blurred and a little darker (the ambient backdrop), then the focus
  * sharp over its left part, feathered into it on its right. */
-function drawFill(ctx: CanvasRenderingContext2D, art: CardArt, cw: number, ch: number): void {
+function drawFill(ctx: CanvasRenderingContext2D, art: CardArt, cw: number, ch: number, sharpK: number): void {
   const spec = art.spec;
   const F = frameOf(spec);
   const st = art.still();
@@ -324,7 +330,7 @@ function drawFill(ctx: CanvasRenderingContext2D, art: CardArt, cw: number, ch: n
   ctx.drawImage(st, bx * r, by * r, bw * r, bh * r, -m, -m, cw + m * 2, ch + m * 2);
   ctx.restore();
   // the focus, sharp, on its own canvas so its right edge can feather
-  const sw = Math.min(cw, Math.round(ch * FILL_SHARP));
+  const sw = Math.min(cw, Math.round(ch * sharpK));
   const fw = Math.min(sw, Math.round(ch * FILL_FEATHER));
   const vb = stripCrop(spec, sw / ch);
   const sharp = document.createElement('canvas');
@@ -417,6 +423,12 @@ export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElemen
   if (now) queueMicrotask(() => start(s, now));
   else void cardArt(id).then((a) => a && start(s, a));
   return el;
+}
+
+/** Draw a card's art again (its layout changed what it shows, e.g. a list row's `--fill-sharp`, without resizing it). */
+export function redrawArt(el: Element | null): void {
+  const s = el && byEl.get(el);
+  if (s) draw(s);
 }
 
 /** A still's small pop when its card is bought (every rarity's window takes it; it's a Common's only motion). */

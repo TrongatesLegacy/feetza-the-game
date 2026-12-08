@@ -109,7 +109,7 @@ export const SALT_CARD: CardSceneSpec = {
   motion: 'still',
   // (laid out for the first, wider window: drawn 1.5 times as big into the taller one, round its subject)
   view: { x: -270, y: 0, k: 1.5 },
-  focus: { x: 215, y: 150, r: 78 },
+  focus: { x: 230, y: 128, r: 84 },
   budget: 0.8 * 1048576,
   layers: [
     {
