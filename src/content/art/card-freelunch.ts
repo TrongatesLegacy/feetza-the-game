@@ -147,6 +147,11 @@ function sandwich(ctx: Ctx, r: R, x: number, y: number, w: number): number {
 
 /** The paper flag on the pick: FREE in red. (x, y): the top of the pick. */
 function flag(ctx: Ctx, x: number, y: number): void {
+  // (half as big again as the pick would carry: it has to read on a shop card)
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1.5, 1.5);
+  ctx.translate(-x, -y);
   const f = (c: Ctx) => {
     c.beginPath();
     c.moveTo(x, y);
@@ -163,6 +168,7 @@ function flag(ctx: Ctx, x: number, y: number): void {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#c81e2e';
   ctx.fillText('FREE', x + 3, y + 11);
+  ctx.restore();
   ctx.restore();
 }
 

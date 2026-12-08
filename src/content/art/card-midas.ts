@@ -20,7 +20,7 @@ const FLOOR = 186;
 const GARY = { x: 282, y: 204, w: 132 };
 /** Where the gold has reached on him (a line across the foot: gold below it). */
 const EDGE = 128;
-const CROWN = { x: 182, y: 88, w: 84 };
+const CROWN = { x: 204, y: 92, w: 80 };
 
 /** A king's crown: a band set with gems, five points each tipped with a pearl, a velvet cap inside, gold. (x, y): the
  *  middle of its band's bottom. */
@@ -125,7 +125,7 @@ export const MIDAS_CARD: CardSceneSpec = {
         glowAt(ctx, GARY.x, GARY.y + 10, 90, '#ffc040', 0.35, 0.25);
         footIn(ctx, 'garlicgary', STANCES.struck, GARY.x, GARY.y, GARY.w, (c) => {
           warmSide(c, GARY.x - 70, 70, 90, 90, '#ffe6a0', 0.45);
-          gild(c, { x: GARY.x - 120, y: 0, w: 240, h: 230 }, { from: [GARY.x - 120, EDGE + 18, GARY.x + 120, EDGE - 18], feather: 10 });
+          gild(c, { x: GARY.x - 120, y: 0, w: 240, h: 230 }, { from: [GARY.x + 120, EDGE - 18, GARY.x - 120, EDGE + 18], feather: 10 });
         });
         // the line of sparks where the gold is spreading
         ctx.save();

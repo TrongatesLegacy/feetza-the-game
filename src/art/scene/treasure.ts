@@ -159,7 +159,8 @@ export function coinPile(ctx: Ctx, r: R, x: number, y: number, w: number, h: num
 /**
  * A foot turned to gold (footIn's `over`: it keeps to the foot): its own light and form kept, its colours gone to
  * gold, the room reflected in bands and a hard glint. `from`: only part of it (a line across the foot, x0,y0 → x1,y1:
- * gold before it, the foot itself past it, the change feathered over `feather` units), as the Golden Touch spreads.
+ * gold on its left-hand side as you walk it on screen (walked right to left, gold below it), the foot itself on the
+ * other, the change feathered over `feather` units), as the Golden Touch spreads.
  */
 export function gild(ctx: Ctx, box: Box, o: { from?: [number, number, number, number]; feather?: number; a?: number } = {}): void {
   const cv = ctx.canvas;
