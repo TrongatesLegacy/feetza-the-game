@@ -48,6 +48,7 @@ export interface Deal {
 function lateMenuCard(run: Run, picks: Upgrade[], exclude: string[]): Upgrade | null {
   if (run.wave < LATE_MENU_FROM) return null;
   const menu = run.dealable(exclude).filter((u) => u.lateMenu && !picks.includes(u));
+  // (exclude: the deal's own, so a reroll never deals back the Late Menu card it replaced)
   return menu.length ? pick(menu) : null;
 }
 
@@ -58,10 +59,12 @@ function lateMenuCard(run: Run, picks: Upgrade[], exclude: string[]): Upgrade | 
  * the first Stat.GuaranteedEpic (Exclusive Menu) are Epic or Legendary by their usual weights (a Rare when none is
  * open, else any card), then the one-use extras (extraConsumable, always ordinary one-use cards). Boss loot deals epic
  * or better (any shop's deal when none is open); its one-use extras can be any rarity, as in any shop.
- * `guarantee: false` (a reroll) deals with no guaranteed card.
+ * `guarantee: false` (a reroll) deals with no guaranteed card. From LATE_MENU_FROM one Late Menu card comes on top of
+ * the n, never among them (`late: false`: none, a reroll's top-up).
  */
-export function dealCards(run: Run, o: { boss?: boolean; n?: number; exclude?: string[]; guarantee?: boolean } = {}): Deal {
-  const exclude = o.exclude ?? [];
+export function dealCards(run: Run, o: { boss?: boolean; n?: number; exclude?: string[]; guarantee?: boolean; late?: boolean } = {}): Deal {
+  // (the Late Menu's toppings only ever come in its own slot; before its wave none is dealable, so nothing changes)
+  const exclude = [...(o.exclude ?? []), ...run.dealable().filter((u) => u.lateMenu).map((u) => u.id)];
   const n = o.n ?? cardCount(run, usualCards());
   const g = o.guarantee === false ? 0 : Math.min(n, run.stats.guaranteedEpic);
   const sure = g > 0 ? run.pickExclusive(g, run.dealable(exclude)) : [];
@@ -78,7 +81,7 @@ export function dealCards(run: Run, o: { boss?: boolean; n?: number; exclude?: s
     run.addExtraConsumables(picks, run.dealable(ex), run.stats.extraConsumable);
   }
   // the Late Menu: one of its toppings on top, late in a run
-  const late = lateMenuCard(run, picks, ex);
+  const late = o.late === false ? null : lateMenuCard(run, picks, o.exclude ?? []);
   if (late) picks.push(late);
   return { cards: picks, exclusive: sure.map((u) => u.id) };
 }

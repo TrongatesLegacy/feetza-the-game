@@ -289,8 +289,8 @@ export class Shop<F extends FootState, P extends PizzaState> {
       // boss loot: the lowest-rarity pick dealt is free (a random one of them when several share it) ·
       // Birthday Cake: every 5th wave a random card is free (enhanced: every 3rd)
       const every = tableRule(this.g.run.enhancedPerks, Rule.FreeEvery);
-      // (never the Late Menu's card: it's the late game's tip sink)
-      const usual = cards.filter((u) => !u.lateMenu);
+      // (never the Late Menu's card or a Prime level: they're the late game's tip sink)
+      const usual = cards.filter((u) => !u.lateMenu && !this.g.run.primeNext(u));
       if (bossReward && usual.length) {
         const rank: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
         const low = Math.min(...usual.map((u) => rank[u.rarity]));
@@ -334,7 +334,8 @@ export class Shop<F extends FootState, P extends PizzaState> {
   pickClearance(cards: Upgrade[], free: string | null, sold: Set<string>): void {
     const k = this.g.run.kit.shop;
     if (!this.g.run.deal(DealRule.Clearance) || (k.clearance && k.clearance !== free && cards.some((u) => u.id === k.clearance))) return;
-    const pool = cards.filter((u) => u.id !== free && u.id !== k.deed && !sold.has(u.id));
+    // (never the Late Menu's card: the late game's tip sink)
+    const pool = cards.filter((u) => u.id !== free && u.id !== k.deed && !sold.has(u.id) && !u.lateMenu);
     k.clearance = pool.length ? pick(pool).id : null;
   }
 
@@ -346,7 +347,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
       return;
     }
     if (k.deed && cards.some((u) => u.id === k.deed) && !sold.has(k.deed)) return;
-    k.deed = this.g.perkKit.legends.act10.deedPick(cards, { free, exclusive: k.exclusive, sold, clearance: k.clearance });
+    k.deed = this.g.perkKit.legends.act10.deedPick(cards.filter((u) => !u.lateMenu), { free, exclusive: k.exclusive, sold, clearance: k.clearance });
   }
 
   /** A card's price now, with the shop toppings (and free if it's on the house). */
@@ -738,30 +739,36 @@ export class Shop<F extends FootState, P extends PizzaState> {
   /** Deal new cards; `best` guarantees one of that rarity (Golden Reroll: the rarest open at this wave). */
   rerollCards(best: Rarity | null): void {
     const sh = this.cur!;
-    // (a late restock, every card bought: a whole new deal; what was bought stays bought)
+    // (a late restock, every card bought: the shelf is dealt afresh; toppings bought stay owned, and can come back as
+    // their next level)
     if (this.restockOpen()) {
       sh.cards = [];
       sh.sold = new Set();
     }
     // the base count: Mac & Cheese's extra one-use card is added on top by the deal (boss loot: as many as it dealt)
-    const count = sh.bossReward ? sh.cards.length : cardCount(this.g.run, usualCards());
+    // (the Late Menu's card is dealt on top of the count, never in it)
+    const count = sh.bossReward ? sh.cards.filter((u) => !u.lateMenu).length : cardCount(this.g.run, usualCards());
     const tableFull = this.g.pizzas.length >= MAX_PIZZAS && !this.g.pizzas.some((p) => p.dead);
     const keep = sh.cards.filter((u) => sh.sold.has(u.id));
+    const want = count - keep.filter((u) => !u.lateMenu).length;
     // a reroll never deals back the cards it replaced: roll from everything else first,
     // and only top up with old cards if the pool has run that dry
     const old = sh.cards.filter((u) => !sh.sold.has(u.id)).map((u) => u.id);
     const base = [...keep.map((u) => u.id), ...(tableFull ? [...ADDS_PIZZA] : [])];
     // (a reroll deals with normal odds: Exclusive Menu's guaranteed card is given up, unless it was bought)
-    const roll = (n: number, ex: string[]) => dealCards(this.g.run, { boss: sh.bossReward, n, exclude: ex, guarantee: false }).cards;
+    const roll = (n: number, ex: string[], late = true) => dealCards(this.g.run, { boss: sh.bossReward, n, exclude: ex, guarantee: false, late }).cards;
     const k = this.g.run.kit.shop;
     k.exclusive = k.exclusive.filter((id) => sh.sold.has(id));
-    let fresh = roll(count - keep.length, [...base, ...old]);
-    if (fresh.length < count - keep.length) fresh = [...fresh, ...roll(count - keep.length - fresh.length, [...base, ...fresh.map((u) => u.id)]).slice(0, count - keep.length - fresh.length)];
+    let fresh = roll(want, [...base, ...old]);
+    const usual = () => fresh.filter((u) => !u.lateMenu).length;
+    if (usual() < want) fresh = [...fresh, ...roll(want - usual(), [...base, ...fresh.map((u) => u.id)], false).slice(0, want - usual())];
     if (best && !fresh.some((u) => u.rarity === best)) {
-      const pool = UPGRADES.filter((u) => u.rarity === best && this.g.run.offerable(u, this.g.run.wave) && !keep.includes(u) && !fresh.includes(u) && !(tableFull && ADDS_PIZZA.includes(u.id)));
+      const pool = UPGRADES.filter((u) => u.rarity === best && !u.lateMenu && this.g.run.offerable(u, this.g.run.wave) && !keep.includes(u) && !fresh.includes(u) && !(tableFull && ADDS_PIZZA.includes(u.id)));
       const newOnes = pool.filter((u) => !old.includes(u.id));
       if (newOnes.length) pool.splice(0, pool.length, ...newOnes);
-      if (pool.length) fresh = [...fresh.slice(0, Math.max(0, fresh.length - 1)), pick(pool)];
+      // (it takes the last ordinary card's place, never the Late Menu's)
+      const last = fresh.map((u) => !u.lateMenu).lastIndexOf(true);
+      if (pool.length) fresh = last < 0 ? [...fresh, pick(pool)] : [...fresh.slice(0, last), pick(pool), ...fresh.slice(last + 1)];
     }
     // bought cards stay where they were: only the unbought slots are dealt new cards (in order), so a reroll never
     // shuffles what you've already bought
