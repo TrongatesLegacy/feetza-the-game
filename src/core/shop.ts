@@ -325,7 +325,8 @@ export class Shop<F extends FootState, P extends PizzaState> {
     // a Pick or Peel Roulette bought before a reload is still waiting
     if (this.g.run.kit.pendingPick) this.g.clock.after(300, () => this.openPending());
     if (cards.some((u) => kindOf(u) !== UpgradeKind.Permanent)) this.g.flow.introCard('kinds');
-    if (save.crusts >= 25 && this.cur.state.golden.some((g) => g.available)) this.g.flow.introCard('golden');
+    // (an item on offer is one the crusts banked can pay for)
+    if (this.cur.state.golden.some((g) => g.available)) this.g.flow.introCard('golden');
     if (counter.some((o) => PIZZA_BY_ID[o.id] && PIZZA_BY_ID[o.id].rarity !== Rarity.Common)) this.g.flow.introCard('tiers');
     if (!this.g.run.heatStats.noRebake && this.g.pizzas.some((p) => p.dead)) this.g.flow.introCard('rebake');
   }
@@ -1183,7 +1184,9 @@ export class Shop<F extends FootState, P extends PizzaState> {
     }
   }
 
-  golden(id: GoldenItem['id']): void {
+  /** Buy a Golden Menu item. `pizza` (the sim's bot): the table place an item on a chosen pizza goes to, in place of
+   *  the picker. */
+  golden(id: GoldenItem['id'], pizza?: number): void {
     const sh = this.cur;
     const g = sh?.state.golden.find((x) => x.id === id);
     const def = GOLDEN_BY_ID[id];
@@ -1199,18 +1202,16 @@ export class Shop<F extends FootState, P extends PizzaState> {
     // an action on a pizza the player picks (Target.ChosenPizza): the picker opens first, and the item is paid for once
     // one is picked
     if (acts.some((a) => a.a === 'enhance')) {
-      this.g.look.enhancePicker({
-        cost: g.cost,
-        pizzas: this.shopPizzas(),
-        onPick: (i) => {
-          const p = this.g.pizzas[i];
-          if (!p || p.dead || p.enhanced || this.cur !== sh || sh.goldenBought || save.crusts < g.cost) return;
-          pay();
-          for (const a of acts) this.goldenAct(a, sh, p);
-          persist();
-          this.refresh();
-        },
-      });
+      const onPick = (i: number) => {
+        const p = this.g.pizzas[i];
+        if (!p || p.dead || p.enhanced || this.cur !== sh || sh.goldenBought || save.crusts < g.cost) return;
+        pay();
+        for (const a of acts) this.goldenAct(a, sh, p);
+        persist();
+        this.refresh();
+      };
+      if (pizza !== undefined) onPick(pizza);
+      else this.g.look.enhancePicker({ cost: g.cost, pizzas: this.shopPizzas(), onPick });
       return;
     }
     pay();

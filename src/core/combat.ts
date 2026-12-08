@@ -9,7 +9,8 @@ import { PIZZA_BY_ID } from '../content/pizzaData';
 import { PEEL_HEATS } from '../data/difficulty';
 import { FOOT_BY_ID } from '../data/feet';
 import { HEAT_UNLOCK_WAVE, actOf, isActEnd, waveInJourney } from '../data/stages';
-import { GameEvent, Trait, Trick } from '../effects';
+import { GameEvent, Setup, Trait, Trick } from '../effects';
+import { setupOf } from '../data/meta';
 import { Rule } from '../effects/rule';
 import { markOf } from '../effects/status';
 import { guardAutoWear, slamSteps } from '../game/heatRules';
@@ -593,8 +594,9 @@ export class Combat<F extends FootState, P extends PizzaState> {
       this.g.banner('MINI-BOSS DOWN!', `${f.type.name} · +${crusts} Golden Crusts`, 'clear');
       return;
     }
-    // the first boss of every run brings a new pizza to a small table
-    if (!this.g.bossBonusGiven && this.g.pizzas.length < 4) {
+    // the first boss of every run brings a new pizza to a small table: one past the table the run started with (3, or 4
+    // with the Pizzeria's Extra Table Space, which would otherwise only have brought the 4th pizza forward)
+    if (!this.g.bossBonusGiven && this.g.pizzas.length <= setupOf(save.meta, Setup.Pizzas)) {
       this.g.bossBonusGiven = true;
       const have = new Set(this.g.pizzas.map((p) => p.type.id));
       const pool = save.unlockedPizzas.filter((x) => !have.has(x) && PIZZA_BY_ID[x]);

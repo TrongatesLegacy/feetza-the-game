@@ -100,6 +100,10 @@ const lineup = list(arg('lineup', ''));
 const enhance = argv.includes('--enhance');
 // dev: toppings owned from the start (--toppings id:lvl,id:lvl; a one-use topping is armed)
 const toppings = Object.fromEntries(list(arg('toppings', '')).map((kv) => kv.split(':')).map(([k, v]) => [k, Number(v ?? 1)]));
+// the Pizzeria's levels on a fresh save (--meta id:lvl,id:lvl: weighing a meta upgrade) and Golden Crusts banked as
+// the run starts (--crusts N: the Golden Menu's purse)
+const metaLevels = Object.fromEntries(list(arg('meta', '')).map((kv) => kv.split(':')).map(([k, v]) => [k, Number(v ?? 1)]));
+const crusts = Number(arg('crusts', 0));
 // a fresh page for every run (slower to start, but nothing from an earlier run can carry over)
 const freshEvery = argv.includes('--reuse') ? 8 : 1;
 
@@ -107,6 +111,7 @@ if (argv.includes('--help')) {
   console.log(`npm run sim -- [--heat mild,regular,hot,extrahot,inferno] [--runs N] [--waves N] [--peel id,id]
                  [--chrome] [--chrome-bin path] [--workers N] [--seed N] [--accuracy 0..1] [--dt ms] [--profile fresh|veteran] [--check]
                  [--from wave] [--shop rarity|auto] [--idle-from wave] [--bot full,casual,light,idle] [--light-rate ms]
+                 [--meta id:lvl,id:lvl] [--crusts N]
                  [--jobs file.json] [--out dir] [--budget minutes (2; 0 none)] [--run-cap seconds (60)]
                  [--momentum floor=0.15,drain=6,grace=2.5,smackGain=0.6,slamGain=1]`);
   process.exit(0);
@@ -119,7 +124,7 @@ for (const heat of heats)
   for (const peel of peels)
     for (const bot of bots)
       for (let i = 0; i < runs; i++) {
-        const job = { seed: seedBase + i, heat, peel, waves, accuracy, dt, profile, ...(trace ? { trace } : {}), ...(idleFrom ? { idleFrom } : {}), ...(from ? { from } : {}), ...(lineup.length ? { lineup } : {}), ...(enhance ? { enhance } : {}), ...(Object.keys(toppings).length ? { toppings } : {}), shop: shopMode, bot, lightRate, ...(Object.keys(momentum).length ? { momentum } : {}) };
+        const job = { seed: seedBase + i, heat, peel, waves, accuracy, dt, profile, ...(trace ? { trace } : {}), ...(idleFrom ? { idleFrom } : {}), ...(from ? { from } : {}), ...(lineup.length ? { lineup } : {}), ...(enhance ? { enhance } : {}), ...(Object.keys(toppings).length ? { toppings } : {}), ...(Object.keys(metaLevels).length ? { meta: metaLevels } : {}), ...(crusts ? { crusts } : {}), shop: shopMode, bot, lightRate, ...(Object.keys(momentum).length ? { momentum } : {}) };
         jobs.push(job);
       }
 // (--jobs <file>: a fixed list of runs instead, each a job as above with the defaults filled in: sim:parity's)

@@ -42,7 +42,7 @@ export const META: MetaUpgrade[] = [
   }),
   Pizzeria({
     id: MetaId.Tips, name: 'Tip Culture', icon: '🪙',
-    costs: [60, 125, 225, 350, 500],
+    costs: [75, 150, 275, 425, 600],
     effects: [
       Effect.Stat(
         Stat.CoinMult,
@@ -96,7 +96,7 @@ export const META: MetaUpgrade[] = [
   }),
   Pizzeria({
     id: MetaId.Table, name: 'Extra Table Space', icon: '🍽️',
-    costs: [700],
+    costs: [500],
     effects: [
       Effect.Setup(
         Setup.Pizzas,

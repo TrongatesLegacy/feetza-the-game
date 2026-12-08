@@ -156,7 +156,8 @@ export interface ShopActions {
   /** Open the Your Toppings window. */
   toppings(): void;
   buyPizza(id: string): void;
-  golden(id: GoldenItem['id']): void;
+  /** Buy a Golden Menu item; `pizza`: the table place for one on a chosen pizza, in place of the picker (the sim). */
+  golden(id: GoldenItem['id'], pizza?: number): void;
   next(): void;
   /** Open the pause menu (settings, save and leave, quit). */
   pause(): void;

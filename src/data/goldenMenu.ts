@@ -32,7 +32,7 @@ const Golden = (g: GoldenDef): GoldenDef => g;
 export const GOLDEN_MENU: readonly GoldenDef[] = [
   Golden({
     id: GoldenId.Rebake, name: 'Golden Rebake',
-    cost: 40,
+    cost: 80,
     perRun: 1,
     effects: [
       Effect.Bought(RunAction.Revive(Target.LostPizza)),
@@ -40,7 +40,7 @@ export const GOLDEN_MENU: readonly GoldenDef[] = [
   }),
   Golden({
     id: GoldenId.Enhance, name: 'Enhance a Pizza',
-    cost: 30,
+    cost: 60,
     doubles: true,
     effects: [
       Effect.Bought(RunAction.Enhance(Target.ChosenPizza)),
@@ -48,7 +48,7 @@ export const GOLDEN_MENU: readonly GoldenDef[] = [
   }),
   Golden({
     id: GoldenId.Reroll, name: 'Golden Reroll',
-    cost: 25,
+    cost: 50,
     perRun: 2,
     effects: [
       Effect.Bought(RunAction.Reroll(Guarantee.Rarest)),
@@ -56,7 +56,7 @@ export const GOLDEN_MENU: readonly GoldenDef[] = [
   }),
   Golden({
     id: GoldenId.Topping, name: 'Golden Topping',
-    cost: 60,
+    cost: 120,
     perRun: 1,
     effects: [
       Effect.Bought(RunAction.Card(Rarity.Legendary)),
@@ -64,7 +64,7 @@ export const GOLDEN_MENU: readonly GoldenDef[] = [
   }),
   Golden({
     id: GoldenId.Fresh, name: 'Fresh Batch',
-    cost: 30,
+    cost: 60,
     perRun: 1,
     effects: [
       Effect.Bought(RunAction.Freshen(Target.EveryPizza)),
