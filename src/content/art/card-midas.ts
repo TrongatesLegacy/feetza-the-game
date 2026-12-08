@@ -2,7 +2,7 @@
 // hangs in the air, blazing, and the foot under it, Garlic Gary, is turning to gold from the toes up, the gold's edge
 // creeping up him in a line of sparks, tips bursting off him as he goes (a golden foot pays five times). Far to near:
 // the room (depth 1), the floor, the crown's rays, Gary, the coins (depth 0.2), the crown (depth 0.1). The crown bobs,
-// the rays turn, coins pop off him and fall, sparkles run along the gold's edge.
+// the rays rock, coins pop off him and fall, sparkles run along the gold's edge.
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { fallingLive, liveAll, twinkles } from '../../art/scene/cardLive';
@@ -103,7 +103,7 @@ export const MIDAS_CARD: CardSceneSpec = {
       },
     },
     {
-      // the crown's light: rays turning out of it (light: it adds)
+      // the crown's light: rays out of it (light: it adds)
       id: 'rays',
       depth: 0.6,
       motion: 'sprite',
@@ -195,7 +195,8 @@ registerCardScene(MIDAS_CARD, (k) => {
     update(dt, t) {
       cr.y = Math.sin(t * 1.4) * 5;
       cr.rotation = Math.sin(t * 0.9) * 0.05;
-      ry.rotation = t * 0.15;
+      // (rocking, not turning: the rays above the crown are cut by the frame's top edge)
+      ry.rotation = Math.sin(t * 0.6) * 0.06;
       ry.alpha = 0.85 + Math.sin(t * 2.1) * 0.1;
       fx.update(dt, k.calm);
     },

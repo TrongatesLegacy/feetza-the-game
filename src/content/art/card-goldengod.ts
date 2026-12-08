@@ -1,7 +1,7 @@
 // Golden God's card (Legendary: full art, layered, tilting). The Golden Foot enthroned: on a marble plinth with gold
 // trim, a gold laurel wreath round its ankle, heaps of tips piled at its feet, a halo of gold rays behind it and red
 // velvet swagged over it all, a shower of coins falling through the light. Far to near: the room and the velvet
-// (depth 1), the rays (a sprite: they turn), the plinth, the Golden Foot and its wreath, the heaps (depth 0.2), the
+// (depth 1), the rays (a sprite: they rock), the plinth, the Golden Foot and its wreath, the heaps (depth 0.2), the
 // falling coins (live).
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
@@ -104,7 +104,7 @@ export const GOLDEN_GOD_CARD: CardSceneSpec = {
       },
     },
     {
-      // the halo: gold rays behind the statue (a sprite of light: it turns)
+      // the halo: gold rays behind the statue (a sprite of light: it rocks)
       id: 'halo',
       depth: 0.75,
       motion: 'sprite',
@@ -167,7 +167,9 @@ registerCardScene(GOLDEN_GOD_CARD, (k) => {
   );
   return {
     update(dt, t) {
-      halo.rotation = t * 0.12;
+      // (it rocks rather than turns: its upper rays are cut where the frame starts, and a full turn would swing the cut
+      // ends into view)
+      halo.rotation = Math.sin(t * 0.5) * 0.05;
       halo.alpha = 0.85 + Math.sin(t * 1.7) * 0.12;
       fx.update(dt, k.calm);
     },

@@ -3,7 +3,7 @@
 // anything gilded. Lit by the one light like the rest of the kit: gold's lit side goes pale butter, its shade a deep
 // amber, and a polished surface shows the room as bright and dark bands across it.
 
-import { type Ctx, makeCanvas, mix, rgba, shade } from '../util';
+import { type Ctx, makeCanvas, mix, rgba } from '../util';
 import type { Material } from '../style/materials';
 import type { Box, PathFn, R } from './kit';
 import { glowAt, solid, within } from './kit';
@@ -247,6 +247,3 @@ export function twinkle(ctx: Ctx, x: number, y: number, s: number, a = 1, rot = 
   ctx.fill();
   ctx.restore();
 }
-
-/** Darker and warmer versions of a gold for its shaded parts (a trim's underside, a recess). */
-export const goldShade = (k: number, base: string = GOLD_COL.body): string => (k >= 0 ? mix(base, GOLD_COL.hi, k) : mix(shade(base, k * 0.8), '#5a2a04', -k * 0.4));

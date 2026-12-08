@@ -323,7 +323,7 @@ export const STOCKROOM_CARD: CardSceneSpec = {
       id: 'key',
       depth: 0.12,
       motion: 'sprite',
-      box: { x: KEY.x - 50, y: KEY.y - 50, w: 170, h: 100 },
+      box: { x: KEY.x - 50, y: KEY.y - 74, w: 200, h: 148 },
       draw(ctx) {
         glowAt(ctx, KEY.x + 50, KEY.y, 70, '#ffd060', 0.4);
         ctx.translate(KEY.x - 22, KEY.y);
