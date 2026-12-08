@@ -12,6 +12,7 @@ import { META, MILESTONES, type Milestone } from '../data/meta';
 import { PIZZERIA_SPECIAL_MARKUP } from '../data/pizzaRarity';
 import { BOSS_CREW, JOURNEY_WAVES, MINI_ESCORT, MINI_WAVE, STAGES, STAGES_PER_ACT, WAVES_PER_STAGE } from '../data/stages';
 import { CONSUMABLE_COOLDOWN, Needs, NeedsMeter, RARITY_DEFS, Rarity, UpgradeKind, baseStats, kindOf, liftedMax, type OfferEnv, type Stats, type Upgrade } from '../data/upgrades';
+import { LATE_MENU_FROM, primeLevels } from '../data/prices';
 import { UPGRADES, UPGRADE_BY_ID, declaring } from '../content/toppingData';
 import { freshKitState, type KitState } from './kitState';
 import { applyNemesis, homeOf } from './nemesis';
@@ -655,9 +656,15 @@ export class Run {
   /** Set by the scene when a peel ability replaces the Peel Slam: slam-only toppings aren't offered. */
   slamless: { slam: boolean; meter: boolean; tank?: boolean } = { slam: false, meter: false };
 
-  /** A topping's level cap this run (Infinite Oven lifts every one that levels up, into levels that do something). */
+  /** A topping's level cap this run (Infinite Oven lifts every one that levels up, into levels that do something;
+   *  so do the late game's Prime levels, src/data/prices.ts PRIME_LEVELS). */
   maxLevel(u: Upgrade): number {
-    return liftedMax(u, this.stats.capBonus);
+    return liftedMax(u, this.stats.capBonus + primeLevels(this.wave));
+  }
+
+  /** The next level of this topping is a Prime one: past its cap with Infinite Oven's levels, priced up. */
+  primeNext(u: Upgrade): boolean {
+    return primeLevels(this.wave) > 0 && this.level(u.id) >= liftedMax(u, this.stats.capBonus) && this.level(u.id) < this.maxLevel(u);
   }
 
   offerable(u: Upgrade, wave: number): boolean {
@@ -665,6 +672,8 @@ export class Run {
     if (!rarityOpen(u.rarity, wave)) return false;
     // a Legendary topping with an act: sold once its act's boss is beaten on Hot or hotter (the Saffron Crown)
     if (u.act && !legendToppingGate(u).open) return false;
+    // a Late Menu topping: only late in a run
+    if (u.lateMenu && wave < LATE_MENU_FROM) return false;
     if (this.slamless.slam && u.needs?.includes(Needs.Slam)) return false;
     if (this.slamless.meter && u.needsMeter) return false;
     if (u.needsMeter === NeedsMeter.Tank && this.slamless.tank) return false;

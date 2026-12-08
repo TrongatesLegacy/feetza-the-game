@@ -467,4 +467,33 @@ export const toppings: Upgrade[] = [
       Effect.Trick(Trick.SixthSense),
     ],
   }),
+  // ——— the Late Menu (src/data/prices.ts LATE_MENU_FROM: dealt late in a run, one in every shop) ———
+  Topping({
+    id: 'graveyardshift', name: 'Graveyard Shift', icon: '🌃',
+    rarity: Rarity.Legendary,
+    maxLevel: 5,
+    lateMenu: true,
+    effects: [
+      Effect.Stat(
+        Stat.Damage,
+        Op.Mul(Unit.Mult(1.08)),
+      ),
+    ],
+  }),
+  Topping({
+    id: 'midnightoil', name: 'Midnight Oil', icon: '🪔',
+    rarity: Rarity.Epic,
+    maxLevel: 4,
+    lateMenu: true,
+    effects: [
+      Effect.Stat(
+        Stat.BossDmg,
+        Op.Add(Unit.Percent(15)),
+      ),
+      Effect.Stat(
+        Stat.CritMult,
+        Op.Add(Unit.Percent(25)),
+      ),
+    ],
+  }),
 ];

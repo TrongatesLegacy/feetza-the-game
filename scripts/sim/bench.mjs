@@ -6,6 +6,7 @@
 //   npm run sim:bench -- --from 36 --waves 45 --heat extrahot
 //   npm run sim:bench -- --from 60 --waves 70 --heat hot,inferno --peel hero:zeus --bot casual
 //   npm run sim:bench -- --waves 15 --heat regular --seeds 10 --budget 3
+//   npm run sim:bench -- --from 60 --waves 100 --heat hot --base-only   (the baseline alone: measure main before a change)
 //
 // How to use it:
 // - Start a few waves before the change shows (--from W, a kit start), so the waves bench what changed: a paired seed
@@ -39,8 +40,10 @@ const from = Number(arg('--from', 0));
 const waves = Number(arg('--waves'));
 const WORKERS = 3;
 // the bench's own options; the rest goes to run.mjs as given
-const own = new Set(['--seeds', '--budget', '--rebase', '--runs', '--seed', '--out', '--workers', '--quiet']);
-const flags = new Set(['--rebase', '--quiet', '--enhance', '--chrome', '--check']);
+const own = new Set(['--seeds', '--budget', '--rebase', '--base-only', '--runs', '--seed', '--out', '--workers', '--quiet']);
+const flags = new Set(['--rebase', '--base-only', '--quiet', '--enhance', '--chrome', '--check']);
+// (the baseline alone, saved for the benches to come; this checkout isn't played and both columns show main)
+const baseOnly = argv.includes('--base-only');
 if (['--peel', '--bot'].some((k) => String(arg(k, '')).includes(','))) {
   console.error('sim:bench takes one --peel and one --bot (a bench a peel or bot: run it again for another).');
   process.exit(1);
@@ -67,7 +70,8 @@ if (!sha) {
 // (the options as pairs, sorted: the same bench in another order is the same baseline)
 const pairs = [];
 for (let i = 0; i < pass.length; i++) pairs.push(pass[i + 1] !== undefined && !pass[i + 1].startsWith('--') ? `${pass[i]}=${pass[++i]}` : pass[i]);
-const key = createHash('sha256').update(JSON.stringify([...pairs.sort(), `seeds=${seeds}`])).digest('hex').slice(0, 16);
+// (v2: each run's tips by tenth wave and its late slices lost are kept too)
+const key = createHash('sha256').update(JSON.stringify([...pairs.sort(), `seeds=${seeds}`, 'v2'])).digest('hex').slice(0, 16);
 const baseDir = join(mainRoot(), '.sim/baselines', sha);
 const baseFile = join(baseDir, `${key}.json`);
 const haveBase = existsSync(baseFile) && !argv.includes('--rebase');
@@ -77,8 +81,15 @@ const budget = budgetMinutes(argv);
 const jobs = heats.flatMap((heat) => Array.from({ length: seeds }, () => ({ heat, from, waves })));
 const half = estimateSeconds(jobs, WORKERS);
 console.log(`Seed bench: ${heats.join(', ')} × seeds 1-${seeds}, ${from ? `a kit start at wave ${from}` : 'from wave 1'} to wave ${waves}${pairs.length ? ` (${pairs.join(' ')})` : ''}; baseline ${sha.slice(0, 8)} (main's merge-base) ${haveBase ? 'saved' : 'to play'}`);
-if (!checkBudget({ what: `Estimate for ${haveBase ? '' : 'the baseline and '}this checkout's ${jobs.length} runs`, seconds: haveBase ? half : half * 2, minutes: budget, shrink: 'fewer --seeds or heats, fewer waves (a later --from)' })) process.exit(2);
+if (!checkBudget({ what: `Estimate for ${haveBase ? '' : 'the baseline and '}this checkout's ${jobs.length} runs`, seconds: (haveBase ? 0 : half) + (baseOnly ? 0 : half), minutes: budget, shrink: 'fewer --seeds or heats, fewer waves (a later --from)' })) process.exit(2);
 const stopAt = deadline(budget);
+
+/** A run's tips held after every tenth wave it cleared ({ 60: 1234 }), and its slices lost from wave 71 on (Acts 8-10). */
+function banked(waves) {
+  const tips = {};
+  for (const w of waves) if (w.wave % 10 === 0 && typeof w.coins === 'number') tips[w.wave] = Math.round(w.coins);
+  return { tips, lateLost: waves.filter((w) => w.wave > 70).reduce((n, w) => n + (w.lost ?? 0), 0) };
+}
 
 /** Play the sim (run.mjs under `root`) into `out`: its runs, and whether it finished. Stopped at the budget. */
 async function play(root, out) {
@@ -92,7 +103,7 @@ async function play(root, out) {
   const file = join(out, 'results.json');
   if (!existsSync(file)) return { runs: [], done: false };
   const j = JSON.parse(readFileSync(file, 'utf8'));
-  const runs = (Array.isArray(j) ? j : j.results).map((r) => ({ heat: r.opts?.heat, seed: r.opts?.seed, outcome: r.outcome, wave: r.wave, lost: (r.waves ?? []).reduce((n, w) => n + (w.lost ?? 0), 0), ms: r.realMs, error: r.error }));
+  const runs = (Array.isArray(j) ? j : j.results).map((r) => ({ heat: r.opts?.heat, seed: r.opts?.seed, outcome: r.outcome, wave: r.wave, lost: (r.waves ?? []).reduce((n, w) => n + (w.lost ?? 0), 0), ms: r.realMs, error: r.error, ...banked(r.waves ?? []) }));
   return { runs, done: code === 0 && !Array.isArray(j) };
 }
 
@@ -123,7 +134,7 @@ try {
   }
   // ——— this checkout ———
   const t0 = Date.now();
-  const r = stopAt.over() ? { runs: [], done: false } : await play(ROOT, join(tmp, 'now-out'));
+  const r = baseOnly ? { runs: base.runs, done: !base.partial } : stopAt.over() ? { runs: [], done: false } : await play(ROOT, join(tmp, 'now-out'));
   now = { runs: r.runs, partial: !r.done, seconds: Math.round((Date.now() - t0) / 1000) };
   console.log(`This checkout: ${r.runs.length} runs in ${fmtMin(now.seconds)}${r.done ? '' : ' (partial)'}`);
 } finally {
@@ -146,6 +157,18 @@ for (const heat of heats)
     const sameRun = a.outcome === b.outcome && a.wave === b.wave && a.lost === b.lost;
     console.log(`  ${pad(heat, 9)} seed ${pad(seed, 3)} ${sameRun ? '=' : '≠'} ${pad(`${what(a)} → ${what(b)}`, 28)} slices lost ${pad(`${a.lost} → ${b.lost}`, 12)} ${(a.ms / 1000).toFixed(1)} → ${(b.ms / 1000).toFixed(1)} s${b.error ? `  (${b.error.slice(0, 80)})` : ''}`);
   }
+
+// ——— tips held and the late game, heat by heat (means over the seeds played on both sides) ———
+const avg = (xs) => (xs.length ? Math.round(xs.reduce((n, x) => n + x, 0) / xs.length) : '-');
+for (const heat of heats) {
+  const rs = rows.filter((r) => r.heat === heat && r.a && r.b);
+  if (!rs.length) continue;
+  const at = (k, w) => avg(rs.map((r) => r[k].tips?.[w]).filter((x) => x !== undefined));
+  const tens = [...new Set(rs.flatMap((r) => [...Object.keys(r.a.tips ?? {}), ...Object.keys(r.b.tips ?? {})]))].map(Number).sort((x, y) => x - y);
+  const late = (k) => (rs.reduce((n, r) => n + (r[k].lateLost ?? 0), 0) / rs.length).toFixed(1);
+  const lateDeaths = (k) => rs.filter((r) => r[k].outcome === 'dead' && r[k].wave > 70).length;
+  console.log(`  ${pad(heat, 9)} tips held ${tens.map((w) => `w${w} ${at('a', w)} → ${at('b', w)}`).join(', ')}; waves 71+: slices lost ${late('a')} → ${late('b')} a run, deaths ${lateDeaths('a')} → ${lateDeaths('b')}`);
+}
 
 // ——— the verdict ———
 const both = rows.filter((r) => r.a && r.b && r.a.outcome !== 'error' && r.b.outcome !== 'error');

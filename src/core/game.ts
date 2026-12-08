@@ -586,7 +586,7 @@ export class Game<F extends FootState, P extends PizzaState> {
     for (const a of runStartActs(save.meta)) {
       if (a.a === 'meter') run.super = Math.min(1, run.super + a.add);
       else {
-        const pool = UPGRADES.filter((u) => u.rarity === a.rarity && kindOf(u) === UpgradeKind.Permanent);
+        const pool = UPGRADES.filter((u) => u.rarity === a.rarity && kindOf(u) === UpgradeKind.Permanent && !u.lateMenu);
         run.owned[pick(pool).id] = 1;
       }
     }
@@ -607,7 +607,8 @@ export class Game<F extends FootState, P extends PizzaState> {
   private devKit(w: number, act2: boolean, tips: number | undefined): void {
     const run = this.run;
     run.act2Start = act2;
-    const permanent = (keep: (r: Rarity) => boolean) => UPGRADES.filter((u) => kindOf(u) === UpgradeKind.Permanent && keep(u.rarity));
+    // (never a Late Menu topping: a played run can't have one before wave 60, and the pools stay as they were)
+    const permanent = (keep: (r: Rarity) => boolean) => UPGRADES.filter((u) => kindOf(u) === UpgradeKind.Permanent && !u.lateMenu && keep(u.rarity));
     const give = (u: (typeof UPGRADES)[number]) => (run.owned[u.id] = Math.min(u.maxLevel, (run.owned[u.id] ?? 0) + 1));
     if (act2) {
       const pool = permanent((r) => Rarity.atMost(r, Rarity.Rare));

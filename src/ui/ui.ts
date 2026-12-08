@@ -13,7 +13,7 @@ import { AUTO_TOPPING_NOTE, RARITY_DEFS, Rarity, UPGRADE_KIND_DEFS, UpgradeKind,
 import { UPGRADES, UPGRADE_BY_ID } from '../content/toppingData';
 import { cardLine, cardText, type CardText } from '../game/cardText';
 import { glyph, slamPrompt } from '../systems/gamepad';
-import type { RunSummary, ShopActions, ShopPizza, ShopState, SlotSymbol, YourTopping } from './shopTypes';
+import type { RunSummary, ShopActions, ShopCard, ShopPizza, ShopState, SlotSymbol, YourTopping } from './shopTypes';
 import { INTROS, freshBar, freshForever, pizzaThumb } from './bits';
 import { tierAttrs, tierFrame, tierGem, tierLabel } from './pizzaTier';
 import { LEGENDARY_COUNTER, boughtCard, dealCard } from './pizzaDeal';
@@ -182,6 +182,12 @@ function disarmGolden(): void {
 }
 
 const toppingFrame = (): HTMLElement => h('span', { class: 'tfx', 'aria-hidden': 'true' });
+
+/** The late game's shop cards' tabs (src/data/prices.ts: the Late Menu, Prime levels). */
+const LATE_TAG: Record<NonNullable<ShopCard['late']>, { text: string; title: string }> = {
+  menu: { text: 'LATE MENU', title: 'Late Menu: sold only late in a run, one in every shop.' },
+  prime: { text: 'PRIME', title: 'A Prime level: past this topping’s usual cap, late in a run, at a higher price.' },
+};
 /** A topping's card text (src/game/cardText.ts) as a card shows it: its upside (in `cls`), then its downside on a red
  *  line of its own. */
 const cardTextBlock = (t: CardText, cls: string): HTMLElement[] => [h('div', { class: cls }, t.up), ...(t.down ? [h('div', { class: 'down' }, `▼ ${t.down}`)] : [])];
@@ -1311,7 +1317,7 @@ class UI {
         b.disabled = c.sold || (!c.free && st.coins < c.price);
         const el = h(
           'div',
-          { class: `card tframed ${c.rarity}${c.sold ? ' sold' : ''}${c.exclusive ? ' exclusive' : ''}${dealt.has(c.id) ? ' dealt' : ''}`, tabindex: 0, role: 'button', 'data-id': c.id, 'aria-label': `${c.exclusive ? 'Exclusive: ' : ''}${c.name}: ${c.desc}` },
+          { class: `card tframed ${c.rarity}${c.sold ? ' sold' : ''}${c.exclusive ? ' exclusive' : ''}${c.late ? ` late-${c.late}` : ''}${dealt.has(c.id) ? ' dealt' : ''}`, tabindex: 0, role: 'button', 'data-id': c.id, 'aria-label': `${c.exclusive ? 'Exclusive: ' : c.late ? `${LATE_TAG[c.late].text}: ` : ''}${c.name}: ${c.desc}` },
           toppingFrame(),
           // its rarity, a tab of its frame
           h('div', { class: 'rarity ttab' }, c.rarity),
@@ -1319,6 +1325,8 @@ class UI {
           h('span', { class: `kind ${c.kind}` }, UPGRADE_KIND_DEFS[c.kind].tag),
           // Exclusive Menu's guaranteed card: marked, so it's clear which one a reroll gives up
           c.exclusive && !c.sold ? h('span', { class: 'xtag', title: 'Exclusive Menu: this shop’s guaranteed Epic-or-better card. A reroll gives it up.' }, 'EXCLUSIVE') : null,
+          // the late game's: a Late Menu topping, or a Prime level past the cap (Exclusive's tab wins when both are)
+          c.late && !c.exclusive && !c.sold ? h('span', { class: `xtag ${c.late}`, title: LATE_TAG[c.late].title }, LATE_TAG[c.late].text) : null,
           h('div', { class: 'icon' }, c.icon),
           h('div', { class: 'name' }, c.name),
           // the card's text: one block of a fixed height (up to 4 lines, the downside included), so every card's name,

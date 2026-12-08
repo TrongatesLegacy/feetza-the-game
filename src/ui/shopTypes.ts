@@ -23,6 +23,8 @@ export interface ShopCard {
   tag?: { text: string; kind: 'sale' };
   /** Exclusive Menu's guaranteed Epic-or-better card (a reroll gives it up). */
   exclusive?: boolean;
+  /** The late game's: a Late Menu topping ('menu'), or a Prime level past the topping's cap ('prime'). */
+  late?: 'menu' | 'prime';
   sold: boolean;
 }
 

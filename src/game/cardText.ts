@@ -16,6 +16,7 @@ import type { StatData } from '../effects/stat';
 import { holds } from '../effects/when';
 import { joinPhrases, statPhrase, type Phrase } from '../effects/words';
 import { RARITY_DEFS } from '../data/rarity';
+import { primeLevels } from '../data/prices';
 import { UPGRADE_KIND_DEFS, kindOf, liftedMax, procOf, type CardText, type TextLine, type Upgrade } from '../data/upgrades';
 import { levelEffect } from '../effects/procLevel';
 import { RUN_WORDS } from './slamMode';
@@ -112,9 +113,9 @@ export function hasChainLightning(u: Upgrade): boolean {
 // ——— dev checks ———
 
 /** The levels a topping can reach: its own, and for one that levels up, as many more as every Stat.CapBonus in `list`
- *  adds (Infinite Oven's +2). */
+ *  adds (Infinite Oven's +2) and the late game's Prime levels (src/data/prices.ts PRIME_LEVELS). */
 export function topLevel(u: Upgrade, list: readonly Upgrade[]): number {
-  let bonus = 0;
+  let bonus = primeLevels(Infinity);
   for (const x of list) for (const e of x.effects ?? []) if (e.kind === 'stat' && e.stat === Stat.CapBonus && e.op.op === 'add' && typeof e.op.value === 'number') bonus += e.op.value;
   // (into levels that do something: liftedMax)
   return liftedMax(u, bonus);

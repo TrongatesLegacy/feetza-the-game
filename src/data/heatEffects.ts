@@ -15,8 +15,9 @@ import type { Stats } from './upgrades';
 import type { HeatId } from './difficulty';
 
 /** The wave crowd's numbers every hot heat shares (Hot, Extra Hot and Inferno each add their hover time and lane
- *  hopping): lanes cap how many feet are on screen, so the hotter heats get their pressure from tempo instead. */
-const fullCrowd = (): EffectData[] => [
+ *  hopping): lanes cap how many feet are on screen, so the hotter heats get their pressure from tempo instead.
+ *  `deepHp`: the foot health each wave past DEEP_FROM adds, in percent (Hot's own is steeper). */
+const fullCrowd = (deepHp = 13): EffectData[] => [
   Effect.Stat(
     Stat.CrowdPerWave,
     Op.Set(Unit.Amount(2.1)),
@@ -45,9 +46,12 @@ const fullCrowd = (): EffectData[] => [
     Stat.DeepGrowth,
     Op.Set(Unit.Percent(50)),
   ),
+  // (0.13 a wave, was 0.06: the late shop's sinks, src/data/prices.ts, turn the tips Acts 7–10 used to bank into
+  // power, so their feet keep pace and the hot heats stay tense to wave 100; Hot banked the most, so it gains the most
+  // and climbs the steepest)
   Effect.Stat(
     Stat.DeepHp,
-    Op.Set(Unit.Percent(6)),
+    Op.Set(Unit.Percent(deepHp)),
   ),
   Effect.Stat(
     Stat.SummonGap,
@@ -216,10 +220,11 @@ function declare(): Record<HeatId, readonly EffectData[]> {
         Stat.DeepGrowth,
         Op.Set(Unit.Percent(35)),
       ),
-      // (its deep health ramp is 0.04 a wave, was 0.05: Act 9's tougher feet already made waves 81–90 the wall)
+      // (its deep health ramp is 0.08 a wave: 0.05, then 0.04 once Act 9's tougher feet made waves 81–90 the wall, and
+      // 0.08 with the late shop's sinks, src/data/prices.ts, which turn tips into power)
       Effect.Stat(
         Stat.DeepHp,
-        Op.Set(Unit.Percent(4)),
+        Op.Set(Unit.Percent(8)),
       ),
       // (10 s, was 6.5 s as every heat's: see Mild's; with Act 1's softer walls, the Chimney Sweep's and the Iron
       // Heel's, src/core/bosses/act1a.ts)
@@ -270,7 +275,9 @@ function declare(): Record<HeatId, readonly EffectData[]> {
         Stat.MomentumGrace,
         Op.Set(Unit.Seconds(1.75)),
       ),
-      ...fullCrowd(),
+      // (0.20 a wave past wave 60: the steepest, as Hot banked the most tips; kept under the point where its late feet
+      // would outlast Extra Hot's, ×1.3 health against ×1.7)
+      ...fullCrowd(20),
       Effect.Stat(
         Stat.HoverMul,
         Op.Set(Unit.Mult(0.95)),

@@ -46,6 +46,8 @@ interface ToppingBase {
   text?: TextOverride;
   /** A Legendary topping's act: sold once its act's boss is beaten on Hot or hotter (src/game/legendary.ts). */
   act?: number;
+  /** A Late Menu topping: dealt only late in a run, one in every shop then (src/data/prices.ts LATE_MENU_FROM). */
+  lateMenu?: boolean;
 }
 
 /** A topping that works through its effects (stats and triggers); its card text comes from them. Trade-offs are

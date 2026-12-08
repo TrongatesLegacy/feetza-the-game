@@ -11,7 +11,7 @@ import { PIZZAS, PIZZA_BY_ID, enhancedText } from '../content/pizzaData';
 import type { PizzaType } from '../data/pizzaDefs';
 import { Route } from '../data/pizzaNames';
 import { PIZZERIA_SPECIAL_CHANCE, pickByTier, rollTier } from '../data/pizzaRarity';
-import { COUNTER_PRICE, REHEAT_PRICE, waveGrowth } from '../data/prices';
+import { COUNTER_PRICE, REHEAT_PRICE, REROLL_PRICE, waveGrowth } from '../data/prices';
 import { WAVES_PER_STAGE } from '../data/stages';
 import { CROWN_ID } from './legends11';
 import { CROWN } from '../data/perkVocab';
@@ -289,12 +289,14 @@ export class Shop<F extends FootState, P extends PizzaState> {
       // boss loot: the lowest-rarity pick dealt is free (a random one of them when several share it) ·
       // Birthday Cake: every 5th wave a random card is free (enhanced: every 3rd)
       const every = tableRule(this.g.run.enhancedPerks, Rule.FreeEvery);
-      if (bossReward && cards.length) {
+      // (never the Late Menu's card: it's the late game's tip sink)
+      const usual = cards.filter((u) => !u.lateMenu);
+      if (bossReward && usual.length) {
         const rank: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
-        const low = Math.min(...cards.map((u) => rank[u.rarity]));
-        free = pick(cards.filter((u) => rank[u.rarity] === low)).id;
+        const low = Math.min(...usual.map((u) => rank[u.rarity]));
+        free = pick(usual.filter((u) => rank[u.rarity] === low)).id;
       }
-      else if (this.g.run.stats.freeTopping && this.g.run.wave % every === every - 1 && cards.length) free = pick(cards).id;
+      else if (this.g.run.stats.freeTopping && this.g.run.wave % every === every - 1 && usual.length) free = pick(usual).id;
     }
     if (!keepCards) this.pickDeed(cards, free, new Set());
     if (!keepCards) this.pickClearance(cards, free, new Set());
@@ -417,6 +419,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
         free: cp.free,
         tag: tag && !cp.free && cp.price < cp.full ? { text: tag, kind: 'sale' } : undefined,
         exclusive: r.kit.shop.exclusive.includes(u.id),
+        late: u.lateMenu ? 'menu' : r.primeNext(u) ? 'prime' : undefined,
         sold: sh.sold.has(u.id),
       };
     });
@@ -451,9 +454,9 @@ export class Shop<F extends FootState, P extends PizzaState> {
       coins: r.coins,
       crusts: save.crusts,
       cards,
-      rerollLabel: this.g.freeRerollsLeft > 0 ? `REROLL · ${this.g.freeRerollsLeft} free` : `REROLL · ${this.rerollCost()}`,
+      rerollLabel: `${this.restockOpen() ? 'RESTOCK' : 'REROLL'} · ${this.g.freeRerollsLeft > 0 ? `${this.g.freeRerollsLeft} free` : this.rerollCost()}`,
       // (nothing left to reroll once every card on the counter has been bought)
-      canReroll: sh.cards.some((u) => !sh.sold.has(u.id)) && (this.g.freeRerollsLeft > 0 || r.coins >= this.rerollCost()),
+      canReroll: (sh.cards.some((u) => !sh.sold.has(u.id)) || this.restockOpen()) && (this.g.freeRerollsLeft > 0 || r.coins >= this.rerollCost()),
       reorder: { cost: this.boughtOut(movePrice(r)), paid: !!sh.reorderPaid, on: !!sh.reordering, can: !!sh.reorderPaid || r.coins >= this.boughtOut(movePrice(r)) },
       table: this.shopPizzas(),
       tableFull: this.g.pizzas.length >= MAX_PIZZAS,
@@ -711,10 +714,17 @@ export class Shop<F extends FootState, P extends PizzaState> {
     return this.boughtOut(Math.max(0, rerollPrice(this.g.run) - this.g.heroes.rerollDiscount()));
   }
 
+  /** Late in a run (REROLL_PRICE.lateFrom) a shop whose cards are all bought can still be rerolled: a restock, a whole
+   *  new deal at the reroll's price (not boss loot). */
+  restockOpen(): boolean {
+    const sh = this.cur;
+    return !!sh && !sh.bossReward && this.g.run.wave >= REROLL_PRICE.lateFrom && !sh.cards.some((u) => !sh.sold.has(u.id));
+  }
+
   reroll(): void {
     const sh = this.cur;
-    // (every card bought: nothing to reroll, and the key mustn't spend a reroll either)
-    if (!sh || !sh.cards.some((u) => !sh.sold.has(u.id))) return;
+    // (every card bought: nothing to reroll, and the key mustn't spend a reroll either; late in a run, a restock)
+    if (!sh || (!sh.cards.some((u) => !sh.sold.has(u.id)) && !this.restockOpen())) return;
     const cost = this.rerollCost();
     if (this.g.freeRerollsLeft > 0) this.g.freeRerollsLeft--;
     else if (this.g.run.coins >= cost) {
@@ -728,6 +738,11 @@ export class Shop<F extends FootState, P extends PizzaState> {
   /** Deal new cards; `best` guarantees one of that rarity (Golden Reroll: the rarest open at this wave). */
   rerollCards(best: Rarity | null): void {
     const sh = this.cur!;
+    // (a late restock, every card bought: a whole new deal; what was bought stays bought)
+    if (this.restockOpen()) {
+      sh.cards = [];
+      sh.sold = new Set();
+    }
     // the base count: Mac & Cheese's extra one-use card is added on top by the deal (boss loot: as many as it dealt)
     const count = sh.bossReward ? sh.cards.length : cardCount(this.g.run, usualCards());
     const tableFull = this.g.pizzas.length >= MAX_PIZZAS && !this.g.pizzas.some((p) => p.dead);

@@ -17,6 +17,7 @@ import { tuneHeat } from '../data/heatEffects';
 import { META } from '../data/meta';
 import { PIZZAS } from '../content/pizzaData';
 import { Rarity } from '../data/rarity';
+import { REROLL_PRICE } from '../data/prices';
 import { UpgradeKind, isAutoTopping, kindOf } from '../data/upgrades';
 import { UPGRADE_BY_ID } from '../content/toppingData';
 import { peelById, peelData } from '../data/peelDefs';
@@ -238,6 +239,12 @@ export function applyDevStart(g: SimGame, o: { enhance?: boolean; toppings?: Rec
   }
 }
 
+/** Late in a run (from REROLL_PRICE.lateFrom) a player with tips to spare rerolls rather than settle for plain
+ *  cards: the bot rerolls when no card left is free, a Late Menu card or a Prime level, and it would still hold this
+ *  many tips after the reroll with every card left a Common, or four times as many with every card left a Common or
+ *  a Rare. With every card bought and four times as many to spare, it restocks (src/core/shop.ts restockOpen). */
+export const LATE_REROLL_RESERVE = 1500;
+
 /** Shopping, in one go: heal when hurt, reheat stale pizzas, take a free last-stand pizza, rebake, buy the best
  *  affordable card; returns true when it did something (the bot comes back next action), false = next wave. */
 export function shopOnce(g: SimGame, mode: 'rarity' | 'auto' = 'rarity'): boolean {
@@ -256,7 +263,14 @@ export function shopOnce(g: SimGame, mode: 'rarity' | 'auto' = 'rarity'): boolea
   // (rarer first: Common 1 up to Legendary 4, as before)
   const score = (c: ShopState['cards'][number]) => Rarity.rank(c.rarity) + 1 + (mode === 'auto' && UPGRADE_BY_ID[c.id] && isAutoTopping(UPGRADE_BY_ID[c.id]) ? 10 : 0);
   const card = st.cards.filter((c) => !c.sold && (c.free || st.coins >= c.price)).sort((a, b) => score(b) - score(a))[0];
+  // (late on, with tips to spare: plain Commons are rerolled, not bought)
+  const left = st.cards.filter((c) => !c.sold);
+  const plain = (max: Rarity) => left.every((c) => !c.free && !c.late && Rarity.atMost(c.rarity, max));
+  const spare = st.coins - g.shop.rerollCost();
+  if (card && st.wave >= REROLL_PRICE.lateFrom && st.canReroll && ((plain(Rarity.Common) && spare >= LATE_REROLL_RESERVE) || (plain(Rarity.Rare) && spare >= 4 * LATE_REROLL_RESERVE))) return (g.shop.reroll(), true);
   if (card) return (g.shop.buy(card.id), true);
+  // (every card bought, late on, and still rich: a restock)
+  if (!left.length && st.wave >= REROLL_PRICE.lateFrom && st.canReroll && spare >= 4 * LATE_REROLL_RESERVE) return (g.shop.reroll(), true);
   return false;
 }
 

@@ -5702,6 +5702,24 @@ body.still-peels .peel-big.shiny::after {
   box-shadow: 0 0 0 0.22em var(--cheese), 0 0.35em 0 rgba(42, 24, 16, 0.35);
 }
 
+/* The late game's cards (src/data/prices.ts): a Late Menu topping wears a midnight tab and a moonlit ring, a Prime
+   level a tomato tab. Placed as Exclusive's tab (a card shows one: Exclusive's wins). */
+.shop2 .cards .card.late-menu,
+.shop2 .cards .card.late-prime {
+  container-type: inline-size;
+}
+.card .xtag.menu {
+  color: var(--cheese);
+  background: #22306a;
+}
+.card .xtag.prime {
+  color: var(--cream);
+  background: var(--tomato-d);
+}
+.card.late-menu:not(.sold):not(.exclusive) {
+  box-shadow: 0 0 0 0.22em #22306a, 0 0 0.9em 0.2em rgba(150, 170, 255, 0.45), 0 0.35em 0 rgba(42, 24, 16, 0.35);
+}
+
 .btn s {
   opacity: 0.7;
   font-size: 0.85em;

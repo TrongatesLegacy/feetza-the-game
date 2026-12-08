@@ -8,6 +8,8 @@ import { DEAL_BLOCK } from './kitState';
 import type { Run } from './Run';
 import { DealRule, Price, Setup } from '../effects';
 import { setupOf } from '../data/meta';
+import { LATE_MENU_FROM, PRIME_LEVELS, rerollWavePart } from '../data/prices';
+import { pick } from '../core/rng';
 
 export const MAX_DISCOUNT = 0.6;
 
@@ -41,6 +43,14 @@ export interface Deal {
   exclusive: string[];
 }
 
+/** The Late Menu's card for a deal (src/data/prices.ts LATE_MENU_FROM): one of its toppings that can be dealt now and
+ *  isn't already in `exclude` or `picks`, or none (before its wave, or every one maxed). */
+function lateMenuCard(run: Run, picks: Upgrade[], exclude: string[]): Upgrade | null {
+  if (run.wave < LATE_MENU_FROM) return null;
+  const menu = run.dealable(exclude).filter((u) => u.lateMenu && !picks.includes(u));
+  return menu.length ? pick(menu) : null;
+}
+
 /**
  * Deal shop cards: every way of dealing them goes through here (a shop opening, boss loot, rerolls, the Stockroom
  * Key's restock, the hero's peek at the next shop, From the Future's shop, and Booster Gouda's coming shop). It reads
@@ -67,6 +77,9 @@ export function dealCards(run: Run, o: { boss?: boolean; n?: number; exclude?: s
     picks = [...sure, ...picks];
     run.addExtraConsumables(picks, run.dealable(ex), run.stats.extraConsumable);
   }
+  // the Late Menu: one of its toppings on top, late in a run
+  const late = lateMenuCard(run, picks, ex);
+  if (late) picks.push(late);
   return { cards: picks, exclusive: sure.map((u) => u.id) };
 }
 
@@ -90,7 +103,8 @@ export function toppingDiscount(run: Run, u: Upgrade): number {
 
 /** A topping card's price now, and its usual price. */
 export function toppingPrice(run: Run, u: Upgrade): { price: number; full: number } {
-  const full = upgradePrice(u, run.wave, run.level(u.id));
+  // (a Prime level, past the topping's cap late in a run, costs more: PRIME_LEVELS)
+  const full = round5(upgradePrice(u, run.wave, run.level(u.id)) * (run.primeNext(u) ? PRIME_LEVELS.price : 1));
   return { price: Math.max(0, round5(full * (1 - toppingDiscount(run, u)))), full };
 }
 
@@ -114,8 +128,8 @@ export function rerollPrice(run: Run): number {
   const st = run.stats;
   const own = run.shopPrice(Price.Owner);
   const owner = own ? 1 - own.off : 1;
-  // (its climbing price plus the wave's, so a reroll stays a real cost later on)
-  return Math.max(1, Math.round((run.rerollCost + 1.5 * run.wave - st.rerollLess) * st.rerollMult * owner));
+  // (its climbing price plus the wave's, so a reroll stays a real cost later on: REROLL_PRICE)
+  return Math.max(1, Math.round((run.rerollCost + rerollWavePart(run.wave) - st.rerollLess) * st.rerollMult * owner));
 }
 
 /** A free counter pizza from a topping: Bottomless Pizza (every 10 waves) first, then Free Delivery (once a run). Regular pizzas only. */

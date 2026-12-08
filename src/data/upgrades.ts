@@ -246,6 +246,8 @@ export interface Upgrade {
   /** A Legendary topping's act (the Saffron Crown's): only offered once its act's boss is beaten on Hot or hotter, as
    *  a Pizzeria Legendary's gate (legendToppingGate, src/game/legendary.ts). */
   act?: number;
+  /** A Late Menu topping (src/data/prices.ts LATE_MENU_FROM): only dealt from that wave on, one in every shop then. */
+  lateMenu?: boolean;
 }
 
 /** The trigger kinds a topping's proc can be (it runs on the peel's bus: src/game/peelEffects.ts). */

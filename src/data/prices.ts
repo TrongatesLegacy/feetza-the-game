@@ -53,3 +53,45 @@ export function priceClimb(wave: number): number {
   const eased = Math.min(1, (wave - LATE_FROM) / (c.settledBy - LATE_FROM));
   return peak + (c.settle - peak) * eased;
 }
+
+// ——— the late game's sinks (Acts 7–10) ———
+// Past wave 60 a run's tips outrun what three cards a shop cost (the balance sim, 2026-12-08: Hot banked about 17k by
+// wave 100, one seed 33k; a shop's cards were bought out every wave and the rest piled up). So the late shop sells
+// more, each thing something a run wants: Prime levels past every topping's cap, the Late Menu's own toppings (one
+// dealt in every shop), and rerolls that keep pace with the wave.
+
+/** Prime levels: from each `from` (the wave just cleared) every topping that levels up can go `levels` past its cap
+ *  (Infinite Oven's included), into levels its effects do something at, as Infinite Oven's are. A Prime level costs
+ *  `price` times what that level would. */
+export const PRIME_LEVELS: { steps: { from: Count; levels: Count }[]; price: Mult } = {
+  steps: [
+    { from: Unit.Count(60), levels: Unit.Count(1) },
+    { from: Unit.Count(80), levels: Unit.Count(2) },
+  ],
+  price: Unit.Mult(2),
+};
+
+/** How many Prime levels are open at this wave (0 before the first step). */
+export function primeLevels(wave: number): number {
+  let n = 0;
+  for (const s of PRIME_LEVELS.steps) if (wave >= s.from) n = s.levels;
+  return n;
+}
+
+/** The Late Menu: from this wave (the wave just cleared) its toppings (Upgrade.lateMenu) can be dealt, and every deal
+ *  adds one of them that can still level up, on top of its usual cards. */
+export const LATE_MENU_FROM: Count = Unit.Count(60);
+
+/** A reroll's wave part: perWave a wave, and latePerWave more a wave past `lateFrom`, so a reroll stays a choice
+ *  rather than a rounding error when a wave pays a couple of thousand tips. */
+export const REROLL_PRICE: { perWave: PerWave; lateFrom: Count; latePerWave: PerWave } = {
+  perWave: Unit.PerWave(1.5),
+  lateFrom: Unit.Count(60),
+  latePerWave: Unit.PerWave(4),
+};
+
+/** A reroll's wave part at this wave. */
+export function rerollWavePart(wave: number): number {
+  const r = REROLL_PRICE;
+  return r.perWave * wave + r.latePerWave * Math.max(0, wave - r.lateFrom);
+}
