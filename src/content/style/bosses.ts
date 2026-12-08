@@ -784,29 +784,33 @@ const coSag = (y: number, x: number) => y + CO_SAG * Math.max(0, 1 - ((x - CX) /
 const coBody = (k = 0): PathFn => (c) => {
   c.beginPath();
   // the shaft, nearly straight, then the instep flaring out into the toe box
-  c.moveTo(CX - 66 + k, 14 + k);
-  c.bezierCurveTo(CX - 68 + k, 60, CX - 70 + k, 90, CX - 80 + k, 116);
+  c.moveTo(CX - 62 + k, 14 + k);
+  c.bezierCurveTo(CX - 64 + k, 60, CX - 68 + k, 90, CX - 80 + k, 116);
   c.bezierCurveTo(CX - 94 + k, 146, CX - 116 + k, 164, CX - 115 + k, 196);
   // the toe's round front, down to its tip
   c.bezierCurveTo(CX - 113 + k * 0.8, 234 - k * 0.6, CX - 62, 254 - k, CX, 254 - k);
   c.bezierCurveTo(CX + 62, 254 - k, CX + 113 - k * 0.8, 234 - k * 0.6, CX + 115 - k, 196);
   c.bezierCurveTo(CX + 116 - k, 164, CX + 94 - k, 146, CX + 80 - k, 116);
-  c.bezierCurveTo(CX + 70 - k, 90, CX + 68 - k, 60, CX + 66 - k, 14 + k);
+  c.bezierCurveTo(CX + 68 - k, 90, CX + 64 - k, 60, CX + 62 - k, 14 + k);
   c.closePath();
 };
 const coCollar: PathFn = (c) => {
   c.beginPath();
-  c.roundRect(CX - 75, -7, 150, 30, 9);
+  c.roundRect(CX - 71, -7, 142, 30, 9);
 };
 /** The hobnailed sole: a thick crescent wrapping the toe's underside. */
 const coSole: PathFn = (c) => {
   c.beginPath();
-  c.moveTo(CX - 112, 200);
-  c.bezierCurveTo(CX - 104, 252, CX - 56, 268, CX, 268);
-  c.bezierCurveTo(CX + 56, 268, CX + 104, 252, CX + 112, 200);
+  // (it sticks out past the boot on both sides: a heavy welt, the way a boot's sole does)
+  c.moveTo(CX - 124, 186);
+  c.bezierCurveTo(CX - 122, 252, CX - 62, 270, CX, 270);
+  c.bezierCurveTo(CX + 62, 270, CX + 122, 252, CX + 124, 186);
+  c.quadraticCurveTo(CX + 116, 182, CX + 108, 192);
   c.lineTo(CX + 100, 204);
   c.bezierCurveTo(CX + 84, 240, CX + 46, 250, CX, 250);
   c.bezierCurveTo(CX - 46, 250, CX - 84, 240, CX - 100, 204);
+  c.lineTo(CX - 108, 192);
+  c.quadraticCurveTo(CX - 116, 182, CX - 124, 186);
   c.closePath();
 };
 /** Along the sole's tread, u from −1 (left) to 1: a point for a hobnail. */
@@ -815,8 +819,8 @@ const coTread = (u: number): [number, number] => {
   const bez = (a: number, b: number, cc: number, d: number, tt: number) => (1 - tt) ** 3 * a + 3 * (1 - tt) ** 2 * tt * b + 3 * (1 - tt) * tt ** 2 * cc + tt ** 3 * d;
   const half = t < 0.5;
   const tt = half ? t * 2 : t * 2 - 1;
-  const x = half ? bez(CX - 108, CX - 100, CX - 54, CX, tt) : bez(CX, CX + 54, CX + 100, CX + 108, tt);
-  const y = half ? bez(212, 250, 260, 260, tt) : bez(260, 260, 250, 212, tt);
+  const x = half ? bez(CX - 117, CX - 114, CX - 58, CX, tt) : bez(CX, CX + 58, CX + 114, CX + 117, tt);
+  const y = half ? bez(206, 252, 262, 262, tt) : bez(262, 262, 252, 206, tt);
   return [x, y];
 };
 /** The furnace door: a heavy visor curving across the toe cap. */
@@ -872,14 +876,40 @@ const coCheek = (s: number): PathFn => (c) => {
 };
 
 /** The six plates: shaft left and right, instep left and right, toe cheeks left and right (shed from the last). */
-const CO_PLATES: { path: PathFn; box: { x: number; y: number; w: number; h: number }; pivot: [number, number]; seed: number }[] = [
-  { path: coRow(CX - 130, CX - 13, 27, 89), box: { x: CX - 122, y: 18, w: 116, h: 86 }, pivot: [CX - 52, 30], seed: 11 },
-  { path: coRow(CX + 13, CX + 130, 27, 89), box: { x: CX + 6, y: 18, w: 116, h: 86 }, pivot: [CX + 52, 30], seed: 12 },
-  { path: coRow(CX - 130, CX - 13, 103, 147), box: { x: CX - 124, y: 96, w: 118, h: 66 }, pivot: [CX - 60, 108], seed: 13 },
-  { path: coRow(CX + 13, CX + 130, 103, 147), box: { x: CX + 6, y: 96, w: 118, h: 66 }, pivot: [CX + 60, 108], seed: 14 },
-  { path: coCheek(-1), box: { x: CX - 124, y: 154, w: 118, h: 106 }, pivot: [CX - 60, 166], seed: 15 },
-  { path: coCheek(1), box: { x: CX + 6, y: 154, w: 118, h: 106 }, pivot: [CX + 60, 166], seed: 16 },
+const CO_PLATES: { path: PathFn; box: { x: number; y: number; w: number; h: number }; pivot: [number, number]; seed: number; rows: number[]; x: [number, number] }[] = [
+  { path: coRow(CX - 130, CX - 13, 27, 89), box: { x: CX - 122, y: 18, w: 116, h: 86 }, pivot: [CX - 60, 27], seed: 11, rows: [33, 83], x: [CX - 130, CX - 13] },
+  { path: coRow(CX + 13, CX + 130, 27, 89), box: { x: CX + 6, y: 18, w: 116, h: 86 }, pivot: [CX + 60, 27], seed: 12, rows: [33, 83], x: [CX + 13, CX + 130] },
+  { path: coRow(CX - 130, CX - 13, 103, 147), box: { x: CX - 124, y: 96, w: 118, h: 66 }, pivot: [CX - 60, 103], seed: 13, rows: [109, 141], x: [CX - 130, CX - 13] },
+  { path: coRow(CX + 13, CX + 130, 103, 147), box: { x: CX + 6, y: 96, w: 118, h: 66 }, pivot: [CX + 60, 103], seed: 14, rows: [109, 141], x: [CX + 13, CX + 130] },
+  { path: coCheek(-1), box: { x: CX - 124, y: 154, w: 118, h: 106 }, pivot: [CX - 60, 160], seed: 15, rows: [166], x: [CX - 130, CX - 13] },
+  { path: coCheek(1), box: { x: CX + 6, y: 154, w: 118, h: 106 }, pivot: [CX + 60, 160], seed: 16, rows: [166], x: [CX + 13, CX + 130] },
 ];
+
+/** A flush iron rivet: a low dome of the plates' own iron, a little lighter, lit on the light's side with a soft
+ *  shadow on the other, no outline. */
+function coRivet(g: Ctx, x: number, y: number, r = 2.3, metal = '#6c737e'): void {
+  g.fillStyle = rad(g, x - LX * r * 0.6, y - LY * r * 0.6, 0, x - LX * r * 0.6, y - LY * r * 0.6, r * 1.9, [[0, rgba('#000000', 0.3)], [1, rgba('#000000', 0)]]);
+  g.beginPath();
+  g.arc(x - LX * r * 0.6, y - LY * r * 0.6, r * 1.9, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = rad(g, x + LX * r * 0.45, y + LY * r * 0.45, 0, x, y, r, [[0, shade(metal, 0.35)], [0.55, metal], [1, shade(metal, -0.25)]]);
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+}
+
+/** Rivets along a row (a sagging seam at design y), evenly spaced about `gap` apart from x0 to x1, kept to the ones
+ *  inside the boot's rim. */
+function coRivetRow(g: Ctx, y: number, x0: number, x1: number, gap: number, r?: number, metal?: string): void {
+  const [, c] = makeCanvas(1, 1);
+  coBody(16)(c);
+  const n = Math.max(1, Math.round(Math.abs(x1 - x0) / gap));
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + ((x1 - x0) * i) / n;
+    const yy = coSag(y, x);
+    if (c.isPointInPath(x, yy)) coRivet(g, x, yy, r, metal);
+  }
+}
 
 /** Dark wrought iron lit by the one light (top left), over the whole boot so every piece agrees. */
 const coIronRamp = (g: Ctx, lift = 0) =>
@@ -902,11 +932,11 @@ function coDimples(g: Ctx, r: () => number, box: { x: number; y: number; w: numb
     const x = box.x + r() * box.w;
     const y = box.y + r() * box.h;
     const rr = 2.5 + r() * 4.5;
-    g.fillStyle = rgba('#05060a', 0.22);
+    g.fillStyle = rgba('#05060a', 0.12);
     g.beginPath();
     g.ellipse(x + LX * rr * 0.3, y + LY * rr * 0.3, rr, rr * 0.8, 0.4, 0, Math.PI * 2);
     g.fill();
-    g.fillStyle = rgba(LIGHT.key, 0.16);
+    g.fillStyle = rgba(LIGHT.key, 0.08);
     g.beginPath();
     g.ellipse(x - LX * rr * 0.35, y - LY * rr * 0.35, rr * 0.7, rr * 0.5, 0.4, 0, Math.PI * 2);
     g.fill();
@@ -930,7 +960,7 @@ function coPlate(g: Ctx, i: number): void {
       g.fillStyle = coIronRamp(g, 0.04);
       g.fillRect(pl.box.x - 10, pl.box.y - 10, pl.box.w + 20, pl.box.h + 20);
       texture(g, 'cast', pl.box, 0.5, 1.2);
-      coDimples(g, r, pl.box, 26);
+      coDimples(g, r, pl.box, 10);
       coRound(g, pl.box);
       // the light's broad sheen across the toe box
       if (i >= 2) spec(g, CX - 58, 188, 26, 9, 0.22, -0.5);
@@ -947,8 +977,8 @@ function coPlate(g: Ctx, i: number): void {
       // the bevel: lit top-left edge, dark far edge
       g.save();
       pl.path(g);
-      g.lineWidth = 5;
-      g.strokeStyle = rgba(LIGHT.key, 0.35);
+      g.lineWidth = 6;
+      g.strokeStyle = rgba(LIGHT.key, 0.5);
       g.translate(-LX * 2, -LY * 2);
       g.stroke();
       g.restore();
@@ -961,48 +991,68 @@ function coPlate(g: Ctx, i: number): void {
       g.restore();
     }),
   );
-  // brass-capped rivets round its border, each with a rust trail
+  // its seam, and a row of flush iron rivets along its top and bottom edges
   clip(g, coBody(9), () => {
     g.save();
     pl.path(g);
-    g.lineWidth = 2.6;
+    g.lineWidth = 3.4;
     g.strokeStyle = CO.ink;
     g.stroke();
     g.restore();
-    const pts = coRivetRing(`plate${i}`, pl.path, pl.box, 8);
-    for (const [x, y] of pts) {
-      g.fillStyle = rgba(CO.rust, 0.28);
-      g.fillRect(x - 1, y + 2, 2.2, 6 + ((x * 7) % 5));
-      rivet(g, x, y, 3.3, CO.brass);
-    }
+    clip(g, pl.path, () => {
+      const [a, b] = pl.x[0] < CX ? [pl.x[0], pl.x[1] - 8] : [pl.x[0] + 8, pl.x[1]];
+      for (const y of pl.rows) coRivetRow(g, y, a, b, 21);
+    });
   });
 }
 
-const coRings = new Map<string, [number, number][]>();
-/** Rivet spots `inset` inside a path's edge, about every 19 units (found once by walking a grid near its border). */
-function coRivetRing(key: string, path: PathFn, box: { x: number; y: number; w: number; h: number }, inset: number): [number, number][] {
-  const had = coRings.get(key);
-  if (had) return had;
-  const [, c] = makeCanvas(1, 1);
-  const inP = (x: number, y: number) => {
-    path(c);
-    return c.isPointInPath(x, y);
-  };
-  const ok = (x: number, y: number) => inP(x, y) && !(inP(x - inset, y) && inP(x + inset, y) && inP(x, y - inset) && inP(x, y + inset));
-  const out: [number, number][] = [];
-  for (let y = box.y; y <= box.y + box.h; y += 2)
-    for (let x = box.x; x <= box.x + box.w; x += 2) {
-      if (!inP(x, y) || !ok(x, y)) continue;
-      if (!inP(x - inset + 1, y) || !inP(x + inset - 1, y) || !inP(x, y - inset + 1) || !inP(x, y + inset - 1)) continue;
-      if (out.some(([px, py]) => Math.hypot(px - x, py - y) < 19)) continue;
-      out.push([x, y]);
-    }
-  coRings.set(key, out);
-  return out;
+/** The furnace door across the toe cap, with the slit in it: a heavy visor of the same iron, four dark brass studs. */
+function coPaintDoor(g: Ctx): void {
+  const box = { x: CX - 126, y: -9, w: 252, h: 281 };
+  contact(g, (c) => {
+    coDoor(c);
+    c.fill();
+  }, 0.8, 3.5, 5, '#000000');
+  clip(g, coDoor, () => {
+    g.fillStyle = coIronRamp(g, -0.06);
+    g.fillRect(CX - 96, 186, 192, 70);
+    texture(g, 'cast', box, 0.45, 1.2);
+    coDimples(g, rng(41), { x: CX - 90, y: 190, w: 180, h: 64 }, 8);
+    // heat-tinted round the slit: straw near it, blue further out
+    g.fillStyle = rad(g, CX, COLOSSUS_SLIT.y, 10, CX, COLOSSUS_SLIT.y, 90, [[0, rgba('#e6b86a', 0.55)], [0.35, rgba('#b07a3a', 0.35)], [0.6, rgba('#5a5ab0', 0.22)], [1, rgba('#5a5ab0', 0)]]);
+    g.fillRect(CX - 96, 186, 192, 70);
+    // soot licked up over the slit, and the round of the toe falling into shadow below it
+    g.fillStyle = lin(g, 0, 194, 0, 214, [[0, rgba('#000000', 0)], [1, rgba('#000000', 0.35)]]);
+    g.fillRect(CX - 60, 194, 120, 20);
+    g.fillStyle = lin(g, 0, 232, 0, 256, [[0, rgba('#000000', 0)], [1, rgba('#000000', 0.4)]]);
+    g.fillRect(CX - 96, 232, 192, 26);
+  });
+  g.save();
+  coDoor(g);
+  g.lineWidth = 2.6;
+  g.strokeStyle = CO.ink;
+  g.stroke();
+  g.restore();
+  // the door's bevel: its upper edge catches the light
+  streak(g, (c) => {
+    c.moveTo(CX - 80, 198);
+    c.quadraticCurveTo(CX, 209, CX + 80, 198);
+  }, 1.6, 0.35, LIGHT.key);
+  // the toe's dome catching the light, up and to the left
+  spec(g, CX - 44, 214, 30, 8, 0.28, -0.25);
+  // four dark brass studs at the door's corners: its only accents
+  for (const [x, y] of [[CX - 74, 206], [CX + 74, 206], [CX - 68, 227], [CX + 68, 227]] as const) coRivet(g, x, y, 2.8, '#7a6038');
+  // the slit: heavy lips round a dark mouth with the fire showing in it
+  fill(g, coLens(COLOSSUS_SLIT.hw + 7, 8), lin(g, 0, COLOSSUS_SLIT.y - 12, 0, COLOSSUS_SLIT.y + 12, [[0, '#1a1416'], [1, '#3a2a28']]));
+  fill(g, coLens(COLOSSUS_SLIT.hw, 4.2), lin(g, 0, COLOSSUS_SLIT.y - 5, 0, COLOSSUS_SLIT.y + 5, [[0, '#3a0a04'], [0.5, '#ff8a2a'], [1, '#5a1206']]));
+  streak(g, (c) => {
+    c.moveTo(CX - COLOSSUS_SLIT.hw * 0.7, COLOSSUS_SLIT.y - 10);
+    c.quadraticCurveTo(CX, COLOSSUS_SLIT.y - 16, CX + COLOSSUS_SLIT.hw * 0.5, COLOSSUS_SLIT.y - 11);
+  }, 1.4, 0.4, LIGHT.key);
 }
 
 function drawColossus(ctx: Ctx, o: Opts): void {
-  const box = { x: CX - 120, y: -9, w: 240, h: 279 };
+  const box = { x: CX - 126, y: -9, w: 252, h: 281 };
   const sil = new Sil(ctx, [coCollar, coBody(), coSole], box);
   const g = sil.g;
   if (o.emissive) {
@@ -1120,48 +1170,23 @@ function drawColossus(ctx: Ctx, o: Opts): void {
         for (let x = CX - 118; x <= CX + 118; x += 6) c.lineTo(x, coSag(hy, x));
       }, 13);
     // rivets along the rim, the spine and the hoops
-    for (const [x, y] of coRivetRing('rim', coBody(), { x: box.x, y: 14, w: box.w, h: 230 }, 7)) rivet(g, x, y, 3, '#9aa0a8');
-    for (let y = 34; y < 196; y += 22) rivet(g, CX, y, 3.4, '#a8aeb6');
-    for (const hy of CO_HOOPS) for (let x = CX - 96; x <= CX + 96; x += 24) if (Math.abs(x - CX) > 12) rivet(g, x, coSag(hy, x), 2.8, '#9aa0a8');
+    // flush rivets in rows along the spine and the hoops (the plates' own rows sit along their edges)
+    for (let y = 40; y < 196; y += 26) coRivet(g, CX, y, 2.4);
+    for (const hy of CO_HOOPS) coRivetRow(g, hy, CX - 104, CX + 104, 26, 2.2);
   });
-  // ——— the furnace door across the toe cap, and the slit in it ———
-  contact(g, (c) => {
-    coDoor(c);
-    c.fill();
-  }, 0.8, 3.5, 5, '#000000');
-  clip(g, coDoor, () => {
-    g.fillStyle = coIronRamp(g, -0.06);
-    g.fillRect(CX - 96, 186, 192, 70);
-    texture(g, 'cast', box, 0.45, 1.2);
-    coDimples(g, rng(41), { x: CX - 90, y: 190, w: 180, h: 64 }, 22);
-    // heat-tinted round the slit: straw near it, blue further out
-    g.fillStyle = rad(g, CX, COLOSSUS_SLIT.y, 10, CX, COLOSSUS_SLIT.y, 90, [[0, rgba('#e6b86a', 0.55)], [0.35, rgba('#b07a3a', 0.35)], [0.6, rgba('#5a5ab0', 0.22)], [1, rgba('#5a5ab0', 0)]]);
-    g.fillRect(CX - 96, 186, 192, 70);
-    // soot licked up over the slit, and the round of the toe falling into shadow below it
-    g.fillStyle = lin(g, 0, 194, 0, 214, [[0, rgba('#000000', 0)], [1, rgba('#000000', 0.35)]]);
-    g.fillRect(CX - 60, 194, 120, 20);
-    g.fillStyle = lin(g, 0, 232, 0, 256, [[0, rgba('#000000', 0)], [1, rgba('#000000', 0.4)]]);
-    g.fillRect(CX - 96, 232, 192, 26);
+  // ——— the furnace bed behind the door: what shows when the front folds up ———
+  clip(g, coBody(), () => {
+    g.save();
+    g.translate(CX, 232);
+    g.scale(1, 0.45);
+    g.fillStyle = rad(g, 0, 0, 4, 0, 0, 100, [[0, rgba('#fff4c0', 0.95)], [0.25, rgba('#ffb347', 0.9)], [0.6, rgba('#e0501a', 0.6)], [1, rgba('#5a1208', 0)]]);
+    g.fillRect(-110, -110, 220, 220);
+    g.restore();
+    const r = rng(57);
+    for (let i = 0; i < 18; i++) glowDot(g, CX + (r() - 0.5) * 150, 222 + r() * 26, 2 + r() * 3, r() < 0.5 ? '#fff0b0' : '#ff8a2a', 0.8);
   });
-  g.save();
-  coDoor(g);
-  g.lineWidth = 2.6;
-  g.strokeStyle = CO.ink;
-  g.stroke();
-  g.restore();
-  // the door's bevel: its upper edge catches the light
-  streak(g, (c) => {
-    c.moveTo(CX - 80, 198);
-    c.quadraticCurveTo(CX, 209, CX + 80, 198);
-  }, 1.6, 0.35, LIGHT.key);
-  for (const [x, y] of [[CX - 76, 205], [CX + 76, 205], [CX - 70, 226], [CX + 70, 226], [CX - 30, 243], [CX + 30, 243]] as const) rivet(g, x, y, 4, CO.brass);
-  // the slit: heavy lips round a dark mouth with the fire showing in it
-  fill(g, coLens(COLOSSUS_SLIT.hw + 7, 8), lin(g, 0, COLOSSUS_SLIT.y - 12, 0, COLOSSUS_SLIT.y + 12, [[0, '#1a1416'], [1, '#3a2a28']]));
-  fill(g, coLens(COLOSSUS_SLIT.hw, 4.2), lin(g, 0, COLOSSUS_SLIT.y - 5, 0, COLOSSUS_SLIT.y + 5, [[0, '#3a0a04'], [0.5, '#ff8a2a'], [1, '#5a1206']]));
-  streak(g, (c) => {
-    c.moveTo(CX - COLOSSUS_SLIT.hw * 0.7, COLOSSUS_SLIT.y - 10);
-    c.quadraticCurveTo(CX, COLOSSUS_SLIT.y - 16, CX + COLOSSUS_SLIT.hw * 0.5, COLOSSUS_SLIT.y - 11);
-  }, 1.4, 0.4, LIGHT.key);
+  // ——— the door (the still art's; in play it's a live part that folds up with the plates) ———
+  if (!o.live) coPaintDoor(g);
   // ——— the plates (the still art's; in play they're live parts) ———
   if (!o.live) for (let i = 0; i < CO_PLATES.length; i++) coPlate(g, i);
   // ——— the collar: a heavy riveted ring the leg drops into ———
@@ -1170,9 +1195,9 @@ function drawColossus(ctx: Ctx, o: Opts): void {
     g.fillRect(box.x, -9, box.w, 34);
     texture(g, 'cast', box, 0.4, 1.2);
     g.fillStyle = rgba('#000000', 0.4);
-    g.fillRect(CX - 75, 18, 150, 5);
+    g.fillRect(CX - 71, 18, 142, 5);
   });
-  for (let i = 0; i < 7; i++) rivet(g, CX - 60 + i * 20, 8, 3.6, CO.brass);
+  for (let i = 0; i < 6; i++) coRivet(g, CX - 50 + i * 20, 8, 2.4);
   // ——— the hobnailed sole ———
   contact(g, (c) => {
     coSole(c);
@@ -1185,13 +1210,13 @@ function drawColossus(ctx: Ctx, o: Opts): void {
   });
   // the welt's lit edge, and the hobnails round the tread
   streak(g, (c) => {
-    c.moveTo(CX - 98, 210);
-    c.bezierCurveTo(CX - 82, 240, CX - 46, 251, CX, 251);
-    c.bezierCurveTo(CX + 46, 251, CX + 82, 240, CX + 98, 210);
+    c.moveTo(CX - 120, 190);
+    c.bezierCurveTo(CX - 112, 246, CX - 60, 266, CX, 266);
+    c.bezierCurveTo(CX + 60, 266, CX + 112, 246, CX + 120, 190);
   }, 1.4, 0.3, LIGHT.key);
-  for (let i = 0; i <= 12; i++) {
-    const [x, y] = coTread(-0.92 + (i / 12) * 1.84);
-    rivet(g, x, y, 3.4, '#7c828c');
+  for (let i = 0; i <= 8; i++) {
+    const [x, y] = coTread(-0.85 + (i / 8) * 1.7);
+    coRivet(g, x, y, 2.4, '#5a6068');
   }
   ao(g, CX, 26, 70, 6, 0.4);
   lightAll(sil, 0.45, 22, 0.6);
@@ -1202,17 +1227,14 @@ registerStyle('colossus', {
   contactY: 266,
   halfWidth: 112,
   leg: { kind: 'iron', hw: 62, join: 'into' },
-  parts: Object.fromEntries(
-    CO_PLATES.map((pl, i) => [
-      `plate${i}`,
-      {
-        box: pl.box,
-        frames: 1,
-        pivot: pl.pivot,
-        draw: (ctx: Ctx) => coPlate(ctx, i),
-      },
-    ]),
-  ),
+  // (drawn in this order, bottom first, so each piece folds up under the one above it: the door, the toe cheeks,
+  // the instep, the shaft; each hinges on its top edge)
+  parts: {
+    door: { box: { x: CX - 100, y: 186, w: 200, h: 72 }, frames: 1, pivot: [CX, 194], draw: (ctx: Ctx) => coPaintDoor(ctx) },
+    ...Object.fromEntries(
+      CO_PLATES.map((pl, i) => [`plate${i}`, { box: pl.box, frames: 1, pivot: pl.pivot, draw: (ctx: Ctx) => coPlate(ctx, i) }] as const).reverse(),
+    ),
+  },
   draw(ctx, _art, _p, o) {
     drawColossus(ctx, o);
   },

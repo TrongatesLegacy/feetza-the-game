@@ -2,7 +2,6 @@
 // src/content/style/bosses*.ts. Every one of them overheats in its later phases: the heat layer glows from the sole
 // up (automatic for bosses) and steam pours off it (overheat() below).
 
-import type Phaser from 'phaser';
 import { CX } from '../../art/feetCommon';
 import { type LiveFoot, type WorldEmitter, registerLive } from '../../game/liveKit';
 import { crand } from '../../systems/cosmeticRandom';
@@ -105,73 +104,71 @@ registerLive('trex', {
   },
 });
 
-// THE COLOSSUS: heavy (a slow, deep squash as he lands); his six riveted plates rattle on their rivets as he lands and
-// shed as his fight says (f.brain.plates: src/core/bosses/act1b.ts), each one tearing off and tumbling away; a fresh
-// one goes on glowing hot and cools. The slit smoulders (the glow layer), embers rise from it, more of them through the
-// gaps as his plates come off. Overheated, the iron glows from the sole up and steam vents from the frame.
+// THE COLOSSUS: heavy (a slow, deep squash as he lands). His front is armour that folds: the furnace door, the toe
+// cheeks, the instep and the shaft plates, each hinged on its top edge (src/content/style/bosses.ts). When his slit
+// opens (f.brain.open: src/core/bosses/act1b.ts) the whole front folds up from the bottom in one ripple, each piece
+// tucking up under the one above, and shows the furnace; when it shuts it folds back down the same way. The plates
+// he sheds (f.brain.plates: fewer than six) fold up and stay up; a blacksmith's fresh plate folds back down glowing
+// forge-hot and cools. They rattle on their hinges as he lands. Embers rise from the slit, and from the gaps as
+// his plates fold away. Overheated, the iron glows from the sole up and steam vents from the frame.
 const CO_PLATE_N = 6;
-/** A plate tears off: a copy of it, from where it hangs, tumbles away and off the table. */
-function shedPlate(k: LiveFoot, img: Phaser.GameObjects.Image): void {
-  const layer = k.f.root.parentContainer;
-  if (!layer || !img.visible) return;
-  const m = img.getWorldTransformMatrix();
-  const d = k.sc.add.image(m.tx, m.ty, img.texture.key, img.frame.name).setOrigin(img.originX, img.originY).setScale(m.scaleX, m.scaleY).setRotation(m.rotation);
-  layer.add(d);
-  const side = m.tx < k.f.x ? -1 : 1;
-  k.sc.tweens.add({ targets: d, x: m.tx + side * (140 + R() * 220), duration: 1100, ease: 'Linear' });
-  k.sc.tweens.add({
-    targets: d,
-    y: m.ty - 60 - R() * 50,
-    duration: 260,
-    ease: 'Quad.Out',
-    onComplete: () => k.sc.tweens.add({ targets: d, y: 1250, rotation: d.rotation + side * (2 + R() * 3), duration: 900, ease: 'Quad.In', onComplete: () => d.destroy() }),
-  });
-}
+/** Each folding piece, bottom first, and its row (0 the door … 3 the shaft): the ripple runs up the rows. */
+const CO_FOLD: [string, number][] = [['door', 0], ['plate4', 1], ['plate5', 1], ['plate2', 2], ['plate3', 2], ['plate0', 3], ['plate1', 3]];
+/** How far a piece folds (its height left: a folded plate is a thin lame tucked under its hinge). */
+const CO_FOLDED = 0.16;
 
 registerLive('colossus', {
   glow: { rate: 0.5, depth: 0.45, base: 0.5 },
   heat: {},
   rig: { swing: 0.45, squash: 0.8, breath: 0.6 },
-  sway: Object.fromEntries(Array.from({ length: CO_PLATE_N }, (_, i) => [`plate${i}`, { k: 150, c: 7, gain: 0.3, idle: 0.012, flop: i % 2 ? -0.8 : 0.8 }])),
+  sway: Object.fromEntries(CO_FOLD.map(([name], i) => [name, { k: 150, c: 7, gain: 0.25, idle: 0.01, flop: i % 2 ? -0.7 : 0.7 }])),
   setup: (k) => ({
     steam: steamEm(k),
     embers: k.emitter({ frame: 'ember', add: true, drag: 0.6, max: 60 }),
     dust: k.emitter({ frame: 'puff', curl: 30, drag: 1.5, below: true, max: 80 }),
     grit: k.emitter({ frame: 'flake', drag: 0.4, max: 50 }),
-    shown: CO_PLATE_N,
-    hot: Array.from({ length: CO_PLATE_N }, () => 0),
+    /** The front's fold drive (0 shut … 1 open), and each shed plate's own fold. */
+    front: 0,
+    shed: Object.fromEntries(CO_FOLD.map(([n]) => [n, 0])) as Record<string, number>,
+    hot: Object.fromEntries(CO_FOLD.map(([n]) => [n, 0])) as Record<string, number>,
+    plates: CO_PLATE_N,
   }),
   tick(k, dt, st) {
     const { steam, embers, dust, grit } = st;
     const s = k.f.type.scale;
-    // his plates, as the fight has them (a peel or the style sheet: all on)
-    const want = Math.max(0, Math.min(CO_PLATE_N, Number(k.f.brain?.plates ?? CO_PLATE_N)));
-    if (want !== st.shown) {
-      for (let i = 0; i < CO_PLATE_N; i++) {
-        const img = k.swayImg(`plate${i}`);
-        if (!img) continue;
-        const on = i < want;
-        if (!on && img.visible) shedPlate(k, img);
-        if (on && !img.visible) st.hot[i] = 1;
-        img.setVisible(on);
-      }
-      st.shown = want;
-    }
-    // a fresh plate glows forge-hot and cools to iron over a second and a half
-    for (let i = 0; i < CO_PLATE_N; i++) {
-      if (st.hot[i] <= 0) continue;
-      st.hot[i] = Math.max(0, st.hot[i] - dt / 1.5);
-      const img = k.swayImg(`plate${i}`);
+    const brain = (k.f as { brain?: Record<string, number | boolean> }).brain;
+    // his plates and his slit, as the fight has them (a peel or the style sheet: all on, shut)
+    const plates = Math.max(0, Math.min(CO_PLATE_N, Number(brain?.plates ?? CO_PLATE_N)));
+    const open = !!brain?.open;
+    // a fresh plate (more than before) folds down hot
+    if (plates > st.plates) for (let i = st.plates; i < plates; i++) st.hot[`plate${i}`] = 1;
+    st.plates = plates;
+    // the front folds up (or back down) over about two thirds of a second, the ripple running up from the door
+    st.front += Math.sign((open ? 1 : 0) - st.front) * Math.min(Math.abs((open ? 1 : 0) - st.front), dt * 1.6);
+    let gap = 0;
+    for (const [name, row] of CO_FOLD) {
+      const img = k.swayImg(name);
       if (!img) continue;
-      const h = st.hot[i];
-      if (h <= 0) img.clearTint();
-      else img.setTint((255 << 16) | (Math.round(255 - 110 * h) << 8) | Math.round(255 - 200 * h));
+      const i = name === 'door' ? -1 : Number(name.slice(5));
+      // a shed plate folds up on its own and stays up
+      const shedTo = i >= plates ? 1 : 0;
+      st.shed[name] += Math.sign(shedTo - st.shed[name]) * Math.min(Math.abs(shedTo - st.shed[name]), dt * 2.5);
+      const ripple = Math.max(0, Math.min(1, st.front * 1.6 - row * 0.2));
+      const fold = Math.max(ripple, st.shed[name]);
+      const e = fold * fold * (3 - 2 * fold);
+      img.scaleY = img.scaleX * (1 - (1 - CO_FOLDED) * e);
+      // folding away from the light it darkens; a fresh plate glows forge-hot and cools
+      st.hot[name] = Math.max(0, st.hot[name] - dt / 1.5);
+      const h = st.hot[name];
+      const d = 1 - 0.35 * e;
+      img.setTint((Math.round(255 * d) << 16) | (Math.round((255 - 110 * h) * d) << 8) | Math.round((255 - 200 * h) * d));
+      if (name !== 'door') gap += e;
     }
-    // embers rise from the slit, and through the gaps as the plates come off
-    const open = 1 - want / CO_PLATE_N;
-    embers.rate('slit', 2.5 + open * 6, dt, () => {
-      const gap = open > 0 && R() < open;
-      embers.emit(gap ? CX + pm() * 180 : CX + pm() * 100, gap ? 60 + R() * 150 : 222, { vx: pm() * 40, vy: -60 - R() * 90, life: 0.9 + R() * 0.7, r0: 4 * s, r1: 1.5 * s, a: 0.95, tint: R() < 0.5 ? 0xffb347 : 0xff6a1a, fade: 0.1 });
+    // embers rise from the slit, and through the gaps as the plates fold away
+    const bare = gap / CO_PLATE_N;
+    embers.rate('slit', 2.5 + bare * 6 + st.front * 6, dt, () => {
+      const g = bare > 0 && R() < bare;
+      embers.emit(g ? CX + pm() * 180 : CX + pm() * 100, g ? 60 + R() * 150 : 222, { vx: pm() * 40, vy: -60 - R() * 90, life: 0.9 + R() * 0.7, r0: 4 * s, r1: 1.5 * s, a: 0.95, tint: R() < 0.5 ? 0xffb347 : 0xff6a1a, fade: 0.1 });
     });
     landDust(k, dust, 18, [0x8a8070, 0x6a6258, 0xa89a88], 266, 110, 1.3);
     if (k.landed)

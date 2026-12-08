@@ -581,7 +581,7 @@ export const FEET: FootType[] = [
     id: 'colossus',
     name: 'THE COLOSSUS',
     desc: 'Boss. A towering hollow iron boot, riveted plate on plate, with a furnace burning in its toe. Brings his knights and gladiators.',
-    howTo: 'When his toe slit opens, smack it shut before the heat beam sears a pizza: while it\'s open, every smack hits him in full',
+    howTo: 'When his toe slit opens, smack it shut before the heat beam sears a pizza (a stun while it glows snuffs it): while it\'s open, every smack hits him in full',
     tell: 'He rears back and the slit in his toe glows white-hot',
     // (armour 3, was 10: his plates are his armour now, set by his fight: 4 down to 2, then 2, then none but the
     // blacksmiths' fresh plates, and nothing while his slit is open. At 10 he was the top wall at every heat)

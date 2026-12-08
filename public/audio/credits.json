@@ -1575,6 +1575,30 @@
     "notes": "The Colossus: the iron collapses and the fire dies: the steam; trimmed, pitch-shifted and layered"
   },
   {
+    "file": "sfx_colossus_shut.mp3",
+    "title": "furnace_open.wav",
+    "author": "Mihacappy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Mihacappy/sounds/842382/",
+    "notes": "The Colossus: his slit clanks shut and the fire hisses down (or a stun snuffs it before it fires); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a furnace door and a metal clank pitched down, and a hiss of steam. This source: the door; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_shut.mp3",
+    "title": "hit - metallic - trailer - metal fender 02.wav",
+    "author": "Anthousai (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Anthousai/sounds/406559/",
+    "notes": "The Colossus: his slit clanks shut and the fire hisses down (or a stun snuffs it before it fires): the clank; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_shut.mp3",
+    "title": "Steam/hiss",
+    "author": "wubitog (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/wubitog/sounds/234782/",
+    "notes": "The Colossus: his slit clanks shut and the fire hisses down (or a stun snuffs it before it fires): the hiss; trimmed, pitch-shifted and layered"
+  },
+  {
     "file": "sfx_ufotoe_beam.mp3",
     "title": "Original synthesized sound",
     "author": "Made for Feetza",

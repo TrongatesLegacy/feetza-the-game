@@ -752,10 +752,10 @@ const iceskate = (): Brain<G> => {
 };
 
 // ——— Stage 5 boss: THE COLOSSUS ———
-// A towering hollow iron boot of riveted plates with a furnace in its toe. The slit across his toe cap opens to fire
-// a heat beam across the pizzas; smacking the open slit slams it shut (a backfire into him), and while it's open his
-// armour is nothing. His plates are his armour and shed phase by phase; in his last phase blacksmiths rivet fresh
-// ones back on.
+// A towering hollow iron boot of riveted plates with a furnace in its toe. To fire, his whole front folds up (the
+// door with its slit and the plates over it) and a heat beam roars out of the furnace across the pizzas; smacking the
+// open furnace slams it shut (a backfire into him), and while it's open his armour is nothing. His plates are his
+// armour: they fold up for good phase by phase; in his last phase blacksmiths rivet fresh ones back down.
 
 export { COLOSSUS_PLATES, COLOSSUS_SLIT };
 
@@ -779,8 +779,9 @@ export type ColossusBeat<F = FootState, P = PizzaState> =
   | { beat: 'backfire'; f: F }
   /** The beam ran its course (or the fight moved on): the slit clanks shut. */
   | { beat: 'shut'; f: F }
-  /** His plates: one blown or knocked off (`left` still on), several shed as a phase begins (`from` → `left`), a fresh
-   *  one riveted on by a blacksmith on `side`. The live art shows f.brain.plates; these are the moments. */
+  /** His plates: one blown or knocked up out of the way (`left` still down), several folded up for good as a phase
+   *  begins (`from` → `left`), a fresh one riveted down by a blacksmith on `side`. The live art folds them to
+   *  f.brain.plates; these are the moments. */
   | { beat: 'plateOff'; f: F; left: number }
   | { beat: 'shed'; f: F; from: number; left: number }
   | { beat: 'plateOn'; f: F; side: number; left: number }
@@ -808,14 +809,17 @@ export function colossusSlitAt(f: FootState): { x: number; y: number } {
 export const COLOSSUS_SLIT_TEX_W = 300;
 
 /** The beam's numbers on a heat: the slit's hits, the stoke (the tell), how long it burns the first pizza and each
- *  one it sweeps on to, and the cooldown in each phase. */
+ *  one it sweeps on to, the slices a sear takes, and the cooldown in each phase (ENRAGED: a fifth sooner).
+ *  (The hits grow slower than the kit's and the burn is long enough for a person, not just the bot: 4 hits in 2.3 s
+ *  on Extra Hot, 5 in 2.1 s on Inferno.) */
 export function colossusBeam(h: HeatScale, phase: number) {
   return {
-    hits: h.hits(3),
+    hits: 3 + [0, 0, 1, 1, 2][h.rank],
     warn: h.windup(1.4),
-    burn: h.windup(2.2),
-    next: h.windup(2.2) * 0.6,
-    every: h.cooldown(phase <= 1 ? 9 : phase === 2 ? 7.5 : 6),
+    burn: h.windup(2.6),
+    next: h.windup(2.6) * 0.6,
+    slices: h.slices(1),
+    every: h.cooldown(phase <= 1 ? 9 : phase === 2 ? 7.5 : 6) * (phase >= 4 ? 0.8 : 1),
     pizzas: phase <= 1 ? 1 : phase === 2 ? 2 : 3,
   };
 }
@@ -842,6 +846,8 @@ const colossus = (): Brain<G> => {
   let smithLined = false;
   let lastSlam = -1;
   const MAX_RIVETS = 3;
+  /** Phase 3's bare iron has been set up (a later phase doesn't strip the blacksmiths' plates again). */
+  let bare = false;
 
   /** His armour from his plates: 4 down to 2 in phase 1, 2 in phase 2, 2 a riveted plate in phase 3; none while the
    *  slit is open (the window). */
@@ -880,6 +886,7 @@ const colossus = (): Brain<G> => {
     slit = null;
     targets = [];
     stage = 'idle';
+    f.brain.open = false;
     f.puppet = false;
     f.armor = armour(f);
     beamT = colossusBeam(heat(g), f.phase).every;
@@ -912,6 +919,8 @@ const colossus = (): Brain<G> => {
     const p = targets[0];
     if (!p || p.dead) return shut(f, g);
     stage = 'open';
+    // (his front folds up to show the furnace: the live art reads it)
+    f.brain.open = true;
     at = 0;
     burn = b.burn;
     f.armor = 0;
@@ -974,7 +983,7 @@ const colossus = (): Brain<G> => {
     if (at < burn && !p.dead) return;
     if (!p.dead) {
       coBeat(g, { beat: 'seared', f, p });
-      hitSoft(g, p, heat(g).slices(1), 'SEARED!', '#ffb347');
+      hitSoft(g, p, colossusBeam(heat(g), f.phase).slices, 'SEARED!', '#ffb347');
     }
     targets.shift();
     marks.shift()?.gone(true);
@@ -1100,22 +1109,29 @@ const colossus = (): Brain<G> => {
   const start = once();
   /** The card's numbers for a heat. */
   const hitsOn = (h: HeatId) => colossusBeam(heatScale(h), 1).hits;
-  const mild = (h: HeatId, s: string) => (heatScale(h).rank === 0 ? `${s} (never its last on Mild)` : s);
+  /** What a sear costs on a heat. */
+  const sear = (h: HeatId, what: string) => {
+    const n = colossusBeam(heatScale(h), 1).slices;
+    const s = `${what} ${n > 1 ? `${n} slices` : 'a slice'}`;
+    return heatScale(h).rank === 0 ? `${s} (never its last on Mild)` : s;
+  };
+  const slitShow = { key: 'p_colossus_slit', label: 'Open slit', hits: (h: HeatScale) => colossusBeam(h, 1).hits };
 
   return {
-    names: ['RIVETED', 'SHEDDING', 'MELTDOWN'],
+    names: ['RIVETED', 'SHEDDING', 'MELTDOWN', 'FURNACE ROAR'],
     info: [
       'His toe slit opens and fires a heat beam at a pizza · smack the open slit to slam it shut; while it\'s open every smack hits him in full',
       'His plates fall away and the beam sweeps across two pizzas · smack the slit shut before it sweeps on',
       'Bare iron: blacksmiths rivet plates back on, the beam sweeps all three pizzas · smack the blacksmiths, and the slit shut',
+      'His furnace roars: the beam comes sooner and he moves faster · keep the slit shut and the blacksmiths down',
     ],
     cards: [
       {
         what: 'His toe slit opens and fires a heat beam at a pizza',
-        hit: (h) => `Smack the open slit ${hitsOn(h)} times to slam it shut`,
-        miss: (h) => mild(h, 'The pizza is seared and loses a slice'),
+        hit: (h) => `Smack the open slit ${hitsOn(h)} times to slam it shut: the blast backfires into him`,
+        miss: (h) => sear(h, 'The pizza is seared and loses'),
         show: [
-          { key: 'p_colossus_slit', label: 'Open slit', hits: (h) => h.hits(3) },
+          slitShow,
           { key: 'p_colossus_beam', label: 'Heat beam', watch: true },
           { key: '@foot:gus', label: 'Gladiator Gus', crew: true },
         ],
@@ -1123,9 +1139,9 @@ const colossus = (): Brain<G> => {
       {
         what: 'His plates fall away: the beam sweeps across two pizzas',
         hit: (h) => `Smack the slit ${hitsOn(h)} times before it sweeps on: while it's open, every smack hits him in full`,
-        miss: (h) => mild(h, 'Each pizza the beam crosses loses a slice'),
+        miss: (h) => sear(h, 'Each pizza the beam crosses loses'),
         show: [
-          { key: 'p_colossus_slit', label: 'Open slit', hits: (h) => h.hits(3) },
+          slitShow,
           { key: 'p_colossus_beam', label: 'Sweeping beam', watch: true },
         ],
       },
@@ -1135,9 +1151,15 @@ const colossus = (): Brain<G> => {
         miss: 'A fresh plate adds armour: a crit, a Peel Slam or a backfire knocks it off',
         show: [
           { key: '@foot:blacksmith', label: 'Blacksmith' },
-          { key: 'p_colossus_slit', label: 'Open slit', hits: (h) => h.hits(3) },
+          slitShow,
           { key: 'p_colossus_plate', label: 'Fresh plate', watch: true },
         ],
+      },
+      {
+        what: 'His furnace roars: the beam comes sooner and he moves faster',
+        hit: (h) => `Smack the slit ${hitsOn(h)} times every time it opens, and the blacksmiths before they reach him`,
+        miss: (h) => sear(h, 'Each pizza the beam crosses loses'),
+        show: [slitShow, { key: 'p_colossus_beam', label: 'Sweeping beam', watch: true }, { key: '@foot:blacksmith', label: 'Blacksmith' }],
       },
     ],
     upkeep: (f, _dt, g) => {
@@ -1165,14 +1187,19 @@ const colossus = (): Brain<G> => {
         coBeat(g, { beat: 'shed', f, from, left: plates });
         beamT = 2;
       }
-      if (ph >= 3) {
-        // bare iron: every plate off, the furnace showing through the hoops
+      if (ph >= 3 && !bare) {
+        bare = true;
+        // bare iron (phase 3, or a later start): every plate off, the furnace showing through the hoops
         setPlates(f, 0);
         if (from) coBeat(g, { beat: 'shed', f, from, left: 0 });
-        f.enraged = true;
         g.minionPool = ['stompalot'];
         smithT = 2.5;
         beamT = 2.5;
+      }
+      // ENRAGED (Extra Hot and Inferno): faster on his feet, and the beam comes sooner (colossusBeam)
+      if (ph >= 4) {
+        f.enraged = true;
+        beamT = Math.min(beamT, 2);
       }
     },
     onSmacked: (f, g, x, y, dmg) => {

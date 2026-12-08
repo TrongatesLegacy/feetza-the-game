@@ -3569,7 +3569,8 @@ def squeak():
 
 # --- batch 9: the Colossus remade (a hollow iron boot with a furnace in its toe). Every move its own sound: his
 # entrance (an iron landing and the furnace catching), the stoke (bellows and the furnace roaring up: the tell), the
-# slit grinding open, the heat beam, a pizza seared, a smack on the open slit, the backfire, his plates shedding and
+# slit grinding open, its clanking shut (or snuffed before it fires), the heat beam, a pizza seared, a smack on the
+# open slit, the backfire, his plates shedding and
 # his death (the iron collapsing, the fire dying, steam). The plate knocked off, the blacksmith's anvil and the clang
 # on his plates keep their files.
 def colossusenter():
@@ -3595,6 +3596,14 @@ def colossusopen():
         L(406559, 0.000, 0.60, 0.380, -9.0, -6, fin=0.001, fout=0.3),                        # and a clank as it locks open
     ])
 
+
+
+def colossusshut():
+    return layer([
+        L(842382, 0.000, 0.40, 0.000, -8.0, -2, fin=0.002, fout=0.15),                        # the furnace door clunking to,
+        L(406559, 0.000, 0.50, 0.060, -12.0, -4, fin=0.001, fout=0.25),                      # a low clank,
+        L(234782, 0.300, 0.80, 0.100, -3.0, -6, fin=0.03, fout=0.4),                         # and the fire hissing down
+    ])
 
 def colossusbeam():
     return layer([
@@ -4086,6 +4095,7 @@ RECIPES = {
     'colossusenter': ('sfx_colossus_enter', colossusenter, 1.60, -10.8, 0.40),
     'colossusstoke': ('sfx_colossus_stoke', colossusstoke, 1.60, -12.5, 0.25),
     'colossusopen': ('sfx_colossus_open', colossusopen, 0.95, -12.0, 0.20),
+    'colossusshut': ('sfx_colossus_shut', colossusshut, 0.90, -12.5, 0.35),
     'colossusbeam': ('sfx_colossus_beam', colossusbeam, 1.90, -11.2, 0.45),
     'colossussear': ('sfx_colossus_sear', colossussear, 0.90, -13.0, 0.30, 0.70),
     'colossusslit': ('sfx_colossus_slit', colossusslit, 0.60, -12.5, 0.20),

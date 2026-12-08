@@ -173,7 +173,8 @@ const TRIM: Record<string, number> = {
   // the remake (scripts/real-sfx/build.py batch 9)
   sfx_colossus_enter: 1.15, // -10.7 dB → -9.5: he lands and the furnace catches
   sfx_colossus_stoke: 1.17, // -12.4 dB → -11.0: bellows and the furnace roaring up (tell)
-  sfx_colossus_open: 1.01, // -12.1 dB → -12.0: the slit grinds open (and, lower, clanks shut)
+  sfx_colossus_open: 1.01, // -12.1 dB → -12.0: the slit grinds open
+  sfx_colossus_shut: 1.07, // -12.6 dB → -12.0: the slit clanks shut and the fire hisses down (or it's snuffed)
   sfx_colossus_beam: 1.07, // -11.1 dB → -10.5: the heat beam roars out
   sfx_colossus_sear: 1.13, // -13.1 dB → -12.0: a pizza seared
   sfx_colossus_slit: 0.88, // -12.4 dB → -13.5: a smack on the open slit (mashed)

@@ -345,8 +345,9 @@ choreo<IceSkateBeat<Foot, Pizza>>('iceskate', {
 });
 
 // ——— Stage 5 boss: THE COLOSSUS ———
-// His plates are live parts of his art (src/content/styleLive/bosses.ts sheds and rivets them as f.brain.plates
-// changes); here are the furnace beam, the open slit's moments, the backfire, the blacksmiths and his entrance and death.
+// His front folds as live parts of his art (src/content/styleLive/bosses.ts folds it up as f.brain.open and
+// f.brain.plates change); here are the furnace beam, the open furnace's moments, the backfire, the blacksmiths and his
+// entrance and death.
 
 /** The furnace beam on screen (one fight at a time): the beam, its pool of heat on the pizza, the slit's glow while
  *  he stokes, the sightline, and where its end is now. */
@@ -511,7 +512,7 @@ choreo<ColossusBeat<Foot, Pizza>>('colossus', {
     smoke(v, f, 6);
     const s = colossusSlitAt(f);
     v.quip(s.x, Math.max(SAFE_TOP + 30, s.y - 130), 'SNUFFED!', '#7dff9a', 44);
-    v.sfx('sfx_colossus_open', { rate: 0.8, volume: 0.6 });
+    v.sfx('sfx_colossus_shut', { rate: 1.1, volume: 0.8 });
   },
   open: ({ f, p }, v) => {
     f.tint(null);
@@ -573,14 +574,14 @@ choreo<ColossusBeat<Foot, Pizza>>('colossus', {
   shut: ({ f }, v) => {
     endBeam(v);
     smoke(v, f, 3);
-    v.sfx('sfx_colossus_open', { rate: 0.85, volume: 0.7 });
+    v.sfx('sfx_colossus_shut');
   },
   plateOff: ({ f, left }, v) => {
     v.sfx('sfx_colossus_crack');
     v.shake(160, 0.006);
     // (beside him, towards the middle: clear of the backfire's words over him)
     const s = colossusSlitAt(f);
-    v.quip(f.x + (f.x < 960 ? 330 : -330), Math.max(SAFE_TOP + 60, s.y - 60), left ? `PLATE OFF! (${left} LEFT)` : 'ARMOUR OFF!', '#7dff9a', 38);
+    v.quip(f.x + (f.x < 960 ? 330 : -330), Math.max(SAFE_TOP + 60, s.y - 60), left ? `PLATE UP! (${left} LEFT)` : 'ARMOUR UP AND AWAY!', '#7dff9a', 38);
   },
   shed: ({ f, from, left }, v) => {
     if (from <= left) return;
@@ -588,7 +589,7 @@ choreo<ColossusBeat<Foot, Pizza>>('colossus', {
     v.shake(500, 0.01);
     v.rumble(0.7, 400);
     shards(v, f.x, Math.max(f.cy, 320), 6 + (from - left) * 2, true);
-    v.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 40), left ? 'SHEDDING!' : 'BARE IRON!', '#ffb347', 56);
+    v.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 40), left ? 'FOLDING UP!' : 'BARE IRON!', '#ffb347', 56);
   },
   plateOn: () => {
     // (the live art rivets it on, glowing hot; the blacksmith's blow has the sound and the words)
