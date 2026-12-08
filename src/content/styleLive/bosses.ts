@@ -115,7 +115,7 @@ const CO_PLATE_N = 6;
 /** Each folding piece, bottom first, and its row (0 the door … 3 the shaft): the ripple runs up the rows. */
 const CO_FOLD: [string, number][] = [['door', 0], ['plate4', 1], ['plate5', 1], ['plate2', 2], ['plate3', 2], ['plate0', 3], ['plate1', 3]];
 /** How far a piece folds (its height left: a folded plate is a thin lame tucked under its hinge). */
-const CO_FOLDED = 0.16;
+const CO_FOLDED = 0.1;
 
 registerLive('colossus', {
   glow: { rate: 0.5, depth: 0.45, base: 0.5 },

@@ -936,7 +936,7 @@ const colossus = (): Brain<G> => {
         return Math.abs(x - c.x) < COLOSSUS_SLIT.hw * f.scale + 34 && Math.abs(y - c.y) < COLOSSUS_SLIT.hh * f.scale + 46;
       },
       follow: () => (f.alive ? colossusSlitAt(f) : null),
-      badgeDy: -66,
+      badgeDy: -100,
       hitSfx: 'sfx_colossus_slit',
       clearSfx: 'sfx_colossus_backfire',
       onHit: (left) => {
