@@ -37,6 +37,8 @@ interface Shown {
   aim: { x: number; y: number };
   t: number;
   onScreen: boolean;
+  /** Drawn moving last frame (false: drawn as its still). */
+  live: boolean;
   /** Width and height (CSS px) last drawn at. */
   w: number;
   h: number;
@@ -49,6 +51,9 @@ let io: IntersectionObserver | null = null;
 let ro: ResizeObserver | null = null;
 let raf = 0;
 let last = 0;
+/** Time since the last drawn frame: moving cards draw at most 30 times a second (a 120 Hz screen draws every fourth). */
+let owed = 0;
+const watched = new WeakSet<Element>();
 
 function observe(s: Shown): void {
   io ??= new IntersectionObserver((es) => {
@@ -62,12 +67,22 @@ function observe(s: Shown): void {
       }
     }
   });
+  // (the size is read here, never in a frame: reading it after the tilt's style writes would lay the page out)
   ro ??= new ResizeObserver((es) => {
     for (const e of es) {
       const x = byEl.get(e.target);
-      if (x) draw(x);
+      if (!x) continue;
+      x.w = e.contentRect.width;
+      x.h = e.contentRect.height;
+      draw(x);
     }
   });
+  // a window closing over the cards lets them move again
+  const layer = document.querySelector('#ui > .layer');
+  if (layer && !watched.has(layer)) {
+    watched.add(layer);
+    new MutationObserver(() => kick()).observe(layer, { childList: true, attributes: true, attributeFilter: ['class'], subtree: false });
+  }
   io.observe(s.el);
   ro.observe(s.el);
 }
@@ -80,18 +95,29 @@ function onTop(el: HTMLElement): boolean {
   return all[all.length - 1] === scr;
 }
 
-const moving = (s: Shown): boolean => !!s.hooks && s.onScreen && s.el.isConnected && !document.hidden && !reduced() && onTop(s.el);
+/** Does this card's art move now? (a bought card, a chip, reduced motion, off screen, under a window, in a hidden tab:
+ *  a still) */
+const moving = (s: Shown): boolean => !!s.hooks && s.mode !== 'chip' && s.onScreen && s.el.isConnected && !document.hidden && !reduced() && !s.el.closest('.sold') && onTop(s.el);
 
 function kick(): void {
-  if (raf || ![...shown].some(moving)) return;
+  if (raf) return;
+  let any = false;
+  for (const s of shown) if (moving(s)) any = true;
+  if (!any) return;
   last = performance.now();
   raf = requestAnimationFrame(frame);
 }
 
 function frame(now: number): void {
   raf = 0;
-  const dt = Math.min(0.1, (now - last) / 1000);
+  owed += Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (owed < 1 / 31) {
+    raf = requestAnimationFrame(frame);
+    return;
+  }
+  const dt = owed;
+  owed = 0;
   let any = false;
   for (const s of shown) {
     if (!s.el.isConnected) {
@@ -101,16 +127,26 @@ function frame(now: number): void {
       ro?.unobserve(s.el);
       continue;
     }
-    if (!moving(s)) continue;
+    if (!moving(s)) {
+      // (it just stopped: its still)
+      if (s.live) {
+        s.live = false;
+        draw(s);
+      }
+      continue;
+    }
     any = true;
+    s.live = true;
     s.t += dt;
     // the tilt eases towards where the pointer aims (and back to rest when it leaves)
     const k = Math.min(1, dt * 7);
     s.tilt.x += (s.aim.x - s.tilt.x) * k;
     s.tilt.y += (s.aim.y - s.tilt.y) * k;
     if (s.host && s.mode === 'full') {
-      s.host.style.setProperty('--tilt-x', s.tilt.x.toFixed(3));
-      s.host.style.setProperty('--tilt-y', s.tilt.y.toFixed(3));
+      const tx = s.tilt.x.toFixed(3);
+      const ty = s.tilt.y.toFixed(3);
+      if (tx !== s.host.style.getPropertyValue('--tilt-x')) s.host.style.setProperty('--tilt-x', tx);
+      if (ty !== s.host.style.getPropertyValue('--tilt-y')) s.host.style.setProperty('--tilt-y', ty);
     }
     s.hooks!.update(dt, s.t);
     draw(s);
@@ -175,8 +211,7 @@ function viewBox(s: Shown, w: number, h: number): { x: number; y: number; w: num
 function draw(s: Shown): void {
   const art = s.art;
   if (!art) return;
-  const w = s.el.clientWidth;
-  const h = s.el.clientHeight;
+  const { w, h } = s;
   if (w < 2 || h < 2) return;
   const d = dpr();
   const cw = Math.round(w * d);
@@ -185,20 +220,19 @@ function draw(s: Shown): void {
     s.canvas.width = cw;
     s.canvas.height = ch;
   }
-  s.w = w;
-  s.h = h;
   const ctx = s.canvas.getContext('2d')!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cw, ch);
   const vb = viewBox(s, w, h);
   const k = cw / vb.w;
-  ctx.imageSmoothingQuality = 'high';
-  // a still (a chip, reduced motion, nothing moving)
-  if (!s.hooks || s.mode === 'chip' || !moving(s)) {
+  // a still (a chip, reduced motion, nothing moving), drawn smooth; a moving frame a little cheaper
+  if (!s.live || !s.hooks) {
+    ctx.imageSmoothingQuality = 'high';
     const st = art.still();
     ctx.drawImage(st, vb.x * art.res, vb.y * art.res, vb.w * art.res, vb.h * art.res, 0, 0, cw, ch);
     return;
   }
+  ctx.imageSmoothingQuality = 'medium';
   ctx.setTransform(k, 0, 0, k, -vb.x * k, -vb.y * k);
   const tilt = s.mode === 'full';
   for (const p of art.pieces) {
@@ -290,7 +324,7 @@ export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElemen
       io?.unobserve(x.el);
       ro?.unobserve(x.el);
     }
-  const s: Shown = { el, canvas, id, mode, art: null, hooks: null, sprites: new Map(), tilt: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, t: crand() * 4, onScreen: true, w: 0, h: 0, host: o.host ?? null };
+  const s: Shown = { el, canvas, id, mode, art: null, hooks: null, sprites: new Map(), tilt: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, t: crand() * 4, onScreen: true, live: false, w: 0, h: 0, host: o.host ?? null };
   shown.add(s);
   byEl.set(el, s);
   observe(s);
@@ -337,4 +371,5 @@ export function cartSetTilt(x: number, y: number): void {
     s.host?.style.setProperty('--tilt-y', String(y));
     draw(s);
   }
+  kick();
 }

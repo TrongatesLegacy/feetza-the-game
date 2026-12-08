@@ -39,7 +39,7 @@ export interface CardLive {
   sprite(id: string): CardSprite;
   /** The pointer's (or the phone's) tilt over the card, each −1…1 (0 when still). */
   readonly tilt: { x: number; y: number };
-  /** Calm: reduced motion, or a small size (less motion). */
+  /** Calm: reduced motion (fewer particles). */
   readonly calm: boolean;
 }
 
@@ -100,7 +100,7 @@ export interface CardArt {
   res: number;
   /** The still (every piece at rest, the shade over them), made on first use. */
   still(): HTMLCanvasElement;
-  /** Their texture memory (bytes, as decoded). */
+  /** Their texture memory (bytes, as decoded; the still, once made, adds a frame's worth). */
   bytes: number;
 }
 
@@ -209,7 +209,10 @@ export function cardArt(id: string): Promise<CardArt | null> {
   })()
     .then((art) => {
       loading.delete(id);
-      if (art) ready.set(id, art);
+      if (art) {
+        ready.set(id, art);
+        evict(id);
+      }
       return art;
     })
     .catch((e) => {
@@ -219,6 +222,20 @@ export function cardArt(id: string): Promise<CardArt | null> {
     });
   loading.set(id, p);
   return p;
+}
+
+/** Decoded cards kept beyond those on the page (a shop's worth and the lists'): the oldest go first. */
+const KEEP_CARDS = 12;
+/** Let go of the oldest decoded cards past KEEP_CARDS that no page element shows (src/ui/cardArt.ts draws from them). */
+function evict(keep: string): void {
+  if (ready.size <= KEEP_CARDS) return;
+  const onPage = new Set([...document.querySelectorAll<HTMLElement>('[data-card-art]')].map((e) => e.dataset.cardArt));
+  for (const [id, a] of ready) {
+    if (ready.size <= KEEP_CARDS) break;
+    if (id === keep || onPage.has(id)) continue;
+    ready.delete(id);
+    for (const p of a.pieces) if (p.img instanceof ImageBitmap) p.img.close();
+  }
 }
 
 /** Paint (or decode) these cards' art now, in idle time: a shop's cards as it's dealt. */
