@@ -449,9 +449,9 @@ export class FootState {
 
   /** Low enough that the whole foot shows below the top of the screen, but never lower than the Immortal Brute
    *  needs (520 px tall): the biggest bosses (up to ~750 px) would otherwise hover over the pizzas, so they stay
-   *  partly cut off. */
+   *  partly cut off. (At its hit scale: a foot drawn smaller than it is hit hovers where its fight was tuned.) */
   showAllY(): number {
-    return Math.min(this.shape.footHeight * this.scale, 520) + 24;
+    return Math.min(this.shape.footHeight * this.hitScale, 520) + 24;
   }
 
   /** The guard shield: up until it's smashed (Spartan Sandals alone lower and raise theirs on a rhythm: FootType.guard).
