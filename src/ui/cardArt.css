@@ -77,20 +77,21 @@
   justify-items: center;
   position: relative;
   z-index: 1;
-  margin: -0.3em -0.45em -0.4em;
-  padding: 0.3em 0.45em 0.4em;
+  margin: 0 -0.45em -0.4em;
+  padding: 0 0.45em 0.4em;
   border-radius: 0.8em;
   background: linear-gradient(rgb(255, 250, 236), rgb(246, 228, 190));
   box-shadow: inset 0 0 0 0.1em color-mix(in srgb, var(--rc) 70%, #8a5a00), inset 0 0.12em 0 rgba(255, 255, 255, 0.7), 0 0.4em 1em rgba(0, 0, 0, 0.45);
 }
 .card.full-art > .plaque > .lvl { align-self: start; }
 .card.full-art > .plaque > .name { margin-top: 0.3em; }
-.card.full-art > .cwin { position: relative; z-index: 1; }
+.card.full-art > .cwin { position: relative; z-index: 2; }
 .card.full-art > .key { color: #fff6e0; opacity: 0.85; z-index: 2; text-shadow: 0 0.08em 0 #000; }
 /* it tilts with the pointer or a finger over it (src/ui/cardArt.ts sets --tilt-x, --tilt-y: −1…1) */
 .shop2 .card.cart-tilts { touch-action: pan-y; }
 .shop2 .card.cart-tilts:hover,
-.shop2 .card.cart-tilts:focus-visible {
+.shop2 .card.cart-tilts:focus-visible,
+.shop2 .card.cart-tilts.tilting {
   transform: translateY(-0.6em) scale(1.03) perspective(40em) rotateY(calc(var(--tilt-x, 0) * 7deg)) rotateX(calc(var(--tilt-y, 0) * -7deg));
 }
 @media (prefers-reduced-motion: reduce) {

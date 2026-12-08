@@ -21,10 +21,10 @@ import { footIn, patch } from './cardBits';
 const W = 560;
 const H = 600;
 /** The spotlight's pool: where the menu stands. */
-const SPOT = { x: 256, y: 196 };
-const HAT = { x: 218, y: 92, w: 66 };
-const MENU = { x: 292, y: 96, w: 56, h: 68 };
-const WALT = { x: 418, y: 196, w: 92 };
+const SPOT = { x: 262, y: 200 };
+const HAT = { x: 214, y: 96, w: 84 };
+const MENU = { x: 300, y: 92, w: 70, h: 86 };
+const WALT = { x: 398, y: 186, w: 84 };
 const GOLD = '#e8b84a';
 
 /** Gold tooling: a fine line of gold leaf, a lit edge above it and a shadow under it (tooled into leather). */
@@ -218,10 +218,10 @@ function topHat(ctx: Ctx, x: number, y: number, w: number): void {
 function curtain(ctx: Ctx, side: -1 | 1, r: R): void {
   const x0 = side < 0 ? -10 : W + 10;
   // (its inner edge: wide at the top, swept back to the tie near the wall, flaring again below it)
-  const inner = side < 0 ? 196 : W - 196;
+  const inner = side < 0 ? 160 : W - 160;
   const tieY = 330;
-  const tieX = inner + side * 126;
-  const botX = inner + side * 70;
+  const tieX = inner + side * 90;
+  const botX = inner + side * 40;
   const path = (c: Ctx) => {
     c.beginPath();
     c.moveTo(x0, -10);
@@ -287,7 +287,7 @@ export const EXCLUSIVE_MENU_CARD: CardSceneSpec = {
   id: 'exclusivemenu',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 256, y: 112, r: 72 },
+  focus: { x: 258, y: 118, r: 80 },
   budget: 4.5 * 1048576,
   layers: [
     {
@@ -375,7 +375,7 @@ export const EXCLUSIVE_MENU_CARD: CardSceneSpec = {
       // the menu on its easel, in the pool of light
       id: 'menu',
       depth: 0.3,
-      box: { x: 232, y: 80, w: 120, h: 150 },
+      box: { x: 226, y: 76, w: 150, h: 170 },
       draw(ctx, r) {
         menu(ctx, r);
       },
@@ -385,7 +385,7 @@ export const EXCLUSIVE_MENU_CARD: CardSceneSpec = {
       id: 'hat',
       depth: 0.15,
       motion: 'sprite',
-      box: { x: HAT.x - 50, y: 40, w: 100, h: 96 },
+      box: { x: HAT.x - 62, y: 30, w: 124, h: 116 },
       draw(ctx) {
         ctx.translate(HAT.x, HAT.y);
         ctx.rotate(0.16);

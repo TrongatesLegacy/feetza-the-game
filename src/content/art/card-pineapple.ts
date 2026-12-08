@@ -15,7 +15,7 @@ import { crand } from '../../systems/cosmeticRandom';
 import { footIn, patch, pizzaOnTable } from './cardBits';
 
 const W = 720;
-const BOOM = { x: 366, y: 118, r: 44 };
+const BOOM = { x: 366, y: 114, r: 50 };
 const KEV = { x: 222, y: 192, w: 100 };
 const CRAIG = { x: 512, y: 192, w: 100 };
 /** The next pineapple, falling in on its fuse. */
@@ -164,7 +164,9 @@ export const PINEAPPLE_CARD: CardSceneSpec = {
       id: 'smokeBack',
       box: { x: 0, y: 0, w: W, h: 150 },
       draw(ctx, r) {
-        for (let i = 0; i < 6; i++) puff(ctx, r, 60 + i * 120 + r() * 40, 60 + r() * 30, 150, 60, '#4a3e3a', '#c88a5a', 0.55, BOOM.x, BOOM.y);
+        for (let i = 0; i < 6; i++) puff(ctx, r, 60 + i * 120 + r() * 40, 60 + r() * 30, 150, 60, '#3a302c', '#d08a50', 0.7, BOOM.x, BOOM.y + 40);
+        // the column the blast throws up, lit from under
+        puff(ctx, r, BOOM.x, BOOM.y - 20, 240, 120, '#2e2622', '#ffa860', 0.8, BOOM.x, BOOM.y + 60);
       },
     },
     {

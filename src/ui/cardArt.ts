@@ -283,6 +283,13 @@ export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElemen
   el.dataset.cardArt = id;
   const canvas = document.createElement('canvas');
   el.append(canvas);
+  // (let go of art no longer on the page: a still never runs the loop that would)
+  for (const x of shown)
+    if (!x.el.isConnected && x.art) {
+      shown.delete(x);
+      io?.unobserve(x.el);
+      ro?.unobserve(x.el);
+    }
   const s: Shown = { el, canvas, id, mode, art: null, hooks: null, sprites: new Map(), tilt: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, t: crand() * 4, onScreen: true, w: 0, h: 0, host: o.host ?? null };
   shown.add(s);
   byEl.set(el, s);
@@ -319,12 +326,13 @@ export function cartPop(card: Element | null): void {
   el.classList.add('pop');
 }
 
-/** Dev: every card art on the page, drawn again (after a tilt set by hand). */
+/** Dev: hold every full-art card at a tilt (as if a pointer were over it), and draw it so. */
 export function cartSetTilt(x: number, y: number): void {
   for (const s of shown) if (s.mode === 'full') {
     s.aim = { x, y };
     s.tilt.x = x;
     s.tilt.y = y;
+    s.host?.classList.toggle('tilting', !!(x || y));
     s.host?.style.setProperty('--tilt-x', String(x));
     s.host?.style.setProperty('--tilt-y', String(y));
     draw(s);
