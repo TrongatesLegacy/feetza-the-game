@@ -1092,16 +1092,18 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Wind(Colour.Green),
   ),
+  // (his furnace beam: a heat beam across the table that hits every foot and leaves them burning; it was the
+  // Earthquake, a stamp and a stun, before the Colossus was remade as an iron boot with a furnace in his toe)
   'boss:colossus': Ability(
-    'Earthquake',
+    'Furnace Blast',
     [
       Effect.Charged(
         Meter.Auto,
-        Action.Damage(Unit.Mult(9), Target.All).Knock(Unit.Amount(900)),
-        Action.Stun(Unit.Seconds(1.2), Target.All),
+        Action.Damage(Unit.Mult(9), Target.All),
+        Action.Burn(Unit.Mult(2), Unit.Seconds(4), Target.All),
       ).Speed(Unit.Mult(0.9)),
     ],
-    Look.Slam(Colour.Brown),
+    Look.Fire(Colour.Orange),
   ),
   'boss:phantomking': Ability(
     'Possession',

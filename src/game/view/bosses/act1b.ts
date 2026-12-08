@@ -5,6 +5,7 @@
 
 import Phaser from 'phaser';
 import { clockOf } from '../../../core/clock';
+import { COLOSSUS_SLIT, colossusSlitAt } from '../../../core/bosses/act1b';
 import type { ColossusBeat, CosmicCrocBeat, Dino, IceSkateBeat, Order, ShortOrderBeat, Snow, TrexBeat, UfoBeat, Beam } from '../../../core/bosses/act1b';
 import type { PropState } from '../../../core/bosses/kit';
 import { ui } from '../../../ui/ui';
@@ -14,6 +15,8 @@ import type { Pizza } from '../../Pizza';
 import { crand } from '../../../systems/cosmeticRandom';
 import { choreo } from './index';
 import { markImage, propImage } from './kit';
+import { shatter } from './nzkit';
+import { SAFE_TOP } from '../../../core/bosses/nzkit';
 
 /** Refresh the boss bar after a heal (it only refreshes on damage otherwise). */
 function syncBar(v: Arena, f: Foot): void {
@@ -342,36 +345,102 @@ choreo<IceSkateBeat<Foot, Pizza>>('iceskate', {
 });
 
 // ——— Stage 5 boss: THE COLOSSUS ———
+// His plates are live parts of his art (src/content/styleLive/bosses.ts sheds and rivets them as f.brain.plates
+// changes); here are the furnace beam, the open slit's moments, the backfire, the blacksmiths and his entrance and death.
 
-interface ColossusPic {
-  cracks: Phaser.GameObjects.Image[];
-  plates: Phaser.GameObjects.Image[];
+/** The furnace beam on screen (one fight at a time): the beam, its pool of heat on the pizza, the slit's glow while
+ *  he stokes, the sightline, and where its end is now. */
+interface FurnaceBeam {
+  f: Foot;
+  beam: Phaser.GameObjects.Image | null;
+  pool: Phaser.GameObjects.Image | null;
+  glow: Phaser.GameObjects.Image | null;
+  sight: Phaser.GameObjects.Graphics | null;
+  end: { x: number; y: number };
+  tick: () => void;
+  embers: Phaser.Time.TimerEvent | null;
+  /** His body's scale before he reared back (the beam's anticipation and recoil spring back to it). */
+  base: { x: number; y: number };
 }
-const colossi = new WeakMap<Foot, ColossusPic>();
-const picOf = (f: Foot): ColossusPic => {
-  let p = colossi.get(f);
-  if (!p) colossi.set(f, (p = { cracks: [], plates: [] }));
-  return p;
-};
-/** The parry's glint and shield, and the blacksmith's line to him (one fight at a time). */
-let glintImg: Phaser.GameObjects.Image | null = null;
-let shieldImg: Phaser.GameObjects.Image | null = null;
+let fb: FurnaceBeam | null = null;
+/** The blacksmith's line to him. */
 let smithLine: Phaser.GameObjects.Image | null = null;
 
-/** A spot on his armour, in the foot's local space. */
-const spot = (f: Foot, i: number, side = 0) => {
-  const w = f.meta.halfWidth * f.type.scale;
-  const h = f.meta.footHeight * f.type.scale;
-  // the lower part of his armour: that's what's on screen while he hovers
-  const xs = [-0.35, 0.3, -0.05, 0.42, -0.45, 0.1];
-  const ys = [-0.2, -0.3, -0.12, -0.24, -0.34, -0.16];
-  const x = xs[i % xs.length] * w;
-  return { x: side ? side * Math.abs(x || 0.3 * w) : x, y: ys[i % ys.length] * h };
-};
-/** Where the glint and parry shield sit: on the part of him that's on screen, clear of the boss bar. */
-const guardY = (f: Foot) => Math.max(f.y - f.meta.footHeight * f.scale * 0.3, Math.min(350, f.y - 40));
-/** Local foot point → world. */
-const world = (f: Foot, lx: number, ly: number) => ({ x: f.root.x + lx * f.root.scaleX, y: f.root.y + ly * f.root.scaleY });
+/** Where the beam lands on a pizza: just above its middle. */
+const beamEnd = (p: Pizza) => ({ x: p.x, y: p.surfaceY - 24 });
+
+const BEAM_W = 74;
+
+function drawBeam(b: FurnaceBeam): void {
+  const s = colossusSlitAt(b.f);
+  const dx = b.end.x - s.x;
+  const dy = b.end.y - s.y;
+  const len = Math.max(1, Math.hypot(dx, dy));
+  const rot = Math.atan2(dy, dx);
+  // (the beam's width breathes a little: a roaring jet, not a laser)
+  // real-time: the beam's flicker and the sightline's pulse are looks
+  const t = performance.now();
+  b.beam?.setPosition(s.x, s.y + 6).setRotation(rot).setDisplaySize(len, BEAM_W * (0.92 + Math.sin(t / 55) * 0.08));
+  b.pool?.setPosition(b.end.x, b.end.y + 14);
+  b.glow?.setPosition(s.x, s.y);
+  if (b.sight) {
+    b.sight.clear();
+    b.sight.lineStyle(4, 0xff3a1a, 0.55 + Math.sin(t / 90) * 0.25);
+    b.sight.lineBetween(s.x, s.y + 10, b.end.x, b.end.y);
+  }
+}
+
+function beamOf(v: Arena, f: Foot): FurnaceBeam {
+  if (fb && fb.f === f) return fb;
+  endBeam(v);
+  const b: FurnaceBeam = { f, beam: null, pool: null, glow: null, sight: null, end: { x: f.x, y: 700 }, tick: () => drawBeam(b), embers: null, base: { x: f.root.scaleX, y: f.root.scaleY } };
+  v.sc.events.on('update', b.tick);
+  fb = b;
+  return b;
+}
+
+/** The beam and its glows go (faded), and he settles back to his own size. */
+function endBeam(v: Arena): void {
+  const b = fb;
+  if (!b) return;
+  fb = null;
+  if (b.f.root.active) v.sc.tweens.add({ targets: b.f.root, scaleX: b.base.x, scaleY: b.base.y, duration: 220, ease: 'Sine.Out' });
+  v.sc.events.off('update', b.tick);
+  b.embers?.remove();
+  b.sight?.destroy();
+  for (const img of [b.beam, b.pool, b.glow]) {
+    if (!img?.active) continue;
+    v.sc.tweens.add({ targets: img, alpha: 0, duration: 260, onComplete: () => img.destroy() });
+  }
+}
+
+/** Embers and sparks spat from the slit while it's hot. */
+function embers(v: Arena, f: Foot, n: number, power = 1): void {
+  const s = colossusSlitAt(f);
+  for (let i = 0; i < n; i++) {
+    const e = v.sc.add.image(s.x + (crand() - 0.5) * COLOSSUS_SLIT.hw * f.scale * 1.6, s.y, 'p_colossus_heat').setScale(0.06 + crand() * 0.08).setBlendMode(Phaser.BlendModes.ADD).setTint(crand() < 0.5 ? 0xffd27a : 0xff7a2a);
+    v.fxLayer.add(e);
+    v.sc.tweens.add({ targets: e, x: e.x + (crand() - 0.5) * 220 * power, y: e.y + (30 + crand() * 160) * power, alpha: 0, scale: 0.02, duration: 500 + crand() * 500, ease: 'Quad.Out', onComplete: () => e.destroy() });
+  }
+}
+
+/** A puff of black smoke from the slit. */
+function smoke(v: Arena, f: Foot, n: number): void {
+  const s = colossusSlitAt(f);
+  for (let i = 0; i < n; i++) {
+    const e = v.sc.add.image(s.x + (crand() - 0.5) * 160, s.y, 'p_colossus_heat').setScale(0.25 + crand() * 0.2).setTint(0x2a2622).setAlpha(0.75);
+    v.fxLayer.add(e);
+    v.sc.tweens.add({ targets: e, x: e.x + (crand() - 0.5) * 200, y: e.y - 120 - crand() * 140, alpha: 0, scale: e.scale * 2.4, duration: 900 + crand() * 500, ease: 'Sine.Out', onComplete: () => e.destroy() });
+  }
+}
+
+/** His whole body squashes or stretches for a moment and springs back (rig-friendly: relative to its scale now). */
+function bodyPulse(v: Arena, f: Foot, sy: number, ms: number, ease = 'Quad.Out'): void {
+  const x0 = f.root.scaleX;
+  const y0 = f.root.scaleY;
+  v.sc.tweens.add({ targets: f.root, scaleY: y0 * sy, scaleX: x0 * (1 + (1 - sy) * 0.6), duration: ms, yoyo: true, ease, onComplete: () => f.root.active && f.root.setScale(x0, y0) });
+}
+
 const shards = (v: Arena, x: number, y: number, n: number, burst = false) => {
   for (let i = 0; i < n; i++) {
     const s = v.sc.add.image(x, y, 'p_colossus_shard').setScale(0.45 + crand() * 0.4).setAngle(crand() * 360);
@@ -390,155 +459,143 @@ const shards = (v: Arena, x: number, y: number, n: number, burst = false) => {
     });
   }
 };
-/** A whole slab of plating breaks away and tumbles off the table. */
-const slab = (v: Arena, x: number, y: number, kick = 0) => {
-  const s = v.sc.add.image(x, y, 'p_colossus_chunk').setScale(0.7).setAngle((crand() - 0.5) * 30);
-  v.fxLayer.add(s);
-  const dir = kick || (crand() < 0.5 ? -1 : 1);
-  v.sc.tweens.add({ targets: s, x: x + dir * (160 + crand() * 200), duration: 1000, ease: 'Linear' });
-  v.sc.tweens.add({
-    targets: s,
-    y: y - 90,
-    duration: 240,
-    ease: 'Quad.Out',
-    onComplete: () => {
-      v.sc.tweens.add({ targets: s, y: 1200, angle: s.angle + dir * (200 + crand() * 200), duration: 760, ease: 'Quad.In', onComplete: () => s.destroy() });
-    },
-  });
-};
-/** Every crack bursts: his plating falls away in slabs. */
-const shatterAll = (v: Arena, f: Foot) => {
-  const pic = picOf(f);
-  for (const c of pic.cracks) {
-    const w = world(f, c.x, c.y);
-    slab(v, w.x, w.y, Math.sign(c.x) || 1);
-    shards(v, w.x, w.y, 3, true);
-    c.destroy();
-  }
-  pic.cracks.length = 0;
-  const cy = Math.max(f.y - 160, 300);
-  shards(v, f.x, cy, 8, true);
-  for (let i = 0; i < 3; i++) slab(v, f.x + (i - 1) * 90, cy);
-};
 const dropLine = (v: Arena) => {
   const l = smithLine;
   smithLine = null;
   if (l) v.sc.tweens.add({ targets: l, alpha: 0, duration: 180, onComplete: () => l.destroy() });
 };
 
-choreo<ColossusBeat<Foot>>('colossus', {
-  crack: ({ f, pieces }, v) => {
-    const pic = picOf(f);
-    const at = spot(f, pic.cracks.length);
-    const sc = 0.55 + crand() * 0.15;
-    const img = v.sc.add.image(at.x, at.y, 'p_colossus_crack').setScale(sc * 0.4).setAngle(crand() * 360).setAlpha(0);
-    f.root.add(img);
-    pic.cracks.push(img);
-    // the crack splits open: it snaps out past full size, then settles
+choreo<ColossusBeat<Foot, Pizza>>('colossus', {
+  wake: ({ f }, v) => {
+    const s = colossusSlitAt(f);
+    v.fx.ring(s.x, s.y, 0xff9a3d, 1.6, 0.5);
+    embers(v, f, 16, 1.2);
+    smoke(v, f, 4);
+  },
+  death: ({ f }, v) => {
+    endBeam(v);
+    dropLine(v);
+    const s = colossusSlitAt(f);
+    v.sfx('sfx_colossus_death');
+    v.flash(200, 255, 150, 60);
+    v.shake(700, 0.012);
+    v.rumble(1, 500);
+    v.fx.explosion(s.x, s.y, 220);
+    shatter(v, f, { burst: 0xff8a3a, tint: 0x4a4e58, n: 12 });
+    shards(v, f.x, Math.max(f.cy, 320), 14, true);
+    embers(v, f, 30, 1.6);
+    smoke(v, f, 10);
+    v.quip(f.x, Math.max(SAFE_TOP + 60, f.cy - 120), 'THE FIRE GOES OUT!', '#ffb347', 54);
+  },
+  stoke: ({ f, warn, targets }, v) => {
+    const b = beamOf(v, f);
+    const p = targets[0];
+    b.end = beamEnd(p);
+    const s = colossusSlitAt(f);
+    // the slit glows hotter and hotter, embers pour out and a sightline finds the pizza
+    b.glow = v.sc.add.image(s.x, s.y, 'p_colossus_heat').setBlendMode(Phaser.BlendModes.ADD).setTint(0xff8a2a).setScale(0.4).setAlpha(0.2);
+    v.fxLayer.add(b.glow);
+    v.sc.tweens.add({ targets: b.glow, scale: 2.2, alpha: 1, duration: warn * 1000, ease: 'Sine.In' });
+    b.sight = v.sc.add.graphics();
+    v.fxLayer.add(b.sight);
+    b.embers = v.sc.time.addEvent({ delay: 110, loop: true, callback: () => embers(v, f, 2, 0.6) });
+    v.sfx('sfx_colossus_stoke');
+    v.quip(s.x, Math.max(SAFE_TOP + 30, s.y - 150), 'STOKING!', '#ffb347', 44);
+    // anticipation: he rears back (stretches tall) as the fire builds, then holds
+    v.sc.tweens.add({ targets: f.root, scaleY: b.base.y * 1.07, scaleX: b.base.x * 0.96, duration: warn * 900, ease: 'Sine.InOut' });
+    f.tint(0xffc8a0);
+  },
+  snuffed: ({ f }, v) => {
+    f.tint(null);
+    endBeam(v);
+    smoke(v, f, 6);
+    const s = colossusSlitAt(f);
+    v.quip(s.x, Math.max(SAFE_TOP + 30, s.y - 130), 'SNUFFED!', '#7dff9a', 44);
+    v.sfx('sfx_colossus_open', { rate: 0.8, volume: 0.6 });
+  },
+  open: ({ f, p }, v) => {
+    f.tint(null);
+    const b = beamOf(v, f);
+    b.sight?.destroy();
+    b.sight = null;
+    b.end = beamEnd(p);
+    // the beam roars out; a pool of heat spreads on the pizza
+    b.beam = v.sc.add.image(0, 0, 'p_colossus_beam').setOrigin(0, 0.5).setBlendMode(Phaser.BlendModes.ADD);
+    v.fxLayer.add(b.beam);
+    b.pool = v.sc.add.image(b.end.x, b.end.y, 'p_colossus_heat').setBlendMode(Phaser.BlendModes.ADD).setScale(0.3).setTint(0xffa040);
+    v.fxLayer.add(b.pool);
+    v.sc.tweens.add({ targets: b.pool, scale: 2.4, duration: 300, ease: 'Quad.Out' });
+    v.sc.tweens.add({ targets: b.pool, alpha: { from: 0.75, to: 1 }, duration: 120, yoyo: true, repeat: -1 });
+    drawBeam(b);
+    v.sfx('sfx_colossus_open');
+    v.sfx('sfx_colossus_beam');
+    v.shake(260, 0.006);
+    v.flash(90, 255, 180, 90);
+    // follow-through: the recoil squashes him back down
+    const { x: bx, y: by } = b.base;
     v.sc.tweens.add({
-      targets: img,
-      alpha: 1,
-      scale: sc * 1.15,
-      duration: 110,
+      targets: f.root,
+      scaleY: by * 0.93,
+      scaleX: bx * 1.05,
+      duration: 90,
       ease: 'Quad.Out',
-      onComplete: () => {
-        v.sc.tweens.add({ targets: img, scale: sc, duration: 160, ease: 'Sine.Out' });
-      },
+      onComplete: () => f.root.active && v.sc.tweens.add({ targets: f.root, scaleX: bx, scaleY: by, duration: 260, ease: 'Back.Out' }),
     });
-    const w = world(f, at.x, at.y);
-    shards(v, w.x, w.y, 4);
-    slab(v, w.x, w.y, Math.sign(at.x) || 1);
-    v.fx.impact(w.x, w.y, true);
-    v.shake(160, 0.006);
-    v.sfx(pieces > 0 ? 'sfx_colossus_crack' : 'sfx_colossus_shatter');
-    if (pieces > 0) v.quip(w.x, w.y - 90, `CRACK! (${pieces} LEFT)`, '#e6ebf2', 40);
-    else v.quip(f.x, Math.max(f.y - 140, 360), 'SHELL BROKEN!', '#7dff9a', 54);
+    v.quip(p.x + (p.x < 960 ? 190 : -190), p.surfaceY - 200, 'FURNACE BEAM!', '#ff9a3d', 46);
   },
-  shatterAll: ({ f }, v) => shatterAll(v, f),
-  shattered: ({ f }, v) => {
-    // every slab of plating bursts off him at once
-    const cy = Math.max(f.y - 160, 300);
-    shatterAll(v, f);
-    v.fx.explosion(f.x, cy, 260);
-    shards(v, f.x, cy, 14, true);
-    for (let i = 0; i < 4; i++) slab(v, f.x + (i - 1.5) * 110, cy - 40 + crand() * 80);
-    v.flash(160, 255, 255, 255);
-    v.sfx('sfx_colossus_shatter');
-    v.quip(f.x, Math.max(f.y + 60, 420), 'SHATTERED!', '#ffffff', 60);
+  sweep: ({ f, p, sec }, v) => {
+    const b = beamOf(v, f);
+    const to = beamEnd(p);
+    v.sc.tweens.add({ targets: b.end, x: to.x, y: to.y, duration: sec * 1000, ease: 'Sine.InOut' });
+    v.sfx('sfx_colossus_beam', { rate: 1.05, volume: 0.8 });
   },
-  chip: ({ x, y }, v) => v.fx.puff(x, y, 3),
-  clang: ({ x, y, label }, v) => {
-    v.quip(x, y - 50, label, '#c7ccd4', label === 'CLANG!' ? 30 : 28);
-    v.sfx('sfx_colossus_clang', { throttle: 120 });
+  seared: ({ p }, v) => {
+    v.sfx('sfx_colossus_sear');
+    v.fx.ring(p.x, p.surfaceY - 10, 0xff7a2a, 1.2, 0.45);
+    for (let i = 0; i < 6; i++) v.fx.puff(p.x + (crand() - 0.5) * 140, p.surfaceY - 20 - crand() * 40, 2);
   },
-  plate: ({ f, side }, v) => {
-    const pic = picOf(f);
-    const at = spot(f, pic.plates.length + 1, side);
-    const img = v.sc.add.image(at.x, at.y, 'p_colossus_plate').setScale(0);
-    f.root.add(img);
-    pic.plates.push(img);
-    v.sc.tweens.add({ targets: img, scale: 1.25, duration: 220, ease: 'Back.Out' });
-    // fresh from the forge: it glows hot, then cools to steel
-    img.setTintFill(0xffb050);
-    v.sc.time.delayedCall(120, () => img.active && img.setTint(0xffc890));
-    v.sc.time.delayedCall(700, () => img.active && img.clearTint());
+  slitHit: ({ f, x, y, left }, v) => {
+    v.shake(90, 0.004);
+    embers(v, f, 6, 0.8);
+    if (left > 0) v.quip(x, y + 110, `${left} MORE!`, '#ffe14d', 34);
+  },
+  backfire: ({ f }, v) => {
+    endBeam(v);
+    const s = colossusSlitAt(f);
+    v.fx.explosion(s.x, s.y - 40, 180);
+    v.flash(140, 255, 200, 120);
+    v.shake(420, 0.012);
+    v.rumble(0.8, 300);
+    smoke(v, f, 8);
+    // the blast goes back into him: he buckles and staggers
+    v.sc.time.delayedCall(240, () => f.alive && bodyPulse(v, f, 0.86, 140));
+  },
+  shut: ({ f }, v) => {
+    endBeam(v);
+    smoke(v, f, 3);
+    v.sfx('sfx_colossus_open', { rate: 0.85, volume: 0.7 });
   },
   plateOff: ({ f, left }, v) => {
-    const img = picOf(f).plates.pop();
-    if (!img) return;
-    const w = world(f, img.x, img.y);
-    img.destroy();
-    shards(v, w.x, w.y, 3);
-    slab(v, w.x, w.y, Math.sign(img.x) || 1);
-    v.fx.impact(w.x, w.y, true);
     v.sfx('sfx_colossus_crack');
-    v.quip(w.x, w.y - 90, left ? `PLATE OFF! (${left} LEFT)` : 'ARMOUR OFF!', '#7dff9a', 42);
+    v.shake(160, 0.006);
+    // (beside him, towards the middle: clear of the backfire's words over him)
+    const s = colossusSlitAt(f);
+    v.quip(f.x + (f.x < 960 ? 330 : -330), Math.max(SAFE_TOP + 60, s.y - 60), left ? `PLATE OFF! (${left} LEFT)` : 'ARMOUR OFF!', '#7dff9a', 38);
   },
-  glint: ({ f, warn }, v) => {
-    glintImg = v.sc.add.image(f.x, guardY(f), 'p_colossus_glint').setScale(0.3).setAlpha(0.95);
-    v.fxLayer.add(glintImg);
-    v.sc.tweens.add({ targets: glintImg, scale: 2, angle: 90, duration: warn * 1000, ease: 'Sine.In' });
-    v.quip(f.x, guardY(f) + 150, 'GLINT!', '#ffe14d', 50);
-    v.sfx('sfx_colossus_glint');
+  shed: ({ f, from, left }, v) => {
+    if (from <= left) return;
+    v.sfx('sfx_colossus_shed');
+    v.shake(500, 0.01);
+    v.rumble(0.7, 400);
+    shards(v, f.x, Math.max(f.cy, 320), 6 + (from - left) * 2, true);
+    v.quip(f.x, Math.max(SAFE_TOP + 40, f.cy - 40), left ? 'SHEDDING!' : 'BARE IRON!', '#ffb347', 56);
   },
-  glintEnd: () => {
-    glintImg?.destroy();
-    glintImg = null;
+  plateOn: () => {
+    // (the live art rivets it on, glowing hot; the blacksmith's blow has the sound and the words)
   },
-  shieldUp: ({ f }, v) => {
-    shieldImg = v.sc.add.image(f.x, guardY(f) + 80, 'p_colossus_shield').setScale(0.2).setAngle(-25).setAlpha(0.95);
-    v.fxLayer.add(shieldImg);
-    v.sc.tweens.add({ targets: shieldImg, scale: 0.9, angle: 0, duration: 200, ease: 'Back.Out' });
-    v.fx.ring(f.x, guardY(f), 0xffd34d, 1.2, 1);
-    v.sfx('sfx_kit_shieldup');
-  },
-  guardAt: ({ f }) => {
-    shieldImg?.setPosition(f.x, guardY(f));
-    glintImg?.setPosition(f.x, guardY(f));
-  },
-  shieldDown: (_e, v) => {
-    const s = shieldImg;
-    shieldImg = null;
-    if (s) v.sc.tweens.add({ targets: s, alpha: 0, scale: 0.6, duration: 200, onComplete: () => s.destroy() });
-  },
-  parried: ({ f, x, y }, v) => {
-    v.fx.ring(x, y, 0xffd34d, 0.9, 1);
-    v.quip(f.x, guardY(f) + 170, 'PARRIED!', '#ffd34d', 48);
-    v.sfx('sfx_colossus_parry', { throttle: 150 });
-    if (shieldImg) {
-      // the shield takes the blow: a white flash, a knock and sparks off its face
-      const sh = shieldImg;
-      sh.setTintFill(0xffffff);
-      v.sc.time.delayedCall(70, () => sh.active && sh.clearTint());
-      v.sc.tweens.add({ targets: sh, scale: { from: 1.05, to: 0.9 }, angle: { from: (crand() - 0.5) * 16, to: 0 }, duration: 160, ease: 'Back.Out' });
-      v.fx.impact(sh.x, sh.y, true);
-    }
-  },
-  parryOff: () => {
-    glintImg?.destroy();
-    glintImg = null;
-    shieldImg?.destroy();
-    shieldImg = null;
+  clang: ({ x, y }, v) => {
+    v.fx.puff(x, y, 2);
+    v.sfx('sfx_colossus_clang', { throttle: 200, volume: 0.6 });
   },
   smith: ({ s }, v) => v.quip(s.x, 300, 'BLACKSMITH!', '#ff9a3d', 42),
   smithLine: ({ s, to }, v) => {

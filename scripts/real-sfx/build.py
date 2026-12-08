@@ -85,7 +85,13 @@ fetched nothing new (Freesound's API had no requests left that day): it uses onl
 
 (it also uses 20185, 38244, 149190, 178615, 188767, 201159, 244926, 262633, 262635, 263115, 349225, 376799, 382616,
 386105, 386111, 396013, 438861, 454092, 505113, 539822, 539972, 547446, 553954, 557647, 558578, 590147, 593623, 672776,
-683179, 719638, 763026, 764221, 805168, 826196, 838106, 847049 and 850718 from the earlier sets). Some recipes in
+683179, 719638, 763026, 764221, 805168, 826196, 838106, 847049 and 850718 from the earlier sets), and for batch 9 (the
+Colossus remade):
+
+  node scripts/sfx-fetch/freesound.mjs get 25035 120954 260554 368498 372877 406527 406528 406559 447941 452670 459884 \\
+       479296 500714 500715 540080 653294 767058 842382 --out SRC_DIR
+
+(it also uses 234782 and 850718 from the earlier sets). Some recipes in
 every batch keep a layer of the synthesized file they replace, read from git at OLD_REV, so they need the repo's
 history (a shallow clone won't do).
 
@@ -3561,6 +3567,81 @@ def squeak():
     ])
 
 
+# --- batch 9: the Colossus remade (a hollow iron boot with a furnace in its toe). Every move its own sound: his
+# entrance (an iron landing and the furnace catching), the stoke (bellows and the furnace roaring up: the tell), the
+# slit grinding open, the heat beam, a pizza seared, a smack on the open slit, the backfire, his plates shedding and
+# his death (the iron collapsing, the fire dying, steam). The plate knocked off, the blacksmith's anvil and the clang
+# on his plates keep their files.
+def colossusenter():
+    return layer([
+        L(850718, 4.850, 0.80, 0.000, -6.0, 6, fin=0.001, fout=0.3, fx='lowpass=f=2500'),  # a heavy weight landing, lower,
+        L(406527, 0.000, 1.30, 0.020, -7.0, -2, fin=0.001, fout=0.5, fx='lowpass=f=4000'),  # a big iron body ringing, lower,
+        L(447941, 0.050, 1.20, 0.280, -3.0, -4, fin=0.08, fout=0.4),                         # and the furnace catching
+    ])
+
+
+def colossusstoke():
+    return layer([
+        L(368498, 3.400, 1.00, 0.000, -4.0, 4, fin=0.05, fout=0.2),                          # a bellows' big push,
+        L(25035, 1.800, 1.50, 0.100, -5.0, -1, fin=0.4, fout=0.2, fx='lowpass=f=3000'),       # a furnace fan running up,
+        L(500715, 0.000, 1.50, 0.050, -3.0, -6, fin=0.6, fout=0.15),                         # and the furnace roaring
+    ])
+
+
+def colossusopen():
+    return layer([
+        L(842382, 0.000, 1.20, 0.000, -5.0, 0, fin=0.002, fout=0.3),                         # a furnace door opening, lower,
+        L(767058, 4.150, 0.50, 0.000, -6.0, -2, fin=0.01, fout=0.15),                        # an iron gate's scrape,
+        L(406559, 0.000, 0.60, 0.380, -9.0, -6, fin=0.001, fout=0.3),                        # and a clank as it locks open
+    ])
+
+
+def colossusbeam():
+    return layer([
+        L(459884, 0.000, 2.00, 0.000, -4.0, 0, fin=0.01, fout=0.5),                          # a flamethrower, lower,
+        L(447941, 0.100, 1.60, 0.050, -6.0, -3, fin=0.03, fout=0.4),                         # a blast of flame under it,
+        L(500715, 0.200, 1.80, 0.000, -2.0, -8, fin=0.1, fout=0.5),                          # and the furnace's roar
+    ])
+
+
+def colossussear():
+    return layer([
+        L(540080, 0.000, 1.00, 0.000, 0.0, 0, fin=0.003, fout=0.4),                          # a hot plate sizzling,
+        L(260554, 0.150, 0.40, 0.000, 2.0, -8, fin=0.01, fout=0.2),                          # and a puff of fire
+    ])
+
+
+def colossusslit():
+    return layer([
+        L(406559, 0.000, 0.60, 0.000, -3.0, 0, fin=0.001, fout=0.3),                         # a smack on hot iron,
+        L(234782, 0.300, 0.60, 0.030, 0.0, -9, fin=0.02, fout=0.3),                          # and a hiss of steam
+    ])
+
+
+def colossusbackfire():
+    return layer([
+        L(372877, 0.000, 1.00, 0.000, -5.0, 0, fin=0.001, fout=0.4),                         # the slit slammed shut,
+        L(120954, 0.000, 1.40, 0.060, -3.0, -2, fin=0.005, fout=0.6, fx='lowpass=f=1500'),    # the blast thumping inside him,
+        L(406528, 0.000, 1.00, 0.000, -10.0, -6, fin=0.001, fout=0.5),                       # and his iron ringing low
+    ])
+
+
+def colossusshed():
+    return layer([
+        L(452670, 0.080, 1.60, 0.000, -6.0, 0, fin=0.005, fout=0.6),                         # metal falling and clattering, lower,
+        L(406527, 0.000, 1.00, 0.000, -5.0, -3, fin=0.001, fout=0.5),                        # a plate torn off,
+        L(406528, 0.000, 0.90, 0.350, -2.0, -5, fin=0.001, fout=0.5),                        # and another
+    ])
+
+
+def colossusdeath():
+    return layer([
+        L(653294, 0.000, 2.80, 0.000, -3.0, 0, fin=0.002, fout=1.0),                         # a great iron structure collapsing,
+        L(500714, 0.500, 2.50, 0.300, -2.0, -6, fin=0.05, fout=0.8),                         # the furnace dying down,
+        L(479296, 0.200, 2.20, 0.600, 0.0, -6, fin=0.2, fout=0.8),                           # and steam hissing out of the wreck
+    ])
+
+
 # --- the Last Slice's heartbeat (Act 10): the old 7.5 s loop kept whole (its 64 bpm lub-dub, sub thump, high drone
 # and air), with a real resting heartbeat's beats under it, one on each of the loop's 8 (at (k + 0.4) beats of
 # 60/64 s, as scripts/finale-audio/heartbeat.py places them), each a different beat of the recording, its sub cut (the
@@ -4000,6 +4081,17 @@ RECIPES = {
     'godreveal': ('sfx_godreveal', godreveal, 2.79, -10.7, 0.40),
     'flyby': ('sfx_hero_flyby', flyby, 1.47, -12.4, 0.29),
     'squeak': ('sfx_hero_squeak', squeak, 1.06, -12.0, 0.21),
+    # batch 9: the Colossus remade (the same rule for the level: each move at about its old sounds' and the other bosses'
+    # levels, entrances and deaths the loudest)
+    'colossusenter': ('sfx_colossus_enter', colossusenter, 1.60, -10.8, 0.40),
+    'colossusstoke': ('sfx_colossus_stoke', colossusstoke, 1.60, -12.5, 0.25),
+    'colossusopen': ('sfx_colossus_open', colossusopen, 0.95, -12.0, 0.20),
+    'colossusbeam': ('sfx_colossus_beam', colossusbeam, 1.90, -11.2, 0.45),
+    'colossussear': ('sfx_colossus_sear', colossussear, 0.90, -13.0, 0.30, 0.70),
+    'colossusslit': ('sfx_colossus_slit', colossusslit, 0.60, -12.5, 0.20),
+    'colossusbackfire': ('sfx_colossus_backfire', colossusbackfire, 1.40, -10.5, 0.45),
+    'colossusshed': ('sfx_colossus_shed', colossusshed, 1.60, -11.5, 0.45),
+    'colossusdeath': ('sfx_colossus_death', colossusdeath, 2.80, -10.6, 0.40),
 }
 
 # the one-shots the game loops (batch 7): name -> (file, render, loop length s, 50 ms RMS peak dB); see loop_master()

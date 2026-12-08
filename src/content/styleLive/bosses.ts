@@ -2,6 +2,7 @@
 // src/content/style/bosses*.ts. Every one of them overheats in its later phases: the heat layer glows from the sole
 // up (automatic for bosses) and steam pours off it (overheat() below).
 
+import type Phaser from 'phaser';
 import { CX } from '../../art/feetCommon';
 import { type LiveFoot, type WorldEmitter, registerLive } from '../../game/liveKit';
 import { crand } from '../../systems/cosmeticRandom';
@@ -104,25 +105,78 @@ registerLive('trex', {
   },
 });
 
-// THE COLOSSUS: the stained glass glows from inside and pulses like a candle; light glints off the polished lames.
-// Overheated, the steel glows from the sole up and steam vents between the plates.
+// THE COLOSSUS: heavy (a slow, deep squash as he lands); his six riveted plates rattle on their rivets as he lands and
+// shed as his fight says (f.brain.plates: src/core/bosses/act1b.ts), each one tearing off and tumbling away; a fresh
+// one goes on glowing hot and cools. The slit smoulders (the glow layer), embers rise from it, more of them through the
+// gaps as his plates come off. Overheated, the iron glows from the sole up and steam vents from the frame.
+const CO_PLATE_N = 6;
+/** A plate tears off: a copy of it, from where it hangs, tumbles away and off the table. */
+function shedPlate(k: LiveFoot, img: Phaser.GameObjects.Image): void {
+  const layer = k.f.root.parentContainer;
+  if (!layer || !img.visible) return;
+  const m = img.getWorldTransformMatrix();
+  const d = k.sc.add.image(m.tx, m.ty, img.texture.key, img.frame.name).setOrigin(img.originX, img.originY).setScale(m.scaleX, m.scaleY).setRotation(m.rotation);
+  layer.add(d);
+  const side = m.tx < k.f.x ? -1 : 1;
+  k.sc.tweens.add({ targets: d, x: m.tx + side * (140 + R() * 220), duration: 1100, ease: 'Linear' });
+  k.sc.tweens.add({
+    targets: d,
+    y: m.ty - 60 - R() * 50,
+    duration: 260,
+    ease: 'Quad.Out',
+    onComplete: () => k.sc.tweens.add({ targets: d, y: 1250, rotation: d.rotation + side * (2 + R() * 3), duration: 900, ease: 'Quad.In', onComplete: () => d.destroy() }),
+  });
+}
+
 registerLive('colossus', {
-  glow: { rate: 0.4, depth: 0.35, base: 0.55 },
+  glow: { rate: 0.5, depth: 0.45, base: 0.5 },
   heat: {},
-  rig: { swing: 0.5, squash: 0.6 },
+  rig: { swing: 0.45, squash: 0.8, breath: 0.6 },
+  sway: Object.fromEntries(Array.from({ length: CO_PLATE_N }, (_, i) => [`plate${i}`, { k: 150, c: 7, gain: 0.3, idle: 0.012, flop: i % 2 ? -0.8 : 0.8 }])),
   setup: (k) => ({
     steam: steamEm(k),
-    glints: k.emitter({ frame: 'spark', add: true, drag: 0, max: 24 }),
+    embers: k.emitter({ frame: 'ember', add: true, drag: 0.6, max: 60 }),
     dust: k.emitter({ frame: 'puff', curl: 30, drag: 1.5, below: true, max: 80 }),
+    grit: k.emitter({ frame: 'flake', drag: 0.4, max: 50 }),
+    shown: CO_PLATE_N,
+    hot: Array.from({ length: CO_PLATE_N }, () => 0),
   }),
-  tick(k, dt, { steam, glints, dust }) {
+  tick(k, dt, st) {
+    const { steam, embers, dust, grit } = st;
     const s = k.f.type.scale;
-    glints.rate('glint', 2.2, dt, () => {
-      const i = Math.floor(R() * 5);
-      glints.emit(CX - 80 + R() * 70, 128 + i * 24, { life: 0.4, r0: 12 * s, r1: 1 * s, a: 0.95, tint: R() < 0.7 ? 0xffffff : 0xffe08a, spin: 2, fade: 0.3 });
+    // his plates, as the fight has them (a peel or the style sheet: all on)
+    const want = Math.max(0, Math.min(CO_PLATE_N, Number(k.f.brain?.plates ?? CO_PLATE_N)));
+    if (want !== st.shown) {
+      for (let i = 0; i < CO_PLATE_N; i++) {
+        const img = k.swayImg(`plate${i}`);
+        if (!img) continue;
+        const on = i < want;
+        if (!on && img.visible) shedPlate(k, img);
+        if (on && !img.visible) st.hot[i] = 1;
+        img.setVisible(on);
+      }
+      st.shown = want;
+    }
+    // a fresh plate glows forge-hot and cools to iron over a second and a half
+    for (let i = 0; i < CO_PLATE_N; i++) {
+      if (st.hot[i] <= 0) continue;
+      st.hot[i] = Math.max(0, st.hot[i] - dt / 1.5);
+      const img = k.swayImg(`plate${i}`);
+      if (!img) continue;
+      const h = st.hot[i];
+      if (h <= 0) img.clearTint();
+      else img.setTint((255 << 16) | (Math.round(255 - 110 * h) << 8) | Math.round(255 - 200 * h));
+    }
+    // embers rise from the slit, and through the gaps as the plates come off
+    const open = 1 - want / CO_PLATE_N;
+    embers.rate('slit', 2.5 + open * 6, dt, () => {
+      const gap = open > 0 && R() < open;
+      embers.emit(gap ? CX + pm() * 180 : CX + pm() * 100, gap ? 60 + R() * 150 : 222, { vx: pm() * 40, vy: -60 - R() * 90, life: 0.9 + R() * 0.7, r0: 4 * s, r1: 1.5 * s, a: 0.95, tint: R() < 0.5 ? 0xffb347 : 0xff6a1a, fade: 0.1 });
     });
-    landDust(k, dust, 14, [0x8a8070, 0xa89a88], 262, 90);
-    overheat(k, steam, dt, [CX - 100, 110, 200, 130]);
+    landDust(k, dust, 18, [0x8a8070, 0x6a6258, 0xa89a88], 266, 110, 1.3);
+    if (k.landed)
+      for (let i = 0, n = k.burst(10); i < n; i++) grit.emit(CX + pm() * 200, 262, { vx: pm() * 380, vy: -160 - R() * 220, life: 0.9, r0: 4 * s, r1: 3 * s, a: 1, tint: R() < 0.5 ? 0x4a4e58 : 0x6a5a44, grav: 1000, spin: 9, fade: 0.02 });
+    overheat(k, steam, dt, [CX - 100, 30, 200, 200]);
   },
 });
 

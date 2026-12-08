@@ -1,5 +1,5 @@
 // Props for the Stage 4–6 fights (src/core/bosses/act1b.ts, drawn by src/game/view/bosses/act1b.ts): Short-Order Shoe's grabbing hand,
-// T-Rex Toes' baby dinos, Ice Skate Ivy's snow and frost, The Colossus's cracks, shards, plates, glint and parry shield,
+// T-Rex Toes' baby dinos, Ice Skate Ivy's snow and frost, The Colossus's shards, plates, glint (the Colossus Forge's), open furnace slit, heat beam and heat,
 // UFO Toe's tractor beam and Cosmic Croc's meteor.
 import { type Ctx, ellipse, makeCanvas, rgba, rng, roundRect, shade } from '../../art/util';
 
@@ -318,42 +318,6 @@ function runArrow(): HTMLCanvasElement {
   return c;
 }
 
-/** The Colossus: a jagged crack (transparent around it) laid over his armour. Bright chipped edges
- * so it reads on dark steel. */
-function crack(): HTMLCanvasElement {
-  const [c, ctx] = makeCanvas(300, 300);
-  ctx.scale(1.5, 1.5);
-  const branches: [number, number][][] = [
-    [[100, 100], [124, 82], [132, 56], [158, 40], [176, 14]],
-    [[100, 100], [82, 118], [76, 146], [52, 160], [30, 188]],
-    [[100, 100], [130, 112], [158, 108], [190, 124]],
-    [[100, 100], [78, 84], [50, 80], [16, 64]],
-    [[124, 82], [146, 92], [160, 84]],
-    [[76, 146], [96, 168], [94, 190]],
-    [[78, 84], [72, 58], [84, 34]],
-  ];
-  const path = (pts: [number, number][]) => {
-    ctx.beginPath();
-    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  };
-  // glinting chipped edge, then the dark split on top
-  for (const [i, pts] of branches.entries()) {
-    path(pts);
-    ink(ctx, i < 4 ? 15 : 11, rgba('#f4f7fb', 0.9));
-  }
-  for (const [i, pts] of branches.entries()) {
-    path(pts);
-    ink(ctx, i < 4 ? 8 : 5, '#140c08');
-  }
-  ellipse(ctx, 100, 100, 15, 12);
-  ctx.fillStyle = rgba('#f4f7fb', 0.9);
-  ctx.fill();
-  ellipse(ctx, 100, 100, 11, 8.5);
-  ctx.fillStyle = '#140c08';
-  ctx.fill();
-  return c;
-}
-
 /** A broken-off piece of his armour: dark steel with a strip of the gold trim. */
 function shard(): HTMLCanvasElement {
   const [c, ctx] = makeCanvas(150, 130);
@@ -440,7 +404,7 @@ function chunk(): HTMLCanvasElement {
 }
 
 
-/** A freshly forged armour plate (Colossus phase 3): brighter steel with rivets and a hot rim. */
+/** A freshly forged armour plate (the Colossus's blacksmiths rivet them on; its phase card shows one): brighter steel with rivets and a hot rim. */
 function plate(): HTMLCanvasElement {
   const [c, ctx] = makeCanvas(130, 110);
   roundRect(ctx, 10, 10, 110, 90, 22);
@@ -460,7 +424,7 @@ function plate(): HTMLCanvasElement {
   return c;
 }
 
-/** A big four-point glint: Colossus is about to parry. */
+/** A big four-point glint (the Colossus Forge pizza's flash). */
 function glint(): HTMLCanvasElement {
   const [c, ctx] = makeCanvas(240, 240);
   const g = ctx.createRadialGradient(120, 120, 4, 120, 120, 110);
@@ -485,38 +449,6 @@ function glint(): HTMLCanvasElement {
   star(84, 6);
   ctx.fillStyle = '#ffffff';
   ctx.fill();
-  return c;
-}
-
-/** The parry: a gold-trimmed kite shield that snaps up in front of him. */
-function parryShield(): HTMLCanvasElement {
-  const [c, ctx] = makeCanvas(240, 290);
-  const path = (inset: number) => {
-    ctx.beginPath();
-    ctx.moveTo(120, 14 + inset);
-    ctx.quadraticCurveTo(200, 28 + inset, 224 - inset, 30 + inset);
-    ctx.quadraticCurveTo(222 - inset, 190, 120, 276 - inset);
-    ctx.quadraticCurveTo(18 + inset, 190, 16 + inset, 30 + inset);
-    ctx.quadraticCurveTo(40, 28 + inset, 120, 14 + inset);
-    ctx.closePath();
-  };
-  path(0);
-  ctx.fillStyle = lin(ctx, 0, 14, 0, 276, [[0, '#ffe680'], [1, '#c8902a']]);
-  ctx.fill();
-  ink(ctx, 7);
-  path(18);
-  ctx.fillStyle = lin(ctx, 20, 30, 220, 260, [[0, '#dfe4ea'], [0.5, '#8d95a0'], [1, '#4b525c']]);
-  ctx.fill();
-  ink(ctx, 4);
-  // cross emblem
-  ctx.fillStyle = '#c8302a';
-  ctx.fillRect(108, 46, 24, 196);
-  ctx.fillRect(52, 104, 136, 24);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3;
-  ctx.strokeRect(108, 46, 24, 196);
-  ctx.strokeRect(52, 104, 136, 24);
-  shine(ctx, 76, 70, 26, 12, 0.55);
   return c;
 }
 
@@ -793,6 +725,125 @@ function meteor(): HTMLCanvasElement {
   return c;
 }
 
+/** The Colossus's furnace slit, open: heavy iron lips round a white-hot mouth, laid over the slit on his toe cap
+ * (300 wide: the brain scales it to the slit). */
+function furnaceSlit(): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(300, 110);
+  const cx = 150;
+  const cy = 55;
+  /** The slit's lens: half width w, half height h. */
+  const lens = (w: number, h: number) => {
+    ctx.beginPath();
+    ctx.moveTo(cx - w, cy);
+    ctx.bezierCurveTo(cx - w * 0.55, cy - h * 1.3, cx + w * 0.55, cy - h * 1.3, cx + w, cy);
+    ctx.bezierCurveTo(cx + w * 0.55, cy + h * 1.3, cx - w * 0.55, cy + h * 1.3, cx - w, cy);
+    ctx.closePath();
+  };
+  // the heat haloing out of it
+  const halo = ctx.createRadialGradient(cx, cy, 10, cx, cy, 150);
+  halo.addColorStop(0, 'rgba(255,190,90,0.55)');
+  halo.addColorStop(0.5, 'rgba(255,110,30,0.22)');
+  halo.addColorStop(1, 'rgba(255,80,20,0)');
+  ctx.save();
+  ctx.scale(1, 0.36);
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, 300, 110 / 0.36);
+  ctx.restore();
+  // the iron lips: dark wrought iron, lit from the upper left, the inner edge heat-tinted
+  lens(140, 36);
+  ctx.fillStyle = lin(ctx, 20, 20, 280, 95, [[0, '#7c828c'], [0.35, '#3f444d'], [0.7, '#2a2d34'], [1, '#17191e']]);
+  ctx.fill();
+  ink(ctx, 5, '#120f0e');
+  lens(118, 24);
+  ctx.fillStyle = lin(ctx, 0, 30, 0, 80, [[0, '#d8a050'], [0.5, '#8a4a2a'], [1, '#3a2a40']]);
+  ctx.fill();
+  // the white-hot mouth
+  lens(108, 18);
+  const mouth = ctx.createLinearGradient(0, cy - 22, 0, cy + 22);
+  mouth.addColorStop(0, '#ff6a1a');
+  mouth.addColorStop(0.3, '#ffd060');
+  mouth.addColorStop(0.5, '#fffbe8');
+  mouth.addColorStop(0.7, '#ffd060');
+  mouth.addColorStop(1, '#ff5a10');
+  ctx.fillStyle = mouth;
+  ctx.fill();
+  // the furnace's flicker inside: hotter tongues across it
+  const r = rng(52);
+  ctx.save();
+  lens(108, 18);
+  ctx.clip();
+  for (let i = 0; i < 14; i++) {
+    const x = cx - 100 + r() * 200;
+    ellipse(ctx, x, cy + (r() - 0.5) * 10, 8 + r() * 16, 3 + r() * 4);
+    ctx.fillStyle = rgba(r() < 0.5 ? '#ffffff' : '#ffe9a0', 0.35 + r() * 0.4);
+    ctx.fill();
+  }
+  ctx.restore();
+  // a rivet at each end of the lips, and the light catching the top lip
+  for (const s of [-1, 1]) {
+    const x = cx + s * 126;
+    ctx.beginPath();
+    ctx.arc(x, cy, 7, 0, Math.PI * 2);
+    ctx.fillStyle = rad(ctx, x, cy, 7, [[0, '#f2e0b0'], [0.5, '#a08050'], [1, '#3a2c1c']]);
+    ctx.fill();
+    ink(ctx, 2.5, '#120f0e');
+  }
+  shine(ctx, cx - 58, cy - 30, 40, 4, 0.5, 0.06);
+  return c;
+}
+
+/** The Colossus's heat beam: a roaring jet, running left to right (stretched from his slit to the pizza). */
+function furnaceBeam(): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(512, 128);
+  const r = rng(77);
+  const band = (h: number, stops: [number, string][]) => {
+    const g = ctx.createLinearGradient(0, 64 - h, 0, 64 + h);
+    for (const [o, col] of stops) g.addColorStop(o, col);
+    ctx.fillStyle = g;
+    // ragged flame edges along its length, and it flares wider towards the end
+    ctx.beginPath();
+    ctx.moveTo(0, 64 - h * 0.55);
+    for (let x = 0; x <= 512; x += 16) ctx.lineTo(x, 64 - h * (0.55 + (x / 512) * 0.45) - r() * h * 0.18);
+    for (let x = 512; x >= 0; x -= 16) ctx.lineTo(x, 64 + h * (0.55 + (x / 512) * 0.45) + r() * h * 0.18);
+    ctx.closePath();
+    ctx.fill();
+  };
+  band(60, [[0, 'rgba(200,40,10,0)'], [0.3, 'rgba(230,70,20,0.55)'], [0.5, 'rgba(255,110,30,0.7)'], [0.7, 'rgba(230,70,20,0.55)'], [1, 'rgba(200,40,10,0)']]);
+  band(38, [[0, 'rgba(255,140,40,0)'], [0.3, 'rgba(255,170,60,0.8)'], [0.5, 'rgba(255,220,120,0.95)'], [0.7, 'rgba(255,170,60,0.8)'], [1, 'rgba(255,140,40,0)']]);
+  band(16, [[0, 'rgba(255,240,200,0)'], [0.35, 'rgba(255,250,230,0.95)'], [0.5, 'rgba(255,255,255,1)'], [0.65, 'rgba(255,250,230,0.95)'], [1, 'rgba(255,240,200,0)']]);
+  // tongues of flame licking off it
+  for (let i = 0; i < 26; i++) {
+    const x = 30 + r() * 470;
+    const side = r() < 0.5 ? -1 : 1;
+    ellipse(ctx, x, 64 + side * (22 + r() * 18), 14 + r() * 18, 4 + r() * 5, side * 0.15);
+    ctx.fillStyle = rgba(r() < 0.5 ? '#ffb347' : '#ff7a2a', 0.35 + r() * 0.3);
+    ctx.fill();
+  }
+  // the ends fade in and out, so the stretched beam has no hard edges
+  ctx.globalCompositeOperation = 'destination-in';
+  const fade = ctx.createLinearGradient(0, 0, 512, 0);
+  fade.addColorStop(0, 'rgba(0,0,0,0.4)');
+  fade.addColorStop(0.06, 'rgba(0,0,0,1)');
+  fade.addColorStop(0.94, 'rgba(0,0,0,1)');
+  fade.addColorStop(1, 'rgba(0,0,0,0.2)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.globalCompositeOperation = 'source-over';
+  return c;
+}
+
+/** A soft white blob of heat (tinted in play: the slit's glow, embers, the beam's pool, smoke). */
+function heatBlob(): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(128, 128);
+  const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.6)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return c;
+}
+
 export const props: Record<string, () => HTMLCanvasElement> = {
   p_order_hand: grabHand,
   p_order_sleeve: orderSleeve,
@@ -807,11 +858,12 @@ export const props: Record<string, () => HTMLCanvasElement> = {
   p_ufo_ring: ufoRing,
   p_ufo_glow: ufoGlow,
   p_meteor: meteor,
-  p_colossus_crack: crack,
   p_colossus_shard: shard,
   p_colossus_plate: plate,
   p_colossus_glint: glint,
-  p_colossus_shield: parryShield,
+  p_colossus_slit: furnaceSlit,
+  p_colossus_beam: furnaceBeam,
+  p_colossus_heat: heatBlob,
   p_ivy_cloud: snowCloud,
   p_ivy_flake: flake,
 };

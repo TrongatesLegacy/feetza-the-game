@@ -244,10 +244,10 @@ const S: Record<string, Spec> = {
     sfx: [['sfx_trex_roar'], ['sfx_trex_breath', 300, 0.7]],
     weight: 1.3,
   },
-  // Earthquake: the Colossus stamps, the table cracks and rubble falls
+  // Furnace Blast: the Colossus looms up, his toe slit opens and a heat beam sweeps the table
   'boss:colossus': {
-    steps: [{ k: 'strike', tex: 'foot', size: 1.3, dust: 0x9a9488 }, { k: 'rain', tex: ['p_colossus_chunk', 'p_colossus_shard'], n: 14, size: 80, t: 170, spin: true, stay: true }],
-    sfx: [['sfx_colossus_crack', 150], ['sfx_bigfoot_pound', 170], ['sfx_colossus_clang', 200, 0.7]],
+    steps: [{ k: 'tint', color: 0x2a1006, alpha: 0.18, ms: 600 }, { k: 'show', tex: 'foot', size: 420, glow: ORANGE, ms: 600 }, { k: 'beam', kind: 'laser', color: ORANGE, w: 1.6, t: 120 }],
+    sfx: [['sfx_colossus_stoke', 0, 0.8], ['sfx_colossus_open', 380], ['sfx_colossus_beam', 470]],
     weight: 1.6,
   },
   // Possession: the Phantom King's ghost splits into wisps that dive into every foot

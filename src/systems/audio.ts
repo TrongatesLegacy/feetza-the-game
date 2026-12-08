@@ -168,8 +168,18 @@ const TRIM: Record<string, number> = {
   sfx_colossus_clang: 1.13, // -14.6 dB → -13.5: small hit chips the shell
   sfx_colossus_crack: 1.13, // -11.6 dB → -10.5: armour cracks
   sfx_colossus_shatter: 1.11, // -10.4 dB → -9.5: shell shatters
-  sfx_colossus_glint: 1.12, // -12.0 dB → -11.0: sword glint (tell)
-  sfx_colossus_parry: 1.14, // -11.7 dB → -10.6: parry clash
+  sfx_colossus_glint: 1.12, // -12.0 dB → -11.0: sword glint (tell; the old fight's, unused since the remake)
+  sfx_colossus_parry: 1.14, // -11.7 dB → -10.6: parry clash (the old fight's, unused since the remake)
+  // the remake (scripts/real-sfx/build.py batch 9)
+  sfx_colossus_enter: 1.15, // -10.7 dB → -9.5: he lands and the furnace catches
+  sfx_colossus_stoke: 1.17, // -12.4 dB → -11.0: bellows and the furnace roaring up (tell)
+  sfx_colossus_open: 1.01, // -12.1 dB → -12.0: the slit grinds open (and, lower, clanks shut)
+  sfx_colossus_beam: 1.07, // -11.1 dB → -10.5: the heat beam roars out
+  sfx_colossus_sear: 1.13, // -13.1 dB → -12.0: a pizza seared
+  sfx_colossus_slit: 0.88, // -12.4 dB → -13.5: a smack on the open slit (mashed)
+  sfx_colossus_backfire: 1.14, // -10.6 dB → -9.5: the slit slammed shut, the blast thumps inside him
+  sfx_colossus_shed: 1.13, // -11.6 dB → -10.5: his plates clatter off
+  sfx_colossus_death: 1.14, // -10.6 dB → -9.5: the iron collapses and the fire hisses out
   sfx_colossus_smith: 1.19, // -13.5 dB → -12.0: blacksmith taps the anvil (tell)
   sfx_colossus_anvil: 1.4, // -13.4 dB → -10.5: plate hammered back on
   // UFO Toe

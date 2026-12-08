@@ -5,8 +5,9 @@
 //   In play it squashes and springs like rubber, the bow bobs and every landing pops confetti.
 // - T-REX TOES: three great scaly toes with banded scutes, bony osteoderms down the back and hooked black claws
 //   that flex before it strikes. In play the ground shakes up dust and grit.
-// - THE COLOSSUS: a cathedral of a sabaton: polished steel lames with gold trim and a stained-glass lancet window
-//   that glows from inside.
+// - THE COLOSSUS: a towering hollow iron boot: a riveted iron frame round a dark hollow lit red by the furnace in its
+//   toe, a furnace door with a smouldering slit across the toe cap, a hobnailed sole and six riveted plates (live parts
+//   in play, shed phase by phase).
 // - GHOST OF FEET PAST: a translucent, glowing spectral foot in a shackle with a broken chain, faces of feet past
 //   drifting inside it. In play ectoplasm streams off it, cold mist pours off its toes and will-o'-wisps circle.
 // Every boss overheats in its later phases (the heat layer: hot glow from the sole up, plus steam in play).
@@ -22,6 +23,7 @@ import { blotches, clawPath, contact, eyelet, laceRun, paintClaw, rivet, stitche
 import { LX, LY, clip, fill, furCoat, glowDot, glowFinish, goldRamp, heatLayer, lightAll, lin, rad, streak } from '../../art/style/kit-bosses';
 import { lockPath } from './pilot-fur';
 import { type Ctx, hashStr, makeCanvas, mix, rgba, rng, shade } from '../../art/util';
+import { COLOSSUS_SLIT } from '../../core/bosses/colossusShape';
 
 type Opts = { live: boolean; emissive?: boolean; heat?: boolean };
 
@@ -757,251 +759,462 @@ registerStyle('trex', {
 });
 
 // ════════════════════════════ THE COLOSSUS ════════════════════════════
+// A towering hollow iron boot: an iron skeleton (a riveted rim, a spine and two hoops) round a dark hollow with a
+// furnace's light deep in it, a heavy furnace door across the toe cap with the slit in it, a hobnailed sole, and six
+// riveted plates over the frame. In play the plates are live parts (plate0…plate5: src/content/styleLive/bosses.ts
+// sheds and rivets them); the still art has them all on.
 
-const colCollar: PathFn = (c) => {
-  c.beginPath();
-  c.roundRect(CX - 70, -6, 140, 30, 8);
+const CO = {
+  iron: '#4a505a',
+  dark: '#23262d',
+  lit: '#8d95a1',
+  ink: '#120f10',
+  brass: '#c9a462',
+  rust: '#8a4622',
+  hot: '#ff7a2a',
 };
+/** The hoops: design y of their middles, and how far they sag in the middle (the boot is round). */
+const CO_HOOPS = [96, 154];
+const CO_SAG = 7;
+/** A row's edge at design x: y, sagging towards the middle as the boot curves towards you. */
+const coSag = (y: number, x: number) => y + CO_SAG * Math.max(0, 1 - ((x - CX) / 118) ** 2);
 
-const colInstep: PathFn = (c) => {
+/** The boot's body, a shaft flaring into a broad round toe box (inset k design units: the plates sit inside the
+ *  rim). */
+const coBody = (k = 0): PathFn => (c) => {
   c.beginPath();
-  c.moveTo(CX - 66, 20);
-  c.bezierCurveTo(CX - 72, 60, CX - 92, 96, CX - 98, 132);
-  c.lineTo(CX + 98, 132);
-  c.bezierCurveTo(CX + 92, 96, CX + 72, 60, CX + 66, 20);
+  // the shaft, nearly straight, then the instep flaring out into the toe box
+  c.moveTo(CX - 66 + k, 14 + k);
+  c.bezierCurveTo(CX - 68 + k, 60, CX - 70 + k, 90, CX - 80 + k, 116);
+  c.bezierCurveTo(CX - 94 + k, 146, CX - 116 + k, 164, CX - 115 + k, 196);
+  // the toe's round front, down to its tip
+  c.bezierCurveTo(CX - 113 + k * 0.8, 234 - k * 0.6, CX - 62, 254 - k, CX, 254 - k);
+  c.bezierCurveTo(CX + 62, 254 - k, CX + 113 - k * 0.8, 234 - k * 0.6, CX + 115 - k, 196);
+  c.bezierCurveTo(CX + 116 - k, 164, CX + 94 - k, 146, CX + 80 - k, 116);
+  c.bezierCurveTo(CX + 70 - k, 90, CX + 68 - k, 60, CX + 66 - k, 14 + k);
+  c.closePath();
+};
+const coCollar: PathFn = (c) => {
+  c.beginPath();
+  c.roundRect(CX - 75, -7, 150, 30, 9);
+};
+/** The hobnailed sole: a thick crescent wrapping the toe's underside. */
+const coSole: PathFn = (c) => {
+  c.beginPath();
+  c.moveTo(CX - 112, 200);
+  c.bezierCurveTo(CX - 104, 252, CX - 56, 268, CX, 268);
+  c.bezierCurveTo(CX + 56, 268, CX + 104, 252, CX + 112, 200);
+  c.lineTo(CX + 100, 204);
+  c.bezierCurveTo(CX + 84, 240, CX + 46, 250, CX, 250);
+  c.bezierCurveTo(CX - 46, 250, CX - 84, 240, CX - 100, 204);
+  c.closePath();
+};
+/** Along the sole's tread, u from −1 (left) to 1: a point for a hobnail. */
+const coTread = (u: number): [number, number] => {
+  const t = (u + 1) / 2;
+  const bez = (a: number, b: number, cc: number, d: number, tt: number) => (1 - tt) ** 3 * a + 3 * (1 - tt) ** 2 * tt * b + 3 * (1 - tt) * tt ** 2 * cc + tt ** 3 * d;
+  const half = t < 0.5;
+  const tt = half ? t * 2 : t * 2 - 1;
+  const x = half ? bez(CX - 108, CX - 100, CX - 54, CX, tt) : bez(CX, CX + 54, CX + 100, CX + 108, tt);
+  const y = half ? bez(212, 250, 260, 260, tt) : bez(260, 260, 250, 212, tt);
+  return [x, y];
+};
+/** The furnace door: a heavy visor curving across the toe cap. */
+const coDoor: PathFn = (c) => {
+  c.beginPath();
+  c.moveTo(CX - 84, 194);
+  c.quadraticCurveTo(CX, 206, CX + 84, 194);
+  c.quadraticCurveTo(CX + 92, 212, CX + 80, 228);
+  c.quadraticCurveTo(CX, 262, CX - 80, 228);
+  c.quadraticCurveTo(CX - 92, 212, CX - 84, 194);
+  c.closePath();
+};
+/** The slit's lens: half width w, half height h, at its centre. */
+const coLens = (w: number, h: number): PathFn => (c) => {
+  const y = COLOSSUS_SLIT.y;
+  c.beginPath();
+  c.moveTo(CX - w, y);
+  c.bezierCurveTo(CX - w * 0.55, y - h * 1.3, CX + w * 0.55, y - h * 1.3, CX + w, y);
+  c.bezierCurveTo(CX + w * 0.55, y + h * 1.3, CX - w * 0.55, y + h * 1.3, CX - w, y);
   c.closePath();
 };
 
-/** A lame of the sabaton: i from 0 (top) down; flex closes them up. */
-const colLame = (i: number, flex: number): PathFn => (c) => {
-  const y = 120 + i * (24 - flex * 5);
-  const hw = 104 - i * i * 2.4 - i * 2;
-  const sag = 16 + i * 3;
+/** A plate's outline: a row of the frame between the sagging edges y0…y1, from x0 to x1 (sampled along the curve). */
+const coRow = (x0: number, x1: number, y0: number, y1: number): PathFn => (c) => {
   c.beginPath();
-  c.moveTo(CX - hw, y);
-  c.bezierCurveTo(CX - hw + 2, y + 26, CX - hw * 0.5, y + sag + 16, CX, y + sag + 16);
-  c.bezierCurveTo(CX + hw * 0.5, y + sag + 16, CX + hw - 2, y + 26, CX + hw, y);
-  c.bezierCurveTo(CX + hw * 0.5, y + sag * 0.6, CX - hw * 0.5, y + sag * 0.6, CX - hw, y);
+  const n = 14;
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + ((x1 - x0) * i) / n;
+    if (i) c.lineTo(x, coSag(y0, x));
+    else c.moveTo(x, coSag(y0, x));
+  }
+  for (let i = n; i >= 0; i--) {
+    const x = x0 + ((x1 - x0) * i) / n;
+    c.lineTo(x, coSag(y1, x));
+  }
+  c.closePath();
+};
+/** A toe cheek: beside the furnace door and over its shoulder, s = −1 left, 1 right. */
+const coCheek = (s: number): PathFn => (c) => {
+  c.beginPath();
+  const xs = [CX + s * 130, CX + s * 13];
+  c.moveTo(xs[0], coSag(160, xs[0]));
+  for (let i = 1; i <= 10; i++) {
+    const x = xs[0] + ((xs[1] - xs[0]) * i) / 10;
+    c.lineTo(x, coSag(160, x));
+  }
+  c.lineTo(CX + s * 13, 200);
+  c.lineTo(CX + s * 80, 193);
+  c.quadraticCurveTo(CX + s * 97, 198, CX + s * 97, 216);
+  c.lineTo(CX + s * 84, 262);
+  c.lineTo(CX + s * 130, 262);
   c.closePath();
 };
 
-/** The pointed toe cap. */
-const colToe = (flex: number): PathFn => (c) => {
-  const y = 120 + 5 * (24 - flex * 5);
-  const tip = 268 - flex * 10;
-  c.beginPath();
-  c.moveTo(CX - 52, y + 6);
-  c.bezierCurveTo(CX - 50, y + 40, CX - 20, tip - 10, CX, tip);
-  c.bezierCurveTo(CX + 20, tip - 10, CX + 50, y + 40, CX + 52, y + 6);
-  c.bezierCurveTo(CX + 20, y + 22, CX - 20, y + 22, CX - 52, y + 6);
-  c.closePath();
-};
+/** The six plates: shaft left and right, instep left and right, toe cheeks left and right (shed from the last). */
+const CO_PLATES: { path: PathFn; box: { x: number; y: number; w: number; h: number }; pivot: [number, number]; seed: number }[] = [
+  { path: coRow(CX - 130, CX - 13, 27, 89), box: { x: CX - 122, y: 18, w: 116, h: 86 }, pivot: [CX - 52, 30], seed: 11 },
+  { path: coRow(CX + 13, CX + 130, 27, 89), box: { x: CX + 6, y: 18, w: 116, h: 86 }, pivot: [CX + 52, 30], seed: 12 },
+  { path: coRow(CX - 130, CX - 13, 103, 147), box: { x: CX - 124, y: 96, w: 118, h: 66 }, pivot: [CX - 60, 108], seed: 13 },
+  { path: coRow(CX + 13, CX + 130, 103, 147), box: { x: CX + 6, y: 96, w: 118, h: 66 }, pivot: [CX + 60, 108], seed: 14 },
+  { path: coCheek(-1), box: { x: CX - 124, y: 154, w: 118, h: 106 }, pivot: [CX - 60, 166], seed: 15 },
+  { path: coCheek(1), box: { x: CX + 6, y: 154, w: 118, h: 106 }, pivot: [CX + 60, 166], seed: 16 },
+];
 
-/** The lancet window on the instep: a pointed arch. */
-const WIN = { x: CX, top: 30, bottom: 116, hw: 26 };
-const winPath: PathFn = (c) => {
-  const { x, top, bottom, hw } = WIN;
-  c.beginPath();
-  c.moveTo(x - hw, bottom);
-  c.lineTo(x - hw, top + 34);
-  c.quadraticCurveTo(x - hw, top + 4, x, top);
-  c.quadraticCurveTo(x + hw, top + 4, x + hw, top + 34);
-  c.lineTo(x + hw, bottom);
-  c.closePath();
-};
+/** Dark wrought iron lit by the one light (top left), over the whole boot so every piece agrees. */
+const coIronRamp = (g: Ctx, lift = 0) =>
+  lin(g, CX - 120, -10, CX + 90, 270, [
+    [0, shade(CO.lit, lift)],
+    [0.28, shade('#666d78', lift)],
+    [0.6, shade(CO.iron, lift)],
+    [1, shade(CO.dark, lift)],
+  ]);
 
-/** The stained glass: a rose at the top, lancet panes below; k brightness (1 for the glow layer). */
-function stainedGlass(g: Ctx, k: number): void {
-  const { x, top, bottom, hw } = WIN;
-  clip(g, winPath, () => {
-    g.fillStyle = rgba('#0a0a1a', 1);
-    g.fillRect(x - hw, top, hw * 2, bottom - top);
-    const panes: [number, number, number, number, string][] = [];
-    const cols = ['#3a6aff', '#e8402f', '#ffcf3a', '#3ac86a', '#9a4aff'];
-    let n = 0;
-    for (let row = 0; row < 4; row++)
-      for (let col = 0; col < 3; col++) panes.push([x - hw + col * ((hw * 2) / 3), top + 40 + row * ((bottom - top - 40) / 4), (hw * 2) / 3, (bottom - top - 40) / 4, cols[(row * 2 + col + n++) % cols.length]]);
-    for (const [px, py, pw, ph, col] of panes) {
-      g.fillStyle = rad(g, px + pw * 0.4, py + ph * 0.4, 0.5, px + pw / 2, py + ph / 2, pw, [
-        [0, rgba(mix(col, '#ffffff', 0.45), k)],
-        [1, rgba(shade(col, -0.25), k * 0.95)],
-      ]);
-      g.fillRect(px + 1, py + 1, pw - 2, ph - 2);
-    }
-    // the rose window at the top
-    const rx = x;
-    const ry = top + 22;
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      g.fillStyle = rgba(i % 2 ? '#e8402f' : '#3a6aff', k);
-      g.beginPath();
-      g.ellipse(rx + Math.cos(a) * 9, ry + Math.sin(a) * 9, 6.5, 4, a, 0, Math.PI * 2);
-      g.fill();
-    }
-    g.fillStyle = rgba('#ffcf3a', k);
+/** The boot's roundness: everything falls into shadow towards its sides and its foot, lit up and to the left. */
+function coRound(g: Ctx, box: { x: number; y: number; w: number; h: number }, a = 1): void {
+  g.fillStyle = rad(g, CX - 34, 120, 20, CX - 10, 140, 170, [[0, rgba(LIGHT.key, 0.12 * a)], [0.45, rgba('#000000', 0)], [1, rgba('#000000', 0.5 * a)]]);
+  g.fillRect(box.x - 10, box.y - 10, box.w + 20, box.h + 20);
+}
+
+/** Hammer dimples: little dents catching the light on their far side. */
+function coDimples(g: Ctx, r: () => number, box: { x: number; y: number; w: number; h: number }, n: number): void {
+  for (let i = 0; i < n; i++) {
+    const x = box.x + r() * box.w;
+    const y = box.y + r() * box.h;
+    const rr = 2.5 + r() * 4.5;
+    g.fillStyle = rgba('#05060a', 0.22);
     g.beginPath();
-    g.arc(rx, ry, 5, 0, Math.PI * 2);
+    g.ellipse(x + LX * rr * 0.3, y + LY * rr * 0.3, rr, rr * 0.8, 0.4, 0, Math.PI * 2);
     g.fill();
-    // the lead cames
-    g.strokeStyle = '#141018';
-    g.lineWidth = 2.2;
+    g.fillStyle = rgba(LIGHT.key, 0.16);
     g.beginPath();
-    for (let col = 1; col < 3; col++) {
-      g.moveTo(x - hw + col * ((hw * 2) / 3), top + 40);
-      g.lineTo(x - hw + col * ((hw * 2) / 3), bottom);
-    }
-    for (let row = 0; row <= 4; row++) {
-      g.moveTo(x - hw, top + 40 + row * ((bottom - top - 40) / 4));
-      g.lineTo(x + hw, top + 40 + row * ((bottom - top - 40) / 4));
-    }
-    g.moveTo(rx + 16, ry);
-    g.arc(rx, ry, 16, 0, Math.PI * 2);
+    g.ellipse(x - LX * rr * 0.35, y - LY * rr * 0.35, rr * 0.7, rr * 0.5, 0.4, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+/** One riveted plate: hammered iron, a bevelled edge, rust in its lower seam, heat-tinted near the furnace, and a ring
+ * of brass-capped rivets. Drawn in design space (its own part texture in play, the still art's layer otherwise). */
+function coPlate(g: Ctx, i: number): void {
+  const pl = CO_PLATES[i];
+  const r = rng(pl.seed);
+  // its shadow on the frame under it (inside the rim: never past the silhouette)
+  clip(g, coBody(6), () =>
+    contact(g, (c) => {
+      pl.path(c);
+      c.fill();
+    }, 0.7, 3, 4, '#000000'),
+  );
+  clip(g, coBody(9), () =>
+    clip(g, pl.path, () => {
+      g.fillStyle = coIronRamp(g, 0.04);
+      g.fillRect(pl.box.x - 10, pl.box.y - 10, pl.box.w + 20, pl.box.h + 20);
+      texture(g, 'cast', pl.box, 0.5, 1.2);
+      coDimples(g, r, pl.box, 26);
+      coRound(g, pl.box);
+      // the light's broad sheen across the toe box
+      if (i >= 2) spec(g, CX - 58, 188, 26, 9, 0.22, -0.5);
+      // the plate is curved round the boot: lighter towards the light, falling off at its far edge
+      g.fillStyle = lin(g, pl.box.x, 0, pl.box.x + pl.box.w, 0, i % 2 ? [[0, rgba('#ffffff', 0.06)], [1, rgba('#000000', 0.32)]] : [[0, rgba('#000000', 0.16)], [0.35, rgba('#ffffff', 0.1)], [1, rgba('#000000', 0.12)]]);
+      g.fillRect(pl.box.x, pl.box.y, pl.box.w, pl.box.h);
+      // heat-tinted towards the furnace: straw, then blue, as forged iron colours
+      if (i >= 2) {
+        g.fillStyle = lin(g, 0, 250, 0, 120, [[0, rgba('#d9a85a', 0.42)], [0.35, rgba('#7a5aa0', 0.2)], [0.6, rgba('#4a6ab0', 0.12)], [1, rgba('#4a6ab0', 0)]]);
+        g.fillRect(pl.box.x, pl.box.y, pl.box.w, pl.box.h);
+      }
+      // rust bloom along its lower edge
+      blotches(g, { x: pl.box.x, y: pl.box.y + pl.box.h * 0.6, w: pl.box.w, h: pl.box.h * 0.4 }, CO.rust, 0.32, 9, 0.5, 0.3, pl.seed);
+      // the bevel: lit top-left edge, dark far edge
+      g.save();
+      pl.path(g);
+      g.lineWidth = 5;
+      g.strokeStyle = rgba(LIGHT.key, 0.35);
+      g.translate(-LX * 2, -LY * 2);
+      g.stroke();
+      g.restore();
+      g.save();
+      g.translate(-LX * -2.2, -LY * -2.2);
+      pl.path(g);
+      g.lineWidth = 6;
+      g.strokeStyle = rgba('#000000', 0.45);
+      g.stroke();
+      g.restore();
+    }),
+  );
+  // brass-capped rivets round its border, each with a rust trail
+  clip(g, coBody(9), () => {
+    g.save();
+    pl.path(g);
+    g.lineWidth = 2.6;
+    g.strokeStyle = CO.ink;
     g.stroke();
+    g.restore();
+    const pts = coRivetRing(`plate${i}`, pl.path, pl.box, 8);
+    for (const [x, y] of pts) {
+      g.fillStyle = rgba(CO.rust, 0.28);
+      g.fillRect(x - 1, y + 2, 2.2, 6 + ((x * 7) % 5));
+      rivet(g, x, y, 3.3, CO.brass);
+    }
   });
 }
 
-function drawColossus(ctx: Ctx, art: FootArt, p: Pose, o: Opts): void {
-  const steel = art.primary ?? '#6d7480';
-  const gold = art.secondary ?? '#ffcf3a';
-  const flex = Math.max(0, p.curl);
-  const lames = [0, 1, 2, 3, 4].map((i) => colLame(i, flex));
-  const toe = colToe(flex);
-  const box = { x: CX - 116, y: -8, w: 232, h: 284 };
-  const sil = new Sil(ctx, [colCollar, colInstep, ...lames, toe], box);
+const coRings = new Map<string, [number, number][]>();
+/** Rivet spots `inset` inside a path's edge, about every 19 units (found once by walking a grid near its border). */
+function coRivetRing(key: string, path: PathFn, box: { x: number; y: number; w: number; h: number }, inset: number): [number, number][] {
+  const had = coRings.get(key);
+  if (had) return had;
+  const [, c] = makeCanvas(1, 1);
+  const inP = (x: number, y: number) => {
+    path(c);
+    return c.isPointInPath(x, y);
+  };
+  const ok = (x: number, y: number) => inP(x, y) && !(inP(x - inset, y) && inP(x + inset, y) && inP(x, y - inset) && inP(x, y + inset));
+  const out: [number, number][] = [];
+  for (let y = box.y; y <= box.y + box.h; y += 2)
+    for (let x = box.x; x <= box.x + box.w; x += 2) {
+      if (!inP(x, y) || !ok(x, y)) continue;
+      if (!inP(x - inset + 1, y) || !inP(x + inset - 1, y) || !inP(x, y - inset + 1) || !inP(x, y + inset - 1)) continue;
+      if (out.some(([px, py]) => Math.hypot(px - x, py - y) < 19)) continue;
+      out.push([x, y]);
+    }
+  coRings.set(key, out);
+  return out;
+}
+
+function drawColossus(ctx: Ctx, o: Opts): void {
+  const box = { x: CX - 120, y: -9, w: 240, h: 279 };
+  const sil = new Sil(ctx, [coCollar, coBody(), coSole], box);
   const g = sil.g;
   if (o.emissive) {
-    stainedGlass(g, 1);
+    // the slit smoulders: a hot line in the dark of it, and a glow round the door
+    g.save();
+    g.translate(CX, COLOSSUS_SLIT.y);
+    g.scale(1, 0.4);
+    g.fillStyle = rad(g, 0, 0, 4, 0, 0, 90, [[0, rgba('#ff9a3d', 0.6)], [1, rgba('#ff5a10', 0)]]);
+    g.fillRect(-92, -92, 184, 184);
+    g.restore();
+    fill(g, coLens(COLOSSUS_SLIT.hw - 4, 3.2), lin(g, 0, COLOSSUS_SLIT.y - 4, 0, COLOSSUS_SLIT.y + 4, [[0, '#ff7a20'], [0.5, '#fff0b0'], [1, '#ff6a10']]));
     glowFinish(sil);
     return;
   }
   if (o.heat) {
-    // the lame edges run hottest
+    // the hoops and the door's rim run hottest
     softStroke(g, (c) => {
-      for (let i = 0; i < 5; i++) {
-        const y = 120 + i * 24;
-        const hw = 104 - i * i * 2.4 - i * 2;
-        c.moveTo(CX - hw, y);
-        c.bezierCurveTo(CX - hw * 0.5, y + 10, CX + hw * 0.5, y + 10, CX + hw, y);
+      for (const hy of CO_HOOPS) {
+        c.moveTo(CX - 112, coSag(hy, CX - 112));
+        for (let x = CX - 112; x <= CX + 112; x += 8) c.lineTo(x, coSag(hy, x));
       }
-    }, rgba('#ffd27a', 0.7), 3, 2);
-    heatLayer(sil, box, { seed: 49, y0: 270, y1: 10 });
+      coDoor(c);
+    }, rgba('#ffd27a', 0.7), 4, 2);
+    heatLayer(sil, box, { seed: 49, y0: 266, y1: 10 });
     return;
   }
-  const chrome = (y0: number, y1: number) =>
-    lin(g, CX - 100, y0, CX + 100, y1, [
-      [0, '#e8ecf2'],
-      [0.16, mix(steel, '#ffffff', 0.35)],
-      [0.3, '#f6f8fb'],
-      [0.48, shade(steel, -0.25)],
-      [0.72, mix(steel, '#c8d0dc', 0.4)],
-      [1, shade(steel, -0.6)],
-    ]);
-  sil.fillParts(steel);
-  // the instep plate, with the window set in it
-  clip(g, colInstep, () => {
-    g.fillStyle = chrome(10, 140);
-    g.fillRect(box.x, 10, box.w, 130);
-    texture(g, 'brushed', box, 0.22);
-    // engraved gothic tracery round the window
-    for (const s of [-1, 1]) {
-      crease(g, (c) => {
-        c.moveTo(CX + s * 34, 120);
-        c.lineTo(CX + s * 34, 60);
-        c.quadraticCurveTo(CX + s * 34, 30, CX, 22);
-      }, 1.6, '#14161e', 0.5, 0.4);
-      for (let k = 0; k < 3; k++) {
-        const y = 52 + k * 24;
-        crease(g, (c) => {
-          c.moveTo(CX + s * 44, y);
-          c.quadraticCurveTo(CX + s * 58, y - 10, CX + s * 70, y + 2);
-          c.moveTo(CX + s * 50, y + 4);
-          c.quadraticCurveTo(CX + s * 56, y + 10, CX + s * 64, y + 8);
-        }, 1.3, '#14161e', 0.4, 0.35);
-      }
+  sil.fillParts(CO.dark);
+  // ——— the hollow: dark iron inside, the furnace's red light rising from the toe ———
+  clip(g, coBody(), () => {
+    g.fillStyle = lin(g, 0, 0, 0, 240, [[0, '#0d0b0e'], [0.55, '#1a0f10'], [1, '#2a1210']]);
+    g.fillRect(box.x, 0, box.w, 250);
+    g.fillStyle = rad(g, CX, 230, 10, CX, 200, 190, [[0, rgba('#ff6a1a', 0.75)], [0.35, rgba('#c83210', 0.45)], [0.7, rgba('#5a1208', 0.2)], [1, rgba('#200808', 0)]]);
+    g.fillRect(box.x, 0, box.w, 250);
+    // the far wall's ribs, lit red from below
+    for (let i = -3; i <= 3; i++) {
+      const x = CX + i * 26;
+      g.strokeStyle = rgba('#000000', 0.5);
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(x * 0.9 + CX * 0.1, 30);
+      g.lineTo(x, 236);
+      g.stroke();
+      g.strokeStyle = rgba('#ff7a3a', 0.16);
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(x * 0.9 + CX * 0.1 + 3, 60);
+      g.lineTo(x + 3, 236);
+      g.stroke();
+    }
+    // embers and soot drifting in the dark
+    const r = rng(31);
+    for (let i = 0; i < 40; i++) {
+      const y = 40 + r() * 190;
+      glowDot(g, box.x + 20 + r() * (box.w - 40), y, 1.4 + r() * 2, '#ff9a3d', 0.25 + (y / 240) * 0.5);
     }
   });
-  // the window's frame and the glass
+  // ——— the frame: a riveted rim round the silhouette, the spine and the hoops ———
+  const ironBand = (draw: (c: Ctx) => void, w: number) => {
+    contact(g, (c) => {
+      c.beginPath();
+      draw(c);
+      c.lineWidth = w;
+      c.stroke();
+    }, 0.75, 3, 4, '#000000');
+    g.save();
+    g.beginPath();
+    draw(g);
+    g.lineWidth = w;
+    g.strokeStyle = coIronRamp(g);
+    g.lineCap = 'butt';
+    g.stroke();
+    g.restore();
+    // its lit upper edge and its shadowed lower edge
+    g.save();
+    g.translate(0, -w * 0.32);
+    g.beginPath();
+    draw(g);
+    g.lineWidth = 1.6;
+    g.strokeStyle = rgba(LIGHT.key, 0.42);
+    g.stroke();
+    g.restore();
+    g.save();
+    g.translate(0, w * 0.36);
+    g.beginPath();
+    draw(g);
+    g.lineWidth = 2;
+    g.strokeStyle = rgba('#000000', 0.5);
+    g.stroke();
+    g.restore();
+  };
+  clip(g, coBody(), () => {
+    // the rim: the body's own edge, inset
+    g.save();
+    coBody()(g);
+    g.lineWidth = 26;
+    g.strokeStyle = coIronRamp(g, 0.05);
+    g.stroke();
+    g.restore();
+    g.save();
+    coBody(13)(g);
+    g.lineWidth = 2.4;
+    g.strokeStyle = rgba('#000000', 0.55);
+    g.stroke();
+    g.restore();
+    texture(g, 'cast', box, 0.3, 1.2);
+    coRound(g, box, 0.8);
+    // the spine down the front
+    ironBand((c) => {
+      c.moveTo(CX, 20);
+      c.lineTo(CX, 200);
+    }, 18);
+    for (const hy of CO_HOOPS)
+      ironBand((c) => {
+        c.moveTo(CX - 118, coSag(hy, CX - 118));
+        for (let x = CX - 118; x <= CX + 118; x += 6) c.lineTo(x, coSag(hy, x));
+      }, 13);
+    // rivets along the rim, the spine and the hoops
+    for (const [x, y] of coRivetRing('rim', coBody(), { x: box.x, y: 14, w: box.w, h: 230 }, 7)) rivet(g, x, y, 3, '#9aa0a8');
+    for (let y = 34; y < 196; y += 22) rivet(g, CX, y, 3.4, '#a8aeb6');
+    for (const hy of CO_HOOPS) for (let x = CX - 96; x <= CX + 96; x += 24) if (Math.abs(x - CX) > 12) rivet(g, x, coSag(hy, x), 2.8, '#9aa0a8');
+  });
+  // ——— the furnace door across the toe cap, and the slit in it ———
   contact(g, (c) => {
-    winPath(c);
-    c.lineWidth = 6;
-    c.stroke();
-  }, 0.5, 2, 3);
-  stainedGlass(g, 0.92);
+    coDoor(c);
+    c.fill();
+  }, 0.8, 3.5, 5, '#000000');
+  clip(g, coDoor, () => {
+    g.fillStyle = coIronRamp(g, -0.06);
+    g.fillRect(CX - 96, 186, 192, 70);
+    texture(g, 'cast', box, 0.45, 1.2);
+    coDimples(g, rng(41), { x: CX - 90, y: 190, w: 180, h: 64 }, 22);
+    // heat-tinted round the slit: straw near it, blue further out
+    g.fillStyle = rad(g, CX, COLOSSUS_SLIT.y, 10, CX, COLOSSUS_SLIT.y, 90, [[0, rgba('#e6b86a', 0.55)], [0.35, rgba('#b07a3a', 0.35)], [0.6, rgba('#5a5ab0', 0.22)], [1, rgba('#5a5ab0', 0)]]);
+    g.fillRect(CX - 96, 186, 192, 70);
+    // soot licked up over the slit, and the round of the toe falling into shadow below it
+    g.fillStyle = lin(g, 0, 194, 0, 214, [[0, rgba('#000000', 0)], [1, rgba('#000000', 0.35)]]);
+    g.fillRect(CX - 60, 194, 120, 20);
+    g.fillStyle = lin(g, 0, 232, 0, 256, [[0, rgba('#000000', 0)], [1, rgba('#000000', 0.4)]]);
+    g.fillRect(CX - 96, 232, 192, 26);
+  });
   g.save();
-  winPath(g);
-  g.strokeStyle = goldRamp(g, WIN.x - WIN.hw, WIN.top, WIN.x + WIN.hw, WIN.bottom, gold);
-  g.lineWidth = 4.5;
-  g.lineJoin = 'round';
+  coDoor(g);
+  g.lineWidth = 2.6;
+  g.strokeStyle = CO.ink;
   g.stroke();
   g.restore();
-  spec(g, WIN.x - 12, WIN.top + 46, 10, 26, 0.35, -0.2);
-  // the lames, top to bottom, each casting its shadow on the next, gold-edged
-  const layers = [...lames, toe];
-  layers.forEach((pl, i) => {
-    contact(g, (c) => {
-      pl(c);
-      c.fill();
-    }, 0.6, 3, 4);
-    const y = 120 + i * (24 - flex * 5);
-    clip(g, pl, () => {
-      g.fillStyle = chrome(y - 10, y + 50);
-      g.fillRect(box.x, y - 10, box.w, 160);
-      texture(g, 'brushed', box, 0.2);
-      // the central ridge catching the light
-      g.fillStyle = lin(g, CX - 6, 0, CX + 6, 0, [
-        [0, rgba('#ffffff', 0)],
-        [0.4, rgba('#ffffff', 0.55)],
-        [0.6, rgba('#000000', 0.25)],
-        [1, rgba('#000000', 0)],
-      ]);
-      g.fillRect(CX - 6, y - 10, 12, 160);
-      spec(g, CX - 44, y + 14, 26, 4, 0.75, 0.1);
-    });
-    lobe(g, pl, { x: box.x, y: y - 12, w: box.w, h: 90 }, y - 20, y - 10, '#0a0c14', 0.55, 6, 0.5);
-    if (i < 5) {
-      const hw = 104 - i * i * 2.4 - i * 2;
-      const sag = 16 + i * 3;
-      // gold trim along the bottom edge
-      g.save();
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(CX - hw + 3, y + 8);
-      g.bezierCurveTo(CX - hw + 4, y + 26, CX - hw * 0.5, y + sag + 13, CX, y + sag + 13);
-      g.bezierCurveTo(CX + hw * 0.5, y + sag + 13, CX + hw - 4, y + 26, CX + hw - 3, y + 8);
-      g.strokeStyle = goldRamp(g, CX - hw, y, CX + hw, y + 30, gold);
-      g.lineWidth = 3.6;
-      g.stroke();
-      g.restore();
-      rivet(g, CX - hw + 9, y + 9, 3.6, '#d8c070');
-      rivet(g, CX + hw - 9, y + 9, 3.6, '#d8c070');
-    }
+  // the door's bevel: its upper edge catches the light
+  streak(g, (c) => {
+    c.moveTo(CX - 80, 198);
+    c.quadraticCurveTo(CX, 209, CX + 80, 198);
+  }, 1.6, 0.35, LIGHT.key);
+  for (const [x, y] of [[CX - 76, 205], [CX + 76, 205], [CX - 70, 226], [CX + 70, 226], [CX - 30, 243], [CX + 30, 243]] as const) rivet(g, x, y, 4, CO.brass);
+  // the slit: heavy lips round a dark mouth with the fire showing in it
+  fill(g, coLens(COLOSSUS_SLIT.hw + 7, 8), lin(g, 0, COLOSSUS_SLIT.y - 12, 0, COLOSSUS_SLIT.y + 12, [[0, '#1a1416'], [1, '#3a2a28']]));
+  fill(g, coLens(COLOSSUS_SLIT.hw, 4.2), lin(g, 0, COLOSSUS_SLIT.y - 5, 0, COLOSSUS_SLIT.y + 5, [[0, '#3a0a04'], [0.5, '#ff8a2a'], [1, '#5a1206']]));
+  streak(g, (c) => {
+    c.moveTo(CX - COLOSSUS_SLIT.hw * 0.7, COLOSSUS_SLIT.y - 10);
+    c.quadraticCurveTo(CX, COLOSSUS_SLIT.y - 16, CX + COLOSSUS_SLIT.hw * 0.5, COLOSSUS_SLIT.y - 11);
+  }, 1.4, 0.4, LIGHT.key);
+  // ——— the plates (the still art's; in play they're live parts) ———
+  if (!o.live) for (let i = 0; i < CO_PLATES.length; i++) coPlate(g, i);
+  // ——— the collar: a heavy riveted ring the leg drops into ———
+  clip(g, coCollar, () => {
+    g.fillStyle = lin(g, 0, -7, 0, 23, [[0, CO.lit], [0.45, CO.iron], [1, CO.dark]]);
+    g.fillRect(box.x, -9, box.w, 34);
+    texture(g, 'cast', box, 0.4, 1.2);
+    g.fillStyle = rgba('#000000', 0.4);
+    g.fillRect(CX - 75, 18, 150, 5);
   });
-  // the collar: a gold-edged ring the greave drops into
-  clip(g, colCollar, () => {
-    g.fillStyle = lin(g, 0, -6, 0, 24, [
-      [0, mix(steel, '#ffffff', 0.4)],
-      [0.45, steel],
-      [1, shade(steel, -0.6)],
-    ]);
-    g.fillRect(box.x, -8, box.w, 34);
-    g.fillStyle = goldRamp(g, CX - 70, 16, CX + 70, 24, gold);
-    g.fillRect(CX - 70, 17, 140, 6);
+  for (let i = 0; i < 7; i++) rivet(g, CX - 60 + i * 20, 8, 3.6, CO.brass);
+  // ——— the hobnailed sole ———
+  contact(g, (c) => {
+    coSole(c);
+    c.fill();
+  }, 0.6, 2, 3, '#000000');
+  clip(g, coSole, () => {
+    g.fillStyle = lin(g, CX - 110, 200, CX + 60, 268, [[0, '#62676f'], [0.35, '#343840'], [1, '#121317']]);
+    g.fillRect(box.x, 196, box.w, 74);
+    texture(g, 'cast', box, 0.5, 1.2);
   });
-  for (let i = 0; i < 6; i++) rivet(g, CX - 58 + i * 23.2, 8, 3.4, '#e0c878');
-  glint(g, CX - 62, 132, 6, 0.9);
-  glint(g, CX - 30, 212 - flex * 20, 4.5, 0.8);
-  ao(g, CX, 28, 64, 6, 0.4);
+  // the welt's lit edge, and the hobnails round the tread
+  streak(g, (c) => {
+    c.moveTo(CX - 98, 210);
+    c.bezierCurveTo(CX - 82, 240, CX - 46, 251, CX, 251);
+    c.bezierCurveTo(CX + 46, 251, CX + 82, 240, CX + 98, 210);
+  }, 1.4, 0.3, LIGHT.key);
+  for (let i = 0; i <= 12; i++) {
+    const [x, y] = coTread(-0.92 + (i / 12) * 1.84);
+    rivet(g, x, y, 3.4, '#7c828c');
+  }
+  ao(g, CX, 26, 70, 6, 0.4);
   lightAll(sil, 0.45, 22, 0.6);
-  sil.finish('#14121a');
+  sil.finish(CO.ink);
 }
 
 registerStyle('colossus', {
   contactY: 266,
-  halfWidth: 106,
-  rig: { from: 150, to: 172 },
+  halfWidth: 112,
   leg: { kind: 'iron', hw: 62, join: 'into' },
-  draw(ctx, art, p, o) {
-    drawColossus(ctx, art, p, o);
+  parts: Object.fromEntries(
+    CO_PLATES.map((pl, i) => [
+      `plate${i}`,
+      {
+        box: pl.box,
+        frames: 1,
+        pivot: pl.pivot,
+        draw: (ctx: Ctx) => coPlate(ctx, i),
+      },
+    ]),
+  ),
+  draw(ctx, _art, _p, o) {
+    drawColossus(ctx, o);
   },
 });
 

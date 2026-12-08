@@ -1370,6 +1370,211 @@
     "notes": "The Colossus: plate hammered back on; layered with Impact Sounds impactMetal_heavy_001 (Kenney, CC0)"
   },
   {
+    "file": "sfx_colossus_enter.mp3",
+    "title": "20lb Weight Impacts Concrete",
+    "author": "loganzsound (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/loganzsound/sounds/850718/",
+    "notes": "The Colossus: he lands from his entrance and the furnace in his toe catches; built from real recordings with ffmpeg (scripts/real-sfx/build.py): a heavy weight landing and a big iron body ringing, both pitched down, and a blast of flame. This source: the landing; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_enter.mp3",
+    "title": "hit - metallic - trailer - back of metal trailer 02.wav",
+    "author": "Anthousai (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Anthousai/sounds/406527/",
+    "notes": "The Colossus: he lands from his entrance and the furnace in his toe catches: the iron ringing; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_enter.mp3",
+    "title": "Blast + Flamethrower cooldown",
+    "author": "Breviceps (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Breviceps/sounds/447941/",
+    "notes": "The Colossus: he lands from his entrance and the furnace in his toe catches: the furnace catching; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_stoke.mp3",
+    "title": "bellows.wav",
+    "author": "lensson (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/lensson/sounds/368498/",
+    "notes": "The Colossus: he stokes his furnace before the heat beam (tell); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a bellows, a furnace fan running up and a furnace roaring, pitched down. This source: the bellows; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_stoke.mp3",
+    "title": "20061105FurnaceFanAcceleration.wav",
+    "author": "daveincamas (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/daveincamas/sounds/25035/",
+    "notes": "The Colossus: he stokes his furnace before the heat beam (tell): the fan running up; trimmed, pitch-shifted and layered",
+    "attribution": "\"20061105FurnaceFanAcceleration.wav\" by daveincamas (freesound.org), https://freesound.org/people/daveincamas/sounds/25035/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_colossus_stoke.mp3",
+    "title": "Furnace noise in action",
+    "author": "simoneyoh3998 (freesound.org)",
+    "license": "CC-BY 3.0",
+    "url": "https://freesound.org/people/simoneyoh3998/sounds/500715/",
+    "notes": "The Colossus: he stokes his furnace before the heat beam (tell): the roar; trimmed, pitch-shifted and layered",
+    "attribution": "\"Furnace noise in action\" by simoneyoh3998 (freesound.org), https://freesound.org/people/simoneyoh3998/sounds/500715/, licensed under Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_colossus_open.mp3",
+    "title": "furnace_open.wav",
+    "author": "Mihacappy (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Mihacappy/sounds/842382/",
+    "notes": "The Colossus: the slit in his toe grinds open (and, lower, clanks shut); built from real recordings with ffmpeg (scripts/real-sfx/build.py): a furnace door opening, an iron gate scraping and a metal clank, pitched down. This source: the door; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_open.mp3",
+    "title": "Metal gate opening and closing",
+    "author": "ThabzMalik (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/ThabzMalik/sounds/767058/",
+    "notes": "The Colossus: the slit in his toe grinds open (and, lower, clanks shut): the scrape; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_open.mp3",
+    "title": "hit - metallic - trailer - metal fender 02.wav",
+    "author": "Anthousai (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Anthousai/sounds/406559/",
+    "notes": "The Colossus: the slit in his toe grinds open (and, lower, clanks shut): the clank; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_beam.mp3",
+    "title": "Flamethrower",
+    "author": "LilMati (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/LilMati/sounds/459884/",
+    "notes": "The Colossus: the heat beam roars out of his toe; built from real recordings with ffmpeg (scripts/real-sfx/build.py): a flamethrower and a blast of flame, pitched down, and a furnace roaring. This source: the flamethrower; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_beam.mp3",
+    "title": "Blast + Flamethrower cooldown",
+    "author": "Breviceps (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Breviceps/sounds/447941/",
+    "notes": "The Colossus: the heat beam roars out of his toe: the blast; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_beam.mp3",
+    "title": "Furnace noise in action",
+    "author": "simoneyoh3998 (freesound.org)",
+    "license": "CC-BY 3.0",
+    "url": "https://freesound.org/people/simoneyoh3998/sounds/500715/",
+    "notes": "The Colossus: the heat beam roars out of his toe: the roar; trimmed, pitch-shifted and layered",
+    "attribution": "\"Furnace noise in action\" by simoneyoh3998 (freesound.org), https://freesound.org/people/simoneyoh3998/sounds/500715/, licensed under Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_colossus_sear.mp3",
+    "title": "Sizzler",
+    "author": "magnuswaker (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/magnuswaker/sounds/540080/",
+    "notes": "The Colossus: a pizza seared by the beam; built from real recordings with ffmpeg (scripts/real-sfx/build.py): a hot plate sizzling and a puff of fire. This source: the sizzle; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_sear.mp3",
+    "title": "Basic Fire whoosh",
+    "author": "LookIMadeAThing (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/LookIMadeAThing/sounds/260554/",
+    "notes": "The Colossus: a pizza seared by the beam: the puff of fire; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_slit.mp3",
+    "title": "hit - metallic - trailer - metal fender 02.wav",
+    "author": "Anthousai (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Anthousai/sounds/406559/",
+    "notes": "The Colossus: a smack on his open slit; built from real recordings with ffmpeg (scripts/real-sfx/build.py): a smack on metal pitched down and a hiss of steam. This source: the smack; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_slit.mp3",
+    "title": "Steam/hiss",
+    "author": "wubitog (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/wubitog/sounds/234782/",
+    "notes": "The Colossus: a smack on his open slit: the hiss; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_backfire.mp3",
+    "title": "Iron-Wood Slam",
+    "author": "Hakren (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Hakren/sounds/372877/",
+    "notes": "The Colossus: his slit slammed shut, the blast thumping back inside him; built from real recordings with ffmpeg (scripts/real-sfx/build.py): an iron slam, a muffled explosion and a metal ring, pitched down. This source: the slam; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_backfire.mp3",
+    "title": "ExplosionBombBlastDistantMuffled_LikeCinematicBoom_1.wav",
+    "author": "zimbot (freesound.org)",
+    "license": "CC-BY 4.0",
+    "url": "https://freesound.org/people/zimbot/sounds/120954/",
+    "notes": "The Colossus: his slit slammed shut, the blast thumping back inside him: the blast; trimmed, pitch-shifted and layered",
+    "attribution": "\"ExplosionBombBlastDistantMuffled_LikeCinematicBoom_1.wav\" by zimbot (freesound.org), https://freesound.org/people/zimbot/sounds/120954/, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_colossus_backfire.mp3",
+    "title": "hit - metallic - trailer - back of metal trailer 01.wav",
+    "author": "Anthousai (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Anthousai/sounds/406528/",
+    "notes": "The Colossus: his slit slammed shut, the blast thumping back inside him: the ring; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_shed.mp3",
+    "title": "window small trailer rv glass smash with an axe debris fall metal grill.wav",
+    "author": "kyles (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/kyles/sounds/452670/",
+    "notes": "The Colossus: his plates tear off and clatter away; built from real recordings with ffmpeg (scripts/real-sfx/build.py): metal debris falling and two metal hits, pitched down. This source: the clatter; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_shed.mp3",
+    "title": "hit - metallic - trailer - back of metal trailer 02.wav",
+    "author": "Anthousai (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Anthousai/sounds/406527/",
+    "notes": "The Colossus: his plates tear off and clatter away: a plate torn off; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_shed.mp3",
+    "title": "hit - metallic - trailer - back of metal trailer 01.wav",
+    "author": "Anthousai (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Anthousai/sounds/406528/",
+    "notes": "The Colossus: his plates tear off and clatter away: another; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_death.mp3",
+    "title": "Big Structure Collision Heard from Inside",
+    "author": "Osvoldon (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Osvoldon/sounds/653294/",
+    "notes": "The Colossus: the iron collapses and the fire dies; built from real recordings with ffmpeg (scripts/real-sfx/build.py): a great structure collapsing, a furnace shutting down and steam hissing, pitched down. This source: the collapse; trimmed, pitch-shifted and layered"
+  },
+  {
+    "file": "sfx_colossus_death.mp3",
+    "title": "Furnace shutdown",
+    "author": "simoneyoh3998 (freesound.org)",
+    "license": "CC-BY 3.0",
+    "url": "https://freesound.org/people/simoneyoh3998/sounds/500714/",
+    "notes": "The Colossus: the iron collapses and the fire dies: the furnace dying; trimmed, pitch-shifted and layered",
+    "attribution": "\"Furnace shutdown\" by simoneyoh3998 (freesound.org), https://freesound.org/people/simoneyoh3998/sounds/500714/, licensed under Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/); trimmed, pitch-shifted and layered into this sound"
+  },
+  {
+    "file": "sfx_colossus_death.mp3",
+    "title": "R19-39-Steam Hiss.wav",
+    "author": "craigsmith (freesound.org)",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/craigsmith/sounds/479296/",
+    "notes": "The Colossus: the iron collapses and the fire dies: the steam; trimmed, pitch-shifted and layered"
+  },
+  {
     "file": "sfx_ufotoe_beam.mp3",
     "title": "Original synthesized sound",
     "author": "Made for Feetza",

@@ -11,7 +11,10 @@ import type { FootState } from '../foot';
 import type { PizzaState } from '../pizza';
 import { rng, shuffle } from '../rng';
 import type { FightGame } from './beats';
-import { type Brain, Every } from './brain';
+import { type Brain, Every, type HeatScale, heatScale } from './brain';
+import { entrance, hitSoft, once } from './nzkit';
+import { COLOSSUS_PLATES, COLOSSUS_SLIT } from './colossusShape';
+import type { HeatId } from '../../data/difficulty';
 import { type MarkHandle, type Prop, bossMove, dropOn, heat, hitProp, laneOf, mark, retreat, rnd, twin } from './kit';
 import { move } from './script';
 import { BOSS_CREW } from '../../data/stages';
@@ -749,27 +752,40 @@ const iceskate = (): Brain<G> => {
 };
 
 // ——— Stage 5 boss: THE COLOSSUS ———
+// A towering hollow iron boot of riveted plates with a furnace in its toe. The slit across his toe cap opens to fire
+// a heat beam across the pizzas; smacking the open slit slams it shut (a backfire into him), and while it's open his
+// armour is nothing. His plates are his armour and shed phase by phase; in his last phase blacksmiths rivet fresh
+// ones back on.
 
-export type ColossusBeat<F = FootState> =
-  /** A crack in his shell (`pieces` left); every crack bursts as the shell breaks; the shell shatters for good. */
-  | { beat: 'crack'; f: F; pieces: number }
-  | { beat: 'shatterAll'; f: F }
-  | { beat: 'shattered'; f: F }
-  /** A small hit chips the shell (at x, y), and now and then clangs. */
-  | { beat: 'chip'; x: number; y: number }
-  | { beat: 'clang'; x: number; y: number; label: string }
-  /** A fresh plate on his `side`; one knocked off (`left` still on). */
-  | { beat: 'plate'; f: F; side: number }
+export { COLOSSUS_PLATES, COLOSSUS_SLIT };
+
+export type ColossusBeat<F = FootState, P = PizzaState> =
+  /** He lands from his entrance and the furnace catches; he goes down and the fire dies. */
+  | { beat: 'wake'; f: F }
+  | { beat: 'death'; f: F }
+  /** The tell: he rears back and the slit glows hotter for `warn` s, a sightline to the first of `targets`. */
+  | { beat: 'stoke'; f: F; warn: number; targets: P[] }
+  /** Stoked, then stunned out of it before it fired. */
+  | { beat: 'snuffed'; f: F }
+  /** The slit grinds open (`at`: the open slit's place, kept up to date) and the beam roars onto `p`. */
+  | { beat: 'open'; f: F; at: { x: number; y: number }; p: P }
+  /** The beam swings on to `p` over `sec`. */
+  | { beat: 'sweep'; f: F; p: P; sec: number }
+  /** The beam has burned `p` long enough: seared. */
+  | { beat: 'seared'; f: F; p: P }
+  /** A smack on the open slit (`left` more slam it shut). */
+  | { beat: 'slitHit'; f: F; x: number; y: number; left: number }
+  /** Slammed shut by smacks: the blast goes back into him. */
+  | { beat: 'backfire'; f: F }
+  /** The beam ran its course (or the fight moved on): the slit clanks shut. */
+  | { beat: 'shut'; f: F }
+  /** His plates: one blown or knocked off (`left` still on), several shed as a phase begins (`from` → `left`), a fresh
+   *  one riveted on by a blacksmith on `side`. The live art shows f.brain.plates; these are the moments. */
   | { beat: 'plateOff'; f: F; left: number }
-  /** The glint grows for `warn` s; the parry shield snaps up; where they sit this step; the shield drops; a smack
-   *  parried (at x, y); the parry stance cleared. */
-  | { beat: 'glint'; f: F; warn: number }
-  | { beat: 'glintEnd' }
-  | { beat: 'shieldUp'; f: F }
-  | { beat: 'guardAt'; f: F }
-  | { beat: 'shieldDown' }
-  | { beat: 'parried'; f: F; x: number; y: number }
-  | { beat: 'parryOff' }
+  | { beat: 'shed'; f: F; from: number; left: number }
+  | { beat: 'plateOn'; f: F; side: number; left: number }
+  /** A smack on his riveted plates (a clang now and then). */
+  | { beat: 'clang'; x: number; y: number }
   /** A blacksmith: on its way; its line to him; HAMMER TIME; its pose; its swing; its blows; it leaves. */
   | { beat: 'smith'; s: F }
   | { beat: 'smithLine'; s: F; to: { x: number; y: number } }
@@ -783,18 +799,41 @@ export type ColossusBeat<F = FootState> =
 
 const coBeat = (g: G, e: ColossusBeat) => g.look.boss('colossus', e);
 
+/** Where his slit is in the world (on his toe cap, wherever he is). */
+export function colossusSlitAt(f: FootState): { x: number; y: number } {
+  return { x: f.x, y: f.y + (COLOSSUS_SLIT.y - f.shape.footHeight) * f.scale };
+}
+
+/** The open slit's texture width (src/content/props/act1b.ts), to scale it onto his toe. */
+export const COLOSSUS_SLIT_TEX_W = 300;
+
+/** The beam's numbers on a heat: the slit's hits, the stoke (the tell), how long it burns the first pizza and each
+ *  one it sweeps on to, and the cooldown in each phase. */
+export function colossusBeam(h: HeatScale, phase: number) {
+  return {
+    hits: h.hits(3),
+    warn: h.windup(1.4),
+    burn: h.windup(2.2),
+    next: h.windup(2.2) * 0.6,
+    every: h.cooldown(phase <= 1 ? 9 : phase === 2 ? 7.5 : 6),
+    pizzas: phase <= 1 ? 1 : phase === 2 ? 2 : 3,
+  };
+}
+
 const colossus = (): Brain<G> => {
-  /** Phase 1 shell: armour pieces still on. */
-  let pieces = 5;
-  let chips = 0;
+  /** His plates on (the live art shows this many: f.brain.plates): six, at most three in phase 2, then the
+   *  blacksmiths' fresh ones. */
+  let plates = COLOSSUS_PLATES;
+  /** The furnace beam: its stage, its pizzas and how long it's been on the one it's on. */
+  let beamT = 4;
+  let stage: 'idle' | 'stoke' | 'open' = 'idle';
+  let targets: Pizza[] = [];
+  let at = 0;
+  let burn = 0;
+  let slit: Prop | null = null;
+  let marks: MarkHandle[] = [];
   let clangT = 0;
-  /** Phase 2 parry. */
-  let parryT = 6;
-  let stance = 0;
-  /** The glint is growing (the parry's tell). */
-  let glinting = false;
-  /** Phase 3: plates rebuilt by blacksmiths. */
-  let plates = 0;
+  // the blacksmiths (phase 3 on)
   let smith: Foot | null = null;
   let smithT = 2.5;
   let smithAge = 0;
@@ -802,44 +841,155 @@ const colossus = (): Brain<G> => {
   let smithWarned = false;
   let smithLined = false;
   let lastSlam = -1;
-  const MAX_PLATES = 4;
+  const MAX_RIVETS = 3;
 
-  const crack = (f: Foot, g: G) => {
-    pieces--;
-    f.armor = Math.max(2, f.armor - 2);
-    coBeat(g, { beat: 'crack', f, pieces });
-    if (pieces <= 0) coBeat(g, { beat: 'shatterAll', f });
+  /** His armour from his plates: 4 down to 2 in phase 1, 2 in phase 2, 2 a riveted plate in phase 3; none while the
+   *  slit is open (the window). */
+  const armour = (f: Foot): number => (stage === 'open' ? 0 : f.phase <= 1 ? clamp(plates - 2, 2, 4) : f.phase === 2 ? 2 : plates * 2);
+  const setPlates = (f: Foot, n: number) => {
+    plates = n;
+    f.brain.plates = n;
+    f.armor = armour(f);
   };
-  const addPlate = (f: Foot, g: G, side = 0) => {
-    plates++;
-    coBeat(g, { beat: 'plate', f, side });
-    bossMove(g, f, 'IRON SHELL', 'Rebuilt armour: small hits do nothing · a crit or a Peel Slam knocks each plate off');
-  };
-  const dropPlate = (f: Foot, g: G) => {
-    if (!plates) return;
-    plates--;
+  const plateOff = (f: Foot, g: G) => {
+    // (phase 1 keeps three: the rest shed as it ends)
+    if (plates <= (f.phase <= 1 ? 3 : 0)) return;
+    setPlates(f, plates - 1);
     coBeat(g, { beat: 'plateOff', f, left: plates });
-    if (!plates) bossMove(g, f, 'SHATTERED', 'Blacksmiths come to rebuild his armour · smack them before they reach him');
   };
-  const clearParry = (g: G) => {
-    stance = 0;
-    glinting = false;
-    coBeat(g, { beat: 'parryOff' });
+
+  const pickTargets = (f: Foot, g: G): Pizza[] => {
+    const ps = g.alivePizzas();
+    if (!ps.length) return [];
+    const first = laneOf(g, f) ?? [...ps].sort((p, q) => Math.abs(p.x - f.x) - Math.abs(q.x - f.x))[0];
+    const n = colossusBeam(heat(g), f.phase).pizzas;
+    // then the nearest ones to it, in table order, so the beam sweeps one way across the table
+    const rest = ps.filter((p) => p !== first).sort((p, q) => Math.abs(p.x - first.x) - Math.abs(q.x - first.x)).slice(0, n - 1);
+    const dir = rest.length ? Math.sign(rest[0].x - first.x) || 1 : 1;
+    return [first, ...rest.sort((p, q) => (p.x - q.x) * dir)];
   };
-  /** The glint grows over his toe, then a shield snaps up: smacks while it's up are parried. */
-  const glint = (f: Foot, g: G) => {
-    const warn = heat(g).windup(1.1);
-    glinting = true;
-    coBeat(g, { beat: 'glint', f, warn });
-    g.clock.after(warn * 1000, () => {
-      glinting = false;
-      coBeat(g, { beat: 'glintEnd' });
-      if (!f.alive || f.phase !== 2) return;
-      stance = 1.5;
-      // the shield swings up from below and locks in place with a flash
-      coBeat(g, { beat: 'shieldUp', f });
+
+  const clearMarks = () => {
+    for (const m of marks) m.gone(true);
+    marks = [];
+  };
+  /** The move is over: he's free to walk and dive again. */
+  const release = (f: Foot, g: G) => {
+    clearMarks();
+    slit?.destroy();
+    slit = null;
+    targets = [];
+    stage = 'idle';
+    f.puppet = false;
+    f.armor = armour(f);
+    beamT = colossusBeam(heat(g), f.phase).every;
+  };
+  const shut = (f: Foot, g: G) => {
+    if (stage === 'idle') return;
+    const was = stage;
+    release(f, g);
+    coBeat(g, was === 'open' ? { beat: 'shut', f } : { beat: 'snuffed', f });
+  };
+
+  /** The tell: he rears back and stokes the furnace; reticles on the pizzas it'll cross. */
+  const stoke = (f: Foot, g: G) => {
+    targets = pickTargets(f, g);
+    if (!targets.length) return;
+    const b = colossusBeam(heat(g), f.phase);
+    stage = 'stoke';
+    at = 0;
+    burn = b.warn;
+    f.puppet = true;
+    const sec = b.warn + b.burn + b.next * (targets.length - 1) + 1;
+    marks = targets.map((p) => mark(g, 'p_reticle', p.x, p.surfaceY - 30, sec, 0.75));
+    coBeat(g, { beat: 'stoke', f, warn: b.warn, targets });
+    bossMove(g, f, 'FURNACE BEAM', `His toe slit is about to open · smack it ${b.hits} times to slam it shut`);
+  };
+
+  /** The slit grinds open and the beam roars onto the first pizza; the slit is a target now. */
+  const open = (f: Foot, g: G) => {
+    const b = colossusBeam(heat(g), f.phase);
+    const p = targets[0];
+    if (!p || p.dead) return shut(f, g);
+    stage = 'open';
+    at = 0;
+    burn = b.burn;
+    f.armor = 0;
+    const pos = colossusSlitAt(f);
+    slit = hitProp(g, {
+      key: 'p_colossus_slit',
+      x: pos.x,
+      y: pos.y,
+      scale: (COLOSSUS_SLIT.hw * 2 * f.scale) / COLOSSUS_SLIT_TEX_W,
+      hits: b.hits,
+      contains: (x, y) => {
+        const c = colossusSlitAt(f);
+        return Math.abs(x - c.x) < COLOSSUS_SLIT.hw * f.scale + 34 && Math.abs(y - c.y) < COLOSSUS_SLIT.hh * f.scale + 46;
+      },
+      follow: () => (f.alive ? colossusSlitAt(f) : null),
+      badgeDy: -66,
+      hitSfx: 'sfx_colossus_slit',
+      clearSfx: 'sfx_colossus_backfire',
+      onHit: (left) => {
+        if (!f.alive) return;
+        const c = colossusSlitAt(f);
+        // a real smack on him, through the open slit: no armour, and crits and toppings count
+        g.combat.hitFoot(f, c.x, c.y);
+        coBeat(g, { beat: 'slitHit', f, x: c.x, y: c.y, left });
+      },
+      onClear: () => {
+        slit = null;
+        if (!f.alive || stage !== 'open') return;
+        release(f, g);
+        coBeat(g, { beat: 'backfire', f });
+        g.combat.damageFoot(f, f.maxHp * 0.035, 'BACKFIRE!');
+        if (!f.alive) return;
+        f.stun(1.5);
+        plateOff(f, g);
+      },
     });
+    coBeat(g, { beat: 'open', f, at: slit.at, p });
+    bossMove(g, f, 'FURNACE BEAM', 'The slit is open: smack it shut · every smack hits him in full while it\'s open');
   };
+
+  const beamTick = (f: Foot, g: G, dt: number) => {
+    if (stage === 'idle') {
+      // the furnace builds while he's free; it fires from a hover (never mid-dive, held, set-piece or stunned)
+      if (f.held || f.pinned || f.puppet || f.stunT > 0) return;
+      beamT -= dt;
+      if (beamT <= 0 && f.state === 'hover') stoke(f, g);
+      return;
+    }
+    // held in place while he fires, at his hover height
+    f.y += (f.hoverAt() - f.y) * Math.min(1, dt * 3);
+    at += dt;
+    if (stage === 'stoke') {
+      // a stun (a Peel Slam, a freeze) snuffs it before it fires
+      if (f.stunT > 0) return shut(f, g);
+      if (at >= burn) open(f, g);
+      return;
+    }
+    const p = targets[0];
+    if (!p) return shut(f, g);
+    if (at < burn && !p.dead) return;
+    if (!p.dead) {
+      coBeat(g, { beat: 'seared', f, p });
+      hitSoft(g, p, heat(g).slices(1), 'SEARED!', '#ffb347');
+    }
+    targets.shift();
+    marks.shift()?.gone(true);
+    while (targets.length && targets[0].dead) {
+      targets.shift();
+      marks.shift()?.gone(true);
+    }
+    if (!targets.length || !f.alive) return shut(f, g);
+    // it sweeps on to the next pizza, which burns a little shorter
+    const sweep = 0.45;
+    at = -sweep;
+    burn = colossusBeam(heat(g), f.phase).next;
+    coBeat(g, { beat: 'sweep', f, p: targets[0], sec: sweep });
+  };
+
   const sendSmith = (f: Foot, g: G) => {
     // the pizza furthest from him, so the blacksmith has a long way to swing
     const ps = g.alivePizzas().sort((p, q) => Math.abs(q.x - f.x) - Math.abs(p.x - f.x));
@@ -870,7 +1020,7 @@ const colossus = (): Brain<G> => {
     const s = smith;
     if (!s) {
       smithT -= dt;
-      if (smithT <= 0 && plates < MAX_PLATES) sendSmith(f, g);
+      if (smithT <= 0 && plates < MAX_RIVETS) sendSmith(f, g);
       return;
     }
     if (!s.alive) {
@@ -935,7 +1085,10 @@ const colossus = (): Brain<G> => {
       coBeat(g, { beat: 'blow', s, side: to.side });
       g.clock.after(110, () => {
         coBeat(g, { beat: 'blowHit', s, x: hitX, i });
-        if (i === 1) addPlate(f, g, to.side);
+        if (i !== 1 || !f.alive || f.phase < 3 || plates >= MAX_RIVETS) return;
+        setPlates(f, plates + 1);
+        coBeat(g, { beat: 'plateOn', f, side: to.side, left: plates });
+        bossMove(g, f, 'FRESH PLATE', 'Riveted armour: a crit, a Peel Slam or a backfire knocks it off');
       });
     };
     blow(0);
@@ -944,128 +1097,122 @@ const colossus = (): Brain<G> => {
     coBeat(g, { beat: 'smithLeave', s });
     g.clock.tween({ duration: 700, delay: 520, ease: 'Back.In', onComplete: () => s.destroy() });
   };
+  const start = once();
+  /** The card's numbers for a heat. */
+  const hitsOn = (h: HeatId) => colossusBeam(heatScale(h), 1).hits;
+  const mild = (h: HeatId, s: string) => (heatScale(h).rank === 0 ? `${s} (never its last on Mild)` : s);
 
   return {
-    names: ['IRON SHELL', 'PARRY', 'SHATTERED'],
+    names: ['RIVETED', 'SHEDDING', 'MELTDOWN'],
     info: [
-      'Small hits only chip his shell · keep smacking (crits crack it at once) until it breaks, then pile on',
-      'A big glint, then a shield snaps up · stop smacking while the shield is up',
-      'Blacksmiths swing in to rebuild his armour · smack them first; a crit or Peel Slam knocks each plate off',
+      'His toe slit opens and fires a heat beam at a pizza · smack the open slit to slam it shut; while it\'s open every smack hits him in full',
+      'His plates fall away and the beam sweeps across two pizzas · smack the slit shut before it sweeps on',
+      'Bare iron: blacksmiths rivet plates back on, the beam sweeps all three pizzas · smack the blacksmiths, and the slit shut',
     ],
     cards: [
       {
-        what: 'An iron shell: small hits only chip it',
-        hit: 'Keep smacking until it breaks (crits crack it at once)',
-        miss: 'His shell soaks up your damage',
-        show: [{ key: '@boss', label: 'Iron shell' }],
-      },
-      {
-        what: 'A big glint, then a shield snaps up',
-        hit: 'Smack him, but stop while the shield is up',
-        miss: 'Smacks into the shield are parried',
+        what: 'His toe slit opens and fires a heat beam at a pizza',
+        hit: (h) => `Smack the open slit ${hitsOn(h)} times to slam it shut`,
+        miss: (h) => mild(h, 'The pizza is seared and loses a slice'),
         show: [
-          { key: '@boss', label: 'Bare heel' },
-          { key: 'p_colossus_glint', label: 'Glint', watch: true },
-          { key: 'p_colossus_shield', label: 'Shield', watch: true },
+          { key: 'p_colossus_slit', label: 'Open slit', hits: (h) => h.hits(3) },
+          { key: 'p_colossus_beam', label: 'Heat beam', watch: true },
+          { key: '@foot:gus', label: 'Gladiator Gus', crew: true },
         ],
       },
       {
-        what: 'Blacksmiths swing in to rebuild his armour',
-        hit: 'Smack the blacksmiths before they reach him',
-        miss: 'A fresh plate goes on: only a crit or Peel Slam knocks it off',
+        what: 'His plates fall away: the beam sweeps across two pizzas',
+        hit: (h) => `Smack the slit ${hitsOn(h)} times before it sweeps on: while it's open, every smack hits him in full`,
+        miss: (h) => mild(h, 'Each pizza the beam crosses loses a slice'),
+        show: [
+          { key: 'p_colossus_slit', label: 'Open slit', hits: (h) => h.hits(3) },
+          { key: 'p_colossus_beam', label: 'Sweeping beam', watch: true },
+        ],
+      },
+      {
+        what: 'Bare iron: blacksmiths rivet plates back on, and the beam sweeps all three pizzas',
+        hit: 'Smack the blacksmiths before they reach him, and the slit shut',
+        miss: 'A fresh plate adds armour: a crit, a Peel Slam or a backfire knocks it off',
         show: [
           { key: '@foot:blacksmith', label: 'Blacksmith' },
+          { key: 'p_colossus_slit', label: 'Open slit', hits: (h) => h.hits(3) },
           { key: 'p_colossus_plate', label: 'Fresh plate', watch: true },
         ],
       },
     ],
+    upkeep: (f, _dt, g) => {
+      start(() => {
+        // (a start at a later phase has set his plates in onPhase already)
+        if (f.brain.plates === undefined) setPlates(f, COLOSSUS_PLATES);
+        entrance(g, f, {
+          sfx: 'sfx_colossus_enter',
+          quip: 'THE FURNACE WAKES!',
+          color: '#ffb347',
+          flash: [255, 170, 80],
+          ring: 0xff9a3d,
+          delay: 200,
+          ms: 820,
+          onLanded: () => f.alive && coBeat(g, { beat: 'wake', f }),
+        });
+      });
+    },
     onPhase: (f, ph, g) => {
+      shut(f, g);
+      const from = plates;
       if (ph === 2) {
-        // whatever shell is left falls away; the parry takes over
-        if (pieces > 0) coBeat(g, { beat: 'shatterAll', f });
-        pieces = 0;
-        f.armor = 2;
-        parryT = 2.5;
+        // his plates fall away: three at most stay on
+        setPlates(f, Math.min(plates, 3));
+        coBeat(g, { beat: 'shed', f, from, left: plates });
+        beamT = 2;
       }
-      if (ph === 3) {
-        clearParry(g);
-        // the armour shatters for good
-        f.armor = 0;
+      if (ph >= 3) {
+        // bare iron: every plate off, the furnace showing through the hoops
+        setPlates(f, 0);
+        if (from) coBeat(g, { beat: 'shed', f, from, left: 0 });
         f.enraged = true;
-        // every slab of plating bursts off him at once
-        coBeat(g, { beat: 'shattered', f });
         g.minionPool = ['stompalot'];
         smithT = 2.5;
+        beamT = 2.5;
       }
     },
     onSmacked: (f, g, x, y, dmg) => {
-      if (f.phase === 1 && pieces > 0) {
-        if (bigHit(g, dmg)) {
-          crack(f, g);
-          return false;
-        }
-        chips++;
-        coBeat(g, { beat: 'chip', x, y });
-        if (chips >= [3, 4, 5, 5, 6][heat(g).rank]) {
-          chips = 0;
-          crack(f, g);
-        } else if (g.clock.now > clangT) {
-          clangT = g.clock.now + 0.5;
-          coBeat(g, { beat: 'clang', x, y, label: 'CLANG!' });
-        }
-        return true;
+      if (stage === 'open') return false;
+      // a crit knocks a riveted plate off (phase 3)
+      if (f.phase >= 3 && plates && bigHit(g, dmg)) {
+        plateOff(f, g);
+        return false;
       }
-      if (f.phase === 2 && stance > 0) {
-        coBeat(g, { beat: 'parried', f, x, y });
-        return true;
-      }
-      if (f.phase >= 3 && plates) {
-        if (bigHit(g, dmg)) {
-          dropPlate(f, g);
-          return false;
-        }
-        if (g.clock.now > clangT) {
-          clangT = g.clock.now + 0.5;
-          coBeat(g, { beat: 'clang', x, y, label: 'CLANG! (crit or slam)' });
-        }
-        return true;
+      if (f.armor >= 3 && g.clock.now > clangT) {
+        clangT = g.clock.now + 0.6;
+        coBeat(g, { beat: 'clang', x, y });
       }
       return false;
     },
     update: (f, dt, g) => {
       if (!g.inWave()) {
-        clearParry(g);
+        shut(f, g);
         return;
       }
-      if (f.phase === 2) {
-        if (stance > 0) {
-          stance -= dt;
-          if (stance <= 0) coBeat(g, { beat: 'shieldDown' });
-        } else if (!glinting) {
-          parryT -= dt;
-          if (parryT <= 0) {
-            parryT = heat(g).cooldown(7);
-            glint(f, g);
-          }
-        }
-        coBeat(g, { beat: 'guardAt', f });
-      }
+      beamTick(f, g, dt);
       if (f.phase >= 3) {
-        // a Peel Slam knocks a plate off
+        // a Peel Slam knocks a riveted plate off
         if (g.peel.lastSlam !== lastSlam && g.clock.now - g.peel.lastSlam < 0.25) {
           lastSlam = g.peel.lastSlam;
-          if (plates) dropPlate(f, g);
+          plateOff(f, g);
         }
         smithTick(f, g, dt);
       }
     },
-    pierce: (f) => f.phase >= 3,
-    onDeath: (_f, g) => {
-      clearParry(g);
+    onDeath: (f, g) => {
+      clearMarks();
+      slit?.destroy();
+      slit = null;
+      stage = 'idle';
       dropLine(g);
       g.minionPool = null;
       if (smith?.alive) smith.die();
       smith = null;
+      coBeat(g, { beat: 'death', f });
     },
   };
 };
