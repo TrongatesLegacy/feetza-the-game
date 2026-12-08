@@ -5,5 +5,6 @@
  *  half height of its open mouth. */
 export const COLOSSUS_SLIT = { y: 222, hw: 56, hh: 13 };
 
-/** His riveted plates (the style's live parts plate0…plate5; the last ones go first). */
+/** His armour, in plates: six while his shell is whole, two to each of its three lames (the style's live parts
+ *  lame0…lame2: src/content/styleLive/bosses.ts folds them; the toe's go first). */
 export const COLOSSUS_PLATES = 6;

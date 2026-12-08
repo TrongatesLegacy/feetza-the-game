@@ -6,7 +6,7 @@ import { CX } from '../../art/feetCommon';
 import { type LiveFoot, type WorldEmitter, registerLive } from '../../game/liveKit';
 import { crand } from '../../systems/cosmeticRandom';
 import { type DoughLive, doughLive } from './dough';
-import { BIG_LOCKS } from '../style/bosses';
+import { BIG_LOCKS, CO_DOOR_PIVOT, CO_LAMES, CO_LIP_PIVOT } from '../style/bosses';
 import { drawFly } from '../style/pilot-bare';
 import { JELLY_TENTS, OOZE_RUNS } from '../style/bosses-4';
 import { DOUGH_CONTACT, DOUGH_STRAND, PENNANT, TICKET, saucerWithBeam } from '../style/bosses-3';
@@ -104,34 +104,67 @@ registerLive('trex', {
   },
 });
 
-// THE COLOSSUS: heavy (a slow, deep squash as he lands). His front is armour that folds: the furnace door, the toe
-// cheeks, the instep and the shaft plates, each hinged on its top edge (src/content/style/bosses.ts). When his slit
-// opens (f.brain.open: src/core/bosses/act1b.ts) the whole front folds up from the bottom in one ripple, each piece
-// tucking up under the one above, and shows the furnace; when it shuts it folds back down the same way. The plates
-// he sheds (f.brain.plates: fewer than six) fold up and stay up; a blacksmith's fresh plate folds back down glowing
-// forge-hot and cools. They rattle on their hinges as he lands. Embers rise from the slit, and from the gaps as
-// his plates fold away. Overheated, the iron glows from the sole up and steam vents from the frame.
+// THE COLOSSUS: heavy (a slow, deep squash as he lands). His front is a smooth shell of three lapped lames, the toe's
+// with the furnace door set in it, each lame hinged on its top edge and hung from the one above (src/content/style/
+// bosses.ts). When his slit opens (f.brain.open: src/core/bosses/act1b.ts) the whole front, door and toe included,
+// folds up in one piece under his collar, its rolled lower lip throwing a shadow into the furnace, and folds back down
+// when it shuts. The shell is his armour (f.brain.plates, six while whole), two plates to a lame, shed from the toe up:
+// one gone springs the toe lame (and its door) loose, lifted a little and askew; two fold it away up under the instep,
+// and so on up the boot. Bare iron (f.brain.bare, his last phases) each blacksmith's plate is a whole lame folding
+// back down from the collar forge-hot, throwing sparks, and cooling (the shaft's first, the toe and its door last).
+// They rattle on their hinges as he lands. Embers rise from the slit, and from the furnace as the shell folds away.
+// Overheated, the iron glows from the sole up and steam vents from the seams.
 const CO_PLATE_N = 6;
-/** Each folding piece, bottom first, and its row (0 the door … 3 the shaft): the ripple runs up the rows. */
-const CO_FOLD: [string, number][] = [['door', 0], ['plate4', 1], ['plate5', 1], ['plate2', 2], ['plate3', 2], ['plate0', 3], ['plate1', 3]];
-/** How far a piece folds (its height left: a folded plate is a thin lame tucked under its hinge). */
+/** The front's hinge as one piece: the top of the shaft lame, under the collar. */
+const CO_HINGE = CO_LAMES[0].pivot[1];
+/** How far a shed lame folds (its height left: a thin strip tucked up under the one above), how far the whole front
+ *  folds when the slit opens (a band of solid iron under the collar), and how far a lame sprung loose (one plate of
+ *  its two gone) lifts. */
 const CO_FOLDED = 0.1;
+const CO_OPEN = 0.3;
+const CO_SPRUNG = 0.3;
+/** How far a sprung lame hangs askew (radians). */
+const CO_ASKEW = 0.05;
+/** The boot's half width down its height (design y, half width), and the design y where each lame is widest: a
+ *  folding lame narrows to fit the boot where it has ridden up to, so it never sticks out past the silhouette. */
+const CO_HALF_W: [number, number][] = [[14, 62], [60, 64], [90, 68], [116, 80], [146, 100], [170, 114], [196, 115], [230, 108], [254, 60]];
+const CO_WIDEST = [98, 165, 196];
+const coHalfW = (y: number): number => {
+  const w = CO_HALF_W;
+  if (y <= w[0][0]) return w[0][1];
+  for (let i = 1; i < w.length; i++) if (y <= w[i][0]) return w[i - 1][1] + ((w[i][1] - w[i - 1][1]) * (y - w[i - 1][0])) / (w[i][0] - w[i - 1][0]);
+  return w[w.length - 1][1];
+};
+
+/** Where lame t (0 the shaft … 2 the toe) sits with this many plates on: 0 down, CO_SPRUNG sprung loose, 1 folded up. */
+function coLameTo(t: number, plates: number, bare: boolean): number {
+  // bare iron: a blacksmith's plate is a whole lame, hung back on from the collar down
+  if (bare) return t < plates ? 0 : 1;
+  const on = Math.max(0, Math.min(2, plates - 2 * t));
+  return on === 2 ? 0 : on === 1 ? CO_SPRUNG : 1;
+}
+const smooth = (x: number) => x * x * (3 - 2 * x);
+const CO_LAME_NAMES = CO_LAMES.map((_, i) => `lame${i}`);
+/** Every folding part (all sway parts, so each image hangs from its pivot; the tick places them). */
+const CO_PART_NAMES = ['lip', 'door', ...CO_LAME_NAMES, ...CO_LAMES.map((_, i) => `lameHot${i}`)];
 
 registerLive('colossus', {
   glow: { rate: 0.5, depth: 0.45, base: 0.5 },
   heat: {},
   rig: { swing: 0.45, squash: 0.8, breath: 0.6 },
-  sway: Object.fromEntries(CO_FOLD.map(([name], i) => [name, { k: 150, c: 7, gain: 0.25, idle: 0.01, flop: i % 2 ? -0.7 : 0.7 }])),
+  sway: Object.fromEntries(CO_PART_NAMES.map((name, i) => [name, { k: 150, c: 7, gain: name === 'door' ? 0.25 : 0.12, idle: 0.006, flop: i % 2 ? -0.7 : 0.7 }])),
   setup: (k) => ({
     steam: steamEm(k),
-    embers: k.emitter({ frame: 'ember', add: true, drag: 0.6, max: 60 }),
+    embers: k.emitter({ frame: 'ember', add: true, drag: 0.6, max: 70 }),
     dust: k.emitter({ frame: 'puff', curl: 30, drag: 1.5, below: true, max: 80 }),
     grit: k.emitter({ frame: 'flake', drag: 0.4, max: 50 }),
-    /** The front's fold drive (0 shut … 1 open), and each shed plate's own fold. */
+    /** The front's fold drive (0 shut … 1 open); each lame's own fold, where it's headed and how hot it is. */
     front: 0,
-    shed: Object.fromEntries(CO_FOLD.map(([n]) => [n, 0])) as Record<string, number>,
-    hot: Object.fromEntries(CO_FOLD.map(([n]) => [n, 0])) as Record<string, number>,
-    plates: CO_PLATE_N,
+    shed: CO_LAMES.map(() => 0),
+    to: CO_LAMES.map(() => 0),
+    hot: CO_LAMES.map(() => 0),
+    /** Each part image's own scale and x as placed (src/game/liveKit.ts), before the fold changes them. */
+    base: {} as Record<string, { k: number; x: number }>,
   }),
   tick(k, dt, st) {
     const { steam, embers, dust, grit } = st;
@@ -139,36 +172,88 @@ registerLive('colossus', {
     const brain = (k.f as { brain?: Record<string, number | boolean> }).brain;
     // his plates and his slit, as the fight has them (a peel or the style sheet: all on, shut)
     const plates = Math.max(0, Math.min(CO_PLATE_N, Number(brain?.plates ?? CO_PLATE_N)));
+    const bare = !!brain?.bare;
     const open = !!brain?.open;
-    // a fresh plate (more than before) folds down hot
-    if (plates > st.plates) for (let i = st.plates; i < plates; i++) st.hot[`plate${i}`] = 1;
-    st.plates = plates;
-    // the front folds up (or back down) over about two thirds of a second, the ripple running up from the door
+    // the front folds up (or back down) in one piece over about two thirds of a second
     st.front += Math.sign((open ? 1 : 0) - st.front) * Math.min(Math.abs((open ? 1 : 0) - st.front), dt * 1.6);
-    let gap = 0;
-    for (const [name, row] of CO_FOLD) {
+    const so = 1 - (1 - CO_OPEN) * smooth(st.front);
+    // (design y to the image's place: liveKit places parts this way)
+    const ly = (y: number) => (y - k.f.meta.footHeight) * s;
+    const part = (name: string) => {
       const img = k.swayImg(name);
+      if (img) st.base[name] ??= { k: img.scaleX, x: img.x };
+      return img;
+    };
+    // each lame hangs from the one above, at its place on it (a folded lame carries the ones below it up with it)
+    let top = CO_HINGE;
+    let gap = 0;
+    let toe = { top, sy: 1, fx: 1, rot: 0, x: 0, y: 0 };
+    for (let t = 0; t < CO_LAMES.length; t++) {
+      const hinge = CO_LAMES[t].pivot[1];
+      if (t) top += (hinge - CO_LAMES[t - 1].pivot[1]) * toe.sy;
+      const to = coLameTo(t, plates, bare);
+      // a blacksmith's fresh lame folds down forge-hot
+      if (bare && to < st.to[t]) st.hot[t] = 1;
+      st.to[t] = to;
+      st.shed[t] += Math.sign(to - st.shed[t]) * Math.min(Math.abs(to - st.shed[t]), dt * 2.5);
+      const e = smooth(st.shed[t]);
+      gap += e;
+      const sy = so * (1 - (1 - CO_FOLDED) * e);
+      // narrowed to fit the boot where its widest part has ridden up to
+      const fx = Math.min(1, coHalfW(top + (CO_WIDEST[t] - hinge) * sy) / coHalfW(CO_WIDEST[t]));
+      const img = part(CO_LAME_NAMES[t]);
+      toe = { top, sy, fx, rot: 0, x: 0, y: ly(top) };
       if (!img) continue;
-      const i = name === 'door' ? -1 : Number(name.slice(5));
-      // a shed plate folds up on its own and stays up
-      const shedTo = i >= plates ? 1 : 0;
-      st.shed[name] += Math.sign(shedTo - st.shed[name]) * Math.min(Math.abs(shedTo - st.shed[name]), dt * 2.5);
-      const ripple = Math.max(0, Math.min(1, st.front * 1.6 - row * 0.2));
-      const fold = Math.max(ripple, st.shed[name]);
-      const e = fold * fold * (3 - 2 * fold);
-      img.scaleY = img.scaleX * (1 - (1 - CO_FOLDED) * e);
-      // folding away from the light it darkens; a fresh plate glows forge-hot and cools
-      st.hot[name] = Math.max(0, st.hot[name] - dt / 1.5);
-      const h = st.hot[name];
-      const d = 1 - 0.35 * e;
-      img.setTint((Math.round(255 * d) << 16) | (Math.round((255 - 110 * h) * d) << 8) | Math.round((255 - 200 * h) * d));
-      if (name !== 'door') gap += e;
+      const b = st.base[CO_LAME_NAMES[t]];
+      img.y = ly(top);
+      img.scaleX = b.k * fx;
+      img.scaleY = b.k * sy;
+      // a lame sprung loose hangs askew on its hinge
+      img.rotation += CO_ASKEW * Math.max(0, 1 - Math.abs(st.shed[t] - CO_SPRUNG) / CO_SPRUNG) * (t % 2 ? -1 : 1);
+      toe.rot = img.rotation;
+      toe.x = img.x;
+      // folding away from the light it darkens
+      const d = Math.round(255 * (1 - 0.3 * Math.max(e, 1 - so)));
+      img.setTint((d << 16) | (d << 8) | d);
+      // a fresh lame glows forge-hot (a hot copy laid over it, fading out) and cools
+      st.hot[t] = Math.max(0, st.hot[t] - dt / 2.2);
+      const h = st.hot[t];
+      const heat = part(`lameHot${t}`);
+      if (heat) {
+        heat.y = img.y;
+        heat.scaleX = img.scaleX;
+        heat.scaleY = img.scaleY;
+        heat.rotation = img.rotation;
+        heat.setAlpha(h);
+      }
+      // and throws sparks off its lower edge as it's hammered home
+      if (h > 0.4)
+        embers.rate(`hot${t}`, 40 * h, dt, () => {
+          embers.emit(CX + pm() * 100, top + (t === 2 ? 90 : 70) * sy, { vx: pm() * 160, vy: -90 - R() * 140, life: 0.5 + R() * 0.4, r0: 3.5 * s, r1: 1 * s, a: 1, tint: R() < 0.5 ? 0xffe08a : 0xff8a2a, grav: 500, fade: 0.1 });
+        });
     }
-    // embers rise from the slit, and through the gaps as the plates fold away
-    const bare = gap / CO_PLATE_N;
-    embers.rate('slit', 2.5 + bare * 6 + st.front * 6, dt, () => {
-      const g = bare > 0 && R() < bare;
-      embers.emit(g ? CX + pm() * 180 : CX + pm() * 100, g ? 60 + R() * 150 : 222, { vx: pm() * 40, vy: -60 - R() * 90, life: 0.9 + R() * 0.7, r0: 4 * s, r1: 1.5 * s, a: 0.95, tint: R() < 0.5 ? 0xffb347 : 0xff6a1a, fade: 0.1 });
+    // the furnace door is set in the toe lame and the rolled lip is its lower edge: they move with it as one piece
+    const toeHinge = CO_LAMES[2].pivot[1];
+    for (const [name, at] of [['door', CO_DOOR_PIVOT[1]], ['lip', CO_LIP_PIVOT[1]]] as const) {
+      const img = part(name);
+      if (!img) continue;
+      const b = st.base[name];
+      const dd = (at - toeHinge) * toe.sy * s;
+      img.x = toe.x - Math.sin(toe.rot) * dd;
+      img.y = toe.y + Math.cos(toe.rot) * dd;
+      img.rotation = toe.rot;
+      img.scaleX = b.k * toe.fx;
+      img.scaleY = b.k * toe.sy;
+      if (name === 'door') {
+        const d = Math.round(255 * (1 - 0.3 * Math.max(smooth(st.shed[2]), 1 - so)));
+        img.setTint((d << 16) | (d << 8) | d);
+      } else img.setAlpha(smooth(Math.min(1, st.front * 3)));
+    }
+    // embers rise from the slit, and from the furnace as the shell folds away
+    const bareness = Math.max(gap / CO_LAMES.length, st.front);
+    embers.rate('slit', 2.5 + bareness * 9, dt, () => {
+      const g = bareness > 0 && R() < bareness;
+      embers.emit(g ? CX + pm() * 120 : CX + pm() * 100, g ? 150 + R() * 90 : 222, { vx: pm() * 40, vy: -70 - R() * 100, life: 0.9 + R() * 0.8, r0: 4.5 * s, r1: 1.5 * s, a: 0.95, tint: R() < 0.5 ? 0xffb347 : 0xff6a1a, fade: 0.1 });
     });
     landDust(k, dust, 18, [0x8a8070, 0x6a6258, 0xa89a88], 266, 110, 1.3);
     if (k.landed)

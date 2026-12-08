@@ -752,10 +752,11 @@ const iceskate = (): Brain<G> => {
 };
 
 // ——— Stage 5 boss: THE COLOSSUS ———
-// A towering hollow iron boot of riveted plates with a furnace in its toe. To fire, his whole front folds up (the
-// door with its slit and the plates over it) and a heat beam roars out of the furnace across the pizzas; smacking the
-// open furnace slams it shut (a backfire into him), and while it's open his armour is nothing. His plates are his
-// armour: they fold up for good phase by phase; in his last phase blacksmiths rivet fresh ones back down.
+// A towering hollow iron boot, one smooth riveted shell with a furnace in its toe. To fire, his whole front folds up
+// (the door with its slit and the shell over it) and a heat beam roars out of the furnace across the pizzas; smacking
+// the open furnace slams it shut (a backfire into him), and while it's open his armour is nothing. His shell is his
+// armour, six plates' worth (two to each of its three lames): it folds away for good phase by phase; in his last phase
+// blacksmiths rivet fresh plates back down, a whole lame each (f.brain.bare).
 
 export { COLOSSUS_PLATES, COLOSSUS_SLIT };
 
@@ -779,9 +780,9 @@ export type ColossusBeat<F = FootState, P = PizzaState> =
   | { beat: 'backfire'; f: F }
   /** The beam ran its course (or the fight moved on): the slit clanks shut. */
   | { beat: 'shut'; f: F }
-  /** His plates: one blown or knocked up out of the way (`left` still down), several folded up for good as a phase
-   *  begins (`from` → `left`), a fresh one riveted down by a blacksmith on `side`. The live art folds them to
-   *  f.brain.plates; these are the moments. */
+  /** His shell's plates: one blown or knocked up out of the way (`left` still down), several folded up for good as a
+   *  phase begins (`from` → `left`), a fresh one riveted down by a blacksmith on `side`. The live art folds his shell
+   *  to f.brain.plates; these are the moments. */
   | { beat: 'plateOff'; f: F; left: number }
   | { beat: 'shed'; f: F; from: number; left: number }
   | { beat: 'plateOn'; f: F; side: number; left: number }
@@ -1122,8 +1123,8 @@ const colossus = (): Brain<G> => {
     names: ['RIVETED', 'SHEDDING', 'MELTDOWN', 'FURNACE ROAR'],
     info: [
       'His toe slit opens and fires a heat beam at a pizza · smack the open slit to slam it shut; while it\'s open every smack hits him in full',
-      'His plates fall away and the beam sweeps across two pizzas · smack the slit shut before it sweeps on',
-      'Bare iron: blacksmiths rivet plates back on, the beam sweeps all three pizzas · smack the blacksmiths, and the slit shut',
+      'His shell folds away and the beam sweeps across two pizzas · smack the slit shut before it sweeps on',
+      'Bare iron: blacksmiths rivet his shell back on, the beam sweeps all three pizzas · smack the blacksmiths, and the slit shut',
       'His furnace roars: the beam comes sooner and he moves faster · keep the slit shut and the blacksmiths down',
     ],
     cards: [
@@ -1138,7 +1139,7 @@ const colossus = (): Brain<G> => {
         ],
       },
       {
-        what: 'His plates fall away: the beam sweeps across two pizzas',
+        what: 'His shell folds away: the beam sweeps across two pizzas',
         hit: (h) => `Smack the slit ${hitsOn(h)} times before it sweeps on: while it's open, every smack hits him in full`,
         miss: (h) => sear(h, 'Each pizza the beam crosses loses'),
         show: [
@@ -1147,7 +1148,7 @@ const colossus = (): Brain<G> => {
         ],
       },
       {
-        what: 'Bare iron: blacksmiths rivet plates back on, and the beam sweeps all three pizzas',
+        what: 'Bare iron: blacksmiths rivet his shell back on, and the beam sweeps all three pizzas',
         hit: 'Smack the blacksmiths before they reach him, and the slit shut',
         miss: 'A fresh plate adds armour: a crit, a Peel Slam or a backfire knocks it off',
         show: [
@@ -1167,6 +1168,8 @@ const colossus = (): Brain<G> => {
       start(() => {
         // (a start at a later phase has set his plates in onPhase already)
         if (f.brain.plates === undefined) setPlates(f, COLOSSUS_PLATES);
+        // he hangs a little lower than a boss's usual, so his collar clears the top of the screen too
+        f.hoverY = f.showAllY() + 22;
         entrance(g, f, {
           sfx: 'sfx_colossus_enter',
           quip: 'THE FURNACE WAKES!',
@@ -1190,7 +1193,9 @@ const colossus = (): Brain<G> => {
       }
       if (ph >= 3 && !bare) {
         bare = true;
-        // bare iron (phase 3, or a later start): every plate off, the furnace showing through the hoops
+        // bare iron (phase 3, or a later start): every plate off, the furnace showing through the open shell (the live
+        // art reads f.brain.bare: from now on each plate is a whole lame)
+        f.brain.bare = true;
         setPlates(f, 0);
         if (from) coBeat(g, { beat: 'shed', f, from, left: 0 });
         g.minionPool = ['stompalot'];

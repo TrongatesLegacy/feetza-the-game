@@ -404,23 +404,41 @@ function chunk(): HTMLCanvasElement {
 }
 
 
-/** A freshly forged armour plate (the Colossus's blacksmiths rivet them on; its phase card shows one): brighter steel with rivets and a hot rim. */
+/** A freshly forged plate of the Colossus's shell (his blacksmiths rivet them on; its phase card shows one): a curved
+ *  lame of brighter steel, glowing forge-hot along its lower edge, with a row of rivets along it. */
 function plate(): HTMLCanvasElement {
   const [c, ctx] = makeCanvas(130, 110);
-  roundRect(ctx, 10, 10, 110, 90, 22);
-  ctx.fillStyle = lin(ctx, 10, 10, 120, 100, [[0, '#eef2f6'], [0.4, '#a9b2bd'], [1, '#5b636e']]);
-  ctx.fill();
-  ink(ctx, 6);
-  roundRect(ctx, 20, 20, 90, 70, 14);
-  ink(ctx, 4, '#ff9a3d');
-  for (const [x, y] of [[26, 26], [104, 26], [26, 84], [104, 84]] as const) {
+  const lame = () => {
     ctx.beginPath();
-    ctx.arc(x, y, 6, 0, Math.PI * 2);
-    ctx.fillStyle = rad(ctx, x, y, 6, [[0, '#ffffff'], [1, '#6d7480']]);
+    ctx.moveTo(10, 24);
+    ctx.quadraticCurveTo(65, 44, 120, 24);
+    ctx.lineTo(123, 70);
+    ctx.quadraticCurveTo(65, 98, 7, 70);
+    ctx.closePath();
+  };
+  lame();
+  ctx.fillStyle = lin(ctx, 10, 20, 110, 96, [[0, '#eef2f6'], [0.4, '#a9b2bd'], [0.75, '#6b5a52'], [1, '#c8551a']]);
+  ctx.fill();
+  // forge-hot along its lower edge
+  ctx.save();
+  lame();
+  ctx.clip();
+  ctx.fillStyle = lin(ctx, 0, 92, 0, 52, [[0, 'rgba(255,170,70,0.9)'], [1, 'rgba(255,120,40,0)']]);
+  ctx.fillRect(0, 40, 130, 60);
+  ctx.restore();
+  lame();
+  ink(ctx, 6);
+  // a row of rivets along the lower edge
+  for (const t of [0.12, 0.31, 0.5, 0.69, 0.88]) {
+    const x = (1 - t) ** 2 * 14 + 2 * (1 - t) * t * 65 + t ** 2 * 116;
+    const y = (1 - t) ** 2 * 64 + 2 * (1 - t) * t * 90 + t ** 2 * 64;
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = rad(ctx, x, y, 5, [[0, '#ffffff'], [1, '#6d7480']]);
     ctx.fill();
-    ink(ctx, 2.5);
+    ink(ctx, 2.2);
   }
-  shine(ctx, 46, 36, 22, 8, 0.55);
+  shine(ctx, 40, 40, 22, 6, 0.55, -0.2);
   return c;
 }
 
