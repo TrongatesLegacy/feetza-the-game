@@ -1,13 +1,13 @@
 // Dev: the topping cards' art sheet (?dev&cards, or the floating "🃏 Cards" dev button): every card with art, large and
 // alive (the Legendary's tilt follows the pointer; &tilt=x,y holds it), at the shop's narrowest and widest windows,
-// and its chip crop; the cards with no art counted. `&only=salt,zap` picks cards; `&still` holds them still.
+// its chip crop and its Your Toppings strip and banner (a Legendary's full-art row); the cards with no art counted. `&only=salt,zap` picks cards; `&still` holds them still.
 // F.cardSheet() opens it from the console.
 
 import { CARD_FRAME, CARD_SAFE } from './art/scene/card';
 import { UPGRADE_BY_ID } from './content/toppingData';
 import { RARITY_DEFS, Rarity } from './data/upgrades';
 import { cardArt, cardArtAudit, cardArtIds, cardScene } from './game/cardArt';
-import { cartSetTilt, toppingArt } from './ui/cardArt';
+import { type CardArtMode, cartSetTilt, toppingArt } from './ui/cardArt';
 import { toppingCardSample } from './ui/ui';
 
 const CSS = `
@@ -38,7 +38,7 @@ function figure(cap: string, el: HTMLElement): HTMLElement {
   return f;
 }
 
-function sized(id: string, mode: 'window' | 'full' | 'chip', w: number, h: number, host?: HTMLElement): HTMLElement {
+function sized(id: string, mode: CardArtMode, w: number, h: number, host?: HTMLElement): HTMLElement {
   const box = host ?? document.createElement('div');
   box.className = `${box.className} cs-big`.trim();
   box.style.width = `${w}px`;
@@ -116,6 +116,20 @@ export async function openCardSheet(): Promise<void> {
       row.append(figure('narrow card', sized(id, 'full', 190, 300)), figure('wide card', sized(id, 'full', 330, 290)), figure('tip window', sized(id, 'window', 200, 58)));
     }
     row.append(figure('chip 42', sized(id, 'chip', 42, 42)), figure('chip 64', sized(id, 'chip', 64, 64)));
+    // Your Toppings' rows: a phone's strip (8em by a 41–54 px row) and a desktop's banner, fading out as in the list
+    const strip = (w: number, h: number, mask: string) => {
+      const b = sized(id, 'strip', w, h);
+      b.style.background = '#fffaf0';
+      b.querySelector<HTMLElement>('.cart')!.style.maskImage = mask;
+      return b;
+    };
+    row.append(
+      figure('strip 65×41', strip(65, 41, 'linear-gradient(90deg, #000 78%, transparent)')),
+      figure('strip 65×54', strip(65, 54, 'linear-gradient(90deg, #000 78%, transparent)')),
+      figure('banner 216×100', strip(216, 100, 'linear-gradient(90deg, #000 34%, rgba(0, 0, 0, 0.55) 58%, transparent 88%)')),
+    );
+    // a Legendary's row is full art: the whole row, a phone's and a desktop's
+    if (u.rarity === Rarity.Legendary) row.append(figure('row fill 619×41', sized(id, 'fill', 619, 41)), figure('row fill 638×100', sized(id, 'fill', 638, 100)));
     card.append(row);
     body.append(card);
   }

@@ -139,12 +139,55 @@
   border-radius: inherit;
   box-shadow: inset 0 0 0 0.2em var(--rc), inset 0 0.4em 0.7em rgba(0, 0, 0, 0.35);
 }
-/* the shop's topping list: a chip cropped to the scene's focus */
-.ytop > .cart-chip {
-  width: 2.6em;
-  height: 2.6em;
+/* Your Toppings' rows: the art at the row's full height, cropped round the scene's focus ('strip', a still). A row
+   picks its shape by its own size (ytopFit in src/ui/ui.ts): a compact strip beside the text with a soft fade edge,
+   or, on a row big enough (.wide: a desktop's two columns), a banner across the left of the row that fades out
+   before the text. A topping without art has the same shape: its icon on a soft backdrop in its rarity's colour. */
+/* (the row's inner corners) */
+.ytop > .cart { border-radius: 0.25em 0.64em 0.64em 0.25em / 0.64em; }
+.ytop > .cart-strip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--ytop-art);
+  -webkit-mask-image: linear-gradient(90deg, #000 78%, transparent);
+  mask-image: linear-gradient(90deg, #000 78%, transparent);
+}
+/* (the banner: solid over its first third, gone before the text starts) */
+.ytop.wide > .cart-strip {
+  -webkit-mask-image: linear-gradient(90deg, #000 34%, rgba(0, 0, 0, 0.55) 58%, transparent 88%);
+  mask-image: linear-gradient(90deg, #000 34%, rgba(0, 0, 0, 0.55) 58%, transparent 88%);
+}
+.ytop.used > .cart-strip { filter: saturate(0.45); opacity: 0.8; }
+/* a Legendary row is full art (its card is): the scene under the whole row ('fill'), the text on a cream plaque in the
+   same place as the other rows' text, as the Legendary card's plaque; a phone's short row, a stronger one */
+.ytop.full-art { background: #170a05; }
+.ytop > .cart-fill { position: absolute; inset: 0; }
+.ytop.used > .cart-fill { filter: saturate(0.45); }
+.ytop.full-art > .tx {
+  position: relative;
+  margin: -0.15em -0.35em -0.15em -0.5em;
+  padding: 0.15em 0.35em 0.15em 0.5em;
   border-radius: 0.6em;
-  box-shadow: 0 0 0 0.12em var(--ink), inset 0 0 0 0.16em var(--rc);
+  background: rgba(255, 250, 236, 0.95);
+  box-shadow: inset 0 0 0 0.1em color-mix(in srgb, var(--rc) 70%, #8a5a00), 0 0.2em 0.6em rgba(0, 0, 0, 0.45);
+}
+.ytop.full-art.wide > .tx { background: linear-gradient(rgba(255, 250, 236, 0.9), rgba(246, 228, 190, 0.9)); }
+.cart-strip.no-art {
+  --ix: 50%;
+  background: radial-gradient(ellipse at var(--ix) 50%, #fffdf6 0%, color-mix(in srgb, var(--rc) 22%, #fffaf0) 30%, color-mix(in srgb, var(--rc) 38%, #f6e6c8) 70%, color-mix(in srgb, var(--rc) 50%, #d8b88a) 100%);
+}
+.ytop.wide > .cart-strip.no-art { --ix: 30%; }
+.cart-strip.no-art > .icon {
+  position: absolute;
+  top: 50%;
+  left: var(--ix);
+  transform: translate(-50%, -50%);
+  font-size: 2.6em;
+  line-height: 1;
+  font-family: system-ui, 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
+  filter: drop-shadow(0 0.06em 0 rgba(42, 24, 16, 0.45));
 }
 
 /* the card's number key (1–6 to buy) stays over its window, on a small chip */

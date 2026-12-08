@@ -266,8 +266,8 @@ export function paintCardShade(spec: CardSceneSpec, k = 4): HTMLCanvasElement | 
 // ——— small sizes ———
 
 /** The box (card units) a small size shows: `aspect` (w/h) round the scene's focus, as big as its radius needs and
- * no bigger than the frame, moved inside the frame. */
-export function focusCrop(spec: CardSceneSpec, aspect: number): Box {
+ * no bigger than the frame, moved inside the frame. The focus sits `lead` of the way across (½: centred). */
+export function focusCrop(spec: CardSceneSpec, aspect: number, lead = 0.5): Box {
   const F = frameOf(spec);
   const { x, y, r } = spec.focus;
   // the radius fits the crop's short side
@@ -276,10 +276,16 @@ export function focusCrop(spec: CardSceneSpec, aspect: number): Box {
   const k = Math.min(1, F.w / w, F.h / h);
   w *= k;
   h *= k;
-  const cx = Math.max(w / 2, Math.min(F.w - w / 2, x));
-  const cy = Math.max(h / 2, Math.min(F.h - h / 2, y));
-  return { x: cx - w / 2, y: cy - h / 2, w, h };
+  return { x: Math.max(0, Math.min(F.w - w, x - w * lead)), y: Math.max(0, Math.min(F.h - h, y - h / 2)), w, h };
 }
+
+/** Where a strip's focus sits across it: centred on a strip up to about 1.6:1; further left the wider it is, to about
+ * 0.3 of the way on a banner of 2.3:1 or more (a banner fades out to its right, under the text beside it). */
+export const stripLead = (aspect: number): number => Math.max(0.3, Math.min(0.5, 0.5 - (aspect - 1.6) * 0.3));
+
+/** A strip or a banner at a list row's full height (any aspect): the focus's height, widened sideways as the aspect
+ * allows (more of the scene round the focus, not a closer crop), the focus where stripLead puts it. */
+export const stripCrop = (spec: CardSceneSpec, aspect: number): Box => focusCrop(spec, aspect, stripLead(aspect));
 
 /** The screen's size (for a scene painted in screen space and cropped into a card: kitCrop's boxes). */
 export const SCREEN = { w: W, h: H } as const;

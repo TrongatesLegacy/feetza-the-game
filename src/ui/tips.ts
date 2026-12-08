@@ -92,6 +92,9 @@ function showTip(el: HTMLElement): void {
   box.classList.add(above ? 'above' : 'below');
 }
 
+/** Show an element's tip or card as a tap would (dev: F.tipCard; a headless page can't hover). */
+export const showTipOn = (el: HTMLElement): void => showTip(el);
+
 export function installTips(): void {
   adoptAll(document.body);
   new MutationObserver((list) => {

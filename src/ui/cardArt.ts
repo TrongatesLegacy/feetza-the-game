@@ -4,19 +4,29 @@
 //
 // - 'window': the framed window of a Common, Rare or Epic card (and a small card's window for any rarity), the scene
 //   covering it round its safe area. 'full': a Legendary card's whole face. 'chip': a small square, cropped to the
-//   scene's focus (the part that reads small), a still.
+//   scene's focus (the part that reads small), a still. 'strip': a list row's art at the row's full height, any
+//   aspect (a compact strip beside the text, or a wide banner fading out under it): the focus's height, widened
+//   sideways as the aspect allows (stripCrop), a still. 'fill': a Legendary's list row, full art as its card is: the
+//   whole row is its scene (out of focus behind, as an ambient backdrop), the focus sharp across the row's left part
+//   (FILL_SHARP), fading into it, a still; the row puts its text on a plaque over it.
 // - Motion by rarity (the scene's `motion`): a still pops when bought (cartPop); an idle loop, always moving, or
 //   layered with tilt (the pointer or a finger over the card; the phone's tilt only when Settings → Graphics asks for
 //   it). Only cards on screen and on the top window animate: off screen, under another window, in a hidden tab or
 //   with reduced motion they hold still (one rAF loop for every card, stopped when none moves).
 
-import { CARD_SAFE, focusCrop, frameOf } from '../art/scene/card';
+import { CARD_SAFE, focusCrop, frameOf, stripCrop } from '../art/scene/card';
 import { type CardArt, type CardHooks, type CardSprite, cardArt, cardArtNow, cardLiveFn, cardScene, hasCardArt } from '../game/cardArt';
 import { crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
 import './cardArt.css';
 
-export type CardArtMode = 'window' | 'full' | 'chip';
+export type CardArtMode = 'window' | 'full' | 'chip' | 'strip' | 'fill';
+/** The modes shown as stills, cropped to the focus (small sizes and list rows: nothing in a list moves). */
+const STILL_MODES: readonly CardArtMode[] = ['chip', 'strip', 'fill'];
+/** A 'fill''s sharp part: up to this many times its height wide (about the left part a list row keeps clear of its
+ * text, on a phone's row and a desktop's), then a feather of FILL_FEATHER heights into the backdrop. */
+const FILL_SHARP = 2;
+const FILL_FEATHER = 0.45;
 
 const reduced = (): boolean => save.settings.reducedMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 /** Device pixels per CSS pixel the art is drawn at (capped: a card is small). */
@@ -95,9 +105,9 @@ function onTop(el: HTMLElement): boolean {
   return all[all.length - 1] === scr;
 }
 
-/** Does this card's art move now? (a bought card, a chip, reduced motion, off screen, under a window, in a hidden tab:
+/** Does this card's art move now? (a bought card, a chip or a list row, reduced motion, off screen, under a window, in a hidden tab:
  *  a still) */
-const moving = (s: Shown): boolean => !!s.hooks && s.mode !== 'chip' && s.onScreen && s.el.isConnected && !document.hidden && !reduced() && !s.el.closest('.sold') && onTop(s.el);
+const moving = (s: Shown): boolean => !!s.hooks && !STILL_MODES.includes(s.mode) && s.onScreen && s.el.isConnected && !document.hidden && !reduced() && !s.el.closest('.sold') && onTop(s.el);
 
 function kick(): void {
   if (raf) return;
@@ -197,11 +207,12 @@ if (typeof window !== 'undefined' && save.settings.cardTilt)
 // ——— drawing ———
 
 /** The scene's box (card units) a w × h element shows: covering it round the safe area's centre ('window', 'full'),
- *  or the focus ('chip'). */
+ *  or the focus ('chip', 'strip'). */
 function viewBox(s: Shown, w: number, h: number): { x: number; y: number; w: number; h: number } {
   const spec = s.art!.spec;
   const F = frameOf(spec);
   if (s.mode === 'chip') return focusCrop(spec, w / h);
+  if (s.mode === 'strip') return stripCrop(spec, w / h);
   const k = Math.max(w / F.w, h / F.h);
   const vw = w / k;
   const vh = h / k;
@@ -227,6 +238,7 @@ function draw(s: Shown): void {
   const ctx = s.canvas.getContext('2d')!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cw, ch);
+  if (s.mode === 'fill') return drawFill(ctx, art, cw, ch);
   const vb = viewBox(s, w, h);
   const k = cw / vb.w;
   // a still (a chip, reduced motion, nothing moving), drawn smooth; a moving frame a little cheaper
@@ -291,10 +303,51 @@ function draw(s: Shown): void {
   }
 }
 
+/** 'fill': the whole scene covering the element, blurred and a little darker (the ambient backdrop), then the focus
+ * sharp over its left part, feathered into it on its right. */
+function drawFill(ctx: CanvasRenderingContext2D, art: CardArt, cw: number, ch: number): void {
+  const spec = art.spec;
+  const F = frameOf(spec);
+  const st = art.still();
+  const r = art.res;
+  ctx.imageSmoothingQuality = 'high';
+  // the backdrop: the frame covering the element round its focus (a long row: a band of it), out of focus
+  const k = Math.max(cw / F.w, ch / F.h);
+  const bw = cw / k;
+  const bh = ch / k;
+  const by = Math.max(0, Math.min(F.h - bh, spec.focus.y - bh / 2));
+  const bx = Math.max(0, Math.min(F.w - bw, spec.focus.x - bw / 2));
+  ctx.save();
+  ctx.filter = `blur(${Math.max(2, ch * 0.06).toFixed(1)}px) brightness(0.78)`;
+  // (drawn a little larger, so the blur keeps the edges full)
+  const m = ch * 0.08;
+  ctx.drawImage(st, bx * r, by * r, bw * r, bh * r, -m, -m, cw + m * 2, ch + m * 2);
+  ctx.restore();
+  // the focus, sharp, on its own canvas so its right edge can feather
+  const sw = Math.min(cw, Math.round(ch * FILL_SHARP));
+  const fw = Math.min(sw, Math.round(ch * FILL_FEATHER));
+  const vb = stripCrop(spec, sw / ch);
+  const sharp = document.createElement('canvas');
+  sharp.width = sw;
+  sharp.height = ch;
+  const sx = sharp.getContext('2d')!;
+  sx.imageSmoothingQuality = 'high';
+  sx.drawImage(st, vb.x * r, vb.y * r, vb.w * r, vb.h * r, 0, 0, sw, ch);
+  if (sw < cw) {
+    sx.globalCompositeOperation = 'destination-in';
+    const g = sx.createLinearGradient(sw - fw, 0, sw, 0);
+    g.addColorStop(0, '#000');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    sx.fillStyle = g;
+    sx.fillRect(0, 0, sw, ch);
+  }
+  ctx.drawImage(sharp, 0, 0);
+}
+
 function start(s: Shown, art: CardArt): void {
   s.art = art;
   const live = cardLiveFn(s.id);
-  if (live && s.mode !== 'chip' && art.spec.motion !== 'still') {
+  if (live && !STILL_MODES.includes(s.mode) && art.spec.motion !== 'still') {
     const sprite = (id: string): CardSprite => {
       let sp = s.sprites.get(id);
       if (!sp) {

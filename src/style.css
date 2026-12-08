@@ -5031,12 +5031,15 @@ body.still-peels .peel-big.shiny::after {
   width: 100%;
 }
 
+/* (its art at the row's full height, under the row's left part: a strip or a banner, src/ui/cardArt.css) */
 .ytop {
+  --ytop-art: 8em;
+  position: relative;
   display: grid;
-  grid-template-columns: 2.6em minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: 0.6em;
-  padding: 0.5em 0.8em;
+  grid-template-rows: minmax(3.7em, auto); /* (at least about 5em tall, so a strip keeps its shape; not a min-height, which would let the list squash the row) */
+  padding: 0.5em 0.8em 0.5em calc(var(--ytop-art) + 0.6em);
   background: rgba(255, 255, 255, 0.7);
   border: 0.16em solid var(--ink);
   border-left: 0.55em solid var(--rc);
@@ -5047,10 +5050,9 @@ body.still-peels .peel-big.shiny::after {
   background: rgba(230, 220, 205, 0.7);
 }
 
-.ytop .ic {
-  font-size: 2em;
-  text-align: center;
-  font-family: system-ui, 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
+.ytop.wide {
+  --ytop-art: 13.5em;
+  padding-left: 12.4em;
 }
 
 .ytop .tx {

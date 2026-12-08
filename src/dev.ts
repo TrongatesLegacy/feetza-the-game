@@ -200,6 +200,30 @@ export function installDevTools(game: Phaser.Game): void {
     cardArtAudit: async () => (await import('./game/cardArt')).cardArtAudit(),
     /** Each card's art: its texture memory against its budget (src/art/scene/card.ts CardSceneSpec.budget). */
     cardArtMemory: async () => (await import('./game/cardArt')).cardArtMemory(),
+    /** With Your Toppings open: its STATS tab, the FROM popover holding `top:<id>`'s chip opened, and the chip's
+     *  card pop-up shown (src/ui/tips.ts), as a hover or a tap shows it. True if the chip was found. */
+    tipCard: async (id: string) => {
+      document.querySelector<HTMLElement>('#yt-tab-stats')?.click();
+      await new Promise((r) => setTimeout(r, 300));
+      const find = () => document.querySelector<HTMLElement>(`[data-tip-card="top:${id}"]`);
+      let chip = find();
+      if (!chip) return false;
+      // (its category's sub-tab, if the chip is in a hidden pane)
+      const pane = chip.closest<HTMLElement>('[id^="st-pane-"]');
+      if (pane?.hidden) {
+        document.querySelector<HTMLElement>(`#${pane.id.replace('st-pane-', 'st-tab-')}`)?.click();
+        await new Promise((r) => setTimeout(r, 300));
+        chip = find();
+        if (!chip) return false;
+      }
+      const pw = chip.closest('.st-pw');
+      pw?.classList.add('open');
+      pw?.querySelector('button')?.setAttribute('aria-expanded', 'true');
+      chip.scrollIntoView({ block: 'center' });
+      await new Promise((r) => setTimeout(r, 200));
+      (await import('./ui/tips')).showTipOn(chip);
+      return true;
+    },
     /** The topping cards' art sheet (src/devCards.ts; ?dev&cards): every card with art, alive, at every size. */
     cardSheet: async () => (await import('./devCards')).openCardSheet(),
     /** With the shop open: every pizza's text (plain, enhanced, every meter wording) in the table tiles and counter rows (src/devCardText.ts). */

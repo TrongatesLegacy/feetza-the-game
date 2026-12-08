@@ -874,6 +874,35 @@ class Hud {
   }
 }
 
+/** Big enough on screen for its art as a banner (CSS px, the whole row as laid out with a strip; a desktop's rows are
+ * about 640 × 80–110). Smaller rows (a phone's, however long: about 40–55 px tall) keep the compact strip. */
+const YTOP_BANNER = { w: 440, h: 72 };
+let ytopRO: ResizeObserver | null = null;
+/**
+ * A Your Toppings row picks its art's shape by its own size: a banner (`.wide`: the art across the left of the row,
+ * fading out before the text) when it's at least YTOP_BANNER, else a strip beside the text. (A banner only makes its
+ * row taller, so the choice holds; the class is set in the next frame, as setting it in the observer's callback
+ * would resize what it observes. A row off the page is let go; the list observes its rows again as it shows them.)
+ */
+function ytopFit(row: HTMLElement): void {
+  ytopRO ??= new ResizeObserver((es) => {
+    const set: [Element, boolean][] = [];
+    for (const e of es) {
+      const b = e.borderBoxSize?.[0];
+      const width = b ? b.inlineSize : e.contentRect.width;
+      const height = b ? b.blockSize : e.contentRect.height;
+      if (!e.target.isConnected) ytopRO?.unobserve(e.target);
+      if (!width) continue;
+      const wide = e.target.classList.contains('wide');
+      // (a banner stays one unless its row gets narrow: it's never shorter than the strip's)
+      const want = width >= YTOP_BANNER.w && (wide || height >= YTOP_BANNER.h);
+      if (want !== wide) set.push([e.target, want]);
+    }
+    if (set.length) requestAnimationFrame(() => set.forEach(([el, on]) => el.classList.toggle('wide', on)));
+  });
+  ytopRO.observe(row, { box: 'border-box' });
+}
+
 class UI {
   root!: HTMLElement;
   hud = new Hud();
@@ -1669,10 +1698,14 @@ class UI {
             : k === UpgradeKind.Permanent
               ? h('span', { class: 'yt-st' }, `LV ${y.lvl} / ${y.max ?? u.maxLevel}`)
               : h('span', { class: 'yt-st' }, k === UpgradeKind.Unique ? 'Once per run' : 'One use');
+      // a Legendary with art is full art, as its card is: its scene under the whole row, the text on a plaque
+      const full = u.rarity === Rarity.Legendary && toppingHasArt(u.id);
       const row = h(
         'div',
-        { class: `ytop${y.back !== null ? ' used' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
-        toppingArt(u.id, 'chip') ?? h('div', { class: 'ic' }, u.icon),
+        { class: `ytop${y.back !== null ? ' used' : ''}${full ? ' full-art' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
+        // its art at the row's full height (a strip, or a banner fading out under the text: ytopFit), or its icon on
+        // the same shape's rarity-tinted backdrop while it has none
+        (full ? toppingArt(u.id, 'fill') : toppingArt(u.id, 'strip')) ?? h('div', { class: 'cart cart-strip no-art' }, h('span', { class: 'icon' }, u.icon)),
         h('div', { class: 'tx' }, h('div', { class: 'yt-head' }, h('b', {}, u.name), h('span', { class: `rar ${u.rarity}` }, u.rarity), status), h('span', {}, now), next ? h('small', { class: 'next' }, `Next level: ${next}`) : null, isAutoTopping(u) ? h('small', { class: 'next auto' }, AUTO_TOPPING_NOTE) : null, text.down ? h('em', { class: 'down' }, `▼ ${text.down}`) : null),
       );
       return { row, rarity: u.rarity as string, text: `${u.name} ${now} ${u.rarity} ${text.down ?? ''}`.toLowerCase() };
@@ -1682,6 +1715,7 @@ class UI {
       const q = search.value.trim().toLowerCase();
       const shown = rows.filter((r) => (!q || r.text.includes(q)) && (!rarity || r.rarity === rarity));
       body.replaceChildren(...shown.map((r) => r.row), ...(shown.length ? [] : [empty]));
+      for (const r of shown) ytopFit(r.row);
       const tabs: [string | null, string][] = [[null, 'ALL'], ...[...Rarity.all].reverse().map((r): [string, string] => [r, RARITY_DEFS[r].label.toUpperCase()])];
       rarTabs.replaceChildren(
         ...tabs

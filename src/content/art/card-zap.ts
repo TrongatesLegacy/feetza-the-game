@@ -105,7 +105,7 @@ export const ZAP_CARD: CardSceneSpec = {
   motion: 'idle',
   // (laid out for the first, wider window: drawn 1.5 times as big into the taller one, round its subject)
   view: { x: -263, y: 0, k: 1.5 },
-  focus: { x: 277, y: 126, r: 115 },
+  focus: { x: 230, y: 140, r: 105 },
   budget: 2.25 * 1048576,
   layers: [
     {
