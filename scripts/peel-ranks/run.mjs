@@ -49,7 +49,10 @@
 //   the hero peels that score in the top EX_TOP of every ability, best first, EX_COUNT in all. (The very top of the
 //   measure is otherwise zombified feet whose outbreak heals, and stomp-guarding peels: they're S.) Besides those,
 //   the top of the crust ladder (src/data/peelDefs.ts CRUST_TOP, the 20,000-crust peel) is EX when it scores in the
-//   top EX_TOP too, outside EX_COUNT (.claude/plans/crust-peel-ladder.md: the only crust peel at EX).
+//   top EX_TOP too, outside EX_COUNT (.claude/plans/crust-peel-ladder.md: the only crust peel at EX). And the
+//   economy's chase peel (src/game/peelRanks.ts ECONOMY_TOP, the Sole Proprietor's) is EX when it scores top of the
+//   economy role, outside EX_COUNT (.claude/plans/peel-strength.md: no economy peel reaches the top EX_TOP of every
+//   ability, as their tips buy less survival than a hit does, so it's the top of its role instead).
 // - Precision: a grade is good to about one either way. Re-measured, about half the grades would move by one (the
 //   stability below), so a letter that moves after a re-measure isn't a balance change by itself.
 // - Stability: the seeds are split in two halves and each half graded alone; how often the halves agree is printed
@@ -133,6 +136,7 @@ if (noRole.length) {
 const roleOf = Object.fromEntries(inputs.map((p) => [p.key, p.role]));
 const groupOf = Object.fromEntries(inputs.map((p) => [p.key, p.group]));
 const crustTop = new Set(inputs.filter((p) => p.crustTop).map((p) => p.key));
+const economyTop = new Set(inputs.filter((p) => p.economyTop).map((p) => p.key));
 const keys = [...new Set(inputs.map((p) => p.key))];
 const measured = keys;
 
@@ -325,6 +329,11 @@ function grade(m) {
   const ex = [...all.filter((x) => groupOf[x] === 'god'), ...top.filter((x) => groupOf[x] === EX_HEROES)].slice(0, EX_COUNT);
   for (const k of ex) g[k] = 'EX';
   for (const k of top) if (crustTop.has(k)) g[k] = 'EX';
+  // (the economy's chase peel: EX when it's the top of its role)
+  const econ = Object.keys(m)
+    .filter((k) => roleOf[k] === 'economy')
+    .sort(byScore);
+  if (economyTop.has(econ[0])) g[econ[0]] = 'EX';
   for (const role of new Set(Object.values(roleOf))) {
     const list = Object.keys(m)
       .filter((k) => roleOf[k] === role)
@@ -435,7 +444,7 @@ if (gradeOnly) {
       seeds: SEEDS,
       measure: METHOD,
       cutoffs: CUTOFFS,
-      ex: { count: EX_COUNT, heroesInTop: EX_TOP, always: 'the God Peel', crustTop: 'the top of the crust ladder when in the top heroesInTop, outside the count' },
+      ex: { count: EX_COUNT, heroesInTop: EX_TOP, always: 'the God Peel', crustTop: 'the top of the crust ladder when in the top heroesInTop, outside the count', economyTop: 'the economy chase peel (the Sole Proprietor) when it scores top of the economy role, outside the count' },
       stalled: all.filter((r) => r.stalled).map((r) => `${r.key} seed ${r.seed} (${r.run}, wave ${r.wave})`),
       stability,
       ...HISTORY,

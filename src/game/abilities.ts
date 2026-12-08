@@ -475,16 +475,17 @@ export const ABILITIES: Record<string, Ability> = {
   ),
 
   // ——— Mastered (prestige): takes on the Crust peels ———
-  // (made as stronger takes; the crust ladder retuned their bases, not these, so Ruby's, Pearl's, Diamond's, Sapphire's
-  // and Amethyst's are now weaker than their base and Emerald's mixed: open, .claude/plans/crust-peel-ladder.md)
+  // (each a stronger take on its base, graded one above it (.claude/plans/peel-strength.md): a D base's mastered is C,
+  // a C's B, a B's A, an A's S, and an S base's sits high in S (Diamond's at the top of S, never EX: Sunstone Supreme,
+  // the top of the ladder, is the only crust EX). Retuned after the crust ladder buffed the bases.)
   'master:classic': Ability(
     'Grand Peel Slam',
     [
       Effect.Charged(
         Meter.Press,
-        Action.Damage(Unit.Mult(14), Target.All).Knock(Unit.Amount(1300)),
-        Action.Stun(Unit.Seconds(1.5), Target.All),
-      ).Speed(Unit.Mult(1.15)),
+        Action.Damage(Unit.Mult(11), Target.All).Knock(Unit.Amount(1150)),
+        Action.Stun(Unit.Seconds(0.3), Target.All),
+      ).Speed(Unit.Mult(0.5)),
     ],
     Look.Slam(Colour.Gold),
   ),
@@ -493,9 +494,9 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.Charged(
         Meter.Press,
-        Action.Damage(Unit.Mult(9), Target.All).Knock(Unit.Amount(800)),
-        Action.Stun(Unit.Seconds(3), Target.All),
-      ).Speed(Unit.Mult(1.1)),
+        Action.Damage(Unit.Mult(2.5), Target.All).Knock(Unit.Amount(450)),
+        Action.Stun(Unit.Seconds(1), Target.All),
+      ).Speed(Unit.Mult(0.65)),
     ],
     Look.Burst(Colour.White),
   ),
@@ -513,9 +514,9 @@ export const ABILITIES: Record<string, Ability> = {
     'Neon Rave',
     [
       Effect.Every(
-        Unit.Seconds(3.5),
-        Action.Damage(Unit.Mult(3), Target.All),
-        Action.Slow(Unit.Percent(35), Unit.Seconds(2), Target.All),
+        Unit.Seconds(6.5),
+        Action.Damage(Unit.Mult(1.6), Target.All),
+        Action.Slow(Unit.Percent(20), Unit.Seconds(1.5), Target.All),
       ),
     ],
     Look.Zap(Colour.Pink),
@@ -525,11 +526,11 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.Stat(
         Stat.CritChance,
-        Op.Add(Unit.Chance(18)),
+        Op.Add(Unit.Chance(14)),
       ),
       Effect.Stat(
         Stat.CritMult,
-        Op.Add(Unit.Percent(180)),
+        Op.Add(Unit.Percent(140)),
       ),
     ],
     Look.Burst(Colour.Purple),
@@ -538,9 +539,9 @@ export const ABILITIES: Record<string, Ability> = {
     'Silver Service',
     [
       Effect.WaveStart(
-        Action.Shield(Unit.Count(2), Target.EveryPizza),
-        Action.Heal(Unit.Count(1), Target.EveryPizza),
-        Action.Tips(Unit.Amount(30)),
+        Action.Shield(Unit.Count(2), Target.WeakestPizza),
+        Action.Heal(Unit.Count(1), Target.WeakestPizza),
+        Action.Tips(Unit.Amount(15)),
       ),
     ],
     Look.Heal(Colour.White),
@@ -560,9 +561,8 @@ export const ABILITIES: Record<string, Ability> = {
     'Heart of Fire',
     [
       Effect.OnKill(
-        Unit.Chance(60),
-        Action.Damage(Unit.Mult(3), Target.Killed(Unit.Px(220))),
-        Action.Burn(Unit.Mult(1.5), Unit.Seconds(4), Target.Killed(Unit.Px(220))),
+        Action.Damage(Unit.Mult(60), Target.Killed(Unit.Px(700))),
+        Action.Burn(Unit.Mult(15), Unit.Seconds(6), Target.Killed(Unit.Px(700))),
       ),
     ],
     Look.Fire(Colour.Red),
@@ -572,9 +572,9 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.Charged(
         Meter.Auto,
-        Action.Damage(Unit.Mult(9), Target.All).Knock(Unit.Amount(1200)),
-        Action.Slow(Unit.Percent(50), Unit.Seconds(5), Target.All),
-      ),
+        Action.Damage(Unit.Mult(15), Target.All).Knock(Unit.Amount(1300)),
+        Action.Slow(Unit.Percent(60), Unit.Seconds(6), Target.All),
+      ).Speed(Unit.Mult(1.4)),
     ],
     Look.Wind(Colour.Blue),
   ),
@@ -582,9 +582,9 @@ export const ABILITIES: Record<string, Ability> = {
     'Evergreen',
     [
       Effect.Every(
-        Unit.Seconds(6),
+        Unit.Seconds(4),
         Action.Heal(Unit.Count(1), Target.EveryPizza),
-        Action.Damage(Unit.Mult(4), Target.NearPizzas(Unit.Px(240))),
+        Action.Damage(Unit.Mult(14), Target.NearPizzas(Unit.Px(320))),
       ),
     ],
     Look.Heal(Colour.Green),
@@ -594,18 +594,23 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.Charged(
         Meter.Press,
-        Action.Mark(Unit.Mult(2.5), Unit.Seconds(8), Target.All),
-        Action.Damage(Unit.Mult(6), Target.All),
-      ).Speed(Unit.Mult(1.1)),
+        Action.Mark(Unit.Mult(3), Unit.Seconds(10), Target.All),
+        Action.Damage(Unit.Mult(8), Target.All),
+      ).Speed(Unit.Mult(1.4)),
     ],
     Look.Zap(Colour.Purple),
   ),
+  // (Pearl Shell's grow-back shield, up to 6 a pizza each wave against its 3, and the nacre mends every pizza)
   'master:pearl': Ability(
     'Oyster Fortress',
     [
-      Effect.WaveStart(
-        Action.Shield(Unit.Count(3), Target.EveryPizza),
-        Action.Freshen(Unit.Count(1), Target.EveryPizza),
+      Effect.Every(
+        Unit.Seconds(0.5),
+        Action.Shield(Unit.Count(1), Target.EveryPizza).Bare.Cap(Unit.Count(6)),
+      ),
+      Effect.Every(
+        Unit.Seconds(1.5),
+        Action.Heal(Unit.Count(1), Target.EveryPizza),
       ),
     ],
     Look.Heal(Colour.White),
@@ -615,9 +620,9 @@ export const ABILITIES: Record<string, Ability> = {
     [
       Effect.Charged(
         Meter.Press,
-        Action.Damage(Unit.Mult(22), Target.All).Knock(Unit.Amount(1400)),
-        Action.Stun(Unit.Seconds(2.5), Target.All),
-      ).Speed(Unit.Mult(0.9)),
+        Action.Damage(Unit.Mult(36), Target.All).Knock(Unit.Amount(1400)),
+        Action.Stun(Unit.Seconds(7), Target.All),
+      ).Speed(Unit.Mult(3.5)),
     ],
     Look.Slam(Colour.Cyan),
   ),
@@ -5271,10 +5276,20 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Zap(Colour.Purple),
   ),
+  // (the economy's EX (.claude/plans/peel-strength.md): every foot he sent pays a fixed buyout, so the tips are big
+  // early and a modest share late, where a wave's tips are thousands; he buys, so the shop is cheaper and better)
   'boss:soleprop': Ability(
     'Hostile Takeover',
     [
-      Effect.WaveStart(Action.Tips(Unit.Amount(30))),
+      Effect.OnKill(Action.Tips(Unit.Amount(9))),
+      Effect.Stat(
+        Stat.ShopDiscount,
+        Op.Add(Unit.Percent(25)),
+      ),
+      Effect.Stat(
+        Stat.GuaranteedEpic,
+        Op.Add(Unit.Count(1)),
+      ),
     ],
     Look.Gold(Colour.Gold),
   ),

@@ -241,8 +241,12 @@ export function peelRankProblems(ids: readonly string[]): string[] {
   return out;
 }
 
+/** The economy's chase peel (.claude/plans/peel-strength.md): the Sole Proprietor's Hostile Takeover, graded EX when it
+ *  scores top of the economy role (scripts/peel-ranks/run.mjs). */
+export const ECONOMY_TOP = 'boss:soleprop';
+
 /** Every peel's rank inputs, in the locker's order (scripts/peel-ranks/run.mjs reads them in Node): its id, group,
- *  ranking key and role, and whether it's the top of the crust ladder (which can grade EX). */
-export function rankInputs(): { id: string; group: string; key: string; role: PeelRole | null; crustTop: boolean }[] {
-  return peelData().map((p) => ({ id: p.id, group: p.group, key: rankKey(p.id), role: peelRole(p.id), crustTop: p.id === CRUST_TOP }));
+ *  ranking key and role, and whether it's the top of the crust ladder or the economy's chase peel (which can grade EX). */
+export function rankInputs(): { id: string; group: string; key: string; role: PeelRole | null; crustTop: boolean; economyTop: boolean }[] {
+  return peelData().map((p) => ({ id: p.id, group: p.group, key: rankKey(p.id), role: peelRole(p.id), crustTop: p.id === CRUST_TOP, economyTop: p.id === ECONOMY_TOP }));
 }
