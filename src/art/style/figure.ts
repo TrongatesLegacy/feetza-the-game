@@ -33,6 +33,10 @@ export const STANCES = {
   struck: { pose: pose({ curl: -0.35, wiggle: [-0.8, 0.7, -0.6, 0.8, -0.7] }), tilt: 0.14, sx: 1.03, sy: 0.98, lift: 8 },
   /** Blown away: leaning hard, toes flung open, off its feet. */
   thrown: { pose: pose({ curl: -0.9, wiggle: [0.9, -0.6, 0.7, -0.8, 0.6] }), tilt: 0.42, sx: 0.97, sy: 1.04, lift: 40 },
+  /** Amazed (at a prize, a feast, a pile of gold): rocked back, toes lifted and spread, a little stretched. */
+  awe: { pose: pose({ curl: -0.5, wiggle: [0.5, 0.2, -0.2, 0.3, -0.4] }), tilt: -0.08, sx: 0.97, sy: 1.04, lift: 10 },
+  /** Sneaking up on something: leaning in, on the tips of its toes, toes gripping. */
+  sneak: { pose: pose({ curl: 0.45, wiggle: [0.2, 0.1, -0.1, 0.15, -0.2] }), tilt: 0.2, sx: 0.98, sy: 1.02, lift: 6 },
 } satisfies Record<string, Stance>;
 export type StanceId = keyof typeof STANCES;
 

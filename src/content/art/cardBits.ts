@@ -37,6 +37,22 @@ export function pizzaOnTable(ctx: Ctx, id: string, x: number, y: number, w: numb
   ctx.restore();
 }
 
+/** A pizza with nothing under it (held up, flying, stacked): its top squashed by `squash`, `w` across, centred on
+ *  (x, y), turned `rot`, a sliver of crust under it. */
+export function pizzaDisc(ctx: Ctx, id: string, x: number, y: number, w: number, squash = 0.32, rot = 0): void {
+  const top = pizzaTop(id);
+  const h = w * squash;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.fillStyle = '#7a3e14';
+  ctx.beginPath();
+  ctx.ellipse(0, h * 0.1, w * 0.47, h * 0.47, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.drawImage(top, -w / 2, -h / 2, w, h * (top.height / PIZZA_SIZE));
+  ctx.restore();
+}
+
 /**
  * A roster foot at a stance (src/art/style/figure.ts), with `over` painted only where the foot is (its alpha):
  * the blush of a sting, a bolt's cold glare, a fire's warm light. The leg runs off the top of the frame.

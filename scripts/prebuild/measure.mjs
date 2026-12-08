@@ -9,7 +9,8 @@
 //   cards    the shop opened with every topping card that has art → every card's art on screen, and each card's
 //            texture memory against its budget (CardSceneSpec.budget: over it fails the run).
 //   --steps cards (or boot,locker,run,stage,cards) runs only those; --modes noCardArt measures the shop with every
-//   card its icon (as before the cards had art).
+//   card its icon (as before the cards had art); --cards a,b,c deals those cards (up to 6; default the first six with
+//   art), e.g. a batch's Legendaries against the pilot's four.
 // Long tasks (main thread blocked over 50 ms) are summed for each window: the hitches a player feels.
 //
 //   node scripts/prebuild/measure.mjs [--modes packs,noPacks] [--steps …] [--cache-dir DIR] [--cdp-port N]
@@ -21,6 +22,8 @@ const argv = process.argv.slice(2);
 const arg = (n, d) => (argv.includes(`--${n}`) ? argv[argv.indexOf(`--${n}`) + 1] : d);
 const modes = String(arg('modes', 'packs,noPacks')).split(',');
 const steps = new Set(String(arg('steps', 'boot,locker,run,stage,cards')).split(','));
+/** The cards the shop deals for the cards step (default: the first six with art). */
+const dealt = arg('cards') ? String(arg('cards')).split(',') : null;
 let overBudget = 0;
 const { vite, url } = await startVite({ cacheDir: arg('cache-dir') ? resolve(arg('cache-dir')) : undefined });
 
@@ -49,7 +52,7 @@ for (const mode of modes) {
       await import('/src/content/art.ts');
       const { cardArtIds } = await import('/src/game/cardArt.ts');
       const { UPGRADE_BY_ID } = await import('/src/content/toppingData.ts');
-      const ids = cardArtIds();
+      const ids = ${JSON.stringify(dealt)} ?? cardArtIds();
       F.startGame({ wave: 12, coins: 900, intros: false, seed: 1 });
       for (let i = 0; i < 600 && !document.querySelector('.shop2 .cards .card'); i++) await new Promise((r) => setTimeout(r, 20));
       const g = F.scene('Game');

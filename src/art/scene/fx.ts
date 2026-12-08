@@ -7,6 +7,7 @@ import { type Ctx, mix, rgba } from '../util';
 import type { R } from './kit';
 import { glowAt } from './kit';
 import { softly } from './paint';
+import { flameShape } from './props';
 import { cloud } from './sky';
 
 /** The in-play chain lightning's colours (Fx.lightning): its glow, its body, its heart. */
@@ -282,4 +283,61 @@ export function blast(ctx: Ctx, r: R, x: number, y: number, rad: number, o: Blas
 /** A soft puff of smoke (dust, steam, a burnt-out blast): a small cloud bank. */
 export function puff(ctx: Ctx, r: R, x: number, y: number, w: number, h: number, body: string, lit: string, a = 0.8, sunX = x - w, sunY = y - h * 2): void {
   cloud(ctx, r, x, y, w, h, { lit, body, shadow: mix(body, '#000000', 0.45), sunX, sunY, kind: 'bank', a, res: 0.5, rim: 0.4 });
+}
+
+/** Steam rising off something hot (a fresh pizza, a pot, a lifted cloche): `n` soft wisps curling up from a band
+ *  `w` wide at (x, y), `h` tall, fading as they rise. Plain alpha: it reads the same baked alone. */
+export function steam(ctx: Ctx, r: R, x: number, y: number, w: number, h: number, a = 0.5, col = '#fff8ec', n = 4): void {
+  softly(ctx, { x: x - w, y: y - h * 1.1, w: w * 2, h: h * 1.2 }, (c) => {
+    c.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const x0 = x + (i / Math.max(1, n - 1) - 0.5) * w * 0.8 + (r() - 0.5) * w * 0.15;
+      const sway = (r() < 0.5 ? -1 : 1) * w * (0.12 + r() * 0.12);
+      const hh = h * (0.7 + r() * 0.3);
+      const g = c.createLinearGradient(0, y, 0, y - hh);
+      g.addColorStop(0, rgba(col, 0));
+      g.addColorStop(0.2, rgba(col, a));
+      g.addColorStop(1, rgba(col, 0));
+      c.strokeStyle = g;
+      c.lineWidth = w * (0.1 + r() * 0.06);
+      c.beginPath();
+      c.moveTo(x0, y);
+      c.bezierCurveTo(x0 + sway, y - hh * 0.3, x0 - sway, y - hh * 0.6, x0 + sway * 0.6, y - hh);
+      c.stroke();
+    }
+  }, 0.5);
+}
+
+/** A hot mouth of fire (an oven's, a furnace's): a bed of coals along (x, y), `w` wide, flames licking up to `h`
+ *  (tallest in the middle), the heart white-hot. `heat` scales the flames and the glow. */
+export function fireMouth(ctx: Ctx, r: R, x: number, y: number, w: number, h: number, heat = 1): void {
+  glowAt(ctx, x, y - h * 0.4, w * 0.9, '#ff8a1a', 0.5 * heat, 0.7);
+  ctx.save();
+  // the coals: glowing lumps along the floor
+  for (let i = 0; i < 14; i++) {
+    const cx = x + (r() - 0.5) * w * 0.9;
+    const cr = w * (0.04 + r() * 0.04);
+    const g = ctx.createRadialGradient(cx, y - cr * 0.3, 0, cx, y, cr);
+    g.addColorStop(0, mix('#fff0a0', '#ff9a2a', r() * 0.5));
+    g.addColorStop(0.6, '#e04a10');
+    g.addColorStop(1, '#5a1004');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(cx, y - cr * 0.2, cr, cr * 0.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  // the flames: tongues of every size, the tall ones in the middle
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 9; i++) {
+    const t = (i + 0.5) / 9;
+    const fx = x + (t - 0.5) * w * 0.85;
+    const fh = h * (0.45 + Math.sin(t * Math.PI) * 0.55) * (0.75 + r() * 0.35) * heat;
+    const fw = w * (0.12 + r() * 0.06);
+    const lean = (0.5 - t) * 0.25 + (r() - 0.5) * 0.15;
+    flameShape(ctx, fx, y, fw, fh, ['#ff5a10', '#ffa024', '#fff2b0'], lean);
+  }
+  ctx.restore();
+  glowAt(ctx, x, y - h * 0.15, w * 0.3, '#fff6d0', 0.5 * heat, 0.6);
 }

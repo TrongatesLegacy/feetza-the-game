@@ -96,15 +96,20 @@ export function previewCard(key: string, el: HTMLElement): HTMLElement | null {
     if (!u) return null;
     const lvl = Math.max(1, Number(el.getAttribute('data-tip-lvl') ?? 1));
     const k = kindOf(u);
-    return h(
+    const tag = h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag);
+    // a Legendary with art is full art, as its shop card and its Your Toppings row are: the scene fills the card and
+    // the name and text stand on a plaque
+    const full = u.rarity === Rarity.Legendary && toppingHasArt(u.id);
+    const card = h(
       'div',
-      { class: `tcard tframed ${u.rarity} tip-card`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
+      { class: `tcard tframed ${u.rarity} tip-card${full ? ' full-art' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
       toppingFrame(),
       h('div', { class: 'rarity ttab' }, u.rarity),
-      ...tcardTop(u.id, u.icon, h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag)),
-      h('div', { class: 'nm' }, `${u.name}${u.maxLevel > 1 ? ` LV${lvl}` : ''}`),
-      ...cardTextBlock(cardText(u, lvl), 'ds'),
+      ...(full ? [h('div', { class: 'cwin over-art' }, tag)] : tcardTop(u.id, u.icon, tag)),
+      ...plaqued(full, h('div', { class: 'nm' }, `${u.name}${u.maxLevel > 1 ? ` LV${lvl}` : ''}`), ...cardTextBlock(cardText(u, lvl), 'ds')),
     );
+    if (full) card.querySelector('.cwin')?.before(toppingArt(u.id, 'full', { host: card }) ?? '');
+    return card;
   }
   if (kind === 'pizza') {
     const p = PIZZA_BY_ID[id];
@@ -218,8 +223,8 @@ export function toppingCardSample(id: string): HTMLElement {
   return el;
 }
 
-/** A card's name, text, level line and button: on a full-art card, standing on a plaque (a subgrid of the card's
- *  rows, so they sit where every other card has them). */
+/** A card's name, text, level line and button: on a full-art card, standing on a plaque (on a shop card a subgrid of
+ *  the card's rows, so they sit where every other card has them; on the STATS pop-up a block under the art). */
 function plaqued(full: boolean, ...rows: HTMLElement[]): HTMLElement[] {
   return full ? [h('div', { class: 'plaque' }, ...rows)] : rows;
 }

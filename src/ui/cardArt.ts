@@ -316,7 +316,13 @@ function scratch(i: number, w: number, h: number): HTMLCanvasElement {
   if (c.width !== w || c.height !== h) {
     c.width = w;
     c.height = h;
-  } else c.getContext('2d')!.clearRect(0, 0, w, h);
+  } else {
+    // (a canvas kept its size keeps its state too: the last fill's feather left it on 'destination-in', which would
+    // draw the next row's focus into nothing)
+    const x = c.getContext('2d')!;
+    x.globalCompositeOperation = 'source-over';
+    x.clearRect(0, 0, w, h);
+  }
   return c;
 }
 
