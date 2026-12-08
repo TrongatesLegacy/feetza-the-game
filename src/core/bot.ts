@@ -19,6 +19,7 @@ import { PIZZAS } from '../content/pizzaData';
 import { Rarity } from '../data/rarity';
 import { REROLL_PRICE } from '../data/prices';
 import { GoldenId } from '../data/shopNames';
+import { bestRarity } from '../game/Run';
 import { UpgradeKind, isAutoTopping, kindOf, upgradePrice } from '../data/upgrades';
 import { UPGRADES, UPGRADE_BY_ID } from '../content/toppingData';
 import { peelById, peelData } from '../data/peelDefs';
@@ -159,7 +160,8 @@ export interface SimResult {
   lostBy?: Record<string, number>;
   /** The most turned (zombie) feet on the field at once. */
   peakZombies?: number;
-  /** The Golden Menu's items bought (id: how many), the crusts they cost, and the rerolls taken (free ones too). */
+  /** The Golden Menu's items bought (id: how many), the crusts they cost, and the rerolls taken (free ones
+   *  and the Golden Reroll too). */
   golden?: Record<string, number>;
   crustsSpent?: number;
   rerolls?: number;
@@ -258,6 +260,9 @@ export const LATE_REROLL_RESERVE = 1500;
  *  hold this many times the dearest of them afterwards: enough to buy what the new deal brings. */
 export const EARLY_REROLL_RESERVE = 2;
 
+/** Fresh Batch is bought when this many pizzas are down to `stale` freshness or less. */
+export const FRESH_BATCH = { stale: 3, pizzas: 2 };
+
 /** Enhance a Pizza (its price doubles each time) is bought while it costs at most this share of the crusts banked. */
 export const ENHANCE_SHARE = 0.5;
 
@@ -270,15 +275,16 @@ function worthBuying(g: SimGame, c: ShopState['cards'][number], mode: 'rarity' |
 }
 
 /** The Golden Menu, one item a shop, paid from the crusts banked (src/data/goldenMenu.ts), when it does something the
- *  tips can't or saves them: Golden Rebake for a lost pizza, Fresh Batch for two stale ones, Golden Topping when the
- *  tips can pay for the Legendary it deals, Enhance a Pizza on the rarest plain pizza while it's cheap next to the
- *  bank. (Golden Reroll is the reroll's: shopOnce.) */
+ *  tips can't or saves them: Golden Rebake for a lost pizza the tips can't rebake, Fresh Batch for two stale ones,
+ *  Golden Topping when the tips can pay for any Legendary it deals, Enhance a Pizza on the rarest plain pizza while
+ *  it's cheap next to the bank. (Golden Reroll is the reroll's: shopOnce.) Its prices are a topping's list price at
+ *  the wave (upgradePrice, no level owned, no discount): near enough for the choice. */
 function goldenOnce(g: SimGame, st: ShopState): boolean {
   const on = (id: GoldenId) => st.golden.find((x) => x.id === id && x.available);
-  if (on(GoldenId.Rebake) && st.table.some((p) => p.dead)) return (g.shop.golden(GoldenId.Rebake), true);
-  if (on(GoldenId.Fresh) && st.table.filter((p) => !p.dead && p.freshOn && !p.neverStale && p.fresh <= 3).length >= 2) return (g.shop.golden(GoldenId.Fresh), true);
+  if (on(GoldenId.Rebake) && st.table.some((p) => p.dead) && !st.table.some((p) => p.rebake?.can)) return (g.shop.golden(GoldenId.Rebake), true);
+  if (on(GoldenId.Fresh) && st.table.filter((p) => !p.dead && p.freshOn && !p.neverStale && p.fresh <= FRESH_BATCH.stale).length >= FRESH_BATCH.pizzas) return (g.shop.golden(GoldenId.Fresh), true);
   const legendary = UPGRADES.filter((u) => u.rarity === Rarity.Legendary && !u.lateMenu && g.run.offerable(u, st.wave));
-  if (on(GoldenId.Topping) && legendary.length && st.coins >= Math.min(...legendary.map((u) => upgradePrice(u, st.wave)))) return (g.shop.golden(GoldenId.Topping), true);
+  if (on(GoldenId.Topping) && legendary.length && st.coins >= Math.max(...legendary.map((u) => upgradePrice(u, st.wave)))) return (g.shop.golden(GoldenId.Topping), true);
   const enhance = on(GoldenId.Enhance);
   if (enhance && enhance.cost <= st.crusts * ENHANCE_SHARE) {
     // (the rarest pizza on the table not yet enhanced; the first of equals)
@@ -326,12 +332,15 @@ export function shopOnce(g: SimGame, mode: 'rarity' | 'auto' = 'rarity'): boolea
     return false;
   }
   // the cards worth buying first; then, with only plain cards left, a reroll: a free one (Second Opinion), the Golden
-  // Reroll (its rarest card) or, with tips to spare, a paid one; then the best plain card
+  // Reroll (once its rarest card is an Epic or better, with the tips to buy one) or, with tips to spare, a paid one;
+  // then the best plain card
   const worth = affordable.find((c) => worthBuying(g, c, mode));
   if (worth) return (g.shop.buy(worth.id), true);
   if (left.length && left.every((c) => !worthBuying(g, c, mode))) {
     if (g.freeRerollsLeft > 0) return (g.shop.reroll(), true);
-    if (st.golden.some((x) => x.id === GoldenId.Reroll && x.available)) return (g.shop.golden(GoldenId.Reroll), true);
+    const best = bestRarity(st.wave);
+    const bestPrice = Math.min(...UPGRADES.filter((u) => u.rarity === best && !u.lateMenu).map((u) => upgradePrice(u, st.wave)));
+    if (Rarity.atLeast(best, Rarity.Epic) && st.coins >= bestPrice && st.golden.some((x) => x.id === GoldenId.Reroll && x.available)) return (g.shop.golden(GoldenId.Reroll), true);
     if (st.canReroll && spare >= EARLY_REROLL_RESERVE * Math.max(...left.map((c) => c.price))) return (g.shop.reroll(), true);
   }
   if (card) return (g.shop.buy(card.id), true);
@@ -577,7 +586,7 @@ async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
   spend('heal', () => 'heal');
   spend('rebake', () => 'rebake');
   spend('reroll', () => 'reroll');
-  // the Golden Menu's buys and the crusts they cost, and the rerolls taken (free ones too)
+  // the Golden Menu's buys and the crusts they cost, and the rerolls taken (free ones and the Golden Reroll too)
   const golden: Record<string, number> = {};
   let crustsSpent = 0;
   let rerolls = 0;
@@ -588,6 +597,7 @@ async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
     if (save.crusts < before) {
       golden[String(a[0])] = (golden[String(a[0])] ?? 0) + 1;
       crustsSpent += before - save.crusts;
+      if (a[0] === GoldenId.Reroll) rerolls++;
       shopLog?.bought.push({ what: `golden:${String(a[0])}`, paid: 0 });
     }
     return r;
