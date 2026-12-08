@@ -47,7 +47,8 @@
   pointer-events: none;
   box-shadow: inset 0 0 0 0.2em var(--rc), inset 0 0 0 0.3em color-mix(in srgb, var(--rc) 50%, #2a1810), inset 0.22em 0.22em 0 color-mix(in srgb, var(--rc) 45%, #ffffff), inset 0 0.4em 0.7em rgba(0, 0, 0, 0.35);
 }
-.shop2 .card { grid-template-rows: auto auto auto 1fr auto; }
+/* (more specific than style.css's older rows for the shop card, whatever order the sheets load in) */
+.shop2 .cards .card { grid-template-rows: auto auto auto 1fr auto; }
 /* a still pops when it's bought */
 .cart.pop { animation: cartPop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes cartPop {

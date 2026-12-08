@@ -120,7 +120,8 @@ function meterWordings(): (Ability | null)[] {
 /** Texts that don't fit (empty: all fit). Needs the shop open (F.startGame({ upgrades: {}, coins: 0 })). */
 export async function fit(): Promise<{ id: string; lvl: number; heat: string; meter: string; cards: number; lines: number }[]> {
   const cards = document.querySelector<HTMLElement>('.shop2 .cards');
-  const real = cards?.querySelector<HTMLElement>('.card');
+  // (a card in the usual layout: a full-art Legendary stands its text on a plaque)
+  const real = cards?.querySelector<HTMLElement>('.card:not(.full-art)') ?? cards?.querySelector<HTMLElement>('.card');
   if (!cards || !real) throw new Error('cardTextFit: open the shop first');
   const kids = [...cards.children];
   const cls = cards.className;

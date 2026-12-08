@@ -235,6 +235,7 @@ function evict(keep: string): void {
     if (id === keep || onPage.has(id)) continue;
     ready.delete(id);
     for (const p of a.pieces) if (p.img instanceof ImageBitmap) p.img.close();
+    if (a.shade instanceof ImageBitmap) a.shade.close();
   }
 }
 

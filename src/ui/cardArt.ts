@@ -188,7 +188,11 @@ export async function useDeviceTilt(on: boolean): Promise<boolean> {
   }
   return true;
 }
-if (typeof window !== 'undefined' && save.settings.cardTilt) void useDeviceTilt(true);
+// (switched on in an earlier visit: iOS asks again only in a gesture, so a refusal at load tries once more on the first tap)
+if (typeof window !== 'undefined' && save.settings.cardTilt)
+  void useDeviceTilt(true).then((ok) => {
+    if (!ok) addEventListener('pointerdown', () => void useDeviceTilt(true), { once: true });
+  });
 
 // ——— drawing ———
 
