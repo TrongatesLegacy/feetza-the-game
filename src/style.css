@@ -5026,6 +5026,8 @@ body.still-peels .peel-big.shiny::after {
 .yt-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* (every row as tall as the tallest row shown: evenYtops in src/ui/ui.ts sets it) */
+  grid-auto-rows: var(--ytop-row, auto);
   align-content: start;
   gap: 0.6em;
   width: 100%;

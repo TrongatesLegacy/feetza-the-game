@@ -889,6 +889,46 @@ let ytopRO: ResizeObserver | null = null;
  * row taller, so the choice holds; the class is set in the next frame, as setting it in the observer's callback
  * would resize what it observes. A row off the page is let go; the list observes its rows again as it shows them.)
  */
+const evenPending = new WeakSet<HTMLElement>();
+const evenWidth = new WeakMap<HTMLElement, number>();
+let evenRO: ResizeObserver | null = null;
+/**
+ * Every row of a Your Toppings list as tall as the tallest one shown (its `--ytop-row`), so the text blocks, the
+ * Legendary plaques and the art strips and banners are all one size. Measured once per change, in the next frame: the
+ * rows shown changed (a search, a rarity tab, a new topping), a row's art changed shape (ytopFit), or the list's width
+ * changed (a resize: its rows wrap differently). The rows are measured at their own height (the even one let go), then
+ * it's set: one layout a change, never one a frame.
+ */
+function evenYtops(list: HTMLElement): void {
+  if (!evenRO) {
+    evenRO = new ResizeObserver((es) => {
+      for (const e of es) {
+        const el = e.target as HTMLElement;
+        const w = Math.round(e.contentRect.width);
+        // (only its width: setting the even height changes its height, which mustn't start another round)
+        if (w && w !== evenWidth.get(el)) {
+          evenWidth.set(el, w);
+          evenYtops(el);
+        }
+      }
+    });
+  }
+  if (!evenWidth.has(list)) {
+    evenWidth.set(list, 0);
+    evenRO.observe(list);
+  }
+  if (evenPending.has(list)) return;
+  evenPending.add(list);
+  requestAnimationFrame(() => {
+    evenPending.delete(list);
+    if (!list.isConnected) return;
+    list.style.removeProperty('--ytop-row');
+    let tallest = 0;
+    for (const r of list.children) if (r.classList.contains('ytop')) tallest = Math.max(tallest, r.getBoundingClientRect().height);
+    if (tallest > 0) list.style.setProperty('--ytop-row', `${Math.ceil(tallest)}px`);
+  });
+}
+
 function ytopFit(row: HTMLElement): void {
   ytopRO ??= new ResizeObserver((es) => {
     const set: [Element, boolean][] = [];
@@ -910,6 +950,8 @@ function ytopFit(row: HTMLElement): void {
           el.classList.toggle('wide', on);
           // (a Legendary's full art keeps its sharp part clear of the text, which moved)
           redrawArt(el.querySelector('.cart-fill'));
+          // (its text moved, so the list's even height may change)
+          if (el.parentElement) evenYtops(el.parentElement);
         }),
       );
   });
@@ -1731,6 +1773,7 @@ class UI {
       const shown = rows.filter((r) => (!q || r.text.includes(q)) && (!rarity || r.rarity === rarity));
       body.replaceChildren(...shown.map((r) => r.row), ...(shown.length ? [] : [empty]));
       for (const r of shown) ytopFit(r.row);
+      evenYtops(body);
       const tabs: [string | null, string][] = [[null, 'ALL'], ...[...Rarity.all].reverse().map((r): [string, string] => [r, RARITY_DEFS[r].label.toUpperCase()])];
       rarTabs.replaceChildren(
         ...tabs
