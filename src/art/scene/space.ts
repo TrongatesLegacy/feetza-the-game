@@ -1,10 +1,12 @@
 // Space for the location kit: planets lit by a sun (oceans, land, weather, a terminator with city lights on the
 // night side, a thin atmosphere glowing at the limb), nebulae painted as soft drifting light with dark dust lanes,
-// and the airless ground of a moon (regolith, craters lit hard from one side).
+// and the airless ground of a moon (regolith, craters lit hard from one side); and the sky's great events: an eclipse,
+// a black hole, a whirl drawn in to a point, a star blowing apart, a fireball's tail.
 
 import { type Ctx, makeCanvas, mix, rgba, shade } from '../util';
 import { type Box, type R } from './kit';
-import { drift, lay, noiseMask } from './paint';
+import { sparks } from './fx';
+import { drift, lay, noiseMask, softly } from './paint';
 
 export interface PlanetOpts {
   ocean: string;
@@ -328,4 +330,355 @@ export function crater(ctx: Ctx, r: R, x: number, y: number, rx: number, ry: num
     ctx.fill();
   }
   ctx.restore();
+}
+
+// ——— the sky's great events (a topping card's sky, a boss's) ———
+
+/**
+ * A total eclipse: the moon's black disc (`rad`) over the sun, the corona round it in long soft streamers, the
+ * chromosphere's thin pink thread at the limb, and the diamond ring, the last bead of sun blazing at one edge (`bead`:
+ * its angle, radians; null for none). `part` paints only the corona (light that adds: a sprite that breathes) or only
+ * the disc and its bead.
+ */
+export function eclipse(ctx: Ctx, r: R, x: number, y: number, rad: number, o: { corona?: string; bead?: number | null; streamers?: number; part?: 'corona' | 'disc' } = {}): void {
+  if (o.part !== 'disc') corona(ctx, r, x, y, rad, o.corona ?? '#e8e0ff', o.streamers ?? 18);
+  if (o.part === 'corona') return;
+  // the moon's disc, the faint earthshine on it, the chromosphere's pink thread at its limb
+  ctx.save();
+  const dg = ctx.createRadialGradient(x - rad * 0.3, y - rad * 0.3, 0, x, y, rad);
+  dg.addColorStop(0, '#1a1830');
+  dg.addColorStop(1, '#04030a');
+  ctx.fillStyle = dg;
+  ctx.beginPath();
+  ctx.arc(x, y, rad, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = rgba('#ff6a9a', 0.55);
+  ctx.lineWidth = Math.max(0.8, rad * 0.035);
+  ctx.beginPath();
+  ctx.arc(x, y, rad * 1.01, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+  if (o.bead !== null) {
+    const b = o.bead ?? -2.3;
+    starburst(ctx, x + Math.cos(b) * rad * 1.02, y + Math.sin(b) * rad * 1.02, rad * 0.16, '#fff6e0', 1);
+  }
+}
+
+/** The corona round an eclipsed disc: a wide glow, long uneven streamers (longest along the equator), the bright
+ * inner corona tight to the limb. Light that adds. */
+function corona(ctx: Ctx, r: R, x: number, y: number, rad: number, col: string, streamers: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  // the corona: a wide soft glow, then the streamers, long and uneven, painted soft
+  const g = ctx.createRadialGradient(x, y, rad * 0.9, x, y, rad * 3.4);
+  g.addColorStop(0, rgba(col, 0.5));
+  g.addColorStop(0.18, rgba(col, 0.2));
+  g.addColorStop(0.5, rgba(mix(col, '#7a6ad8', 0.5), 0.1));
+  g.addColorStop(1, rgba('#5a4ab8', 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(x - rad * 3.4, y - rad * 3.4, rad * 6.8, rad * 6.8);
+  const R0 = rad * 5;
+  softly(
+    ctx,
+    { x: x - R0, y: y - R0, w: R0 * 2, h: R0 * 2 },
+    (c) => {
+      for (let i = 0; i < streamers; i++) {
+        const a = (i / streamers) * Math.PI * 2 + (r() - 0.5) * 0.3;
+        // (longest along the sun's equator, as a real corona's are)
+        const eq = Math.abs(Math.cos(a)) ** 2;
+        const len = rad * (1.4 + r() * 1.4 + eq * 1.8);
+        const wd = rad * (0.12 + r() * 0.16);
+        const ex = x + Math.cos(a) * len;
+        const ey = y + Math.sin(a) * len;
+        const mx = x + Math.cos(a) * (rad + len) * 0.5;
+        const my = y + Math.sin(a) * (rad + len) * 0.5;
+        const nx = Math.cos(a + Math.PI / 2) * wd;
+        const ny = Math.sin(a + Math.PI / 2) * wd;
+        const sg = c.createLinearGradient(x + Math.cos(a) * rad, y + Math.sin(a) * rad, ex, ey);
+        sg.addColorStop(0, rgba(col, 0.34));
+        sg.addColorStop(1, rgba(col, 0));
+        c.fillStyle = sg;
+        c.beginPath();
+        c.moveTo(x + Math.cos(a + 0.5) * rad, y + Math.sin(a + 0.5) * rad);
+        c.quadraticCurveTo(mx + nx, my + ny, ex, ey);
+        c.quadraticCurveTo(mx - nx, my - ny, x + Math.cos(a - 0.5) * rad, y + Math.sin(a - 0.5) * rad);
+        c.closePath();
+        c.fill();
+      }
+    },
+    0.5,
+    'lighter',
+  );
+  // the inner corona: bright and tight to the limb
+  const ig = ctx.createRadialGradient(x, y, rad, x, y, rad * 1.45);
+  ig.addColorStop(0, rgba('#ffffff', 0.95));
+  ig.addColorStop(0.25, rgba(col, 0.6));
+  ig.addColorStop(1, rgba(col, 0));
+  ctx.fillStyle = ig;
+  ctx.beginPath();
+  ctx.arc(x, y, rad * 1.45, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * A black hole: its shadow (`rad`), the accretion disc round it seen nearly edge-on (squashed by `tilt`, turned by
+ * `spin`), the disc's far side bent up over the top and under the bottom by its gravity, a thin photon ring at the
+ * shadow's edge, the near side of the disc across its front. The side turning towards us (the left) is the brighter.
+ * `cols`: the disc's heart, body and edge.
+ */
+export function blackHole(ctx: Ctx, r: R, x: number, y: number, rad: number, o: { cols?: [string, string, string]; tilt?: number; spin?: number } = {}): void {
+  const [heart, body, edge] = o.cols ?? ['#fff4d8', '#ffb050', '#c83a1a'];
+  const tilt = o.tilt ?? 0.2;
+  const rot = o.spin ?? -0.12;
+  const colAt = (t: number) => (t < 0.5 ? mix(heart, body, t * 2) : mix(body, edge, (t - 0.5) * 2));
+  /** One sweep of the disc's streaks between angles a0…a1. */
+  const streaks = (a0: number, a1: number, n: number, k = 1) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const t = r();
+      const rr = rad * (1.35 + t * 1.6);
+      const s = a0 + r() * (a1 - a0);
+      const l = 0.3 + r() * 1.2;
+      const beam = 0.55 + 0.45 * -Math.cos(s + l / 2);
+      ctx.strokeStyle = rgba(colAt(t), (0.25 + r() * 0.5) * beam * k);
+      ctx.lineWidth = rad * (0.03 + r() * 0.07) * (1.2 - t * 0.6);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rr, rr * tilt, 0, s, Math.min(a1, s + l));
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  // the glow it throws on the sky
+  const g = ctx.createRadialGradient(x, y, rad, x, y, rad * 4);
+  g.addColorStop(0, rgba(body, 0.4));
+  g.addColorStop(0.4, rgba(edge, 0.14));
+  g.addColorStop(1, rgba(edge, 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(x - rad * 4, y - rad * 4, rad * 8, rad * 8);
+  // the disc's back half (behind the hole)
+  streaks(Math.PI, Math.PI * 2, 140);
+  // its far side lensed up over the top of the shadow and, thinner, under it
+  for (const [up, k] of [
+    [true, 1],
+    [false, 0.45],
+  ] as const) {
+    for (let i = 0; i < 26; i++) {
+      const t = r() * 0.8;
+      const rr = rad * (1.06 + t * 0.55);
+      ctx.strokeStyle = rgba(colAt(t), (0.2 + r() * 0.45) * k);
+      ctx.lineWidth = rad * (0.03 + r() * 0.06);
+      ctx.beginPath();
+      if (up) ctx.arc(x, y, rr, Math.PI + 0.05 + r() * 0.2, Math.PI * 2 - 0.05 - r() * 0.2);
+      else ctx.arc(x, y, rr * 0.92, 0.25 + r() * 0.2, Math.PI - 0.25 - r() * 0.2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  // the shadow, and the photon ring at its edge
+  ctx.save();
+  ctx.fillStyle = '#000000';
+  ctx.beginPath();
+  ctx.arc(x, y, rad, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = rgba(heart, 0.9);
+  ctx.lineWidth = Math.max(0.8, rad * 0.04);
+  ctx.beginPath();
+  ctx.arc(x, y, rad * 1.03, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = rgba(body, 0.35);
+  ctx.lineWidth = rad * 0.12;
+  ctx.stroke();
+  // the near half of the disc, across the front
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  const fg = ctx.createRadialGradient(0, 0, rad * 1.2, 0, 0, rad * 3);
+  fg.addColorStop(0, rgba(heart, 0.5));
+  fg.addColorStop(0.5, rgba(body, 0.3));
+  fg.addColorStop(1, rgba(edge, 0));
+  ctx.fillStyle = fg;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rad * 3, rad * 3 * tilt, 0, 0, Math.PI);
+  ctx.ellipse(0, 0, rad * 1.3, rad * 1.3 * tilt, 0, Math.PI, 0, true);
+  ctx.fill();
+  ctx.restore();
+  streaks(0, Math.PI, 160, 1.2);
+  ctx.restore();
+}
+
+/**
+ * A whirl drawn in to a point (a vortex of ink, a galaxy's arms): `arms` spiral arms of many strands winding `turns`
+ * times in to (x, y), squashed by `squash` (seen at a slant), thick and dark at the rim, thin and bright at the eye.
+ * `cols`: the rim's, the body's and the eye's colours.
+ */
+export function vortex(ctx: Ctx, r: R, x: number, y: number, rad: number, cols: [string, string, string], o: { arms?: number; turns?: number; squash?: number; strands?: number } = {}): void {
+  const arms = o.arms ?? 4;
+  const turns = o.turns ?? 1.4;
+  const [rim, body, eye] = cols;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, o.squash ?? 0.55);
+  ctx.lineCap = 'round';
+  // the dark body of the whirl under its arms
+  const bg = ctx.createRadialGradient(0, 0, 0, 0, 0, rad);
+  bg.addColorStop(0, rgba(body, 0.9));
+  bg.addColorStop(0.6, rgba(rim, 0.6));
+  bg.addColorStop(1, rgba(rim, 0));
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.arc(0, 0, rad, 0, Math.PI * 2);
+  ctx.fill();
+  const strands = o.strands ?? 7;
+  const steps = 40;
+  for (let a = 0; a < arms; a++) {
+    for (let s = 0; s < strands; s++) {
+      const a0 = (a / arms) * Math.PI * 2 + (s - strands / 2) * 0.07 + (r() - 0.5) * 0.08;
+      const bright = r();
+      let px = 0;
+      let py = 0;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        // from the rim (t 0) in to the eye (t 1)
+        const rr = rad * (1 - t) ** 1.3 * (0.92 + s * 0.012);
+        const th = a0 + t * turns * Math.PI * 2;
+        const nx = Math.cos(th) * rr;
+        const ny = Math.sin(th) * rr;
+        if (i) {
+          ctx.strokeStyle = rgba(mix(mix(rim, body, Math.min(1, t * 1.6)), eye, Math.max(0, t * 1.4 - 0.4) * (0.5 + bright * 0.5)), (0.25 + bright * 0.5) * Math.sin(t * Math.PI) ** 0.5);
+          ctx.lineWidth = rad * 0.05 * (1 - t) + 0.6;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(nx, ny);
+          ctx.stroke();
+        }
+        px = nx;
+        py = ny;
+      }
+    }
+  }
+  // the eye: a hot point it all pours into
+  ctx.globalCompositeOperation = 'lighter';
+  const eg = ctx.createRadialGradient(0, 0, 0, 0, 0, rad * 0.3);
+  eg.addColorStop(0, rgba('#ffffff', 0.9));
+  eg.addColorStop(0.3, rgba(eye, 0.6));
+  eg.addColorStop(1, rgba(eye, 0));
+  ctx.fillStyle = eg;
+  ctx.beginPath();
+  ctx.arc(0, 0, rad * 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * A star blowing itself apart: a white-hot heart with long spikes, the blast's shell rushing out in a ragged ring of
+ * glowing filaments, the light it throws round it. `cols`: the heart's, the shell's and its outer edge's. Light that
+ * adds.
+ */
+export function nova(ctx: Ctx, r: R, x: number, y: number, rad: number, cols: [string, string, string] = ['#fffbe8', '#ffd040', '#ff6a2a']): void {
+  const [heart, shell, edge] = cols;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(x, y, 0, x, y, rad * 2.4);
+  g.addColorStop(0, rgba(heart, 0.9));
+  g.addColorStop(0.15, rgba(shell, 0.55));
+  g.addColorStop(0.45, rgba(edge, 0.18));
+  g.addColorStop(1, rgba(edge, 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(x - rad * 2.4, y - rad * 2.4, rad * 4.8, rad * 4.8);
+  // the shell: filaments in a ragged ring
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 90; i++) {
+    const a = r() * Math.PI * 2;
+    const d = rad * (0.82 + r() * 0.3);
+    const l = rad * (0.08 + r() * 0.25);
+    ctx.strokeStyle = rgba(r() < 0.5 ? shell : edge, 0.25 + r() * 0.45);
+    ctx.lineWidth = rad * (0.015 + r() * 0.035);
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+    ctx.quadraticCurveTo(x + Math.cos(a + 0.05) * (d + l * 0.5), y + Math.sin(a + 0.05) * (d + l * 0.5), x + Math.cos(a) * (d + l), y + Math.sin(a) * (d + l));
+    ctx.stroke();
+  }
+  ctx.strokeStyle = rgba(shell, 0.35);
+  ctx.lineWidth = rad * 0.14;
+  ctx.beginPath();
+  ctx.arc(x, y, rad * 0.95, 0, Math.PI * 2);
+  ctx.stroke();
+  // the spikes: six long, six short
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + 0.2;
+    const l = rad * (i % 2 ? 0.9 : 2.1) * (0.85 + r() * 0.3);
+    const wd = rad * (i % 2 ? 0.05 : 0.08);
+    const sg = ctx.createLinearGradient(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l);
+    sg.addColorStop(0, rgba(heart, 0.95));
+    sg.addColorStop(1, rgba(shell, 0));
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(a + Math.PI / 2) * wd, y + Math.sin(a + Math.PI / 2) * wd);
+    ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    ctx.lineTo(x + Math.cos(a - Math.PI / 2) * wd, y + Math.sin(a - Math.PI / 2) * wd);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const hg = ctx.createRadialGradient(x, y, 0, x, y, rad * 0.4);
+  hg.addColorStop(0, rgba('#ffffff', 1));
+  hg.addColorStop(0.5, rgba(heart, 0.8));
+  hg.addColorStop(1, rgba(heart, 0));
+  ctx.fillStyle = hg;
+  ctx.beginPath();
+  ctx.arc(x, y, rad * 0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * A fireball's tail streaming back from its head at (x, y) along `ang` (the way it came), `len` long, `w` wide at the
+ * head: layered tongues of flame, dark red at the edge to a white-hot core, smoke peeling off behind, sparks shed
+ * along it. Paint the head over it.
+ */
+export function fireTail(ctx: Ctx, r: R, x: number, y: number, w: number, ang: number, len: number, cols: [string, string, string] = ['#c8321a', '#ff9f1c', '#fff3c4']): void {
+  const [edge, body, heart] = cols;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  // smoke trailing off it, behind the fire
+  for (let i = 0; i < 9; i++) {
+    const t = 0.25 + r() * 0.75;
+    ctx.fillStyle = rgba('#2a1e1c', 0.25 * (1 - t) + 0.05);
+    ctx.beginPath();
+    ctx.ellipse(len * t, (r() - 0.5) * w * (0.6 + t), w * (0.3 + t * 0.6), w * (0.25 + t * 0.4), 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [k, col, a] of [
+    [1, edge, 0.7],
+    [0.72, body, 0.8],
+    [0.42, heart, 0.9],
+  ] as const) {
+    for (let j = 0; j < 4; j++) {
+      const l = len * k * (0.7 + r() * 0.35);
+      const wd = w * 0.5 * k * (0.85 + r() * 0.3);
+      const off = (r() - 0.5) * w * 0.2;
+      const g = ctx.createLinearGradient(0, 0, l, 0);
+      g.addColorStop(0, rgba(col, a));
+      g.addColorStop(0.6, rgba(col, a * 0.45));
+      g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.1, -wd);
+      ctx.bezierCurveTo(l * 0.3, -wd * 1.1 + off, l * 0.7, -wd * 0.3 + off, l, off);
+      ctx.bezierCurveTo(l * 0.7, wd * 0.3 + off, l * 0.3, wd * 1.1 + off, -w * 0.1, wd);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+  sparks(ctx, r, x + Math.cos(ang) * len * 0.4, y + Math.sin(ang) * len * 0.4, 12, len * 0.5, '#ffd27a', Math.max(1, w * 0.05));
 }

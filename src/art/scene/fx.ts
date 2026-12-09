@@ -1,4 +1,5 @@
-// Effects painted into a scene (a topping card's art, a peel, a place): lightning, a blast, sparks, a sting, smoke.
+// Effects painted into a scene (a topping card's art, a peel, a place): lightning, a blast, sparks, a sting, smoke,
+// ice and frost, a jet of fire, a daze.
 // They match what the same thing looks like in play (src/game/Fx.ts: the chain lightning's cyan glow, pale core and
 // white heart; an explosion's gold ring, orange burst, sparks and smoke), lit and shaded as the kit paints, so a
 // card shows the effect the topping makes.
@@ -12,6 +13,8 @@ import { cloud } from './sky';
 
 /** The in-play chain lightning's colours (Fx.lightning): its glow, its body, its heart. */
 export const BOLT = { glow: '#4cc9f0', body: '#bff4ff', core: '#ffffff' } as const;
+/** A bolt's colours (another bolt's: Look.Zap blue's, a curse's). */
+export type BoltCols = { glow: string; body: string; core: string };
 /** An explosion's (Fx.explosion): the ring, the burst, the hot core. */
 export const BLAST = { ring: '#ffd23f', burst: '#ff9f1c', core: '#fff3c4', smoke: '#3a2e2a' } as const;
 
@@ -50,7 +53,7 @@ export interface BoltOpts {
   forks?: number;
   /** Strength of the glow round it (0…1, default 1). */
   glow?: number;
-  col?: Partial<typeof BOLT>;
+  col?: Partial<BoltCols>;
 }
 
 /** A lightning bolt from (x0, y0) to (x1, y1): a wide soft glow, the pale body and a white heart, with forks. Added
@@ -90,7 +93,7 @@ export function bolt(ctx: Ctx, r: R, x0: number, y0: number, x1: number, y1: num
 }
 
 /** Where a bolt strikes: a bright splash of light, a ring and a few sparks. */
-export function strike(ctx: Ctx, r: R, x: number, y: number, rad: number, col: Partial<typeof BOLT> = {}): void {
+export function strike(ctx: Ctx, r: R, x: number, y: number, rad: number, col: Partial<BoltCols> = {}): void {
   const c = { ...BOLT, ...col };
   glowAt(ctx, x, y, rad * 2.2, c.glow, 0.35);
   glowAt(ctx, x, y, rad, c.body, 0.6);
@@ -397,4 +400,235 @@ export function fireMouth(ctx: Ctx, r: R, x: number, y: number, w: number, h: nu
   }
   ctx.restore();
   glowAt(ctx, x, y - h * 0.15, w * 0.3, '#fff6d0', 0.5 * heat, 0.6);
+}
+
+/** Ice's colours (in play, Look.Frost's cyan): its deep body, its face, its lit edges. */
+export const ICE = { deep: '#3a7ab8', face: '#bfe8ff', edge: '#f4fcff' } as const;
+
+/**
+ * A block of clear ice grown round something standing at (x, y) (its foot on the ground), `w` wide and `h` tall:
+ * faceted, see-through (what's frozen in it shows), its faces catching the light from the top left, cracks and
+ * trapped bubbles in it, frost heaped at its foot. Paint it over what it holds.
+ */
+export function iceBlock(ctx: Ctx, r: R, x: number, y: number, w: number, h: number): void {
+  // the outline: a rough chunk, wider at its foot, its top broken into facets
+  const pts: [number, number][] = [];
+  const n = 9;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    pts.push([x - w * 0.5 + w * t + (r() - 0.5) * w * 0.06, y - h * (0.88 + r() * 0.12) * (1 - Math.abs(t - 0.5) * 0.35)]);
+  }
+  const path = (c: Ctx) => {
+    c.beginPath();
+    c.moveTo(x - w * 0.56, y + 2);
+    c.lineTo(x - w * 0.52, y - h * 0.4);
+    for (const [px, py] of pts) c.lineTo(px, py);
+    c.lineTo(x + w * 0.53, y - h * 0.38);
+    c.lineTo(x + w * 0.57, y + 2);
+    c.closePath();
+  };
+  ctx.save();
+  path(ctx);
+  ctx.clip();
+  // the body: cold, see-through, deeper towards its foot and its shaded side
+  const g = ctx.createLinearGradient(x - w * 0.5, y - h, x + w * 0.5, y);
+  g.addColorStop(0, rgba(ICE.face, 0.3));
+  g.addColorStop(0.55, rgba(mix(ICE.face, ICE.deep, 0.5), 0.22));
+  g.addColorStop(1, rgba(ICE.deep, 0.4));
+  ctx.fillStyle = g;
+  ctx.fillRect(x - w, y - h * 1.2, w * 2, h * 1.3);
+  // facets: planes from the top edge down into it, the ones facing the light pale
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i];
+    const [bx, by] = pts[i + 1];
+    const lit = i < pts.length / 2;
+    ctx.fillStyle = rgba(lit ? ICE.edge : ICE.deep, lit ? 0.08 + r() * 0.08 : 0.08 + r() * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.lineTo(x + (bx - x) * 0.5 + (r() - 0.5) * w * 0.2, y - h * (0.3 + r() * 0.3));
+    ctx.closePath();
+    ctx.fill();
+  }
+  // cracks and bubbles
+  ctx.strokeStyle = rgba(ICE.edge, 0.55);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 5; i++) {
+    let cx = x + (r() - 0.5) * w * 0.7;
+    let cy = y - h * (0.2 + r() * 0.6);
+    ctx.lineWidth = 0.6 + r() * 0.8;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    for (let j = 0; j < 4; j++) {
+      cx += (r() - 0.5) * w * 0.18;
+      cy += (r() - 0.3) * h * 0.12;
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+  }
+  for (let i = 0; i < 14; i++) {
+    const bx = x + (r() - 0.5) * w * 0.8;
+    const by = y - r() * h * 0.85;
+    ctx.fillStyle = rgba(ICE.edge, 0.5);
+    ctx.beginPath();
+    ctx.arc(bx, by, 0.6 + r() * 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // a long sheen down its lit face
+  ctx.globalCompositeOperation = 'lighter';
+  const sg = ctx.createLinearGradient(x - w * 0.45, 0, x - w * 0.2, 0);
+  sg.addColorStop(0, rgba(ICE.edge, 0));
+  sg.addColorStop(0.5, rgba(ICE.edge, 0.25));
+  sg.addColorStop(1, rgba(ICE.edge, 0));
+  ctx.fillStyle = sg;
+  ctx.fillRect(x - w * 0.45, y - h, w * 0.25, h);
+  ctx.restore();
+  // its edges: bright where they face the light, cold ink where they don't
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = rgba('#1a3a5a', 0.6);
+  ctx.lineWidth = 1.4;
+  path(ctx);
+  ctx.stroke();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = rgba(ICE.edge, 0.8);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  pts.slice(0, Math.ceil(pts.length / 2) + 1).forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+  ctx.stroke();
+  ctx.restore();
+  frost(ctx, r, x, y, w * 0.75, w * 0.12);
+}
+
+/** Frost spreading over a surface round (x, y): a white rime thickest at the middle, feathery crystals reaching out
+ * across it (an ellipse rx × ry: the surface seen at a slant). */
+export function frost(ctx: Ctx, r: R, x: number, y: number, rx: number, ry: number, a = 0.85): void {
+  ctx.save();
+  const g = ctx.createRadialGradient(x, y, 0, x, y, rx);
+  g.addColorStop(0, rgba(ICE.edge, a * 0.8));
+  g.addColorStop(0.5, rgba(ICE.face, a * 0.4));
+  g.addColorStop(1, rgba(ICE.face, 0));
+  ctx.translate(x, y);
+  ctx.scale(1, ry / rx);
+  ctx.translate(-x, -y);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, rx, 0, Math.PI * 2);
+  ctx.fill();
+  // the crystals: branching feathers out from the middle
+  ctx.strokeStyle = rgba(ICE.edge, a * 0.8);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 16; i++) {
+    const ang = (i / 16) * Math.PI * 2 + (r() - 0.5) * 0.3;
+    const len = rx * (0.55 + r() * 0.5);
+    const ex = x + Math.cos(ang) * len;
+    const ey = y + Math.sin(ang) * len;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(ang) * rx * 0.2, y + Math.sin(ang) * rx * 0.2);
+    ctx.lineTo(ex, ey);
+    // its barbs
+    for (let j = 1; j < 5; j++) {
+      const t = j / 5;
+      const bx = x + Math.cos(ang) * len * t;
+      const by = y + Math.sin(ang) * len * t;
+      const bl = len * 0.16 * (1 - t * 0.5);
+      for (const s of [-1, 1]) {
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + Math.cos(ang + s * 0.7) * bl, by + Math.sin(ang + s * 0.7) * bl);
+      }
+    }
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * A jet of fire roaring from (x0, y0) to (x1, y1), `w` wide where it ends (narrow at its source): rolling puffs of
+ * flame along it, dark red at the edge to a yellow heart, smoke curling off its top, sparks at its end. Painted with
+ * plain alpha over a glow it throws.
+ */
+export function flameJet(ctx: Ctx, r: R, x0: number, y0: number, x1: number, y1: number, w: number, cols: [string, string, string] = ['#c8321a', BLAST.burst, BLAST.ring]): void {
+  const [edge, body, heart] = cols;
+  const l = Math.hypot(x1 - x0, y1 - y0);
+  const ux = (x1 - x0) / l;
+  const uy = (y1 - y0) / l;
+  // the light it throws round it
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let t = 0.2; t <= 1; t += 0.2) glowAt(ctx, x0 + ux * l * t, y0 + uy * l * t, w * (0.4 + t * 0.6), body, 0.12);
+  ctx.restore();
+  // smoke off its top, then the fire in three shells of rolling puffs
+  for (let i = 0; i < 8; i++) {
+    const t = 0.35 + r() * 0.7;
+    const px = x0 + ux * l * t + (r() - 0.5) * w * 0.3;
+    const py = y0 + uy * l * t - w * (0.35 + r() * 0.3) * t;
+    ctx.fillStyle = rgba('#2a1c18', 0.35 * r() + 0.1);
+    ctx.beginPath();
+    ctx.ellipse(px, py, w * 0.3 * t + 4, w * 0.2 * t + 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // (the fire's billows: many puffs of every size, swelling and lifting as they go, each shell inside the last)
+  const nx = -uy;
+  const ny = ux;
+  const puffs = Array.from({ length: 34 }, (_, i) => ({ t: Math.min(1, (i + r() * 0.8) / 34), off: (r() - 0.5) * 0.9, k: 0.7 + r() * 0.6, lift: r() }));
+  for (const [k, col, a] of [
+    [1, edge, 0.8],
+    [0.72, body, 0.88],
+    [0.44, heart, 0.92],
+    [0.2, '#fffbe8', 0.9],
+  ] as const) {
+    ctx.fillStyle = rgba(col, a);
+    ctx.beginPath();
+    for (const p of puffs) {
+      const half = (w / 2) * (0.12 + p.t * 0.88);
+      const rad = half * k * p.k * 0.62;
+      // (out from the line by up to the jet's half width, the outer shells further; billowing up a little)
+      const o = p.off * half * (1.1 - k * 0.6);
+      const px = x0 + ux * l * p.t + nx * o;
+      const py = y0 + uy * l * p.t + ny * o - p.lift * half * 0.25 * p.t;
+      ctx.moveTo(px + rad, py);
+      ctx.arc(px, py, rad, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  }
+  // tongues licking up and back off its top
+  for (let i = 0; i < 7; i++) {
+    const t = 0.25 + (i / 6) * 0.7;
+    const half = (w / 2) * (0.12 + t * 0.88);
+    flameShape(ctx, x0 + ux * l * t - nx * half * 0.7, y0 + uy * l * t - ny * half * 0.7, half * 0.5, half * (0.7 + r() * 0.6), [edge, body, heart], -0.3);
+  }
+  sparks(ctx, r, x1, y1, 14, w * 0.9, BLAST.ring, Math.max(1, w * 0.03), { up: 0.3 });
+}
+
+/** Dazed: little stars circling over something stunned, on a ring rx wide round (x, y) seen at a slant. */
+export function dizzy(ctx: Ctx, x: number, y: number, rx: number, n = 3, phase = 0, col = '#ffe066'): void {
+  ctx.save();
+  ctx.strokeStyle = rgba(col, 0.35);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, rx * 0.3, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let i = 0; i < n; i++) {
+    const a = phase + (i / n) * Math.PI * 2;
+    const sx = x + Math.cos(a) * rx;
+    const sy = y + Math.sin(a) * rx * 0.3;
+    // nearer (lower on the ring) bigger
+    const s = rx * 0.22 * (0.8 + Math.sin(a) * 0.25);
+    glowAt(ctx, sx, sy, s * 2, col, 0.35);
+    ctx.fillStyle = col;
+    ctx.strokeStyle = rgba('#5a3a00', 0.85);
+    ctx.lineWidth = Math.max(0.8, s * 0.18);
+    ctx.beginPath();
+    for (let j = 0; j < 10; j++) {
+      const t = -Math.PI / 2 + a * 0.5 + (j * Math.PI) / 5;
+      const rr = j % 2 ? s * 0.45 : s;
+      ctx.lineTo(sx + Math.cos(t) * rr, sy + Math.sin(t) * rr);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
 }

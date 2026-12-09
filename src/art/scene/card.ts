@@ -134,13 +134,14 @@ export function cardVignette(spec: Pick<CardSceneSpec, 'frame'>, a: number, col 
 /**
  * A corner of a location painted as a card's backdrop: the screen box `crop` of the place's still (kitSpec), drawn
  * into `dst` (card units). Its own colour grade comes with it; nothing of its live layer. `blur` (card units) puts it
- * out of focus behind the subject (depth of field: the subject in front stays sharp).
+ * out of focus behind the subject (depth of field: the subject in front stays sharp). `only` paints just those layers
+ * and `clear` leaves the rest transparent (a place's skyline over a sky of the card's own).
  */
-export function kitCrop(ctx: Ctx, spec: SceneSpec | undefined, crop: Box, dst: Box, o: { blur?: number; skip?: string[] } = {}): void {
+export function kitCrop(ctx: Ctx, spec: SceneSpec | undefined, crop: Box, dst: Box, o: { blur?: number; skip?: string[]; only?: string[]; clear?: boolean } = {}): void {
   if (!spec) return;
   const k = ctx.getTransform().a || 1;
   const px = Math.max(16, Math.round(dst.w * k));
-  const g = paintCropSteps(spec, crop, px, { skip: o.skip ? new Set(o.skip) : undefined });
+  const g = paintCropSteps(spec, crop, px, { skip: o.skip ? new Set(o.skip) : undefined, only: o.only ? new Set(o.only) : undefined, clear: o.clear });
   let r = g.next();
   while (!r.done) r = g.next();
   ctx.save();

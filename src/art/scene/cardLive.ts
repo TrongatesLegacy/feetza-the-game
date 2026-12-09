@@ -1,6 +1,6 @@
 // Small live effects for a scene's `top` layer (a topping card's live code: src/game/cardArt.ts CardHooks; any live
 // layer drawing on a 2D canvas): twinkles popping round something gilded, motes drifting in a beam, embers rising off
-// a fire, things falling and turning (coins, petals). Each is an object with update(dt) and draw(ctx, t) in the
+// a fire, things falling and turning (coins, petals), motes drawn in to a point (a whirl's pull). Each is an object with update(dt) and draw(ctx, t) in the
 // scene's units; the scene's live code calls them from its own hooks. Cosmetic randomness only (crand).
 
 import { crand } from '../../systems/cosmeticRandom';
@@ -194,6 +194,100 @@ export function fallingLive(o: FallOpts): LiveFx {
         o.draw(ctx, p.s, p.spin);
         ctx.restore();
       }
+    },
+  };
+}
+
+export interface SpiralOpts {
+  /** The point they're drawn in to, and the ellipse they start on (rx × ry round it). */
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+  n: number;
+  /** Seconds a mote takes to fall in (a range). */
+  life?: [number, number];
+  /** Turns it makes on the way (+ clockwise). */
+  turns?: number;
+  col?: string;
+  size?: number;
+}
+
+/** Motes drawn in to a point (a black hole's pull, a whirl's): each spirals in from the rim, speeding up, brightening
+ *  and shrinking into the eye, then starts again at the rim. */
+export function spiralLive(o: SpiralOpts): LiveFx {
+  const fresh = (age = 0) => ({ a: crand() * Math.PI * 2, life: between(o.life ?? [2, 4]), age });
+  const ps = Array.from({ length: o.n }, () => {
+    const p = fresh();
+    p.age = crand() * p.life;
+    return p;
+  });
+  return {
+    update(dt) {
+      for (const p of ps) {
+        p.age += dt;
+        if (p.age > p.life) Object.assign(p, fresh());
+      }
+    },
+    draw(ctx) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const p of ps) {
+        const t = p.age / p.life;
+        // (falling in faster as it nears: the radius shrinks as (1 − t)²)
+        const k = (1 - t) ** 2;
+        const a = p.a + t * t * (o.turns ?? 1.5) * Math.PI * 2;
+        const x = o.x + Math.cos(a) * o.rx * k;
+        const y = o.y + Math.sin(a) * o.ry * k;
+        const al = Math.min(1, t * 4) * (0.4 + t * 0.6);
+        const s = (o.size ?? 1.6) * (0.5 + k * 0.8);
+        glowAt(ctx, x, y, s * 3, o.col ?? '#ffc070', 0.3 * al);
+        ctx.fillStyle = rgba('#fff4dc', 0.85 * al);
+        ctx.beginPath();
+        ctx.arc(x, y, s * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    },
+  };
+}
+
+/** A burst of sparks on demand (a strike, a smack): `fire` throws n out from a point, they fall and fade. */
+export interface SparkBursts extends LiveFx {
+  /** Throw n sparks from (x, y), within `spread` radians either side of `dir` (default: all round). */
+  fire(x: number, y: number, n: number, dir?: number, spread?: number): void;
+}
+
+export function sparkBursts(o: { col?: string; gravity?: number; size?: number } = {}): SparkBursts {
+  let ps: { x: number; y: number; vx: number; vy: number; life: number }[] = [];
+  return {
+    fire(x, y, n, dir = 0, spread = Math.PI) {
+      for (let i = 0; i < n; i++) {
+        const a = dir + (crand() - 0.5) * 2 * spread;
+        const s = 50 + crand() * 100;
+        ps.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + crand() * 0.4 });
+      }
+    },
+    update(dt) {
+      for (const p of ps) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += (o.gravity ?? 150) * dt;
+        p.life -= dt;
+      }
+      ps = ps.filter((p) => p.life > 0);
+    },
+    draw(ctx) {
+      if (!ps.length) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const p of ps) {
+        ctx.fillStyle = rgba(o.col ?? '#bff4ff', Math.min(1, p.life * 2));
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, o.size ?? 1.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     },
   };
 }

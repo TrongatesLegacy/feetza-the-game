@@ -155,11 +155,12 @@ export function feather(ctx: Ctx, x: number, y: number, len: number, ang: number
 /**
  * A feathered wing spread out from its shoulder (x, y): `span` long, to the right (`side` 1) or the left (−1), raised
  * by `lift` (radians: up is positive). Rows of feathers, the long flight feathers at the back, the coverts over them
- * and the soft down at the shoulder, each lit along its upper edge; a warm ink round it. Returns its box (wingBox).
+ * and the soft down at the shoulder, each lit along its upper edge; a warm ink round it (`o.ink`; `o.shade` the
+ * colour the back rows fall towards: a firebird's wing goes from gold to red). Returns its box (wingBox).
  */
-export function wing(ctx: Ctx, r: R, x: number, y: number, span: number, side: 1 | -1, lift = 0.35, col = '#fbf6ee'): Box {
-  const ink = '#7a5a4a';
-  const shade = mix(col, '#c4bcd8', 0.45);
+export function wing(ctx: Ctx, r: R, x: number, y: number, span: number, side: 1 | -1, lift = 0.35, col = '#fbf6ee', o: { shade?: string; ink?: string } = {}): Box {
+  const ink = o.ink ?? '#7a5a4a';
+  const shade = o.shade ?? mix(col, '#c4bcd8', 0.45);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(side, 1);

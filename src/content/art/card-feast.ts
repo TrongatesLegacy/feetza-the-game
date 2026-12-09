@@ -1,8 +1,8 @@
 // Endless Feast's card (Legendary: full art, layered, tilting). A feast laid in Nonna's back room by candlelight: a
 // great pizza on its board, a slice already gone, and in its place the slice growing back in gold light (every pizza
-// regrows after each wave). Fry Cook Fran stomps down on the table beside it, and the feast doesn't care. Far to near:
-// the pantry (depth 1), the table, the bottle and candles, the pizza, the slice regrowing (a sprite of light: it
-// pulses), Fran (depth 0.2). Sparkles gather on the new slice, the candles flicker.
+// regrows after each wave). Flip-Flop Phil stomps down on the table beside it, and the feast doesn't care. Far to
+// near: the pantry (depth 1), the table, the bottle and candles, the pizza, the slice regrowing (a sprite of light: it
+// pulses), Phil (depth 0.2). Sparkles gather on the new slice, the candles flicker.
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { liveAll, twinkles } from '../../art/scene/cardLive';
@@ -15,12 +15,12 @@ import { crand } from '../../systems/cosmeticRandom';
 import { apart, footIn, jolt, pizzaDisc } from './cardBits';
 import { TOP, W, checkTable, room, warmSide } from './cardShop';
 
-const PIE = { x: 226, y: 176, w: 210 };
+const PIE = { x: 214, y: 176, w: 204 };
 const SQ = 0.34;
 /** The missing slice: its angles round the pie (on the squashed ellipse), facing the light. */
 const A0 = -1.25;
 const A1 = -0.38;
-const FRAN = { x: 408, y: 202, w: 110 };
+const PHIL = { x: 372, y: 200, w: 126 };
 const CANDLES: [number, number, number][] = [
   [62, 192, 46],
   [494, 172, 34],
@@ -98,7 +98,7 @@ export const FEAST_CARD: CardSceneSpec = {
   id: 'feast',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 300, y: 136, r: 90 },
+  focus: { x: 306, y: 136, r: 90 },
   budget: 5 * 1048576,
   layers: [
     {
@@ -155,16 +155,17 @@ export const FEAST_CARD: CardSceneSpec = {
       },
     },
     {
-      // Fry Cook Fran, stomping down on the table beside it
-      id: 'fran',
+      // Flip-Flop Phil stomping down on the cloth beside it (drawn after the table, his toes on it), the candles'
+      // light on his near side, a rim on the edge towards it
+      id: 'phil',
       depth: 0.2,
-      box: { x: FRAN.x - 110, y: 0, w: 220, h: 222 },
+      box: { x: PHIL.x - 120, y: 0, w: 240, h: PHIL.y + 14 },
       draw(ctx) {
-        groundShadow(ctx, FRAN.x + 8, FRAN.y - 2, 56, 8, 0.6);
-        footIn(ctx, 'frycook', STANCES.stomp, FRAN.x, FRAN.y, FRAN.w, (c) => {
-          warmSide(c, FRAN.x - 60, 150, 70, 90, '#ffc880', 0.4);
-        });
-        jolt(ctx, FRAN.x - 62, 176, 18, Math.PI + 0.2, 3, '#f4e0c8');
+        groundShadow(ctx, PHIL.x + 8, PHIL.y - 2, PHIL.w * 0.46, 7, 0.6);
+        footIn(ctx, 'flipflop', STANCES.stomp, PHIL.x, PHIL.y, PHIL.w, (c) => {
+          warmSide(c, PHIL.x - 56, PHIL.y - 60, 80, 100, '#ffd8a0', 0.45);
+        }, { rim: { from: [-1, -0.5], col: '#ffe0a8', a: 0.55 } });
+        jolt(ctx, PHIL.x - 78, PHIL.y - 34, 18, Math.PI + 0.2, 3, '#f4e0c8');
       },
     },
     { id: 'fx', motion: 'top', draw() {} },

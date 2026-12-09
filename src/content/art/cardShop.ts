@@ -217,9 +217,9 @@ export const back = (col: string, k = 0.3): string => mix(col, '#2a1a22', k);
 /**
  * A Trattoria table in its red-checked cloth across the card: the top seen from just above (TOP back to LIP, the
  * checks widening towards the front), the cloth falling over the front edge in folds down to the bottom, the checks
- * bending with them. `lit`: the x of the lamp over it.
+ * bending with them. `lit`: the x of the lamp over it; `glow` its light's colour (a night sky's, a fire's).
  */
-export function checkTable(ctx: Ctx, r: R, lit = W / 2, o: { a?: string; b?: string } = {}): void {
+export function checkTable(ctx: Ctx, r: R, lit = W / 2, o: { a?: string; b?: string; glow?: string } = {}): void {
   const ca = o.a ?? '#c8283a';
   const cb = o.b ?? '#f4ead8';
   // the top: checks in perspective (the vanishing point above the card's middle)
@@ -261,7 +261,7 @@ export function checkTable(ctx: Ctx, r: R, lit = W / 2, o: { a?: string; b?: str
     g.addColorStop(1, rgba('#2a1018', 0));
     ctx.fillStyle = g;
     ctx.fillRect(-10, TOP, W + 20, LIP - TOP);
-    glowAt(ctx, lit, TOP + 14, 170, '#fff0d0', 0.3, 0.2);
+    glowAt(ctx, lit, TOP + 14, 170, o.glow ?? '#fff0d0', 0.3, 0.2);
   });
   // the cloth over the edge, hanging in folds, the checks bending with them
   const drop = (c: Ctx) => {
