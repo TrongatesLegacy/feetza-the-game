@@ -142,6 +142,9 @@ function head(ctx: Ctx, r: R): void {
     ctx.fill();
   });
   rim(ctx, skull, 0.45, 2.4, '#c8b8ff');
+  // the fire's light catching the snout and the jaw from below
+  rim(ctx, polyPath([[120, 110], [160, 74], [188, 88], [190, 100], [184, 106]]), 0.7, 3, '#ffa040');
+  rim(ctx, jaw, 0.7, 3, '#ffa040');
   // the horns, swept back
   for (const [hx, hy, k] of [
     [30, 30, 1],

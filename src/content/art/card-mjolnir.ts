@@ -132,7 +132,7 @@ export const MJOLNIR_CARD: CardSceneSpec = {
         // the blade charged: a cold glow over it and arcs crawling across it to the smack
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        glowAt(ctx, BLADE.x, BLADE.y, BLADE.w * 0.9, BOLT.glow, 0.45, 0.7);
+        glowAt(ctx, BLADE.x, BLADE.y, BLADE.w * 0.9, BOLT.glow, 0.22, 0.7);
         for (let i = 0; i < 6; i++) {
           const a = HANDLE + Math.PI + (r() - 0.5) * 2.4;
           bolt(ctx, r, BLADE.x + Math.cos(a) * BLADE.w * 0.5, BLADE.y + Math.sin(a) * BLADE.w * 0.31, BLADE.x + (r() - 0.5) * 20, BLADE.y + (r() - 0.5) * 10, { w: 1.4, forks: 1, amp: 8, glow: 0.6 });

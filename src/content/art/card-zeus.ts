@@ -113,7 +113,7 @@ export const ZEUS_CARD: CardSceneSpec = {
       blend: 'lighter',
       box: { x: 40, y: -20, w: 420, h: 200 },
       draw(ctx, r) {
-        bolt(ctx, r, HIT[0] - 60, -20, ...HIT, { w: 4.4, forks: 3, amp: 22, col: BLUE });
+        bolt(ctx, r, HIT[0] - 60, -20, ...HIT, { w: 6.2, forks: 3, amp: 22, col: BLUE });
         bolt(ctx, r, HIT[0] - 20, HIT[1] + 30, HIT2[0] + 14, HIT2[1] + 10, { w: 2.2, forks: 1, amp: 26, glow: 0.8, col: BLUE });
         strike(ctx, r, ...HIT, 20, BLUE);
         strike(ctx, r, ...HIT2, 12, BLUE);

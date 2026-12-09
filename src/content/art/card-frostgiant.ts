@@ -18,15 +18,20 @@ import { footIn, pizzaOnTable } from './cardBits';
 import { CITY, H, TOP, W, nightSky, roofTable, skyline, stormBank } from './cardSky';
 import { warmSide } from './cardShop';
 
-const EYES = { x: 240, y: 54, gap: 70 };
+const EYES = { x: 240, y: 54, gap: 84 };
 const TONY = { x: 374, y: 198, w: 120 };
 const BOB = { x: 104, y: 190, w: 88 };
 const PIE = { x: 244, y: 198, w: 140 };
 
 /** The giant's eyes in the cloud: burning cold almonds under a rimed brow, a glow round each. */
 function eyes(ctx: Ctx): void {
+  // (drawn a half again as big round the middle between them)
+  ctx.save();
+  ctx.translate(EYES.x, EYES.y);
+  ctx.scale(1.5, 1.5);
+  ctx.translate(-EYES.x, -EYES.y);
   for (const s of [-1, 1]) {
-    const x = EYES.x + (s * EYES.gap) / 2;
+    const x = EYES.x + (s * EYES.gap) / 3;
     const y = EYES.y;
     glowAt(ctx, x, y, 60, '#5ac8ff', 0.7, 0.6);
     glowAt(ctx, x, y, 24, '#c8f4ff', 0.6, 0.6);
@@ -52,6 +57,7 @@ function eyes(ctx: Ctx): void {
     ctx.closePath();
     ctx.fill();
   }
+  ctx.restore();
 }
 
 /** His breath: a cone of blizzard pouring down from between his eyes over the terrace, soft and cold, streaked. */
@@ -95,7 +101,7 @@ function frozen(ctx: Ctx, r: R, id: string, x: number, y: number, w: number, nea
     c.fillStyle = rgba('#3a78c8', 0.22);
     c.fillRect(x - w, y - w * 2, w * 2, w * 2.2);
     warmSide(c, x + w * 0.5, y - w * 0.4, w * 0.6, w * 0.9, '#0e1a30', 0.4);
-  }, { rim: { from: [-0.6, -1], col: '#e8f8ff', a: 0.45 } });
+  }, { rim: { from: [-0.6, -1], col: '#e8f8ff', a: 0.75, w: 6 } });
   iceBlock(ctx, r, x + 2, y + 2, w * 1.12, w * 1.08);
 }
 
@@ -122,7 +128,7 @@ export const FROST_GIANT_CARD: CardSceneSpec = {
           glow: '#a8d0f0',
           glowA: 0.35,
         });
-        stormBank(ctx, r, 34, EYES.x, EYES.y, { lit: '#6a8ab0', body: '#1e2a44', shadow: '#0a1020', n: 8, h: 54 });
+        stormBank(ctx, r, 34, EYES.x, EYES.y, { lit: '#4a6a90', body: '#141e36', shadow: '#060a18', n: 8, h: 54 });
         stormBank(ctx, r, 84, EYES.x, EYES.y, { lit: '#5a7898', body: '#1a2640', shadow: '#080e1c', n: 6, a: 0.7, h: 36 });
       },
     },
@@ -131,7 +137,7 @@ export const FROST_GIANT_CARD: CardSceneSpec = {
       id: 'eyes',
       depth: 0.95,
       motion: 'sprite',
-      box: { x: EYES.x - EYES.gap / 2 - 50, y: EYES.y - 50, w: EYES.gap + 100, h: 100 },
+      box: { x: EYES.x - EYES.gap / 2 - 90, y: EYES.y - 70, w: EYES.gap + 180, h: 140 },
       draw(ctx) {
         eyes(ctx);
       },

@@ -1,9 +1,9 @@
 // Supernova's card (Legendary: full art, layered, tilting). The roof terrace by night (cardSky.ts): over the city a
 // star has blown itself apart, a white-hot heart with long gold spikes inside a ragged shell of fire, and its blast
-// wave comes down on the table as a gold ring rolling out, throwing the feet back off their feet: Sunburnt Sue near,
-// Clumsy Clara further off (a foot dying can burst like a star, knocking the feet round it far back). Far to near:
-// the sky (depth 1), the nova (a sprite: it pulses), its rays, the city lit gold, the table and the pizza, the ring (a
-// sprite: it rolls out), Clara, Sue (depth 0.26). Twinkles round the star, motes in its light.
+// wave comes down on the table as a gold ring rolling out, throwing Sunburnt Sue back off her feet (a foot dying can
+// burst like a star, knocking the feet round it far back). Far to near: the sky (depth 1), its rays, the nova (a
+// sprite: it pulses), the city lit gold, the table and the pizza, the ring (a sprite: it rolls out), Sue (depth
+// 0.26). Twinkles round the star, motes in its light.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { liveAll, motesLive, twinkles } from '../../art/scene/cardLive';
@@ -18,9 +18,8 @@ import { footIn, jolt, pizzaOnTable } from './cardBits';
 import { CITY, H, TOP, W, nightSky, roofTable, skyline } from './cardSky';
 import { warmSide } from './cardShop';
 
-const STAR = { x: 250, y: 76, r: 50 };
+const STAR = { x: 244, y: 78, r: 56 };
 const SUE = { x: 374, y: 196, w: 126 };
-const CLARA = { x: 96, y: 190, w: 90 };
 const PIE = { x: 240, y: 198, w: 140 };
 const GOLD = '#ffd040';
 
@@ -104,19 +103,6 @@ export const SUPERNOVA_CARD: CardSceneSpec = {
         shockRing(ctx, PIE.x, PIE.y, 260, 42, GOLD, 0.85);
         shockRing(ctx, PIE.x, PIE.y, 160, 26, mix(GOLD, '#ffffff', 0.4), 0.45);
         glowAt(ctx, PIE.x, PIE.y, 140, GOLD, 0.2, 0.25);
-      },
-    },
-    {
-      // Clumsy Clara, further off, thrown back the other way
-      id: 'clara',
-      depth: 0.34,
-      box: { x: CLARA.x - 100, y: 0, w: 200, h: CLARA.y + 12 },
-      draw(ctx) {
-        groundShadow(ctx, CLARA.x + 10, CLARA.y + 2, CLARA.w * 0.36, 4, 0.4);
-        footIn(ctx, 'clara', { ...STANCES.thrown, tilt: -0.34, lift: 26 }, CLARA.x, CLARA.y, CLARA.w, (c) => {
-          warmSide(c, CLARA.x + 40, CLARA.y - 70, 60, 90, '#ffe0a0', 0.45);
-        }, { rim: { from: [1, -0.6], col: '#fff0c0', a: 0.6 } });
-        jolt(ctx, CLARA.x + 56, CLARA.y - 60, 14, -0.3, 3, '#fff0c0');
       },
     },
     {

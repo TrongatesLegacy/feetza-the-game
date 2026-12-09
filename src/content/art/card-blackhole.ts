@@ -17,7 +17,7 @@ import { footIn, pizzaOnTable } from './cardBits';
 import { CITY, H, TOP, W, nightSky, roofTable, skyline } from './cardSky';
 import { warmSide } from './cardShop';
 
-const HOLE = { x: 244, y: 78, r: 25 };
+const HOLE = { x: 244, y: 78, r: 31 };
 const STAN = { x: 374, y: 196, w: 124 };
 const HAROLD = { x: 100, y: 186, w: 90 };
 const PIE = { x: 248, y: 198, w: 140 };
