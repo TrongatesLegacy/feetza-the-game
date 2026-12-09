@@ -188,7 +188,7 @@ export const DRAGON_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 310, y: 124, r: 104 },
-  budget: 5.5 * 1048576,
+  budget: 5.25 * 1048576,
   layers: [
     {
       id: 'sky',

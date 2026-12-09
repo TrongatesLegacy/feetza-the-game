@@ -10,7 +10,7 @@ import { kitCrop } from '../../art/scene/card';
 import { kitSpec } from '../../art/scene/layers';
 import { drift, lay } from '../../art/scene/paint';
 import { cloud, horizonGlow, skyFill, stars } from '../../art/scene/sky';
-import { type Ctx, rgba } from '../../art/util';
+import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { apart } from './cardBits';
 import { H, TOP, W, checkTable } from './cardShop';
 
@@ -47,11 +47,9 @@ export function nightSky(ctx: Ctx, r: R, o: { stops?: [number, string][]; stars?
  * flash's) catching their tops; `top` where the tallest towers are cut off (flat roofs: the sky above is the card's).
  */
 export function skyline(ctx: Ctx, r: R, o: { tint?: string; lights?: number; lit?: [number, number, string, number]; top?: number } = {}): void {
-  const spec = kitSpec('rooftop');
   const tint = o.tint ?? '#121838';
   apart(ctx, (g) => {
-    kitCrop(g, spec, CROP, DST, { only: ['far', 'mid'], clear: true });
-    solidOnly(g);
+    solidCrop(g, ['far', 'mid']);
     // (no tower above `top`: the sky over the roofs stays the card's own, its eclipse or its storm in front of nothing)
     g.clearRect(ALL.x, ALL.y, ALL.w, (o.top ?? 100) - ALL.y);
     g.globalCompositeOperation = 'source-atop';
@@ -72,14 +70,38 @@ export function skyline(ctx: Ctx, r: R, o: { tint?: string; lights?: number; lit
     }
   });
   apart(ctx, (g) => {
-    kitCrop(g, spec, CROP, DST, { only: ['parapet', 'potsL', 'potsR'], clear: true });
-    solidOnly(g);
+    solidCrop(g, ['parapet', 'potsL', 'potsR']);
     g.clearRect(ALL.x, ALL.y, ALL.w, (o.top ?? 100) - ALL.y);
     g.globalCompositeOperation = 'source-atop';
     g.fillStyle = rgba(tint, 0.62);
     g.fillRect(ALL.x, ALL.y, ALL.w, TOP + 30);
     if (o.lit) lightPool(g, o.lit[0], o.lit[1], 300, 150, o.lit[2], o.lit[3] * 0.8, 'source-atop');
   });
+}
+
+/** The Rooftop's crops, made once (every card of the set paints the same ones, at the same size and place). */
+const crops = new Map<string, HTMLCanvasElement>();
+
+/** Lay some of the Rooftop's layers, cropped to the card and kept only where solid, over `g` (a canvas of the card's
+ *  own size: apart's). */
+function solidCrop(g: Ctx, only: string[]): void {
+  const m = g.getTransform();
+  const key = `${only.join()}|${g.canvas.width}x${g.canvas.height}|${[m.a, m.b, m.c, m.d, m.e, m.f].map((v) => v.toFixed(3)).join()}`;
+  let c = crops.get(key);
+  if (!c) {
+    const [cc, cx] = makeCanvas(g.canvas.width, g.canvas.height);
+    cx.setTransform(m);
+    kitCrop(cx, kitSpec('rooftop'), CROP, DST, { only, clear: true });
+    solidOnly(cx);
+    // (a few sizes at most: the still's, a baked piece's)
+    if (crops.size >= 4) crops.delete(crops.keys().next().value as string);
+    crops.set(key, cc);
+    c = cc;
+  }
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.drawImage(c, 0, 0);
+  g.restore();
 }
 
 /** Keep only what's solid on a canvas (the towers, not the day's haze and sun glow painted over the sky between them):
