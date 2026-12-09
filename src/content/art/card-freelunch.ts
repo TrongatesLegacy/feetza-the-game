@@ -249,7 +249,7 @@ export const FREE_LUNCH_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 262, y: 124, r: 90 },
-  budget: 3.5 * 1048576,
+  budget: 4.75 * 1048576,
   layers: [
     {
       // the Trattoria by its window, after closing

@@ -7,7 +7,8 @@
 //   npm run shot -- --stop                            (shut down the ones a --keep left up)
 //
 // It saves <name>-desk.png (1600×900) and <name>-phone.png (390×844 CSS px at 2× pixels, a mobile viewport with touch) in --out
-// (.cache/shots/ by default, git-ignored; --phone 844x390 for the phone held sideways, as the game asks) and prints F.layout() and F.contrast() for each. Screenshots shown to Tron
+// (.cache/shots/ by default, git-ignored; --phone 844x390 for the phone held sideways, as the game asks; --desk 1600x1300 for
+// a taller desktop page, a sheet of cards at their real size; --only desk or --only phone for one of them) and prints F.layout() and F.contrast() for each. Screenshots shown to Tron
 // get a new name every time (the thread caches images by name).
 //
 // The page loads once a size (the game lays out for the viewport it starts in); --js runs in it first (async; F.* is
@@ -158,7 +159,7 @@ async function shoot() {
   const path = argv[0] && !argv[0].startsWith('--') ? argv[0] : null;
   const name = arg('--name');
   if (!path || !name) {
-    console.error('npm run shot -- "<path and query, e.g. /?dev>" --name x [--js "<code>"] [--wait ms] [--settle ms] [--phone WxH] [--out dir] [--keep] | --stop');
+    console.error('npm run shot -- "<path and query, e.g. /?dev>" --name x [--js "<code>"] [--wait ms] [--settle ms] [--phone WxH] [--desk WxH] [--only desk|phone] [--out dir] [--keep] | --stop');
     process.exit(1);
   }
   const js = arg('--js', '');
@@ -180,7 +181,10 @@ async function shoot() {
   let failed = false;
   try {
     const [pw, ph] = String(arg('--phone', '390x844')).split('x').map(Number);
-    for (const [size, width, height, mobile] of [['desk', 1600, 900, false], ['phone', pw, ph, true]]) {
+    const [dw, dh] = String(arg('--desk', '1600x900')).split('x').map(Number);
+    const only = arg('--only');
+    for (const [size, width, height, mobile] of [['desk', dw, dh, false], ['phone', pw, ph, true]]) {
+      if (only && only !== size) continue;
       const p = await page(s.cdpPort);
       try {
         await p.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });

@@ -114,7 +114,7 @@ export const INFINITE_OVEN_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 252, y: 118, r: 92 },
-  budget: 3.75 * 1048576,
+  budget: 5 * 1048576,
   layers: [
     {
       id: 'room',

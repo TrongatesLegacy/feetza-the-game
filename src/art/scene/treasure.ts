@@ -228,6 +228,53 @@ export function gild(ctx: Ctx, box: Box, o: { from?: [number, number, number, nu
   ctx.restore();
 }
 
+/**
+ * A faceted gold star (a medal's, a rating's, a trophy's): five points round (x, y), `rad` to their tips, turned `rot`,
+ * each point cut in two facets along its ridge, the facet facing the light (top left) pale butter, the other amber, a
+ * gold ink round it and a hot glint at its heart.
+ */
+export function goldStar(ctx: Ctx, x: number, y: number, rad: number, rot = 0, inner = 0.45): void {
+  const pts: [number, number][] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = rot - Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? rad * inner : rad;
+    pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]);
+  }
+  // the light falls from the top left: a facet's brightness by how much its outward normal faces it
+  const L: [number, number] = [-0.6, -0.8];
+  for (let i = 0; i < 10; i++) {
+    const [ax, ay] = pts[i];
+    const [bx, by] = pts[(i + 1) % 10];
+    const mx = (ax + bx) / 2 - x;
+    const my = (ay + by) / 2 - y;
+    const n = Math.hypot(mx, my) || 1;
+    const lit = Math.max(0, (mx / n) * L[0] + (my / n) * L[1]);
+    ctx.fillStyle = mix(GOLD_COL.lo, GOLD_COL.hi, 0.15 + lit * 0.85);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.strokeStyle = rgba(GOLD_COL.lo, 0.5);
+  ctx.lineWidth = Math.max(0.6, rad * 0.015);
+  for (const [px, py] of pts) {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = GOLD_COL.ink;
+  ctx.lineWidth = Math.max(1, rad * 0.035);
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (const [px, py] of pts) ctx.lineTo(px, py);
+  ctx.closePath();
+  ctx.stroke();
+  twinkle(ctx, x - rad * 0.08, y - rad * 0.1, rad * 0.32, 0.8);
+}
+
 /** A four-point twinkle (light glinting off gold, a jewel, glass): a thin star with a soft glow, `s` its arm. */
 export function twinkle(ctx: Ctx, x: number, y: number, s: number, a = 1, rot = 0, col = '#fff6d0'): void {
   if (s <= 0 || a <= 0) return;

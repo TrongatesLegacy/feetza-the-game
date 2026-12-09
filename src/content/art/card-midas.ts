@@ -91,7 +91,7 @@ export const MIDAS_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 262, y: 112, r: 72 },
-  budget: 2.75 * 1048576,
+  budget: 4 * 1048576,
   layers: [
     {
       // the Trattoria's dining room, dark, the floor of red and cream tiles

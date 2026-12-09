@@ -69,7 +69,7 @@ export interface CardSceneSpec {
   layers: CardLayer[];
   /** The part that reads at chip size (card units): its centre and a radius that holds it. */
   focus: { x: number; y: number; r: number };
-  /** Texture memory its live pieces may take, in bytes (checked by scripts/prebuild/measure.mjs). */
+  /** Texture memory its pieces and its still may take, in bytes (checked by scripts/prebuild/measure.mjs). */
   budget: number;
   /** The colour grade over everything (pixel-local: every baked piece gets it too). Use cardGrade. */
   grade?(ctx: Ctx): void;

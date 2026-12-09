@@ -288,7 +288,7 @@ export const EXCLUSIVE_MENU_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 262, y: 112, r: 62 },
-  budget: 4.5 * 1048576,
+  budget: 5.25 * 1048576,
   layers: [
     {
       // the Trattoria after hours: its own back wall and oven, far and dark beyond the stage

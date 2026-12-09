@@ -280,6 +280,63 @@ export function blast(ctx: Ctx, r: R, x: number, y: number, rad: number, o: Blas
   sparks(ctx, r, x, y, 22, rad * 2.2, heart, Math.max(1, rad * 0.04), { up: 0.25 });
 }
 
+/** A shock ring lying on a surface (a stomp's or a blast's wave across a table): an ellipse `rx` × `ry` round (x, y),
+ *  a soft wide band and a bright thin edge, brightest at its front (towards us), light that adds. */
+export function shockRing(ctx: Ctx, x: number, y: number, rx: number, ry: number, col: string = BLAST.ring, a = 0.8): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [w, k] of [
+    [ry * 0.5, 0.25],
+    [ry * 0.2, 0.55],
+    [Math.max(1, ry * 0.06), 1],
+  ] as const) {
+    const g = ctx.createLinearGradient(0, y - ry, 0, y + ry);
+    g.addColorStop(0, rgba(col, a * k * 0.35));
+    g.addColorStop(1, rgba(k === 1 ? '#ffffff' : col, a * k));
+    ctx.strokeStyle = g;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** A splat (a tomato, sauce, a pie): a wet blob with ragged lobes and droplets flung out along `dir` (radians),
+ *  glossy, lit from the key light. `rad` its size. */
+export function splat(ctx: Ctx, r: R, x: number, y: number, rad: number, col = '#d8281a', dir = 0): void {
+  const hi = mix(col, '#ffd0b8', 0.5);
+  const lo = mix(col, '#3a0804', 0.45);
+  ctx.save();
+  // the droplets, flung out mostly along dir
+  for (let i = 0; i < 14; i++) {
+    const a = dir + (r() - 0.5) * 2.4;
+    const d = rad * (1.1 + r() * 1.3);
+    const s = rad * (0.05 + r() * 0.12);
+    ctx.fillStyle = r() < 0.3 ? lo : col;
+    ctx.beginPath();
+    ctx.ellipse(x + Math.cos(a) * d, y + Math.sin(a) * d, s * 1.4, s, a, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // the body: lobes round a centre
+  lobes(ctx, r, x, y, rad, 11, 0.55, 0.85);
+  const g = ctx.createRadialGradient(x - rad * 0.3, y - rad * 0.35, rad * 0.1, x, y, rad * 1.2);
+  g.addColorStop(0, hi);
+  g.addColorStop(0.35, col);
+  g.addColorStop(1, lo);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = rgba('#2a0604', 0.6);
+  ctx.lineWidth = Math.max(0.8, rad * 0.05);
+  ctx.stroke();
+  // the gloss
+  ctx.fillStyle = rgba('#ffffff', 0.7);
+  ctx.beginPath();
+  ctx.ellipse(x - rad * 0.32, y - rad * 0.3, rad * 0.22, rad * 0.1, -0.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 /** A soft puff of smoke (dust, steam, a burnt-out blast): a small cloud bank. */
 export function puff(ctx: Ctx, r: R, x: number, y: number, w: number, h: number, body: string, lit: string, a = 0.8, sunX = x - w, sunY = y - h * 2): void {
   cloud(ctx, r, x, y, w, h, { lit, body, shadow: mix(body, '#000000', 0.45), sunX, sunY, kind: 'bank', a, res: 0.5, rim: 0.4 });

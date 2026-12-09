@@ -1,7 +1,7 @@
 // Owner's Discount's card (Legendary: full art, layered, tilting). The Trattoria's counter by lamplight: the brass
 // till, its drawer open on a tray of tips, and hanging from its corner on a string a big manila price tag, freshly
-// stamped 25% OFF in red, the old price struck through; the owner's rubber stamp still hovers over it. Espresso Ed,
-// standing on the counter, can't believe his luck. Far to near: the room (depth 1), Ed, the counter, the till, the tag
+// stamped 25% OFF in red, the old price struck through; the owner's rubber stamp still hovers over it. Pedicure Patty,
+// standing on the counter, can't believe her luck. Far to near: the room (depth 1), the counter, Patty, the till, the tag
 // (a sprite: it swings), the stamp (depth 0.1). Sparkles on the brass.
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
@@ -15,12 +15,12 @@ import { registerCardScene } from '../../game/cardArt';
 import { footIn } from './cardBits';
 import { LIP, TOP, W, counter, room, wallGlow, warmSide } from './cardShop';
 
-/** The till (its base on the counter), the tag (where its string ties on), the stamp, Ed. */
+/** The till (its base on the counter), the tag (where its string ties on), the stamp, Patty. */
 const TILL = { x: 458, y: LIP - 8, w: 150 };
 const TAG = { x: 238, y: 70, w: 138, h: 82 };
 const KNOT = { x: 414, y: 92 };
 const STAMP = { x: 252, y: 50 };
-const ED = { x: 168, y: 200, w: 112 };
+const PATTY = { x: 160, y: 198, w: 124 };
 const BRASS = '#c8963a';
 
 /** A brass cash register: an ornate body on a plinth, a sloped bank of round keys, the sale flags in their glass
@@ -228,8 +228,8 @@ export const OWNERS_DISCOUNT_CARD: CardSceneSpec = {
   id: 'ownersdiscount',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 266, y: 120, r: 88 },
-  budget: 3.25 * 1048576,
+  focus: { x: 238, y: 124, r: 96 },
+  budget: 4.5 * 1048576,
   layers: [
     {
       // the Trattoria's back wall by the counter, a wall lamp's light on it
@@ -241,22 +241,23 @@ export const OWNERS_DISCOUNT_CARD: CardSceneSpec = {
       },
     },
     {
-      // Espresso Ed on the counter, amazed
-      id: 'ed',
-      depth: 0.45,
-      box: { x: ED.x - 104, y: 0, w: 208, h: 216 },
-      draw(ctx) {
-        footIn(ctx, 'espresso', { ...STANCES.awe, tilt: -0.1 }, ED.x, ED.y, ED.w, (c) => {
-          warmSide(c, ED.x + 40, 150, 70, 90, '#ffe6b8', 0.4);
-        });
-      },
-    },
-    {
       id: 'counter',
       depth: 0.35,
       box: { x: 0, y: TOP - 4, w: W, h: 600 - TOP + 4 },
       draw(ctx, r) {
         counter(ctx, r, 300);
+      },
+    },
+    {
+      // Pedicure Patty on the counter's marble, her painted toes curled up in delight, the lamp's light on her
+      id: 'patty',
+      depth: 0.33,
+      box: { x: PATTY.x - 110, y: 0, w: 220, h: PATTY.y + 14 },
+      draw(ctx) {
+        groundShadow(ctx, PATTY.x + 8, PATTY.y - 2, PATTY.w * 0.46, 6, 0.55);
+        footIn(ctx, 'patty', { ...STANCES.awe, tilt: -0.1 }, PATTY.x, PATTY.y, PATTY.w, (c) => {
+          warmSide(c, PATTY.x + 40, PATTY.y - 60, 80, 90, '#ffe6b8', 0.45);
+        }, { rim: { from: [1, -0.6], col: '#ffe6b8', a: 0.45 } });
       },
     },
     {

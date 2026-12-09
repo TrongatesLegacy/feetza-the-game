@@ -141,7 +141,7 @@ export const PINEAPPLE_CARD: CardSceneSpec = {
   // (laid out for the first, wider window: drawn 1.5 times as big into the taller one, round its subject)
   view: { x: -269, y: 0, k: 1.5 },
   focus: { x: 280, y: 168, r: 115 },
-  budget: 2.25 * 1048576,
+  budget: 2.75 * 1048576,
   layers: [
     {
       // the Pier: its sky, the sea and the railing, gone dark with smoke and lit orange by the blast

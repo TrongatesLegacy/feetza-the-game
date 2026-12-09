@@ -91,7 +91,7 @@ export const GOLDEN_GOD_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: X, y: 118, r: 74 },
-  budget: 4.25 * 1048576,
+  budget: 5.5 * 1048576,
   layers: [
     {
       // a hall of the Trattoria, dark, the floor far below the plinth

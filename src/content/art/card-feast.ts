@@ -106,7 +106,7 @@ export const FEAST_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 300, y: 136, r: 90 },
-  budget: 3.5 * 1048576,
+  budget: 5 * 1048576,
   layers: [
     {
       // Nonna's back room: shelves of jars and hams, warm and dim

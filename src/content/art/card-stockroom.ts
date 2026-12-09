@@ -1,6 +1,6 @@
 // Stockroom Key's card (Legendary: full art, layered, tilting). Down in the Trattoria's cellar: the stockroom's oak
 // door in its stone arch, already ajar, gold light pouring through the crack and the keyhole, and before it, floating,
-// the great gold key that opens it every shop. Thief Theo tiptoes up with his sack. Far to near: the cellar (depth 1),
+// the great gold key that opens it every shop. Thief Theo tiptoes in through the spill of light with his sack. Far to near: the cellar (depth 1),
 // the door and the light, Theo, the floor's spill, the key (depth 0.12). The key bobs and turns, the light breathes,
 // dust drifts through the spill.
 
@@ -20,7 +20,7 @@ import { H, W, room, warmSide } from './cardShop';
 const FLOOR = 196;
 const DOOR = { x: 312, w: 172, top: 26 };
 const KEY = { x: 272, y: 112 };
-const THEO = { x: 168, y: 204, w: 110 };
+const THEO = { x: 402, y: 238, w: 106 };
 const LIGHT = '#ffd47a';
 
 /** The arch's opening: straight jambs up to a round head. */
@@ -276,8 +276,8 @@ export const STOCKROOM_CARD: CardSceneSpec = {
   id: 'stockroom',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 262, y: 118, r: 90 },
-  budget: 3.25 * 1048576,
+  focus: { x: 330, y: 136, r: 104 },
+  budget: 4.75 * 1048576,
   layers: [
     {
       // the cellar: brick, casks and racks, deep in the dark
@@ -308,14 +308,16 @@ export const STOCKROOM_CARD: CardSceneSpec = {
       },
     },
     {
-      // Thief Theo, tiptoeing up with his sack
+      // Thief Theo, tiptoeing in through the light with his sack
       id: 'theo',
       depth: 0.35,
-      box: { x: THEO.x - 110, y: 0, w: 220, h: 222 },
+      box: { x: THEO.x - 130, y: 0, w: 260, h: THEO.y + 20 },
       draw(ctx) {
-        footIn(ctx, 'thief', { ...STANCES.sneak, tilt: 0.28 }, THEO.x, THEO.y, THEO.w, (c) => {
-          warmSide(c, THEO.x + 60, 150, 70, 110, LIGHT, 0.45);
-        });
+        // standing in the spill from the crack: its light pooled round his toes and up his near side, his edge lit
+        glowAt(ctx, THEO.x - 10, THEO.y - 2, 100, LIGHT, 0.35, 0.25);
+        footIn(ctx, 'thief', { ...STANCES.sneak, tilt: -0.24 }, THEO.x, THEO.y, THEO.w, (c) => {
+          warmSide(c, THEO.x - 44, THEO.y - 50, 80, 110, LIGHT, 0.5);
+        }, { rim: { from: [-1, -0.3], col: '#ffe2a0', a: 0.85, w: 6 } });
       },
     },
     {

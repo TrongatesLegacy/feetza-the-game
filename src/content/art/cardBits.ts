@@ -53,23 +53,96 @@ export function pizzaDisc(ctx: Ctx, id: string, x: number, y: number, w: number,
   ctx.restore();
 }
 
+/** A light catching a figure's edge (footIn's `rim`): `from` is the way to the light (a direction, any length), `w`
+ * how deep the lit edge runs (scene units), `soft` its blur. */
+export interface RimLight {
+  from: [number, number];
+  col: string;
+  a: number;
+  w?: number;
+  soft?: number;
+}
+
+/** An aura round a figure (footIn's `glow`): its silhouette blurred `r` scene units out in `col`, behind it. */
+export interface Aura {
+  col: string;
+  a: number;
+  r: number;
+}
+
 /**
  * A roster foot at a stance (src/art/style/figure.ts), with `over` painted only where the foot is (its alpha):
- * the blush of a sting, a bolt's cold glare, a fire's warm light. The leg runs off the top of the frame.
+ * the blush of a sting, a bolt's cold glare, a fire's warm light. `rim` lights its edge on the side towards a light
+ * (a door's crack, a spotlight behind it), so a dark foot reads against a dark room; `glow` puts an aura round it (a
+ * foot marked by a sense, a fury). The leg runs off the top of the frame.
  */
-export function footIn(ctx: Ctx, id: string, stance: Stance, x: number, y: number, w: number, over?: (c: Ctx) => void, o: { leg?: number } = {}): void {
-  if (!over) return drawFigure(ctx, id, stance, x, y, w, o);
+export function footIn(ctx: Ctx, id: string, stance: Stance, x: number, y: number, w: number, over?: (c: Ctx) => void, o: { leg?: number; rim?: RimLight; glow?: Aura } = {}): void {
+  if (!over && !o.rim && !o.glow) return drawFigure(ctx, id, stance, x, y, w, o);
   // (painted on a layer of its own the size of the canvas, so `over` can keep to the foot)
   const m = ctx.getTransform();
   const [c, g] = makeCanvas(ctx.canvas.width, ctx.canvas.height);
   g.setTransform(m);
   drawFigure(g, id, stance, x, y, w, o);
-  g.globalCompositeOperation = 'source-atop';
-  over(g);
+  if (o.rim) rimLight(g, c, o.rim, Math.hypot(m.a, m.b) || 1);
+  if (over) {
+    g.globalCompositeOperation = 'source-atop';
+    over(g);
+  }
+  if (o.glow) aura(g, c, o.glow, Math.hypot(m.a, m.b) || 1);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(c, 0, 0);
   ctx.restore();
+}
+
+/** An aura behind what's on `c` (`g` its context, k its scale): its silhouette in the aura's colour, blurred, twice
+ * (a wide soft glow and a tight bright one). */
+function aura(g: Ctx, c: HTMLCanvasElement, au: Aura, k: number): void {
+  const [e, ex] = makeCanvas(c.width, c.height);
+  ex.drawImage(c, 0, 0);
+  ex.globalCompositeOperation = 'source-in';
+  ex.fillStyle = au.col;
+  ex.fillRect(0, 0, e.width, e.height);
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'destination-over';
+  for (const [blur, a] of [
+    [au.r * 0.35, au.a],
+    [au.r, au.a * 0.8],
+  ] as const) {
+    g.filter = `blur(${(blur * k).toFixed(2)}px)`;
+    g.globalAlpha = a;
+    g.drawImage(e, 0, 0);
+    g.drawImage(e, 0, 0);
+  }
+  g.restore();
+}
+
+/** The lit edge of what's on `c` (its alpha) towards the light, added over it (`g` is c's context, k its scale). */
+function rimLight(g: Ctx, c: HTMLCanvasElement, rl: RimLight, k: number): void {
+  const [fx, fy] = rl.from;
+  const n = Math.hypot(fx, fy) || 1;
+  const d = (rl.w ?? 5) * k;
+  const [e, ex] = makeCanvas(c.width, c.height);
+  // the figure less itself moved away from the light: what's left is its edge facing the light
+  ex.drawImage(c, 0, 0);
+  ex.globalCompositeOperation = 'destination-out';
+  ex.drawImage(c, (-fx / n) * d, (-fy / n) * d);
+  ex.globalCompositeOperation = 'source-in';
+  ex.fillStyle = rl.col;
+  ex.fillRect(0, 0, e.width, e.height);
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  g.globalAlpha = rl.a;
+  const s = (rl.soft ?? 1.5) * k;
+  if (s > 0) g.filter = `blur(${s.toFixed(2)}px)`;
+  g.drawImage(e, 0, 0);
+  g.filter = 'none';
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = rl.a * 0.5;
+  g.drawImage(e, 0, 0);
+  g.restore();
 }
 
 /** A soft wash of colour over a round patch (inside footIn's `over`: a sting's redness, a glare). */

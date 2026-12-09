@@ -1,7 +1,7 @@
 // Bottomless Pizza's card (Legendary: full art, layered, tilting). The Trattoria's oven roaring behind the counter,
 // and on the counter an open pizza box that never runs out: a tower of fresh pizzas rises out of it, one over another,
-// up past the top of the card, glowing warmer the higher they go. Dough Toes rocks back at the sight. Far to near:
-// the room and the oven's fire (depth 1), Dough Toes, the counter, the box's lid, the tower (a sprite: it sways), the
+// up past the top of the card, glowing warmer the higher they go. Tattoo Tony rocks back at the sight. Far to near:
+// the room and the oven's fire (depth 1), the counter, Tony, the box's lid, the tower (a sprite: it sways), the
 // box's front (depth 0.2). Steam curls off the tower, sparkles glint on it, embers drift up from the oven.
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
@@ -19,7 +19,7 @@ const BOX = { x: 214, y: LIP - 6, w: 150 };
 /** The tower: pizzas every STEP up from the box, leaning a little left as it climbs. */
 const STEP = 26;
 const N = 9;
-const DOUGH = { x: 372, y: 200, w: 112 };
+const TONY = { x: 384, y: 198, w: 124 };
 const CARD = '#c89a62';
 const PIZZAS = ['margherita', 'pepperoni', 'hawaiian'];
 
@@ -46,8 +46,8 @@ export const BOTTOMLESS_CARD: CardSceneSpec = {
   id: 'bottomless',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 290, y: 120, r: 88 },
-  budget: 3.25 * 1048576,
+  focus: { x: 300, y: 122, r: 96 },
+  budget: 4.5 * 1048576,
   layers: [
     {
       // the Trattoria's wood-fired oven, roaring, out of focus behind the counter
@@ -59,22 +59,23 @@ export const BOTTOMLESS_CARD: CardSceneSpec = {
       },
     },
     {
-      // Dough Toes on the counter, rocked back
-      id: 'dough',
-      depth: 0.45,
-      box: { x: DOUGH.x - 104, y: 0, w: 208, h: 216 },
-      draw(ctx) {
-        footIn(ctx, 'doughtoes', { ...STANCES.awe, tilt: 0.12 }, DOUGH.x, DOUGH.y, DOUGH.w, (c) => {
-          warmSide(c, DOUGH.x - 50, 140, 70, 100, '#ffd8a0', 0.45);
-        });
-      },
-    },
-    {
       id: 'counter',
       depth: 0.35,
       box: { x: 0, y: TOP - 4, w: W, h: 600 - TOP + 4 },
       draw(ctx, r) {
         counter(ctx, r, BOX.x);
+      },
+    },
+    {
+      // Tattoo Tony on the counter's marble, rocked back at the sight, the oven's glow on his near side
+      id: 'tony',
+      depth: 0.33,
+      box: { x: TONY.x - 110, y: 0, w: 220, h: TONY.y + 14 },
+      draw(ctx) {
+        groundShadow(ctx, TONY.x + 8, TONY.y - 2, TONY.w * 0.46, 6, 0.55);
+        footIn(ctx, 'tony', { ...STANCES.awe, tilt: 0.12 }, TONY.x, TONY.y, TONY.w, (c) => {
+          warmSide(c, TONY.x - 50, TONY.y - 60, 80, 100, '#ffd8a0', 0.5);
+        }, { rim: { from: [-1, -0.3], col: '#ffc070', a: 0.5 } });
       },
     },
     {

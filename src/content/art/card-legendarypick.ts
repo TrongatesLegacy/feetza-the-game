@@ -1,12 +1,12 @@
 // Legendary Pick's card (Legendary: full art, layered, tilting). The Trattoria's counter after closing, a spotlight
 // down onto a velvet cushion where three cards stand fanned: two face down, the middle one risen out of the fan and
-// turned to show its face, a gold medal on a red and white ribbon, glowing. Saucy Sal, standing on the counter, rocks
-// back in awe. Far to near: the room (depth 1), the beam, Sal, the counter, the cushion and the two cards, the risen
+// turned to show its face, a gold medal on a red and white ribbon, glowing. Barefoot Bob, standing on the counter, rocks
+// back in awe. Far to near: the room (depth 1), the beam, the counter, Bob, the cushion and the two cards, the risen
 // card (depth 0.15). The risen card floats and turns, the beam breathes, sparkles turn round the medal.
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { liveAll, motesLive, twinkles } from '../../art/scene/cardLive';
-import { type R, SPLIT, castShadow, glowAt, rim, solid, within } from '../../art/scene/kit';
+import { type R, SPLIT, castShadow, glowAt, groundShadow, rim, solid, within } from '../../art/scene/kit';
 import { GOLD_COL, goldSolid, polish } from '../../art/scene/treasure';
 import { STANCES } from '../../art/style/figure';
 import { texture } from '../../art/style/kit';
@@ -20,7 +20,7 @@ const X = 236;
 const CW = 62;
 const CH = 88;
 const RISEN = { x: X, y: 104 };
-const SAL = { x: 384, y: 200, w: 112 };
+const BOB = { x: 386, y: 198, w: 124 };
 
 /** A card's back: cream board, a gold border, a deep red lattice and a gold star in a medallion. */
 function cardBack(ctx: Ctx, x: number, y: number, rot: number): void {
@@ -151,8 +151,8 @@ export const LEGENDARY_PICK_CARD: CardSceneSpec = {
   id: 'picklegendary',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 300, y: 120, r: 88 },
-  budget: 3.75 * 1048576,
+  focus: { x: 312, y: 124, r: 92 },
+  budget: 5 * 1048576,
   layers: [
     {
       // the Trattoria after hours: its chalkboard wall, dark and out of focus
@@ -175,17 +175,6 @@ export const LEGENDARY_PICK_CARD: CardSceneSpec = {
       },
     },
     {
-      // Saucy Sal on the counter, rocked back at the sight of it
-      id: 'sal',
-      depth: 0.45,
-      box: { x: SAL.x - 104, y: 0, w: 208, h: 216 },
-      draw(ctx) {
-        footIn(ctx, 'saucysal', { ...STANCES.awe, tilt: 0.1 }, SAL.x, SAL.y, SAL.w, (c) => {
-          warmSide(c, SAL.x - 50, 150, 70, 90, '#ffe6b8', 0.4);
-        });
-      },
-    },
-    {
       // the counter: marble top, brass rail, walnut front
       id: 'counter',
       depth: 0.35,
@@ -193,6 +182,18 @@ export const LEGENDARY_PICK_CARD: CardSceneSpec = {
       draw(ctx, r) {
         counter(ctx, r, X);
         pool(ctx, X, 260);
+      },
+    },
+    {
+      // Barefoot Bob on the counter's marble, rocked back at the sight of it, the spot's spill on his near side
+      id: 'bob',
+      depth: 0.33,
+      box: { x: BOB.x - 110, y: 0, w: 220, h: BOB.y + 14 },
+      draw(ctx) {
+        groundShadow(ctx, BOB.x + 8, BOB.y - 2, BOB.w * 0.46, 6, 0.55);
+        footIn(ctx, 'bob', { ...STANCES.awe, tilt: 0.1 }, BOB.x, BOB.y, BOB.w, (c) => {
+          warmSide(c, BOB.x - 50, BOB.y - 60, 80, 90, '#ffe6b8', 0.45);
+        }, { rim: { from: [-1, -0.4], col: '#ffe6b0', a: 0.5 } });
       },
     },
     {

@@ -100,7 +100,12 @@ export interface CardArt {
   res: number;
   /** The still (every piece at rest, the shade over them), made on first use. */
   still(): HTMLCanvasElement;
-  /** Their texture memory (bytes, as decoded; the still, once made, adds a frame's worth). */
+  /** Keep only the still (made first if need be) and let the pieces go: for a card the page shows only as stills (list
+   *  rows, chips) once it's past the decoded cap. Its live pieces are gone after this: anything that wants them asks
+   *  cardArt() again. */
+  thin(): void;
+  /** Its texture memory (bytes): the pieces as decoded and the still (a frame's worth, counted whether or not it's
+   *  made yet: every card that shows anywhere still makes it, for its chips and list rows). */
   bytes: number;
 }
 
@@ -125,7 +130,8 @@ function assemble(spec: CardSceneSpec, imgs: CanvasImageSource[], sizes: [number
   const pieces = st.pieces.map((p, i) => ({ piece: { ...p, layers: plan.find((q) => q.id === p.id)?.layers ?? [] }, img: imgs[i], w: sizes[i][0], h: sizes[i][1] }));
   const shade = st.shade ? imgs[imgs.length - 1] : null;
   let still: HTMLCanvasElement | null = null;
-  const bytes = sizes.reduce((n, [w, h]) => n + w * h * 4, 0);
+  const { w: fw, h: fh } = frameOf(spec);
+  const bytes = sizes.reduce((n, [w, h]) => n + w * h * 4, 0) + Math.round(fw * st.res) * Math.round(fh * st.res) * 4;
   return {
     spec,
     pieces,
@@ -146,6 +152,13 @@ function assemble(spec: CardSceneSpec, imgs: CanvasImageSource[], sizes: [number
       if (shade) ctx.drawImage(shade, 0, 0, w, h);
       still = c;
       return c;
+    },
+    thin() {
+      this.still();
+      release(this);
+      this.pieces = [];
+      this.shade = null;
+      this.bytes = Math.round(fw * st.res) * Math.round(fh * st.res) * 4;
     },
   };
 }
@@ -224,18 +237,33 @@ export function cardArt(id: string): Promise<CardArt | null> {
   return p;
 }
 
-/** Decoded cards kept beyond those on the page (a shop's worth and the lists'): the oldest go first. */
+/** Decoded cards kept whole (pieces and still) before the oldest are let go: a shop's worth and the lists'. */
 const KEEP_CARDS = 12;
-/** Let go of the oldest decoded cards past KEEP_CARDS that no page element shows (src/ui/cardArt.ts draws from them). */
+/** The modes that only ever draw a card's still (src/ui/cardArt.ts: their elements' classes). */
+const STILL_ONLY = ['cart-chip', 'cart-strip', 'cart-fill'];
+
+/** Close a card's decoded pieces and shade (its still, if made, stays: thin() keeps it). */
+function release(a: CardArt): void {
+  for (const p of a.pieces) if (p.img instanceof ImageBitmap) p.img.close();
+  if (a.shade instanceof ImageBitmap) a.shade.close();
+}
+
+/**
+ * Past KEEP_CARDS decoded cards, the oldest go: one no page element shows is let go whole; one the page shows only as
+ * stills (Your Toppings' rows, chips: twenty Legendaries owned is twenty rows) keeps just its still (thin), which is
+ * all those draw; one an element may move (a shop card, a tip card) stays whole.
+ */
 function evict(keep: string): void {
   if (ready.size <= KEEP_CARDS) return;
-  const onPage = new Set([...document.querySelectorAll<HTMLElement>('[data-card-art]')].map((e) => e.dataset.cardArt));
+  const els = [...document.querySelectorAll<HTMLElement>('[data-card-art]')];
+  const onPage = new Set(els.map((e) => e.dataset.cardArt));
+  const moving = new Set(els.filter((e) => !STILL_ONLY.some((c) => e.classList.contains(c))).map((e) => e.dataset.cardArt));
   for (const [id, a] of ready) {
     if (ready.size <= KEEP_CARDS) break;
-    if (id === keep || onPage.has(id)) continue;
+    if (id === keep || moving.has(id)) continue;
     ready.delete(id);
-    for (const p of a.pieces) if (p.img instanceof ImageBitmap) p.img.close();
-    if (a.shade instanceof ImageBitmap) a.shade.close();
+    if (onPage.has(id)) a.thin();
+    else release(a);
   }
 }
 
