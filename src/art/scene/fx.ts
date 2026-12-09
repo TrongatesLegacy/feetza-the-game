@@ -442,7 +442,7 @@ export function iceBlock(ctx: Ctx, r: R, x: number, y: number, w: number, h: num
     const [ax, ay] = pts[i];
     const [bx, by] = pts[i + 1];
     const lit = i < pts.length / 2;
-    ctx.fillStyle = rgba(lit ? ICE.edge : ICE.deep, lit ? 0.08 + r() * 0.08 : 0.08 + r() * 0.08);
+    ctx.fillStyle = rgba(lit ? ICE.edge : ICE.deep, lit ? 0.07 + r() * 0.08 : 0.1 + r() * 0.08);
     ctx.beginPath();
     ctx.moveTo(ax, ay);
     ctx.lineTo(bx, by);

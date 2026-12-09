@@ -85,16 +85,20 @@ const crops = new Map<string, HTMLCanvasElement>();
 /** Lay some of the Rooftop's layers, cropped to the card and kept only where solid, over `g` (a canvas of the card's
  *  own size: apart's). */
 function solidCrop(g: Ctx, only: string[]): void {
+  const spec = kitSpec('rooftop');
+  // (no Rooftop yet: paint nothing and cache nothing, the next paint tries again)
+  if (!spec) return;
   const m = g.getTransform();
   const key = `${only.join()}|${g.canvas.width}x${g.canvas.height}|${[m.a, m.b, m.c, m.d, m.e, m.f].map((v) => v.toFixed(3)).join()}`;
   let c = crops.get(key);
   if (!c) {
     const [cc, cx] = makeCanvas(g.canvas.width, g.canvas.height);
     cx.setTransform(m);
-    kitCrop(cx, kitSpec('rooftop'), CROP, DST, { only, clear: true });
+    kitCrop(cx, spec, CROP, DST, { only, clear: true });
     solidOnly(cx);
-    // (a few sizes at most: the still's, a baked piece's)
-    if (crops.size >= 4) crops.delete(crops.keys().next().value as string);
+    // (two layer sets at up to three sizes: the still's and the baked pieces' scales; a card-sized canvas each, shared
+    // by the whole set, outside any one card's budget)
+    if (crops.size >= 6) crops.delete(crops.keys().next().value as string);
     crops.set(key, cc);
     c = cc;
   }

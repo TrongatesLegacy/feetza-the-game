@@ -216,14 +216,17 @@ export interface SpiralOpts {
 /** Motes drawn in to a point (a black hole's pull, a whirl's): each spirals in from the rim, speeding up, brightening
  *  and shrinking into the eye, then starts again at the rim. */
 export function spiralLive(o: SpiralOpts): LiveFx {
-  const fresh = (age = 0) => ({ a: crand() * Math.PI * 2, life: between(o.life ?? [2, 4]), age });
+  const fresh = () => ({ a: crand() * Math.PI * 2, life: between(o.life ?? [2, 4]), age: 0 });
   const ps = Array.from({ length: o.n }, () => {
     const p = fresh();
     p.age = crand() * p.life;
     return p;
   });
+  // (reduced motion: a third of them)
+  let shown = ps;
   return {
-    update(dt) {
+    update(dt, calm) {
+      shown = calm ? ps.slice(0, Math.ceil(ps.length / 3)) : ps;
       for (const p of ps) {
         p.age += dt;
         if (p.age > p.life) Object.assign(p, fresh());
@@ -232,7 +235,7 @@ export function spiralLive(o: SpiralOpts): LiveFx {
     draw(ctx) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      for (const p of ps) {
+      for (const p of shown) {
         const t = p.age / p.life;
         // (falling in faster as it nears: the radius shrinks as (1 − t)²)
         const k = (1 - t) ** 2;
@@ -252,12 +255,14 @@ export function spiralLive(o: SpiralOpts): LiveFx {
   };
 }
 
-/** A burst of sparks on demand (a strike, a smack): `fire` throws n out from a point, they fall and fade. */
+/** A burst of sparks on demand: what sparkBursts returns. */
 export interface SparkBursts extends LiveFx {
   /** Throw n sparks from (x, y), within `spread` radians either side of `dir` (default: all round). */
   fire(x: number, y: number, n: number, dir?: number, spread?: number): void;
 }
 
+/** A burst of sparks on demand (a strike, a smack): `fire` throws n out from a point, they fall and fade. The caller
+ *  decides when to fire (not under reduced motion: k.calm). */
 export function sparkBursts(o: { col?: string; gravity?: number; size?: number } = {}): SparkBursts {
   let ps: { x: number; y: number; vx: number; vy: number; life: number }[] = [];
   return {
@@ -275,7 +280,7 @@ export function sparkBursts(o: { col?: string; gravity?: number; size?: number }
         p.vy += (o.gravity ?? 150) * dt;
         p.life -= dt;
       }
-      ps = ps.filter((p) => p.life > 0);
+      if (ps.some((p) => p.life <= 0)) ps = ps.filter((p) => p.life > 0);
     },
     draw(ctx) {
       if (!ps.length) return;
