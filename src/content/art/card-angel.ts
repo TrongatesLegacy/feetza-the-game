@@ -1,24 +1,24 @@
 // Pizza Angel's card (Legendary: full art, layered, tilting). Nonna's back room by night: a pizza lies stomped flat on
 // the checked table, and out of it, up a shaft of light from above, rises its angel: the same pizza whole again, cut
-// in four, a halo over it and white wings spread (the next pizza destroyed rises again with 4 slices). Fruit Fly Fiona,
-// who stomped it, flinches back from the light, her flies scattering. Far to near: the pantry (depth 1), the shaft of
-// light, the table and the flattened pie, Fiona, the wings, the angel pizza and its halo (depth 0.12). The angel
-// rises and sinks, its wings beat, the halo breathes, feathers drift down, sparkles turn in the light.
+// in four, a halo over it and white wings spread (the next pizza destroyed rises again with 4 slices). Baby Toes, who
+// stomped it, flinches back from the light. Far to near: the pantry (depth 1), the shaft of light, the table and the
+// flattened pie, Baby Toes, the wings, the angel pizza, its halo (depth 0.1). The angel rises and sinks, its wings
+// beat, the halo breathes, feathers drift down, motes turn in the light, sparkles round it.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { fallingLive, liveAll, motesLive, twinkles } from '../../art/scene/cardLive';
-import { feather, halo, wing } from '../../art/scene/divine';
+import { feather, halo, wing, wingBox } from '../../art/scene/divine';
 import { splat } from '../../art/scene/fx';
 import { SPLIT, glowAt, groundShadow } from '../../art/scene/kit';
 import { STANCES } from '../../art/style/figure';
-import { type Ctx, makeCanvas, rgba } from '../../art/util';
+import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
-import { footIn, jolt, pizzaDisc, pizzaOnTable } from './cardBits';
+import { apart, footIn, jolt, pizzaDisc, pizzaOnTable } from './cardBits';
 import { H, TOP, W, checkTable, room, spot, warmSide } from './cardShop';
 
 const FLAT = { x: 240, y: 194, w: 190 };
 const ANGEL = { x: 236, y: 108, w: 132 };
-const FIONA = { x: 386, y: 200, w: 108 };
+const BABY = { x: 392, y: 198, w: 112 };
 /** The wings' shoulders (either side of the angel pie) and their span. */
 const SHOULDER = 58;
 const SPAN = 100;
@@ -59,24 +59,19 @@ function flatPie(ctx: Ctx, r: () => number): void {
   splat(ctx, r, x + 40, y + 4, 16, '#b8281a', 0.2);
   splat(ctx, r, x - 58, y + 6, 12, '#b8281a', Math.PI - 0.1);
   // the pie on a canvas of its own, pressed flatter and wider, a footprint pressed into it
-  const m = ctx.getTransform();
-  const [c, g] = makeCanvas(ctx.canvas.width, ctx.canvas.height);
-  g.setTransform(m);
-  pizzaOnTable(g, 'margherita', x, y, w, 0.2);
-  g.globalCompositeOperation = 'source-atop';
-  g.fillStyle = rgba('#3a1008', 0.35);
-  g.beginPath();
-  g.ellipse(x + 4, y - 1, w * 0.2, w * 0.05, 0.05, 0, Math.PI * 2);
-  g.fill();
-  for (let i = 0; i < 5; i++) {
+  apart(ctx, (g) => {
+    pizzaOnTable(g, 'margherita', x, y, w, 0.2);
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = rgba('#3a1008', 0.35);
     g.beginPath();
-    g.ellipse(x - w * 0.14 + i * w * 0.07, y - w * 0.06, w * 0.022, w * 0.012, 0, 0, Math.PI * 2);
+    g.ellipse(x + 4, y - 1, w * 0.2, w * 0.05, 0.05, 0, Math.PI * 2);
     g.fill();
-  }
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(c, 0, 0);
-  ctx.restore();
+    for (let i = 0; i < 5; i++) {
+      g.beginPath();
+      g.ellipse(x - w * 0.14 + i * w * 0.07, y - w * 0.06, w * 0.022, w * 0.012, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
 }
 
 export const ANGEL_CARD: CardSceneSpec = {
@@ -84,7 +79,7 @@ export const ANGEL_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 302, y: 122, r: 100 },
-  budget: 5 * 1048576,
+  budget: 5.25 * 1048576,
   layers: [
     {
       // Nonna's back room at night: the shelves, dark and cool, out of focus
@@ -124,16 +119,18 @@ export const ANGEL_CARD: CardSceneSpec = {
       },
     },
     {
-      // Fruit Fly Fiona flinching back from the light, a jolt beside her
-      id: 'fiona',
+      // Baby Toes flinching back from the light, a jolt beside them, the shaft's light on their near side
+      id: 'baby',
       depth: 0.32,
-      box: { x: FIONA.x - 120, y: 0, w: 240, h: FIONA.y + 14 },
+      box: { x: BABY.x - 120, y: 0, w: 240, h: BABY.y + 14 },
       draw(ctx) {
-        groundShadow(ctx, FIONA.x + 6, FIONA.y - 2, FIONA.w * 0.4, 6, 0.5);
-        footIn(ctx, 'fruitfly', { ...STANCES.flinch, tilt: 0.16 }, FIONA.x, FIONA.y, FIONA.w, (c) => {
-          warmSide(c, FIONA.x - 56, FIONA.y - 70, 80, 100, '#fff0c8', 0.5);
-        }, { rim: { from: [-1, -0.4], col: '#fff4d0', a: 0.55 } });
-        jolt(ctx, FIONA.x - 70, FIONA.y - 70, 18, Math.PI + 0.3, 3, '#f4ecd8');
+        groundShadow(ctx, BABY.x + 6, BABY.y - 2, BABY.w * 0.4, 6, 0.55);
+        footIn(ctx, 'baby', { ...STANCES.flinch, tilt: 0.14 }, BABY.x, BABY.y, BABY.w, (c) => {
+          warmSide(c, BABY.x - 56, BABY.y - 70, 80, 100, '#fff0c8', 0.45);
+          // (the far side in the room's cool dark, so the pale foot holds its shape)
+          warmSide(c, BABY.x + 60, BABY.y - 60, 70, 110, '#3a3050', 0.35);
+        }, { rim: { from: [-1, -0.4], col: '#fff4d0', a: 0.6 } });
+        jolt(ctx, BABY.x - 70, BABY.y - 70, 18, Math.PI + 0.3, 3, '#f4ecd8');
       },
     },
     {
@@ -141,7 +138,7 @@ export const ANGEL_CARD: CardSceneSpec = {
       id: 'wingL',
       depth: 0.16,
       motion: 'sprite',
-      box: { x: ANGEL.x - SHOULDER - SPAN * 1.25, y: ANGEL.y - SPAN * 1.05, w: SPAN * 1.35, h: SPAN * 1.75 },
+      box: wingBox(ANGEL.x - SHOULDER, ANGEL.y - 4, SPAN, -1, 0.4),
       draw(ctx, r) {
         wing(ctx, r, ANGEL.x - SHOULDER, ANGEL.y - 4, SPAN, -1, 0.4);
       },
@@ -150,19 +147,29 @@ export const ANGEL_CARD: CardSceneSpec = {
       id: 'wingR',
       depth: 0.16,
       motion: 'sprite',
-      box: { x: ANGEL.x + SHOULDER - SPAN * 0.1, y: ANGEL.y - SPAN * 1.05, w: SPAN * 1.35, h: SPAN * 1.75 },
+      box: wingBox(ANGEL.x + SHOULDER, ANGEL.y - 4, SPAN, 1, 0.4),
       draw(ctx, r) {
         wing(ctx, r, ANGEL.x + SHOULDER, ANGEL.y - 4, SPAN, 1, 0.4);
       },
     },
     {
-      // the angel pie and its halo (a sprite: it rises and sinks)
+      // the angel pie (a sprite: it rises and sinks)
       id: 'angel',
       depth: 0.12,
       motion: 'sprite',
-      box: { x: ANGEL.x - 90, y: ANGEL.y - 96, w: 180, h: 160 },
+      box: { x: ANGEL.x - 150, y: ANGEL.y - 150, w: 300, h: 300 },
       draw(ctx) {
         angelPie(ctx);
+      },
+    },
+    {
+      // its halo (a sprite of light: it rises with it and breathes)
+      id: 'halo',
+      depth: 0.1,
+      motion: 'sprite',
+      blend: 'lighter',
+      box: { x: ANGEL.x - 80, y: ANGEL.y - 112, w: 160, h: 80 },
+      draw(ctx) {
         halo(ctx, ANGEL.x, ANGEL.y - 72, 88, 0.3);
       },
     },
@@ -177,6 +184,7 @@ registerCardScene(ANGEL_CARD, (k) => {
   const wl = k.sprite('wingL');
   const wr = k.sprite('wingR');
   const shaft = k.sprite('shaft');
+  const hal = k.sprite('halo');
   wl.pivot = [ANGEL.x - SHOULDER, ANGEL.y - 4];
   wr.pivot = [ANGEL.x + SHOULDER, ANGEL.y - 4];
   const fx = liveAll(
@@ -189,6 +197,8 @@ registerCardScene(ANGEL_CARD, (k) => {
       const y = Math.sin(t * 1.2) * 6;
       const beat = Math.sin(t * 3.2) * 0.16;
       pie.y = y;
+      hal.y = y;
+      hal.alpha = 0.8 + Math.sin(t * 2.4) * 0.2;
       wl.y = y;
       wr.y = y;
       wl.rotation = beat;

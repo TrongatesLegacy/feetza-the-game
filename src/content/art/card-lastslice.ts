@@ -18,8 +18,8 @@ import { plate, slice } from './cardKitchen';
 import { H, TOP, W, checkTable, room } from './cardShop';
 
 const SLICE = { x: 280, y: 184, w: 140 };
-const STAN = { x: 162, y: 204, w: 104 };
-const HAL = { x: 400, y: 204, w: 104 };
+const STAN = { x: 174, y: 204, w: 112 };
+const HAL = { x: 390, y: 204, w: 112 };
 const LAMP = { x: 280, rim: 40 };
 const FURY = '#ff5a1a';
 
@@ -119,11 +119,11 @@ export const LAST_SLICE_CARD: CardSceneSpec = {
       // the last slice on its plate, ablaze with fury
       id: 'slice',
       depth: 0.15,
-      box: { x: SLICE.x - 110, y: SLICE.y - 100, w: 220, h: 128 },
-      draw(ctx: Ctx, r) {
-        plate(ctx, SLICE.x, SLICE.y + 4, 170, 0.28);
+      box: { x: SLICE.x - 110, y: SLICE.y - 100, w: 220, h: 168 },
+      draw(ctx: Ctx) {
+        plate(ctx, SLICE.x, SLICE.y + 4, 156, 0.28);
         glowAt(ctx, SLICE.x, SLICE.y - 22, 90, FURY, 0.45);
-        slice(ctx, r, SLICE.x, SLICE.y, SLICE.w);
+        slice(ctx, SLICE.x, SLICE.y, SLICE.w);
       },
     },
     {
@@ -132,7 +132,7 @@ export const LAST_SLICE_CARD: CardSceneSpec = {
       depth: 0.14,
       motion: 'sprite',
       blend: 'lighter',
-      box: { x: SLICE.x - 110, y: SLICE.y - 120, w: 220, h: 140 },
+      box: { x: SLICE.x - 110, y: SLICE.y - 120, w: 220, h: 180 },
       draw(ctx) {
         glowAt(ctx, SLICE.x + 4, SLICE.y - 24, 80, '#ff8a2a', 0.5, 0.9);
         glowAt(ctx, SLICE.x + 4, SLICE.y - 24, 36, '#ffe0a0', 0.5, 0.8);
@@ -156,7 +156,7 @@ registerCardScene(LAST_SLICE_CARD, (k) => {
       lamp.rotation = Math.sin(t * 0.8) * 0.025;
       const p = (t * 0.7) % 1;
       wave.scaleX = wave.scaleY = 0.9 + p * 0.16;
-      wave.alpha = 1 - p * 0.6;
+      wave.alpha = 1 - p;
       fury.alpha = 0.75 + Math.sin(t * 3.1) * 0.25;
       fx.update(dt, k.calm);
     },

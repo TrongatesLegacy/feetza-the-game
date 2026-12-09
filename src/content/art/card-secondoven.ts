@@ -3,7 +3,7 @@
 // dropped open and three fresh pizzas burst out of the blaze, flying back to the table (once a run, if your last pizza
 // goes, all come back). Clumsy Clara, caught in front of it, is blown back off her toes. Far to near: the kitchen
 // (depth 1), the floor, the range and its fire, the flare (a sprite of light: it flickers), the door, Clara, the
-// flying pizzas (a sprite: they climb and spin, depth 0.1). Embers stream out of the mouth.
+// flying pizzas (a sprite: they climb, swell and rock, depth 0.1). Embers stream out of the mouth.
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { embersLive, liveAll } from '../../art/scene/cardLive';
@@ -202,7 +202,7 @@ export const SECOND_OVEN_CARD: CardSceneSpec = {
       },
     },
     {
-      // the three pizzas bursting out of the fire (a sprite: they climb and spin)
+      // the three pizzas bursting out of the fire (a sprite: they climb, swell and rock)
       id: 'pies',
       depth: 0.1,
       motion: 'sprite',

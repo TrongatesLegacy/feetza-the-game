@@ -1,9 +1,9 @@
 // Saffron Crown's card (Legendary: full art, layered, tilting). Nonna's back room, her pantry shelves warm in the dark:
 // on the checked table a pizza raised on a gold cake stand, and over it, coming down to crown it, the Saffron Crown
 // itself (the game's own: a gold band, points of woven saffron threads, a crocus at its brow), blazing, its rays fanning
-// out behind. Baby Toes gazes up at it. Far to near: the pantry (depth 1), the rays (light: they rock), the table, the
-// stand and its pizza, Baby Toes, the crown (a sprite: it hovers, depth 0.1). Crocus petals and saffron threads drift
-// down, sparkles turn round the crown.
+// out behind. Socks & Sandals Dad gazes up at it. Far to near: the pantry (depth 1), the rays (light: they rock), the
+// table, the stand and its pizza, Dad, the crown (a sprite: it hovers, depth 0.1). Crocus petals and saffron threads
+// drift down, sparkles turn round the crown.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { fallingLive, liveAll, twinkles } from '../../art/scene/cardLive';
@@ -19,7 +19,7 @@ import { H, TOP, W, checkTable, room, warmSide } from './cardShop';
 
 const STAND = { x: 236, y: 200, w: 170, h: 52 };
 const CROWN = { x: 236, y: 74, w: 166 };
-const BABY = { x: 402, y: 200, w: 104 };
+const DAD = { x: 398, y: 198, w: 114 };
 const SAFFRON = '#e8a020';
 
 /** A crocus petal (purple, its vein darker) or a saffron thread (crimson), falling: drawn at (0, 0). */
@@ -99,14 +99,14 @@ export const SAFFRON_CROWN_CARD: CardSceneSpec = {
       },
     },
     {
-      // Baby Toes on the table, gazing up at it
-      id: 'baby',
+      // Socks & Sandals Dad on the table, gazing up at it, the crown's light on his near side
+      id: 'dad',
       depth: 0.3,
-      box: { x: BABY.x - 110, y: 0, w: 220, h: BABY.y + 14 },
+      box: { x: DAD.x - 110, y: 0, w: 220, h: DAD.y + 14 },
       draw(ctx) {
-        groundShadow(ctx, BABY.x + 6, BABY.y - 2, BABY.w * 0.44, 6, 0.5);
-        footIn(ctx, 'baby', { ...STANCES.awe, tilt: 0.12 }, BABY.x, BABY.y, BABY.w, (c) => {
-          warmSide(c, BABY.x - 50, BABY.y - 70, 80, 100, '#ffd890', 0.5);
+        groundShadow(ctx, DAD.x + 6, DAD.y - 2, DAD.w * 0.44, 6, 0.5);
+        footIn(ctx, 'dad', { ...STANCES.awe, tilt: 0.12 }, DAD.x, DAD.y, DAD.w, (c) => {
+          warmSide(c, DAD.x - 50, DAD.y - 70, 80, 100, '#ffd890', 0.5);
         }, { rim: { from: [-1, -0.5], col: '#ffe2a0', a: 0.55 } });
       },
     },
@@ -115,7 +115,7 @@ export const SAFFRON_CROWN_CARD: CardSceneSpec = {
       id: 'crown',
       depth: 0.1,
       motion: 'sprite',
-      box: { x: CROWN.x - CROWN.w * 0.62, y: CROWN.y - CROWN.w * 0.6, w: CROWN.w * 1.24, h: CROWN.w * 0.9 },
+      box: { x: CROWN.x - CROWN.w * 0.62, y: CROWN.y - CROWN.w * 0.6, w: CROWN.w * 1.24, h: CROWN.w * 1.15 },
       draw(ctx: Ctx) {
         glowAt(ctx, CROWN.x, CROWN.y, CROWN.w * 0.55, SAFFRON, 0.4);
         const img = drawSaffronCrown();

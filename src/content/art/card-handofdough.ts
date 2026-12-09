@@ -18,8 +18,8 @@ import { H, TOP, W, counter, room, warmSide } from './cardShop';
 const DOUGH = '#f0d6a4';
 /** The fist: its middle and size; the arm comes in from the top left. */
 const FIST = { x: 206, y: 98, s: 70 };
-const CRUSTY = { x: 370, y: 200, w: 118 };
-const HIT = { x: 298, y: 130 };
+const CRUSTY = { x: 372, y: 200, w: 128 };
+const HIT = { x: 300, y: 118 };
 
 /** Flour dusting over what was just painted (inside a clip): soft white speckles, thicker on the top. */
 function flour(ctx: Ctx, r: R, x: number, y: number, w: number, h: number, a = 0.5): void {
@@ -59,32 +59,53 @@ function fist(ctx: Ctx, r: R): void {
   };
   castShadow(ctx, back, 8, 12, 0.4);
   solid(ctx, back, { x: x - s * 1.1, y: y - s, w: s * 1.9, h: s * 1.7 }, 'plush', DOUGH, { line: 2.2, depth: 0 });
-  // the fingers, curled: four rolls along the fist's lower right, each its own soft sausage
-  for (let i = 0; i < 4; i++) {
-    const t = i / 3;
-    const fx = x + s * (0.05 + t * 0.62);
-    const fy = y + s * (0.55 - t * 0.68);
-    const roll = (c: Ctx) => {
-      c.beginPath();
-      c.ellipse(fx, fy, s * 0.36, s * 0.24, -0.55 - 0.15 * t, 0, Math.PI * 2);
-    };
-    castShadow(ctx, roll, 3, 5, 0.3);
-    solid(ctx, roll, { x: fx - s * 0.4, y: fy - s * 0.3, w: s * 0.8, h: s * 0.6 }, 'plush', DOUGH, { line: 1.8, depth: 0 });
-    within(ctx, roll, () => flour(ctx, r, fx - s * 0.4, fy - s * 0.3, s * 0.8, s * 0.6, 0.4));
-  }
-  // the thumb wrapped across the front of the fingers
-  const thumb = (c: Ctx) => {
-    c.beginPath();
-    c.ellipse(x - s * 0.05, y + s * 0.12, s * 0.5, s * 0.2, -1.05, 0, Math.PI * 2);
-  };
-  castShadow(ctx, thumb, 3, 5, 0.35);
-  solid(ctx, thumb, { x: x - s * 0.6, y: y - s * 0.4, w: s * 1.1, h: s * 1.1 }, 'plush', DOUGH, { line: 1.8, depth: 0 });
   within(ctx, back, () => {
     texture(ctx, 'grain', { x: x - s * 1.1, y: y - s, w: s * 1.9, h: s * 1.7 }, 0.25, 1.2);
     flour(ctx, r, x - s * 1.1, y - s, s * 1.9, s * 1.7, 0.45);
   });
   rim(ctx, back, 0.5, 3);
   rim(ctx, arm, 0.4, 3);
+  // the fingers, curled: four rolls along the fist's lower right, each its own soft sausage, its knuckle catching the
+  // light, a deep crease between it and the next
+  for (let i = 0; i < 4; i++) {
+    const t = i / 3;
+    const fx = x + s * (0.05 + t * 0.62);
+    const fy = y + s * (0.55 - t * 0.68);
+    const ang = -0.55 - 0.15 * t;
+    const roll = (c: Ctx) => {
+      c.beginPath();
+      c.ellipse(fx, fy, s * 0.36, s * 0.24, ang, 0, Math.PI * 2);
+    };
+    castShadow(ctx, roll, 3, 5, 0.45);
+    solid(ctx, roll, { x: fx - s * 0.4, y: fy - s * 0.3, w: s * 0.8, h: s * 0.6 }, 'plush', DOUGH, { line: 1.8, depth: 0 });
+    within(ctx, roll, () => {
+      flour(ctx, r, fx - s * 0.4, fy - s * 0.3, s * 0.8, s * 0.6, 0.4);
+      // the knuckle: a rounded ridge at the roll's outer end, lit on its top
+      const kx = fx + Math.cos(ang) * s * 0.2;
+      const ky = fy + Math.sin(ang) * s * 0.2;
+      const g = ctx.createRadialGradient(kx - s * 0.04, ky - s * 0.08, 0, kx, ky, s * 0.2);
+      g.addColorStop(0, rgba('#fff8e8', 0.7));
+      g.addColorStop(1, rgba('#fff8e8', 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(kx - s * 0.2, ky - s * 0.2, s * 0.4, s * 0.4);
+    });
+  }
+  // the thumb wrapped across the front of the fingers, its nail at its tip
+  const thumb = (c: Ctx) => {
+    c.beginPath();
+    c.ellipse(x - s * 0.05, y + s * 0.12, s * 0.5, s * 0.2, -1.05, 0, Math.PI * 2);
+  };
+  castShadow(ctx, thumb, 3, 5, 0.45);
+  solid(ctx, thumb, { x: x - s * 0.6, y: y - s * 0.4, w: s * 1.1, h: s * 1.1 }, 'plush', DOUGH, { line: 1.8, depth: 0 });
+  const nx = x - s * 0.05 + Math.cos(-1.05) * s * 0.36;
+  const ny = y + s * 0.12 + Math.sin(-1.05) * s * 0.36;
+  ctx.fillStyle = rgba('#fff4dc', 0.85);
+  ctx.strokeStyle = rgba('#8a6a40', 0.7);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(nx, ny, s * 0.08, s * 0.11, -1.05, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
 }
 
 export const HAND_OF_DOUGH_CARD: CardSceneSpec = {
@@ -140,7 +161,7 @@ export const HAND_OF_DOUGH_CARD: CardSceneSpec = {
       box: { x: HIT.x - 90, y: HIT.y - 80, w: 180, h: 160 },
       draw(ctx, r) {
         puff(ctx, r, HIT.x + 16, HIT.y + 22, 90, 36, '#f4ece0', '#ffffff', 0.75);
-        sting(ctx, r, HIT.x, HIT.y, 34, '#fff4c8');
+        sting(ctx, r, HIT.x, HIT.y, 26, '#fff4c8');
         sparks(ctx, r, HIT.x, HIT.y, 10, 60, '#ffffff', 1.6);
       },
     },

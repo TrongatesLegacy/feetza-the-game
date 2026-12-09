@@ -17,7 +17,7 @@ import { H, TOP, W, checkTable, room, wallGlow, warmSide } from './cardShop';
 
 const OLD = { x: 330, y: 194, w: 132 };
 const NEW = { x: 232, y: 146, w: 150 };
-const HAROLD = { x: 402, y: 198, w: 108 };
+const HAROLD = { x: 404, y: 194, w: 114 };
 
 export const HELPING_CARD: CardSceneSpec = {
   id: 'helping',
@@ -78,7 +78,7 @@ export const HELPING_CARD: CardSceneSpec = {
       draw(ctx) {
         groundShadow(ctx, HAROLD.x + 8, HAROLD.y - 2, HAROLD.w * 0.46, 6, 0.55);
         footIn(ctx, 'harold', { ...STANCES.awe, tilt: 0.12 }, HAROLD.x, HAROLD.y, HAROLD.w, (c) => {
-          warmSide(c, HAROLD.x - 50, HAROLD.y - 60, 80, 100, '#ffd8a0', 0.5);
+          warmSide(c, HAROLD.x - 50, HAROLD.y - 60, 80, 100, '#ffe2b0', 0.6);
         }, { rim: { from: [-1, -0.3], col: '#ffd890', a: 0.5 } });
       },
     },

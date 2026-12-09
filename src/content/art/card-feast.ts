@@ -9,10 +9,10 @@ import { liveAll, twinkles } from '../../art/scene/cardLive';
 import { SPLIT, castShadow, glowAt, groundShadow, solid } from '../../art/scene/kit';
 import { bottle, candle, flameShape } from '../../art/scene/props';
 import { STANCES } from '../../art/style/figure';
-import { type Ctx, makeCanvas, rgba } from '../../art/util';
+import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { crand } from '../../systems/cosmeticRandom';
-import { footIn, jolt, pizzaDisc } from './cardBits';
+import { apart, footIn, jolt, pizzaDisc } from './cardBits';
 import { TOP, W, checkTable, room, warmSide } from './cardShop';
 
 const PIE = { x: 226, y: 176, w: 210 };
@@ -47,18 +47,13 @@ function pie(ctx: Ctx): void {
   castShadow(ctx, board, 4, 6, 0.4);
   solid(ctx, board, { x: PIE.x - PIE.w * 0.56 - 50, y: PIE.y - PIE.w * SQ * 0.56 + 5, w: PIE.w * 1.12 + 50, h: PIE.w * SQ * 1.12 }, 'wood', '#a06a3a', { line: CARD_LINE, depth: 0 });
   // the pie on a canvas of its own, the slice cut out of it
-  const m = ctx.getTransform();
-  const [c, g] = makeCanvas(ctx.canvas.width, ctx.canvas.height);
-  g.setTransform(m);
-  pizzaDisc(g, 'pepperoni', PIE.x, PIE.y, PIE.w, SQ);
-  g.globalCompositeOperation = 'destination-out';
-  wedge(g, 6);
-  g.fill();
+  apart(ctx, (g) => {
+    pizzaDisc(g, 'pepperoni', PIE.x, PIE.y, PIE.w, SQ);
+    g.globalCompositeOperation = 'destination-out';
+    wedge(g, 6);
+    g.fill();
+  });
   // (the board shows in the gap) crumbs on it
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(c, 0, 0);
-  ctx.restore();
   ctx.fillStyle = rgba('#d8a050', 0.8);
   for (let i = 0; i < 6; i++) {
     const a = A0 + ((A1 - A0) * (i + 0.5)) / 6;
@@ -70,22 +65,20 @@ function pie(ctx: Ctx): void {
 
 /** The slice growing back: the pie's own slice, pale and glowing, gold light along its cut edges. */
 function ghostSlice(ctx: Ctx): void {
-  const m = ctx.getTransform();
-  const [c, g] = makeCanvas(ctx.canvas.width, ctx.canvas.height);
-  g.setTransform(m);
-  pizzaDisc(g, 'pepperoni', PIE.x, PIE.y, PIE.w, SQ);
-  g.globalCompositeOperation = 'destination-in';
-  wedge(g, 4);
-  g.fill();
-  // warmed to gold, as if made of light
-  g.globalCompositeOperation = 'source-atop';
-  g.fillStyle = rgba('#ffd870', 0.45);
-  g.fillRect(PIE.x - PIE.w, PIE.y - PIE.w, PIE.w * 2, PIE.w * 2);
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 0.85;
-  ctx.drawImage(c, 0, 0);
-  ctx.restore();
+  apart(
+    ctx,
+    (g) => {
+      pizzaDisc(g, 'pepperoni', PIE.x, PIE.y, PIE.w, SQ);
+      g.globalCompositeOperation = 'destination-in';
+      wedge(g, 4);
+      g.fill();
+      // warmed to gold, as if made of light
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = rgba('#ffd870', 0.45);
+      g.fillRect(PIE.x - PIE.w, PIE.y - PIE.w, PIE.w * 2, PIE.w * 2);
+    },
+    0.85,
+  );
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.strokeStyle = rgba('#ffe090', 0.8);

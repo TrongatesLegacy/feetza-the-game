@@ -12,6 +12,7 @@ import { type Ctx, mix, rgba } from '../util';
  * and its glow. `open` (0…1) how far its lids are open.
  */
 export function seeingEye(ctx: Ctx, x: number, y: number, w: number, iris = '#8a5ae8', o: { lookX?: number; lookY?: number; open?: number; glow?: string } = {}): void {
+  ctx.save();
   const hw = w / 2;
   const hh = hw * 0.5 * (o.open ?? 1);
   const glow = o.glow ?? iris;
@@ -95,6 +96,7 @@ export function seeingEye(ctx: Ctx, x: number, y: number, w: number, iris = '#8a
   ctx.moveTo(x - hw * 0.8, y - hh * 0.32);
   ctx.quadraticCurveTo(x, y - hh * 1.75, x + hw * 0.8, y - hh * 0.32);
   ctx.stroke();
+  ctx.restore();
 }
 
 /** A halo: a ring of gold light seen a little from below (an ellipse `w` wide, squashed by `tilt`), glowing. */
@@ -153,7 +155,7 @@ export function feather(ctx: Ctx, x: number, y: number, len: number, ang: number
 /**
  * A feathered wing spread out from its shoulder (x, y): `span` long, to the right (`side` 1) or the left (−1), raised
  * by `lift` (radians: up is positive). Rows of feathers, the long flight feathers at the back, the coverts over them
- * and the soft down at the shoulder, each lit along its upper edge; a warm ink round it. Returns its rough box.
+ * and the soft down at the shoulder, each lit along its upper edge; a warm ink round it. Returns its box (wingBox).
  */
 export function wing(ctx: Ctx, r: R, x: number, y: number, span: number, side: 1 | -1, lift = 0.35, col = '#fbf6ee'): Box {
   const ink = '#7a5a4a';
@@ -201,5 +203,12 @@ export function wing(ctx: Ctx, r: R, x: number, y: number, span: number, side: 1
   ctx.quadraticCurveTo(span * 0.4, -span * 0.35, span * 0.95, -span * 0.12);
   ctx.stroke();
   ctx.restore();
-  return { x: x - (side < 0 ? span * 1.2 : 0), y: y - span * 1.0, w: span * 1.2, h: span * 1.7 };
+  return wingBox(x, y, span, side, lift);
+}
+
+/** The box a wing() paints into (its tips and feathers' widths included), for a layer that holds it. */
+export function wingBox(x: number, y: number, span: number, side: 1 | -1, lift = 0.35): Box {
+  // (the long primaries reach about 1.6 spans out along the raised wing, the lowest feathers half a span under it)
+  const up = span * (0.4 + Math.sin(Math.max(0, lift)) * 1.0);
+  return { x: x - (side < 0 ? span * 1.7 : span * 0.1), y: y - up, w: span * 1.8, h: up + span * 0.55 };
 }

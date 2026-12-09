@@ -369,6 +369,8 @@ function drawFill(ctx: CanvasRenderingContext2D, art: CardArt, cw: number, ch: n
 }
 
 function start(s: Shown, art: CardArt): void {
+  // (a card thinned to its still since it was handed over: one that moves wants its pieces back)
+  if (art.thinned && !STILL_MODES.includes(s.mode)) return void cardArt(s.id).then((a) => a && !a.thinned && start(s, a));
   s.art = art;
   const live = cardLiveFn(s.id);
   if (live && !STILL_MODES.includes(s.mode) && art.spec.motion !== 'still') {

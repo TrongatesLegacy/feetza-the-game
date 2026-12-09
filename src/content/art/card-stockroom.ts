@@ -20,7 +20,7 @@ import { H, W, room, warmSide } from './cardShop';
 const FLOOR = 196;
 const DOOR = { x: 312, w: 172, top: 26 };
 const KEY = { x: 272, y: 112 };
-const THEO = { x: 402, y: 238, w: 106 };
+const THEO = { x: 400, y: 238, w: 116 };
 const LIGHT = '#ffd47a';
 
 /** The arch's opening: straight jambs up to a round head. */
@@ -317,7 +317,7 @@ export const STOCKROOM_CARD: CardSceneSpec = {
         glowAt(ctx, THEO.x - 10, THEO.y - 2, 100, LIGHT, 0.35, 0.25);
         footIn(ctx, 'thief', { ...STANCES.sneak, tilt: -0.24 }, THEO.x, THEO.y, THEO.w, (c) => {
           warmSide(c, THEO.x - 44, THEO.y - 50, 80, 110, LIGHT, 0.5);
-        }, { rim: { from: [-1, -0.3], col: '#ffe2a0', a: 0.85, w: 6 } });
+        }, { rim: { from: [-1, -0.3], col: '#ffe2a0', a: 1, w: 7 } });
       },
     },
     {

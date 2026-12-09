@@ -2,7 +2,7 @@
 // candlelight, a perfect pizza on its gold-rimmed plate: over it blazes a great faceted gold star, its rays fanning
 // out, and one of its beams strikes Garlic Gary as he comes down, a star-shaped burst of a critical hit on his toes and
 // a gold ring round it (harder hits, more crits, a wider reach). Far to near: the dining room (depth 1), the rays, the
-// linen table, the candles and the plate, Gary and the burst, the star (depth 0.1). The star turns and bobs, its rays
+// linen table, the candles and the plate, Gary and the burst, the star (depth 0.1). The star rocks and bobs, its rays
 // rock, the candles flicker, sparkles fly off the star.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
@@ -21,8 +21,8 @@ import { plate } from './cardKitchen';
 import { H, TOP, W, checkTable, room, wallGlow, warmSide } from './cardShop';
 
 const STAR = { x: 214, y: 84, r: 52 };
-const GARY = { x: 380, y: 198, w: 112 };
-const HIT = { x: 364, y: 166 };
+const GARY = { x: 382, y: 198, w: 124 };
+const HIT = { x: 352, y: 138 };
 const PLATE = { x: 214, y: 194, w: 150 };
 const CANDLES: [number, number, number][] = [
   [86, 190, 40],
@@ -92,7 +92,10 @@ export const MICHELIN_CARD: CardSceneSpec = {
         footIn(ctx, 'garlicgary', { ...STANCES.struck, tilt: 0.12 }, GARY.x, GARY.y, GARY.w, (c) => {
           warmSide(c, GARY.x - 50, GARY.y - 70, 80, 100, '#ffe6a0', 0.3);
           patch(c, HIT.x + 10, HIT.y, 40, 26, '#ffb020', 0.25);
+          // (his far side in shade, so the pale foot holds its shape against the linen)
+          warmSide(c, GARY.x + 56, GARY.y - 60, 70, 110, '#4a3020', 0.4);
         }, { rim: { from: [-1, -0.6], col: '#ffe8a0', a: 0.55 } });
+        goldStar(ctx, HIT.x - 2, HIT.y - 2, 12, 0.3);
       },
     },
     {
@@ -101,7 +104,7 @@ export const MICHELIN_CARD: CardSceneSpec = {
       depth: 0.22,
       motion: 'sprite',
       blend: 'lighter',
-      box: { x: STAR.x, y: STAR.y - 30, w: GARY.x + 100 - STAR.x, h: GARY.y + 30 - STAR.y },
+      box: { x: STAR.x, y: STAR.y - 30, w: GARY.x + 100 - STAR.x, h: GARY.y + 50 - STAR.y },
       draw(ctx, r) {
         const g = ctx.createLinearGradient(STAR.x, STAR.y, HIT.x, HIT.y);
         g.addColorStop(0, rgba('#fff0b0', 0.05));
@@ -116,7 +119,6 @@ export const MICHELIN_CARD: CardSceneSpec = {
         shockRing(ctx, HIT.x + 6, GARY.y - 4, 70, 14, '#ffd23f', 0.6);
         sting(ctx, r, HIT.x, HIT.y, 26, '#ffe066');
         sparks(ctx, r, HIT.x, HIT.y, 12, 56, '#fff0a0', 1.6);
-        goldStar(ctx, HIT.x - 2, HIT.y - 2, 12, 0.3);
       },
     },
     {

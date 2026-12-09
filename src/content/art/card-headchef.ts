@@ -2,7 +2,7 @@
 // Head Chef's tall toque hangs in the air, haloed in gold, and every throw goes out double: two ripe tomatoes fly side
 // by side from under it, the first bursting on Sunburnt Sue as the second follows it in (every throw fires 1 extra
 // prop). Far to near: the kitchen (depth 1), the steam, the marble pass, Sue and the splat, the toque, the two
-// tomatoes (sprites: they fly on, depth 0.1). The toque bobs, steam drifts, sparkles turn round the hat.
+// tomatoes (sprites: they fly on, depth 0.1). The toque bobs and rocks, sparkles turn round the hat.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { liveAll, twinkles } from '../../art/scene/cardLive';
@@ -15,7 +15,7 @@ import { footIn, jolt, patch } from './cardBits';
 import { toque } from './cardKitchen';
 import { H, TOP, W, counter, room, wallGlow, warmSide } from './cardShop';
 
-const HAT = { x: 156, y: 112, w: 84 };
+const HAT = { x: 156, y: 116, w: 92 };
 const SUE = { x: 384, y: 198, w: 112 };
 /** Where the first tomato bursts on Sue, and the two in flight (centre, radius). */
 const HIT = { x: 346, y: 124 };
@@ -127,7 +127,7 @@ export const HEAD_CHEF_CARD: CardSceneSpec = {
       motion: 'sprite',
       box: { x: HAT.x - 100, y: HAT.y - 150, w: 200, h: 170 },
       draw(ctx) {
-        glowAt(ctx, HAT.x, HAT.y - 50, 90, '#ffd870', 0.4);
+        glowAt(ctx, HAT.x, HAT.y - 54, 110, '#ffd870', 0.55);
         ctx.save();
         ctx.translate(HAT.x, HAT.y);
         ctx.rotate(-0.12);

@@ -101,9 +101,10 @@ export interface CardArt {
   /** The still (every piece at rest, the shade over them), made on first use. */
   still(): HTMLCanvasElement;
   /** Keep only the still (made first if need be) and let the pieces go: for a card the page shows only as stills (list
-   *  rows, chips) once it's past the decoded cap. Its live pieces are gone after this: anything that wants them asks
-   *  cardArt() again. */
+   *  rows, chips). Its live pieces are gone after this: anything that wants them asks cardArt() again. */
   thin(): void;
+  /** Thinned: only its still is left. */
+  thinned: boolean;
   /** Its texture memory (bytes): the pieces as decoded and the still (a frame's worth, counted whether or not it's
    *  made yet: every card that shows anywhere still makes it, for its chips and list rows). */
   bytes: number;
@@ -138,6 +139,7 @@ function assemble(spec: CardSceneSpec, imgs: CanvasImageSource[], sizes: [number
     shade,
     res: st.res,
     bytes,
+    thinned: false,
     still() {
       if (still) return still;
       const { w, h } = frameOf(spec);
@@ -159,6 +161,7 @@ function assemble(spec: CardSceneSpec, imgs: CanvasImageSource[], sizes: [number
       this.pieces = [];
       this.shade = null;
       this.bytes = Math.round(fw * st.res) * Math.round(fh * st.res) * 4;
+      this.thinned = true;
     },
   };
 }
@@ -237,7 +240,7 @@ export function cardArt(id: string): Promise<CardArt | null> {
   return p;
 }
 
-/** Decoded cards kept whole (pieces and still) before the oldest are let go: a shop's worth and the lists'. */
+/** Decoded cards kept whole (pieces and still) before the oldest are let go: a shop's worth and a tip card's. */
 const KEEP_CARDS = 12;
 /** The modes that only ever draw a card's still (src/ui/cardArt.ts: their elements' classes). */
 const STILL_ONLY = ['cart-chip', 'cart-strip', 'cart-fill'];
@@ -249,21 +252,27 @@ function release(a: CardArt): void {
 }
 
 /**
- * Past KEEP_CARDS decoded cards, the oldest go: one no page element shows is let go whole; one the page shows only as
- * stills (Your Toppings' rows, chips: twenty Legendaries owned is twenty rows) keeps just its still (thin), which is
- * all those draw; one an element may move (a shop card, a tip card) stays whole.
+ * Each time a card is decoded: a card the page shows only as stills (Your Toppings' rows, chips: twenty Legendaries
+ * owned is twenty rows) keeps just its still (thin), which is all those draw; past KEEP_CARDS, the oldest of the rest
+ * that no page element shows are let go; one an element may move (a shop card, a tip card) stays whole. A thinned or
+ * let-go card is decoded again (10–30 ms from the packs) when something wants it moving.
  */
 function evict(keep: string): void {
-  if (ready.size <= KEEP_CARDS) return;
   const els = [...document.querySelectorAll<HTMLElement>('[data-card-art]')];
   const onPage = new Set(els.map((e) => e.dataset.cardArt));
   const moving = new Set(els.filter((e) => !STILL_ONLY.some((c) => e.classList.contains(c))).map((e) => e.dataset.cardArt));
   for (const [id, a] of ready) {
-    if (ready.size <= KEEP_CARDS) break;
-    if (id === keep || moving.has(id)) continue;
+    // (not the card just decoded: an element that will move it may not be on the page yet)
+    if (id === keep || !onPage.has(id) || moving.has(id)) continue;
     ready.delete(id);
-    if (onPage.has(id)) a.thin();
-    else release(a);
+    a.thin();
+  }
+  for (const [id, a] of ready) {
+    if (ready.size <= KEEP_CARDS) break;
+    // (the card just decoded stays: a shop's cards are warmed before their elements are on the page)
+    if (id === keep || onPage.has(id)) continue;
+    ready.delete(id);
+    release(a);
   }
 }
 

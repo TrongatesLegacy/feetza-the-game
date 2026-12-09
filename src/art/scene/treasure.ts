@@ -234,6 +234,7 @@ export function gild(ctx: Ctx, box: Box, o: { from?: [number, number, number, nu
  * gold ink round it and a hot glint at its heart.
  */
 export function goldStar(ctx: Ctx, x: number, y: number, rad: number, rot = 0, inner = 0.45): void {
+  ctx.save();
   const pts: [number, number][] = [];
   for (let i = 0; i < 10; i++) {
     const a = rot - Math.PI / 2 + (i * Math.PI) / 5;
@@ -273,6 +274,7 @@ export function goldStar(ctx: Ctx, x: number, y: number, rad: number, rot = 0, i
   ctx.closePath();
   ctx.stroke();
   twinkle(ctx, x - rad * 0.08, y - rad * 0.1, rad * 0.32, 0.8);
+  ctx.restore();
 }
 
 /** A four-point twinkle (light glinting off gold, a jewel, glass): a thin star with a soft glow, `s` its arm. */

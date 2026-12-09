@@ -183,6 +183,7 @@ async function shoot() {
     const [pw, ph] = String(arg('--phone', '390x844')).split('x').map(Number);
     const [dw, dh] = String(arg('--desk', '1600x900')).split('x').map(Number);
     const only = arg('--only');
+    if (only && only !== 'desk' && only !== 'phone') throw new Error(`--only takes desk or phone, not ${only}`);
     for (const [size, width, height, mobile] of [['desk', dw, dh, false], ['phone', pw, ph, true]]) {
       if (only && only !== size) continue;
       const p = await page(s.cdpPort);

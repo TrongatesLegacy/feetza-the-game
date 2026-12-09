@@ -1,8 +1,8 @@
 // Sixth Sense's card (Legendary: full art, layered, tilting). The Trattoria by night, the tables cleared but one: a
 // great violet eye has opened in the dark over it and sees what is coming. Sweaty Sock hangs poised over the pizza,
 // about to stomp, and the eye has marked him: he glows red, and a red target rings the pizza under him (feet about to
-// stomp glow red and take more damage). Far to near: the dark room (depth 1), the eye (a sprite: it looks and
-// glows), its gaze, the table, the pizza and the target (a sprite: it throbs), the sock and its red glow (depth 0.2).
+// stomp glow red and take more damage). Far to near: the dark room (depth 1), the eye (a sprite: it breathes and
+// bobs), its gaze, the table, the pizza and the target (a sprite: it throbs), the sock and its red glow (depth 0.2).
 // Motes drift in the eye's light, the red glow throbs.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
@@ -84,7 +84,7 @@ export const SIXTH_SENSE_CARD: CardSceneSpec = {
       },
     },
     {
-      // the eye, opened in the dark (a sprite: it glows and looks)
+      // the eye, opened in the dark (a sprite: it breathes and bobs)
       id: 'eye',
       depth: 0.7,
       motion: 'sprite',
@@ -134,7 +134,7 @@ export const SIXTH_SENSE_CARD: CardSceneSpec = {
       },
     },
     {
-      // the red glow round him, throbbing (light, live only)
+      // the red glow round him (light: it throbs)
       id: 'redglow',
       depth: 0.2,
       motion: 'sprite',

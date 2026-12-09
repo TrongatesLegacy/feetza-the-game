@@ -24,7 +24,7 @@ const PIES: [number, number, number][] = [
   [436, 190, 118],
 ];
 const MID = PIES[1];
-const TINA = { x: 282, y: 192, w: 118 };
+const TINA = { x: 282, y: 194, w: 132 };
 const PARTY = ['#e8344a', '#ffc83a', '#3ab0e8', '#58c85a', '#b85ae8', '#ff8a2a'];
 
 /** Its rings: the middle pie's big and bright, the neighbours' half as strong. */
@@ -58,7 +58,7 @@ export const PIZZA_PARTY_CARD: CardSceneSpec = {
   id: 'pizzaparty',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 282, y: 140, r: 104 },
+  focus: { x: 282, y: 142, r: 96 },
   budget: 5 * 1048576,
   layers: [
     {
@@ -160,7 +160,7 @@ registerCardScene(PIZZA_PARTY_CARD, (k) => {
       // the rings pulse out from the stomp
       const p = (t * 0.9) % 1;
       ring.scaleX = ring.scaleY = 0.92 + p * 0.14;
-      ring.alpha = 1 - p * 0.55;
+      ring.alpha = 1 - p;
       fx.update(dt, k.calm);
     },
     draw(ctx, t) {

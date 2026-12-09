@@ -7,8 +7,8 @@
 import { type R, castShadow, groundShadow, rim, solid, within } from '../../art/scene/kit';
 import { woodGrain } from '../../art/scene/materials';
 import { goldSolid } from '../../art/scene/treasure';
-import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { pizzaDisc } from './cardBits';
+import { type Ctx, mix, rgba } from '../../art/util';
+import { apart, pizzaDisc } from './cardBits';
 
 /** The ink width for the set's soft things (a toque, a hat): the card's line, a touch lighter. */
 const INK = 1.8;
@@ -252,29 +252,24 @@ export function cakeStand(ctx: Ctx, x: number, y: number, w: number, h: number):
  * shows through the gaps.
  */
 export function pizzaCut(ctx: Ctx, id: string, x: number, y: number, w: number, squash: number, gone: [number, number][]): void {
-  const m = ctx.getTransform();
-  const [c, g] = makeCanvas(ctx.canvas.width, ctx.canvas.height);
-  g.setTransform(m);
-  pizzaDisc(g, id, x, y, w, squash);
-  g.globalCompositeOperation = 'destination-out';
-  for (const [a0, a1] of gone) {
-    g.beginPath();
-    g.moveTo(x, y);
-    g.ellipse(x, y, w * 0.56, w * squash * 0.56, 0, a0, a1);
-    g.closePath();
-    g.fill();
-  }
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(c, 0, 0);
-  ctx.restore();
+  apart(ctx, (g) => {
+    pizzaDisc(g, id, x, y, w, squash);
+    g.globalCompositeOperation = 'destination-out';
+    for (const [a0, a1] of gone) {
+      g.beginPath();
+      g.moveTo(x, y);
+      g.ellipse(x, y, w * 0.56, w * squash * 0.56, 0, a0, a1);
+      g.closePath();
+      g.fill();
+    }
+  });
 }
 
 /**
  * One slice of pizza lying on its side, tip to the left, seen from the front (as it sits on a plate): the cheese
  * and toppings on its top, the bready crust at its back end. (x, y): the middle of its underside; `w` long.
  */
-export function slice(ctx: Ctx, r: R, x: number, y: number, w: number, top = '#f4c24a', sauce = '#c8321a'): void {
+export function slice(ctx: Ctx, x: number, y: number, w: number, top = '#f4c24a', sauce = '#c8321a'): void {
   const h = w * 0.34;
   const x0 = x - w / 2;
   const x1 = x + w / 2;
@@ -328,5 +323,4 @@ export function slice(ctx: Ctx, r: R, x: number, y: number, w: number, top = '#f
   };
   solid(ctx, crust, { x: x1 - w * 0.19, y: y - h * 1.2, w: w * 0.18, h: h * 1.25 }, 'wood', '#d89a50', { line: INK, depth: 0 });
   rim(ctx, face, 0.4, 2);
-  void r;
 }

@@ -78,19 +78,32 @@ export interface Aura {
  */
 export function footIn(ctx: Ctx, id: string, stance: Stance, x: number, y: number, w: number, over?: (c: Ctx) => void, o: { leg?: number; rim?: RimLight; glow?: Aura } = {}): void {
   if (!over && !o.rim && !o.glow) return drawFigure(ctx, id, stance, x, y, w, o);
-  // (painted on a layer of its own the size of the canvas, so `over` can keep to the foot)
-  const m = ctx.getTransform();
+  // (painted on a layer of its own, so `over` can keep to the foot)
+  apart(ctx, (g) => {
+    const m = g.getTransform();
+    const k = Math.hypot(m.a, m.b) || 1;
+    drawFigure(g, id, stance, x, y, w, o);
+    if (o.rim) rimLight(g, g.canvas, o.rim, k);
+    if (over) {
+      g.globalCompositeOperation = 'source-atop';
+      over(g);
+    }
+    if (o.glow) aura(g, g.canvas, o.glow, k);
+  });
+}
+
+/**
+ * Paint something on a canvas of its own (the size of ctx's, with its transform) and then lay it over ctx as it is:
+ * for what has to be composited apart before it joins the scene (a figure lit only where it is, a pizza with a slice
+ * cut out of it).
+ */
+export function apart(ctx: Ctx, paint: (g: Ctx) => void, alpha = 1): void {
   const [c, g] = makeCanvas(ctx.canvas.width, ctx.canvas.height);
-  g.setTransform(m);
-  drawFigure(g, id, stance, x, y, w, o);
-  if (o.rim) rimLight(g, c, o.rim, Math.hypot(m.a, m.b) || 1);
-  if (over) {
-    g.globalCompositeOperation = 'source-atop';
-    over(g);
-  }
-  if (o.glow) aura(g, c, o.glow, Math.hypot(m.a, m.b) || 1);
+  g.setTransform(ctx.getTransform());
+  paint(g);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha *= alpha;
   ctx.drawImage(c, 0, 0);
   ctx.restore();
 }
@@ -125,9 +138,16 @@ function rimLight(g: Ctx, c: HTMLCanvasElement, rl: RimLight, k: number): void {
   const d = (rl.w ?? 5) * k;
   const [e, ex] = makeCanvas(c.width, c.height);
   // the figure less itself moved away from the light: what's left is its edge facing the light
+  const dx = (-fx / n) * d;
+  const dy = (-fy / n) * d;
   ex.drawImage(c, 0, 0);
   ex.globalCompositeOperation = 'destination-out';
-  ex.drawImage(c, (-fx / n) * d, (-fy / n) * d);
+  ex.drawImage(c, dx, dy);
+  // (not the strip along the canvas's edge the move uncovered: a leg running off the top is no edge)
+  if (dx > 0) ex.clearRect(0, 0, Math.ceil(dx), e.height);
+  if (dx < 0) ex.clearRect(e.width + Math.floor(dx), 0, Math.ceil(-dx), e.height);
+  if (dy > 0) ex.clearRect(0, 0, e.width, Math.ceil(dy));
+  if (dy < 0) ex.clearRect(0, e.height + Math.floor(dy), e.width, Math.ceil(-dy));
   ex.globalCompositeOperation = 'source-in';
   ex.fillStyle = rl.col;
   ex.fillRect(0, 0, e.width, e.height);
