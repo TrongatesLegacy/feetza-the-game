@@ -19,8 +19,8 @@ import { H, W, room, warmSide } from './cardShop';
 /** The floor line (the door's sill), the arch, the key, Theo. */
 const FLOOR = 196;
 const DOOR = { x: 312, w: 172, top: 26 };
-const KEY = { x: 250, y: 116 };
-const THEO = { x: 112, y: 202, w: 94 };
+const KEY = { x: 272, y: 112 };
+const THEO = { x: 168, y: 204, w: 110 };
 const LIGHT = '#ffd47a';
 
 /** The arch's opening: straight jambs up to a round head. */
@@ -276,7 +276,7 @@ export const STOCKROOM_CARD: CardSceneSpec = {
   id: 'stockroom',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 286, y: 116, r: 70 },
+  focus: { x: 262, y: 118, r: 90 },
   budget: 3.25 * 1048576,
   layers: [
     {
@@ -311,7 +311,7 @@ export const STOCKROOM_CARD: CardSceneSpec = {
       // Thief Theo, tiptoeing up with his sack
       id: 'theo',
       depth: 0.35,
-      box: { x: 30, y: 0, w: 180, h: 220 },
+      box: { x: THEO.x - 110, y: 0, w: 220, h: 222 },
       draw(ctx) {
         footIn(ctx, 'thief', { ...STANCES.sneak, tilt: 0.28 }, THEO.x, THEO.y, THEO.w, (c) => {
           warmSide(c, THEO.x + 60, 150, 70, 110, LIGHT, 0.45);

@@ -16,11 +16,11 @@ import { footIn } from './cardBits';
 import { LIP, TOP, W, counter, room, wallGlow, warmSide } from './cardShop';
 
 /** The till (its base on the counter), the tag (where its string ties on), the stamp, Ed. */
-const TILL = { x: 424, y: LIP - 8, w: 164 };
-const TAG = { x: 196, y: 64, w: 150, h: 88 };
-const KNOT = { x: 360, y: 48 };
-const STAMP = { x: 166, y: 70 };
-const ED = { x: 86, y: 198, w: 84 };
+const TILL = { x: 458, y: LIP - 8, w: 150 };
+const TAG = { x: 238, y: 70, w: 138, h: 82 };
+const KNOT = { x: 414, y: 92 };
+const STAMP = { x: 252, y: 50 };
+const ED = { x: 168, y: 200, w: 112 };
 const BRASS = '#c8963a';
 
 /** A brass cash register: an ornate body on a plinth, a sloped bank of round keys, the sale flags in their glass
@@ -228,7 +228,7 @@ export const OWNERS_DISCOUNT_CARD: CardSceneSpec = {
   id: 'ownersdiscount',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 272, y: 112, r: 70 },
+  focus: { x: 266, y: 120, r: 88 },
   budget: 3.25 * 1048576,
   layers: [
     {
@@ -244,7 +244,7 @@ export const OWNERS_DISCOUNT_CARD: CardSceneSpec = {
       // Espresso Ed on the counter, amazed
       id: 'ed',
       depth: 0.45,
-      box: { x: 20, y: 0, w: 180, h: 214 },
+      box: { x: ED.x - 104, y: 0, w: 208, h: 216 },
       draw(ctx) {
         footIn(ctx, 'espresso', { ...STANCES.awe, tilt: -0.1 }, ED.x, ED.y, ED.w, (c) => {
           warmSide(c, ED.x + 40, 150, 70, 90, '#ffe6b8', 0.4);
@@ -263,7 +263,7 @@ export const OWNERS_DISCOUNT_CARD: CardSceneSpec = {
       // the till, on the counter at the right
       id: 'till',
       depth: 0.3,
-      box: { x: 320, y: 40, w: 240, h: 180 },
+      box: { x: 360, y: 40, w: 200, h: 180 },
       draw(ctx, r) {
         till(ctx, r, TILL.x, TILL.y, TILL.w);
       },
@@ -273,7 +273,7 @@ export const OWNERS_DISCOUNT_CARD: CardSceneSpec = {
       id: 'tag',
       depth: 0.2,
       motion: 'sprite',
-      box: { x: TAG.x - 16, y: KNOT.y - 8, w: KNOT.x - TAG.x + 30, h: TAG.h + 46 },
+      box: { x: TAG.x - 16, y: TAG.y - 16, w: KNOT.x - TAG.x + 30, h: TAG.h + 40 },
       draw(ctx, r) {
         ctx.strokeStyle = '#e8dcc0';
         ctx.lineWidth = 1.4;

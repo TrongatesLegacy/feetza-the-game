@@ -15,12 +15,12 @@ import { registerCardScene } from '../../game/cardArt';
 import { footIn } from './cardBits';
 import { H, LIP, TOP, W, counter, cushion, pool, room, spot, wallGlow, warmSide } from './cardShop';
 
-const X = 262;
+const X = 236;
 /** The fan's cards: their size, and the risen one's centre. */
 const CW = 62;
 const CH = 88;
 const RISEN = { x: X, y: 104 };
-const SAL = { x: 446, y: 198, w: 92 };
+const SAL = { x: 384, y: 200, w: 112 };
 
 /** A card's back: cream board, a gold border, a deep red lattice and a gold star in a medallion. */
 function cardBack(ctx: Ctx, x: number, y: number, rot: number): void {
@@ -151,7 +151,7 @@ export const LEGENDARY_PICK_CARD: CardSceneSpec = {
   id: 'picklegendary',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: X, y: 118, r: 66 },
+  focus: { x: 300, y: 120, r: 88 },
   budget: 3.75 * 1048576,
   layers: [
     {
@@ -169,7 +169,7 @@ export const LEGENDARY_PICK_CARD: CardSceneSpec = {
       depth: 0.6,
       motion: 'sprite',
       blend: 'lighter',
-      box: { x: 60, y: 0, w: 400, h: 220 },
+      box: { x: X - 200, y: 0, w: 400, h: 220 },
       draw(ctx, r) {
         spot(ctx, r, X, 200, 240, '#ffe6b0', 0.36);
       },
@@ -178,7 +178,7 @@ export const LEGENDARY_PICK_CARD: CardSceneSpec = {
       // Saucy Sal on the counter, rocked back at the sight of it
       id: 'sal',
       depth: 0.45,
-      box: { x: 370, y: 0, w: 170, h: 214 },
+      box: { x: SAL.x - 104, y: 0, w: 208, h: 216 },
       draw(ctx) {
         footIn(ctx, 'saucysal', { ...STANCES.awe, tilt: 0.1 }, SAL.x, SAL.y, SAL.w, (c) => {
           warmSide(c, SAL.x - 50, 150, 70, 90, '#ffe6b8', 0.4);
@@ -199,7 +199,7 @@ export const LEGENDARY_PICK_CARD: CardSceneSpec = {
       // the cushion, the two cards still face down on it
       id: 'fan',
       depth: 0.28,
-      box: { x: 140, y: 60, w: 250, h: 150 },
+      box: { x: X - 122, y: 60, w: 250, h: 150 },
       draw(ctx, r) {
         cushion(ctx, r, X, LIP - 4, 220);
         cardBack(ctx, X - 46, LIP - 32, -0.4);

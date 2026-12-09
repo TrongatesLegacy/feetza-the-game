@@ -5059,6 +5059,10 @@ body.still-peels .peel-big.shiny::after {
   display: grid;
   gap: 0.1em;
   min-width: 0;
+  /* (every row's text, and a Legendary's plaque, from the same top to the same foot of the row: the names, texts and
+     levels line up across the columns and down the list, whatever each row's text holds) */
+  align-self: stretch;
+  align-content: start;
 }
 
 .yt-head {

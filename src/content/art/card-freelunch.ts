@@ -17,11 +17,11 @@ import { crand } from '../../systems/cosmeticRandom';
 import { footIn } from './cardBits';
 import { LIP, TOP, W, checkTable, room, warmSide } from './cardShop';
 
-const X = 290;
+const X = 300;
 /** The platter's centre (on the table) and the cloche's rim (lifted over it). */
 const PLATE_Y = LIP - 10;
 const CLOCHE = { x: X + 118, y: 128, w: 122 };
-const DEL = { x: 118, y: 200, w: 96 };
+const DEL = { x: 168, y: 200, w: 108 };
 
 /** A towering sandwich seen side-on, sitting at (x, y) (the bottom of its lower slice), `w` long: toasted slices
  *  (a golden crust, a domed top), and between them frilled lettuce hanging over the edges, tomato slices, a cheese
@@ -248,7 +248,7 @@ export const FREE_LUNCH_CARD: CardSceneSpec = {
   id: 'freelunch',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: X + 20, y: 128, r: 70 },
+  focus: { x: 262, y: 124, r: 90 },
   budget: 3.5 * 1048576,
   layers: [
     {
@@ -264,7 +264,7 @@ export const FREE_LUNCH_CARD: CardSceneSpec = {
       // Delivery Del leaning in from the left for a look
       id: 'del',
       depth: 0.45,
-      box: { x: 20, y: 0, w: 200, h: 214 },
+      box: { x: DEL.x - 104, y: 0, w: 208, h: 216 },
       draw(ctx) {
         footIn(ctx, 'deliverywaiter', { ...STANCES.sneak, tilt: 0.22 }, DEL.x, DEL.y, DEL.w, (c) => {
           warmSide(c, DEL.x + 50, 150, 70, 100, '#ffe0a0', 0.4);

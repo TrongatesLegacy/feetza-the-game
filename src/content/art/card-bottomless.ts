@@ -15,11 +15,11 @@ import { registerCardScene } from '../../game/cardArt';
 import { footIn, pizzaDisc } from './cardBits';
 import { LIP, TOP, W, counter, room, warmSide } from './cardShop';
 
-const BOX = { x: 250, y: LIP - 6, w: 150 };
+const BOX = { x: 214, y: LIP - 6, w: 150 };
 /** The tower: pizzas every STEP up from the box, leaning a little left as it climbs. */
 const STEP = 26;
 const N = 9;
-const DOUGH = { x: 452, y: 198, w: 92 };
+const DOUGH = { x: 372, y: 200, w: 112 };
 const CARD = '#c89a62';
 const PIZZAS = ['margherita', 'pepperoni', 'hawaiian'];
 
@@ -46,7 +46,7 @@ export const BOTTOMLESS_CARD: CardSceneSpec = {
   id: 'bottomless',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 252, y: 118, r: 70 },
+  focus: { x: 290, y: 120, r: 88 },
   budget: 3.25 * 1048576,
   layers: [
     {
@@ -62,7 +62,7 @@ export const BOTTOMLESS_CARD: CardSceneSpec = {
       // Dough Toes on the counter, rocked back
       id: 'dough',
       depth: 0.45,
-      box: { x: 380, y: 0, w: 170, h: 214 },
+      box: { x: DOUGH.x - 104, y: 0, w: 208, h: 216 },
       draw(ctx) {
         footIn(ctx, 'doughtoes', { ...STANCES.awe, tilt: 0.12 }, DOUGH.x, DOUGH.y, DOUGH.w, (c) => {
           warmSide(c, DOUGH.x - 50, 140, 70, 100, '#ffd8a0', 0.45);

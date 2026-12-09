@@ -21,11 +21,11 @@ import { footIn, sweatDrop } from './cardBits';
 import { H, W, room } from './cardShop';
 
 const LEDGE = 194;
-const MOUTH = { x: 262, w: 200, h: 120 };
-const DIAL = { x: 446, y: 70, r: 36 };
+const MOUTH = { x: 300, w: 196, h: 118 };
+const DIAL = { x: 474, y: 70, r: 36 };
 /** The needle's angle at rest in the picture (past the red, on ∞). */
 const NEEDLE = 0.62;
-const CRUSTY = { x: 92, y: 200, w: 90 };
+const CRUSTY = { x: 158, y: 202, w: 112 };
 const PAL = ['#a8462a', '#b85434', '#94402a', '#c0603a', '#8a3a24'];
 
 const mouthPath = (c: Ctx, grow = 0) => {
@@ -113,7 +113,7 @@ export const INFINITE_OVEN_CARD: CardSceneSpec = {
   id: 'infiniteoven',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 300, y: 112, r: 76 },
+  focus: { x: 252, y: 118, r: 92 },
   budget: 3.75 * 1048576,
   layers: [
     {
@@ -256,7 +256,7 @@ export const INFINITE_OVEN_CARD: CardSceneSpec = {
       // Crusty Foot, flinching from the heat, sweating
       id: 'crusty',
       depth: 0.25,
-      box: { x: 0, y: 0, w: 210, h: 220 },
+      box: { x: CRUSTY.x - 120, y: 0, w: 250, h: 222 },
       draw(ctx) {
         footIn(ctx, 'crusty', { ...STANCES.flinch, tilt: -0.16 }, CRUSTY.x, CRUSTY.y, CRUSTY.w, (c) => {
           const g = c.createRadialGradient(CRUSTY.x + 70, 150, 0, CRUSTY.x + 70, 150, 110);

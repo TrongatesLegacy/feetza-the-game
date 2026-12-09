@@ -15,15 +15,15 @@ import { crand } from '../../systems/cosmeticRandom';
 import { footIn, jolt, pizzaDisc } from './cardBits';
 import { TOP, W, checkTable, room, warmSide } from './cardShop';
 
-const PIE = { x: 248, y: 176, w: 210 };
+const PIE = { x: 226, y: 176, w: 210 };
 const SQ = 0.34;
 /** The missing slice: its angles round the pie (on the squashed ellipse), facing the light. */
 const A0 = -1.25;
 const A1 = -0.38;
-const FRAN = { x: 470, y: 200, w: 96 };
+const FRAN = { x: 408, y: 202, w: 110 };
 const CANDLES: [number, number, number][] = [
-  [92, 190, 46],
-  [372, 172, 34],
+  [62, 192, 46],
+  [494, 172, 34],
 ];
 
 const wedge = (c: Ctx, grow = 0) => {
@@ -105,7 +105,7 @@ export const FEAST_CARD: CardSceneSpec = {
   id: 'feast',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 280, y: 140, r: 66 },
+  focus: { x: 300, y: 136, r: 90 },
   budget: 3.5 * 1048576,
   layers: [
     {
@@ -129,9 +129,9 @@ export const FEAST_CARD: CardSceneSpec = {
       // a bottle of red and the candles, their light pooled on the cloth
       id: 'candles',
       depth: 0.36,
-      box: { x: 30, y: 40, w: 400, h: 180 },
+      box: { x: 20, y: 30, w: 530, h: 190 },
       draw(ctx) {
-        bottle(ctx, 150, 178, 110, '#3a1018', { kind: 'wine', label: '#efe2c4' });
+        bottle(ctx, 120, 172, 104, '#3a1018', { kind: 'wine', label: '#efe2c4' });
         for (const [x, y, h] of CANDLES) {
           const holder = (c: Ctx) => {
             c.beginPath();
@@ -165,7 +165,7 @@ export const FEAST_CARD: CardSceneSpec = {
       // Fry Cook Fran, stomping down on the table beside it
       id: 'fran',
       depth: 0.2,
-      box: { x: 360, y: 0, w: 200, h: 220 },
+      box: { x: FRAN.x - 110, y: 0, w: 220, h: 222 },
       draw(ctx) {
         groundShadow(ctx, FRAN.x + 8, FRAN.y - 2, 56, 8, 0.6);
         footIn(ctx, 'frycook', STANCES.stomp, FRAN.x, FRAN.y, FRAN.w, (c) => {
