@@ -16,17 +16,16 @@
 // on the heat, its signature pulsing; embers rise through it all.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
-import { embersLive, liveAll, twinkles } from '../../art/scene/cardLive';
+import { embersLive, fireLive, liveAll, twinkles } from '../../art/scene/cardLive';
+import { fireSheet } from '../../art/scene/fx';
 import { type Box, type PathFn, type R, SPLIT, glowAt, glowFast, rim, solid, within } from '../../art/scene/kit';
 import { type Form, sculpt } from '../../art/scene/sculpt';
-import { flameShape } from '../../art/scene/props';
 import { STANCES } from '../../art/style/figure';
-import { texture } from '../../art/style/kit';
 import { bump, texture as tex } from '../../art/scene/texture';
 import { type Ctx, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { footIn, jolt } from './cardBits';
-import { H, W, contract, parlour, quill, scaledAt } from './cardParlour';
+import { H, W, contract, parlour, quill } from './cardParlour';
 import { warmSide } from './cardShop';
 
 /** The Devil, drawn in his own units (his face's middle at 0, 0, the face about 100 across), at DEVIL, K times big. */
@@ -37,6 +36,9 @@ const LAVA = { x: 462, y: 250, w: 140 };
 const RED = '#ff3a1a';
 const FIRE = '#ff8a3a';
 const SKIN = '#3a0a0e';
+/** The head's and the coat's carving: card units a metre, and how far above the frame's origin his face's middle is. */
+const HEAD_K = 651;
+const HEAD_V0 = 0.23;
 
 const ear = (sd: 1 | -1): PathFn => (c) => {
   c.beginPath();
@@ -52,19 +54,6 @@ const horn = (sd: 1 | -1): PathFn => (c) => {
   c.bezierCurveTo(sd * 82, -104, sd * 64, -84, sd * 26, -62);
   c.closePath();
 };
-const coat: PathFn = (c) => {
-  c.beginPath();
-  c.moveTo(-24, 56);
-  c.bezierCurveTo(-60, 70, -116, 76, -146, 94);
-  c.bezierCurveTo(-178, 112, -194, 150, -198, 200);
-  c.lineTo(-226, 340);
-  c.lineTo(226, 340);
-  c.lineTo(198, 200);
-  c.bezierCurveTo(194, 150, 178, 112, 146, 94);
-  c.bezierCurveTo(116, 76, 60, 70, 24, 56);
-  c.closePath();
-};
-
 /** The underlight: the fire below him, warm on everything's lower side, falling off upwards. */
 function underlight(ctx: Ctx, y0: number, y1: number, a: number): void {
   const g = ctx.createLinearGradient(0, y1, 0, y0);
@@ -83,8 +72,8 @@ let carvedHead: { canvas: HTMLCanvasElement; box: Box } | null = null;
 function head(): { canvas: HTMLCanvasElement; box: Box } {
   if (carvedHead) return carvedHead;
   // (metres: the head about 0.21 across; k card units a metre, so the sockets land where the eyes are drawn: ±19 devil units × K)
-  const k = 651;
-  const v0 = 0.23;
+  const k = HEAD_K;
+  const v0 = HEAD_V0;
   const forms: Form[] = [
     { a: [0, 0.3], r: 0.1, ry: 0.088, w: -0.012 },
     { a: [0, 0.235], r: 0.094, ry: 0.1, w: 0, blend: 0.03 },
@@ -122,100 +111,162 @@ function head(): { canvas: HTMLCanvasElement; box: Box } {
   return carvedHead;
 }
 
-/** The Devil (his own units): the coat and cravat, the neck, the ears, the face carved by the fire's light, the hair,
- *  the brows and sockets, the nose, the grin and its teeth, the beard, the horns. His eyes are their own sprite. */
-function devil(ctx: Ctx): void {
-  // the velvet coat and its lapels, the shirt's V and the red cravat
-  solid(ctx, coat, { x: -220, y: 60, w: 440, h: 280 }, 'plush', '#2a0a12', { line: 2, depth: 0, ink: '#0a0204' });
-  within(ctx, coat, () => {
-    texture(ctx, 'fleece', { x: -200, y: 60, w: 400, h: 200 }, 0.3, 0.9);
-    // the shirt and cravat in the V of the lapels
-    ctx.fillStyle = '#e8dccc';
-    ctx.beginPath();
-    ctx.moveTo(-24, 62);
-    ctx.lineTo(24, 62);
-    ctx.lineTo(0, 150);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#b01828';
-    ctx.beginPath();
-    ctx.moveTo(-14, 66);
-    ctx.quadraticCurveTo(0, 74, 14, 66);
-    ctx.lineTo(8, 120);
-    ctx.quadraticCurveTo(0, 130, -8, 120);
-    ctx.closePath();
-    ctx.fill();
-    // the lapels' edges, satin, catching the fire
-    ctx.strokeStyle = rgba('#ff9a6a', 0.45);
-    ctx.lineWidth = 2;
-    for (const sd of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(sd * 24, 62);
-      ctx.lineTo(sd * 6, 170);
-      ctx.stroke();
-    }
-    // the cloth: a wool twill, its weave catching the fire from below, and its folds: the shoulders' drag down to the
-    // lapels, creases fanning from the buttoned waist, each a shadowed trough with a lit ridge beside it
-    const cb = { x: -220, y: 60, w: 440, h: 280 };
-    const all = (m: Ctx) => {
-      coat(m);
-      m.fill();
-    };
-    tex(ctx, 'wool', all, cb, { alpha: 0.55, scale: 46 });
-    bump(ctx, 'wool', all, cb, { alpha: 0.4, scale: 46, light: [0, 1], depth: 1.2 });
-    for (const sd of [-1, 1]) {
-      for (const [x0, y0, x1, y1, cx, cy] of [
-        [70, 84, 104, 300, 112, 170],
-        [146, 100, 176, 300, 186, 190],
-        [40, 150, 58, 320, 38, 230],
-      ] as const) {
-        ctx.lineCap = 'round';
-        ctx.strokeStyle = rgba('#050002', 0.4);
-        ctx.lineWidth = 9;
-        ctx.filter = 'blur(4px)';
-        ctx.beginPath();
-        ctx.moveTo(sd * x0, y0);
-        ctx.quadraticCurveTo(sd * cx, cy, sd * x1, y1);
-        ctx.stroke();
-        ctx.strokeStyle = rgba('#ff8a4a', 0.16);
-        ctx.lineWidth = 4;
-        ctx.filter = 'blur(2.5px)';
-        ctx.beginPath();
-        ctx.moveTo(sd * (x0 + 6), y0 + 2);
-        ctx.quadraticCurveTo(sd * (cx + 7), cy, sd * (x1 + 6), y1);
-        ctx.stroke();
-      }
-    }
-    ctx.filter = 'none';
-    // the lapels: velvet, their pile breaking the light along the roll
-    const lapel = (sd: number) => (m: Ctx) => {
-      m.beginPath();
-      m.moveTo(sd * 24, 62);
-      m.lineTo(sd * 70, 80);
-      m.lineTo(sd * 46, 120);
-      m.lineTo(sd * 58, 132);
-      m.lineTo(sd * 8, 176);
-      m.closePath();
-      m.fill();
-    };
-    for (const sd of [-1, 1]) {
-      ctx.fillStyle = rgba('#14030a', 0.55);
-      lapel(sd)(ctx);
-      tex(ctx, 'velvet', lapel(sd), cb, { alpha: 0.6, scale: 60 });
-    }
-    underlight(ctx, 60, 340, 0.55);
-  });
-  rim(ctx, coat, 0.85, 6, '#ff7a3a');
-  // the neck, in his own shadow under the jaw
-  const neck: PathFn = (c) => {
+/** His coat, shirt and neck, carved (sculpt.ts) in card units in the head's frame (metres, v up from the frame's
+ *  origin under his chin) and lit as his head is: the fire far below (a point under the card) and its light thrown up
+ *  off the floor in front of him, a cold rim off the top left behind him, the room's dim red. The coat: shoulders
+ *  sloping off the collar into the upper arms, the chest swelling between them, folds fanning up from the buttoned
+ *  waist and dragging down off each shoulder; its V cut open on the shirt; the lapels raised over its edges (velvet,
+ *  a shade darker). Made once. */
+interface Carved {
+  canvas: HTMLCanvasElement;
+  box: Box;
+}
+let carvedCoat: { neck: Carved; shirt: Carved; coat: Carved; lapels: Carved } | null = null;
+type L3 = [number, number, number];
+function coatLamps(ox: number, oy: number) {
+  return [
+    // the fire below the card, and its light thrown up off the floor in front of him
+    { at: [ox + 30, H + 90, 260] as L3, col: [1.5, 0.62, 0.26] as L3, reach: 430, wrap: 0.25 },
+    { at: [ox - 40, oy + 60, 200] as L3, col: [0.55, 0.22, 0.1] as L3, reach: 260, wrap: 0.3 },
+    // the cold rim off the top left, behind him
+    { dir: [-0.7, -0.6, -0.35] as L3, col: [0.55, 0.36, 0.85] as L3, wrap: 0.05 },
+  ];
+}
+function coatParts(): NonNullable<typeof carvedCoat> {
+  if (carvedCoat) return carvedCoat;
+  const k = HEAD_K;
+  const ox = DEVIL.x;
+  const oy = DEVIL.y + HEAD_V0 * k;
+  const base = { k, x: ox, y: oy, lamps: coatLamps(ox, oy), seed: 43, ink: 0.55, ao: 1.2, pits: 0 };
+  const neck = sculpt(
+    [
+      { a: [0, 0.16], b: [0, 0.02], r: 0.046, r1: 0.05, w: -0.02 },
+      // (the cords of the neck either side, and the throat between)
+      { a: [-0.028, 0.14], b: [-0.012, 0.04], r: 0.012, w: 0.012, blend: 0.02 },
+      { a: [0.028, 0.14], b: [0.012, 0.04], r: 0.012, w: 0.012, blend: 0.02 },
+    ],
+    { ...base, ambient: [0.04, 0.01, 0.015], stone: [0.42, 0.1, 0.1], grain: 0.15, sheen: 0.1 },
+  );
+  const shirt = sculpt(
+    [
+      { a: [0, -0.06], r: 0.1, ry: 0.24, w: 0.02, rz: 0.05, mat: 'cloth', folds: { src: [0, 0.1], n: 2.4, amp: 0.004, seed: 3 } },
+      // the collar's wings either side of the knot
+      { a: [-0.045, 0.065], b: [-0.075, 0.02], r: 0.022, r1: 0.012, w: 0.07, rz: 0.01, blend: 0.006, mat: 'cloth' },
+      { a: [0.045, 0.065], b: [0.075, 0.02], r: 0.022, r1: 0.012, w: 0.07, rz: 0.01, blend: 0.006, mat: 'cloth' },
+    ],
+    { ...base, ambient: [0.03, 0.02, 0.025], stone: [0.16, 0.13, 0.14], grain: 0.4, sheen: 0.35 },
+  );
+  const coat = sculpt(
+    [
+      // the chest and the body under it
+      { a: [0, -0.3], r: 0.27, ry: 0.38, w: 0, rz: 0.11, prof: 0.6, mat: 'cloth', folds: { src: [0, -0.44], n: 2.2, amp: 0.014, seed: 5 } },
+      // the shoulders, sloping off the collar
+      { a: [-0.06, 0.1], b: [-0.29, -0.03], r: 0.045, r1: 0.075, w: 0, blend: 0.06, mat: 'cloth' },
+      { a: [0.06, 0.1], b: [0.29, -0.03], r: 0.045, r1: 0.075, w: 0, blend: 0.06, mat: 'cloth' },
+      // the upper arms hanging, the sleeves' long folds running down them
+      { a: [-0.31, -0.06], b: [-0.36, -0.56], r: 0.08, r1: 0.088, w: -0.01, blend: 0.035, mat: 'cloth', folds: { src: [-0.4, -1.3], n: 9, amp: 0.01, seed: 11 } },
+      { a: [0.31, -0.06], b: [0.36, -0.56], r: 0.08, r1: 0.088, w: -0.01, blend: 0.035, mat: 'cloth', folds: { src: [0.4, -1.3], n: 9, amp: 0.01, seed: 12 } },
+      // the collar standing up behind the neck
+      { a: [-0.07, 0.08], b: [-0.05, 0.135], r: 0.022, w: 0, blend: 0.02, mat: 'cloth' },
+      { a: [0.07, 0.08], b: [0.05, 0.135], r: 0.022, w: 0, blend: 0.02, mat: 'cloth' },
+    ],
+    { ...base, ambient: [0.04, 0.01, 0.018], stone: [0.32, 0.06, 0.085], grain: 0.5, sheen: 0.06 },
+  );
+  // (the V cut open on the shirt: the coat's two fronts meet low on the chest)
+  {
+    const g = coat.canvas.getContext('2d')!;
+    const vx = ox - coat.box.x;
+    const vy = oy - coat.box.y;
+    g.globalCompositeOperation = 'destination-out';
+    g.beginPath();
+    g.moveTo(vx - 0.062 * k, vy - 0.1 * k);
+    g.lineTo(vx + 0.062 * k, vy - 0.1 * k);
+    g.lineTo(vx + 0.004 * k, vy + 0.3 * k);
+    g.lineTo(vx - 0.004 * k, vy + 0.3 * k);
+    g.closePath();
+    g.fill();
+    g.globalCompositeOperation = 'source-over';
+  }
+  // the lapels: rolled velvet, wide at the notch, narrowing to the button
+  const lapelForms: Form[] = [];
+  for (const sd of [-1, 1])
+    lapelForms.push(
+      { a: [sd * 0.06, 0.09], b: [sd * 0.008, -0.3], r: 0.03, r1: 0.008, w: 0.05, rz: 0.014, blend: 0.004, mat: 'cloth' },
+      { a: [sd * 0.105, 0], b: [sd * 0.03, -0.18], r: 0.034, r1: 0.012, w: 0.05, rz: 0.012, blend: 0.03, mat: 'cloth' },
+      // the peak, pointing up and out at the notch
+      { a: [sd * 0.115, 0.035], r: 0.03, ry: 0.016, rot: sd * 0.55, w: 0.05, rz: 0.01, blend: 0.02, mat: 'cloth' },
+    );
+  const lapels = sculpt(lapelForms, { ...base, ambient: [0.03, 0.008, 0.016], stone: [0.2, 0.03, 0.05], grain: 0.2, sheen: 0.5 });
+  carvedCoat = { neck, shirt, coat, lapels };
+  return carvedCoat;
+}
+
+/** A carved piece drawn in the Devil's units (it was carved in the card's); its box in his units. */
+function drawCarved(ctx: Ctx, c: Carved): Box {
+  const b = { x: (c.box.x - DEVIL.x) / K, y: (c.box.y - DEVIL.y) / K, w: c.box.w / K, h: c.box.h / K };
+  ctx.drawImage(c.canvas, b.x, b.y, b.w, b.h);
+  return b;
+}
+const maskOf = (c: Carved, b: Box) => (m: Ctx) => m.drawImage(c.canvas, b.x, b.y, b.w, b.h);
+
+/** His coat (his own units): the neck, the shirt and its cravat, the coat over them, the lapels; the wool's twill
+ *  wrapped over the coat and lit as bumps by the fire below, the velvet's pile on the lapels, the satin edge of each
+ *  lapel catching the fire. */
+function coatPart(ctx: Ctx, r: R): void {
+  const parts = coatParts();
+  drawCarved(ctx, parts.neck);
+  const sb = drawCarved(ctx, parts.shirt);
+  tex(ctx, 'velvet', maskOf(parts.shirt, sb), sb, { alpha: 0.3, scale: 40, blend: 'soft-light' });
+  // the cravat: red silk knotted at the throat, falling into the V, a sheen down its fold
+  const cravat: PathFn = (c) => {
     c.beginPath();
-    c.moveTo(-22, 40);
-    c.lineTo(-24, 72);
-    c.lineTo(24, 72);
-    c.lineTo(22, 40);
+    c.moveTo(-13, 58);
+    c.quadraticCurveTo(0, 66, 13, 58);
+    c.quadraticCurveTo(12, 72, 5, 77);
+    c.quadraticCurveTo(13, 92, 8, 108);
+    c.quadraticCurveTo(0, 114, -8, 108);
+    c.quadraticCurveTo(-13, 92, -5, 77);
+    c.quadraticCurveTo(-12, 74, -13, 58);
     c.closePath();
   };
-  solid(ctx, neck, { x: -24, y: 40, w: 48, h: 32 }, 'skin', mix(SKIN, '#000000', 0.35), { line: 1.6, depth: 0, ink: '#1a0204' });
+  solid(ctx, cravat, { x: -14, y: 56, w: 28, h: 60 }, 'enamel', '#a01226', { line: 1.4, depth: 0, ink: '#1a0204' });
+  within(ctx, cravat, () => {
+    underlight(ctx, 56, 136, 0.5);
+    ctx.strokeStyle = rgba('#ffc0a0', 0.35);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-2, 80);
+    ctx.quadraticCurveTo(-4, 94, -2, 106);
+    ctx.stroke();
+    ctx.fillStyle = rgba('#2a0208', 0.5);
+    ctx.fillRect(-14, 73, 28, 5);
+  });
+  const cb = drawCarved(ctx, parts.coat);
+  const coatMask = maskOf(parts.coat, cb);
+  // the wool: its twill over the whole coat, lit as bumps by the fire below
+  tex(ctx, 'wool', coatMask, cb, { alpha: 0.35, scale: 60, offset: [r() * 100, r() * 100], blend: 'soft-light' });
+  bump(ctx, 'wool', coatMask, cb, { alpha: 0.35, scale: 60, light: [0.1, 1], depth: 1 });
+  const lb = drawCarved(ctx, parts.lapels);
+  const lapelMask = maskOf(parts.lapels, lb);
+  tex(ctx, 'velvet', lapelMask, lb, { alpha: 0.6, scale: 50 });
+  bump(ctx, 'velvet', lapelMask, lb, { alpha: 0.3, scale: 50, light: [0, 1] });
+  // the lapels' satin edges catching the fire
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const sd of [-1, 1]) {
+    ctx.strokeStyle = rgba('#ff9a6a', 0.5);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(sd * 8, 160);
+    ctx.quadraticCurveTo(sd * 22, 110, sd * 34, 76);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** His head (his own units): the ears, the face carved by the fire's light, the hair, the brows, the grin and its
+ *  teeth, the beard, the horns. His eyes are their own sprite. */
+function headPart(ctx: Ctx): void {
   // the ears behind the face
   for (const sd of [-1, 1] as const) {
     solid(ctx, ear(sd), { x: Math.min(sd * 44, sd * 76), y: -52, w: 32, h: 60 }, 'skin', SKIN, { line: 1.8, depth: 0, ink: '#1a0204' });
@@ -318,38 +369,40 @@ function devil(ctx: Ctx): void {
   }
 }
 
-/** The fire at the foot of the card: a bed of coals glowing along the bottom, and tongues of flame of every size over
- *  it, soft-edged (painted blurred, the way the stage fires are), a white-yellow heart in the near ones. */
-function hellfire(ctx: Ctx, r: R): void {
-  glowAt(ctx, W / 2, H + 20, 360, '#ff5a1a', 0.55, 0.45);
-  ctx.save();
-  // the coals
-  for (let i = 0; i < 40; i++) {
-    const x = -20 + r() * (W + 40);
-    const y = H - 6 + r() * 18;
-    const s = 8 + r() * 14;
-    const g = ctx.createRadialGradient(x, y - s * 0.3, 0, x, y, s);
-    g.addColorStop(0, mix('#fff0a0', '#ff9a2a', r()));
-    g.addColorStop(0.55, '#d8400c');
-    g.addColorStop(1, rgba('#3a0802', 0));
+/** The fire's sheet along the foot of the card (fx.ts fireSheet: the still paints it at phase 0, the live code burns
+ *  it): a cluster of tall tongues each side, lower in the middle under his chest. */
+const FIRE_SHEET = { x0: -30, x1: W + 30, y: H + 8, h: 200, n: 9, seed: 23, shape: (u: number) => 0.55 + 0.5 * Math.abs(u * 2 - 1) ** 1.3, cols: ['#a81a0c', '#ff6a1a', '#ffc85a'] as [string, string, string] };
+
+/** The bed of coals along the foot of the card: lumps of ember lit from inside, the lava's crust over them, dark
+ *  cracks between, the heat's glow lifting off them. */
+function coals(ctx: Ctx, r: R): void {
+  glowAt(ctx, W / 2, H + 20, 380, '#ff5a1a', 0.5, 0.3);
+  const bed: [number, number, number][] = [];
+  for (let i = 0; i < 46; i++) bed.push([-20 + r() * (W + 40), H - 16 + r() * 30, 10 + r() * 16]);
+  bed.sort((a, b) => a[1] - b[1]);
+  for (const [x, y, s] of bed) {
+    // (a lump: its crust dark and cracked, its heart showing through the cracks, lit from below by the bed)
+    const g = ctx.createRadialGradient(x, y + s * 0.2, 0, x, y, s);
+    g.addColorStop(0, mix('#fff0a0', '#ffa02a', r()));
+    g.addColorStop(0.45, '#e0480c');
+    g.addColorStop(0.8, '#5a0e04');
+    g.addColorStop(1, rgba('#2a0602', 0));
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.ellipse(x, y, s, s * 0.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y, s, s * 0.62, (r() - 0.5) * 0.6, 0, Math.PI * 2);
     ctx.fill();
   }
-  // the flames: far ones low and soft, near ones tall with a hot heart
-  for (const [n, hMin, hMax, blur, cols] of [
-    [12, 60, 110, 7, ['#8a1a0a', '#d8401a', '#ff8a2a']],
-    [10, 90, 170, 4.5, ['#c8301a', '#ff7a1c', '#ffd060']],
-    [7, 110, 190, 2.5, ['#ff6a1a', '#ffb03a', '#fff4c8']],
-  ] as const) {
-    ctx.filter = `blur(${blur}px)`;
-    for (let i = 0; i < n; i++) {
-      const x = -10 + ((i + r()) / n) * (W + 20);
-      flameShape(ctx, x, H + 4, 34 + r() * 40, hMin + r() * (hMax - hMin), [...cols] as [string, string, string], (r() - 0.5) * 0.35);
-    }
-  }
-  ctx.restore();
+  const box = { x: -24, y: H - 40, w: W + 48, h: 64 };
+  const m = (c: Ctx) => {
+    const g = c.createLinearGradient(0, H - 40, 0, H - 10);
+    g.addColorStop(0, rgba('#000000', 0));
+    g.addColorStop(1, rgba('#000000', 1));
+    c.fillStyle = g;
+    c.fillRect(box.x, box.y, box.w, box.h);
+  };
+  const off: [number, number] = [r() * 200, r() * 200];
+  tex(ctx, 'lava', m, box, { map: 'c', alpha: 0.75, scale: 140, blend: 'multiply', offset: off });
+  tex(ctx, 'lava', m, box, { map: 'c', alpha: 0.35, scale: 140, blend: 'lighter', offset: off });
 }
 
 /** His eyes: gold fire in the sockets, `open` how wide (0 shut … 1). */
@@ -371,13 +424,28 @@ function eyes(ctx: Ctx, open: number): void {
   }
 }
 
+/** Where his head turns on his neck (card units). */
+const NECK: [number, number] = [DEVIL.x, 292];
+/** The box his head and horns fill (card units). */
+const HEAD_BOX = { x: DEVIL.x - 150, y: -16, w: 300, h: 350 };
+
+/** He drawn in his own units at his place in the card. */
+function atDevil(ctx: Ctx, paint: () => void): void {
+  ctx.save();
+  ctx.translate(DEVIL.x, DEVIL.y);
+  ctx.scale(K, K);
+  paint();
+  ctx.restore();
+}
+
 export const DEVILS_DEAL_CARD: CardSceneSpec = {
   id: 'devilsdeal',
   frame: 'full',
   motion: 'tilt',
   focus: { x: 270, y: 182, r: 98 },
-  textures: ['skin', 'wool', 'velvet', 'paper', 'stone'],
-  budget: 5.5 * 1048576,
+  textures: ['skin', 'wool', 'velvet', 'paper', 'stone', 'lava'],
+  // (a sprite of the fire's light on him, for his face and coat to flicker with the flames: about 0.5 MB)
+  budget: 6 * 1048576,
   layers: [
     {
       // the parlour's wall in the dark, the fire's glow climbing it from below
@@ -391,17 +459,23 @@ export const DEVILS_DEAL_CARD: CardSceneSpec = {
       },
     },
     {
-      // the Devil (a sprite: he breathes, leans into the deal)
-      id: 'devil',
+      // his coat (a sprite: it breathes, and follows his head's turn a beat behind)
+      id: 'coat',
+      depth: 0.72,
+      motion: 'sprite',
+      box: { x: -24, y: 200, w: W + 48, h: H + 24 - 200 },
+      draw(ctx, r) {
+        atDevil(ctx, () => coatPart(ctx, r));
+      },
+    },
+    {
+      // his head and horns (a sprite: it turns into the deal on his neck)
+      id: 'head',
       depth: 0.7,
       motion: 'sprite',
-      box: { x: DEVIL.x - 330, y: DEVIL.y - 132 * K - 10, w: 660, h: H + 24 - (DEVIL.y - 132 * K - 10) },
+      box: HEAD_BOX,
       draw(ctx) {
-        scaledAt(ctx, 0, 0, 1, () => {
-          ctx.translate(DEVIL.x, DEVIL.y);
-          ctx.scale(K, K);
-          devil(ctx);
-        });
+        atDevil(ctx, () => headPart(ctx));
       },
     },
     {
@@ -412,9 +486,30 @@ export const DEVILS_DEAL_CARD: CardSceneSpec = {
       blend: 'lighter',
       box: { x: DEVIL.x - 70, y: DEVIL.y - 70, w: 140, h: 80 },
       draw(ctx) {
-        ctx.translate(DEVIL.x, DEVIL.y);
-        ctx.scale(K, K);
-        eyes(ctx, 1);
+        atDevil(ctx, () => eyes(ctx, 1));
+      },
+    },
+    {
+      // the fire's light on him, from below (a sprite of light only the live card shows: it flickers with the flames)
+      id: 'firelight',
+      depth: 0.69,
+      motion: 'sprite',
+      liveOnly: true,
+      blend: 'lighter',
+      box: { x: DEVIL.x - 180, y: 150, w: 360, h: 360 },
+      draw(ctx) {
+        // (his head and his coat's shape, lit from below: strongest on his chest and under his chin, fading out
+        // before the box's edges)
+        const c = coatParts();
+        const hd = head();
+        for (const p of [c.coat, c.lapels, c.shirt, c.neck, hd]) ctx.drawImage(p.canvas, p.box.x, p.box.y);
+        ctx.globalCompositeOperation = 'source-in';
+        const g = ctx.createRadialGradient(DEVIL.x, 330, 0, DEVIL.x, 330, 178);
+        g.addColorStop(0, rgba('#ff7a2a', 0.5));
+        g.addColorStop(0.55, rgba('#ff5a1a', 0.28));
+        g.addColorStop(1, rgba('#c8300a', 0));
+        ctx.fillStyle = g;
+        ctx.fillRect(DEVIL.x - 180, 150, 360, 360);
       },
     },
     {
@@ -443,13 +538,24 @@ export const DEVILS_DEAL_CARD: CardSceneSpec = {
       },
     },
     {
-      // the hellfire at the foot of the card: coals and flames
-      id: 'fire',
+      // the bed of coals at the foot of the card
+      id: 'coals',
+      depth: 0.1,
+      box: { x: -24, y: H - 130, w: W + 48, h: 154 },
+      draw(ctx, r) {
+        coals(ctx, r);
+      },
+    },
+    {
+      // the flames over them, as the still shows them (a sprite of light: the live card burns its own over the coals)
+      id: 'flames',
       depth: 0.1,
       motion: 'sprite',
-      box: { x: -24, y: H - 200, w: W + 48, h: 224 },
-      draw(ctx, r) {
-        hellfire(ctx, r);
+      blend: 'lighter',
+      box: { x: -24, y: H - 268, w: W + 48, h: 292 },
+      draw(ctx) {
+        ctx.filter = 'blur(1.5px)';
+        fireSheet(ctx, FIRE_SHEET.x0, FIRE_SHEET.x1, FIRE_SHEET.y, FIRE_SHEET.h, 0, FIRE_SHEET);
       },
     },
     { id: 'fx', motion: 'top', draw() {} },
@@ -460,52 +566,77 @@ export const DEVILS_DEAL_CARD: CardSceneSpec = {
 
 /** Seconds between his eyes narrowing and flaring. */
 const BLINK = 4.2;
+/** Seconds a breath takes. */
+const BREATH = 7;
 
 registerCardScene(DEVILS_DEAL_CARD, (k) => {
-  const dv = k.sprite('devil');
+  const coat = k.sprite('coat');
+  const hd = k.sprite('head');
   const ey = k.sprite('eyes');
+  const light = k.sprite('firelight');
   const deal = k.sprite('deal');
-  const fire = k.sprite('fire');
-  fire.pivot = [W / 2, H + 10];
-  dv.pivot = [DEVIL.x, H];
-  ey.pivot = [DEVIL.x, H];
-  deal.pivot = [DEAL.x, DEAL.y];
+  const still = k.sprite('flames');
+  coat.pivot = [DEVIL.x, H];
+  hd.pivot = NECK;
+  ey.pivot = NECK;
+  light.pivot = [DEVIL.x, H];
+  deal.pivot = [DEAL.x, DEAL.y - 60];
+  let flick = 0;
+  const fire = fireLive({ ...FIRE_SHEET, period: 3.6, res: 0.45, gain: () => 0.92 + flick * 0.12 });
   const fx = liveAll(
     embersLive({ x: W / 2, y: H - 20, w: W, h: 420, n: 26, wind: 6 }),
     embersLive({ x: LAVA.x, y: LAVA.y - 40, w: 120, h: 220, n: 10, col: RED }),
     twinkles({ x: DEAL.x - 20, y: DEAL.y + 56, rx: 50, ry: 12, every: [0.25, 0.5], size: [3, 6], col: '#ffd0a0' }),
   );
-  let flick = 0;
+  // the contract on a spring: the heat lifts it, it overshoots and settles
+  let dealY = 0;
+  let dealV = 0;
   return {
     update(dt, t) {
       fx.update(dt, k.calm);
-      // the fire's flicker (a few sines at odd rates, never repeating the same beat)
+      // the fire's flicker (a few sines at odd rates, never the same beat twice), and a slow gust under it
       flick = Math.sin(t * 7.3) * 0.4 + Math.sin(t * 11.9 + 1.3) * 0.3 + Math.sin(t * 2.1) * 0.3;
       if (k.calm) return;
-      // the flames: their bed heaves with the flicker (tall on a gust, squat between), swaying a little
-      fire.scaleY = 1 + flick * 0.06;
-      fire.scaleX = 1 - flick * 0.012;
-      fire.rotation = Math.sin(t * 1.7) * 0.008;
-      // breathing, and leaning in a little on each breath
-      const b = Math.sin(t * 0.9);
-      dv.scaleX = 1 + b * 0.008;
-      dv.scaleY = 1 + b * 0.014;
-      dv.rotation = Math.sin(t * 0.45) * 0.028;
-      ey.scaleX = dv.scaleX;
-      ey.scaleY = dv.scaleY;
-      ey.rotation = dv.rotation;
+      still.visible = false;
+      // the fire's light on him rises and falls with the flames
+      light.alpha = 0.55 + flick * 0.3;
+      // his breath: the coat swells from the foot of the card (in slow, out slower), the head riding up on it a
+      // moment later
+      const ph = ((t % BREATH) / BREATH) * Math.PI * 2;
+      const b = Math.sin(ph) + Math.sin(ph * 2) * 0.18;
+      const bLag = Math.sin(ph - 0.35) + Math.sin(ph * 2 - 0.7) * 0.18;
+      coat.scaleY = 1 + b * 0.012;
+      coat.scaleX = 1 + b * 0.004;
+      // his head leads: it tilts into the deal and back, slow and eased; the coat's shoulders follow it a beat later,
+      // less
+      const turn = Math.sin(t * 0.42) * 0.85 + Math.sin(t * 0.17 + 1) * 0.15;
+      const turnLag = Math.sin(t * 0.42 - 0.7) * 0.85 + Math.sin(t * 0.17 + 0.3) * 0.15;
+      hd.rotation = -0.05 * turn;
+      hd.x = -3 * turn;
+      hd.y = -(H - NECK[1]) * 0.012 * bLag;
+      coat.rotation = -0.012 * turnLag;
+      light.rotation = coat.rotation;
+      light.scaleY = coat.scaleY;
+      ey.rotation = hd.rotation;
+      ey.x = hd.x;
+      ey.y = hd.y;
       // the eyes: steady, then a narrowing (eased in), a flare, back
       const u = (t % BLINK) / BLINK;
       const narrow = u > 0.82 ? Math.sin(((u - 0.82) / 0.18) * Math.PI) : 0;
       ey.alpha = 0.85 - narrow * 0.5 + Math.max(0, flick) * 0.1 + (u > 0.95 ? 0.15 : 0);
-      // the contract floats and sways on the heat
-      deal.y = Math.sin(t * 1.1) * 5 + Math.sin(t * 2.7) * 1.2;
-      deal.rotation = Math.sin(t * 0.7) * 0.03;
+      ey.scaleY = 1 - narrow * 0.35;
+      // the contract: lifted on the heat's gusts, on a spring (it overshoots and settles), swaying
+      const aim = Math.sin(t * 1.1) * 5 + Math.sin(t * 0.37) * 3 - Math.max(0, flick) * 2;
+      const st = Math.min(dt, 0.05);
+      dealV += ((aim - dealY) * 30 - dealV * 4) * st;
+      dealY += dealV * st;
+      deal.y = dealY;
+      deal.rotation = Math.sin(t * 0.7) * 0.03 + dealV * 0.002;
     },
     draw(ctx, t) {
-      // the fire's light flickering up over him and the wall
-      glowFast(ctx, W / 2, H - 40, 420, '#ff6a2a', 0.1 + flick * 0.04);
-      glowFast(ctx, DEVIL.x, DEVIL.y + 120, 200, '#ff8a3a', 0.06 + Math.max(0, flick) * 0.05);
+      if (!k.calm) fire.draw(ctx, t);
+      // the fire's light flickering up the wall
+      glowFast(ctx, W / 2, H - 40, 420, '#ff6a2a', 0.08 + flick * 0.04);
       fx.draw(ctx, t);
     },
   };

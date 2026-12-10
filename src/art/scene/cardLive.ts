@@ -7,7 +7,8 @@ import { crand } from '../../systems/cosmeticRandom';
 import type { Box } from './kit';
 import { glowFast } from './kit';
 import { twinkle } from './treasure';
-import { rgba } from '../util';
+import { makeCanvas, rgba } from '../util';
+import { type FireSheetOpts, fireSheet } from './fx';
 
 type C2 = CanvasRenderingContext2D;
 
@@ -292,6 +293,52 @@ export function sparkBursts(o: { col?: string; gravity?: number; size?: number }
         ctx.arc(p.x, p.y, o.size ?? 1.7, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.restore();
+    },
+  };
+}
+
+export interface FireLiveOpts extends FireSheetOpts {
+  /** The sheet: from x0 to x1 along y, about h tall (scene units). */
+  x0: number;
+  x1: number;
+  y: number;
+  h: number;
+  /** Seconds a loop takes (the sheet is periodic: seamless). */
+  period?: number;
+  /** Drawn at this fraction of the scene's size and stretched up (softer, and cheaper). */
+  res?: number;
+  /** How strong now (a gust): read every frame. */
+  gain?: () => number;
+}
+
+/** A live sheet of fire (fx.ts fireSheet) burning along a line: drawn each frame on a small canvas of its own, at
+ *  `res` of the scene's size, and laid over in light, so its edges are soft as a still's painted fire is. */
+export function fireLive(o: FireLiveOpts): LiveFx {
+  const res = o.res ?? 0.5;
+  const pad = o.h * 0.25;
+  const bx = o.x0 - pad;
+  const by = o.y - o.h * 1.6;
+  const bw = o.x1 - o.x0 + pad * 2;
+  const bh = o.h * 1.6 + pad;
+  let cv: [HTMLCanvasElement, C2] | null = null;
+  return {
+    update() {},
+    draw(ctx, t) {
+      // (made at the scale the scene is drawn at now, times res)
+      const k = Math.abs(ctx.getTransform().a) || 1;
+      const w = Math.max(8, Math.round(bw * k * res));
+      const h = Math.max(8, Math.round(bh * k * res));
+      if (!cv || cv[0].width !== w || cv[0].height !== h) cv = makeCanvas(w, h) as [HTMLCanvasElement, C2];
+      const [c, g] = cv;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, w, h);
+      g.setTransform(w / bw, 0, 0, h / bh, (-bx * w) / bw, (-by * h) / bh);
+      fireSheet(g, o.x0, o.x1, o.y, o.h, (t / (o.period ?? 4)) % 1, { ...o, a: (o.a ?? 1) * (o.gain?.() ?? 1) });
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(c, bx, by, bw, bh);
       ctx.restore();
     },
   };
