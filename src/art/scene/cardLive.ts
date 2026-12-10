@@ -322,6 +322,7 @@ export function fireLive(o: FireLiveOpts): LiveFx {
   const bw = o.x1 - o.x0 + pad * 2;
   const bh = o.h * 1.6 + pad;
   let cv: [HTMLCanvasElement, C2] | null = null;
+  const opts = { ...o };
   return {
     update() {},
     draw(ctx, t) {
@@ -334,7 +335,8 @@ export function fireLive(o: FireLiveOpts): LiveFx {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, w, h);
       g.setTransform(w / bw, 0, 0, h / bh, (-bx * w) / bw, (-by * h) / bh);
-      fireSheet(g, o.x0, o.x1, o.y, o.h, (t / (o.period ?? 4)) % 1, { ...o, a: (o.a ?? 1) * (o.gain?.() ?? 1) });
+      opts.a = (o.a ?? 1) * (o.gain?.() ?? 1);
+      fireSheet(g, o.x0, o.x1, o.y, o.h, (t / (o.period ?? 4)) % 1, opts);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.imageSmoothingQuality = 'high';

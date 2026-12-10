@@ -665,9 +665,55 @@ export interface FireSheetOpts {
  * tongues cross they burn hotter; tips break off and rise as loose flames, shrinking, half a beat apart. Tall in the
  * middle of a cluster, low at its ends, never a picket fence: each tongue's size, lean and beat are its own.
  */
+interface Tongue {
+  x: number;
+  hk: number;
+  wk: number;
+  lean: number;
+  beat: number;
+  wave: number;
+  phi: number;
+  phi2: number;
+}
+/** The shells (size, alpha), edge to core, and a loose flame's (its colours: edge, body, heart). */
+const SHELLS = [
+  [1, 0.5],
+  [0.78, 0.55],
+  [0.52, 0.6],
+  [0.26, 0.55],
+] as const;
+const LOOSE = [
+  [1, 0, 0.45],
+  [0.7, 1, 0.5],
+  [0.4, 2, 0.45],
+] as const;
+const ROW = new Float64Array(15 * 3);
+/** A sheet's tongues (where each stands, its size, lean and beats): made once for each sheet and kept. */
+const tongueSets = new Map<string, Tongue[]>();
+function tonguesOf(x0: number, span: number, n: number, o: FireSheetOpts): Tongue[] {
+  const key = `${x0}|${span}|${n}|${o.seed ?? 7}`;
+  let ts = tongueSets.get(key);
+  if (ts) return ts;
+  const r = rng(o.seed ?? 7);
+  ts = Array.from({ length: n }, (_, i) => {
+    const u = (i + 0.2 + r() * 0.6) / n;
+    return {
+      x: x0 + u * span,
+      hk: (0.45 + r() * 0.55) * (o.shape?.(u) ?? 1),
+      wk: 0.75 + r() * 0.6,
+      lean: (r() - 0.5) * 0.25,
+      beat: 1 + Math.floor(r() * 3),
+      wave: 1 + Math.floor(r() * 2),
+      phi: r(),
+      phi2: r(),
+    };
+  });
+  tongueSets.set(key, ts);
+  return ts;
+}
+
 export function fireSheet(ctx: Ctx, x0: number, x1: number, y: number, h: number, ph: number, o: FireSheetOpts = {}): void {
   const n = o.n ?? 9;
-  const r = rng(o.seed ?? 7);
   const [edge, body, heart] = o.cols ?? ['#b8240e', '#ff7a1c', '#ffd36a'];
   const A = o.a ?? 1;
   const wind = o.wind ?? 0;
@@ -681,52 +727,36 @@ export function fireSheet(ctx: Ctx, x0: number, x1: number, y: number, h: number
   g.addColorStop(1, rgba(edge, 0));
   ctx.fillStyle = g;
   ctx.fillRect(x0, y - h * 0.7, span, h * 0.7 + 4);
-  const tongues = Array.from({ length: n }, (_, i) => {
-    const u = (i + 0.2 + r() * 0.6) / n;
-    return {
-      x: x0 + u * span,
-      hk: (0.45 + r() * 0.55) * (o.shape?.(u) ?? 1),
-      wk: 0.75 + r() * 0.6,
-      lean: (r() - 0.5) * 0.25,
-      beat: 1 + Math.floor(r() * 3),
-      wave: 1 + Math.floor(r() * 2),
-      phi: r(),
-      phi2: r(),
-    };
-  });
-  const tongue = (t: (typeof tongues)[number], k: number, col: string, a: number, dy = 0, hh0?: number) => {
+  const tongues = tonguesOf(x0, span, n, o);
+  // (each tongue's outline, its left edge up and its right edge down: written into one scratch row, no allocation a
+  // frame)
+  const N = 14;
+  const tongue = (t: Tongue, k: number, col: string, a: number, dy = 0, hh0?: number, dx = 0, wk = t.wk) => {
     const surge = 1 + Math.sin(P * (ph * t.beat + t.phi)) * 0.16 + Math.sin(P * (ph * (t.beat + 2) + t.phi2)) * 0.07;
     const hh = (hh0 ?? h * t.hk * surge) * (0.5 + k * 0.5);
-    const half = ((span / n) * 1.5 * t.wk * k) / 2;
-    const N = 14;
-    const L: [number, number][] = [];
-    const Rt: [number, number][] = [];
+    const half = ((span / n) * 1.5 * wk * k) / 2;
+    const tx = t.x + dx;
     for (let j = 0; j <= N; j++) {
       const s = j / N;
       // (the wave climbs the tongue: its phase falls with height as time goes on, so the kinks travel up)
       const wv = Math.sin(P * (s * 1.3 - ph * t.wave - t.phi)) * (0.06 + s * 0.22) * hh * 0.35;
-      const cx = t.x + (t.lean + wind) * hh * s * s + wv;
-      const cy = y + dy - hh * s;
+      const cx = tx + (t.lean + wind) * hh * s * s + wv;
       const pinch = 1 + Math.sin(P * (s * 2.1 - ph * t.wave * 2 - t.phi2)) * 0.18 * s;
       const wdt = half * Math.pow(1 - s, 0.85) * (0.75 + 0.55 * Math.sin(Math.PI * Math.min(1, s * 1.6 + 0.25))) * pinch;
-      L.push([cx - wdt, cy]);
-      Rt.push([cx + wdt, cy]);
+      ROW[j * 3] = cx - wdt;
+      ROW[j * 3 + 1] = cx + wdt;
+      ROW[j * 3 + 2] = y + dy - hh * s;
     }
     ctx.beginPath();
-    ctx.moveTo(L[0][0], L[0][1]);
-    for (let j = 1; j < L.length; j++) ctx.lineTo(L[j][0], L[j][1]);
-    for (let j = Rt.length - 1; j >= 0; j--) ctx.lineTo(Rt[j][0], Rt[j][1]);
-    ctx.quadraticCurveTo(t.x, y + dy + half * 0.4, L[0][0], L[0][1]);
+    ctx.moveTo(ROW[0], ROW[2]);
+    for (let j = 1; j <= N; j++) ctx.lineTo(ROW[j * 3], ROW[j * 3 + 2]);
+    for (let j = N; j >= 0; j--) ctx.lineTo(ROW[j * 3 + 1], ROW[j * 3 + 2]);
+    ctx.quadraticCurveTo(tx, y + dy + half * 0.4, ROW[0], ROW[2]);
     ctx.fillStyle = rgba(col, a * A);
     ctx.fill();
   };
-  for (const [k, col, a] of [
-    [1, edge, 0.5],
-    [0.78, body, 0.55],
-    [0.52, heart, 0.6],
-    [0.26, '#fff6dc', 0.55],
-  ] as const)
-    for (const t of tongues) tongue(t, k, col, a);
+  const cols = [edge, body, heart, '#fff6dc'];
+  for (let i = 0; i < SHELLS.length; i++) for (const t of tongues) tongue(t, SHELLS[i][0], cols[i], SHELLS[i][1]);
   // the loose flames breaking off the tips and rising, shrinking (two a tongue, half a beat apart)
   for (const t of tongues)
     for (const off of [0, 0.5]) {
@@ -734,13 +764,8 @@ export function fireSheet(ctx: Ctx, x0: number, x1: number, y: number, h: number
       const base = h * t.hk * 0.85;
       const shrink = (1 - q) ** 1.4;
       if (shrink < 0.08) continue;
-      const lt = { ...t, x: t.x + (t.lean + wind) * base * 0.8 + Math.sin(P * (q + t.phi)) * (span / n) * 0.15, wk: t.wk * 0.3 * shrink };
-      for (const [k, col, a] of [
-        [1, edge, 0.45],
-        [0.7, body, 0.5],
-        [0.4, heart, 0.45],
-      ] as const)
-        tongue(lt, k, col, a * (1 - q) ** 1.5, -base - q * h * 0.35, h * 0.2 * shrink);
+      const dx = (t.lean + wind) * base * 0.8 + Math.sin(P * (q + t.phi)) * (span / n) * 0.15;
+      for (const [k, ci, a] of LOOSE) tongue(t, k, cols[ci], a * (1 - q) ** 1.5, -base - q * h * 0.35, h * 0.2 * shrink, dx, t.wk * 0.3 * shrink);
     }
   ctx.restore();
 }

@@ -27,7 +27,7 @@ import { foamLace } from '../../art/scene/materials';
 import { type Form, type Lamp, sculpt } from '../../art/scene/sculpt';
 import { bump, texture as tex } from '../../art/scene/texture';
 import { STANCES } from '../../art/style/figure';
-import { type Ctx, mix, rgba } from '../../art/util';
+import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { crand } from '../../systems/cosmeticRandom';
 import { footIn, jolt, sweatDrop } from './cardBits';
@@ -113,19 +113,17 @@ function skin(ctx: Ctx, r: R, c: Carved, slateTo: number, whiteFrom: number): vo
 
 /** Multiply what `paint` paints into a carved piece's own pixels (its light kept). */
 function tint(ctx: Ctx, c: Carved, paint: (t: Ctx) => void): void {
-  const m = ctx.getTransform();
-  const cv = document.createElement('canvas');
-  cv.width = ctx.canvas.width;
-  cv.height = ctx.canvas.height;
-  const t = cv.getContext('2d')!;
-  t.setTransform(m);
+  // (on a canvas the size of the piece, at the canvas's scale)
+  const k = Math.hypot(ctx.getTransform().a, ctx.getTransform().b) || 1;
+  const [cv, t] = makeCanvas(Math.ceil(c.box.w * k), Math.ceil(c.box.h * k));
+  t.scale(k, k);
+  t.translate(-c.box.x, -c.box.y);
   t.drawImage(c.canvas, c.box.x, c.box.y);
   t.globalCompositeOperation = 'source-in';
   paint(t);
   ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = 'multiply';
-  ctx.drawImage(cv, 0, 0);
+  ctx.drawImage(cv, c.box.x, c.box.y, c.box.w, c.box.h);
   ctx.restore();
 }
 
