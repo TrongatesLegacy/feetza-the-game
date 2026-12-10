@@ -125,35 +125,59 @@
 .card.full-art > .plaque .desc { color: #fff3dc; text-shadow: 0 0.06em 0.2em rgba(0, 0, 0, 0.8); }
 .shop2 .card.full-art > .plaque .down,
 .card.full-art > .plaque .down { color: #ffb4a6; text-shadow: 0 0.06em 0.2em rgba(0, 0, 0, 0.8); }
-/* the kind chip (PERMANENT, ONE USE…) and the level line (NEW, LV 2 → 3, a deal's chip) off the text: tabs together at
-   the card's top left, over the art, under the shortcut number (Tron, 2026-12-10) */
-.card.full-art > .cwin > .tags,
-.tcard.full-art > .cwin > .tags {
+/* the kind chip (PERMANENT, ONE USE…) and the level line (NEW, LV 2/4 → 3/4, a deal's chip) off the text: one vertical
+   tab (Tron, 2026-12-10: "when i said side i thought vertical"), a narrow ribbon hanging from the frame's left inner
+   edge just under the rarity tab, cut in a swallowtail at its foot, in the rarity tab's own gold, bevel and lettering,
+   its text reading bottom to top. Flat against the frame on its left; its shadow falls on the art on its right. */
+.tframed.full-art > .vtab {
   position: absolute;
-  top: 1.75em;
-  left: 0.45em;
-  z-index: 2;
+  z-index: 3;
+  top: 0.4em;
+  left: 0.4em;
+  /* (its shadow, on the art's side only: a drop shadow of the cut band, thrown right) */
+  filter: drop-shadow(0.16em 0.06em 0.12em rgba(0, 0, 0, 0.6));
+  pointer-events: none;
+}
+.vtab > .vt-band {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.22em;
-  max-width: calc(100% - 0.9em);
+  justify-content: center;
+  /* (from the frame's top, so it reads as hanging from it) */
+  padding: 0.95em 0.2em 1em 0.16em;
+  background: linear-gradient(90deg, var(--r-dark), var(--rc) 28%, var(--r-light) 52%, var(--rc) 74%, var(--r-dark));
+  box-shadow: inset -0.08em 0 0 rgba(0, 0, 0, 0.35), inset 0.06em 0 0 rgba(255, 255, 255, 0.35);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 0.55em), 0 100%);
 }
-.tcard.full-art > .cwin > .tags { top: 1.2em; }
-.cwin > .tags > .kind { font-size: 0.62em; box-shadow: 0 0.12em 0 rgba(0, 0, 0, 0.45); }
-.shop2 .card.full-art > .cwin > .tags > .lvl,
-.card.full-art > .cwin > .tags > .lvl {
-  margin: 0;
-  padding: 0.02em 0.5em;
-  font-size: 0.72em;
-  line-height: 1.15;
-  max-width: 100%;
-  justify-content: flex-start;
-  border-radius: 0.5em;
-  color: #ffe2b0;
-  background: rgba(12, 5, 3, 0.8);
-  box-shadow: inset 0 0 0 0.12em color-mix(in srgb, var(--rc) 70%, #8a5a00), 0 0.12em 0 rgba(0, 0, 0, 0.45);
+.vtab .vt-text {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  font-family: 'Lilita One', sans-serif;
+  font-size: 0.76em;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: #fff;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.16em var(--ink);
 }
+/* (the kind chip, the level line and a deal's chip lose their own pills inside it: one line of the ribbon's lettering) */
+.tframed.full-art > .vtab .vt-text > *,
+.tframed.full-art > .vtab .vt-text .ptag {
+  all: unset;
+  display: inline;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.vtab .vt-dot { margin: 0.18em 0; opacity: 0.85; }
+/* a deal (FREE, HALF PRICE…) in its own colour, so it still stands out */
+.tframed.full-art > .vtab .vt-text .ptag { color: #c8ffb0; }
+.tframed.full-art > .vtab .vt-text .ptag.sale { color: #ffd2c4; }
+/* (a scrolling row's cards are narrower and their names may take two lines: a little smaller lettering keeps it clear) */
+.shop2 .cards.row .card.full-art > .vtab .vt-text { font-size: 0.68em; }
+.shop2 .cards.row .card.full-art > .vtab > .vt-band { padding-top: 0.75em; }
+.tcard.full-art > .vtab { top: 0.3em; left: 0.3em; }
+.tcard.full-art > .vtab > .vt-band { padding-top: 0.85em; padding-bottom: 0.95em; }
+/* (the shop's shortcut number moves to the top right, clear of the tab) */
+.card.full-art > .key { left: auto; right: 0.8em; }
 .shop2 .card.full-art > .plaque > .name,
 .shop2 .cards .card.full-art > .plaque > .name { font-size: 1.3em; }
 .card.full-art > .plaque > .btn { margin-top: 0.12em; }

@@ -1,7 +1,6 @@
 // Dev: the topping cards' art sheet (?dev&cards, or the floating "🃏 Cards" dev button): every card with art, large and
 // alive (the Legendary's tilt follows the pointer; &tilt=x,y holds it), at the shop's narrowest and widest windows,
 // its chip crop and its Your Toppings strip and banner (a Legendary's full-art row); the cards with no art counted. `&only=salt,zap` picks cards; `&still` holds them still;
-// `&ribbon` shows a Legendary's kind and level tabs as a vertical ribbon down its left edge (the layout tried against the top tabs);
 // `&compare=gotham&foot=bob` sets each card's still beside a crop of that place's backdrop and a roster foot at the same scale.
 // F.cardSheet() opens it from the console.
 
@@ -34,8 +33,6 @@ const CSS = `
 .cs-shop{display:block!important;font-size:19px;max-width:1240px;padding:28px 14px 18px;background:#fff6e3;border-radius:14px;height:auto!important;max-height:none!important}
 .cs-shop .cards{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:0.9em}
 .cs-shop .card{min-width:0}
-/* (&ribbon: the full-art cards' kind and level tabs as a vertical ribbon down the left edge, the other layout tried) */
-.cs-ribbon .card.full-art>.cwin>.tags{top:2.2em;left:-0.2em;writing-mode:vertical-rl;transform:rotate(180deg);align-items:center;gap:0.3em}
 `;
 
 function figure(cap: string, el: HTMLElement): HTMLElement {
@@ -106,7 +103,7 @@ export async function openCardSheet(): Promise<void> {
   const body = wrap.querySelector('.cs-body')!;
   // the sheet: all of them side by side as the shop deals them (larger), then each one's art
   const shop = document.createElement('div');
-  shop.className = `shop2 cs-shop${q.has('ribbon') ? ' cs-ribbon' : ''}`;
+  shop.className = 'shop2 cs-shop';
   const row = document.createElement('div');
   row.className = 'cards';
   row.append(...ids.map((id) => toppingCardSample(id)));

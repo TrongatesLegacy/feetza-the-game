@@ -105,7 +105,7 @@ export function previewCard(key: string, el: HTMLElement): HTMLElement | null {
       { class: `tcard tframed ${u.rarity} tip-card${full ? ' full-art' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
       toppingFrame(),
       h('div', { class: 'rarity ttab' }, u.rarity),
-      ...(full ? [h('div', { class: 'cwin over-art' }, h('div', { class: 'tags' }, tag))] : tcardTop(u.id, u.icon, tag)),
+      ...(full ? [h('div', { class: 'cwin over-art' }), vtab(tag)] : tcardTop(u.id, u.icon, tag)),
       ...plaqued(full, h('div', { class: 'nm' }, `${u.name}${u.maxLevel > 1 ? ` LV${lvl}` : ''}`), ...cardTextBlock(cardText(u, lvl), 'ds')),
     );
     if (full) card.querySelector('.cwin')?.before(toppingArt(u.id, 'full', { host: card }) ?? '');
@@ -224,13 +224,28 @@ export function toppingCardSample(id: string): HTMLElement {
 
 /**
  * A shop card's art row and its name, text, level line and button. On a full-art card (a Legendary with art) the kind
- * chip and the level line leave the text: they stand together as tabs at the card's top left, over the art (Tron,
- * 2026-12-10), and the name, text and button pack onto the scrim at its foot. Other cards keep the kind chip on their
- * window's frame and the level line in its row, lined up with the cards beside them.
+ * chip and the level line leave the text for one vertical tab down the frame's left edge (vtab), and the name, text
+ * and button pack onto the scrim at its foot. Other cards keep the kind chip on their window's frame and the level
+ * line in its row, lined up with the cards beside them.
  */
 function cardTagsAndPlaque(id: string, icon: string, kind: HTMLElement, lvl: HTMLElement, full: boolean, name: HTMLElement, text: HTMLElement, button: HTMLElement): HTMLElement[] {
   if (!full) return [artRow(id, icon, kind, false), name, text, lvl, button];
-  return [artRow(id, icon, h('div', { class: 'tags' }, kind, lvl), true), ...plaqued(true, name, text, button)];
+  return [artRow(id, icon, null, true), vtab(kind, lvl), ...plaqued(true, name, text, button)];
+}
+
+/** A full-art card's vertical tab (Tron, 2026-12-10: "when i said side i thought vertical"): one narrow ribbon hanging
+ *  from the frame's left inner edge under the rarity tab, in the rarity tab's gold, its text reading bottom to top:
+ *  the kind and, when there is one, the level line, as one short line (PERMANENT · NEW, ONE USE · NEW, PERMANENT · LV
+ *  2 → 3). A deal's chip takes the level's place (PERMANENT · HALF PRICE): the ribbon holds one short line, and the
+ *  deal is what's news. A level line that only restates the kind (One use, back in 3 waves) reads NEW there; its full
+ *  wording stays in the tab's title. */
+function vtab(kind: HTMLElement, lvl?: HTMLElement): HTMLElement {
+  const deal = lvl?.querySelector<HTMLElement>('.ptag') ?? null;
+  const lv = lvl?.firstChild?.nodeType === Node.TEXT_NODE ? (lvl.firstChild.textContent ?? '').trim() : '';
+  const restates = Object.values(UPGRADE_KIND_DEFS).some((d) => d.line === lv);
+  const second = deal ?? (lv ? h('span', { class: 'lvl' }, restates ? 'NEW' : lv) : null);
+  const line = [kind, ...(second ? [h('span', { class: 'vt-dot', 'aria-hidden': 'true' }, '·'), second] : [])];
+  return h('div', { class: 'vtab', title: [kind.textContent, lv, deal?.textContent].filter(Boolean).join(' · ') }, h('div', { class: 'vt-band' }, h('span', { class: 'vt-text' }, ...line)));
 }
 
 /** A card's name, text, level line and button: on a full-art card, standing on a plaque (on a shop card a subgrid of
