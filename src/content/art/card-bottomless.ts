@@ -18,7 +18,7 @@
 // step and starts again, which looks the same.)
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
-import { liveAll, spiralLive, twinkles } from '../../art/scene/cardLive';
+import { liveAll, spiralLive, twinkles, loopRate } from '../../art/scene/cardLive';
 import { type Box, type R, SPLIT, glowAt, glowFast, polyPath, solid, within } from '../../art/scene/kit';
 import { surface } from '../../art/scene/paint';
 import { bump, texture as tex } from '../../art/scene/texture';
@@ -82,7 +82,7 @@ function at(u: number): { x: number; y: number; th: number; w: number } {
 const dimAt = (u: number) => 0.3 * smoothstep(1, 5, u) * (1 - smoothstep(5, 13, u));
 const goldAt = (u: number) => 0.7 * smoothstep(2, 15, u);
 /** A pizza's strength at depth u: dropping in, and handing over to the deep sprite. */
-const inAt = (u: number) => smoothstep(-2, -1.6, u);
+const inAt = (u: number) => smoothstep(-2, -1.2, u);
 const outAt = (u: number) => 1 - smoothstep(UD - 2, UD, u);
 /** Cardboard over a shape: the board's colour drifting, its fibres (the paper's grain and tooth lit from the lamp),
  *  scuffed. */
@@ -548,23 +548,35 @@ export const BOTTOMLESS_CARD: CardSceneSpec = {
 /** Seconds a pizza takes to sink one place down the spiral (it turns DTH as it does). */
 const STEP = 0.95;
 
+/** The card's loop (s): ten steps; every motion in it comes round exactly (seamless). */
+const LOOP = 9.5;
+const w = (rate: number) => loopRate(LOOP, rate);
+
 registerCardScene(BOTTOMLESS_CARD, (k) => {
   const still = k.sprite('coil');
   still.visible = k.calm;
   const imgs = new Map(KINDS.map((kind, i) => [kind as string, k.image(`k${i}`).img]));
   const dp = k.image('deep');
-  const deep = (ctx: Ctx, f: number) => {
+  // (the deep turned and shrunk round the shaft's middle by g of a step, in the spiral's own unsquashed frame)
+  const deepAt = (ctx: Ctx, g: number, a: number) => {
     ctx.save();
     ctx.translate(...k.shift(1));
-    // (the deep turns and shrinks round the shaft's middle by f of a step, in the spiral's own unsquashed frame)
     ctx.translate(V[0], V[1]);
     ctx.scale(1, SQ);
-    ctx.rotate(f * DTH);
-    ctx.scale(Q ** f, Q ** f);
+    ctx.rotate(g * DTH);
+    ctx.scale(Q ** g, Q ** g);
     ctx.scale(1, 1 / SQ);
     ctx.translate(-V[0], -V[1]);
+    ctx.globalAlpha = a;
     ctx.drawImage(dp.img, dp.box.x, dp.box.y, dp.box.w, dp.box.h);
     ctx.restore();
+  };
+  // the deep part f of a step on, and over it, fading up as the step goes, the same deep a step back (each pizza's
+  // light baked for the place it's coming to): at the step's end it's the deep at rest, so the next step starts from
+  // exactly what this one ends on (no pulse in its light once a step)
+  const deep = (ctx: Ctx, f: number) => {
+    deepAt(ctx, f, 1);
+    if (f > 0) deepAt(ctx, f - 1, f);
   };
   const fx = liveAll(
     spiralLive({ x: V[0], y: V[1], rx: 200, ry: 200 * SQ, n: 30, turns: 0.9, col: GOLD, life: [3, 5], size: 1.8 }),
@@ -572,11 +584,12 @@ registerCardScene(BOTTOMLESS_CARD, (k) => {
   );
   let breath = 0;
   return {
+    loop: LOOP,
     update(dt, t) {
       fx.update(dt, k.calm);
       // (reduced motion: the still's spiral, at rest)
       still.visible = k.calm;
-      breath = Math.sin(t * 1.3) * 0.5 + Math.sin(t * 2.9) * 0.2;
+      breath = Math.sin(t * w(1.3)) * 0.5 + Math.sin(t * w(2.9)) * 0.2;
     },
     draw(ctx, t) {
       if (!k.calm) {

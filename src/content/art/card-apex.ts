@@ -24,7 +24,7 @@
 // on the surface, the collar swells with the drive, the caustics drift and breathe. Reduced motion: the still.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
-import { type LiveFx, liveAll, motesLive } from '../../art/scene/cardLive';
+import { type LiveFx, liveAll, motesLive, loopRate } from '../../art/scene/cardLive';
 import { type Box, type R, SPLIT, glowAt, glowFast } from '../../art/scene/kit';
 import { foamLace } from '../../art/scene/materials';
 import { type Form, type Lamp, sculpt } from '../../art/scene/sculpt';
@@ -890,6 +890,10 @@ function ringsLive(): LiveFx & { start(): void } {
   };
 }
 
+/** The card's loop (s): four lunges; every motion in it comes round exactly (seamless). */
+const LOOP = 13.6;
+const w = (rate: number) => loopRate(LOOP, rate);
+
 registerCardScene(APEX_CARD, (k) => {
   const sh = k.sprite('shark');
   const jw = k.sprite('jaw');
@@ -917,17 +921,18 @@ registerCardScene(APEX_CARD, (k) => {
   let gape = 0;
   let gapeV = 0;
   return {
+    loop: LOOP,
     update(dt, t) {
       fx.update(dt, k.calm);
       if (k.calm) return;
       const st = Math.min(dt, 0.05);
       // the caustics drift apart and back, at their own speeds (a loop of the light on everything under the surface)
-      ca.x = Math.sin(t * 0.42) * 16;
-      ca.y = Math.cos(t * 0.31) * 5;
-      cb.x = Math.sin(t * 0.29 + 2) * -20;
-      cb.y = Math.sin(t * 0.37 + 1) * 6;
-      ca.alpha = 0.85 + Math.sin(t * 1.7) * 0.15;
-      cb.alpha = 0.8 + Math.sin(t * 1.3 + 1) * 0.2;
+      ca.x = Math.sin(t * w(0.42)) * 16;
+      ca.y = Math.cos(t * w(0.31)) * 5;
+      cb.x = Math.sin(t * w(0.29) + 2) * -20;
+      cb.y = Math.sin(t * w(0.37) + 1) * 6;
+      ca.alpha = 0.85 + Math.sin(t * w(1.7)) * 0.15;
+      cb.alpha = 0.8 + Math.sin(t * w(1.3) + 1) * 0.2;
       const u = (t % PERIOD) / PERIOD;
       // the lunge: sink back and gather (0–0.3), drive up fast (0.3–0.42), hold and snap (to 0.55), settle back with
       // an overshoot (to 1)
@@ -938,7 +943,7 @@ registerCardScene(APEX_CARD, (k) => {
         const v = (u - 0.55) / 0.45;
         drive = 1 - ease(v) + Math.sin(v * Math.PI * 2) * 0.12 * (1 - v);
       }
-      const rot = Math.sin(t * 0.8) * 0.012 + drive * 0.02;
+      const rot = Math.sin(t * w(0.8)) * 0.012 + drive * 0.02;
       const dy = -drive * 56;
       for (const s of [sh, up, jw]) {
         s.rotation = rot;
@@ -963,7 +968,7 @@ registerCardScene(APEX_CARD, (k) => {
       legV += ((la - legY) * 90 - legV * 9) * st;
       legY += legV * st;
       ti.y = legY;
-      ti.rotation = legY * 0.0024 + Math.sin(t * 1.3) * 0.012;
+      ti.rotation = legY * 0.0024 + Math.sin(t * w(1.3)) * 0.012;
       // a burst of spray and a ring at the moment it drives
       if (last < 0.3 && u >= 0.3) {
         spray.burst(44);

@@ -46,9 +46,10 @@ export function nightSky(ctx: Ctx, r: R, o: { stops?: [number, string][]; stars?
  * The city and the terrace's parapet by night: the Rooftop's own towers and roofs (cropped from its still, the day
  * painted over in the night's blue, the windows lit), then its brick parapet and the pots on it, out of focus.
  * `lights`: how many windows are lit (0…1); `tint` the night's colour; `lit` a light low over the roofs (a fire's, a
- * flash's) catching their tops; `top` where the tallest towers are cut off (flat roofs: the sky above is the card's).
+ * flash's) catching their tops; `top` where the tallest towers are cut off (flat roofs: the sky above is the card's);
+ * `parapet: false` the city alone (a card that looks out over it from somewhere else).
  */
-export function skyline(ctx: Ctx, r: R, o: { tint?: string; lights?: number; lit?: [number, number, string, number]; top?: number } = {}): void {
+export function skyline(ctx: Ctx, r: R, o: { tint?: string; lights?: number; lit?: [number, number, string, number]; top?: number; parapet?: boolean } = {}): void {
   const tint = o.tint ?? '#121838';
   apart(ctx, (g) => {
     solidCrop(g, ['far', 'mid']);
@@ -71,6 +72,7 @@ export function skyline(ctx: Ctx, r: R, o: { tint?: string; lights?: number; lit
       lightPool(g, lx, ly, 260, 156, col, a * 0.6, 'source-atop');
     }
   });
+  if (o.parapet === false) return;
   apart(ctx, (g) => {
     solidCrop(g, ['parapet', 'potsL', 'potsR']);
     g.clearRect(ALL.x, ALL.y, ALL.w, (o.top ?? 100) - ALL.y);

@@ -66,6 +66,8 @@ interface Shown {
   host: HTMLElement | null;
   /** Its art asked for only once it's on screen, and a still while it's off (see the top). */
   lazy: boolean;
+  /** Driven by hand (cartFrames, dev): the frame loop leaves it alone. */
+  held?: boolean;
 }
 
 const shown = new Set<Shown>();
@@ -164,6 +166,7 @@ function frame(now: number): void {
   owed = 0;
   let any = false;
   for (const s of shown) {
+    if (s.held) continue;
     if (!s.el.isConnected) {
       // (gone from the page: let it go)
       shown.delete(s);
@@ -549,3 +552,35 @@ export function cartSetTilt(x: number, y: number): void {
   }
   kick();
 }
+
+/** Dev: drive a moving card's art by hand (the frame loop then leaves it alone) and copy its canvas at each of `times`
+ *  (seconds, rising: its live code stepped there at `dt` from `from`). For motion strips and for checking a card's loop
+ *  is seamless: the frames just before and at its `loop` (CardHooks.loop) should match. */
+export function cartFrames(el: HTMLElement, times: number[], o: { from?: number; dt?: number } = {}): HTMLCanvasElement[] {
+  const s = byEl.get(el);
+  if (!s?.hooks) return [];
+  s.held = true;
+  const dt = o.dt ?? 1 / 30;
+  let t = o.from ?? 0;
+  s.t = t;
+  const out: HTMLCanvasElement[] = [];
+  for (const T of times) {
+    while (t < T - 1e-6) {
+      const d = Math.min(dt, T - t);
+      t += d;
+      s.t = t;
+      s.hooks.update(d, t);
+    }
+    s.live = true;
+    draw(s);
+    const c = document.createElement('canvas');
+    c.width = s.canvas.width;
+    c.height = s.canvas.height;
+    c.getContext('2d')!.drawImage(s.canvas, 0, 0);
+    out.push(c);
+  }
+  return out;
+}
+
+/** Dev: a card's loop (CardHooks.loop, seconds), once its live code is up. */
+export const cartLoop = (el: HTMLElement): number | undefined => byEl.get(el)?.hooks?.loop;

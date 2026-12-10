@@ -122,6 +122,9 @@ export interface SculptOpts {
   /** A second, hard glint on top of the sheen (wet things: a broad sheen and a pin-sharp highlight): its strength,
    * and its exponent. */
   wet?: [number, number];
+  /** Relief worked into the surface (m, at the figure's point (u, v), its material): scales, plates, rivets. It is
+   *  carved before the light and the occlusion, so its edges catch the lamps and its grooves fill with shadow. */
+  relief?: (u: number, v: number, mat: number) => number;
 }
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -345,6 +348,45 @@ export function carve(forms: Form[], o: FrameOpts): Carving {
   return { box, Hf, Sf, Mf, U, V };
 }
 
+/** What a carved field is at a point of the figure (its own frame, m): its height towards us, how far inside it the
+ *  point is (negative inside: its edge is where this crosses 0) and its material (MATS). */
+export interface FieldPt {
+  h: number;
+  sd: number;
+  m: number;
+}
+
+/** A figure carved from a field instead of forms (a creature's head lofted along its length, its profile and its
+ *  thickness changing smoothly as it goes, so it reads as one body, not shapes joined): `field` at each pixel's point
+ *  of the figure in `uv` (its own frame, m; a box round it), or null where there's nothing. Light it with sculpt()'s
+ *  light (`sculptCarving`). */
+export function carveField(uv: Box, o: FrameOpts, field: (u: number, v: number) => FieldPt | null): Carving {
+  const { at, uvOf } = sculptFrame(o);
+  const pts = [at(uv.x, uv.y), at(uv.x + uv.w, uv.y), at(uv.x, uv.y + uv.h), at(uv.x + uv.w, uv.y + uv.h)];
+  const x0 = Math.floor(Math.min(...pts.map((p) => p[0])));
+  const y0 = Math.floor(Math.min(...pts.map((p) => p[1])));
+  const box: Box = { x: x0, y: y0, w: Math.ceil(Math.max(...pts.map((p) => p[0]))) - x0 + 1, h: Math.ceil(Math.max(...pts.map((p) => p[1]))) - y0 + 1 };
+  const N = box.w * box.h;
+  const Hf = new Float32Array(N).fill(-1e9);
+  const Sf = new Float32Array(N).fill(1e9);
+  const Mf = new Uint8Array(N);
+  const U = new Float32Array(N);
+  const V = new Float32Array(N);
+  for (let j = 0; j < box.h; j++)
+    for (let i = 0; i < box.w; i++) {
+      const o2 = j * box.w + i;
+      const [u, v] = uvOf(x0 + i + 0.5, y0 + j + 0.5);
+      U[o2] = u;
+      V[o2] = v;
+      const f = field(u, v);
+      if (!f) continue;
+      Hf[o2] = f.h;
+      Sf[o2] = f.sd;
+      Mf[o2] = f.m;
+    }
+  return { box, Hf, Sf, Mf, U, V };
+}
+
 /** How much of each pixel the stone covers (its edge antialiased), and a soft blur of its height for the occlusion
  * (deep in a crease the blur stands above it). */
 export function coverage(cv: Carving, k: number): { alpha: Float32Array; blur: Float32Array } {
@@ -367,8 +409,18 @@ export function coverage(cv: Carving, k: number): { alpha: Float32Array; blur: F
 
 /** The forms carved and lit: a canvas the size of the box they fill on the screen (draw it at box.x, box.y). */
 export function sculpt(forms: Form[], o: SculptOpts): { canvas: HTMLCanvasElement; box: Box } {
+  return sculptCarving(carve(forms, o), o);
+}
+
+/** A carving (carve(), carveField()) lit and weathered as sculpt() lights its forms. */
+export function sculptCarving(cv: Carving, o: SculptOpts): { canvas: HTMLCanvasElement; box: Box } {
   const { k } = o;
-  const cv = carve(forms, o);
+  if (o.relief) {
+    const rel = o.relief;
+    const Hr = new Float32Array(cv.Hf);
+    for (let o2 = 0; o2 < Hr.length; o2++) if (cv.Sf[o2] < 0.5 / k) Hr[o2] += rel(cv.U[o2], cv.V[o2], cv.Mf[o2]);
+    cv = { ...cv, Hf: Hr };
+  }
   const { box, Hf, Sf, Mf, U, V } = cv;
   const { x: x0, y: y0, w: bw, h: bh } = box;
   const { alpha, blur } = coverage(cv, k);

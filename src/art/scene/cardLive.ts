@@ -26,6 +26,11 @@ export const liveAll = (...fx: LiveFx[]): LiveFx => ({
   draw: (ctx, t) => fx.forEach((f) => f.draw(ctx, t)),
 });
 
+/** A card's loop of `L` seconds (CardHooks.loop): `rate` (rad/s) moved to the nearest that comes round a whole number
+ *  of times in it (at least once), so every sine a card's motion is built from is back where it started at L, and the
+ *  loop is seamless. Beats (a lunge, a breath) take periods that divide L. */
+export const loopRate = (L: number, rate: number): number => (2 * Math.PI * Math.max(1, Math.round((rate * L) / (2 * Math.PI)))) / L;
+
 export interface TwinkleOpts {
   /** Where they pop: an ellipse round (x, y). */
   x: number;

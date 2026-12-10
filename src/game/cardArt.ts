@@ -56,6 +56,9 @@ export interface CardLive {
 }
 
 export interface CardHooks {
+  /** The period (seconds) every moving part repeats over: a seamless loop, no jump, pop or reset anywhere in it (a
+   *  particle's life aside). Checked with cartFrames (dev): the frames either side of it match. */
+  loop?: number;
   /** Each frame (dt in seconds). */
   update(dt: number, t: number): void;
   /** Draw the `top` layers (card units, over the whole stack). */

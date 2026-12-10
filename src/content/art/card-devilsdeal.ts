@@ -16,7 +16,7 @@
 // on the heat, its signature pulsing; embers rise through it all.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
-import { embersLive, fireLive, liveAll, twinkles } from '../../art/scene/cardLive';
+import { embersLive, fireLive, liveAll, twinkles, loopRate } from '../../art/scene/cardLive';
 import { fireSheet } from '../../art/scene/fx';
 import { type Box, type PathFn, type R, SPLIT, glowAt, glowFast, rim, solid, within } from '../../art/scene/kit';
 import { type Form, sculpt } from '../../art/scene/sculpt';
@@ -576,7 +576,11 @@ export const DEVILS_DEAL_CARD: CardSceneSpec = {
 /** Seconds between his eyes narrowing and flaring. */
 const BLINK = 4.2;
 /** Seconds a breath takes. */
-const BREATH = 7;
+const BREATH = 6.3;
+
+/** The card's loop (s): six blinks, four breaths, seven loops of the fire; every motion in it comes round exactly (seamless). */
+const LOOP = 25.2;
+const w = (rate: number) => loopRate(LOOP, rate);
 
 registerCardScene(DEVILS_DEAL_CARD, (k) => {
   const coat = k.sprite('coat');
@@ -601,10 +605,11 @@ registerCardScene(DEVILS_DEAL_CARD, (k) => {
   let dealY = 0;
   let dealV = 0;
   return {
+    loop: LOOP,
     update(dt, t) {
       fx.update(dt, k.calm);
       // the fire's flicker (a few sines at odd rates, never the same beat twice), and a slow gust under it
-      flick = Math.sin(t * 7.3) * 0.4 + Math.sin(t * 11.9 + 1.3) * 0.3 + Math.sin(t * 2.1) * 0.3;
+      flick = Math.sin(t * w(7.3)) * 0.4 + Math.sin(t * w(11.9) + 1.3) * 0.3 + Math.sin(t * w(2.1)) * 0.3;
       if (k.calm) return;
       still.visible = false;
       // the fire's light on him rises and falls with the flames
@@ -618,8 +623,8 @@ registerCardScene(DEVILS_DEAL_CARD, (k) => {
       coat.scaleX = 1 + b * 0.007;
       // his head leads: it tilts into the deal and back, slow and eased; the coat's shoulders follow it a beat later,
       // less
-      const turn = Math.sin(t * 0.42) * 0.85 + Math.sin(t * 0.17 + 1) * 0.15;
-      const turnLag = Math.sin(t * 0.42 - 0.7) * 0.85 + Math.sin(t * 0.17 + 0.3) * 0.15;
+      const turn = Math.sin(t * w(0.42)) * 0.85 + Math.sin(t * w(0.17) + 1) * 0.15;
+      const turnLag = Math.sin(t * w(0.42) - 0.7) * 0.85 + Math.sin(t * w(0.17) + 0.3) * 0.15;
       hd.rotation = -0.085 * turn;
       hd.x = -6 * turn;
       hd.y = -(H - NECK[1]) * 0.02 * bLag;
@@ -635,12 +640,12 @@ registerCardScene(DEVILS_DEAL_CARD, (k) => {
       ey.alpha = 0.85 - narrow * 0.6 + Math.max(0, flick) * 0.12 + (u > 0.95 ? 0.3 : 0);
       ey.scaleY = 1 - narrow * 0.5;
       // the contract: lifted on the heat's gusts, on a spring (it overshoots and settles), swaying
-      const aim = Math.sin(t * 1.1) * 8 + Math.sin(t * 0.37) * 5 - Math.max(0, flick) * 3;
+      const aim = Math.sin(t * w(1.1)) * 8 + Math.sin(t * w(0.37)) * 5 - Math.max(0, flick) * 3;
       const st = Math.min(dt, 0.05);
       dealV += ((aim - dealY) * 30 - dealV * 4) * st;
       dealY += dealV * st;
       deal.y = dealY;
-      deal.rotation = Math.sin(t * 0.7) * 0.05 + dealV * 0.003;
+      deal.rotation = Math.sin(t * w(0.7)) * 0.05 + dealV * 0.003;
     },
     draw(ctx, t) {
       if (!k.calm) fire.draw(ctx, t);

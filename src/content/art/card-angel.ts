@@ -14,7 +14,7 @@
 // shaft; Baby Toes trembles and leans back as it rises highest. Reduced motion: the still.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
-import { fallingLive, liveAll, motesLive, twinkles } from '../../art/scene/cardLive';
+import { fallingLive, liveAll, motesLive, twinkles, loopRate } from '../../art/scene/cardLive';
 import { feather, halo, wing, wingBox } from '../../art/scene/divine';
 import { splat } from '../../art/scene/fx';
 import { type R, SPLIT, glowAt, groundShadow } from '../../art/scene/kit';
@@ -399,8 +399,12 @@ export const ANGEL_CARD: CardSceneSpec = {
 };
 
 /** Seconds a wingbeat takes, and a float up and down. */
-const BEAT = 1.6;
+const BEAT = 1.4;
 const FLOAT = 4.2;
+
+/** The card's loop (s): two floats, six wingbeats; every motion in it comes round exactly (seamless). */
+const LOOP = 8.4;
+const w = (rate: number) => loopRate(LOOP, rate);
 
 registerCardScene(ANGEL_CARD, (k) => {
   const pie = k.sprite('angel');
@@ -424,6 +428,7 @@ registerCardScene(ANGEL_CARD, (k) => {
   let tip = 0;
   let tipV = 0;
   return {
+    loop: LOOP,
     update(dt, t) {
       fx.update(dt, k.calm);
       if (k.calm) return;
@@ -440,8 +445,8 @@ registerCardScene(ANGEL_CARD, (k) => {
       pie.rotation = Math.sin(fp + 0.8) * 0.035;
       hal.y = y - Math.sin(fp - 0.4) * 4;
       hal.rotation = Math.sin(fp + 0.2) * 0.08;
-      hal.alpha = 0.82 + Math.sin(t * 2.4) * 0.18;
-      hal.scaleX = 1 + Math.sin(t * 2.4) * 0.03;
+      hal.alpha = 0.82 + Math.sin(t * w(2.4)) * 0.18;
+      hal.scaleX = 1 + Math.sin(t * w(2.4)) * 0.03;
       wl.y = y;
       wr.y = y;
       // (the wing's turn is the stroke, its tips' lag on top of it)
@@ -449,18 +454,18 @@ registerCardScene(ANGEL_CARD, (k) => {
       wr.rotation = -wl.rotation;
       wl.scaleY = 1 - stroke * 0.08;
       wr.scaleY = wl.scaleY;
-      tr.alpha = 0.75 + Math.sin(t * 1.9) * 0.15 + Math.sin(t * 4.3) * 0.08;
-      tr.scaleX = 1 + Math.sin(t * 1.3) * 0.12;
-      shaftS.alpha = 0.9 + Math.sin(t * 1.7) * 0.08;
+      tr.alpha = 0.75 + Math.sin(t * w(1.9)) * 0.15 + Math.sin(t * w(4.3)) * 0.08;
+      tr.scaleX = 1 + Math.sin(t * w(1.3)) * 0.12;
+      shaftS.alpha = 0.9 + Math.sin(t * w(1.7)) * 0.08;
       // Baby Toes trembling, and leaning back as the angel rises highest (eased, a beat behind it)
       const lean = Math.max(0, Math.sin(fp - 0.6));
-      baby.x = Math.sin(t * 31) * 1.2 + lean * 4;
+      baby.x = Math.sin(t * w(31)) * 1.2 + lean * 4;
       // (turned on the top of its leg: a negative turn swings the foot away from the angel)
-      baby.rotation = Math.sin(t * 23) * 0.006 - lean * lean * 0.03;
+      baby.rotation = Math.sin(t * w(23)) * 0.006 - lean * lean * 0.03;
     },
     draw(ctx, t) {
       // the flattened pie's glow, pulsing as it gives its light up
-      glowAt(ctx, FLAT.x, FLAT.y, 110, LIGHT, 0.08 + Math.sin(t * 1.9) * 0.04, 0.3);
+      glowAt(ctx, FLAT.x, FLAT.y, 110, LIGHT, 0.08 + Math.sin(t * w(1.9)) * 0.04, 0.3);
       fx.draw(ctx, t);
     },
   };

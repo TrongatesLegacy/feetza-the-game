@@ -7,6 +7,7 @@
 import { type Ctx, makeCanvas, mix, rgba, rng } from '../util';
 import type { R } from './kit';
 import { glowAt, glowFast } from './kit';
+import { fbm } from '../style/kit';
 import { softly } from './paint';
 import { flameShape } from './props';
 import { cloud } from './sky';
@@ -848,4 +849,162 @@ export function fireTrail(ctx: Ctx, r: R, x: number, y: number, w: number, ang: 
   ctx.restore();
   // (its canvas let go now, not when it's collected)
   c.width = 0;
+}
+
+/** Billows of fire or smoke: soft blots with ragged, curling edges (four shapes a colour, painted once, 96 px). */
+const billowSets = new Map<string, HTMLCanvasElement[]>();
+function billows(col: string, smoke = false): HTMLCanvasElement[] {
+  const key = `${col}|${smoke}`;
+  const got = billowSets.get(key);
+  if (got) return got;
+  const S = 96;
+  const [cr, cg, cb] = [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16));
+  const set = [0, 1, 2, 3].map((v) => {
+    const [c, g] = makeCanvas(S, S);
+    const img = g.createImageData(S, S);
+    for (let j = 0; j < S; j++)
+      for (let i = 0; i < S; i++) {
+        const dx = (i + 0.5) / (S / 2) - 1;
+        const dy = (j + 0.5) / (S / 2) - 1;
+        const r = Math.hypot(dx, dy);
+        // (a curl of noise eating into its edge, and a little into its body: tongues and holes, not a disc)
+        const n = fbm(dx * 2.4 + v * 7.3, dy * 2.4 - v * 3.1, 4, 11 + v);
+        const e = 1 - Math.min(1, Math.max(0, (r + (n - 0.5) * (smoke ? 0.5 : 1.0) - 0.25) / 0.7));
+        const a = smoke ? e * e * (3 - 2 * e) : e ** 1.8 * Math.max(0, Math.min(1, 0.2 + (n - 0.35) * 2.2));
+        const o = (j * S + i) * 4;
+        img.data[o] = cr;
+        img.data[o + 1] = cg;
+        img.data[o + 2] = cb;
+        img.data[o + 3] = Math.min(255, a * 255);
+      }
+    g.putImageData(img, 0, 0);
+    return c;
+  });
+  billowSets.set(key, set);
+  return set;
+}
+
+export interface FireJetOpts {
+  /** Its colours from the mouth's heat to its cool end (near white … deep red). */
+  cols?: string[];
+  /** Billows along it (more is denser). */
+  n?: number;
+  /** How strong (0…1). */
+  a?: number;
+  /** Smoke rolling off its far half (0…1). */
+  smoke?: number;
+  /** How drawn out its billows are along it near the mouth (0: round; default 1.4). */
+  stretch?: number;
+  /** How far its far end rises as it goes (units; the heat lifting it). */
+  rise?: number;
+  seed?: number;
+}
+
+const JET_COLS = ['#fffbe8', '#ffe8a0', '#ffc04a', '#ff8a24', '#f0501a', '#b8240e'];
+
+/**
+ * A roaring jet of fire (a dragon's breath, a flamethrower): billows of flame pouring out of (x, y) along `ang`, `len`
+ * long, `w0` wide at the mouth and `w1` at its end, white-hot at the mouth, cooling through gold and orange to deep red
+ * as they go, rolling and spreading, smoke curling off the far half. Periodic in `ph` (0…1: each billow travels the
+ * jet's length in one loop and comes back in at the mouth unseen), so a live layer drawing it at ph = t / period loops
+ * seamlessly; a still paints ph 0. Added in light, so where billows cross it burns hotter.
+ */
+export function fireJet(ctx: Ctx, x: number, y: number, ang: number, len: number, w0: number, w1: number, ph: number, o: FireJetOpts = {}): void {
+  const cols = o.cols ?? JET_COLS;
+  const n = o.n ?? 34;
+  const A = o.a ?? 1;
+  const ca = Math.cos(ang);
+  const sa = Math.sin(ang);
+  const seed = o.seed ?? 3;
+  const hash = (i: number, k: number) => {
+    const s = Math.sin(i * 127.1 + k * 311.7 + seed * 74.7) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  const width = (s: number) => w0 + (w1 - w0) * s ** 0.75;
+  // where billow i is, and how it looks, at its own phase p (0 at the mouth … 1 at the end)
+  const place = (i: number, p: number) => {
+    // (fast out of the mouth, slowing as it spreads)
+    const s = 1 - (1 - p) ** 1.5;
+    const wd = width(s);
+    const off = ((hash(i, 1) - 0.5) * 0.9 + Math.sin(p * 5 + hash(i, 2) * 6.28) * 0.18) * wd * 0.5;
+    const rise = (o.rise ?? 0) * s * s;
+    return { s, wd, px: x + ca * len * s - sa * off, py: y + sa * len * s + ca * off - rise, rot: hash(i, 3) * 6.28 + p * (hash(i, 4) - 0.5) * 5 };
+  };
+  ctx.save();
+  // smoke first (the fire lights over it): dark billows off the far half, swelling as they go
+  const sm = o.smoke ?? 0;
+  if (sm > 0) {
+    const set = billows('#1c1012', true);
+    for (let i = 0; i < n; i += 2) {
+      const p = (i / n + ph + 0.37) % 1;
+      if (p < 0.4) continue;
+      const q = place(i + 101, p);
+      const fade = Math.min(1, (p - 0.4) / 0.2) * Math.min(1, (1 - p) / 0.25);
+      const r = q.wd * (0.55 + hash(i, 5) * 0.3) * (1 + p * 0.6);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 0.55 * sm * fade * A;
+      ctx.save();
+      ctx.translate(q.px, q.py - r * 0.3);
+      ctx.rotate(q.rot);
+      ctx.drawImage(set[i % 4], -r, -r, r * 2, r * 2);
+      ctx.restore();
+    }
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  const sets = cols.map((c) => billows(c));
+  const band = (heat: number, r: number, q: { px: number; py: number; rot: number; s: number }, a: number, k: number) => {
+    // (between two of its colours, each at its share, so a billow cools smoothly as it goes)
+    const f = Math.max(0, Math.min(cols.length - 1.0001, heat * (cols.length - 1)));
+    const c0 = Math.floor(f);
+    const m = f - c0;
+    ctx.save();
+    ctx.translate(q.px, q.py);
+    // (streaming along the jet: drawn out along it near the mouth, rounder as it slows and spreads)
+    ctx.rotate(ang + Math.sin(q.rot) * 0.35);
+    ctx.scale(1 + (o.stretch ?? 1.4) * (1 - q.s) ** 1.2, 1);
+    if (m < 0.99) {
+      ctx.globalAlpha = a * (1 - m);
+      ctx.drawImage(sets[c0][k % 4], -r, -r, r * 2, r * 2);
+    }
+    if (m > 0.01) {
+      ctx.globalAlpha = a * m;
+      ctx.drawImage(sets[c0 + 1][k % 4], -r, -r, r * 2, r * 2);
+    }
+    ctx.restore();
+  };
+  for (let i = 0; i < n; i++) {
+    const p = (i / n + ph) % 1;
+    const q = place(i, p);
+    // (it comes in at the mouth from nothing and burns out at the end: no billow pops in or out)
+    const fade = Math.min(1, p / 0.05) * Math.min(1, (1 - p) / 0.3);
+    if (fade <= 0) continue;
+    const r = q.wd * (0.5 + hash(i, 6) * 0.35);
+    // the billow's cooler shell, then its hotter heart
+    band(Math.min(1, q.s * 1.2 + 0.28), r * 1.25, q, 0.3 * fade * A, i);
+    band(q.s * 0.95 + 0.06, r * 0.66, q, 0.44 * fade * A, i + 1);
+  }
+  // the heart: white-hot out of the mouth, along the first stretch
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < 6; i++) {
+    const s = (i / 6) * 0.32;
+    glowFast(ctx, x + ca * len * s, y + sa * len * s, width(s) * 0.42, i < 3 ? '#fffbe8' : '#ffd070', 0.3 * A * (1 - s * 1.8));
+  }
+  ctx.restore();
+}
+
+/**
+ * Fire burning on something (a roof, a pizza, a ledge): a row of flames rising from x0 to x1 along y, about h tall,
+ * each a short column of fireJet's billows going up, cooling to red at their tips; periodic in `ph` as fireJet is (a
+ * live layer draws it at ph = t / period). Soft, rolling flames, not cut-out tongues.
+ */
+export function fireRow(ctx: Ctx, x0: number, x1: number, y: number, h: number, ph: number, o: { n?: number; a?: number; seed?: number; cols?: string[] } = {}): void {
+  const n = o.n ?? Math.max(2, Math.round((x1 - x0) / (h * 0.45)));
+  for (let i = 0; i < n; i++) {
+    const s = Math.sin(i * 91.7 + (o.seed ?? 1) * 13.1) * 0.5 + 0.5;
+    const u = (i + 0.2 + 0.6 * (Math.sin(i * 47.3 + (o.seed ?? 1) * 5.7) * 0.5 + 0.5)) / n;
+    // (tallest in the middle of the row, each its own height and lean)
+    const hh = h * (0.45 + 0.55 * Math.sin(u * Math.PI)) * (0.6 + s * 0.8);
+    const wd = ((x1 - x0) / n) * 2.1;
+    fireJet(ctx, x0 + u * (x1 - x0), y, -Math.PI / 2 + (s - 0.5) * 0.3, hh, wd * 0.75, wd * 0.3, (ph + s) % 1, { cols: o.cols, n: 12, a: o.a ?? 0.8, stretch: 1.6, seed: (o.seed ?? 1) * 7 + i });
+  }
 }
