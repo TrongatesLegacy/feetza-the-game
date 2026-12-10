@@ -400,7 +400,8 @@ export const BOTTOMLESS_CARD: CardSceneSpec = {
       const j = N - 1 - i;
       return {
         id: `p${j}`,
-        depth: Math.min(0.95, 0.42 + j * 0.07),
+        // (one depth for them all: as each climbs to the place of the one above, it keeps its tilt, so the loop holds)
+        depth: 0.6,
         motion: 'sprite' as const,
         box: pizzaBox(j),
         draw(ctx: Ctx) {

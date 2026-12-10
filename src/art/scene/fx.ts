@@ -657,14 +657,6 @@ export interface FireSheetOpts {
   shape?: (u: number) => number;
 }
 
-/**
- * A sheet of fire along a line (from x0 to x1 at y, about h tall) at phase `ph` (periodic in 1: a live layer draws it
- * at ph = t / period for a seamless loop; a still paints ph 0). Each tongue is one wavering body: its centreline
- * snakes with a wave climbing it, its width swells and pinches as the wave passes, its height surges and drops on its
- * own beat; four shells (deep red edge, orange body, yellow heart, a white core low down) added in light, so where
- * tongues cross they burn hotter; tips break off and rise as loose flames, shrinking, half a beat apart. Tall in the
- * middle of a cluster, low at its ends, never a picket fence: each tongue's size, lean and beat are its own.
- */
 interface Tongue {
   x: number;
   hk: number;
@@ -688,14 +680,17 @@ const LOOSE = [
   [0.4, 2, 0.45],
 ] as const;
 const ROW = new Float64Array(15 * 3);
-/** A sheet's tongues (where each stands, its size, lean and beats): made once for each sheet and kept. */
-const tongueSets = new Map<string, Tongue[]>();
+/** The two loose flames a tongue throws, half a beat apart. */
+const OFFS = [0, 0.5] as const;
+/** A sheet's tongues (where each stands, its size, lean and beats), kept with the options object that made them (a
+ *  live sheet passes the same one every frame): made again if anything they depend on differs. */
+const tongueSets = new WeakMap<FireSheetOpts, { key: string; ts: Tongue[] }>();
 function tonguesOf(x0: number, span: number, n: number, o: FireSheetOpts): Tongue[] {
   const key = `${x0}|${span}|${n}|${o.seed ?? 7}`;
-  let ts = tongueSets.get(key);
-  if (ts) return ts;
+  const got = tongueSets.get(o);
+  if (got && got.key === key) return got.ts;
   const r = rng(o.seed ?? 7);
-  ts = Array.from({ length: n }, (_, i) => {
+  const ts: Tongue[] = Array.from({ length: n }, (_, i) => {
     const u = (i + 0.2 + r() * 0.6) / n;
     return {
       x: x0 + u * span,
@@ -708,10 +703,18 @@ function tonguesOf(x0: number, span: number, n: number, o: FireSheetOpts): Tongu
       phi2: r(),
     };
   });
-  tongueSets.set(key, ts);
+  tongueSets.set(o, { key, ts });
   return ts;
 }
 
+/**
+ * A sheet of fire along a line (from x0 to x1 at y, about h tall) at phase `ph` (periodic in 1: a live layer draws it
+ * at ph = t / period for a seamless loop; a still paints ph 0). Each tongue is one wavering body: its centreline
+ * snakes with a wave climbing it, its width swells and pinches as the wave passes, its height surges and drops on its
+ * own beat; four shells (deep red edge, orange body, yellow heart, a white core low down) added in light, so where
+ * tongues cross they burn hotter; tips break off and rise as loose flames, shrinking, half a beat apart. Tall in the
+ * middle of a cluster, low at its ends, never a picket fence: each tongue's size, lean and beat are its own.
+ */
 export function fireSheet(ctx: Ctx, x0: number, x1: number, y: number, h: number, ph: number, o: FireSheetOpts = {}): void {
   const n = o.n ?? 9;
   const [edge, body, heart] = o.cols ?? ['#b8240e', '#ff7a1c', '#ffd36a'];
@@ -728,7 +731,7 @@ export function fireSheet(ctx: Ctx, x0: number, x1: number, y: number, h: number
   ctx.fillStyle = g;
   ctx.fillRect(x0, y - h * 0.7, span, h * 0.7 + 4);
   const tongues = tonguesOf(x0, span, n, o);
-  // (each tongue's outline, its left edge up and its right edge down: written into one scratch row, no allocation a
+  // (each tongue's outline, its left edge up and its right edge down: written into one scratch row, nothing made per
   // frame)
   const N = 14;
   const tongue = (t: Tongue, k: number, col: string, a: number, dy = 0, hh0?: number, dx = 0, wk = t.wk) => {
@@ -759,7 +762,7 @@ export function fireSheet(ctx: Ctx, x0: number, x1: number, y: number, h: number
   for (let i = 0; i < SHELLS.length; i++) for (const t of tongues) tongue(t, SHELLS[i][0], cols[i], SHELLS[i][1]);
   // the loose flames breaking off the tips and rising, shrinking (two a tongue, half a beat apart)
   for (const t of tongues)
-    for (const off of [0, 0.5]) {
+    for (const off of OFFS) {
       const q = (ph * t.beat + t.phi + off) % 1;
       const base = h * t.hk * 0.85;
       const shrink = (1 - q) ** 1.4;

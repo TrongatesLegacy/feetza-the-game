@@ -501,8 +501,8 @@ export const DEVILS_DEAL_CARD: CardSceneSpec = {
         // (his head and his coat's shape, lit from below: strongest on his chest and under his chin, fading out
         // before the box's edges)
         const c = coatParts();
-        const hd = head();
-        for (const p of [c.coat, c.lapels, c.shirt, c.neck, hd]) ctx.drawImage(p.canvas, p.box.x, p.box.y);
+        // (not his head: it turns on its own; its carving is lit by the fire already)
+        for (const p of [c.coat, c.lapels, c.shirt, c.neck]) ctx.drawImage(p.canvas, p.box.x, p.box.y);
         ctx.globalCompositeOperation = 'source-in';
         const g = ctx.createRadialGradient(DEVIL.x, 330, 0, DEVIL.x, 330, 178);
         g.addColorStop(0, rgba('#ff7a2a', 0.5));
@@ -636,7 +636,7 @@ registerCardScene(DEVILS_DEAL_CARD, (k) => {
     draw(ctx, t) {
       if (!k.calm) fire.draw(ctx, t);
       // the fire's light flickering up the wall
-      glowFast(ctx, W / 2, H - 40, 420, '#ff6a2a', 0.08 + flick * 0.04);
+      glowFast(ctx, W / 2, H - 40, 420, '#ff6a2a', 0.08 + (k.calm ? 0 : flick) * 0.04);
       fx.draw(ctx, t);
     },
   };

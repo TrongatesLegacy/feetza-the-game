@@ -692,7 +692,8 @@ export const APEX_CARD: CardSceneSpec = {
       draw(ctx: Ctx, r: R) {
         const fade = (m: Ctx) => {
           const g = m.createLinearGradient(0, SURF, 0, SURF + 170);
-          g.addColorStop(0, rgba('#000000', 0.9));
+          g.addColorStop(0, rgba('#000000', 0));
+          g.addColorStop(0.06, rgba('#000000', 0.9));
           g.addColorStop(0.35, rgba('#000000', 0.45));
           g.addColorStop(1, rgba('#000000', 0));
           m.fillStyle = g;

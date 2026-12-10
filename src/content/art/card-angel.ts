@@ -335,7 +335,7 @@ export const ANGEL_CARD: CardSceneSpec = {
       id: 'angel',
       depth: 0.12,
       motion: 'sprite',
-      box: { x: ANGEL.x - 140, y: ANGEL.y - 110, w: 280, h: 220 },
+      box: { x: ANGEL.x - 200, y: ANGEL.y - 140, w: 400, h: 280 },
       draw(ctx) {
         angelPie(ctx);
       },
