@@ -134,7 +134,7 @@ export const cardLayerRng = (spec: CardSceneSpec, l: CardLayer) => rng(hashStr(`
 function paintLayer(ctx: Ctx, spec: CardSceneSpec, l: CardLayer): void {
   // (a dropped card's first layer, its backdrop, also fills the band the drop leaves at the top: mirrored at the
   // band's edge, so it carries on without a seam)
-  if (spec.drop && l === spec.layers[0]) {
+  if (spec.drop && l === spec.layers[0] && !l.motion && !l.liveOnly) {
     const v = spec.view!;
     ctx.save();
     ctx.beginPath();

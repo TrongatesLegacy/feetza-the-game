@@ -201,6 +201,10 @@ export function candleBox(x: number, y: number, h: number): Box {
  * turned `rot`, its top and bottom rolled, lines of close script, a red signature scrawled at its foot and a wax seal
  * on a ribbon. `sig`: the signature's colour (a burning one glows); `seal` the wax's.
  */
+/** The textures contract() lays (list them in a card's `textures` whenever it draws a contract, so every card paints
+ *  it the same way, whatever was painted before it). */
+export const CONTRACT_TEXTURES = ['paper'] as const;
+
 export function contract(ctx: Ctx, r: R, x: number, y: number, w: number, h: number, rot = 0, o: { sig?: string; seal?: string; burn?: number; title?: string } = {}): void {
   ctx.save();
   ctx.translate(x, y);

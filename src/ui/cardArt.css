@@ -35,6 +35,7 @@
 /* (the chips, everywhere: the cards' own small cream chip) */
 .pills > .kind { font-size: 0.62em; line-height: 1.25; box-shadow: 0 0.12em 0 rgba(0, 0, 0, 0.45); }
 .pills > .kind.deal { color: var(--tomato-d); }
+.pills > .kind.deal.free { color: var(--basil-d); }
 .shop2 .cards.row .card .pills > .kind { font-size: 0.56em; letter-spacing: 0.06em; }
 /* (the window sits a little lower, its chips clear of the rarity tab) */
 .shop2 .card.tframed:not(.full-art) > .cwin { margin-top: 0.45em; }
@@ -88,9 +89,10 @@
    scrim) line up with the others'. (More specific than style.css's older rows, whatever order the sheets load in.) */
 .shop2 .cards .card { grid-template-rows: minmax(min-content, 1fr) auto auto auto; }
 .shop2 .card .ctext { justify-content: flex-start; }
-/* (a text that needs more than four lines is set a little smaller rather than moving the slots: tightenText) */
-.shop2 .card .ctext.tight { font-size: 0.8em; }
-.shop2 .cards.row .card .ctext.tight { font-size: 0.76em; }
+/* (a text that needs more than four lines is set a little smaller rather than moving the slots: tightenText; its
+   lines, not the block, so the block keeps its height) */
+.shop2 .card .ctext.tight > .desc,
+.shop2 .card .ctext.tight > .down { font-size: 0.86em; }
 /* a still pops when it's bought */
 .cart.pop { animation: cartPop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes cartPop {

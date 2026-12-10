@@ -609,7 +609,7 @@ const licence = (l: string): string => l.replace(/^CC-BY/, 'CC BY');
 const titled = (t: string): string => (/^Original synthesi[sz]ed \w+$/i.test(t) ? t : `“${t}”`);
 
 /** The painters' image textures' credits (public/art/credits.json), loaded with the audio's. */
-let textures: { site?: string; author: string; url: string }[] = [];
+let textures: { site?: string; author: string; url: string; license?: string }[] = [];
 
 async function loadCredits(): Promise<Cred[]> {
   try {
@@ -712,7 +712,7 @@ function layoutCredits(items: Cred[], stars: { feet: number; bosses: number }): 
   // the painters' image textures (public/art/credits.json, all CC0)
   if (textures.length) {
     head('Textures');
-    one([{ text: 'Public domain (CC0) textures', s: 'role' }, { text: [...new Set(textures.map((c) => c.site))].join(' & '), s: 'name' }, { text: [...new Set(textures.map((c) => c.author))].join(', '), s: 'sub', max: 3 }], 50);
+    one([{ text: textures.every((c) => /CC0/.test(c.license ?? '')) ? 'Public domain (CC0) textures' : 'Textures (CC0 and CC BY)', s: 'role' }, { text: [...new Set(textures.map((c) => c.site))].join(' & '), s: 'name' }, { text: [...new Set(textures.map((c) => c.author))].join(', '), s: 'sub', max: 3 }], 50);
   }
   head('Fonts');
   one([{ text: 'Lilita One & Fredoka', s: 'name' }, { text: 'SIL Open Font License', s: 'lic' }], 120);

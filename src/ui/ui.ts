@@ -223,7 +223,10 @@ function emptySlotCard(e: EmptySlot): HTMLElement {
  *  has them; F.cardTextFit lists the texts that don't fit). Measured once it's laid out. */
 export function tightenText(card: HTMLElement): void {
   requestAnimationFrame(() => {
-    for (const b of card.querySelectorAll<HTMLElement>('.ctext')) if (b.scrollHeight > b.clientHeight + 1) b.classList.add('tight');
+    for (const b of card.querySelectorAll<HTMLElement>('.ctext')) {
+      b.classList.remove('tight');
+      b.classList.toggle('tight', b.scrollHeight > b.clientHeight + 1);
+    }
   });
 }
 
@@ -270,13 +273,13 @@ function pills(kind: HTMLElement, lvl?: HTMLElement): HTMLElement {
   const lv = lvl?.firstChild?.nodeType === Node.TEXT_NODE ? (lvl.firstChild.textContent ?? '').trim() : '';
   const restates = Object.values(UPGRADE_KIND_DEFS).some((d) => d.line === lv);
   // (the cards' own small chips: the kind chip as it is on every card's window, the level and a deal in its cream)
-  const chip = (t: string, cls = '') => h('span', { class: `kind chip${cls}` }, t);
+  const chip = (t: string, cls = '') => h('span', { class: `kind pchip${cls}` }, t);
   return h(
     'div',
     { class: 'pills', title: [kind.textContent, lv, deal?.textContent].filter(Boolean).join(' · ') },
     kind,
     lv ? chip(restates ? 'NEW' : lv) : null,
-    deal ? chip(deal.textContent ?? '', ' deal') : null,
+    deal ? chip(deal.textContent ?? '', ` deal${deal.classList.contains('free') ? ' free' : ''}`) : null,
   );
 }
 

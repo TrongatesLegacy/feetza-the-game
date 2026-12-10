@@ -16,7 +16,7 @@ import { STANCES } from '../../art/style/figure';
 import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { footIn } from './cardBits';
-import { BRASS, H, W, candlestick, contract, parlour, parquet, scaledAt, wisps } from './cardParlour';
+import { BRASS, H, W, candlestick, contract, parlour, parquet, scaledAt, wisps, CONTRACT_TEXTURES } from './cardParlour';
 
 const FLOOR = 300;
 const CANDLE = { x: 284, y: 396, h: 112 };
@@ -79,6 +79,7 @@ export const VOW_FOCUS_CARD: CardSceneSpec = {
   motion: 'tilt',
   focus: { x: 284, y: 250, r: 150 },
   budget: 5 * 1048576,
+  textures: [...CONTRACT_TEXTURES],
   layers: [
     {
       id: 'room',

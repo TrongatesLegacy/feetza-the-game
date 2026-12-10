@@ -15,7 +15,7 @@ import { fireTail } from '../../art/scene/space';
 import { GOLD_COL } from '../../art/scene/treasure';
 import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
-import { BRASS, H, W, contract, parlour, quill } from './cardParlour';
+import { BRASS, H, W, contract, parlour, quill, CONTRACT_TEXTURES } from './cardParlour';
 
 const BIRD = { x: 276, y: 156 };
 const SPAN = 158;
@@ -107,6 +107,7 @@ export const PHOENIX_PACT_CARD: CardSceneSpec = {
   motion: 'tilt',
   focus: { x: 290, y: 250, r: 150 },
   budget: 4.75 * 1048576,
+  textures: [...CONTRACT_TEXTURES],
   layers: [
     {
       id: 'wall',
