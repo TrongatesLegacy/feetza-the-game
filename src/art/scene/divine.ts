@@ -4,7 +4,7 @@
 
 import type { Box, R } from './kit';
 import { glowAt } from './kit';
-import { type Ctx, mix, rgba } from '../util';
+import { type Ctx, makeCanvas, mix, rgba } from '../util';
 
 /**
  * The all-seeing eye opened in the air (a seer's sign, a sixth sense): an almond of light `w` wide round (x, y), its
@@ -212,4 +212,27 @@ export function wingBox(x: number, y: number, span: number, side: 1 | -1, lift =
   // (the long primaries reach about 1.6 spans out along the raised wing, the lowest feathers half a span under it)
   const up = span * (0.4 + Math.sin(Math.max(0, lift)) * 1.0);
   return { x: x - (side < 0 ? span * 1.7 : span * 0.1), y: y - up, w: span * 1.8, h: up + span * 0.55 };
+}
+
+/** A firebird's wing of flame (a phoenix's): the feathered wing() in gold falling to red, burning white-gold at the
+ *  shoulder through orange to red at the tips (painted apart so the fire keeps to the feathers), its glow behind it.
+ *  `cols`: the fire's edge, body and heart. Returns its box (wingBox). */
+export function fireWing(ctx: Ctx, r: R, x: number, y: number, span: number, side: 1 | -1, lift = 0.55, cols: [string, string, string] = ['#d8301a', '#ff8a1c', '#ffe27a']): Box {
+  const [edge, body, heart] = cols;
+  glowAt(ctx, x + side * span * 0.6, y - span * 0.4, span * 0.9, body, 0.3);
+  const [c, g] = makeCanvas(ctx.canvas.width, ctx.canvas.height);
+  g.setTransform(ctx.getTransform());
+  wing(g, r, x, y, span, side, lift, '#ffd060', { shade: edge, ink: '#7a1a04' });
+  g.globalCompositeOperation = 'source-atop';
+  const f = g.createRadialGradient(x, y, 0, x, y, span * 1.7);
+  f.addColorStop(0, rgba(heart, 0.55));
+  f.addColorStop(0.45, rgba(body, 0.55));
+  f.addColorStop(1, rgba(edge, 0.7));
+  g.fillStyle = f;
+  g.fillRect(x - span * 1.8, y - span * 1.8, span * 3.6, span * 3.6);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(c, 0, 0);
+  ctx.restore();
+  return wingBox(x, y, span, side, lift);
 }

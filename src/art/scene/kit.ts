@@ -23,7 +23,7 @@
 import { H, HY, TY, VX, W } from '../backdrops';
 import { type Box, type PathFn, LIGHT, STYLE, ao, inkOf, innerEdge, pxPerUnit, trace } from '../style/kit';
 import { type Material, type MaterialId, MATERIALS, paint } from '../style/materials';
-import { type Ctx, mix, rgba, shade } from '../util';
+import { type Ctx, makeCanvas, mix, rgba, shade } from '../util';
 
 export { H, HY, TY, VX, W, LIGHT, STYLE, ao, inkOf, innerEdge, trace };
 export type { Box, PathFn, Ctx };
@@ -222,6 +222,30 @@ export function beam(ctx: Ctx, top: [number, number, number, number], bottom: [n
 /** A soft radial glow (added). */
 export function glowAt(ctx: Ctx, x: number, y: number, r: number, col: string, a: number, sy = 1): void {
   lightPool(ctx, x, y, r, r * sy, col, a);
+}
+
+/** A glow's gradient painted once per colour (64 px, at full strength), for glowFast. */
+const glows = new Map<string, HTMLCanvasElement>();
+
+/**
+ * The same soft glow as glowAt, round (sy 1), drawn from a gradient painted once per colour and scaled, instead of a
+ * new gradient each call: for live code drawing many glows every frame (embers, twinkles, motes, stars).
+ */
+export function glowFast(ctx: Ctx, x: number, y: number, r: number, col: string, a: number): void {
+  if (r <= 0 || a <= 0) return;
+  let g = glows.get(col);
+  if (!g) {
+    [g] = makeCanvas(64, 64);
+    lightPool(g.getContext('2d')!, 32, 32, 32, 32, col, 1, 'source-over');
+    glows.set(col, g);
+  }
+  const op = ctx.globalCompositeOperation;
+  const al = ctx.globalAlpha;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = al * Math.min(1, a);
+  ctx.drawImage(g, x - r, y - r, r * 2, r * 2);
+  ctx.globalAlpha = al;
+  ctx.globalCompositeOperation = op;
 }
 
 // ——— atmosphere ———

@@ -6,7 +6,7 @@
 
 import { type Ctx, mix, rgba } from '../util';
 import type { R } from './kit';
-import { glowAt } from './kit';
+import { glowAt, glowFast } from './kit';
 import { softly } from './paint';
 import { flameShape } from './props';
 import { cloud } from './sky';
@@ -572,7 +572,9 @@ export function flameJet(ctx: Ctx, r: R, x0: number, y0: number, x1: number, y1:
   // (the fire's billows: many puffs of every size, swelling and lifting as they go, each shell inside the last)
   const nx = -uy;
   const ny = ux;
-  const puffs = Array.from({ length: 34 }, (_, i) => ({ t: Math.min(1, (i + r() * 0.8) / 34), off: (r() - 0.5) * 0.9, k: 0.7 + r() * 0.6, lift: r() }));
+  // (a body under the puffs, so the shell is one flame that billows, not a string of beads: a taper from the source
+  // to the end, as wide as the puffs' middles)
+  const puffs = Array.from({ length: 56 }, (_, i) => ({ t: Math.min(1, (i + r() * 0.8) / 56), off: (r() - 0.5) * 0.9, k: 0.7 + r() * 0.6, lift: r() }));
   for (const [k, col, a] of [
     [1, edge, 0.8],
     [0.72, body, 0.88],
@@ -580,6 +582,14 @@ export function flameJet(ctx: Ctx, r: R, x0: number, y0: number, x1: number, y1:
     [0.2, '#fffbe8', 0.9],
   ] as const) {
     ctx.fillStyle = rgba(col, a);
+    ctx.beginPath();
+    const half = (t: number) => (w / 2) * (0.12 + t * 0.88) * k * 0.6;
+    ctx.moveTo(x0 + nx * half(0), y0 + ny * half(0));
+    for (let t = 0.1; t <= 1.001; t += 0.1) ctx.lineTo(x0 + ux * l * t + nx * half(t), y0 + uy * l * t + ny * half(t) - half(t) * 0.15 * t);
+    for (let t = 1; t >= -0.001; t -= 0.1) ctx.lineTo(x0 + ux * l * t - nx * half(t), y0 + uy * l * t - ny * half(t) - half(t) * 0.15 * t);
+    ctx.closePath();
+    // (filled on its own: in one path with the puffs, their opposite windings would cut holes)
+    ctx.fill();
     ctx.beginPath();
     for (const p of puffs) {
       const half = (w / 2) * (0.12 + p.t * 0.88);
@@ -616,7 +626,7 @@ export function dizzy(ctx: Ctx, x: number, y: number, rx: number, n = 3, phase =
     const sy = y + Math.sin(a) * rx * 0.3;
     // nearer (lower on the ring) bigger
     const s = rx * 0.22 * (0.8 + Math.sin(a) * 0.25);
-    glowAt(ctx, sx, sy, s * 2, col, 0.35);
+    glowFast(ctx, sx, sy, s * 2, col, 0.35);
     ctx.fillStyle = col;
     ctx.strokeStyle = rgba('#5a3a00', 0.85);
     ctx.lineWidth = Math.max(0.8, s * 0.18);

@@ -6,7 +6,7 @@
 // beam and dust drifts through it.
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette, kitCrop } from '../../art/scene/card';
-import { type R, SPLIT, castShadow, glowAt, groundShadow, rim, solid, within } from '../../art/scene/kit';
+import { type R, SPLIT, castShadow, glowAt, glowFast, groundShadow, rim, solid, within } from '../../art/scene/kit';
 import { kitSpec } from '../../art/scene/layers';
 import { shaft } from '../../art/scene/light';
 import { board } from '../../art/scene/materials';
@@ -481,7 +481,7 @@ registerCardScene(EXCLUSIVE_MENU_CARD, (k) => {
         }
         ctx.closePath();
         ctx.fill();
-        glowAt(ctx, 0, 0, s * 1.6, mix(GOLD, '#ffffff', 0.4), 0.35 * f);
+        glowFast(ctx, 0, 0, s * 1.6, mix(GOLD, '#ffffff', 0.4), 0.35 * f);
         ctx.restore();
       }
       ctx.restore();

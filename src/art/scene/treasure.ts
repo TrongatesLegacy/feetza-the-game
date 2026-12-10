@@ -6,7 +6,7 @@
 import { type Ctx, makeCanvas, mix, rgba } from '../util';
 import type { Material } from '../style/materials';
 import type { Box, PathFn, R } from './kit';
-import { glowAt, solid, within } from './kit';
+import { glowFast, solid, within } from './kit';
 
 /** Polished gold: big swings from butter to amber, a hard warm sheen, a fine cast grain. */
 export const GOLD: Material = { name: 'Gold', base: '#e2a92c', shadowTint: '#5a2a04', ramp: 0.95, form: 0.65, bevel: 0.55, rim: 0.6, tex: 'brushed', texA: 0.14, specA: 0.75, specSize: 0.15 };
@@ -284,7 +284,7 @@ export function twinkle(ctx: Ctx, x: number, y: number, s: number, a = 1, rot = 
   ctx.translate(x, y);
   ctx.rotate(rot);
   ctx.globalCompositeOperation = 'lighter';
-  glowAt(ctx, 0, 0, s * 1.6, mix(col, '#ffc040', 0.4), 0.35 * a);
+  glowFast(ctx, 0, 0, s * 1.6, mix(col, '#ffc040', 0.4), 0.35 * a);
   ctx.fillStyle = rgba(col, 0.95 * a);
   ctx.beginPath();
   for (let i = 0; i < 8; i++) {

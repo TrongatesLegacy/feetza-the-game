@@ -7,7 +7,7 @@
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { embersLive, liveAll } from '../../art/scene/cardLive';
-import { wing, wingBox } from '../../art/scene/divine';
+import { fireWing, wingBox } from '../../art/scene/divine';
 import { fireMouth } from '../../art/scene/fx';
 import { type R, SPLIT, castShadow, glowAt, groundShadow, rim, solid, within } from '../../art/scene/kit';
 import { bricks } from '../../art/scene/materials';
@@ -16,7 +16,7 @@ import { fireTail } from '../../art/scene/space';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
-import { apart, footIn, jolt } from './cardBits';
+import { footIn, jolt } from './cardBits';
 import { CITY, H, TOP, W, nightSky, roofTable, skyline } from './cardSky';
 import { warmSide } from './cardShop';
 
@@ -145,22 +145,9 @@ function bird(ctx: Ctx, r: R): void {
   ctx.restore();
 }
 
-/** A wing of flame: the kit's feathered wing in gold falling to red, a fire's glow on it. */
-function fireWing(ctx: Ctx, r: R, side: 1 | -1): void {
-  const sx = BIRD.x + side * 12;
-  const sy = BIRD.y - 10;
-  glowAt(ctx, sx + side * SPAN * 0.6, sy - SPAN * 0.4, SPAN * 0.9, FIRE.body, 0.3);
-  apart(ctx, (g) => {
-    wing(g, r, sx, sy, SPAN, side, 0.55, '#ffd060', { shade: '#d8301a', ink: '#7a1a04' });
-    // burning: white-gold at the shoulder through orange to red at the tips
-    g.globalCompositeOperation = 'source-atop';
-    const f = g.createRadialGradient(sx, sy, 0, sx, sy, SPAN * 1.7);
-    f.addColorStop(0, rgba(FIRE.heart, 0.55));
-    f.addColorStop(0.45, rgba(FIRE.body, 0.55));
-    f.addColorStop(1, rgba(FIRE.edge, 0.7));
-    g.fillStyle = f;
-    g.fillRect(sx - SPAN * 1.8, sy - SPAN * 1.8, SPAN * 3.6, SPAN * 3.6);
-  });
+/** A wing of flame: the kit's firebird wing at the bird's shoulder. */
+function fireWingAt(ctx: Ctx, r: R, side: 1 | -1): void {
+  fireWing(ctx, r, BIRD.x + side * 12, BIRD.y - 10, SPAN, side, 0.55, [FIRE.edge, FIRE.body, FIRE.heart]);
 }
 
 export const PHOENIX_CARD: CardSceneSpec = {
@@ -234,7 +221,7 @@ export const PHOENIX_CARD: CardSceneSpec = {
       motion: 'sprite',
       box: wingBox(BIRD.x - 12, BIRD.y - 10, SPAN, -1, 0.55),
       draw(ctx, r) {
-        fireWing(ctx, r, -1);
+        fireWingAt(ctx, r, -1);
       },
     },
     {
@@ -243,7 +230,7 @@ export const PHOENIX_CARD: CardSceneSpec = {
       motion: 'sprite',
       box: wingBox(BIRD.x + 12, BIRD.y - 10, SPAN, 1, 0.55),
       draw(ctx, r) {
-        fireWing(ctx, r, 1);
+        fireWingAt(ctx, r, 1);
       },
     },
     {

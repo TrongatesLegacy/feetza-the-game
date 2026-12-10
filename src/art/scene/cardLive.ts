@@ -5,7 +5,7 @@
 
 import { crand } from '../../systems/cosmeticRandom';
 import type { Box } from './kit';
-import { glowAt } from './kit';
+import { glowFast } from './kit';
 import { twinkle } from './treasure';
 import { rgba } from '../util';
 
@@ -145,7 +145,7 @@ export function embersLive(o: EmberOpts): LiveFx {
       for (const p of ps) {
         const f = Math.max(0, 1 - (o.y - p.y) / o.h);
         const fl = 0.7 + Math.sin(t * 9 + p.ph) * 0.3;
-        glowAt(ctx, p.x, p.y, p.s * 4, o.col ?? '#ff9a2a', 0.35 * f * fl);
+        glowFast(ctx, p.x, p.y, p.s * 4, o.col ?? '#ff9a2a', 0.35 * f * fl);
         ctx.fillStyle = rgba('#fff2b0', 0.9 * f * fl);
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.s * 0.7, 0, Math.PI * 2);
@@ -244,7 +244,7 @@ export function spiralLive(o: SpiralOpts): LiveFx {
         const y = o.y + Math.sin(a) * o.ry * k;
         const al = Math.min(1, t * 4) * (0.4 + t * 0.6);
         const s = (o.size ?? 1.6) * (0.5 + k * 0.8);
-        glowAt(ctx, x, y, s * 3, o.col ?? '#ffc070', 0.3 * al);
+        glowFast(ctx, x, y, s * 3, o.col ?? '#ffc070', 0.3 * al);
         ctx.fillStyle = rgba('#fff4dc', 0.85 * al);
         ctx.beginPath();
         ctx.arc(x, y, s * 0.6, 0, Math.PI * 2);
