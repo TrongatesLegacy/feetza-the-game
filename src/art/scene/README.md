@@ -24,6 +24,10 @@ for the live layer. Trattoria (`src/content/art/scene-trattoria.ts`), Beach (`sc
 | `treasure.ts` | Gold and tips: `GOLD` (polished gold as a material for `solid()`), `goldSolid()` and `polish()` (the room reflected in bands across the metal), `coin()` (the game's tip coin at any angle), `coinPile()`, `gild()` (a foot turned to gold, all of it or from a line across it: footIn's `over`), `goldStar()` (a faceted gold star: a medal's, a rating's), `twinkle()` (the four-point glint). |
 | `divine.ts` | Heavenly things: `halo()` (a ring of light seen at an angle), `wing()` (a feathered wing spread from its shoulder), `feather()`, `seeingEye()` (the all-seeing eye opened in the air, its rays and glow). A wing takes its own colours; `fireWing()` is a firebird's, burning from the shoulder out. |
 | `cardLive.ts` | Small live effects for a card's (or any live layer's) `top` drawing, in scene units: `twinkles()` round something that glints, `motesLive()` (dust lit in a beam), `embersLive()` (sparks rising off a fire), `fallingLive()` (coins, confetti, petals falling and turning), `spiralLive()` (motes drawn in to a point: a whirl's pull), `sparkBursts()` (sparks thrown on demand: a strike, a smack), `fireLive()` (a fireSheet burning live, drawn small and stretched up so its edges stay soft), `liveAll()`. |
+| `world.ts` | Worlds that fill a picture, on one ground plane in perspective (`Ground`: a horizon, a vanishing point, depth z from 1 at the frame's foot; `groundX`/`groundY`/`groundZ`, `airDepth` for the air): `wideSky()` (a sky with depth: `'storm'`, `'dusk'`, `'smoke'`, `'starry'`, `'burning'`; its clouds on a ceiling in perspective, smaller and hazier towards the horizon, lit towards its light; `skyLight()` gives the kind's haze, light and `Air` for the rest of the picture), `farRidges()` (ranges along the horizon, each nearer one darker and taller, crests lit), `land()` (`'scorched'`, `'plains'`, `'sea'`), `groundShade()` (paint the ground pixel by pixel in its own coordinates with a shader: true foreshortening, octaves fading with distance, a glow layer bloomed over it; `scorchedShader()`: charred plates with glowing seams, hot fissures, ash; `plainsShader()`), `scorchedLitter()` (rocks and burnt stumps), `spires()` (rock pinnacles lit on one side, their feet in haze), `farFires()`/`scatterFires()` (fires across the land with smoke columns: periodic, so a live layer loops), `heatHaze()`. |
+| `flyers.ts` | Creatures in flight, far off: `flyer()` (a dragon, or a bird: its wing a jointed membrane on a plane flapping round the body, seen a little from below so the membrane always shows; neck and tail sway a beat behind; its silhouette in the air at its depth, lit from below; a dragon can breathe fire), `glideAt()` (a path round a loop: an `'orbit'` that comes near and goes far, or a `'pass'` across the frame and off it), `breathAt()` (when it breathes), `flyersLive()` (several on their paths as a live layer: whole wingbeats a loop, so it's seamless). |
+| `burn.ts` | Fire's work on any baked image, each step a function of a progress (seamless loops, any moment for a still): `charOf()` (the thing charred: its form kept in near-black, an alligator net of cracks with embers in it, `embers` apart to pulse live, ash on its lit edges), `burnSweep()` (a front of heat crossing it: red-hot ahead, a gold seam at it, char behind with its embers), `crumbler()` (cut once into ragged flakes; `draw(ctx, box, k)` cracks them apart, tears them off on the wind turning and shrinking, dust streaming off them, a few glowing; gone at 1). |
+| `crowd.ts` | A distant crowd of feet on a `Ground`: `crowdRows()` (roster feet front-on in rows, each kind drawn once and scaled, their legs fading up, contact shadows, each row in the air at its depth, `backlit` into silhouette, lit on one side), `footCrowd()` (a still), `crowdLive()` (rows hopping on their own beats). Reads at about 30 px a foot and up: smaller, a foot loses its toes and reads as a post. |
 | `../style/figure.ts` | A roster foot with its leg at a card stance (`STANCES`: rest, stomp, flinch, struck, thrown, awe, sneak, poised (about to stomp): the rig's `Pose` plus a lean, squash and lift): `drawFigure()`. |
 | `src/game/sceneLive.ts` | `registerKitScene(spec, live)`, `KitLive` (`sprite`, `slot`, `pivot`, `img`, `glow`, `wash`, `emitter`, `tex`), motions (`wander`, `flicker`, `sway`), `waveK`, `lerp`, `calm`. |
 
@@ -147,6 +151,19 @@ console.log((bytes / 1048576).toFixed(1), 'MB', plan.pieces.map((p) => p.kind + 
 ```
 
 The list of pieces shows which layers became overlays: if one is a surprise, an earlier box overlaps it.
+
+## The card loop: painting a card fast
+
+`npm run cardloop -- <card id>` (leave it running, in the background or its own terminal) starts one Vite and one
+headless Chrome of its own for the session and paints that one card fresh on a page with nothing else of the game (no
+packs, no art cache): on every save under `src/` or `public/art/` it writes a numbered set to `.cache/cardloop/`: the
+still at full size (the clear band dashed, the focus circled), a strip of live frames across the loop with the two
+either side of the loop point, and the small sizes (Your Toppings' strips and banner, the full-art rows, a chip); and
+prints the band audit, the paint time a piece, the memory against the budget and the loop check. A save to pictures
+takes about a second. `npm run cardloop -- --next` waits for the pictures of the save you just made (and repaints if
+file events don't reach the loop, as in a sandbox); `--next --at 4.2` adds that moment at full size; `--stop` ends it.
+`sheet:kit` in place of a card id paints the kit's test sheet (`src/devKitSheet.ts`; `--only flyer,burn` some panels).
+The prebuild and `measure.mjs` run once at the end of a card, not every pass.
 
 ## How to check a place
 

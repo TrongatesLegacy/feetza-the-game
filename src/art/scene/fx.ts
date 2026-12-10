@@ -881,7 +881,7 @@ function billowMask(smoke: boolean): HTMLCanvasElement[] {
   billowMasks.set(smoke, set);
   return set;
 }
-function billows(col: string, smoke = false): HTMLCanvasElement[] {
+export function billows(col: string, smoke = false): HTMLCanvasElement[] {
   const key = `${col}|${smoke}`;
   const got = billowSets.get(key);
   if (got) return got;
