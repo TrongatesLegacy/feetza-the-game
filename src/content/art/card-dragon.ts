@@ -4,7 +4,7 @@
 // by its own fire (crimson scales, gold plates under the jaw, bone horns swept back, a burning eye), its jaws wide, and
 // its breath pours down the line of feet in one billowing torrent: Baby Toes, nearer the dragon, caught in it and
 // flinching, Pedicure Patty at the front lit orange as it reaches her. The city's lights far below beyond the parapet.
-// No table. Far to near: the night sky (depth 1), the city (0.85), the parapet and the terrace (0.6), Baby (0.45), Patty
+// No table. Far to near: the night sky and the city (depth 1), the parapet and the terrace (0.6), Baby (0.45), Patty
 // (0.3), the breath (a sprite, 0.25), the head (a sprite, 0.15).
 //
 // Motion: the dragon heaves with the breath, its head driving forward into it and easing back, its jaw working; the
@@ -242,7 +242,7 @@ export const DRAGON_CARD: CardSceneSpec = {
   motion: 'tilt',
   focus: { x: 300, y: 200, r: 104 },
   textures: ['stone', 'leather', 'smoke'],
-  budget: 5.5 * 1048576,
+  budget: 5.25 * 1048576,
   layers: [
     {
       id: 'sky',
@@ -265,10 +265,9 @@ export const DRAGON_CARD: CardSceneSpec = {
       },
     },
     {
-      // the city far below, beyond the parapet (out of focus)
+      // the city far below, beyond the parapet (out of focus; one piece with the sky)
       id: 'city',
-      depth: 0.85,
-      box: { x: 0, y: 0, w: W, h: 360 },
+      depth: 1,
       draw(ctx, r) {
         ctx.save();
         // (only above the coping: its parapet and pots are the Rooftop's own, ours is nearer)
@@ -283,6 +282,7 @@ export const DRAGON_CARD: CardSceneSpec = {
     {
       id: 'parapet',
       depth: 0.6,
+      box: { x: 0, y: C1[1] - 4, w: W, h: H - C1[1] + 4 },
       draw(ctx, r) {
         parapet(ctx, r);
       },

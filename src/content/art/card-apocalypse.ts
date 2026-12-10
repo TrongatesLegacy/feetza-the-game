@@ -247,6 +247,7 @@ export const APOCALYPSE_CARD: CardSceneSpec = {
       // the city and the parapet, the roofs lit red by the fires
       id: 'city',
       depth: 0.75,
+      box: { x: 0, y: 0, w: W, h: COPE + 12 },
       draw(ctx, r) {
         ctx.save();
         ctx.translate(0, DY);
