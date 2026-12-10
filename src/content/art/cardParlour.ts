@@ -5,7 +5,7 @@
 // (Tron, 2026-12-10: full art is full art): each card is composed for the whole card, top to bottom, from its own
 // viewpoint (close on the Devil, straight down on the baize, low under a banner, across the floor at the feet's own
 // depths), its subject in the upper part of the card, clear of the text at its foot, the art carrying on under it.
-// The deals' things: a contract and its quill, a wax seal, dice, the Devil's shape in the dark; and, generic, dark
+// The deals' things: a contract with its quill and wax seal, dice; and, generic, dark
 // glass (obsidian), gold (gilded), smoke in wisps, any helper drawn bigger (scaledAt).
 import { type Box, type PathFn, type R, castShadow, crevice, glowAt, groundShadow, rim, solid, within } from '../../art/scene/kit';
 import { feather } from '../../art/scene/divine';
@@ -304,7 +304,7 @@ export function contract(ctx: Ctx, r: R, x: number, y: number, w: number, h: num
 }
 
 /** A wax seal (round, its edge squashed out in lobes, a stamp pressed into it), `rad` across, lit from the top left. */
-export function waxSeal(ctx: Ctx, x: number, y: number, rad: number, col = '#b01624'): void {
+function waxSeal(ctx: Ctx, x: number, y: number, rad: number, col = '#b01624'): void {
   const blob: PathFn = (c) => {
     c.beginPath();
     for (let i = 0; i <= 14; i++) {
@@ -342,81 +342,6 @@ export function quill(ctx: Ctx, x: number, y: number, len: number, ang: number, 
   ctx.beginPath();
   ctx.moveTo(x, y);
   ctx.lineTo(x + Math.cos(ang) * len * 0.06, y + Math.sin(ang) * len * 0.06);
-  ctx.stroke();
-  ctx.restore();
-}
-
-/**
- * The Devil, a shape in the dark across the table: a horned head and shoulders `s` wide centred on (x, y) (its head's
- * middle), black against the wall, a red rim light along its edge, two burning eyes and a thin grin. `eyes`: their
- * colour; `open` how open (0 shut … 1).
- */
-export function devilShade(ctx: Ctx, x: number, y: number, s: number, o: { eyes?: string; rimCol?: string; open?: number } = {}): void {
-  const k = s / 200;
-  const P = (dx: number, dy: number): [number, number] => [x + dx * k, y + dy * k];
-  const body: PathFn = (c) => {
-    c.beginPath();
-    // the shoulders, wide and low
-    c.moveTo(...P(-200, 260));
-    c.bezierCurveTo(...P(-190, 140), ...P(-120, 110), ...P(-60, 90));
-    // the neck to the jaw, a pointed chin
-    c.bezierCurveTo(...P(-50, 70), ...P(-40, 60), ...P(-18, 62));
-    c.lineTo(...P(0, 74));
-    c.lineTo(...P(18, 62));
-    c.bezierCurveTo(...P(40, 60), ...P(50, 70), ...P(60, 90));
-    c.bezierCurveTo(...P(120, 110), ...P(190, 140), ...P(200, 260));
-    c.closePath();
-    // the head
-    c.moveTo(...P(0, 64));
-    c.bezierCurveTo(...P(-44, 60), ...P(-58, 10), ...P(-52, -24));
-    // the left horn, curling up and out
-    c.bezierCurveTo(...P(-80, -40), ...P(-108, -76), ...P(-96, -128));
-    c.bezierCurveTo(...P(-84, -96), ...P(-62, -70), ...P(-36, -58));
-    c.bezierCurveTo(...P(-20, -66), ...P(20, -66), ...P(36, -58));
-    c.bezierCurveTo(...P(62, -70), ...P(84, -96), ...P(96, -128));
-    c.bezierCurveTo(...P(108, -76), ...P(80, -40), ...P(52, -24));
-    c.bezierCurveTo(...P(58, 10), ...P(44, 60), ...P(0, 64));
-    c.closePath();
-  };
-  ctx.save();
-  ctx.fillStyle = '#0a0204';
-  body(ctx);
-  ctx.fill();
-  // the red rim along its edge (the fire behind it)
-  within(ctx, body, () => {
-    ctx.strokeStyle = rgba(o.rimCol ?? '#ff3a1a', 0.55);
-    ctx.lineWidth = 6 * k;
-    ctx.filter = `blur(${(3 * k).toFixed(1)}px)`;
-    body(ctx);
-    ctx.stroke();
-    ctx.filter = 'none';
-    // a faint form: the brow and cheekbones caught by the red
-    glowAt(ctx, x, y - 10 * k, 60 * k, o.rimCol ?? '#ff3a1a', 0.08, 0.9);
-  });
-  const open = o.open ?? 1;
-  const eye = o.eyes ?? '#ffcf3a';
-  ctx.globalCompositeOperation = 'lighter';
-  for (const sd of [-1, 1]) {
-    const [ex, ey] = P(sd * 22, -4);
-    glowAt(ctx, ex, ey, 26 * k, '#ff4a1a', 0.55 * open);
-    ctx.fillStyle = rgba(eye, 0.95);
-    ctx.beginPath();
-    ctx.moveTo(ex - sd * 13 * k, ey - 4 * k);
-    ctx.quadraticCurveTo(ex, ey - 7 * k * open, ex + sd * 11 * k, ey + 3 * k);
-    ctx.quadraticCurveTo(ex, ey + 4 * k * open, ex - sd * 13 * k, ey - 4 * k);
-    ctx.fill();
-    ctx.fillStyle = rgba('#fffbe8', 0.95);
-    ctx.beginPath();
-    ctx.ellipse(ex, ey - 0.5 * k, 2.2 * k, 3 * k * open, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // the grin: a thin curve of fire
-  ctx.strokeStyle = rgba('#ff7a2a', 0.85);
-  ctx.lineWidth = 2.4 * k;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(...P(-24, 30));
-  ctx.quadraticCurveTo(...P(0, 46), ...P(24, 30));
   ctx.stroke();
   ctx.restore();
 }
