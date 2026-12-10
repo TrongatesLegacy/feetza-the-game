@@ -68,6 +68,8 @@ export function loadTextures(names: readonly TextureName[] | undefined): Promise
             if (!r.ok) throw new Error(String(r.status));
             textureStats.fetched++;
             imgs.set(k, await createImageBitmap(await r.blob()));
+            // (a map that came in after a drop is let go in its turn)
+            touch();
           } catch (e) {
             textureStats.failed++;
             console.warn(`[textures] ${k} didn't load (painting without it)`, e);
@@ -89,13 +91,33 @@ export function texImage(n: TextureName, m: TexMap = 'd'): ImageBitmap | null {
   return imgs.get(key(n, m)) ?? null;
 }
 
-/** Let the maps go now (they're loaded again if something paints with them). */
+/** Painters at work that hold the maps (holdTextures): while any does, the maps stay, however long it idles. */
+let holds = 0;
+
+/** Keep the maps while a paint spread over idle time runs (the card painter's live fallback); call what it returns
+ *  when done. */
+export function holdTextures(): () => void {
+  holds++;
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    holds--;
+    touch();
+  };
+}
+
+/** Let the maps go now (they're loaded again if something paints with them), and the scratch canvases with them;
+ *  not while a painter holds them. */
 export function dropTextures(): void {
+  if (dropTimer) clearTimeout(dropTimer);
+  dropTimer = null;
+  if (holds > 0) return touch();
   for (const b of imgs.values()) b.close();
   imgs.clear();
   shades.clear();
-  if (dropTimer) clearTimeout(dropTimer);
-  dropTimer = null;
+  scratchA = null;
+  scratchB = null;
 }
 
 function touch(): void {

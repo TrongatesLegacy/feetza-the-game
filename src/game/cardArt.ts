@@ -15,7 +15,7 @@
 
 import { UPGRADES } from '../content/toppingData';
 import { type CardPiece, type CardSceneSpec, bakeCardPiece, cardBandProblem, cardDropped, frameOf, paintCardShade, planCard } from '../art/scene/card';
-import { loadTextures } from '../art/scene/texture';
+import { holdTextures, loadTextures } from '../art/scene/texture';
 import { makeCanvas } from '../art/util';
 import { cachedArt, readArt, writeArt } from './artCache';
 import { traced } from './packTrace';
@@ -226,13 +226,21 @@ export function cardArt(id: string): Promise<CardArt | null> {
     }
     // (painted a piece at a time in idle time, never in the frame that asked; its textures first: with the packs
     // present this is never reached, so they're never downloaded)
-    await loadTextures(spec.textures);
-    const g = paintSteps(spec);
-    await idle();
-    let r = g.next();
-    while (!r.done) {
+    // (held while it paints, however long its idle steps take: a map let go halfway would leave the rest of the card,
+    // and its cached copy, without it)
+    const release = holdTextures();
+    let r: ReturnType<ReturnType<typeof paintSteps>['next']>;
+    try {
+      await loadTextures(spec.textures);
+      const g = paintSteps(spec);
       await idle();
       r = g.next();
+      while (!r.done) {
+        await idle();
+        r = g.next();
+      }
+    } finally {
+      release();
     }
     const { canvases, st } = r.value;
     writeArt(key, canvases, st, true);
