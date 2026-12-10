@@ -341,6 +341,31 @@ export async function cardArtMemory(): Promise<{ id: string; bytes: number; budg
   return out;
 }
 
+/** Dev (the card loop, scripts/cardloop.mjs): paint a card's art now, in one go, never from or into a cache, and make it
+ *  the one cardArt() hands out. Returns how long each piece took (ms) besides the art. */
+export async function paintCardArtNow(id: string): Promise<{ art: CardArt; ms: { id: string; ms: number }[] } | null> {
+  const spec = scenes[id]?.spec;
+  if (!spec) return null;
+  await loadTextures(spec.textures);
+  const res = spec.res ?? 1;
+  const { pieces } = planCard(spec);
+  const ms: { id: string; ms: number }[] = [];
+  const canvases: HTMLCanvasElement[] = [];
+  for (const p of pieces) {
+    // real-time: a dev paint timing, not gameplay
+    const t0 = performance.now();
+    canvases.push(bakeCardPiece(spec, p, res));
+    // real-time: a dev paint timing
+    ms.push({ id: p.id, ms: performance.now() - t0 });
+  }
+  const sh = paintCardShade(spec);
+  if (sh) canvases.push(sh);
+  const st: Stored = { f: CARD_FORMAT, res, shade: !!sh, pieces: pieces.map((p) => ({ kind: p.kind, id: p.id, box: p.box, depth: p.depth, blend: p.blend, ...(p.liveOnly ? { liveOnly: true } : {}) })) };
+  const art = assemble(spec, canvases, canvases.map((c) => [c.width, c.height]), st);
+  ready.set(id, art);
+  return { art, ms };
+}
+
 /** Dev: drop what's loaded (the next show paints or decodes again). */
 export function dropCardArt(): void {
   ready.clear();

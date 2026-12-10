@@ -1,0 +1,324 @@
+#!/usr/bin/env node
+// The card loop: paint one topping card again on every save, in about a second (instead of a prebuild and a shot).
+//
+//   npm run cardloop -- dragon                 start it (leave it running: in the background, or its own terminal)
+//   npm run cardloop -- --next                 wait for the pictures of the save you just made, print their paths
+//   npm run cardloop -- --next --at 4.2        the same, with the live card at 4.2 s at full size too
+//   npm run cardloop -- --stop                 shut it down (as Ctrl-C does)
+//   npm run cardloop -- dragon --once          paint once and exit (no watching)
+//   npm run cardloop -- sheet:kit --only flyer the kit's test sheet (src/devKitSheet.ts), only the panels whose labels
+//                                              start with these words (comma-separated)
+//
+// It starts one Vite (a port in 5600-5700, its own dependency cache in .cache/cardloop/vite) and one headless Chrome
+// (CDP in 9400-9800, never 9444), and they stay up for the session. The page (src/devCardLoop.ts) loads only the art
+// (no Phaser, no packs, no art cache), paints the card fresh and sends back:
+//
+//   <out>/<id>-<n>-still.png    the still at full card size (the clear band dashed, the focus circled)
+//   <out>/<id>-<n>-loop.png     the live card at frames across its loop, and the two either side of the loop point
+//   <out>/<id>-<n>-crops.png    Your Toppings' strips and banner, the full-art rows (a phone's and a desktop's), a chip
+//
+// and prints the safe-band audit, the paint time (each piece), the memory against the budget and the loop check (how
+// much a frame changes across the loop point against mid-loop). <out> is .cache/cardloop/ (git-ignored) or --out. On a
+// save under src/ or public/art/ it reloads the page and writes the next numbered set. Options: --frames N (8 across the
+// loop), --at <seconds> (one live frame at full size: <id>-<n>-at.png), --only (a sheet's panels), --out dir. Ctrl-C, SIGTERM or --stop shut Vite and Chrome down and remove Chrome's profile.
+
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer as netServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, relative, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const argv = process.argv.slice(2);
+const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
+const STATE = join(ROOT, '.cache/cardloop/state.json');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Saves here repaint the card. */
+const WATCHED = [join(ROOT, 'src'), join(ROOT, 'public/art')];
+
+/** A free port in [lo, hi], never one in `skip`. */
+async function freePort(lo, hi, skip = []) {
+  const tryPort = (port) =>
+    new Promise((res) => {
+      const s = netServer();
+      s.once('error', () => res(null));
+      s.listen(port, '127.0.0.1', () => s.close(() => res(port)));
+    });
+  const n = hi - lo + 1;
+  const from = Math.floor(Math.random() * n);
+  for (let i = 0; i < n; i++) {
+    const p = lo + ((from + i) % n);
+    if (!skip.includes(p) && (await tryPort(p))) return p;
+  }
+  throw new Error(`no free port in ${lo}-${hi}`);
+}
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const readState = () => (existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : null);
+
+// ——— the client commands: --next, --stop ———
+
+if (argv.includes('--stop')) {
+  const s = readState();
+  if (s && alive(s.pid)) {
+    process.kill(s.pid, 'SIGTERM');
+    console.log(`Stopped the card loop (pid ${s.pid}).`);
+  } else console.log('No card loop running.');
+  process.exit(0);
+}
+if (argv.includes('--next')) {
+  const s = readState();
+  if (!s || !alive(s.pid)) {
+    console.error('No card loop running: npm run cardloop -- <card id>');
+    process.exit(1);
+  }
+  // the newest save under the watched folders: the loop repaints unless its last set (or the one under way) is newer
+  // (where file events don't reach its watcher, a sandbox's, this is what repaints)
+
+  let newest = 0;
+  const walk = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const f = join(d, e.name);
+      if (e.isDirectory()) walk(f);
+      else newest = Math.max(newest, statSync(f).mtimeMs);
+    }
+  };
+  for (const d of WATCHED) if (existsSync(d)) walk(d);
+  const r = await fetch(`${s.url}__cardloop/next?since=${Math.floor(newest)}${arg('--at') ? `&at=${arg('--at')}` : ''}`, { signal: AbortSignal.timeout(180_000) }).catch((e) => ({ ok: false, text: async () => String(e) }));
+  console.log(await r.text());
+  process.exit(r.ok ? 0 : 1);
+}
+
+// ——— the loop ———
+
+const id = argv[0] && !argv[0].startsWith('--') ? argv[0] : null;
+if (!id) {
+  console.error('npm run cardloop -- <card id> [--once] [--frames N] [--out dir] | --next | --stop');
+  process.exit(1);
+}
+if (readState() && alive(readState().pid)) {
+  console.error(`A card loop is already running (pid ${readState().pid}): npm run cardloop -- --stop`);
+  process.exit(1);
+}
+const once = argv.includes('--once');
+/** The id as a file name (sheet:kit → sheet-kit). */
+const file = id.replace(/[^a-z0-9_-]/gi, '-');
+const frames = Number(arg('--frames', 8));
+const outDir = resolve(arg('--out', join(ROOT, '.cache/cardloop')));
+mkdirSync(outDir, { recursive: true });
+mkdirSync(join(ROOT, '.cache/cardloop'), { recursive: true });
+
+let vite = null;
+let chrome = null;
+let profileDir = null;
+let ws = null;
+let closing = false;
+
+/** Shut everything down (once), then exit. */
+async function shutdown(code = 0) {
+  if (closing) return;
+  closing = true;
+  try {
+    ws?.close();
+  } catch {
+    /* gone */
+  }
+  if (chrome && chrome.exitCode === null) {
+    chrome.kill('SIGTERM');
+    await Promise.race([new Promise((r) => chrome.once('exit', r)), sleep(3000)]);
+    if (chrome.exitCode === null && chrome.signalCode === null) chrome.kill('SIGKILL');
+  }
+  await vite?.close().catch(() => {});
+  if (profileDir) rmSync(profileDir, { recursive: true, force: true });
+  const s = readState();
+  if (s?.pid === process.pid) rmSync(STATE, { force: true });
+  process.exit(code);
+}
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => void shutdown(0));
+// (the last resort: a crash still takes Chrome with it)
+process.on('exit', () => {
+  if (chrome && chrome.exitCode === null) chrome.kill('SIGKILL');
+  if (profileDir) rmSync(profileDir, { recursive: true, force: true });
+  if (readState()?.pid === process.pid) rmSync(STATE, { force: true });
+});
+process.on('uncaughtException', (e) => {
+  console.error(e);
+  void shutdown(1);
+});
+
+// the sets: numbered from what's already in the folder, so a new session never overwrites one shown before
+let n = 0;
+{
+
+  const re = new RegExp(`^${file}-(\\d+)-`);
+  for (const f of readdirSync(outDir)) {
+    const m = f.match(re);
+    if (m) n = Math.max(n, Number(m[1]));
+  }
+}
+/** When the save that the page is painting for was seen (ms), and who waits for its set. */
+let changedAt = Date.now();
+let pending = true;
+let lastReport = '';
+const waiters = [];
+let timer = null;
+/** Paint again as soon as the set under way lands (its page was asked for before a change). */
+let again = false;
+/** --at: the moment shown at full size (a --next can move it). */
+let at = arg('--at') ?? '';
+const pageUrl = () => `${url}__cardloop?id=${encodeURIComponent(id)}&frames=${frames}${arg('--only') ? `&only=${encodeURIComponent(arg('--only'))}` : ''}${at ? `&at=${at}` : ''}&noPacks&noArtCache`;
+/** Files saved since this time are sent fresh on the next load. */
+let scanned = Date.now();
+
+/** Paint the card again (a burst of calls is one reload). Vite is told which files changed since the last paint (its
+ *  watcher does that too where file events arrive; where they don't, this is the only way it hears). */
+function repaint() {
+  if (!pending) changedAt = Date.now();
+  pending = true;
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    const since = scanned;
+    scanned = Date.now();
+
+    const walk = (d) => {
+      for (const e of readdirSync(d, { withFileTypes: true })) {
+        const f = join(d, e.name);
+        if (e.isDirectory()) walk(f);
+        else if (statSync(f).mtimeMs >= since - 1000) for (const m of vite.moduleGraph.getModulesByFile(f) ?? []) vite.moduleGraph.invalidateModule(m);
+      }
+    };
+    for (const d of WATCHED) if (existsSync(d)) walk(d);
+    send('Page.navigate', { url: pageUrl() });
+  }, 60);
+}
+
+function report(body) {
+  const ms = Date.now() - changedAt;
+  pending = false;
+  if (body.error) {
+    lastReport = `#${n} FAILED after ${ms} ms:\n${body.error}`;
+  } else {
+    n++;
+    const files = [];
+    for (const k of ['still', 'loop', 'crops', 'at']) {
+      if (!body[k]) continue;
+      const f = join(outDir, `${file}-${n}-${k}.png`);
+      writeFileSync(f, Buffer.from(body[k].split(',')[1], 'base64'));
+      files.push(f);
+    }
+    lastReport = [`#${n} ${id}: save → pictures in ${ms} ms`, ...body.lines.map((l) => `  ${l}`), ...files.map((f) => `  ${f}`)].join('\n');
+  }
+  console.log(lastReport);
+  if (again) {
+    again = false;
+    return repaint();
+  }
+  for (const w of waiters.splice(0)) w(lastReport);
+  if (once) void shutdown(body.error ? 1 : 0);
+}
+
+const { createServer } = await import(join(ROOT, 'node_modules/vite/dist/node/index.js'));
+const port = await freePort(5600, 5700);
+vite = await createServer({
+  root: ROOT,
+  logLevel: 'error',
+  cacheDir: join(ROOT, '.cache/cardloop/vite'),
+  // (the script reloads the page itself, once a save: no HMR client racing it)
+  server: { port, strictPort: true, host: '127.0.0.1', hmr: false, ws: false },
+  plugins: [
+    {
+      name: 'cardloop',
+      configureServer(server) {
+        server.middlewares.use(async (req, res, next) => {
+          const u = new URL(req.url ?? '/', 'http://x');
+          if (u.pathname === '/__cardloop') {
+            const html = await server.transformIndexHtml(req.url, '<!doctype html><html><head><meta charset="utf-8"><title>card loop</title><style>body{margin:0;background:#120a06;display:flex;flex-wrap:wrap;gap:8px}</style></head><body><script type="module" src="/src/devCardLoop.ts"></script></body></html>');
+            res.setHeader('Content-Type', 'text/html');
+            return res.end(html);
+          }
+          if (u.pathname === '/__cardloop/out' && req.method === 'POST') {
+            const chunks = [];
+            for await (const c of req) chunks.push(c);
+            res.end('ok');
+            return report(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+          }
+          if (u.pathname === '/__cardloop/next') {
+            // (painted, or being painted, from a save at least this new: wait for that; else paint again now)
+            let since = Number(u.searchParams.get('since') ?? 0);
+            // (a new --at: paint again for it)
+            const nat = u.searchParams.get('at');
+            if (nat !== null && nat !== at) {
+              at = nat;
+              since = Infinity;
+              // (one under way paints the old moment: paint again after it)
+              if (pending) again = true;
+            }
+            if (pending || changedAt < since) {
+              waiters.push((t) => res.end(t));
+              if (!pending) repaint();
+              return;
+            }
+            return res.end(lastReport);
+          }
+          next();
+        });
+      },
+    },
+  ],
+});
+// (Vite's own SIGTERM and stdin-end handlers exit at once: this script's shutdown takes Chrome with it instead; and a
+// loop run in the background has no stdin to end)
+process.removeAllListeners('SIGTERM');
+process.stdin.removeAllListeners('end');
+process.on('SIGTERM', () => void shutdown(0));
+await vite.listen();
+const url = `http://127.0.0.1:${port}/`;
+// (as soon as it answers: --next waits on it for the first set, which is under way until it lands)
+writeFileSync(STATE, JSON.stringify({ pid: process.pid, url, id }));
+
+const cdpPort = await freePort(9400, 9800, [9444]);
+profileDir = mkdtempSync(join(tmpdir(), 'feetza-cardloop-'));
+const chromeBin = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+chrome = spawn(chromeBin, ['--headless=new', '--mute-audio', `--remote-debugging-port=${cdpPort}`, `--user-data-dir=${profileDir}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+chrome.once('error', (e) => {
+  console.error(`Chrome didn't start (${e.message}): set CHROME to its binary.`);
+  void shutdown(1);
+});
+chrome.once('exit', () => !closing && (console.error('Chrome exited.'), void shutdown(1)));
+for (let i = 0; i < 100; i++) {
+  if (await fetch(`http://127.0.0.1:${cdpPort}/json/version`).then((r) => r.ok).catch(() => false)) break;
+  await sleep(100);
+}
+
+// one tab, kept: reloaded on each save
+const tab = await (await fetch(`http://127.0.0.1:${cdpPort}/json/new?about:blank`, { method: 'PUT' })).json();
+ws = new WebSocket(tab.webSocketDebuggerUrl);
+let cid = 0;
+const send = (method, params = {}) => ws.send(JSON.stringify({ id: ++cid, method, params }));
+ws.onmessage = (m) => {
+  const d = JSON.parse(m.data);
+  // the page's own errors and warnings, as they happen
+  if (d.method === 'Runtime.exceptionThrown' && !String(d.params.exceptionDetails.exception?.description).includes('[vite]')) console.log(`  page error: ${d.params.exceptionDetails.exception?.description?.split('\n').slice(0, 3).join(' | ') ?? d.params.exceptionDetails.text}`);
+  // (but not Vite's client missing the HMR socket the loop turns off)
+  const said = d.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(d.params.type) && d.params.args.map((a) => a.value ?? a.description).join(' ');
+  if (said && !said.includes('[vite]')) console.log(`  page ${d.params.type}: ${d.params.args.map((a) => a.value ?? a.description).join(' ').slice(0, 300)}`);
+};
+await new Promise((r) => (ws.onopen = r));
+send('Runtime.enable');
+send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 900, deviceScaleFactor: 2, mobile: false });
+send('Page.navigate', { url: pageUrl() });
+console.log(`Card loop for ${id}: Vite ${url} (cache .cache/cardloop/vite), Chrome CDP ${cdpPort}. Pictures in ${relative(ROOT, outDir) || '.'}/.${once ? '' : ' Save to repaint; npm run cardloop -- --next waits for a save\'s pictures; --stop or Ctrl-C ends it.'}`);
+
+if (!once) {
+  // a save under src/ or the textures: reload the page
+  vite.watcher.on('all', (_e, file) => {
+    if (WATCHED.some((d) => file.startsWith(d))) repaint();
+  });
+}

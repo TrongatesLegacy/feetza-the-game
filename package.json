@@ -22,7 +22,8 @@
     "core:node": "node scripts/core-node/test.mjs",
     "check": "node scripts/check/run.mjs",
     "check:fast": "node scripts/check/run.mjs --fast",
-    "shot": "node scripts/shot.mjs"
+    "shot": "node scripts/shot.mjs",
+    "cardloop": "node scripts/cardloop.mjs"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.3.0",
