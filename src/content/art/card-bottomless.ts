@@ -3,7 +3,7 @@
 // rim, warming band by band from the lamp's shadow under the rim to amber, gold and white-hot, and down the middle of it
 // turns a corkscrew of pizzas (one free counter pizza every 10 waves, always): one spiral centred on the deep, filling
 // the opening, each pizza a little smaller and a little further round than the one above (a steady fall-off: the same
-// ratio a pizza, so the spiral narrows smoothly into the glow), five kinds in turn. Each is a solid seen from above:
+// ratio a pizza, a third of the size a turn, so its arm winds in clear of the turn outside it), five kinds in turn. Each is a solid seen from above:
 // its baked edge showing on the side towards the deep and lit gold by it, its toppings lit from there, its shadow on
 // the one below. Far to near: the pass and the box with its endless shaft (depth 1), the spiral (its pizzas at their
 // own depths: the deep ones slide with the box, the top ones less), the glow.
@@ -49,16 +49,16 @@ const INNER: [P, P, P, P] = [
 const V: P = [280, 230];
 /** The spiral: a pizza every step down, each Q the size of the one above and DTH further round; at the rim (u = −1) its
  *  pizzas are PW wide, RAD from the shaft's middle; seen from above a little in front (SQ). */
-const Q = 0.948;
-const DTH = 0.56;
-const TH0 = -1.74;
-const RAD = 170;
-const PW = 110;
+const Q = 0.875;
+const DTH = 0.72;
+const TH0 = -1.58;
+const RAD = 176;
+const PW = 140;
 const SQ = 0.88;
 /** The kinds, in turn down the spiral; the deep (from UD on, too small to tell apart) are all the first. */
 const KINDS = ['pepperoni', 'margherita', 'funghi', 'veggie', 'hawaiian'] as const;
-const UD = 20;
-const UMAX = 72;
+const UD = 11;
+const UMAX = 31;
 /** A seen pizza's image is this many times its width (its shadow round it). */
 const PAD = 1.3;
 const CARD = '#c89a62';
@@ -78,8 +78,8 @@ function at(u: number): { x: number; y: number; th: number; w: number } {
   return { x: V[0] + Math.cos(th) * RAD * s, y: V[1] + Math.sin(th) * RAD * s * SQ, th, w: PW * s };
 }
 /** How the lamp's light leaves a pizza going down, and the deep's gold takes over. */
-const dimAt = (u: number) => 0.3 * smoothstep(1, 9, u) * (1 - smoothstep(8, 24, u));
-const goldAt = (u: number) => 0.7 * smoothstep(4, 26, u);
+const dimAt = (u: number) => 0.3 * smoothstep(1, 5, u) * (1 - smoothstep(5, 13, u));
+const goldAt = (u: number) => 0.7 * smoothstep(2, 15, u);
 /** A pizza's strength at depth u: dropping in, and handing over to the deep sprite. */
 const inAt = (u: number) => smoothstep(-2, -1.6, u);
 const outAt = (u: number) => 1 - smoothstep(UD - 2, UD, u);
@@ -286,13 +286,13 @@ function box(ctx: Ctx, r: R): void {
   };
   ctx.save();
   for (let u = -1; u < deep; u += 0.5) {
-    ctx.fillStyle = rgba('#140802', 0.6 * Math.exp(-(u + 1) / 4));
+    ctx.fillStyle = rgba('#140802', 0.6 * Math.exp(-(u + 1) / 2.2));
     band(u, u + 0.5);
     ctx.fill('evenodd');
   }
   ctx.globalCompositeOperation = 'lighter';
   for (let u = -1; u < deep; u += 0.5) {
-    const warm = smoothstep(2, 36, u);
+    const warm = smoothstep(1, 18, u);
     ctx.fillStyle = rgba(mix('#c8641a', '#ffc050', warm), 0.08 + warm * 0.42);
     band(u, u + 0.5);
     ctx.fill('evenodd');
@@ -304,15 +304,15 @@ function box(ctx: Ctx, r: R): void {
   glowAt(ctx, V[0], V[1], 44, '#ffe7a0', 0.9);
   glowAt(ctx, V[0], V[1], 16, '#ffffff', 1);
   ctx.restore();
-  // box rim under box rim, every six pizzas: the board's edge, lit on its lip, its shadow under it
-  for (let u = 2; u < deep; u += 6) {
+  // box rim under box rim, every three pizzas: the board's edge, lit on its lip, its shadow under it
+  for (let u = 1; u < deep; u += 3) {
     const q = INNER.map((p) => down(p, u));
     const s = sig(u);
     ctx.strokeStyle = rgba('#1a0c04', 0.5);
     ctx.lineWidth = 5 * s;
     polyPath(q.map((p): P => [p[0] + (p[0] - V[0]) * 0.012, p[1] + (p[1] - V[1]) * 0.012]))(ctx);
     ctx.stroke();
-    ctx.strokeStyle = rgba(mix('#e2bc86', '#ffe0a0', smoothstep(0, 30, u)), 0.6 * Math.sqrt(s));
+    ctx.strokeStyle = rgba(mix('#e2bc86', '#ffe0a0', smoothstep(0, 16, u)), 0.6 * Math.sqrt(s));
     ctx.lineWidth = 2 * s;
     polyPath(q)(ctx);
     ctx.stroke();

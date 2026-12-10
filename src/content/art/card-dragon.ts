@@ -4,8 +4,8 @@
 // by its own fire (crimson scales, gold plates under the jaw, bone horns swept back, a burning eye), its jaws wide, and
 // its breath pours down the line of feet in one billowing torrent: Baby Toes, nearer the dragon, caught in it and
 // flinching, Pedicure Patty at the front lit orange as it reaches her. The city's lights far below beyond the parapet.
-// No table. Far to near: the night sky and the city (depth 1), the parapet and the terrace (0.6), Baby (0.45), Patty
-// (0.3), the breath (a sprite, 0.25), the head (a sprite, 0.15).
+// No table. Far to near: the night sky and the city (depth 1), the parapet and the terrace (0.6), the head (a sprite,
+// 0.15), the breath (a sprite, 0.2: it pours on behind the feet, so they stand dark against it), Baby (0.45), Patty (0.3).
 //
 // Motion: the dragon heaves with the breath, its head driving forward into it and easing back, its jaw working; the
 // breath billows and roars (its fire burns live along it), sparks and embers thrown off it; smoke curls from its
@@ -130,8 +130,7 @@ function dragon(ctx: Ctx): void {
   // the carving, and the scales over it
   ctx.drawImage(canvas, box.x, box.y);
   const m = 'alpha' as const;
-  tex(ctx, 'leather', m, box, { alpha: 0.18, scale: 130, offset: [12, 30], blend: 'soft-light' });
-  bump(ctx, 'leather', m, box, { alpha: 0.28, scale: 130, light: [-0.5, 0.8] });
+  bump(ctx, 'leather', m, box, { alpha: 0.16, scale: 150, light: [-0.5, 0.8] });
   // the teeth: down from the upper jaw, up from the lower, lit by the fire
   for (let i = 0; i < 7; i++) {
     const t = i / 6;
@@ -298,6 +297,16 @@ export const DRAGON_CARD: CardSceneSpec = {
       },
     },
     {
+      // the breath (a sprite: it roars and billows)
+      id: 'breath',
+      depth: 0.2,
+      motion: 'sprite',
+      box: { x: -24, y: 60, w: 380, h: 300 },
+      draw(ctx, r) {
+        fireTrail(ctx, r, ...MOUTH, BREATH.w, BREATH.ang, BREATH.len, { cols: FIRE, flare: true, smoke: 0 });
+      },
+    },
+    {
       // Baby Toes, nearer the dragon, caught in the breath: flinching, toes curled, the fire's light on them
       id: 'baby',
       depth: 0.45,
@@ -305,7 +314,7 @@ export const DRAGON_CARD: CardSceneSpec = {
       box: { x: BABY.x - 110, y: 0, w: 230, h: copeY(BABY.x) + 14 },
       draw(ctx) {
         const y = copeY(BABY.x) + 6;
-        groundShadow(ctx, BABY.x + 6, y - 2, BABY.w * 0.42, 5, 0.55, '#0a0406');
+        groundShadow(ctx, BABY.x + 6, y - 2, BABY.w * 0.46, 6, 0.8, '#0a0406');
         footIn(ctx, 'baby', { ...STANCES.flinch, tilt: 0.18 }, BABY.x, y, BABY.w, (c) => {
           warmSide(c, BABY.x + 30, y - 110, 110, 120, '#ff8a3a', 0.6);
           warmSide(c, BABY.x - 60, y - 40, 70, 90, '#140a1c', 0.45);
@@ -326,21 +335,11 @@ export const DRAGON_CARD: CardSceneSpec = {
       box: { x: PATTY.x - 140, y: 0, w: 300, h: copeY(PATTY.x) + 16 },
       draw(ctx) {
         const y = copeY(PATTY.x) + 8;
-        groundShadow(ctx, PATTY.x + 8, y - 2, PATTY.w * 0.42, 6, 0.6, '#0a0406');
+        groundShadow(ctx, PATTY.x + 8, y - 2, PATTY.w * 0.46, 7, 0.8, '#0a0406');
         footIn(ctx, 'patty', { ...STANCES.flinch, tilt: 0.1 }, PATTY.x, y, PATTY.w, (c) => {
           warmSide(c, PATTY.x + 50, y - 130, 130, 140, '#ffa050', 0.6);
           warmSide(c, PATTY.x - 70, y - 50, 80, 100, '#140a1c', 0.4);
         }, { rim: { from: [1, -0.8], col: '#ffc890', a: 0.8 } });
-      },
-    },
-    {
-      // the breath (a sprite: it roars and billows)
-      id: 'breath',
-      depth: 0.2,
-      motion: 'sprite',
-      box: { x: -24, y: 60, w: 380, h: 300 },
-      draw(ctx, r) {
-        fireTrail(ctx, r, ...MOUTH, BREATH.w, BREATH.ang, BREATH.len, { cols: FIRE, flare: true, smoke: 0 });
       },
     },
     { id: 'fx', motion: 'top', draw() {} },

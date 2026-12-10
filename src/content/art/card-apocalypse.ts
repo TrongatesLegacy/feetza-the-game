@@ -32,7 +32,7 @@ const MET = { x: 206, y: 158, w: 136 };
 const FROM = -2.42;
 /** The strike on the roofs to the left; Tony on the coping. */
 const ROOF = { x: 78, y: 214, r: 34 };
-const TONY = { x: 404, y: COPE + 4, w: 134 };
+const TONY = { x: 388, y: COPE + 4, w: 134 };
 const RED = '#ff5a2a';
 const FIRE: [string, string, string] = ['#c8261a', '#ff7a1c', '#ffd36a'];
 /** The falling ones far off: where each one is when the card is at rest, its size, its seconds across the sky. */
@@ -308,7 +308,7 @@ export const APOCALYPSE_CARD: CardSceneSpec = {
       motion: 'sprite',
       box: { x: TONY.x - 120, y: 0, w: 250, h: TONY.y + 16 },
       draw(ctx) {
-        groundShadow(ctx, TONY.x + 6, TONY.y - 2, TONY.w * 0.42, 6, 0.55, '#0a0204');
+        groundShadow(ctx, TONY.x + 6, TONY.y - 2, TONY.w * 0.48, 7, 0.85, '#0a0204');
         footIn(ctx, 'tony', { ...STANCES.flinch, tilt: 0.12 }, TONY.x, TONY.y, TONY.w, (c) => {
           warmSide(c, TONY.x - 70, TONY.y - 120, 120, 140, '#ffb070', 0.55);
           warmSide(c, TONY.x + 60, TONY.y - 40, 80, 90, '#2a0a0c', 0.4);
