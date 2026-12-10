@@ -478,7 +478,7 @@ registerCardScene(HELPING_CARD, (k) => {
       const out = b < 0.35 ? ease(b / 0.35) : b < 0.75 ? 1 : 1 - ease((b - 0.75) / 0.25);
       const bounce = b > 0.35 && b < 0.75 ? Math.sin(((b - 0.35) / 0.4) * Math.PI * 3) * Math.exp(-((b - 0.35) / 0.4) * 5) : 0;
       pie.x = out * 16;
-      pie.y = out * 12 - Math.sin(Math.min(1, b / 0.35) * Math.PI) * 10 + bounce * 4;
+      pie.y = out * 12 - Math.sin(Math.min(1, b / 0.35) * Math.PI) ** 2 * 10 + bounce * 4;
       pie.rotation = -bounce * 0.008 + Math.sin(t * w(1.1)) * 0.003;
     },
     draw(ctx, t) {

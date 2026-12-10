@@ -555,7 +555,8 @@ export function cartSetTilt(x: number, y: number): void {
 
 /** Dev: drive a moving card's art by hand (the frame loop then leaves it alone) and copy its canvas at each of `times`
  *  (seconds, rising: its live code stepped there at `dt` from `from`). For motion strips and for checking a card's loop
- *  is seamless: the frames just before and at its `loop` (CardHooks.loop) should match. */
+ *  is seamless: the frames just before and at its `loop` (CardHooks.loop) should match. The card stays held (still at
+ *  the last time) until the page reloads: a dev check, not for play. */
 export function cartFrames(el: HTMLElement, times: number[], o: { from?: number; dt?: number } = {}): HTMLCanvasElement[] {
   const s = byEl.get(el);
   if (!s?.hooks) return [];

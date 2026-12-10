@@ -9,8 +9,8 @@
 // (sculpt's `relief`: shingles laid nose to tail, smaller on the snout, gold plates down the throat), lit pixel by pixel
 // by its own fire (a hot point in front of its mouth), the moon's cold rim from behind and the burning pizza's glow;
 // the lower jaw a carving of its own (it works as it breathes), teeth in relief on both jaws, bone horns swept back.
-// Far to near: the sky and the city (1), the dragon (0.55: its throat, its jaw, its head and neck), the parapet and the
-// pizza (0.3), the breath (0.35).
+// Far to near: the sky and the city's lights (1), the dragon (0.55: its throat, its jaw, its head and neck), the breath
+// (0.35), the parapet and the pizza (0.3).
 //
 // Motion (a 4.8 s loop: two breaths): the dragon draws back a little and drives its head into each breath (eased),
 // the jaw dropping wider with it and easing back; the torrent pours on without stopping, billows rolling out of the
@@ -38,9 +38,9 @@ const C1: V2 = [580, 440];
 const copeY = (x: number) => C0[1] + ((x - C0[0]) / (C1[0] - C0[0])) * (C1[1] - C0[1]);
 const SLOPE = Math.atan2(C1[1] - C0[1], C1[0] - C0[0]);
 /** The pizza on the coping, where the breath strikes. */
-const PIE = { x: 96, y: copeY(96) - 14, w: 136 };
+const PIE = { x: 98, y: copeY(98) - 16, w: 156 };
 /** The head's frame: its snout's tip on the card, card units a metre, its turn (its back raised to the right). */
-const HEAD = { x: 176, y: 246, k: 352, rot: -0.3 };
+const HEAD = { x: 178, y: 258, k: 352, rot: -0.3 };
 const F = sculptFrame(HEAD);
 /** The jaw's hinge (the head's frame) and how far it hangs open in the still. */
 const HINGE: V2 = [0.78, -0.02];
@@ -434,9 +434,9 @@ function throat(ctx: Ctx): void {
   for (let u = 0.02; u <= 0.66; u += 0.04) top.push(F.at(u, LO(u) + 0.004));
   const bot: V2[] = [];
   for (let u = 0.66; u >= 0.04; u -= 0.04) {
-    // (the jaw's lip, opened about the hinge, a little wider than the still's so a wider gape never shows a gap)
-    const c = Math.cos(OPEN + 0.12);
-    const s = Math.sin(OPEN + 0.12);
+    // (the jaw's lip, opened about the hinge wider than the still's, as wide as the live gape opens, so it never shows a gap)
+    const c = Math.cos(OPEN + 0.18);
+    const s = Math.sin(OPEN + 0.18);
     const du = u - HINGE[0];
     const dv = JHI - HINGE[1];
     bot.push(F.at(HINGE[0] + du * c - dv * s, HINGE[1] + du * s + dv * c));
@@ -745,8 +745,9 @@ function pie(ctx: Ctx, r: R): void {
 
 /** The fire on the pie and along the coping past it (still; live it burns). */
 const PIE_FIRE = { x0: -56, x1: 64, h: 84 };
+const PIE_COLS = ['#ffe8a0', '#ffc04a', '#ff8a24', '#f0501a', '#b8240e'];
 function pieFire(ctx: Ctx, ph: number, o = PIE_FIRE): void {
-  fireRow(ctx, PIE.x + o.x0, PIE.x + o.x1, PIE.y + 4, o.h, ph, { n: 3, seed: 12, cols: ['#ffe8a0', '#ffc04a', '#ff8a24', '#f0501a', '#b8240e'] });
+  fireRow(ctx, PIE.x + o.x0, PIE.x + o.x1, PIE.y + 4, o.h, ph, { n: 3, seed: 12, cols: PIE_COLS });
 }
 
 export const DRAGON_CARD: CardSceneSpec = {
@@ -874,6 +875,8 @@ registerCardScene(DRAGON_CARD, (k) => {
   const th = k.sprite('throat');
   const br = k.sprite('breath');
   const pf = k.sprite('pieFire');
+  // (the pie's own sprite shows only in the still: live, the top drawing lays it over the breath)
+  const pieSp = k.sprite('pie');
   const pieImg = k.image('pie');
   const [hx, hy] = F.at(0.95, -0.6);
   hd.pivot = [hx, hy];
@@ -895,22 +898,23 @@ registerCardScene(DRAGON_CARD, (k) => {
       fx.update(dt, k.calm);
       br.visible = k.calm;
       pf.visible = k.calm;
+      pieSp.visible = k.calm;
       if (k.calm) return;
       // two breaths a loop: it draws back (anticipation), drives its head into the breath (eased), holds, eases back
       const b = (t / (LOOP / 2)) % 1;
       drive = b < 0.18 ? -sstep(0, 1, b / 0.18) * 0.35 : b < 0.34 ? -0.35 + sstep(0, 1, (b - 0.18) / 0.16) * 1.35 : b < 0.55 ? 1 : 1 - sstep(0, 1, (b - 0.55) / 0.45);
       surge = Math.max(0, drive);
       const sway = Math.sin(t * w(1.3)) * 0.6 + Math.sin(t * w(2.7)) * 0.25;
-      hd.x = dx * 7 * drive + sway;
-      hd.y = dy * 7 * drive + Math.sin(t * w(1.9)) * 1.5;
-      hd.rotation = -0.025 * drive + Math.sin(t * w(1.1)) * 0.005;
+      hd.x = dx * 14 * drive + sway * 2;
+      hd.y = dy * 14 * drive + Math.sin(t * w(1.9)) * 3;
+      hd.rotation = -0.045 * drive + Math.sin(t * w(1.1)) * 0.01;
       th.x = hd.x;
       th.y = hd.y;
       th.rotation = hd.rotation;
       // the jaw drops wider into the breath, a beat behind the head, and shudders with the roar
       jw.x = hd.x;
       jw.y = hd.y;
-      jw.rotation = hd.rotation - 0.09 * sstep(0.2, 0.45, b) * (1 - sstep(0.6, 1, b)) + Math.sin(t * w(31)) * 0.006 * surge;
+      jw.rotation = hd.rotation - 0.15 * sstep(0.2, 0.45, b) * (1 - sstep(0.6, 1, b)) + Math.sin(t * w(31)) * 0.006 * surge;
     },
     draw(ctx, t) {
       if (!k.calm) {
@@ -918,9 +922,9 @@ registerCardScene(DRAGON_CARD, (k) => {
         ctx.save();
         ctx.translate(...k.shift(0.35));
         const m = F.at(0.17, -0.1);
-        const mx = m[0] + dx * 7 * drive;
-        const my = m[1] + dy * 7 * drive;
-        fireJet(ctx, mx, my, JET.ang + Math.sin(t * w(1.6)) * 0.03, JET.len * (0.9 + surge * 0.12), JET.w0 * (0.9 + surge * 0.25), JET.w1 * (0.88 + surge * 0.18), (t / 0.6) % 1, {
+        const mx = m[0] + dx * 14 * drive;
+        const my = m[1] + dy * 14 * drive;
+        fireJet(ctx, mx, my, JET.ang + Math.sin(t * w(1.6)) * 0.03, JET.len * (0.9 + surge * 0.12), JET.w0 * (0.8 + surge * 0.4), JET.w1 * (0.8 + surge * 0.3), (t / 0.6) % 1, {
           smoke: 0.8,
           rise: 40,
           a: 0.78 + surge * 0.22,

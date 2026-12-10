@@ -248,7 +248,7 @@ export const SUPERNOVA_CARD: CardSceneSpec = {
  *  a haze inside it, fading as it goes. */
 function wave(ctx: Ctx, u: number, a: number): void {
   const rad = 30 + (FAR - 30) * (1 - (1 - u) ** 2.2);
-  const fade = a * Math.min(1, u / 0.05) * (1 - u) ** 1.3;
+  const fade = a * Math.min(1, u / 0.12) ** 2 * (1 - u) ** 1.3;
   if (fade <= 0.01) return;
   const { x, y } = STAR;
   ctx.save();
@@ -266,7 +266,7 @@ function wave(ctx: Ctx, u: number, a: number): void {
   // its edge: a bright band, torn into arcs
   for (let i = 0; i < 3; i++) {
     ctx.strokeStyle = rgba(i === 2 ? '#fff6d8' : i === 1 ? '#ffd070' : '#ffa050', Math.min(1, fade * [0.3, 0.5, 0.8][i]));
-    ctx.lineWidth = [14, 7, 2.5][i] * (0.6 + u * 0.8);
+    ctx.lineWidth = [24, 11, 3.5][i] * (0.6 + u * 0.8);
     for (let k = 0; k < 9; k++) {
       const a0 = (k / 9) * Math.PI * 2 + i * 0.13 + Math.sin(k * 7.1) * 0.1;
       ctx.beginPath();

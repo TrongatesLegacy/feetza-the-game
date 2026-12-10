@@ -3,7 +3,8 @@
 // rim, warming band by band from the lamp's shadow under the rim to amber, gold and white-hot, and down the middle of it
 // turns a corkscrew of pizzas (one free counter pizza every 10 waves, always): one spiral centred on the deep, filling
 // the opening, each pizza a little smaller and a little further round than the one above (a steady fall-off: the same
-// ratio a pizza, a third of the size a turn, so its arm winds in clear of the turn outside it), five kinds in turn. Each is a solid seen from above:
+// ratio a pizza, a third of the size a turn, so its arm winds in clear of the turn outside it), five kinds in turn.
+// Each is a solid seen from above:
 // its baked edge showing on the side towards the deep and lit gold by it, its toppings lit from there, its shadow on
 // the one below. Far to near: the pass and the box with its endless shaft (depth 1), the spiral (its pizzas at their
 // own depths: the deep ones slide with the box, the top ones less), the glow.
@@ -15,7 +16,8 @@
 //
 // (The spiral is drawn by the live code from each kind's baked pizza, `k.image()`, in depth order every frame: sprites
 // in a fixed stack can't change places. Below the top turns it's one baked sprite that turns and shrinks by a pizza's
-// step and starts again, which looks the same.)
+// step, with the same sprite a step back fading up over it as the step goes, so each step ends on exactly what the next
+// starts from: its light never pulses. The motion loops every 9.5 s: ten steps, the five kinds twice round.)
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { liveAll, spiralLive, twinkles, loopRate } from '../../art/scene/cardLive';

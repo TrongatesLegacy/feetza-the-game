@@ -851,14 +851,14 @@ export function fireTrail(ctx: Ctx, r: R, x: number, y: number, w: number, ang: 
   c.width = 0;
 }
 
-/** Billows of fire or smoke: soft blots with ragged, curling edges (four shapes a colour, painted once, 96 px). */
+/** Billows of fire or smoke: soft blots with ragged, curling edges (four shapes, 96 px). The shapes are painted once
+ *  (white, their alpha the blot) and tinted per colour, which is cheap; `col` is a '#rrggbb'. */
+const billowMasks = new Map<boolean, HTMLCanvasElement[]>();
 const billowSets = new Map<string, HTMLCanvasElement[]>();
-function billows(col: string, smoke = false): HTMLCanvasElement[] {
-  const key = `${col}|${smoke}`;
-  const got = billowSets.get(key);
+function billowMask(smoke: boolean): HTMLCanvasElement[] {
+  const got = billowMasks.get(smoke);
   if (got) return got;
   const S = 96;
-  const [cr, cg, cb] = [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16));
   const set = [0, 1, 2, 3].map((v) => {
     const [c, g] = makeCanvas(S, S);
     const img = g.createImageData(S, S);
@@ -872,17 +872,42 @@ function billows(col: string, smoke = false): HTMLCanvasElement[] {
         const e = 1 - Math.min(1, Math.max(0, (r + (n - 0.5) * (smoke ? 0.5 : 1.0) - 0.25) / 0.7));
         const a = smoke ? e * e * (3 - 2 * e) : e ** 1.8 * Math.max(0, Math.min(1, 0.2 + (n - 0.35) * 2.2));
         const o = (j * S + i) * 4;
-        img.data[o] = cr;
-        img.data[o + 1] = cg;
-        img.data[o + 2] = cb;
+        img.data[o] = img.data[o + 1] = img.data[o + 2] = 255;
         img.data[o + 3] = Math.min(255, a * 255);
       }
     g.putImageData(img, 0, 0);
     return c;
   });
+  billowMasks.set(smoke, set);
+  return set;
+}
+function billows(col: string, smoke = false): HTMLCanvasElement[] {
+  const key = `${col}|${smoke}`;
+  const got = billowSets.get(key);
+  if (got) return got;
+  const set = billowMask(smoke).map((m) => {
+    const [c, g] = makeCanvas(m.width, m.height);
+    g.drawImage(m, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = col;
+    g.fillRect(0, 0, m.width, m.height);
+    return c;
+  });
   billowSets.set(key, set);
   return set;
 }
+/** Each palette's billow sets, looked up once per palette (a live jet passes the same array every frame). */
+const paletteSets = new WeakMap<readonly string[], HTMLCanvasElement[][]>();
+const setsOf = (cols: readonly string[]) => {
+  let s = paletteSets.get(cols);
+  if (!s) paletteSets.set(cols, (s = cols.map((c) => billows(c))));
+  return s;
+};
+/** A billow's own number (0…1) for its index and a key: its lean, size, spin. */
+const jetHash = (i: number, k: number, seed: number) => {
+  const s = Math.sin(i * 127.1 + k * 311.7 + seed * 74.7) * 43758.5453;
+  return s - Math.floor(s);
+};
 
 export interface FireJetOpts {
   /** Its colours from the mouth's heat to its cool end (near white … deep red). */
@@ -916,10 +941,7 @@ export function fireJet(ctx: Ctx, x: number, y: number, ang: number, len: number
   const ca = Math.cos(ang);
   const sa = Math.sin(ang);
   const seed = o.seed ?? 3;
-  const hash = (i: number, k: number) => {
-    const s = Math.sin(i * 127.1 + k * 311.7 + seed * 74.7) * 43758.5453;
-    return s - Math.floor(s);
-  };
+  const hash = (i: number, k: number) => jetHash(i, k, seed);
   const width = (s: number) => w0 + (w1 - w0) * s ** 0.75;
   // where billow i is, and how it looks, at its own phase p (0 at the mouth … 1 at the end)
   const place = (i: number, p: number) => {
@@ -951,7 +973,7 @@ export function fireJet(ctx: Ctx, x: number, y: number, ang: number, len: number
     }
   }
   ctx.globalCompositeOperation = 'lighter';
-  const sets = cols.map((c) => billows(c));
+  const sets = setsOf(cols);
   const band = (heat: number, r: number, q: { px: number; py: number; rot: number; s: number }, a: number, k: number) => {
     // (between two of its colours, each at its share, so a billow cools smoothly as it goes)
     const f = Math.max(0, Math.min(cols.length - 1.0001, heat * (cols.length - 1)));
@@ -1005,6 +1027,6 @@ export function fireRow(ctx: Ctx, x0: number, x1: number, y: number, h: number, 
     // (tallest in the middle of the row, each its own height and lean)
     const hh = h * (0.45 + 0.55 * Math.sin(u * Math.PI)) * (0.6 + s * 0.8);
     const wd = ((x1 - x0) / n) * 2.1;
-    fireJet(ctx, x0 + u * (x1 - x0), y, -Math.PI / 2 + (s - 0.5) * 0.3, hh, wd * 0.75, wd * 0.3, (ph + s) % 1, { cols: o.cols, n: 12, a: o.a ?? 0.8, stretch: 1.6, seed: (o.seed ?? 1) * 7 + i });
+    fireJet(ctx, x0 + u * (x1 - x0), y, -Math.PI / 2 + (s - 0.5) * 0.3, hh, wd * 0.75, wd * 0.3, (ph + s) % 1, { cols: o.cols, n: 8, a: o.a ?? 0.8, stretch: 1.6, seed: (o.seed ?? 1) * 7 + i });
   }
 }

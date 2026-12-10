@@ -5,7 +5,7 @@
 // streaks of light; where they have come down the city burns (a fireball blooming among the towers, a tower alight,
 // smoke rising), and the nearest roofs at the card's foot are lit by it, one of them burning.
 // Far to near: the red sky and its smoke, the city and its fires (1), the far streaks and the falling ones (0.7 and
-// 0.6, live), the near roofs (0.4), the big one (0.2).
+// 0.6, live), the near roofs (0.4), the big one (0.2 live; its still, with the others at rest, one sprite at 0.3).
 //
 // Motion (an 8 s loop): every meteor travels: it comes in off the card's top, falls along its path, and comes down into
 // the city in a flash of fire (the big one every 4 s, landing behind the roofs on the left in a blooming fireball; the
@@ -26,6 +26,8 @@ import { H, TOP, W, nightSky, skyline, stormBank } from './cardSky';
 const LOOP = 8;
 const w = (rate: number) => loopRate(LOOP, rate);
 const FIRE = ['#fffbe8', '#ffe08a', '#ffb040', '#ff7a1c', '#e0401a', '#a01e10'];
+/** The fires burning in the city: no white-hot heart. */
+const ROW_FIRE = FIRE.slice(2);
 /** The city taken down the card (we look out over it from above): its roofs from about CITY_Y down. */
 const CITY_DY = 150;
 /** Where the near roofs begin (the card's foot). */
@@ -162,7 +164,7 @@ const BURNS: { x: number; y: number; r: number }[] = [
 ];
 /** The city's fires where the falls came down (still; live they burn). */
 function burns(ctx: Ctx, ph: number): void {
-  for (const [i, b] of BURNS.entries()) fireRow(ctx, b.x - b.r * 1.1, b.x + b.r * 1.1, b.y + b.r * 0.3, b.r * 1.9, (ph + i * 0.3) % 1, { n: 4, seed: 9 + i, cols: FIRE.slice(2) });
+  for (const [i, b] of BURNS.entries()) fireRow(ctx, b.x - b.r * 1.1, b.x + b.r * 1.1, b.y + b.r * 0.3, b.r * 1.9, (ph + i * 0.3) % 1, { n: 3, seed: 9 + i, cols: ROW_FIRE });
 }
 function smokeColumn(ctx: Ctx, r: R, x: number, y: number, h: number, wd: number): void {
   for (let i = 0; i < 9; i++) {
@@ -375,8 +377,7 @@ export const APOCALYPSE_CARD: CardSceneSpec = {
       depth: 0.4,
       motion: 'sprite',
       box: { x: ROOF_FIRE.x0 - 40, y: ROOF_FIRE.y - 130, w: ROOF_FIRE.x1 - ROOF_FIRE.x0 + 80, h: 150 },
-      draw(ctx, r) {
-        void r;
+      draw(ctx) {
         roofFire(ctx, 0);
       },
     },
@@ -414,7 +415,7 @@ export const APOCALYPSE_CARD: CardSceneSpec = {
 };
 
 function roofFire(ctx: Ctx, ph: number): void {
-  fireRow(ctx, ROOF_FIRE.x0, ROOF_FIRE.x1, ROOF_FIRE.y, ROOF_FIRE.h, ph, { n: 6, seed: 4, cols: FIRE.slice(2) });
+  fireRow(ctx, ROOF_FIRE.x0, ROOF_FIRE.x1, ROOF_FIRE.y, ROOF_FIRE.h, ph, { n: 4, seed: 4, cols: ROW_FIRE });
 }
 
 registerCardScene(APOCALYPSE_CARD, (k) => {
@@ -469,19 +470,17 @@ registerCardScene(APOCALYPSE_CARD, (k) => {
         ctx.save();
         ctx.translate(...k.shift(0.2));
         const p = (t / BIG.period + REST) % 1;
-        {
-          const a = life(p);
-          if (a > 0) {
-            const q = at(BIG, p);
-            ctx.globalAlpha = a;
-            fireOf(ctx, q.x, q.y, q.w, q.ang, (t / 0.7) % 1, a);
-            ctx.globalAlpha = a;
-            // (it tumbles as it falls)
-            draw(ctx, q.x, q.y, q.w, Math.sin(p * Math.PI * 2) * 0.12);
-            ctx.globalAlpha = 1;
-            lick(ctx, q.x, q.y, q.w, q.ang, (t / 0.7) % 1, a);
-            heat(ctx, q.x, q.y, q.w, q.ang, a);
-          }
+        const a = life(p);
+        if (a > 0) {
+          const q = at(BIG, p);
+          ctx.globalAlpha = a;
+          fireOf(ctx, q.x, q.y, q.w, q.ang, (t / 0.8) % 1, a);
+          ctx.globalAlpha = a;
+          // (it tumbles as it falls)
+          draw(ctx, q.x, q.y, q.w, Math.sin(p * Math.PI * 2) * 0.12);
+          ctx.globalAlpha = 1;
+          lick(ctx, q.x, q.y, q.w, q.ang, (t / 0.8) % 1, a);
+          heat(ctx, q.x, q.y, q.w, q.ang, a);
         }
         ctx.restore();
         // the big one's landing: a fireball blooming behind the roofs on the left and fading over a second
