@@ -98,7 +98,8 @@ function observe(s: Shown): void {
       if (!x) continue;
       x.w = e.contentRect.width;
       x.h = e.contentRect.height;
-      draw(x);
+      // (a lazy card off screen is drawn when it's back: wake)
+      if (!(x.lazy && !x.onScreen)) draw(x);
     }
   });
   // a window closing over the cards lets them move again
@@ -116,7 +117,9 @@ function observe(s: Shown): void {
 function wake(s: Shown): void {
   s.el.classList.toggle('cart-asleep', !s.onScreen);
   if (s.onScreen) {
-    const want = !s.art || s.art.thinned || (!s.hooks && !!cardLiveFn(s.id) && s.art.spec.motion !== 'still');
+    // (the art it holds may have been thinned, or let go past the cap while it was off the page: only the loaded one's
+    // pieces are sure to be open)
+    const want = !s.art || s.art !== cardArtNow(s.id) || (!s.hooks && !!cardLiveFn(s.id) && s.art.spec.motion !== 'still');
     if (want) void cardArt(s.id).then((a) => a && s.onScreen && s.el.isConnected && start(s, a));
     return;
   }
@@ -497,6 +500,14 @@ export function rewatchArt(el: Element | null): void {
   const s = el && byEl.get(el);
   if (!s || shown.has(s) || !s.el.isConnected) return;
   shown.add(s);
+  if (s.lazy) {
+    // (asleep until the observer says it's on screen: wake checks its art then)
+    s.onScreen = false;
+    s.hooks = null;
+    s.live = false;
+    s.el.classList.add('cart-asleep');
+    return observe(s);
+  }
   observe(s);
   draw(s);
 }
