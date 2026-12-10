@@ -68,8 +68,13 @@ function countershade(u: number, v: number): [number, number, number] {
   const k = Math.max(0, Math.min(1, (v - line) / 0.07 + 0.5));
   // (darkest down the snout's ridge, lightening as the back rounds away)
   const d = k * (1 - 0.18 * Math.max(0, 1 - au / 0.15) * Math.min(1, Math.max(0, (v - 0.2) / 0.15)));
-  return [BELLY[0] + (SLATE[0] - BELLY[0]) * d, BELLY[1] + (SLATE[1] - BELLY[1]) * d, BELLY[2] + (SLATE[2] - BELLY[2]) * d];
+  // (into one scratch colour: sculpt reads it straight away, and it's called for every pixel)
+  SHADE[0] = BELLY[0] + (SLATE[0] - BELLY[0]) * d;
+  SHADE[1] = BELLY[1] + (SLATE[1] - BELLY[1]) * d;
+  SHADE[2] = BELLY[2] + (SLATE[2] - BELLY[2]) * d;
+  return SHADE;
 }
+const SHADE: [number, number, number] = [0, 0, 0];
 
 interface Carved {
   canvas: HTMLCanvasElement;

@@ -35,6 +35,8 @@ export const MICHELIN_CARD: CardSceneSpec = {
   motion: 'tilt',
   focus: { x: 310, y: 122, r: 100 },
   budget: 5.25 * 1048576,
+  // (its light tablecloth behind the text: a slightly stronger scrim)
+  scrim: 1.15,
   layers: [
     {
       // the dining room by night, dark and out of focus

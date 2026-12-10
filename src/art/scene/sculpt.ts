@@ -98,7 +98,7 @@ export interface SculptOpts {
   /** The stone's colour (0…1). */
   stone: V3;
   /** Its colour point by point instead (the figure's own frame, m; its material): a creature's markings, a painted
-   * statue. The light and the sheen go over it as over the stone. */
+   * statue. The light and the sheen go over it as over the stone. It may return one scratch array (read at once). */
   albedo?: (u: number, v: number, mat: number) => V3;
   seed: number;
   /** Weathering (0…1): black rain streaks, moss on the tops and in the hollows, lichen. */

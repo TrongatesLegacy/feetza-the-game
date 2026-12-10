@@ -60,6 +60,8 @@ export const PIZZA_PARTY_CARD: CardSceneSpec = {
   motion: 'tilt',
   focus: { x: 282, y: 142, r: 96 },
   budget: 5 * 1048576,
+  // (its light tablecloth behind the text: a slightly stronger scrim)
+  scrim: 1.15,
   layers: [
     {
       // the dining room under the neon sign, dark and out of focus, its pink glow on the wall

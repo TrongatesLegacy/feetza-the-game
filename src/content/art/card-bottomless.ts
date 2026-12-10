@@ -19,7 +19,7 @@ import { embersLive, liveAll, twinkles } from '../../art/scene/cardLive';
 import { type Box, type R, SPLIT, glowAt, glowFast, polyPath, rim, solid, within } from '../../art/scene/kit';
 import { surface } from '../../art/scene/paint';
 import { bump, texture as tex } from '../../art/scene/texture';
-import { type Ctx, mix, rgba } from '../../art/util';
+import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { pizzaSolid } from './cardBits';
 import { H, W } from './cardShop';
@@ -305,28 +305,36 @@ function box(ctx: Ctx, r: R): void {
   ctx.restore();
   // the spiral's path: a ribbon of the deep's light winding down the shaft just outside the pizzas' chain, from the
   // rim into the glow (a corkscrew you can follow down)
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineCap = 'round';
+  // (each pass stroked whole on a canvas of its own, a pizza's step to a stroke, then blurred and added once)
+  const m = ctx.getTransform();
+  const kk = Math.hypot(m.a, m.b) || 1;
   for (const [wk, al, blur] of [
     [0.3, 0.22, 5],
     [0.08, 0.6, 0.8],
   ] as const) {
-    ctx.filter = `blur(${blur}px)`;
-    let prev = pizzaAt(D0 + 0.3, 0.17);
-    for (let i = 1; i <= (N + 26) * 5; i++) {
-      const d = D0 + 0.3 + (i / 5) * STEP;
-      const p = pizzaAt(d, 0.17);
-      ctx.strokeStyle = rgba('#ffd890', al * Math.min(1, 0.5 + d * 0.12));
-      ctx.lineWidth = Math.max(0.5, p.w * wk);
-      ctx.beginPath();
-      ctx.moveTo(prev.x, prev.y);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
-      prev = p;
+    const [rc, rx] = makeCanvas(ctx.canvas.width, ctx.canvas.height);
+    rx.setTransform(m);
+    rx.lineCap = 'round';
+    rx.lineJoin = 'round';
+    const d0 = D0 + 0.3;
+    for (let j = 0; j < N + 26; j++) {
+      const mid = pizzaAt(d0 + (j + 0.5) * STEP, 0.17);
+      rx.strokeStyle = rgba('#ffd890', al * Math.min(1, 0.5 + (d0 + j * STEP) * 0.12));
+      rx.lineWidth = Math.max(0.5, mid.w * wk);
+      rx.beginPath();
+      for (let i = 0; i <= 5; i++) {
+        const p = pizzaAt(d0 + (j + i / 5) * STEP, 0.17);
+        rx.lineTo(p.x, p.y);
+      }
+      rx.stroke();
     }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.filter = `blur(${(blur * kk).toFixed(2)}px)`;
+    ctx.drawImage(rc, 0, 0);
+    ctx.restore();
   }
-  ctx.restore();
   // pizzas further down than the climbing ones, too small to see move: the spiral going on for ever into the light
   for (let j = N + 22; j >= N; j--) {
     const d = depthOf(j);
