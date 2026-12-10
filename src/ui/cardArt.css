@@ -87,7 +87,7 @@
    row, on every card), the text block (always four lines high, its lines from the top: a short text leaves room at
    its foot), the button. Counted from the card's foot, so a full-art card's name and text (the same rows, on its
    scrim) line up with the others'. (More specific than style.css's older rows, whatever order the sheets load in.) */
-.shop2 .cards .card { grid-template-rows: minmax(min-content, 1fr) auto auto auto; }
+:is(.shop2 .cards, .yt-cards) .card { grid-template-rows: minmax(min-content, 1fr) auto auto auto; }
 :is(.shop2, .yt-cards) .card .ctext { justify-content: flex-start; }
 /* (a text that needs more than four lines is set a little smaller rather than moving the slots: tightenText; its
    lines, not the block, so the block keeps its height) */

@@ -5141,8 +5141,8 @@ body.still-peels .peel-big.shiny::after {
 .yt-cards .card {
   cursor: default;
 }
-/* (nothing to buy: no lift, but a Legendary still tilts with the pointer) */
-.yt-cards .card:not(.cart-tilts):hover {
+/* (nothing to buy: no lift, but a Legendary still tilts with the pointer; above the shop's hover rules) */
+.yt-list.yt-cards .card.tframed:not(.cart-tilts):hover {
   transform: none;
   box-shadow: 0 0.45em 0 var(--ink), 0 1em 2.4em rgba(0, 0, 0, 0.5);
 }
