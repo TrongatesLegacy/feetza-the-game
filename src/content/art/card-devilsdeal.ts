@@ -129,7 +129,7 @@ function coatLamps(ox: number, oy: number) {
     { at: [ox + 30, H + 90, 260] as L3, col: [1.5, 0.62, 0.26] as L3, reach: 430, wrap: 0.25 },
     { at: [ox - 40, oy + 60, 200] as L3, col: [0.55, 0.22, 0.1] as L3, reach: 260, wrap: 0.3 },
     // the cold rim off the top left, behind him
-    { dir: [-0.7, -0.6, -0.35] as L3, col: [0.55, 0.36, 0.85] as L3, wrap: 0.05 },
+    { dir: [-0.7, -0.6, -0.35] as L3, col: [0.75, 0.48, 1.1] as L3, wrap: 0.08 },
   ];
 }
 function coatParts(): NonNullable<typeof carvedCoat> {
@@ -159,13 +159,13 @@ function coatParts(): NonNullable<typeof carvedCoat> {
   const coat = sculpt(
     [
       // the chest and the body under it
-      { a: [0, -0.3], r: 0.27, ry: 0.38, w: 0, rz: 0.11, prof: 0.6, mat: 'cloth', folds: { src: [0, -0.44], n: 2.2, amp: 0.014, seed: 5 } },
+      { a: [0, -0.3], r: 0.27, ry: 0.38, w: 0, rz: 0.11, prof: 0.6, mat: 'cloth', folds: { src: [0, -0.44], n: 2.6, amp: 0.026, seed: 5 } },
       // the shoulders, sloping off the collar
       { a: [-0.06, 0.1], b: [-0.29, -0.03], r: 0.045, r1: 0.075, w: 0, blend: 0.06, mat: 'cloth' },
       { a: [0.06, 0.1], b: [0.29, -0.03], r: 0.045, r1: 0.075, w: 0, blend: 0.06, mat: 'cloth' },
       // the upper arms hanging, the sleeves' long folds running down them
-      { a: [-0.31, -0.06], b: [-0.36, -0.56], r: 0.08, r1: 0.088, w: -0.01, blend: 0.035, mat: 'cloth', folds: { src: [-0.4, -1.3], n: 9, amp: 0.01, seed: 11 } },
-      { a: [0.31, -0.06], b: [0.36, -0.56], r: 0.08, r1: 0.088, w: -0.01, blend: 0.035, mat: 'cloth', folds: { src: [0.4, -1.3], n: 9, amp: 0.01, seed: 12 } },
+      { a: [-0.31, -0.06], b: [-0.36, -0.56], r: 0.08, r1: 0.088, w: -0.01, blend: 0.035, mat: 'cloth', folds: { src: [-0.4, -1.3], n: 9, amp: 0.02, seed: 11 } },
+      { a: [0.31, -0.06], b: [0.36, -0.56], r: 0.08, r1: 0.088, w: -0.01, blend: 0.035, mat: 'cloth', folds: { src: [0.4, -1.3], n: 9, amp: 0.02, seed: 12 } },
       // the collar standing up behind the neck
       { a: [-0.07, 0.08], b: [-0.05, 0.135], r: 0.022, w: 0, blend: 0.02, mat: 'cloth' },
       { a: [0.07, 0.08], b: [0.05, 0.135], r: 0.022, w: 0, blend: 0.02, mat: 'cloth' },
@@ -554,7 +554,7 @@ export const DEVILS_DEAL_CARD: CardSceneSpec = {
       blend: 'lighter',
       box: { x: -24, y: H - 268, w: W + 48, h: 292 },
       draw(ctx) {
-        ctx.filter = 'blur(1.5px)';
+        ctx.filter = 'blur(3px)';
         fireSheet(ctx, FIRE_SHEET.x0, FIRE_SHEET.x1, FIRE_SHEET.y, FIRE_SHEET.h, 0, FIRE_SHEET);
       },
     },
@@ -582,7 +582,7 @@ registerCardScene(DEVILS_DEAL_CARD, (k) => {
   light.pivot = [DEVIL.x, H];
   deal.pivot = [DEAL.x, DEAL.y - 60];
   let flick = 0;
-  const fire = fireLive({ ...FIRE_SHEET, period: 3.6, res: 0.45, gain: () => 0.92 + flick * 0.12 });
+  const fire = fireLive({ ...FIRE_SHEET, period: 3.6, res: 0.3, gain: () => 0.92 + flick * 0.12 });
   const fx = liveAll(
     embersLive({ x: W / 2, y: H - 20, w: W, h: 420, n: 26, wind: 6 }),
     embersLive({ x: LAVA.x, y: LAVA.y - 40, w: 120, h: 220, n: 10, col: RED }),

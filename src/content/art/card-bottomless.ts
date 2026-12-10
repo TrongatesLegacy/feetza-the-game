@@ -32,15 +32,15 @@ const RIM: [P, P, P, P] = [
 ];
 /** Where the shaft's walls run to (the vanishing point, deep in the light), and how fast they close in. */
 const V: P = [280, 196];
-const KD = 0.5;
+const KD = 0.75;
 /** The cardboard's thickness at the rim. */
 const WALL = 6;
 /** How much the pizzas' tops are squashed (the box is seen from above, a little in front). */
 const SQ = 0.7;
 /** The pizzas: N of them on a spiral, one every STEP deep, the top one at D0. */
-const N = 9;
+const N = 11;
 const D0 = 0.3;
-const STEP = 0.62;
+const STEP = 0.55;
 /** Turn round the spiral per pizza (radians). */
 const TURN = 1.4;
 const PIZZA = 'pepperoni';
@@ -65,10 +65,10 @@ const OPEN_W = INNER[2][0] - INNER[3][0];
 function pizzaAt(d: number): { x: number; y: number; w: number } {
   const s = sAt(d);
   const th = 0.6 + ((d - D0) / STEP) * TURN;
-  const rad = OPEN_W * 0.29 * s;
+  const rad = OPEN_W * 0.34 * s;
   const cx = V[0] + ((INNER[0][0] + INNER[1][0] + INNER[2][0] + INNER[3][0]) / 4 - V[0]) * s;
   const cy = V[1] + ((INNER[0][1] + INNER[1][1] + INNER[2][1] + INNER[3][1]) / 4 - V[1]) * s;
-  return { x: cx + Math.cos(th) * rad, y: cy + Math.sin(th) * rad * SQ, w: OPEN_W * 0.38 * s };
+  return { x: cx + Math.cos(th) * rad, y: cy + Math.sin(th) * rad * SQ, w: OPEN_W * 0.32 * s };
 }
 const depthOf = (j: number) => D0 + j * STEP;
 
@@ -270,27 +270,13 @@ function box(ctx: Ctx, r: R): void {
     const b = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
     board(ctx, r, path, b, mix('#2a160a', CARD, w.lit * 0.75));
   }
-  // box rim under box rim: at every pizza's depth the board's edge, lit on its lip, its shadow under it
-  for (let j = 0; j < 18; j++) {
-    const d = depthOf(j) + STEP * 0.5;
-    const q = INNER.map((p) => down(p, d));
-    const s = sAt(d);
-    ctx.strokeStyle = rgba('#1a0c04', 0.55);
-    ctx.lineWidth = 3.2 * s;
-    polyPath(q.map((p) => [p[0], p[1] + 1.6 * s]))(ctx);
-    ctx.stroke();
-    ctx.strokeStyle = rgba('#f0c890', 0.5);
-    ctx.lineWidth = 1.4 * s;
-    polyPath(q)(ctx);
-    ctx.stroke();
-  }
   // down the shaft, band by band: the lamp's light falling off into shadow the deeper it goes, then the gold of the
   // deep taking over towards its far end
   ctx.save();
   for (let j = 0; j < 40; j++) {
     const d0 = j * 0.36;
     const d1 = d0 + 0.36;
-    const a = Math.min(0.9, 0.1 + d0 * 0.2) * (1 - smoothstep(7, 14, d0) * 0.6);
+    const a = Math.min(0.92, 0.22 + d0 * 0.3) * (1 - smoothstep(8, 16, d0) * 0.55);
     ctx.fillStyle = rgba('#120802', a);
     ctx.beginPath();
     polyTo(ctx, INNER.map((p) => down(p, d0)));
@@ -304,6 +290,20 @@ function box(ctx: Ctx, r: R): void {
   glowAt(ctx, V[0], V[1], 46, '#ffe7a0', 0.9);
   glowAt(ctx, V[0], V[1], 18, '#ffffff', 1);
   ctx.restore();
+  // box rim under box rim: at every pizza's depth the board's edge, lit on its lip, its shadow under it
+  for (let j = 0; j < 26; j++) {
+    const d = depthOf(j) + STEP * 0.5;
+    const q = INNER.map((p) => down(p, d));
+    const s = sAt(d);
+    ctx.strokeStyle = rgba('#1a0c04', 0.55);
+    ctx.lineWidth = 3.2 * s;
+    polyPath(q.map((p) => [p[0], p[1] + 1.6 * s]))(ctx);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#ffd890', 0.85 * Math.sqrt(s));
+    ctx.lineWidth = 1.4 * s;
+    polyPath(q)(ctx);
+    ctx.stroke();
+  }
   // the rim: the board's four cut edges, lit on the lamp's side, the gold from below on their inner lips
   const rimPath = (c: Ctx) => {
     c.beginPath();

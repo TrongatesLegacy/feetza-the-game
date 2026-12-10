@@ -39,7 +39,7 @@ const SURF = 322;
 /** The head's middle (card units) and the carving's scale (card units a metre). */
 const HC = { x: 270, y: 228 };
 const KS = 340;
-const TINA = { x: 418, y: 158, w: 128 };
+const TINA = { x: 372, y: 150, w: 134 };
 /** The mouth (card units): its corners, the top of the upper jaw's arch, the bottom of the lower's. */
 const MOUTH = { l: 156, r: 384, y: 238, top: 180, bot: 302 };
 
@@ -537,6 +537,13 @@ function underWater(ctx: Ctx): void {
   g.addColorStop(1, rgba('#04101e', 0.94));
   ctx.fillStyle = g;
   ctx.fillRect(-24, SURF, W + 48, H - SURF + 24);
+  // (lost in the deep well before the card's foot, so its lunge never lifts a cut edge into view)
+  ctx.globalCompositeOperation = 'destination-out';
+  const f = ctx.createLinearGradient(0, H - 170, 0, H - 50);
+  f.addColorStop(0, rgba('#000000', 0));
+  f.addColorStop(1, rgba('#000000', 1));
+  ctx.fillStyle = f;
+  ctx.fillRect(-24, H - 170, W + 48, 200);
   ctx.restore();
 }
 
@@ -545,7 +552,7 @@ function surfaceSheet(ctx: Ctx, r: R): void {
   // the surface seen from just above: a bright sheet with long glints on it, its near edge a line of light
   const sheet = ctx.createLinearGradient(0, SURF - 6, 0, SURF + 8);
   sheet.addColorStop(0, rgba('#c8f0ff', 0));
-  sheet.addColorStop(0.45, rgba('#c8f0ff', 0.75));
+  sheet.addColorStop(0.45, rgba('#c8f0ff', 0.45));
   sheet.addColorStop(1, rgba('#5ab0d4', 0));
   ctx.fillStyle = sheet;
   ctx.fillRect(-24, SURF - 6, W + 48, 14);
@@ -846,7 +853,7 @@ registerCardScene(APEX_CARD, (k) => {
         drive = 1 - ease(v) + Math.sin(v * Math.PI * 2) * 0.12 * (1 - v);
       }
       const rot = Math.sin(t * 0.8) * 0.01 + drive * 0.015;
-      const dy = -drive * 22;
+      const dy = -drive * 40;
       for (const s of [sh, up, jw]) {
         s.rotation = rot;
         s.y = dy;

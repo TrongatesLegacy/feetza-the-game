@@ -34,7 +34,7 @@ const ANGEL = { x: 226, y: 148, w: 160 };
 const BABY = { x: 432, y: 282, w: 104 };
 /** The wings' shoulders (either side of the angel pie) and their span. */
 const SHOULDER = 68;
-const SPAN = 86;
+const SPAN = 104;
 /** How high the wings are raised (radians). */
 const LIFT = 0.58;
 const LIGHT = '#fff2c8';
