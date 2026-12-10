@@ -31,7 +31,9 @@ import { setupOf } from '../data/meta';
 import { GOLDEN_MENU, GOLDEN_BY_ID, boughtActs, type GoldenDef } from '../data/goldenMenu';
 import { Setup, type RunActData } from '../effects';
 import { goldenText } from '../game/shopText';
-import type { GoldenItem, ShopCard, ShopOffer, ShopPizza, ShopState, SlotSymbol, SlotsResult, YourTopping } from '../ui/shopTypes';
+import type { EmptySlot, GoldenItem, ShopCard, ShopOffer, ShopPizza, ShopState, SlotSymbol, SlotsResult, YourTopping } from '../ui/shopTypes';
+import { CAP_SOURCE } from '../effects/ledger';
+import { readSource } from '../effects/source';
 import type { PickOption } from '../ui/pickWindows';
 import type { FootState } from './foot';
 import type { Game } from './game';
@@ -456,6 +458,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
       coins: r.coins,
       crusts: save.crusts,
       cards,
+      empty: this.emptySlots(),
       rerollLabel: `${this.restockOpen() ? 'RESTOCK' : 'REROLL'} · ${this.g.freeRerollsLeft > 0 ? `${this.g.freeRerollsLeft} free` : this.rerollCost()}`,
       // (nothing left to reroll once every card on the counter has been bought)
       canReroll: (sh.cards.some((u) => !sh.sold.has(u.id)) || this.restockOpen()) && (this.g.freeRerollsLeft > 0 || r.coins >= this.rerollCost()),
@@ -781,6 +784,41 @@ export class Shop<F extends FootState, P extends PizzaState> {
     this.pickDeed(sh.cards, sh.free, sh.sold);
     this.pickClearance(sh.cards, sh.free, sh.sold);
     this.refresh();
+  }
+
+  /**
+   * The slots this shop's deal left empty, each with its cause (Tron, 2026-12-10: the row always shows the shop's
+   * whole number of slots). The shop's slots are its usual cards (usualCards: the Pizzeria's Indecisive Chef), what
+   * adds cards (Extra Shelf, Premium Menu) and Mac & Cheese's one-use extra. A slot is empty when something takes a
+   * card away (the ledger's cardDelta, its negative parts: Exclusive Menu's two, Discount Bin's one), when the extra
+   * one-use card had none free to deal, or when the pool ran dry (every topping still dealable already on the shelf).
+   * A bought card keeps its slot (sold). Boss loot deals what it deals: no empty slots.
+   */
+  emptySlots(): EmptySlot[] {
+    const sh = this.cur;
+    const r = this.g.run;
+    if (!sh || sh.bossReward) return [];
+    const parts = (r.ledger?.resolved?.breakdown.cardDelta?.parts ?? []).filter((p) => p.source !== CAP_SOURCE);
+    const adds = Math.round(parts.reduce((n, p) => n + Math.max(0, p.share), 0));
+    const slots = usualCards() + adds + Math.max(0, r.stats.extraConsumable);
+    const dealt = sh.cards.filter((u) => !u.lateMenu).length;
+    let missing = Math.max(0, slots - dealt);
+    const out: EmptySlot[] = [];
+    // (what takes cards away, the most first)
+    for (const p of parts.filter((q) => q.share < 0).sort((a, b) => a.share - b.share)) {
+      const s = readSource(p.source);
+      const u = s.s === 'topping' ? UPGRADE_BY_ID[s.id] : undefined;
+      const n = Math.round(-p.share);
+      for (let i = 0; i < n && missing > 0; i++, missing--) out.push({ icon: u?.icon ?? '🃏', title: u?.name ?? 'Fewer cards', why: `${u?.name ?? 'A rule'}: ${n} fewer card${n === 1 ? '' : 's'} a shop`, bar: `${n} FEWER` });
+    }
+    // (the one-use extra with none free to deal, then a pool run dry)
+    const extra = r.stats.extraConsumable;
+    const oneUse = sh.cards.filter((u) => kindOf(u) === UpgradeKind.Consumable).length;
+    for (; missing > 0 && extra > 0 && oneUse < extra; missing--) out.push({ icon: '🧀', title: 'No one-use card', why: 'Mac & Cheese: no one-use card free to deal', bar: 'NONE FREE' });
+    // (or a slot added in this shop, Extra Shelf bought here: the next deal fills it)
+    const dry = r.dealable(sh.cards.map((u) => u.id)).filter((u) => !u.lateMenu).length === 0;
+    for (; missing > 0; missing--) out.push(dry ? { icon: '🃏', title: 'Shelf bare', why: 'Nothing left to deal: every topping you can buy is here', bar: 'NONE LEFT' } : { icon: '🃏', title: 'New slot', why: 'A new slot: a reroll or the next shop deals its card', bar: 'NEXT DEAL' });
+    return out;
   }
 
   /** The machine stands in the counter's third slot: shown when the counter dealt no special (or enhanced) pizza. */

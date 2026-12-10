@@ -289,3 +289,36 @@
 @container (max-width: 900px) {
   .pickwin .pick-cards .card > .ptext { min-height: 9em; }
 }
+
+/* an empty slot in the shop's toppings row (emptySlotCard): a card's size and rows, greyed and quiet. Its frame a
+   plain stone-grey band, its window sunk into the card (an inset, embossed edge) holding a faint icon of what emptied
+   it, its name and one line saying why, a disabled bar in the button's slot. Nothing moves, lifts or tilts. */
+.shop2 .cards .card.empty-slot {
+  --rc: #a49a8c;
+  cursor: default;
+  background: linear-gradient(180deg, #f1ebe0, #e6ddcd);
+  box-shadow: 0 0.3em 0 rgba(42, 24, 16, 0.35), 0 0.6em 1.4em rgba(0, 0, 0, 0.25);
+}
+.shop2 .cards .card.empty-slot:hover,
+.shop2 .cards .card.empty-slot:focus-visible { transform: none; box-shadow: 0 0.3em 0 rgba(42, 24, 16, 0.35), 0 0.6em 1.4em rgba(0, 0, 0, 0.25); }
+.shop2 .card.empty-slot > .tfx::before { background: linear-gradient(135deg, #8a8070, #b4aa9a 40%, #cfc6b6 55%, #a89e8e 75%, #8a8070); animation: none; }
+.shop2 .card.empty-slot > .rarity.ttab { color: #f4efe6; -webkit-text-stroke: 0.12em #5a5048; }
+.shop2 .cards .card.empty-slot > .cwin.empty {
+  border-radius: 0.7em;
+  background: radial-gradient(ellipse at 50% 40%, #ddd4c4, #cdc2ae 70%, #c2b6a0);
+  box-shadow: inset 0 0.3em 0.7em rgba(60, 40, 20, 0.35), inset 0 -0.12em 0 rgba(255, 255, 255, 0.55), 0 0.08em 0 rgba(255, 255, 255, 0.7), 0 0 0 0.1em rgba(90, 70, 50, 0.35);
+}
+.shop2 .cards .card.empty-slot > .cwin.empty > .icon { font-size: 3.6em; line-height: 1; opacity: 0.3; filter: grayscale(1) drop-shadow(0 0.04em 0 rgba(255, 255, 255, 0.8)); }
+.shop2 .cards .card.empty-slot > .name { color: #6a5e50; }
+.shop2 .cards .card.empty-slot .desc { color: #5e5246; }
+.shop2 .cards .card.empty-slot > .slot-bar {
+  cursor: default;
+  letter-spacing: 0.08em;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  border-color: #a89c88;
+  color: #5e5246;
+  background: repeating-linear-gradient(135deg, #d6ccba 0 0.5em, #dcd3c2 0.5em 1em);
+  box-shadow: inset 0 0.14em 0.3em rgba(60, 40, 20, 0.3), 0 0 0 0.12em rgba(90, 70, 50, 0.4);
+}
+.shop2 .cards .card.empty-slot > .slot-bar:hover { transform: none; filter: none; }

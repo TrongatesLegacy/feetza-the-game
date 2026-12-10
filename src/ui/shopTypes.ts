@@ -88,6 +88,18 @@ export interface GoldenItem {
   note: string;
 }
 
+/** An empty slot in the shop's toppings row: why no card is there. */
+export interface EmptySlot {
+  /** The icon in its empty window (the topping that took the card, or the shelf's). */
+  icon: string;
+  /** Its title: what emptied it. */
+  title: string;
+  /** One short line: why (read out to a screen reader too). */
+  why: string;
+  /** Its disabled bar in the button's slot (short). */
+  bar: string;
+}
+
 export interface ShopState {
   title: string;
   sub: string;
@@ -95,6 +107,9 @@ export interface ShopState {
   coins: number;
   crusts: number;
   cards: ShopCard[];
+  /** The shop's slots this deal left empty, after its cards, each saying why (emptySlots in src/core/shop.ts): the
+   *  row shows the shop's whole number of slots, every card the same size. */
+  empty: EmptySlot[];
   rerollLabel: string;
   canReroll: boolean;
   /** Your Table's reorder mode: paid for once a shop (cost), then free there; on while it's open. */

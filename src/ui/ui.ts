@@ -13,7 +13,7 @@ import { AUTO_TOPPING_NOTE, RARITY_DEFS, Rarity, UPGRADE_KIND_DEFS, UpgradeKind,
 import { UPGRADES, UPGRADE_BY_ID } from '../content/toppingData';
 import { cardLine, cardText, type CardText } from '../game/cardText';
 import { glyph, slamPrompt } from '../systems/gamepad';
-import type { RunSummary, ShopActions, ShopCard, ShopPizza, ShopState, SlotSymbol, YourTopping } from './shopTypes';
+import type { EmptySlot, RunSummary, ShopActions, ShopCard, ShopPizza, ShopState, SlotSymbol, YourTopping } from './shopTypes';
 import { INTROS, freshBar, freshForever, pizzaThumb } from './bits';
 import { tierAttrs, tierFrame, tierGem, tierLabel } from './pizzaTier';
 import { LEGENDARY_COUNTER, boughtCard, dealCard } from './pizzaDeal';
@@ -201,6 +201,22 @@ function tcardTop(id: string, icon: string, tag: HTMLElement): HTMLElement[] {
 export function toppingWindow(id: string, icon: string, kind: HTMLElement, lvl?: HTMLElement | null): HTMLElement {
   const art = toppingArt(id, 'window');
   return h('div', { class: `cwin ${art ? 'has-art' : 'no-art'}` }, art ?? h('div', { class: 'icon' }, icon), pills(kind, lvl ?? undefined));
+}
+
+/** An empty slot in the shop's toppings row (EmptySlot, src/core/shop.ts emptySlots): a card's size and rows (tab,
+ *  window, name, text, the button's slot), greyed: its window sunk and empty but for a faint icon of what emptied it,
+ *  one line saying why, a disabled bar where BUY would be. A screen reader hears why. */
+function emptySlotCard(e: EmptySlot): HTMLElement {
+  return h(
+    'div',
+    { class: 'card tframed empty-slot dealt', role: 'note', 'aria-label': `Empty slot: ${e.why}` },
+    toppingFrame(),
+    h('div', { class: 'rarity ttab' }, 'EMPTY'),
+    h('div', { class: 'cwin no-art empty', 'aria-hidden': 'true' }, h('div', { class: 'icon' }, e.icon)),
+    h('div', { class: 'name', 'aria-hidden': 'true' }, e.title),
+    h('div', { class: 'ctext', 'aria-hidden': 'true' }, h('div', { class: 'desc' }, e.why)),
+    h('div', { class: 'btn small slot-bar', 'aria-hidden': 'true' }, e.bar),
+  );
 }
 
 /** A card's text block that needs more than its four lines is set a little smaller (the slots stay where every card
@@ -1520,6 +1536,10 @@ class UI {
         if (c.sold && !soldSeen.has(c.id)) requestAnimationFrame(() => cartPop(el));
         return el;
       });
+      // the slots this deal left empty (Exclusive Menu's two fewer, a bare shelf…): the row keeps the shop's whole number
+      // of slots, every card the same size, each empty one a quiet card saying why (no key, no hover, no tilt)
+      const empties = st.empty.map((e) => emptySlotCard(e));
+      const slots = cards.length + empties.length;
       const yoursBtn = btn('YOUR TOPPINGS', 'small cream', () => act.toppings(), { title: 'Every topping you have, its level, and when used ones come back', 'aria-label': `Your toppings: ${st.yours.filter((y) => y.back === null).length}` });
       const reroll = btn(st.rerollLabel, 'yellow small', () => act.reroll(), { 'data-pad': 'y' });
       reroll.disabled = !st.canReroll;
@@ -1534,7 +1554,7 @@ class UI {
           // your toppings beside the reroll: what you have, next to what's on offer
           h('div', { class: 'sec-btns' }, yoursBtn, reroll),
         ),
-        h('div', { class: `cards${cards.length > 4 ? ' row' : ''}${cards.length > 5 ? ' many' : ''}` }, ...cards),
+        h('div', { class: `cards${slots > 4 ? ' row' : ''}${slots > 5 ? ' many' : ''}` }, ...cards, ...empties),
       );
       // table strip
       const ro = st.reorder;
