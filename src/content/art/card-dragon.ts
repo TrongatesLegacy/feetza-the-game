@@ -22,7 +22,7 @@
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { embersLive, liveAll, loopRate } from '../../art/scene/cardLive';
 import { billows, fireJet, fireRow } from '../../art/scene/fx';
-import { SPLIT, glowAt, glowFast } from '../../art/scene/kit';
+import { SPLIT, glowFast } from '../../art/scene/kit';
 import { burnSweep, charOf, crumbler } from '../../art/scene/burn';
 import { type FlyerSpec, breathAt, flyer, glideAt } from '../../art/scene/flyers';
 import { type FarFire, type Ground, farFires, farRidges, groundY, groundZ, land, scatterFires, skyLight, spires, wideSky } from '../../art/scene/world';
@@ -317,7 +317,7 @@ function skelImg(): HTMLCanvasElement {
 let charCache: { char: HTMLCanvasElement; embers: HTMLCanvasElement } | null = null;
 const footChar = () => (charCache ??= charOf(footImg(), { seed: 5, form: 1.2, light: [-0.7, -0.7] }));
 let skelCharCache: { char: HTMLCanvasElement; embers: HTMLCanvasElement } | null = null;
-const skelChar = () => (skelCharCache ??= charOf(skelImg(), { seed: 9, cell: 6, form: 0.75, light: [-0.7, -0.7] }));
+const skelChar = () => (skelCharCache ??= charOf(skelImg(), { seed: 9, cell: 6, form: 0.95, light: [-0.7, -0.7] }));
 
 // ——— the breath ———
 
@@ -532,7 +532,7 @@ registerCardScene(DRAGON_CARD, (k) => {
         const b = breathAt(f.breath, u);
         flyer(ctx, g.x, g.y, g.s, (u * f.beats) % 1, { ...f, face: g.face, bank: g.bank, breath: b, breathPh: (u * nJet) % 1 });
         // where its breath lands on the plain: a flare on the ground
-        if (b > 0) glowAt(ctx, g.x + g.face * 70 * g.s, HORIZON + 6, 50 * g.s, '#ff8a2a', 0.5 * b, 0.4);
+        if (b > 0) glowFast(ctx, g.x + g.face * 70 * g.s, HORIZON + 6, 40 * g.s, '#ff8a2a', 0.45 * b);
       }
       ctx.restore();
       // ——— Bob
@@ -578,23 +578,29 @@ registerCardScene(DRAGON_CARD, (k) => {
         // (coming out of the haze: its colour over him, clearing as he comes on)
         const hz = coming ? 1 : 1 - sstep(0, 0.14, u);
         if (hz > 0.01) {
-          ctx.globalAlpha = hz * 0.85;
+          ctx.globalAlpha = alpha * hz * 0.85;
           ctx.drawImage(hazeOf(footCv), box.x, box.y, box.w, box.h);
-          ctx.globalAlpha = 1;
+          ctx.globalAlpha = alpha;
         }
       }
       else if (u < T.flake[0]) burnSweep(ctx, footCv, charSet, box, sstep(T.burn[0], T.burn[1], u), { dir: HEAT_DIR, glow: glow * (1 - sstep(T.burn[1], T.flake[0], u) * 0.4) });
-      else if (u < T.dust[0]) {
+      else if (u < T.dust[0] && !coming) {
         // the skeleton under the char, glowing in its cracks; the char flaking off it
         ctx.drawImage(sk.img, box.x, box.y, box.w, box.h);
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = Math.min(1, glow * 1.3);
         ctx.drawImage(ske.img, box.x, box.y, box.w, box.h);
+        // (the char's own embers, dying as it flakes away)
+        const kf = sstep(T.flake[0], T.flake[1], u);
+        ctx.globalAlpha = glow * (1 - kf);
+        ctx.drawImage(che.img, box.x, box.y, box.w, box.h);
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;
-        flake.draw(ctx, box, sstep(T.flake[0], T.flake[1], u));
-      } else if (u < T.dust[1] + 0.02) dust.draw(ctx, box, sat((u - T.dust[0]) / (T.dust[1] - T.dust[0])));
+        flake.draw(ctx, box, kf);
+      }
       ctx.restore();
+      // the skeleton crumbling where he stood (it runs on while the next one comes out of the haze)
+      if (u >= T.dust[0] && u < T.dust[1] + 0.02) dust.draw(ctx, FB, sat((u - T.dust[0]) / (T.dust[1] - T.dust[0])));
       // the ash he leaves where he stood: heaping as he falls, then blowing away before the next one is up
       const ash = sstep(T.dust[0] + 0.03, T.dust[1], u) * (1 - sstep(0.965, 0.998, u));
       if (ash > 0) ashHeap(ctx, ash);

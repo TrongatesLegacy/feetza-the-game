@@ -191,4 +191,4 @@ async function run(): Promise<Record<string, unknown>> {
 
 void run()
   .catch((e: unknown) => ({ error: String((e as Error)?.stack ?? e) }))
-  .then((out) => fetch('/__cardloop/out', { method: 'POST', body: JSON.stringify({ id, ...out }) }));
+  .then((out) => fetch('/__cardloop/out', { method: 'POST', body: JSON.stringify({ id, seq: q.get('seq'), ...out }) }));

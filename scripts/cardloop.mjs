@@ -33,6 +33,14 @@ const argv = process.argv.slice(2);
 const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 const STATE = join(ROOT, '.cache/cardloop/state.json');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** A file's modified time (0 if it went between the listing and the look: an editor's temp file). */
+const mtime = (f) => {
+  try {
+    return statSync(f).mtimeMs;
+  } catch {
+    return 0;
+  }
+};
 /** Saves here repaint the card. */
 const WATCHED = [join(ROOT, 'src'), join(ROOT, 'public/art')];
 
@@ -87,7 +95,7 @@ if (argv.includes('--next')) {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const f = join(d, e.name);
       if (e.isDirectory()) walk(f);
-      else newest = Math.max(newest, statSync(f).mtimeMs);
+      else newest = Math.max(newest, mtime(f));
     }
   };
   for (const d of WATCHED) if (existsSync(d)) walk(d);
@@ -135,7 +143,7 @@ async function shutdown(code = 0) {
     await Promise.race([new Promise((r) => chrome.once('exit', r)), sleep(3000)]);
     if (chrome.exitCode === null && chrome.signalCode === null) chrome.kill('SIGKILL');
   }
-  await vite?.close().catch(() => {});
+  await Promise.race([vite?.close().catch(() => {}), sleep(3000)]);
   if (profileDir) rmSync(profileDir, { recursive: true, force: true });
   const s = readState();
   if (s?.pid === process.pid) rmSync(STATE, { force: true });
@@ -173,7 +181,9 @@ let timer = null;
 let again = false;
 /** --at: the moment shown at full size (a --next can move it). */
 let at = arg('--at') ?? '';
-const pageUrl = () => `${url}__cardloop?id=${encodeURIComponent(id)}&frames=${frames}${arg('--only') ? `&only=${encodeURIComponent(arg('--only'))}` : ''}${at ? `&at=${at}` : ''}&noPacks&noArtCache`;
+/** Each page load's number: its set comes back with it, and a set from a load older than the latest is dropped. */
+let seq = 0;
+const pageUrl = () => `${url}__cardloop?id=${encodeURIComponent(id)}&seq=${++seq}&frames=${frames}${arg('--only') ? `&only=${encodeURIComponent(arg('--only'))}` : ''}${at ? `&at=${encodeURIComponent(at)}` : ''}&noPacks&noArtCache`;
 /** Files saved since this time are sent fresh on the next load. */
 let scanned = Date.now();
 
@@ -191,7 +201,7 @@ function repaint() {
       for (const e of readdirSync(d, { withFileTypes: true })) {
         const f = join(d, e.name);
         if (e.isDirectory()) walk(f);
-        else if (statSync(f).mtimeMs >= since - 1000) for (const m of vite.moduleGraph.getModulesByFile(f) ?? []) vite.moduleGraph.invalidateModule(m);
+        else if (mtime(f) >= since - 1000) for (const m of vite.moduleGraph.getModulesByFile(f) ?? []) vite.moduleGraph.invalidateModule(m);
       }
     };
     for (const d of WATCHED) if (existsSync(d)) walk(d);
@@ -200,6 +210,8 @@ function repaint() {
 }
 
 function report(body) {
+  // (a page loaded before the latest save: its pictures are out of date)
+  if (Number(body.seq) !== seq) return;
   const ms = Date.now() - changedAt;
   pending = false;
   if (body.error) {
@@ -244,10 +256,17 @@ vite = await createServer({
             return res.end(html);
           }
           if (u.pathname === '/__cardloop/out' && req.method === 'POST') {
-            const chunks = [];
-            for await (const c of req) chunks.push(c);
-            res.end('ok');
-            return report(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+            // (a bad post is reported, never the end of the loop)
+            try {
+              const chunks = [];
+              for await (const c of req) chunks.push(c);
+              res.end('ok');
+              report(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+            } catch (e) {
+              if (!res.writableEnded) res.end('bad');
+              console.error(`  couldn't take the page's pictures: ${e.message}`);
+            }
+            return;
           }
           if (u.pathname === '/__cardloop/next') {
             // (painted, or being painted, from a save at least this new: wait for that; else paint again now)
@@ -262,7 +281,11 @@ vite = await createServer({
             }
             if (pending || changedAt < since) {
               waiters.push((t) => res.end(t));
-              if (!pending) repaint();
+              // (saved after the paint under way started: paint again now; its set, a load behind, is dropped)
+              if (changedAt < since) {
+                pending = false;
+                repaint();
+              }
               return;
             }
             return res.end(lastReport);
@@ -316,6 +339,7 @@ send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 900, deviceSca
 send('Page.navigate', { url: pageUrl() });
 console.log(`Card loop for ${id}: Vite ${url} (cache .cache/cardloop/vite), Chrome CDP ${cdpPort}. Pictures in ${relative(ROOT, outDir) || '.'}/.${once ? '' : ' Save to repaint; npm run cardloop -- --next waits for a save\'s pictures; --stop or Ctrl-C ends it.'}`);
 
+if (once) setTimeout(() => (console.error('No pictures after 120 s: giving up.'), void shutdown(1)), 120_000).unref();
 if (!once) {
   // a save under src/ or the textures: reload the page
   vite.watcher.on('all', (_e, file) => {

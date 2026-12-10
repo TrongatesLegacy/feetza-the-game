@@ -11,8 +11,8 @@
 // - `land(kind)`: the ground from the horizon to the frame's foot: 'scorched' (charred earth to the horizon, cracks
 //   glowing with fire, ash drifts, burnt stumps, fires and smoke columns far off), 'plains' (grass and earth in
 //   bands, tree lines), 'sea' (swells compressing to the horizon, the light's glitter path).
-// - `farFires` / `farFiresLive`: fires burning across the land, each a flicker of flame, its glow on the ground and a
-//   column of smoke leaning with the wind; periodic, so a live layer loops seamlessly.
+// - `farFires`: fires burning across the land, each a flicker of flame, its glow on the ground and a column of smoke
+//   leaning with the wind; periodic, so a live layer drawing it at t / its period loops seamlessly.
 
 import { vnoise } from '../style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../util';
@@ -684,6 +684,8 @@ export function scatterFires(r: R, n: number, z0 = 2, z1 = 20, spread = 2.2): Fa
   });
 }
 
+let fireSmoke: HTMLCanvasElement[] | null = null;
+
 /**
  * Fires burning across the land, at `ph` (0…1, periodic: a live layer draws it at t / its period): each a
  * few flames (fireJet's billows rising), its glow on the ground round it, and a column of smoke rising from it,
@@ -692,7 +694,8 @@ export function scatterFires(r: R, n: number, z0 = 2, z1 = 20, spread = 2.2): Fa
 export function farFires(ctx: Ctx, g: Ground, fires: FarFire[], ph: number, o: { air: Air; wind?: number; smoke?: number; scale?: number } = { air: { color: '#c8542a', far: 0.8 } }): void {
   const sc = o.scale ?? 1;
   const wind = o.wind ?? 0.4;
-  const smoke = billows('#1a0e0c', true);
+  const smoke = (fireSmoke ??= billows('#1a0e0c', true));
+  const a0 = ctx.globalAlpha;
   for (let i = 0; i < fires.length; i++) {
     const f = fires[i];
     const x = groundX(g, f.u, f.z);
@@ -704,18 +707,15 @@ export function farFires(ctx: Ctx, g: Ground, fires: FarFire[], ph: number, o: {
       for (let j = 0; j < 7; j++) {
         const p = (ph + j / 7 + i * 0.13) % 1;
         const rad = s * (14 + p * 46);
-        ctx.globalAlpha = 0.42 * (o.smoke ?? 1) * Math.min(1, p / 0.15) * (1 - p) * fade;
+        ctx.globalAlpha = a0 * 0.42 * (o.smoke ?? 1) * Math.min(1, p / 0.15) * (1 - p) * fade;
         ctx.drawImage(smoke[(i + j) % 4], x + wind * p * p * s * 260 - rad, y - s * 20 - p * s * 220 - rad, rad * 2, rad * 2);
       }
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = a0;
     }
-    // its glow on the ground, flickering
+    // its glow on the ground and round it, flickering (glowFast: a gradient painted once, as this runs every frame)
     const fl = 0.8 + 0.2 * Math.sin((ph * 7 + i * 0.37) * Math.PI * 2);
-    glowAt(ctx, x, y, s * 70, '#ff6a1a', 0.35 * fade * fl, 0.4);
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    glowFast(ctx, x, y, s * 50, '#ff6a1a', 0.3 * fade * fl);
     glowFast(ctx, x, y - s * 14, s * 34, '#ff8a2a', 0.35 * fade * fl);
-    ctx.restore();
     // the flames
     fireJet(ctx, x, y, -Math.PI / 2 + Math.sin(i * 3.1) * 0.2 - wind * 0.15, s * 46 * fl, s * 18, s * 6, (ph * 2 + i * 0.29) % 1, { n: 7, a: 0.9 * fade, stretch: 1.6, seed: 5 + i });
   }

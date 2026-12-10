@@ -148,7 +148,7 @@ function scratch(i: number, w: number, h: number): [Img, Ctx] {
 export interface SweepOpts {
   /** The way the heat travels across it (image space; default from the top left). */
   dir?: [number, number];
-  /** How wide the front's band of heat is (a fraction of the sweep, default 0.22). */
+  /** How wide the front's band of heat is (a fraction of the sweep, default 0.3; at least 0.02). */
   band?: number;
   /** How much the embers glow (0…1; live code pulses it). */
   glow?: number;
@@ -171,7 +171,7 @@ export function burnSweep(ctx: Ctx, base: Img, ch: { char: Img; embers: Img }, b
   // the sweep runs from the corner the heat comes from to the far one
   const p0 = Math.min(0, dx * W) + Math.min(0, dy * H);
   const p1 = Math.max(0, dx * W) + Math.max(0, dy * H);
-  const band = o.band ?? 0.3;
+  const band = Math.max(0.02, o.band ?? 0.3);
   const front = p0 + (p1 - p0) * (-band + k * (1 + band * 2));
   const bw = (p1 - p0) * band;
   const grad = (g: Ctx, stops: [number, string][]) => {
@@ -338,11 +338,14 @@ export function crumbler(img: Img, o: CrumbleOpts = {}): { draw(ctx: Ctx, box: {
       if (k >= 1) return;
       const sx = box.w / W;
       const sy = box.h / H;
+      const a0 = ctx.globalAlpha;
       ctx.save();
       // pieces still in place (cracked apart, a hair), then the ones on the wind, then their dust
       for (const f of flakes) {
         const t = (k - f.delay) / life;
         if (t >= 1) continue;
+        // (each flake from full: the last one's fade doesn't carry over)
+        ctx.globalAlpha = a0;
         const cx = box.x + (f.sx + f.sw / 2) * sx;
         const cy = box.y + (f.sy + f.sh / 2) * sy;
         if (t <= 0) {
@@ -357,7 +360,7 @@ export function crumbler(img: Img, o: CrumbleOpts = {}): { draw(ctx: Ctx, box: {
         const x = cx + wx * sx * f.vx * e + Math.sin(f.ph + t * 7) * 3 * sx;
         const y = cy + wy * sy * f.vy * e + t * t * 18 * sy;
         const s = 1 - t * 0.75;
-        ctx.globalAlpha = (1 - t) ** 1.3;
+        ctx.globalAlpha = a0 * (1 - t) ** 1.3;
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(f.spin * t);
@@ -365,12 +368,12 @@ export function crumbler(img: Img, o: CrumbleOpts = {}): { draw(ctx: Ctx, box: {
         ctx.restore();
         // its dust, trailing behind it and spreading
         const dr = (9 + t * 46) * sx;
-        ctx.globalAlpha = 0.85 * Math.sin(t * Math.PI);
+        ctx.globalAlpha = a0 * 0.85 * Math.sin(t * Math.PI);
         ctx.drawImage(puff, x - wx * sx * 0.06 * t - dr, y - dr * 0.6, dr * 2, dr * 1.4);
       }
       // the embers: a few flakes still glowing as they go
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = a0;
       for (const f of flakes) {
         if (!f.glow) continue;
         const t = (k - f.delay) / life;
