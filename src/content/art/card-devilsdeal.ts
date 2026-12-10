@@ -205,7 +205,7 @@ function devil(ctx: Ctx): void {
     }
     underlight(ctx, 60, 340, 0.55);
   });
-  rim(ctx, coat, 0.5, 4, '#ff7a3a');
+  rim(ctx, coat, 0.85, 6, '#ff7a3a');
   // the neck, in his own shadow under the jaw
   const neck: PathFn = (c) => {
     c.beginPath();
@@ -339,9 +339,9 @@ function hellfire(ctx: Ctx, r: R): void {
   }
   // the flames: far ones low and soft, near ones tall with a hot heart
   for (const [n, hMin, hMax, blur, cols] of [
-    [12, 60, 110, 4, ['#8a1a0a', '#d8401a', '#ff8a2a']],
-    [10, 90, 170, 2.5, ['#c8301a', '#ff7a1c', '#ffd060']],
-    [7, 110, 190, 1.2, ['#ff6a1a', '#ffb03a', '#fff4c8']],
+    [12, 60, 110, 7, ['#8a1a0a', '#d8401a', '#ff8a2a']],
+    [10, 90, 170, 4.5, ['#c8301a', '#ff7a1c', '#ffd060']],
+    [7, 110, 190, 2.5, ['#ff6a1a', '#ffb03a', '#fff4c8']],
   ] as const) {
     ctx.filter = `blur(${blur}px)`;
     for (let i = 0; i < n; i++) {
@@ -386,6 +386,8 @@ export const DEVILS_DEAL_CARD: CardSceneSpec = {
       draw(ctx, r) {
         parlour(ctx, r, { lit: [DEVIL.x, 330], glow: '#ff5a2a', glowA: 0.3, rail: null });
         glowAt(ctx, W / 2, H + 60, 460, RED, 0.45, 0.6);
+        // (the fire's glow on the wall behind his shoulders: his silhouette stands off it)
+        glowAt(ctx, DEVIL.x, DEVIL.y + 150, 280, '#ff5a2a', 0.35, 0.55);
       },
     },
     {
@@ -488,7 +490,7 @@ registerCardScene(DEVILS_DEAL_CARD, (k) => {
       const b = Math.sin(t * 0.9);
       dv.scaleX = 1 + b * 0.008;
       dv.scaleY = 1 + b * 0.014;
-      dv.rotation = Math.sin(t * 0.45) * 0.012;
+      dv.rotation = Math.sin(t * 0.45) * 0.028;
       ey.scaleX = dv.scaleX;
       ey.scaleY = dv.scaleY;
       ey.rotation = dv.rotation;

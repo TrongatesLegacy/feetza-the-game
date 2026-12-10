@@ -209,7 +209,7 @@ export function toppingWindow(id: string, icon: string, kind: HTMLElement, lvl?:
 function emptySlotCard(e: EmptySlot): HTMLElement {
   return h(
     'div',
-    { class: 'card tframed empty-slot dealt', role: 'note', 'aria-label': `Empty slot: ${e.why}` },
+    { class: 'card tframed empty-slot dealt', role: 'note', 'aria-label': `Empty slot. ${e.title}: ${e.why}` },
     toppingFrame(),
     h('div', { class: 'rarity ttab' }, 'EMPTY'),
     h('div', { class: 'cwin no-art empty', 'aria-hidden': 'true' }, h('div', { class: 'icon' }, e.icon)),

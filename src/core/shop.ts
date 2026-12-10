@@ -809,12 +809,12 @@ export class Shop<F extends FootState, P extends PizzaState> {
       const s = readSource(p.source);
       const u = s.s === 'topping' ? UPGRADE_BY_ID[s.id] : undefined;
       const n = Math.round(-p.share);
-      for (let i = 0; i < n && missing > 0; i++, missing--) out.push({ icon: u?.icon ?? '🃏', title: u?.name ?? 'Fewer cards', why: `${u?.name ?? 'A rule'}: ${n} fewer card${n === 1 ? '' : 's'} a shop`, bar: `${n} FEWER` });
+      for (let i = 0; i < n && missing > 0; i++, missing--) out.push({ icon: u?.icon ?? '🃏', title: u?.name ?? 'Fewer cards', why: `Deals ${n} fewer card${n === 1 ? '' : 's'} every shop`, bar: 'NO CARD' });
     }
     // (the one-use extra with none free to deal, then a pool run dry)
     const extra = r.stats.extraConsumable;
     const oneUse = sh.cards.filter((u) => kindOf(u) === UpgradeKind.Consumable).length;
-    for (; missing > 0 && extra > 0 && oneUse < extra; missing--) out.push({ icon: '🧀', title: 'No one-use card', why: 'Mac & Cheese: no one-use card free to deal', bar: 'NONE FREE' });
+    for (; missing > 0 && extra > 0 && oneUse < extra; missing--) out.push({ icon: '🧀', title: 'Mac & Cheese', why: 'No one-use card free to deal this shop', bar: 'NO CARD' });
     // (or a slot added in this shop, Extra Shelf bought here: the next deal fills it)
     const dry = r.dealable(sh.cards.map((u) => u.id)).filter((u) => !u.lateMenu).length === 0;
     for (; missing > 0; missing--) out.push(dry ? { icon: '🃏', title: 'Shelf bare', why: 'Nothing left to deal: every topping you can buy is here', bar: 'NONE LEFT' } : { icon: '🃏', title: 'New slot', why: 'A new slot: a reroll or the next shop deals its card', bar: 'NEXT DEAL' });

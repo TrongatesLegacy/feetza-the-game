@@ -34,7 +34,7 @@ import { warmSide } from './cardShop';
 
 /** The water's surface. */
 const SURF = 285;
-const TINA = { x: 418, y: 150, w: 150 };
+const TINA = { x: 420, y: 172, w: 186 };
 /** The shark is drawn in its own units (snout tip at 0, 0, facing +x), placed at SHARK, turned LUNGE, SK times big. */
 const SHARK = { x: 375, y: 128 };
 const SK = 1.35;
@@ -274,7 +274,7 @@ function sharkBody(ctx: Ctx, r: R): void {
   });
   rim(ctx, body, 0.5, 3.5, '#9ad8ff');
   // the lamp's warm rim along its back, and the water's cold light up its belly (directions in its own turned units)
-  innerEdgeLit(ctx, body, '#ffd2a0', 0.55, 2.6, [0.41, -0.91]);
+  innerEdgeLit(ctx, body, '#ffd2a0', 0.85, 3.2, [0.41, -0.91]);
   innerEdgeLit(ctx, body, '#7ad0ff', 0.4, 3.5, [-0.66, 0.75]);
   // the eye: black and glossy, the room's light caught in it
   ctx.fillStyle = '#04060a';
@@ -455,7 +455,7 @@ function sea(ctx: Ctx, r: R): void {
   air.addColorStop(1, '#1c4456');
   ctx.fillStyle = air;
   ctx.fillRect(-24, -24, W + 48, SURF + 24);
-  glowAt(ctx, 40, 10, 320, '#ffb070', 0.22, 0.8);
+  glowAt(ctx, 50, 16, 380, '#ffb070', 0.38, 0.8);
   glowAt(ctx, BREAK, SURF, 300, '#3aa8e0', 0.3, 0.45);
   // mist hanging over the water, lit by both
   tex(ctx, 'smoke', (m) => {
@@ -526,7 +526,7 @@ function sea(ctx: Ctx, r: R): void {
  *  clear underneath), foam laced along its crest and streaming off down its flanks. */
 function collar(ctx: Ctx, r: R): void {
   const [x0, x1] = COLLAR;
-  const crest = (x: number) => SURF - 16 * Math.sin(((x - x0) / (x1 - x0)) * Math.PI) - 3 * Math.sin(x * 0.09);
+  const crest = (x: number) => SURF - 26 * Math.sin(((x - x0) / (x1 - x0)) * Math.PI) - 3 * Math.sin(x * 0.09);
   // the heaped water: translucent, lit from above, darker where it thickens at the waterline
   ctx.beginPath();
   ctx.moveTo(x0 - 30, SURF + 3);
@@ -539,7 +539,7 @@ function collar(ctx: Ctx, r: R): void {
   g.addColorStop(1, rgba('#2a7ab0', 0.5));
   ctx.fillStyle = g;
   ctx.fill();
-  foamLace(ctx, r, crest, x0, x1, 12, { a: 0.85, col: '#f4fcff', shadow: '#1a5a8a', seed: 13 });
+  foamLace(ctx, r, crest, x0, x1, 18, { a: 0.85, col: '#f4fcff', shadow: '#1a5a8a', seed: 13 });
   // runs of foam and water streaming down off the crest
   ctx.save();
   ctx.lineCap = 'round';
@@ -591,7 +591,13 @@ export const APEX_CARD: CardSceneSpec = {
       motion: 'sprite',
       box: { x: 200, y: 130, w: 340, h: 230 },
       draw(ctx, r) {
-        placed(ctx, () => sharkJaw(ctx, r));
+        // (a little less agape than its drawing: the jaw reads as hung from the head, its gape about 30°)
+        placed(ctx, () => {
+          ctx.translate(...HINGE);
+          ctx.rotate(-0.35);
+          ctx.translate(-HINGE[0], -HINGE[1]);
+          sharkJaw(ctx, r);
+        });
         underwater(ctx);
         refract(ctx, r);
       },
