@@ -39,27 +39,40 @@ export type CardFrame = keyof typeof CARD_FRAME;
  * quarter of that, so its props take a thinner line to read as the same ink. */
 export const CARD_LINE = 2.2;
 
-/** The full card's top that its rarity tab and its row of chips (PERMANENT, NEW, a deal) cover, in frame units: about
- * 70 on a shop card at any size (less on a wide card). A full card's subject stays below it. */
+/** The full card's clear band, in frame units (Tron, 2026-12-10): under its rarity tab and row of chips (PERMANENT,
+ * NEW, a deal: they end 40–73 units down on every shop card and the STATS pop-up) and above the text's scrim (it starts
+ * 289–360 units down: the name, text and BUY over the art from there). A full card's subject, above all a face, its
+ * eyes and mouth, and the topping's focal action, sits in this band; what's below it runs on behind the text. */
 export const CARD_TOP = 80;
-/** How far every full card's scene is moved down to clear CARD_TOP (Tron, 2026-12-10: the chips centred under the
- * tab, the art lower): its layers through its view, its focus with them; the band it leaves at the top is its first
- * layer mirrored (cardDropped). Scenes are laid out as before, from y 0. */
-export const CARD_DROP = 60;
+export const CARD_BOTTOM = 290;
 
 /** Where a card scene's subject must stay: what every card shape shows, clear of the window's frame, and on the full
- * card clear of the tab and chips above (CARD_TOP) and of the name, text and button below (from about 60% of the
- * card's height down). In frame units: a full card's layout units are CARD_DROP higher. */
+ * card the clear band (CARD_TOP to CARD_BOTTOM). In frame units. */
 export const CARD_SAFE: Record<CardFrame, Box> = {
   window: { x: 90, y: 36, w: 380, h: 228 },
-  full: { x: 130, y: CARD_TOP + 10, w: 300, h: 190 },
+  full: { x: 130, y: CARD_TOP, w: 300, h: CARD_BOTTOM - CARD_TOP },
 };
 
-/** A full card's scene moved down by CARD_DROP (registerCardScene does it to every full card): its view and focus. */
+/** A full card's scene moved down as far as its focus needs to clear the tab and chips (its focus circle's top at
+ * CARD_TOP; registerCardScene does it to every full card): its layers through its view, its focus with them. The band
+ * left at the top is its first layer mirrored, so the backdrop carries on. A scene composed for the band moves 0. */
 export function cardDropped(spec: CardSceneSpec): CardSceneSpec {
-  if (spec.frame !== 'full' || spec.dropped) return spec;
+  if (spec.frame !== 'full' || spec.drop !== undefined) return spec;
+  const drop = Math.max(0, Math.round(CARD_TOP - (spec.focus.y - spec.focus.r)));
+  if (!drop) return { ...spec, drop: 0 };
   const v = spec.view ?? { x: 0, y: 0, k: 1 };
-  return { ...spec, dropped: true, view: { ...v, y: v.y + CARD_DROP }, focus: { ...spec.focus, y: spec.focus.y + CARD_DROP } };
+  return { ...spec, drop, view: { ...v, y: v.y + drop }, focus: { ...spec.focus, y: spec.focus.y + drop } };
+}
+
+/** A full card whose focus isn't in the clear band (the content check's line): its centre outside it, or its circle's
+ *  middle half reaching under the chips or into the text. */
+export function cardBandProblem(spec: CardSceneSpec): string | null {
+  if (spec.frame !== 'full') return null;
+  const { y, r } = spec.focus;
+  if (y < CARD_TOP || y > CARD_BOTTOM) return `its focus (y ${Math.round(y)}) is outside the clear band (${CARD_TOP}–${CARD_BOTTOM})`;
+  if (y - r / 2 < CARD_TOP) return `its focus reaches under the tab and chips (top ${Math.round(y - r / 2)} < ${CARD_TOP})`;
+  if (y + r / 2 > CARD_BOTTOM) return `its focus reaches into the text (bottom ${Math.round(y + r / 2)} > ${CARD_BOTTOM})`;
+  return null;
 }
 
 export interface CardLayer extends Omit<SceneLayer, 'motion' | 'liveOnly'> {
@@ -99,8 +112,8 @@ export interface CardSceneSpec {
    * offsets and its `top` drawing are in those units too; `focus` is in the frame's.
    */
   view?: { x: number; y: number; k: number };
-  /** Moved down for the full card's tab and chips (cardDropped: set by the registry, not by a scene). */
-  dropped?: boolean;
+  /** How far it was moved down for the full card's tab and chips (cardDropped: set by the registry, not by a scene). */
+  drop?: number;
   /** The image textures its painters use (src/art/scene/texture.ts): loaded before it's painted. */
   textures?: TextureName[];
 }
@@ -113,7 +126,7 @@ export function toFrame(spec: Pick<CardSceneSpec, 'view'>, b: Box): Box {
 
 export const frameOf = (spec: Pick<CardSceneSpec, 'frame'>) => CARD_FRAME[spec.frame];
 const FULL = (spec: CardSceneSpec): Box => ({ x: 0, y: 0, ...frameOf(spec) });
-const boxOf = (spec: CardSceneSpec, l: CardLayer): Box => (l.box && !(spec.dropped && l === spec.layers[0]) ? toFrame(spec, l.box) : FULL(spec));
+const boxOf = (spec: CardSceneSpec, l: CardLayer): Box => (l.box && !(spec.drop && l === spec.layers[0]) ? toFrame(spec, l.box) : FULL(spec));
 
 /** A layer's own random stream (the same alone as in the still). */
 export const cardLayerRng = (spec: CardSceneSpec, l: CardLayer) => rng(hashStr(`card:${spec.id}:${l.id}`));
@@ -121,7 +134,7 @@ export const cardLayerRng = (spec: CardSceneSpec, l: CardLayer) => rng(hashStr(`
 function paintLayer(ctx: Ctx, spec: CardSceneSpec, l: CardLayer): void {
   // (a dropped card's first layer, its backdrop, also fills the band the drop leaves at the top: mirrored at the
   // band's edge, so it carries on without a seam)
-  if (spec.dropped && l === spec.layers[0]) {
+  if (spec.drop && l === spec.layers[0]) {
     const v = spec.view!;
     ctx.save();
     ctx.beginPath();

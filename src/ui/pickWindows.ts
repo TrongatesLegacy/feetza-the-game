@@ -6,8 +6,7 @@ import { abilityFor, abilityKindLabel, describeAbility } from '../game/abilities
 import { PEEL_BY_ID, peelThumbURL } from '../game/peels';
 import { audio } from '../systems/audio';
 import { slamPrompt } from '../systems/gamepad';
-import { btn, h, ui } from './ui';
-import { toppingArt } from './cardArt';
+import { btn, h, toppingWindow, ui } from './ui';
 
 export interface PickOption {
   u: Upgrade;
@@ -36,13 +35,12 @@ export function pickWindow(o: { title: string; rarity: Upgrade['rarity']; option
       'div',
       { class: `card ${p.u.rarity}`, tabindex: 0, role: 'button', 'aria-label': `${p.u.name}: ${p.desc}`, 'data-fk': `pick:${p.u.id}` },
       h('div', { class: 'key' }, String(i + 1)),
-      h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag),
       h('div', { class: 'rarity' }, p.u.rarity),
-      toppingArt(p.u.id, 'window') ?? h('div', { class: 'cwin no-art' }, h('div', { class: 'icon' }, p.u.icon)),
+      // (its art or icon in its window, the kind chip and the level on its top edge)
+      toppingWindow(p.u.id, p.u.icon, h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag), h('div', { class: 'lvl' }, p.lvl)),
       h('div', { class: 'name' }, p.u.name),
-      h('div', { class: 'desc' }, p.desc),
-      p.downside ? h('div', { class: 'down' }, `▼ ${p.downside}`) : null,
-      h('div', { class: 'lvl' }, p.lvl),
+      // (the text in a block of a fixed height, its lines from the top: every card's name, text and button line up)
+      h('div', { class: 'ptext' }, h('div', { class: 'desc' }, p.desc), p.downside ? h('div', { class: 'down' }, `▼ ${p.downside}`) : null),
       b,
     );
     el.addEventListener('click', () => take(p.u.id));
@@ -140,13 +138,11 @@ export function slotsPrizeWindow(o: { u: Upgrade; lvl: string; desc: string; dow
   const card = h(
     'div',
     { class: `card ${o.u.rarity} slots-card`, 'aria-label': `${o.u.name}: ${o.desc}` },
-    h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag),
     h('div', { class: 'rarity' }, o.u.rarity),
-    toppingArt(o.u.id, 'window') ?? h('div', { class: 'cwin no-art' }, h('div', { class: 'icon' }, o.u.icon)),
+    toppingWindow(o.u.id, o.u.icon, h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag), h('div', { class: 'lvl' }, o.lvl)),
     h('div', { class: 'name' }, o.u.name),
     h('div', { class: 'desc' }, o.desc),
     o.downside ? h('div', { class: 'down' }, `▼ ${o.downside}`) : null,
-    h('div', { class: 'lvl' }, o.lvl),
   );
   const add = btn('ADD IT', 'green', () => choose('add'), { 'data-pad-default': '' });
   const sell = btn(`SELL · ${o.sell} TIPS`, 'yellow', () => choose('sell'));

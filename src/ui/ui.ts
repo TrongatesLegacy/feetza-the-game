@@ -189,20 +189,30 @@ function disarmGolden(): void {
 
 const toppingFrame = (): HTMLElement => h('span', { class: 'tfx', 'aria-hidden': 'true' });
 
-/** A small topping card's top (the tip card, the Pizzeria's list): its art in a window with the kind tag on it, or
- *  its icon in the same window. */
+/** A small topping card's top (the tip card, the Pizzeria's list): its art in a window with the kind chip on its top
+ *  edge, or its icon in the same window. */
 function tcardTop(id: string, icon: string, tag: HTMLElement): HTMLElement[] {
-  const art = toppingArt(id, 'window');
-  return [h('div', { class: `cwin ${art ? 'has-art' : 'no-art'}` }, art ?? h('div', { class: 'icon' }, icon), tag)];
+  return [toppingWindow(id, icon, tag)];
 }
 
-/** A topping card's art row (src/ui/cardArt.ts): its window, framed in its rarity, the kind tag on it, holding its
- *  art or, without art, its icon. `full`: a Legendary's art fills the card (the caller lays it under everything) and
- *  this row keeps only the tag. */
-function artRow(id: string, icon: string, tag: HTMLElement | null, full: boolean): HTMLElement {
-  const art = full ? null : toppingArt(id, 'window');
-  return h('div', { class: `cwin${art ? ' has-art' : full ? ' over-art' : ' no-art'}` }, art ?? (full ? null : h('div', { class: 'icon' }, icon)), tag);
+/** A topping's art window (Common, Rare, Epic; a Legendary without art): its art, or its icon on its rarity's tint,
+ *  the kind chip and the level (NEW, LV 1 → 2, a deal) on its top edge in a row of chips (pills), centred under the
+ *  rarity tab (Tron, 2026-12-10). The shop card, the STATS pop-up, the Pizzeria's list and the pick windows. */
+export function toppingWindow(id: string, icon: string, kind: HTMLElement, lvl?: HTMLElement | null): HTMLElement {
+  const art = toppingArt(id, 'window');
+  return h('div', { class: `cwin ${art ? 'has-art' : 'no-art'}` }, art ?? h('div', { class: 'icon' }, icon), pills(kind, lvl ?? undefined));
 }
+
+/** A card's text block that needs more than its four lines is set a little smaller (the slots stay where every card
+ *  has them; F.cardTextFit lists the texts that don't fit). Measured once it's laid out. */
+export function tightenText(card: HTMLElement): void {
+  requestAnimationFrame(() => {
+    for (const b of card.querySelectorAll<HTMLElement>('.ctext')) if (b.scrollHeight > b.clientHeight + 1) b.classList.add('tight');
+  });
+}
+
+/** A full-art card's art row: empty, holding the row's place (the caller lays the art under everything). */
+const overArt = (): HTMLElement => h('div', { class: 'cwin over-art' });
 
 /** A topping's shop card as the shop deals it (NEW, its level 1 text, its price), outside a shop: the card art's
  *  dev sheet (src/devCards.ts). */
@@ -219,26 +229,27 @@ export function toppingCardSample(id: string): HTMLElement {
     ...cardTagsAndPlaque(id, u.icon, h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag), h('div', { class: 'lvl' }, 'NEW'), full, h('div', { class: 'name' }, u.name), h('div', { class: 'ctext' }, ...cardTextBlock(t, 'desc')), btn('BUY · 100', 'green small', () => {})),
   );
   if (full) el.querySelector('.cwin')?.before(toppingArt(id, 'full', { host: el }) ?? '');
+  tightenText(el);
   return el;
 }
 
 /**
- * A shop card's art row and its name, text, level line and button. On a full-art card (a Legendary with art) the kind
- * chip and the level line leave the text for a row of pills centred under the rarity tab (pills), and the name, text
- * and button pack onto the scrim at its foot. Other cards keep the kind chip on their window's frame and the level
- * line in its row, lined up with the cards beside them.
+ * A shop card's art row and its name, text and button. The kind chip and the level line (NEW, LV 1 → 2, a deal) are a
+ * row of chips centred under the rarity tab (pills): on the top edge of a card's window, or on a full-art card (a
+ * Legendary with art) over its art, its name, text and button packed onto the scrim at its foot.
  */
 function cardTagsAndPlaque(id: string, icon: string, kind: HTMLElement, lvl: HTMLElement, full: boolean, name: HTMLElement, text: HTMLElement, button: HTMLElement): HTMLElement[] {
-  if (!full) return [artRow(id, icon, kind, false), name, text, lvl, button];
-  return [artRow(id, icon, null, true), pills(kind, lvl), ...plaqued(true, name, text, button)];
+  if (!full) return [toppingWindow(id, icon, kind, lvl), name, text, button];
+  return [overArt(), pills(kind, lvl), ...plaqued(true, name, text, button)];
 }
 
-/** A full-art card's pills (Tron, 2026-12-10: no side bars): a small row centred under the rarity tab in one style
+/** A card's chips (Tron, 2026-12-10: no side bars, at the top): a small row centred under the rarity tab in one style
  *  (the cards' own small cream chips, as the pilot's): the kind (PERMANENT, ONE USE, ONCE PER RUN),
  *  NEW or the level (LV 1 → 2), and a deal (FREE, HALF PRICE…). A level line that only restates the kind (One use,
  *  back in 3 waves) reads NEW there; its full wording stays in the row's title. The scenes keep their subject below
  *  the row (CARD_TOP in src/art/scene/card.ts). */
 function pills(kind: HTMLElement, lvl?: HTMLElement): HTMLElement {
+  // (a level line that's a plain string: the pick windows' and the Pizzeria's)
   const deal = lvl?.querySelector<HTMLElement>('.ptag') ?? null;
   const lv = lvl?.firstChild?.nodeType === Node.TEXT_NODE ? (lvl.firstChild.textContent ?? '').trim() : '';
   const restates = Object.values(UPGRADE_KIND_DEFS).some((d) => d.line === lv);
@@ -1502,6 +1513,7 @@ class UI {
           ),
         );
         if (full) el.querySelector('.cwin')?.before(toppingArt(c.id, 'full', { host: el }) ?? '');
+        tightenText(el);
         el.addEventListener('click', () => !c.sold && act.buy(c.id));
         el.addEventListener('keydown', (e) => e.key === 'Enter' && !c.sold && act.buy(c.id));
         // (bought just now: its art pops)

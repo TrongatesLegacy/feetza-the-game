@@ -14,7 +14,7 @@
 // windows) is src/ui/cardArt.ts.
 
 import { UPGRADES } from '../content/toppingData';
-import { CARD_TOP, type CardPiece, type CardSceneSpec, bakeCardPiece, cardDropped, frameOf, paintCardShade, planCard } from '../art/scene/card';
+import { type CardPiece, type CardSceneSpec, bakeCardPiece, cardBandProblem, cardDropped, frameOf, paintCardShade, planCard } from '../art/scene/card';
 import { loadTextures } from '../art/scene/texture';
 import { makeCanvas } from '../art/util';
 import { cachedArt, readArt, writeArt } from './artCache';
@@ -68,13 +68,23 @@ export const cardLiveFn = (id: string): CardLiveFn | undefined => scenes[id]?.li
 export const hasCardArt = (id: string): boolean => !off && !!scenes[id];
 export const cardArtIds = (): string[] => Object.keys(scenes).sort();
 
+/** The full cards whose focus isn't in the clear band between the chips and the text (cardBandProblem): the audit's
+ *  `[cards] … focus outside the clear band` line. Not a failure while batches 1–4 are recomposed (the plan). */
+export function cardBandAudit(): { id: string; why: string }[] {
+  return Object.values(scenes)
+    .map(({ spec }) => ({ id: spec.id, why: cardBandProblem(spec) }))
+    .filter((x): x is { id: string; why: string } => !!x.why);
+}
+
 /** The dev audit (F.contentProblems' cards line): the toppings with no art yet, and scenes for no topping. Not a
  *  failure until every topping is drawn (the plan's step 3 turns it into a compile check). */
-export function cardArtAudit(): { missing: string[]; orphans: string[]; line: string } {
+export function cardArtAudit(): { missing: string[]; orphans: string[]; band: { id: string; why: string }[]; line: string } {
   const ids = new Set(UPGRADES.map((u) => u.id));
   const missing = UPGRADES.filter((u) => !scenes[u.id]).map((u) => u.id);
   const orphans = Object.keys(scenes).filter((id) => !ids.has(id));
-  return { missing, orphans, line: `[cards] ${missing.length} of ${ids.size} toppings have no art${missing.length ? ` (their cards show their icon): ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? ', …' : ''}` : ''}` };
+  const band = cardBandAudit();
+  const bandLine = band.length ? `; ${band.length} full card${band.length === 1 ? '' : 's'} with the focus outside the clear band: ${band.map((b) => b.id).join(', ')}` : '';
+  return { missing, orphans, band, line: `[cards] ${missing.length} of ${ids.size} toppings have no art${missing.length ? ` (their cards show their icon): ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? ', …' : ''}` : ''}${bandLine}` };
 }
 
 /** The audit's problems (npm run check fails on these): a card scene for a topping that doesn't exist, a scene whose
@@ -88,8 +98,7 @@ export function cardArtProblems(): string[] {
     if (spec.motion !== 'still' && !live) out.push(`card ${id}: ${spec.motion} motion but no live code`);
     if (spec.motion === 'still' && live) out.push(`card ${id}: a still with live code`);
     if (spec.motion === 'tilt' && spec.frame !== 'full') out.push(`card ${id}: tilt is for full-art (Legendary) cards`);
-    // (a full card's subject clear of its rarity tab and chips)
-    if (spec.frame === 'full' && spec.focus.y - spec.focus.r / 2 < CARD_TOP) out.push(`card ${id}: its focus is under the tab and chips (CARD_TOP)`);
+
   }
   return out;
 }

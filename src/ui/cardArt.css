@@ -17,18 +17,31 @@
   place-items: center;
   min-width: 0;
 }
-.cwin > .kind {
+/* the kind chip and the level (NEW, LV 1 → 2, a deal) on the window's top edge, centred under the rarity tab (Tron,
+   2026-12-10), the same row of chips as a full-art card's */
+.cwin > .pills {
   position: absolute;
-  bottom: -0.45em;
+  top: -0.5em;
   left: 50%;
   transform: translateX(-50%);
   z-index: 2;
-  font-size: 0.68em;
-  box-shadow: 0 0.12em 0 rgba(42, 24, 16, 0.35);
+  display: flex;
+  justify-content: center;
+  gap: 0.25em;
+  width: max-content;
+  max-width: calc(100% - 0.6em);
+  pointer-events: none;
 }
+/* (the chips, everywhere: the cards' own small cream chip) */
+.pills > .kind { font-size: 0.62em; line-height: 1.25; box-shadow: 0 0.12em 0 rgba(0, 0, 0, 0.45); }
+.pills > .kind.deal { color: var(--tomato-d); }
+.shop2 .cards.row .card .pills > .kind { font-size: 0.56em; letter-spacing: 0.06em; }
+/* (the window sits a little lower, its chips clear of the rarity tab) */
+.shop2 .card.tframed:not(.full-art) > .cwin { margin-top: 0.45em; }
+.tcard.tframed:not(.full-art) > .cwin { margin-top: 0.55em; }
 .cwin > .icon { padding-bottom: 0.3em; }
 /* the shop's window: about twice the old icon row's height; the text block below it is smaller to make the room */
-.shop2 .cards .card .cwin { height: 7.4em; }
+.shop2 .cards .card .cwin { height: auto; min-height: 7.4em; align-self: stretch; }
 /* (the room for it: the table's pizza pictures in the shop a little smaller) */
 .shop2 .ptile .pt-pic .pthumb { width: 5em; }
 .shop2 .cards .card .ctext { font-size: 0.9em; --ctext-lh: 1.12; }
@@ -36,7 +49,7 @@
 .shop2 .cards .card .name { font-size: 1.35em; line-height: 1.1; }
 .shop2 .cards.row .card .name { font-size: 1.1em; }
 /* (a scrolling row of five or more: its names may take two lines, so its windows are a little lower) */
-.shop2 .cards.row .card .cwin { height: 6.6em; }
+.shop2 .cards.row .card .cwin { min-height: 6.6em; }
 .shop2 .cards .card { padding-bottom: 0.55em; }
 .shop2 .cards .card .btn { font-size: 1.25em; padding-top: 0.2em; padding-bottom: 0.26em; }
 /* a card without art yet: the same framed window, its icon centred on a soft backdrop in its rarity's colour */
@@ -68,8 +81,16 @@
   pointer-events: none;
   box-shadow: inset 0 0 0 0.2em var(--rc), inset 0 0 0 0.3em color-mix(in srgb, var(--rc) 50%, #2a1810), inset 0.22em 0.22em 0 color-mix(in srgb, var(--rc) 45%, #ffffff), inset 0 0.4em 0.7em rgba(0, 0, 0, 0.35);
 }
-/* (more specific than style.css's older rows for the shop card, whatever order the sheets load in) */
-.shop2 .cards .card { grid-template-rows: auto auto auto 1fr auto; }
+/* Fixed slots (Tron, 2026-12-10: every card's name, text and button on the same lines across a row, whatever its
+   rarity): the window takes what the row leaves (at least its height), then the name (one line; two in a scrolling
+   row, on every card), the text block (always four lines high, its lines from the top: a short text leaves room at
+   its foot), the button. Counted from the card's foot, so a full-art card's name and text (the same rows, on its
+   scrim) line up with the others'. (More specific than style.css's older rows, whatever order the sheets load in.) */
+.shop2 .cards .card { grid-template-rows: minmax(min-content, 1fr) auto auto auto; }
+.shop2 .card .ctext { justify-content: flex-start; }
+/* (a text that needs more than four lines is set a little smaller rather than moving the slots: tightenText) */
+.shop2 .card .ctext.tight { font-size: 0.8em; }
+.shop2 .cards.row .card .ctext.tight { font-size: 0.76em; }
 /* a still pops when it's bought */
 .cart.pop { animation: cartPop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes cartPop {
@@ -88,38 +109,33 @@
   border-radius: 1em;
 }
 .card.full-art > .cwin { grid-row: 1; grid-column: 1; }
-/* the text over the art (Tron, 2026-12-10: "full art is full art", the art most of the card): the name, the text, the
-   level line and the button packed tight at the foot of the card's last four rows, on a soft scrim that is clear at
-   its top and dark only behind the text and the button, light text over it. Full art wins over the other cards'
-   shared rows here: a short text takes less room, and the name and text sit lower than on the other cards; BUY
-   stays at the foot with theirs. */
+/* the text over the art (Tron, 2026-12-10: "full art is full art", the art most of the card): the name, the text and
+   the button in the same rows as every card's (a subgrid: lined up across the row), on a soft scrim that is clear at
+   its top and dark only behind the text and the button, light text over it. */
 .card.full-art > .plaque {
-  grid-row: 2 / 6;
+  grid-row: 2 / 5;
   grid-column: 1;
-  align-self: end;
-  justify-self: stretch;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.1em;
+  display: grid;
+  grid-template-rows: subgrid;
+  justify-items: center;
   position: relative;
   z-index: 1;
-  /* (out to the art's edges inside the frame, the scrim's fade above the name) */
-  margin: 0 -0.32em -0.32em;
-  padding: 1.1em 0.5em 0.34em;
+}
+/* (the scrim: out to the art's edges inside the frame, its fade above the name) */
+.card.full-art > .plaque::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1.1em -0.32em -0.32em;
   border-radius: 0 0 0.9em 0.9em;
   background: linear-gradient(rgba(12, 5, 3, 0), rgba(12, 5, 3, 0.45) 1.1em, rgba(12, 5, 3, 0.8) 2.9em, rgba(12, 5, 3, 0.88));
+  pointer-events: none;
 }
 .shop2 .card.full-art > .plaque > .name,
 .card.full-art > .plaque > .name {
-  height: auto;
   margin: 0;
   color: #ffe9a8;
   text-shadow: 0 0.07em 0 #000, 0 0 0.45em rgba(0, 0, 0, 0.9);
-}
-.shop2 .card.full-art > .plaque .ctext {
-  height: auto;
-  max-height: calc(4em * var(--ctext-lh));
 }
 .shop2 .card.full-art > .plaque .desc,
 .card.full-art > .plaque .desc { color: #fff3dc; text-shadow: 0 0.06em 0.2em rgba(0, 0, 0, 0.8); }
@@ -141,19 +157,7 @@
   max-width: calc(100% - 1.2em);
   pointer-events: none;
 }
-.tframed.full-art > .pills > .kind {
-  font-size: 0.62em;
-  line-height: 1.25;
-  box-shadow: 0 0.12em 0 rgba(0, 0, 0, 0.45);
-}
-/* (a deal: the same chip, its lettering the deal's red) */
-.tframed.full-art > .pills > .kind.deal { color: var(--tomato-d); }
 .tcard.full-art > .pills { top: max(1.2em, 12px); }
-/* (a scrolling row's cards are narrower: a little smaller keeps the row on one line) */
-.shop2 .cards.row .card.full-art > .pills > .kind { font-size: 0.56em; letter-spacing: 0.06em; }
-.shop2 .card.full-art > .plaque > .name,
-.shop2 .cards .card.full-art > .plaque > .name { font-size: 1.3em; }
-.card.full-art > .plaque > .btn { margin-top: 0.12em; }
 .card.full-art > .cwin { position: relative; z-index: 2; }
 .card.full-art > .key { color: #fff6e0; opacity: 0.85; z-index: 2; text-shadow: 0 0.08em 0 #000; }
 /* it tilts with the pointer or a finger over it (src/ui/cardArt.ts sets --tilt-x, --tilt-y: −1…1) */
@@ -170,7 +174,7 @@
 
 /* the small cards (the STATS tip card, the Pizzeria's toppings) and the pick windows: the same window, smaller */
 .tcard .cwin { height: 5.4em; margin: 0.25em 0 0.1em; }
-.tcard .cwin > .kind { font-size: 0.6em; }
+.tcard .cwin > .pills > .kind { font-size: 0.6em; }
 /* the STATS tab's card pop-up for a Legendary with art: full art, as its shop card is (the scene under the whole card
    inside its gold frame, the kind tag at its top left, the name and text on the scrim at its foot) */
 .tcard.full-art { background: #170a05; }
@@ -273,4 +277,15 @@
   border-radius: 0.4em;
   background: rgba(255, 250, 236, 0.92);
   box-shadow: 0 0 0 0.08em rgba(42, 24, 16, 0.35);
+}
+
+/* the pick windows' cards: the same fixed slots (the window, the name on one line, the text block from the top at a
+   fixed height, the button at the foot), so a row of them lines up whatever each one's text */
+.pickwin .pick-cards .card { grid-template-rows: auto auto auto auto 1fr; }
+.pickwin .pick-cards .card > .cwin { width: 100%; height: 7em; margin-top: 0.4em; }
+.pickwin .pick-cards .card > .name { white-space: nowrap; }
+.pickwin .pick-cards .card > .ptext { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-height: 6.2em; }
+.pickwin .pick-cards .card > .btn { align-self: end; }
+@container (max-width: 900px) {
+  .pickwin .pick-cards .card > .ptext { min-height: 9em; }
 }

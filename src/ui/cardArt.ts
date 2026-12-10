@@ -219,9 +219,11 @@ function viewBox(s: Shown, w: number, h: number): { x: number; y: number; w: num
   const vw = w / k;
   const vh = h / k;
   const safe = CARD_SAFE[spec.frame];
-  // ('full': the top of the card shows the scene, the plaque covers the rest, so it keeps to the top)
+  // ('full': the card's clear band, between its chips and its text, is about 0.11–0.5 of the shown height whatever its
+  // shape: the focus goes about 0.3 of the way down, so a wide card, which shows a short slice of the scene, still
+  // shows its subject clear of both; a card of the usual shape shows the whole frame from its top)
   const cx = safe.x + safe.w / 2;
-  const cy = s.mode === 'full' ? vh / 2 : safe.y + safe.h / 2;
+  const cy = s.mode === 'full' ? Math.max(vh / 2, spec.focus.y + vh * 0.2) : safe.y + safe.h / 2;
   return { x: Math.max(0, Math.min(F.w - vw, cx - vw / 2)), y: Math.max(0, Math.min(F.h - vh, cy - vh / 2)), w: vw, h: vh };
 }
 
