@@ -2554,7 +2554,7 @@ body.pad .slam .pd {
   gap: 0.9em;
 }
 
-.shop2 .card {
+:is(.shop2, .yt-cards) .card {
   width: auto;
   min-height: 0;
   padding: 0.9em 0.9em 1em;
@@ -2562,23 +2562,23 @@ body.pad .slam .pd {
   grid-template-rows: auto auto auto auto 1fr auto auto;
 }
 
-.shop2 .card .icon {
+:is(.shop2, .yt-cards) .card .icon {
   font-size: 2.8em;
 }
 
-.shop2 .card .name {
+:is(.shop2, .yt-cards) .card .name {
   font-size: 1.5em;
   white-space: nowrap;
 }
 
-.shop2 .card .desc {
+:is(.shop2, .yt-cards) .card .desc {
   font-size: 1.05em;
 }
 
 /* the level line wraps on a narrow card (four or more toppings): a long line like "One use, back in 3 waves" with a
    deal's chip (HALF PRICE) beside it was wider than the card and pushed the text and the buy button past its edge;
    the chip drops under the words instead */
-.shop2 .card .lvl {
+:is(.shop2, .yt-cards) .card .lvl {
   font-size: 0.95em;
   flex-wrap: wrap;
   justify-content: center;
@@ -2588,7 +2588,7 @@ body.pad .slam .pd {
   min-width: 0;
 }
 
-.shop2 .card .btn {
+:is(.shop2, .yt-cards) .card .btn {
   width: 100%;
 }
 
@@ -5127,6 +5127,74 @@ body.still-peels .peel-big.shiny::after {
   color: var(--tomato-d);
 }
 
+/* Your Toppings' cards view (ytView in src/ui/ui.ts: where the list has room for about three cards across): the shop's
+   cards (`:is(.shop2, .yt-cards) .card` shares their rules), in a grid. A row's cards are one height and the window
+   takes the spare, so their names, texts and level bars sit on the same lines. (The columns' least width is YTC.w.) */
+.yt-list.yt-cards {
+  grid-template-columns: repeat(auto-fill, minmax(16em, 1fr));
+  /* (each row as tall as its cards: in a list of a fixed height, auto rows would squash them to fit) */
+  grid-auto-rows: max-content;
+  gap: 0.9em;
+  /* (room for a Legendary's lift as it tilts under the pointer) */
+  padding-top: 1em;
+}
+.yt-cards .card {
+  cursor: default;
+}
+/* (nothing to buy: no lift, but a Legendary still tilts with the pointer) */
+.yt-cards .card:not(.cart-tilts):hover {
+  transform: none;
+  box-shadow: 0 0.45em 0 var(--ink), 0 1em 2.4em rgba(0, 0, 0, 0.5);
+}
+/* (a used one-use card's picture greyed, as its row's) */
+.yt-cards .card.used > .cwin,
+.yt-cards .card.used > .cart-full {
+  filter: saturate(0.45);
+}
+/* its text block two lines taller than the shop's (on every card, so the lines still match across a row): the text at
+   its level, then what the next level brings, as the rows have it */
+.yt-list.yt-cards .card .ctext {
+  height: calc(6em * var(--ctext-lh));
+}
+.yt-cards .card .ctext > .next {
+  flex: none;
+  margin-top: 0.3em;
+  font-size: 0.86em;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--basil-d);
+}
+.yt-cards .card.full-art > .plaque .ctext > .next {
+  color: #d8f7c4;
+  text-shadow: var(--fa-text-shadow);
+}
+/* its level where BUY sits, on a bar of the button's size: LV 2 / 4, MAX in gold, a one-use card's state */
+.yt-cards .card > .yt-lv,
+.yt-cards .card > .plaque > .yt-lv {
+  cursor: default;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: linear-gradient(180deg, #fffaf0 0%, var(--paper) 100%);
+  color: var(--ink);
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  box-shadow: 0 0.12em 0 var(--ink), inset 0 0.12em 0 rgba(255, 255, 255, 0.6);
+}
+.yt-cards .card .yt-lv:hover {
+  transform: none;
+  filter: none;
+}
+.yt-cards .card .yt-lv.max {
+  background: linear-gradient(180deg, #ffe680 0%, var(--cheese) 55%, #f0b400 100%);
+}
+.yt-cards .card .yt-lv.ready {
+  color: var(--basil-d);
+}
+.yt-cards .card .yt-lv.back {
+  color: var(--ink-soft);
+  background: repeating-linear-gradient(135deg, #e9dfcc 0 0.5em, #efe6d5 0.5em 1em);
+}
+
 /* ——— The Saffron Crown: its badge on a crowned pizza's shop tile, and its picker (the enhance picker, in saffron) ——— */
 .crown-badge {
   position: absolute;
@@ -6408,7 +6476,7 @@ body.still-peels .peel-big.shiny::after {
 
 /* shop cards: the price tag sits on the card's top-right corner (clear of the rarity and icon), and the buy button's
    label always fits the card, a struck-through usual price shown small */
-.shop2 .card .lvl .ptag {
+:is(.shop2, .yt-cards) .card .lvl .ptag {
   position: static;
   display: inline-block;
   margin-left: 0.45em;
@@ -6416,7 +6484,7 @@ body.still-peels .peel-big.shiny::after {
   font-size: 0.78em;
   vertical-align: 0.08em;
 }
-.shop2 .card .btn {
+:is(.shop2, .yt-cards) .card .btn {
   min-width: 0;
   max-width: 100%;
   white-space: nowrap;
@@ -6653,13 +6721,13 @@ body.still-peels .peel-big.shiny::after {
    size. ——— */
 /* (the level line's row takes any spare height, its line at the top: when one card's level line wraps (a HALF PRICE
    chip on a narrow card), the row of cards grows together and every BUY button stays on the same line, at the bottom) */
-.shop2 .card {
+:is(.shop2, .yt-cards) .card {
   grid-template-rows: auto auto auto auto 1fr auto;
 }
-.shop2 .card > .lvl {
+:is(.shop2, .yt-cards) .card > .lvl {
   align-self: start;
 }
-.shop2 .card .ctext {
+:is(.shop2, .yt-cards) .card .ctext {
   --ctext-lh: 1.25;
   font-size: 1.05em;
   line-height: var(--ctext-lh);
@@ -6673,8 +6741,8 @@ body.still-peels .peel-big.shiny::after {
   gap: 0;
   overflow: hidden;
 }
-.shop2 .card .ctext .desc,
-.shop2 .card .ctext .down {
+:is(.shop2, .yt-cards) .card .ctext .desc,
+:is(.shop2, .yt-cards) .card .ctext .down {
   flex: none;
   font-size: 1em;
   line-height: inherit;
@@ -7171,8 +7239,8 @@ body.still-peels .peel-big.shiny::after {
 .shop2 { gap: 0.7em; }
 .shop-left { gap: 0.8em; min-height: 0; }
 .shop-left > .shop-sec { gap: 0.5em; }
-.shop2 .card { padding: 0.7em 0.9em 0.8em; gap: 0.25em; }
-.shop2 .card .icon { font-size: 2.3em; }
+:is(.shop2, .yt-cards) .card { padding: 0.7em 0.9em 0.8em; gap: 0.25em; }
+:is(.shop2, .yt-cards) .card .icon { font-size: 2.3em; }
 .ptile { gap: 0.15em; }
 .ptile .pt-pic .pthumb { width: 6.4em; }
 
@@ -7512,8 +7580,8 @@ body:not(.reduced-motion) .kind-tab.k-special { animation: kindShine 3.6s ease-i
   box-shadow: 0 0.45em 0 var(--ink), 0 1em 2.4em rgba(0, 0, 0, 0.5);
 }
 .tcard.tframed { box-shadow: none; }
-.shop2 .card.tframed:hover,
-.shop2 .card.tframed:focus-visible { box-shadow: 0 0.9em 0 var(--ink), 0 1.6em 3em rgba(0, 0, 0, 0.55); }
+:is(.shop2, .yt-cards) .card.tframed:hover,
+:is(.shop2, .yt-cards) .card.tframed:focus-visible { box-shadow: 0 0.9em 0 var(--ink), 0 1.6em 3em rgba(0, 0, 0, 0.55); }
 .tframed > .tfx {
   position: absolute;
   inset: 0;
@@ -7566,7 +7634,7 @@ body:not(.reduced-motion) .kind-tab.k-special { animation: kindShine 3.6s ease-i
   padding: 0.4em;
   animation: pzrTurn 4.5s linear infinite;
 }
-.shop2 .card.tframed.legendary { box-shadow: 0 0.45em 0 var(--ink), 0 0 1.4em color-mix(in srgb, var(--rc) 70%, transparent), 0 1em 2.4em rgba(0, 0, 0, 0.5); }
+:is(.shop2, .yt-cards) .card.tframed.legendary { box-shadow: 0 0.45em 0 var(--ink), 0 0 1.4em color-mix(in srgb, var(--rc) 70%, transparent), 0 1em 2.4em rgba(0, 0, 0, 0.5); }
 /* the old full-card shimmer gives way to the frame's own motion */
 .tframed.epic::after,
 .tframed.legendary::after { content: none; }
@@ -7600,7 +7668,7 @@ body:not(.reduced-motion) .kind-tab.k-special { animation: kindShine 3.6s ease-i
 .tframed > .rarity.ttab::before { right: 100%; background: radial-gradient(circle at 0 100%, transparent 0.75em, var(--rc) 0.77em); }
 .tframed > .rarity.ttab::after { left: 100%; background: radial-gradient(circle at 100% 100%, transparent 0.75em, var(--rc) 0.77em); }
 /* the card's content starts below the tab */
-.shop2 .card.tframed { padding-top: 1.5em; }
+:is(.shop2, .yt-cards) .card.tframed { padding-top: 1.5em; }
 .tcard.tframed { padding-top: max(1.1em, 12px); }
 
 /* ——— the Legendaries' moments (src/ui/legendDeal.ts) and cards ——— */

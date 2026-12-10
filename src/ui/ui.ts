@@ -198,8 +198,8 @@ function tcardTop(id: string, icon: string, tag: HTMLElement): HTMLElement[] {
 /** A topping's art window (Common, Rare, Epic; a Legendary without art): its art, or its icon on its rarity's tint,
  *  the kind chip and the level (NEW, LV 1 → 2, a deal) on its top edge in a row of chips (pills), centred under the
  *  rarity tab (Tron, 2026-12-10). The shop card, the STATS pop-up, the Pizzeria's list and the pick windows. */
-export function toppingWindow(id: string, icon: string, kind: HTMLElement, lvl?: HTMLElement | null): HTMLElement {
-  const art = toppingArt(id, 'window');
+export function toppingWindow(id: string, icon: string, kind: HTMLElement, lvl?: HTMLElement | null, lazy = false): HTMLElement {
+  const art = toppingArt(id, 'window', { lazy });
   return h('div', { class: `cwin ${art ? 'has-art' : 'no-art'}` }, art ?? h('div', { class: 'icon' }, icon), pills(kind, lvl ?? undefined));
 }
 
@@ -219,15 +219,21 @@ function emptySlotCard(e: EmptySlot): HTMLElement {
   );
 }
 
+const tightQueue = new Set<HTMLElement>();
 /** A card's text block that needs more than its four lines is set a little smaller (the slots stay where every card
- *  has them; F.cardTextFit lists the texts that don't fit). Measured once it's laid out. */
+ *  has them; F.cardTextFit lists the texts that don't fit). Measured once it's laid out: every card asked for in a
+ *  frame together, in one layout (a card at a time laid the page out again for each: forty of Your Toppings' cards
+ *  took most of a second). */
 export function tightenText(card: HTMLElement): void {
-  requestAnimationFrame(() => {
-    for (const b of card.querySelectorAll<HTMLElement>('.ctext')) {
-      b.classList.remove('tight');
-      b.classList.toggle('tight', b.scrollHeight > b.clientHeight + 1);
-    }
-  });
+  if (!tightQueue.size)
+    requestAnimationFrame(() => {
+      const blocks = [...tightQueue].flatMap((c) => [...c.querySelectorAll<HTMLElement>('.ctext')]);
+      tightQueue.clear();
+      for (const b of blocks) b.classList.remove('tight');
+      const over = blocks.map((b) => b.scrollHeight > b.clientHeight + 1);
+      blocks.forEach((b, i) => b.classList.toggle('tight', over[i]));
+    });
+  tightQueue.add(card);
 }
 
 /** A full-art card's art row: empty, holding the row's place (the caller lays the art under everything). */
@@ -257,9 +263,74 @@ export function toppingCardSample(id: string): HTMLElement {
  * row of chips centred under the rarity tab (pills): on the top edge of a card's window, or on a full-art card (a
  * Legendary with art) over its art, its name, text and button packed onto the scrim at its foot.
  */
-function cardTagsAndPlaque(id: string, icon: string, kind: HTMLElement, lvl: HTMLElement, full: boolean, name: HTMLElement, text: HTMLElement, button: HTMLElement): HTMLElement[] {
-  if (!full) return [toppingWindow(id, icon, kind, lvl), name, text, button];
+function cardTagsAndPlaque(id: string, icon: string, kind: HTMLElement, lvl: HTMLElement | undefined, full: boolean, name: HTMLElement, text: HTMLElement, button: HTMLElement, lazy = false): HTMLElement[] {
+  if (!full) return [toppingWindow(id, icon, kind, lvl, lazy), name, text, button];
   return [overArt(), pills(kind, lvl), ...plaqued(true, name, text, button)];
+}
+
+/** A topping you have, in words: its level (LV 2 / 4), MAX, or a one-use one's state (READY, used and when it's back,
+ *  one use, once per run). `short`: the card's level bar's words; `long`: the row's (and the card's title). */
+function ownedState(y: YourTopping, wave: number): { short: string; long: string; cls: string } {
+  const u = UPGRADE_BY_ID[y.id];
+  const k = kindOf(u);
+  const cap = y.max ?? u.maxLevel;
+  // cooldowns hold the first wave a used consumable may be dealt again: it's back in that wave's shop
+  if (y.back !== null) return { short: `USED · BACK WAVE ${y.back}`, long: `Used · back in the shop after wave ${y.back}${y.back > wave ? ` (${y.back - wave} to go)` : ''}`, cls: 'back' };
+  if (y.armed) return { short: 'READY', long: 'READY · waiting to trigger', cls: 'ready' };
+  if (k === UpgradeKind.Permanent) {
+    const lv = `LV ${y.lvl} / ${cap}`;
+    // (a one-level topping is just MAX)
+    return y.lvl >= cap ? { short: cap > 1 ? `MAX · ${lv}` : 'MAX', long: `${lv} · MAX`, cls: 'max' } : { short: lv, long: lv, cls: '' };
+  }
+  const once = k === UpgradeKind.Unique ? 'Once per run' : 'One use';
+  return { short: once.toUpperCase(), long: once, cls: '' };
+}
+
+/**
+ * A topping you have as its card (Your Toppings' cards view): the shop's card (its frame, art, chips, name and text,
+ * a Legendary's full art) with the text at the level you have and, under it as the rows have it, what the next level
+ * brings (the cards' text block two lines taller to hold it, on every card); where BUY sits, its level on a bar of the
+ * same height (LV 2 / 4, MAX, a one-use card's state). Nothing to buy, so no key, price or hover lift. Its art is
+ * lazy: a grid of forty cards decodes only the ones on screen (src/ui/cardArt.ts).
+ */
+function ownedCard(y: YourTopping, wave: number): HTMLElement {
+  const u = UPGRADE_BY_ID[y.id];
+  const k = kindOf(u);
+  // what it does at the level you have (level 1 for one-use and used ones), and what the next level brings
+  const lvl = k === UpgradeKind.Permanent ? Math.max(1, y.lvl) : 1;
+  const t = cardText(u, lvl);
+  const cap = y.max ?? u.maxLevel;
+  const next = k === UpgradeKind.Permanent && y.back === null && lvl < cap ? cardText(u, lvl + 1).up : '';
+  const st = ownedState(y, wave);
+  const full = u.rarity === Rarity.Legendary && toppingHasArt(u.id);
+  const auto = isAutoTopping(u);
+  const bar = h(
+    'div',
+    { class: `btn small yt-lv${st.cls ? ` ${st.cls}` : ''}`, title: st.long },
+    st.short,
+  );
+  const words = [u.name, u.rarity, UPGRADE_KIND_DEFS[k].tag, st.long, t.up, t.down ? `Downside: ${t.down}` : '', next ? `Next level: ${next}` : '', auto ? AUTO_TOPPING_NOTE : ''];
+  const el = h(
+    'div',
+    { class: `card tframed dealt ${u.rarity}${full ? ' full-art' : ''}${y.back !== null ? ' used' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}${full ? cardScrimStyle(u.id) : ''}`, role: 'listitem', 'aria-label': words.filter(Boolean).join('. ') },
+    toppingFrame(),
+    h('div', { class: 'rarity ttab' }, u.rarity),
+    ...cardTagsAndPlaque(
+      u.id,
+      u.icon,
+      h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag),
+      // (an automatic topping's chip says so; its note is in the text's title and the card's words)
+      auto ? h('div', { class: 'lvl' }, '🔥 AUTO') : undefined,
+      full,
+      h('div', { class: 'name' }, u.name),
+      h('div', { class: 'ctext', title: [t.up, t.down ? `▼ ${t.down}` : '', next ? `Next level: ${next}` : '', auto ? AUTO_TOPPING_NOTE : ''].filter(Boolean).join('\n') }, ...cardTextBlock(t, 'desc'), next ? h('div', { class: 'next' }, `Next level: ${next}`) : null),
+      bar,
+      true,
+    ),
+  );
+  if (full) el.querySelector('.cwin')?.before(toppingArt(u.id, 'full', { host: el, lazy: true }) ?? '');
+  tightenText(el);
+  return el;
 }
 
 /** A card's chips (Tron, 2026-12-10: no side bars, at the top): a small row centred under the rarity tab in one style
@@ -1018,6 +1089,39 @@ function ytopFit(row: HTMLElement): void {
   ytopRO.observe(row, { box: 'border-box' });
   // (its art, let go if another card's art was made while the row was off the page)
   rewatchArt(row.querySelector('.cart'));
+}
+
+/** Your Toppings' cards view (Tron, 2026-12-10: "cards unless on a screen size where the rows make more sense"): cards
+ * when the list has room for about three of the shop's cards across and a card and a bit down (one whole card and
+ * about a third of the next row), else rows. In the list's own em: a card is at least YTC.w wide (the grid's columns,
+ * `.yt-list.yt-cards`) and YTC.h tall. The game's screen is always 16:9 and its text grows a size on a screen under
+ * 900 px wide, so it comes down to that: a desktop's list (1600 × 900, 1280 × 720: about 81 × 30.6em, 1.45 cards
+ * down) shows cards; a phone's held sideways (844 × 390: about 77 × 27.9em, 1.32 cards down) rows. */
+const YTC = { w: 16, h: 21.1, gap: 0.9, across: 3, down: 1.38 };
+/**
+ * Calls `set` with whether the list (its border box, so its scrollbar coming and going changes nothing) has room for
+ * the cards view, once it's first laid out and whenever its size changes after (a hidden list, the STATS tab's, waits).
+ * The view doesn't change the list's size (the window's is fixed), and a small margin either side of the line keeps a
+ * size right on it from flip-flopping.
+ */
+function ytView(list: HTMLElement, set: (cards: boolean) => void): void {
+  let on: boolean | null = null;
+  const ro = new ResizeObserver(([e]) => {
+    if (!list.isConnected && on !== null) return ro.disconnect();
+    const b = e.borderBoxSize?.[0];
+    const w = b ? b.inlineSize : e.contentRect.width;
+    const ht = b ? b.blockSize : e.contentRect.height;
+    const em = parseFloat(getComputedStyle(list).fontSize) || 16;
+    if (!w || !ht) return;
+    const room = Math.min(w / ((YTC.across * YTC.w + (YTC.across - 1) * YTC.gap) * em), ht / (YTC.down * YTC.h * em));
+    // (1 is the line: a list already showing cards keeps them down to 0.98 of it, rows wait for 1.02)
+    const want = on ? room >= 0.98 : room >= 1.02;
+    if (want === on) return;
+    on = want;
+    // (now, before the first paint: the list's size doesn't follow what it holds, so this can't loop)
+    set(want);
+  });
+  ro.observe(list, { box: 'border-box' });
 }
 
 class UI {
@@ -1799,48 +1903,61 @@ class UI {
     const search = h('input', { class: 'yt-search', type: 'search', placeholder: 'Search your toppings', 'aria-label': 'Search your toppings' }) as HTMLInputElement;
     const body = h('div', { class: 'scroll yt-list' });
     // rarest first, then by name; a row of rarity tabs filters them
-    // rarest first, then by name
     const rank = (id: string) => (UPGRADE_BY_ID[id] ? -Rarity.rank(UPGRADE_BY_ID[id].rarity) : 9);
     list = [...list].sort((a, b) => rank(a.id) - rank(b.id) || (UPGRADE_BY_ID[a.id]?.name ?? '').localeCompare(UPGRADE_BY_ID[b.id]?.name ?? ''));
     let rarity: string | null = null;
     const rarTabs = h('div', { class: 'tabs locker-tabs yt-rar' });
-    const rows = list.map((y) => {
+    // each topping as a row or a card, made the first time the view shows it (so the view not shown asks for no art)
+    const rowOf = (y: YourTopping): HTMLElement => {
       const u = UPGRADE_BY_ID[y.id];
       const k = kindOf(u);
       // what it does at the level you have (level 1 for one-use and used ones), and what the next level brings
       const lvl = k === UpgradeKind.Permanent ? Math.max(1, y.lvl) : 1;
       const text = cardText(u, lvl);
-      const now = text.up;
       const cap = y.max ?? u.maxLevel;
       const next = k === UpgradeKind.Permanent && y.back === null && lvl < cap ? cardText(u, lvl + 1).up : '';
-      // cooldowns hold the first wave a used consumable may be dealt again: it's back in that wave's shop
-      const status =
-        y.back !== null
-          ? h('span', { class: 'yt-st back' }, `Used · back in the shop after wave ${y.back}${y.back > wave ? ` (${y.back - wave} to go)` : ''}`)
-          : y.armed
-            ? h('span', { class: 'yt-st ready' }, 'READY · waiting to trigger')
-            : k === UpgradeKind.Permanent
-              ? h('span', { class: 'yt-st' }, `LV ${y.lvl} / ${y.max ?? u.maxLevel}`)
-              : h('span', { class: 'yt-st' }, k === UpgradeKind.Unique ? 'Once per run' : 'One use');
+      const st = ownedState(y, wave);
+      const status = h('span', { class: `yt-st${st.cls && st.cls !== 'max' ? ` ${st.cls}` : ''}` }, st.long);
       // a Legendary with art is full art, as its card is: its scene under the whole row, the text on a plaque
       const full = u.rarity === Rarity.Legendary && toppingHasArt(u.id);
-      const row = h(
+      return h(
         'div',
-        { class: `ytop${y.back !== null ? ' used' : ''}${full ? ' full-art' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
+        { class: `ytop${y.back !== null ? ' used' : ''}${full ? ' full-art' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}`, role: 'listitem' },
         // its art at the row's full height (a strip, or a banner fading out under the text: ytopFit), or its icon on
         // the same shape's rarity-tinted backdrop while it has none
         (full ? toppingArt(u.id, 'fill') : toppingArt(u.id, 'strip')) ?? h('div', { class: 'cart cart-strip no-art', 'aria-hidden': 'true' }, h('span', { class: 'icon' }, u.icon)),
-        h('div', { class: 'tx' }, h('div', { class: 'yt-head' }, h('b', {}, u.name), h('span', { class: `rar ${u.rarity}` }, u.rarity), status), h('span', {}, now), next ? h('small', { class: 'next' }, `Next level: ${next}`) : null, isAutoTopping(u) ? h('small', { class: 'next auto' }, AUTO_TOPPING_NOTE) : null, text.down ? h('em', { class: 'down' }, `▼ ${text.down}`) : null),
+        h('div', { class: 'tx' }, h('div', { class: 'yt-head' }, h('b', {}, u.name), h('span', { class: `rar ${u.rarity}` }, u.rarity), status), h('span', {}, text.up), next ? h('small', { class: 'next' }, `Next level: ${next}`) : null, isAutoTopping(u) ? h('small', { class: 'next auto' }, AUTO_TOPPING_NOTE) : null, text.down ? h('em', { class: 'down' }, `▼ ${text.down}`) : null),
       );
-      return { row, rarity: u.rarity as string, text: `${u.name} ${now} ${u.rarity} ${text.down ?? ''}`.toLowerCase() };
+    };
+    const rows = list.map((y) => {
+      const u = UPGRADE_BY_ID[y.id];
+      const t = cardText(u, kindOf(u) === UpgradeKind.Permanent ? Math.max(1, y.lvl) : 1);
+      return { y, row: null as HTMLElement | null, card: null as HTMLElement | null, rarity: u.rarity as string, text: `${u.name} ${t.up} ${u.rarity} ${t.down ?? ''}`.toLowerCase() };
     });
     const empty = h('div', { class: 'hint' }, list.length ? 'No toppings match that.' : 'No toppings yet. Buy some from the cards!');
+    // cards where the list has room for them, else rows (ytView: null until the list is first laid out)
+    let cards: boolean | null = null;
     const filter = () => {
       const q = search.value.trim().toLowerCase();
       const shown = rows.filter((r) => (!q || r.text.includes(q)) && (!rarity || r.rarity === rarity));
-      body.replaceChildren(...shown.map((r) => r.row), ...(shown.length ? [] : [empty]));
-      for (const r of shown) ytopFit(r.row);
-      evenYtops(body);
+      if (cards !== null) {
+        body.classList.toggle('yt-cards', cards);
+        const els = shown.map((r) => (cards ? (r.card ??= ownedCard(r.y, wave)) : (r.row ??= rowOf(r.y))));
+        body.replaceChildren(...els, ...(shown.length ? [] : [empty]));
+        // (a list of its rows or cards, each with its words for a screen reader; just the hint when none match)
+        if (shown.length) {
+          body.setAttribute('role', 'list');
+          body.setAttribute('aria-label', 'Your toppings');
+        } else {
+          body.removeAttribute('role');
+          body.removeAttribute('aria-label');
+        }
+        if (cards) for (const c of els) for (const a of c.querySelectorAll('.cart')) rewatchArt(a);
+        else {
+          for (const r of els) ytopFit(r);
+          evenYtops(body);
+        }
+      }
       const tabs: [string | null, string][] = [[null, 'ALL'], ...[...Rarity.all].reverse().map((r): [string, string] => [r, RARITY_DEFS[r].label.toUpperCase()])];
       rarTabs.replaceChildren(
         ...tabs
@@ -1851,6 +1968,12 @@ class UI {
     search.addEventListener('input', filter);
     // typing in the box mustn't trigger the shop's keys (1-4 buy, R reroll, N next wave)
     search.addEventListener('keydown', (e) => e.stopPropagation());
+    ytView(body, (on) => {
+      if (on === cards) return;
+      cards = on;
+      body.scrollTop = 0;
+      filter();
+    });
     filter();
     const owned = list.filter((y) => y.back === null).length;
     const topsPane = h(

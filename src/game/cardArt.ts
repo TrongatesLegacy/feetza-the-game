@@ -265,8 +265,9 @@ export function cardArt(id: string): Promise<CardArt | null> {
 
 /** Decoded cards kept whole (pieces and still) before the oldest are let go: a shop's worth and a tip card's. */
 const KEEP_CARDS = 12;
-/** The modes that only ever draw a card's still (src/ui/cardArt.ts: their elements' classes). */
-const STILL_ONLY = ['cart-chip', 'cart-strip', 'cart-fill'];
+/** The modes that only ever draw a card's still, and a lazy card off screen (src/ui/cardArt.ts: their elements'
+ *  classes). */
+const STILL_ONLY = ['cart-chip', 'cart-strip', 'cart-fill', 'cart-asleep'];
 
 /** Close a card's decoded pieces and shade (its still, if made, stays: thin() keeps it). */
 function release(a: CardArt): void {
@@ -276,7 +277,7 @@ function release(a: CardArt): void {
 
 /**
  * Each time a card is decoded: a card the page shows only as stills (Your Toppings' rows, chips: twenty Legendaries
- * owned is twenty rows) keeps just its still (thin), which is all those draw; past KEEP_CARDS, the oldest of the rest
+ * owned is twenty rows; its cards view's cards off screen) keeps just its still (thin), which is all those draw; past KEEP_CARDS, the oldest of the rest
  * that no page element shows are let go; one an element may move (a shop card, a tip card) stays whole. A thinned or
  * let-go card is decoded again (10–30 ms from the packs) when something wants it moving.
  */

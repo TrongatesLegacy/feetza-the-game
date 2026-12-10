@@ -14,6 +14,10 @@
 //   layered with tilt (the pointer or a finger over the card; the phone's tilt only when Settings → Graphics asks for
 //   it). Only cards on screen and on the top window animate: off screen, under another window, in a hidden tab or
 //   with reduced motion they hold still (one rAF loop for every card, stopped when none moves).
+// - Lazy (`lazy`: a long grid of cards, Your Toppings' cards view): a card's art isn't asked for until it first comes
+//   on screen (none of a never-seen card's art is decoded or drawn), and off screen again it's a still (`cart-asleep`:
+//   src/game/cardArt.ts thins it as a list row's), decoded whole again when it's back on screen. So only the cards on
+//   screen hold their pieces, however many the grid has.
 
 import { CARD_SAFE, focusCrop, frameOf, stripCrop } from '../art/scene/card';
 import { type CardArt, type CardHooks, type CardSprite, cardArt, cardArtNow, cardLiveFn, cardScene, hasCardArt } from '../game/cardArt';
@@ -60,6 +64,8 @@ interface Shown {
   w: number;
   h: number;
   host: HTMLElement | null;
+  /** Its art asked for only once it's on screen, and a still while it's off (see the top). */
+  lazy: boolean;
 }
 
 const shown = new Set<Shown>();
@@ -78,6 +84,7 @@ function observe(s: Shown): void {
       const x = byEl.get(e.target);
       if (!x) continue;
       x.onScreen = e.isIntersecting;
+      if (x.lazy) wake(x);
       if (x.onScreen) {
         draw(x);
         kick();
@@ -102,6 +109,23 @@ function observe(s: Shown): void {
   }
   io.observe(s.el);
   ro.observe(s.el);
+}
+
+/** A lazy card on or off screen: on, its art whole (asked for again if it never was, or was thinned to its still since);
+ *  off, its still, its live hooks let go and marked asleep, so the next card decoded thins it. */
+function wake(s: Shown): void {
+  s.el.classList.toggle('cart-asleep', !s.onScreen);
+  if (s.onScreen) {
+    const want = !s.art || s.art.thinned || (!s.hooks && !!cardLiveFn(s.id) && s.art.spec.motion !== 'still');
+    if (want) void cardArt(s.id).then((a) => a && s.onScreen && s.el.isConnected && start(s, a));
+    return;
+  }
+  s.hooks = null;
+  s.sprites.clear();
+  if (s.live) {
+    s.live = false;
+    draw(s);
+  }
 }
 
 /** Is the card's window the one on top (no other window over it)? */
@@ -376,11 +400,15 @@ function drawFill(ctx: CanvasRenderingContext2D, art: CardArt, cw: number, ch: n
 }
 
 function start(s: Shown, art: CardArt): void {
+  // (a lazy card off screen draws its still: its pieces are asked for when it's back on screen)
+  const moves = !STILL_MODES.includes(s.mode) && !(s.lazy && !s.onScreen);
   // (a card thinned to its still since it was handed over: one that moves wants its pieces back)
-  if (art.thinned && !STILL_MODES.includes(s.mode)) return void cardArt(s.id).then((a) => a && !a.thinned && start(s, a));
+  if (art.thinned && moves) return void cardArt(s.id).then((a) => a && !a.thinned && start(s, a));
   s.art = art;
+  s.hooks = null;
+  s.sprites.clear();
   const live = cardLiveFn(s.id);
-  if (live && !STILL_MODES.includes(s.mode) && art.spec.motion !== 'still') {
+  if (live && moves && art.spec.motion !== 'still') {
     const sprite = (id: string): CardSprite => {
       let sp = s.sprites.get(id);
       if (!sp) {
@@ -409,14 +437,17 @@ function start(s: Shown, art: CardArt): void {
  * A topping's art as an element (null when it has none: the caller shows its icon). `host`: the card it sits on (a
  * Legendary's tilts with the pointer over it).
  */
-export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElement | null; label?: string } = {}): HTMLElement | null {
+export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElement | null; label?: string; lazy?: boolean } = {}): HTMLElement | null {
   const spec = cardScene(id);
   if (!spec) return null;
   const el = document.createElement('div');
-  el.className = `cart cart-${mode} m-${spec.motion}`;
+  const lazy = !!o.lazy && !STILL_MODES.includes(mode);
+  el.className = `cart cart-${mode} m-${spec.motion}${lazy ? ' cart-asleep' : ''}`;
   el.setAttribute('aria-hidden', 'true');
   el.dataset.cardArt = id;
   const canvas = document.createElement('canvas');
+  // (a lazy card holds no pixels until it's drawn: a canvas starts 300 × 150)
+  if (lazy) canvas.width = canvas.height = 0;
   el.append(canvas);
   // (let go of art no longer on the page: a still never runs the loop that would)
   for (const x of shown)
@@ -425,7 +456,7 @@ export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElemen
       io?.unobserve(x.el);
       ro?.unobserve(x.el);
     }
-  const s: Shown = { el, canvas, id, mode, art: null, hooks: null, sprites: new Map(), tilt: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, t: crand() * 4, onScreen: true, live: false, w: 0, h: 0, host: o.host ?? null };
+  const s: Shown = { el, canvas, id, mode, art: null, hooks: null, sprites: new Map(), tilt: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, t: crand() * 4, onScreen: !lazy, live: false, w: 0, h: 0, host: o.host ?? null, lazy };
   shown.add(s);
   byEl.set(el, s);
   observe(s);
@@ -446,6 +477,8 @@ export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElemen
     host.addEventListener('pointerleave', rest);
     host.addEventListener('pointercancel', rest);
   }
+  // (a lazy card's art is asked for when it first comes on screen: wake)
+  if (lazy) return el;
   const now = cardArtNow(id);
   if (now) queueMicrotask(() => start(s, now));
   else void cardArt(id).then((a) => a && start(s, a));

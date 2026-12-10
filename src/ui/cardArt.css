@@ -38,33 +38,33 @@
 .pills > .kind.deal.free { color: var(--basil-d); }
 .shop2 .cards.row .card .pills > .kind { font-size: 0.56em; letter-spacing: 0.06em; }
 /* (the window sits a little lower, its chips clear of the rarity tab) */
-.shop2 .card.tframed:not(.full-art) > .cwin { margin-top: 0.45em; }
+:is(.shop2, .yt-cards) .card.tframed:not(.full-art) > .cwin { margin-top: 0.45em; }
 .tcard.tframed:not(.full-art) > .cwin { margin-top: 0.55em; }
 .cwin > .icon { padding-bottom: 0.3em; }
 /* the shop's window: about twice the old icon row's height; the text block below it is smaller to make the room */
-.shop2 .cards .card .cwin { height: auto; min-height: 7.4em; align-self: stretch; }
+:is(.shop2 .cards, .yt-cards) .card .cwin { height: auto; min-height: 7.4em; align-self: stretch; }
 /* (the room for it: the table's pizza pictures in the shop a little smaller) */
 .shop2 .ptile .pt-pic .pthumb { width: 5em; }
-.shop2 .cards .card .ctext { font-size: 0.9em; --ctext-lh: 1.12; }
+:is(.shop2 .cards, .yt-cards) .card .ctext { font-size: 0.9em; --ctext-lh: 1.12; }
 .shop2 .cards.row .card .ctext { font-size: 0.84em; }
-.shop2 .cards .card .name { font-size: 1.35em; line-height: 1.1; }
+:is(.shop2 .cards, .yt-cards) .card .name { font-size: 1.35em; line-height: 1.1; }
 .shop2 .cards.row .card .name { font-size: 1.1em; }
 /* (a scrolling row of five or more: its names may take two lines, so its windows are a little lower) */
 .shop2 .cards.row .card .cwin { min-height: 6.6em; }
-.shop2 .cards .card { padding-bottom: 0.55em; }
-.shop2 .cards .card .btn { font-size: 1.25em; padding-top: 0.2em; padding-bottom: 0.26em; }
+:is(.shop2 .cards, .yt-cards) .card { padding-bottom: 0.55em; }
+:is(.shop2 .cards, .yt-cards) .card .btn { font-size: 1.25em; padding-top: 0.2em; padding-bottom: 0.26em; }
 /* a card without art yet: the same framed window, its icon centred on a soft backdrop in its rarity's colour */
 .cwin.no-art {
   border-radius: 0.7em;
   background: radial-gradient(ellipse at 50% 42%, #fffdf6 0%, color-mix(in srgb, var(--rc) 22%, #fffaf0) 30%, color-mix(in srgb, var(--rc) 38%, #f6e6c8) 70%, color-mix(in srgb, var(--rc) 50%, #d8b88a) 100%);
   box-shadow: 0 0 0 0.12em var(--ink), inset 0 0 0 0.2em var(--rc), inset 0 0 0 0.3em color-mix(in srgb, var(--rc) 50%, #2a1810), inset 0.22em 0.22em 0 color-mix(in srgb, var(--rc) 45%, #ffffff), inset 0 0.4em 0.7em rgba(0, 0, 0, 0.18);
 }
-.shop2 .cards .card .cwin.no-art > .icon { font-size: 4.4em; line-height: 1; padding-bottom: 0.1em; filter: drop-shadow(0 0.06em 0 rgba(42, 24, 16, 0.45)); }
+:is(.shop2 .cards, .yt-cards) .card .cwin.no-art > .icon { font-size: 4.4em; line-height: 1; padding-bottom: 0.1em; filter: drop-shadow(0 0.06em 0 rgba(42, 24, 16, 0.45)); }
 .shop2 .cards.many .card .cwin.no-art > .icon { font-size: 3.8em; }
 .tcard .cwin.no-art > .icon { font-size: 2.2em; line-height: 1; font-family: system-ui, 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif; }
 /* the name clears the tag on the window's edge */
-.shop2 .card .cwin + .name { margin-top: 0.2em; }
-.shop2 .card .cwin > .icon { font-size: 2.3em; line-height: 1.15; }
+:is(.shop2, .yt-cards) .card .cwin + .name { margin-top: 0.2em; }
+:is(.shop2, .yt-cards) .card .cwin > .icon { font-size: 2.3em; line-height: 1.15; }
 .shop2 .cards.many .card .cwin > .icon { font-size: 2.1em; }
 .cwin > .cart-window {
   position: absolute;
@@ -88,11 +88,11 @@
    its foot), the button. Counted from the card's foot, so a full-art card's name and text (the same rows, on its
    scrim) line up with the others'. (More specific than style.css's older rows, whatever order the sheets load in.) */
 .shop2 .cards .card { grid-template-rows: minmax(min-content, 1fr) auto auto auto; }
-.shop2 .card .ctext { justify-content: flex-start; }
+:is(.shop2, .yt-cards) .card .ctext { justify-content: flex-start; }
 /* (a text that needs more than four lines is set a little smaller rather than moving the slots: tightenText; its
    lines, not the block, so the block keeps its height) */
-.shop2 .card .ctext.tight > .desc,
-.shop2 .card .ctext.tight > .down { font-size: 0.86em; }
+:is(.shop2, .yt-cards) .card .ctext.tight > .desc,
+:is(.shop2, .yt-cards) .card .ctext.tight > .down { font-size: 0.86em; }
 /* a still pops when it's bought */
 .cart.pop { animation: cartPop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes cartPop {
@@ -136,15 +136,15 @@
   background: linear-gradient(rgba(12, 5, 3, 0), rgba(12, 5, 3, calc(0.16 * var(--scrim, 1))) 1.4em, rgba(12, 5, 3, calc(0.34 * var(--scrim, 1))) 3.6em, rgba(12, 5, 3, calc(0.45 * var(--scrim, 1))));
   pointer-events: none;
 }
-.shop2 .card.full-art > .plaque > .name,
+:is(.shop2, .yt-cards) .card.full-art > .plaque > .name,
 .card.full-art > .plaque > .name {
   margin: 0;
   color: #ffe9a8;
   text-shadow: var(--fa-name-shadow);
 }
-.shop2 .card.full-art > .plaque .desc,
+:is(.shop2, .yt-cards) .card.full-art > .plaque .desc,
 .card.full-art > .plaque .desc { color: #fff6e6; text-shadow: var(--fa-text-shadow); }
-.shop2 .card.full-art > .plaque .down,
+:is(.shop2, .yt-cards) .card.full-art > .plaque .down,
 .card.full-art > .plaque .down { color: #ffc4b8; font-weight: 700; text-shadow: var(--fa-down-shadow); }
 /* the full-art text's own contrast: the name a thin dark outline (four tight shadows), its drop and a soft glow; the
    text a tight dark edge and a soft glow; the ▼ downside, red on whatever the art is, the strongest of them */
@@ -173,14 +173,14 @@
 .card.full-art > .cwin { position: relative; z-index: 2; }
 .card.full-art > .key { color: #fff6e0; opacity: 0.85; z-index: 2; text-shadow: 0 0.08em 0 #000; }
 /* it tilts with the pointer or a finger over it (src/ui/cardArt.ts sets --tilt-x, --tilt-y: −1…1) */
-.shop2 .card.cart-tilts { touch-action: pan-y; }
-.shop2 .card.cart-tilts:hover,
-.shop2 .card.cart-tilts:focus-visible,
-.shop2 .card.cart-tilts.tilting {
+:is(.shop2, .yt-cards) .card.cart-tilts { touch-action: pan-y; }
+:is(.shop2, .yt-cards) .card.cart-tilts:hover,
+:is(.shop2, .yt-cards) .card.cart-tilts:focus-visible,
+:is(.shop2, .yt-cards) .card.cart-tilts.tilting {
   transform: translateY(-0.6em) scale(1.03) perspective(40em) rotateY(calc(var(--tilt-x, 0) * 7deg)) rotateX(calc(var(--tilt-y, 0) * -7deg));
 }
 @media (prefers-reduced-motion: reduce) {
-  .shop2 .card.cart-tilts:hover { transform: translateY(-0.6em) scale(1.03); }
+  :is(.shop2, .yt-cards) .card.cart-tilts:hover { transform: translateY(-0.6em) scale(1.03); }
   .cart.pop { animation: none; }
 }
 
