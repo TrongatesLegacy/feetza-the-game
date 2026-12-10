@@ -5168,6 +5168,10 @@ body.still-peels .peel-big.shiny::after {
   color: #d8f7c4;
   text-shadow: var(--fa-text-shadow);
 }
+/* (a full-art card's plaque as wide as the card, whatever its text: every bar in a row the same width) */
+.yt-cards .card.full-art > .plaque {
+  justify-self: stretch;
+}
 /* its level where BUY sits, on a bar of the button's size: LV 2 / 4, MAX in gold, a one-use card's state */
 .yt-cards .card > .yt-lv,
 .yt-cards .card > .plaque > .yt-lv {
