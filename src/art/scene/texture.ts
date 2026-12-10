@@ -151,7 +151,7 @@ export function texture(ctx: Ctx, n: TextureName, mask: TexMask, box: Box, o: Te
 }
 
 export interface BumpOpts extends TexMapping {
-  /** Direction the light comes from (towards it; default the scene's LIGHT.dir, from the top left). */
+  /** Direction the light comes from (towards it, in the canvas's frame: the card's, however the painter has turned its units; default the scene's LIGHT.dir, from the top left). */
   light?: readonly [number, number];
   /** How deep the bumps read (default 1: about a third of the height map's range as slope). */
   depth?: number;

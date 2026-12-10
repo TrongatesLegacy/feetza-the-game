@@ -1,11 +1,15 @@
-// Apex Predator's card (Legendary: full art, layered, tilting). The Devil's parlour (cardParlour.ts) keeps a shark: its
-// great tank fills the wall, lit blue from inside, and a great white has burst up through the surface, jaws gaping,
-// going for the healthiest foot in the room, Toe-Sock Tina, dangling over the water and snatching her toes up (much
-// more damage to healthy feet and to bosses; the feet are a quarter tougher). The shark is one wet body: slate back
-// and white belly meeting in a soft line, the light sheeting off its streaming skin, the tank's blue on its rim, its
-// gills cut deep, a black eye with the room in it; the mouth a throat going back into the dark past wet gums and
-// rows of teeth, the back row half hidden. Far to near: the wall and the tank (depth 1), the shark's body and throat
-// (a sprite), its lower jaw (a sprite: it snaps), the splash crown (a sprite), Tina (a sprite: she snatches up).
+// Apex Predator's card (Legendary: full art, layered, tilting). Inside the Devil's shark tank, the whole card one
+// scene: dark open air over the water (a lamp's warm haze far up to the left, mist drifting), and the sea below it,
+// bright under the surface and falling away into the deep behind the text. A great white has burst up through the
+// surface, jaws gaping, going for the healthiest foot in the room, Toe-Sock Tina, dangling down through the air and
+// snatching her toes up (much more damage to healthy feet and to bosses; the feet are a quarter tougher). The shark is
+// one wet body (sharkskin's pebble and the skin's pores as textures wrapped round it, lit bumps from the lamp): slate
+// back and white belly meeting in a soft line, the light sheeting off its streaming skin, a warm rim from the lamp
+// and the water's blue under it, its gills cut deep, a black eye with the room in it; the mouth open, nothing
+// filling it, wet gums and serrated teeth, the upper row hanging. Where it leaves the water the sea heaps up round it
+// in a foaming collar, and below the surface it's seen through the water, wavering. Far to near: the air and the sea
+// (depth 1), the shark's body and throat (a sprite), its lower jaw (a sprite: it snaps), the collar and the splash (a
+// sprite), the caustics over everything under the surface (two sprites of light), Tina (a sprite: she snatches up).
 //
 // Motion: every few seconds it sinks back, gathering (anticipation), then drives up at her (eased in, fast), the jaw
 // gaping wider and snapping half shut at the top, and settles back with a little overshoot; she snatches her foot up
@@ -15,31 +19,32 @@
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { type LiveFx, liveAll, motesLive } from '../../art/scene/cardLive';
 import { type PathFn, type R, SPLIT, glowAt, glowFast, rim, solid, within } from '../../art/scene/kit';
+import { foamLace } from '../../art/scene/materials';
+import { bump, texture as tex } from '../../art/scene/texture';
 import { surface } from '../../art/scene/paint';
-import { glassPane } from '../../art/scene/props';
 import type { Material } from '../../art/style/materials';
 import { STANCES } from '../../art/style/figure';
 import { texture } from '../../art/style/kit';
-import { type Ctx, mix, rgba } from '../../art/util';
+import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { crand } from '../../systems/cosmeticRandom';
 import { footIn, jolt, sweatDrop } from './cardBits';
-import { BRASS, H, W, parlour } from './cardParlour';
+import { H, W } from './cardParlour';
 import { warmSide } from './cardShop';
 
-const TANK = { x: -10, y: 110, w: W + 20, h: H - 100 };
-/** The water's surface in the tank. */
-const SURF = 236;
-const TINA = { x: 438, y: 128, w: 150 };
+/** The water's surface. */
+const SURF = 285;
+const TINA = { x: 418, y: 150, w: 150 };
 /** The shark is drawn in its own units (snout tip at 0, 0, facing +x), placed at SHARK, turned LUNGE, SK times big. */
-const SHARK = { x: 360, y: 160 };
-const SK = 1.15;
-const LUNGE = -0.72;
+const SHARK = { x: 375, y: 128 };
+const SK = 1.35;
+const LUNGE = -1.1;
 /** Where it breaks the surface (the splash's middle). */
-const BREAK = 262;
+const BREAK = 330;
+/** The waterline round its body: from its back to its throat, where the sea heaps up into a collar. */
+const COLLAR: [number, number] = [165, 500];
 /** The hinge of its jaw (the gape's corner), in its own units. */
 const HINGE: [number, number] = [-128, 44];
-const WATER = '#2a8ac8';
 
 /** A shark's wet skin: slate, a hard wet sheen, a fine grain. */
 const SKIN: Material = { name: 'Shark skin', base: '#5a7484', shadowTint: '#0a1a2a', ramp: 0.7, form: 0.55, bevel: 0.45, rim: 0.6, tex: 'pores', texA: 0.1, specA: 0.5, specSize: 0.16 };
@@ -163,6 +168,15 @@ function sharkBody(ctx: Ctx, r: R): void {
   solid(ctx, body, box, SKIN, '#4a6474', { line: 2.4, depth: 0, ink: '#0a141c' });
   within(ctx, body, () => {
     surface(ctx, r, box, '#5a7484', { over: true, vary: 0.12, cells: 12, mottle: 0.1, strokes: 0.15, strokeAng: 0.1, grain: 0.12, grainKind: 'pores' });
+    // sharkskin: the tight pebble of its denticles wrapped round the body, lit as bumps from the lamp above, with the
+    // skin's finer pores over it
+    const all = (m: Ctx) => {
+      body(m);
+      m.fill();
+    };
+    tex(ctx, 'neoprene', all, box, { form: 'cyl', axis: Math.PI / 2, scale: 40, alpha: 0.2, blend: 'soft-light' });
+    bump(ctx, 'neoprene', all, box, { scale: 40, alpha: 0.3, depth: 0.8, light: [-0.3, -1], blend: 'soft-light' });
+    bump(ctx, 'skin', all, box, { scale: 110, alpha: 0.3, light: [-0.3, -1], blend: 'soft-light' });
     // countershading: the white belly meeting the slate in a soft wavering line
     ctx.save();
     ctx.filter = 'blur(5px)';
@@ -244,8 +258,24 @@ function sharkBody(ctx: Ctx, r: R): void {
     ctx.filter = 'none';
     ctx.restore();
     texture(ctx, 'pores', box, 0.12, 0.7);
+    // the wet gloss: the lamp's highlight in hard little glints along the back and the snout, where the water beads
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 26; i++) {
+      const x = -440 + r() * 440;
+      const y = -58 + (x > -60 ? (x + 60) * 0.5 : 0) + r() * 26 - (x < -330 && x > -350 ? 30 : 0);
+      const s = 0.6 + r() * 1.8;
+      ctx.fillStyle = rgba('#f4fbff', 0.15 + r() * 0.35);
+      ctx.beginPath();
+      ctx.ellipse(x, y, s * 1.8, s, 0.05, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   });
   rim(ctx, body, 0.5, 3.5, '#9ad8ff');
+  // the lamp's warm rim along its back, and the water's cold light up its belly (directions in its own turned units)
+  innerEdgeLit(ctx, body, '#ffd2a0', 0.55, 2.6, [0.41, -0.91]);
+  innerEdgeLit(ctx, body, '#7ad0ff', 0.4, 3.5, [-0.66, 0.75]);
   // the eye: black and glossy, the room's light caught in it
   ctx.fillStyle = '#04060a';
   ctx.beginPath();
@@ -307,6 +337,12 @@ function sharkJaw(ctx: Ctx, r: R): void {
   solid(ctx, jaw, box, SKIN, '#dfe4e4', { line: 2.2, depth: 0, ink: '#0e1a24' });
   within(ctx, jaw, () => {
     surface(ctx, r, box, '#dfe4e4', { over: true, vary: 0.1, cells: 10, mottle: 0.08, strokes: 0.1, strokeAng: 0.3, grain: 0.1, grainKind: 'pores' });
+    const all = (m: Ctx) => {
+      jaw(m);
+      m.fill();
+    };
+    tex(ctx, 'neoprene', all, box, { form: 'cyl', axis: Math.PI / 2, scale: 40, alpha: 0.2, blend: 'soft-light' });
+    bump(ctx, 'skin', all, box, { scale: 110, alpha: 0.25, light: [0, 1] });
     // its underside in shadow, the tank's blue bounce on its belly
     const g = ctx.createLinearGradient(0, 50, 0, 130);
     g.addColorStop(0, rgba('#000000', 0));
@@ -347,6 +383,45 @@ function sharkJaw(ctx: Ctx, r: R): void {
   }
 }
 
+/** A light along the inner edge of a shape on the side facing `from` (a unit direction towards the light): a lamp's
+ *  warm rim on the back, the water's cold light up the belly. */
+function innerEdgeLit(ctx: Ctx, path: PathFn, col: string, a: number, w: number, from: [number, number]): void {
+  within(ctx, path, () => {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = rgba(col, a);
+    ctx.lineWidth = w * 2;
+    ctx.filter = `blur(${(w * 0.6).toFixed(1)}px)`;
+    // (the outline, shifted away from the light: only its edge towards the light stays inside the shape)
+    ctx.translate(-from[0] * w * 1.2, -from[1] * w * 1.2);
+    path(ctx);
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+/** What's under the surface seen through the water: the layer below SURF redrawn in thin bands, each pushed sideways
+ *  by a ripple (refraction), so the submerged body wavers. */
+function refract(ctx: Ctx, r: R): void {
+  const t = ctx.getTransform();
+  const c = ctx.canvas;
+  const y0 = Math.max(0, Math.floor(t.d * SURF + t.f));
+  if (y0 >= c.height) return;
+  const [cp, cx] = makeCanvas(c.width, c.height - y0);
+  cx.drawImage(c, 0, y0, c.width, c.height - y0, 0, 0, c.width, c.height - y0);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, y0, c.width, c.height - y0);
+  const band = Math.max(2, Math.round(3 * t.d));
+  const ph = r() * 6;
+  for (let y = 0; y < c.height - y0; y += band) {
+    const k = Math.min(1, y / (40 * t.d));
+    const dx = (Math.sin(y / (9 * t.d) + ph) * 2.2 + Math.sin(y / (23 * t.d) + ph * 2) * 1.6) * t.a * k;
+    ctx.drawImage(cp, 0, y, c.width, band, dx, y0 + y, c.width, band);
+  }
+  ctx.restore();
+}
+
 /** Draw something in the shark's own units at its place in the card. */
 function placed(ctx: Ctx, paint: () => void): void {
   ctx.save();
@@ -362,11 +437,121 @@ function underwater(ctx: Ctx): void {
   ctx.save();
   ctx.globalCompositeOperation = 'source-atop';
   const g = ctx.createLinearGradient(0, SURF, 0, H);
-  g.addColorStop(0, rgba('#1a5a8a', 0.2));
-  g.addColorStop(0.5, rgba('#0a2a4a', 0.45));
-  g.addColorStop(1, rgba('#06182e', 0.8));
+  g.addColorStop(0, rgba('#1a6a9a', 0.55));
+  g.addColorStop(0.3, rgba('#0c3a64', 0.78));
+  g.addColorStop(1, rgba('#06182e', 0.92));
   ctx.fillStyle = g;
   ctx.fillRect(-24, SURF + 2, W + 48, H);
+  ctx.restore();
+}
+
+/** The air over the water and the sea: one place top to bottom. Dark air with a lamp's warm haze far up to the left
+ *  and mist drifting in it, the water's glow lifting off the surface; under the surface bright blue falling into the
+ *  deep, light shafts and caustics, weed at the bottom (under the text). */
+function sea(ctx: Ctx, r: R): void {
+  const air = ctx.createLinearGradient(0, 0, 0, SURF);
+  air.addColorStop(0, '#0a0c12');
+  air.addColorStop(0.6, '#10222e');
+  air.addColorStop(1, '#1c4456');
+  ctx.fillStyle = air;
+  ctx.fillRect(-24, -24, W + 48, SURF + 24);
+  glowAt(ctx, 40, 10, 320, '#ffb070', 0.22, 0.8);
+  glowAt(ctx, BREAK, SURF, 300, '#3aa8e0', 0.3, 0.45);
+  // mist hanging over the water, lit by both
+  tex(ctx, 'smoke', (m) => {
+    const g = m.createLinearGradient(0, 40, 0, SURF);
+    g.addColorStop(0, rgba('#000000', 0));
+    g.addColorStop(0.7, rgba('#000000', 0.8));
+    g.addColorStop(1, rgba('#000000', 0.3));
+    m.fillStyle = g;
+    m.fillRect(-24, 0, W + 48, SURF);
+  }, { x: -24, y: 0, w: W + 48, h: SURF }, { blend: 'screen', alpha: 0.42, tint: '#5a8094', scale: 420, offset: [r() * 300, r() * 300] });
+  // the water: bright under the surface, the deep below
+  const g = ctx.createLinearGradient(0, SURF, 0, H);
+  g.addColorStop(0, '#7ad4f4');
+  g.addColorStop(0.08, '#3a9ad4');
+  g.addColorStop(0.4, '#145082');
+  g.addColorStop(1, '#04101e');
+  ctx.fillStyle = g;
+  ctx.fillRect(-24, SURF, W + 48, H - SURF + 24);
+  // light shafts down through it, soft
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.filter = 'blur(6px)';
+  for (let i = 0; i < 12; i++) {
+    const sx = -20 + r() * (W + 40);
+    ctx.fillStyle = rgba('#8ad8ff', 0.07);
+    ctx.beginPath();
+    ctx.moveTo(sx, SURF);
+    ctx.lineTo(sx + 18, SURF);
+    ctx.lineTo(sx + 80, H);
+    ctx.lineTo(sx + 16, H);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+  // the surface: its far sheet catching the air's light in long glints, the bright line where it meets the air
+  const sheet = ctx.createLinearGradient(0, SURF - 10, 0, SURF + 4);
+  sheet.addColorStop(0, rgba('#2a5a70', 0));
+  sheet.addColorStop(0.7, rgba('#5ab0d4', 0.7));
+  sheet.addColorStop(1, rgba('#c8f0ff', 0.9));
+  ctx.fillStyle = sheet;
+  ctx.fillRect(-24, SURF - 10, W + 48, 14);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 40; i++) {
+    const x = -20 + r() * (W + 40);
+    ctx.strokeStyle = rgba('#e8f8ff', 0.15 + r() * 0.35);
+    ctx.lineWidth = 0.8 + r() * 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x, SURF - 2 - r() * 6);
+    ctx.lineTo(x + 8 + r() * 26, SURF - 2 - r() * 6);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // weed at the bottom
+  for (let i = 0; i < 18; i++) {
+    const sx = 10 + r() * (W - 20);
+    ctx.strokeStyle = rgba(mix('#1a5a3a', '#06182e', 0.5), 0.85);
+    ctx.lineWidth = 4 + r() * 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(sx, H);
+    ctx.quadraticCurveTo(sx + 14, H - 50, sx - 6, H - 90 - r() * 60);
+    ctx.stroke();
+  }
+}
+
+/** Where the shark leaves the water: the sea heaped up round it in a collar (displaced water, lit on its crest and
+ *  clear underneath), foam laced along its crest and streaming off down its flanks. */
+function collar(ctx: Ctx, r: R): void {
+  const [x0, x1] = COLLAR;
+  const crest = (x: number) => SURF - 16 * Math.sin(((x - x0) / (x1 - x0)) * Math.PI) - 3 * Math.sin(x * 0.09);
+  // the heaped water: translucent, lit from above, darker where it thickens at the waterline
+  ctx.beginPath();
+  ctx.moveTo(x0 - 30, SURF + 3);
+  for (let x = x0 - 30; x <= x1 + 30; x += 6) ctx.lineTo(x, x < x0 || x > x1 ? SURF - 1 : crest(x));
+  ctx.lineTo(x1 + 30, SURF + 6);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, SURF - 18, 0, SURF + 6);
+  g.addColorStop(0, rgba('#d8f6ff', 0.75));
+  g.addColorStop(0.45, rgba('#6ac4ec', 0.6));
+  g.addColorStop(1, rgba('#2a7ab0', 0.5));
+  ctx.fillStyle = g;
+  ctx.fill();
+  foamLace(ctx, r, crest, x0, x1, 12, { a: 0.85, col: '#f4fcff', shadow: '#1a5a8a', seed: 13 });
+  // runs of foam and water streaming down off the crest
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 14; i++) {
+    const x = x0 + 10 + r() * (x1 - x0 - 20);
+    ctx.strokeStyle = rgba('#eefaff', 0.3 + r() * 0.35);
+    ctx.lineWidth = 1 + r() * 2;
+    ctx.beginPath();
+    ctx.moveTo(x, crest(x) + 1);
+    ctx.quadraticCurveTo(x + 3, crest(x) + 6, x + 1, SURF + 4 + r() * 4);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -374,67 +559,17 @@ export const APEX_CARD: CardSceneSpec = {
   id: 'apex',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 350, y: 220, r: 150 },
-  budget: 5 * 1048576,
+  focus: { x: 400, y: 150, r: 70 },
+  textures: ['neoprene', 'skin', 'caustics', 'smoke'],
+  // (two sprites of caustic light over the water: about 1.1 MB of it)
+  budget: 6 * 1048576,
   layers: [
     {
-      // the wall and the great tank filling it, lit blue from inside
-      id: 'room',
+      // the air over the water and the sea, the whole card: no wall, no rim, one place
+      id: 'sea',
       depth: 1,
       draw(ctx, r) {
-        parlour(ctx, r, { lit: [TINA.x, 80], glow: '#ffb070', glowA: 0.22, paper: '#221820', rail: 40 });
-        const { x, y, w, h } = TANK;
-        const win: PathFn = (c) => {
-          c.beginPath();
-          c.rect(x, y, w, h);
-        };
-        within(ctx, win, () => {
-          // the air over the water, then the water: bright under the surface, deep below
-          ctx.fillStyle = '#10202a';
-          ctx.fillRect(x, y, w, SURF - y);
-          const g = ctx.createLinearGradient(0, SURF, 0, y + h);
-          g.addColorStop(0, '#6ac8f0');
-          g.addColorStop(0.12, WATER);
-          g.addColorStop(1, '#06182e');
-          ctx.fillStyle = g;
-          ctx.fillRect(x, SURF, w, y + h - SURF);
-          // light rippling down through it, soft
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.filter = 'blur(6px)';
-          for (let i = 0; i < 12; i++) {
-            const sx = x + r() * w;
-            ctx.fillStyle = rgba('#8ad8ff', 0.08);
-            ctx.beginPath();
-            ctx.moveTo(sx, SURF);
-            ctx.lineTo(sx + 18, SURF);
-            ctx.lineTo(sx + 70, y + h);
-            ctx.lineTo(sx + 16, y + h);
-            ctx.closePath();
-            ctx.fill();
-          }
-          ctx.restore();
-          // the surface's bright line seen from just below, weed at the bottom
-          ctx.fillStyle = rgba('#d8f4ff', 0.6);
-          ctx.fillRect(x, SURF - 1, w, 2.5);
-          for (let i = 0; i < 18; i++) {
-            const sx = x + 10 + r() * (w - 20);
-            ctx.strokeStyle = rgba(mix('#1a5a3a', '#06182e', 0.4), 0.85);
-            ctx.lineWidth = 4 + r() * 3;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(sx, y + h);
-            ctx.quadraticCurveTo(sx + 14, y + h - 50, sx - 6, y + h - 90 - r() * 60);
-            ctx.stroke();
-          }
-        });
-        glassPane(ctx, win, TANK, { sheen: 0.1 });
-        // the tank's brass rim along its top
-        ctx.fillStyle = BRASS;
-        ctx.fillRect(x, y - 8, w, 10);
-        ctx.fillStyle = rgba('#fff0b0', 0.6);
-        ctx.fillRect(x, y - 7, w, 1.4);
-        glowAt(ctx, W / 2, SURF + 120, 340, '#3a9ad8', 0.2, 0.6);
+        sea(ctx, r);
       },
     },
     {
@@ -442,10 +577,11 @@ export const APEX_CARD: CardSceneSpec = {
       id: 'shark',
       depth: 0.5,
       motion: 'sprite',
-      box: { x: -24, y: 40, w: 480, h: H - 16 },
+      box: { x: -24, y: 80, w: 560, h: H - 56 },
       draw(ctx, r) {
         placed(ctx, () => sharkBody(ctx, r));
         underwater(ctx);
+        refract(ctx, r);
       },
     },
     {
@@ -453,58 +589,28 @@ export const APEX_CARD: CardSceneSpec = {
       id: 'jaw',
       depth: 0.48,
       motion: 'sprite',
-      box: { x: 180, y: 140, w: 260, h: 220 },
+      box: { x: 200, y: 130, w: 340, h: 230 },
       draw(ctx, r) {
         placed(ctx, () => sharkJaw(ctx, r));
         underwater(ctx);
+        refract(ctx, r);
       },
     },
     {
-      // the water thrown up where it broke the surface: sheets climbing its back and its throat, torn into lobes at their top,
-      // foam spreading at its foot (a sprite: it swells with the lunge)
+      // where it broke the surface: the sea heaped up round it in a foaming collar, drops thrown up, foam spreading (a
+      // sprite: it swells with the lunge)
       id: 'splash',
       depth: 0.42,
       motion: 'sprite',
-      box: { x: -24, y: SURF - 130, w: W + 48, h: 160 },
+      box: { x: -24, y: SURF - 130, w: W + 48, h: 175 },
       draw(ctx, r) {
         glowAt(ctx, BREAK, SURF, 170, '#8ad0ff', 0.2, 0.5);
-        for (const [x0, x1, hgt, a] of [
-          [BREAK - 270, BREAK - 140, 80, 0.45],
-          [BREAK + 40, BREAK + 190, 64, 0.42],
-        ] as const) {
-          const sheet: PathFn = (c) => {
-            c.beginPath();
-            c.moveTo(x0, SURF + 4);
-            const n = 6;
-            for (let i = 0; i <= n; i++) {
-              const t = i / n;
-              const x = x0 + (x1 - x0) * t;
-              const top = SURF - hgt * Math.sin(t * Math.PI) * (0.7 + r() * 0.5);
-              c.quadraticCurveTo(x - (x1 - x0) / n / 2, top + 14, x, top);
-            }
-            c.lineTo(x1, SURF + 4);
-            c.closePath();
-          };
-          const g = ctx.createLinearGradient(0, SURF - hgt, 0, SURF + 4);
-          g.addColorStop(0, rgba('#f4fcff', a + 0.2));
-          g.addColorStop(0.4, rgba('#cfeeff', a));
-          g.addColorStop(1, rgba('#8ad0ff', a * 0.4));
-          ctx.fillStyle = g;
-          sheet(ctx);
-          ctx.fill();
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.strokeStyle = rgba('#ffffff', 0.5);
-          ctx.lineWidth = 1.2;
-          sheet(ctx);
-          ctx.stroke();
-          ctx.restore();
-        }
-        // drops flung off the lobes' tips, foam on the surface
-        for (let i = 0; i < 26; i++) {
-          const x = r() < 0.5 ? BREAK - 260 + r() * 140 : BREAK + 40 + r() * 150;
-          const y = SURF - 30 - r() * 90;
-          const sz = 1.6 + r() * 3.4;
+        collar(ctx, r);
+        // drops thrown up round it, hanging in the air (the live spray falls), foam spreading on the surface
+        for (let i = 0; i < 30; i++) {
+          const x = COLLAR[0] - 30 + r() * (COLLAR[1] - COLLAR[0] + 60);
+          const y = SURF - 12 - r() * 100 * (1 - Math.abs(x - BREAK) / 260);
+          const sz = 1.2 + r() * 3;
           ctx.fillStyle = rgba('#d8f0ff', 0.6 + r() * 0.3);
           ctx.beginPath();
           ctx.ellipse(x, y, sz, sz * 1.3, 0, 0, Math.PI * 2);
@@ -522,15 +628,35 @@ export const APEX_CARD: CardSceneSpec = {
         }
       },
     },
+    // the light through the surface playing over everything under it: two nets of caustics, drifting apart (sprites
+    // of light)
+    ...(['caustA', 'caustB'] as const).map((id, i) => ({
+      id,
+      depth: 0.45,
+      motion: 'sprite' as const,
+      blend: 'lighter' as GlobalCompositeOperation,
+      box: { x: -40, y: SURF + 2, w: W + 80, h: 220 },
+      draw(ctx: Ctx, r: R) {
+        const fade = (m: Ctx) => {
+          const g = m.createLinearGradient(0, SURF, 0, SURF + 220);
+          g.addColorStop(0, rgba('#000000', 0.9));
+          g.addColorStop(0.35, rgba('#000000', 0.45));
+          g.addColorStop(1, rgba('#000000', 0));
+          m.fillStyle = g;
+          m.fillRect(-40, SURF + 2, W + 80, 220);
+        };
+        tex(ctx, 'caustics', fade, { x: -40, y: SURF + 2, w: W + 80, h: 220 }, { blend: 'source-over', alpha: i ? 0.3 : 0.4, tint: i ? '#5ab8f0' : '#9ae4ff', scale: i ? 170 : 230, rot: i ? 0.5 : -0.2, offset: [r() * 200, r() * 200] });
+      },
+    })),
     {
-      // Toe-Sock Tina, dangling over the tank, snatching her toes up (a sprite)
+      // Toe-Sock Tina, dangling down through the air over the sea, snatching her toes up (a sprite)
       id: 'tina',
       depth: 0.3,
       motion: 'sprite',
       box: { x: TINA.x - 150, y: -24, w: 330, h: TINA.y + 50 },
       draw(ctx) {
         footIn(ctx, 'tina', { ...STANCES.flinch, tilt: 0.16, lift: 14 }, TINA.x, TINA.y, TINA.w, (c) => {
-          // the tank's blue light from under her, her far side and her ankle in shadow, the room's light on her near side
+          // the sea's blue light from under her, her far side and her ankle in shadow, the lamp's light on her near side
           warmSide(c, TINA.x - 40, TINA.y, 140, 70, '#a8dcff', 0.5);
           warmSide(c, TINA.x + 80, TINA.y - 100, 100, 170, '#06060e', 0.55);
           warmSide(c, TINA.x, TINA.y - 200, 120, 90, '#06060e', 0.45);
@@ -616,6 +742,8 @@ registerCardScene(APEX_CARD, (k) => {
   const jw = k.sprite('jaw');
   const sp = k.sprite('splash');
   const ti = k.sprite('tina');
+  const ca = k.sprite('caustA');
+  const cb = k.sprite('caustB');
   // (the body turns round a point deep in it; the jaw rides with it and turns round its own hinge on top)
   const PIV: [number, number] = toCard(-260, 60);
   sh.pivot = PIV;
@@ -627,10 +755,20 @@ registerCardScene(APEX_CARD, (k) => {
   const fx = liveAll(spray, rings, motesLive({ box: { x: 0, y: SURF + 20, w: W, h: H - SURF - 20 }, n: 24, v: [14, 30], size: 2, col: '#d8f4ff', a: 0.6 }));
   let last = 0;
   let drive = 0;
+  // Tina's leg: a damped spring on the lift, so she overshoots and settles after the snatch (follow-through)
+  let legY = 0;
+  let legV = 0;
   return {
     update(dt, t) {
       fx.update(dt, k.calm);
       if (k.calm) return;
+      // the caustics drift apart and back, at their own speeds (a loop of the light on everything under the surface)
+      ca.x = Math.sin(t * 0.42) * 16;
+      ca.y = Math.cos(t * 0.31) * 5;
+      cb.x = Math.sin(t * 0.29 + 2) * -20;
+      cb.y = Math.sin(t * 0.37 + 1) * 6;
+      ca.alpha = 0.85 + Math.sin(t * 1.7) * 0.15;
+      cb.alpha = 0.8 + Math.sin(t * 1.3 + 1) * 0.2;
       const u = (t % PERIOD) / PERIOD;
       // the lunge: sink back and gather (0–0.3), drive up fast (0.3–0.42), hold and snap (to 0.55), settle back with
       // a small overshoot (to 1)
@@ -641,9 +779,9 @@ registerCardScene(APEX_CARD, (k) => {
         const v = (u - 0.55) / 0.45;
         drive = 1 - ease(v) + Math.sin(v * Math.PI * 2) * 0.12 * (1 - v);
       }
-      const rot = -drive * 0.05;
-      const dx = drive * 12;
-      const dy = -drive * 16;
+      const rot = -drive * 0.07;
+      const dx = drive * 18;
+      const dy = -drive * 32;
       sh.rotation = rot;
       sh.x = dx;
       sh.y = dy;
@@ -663,8 +801,12 @@ registerCardScene(APEX_CARD, (k) => {
       sp.alpha = 0.7 + Math.max(0, drive) * 0.3;
       // Tina snatches her foot up as it comes, then swings back down after it
       const lift = u > 0.32 ? Math.max(0, Math.sin(Math.min(1, (u - 0.32) / 0.5) * Math.PI)) : 0;
-      ti.y = -lift * 26;
-      ti.rotation = -lift * 0.06 + Math.sin(t * 1.3) * 0.01;
+      // (she yanks it up; the spring carries it past and lets it down with a bounce)
+      const aim = -lift * 28;
+      legV += ((aim - legY) * 90 - legV * 9) * Math.min(dt, 0.05);
+      legY += legV * Math.min(dt, 0.05);
+      ti.y = legY;
+      ti.rotation = legY * 0.0024 + Math.sin(t * 1.3) * 0.012;
       // a burst of spray and a ring at the moment it drives
       if (last < 0.3 && u >= 0.3) {
         spray.burst(26);

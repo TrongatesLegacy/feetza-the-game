@@ -7,6 +7,7 @@
 // depths), its subject in the upper part of the card, clear of the text at its foot, the art carrying on under it.
 // The deals' things: a contract with its quill and wax seal, dice; and, generic, dark
 // glass (obsidian), gold (gilded), smoke in wisps, any helper drawn bigger (scaledAt).
+import { bump, texture as tex } from '../../art/scene/texture';
 import { type Box, type PathFn, type R, castShadow, crevice, glowAt, groundShadow, rim, solid, within } from '../../art/scene/kit';
 import { feather } from '../../art/scene/divine';
 import { surface } from '../../art/scene/paint';
@@ -219,6 +220,16 @@ export function contract(ctx: Ctx, r: R, x: number, y: number, w: number, h: num
   within(ctx, sheet, () => {
     // age: foxing and darker edges
     surface(ctx, r, { x: -hw, y: -hh, w, h }, '#e8d4a6', { over: true, vary: 0.4, cells: 4, mottle: 0.35, strokes: 0, grain: 0.25, grainKind: 'canvas' });
+    // parchment: its mottled colour, its fibre and the tooth of the skin catching the light (texture.ts: a card that
+    // lists 'paper' in its textures; without it, the painted surface above stands)
+    const all = (m: Ctx) => {
+      sheet(m);
+      m.fill();
+    };
+    const pb = { x: -hw - 2, y: -hh, w: w + 4, h: h + 4 };
+    tex(ctx, 'paper', all, pb, { map: 'c', blend: 'multiply', alpha: 0.4, scale: Math.max(w, h) * 1.4, offset: [r() * 200, r() * 200] });
+    tex(ctx, 'paper', all, pb, { alpha: 0.7, scale: Math.max(w, h) * 0.9, offset: [r() * 200, r() * 200] });
+    bump(ctx, 'paper', all, pb, { alpha: 0.35, scale: Math.max(w, h) * 0.9 });
     const g = ctx.createRadialGradient(0, 0, Math.min(hw, hh) * 0.4, 0, 0, Math.max(hw, hh) * 1.1);
     g.addColorStop(0, rgba('#8a5a20', 0));
     g.addColorStop(1, rgba('#8a5a20', 0.5));
