@@ -3,7 +3,8 @@
 // light: lit only where the foot is), salt and grains, sweat flung off a flinch.
 
 import { PIZZA_BY_ID } from '../pizzaData';
-import { PIZZA_SIZE, drawPizzaTop } from '../../art/pizzaArt';
+import { PIZZA_SIZE, drawPizzaTop, pizzaTopSteps } from '../../art/pizzaArt';
+import { PIZZA_R } from '../../core/pizzaShape';
 import { type Stance, drawFigure } from '../../art/style/figure';
 import { LIGHT } from '../../art/style/kit';
 import type { R } from '../../art/scene/kit';
@@ -49,6 +50,164 @@ export function pizzaDisc(ctx: Ctx, id: string, x: number, y: number, w: number,
   ctx.beginPath();
   ctx.ellipse(0, h * 0.1, w * 0.47, h * 0.47, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.drawImage(top, -w / 2, -h / 2, w, h * (top.height / PIZZA_SIZE));
+  ctx.restore();
+}
+
+const reliefs = new Map<string, HTMLCanvasElement>();
+/** A pizza's top with its toppings standing up off it: each piece's shadow cast down and right on the cheese, its
+ *  edge towards the light (top left) lit and its far edge shaded, and the crust's ring rounded (lit on its upper
+ *  left, falling into shade on its lower right). Made once a pizza. */
+function reliefTop(id: string): HTMLCanvasElement {
+  let out = reliefs.get(id);
+  if (out) return out;
+  const S = PIZZA_SIZE;
+  const [c, ctx] = makeCanvas(S, S);
+  const [tc, tx] = makeCanvas(S, S);
+  const gen = pizzaTopSteps(PIZZA_BY_ID[id], { base: ctx, cheese: ctx, tops: tx });
+  while (!gen.next().done);
+  // (the toppings' silhouette: their solid pixels, not the faint gloss laid over the whole pie)
+  const [sc, sx] = makeCanvas(S, S);
+  const im = tx.getImageData(0, 0, S, S);
+  const d = im.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const on = d[i + 3] > 120;
+    d[i] = d[i + 1] = d[i + 2] = 0;
+    d[i + 3] = on ? 255 : 0;
+  }
+  sx.putImageData(im, 0, 0);
+  const pie = (g: Ctx, paint: (h: Ctx) => void, op: GlobalCompositeOperation) => {
+    const [e, ex] = makeCanvas(S, S);
+    paint(ex);
+    g.save();
+    g.globalCompositeOperation = op;
+    g.drawImage(e, 0, 0);
+    g.restore();
+  };
+  // their shadows on the cheese
+  pie(ctx, (h) => {
+    h.filter = 'blur(4px)';
+    h.globalAlpha = 0.5;
+    h.drawImage(sc, 7, 9);
+    h.filter = 'none';
+    h.globalAlpha = 1;
+    h.globalCompositeOperation = 'destination-in';
+    h.drawImage(c, 0, 0);
+  }, 'source-over');
+  ctx.drawImage(tc, 0, 0);
+  // their rims: lit towards the light, shaded away from it
+  const rim = (dx: number, dy: number, col: string, a: number, op: GlobalCompositeOperation) =>
+    pie(ctx, (h) => {
+      h.drawImage(sc, 0, 0);
+      h.globalCompositeOperation = 'destination-out';
+      h.drawImage(sc, dx, dy);
+      h.globalCompositeOperation = 'source-in';
+      h.fillStyle = rgba(col, a);
+      h.fillRect(0, 0, S, S);
+      h.globalCompositeOperation = 'source-over';
+      const [b, bx] = makeCanvas(S, S);
+      bx.filter = 'blur(2px)';
+      bx.drawImage(h.canvas, 0, 0);
+      h.clearRect(0, 0, S, S);
+      h.drawImage(b, 0, 0);
+      h.globalCompositeOperation = 'destination-in';
+      h.drawImage(sc, 0, 0);
+    }, op);
+  rim(6, 7, '#fff6e0', 0.75, 'screen');
+  rim(-6, -7, '#2a0a02', 0.55, 'multiply');
+  // the crust's ring, rounded: lit on its upper left, shaded on its lower right
+  const C = S / 2;
+  const ring = (g: Ctx) => {
+    g.beginPath();
+    g.arc(C, C, PIZZA_R, 0, Math.PI * 2);
+    g.arc(C, C, PIZZA_R * 0.84, 0, Math.PI * 2, true);
+  };
+  ctx.save();
+  ring(ctx);
+  ctx.clip();
+  const lg = ctx.createLinearGradient(C - PIZZA_R, C - PIZZA_R, C + PIZZA_R, C + PIZZA_R);
+  lg.addColorStop(0, rgba('#fff0c8', 0.4));
+  lg.addColorStop(0.45, rgba('#fff0c8', 0));
+  lg.addColorStop(0.55, rgba('#3a1404', 0));
+  lg.addColorStop(1, rgba('#3a1404', 0.45));
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = lg;
+  ctx.fillRect(0, 0, S, S);
+  // (its crown catching the light, its inner foot in the shade of the rise)
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.lineWidth = PIZZA_R * 0.05;
+  ctx.strokeStyle = rgba('#fff4d8', 0.3);
+  ctx.beginPath();
+  ctx.arc(C, C, PIZZA_R * 0.93, Math.PI * 0.85, Math.PI * 1.65);
+  ctx.stroke();
+  ctx.lineWidth = PIZZA_R * 0.04;
+  ctx.strokeStyle = rgba('#3a1404', 0.35);
+  ctx.beginPath();
+  ctx.arc(C, C, PIZZA_R * 0.85, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+  out = c;
+  reliefs.set(id, out);
+  return out;
+}
+
+/**
+ * A pizza as a solid (held up, flying, hanging in the air): its baked crust's thick edge under its top (lit on the
+ * left, turning into shade on the right, darker at its foot), the top with its toppings in relief and its crust's
+ * ring rounded. `thick` is the edge's height as a share of its width; `under` a light from below catching the edge's
+ * foot (the gold of a glow under it).
+ */
+export function pizzaSolid(ctx: Ctx, id: string, x: number, y: number, w: number, squash = 0.32, o: { rot?: number; thick?: number; under?: string; underA?: number } = {}): void {
+  const top = reliefTop(id);
+  const h = w * squash;
+  const t = w * (o.thick ?? 0.07);
+  const rx = w * 0.47;
+  const ry = h * 0.47;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(o.rot ?? 0);
+  // the edge: the band between the top's rim and the same rim `t` lower
+  const edge = (c: Ctx) => {
+    c.beginPath();
+    c.ellipse(0, t, rx, ry, 0, 0, Math.PI);
+    c.lineTo(-rx, 0);
+    c.ellipse(0, 0, rx, ry, 0, Math.PI, 0, true);
+    c.closePath();
+  };
+  const eg = ctx.createLinearGradient(-rx, 0, rx, 0);
+  eg.addColorStop(0, '#d8904a');
+  eg.addColorStop(0.35, '#b8682a');
+  eg.addColorStop(0.75, '#7a3a12');
+  eg.addColorStop(1, '#4a1e08');
+  ctx.fillStyle = eg;
+  edge(ctx);
+  ctx.fill();
+  ctx.save();
+  edge(ctx);
+  ctx.clip();
+  // (its baked bubbles and the char at its foot)
+  const vg = ctx.createLinearGradient(0, 0, 0, t + ry);
+  vg.addColorStop(0, rgba('#fff0c8', 0.12));
+  vg.addColorStop(0.5, rgba('#000000', 0));
+  vg.addColorStop(1, rgba('#2a0c02', 0.45));
+  ctx.fillStyle = vg;
+  ctx.fillRect(-rx, -ry, rx * 2, ry * 2 + t * 2);
+  ctx.fillStyle = rgba('#3a1606', 0.35);
+  for (let i = 0; i < 9; i++) {
+    const a = 0.15 + (i / 9) * (Math.PI - 0.3);
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(a) * rx * 0.96, Math.sin(a) * ry + t * 0.55, w * 0.012, t * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (o.under) {
+    const ug = ctx.createLinearGradient(0, t * 0.3, 0, t + ry);
+    ug.addColorStop(0, rgba(o.under, 0));
+    ug.addColorStop(1, rgba(o.under, o.underA ?? 0.6));
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = ug;
+    ctx.fillRect(-rx, -ry, rx * 2, ry * 2 + t * 2);
+  }
+  ctx.restore();
   ctx.drawImage(top, -w / 2, -h / 2, w, h * (top.height / PIZZA_SIZE));
   ctx.restore();
 }
@@ -274,4 +433,31 @@ export function jolt(ctx: Ctx, x: number, y: number, len: number, ang: number, n
 /** The key light's warm edge along the top left of whatever was just drawn on a layer of its own (source-atop). */
 export function keyEdge(ctx: Ctx, x: number, y: number, r: number, a = 0.3): void {
   patch(ctx, x, y, r, r, LIGHT.key, a, 'source-atop');
+}
+
+/** What's painted below `y` (scene units) seen through water: shifted sideways band by band on a slow wave (more the
+ *  deeper it goes), then softened, as the surface bends and the water blurs it. On a sprite's or a layer's own canvas. */
+export function refractBelow(ctx: Ctx, y: number, o: { amp?: number; wave?: number; blur?: number } = {}): void {
+  const m = ctx.getTransform();
+  const cv = ctx.canvas;
+  const k = Math.hypot(m.a, m.b) || 1;
+  const y0 = Math.max(0, Math.floor(m.d * y + m.f));
+  if (y0 >= cv.height) return;
+  const h = cv.height - y0;
+  const [src, sx] = makeCanvas(cv.width, h);
+  sx.drawImage(cv, 0, y0, cv.width, h, 0, 0, cv.width, h);
+  const [out, ox] = makeCanvas(cv.width, h);
+  const band = Math.max(2, Math.round(3 * k));
+  const amp = (o.amp ?? 3) * k;
+  const wave = (o.wave ?? 26) * k;
+  for (let j = 0; j < h; j += band) {
+    const dx = Math.sin((j / wave) * Math.PI * 2) * amp * Math.min(1, j / (30 * k));
+    ox.drawImage(src, 0, j, cv.width, band, dx, j, cv.width, band);
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, y0, cv.width, h);
+  ctx.filter = `blur(${((o.blur ?? 1.5) * k).toFixed(2)}px)`;
+  ctx.drawImage(out, 0, y0);
+  ctx.restore();
 }

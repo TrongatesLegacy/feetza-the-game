@@ -97,6 +97,9 @@ export interface SculptOpts {
   ambient: V3;
   /** The stone's colour (0…1). */
   stone: V3;
+  /** Its colour point by point instead (the figure's own frame, m; its material): a creature's markings, a painted
+   * statue. The light and the sheen go over it as over the stone. */
+  albedo?: (u: number, v: number, mat: number) => V3;
   seed: number;
   /** Weathering (0…1): black rain streaks, moss on the tops and in the hollows, lichen. */
   streaks?: number;
@@ -114,6 +117,11 @@ export interface SculptOpts {
   pits?: number;
   /** A sheen off the first lamp with a direction (polished stone). */
   sheen?: number;
+  /** How tight the sheen is (its exponent: 18 by default, polished stone; 60 or more for a wet skin's hard glint). */
+  gloss?: number;
+  /** A second, hard glint on top of the sheen (wet things: a broad sheen and a pin-sharp highlight): its strength,
+   * and its exponent. */
+  wet?: [number, number];
 }
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -411,9 +419,10 @@ export function sculpt(forms: Form[], o: SculptOpts): { canvas: HTMLCanvasElemen
       if (m !== 3) alb *= 1 - 0.45 * smooth(0.78, 0.86, vnoise(u * 70 + seed, v * 70, seed + 4)) * (o.pits ?? 0);
       if (m === 1) alb *= 0.9;
       if (m === 3) alb *= 1.12;
-      let R = o.stone[0] * alb;
-      let G = o.stone[1] * alb;
-      let B = o.stone[2] * alb;
+      const base = o.albedo ? o.albedo(u, v, m) : o.stone;
+      let R = base[0] * alb;
+      let G = base[1] * alb;
+      let B = base[2] * alb;
       if (m !== 3) {
         // (thin, running down a little way and fading: rain off the tops)
         const st = smooth(0.6, 0.86, vnoise(u * 42 + seed, v * 1.6, seed + 11)) * smooth(0.4, 0.75, vnoise(u * 11, v * 3.2, seed + 12)) * (o.streaks ?? 0);
@@ -461,8 +470,9 @@ export function sculpt(forms: Form[], o: SculptOpts): { canvas: HTMLCanvasElemen
       R *= LR * occ;
       G *= LG * occ;
       B *= LB * occ;
-      if (o.sheen) {
-        const sp = Math.max(0, nx * half[0] + ny * half[1] + nz * half[2]) ** 18 * o.sheen * occ;
+      if (o.sheen || o.wet) {
+        const nh = Math.max(0, nx * half[0] + ny * half[1] + nz * half[2]);
+        const sp = ((o.sheen ? nh ** (o.gloss ?? 18) * o.sheen : 0) + (o.wet ? nh ** o.wet[1] * o.wet[0] : 0)) * occ;
         R += sp * keyCol[0];
         G += sp * keyCol[1];
         B += sp * keyCol[2];

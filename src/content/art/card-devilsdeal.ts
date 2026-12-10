@@ -129,7 +129,9 @@ function coatLamps(ox: number, oy: number) {
     { at: [ox + 30, H + 90, 260] as L3, col: [1.5, 0.62, 0.26] as L3, reach: 430, wrap: 0.25 },
     { at: [ox - 40, oy + 60, 200] as L3, col: [0.55, 0.22, 0.1] as L3, reach: 260, wrap: 0.3 },
     // the cold rim off the top left, behind him
-    { dir: [-0.7, -0.6, -0.35] as L3, col: [0.75, 0.48, 1.1] as L3, wrap: 0.08 },
+    { dir: [-0.7, -0.6, -0.3] as L3, col: [0.85, 0.52, 1.2] as L3, wrap: 0.05 },
+    // Magma Toes' glow off to his left (our right), low and raking: it rakes across the folds, so they stand out
+    { at: [LAVA.x + 40, LAVA.y + 40, 60] as L3, col: [1.1, 0.42, 0.14] as L3, reach: 300, wrap: 0 },
   ];
 }
 function coatParts(): NonNullable<typeof carvedCoat> {
@@ -159,18 +161,24 @@ function coatParts(): NonNullable<typeof carvedCoat> {
   const coat = sculpt(
     [
       // the chest and the body under it
-      { a: [0, -0.3], r: 0.27, ry: 0.38, w: 0, rz: 0.11, prof: 0.6, mat: 'cloth', folds: { src: [0, -0.44], n: 2.6, amp: 0.026, seed: 5 } },
+      { a: [0, -0.3], r: 0.27, ry: 0.38, w: 0, rz: 0.11, prof: 0.6, mat: 'cloth', folds: { src: [0, -0.4], n: 3.2, amp: 0.045, seed: 5 } },
       // the shoulders, sloping off the collar
       { a: [-0.06, 0.1], b: [-0.29, -0.03], r: 0.045, r1: 0.075, w: 0, blend: 0.06, mat: 'cloth' },
       { a: [0.06, 0.1], b: [0.29, -0.03], r: 0.045, r1: 0.075, w: 0, blend: 0.06, mat: 'cloth' },
       // the upper arms hanging, the sleeves' long folds running down them
-      { a: [-0.31, -0.06], b: [-0.36, -0.56], r: 0.08, r1: 0.088, w: -0.01, blend: 0.035, mat: 'cloth', folds: { src: [-0.4, -1.3], n: 9, amp: 0.02, seed: 11 } },
-      { a: [0.31, -0.06], b: [0.36, -0.56], r: 0.08, r1: 0.088, w: -0.01, blend: 0.035, mat: 'cloth', folds: { src: [0.4, -1.3], n: 9, amp: 0.02, seed: 12 } },
+      { a: [-0.31, -0.06], b: [-0.36, -0.56], r: 0.08, r1: 0.088, w: -0.01, blend: 0.03, mat: 'cloth', folds: { src: [-0.2, 0.3], n: 4.5, amp: 0.032, seed: 11 } },
+      { a: [0.31, -0.06], b: [0.36, -0.56], r: 0.08, r1: 0.088, w: -0.01, blend: 0.03, mat: 'cloth', folds: { src: [0.2, 0.3], n: 4.5, amp: 0.032, seed: 12 } },
+      // where the sleeves meet the body: a deep crease down from each armpit
+      { a: [-0.245, -0.1], b: [-0.275, -0.6], r: 0.016, cut: 0.03 },
+      { a: [0.245, -0.1], b: [0.275, -0.6], r: 0.016, cut: 0.03 },
+      // the shoulder seams, a slight ridge along the top of each shoulder
+      { a: [-0.09, 0.105], b: [-0.27, 0.0], r: 0.008, w: 0.075, rz: 0.006, blend: 0.01, mat: 'cloth' },
+      { a: [0.09, 0.105], b: [0.27, 0.0], r: 0.008, w: 0.075, rz: 0.006, blend: 0.01, mat: 'cloth' },
       // the collar standing up behind the neck
       { a: [-0.07, 0.08], b: [-0.05, 0.135], r: 0.022, w: 0, blend: 0.02, mat: 'cloth' },
       { a: [0.07, 0.08], b: [0.05, 0.135], r: 0.022, w: 0, blend: 0.02, mat: 'cloth' },
     ],
-    { ...base, ambient: [0.04, 0.01, 0.018], stone: [0.32, 0.06, 0.085], grain: 0.5, sheen: 0.06 },
+    { ...base, ambient: [0.03, 0.008, 0.014], stone: [0.34, 0.06, 0.085], grain: 0.5, sheen: 0.15, gloss: 7 },
   );
   // (the V cut open on the shirt: the coat's two fronts meet low on the chest)
   {
@@ -599,22 +607,22 @@ registerCardScene(DEVILS_DEAL_CARD, (k) => {
       if (k.calm) return;
       still.visible = false;
       // the fire's light on him rises and falls with the flames
-      light.alpha = 0.55 + flick * 0.3;
+      light.alpha = 0.55 + flick * 0.4;
       // his breath: the coat swells from the foot of the card (in slow, out slower), the head riding up on it a
       // moment later
       const ph = ((t % BREATH) / BREATH) * Math.PI * 2;
       const b = Math.sin(ph) + Math.sin(ph * 2) * 0.18;
       const bLag = Math.sin(ph - 0.35) + Math.sin(ph * 2 - 0.7) * 0.18;
-      coat.scaleY = 1 + b * 0.012;
-      coat.scaleX = 1 + b * 0.004;
+      coat.scaleY = 1 + b * 0.02;
+      coat.scaleX = 1 + b * 0.007;
       // his head leads: it tilts into the deal and back, slow and eased; the coat's shoulders follow it a beat later,
       // less
       const turn = Math.sin(t * 0.42) * 0.85 + Math.sin(t * 0.17 + 1) * 0.15;
       const turnLag = Math.sin(t * 0.42 - 0.7) * 0.85 + Math.sin(t * 0.17 + 0.3) * 0.15;
-      hd.rotation = -0.05 * turn;
-      hd.x = -3 * turn;
-      hd.y = -(H - NECK[1]) * 0.012 * bLag;
-      coat.rotation = -0.012 * turnLag;
+      hd.rotation = -0.085 * turn;
+      hd.x = -6 * turn;
+      hd.y = -(H - NECK[1]) * 0.02 * bLag;
+      coat.rotation = -0.022 * turnLag;
       light.rotation = coat.rotation;
       light.scaleY = coat.scaleY;
       ey.rotation = hd.rotation;
@@ -623,15 +631,15 @@ registerCardScene(DEVILS_DEAL_CARD, (k) => {
       // the eyes: steady, then a narrowing (eased in), a flare, back
       const u = (t % BLINK) / BLINK;
       const narrow = u > 0.82 ? Math.sin(((u - 0.82) / 0.18) * Math.PI) : 0;
-      ey.alpha = 0.85 - narrow * 0.5 + Math.max(0, flick) * 0.1 + (u > 0.95 ? 0.15 : 0);
-      ey.scaleY = 1 - narrow * 0.35;
+      ey.alpha = 0.85 - narrow * 0.6 + Math.max(0, flick) * 0.12 + (u > 0.95 ? 0.3 : 0);
+      ey.scaleY = 1 - narrow * 0.5;
       // the contract: lifted on the heat's gusts, on a spring (it overshoots and settles), swaying
-      const aim = Math.sin(t * 1.1) * 5 + Math.sin(t * 0.37) * 3 - Math.max(0, flick) * 2;
+      const aim = Math.sin(t * 1.1) * 8 + Math.sin(t * 0.37) * 5 - Math.max(0, flick) * 3;
       const st = Math.min(dt, 0.05);
       dealV += ((aim - dealY) * 30 - dealV * 4) * st;
       dealY += dealV * st;
       deal.y = dealY;
-      deal.rotation = Math.sin(t * 0.7) * 0.03 + dealV * 0.002;
+      deal.rotation = Math.sin(t * 0.7) * 0.05 + dealV * 0.003;
     },
     draw(ctx, t) {
       if (!k.calm) fire.draw(ctx, t);

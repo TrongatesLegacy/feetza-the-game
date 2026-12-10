@@ -23,7 +23,7 @@ import { bump, texture as tex } from '../../art/scene/texture';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
-import { apart, footIn, jolt, pizzaDisc, pizzaOnTable } from './cardBits';
+import { apart, footIn, jolt, pizzaOnTable, pizzaSolid } from './cardBits';
 import { H, W, room, warmSide } from './cardShop';
 
 /** Where the floor meets the wall, and the eye's level (the boards run to a point on it). */
@@ -31,7 +31,7 @@ const FLOOR = 214;
 const EYE: [number, number] = [262, 150];
 const FLAT = { x: 222, y: 272, w: 196 };
 const ANGEL = { x: 226, y: 148, w: 160 };
-const BABY = { x: 432, y: 282, w: 104 };
+const BABY = { x: 404, y: 286, w: 128 };
 /** The wings' shoulders (either side of the angel pie) and their span. */
 const SHOULDER = 68;
 const SPAN = 104;
@@ -109,52 +109,85 @@ function floor(ctx: Ctx, r: R): void {
 function angelPie(ctx: Ctx): void {
   const { x, y, w } = ANGEL;
   const sq = 0.42;
+  const t = w * 0.1;
   glowAt(ctx, x, y, w * 1.2, '#fff0b0', 0.5, 0.7);
-  // (painted whole on a canvas of its own, then laid down in four quarters each pushed out from the middle)
+  // (painted whole on a canvas of its own, a solid pizza with its thick baked edge, then laid down in four quarters
+  // each pushed out from the middle)
   const k = ctx.getTransform().a || 1;
   const s = Math.ceil(w * 1.3 * k);
+  const c0 = (w * 1.3) / 2;
   const [pc, px] = makeCanvas(s, s);
   px.scale(k, k);
-  pizzaDisc(px, 'margherita', (w * 1.3) / 2, (w * 1.3) / 2, w, sq);
-  // the crust's thickness: its rim lit gold from the light above
+  pizzaSolid(px, 'margherita', c0, c0 - t * 0.4, w, sq, { thick: 0.1, under: '#ffe7a0', underA: 0.35 });
+  // the light from above on its top, brightest on the crust's crown
   px.globalCompositeOperation = 'source-atop';
-  const rg = px.createRadialGradient((w * 1.3) / 2, (w * 1.3) / 2 - w * 0.1, w * 0.3, (w * 1.3) / 2, (w * 1.3) / 2, w * 0.55);
-  rg.addColorStop(0, rgba('#fff8d8', 0.2));
-  rg.addColorStop(1, rgba('#ffe7a0', 0.55));
+  const rg = px.createRadialGradient(c0, c0 - w * 0.12, w * 0.3, c0, c0, w * 0.55);
+  rg.addColorStop(0, rgba('#fff8d8', 0.14));
+  rg.addColorStop(1, rgba('#ffe7a0', 0.25));
   px.fillStyle = rg;
   px.fillRect(0, 0, w * 1.3, w * 1.3);
-  const gap = 3.2;
+  const gx = 5;
+  const gy = 4.5;
+  const top = y - t * 0.4;
+  const rx = w * 0.47;
+  // the cut face of a back quarter, seen through the gap in front of it: the bread under a line of sauce and the
+  // melted cheese over it
+  const face = (x0: number, x1: number) => {
+    const fg = ctx.createLinearGradient(0, top, 0, top + t);
+    fg.addColorStop(0, '#ffe8a0');
+    fg.addColorStop(0.18, '#f4d070');
+    fg.addColorStop(0.26, '#c83a1a');
+    fg.addColorStop(0.36, '#e8b878');
+    fg.addColorStop(1, '#a86a30');
+    ctx.fillStyle = fg;
+    ctx.fillRect(x0, top, x1 - x0, t);
+    ctx.fillStyle = rgba('#5a2a0a', 0.35);
+    for (let i = 0; i < 7; i++) {
+      const fx = x0 + ((i + 0.5) / 7) * (x1 - x0);
+      ctx.beginPath();
+      ctx.ellipse(fx, top + t * 0.65, 1.6, 1.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
   for (const [qx, qy, a0] of [
-    [1, 1, 0],
-    [-1, 1, Math.PI / 2],
     [-1, -1, Math.PI],
     [1, -1, (3 * Math.PI) / 2],
+    [1, 1, 0],
+    [-1, 1, Math.PI / 2],
   ] as const) {
     ctx.save();
-    ctx.translate(qx * gap, qy * gap * sq);
+    ctx.translate(qx * gx, qy * gy);
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.ellipse(x, y, w * 0.6, w * 0.6 * sq + 6, 0, a0, a0 + Math.PI / 2);
+    ctx.moveTo(x, top);
+    ctx.ellipse(x, top, w * 0.6, w * 0.6 * sq + t + 4, 0, a0, a0 + Math.PI / 2);
     ctx.closePath();
     ctx.clip();
-    ctx.drawImage(pc, x - (w * 1.3) / 2, y - (w * 1.3) / 2, w * 1.3, w * 1.3);
+    ctx.drawImage(pc, x - c0, y - c0, w * 1.3, w * 1.3);
     ctx.restore();
+    if (qy < 0) {
+      // (under the quarter, past its clip: the face hangs below its cut edge)
+      ctx.save();
+      ctx.translate(qx * gx, qy * gy);
+      ctx.beginPath();
+      ctx.ellipse(x, top, rx, w * 0.47 * sq + t, 0, 0, Math.PI * 2);
+      ctx.clip();
+      face(qx < 0 ? x - rx : x + 0.5, qx < 0 ? x - 0.5 : x + rx);
+      ctx.restore();
+    }
   }
   // made of light: the cuts glowing, a bright rim round it
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = rgba('#fff2c0', 0.6);
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = rgba('#fff2c0', 0.45);
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(x - w * 0.5 - gap, y);
-  ctx.lineTo(x + w * 0.5 + gap, y);
-  ctx.moveTo(x, y - w * 0.5 * sq - gap);
-  ctx.lineTo(x, y + w * 0.5 * sq + gap);
+  ctx.moveTo(x, top - w * 0.47 * sq - gy);
+  ctx.lineTo(x, top + w * 0.47 * sq + t + gy);
   ctx.stroke();
-  ctx.strokeStyle = rgba('#fff6d0', 0.55);
-  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = rgba('#fff6d0', 0.4);
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.ellipse(x, y, w * 0.5 + gap, w * 0.5 * sq + gap, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, top + t * 0.5, rx + gx + 2, w * 0.47 * sq + t * 0.5 + gy + 2, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 }
@@ -241,7 +274,7 @@ export const ANGEL_CARD: CardSceneSpec = {
   id: 'angel',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 300, y: 196, r: 104 },
+  focus: { x: 312, y: 196, r: 104 },
   textures: ['wood'],
   budget: 4.5 * 1048576,
   layers: [
@@ -295,20 +328,23 @@ export const ANGEL_CARD: CardSceneSpec = {
       },
     },
     {
-      // Baby Toes flinching back from the light, a jolt beside them, the shaft's light on their near side
+      // Baby Toes, standing on the boards in awe of it, toes spread, leaning back from the light: the shaft's light on
+      // their near side, the room's cold dark on the far side and up the leg, a contact shadow on the boards
       id: 'baby',
       depth: 0.32,
       motion: 'sprite',
       box: { x: BABY.x - 120, y: -24, w: 240, h: BABY.y + 40 },
       draw(ctx) {
-        groundShadow(ctx, BABY.x + 6, BABY.y + 4, BABY.w * 0.42, 7, 0.6, '#050208');
-        footIn(ctx, 'baby', { ...STANCES.flinch, tilt: 0.14, lift: 22 }, BABY.x, BABY.y, BABY.w, (c) => {
-          warmSide(c, BABY.x - 60, BABY.y - 60, 80, 110, '#fff0c8', 0.5);
-          // (the far side in the room's cool dark, so the pale foot holds its shape)
-          warmSide(c, BABY.x + 60, BABY.y - 60, 70, 120, '#2a2448', 0.5);
-          warmSide(c, BABY.x, BABY.y - 200, 120, 90, '#0a0814', 0.45);
-        }, { leg: 240, rim: { from: [-1, -0.4], col: '#fff4d0', a: 0.75 } });
-        jolt(ctx, BABY.x - 72, BABY.y - 80, 18, Math.PI + 0.3, 3, '#f4ecd8');
+        groundShadow(ctx, BABY.x + 8, BABY.y + 2, BABY.w * 0.5, 9, 0.75, '#050208');
+        footIn(ctx, 'baby', { ...STANCES.awe, tilt: 0.06, lift: 4 }, BABY.x, BABY.y, BABY.w, (c) => {
+          warmSide(c, BABY.x - 70, BABY.y - 40, 90, 110, '#fff0c8', 0.55);
+          // (the far side in the room's cool dark, so the pale foot holds its shape; the leg darkening up into the room)
+          warmSide(c, BABY.x + 66, BABY.y - 50, 80, 130, '#1e1a3a', 0.7);
+          warmSide(c, BABY.x + 10, BABY.y - 170, 130, 110, '#0a0814', 0.6);
+          // (the gaps between the toes and the sole's edge in shadow)
+          warmSide(c, BABY.x + 10, BABY.y + 6, 80, 14, '#2a1a2a', 0.5);
+        }, { leg: 240, rim: { from: [-1, -0.3], col: '#fff4d0', a: 0.85, w: 5 } });
+        jolt(ctx, BABY.x - 84, BABY.y - 34, 16, Math.PI + 0.2, 3, '#f4ecd8');
       },
     },
     {
@@ -392,28 +428,29 @@ registerCardScene(ANGEL_CARD, (k) => {
       const bp = ((t % BEAT) / BEAT) * Math.PI * 2;
       // the stroke: down fast, up slow (a power stroke)
       const stroke = Math.sin(bp) * 0.7 + Math.sin(bp * 2 + 0.6) * 0.2;
-      const y = -Math.sin(fp) * 8 - Math.max(0, -Math.cos(bp)) * 3;
+      const y = -Math.sin(fp) * 14 - Math.max(0, -Math.cos(bp)) * 5;
       tipV += ((stroke - tip) * 60 - tipV * 9) * st;
       tip += tipV * st;
       pie.y = y;
-      pie.rotation = Math.sin(fp + 0.8) * 0.02;
-      hal.y = y - Math.sin(fp - 0.4) * 2;
-      hal.rotation = Math.sin(fp + 0.2) * 0.05;
+      pie.rotation = Math.sin(fp + 0.8) * 0.035;
+      hal.y = y - Math.sin(fp - 0.4) * 4;
+      hal.rotation = Math.sin(fp + 0.2) * 0.08;
       hal.alpha = 0.82 + Math.sin(t * 2.4) * 0.18;
       hal.scaleX = 1 + Math.sin(t * 2.4) * 0.03;
       wl.y = y;
       wr.y = y;
       // (the wing's turn is the stroke, its tips' lag on top of it)
-      wl.rotation = stroke * 0.2 + (tip - stroke) * 0.12;
+      wl.rotation = stroke * 0.32 + (tip - stroke) * 0.18;
       wr.rotation = -wl.rotation;
-      wl.scaleY = 1 - stroke * 0.05;
+      wl.scaleY = 1 - stroke * 0.08;
       wr.scaleY = wl.scaleY;
       tr.alpha = 0.75 + Math.sin(t * 1.9) * 0.15 + Math.sin(t * 4.3) * 0.08;
-      tr.scaleX = 1 + Math.sin(t * 1.3) * 0.06;
+      tr.scaleX = 1 + Math.sin(t * 1.3) * 0.12;
       shaftS.alpha = 0.9 + Math.sin(t * 1.7) * 0.08;
-      // Baby Toes trembling
-      baby.x = Math.sin(t * 31) * 0.6;
-      baby.rotation = Math.sin(t * 23) * 0.003;
+      // Baby Toes trembling, and leaning back as the angel rises highest (eased, a beat behind it)
+      const lean = Math.max(0, Math.sin(fp - 0.6));
+      baby.x = Math.sin(t * 31) * 1.2 + lean * 4;
+      baby.rotation = Math.sin(t * 23) * 0.006 + lean * lean * 0.035;
     },
     draw(ctx, t) {
       // the flattened pie's glow, pulsing as it gives its light up

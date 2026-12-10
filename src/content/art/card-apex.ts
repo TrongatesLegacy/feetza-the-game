@@ -27,10 +27,11 @@ import { foamLace } from '../../art/scene/materials';
 import { type Form, type Lamp, sculpt } from '../../art/scene/sculpt';
 import { bump, texture as tex } from '../../art/scene/texture';
 import { STANCES } from '../../art/style/figure';
-import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
+import { vnoise } from '../../art/style/kit';
+import { type Ctx, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { crand } from '../../systems/cosmeticRandom';
-import { footIn, jolt, sweatDrop } from './cardBits';
+import { footIn, jolt, refractBelow, sweatDrop } from './cardBits';
 import { H, W } from './cardParlour';
 import { warmSide } from './cardShop';
 
@@ -49,10 +50,23 @@ const at = (u: number, v: number): [number, number] => [HC.x + u * KS, HC.y - v 
 /** The lamps on the shark: the lamp's warm key high to the left (its hard wet highlight), the sea's blue light up from
  *  below, a cold rim off the right behind it. */
 const LAMPS: Lamp[] = [
-  { dir: [-0.55, -0.7, 0.55], col: [1.05, 0.92, 0.78], wrap: 0.15 },
-  { dir: [0.1, 0.95, 0.35], col: [0.22, 0.48, 0.7], wrap: 0.35 },
-  { dir: [0.8, -0.3, -0.3], col: [0.35, 0.55, 0.75], wrap: 0.05 },
+  { dir: [-0.62, -0.62, 0.48], col: [1.05, 0.92, 0.78], wrap: 0.05 },
+  { dir: [0.1, 0.95, 0.3], col: [0.16, 0.4, 0.62], wrap: 0.2 },
+  { dir: [0.85, -0.25, -0.2], col: [0.42, 0.62, 0.9], wrap: 0.02 },
 ];
+
+const SLATE: [number, number, number] = [0.33, 0.41, 0.47];
+const BELLY: [number, number, number] = [0.92, 0.93, 0.94];
+/** The great white's colours (its frame, m): slate over the back and the top of the snout, white under, meeting in its
+ *  ragged line, just above the upper lip in the middle and dipping under the eyes along the flanks. */
+function countershade(u: number, v: number): [number, number, number] {
+  const au = Math.abs(u);
+  const line = 0.15 - 0.42 * au + (vnoise(u * 14, v * 3, 5) - 0.5) * 0.05 + Math.sin(au * 38) * 0.008;
+  const k = Math.max(0, Math.min(1, (v - line) / 0.035 + 0.5));
+  // (darkest down the snout's ridge, lightening as the back rounds away)
+  const d = k * (1 - 0.18 * Math.max(0, 1 - au / 0.15) * Math.min(1, Math.max(0, (v - 0.2) / 0.15)));
+  return [BELLY[0] + (SLATE[0] - BELLY[0]) * d, BELLY[1] + (SLATE[1] - BELLY[1]) * d, BELLY[2] + (SLATE[2] - BELLY[2]) * d];
+}
 
 interface Carved {
   canvas: HTMLCanvasElement;
@@ -62,26 +76,37 @@ let carved: { head: Carved; jaw: Carved } | null = null;
 /** The head and body, and the lower jaw (its chin), carved once. */
 function carvings(): { head: Carved; jaw: Carved } {
   if (carved) return carved;
-  const o = { k: KS, x: HC.x, y: HC.y, lamps: LAMPS, ambient: [0.07, 0.1, 0.14] as [number, number, number], stone: [0.86, 0.88, 0.9] as [number, number, number], seed: 61, ink: 0.45, ao: 1.3, grain: 0.3, pits: 0, sheen: 0.85 };
+  const o = { k: KS, x: HC.x, y: HC.y, lamps: LAMPS, albedo: countershade, ambient: [0.04, 0.06, 0.09] as [number, number, number], stone: [0.86, 0.88, 0.9] as [number, number, number], seed: 61, ink: 0.5, ao: 1.8, grain: 0.2, pits: 0, sheen: 0.22, gloss: 10, wet: [1.0, 320] as [number, number] };
   const head: Form[] = [
-    // the skull behind the jaws, wide and flat
-    { a: [0, -0.02], r: 0.38, ry: 0.22, w: 0, rz: 0.26 },
+    // the skull behind the jaws: wide, its sides rounding away
+    { a: [0, -0.02], r: 0.42, ry: 0.25, w: 0, rz: 0.3 },
     // the snout: a cone coming at us and up, from a rounded point to the width of the head
-    { a: [0, 0.36], b: [0, 0.1], r: 0.1, r1: 0.21, w: 0.2, w1: 0.12, rz: 0.13, blend: 0.1 },
+    { a: [0, 0.37], b: [0, 0.1], r: 0.1, r1: 0.22, w: 0.22, w1: 0.12, rz: 0.15, blend: 0.1 },
+    // its dome: the top of the snout swelling up and round, the lamp's light lying on it
+    { a: [0, 0.25], r: 0.21, ry: 0.17, w: 0.14, rz: 0.17, prof: 0.6, blend: 0.08 },
     // the head's wedge: from the snout out and down to the corners of the jaw
-    { a: [-0.06, 0.26], b: [-0.34, -0.03], r: 0.11, r1: 0.15, w: 0.12, w1: 0.03, blend: 0.1 },
-    { a: [0.06, 0.26], b: [0.34, -0.03], r: 0.11, r1: 0.15, w: 0.12, w1: 0.03, blend: 0.1 },
+    { a: [-0.08, 0.25], b: [-0.35, -0.02], r: 0.13, r1: 0.16, w: 0.13, w1: 0.04, blend: 0.12 },
+    { a: [0.08, 0.25], b: [0.35, -0.02], r: 0.13, r1: 0.16, w: 0.13, w1: 0.04, blend: 0.12 },
+    // the brows over the eyes, a ridge each side running back from the snout
+    { a: [-0.16, 0.2], b: [-0.33, 0.12], r: 0.045, r1: 0.05, w: 0.16, w1: 0.1, rz: 0.04, blend: 0.05 },
+    { a: [0.16, 0.2], b: [0.33, 0.12], r: 0.045, r1: 0.05, w: 0.16, w1: 0.1, rz: 0.04, blend: 0.05 },
+    // the eye sockets under them
+    { a: [-0.34, 0.07], r: 0.045, ry: 0.04, cut: 0.012 },
+    { a: [0.34, 0.07], r: 0.045, ry: 0.04, cut: 0.012 },
+    // the lip: the snout's skin rolling over the upper gum, a fold along the top of the mouth
+    { a: [-0.3, 0.02], b: [0, 0.16], r: 0.035, w: 0.15, rz: 0.03, blend: 0.03 },
+    { a: [0.3, 0.02], b: [0, 0.16], r: 0.035, w: 0.15, rz: 0.03, blend: 0.03 },
     // the jaw muscles swelling either side behind the corners of the mouth
-    { a: [-0.35, -0.1], r: 0.13, ry: 0.15, w: 0.03, blend: 0.07 },
-    { a: [0.35, -0.1], r: 0.13, ry: 0.15, w: 0.03, blend: 0.07 },
+    { a: [-0.37, -0.1], r: 0.13, ry: 0.16, w: 0.04, rz: 0.1, blend: 0.07 },
+    { a: [0.37, -0.1], r: 0.13, ry: 0.16, w: 0.04, rz: 0.1, blend: 0.07 },
     // the throat and the body going down into the deep
-    { a: [0, -0.14], b: [0, -1.1], r: 0.42, r1: 0.18, w: -0.12, w1: -0.4, blend: 0.08 },
+    { a: [0, -0.14], b: [0, -1.1], r: 0.44, r1: 0.18, w: -0.12, w1: -0.4, blend: 0.08 },
     // the pectoral fins, out and down under the water
-    { a: [-0.36, -0.46], b: [-0.74, -0.78], r: 0.09, r1: 0.02, w: -0.1, rz: 0.03, blend: 0.04 },
-    { a: [0.36, -0.46], b: [0.74, -0.78], r: 0.09, r1: 0.02, w: -0.1, rz: 0.03, blend: 0.04 },
+    { a: [-0.38, -0.46], b: [-0.76, -0.78], r: 0.09, r1: 0.02, w: -0.1, rz: 0.03, blend: 0.04 },
+    { a: [0.38, -0.46], b: [0.76, -0.78], r: 0.09, r1: 0.02, w: -0.1, rz: 0.03, blend: 0.04 },
     // the nostrils: two short slits under the point of the snout
-    { a: [-0.07, 0.27], r: 0.028, ry: 0.007, rot: 0.4, w: 0.3, cut: 0.02 },
-    { a: [0.07, 0.27], r: 0.028, ry: 0.007, rot: -0.4, w: 0.3, cut: 0.02 },
+    { a: [-0.075, 0.28], r: 0.03, ry: 0.008, rot: 0.4, w: 0.3, cut: 0.025 },
+    { a: [0.075, 0.28], r: 0.03, ry: 0.008, rot: -0.4, w: 0.3, cut: 0.025 },
   ];
   const jaw: Form[] = [
     // the chin: the lower jaw's arch, white, rounded under
@@ -89,42 +114,18 @@ function carvings(): { head: Carved; jaw: Carved } {
     { a: [-0.22, -0.12], b: [-0.31, 0.0], r: 0.06, w: 0.06, blend: 0.05 },
     { a: [0.22, -0.12], b: [0.31, 0.0], r: 0.06, w: 0.06, blend: 0.05 },
   ];
-  carved = { head: sculpt(head, o), jaw: sculpt(jaw, { ...o, seed: 62 }) };
+  carved = { head: sculpt(head, o), jaw: sculpt(jaw, { ...o, seed: 62, albedo: undefined, stone: [0.9, 0.9, 0.9] }) };
   return carved;
 }
 
 /** Sharkskin over a carved piece: slate on its back and white on its belly (multiplied, so its light stays), the
  *  denticles' pebble and the skin's pores wrapped over it and lit as bumps from the lamp, its wet gloss. */
-function skin(ctx: Ctx, r: R, c: Carved, slateTo: number, whiteFrom: number): void {
+function skin(ctx: Ctx, r: R, c: Carved): void {
   const mask = (m: Ctx) => m.drawImage(c.canvas, c.box.x, c.box.y);
   ctx.drawImage(c.canvas, c.box.x, c.box.y);
-  // countershading: slate down to a soft line past the corners of the mouth, white under it
-  const g = ctx.createLinearGradient(0, slateTo, 0, whiteFrom);
-  g.addColorStop(0, '#5f7684');
-  g.addColorStop(1, '#ffffff');
-  tint(ctx, c, (t) => {
-    t.fillStyle = g;
-    t.fillRect(c.box.x, c.box.y, c.box.w, c.box.h);
-  });
-  tex(ctx, 'neoprene', mask, c.box, { scale: 22, alpha: 0.2, blend: 'soft-light', offset: [r() * 100, r() * 100] });
-  bump(ctx, 'neoprene', mask, c.box, { scale: 22, alpha: 0.22, depth: 0.8, light: [-0.6, -0.8], blend: 'soft-light' });
-  bump(ctx, 'skin', mask, c.box, { scale: 90, alpha: 0.3, light: [-0.6, -0.8], blend: 'soft-light' });
-}
-
-/** Multiply what `paint` paints into a carved piece's own pixels (its light kept). */
-function tint(ctx: Ctx, c: Carved, paint: (t: Ctx) => void): void {
-  // (on a canvas the size of the piece, at the canvas's scale)
-  const k = Math.hypot(ctx.getTransform().a, ctx.getTransform().b) || 1;
-  const [cv, t] = makeCanvas(Math.ceil(c.box.w * k), Math.ceil(c.box.h * k));
-  t.scale(k, k);
-  t.translate(-c.box.x, -c.box.y);
-  t.drawImage(c.canvas, c.box.x, c.box.y);
-  t.globalCompositeOperation = 'source-in';
-  paint(t);
-  ctx.save();
-  ctx.globalCompositeOperation = 'multiply';
-  ctx.drawImage(cv, c.box.x, c.box.y, c.box.w, c.box.h);
-  ctx.restore();
+  tex(ctx, 'neoprene', mask, c.box, { scale: 34, alpha: 0.06, blend: 'soft-light', offset: [r() * 100, r() * 100] });
+  bump(ctx, 'neoprene', mask, c.box, { scale: 34, alpha: 0.16, depth: 0.7, light: [-0.6, -0.8], blend: 'soft-light' });
+  bump(ctx, 'skin', mask, c.box, { scale: 110, alpha: 0.22, light: [-0.6, -0.8], blend: 'soft-light' });
 }
 
 /** The mouth's opening (card units): the upper arch from corner to corner over the top, the lower under. */
@@ -261,6 +262,20 @@ function teeth(ctx: Ctx, r: R, arch: (t: number) => [number, number], n: number,
     rg.addColorStop(1, rgba('#3a2a3a', back ? 0.3 : 0.35));
     ctx.fillStyle = rg;
     ctx.fill(tooth);
+    // its form: a flattened cone, its face to the lamp lit, the far face turned into shadow, a ridge down its middle
+    const cg = ctx.createLinearGradient(bx - w, by, bx + w, by);
+    cg.addColorStop(0, rgba('#ffffff', back ? 0.05 : 0.25));
+    cg.addColorStop(0.42, rgba('#ffffff', 0));
+    cg.addColorStop(0.5, rgba('#4a3a40', back ? 0.1 : 0.22));
+    cg.addColorStop(1, rgba('#2a1a24', back ? 0.35 : 0.5));
+    ctx.fillStyle = cg;
+    ctx.fill(tooth);
+    // the gum's shadow on its root
+    const sg = ctx.createLinearGradient(bx, by, bx, by + dir * s * 0.3);
+    sg.addColorStop(0, rgba('#5a1a24', 0.55));
+    sg.addColorStop(1, rgba('#5a1a24', 0));
+    ctx.fillStyle = sg;
+    ctx.fill(tooth);
     ctx.strokeStyle = rgba('#2a1418', back ? 0.45 : 0.7);
     ctx.lineWidth = 0.7;
     ctx.stroke(tooth);
@@ -311,7 +326,7 @@ function gum(ctx: Ctx, arch: (t: number) => [number, number], dir: 1 | -1, w: nu
  *  water running off it and beading on it, then the water over the part under the surface. */
 function sharkHead(ctx: Ctx, r: R): void {
   const { head } = carvings();
-  skin(ctx, r, head, MOUTH.y - 40, MOUTH.y + 30);
+  skin(ctx, r, head);
   // the shadow the head throws down its throat, under the corners of the mouth
   gullet(ctx);
   // the lip: the snout's skin turning in over the upper gum, in its own shadow
@@ -369,32 +384,25 @@ function sharkHead(ctx: Ctx, r: R): void {
       ctx.stroke();
     }
   }
-  // the wet sheen: the lamp's light sheeting down the snout's ridge and off the brow either side, hard and white
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineCap = 'round';
-  for (const [w, a, blur] of [
-    [8, 0.16, 4],
-    [2.4, 0.5, 0.8],
-  ] as const) {
-    ctx.filter = `blur(${blur}px)`;
-    ctx.strokeStyle = rgba('#f0f8ff', a);
-    ctx.lineWidth = w;
-    const [sx, sy] = at(-0.03, 0.4);
-    const [mx, my] = at(-0.06, 0.24);
-    const [ex2, ey2] = at(-0.24, 0.1);
+  // the ampullae: rows of dark pores peppering the snout's underside and round its point, each a pit with the light
+  // caught on its lower lip
+  for (let i = 0; i < 46; i++) {
+    const sd = i % 2 ? 1 : -1;
+    // (in loose rows along the snout's underside, over the lip)
+    const row = Math.floor(r() * 3);
+    const u = sd * (0.05 + r() * 0.2);
+    const v = 0.17 + row * 0.035 + (r() - 0.5) * 0.012 - u * u * 1.2;
+    const [px, py] = at(u, v);
+    const s2 = 0.6 + r() * 0.6;
+    ctx.fillStyle = rgba('#0a1218', 0.4);
     ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.quadraticCurveTo(mx, my, ex2, ey2);
-    ctx.stroke();
-    const [bx2, by2] = at(0.05, 0.3);
-    const [cx2, cy2] = at(0.2, 0.17);
+    ctx.ellipse(px, py, s2, s2 * 0.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = rgba('#d8e8f0', 0.25);
     ctx.beginPath();
-    ctx.moveTo(bx2, by2);
-    ctx.lineTo(cx2, cy2);
-    ctx.stroke();
+    ctx.ellipse(px + 0.3, py + s2 * 0.9, s2 * 0.8, s2 * 0.35, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
-  ctx.restore();
   wet(ctx, r, head.box, MOUTH.y - 20);
 }
 
@@ -449,7 +457,7 @@ function lowerJaw(ctx: Ctx, r: R): void {
   ctx.lineTo(MOUTH.l - 40, MOUTH.bot + 80);
   ctx.closePath();
   ctx.clip();
-  skin(ctx, r, jaw, MOUTH.bot - 30, MOUTH.bot - 6);
+  skin(ctx, r, jaw);
   wet(ctx, r, jaw.box, MOUTH.bot + 20);
   ctx.restore();
   gum(ctx, (t) => lowerArch(t), -1, 7);
@@ -529,9 +537,9 @@ function underWater(ctx: Ctx): void {
   ctx.save();
   ctx.globalCompositeOperation = 'source-atop';
   const g = ctx.createLinearGradient(0, SURF, 0, H);
-  g.addColorStop(0, rgba('#2a8ac0', 0.55));
-  g.addColorStop(0.1, rgba('#1a6aa8', 0.76));
-  g.addColorStop(0.45, rgba('#0c3a6a', 0.86));
+  g.addColorStop(0, rgba('#2a8ac0', 0.6));
+  g.addColorStop(0.1, rgba('#1a6aa8', 0.8));
+  g.addColorStop(0.35, rgba('#0c3a6a', 0.9));
   g.addColorStop(1, rgba('#04101e', 0.94));
   ctx.fillStyle = g;
   ctx.fillRect(-24, SURF, W + 48, H - SURF + 24);
@@ -572,56 +580,121 @@ function surfaceSheet(ctx: Ctx, r: R): void {
 /** Where its throat leaves the water: the sea heaped round it in a collar (displaced water, clear and lit on its crest),
  *  foam laced along the crest and streaming off, sheets of water falling back off its jaw. */
 function collar(ctx: Ctx, r: R): void {
-  const x0 = HC.x - 0.5 * KS;
-  const x1 = HC.x + 0.5 * KS;
-  const crest = (x: number) => SURF - 2 - 34 * Math.pow(Math.sin(((x - x0) / (x1 - x0)) * Math.PI), 0.6) - 3 * Math.sin(x * 0.11);
-  // the heaped water: clear, the throat's white seen through it, lit on top, deepening to the sea's blue
-  ctx.beginPath();
-  ctx.moveTo(x0 - 50, SURF + 6);
-  for (let x = x0 - 50; x <= x1 + 50; x += 5) ctx.lineTo(x, x < x0 || x > x1 ? SURF - 2 + Math.sin(x * 0.2) : crest(x));
-  ctx.lineTo(x1 + 50, SURF + 10);
-  ctx.lineTo(x0 - 50, SURF + 10);
-  ctx.closePath();
-  const g = ctx.createLinearGradient(0, SURF - 26, 0, SURF + 10);
-  g.addColorStop(0, rgba('#e8faff', 0.8));
-  g.addColorStop(0.4, rgba('#8ad4f4', 0.62));
-  g.addColorStop(1, rgba('#2a8ac0', 0.55));
+  const x0 = HC.x - 0.52 * KS;
+  const x1 = HC.x + 0.52 * KS;
+  // (heaped highest round the sides of its throat, dipping in front where the chin rides up out of it)
+  const crest = (x: number) => {
+    const u = (x - x0) / (x1 - x0);
+    return SURF - 2 - 30 * Math.pow(Math.sin(u * Math.PI), 0.6) * (1 - 0.62 * Math.exp(-(((x - HC.x) / 62) ** 2))) - 2.5 * Math.sin(x * 0.11);
+  };
+  const body = (c: Ctx) => {
+    c.beginPath();
+    c.moveTo(x0 - 50, SURF + 8);
+    for (let x = x0 - 50; x <= x1 + 50; x += 4) c.lineTo(x, x < x0 || x > x1 ? SURF - 2 + Math.sin(x * 0.2) : crest(x));
+    c.lineTo(x1 + 50, SURF + 12);
+    c.lineTo(x0 - 50, SURF + 12);
+    c.closePath();
+  };
+  // the heaped water: clear, deepening from its lit crest to the sea's blue at its foot, the throat's white seen
+  // through it
+  body(ctx);
+  const g = ctx.createLinearGradient(0, SURF - 30, 0, SURF + 10);
+  g.addColorStop(0, rgba('#c8f0ff', 0.55));
+  g.addColorStop(0.35, rgba('#5ab8e4', 0.5));
+  g.addColorStop(1, rgba('#1a70a8', 0.7));
   ctx.fillStyle = g;
   ctx.fill();
-  foamLace(ctx, r, crest, x0, x1, 18, { a: 0.9, col: '#f4fcff', shadow: '#1a5a8a', seed: 13 });
-  // runs of water and foam streaming down off its crest
+  // its rounded face: the lamp's warm light along its left shoulder, the sea's cold light on the right, a band of
+  // shadow under the crest where it curls over
+  ctx.save();
+  body(ctx);
+  ctx.clip();
+  const side = ctx.createLinearGradient(x0, 0, x1, 0);
+  side.addColorStop(0, rgba('#ffe0b8', 0.3));
+  side.addColorStop(0.45, rgba('#ffffff', 0.05));
+  side.addColorStop(1, rgba('#8ad0ff', 0.25));
+  ctx.fillStyle = side;
+  ctx.fillRect(x0 - 50, SURF - 40, x1 - x0 + 100, 60);
+  ctx.strokeStyle = rgba('#0a4a7a', 0.35);
+  ctx.lineWidth = 5;
+  ctx.filter = 'blur(2.5px)';
+  ctx.beginPath();
+  for (let x = x0; x <= x1; x += 4) ctx.lineTo(x, crest(x) + 7);
+  ctx.stroke();
+  ctx.restore();
+  // the crest catching the light: a bright wet line, warm on the lamp's side
   ctx.save();
   ctx.lineCap = 'round';
-  for (let i = 0; i < 18; i++) {
-    const x = x0 + 10 + r() * (x1 - x0 - 20);
-    ctx.strokeStyle = rgba('#eefaff', 0.3 + r() * 0.4);
-    ctx.lineWidth = 1 + r() * 2;
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [w, al] of [
+    [3.5, 0.18],
+    [1.2, 0.55],
+  ] as const) {
+    ctx.lineWidth = w;
     ctx.beginPath();
-    ctx.moveTo(x, crest(x) + 1);
-    ctx.quadraticCurveTo(x + 3, crest(x) + 6, x + 1, SURF + 6 + r() * 4);
+    for (let x = x0 + 6; x <= x1 - 6; x += 4) ctx.lineTo(x, crest(x) + 1.5);
+    const lg = ctx.createLinearGradient(x0, 0, x1, 0);
+    lg.addColorStop(0, rgba('#fff0d8', al));
+    lg.addColorStop(1, rgba('#c8ecff', al * 0.7));
+    ctx.strokeStyle = lg;
     ctx.stroke();
   }
-  // sheets of water falling back off the sides of its jaw into the collar
+  ctx.restore();
+  foamLace(ctx, r, crest, x0, x1, 14, { a: 0.7, col: '#f4fcff', shadow: '#1a5a8a', seed: 13 });
+  // foam heaped in clumps along the crest and where the water's torn off its jaw: soft white lumps, lit on top
+  for (let i = 0; i < 46; i++) {
+    const nearJaw = i % 3 === 0;
+    const x = nearJaw ? HC.x + (r() < 0.5 ? -1 : 1) * (0.3 + r() * 0.16) * KS : x0 + r() * (x1 - x0);
+    const y = crest(x) - 1 + r() * 5;
+    const sz = 2 + r() * (nearJaw ? 5 : 3.5);
+    ctx.fillStyle = rgba('#5a8aa8', 0.35);
+    ctx.beginPath();
+    ctx.ellipse(x + 0.6, y + sz * 0.5, sz, sz * 0.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = rgba('#f4fcff', 0.75);
+    ctx.beginPath();
+    ctx.ellipse(x, y, sz, sz * 0.62, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = rgba('#ffffff', 0.9);
+    ctx.beginPath();
+    ctx.ellipse(x - sz * 0.25, y - sz * 0.25, sz * 0.45, sz * 0.25, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // sheets of water pouring off the sides of its jaw into the collar: tapered, clear, lit down one edge
   for (const sd of [-1, 1]) {
-    const sx = HC.x + sd * 0.4 * KS;
-    for (let i = 0; i < 6; i++) {
-      const x = sx + sd * (r() * 18 - 4);
-      const y0 = MOUTH.y + 10 + r() * 30;
-      ctx.strokeStyle = rgba('#dff4ff', 0.2 + r() * 0.3);
-      ctx.lineWidth = 1.5 + r() * 3;
+    const sx = HC.x + sd * 0.38 * KS;
+    for (let i = 0; i < 4; i++) {
+      const x = sx + sd * (r() * 16 - 4);
+      const y0 = MOUTH.y + 14 + r() * 26;
+      const xe = x + sd * (10 + r() * 10);
+      const ye = crest(xe) + 2;
+      const w = 2.5 + r() * 3.5;
+      const sheet = ctx.createLinearGradient(0, y0, 0, ye);
+      sheet.addColorStop(0, rgba('#dff4ff', 0));
+      sheet.addColorStop(0.3, rgba('#dff4ff', 0.35));
+      sheet.addColorStop(1, rgba('#dff4ff', 0.55));
+      ctx.fillStyle = sheet;
       ctx.beginPath();
-      ctx.moveTo(x, y0);
-      ctx.quadraticCurveTo(x + sd * 10, (y0 + SURF) / 2, x + sd * (12 + r() * 10), crest(x) + 2);
+      ctx.moveTo(x - w * 0.3, y0);
+      ctx.quadraticCurveTo(x + sd * 8 - w, (y0 + ye) / 2, xe - w, ye);
+      ctx.lineTo(xe + w, ye);
+      ctx.quadraticCurveTo(x + sd * 8 + w, (y0 + ye) / 2, x + w * 0.3, y0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = rgba('#ffffff', 0.5);
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(x - w * 0.2, y0 + 4);
+      ctx.quadraticCurveTo(x + sd * 8 - w * 0.6, (y0 + ye) / 2, xe - w * 0.6, ye);
       ctx.stroke();
     }
   }
-  ctx.restore();
   // drops thrown up round it, hanging in the air (the live spray falls)
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < 30; i++) {
     const x = x0 - 40 + r() * (x1 - x0 + 80);
     const y = SURF - 14 - r() * 110 * (1 - Math.abs(x - HC.x) / 240);
-    const sz = 1.2 + r() * 3;
-    ctx.fillStyle = rgba('#d8f0ff', 0.6 + r() * 0.3);
+    const sz = 1.2 + r() * 2.6;
+    ctx.fillStyle = rgba('#d8f0ff', 0.55 + r() * 0.3);
     ctx.beginPath();
     ctx.ellipse(x, y, sz, sz * 1.3, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -657,6 +730,7 @@ export const APEX_CARD: CardSceneSpec = {
       box: { x: 20, y: 30, w: 520, h: H - 30 + 24 },
       draw(ctx, r) {
         sharkHead(ctx, r);
+        refractBelow(ctx, SURF + 6, { amp: 2.5, wave: 44, blur: 2 });
         underWater(ctx);
       },
     },
@@ -844,42 +918,42 @@ registerCardScene(APEX_CARD, (k) => {
       const u = (t % PERIOD) / PERIOD;
       // the lunge: sink back and gather (0–0.3), drive up fast (0.3–0.42), hold and snap (to 0.55), settle back with
       // an overshoot (to 1)
-      if (u < 0.3) drive = -ease(u / 0.3) * 0.35;
-      else if (u < 0.42) drive = -0.35 + ease((u - 0.3) / 0.12) * 1.35;
+      if (u < 0.3) drive = -ease(u / 0.3) * 0.4;
+      else if (u < 0.42) drive = -0.4 + ease((u - 0.3) / 0.12) * 1.4;
       else if (u < 0.55) drive = 1;
       else {
         const v = (u - 0.55) / 0.45;
         drive = 1 - ease(v) + Math.sin(v * Math.PI * 2) * 0.12 * (1 - v);
       }
-      const rot = Math.sin(t * 0.8) * 0.01 + drive * 0.015;
-      const dy = -drive * 40;
+      const rot = Math.sin(t * 0.8) * 0.012 + drive * 0.02;
+      const dy = -drive * 56;
       for (const s of [sh, up, jw]) {
         s.rotation = rot;
         s.y = dy;
-        s.x = drive * 4;
+        s.x = drive * 6;
       }
       // the jaw: dropping wide as it drives, snapping half shut at the top, on a stiff spring
       const snap = u > 0.42 && u < 0.55 ? Math.sin(((u - 0.42) / 0.13) * Math.PI) : 0;
-      const aim = Math.max(0, drive) * 16 - snap * 22 + Math.min(0, drive) * 6;
+      const aim = Math.max(0, drive) * 24 - snap * 28 + Math.min(0, drive) * 6;
       gapeV += ((aim - gape) * 260 - gapeV * 16) * st;
       gape += gapeV * st;
       jw.y = dy + gape;
       jw.scaleY = 1 + gape * 0.004;
       // the splash swells as it drives up
-      sp.scaleY = 0.85 + Math.max(0, drive) * 0.3;
-      sp.scaleX = 0.96 + Math.max(0, drive) * 0.06;
+      sp.scaleY = 0.82 + Math.max(0, drive) * 0.45;
+      sp.scaleX = 0.95 + Math.max(0, drive) * 0.09;
       sp.alpha = 0.75 + Math.max(0, drive) * 0.25;
       // Tina snatches her foot up as it comes, then swings back down after it
       const lift = u > 0.32 ? Math.max(0, Math.sin(Math.min(1, (u - 0.32) / 0.5) * Math.PI)) : 0;
       // (she yanks it up; the spring carries it past and lets it down with a bounce)
-      const la = -lift * 30;
+      const la = -lift * 46;
       legV += ((la - legY) * 90 - legV * 9) * st;
       legY += legV * st;
       ti.y = legY;
       ti.rotation = legY * 0.0024 + Math.sin(t * 1.3) * 0.012;
       // a burst of spray and a ring at the moment it drives
       if (last < 0.3 && u >= 0.3) {
-        spray.burst(28);
+        spray.burst(44);
         rings.start();
       }
       last = u;
