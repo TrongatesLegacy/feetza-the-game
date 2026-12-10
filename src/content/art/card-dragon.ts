@@ -744,9 +744,9 @@ function pie(ctx: Ctx, r: R): void {
 }
 
 /** The fire on the pie and along the coping past it (still; live it burns). */
-const PIE_FIRE = { x0: -62, x1: 70, h: 62 };
+const PIE_FIRE = { x0: -56, x1: 64, h: 84 };
 function pieFire(ctx: Ctx, ph: number, o = PIE_FIRE): void {
-  fireRow(ctx, PIE.x + o.x0, PIE.x + o.x1, PIE.y + 4, o.h, ph, { n: 5, seed: 12, cols: ['#ffe8a0', '#ffc04a', '#ff8a24', '#f0501a', '#b8240e'] });
+  fireRow(ctx, PIE.x + o.x0, PIE.x + o.x1, PIE.y + 4, o.h, ph, { n: 3, seed: 12, cols: ['#ffe8a0', '#ffc04a', '#ff8a24', '#f0501a', '#b8240e'] });
 }
 
 export const DRAGON_CARD: CardSceneSpec = {
@@ -755,7 +755,8 @@ export const DRAGON_CARD: CardSceneSpec = {
   motion: 'tilt',
   focus: { x: 300, y: 196, r: 112 },
   textures: ['stone', 'lava', 'smoke'],
-  budget: 5.25 * 1048576,
+  // (raised from 5.25: the dragon is three carved sprites, so its jaw can work)
+  budget: 6 * 1048576,
   layers: [
     {
       id: 'sky',
@@ -818,7 +819,7 @@ export const DRAGON_CARD: CardSceneSpec = {
       id: 'head',
       depth: 0.55,
       motion: 'sprite',
-      box: { x: 180, y: 0, w: W - 180, h: 476 },
+      box: { x: 180, y: 0, w: W - 180, h: 446 },
       draw(ctx) {
         dragonHead(ctx);
       },

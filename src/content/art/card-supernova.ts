@@ -173,7 +173,7 @@ export const SUPERNOVA_CARD: CardSceneSpec = {
   motion: 'tilt',
   focus: { x: STAR.x, y: STAR.y, r: 104 },
   textures: ['smoke', 'stone'],
-  budget: 5.25 * 1048576,
+  budget: 5 * 1048576,
   layers: [
     {
       id: 'sky',
@@ -233,6 +233,7 @@ export const SUPERNOVA_CARD: CardSceneSpec = {
       depth: 0.5,
       motion: 'sprite',
       blend: 'lighter',
+      box: { x: STAR.x - 230, y: STAR.y - 150, w: 460, h: 300 },
       draw(ctx) {
         wave(ctx, 0.16, 1.3);
       },

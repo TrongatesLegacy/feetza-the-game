@@ -401,7 +401,8 @@ export const HELPING_CARD: CardSceneSpec = {
   motion: 'tilt',
   focus: { x: NEW.x - 20, y: NEW.y - 10, r: 104 },
   textures: ['stone', 'wood'],
-  budget: 4.75 * 1048576,
+  // (raised from 4.75: the peel and its pie are one big sprite, its handle running off the card)
+  budget: 5.25 * 1048576,
   layers: [
     {
       // the kitchen beyond, dark and out of focus

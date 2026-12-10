@@ -4,8 +4,8 @@
 // round its rim from its white-hot leading edge; others fall further off at their own depths and speeds, the far ones
 // streaks of light; where they have come down the city burns (a fireball blooming among the towers, a tower alight,
 // smoke rising), and the nearest roofs at the card's foot are lit by it, one of them burning.
-// Far to near: the red sky and its smoke (1), the far streaks (live), the city and its fires (0.8), the falling ones
-// (0.6, live), the near roofs (0.4), the big one (0.2).
+// Far to near: the red sky and its smoke, the city and its fires (1), the far streaks and the falling ones (0.7 and
+// 0.6, live), the near roofs (0.4), the big one (0.2).
 //
 // Motion (an 8 s loop): every meteor travels: it comes in off the card's top, falls along its path, and comes down into
 // the city in a flash of fire (the big one every 4 s, landing behind the roofs on the left in a blooming fireball; the
@@ -42,7 +42,7 @@ interface Fall {
 }
 /** The big one: down through the card's middle, landing behind the roofs on the left. Its still stands at REST. */
 const BIG: Fall = { a: [540, -200], b: [100, 446], w: 160, period: 4, ph: 0 };
-const REST = 0.62;
+const REST = 0.55;
 /** The others, further off: smaller, at their own speeds. */
 const MID: Fall[] = [
   { a: [600, -60], b: [330, 352], w: 46, period: 8 / 3, ph: 0.1 },
@@ -81,13 +81,13 @@ function hero(ctx: Ctx, x: number, y: number, wd: number): void {
   const bx = x - Math.cos(HERO_ANG) * wd * 0.45;
   const by = y - Math.sin(HERO_ANG) * wd * 0.45;
   const ch = g.createRadialGradient(bx, by, wd * 0.05, bx, by, wd * 0.8);
-  ch.addColorStop(0, rgba('#0a0302', 0.9));
-  ch.addColorStop(0.55, rgba('#1a0604', 0.6));
-  ch.addColorStop(1, rgba('#1a0604', 0.1));
+  ch.addColorStop(0, rgba('#0a0302', 0.7));
+  ch.addColorStop(0.5, rgba('#1a0604', 0.35));
+  ch.addColorStop(1, rgba('#1a0604', 0));
   g.fillStyle = ch;
   g.fillRect(x - wd, y - wd, wd * 2, wd * 2);
   // (the whole of it scorched and lit by its own fire)
-  g.fillStyle = rgba('#7a2a10', 0.35);
+  g.fillStyle = rgba('#a8401a', 0.2);
   g.fillRect(x - wd, y - wd, wd * 2, wd * 2);
   // its leading edge burning white through the crust, fading round the rim
   g.globalCompositeOperation = 'lighter';
@@ -314,7 +314,7 @@ export const APOCALYPSE_CARD: CardSceneSpec = {
   motion: 'tilt',
   focus: { x: at(BIG, REST).x, y: at(BIG, REST).y, r: 100 },
   textures: ['stone', 'smoke'],
-  budget: 5.25 * 1048576,
+  budget: 4.75 * 1048576,
   layers: [
     {
       id: 'sky',
@@ -341,8 +341,9 @@ export const APOCALYPSE_CARD: CardSceneSpec = {
     },
     {
       // the city, far below and off to the horizon, its fires and smoke
+      // (at the sky's depth: one piece with it)
       id: 'city',
-      depth: 0.8,
+      depth: 1,
       draw(ctx, r) {
         ctx.save();
         ctx.translate(0, CITY_DY);
@@ -358,17 +359,6 @@ export const APOCALYPSE_CARD: CardSceneSpec = {
         // the big one's landings: the roofs on the left alight
         glowAt(ctx, BIG.b[0], BIG.b[1], 110, '#ff6a1a', 0.45, 0.6);
         ctx.globalCompositeOperation = 'source-over';
-      },
-    },
-    {
-      // the falling ones further off, at rest (live, the top drawing moves them)
-      id: 'mids',
-      depth: 0.6,
-      motion: 'sprite',
-      box: { x: 0, y: 0, w: W, h: 380 },
-      draw(ctx) {
-        for (const f of FAR) streak(ctx, f, 0.5 + f.ph * 0.3, 1);
-        MID.forEach((f, i) => small(ctx, f, [0.55, 0.4, 0.3, 0.7][i], 0, 1));
       },
     },
     {
@@ -391,12 +381,15 @@ export const APOCALYPSE_CARD: CardSceneSpec = {
       },
     },
     {
-      // the big one at rest, its fire (live, the top drawing flies it)
+      // the falling ones at rest, the far ones and the big one with its fire (one piece: only the still and reduced
+      // motion show it; live, the top drawing flies them all)
       id: 'bigStill',
-      depth: 0.2,
+      depth: 0.3,
       motion: 'sprite',
       box: { x: 0, y: 0, w: W, h: 380 },
       draw(ctx) {
+        for (const f of FAR) streak(ctx, f, 0.5 + f.ph * 0.3, 1);
+        MID.forEach((f, i) => small(ctx, f, [0.55, 0.4, 0.3, 0.7][i], 0, 1));
         const q = at(BIG, REST);
         fireOf(ctx, q.x, q.y, q.w, q.ang, 0);
         hero(ctx, q.x, q.y, q.w);
@@ -427,7 +420,6 @@ function roofFire(ctx: Ctx, ph: number): void {
 registerCardScene(APOCALYPSE_CARD, (k) => {
   const big = k.image('big');
   const still = k.sprite('bigStill');
-  const mids = k.sprite('mids');
   const rf = k.sprite('roofFire');
   const fx = liveAll(embersLive({ x: 330, y: NEAR_Y + 30, w: 140, h: 200, n: 18, wind: 10 }), embersLive({ x: BIG.b[0], y: BIG.b[1], w: 120, h: 220, n: 14, wind: 14 }));
   // (the big one's baked image is drawn at its width; scaled to the width it has where it is)
@@ -445,7 +437,6 @@ registerCardScene(APOCALYPSE_CARD, (k) => {
     update(dt) {
       fx.update(dt, k.calm);
       still.visible = k.calm;
-      mids.visible = k.calm;
       rf.visible = k.calm;
     },
     draw(ctx, t) {
