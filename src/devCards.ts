@@ -1,9 +1,15 @@
 // Dev: the topping cards' art sheet (?dev&cards, or the floating "🃏 Cards" dev button): every card with art, large and
 // alive (the Legendary's tilt follows the pointer; &tilt=x,y holds it), at the shop's narrowest and widest windows,
-// its chip crop and its Your Toppings strip and banner (a Legendary's full-art row); the cards with no art counted. `&only=salt,zap` picks cards; `&still` holds them still.
+// its chip crop and its Your Toppings strip and banner (a Legendary's full-art row); the cards with no art counted. `&only=salt,zap` picks cards; `&still` holds them still;
+// `&ribbon` shows a Legendary's kind and level tabs as a vertical ribbon down its left edge (the layout tried against the top tabs);
+// `&compare=gotham&foot=bob` sets each card's still beside a crop of that place's backdrop and a roster foot at the same scale.
 // F.cardSheet() opens it from the console.
 
-import { CARD_FRAME, CARD_SAFE } from './art/scene/card';
+import { CARD_FRAME, CARD_SAFE, kitCrop } from './art/scene/card';
+import { kitSpec } from './art/scene/layers';
+import { STANCES, drawFigure } from './art/style/figure';
+import type { BackdropId } from './art/backdrops';
+import { makeCanvas } from './art/util';
 import { UPGRADE_BY_ID } from './content/toppingData';
 import { RARITY_DEFS, Rarity } from './data/upgrades';
 import { cardArt, cardArtAudit, cardArtIds, cardScene } from './game/cardArt';
@@ -28,6 +34,8 @@ const CSS = `
 .cs-shop{display:block!important;font-size:19px;max-width:1240px;padding:28px 14px 18px;background:#fff6e3;border-radius:14px;height:auto!important;max-height:none!important}
 .cs-shop .cards{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:0.9em}
 .cs-shop .card{min-width:0}
+/* (&ribbon: the full-art cards' kind and level tabs as a vertical ribbon down the left edge, the other layout tried) */
+.cs-ribbon .card.full-art>.cwin>.tags{top:2.2em;left:-0.2em;writing-mode:vertical-rl;transform:rotate(180deg);align-items:center;gap:0.3em}
 `;
 
 function figure(cap: string, el: HTMLElement): HTMLElement {
@@ -51,6 +59,32 @@ function sized(id: string, mode: CardArtMode, w: number, h: number, host?: HTMLE
   return box;
 }
 
+/** A row comparing cards with the game's own art: each card's full still, a crop of `place`'s backdrop and the roster
+ *  foot `foot`, all at a card's size (560 × 600 units, shown at 280 × 300). */
+async function compareRow(ids: string[], place: BackdropId, foot: string): Promise<HTMLElement> {
+  const row = document.createElement('div');
+  row.className = 'cs-row cs-card';
+  const show = (cap: string, c: HTMLCanvasElement) => {
+    c.style.width = '280px';
+    c.style.height = '300px';
+    c.style.borderRadius = '10px';
+    row.append(figure(cap, c));
+  };
+  for (const id of ids) {
+    const a = await cardArt(id);
+    if (a) show(`${UPGRADE_BY_ID[id].name} (still)`, a.still());
+  }
+  const [bg, bx] = makeCanvas(560, 600);
+  kitCrop(bx, kitSpec(place), { x: 600, y: 140, w: 840, h: 900 }, { x: 0, y: 0, w: 560, h: 600 });
+  show(`${place} backdrop, cropped`, bg);
+  const [fc, fx] = makeCanvas(560, 600);
+  fx.fillStyle = '#1c120c';
+  fx.fillRect(0, 0, 560, 600);
+  drawFigure(fx, foot, STANCES.rest, 280, 420, 220, { leg: 260 });
+  show(`${foot}, a roster foot`, fc);
+  return row;
+}
+
 export async function openCardSheet(): Promise<void> {
   document.querySelector('.cs-wrap')?.remove();
   await (window as unknown as { F?: { boot?: () => Promise<void> } }).F?.boot?.();
@@ -72,12 +106,16 @@ export async function openCardSheet(): Promise<void> {
   const body = wrap.querySelector('.cs-body')!;
   // the sheet: all of them side by side as the shop deals them (larger), then each one's art
   const shop = document.createElement('div');
-  shop.className = 'shop2 cs-shop';
+  shop.className = `shop2 cs-shop${q.has('ribbon') ? ' cs-ribbon' : ''}`;
   const row = document.createElement('div');
   row.className = 'cards';
   row.append(...ids.map((id) => toppingCardSample(id)));
   shop.append(row);
   body.append(shop);
+  // &compare=<place>: each card's still beside a crop of that location's backdrop and a roster foot at the same scale
+  // (the bar a card is judged against: the main game's art)
+  const place = q.get('compare');
+  if (place) body.append(await compareRow(ids, place as BackdropId, q.get('foot') ?? 'bob'));
   const sheet = document.createElement('div');
   sheet.className = 'cs-sheet';
   for (const id of ids) {

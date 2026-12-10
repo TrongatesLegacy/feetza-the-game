@@ -1,22 +1,20 @@
 // The trade-offs' world for the topping cards (card-*.ts): the Devil's parlour behind the Trattoria, one dark room
 // where deals are struck (Devil's Deal, All In, Godspeed, Midas' Curse, Oblivion Peel, Sacrifice, Phoenix Pact,
 // Warlord, Overclock, Apex Predator, Vow of Focus). The same damask wall in the dark (each deal's paper and light),
-// the same baize card table with its carved mahogany front and brass edge, the same candles in brass sticks, so the
-// set reads as one place; on the table, each deal's things: a contract and its quill, dice, the Devil across the
-// table. Every card shows both sides of its deal where it can (what you get and what it costs). Full-art cards
-// (560 × 600, the shop's TOP and LIP): the subject stands on the table in the card's top third. Also generic: dark
-// glass (obsidian), gold (gilded), smoke in wisps.
-
+// the same varnished floor, the same brass and candlelight, so the set reads as one place, but no shared layout
+// (Tron, 2026-12-10: full art is full art): each card is composed for the whole card, top to bottom, from its own
+// viewpoint (close on the Devil, straight down on the baize, low under a banner, across the floor at the feet's own
+// depths), its subject in the upper part of the card, clear of the text at its foot, the art carrying on under it.
+// The deals' things: a contract and its quill, a wax seal, dice, the Devil's shape in the dark; and, generic, dark
+// glass (obsidian), gold (gilded), smoke in wisps, any helper drawn bigger (scaledAt).
 import { type Box, type PathFn, type R, castShadow, crevice, glowAt, groundShadow, rim, solid, within } from '../../art/scene/kit';
 import { feather } from '../../art/scene/divine';
-import { board, varnish } from '../../art/scene/materials';
 import { surface } from '../../art/scene/paint';
 import { candle } from '../../art/scene/props';
-import { GOLD_COL, gild } from '../../art/scene/treasure';
-import { texture } from '../../art/style/kit';
+import { gild } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, mix, rgba, shade } from '../../art/util';
 import { apart } from './cardBits';
-import { H, LIP, TOP, W } from './cardShop';
+import { H, TOP, W } from './cardShop';
 
 export { H, LIP, TOP, W } from './cardShop';
 
@@ -26,32 +24,34 @@ const ALL: Box = { x: -24, y: -24, w: W + 48, h: H + 48 };
 export const BRASS = '#c89a3a';
 
 /**
- * The parlour's back wall over the whole card: oxblood damask paper in the dark, a picture rail across it, and the
- * light of the room's candles pooled on it at `lit` (x, y) in `glow`. `paper`: another paper (a deal's own colour).
+ * The parlour's back wall over the whole card, top to bottom: oxblood damask paper in the dark, a picture rail across
+ * it near the top (`rail`, a y; null for none: a close-up), and the light of the room's candles pooled on it at `lit`
+ * (x, y) in `glow`, the wall falling into the dark away from it. `paper`: another paper (a deal's own colour).
  */
-export function parlour(ctx: Ctx, r: R, o: { lit?: [number, number]; glow?: string; glowA?: number; paper?: string } = {}): void {
+export function parlour(ctx: Ctx, r: R, o: { lit?: [number, number]; glow?: string; glowA?: number; paper?: string; rail?: number | null } = {}): void {
   const paper = o.paper ?? '#4a1018';
   ctx.fillStyle = paper;
   ctx.fillRect(ALL.x, ALL.y, ALL.w, ALL.h);
   surface(ctx, r, ALL, paper, { over: true, vary: 0.3, cells: 6, mottle: 0.25, strokes: 0.1, strokeAng: Math.PI / 2, grain: 0.18, grainKind: 'canvas' });
-  damask(ctx, { x: ALL.x, y: ALL.y, w: ALL.w, h: TOP + 30 - ALL.y }, paper);
+  damask(ctx, ALL, paper);
   // the picture rail: a dark moulding with a gilt bead
-  const y = 34;
-  ctx.fillStyle = shade('#2a1008', -0.1);
-  ctx.fillRect(ALL.x, y, ALL.w, 9);
-  ctx.fillStyle = rgba('#d8a850', 0.5);
-  ctx.fillRect(ALL.x, y + 1, ALL.w, 1.4);
-  ctx.fillStyle = rgba('#000000', 0.45);
-  ctx.fillRect(ALL.x, y + 9, ALL.w, 3);
+  const y = o.rail === undefined ? 34 : o.rail;
+  if (y !== null) {
+    ctx.fillStyle = shade('#2a1008', -0.1);
+    ctx.fillRect(ALL.x, y, ALL.w, 9);
+    ctx.fillStyle = rgba('#d8a850', 0.5);
+    ctx.fillRect(ALL.x, y + 1, ALL.w, 1.4);
+    ctx.fillStyle = rgba('#000000', 0.45);
+    ctx.fillRect(ALL.x, y + 9, ALL.w, 3);
+  }
   // the room's dark, the candles' light pooled on the wall
-  const fall = ctx.createLinearGradient(0, ALL.y, 0, TOP);
-  fall.addColorStop(0, rgba('#0a0204', 0.7));
-  fall.addColorStop(0.5, rgba('#0a0204', 0.3));
-  fall.addColorStop(1, rgba('#0a0204', 0.45));
-  ctx.fillStyle = fall;
-  ctx.fillRect(ALL.x, ALL.y, ALL.w, ALL.h);
   const [lx, ly] = o.lit ?? [W / 2, TOP - 40];
-  glowAt(ctx, lx, ly, 230, o.glow ?? '#ffb060', o.glowA ?? 0.3, 0.8);
+  const dark = ctx.createRadialGradient(lx, ly, 60, lx, ly, 520);
+  dark.addColorStop(0, rgba('#0a0204', 0.2));
+  dark.addColorStop(1, rgba('#0a0204', 0.82));
+  ctx.fillStyle = dark;
+  ctx.fillRect(ALL.x, ALL.y, ALL.w, ALL.h);
+  glowAt(ctx, lx, ly, 260, o.glow ?? '#ffb060', o.glowA ?? 0.3, 0.9);
 }
 
 /** Damask: a lattice of ogee medallions with a fleur in each, a shade lighter than the paper, sheened a little. */
@@ -92,73 +92,75 @@ function damask(ctx: Ctx, box: Box, paper: string): void {
 }
 
 /**
- * The card table across the card: a baize top seen from just above (TOP back to LIP), a gold tooled line round it, a
- * brass-bound mahogany edge, a carved front in raised panels down to the bottom, varnished, falling into the dark.
- * `lit`: the x where the light on it is brightest; `cloth` the baize (green; black velvet for a grave deal; red);
- * `glow` the light's colour.
+ * The parlour's floor from `y0` (where it meets the wall) down past the bottom: dark varnished boards running away
+ * from us to a point above the card's middle, their joints staggered, the light's long sheen across them at `lit`, the
+ * far floor in shadow. For a card seen standing in the room (no table: the feet on the floor at their own depths).
  */
-export function dealTable(ctx: Ctx, r: R, lit = W / 2, o: { cloth?: string; wood?: string; glow?: string } = {}): void {
-  const cloth = o.cloth ?? '#1c5a3a';
-  const wood = o.wood ?? '#4a1a10';
-  // the front: mahogany boards in raised panels, varnished, the light falling off downwards
-  const front: Box = { x: -10, y: LIP, w: W + 20, h: H - LIP + 10 };
-  for (let i = 0; i < 12; i++) board(ctx, r, front.x, front.y + i * 34, front.w, 34, shade(wood, (i % 3) * 0.03 - 0.04));
+export function parquet(ctx: Ctx, r: R, y0: number, lit = W / 2, col = '#3a1a0e'): void {
+  const vx = W / 2;
+  const vy = y0 - 240;
+  const box = { x: ALL.x, y: y0, w: ALL.w, h: H + 24 - y0 };
   ctx.save();
-  for (const px of [50, 210, 370, 530]) {
-    const pb = { x: px - 66, y: LIP + 30, w: 132, h: 160 };
-    ctx.strokeStyle = rgba('#120402', 0.75);
-    ctx.lineWidth = 2.2;
-    ctx.strokeRect(pb.x, pb.y, pb.w, pb.h);
-    ctx.strokeStyle = rgba('#e0a070', 0.22);
-    ctx.strokeRect(pb.x + 2, pb.y + 2, pb.w, pb.h);
-    // a gilt bead inside each panel
-    ctx.strokeStyle = rgba(GOLD_COL.body, 0.35);
-    ctx.lineWidth = 1;
-    ctx.strokeRect(pb.x + 10, pb.y + 10, pb.w - 20, pb.h - 20);
-  }
-  ctx.restore();
-  varnish(ctx, front, [{ x: lit, a: 0.45, w: 90 }], { sheen: 0.1, vertical: true });
-  const fall = ctx.createLinearGradient(0, LIP, 0, H);
-  fall.addColorStop(0, rgba('#0a0204', 0.15));
-  fall.addColorStop(1, rgba('#0a0204', 0.75));
-  ctx.fillStyle = fall;
-  ctx.fillRect(front.x, front.y, front.w, front.h);
-  crevice(ctx, -10, W + 10, LIP + 6, 24, 0.55);
-  // the baize top, its back darker (further from the light), the light pooled where it falls
-  const top: PathFn = (c) => {
-    c.beginPath();
-    c.rect(-10, TOP, W + 20, LIP - TOP);
-  };
-  within(ctx, top, () => {
-    surface(ctx, r, { x: -10, y: TOP, w: W + 20, h: LIP - TOP }, cloth, { vary: 0.3, cells: 6, mottle: 0.25, strokes: 0, grain: 0.3, grainKind: 'fleece' });
-    texture(ctx, 'fleece', { x: -10, y: TOP, w: W + 20, h: LIP - TOP }, 0.3, 0.6);
-    const g = ctx.createLinearGradient(0, TOP, 0, LIP);
-    g.addColorStop(0, rgba('#0a0204', 0.6));
-    g.addColorStop(1, rgba('#0a0204', 0));
-    ctx.fillStyle = g;
-    ctx.fillRect(-10, TOP, W + 20, LIP - TOP);
-    glowAt(ctx, lit, TOP + 14, 170, o.glow ?? '#ffd8a0', 0.3, 0.18);
-    // the gold tooled line near the front edge
-    ctx.strokeStyle = rgba(GOLD_COL.body, 0.55);
-    ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.rect(box.x, box.y, box.w, box.h);
+  ctx.clip();
+  ctx.fillStyle = col;
+  ctx.fillRect(box.x, box.y, box.w, box.h);
+  // the boards: strips from the far edge to the bottom, each a shade of its own, along lines to the vanishing point
+  const at = (X: number, y: number) => vx + ((X - vx) * (y - vy)) / (H + 24 - vy);
+  const n = 18;
+  for (let i = -n; i <= n; i++) {
+    const X0 = vx + i * 44;
+    const X1 = X0 + 44;
+    ctx.fillStyle = shade(col, (r() - 0.5) * 0.18);
     ctx.beginPath();
-    ctx.moveTo(-10, LIP - 5);
-    ctx.lineTo(W + 10, LIP - 5);
+    ctx.moveTo(at(X0, y0), y0);
+    ctx.lineTo(at(X1, y0), y0);
+    ctx.lineTo(X1, H + 24);
+    ctx.lineTo(X0, H + 24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = rgba('#0a0402', 0.55);
+    ctx.lineWidth = 0.8;
     ctx.stroke();
-  });
-  // the brass-bound edge, lit along its top
-  const rail: PathFn = (c) => {
-    c.beginPath();
-    c.rect(-10, LIP - 1, W + 20, 8);
-  };
-  solid(ctx, rail, { x: -10, y: LIP - 1, w: W + 20, h: 8 }, 'chrome', BRASS, { line: 1.4, depth: 0, formSize: 4 });
-  ctx.fillStyle = rgba('#fff0b0', 0.55);
-  ctx.fillRect(-10, LIP, W + 20, 1.2);
-  glowAt(ctx, lit, LIP + 2, 120, '#fff0c0', 0.25, 0.1);
+    // a joint across it, somewhere along its length (closer together far off)
+    const t = 0.2 + r() * 0.7;
+    const y = y0 + (H + 24 - y0) * t * t;
+    ctx.beginPath();
+    ctx.moveTo(at(X0, y), y);
+    ctx.lineTo(at(X1, y), y);
+    ctx.stroke();
+  }
+  surface(ctx, r, box, col, { over: true, vary: 0.2, cells: 4, mottle: 0.15, strokes: 0.2, strokeAng: Math.PI / 2, grain: 0.15, grainKind: 'wood' });
+  // the varnish: the light's long reflection, the far floor in shade, the near floor falling dark
+  glowAt(ctx, lit, y0 + 60, 200, '#ffd8a0', 0.22, 0.4);
+  const fall = ctx.createLinearGradient(0, y0, 0, H);
+  fall.addColorStop(0, rgba('#0a0204', 0.7));
+  fall.addColorStop(0.25, rgba('#0a0204', 0.15));
+  fall.addColorStop(1, rgba('#0a0204', 0.6));
+  ctx.fillStyle = fall;
+  ctx.fillRect(box.x, box.y, box.w, box.h);
+  ctx.restore();
+  // the skirting where it meets the wall
+  ctx.fillStyle = '#1a0a06';
+  ctx.fillRect(ALL.x, y0 - 14, ALL.w, 14);
+  ctx.fillStyle = rgba('#d8a060', 0.3);
+  ctx.fillRect(ALL.x, y0 - 14, ALL.w, 1.2);
+  crevice(ctx, ALL.x, ALL.x + ALL.w, y0, 16, 0.5);
+}
+
+/** Draw `paint` scaled by k round (x, y) (a helper drawn at its own size, made bigger or smaller in a picture). */
+export function scaledAt(ctx: Ctx, x: number, y: number, k: number, paint: () => void): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  ctx.translate(-x, -y);
+  paint();
+  ctx.restore();
 }
 
 /**
- * A lit candle in a brass stick standing on the table at (x, y) (its foot), the candle `h` tall: a domed foot, a
+ * A lit candle in a brass stick standing at (x, y) (its foot), the candle `h` tall: a domed foot, a
  * turned stem, a drip pan, the wax and its flame (props' candle) with the glow it throws.
  */
 export function candlestick(ctx: Ctx, x: number, y: number, h: number, o: { lit?: boolean; wax?: string } = {}): void {
@@ -191,13 +193,6 @@ export function candlestick(ctx: Ctx, x: number, y: number, h: number, o: { lit?
 export function candleBox(x: number, y: number, h: number): Box {
   const top = y - h * (39 / 40) - h - 14 - 72;
   return { x: x - 74, y: top, w: 148, h: y + 8 - top };
-}
-
-/** The box round several boxes. */
-export function boxAround(...bs: Box[]): Box {
-  const x = Math.min(...bs.map((b) => b.x));
-  const y = Math.min(...bs.map((b) => b.y));
-  return { x, y, w: Math.max(...bs.map((b) => b.x + b.w)) - x, h: Math.max(...bs.map((b) => b.y + b.h)) - y };
 }
 
 /**
@@ -424,11 +419,6 @@ export function devilShade(ctx: Ctx, x: number, y: number, s: number, o: { eyes?
   ctx.quadraticCurveTo(...P(0, 46), ...P(24, 30));
   ctx.stroke();
   ctx.restore();
-}
-
-/** A deal's glow of red light from below the table's edge (the Devil's fire), laid over a wall or a figure. */
-export function hellGlow(ctx: Ctx, x: number, y: number, rad: number, a = 0.35, col = '#ff3a1a'): void {
-  glowAt(ctx, x, y, rad, col, a, 0.6);
 }
 
 /**

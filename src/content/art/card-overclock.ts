@@ -1,9 +1,9 @@
-// Overclock's card (Legendary: full art, layered, tilting). The Devil's parlour (cardParlour.ts) with a machine on the
-// table: a brass tesla coil driven past its limit, its dial pinned in the red, its windings glowing, smoking, and its
-// lightning leaping from foot to foot down the table, Baby Toes to Pedicure Patty to Sunburnt Sue (smacks chain
-// lightning to more feet, harder). Far to near: the wall (depth 1), the coil (its crown sparking), the table, the three
-// feet (Patty at depth 0.3), the chain (a sprite of light: it crackles and flares). Sparks fly at each strike, smoke
-// curls off the coil.
+// Overclock's card (Legendary: full art, layered, tilting). Standing in the Devil's parlour (cardParlour.ts) beside a
+// machine as tall as the card: a brass tesla coil driven past its limit, its dial pinned in the red, its windings
+// glowing, smoking, and its lightning leaping from foot to foot across the floor at every depth, Baby Toes far off,
+// Pedicure Patty close up, Sunburnt Sue beyond (smacks chain lightning to more feet, harder). Far to near: the wall
+// and the floor (depth 1), the coil (depth 0.55), Baby Toes and Sue (depth 0.4), Patty (depth 0.25), the chain (a
+// sprite of light: it crackles and flares). Sparks fly at each strike, smoke curls off the coil.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { liveAll, sparkBursts } from '../../art/scene/cardLive';
@@ -13,17 +13,22 @@ import { STANCES } from '../../art/style/figure';
 import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { footIn, jolt, patch } from './cardBits';
-import { BRASS, H, TOP, W, dealTable, parlour, wisps } from './cardParlour';
+import { BRASS, H, parlour, parquet, scaledAt, wisps } from './cardParlour';
 import { warmSide } from './cardShop';
 
-const COIL = { x: 92, y: 200, h: 150 };
+/** The coil in its own units (drawn K times as big round its foot). */
+const COIL = { x: 120, y: 560, h: 150 };
+const K = 2.3;
 const BALL: [number, number] = [COIL.x, COIL.y - COIL.h + 8];
-const BABY = { x: 196, y: 196, w: 92 };
-const PATTY = { x: 318, y: 198, w: 124 };
-const SUE = { x: 460, y: 194, w: 100 };
-const H1: [number, number] = [196, 140];
-const H2: [number, number] = [310, 126];
-const H3: [number, number] = [454, 140];
+/** The ball in the card's units. */
+const TIP: [number, number] = [COIL.x, COIL.y - (COIL.h - 8) * K];
+const FLOOR = 252;
+const BABY = { x: 296, y: 276, w: 96 };
+const SUE = { x: 470, y: 314, w: 128 };
+const PATTY = { x: 336, y: 390, w: 188 };
+const H1: [number, number] = [292, 218];
+const H2: [number, number] = [460, 246];
+const H3: [number, number] = [324, 272];
 
 /** The tesla coil: a turned walnut base with its dial pinned in the red, a column of copper windings glowing hot, a
  *  brass crown ring and its sphere. */
@@ -98,85 +103,79 @@ export const OVERCLOCK_CARD: CardSceneSpec = {
   id: 'overclock',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 300, y: 124, r: 104 },
+  focus: { x: 320, y: 240, r: 150 },
   budget: 5 * 1048576,
   layers: [
     {
-      id: 'wall',
+      id: 'room',
       depth: 1,
       draw(ctx, r) {
-        parlour(ctx, r, { lit: [PATTY.x, 110], glow: '#7ac8ff', glowA: 0.24, paper: '#1e1a2a' });
+        parlour(ctx, r, { lit: [TIP[0] + 60, TIP[1]], glow: '#7ac8ff', glowA: 0.26, paper: '#1e1a2a', rail: 50 });
+        parquet(ctx, r, FLOOR, PATTY.x, '#241a1e');
+        glowAt(ctx, 330, 360, 280, BOLT.glow, 0.14, 0.5);
       },
     },
     {
-      id: 'table',
-      depth: 0.4,
-      box: { x: 0, y: TOP - 4, w: W, h: H - TOP + 4 },
-      draw(ctx, r) {
-        dealTable(ctx, r, PATTY.x, { cloth: '#14243a', glow: '#bfe8ff' });
-      },
-    },
-    {
-      // the coil, overdriven
+      // the coil, overdriven, as tall as the room
       id: 'coil',
-      depth: 0.36,
-      box: { x: COIL.x - 60, y: 0, w: 120, h: COIL.y + 12 },
+      depth: 0.55,
+      box: { x: -24, y: TIP[1] - 70, w: 280, h: H + 24 - TIP[1] + 70 },
       draw(ctx, r) {
-        coil(ctx, r);
+        scaledAt(ctx, COIL.x, COIL.y, K, () => coil(ctx, r));
       },
     },
     {
-      // Baby Toes and Sunburnt Sue, the chain's first and last
+      // Baby Toes far off and Sunburnt Sue beyond, the chain's first and last
       id: 'ends',
-      depth: 0.34,
-      box: { x: BABY.x - 90, y: 0, w: SUE.x - BABY.x + 200, h: SUE.y + 14 },
+      depth: 0.4,
+      box: { x: BABY.x - 90, y: -24, w: SUE.x - BABY.x + 200, h: SUE.y + 24 },
       draw(ctx) {
         for (const [id, f, hit, tilt] of [
           ['baby', BABY, H1, -0.12],
-          ['sue', SUE, H3, 0.14],
+          ['sue', SUE, H2, 0.14],
         ] as const) {
-          groundShadow(ctx, f.x + 6, f.y - 2, f.w * 0.42, 5, 0.55);
+          groundShadow(ctx, f.x + 6, f.y - 2, f.w * 0.42, 6, 0.55);
           footIn(ctx, id, { ...STANCES.struck, tilt }, f.x, f.y, f.w, (c) => {
-            patch(c, hit[0], hit[1] + 4, 40, 34, BOLT.body, 0.45);
-            warmSide(c, f.x + 50, f.y - 40, 60, 100, '#0a0a1a', 0.4);
-          }, { rim: { from: [-0.5, -1], col: '#d8f0ff', a: 0.65 } });
+            patch(c, hit[0] + 8, hit[1] + 6, f.w * 0.4, f.w * 0.32, BOLT.body, 0.45);
+            warmSide(c, f.x + f.w * 0.45, f.y - f.w * 0.4, f.w * 0.5, f.w * 0.8, '#0a0a1a', 0.4);
+          }, { leg: 300, rim: { from: [-0.5, -1], col: '#d8f0ff', a: 0.65 } });
         }
       },
     },
     {
-      // Pedicure Patty in the middle of it, struck rigid
+      // Pedicure Patty, close, struck rigid
       id: 'patty',
-      depth: 0.3,
-      box: { x: PATTY.x - 130, y: 0, w: 270, h: PATTY.y + 14 },
+      depth: 0.25,
+      box: { x: PATTY.x - 160, y: -24, w: 330, h: PATTY.y + 34 },
       draw(ctx) {
-        groundShadow(ctx, PATTY.x + 8, PATTY.y - 2, PATTY.w * 0.46, 7, 0.6);
+        groundShadow(ctx, PATTY.x + 10, PATTY.y - 2, PATTY.w * 0.46, 10, 0.6);
         footIn(ctx, 'patty', { ...STANCES.struck, tilt: 0.1 }, PATTY.x, PATTY.y, PATTY.w, (c) => {
-          patch(c, H2[0], H2[1] + 4, 56, 44, BOLT.body, 0.5);
-          warmSide(c, PATTY.x + 66, PATTY.y - 40, 70, 110, '#0a0a1a', 0.35);
-        }, { rim: { from: [-0.6, -1], col: '#e0f4ff', a: 0.7 } });
-        jolt(ctx, PATTY.x + 76, PATTY.y - 64, 18, -0.2, 3, '#e0f4ff');
+          patch(c, H3[0] + 14, H3[1] + 8, 90, 70, BOLT.body, 0.5);
+          warmSide(c, PATTY.x + 100, PATTY.y - 70, 100, 160, '#0a0a1a', 0.4);
+        }, { leg: 300, rim: { from: [-0.8, -1], col: '#e0f4ff', a: 0.7, w: 6 } });
+        jolt(ctx, PATTY.x + 118, PATTY.y - 110, 22, -0.2, 3, '#e0f4ff');
       },
     },
     {
-      // the chain: coil to Baby to Patty to Sue (light: it crackles)
+      // the chain: coil to Baby to Sue to Patty (light: it crackles)
       id: 'chain',
-      depth: 0.22,
+      depth: 0.15,
       motion: 'sprite',
       blend: 'lighter',
-      box: { x: 40, y: 20, w: 480, h: 160 },
+      box: { x: 60, y: TIP[1] - 60, w: 480, h: 260 },
       draw(ctx, r) {
-        bolt(ctx, r, BALL[0] + 10, BALL[1] + 4, ...H1, { w: 3, forks: 2, amp: 18, glow: 0.9 });
-        bolt(ctx, r, H1[0] + 6, H1[1] - 4, ...H2, { w: 3, forks: 2, amp: 16, glow: 0.9 });
-        bolt(ctx, r, H2[0] + 10, H2[1] + 4, ...H3, { w: 2.6, forks: 2, amp: 16, glow: 0.85 });
-        strike(ctx, r, ...H1, 14);
-        strike(ctx, r, ...H2, 20);
-        strike(ctx, r, ...H3, 14);
+        bolt(ctx, r, TIP[0] + 30, TIP[1] + 6, ...H1, { w: 4, forks: 2, amp: 22, glow: 0.9 });
+        bolt(ctx, r, H1[0] + 10, H1[1] - 4, ...H2, { w: 3.4, forks: 2, amp: 20, glow: 0.9 });
+        bolt(ctx, r, H2[0] - 10, H2[1] + 10, ...H3, { w: 4, forks: 2, amp: 20, glow: 0.85 });
+        strike(ctx, r, ...H1, 16);
+        strike(ctx, r, ...H2, 18);
+        strike(ctx, r, ...H3, 22);
       },
     },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.03, '#d0e4ff', 0.08, SPLIT),
-  shade: cardVignette({ frame: 'full' }, 0.62, '#04060c', 0.42),
+  shade: cardVignette({ frame: 'full' }, 0.55, '#04060c', 0.45),
 };
 
 registerCardScene(OVERCLOCK_CARD, (k) => {
@@ -189,12 +188,11 @@ registerCardScene(OVERCLOCK_CARD, (k) => {
       // it crackles, and every so often flares and throws sparks at each foot
       const flick = Math.sin(t * 23) * 0.5 + 0.5;
       next -= dt;
-      let flare = 0;
       if (next <= 0) {
         next = 1.4 + Math.sin(t) * 0.4;
-        if (!k.calm) for (const h of [H1, H2, H3]) sp.fire(h[0], h[1], 6);
+        if (!k.calm) for (const h of [H1, H2, H3]) sp.fire(h[0], h[1], 7);
       }
-      if (next > 1.1) flare = 1;
+      const flare = next > 1.1 ? 1 : 0;
       ch.alpha = k.calm ? 1 : 0.6 + flick * 0.3 + flare * 0.1;
       fx.update(dt, k.calm);
     },

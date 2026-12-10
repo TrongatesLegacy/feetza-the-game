@@ -1,10 +1,11 @@
 // Vow of Focus's card (Legendary: full art, layered, tilting; no foot in play: the vow is the picture). The Devil's
-// parlour (cardParlour.ts) gone quiet: one tall candle in the middle of the table burns perfectly still in a shaft of
-// light, its flame a clean white-gold blade, the sealed vow lying before it; and everything it gave up is shut away
-// round it: the Golden Foot under a dark glass cloche, and the other candle snuffed, its snuffer still over the wick,
-// a thread of smoke going up (harder smacks and more for the crust at the end; no events and no golden feet). Far to
-// near: the wall (depth 1), the shaft, the table, the cloche and the snuffed candle, the candle (its flame a sprite of
-// light: it breathes, barely), the vow. Motes drift in the shaft.
+// parlour (cardParlour.ts) gone quiet, seen low and close: one tall candle in the middle of the floor burns perfectly
+// still in a shaft of light from high above, its flame a clean white-gold blade; and everything it gave up is shut
+// away round it in the dark: the Golden Foot under a dark glass cloche, the other candle snuffed, its snuffer still
+// over the wick, a thread of smoke going up; the sealed vow lying at its foot (harder smacks and more for the crust at
+// the end; no events and no golden feet). Far to near: the wall and the floor (depth 1), the shaft (a sprite of
+// light: it breathes), what it gave up (depth 0.45), the candle (depth 0.3), its flame (a sprite of light: it breathes,
+// barely), the vow. Motes drift in the shaft.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { liveAll, motesLive } from '../../art/scene/cardLive';
@@ -15,13 +16,16 @@ import { STANCES } from '../../art/style/figure';
 import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { footIn } from './cardBits';
-import { BRASS, H, TOP, W, candlestick, contract, dealTable, parlour, wisps } from './cardParlour';
+import { BRASS, H, W, candlestick, contract, parlour, parquet, scaledAt, wisps } from './cardParlour';
 
-const CANDLE = { x: 280, y: 198, h: 68 };
-/** The wick (the stick is 39/40 of the candle's height tall, the candle its height on it). */
+const FLOOR = 300;
+const CANDLE = { x: 284, y: 396, h: 112 };
+/** The wick (the stick is 39/40 of the candle's height tall, the candle its height on it); the flame drawn FK times
+ *  its own size. */
 const FLAME: [number, number] = [CANDLE.x, CANDLE.y - CANDLE.h * (39 / 40) - CANDLE.h - 2];
-const CLOCHE = { x: 126, y: 198, w: 104, h: 112 };
-const SNUFF = { x: 444, y: 198, h: 42 };
+const FK = 2.1;
+const CLOCHE = { x: 112, y: 360, w: 160, h: 170 };
+const SNUFF = { x: 458, y: 356, h: 58 };
 
 /** A glass cloche over something on the table, its knob on top, the room's light on its shoulder. */
 function cloche(ctx: Ctx, x: number, y: number, w: number, h: number): void {
@@ -73,58 +77,52 @@ export const VOW_FOCUS_CARD: CardSceneSpec = {
   id: 'vowfocus',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 280, y: 118, r: 100 },
-  budget: 4.75 * 1048576,
+  focus: { x: 284, y: 250, r: 150 },
+  budget: 5 * 1048576,
   layers: [
     {
-      id: 'wall',
+      id: 'room',
       depth: 1,
       draw(ctx, r) {
-        parlour(ctx, r, { lit: [CANDLE.x, FLAME[1]], glow: '#ffd890', glowA: 0.3, paper: '#241820' });
+        parlour(ctx, r, { lit: [CANDLE.x, FLAME[1] + 40], glow: '#ffd890', glowA: 0.3, paper: '#241820', rail: 70 });
+        parquet(ctx, r, FLOOR, CANDLE.x, '#2a1a14');
+        glowAt(ctx, CANDLE.x, CANDLE.y, 200, '#ffd890', 0.25, 0.3);
       },
     },
     {
-      // the shaft of light down onto the candle (a sprite of light: it breathes)
+      // the shaft of light down onto the candle from high above (a sprite of light: it breathes)
       id: 'shaft',
       depth: 0.8,
       motion: 'sprite',
       blend: 'lighter',
-      box: { x: CANDLE.x - 140, y: 0, w: 280, h: TOP + 20 },
+      box: { x: CANDLE.x - 170, y: -24, w: 340, h: CANDLE.y + 44 },
       draw(ctx, r) {
-        shaft(ctx, r, [CANDLE.x - 18, 0, CANDLE.x + 18, 0], [CANDLE.x - 110, TOP + 10, CANDLE.x + 110, TOP + 10], '#ffe9c8', 0.26, { streaks: 5, motes: 0 });
-      },
-    },
-    {
-      id: 'table',
-      depth: 0.4,
-      box: { x: 0, y: TOP - 4, w: W, h: H - TOP + 4 },
-      draw(ctx, r) {
-        dealTable(ctx, r, CANDLE.x, { cloth: '#1a1420', glow: '#ffe0a8' });
+        shaft(ctx, r, [CANDLE.x - 26, -24, CANDLE.x + 26, -24], [CANDLE.x - 150, CANDLE.y + 10, CANDLE.x + 150, CANDLE.y + 10], '#ffe9c8', 0.24, { streaks: 6, motes: 0 });
       },
     },
     {
       // what it gave up: the Golden Foot under glass, dimmed; the other candle snuffed, a thread of smoke
       id: 'given',
-      depth: 0.36,
-      box: { x: 40, y: 20, w: 480, h: 190 },
+      depth: 0.45,
+      box: { x: -24, y: 120, w: W + 48, h: CLOCHE.y + 30 - 120 },
       draw(ctx, r) {
-        groundShadow(ctx, CLOCHE.x + 6, CLOCHE.y - 1, CLOCHE.w * 0.5, 6, 0.6);
-        footIn(ctx, 'golden', { ...STANCES.rest }, CLOCHE.x, CLOCHE.y - 4, 74, (c) => {
-          c.fillStyle = rgba('#0a0814', 0.45);
+        groundShadow(ctx, CLOCHE.x + 8, CLOCHE.y - 1, CLOCHE.w * 0.5, 9, 0.6);
+        footIn(ctx, 'golden', { ...STANCES.rest }, CLOCHE.x, CLOCHE.y - 6, 124, (c) => {
+          c.fillStyle = rgba('#0a0814', 0.4);
           c.fillRect(0, 0, W, H);
         }, { leg: 40 });
         cloche(ctx, CLOCHE.x, CLOCHE.y, CLOCHE.w, CLOCHE.h);
         candlestick(ctx, SNUFF.x, SNUFF.y, SNUFF.h, { lit: false });
         const top = SNUFF.y - SNUFF.h * (39 / 40) - SNUFF.h;
-        wisps(ctx, r, SNUFF.x, top - 18, 2, 90, '#b8b0c0', 2, 0.4, 0.6);
-        snuffer(ctx, SNUFF.x, top - 2);
+        wisps(ctx, r, SNUFF.x, top - 30, 3, 170, '#b8b0c0', 3, 0.45, 0.6);
+        scaledAt(ctx, SNUFF.x, top - 2, 1.5, () => snuffer(ctx, SNUFF.x, top - 2));
       },
     },
     {
       // the one candle, burning
       id: 'candle',
       depth: 0.3,
-      box: { x: CANDLE.x - 60, y: 0, w: 120, h: CANDLE.y + 10 },
+      box: { x: CANDLE.x - 80, y: FLAME[1] - 20, w: 160, h: CANDLE.y + 30 - FLAME[1] },
       draw(ctx) {
         candlestick(ctx, CANDLE.x, CANDLE.y, CANDLE.h, { lit: false });
       },
@@ -135,28 +133,28 @@ export const VOW_FOCUS_CARD: CardSceneSpec = {
       depth: 0.28,
       motion: 'sprite',
       blend: 'lighter',
-      box: { x: FLAME[0] - 70, y: FLAME[1] - 90, w: 140, h: 120 },
+      box: { x: FLAME[0] - 150, y: FLAME[1] - 190, w: 300, h: 250 },
       draw(ctx) {
-        flame(ctx, ...FLAME);
+        scaledAt(ctx, ...FLAME, FK, () => flame(ctx, ...FLAME));
       },
     },
     {
-      // the vow, sealed, lying before it
+      // the vow, sealed, lying at its foot
       id: 'vow',
-      depth: 0.24,
-      box: { x: CANDLE.x - 80, y: 150, w: 170, h: 80 },
+      depth: 0.2,
+      box: { x: CANDLE.x - 140, y: CANDLE.y - 30, w: 300, h: 130 },
       draw(ctx, r) {
         ctx.save();
-        ctx.translate(CANDLE.x + 4, 202);
+        ctx.translate(CANDLE.x + 10, CANDLE.y + 46);
         ctx.scale(1, 0.42);
-        contract(ctx, r, 0, -20, 120, 80, -0.08, { seal: '#c89a2a' });
+        contract(ctx, r, 0, -20, 200, 130, -0.1, { seal: '#c89a2a' });
         ctx.restore();
       },
     },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.04, '#ffe0b8', 0.08, SPLIT),
-  shade: cardVignette({ frame: 'full' }, 0.64, '#06040a', 0.42),
+  shade: cardVignette({ frame: 'full' }, 0.58, '#06040a', 0.45),
 };
 
 /** The candle's flame: tall and still, a white heart in a gold sheath, its halo. (x, y): the wick. */
@@ -182,7 +180,7 @@ registerCardScene(VOW_FOCUS_CARD, (k) => {
   const sh = k.sprite('shaft');
   fl.pivot = [...FLAME];
   sh.pivot = [CANDLE.x, 0];
-  const fx = liveAll(motesLive({ box: { x: CANDLE.x - 100, y: 0, w: 200, h: TOP }, n: 18, lit: (x, y) => Math.max(0, 1 - Math.abs(x - CANDLE.x) / (20 + y * 0.5)) }));
+  const fx = liveAll(motesLive({ box: { x: CANDLE.x - 150, y: 0, w: 300, h: CANDLE.y }, n: 24, lit: (x, y) => Math.max(0, 1 - Math.abs(x - CANDLE.x) / (26 + y * 0.3)) }));
   return {
     update(dt, t) {
       fl.scaleY = 1 + Math.sin(t * 1.1) * 0.02;

@@ -1,139 +1,204 @@
-// All In's card (Legendary: full art, layered, tilting). The Devil's parlour (cardParlour.ts) as a card room: under a
-// green-shaded lamp every tip you own is pushed into the middle of the baize in one heap, two red dice tumble over it
-// both showing six, and the bet comes off: Hairy Harold takes a critical smack, a gold crit star bursting on his
-// instep (harder smacks and more crits; fewer coins). Far to near: the wall (depth 1), the lamp (a sprite: it
-// sways), the table, the heap, Harold (depth 0.3), the crit (a sprite of light: it flares), the dice (a sprite: they
-// tumble). Twinkles off the heap.
+// All In's card (Legendary: full art, layered, tilting; no foot: the bet is the picture). Straight down onto the
+// Devil's card table (cardParlour.ts), the whole card green baize under the lamp: every tip you own pushed into the
+// middle in one great heap, the croupier's rake still on it from the push (fewer tips), and over it two red dice
+// tumbling, both coming up six, a gold burst between them (harder smacks and more crits). Far to near: the baize, its
+// tooled gold lines and the lamp's pool (depth 1), the rake (depth 0.5), the heap (depth 0.4), the dice's shadows,
+// the burst (a sprite of light: it flares), the dice (a sprite: they tumble). Twinkles off the heap.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { liveAll, twinkles } from '../../art/scene/cardLive';
 import { strike } from '../../art/scene/fx';
-import { SPLIT, glowAt, groundShadow } from '../../art/scene/kit';
-import { pendantLamp } from '../../art/scene/props';
-import { coin, coinPile, goldStar } from '../../art/scene/treasure';
-import { STANCES } from '../../art/style/figure';
+import { type PathFn, type R, SPLIT, castShadow, glowAt, solid } from '../../art/scene/kit';
+import { surface } from '../../art/scene/paint';
+import { GOLD_COL, coin } from '../../art/scene/treasure';
+import { texture } from '../../art/style/kit';
+import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
-import { footIn, jolt, patch } from './cardBits';
-import { H, TOP, W, dealTable, die, parlour } from './cardParlour';
-import { warmSide } from './cardShop';
+import { H, W, die } from './cardParlour';
 
-const LAMP = { x: 236, y: 46 };
-const HEAP = { x: 214, y: 200, w: 170, h: 62 };
-const HAROLD = { x: 404, y: 198, w: 128 };
-const HIT: [number, number] = [384, 128];
-const DICE = { x: 244, y: 84 };
-const GOLD = '#ffd040';
+const HEAP = { x: 272, y: 300, r: 140 };
+const DICE = { x: 284, y: 140 };
+const BAIZE = '#1c5a3a';
+
+/** The baize seen from above: green felt, a gold tooled oval and its arc of lettering, the lamp's pool on it. */
+function baize(ctx: Ctx, r: R): void {
+  const box = { x: -24, y: -24, w: W + 48, h: H + 48 };
+  ctx.fillStyle = BAIZE;
+  ctx.fillRect(box.x, box.y, box.w, box.h);
+  surface(ctx, r, box, BAIZE, { over: true, vary: 0.3, cells: 6, mottle: 0.25, strokes: 0, grain: 0.3, grainKind: 'fleece' });
+  texture(ctx, 'fleece', box, 0.35, 0.8);
+  // the tooled lines: two ovals round the middle, gold, worn
+  ctx.save();
+  for (const [rx, ry, w] of [
+    [250, 290, 2.4],
+    [236, 274, 1],
+  ] as const) {
+    ctx.strokeStyle = rgba(GOLD_COL.body, 0.55);
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.ellipse(HEAP.x, HEAP.y - 40, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.font = "28px 'Lilita One', sans-serif";
+  ctx.fillStyle = rgba(GOLD_COL.body, 0.5);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const word = 'ALL IN · ALL IN · ALL IN';
+  for (let i = 0; i < word.length; i++) {
+    const a = Math.PI * 0.62 + (i / (word.length - 1)) * Math.PI * 0.76 - Math.PI;
+    ctx.save();
+    ctx.translate(HEAP.x + Math.cos(a) * 214, HEAP.y - 40 + Math.sin(a) * 246);
+    ctx.rotate(a + Math.PI / 2);
+    ctx.fillText(word[i], 0, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+  // the lamp's pool from above, the felt falling dark to the edges
+  glowAt(ctx, HEAP.x, HEAP.y - 60, 300, '#fff0c0', 0.3, 1.05);
+  const g = ctx.createRadialGradient(HEAP.x, HEAP.y - 60, 160, HEAP.x, HEAP.y - 60, 460);
+  g.addColorStop(0, rgba('#02100a', 0));
+  g.addColorStop(1, rgba('#02100a', 0.75));
+  ctx.fillStyle = g;
+  ctx.fillRect(box.x, box.y, box.w, box.h);
+}
+
+/** The croupier's rake, lying across the felt from the bottom right onto the heap: a long wooden pole, a brass head. */
+function rake(ctx: Ctx): void {
+  const [x0, y0] = [W + 30, H + 10];
+  const [x1, y1] = [HEAP.x + 104, HEAP.y + 96];
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  const nx = -Math.sin(a);
+  const ny = Math.cos(a);
+  const pole: PathFn = (c) => {
+    c.beginPath();
+    c.moveTo(x0 + nx * 6, y0 + ny * 6);
+    c.lineTo(x1 + nx * 5, y1 + ny * 5);
+    c.lineTo(x1 - nx * 5, y1 - ny * 5);
+    c.lineTo(x0 - nx * 6, y0 - ny * 6);
+    c.closePath();
+  };
+  castShadow(ctx, pole, 8, 10, 0.5);
+  solid(ctx, pole, { x: x1 - 10, y: y1 - 10, w: x0 - x1 + 20, h: y0 - y1 + 20 }, 'wood', '#7a4a22', { line: 2, depth: 0 });
+  const head: PathFn = (c) => {
+    c.beginPath();
+    c.moveTo(x1 + nx * 46, y1 + ny * 46);
+    c.lineTo(x1 + nx * 46 + Math.cos(a) * 10, y1 + ny * 46 + Math.sin(a) * 10);
+    c.lineTo(x1 - nx * 46 + Math.cos(a) * 10, y1 - ny * 46 + Math.sin(a) * 10);
+    c.lineTo(x1 - nx * 46, y1 - ny * 46);
+    c.closePath();
+  };
+  castShadow(ctx, head, 6, 8, 0.5);
+  solid(ctx, head, { x: x1 - 50, y: y1 - 50, w: 100, h: 100 }, 'chrome', '#c89a3a', { line: 1.6, depth: 0 });
+}
+
+/** Every tip you own, in one heap seen from above: coins lying every which way, the middle piled highest (the top
+ *  ones bigger, nearer the lamp, catching it). */
+function heap(ctx: Ctx, r: R): void {
+  ctx.save();
+  ctx.fillStyle = rgba('#000000', 0.45);
+  ctx.filter = 'blur(10px)';
+  ctx.beginPath();
+  ctx.ellipse(HEAP.x + 14, HEAP.y + 16, HEAP.r * 1.02, HEAP.r * 0.9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  const pts: [number, number, number][] = [];
+  for (let i = 0; i < 260; i++) {
+    const a = r() * Math.PI * 2;
+    const d = Math.sqrt(r()) * HEAP.r * (0.8 + r() * 0.25);
+    pts.push([HEAP.x + Math.cos(a) * d, HEAP.y + Math.sin(a) * d * 0.9, 1 - d / HEAP.r]);
+  }
+  // lowest (the rim) first, the high middle last
+  pts.sort((a, b) => a[2] - b[2]);
+  for (const [x, y, h] of pts) coin(ctx, x, y - h * 26, 12 + h * 8, { turn: 0.15 + r() * 0.9, rot: r() * Math.PI * 2, glint: h > 0.5 ? 1 : 0.4 });
+}
 
 export const ALL_IN_CARD: CardSceneSpec = {
   id: 'allin',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 316, y: 128, r: 104 },
+  focus: { x: 276, y: 250, r: 150 },
   budget: 4.75 * 1048576,
   layers: [
     {
-      id: 'wall',
+      id: 'baize',
       depth: 1,
       draw(ctx, r) {
-        parlour(ctx, r, { lit: [LAMP.x, 150], glow: '#ffd890', glowA: 0.26, paper: '#2e1418' });
+        baize(ctx, r);
       },
     },
     {
-      // the card-room lamp over the table (a sprite: it sways on its cord)
-      id: 'lamp',
-      depth: 0.75,
-      motion: 'sprite',
-      box: { x: LAMP.x - 140, y: -30, w: 280, h: 200 },
+      // the rake that pushed it all in (the price)
+      id: 'rake',
+      depth: 0.55,
+      box: { x: HEAP.x + 30, y: HEAP.y + 20, w: W - HEAP.x, h: H - HEAP.y },
       draw(ctx) {
-        pendantLamp(ctx, LAMP.x, -30, LAMP.y, '#1e5a3a', { lit: 1, w: 120, depth: 0.1, glow: true });
+        rake(ctx);
       },
     },
     {
-      id: 'table',
-      depth: 0.4,
-      box: { x: 0, y: TOP - 4, w: W, h: H - TOP + 4 },
-      draw(ctx, r) {
-        dealTable(ctx, r, LAMP.x, { cloth: '#1c5a3a' });
-      },
-    },
-    {
-      // every tip pushed in: the heap, and a few coins sliding in after it
       id: 'heap',
-      depth: 0.34,
-      box: { x: 40, y: 110, w: 320, h: 110 },
+      depth: 0.4,
+      box: { x: HEAP.x - HEAP.r - 30, y: HEAP.y - HEAP.r - 50, w: HEAP.r * 2 + 70, h: HEAP.r * 2 + 80 },
       draw(ctx, r) {
-        groundShadow(ctx, HEAP.x + 6, HEAP.y - 2, HEAP.w * 0.56, 9, 0.6);
-        coinPile(ctx, r, HEAP.x, HEAP.y, HEAP.w, HEAP.h, 13);
-        for (const [x, y, t] of [
-          [96, 202, 1.1],
-          [318, 204, 1.2],
-          [74, 196, 1.25],
-        ] as const)
-          coin(ctx, x, y, 11, { turn: t, rot: 0.2 });
-        glowAt(ctx, HEAP.x, HEAP.y - HEAP.h * 0.6, 110, '#ffe8a0', 0.18);
+        heap(ctx, r);
       },
     },
     {
-      // Hairy Harold, smacked: struck rigid, the crit's gold light on him
-      id: 'harold',
-      depth: 0.3,
-      box: { x: HAROLD.x - 130, y: 0, w: 270, h: HAROLD.y + 14 },
+      // the dice's shadows on the heap and felt below them
+      id: 'shadows',
+      depth: 0.38,
+      box: { x: DICE.x - 160, y: DICE.y - 40, w: 320, h: 220 },
       draw(ctx) {
-        groundShadow(ctx, HAROLD.x + 8, HAROLD.y - 2, HAROLD.w * 0.46, 7, 0.6);
-        footIn(ctx, 'harold', { ...STANCES.struck, tilt: 0.16 }, HAROLD.x, HAROLD.y, HAROLD.w, (c) => {
-          patch(c, HIT[0], HIT[1] + 4, 60, 46, '#fff0b0', 0.5);
-          warmSide(c, HAROLD.x + 66, HAROLD.y - 40, 70, 110, '#0a0406', 0.4);
-        }, { rim: { from: [-1, -0.5], col: '#fff0c0', a: 0.7 } });
-        jolt(ctx, HAROLD.x + 80, HAROLD.y - 64, 18, -0.2, 3, '#fff0c0');
+        ctx.save();
+        ctx.fillStyle = rgba('#000000', 0.4);
+        ctx.filter = 'blur(8px)';
+        ctx.fillRect(DICE.x - 96, DICE.y + 70, 76, 70);
+        ctx.fillRect(DICE.x + 34, DICE.y + 50, 70, 64);
+        ctx.restore();
       },
     },
     {
-      // the crit: a gold star bursting on his instep (light: it flares)
-      id: 'crit',
-      depth: 0.24,
+      // the bet comes off: a gold burst between the dice (light: it flares)
+      id: 'burst',
+      depth: 0.2,
       motion: 'sprite',
       blend: 'lighter',
-      box: { x: HIT[0] - 70, y: HIT[1] - 70, w: 140, h: 140 },
+      box: { x: DICE.x - 110, y: DICE.y - 110, w: 220, h: 220 },
       draw(ctx, r) {
-        strike(ctx, r, ...HIT, 30, { glow: GOLD, body: '#fff0a0', core: '#ffffff' });
-        goldStar(ctx, HIT[0], HIT[1], 24, 0.2);
+        strike(ctx, r, DICE.x, DICE.y, 46, { glow: '#ffd040', body: '#fff0a0', core: '#ffffff' });
       },
     },
     {
       // the dice, tumbling, both sixes (a sprite: they turn and bob)
       id: 'dice',
-      depth: 0.18,
+      depth: 0.1,
       motion: 'sprite',
-      box: { x: DICE.x - 70, y: DICE.y - 60, w: 150, h: 120 },
+      box: { x: DICE.x - 150, y: DICE.y - 110, w: 300, h: 220 },
       draw(ctx) {
-        glowAt(ctx, DICE.x, DICE.y, 70, '#ff6a5a', 0.15);
-        die(ctx, DICE.x - 30, DICE.y + 8, 34, -0.35, [2, 6, 4]);
-        die(ctx, DICE.x + 30, DICE.y - 14, 30, 0.42, [6, 3, 5]);
+        die(ctx, DICE.x - 66, DICE.y + 20, 76, -0.35, [2, 6, 4]);
+        die(ctx, DICE.x + 66, DICE.y - 20, 70, 0.42, [6, 3, 5]);
       },
     },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.03, '#ffe0b0', 0.08, SPLIT),
-  shade: cardVignette({ frame: 'full' }, 0.62, '#06040a', 0.42),
+  shade: cardVignette({ frame: 'full' }, 0.5, '#020806', 0.45),
 };
 
 registerCardScene(ALL_IN_CARD, (k) => {
-  const lamp = k.sprite('lamp');
   const dice = k.sprite('dice');
-  const crit = k.sprite('crit');
-  lamp.pivot = [LAMP.x, -30];
+  const burst = k.sprite('burst');
   dice.pivot = [DICE.x, DICE.y];
-  crit.pivot = [...HIT];
-  const fx = liveAll(twinkles({ x: HEAP.x, y: HEAP.y - HEAP.h * 0.55, rx: 70, ry: 26, every: [0.15, 0.35], size: [3, 7] }));
+  burst.pivot = [DICE.x, DICE.y];
+  const fx = liveAll(twinkles({ x: HEAP.x, y: HEAP.y - 20, rx: HEAP.r * 0.8, ry: HEAP.r * 0.7, every: [0.08, 0.2], size: [4, 9] }));
   return {
     update(dt, t) {
-      lamp.rotation = Math.sin(t * 0.9) * 0.03;
-      dice.y = Math.sin(t * 1.7) * 5;
-      dice.rotation = Math.sin(t * 1.1) * 0.06;
+      dice.y = Math.sin(t * 1.7) * 6;
+      dice.rotation = Math.sin(t * 1.1) * 0.07;
       const p = Math.sin(t * 3) * 0.5 + 0.5;
-      crit.scaleX = 0.9 + p * 0.15;
-      crit.scaleY = 0.9 + p * 0.15;
-      crit.alpha = 0.75 + p * 0.25;
+      burst.scaleX = 0.88 + p * 0.18;
+      burst.scaleY = burst.scaleX;
+      burst.alpha = 0.7 + p * 0.3;
       fx.update(dt, k.calm);
     },
     draw(ctx, t) {

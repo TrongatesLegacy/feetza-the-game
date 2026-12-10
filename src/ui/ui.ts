@@ -105,7 +105,7 @@ export function previewCard(key: string, el: HTMLElement): HTMLElement | null {
       { class: `tcard tframed ${u.rarity} tip-card${full ? ' full-art' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
       toppingFrame(),
       h('div', { class: 'rarity ttab' }, u.rarity),
-      ...(full ? [h('div', { class: 'cwin over-art' }, tag)] : tcardTop(u.id, u.icon, tag)),
+      ...(full ? [h('div', { class: 'cwin over-art' }, h('div', { class: 'tags' }, tag))] : tcardTop(u.id, u.icon, tag)),
       ...plaqued(full, h('div', { class: 'nm' }, `${u.name}${u.maxLevel > 1 ? ` LV${lvl}` : ''}`), ...cardTextBlock(cardText(u, lvl), 'ds')),
     );
     if (full) card.querySelector('.cwin')?.before(toppingArt(u.id, 'full', { host: card }) ?? '');
@@ -216,11 +216,21 @@ export function toppingCardSample(id: string): HTMLElement {
     { class: `card tframed dealt ${u.rarity}${full ? ' full-art' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
     toppingFrame(),
     h('div', { class: 'rarity ttab' }, u.rarity),
-    artRow(id, u.icon, h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag), full),
-    ...plaqued(full, h('div', { class: 'name' }, u.name), h('div', { class: 'ctext' }, ...cardTextBlock(t, 'desc')), h('div', { class: 'lvl' }, 'NEW'), btn('BUY · 100', 'green small', () => {})),
+    ...cardTagsAndPlaque(id, u.icon, h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag), h('div', { class: 'lvl' }, 'NEW'), full, h('div', { class: 'name' }, u.name), h('div', { class: 'ctext' }, ...cardTextBlock(t, 'desc')), btn('BUY · 100', 'green small', () => {})),
   );
   if (full) el.querySelector('.cwin')?.before(toppingArt(id, 'full', { host: el }) ?? '');
   return el;
+}
+
+/**
+ * A shop card's art row and its name, text, level line and button. On a full-art card (a Legendary with art) the kind
+ * chip and the level line leave the text: they stand together as tabs at the card's top left, over the art (Tron,
+ * 2026-12-10), and the name, text and button pack onto the scrim at its foot. Other cards keep the kind chip on their
+ * window's frame and the level line in its row, lined up with the cards beside them.
+ */
+function cardTagsAndPlaque(id: string, icon: string, kind: HTMLElement, lvl: HTMLElement, full: boolean, name: HTMLElement, text: HTMLElement, button: HTMLElement): HTMLElement[] {
+  if (!full) return [artRow(id, icon, kind, false), name, text, lvl, button];
+  return [artRow(id, icon, h('div', { class: 'tags' }, kind, lvl), true), ...plaqued(true, name, text, button)];
 }
 
 /** A card's name, text, level line and button: on a full-art card, standing on a plaque (on a shop card a subgrid of
@@ -1456,16 +1466,18 @@ class UI {
           c.late && !c.exclusive && !c.sold ? h('span', { class: `xtag ${c.late}`, title: LATE_TAG[c.late].title }, LATE_TAG[c.late].text) : null,
           // its art (src/ui/cardArt.ts) in a framed window with the kind tag on it, or its icon there; a Legendary's
           // art fills the card, the name, text and button on a plaque over it
-          artRow(c.id, c.icon, h('span', { class: `kind ${c.kind}` }, UPGRADE_KIND_DEFS[c.kind].tag), full),
-          ...plaqued(
+          ...cardTagsAndPlaque(
+            c.id,
+            c.icon,
+            h('span', { class: `kind ${c.kind}` }, UPGRADE_KIND_DEFS[c.kind].tag),
+            // a deal (FREE, HALF PRICE…) rides on the level line, clear of everything else
+            h('div', { class: 'lvl' }, c.lvl, !c.sold && (c.free || c.tag) ? h('span', { class: `ptag ${c.free ? 'free' : c.tag!.kind}` }, c.free ? 'FREE' : c.tag!.text) : null),
             full,
             h('div', { class: 'name' }, c.name),
             // the card's text: one block of a fixed height (up to 4 lines, the downside included), so every card's name,
             // text, level line and button sit in the same places, whatever its rarity and however long its text
             // (F.cardTextFit() checks every topping's text fits)
             h('div', { class: 'ctext', title: c.downside ? `${c.desc} · ▼ ${c.downside}` : c.desc }, h('div', { class: 'desc' }, c.desc), c.downside ? h('div', { class: 'down' }, `▼ ${c.downside}`) : null),
-            // a deal (FREE, HALF PRICE…) rides on the level line, clear of everything else
-            h('div', { class: 'lvl' }, c.lvl, !c.sold && (c.free || c.tag) ? h('span', { class: `ptag ${c.free ? 'free' : c.tag!.kind}` }, c.free ? 'FREE' : c.tag!.text) : null),
             b,
           ),
         );

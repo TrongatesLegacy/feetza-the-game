@@ -1,28 +1,29 @@
-// Midas' Curse's card (Legendary: full art, layered, tilting). The Devil's parlour (cardParlour.ts) gone sickly: King
-// Midas' crown hangs over the table in a green curse smoke, gold dripping off its points, and everything it touches
-// turns to gold, both sides of the bargain: Tattoo Tony, gold from the toes up (a kill may turn to gold), and the
-// baker's peel lying on the baize beside the pizza, solid gold now, too heavy to swing (weaker smacks). Far to near:
-// the wall (depth 1), the curse smoke, the table, the gold peel and the pizza, Tony (depth 0.3), the crown (a sprite:
-// it bobs). Drips of gold fall, the smoke breathes, the gold glitters.
+// Midas' Curse's card (Legendary: full art, layered, tilting). Looking up through the Devil's parlour (cardParlour.ts)
+// gone sickly: King Midas' crown hangs high in a green curse smoke, molten gold dripping off its points all the way
+// down the card, and everything under it is turning to gold, both sides of the bargain: Tattoo Tony, gold from the
+// toes up (a kill may turn to gold), and at the bottom a heap of what it caught, the baker's peel standing in it
+// solid gold, too heavy to swing (weaker smacks), a gilded pizza, coins. Far to near: the wall and the curse smoke
+// (depth 1 and 0.8), the crown (a sprite: it bobs), Tony (depth 0.35), the heap and the gold peel (depth 0.2). Drips
+// of gold fall, the gold glitters.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { fallingLive, liveAll, twinkles } from '../../art/scene/cardLive';
 import { SPLIT, glowAt, groundShadow } from '../../art/scene/kit';
-import { gild } from '../../art/scene/treasure';
+import { coin, gild } from '../../art/scene/treasure';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
-import { footIn, pizzaOnTable } from './cardBits';
+import { footIn, pizzaDisc } from './cardBits';
 import { peel } from './cardKitchen';
 import { crown } from './card-midas';
-import { H, TOP, W, dealTable, gilded, parlour, wisps } from './cardParlour';
+import { H, W, gilded, parlour, wisps } from './cardParlour';
 import { warmSide } from './cardShop';
 
-const CROWN = { x: 206, y: 122, w: 104 };
-const TONY = { x: 396, y: 198, w: 130 };
-/** Where the gold has reached on her (a line across the foot: gold below it). */
-const EDGE = 150;
-const PIE = { x: 196, y: 204, w: 112 };
+const CROWN = { x: 210, y: 150, w: 156 };
+const TONY = { x: 396, y: 318, w: 170 };
+/** Where the gold has reached on him (a line across the foot: gold below it). */
+const EDGE = 250;
+const HEAP = { x: 150, y: 440 };
 const CURSE = '#7ad04a';
 
 /** A drop of molten gold (falling: a bead with a tail above it). */
@@ -48,89 +49,83 @@ export const MIDAS_CURSE_CARD: CardSceneSpec = {
   id: 'midascurse',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 300, y: 124, r: 104 },
-  budget: 4.75 * 1048576,
+  focus: { x: 300, y: 250, r: 150 },
+  budget: 5 * 1048576,
   layers: [
     {
       id: 'wall',
       depth: 1,
       draw(ctx, r) {
-        parlour(ctx, r, { lit: [CROWN.x, 110], glow: '#c8d060', glowA: 0.22, paper: '#2a2416' });
+        parlour(ctx, r, { lit: [CROWN.x, 200], glow: '#c8d060', glowA: 0.24, paper: '#26220e', rail: null });
+        // the gold's light pooling up from the heap below
+        glowAt(ctx, HEAP.x + 60, H, 320, '#ffc040', 0.35, 0.6);
       },
     },
     {
-      // the curse's green smoke round the crown (a sprite: it breathes)
+      // the curse's green smoke rising round the crown (a sprite: it breathes)
       id: 'smoke',
-      depth: 0.7,
+      depth: 0.8,
       motion: 'sprite',
-      box: { x: CROWN.x - 170, y: -10, w: 340, h: 190 },
+      box: { x: -24, y: -24, w: W + 48, h: 360 },
       draw(ctx, r) {
-        glowAt(ctx, CROWN.x, CROWN.y - 20, 130, CURSE, 0.2);
-        wisps(ctx, r, CROWN.x, CROWN.y + 40, 80, 150, mix(CURSE, '#ffffff', 0.15), 9, 0.4);
+        glowAt(ctx, CROWN.x, CROWN.y, 200, CURSE, 0.22);
+        wisps(ctx, r, CROWN.x, CROWN.y + 110, 150, 240, mix(CURSE, '#ffffff', 0.15), 14, 0.42);
       },
     },
     {
-      id: 'table',
-      depth: 0.4,
-      box: { x: 0, y: TOP - 4, w: W, h: H - TOP + 4 },
-      draw(ctx, r) {
-        dealTable(ctx, r, CROWN.x + 60, { cloth: '#1c3a2a', glow: '#ffe080' });
-        // the gold's reflection on the baize under the crown
-        glowAt(ctx, CROWN.x, TOP + 12, 120, '#ffc040', 0.25, 0.2);
-      },
-    },
-    {
-      // the pizza, and the peel beside it gone to solid gold, sunk heavy into the cloth
-      id: 'things',
-      depth: 0.34,
-      box: { x: 0, y: 130, w: 330, h: 100 },
-      draw(ctx, r) {
-        pizzaOnTable(ctx, 'pepperoni', PIE.x, PIE.y, PIE.w, 0.3);
-        groundShadow(ctx, 96, 206, 100, 9, 0.65);
-        gilded(ctx, { x: -30, y: 130, w: 360, h: 100 }, (g) => peel(g, r, 92, 200, 124, Math.PI - 0.15, 160, 0.34));
+      // the crown high over everything, dripping gold (a sprite: it bobs)
+      id: 'crown',
+      depth: 0.6,
+      motion: 'sprite',
+      box: { x: CROWN.x - 120, y: CROWN.y - 140, w: 240, h: 210 },
+      draw(ctx) {
+        glowAt(ctx, CROWN.x, CROWN.y - 36, 110, '#ffe090', 0.32);
+        ctx.save();
+        ctx.translate(CROWN.x, CROWN.y);
+        ctx.rotate(-0.12);
+        ctx.translate(-CROWN.x, -CROWN.y);
+        crown(ctx, CROWN.x, CROWN.y, CROWN.w);
+        ctx.restore();
+        for (const [dx, dy, s] of [
+          [-58, 22, 6],
+          [-12, 34, 7],
+          [40, 22, 5.6],
+          [70, 12, 5],
+        ] as const)
+          drip(ctx, CROWN.x + dx, CROWN.y + dy, s);
       },
     },
     {
       // Tattoo Tony, gold from the toes up
       id: 'tony',
-      depth: 0.3,
-      box: { x: TONY.x - 130, y: 0, w: 270, h: TONY.y + 14 },
+      depth: 0.35,
+      box: { x: TONY.x - 150, y: -24, w: 300, h: TONY.y + 30 },
       draw(ctx) {
-        groundShadow(ctx, TONY.x + 8, TONY.y - 2, TONY.w * 0.46, 7, 0.6);
-        glowAt(ctx, TONY.x, TONY.y + 4, 80, '#ffc040', 0.3, 0.25);
+        groundShadow(ctx, TONY.x + 8, TONY.y - 2, TONY.w * 0.46, 9, 0.5);
         footIn(ctx, 'tony', { ...STANCES.struck, tilt: 0.08 }, TONY.x, TONY.y, TONY.w, (c) => {
-          warmSide(c, TONY.x - 70, TONY.y - 100, 90, 90, '#fff0b0', 0.4);
-          warmSide(c, TONY.x + 70, TONY.y - 60, 70, 110, '#0a0804', 0.4);
-          gild(c, { x: TONY.x - 130, y: 0, w: 260, h: TONY.y + 14 }, { from: [TONY.x + 130, EDGE - 20, TONY.x - 130, EDGE + 20], feather: 10 });
-        }, { rim: { from: [-1, -0.6], col: '#fff0c0', a: 0.6 } });
+          warmSide(c, TONY.x - 80, TONY.y - 150, 120, 120, '#fff0b0', 0.4);
+          warmSide(c, TONY.x + 90, TONY.y - 90, 90, 150, '#0a0804', 0.4);
+          gild(c, { x: TONY.x - 150, y: 0, w: 300, h: TONY.y + 30 }, { from: [TONY.x + 150, EDGE - 26, TONY.x - 150, EDGE + 26], feather: 14 });
+        }, { leg: 300, rim: { from: [-1, -0.6], col: '#fff0c0', a: 0.65, w: 6 } });
       },
     },
     {
-      // the crown, dripping gold (a sprite: it bobs)
-      id: 'crown',
-      depth: 0.15,
-      motion: 'sprite',
-      box: { x: CROWN.x - 84, y: CROWN.y - 100, w: 168, h: 150 },
-      draw(ctx) {
-        glowAt(ctx, CROWN.x, CROWN.y - 24, 70, '#ffe090', 0.3);
-        ctx.save();
-        ctx.translate(CROWN.x, CROWN.y);
-        ctx.rotate(0.1);
-        ctx.translate(-CROWN.x, -CROWN.y);
-        crown(ctx, CROWN.x, CROWN.y, CROWN.w);
-        ctx.restore();
-        for (const [dx, dy, s] of [
-          [-38, 14, 4],
-          [8, 26, 4.6],
-          [42, 12, 3.6],
-        ] as const)
-          drip(ctx, CROWN.x + dx, CROWN.y + dy, s);
+      // the heap of what it caught: the peel standing in it gone to solid gold, a gilded pizza, coins
+      id: 'heap',
+      depth: 0.2,
+      box: { x: -24, y: 200, w: 360, h: H - 176 },
+      draw(ctx, r) {
+        gilded(ctx, { x: -24, y: 200, w: 360, h: H - 176 }, (g) => {
+          peel(g, r, HEAP.x + 10, 290, 130, Math.PI / 2 + 0.25, 240, 0.9);
+          pizzaDisc(g, 'pepperoni', HEAP.x - 50, HEAP.y - 30, 150, 0.4, -0.2);
+        });
+        for (let i = 0; i < 26; i++) coin(ctx, HEAP.x - 110 + r() * 260, HEAP.y + 10 + r() * 60, 13 + r() * 6, { turn: 0.6 + r() * 0.7, rot: (r() - 0.5) * 1.2 });
       },
     },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.04, '#e8e0a0', 0.08, SPLIT),
-  shade: cardVignette({ frame: 'full' }, 0.62, '#060804', 0.42),
+  shade: cardVignette({ frame: 'full' }, 0.55, '#060804', 0.45),
 };
 
 registerCardScene(MIDAS_CURSE_CARD, (k) => {
@@ -139,16 +134,15 @@ registerCardScene(MIDAS_CURSE_CARD, (k) => {
   cr.pivot = [CROWN.x, CROWN.y];
   sm.pivot = [CROWN.x, CROWN.y];
   const fx = liveAll(
-    twinkles({ x: TONY.x, y: EDGE + 30, rx: 50, ry: 40, every: [0.15, 0.35], size: [3, 6] }),
-    twinkles({ x: 92, y: 198, rx: 56, ry: 14, every: [0.3, 0.6], size: [3, 6] }),
-    fallingLive({ box: { x: CROWN.x - 34, y: CROWN.y + 20, w: 68, h: TOP - CROWN.y - 16 }, n: 3, v: [50, 80], size: [2.6, 3.6], draw: (c, s) => drip(c, 0, 0, s) }),
+    twinkles({ x: TONY.x, y: EDGE + 40, rx: 70, ry: 40, every: [0.12, 0.3], size: [3, 7] }),
+    twinkles({ x: HEAP.x, y: HEAP.y - 60, rx: 120, ry: 90, every: [0.15, 0.35], size: [4, 8] }),
+    fallingLive({ box: { x: CROWN.x - 70, y: CROWN.y + 40, w: 140, h: H - CROWN.y - 40 }, n: 5, v: [60, 100], size: [4, 6], draw: (c, s) => drip(c, 0, 0, s) }),
   );
   return {
     update(dt, t) {
-      cr.y = Math.sin(t * 1.3) * 4;
+      cr.y = Math.sin(t * 1.3) * 5;
       cr.rotation = Math.sin(t * 0.8) * 0.04;
-      sm.scaleX = 1 + Math.sin(t * 0.7) * 0.04;
-      sm.rotation = Math.sin(t * 0.4) * 0.03;
+      sm.scaleX = 1 + Math.sin(t * 0.7) * 0.03;
       sm.alpha = 0.85 + Math.sin(t * 1.3) * 0.15;
       fx.update(dt, k.calm);
     },

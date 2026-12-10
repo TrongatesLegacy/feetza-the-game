@@ -88,26 +88,74 @@
   border-radius: 1em;
 }
 .card.full-art > .cwin { grid-row: 1; grid-column: 1; }
-/* the plaque: the card's last four rows as a subgrid, so the name, text, level line and button stay in their places */
+/* the text over the art (Tron, 2026-12-10: "full art is full art", the art most of the card): the name, the text, the
+   level line and the button packed tight at the foot of the card's last four rows, on a soft scrim that is clear at
+   its top and dark only behind the text and the button, light text over it. Full art wins over the other cards'
+   shared rows here: a short text takes less room, and the name and text sit lower than on the other cards; BUY
+   stays at the foot with theirs. */
 .card.full-art > .plaque {
   grid-row: 2 / 6;
   grid-column: 1;
-  align-self: stretch;
+  align-self: end;
   justify-self: stretch;
-  display: grid;
-  grid-template-rows: subgrid;
-  justify-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1em;
   position: relative;
   z-index: 1;
-  /* (inset from the card's sides and foot, so the art shows round it like a frame) */
-  margin: 0 -0.1em 0.1em;
-  padding: 0 0.32em 0.32em;
-  border-radius: 0.8em;
-  background: linear-gradient(rgb(255, 250, 236), rgb(246, 228, 190));
-  box-shadow: inset 0 0 0 0.1em color-mix(in srgb, var(--rc) 70%, #8a5a00), inset 0 0.12em 0 rgba(255, 255, 255, 0.7), 0 0.4em 1em rgba(0, 0, 0, 0.45);
+  /* (out to the art's edges inside the frame, the scrim's fade above the name) */
+  margin: 0 -0.32em -0.32em;
+  padding: 1.1em 0.5em 0.34em;
+  border-radius: 0 0 0.9em 0.9em;
+  background: linear-gradient(rgba(12, 5, 3, 0), rgba(12, 5, 3, 0.45) 1.1em, rgba(12, 5, 3, 0.8) 2.9em, rgba(12, 5, 3, 0.88));
 }
-.card.full-art > .plaque > .lvl { align-self: start; }
-.card.full-art > .plaque > .name { margin-top: 0.2em; }
+.shop2 .card.full-art > .plaque > .name,
+.card.full-art > .plaque > .name {
+  height: auto;
+  margin: 0;
+  color: #ffe9a8;
+  text-shadow: 0 0.07em 0 #000, 0 0 0.45em rgba(0, 0, 0, 0.9);
+}
+.shop2 .card.full-art > .plaque .ctext {
+  height: auto;
+  max-height: calc(4em * var(--ctext-lh));
+}
+.shop2 .card.full-art > .plaque .desc,
+.card.full-art > .plaque .desc { color: #fff3dc; text-shadow: 0 0.06em 0.2em rgba(0, 0, 0, 0.8); }
+.shop2 .card.full-art > .plaque .down,
+.card.full-art > .plaque .down { color: #ffb4a6; text-shadow: 0 0.06em 0.2em rgba(0, 0, 0, 0.8); }
+/* the kind chip (PERMANENT, ONE USE…) and the level line (NEW, LV 2 → 3, a deal's chip) off the text: tabs together at
+   the card's top left, over the art, under the shortcut number (Tron, 2026-12-10) */
+.card.full-art > .cwin > .tags,
+.tcard.full-art > .cwin > .tags {
+  position: absolute;
+  top: 1.75em;
+  left: 0.45em;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.22em;
+  max-width: calc(100% - 0.9em);
+}
+.tcard.full-art > .cwin > .tags { top: 1.2em; }
+.cwin > .tags > .kind { font-size: 0.62em; box-shadow: 0 0.12em 0 rgba(0, 0, 0, 0.45); }
+.shop2 .card.full-art > .cwin > .tags > .lvl,
+.card.full-art > .cwin > .tags > .lvl {
+  margin: 0;
+  padding: 0.02em 0.5em;
+  font-size: 0.72em;
+  line-height: 1.15;
+  max-width: 100%;
+  justify-content: flex-start;
+  border-radius: 0.5em;
+  color: #ffe2b0;
+  background: rgba(12, 5, 3, 0.8);
+  box-shadow: inset 0 0 0 0.12em color-mix(in srgb, var(--rc) 70%, #8a5a00), 0 0.12em 0 rgba(0, 0, 0, 0.45);
+}
+.shop2 .card.full-art > .plaque > .name { font-size: 1.3em; }
+.card.full-art > .plaque > .btn { margin-top: 0.12em; }
 .card.full-art > .cwin { position: relative; z-index: 2; }
 .card.full-art > .key { color: #fff6e0; opacity: 0.85; z-index: 2; text-shadow: 0 0.08em 0 #000; }
 /* it tilts with the pointer or a finger over it (src/ui/cardArt.ts sets --tilt-x, --tilt-y: −1…1) */
@@ -129,21 +177,24 @@
    inside its gold frame, the kind tag where the window would be, the name and text on a cream plaque) */
 .tcard.full-art { background: #170a05; }
 .tcard.full-art > .cart-full { position: absolute; inset: 0.3em; z-index: -1; border-radius: 0.8em; }
-.tcard.full-art > .cwin.over-art { position: relative; z-index: 2; }
+/* (the art takes most of the pop-up: a taller top row, the name and text on the same scrim as the shop card's) */
+.tcard.full-art > .cwin.over-art { position: relative; z-index: 2; height: 8.6em; }
 .tcard.full-art > .plaque {
   align-self: stretch;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.25em;
+  gap: 0.15em;
   position: relative;
   z-index: 1;
-  margin: 0.2em 0 0;
-  padding: 0.4em 0.4em 0.5em;
-  border-radius: 0.7em;
-  background: linear-gradient(rgb(255, 250, 236), rgb(246, 228, 190));
-  box-shadow: inset 0 0 0 0.1em color-mix(in srgb, var(--rc) 70%, #8a5a00), inset 0 0.12em 0 rgba(255, 255, 255, 0.7), 0 0.4em 1em rgba(0, 0, 0, 0.45);
+  margin: -1.2em -0.3em -0.3em;
+  padding: 1.4em 0.55em 0.55em;
+  border-radius: 0 0 0.8em 0.8em;
+  background: linear-gradient(rgba(12, 5, 3, 0), rgba(12, 5, 3, 0.45) 1.3em, rgba(12, 5, 3, 0.8) 3em, rgba(12, 5, 3, 0.88));
 }
+.tcard.full-art > .plaque > .nm { color: #ffe9a8; text-shadow: 0 0.07em 0 #000, 0 0 0.45em rgba(0, 0, 0, 0.9); }
+.tcard.full-art > .plaque > .ds { color: #fff3dc; text-shadow: 0 0.06em 0.2em rgba(0, 0, 0, 0.8); }
+.tcard.full-art > .plaque > .down { color: #ffb4a6; text-shadow: 0 0.06em 0.2em rgba(0, 0, 0, 0.8); }
 .pickwin .card > .cwin.no-art { height: 7em; }
 .pickwin .card > .cwin.no-art > .icon { padding: 0; }
 .pickwin .card > .cart-window {

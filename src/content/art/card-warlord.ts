@@ -1,9 +1,9 @@
-// Warlord's card (Legendary: full art, layered, tilting). The Devil's parlour (cardParlour.ts) as a war room: a black
-// war banner planted in the table on its pike, a gold crown-and-peel blazoned on it, and the war is won hard:
-// Gladiator Gus takes a crushing smack in a red burst; and paid for: the war chest tipped over at the table's edge,
-// its tips spilling off onto the floor (much harder smacks, more against bosses; fewer tips, the feet a little
-// tougher). Far to near: the wall (depth 1), the banner (a sprite: it stirs), the table, the chest and its tips, Gus
-// (depth 0.3), the burst (a sprite of light). Coins keep falling off the edge, embers drift.
+// Warlord's card (Legendary: full art, layered, tilting). The Devil's parlour (cardParlour.ts) as a war room, seen from
+// low down: a great black war banner hangs over everything on its pike, a gold crown over crossed peels blazoned on
+// it, and the war is won hard, Gladiator Gus crushed under a smack in a red burst; and paid for, the war chest tipped
+// over on the floor, its tips spilling out and away (much harder smacks, more against bosses; fewer tips, the feet a
+// little tougher). Far to near: the wall and the floor (depth 1), the banner (a sprite: it stirs), the chest and its
+// tips (depth 0.4), Gus (depth 0.3), the burst (a sprite of light). Coins keep tumbling out, embers drift.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { embersLive, fallingLive, liveAll } from '../../art/scene/cardLive';
@@ -16,14 +16,17 @@ import { STANCES } from '../../art/style/figure';
 import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { footIn, jolt, patch } from './cardBits';
-import { H, LIP, TOP, W, candleBox, candlestick, dealTable, parlour } from './cardParlour';
+import { H, parlour, parquet, scaledAt } from './cardParlour';
 import { warmSide } from './cardShop';
 
-const POLE = { x: 150, top: 14 };
-const FLAG = { x: 154, y: 26, w: 150, h: 132 };
-const GUS = { x: 404, y: 198, w: 130 };
-const HIT: [number, number] = [384, 126];
-const CHEST = { x: 70, y: 202 };
+/** The banner in its own units (drawn 1.9 times as big, from the pike's head at (BAN.x, BAN.y)). */
+const BAN = { x: 118, y: 0, k: 1.9 };
+const POLE = { x: 118, top: 14, foot: 340 };
+const FLAG = { x: 122, y: 26, w: 150, h: 132 };
+const FLOOR = 300;
+const GUS = { x: 392, y: 334, w: 180 };
+const HIT: [number, number] = [366, 236];
+const CHEST = { x: 104, y: 430, k: 1.5 };
 const RED = { glow: '#ff3a1a', body: '#ffb090', core: '#ffffff' };
 
 /** The banner: black cloth on a crossbar from the pike's head, ragged at its foot, a gold crown over a crossed peel. */
@@ -31,10 +34,10 @@ function banner(ctx: Ctx): void {
   // the pike, planted in the table
   const pole: PathFn = (c) => {
     c.beginPath();
-    c.rect(POLE.x - 3.5, POLE.top, 7, TOP + 12 - POLE.top);
+    c.rect(POLE.x - 3.5, POLE.top, 7, POLE.foot - POLE.top);
   };
   castShadow(ctx, pole, 6, 8, 0.4);
-  solid(ctx, pole, { x: POLE.x - 4, y: POLE.top, w: 8, h: TOP - POLE.top }, 'wood', '#4a2a14', { line: 1.4, depth: 0 });
+  solid(ctx, pole, { x: POLE.x - 4, y: POLE.top, w: 8, h: POLE.foot - POLE.top }, 'wood', '#4a2a14', { line: 1.4, depth: 0 });
   const head: PathFn = (c) => {
     c.beginPath();
     c.moveTo(POLE.x, POLE.top - 30);
@@ -169,14 +172,15 @@ export const WARLORD_CARD: CardSceneSpec = {
   id: 'warlord',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 300, y: 124, r: 104 },
-  budget: 4.75 * 1048576,
+  focus: { x: 300, y: 270, r: 150 },
+  budget: 5.25 * 1048576,
   layers: [
     {
-      id: 'wall',
+      id: 'room',
       depth: 1,
       draw(ctx, r) {
-        parlour(ctx, r, { lit: [FLAG.x + 60, 120], glow: '#ff7a3a', glowA: 0.3, paper: '#301410' });
+        parlour(ctx, r, { lit: [300, 200], glow: '#ff7a3a', glowA: 0.3, paper: '#301410', rail: 24 });
+        parquet(ctx, r, FLOOR, GUS.x, '#2a140c');
       },
     },
     {
@@ -184,53 +188,34 @@ export const WARLORD_CARD: CardSceneSpec = {
       id: 'banner',
       depth: 0.6,
       motion: 'sprite',
-      box: { x: POLE.x - 20, y: -20, w: FLAG.w + 40, h: TOP + 34 },
+      box: { x: BAN.x - 30, y: -24, w: (FLAG.x - POLE.x + FLAG.w) * BAN.k + 60, h: H + 48 },
       draw(ctx) {
-        banner(ctx);
+        scaledAt(ctx, BAN.x, BAN.y, BAN.k, () => banner(ctx));
       },
     },
     {
-      id: 'candle',
-      depth: 0.5,
-      box: candleBox(516, 194, 46),
-      draw(ctx) {
-        candlestick(ctx, 516, 194, 46);
-      },
-    },
-    {
-      id: 'table',
-      depth: 0.4,
-      box: { x: 0, y: TOP - 4, w: W, h: H - TOP + 4 },
-      draw(ctx, r) {
-        dealTable(ctx, r, HIT[0], { cloth: '#3a1414', glow: '#ffb080' });
-      },
-    },
-    {
-      // the war chest tipped over, its tips spilling off the edge (the price)
+      // the war chest tipped over, its tips spilling out (the price)
       id: 'chest',
-      depth: 0.34,
-      box: { x: 0, y: 70, w: 260, h: 160 },
+      depth: 0.4,
+      box: { x: -24, y: CHEST.y - 170, w: 440, h: H + 24 - CHEST.y + 170 },
       draw(ctx, r) {
-        // (a big chest: its own drawing at 1.3 times)
-        ctx.translate(CHEST.x, CHEST.y);
-        ctx.scale(1.3, 1.3);
-        ctx.translate(-CHEST.x, -CHEST.y);
-        chest(ctx, r, CHEST.x, CHEST.y);
+        scaledAt(ctx, CHEST.x, CHEST.y, CHEST.k, () => chest(ctx, r, CHEST.x, CHEST.y));
+        for (let i = 0; i < 16; i++) coin(ctx, CHEST.x + 120 + r() * 160, CHEST.y + 10 + r() * 60, 12 + r() * 4, { turn: 0.7 + r() * 0.6, rot: (r() - 0.5) * 1.2 });
       },
     },
     {
       // Gladiator Gus, crushed under the smack
       id: 'gus',
       depth: 0.3,
-      box: { x: GUS.x - 130, y: 0, w: 280, h: GUS.y + 14 },
+      box: { x: GUS.x - 160, y: -24, w: 340, h: GUS.y + 34 },
       draw(ctx) {
-        groundShadow(ctx, GUS.x + 8, GUS.y - 2, GUS.w * 0.46, 7, 0.6);
-        footIn(ctx, 'gus', { ...STANCES.struck, tilt: 0.16, sx: 1.08, sy: 0.92 }, GUS.x, GUS.y, GUS.w, (c) => {
-          patch(c, HIT[0], HIT[1] + 4, 60, 46, RED.body, 0.45);
-          warmSide(c, GUS.x - 50, GUS.y - 80, 80, 90, '#ffb080', 0.35);
-          warmSide(c, GUS.x + 66, GUS.y - 40, 70, 110, '#0a0406', 0.4);
-        }, { rim: { from: [-1, -0.6], col: '#ffc090', a: 0.7 } });
-        jolt(ctx, GUS.x + 82, GUS.y - 64, 18, -0.2, 3, '#ffc090');
+        groundShadow(ctx, GUS.x + 10, GUS.y - 2, GUS.w * 0.46, 10, 0.6);
+        footIn(ctx, 'gus', { ...STANCES.struck, tilt: 0.14, sx: 1.08, sy: 0.92 }, GUS.x, GUS.y, GUS.w, (c) => {
+          patch(c, HIT[0] + 10, HIT[1] + 8, 90, 70, RED.body, 0.45);
+          warmSide(c, GUS.x - 80, GUS.y - 140, 110, 130, '#ffb080', 0.35);
+          warmSide(c, GUS.x + 96, GUS.y - 80, 90, 150, '#0a0406', 0.4);
+        }, { leg: 300, rim: { from: [-1, -0.6], col: '#ffc090', a: 0.7, w: 6 } });
+        jolt(ctx, GUS.x + 116, GUS.y - 120, 22, -0.2, 3, '#ffc090');
       },
     },
     {
@@ -238,30 +223,30 @@ export const WARLORD_CARD: CardSceneSpec = {
       depth: 0.22,
       motion: 'sprite',
       blend: 'lighter',
-      box: { x: HIT[0] - 80, y: HIT[1] - 80, w: 160, h: 160 },
+      box: { x: HIT[0] - 100, y: HIT[1] - 100, w: 200, h: 200 },
       draw(ctx, r) {
-        strike(ctx, r, ...HIT, 34, RED);
+        strike(ctx, r, ...HIT, 42, RED);
       },
     },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.03, '#ffc0a0', 0.1, SPLIT),
-  shade: cardVignette({ frame: 'full' }, 0.62, '#08040a', 0.42),
+  shade: cardVignette({ frame: 'full' }, 0.55, '#08040a', 0.45),
 };
 
 registerCardScene(WARLORD_CARD, (k) => {
   const bn = k.sprite('banner');
   const bu = k.sprite('burst');
-  bn.pivot = [POLE.x, TOP];
+  bn.pivot = [BAN.x, 0];
   bu.pivot = [...HIT];
   const fx = liveAll(
-    fallingLive({ box: { x: CHEST.x + 70, y: LIP - 6, w: 70, h: 150 }, n: 4, v: [70, 110], size: [7, 10], draw: (c, s, spin) => coin(c, 0, 0, s, { turn: Math.abs(Math.sin(spin)) * 1.3 + 0.1, rot: spin * 0.3 }) }),
-    embersLive({ x: HIT[0], y: HIT[1] + 20, w: 120, h: 120, n: 10 }),
+    fallingLive({ box: { x: CHEST.x + 110, y: CHEST.y - 30, w: 180, h: H - CHEST.y + 50 }, n: 5, v: [50, 80], size: [9, 12], draw: (c, s, spin) => coin(c, 0, 0, s, { turn: Math.abs(Math.sin(spin)) * 1.3 + 0.1, rot: spin * 0.3 }) }),
+    embersLive({ x: HIT[0], y: HIT[1] + 40, w: 160, h: 200, n: 12 }),
   );
   return {
     update(dt, t) {
-      bn.rotation = Math.sin(t * 0.7) * 0.012;
-      bn.scaleX = 1 + Math.sin(t * 1.1) * 0.01;
+      bn.rotation = Math.sin(t * 0.7) * 0.01;
+      bn.scaleX = 1 + Math.sin(t * 1.1) * 0.008;
       const p = Math.sin(t * 2.6) * 0.5 + 0.5;
       bu.alpha = 0.7 + p * 0.3;
       bu.scaleX = 0.92 + p * 0.12;
@@ -273,4 +258,3 @@ registerCardScene(WARLORD_CARD, (k) => {
     },
   };
 });
-
