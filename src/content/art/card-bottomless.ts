@@ -1,79 +1,88 @@
-// Bottomless Pizza's card (Legendary: full art, layered, tilting). Looking straight down into an open FEETZA box on
-// the Trattoria's dark walnut pass, and the box has no bottom: its cardboard walls run on down into the light, box rim
-// under box rim, warming band by band from the lamp's shadow under the rim to amber, gold and white-hot, and pizzas hang
-// in it all the way down, each a little smaller and further round, a chain of them spiralling down for ever into the
-// gold glow, a ribbon of the glow's light winding down just outside them (one free counter pizza every 10 waves,
-// always). Each pizza is a solid: its thick baked edge lit gold from the deep below. The lid stands open
-// behind it, the ∞ printed on its inside; the lamp's warm light falls from the top left, the glow from the deep lights
-// the rim, the lid and the wood round it; flour and basil on the boards. Far to near: the pass, the box and its
-// endless shaft (depth 1), the pizzas from the deepest up (sprites, each its own depth: the shaft tilts in depth), the
-// dark and the glow down the shaft over them, the rim's light.
+// Bottomless Pizza's card (Legendary: full art, layered, tilting). Looking down into an open FEETZA box on the
+// Trattoria's dark walnut pass, and the box has no bottom: its cardboard walls run on down for ever, box rim under box
+// rim, warming band by band from the lamp's shadow under the rim to amber, gold and white-hot, and down the middle of it
+// turns a corkscrew of pizzas (one free counter pizza every 10 waves, always): one spiral centred on the deep, filling
+// the opening, each pizza a little smaller and a little further round than the one above (a steady fall-off: the same
+// ratio a pizza, so the spiral narrows smoothly into the glow), five kinds in turn. Each is a solid seen from above:
+// its baked edge showing on the side towards the deep and lit gold by it, its toppings lit from there, its shadow on
+// the one below. Far to near: the pass and the box with its endless shaft (depth 1), the spiral (its pizzas at their
+// own depths: the deep ones slide with the box, the top ones less), the glow.
 //
-// Motion: the pizzas rise up the shaft for ever: each climbs to the place of the one above it, growing and turning
-// round the spiral, the top one rising out of the box and fading as the next takes its place (a seamless loop); a new
-// one comes up out of the glow at the bottom; gold motes rise out of the box, sparkles on the rim; the glow breathes.
-// Reduced motion: the still.
+// Motion: the whole spiral turns and sinks, a screw going down for ever: every pizza goes round the shaft and down it,
+// turning with it (its toppings go round), shrinking as it goes, past the box rims that stay put, until the gold takes
+// it; a new one comes into the top turn. The kinds go round with their pizzas, so a frame never looks like the last.
+// Gold motes spiral down with it, sparkles on the rim, the glow breathes. Reduced motion: the still.
+//
+// (The spiral is drawn by the live code from each kind's baked pizza, `k.image()`, in depth order every frame: sprites
+// in a fixed stack can't change places. Below the top turns it's one baked sprite that turns and shrinks by a pizza's
+// step and starts again, which looks the same.)
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
-import { embersLive, liveAll, twinkles } from '../../art/scene/cardLive';
-import { type Box, type R, SPLIT, glowAt, glowFast, polyPath, rim, solid, within } from '../../art/scene/kit';
+import { liveAll, spiralLive, twinkles } from '../../art/scene/cardLive';
+import { type Box, type R, SPLIT, glowAt, glowFast, polyPath, solid, within } from '../../art/scene/kit';
 import { surface } from '../../art/scene/paint';
 import { bump, texture as tex } from '../../art/scene/texture';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
-import { pizzaSolid } from './cardBits';
+import { reliefTop } from './cardBits';
 import { H, W } from './cardShop';
 
 type P = [number, number];
 /** The box's rim seen from above (its outer top edges): far left, far right, near right, near left. */
 const RIM: [P, P, P, P] = [
-  [100, 96],
-  [460, 96],
-  [490, 352],
-  [70, 352],
+  [66, 20],
+  [494, 20],
+  [506, 402],
+  [54, 402],
 ];
-/** Where the shaft's walls run to (the vanishing point, deep in the light), and how fast they close in. */
-const V: P = [280, 214];
-const KD = 0.75;
 /** The cardboard's thickness at the rim. */
-const WALL = 6;
-/** How much the pizzas' tops are squashed (the box is seen from above, a little in front). */
-const SQ = 0.7;
-/** The pizzas: N of them on a spiral, one every STEP deep, the top one at D0. */
-const N = 18;
-const D0 = 0.2;
-const STEP = 0.4;
-/** Turn round the spiral per pizza (radians). */
-const TURN = 0.72;
-const PIZZA = 'pepperoni';
-const CARD = '#c89a62';
-const GOLD = '#ffcf6a';
-
-/** How big a cross-section of the shaft is at depth d (1 at the rim). */
-const sAt = (d: number) => 1 / (1 + KD * d);
-/** A rim corner taken down the shaft to depth d. */
-const down = (p: P, d: number): P => [V[0] + (p[0] - V[0]) * sAt(d), V[1] + (p[1] - V[1]) * sAt(d)];
+const WALL = 8;
 /** The opening's inner corners (the rim less the cardboard). */
 const INNER: [P, P, P, P] = [
-  [RIM[0][0] + WALL, RIM[0][1] + WALL * 0.7],
-  [RIM[1][0] - WALL, RIM[1][1] + WALL * 0.7],
-  [RIM[2][0] - WALL, RIM[2][1] - WALL * 0.7],
-  [RIM[3][0] + WALL, RIM[3][1] - WALL * 0.7],
+  [RIM[0][0] + WALL, RIM[0][1] + WALL * 0.8],
+  [RIM[1][0] - WALL, RIM[1][1] + WALL * 0.8],
+  [RIM[2][0] - WALL, RIM[2][1] - WALL * 0.8],
+  [RIM[3][0] + WALL, RIM[3][1] - WALL * 0.8],
 ];
-/** The opening's width at the rim. */
-const OPEN_W = INNER[2][0] - INNER[3][0];
+/** Where the shaft runs to (the deep, in the light): a little below the opening's middle, as we look down from in
+ *  front of the box (so the far wall shows more than the near one). */
+const V: P = [280, 230];
+/** The spiral: a pizza every step down, each Q the size of the one above and DTH further round; at the rim (u = −1) its
+ *  pizzas are PW wide, RAD from the shaft's middle; seen from above a little in front (SQ). */
+const Q = 0.948;
+const DTH = 0.56;
+const TH0 = -1.74;
+const RAD = 170;
+const PW = 110;
+const SQ = 0.88;
+/** The kinds, in turn down the spiral; the deep (from UD on, too small to tell apart) are all the first. */
+const KINDS = ['pepperoni', 'margherita', 'funghi', 'veggie', 'hawaiian'] as const;
+const UD = 20;
+const UMAX = 72;
+/** A seen pizza's image is this many times its width (its shadow round it). */
+const PAD = 1.3;
+const CARD = '#c89a62';
+const GOLD = '#ffcf6a';
+/** The deep's light on a pizza going down into it: warmer than the glow itself. */
+const DEEP_GOLD = '#ff9c30';
 
-/** Pizza j's place at depth d: its centre (round the spiral) and its width. */
-function pizzaAt(d: number, out = 0): { x: number; y: number; w: number } {
-  const s = sAt(d);
-  const th = 0.6 + ((d - D0) / STEP) * TURN;
-  const rad = OPEN_W * (0.39 + out) * s;
-  const cx = V[0] + ((INNER[0][0] + INNER[1][0] + INNER[2][0] + INNER[3][0]) / 4 - V[0]) * s;
-  const cy = V[1] + ((INNER[0][1] + INNER[1][1] + INNER[2][1] + INNER[3][1]) / 4 - V[1]) * s;
-  return { x: cx + Math.cos(th) * rad, y: cy + Math.sin(th) * rad * SQ, w: OPEN_W * 0.31 * s };
+/** The shaft's size at depth u (1 at the rim, u = −1). */
+const sig = (u: number) => Q ** (u + 1);
+/** A point of the rim taken down the shaft to depth u. */
+const down = (p: P, u: number): P => [V[0] + (p[0] - V[0]) * sig(u), V[1] + (p[1] - V[1]) * sig(u)];
+/** The pizza at depth u: its centre, its turn round the shaft, its width. Above the rim (u < −1) it's dropping in
+ *  from over our heads: bigger and further out the higher it is, out of the card at u = −2. */
+function at(u: number): { x: number; y: number; th: number; w: number } {
+  const th = TH0 + u * DTH;
+  const s = sig(u) * (u < -1 ? 1 + 2.2 * smoothstep(-1, -2, u) : 1);
+  return { x: V[0] + Math.cos(th) * RAD * s, y: V[1] + Math.sin(th) * RAD * s * SQ, th, w: PW * s };
 }
-const depthOf = (j: number) => D0 + j * STEP;
-
+/** How the lamp's light leaves a pizza going down, and the deep's gold takes over. */
+const dimAt = (u: number) => 0.3 * smoothstep(1, 9, u) * (1 - smoothstep(8, 24, u));
+const goldAt = (u: number) => 0.7 * smoothstep(4, 26, u);
+/** A pizza's strength at depth u: dropping in, and handing over to the deep sprite. */
+const inAt = (u: number) => smoothstep(-2, -1.6, u);
+const outAt = (u: number) => 1 - smoothstep(UD - 2, UD, u);
 /** Cardboard over a shape: the board's colour drifting, its fibres (the paper's grain and tooth lit from the lamp),
  *  scuffed. */
 function board(ctx: Ctx, r: R, path: (c: Ctx) => void, box: Box, base = CARD, lit: readonly [number, number] = [-0.6, -0.8]): void {
@@ -184,214 +193,6 @@ function leaf(ctx: Ctx, x: number, y: number, s: number, a: number): void {
   ctx.restore();
 }
 
-/** The box: its shadow on the pass, the lid standing open behind with the ∞ on its inside, the front's printed face,
- *  the rim's four edges of board; and the shaft: its four walls running down into the light, box rim under box rim at
- *  every pizza's depth, darkening down the shaft until the gold glow takes over at its bottom. */
-function box(ctx: Ctx, r: R): void {
-  const [FL, FR, NR, NL] = RIM;
-  // its shadow, thrown down and to the right by the lamp
-  ctx.save();
-  ctx.filter = 'blur(10px)';
-  ctx.fillStyle = rgba('#050201', 0.6);
-  polyPath([
-    [FL[0] + 14, FL[1] + 16],
-    [FR[0] + 22, FR[1] + 16],
-    [NR[0] + 26, NR[1] + 52],
-    [NL[0] + 18, NL[1] + 52],
-  ])(ctx);
-  ctx.fill();
-  ctx.restore();
-  // the front's printed face, the board's edge turned to us
-  const FH = 48;
-  const front = polyPath([NL, NR, [NR[0] - 2, NR[1] + FH], [NL[0] + 2, NL[1] + FH]]);
-  board(ctx, r, front, { x: NL[0], y: NL[1], w: NR[0] - NL[0], h: FH }, mix(CARD, '#6a4428', 0.25));
-  within(ctx, front, () => {
-    // corrugation showing at the cut edge, and the print
-    ctx.strokeStyle = rgba('#3a2414', 0.25);
-    ctx.lineWidth = 1;
-    for (let x = NL[0]; x < NR[0]; x += 4) {
-      ctx.beginPath();
-      ctx.moveTo(x, NL[1]);
-      ctx.lineTo(x, NL[1] + 3);
-      ctx.stroke();
-    }
-    ctx.font = "30px 'Lilita One', sans-serif";
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = rgba('#a81c26', 0.85);
-    ctx.fillText('FEETZA', 280, NL[1] + FH * 0.55);
-    infinity(ctx, 392, NL[1] + FH * 0.55, 20, '#a81c26', 3.4, 0.85);
-    infinity(ctx, 168, NL[1] + FH * 0.55, 20, '#a81c26', 3.4, 0.85);
-    const g = ctx.createLinearGradient(0, NL[1], 0, NL[1] + FH);
-    g.addColorStop(0, rgba('#000000', 0));
-    g.addColorStop(1, rgba('#000000', 0.35));
-    ctx.fillStyle = g;
-    ctx.fillRect(NL[0], NL[1], NR[0] - NL[0], FH);
-  });
-  // the lid, standing open behind, leaning back: its inside to us, the ∞ on it, the glow from the shaft on its foot
-  const LT = 12;
-  const lid = polyPath([FL, FR, [FR[0] + 26, LT], [FL[0] - 26, LT]]);
-  ctx.save();
-  ctx.filter = 'blur(6px)';
-  ctx.fillStyle = rgba('#050201', 0.5);
-  polyPath([
-    [FL[0] - 10, FL[1]],
-    [FR[0] + 30, FR[1]],
-    [FR[0] + 66, LT + 10],
-    [FL[0] - 4, LT + 10],
-  ])(ctx);
-  ctx.fill();
-  ctx.restore();
-  board(ctx, r, lid, { x: FL[0] - 26, y: LT, w: FR[0] - FL[0] + 52, h: FL[1] - LT }, '#d8ae78');
-  within(ctx, lid, () => {
-    infinity(ctx, 280, 52, 66, '#b02028', 6, 0.75);
-    ctx.fillStyle = rgba('#7a4a18', 0.2);
-    ctx.beginPath();
-    ctx.ellipse(370, 62, 20, 8, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-    const g = ctx.createLinearGradient(0, FL[1], 0, LT);
-    g.addColorStop(0, rgba('#ffcf6a', 0.55));
-    g.addColorStop(0.5, rgba('#ffb050', 0.12));
-    g.addColorStop(1, rgba('#000000', 0.25));
-    ctx.fillStyle = g;
-    ctx.fillRect(FL[0] - 30, LT, FR[0] - FL[0] + 60, FL[1] - LT);
-  });
-  rim(ctx, lid, 0.35, 2.4, '#ffe0b0');
-  // the shaft's four walls: rim to the deep
-  const deep = 18;
-  const walls: { pts: P[]; lit: number }[] = [
-    { pts: [INNER[0], INNER[1], down(INNER[1], deep), down(INNER[0], deep)], lit: 0.9 },
-    { pts: [INNER[1], INNER[2], down(INNER[2], deep), down(INNER[1], deep)], lit: 1.05 },
-    { pts: [INNER[3], INNER[0], down(INNER[0], deep), down(INNER[3], deep)], lit: 0.55 },
-    { pts: [INNER[2], INNER[3], down(INNER[3], deep), down(INNER[2], deep)], lit: 0.4 },
-  ];
-  for (const w of walls) {
-    const path = polyPath(w.pts);
-    const xs = w.pts.map((p) => p[0]);
-    const ys = w.pts.map((p) => p[1]);
-    const b = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-    board(ctx, r, path, b, mix('#2a160a', CARD, w.lit * 0.75));
-  }
-  // down the shaft, band by band: the lamp's shadow just under the rim, then the deep's warm light taking over,
-  // amber, then gold, then white-hot where it runs out of sight (the walls lit from below the deeper they go)
-  ctx.save();
-  for (let j = 0; j < 44; j++) {
-    const d0 = j * 0.34;
-    const d1 = d0 + 0.34;
-    const shadow = 0.55 * Math.exp(-d0 / 1.1);
-    ctx.fillStyle = rgba('#140802', shadow);
-    ctx.beginPath();
-    polyTo(ctx, INNER.map((p) => down(p, d0)));
-    polyTo(ctx, INNER.map((p) => down(p, d1)).reverse());
-    ctx.fill('evenodd');
-  }
-  ctx.globalCompositeOperation = 'lighter';
-  for (let j = 0; j < 44; j++) {
-    const d0 = j * 0.34;
-    const d1 = d0 + 0.34;
-    const warm = smoothstep(0.2, 6, d0);
-    ctx.fillStyle = rgba(mix('#c8641a', '#ffc050', warm), 0.12 + warm * 0.38);
-    ctx.beginPath();
-    polyTo(ctx, INNER.map((p) => down(p, d0)));
-    polyTo(ctx, INNER.map((p) => down(p, d1)).reverse());
-    ctx.fill('evenodd');
-  }
-  polyPath(INNER)(ctx);
-  ctx.clip();
-  glowAt(ctx, V[0], V[1], 150, '#ff9a3a', 0.35);
-  glowAt(ctx, V[0], V[1], 90, GOLD, 0.6);
-  glowAt(ctx, V[0], V[1], 40, '#ffe7a0', 0.9);
-  glowAt(ctx, V[0], V[1], 16, '#ffffff', 1);
-  ctx.restore();
-  // the spiral's path: a ribbon of the deep's light winding down the shaft just outside the pizzas' chain, from the
-  // rim into the glow (a corkscrew you can follow down)
-  // (each pass stroked whole on a canvas of its own, a pizza's step to a stroke, then blurred and added once)
-  const m = ctx.getTransform();
-  const kk = Math.hypot(m.a, m.b) || 1;
-  for (const [wk, al, blur] of [
-    [0.3, 0.22, 5],
-    [0.08, 0.6, 0.8],
-  ] as const) {
-    const [rc, rx] = makeCanvas(ctx.canvas.width, ctx.canvas.height);
-    rx.setTransform(m);
-    rx.lineCap = 'round';
-    rx.lineJoin = 'round';
-    const d0 = D0 + 0.3;
-    for (let j = 0; j < N + 26; j++) {
-      const mid = pizzaAt(d0 + (j + 0.5) * STEP, 0.17);
-      rx.strokeStyle = rgba('#ffd890', al * Math.min(1, 0.5 + (d0 + j * STEP) * 0.12));
-      rx.lineWidth = Math.max(0.5, mid.w * wk);
-      rx.beginPath();
-      for (let i = 0; i <= 5; i++) {
-        const p = pizzaAt(d0 + (j + i / 5) * STEP, 0.17);
-        rx.lineTo(p.x, p.y);
-      }
-      rx.stroke();
-    }
-    ctx.save();
-    // (inside the shaft only: never over the cardboard's lip)
-    polyPath(INNER)(ctx);
-    ctx.clip();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.filter = `blur(${(blur * kk).toFixed(2)}px)`;
-    ctx.drawImage(rc, 0, 0);
-    ctx.restore();
-  }
-  // pizzas further down than the climbing ones, too small to see move: the spiral going on for ever into the light
-  for (let j = N + 22; j >= N; j--) {
-    const d = depthOf(j);
-    const p = pizzaAt(d);
-    pizzaSolid(ctx, PIZZA, p.x, p.y, p.w, SQ, { thick: 0.1, under: GOLD });
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = rgba(GOLD, Math.min(0.75, 0.2 + (j - N) * 0.04));
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y, p.w * 0.55, p.w * SQ * 0.55, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-  // box rim under box rim: at every pizza's depth the board's edge, lit on its lip, its shadow under it
-  for (let j = 0; j < 26; j++) {
-    const d = depthOf(j) + STEP * 0.5;
-    const q = INNER.map((p) => down(p, d));
-    const s = sAt(d);
-    ctx.strokeStyle = rgba('#1a0c04', 0.55);
-    ctx.lineWidth = 3.2 * s;
-    polyPath(q.map((p) => [p[0], p[1] + 1.6 * s]))(ctx);
-    ctx.stroke();
-    ctx.strokeStyle = rgba('#ffd890', 0.85 * Math.sqrt(s));
-    ctx.lineWidth = 1.4 * s;
-    polyPath(q)(ctx);
-    ctx.stroke();
-  }
-  // the rim: the board's four cut edges, lit on the lamp's side, the gold from below on their inner lips
-  const rimPath = (c: Ctx) => {
-    c.beginPath();
-    c.moveTo(...FL);
-    c.lineTo(...FR);
-    c.lineTo(...NR);
-    c.lineTo(...NL);
-    c.closePath();
-    c.moveTo(...INNER[0]);
-    c.lineTo(...INNER[3]);
-    c.lineTo(...INNER[2]);
-    c.lineTo(...INNER[1]);
-    c.closePath();
-  };
-  ctx.fillStyle = '#e2bc86';
-  rimPath(ctx);
-  ctx.fill();
-  ctx.strokeStyle = rgba('#2a160a', 0.8);
-  ctx.lineWidth = CARD_LINE * 0.6;
-  polyPath(RIM)(ctx);
-  ctx.stroke();
-  ctx.strokeStyle = rgba(GOLD, 0.6);
-  ctx.lineWidth = 1.6;
-  polyPath(INNER)(ctx);
-  ctx.stroke();
-}
-
 const smoothstep = (a: number, b: number, x: number) => {
   const u = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return u * u * (3 - 2 * u);
@@ -419,33 +220,288 @@ function infinity(ctx: Ctx, x: number, y: number, w: number, col: string, lw: nu
   ctx.restore();
 }
 
-/** A pizza hanging in the shaft at depth d: its shadow on the light below it, the pizza, the gold from the deep on its
- *  underside's edge. */
-function hanging(ctx: Ctx, d: number): void {
-  const p = pizzaAt(d);
-  const h = p.w * SQ;
+
+/** The box: its shadow on the pass, the lid lying open behind it, the front's edge, the rim's four edges of board; and
+ *  the shaft: its four walls running down for ever, darkening under the rim and then warming down into the gold, box
+ *  rim under box rim every few pizzas (they stay put as the spiral sinks past them). */
+function box(ctx: Ctx, r: R): void {
+  const [FL, FR, NR, NL] = RIM;
+  // its shadow, thrown down and to the right by the lamp
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = rgba(GOLD, 0.35);
-  ctx.beginPath();
-  ctx.ellipse(p.x, p.y + h * 0.1, p.w * 0.52, h * 0.52, 0, 0, Math.PI * 2);
+  ctx.filter = 'blur(10px)';
+  ctx.fillStyle = rgba('#050201', 0.6);
+  polyPath([
+    [FL[0] + 10, FL[1] + 10],
+    [FR[0] + 18, FR[1] + 12],
+    [NR[0] + 20, NR[1] + 36],
+    [NL[0] + 14, NL[1] + 32],
+  ])(ctx);
   ctx.fill();
   ctx.restore();
-  pizzaSolid(ctx, PIZZA, p.x, p.y, p.w, SQ, { thick: 0.1, under: GOLD, underA: 0.75 });
+  // the lid, folded back flat behind the box: its inside up, the ∞ printed on it
+  const lid = polyPath([FL, FR, [FR[0] + 8, -40], [FL[0] - 8, -40]]);
+  board(ctx, r, lid, { x: FL[0] - 8, y: -40, w: FR[0] - FL[0] + 16, h: FL[1] + 40 }, '#d8ae78');
+  within(ctx, lid, () => {
+    infinity(ctx, 280, -6, 70, '#b02028', 6, 0.75);
+    const g = ctx.createLinearGradient(0, FL[1], 0, -40);
+    g.addColorStop(0, rgba('#000000', 0.35));
+    g.addColorStop(0.3, rgba('#000000', 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(FL[0] - 10, -40, FR[0] - FL[0] + 20, FL[1] + 40);
+  });
+  // the front's edge, just in view (we look down from in front of it), printed
+  const FH = 18;
+  const front = polyPath([NL, NR, [NR[0] - 1, NR[1] + FH], [NL[0] + 1, NL[1] + FH]]);
+  board(ctx, r, front, { x: NL[0], y: NL[1], w: NR[0] - NL[0], h: FH }, mix(CARD, '#6a4428', 0.3));
+  within(ctx, front, () => {
+    ctx.font = "15px 'Lilita One', sans-serif";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = rgba('#a81c26', 0.85);
+    ctx.fillText('FEETZA', 280, NL[1] + FH * 0.55);
+    infinity(ctx, 340, NL[1] + FH * 0.55, 16, '#a81c26', 2.4, 0.85);
+    infinity(ctx, 220, NL[1] + FH * 0.55, 16, '#a81c26', 2.4, 0.85);
+  });
+  // the shaft's four walls, rim to the deep
+  const deep = UMAX;
+  const walls: { pts: P[]; lit: number }[] = [
+    { pts: [INNER[0], INNER[1], down(INNER[1], deep), down(INNER[0], deep)], lit: 0.95 },
+    { pts: [INNER[1], INNER[2], down(INNER[2], deep), down(INNER[1], deep)], lit: 1.05 },
+    { pts: [INNER[3], INNER[0], down(INNER[0], deep), down(INNER[3], deep)], lit: 0.55 },
+    { pts: [INNER[2], INNER[3], down(INNER[3], deep), down(INNER[2], deep)], lit: 0.42 },
+  ];
+  for (const w of walls) {
+    const path = polyPath(w.pts);
+    const xs = w.pts.map((p) => p[0]);
+    const ys = w.pts.map((p) => p[1]);
+    const b = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    board(ctx, r, path, b, mix('#2a160a', CARD, w.lit * 0.75));
+  }
+  // down the shaft, band by band: the lamp's shadow just under the rim, then the deep's warm light taking over,
+  // amber, then gold, then white-hot where it runs out of sight (the walls lit from below the deeper they go)
+  const band = (u0: number, u1: number) => {
+    ctx.beginPath();
+    polyTo(ctx, INNER.map((p) => down(p, u0)));
+    polyTo(ctx, INNER.map((p) => down(p, u1)).reverse());
+  };
+  ctx.save();
+  for (let u = -1; u < deep; u += 0.5) {
+    ctx.fillStyle = rgba('#140802', 0.6 * Math.exp(-(u + 1) / 4));
+    band(u, u + 0.5);
+    ctx.fill('evenodd');
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  for (let u = -1; u < deep; u += 0.5) {
+    const warm = smoothstep(2, 36, u);
+    ctx.fillStyle = rgba(mix('#c8641a', '#ffc050', warm), 0.08 + warm * 0.42);
+    band(u, u + 0.5);
+    ctx.fill('evenodd');
+  }
+  polyPath(INNER)(ctx);
+  ctx.clip();
+  glowAt(ctx, V[0], V[1], 190, '#ff9a3a', 0.3);
+  glowAt(ctx, V[0], V[1], 100, GOLD, 0.55);
+  glowAt(ctx, V[0], V[1], 44, '#ffe7a0', 0.9);
+  glowAt(ctx, V[0], V[1], 16, '#ffffff', 1);
+  ctx.restore();
+  // box rim under box rim, every six pizzas: the board's edge, lit on its lip, its shadow under it
+  for (let u = 2; u < deep; u += 6) {
+    const q = INNER.map((p) => down(p, u));
+    const s = sig(u);
+    ctx.strokeStyle = rgba('#1a0c04', 0.5);
+    ctx.lineWidth = 5 * s;
+    polyPath(q.map((p): P => [p[0] + (p[0] - V[0]) * 0.012, p[1] + (p[1] - V[1]) * 0.012]))(ctx);
+    ctx.stroke();
+    ctx.strokeStyle = rgba(mix('#e2bc86', '#ffe0a0', smoothstep(0, 30, u)), 0.6 * Math.sqrt(s));
+    ctx.lineWidth = 2 * s;
+    polyPath(q)(ctx);
+    ctx.stroke();
+  }
+  // the rim: the board's four cut edges, lit on the lamp's side, the gold from below on their inner lips
+  const rimPath = (c: Ctx) => {
+    c.beginPath();
+    c.moveTo(...FL);
+    c.lineTo(...FR);
+    c.lineTo(...NR);
+    c.lineTo(...NL);
+    c.closePath();
+    c.moveTo(...INNER[0]);
+    c.lineTo(...INNER[3]);
+    c.lineTo(...INNER[2]);
+    c.lineTo(...INNER[1]);
+    c.closePath();
+  };
+  ctx.fillStyle = '#e2bc86';
+  rimPath(ctx);
+  ctx.fill();
+  within(ctx, rimPath, () => {
+    // (the lamp's side brighter, the far side of the board in its own shade)
+    const g = ctx.createLinearGradient(FL[0], FL[1], NR[0], NR[1]);
+    g.addColorStop(0, rgba('#fff0d0', 0.35));
+    g.addColorStop(1, rgba('#3a2010', 0.35));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  });
+  ctx.strokeStyle = rgba('#2a160a', 0.8);
+  ctx.lineWidth = CARD_LINE * 0.6;
+  polyPath(RIM)(ctx);
+  ctx.stroke();
+  ctx.strokeStyle = rgba(GOLD, 0.6);
+  ctx.lineWidth = 1.6;
+  polyPath(INNER)(ctx);
+  ctx.stroke();
 }
 
-const pizzaBox = (j: number): Box => {
-  const p = pizzaAt(depthOf(j));
-  return { x: p.x - p.w * 0.62, y: p.y - p.w * SQ * 0.62, w: p.w * 1.24, h: p.w * SQ * 1.3 };
-};
+/** A pizza as seen down the shaft, made once a kind, PAD times its width: a solid from above, set out as if it were to
+ *  the right of the shaft's middle (the live code turns it round the shaft, so these hold for every pizza): its
+ *  shadow round it on what's below, its baked edge showing on its left (towards the deep, lit gold by it), its
+ *  toppings lit from there, its far side in shade. */
+const seens = new Map<string, HTMLCanvasElement>();
+function seen(kind: string): HTMLCanvasElement {
+  const had = seens.get(kind);
+  if (had) return had;
+  const S = 256;
+  const D = S / PAD;
+  const C = S / 2;
+  const rp = D * 0.47;
+  const [c, g] = makeCanvas(S, S);
+  // its shadow on what's under it
+  g.save();
+  g.filter = 'blur(9px)';
+  g.fillStyle = rgba('#0a0402', 0.6);
+  g.beginPath();
+  g.arc(C + 2, C + 2, rp * 1.05, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  // its edge: the crust's baked side, under the top and out past it towards the deep, lit by the gold from there
+  const t = D * 0.06;
+  const eg = g.createLinearGradient(C - rp - t, 0, C + rp, 0);
+  eg.addColorStop(0, '#f0b45a');
+  eg.addColorStop(0.18, '#b8682a');
+  eg.addColorStop(0.6, '#7a3a12');
+  eg.addColorStop(1, '#4a1e08');
+  g.fillStyle = eg;
+  g.beginPath();
+  g.arc(C - t, C, rp * 0.985, 0, Math.PI * 2);
+  g.fill();
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const gg = g.createRadialGradient(C - rp - t, C, 0, C - rp - t, C, rp * 0.9);
+  gg.addColorStop(0, rgba(GOLD, 0.7));
+  gg.addColorStop(1, rgba(GOLD, 0));
+  g.fillStyle = gg;
+  g.beginPath();
+  g.arc(C - t, C, rp * 0.985, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  // (its bubbles and char along the side)
+  g.fillStyle = rgba('#3a1606', 0.35);
+  for (let i = 0; i < 9; i++) {
+    const a = Math.PI * (0.62 + (i / 8) * 0.76);
+    g.beginPath();
+    g.ellipse(C - t * 0.5 + Math.cos(a) * rp, C + Math.sin(a) * rp * 0.98, t * 0.18, D * 0.012, a, 0, Math.PI * 2);
+    g.fill();
+  }
+  // the top, its toppings' relief turned so their light comes from the deep's side
+  g.save();
+  g.translate(C, C);
+  g.rotate(-Math.PI / 4);
+  g.drawImage(reliefTop(kind), -D / 2, -D / 2, D, D);
+  g.restore();
+  // the deep's gold catching the crust's near rim, the far side falling into shade
+  g.save();
+  g.beginPath();
+  g.arc(C, C, rp, 0, Math.PI * 2);
+  g.clip();
+  const sg = g.createLinearGradient(C - rp, 0, C + rp, 0);
+  sg.addColorStop(0, rgba('#000000', 0));
+  sg.addColorStop(0.5, rgba('#1a0a04', 0.08));
+  sg.addColorStop(1, rgba('#1a0a04', 0.38));
+  g.fillStyle = sg;
+  g.fillRect(0, 0, S, S);
+  g.globalCompositeOperation = 'lighter';
+  g.filter = 'blur(2px)';
+  g.strokeStyle = rgba(GOLD, 0.55);
+  g.lineWidth = D * 0.04;
+  g.beginPath();
+  g.arc(C, C, rp * 0.97, Math.PI * 0.6, Math.PI * 1.4);
+  g.stroke();
+  g.restore();
+  seens.set(kind, c);
+  return c;
+}
+
+/** The kind of the pizza `label` places down the spiral (they go round in turn). */
+const kindOf = (label: number) => KINDS[((label % KINDS.length) + KINDS.length) % KINDS.length];
+
+/** How far back a pizza at depth u sits for the tilt: the top turn in front of the box, the deep with it. */
+const depthAt = (u: number) => 1 - 0.3 * sig(u);
+
+/** Pizza at depth u, drawn from its seen image: turned round the shaft with its place, the lamp's light leaving it and
+ *  the deep's gold taking over the further down it is. `shift` slides it with the tilt for its depth. */
+function drawPizza(ctx: Ctx, u: number, img: CanvasImageSource, alpha: number, shift?: (d: number) => [number, number]): void {
+  const p = at(u);
+  ctx.save();
+  if (shift) ctx.translate(...shift(depthAt(u)));
+  ctx.translate(p.x, p.y);
+  ctx.scale(1, SQ);
+  ctx.rotate(p.th);
+  ctx.globalAlpha = alpha;
+  const e = p.w * PAD;
+  ctx.drawImage(img, -e / 2, -e / 2, e, e);
+  const rr = p.w * 0.47;
+  const d = dimAt(u);
+  if (d > 0.01) {
+    ctx.fillStyle = rgba('#120604', d * alpha);
+    ctx.beginPath();
+    ctx.arc(0, 0, rr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const g = goldAt(u);
+  if (g > 0.01) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = rgba(DEEP_GOLD, g * alpha);
+    ctx.beginPath();
+    ctx.arc(0, 0, rr * 1.06, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** The deep part of the spiral (from UD − 2 on, one kind), at rest. */
+function deepCoil(ctx: Ctx): void {
+  const img = seen(KINDS[0]);
+  for (let u = UMAX; u >= UD - 2; u--) drawPizza(ctx, u, img, 1);
+}
+const DEEP_R = (RAD + (PW * PAD) / 2) * sig(UD - 2) + 6;
+const DEEP_BOX: Box = { x: V[0] - DEEP_R, y: V[1] - DEEP_R, w: DEEP_R * 2, h: DEEP_R * 2 };
+
+/** The spiral `f` of a step on (0…1) and `turned` whole steps on (the kinds go round with their pizzas): the deep part,
+ *  then the top turns from the deepest up, then the deep's glow over them. */
+function coil(ctx: Ctx, f: number, turned: number, img: (kind: string) => CanvasImageSource, deep: (ctx: Ctx, f: number) => void, shift?: (d: number) => [number, number], breath = 0): void {
+  deep(ctx, f);
+  for (let n = UD - 1; n >= -2; n--) {
+    const u = n + f;
+    const a = inAt(u) * outAt(u);
+    if (a <= 0.004) continue;
+    drawPizza(ctx, u, img(kindOf(n - turned)), a, shift);
+  }
+  ctx.save();
+  if (shift) ctx.translate(...shift(1));
+  glowFast(ctx, V[0], V[1], 90, GOLD, 0.3 + breath * 0.08);
+  glowFast(ctx, V[0], V[1], 30, '#fff4d0', 0.55 + breath * 0.12);
+  ctx.restore();
+}
+
+const KIND_BOX = (i: number): Box => ({ x: 8 + i * 110, y: 470, w: 108, h: 108 });
 
 export const BOTTOMLESS_CARD: CardSceneSpec = {
   id: 'bottomless',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 280, y: 200, r: 108 },
+  focus: { x: 280, y: 214, r: 104 },
   textures: ['wood', 'paper'],
-  budget: 3.75 * 1048576,
+  budget: 4.25 * 1048576,
   layers: [
     {
       // the pass, and the box with its endless shaft
@@ -456,88 +512,72 @@ export const BOTTOMLESS_CARD: CardSceneSpec = {
         box(ctx, r);
       },
     },
-    // the pizzas hanging down the shaft, the deepest first (sprites: they rise up it), each at its own depth
-    ...Array.from({ length: N }, (_, i) => {
-      const j = N - 1 - i;
-      return {
-        id: `p${j}`,
-        // (one depth for them all: as each climbs to the place of the one above, it keeps its tilt, so the loop holds)
-        depth: 0.6,
-        motion: 'sprite' as const,
-        box: pizzaBox(j),
-        draw(ctx: Ctx) {
-          hanging(ctx, depthOf(j));
-        },
-      };
-    }),
     {
-      // the shaft's dark and its glow over the pizzas in it: deeper, darker, then gold
-      id: 'deep',
-      depth: 0.9,
+      // the spiral at rest (the still's; live, the top drawing turns it)
+      id: 'coil',
+      depth: 0.85,
+      motion: 'sprite',
       box: { x: INNER[3][0], y: INNER[0][1], w: INNER[2][0] - INNER[3][0], h: INNER[2][1] - INNER[0][1] },
       draw(ctx) {
-        ctx.save();
-        polyPath(INNER)(ctx);
-        ctx.clip();
-        const sh = ctx.createRadialGradient(V[0], V[1], 0, V[0], V[1], 140);
-        sh.addColorStop(0, rgba('#1a0a02', 0));
-        sh.addColorStop(0.3, rgba('#2a1004', 0.18));
-        sh.addColorStop(0.6, rgba('#1a0a02', 0.12));
-        sh.addColorStop(1, rgba('#1a0a02', 0));
-        ctx.fillStyle = sh;
-        ctx.fillRect(0, 0, W, H);
-        ctx.globalCompositeOperation = 'lighter';
-        glowAt(ctx, V[0], V[1], 80, GOLD, 0.5);
-        glowAt(ctx, V[0], V[1], 150, '#ff9a3a', 0.18);
-        ctx.restore();
+        coil(ctx, 0, 0, seen, deepCoil);
       },
     },
+    // what the live code draws the spiral from: its deep part, and each kind's pizza
+    { id: 'deep', depth: 1, motion: 'sprite', liveOnly: true, box: DEEP_BOX, draw: deepCoil },
+    ...KINDS.map((kind, i) => ({
+      id: `k${i}`,
+      motion: 'sprite' as const,
+      liveOnly: true,
+      box: KIND_BOX(i),
+      draw(ctx: Ctx) {
+        const b = KIND_BOX(i);
+        ctx.drawImage(seen(kind), b.x, b.y, b.w, b.h);
+      },
+    })),
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.02, '#ffd8a0', 0.08, SPLIT),
   shade: cardVignette({ frame: 'full' }, 0.6, '#0a0406', 0.42),
 };
 
-/** Seconds for each pizza to climb to the place of the one above it. */
-const RISE = 1.5;
-const smooth = (u: number) => u * u * (3 - 2 * u);
+/** Seconds a pizza takes to sink one place down the spiral (it turns DTH as it does). */
+const STEP = 0.95;
 
 registerCardScene(BOTTOMLESS_CARD, (k) => {
-  const ps = Array.from({ length: N }, (_, j) => {
-    const s = k.sprite(`p${j}`);
-    const p = pizzaAt(depthOf(j));
-    s.pivot = [p.x, p.y];
-    return { s, home: p };
-  });
+  const still = k.sprite('coil');
+  const imgs = new Map(KINDS.map((kind, i) => [kind as string, k.image(`k${i}`).img]));
+  const dp = k.image('deep');
+  const deep = (ctx: Ctx, f: number) => {
+    ctx.save();
+    ctx.translate(...k.shift(1));
+    // (the deep turns and shrinks round the shaft's middle by f of a step, in the spiral's own unsquashed frame)
+    ctx.translate(V[0], V[1]);
+    ctx.scale(1, SQ);
+    ctx.rotate(f * DTH);
+    ctx.scale(Q ** f, Q ** f);
+    ctx.scale(1, 1 / SQ);
+    ctx.translate(-V[0], -V[1]);
+    ctx.drawImage(dp.img, dp.box.x, dp.box.y, dp.box.w, dp.box.h);
+    ctx.restore();
+  };
   const fx = liveAll(
-    embersLive({ x: V[0], y: V[1] + 10, w: 220, h: 240, n: 24, col: GOLD, wind: 0 }),
-    twinkles({ x: 280, y: 214, rx: 200, ry: 128, every: [0.2, 0.5], size: [3, 6], col: '#fff0c0' }),
+    spiralLive({ x: V[0], y: V[1], rx: 200, ry: 200 * SQ, n: 30, turns: 0.9, col: GOLD, life: [3, 5], size: 1.8 }),
+    twinkles({ x: 280, y: 214, rx: 215, ry: 190, every: [0.25, 0.6], size: [3, 6], col: '#fff0c0' }),
   );
-  let glow = 0;
+  let breath = 0;
   return {
     update(dt, t) {
       fx.update(dt, k.calm);
-      if (k.calm) return;
-      const u = (t % RISE) / RISE;
-      // (an easing that keeps moving: they climb steadily, a little surge in the middle of each step)
-      const e = u * 0.6 + smooth(u) * 0.4;
-      for (let j = 0; j < N; j++) {
-        const { s, home } = ps[j];
-        // the top one rises out of the box past the rim and fades; the rest each climb to the place above
-        const d = j === 0 ? D0 - e * STEP * 0.9 : depthOf(j) - e * STEP;
-        const p = pizzaAt(d);
-        const k2 = p.w / home.w;
-        s.x = p.x - home.x;
-        s.y = p.y - home.y;
-        s.scaleX = k2;
-        s.scaleY = k2;
-        s.alpha = j === 0 ? 1 - smooth(Math.min(1, u * 1.15)) : j === N - 1 ? smooth(Math.min(1, u * 2)) : 1;
-      }
-      glow = Math.sin(t * 1.3) * 0.5 + Math.sin(t * 2.9) * 0.2;
+      // (reduced motion: the still's spiral, at rest)
+      still.visible = k.calm;
+      breath = Math.sin(t * 1.3) * 0.5 + Math.sin(t * 2.9) * 0.2;
     },
     draw(ctx, t) {
-      // the deep's gold breathing up out of the box
-      glowFast(ctx, V[0], V[1], 70, GOLD, 0.1 + glow * 0.07);
+      if (!k.calm) {
+        const steps = t / STEP;
+        const turned = Math.floor(steps);
+        coil(ctx, steps - turned, turned, (kind) => imgs.get(kind)!, deep, k.shift, breath);
+      }
       fx.draw(ctx, t);
     },
   };

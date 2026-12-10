@@ -58,7 +58,7 @@ const reliefs = new Map<string, HTMLCanvasElement>();
 /** A pizza's top with its toppings standing up off it: each piece's shadow cast down and right on the cheese, its
  *  edge towards the light (top left) lit and its far edge shaded, and the crust's ring rounded (lit on its upper
  *  left, falling into shade on its lower right). Made once a pizza. */
-function reliefTop(id: string): HTMLCanvasElement {
+export function reliefTop(id: string): HTMLCanvasElement {
   let out = reliefs.get(id);
   if (out) return out;
   const S = PIZZA_SIZE;

@@ -26,9 +26,11 @@ const DST: Box = { x: -24, y: -24, w: W + 48, h: (W + 48) * (520 / 1400) };
 export const CITY: Box = { x: 0, y: 0, w: W, h: TOP + 6 };
 
 /** The night sky over the whole card: deep at the top, warming to the city's glow over the roofs, stars. `stops` for
- * another night (a storm's, a twilight's), `stars` how many. */
-export function nightSky(ctx: Ctx, r: R, o: { stops?: [number, string][]; stars?: number; glow?: string; glowA?: number } = {}): void {
-  const box: Box = { x: ALL.x, y: ALL.y, w: ALL.w, h: TOP + 40 - ALL.y };
+ * another night (a storm's, a twilight's), `stars` how many; `to` where it runs down to (the roofs' line, TOP, by
+ * default: a card that sets its city lower takes its sky down with it). */
+export function nightSky(ctx: Ctx, r: R, o: { stops?: [number, string][]; stars?: number; glow?: string; glowA?: number; to?: number } = {}): void {
+  const to = o.to ?? TOP;
+  const box: Box = { x: ALL.x, y: ALL.y, w: ALL.w, h: to + 40 - ALL.y };
   skyFill(ctx, box, o.stops ?? [
     [0, '#05071a'],
     [0.45, '#121840'],
@@ -36,8 +38,8 @@ export function nightSky(ctx: Ctx, r: R, o: { stops?: [number, string][]; stars?
     [1, '#5a3a5c'],
   ]);
   lay(ctx, drift('#3a3a7a', '#04061a', 3, 65, 160, 48), box, 0.22);
-  stars(ctx, r, { x: ALL.x, y: ALL.y, w: ALL.w, h: TOP * 0.7 }, o.stars ?? 140);
-  horizonGlow(ctx, TOP - 6, 90, o.glow ?? '#c46a5a', o.glowA ?? 0.35, ALL.x, ALL.x + ALL.w);
+  stars(ctx, r, { x: ALL.x, y: ALL.y, w: ALL.w, h: to * 0.7 }, o.stars ?? 140);
+  horizonGlow(ctx, to - 6, 90, o.glow ?? '#c46a5a', o.glowA ?? 0.35, ALL.x, ALL.x + ALL.w);
 }
 
 /**

@@ -20,7 +20,7 @@
 //   screen hold their pieces, however many the grid has.
 
 import { CARD_SAFE, focusCrop, frameOf, stripCrop } from '../art/scene/card';
-import { type CardArt, type CardHooks, type CardSprite, cardArt, cardArtNow, cardLiveFn, cardScene, hasCardArt } from '../game/cardArt';
+import { type CardArt, type CardHooks, type CardSprite, TILT_DEPTH, TILT_TOP, cardArt, cardArtNow, cardLiveFn, cardScene, hasCardArt } from '../game/cardArt';
 import { crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
 import './cardArt.css';
@@ -296,7 +296,7 @@ function draw(s: Shown): void {
     ctx.save();
     if (tilt) {
       // each depth slides its own way: the near ones most (card units), the far ones against them
-      const sh = (0.5 - p.piece.depth) * 26;
+      const sh = (0.5 - p.piece.depth) * TILT_DEPTH;
       ctx.translate(s.tilt.x * sh, s.tilt.y * sh * 0.7);
     }
     ctx.globalCompositeOperation = p.piece.blend;
@@ -328,7 +328,7 @@ function draw(s: Shown): void {
   }
   if (s.hooks.draw) {
     ctx.save();
-    if (tilt) ctx.translate(s.tilt.x * 14, s.tilt.y * 10);
+    if (tilt) ctx.translate(s.tilt.x * TILT_TOP[0], s.tilt.y * TILT_TOP[1]);
     const v = art.spec.view;
     if (v) {
       ctx.translate(v.x, v.y);
@@ -427,7 +427,20 @@ function start(s: Shown, art: CardArt): void {
       }
       return sp;
     };
-    s.hooks = live({ sprite, tilt: s.tilt, get calm() {
+    const image = (id: string) => {
+      const p = art.pieces.find((q) => q.piece.kind === 'sprite' && q.piece.id === id);
+      if (!p) throw new Error(`card ${s.id}: no sprite layer ${id}`);
+      const v = art.spec.view;
+      const fb = p.piece.box;
+      return { img: p.img, box: v ? { x: (fb.x - v.x) / v.k, y: (fb.y - v.y) / v.k, w: fb.w / v.k, h: fb.h / v.k } : fb };
+    };
+    // (the top drawing already slides as the nearest: this is the difference to a piece at `depth`)
+    const shift = (depth: number): [number, number] => {
+      if (s.mode !== 'full') return [0, 0];
+      const sh = (0.5 - depth) * TILT_DEPTH;
+      return [s.tilt.x * (sh - TILT_TOP[0]), s.tilt.y * (sh * 0.7 - TILT_TOP[1])];
+    };
+    s.hooks = live({ sprite, image, shift, tilt: s.tilt, get calm() {
       return reduced();
     } });
   }

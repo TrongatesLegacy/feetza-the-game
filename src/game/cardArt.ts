@@ -35,9 +35,20 @@ export interface CardSprite {
   pivot: [number, number];
 }
 
+/** How far a Legendary's tilt slides a piece at depth d (card units, at a full tilt): (0.5 − d) × this across, 0.7 of
+ *  it down; the live code's `top` drawing slides as the nearest (TILT_TOP). */
+export const TILT_DEPTH = 26;
+export const TILT_TOP: readonly [number, number] = [14, 10];
+
 /** What a card's live code gets: its sprites by layer id, the tilt, the time. */
 export interface CardLive {
   sprite(id: string): CardSprite;
+  /** A sprite layer's baked image and its box (scene units), for the `top` drawing to lay down as often and wherever it
+   *  likes (a set of pizzas drawn round a spiral in depth order, which sprites in a fixed stack can't do). A `liveOnly`
+   *  sprite's image is never drawn by the stack itself. */
+  image(id: string): { img: CanvasImageSource; box: { x: number; y: number; w: number; h: number } };
+  /** Translate the `top` drawing by this to slide with the tilt as a piece at `depth` does (0 near … 1 far). */
+  shift(depth: number): [number, number];
   /** The pointer's (or the phone's) tilt over the card, each −1…1 (0 when still). */
   readonly tilt: { x: number; y: number };
   /** Calm: reduced motion (fewer particles). */

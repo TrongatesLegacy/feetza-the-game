@@ -4,7 +4,7 @@
 // white heart; an explosion's gold ring, orange burst, sparks and smoke), lit and shaded as the kit paints, so a
 // card shows the effect the topping makes.
 
-import { type Ctx, mix, rgba, rng } from '../util';
+import { type Ctx, makeCanvas, mix, rgba, rng } from '../util';
 import type { R } from './kit';
 import { glowAt, glowFast } from './kit';
 import { softly } from './paint';
@@ -770,5 +770,79 @@ export function fireSheet(ctx: Ctx, x0: number, x1: number, y: number, h: number
       const dx = (t.lean + wind) * base * 0.8 + Math.sin(P * (q + t.phi)) * (span / n) * 0.15;
       for (const [k, ci, a] of LOOSE) tongue(t, k, cols[ci], a * (1 - q) ** 1.5, -base - q * h * 0.35, h * 0.2 * shrink, dx, t.wk * 0.3 * shrink);
     }
+  ctx.restore();
+}
+
+/**
+ * A fire trail behind something falling ablaze (a meteor, a burning pizza): from its head at (x, y), `w` wide there,
+ * back the way it came (`ang`, towards the tail) for `len`. Smoke rolls off its back half, lit by the fire on the side
+ * towards the head; the fire is soft shells (a deep red edge, an orange body, a yellow heart, a white core just behind
+ * the head), each a plume that tapers and wavers down its length, painted apart and blurred so it glows rather than
+ * reading as a cone. `ph` (0…1) moves its wavering (a live loop). `flare`: a jet (a breath of
+ * fire) instead: narrow at (x, y), where it leaves the mouth, billowing out along its length; `w` its widest.
+ */
+export function fireTrail(ctx: Ctx, r: R, x: number, y: number, w: number, ang: number, len: number, o: { cols?: [string, string, string]; smoke?: number; ph?: number; flare?: boolean } = {}): void {
+  const [edge, body, heart] = o.cols ?? ['#c8261a', '#ff7a1c', '#ffd36a'];
+  const ph = (o.ph ?? 0) * Math.PI * 2;
+  const ca = Math.cos(ang);
+  const sa = Math.sin(ang);
+  // smoke rolling off its back half, growing as it goes, lit by the fire on its near side
+  const sm = o.smoke ?? 1;
+  if (sm > 0)
+    for (let i = 0; i < 7; i++) {
+      const t = 0.32 + (i / 6) * 0.68;
+      const off = (r() - 0.5) * w * 0.5 * t;
+      const px = x + ca * len * t - sa * off;
+      const py = y + sa * len * t + ca * off;
+      const s = w * (0.55 + t * 1.1);
+      puff(ctx, r, px, py, s * 1.6, s * 0.8, '#2a1616', mix(body, '#ffcf9a', 0.3), 0.5 * sm * (1.1 - t), x, y);
+    }
+  // the fire: plumes painted apart, then blurred and added
+  const m = ctx.getTransform();
+  const k = Math.hypot(m.a, m.b) || 1;
+  const [c, g] = makeCanvas(ctx.canvas.width, ctx.canvas.height);
+  g.setTransform(m);
+  g.translate(x, y);
+  g.rotate(ang);
+  const plume = (l: number, hw: number, col: string, a: number, wob: number, seed: number) => {
+    const n = 28;
+    const top: [number, number][] = [];
+    const bot: [number, number][] = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const taper = o.flare ? (0.12 + 0.88 * Math.min(1, t * 1.5) ** 0.8) * (1 - t ** 4) : (1 - t) ** 0.7 * Math.min(1, 0.55 + t * 4);
+      const wv = Math.sin(t * 9 + ph + seed) * wob * t + Math.sin(t * 17 - ph * 2 + seed * 2) * wob * 0.4 * t;
+      top.push([t * l, -hw * taper + wv * hw]);
+      bot.push([t * l, hw * taper + wv * hw]);
+    }
+    const gr = g.createLinearGradient(-hw * 0.4, 0, l, 0);
+    gr.addColorStop(0, rgba(col, a));
+    gr.addColorStop(o.flare ? 0.75 : 0.5, rgba(col, a * (o.flare ? 0.85 : 0.6)));
+    gr.addColorStop(1, rgba(col, 0));
+    g.fillStyle = gr;
+    g.beginPath();
+    const h0 = hw * (o.flare ? 0.12 : 0.55);
+    g.moveTo(0, -h0);
+    g.quadraticCurveTo(-h0 * 1.3, 0, 0, h0);
+    for (const p of bot) g.lineTo(p[0], p[1]);
+    for (const p of top.reverse()) g.lineTo(p[0], p[1]);
+    g.closePath();
+    g.fill();
+  };
+  g.globalCompositeOperation = 'lighter';
+  // (a jet is thinner: what it pours over shows through it)
+  const A = o.flare ? 0.62 : 1;
+  for (let j = 0; j < 3; j++) plume(len * (0.9 - j * 0.12), w * (0.62 - j * 0.06), edge, 0.45 * A, 0.5, j * 1.7 + r());
+  for (let j = 0; j < 3; j++) plume(len * (0.62 - j * 0.1), w * (0.46 - j * 0.05), body, 0.6 * A, 0.4, 5 + j * 1.3 + r());
+  for (let j = 0; j < 2; j++) plume(len * (0.36 - j * 0.08), w * (0.3 - j * 0.04), heart, 0.75 * A, 0.3, 9 + j + r());
+  plume(len * (o.flare ? 0.08 : 0.14), w * 0.2, '#fff6dc', 0.9 * A, 0.1, 12);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.filter = `blur(${(w * 0.08 * k).toFixed(2)}px)`;
+  ctx.drawImage(c, 0, 0);
+  ctx.filter = 'none';
+  ctx.globalAlpha = 0.55;
+  ctx.drawImage(c, 0, 0);
   ctx.restore();
 }
