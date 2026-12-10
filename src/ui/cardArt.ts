@@ -438,7 +438,9 @@ function start(s: Shown, art: CardArt): void {
     const shift = (depth: number): [number, number] => {
       if (s.mode !== 'full') return [0, 0];
       const sh = (0.5 - depth) * TILT_DEPTH;
-      return [s.tilt.x * (sh - TILT_TOP[0]), s.tilt.y * (sh * 0.7 - TILT_TOP[1])];
+      // (in the scene's units: the top drawing runs inside its view's scale)
+      const vk = art.spec.view?.k ?? 1;
+      return [(s.tilt.x * (sh - TILT_TOP[0])) / vk, (s.tilt.y * (sh * 0.7 - TILT_TOP[1])) / vk];
     };
     s.hooks = live({ sprite, image, shift, tilt: s.tilt, get calm() {
       return reduced();

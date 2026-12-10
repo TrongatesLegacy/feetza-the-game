@@ -550,6 +550,7 @@ const STEP = 0.95;
 
 registerCardScene(BOTTOMLESS_CARD, (k) => {
   const still = k.sprite('coil');
+  still.visible = k.calm;
   const imgs = new Map(KINDS.map((kind, i) => [kind as string, k.image(`k${i}`).img]));
   const dp = k.image('deep');
   const deep = (ctx: Ctx, f: number) => {

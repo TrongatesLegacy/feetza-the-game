@@ -837,12 +837,13 @@ export function fireTrail(ctx: Ctx, r: R, x: number, y: number, w: number, ang: 
   for (let j = 0; j < 2; j++) plume(len * (0.36 - j * 0.08), w * (0.3 - j * 0.04), heart, 0.75 * A, 0.3, 9 + j + r());
   plume(len * (o.flare ? 0.08 : 0.14), w * 0.2, '#fff6dc', 0.9 * A, 0.1, 12);
   ctx.save();
+  const a0 = ctx.globalAlpha;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = 'lighter';
   ctx.filter = `blur(${(w * 0.08 * k).toFixed(2)}px)`;
   ctx.drawImage(c, 0, 0);
   ctx.filter = 'none';
-  ctx.globalAlpha = 0.55;
+  ctx.globalAlpha = a0 * 0.55;
   ctx.drawImage(c, 0, 0);
   ctx.restore();
   // (its canvas let go now, not when it's collected)
