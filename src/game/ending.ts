@@ -608,7 +608,15 @@ const licence = (l: string): string => l.replace(/^CC-BY/, 'CC BY');
 /** A track's title as credited: quoted, unless it's a description rather than a name (a sound made for the game). */
 const titled = (t: string): string => (/^Original synthesi[sz]ed \w+$/i.test(t) ? t : `“${t}”`);
 
+/** The painters' image textures' credits (public/art/credits.json), loaded with the audio's. */
+let textures: { site?: string; author: string; url: string }[] = [];
+
 async function loadCredits(): Promise<Cred[]> {
+  try {
+    textures = ((await (await fetch('art/credits.json')).json()) as typeof textures).filter((c) => c.url && c.site);
+  } catch {
+    textures = [];
+  }
   try {
     return (await (await fetch('audio/credits.json')).json()) as Cred[];
   } catch {
@@ -700,6 +708,11 @@ function layoutCredits(items: Cred[], stars: { feet: number; bosses: number }): 
       y += 40;
     }
     if (n(/Made for Feetza/)) one([{ text: 'Synthesised, layered and mixed', s: 'role' }, { text: 'Made for Feetza', s: 'name' }], 50);
+  }
+  // the painters' image textures (public/art/credits.json, all CC0)
+  if (textures.length) {
+    head('Textures');
+    one([{ text: 'Public domain (CC0) textures', s: 'role' }, { text: [...new Set(textures.map((c) => c.site))].join(' & '), s: 'name' }, { text: [...new Set(textures.map((c) => c.author))].join(', '), s: 'sub', max: 3 }], 50);
   }
   head('Fonts');
   one([{ text: 'Lilita One & Fredoka', s: 'name' }, { text: 'SIL Open Font License', s: 'lic' }], 120);

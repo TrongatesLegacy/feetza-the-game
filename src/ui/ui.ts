@@ -3336,9 +3336,14 @@ class UI {
   // ——— Credits ———
   credits(onClose: () => void): HTMLElement {
     const list = h('div', { class: 'credits scroll', style: 'max-height:56cqh' }, h('p', {}, 'Loading credits…'));
+    // (the painters' image textures, public/art/credits.json: their own list, which may be missing offline)
+    const art = fetch('art/credits.json')
+      .then((r) => r.json() as Promise<{ title: string; author: string; license: string; url: string; site?: string }[]>)
+      .catch(() => []);
     fetch('audio/credits.json')
       .then((r) => r.json())
-      .then((items: { file: string; title: string; author: string; license: string; url: string; attribution?: string }[]) => {
+      .then(async (items: { file: string; title: string; author: string; license: string; url: string; attribution?: string }[]) => {
+        const tex = (await art).filter((c) => c.url);
         list.replaceChildren(
           h('div', { class: 'section-title' }, 'GAME'),
           h('p', {}, 'Design, code and all procedural art: made for Feetza. Fonts: Lilita One & Fredoka (SIL Open Font License).'),
@@ -3346,6 +3351,7 @@ class UI {
           ...items.map((c) =>
             h('p', {}, h('b', {}, `${c.title}`), ` by ${c.author} · ${c.license} · `, h('a', { href: c.url, target: '_blank', rel: 'noopener' }, 'source'), c.attribution ? h('div', { style: 'font-size:.85em;opacity:.8' }, c.attribution) : null),
           ),
+          ...(tex.length ? [h('div', { class: 'section-title' }, 'ART TEXTURES'), ...tex.map((c) => h('p', {}, h('b', {}, c.title), ` by ${c.author} (${c.site}) · ${c.license} · `, h('a', { href: c.url, target: '_blank', rel: 'noopener' }, 'source')))] : []),
         );
       })
       .catch(() => list.replaceChildren(h('p', {}, 'Credits unavailable offline.')));
