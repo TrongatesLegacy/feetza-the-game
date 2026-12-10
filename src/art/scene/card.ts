@@ -22,6 +22,7 @@ import { H, W, gradeAll, type Split } from './kit';
 import type { SceneLayer, SceneSpec } from './layers';
 import { paintCropSteps } from './layers';
 import { type Ctx, hashStr, makeCanvas, rgba, rng } from '../util';
+import type { TextureName } from './textureLib';
 
 /** The frames a card scene is painted in (card units). The shop's cards change width with how many it deals (three
  * wide ones to a scrolling row of narrow ones) while the art window keeps its height, so a window's art is painted
@@ -38,13 +39,28 @@ export type CardFrame = keyof typeof CARD_FRAME;
  * quarter of that, so its props take a thinner line to read as the same ink. */
 export const CARD_LINE = 2.2;
 
+/** The full card's top that its rarity tab and its row of chips (PERMANENT, NEW, a deal) cover, in frame units: about
+ * 70 on a shop card at any size (less on a wide card). A full card's subject stays below it. */
+export const CARD_TOP = 80;
+/** How far every full card's scene is moved down to clear CARD_TOP (Tron, 2026-12-10: the chips centred under the
+ * tab, the art lower): its layers through its view, its focus with them; the band it leaves at the top is its first
+ * layer mirrored (cardDropped). Scenes are laid out as before, from y 0. */
+export const CARD_DROP = 60;
+
 /** Where a card scene's subject must stay: what every card shape shows, clear of the window's frame, and on the full
- * card clear of the plaque below (the name, text, level line and button: from about a third of the card's height
- * down, less on a wide card). */
+ * card clear of the tab and chips above (CARD_TOP) and of the name, text and button below (from about 60% of the
+ * card's height down). In frame units: a full card's layout units are CARD_DROP higher. */
 export const CARD_SAFE: Record<CardFrame, Box> = {
   window: { x: 90, y: 36, w: 380, h: 228 },
-  full: { x: 130, y: 40, w: 300, h: 150 },
+  full: { x: 130, y: CARD_TOP + 10, w: 300, h: 190 },
 };
+
+/** A full card's scene moved down by CARD_DROP (registerCardScene does it to every full card): its view and focus. */
+export function cardDropped(spec: CardSceneSpec): CardSceneSpec {
+  if (spec.frame !== 'full' || spec.dropped) return spec;
+  const v = spec.view ?? { x: 0, y: 0, k: 1 };
+  return { ...spec, dropped: true, view: { ...v, y: v.y + CARD_DROP }, focus: { ...spec.focus, y: spec.focus.y + CARD_DROP } };
+}
 
 export interface CardLayer extends Omit<SceneLayer, 'motion' | 'liveOnly'> {
   /** A sprite only the live stack has (a flash): left out of the still, and hidden (alpha 0) until the live code
@@ -83,6 +99,10 @@ export interface CardSceneSpec {
    * offsets and its `top` drawing are in those units too; `focus` is in the frame's.
    */
   view?: { x: number; y: number; k: number };
+  /** Moved down for the full card's tab and chips (cardDropped: set by the registry, not by a scene). */
+  dropped?: boolean;
+  /** The image textures its painters use (src/art/scene/texture.ts): loaded before it's painted. */
+  textures?: TextureName[];
 }
 
 /** A box in a scene's layout units, in its frame's. */
@@ -93,12 +113,25 @@ export function toFrame(spec: Pick<CardSceneSpec, 'view'>, b: Box): Box {
 
 export const frameOf = (spec: Pick<CardSceneSpec, 'frame'>) => CARD_FRAME[spec.frame];
 const FULL = (spec: CardSceneSpec): Box => ({ x: 0, y: 0, ...frameOf(spec) });
-const boxOf = (spec: CardSceneSpec, l: CardLayer): Box => (l.box ? toFrame(spec, l.box) : FULL(spec));
+const boxOf = (spec: CardSceneSpec, l: CardLayer): Box => (l.box && !(spec.dropped && l === spec.layers[0]) ? toFrame(spec, l.box) : FULL(spec));
 
 /** A layer's own random stream (the same alone as in the still). */
 export const cardLayerRng = (spec: CardSceneSpec, l: CardLayer) => rng(hashStr(`card:${spec.id}:${l.id}`));
 
 function paintLayer(ctx: Ctx, spec: CardSceneSpec, l: CardLayer): void {
+  // (a dropped card's first layer, its backdrop, also fills the band the drop leaves at the top: mirrored at the
+  // band's edge, so it carries on without a seam)
+  if (spec.dropped && l === spec.layers[0]) {
+    const v = spec.view!;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, frameOf(spec).w, v.y + 0.5);
+    ctx.clip();
+    ctx.translate(v.x, v.y);
+    ctx.scale(v.k, -v.k);
+    l.draw(ctx, cardLayerRng(spec, l));
+    ctx.restore();
+  }
   ctx.save();
   if (spec.view) {
     ctx.translate(spec.view.x, spec.view.y);

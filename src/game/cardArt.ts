@@ -14,7 +14,8 @@
 // windows) is src/ui/cardArt.ts.
 
 import { UPGRADES } from '../content/toppingData';
-import { type CardPiece, type CardSceneSpec, bakeCardPiece, frameOf, paintCardShade, planCard } from '../art/scene/card';
+import { CARD_TOP, type CardPiece, type CardSceneSpec, bakeCardPiece, cardDropped, frameOf, paintCardShade, planCard } from '../art/scene/card';
+import { loadTextures } from '../art/scene/texture';
 import { makeCanvas } from '../art/util';
 import { cachedArt, readArt, writeArt } from './artCache';
 import { traced } from './packTrace';
@@ -56,9 +57,10 @@ const scenes = traced('cardScenes', {} as Record<string, { spec: CardSceneSpec; 
 /** ?noCardArt: every card shows its icon, as before the art (before/after timings, scripts/prebuild/measure.mjs). */
 const off = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noCardArt');
 
-/** A topping's card scene, and its live code if it moves. */
+/** A topping's card scene, and its live code if it moves. A full card's is moved down to clear its tab and chips
+ *  (cardDropped). */
 export function registerCardScene(spec: CardSceneSpec, live?: CardLiveFn): void {
-  scenes[spec.id] = { spec, live };
+  scenes[spec.id] = { spec: cardDropped(spec), live };
 }
 
 export const cardScene = (id: string): CardSceneSpec | undefined => (off ? undefined : scenes[id]?.spec);
@@ -86,6 +88,8 @@ export function cardArtProblems(): string[] {
     if (spec.motion !== 'still' && !live) out.push(`card ${id}: ${spec.motion} motion but no live code`);
     if (spec.motion === 'still' && live) out.push(`card ${id}: a still with live code`);
     if (spec.motion === 'tilt' && spec.frame !== 'full') out.push(`card ${id}: tilt is for full-art (Legendary) cards`);
+    // (a full card's subject clear of its rarity tab and chips)
+    if (spec.frame === 'full' && spec.focus.y - spec.focus.r / 2 < CARD_TOP) out.push(`card ${id}: its focus is under the tab and chips (CARD_TOP)`);
   }
   return out;
 }
@@ -211,7 +215,9 @@ export function cardArt(id: string): Promise<CardArt | null> {
         return assemble(spec, got.bitmaps, got.bitmaps.map((b) => [b.width, b.height]), st);
       }
     }
-    // (painted a piece at a time in idle time, never in the frame that asked)
+    // (painted a piece at a time in idle time, never in the frame that asked; its textures first: with the packs
+    // present this is never reached, so they're never downloaded)
+    await loadTextures(spec.textures);
     const g = paintSteps(spec);
     await idle();
     let r = g.next();
@@ -285,6 +291,7 @@ export function warmCardArt(ids: readonly string[]): void {
 export async function prebuildCard(id: string): Promise<void> {
   const spec = scenes[id]?.spec;
   if (!spec) return;
+  await loadTextures(spec.textures);
   const g = paintSteps(spec);
   let r = g.next();
   while (!r.done) r = g.next();
