@@ -1,8 +1,9 @@
 // Pizza Angel's card (Legendary: full art, layered, tilting). The Trattoria's dining room after closing, seen low from
 // its floor: a pizza lies stomped flat on the dark boards, sauce splashed out round it, and Baby Toes, who stomped it,
-// flinches back from what's happening: down a shaft of light from above comes its angel, rising out of it, the same
-// pizza whole again and cut in four (the next pizza destroyed rises again with 4 slices), its slices just parted,
-// white wings spread and a halo over it, a ribbon of its light still trailing down to the flattened one. The room
+// stands beside it in awe, toes spread, leaning back from what's happening: down a shaft of light from above comes its
+// angel, rising out of it, the same pizza whole again (a solid pie: its thick baked edge, its toppings standing up off
+// it) and cut in four (the next pizza destroyed rises again with 4 slices), its slices just parted so the cut faces
+// show, white wings spread and a halo over it, a ribbon of its light still trailing down to the flattened one. The room
 // behind is cold and dark and out of focus; the shaft lights the dust, the floor's pool and Baby Toes' near side.
 // Far to near: the room (depth 1), the floor, the shaft (light), the flattened pie and its pool, the trail (light),
 // Baby Toes, the wings, the angel pie, its halo (depth 0.1).
@@ -10,7 +11,7 @@
 // Motion: the angel floats up and settles on a slow eased bob, its wings beating (a stroke down, the tips lagging
 // behind it and catching up: follow-through), its halo breathing and tipping with it; the trail ripples, the pool and
 // the shaft breathe, the flattened pie glows as it gives its light up; feathers drift down turning, motes turn in the
-// shaft; Baby Toes trembles. Reduced motion: the still.
+// shaft; Baby Toes trembles and leans back as it rises highest. Reduced motion: the still.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { fallingLive, liveAll, motesLive, twinkles } from '../../art/scene/cardLive';
@@ -29,9 +30,9 @@ import { H, W, room, warmSide } from './cardShop';
 /** Where the floor meets the wall, and the eye's level (the boards run to a point on it). */
 const FLOOR = 214;
 const EYE: [number, number] = [262, 150];
-const FLAT = { x: 222, y: 272, w: 196 };
-const ANGEL = { x: 226, y: 148, w: 160 };
-const BABY = { x: 404, y: 286, w: 128 };
+const FLAT = { x: 204, y: 272, w: 196 };
+const ANGEL = { x: 208, y: 148, w: 160 };
+const BABY = { x: 414, y: 300, w: 146 };
 /** The wings' shoulders (either side of the angel pie) and their span. */
 const SHOULDER = 68;
 const SPAN = 104;
@@ -274,7 +275,7 @@ export const ANGEL_CARD: CardSceneSpec = {
   id: 'angel',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 312, y: 196, r: 104 },
+  focus: { x: 318, y: 200, r: 104 },
   textures: ['wood'],
   budget: 4.5 * 1048576,
   layers: [
@@ -337,13 +338,17 @@ export const ANGEL_CARD: CardSceneSpec = {
       draw(ctx) {
         groundShadow(ctx, BABY.x + 8, BABY.y + 2, BABY.w * 0.5, 9, 0.75, '#050208');
         footIn(ctx, 'baby', { ...STANCES.awe, tilt: 0.06, lift: 4 }, BABY.x, BABY.y, BABY.w, (c) => {
-          warmSide(c, BABY.x - 70, BABY.y - 40, 90, 110, '#fff0c8', 0.55);
-          // (the far side in the room's cool dark, so the pale foot holds its shape; the leg darkening up into the room)
-          warmSide(c, BABY.x + 66, BABY.y - 50, 80, 130, '#1e1a3a', 0.7);
-          warmSide(c, BABY.x + 10, BABY.y - 170, 130, 110, '#0a0814', 0.6);
+          // the shaft's warm light on the near side of the foot and on the toes' tips
+          warmSide(c, BABY.x - 76, BABY.y - 36, 96, 100, '#fff0c8', 0.6);
+          warmSide(c, BABY.x - 20, BABY.y - 4, 90, 26, '#fff4d8', 0.35);
+          // (the far side in the room's cool dark, so the pale foot holds its shape; the leg falling into the room's
+          // dark above the ankle, so the foot, not the leg, is what's lit)
+          warmSide(c, BABY.x + 74, BABY.y - 50, 86, 140, '#1a1634', 0.78);
+          warmSide(c, BABY.x + 6, BABY.y - 150, 150, 70, '#0a0814', 0.72);
+          warmSide(c, BABY.x + 6, BABY.y - 250, 160, 110, '#05040a', 0.85);
           // (the gaps between the toes and the sole's edge in shadow)
-          warmSide(c, BABY.x + 10, BABY.y + 6, 80, 14, '#2a1a2a', 0.5);
-        }, { leg: 240, rim: { from: [-1, -0.3], col: '#fff4d0', a: 0.85, w: 5 } });
+          warmSide(c, BABY.x + 12, BABY.y + 8, 90, 14, '#2a1a2a', 0.55);
+        }, { leg: 240, rim: { from: [-1, -0.2], col: '#fff4d0', a: 0.9, w: 6 } });
         jolt(ctx, BABY.x - 84, BABY.y - 34, 16, Math.PI + 0.2, 3, '#f4ecd8');
       },
     },

@@ -51,6 +51,8 @@ export const MIDAS_CURSE_CARD: CardSceneSpec = {
   motion: 'tilt',
   focus: { x: 300, y: 250, r: 150 },
   budget: 5 * 1048576,
+  // (its gold coins shine behind the text: a stronger scrim)
+  scrim: 1.3,
   layers: [
     {
       id: 'wall',

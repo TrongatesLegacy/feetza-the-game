@@ -36,6 +36,11 @@ const dpr = (): number => Math.min(2, window.devicePixelRatio || 1);
 
 /** Does this topping have card art? */
 export const toppingHasArt = hasCardArt;
+/** A full-art card's style for its text's scrim: a stronger one where its scene asks (CardSceneSpec.scrim). */
+export const cardScrimStyle = (id: string): string => {
+  const k = cardScene(id)?.scrim;
+  return k && k !== 1 ? `;--scrim:${k}` : '';
+};
 
 interface Shown {
   el: HTMLElement;

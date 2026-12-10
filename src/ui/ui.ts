@@ -41,7 +41,7 @@ import { PEELS, PEEL_BY_ID, buyPeel, checkPeelAchievements, equipPeel, equippedP
 import { HERO_SUBS } from '../content/heroPeels';
 import { PEEL_GRADE_ORDER, PEEL_ROLES, peelGrade, peelRole, type PeelGrade, type PeelRole } from '../game/peelRanks';
 import { dropdown } from './dropdown';
-import { cartPop, redrawArt, rewatchArt, toppingArt, toppingHasArt, useDeviceTilt } from './cardArt';
+import { cardScrimStyle, cartPop, redrawArt, rewatchArt, toppingArt, toppingHasArt, useDeviceTilt } from './cardArt';
 import { rankBadge, rankChip, roleIcon } from './peelRank';
 import './gods.css';
 import { Route } from '../data/pizzaNames';
@@ -102,7 +102,7 @@ export function previewCard(key: string, el: HTMLElement): HTMLElement | null {
     const full = u.rarity === Rarity.Legendary && toppingHasArt(u.id);
     const card = h(
       'div',
-      { class: `tcard tframed ${u.rarity} tip-card${full ? ' full-art' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
+      { class: `tcard tframed ${u.rarity} tip-card${full ? ' full-art' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}${full ? cardScrimStyle(u.id) : ''}` },
       toppingFrame(),
       h('div', { class: 'rarity ttab' }, u.rarity),
       ...(full ? [h('div', { class: 'cwin over-art' }), pills(tag)] : tcardTop(u.id, u.icon, tag)),
@@ -242,7 +242,7 @@ export function toppingCardSample(id: string): HTMLElement {
   const full = u.rarity === Rarity.Legendary && toppingHasArt(id);
   const el = h(
     'div',
-    { class: `card tframed dealt ${u.rarity}${full ? ' full-art' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
+    { class: `card tframed dealt ${u.rarity}${full ? ' full-art' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}${full ? cardScrimStyle(id) : ''}` },
     toppingFrame(),
     h('div', { class: 'rarity ttab' }, u.rarity),
     ...cardTagsAndPlaque(id, u.icon, h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag), h('div', { class: 'lvl' }, 'NEW'), full, h('div', { class: 'name' }, u.name), h('div', { class: 'ctext' }, ...cardTextBlock(t, 'desc')), btn('BUY · 100', 'green small', () => {})),
@@ -1505,7 +1505,7 @@ class UI {
         const full = c.rarity === Rarity.Legendary && toppingHasArt(c.id);
         const el = h(
           'div',
-          { class: `card tframed ${c.rarity}${c.sold ? ' sold' : ''}${c.exclusive ? ' exclusive' : ''}${c.late ? ` late-${c.late}` : ''}${dealt.has(c.id) ? ' dealt' : ''}${full ? ' full-art' : ''}`, tabindex: 0, role: 'button', 'data-id': c.id, 'aria-label': `${c.exclusive ? 'Exclusive: ' : c.late ? `${LATE_TAG[c.late].text}: ` : ''}${c.name}: ${c.desc}` },
+          { class: `card tframed ${c.rarity}${c.sold ? ' sold' : ''}${c.exclusive ? ' exclusive' : ''}${c.late ? ` late-${c.late}` : ''}${dealt.has(c.id) ? ' dealt' : ''}${full ? ' full-art' : ''}`, style: full ? cardScrimStyle(c.id).slice(1) : '', tabindex: 0, role: 'button', 'data-id': c.id, 'aria-label': `${c.exclusive ? 'Exclusive: ' : c.late ? `${LATE_TAG[c.late].text}: ` : ''}${c.name}: ${c.desc}` },
           toppingFrame(),
           // its rarity, a tab of its frame
           h('div', { class: 'rarity ttab' }, c.rarity),

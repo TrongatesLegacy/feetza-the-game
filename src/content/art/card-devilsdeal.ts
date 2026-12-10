@@ -113,10 +113,11 @@ function head(): { canvas: HTMLCanvasElement; box: Box } {
 
 /** His coat, shirt and neck, carved (sculpt.ts) in card units in the head's frame (metres, v up from the frame's
  *  origin under his chin) and lit as his head is: the fire far below (a point under the card) and its light thrown up
- *  off the floor in front of him, a cold rim off the top left behind him, the room's dim red. The coat: shoulders
- *  sloping off the collar into the upper arms, the chest swelling between them, folds fanning up from the buttoned
- *  waist and dragging down off each shoulder; its V cut open on the shirt; the lapels raised over its edges (velvet,
- *  a shade darker). Made once. */
+ *  off the floor in front of him, a cold rim off the top left behind him, Magma Toes' glow low on his left (raking
+ *  across the folds, so they stand out), the room's dim red. The coat: shoulders sloping off the collar into the upper
+ *  arms with a seam along each, the chest swelling between them, deep folds dragging up from the buttoned waist and
+ *  running down the sleeves, a crease down from each armpit where sleeve meets body; its V cut open on the shirt; the
+ *  lapels raised over its edges (velvet, a shade darker). Made once. */
 interface Carved {
   canvas: HTMLCanvasElement;
   box: Box;
@@ -129,7 +130,7 @@ function coatLamps(ox: number, oy: number) {
     { at: [ox + 30, H + 90, 260] as L3, col: [1.5, 0.62, 0.26] as L3, reach: 430, wrap: 0.25 },
     { at: [ox - 40, oy + 60, 200] as L3, col: [0.55, 0.22, 0.1] as L3, reach: 260, wrap: 0.3 },
     // the cold rim off the top left, behind him
-    { dir: [-0.7, -0.6, -0.3] as L3, col: [0.85, 0.52, 1.2] as L3, wrap: 0.05 },
+    { dir: [-0.7, -0.6, -0.3] as L3, col: [0.62, 0.36, 0.9] as L3, wrap: 0 },
     // Magma Toes' glow off to his left (our right), low and raking: it rakes across the folds, so they stand out
     { at: [LAVA.x + 40, LAVA.y + 40, 60] as L3, col: [1.1, 0.42, 0.14] as L3, reach: 300, wrap: 0 },
   ];
@@ -178,7 +179,7 @@ function coatParts(): NonNullable<typeof carvedCoat> {
       { a: [-0.07, 0.08], b: [-0.05, 0.135], r: 0.022, w: 0, blend: 0.02, mat: 'cloth' },
       { a: [0.07, 0.08], b: [0.05, 0.135], r: 0.022, w: 0, blend: 0.02, mat: 'cloth' },
     ],
-    { ...base, ambient: [0.03, 0.008, 0.014], stone: [0.34, 0.06, 0.085], grain: 0.5, sheen: 0.15, gloss: 7 },
+    { ...base, ao: 2.2, ambient: [0.03, 0.008, 0.014], stone: [0.34, 0.06, 0.085], grain: 0.35, sheen: 0.15, gloss: 7 },
   );
   // (the V cut open on the shirt: the coat's two fronts meet low on the chest)
   {
@@ -252,8 +253,8 @@ function coatPart(ctx: Ctx, r: R): void {
   const cb = drawCarved(ctx, parts.coat);
   const coatMask = maskOf(parts.coat, cb);
   // the wool: its twill over the whole coat, lit as bumps by the fire below
-  tex(ctx, 'wool', coatMask, cb, { alpha: 0.35, scale: 60, offset: [r() * 100, r() * 100], blend: 'soft-light' });
-  bump(ctx, 'wool', coatMask, cb, { alpha: 0.35, scale: 60, light: [0.1, 1], depth: 1 });
+  tex(ctx, 'wool', coatMask, cb, { alpha: 0.28, scale: 70, offset: [r() * 100, r() * 100], blend: 'soft-light' });
+  bump(ctx, 'wool', coatMask, cb, { alpha: 0.22, scale: 70, light: [0.1, 1], depth: 1 });
   const lb = drawCarved(ctx, parts.lapels);
   const lapelMask = maskOf(parts.lapels, lb);
   tex(ctx, 'velvet', lapelMask, lb, { alpha: 0.6, scale: 50 });

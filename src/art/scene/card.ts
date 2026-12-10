@@ -116,6 +116,9 @@ export interface CardSceneSpec {
   drop?: number;
   /** The image textures its painters use (src/art/scene/texture.ts): loaded before it's painted. */
   textures?: TextureName[];
+  /** A full card whose art is bright behind its text: how much darker its text's scrim is than every card's (a
+   * multiplier, 1 by default; the full card's scrim is light, the text carrying its own contrast). */
+  scrim?: number;
 }
 
 /** A box in a scene's layout units, in its frame's. */

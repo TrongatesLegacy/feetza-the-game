@@ -123,26 +123,36 @@
   position: relative;
   z-index: 1;
 }
-/* (the scrim: out to the art's edges inside the frame, its fade above the name) */
+/* (the scrim: out to the art's edges inside the frame, a light fade that starts under the name's top and is at most
+   about 45% dark at the card's foot, so the art shows through behind the name and text (Tron, 2026-12-10); the text
+   carries its own contrast: a tight dark edge and a soft dark glow. A card whose art is bright behind its text takes a
+   stronger scrim: its scene's `scrim` sets --scrim, a multiplier) */
 .card.full-art > .plaque::before {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: -1.1em -0.32em -0.32em;
+  inset: -0.2em -0.32em -0.32em;
   border-radius: 0 0 0.9em 0.9em;
-  background: linear-gradient(rgba(12, 5, 3, 0), rgba(12, 5, 3, 0.45) 1.1em, rgba(12, 5, 3, 0.8) 2.9em, rgba(12, 5, 3, 0.88));
+  background: linear-gradient(rgba(12, 5, 3, 0), rgba(12, 5, 3, calc(0.16 * var(--scrim, 1))) 1.4em, rgba(12, 5, 3, calc(0.34 * var(--scrim, 1))) 3.6em, rgba(12, 5, 3, calc(0.45 * var(--scrim, 1))));
   pointer-events: none;
 }
 .shop2 .card.full-art > .plaque > .name,
 .card.full-art > .plaque > .name {
   margin: 0;
   color: #ffe9a8;
-  text-shadow: 0 0.07em 0 #000, 0 0 0.45em rgba(0, 0, 0, 0.9);
+  text-shadow: var(--fa-name-shadow);
 }
 .shop2 .card.full-art > .plaque .desc,
-.card.full-art > .plaque .desc { color: #fff3dc; text-shadow: 0 0.06em 0.2em rgba(0, 0, 0, 0.8); }
+.card.full-art > .plaque .desc { color: #fff6e6; text-shadow: var(--fa-text-shadow); }
 .shop2 .card.full-art > .plaque .down,
-.card.full-art > .plaque .down { color: #ffb4a6; text-shadow: 0 0.06em 0.2em rgba(0, 0, 0, 0.8); }
+.card.full-art > .plaque .down { color: #ffc4b8; font-weight: 700; text-shadow: var(--fa-down-shadow); }
+/* the full-art text's own contrast: the name a thin dark outline (four tight shadows), its drop and a soft glow; the
+   text a tight dark edge and a soft glow; the ▼ downside, red on whatever the art is, the strongest of them */
+.full-art {
+  --fa-name-shadow: 0 0.07em 0 #000, 0.04em 0 0 #1a0804, -0.04em 0 0 #1a0804, 0 0.04em 0 #1a0804, 0 -0.04em 0 #1a0804, 0 0 0.3em rgba(0, 0, 0, 0.95), 0 0 0.9em rgba(0, 0, 0, 0.7);
+  --fa-text-shadow: 0 0.05em 0.05em #000, 0 0 0.1em #000, 0 0 0.35em rgba(0, 0, 0, 0.95), 0 0 0.8em rgba(0, 0, 0, 0.6);
+  --fa-down-shadow: 0 0.05em 0.04em #000, 0 0 0.08em #000, 0 0 0.12em #000, 0 0 0.4em rgba(0, 0, 0, 1), 0 0 0.9em rgba(0, 0, 0, 0.75);
+}
 /* the kind chip (PERMANENT, ONE USE…), the level line (NEW, LV 1 → 2) and a deal (FREE, HALF PRICE…) off the text: a
    small row of the cards' own cream chips (as on every card's window), centred under the rarity tab (Tron, 2026-12-10:
    no side bars). The scenes keep their subject below the row (CARD_TOP in src/art/scene/card.ts). */
@@ -194,11 +204,11 @@
   margin: -1.2em -0.3em -0.3em;
   padding: 1.4em 0.55em 0.55em;
   border-radius: 0 0 0.8em 0.8em;
-  background: linear-gradient(rgba(12, 5, 3, 0), rgba(12, 5, 3, 0.45) 1.3em, rgba(12, 5, 3, 0.8) 3em, rgba(12, 5, 3, 0.88));
+  background: linear-gradient(rgba(12, 5, 3, 0), rgba(12, 5, 3, calc(0.16 * var(--scrim, 1))) 1.6em, rgba(12, 5, 3, calc(0.34 * var(--scrim, 1))) 3.6em, rgba(12, 5, 3, calc(0.45 * var(--scrim, 1))));
 }
-.tcard.full-art > .plaque > .nm { color: #ffe9a8; text-shadow: 0 0.07em 0 #000, 0 0 0.45em rgba(0, 0, 0, 0.9); }
-.tcard.full-art > .plaque > .ds { color: #fff3dc; text-shadow: 0 0.06em 0.2em rgba(0, 0, 0, 0.8); }
-.tcard.full-art > .plaque > .down { color: #ffb4a6; text-shadow: 0 0.06em 0.2em rgba(0, 0, 0, 0.8); }
+.tcard.full-art > .plaque > .nm { color: #ffe9a8; text-shadow: var(--fa-name-shadow); }
+.tcard.full-art > .plaque > .ds { color: #fff6e6; text-shadow: var(--fa-text-shadow); }
+.tcard.full-art > .plaque > .down { color: #ffc4b8; font-weight: 700; text-shadow: var(--fa-down-shadow); }
 .pickwin .card > .cwin.no-art { height: 7em; }
 .pickwin .card > .cwin.no-art > .icon { padding: 0; }
 .pickwin .card > .cart-window {

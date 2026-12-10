@@ -9,8 +9,11 @@
 // carved form (sculpt.ts: a height field lit pixel by pixel): the lamp's warm key from the top left with a hard wet
 // highlight, the sea's blue light up from below, a cold rim; the slate back and white belly meeting in a soft line
 // past the corners of the mouth; sharkskin's pebble and the skin's pores wrapped over it and lit as bumps, water
-// sheeting off it in runs and beads. Where it leaves the water the sea heaps up round its throat in a foaming collar;
-// below that its body and fins go down into the deep, seen through the water (its blue, the caustics playing over
+// sheeting off it in runs and beads. The carving carries the relief (a domed snout and its ridge, brow ridges over
+// the eyes, the lip rolled over the upper gum, the cheeks, the jaw muscles) and the colour (its countershading is the
+// carving's albedo, so the light and the wet glints, a broad sheen and a pin-sharp highlight, stay bright over it); the
+// ampullae's pores pepper the snout's underside. Where it leaves the water the sea heaps up round its throat in a foaming collar;
+// below that its body and fins go down into the deep, seen through the water (bent and softened by the surface, its blue, the caustics over
 // it). Far to near: the air and the sea (depth 1), the shark's head and body (a sprite), its lower jaw (a sprite: it
 // drops and snaps), its upper jaw's gum and teeth (a sprite, over the lower when they close), the water over what's
 // under the surface, the caustics (two sprites of light), the collar and the splash (a sprite), Tina (a sprite).
@@ -62,7 +65,7 @@ const BELLY: [number, number, number] = [0.92, 0.93, 0.94];
 function countershade(u: number, v: number): [number, number, number] {
   const au = Math.abs(u);
   const line = 0.15 - 0.42 * au + (vnoise(u * 14, v * 3, 5) - 0.5) * 0.05 + Math.sin(au * 38) * 0.008;
-  const k = Math.max(0, Math.min(1, (v - line) / 0.035 + 0.5));
+  const k = Math.max(0, Math.min(1, (v - line) / 0.07 + 0.5));
   // (darkest down the snout's ridge, lightening as the back rounds away)
   const d = k * (1 - 0.18 * Math.max(0, 1 - au / 0.15) * Math.min(1, Math.max(0, (v - 0.2) / 0.15)));
   return [BELLY[0] + (SLATE[0] - BELLY[0]) * d, BELLY[1] + (SLATE[1] - BELLY[1]) * d, BELLY[2] + (SLATE[2] - BELLY[2]) * d];
@@ -76,7 +79,7 @@ let carved: { head: Carved; jaw: Carved } | null = null;
 /** The head and body, and the lower jaw (its chin), carved once. */
 function carvings(): { head: Carved; jaw: Carved } {
   if (carved) return carved;
-  const o = { k: KS, x: HC.x, y: HC.y, lamps: LAMPS, albedo: countershade, ambient: [0.04, 0.06, 0.09] as [number, number, number], stone: [0.86, 0.88, 0.9] as [number, number, number], seed: 61, ink: 0.5, ao: 1.8, grain: 0.2, pits: 0, sheen: 0.22, gloss: 10, wet: [1.0, 320] as [number, number] };
+  const o = { k: KS, x: HC.x, y: HC.y, lamps: LAMPS, albedo: countershade, ambient: [0.04, 0.06, 0.09] as [number, number, number], stone: [0.86, 0.88, 0.9] as [number, number, number], seed: 61, ink: 0.5, ao: 1.8, grain: 0.2, pits: 0, sheen: 0.32, gloss: 7, wet: [0.75, 520] as [number, number] };
   const head: Form[] = [
     // the skull behind the jaws: wide, its sides rounding away
     { a: [0, -0.02], r: 0.42, ry: 0.25, w: 0, rz: 0.3 },
@@ -123,9 +126,9 @@ function carvings(): { head: Carved; jaw: Carved } {
 function skin(ctx: Ctx, r: R, c: Carved): void {
   const mask = (m: Ctx) => m.drawImage(c.canvas, c.box.x, c.box.y);
   ctx.drawImage(c.canvas, c.box.x, c.box.y);
-  tex(ctx, 'neoprene', mask, c.box, { scale: 34, alpha: 0.06, blend: 'soft-light', offset: [r() * 100, r() * 100] });
-  bump(ctx, 'neoprene', mask, c.box, { scale: 34, alpha: 0.16, depth: 0.7, light: [-0.6, -0.8], blend: 'soft-light' });
-  bump(ctx, 'skin', mask, c.box, { scale: 110, alpha: 0.22, light: [-0.6, -0.8], blend: 'soft-light' });
+  tex(ctx, 'neoprene', mask, c.box, { scale: 40, alpha: 0.04, blend: 'soft-light', offset: [r() * 100, r() * 100] });
+  bump(ctx, 'neoprene', mask, c.box, { scale: 40, alpha: 0.08, depth: 0.6, light: [-0.6, -0.8], blend: 'soft-light' });
+  bump(ctx, 'skin', mask, c.box, { scale: 130, alpha: 0.2, light: [-0.6, -0.8], blend: 'soft-light' });
 }
 
 /** The mouth's opening (card units): the upper arch from corner to corner over the top, the lower under. */
@@ -157,15 +160,16 @@ function gullet(ctx: Ctx): void {
   const cx = (MOUTH.l + MOUTH.r) / 2;
   const g = ctx.createRadialGradient(cx, MOUTH.y + 6, 4, cx, MOUTH.y, 110);
   g.addColorStop(0, '#0a0204');
-  g.addColorStop(0.35, '#2a060c');
-  g.addColorStop(0.7, '#6a1a24');
-  g.addColorStop(1, '#a8464e');
+  g.addColorStop(0.16, '#2e080e');
+  g.addColorStop(0.45, '#6e1e28');
+  g.addColorStop(0.8, '#a4404a');
+  g.addColorStop(1, '#c0606a');
   ctx.fillStyle = g;
   ctx.fillRect(MOUTH.l - 10, MOUTH.top - 10, MOUTH.r - MOUTH.l + 20, MOUTH.bot - MOUTH.top + 60);
   // the palate: ridges arching under the upper jaw, each lit on its upper lip
   for (let i = 0; i < 5; i++) {
     const k = 0.86 - i * 0.12;
-    ctx.strokeStyle = rgba('#e08a90', 0.32 - i * 0.05);
+    ctx.strokeStyle = rgba('#f0a0a8', 0.5 - i * 0.07);
     ctx.lineWidth = 2.4 - i * 0.3;
     ctx.beginPath();
     for (let j = 0; j <= 16; j++) {
@@ -517,16 +521,20 @@ function sea(ctx: Ctx, r: R): void {
     ctx.fill();
   }
   ctx.restore();
-  for (let i = 0; i < 18; i++) {
+  // weed swaying far down in the deep, lost in the water's blue
+  ctx.save();
+  ctx.filter = 'blur(2.5px)';
+  for (let i = 0; i < 12; i++) {
     const sx = 10 + r() * (W - 20);
-    ctx.strokeStyle = rgba(mix('#1a5a3a', '#06182e', 0.6), 0.45);
+    ctx.strokeStyle = rgba(mix('#1a5a3a', '#06182e', 0.5 + r() * 0.3), 0.3 + r() * 0.2);
     ctx.lineWidth = 4 + r() * 3;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(sx, H);
-    ctx.quadraticCurveTo(sx + 14, H - 50, sx - 6, H - 90 - r() * 60);
+    ctx.quadraticCurveTo(sx + 10 + r() * 14, H - 50, sx - 12 + r() * 12, H - 70 - r() * 70);
     ctx.stroke();
   }
+  ctx.restore();
   surfaceSheet(ctx, r);
 }
 
@@ -537,8 +545,8 @@ function underWater(ctx: Ctx): void {
   ctx.save();
   ctx.globalCompositeOperation = 'source-atop';
   const g = ctx.createLinearGradient(0, SURF, 0, H);
-  g.addColorStop(0, rgba('#2a8ac0', 0.6));
-  g.addColorStop(0.1, rgba('#1a6aa8', 0.8));
+  g.addColorStop(0, rgba('#2a8ac0', 0.5));
+  g.addColorStop(0.1, rgba('#1a6aa8', 0.7));
   g.addColorStop(0.35, rgba('#0c3a6a', 0.9));
   g.addColorStop(1, rgba('#04101e', 0.94));
   ctx.fillStyle = g;
