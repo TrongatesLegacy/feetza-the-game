@@ -65,6 +65,7 @@ const CARD = '#c89a62';
 const GOLD = '#ffcf6a';
 /** The deep's light on a pizza going down into it: warmer than the glow itself. */
 const DEEP_GOLD = '#ff9c30';
+const DIM = '#120604';
 
 /** The shaft's size at depth u (1 at the rim, u = −1). */
 const sig = (u: number) => Q ** (u + 1);
@@ -452,7 +453,8 @@ function drawPizza(ctx: Ctx, u: number, img: CanvasImageSource, alpha: number, s
   const rr = p.w * 0.47;
   const d = dimAt(u);
   if (d > 0.01) {
-    ctx.fillStyle = rgba('#120604', d * alpha);
+    ctx.globalAlpha = d * alpha;
+    ctx.fillStyle = DIM;
     ctx.beginPath();
     ctx.arc(0, 0, rr, 0, Math.PI * 2);
     ctx.fill();
@@ -460,7 +462,8 @@ function drawPizza(ctx: Ctx, u: number, img: CanvasImageSource, alpha: number, s
   const g = goldAt(u);
   if (g > 0.01) {
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = rgba(DEEP_GOLD, g * alpha);
+    ctx.globalAlpha = g * alpha;
+    ctx.fillStyle = DEEP_GOLD;
     ctx.beginPath();
     ctx.arc(0, 0, rr * 1.06, 0, Math.PI * 2);
     ctx.fill();
@@ -493,7 +496,9 @@ function coil(ctx: Ctx, f: number, turned: number, img: (kind: string) => Canvas
   ctx.restore();
 }
 
-const KIND_BOX = (i: number): Box => ({ x: 8 + i * 110, y: 470, w: 108, h: 108 });
+/** Where each kind's pizza is baked (anywhere in the frame: only the live code draws them): as big as the top turn
+ *  shows them, so they're never stretched. */
+const KIND_BOX = (i: number): Box => ({ x: 8 + (i % 3) * 182, y: 230 + Math.floor(i / 3) * 182, w: 180, h: 180 });
 
 export const BOTTOMLESS_CARD: CardSceneSpec = {
   id: 'bottomless',

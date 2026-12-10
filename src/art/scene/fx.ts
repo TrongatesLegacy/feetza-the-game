@@ -845,4 +845,6 @@ export function fireTrail(ctx: Ctx, r: R, x: number, y: number, w: number, ang: 
   ctx.globalAlpha = 0.55;
   ctx.drawImage(c, 0, 0);
   ctx.restore();
+  // (its canvas let go now, not when it's collected)
+  c.width = 0;
 }
