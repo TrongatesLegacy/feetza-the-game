@@ -329,6 +329,9 @@ function box(ctx: Ctx, r: R): void {
       rx.stroke();
     }
     ctx.save();
+    // (inside the shaft only: never over the cardboard's lip)
+    polyPath(INNER)(ctx);
+    ctx.clip();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'lighter';
     ctx.filter = `blur(${(blur * kk).toFixed(2)}px)`;

@@ -455,7 +455,8 @@ registerCardScene(ANGEL_CARD, (k) => {
       // Baby Toes trembling, and leaning back as the angel rises highest (eased, a beat behind it)
       const lean = Math.max(0, Math.sin(fp - 0.6));
       baby.x = Math.sin(t * 31) * 1.2 + lean * 4;
-      baby.rotation = Math.sin(t * 23) * 0.006 + lean * lean * 0.035;
+      // (turned on the top of its leg: a negative turn swings the foot away from the angel)
+      baby.rotation = Math.sin(t * 23) * 0.006 - lean * lean * 0.03;
     },
     draw(ctx, t) {
       // the flattened pie's glow, pulsing as it gives its light up

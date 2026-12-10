@@ -60,6 +60,7 @@ const LAMPS: Lamp[] = [
 
 const SLATE: [number, number, number] = [0.33, 0.41, 0.47];
 const BELLY: [number, number, number] = [0.92, 0.93, 0.94];
+const SHADE: [number, number, number] = [0, 0, 0];
 /** The great white's colours (its frame, m): slate over the back and the top of the snout, white under, meeting in its
  *  ragged line, just above the upper lip in the middle and dipping under the eyes along the flanks. */
 function countershade(u: number, v: number): [number, number, number] {
@@ -74,7 +75,6 @@ function countershade(u: number, v: number): [number, number, number] {
   SHADE[2] = BELLY[2] + (SLATE[2] - BELLY[2]) * d;
   return SHADE;
 }
-const SHADE: [number, number, number] = [0, 0, 0];
 
 interface Carved {
   canvas: HTMLCanvasElement;
