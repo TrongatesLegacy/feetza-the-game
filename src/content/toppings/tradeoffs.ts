@@ -687,14 +687,9 @@ export const toppings: Upgrade[] = [
         ),
       ],
     },
-    mild: {
-      effects: [
-        Effect.Stat(
-          Stat.FootHp,
-          Op.Mul(Unit.Mult(2)),
-        ),
-      ],
-    },
+    // (on Mild the cut is the whole price: the freshness half of it is off there, and feet with double health on top
+    // lost runs to a casual player at the next boss)
+    mild: {},
   }),
   Topping({
     id: 'phoenixpact', name: 'Phoenix Pact', icon: '🐦',

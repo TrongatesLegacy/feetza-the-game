@@ -20,7 +20,7 @@ import { Rarity } from '../data/rarity';
 import { REROLL_PRICE } from '../data/prices';
 import { GoldenId } from '../data/shopNames';
 import { bestRarity } from '../game/Run';
-import { UpgradeKind, isAutoTopping, kindOf, upgradePrice } from '../data/upgrades';
+import { UpgradeKind, boughtOf, isAutoTopping, kindOf, upgradePrice } from '../data/upgrades';
 import { UPGRADES, UPGRADE_BY_ID } from '../content/toppingData';
 import { peelById, peelData } from '../data/peelDefs';
 import { migrate, phaseCardsMuted, save } from '../systems/save';
@@ -249,6 +249,8 @@ export function applyDevStart(g: SimGame, o: { enhance?: boolean; toppings?: Rec
       g.shop.bought(u);
     }
     g.build.recompute();
+    // (a one-off changed the table: the open shop shows it, as a real buy's does, so the bot shops on what's there)
+    if (Object.keys(o.toppings).some((id) => UPGRADE_BY_ID[id] && boughtOf(UPGRADE_BY_ID[id]).length)) g.shop.refresh();
   }
 }
 
