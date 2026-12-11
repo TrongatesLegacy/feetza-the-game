@@ -786,7 +786,7 @@ function holeGlow(ctx: Ctx, t: number): void {
   if (k < 0 || k > 1.2) return;
   const a = Math.sin(sat(k / 1.2) * Math.PI);
   glowFast(ctx, HOLE.x, HOLE.y + 4, 30, '#ffc070', 0.45 * a);
-  const B = billows('#c8b8a0');
+  const B = billows('#dfe2ea');
   ctx.globalAlpha = 0.5 * (1 - sat(k / 0.8));
   const s = 20 + k * 40;
   ctx.drawImage(B[3], HOLE.x + 8 - s / 2, HOLE.y - s * 0.4, s, s * 0.7);

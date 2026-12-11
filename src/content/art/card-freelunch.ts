@@ -725,7 +725,7 @@ function falls(ctx: Ctx, t: number): void {
   ctx.fillRect(x0, LIP, TILE_W, BASE - LIP + 10);
   ctx.restore();
   // spray off its edges: soft white streaming down and out
-  const B = billows('#eef4f4');
+  const B = billows('#f4f8f6');
   const u = t / LOOP;
   for (let i = 0; i < 12; i++) {
     const side = i % 2 ? 1 : -1;

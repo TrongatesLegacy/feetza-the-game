@@ -625,6 +625,12 @@ function tony(ctx: Ctx, t: number): void {
   }
 }
 
+/** The confetti's pieces: each its own place, speed and start (worked out once). */
+const CONFETTI = Array.from({ length: 46 }, (_, i) => {
+  const rr = rng(300 + i);
+  return { dx: (rr() - 0.5) * 420, v: 60 + rr() * 50, y0: rr() * 60 };
+});
+
 /** The bang: a flash at the muzzle, a smoke ring and a cloud of flour rolling off; the split's puff at the top of the
  *  arc; the confetti burst over the bow. */
 function bursts(ctx: Ctx, t: number): void {
@@ -666,10 +672,9 @@ function bursts(ctx: Ctx, t: number): void {
   const kc = t - T.bow0;
   if (kc > 0 && t < T.dark1 + 0.2) {
     const cols = ['#ff4a4a', '#ffd040', '#4ad0ff', '#ffffff', '#ff8ad8'];
-    for (let i = 0; i < 46; i++) {
-      const rr = rng(300 + i);
-      const x = 300 + (rr() - 0.5) * 420 + Math.sin(kc * 3 + i) * 10;
-      const y = -10 + kc * (60 + rr() * 50) + rr() * 60;
+    for (const [i, { dx, v, y0 }] of CONFETTI.entries()) {
+      const x = 300 + dx + Math.sin(kc * 3 + i) * 10;
+      const y = -10 + kc * v + y0;
       const turn = Math.sin(kc * 8 + i);
       ctx.save();
       ctx.translate(x, y);
