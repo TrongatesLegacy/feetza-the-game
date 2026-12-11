@@ -952,8 +952,11 @@ registerCardScene(SACRIFICE_CARD, (k) => {
       yield* footSteps('rest');
       yield* footSteps('flinch');
       topImg(0);
+      yield;
       topImg(1);
+      yield;
       splashImg();
+      yield;
       castleImg();
     },
     update(_dt, time) {

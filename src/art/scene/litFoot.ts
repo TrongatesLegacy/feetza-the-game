@@ -58,6 +58,7 @@ export function* litFootSteps(id: string, pose: Pose, w: number, o: LitFootOpts)
   const res = o.res ?? 1;
   const k = (w / 220) * res;
   const fig = footFigure(id, pose, k, o.leg ?? 160, false);
+  yield;
   const W = fig.canvas.width;
   const H = fig.canvas.height;
   const [c, x] = makeCanvas(W, H);
