@@ -121,7 +121,10 @@ async function run(): Promise<Record<string, unknown>> {
   let at1: HTMLCanvasElement | null = null;
   let loopLine = 'a still (no live code)';
   if (L) {
-    const times = Array.from({ length: N }, (_, i) => (L * i) / N);
+    // (--span a,b: the frames across that stretch, ends included; else across the whole loop)
+    const span = (q.get('span') ?? '').split(',').map(Number);
+    const sp = span.length === 2 && span.every((v) => v >= 0 && v <= L) && span[1] > span[0] ? span : null;
+    const times = sp ? Array.from({ length: N }, (_, i) => +(sp[0] + ((sp[1] - sp[0]) * i) / (N - 1)).toFixed(3)) : Array.from({ length: N }, (_, i) => (L * i) / N);
     const mid = L / 2;
     // (in rising order: cartFrames steps the live code forward; the loop point's pair last)
     const all = [...new Set([...times, mid - DT, mid, L - DT, L])].sort((a, b) => a - b);

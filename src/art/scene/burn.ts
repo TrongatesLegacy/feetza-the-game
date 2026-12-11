@@ -350,10 +350,15 @@ export function crumbler(img: Img, o: CrumbleOpts = {}): { draw(ctx: Ctx, box: {
         ctx.globalAlpha = a0;
         const cx = box.x + (f.sx + f.sw / 2) * sx;
         const cy = box.y + (f.sy + f.sh / 2) * sy;
+        if (t <= -0.12) {
+          // (still whole: its own cell of the image, a hair over its edges so the cells meet without seams)
+          ctx.drawImage(img, f.sx, f.sy, f.sw, f.sh, box.x + f.sx * sx - 0.3, box.y + f.sy * sy - 0.3, f.sw * sx + 0.6, f.sh * sy + 0.6);
+          continue;
+        }
         if (t <= 0) {
-          // (just before its turn it shivers loose: a hairline gap opens round it)
-          const shiver = sstep(-0.25, 0, t);
-          const s = 1 - shiver * 0.08;
+          // (just before its turn it shivers loose: its ragged edge shows, a hairline gap opens round it)
+          const shiver = sstep(-0.12, 0, t);
+          const s = 1 - shiver * 0.035;
           ctx.drawImage(atlas, f.sx, f.sy, f.sw, f.sh, cx - (f.sw / 2) * sx * s, cy - (f.sh / 2) * sy * s + shiver * 0.6, f.sw * sx * s, f.sh * sy * s);
           continue;
         }

@@ -4,6 +4,7 @@
 //   npm run cardloop -- dragon                 start it (leave it running: in the background, or its own terminal)
 //   npm run cardloop -- --next                 wait for the pictures of the save you just made, print their paths
 //   npm run cardloop -- --next --at 4.2        the same, with the live card at 4.2 s at full size too
+//   npm run cardloop -- --next --span 1.8,2.6  the same, the strip's frames across 1.8-2.6 s of the loop (a moment up close)
 //   npm run cardloop -- --stop                 shut it down (as Ctrl-C does)
 //   npm run cardloop -- dragon --once          paint once and exit (no watching)
 //   npm run cardloop -- sheet:kit --only flyer the kit's test sheet (src/devKitSheet.ts), only the panels whose labels
@@ -99,7 +100,7 @@ if (argv.includes('--next')) {
     }
   };
   for (const d of WATCHED) if (existsSync(d)) walk(d);
-  const r = await fetch(`${s.url}__cardloop/next?since=${Math.floor(newest)}${arg('--at') ? `&at=${arg('--at')}` : ''}`, { signal: AbortSignal.timeout(180_000) }).catch((e) => ({ ok: false, text: async () => String(e) }));
+  const r = await fetch(`${s.url}__cardloop/next?since=${Math.floor(newest)}${arg('--at') ? `&at=${arg('--at')}` : ''}${arg('--span') ? `&span=${arg('--span')}` : ''}`, { signal: AbortSignal.timeout(180_000) }).catch((e) => ({ ok: false, text: async () => String(e) }));
   console.log(await r.text());
   process.exit(r.ok ? 0 : 1);
 }
@@ -183,9 +184,11 @@ let timer = null;
 let again = false;
 /** --at: the moment shown at full size (a --next can move it). */
 let at = arg('--at') ?? '';
+/** --span a,b: the strip's frames across that stretch of the loop (seconds) instead of all of it (a --next can move it). */
+let span = arg('--span') ?? '';
 /** Each page load's number: its set comes back with it, and a set from a load older than the latest is dropped. */
 let seq = 0;
-const pageUrl = () => `${url}__cardloop?id=${encodeURIComponent(id)}&seq=${++seq}&frames=${frames}${arg('--only') ? `&only=${encodeURIComponent(arg('--only'))}` : ''}${at ? `&at=${encodeURIComponent(at)}` : ''}&noPacks&noArtCache`;
+const pageUrl = () => `${url}__cardloop?id=${encodeURIComponent(id)}&seq=${++seq}&frames=${frames}${arg('--only') ? `&only=${encodeURIComponent(arg('--only'))}` : ''}${at ? `&at=${encodeURIComponent(at)}` : ''}${span ? `&span=${encodeURIComponent(span)}` : ''}&noPacks&noArtCache`;
 /** Files saved since this time are sent fresh on the next load. */
 let scanned = Date.now();
 
@@ -276,8 +279,10 @@ vite = await createServer({
             let since = Number(u.searchParams.get('since') ?? 0);
             // (a new --at: paint again for it)
             const nat = u.searchParams.get('at');
-            if (nat !== null && nat !== at) {
-              at = nat;
+            const nspan = u.searchParams.get('span') ?? '';
+            if ((nat !== null && nat !== at) || nspan !== span) {
+              if (nat !== null) at = nat;
+              span = nspan;
               since = Infinity;
               // (one under way paints the old moment: paint again after it)
               if (pending) again = true;

@@ -6,7 +6,8 @@ import { type Ctx, makeCanvas, rng } from './art/util';
 import { crowdLive, crowdRows } from './art/scene/crowd';
 import { burnSweep, charOf, crumbler } from './art/scene/burn';
 import { STANCES, drawFigure } from './art/style/figure';
-import { type FlyerSpec, flyer, flyersLive } from './art/scene/flyers';
+import { type FlyerSpec, type GlidePath, flyer, flyersLive, glideAt } from './art/scene/flyers';
+import { gust, gustTravel } from './art/scene/wind';
 import { type Ground, type LandOpts, type SkyKind, farFires, farRidges, land, scatterFires, skyLight, wideSky } from './art/scene/world';
 
 /** A panel's size (card units: a full card is 560 × 600). */
@@ -139,6 +140,73 @@ function crowdPanel(): Panel {
   };
 }
 
+/** Flyers facing the way they travel: one orbit and one pass, the flyer drawn at steps round each, a dot ahead of each
+ *  where it will be next (its nose must point at its dot, turns included: edge-on at an orbit's ends). */
+function flyerHeading(): Panel {
+  const paths: GlidePath[] = [
+    { kind: 'orbit', x: 140, y: 120, rx: 100, ry: 40, s: 0.3, depth: 0.4 },
+    { kind: 'orbit', x: 140, y: 230, rx: 100, ry: 24, s: 0.24, depth: 0.3, ccw: true },
+  ];
+  return {
+    label: 'flyers heading: each faces its next place (dots)',
+    still(ctx) {
+      const g = ctx.createLinearGradient(0, 0, 0, PH);
+      g.addColorStop(0, '#3a1810');
+      g.addColorStop(1, '#a8501a');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, PW, PH);
+      for (const p of paths)
+        for (let i = 0; i < 10; i++) {
+          const u = i / 10;
+          const a = glideAt(p, u);
+          const b = glideAt(p, u + 0.04);
+          ctx.fillStyle = '#ffe060';
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, 2, 0, Math.PI * 2);
+          ctx.fill();
+          flyer(ctx, a.x, a.y, a.s, 0.2, { face: a.face, bank: a.bank, rimCol: '#ffb050' });
+        }
+    },
+    live(ctx, t) {
+      const g = glideAt(paths[0], (t / 4) % 1);
+      flyer(ctx, g.x, g.y, g.s * 1.6, (t * 2) % 1, { face: g.face, bank: g.bank, rimCol: '#ffb050', breath: 1, breathPh: (t / 1.2) % 1 });
+    },
+  };
+}
+
+/** A gust across scorched ground: built, peaking and passing over 4 s (k = t / 4), its streaks, dust, ash and flakes,
+ *  and a charred foot crumbling on it. */
+function gustPanel(): Panel {
+  const [foot, fx] = makeCanvas(240, 420);
+  drawFigure(fx, 'bob', STANCES.rest, 120, 400, 200, { leg: 160 });
+  const ch = charOf(foot, { seed: 3 });
+  const crumble = crumbler(ch.char, { from: [-1, -0.4], wind: [300, -80], seed: 4 });
+  const box = { x: 0, y: 0, w: PW, h: PH };
+  const gu = gust({ box, dir: [1, -0.26], seed: 2 });
+  const R = { x: 80, y: 70, w: 120, h: 210 };
+  const bg = (ctx: Ctx) => {
+    const g = ctx.createLinearGradient(0, 0, 0, PH);
+    g.addColorStop(0, '#2a0c0a');
+    g.addColorStop(1, '#6a2410');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, PW, PH);
+  };
+  return {
+    label: 'gust: build, peak, pass (k = t/4), a crumble on it',
+    still(ctx) {
+      bg(ctx);
+      crumble.draw(ctx, R, gustTravel(0.45));
+      gu.draw(ctx, 0.45);
+    },
+    live(ctx, t) {
+      bg(ctx);
+      const k = (t / 4) % 1;
+      crumble.draw(ctx, R, gustTravel(k));
+      gu.draw(ctx, k);
+    },
+  };
+}
+
 const PANELS: Panel[] = [
   worldPanel('burning', 'scorched', 'peaks', 1),
   worldPanel('storm', 'plains', 'hills', 2),
@@ -147,7 +215,9 @@ const PANELS: Panel[] = [
   worldPanel('starry', 'plains', 'peaks', 5),
   flyerBeats(),
   flyerSky(),
+  flyerHeading(),
   burnPanel(),
+  gustPanel(),
   crowdPanel(),
 ];
 

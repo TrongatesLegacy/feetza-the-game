@@ -30,6 +30,10 @@ export interface FlyerOpts {
   skyCol?: string;
   /** How far its jaw is open (0…1; its breath's strength by default): a dragon whose breath the caller draws. */
   jaw?: number;
+  /** Its neck turned (radians, + down towards its belly, − rearing back): the head goes with it and its breath comes
+   *  straight out of the jaws along the head. A far dragon breathing turns its head down onto the plain by itself
+   *  (`BREATH_NECK`); `aimNeck()` gives the turn that points its jaws at a target. */
+  neck?: number;
   /** Breathing fire (0…1), and the breath's phase (fireJet's, periodic). */
   breath?: number;
   breathPh?: number;
@@ -59,15 +63,31 @@ function wingAt(pts: P[], flap: number, fold: number, view: number): P[] {
   });
 }
 
-/** The body's spine (nose to tail) and its width along it, at a sway (−1…1): a dragon's or a bird's. */
-function spineOf(bird: boolean, sway: number): { spine: P[]; width: number[] } {
-  return bird
-    ? { spine: [[30, -3], [22, -2], [10, 0], [-6, 1], [-16, 1 + sway], [-24, sway * 2]], width: [3, 5, 8, 7, 3.5, 0.8] }
-    : {
-        spine: [[42, -9 + sway * 1.5], [34, -8 + sway], [24, -4], [12, 1], [-2, 3], [-16, 3], [-30, 2 + sway * 2], [-46, sway * 4], [-60, -2 + sway * 6]],
-        width: [4, 4.4, 6.5, 10, 11, 8.5, 4.6, 2.4, 0.8],
-      };
+/** Where a dragon's neck bends from (its shoulders), and how much of the turn each neck point takes (head first). */
+const NECK_PIVOT: P = [12, 1];
+const NECK_SHARE = [1, 0.8, 0.4];
+
+/** The body's spine (nose to tail) and its width along it, at a sway (−1…1) and a neck turn: a dragon's or a bird's. */
+function spineOf(bird: boolean, sway: number, neck = 0): { spine: P[]; width: number[] } {
+  if (bird) return { spine: [[30, -3], [22, -2], [10, 0], [-6, 1], [-16, 1 + sway], [-24, sway * 2]], width: [3, 5, 8, 7, 3.5, 0.8] };
+  const spine: P[] = [[42, -9 + sway * 1.5], [34, -8 + sway], [24, -4], [12, 1], [-2, 3], [-16, 3], [-30, 2 + sway * 2], [-46, sway * 4], [-60, -2 + sway * 6]];
+  // (the neck curls from the shoulders: each point turned about them, the head the most)
+  if (neck)
+    for (let i = 0; i < 3; i++) {
+      const a = neck * NECK_SHARE[i];
+      const dx = spine[i][0] - NECK_PIVOT[0];
+      const dy = spine[i][1] - NECK_PIVOT[1];
+      spine[i] = [NECK_PIVOT[0] + dx * Math.cos(a) - dy * Math.sin(a), NECK_PIVOT[1] + dx * Math.sin(a) + dy * Math.cos(a)];
+    }
+  return { spine, width: [4, 4.4, 6.5, 10, 11, 8.5, 4.6, 2.4, 0.8] };
 }
+
+/** How far a far dragon turns its head down onto the plain while it breathes (its breath along the head). */
+export const BREATH_NECK = 0.5;
+/** The breath leaves the jaws a little below the head's line (the jaw drops). */
+const BREATH_DROP = 0.12;
+/** The neck turn a flyer is drawn with (its own, or turned down to breathe). */
+const neckOf = (o: Pick<FlyerOpts, 'neck' | 'breath' | 'kind'>): number => (o.kind === 'bird' ? 0 : (o.neck ?? BREATH_NECK * Math.min(1, (o.breath ?? 0) * 2)));
 
 /** The wingbeat at a phase: the wing's flap and fold, the body's bob and the neck and tail's sway. */
 function beatOf(beat: number): { flap: number; fold: number; bob: number; sway: number } {
@@ -78,16 +98,41 @@ function beatOf(beat: number): { flap: number; fold: number; bob: number; sway: 
 }
 
 /** Where a flyer's mouth is (its breath comes from there), for flyer(…) with the same arguments. */
-export function flyerMouth(x: number, y: number, s: number, beat: number, o: Pick<FlyerOpts, 'face' | 'bank' | 'kind'> = {}): [number, number] {
+export function flyerMouth(x: number, y: number, s: number, beat: number, o: Pick<FlyerOpts, 'face' | 'bank' | 'kind' | 'neck' | 'breath'> = {}): [number, number] {
   const face = o.face ?? 1;
   const fx = Math.sign(face || 1) * Math.max(0.2, Math.abs(face));
   const b = beatOf(beat);
-  const nose = spineOf(o.kind === 'bird', b.sway).spine[0];
+  const neck = neckOf(o);
+  const nose = spineOf(o.kind === 'bird', b.sway, neck).spine[0];
+  // (the mouth on the head, turned with it)
+  const mx = nose[0] + 12 * Math.cos(neck) - 2 * Math.sin(neck);
+  const my = nose[1] + 12 * Math.sin(neck) + 2 * Math.cos(neck);
   const c = Math.cos(o.bank ?? 0);
   const sn = Math.sin(o.bank ?? 0);
-  const lx = fx * (nose[0] + 12) * s;
-  const ly = (nose[1] + 2) * s;
+  const lx = fx * mx * s;
+  const ly = my * s;
   return [x + lx * c - ly * sn, y + b.bob * s + lx * sn + ly * c];
+}
+
+/** The way its breath goes on screen (radians): straight out of its jaws, along its head. */
+export function breathDir(o: Pick<FlyerOpts, 'face' | 'bank' | 'kind' | 'neck' | 'breath'> = {}): number {
+  const a = neckOf(o) + BREATH_DROP;
+  return ((o.face ?? 1) >= 0 ? a : Math.PI - a) + (o.bank ?? 0);
+}
+
+/** The neck turn that points a flyer's jaws (and so its breath) at (tx, ty), held to what a neck can do (`max`, down
+ *  towards its belly; it can rear back a little). Its body doesn't turn: past what its neck can reach, it can't aim. */
+export function aimNeck(x: number, y: number, s: number, beat: number, o: Pick<FlyerOpts, 'face' | 'bank' | 'kind'>, tx: number, ty: number, max = 1.45): number {
+  let neck = 0;
+  // (the mouth moves as the neck turns: settle it in a few steps)
+  for (let i = 0; i < 3; i++) {
+    const [mx, my] = flyerMouth(x, y, s, beat, { ...o, neck });
+    const th = Math.atan2(ty - my, tx - mx);
+    let a = ((o.face ?? 1) >= 0 ? th : Math.PI - th) - (o.bank ?? 0) - BREATH_DROP;
+    a = Math.atan2(Math.sin(a), Math.cos(a));
+    neck = Math.max(-0.5, Math.min(max, a));
+  }
+  return neck;
 }
 
 /** A tapered limb from a to b (half-widths w0, w1), round at both ends, as a path. */
@@ -198,7 +243,8 @@ export function flyer(ctx: Ctx, x: number, y: number, s: number, beat: number, o
   }
 
   // ——— the body: one tube along a swaying curve
-  const { spine, width } = spineOf(bird, sway);
+  const neck = neckOf(o);
+  const { spine, width } = spineOf(bird, sway, neck);
   const n = spine.length;
   const top: P[] = [];
   const bot: P[] = [];
@@ -332,8 +378,12 @@ export function flyer(ctx: Ctx, x: number, y: number, s: number, beat: number, o
       ctx.stroke(sp);
     }
 
-    // ——— the head: skull and snout, the jaw dropping as it breathes, horns swept back, an eye
+    // ——— the head: skull and snout, the jaw dropping as it breathes, horns swept back, an eye; turned with the neck
     const [hx, hy] = nose;
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(neck);
+    ctx.translate(-hx, -hy);
     const jaw = 0.12 + (o.jaw ?? breath) * 0.42;
     const hinge: P = [hx - 3, hy + 1.6];
     const rot = (p: P): P => {
@@ -408,6 +458,7 @@ export function flyer(ctx: Ctx, x: number, y: number, s: number, beat: number, o
     ctx.beginPath();
     ctx.ellipse(hx + 1.6, hy - 3.2, 1.3, 0.75, -0.25, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
     ctx.restore();
   } else {
     const head = new Path2D();
@@ -556,7 +607,7 @@ export function flyer(ctx: Ctx, x: number, y: number, s: number, beat: number, o
   // its breath: a jet of fire out of the jaws, down and ahead of it
   if (breath > 0) {
     const [bx, by] = flyerMouth(x, y, s, beat, o);
-    const ang = (fx > 0 ? 0.55 : Math.PI - 0.55) + (o.bank ?? 0);
+    const ang = breathDir(o);
     fireJet(ctx, bx, by, ang, 130 * s * breath, 3.5 * s, 38 * s * breath, o.breathPh ?? 0, { n: 12, a: 0.95 * (1 - depth * 0.4), stretch: 1.8, smoke: 0.35, rise: 10 * s });
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -585,21 +636,37 @@ export interface GlidePath {
   ccw?: boolean;
 }
 
-/** Where a path puts a flyer at u (0…1 round its loop): its place, scale, facing (1 right … −1 left) and bank. */
-export function glideAt(p: GlidePath, u: number): { x: number; y: number; s: number; face: number; bank: number; near: number } {
-  const a = ((u + (p.phase ?? 0)) % 1) * Math.PI * 2 * (p.ccw ? -1 : 1);
+/** Where a path puts a flyer at u (0…1 round its loop), before its heading. */
+function pathAt(p: GlidePath, u: number): { x: number; y: number; s: number; near: number } {
+  const k = (((u + (p.phase ?? 0)) % 1) + 1) % 1;
   if (p.kind === 'pass') {
-    const k = (u + (p.phase ?? 0)) % 1;
     const x1 = p.x1 ?? p.x + 600;
     const y1 = p.y1 ?? p.y;
-    return { x: p.x + (x1 - p.x) * k, y: p.y + (y1 - p.y) * k + Math.sin(k * Math.PI * 4) * (p.ry ?? 4), s: p.s, face: Math.sign(x1 - p.x), bank: Math.cos(k * Math.PI * 4) * 0.08, near: 0 };
+    return { x: p.x + (x1 - p.x) * k, y: p.y + (y1 - p.y) * k + Math.sin(k * Math.PI * 4) * (p.ry ?? 4), s: p.s, near: 0 };
   }
+  const a = k * Math.PI * 2 * (p.ccw ? -1 : 1);
   const near = Math.cos(a);
-  const d = p.depth ?? 0.35;
-  // (nearer is bigger and higher in the sky; it faces the way it's going across)
-  const vx = Math.cos(a + Math.PI / 2) * (p.ccw ? -1 : 1);
-  // (it turns quickly: a moment edge-on, not a long sliver)
-  return { x: p.x + (p.rx ?? 120) * Math.sin(a), y: p.y - (p.ry ?? 20) * near, s: p.s * (1 + d * near), face: -Math.tanh(vx * 5), bank: -vx * 0.12 + Math.sin(a) * 0.06, near };
+  // (nearer is bigger and higher in the sky)
+  return { x: p.x + (p.rx ?? 120) * Math.sin(a), y: p.y - (p.ry ?? 20) * near, s: p.s * (1 + (p.depth ?? 0.35) * near), near };
+}
+
+/** Where a path puts a flyer at u (0…1 round its loop): its place, scale, and its heading: facing the way it travels
+ *  (1 right … −1 left: edge-on, narrowed, as it turns towards or away from us at an orbit's ends, never tail first),
+ *  its nose pitched along its climb or dive (`bank`: up when it climbs). */
+export function glideAt(p: GlidePath, u: number): { x: number; y: number; s: number; face: number; bank: number; near: number } {
+  const at = pathAt(p, u);
+  // its velocity across the screen, from either side of u (a pass's wrap jumps: take the side within it)
+  const e = 1e-3;
+  const a = pathAt(p, u - e);
+  const b = pathAt(p, u + e);
+  const jump = Math.abs(b.x - a.x) > Math.abs((p.x1 ?? p.x + 600) - p.x) * 0.5;
+  const [vx, vy] = jump ? [at.x - a.x, at.y - a.y] : [b.x - a.x, b.y - a.y];
+  // (its fastest sideways speed round the path: the face narrows towards 0 only where it's heading in or out)
+  const vmax = (p.kind === 'pass' ? Math.abs((p.x1 ?? p.x + 600) - p.x) : Math.PI * 2 * (p.rx ?? 120)) * 2 * e || 1;
+  const face = Math.tanh((vx / vmax) * 4);
+  // (pitched along its path while it's side-on; rolled into an orbit's turn a little)
+  const pitch = Math.max(-0.45, Math.min(0.45, Math.sign(vx) * Math.atan2(vy, Math.abs(vx) + vmax * 0.15)));
+  return { x: at.x, y: at.y, s: at.s, face, bank: pitch * Math.min(1, Math.abs(face) * 1.5), near: at.near };
 }
 
 export interface FlyerSpec extends Omit<FlyerOpts, 'face' | 'bank' | 'breathPh' | 'breath'> {
