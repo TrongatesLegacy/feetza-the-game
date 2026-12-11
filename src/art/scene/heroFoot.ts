@@ -568,10 +568,26 @@ export function* heroFootSteps(id: string, o: HeroFootOpts): Generator<void, Her
         const k = sstep(10, 36, dy);
         const si = Math.round(iOf((rc + u * rh) * (1 - k) + dx * k));
         if (si >= 0 && si < W && A[j * W + si] > 0.3) {
-          const q = j * W + si;
-          R = C0[0][q];
-          G = C0[1][q];
-          B = C0[2][q];
+          // (up the leg, its look averaged over a few rows: the roster's leg is a repeated tile, and its seams would
+          // run round the calf as bands)
+          const n = dy < -10 ? 2 : 0;
+          const step = Math.max(1, Math.round(4 * s));
+          R = 0;
+          G = 0;
+          B = 0;
+          let m = 0;
+          for (let k = -n; k <= n; k++) {
+            const jj = Math.min(H - 1, Math.max(0, j + k * step));
+            const q = jj * W + si;
+            if (A[q] < 0.3) continue;
+            R += C0[0][q];
+            G += C0[1][q];
+            B += C0[2][q];
+            m++;
+          }
+          R /= m;
+          G /= m;
+          B /= m;
         } else if (skin) [R, G, B] = skin;
       }
       const m = Mf[p];
