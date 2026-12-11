@@ -1,28 +1,27 @@
-// Sacrifice's card (Legendary: full art, layered, tilting): the breakwater (run 10's concept gate, S2). A beach at
-// sunset, the sun going down into the sea behind; Surf's Up Sully's foot stands planted in the surf at the waterline
-// (as the game draws him: toes to us), and in his lee on the sand a sandcastle flies a pizza-slice flag. A swell rises
-// out of the sea behind him, lit through by the low sun, its lip curling; it breaks on his foot (his toes clench) and
-// spray bursts up and over, foam rushing up the sand on both sides. The spray that falls on the castle never lands:
-// it runs off a dome of light that flares over it (a shield), and the castle stays dry. Then the castle grows: sand
-// streams up off the wet beach into its two broken turrets and they rise again, the flag lifting (every pizza regrows
-// slices and gains a shield each wave; he's the one who takes the wave). The foam slides back down the gleaming sand;
-// the turrets' fresh sand dries and slumps as the next swell comes. Far to near: the sky and the sun (depth 1), the
-// sea (0.85), the beach and its reflections (0.6), the castle (0.5), the foot, the wave, the spray and the shield (the
-// top drawing, 0.45).
+// Sacrifice's card (Legendary: full art, layered, tilting): the summoning circle (the gate of 2026-12-11, S3, to
+// Tron's direction: a pizza sacrificed by a clan's feet in a dungeon, and made stronger by it). Low on the flagstones of
+// a torchlit dungeon chamber, among the cult's own feet: six roster feet in hooded robes (the robes' cloth gathered
+// round their legs, the game's feet as the game draws them under the hems) stand round a rune circle cut into the
+// floor, a pizza laid at its heart. One by one round the ring each foot stamps, its hem flaring, and the rune at its
+// toes lights, a drum roll round the circle; when the ring closes, a blade of red light sweeps once round it like a
+// clock hand and cuts the pizza down to a single slice, the seven others crumbling to embers that are drawn down into
+// the runes. A ghost of the pizza, huge and translucent, its stronger self, rises out of the circle, turns once and
+// settles down into the slice; the slices grow back one by one in the circle's light, and the light lifts into a thin
+// dome over it. The ring bows, the light dies, and the pie lies there plain, as the next one is. Far to near: the
+// chamber's far wall and its torches (depth 1), the floor and the circle (0.7), the far feet, the pizza and the ghost
+// (the top drawing, 0.5), the two near feet at the card's sides (0.35).
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
-import { loopRate } from '../../art/scene/cardLive';
-import { billows } from '../../art/scene/fx';
+import { fireLive, loopRate } from '../../art/scene/cardLive';
 import { type PathFn, type R, SPLIT, glowFast, groundShadow, solid } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLitFoot, litFootSteps } from '../../art/scene/litFoot';
-import { foamLace, sand, water } from '../../art/scene/materials';
-import { cirrus, cloud, sun } from '../../art/scene/sky';
-import { twinkle } from '../../art/scene/treasure';
+import { crack, surface } from '../../art/scene/paint';
+import { bump, texture } from '../../art/scene/texture';
 import { STANCES } from '../../art/style/figure';
-import { MATERIALS, type Material } from '../../art/style/materials';
 import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
+import { pizzaSolid, reliefTop, reliefTopSteps } from './cardBits';
 
 const C = cardCache('sacrifice');
 
@@ -35,993 +34,1063 @@ const sstep = (a: number, b: number, x: number) => {
   const t = sat((x - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
+const TAU = Math.PI * 2;
 
-/** The horizon, the sun on it, the waterline (the sea's edge on the sand). */
-const HZ = 172;
-const SUN = { x: 196, y: 150 };
-const SHORE = 262;
-/** Sully's foot: its sole's contact (in the surf, just above the waterline), its width. */
-const FOOT_ID = 'surfsully';
-const FOOT = { x: 356, y: 266, w: 132 };
-/** The castle: its base's middle on the sand, its width. */
-const CASTLE = { x: 214, y: 344, w: 214 };
-const SAND = '#d8a870';
-const SAND_LIT = '#ffcf8a';
-const SAND_SHADE = '#7a5a78';
+// ——— the floor in perspective: a camera one unit over the flagstones ———
+
+/** The horizon, the focal length (units of the card a world unit at one unit off), the middle. */
+const HZN = 140;
+const F = 460;
+const CX = 280;
+/** Where a point on the floor (X across, Z away) falls on the card. */
+const ground = (X: number, Z: number): [number, number] => [CX + (F * X) / Z, HZN + F / Z];
+/** The far wall's foot (its depth and its line on the card). */
+const WALL_Z = 12;
+const WALL_Y = HZN + F / WALL_Z;
+/** The circle: its middle's depth, its radius (world units). */
+const Z0 = 5;
+const RAD = 1.93;
+const onRing = (a: number, r = RAD): [number, number] => ground(Math.cos(a) * r, Z0 + Math.sin(a) * r);
+/** The circle's middle on the card (where the pizza lies). */
+const [PX, PY] = ground(0, Z0);
+const PIE_ID = 'pepperoni';
+const PIE_W = 196;
+const PIE_SQ = 0.36;
+
+/** The cult: six feet round the ring, in the order they stamp (the near left first, round the far side, the near right
+ *  last); each its roster foot, its place, its width, its robe's colours. */
+interface Cultist {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  /** The robe: its cloth, its lit side, its top on the card. */
+  robe: string;
+  top: number;
+  /** The way to the circle on the card (its light), and the rune at its toes (an angle round the ring). */
+  toward: number;
+  rune: number;
+  near: boolean;
+}
+const at = (a: number, r: number) => ground(Math.cos(a) * r, Z0 + Math.sin(a) * r);
+const FAR = [2.62, 2.08, 1.06, 0.52];
+const CULT: Cultist[] = [
+  { id: 'patty', x: 64, y: 300, w: 150, robe: '#260c14', top: -20, toward: 1, rune: 4.15, near: true },
+  ...FAR.map((a, i): Cultist => {
+    const [x, y] = at(a, RAD * 1.36);
+    return { id: ['stan', 'baby', 'bob', 'patty'][i], x, y, w: (1.2 * F) / (Z0 + Math.sin(a) * RAD * 1.36), robe: ['#1e0e1c', '#260c14', '#1e0e1c', '#260c14'][i], top: 0, toward: Math.cos(a) > 0 ? -1 : 1, rune: a, near: false };
+  }),
+  { id: 'bob', x: 496, y: 300, w: 150, robe: '#1e0e1c', top: -20, toward: -1, rune: 5.27, near: true },
+];
 
 // ——— the beats (seconds into the 8 s loop) ———
-const T = { swell0: 1.2, crest: 2.7, hit: 3.0, foamTop: 3.9, shield0: 3.25, shield1: 4.2, grow0: 4.3, grow1: 5.9, back1: 6.9, slump0: 7.25 };
+/** Each foot's stamp; the ring closes; the blade's sweep; the cut; the ghost; the regrowth; the dome; the bow; dark. */
+const STAMP = [0.45, 0.85, 1.25, 1.65, 2.05, 2.45];
+const T = { closed: 2.6, sweep0: 2.85, sweep1: 3.45, cut: 3.15, ghost0: 3.7, ghostTop: 4.5, settle0: 4.95, settle1: 5.7, grow0: 5.55, grow1: 6.75, dome0: 6.2, dome1: 6.9, bow0: 7.05, bow1: 7.75, dark0: 7.2, dark1: 7.95 };
+const STILL_T = 4.85;
 
-// ——— the sky and the sun ———
-
-function sky(ctx: Ctx, r: R): void {
-  const g = ctx.createLinearGradient(0, 0, 0, HZ);
-  g.addColorStop(0, '#3a4a8a');
-  g.addColorStop(0.35, '#a85a8a');
-  g.addColorStop(0.7, '#f08a5a');
-  g.addColorStop(1, '#ffc078');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, HZ + 2);
-  cirrus(ctx, r, { x: 0, y: 10, w: W, h: 70 }, '#ffd0b0', 0.35, -0.05, 14);
-  // bars of cloud low along the horizon, lit from below by the sun; a few heaps higher up catching it pink
-  for (const [x, y, cw, ch, kind] of [
-    [90, 128, 190, 16, 'stratus'],
-    [430, 120, 230, 18, 'stratus'],
-    [300, 98, 160, 12, 'stratus'],
-    [470, 70, 150, 40, 'cumulus'],
-    [60, 60, 120, 30, 'cumulus'],
-  ] as const) {
-    cloud(ctx, r, x, y, cw, ch, { lit: '#ffd6a0', body: '#c47a8a', shadow: '#6a4a7a', sunX: SUN.x, sunY: SUN.y, rim: 0.9, kind, a: 0.9 });
-  }
-  sun(ctx, SUN.x, SUN.y, 22, { disc: '#fff6dc', glow: '#ffb060', a: 0.9, bloom: 10, squash: 0.55, clipY: HZ });
-  // (the haze along the sea's edge)
-  const hg = ctx.createLinearGradient(0, HZ - 40, 0, HZ + 2);
-  hg.addColorStop(0, rgba('#ffd8a0', 0));
-  hg.addColorStop(1, rgba('#ffd8a0', 0.45));
-  ctx.fillStyle = hg;
-  ctx.fillRect(0, HZ - 40, W, 42);
+/** How strongly the circle burns at t (0 dark … 1 blazing): each stamp adds a sixth, the ring closing blazes. */
+function burn(t: number): number {
+  const lit = STAMP.filter((s) => t >= s).length / 6;
+  const flare = sstep(T.closed - 0.15, T.closed + 0.1, t) * (1 - sstep(T.sweep1, T.sweep1 + 0.6, t) * 0.3);
+  const out = 1 - sstep(T.dark0, T.dark1, t);
+  return Math.min(1, lit * 0.6 + flare * 0.5) * out;
 }
 
-// ——— the sea ———
+// ——— the far wall: rough ashlar in the dark, two torches in iron brackets, a black arch between ———
 
-function sea(ctx: Ctx, r: R): void {
-  water(ctx, r, 0, W, HZ, SHORE + 8, {
-    far: '#e8a078',
-    deep: '#3a6a7a',
-    near: '#2a7a80',
-    sky: '#ffcf98',
-    skyA: 0.55,
-    swells: 7,
-    crest: '#ffd8a8',
-    ripples: 160,
-    ripple: '#ffe0b0',
-    glitterX: SUN.x,
-    glitter: '#ffe6b0',
-    glitterA: 0.8,
-    glitterW: 150,
-    seed: 12,
-  });
-}
+const TORCHES: [number, number][] = [
+  [140, 66],
+  [420, 66],
+];
 
-// ——— the beach: wet sand, its reflections, the foam's old lines ———
-
-/** The foot's and the castle's reflection in the wet sand: painted into the beach (they hold still). */
-function beach(ctx: Ctx, r: R): void {
-  sand(ctx, r, { x: 0, y: SHORE - 4, w: W, h: H - SHORE + 4 }, SAND, { light: SAND_LIT, shadow: SAND_SHADE, ripples: 40, sparkle: 0.4, seed: 7 });
-  // the wet band: darker, glossy, the sky in it (the sunset's colours laid along it, brightest under the sun)
-  ctx.save();
-  const wg = ctx.createLinearGradient(0, SHORE, 0, 470);
-  wg.addColorStop(0, rgba('#4a3040', 0.55));
-  wg.addColorStop(0.5, rgba('#5a3a48', 0.35));
-  wg.addColorStop(1, rgba('#5a3a48', 0));
-  ctx.fillStyle = wg;
-  ctx.fillRect(0, SHORE, W, 470 - SHORE);
-  ctx.globalCompositeOperation = 'lighter';
-  const sg = ctx.createLinearGradient(0, SHORE, 0, 520);
-  sg.addColorStop(0, rgba('#ff9a6a', 0.32));
-  sg.addColorStop(0.5, rgba('#a85a8a', 0.16));
-  sg.addColorStop(1, rgba('#3a4a8a', 0));
-  ctx.fillStyle = sg;
-  ctx.fillRect(0, SHORE, W, 520 - SHORE);
-  // the sun's path down the wet sand, broken by the sand's ripples
-  ctx.translate(SUN.x, SHORE + 10);
-  ctx.scale(0.55, 2.6);
-  glowFast(ctx, 0, 40, 60, '#ffd090', 0.35);
-  ctx.restore();
-  // the reflections: the foot and the castle upside down in the wet sand, fading with the distance from what casts
-  // them, broken by the sand's ripples into wavering slices
-  const fr = footRest();
-  const cs = castleImg();
-  const [rc, rx] = makeCanvas(W, H);
-  rx.save();
-  rx.translate(0, SHORE * 2 + 8);
-  rx.scale(1, -1);
-  drawLitFoot(rx, fr, STANCES.rest, FOOT.x, FOOT.y, FOOT.w);
-  rx.restore();
-  rx.globalCompositeOperation = 'destination-in';
-  const fg = rx.createLinearGradient(0, SHORE, 0, SHORE + 170);
-  fg.addColorStop(0, 'rgba(0,0,0,1)');
-  fg.addColorStop(1, 'rgba(0,0,0,0)');
-  rx.fillStyle = fg;
-  rx.fillRect(0, 0, W, H);
-  rx.globalCompositeOperation = 'source-over';
-  rx.save();
-  rx.translate(0, CASTLE.y * 2 + 4);
-  rx.scale(1, -1);
-  rx.globalAlpha = 0.9;
-  rx.drawImage(cs.c, cs.box.x, cs.box.y, cs.box.w, cs.box.h);
-  rx.restore();
-  ctx.save();
-  ctx.globalAlpha = 0.45;
-  ctx.filter = 'blur(1.2px)';
-  for (let y = SHORE; y < H; y += 3) {
-    const dx = Math.sin(y * 0.35) * (1 + (y - SHORE) * 0.012) + Math.sin(y * 0.09) * 1.5;
-    ctx.drawImage(rc, 0, y, W, 3, dx, y, W, 3);
+function room(ctx: Ctx, r: R): void {
+  // the wall: blocks of rough stone, lit only round the torches; the vault lost in the dark above
+  surface(ctx, r, { x: 0, y: 0, w: W, h: WALL_Y + 6 }, '#2a2026', { warm: '#5a3a2a', cool: '#120c18', cells: 5, mottle: 0.5, strokes: 0.2, grain: 0.3, seed: 31 });
+  const rows = 7;
+  for (let i = 0; i < rows; i++) {
+    const y0 = WALL_Y - (i + 1) * 26;
+    const y1 = WALL_Y - i * 26;
+    let x = -r() * 60;
+    while (x < W) {
+      const bw = 48 + r() * 46;
+      const sh = (r() - 0.5) * 0.12;
+      ctx.fillStyle = rgba(sh > 0 ? '#6a4a3a' : '#0a060c', Math.abs(sh) * 2.2);
+      ctx.fillRect(x + 2, y0 + 2, bw - 4, y1 - y0 - 4);
+      // the joints: dark mortar, a lit lip under each block's top
+      ctx.fillStyle = rgba('#08050a', 0.7);
+      ctx.fillRect(x, y0, bw, 2.2);
+      ctx.fillRect(x, y0, 2.2, y1 - y0);
+      ctx.fillStyle = rgba('#a87858', 0.12);
+      ctx.fillRect(x + 2, y0 + 2.2, bw - 4, 1.2);
+      x += bw;
+    }
   }
+  texture(ctx, 'stone', (m) => m.fillRect(0, 0, W, WALL_Y + 6), { x: 0, y: 0, w: W, h: WALL_Y + 6 }, { scale: 150, alpha: 0.55 });
+  bump(ctx, 'stone', (m) => m.fillRect(0, 0, W, WALL_Y + 6), { x: 0, y: 0, w: W, h: WALL_Y + 6 }, { scale: 150, alpha: 0.4, light: [0, 1] });
+  // the arch: a black doorway in the middle, its voussoirs catching the torches a little
+  ctx.save();
+  const arch = new Path2D();
+  arch.moveTo(CX - 46, WALL_Y);
+  arch.lineTo(CX - 46, WALL_Y - 74);
+  arch.arc(CX, WALL_Y - 74, 46, Math.PI, 0);
+  arch.lineTo(CX + 46, WALL_Y);
+  arch.closePath();
+  ctx.lineWidth = 12;
+  ctx.strokeStyle = rgba('#4a3430', 0.8);
+  ctx.stroke(arch);
+  const ag = ctx.createLinearGradient(0, WALL_Y - 120, 0, WALL_Y);
+  ag.addColorStop(0, '#050307');
+  ag.addColorStop(1, '#0e0810');
+  ctx.fillStyle = ag;
+  ctx.fill(arch);
   ctx.restore();
-  // the old high-water lines of foam, and the swash's lace just at the sea's edge
-  for (const [y, a, seed] of [
-    [SHORE + 10, 0.7, 3],
-    [SHORE + 46, 0.35, 5],
-    [SHORE + 104, 0.22, 9],
+  // chains hanging from rings in the wall
+  for (const [x, y0, len] of [
+    [182, 20, 70],
+    [376, 30, 58],
   ] as const) {
-    foamLace(ctx, r, (x) => y + Math.sin(x * 0.03 + seed) * 4 + Math.sin(x * 0.011) * 6, 0, W, 6 + (y - SHORE) * 0.05, { a, col: '#fff2e0', shadow: '#5a3a48', seed });
-  }
-  // ripple marks the tide left: long wavy ridges, lit on their sea side, shadowed on ours, wider apart nearer us
-  for (let j = 0; j < 22; j++) {
-    const v = (j + 0.5) / 22;
-    const y = SHORE + 60 + v ** 1.5 * (H - SHORE - 50);
-    const amp = 2 + v * 5;
-    const ph = r() * 6;
-    for (const [dy, col, al] of [
-      [-1.2, '#ffd8a8', 0.14],
-      [1.4, '#4a2a3a', 0.13],
-    ] as const) {
-      ctx.strokeStyle = rgba(col, al);
-      ctx.lineWidth = 0.8 + v * 1.6;
+    ctx.strokeStyle = rgba('#7a5a4a', 0.55);
+    ctx.lineWidth = 1.6;
+    for (let k = 0; k < len; k += 6) {
       ctx.beginPath();
-      for (let x = -10; x <= W + 10; x += 8) {
-        const yy = y + dy * (1 + v) + Math.sin(x * (0.05 - v * 0.03) + ph) * amp;
-        x < 0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy);
-      }
+      ctx.ellipse(x + Math.sin(k * 0.05) * 2, y0 + k, k % 12 ? 1.2 : 2.4, 3.4, 0, 0, TAU);
       ctx.stroke();
     }
   }
-  // shells and pebbles, their shadows long towards us (the sun's low behind them)
-  for (let i = 0; i < 26; i++) {
-    const y = SHORE + 30 + r() ** 0.7 * (H - SHORE - 40);
-    const x = r() * W;
-    const s = 1.5 + ((y - SHORE) / (H - SHORE)) * 5;
-    groundShadow(ctx, x + s * 0.2, y + s * 0.8, s * 0.8, s * 0.4, 0.3, '#3a2030', 1.4);
-    ctx.fillStyle = mix(r() < 0.5 ? '#f4e2d0' : '#a88a7a', '#ff9a6a', 0.15);
+  // each torch's light on the wall round it (the fire itself is live), its iron bracket, the soot above it
+  for (const [x, y] of TORCHES) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    glowFast(ctx, x, y - 6, 120, '#ff8a3a', 0.28);
+    glowFast(ctx, x, y - 6, 46, '#ffc070', 0.22);
+    ctx.restore();
+    const sg = ctx.createLinearGradient(0, y - 90, 0, y - 18);
+    sg.addColorStop(0, rgba('#000000', 0));
+    sg.addColorStop(1, rgba('#000000', 0.45));
+    ctx.fillStyle = sg;
     ctx.beginPath();
-    ctx.ellipse(x, y, s, s * 0.6, r() * 3, 0, Math.PI * 2);
+    ctx.ellipse(x, y - 50, 16, 40, 0, 0, TAU);
     ctx.fill();
-    ctx.fillStyle = rgba('#ffe0b0', 0.6);
-    ctx.beginPath();
-    ctx.ellipse(x - s * 0.2, y - s * 0.3, s * 0.4, s * 0.2, 0, 0, Math.PI * 2);
-    ctx.fill();
+    const iron: PathFn = (c) => {
+      c.beginPath();
+      c.moveTo(x - 7, y);
+      c.lineTo(x + 7, y);
+      c.lineTo(x + 4, y + 30);
+      c.lineTo(x - 4, y + 30);
+      c.closePath();
+      c.rect(x - 2, y + 30, 4, 18);
+    };
+    solid(ctx, iron, { x: x - 8, y, w: 16, h: 50 }, 'iron', '#3a2e2a', { ink: '#0a0608', depth: 0.6 });
   }
-  // calmer under the text: the near sand soft and dim
-  const ng = ctx.createLinearGradient(0, 420, 0, H);
-  ng.addColorStop(0, rgba('#2a1a2a', 0));
-  ng.addColorStop(1, rgba('#2a1a2a', 0.45));
-  ctx.fillStyle = ng;
-  ctx.fillRect(0, 420, W, H - 420);
+  // the floor's line against the wall, in shadow
+  const fg = ctx.createLinearGradient(0, WALL_Y - 30, 0, WALL_Y + 6);
+  fg.addColorStop(0, rgba('#000000', 0));
+  fg.addColorStop(1, rgba('#000000', 0.6));
+  ctx.fillStyle = fg;
+  ctx.fillRect(0, WALL_Y - 30, W, 36);
 }
 
-// ——— the castle ———
+// ——— the floor: flagstones in perspective, the circle cut into them ———
 
-const SANDMAT: Material = { ...MATERIALS.stone, name: 'Sand', tex: 'grain', texA: 0.55, texScale: 1.1, specA: 0.02, ramp: 0.65 };
-/** The castle's parts (in card units): the keep, the wall, the two turrets (left, right), each a box and a path. */
-const CB = (() => {
-  const x = CASTLE.x;
-  const y = CASTLE.y;
-  const cw = CASTLE.w;
-  return {
-    wall: { x: x - cw * 0.5, y: y - 54, w: cw, h: 54 },
-    keep: { x: x - 36, y: y - 128, w: 72, h: 128 },
-    tl: { x: x - cw * 0.5 - 10, y: y - 102, w: 46, h: 102 },
-    tr: { x: x + cw * 0.5 - 36, y: y - 102, w: 46, h: 102 },
-  };
-})();
-/** A turret's top: how much of it stands above the broken stump (its regrown part). */
-const TOP_H = 30;
+/** The circle's runes: twelve glyphs round the ring (two at each foot's place), each a few cut strokes. */
+const RUNES: number[] = CULT.flatMap((c) => [c.rune - 0.13, c.rune + 0.13]);
+const glyphs = C.slot<[number, number][][][]>();
+function glyphsOf(): [number, number][][][] {
+  if (!glyphs.v) {
+    const r = rng(77);
+    glyphs.v = RUNES.map(() => {
+      const strokes: [number, number][][] = [];
+      // a stem, and two or three branches off it
+      strokes.push([
+        [0, -0.5],
+        [0, 0.5],
+      ]);
+      const n = 2 + Math.floor(r() * 2);
+      for (let i = 0; i < n; i++) {
+        const y = -0.4 + r() * 0.8;
+        const s = r() < 0.5 ? -1 : 1;
+        strokes.push([
+          [0, y],
+          [s * (0.3 + r() * 0.2), y + (r() - 0.5) * 0.6],
+        ]);
+      }
+      return strokes;
+    });
+  }
+  return glyphs.v;
+}
 
-/** A drip-sand tower: a slightly tapered column with bucket-mould rings and a crenellated top. */
-function towerPath(b: { x: number; y: number; w: number; h: number }, cren = 3): PathFn {
-  return (c) => {
-    c.beginPath();
-    const tp = 3;
-    c.moveTo(b.x, b.y + b.h);
-    c.lineTo(b.x + tp, b.y + 6);
-    const cw = (b.w - tp * 2) / (cren * 2 - 1);
-    for (let i = 0; i < cren * 2 - 1; i++) {
-      const xx = b.x + tp + i * cw;
-      const up = i % 2 === 0;
-      c.lineTo(xx, up ? b.y : b.y + 6);
-      c.lineTo(xx + cw, up ? b.y : b.y + 6);
+/** A rune at its place round the ring, lying in the floor: each of its strokes, as points on the card, to `path`. */
+function rune(i: number, path: (pts: [number, number][]) => void): void {
+  const a = RUNES[i];
+  const g = glyphsOf()[i];
+  const mid = RAD * 0.9;
+  // (its frame on the floor: along the ring and across it, in world units)
+  for (const s of g) {
+    const pts = s.map(([u, v]): [number, number] => {
+      const rr = mid + v * 0.16;
+      const aa = a + u * 0.08;
+      return ground(Math.cos(aa) * rr, Z0 + Math.sin(aa) * rr);
+    });
+    path(pts);
+  }
+}
+
+/** The ring (two circles cut in the floor) and the six-pointed star between the feet, as paths on the card. */
+function ringPath(c: Ctx, r = RAD): void {
+  c.beginPath();
+  for (let i = 0; i <= 72; i++) {
+    const [x, y] = onRing((i / 72) * TAU, r);
+    if (i) c.lineTo(x, y);
+    else c.moveTo(x, y);
+  }
+  c.closePath();
+}
+function starPath(c: Ctx): void {
+  c.beginPath();
+  for (const k of [0, 1]) {
+    for (let i = 0; i <= 3; i++) {
+      const [x, y] = onRing(CULT[(k + i * 2) % 6].rune, RAD * 0.72);
+      if (i) c.lineTo(x, y);
+      else c.moveTo(x, y);
     }
-    c.lineTo(b.x + b.w - tp, b.y + 6);
-    // (its sides a little lumpy, as packed sand is)
-    for (let y = b.y + 10; y < b.y + b.h; y += 7) c.lineTo(b.x + b.w - tp * (1 - (y - b.y) / b.h) + Math.sin(y * 1.3 + b.x) * 0.9, y);
-    c.lineTo(b.x + b.w, b.y + b.h);
-    for (let y = b.y + b.h - 4; y > b.y + 8; y -= 7) c.lineTo(b.x + tp * (1 - (y - b.y) / b.h) + Math.sin(y * 1.7 + b.w) * 0.9, y);
-    c.closePath();
-  };
+  }
 }
 
-/** Sand modelled: its form lit from behind (the sun low beyond it, so its faces towards us in the sky's cool light, a
- *  hot rim along its top and its left), bucket rings, grains. */
-function sandSolid(ctx: Ctx, path: PathFn, b: { x: number; y: number; w: number; h: number }, r: R): void {
-  solid(ctx, path, b, SANDMAT, '#c89a70', { form: 0.6, line: 1.1, ink: '#6a3a3a' });
-  ctx.save();
-  path(ctx);
-  ctx.clip();
-  // round: a column of sand turning from the sun on its left into the shade on its right
-  const hg = ctx.createLinearGradient(b.x, 0, b.x + b.w, 0);
-  hg.addColorStop(0, rgba('#ffc890', 0.3));
-  hg.addColorStop(0.35, rgba('#ffc890', 0));
-  hg.addColorStop(0.7, rgba('#4a2a4a', 0.12));
-  hg.addColorStop(1, rgba('#3a1a3a', 0.4));
-  ctx.fillStyle = hg;
-  ctx.fillRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4);
-  // the cool front (backlit), warm along the top
-  const g = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
-  g.addColorStop(0, rgba('#ffc890', 0.35));
-  g.addColorStop(0.25, rgba('#8a6a8a', 0.12));
-  g.addColorStop(1, rgba('#5a3a5a', 0.3));
-  ctx.fillStyle = g;
-  ctx.fillRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4);
-  // bucket rings: a shadowed groove and a lit lip, every so often
-  for (let y = b.y + 14; y < b.y + b.h - 4; y += 11 + r() * 4) {
-    ctx.strokeStyle = rgba('#4a2a3a', 0.35);
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(b.x, y);
-    ctx.quadraticCurveTo(b.x + b.w / 2, y + 2.5, b.x + b.w, y);
-    ctx.stroke();
-    ctx.strokeStyle = rgba('#ffd8a8', 0.35);
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(b.x, y - 1.4);
-    ctx.quadraticCurveTo(b.x + b.w / 2, y + 1.1, b.x + b.w, y - 1.4);
-    ctx.stroke();
+function floor(ctx: Ctx, r: R): void {
+  const box = { x: 0, y: WALL_Y - 2, w: W, h: H - WALL_Y + 2 };
+  surface(ctx, r, box, '#3a3036', { warm: '#6a4a3a', cool: '#1a1420', cells: 4, mottle: 0.45, strokes: 0.15, grain: 0.3, seed: 9 });
+  // the flagstones: courses across the floor, each stone a little turned and coloured its own way, the joints dark
+  const S = 0.78;
+  for (let zi = 0; zi < 40; zi++) {
+    const z0 = 1 + zi * S * 0.7;
+    const z1 = z0 + S * 0.7;
+    if (z0 > WALL_Z) break;
+    const off = (zi % 2) * 0.4;
+    for (let xi = -14; xi < 14; xi++) {
+      const x0 = (xi + off) * S + (r() - 0.5) * 0.06;
+      const x1 = x0 + S * (0.9 + r() * 0.2);
+      const q = [ground(x0, z0), ground(x1, z0), ground(x1, Math.min(z1, WALL_Z)), ground(x0, Math.min(z1, WALL_Z))];
+      if (q[1][0] < -40 || q[0][0] > W + 40) continue;
+      const v = r();
+      ctx.fillStyle = rgba(v < 0.5 ? '#0a060c' : '#8a6a5a', Math.abs(v - 0.5) * 0.36);
+      ctx.beginPath();
+      q.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.fill();
+      // (each stone a little dished: worn in its middle, its edges standing proud)
+      const sg = ctx.createLinearGradient(0, q[0][1], 0, q[2][1]);
+      sg.addColorStop(0, rgba('#000000', 0.18));
+      sg.addColorStop(0.5, rgba('#000000', 0));
+      sg.addColorStop(1, rgba('#d0a080', 0.06));
+      ctx.fillStyle = sg;
+      ctx.fill();
+      // now and then a crack across a near stone
+      if (z0 < 4 && r() < 0.35) {
+        const cx0 = q[0][0] + (q[1][0] - q[0][0]) * (0.2 + r() * 0.6);
+        crack(ctx, r, cx0, (q[0][1] + q[2][1]) / 2, (r() - 0.5) * 0.8 + (r() < 0.5 ? 0 : Math.PI), (q[1][0] - q[0][0]) * 0.3, { a: 0.5, w: 1.6 });
+      }
+      ctx.strokeStyle = rgba('#06040a', 0.55);
+      ctx.lineWidth = Math.max(0.5, 3.2 / z0);
+      ctx.stroke();
+      // (the near edge of each stone catching the light)
+      ctx.strokeStyle = rgba('#c09070', 0.08);
+      ctx.lineWidth = Math.max(0.4, 1.6 / z0);
+      ctx.beginPath();
+      ctx.moveTo(q[0][0], q[0][1] - 1);
+      ctx.lineTo(q[1][0], q[1][1] - 1);
+      ctx.stroke();
+    }
   }
-  // grains: specks of light and dark
-  for (let i = 0; i < (b.w * b.h) / 18; i++) {
-    ctx.fillStyle = r() < 0.5 ? rgba('#fff0d0', 0.3) : rgba('#4a2a3a', 0.25);
-    ctx.fillRect(b.x + r() * b.w, b.y + r() * b.h, 0.9, 0.9);
-  }
-  ctx.restore();
-  // the sun's rim: hot gold along its left and top edges
+  texture(ctx, 'stone', (m) => m.fillRect(box.x, box.y, box.w, box.h), box, { scale: 90, alpha: 0.75 });
+  bump(ctx, 'stone', (m) => m.fillRect(box.x, box.y, box.w, box.h), box, { scale: 90, alpha: 0.55, light: [0, -1] });
+  // the torches' light falling on the floor below them, the near floor falling into the dark
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = rgba('#ffc070', 0.5);
-  ctx.lineWidth = 1.6;
-  path(ctx);
-  ctx.clip();
-  ctx.translate(1.2, 1.4);
-  path(ctx);
-  ctx.stroke();
+  for (const [x] of TORCHES) {
+    ctx.save();
+    ctx.translate(x, WALL_Y + 22);
+    ctx.scale(2.6, 0.5);
+    glowFast(ctx, 0, 0, 60, '#ff8a3a', 0.18);
+    ctx.restore();
+  }
   ctx.restore();
+  const ng = ctx.createLinearGradient(0, 320, 0, H);
+  ng.addColorStop(0, rgba('#05030a', 0));
+  ng.addColorStop(1, rgba('#05030a', 0.7));
+  ctx.fillStyle = ng;
+  ctx.fillRect(0, 320, W, H - 320);
+  // the circle cut into the floor: its two rings, the star, the runes: grooves, dark, a lit lip on the far side
+  const groove = (path: (c: Ctx) => void, wdt: number) => {
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = rgba('#05030a', 0.85);
+    ctx.lineWidth = wdt;
+    path(ctx);
+    ctx.stroke();
+    ctx.translate(0, 1.2);
+    ctx.strokeStyle = rgba('#b08868', 0.22);
+    ctx.lineWidth = wdt * 0.45;
+    path(ctx);
+    ctx.stroke();
+    ctx.restore();
+  };
+  groove((c) => ringPath(c, RAD), 3.4);
+  groove((c) => ringPath(c, RAD * 0.72), 2.2);
+  groove(starPath, 1.8);
+  for (let i = 0; i < RUNES.length; i++) {
+    groove((c) => {
+      c.beginPath();
+      rune(i, (pts) => pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))));
+    }, 2.4);
+  }
+  // old wax and soot inside the ring: the rite has been done here before
+  for (let i = 0; i < 9; i++) {
+    const a = r() * TAU;
+    const [x, y] = onRing(a, RAD * (0.3 + r() * 0.5));
+    ctx.fillStyle = rgba('#0a0608', 0.25);
+    ctx.beginPath();
+    ctx.ellipse(x, y, 10 + r() * 14, 3 + r() * 3, 0, 0, TAU);
+    ctx.fill();
+  }
 }
 
-/** The castle without its turrets' tops (they're broken off; the live code grows them back), painted once. */
-const castleC = C.slot<{ c: HTMLCanvasElement; box: { x: number; y: number; w: number; h: number } }>();
-function castleImg(): { c: HTMLCanvasElement; box: { x: number; y: number; w: number; h: number } } {
-  if (castleC.v) return castleC.v;
-  const box = { x: CASTLE.x - CASTLE.w * 0.5 - 30, y: CASTLE.y - 200, w: CASTLE.w + 60, h: 214 };
-  const [c, x] = makeCanvas(box.w, box.h);
-  x.translate(-box.x, -box.y);
-  const r = rng(31);
-  // its shadow on the sand, long towards us
-  groundShadow(x, CASTLE.x + 10, CASTLE.y + 4, CASTLE.w * 0.6, 8, 0.6, '#3a2030', 1.2);
-  // (its foot darker where the damp sand wicks up into it)
-  x.fillStyle = rgba('#3a2030', 0.35);
-  x.beginPath();
-  x.ellipse(CASTLE.x, CASTLE.y, CASTLE.w * 0.56, 5, 0, 0, Math.PI * 2);
-  x.fill();
-  // the turrets' stumps (broken: ragged tops), the wall, the keep
-  for (const t of [CB.tl, CB.tr]) {
-    const stump = { x: t.x, y: t.y + TOP_H, w: t.w, h: t.h - TOP_H };
-    sandSolid(x, stumpPath(stump), stump, r);
-  }
-  sandSolid(x, towerPath(CB.wall, 5), CB.wall, r);
-  sandSolid(x, towerPath(CB.keep, 3), CB.keep, r);
-  // the gate: a dark arch
-  x.fillStyle = '#3a2030';
-  x.beginPath();
-  x.moveTo(CASTLE.x - 9, CASTLE.y);
-  x.lineTo(CASTLE.x - 9, CASTLE.y - 14);
-  x.arc(CASTLE.x, CASTLE.y - 14, 9, Math.PI, 0);
-  x.lineTo(CASTLE.x + 9, CASTLE.y);
-  x.fill();
-  // drip-sand blobs down the keep's corners, a few shells pressed in
-  for (let i = 0; i < 10; i++) {
-    const side = i % 2 ? 1 : -1;
-    const yy = CB.keep.y + 10 + r() * 50;
-    x.fillStyle = mix('#c89a70', '#ffc890', r() * 0.4);
-    x.beginPath();
-    x.ellipse(CASTLE.x + side * 24, yy, 3.5, 4.5, 0, 0, Math.PI * 2);
-    x.fill();
-  }
-  for (const [sx, sy] of [
-    [CASTLE.x - 40, CASTLE.y - 16],
-    [CASTLE.x + 44, CASTLE.y - 20],
-    [CASTLE.x + 6, CASTLE.y - 52],
-  ]) {
-    x.fillStyle = '#f4e0d0';
-    x.beginPath();
-    x.ellipse(sx, sy, 3, 2.2, 0.3, 0, Math.PI * 2);
-    x.fill();
-    x.strokeStyle = rgba('#a87a7a', 0.6);
-    x.lineWidth = 0.6;
-    x.stroke();
-  }
-  // the flagpole (a stick of driftwood) on the keep; the flag is the live code's (it flutters)
-  x.strokeStyle = '#6a4a3a';
-  x.lineWidth = 2;
-  x.beginPath();
-  x.moveTo(CASTLE.x + 2, CB.keep.y + 2);
-  x.lineTo(CASTLE.x + 3, CB.keep.y - 44);
-  x.stroke();
-  return (castleC.v = { c, box });
-}
+// ——— the feet: the game's roster feet, lit by the circle in front of them and the torches behind ———
 
-/** A turret's broken stump: ragged across the top. */
-function stumpPath(b: { x: number; y: number; w: number; h: number }): PathFn {
-  return (c) => {
-    c.beginPath();
-    c.moveTo(b.x, b.y + b.h);
-    c.lineTo(b.x + 1, b.y + 5);
-    c.lineTo(b.x + b.w * 0.25, b.y + 1);
-    c.lineTo(b.x + b.w * 0.45, b.y + 6);
-    c.lineTo(b.x + b.w * 0.7, b.y);
-    c.lineTo(b.x + b.w - 1, b.y + 4);
-    c.lineTo(b.x + b.w, b.y + b.h);
-    c.closePath();
+function lightOf(c: Cultist): FootLight {
+  return {
+    key: { from: [c.toward * (c.near ? 0.9 : 0.4), c.near ? -0.1 : 0.7], lit: '#ffc8b0', shade: '#5a4a78' },
+    bounce: { col: '#ff4a3a', a: c.near ? 0.32 : 0.28, h: 0.45 },
+    rims: [{ from: [-c.toward * 0.6, -0.8], col: '#ffb060', w: c.near ? 5 : 3, soft: 1.5, a: 0.7 }],
+    // (its leg goes up inside the robe: gone above the hem)
+    fade: [300, 250],
   };
 }
 
-/** A turret's top (the part that grows back), painted once a side; its foot at the stump's top. */
-const topsC = C.map<number, HTMLCanvasElement>();
-function topImg(i: number): HTMLCanvasElement {
-  const got = topsC.get(i);
+const feet = C.map<string, LitFoot>();
+const footKey = (i: number, st: 'rest' | 'stomp') => `${i}:${st}`;
+function* footSteps(i: number, st: 'rest' | 'stomp'): Generator<void, LitFoot> {
+  const k = footKey(i, st);
+  const got = feet.get(k);
   if (got) return got;
-  const t = i ? CB.tr : CB.tl;
-  const b = { x: t.x, y: t.y, w: t.w, h: TOP_H + 6 };
-  const [c, x] = makeCanvas(b.w + 4, b.h + 2);
-  x.translate(-b.x + 2, -b.y + 1);
-  sandSolid(x, towerPath(b, 2), b, rng(40 + i));
-  // (fresh sand: darker, wet, glinting)
-  x.globalCompositeOperation = 'source-atop';
-  x.fillStyle = rgba('#5a3a3a', 0.18);
-  x.fillRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4);
-  topsC.set(i, c);
-  return c;
-}
-
-// ——— the foot ———
-
-/** The sunset behind him: his front in the sky's cool violet, a hot gold rim along his edges facing the sun (left and
- *  top), the wet sand's warm light coming up under his toes. */
-const LIGHT_SUNSET: FootLight = {
-  key: { from: [-0.6, -0.8], lit: '#fff0e0', shade: '#c0b0d4' },
-  bounce: { col: '#ff9a6a', a: 0.25, h: 0.35 },
-  rims: [
-    { from: [-0.75, -0.65], col: '#ffc070', w: 7, soft: 2.5, a: 1 },
-    { from: [-1, 0], col: '#ffd8a0', w: 3, soft: 1, a: 0.6 },
-    { from: [0.8, -0.5], col: '#ff9a8a', w: 3, soft: 1.5, a: 0.4 },
-  ],
-  fade: [560, 420],
-};
-const feetC = C.map<string, LitFoot>();
-function* footSteps(key: 'rest' | 'flinch'): Generator<void, LitFoot> {
-  const got = feetC.get(key);
-  if (got) return got;
-  const f = yield* litFootSteps(FOOT_ID, STANCES[key].pose, FOOT.w, { leg: 320, light: LIGHT_SUNSET });
-  // (in the surf: the sea's teal over the very foot of it, where the water stands round his toes)
-  const g = f.canvas.getContext('2d')!;
-  g.globalCompositeOperation = 'source-atop';
-  const wg = g.createLinearGradient(0, f.oy - 3 * f.k, 0, f.oy + 4 * f.k);
-  wg.addColorStop(0, rgba('#5ab8a8', 0));
-  wg.addColorStop(0.5, rgba('#5ab8a8', 0.3));
-  wg.addColorStop(1, rgba('#2a6a78', 0.6));
-  g.fillStyle = wg;
-  g.fillRect(0, f.oy - 3 * f.k, f.canvas.width, 10 * f.k);
-  // (the toes caught warm by the low sun and the sky behind them: lifted off the water)
-  const tg = g.createLinearGradient(0, f.oy - FOOT.w * 0.34 * f.k, 0, f.oy - 2 * f.k);
-  tg.addColorStop(0, rgba('#ffd8b0', 0));
-  tg.addColorStop(0.6, rgba('#ffd8b0', 0.22));
-  tg.addColorStop(1, rgba('#ffd8b0', 0));
-  g.fillStyle = tg;
-  g.fillRect(0, f.oy - FOOT.w * 0.34 * f.k, f.canvas.width, FOOT.w * 0.34 * f.k);
-  g.globalCompositeOperation = 'source-over';
-  feetC.set(key, f);
+  const c = CULT[i];
+  const f = yield* litFootSteps(c.id, STANCES[st].pose, c.w, { leg: 50, light: lightOf(c), flip: c.toward < 0 && c.near });
+  feet.set(k, f);
   return f;
 }
-function footOf(key: 'rest' | 'flinch'): LitFoot {
-  const g = footSteps(key);
+function footOf(i: number, st: 'rest' | 'stomp'): LitFoot {
+  const g = footSteps(i, st);
   let r = g.next();
   while (!r.done) r = g.next();
   return r.value;
 }
-const footRest = () => footOf('rest');
 
-// ——— the wave, the spray, the foam, the shield ———
-
-/** The swell rising behind him (0 … 1) and how far its lip has curled over (0 … 1); 0 after it breaks. */
-function swellAt(t: number): { h: number; curl: number } {
-  if (t < T.swell0 || t >= T.hit + 0.25) return { h: 0, curl: 0 };
-  if (t < T.hit) return { h: sstep(T.swell0, T.crest, t) * (0.85 + 0.15 * sstep(T.crest, T.hit, t)), curl: sstep(T.crest - 0.3, T.hit, t) };
-  // (collapsing into the spray)
-  return { h: 1 - sstep(T.hit, T.hit + 0.25, t), curl: 1 };
-}
-
-/** The swell: a hump of water behind the foot, lit through gold by the sun behind it, its lip white. */
-function swell(ctx: Ctx, t: number): void {
-  const s = swellAt(t);
-  if (s.h <= 0.01) return;
-  const x0 = -10;
-  const x1 = W + 10;
-  const peakX = FOOT.x + 10;
-  // (it comes in from out in the bay: its foot moving in to the shore as it rises)
-  const come = sstep(T.swell0, T.hit, t);
-  const base = HZ + 26 + (SHORE + 2 - HZ - 26) * come;
-  const top = base - 6 - s.h * 120;
-  // (a wall of water across the bay, highest where it meets his foot; its top a little uneven)
-  const yAt = (x: number) => base - (base - top) * (0.55 + 0.45 * Math.exp(-(((x - peakX) / 170) ** 2))) + Math.sin(x * 0.045 + t * 3) * 3 * s.h;
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(x0, base);
-  for (let x = x0; x <= x1; x += 8) ctx.lineTo(x, yAt(x));
-  ctx.lineTo(x1, base);
-  ctx.closePath();
-  const g = ctx.createLinearGradient(0, top, 0, base);
-  g.addColorStop(0, '#9ad8c0');
-  g.addColorStop(0.25, '#4ab0a0');
-  g.addColorStop(0.7, '#2a6a78');
-  g.addColorStop(1, '#3a5068');
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.clip();
-  // the sun through it: a gold glow inside the crest, its face streaked
-  ctx.globalCompositeOperation = 'lighter';
-  glowFast(ctx, SUN.x + 40, top + 30, 140, '#ffb060', 0.35 * s.h);
-  for (let i = 0; i < 9; i++) {
-    const xx = x0 + ((i + 0.5) / 9) * (x1 - x0) + Math.sin(t * w(3) + i) * 6;
-    ctx.strokeStyle = rgba('#d8fff0', 0.12);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(xx, yAt(xx) + 4);
-    ctx.quadraticCurveTo(xx + 8, (yAt(xx) + base) / 2, xx - 4, base);
-    ctx.stroke();
-  }
-  ctx.restore();
-  // the curl: near his foot the lip is thrown forward over a tube of shadow, its face lit through
-  if (s.curl > 0.05) {
-    const reach = 22 * s.curl;
-    const span = 200;
-    ctx.save();
-    ctx.beginPath();
-    for (let x = peakX - span; x <= peakX + span; x += 6) {
-      ctx.lineTo(x, yAt(x) + 2);
-    }
-    for (let x = peakX + span; x >= peakX - span; x -= 6) {
-      const k = Math.exp(-(((x - peakX) / (span * 0.55)) ** 2));
-      ctx.lineTo(x, yAt(x) + 4 + reach * k * 1.6);
-    }
-    ctx.closePath();
-    const lg = ctx.createLinearGradient(0, top, 0, top + reach * 2 + 20);
-    lg.addColorStop(0, '#bff0e0');
-    lg.addColorStop(0.5, '#5ac0b0');
-    lg.addColorStop(1, '#1e5a68');
-    ctx.fillStyle = lg;
-    ctx.fill();
-    // the tube's shadow under the lip
-    ctx.beginPath();
-    for (let x = peakX - span * 0.8; x <= peakX + span * 0.8; x += 6) {
-      const k = Math.exp(-(((x - peakX) / (span * 0.45)) ** 2));
-      ctx.lineTo(x, yAt(x) + 4 + reach * k * 1.6);
-    }
-    for (let x = peakX + span * 0.8; x >= peakX - span * 0.8; x -= 6) {
-      const k = Math.exp(-(((x - peakX) / (span * 0.45)) ** 2));
-      ctx.lineTo(x, yAt(x) + 6 + reach * k * 2.6);
-    }
-    ctx.closePath();
-    ctx.fillStyle = rgba('#0a2a34', 0.55 * s.curl);
-    ctx.fill();
-    // foam along the lip's falling edge
-    ctx.strokeStyle = rgba('#ffffff', 0.85);
-    ctx.lineWidth = 2.5 + s.curl * 2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (let x = peakX - span; x <= peakX + span; x += 6) {
-      const k = Math.exp(-(((x - peakX) / (span * 0.55)) ** 2));
-      const y = yAt(x) + 4 + reach * k * 1.6 + Math.sin(x * 0.2) * 1.2;
-      x === peakX - span ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
-  // its lip: a band of white water along the top, thicker as it curls over; spray blown back off it
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (const [lw, col, al, dy] of [
-    [4 + s.curl * 12, '#e8fff8', 0.45, 2 + s.curl * 5],
-    [2 + s.curl * 6, '#ffffff', 0.85, s.curl * 3],
-  ] as const) {
-    ctx.strokeStyle = rgba(col, al);
-    ctx.lineWidth = lw;
-    ctx.beginPath();
-    for (let x = x0; x <= x1; x += 10) (x === x0 ? ctx.moveTo(x, yAt(x) + dy) : ctx.lineTo(x, yAt(x) + dy));
-    ctx.stroke();
-  }
-  const sp = splashImg();
-  ctx.globalAlpha = 0.5 * s.curl;
-  for (let i = 0; i < 8; i++) {
-    const x = 30 + i * 72 + Math.sin(i * 3.1) * 20;
-    const ss = 30 + (i % 3) * 10;
-    ctx.drawImage(sp, x - ss / 2, yAt(x) - ss * 0.75, ss, ss * 0.7);
-  }
-  ctx.restore();
-}
-
-/** A splash of white water (painted once): a heap of soft foam blobs, the sun's gold on its left, the sea's teal in
- *  its shade low on the right. */
-const splashC = C.slot<HTMLCanvasElement>();
-function splashImg(): HTMLCanvasElement {
-  if (splashC.v) return splashC.v;
-  const S = 128;
-  const [c, x] = makeCanvas(S, S);
-  const r = rng(55);
-  for (let i = 0; i < 30; i++) {
-    const a = r() * Math.PI * 2;
-    const d = Math.sqrt(r()) * S * 0.24;
-    const bx = S / 2 + Math.cos(a) * d;
-    const by = S / 2 + Math.sin(a) * d * 0.85;
-    const br = S * (0.12 + r() * 0.14);
-    const g = x.createRadialGradient(bx - br * 0.3, by - br * 0.3, 0, bx, by, br);
-    g.addColorStop(0, rgba('#ffffff', 0.55));
-    g.addColorStop(0.5, rgba('#f4fbff', 0.35));
-    g.addColorStop(1, rgba('#e0f4f8', 0));
-    x.fillStyle = g;
-    x.fillRect(bx - br, by - br, br * 2, br * 2);
-  }
-  x.globalCompositeOperation = 'source-atop';
-  const lg = x.createLinearGradient(0, 0, S, S);
-  lg.addColorStop(0, rgba('#ffc078', 0.45));
-  lg.addColorStop(0.5, rgba('#ffffff', 0));
-  lg.addColorStop(1, rgba('#4a8a9a', 0.45));
-  x.fillStyle = lg;
-  x.fillRect(0, 0, S, S);
-  // (softened: spray, not cotton wool)
-  const [o, ox] = makeCanvas(S, S);
-  ox.filter = 'blur(2px)';
-  ox.drawImage(c, 0, 0);
-  return (splashC.v = o);
-}
-
-/** The spray: a burst off the back of his foot at the hit, up and over, falling; droplets thrown towards the castle
- *  and the other way. */
-function spray(ctx: Ctx, t: number): void {
-  const u = t - T.hit;
-  if (u < 0 || u > 1.6) return;
-  const B = billows('#fff6ec');
-  const Bw = billows('#ffc89a');
-  const SP = splashImg();
-  const k = sat(u / 1.6);
-  const a = (1 - k) ** 1.2;
-  // the burst: a wall of white water thrown up off the back of his foot, towering over him, fanning out, then falling
-  // back as it thins; lit gold on its sunward side, the sun through its thin edges
-  for (let i = 0; i < 26; i++) {
-    const ang = -Math.PI / 2 + (i - 12.5) * 0.1;
-    const sp = 150 + (i % 3) * 40;
-    const rise = Math.sqrt(sat(u / 0.6));
-    const dist = sp * rise * (0.35 + ((i * 7) % 5) * 0.16);
-    const x = FOOT.x + 6 + Math.cos(ang) * dist * 1.1;
-    const y = FOOT.y - 110 + Math.sin(ang) * dist * 0.75 + u * u * 90;
-    const s = (54 + (i % 5) * 14) * (0.55 + k * 0.8);
-    ctx.globalAlpha = a * 0.95;
-    ctx.drawImage(SP, x - s / 2, y - s / 2, s, s);
-    ctx.globalAlpha = a * 0.6;
-    ctx.drawImage(B[(i + 3) % B.length], x - s * 0.35, y - s * 0.4, s * 0.7, s * 0.7);
-    ctx.globalAlpha = a * 0.5;
-    ctx.drawImage(Bw[(i + 2) % Bw.length], x - s / 2 - s * 0.18, y - s / 2, s * 0.8, s * 0.8);
-  }
-  ctx.globalAlpha = 1;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  glowFast(ctx, FOOT.x - 20, FOOT.y - 170, 130, '#ffc080', 0.25 * a);
-  ctx.restore();
-  // droplets: arcs out of the burst, lit gold on their sunward side
-  const r = rng(77);
-  for (let i = 0; i < 46; i++) {
-    const left = i % 3 !== 0;
-    const vx = (left ? -1 : 1) * (90 + r() * 160);
-    const vy = -(160 + r() * 140);
-    const d0 = r() * 0.15;
-    const uu = u - d0;
-    if (uu < 0) continue;
-    const x = FOOT.x + (r() - 0.5) * 60 + vx * uu;
-    const y = FOOT.y - 150 + vy * uu + 300 * uu * uu;
-    if (left && shieldHit(x, y)) continue;
-    const s = 1.2 + r() * 2.2;
-    // (a streak along its flight, its head bright)
-    const vyNow = vy + 600 * uu;
-    ctx.strokeStyle = rgba('#fff4e0', 0.6 * a);
-    ctx.lineWidth = s;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x - vx * 0.03, y - vyNow * 0.03);
-    ctx.lineTo(x, y);
-    ctx.stroke();
-  }
-}
-
-/** The shield: a dome of light over the castle. */
-const DOME = { x: CASTLE.x, y: CASTLE.y, rx: CASTLE.w * 0.66, ry: 180 };
-function shieldHit(x: number, y: number): boolean {
-  const dx = (x - DOME.x) / DOME.rx;
-  const dy = (y - DOME.y) / DOME.ry;
-  return y < DOME.y && dx * dx + dy * dy < 1;
-}
-
-/** The dome flaring where the spray strikes it: its rim of light, rings running out from each hit, a shimmer over it. */
-function shield(ctx: Ctx, t: number): void {
-  if (t < T.shield0 || t > T.shield1) return;
-  const k = (t - T.shield0) / (T.shield1 - T.shield0);
-  const a = Math.sin(k * Math.PI) ** 0.7;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  // the dome's edge: an arc of light, brightest on the sea side where the spray hits
-  for (const [lw, al] of [
-    [16, 0.1],
-    [7, 0.2],
-    [2.4, 0.6],
-  ] as const) {
-    const g = ctx.createLinearGradient(DOME.x + DOME.rx, 0, DOME.x - DOME.rx, 0);
-    g.addColorStop(0, rgba('#bff6ff', al * a));
-    g.addColorStop(1, rgba('#ffd890', al * a * 0.4));
-    ctx.strokeStyle = g;
-    ctx.lineWidth = lw;
-    ctx.beginPath();
-    ctx.ellipse(DOME.x, DOME.y, DOME.rx, DOME.ry, 0, Math.PI, Math.PI * 2);
-    ctx.stroke();
-  }
-  // its face: a faint sheen, scanned by a band of light running over it
-  ctx.beginPath();
-  ctx.ellipse(DOME.x, DOME.y, DOME.rx, DOME.ry, 0, Math.PI, Math.PI * 2);
-  ctx.closePath();
-  ctx.clip();
-  const bandX = DOME.x + DOME.rx - k * DOME.rx * 2.2;
-  const bg = ctx.createLinearGradient(bandX - 30, 0, bandX + 30, 0);
-  bg.addColorStop(0, rgba('#bff6ff', 0));
-  bg.addColorStop(0.5, rgba('#dffaff', 0.22 * a));
-  bg.addColorStop(1, rgba('#bff6ff', 0));
-  ctx.fillStyle = bg;
-  ctx.fillRect(DOME.x - DOME.rx, DOME.y - DOME.ry, DOME.rx * 2, DOME.ry);
-  ctx.fillStyle = rgba('#a8e8ff', 0.06 * a);
-  ctx.fillRect(DOME.x - DOME.rx, DOME.y - DOME.ry, DOME.rx * 2, DOME.ry);
-  ctx.restore();
-  // rings where the drops strike it (on its sea side)
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 6; i++) {
-    const th = Math.PI * (1.55 + i * 0.07);
-    const hx = DOME.x + Math.cos(th) * DOME.rx;
-    const hy = DOME.y + Math.sin(th) * DOME.ry;
-    const tt = (t - T.shield0 - i * 0.1) / 0.45;
-    if (tt < 0 || tt > 1) continue;
-    ctx.strokeStyle = rgba('#e8fcff', 0.6 * (1 - tt));
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(hx, hy, 6 + tt * 30, 3 + tt * 14, th + Math.PI / 2, 0, Math.PI * 2);
-    ctx.stroke();
-    glowFast(ctx, hx, hy, 16, '#ffffff', 0.6 * (1 - tt));
-  }
-  ctx.restore();
-}
-
-/** The foam: after the hit, a sheet of white water surging up the sand on both sides of his foot (stopped short on
- *  the castle's side), then sliding back. */
-function foam(ctx: Ctx, t: number, r0: number): void {
-  const u = t - T.hit;
-  if (u < 0 || t > T.back1) return;
-  const up = sstep(0, T.foamTop - T.hit, u);
-  const back = sstep(T.foamTop, T.back1, t);
-  const reach = up * (1 - back);
-  const a = 1 - sstep(T.back1 - 0.6, T.back1, t);
-  const r = rng(r0);
-  ctx.save();
-  // its edge: how far up the sand it runs at x (furthest beside his foot, short of the castle)
-  const edge = (x: number) => {
-    const nearFoot = Math.exp(-(((x - FOOT.x) / 200) ** 2));
-    const lee = x < FOOT.x - 60 ? sstep(FOOT.x - 60, CASTLE.x + 30, x) * 0.55 : 0;
-    return SHORE + reach * (24 + 64 * nearFoot) * (1 - lee) + Math.sin(x * 0.05 + t * 2) * 3;
+/** A foot's stamp at t: its lift (card units), its stance, the hem's flare (0…1), how long since it landed. */
+function stamp(i: number, t: number): { lift: number; down: boolean; flare: number; since: number; bow: number } {
+  const s = t - STAMP[i];
+  const c = CULT[i];
+  const up = sstep(-0.32, -0.1, s) * (1 - sstep(-0.08, 0, s));
+  const bow = sstep(T.bow0, T.bow0 + 0.4, t) * (1 - sstep(T.bow1 - 0.35, T.bow1, t));
+  return {
+    lift: up * c.w * 0.32,
+    down: s >= 0 && s < 0.28,
+    flare: s >= -0.05 && s < 0.7 ? sat(1 - s / 0.7) * (s < 0 ? 0.3 : 1) : up * 0.25,
+    since: s,
+    bow,
   };
-  // the sheet: thin water over the sand, the sky in it
-  ctx.beginPath();
-  ctx.moveTo(0, SHORE - 6);
-  for (let x = 0; x <= W; x += 8) ctx.lineTo(x, edge(x));
-  ctx.lineTo(W, SHORE - 6);
-  ctx.closePath();
-  const g = ctx.createLinearGradient(0, SHORE, 0, SHORE + 90);
-  g.addColorStop(0, rgba('#f4fff8', 0.7 * a));
-  g.addColorStop(1, rgba('#ffd8c0', 0.35 * a));
-  ctx.fillStyle = g;
-  ctx.fill();
-  // its lace: bubbles and bands, thickest at the edge
-  for (let i = 0; i < 70; i++) {
-    const x = r() * W;
-    const e = edge(x);
-    const y = SHORE + (e - SHORE) * (0.35 + r() * 0.65);
-    ctx.fillStyle = rgba('#ffffff', (0.4 + r() * 0.4) * a);
-    ctx.beginPath();
-    ctx.ellipse(x, y, 3 + r() * 6, 1 + r() * 1.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.strokeStyle = rgba('#ffffff', 0.75 * a);
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (let x = 0; x <= W; x += 8) (x ? ctx.lineTo(x, edge(x)) : ctx.moveTo(x, edge(x)));
-  ctx.stroke();
-  ctx.restore();
 }
 
-/** The swash at the sea's edge all the time: a lace line coming up and going back, twice a loop. */
-function swash(ctx: Ctx, t: number): void {
-  for (let n = 0; n < 2; n++) {
-    const ph = (((t / LOOP) * 2 + n * 0.5) % 1 + 1) % 1;
-    const up = Math.sin(ph * Math.PI);
-    const y0 = SHORE - 4 + up * 12;
-    ctx.strokeStyle = rgba('#fff4e6', 0.5 * up);
-    ctx.lineWidth = 1.6;
+/** Where a robe's hem and top fall for a foot whose sole is at `base`. */
+const hemOf = (c: Cultist, base: number) => base - c.w * 0.7;
+const robeTop = (c: Cultist, base: number) => hemOf(c, base) - c.w * (c.near ? 1.25 : 1.55);
+
+/** A robe gathered round a foot's leg: the cloth falls in folds out of the dark, is bound tight at the ankle by a cord
+ *  (its knot and ends hanging), and spills out below it in a short torn skirt over the top of the foot. Round like the
+ *  leg inside it (dark at both edges); the circle's red light catches the skirt and the edge that faces it, the
+ *  torches' rim the far edge. `flare` blows the skirt out as the foot stamps; `bow` leans it in. */
+function robeBody(ctx: Ctx, c: Cultist, x: number, base: number, flare: number, glow: number, bow: number): void {
+  const hemY = hemOf(c, base);
+  const top = robeTop(c, base);
+  const tieY = hemY - c.w * 0.2;
+  const hw = c.w * (0.4 + flare * 0.2);
+  const pw = c.w * 0.25;
+  const bw = c.w * 0.4;
+  const tw = c.w * 0.3;
+  const lean = bow * c.toward * c.w * 0.14;
+  const lx = (y: number) => lean * sat((tieY - y) / (tieY - top)) * 2;
+  const n = 9;
+  const r = rng(c.rune * 1000);
+  const tears = Array.from({ length: n * 2 + 1 }, (_, k) => (k % 2 ? 0.03 + r() * 0.06 : r() * 0.02));
+  const hemAt = (u: number, k: number) => hemY + tears[k] * c.w + Math.sin(u * Math.PI) * c.w * 0.04 - flare * c.w * 0.09 * Math.sin(u * Math.PI);
+  const midY = top + (tieY - top) * 0.55;
+  const body = (cx: Ctx) => {
+    cx.beginPath();
+    cx.moveTo(x - tw + lx(top), top);
+    cx.lineTo(x + tw + lx(top), top);
+    // down the right: out over the calf, in to the cord, out into the skirt
+    cx.bezierCurveTo(x + bw * 1.05 + lx(midY), midY, x + bw + lx(tieY - c.w * 0.3), tieY - c.w * 0.25, x + pw, tieY);
+    cx.quadraticCurveTo(x + hw * 0.8, tieY + c.w * 0.05, x + hw, hemAt(1, n * 2));
+    // the torn hem, right to left
+    for (let k = n * 2; k >= 0; k--) cx.lineTo(x - hw + (k / (n * 2)) * hw * 2, hemAt(k / (n * 2), k));
+    cx.quadraticCurveTo(x - hw * 0.8, tieY + c.w * 0.05, x - pw, tieY);
+    cx.bezierCurveTo(x - bw + lx(tieY - c.w * 0.3), tieY - c.w * 0.25, x - bw * 1.05 + lx(midY), midY, x - tw + lx(top), top);
+    cx.closePath();
+  };
+  const [r0, r1] = [x - hw - 8, x + hw + 8];
+  ctx.save();
+  body(ctx);
+  ctx.clip();
+  // round, like the leg in it: dark at both edges, the cloth's own colour down the middle
+  const g = ctx.createLinearGradient(r0, 0, r1, 0);
+  g.addColorStop(0, mix(c.robe, '#000000', 0.75));
+  g.addColorStop(0.36, mix(c.robe, '#5a3a4a', 0.12));
+  g.addColorStop(0.52, mix(c.robe, '#6a4a5a', 0.22));
+  g.addColorStop(1, mix(c.robe, '#000000', 0.8));
+  ctx.fillStyle = g;
+  ctx.fillRect(r0, top - 2, r1 - r0, hemY - top + c.w * 0.2);
+  // the folds above the cord: hanging out of the dark, drawn in to the binding
+  for (let k = -3; k <= 3; k++) {
+    const xb = x + (k / 3.6) * pw * 1.3;
+    const xt = x + (k / 3.6) * tw * 1.1 + lx(top);
+    const xm = x + (k / 3.6) * bw * 1.1 + lx(midY);
+    ctx.lineWidth = c.w * 0.06;
+    ctx.strokeStyle = rgba('#000000', 0.34);
     ctx.beginPath();
-    for (let x = 0; x <= W; x += 10) {
-      const y = y0 + Math.sin(x * 0.04 + n * 2) * 2.5;
-      x ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-    }
+    ctx.moveTo(xt, top);
+    ctx.quadraticCurveTo(xm, midY, xb, tieY);
+    ctx.stroke();
+    ctx.lineWidth = c.w * 0.018;
+    ctx.strokeStyle = rgba(mix(c.robe, '#ffb0a0', 0.5), 0.14);
+    ctx.beginPath();
+    ctx.moveTo(xt + c.w * 0.035, top);
+    ctx.quadraticCurveTo(xm + c.w * 0.035, midY, xb + c.w * 0.02, tieY);
     ctx.stroke();
   }
-}
-
-/** The turrets: how much of each top has grown back (0 … 1), slumping again at the loop's end. */
-function growAt(t: number, i: number): number {
-  const g0 = T.grow0 + i * 0.35;
-  const grown = sstep(g0, g0 + (T.grow1 - T.grow0) * 0.75, t);
-  const slump = sstep(T.slump0 + i * 0.15, LOOP, t);
-  return grown * (1 - slump);
-}
-
-/** The castle's live parts: the turrets' tops growing back out of a stream of sand, the flag. */
-function castleLive(ctx: Ctx, t: number, still = false): void {
-  for (let i = 0; i < 2; i++) {
-    const g = still ? 1 : growAt(t, i);
-    const tb = i ? CB.tr : CB.tl;
-    const img = topImg(i);
-    const yTop = tb.y - 1;
-    const hh = img.height;
-    if (g > 0.01) {
-      // (rising out of the stump: revealed from the bottom up, settling)
-      const vis = hh * g;
-      ctx.drawImage(img, 0, hh - vis, img.width, vis, tb.x - 2, yTop + TOP_H + 6 - vis + 1, img.width, vis);
-    }
-    // the stream of sand: grains spiralling up off the wet beach into the turret as it grows
-    const gr = sstep(T.grow0 + i * 0.35 - 0.3, T.grow0 + i * 0.35, t) * (1 - sstep(T.grow1 - 0.4 + i * 0.35, T.grow1 + i * 0.35, t));
-    if (!still && gr > 0.01) {
-      const r = rng(90 + i);
-      const cx = tb.x + tb.w / 2;
-      for (let j = 0; j < 30; j++) {
-        const ph = (r() + t * 0.9) % 1;
-        const sx = cx + (r() - 0.5) * 120;
-        const sy = CASTLE.y + 30 + r() * 50;
-        const ty = yTop + TOP_H - g * TOP_H;
-        const x = sx + (cx - sx) * ph + Math.sin(ph * 9 + j) * 8 * (1 - ph);
-        const y = sy + (ty - sy) * ph;
-        ctx.fillStyle = rgba(j % 4 ? '#ffd8a0' : '#ffffff', 0.8 * gr * Math.sin(ph * Math.PI));
-        ctx.fillRect(x, y, 1.6, 1.6);
-      }
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      glowFast(ctx, cx, yTop + TOP_H - g * TOP_H, 18, '#ffd890', 0.4 * gr);
-      ctx.restore();
-    }
-    // done: a glint on its top
-    const done = still ? 0 : sstep(T.grow1 - 0.2 + i * 0.35, T.grow1 + i * 0.35, t) * (1 - sstep(T.grow1 + 0.3 + i * 0.35, T.grow1 + 0.8 + i * 0.35, t));
-    if (done > 0.02) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      glowFast(ctx, tb.x + tb.w / 2, yTop + TOP_H * 0.5, 40, '#ffd070', 0.6 * done);
-      ctx.restore();
-      twinkle(ctx, tb.x + tb.w / 2 + 4, yTop + 2, 12 * done, done);
-    }
-    // the slump: fresh sand drying and sliding down its side
-    const sl = still ? 0 : sstep(T.slump0 + i * 0.15, LOOP, t);
-    if (sl > 0.02 && sl < 0.98) {
-      const r = rng(60 + i);
-      for (let j = 0; j < 24; j++) {
-        const x = tb.x + r() * tb.w;
-        const y = yTop + TOP_H - g * TOP_H + ((sl * 2 + r()) % 1) * 46;
-        ctx.fillStyle = rgba(j % 3 ? '#e8b880' : '#8a5a4a', 0.85 * Math.sin(sl * Math.PI));
-        ctx.fillRect(x, y, 2, 2);
-      }
-    }
-  }
-  // the flag: a pizza slice of cloth on the driftwood pole, fluttering in the onshore wind (lifting when the castle
-  // is whole)
-  const px = CASTLE.x + 3;
-  const py = CB.keep.y - 44;
-  const lift = still ? 1 : 0.55 + 0.45 * Math.min(growAt(t, 0), growAt(t, 1));
-  ctx.save();
-  ctx.translate(px, py);
-  const L = 46;
-  const pts: [number, number][] = [];
-  for (let i = 0; i <= 8; i++) {
-    const u = i / 8;
-    const wav = Math.sin(u * 5 - t * w(5)) * 3 * u;
-    pts.push([-u * L, u * (16 - lift * 10) + wav]);
-  }
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  pts.forEach(([x, y]) => ctx.lineTo(x, y));
-  for (let i = 8; i >= 0; i--) {
-    const u = i / 8;
-    const [x, y] = pts[i];
-    ctx.lineTo(x, y + 24 * (1 - u) + 1);
-  }
-  ctx.closePath();
-  ctx.fillStyle = '#ffc840';
-  ctx.fill();
-  ctx.save();
-  ctx.clip();
-  // the crust along the pole, pepperoni on the cheese, the sun through the cloth
-  ctx.fillStyle = '#c87a30';
-  ctx.fillRect(-4, -2, 6, 28);
-  ctx.fillStyle = '#c8302a';
-  for (const [u, dv] of [
-    [0.3, 7],
-    [0.55, 4],
-    [0.35, 13],
-  ]) {
-    const [x, y] = pts[Math.round(u * 8)];
+  // the skirt's folds below it, fanning out to the torn hem
+  for (let k = -4; k <= 4; k++) {
+    const xb = x + (k / 4.4) * hw;
+    const xt = x + (k / 4.4) * pw;
+    ctx.lineWidth = c.w * 0.04;
+    ctx.strokeStyle = rgba('#000000', 0.3);
     ctx.beginPath();
-    ctx.arc(x, y + dv, 2.6, 0, Math.PI * 2);
+    ctx.moveTo(xt, tieY);
+    ctx.lineTo(xb, hemY + c.w * 0.06);
+    ctx.stroke();
+  }
+  // the circle's light: up the skirt from below, and along the edge that faces it
+  ctx.globalCompositeOperation = 'lighter';
+  const vg = ctx.createLinearGradient(0, tieY - c.w * 0.3, 0, hemY + 4);
+  vg.addColorStop(0, rgba('#ff2a2a', 0));
+  vg.addColorStop(1, rgba('#ff3a2a', 0.06 + glow * 0.16));
+  ctx.fillStyle = vg;
+  ctx.fillRect(r0, tieY - c.w * 0.3, r1 - r0, c.w * 0.5);
+  const ex = c.toward > 0 ? r1 : r0;
+  const sg = ctx.createLinearGradient(ex, 0, ex - c.toward * hw, 0);
+  sg.addColorStop(0, rgba('#ff4a3a', 0.05 + glow * 0.12));
+  sg.addColorStop(1, rgba('#ff4a3a', 0));
+  ctx.fillStyle = sg;
+  ctx.fillRect(r0, top, r1 - r0, hemY - top + 10);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.restore();
+  // the cord: wound twice round the ankle, its knot on the side towards us, its ends hanging with a tassel
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const dy of [-c.w * 0.025, c.w * 0.025]) {
+    ctx.strokeStyle = '#2a1a10';
+    ctx.lineWidth = c.w * 0.045;
+    ctx.beginPath();
+    ctx.ellipse(x, tieY + dy, pw * 1.05, c.w * 0.03, 0, 0.1, Math.PI - 0.1);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#c8904a', 0.55);
+    ctx.lineWidth = c.w * 0.014;
+    ctx.beginPath();
+    ctx.ellipse(x, tieY + dy - c.w * 0.008, pw * 1.05, c.w * 0.03, 0, 0.5, Math.PI - 0.5);
+    ctx.stroke();
+  }
+  const kx = x + c.toward * pw * 0.45;
+  const ky = tieY + c.w * 0.03;
+  ctx.fillStyle = '#3a2414';
+  ctx.beginPath();
+  ctx.ellipse(kx, ky, c.w * 0.04, c.w * 0.03, 0, 0, TAU);
+  ctx.fill();
+  const sway = flare * c.toward * c.w * 0.06;
+  for (const [ox, len] of [
+    [-0.02, 0.22],
+    [0.02, 0.17],
+  ]) {
+    ctx.strokeStyle = '#2a1a10';
+    ctx.lineWidth = c.w * 0.022;
+    ctx.beginPath();
+    ctx.moveTo(kx, ky);
+    ctx.quadraticCurveTo(kx + ox * c.w + sway * 0.5, ky + len * c.w * 0.5, kx + ox * c.w * 2 + sway, ky + len * c.w);
+    ctx.stroke();
+    ctx.fillStyle = '#8a5a2a';
+    ctx.beginPath();
+    ctx.ellipse(kx + ox * c.w * 2 + sway, ky + len * c.w + c.w * 0.02, c.w * 0.018, c.w * 0.03, 0, 0, TAU);
     ctx.fill();
   }
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = rgba('#ff9a40', 0.25);
-  ctx.fillRect(-L, -4, L + 4, 28);
-  ctx.restore();
-  ctx.strokeStyle = rgba('#7a3a1a', 0.6);
-  ctx.lineWidth = 0.8;
+  // the torn hem catching the circle's light
+  ctx.strokeStyle = rgba('#ff7a5a', 0.22 + glow * 0.3);
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  for (let k = 0; k <= n * 2; k++) {
+    const hx = x - hw + (k / (n * 2)) * hw * 2;
+    if (k) ctx.lineTo(hx, hemAt(k / (n * 2), k) - 0.5);
+    else ctx.moveTo(hx, hemAt(0, 0) - 0.5);
+  }
+  ctx.stroke();
+  // the torches' rim down the far edge above the cord
+  ctx.strokeStyle = rgba('#ffb070', 0.32);
+  ctx.lineWidth = 1.4;
+  const sd = -c.toward;
+  ctx.beginPath();
+  ctx.moveTo(x + sd * tw + lx(top), top + (tieY - top) * 0.35);
+  ctx.bezierCurveTo(x + sd * bw * 1.05 + lx(midY), midY, x + sd * bw + lx(tieY - c.w * 0.3), tieY - c.w * 0.25, x + sd * pw, tieY - 2);
   ctx.stroke();
   ctx.restore();
 }
 
-/** The foot in the surf at time t: clenching as the wave hits, the water round his ankle. */
-function footLive(ctx: Ctx, t: number, still = false): void {
-  const hit = still ? 1 : sstep(T.hit - 0.08, T.hit, t) * (1 - sstep(T.hit + 0.7, T.hit + 1.2, t));
-  const f = hit > 0.5 && !still ? footOf('flinch') : footRest();
-  // shoved a touch towards us by the wave
-  const shove = hit * 3;
-  // (the trough behind his toes: darker water, so the toes stand out against it)
+const scratch = C.slot<[HTMLCanvasElement, Ctx]>();
+/** A robe (robeBody) painted on a scratch canvas at the scale the card is drawn at, its top faded out into the dark of
+ *  the chamber, and laid in. */
+function robe(ctx: Ctx, c: Cultist, x: number, base: number, flare: number, glow: number, bow: number): void {
+  const hemY = hemOf(c, base);
+  const top = robeTop(c, base);
+  const bx = x - c.w * 0.75;
+  const bw = c.w * 1.5;
+  const bh = hemY - top + c.w * 0.2;
+  const k = Math.abs(ctx.getTransform().a) || 1;
+  const pw = Math.ceil(bw * k);
+  const ph = Math.ceil(bh * k);
+  if (!scratch.v || scratch.v[0].width < pw || scratch.v[0].height < ph) scratch.v = makeCanvas(Math.max(pw, scratch.v?.[0].width ?? 0), Math.max(ph, scratch.v?.[0].height ?? 0));
+  const [sc, sx] = scratch.v;
+  sx.setTransform(1, 0, 0, 1, 0, 0);
+  sx.clearRect(0, 0, pw + 1, ph + 1);
+  sx.setTransform(k, 0, 0, k, -bx * k, -top * k);
+  robeBody(sx, c, x, base, flare, glow, bow);
+  // (up into the dark: the top fades out)
+  sx.globalCompositeOperation = 'destination-out';
+  const g = sx.createLinearGradient(0, top, 0, top + (hemY - top) * 0.8);
+  g.addColorStop(0, 'rgba(0,0,0,1)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  sx.fillStyle = g;
+  sx.fillRect(bx, top, bw, (hemY - top) * 0.8);
+  sx.globalCompositeOperation = 'source-over';
+  // the figure going up into the dark above its robe: a soft shadow rising off it
+  const dg = ctx.createLinearGradient(0, top - c.w * 0.8, 0, hemY);
+  dg.addColorStop(0, rgba('#05030a', 0));
+  dg.addColorStop(0.6, rgba('#05030a', 0.55));
+  dg.addColorStop(1, rgba('#05030a', 0.2));
   ctx.save();
-  ctx.translate(FOOT.x, FOOT.y - 4);
-  ctx.scale(1, 0.28);
-  const tr = ctx.createRadialGradient(0, 0, 4, 0, 0, FOOT.w * 0.75);
-  tr.addColorStop(0, rgba('#0e3a48', 0.55));
-  tr.addColorStop(1, rgba('#0e3a48', 0));
-  ctx.fillStyle = tr;
-  ctx.fillRect(-FOOT.w, -FOOT.w, FOOT.w * 2, FOOT.w * 2);
+  ctx.beginPath();
+  ctx.rect(x - c.w, top - c.w * 2, c.w * 2, hemY - top + c.w * 2 - c.w * 0.3);
+  ctx.clip();
+  ctx.fillStyle = dg;
+  ctx.beginPath();
+  ctx.ellipse(x, (top + hemY) / 2 - c.w * 0.3, c.w * 0.42, (hemY - top) / 2 + c.w * 0.6, 0, 0, TAU);
+  ctx.fill();
   ctx.restore();
-  // its shadow in the shallow water (the sun behind: towards us)
-  groundShadow(ctx, FOOT.x, FOOT.y + 4, FOOT.w * 0.5, 6, 0.45, '#2a1a2a', 1);
-  drawLitFoot(ctx, f, { tilt: hit * -0.04, sx: 1 + hit * 0.04, sy: 1 - hit * 0.06, lift: 0 }, FOOT.x, FOOT.y + shove, FOOT.w);
-  // after the hit: the sea running off him in streams down his foot, glinting
-  const run = still ? 0.6 : sstep(T.hit, T.hit + 0.2, t) * (1 - sstep(T.hit + 1.0, T.hit + 2.2, t));
-  if (run > 0.02) {
+  ctx.drawImage(sc, 0, 0, pw, ph, bx, top, pw / k, ph / k);
+}
+
+/** One of the cult at t: its foot (lifted, stamping, bowing) under its robe, the dust its stamp throws up. */
+function cultist(ctx: Ctx, i: number, t: number, glow: number): void {
+  const c = CULT[i];
+  const s = stamp(i, t);
+  const f = footOf(i, s.down ? 'stomp' : 'rest');
+  const st = s.down ? STANCES.stomp : STANCES.rest;
+  const squash = s.down ? 1 - sat(s.since / 0.28) : 0;
+  const y = c.y - s.lift + s.bow * c.w * 0.07;
+  groundShadow(ctx, c.x + c.w * 0.04, c.y + 2, c.w * (0.55 - s.lift / c.w), c.w * 0.07, 0.55);
+  drawLitFoot(ctx, f, { tilt: s.bow * c.toward * 0.14, sx: 1 + (st.sx - 1) * squash, sy: 1 + (st.sy - 1) * squash, lift: 0 }, c.x, y, c.w);
+  robe(ctx, c, c.x, y, s.flare, glow, s.bow);
+  // the stamp's dust, puffed out sideways along the floor, and its shock running out round the foot
+  if (s.since >= 0 && s.since < 0.7) {
+    const k = s.since / 0.7;
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 9; i++) {
-      const x = FOOT.x - FOOT.w * 0.38 + i * FOOT.w * 0.095 + Math.sin(i * 2.7) * 4;
-      const len = 30 + ((i * 37) % 40);
-      const head = FOOT.y - 120 + (((t - T.hit) * 140 + i * 23) % 90);
-      const g = ctx.createLinearGradient(0, head - len, 0, head);
-      g.addColorStop(0, rgba('#d8fff4', 0));
-      g.addColorStop(1, rgba('#fffaf0', 0.45 * run));
-      ctx.strokeStyle = g;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(x, head - len);
-      ctx.lineTo(x + Math.sin(i) * 2, head);
-      ctx.stroke();
+    ctx.strokeStyle = rgba('#ff8a6a', 0.45 * (1 - k));
+    ctx.lineWidth = 2 * (1 - k) + 0.5;
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, c.w * (0.45 + k * 0.6), c.w * (0.06 + k * 0.08), 0, 0, TAU);
+    ctx.stroke();
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 3; j++) {
+        const dx = side * c.w * (0.35 + k * (0.35 + j * 0.12));
+        ctx.fillStyle = rgba('#8a6a6a', 0.28 * (1 - k));
+        ctx.beginPath();
+        ctx.ellipse(c.x + dx, c.y - c.w * (0.02 + j * 0.03 + k * 0.05), c.w * (0.08 + k * 0.1), c.w * (0.04 + k * 0.04), 0, 0, TAU);
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
-  // standing in the surf: the water over his toes (the sea's teal over his sole, the sky's light on its face), a
-  // lace of foam round his foot at the water's line that breathes with the swash, a wake either side
-  const sw = Math.sin((t / LOOP) * Math.PI * 4) * 0.5 + 0.5;
-  const wl = FOOT.y + 4 + sw * 2;
-  ctx.lineCap = 'round';
-  for (const [lw, col, al] of [
-    [6, '#e8fff8', 0.4],
-    [2, '#ffffff', 0.85],
-  ] as const) {
-    ctx.strokeStyle = rgba(col, al);
-    ctx.lineWidth = lw;
+}
+
+// ——— the circle alight ———
+
+/** The runes and the ring burning: each foot's two runes from its stamp, the ring and the star once it closes; the
+ *  floor round it lit red. */
+function circleLit(ctx: Ctx, t: number, k: number): void {
+  if (k <= 0.01) return;
+  const fl = 0.85 + 0.15 * Math.sin(t * w(17)) * Math.sin(t * w(7));
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  // the light on the floor round it
+  ctx.save();
+  ctx.translate(PX, PY + 12);
+  ctx.scale(1, 0.24);
+  glowFast(ctx, 0, 0, 230, '#ff2a2a', 0.22 * k * fl);
+  ctx.restore();
+  const closed = sstep(T.closed - 0.15, T.closed + 0.1, t) * (1 - sstep(T.dark0, T.dark1, t));
+  const line = (path: (c: Ctx) => void, wdt: number, a: number) => {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = rgba('#ff3a3a', 0.35 * a);
+    ctx.lineWidth = wdt * 3.2;
+    path(ctx);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#ffb0a0', 0.85 * a);
+    ctx.lineWidth = wdt;
+    path(ctx);
+    ctx.stroke();
+  };
+  if (closed > 0) {
+    line((c) => ringPath(c, RAD), 2.2, closed * fl);
+    line((c) => ringPath(c, RAD * 0.72), 1.5, closed * fl * 0.8);
+    line(starPath, 1.2, closed * fl * 0.7);
+  }
+  for (let i = 0; i < RUNES.length; i++) {
+    const s = t - STAMP[Math.floor(i / 2)];
+    if (s < 0) continue;
+    const a = sat(s / 0.12) * (1 + 0.6 * Math.max(0, 1 - s / 0.4)) * (1 - sstep(T.dark0, T.dark1, t)) * fl;
+    const [x, y] = onRing(RUNES[i], RAD * 0.9);
+    // its pool of light on the floor, and the flare as it lights
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1.8, 0.45);
+    glowFast(ctx, 0, 0, 40, '#ff2a1a', 0.55 * a);
+    ctx.restore();
+    glowFast(ctx, x, y, 26, '#ff5a3a', 0.45 * a);
+    const fresh = Math.max(0, 1 - s / 0.4);
+    if (fresh > 0) glowFast(ctx, x, y - 10, 60, '#ffb08a', 0.6 * fresh * fresh);
+    line((c) => {
+      c.beginPath();
+      rune(i, (pts) => pts.forEach(([px, py], j) => (j ? c.lineTo(px, py) : c.moveTo(px, py))));
+    }, 2.4, Math.min(1, a));
+  }
+  ctx.restore();
+}
+
+/** The blade of light sweeping once round the circle, like a clock hand: a white-hot edge from the middle to the
+ *  ring, a red wake fanning out behind it over the floor, sparks where it meets the ring. */
+function sweep(ctx: Ctx, t: number): void {
+  const p = sat((t - T.sweep0) / (T.sweep1 - T.sweep0));
+  if (p <= 0 || p >= 1) return;
+  const e = p * p * (3 - 2 * p);
+  const a0 = -Math.PI / 2 + e * TAU;
+  const env = Math.sin(p * Math.PI) ** 0.35;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  // the wake: thin sectors fading back from the edge
+  const n = 14;
+  for (let k = n; k >= 1; k--) {
+    const b0 = a0 - (k / n) * 1.1;
+    const b1 = a0 - ((k - 1) / n) * 1.1;
+    ctx.fillStyle = rgba('#ff2a2a', 0.16 * (1 - k / n) * env);
     ctx.beginPath();
-    for (let i = 0; i <= 16; i++) {
-      const x = FOOT.x - FOOT.w * 0.62 + (i / 16) * FOOT.w * 1.24;
-      const y = wl + Math.sin(i * 1.9 + t * w(4)) * 1.6;
-      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    ctx.moveTo(PX, PY);
+    for (let j = 0; j <= 3; j++) {
+      const [x, y] = onRing(b0 + ((b1 - b0) * j) / 3, RAD * 0.98);
+      ctx.lineTo(x, y);
     }
-    ctx.stroke();
+    ctx.closePath();
+    ctx.fill();
   }
-  // the wake: foam trailing off his foot to each side
-  for (const side of [-1, 1]) {
-    ctx.strokeStyle = rgba('#fff8ee', 0.5);
-    ctx.lineWidth = 2;
+  // the edge
+  const [x, y] = onRing(a0, RAD * 0.98);
+  const g = ctx.createLinearGradient(PX, PY, x, y);
+  g.addColorStop(0, rgba('#ffd0c0', 0.2 * env));
+  g.addColorStop(1, rgba('#fff4ee', env));
+  ctx.strokeStyle = rgba('#ff3a2a', 0.5 * env);
+  ctx.lineWidth = 9;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(PX, PY);
+  ctx.lineTo(x, y);
+  ctx.stroke();
+  ctx.strokeStyle = g;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  glowFast(ctx, x, y, 34, '#ff6a4a', 0.8 * env);
+  glowFast(ctx, x, y, 12, '#fff0e0', 0.9 * env);
+  ctx.restore();
+}
+
+// ——— the pizza: a whole pie, cut down to one slice, grown back ———
+
+/** The slices: eight wedges round the pie (radians from the right, clockwise, on its own circle); the one left after
+ *  the cut points at us. */
+const SLICES = Array.from({ length: 8 }, (_, i) => [Math.PI / 2 - Math.PI / 8 + (i * Math.PI) / 4, Math.PI / 2 + Math.PI / 8 + (i * Math.PI) / 4] as [number, number]);
+/** The order they grow back in (round from the one that was left). */
+const REGROW = [0, 2, 7, 3, 6, 4, 5];
+/** The slice the cut leaves: the one pointing down and to the left, so it reads as a slice. */
+const KEEP = 1;
+
+const pie = C.slot<{ c: HTMLCanvasElement; ox: number; oy: number }>();
+/** The pie as a solid, painted once at a texel a unit. */
+function pieImg(): { c: HTMLCanvasElement; ox: number; oy: number } {
+  if (!pie.v) {
+    const pw = Math.ceil(PIE_W + 8);
+    const ph = Math.ceil(PIE_W * PIE_SQ + PIE_W * 0.1 + 8);
+    const [c, x] = makeCanvas(pw, ph);
+    pizzaSolid(x, PIE_ID, pw / 2, PIE_W * PIE_SQ * 0.5 + 3, PIE_W, PIE_SQ, { thick: 0.07, under: '#ff3a2a', underA: 0.35 });
+    pie.v = { c, ox: pw / 2, oy: PIE_W * PIE_SQ * 0.5 + 3 };
+  }
+  return pie.v;
+}
+
+/** A wedge of the pie (and the crust's side under it) as a clip path, at the pie's place. */
+function wedge(c: Ctx, [a0, a1]: [number, number], grow = 1): void {
+  const rx = PIE_W * 0.56 * grow;
+  const ry = PIE_W * PIE_SQ * 0.56 * grow;
+  c.moveTo(PX, PY);
+  for (let k = 0; k <= 8; k++) {
+    const a = a0 + ((a1 - a0) * k) / 8;
+    c.lineTo(PX + Math.cos(a) * rx, PY + Math.sin(a) * ry + (Math.sin(a) > 0 ? PIE_W * 0.08 : 0));
+  }
+  c.closePath();
+}
+
+const ghostC = C.slot<HTMLCanvasElement>();
+/** The ghost: the pie's top in the circle's light (its pepperoni and cheese still plain to see, gone violet-red),
+ *  translucent at its middle, its crust's rim burning (painted once). */
+function ghostImg(): HTMLCanvasElement {
+  if (!ghostC.v) {
+    const S = 280;
+    const R0 = S / 2 - 16;
+    const [c, x] = makeCanvas(S, S);
+    x.drawImage(reliefTop(PIE_ID), 6, 6, S - 12, S - 12);
+    // (its colours gone to the circle's, its light and dark kept)
+    x.globalCompositeOperation = 'color';
+    x.fillStyle = rgba('#d0306a', 0.9);
+    x.fillRect(0, 0, S, S);
+    x.globalCompositeOperation = 'screen';
+    x.fillStyle = rgba('#5a1a3a', 0.6);
+    x.fillRect(0, 0, S, S);
+    x.globalCompositeOperation = 'destination-in';
+    x.beginPath();
+    x.arc(S / 2, S / 2, R0 + 6, 0, TAU);
+    x.fill();
+    // (clearer at its middle: a ghost)
+    x.globalCompositeOperation = 'destination-out';
+    const mg = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, R0);
+    mg.addColorStop(0, 'rgba(0,0,0,0.45)');
+    mg.addColorStop(0.75, 'rgba(0,0,0,0.15)');
+    mg.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = mg;
+    x.fillRect(0, 0, S, S);
+    x.globalCompositeOperation = 'source-over';
+    // its crust's rim, burning: a hot core in a red halo
+    x.strokeStyle = rgba('#ff2a4a', 0.55);
+    x.lineWidth = 16;
+    x.beginPath();
+    x.arc(S / 2, S / 2, R0, 0, TAU);
+    x.stroke();
+    x.strokeStyle = rgba('#ffd8d0', 0.95);
+    x.lineWidth = 4;
+    x.stroke();
+    // its slices' cuts, lines of light
+    x.strokeStyle = rgba('#ffc8c8', 0.5);
+    x.lineWidth = 2.2;
+    for (const [a0] of SLICES) {
+      x.beginPath();
+      x.moveTo(S / 2, S / 2);
+      x.lineTo(S / 2 + Math.cos(a0) * R0, S / 2 + Math.sin(a0) * R0);
+      x.stroke();
+    }
+    ghostC.v = c;
+  }
+  return ghostC.v;
+}
+
+/** The pizza at t: whole; the seven slices charring and crumbling as the blade passes; the one left; the slices
+ *  growing back in the circle's light; its glow fading as the light dies. */
+function pizza(ctx: Ctx, t: number, k: number): void {
+  const im = pieImg();
+  const cutAt = (i: number) => {
+    // (the blade passes each slice's middle in turn, from the top round clockwise)
+    const mid = (SLICES[i][0] + SLICES[i][1]) / 2;
+    const a = (((mid + Math.PI / 2) % TAU) + TAU) % TAU;
+    return T.sweep0 + (a / TAU) * (T.sweep1 - T.sweep0);
+  };
+  groundShadow(ctx, PX + 4, PY + PIE_W * PIE_SQ * 0.32, PIE_W * 0.52, PIE_W * PIE_SQ * 0.32, 0.55);
+  const regrow = (i: number) => {
+    const j = REGROW.indexOf(i);
+    const t0 = T.grow0 + (j / REGROW.length) * (T.grow1 - T.grow0);
+    return sstep(t0, t0 + 0.22, t);
+  };
+  for (let i = 0; i < 8; i++) {
+    let a = 1;
+    let g = 1;
+    let char = 0;
+    let lightUp = 0;
+    if (i !== KEEP) {
+      const tc = cutAt(i);
+      // cut: charring, then gone; regrown later
+      const gone = sstep(tc + 0.05, tc + 0.45, t);
+      char = sstep(tc - 0.02, tc + 0.2, t);
+      const back = regrow(i);
+      if (t < T.grow0 - 0.01) {
+        a = 1 - gone;
+      } else {
+        a = back;
+        g = 0.6 + back * 0.4;
+        char = 0;
+        lightUp = back * (1 - sstep(T.dark0, T.dark1, t));
+      }
+      if (t >= tc && t < T.grow0) char = Math.max(char, 0);
+    }
+    if (a <= 0.01) continue;
+    ctx.save();
+    ctx.globalAlpha = a;
     ctx.beginPath();
-    ctx.moveTo(FOOT.x + side * FOOT.w * 0.6, wl + 2);
-    ctx.quadraticCurveTo(FOOT.x + side * FOOT.w * (0.9 + sw * 0.1), wl + 10, FOOT.x + side * FOOT.w * 1.2, wl + 4 + sw * 4);
-    ctx.stroke();
+    wedge(ctx, SLICES[i], g);
+    ctx.clip();
+    ctx.translate(PX, PY);
+    ctx.scale(g, g);
+    ctx.drawImage(im.c, -im.ox, -im.oy);
+    ctx.restore();
+    if (char > 0 || lightUp > 0) {
+      ctx.save();
+      ctx.beginPath();
+      wedge(ctx, SLICES[i], g);
+      ctx.clip();
+      if (char > 0) {
+        ctx.fillStyle = rgba('#1a0604', 0.7 * char * a);
+        ctx.fillRect(PX - PIE_W, PY - PIE_W, PIE_W * 2, PIE_W * 2);
+      }
+      if (lightUp > 0) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = rgba('#ff3a5a', 0.28 * lightUp);
+        ctx.fillRect(PX - PIE_W, PY - PIE_W, PIE_W * 2, PIE_W * 2);
+      }
+      ctx.restore();
+    }
   }
+  // the slice that's left, and later the whole pie, in the circle's light: a rim along the crust, a glow under it
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.translate(PX, PY);
+  ctx.scale(1, PIE_SQ);
+  glowFast(ctx, 0, 6, PIE_W * 0.62, '#ff2a3a', 0.2 * k);
+  ctx.restore();
 }
 
-/** Everything that moves, at time t: the swell (behind him), his foot, the spray, the castle's growing turrets, the
- *  shield, the foam. */
-function scene(ctx: Ctx, t: number, still = false): void {
-  swash(ctx, t);
-  // (the still: the wave cresting on him as it breaks, the burst just thrown up, the dome flaring)
-  swell(ctx, still ? T.hit - 0.04 : t);
-  foam(ctx, still ? T.hit + 0.3 : t, 5);
-  // (the burst off the back of his foot: behind him)
-  spray(ctx, still ? T.hit + 0.2 : t);
-  footLive(ctx, still ? T.hit : t, still);
-  // the castle (in front of the foam's far edge), its turrets, its flag
-  const cs = castleImg();
-  ctx.drawImage(cs.c, cs.box.x, cs.box.y, cs.box.w, cs.box.h);
-  castleLive(ctx, still ? T.grow1 : t, still);
-  shield(ctx, still ? T.shield0 + 0.3 : t);
+/** The cut's embers: each charred slice breaking into sparks drawn down to the runes round the ring. */
+function embers(ctx: Ctx, t: number): void {
+  const r = rng(5);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 8; i++) {
+    if (i === KEEP) continue;
+    const mid = (SLICES[i][0] + SLICES[i][1]) / 2;
+    const a = (((mid + Math.PI / 2) % TAU) + TAU) % TAU;
+    const tc = T.sweep0 + (a / TAU) * (T.sweep1 - T.sweep0);
+    for (let j = 0; j < 9; j++) {
+      const t0 = tc + 0.1 + r() * 0.3;
+      const dur = 0.7 + r() * 0.4;
+      const u0 = 0.2 + r() * 0.35;
+      const sx = PX + Math.cos(mid) * PIE_W * u0;
+      const sy = PY + Math.sin(mid) * PIE_W * PIE_SQ * u0;
+      // (to the rune nearest the slice's way out)
+      const ra = Math.atan2(Math.sin(mid), Math.cos(mid)) + (r() - 0.5) * 0.4;
+      const [ex, ey] = onRing(ra, RAD * 0.86);
+      const p = (t - t0) / dur;
+      if (p <= 0 || p >= 1) continue;
+      const e = p * p * (3 - 2 * p);
+      const x = sx + (ex - sx) * e;
+      const y = sy + (ey - sy) * e - Math.sin(p * Math.PI) * (14 + r() * 18);
+      const al = Math.sin(p * Math.PI);
+      glowFast(ctx, x, y, 7, '#ff5a2a', 0.45 * al);
+      ctx.fillStyle = rgba('#ffe0a0', 0.9 * al);
+      ctx.beginPath();
+      ctx.arc(x, y, 1.3, 0, TAU);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
+/** The ghost of the pizza: rising out of the circle on a pillar of light, turning once round as it hangs over it (its
+ *  face narrowing to its edge and back), then settling, easing in, down into the slice. */
+function ghost(ctx: Ctx, t: number): void {
+  if (t < T.ghost0 || t > T.settle1) return;
+  const rise = sstep(T.ghost0, T.ghostTop, t);
+  const q = sat((t - T.settle0) / (T.settle1 - T.settle0));
+  const settle = 1 - (1 - q) ** 3;
+  const a = sat((t - T.ghost0) / 0.35) * (1 - sstep(T.settle1 - 0.25, T.settle1, t));
+  const gy = 122;
+  const y = PY + (gy - PY) * rise + (PY - gy) * settle;
+  const wd = 120 + 160 * rise - 160 * settle;
+  const sq = 0.36 + 0.22 * rise * (1 - settle);
+  // (the turn: once round, about its upright axis, while it hangs)
+  const turn = sstep(T.ghostTop - 0.25, T.settle0 + 0.1, t);
+  const sx = 0.2 + 0.8 * Math.abs(Math.cos(turn * Math.PI));
+  const img = ghostImg();
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  // the pillar of light it rides up on, and its glow
+  const pg = ctx.createLinearGradient(0, y, 0, PY);
+  pg.addColorStop(0, rgba('#ff3a4a', 0.04 * a));
+  pg.addColorStop(1, rgba('#ff3a4a', 0.22 * a * (1 - settle)));
+  ctx.fillStyle = pg;
+  ctx.beginPath();
+  ctx.moveTo(PX - wd * 0.32 * sx, y);
+  ctx.lineTo(PX + wd * 0.32 * sx, y);
+  ctx.lineTo(PX + PIE_W * 0.42, PY);
+  ctx.lineTo(PX - PIE_W * 0.42, PY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.save();
+  ctx.translate(PX, y);
+  ctx.scale(sx, sq);
+  glowFast(ctx, 0, 0, wd * 0.62, '#ff2a5a', 0.3 * a);
+  ctx.restore();
+  ctx.restore();
+  ctx.save();
+  ctx.translate(PX, y);
+  ctx.scale(sx, sq);
+  ctx.globalAlpha = a * 0.82;
+  ctx.drawImage(img, -wd / 2, -wd / 2, wd, wd);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = a * 0.35;
+  ctx.drawImage(img, -wd / 2, -wd / 2, wd, wd);
+  ctx.restore();
+}
+
+/** The dome: a thin shell of the circle's light closing over the pie, runes turning round its foot. */
+function dome(ctx: Ctx, t: number): void {
+  const up = sstep(T.dome0, T.dome1, t);
+  const a = up * (1 - sstep(T.dark0 + 0.2, T.dark1, t));
+  if (a <= 0.01) return;
+  const rx = PIE_W * 0.66;
+  const ry = PIE_W * PIE_SQ * 0.66;
+  const hgt = PIE_W * 0.55 * up;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const shell = (c: Ctx) => {
+    c.beginPath();
+    c.ellipse(PX, PY + 4, rx, ry, 0, 0, Math.PI);
+    c.ellipse(PX, PY + 4, rx, hgt + ry, 0, Math.PI, TAU);
+  };
+  const g = ctx.createLinearGradient(0, PY - hgt, 0, PY + ry);
+  g.addColorStop(0, rgba('#ff7a8a', 0.04 * a));
+  g.addColorStop(1, rgba('#ff3a4a', 0.16 * a));
+  ctx.fillStyle = g;
+  shell(ctx);
+  ctx.fill();
+  ctx.strokeStyle = rgba('#ffb0b8', 0.55 * a);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.ellipse(PX, PY + 4, rx, hgt + ry, 0, Math.PI, TAU);
+  ctx.stroke();
+  // its foot: a ring of runes turning
+  for (let i = 0; i < 16; i++) {
+    const aa = (i / 16) * TAU + t * w(0.8);
+    const x = PX + Math.cos(aa) * rx;
+    const y = PY + 4 + Math.sin(aa) * ry;
+    const front = Math.sin(aa) > 0 ? 1 : 0.45;
+    ctx.fillStyle = rgba('#ffd0c8', 0.7 * a * front);
+    ctx.fillRect(x - 1, y - 2.5, 2, 5);
+  }
+  // a gleam over its crown
+  ctx.strokeStyle = rgba('#fff0f0', 0.35 * a);
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.ellipse(PX, PY + 4, rx * 0.86, (hgt + ry) * 0.86, 0, Math.PI * 1.15, Math.PI * 1.45);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ——— the torches' fire (live), the whole scene at t ———
+
+const FIRES = TORCHES.map(([x, y]) => fireLive({ x0: x - 9, x1: x + 9, y: y + 2, h: 34, period: 2, res: 0.6 }));
+
+/** Smoke from the torches hanging under the vault, drifting slowly across (a loop: each bank comes round once). */
+function haze(ctx: Ctx, t: number): void {
+  ctx.save();
+  for (let i = 0; i < 5; i++) {
+    const p = (t / LOOP + i / 5) % 1;
+    const x = -120 + p * (W + 240);
+    const y = 40 + Math.sin(i * 2.1) * 22 + Math.sin((t * TAU) / LOOP + i) * 6;
+    const a = Math.sin(p * Math.PI) * 0.16;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(2.6, 0.55);
+    glowFast(ctx, 0, 0, 70, '#5a4a52', a);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function scene(ctx: Ctx, t: number): void {
+  const k = burn(t);
+  for (const f of FIRES) f.draw(ctx, t);
+  // (their light flickering on the wall round them)
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  TORCHES.forEach(([x, y], i) => glowFast(ctx, x, y - 4, 90, '#ff7a2a', 0.07 + 0.05 * Math.sin(t * w(11) + i * 2) * Math.sin(t * w(5) + i)));
+  ctx.restore();
+  haze(ctx, t);
+  circleLit(ctx, t, k);
+  // the far four behind the circle, then the pie, its embers, the ghost and the dome; the near two in front
+  for (let i = 1; i <= 4; i++) cultist(ctx, i, t, k);
+  pizza(ctx, t, k);
+  sweep(ctx, t);
+  embers(ctx, t);
+  ghost(ctx, t);
+  dome(ctx, t);
+  cultist(ctx, 0, t, k);
+  cultist(ctx, 5, t, k);
+}
 
 export const SACRIFICE_CARD: CardSceneSpec = {
   id: 'sacrifice',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 290, y: 220, r: 120 },
+  focus: { x: 280, y: 200, r: 110 },
   budget: 4.75 * 1048576,
+  textures: ['stone'],
   layers: [
-    { id: 'sky', depth: 1, box: { x: 0, y: 0, w: W, h: HZ + 4 }, draw: (ctx, r) => sky(ctx, r) },
-    { id: 'sea', depth: 0.85, box: { x: 0, y: HZ - 2, w: W, h: SHORE - HZ + 12 }, draw: (ctx, r) => sea(ctx, r) },
-    { id: 'beach', depth: 0.6, box: { x: 0, y: SHORE - 6, w: W, h: H - SHORE + 6 }, draw: (ctx, r) => beach(ctx, r) },
-    { id: 'moment', stillOnly: true, depth: 0.45, motion: 'sprite', box: { x: 0, y: 0, w: W, h: H }, draw: (ctx) => scene(ctx, T.hit, true) },
+    { id: 'room', depth: 1, box: { x: 0, y: 0, w: W, h: WALL_Y + 6 }, draw: (ctx, r) => room(ctx, r) },
+    { id: 'floor', depth: 0.7, box: { x: 0, y: WALL_Y - 2, w: W, h: H - WALL_Y + 2 }, draw: (ctx, r) => floor(ctx, r) },
+    { id: 'moment', stillOnly: true, depth: 0.5, motion: 'sprite', box: { x: 0, y: 0, w: W, h: H }, draw: (ctx) => scene(ctx, STILL_T) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
-  grade: cardGrade({ frame: 'full' }, 0.0, '#ffb890', 0.03, SPLIT),
-  shade: cardVignette({ frame: 'full' }, 0.4, '#1a0a1a', 0.5),
+  grade: cardGrade({ frame: 'full' }, 0.0, '#ff9a7a', 0.04, SPLIT),
+  shade: cardVignette({ frame: 'full' }, 0.5, '#0a0408', 0.45),
 };
+
+/** Everything the live code paints for itself, a slice a step: the feet at their two stances, the pie, the ghost. */
+function* prepareAll(): Generator<void> {
+  yield* reliefTopSteps(PIE_ID);
+  for (let i = 0; i < CULT.length; i++) {
+    yield* footSteps(i, 'rest');
+    yield* footSteps(i, 'stomp');
+  }
+  pieImg();
+  yield;
+  ghostImg();
+}
 
 registerCardScene(SACRIFICE_CARD, (k) => {
   const moment = k.sprite('moment');
   let t = 0;
   return {
     loop: LOOP,
-    *prepare() {
-      yield* footSteps('rest');
-      yield* footSteps('flinch');
-      topImg(0);
-      yield;
-      topImg(1);
-      yield;
-      splashImg();
-      yield;
-      castleImg();
-    },
+    prepare: prepareAll,
     update(_dt, time) {
       moment.visible = k.calm;
       t = ((time % LOOP) + LOOP) % LOOP;
@@ -1029,7 +1098,7 @@ registerCardScene(SACRIFICE_CARD, (k) => {
     draw(ctx) {
       if (k.calm) return;
       ctx.save();
-      ctx.translate(...k.shift(0.45));
+      ctx.translate(...k.shift(0.5));
       scene(ctx, t);
       ctx.restore();
     },
