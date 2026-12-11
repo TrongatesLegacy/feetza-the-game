@@ -8,6 +8,7 @@ import { burnSweep, charOf, crumbler } from './art/scene/burn';
 import { STANCES, drawFigure } from './art/style/figure';
 import { type FlyerSpec, type GlidePath, flyer, flyersLive, glideAt } from './art/scene/flyers';
 import { gust, gustTravel } from './art/scene/wind';
+import { type HeroLight, drawHeroFoot, heroFoot } from './art/scene/heroFoot';
 import { type Ground, type LandOpts, type SkyKind, farFires, farRidges, land, scatterFires, skyLight, wideSky } from './art/scene/world';
 
 /** A panel's size (card units: a full card is 560 × 600). */
@@ -207,7 +208,64 @@ function gustPanel(): Panel {
   };
 }
 
+/** The hero foot beside the roster foot it's made from, in one light (a warm key from the upper left, a cool sky in
+ *  the shade, a gold rim from behind on the right). */
+function heroPanel(ids: string[], w: number, label: string): Panel {
+  const light: HeroLight = {
+    key: { dir: [-0.7, -0.5, 0.5], col: '#fff0dc', k: 0.95 },
+    ambient: '#7a8ab8',
+    ambientK: 0.3,
+    bounce: { col: '#6a4a30', k: 0.25 },
+    rim: { from: [1, -0.3], col: '#ffc070', k: 0.6 },
+  };
+  return {
+    label,
+    still(ctx) {
+      const g = ctx.createLinearGradient(0, 0, 0, PH);
+      g.addColorStop(0, '#2a3048');
+      g.addColorStop(1, '#14161e');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, PW, PH);
+      const px = Math.hypot(ctx.getTransform().a, ctx.getTransform().b);
+      const n = ids.length;
+      ids.forEach((id, i) => {
+        const x = (PW / n) * (i + 0.5);
+        const y = PH - 16;
+        const f = heroFoot(id, { pose: STANCES.rest.pose, s: (w / 220) * px, leg: 300, light, sheen: 0.25 });
+        drawHeroFoot(ctx, f, STANCES.rest, x, y, w);
+      });
+    },
+  };
+}
+
+function rosterVsHero(id: string): Panel {
+  const light: HeroLight = {
+    key: { dir: [-0.7, -0.5, 0.5], col: '#fff0dc', k: 0.95 },
+    ambient: '#7a8ab8',
+    ambientK: 0.3,
+    bounce: { col: '#6a4a30', k: 0.25 },
+    rim: { from: [1, -0.3], col: '#ffc070', k: 0.6 },
+  };
+  return {
+    label: `hero foot: ${id}, the roster's (left) and the hero (right)`,
+    still(ctx) {
+      const g = ctx.createLinearGradient(0, 0, 0, PH);
+      g.addColorStop(0, '#2a3048');
+      g.addColorStop(1, '#14161e');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, PW, PH);
+      const px = Math.hypot(ctx.getTransform().a, ctx.getTransform().b);
+      drawFigure(ctx, id, STANCES.rest, 72, PH - 14, 128, { leg: 300 });
+      const f = heroFoot(id, { pose: STANCES.rest.pose, s: (128 / 220) * px, leg: 300, light, sheen: 0.25 });
+      drawHeroFoot(ctx, f, STANCES.rest, 208, PH - 14, 128);
+    },
+  };
+}
+
 const PANELS: Panel[] = [
+  rosterVsHero('patty'),
+  rosterVsHero('bob'),
+  heroPanel(['harold', 'tina', 'baby'], 84, 'hero feet: harold, tina, baby'),
   worldPanel('burning', 'scorched', 'peaks', 1),
   worldPanel('storm', 'plains', 'hills', 2),
   worldPanel('dusk', 'sea', null, 3),

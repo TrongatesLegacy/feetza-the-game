@@ -58,9 +58,10 @@ const made = cardCache('shared').map<string, Figure>();
 
 /**
  * A foot and `leg` design units of its leg, at a pose, `s` texels per design unit (the foot is about 220 units wide
- * and 270 tall, its sole's contact at design y 260). Kept for the session.
+ * and 270 tall, its sole's contact at design y 260). Kept with the cards' shared caches (`keep`: false for a one-off,
+ * like the hero foot's source).
  */
-export function footFigure(id: string, p: Pose, s: number, leg = 160): Figure {
+export function footFigure(id: string, p: Pose, s: number, leg = 160, keep = true): Figure {
   const key = `${id}|${JSON.stringify(p)}|${s.toFixed(3)}|${leg}`;
   const have = made.get(key);
   if (have) return have;
@@ -89,7 +90,7 @@ export function footFigure(id: string, p: Pose, s: number, leg = 160): Figure {
   // (the contact point: design x 110, the style's contact y)
   const cy = style?.contactY ?? 260;
   const f: Figure = { canvas: c, ox: (110 + padX) * s, oy: legH + (cy + padY) * s, s };
-  made.set(key, f);
+  if (keep) made.set(key, f);
   return f;
 }
 

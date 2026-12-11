@@ -21,7 +21,7 @@ import { farRidges } from '../../art/scene/world';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
-import { footIn } from './cardBits';
+import { type HeroLight, drawHeroFoot, heroFootSteps } from '../../art/scene/heroFoot';
 
 const C = cardCache('midascurse');
 
@@ -46,7 +46,7 @@ const HEAD = { x: 210, y: 190, r: 132 };
 const BASE = { x: 360, y: 660 };
 const TOUCH = { x: 400, y: 331 };
 /** The foot: its sole's contact at rest, its width. */
-const FOOT = { x: 470, y: 342, w: 196 };
+const FOOT = { x: 466, y: 342, w: 180 };
 /** Whose foot (Pedicure Patty: her painted nails read as toes at a glance). */
 const FOOT_ID = 'patty';
 const GOLD = { hi: '#fff4c0', body: '#f2be3a', mid: '#d0901c', lo: '#7a4a08' };
@@ -225,8 +225,8 @@ function nearGrass(ctx: Ctx, r: () => number): void {
   // the near grass's shade under it all, deepening down the card
   const g = ctx.createLinearGradient(0, 400, 0, H);
   g.addColorStop(0, rgba('#1a140c', 0));
-  g.addColorStop(0.35, rgba('#1a140c', 0.7));
-  g.addColorStop(1, rgba('#0e0a06', 0.92));
+  g.addColorStop(0.35, rgba('#1a140c', 0.52));
+  g.addColorStop(1, rgba('#0e0a06', 0.8));
   ctx.fillStyle = g;
   ctx.fillRect(0, 400, W, H - 400);
   // the nearer layer: blades and seed heads, just soft
@@ -620,31 +620,30 @@ function stalk(ctx: Ctx, pts: [number, number][], g0: number, g1: number, alpha 
  *  of the shade, the meadow's warm bounce under her toes. Painted once; her sole's contact at FOOT. */
 const FOOT_BOX = { x: FOOT.x - FOOT.w * 0.62, y: -60, w: FOOT.w * 1.24, h: FOOT.y + 40 + 60 };
 const footC = C.slot<HTMLCanvasElement>();
+/** The low sun behind the clock on her left: her front in the dusk's violet shade with the sky's light on it, a hot
+ *  rim down her left edge and over her toes' tops, the meadow's warm bounce under her toes. */
+const LIGHT_DUSK: HeroLight = {
+  key: { dir: [-0.85, -0.2, -0.05], col: '#ffc070', k: 1.05, wrap: 0.3 },
+  fills: [{ dir: [0.25, -0.85, 0.5], col: '#b8a0d8', k: 0.5 }],
+  ambient: '#4a3a88',
+  ambientK: 0.55,
+  bounce: { col: '#ffa850', k: 0.25 },
+  rim: { from: [-1, -0.35], col: '#ffd890', k: 1.2, w: 6 },
+};
 function footImg(): HTMLCanvasElement {
+  const g = footSteps();
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+/** footImg a band at a time (the live code's prepare): the hero foot (sculpted, her leg modelled up to the calf),
+ *  turned round so her big toe is on the left, at the stalk. */
+function* footSteps(): Generator<void, HTMLCanvasElement> {
   if (footC.v) return footC.v;
+  const f = yield* heroFootSteps(FOOT_ID, { pose: STANCES.rest.pose, s: FOOT.w / 220, leg: 520, light: LIGHT_DUSK, flip: true, sheen: 0.3 });
   const [c, x] = makeCanvas(Math.ceil(FOOT_BOX.w), Math.ceil(FOOT_BOX.h));
   x.translate(-FOOT_BOX.x, -FOOT_BOX.y);
-  // (turned round: his big toe on the left, at the stalk)
-  x.translate(FOOT.x * 2, 0);
-  x.scale(-1, 1);
-  footIn(x, FOOT_ID, STANCES.rest, FOOT.x, FOOT.y, FOOT.w, (g) => {
-    // the sun's behind her: her front in the dusk's violet shade, its warmth on her left
-    g.fillStyle = rgba('#2a1a44', 0.18);
-    g.fillRect(FOOT_BOX.x, FOOT_BOX.y, FOOT_BOX.w, FOOT_BOX.h);
-    const lg = g.createLinearGradient(FOOT.x - FOOT.w * 0.6, 0, FOOT.x + FOOT.w * 0.6, 0);
-    // (mirrored: the far end of this gradient is her left, towards the sun)
-    lg.addColorStop(0, rgba('#2a1a4a', 0.38));
-    lg.addColorStop(0.6, rgba('#3a2a5a', 0.12));
-    lg.addColorStop(0.85, rgba('#ffa050', 0.12));
-    lg.addColorStop(1, rgba('#ffa050', 0.4));
-    g.fillStyle = lg;
-    g.fillRect(FOOT_BOX.x, FOOT_BOX.y, FOOT_BOX.w, FOOT_BOX.h);
-    const ug = g.createLinearGradient(0, FOOT.y - 60, 0, FOOT.y);
-    ug.addColorStop(0, rgba('#ffc070', 0));
-    ug.addColorStop(1, rgba('#ffc070', 0.22));
-    g.fillStyle = ug;
-    g.fillRect(FOOT_BOX.x, FOOT.y - 60, FOOT_BOX.w, 60);
-  }, { leg: 520, rim: { from: [-0.9, -0.3], col: '#ffcf80', a: 1, w: 6, soft: 1.6 } });
+  drawHeroFoot(x, f, STANCES.rest, FOOT.x, FOOT.y, FOOT.w);
   footC.v = c;
   return c;
 }
@@ -656,7 +655,7 @@ function drawFoot(ctx: Ctx, down: number, press: number): void {
   ctx.save();
   // (squashed a touch at the press: the toes taking the weight)
   ctx.translate(FOOT.x, FOOT.y);
-  ctx.scale(1 + press * 0.015, 1 - press * 0.025);
+  ctx.scale(1 + press * 0.03, 1 - press * 0.05);
   ctx.translate(-FOOT.x, -FOOT.y);
   ctx.drawImage(footImg(), FOOT_BOX.x, FOOT_BOX.y + off, FOOT_BOX.w, FOOT_BOX.h);
   ctx.restore();
@@ -715,10 +714,23 @@ function scene(ctx: Ctx, s: State, t: number, still = false): void {
   }
   // her toe over the stalk, pinning it (a shadow where it presses)
   if (s.down > 0.9 && old) {
-    ctx.fillStyle = rgba('#1a0c08', 0.45 * sat((s.down - 0.9) / 0.1));
+    const near = sat((s.down - 0.9) / 0.1);
+    ctx.fillStyle = rgba('#1a0c08', 0.6 * near);
     ctx.beginPath();
-    ctx.ellipse(TOUCH.x - push * 4, TOUCH.y + 7, 14, 5, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(TOUCH.x - push * 4, TOUCH.y + 7, 17, 6, -0.3, 0, Math.PI * 2);
     ctx.fill();
+    // (and her toes' shade on the grass tops behind the stalk, soft)
+    ctx.save();
+    ctx.translate(FOOT.x - 6, FOOT.y + 12);
+    ctx.scale(FOOT.w * 0.55, 9);
+    const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    sg.addColorStop(0, rgba('#140806', 0.45 * near));
+    sg.addColorStop(1, rgba('#140806', 0));
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
   drawFoot(ctx, s.down, Math.max(0, push) * (s.down > 0.98 ? 1 : 0));
   // the glint at the touch
@@ -906,7 +918,7 @@ registerCardScene(MIDAS_CURSE_CARD, (k) => {
       headImg('bald');
       yield;
       seedImg();
-      footImg();
+      yield* footSteps();
     },
     update(_dt, time) {
       // (the still's moment and the near grass the stack would draw: live, the top drawing lays the grass over the clock)

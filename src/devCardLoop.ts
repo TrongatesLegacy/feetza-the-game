@@ -74,6 +74,7 @@ function montage(frames: { c: HTMLCanvasElement; label: string; hot?: boolean }[
 
 /** `sheet:kit`: the kit's test sheet (src/devKitSheet.ts), its still and frames across its loop. */
 async function runSheet(): Promise<Record<string, unknown>> {
+  await import('./content/style');
   await import('./content/art');
   const { kitSheet } = await import('./devKitSheet');
   const t0 = performance.now();
@@ -87,7 +88,9 @@ async function runSheet(): Promise<Record<string, unknown>> {
 async function run(): Promise<Record<string, unknown>> {
   if (id.startsWith('sheet:')) return runSheet();
   const t0 = performance.now();
-  // (every content art module registers itself: places a card crops, the feet, the cards)
+  // (every content art module registers itself: places a card crops, the feet, the cards; and the feet's styles, as
+  // the game has them: without them a card's feet are the legacy art)
+  await import('./content/style');
   await import('./content/art');
   const tLoad = performance.now() - t0;
   const spec = cardScene(id);

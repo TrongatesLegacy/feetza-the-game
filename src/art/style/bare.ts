@@ -30,10 +30,30 @@ export interface BareFoot {
   top: number;
 }
 
+/** Told of the first bare foot laid out while it's set (spyBare). */
+let spy: ((toes: StyleToe[], o: BareLook) => void) | null = null;
+
+/** Run `fn` (a style's draw) and hear the first bare foot it lays out: its posed toes and its look (the hero foot,
+ *  src/art/scene/heroFoot.ts, sculpts a roster foot's own toes this way). */
+export function spyBare<T>(fn: () => T, hear: (toes: StyleToe[], o: BareLook) => void): T {
+  let heard = false;
+  spy = (t, o) => {
+    if (heard) return;
+    heard = true;
+    hear(t, o);
+  };
+  try {
+    return fn();
+  } finally {
+    spy = null;
+  }
+}
+
 /** Lay out a bare foot at a pose. */
 export function bareFoot(ctx: Ctx, o: BareLook, p: Pose): BareFoot {
   const toes = poseToes(restToes(o), p);
   const box = bareBox(o);
+  spy?.(toes, o);
   return { sil: new Sil(ctx, bareParts(toes, o), box), toes, box, ink: inkOf(o.skin), top: o.top ?? -6 };
 }
 

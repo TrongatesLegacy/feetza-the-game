@@ -22,7 +22,7 @@ import { stars, sun } from '../../art/scene/sky';
 import { STANCES, type Stance } from '../../art/style/figure';
 import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
-import { footIn } from './cardBits';
+import { type HeroLight, drawHeroFoot, heroFootSteps } from '../../art/scene/heroFoot';
 
 const C = cardCache('godspeed');
 
@@ -52,7 +52,7 @@ const SUNDIR = (() => {
 })();
 const SUN = { x: 30, y: rimY(30) - 10 };
 /** The runner: her sole's contact on the rim, her width. */
-const RUNNER = { x: 286, y: rimY(286) + 3, w: 74 };
+const RUNNER = { x: 286, y: rimY(286) + 3, w: 134 };
 /** Pedicure Patty (bare toes, painted nails: a foot at a glance against the dark). */
 const FOOT_ID = 'patty';
 
@@ -136,7 +136,7 @@ function* surfaceSteps(lights: boolean): Generator<void, HTMLCanvasElement> {
     const v = s / (P / CELLS);
     for (let i = 0; i < sw; i++) {
       const u = ((i / k) / P) * CELLS;
-      const land = tfbm(u, v, CELLS, 3, 5);
+      const land = tfbm(u, v, CELLS, 3, 7);
       const isLand = land > 0.55;
       const coast = Math.abs(land - 0.55);
       const p = (j * sw + i) * 4;
@@ -163,7 +163,7 @@ function* surfaceSteps(lights: boolean): Generator<void, HTMLCanvasElement> {
         const hi = sat((land - 0.68) * 5);
         col = mixRGB(mixRGB(LAND_GREEN, LAND_DRY, sat((dry - 0.4) * 2.5)), SNOW, hi * hi);
         // (its relief: lit on the sun's side)
-        const e = tfbm(u + 0.02, v, CELLS, 3, 5) - land;
+        const e = tfbm(u + 0.02, v, CELLS, 3, 7) - land;
         const sh2 = 1 + e * -14;
         col = [col[0] * sh2, col[1] * sh2, col[2] * sh2];
       } else {
@@ -175,7 +175,7 @@ function* surfaceSteps(lights: boolean): Generator<void, HTMLCanvasElement> {
       // the cloud deck: swirls and streets of cloud, thicker in bands, its shadows on the sea
       // (its scale across a whole number of cells a strip, so it repeats too)
       const warp = tfbm((u * 6) / CELLS, v * 0.6, 6, 21, 2) * 1.4;
-      const cl = tfbm(u * 2 + warp, v * 2, CELLS * 2, 31, 5);
+      const cl = tfbm(u * 2 + warp, v * 2, CELLS * 2, 31, 7);
       const band = 0.75 + 0.25 * Math.sin(v * 1.7 + 1);
       const cloud = sat((cl - 0.46 / band) * 3.4);
       const shadowC = sat((tfbm(u * 2 + warp - 0.03, v * 2 - 0.05, CELLS * 2, 31, 4) - 0.46 / band) * 3) * (1 - cloud);
@@ -409,9 +409,24 @@ function space(ctx: Ctx, r: () => number): void {
 
 /** Her foot at a stance, painted once: the setting sun on her left (gold, a hot rim), the night's blue on her right,
  *  the world's blue under him; his wings apart (they beat). His sole's contact at (0, 0). */
-const FW = { x: -0.95, y: -3.3, w: 1.9, h: 3.45 };
+const FW = { x: -0.95, y: -2.55, w: 1.9, h: 2.7 };
+const LIGHT_RUN: HeroLight = {
+  key: { dir: [-1, -0.12, 0.42], col: '#ffcc98', k: 1.0, wrap: 0.25 },
+  fills: [{ dir: [0.7, -0.3, 0.5], col: '#3a5ab8', k: 0.35 }],
+  ambient: '#2a3a80',
+  ambientK: 0.5,
+  bounce: { col: '#4a8ae8', k: 0.35 },
+  rim: { from: [-1, -0.15], col: '#ffd090', k: 1.5, w: 7 },
+};
 const feet = C.map<string, { img: HTMLCanvasElement; k: number }>();
 function footImg(key: 'rest' | 'stomp' | 'poised', st: Stance): { img: HTMLCanvasElement; k: number } {
+  const g = footSteps(key, st);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+/** footImg a band at a time (the live code's prepare). */
+function* footSteps(key: 'rest' | 'stomp' | 'poised', st: Stance): Generator<void, { img: HTMLCanvasElement; k: number }> {
   const got = feet.get(key);
   if (got) return got;
   const fw = RUNNER.w;
@@ -419,24 +434,14 @@ function footImg(key: 'rest' | 'stomp' | 'poised', st: Stance): { img: HTMLCanva
   const [c, x] = makeCanvas(Math.ceil(fw * FW.w * k), Math.ceil(fw * FW.h * k));
   x.scale(k, k);
   x.translate(-fw * FW.x, -fw * FW.y);
-  footIn(x, FOOT_ID, { ...st, lift: 0 }, 0, 0, fw, (g) => {
-    const lg = g.createLinearGradient(-fw * 0.6, 0, fw * 0.6, 0);
-    lg.addColorStop(0, rgba('#ffa040', 0.45));
-    lg.addColorStop(0.35, rgba('#ff9a50', 0.12));
-    lg.addColorStop(0.55, rgba('#1a2a6a', 0.25));
-    lg.addColorStop(1, rgba('#0a1440', 0.65));
-    g.fillStyle = lg;
-    g.fillRect(-fw, -fw * 4, fw * 2, fw * 5);
-    const ug = g.createLinearGradient(0, -fw * 0.4, 0, 0);
-    ug.addColorStop(0, rgba('#6ab0ff', 0));
-    ug.addColorStop(1, rgba('#6ab0ff', 0.18));
-    g.fillStyle = ug;
-    g.fillRect(-fw, -fw * 0.4, fw * 2, fw * 0.4);
-  }, { leg: 260, rim: { from: [-1, -0.2], col: '#ffc070', a: 1, w: 6, soft: 1.5 } });
+  // the hero foot (sculpted, its leg modelled) in this world's light: the setting sun low on her left, a hot gold rim
+  // on that edge, the night's blue in her shade, the world's blue coming up under her toes
+  const f = yield* heroFootSteps(FOOT_ID, { pose: st.pose, s: (fw / 220) * k, leg: 300, light: LIGHT_RUN, sheen: 0.3 });
+  drawHeroFoot(x, f, { ...st, lift: 0 }, 0, 0, fw);
   // (her leg fading into the dark of space above: the foot is what reads)
   x.setTransform(1, 0, 0, 1, 0, 0);
   x.globalCompositeOperation = 'destination-in';
-  const fg = x.createLinearGradient(0, (-fw * FW.y - fw * 1.75) * k, 0, (-fw * FW.y - fw * 0.95) * k);
+  const fg = x.createLinearGradient(0, (-fw * FW.y - fw * 2.5) * k, 0, (-fw * FW.y - fw * 1.35) * k);
   fg.addColorStop(0, rgba('#000000', 0));
   fg.addColorStop(1, rgba('#000000', 1));
   x.fillStyle = fg;
@@ -448,7 +453,7 @@ function footImg(key: 'rest' | 'stomp' | 'poised', st: Stance): { img: HTMLCanva
 
 /** A wing at his ankle, painted once a side (white, the sunset on its leading edge). */
 const wings = C.map<number, HTMLCanvasElement>();
-const WING = { span: 46 };
+const WING = { span: 72 };
 function wingImg(side: 1 | -1): HTMLCanvasElement {
   const got = wings.get(side);
   if (got) return got;
@@ -470,17 +475,22 @@ function wingImg(side: 1 | -1): HTMLCanvasElement {
 
 /** One stride: up off the rim, a stretch, down, the double stomp (two hits an instant apart), the squash. 4 a loop. */
 const STRIDE = LOOP / 4;
-function strideAt(t: number): { lift: number; stomp: number; stance: 'rest' | 'stomp' | 'poised'; squash: number } {
+function strideAt(t: number): { lift: number; stomp: number; stance: 'rest' | 'stomp' | 'poised'; squash: number; reach: number; kick: number } {
   const u = (((t % STRIDE) + STRIDE) % STRIDE) / STRIDE;
   // (0 … 0.18 on the ground squashed; up to 0.6; down hard to 0.86: hit, a flick up, hit again at 0.93)
   const up = u < 0.18 ? 0 : u < 0.6 ? Math.sin(((u - 0.18) / 0.42) * Math.PI * 0.5) : u < 0.86 ? Math.cos(((u - 0.6) / 0.26) * Math.PI * 0.5) : 0;
   const flick = u > 0.86 && u < 0.93 ? Math.sin(((u - 0.86) / 0.07) * Math.PI) * 0.12 : 0;
-  const lift = (up * up * 0.9 + flick) * 56;
+  const lift = (up * up * 0.9 + flick) * 50;
   const hit1 = u >= 0.86 ? Math.exp(-(u - 0.86) * 40) : 0;
   const hit2 = u >= 0.93 ? Math.exp(-(u - 0.93) * 30) : u < 0.18 ? Math.exp(-(u + 0.07) * 30) : 0;
   const stomp = Math.max(hit1, hit2);
   const squash = stomp * 0.16;
-  return { lift, stomp, stance: u > 0.55 && u < 0.86 ? 'poised' : stomp > 0.2 ? 'stomp' : 'rest', squash };
+  // (a stride seen from in front: the foot pulls back and away as it leaves the ground, its toes trailing; swings
+  // forward at us as it comes down, bigger, and lands)
+  const v = (u - 0.18) / 0.68;
+  const reach = u < 0.18 ? 0.06 * (1 - u / 0.18) : u < 0.86 ? -0.09 * Math.sin(v * Math.PI) + 0.08 * sstep(0.5, 1, v) : 0.08 - 0.02 * ((u - 0.86) / 0.14);
+  const kick = u > 0.12 && u < 0.5 ? Math.sin(((u - 0.12) / 0.38) * Math.PI) : 0;
+  return { lift, stomp, stance: u > 0.55 && u < 0.86 ? 'poised' : stomp > 0.2 ? 'stomp' : 'rest', squash, reach, kick };
 }
 
 /** The puffs his double stomp throws up: one to each side of him, out of the cloud deck, at each stride's landing. */
@@ -496,9 +506,9 @@ function puffs(ctx: Ctx, t: number): void {
       if (u < 0) u += LOOP;
       if (u > 1.2) continue;
       const k = sat(u / 1.2);
-      const x0 = RUNNER.x + side * 50 + k * 70;
+      const x0 = RUNNER.x + side * RUNNER.w * 0.62 + k * 80;
       const y0 = rimY(x0) + 6 - k * 16;
-      const rad = 16 + 40 * Math.sqrt(k);
+      const rad = 20 + 46 * Math.sqrt(k);
       const a = (1 - k) ** 1.5;
       ctx.save();
       // the puff: billows of cloud thrown up off the deck, the sunset gold on their left, blue in their shade
@@ -536,51 +546,70 @@ function puffs(ctx: Ctx, t: number): void {
 
 /** The runner at time t: her stride, her shadow on the rim, her wings beating, the puffs at the still. */
 function runner(ctx: Ctx, t: number, still = false): void {
-  const s = still ? { lift: 0, stomp: 1, stance: 'stomp' as const, squash: 0.1 } : strideAt(t);
+  const s = still ? { lift: 0, stomp: 1, stance: 'stomp' as const, squash: 0.1, reach: 0.07, kick: 0 } : strideAt(t);
   const f = footImg(s.stance, STANCES[s.stance]);
   const fw = RUNNER.w;
-  // his shadow: the sun's low on his left, so long and thin along the rim to the right; a dark contact under his
-  // toes, and the cloud deck pressed into a dent at each landing
+  // her bound from side to side, stride by stride (a runner's weight going from one side to the other)
+  const sway = still ? 0 : Math.sin((Math.PI * t) / STRIDE);
+  const x = RUNNER.x + sway * 9;
+  const y = RUNNER.y - s.lift;
+  // her shadow: the sun's low on her left, so long and thin along the rim to the right; a soft dark contact under her
+  // toes; the cloud deck pressed into a dent at each landing
   ctx.save();
   const near = sat(1 - s.lift / 40);
-  ctx.fillStyle = rgba('#000814', 0.4 * near);
-  ctx.beginPath();
-  ctx.ellipse(RUNNER.x + 50, RUNNER.y + 1, fw * 0.85, 4, 0.02, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = rgba('#000208', 0.55 * near * near);
-  ctx.beginPath();
-  ctx.ellipse(RUNNER.x, RUNNER.y + 1, fw * 0.42, 3.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  if (s.stomp > 0.05) {
-    ctx.strokeStyle = rgba('#dfe8ff', 0.5 * s.stomp);
-    ctx.lineWidth = 2.5;
+  const soft = (cx: number, cy: number, rx: number, ry: number, col: string, a: number) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(rx, ry);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, rgba(col, a));
+    g.addColorStop(0.6, rgba(col, a * 0.5));
+    g.addColorStop(1, rgba(col, 0));
+    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.ellipse(RUNNER.x, RUNNER.y + 2, fw * (0.5 + (1 - s.stomp) * 0.6), 5 + (1 - s.stomp) * 3, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+  soft(x + 56, RUNNER.y + 1, fw * 0.95, 6, '#000814', 0.4 * near);
+  soft(x, RUNNER.y + 1, fw * 0.5, 6, '#000208', 0.5 * near * near);
+  if (s.stomp > 0.05) {
+    // (a dent of light running out across the deck: soft, then a thin bright edge)
+    const rx = fw * (0.5 + (1 - s.stomp) * 0.6);
+    const ry = 5 + (1 - s.stomp) * 3;
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [lw, a] of [
+      [7, 0.12],
+      [1.6, 0.3],
+    ] as const) {
+      ctx.strokeStyle = rgba('#dfe8ff', a * s.stomp);
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.ellipse(x, RUNNER.y + 2, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
   ctx.restore();
-  const x = RUNNER.x;
-  const y = RUNNER.y - s.lift;
-  // the far wing (behind his leg), the foot, the near wing
+  // the far wing (behind her leg), the foot, the near wing: the wings at her ankle, moving with it
   const beat = Math.sin(t * w(9));
+  ctx.save();
+  ctx.translate(x, y);
+  // (leaning into the run, towards the sun, rolling with her bound; a squash at each landing)
+  ctx.rotate(-0.08 - (s.lift / 38) * 0.05 + s.kick * 0.12 + sway * 0.05);
+  ctx.scale((1 + s.reach) * (1 + s.squash * 0.5), (1 + s.reach) * (1 - s.squash));
   const wingAt = (side: 1 | -1) => {
     const img = wingImg(side);
     const s2 = WING.span;
     ctx.save();
-    ctx.translate(x + side * fw * 0.28, y - fw * 0.95);
+    ctx.translate(side * fw * 0.1, -fw * 1.04);
     ctx.rotate(side * (-0.15 + beat * 0.35));
     ctx.drawImage(img, side > 0 ? -s2 * 0.15 : -s2 * 2.05, -s2 * 1.0, img.width, img.height);
     ctx.restore();
   };
   wingAt(1);
-  ctx.save();
-  ctx.translate(x, y);
-  // (leaning into the run, towards the sun; a squash at each landing)
-  ctx.rotate(-0.08 - (s.lift / 38) * 0.06);
-  ctx.scale(1 + s.squash * 0.5, 1 - s.squash);
   ctx.drawImage(f.img, fw * FW.x, fw * FW.y, fw * FW.w, fw * FW.h);
-  ctx.restore();
   wingAt(-1);
+  ctx.restore();
   if (still) {
     puffsAt(ctx, 0.25);
   }
@@ -656,7 +685,8 @@ export const GODSPEED_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 286, y: 196, r: 104 },
-  budget: 5 * 1048576,
+  // (5.25: her three stances painted as the hero foot, a third bigger than the roster foot was)
+  budget: 5.25 * 1048576,
   layers: [
     { id: 'space', depth: 1, box: { x: 0, y: 0, w: W, h: TOP + 80 }, draw: (ctx, r) => space(ctx, r) },
     {
@@ -693,8 +723,7 @@ registerCardScene(GODSPEED_CARD, (k) => {
       nightMask();
       yield;
       for (const st of ['rest', 'stomp', 'poised'] as const) {
-        footImg(st, STANCES[st]);
-        yield;
+        yield* footSteps(st, STANCES[st]);
       }
       wingImg(1);
       wingImg(-1);
