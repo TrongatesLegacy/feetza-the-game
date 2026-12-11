@@ -547,6 +547,9 @@ export function pizzaPortraitURL(id: string): string {
   return url;
 }
 
+/** Is this pizza's portrait made already (so getting it costs nothing)? */
+export const pizzaPortraitReady = (id: string): boolean => portraitCache.has(`pizza:${id}`);
+
 /** Portrait showing how many slices are left: eaten slices are missing from the drawing. */
 export function pizzaStateURL(id: string, slices: number, max: number, size = 200): string {
   const k = `pizza:${id}:${slices}/${max}:${size}`;

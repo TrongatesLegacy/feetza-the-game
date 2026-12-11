@@ -24,7 +24,7 @@ import { statsBody } from './statsTab';
 import type { BuildView } from '../game/buildStats';
 import { phaseCardPanel } from './phaseCard';
 import type { ResolvedPhaseCard } from '../game/phaseCards';
-import { footArtAsync, footArtReady, footPortraitURL, pizzaPortraitURL, textureURL } from '../game/assets';
+import { footArtAsync, footArtReady, footPortraitURL, pizzaPortraitReady, pizzaPortraitURL, textureURL } from '../game/assets';
 import { audio } from '../systems/audio';
 import { previewSmack } from '../game/smacks';
 import { bestFor, metaRefundValue, persist, resetEverything, resetMeta, resetProgress, save, unlockPizza, updateSettings, type Settings } from '../systems/save';
@@ -42,6 +42,7 @@ import { HERO_SUBS } from '../content/heroPeels';
 import { PEEL_GRADE_ORDER, PEEL_ROLES, peelGrade, peelRole, type PeelGrade, type PeelRole } from '../game/peelRanks';
 import { dropdown } from './dropdown';
 import { cardScrimStyle, cartPop, redrawArt, rewatchArt, toppingArt, toppingHasArt, useDeviceTilt } from './cardArt';
+import { lazyImgs } from './lazyImg';
 import { rankBadge, rankChip, roleIcon } from './peelRank';
 import './gods.css';
 import { Route } from '../data/pizzaNames';
@@ -190,9 +191,10 @@ function disarmGolden(): void {
 const toppingFrame = (): HTMLElement => h('span', { class: 'tfx', 'aria-hidden': 'true' });
 
 /** A small topping card's top (the tip card, the Pizzeria's list): its art in a window with the kind chip on its top
- *  edge, or its icon in the same window. */
-function tcardTop(id: string, icon: string, tag: HTMLElement): HTMLElement[] {
-  return [toppingWindow(id, icon, tag)];
+ *  edge, or its icon in the same window. `lazy` in a long grid (the Pizzeria's every topping): only the cards on screen
+ *  load their art and move (src/ui/cardArt.ts). */
+function tcardTop(id: string, icon: string, tag: HTMLElement, lazy = false): HTMLElement[] {
+  return [toppingWindow(id, icon, tag, null, lazy)];
 }
 
 /** A topping's art window (Common, Rare, Epic; a Legendary without art): its art, or its icon on its rarity's tint,
@@ -2611,6 +2613,10 @@ class UI {
     let pzUnlockedOnly = false;
     const balance = h('div', { class: 'crusts' });
     const body = h('div', { class: 'scroll' });
+    // the pizzas' portraits are made as they scroll into view, a few a frame (src/ui/lazyImg.ts): all 181 at once held
+    // the tab for a second and a half
+    const pics = lazyImgs(body);
+    const pizzaPic = (id: string, alt: string) => pics.img({ alt }, () => pizzaPortraitURL(id), pizzaPortraitReady(id));
     const tabs = h('div', { class: 'tabs' });
     const crustIco = CRUST_SVG.replace('class="coin"', 'class="coin-ico"');
     const bar = (have: number, need: number) => h('div', { class: 'pbar' }, h('i', { style: `width:${Math.round((100 * Math.min(have, need)) / need)}%` }), h('span', {}, `${fmt(have)}/${fmt(need)}`));
@@ -2632,6 +2638,7 @@ class UI {
         btn(`TOPPINGS ${seenCount}/${UPGRADES.length}${badge(tab !== 'toppings' && save.toppingsNew.length > 0)}`, `small ${tab === 'toppings' ? 'active' : ''}`, () => ((tab = 'toppings'), render())),
       );
       body.scrollTop = 0;
+      pics.reset();
       if (tab === 'upgrades') body.replaceChildren(...upgradesTab());
       else if (tab === 'pizzas') body.replaceChildren(...pizzasTab());
       else body.replaceChildren(...toppingsTab());
@@ -2676,7 +2683,7 @@ class UI {
       const has = (id: string) => save.unlockedPizzas.includes(id);
       const tile = (p: PizzaType, cls: string, ...rest: (HTMLElement | null)[]) => {
         const tier = tierAttrs(p.rarity, p.id);
-        return h('div', { class: `tile pz-tile ${tier.cls} ${cls}`, style: tier.style }, ...tierFrame(p.rarity), h('img', { src: pizzaPortraitURL(p.id), alt: p.name, loading: 'lazy' }), h('div', { class: 'nm' }, p.name), h('div', { class: 'ds' }, p.perkText), ...rest, newPizzas.has(p.id) ? h('span', { class: 'tag new' }, 'NEW') : null);
+        return h('div', { class: `tile pz-tile ${tier.cls} ${cls}`, style: tier.style }, ...tierFrame(p.rarity), pizzaPic(p.id, p.name), h('div', { class: 'nm' }, p.name), h('div', { class: 'ds' }, p.perkText), ...rest, newPizzas.has(p.id) ? h('span', { class: 'tag new' }, 'NEW') : null);
       };
       const section = (title: string, note: string, tiles: HTMLElement[]) => (tiles.length ? [h('div', { class: 'pz-sec' }, h('b', {}, title), h('span', {}, note)), h('div', { class: 'grid' }, ...tiles)] : []);
       const owned = PIZZAS.filter((p) => has(p.id)).sort((a, b) => Number(newPizzas.has(b.id)) - Number(newPizzas.has(a.id)) || a.cost - b.cost);
@@ -2721,7 +2728,7 @@ class UI {
           { class: `tile pz-tile unowned rare${seen ? ` ${tier.cls}` : ' unseen'}`, style: seen ? tier.style : undefined },
           // (its tier shows once it has turned up)
           ...(seen ? tierFrame(p.rarity) : []),
-          h('img', { src: pizzaPortraitURL(p.id), alt: seen ? p.name : 'Unknown pizza', loading: 'lazy' }),
+          pizzaPic(p.id, seen ? p.name : 'Unknown pizza'),
           h('div', { class: 'nm' }, seen ? p.name : '???'),
           h('div', { class: 'ds' }, seen ? p.perkText : 'A Rare Find'),
           h('div', { class: 'route' }, 'Turns up rarely on the new-run screen'),
@@ -2794,7 +2801,9 @@ class UI {
           { class: `tcard tframed ${u.rarity}${runs ? ' bought' : ''}`, style: `--rc:${RARITY_DEFS[u.rarity].color}` },
           toppingFrame(),
           h('div', { class: 'rarity ttab' }, u.rarity),
-          ...tcardTop(u.id, u.icon, h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag)),
+          // (lazy: every topping's card is in the grid, and only those on screen load their art and move; all of them
+          // at once decoded every card's art and ran them all)
+          ...tcardTop(u.id, u.icon, h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag), true),
           h('div', { class: 'nm' }, u.name),
           ...cardTextBlock(cardText(u, 1), 'ds'),
           runs ? h('div', { class: 'runs' }, h('span', { class: 'tick', 'aria-hidden': 'true' }, '✔'), `Bought in ${runs} run${runs === 1 ? '' : 's'}`) : null,
@@ -2871,6 +2880,9 @@ class UI {
     const tabs = h('div', { class: 'tabs' });
     const detail = h('div', { class: 'detail' });
     const body = h('div', { class: 'scroll', style: 'max-height:40cqh' });
+    // the pizzas' portraits too, a few a frame (src/ui/lazyImg.ts): all 181 at once held the tab for a second and a half
+    const pics = lazyImgs(body);
+    const pizzaPic = (id: string, alt: string) => pics.img({ alt }, () => pizzaPortraitURL(id), pizzaPortraitReady(id));
     // a tile's portrait is made as it scrolls into view when its foot isn't drawn yet (feet are drawn in idle time
     // after boot: src/game/assets.ts), so opening the book never waits on every foot at once
     const io = new IntersectionObserver(
@@ -2980,6 +2992,7 @@ class UI {
     };
     const render = () => {
       io.disconnect();
+      pics.reset();
       const feet = FEET.filter((f) => !f.boss && !f.mini);
       const bosses = FEET.filter((f) => f.boss || f.mini);
       tabs.replaceChildren(
@@ -3010,7 +3023,7 @@ class UI {
           // locked pizzas are dimmed, with how they unlock under the name
           const route = owned ? null : p.route === Route.Pizzeria ? `${fmt(p.cost)} crusts` : p.route === Route.Milestone ? 'Milestone' : p.route === Route.Special ? 'Chef’s Special' : 'Rare Find';
           const tier = tierAttrs(p.rarity, p.id);
-          const t = h('div', { class: `tile pz-tile${hide ? ' locked' : ` ${tier.cls}`}${hide || owned ? '' : ' unowned'}`, style: hide ? undefined : tier.style, tabindex: 0 }, ...(hide ? [] : tierFrame(p.rarity)), h('img', { src: pizzaPortraitURL(p.id), alt: '', loading: 'lazy' }), h('div', { class: 'nm' }, hide ? '???' : p.name), route ? h('div', { class: 'ds' }, route) : null, owned ? null : h('span', { class: 'tag' }, '🔒'));
+          const t = h('div', { class: `tile pz-tile${hide ? ' locked' : ` ${tier.cls}`}${hide || owned ? '' : ' unowned'}`, style: hide ? undefined : tier.style, tabindex: 0 }, ...(hide ? [] : tierFrame(p.rarity)), pizzaPic(p.id, ''), h('div', { class: 'nm' }, hide ? '???' : p.name), route ? h('div', { class: 'ds' }, route) : null, owned ? null : h('span', { class: 'tag' }, '🔒'));
           t.addEventListener('click', () => {
             audio.sfx('sfx_click');
             showPizza(p.id);

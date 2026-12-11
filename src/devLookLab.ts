@@ -2,7 +2,7 @@
 // at once (those scrolled out of view rest), grouped by family, with a notes box for each and one for overall
 // thoughts. Open it with the floating "✨ Looks" button or ?dev&looks. Notes save to the dev
 // server beside FEETZA_NOTES (…-looks.json and .md) and to localStorage.
-import { PEELS, peelThumbURL, type PeelDef } from './game/peels';
+import { PEELS, peelThumbAsync, type PeelDef } from './game/peels';
 import { LOOK_OX, LOOK_OY, animateLookImg, canvasPen, hasAnimatedLook, movingLook, stopLookOverlays } from './art/animatedLooks';
 import type { MovingPainter } from './art/lookKit';
 import { FIRE_PEELS } from './art/lookFire';
@@ -141,7 +141,7 @@ export function installLookLab(): void {
     const art = (d: PeelDef) =>
       moving && hasMoving(d.id)
         ? `<div class="ll-stage" data-move="${esc(d.id)}"><canvas></canvas><canvas></canvas></div>`
-        : `<div class="ll-art"><img alt="" data-peel="${esc(d.id)}" src="${peelThumbURL(d.id, 300)}"></div>`;
+        : `<div class="ll-art"><img alt="" data-peel="${esc(d.id)}"></div>`;
     const card = (d: PeelDef) =>
       `<div class="ll-card${notes[d.id]?.trim() ? ' has' : ''}" data-id="${esc(d.id)}">${art(d)}<b>${esc(d.name)}</b><small>${esc(d.id)}</small><textarea data-note="${esc(d.id)}" placeholder="Notes…">${esc(notes[d.id] ?? '')}</textarea></div>`;
     const wrap = document.createElement('div');
@@ -190,12 +190,16 @@ export function installLookLab(): void {
       ta.closest('.ll-card')?.classList.toggle('has', !!ta.value.trim());
       save();
     });
-    // start each look once its image has a size
-    for (const img of wrap.querySelectorAll<HTMLImageElement>('img[data-peel]')) {
-      const go = () => animateLookImg(img, img.dataset.peel!);
-      if (img.complete) go();
-      else img.addEventListener('load', go, { once: true });
-    }
+    // the thumbnails once the page is up, one a frame (from the art cache where they're saved; drawing a page of twelve
+    // as it was built held it for a third of a second), each look started once its image has a size
+    void (async () => {
+      for (const img of wrap.querySelectorAll<HTMLImageElement>('img[data-peel]')) {
+        await new Promise((r) => requestAnimationFrame(r));
+        if (!img.isConnected) return;
+        img.addEventListener('load', () => animateLookImg(img, img.dataset.peel!), { once: true });
+        img.src = await peelThumbAsync(img.dataset.peel!, 300);
+      }
+    })();
   };
 
   // a button under the boss lab's floating buttons
@@ -272,7 +276,8 @@ function startMoving(root: HTMLElement): void {
     if (!paint) return;
     const [back, front] = [...el.querySelectorAll('canvas')];
     const img = new Image();
-    img.src = peelThumbURL(id, 360);
+    // (drawn as it can be: the look paints round it until it's in)
+    void peelThumbAsync(id, 360).then((u) => (img.src = u));
     const boost = { w: Math.min(2.2, Math.max(1, 0.5 / K)) };
     const bctx = back.getContext('2d')!;
     const fctx = front.getContext('2d')!;
