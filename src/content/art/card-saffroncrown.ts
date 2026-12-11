@@ -374,6 +374,12 @@ function pawnImg() {
   return pawnCache;
 }
 
+/** The threads' colours, worked out once (the live drawing uses them every frame). */
+const THREAD_COL = [0, 1, 2].map((i) => mix('#a01810', '#e8601a', i / 2));
+const BAND_COL = Array.from({ length: 9 }, (_, i) => mix('#8a1408', '#f0a020', 0.3 + 0.7 * (i / 8)));
+const SHEAF_COL = Array.from({ length: 7 }, (_, f) => mix('#b01a0c', '#f07020', f / 6));
+const TIP_COL = Array.from({ length: 7 }, (_, f) => mix('#d02a10', '#ffb030', f / 6));
+
 /** The saffron threads: from the crust's top, winding round each other up into the crown's points as it gathers (k
  *  0…1), turning slowly. (x, y) is the pizza's middle, r its radius, all on screen. */
 function threads(ctx: Ctx, x: number, y: number, r: number, k: number, t: number): void {
@@ -406,7 +412,7 @@ function threads(ctx: Ctx, x: number, y: number, r: number, k: number, t: number
     ctx.strokeStyle = 'rgba(40,6,2,0.5)';
     ctx.lineWidth = 3.4;
     ctx.stroke();
-    ctx.strokeStyle = mix('#a01810', '#e8601a', (i % 3) / 2);
+    ctx.strokeStyle = THREAD_COL[i % 3];
     ctx.lineWidth = 2;
     ctx.stroke();
     // its flared tip, orange gold
@@ -486,7 +492,7 @@ function wovenCrown(ctx: Ctx, x: number, y: number, r: number, k: number, t: num
       if (j === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
-    ctx.strokeStyle = mix('#8a1408', '#f0a020', 0.3 + 0.7 * (i / 8));
+    ctx.strokeStyle = BAND_COL[i];
     ctx.lineWidth = 1.4;
     ctx.stroke();
   }
@@ -514,7 +520,7 @@ function wovenCrown(ctx: Ctx, x: number, y: number, r: number, k: number, t: num
           const fan = (f / 6 - 0.5) * 0.55;
           const tipx = px + Math.sin(lean + fan) * hgt;
           const tipy = py - Math.cos(lean + fan) * hgt;
-          ctx.strokeStyle = pass ? mix('#b01a0c', '#f07020', f / 6) : 'rgba(40,6,2,0.55)';
+          ctx.strokeStyle = pass ? SHEAF_COL[f] : 'rgba(40,6,2,0.55)';
           ctx.lineWidth = pass ? 1.7 : 3.2;
           ctx.beginPath();
           ctx.moveTo(px + (f - 3) * 0.9, root);
@@ -525,7 +531,7 @@ function wovenCrown(ctx: Ctx, x: number, y: number, r: number, k: number, t: num
           ctx.save();
           ctx.translate(tipx, tipy);
           ctx.rotate(lean + fan);
-          ctx.fillStyle = mix('#d02a10', '#ffb030', f / 6);
+          ctx.fillStyle = TIP_COL[f];
           ctx.beginPath();
           ctx.moveTo(-0.8, 2);
           ctx.lineTo(-3, -3);
@@ -811,7 +817,10 @@ registerCardScene(SAFFRON_CROWN_CARD, (k) => {
   ry.pivot = [SUN.x, SUN.y];
   ry.alpha = 0;
   const br = k.sprite('bankR');
-  let mistPuffs: HTMLCanvasElement | null = null;
+  // (what the live drawing needs, painted now rather than mid-loop)
+  const mistPuffs = makeMist();
+  PIECES.forEach((p) => pieceImg(p));
+  pawnImg();
   let t = 0;
   return {
     loop: LOOP,
@@ -849,7 +858,6 @@ registerCardScene(SAFFRON_CROWN_CARD, (k) => {
       ctx.globalAlpha = 1;
       // the mist rolling over the board
       if (m > 0.01) {
-        mistPuffs ??= makeMist();
         const u = ((t > T.mist ? t : t + LOOP) - T.mist) / (LOOP - T.mist + T.clear) * 2;
         ctx.globalAlpha = m;
         ctx.drawImage(mistPuffs, -W * 0.8 + u * W * 0.2, 100, W * 2.2, 380);

@@ -546,11 +546,12 @@ const shadowCache = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 function shadowOf(img: HTMLCanvasElement): HTMLCanvasElement {
   const got = shadowCache.get(img);
   if (got) return got;
-  const [c, x] = makeCanvas(img.width, img.height);
-  x.drawImage(img, 0, 0);
+  // (a hard shadow, small and squashed: a quarter of the image's texels is plenty)
+  const [c, x] = makeCanvas(Math.ceil(img.width / 4), Math.ceil(img.height / 4));
+  x.drawImage(img, 0, 0, c.width, c.height);
   x.globalCompositeOperation = 'source-in';
   x.fillStyle = '#3a2010';
-  x.fillRect(0, 0, img.width, img.height);
+  x.fillRect(0, 0, c.width, c.height);
   shadowCache.set(img, c);
   return c;
 }
@@ -560,10 +561,8 @@ function shadowOf(img: HTMLCanvasElement): HTMLCanvasElement {
 /** The last slice from behind: a great wedge standing on its crust, tip up; its baked underside towards us (toasted,
  *  floured, blistered dark), the cheese drooping over its edges, pepperoni peeking; a gun belt slung round it, the
  *  holster on its right towards the five; the sun ahead rimming its edges gold. Painted once. */
-let sliceCache: HTMLCanvasElement | null = null;
 const SLICE_BOX = { x: SLICE.x - SLICE.half - 30, y: SLICE.tip - 30, w: SLICE.half * 2 + 90, h: H - SLICE.tip + 60 };
 function sliceImg(): HTMLCanvasElement {
-  if (sliceCache) return sliceCache;
   const b = SLICE_BOX;
   const [c, x] = makeCanvas(b.w, b.h);
   x.translate(-b.x, -b.y);
@@ -742,7 +741,6 @@ function sliceImg(): HTMLCanvasElement {
     { from: [-0.6, -1], col: '#fff4d8', w: 4, soft: 1.8, a: 0.85 },
     { from: [1, 0.2], col: '#5a6a9a', w: 3, soft: 1.5, a: 0.35 },
   ]) as HTMLCanvasElement;
-  sliceCache = lit;
   return lit;
 }
 
@@ -991,6 +989,8 @@ export const LAST_SLICE_CARD: CardSceneSpec = {
 registerCardScene(LAST_SLICE_CARD, (k) => {
   const moment = k.sprite('moment');
   moment.visible = k.calm;
+  // (the feet painted now, when it goes live, rather than on the first frame they show)
+  FEET.forEach((_, i) => footImg(i));
   const slice = k.sprite('slice');
   slice.visible = k.calm;
   const sliceI = k.image('slice');

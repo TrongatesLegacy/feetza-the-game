@@ -1404,6 +1404,9 @@ export const MICHELIN_CARD: CardSceneSpec = {
 registerCardScene(MICHELIN_CARD, (k) => {
   const moment = k.sprite('moment');
   moment.visible = k.calm;
+  // (the clam's parts and the foot painted now, when it goes live, rather than on the first frame they show)
+  clamParts();
+  (['reach', 'wiggle', 'caught'] as const).forEach((w0) => footImg(w0));
   const surf = k.sprite('surface');
   const ca = k.sprite('caustA');
   const cb = k.sprite('caustB');
