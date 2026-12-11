@@ -214,11 +214,11 @@ export function* heroFootSteps(id: string, o: HeroFootOpts): Generator<void, Her
     for (let p = 0; p < N; p++) dIn[p] = dIn[p] > 0 ? b[p] / s : 0;
   }
   // (an ink line, a painted crease or glint: out of step with what's round it)
-  const keep = new Float32Array(N);
+  const trust = new Float32Array(N);
   for (let p = 0; p < N; p++) {
     const q = Lm[p] > 1e-3 ? L[p] / Lm[p] : 1;
     // (and the roster's own outline round its silhouette: the colour comes from just inside it)
-    keep[p] = A[p] > 0.6 ? clamp01((q - 0.66) / 0.12) * clamp01((1.3 - q) / 0.12) * sstep(3, 5.5, dIn[p]) : 0;
+    trust[p] = A[p] > 0.6 ? clamp01((q - 0.66) / 0.12) * clamp01((1.3 - q) / 0.12) * sstep(3, 5.5, dIn[p]) : 0;
   }
   const ch = [0, 1, 2].map((c) => {
     const v = new Float32Array(N);
@@ -226,11 +226,11 @@ export function* heroFootSteps(id: string, o: HeroFootOpts): Generator<void, Her
     return v;
   });
   const r2 = Math.max(1, Math.round(3 * s));
-  const fill = ch.map((v) => wBlur(v, keep, r2));
+  const fill = ch.map((v) => wBlur(v, trust, r2));
   yield;
   const C0 = ch.map((v, c) => {
     const out = new Float32Array(N);
-    for (let p = 0; p < N; p++) out[p] = v[p] * keep[p] + fill[c][p] * (1 - keep[p]);
+    for (let p = 0; p < N; p++) out[p] = v[p] * trust[p] + fill[c][p] * (1 - trust[p]);
     return out;
   });
   // (the broad shading flattened: each pixel brought to the brightness of the region round it)
@@ -576,8 +576,8 @@ export function* heroFootSteps(id: string, o: HeroFootOpts): Generator<void, Her
           G = 0;
           B = 0;
           let m = 0;
-          for (let k = -n; k <= n; k++) {
-            const jj = Math.min(H - 1, Math.max(0, j + k * step));
+          for (let o2 = -n; o2 <= n; o2++) {
+            const jj = Math.min(H - 1, Math.max(0, j + o2 * step));
             const q = jj * W + si;
             if (A[q] < 0.3) continue;
             R += C0[0][q];

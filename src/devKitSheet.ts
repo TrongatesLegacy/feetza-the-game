@@ -208,16 +208,18 @@ function gustPanel(): Panel {
   };
 }
 
-/** The hero foot beside the roster foot it's made from, in one light (a warm key from the upper left, a cool sky in
- *  the shade, a gold rim from behind on the right). */
+/** The hero feet's one light on the sheet: a warm key from the upper left, a cool sky in the shade, a gold rim from
+ *  behind on the right. */
+const KIT_HERO_LIGHT: HeroLight = {
+  key: { dir: [-0.7, -0.5, 0.5], col: '#fff0dc', k: 0.95 },
+  ambient: '#7a8ab8',
+  ambientK: 0.3,
+  bounce: { col: '#6a4a30', k: 0.25 },
+  rim: { from: [1, -0.3], col: '#ffc070', k: 0.6 },
+};
+
+/** Hero feet side by side, in the sheet's light. */
 function heroPanel(ids: string[], w: number, label: string): Panel {
-  const light: HeroLight = {
-    key: { dir: [-0.7, -0.5, 0.5], col: '#fff0dc', k: 0.95 },
-    ambient: '#7a8ab8',
-    ambientK: 0.3,
-    bounce: { col: '#6a4a30', k: 0.25 },
-    rim: { from: [1, -0.3], col: '#ffc070', k: 0.6 },
-  };
   return {
     label,
     still(ctx) {
@@ -231,21 +233,15 @@ function heroPanel(ids: string[], w: number, label: string): Panel {
       ids.forEach((id, i) => {
         const x = (PW / n) * (i + 0.5);
         const y = PH - 16;
-        const f = heroFoot(id, { pose: STANCES.rest.pose, s: (w / 220) * px, leg: 300, light, sheen: 0.25 });
+        const f = heroFoot(id, { pose: STANCES.rest.pose, s: (w / 220) * px, leg: 300, light: KIT_HERO_LIGHT, sheen: 0.25 });
         drawHeroFoot(ctx, f, STANCES.rest, x, y, w);
       });
     },
   };
 }
 
+/** The hero foot beside the roster foot it's made from. */
 function rosterVsHero(id: string): Panel {
-  const light: HeroLight = {
-    key: { dir: [-0.7, -0.5, 0.5], col: '#fff0dc', k: 0.95 },
-    ambient: '#7a8ab8',
-    ambientK: 0.3,
-    bounce: { col: '#6a4a30', k: 0.25 },
-    rim: { from: [1, -0.3], col: '#ffc070', k: 0.6 },
-  };
   return {
     label: `hero foot: ${id}, the roster's (left) and the hero (right)`,
     still(ctx) {
@@ -256,7 +252,7 @@ function rosterVsHero(id: string): Panel {
       ctx.fillRect(0, 0, PW, PH);
       const px = Math.hypot(ctx.getTransform().a, ctx.getTransform().b);
       drawFigure(ctx, id, STANCES.rest, 72, PH - 14, 128, { leg: 300 });
-      const f = heroFoot(id, { pose: STANCES.rest.pose, s: (128 / 220) * px, leg: 300, light, sheen: 0.25 });
+      const f = heroFoot(id, { pose: STANCES.rest.pose, s: (128 / 220) * px, leg: 300, light: KIT_HERO_LIGHT, sheen: 0.25 });
       drawHeroFoot(ctx, f, STANCES.rest, 208, PH - 14, 128);
     },
   };

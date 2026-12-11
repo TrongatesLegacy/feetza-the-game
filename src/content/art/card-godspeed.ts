@@ -408,7 +408,7 @@ function space(ctx: Ctx, r: () => number): void {
 // ——— the runner ———
 
 /** Her foot at a stance, painted once: the setting sun on her left (gold, a hot rim), the night's blue on her right,
- *  the world's blue under him; his wings apart (they beat). His sole's contact at (0, 0). */
+ *  the world's blue under her; her wings apart (they beat). Her sole's contact at (0, 0). The hero foot (heroFoot.ts). */
 const FW = { x: -0.95, y: -2.55, w: 1.9, h: 2.7 };
 const LIGHT_RUN: HeroLight = {
   key: { dir: [-1, -0.12, 0.42], col: '#ffcc98', k: 1.0, wrap: 0.25 },
