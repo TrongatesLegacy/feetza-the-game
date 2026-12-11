@@ -428,7 +428,7 @@ function corona(ctx: Ctx, r: R, x: number, y: number, rad: number, col: string, 
  * shadow's edge, the near side of the disc across its front. The side turning towards us (the left) is the brighter.
  * `cols`: the disc's heart, body and edge.
  */
-export function blackHole(ctx: Ctx, r: R, x: number, y: number, rad: number, o: { cols?: [string, string, string]; tilt?: number; spin?: number } = {}): void {
+export function blackHole(ctx: Ctx, r: R, x: number, y: number, rad: number, o: BlackHoleOpts = {}): void {
   const [heart, body, edge] = o.cols ?? ['#fff4d8', '#ffb050', '#c83a1a'];
   const tilt = o.tilt ?? 0.2;
   const rot = o.spin ?? -0.12;
@@ -456,12 +456,7 @@ export function blackHole(ctx: Ctx, r: R, x: number, y: number, rad: number, o: 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   // the glow it throws on the sky
-  const g = ctx.createRadialGradient(x, y, rad, x, y, rad * 4);
-  g.addColorStop(0, rgba(body, 0.4));
-  g.addColorStop(0.4, rgba(edge, 0.14));
-  g.addColorStop(1, rgba(edge, 0));
-  ctx.fillStyle = g;
-  ctx.fillRect(x - rad * 4, y - rad * 4, rad * 8, rad * 8);
+  if (o.glow !== false) blackHoleGlow(ctx, x, y, rad, o.cols);
   // the disc's back half (behind the hole)
   streaks(Math.PI, Math.PI * 2, 140);
   // its far side lensed up over the top of the shadow and, thinner, under it
@@ -511,6 +506,41 @@ export function blackHole(ctx: Ctx, r: R, x: number, y: number, rad: number, o: 
   ctx.fill();
   ctx.restore();
   streaks(0, Math.PI, 160, 1.2);
+  // (the near disc where it crosses the shadow, dimmed: a pale bar across the dark reads as a lid, not a disc)
+  const front = o.front ?? 1;
+  if (front < 1) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.beginPath();
+    ctx.arc(x, y, rad * 0.97, 0, Math.PI * 2);
+    ctx.fillStyle = rgba('#000000', 1 - front);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export interface BlackHoleOpts {
+  /** The heart's, the body's and the edge's colours of the disc. */
+  cols?: [string, string, string];
+  /** The disc's height over its width as we see it, and its turn (radians). */
+  tilt?: number;
+  spin?: number;
+  /** The glow it throws on the sky (default on; off to paint it in a layer of its own: `blackHoleGlow`). */
+  glow?: boolean;
+  /** How much of the near disc shows across the shadow (0…1, default 1). */
+  front?: number;
+}
+
+/** The glow a black hole's disc throws on the sky round it (4 radii out). */
+export function blackHoleGlow(ctx: Ctx, x: number, y: number, rad: number, cols?: [string, string, string]): void {
+  const [, body, edge] = cols ?? ['#fff4d8', '#ffb050', '#c83a1a'];
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(x, y, rad, x, y, rad * 4);
+  g.addColorStop(0, rgba(body, 0.4));
+  g.addColorStop(0.4, rgba(edge, 0.14));
+  g.addColorStop(1, rgba(edge, 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(x - rad * 4, y - rad * 4, rad * 8, rad * 8);
   ctx.restore();
 }
 

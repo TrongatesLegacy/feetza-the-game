@@ -19,6 +19,9 @@ export interface RibbonOpts {
   width: number | ((s: number) => number);
   /** How strong it is along the path (0…1, as `width`): a strand fading or burning out towards one end. */
   alpha?: (s: number) => number;
+  /** How far each slice runs past its own stretch, as a fraction of it (default 0): on a tight curve the slices fan
+   *  open on the outside; a little bleed closes the gaps. */
+  bleed?: number;
 }
 
 /**
@@ -49,7 +52,8 @@ export function ribbon(ctx: Ctx, img: CanvasImageSource, src: { x: number; y: nu
     ctx.rotate(Math.atan2(dy, dx) - Math.PI / 2);
     ctx.globalAlpha *= a;
     // (a hair longer than the segment so neighbours meet without a seam)
-    ctx.drawImage(img, src.x, r0, src.w, r1 - r0, -w / 2, -0.4, w, L + 0.8);
+    const b = L * (o.bleed ?? 0);
+    ctx.drawImage(img, src.x, r0, src.w, r1 - r0, -w / 2, -0.4 - b / 2, w, L + 0.8 + b);
     ctx.restore();
   }
 }
