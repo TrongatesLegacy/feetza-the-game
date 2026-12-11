@@ -72,10 +72,17 @@ function montage(frames: { c: HTMLCanvasElement; label: string; hot?: boolean }[
   return out;
 }
 
-/** `sheet:kit`: the kit's test sheet (src/devKitSheet.ts), its still and frames across its loop. */
+/** `sheet:kit`: the kit's test sheet (src/devKitSheet.ts), its still and frames across its loop; `sheet:feet`: the
+ *  feet sheet (src/devFeetSheet.ts), each card's foot beside the game's. */
 async function runSheet(): Promise<Record<string, unknown>> {
   await import('./content/style');
   await import('./content/art');
+  if (id === 'sheet:feet') {
+    const { feetSheet } = await import('./devFeetSheet');
+    const t = performance.now();
+    const sheet = await feetSheet(q.get('only')?.split(','));
+    return { still: png(sheet), lines: [`paint ${Math.round(performance.now() - t)} ms`] };
+  }
   const { kitSheet } = await import('./devKitSheet');
   const t0 = performance.now();
   const s = kitSheet(q.get('only')?.split(','));

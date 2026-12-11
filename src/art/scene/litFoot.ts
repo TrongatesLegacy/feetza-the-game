@@ -1,0 +1,146 @@
+// A roster foot lit by a card's own light: the game's styled foot exactly as the game draws it (its toes, nails,
+// shape, colours and accessories: `footFigure` in ../style/figure.ts), at a pose and any size, with the card's light
+// laid over it: the key's colour on the side towards it and the shade's colour away from it (multiplied, so its own
+// painting shows through), a bounce from below, rims along the edges facing lights behind it, and its leg fading
+// out upwards. Nothing in it is a new drawing of the foot (Tron 2026-12-11: the cards' feet are the game's feet).
+// Paint it once a stance in a card's `prepare` and keep it in the card's cache.
+
+import { FOOT_FRAME } from '../feetArt';
+import type { Pose } from '../style/kit';
+import { type Stance, footFigure } from '../style/figure';
+import { type Ctx, makeCanvas, rgba } from '../util';
+import { type Rim, rimLit } from './burn';
+
+export interface FootLight {
+  /** The key: the way to it on screen ([-1, 0] the left), the colour multiplied over the side towards it and the
+   *  shade's colour over the side away (white leaves the foot's own colour). */
+  key?: { from: [number, number]; lit: string; shade: string };
+  /** A colour multiplied over all of it (the world's light: a dusk's violet, the sea's blue-green). */
+  wash?: string;
+  /** Light coming up from under it (the ground's, a fire's): laid over its lower part, `h` of the foot's height. */
+  bounce?: { col: string; a: number; h?: number };
+  /** Rims along the edges facing lights behind it (`w` and `soft` in card units). */
+  rims?: Rim[];
+  /** Its leg fading into the picture: fully gone `from` design units above the sole, solid from `to` down. */
+  fade?: [number, number];
+}
+
+export interface LitFoot {
+  canvas: HTMLCanvasElement;
+  /** The sole's contact point (canvas px). */
+  ox: number;
+  oy: number;
+  /** Texels per card unit. */
+  k: number;
+}
+
+/**
+ * A roster foot `w` card units across at `pose`, with `leg` design units of its leg, in `light`; `res` texels a card
+ * unit (1: a texel a unit, the live code's rule). `flip` mirrors it (its big toe on the other side) with the light
+ * staying where it is.
+ */
+export function litFoot(id: string, pose: Pose, w: number, o: LitFootOpts): LitFoot {
+  const g = litFootSteps(id, pose, w, o);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+
+export interface LitFootOpts {
+  leg?: number;
+  light: FootLight;
+  res?: number;
+  flip?: boolean;
+}
+
+/** litFoot a stage at a time (the foot, its light, each rim): for a card's `prepare`. */
+export function* litFootSteps(id: string, pose: Pose, w: number, o: LitFootOpts): Generator<void, LitFoot> {
+  const res = o.res ?? 1;
+  const k = (w / 220) * res;
+  const fig = footFigure(id, pose, k, o.leg ?? 160, false);
+  const W = fig.canvas.width;
+  const H = fig.canvas.height;
+  const [c, x] = makeCanvas(W, H);
+  let ox = fig.ox;
+  if (o.flip) {
+    x.save();
+    x.translate(W, 0);
+    x.scale(-1, 1);
+    x.drawImage(fig.canvas, 0, 0);
+    x.restore();
+    ox = W - fig.ox;
+  } else x.drawImage(fig.canvas, 0, 0);
+  yield;
+  const L = o.light;
+  // (the foot's own box: its design frame without the padding, the leg above)
+  const { padX } = FOOT_FRAME;
+  const fx0 = padX * k;
+  const fx1 = W - padX * k;
+  const top = fig.oy - 270 * k;
+  if (L.wash || L.key) {
+    const [m, mx] = makeCanvas(W, H);
+    mx.drawImage(c, 0, 0);
+    mx.globalCompositeOperation = 'multiply';
+    if (L.wash) {
+      mx.fillStyle = L.wash;
+      mx.fillRect(0, 0, W, H);
+    }
+    if (L.key) {
+      const [lx, ly] = L.key.from;
+      const n = Math.hypot(lx, ly) || 1;
+      const cx = (fx0 + fx1) / 2;
+      const cy = (top + fig.oy) / 2;
+      const r = Math.max(fx1 - fx0, fig.oy - top) * 0.55;
+      const g = mx.createLinearGradient(cx + (lx / n) * r, cy + (ly / n) * r, cx - (lx / n) * r, cy - (ly / n) * r);
+      g.addColorStop(0, L.key.lit);
+      g.addColorStop(0.45, L.key.lit);
+      g.addColorStop(1, L.key.shade);
+      mx.fillStyle = g;
+      mx.fillRect(0, 0, W, H);
+    }
+    // (kept to the foot's silhouette)
+    mx.globalCompositeOperation = 'destination-in';
+    mx.drawImage(c, 0, 0);
+    x.clearRect(0, 0, W, H);
+    x.drawImage(m, 0, 0);
+  }
+  if (L.bounce) {
+    const h = (L.bounce.h ?? 0.45) * 270 * k;
+    x.globalCompositeOperation = 'source-atop';
+    const g = x.createLinearGradient(0, fig.oy, 0, fig.oy - h);
+    g.addColorStop(0, rgba(L.bounce.col, L.bounce.a));
+    g.addColorStop(1, rgba(L.bounce.col, 0));
+    x.fillStyle = g;
+    x.fillRect(0, fig.oy - h, W, h + 30 * k);
+    x.globalCompositeOperation = 'source-over';
+  }
+  let out = c;
+  for (const r of L.rims ?? []) {
+    yield;
+    out = rimLit(out, [{ ...r, w: (r.w ?? 4) * res, soft: (r.soft ?? 1.5) * res }]) as HTMLCanvasElement;
+  }
+  if (L.fade) {
+    const ox2 = out.getContext('2d')!;
+    ox2.globalCompositeOperation = 'destination-in';
+    const g = ox2.createLinearGradient(0, fig.oy - L.fade[0] * k, 0, fig.oy - L.fade[1] * k);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(0,0,0,1)');
+    ox2.fillStyle = g;
+    ox2.fillRect(0, 0, W, H);
+    ox2.globalCompositeOperation = 'source-over';
+  }
+  return { canvas: out, ox, oy: fig.oy, k: res };
+}
+
+/** Draw a lit foot at a stance (its lean, squash and lift; the pose is the one it was painted at) with its sole's
+ *  contact at (x, y), `w` card units across (the width it was painted at, or another: it scales). */
+export function drawLitFoot(ctx: Ctx, f: LitFoot, stance: Pick<Stance, 'tilt' | 'sx' | 'sy' | 'lift'>, x: number, y: number, w: number, paintedW = w): void {
+  const s = w / paintedW;
+  const d = s / f.k;
+  ctx.save();
+  ctx.translate(x, y - stance.lift * (w / 220));
+  ctx.rotate(stance.tilt);
+  ctx.scale(stance.sx, stance.sy);
+  ctx.drawImage(f.canvas, -f.ox * d, -f.oy * d, f.canvas.width * d, f.canvas.height * d);
+  ctx.restore();
+}

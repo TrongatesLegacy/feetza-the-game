@@ -14,7 +14,7 @@ import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/car
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { billows } from '../../art/scene/fx';
-import { type HeroLight, drawHeroFoot, heroFootSteps } from '../../art/scene/heroFoot';
+import { type FootLight, type LitFoot, drawLitFoot, litFootSteps } from '../../art/scene/litFoot';
 import { SPLIT, glowFast, lightPool } from '../../art/scene/kit';
 import { surface } from '../../art/scene/paint';
 import { STANCES } from '../../art/style/figure';
@@ -412,20 +412,22 @@ function playfield(ctx: Ctx): void {
 
 /** The GI's light (from above the playfield, the backglass behind) on a foot turned toes up: in its own frame, the
  *  light from below it. */
-const LIGHT_UP: HeroLight = {
-  key: { dir: [0.35, 0.75, 0.55], col: '#fff0e0', k: 1.25, wrap: 0.35 },
-  fills: [{ dir: [-0.6, 0.2, 0.6], col: '#7a8aff', k: 0.35 }],
-  ambient: '#6a5a9a',
-  ambientK: 0.6,
-  rim: { from: [0, 1], col: '#ffb070', k: 0.9, w: 6 },
+const LIGHT_UP: FootLight = {
+  key: { from: [0.35, 0.8], lit: '#fff6ec', shade: '#8c7cc0' },
+  bounce: { col: '#ffb070', a: 0.2, h: 0.35 },
+  rims: [
+    { from: [0, 1], col: '#ffb070', w: 4, soft: 1.5, a: 0.7 },
+    { from: [-0.8, 0.2], col: '#8a9aff', w: 3, soft: 1.5, a: 0.35 },
+  ],
 };
-const feetC = C.map<number, { canvas: HTMLCanvasElement; ox: number; oy: number; s: number }>();
-function* footSteps(i: number): Generator<void, { canvas: HTMLCanvasElement; ox: number; oy: number; s: number }> {
+const feetC = C.map<number, LitFoot>();
+/** A bumper's foot as the game draws it (litFoot.ts), in the GI's light; in the live code's prepare. */
+function* footSteps(i: number): Generator<void, LitFoot> {
   const got = feetC.get(i);
   if (got) return got;
   const b = BUMPERS[i];
   const fw = sc(b.d) * b.w;
-  const f = yield* heroFootSteps(b.id, { pose: STANCES.awe.pose, s: fw / 220, leg: 70, light: LIGHT_UP, sheen: 0.25 });
+  const f = yield* litFootSteps(b.id, STANCES.awe.pose, fw, { leg: 70, light: LIGHT_UP });
   feetC.set(i, f);
   return f;
 }
@@ -508,7 +510,7 @@ function bumper(ctx: Ctx, i: number, t: number): void {
     ctx.clip();
     ctx.translate(x, top + ry * 0.2);
     ctx.rotate(Math.PI);
-    drawHeroFoot(ctx, f, { tilt: Math.sin(t * w(1.5) + i) * 0.03, sx: 1 + squash * 0.6, sy: 1 - squash, lift: 0 }, 0, fw * 1.32, fw);
+    drawLitFoot(ctx, f, { tilt: Math.sin(t * w(1.5) + i) * 0.03, sx: 1 + squash * 0.6, sy: 1 - squash, lift: 0 }, 0, fw * 1.32, fw);
     ctx.restore();
   }
   // the flash: a ring of light thrown off along the playfield

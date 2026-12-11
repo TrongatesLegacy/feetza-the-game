@@ -21,7 +21,7 @@ import { farRidges } from '../../art/scene/world';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
-import { type HeroLight, drawHeroFoot, heroFootSteps } from '../../art/scene/heroFoot';
+import { type FootLight, drawLitFoot, litFootSteps } from '../../art/scene/litFoot';
 
 const C = cardCache('midascurse');
 
@@ -622,13 +622,13 @@ const FOOT_BOX = { x: FOOT.x - FOOT.w * 0.62, y: -60, w: FOOT.w * 1.24, h: FOOT.
 const footC = C.slot<HTMLCanvasElement>();
 /** The low sun behind the clock on her left: her front in the dusk's violet shade with the sky's light on it, a hot
  *  rim down her left edge and over her toes' tops, the meadow's warm bounce under her toes. */
-const LIGHT_DUSK: HeroLight = {
-  key: { dir: [-0.85, -0.2, -0.05], col: '#ffc070', k: 1.05, wrap: 0.3 },
-  fills: [{ dir: [0.25, -0.85, 0.5], col: '#b8a0d8', k: 0.5 }],
-  ambient: '#4a3a88',
-  ambientK: 0.55,
-  bounce: { col: '#ffa850', k: 0.25 },
-  rim: { from: [-1, -0.35], col: '#ffd890', k: 1.2, w: 6 },
+const LIGHT_DUSK: FootLight = {
+  key: { from: [-0.85, -0.3], lit: '#fff0dc', shade: '#b4a4d4' },
+  bounce: { col: '#ffa850', a: 0.22, h: 0.4 },
+  rims: [
+    { from: [-1, -0.35], col: '#ffd890', w: 5, soft: 2, a: 0.85 },
+    { from: [-0.4, -1], col: '#ffe0a8', w: 3, soft: 1.5, a: 0.35 },
+  ],
 };
 function footImg(): HTMLCanvasElement {
   const g = footSteps();
@@ -636,14 +636,14 @@ function footImg(): HTMLCanvasElement {
   while (!r.done) r = g.next();
   return r.value;
 }
-/** footImg a band at a time (the live code's prepare): the hero foot (sculpted, her leg modelled up to the calf),
- *  turned round so her big toe is on the left, at the stalk. */
+/** footImg in the live code's prepare: Pedicure Patty as the game draws her (litFoot.ts: the roster foot in the
+ *  dusk's light), turned round so her big toe is on the left, at the stalk. */
 function* footSteps(): Generator<void, HTMLCanvasElement> {
   if (footC.v) return footC.v;
-  const f = yield* heroFootSteps(FOOT_ID, { pose: STANCES.rest.pose, s: FOOT.w / 220, leg: 520, light: LIGHT_DUSK, flip: true, sheen: 0.3 });
+  const f = yield* litFootSteps(FOOT_ID, STANCES.rest.pose, FOOT.w, { leg: 520, light: LIGHT_DUSK, flip: true });
   const [c, x] = makeCanvas(Math.ceil(FOOT_BOX.w), Math.ceil(FOOT_BOX.h));
   x.translate(-FOOT_BOX.x, -FOOT_BOX.y);
-  drawHeroFoot(x, f, STANCES.rest, FOOT.x, FOOT.y, FOOT.w);
+  drawLitFoot(x, f, STANCES.rest, FOOT.x, FOOT.y, FOOT.w);
   footC.v = c;
   return c;
 }

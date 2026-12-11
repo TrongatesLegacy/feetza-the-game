@@ -112,8 +112,9 @@ if (!id) {
   console.error('npm run cardloop -- <card id> [--once] [--frames N] [--out dir] | --next | --stop');
   process.exit(1);
 }
-if (readState() && alive(readState().pid)) {
-  console.error(`A card loop is already running (pid ${readState().pid}): npm run cardloop -- --stop`);
+const running = readState();
+if (running && alive(running.pid)) {
+  console.error(`A card loop is already running (pid ${running.pid}): npm run cardloop -- --stop`);
   process.exit(1);
 }
 const once = argv.includes('--once');

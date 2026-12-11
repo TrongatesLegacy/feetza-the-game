@@ -6,14 +6,14 @@
 // drifting up and burning out (the weak are finished: the pact's execute), the others walking on. 8 s.
 //
 // The night, the festival and the coal bed are still; the live code draws the torches' flames, the coals' shimmer, the
-// walkers (hero feet, each painted once in the fire's light from below) and their sparks, and the feathers. Far to
+// walkers (the game's own feet, each painted once in the fire's light from below) and their sparks, and the feathers. Far to
 // near: the sky and the festival (depth 1), the coals (0.65), the top drawing (0.45).
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { feather } from '../../art/scene/divine';
-import { type HeroLight, drawHeroFoot, heroFootSteps } from '../../art/scene/heroFoot';
+import { type FootLight, type LitFoot, drawLitFoot, litFootSteps } from '../../art/scene/litFoot';
 import { SPLIT, glowFast, lightPool } from '../../art/scene/kit';
 import { flameShape } from '../../art/scene/props';
 import { stars } from '../../art/scene/sky';
@@ -328,33 +328,24 @@ function coals(ctx: Ctx): void {
 // ——— the walkers, the feathers ———
 
 /** The fire's light on a foot walking the coals: from below, orange; the torches on its sides; the night above. */
-const LIGHT_FIRE: HeroLight = {
-  key: { dir: [0, 0.8, 0.6], col: '#ff9a4a', k: 1.3, wrap: 0.35 },
-  fills: [
-    { dir: [-0.7, -0.35, 0.55], col: '#ffc070', k: 0.45 },
-    { dir: [0.6, -0.5, 0.4], col: '#8a7ac8', k: 0.25 },
+const LIGHT_FIRE: FootLight = {
+  key: { from: [0, 1], lit: '#ffd0a0', shade: '#4a4a8a' },
+  bounce: { col: '#ff7a2a', a: 0.4, h: 0.5 },
+  rims: [
+    { from: [-0.8, -0.4], col: '#ffc070', w: 3, soft: 1.5, a: 0.5 },
+    { from: [0.8, -0.5], col: '#9a8ad8', w: 3, soft: 1.5, a: 0.3 },
   ],
-  ambient: '#22285a',
-  ambientK: 0.38,
-  bounce: { col: '#ff6a2a', k: 0.45 },
-  rim: { from: [0, -1], col: '#ffb060', k: 0.8, w: 5 },
+  // (the leg going up into the dark: faded out over its top)
+  fade: [470, 330],
 };
-/** Each walker's foot at its largest (its walk ends near us), and the falterer's flinch. */
-const feetC = C.map<string, { canvas: HTMLCanvasElement; ox: number; oy: number; s: number }>();
+/** Each walker's foot at its largest (its walk ends near us), and the falterer's flinch: the game's own feet
+ *  (litFoot.ts) in the coals' light. */
+const feetC = C.map<string, LitFoot>();
 const footPx = () => (A * FOOT_W) / 1.75;
-function* footSteps(key: string, id: string, pose = STANCES.rest.pose): Generator<void, { canvas: HTMLCanvasElement; ox: number; oy: number; s: number }> {
+function* footSteps(key: string, id: string, pose = STANCES.rest.pose): Generator<void, LitFoot> {
   const got = feetC.get(key);
   if (got) return got;
-  const f = yield* heroFootSteps(id, { pose, s: footPx() / 220, leg: 130, light: LIGHT_FIRE, sheen: 0.3 });
-  // (the leg going up into the dark: faded out over its top)
-  const g = f.canvas.getContext('2d')!;
-  g.globalCompositeOperation = 'destination-out';
-  const fg = g.createLinearGradient(0, 0, 0, f.oy * 0.42);
-  fg.addColorStop(0, '#000');
-  fg.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = fg;
-  g.fillRect(0, 0, f.canvas.width, f.oy * 0.42);
-  g.globalCompositeOperation = 'source-over';
+  const f = yield* litFootSteps(id, pose, footPx(), { leg: 130, light: LIGHT_FIRE });
   feetC.set(key, f);
   return f;
 }
@@ -482,7 +473,7 @@ function scene(ctx: Ctx, t: number, still = false): void {
       const fl = feetC.get('falter');
       if (fl && k < 0.3) {
         ctx.globalAlpha = 1 - k / 0.3;
-        drawHeroFoot(ctx, fl, { tilt: 0.2, sx: 1, sy: 1, lift: 0 }, bx, by, bw);
+        drawLitFoot(ctx, fl, { tilt: 0.2, sx: 1, sy: 1, lift: 0 }, bx, by, bw, footPx());
         ctx.globalAlpha = 1;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
@@ -513,7 +504,7 @@ function scene(ctx: Ctx, t: number, still = false): void {
     const fw2 = fw * (1 + reach);
     // (out of the haze at the far end: faded in)
     ctx.globalAlpha = sstep(0, 0.07, u);
-    drawHeroFoot(ctx, f, { tilt, sx: 1 + s.plant * 0.07, sy: 1 - s.plant * 0.07, lift: (s.lift * 70 - (sink / fw) * 220) * (still ? 0 : 1) }, x, y, fw2);
+    drawLitFoot(ctx, f, { tilt, sx: 1 + s.plant * 0.07, sy: 1 - s.plant * 0.07, lift: (s.lift * 70 - (sink / fw) * 220) * (still ? 0 : 1) }, x, y, fw2, footPx());
     ctx.globalAlpha = 1;
     // the coals' light on her toes and under her sole
     ctx.save();

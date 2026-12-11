@@ -52,6 +52,10 @@ export interface Figure {
   s: number;
 }
 
+/** Dev (the feet sheet, src/devFeetSheet.ts): `on` records each figure asked for and caches none; `mask` paints them
+ *  (or only `maskId`) flat magenta, so a card's still painted both ways shows where its feet are. */
+export const figureDev = { on: false, mask: false, maskId: '', seen: [] as { id: string; s: number }[] };
+
 /** (Kept with the topping cards' shared caches, src/art/scene/cardCache.ts: let go when no card moves and after a card
  *  is painted; made again when next wanted.) */
 const made = cardCache('shared').map<string, Figure>();
@@ -63,7 +67,11 @@ const made = cardCache('shared').map<string, Figure>();
  */
 export function footFigure(id: string, p: Pose, s: number, leg = 160, keep = true): Figure {
   const key = `${id}|${JSON.stringify(p)}|${s.toFixed(3)}|${leg}`;
-  const have = made.get(key);
+  if (figureDev.on) {
+    figureDev.seen.push({ id, s });
+    keep = false;
+  }
+  const have = !figureDev.on && made.get(key);
   if (have) return have;
   const type = FOOT_BY_ID[id] as FootType | undefined;
   if (!type) throw new Error(`footFigure: no foot ${id}`);
@@ -89,6 +97,12 @@ export function footFigure(id: string, p: Pose, s: number, leg = 160, keep = tru
   if (tex.cuff) ctx.drawImage(tex.cuff, (c.width - tex.cuff.width) / 2, tex.cuffTop !== undefined ? legH + (padY + tex.cuffTop) * s : legH - 6 * s);
   // (the contact point: design x 110, the style's contact y)
   const cy = style?.contactY ?? 260;
+  if (figureDev.mask && (!figureDev.maskId || figureDev.maskId === id)) {
+    // (dev: the feet sheet finds a card's feet by painting them flat)
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = '#ff00ff';
+    ctx.fillRect(0, 0, c.width, c.height);
+  }
   const f: Figure = { canvas: c, ox: (110 + padX) * s, oy: legH + (cy + padY) * s, s };
   if (keep) made.set(key, f);
   return f;

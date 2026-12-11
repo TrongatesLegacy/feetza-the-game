@@ -1,3 +1,7 @@
+// RETIRED FROM THE CARDS (Tron 2026-12-11: its toes "are worse and do not match the style"; every card foot is now the
+// game's own, lit by litFoot.ts). Kept, used by no card, for its tendon ridges: the reference for an idea for the
+// game's feet (.claude/plans/ideas.md, "Tendons on the game feet"). On the kit sheet (`hero`).
+//
 // The hero foot: any roster foot drawn big (a card's hero, filling a third of it) as one sculpted form instead of the
 // roster's flat art scaled up. At a card's hero size the roster foot reads as a flat column of a leg with rings for
 // toes; this one is modelled.
