@@ -43,7 +43,7 @@ const PR = 566;
 /** Where the rim is at x. */
 const rimY = (x: number) => PC.y - Math.sqrt(PR * PR - (x - PC.x) ** 2);
 /** The surface tile: its period across (the card's width) and down (ground units: it streams away under her towards
- *  the rim, two tiles a loop), and the top of the ground (just over the rim). */
+ *  the rim, three tiles a loop), and the top of the ground (just over the rim). */
 const P = 560;
 const PV = 560;
 const TOP = Math.floor(rimY(PC.x)) - 2;
@@ -849,7 +849,7 @@ export const GODSPEED_CARD: CardSceneSpec = {
       stillOnly: true,
       depth: 0.45,
       motion: 'sprite',
-      box: { x: 60, y: 0, w: 440, h: TOP + 90 },
+      box: { x: 60, y: 0, w: 440, h: TOP + 140 },
       draw: (ctx) => {
         prints(ctx, STILL_T);
         puffs(ctx, STILL_T);

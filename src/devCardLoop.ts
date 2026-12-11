@@ -73,7 +73,8 @@ function montage(frames: { c: HTMLCanvasElement; label: string; hot?: boolean }[
 }
 
 /** `sheet:kit`: the kit's test sheet (src/devKitSheet.ts), its still and frames across its loop; `sheet:feet`: the
- *  feet sheet (src/devFeetSheet.ts), each card's foot beside the game's. */
+ *  feet sheet (src/devFeetSheet.ts), each card's foot beside the game's; `sheet:stills`: some cards' stills side by side
+ *  (`--only`). */
 async function runSheet(): Promise<Record<string, unknown>> {
   await import('./content/style');
   await import('./content/art');

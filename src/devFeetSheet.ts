@@ -20,10 +20,12 @@ interface Row {
 async function stillOf(id: string, mask: boolean): Promise<{ c: HTMLCanvasElement; res: number }> {
   letCachesGo(id);
   figureDev.mask = mask;
-  const p = await paintCardArtNow(id);
-  const c = p!.art.still();
-  figureDev.mask = false;
-  return { c, res: p!.art.res };
+  try {
+    const p = await paintCardArtNow(id);
+    return { c: p!.art.still(), res: p!.art.res };
+  } finally {
+    figureDev.mask = false;
+  }
 }
 
 /** The box of the biggest patch where two stills differ (a cell grid, its cells joined by their sides). */
@@ -84,23 +86,28 @@ function footBox(a: HTMLCanvasElement, b: HTMLCanvasElement): { x: number; y: nu
 async function rowFor(id: string): Promise<Row | null> {
   figureDev.on = true;
   figureDev.seen = [];
-  const n = await stillOf(id, false);
-  const ids = [...new Set(figureDev.seen.map((x) => x.id))];
-  // (each foot masked alone: the biggest patch is the card's main foot, and we know whose it is)
   let box: { x: number; y: number; w: number; h: number } | null = null;
   let foot = '';
-  for (const f of ids) {
-    figureDev.maskId = f;
-    const m = await stillOf(id, true);
-    const b = footBox(m.c, n.c);
-    if (b && (!box || b.w * b.h > box.w * box.h)) {
-      box = b;
-      foot = f;
+  let n: { c: HTMLCanvasElement; res: number };
+  try {
+    n = await stillOf(id, false);
+    const ids = [...new Set(figureDev.seen)];
+    // (each foot masked alone: the biggest patch is the card's main foot, and we know whose it is)
+    for (const f of ids) {
+      figureDev.maskId = f;
+      const m = await stillOf(id, true);
+      const b = footBox(m.c, n.c);
+      if (b && (!box || b.w * b.h > box.w * box.h)) {
+        box = b;
+        foot = f;
+      }
     }
+  } finally {
+    figureDev.maskId = '';
+    figureDev.on = false;
+    figureDev.seen = [];
+    letCachesGo(id);
   }
-  figureDev.maskId = '';
-  figureDev.on = false;
-  letCachesGo(id);
   if (!box) return null;
   // the crop: the foot's lower part (the foot itself, not all its leg), padded
   const fh = Math.min(box.h, box.w * 1.5);
@@ -160,6 +167,7 @@ export async function feetSheet(only?: string[]): Promise<HTMLCanvasElement> {
 /** `sheet:stills`: the stills of some cards side by side (a run's before and after sheets), each 280 × 300. */
 export async function stillsSheet(only: string[]): Promise<HTMLCanvasElement> {
   const ids = only.filter((id) => cardScene(id));
+  if (!ids.length) throw new Error('sheet:stills needs --only <card ids>');
   const cw = 280;
   const ch = 300;
   const cols = Math.min(ids.length, 4);

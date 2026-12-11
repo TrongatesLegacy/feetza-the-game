@@ -54,7 +54,7 @@ export interface Figure {
 
 /** Dev (the feet sheet, src/devFeetSheet.ts): `on` records each figure asked for and caches none; `mask` paints them
  *  (or only `maskId`) flat magenta, so a card's still painted both ways shows where its feet are. */
-export const figureDev = { on: false, mask: false, maskId: '', seen: [] as { id: string; s: number }[] };
+export const figureDev = { on: false, mask: false, maskId: '', seen: [] as string[] };
 
 /** (Kept with the topping cards' shared caches, src/art/scene/cardCache.ts: let go when no card moves and after a card
  *  is painted; made again when next wanted.) */
@@ -68,7 +68,7 @@ const made = cardCache('shared').map<string, Figure>();
 export function footFigure(id: string, p: Pose, s: number, leg = 160, keep = true): Figure {
   const key = `${id}|${JSON.stringify(p)}|${s.toFixed(3)}|${leg}`;
   if (figureDev.on) {
-    figureDev.seen.push({ id, s });
+    figureDev.seen.push(id);
     keep = false;
   }
   const have = !figureDev.on && made.get(key);
