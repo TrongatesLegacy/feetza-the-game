@@ -804,12 +804,12 @@ function castleLive(ctx: Ctx, t: number, still = false): void {
   const lift = still ? 1 : 0.55 + 0.45 * Math.min(growAt(t, 0), growAt(t, 1));
   ctx.save();
   ctx.translate(px, py);
-  const L = 34;
+  const L = 46;
   const pts: [number, number][] = [];
   for (let i = 0; i <= 8; i++) {
     const u = i / 8;
     const wav = Math.sin(u * 5 - t * w(5)) * 3 * u;
-    pts.push([-u * L, u * (12 - lift * 8) + wav]);
+    pts.push([-u * L, u * (16 - lift * 10) + wav]);
   }
   ctx.beginPath();
   ctx.moveTo(0, 0);
@@ -817,7 +817,7 @@ function castleLive(ctx: Ctx, t: number, still = false): void {
   for (let i = 8; i >= 0; i--) {
     const u = i / 8;
     const [x, y] = pts[i];
-    ctx.lineTo(x, y + 18 * (1 - u) + 1);
+    ctx.lineTo(x, y + 24 * (1 - u) + 1);
   }
   ctx.closePath();
   ctx.fillStyle = '#ffc840';
@@ -826,7 +826,7 @@ function castleLive(ctx: Ctx, t: number, still = false): void {
   ctx.clip();
   // the crust along the pole, pepperoni on the cheese, the sun through the cloth
   ctx.fillStyle = '#c87a30';
-  ctx.fillRect(-4, -2, 5, 22);
+  ctx.fillRect(-4, -2, 6, 28);
   ctx.fillStyle = '#c8302a';
   for (const [u, dv] of [
     [0.3, 7],

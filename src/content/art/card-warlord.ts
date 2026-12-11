@@ -408,7 +408,17 @@ function bossGlow(ctx: Ctx, glow: number): void {
 const heroC = C.slot<LitFoot>();
 function* heroSteps(): Generator<void, LitFoot> {
   if (heroC.v) return heroC.v;
-  return (heroC.v = yield* litFootSteps('tina', STANCES.rest.pose, HERO.w, { leg: 80, light: LIGHT_DAWN }));
+  const f = yield* litFootSteps('tina', STANCES.rest.pose, HERO.w, { leg: 80, light: LIGHT_DAWN });
+  // (clay dust still on her: her colours a little dulled towards the clay's, dustier low down)
+  const g = f.canvas.getContext('2d')!;
+  g.globalCompositeOperation = 'source-atop';
+  const dg = g.createLinearGradient(0, 0, 0, f.canvas.height);
+  dg.addColorStop(0, rgba('#c08060', 0.14));
+  dg.addColorStop(1, rgba('#b87050', 0.26));
+  g.fillStyle = dg;
+  g.fillRect(0, 0, f.canvas.width, f.canvas.height);
+  g.globalCompositeOperation = 'source-over';
+  return (heroC.v = f);
 }
 function heroImg(): LitFoot {
   const g = heroSteps();
