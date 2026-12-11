@@ -207,22 +207,20 @@ export async function openCardSheet(): Promise<void> {
   const q = new URLSearchParams(location.search);
   const only = q.get('only')?.split(',');
   const ids = cardArtIds().filter((id) => !only || only.includes(id));
-  await Promise.all(ids.map((id) => cardArt(id)));
   const audit = cardArtAudit();
   const outOfBand = new Set(audit.band.map((b) => b.id));
   const led = ledger();
   // each card's facts, for the filters, the sort and the detail
+  // (no art is loaded here: a card's art loads only when its tile is shown; its memory fills in then)
   const info = new Map(
-    await Promise.all(
-      ids.map(async (id) => {
-        const u = UPGRADE_BY_ID[id];
-        const spec = cardScene(id)!;
-        const a = await cardArt(id);
-        const line = led.get(norm(u.name));
-        const status: Status = u.rarity !== Rarity.Legendary ? 'pilot' : !led.size || !line ? 'unknown' : line.flags === '—' || line.flags === '-' ? 'ok' : 'redo';
-        return [id, { u, spec, mb: a ? a.bytes / 1048576 : 0, budget: spec.budget / 1048576, line, status, kind: kindOf(u), band: outOfBand.has(id) }] as const;
-      }),
-    ),
+    ids.map((id) => {
+      const u = UPGRADE_BY_ID[id];
+      const spec = cardScene(id)!;
+      const line = led.get(norm(u.name));
+      const status: Status = u.rarity !== Rarity.Legendary ? 'pilot' : !led.size || !line ? 'unknown' : line.flags === '—' || line.flags === '-' ? 'ok' : 'redo';
+      const facts = { u, spec, mb: -1, budget: spec.budget / 1048576, line, status, kind: kindOf(u), band: outOfBand.has(id) };
+      return [id, facts] as const;
+    }),
   );
   type Info = NonNullable<ReturnType<typeof info.get>>;
 
@@ -234,7 +232,7 @@ export async function openCardSheet(): Promise<void> {
   const count = el('span', 'cs-count');
   const search = el('input', 'cs-search');
   search.type = 'search';
-  search.placeholder = 'Search name or text…';
+  search.placeholder = 'Search every card by name…';
   const sort = el('select', 'cs-sel');
   for (const [v, t] of [['rarity', 'Sort: rarity'], ['name', 'Sort: name'], ['status', 'Sort: needs rework first'], ['memory', 'Sort: memory']]) sort.append(new Option(t, v));
   const size = el('label', 'cs-size');
@@ -250,9 +248,15 @@ export async function openCardSheet(): Promise<void> {
   close.addEventListener('click', () => wrap.remove());
   bar.append(title, count, el('span', 'cs-sp'), search, sort, size, allCrops, close);
 
-  // the filters: one choice a group (All, or one value)
+  // the filters. There's no "All" (Tron: only what a filter picks is built and loaded): one group is required and
+  // always has a choice (the status, from the ledger, or the rarity without it), the rest narrow it further and clear
+  // with a second click. A search looks across every card, whatever the required group says.
   const filters = el('div', 'cs-filters');
-  const chosen: Record<string, string> = { rarity: 'all', status: 'all', kind: 'all', motion: 'all', band: 'all' };
+  const statusCount = (s: Status) => [...info.values()].filter((i) => i.status === s).length;
+  const required = led.size ? 'status' : 'rarity';
+  const firstStatus = (['ok', 'redo', 'pilot', 'unknown'] as Status[]).find((s) => statusCount(s) > 0) ?? 'unknown';
+  const chosen: Record<string, string> = { rarity: '', status: '', kind: '', motion: '', band: '' };
+  chosen[required] = q.get(required) ?? (required === 'status' ? firstStatus : Rarity.Legendary);
   const groups: { key: string; label: string; opts: [string, string, string?][]; of: (i: Info) => string }[] = [
     {
       key: 'rarity',
@@ -274,16 +278,16 @@ export async function openCardSheet(): Promise<void> {
   for (const g of groups) {
     const box = el('div', 'cs-group');
     box.append(el('span', '', g.label));
-    for (const [v, t, c] of [['all', 'All'] as [string, string], ...g.opts]) {
-      const n = v === 'all' ? info.size : [...info.values()].filter((i) => g.of(i) === v).length;
-      if (v !== 'all' && n === 0) continue;
+    for (const [v, t, c] of g.opts) {
+      const n = [...info.values()].filter((i) => g.of(i) === v).length;
+      if (n === 0) continue;
       const b = el('button', 'cs-chip');
       b.innerHTML = `${t} <i>${n}</i>`;
       if (c) b.style.setProperty('--c', c);
       b.setAttribute('aria-pressed', String(chosen[g.key] === v));
       b.addEventListener('click', () => {
-        chosen[g.key] = v;
-        for (const x of chips) if (x.g === g.key) x.b.setAttribute('aria-pressed', String(x.v === v));
+        chosen[g.key] = g.key === required || chosen[g.key] !== v ? v : '';
+        for (const x of chips) if (x.g === g.key) x.b.setAttribute('aria-pressed', String(x.v === chosen[g.key]));
         apply();
       });
       chips.push({ g: g.key, v, b });
@@ -303,17 +307,31 @@ export async function openCardSheet(): Promise<void> {
   shop.append(grid);
   const empty = el('div', 'cs-empty cs-hide', 'No cards match these filters.');
   body.append(shop, empty);
+  // the tiles shown now (a tile that leaves the grid is dropped, and its art released with it)
   const tiles = new Map<string, HTMLElement>();
-  for (const id of ids) {
+  const memBadge = (i: Info, b: HTMLElement) => {
+    b.textContent = i.mb < 0 ? `… / ${i.budget.toFixed(1)} MB` : `${i.mb.toFixed(1)} / ${i.budget.toFixed(1)} MB`;
+    b.classList.toggle('warn', i.mb > i.budget * 0.95);
+  };
+  function tileFor(id: string): HTMLElement {
     const i = info.get(id)!;
     const t = el('div', 'cs-tile');
     t.tabIndex = 0;
     t.dataset.id = id;
     const meta = el('div', 'cs-meta');
-    const badge = (txt: string, cls = '') => meta.append(el('span', `cs-badge ${cls}`.trim(), txt));
+    const badge = (txt: string, cls = '') => {
+      const b = el('span', `cs-badge ${cls}`.trim(), txt);
+      meta.append(b);
+      return b;
+    };
     badge(STATUS_LABEL[i.status], `st-${i.status}`);
     badge(i.spec.motion);
-    badge(`${i.mb.toFixed(1)} / ${i.budget.toFixed(1)} MB`, i.mb > i.budget * 0.95 ? 'warn' : '');
+    const mem = badge('');
+    memBadge(i, mem);
+    void cardArt(id).then((a) => {
+      if (a) i.mb = a.bytes / 1048576;
+      memBadge(i, mem);
+    });
     if (i.band) badge('focus out of band', 'warn');
     if (i.line && i.status === 'redo') t.title = `${i.line.idea}\nFlags: ${i.line.flags}`;
     t.append(toppingCardSample(id), meta);
@@ -324,7 +342,7 @@ export async function openCardSheet(): Promise<void> {
         openDetail(id);
       }
     });
-    tiles.set(id, t);
+    return t;
   }
   // the details list ("All crops"): built the first time it's asked for
   const details = el('div', 'cs-hide');
@@ -352,24 +370,25 @@ export async function openCardSheet(): Promise<void> {
       const A = info.get(a)!;
       const B = info.get(b)!;
       if (by === 'name') return A.u.name.localeCompare(B.u.name);
-      if (by === 'memory') return B.mb - A.mb;
+      if (by === 'memory') return (B.mb < 0 ? B.budget : B.mb) - (A.mb < 0 ? A.budget : A.mb);
       if (by === 'status') return RANK_STATUS[A.status] - RANK_STATUS[B.status] || A.u.name.localeCompare(B.u.name);
       return Rarity.rank(A.u.rarity) - Rarity.rank(B.u.rarity) || A.u.name.localeCompare(B.u.name);
     });
   };
   const matches = (id: string): boolean => {
     const i = info.get(id)!;
-    for (const g of groups) if (chosen[g.key] !== 'all' && g.of(i) !== chosen[g.key]) return false;
     const s = search.value.trim().toLowerCase();
-    return !s || (tiles.get(id)!.textContent ?? '').toLowerCase().includes(s) || id.includes(s);
+    for (const g of groups) if (chosen[g.key] && !(s && g.key === required) && g.of(i) !== chosen[g.key]) return false;
+    return !s || i.u.name.toLowerCase().includes(s) || id.includes(s);
   };
   const visible = () => order().filter(matches);
   function apply(): void {
     const vis = visible();
     const set = new Set(vis);
-    grid.replaceChildren(...order().map((id) => tiles.get(id)!));
-    for (const [id, t] of tiles) t.classList.toggle('cs-hide', !set.has(id));
-    count.textContent = `${vis.length} of ${ids.length} with art · ${audit.missing.length} toppings still use their icon`;
+    for (const id of [...tiles.keys()]) if (!set.has(id)) tiles.delete(id);
+    for (const id of vis) if (!tiles.has(id)) tiles.set(id, tileFor(id));
+    grid.replaceChildren(...vis.map((id) => tiles.get(id)!));
+    count.textContent = `${vis.length} of ${ids.length} with art shown · ${audit.missing.length} toppings still use their icon`;
     empty.classList.toggle('cs-hide', vis.length > 0);
   }
   search.addEventListener('input', apply);
@@ -381,7 +400,7 @@ export async function openCardSheet(): Promise<void> {
     const i = info.get(id)!;
     const card = el('div', 'cs-card');
     card.style.setProperty('--rc', RARITY_DEFS[i.u.rarity].color);
-    card.append(el('h3', '', `${i.u.icon} ${i.u.name}`), el('small', '', `${i.u.rarity} · ${i.spec.motion} · ${i.mb.toFixed(2)} MB of ${i.budget.toFixed(2)} MB · ${STATUS_LABEL[i.status]}`), cropsRow(id, q.has('safe')));
+    card.append(el('h3', '', `${i.u.icon} ${i.u.name}`), el('small', '', `${i.u.rarity} · ${i.spec.motion} · ${i.mb < 0 ? '…' : i.mb.toFixed(2)} MB of ${i.budget.toFixed(2)} MB · ${STATUS_LABEL[i.status]}`), cropsRow(id, q.has('safe')));
     return card;
   }
 
@@ -405,7 +424,7 @@ export async function openCardSheet(): Promise<void> {
     fact('Rarity', i.u.rarity);
     fact('Kind', UPGRADE_KIND_DEFS[i.kind].tag.toLowerCase());
     fact('Motion', i.spec.motion);
-    fact('Memory', `${i.mb.toFixed(2)} MB of ${i.budget.toFixed(2)} MB`);
+    fact('Memory', `${i.mb < 0 ? '…' : i.mb.toFixed(2)} MB of ${i.budget.toFixed(2)} MB`);
     fact('Status', STATUS_LABEL[i.status]);
     if (i.line) {
       fact('Idea', i.line.idea);
