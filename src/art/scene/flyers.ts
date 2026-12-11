@@ -195,7 +195,8 @@ export function flyer(ctx: Ctx, x: number, y: number, s: number, beat: number, o
   // the membrane's colour with light coming through it: blood-red, going gold at its thinnest
   const memb = mix(rimCol, '#a01c08', 0.55);
   const bird = o.kind === 'bird';
-  const breath = bird ? 0 : (o.breath ?? 0);
+  // (edge-on through a turn it holds its fire: a breath only goes out ahead of it)
+  const breath = bird ? 0 : (o.breath ?? 0) * Math.min(1, Math.abs(face) * 2.5);
   // its size on screen (texels per body unit): the fine detail only where it shows
   const m = ctx.getTransform();
   const px = s * (Math.hypot(m.a, m.b) || 1);
@@ -652,7 +653,7 @@ function pathAt(p: GlidePath, u: number): { x: number; y: number; s: number; nea
 
 /** Where a path puts a flyer at u (0…1 round its loop): its place, scale, and its heading: facing the way it travels
  *  (1 right … −1 left: edge-on, narrowed, as it turns towards or away from us at an orbit's ends, never tail first),
- *  its nose pitched along its climb or dive (`bank`: up when it climbs). */
+ *  its nose pitched along its climb or dive (`bank`: negative is nose up, for a flyer facing right). */
 export function glideAt(p: GlidePath, u: number): { x: number; y: number; s: number; face: number; bank: number; near: number } {
   const at = pathAt(p, u);
   // its velocity across the screen, from either side of u (a pass's wrap jumps: take the side within it)
@@ -660,7 +661,9 @@ export function glideAt(p: GlidePath, u: number): { x: number; y: number; s: num
   const a = pathAt(p, u - e);
   const b = pathAt(p, u + e);
   const jump = Math.abs(b.x - a.x) > Math.abs((p.x1 ?? p.x + 600) - p.x) * 0.5;
-  const [vx, vy] = jump ? [at.x - a.x, at.y - a.y] : [b.x - a.x, b.y - a.y];
+  // (across the wrap one side jumps: take the side that doesn't)
+  const back = Math.abs(at.x - a.x) <= Math.abs(b.x - at.x);
+  const [vx, vy] = !jump ? [b.x - a.x, b.y - a.y] : back ? [at.x - a.x, at.y - a.y] : [b.x - at.x, b.y - at.y];
   // (its fastest sideways speed round the path: the face narrows towards 0 only where it's heading in or out)
   const vmax = (p.kind === 'pass' ? Math.abs((p.x1 ?? p.x + 600) - p.x) : Math.PI * 2 * (p.rx ?? 120)) * 2 * e || 1;
   const face = Math.tanh((vx / vmax) * 4);

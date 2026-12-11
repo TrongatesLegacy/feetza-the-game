@@ -389,7 +389,7 @@ function lake(ctx: Ctx, wobble?: (y: number) => number, drift = 0): void {
   // (the far sky beyond the frame's top reflects near us: the deep blue)
   ctx.fillStyle = '#183f86';
   ctx.fillRect(0, SHORE, W, H - SHORE);
-  reflect(ctx, above(), { x: -16, y: -OVER, w: W + 32, h: SHORE + OVER + 2 }, SHORE, { a: 0.92, wobble, clip: water, row: 3 });
+  reflect(ctx, above(), { x: -28, y: -OVER, w: W + 56, h: SHORE + OVER + 2 }, SHORE, { a: 0.92, wobble, clip: water, row: 3 });
   lakeTint(ctx);
   // the glass's own faint grain: long hairlines of the sky's light and the deep's shade, closer together towards the far
   // shore, drifting (`drift`, live) so the light on it is never quite still
@@ -602,7 +602,7 @@ registerCardScene(ZEUS_CARD, (k) => {
     }),
   );
   const sources: RippleSource[] = [
-    ...WADERS.map((f) => ({ x: f.x, y: stoneLine(f) + 2, t0: hitAt(f), r: 120 + f.w * 1.6, life: 2.7, amp: 4 + f.w * 0.06 })),
+    ...WADERS.map((f) => ({ x: f.x, y: stoneLine(f) + 2, t0: hitAt(f), r: 120 + f.w * 1.6, life: 2.55, amp: 4 + f.w * 0.06 })),
     // (and a slow ring spreading off the troll's stone a beat later, the biggest)
     { x: WADERS[0].x, y: stoneLine(WADERS[0]) + 2, t0: T.strike + 0.35, r: 420, life: 2.6, amp: 5 },
     // (the drops falling back, each a small ring)
@@ -642,7 +642,8 @@ registerCardScene(ZEUS_CARD, (k) => {
       ctx.translate(...k.shift(0.45));
       // ——— the lake and the doubles in it
       lake(ctx, wob, Math.sin(u * Math.PI * 2) * 14);
-      waderReflections(ctx, wob, jolt);
+      // (the feet's doubles only rock when a ring is spreading: calm, each is laid down whole)
+      waderReflections(ctx, field.calm ? undefined : wob, jolt);
       field.rings(ctx);
       // glints: the sky's light caught on the glass's faint swell, twinkling here and there over the far water
       ctx.save();

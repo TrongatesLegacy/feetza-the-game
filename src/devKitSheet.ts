@@ -140,7 +140,7 @@ function crowdPanel(): Panel {
   };
 }
 
-/** Flyers facing the way they travel: one orbit and one pass, the flyer drawn at steps round each, a dot ahead of each
+/** Flyers facing the way they travel: two orbits, one each way, the flyer drawn at steps round each, a dot ahead of each
  *  where it will be next (its nose must point at its dot, turns included: edge-on at an orbit's ends). */
 function flyerHeading(): Panel {
   const paths: GlidePath[] = [
@@ -169,7 +169,7 @@ function flyerHeading(): Panel {
     },
     live(ctx, t) {
       const g = glideAt(paths[0], (t / 4) % 1);
-      flyer(ctx, g.x, g.y, g.s * 1.6, (t * 2) % 1, { face: g.face, bank: g.bank, rimCol: '#ffb050', breath: 1, breathPh: (t / 1.2) % 1 });
+      flyer(ctx, g.x, g.y, g.s * 1.6, (t * 2) % 1, { face: g.face, bank: g.bank, rimCol: '#ffb050', breath: 1, breathPh: (t / 0.8) % 1 });
     },
   };
 }

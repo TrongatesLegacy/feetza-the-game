@@ -57,7 +57,7 @@ const STUNNED = [
 const FOOT_H = 1.7;
 const footCache = new Map<string, HTMLCanvasElement>();
 function footImg(id: string, w: number, from: [number, number]): HTMLCanvasElement {
-  const key = `${id}:${w}`;
+  const key = `${id}:${w}:${from[0]}:${from[1]}`;
   const got = footCache.get(key);
   if (got) return got;
   const cw = Math.round(w * 1.6);
@@ -88,7 +88,7 @@ function footImg(id: string, w: number, from: [number, number]): HTMLCanvasEleme
 }
 
 /** The same picture burning: the hot colour of the disc's inner edge over its own shape. */
-const hotCache = new Map<HTMLCanvasElement, HTMLCanvasElement>();
+const hotCache = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 function hotOf(img: HTMLCanvasElement): HTMLCanvasElement {
   const got = hotCache.get(img);
   if (got) return got;
@@ -113,7 +113,6 @@ const sstep = (a: number, b: number, x: number) => {
 const TURN = Math.PI * 2.3;
 /** (its toes reach the inner edge at k = 0.82; the rest, trailing, by 0.95) */
 const turnAt = (k: number) => TURN * (Math.max(0, k) / 0.82) ** 1.8;
-/** Where its points burn out: this far round (the disc's inner edge). */
 /** How fast a faller's spiral closes: from where it starts to the disc's inner edge in one fall. */
 const fallOf = (f: Faller) => Math.log(f.r0 / (HOLE.r * 1.45)) / TURN;
 
@@ -189,8 +188,7 @@ function faller(ctx: Ctx, f: Faller, k: number, img: HTMLCanvasElement, sparks: 
       const sx = onSpiral[0] + (rx / rl) * across;
       const sy = onSpiral[1] + (ry / rl) * across;
       // stretching: the foot in a straight line, its toes reaching for the hole (its leg where it was), drawn out up to
-      // three times its length and
-      // narrowing (the toes, nearest, the most)
+      // three times its length and narrowing (the toes, nearest, the most)
       // (no further than the disc's inner edge)
       const len = Math.min(toH * (1 + pull * 2.2), Math.max(toH, toH + dl - HOLE.r * 1.5));
       const narrow = 1 - pull * 0.45 * (1 - s * 0.6);

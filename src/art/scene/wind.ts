@@ -173,6 +173,7 @@ export function gust(o: GustOpts): { draw(ctx: Ctx, k: number, a?: number): void
         ctx.drawImage(puff, -r * (1 + env * 1.2), -r * 0.4, r * 2 * (1 + env * 1.2), r * 0.8);
         ctx.restore();
       }
+      ctx.globalAlpha = a0;
       // the streaks: wind made visible by the dust in it, long thin curving lines tapering off behind
       for (const b of streaks) {
         const p = place(b, k, all);

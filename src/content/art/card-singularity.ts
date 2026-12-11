@@ -49,8 +49,10 @@ function upperHalf(y: number): number {
   if (t <= 0) return NECK.w;
   return NECK.w + (BULB.w - NECK.w) * Math.sin(Math.min(1, t) * (Math.PI / 2)) ** 1.6;
 }
-/** The glass's outline (both bulbs, the neck between). */
+/** The glass's outline: both bulbs, the neck between (made once: it never changes). */
+let glassCache: Path2D | null = null;
 function glassPath(): Path2D {
+  if (glassCache) return glassCache;
   const p = new Path2D();
   p.moveTo(AX - upperHalf(-120), -120);
   for (let y = -120; y <= NECK.y; y += 3) p.lineTo(AX - upperHalf(y), y);
@@ -58,6 +60,7 @@ function glassPath(): Path2D {
   for (let y = BULB.y + 166; y >= NECK.y; y -= 3) p.lineTo(AX + lowerHalf(y), y);
   for (let y = NECK.y; y >= -120; y -= 3) p.lineTo(AX + upperHalf(y), y);
   p.closePath();
+  glassCache = p;
   return p;
 }
 
@@ -329,6 +332,10 @@ const STREAM = 70;
 /** The shell's grains: spread over a sphere round the point (a golden spiral), turning slowly. */
 const SHELL = 520;
 const SHELL_R = 44;
+/** A grain's colours by how near it is (its body in shade, its lit side): a few steps, worked out once. */
+const GRAIN_SHADES = 8;
+const GRAIN_BODY = Array.from({ length: GRAIN_SHADES }, (_, i) => mix('#6a3e24', '#d8a060', 0.25 + ((i + 0.5) / GRAIN_SHADES) * 0.6));
+const GRAIN_LIT = Array.from({ length: GRAIN_SHADES }, (_, i) => mix('#ffd8a0', '#fff4dc', (i + 0.5) / GRAIN_SHADES));
 const shellPts = Array.from({ length: SHELL }, (_, i) => {
   const y = 1 - (2 * (i + 0.5)) / SHELL;
   const r = Math.sqrt(1 - y * y);
@@ -385,7 +392,7 @@ function stream(ctx: Ctx, t: number, on: number, cut: number): void {
   // grains along it, falling
   ctx.fillStyle = rgba('#f4d098', 0.9 * on);
   for (let i = 0; i < STREAM; i++) {
-    const p = (hash(i, 1) + t * 1.6) % 1;
+    const p = (hash(i, 1) + t * (11 / LOOP)) % 1;
     const y = NECK.y + p * p * (bot - NECK.y);
     if (y < top) continue;
     const x = AX + (hash(i, 2) - 0.5) * (3 + p * 10);
@@ -433,11 +440,12 @@ function shell(ctx: Ctx, t: number, g: number, fall: number): void {
     const s = (1.6 + near * 2.2) * (0.7 + hash(i, 42) * 0.7);
     // (falling, the grains run together into clumps: bigger)
     const r0 = (s / 2) * (fall > 0 ? 1.6 : 1);
-    ctx.fillStyle = mix('#6a3e24', '#d8a060', 0.25 + near * 0.6);
+    const shadeI = Math.min(GRAIN_SHADES - 1, Math.floor(near * GRAIN_SHADES));
+    ctx.fillStyle = GRAIN_BODY[shadeI];
     ctx.beginPath();
     ctx.arc(x, y, r0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = mix('#ffd8a0', '#fff4dc', near);
+    ctx.fillStyle = GRAIN_LIT[shadeI];
     ctx.fillRect(x - r0, y - r0, r0 * 1.1, r0 * 1.1);
     if (hash(i, 43) < 0.04 * (0.5 + near)) {
       ctx.fillStyle = rgba('#ffffff', 0.5 + 0.5 * Math.abs(Math.sin(t * 5 + i)));
@@ -589,7 +597,7 @@ registerCardScene(SINGULARITY_CARD, (k) => {
           drawClimber(ctx, c, aweImg(c), fly * c.w * 0.7, side * (fly * 0.6 + down * 1.1), 1);
           continue;
         }
-        // scrambling (hopping on its beat, four a loop: seamless), slowed and frozen while time stops, looking up
+        // scrambling (hopping on its beat, eight a loop: seamless), slowed and frozen while time stops, looking up
         const beat = (u * 8 + c.ph) % 1;
         const hop = Math.abs(Math.sin(beat * Math.PI)) * (1 - slow);
         const frozen = slow > 0.5;

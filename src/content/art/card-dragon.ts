@@ -345,7 +345,7 @@ function stillMoment(ctx: Ctx): void {
   ctx.restore();
   wrap(ctx, 0.3, 0.32);
   // (the dragon climbing away over his right, smaller already)
-  flyer(ctx, 452, 64, 1.15, 0.3, { face: 1, bank: -0.38, neck: -0.2, col: '#1a0b0a', rimCol: '#ffb050', rim: 1.1 });
+  flyer(ctx, 418, 70, 1.15, 0.3, { face: 1, bank: -0.38, neck: -0.2, col: '#1a0b0a', rimCol: '#ffb050', rim: 1.1 });
 }
 
 // ——— the card ———

@@ -38,7 +38,7 @@ export function reflect(ctx: Ctx, img: CanvasImageSource & { width: number; heig
   // they're laid at full strength on a scratch canvas (the reflection's own area, in the target's pixels) and that is
   // laid in the water once at the reflection's strength
   const m = ctx.getTransform();
-  const wob = o.wobble ? 12 : 0;
+  const wob = o.wobble ? 24 : 0;
   const y0 = line + (line - bot) * sq;
   const y1 = y0 + (bot - top) * sq + 1;
   const pts = [
