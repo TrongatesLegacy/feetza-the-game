@@ -35,12 +35,12 @@ const APEX = { x: 300, y: -120 };
 const EAVE = 250;
 const CURB = 404;
 /** The cannon: its breech on the carriage, the barrel's angle (up and to the right), its length; the muzzle. */
-const GUN = { x: 104, y: 418, ang: -0.62, len: 150, r: 34 };
+const GUN = { x: 112, y: 400, ang: -0.62, len: 150, r: 34 };
 const MUZZLE = { x: GUN.x + Math.cos(GUN.ang) * GUN.len, y: GUN.y + Math.sin(GUN.ang) * GUN.len };
 /** The two nets (their middles) and where the split happens. */
 const NETS = [
-  { x: 392, y: 282, w: 92 },
-  { x: 498, y: 262, w: 92 },
+  { x: 368, y: 262, w: 92 },
+  { x: 462, y: 238, w: 92 },
 ];
 const SPLIT = { x: 290, y: 146 };
 const TONY_W = 106;
@@ -730,7 +730,7 @@ function beams(ctx: Ctx, t: number): void {
 function blackout(ctx: Ctx, t: number): void {
   const d = sstep(T.dark0, T.dark1, t) * (1 - sstep(T.up0, T.up1, t));
   if (d < 0.01) return;
-  ctx.fillStyle = rgba('#05020a', 0.72 * d);
+  ctx.fillStyle = rgba('#05020a', 0.62 * d);
   ctx.fillRect(0, 0, W, H);
 }
 
@@ -777,8 +777,8 @@ export const HEAD_CHEF_CARD: CardSceneSpec = {
   layers: [
     { id: 'tent', depth: 1, box: { x: 0, y: 0, w: W, h: CURB + 12 }, draw: (ctx, r) => tent(ctx, r) },
     { id: 'ring', depth: 0.6, box: { x: 0, y: CURB - 24, w: W, h: H - CURB + 24 }, draw: (ctx, r) => ring(ctx, r) },
-    { id: 'poles', depth: 0.5, box: { x: 330, y: 240, w: W - 330, h: CURB - 200 }, draw: (ctx) => poles(ctx) },
-    { id: 'cannon', depth: 0.4, box: { x: 0, y: 250, w: 280, h: 230 }, draw: (ctx, r) => cannon(ctx, r) },
+    { id: 'poles', depth: 0.5, box: { x: 300, y: 220, w: W - 300, h: CURB - 180 }, draw: (ctx) => poles(ctx) },
+    { id: 'cannon', depth: 0.4, box: { x: 0, y: 230, w: 290, h: 240 }, draw: (ctx, r) => cannon(ctx, r) },
     { id: 'moment', stillOnly: true, depth: 0.45, motion: 'sprite', box: { x: 0, y: 0, w: W, h: 480 }, draw: (ctx) => scene(ctx, STILL_T) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
