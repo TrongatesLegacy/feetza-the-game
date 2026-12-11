@@ -480,7 +480,6 @@ export function scorchedShader(o: { heat?: number; seed?: number; quiet?: number
   };
 }
 
-
 /** Plains as a ground shader: grass in patches, earth showing through, mown-looking bands of light and dark. */
 export function plainsShader(o: { col?: string; seed?: number } = {}): (X: number, Z: number, fw: number) => GroundPx {
   const G = rgbOf(o.col ?? '#3e5226');
@@ -631,7 +630,6 @@ export function land(ctx: Ctx, r: R, box: Box, g: Ground, o: LandOpts): void {
   ctx.restore();
 }
 
-
 // ——— rock spires ———
 
 export interface Spire {
@@ -781,7 +779,6 @@ export function heatHaze(ctx: Ctx, box: Box, horizon: number, col: string, a = 0
   ctx.restore();
 }
 
-
 // ——— crags ———
 
 export interface CragOpts {
@@ -802,7 +799,6 @@ export interface CragOpts {
   edgeX?: number;
   air?: Air;
   depth?: number;
-  seed?: number;
 }
 
 /**

@@ -2,8 +2,8 @@
 // Peel stuck blade-first in a cleft boulder on top of a sea stack in a storm, like the sword in the stone (its icon is
 // Thor's hammer). Hairy Harold, the burliest foot, has his toes clamped round its handle and strains to pull it out; it
 // won't budge. The storm answers: a bolt hits the peel, the charge leaps up into Harold (an X-ray flash: his bones show
-// through him) and on down the queue of feet waiting their turn along the ridge behind him, each flashing in turn (a
-// smack's chain through up to six feet), and they're blown back smoking, Harold flung up out of sight. The next one
+// through him) and on down the queue of feet hanging in the storm waiting their turn, each flashing in turn (a
+// smack's chain: here Harold and four more), and they're blown back smoking, Harold flung up out of sight. The next one
 // comes down to try.
 //
 // Far to near: the storm over the sea (1), the far stacks (0.9), the ridge and its queue (0.6), the summit with the
@@ -134,9 +134,9 @@ function footLook(id: string, st: typeof STANCES.rest, x0: number, y0: number, f
   ox.fillRect(0, 0, o.width, o.height);
   ox.globalCompositeOperation = 'source-over';
   const edged = rimLit(o, [
-    { from: [-1, 0], col: '#bff4ff', w: 2.5 * S, soft: S, a: 1 },
-    { from: [1, 0], col: '#bff4ff', w: 2.5 * S, soft: S, a: 1 },
-    { from: [0, 1], col: '#bff4ff', w: 2 * S, soft: S, a: 0.8 },
+    { from: [-1, 0], col: '#8ae0ff', w: 2 * S, soft: S, a: 0.8 },
+    { from: [1, 0], col: '#8ae0ff', w: 2 * S, soft: S, a: 0.8 },
+    { from: [0, 1], col: '#8ae0ff', w: 1.6 * S, soft: S, a: 0.6 },
   ]);
   const [f, fx] = makeCanvas(c.width, c.height);
   fx.drawImage(edged, 0, 0);
@@ -172,7 +172,7 @@ function zap(ctx: Ctx, seed: number, a: number, n: number, strikeA: number): voi
   if (strikeA > 0) {
     ctx.globalAlpha = a * strikeA;
     bolt(ctx, r, CLOUD[0], CLOUD[1], HIT[0], HIT[1], { w: 4, forks: 4, glow: 1 });
-    strike(ctx, r, HIT[0], HIT[1], 30);
+    strike(ctx, r, HIT[0], HIT[1], 20);
     ctx.globalAlpha = a;
   }
   const st = chainStops();
@@ -303,8 +303,8 @@ registerCardScene(MJOLNIR_CARD, (k) => {
   const smoke = billows('#3a4048', true);
   let u = 0;
   let fired = -1;
-  const pose = (t: number) => {
-    u = k.calm ? T.chain + 0.06 : (((t / LOOP) % 1) + 1) % 1;
+  const place = (t: number) => {
+    u = k.calm ? T.chain + 0.1 : (((t / LOOP) % 1) + 1) % 1;
     zapS.visible = k.calm;
     // Harold: down out of the storm onto the grip, straining (stretching, trembling), lit up, flung up and away
     const drop = 1 - sstep(0, T.grip, u);
@@ -345,12 +345,12 @@ registerCardScene(MJOLNIR_CARD, (k) => {
       }
     });
   };
-  pose(0);
+  place(0);
   return {
     loop: LOOP,
     update(dt, t) {
       fx.update(dt, k.calm);
-      pose(t);
+      place(t);
       // sparks thrown off the peel at the strike (once a loop)
       const loopN = Math.floor(t / LOOP);
       if (!k.calm && u > T.strike && fired !== loopN) {
@@ -382,7 +382,7 @@ registerCardScene(MJOLNIR_CARD, (k) => {
         zap(ctx, frame, 1 - sstep(T.blown - 0.01, T.blown + 0.03, u), n, 1 - sstep(T.strike + 0.04, T.strike + 0.09, u));
         // its light on the summit and the stack's top
         ctx.globalCompositeOperation = 'lighter';
-        glowFast(ctx, HIT[0], HIT[1] + 40, 160, '#6ab8ff', 0.4 * (1 - sstep(T.strike + 0.02, T.blown, u)));
+        glowFast(ctx, HIT[0], HIT[1] + 40, 160, '#6ab8ff', 0.25 * (1 - sstep(T.strike + 0.02, T.blown, u)));
         ctx.globalCompositeOperation = 'source-over';
       }
       // grit shaken off the cleft as he heaves

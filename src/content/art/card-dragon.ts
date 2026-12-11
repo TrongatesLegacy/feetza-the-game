@@ -14,7 +14,8 @@
 // smoking, charred. The char flakes away on the wind and there he is: a black skeleton, its bones charred, embers in
 // their cracks, its shin snapped off where the leg burned through (the payoff: it holds a second). Then it crumbles
 // to dust from the top down, blowing away to the right, leaving a heap of ash that blows away in turn, and out of the
-// haze behind the next one comes on. Reduced motion: the still (the dragon over him breathing, the fire just taking).
+// haze behind the next one comes on. Reduced motion: the still (the payoff: the black skeleton rim-lit against the char's smoke, embers in it, the dragon
+// pulling away).
 //
 // Far to near: the sky (1), the land and the spires (0.75), the far fires and dragons (0.8, live), Bob and his fire
 // (0.4), the dragon over him and its breath (0.2).

@@ -356,8 +356,8 @@ function at(u: number): { down: number; dx: number; dy: number; dark: number; st
 
 /** The dizzy stars over the stunned crowd, still (the still's; live they circle). */
 const DIZZY = { x: 0, y: 170, w: W, h: 110 };
-const dizzyOver = (ctx: Ctx, f: (typeof CROWD)[number], ph: number, lift = 0) => {
-  const y = f.y - f.w * 1.25 - lift;
+const dizzyOver = (ctx: Ctx, f: (typeof CROWD)[number], ph: number) => {
+  const y = f.y - f.w * 1.25;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   glowFast(ctx, f.x, y, f.w * 0.6, '#ffcc40', 0.12 * ctx.globalAlpha);
@@ -432,7 +432,7 @@ registerCardScene(ECLIPSE_CARD, (k) => {
     u = k.calm ? 0.5 : (((t / LOOP) % 1) + 1) % 1;
       s = at(u);
       night.alpha = s.dark;
-      corona.alpha = s.corona * (0.85 + 0.15 * Math.sin(t * w(2)));
+      corona.alpha = s.corona * (k.calm ? 1 : 0.85 + 0.15 * Math.sin(t * w(2)));
       // (it settles as it arrives, a dip and back, and sways a little on its leg while it stands over the sun)
       const settle = Math.sin(sat((u - 0.3) / 0.14) * Math.PI) * 7;
       const sway = k.calm ? 0 : Math.sin(t * w(0.7)) * 0.012 * s.down;

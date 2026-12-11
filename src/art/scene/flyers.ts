@@ -154,7 +154,7 @@ export function flyer(ctx: Ctx, x: number, y: number, s: number, beat: number, o
   // its size on screen (texels per body unit): the fine detail only where it shows
   const m = ctx.getTransform();
   const px = s * (Math.hypot(m.a, m.b) || 1);
-  const fine = px > 0.65 && depth < 0.6;
+  const fine = px > 1 && depth < 0.45;
   const { flap, fold, bob, sway } = beatOf(beat);
   const wing = bird ? BIRD_WING : DRAGON_WING;
   ctx.save();
@@ -564,7 +564,6 @@ export function flyer(ctx: Ctx, x: number, y: number, s: number, beat: number, o
     ctx.restore();
   }
 }
-
 
 export interface GlidePath {
   /** 'orbit': round an ellipse in the sky, nearer (bigger, higher) on one side, further on the other; 'pass': across
