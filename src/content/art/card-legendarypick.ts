@@ -457,8 +457,7 @@ function depth(ctx: Ctx, r: R): void {
   g.addColorStop(1, '#0e0204');
   ctx.fillStyle = g;
   ctx.fillRect(0, PILE - 20, W, H - PILE + 20);
-  const [bc, bx] = makeCanvas(CW, CH);
-  paintBack(bx, CW, CH);
+  const bc = backImg().sharp;
   for (let i = 0; i < 26; i++) {
     const v = i / 26;
     const y = PILE + 6 + v * (H - PILE + 40);

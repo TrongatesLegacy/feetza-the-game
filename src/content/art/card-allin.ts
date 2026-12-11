@@ -670,16 +670,15 @@ function coveLive(ctx: Ctx, t: number): void {
 // ——— the crowd's flashbulbs ———
 
 /** Flashes popping across the crowd: now and then, and all at once while he's in the air. */
+const BULBS = Array.from({ length: 18 }, (_, i) => {
+  const r = rng(700 + i);
+  const x = 436 + r() * 116;
+  return { x, y: 160 + DY + r() * 40 - ((x - 424) / (W - 424)) * 24, ph: r(), rate: 2 + (i % 3) };
+});
 function flashes(ctx: Ctx, t: number): void {
   const inAir = sstep(T.leap - 0.1, T.leap + 0.2, t) * (1 - sstep(T.entry + 0.3, T.entry + 1, t));
-  const n = 18;
-  for (let i = 0; i < n; i++) {
-    const r = rng(700 + i);
-    const x = 436 + r() * 116;
-    const y = 160 + DY + r() * 40 - ((x - 424) / (W - 424)) * 24;
-    // each bulb's own beat: twice a loop (more often in the flight)
-    const ph = r();
-    const rate = 2 + Math.round(inAir * 0) + (i % 3);
+  for (const { x, y, ph, rate } of BULBS) {
+    // each bulb's own beat: two to four times a loop, brighter while he's in the air
     const k = ((t / LOOP) * rate + ph) % 1;
     const pop = Math.exp(-k * 14) * (0.35 + 0.65 * inAir);
     if (pop < 0.04) continue;

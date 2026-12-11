@@ -212,6 +212,7 @@ function wall(ctx: Ctx, r: R): void {
   }
   // rain hanging off its foot: grey veils streaked down and leaning with the wind
   ctx.save();
+  ctx.filter = 'blur(2px)';
   for (let i = 0; i < 140; i++) {
     const x = r() * (W + 60) - 30;
     const top = HZ - 30 - r() * 60;
@@ -220,7 +221,6 @@ function wall(ctx: Ctx, r: R): void {
     g.addColorStop(0, rgba('#8a98ac', 0));
     g.addColorStop(1, rgba('#8a98ac', 0.06 + r() * 0.08));
     ctx.strokeStyle = g;
-    ctx.filter = 'blur(2px)';
     ctx.lineWidth = 4 + r() * 10;
     ctx.beginPath();
     ctx.moveTo(x, top);
@@ -262,6 +262,9 @@ function sea(ctx: Ctx, r: R): void {
   // (the rock and him mirrored from the waterline, not the horizon)
   const near = nearImg();
   reflect(ctx, near, { x: 0, y: 0, w: W, h: WL + 6 }, WL + 2, { a: 0.72, row: 2, wobble: (y) => Math.sin(y * 0.2) * (0.5 + (y - WL) * 0.02), clip: { x: 0, y: WL, w: W, h: H - WL } });
+  // (the scratch pictures let go at once)
+  up.width = 0;
+  near.width = 0;
   // the water's own colour over the mirror: deep blue, more of it nearer (less sky reflected looking down)
   const dg = ctx.createLinearGradient(0, HZ, 0, H);
   dg.addColorStop(0, rgba('#1a3a5a', 0.1));
