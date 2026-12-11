@@ -196,8 +196,11 @@ export function installLookLab(): void {
       for (const img of wrap.querySelectorAll<HTMLImageElement>('img[data-peel]')) {
         await new Promise((r) => requestAnimationFrame(r));
         if (!img.isConnected) return;
+        const url = await peelThumbAsync(img.dataset.peel!, 300).catch((e: unknown) => void console.warn('[looks]', img.dataset.peel, e));
+        if (!img.isConnected) return;
+        if (!url) continue;
         img.addEventListener('load', () => animateLookImg(img, img.dataset.peel!), { once: true });
-        img.src = await peelThumbAsync(img.dataset.peel!, 300);
+        img.src = url;
       }
     })();
   };
@@ -277,7 +280,7 @@ function startMoving(root: HTMLElement): void {
     const [back, front] = [...el.querySelectorAll('canvas')];
     const img = new Image();
     // (drawn as it can be: the look paints round it until it's in)
-    void peelThumbAsync(id, 360).then((u) => (img.src = u));
+    peelThumbAsync(id, 360).then((u) => (img.src = u), (e: unknown) => console.warn('[looks]', id, e));
     const boost = { w: Math.min(2.2, Math.max(1, 0.5 / K)) };
     const bctx = back.getContext('2d')!;
     const fctx = front.getContext('2d')!;

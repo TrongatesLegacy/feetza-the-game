@@ -2830,6 +2830,8 @@ class UI {
       }, { 'data-pad': 'back' }),
     );
     s = this.open(panel);
+    // (its portraits' observer goes with it)
+    this.onClose(s, () => pics.reset());
     // opened on a pizza (from the Pizzapedia): bring its card into view
     if (openOn.pizza) {
       requestAnimationFrame(() => {
@@ -3082,6 +3084,11 @@ class UI {
       }, { 'data-pad': 'back' }),
     );
     s = this.open(panel);
+    // (its observers go with it)
+    this.onClose(s, () => {
+      io.disconnect();
+      pics.reset();
+    });
     return s;
   }
 

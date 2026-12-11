@@ -30,23 +30,29 @@ export function lazyImgs(root: HTMLElement): LazyImgs {
   };
   const step = (): void => {
     const t0 = performance.now();
-    while (queue.length && performance.now() - t0 < FRAME_MS) {
-      // (a grid built again drops its old images)
-      for (let i = queue.length - 1; i >= 0; i--) if (!queue[i].isConnected) queue.splice(i, 1);
-      if (!queue.length) break;
-      const img = queue.splice(Math.max(0, queue.findIndex(onScreen)), 1)[0];
-      img.src = makes.get(img)!();
+    try {
+      while (queue.length && performance.now() - t0 < FRAME_MS) {
+        // (a grid built again drops its old images)
+        for (let i = queue.length - 1; i >= 0; i--) if (!queue[i].isConnected) queue.splice(i, 1);
+        if (!queue.length) break;
+        const img = queue.splice(Math.max(0, queue.findIndex(onScreen)), 1)[0];
+        io.unobserve(img);
+        img.src = makes.get(img)!();
+      }
+    } finally {
+      // (one picture failing leaves its image blank, not the rest of the grid)
+      if (queue.length) requestAnimationFrame(step);
+      else pumping = false;
     }
-    if (queue.length) requestAnimationFrame(step);
-    else pumping = false;
   };
+  // an image is queued while it's near the view and taken off again if it's scrolled away before its turn
   const io = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
-        if (!e.isIntersecting) continue;
         const img = e.target as HTMLImageElement;
-        io.unobserve(img);
-        queue.push(img);
+        const at = queue.indexOf(img);
+        if (e.isIntersecting && at < 0) queue.push(img);
+        else if (!e.isIntersecting && at >= 0) queue.splice(at, 1);
       }
       if (queue.length && !pumping) {
         pumping = true;
