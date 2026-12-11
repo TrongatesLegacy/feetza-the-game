@@ -10,7 +10,7 @@
 // - occlusion where forms meet.
 //
 // `vinyl(ctx, box, field, o)` paints it (in the context's own scale: crisp at any bake). `skyEnv()` makes an
-// environment from a sky's colours. Pizza Party's bouncy castle.
+// environment from a sky's colours. Pizza Party's bouncy castle and balloons, Endless Feast's hydra.
 
 import { type Ctx, makeCanvas } from '../util';
 import type { Box } from './kit';
@@ -91,10 +91,10 @@ export function vinyl(ctx: Ctx, box: Box, field: (x: number, y: number) => Vinyl
   const N = new Float32Array(n * 3);
   const O = new Float32Array(n);
   for (let j = 0; j < Hp; j++) {
-    const y = box.y + (j + 0.5) / k;
+    const y = box.y + ((j + 0.5) * box.h) / Hp;
     for (let i = 0; i < Wp; i++) {
       const p = j * Wp + i;
-      const f = field(box.x + (i + 0.5) / k, y);
+      const f = field(box.x + ((i + 0.5) * box.w) / Wp, y);
       if (!f || f.a <= 0) continue;
       A[p] = Math.min(1, f.a);
       Hh[p] = f.h;
@@ -166,9 +166,7 @@ export function vinyl(ctx: Ctx, box: Box, field: (x: number, y: number) => Vinyl
     }
   }
   cx.putImageData(img, 0, 0);
-  ctx.save();
   ctx.drawImage(cv, box.x, box.y, box.w, box.h);
-  ctx.restore();
 }
 
 /** A tube's height across it: a rounded section (a cylinder's, squarer with `square` > 0, an inflated seam's), from

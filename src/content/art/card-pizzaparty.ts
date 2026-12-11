@@ -2,17 +2,17 @@
 // summer garden party at dusk, seen from the open front of a bouncy castle, low, looking in across its floor. Its
 // inflated pillars with their turret crowns and domes stand against the apple trees, fairy lights strung between
 // them; netting between the pillars shows the lawn and the sunset behind. Three pizzas in party hats bounce on the
-// glossy blue floor. Toe-Sock Tina's foot hangs over the middle one, winds up and stomps: the middle pie squashes
+// glossy blue floor. Barefoot Bob's foot comes down out of the sky over the middle one, winds up and stomps: the middle pie squashes
 // flat into a dip in the floor (half the stomp), the floor heaves and a ripple runs out across it (its seams riding
-// the wave), reaches the two neighbours and flings them up, half as high (a quarter each); the castle shudders, the
+// the wave), reaches the two neighbours and flings them up, half as high (the stomp shared: half on the middle pie, a quarter on each neighbour); the castle shudders, the
 // middle pie's hat flies off and comes back down on it, confetti. Everyone bounces, settles, and bounces on.
 //
 // Far to near: the sky (1), the garden and its trees (0.85), the fairy lights (0.8), the castle's back (0.6, a sprite:
-// it shudders), the floor and its sill (0.4), the lawn in front (0.2); live: the floor's seams and the wave's light,
-// the pies and their hats, Tina and her reflection, the balloons, confetti, the lights twinkling. Reduced motion: the still (the
+// it shudders), the floor, its sill and the lawn in front of it (0.4); live (0.4): the floor's seams and the wave's light,
+// the pies and their hats, Bob and his reflection, the balloons, confetti, the lights twinkling. Reduced motion: the still (the
 // stomp: the middle pie flattened in its dip, the ripple on its way out, the neighbours lifting).
 //
-// One loop, 6 s: bouncing; Tina winds up; the stomp; the ripple; the neighbours flung; the bounce; settling.
+// One loop, 6 s: bouncing; Bob comes down and winds up; the stomp; the ripple; the neighbours flung; the bounce; settling.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { loopRate } from '../../art/scene/cardLive';
@@ -126,8 +126,8 @@ function pieAt(i: number, t: number): { lift: number; squash: number; hat: numbe
   return { lift: lift + idle, squash, hat: 0, spin: 0 };
 }
 
-/** Tina: her sole's height over the middle pie (screen units up from its top) and her stance. */
-function tinaAt(t: number): { y: number; stomp: boolean; stretch: number } {
+/** Bob: his sole's height over the middle pie (screen units up from its top) and his stance. */
+function bobAt(t: number): { y: number; stomp: boolean; stretch: number } {
   const tau = t - T.hit;
   const hover = 62;
   const gone = 440;
@@ -509,7 +509,7 @@ function floorReflection(ctx: Ctx, upper: HTMLCanvasElement): void {
     ctx.translate(0, BACK_Y * 2);
     ctx.scale(1, -1);
     ctx.globalAlpha = al;
-    ctx.filter = `blur(${bl}px)`;
+    ctx.filter = `blur(${bl * (Math.hypot(ctx.getTransform().a, ctx.getTransform().b) || 1)}px)`;
     ctx.drawImage(upper, 0, 0, W, BACK_Y);
     ctx.restore();
   }
@@ -572,7 +572,7 @@ let shadeCv: [HTMLCanvasElement, Ctx] | null = null;
 let shadeImg: ImageData | null = null;
 function waveLight(ctx: Ctx, t: number): void {
   const tau = t - T.hit;
-  if (tau <= 0 || tau > 3.5) return;
+  if (tau <= 0 || tau > 3.9) return;
   // (a coarse grid, drawn up smooth; its pixels kept from frame to frame)
   const gw = 72;
   const gh = 40;
@@ -736,7 +736,7 @@ function sill(ctx: Ctx, r: () => number): void {
   ctx.fillRect(0, cy + 18, W, 16);
 }
 
-// ——— the pies, their hats, Tina ———
+// ——— the pies, their hats, Bob ———
 
 /** A pie painted once (its top in relief, its crust's edge), its hat apart. */
 const pieCache = new Map<string, HTMLCanvasElement>();
@@ -802,10 +802,11 @@ function drawPie(ctx: Ctx, i: number, t: number): void {
   ctx.save();
   if (s.hat > 0) {
     const u = s.hat;
-    const hx = x + Math.sin(u * Math.PI) * 30;
-    const hy = topY - Math.sin(u * Math.PI) * 150 + 2;
+    const hx = x - 4 + Math.sin(u * Math.PI) * 30;
+    const hy = topY - Math.sin(u * Math.PI) * 150 + 2 + s.squash * 6;
     ctx.translate(hx, hy);
-    ctx.rotate(Math.sin(s.spin) * 0.8 * (1 - u) + u * 0);
+    const rest = (i - 1) * 0.12 + lag;
+    ctx.rotate(Math.sin(s.spin) * 0.8 * Math.sin(u * Math.PI) + rest);
   } else {
     ctx.translate(x - 4, topY + 2 + s.squash * 6);
     ctx.rotate((i - 1) * 0.12 + lag + s.squash * (i === 1 ? 0.3 : -0.2));
@@ -815,23 +816,23 @@ function drawPie(ctx: Ctx, i: number, t: number): void {
   ctx.restore();
 }
 
-/** Tina's foot, painted once a stance (her leg running up off the card), her sole's contact at (0, 0). */
-const TINA_W = 108;
-const tinaCache = new Map<string, { img: HTMLCanvasElement; ox: number; oy: number }>();
-function tinaImg(stomp: boolean): { img: HTMLCanvasElement; ox: number; oy: number } {
+/** Bob's foot, painted once a stance (his leg running up off the card), his sole's contact at (0, 0). */
+const BOB_W = 108;
+const bobCache = new Map<string, { img: HTMLCanvasElement; ox: number; oy: number }>();
+function bobImg(stomp: boolean): { img: HTMLCanvasElement; ox: number; oy: number } {
   const key = stomp ? 'stomp' : 'poised';
-  const got = tinaCache.get(key);
+  const got = bobCache.get(key);
   if (got) return got;
   const res = 2;
-  const cw = TINA_W * 1.6;
+  const cw = BOB_W * 1.6;
   const ch = 460;
   const [c, x] = makeCanvas(cw * res, ch * res);
   x.scale(res, res);
   const ox = cw / 2;
   const oy = ch - 30;
-  footIn(x, 'bob', stomp ? STANCES.stomp : { ...STANCES.poised, lift: 0 }, ox, oy, TINA_W, (g) => {
-    // the porch lamp behind us on her front, the sunset's warmth on her left
-    const lg = g.createLinearGradient(ox - TINA_W * 0.6, 0, ox + TINA_W * 0.6, 0);
+  footIn(x, 'bob', stomp ? STANCES.stomp : { ...STANCES.poised, lift: 0 }, ox, oy, BOB_W, (g) => {
+    // the porch lamp behind us on his front, the cool of the dusk on his far side
+    const lg = g.createLinearGradient(ox - BOB_W * 0.6, 0, ox + BOB_W * 0.6, 0);
     lg.addColorStop(0, rgba('#2a2060', 0.25));
     lg.addColorStop(0.22, rgba('#ffe0b0', 0.3));
     lg.addColorStop(0.55, rgba('#000000', 0));
@@ -840,7 +841,7 @@ function tinaImg(stomp: boolean): { img: HTMLCanvasElement; ox: number; oy: numb
     g.fillRect(0, 0, cw, ch);
   }, { leg: 420, rim: { from: [0.6, -1], col: '#ffc890', a: 0.7, w: 3 } });
   const out = { img: c, ox, oy };
-  tinaCache.set(key, out);
+  bobCache.set(key, out);
   return out;
 }
 /** A copy of an image that fades out upwards from its sole (at y `sole`, texels): a reflection shows only the foot. */
@@ -859,14 +860,14 @@ function reflOf(img: HTMLCanvasElement, sole: number): HTMLCanvasElement {
   reflCache.set(img, c);
   return c;
 }
-function drawTina(ctx: Ctx, t: number, refl: boolean): void {
-  const s = tinaAt(t);
+function drawBob(ctx: Ctx, t: number, refl: boolean): void {
+  const s = bobAt(t);
   const [x, fy] = pieBase(1, t);
   const top = fy - PIE_W * 0.14;
-  const im = tinaImg(s.stomp);
+  const im = bobImg(s.stomp);
   const sy = 1 + s.stretch * 0.05 - (s.stomp ? 0.04 : 0);
   if (refl) {
-    // her reflection in the floor's gloss, upside down under her (only the foot: it fades before the leg)
+    // his reflection in the floor's gloss, upside down under him (only the foot: it fades before the leg)
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, fy, W, SILL_Y - fy - 4);
@@ -879,11 +880,11 @@ function drawTina(ctx: Ctx, t: number, refl: boolean): void {
     ctx.restore();
     return;
   }
-  // her shadow on the pie and the floor, darker as she comes down
+  // his shadow on the pie and the floor, darker as he comes down
   const near = sat(1 - s.y / 160);
   ctx.fillStyle = rgba('#0a0a28', 0.35 * near);
   ctx.beginPath();
-  ctx.ellipse(x + 6, fy - 4, TINA_W * 0.38 * (0.6 + 0.4 * near), TINA_W * 0.09, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 6, fy - 4, BOB_W * 0.38 * (0.6 + 0.4 * near), BOB_W * 0.09, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.save();
   ctx.translate(x, top - s.y);
@@ -946,11 +947,11 @@ function moment(ctx: Ctx, t: number, still = false): void {
   seams(ctx, tf);
   waveLight(ctx, tf);
   balloons(ctx, tf);
-  drawTina(ctx, still ? T.hit + 0.16 : t, true);
+  drawBob(ctx, still ? T.hit + 0.16 : t, true);
   for (const i of [0, 2, 1]) drawPie(ctx, i, tp(i));
-  // (the confetti behind her: thrown out round her, not over her)
+  // (the confetti behind him: thrown out round him, not over him)
   confetti(ctx, still ? T.hit + 0.75 : t);
-  drawTina(ctx, still ? T.hit + 0.16 : t, false);
+  drawBob(ctx, still ? T.hit + 0.16 : t, false);
 }
 
 // ——— the card ———
@@ -1004,7 +1005,7 @@ export const PIZZA_PARTY_CARD: CardSceneSpec = {
     {
       // the stomp, for the still (the live drawing replaces it)
       id: 'moment',
-      depth: 0.35,
+      depth: 0.4,
       motion: 'sprite',
       box: { x: 0, y: -40, w: W, h: SILL_Y + 40 },
       draw: (ctx) => {
@@ -1034,8 +1035,8 @@ registerCardScene(PIZZA_PARTY_CARD, (k) => {
   castle.pivot = [W / 2, BACK_Y];
   // (painted now, when it goes live, rather than on the first frame they show)
   PIES.forEach((p, i) => (pieImg(p.id), hatImg(i)));
-  tinaImg(false);
-  tinaImg(true);
+  bobImg(false);
+  bobImg(true);
   BALLOONS.forEach((_, i) => balloonImg(i));
   let t = 0;
   return {
@@ -1064,7 +1065,7 @@ registerCardScene(PIZZA_PARTY_CARD, (k) => {
       });
       ctx.restore();
       ctx.save();
-      ctx.translate(...k.shift(0.38));
+      ctx.translate(...k.shift(0.4));
       moment(ctx, t);
       ctx.restore();
     },

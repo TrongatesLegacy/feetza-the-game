@@ -50,6 +50,12 @@ function lids(x: number): [number, number] {
   return [EYE.y - EYE.up * Math.pow(k, 0.62) * (1 - 0.08 * u) + tilt, EYE.y + EYE.down * Math.pow(k, 0.8) + tilt * 0.5];
 }
 const openings = new Map<number, Path2D>();
+/** Whether (x, y) is inside the opening (grown by `grow`). */
+function inEye(x: number, y: number, grow: number): boolean {
+  if (Math.abs(x - EYE.x) > EYE.ax + grow) return false;
+  const [u, d] = lids(Math.max(EYE.x - EYE.ax + 0.01, Math.min(EYE.x + EYE.ax - 0.01, x)));
+  return y > u - grow && y < d + grow;
+}
 function openingPath(grow = 0): Path2D {
   const got = openings.get(grow);
   if (got) return got;
@@ -170,7 +176,6 @@ function alley(x: Ctx, r: () => number): void {
   // the walls: left and right, bricks in perspective, wet
   const wall = (side: -1 | 1) => {
     const x0 = side < 0 ? 0 : A_W;
-    const near = side < 0 ? 40 : A_W - 40;
     x.fillStyle = '#1a1418';
     x.beginPath();
     x.moveTo(x0, -10);
@@ -188,7 +193,6 @@ function alley(x: Ctx, r: () => number): void {
       x.lineTo(AVP.x + side * 40, AVP.y - 20 + k * 2.2);
       x.stroke();
     }
-    void near;
   };
   wall(-1);
   wall(1);
@@ -357,7 +361,7 @@ function fromEye(x: number, y: number): [number, number] {
 
 /** The alley bent round the dome (painted once): what the eye's gloss shows over everything in it. */
 function reflection(ctx: Ctx): void {
-  const [ac, ax] = makeCanvas(A_W, A_H);
+  const [, ax] = makeCanvas(A_W, A_H);
   alley(ax, rng(17));
   const src = ax.getImageData(0, 0, A_W, A_H).data;
   const m = ctx.getTransform();
@@ -398,7 +402,6 @@ function reflection(ctx: Ctx): void {
   }
   x.putImageData(img, 0, 0);
   ctx.drawImage(c, bx, by, bw, bh);
-  void ac;
 }
 
 // ——— the feet in the reflection ———
@@ -649,7 +652,7 @@ function fur(ctx: Ctx, r: () => number): void {
   for (let i = 0; i < 6500; i++) {
     const x = -10 + r() * (W + 20);
     const y = -10 + r() * (H + 20);
-    if (ctx.isPointInPath(opening, x, y)) continue;
+    if (inEye(x, y, 0)) continue;
     const dx = x - EYE.x;
     const dy = (y - EYE.y) * 1.5;
     const dist = Math.hypot(dx / EYE.ax, dy / (EYE.up * 1.5));
@@ -716,7 +719,7 @@ function fur(ctx: Ctx, r: () => number): void {
   for (let i = 0; i < 150; i++) {
     const x = r() * W;
     const y = r() * H;
-    if (ctx.isPointInPath(openingPath(12), x, y)) continue;
+    if (inEye(x, y, 12)) continue;
     const s = 1.6 + r() * 2.6;
     const col = x < EYE.x ? '#ffb8e0' : '#b8fff8';
     ctx.fillStyle = rgba('#05040a', 0.5);
@@ -911,7 +914,6 @@ registerCardScene(SIXTH_SENSE_CARD, (k) => {
   const furI = k.image('fur');
   still.visible = k.calm;
   furS.visible = k.calm;
-  // (painted now, when it goes live)
   // (the feet at rest painted now; a foot's other stances and its marked and red copies the first time it needs them)
   for (const f of FEET) footImg(f.id, STANCES.rest, 'rest', f.w);
   let t = 0;

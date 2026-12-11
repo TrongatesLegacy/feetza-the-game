@@ -8,9 +8,10 @@
 // The new heads snap; Patty and Hairy Harold back off on their rocks. The hydra sinks its new heads under the water and
 // raises the neck again, one head on it, as it was.
 //
-// Far to near: the cave and its roof (1), the far shore and the light (0.8), the lake with the reflections of the cave
-// (0.6), the hydra's body and the rocks (0.45); live (drawn on a canvas of their own, then laid in and reflected
-// upside down in the lake): the necks and heads, the feet, the splashes; the glow-worms twinkling, motes in the shaft.
+// Far to near: the cave, its roof and the far shore (1), the shaft of light and its motes (0.8), the lake with the
+// reflections of the cave (0.6), the hydra's body and the rocks (0.45); live (drawn on a canvas of their own, then laid
+// in and reflected upside down in the lake, its ripples over the reflection): the necks and heads, the feet, the
+// splashes; the glow-worms' threads twinkling.
 // Reduced motion: the still (the regrowth: the two new slices unfolding out of the stump on strings of cheese, the
 // severed head falling, Patty springing back).
 //
@@ -117,7 +118,6 @@ function headAt(i: number, t: number): { p: P; open: number; gone: boolean } {
       y += 14 * d * Math.cos((tau - 0.08) * 9);
       x += 10 * d * Math.sin((tau - 0.08) * 11);
     }
-    x += snap * 0;
   }
   // the new heads lunge at the feet as they snap
   if (i === 0 || i === 4) x += n.face * 16 * snap;
@@ -134,7 +134,7 @@ function duckK(i: number, t: number): number {
   if (i !== 0 && i !== 4) return 0;
   const down = sstep(T.duck0 + (i === 4 ? 0.15 : 0), T.duck1, t);
   const up = 1 - sstep(T.rise, LOOP - 0.05, t);
-  return t < T.rise ? down : up * (t >= T.rise ? 1 : 0);
+  return t < T.rise ? down : up;
 }
 
 /** A neck's spine from its base to its head (a cubic: up out of the body, curving over to the head). */
@@ -694,8 +694,9 @@ function splashes(ctx: Ctx, t: number): void {
     [toS(NECKS[0].base)[0] - 12, T.rise + 0.05, 0.7],
   ];
   for (const [x, t0, s] of at) {
-    const u = t - t0;
-    if (u < 0 || u > 1.4) continue;
+    // (round the loop: a splash late in it plays out at its start)
+    const u = (((t - t0) % LOOP) + LOOP) % LOOP;
+    if (u > 1.4) continue;
     const k = u / 1.4;
     for (let j = 0; j < 3; j++) {
       const rr = (8 + 70 * (1 - (1 - k) ** 2)) * s * (1 - j * 0.25);
