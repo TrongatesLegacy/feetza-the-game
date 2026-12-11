@@ -6,10 +6,10 @@
 // the toes (harder hits, more crits, a wider reach). It tugs, pulls free and shoots back up; the sand settles, the
 // clam lies shut with its light leaking from the lip, and opens again.
 //
-// Far to near: the water and the surface from below (1), the far sea floor (0.8), the sand (0.5), the kelp (0.7 at the
-// back, 0.2 at the sides in front), the clam and the foot (0.4, the top drawing: the foot goes between the valves),
-// the shoal, the bubbles and the light (top). Reduced motion: the still (the snap: the lid coming down on the toes,
-// the star still blazing under it, the burst).
+// Far to near: the water and the far sea floor (1), the surface from below (0.95), the kelp (0.7), the sand and its
+// caustics (0.5), the seagrass (0.25), the clam and the foot (0.4, the top drawing: the foot goes between the valves),
+// the shoal, the bubbles and the light (top). Reduced motion: the still (the reach: the clam wide open, the star
+// blazing, the toes over it, the shoal looking).
 //
 // One loop, 8 s: shut, the light leaking; it opens; the shoal turns; the foot comes down and reaches in; the lid lifts a
 // touch (anticipation) and slams; the burst; the tug; it pulls free and shoots up; the sand settles; shut.
@@ -470,7 +470,7 @@ function openAt(t: number): number {
   // (a small rebound as it bites, then shut; it bites again with each tug)
   const tug = t < T.free ? Math.abs(Math.sin(((t - T.shut) / (T.free - T.shut)) * Math.PI * 3)) * 0.05 : 0;
   // (after the foot has gone it chuckles: two little lifts, a burp of bubbles each)
-  const ch = t > T.burp && t < T.burp + 0.7 ? Math.max(0, Math.sin(((t - T.burp) / 0.35) * Math.PI)) * 0.24 : 0;
+  const ch = t > T.burp && t < T.burp + 0.7 ? Math.abs(Math.sin(((t - T.burp) / 0.35) * Math.PI)) * 0.24 : 0;
   return Math.max(0, 0.1 * Math.sin(sat((t - T.shut) / 0.25) * Math.PI)) + tug + ch;
 }
 /** Where the foot's sole is (y), and whether it's caught. */
@@ -1324,7 +1324,7 @@ function sandPuffs(ctx: Ctx, t: number, puffs: HTMLCanvasElement[]): void {
 
 // ——— the still ———
 
-/** The still: the snap, the lid coming down on the toes with the star blazing under it, the burst. */
+/** The still: the reach, the clam wide open on the star, the toes hovering over it, the shoal looking. */
 const STILL_T = T.lift + 0.1;
 function stillMoment(ctx: Ctx): void {
   const t = STILL_T;
@@ -1392,7 +1392,7 @@ export const MICHELIN_CARD: CardSceneSpec = {
       id: 'moment',
       depth: 0.4,
       motion: 'sprite',
-      box: { x: CX - HALF - 30, y: 40, w: HALF * 2 + 90, h: LIP + BOWL_H - 10 },
+      box: { x: CX - HALF - 30, y: 0, w: HALF * 2 + 90, h: LIP + BOWL_H + 30 },
       draw: (ctx) => stillMoment(ctx),
     },
     { id: 'fx', motion: 'top', draw() {} },
@@ -1452,7 +1452,7 @@ registerCardScene(MICHELIN_CARD, (k) => {
       ctx.save();
       ctx.translate(...k.shift(0.4));
       // (the clam rocks up as the foot tugs at it)
-      const hop = t > T.burp && t < T.burp + 0.7 ? Math.max(0, Math.sin(((t - T.burp) / 0.35) * Math.PI)) * 4 : 0;
+      const hop = t > T.burp && t < T.burp + 0.7 ? Math.abs(Math.sin(((t - T.burp) / 0.35) * Math.PI)) * 4 : 0;
       const rock = (foot.caught ? Math.max(0, FOOT.reach - foot.y) * 0.25 : 0) + hop;
       clamScene(ctx, t, open, foot, rock);
       const toes: [number, number] = [FOOT.x - 4, foot.y - 12];

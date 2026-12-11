@@ -57,7 +57,7 @@ const w = (rate: number) => loopRate(LOOP, rate);
 
 // ——— the timeline ———
 
-const T = { strike: 2.3, beat: 3.1, draw: 3.95, hit: 4.02, down: 4.7, up0: 5.35, up: 0.28, wind: 7.6 };
+const T = { strike: 2.3, draw: 3.95, hit: 4.02, up0: 5.35, up: 0.28 };
 /** Each foot: how far it's knocked over (0 up … 1 flat; a bounce as it lands), its hat's flight (0 on it … 1 landed
  *  beside it), whether it's getting up. */
 function footAt(i: number, t: number): { fall: number; hat: number; jolt: number; twitch: number } {
@@ -77,7 +77,7 @@ function footAt(i: number, t: number): { fall: number; hat: number; jolt: number
   const hat = sat((t - T.hit) / 0.9) * (1 - sstep(upAt + 0.25, upAt + 0.5, t));
   const jolt = Math.max(0, 1 - Math.abs(t - T.hit) / 0.12);
   // (before the draw, the tension: toes twitching over their holsters)
-  const twitch = t < T.draw ? Math.max(0, Math.sin(t * w(3) + i * 1.9)) ** 6 : 0;
+  const twitch = Math.max(0, Math.sin(t * w(3) + i * 1.9)) ** 6 * sstep(0.3, 0.9, t) * (1 - sstep(T.draw - 0.3, T.draw, t));
   return { fall, hat, jolt, twitch };
 }
 
@@ -128,7 +128,7 @@ function sky(ctx: Ctx, r: () => number): void {
 }
 
 /** The mission at the end of the street: white adobe, its tower with the clock at twelve and the bell in its arch
- *  (the bell its own sprite: it swings as it strikes). */
+ *  (the live drawing adds the clock's hand and the bell swinging as it strikes). */
 const TOWER = { x: VPX + 6, base: HOR + 6, w: 40, h: 96 };
 function mission(ctx: Ctx, r: () => number): void {
   const { x, base, w: tw, h } = TOWER;
@@ -664,9 +664,6 @@ function sliceImg(): HTMLCanvasElement {
     x.lineWidth = 2;
     x.stroke();
   }
-  x.save();
-  x.globalCompositeOperation = 'destination-over';
-  x.restore();
   // the cheese drooping over its edges: drips of orange-gold, sunlit
   for (const s of [-1, 1]) {
     for (let k = 0; k < 6; k++) {
@@ -807,7 +804,7 @@ function tipSmoke(ctx: Ctx, t: number, puffs: HTMLCanvasElement[]): void {
     const x = SLICE.x + Math.sin(age * 2 + i) * 8 * u + i * 2;
     const y = SLICE.tip - 8 - u * 120 - i * 6;
     const s = 12 + u * 40;
-    ctx.globalAlpha = 0.35 * (1 - u) * sat(age * 4);
+    ctx.globalAlpha = 0.35 * (1 - u) * sat(age * 4) * (1 - sstep(2.2, 2.6, age));
     ctx.drawImage(puffs[i % puffs.length], x - s / 2, y - s / 2, s, s);
   }
   ctx.globalAlpha = 1;
@@ -849,7 +846,7 @@ function weed(): HTMLCanvasElement {
   weedCache = c;
   return c;
 }
-/** The tumbleweed bowling across the street in front of the five, bouncing (it comes in at 6.6 s, out at 1.8 s). */
+/** The tumbleweed bowling across the street in front of the five, bouncing (it comes in at 0.2 s, out at 3.6 s). */
 function tumbleweed(ctx: Ctx, t: number): void {
   const u = (((t - 0.2) % LOOP) + LOOP) % LOOP / 3.4;
   if (u >= 1) return;
@@ -977,7 +974,7 @@ export const LAST_SLICE_CARD: CardSceneSpec = {
         sliceShadow(ctx);
       },
     },
-    { id: 'moment', depth: 0.45, motion: 'sprite', box: { x: 90, y: 60, w: 470, h: 260 }, draw: (ctx) => stillMoment(ctx) },
+    { id: 'moment', depth: 0.45, motion: 'sprite', box: { x: 90, y: 60, w: 470, h: 380 }, draw: (ctx) => stillMoment(ctx) },
     // the slice (a sprite the still shows; live, the top drawing lays it over the feet and the tumbleweed)
     { id: 'slice', depth: 0.2, motion: 'sprite', box: SLICE_BOX, draw: (ctx) => ctx.drawImage(sliceImg(), SLICE_BOX.x, SLICE_BOX.y) },
     { id: 'fx', motion: 'top', draw() {} },
@@ -1009,7 +1006,11 @@ registerCardScene(LAST_SLICE_CARD, (k) => {
       ctx.save();
       ctx.translate(...k.shift(0.45));
       shimmer(ctx, t);
+      ctx.save();
+      // (the clock and its doves move with the mission, far off)
+      ctx.translate(...k.shift(1).map((v, j) => v - k.shift(0.45)[j]) as [number, number]);
       clockAndDoves(ctx, t);
+      ctx.restore();
       for (let i = 0; i < FEET.length; i++) drawFoot(ctx, i, t);
       dust(ctx, t, dustP);
       tumbleweed(ctx, t);

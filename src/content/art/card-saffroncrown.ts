@@ -802,7 +802,7 @@ export const SAFFRON_CROWN_CARD: CardSceneSpec = {
         }
       },
     },
-    { id: 'moment', depth: 0.4, motion: 'sprite', box: { x: 150, y: 40, w: 410, h: 400 }, draw: (ctx) => stillMoment(ctx) },
+    { id: 'moment', depth: 0.5, motion: 'sprite', box: { x: 150, y: 40, w: 410, h: 400 }, draw: (ctx) => stillMoment(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.02, '#ff9a6a', 0.04, SPLIT),

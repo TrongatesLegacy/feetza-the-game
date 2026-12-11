@@ -85,7 +85,6 @@ export function shellValve(ctx: Ctx, o: ShellOpts): void {
   const inside = new Float32Array(Wp * Hp);
   const dd = new Float32Array(Wp * Hp);
   const qq = new Float32Array(Wp * Hp);
-  const rr = new Float32Array(Wp * Hp);
   for (let i = 0; i < Wp; i++) {
     const x = bx + (i + 0.5) / k;
     const yl = o.lip(x);
@@ -102,7 +101,7 @@ export function shellValve(ctx: Ctx, o: ShellOpts): void {
       inside[p] = cov;
       if (cov <= 0) continue;
       const dc = sat(d);
-      const q = Math.max(-1.2, Math.min(1.2, (x - o.cx) / (o.half * (1 - conv * dc))));
+      const q = Math.max(-1.2, Math.min(1.2, (x - o.cx) / Math.max(1e-3, o.half * (1 - conv * dc))));
       const ph = (q + 1) * 0.5 * ribs * Math.PI * 2 + phase;
       // (a rib: rounded crests, narrower troughs)
       const c = Math.cos(ph);
@@ -118,7 +117,6 @@ export function shellValve(ctx: Ctx, o: ShellOpts): void {
       h[p] = ribH + ledge + fine + crust;
       dd[p] = dc;
       qq[p] = q;
-      rr[p] = rib;
     }
   }
   // (each point against its neighbours': grooves sit below, for the occlusion)
