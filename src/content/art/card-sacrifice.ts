@@ -86,8 +86,8 @@ const CULT: Cultist[] = [
 // ——— the beats (seconds into the 8 s loop) ———
 /** Each foot's stamp; the ring closes; the blade's sweep; the cut; the ghost; the regrowth; the dome; the bow; dark. */
 const STAMP = [0.45, 0.85, 1.25, 1.65, 2.05, 2.45];
-const T = { closed: 2.6, sweep0: 2.85, sweep1: 3.45, cut: 3.15, ghost0: 3.7, ghostTop: 4.5, settle0: 4.95, settle1: 5.7, grow0: 5.55, grow1: 6.75, dome0: 6.2, dome1: 6.9, bow0: 7.05, bow1: 7.75, dark0: 7.2, dark1: 7.95 };
-const STILL_T = 4.85;
+const T = { closed: 2.6, sweep0: 2.85, sweep1: 3.45, ghost0: 3.65, ghostTop: 4.4, settle0: 4.85, settle1: 5.45, grow0: 5.4, grow1: 6.2, dome0: 6.0, dome1: 6.5, bow0: 7.0, bow1: 7.75, dark0: 7.25, dark1: 7.95 };
+const STILL_T = 4.7;
 
 /** How strongly the circle burns at t (0 dark … 1 blazing): each stamp adds a sixth, the ring closing blazes. */
 function burn(t: number): number {
@@ -362,7 +362,7 @@ function floor(ctx: Ctx, r: R): void {
 function lightOf(c: Cultist): FootLight {
   return {
     key: { from: [c.toward * (c.near ? 0.9 : 0.4), c.near ? -0.1 : 0.7], lit: '#ffc8b0', shade: '#5a4a78' },
-    bounce: { col: '#ff4a3a', a: c.near ? 0.32 : 0.28, h: 0.45 },
+    bounce: { col: '#ff4a3a', a: c.near ? 0.22 : 0.26, h: 0.45 },
     rims: [{ from: [-c.toward * 0.6, -0.8], col: '#ffb060', w: c.near ? 5 : 3, soft: 1.5, a: 0.7 }],
     // (its leg goes up inside the robe: gone above the hem)
     fade: [300, 250],
@@ -391,7 +391,7 @@ function footOf(i: number, st: 'rest' | 'stomp'): LitFoot {
 function stamp(i: number, t: number): { lift: number; down: boolean; flare: number; since: number; bow: number } {
   const s = t - STAMP[i];
   const c = CULT[i];
-  const up = sstep(-0.32, -0.1, s) * (1 - sstep(-0.08, 0, s));
+  const up = sstep(-0.42, -0.12, s) * (1 - sstep(-0.08, 0, s));
   const bow = sstep(T.bow0, T.bow0 + 0.4, t) * (1 - sstep(T.bow1 - 0.35, T.bow1, t));
   return {
     lift: up * c.w * 0.32,
@@ -414,7 +414,7 @@ function robeBody(ctx: Ctx, c: Cultist, x: number, base: number, flare: number, 
   const hemY = hemOf(c, base);
   const top = robeTop(c, base);
   const tieY = hemY - c.w * 0.2;
-  const hw = c.w * (0.4 + flare * 0.2);
+  const hw = c.w * (0.4 + flare * 0.3);
   const pw = c.w * 0.25;
   const bw = c.w * 0.4;
   const tw = c.w * 0.3;
@@ -605,6 +605,21 @@ function cultist(ctx: Ctx, i: number, t: number, glow: number): void {
   const y = c.y - s.lift + s.bow * c.w * 0.07;
   groundShadow(ctx, c.x + c.w * 0.04, c.y + 2, c.w * (0.55 - s.lift / c.w), c.w * 0.07, 0.55);
   drawLitFoot(ctx, f, { tilt: s.bow * c.toward * 0.14, sx: 1 + (st.sx - 1) * squash, sy: 1 + (st.sy - 1) * squash, lift: 0 }, c.x, y, c.w);
+  // the circle's light on its toes and the side that faces it; the skirt's shadow over the top of the foot
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.translate(c.x + c.toward * c.w * 0.22, y - c.w * 0.16);
+  ctx.scale(1, 0.7);
+  glowFast(ctx, 0, 0, c.w * 0.55, '#ff2a3a', 0.04 + 0.1 * glow);
+  ctx.restore();
+  const hem = hemOf(c, y);
+  const shg = ctx.createLinearGradient(0, hem - 2, 0, hem + c.w * 0.16);
+  shg.addColorStop(0, rgba('#0a0408', 0.5));
+  shg.addColorStop(1, rgba('#0a0408', 0));
+  ctx.fillStyle = shg;
+  ctx.beginPath();
+  ctx.ellipse(c.x, hem + c.w * 0.03, c.w * 0.44, c.w * 0.13, 0, 0, TAU);
+  ctx.fill();
   robe(ctx, c, c.x, y, s.flare, glow, s.bow);
   // the stamp's dust, puffed out sideways along the floor, and its shock running out round the foot
   if (s.since >= 0 && s.since < 0.7) {
@@ -641,7 +656,7 @@ function circleLit(ctx: Ctx, t: number, k: number): void {
   ctx.save();
   ctx.translate(PX, PY + 12);
   ctx.scale(1, 0.24);
-  glowFast(ctx, 0, 0, 230, '#ff2a2a', 0.22 * k * fl);
+  glowFast(ctx, 0, 0, 290, '#ff2a2a', 0.26 * k * fl);
   ctx.restore();
   const closed = sstep(T.closed - 0.15, T.closed + 0.1, t) * (1 - sstep(T.dark0, T.dark1, t));
   const line = (path: (c: Ctx) => void, wdt: number, a: number) => {
@@ -829,13 +844,15 @@ function pizza(ctx: Ctx, t: number, k: number): void {
   const regrow = (i: number) => {
     const j = REGROW.indexOf(i);
     const t0 = T.grow0 + (j / REGROW.length) * (T.grow1 - T.grow0);
-    return sstep(t0, t0 + 0.22, t);
+    return sat((t - t0) / 0.14);
   };
   for (let i = 0; i < 8; i++) {
     let a = 1;
     let g = 1;
     let char = 0;
     let lightUp = 0;
+    let ox = 0;
+    let oy = 0;
     if (i !== KEEP) {
       const tc = cutAt(i);
       // cut: charring, then gone; regrown later
@@ -844,16 +861,21 @@ function pizza(ctx: Ctx, t: number, k: number): void {
       const back = regrow(i);
       if (t < T.grow0 - 0.01) {
         a = 1 - gone;
+        // (thrown a little out from the middle as it goes)
+        const mid = (SLICES[i][0] + SLICES[i][1]) / 2;
+        ox = Math.cos(mid) * PIE_W * 0.14 * gone;
+        oy = Math.sin(mid) * PIE_W * PIE_SQ * 0.14 * gone;
       } else {
-        a = back;
-        g = 0.6 + back * 0.4;
+        a = Math.min(1, back * 2);
+        // (it pops in: past its size and back)
+        g = back < 1 ? 0.55 + (0.55 * Math.sin(back * Math.PI * 0.62)) / Math.sin(Math.PI * 0.62) : 1;
         char = 0;
-        lightUp = back * (1 - sstep(T.dark0, T.dark1, t));
+        lightUp = (back + Math.sin(back * Math.PI) * 1.6) * (1 - sstep(T.dark0, T.dark1, t));
       }
-      if (t >= tc && t < T.grow0) char = Math.max(char, 0);
     }
     if (a <= 0.01) continue;
     ctx.save();
+    ctx.translate(ox, oy);
     ctx.globalAlpha = a;
     ctx.beginPath();
     wedge(ctx, SLICES[i], g);
@@ -864,6 +886,7 @@ function pizza(ctx: Ctx, t: number, k: number): void {
     ctx.restore();
     if (char > 0 || lightUp > 0) {
       ctx.save();
+      ctx.translate(ox, oy);
       ctx.beginPath();
       wedge(ctx, SLICES[i], g);
       ctx.clip();
@@ -873,11 +896,25 @@ function pizza(ctx: Ctx, t: number, k: number): void {
       }
       if (lightUp > 0) {
         ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = rgba('#ff3a5a', 0.28 * lightUp);
+        ctx.fillStyle = rgba('#ff3a5a', 0.22 * Math.min(1.6, lightUp));
         ctx.fillRect(PX - PIE_W, PY - PIE_W, PIE_W * 2, PIE_W * 2);
       }
       ctx.restore();
     }
+  }
+  // the slice that's left, lit up as it's all that's left, until the ghost comes down into it
+  const alone = sstep(T.sweep1 - 0.1, T.sweep1 + 0.25, t) * (1 - sstep(T.settle1 - 0.2, T.grow0 + 0.2, t));
+  if (alone > 0) {
+    const mid = (SLICES[KEEP][0] + SLICES[KEEP][1]) / 2;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    glowFast(ctx, PX + Math.cos(mid) * PIE_W * 0.22, PY + Math.sin(mid) * PIE_W * PIE_SQ * 0.22, PIE_W * 0.3, '#ff6a4a', 0.35 * alone);
+    ctx.beginPath();
+    wedge(ctx, SLICES[KEEP], 1);
+    ctx.clip();
+    ctx.fillStyle = rgba('#ff7a5a', 0.16 * alone);
+    ctx.fillRect(PX - PIE_W, PY - PIE_W, PIE_W * 2, PIE_W * 2);
+    ctx.restore();
   }
   // the slice that's left, and later the whole pie, in the circle's light: a rim along the crust, a glow under it
   ctx.save();
@@ -931,10 +968,10 @@ function ghost(ctx: Ctx, t: number): void {
   const q = sat((t - T.settle0) / (T.settle1 - T.settle0));
   const settle = 1 - (1 - q) ** 3;
   const a = sat((t - T.ghost0) / 0.35) * (1 - sstep(T.settle1 - 0.25, T.settle1, t));
-  const gy = 122;
+  const gy = 132;
   const y = PY + (gy - PY) * rise + (PY - gy) * settle;
-  const wd = 120 + 160 * rise - 160 * settle;
-  const sq = 0.36 + 0.22 * rise * (1 - settle);
+  const wd = 120 + 130 * rise - 130 * settle;
+  const sq = 0.36 + 0.14 * rise * (1 - settle);
   // (the turn: once round, about its upright axis, while it hangs)
   const turn = sstep(T.ghostTop - 0.25, T.settle0 + 0.1, t);
   const sx = 0.2 + 0.8 * Math.abs(Math.cos(turn * Math.PI));
@@ -959,21 +996,38 @@ function ghost(ctx: Ctx, t: number): void {
   glowFast(ctx, 0, 0, wd * 0.62, '#ff2a5a', 0.3 * a);
   ctx.restore();
   ctx.restore();
+  // a ring of light on the circle under it
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = rgba('#ff5a6a', 0.4 * a * (1 - settle));
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(PX, PY + 6, wd * 0.42 * sx, wd * 0.42 * sx * 0.24, 0, 0, TAU);
+  ctx.stroke();
+  ctx.restore();
   ctx.save();
   ctx.translate(PX, y);
   ctx.scale(sx, sq);
-  ctx.globalAlpha = a * 0.82;
+  ctx.globalAlpha = a * 0.6;
   ctx.drawImage(img, -wd / 2, -wd / 2, wd, wd);
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = a * 0.35;
+  ctx.globalAlpha = a * 0.4;
   ctx.drawImage(img, -wd / 2, -wd / 2, wd, wd);
+  // (a highlight running round its rim as it turns)
+  ctx.globalAlpha = a;
+  ctx.strokeStyle = rgba('#fff0f4', 0.8);
+  ctx.lineWidth = 5 / Math.max(0.3, sq);
+  const ha = -Math.PI * 0.75 + turn * TAU;
+  ctx.beginPath();
+  ctx.arc(0, 0, (wd / 2) * (124 / 140), ha, ha + 0.7);
+  ctx.stroke();
   ctx.restore();
 }
 
 /** The dome: a thin shell of the circle's light closing over the pie, runes turning round its foot. */
 function dome(ctx: Ctx, t: number): void {
   const up = sstep(T.dome0, T.dome1, t);
-  const a = up * (1 - sstep(T.dark0 + 0.2, T.dark1, t));
+  const a = up * (1 - sstep(T.dark0, T.dark1 - 0.1, t));
   if (a <= 0.01) return;
   const rx = PIE_W * 0.66;
   const ry = PIE_W * PIE_SQ * 0.66;
@@ -986,16 +1040,40 @@ function dome(ctx: Ctx, t: number): void {
     c.ellipse(PX, PY + 4, rx, hgt + ry, 0, Math.PI, TAU);
   };
   const g = ctx.createLinearGradient(0, PY - hgt, 0, PY + ry);
-  g.addColorStop(0, rgba('#ff7a8a', 0.04 * a));
-  g.addColorStop(1, rgba('#ff3a4a', 0.16 * a));
+  g.addColorStop(0, rgba('#ff7a8a', 0.07 * a));
+  g.addColorStop(1, rgba('#ff3a4a', 0.26 * a));
   ctx.fillStyle = g;
   shell(ctx);
   ctx.fill();
-  ctx.strokeStyle = rgba('#ffb0b8', 0.55 * a);
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.ellipse(PX, PY + 4, rx, hgt + ry, 0, Math.PI, TAU);
-  ctx.stroke();
+  // its edge, brightest where we see through the most of it
+  for (const [lw, col, al] of [
+    [7, '#ff3a5a', 0.3],
+    [2, '#ffd0d8', 0.85],
+  ] as const) {
+    ctx.strokeStyle = rgba(col, al * a);
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.ellipse(PX, PY + 4, rx, hgt + ry, 0, Math.PI, TAU);
+    ctx.stroke();
+  }
+  // runes turning on its face, in two bands
+  for (const [hk, n, sp] of [
+    [0.35, 12, 1],
+    [0.7, 8, -1],
+  ] as const) {
+    for (let i = 0; i < n; i++) {
+      const aa = (i / n) * TAU + sp * t * w(0.9);
+      const cs = Math.cos(aa);
+      const sn = Math.sin(aa);
+      if (sn < -0.1) continue;
+      const band = Math.sqrt(1 - hk * hk);
+      const x = PX + cs * rx * band;
+      const y = PY + 4 - hk * (hgt + ry) + sn * ry * band * 0.5;
+      ctx.fillStyle = rgba('#ffd8dc', 0.55 * a * (0.4 + sn * 0.6));
+      ctx.fillRect(x - 1, y - 3, 2, 6);
+      ctx.fillRect(x - 3, y - 1, 6, 1.4);
+    }
+  }
   // its foot: a ring of runes turning
   for (let i = 0; i < 16; i++) {
     const aa = (i / 16) * TAU + t * w(0.8);
@@ -1041,7 +1119,7 @@ function scene(ctx: Ctx, t: number): void {
   // (their light flickering on the wall round them)
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  TORCHES.forEach(([x, y], i) => glowFast(ctx, x, y - 4, 90, '#ff7a2a', 0.07 + 0.05 * Math.sin(t * w(11) + i * 2) * Math.sin(t * w(5) + i)));
+  TORCHES.forEach(([x, y], i) => glowFast(ctx, x, y - 4, 110, '#ff7a2a', 0.11 + 0.05 * Math.sin(t * w(11) + i * 2) * Math.sin(t * w(5) + i)));
   ctx.restore();
   haze(ctx, t);
   circleLit(ctx, t, k);
@@ -1083,6 +1161,8 @@ function* prepareAll(): Generator<void> {
   pieImg();
   yield;
   ghostImg();
+  // (the robes' scratch, at the near robes' size, so a frame never has to make it)
+  if (!scratch.v) scratch.v = makeCanvas(Math.ceil(CULT[0].w * 1.5), Math.ceil(CULT[0].w * 1.7));
 }
 
 registerCardScene(SACRIFICE_CARD, (k) => {
