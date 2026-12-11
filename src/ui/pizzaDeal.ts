@@ -19,7 +19,8 @@ export const LEGENDARY_COUNTER: { dealt?: (card: HTMLElement, id: string) => boo
 const calm = () => !!save.settings.reducedMotion;
 
 let layer: HTMLElement | null = null;
-function burstLayer(): HTMLElement {
+/** The bursts' layer over the screen (made the first time it's needed): the shop's moments draw in it. */
+export function burstLayer(): HTMLElement {
   if (!layer || !layer.isConnected) {
     layer = document.createElement('div');
     layer.className = 'pzd-layer';

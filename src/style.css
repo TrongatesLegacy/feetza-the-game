@@ -7007,6 +7007,93 @@ body.still-peels .peel-big.shiny::after {
   100% { transform: translate(var(--dx), calc(var(--dy) + 1.5em)) scale(0.5) rotate(var(--rot)); opacity: 0; }
 }
 
+/* the table cut down at once (src/ui/tableCut.ts: Sacrifice bought): a blade of light across each pie, the pie as it was
+   split along it and falling away off the slice that's left, crumbs, a red flash, the tile's shudder, a dark veil */
+.tcut-veil {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 70%, rgba(120, 0, 16, 0.18), rgba(30, 0, 6, 0.55) 75%);
+  animation: tcutVeil 0.9s ease-out both;
+}
+
+@keyframes tcutVeil {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.tcut-slash {
+  position: absolute;
+  height: 0.38em;
+  margin-top: -0.19em;
+  border-radius: 1em;
+  background: linear-gradient(90deg, transparent, #ffe9e0 18%, #fff 50%, #ffe9e0 82%, transparent);
+  box-shadow: 0 0 0.6em 0.2em rgba(255, 40, 60, 0.85), 0 0 1.6em 0.5em rgba(200, 0, 30, 0.5);
+  transform: translateX(-50%) rotate(-17deg) scaleX(0);
+  transform-origin: 50% 50%;
+  animation: tcutSlash 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+@keyframes tcutSlash {
+  0% { transform: translateX(-50%) rotate(-17deg) scaleX(0); opacity: 1; }
+  30% { transform: translateX(-50%) rotate(-17deg) scaleX(1); opacity: 1; }
+  100% { transform: translateX(-50%) rotate(-17deg) scaleX(1.08) scaleY(0.2); opacity: 0; }
+}
+
+.tcut-flash {
+  animation-delay: 0.08s;
+}
+
+/* (the halves of the pie as it was: the blade's line runs from 65% down the left to 35% down the right) */
+.tcut-half {
+  position: absolute;
+  object-fit: contain;
+  animation: tcutTop 0.85s cubic-bezier(0.5, 0, 0.75, 0.6) 0.12s both;
+}
+
+.tcut-half.top {
+  clip-path: polygon(0 0, 100% 0, 100% 35%, 0 65%);
+}
+
+.tcut-half.bottom {
+  clip-path: polygon(0 65%, 100% 35%, 100% 100%, 0 100%);
+  animation-name: tcutBottom;
+}
+
+@keyframes tcutTop {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  25% { transform: translate(-6%, -7%) rotate(-5deg); opacity: 1; }
+  100% { transform: translate(-22%, 40%) rotate(-24deg); opacity: 0; }
+}
+
+@keyframes tcutBottom {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  25% { transform: translate(6%, 5%) rotate(4deg); opacity: 1; }
+  100% { transform: translate(20%, 55%) rotate(18deg); opacity: 0; }
+}
+
+.ptile.tcut {
+  animation: tcutShudder 0.55s ease-out 0.1s both;
+}
+
+.ptile.tcut .sl,
+.ptile.tcut-calm .sl {
+  animation: tcutCount 1.4s ease-out 0.25s both;
+}
+
+@keyframes tcutShudder {
+  0%, 100% { transform: translate(0, 0); box-shadow: none; }
+  15% { transform: translate(-0.25em, 0.12em); box-shadow: 0 0 1.2em 0.2em rgba(210, 20, 40, 0.8); }
+  35% { transform: translate(0.22em, -0.08em); }
+  55% { transform: translate(-0.12em, 0.05em); box-shadow: 0 0 0.8em 0.1em rgba(210, 20, 40, 0.5); }
+  75% { transform: translate(0.06em, 0); }
+}
+
+@keyframes tcutCount {
+  0%, 55% { color: #e0182c; transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
 /* the tier's label (span.pzr-tag beats the cards' own span styles, .lu span and the like) */
 .pzr > span.pzr-tag,
 .pzr-tag {

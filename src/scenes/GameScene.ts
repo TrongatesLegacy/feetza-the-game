@@ -63,6 +63,7 @@ import { shopCardTotal, usualCards } from '../game/shopDeals';
 import { pickWindow, rouletteWindow, slotsPrizeWindow } from '../ui/pickWindows';
 import { legendGate, legendHeat } from '../game/legendary';
 import { legendReveal } from '../ui/legendDeal';
+import { tableCut } from '../ui/tableCut';
 import { PizzaPerkKit } from '../core/perkKit';
 import { perkTextOf } from '../core/pizzaBorrow';
 import { PERK_SFX, PerkView } from '../game/perkView';
@@ -543,6 +544,13 @@ export class GameScene extends Phaser.Scene implements Arena {
       shopLeft: () => {
         ui.setPlaying(true);
         audio.duck(1);
+      },
+      cutDown: (ps) => {
+        // (the shop's tiles, before it redraws them; the table behind it too)
+        tableCut(this.shopEl, ps.map((p) => this.core.pizzas.indexOf(p)));
+        for (const p of ps) this.fx.impact(p.x, p.surfaceY - 20, true);
+        audio.sfx('sfx_hero_slash', { volume: 0.85 });
+        audio.sfx('sfx_phantomking_curse', { volume: 0.45 });
       },
       nudgeCounter: () => ui.nudgeCounter(this.shopEl!),
       pickWindow: (o) => void pickWindow(o),

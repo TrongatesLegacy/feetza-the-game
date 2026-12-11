@@ -3,7 +3,7 @@
 // src/content/toppings/ by role, listed in the game's order by the registry (src/content/toppingData.ts: UPGRADES,
 // UPGRADE_BY_ID); their builders (Topping, KitTopping…) are in src/data/toppingDefs.ts.
 
-import { effects, isAutoTrick, type DealRuleId, type EffectData, type Effects, type LookData, type TrickId } from '../effects';
+import { effects, isAutoTrick, type DealRuleId, type EffectData, type Effects, type LookData, type RunActData, type TrickId } from '../effects';
 import { RARITY_DEFS, Rarity } from './rarity';
 import { priceClimb, waveGrowth } from './prices';
 import { isTradeoff } from '../game/cardText';
@@ -55,6 +55,8 @@ export interface Stats {
   superStart: number;
   /** Extra freshness for every pizza (Fridge Magnet). */
   freshBonus: number;
+  /** Freshness every pizza loses each wave on top of the heat's own (Sacrifice). */
+  freshLoss: number;
   splashDmg: number;
   bigHurt: number;
   bossDmg: number;
@@ -262,6 +264,11 @@ export function procOf(u: Upgrade): { effects: EffectData[]; look: LookData } | 
 }
 
 /** What happens the moment a topping is picked (Effect.OnPick), if anything. */
+/** A topping's one-off actions when it's bought (its Effect.Bought: Sacrifice's cut), in order. */
+export function boughtOf(u: Upgrade): RunActData[] {
+  return (u.effects ?? []).flatMap((e) => (e.kind === 'bought' ? e.does : []));
+}
+
 export function onPickOf(u: Upgrade): OnPick | undefined {
   for (const e of u.effects ?? []) if (e.kind === 'onPick') return e.pick;
   return undefined;

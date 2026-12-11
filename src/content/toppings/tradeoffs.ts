@@ -7,7 +7,7 @@ import type { Upgrade } from '../../data/upgrades';
 import { NeedsMeter } from '../../data/itemKinds';
 import { Rarity } from '../../data/rarity';
 import { FreshTradeoff, Topping } from '../../data/toppingDefs';
-import { Effect, Op, Stat, Unit } from '../../effects';
+import { Effect, Op, RunAction, Stat, Target, Unit } from '../../effects';
 
 
 export const toppings: Upgrade[] = [
@@ -663,7 +663,7 @@ export const toppings: Upgrade[] = [
     id: 'sacrifice', name: 'Sacrifice', icon: '🗿',
     rarity: Rarity.Legendary,
     maxLevel: 1,
-    text: { up: 'Every pizza regrows +2 slices, +1 shield a wave' },
+    text: { up: 'Every pizza: +2 slices, +1 shield a wave' },
     effects: [
       Effect.Stat(
         Stat.RegenAll,
@@ -673,12 +673,17 @@ export const toppings: Upgrade[] = [
         Stat.Shields,
         Op.Add(Unit.PerWave(1)),
       ),
+      // the sacrifice, once, as it's bought: the table cut down to a slice each (and staled to 1 where freshness is on)
+      Effect.Bought(
+        RunAction.CutTo(Target.EveryPizza, Unit.Count(1)),
+        RunAction.StaleTo(Target.EveryPizza, Unit.Count(1)),
+      ),
     ],
     fresh: {
       effects: [
         Effect.Stat(
-          Stat.FreshBonus,
-          Op.Sub(Unit.Amount(2)),
+          Stat.FreshLoss,
+          Op.Add(Unit.PerWave(1)),
         ),
       ],
     },

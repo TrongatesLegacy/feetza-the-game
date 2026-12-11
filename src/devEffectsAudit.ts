@@ -10,11 +10,13 @@
 //   problem;
 // - the rules that read the pizza's own perk, whatever it grants (RuleBy.Own), listed;
 // - any adapter (describe, tags, scale) that throws (a problem), the heats' and the places' effects' too;
-// - an item declaring a heat's or a place's stat (Section.Heat, Section.Place: only the heats and the places do).
+// - an item declaring a heat's or a place's stat (Section.Heat, Section.Place: only the heats and the places do);
+// - a topping's Effect.Bought (run as it's bought) with anything but costs (RunAction.CutTo, StaleTo).
 // - a heat or a place whose effects STATS doesn't show (its section's chips).
 // Dev only; it puts the run back as it found it.
 
-import { kindOf, procOf, UpgradeKind, type Upgrade } from './data/upgrades';
+import { boughtOf, kindOf, procOf, UpgradeKind, type Upgrade } from './data/upgrades';
+import { isRunCost } from './effects/runActions';
 import { UPGRADES } from './content/toppingData';
 import { PIZZAS, PIZZA_BY_PERK } from './content/pizzaData';
 import { declaredEffects } from './data/pizzaDefs';
@@ -208,6 +210,9 @@ export function effectsAudit(g: AnyScene): EffectsAudit {
         out.runners.push(...runnerProblems(`topping ${u.id}`, proc.effects, true));
         if (!u.look?.style) out.runners.push(`topping ${u.id}: a proc topping needs a look (Look.Burst(Colour.X)…)`);
       }
+      // (a topping's Effect.Bought runs as it's bought, on the shop's runner: only costs, which its card shows as its
+      // downside, src/game/cardText.ts; the Golden Menu's other actions want a shop of their own)
+      for (const a of boughtOf(u)) if (!isRunCost(a)) out.runners.push(`topping ${u.id}: Effect.Bought takes costs on a topping (RunAction.CutTo, StaleTo), not ${a.a}`);
       if (kindOf(u) === UpgradeKind.Consumable) {
         out.cardOnly.toppings.push(u.id);
         continue;

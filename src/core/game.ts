@@ -185,6 +185,9 @@ export interface GameLook<F extends FootState, P extends PizzaState> {
   shopChanged(state: ShopState): void;
   shopClosed(): void;
   shopLeft(): void;
+  /** Pizzas cut down at once by a cost paid as a topping is bought (Sacrifice: RunAction.CutTo): a blade across each,
+   *  the shop's table tiles too, and its sound. */
+  cutDown(ps: P[]): void;
   /** Next Wave can't go yet (last pizza standing): the counter pulses. */
   nudgeCounter(): void;
   /** The shop's windows. */

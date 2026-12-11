@@ -246,6 +246,27 @@ export class PizzaState {
     return removed;
   }
 
+  /** Cut down to `n` slices: a cost paid (Sacrifice), not a stomp, so no footprint and nothing that counts a foot's
+   *  bites hears of it. A destroyed pizza stays destroyed; The First Bake's slices over the top go first. Returns how
+   *  many were cut. */
+  cutTo(n: number): number {
+    if (this.dead) return 0;
+    let cut = 0;
+    while (this.slices > n && this.overSlices > 0) {
+      this.alive.splice(this.alive.lastIndexOf(true), 1);
+      this.flags.bakeExtra = this.overSlices - 1;
+      cut++;
+    }
+    for (let i = this.alive.length - 1; i >= 0 && this.slices > n; i--)
+      if (this.alive[i]) {
+        this.alive[i] = false;
+        cut++;
+      }
+    if (this.slices === 0) this.dead = true;
+    if (cut) this.look?.changed();
+    return cut;
+  }
+
   heal(n: number): number {
     if (this.dead) return 0;
     let healed = 0;

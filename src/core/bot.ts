@@ -233,7 +233,8 @@ export function simProfile(o: SimRun): void {
 }
 
 /** The sim's dev start, once the run is under way (its first wave begun, or its kit's shop open): the table
- *  enhanced and the toppings given (a one-use topping armed). */
+ *  enhanced and the toppings given (a one-use topping armed; one with a one-off as it's bought, Sacrifice's cut, pays
+ *  it now). */
 export function applyDevStart(g: SimGame, o: { enhance?: boolean; toppings?: Record<string, number> }): void {
   if (o.enhance) {
     for (const p of g.pizzas) p.flags.enhanced = true;
@@ -245,6 +246,7 @@ export function applyDevStart(g: SimGame, o: { enhance?: boolean; toppings?: Rec
       if (!u) continue;
       if (kindOf(u) === UpgradeKind.Consumable) g.run.armed.push(id);
       else g.run.owned[id] = lvl;
+      g.shop.bought(u);
     }
     g.build.recompute();
   }

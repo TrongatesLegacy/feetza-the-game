@@ -8,12 +8,14 @@
 // - Effects that wait on a run-wide condition (When.Freshness) show only while it holds: the freshness trade-offs read
 //   their Mild catch on Mild.
 // - Proc toppings read their triggers in a card's words (procLine: src/effects/actionWords.ts), at the topping's
-//   level (src/effects/procLevel.ts); Picks their rarity; one-time costs (freshNow, slicesNow) are lines of the downside.
+//   level (src/effects/procLevel.ts); Picks their rarity; one-time costs (freshNow, slicesNow, an Effect.Bought of costs:
+//   RunAction.CutTo, StaleTo) are lines of the downside.
 // - `text` (Upgrade.text) overrides a side by hand; cardTextAudit() checks its numbers against the effects.
 
 import { Stat, effects, type EffectData } from '../effects';
 import type { StatData } from '../effects/stat';
 import { holds } from '../effects/when';
+import { costPhrase, isRunCost } from '../effects/runActions';
 import { joinPhrases, statPhrase, type Phrase } from '../effects/words';
 import { RARITY_DEFS } from '../data/rarity';
 import { primeLevels } from '../data/prices';
@@ -53,6 +55,12 @@ export function autoCardText(u: Upgrade, lvl: number): CardText {
   for (const e of loud) {
     // (a proc's triggers are its own line)
     if (proc?.effects.includes(e)) continue;
+    // a one-off cost when it's bought (Effect.Bought: Sacrifice's cut) is a line of the downside
+    if (e.kind === 'bought' && e.does.every(isRunCost)) {
+      const p = costPhrase(e.does);
+      if (p) downs.push({ ...p, good: false });
+      continue;
+    }
     if (e.kind !== 'stat') {
       other.push(effects.describe(e));
       continue;

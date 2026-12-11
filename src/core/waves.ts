@@ -583,9 +583,10 @@ export class Waves<F extends FootState, P extends PizzaState> {
     g.clock.after(ms, wait);
   }
 
-  /** Each wave every pizza loses a little freshness; one that runs out goes stale: it stays on the table with its
-   * slices (the feet still stomp it), but its perk is off until it's reheated in the shop (Tron, 2026-11-28: it used to
-   * be lost like a stomped pizza, which read as a death nobody could explain). */
+  /** Each wave every pizza loses a little freshness (the heat's drain, and any Stat.FreshLoss on top); one that runs
+   * out goes stale: it stays on the table with its slices (the feet still stomp it), but its perk is off until it's
+   * reheated in the shop (Tron, 2026-11-28: it used to be lost like a stomped pizza, which read as a death nobody could
+   * explain). */
   tickFreshness(): void {
     const g = this.g;
     const drainBase = g.run.heatStats.freshDrain;
@@ -600,6 +601,8 @@ export class Waves<F extends FootState, P extends PizzaState> {
       const acc = Number(p.flags.freshAcc ?? 0) + drain;
       drain = Math.floor(acc);
       p.flags.freshAcc = acc - drain;
+      // Sacrifice's extra staling (Stat.FreshLoss): whole freshness on top of the heat's, never halved by a Pickle Pie
+      drain += g.run.stats.freshLoss;
       if (!drain) continue;
       const before = p.fresh;
       p.setFresh(p.fresh - drain);

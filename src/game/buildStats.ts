@@ -920,8 +920,12 @@ export function buildView(inp: BuildInput): BuildView {
   if (st.stompBurn > 0) sus.push(statTile('stompBurn', { num: st.stompBurn * auto * g }));
   if (st.stompExtra > 0) sus.push(statTile('stompExtra'));
   // (freshness is off on Mild: nothing to show there)
-  if (st.freshDrain <= 0) claim('freshBonus');
-  else if (st.freshBonus !== 0) sus.push(statTile('freshBonus'));
+  if (st.freshDrain <= 0) claim('freshBonus', 'freshLoss');
+  else {
+    if (st.freshBonus !== 0) sus.push(statTile('freshBonus'));
+    // Sacrifice's extra staling: what every pizza loses a wave, all told
+    if (st.freshLoss > 0) sus.push(statTile('freshLoss', { note: `every pizza, each wave: ${st.freshLoss} on top of the heat's ${Math.round(st.freshDrain * 10) / 10} (reheat in the shop)` }));
+  }
   const sand = inp.pizzas.filter((p) => p.perk === 'sandWall');
   if (sand.length) sus.push({ label: 'Sand wall', num: sand.reduce((n, p) => n + (p.enhanced ? 3 : 2), 0), fmt: 'int', post: ' stomps', icon: '🏰', tone: 'up', from: sand.map(pzSrc), note: 'blocked each wave, on any pizza' });
   // the Legendaries (step 5): Nonna's ladle and The First Bake

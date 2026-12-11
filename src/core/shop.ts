@@ -15,7 +15,7 @@ import { COUNTER_PRICE, REHEAT_PRICE, REROLL_PRICE, waveGrowth } from '../data/p
 import { WAVES_PER_STAGE } from '../data/stages';
 import { CROWN_ID } from './legends11';
 import { CROWN } from '../data/perkVocab';
-import { OnPick, RARITY_DEFS, Rarity, UpgradeKind, hasDeal, kindOf, onPickOf, type Upgrade } from '../data/upgrades';
+import { OnPick, RARITY_DEFS, Rarity, UpgradeKind, boughtOf, hasDeal, kindOf, onPickOf, type Upgrade } from '../data/upgrades';
 import { ChargeFrom, DealRule } from '../effects';
 import { Rule } from '../effects/rule';
 import { cardText, levelLine } from '../game/cardText';
@@ -576,6 +576,8 @@ export class Shop<F extends FootState, P extends PizzaState> {
     if (u.freshNow && !o.bonus) for (const p of this.g.alivePizzas()) if (p.freshOn && p.fresh > 1) p.setFresh(Math.max(1, p.fresh - u.freshNow));
     // on Mild (no freshness) those trade-offs cost slices instead, never the last one
     if (u.slicesNow && !o.bonus) for (const p of this.g.alivePizzas()) if (p.slices > 1) p.takeSlices(Math.min(u.slicesNow, p.slices - 1), p.x);
+    // a topping's one-off when it's bought (its Effect.Bought: Sacrifice cuts every pizza down), never on a free level
+    if (!o.bonus) this.bought(u);
     if (onPick === OnPick.ExtraPizza) {
       if (this.g.pizzas.length >= MAX_PIZZAS) {
         const dead = this.g.pizzas.find((p) => p.dead);
@@ -599,6 +601,11 @@ export class Shop<F extends FootState, P extends PizzaState> {
       this.applyUpgrade(u, { bonus: true });
       this.g.look.toast(null, 'BUY ONE GET ONE', `${u.name}: a free extra level (now LV ${this.g.run.level(u.id)})`);
     }
+  }
+
+  /** A topping's one-off actions as it's bought (its Effect.Bought), in order: the sim's dev start runs them too. */
+  bought(u: Upgrade): void {
+    for (const a of boughtOf(u)) this.runAct(a, this.cur, null);
   }
 
   /** Open the window a bought Pick or Peel Roulette is waiting on (again, after a reload). */
@@ -1205,6 +1212,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
       case 'card':
         return rarityOpen(a.rarity, r.wave) ? null : `From wave ${RARITY_DEFS[a.rarity].from}`;
       case 'refresh':
+      case 'stale':
         return r.heatStats.freshDrain > 0 ? null : 'Freshness is off';
       default:
         return null;
@@ -1245,7 +1253,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
         const p = this.g.pizzas[i];
         if (!p || p.dead || p.enhanced || this.cur !== sh || sh.goldenBought || save.crusts < g.cost) return;
         pay();
-        for (const a of acts) this.goldenAct(a, sh, p);
+        for (const a of acts) this.runAct(a, sh, p);
         persist();
         this.refresh();
       };
@@ -1254,14 +1262,15 @@ export class Shop<F extends FootState, P extends PizzaState> {
       return;
     }
     pay();
-    for (const a of acts) this.goldenAct(a, sh, null);
+    for (const a of acts) this.runAct(a, sh, null);
     persist();
     this.g.build.recompute();
     this.refresh();
   }
 
-  /** Run one of a Golden Menu item's actions (Effect.Bought): `chosen` is the pizza the picker gave, if it opened. */
-  private goldenAct(a: RunActData, sh: ShopRun, chosen: P | null): void {
+  /** Run one of a Golden Menu item's or a topping's actions when it's bought (Effect.Bought): `chosen` is the pizza the
+   *  picker gave, if it opened. */
+  private runAct(a: RunActData, sh: ShopRun | null, chosen: P | null): void {
     switch (a.a) {
       case 'revive': {
         const p = this.g.pizzas.find((x) => x.dead);
@@ -1281,6 +1290,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
         this.rerollCards(bestRarity(this.g.run.wave));
         return;
       case 'card': {
+        if (!sh) return;
         const pool = UPGRADES.filter((u) => u.rarity === a.rarity && this.g.run.offerable(u, this.g.run.wave) && !sh.cards.includes(u));
         if (pool.length) sh.cards.push(pick(pool));
         return;
@@ -1291,6 +1301,17 @@ export class Shop<F extends FootState, P extends PizzaState> {
         for (const p of to) p.setFresh(p.maxFresh);
         return;
       }
+      // the costs (Sacrifice): every pizza on the table cut down, or staled down, at once
+      case 'cut': {
+        const cut = this.g.alivePizzas().filter((p) => p.cutTo(a.n) > 0);
+        if (cut.length) this.g.look.cutDown(cut);
+        this.g.build.recompute();
+        return;
+      }
+      case 'stale':
+        if (this.g.run.heatStats.freshDrain <= 0) return;
+        for (const p of this.g.alivePizzas()) if (p.freshOn && p.fresh > a.n) p.setFresh(a.n);
+        return;
     }
   }
 
