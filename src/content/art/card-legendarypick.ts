@@ -512,7 +512,7 @@ function footOf(stance: 'rest' | 'awe'): LitFoot {
 // ——— the live scene ———
 
 /** The cascade: cards peeling off the tips and falling, flipping, alternately from each side, into the pile behind him.
- *  Each card falls once in its own share of the loop (seamless). */
+ *  Each card falls three times a loop, at its own offset (seamless). */
 const CASCADE = Array.from({ length: 22 }, (_, i) => {
   const r = rng(200 + i);
   return { ph: i / 22, side: i % 2 ? 1 : -1, land: 120 + r() * 320, spin: (r() - 0.5) * 3, flip: 1 + Math.floor(r() * 2), s: 0.42 + r() * 0.22 };
@@ -616,7 +616,7 @@ function drawFan(ctx: Ctx, t: number, which: 'others' | 'taken'): void {
 function bob(ctx: Ctx, t: number): void {
   const reach = sstep(T.pluck0 - 0.3, T.pluck0, t) * (1 - sstep(T.gone1, LOOP, t));
   const awe = sstep(T.fan0, T.fan1, t) * (1 - sstep(T.pluck0 - 0.4, T.pluck0, t));
-  const f = reach > 0.5 ? footOf('awe') : awe > 0.5 ? footOf('awe') : footOf('rest');
+  const f = reach > 0.5 || awe > 0.5 ? footOf('awe') : footOf('rest');
   groundShadow(ctx, BOB.x + 2, BOB.y + 1, BOB.w * 0.52, 5, 0.75, '#1a0204', 1);
   const bounce = Math.abs(Math.sin((t / LOOP) * TAU * 7)) * 1.5 * (1 - awe);
   drawLitFoot(ctx, f, { tilt: -0.06 * awe, sx: 1, sy: 1 + 0.03 * awe, lift: bounce }, BOB.x, BOB.y, BOB.w);
@@ -625,7 +625,18 @@ function bob(ctx: Ctx, t: number): void {
 /** His card at his toes, with his toes over its foot (gripped), shining as it goes. */
 function taken(ctx: Ctx, t: number): void {
   const p = fanAt(TAKEN, t);
-  if (!p || p.a <= 0.01) return;
+  if (!p) return;
+  // gone into the run: a burst of sparkles rising
+  const g = (t - T.gone0) / (T.gone1 - T.gone0 + 0.3);
+  if (g > 0 && g < 1) {
+    const r = rng(9);
+    for (let i = 0; i < 16; i++) {
+      const a = r() * TAU;
+      const d = g * (30 + r() * 60);
+      twinkle(ctx, p.x + Math.cos(a) * d, p.y - 30 + Math.sin(a) * d - g * 40, 8 * (1 - g), 1 - g);
+    }
+  }
+  if (p.a <= 0.01) return;
   const held = sstep(T.pluck1 - 0.1, T.pluck1, t);
   drawFan(ctx, t, 'taken');
   if (held > 0.01) {
@@ -652,16 +663,6 @@ function taken(ctx: Ctx, t: number): void {
     ctx.restore();
     const tw = (t * 3) % 1;
     twinkle(ctx, p.x + 24, p.y - 46, 14 * Math.sin(tw * Math.PI), shine);
-  }
-  // gone into the run: a burst of sparkles rising
-  const g = (t - T.gone0) / (T.gone1 - T.gone0 + 0.3);
-  if (g > 0 && g < 1) {
-    const r = rng(9);
-    for (let i = 0; i < 16; i++) {
-      const a = r() * TAU;
-      const d = g * (30 + r() * 60);
-      twinkle(ctx, p.x + Math.cos(a) * d, p.y - 30 + Math.sin(a) * d - g * 40, 8 * (1 - g), 1 - g);
-    }
   }
 }
 

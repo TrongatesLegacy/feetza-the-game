@@ -312,6 +312,7 @@ function clayHair(g: Ctx, c: HTMLCanvasElement, oy: number, fw: number, r: () =>
   g.globalCompositeOperation = 'destination-over';
   g.drawImage(b, 0, 0);
   g.drawImage(b, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
   b.width = 0;
   // the carved locks: grooves in arcs down the leg and over the instep
   const top = oy - fw * 1.6;

@@ -2,7 +2,7 @@
 // down on the sea in the eye of a hurricane: overhead a round hole of clear blue sky with the sun in it, and all round
 // it the eyewall, a stadium of cloud rising from the horizon and leaning out over us, its upper terraces sunlit white,
 // its foot dark with rain where it meets a white-capped sea. In the middle, on a black rock in the dead-calm water, in a
-// shaft of sun, Baby Toes stands perfectly still with a butterfly on his big toe. The wall turns: scud races round it,
+// shaft of sun, Barefoot Bob stands perfectly still with a butterfly on his big toe. The wall turns: scud races round it,
 // and carried round in it, tumbling past behind him, go the things he gave up (no events, no golden feet): a Golden
 // Menu card, a tip coin, an event's pennant and a Golden Foot. Nothing touches him. The butterfly opens and shuts its
 // wings, flits once round his toes and lands again. The calm sea mirrors it all. Far to near: the sky (depth 1), the
@@ -15,8 +15,7 @@ import { type FootLight, type LitFoot, drawLitFoot, litFootSteps } from '../../a
 import { foamLace } from '../../art/scene/materials';
 import { reflect } from '../../art/scene/mirror';
 import { cirrus, cloud, sun } from '../../art/scene/sky';
-import { coin, GOLD_COL, polish } from '../../art/scene/treasure';
-import { twinkle } from '../../art/scene/treasure';
+import { coin, GOLD_COL, polish, twinkle } from '../../art/scene/treasure';
 import { crag } from '../../art/scene/world';
 import { billows } from '../../art/scene/fx';
 import { STANCES } from '../../art/style/figure';
@@ -738,19 +737,17 @@ const PERCH = { x: FOOT.x - FOOT.w * 0.21, y: FOOT.y - FOOT.w * 0.13 };
 function flyAt(t: number): { x: number; y: number; open: number; tilt: number } {
   const F0 = 3.9;
   const F1 = 6.1;
-  if (t < F0 || t > F1) {
-    // (resting: a slow breath of the wings)
-    const tt = t < F0 ? t : t - LOOP;
-    const open = 0.25 + 0.75 * (0.5 - 0.5 * Math.cos(((tt + 1.2) / 2.6) * TAU)) ** 2;
-    return { x: PERCH.x, y: PERCH.y, open, tilt: -0.08 };
-  }
+  // (resting: a slow breath of the wings, periodic in the loop)
+  const rest = 0.25 + 0.75 * (0.5 - 0.5 * Math.cos(((t + 1.2) / 2.6) * TAU * (2.6 / (LOOP / 3)))) ** 2;
+  if (t < F0 || t > F1) return { x: PERCH.x, y: PERCH.y, open: rest, tilt: -0.08 };
   const k = (t - F0) / (F1 - F0);
   const e = sstep(0, 1, k);
-  // a loop up and round over his toes and back to the perch
+  // a loop up and round over his toes and back to the perch, the wings easing into the flutter and out of it
   const a = e * TAU;
   const x = PERCH.x + Math.sin(a) * 52 + Math.sin(a * 2) * 10;
   const y = PERCH.y - Math.sin(a * 0.5) * 70 - Math.sin(a) * 10;
-  const open = 0.5 + 0.5 * Math.sin(t * TAU * 6);
+  const w = sstep(F0, F0 + 0.2, t) * (1 - sstep(F1 - 0.2, F1, t));
+  const open = rest * (1 - w) + (0.5 + 0.5 * Math.sin(t * TAU * 6)) * w;
   return { x, y, open, tilt: Math.sin(a) * 0.4 };
 }
 
@@ -832,7 +829,6 @@ function butterfly(ctx: Ctx, t: number): void {
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.rotate(b.tilt);
-  // (its shadow on his toe when it rests)
   wings(ctx, -1, b.open, s);
   wings(ctx, 1, b.open, s);
   // the body and antennae
@@ -976,7 +972,7 @@ export const VOW_FOCUS_CARD: CardSceneSpec = {
     { id: 'rock', depth: 0.55, box: { x: 150, y: 250, w: 270, h: 95 }, draw: (ctx, r) => rock(ctx, r) },
     { id: 'shaft', depth: 0.5, box: { x: 100, y: WL - 60, w: 360, h: 110 }, draw: (ctx) => shaft(ctx) },
     { id: 'beam', depth: 0.7, motion: 'sprite', blend: 'lighter', box: { x: 130, y: 0, w: 270, h: 296 }, draw: (ctx) => beam(ctx) },
-    { id: 'moment', stillOnly: true, depth: 0.45, motion: 'sprite', box: { x: 0, y: 0, w: W, h: WL + 10 }, draw: (ctx) => scene(ctx, STILL_T) },
+    { id: 'moment', stillOnly: true, depth: 0.45, motion: 'sprite', box: { x: 0, y: 0, w: W, h: H }, draw: (ctx) => scene(ctx, STILL_T) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.0, '#c8d8f0', 0.03, SPLIT),

@@ -335,7 +335,7 @@ function tree(ctx: Ctx, r: R): void {
 }
 
 /** Round hay bales in the field on the right, one with its quarter gone: a disc face of rolled hay, its side behind. */
-function bales(ctx: Ctx, r: R): void {
+function bales(ctx: Ctx): void {
   for (const [bx, by, br, cut] of [
     [420, 352, 17, true],
     [470, 366, 19, false],
@@ -368,7 +368,6 @@ function bales(ctx: Ctx, r: R): void {
     }
     x.stroke();
     if (cut) cutQuarter(c, cx, cx, br * 1.4, -Math.PI / 2, 0.8);
-    void r;
     ctx.drawImage(c, bx - cx, by - cx);
   }
 }
@@ -527,7 +526,7 @@ const balC = C.slot<BalloonImgs>();
 function balloonImgs(): BalloonImgs {
   if (balC.v) return balC.v;
   const S = BAL.r * 2 + 12;
-  const Hh = BAL.r * 3.4;
+  const Hh = BAL.r * 3.5;
   const paint = (): [HTMLCanvasElement, Ctx] => {
     const [c, x] = makeCanvas(S, Hh);
     const cx = S / 2;
@@ -641,7 +640,7 @@ function footOf(stance: 'rest' | 'awe'): LitFoot {
   return s.value;
 }
 
-/** Bob skipping along the lane: a hop every half second, toes up with delight at the top of each. */
+/** Bob skipping along the lane: twelve hops a loop, toes up with delight at the top of each. */
 const BOB_Y = 384;
 function bob(ctx: Ctx, t: number): void {
   const x = laneX(BOB_Y) + Math.sin((t / LOOP) * TAU) * 14;
@@ -694,7 +693,7 @@ export const OWNERS_DISCOUNT_CARD: CardSceneSpec = {
   layers: [
     { id: 'sky', depth: 1, box: { x: 0, y: 0, w: W, h: HZ + 4 }, draw: (ctx, r) => { sky(ctx, r); sunCut(ctx); cloudCut(ctx, r); } },
     { id: 'hills', depth: 0.85, box: { x: 0, y: HZ - 80, w: W, h: 90 }, draw: (ctx, r) => hills(ctx, r) },
-    { id: 'valley', depth: 0.6, box: { x: 0, y: HZ - 90, w: W, h: H - HZ + 90 }, draw: (ctx, r) => { valley(ctx, r); tree(ctx, r); bales(ctx, r); millTower(ctx); } },
+    { id: 'valley', depth: 0.6, box: { x: 0, y: HZ - 112, w: W, h: H - HZ + 112 }, draw: (ctx, r) => { valley(ctx, r); tree(ctx, r); bales(ctx); millTower(ctx); } },
     { id: 'moment', stillOnly: true, depth: 0.45, motion: 'sprite', box: { x: 0, y: 0, w: W, h: H }, draw: (ctx) => scene(ctx, STILL_T) },
     { id: 'fx', motion: 'top', draw() {} },
   ],

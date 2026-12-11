@@ -36,8 +36,8 @@ const sstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** The open sea's horizon between the cliffs, the cove's water line, the moon. */
-/** Everything on the cliffs sits this much lower than they're laid out (under the card's tab and chips). */
+/** Everything on the cliffs sits this much lower than they're laid out (under the card's tab and chips); the open sea's
+ *  horizon between the cliffs, the cove's water line, the moon. */
 const DY = 46;
 const HZ = 300;
 const WY = 334 + DY;
@@ -331,7 +331,9 @@ function upperImg(): HTMLCanvasElement {
 function cove(ctx: Ctx, r: R): void {
   ctx.fillStyle = '#060a18';
   ctx.fillRect(0, WY, W, H - WY);
-  reflect(ctx, upperImg(), { x: 0, y: 0, w: W, h: WY + 4 }, WY, { a: 0.7, row: 2, squash: (H - WY) / (WY + 4) + 0.02, wobble: (y) => Math.sin(y * 0.22) * (0.8 + (y - WY) * 0.02) + Math.sin(y * 0.07) * 1.5, clip: { x: 0, y: WY, w: W, h: H - WY } });
+  const up = upperImg();
+  reflect(ctx, up, { x: 0, y: 0, w: W, h: WY + 4 }, WY, { a: 0.7, row: 2, squash: (H - WY) / (WY + 4) + 0.02, wobble: (y) => Math.sin(y * 0.22) * (0.8 + (y - WY) * 0.02) + Math.sin(y * 0.07) * 1.5, clip: { x: 0, y: WY, w: W, h: H - WY } });
+  up.width = 0;
   // the water's own dark over it, deeper nearer
   const dg = ctx.createLinearGradient(0, WY, 0, H);
   dg.addColorStop(0, rgba('#060a18', 0.2));
@@ -475,7 +477,7 @@ function diverLive(ctx: Ctx, t: number): void {
   // the next diver steps up from behind the torch and settles at the edge
   if (t > T.step0) {
     const k = sstep(T.step0, T.step1, t);
-    const f = diver('poised');
+    const f = diver('sneak');
     ctx.save();
     ctx.globalAlpha = sat(k * 4);
     const hop = Math.abs(Math.sin(k * Math.PI * 2)) * 6 * (1 - k);
@@ -515,6 +517,12 @@ function splashImg(): HTMLCanvasElement {
   x.fillRect(0, 0, S, S);
   return (splashC.v = c);
 }
+
+/** The crown's drops: each its own throw (worked out once, so a drop keeps its path as the splash plays). */
+const DROPS = Array.from({ length: 40 }, () => 0).map((_, i) => {
+  const r = rng(91 + i * 7);
+  return { vx: (r() - 0.5) * 260, vy: -(160 + r() * 240), d0: r() * 0.15, lw: 1.2 + r() * 1.6 };
+});
 
 /** The column: white water thrown straight up where he went in, a crown of drops round it, a white-gold flash at its
  *  foot (the crit: a star of light and a ring over the water); it falls back and leaves foam and rings. */
@@ -601,20 +609,17 @@ function splash(ctx: Ctx, t: number): void {
     ctx.restore();
   }
   // the crown: drops thrown out in arcs, streaks of light
-  const r = rng(91);
   ctx.save();
   ctx.lineCap = 'round';
-  for (let i = 0; i < 40; i++) {
-    const vx = (r() - 0.5) * 260;
-    const vy = -(160 + r() * 240);
-    const uu = u - r() * 0.15;
+  for (const [i, { vx, vy, d0, lw }] of DROPS.entries()) {
+    const uu = u - d0;
     if (uu < 0) continue;
     const x = ENTRY.x + vx * uu;
     const y = ENTRY.y + vy * uu + 320 * uu * uu;
     if (y > ENTRY.y + 4) continue;
     const vyN = vy + 640 * uu;
     ctx.strokeStyle = rgba(i % 3 ? '#f0f4ff' : '#ffd8a0', 0.7 * a);
-    ctx.lineWidth = 1.2 + r() * 1.6;
+    ctx.lineWidth = lw;
     ctx.beginPath();
     ctx.moveTo(x - vx * 0.025, y - vyN * 0.025);
     ctx.lineTo(x, y);
@@ -669,7 +674,8 @@ function coveLive(ctx: Ctx, t: number): void {
 
 // ——— the crowd's flashbulbs ———
 
-/** Flashes popping across the crowd: now and then, and all at once while he's in the air. */
+/** Flashes popping across the crowd: now and then, and all at once while he's in the air (each bulb's place and beat
+ *  worked out once). */
 const BULBS = Array.from({ length: 18 }, (_, i) => {
   const r = rng(700 + i);
   const x = 436 + r() * 116;
