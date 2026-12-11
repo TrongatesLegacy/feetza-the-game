@@ -24,6 +24,9 @@ import { STANCES, type Stance, drawFigure } from '../../art/style/figure';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { H, W } from './cardSky';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('singularity');
 
 const LOOP = 7;
 const HORIZON = 236;
@@ -50,9 +53,9 @@ function upperHalf(y: number): number {
   return NECK.w + (BULB.w - NECK.w) * Math.sin(Math.min(1, t) * (Math.PI / 2)) ** 1.6;
 }
 /** The glass's outline: both bulbs, the neck between (made once: it never changes). */
-let glassCache: Path2D | null = null;
+const glassCache = C.slot<Path2D>();
 function glassPath(): Path2D {
-  if (glassCache) return glassCache;
+  if (glassCache.v) return glassCache.v;
   const p = new Path2D();
   p.moveTo(AX - upperHalf(-120), -120);
   for (let y = -120; y <= NECK.y; y += 3) p.lineTo(AX - upperHalf(y), y);
@@ -60,7 +63,7 @@ function glassPath(): Path2D {
   for (let y = BULB.y + 166; y >= NECK.y; y -= 3) p.lineTo(AX + lowerHalf(y), y);
   for (let y = NECK.y; y >= -120; y -= 3) p.lineTo(AX + upperHalf(y), y);
   p.closePath();
-  glassCache = p;
+  glassCache.v = p;
   return p;
 }
 
@@ -121,7 +124,7 @@ const CLIMBERS: Climber[] = [
 ];
 const footY = (c: Climber) => heapY(c.x) + 2 + c.dz;
 
-const figCache = new Map<string, HTMLCanvasElement>();
+const figCache = C.map<string, HTMLCanvasElement>();
 /** A climber in a stance on a canvas of its own (its sole's contact at the canvas's bottom centre), lit by the sunset
  *  through the glass from the left, the sky's violet in its shade. */
 function figImg(c: Climber, st: Stance, key: string): HTMLCanvasElement {
@@ -528,7 +531,7 @@ export const SINGULARITY_CARD: CardSceneSpec = {
     },
     {
       // the feet frozen, the shell hanging, the glass's front (live, the top drawing plays all of it)
-      id: 'moment',
+      id: 'moment', stillOnly: true,
       depth: 0.45,
       motion: 'sprite',
       box: { x: 0, y: 0, w: W, h: H },

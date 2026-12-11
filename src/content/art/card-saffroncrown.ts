@@ -27,6 +27,9 @@ import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { pizzaSolid } from './cardBits';
 import { H, W } from './cardSky';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('saffroncrown');
 
 const LOOP = 8;
 /** The eye is just above the board: the horizon (the cloud sea's) and the board's plane under it. */
@@ -110,7 +113,7 @@ const PIECES: Piece[] = [
 /** A piece's height and width in world units (its foot a square and a half wide). */
 const PIECE_W = SQ * 1.45;
 /** The piece painted once, standing, its base's middle at (0, 0) and `px` pixels a world unit. */
-const pieceCache = new Map<string, { img: HTMLCanvasElement; ox: number; oy: number; s: number }>();
+const pieceCache = C.map<string, { img: HTMLCanvasElement; ox: number; oy: number; s: number }>();
 const PX = 90;
 function pieceImg(p: Piece): { img: HTMLCanvasElement; ox: number; oy: number; s: number } {
   const key = p.id + p.kind;
@@ -304,9 +307,9 @@ function drawPiece(ctx: Ctx, p: Piece, fallK = 0, reflect = true): void {
 
 /** A pawn: a pizza standing in its stand (a turned ivory pawn's body with a cradle), its base's middle at (0, 0),
  *  painted once. */
-let pawnCache: { img: HTMLCanvasElement; ox: number; oy: number; s: number; pizzaY: number; pizzaR: number } | null = null;
+const pawnCache = C.slot<{ img: HTMLCanvasElement; ox: number; oy: number; s: number; pizzaY: number; pizzaR: number }>();
 function pawnImg() {
-  if (pawnCache) return pawnCache;
+  if (pawnCache.v) return pawnCache.v;
   const fw = SQ * 1.25 * PX;
   const cw = fw * 1.6;
   const ch = fw * 2.3;
@@ -370,8 +373,8 @@ function pawnImg() {
   x.ellipse(0, -0.56 * baseH, fw * 0.24, fw * 0.06, 0, 0, Math.PI);
   x.fill();
   const lit = rimLit(c, [{ from: [1, -0.2], col: '#ffc080', w: 3, soft: 1.3, a: 0.9 }]) as HTMLCanvasElement;
-  pawnCache = { img: lit, ox, oy, s: PX, pizzaY: py, pizzaR: pr };
-  return pawnCache;
+  pawnCache.v = { img: lit, ox, oy, s: PX, pizzaY: py, pizzaR: pr };
+  return pawnCache.v;
 }
 
 /** The threads' colours, worked out once (the live drawing uses them every frame). */
@@ -802,7 +805,7 @@ export const SAFFRON_CROWN_CARD: CardSceneSpec = {
         }
       },
     },
-    { id: 'moment', depth: 0.5, motion: 'sprite', box: { x: 150, y: 40, w: 410, h: 400 }, draw: (ctx) => stillMoment(ctx) },
+    { id: 'moment', stillOnly: true, depth: 0.5, motion: 'sprite', box: { x: 150, y: 40, w: 410, h: 400 }, draw: (ctx) => stillMoment(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.02, '#ff9a6a', 0.04, SPLIT),
@@ -819,11 +822,17 @@ registerCardScene(SAFFRON_CROWN_CARD, (k) => {
   const br = k.sprite('bankR');
   // (what the live drawing needs, painted now rather than mid-loop)
   const mistPuffs = makeMist();
-  PIECES.forEach((p) => pieceImg(p));
-  pawnImg();
   let t = 0;
   return {
     loop: LOOP,
+    // (what it paints for itself, a slice at a time in idle moments before it first moves: src/ui/cardArt.ts)
+    *prepare() {
+      for (const p of PIECES) {
+        pieceImg(p);
+        yield;
+      }
+      pawnImg();
+    },
     update(_dt, time) {
       moment.visible = k.calm;
       t = ((time % LOOP) + LOOP) % LOOP;

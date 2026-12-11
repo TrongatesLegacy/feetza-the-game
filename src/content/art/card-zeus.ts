@@ -24,6 +24,9 @@ import { STANCES, drawFigure } from '../../art/style/figure';
 import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { H, W } from './cardSky';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('zeus');
 
 /** The far shore's waterline: the lake from it down to the card's foot. */
 const SHORE = 176;
@@ -99,10 +102,12 @@ function stone(ctx: Ctx, r: () => number, f: Wader): void {
 
 /** Each foot and its stone, painted apart for their sprites: the roster's own foot in the high sun (a warm key from the
  *  top left, the clear sky's blue in its shade and along its far edge), its shadows on its stone. */
-const waderCache = new Map<string, HTMLCanvasElement>();
-const stoneCache = new Map<string, HTMLCanvasElement>();
+/** (Live, the sprites' own decoded images: no copies.) */
+type Img = CanvasImageSource & { width: number; height: number };
+const waderCache = C.map<string, Img>();
+const stoneCache = C.map<string, Img>();
 /** A foot's stone on a canvas of its sprite box, with the foot's shadows on it. */
-function stoneImg(f: Wader): HTMLCanvasElement {
+function stoneImg(f: Wader): Img {
   const got = stoneCache.get(f.id);
   if (got) return got;
   const b = boxOf(f);
@@ -136,7 +141,7 @@ function stoneImg(f: Wader): HTMLCanvasElement {
 }
 
 /** The foot alone on a canvas of its sprite box (it jumps off its stone when it's struck). */
-function waderImg(f: Wader): HTMLCanvasElement {
+function waderImg(f: Wader): Img {
   const got = waderCache.get(f.id);
   if (got) return got;
   const b = boxOf(f);
@@ -195,16 +200,19 @@ const OVER = 260;
 
 /** The sky and the mountains as they are above the water, from OVER above the card's top down to the shore (painted
  *  once: the sky layer shows the part in the frame, the lake reflects all of it). */
-let aboveCache: HTMLCanvasElement | null = null;
-function above(): HTMLCanvasElement {
-  if (aboveCache) return aboveCache;
+const aboveCache = C.map<number, HTMLCanvasElement>();
+/** `k` texels a unit: 2 for the sky's piece (painted once, at build time), 1 for the live lake's reflection (drawn in
+ *  rows at a texel a unit or less: a quarter of the memory). */
+function above(k = 2): HTMLCanvasElement {
+  const got = aboveCache.get(k);
+  if (got) return got;
   // (at twice the card's scale: the treeline and the crests stay crisp on a sharp screen, and in the reflection)
-  const [c, x] = makeCanvas(W * 2, (SHORE + OVER + 2) * 2);
-  x.scale(2, 2);
+  const [c, x] = makeCanvas(W * k, (SHORE + OVER + 2) * k);
+  x.scale(k, k);
   x.translate(0, OVER);
   wideSky(x, rng(11), { x: 0, y: -OVER, w: W, h: SHORE + OVER }, SKY);
   mountains(x, rng(23));
-  aboveCache = c;
+  aboveCache.set(k, c);
   return c;
 }
 
@@ -384,12 +392,12 @@ function lakeTint(ctx: Ctx): void {
 }
 
 /** The lake at rest or ruffled: the sky and peaks reflected (rows slid by the ripples), its own colour over them. */
-function lake(ctx: Ctx, wobble?: (y: number) => number, drift = 0): void {
+function lake(ctx: Ctx, wobble?: (y: number) => number, drift = 0, live = false): void {
   const water = { x: 0, y: SHORE, w: W, h: H - SHORE };
   // (the far sky beyond the frame's top reflects near us: the deep blue)
   ctx.fillStyle = '#183f86';
   ctx.fillRect(0, SHORE, W, H - SHORE);
-  reflect(ctx, above(), { x: -28, y: -OVER, w: W + 56, h: SHORE + OVER + 2 }, SHORE, { a: 0.92, wobble, clip: water, row: 3 });
+  reflect(ctx, above(live ? 1 : 2), { x: -28, y: -OVER, w: W + 56, h: SHORE + OVER + 2 }, SHORE, { a: 0.92, wobble, clip: water, row: 3 });
   lakeTint(ctx);
   // the glass's own faint grain: long hairlines of the sky's light and the deep's shade, closer together towards the far
   // shore, drifting (`drift`, live) so the light on it is never quite still
@@ -397,9 +405,9 @@ function lake(ctx: Ctx, wobble?: (y: number) => number, drift = 0): void {
 }
 
 /** The faint grain of still water (a canvas the water's size, painted once): hairlines across it in perspective. */
-let grainCache: HTMLCanvasElement | null = null;
+const grainCache = C.slot<HTMLCanvasElement>();
 function glassGrain(): HTMLCanvasElement {
-  if (grainCache) return grainCache;
+  if (grainCache.v) return grainCache.v;
   const w = W + 80;
   const h = H - SHORE;
   const [c, x] = makeCanvas(w, h);
@@ -417,7 +425,7 @@ function glassGrain(): HTMLCanvasElement {
     x.lineTo(x0 + len, y + (r() - 0.5) * 0.6);
     x.stroke();
   }
-  grainCache = c;
+  grainCache.v = c;
   return c;
 }
 
@@ -510,8 +518,8 @@ function stillMoment(ctx: Ctx): void {
   ctx.restore();
   for (const f of [...WADERS].sort((a, b) => a.y - b.y)) {
     const b = boxOf(f);
-    ctx.drawImage(stoneImg(f), b.x, b.y);
-    ctx.drawImage(waderImg(f), b.x, b.y);
+    ctx.drawImage(stoneImg(f), b.x, b.y, b.w, b.h);
+    ctx.drawImage(waderImg(f), b.x, b.y, b.w, b.h);
   }
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -539,7 +547,7 @@ export const ZEUS_CARD: CardSceneSpec = {
     },
     {
       // the lake, the stones and feet with their doubles, the strike (live, the top drawing plays all of it)
-      id: 'moment',
+      id: 'moment', stillOnly: true,
       depth: 0.45,
       motion: 'sprite',
       box: { x: 0, y: 60, w: W, h: H - 60 },
@@ -570,13 +578,6 @@ const T = {
   burn: 0.24,
 };
 
-/** A canvas of a sprite's image (the live code reflects it). */
-function canvasOf(img: CanvasImageSource, w0: number, h0: number): HTMLCanvasElement {
-  const [c, x] = makeCanvas(w0, h0);
-  x.drawImage(img, 0, 0, w0, h0);
-  return c;
-}
-
 /** A number of its own (0…1) for i and a key. */
 const hash = (i: number, k: number) => {
   const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
@@ -587,8 +588,8 @@ registerCardScene(ZEUS_CARD, (k) => {
   const moment = k.sprite('moment');
   moment.visible = k.calm;
   for (const f of WADERS) {
-    waderCache.set(f.id, canvasOf(k.image(`w-${f.id}`).img, boxOf(f).w, boxOf(f).h));
-    stoneCache.set(f.id, canvasOf(k.image(`s-${f.id}`).img, boxOf(f).w, boxOf(f).h));
+    waderCache.set(f.id, k.image(`w-${f.id}`).img as Img);
+    stoneCache.set(f.id, k.image(`s-${f.id}`).img as Img);
   }
   const smoke = billows('#c8d4e4', true);
   /** When each is struck (s). */
@@ -641,7 +642,7 @@ registerCardScene(ZEUS_CARD, (k) => {
       ctx.save();
       ctx.translate(...k.shift(0.45));
       // ——— the lake and the doubles in it
-      lake(ctx, wob, Math.sin(u * Math.PI * 2) * 14);
+      lake(ctx, wob, Math.sin(u * Math.PI * 2) * 14, true);
       // (the feet's doubles only rock when a ring is spreading: calm, each is laid down whole)
       waderReflections(ctx, field.calm ? undefined : wob, jolt);
       field.rings(ctx);
@@ -687,7 +688,7 @@ registerCardScene(ZEUS_CARD, (k) => {
       // ——— the stones, and the feet on them (each jumping when it's struck, lit blue as it is)
       for (const f of [...WADERS].sort((a, b) => a.y - b.y)) {
         const b = boxOf(f);
-        ctx.drawImage(stoneImg(f), b.x, b.y);
+        ctx.drawImage(stoneImg(f), b.x, b.y, b.w, b.h);
         const jb = joltBox(f, jolt(f));
         const img = waderImg(f);
         ctx.drawImage(img, jb.x, jb.y, jb.w, jb.h);

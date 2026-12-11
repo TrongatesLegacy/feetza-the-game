@@ -229,7 +229,7 @@ export const SUPERNOVA_CARD: CardSceneSpec = {
     },
     {
       // a blast wave at rest (the still's; live, the top drawing rolls them out)
-      id: 'wave',
+      id: 'wave', stillOnly: true,
       depth: 0.5,
       motion: 'sprite',
       blend: 'lighter',

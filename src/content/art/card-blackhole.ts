@@ -23,6 +23,9 @@ import { STANCES, drawFigure } from '../../art/style/figure';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { H, W } from './cardSky';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('blackhole');
 
 const LOOP = 9;
 /** The black hole: its centre and its shadow's radius; its disc's tilt and turn. */
@@ -60,7 +63,7 @@ const STUNNED = [
 const FOOT_H = 1.7;
 /** A foot picture's box for its width (worked out, not painted: the packs needn't paint the feet to know it). */
 const footBox = (w: number) => ({ x: 0, y: 0, w: Math.round(w * 1.6), h: Math.round(w * FOOT_H) });
-const footCache = new Map<string, HTMLCanvasElement>();
+const footCache = C.map<string, HTMLCanvasElement>();
 function footImg(id: string, w: number, from: [number, number]): HTMLCanvasElement {
   const key = `${id}:${w}:${from[0]}:${from[1]}`;
   const got = footCache.get(key);
@@ -93,7 +96,7 @@ function footImg(id: string, w: number, from: [number, number]): HTMLCanvasEleme
 }
 
 /** The same picture burning: the hot colour of the disc's inner edge over its own shape. */
-const hotCache = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+const hotCache = C.map<HTMLCanvasElement, HTMLCanvasElement>();
 function hotOf(img: HTMLCanvasElement): HTMLCanvasElement {
   const got = hotCache.get(img);
   if (got) return got;
@@ -179,7 +182,7 @@ interface Look {
   col: string[][];
   a: number[][];
 }
-const looks = new WeakMap<HTMLCanvasElement, Look>();
+const looks = C.map<HTMLCanvasElement, Look>();
 /** The part of the picture the foot is in (across). */
 const SRC_X = [0.2, 0.8] as const;
 function lookOf(img: HTMLCanvasElement): Look {
@@ -438,7 +441,7 @@ const TAPER = [
 ] as const;
 
 /** A scratch canvas a faller's stump is laid out on each frame (big enough for its longest stretch). */
-const scratches = new Map<string, [HTMLCanvasElement, Ctx]>();
+const scratches = C.map<string, [HTMLCanvasElement, Ctx]>();
 function scratchOf(f: Faller): [HTMLCanvasElement, Ctx] {
   let s = scratches.get(f.id);
   if (!s) {
@@ -525,7 +528,7 @@ export const BLACKHOLE_CARD: CardSceneSpec = {
     },
     {
       // the feet: falling in, and the stunned (the still and reduced motion; live, the top drawing plays them)
-      id: 'moment',
+      id: 'moment', stillOnly: true,
       depth: 0.45,
       motion: 'sprite',
       box: { x: 0, y: 0, w: W, h: 390 },

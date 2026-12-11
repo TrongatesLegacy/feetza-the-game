@@ -200,6 +200,10 @@ export function installDevTools(game: Phaser.Game): void {
     cardArtAudit: async () => (await import('./game/cardArt')).cardArtAudit(),
     /** Each card's art: its texture memory against its budget (src/art/scene/card.ts CardSceneSpec.budget). */
     cardArtMemory: async () => (await import('./game/cardArt')).cardArtMemory(),
+    /** What the topping cards on the page hold now: their art, the page's canvases, their module caches (bytes). */
+    cartMemory: async () => (await import('./ui/cardArt')).cartMemory(),
+    /** How long each slice of the topping cards going live took (src/ui/cardArt.ts's go-live queue). */
+    cartGoLive: async () => (await import('./ui/cardArt')).cartGoLiveLog(),
     /** With Your Toppings open: its STATS tab, the FROM popover holding `top:<id>`'s chip opened, and the chip's
      *  card pop-up shown (src/ui/tips.ts), as a hover or a tap shows it. True if the chip was found. */
     tipCard: async (id: string) => {

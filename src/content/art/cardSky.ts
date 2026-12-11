@@ -13,6 +13,9 @@ import { cloud, horizonGlow, skyFill, stars } from '../../art/scene/sky';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { apart } from './cardBits';
 import { H, TOP, W, checkTable } from './cardShop';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('shared');
 
 export { H, LIP, TOP, W } from './cardShop';
 
@@ -84,7 +87,7 @@ export function skyline(ctx: Ctx, r: R, o: { tint?: string; lights?: number; lit
 }
 
 /** The Rooftop's crops, made once (every card of the set paints the same ones, at the same size and place). */
-const crops = new Map<string, HTMLCanvasElement>();
+const crops = C.map<string, HTMLCanvasElement>();
 
 /** Lay some of the Rooftop's layers, cropped to the card and kept only where solid, over `g` (a canvas of the card's
  *  own size: apart's). */

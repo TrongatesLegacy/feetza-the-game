@@ -28,6 +28,9 @@ import { STANCES, drawFigure } from '../../art/style/figure';
 import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { H, W } from './cardSky';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('lastslice');
 
 const LOOP = 8;
 /** The street's perspective: its vanishing point, the depth mapping (z from 1 at the card's foot). */
@@ -414,7 +417,7 @@ function street(ctx: Ctx, r: () => number): void {
 
 /** A foot in its hat (its leg short, the hat on top) with a holster at its ankle; painted once, its sole's contact at
  *  (0, 0). Lit from high ahead: its top edges caught, its front in the shade of the brim. */
-const footCache = new Map<string, { img: HTMLCanvasElement; ox: number; oy: number }>();
+const footCache = C.map<string, { img: HTMLCanvasElement; ox: number; oy: number }>();
 const HAT_W = FW * 1.3;
 function footImg(i: number): { img: HTMLCanvasElement; ox: number; oy: number } {
   const f = FEET[i];
@@ -542,7 +545,7 @@ function drawFoot(ctx: Ctx, i: number, t: number): void {
 }
 
 /** A dark copy of an image (a cast shadow). */
-const shadowCache = new Map<HTMLCanvasElement, HTMLCanvasElement>();
+const shadowCache = C.map<HTMLCanvasElement, HTMLCanvasElement>();
 function shadowOf(img: HTMLCanvasElement): HTMLCanvasElement {
   const got = shadowCache.get(img);
   if (got) return got;
@@ -825,10 +828,10 @@ function dust(ctx: Ctx, t: number, puffs: HTMLCanvasElement[]): void {
   });
   ctx.globalAlpha = 1;
 }
-let weedCache: HTMLCanvasElement | null = null;
+const weedCache = C.slot<HTMLCanvasElement>();
 /** A tumbleweed: a ball of dry twigs, painted once. */
 function weed(): HTMLCanvasElement {
-  if (weedCache) return weedCache;
+  if (weedCache.v) return weedCache.v;
   const [c, x] = makeCanvas(120, 120);
   const r = rng(9);
   x.translate(60, 60);
@@ -843,7 +846,7 @@ function weed(): HTMLCanvasElement {
     x.quadraticCurveTo(Math.cos(a1) * 50, Math.sin(a1) * 50, Math.cos(a0 + 1.5) * (30 + r() * 20), Math.sin(a0 + 1.5) * (30 + r() * 20));
     x.stroke();
   }
-  weedCache = c;
+  weedCache.v = c;
   return c;
 }
 /** The tumbleweed bowling across the street in front of the five, bouncing (it comes in at 0.2 s, out at 3.6 s). */
@@ -974,7 +977,7 @@ export const LAST_SLICE_CARD: CardSceneSpec = {
         sliceShadow(ctx);
       },
     },
-    { id: 'moment', depth: 0.45, motion: 'sprite', box: { x: 90, y: 60, w: 470, h: 380 }, draw: (ctx) => stillMoment(ctx) },
+    { id: 'moment', stillOnly: true, depth: 0.45, motion: 'sprite', box: { x: 90, y: 60, w: 470, h: 380 }, draw: (ctx) => stillMoment(ctx) },
     // the slice (a sprite the still shows; live, the top drawing lays it over the feet and the tumbleweed)
     { id: 'slice', depth: 0.2, motion: 'sprite', box: SLICE_BOX, draw: (ctx) => ctx.drawImage(sliceImg(), SLICE_BOX.x, SLICE_BOX.y) },
     { id: 'fx', motion: 'top', draw() {} },
@@ -986,8 +989,6 @@ export const LAST_SLICE_CARD: CardSceneSpec = {
 registerCardScene(LAST_SLICE_CARD, (k) => {
   const moment = k.sprite('moment');
   moment.visible = k.calm;
-  // (the feet painted now, when it goes live, rather than on the first frame they show)
-  FEET.forEach((_, i) => footImg(i));
   const slice = k.sprite('slice');
   slice.visible = k.calm;
   const sliceI = k.image('slice');
@@ -996,6 +997,13 @@ registerCardScene(LAST_SLICE_CARD, (k) => {
   let t = 0;
   return {
     loop: LOOP,
+    // (what it paints for itself, a slice at a time in idle moments before it first moves: src/ui/cardArt.ts)
+    *prepare() {
+      for (let i = 0; i < FEET.length; i++) {
+        footImg(i);
+        yield;
+      }
+    },
     update(_dt, time) {
       moment.visible = k.calm;
       slice.visible = k.calm;

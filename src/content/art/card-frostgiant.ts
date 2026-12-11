@@ -24,6 +24,9 @@ import { STANCES, drawFigure } from '../../art/style/figure';
 import { type Ctx, makeCanvas, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { H, W } from './cardSky';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('frostgiant');
 
 const LOOP = 9;
 /** The fjord's far shore: the mountain stands on it, the ice runs from it to the card's foot. */
@@ -124,7 +127,7 @@ function footAt(f: Hopper, i: number, t: number): { lift: number; ice: number; s
 
 /** A foot as it hops: the roster's own foot front-on, its leg fading up into the dark, lit by the moon from the top
  *  right and the aurora overhead (its rim), the night's blue in its shade. */
-const footCache = new Map<string, HTMLCanvasElement>();
+const footCache = C.map<string, HTMLCanvasElement>();
 function footImg(f: Hopper): HTMLCanvasElement {
   const got = footCache.get(f.id);
   if (got) return got;
@@ -178,7 +181,7 @@ function footImg(f: Hopper): HTMLCanvasElement {
 
 /** The same foot frozen: iced over pale blue, rime feathered on it, a shell of clear ice round it catching the light
  *  along its top, icicles hanging off its toes. */
-const iceCache = new Map<string, HTMLCanvasElement>();
+const iceCache = C.map<string, HTMLCanvasElement>();
 function iceImg(f: Hopper): HTMLCanvasElement {
   const got = iceCache.get(f.id);
   if (got) return got;
@@ -635,28 +638,28 @@ function ice(ctx: Ctx, r: () => number): void {
 }
 
 /** The sky (with the aurora in it) and the mountain, each painted once: their layers show them, the ice reflects them. */
-let skyC: HTMLCanvasElement | null = null;
-let mountainC: HTMLCanvasElement | null = null;
+const skyC = C.slot<HTMLCanvasElement>();
+const mountainC = C.slot<HTMLCanvasElement>();
 function skyCanvas(): HTMLCanvasElement {
-  if (skyC) return skyC;
+  if (skyC.v) return skyC.v;
   const [c, x] = makeCanvas(W, SHORE + 4);
   sky(x, rng(7));
-  skyC = c;
+  skyC.v = c;
   return c;
 }
-let auroraC: HTMLCanvasElement | null = null;
+const auroraC = C.slot<HTMLCanvasElement>();
 function auroraCanvas(): HTMLCanvasElement {
-  if (auroraC) return auroraC;
+  if (auroraC.v) return auroraC.v;
   const [c, x] = makeCanvas(W, 200);
   northernLights(x, rng(5));
-  auroraC = c;
+  auroraC.v = c;
   return c;
 }
 function mountainCanvas(): HTMLCanvasElement {
-  if (mountainC) return mountainC;
+  if (mountainC.v) return mountainC.v;
   const [c, x] = makeCanvas(W, SHORE + 6);
   mountain(x, rng(13));
-  mountainC = c;
+  mountainC.v = c;
   return c;
 }
 
@@ -848,7 +851,7 @@ export const FROSTGIANT_CARD: CardSceneSpec = {
     { id: 'ice', depth: 0.6, box: { x: 0, y: SHORE - 2, w: W, h: H - SHORE + 2 }, draw: (ctx, r) => ice(ctx, r) },
     {
       // the still's moment (reduced motion; live, the top drawing plays it)
-      id: 'moment',
+      id: 'moment', stillOnly: true,
       depth: 0.45,
       motion: 'sprite',
       box: { x: 0, y: 60, w: W, h: 380 },

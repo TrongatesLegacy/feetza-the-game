@@ -424,7 +424,7 @@ export const HELPING_CARD: CardSceneSpec = {
     },
     {
       // the fire (still; live it burns)
-      id: 'fire',
+      id: 'fire', stillOnly: true,
       depth: 0.7,
       motion: 'sprite',
       box: { x: MOUTH.x - MOUTH.hw, y: MOUTH.top, w: MOUTH.hw * 2, h: MOUTH.sill - MOUTH.top },

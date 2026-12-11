@@ -32,6 +32,9 @@ import { vnoise } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { footIn } from './cardBits';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('feast');
 
 const W = 560;
 const H = 600;
@@ -160,11 +163,11 @@ function spine(i: number, head: P, n = 12): P[] {
 // ——— painted once: the neck's crust, the head's jaws ———
 
 const RES = 2;
-let neckTexC: HTMLCanvasElement | null = null;
+const neckTexC = C.slot<HTMLCanvasElement>();
 /** A neck's skin, straight, its foot at the bottom: baked crust shaded round (lit from the right), blistered and
  *  charred, flour dusting it, a run of melted cheese down its front. */
 function neckTex(): HTMLCanvasElement {
-  if (neckTexC) return neckTexC;
+  if (neckTexC.v) return neckTexC.v;
   const nw = 48;
   const nh = 320;
   const [c, x] = makeCanvas(nw * RES, nh * RES);
@@ -225,7 +228,7 @@ function neckTex(): HTMLCanvasElement {
     x.fill();
   }
   x.restore();
-  neckTexC = c;
+  neckTexC.v = c;
   return c;
 }
 
@@ -237,7 +240,7 @@ const HX = 30;
 const HY = 46;
 const HCW = HL + HX + 12;
 const HCH = 92;
-const jawCache = new Map<string, HTMLCanvasElement>();
+const jawCache = C.map<string, HTMLCanvasElement>();
 function jaw(face: 1 | -1, upper: boolean): HTMLCanvasElement {
   const key = `${face}${upper}`;
   const got = jawCache.get(key);
@@ -396,15 +399,17 @@ function neck(ctx: Ctx, pts: P[], w0: number, s: number): void {
 
 const PATTY = { rock: [66, 286] as P, w: 56 };
 const HAROLD = { rock: [492, 288] as P, w: 58 };
-const footCache = new Map<string, { img: HTMLCanvasElement; ox: number; oy: number }>();
+/** Texels a unit the feet are painted at (small on their rocks: a texel a unit is all the live canvas holds). */
+const FOOT_RES = 1;
+const footCache = C.map<string, { img: HTMLCanvasElement; ox: number; oy: number }>();
 function footImg(id: string, st: Stance, key: string, fw: number): { img: HTMLCanvasElement; ox: number; oy: number } {
   const k = `${id}:${key}`;
   const got = footCache.get(k);
   if (got) return got;
   const cw = fw * 1.8;
   const ch = fw * 3.4;
-  const [c, x] = makeCanvas(cw * RES, ch * RES);
-  x.scale(RES, RES);
+  const [c, x] = makeCanvas(cw * FOOT_RES, ch * FOOT_RES);
+  x.scale(FOOT_RES, FOOT_RES);
   const ox = cw / 2;
   const oy = ch - fw * 0.5;
   footIn(x, id, { ...st, lift: 0 }, ox, oy, fw, (g) => {
@@ -420,7 +425,7 @@ function footImg(id: string, st: Stance, key: string, fw: number): { img: HTMLCa
   // (its leg faded out above: the foot is what reads, small, on its rock)
   x.setTransform(1, 0, 0, 1, 0, 0);
   x.globalCompositeOperation = 'destination-in';
-  const g = x.createLinearGradient(0, (oy - fw * 1.9) * RES, 0, (oy - fw * 1.35) * RES);
+  const g = x.createLinearGradient(0, (oy - fw * 1.9) * FOOT_RES, 0, (oy - fw * 1.35) * FOOT_RES);
   g.addColorStop(0, rgba('#000000', 0));
   g.addColorStop(1, rgba('#000000', 1));
   x.fillStyle = g;
@@ -443,7 +448,7 @@ function drawFoot(ctx: Ctx, id: string, st: Stance, key: string, fw: number, x: 
   ctx.translate(x, y);
   ctx.rotate(tilt + st.tilt * 0.5);
   ctx.scale(1 + sq * 0.12, 1 - sq * 0.12);
-  ctx.drawImage(f.img, -f.ox, -f.oy, f.img.width / RES, f.img.height / RES);
+  ctx.drawImage(f.img, -f.ox, -f.oy, f.img.width / FOOT_RES, f.img.height / FOOT_RES);
   ctx.restore();
 }
 
@@ -901,16 +906,16 @@ function lake(ctx: Ctx, upper: HTMLCanvasElement): void {
   }
 }
 
-let upperC: HTMLCanvasElement | null = null;
+const upperC = C.slot<HTMLCanvasElement>();
 /** The cave over the water, painted once on a canvas of its own (for the lake's reflection; let go once painted). */
 function upperImg(): HTMLCanvasElement {
-  if (upperC) return upperC;
+  if (upperC.v) return upperC.v;
   const [c, x] = makeCanvas(W, WL);
   cave(x, rng(31));
   light(x, rng(32));
   scaled(x, () => body(x));
   rocks(x, rng(33));
-  upperC = c;
+  upperC.v = c;
   return c;
 }
 
@@ -925,17 +930,22 @@ function layIn(ctx: Ctx, hy: HTMLCanvasElement, px: number): void {
   ctx.globalAlpha = 0.22;
   ctx.translate(0, WL * 2);
   ctx.scale(1, -1);
-  ctx.drawImage(hy, 0, 0, hy.width, (WL + 40) * px, -20, -40, W + 40, WL + 40);
+  // (only the rows the lake shows: from the waterline up as far as the lake goes down, H − WL; the canvas's top rows,
+  // above the card, would land below it)
+  const up = Math.min(WL, H - WL);
+  ctx.drawImage(hy, 0, (40 + WL - up) * px, hy.width, up * px, -20, WL - up, W + 40, up);
   ctx.restore();
   // the lake's ripples breaking the reflection into bands
   ctx.drawImage(ripples(), 0, WL, W, H - WL);
 }
 
-let rippleC: HTMLCanvasElement | null = null;
+const rippleC = C.slot<HTMLCanvasElement>();
 /** Dark ripple lines across the water, closer together far off (painted once). */
 function ripples(): HTMLCanvasElement {
-  if (rippleC) return rippleC;
-  const [c, x] = makeCanvas(W, H - WL);
+  if (rippleC.v) return rippleC.v;
+  // (at half a texel a unit: soft lines drawn stretched, a quarter of the memory)
+  const [c, x] = makeCanvas(W / 2, (H - WL) / 2);
+  x.scale(0.5, 0.5);
   const r = rng(61);
   for (let y = 2; y < H - WL; y += 2 + y * 0.035) {
     for (let k = 0; k < 6; k++) {
@@ -949,7 +959,7 @@ function ripples(): HTMLCanvasElement {
       x.stroke();
     }
   }
-  rippleC = c;
+  rippleC.v = c;
   return c;
 }
 
@@ -958,7 +968,8 @@ export const ENDLESS_FEAST_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 250, y: 190, r: 110 },
-  budget: 5 * 1048576,
+  // (5.25: its live code's jaws, neck crust, feet and ripples, 1.6 MB, counted since run 10)
+  budget: 5.25 * 1048576,
   layers: [
     { id: 'cave', depth: 1, box: { x: 0, y: 0, w: W, h: SHORE + 12 }, draw: (ctx, r) => cave(ctx, r) },
     { id: 'light', depth: 0.8, box: { x: 0, y: 0, w: W, h: WL }, draw: (ctx, r) => light(ctx, r) },
@@ -968,7 +979,7 @@ export const ENDLESS_FEAST_CARD: CardSceneSpec = {
       box: { x: 0, y: SHORE - 2, w: W, h: H - SHORE + 2 },
       draw: (ctx) => {
         lake(ctx, upperImg());
-        upperC = null;
+        upperC.v = null;
       },
     },
     {
@@ -982,7 +993,7 @@ export const ENDLESS_FEAST_CARD: CardSceneSpec = {
     },
     {
       // the regrowth, for the still (the live drawing replaces it)
-      id: 'moment',
+      id: 'moment', stillOnly: true,
       depth: 0.4,
       motion: 'sprite',
       box: { x: 0, y: 0, w: W, h: H },
@@ -1005,13 +1016,21 @@ export const ENDLESS_FEAST_CARD: CardSceneSpec = {
 registerCardScene(ENDLESS_FEAST_CARD, (k) => {
   const still = k.sprite('moment');
   still.visible = k.calm;
-  // (painted now, when it goes live)
-  neckTex();
-  for (const f of [1, -1] as const) for (const u of [true, false]) jaw(f, u);
   let hy: [HTMLCanvasElement, Ctx] | null = null;
   let t = 0;
   return {
     loop: LOOP,
+    // (what it paints for itself, a slice at a time in idle moments before it first moves: src/ui/cardArt.ts)
+    *prepare() {
+      neckTex();
+      yield;
+      for (const f of [1, -1] as const)
+        for (const u of [true, false]) {
+          jaw(f, u);
+          yield;
+        }
+      ripples();
+    },
     update(_dt, time) {
       still.visible = k.calm;
       t = ((time % LOOP) + LOOP) % LOOP;
@@ -1019,7 +1038,8 @@ registerCardScene(ENDLESS_FEAST_CARD, (k) => {
     draw(ctx) {
       if (k.calm) return;
       const m = ctx.getTransform();
-      // (no finer than a texel a unit: the live hydra is drawn twice, itself and its reflection)
+      // (no finer than a texel a unit: the live hydra is laid in twice, itself and the rows of its reflection the lake
+      // shows)
       const px = Math.min(1, Math.hypot(m.a, m.b) || 1);
       const cw = Math.ceil((W + 40) * px);
       const ch = Math.ceil((WL + 54) * px);

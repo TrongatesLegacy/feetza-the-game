@@ -30,6 +30,9 @@ import { pose, vnoise } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { H, W } from './cardSky';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('michelin');
 
 const LOOP = 8;
 /** The clam: its middle, its lip's line when shut, half its width, how far its lid rises open. */
@@ -77,9 +80,9 @@ const lidY = (x: number) => LIP + 10 * across(x) ** 2 - LID_H * Math.pow(sat(1 -
 const LIGHT: [number, number, number] = [-0.2, -0.85, 0.5];
 const SHELL = { base: '#d6cfc2', band: '#a08870', crust: '#a86a8a', weed: '#5a6a3a', light: '#cfeaff', shade: '#1c4a68' };
 
-// ——— the clam's parts, painted once ———
+// ——— the clam's parts.v, painted once ———
 
-let parts: { lid: HTMLCanvasElement; bowl: HTMLCanvasElement; inner: HTMLCanvasElement } | null = null;
+const parts = C.slot<{ lid: HTMLCanvasElement; bowl: HTMLCanvasElement; inner: HTMLCanvasElement }>();
 const LID_BOX = { x: CX - HALF - 6, y: LIP - LID_H - 24, w: HALF * 2 + 12, h: LID_H + 24 + ZIG + 18 };
 const BOWL_BOX = { x: CX - HALF - 30, y: LIP - ZIG - 8, w: HALF * 2 + 60, h: BOWL_H + ZIG + 40 };
 const INNER_BOX = { x: CX - HALF + 10, y: LIP - 82, w: HALF * 2 - 20, h: 100 };
@@ -94,7 +97,15 @@ function onCanvas(b: { x: number; y: number; w: number; h: number }, paint: (x: 
 }
 
 function clamParts() {
-  if (parts) return parts;
+  const g = clamPartsSteps();
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+
+/** clamParts a part at a time (the live code makes them in idle moments: its prepare). */
+function* clamPartsSteps(): Generator<void, { lid: HTMLCanvasElement; bowl: HTMLCanvasElement; inner: HTMLCanvasElement }> {
+  if (parts.v) return parts.v;
   // the lid: its outer face, ribbed and frilled, lit from the surface; its own blue mantle hanging under its lip
   const lid = onCanvas(LID_BOX, (x) => {
     // (the mantle's frill along its lip: shows when it's open)
@@ -142,6 +153,7 @@ function clamParts() {
     });
   });
   // the bowl: its outer face below the lip, weedy where it goes into the sand; the sand heaped against its foot
+  yield;
   const bowl = onCanvas(BOWL_BOX, (x) => {
     shellValve(x, {
       cx: CX,
@@ -231,6 +243,7 @@ function clamParts() {
   });
   // inside: the nacre under the lid (pearly where it's near us at its lip, going dark into the hinge's depths behind the
   // star), and the mantle along the bowl's lip, fleshy lobes of electric blue and violet, spotted, wet
+  yield;
   const inner = onCanvas(INNER_BOX, (x) => {
     const b = INNER_BOX;
     x.save();
@@ -339,21 +352,21 @@ function clamParts() {
     for (let px = CX - HALF + 14; px <= CX + HALF - 14; px += 2) x.lineTo(px, top(px) + 0.5);
     x.stroke();
   });
-  parts = { lid, bowl, inner };
-  return parts;
+  parts.v = { lid, bowl, inner };
+  return parts.v;
 }
 
-let starCache: HTMLCanvasElement | null = null;
+const starCache = C.slot<HTMLCanvasElement>();
 const STAR_BOX = { x: STAR.x - STAR.r - 4, y: STAR.y - STAR.r - 4, w: STAR.r * 2 + 8, h: STAR.r * 2 + 8 };
 /** The star: faceted gold, a hot glint on its top facets. */
 function starImg(): HTMLCanvasElement {
-  if (starCache) return starCache;
-  starCache = onCanvas(STAR_BOX, (x) => {
+  if (starCache.v) return starCache.v;
+  starCache.v = onCanvas(STAR_BOX, (x) => {
     goldStar(x, STAR.x, STAR.y, STAR.r, 0.05);
     x.globalCompositeOperation = 'lighter';
     glowAt(x, STAR.x - STAR.r * 0.25, STAR.y - STAR.r * 0.35, STAR.r * 0.45, '#fffbe8', 0.7);
   }, 2);
-  return starCache;
+  return starCache.v;
 }
 /** The star in the clam at its moment: its glow, the star breathing a little, a glint turning on its top point. */
 function drawStar(ctx: Ctx, t: number, glow: number): void {
@@ -403,7 +416,7 @@ const STANCE = { reach: REACH, wiggle: WIGGLE, caught: CAUGHT };
 type Which = keyof typeof STANCE;
 const FOOT_ID = 'patty';
 const FOOT_BOX = { x: -80, y: -330, w: 160, h: 360 };
-const feetCache = new Map<string, HTMLCanvasElement>();
+const feetCache = C.map<string, HTMLCanvasElement>();
 /** The foot in the water (its sole's contact at (0, 0)): the surface's cool light on top, the water's blue thicker up
  *  its leg, its leg fading into the bright surface. */
 function footImg(which: Which): HTMLCanvasElement {
@@ -437,15 +450,17 @@ function footImg(which: Which): HTMLCanvasElement {
   return lit;
 }
 /** The star's warm light on its sole and toes (a copy of its lower part, tinted gold, laid on as light). */
-const warmCache = new Map<string, HTMLCanvasElement>();
+const warmCache = C.map<string, HTMLCanvasElement>();
 function footWarm(which: Which): HTMLCanvasElement {
   const got = warmCache.get(which);
   if (got) return got;
   const src = footImg(which);
-  const [c, x] = makeCanvas(src.width, src.height);
-  x.drawImage(src, 0, 0);
+  // (only its foot end, where the light reaches: the bottom fifth)
+  const y0 = Math.floor(src.height * 0.78);
+  const [c, x] = makeCanvas(src.width, src.height - y0);
+  x.drawImage(src, 0, -y0);
   x.globalCompositeOperation = 'source-in';
-  const g = x.createLinearGradient(0, src.height, 0, src.height * 0.8);
+  const g = x.createLinearGradient(0, src.height - y0, 0, src.height * 0.8 - y0);
   g.addColorStop(0, 'rgba(255,180,70,0.6)');
   g.addColorStop(1, 'rgba(255,180,70,0)');
   x.fillStyle = g;
@@ -1009,10 +1024,10 @@ function frond(ctx: Ctx, r: () => number, f: Frond): void {
 
 // ——— the shoal, bubbles, the burst ———
 
-let fishImg: HTMLCanvasElement | null = null;
+const fishImg = C.slot<HTMLCanvasElement>();
 /** A small reef fish side on, facing right: blue-silver back, white belly, a yellow stripe, a forked tail. */
 function fish(): HTMLCanvasElement {
-  if (fishImg) return fishImg;
+  if (fishImg.v) return fishImg.v;
   const [c, x] = makeCanvas(56, 24);
   x.scale(2, 2);
   const body = new Path2D();
@@ -1040,7 +1055,7 @@ function fish(): HTMLCanvasElement {
   x.beginPath();
   x.arc(21.5, 5.2, 0.9, 0, Math.PI * 2);
   x.fill();
-  fishImg = c;
+  fishImg.v = c;
   return c;
 }
 /** The shoal: each fish's place round the shoal's middle and its own wander. */
@@ -1100,10 +1115,10 @@ const angDiff = (a: number, b: number) => {
   return d;
 };
 
-let bubbleImg: HTMLCanvasElement | null = null;
+const bubbleImg = C.slot<HTMLCanvasElement>();
 /** A bubble: clear, a bright rim lit from above, a glint. */
 function bubble(): HTMLCanvasElement {
-  if (bubbleImg) return bubbleImg;
+  if (bubbleImg.v) return bubbleImg.v;
   const [c, x] = makeCanvas(32, 32);
   const g = x.createRadialGradient(16, 16, 8, 16, 16, 15);
   g.addColorStop(0, 'rgba(200,240,255,0.08)');
@@ -1117,7 +1132,7 @@ function bubble(): HTMLCanvasElement {
   x.beginPath();
   x.ellipse(11, 10, 4, 2.6, -0.6, 0, Math.PI * 2);
   x.fill();
-  bubbleImg = c;
+  bubbleImg.v = c;
   return c;
 }
 /** The bubbles a burst throws: each its own size, angle and rise (made once). */
@@ -1240,7 +1255,9 @@ function clamScene(ctx: Ctx, t: number, open: number, foot: ReturnType<typeof fo
     if (warm > 0.02) {
       ctx.globalAlpha = warm * 0.55;
       ctx.globalCompositeOperation = 'lighter';
-      ctx.drawImage(footWarm(which), FOOT_BOX.x, FOOT_BOX.y, FOOT_BOX.w, FOOT_BOX.h);
+      const wm = footWarm(which);
+      // (its foot end only: laid where it sits in the foot's box)
+      ctx.drawImage(wm, FOOT_BOX.x, FOOT_BOX.y + FOOT_BOX.h * (1 - wm.height / footImg(which).height), FOOT_BOX.w, (FOOT_BOX.h * wm.height) / footImg(which).height);
     }
     ctx.restore();
     // (its leg above the surface, seen up through it: broken sideways at the water line, paler in the sky's light)
@@ -1339,7 +1356,8 @@ export const MICHELIN_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 286, y: 214, r: 112 },
-  budget: 5.75 * 1048576,
+  // (6.5: the clam's parts and Patty's three stances its live code paints, 1.4 MB, counted since run 10)
+  budget: 6.5 * 1048576,
   textures: ['caustics', 'stone'],
   layers: [
     { id: 'water', depth: 1, box: { x: 0, y: 0, w: W, h: HORIZON + 30 }, draw: (ctx, r) => water(ctx, r) },
@@ -1389,7 +1407,7 @@ export const MICHELIN_CARD: CardSceneSpec = {
     ...TUFTS.map((f, i) => ({ id: `tuft${i}`, depth: 0.25, motion: 'sprite' as const, res: 0.75, box: tuftBox(f), draw: (ctx: Ctx, r: () => number) => tuft(ctx, r, f) })),
     {
       // the still's moment (reduced motion; live, the top drawing plays it)
-      id: 'moment',
+      id: 'moment', stillOnly: true,
       depth: 0.4,
       motion: 'sprite',
       box: { x: CX - HALF - 30, y: 0, w: HALF * 2 + 90, h: LIP + BOWL_H + 30 },
@@ -1404,9 +1422,6 @@ export const MICHELIN_CARD: CardSceneSpec = {
 registerCardScene(MICHELIN_CARD, (k) => {
   const moment = k.sprite('moment');
   moment.visible = k.calm;
-  // (the clam's parts and the foot painted now, when it goes live, rather than on the first frame they show)
-  clamParts();
-  (['reach', 'wiggle', 'caught'] as const).forEach((w0) => footImg(w0));
   const surf = k.sprite('surface');
   const ca = k.sprite('caustA');
   const cb = k.sprite('caustB');
@@ -1418,6 +1433,15 @@ registerCardScene(MICHELIN_CARD, (k) => {
   let t = 0;
   return {
     loop: LOOP,
+    // (what it paints for itself, a slice at a time in idle moments before it first moves: src/ui/cardArt.ts)
+    *prepare() {
+      yield* clamPartsSteps();
+      yield;
+      for (const w0 of ['reach', 'wiggle', 'caught'] as const) {
+        footImg(w0);
+        yield;
+      }
+    },
     update(_dt, time) {
       moment.visible = k.calm;
       t = ((time % LOOP) + LOOP) % LOOP;

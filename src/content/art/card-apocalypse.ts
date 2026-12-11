@@ -373,7 +373,7 @@ export const APOCALYPSE_CARD: CardSceneSpec = {
     },
     {
       // the burning roof's fire (still; live it burns)
-      id: 'roofFire',
+      id: 'roofFire', stillOnly: true,
       depth: 0.4,
       motion: 'sprite',
       box: { x: ROOF_FIRE.x0 - 40, y: ROOF_FIRE.y - 130, w: ROOF_FIRE.x1 - ROOF_FIRE.x0 + 80, h: 150 },
@@ -384,7 +384,7 @@ export const APOCALYPSE_CARD: CardSceneSpec = {
     {
       // the falling ones at rest, the far ones and the big one with its fire (one piece: only the still and reduced
       // motion show it; live, the top drawing flies them all)
-      id: 'bigStill',
+      id: 'bigStill', stillOnly: true,
       depth: 0.3,
       motion: 'sprite',
       box: { x: 0, y: 0, w: W, h: 380 },

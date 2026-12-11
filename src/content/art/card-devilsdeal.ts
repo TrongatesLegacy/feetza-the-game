@@ -27,6 +27,9 @@ import { registerCardScene } from '../../game/cardArt';
 import { footIn, jolt } from './cardBits';
 import { H, W, contract, parlour, quill } from './cardParlour';
 import { warmSide } from './cardShop';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('devilsdeal');
 
 /** The Devil, drawn in his own units (his face's middle at 0, 0, the face about 100 across), at DEVIL, K times big. */
 const DEVIL = { x: 282, y: 180 };
@@ -68,9 +71,9 @@ function underlight(ctx: Ctx, y0: number, y1: number, a: number): void {
  *  nose, a brow ridge over deep sockets, a cut for the grin, a pointed chin, the slicked hair; lit from below by the
  *  fire (a point under his chin, warm and strong), a cold rim off the top left behind him, a dim red ambient. Made once
  *  (the eyes and the grin are drawn over it). */
-let carvedHead: { canvas: HTMLCanvasElement; box: Box } | null = null;
+const carvedHead = C.slot<{ canvas: HTMLCanvasElement; box: Box }>();
 function head(): { canvas: HTMLCanvasElement; box: Box } {
-  if (carvedHead) return carvedHead;
+  if (carvedHead.v) return carvedHead.v;
   // (metres: the head about 0.21 across; k card units a metre, so the sockets land where the eyes are drawn: ±19 devil units × K)
   const k = HEAD_K;
   const v0 = HEAD_V0;
@@ -90,7 +93,7 @@ function head(): { canvas: HTMLCanvasElement; box: Box } {
   ];
   const ox = DEVIL.x;
   const oy = DEVIL.y + v0 * k;
-  carvedHead = sculpt(forms, {
+  carvedHead.v = sculpt(forms, {
     k,
     x: ox,
     y: oy,
@@ -108,7 +111,7 @@ function head(): { canvas: HTMLCanvasElement; box: Box } {
     pits: 0,
     sheen: 0.18,
   });
-  return carvedHead;
+  return carvedHead.v;
 }
 
 /** His coat, shirt and neck, carved (sculpt.ts) in card units in the head's frame (metres, v up from the frame's
@@ -122,7 +125,7 @@ interface Carved {
   canvas: HTMLCanvasElement;
   box: Box;
 }
-let carvedCoat: { neck: Carved; shirt: Carved; coat: Carved; lapels: Carved } | null = null;
+const carvedCoat = C.slot<{ neck: Carved; shirt: Carved; coat: Carved; lapels: Carved }>();
 type L3 = [number, number, number];
 function coatLamps(ox: number, oy: number) {
   return [
@@ -135,8 +138,8 @@ function coatLamps(ox: number, oy: number) {
     { at: [LAVA.x + 40, LAVA.y + 40, 60] as L3, col: [1.1, 0.42, 0.14] as L3, reach: 300, wrap: 0 },
   ];
 }
-function coatParts(): NonNullable<typeof carvedCoat> {
-  if (carvedCoat) return carvedCoat;
+function coatParts(): NonNullable<typeof carvedCoat.v> {
+  if (carvedCoat.v) return carvedCoat.v;
   const k = HEAD_K;
   const ox = DEVIL.x;
   const oy = DEVIL.y + HEAD_V0 * k;
@@ -206,8 +209,8 @@ function coatParts(): NonNullable<typeof carvedCoat> {
       { a: [sd * 0.115, 0.035], r: 0.03, ry: 0.016, rot: sd * 0.55, w: 0.05, rz: 0.01, blend: 0.02, mat: 'cloth' },
     );
   const lapels = sculpt(lapelForms, { ...base, ambient: [0.03, 0.008, 0.016], stone: [0.2, 0.03, 0.05], grain: 0.2, sheen: 0.5 });
-  carvedCoat = { neck, shirt, coat, lapels };
-  return carvedCoat;
+  carvedCoat.v = { neck, shirt, coat, lapels };
+  return carvedCoat.v;
 }
 
 /** A carved piece drawn in the Devil's units (it was carved in the card's); its box in his units. */

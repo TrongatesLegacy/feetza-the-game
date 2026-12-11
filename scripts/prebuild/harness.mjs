@@ -116,6 +116,8 @@ export async function startChrome({ chrome = findChrome(), port, size = '1600,90
   const tabs = [];
   return {
     cdpPort,
+    /** Chrome's own process (its renderers and the rest are its descendants: rssMb). */
+    pid: proc.pid,
     async open(url) {
       const t = new Tab(cdpPort);
       await t.open(url);

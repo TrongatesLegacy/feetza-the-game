@@ -34,6 +34,9 @@ import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { bump, texture as tex } from '../../art/scene/texture';
 import { registerCardScene } from '../../game/cardArt';
 import { H, W } from './cardSky';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('dragon');
 
 // ——— the world ———
 
@@ -113,9 +116,9 @@ const sstep = (a: number, b: number, x: number) => {
  *  his jeans' hem), in this world's light. The burning sky behind and above him on the left (a hot rim along his top
  *  and that side, the warm key on his near side), his far side and his front falling into shade, the fire in the
  *  ground's cracks coming up warm under his toes; his skin's pores lit as bumps from the sky. */
-let footCache: HTMLCanvasElement | null = null;
+const footCache = C.slot<HTMLCanvasElement>();
 function footImg(): HTMLCanvasElement {
-  if (footCache) return footCache;
+  if (footCache.v) return footCache.v;
   const [c, x] = makeCanvas(FB.w, FB.h);
   x.translate(-FB.x, -FB.y);
   drawFigure(x, FOOT_ID, STANCES.rest, END.x, END.y, END.w, { leg: LEG });
@@ -179,30 +182,30 @@ function footImg(): HTMLCanvasElement {
   g.addColorStop(1, 'rgba(0,0,0,0)');
   ox.fillStyle = g;
   ox.fillRect(0, 0, FB.w, FB.h * FADE);
-  footCache = o2;
+  footCache.v = o2;
   return o2;
 }
 
 /** His skeleton (bones.ts), the shin snapped off ragged where the leg burned through. */
-let skelCache: HTMLCanvasElement | null = null;
-const skelImg = () => (skelCache ??= footBones(footImg(), END.y - FB.y, END.w, { snap: true }));
+const skelCache = C.slot<HTMLCanvasElement>();
+const skelImg = () => (skelCache.v ??= footBones(footImg(), END.y - FB.y, END.w, { snap: true }));
 
-let charCache: { char: HTMLCanvasElement; embers: HTMLCanvasElement } | null = null;
-const footChar = () => (charCache ??= charOf(footImg(), { seed: 5, form: 1.2, light: [-0.7, -0.7] }));
-let skelCharCache: { char: HTMLCanvasElement; embers: HTMLCanvasElement } | null = null;
+const charCache = C.slot<{ char: HTMLCanvasElement; embers: HTMLCanvasElement }>();
+const footChar = () => (charCache.v ??= charOf(footImg(), { seed: 5, form: 1.2, light: [-0.7, -0.7] }));
+const skelCharCache = C.slot<{ char: HTMLCanvasElement; embers: HTMLCanvasElement }>();
 /** The skeleton charred, with a hot rim along it from the fire's side and the ground's glow from under it: it has to
  *  stand off the dark ground at a phone's size. */
 function skelChar(): { char: HTMLCanvasElement; embers: HTMLCanvasElement } {
-  if (skelCharCache) return skelCharCache;
+  if (skelCharCache.v) return skelCharCache.v;
   const ch = charOf(skelImg(), { seed: 9, cell: 6, form: 0.8, light: [-0.7, -0.7] });
-  skelCharCache = {
+  skelCharCache.v = {
     char: rimLit(ch.char, [
       { from: [-0.8, -0.9], col: '#ffdca8', w: 2.2, soft: 0.8, a: 1 },
       { from: [0.6, 0.8], col: '#ff6a20', w: 1.8, soft: 0.8, a: 0.8 },
     ]),
     embers: ch.embers,
   };
-  return skelCharCache;
+  return skelCharCache.v;
 }
 
 // ——— the breath ———
@@ -382,7 +385,7 @@ export const DRAGON_CARD: CardSceneSpec = {
     },
     {
       // the still's moment (live, the top drawing plays the story instead)
-      id: 'moment',
+      id: 'moment', stillOnly: true,
       depth: 0.45,
       motion: 'sprite',
       box: { x: 0, y: 0, w: W, h: END.y + 60 },
@@ -429,15 +432,15 @@ function scorch(ctx: Ctx, k: number, blow: number): void {
 }
 
 /** His silhouette in the haze's colour (he comes out of it). */
-let hazeCache: HTMLCanvasElement | null = null;
+const hazeCache = C.slot<HTMLCanvasElement>();
 function hazeOf(foot: HTMLCanvasElement): HTMLCanvasElement {
-  if (hazeCache) return hazeCache;
+  if (hazeCache.v) return hazeCache.v;
   const [c, x] = makeCanvas(foot.width, foot.height);
   x.drawImage(foot, 0, 0);
   x.globalCompositeOperation = 'source-in';
   x.fillStyle = mix(LT.haze, '#3a1a14', 0.35);
   x.fillRect(0, 0, c.width, c.height);
-  hazeCache = c;
+  hazeCache.v = c;
   return c;
 }
 

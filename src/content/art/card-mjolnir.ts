@@ -278,7 +278,7 @@ export const MJOLNIR_CARD: CardSceneSpec = {
       { id: `qX${i}`, depth: 0.6, motion: 'sprite' as const, blend: 'lighter' as const, box: qBox(f), draw: (ctx: Ctx) => ctx.drawImage(queueImg(i, true), qBox(f).x, qBox(f).y, qBox(f).w, qBox(f).h) },
     ]),
     // the still's strike and chain (live, the top drawing flickers them)
-    { id: 'zap', depth: 0.4, motion: 'sprite', blend: 'lighter', box: { x: 100, y: 0, w: 430, h: 330 }, draw: (ctx) => zap(ctx, 3, 1, 5, 1) },
+    { id: 'zap', stillOnly: true, depth: 0.4, motion: 'sprite', blend: 'lighter', box: { x: 100, y: 0, w: 430, h: 330 }, draw: (ctx) => zap(ctx, 3, 1, 5, 1) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.06, '#b8c8ff', 0.05, SPLIT),

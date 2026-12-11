@@ -15,6 +15,7 @@
 
 import { UPGRADES } from '../content/toppingData';
 import { type CardPiece, type CardSceneSpec, bakeCardPiece, cardBandProblem, cardDropped, frameOf, paintCardShade, planCard } from '../art/scene/card';
+import { cardCacheBytes, releaseCardCache } from '../art/scene/cardCache';
 import { holdTextures, loadTextures } from '../art/scene/texture';
 import { makeCanvas } from '../art/util';
 import { cachedArt, readArt, writeArt } from './artCache';
@@ -56,6 +57,10 @@ export interface CardLive {
 }
 
 export interface CardHooks {
+  /** Work to do before the card first moves (its feet painted, its caches made), a slice a step: src/ui/cardArt.ts runs
+   *  one step in each idle moment and shows the still until it's done, so cards going live never stack into one long
+   *  task. Anything update or draw would make the first time it's needed belongs here. */
+  prepare?(): Iterator<unknown>;
   /** The period (seconds) every moving part repeats over: a seamless loop, no jump, pop or reset anywhere in it (a
    *  particle's life aside). Checked with cartFrames (dev): the frames either side of it match. */
   loop?: number;
@@ -155,7 +160,10 @@ interface Stored {
 
 function assemble(spec: CardSceneSpec, imgs: CanvasImageSource[], sizes: [number, number][], st: Stored): CardArt {
   const { pieces: plan } = planCard(spec);
-  const pieces = st.pieces.map((p, i) => ({ piece: { ...p, layers: plan.find((q) => q.id === p.id)?.layers ?? [] }, img: imgs[i], w: sizes[i][0], h: sizes[i][1] }));
+  const pieces = st.pieces.map((p, i) => {
+    const q = plan.find((x) => x.id === p.id);
+    return { piece: { ...p, layers: q?.layers ?? [], ...(q?.stillOnly ? { stillOnly: true } : {}) }, img: imgs[i], w: sizes[i][0], h: sizes[i][1] };
+  });
   const shade = st.shade ? imgs[imgs.length - 1] : null;
   let still: HTMLCanvasElement | null = null;
   const { w: fw, h: fh } = frameOf(spec);
@@ -180,6 +188,14 @@ function assemble(spec: CardSceneSpec, imgs: CanvasImageSource[], sizes: [number
       ctx.globalCompositeOperation = 'source-over';
       if (shade) ctx.drawImage(shade, 0, 0, w, h);
       still = c;
+      // (the still-only sprites have done their work: let them go, an empty stand-in in their place)
+      for (const p of pieces) {
+        if (!p.piece.stillOnly || p.w * p.h <= 1) continue;
+        if (p.img instanceof ImageBitmap) p.img.close();
+        this.bytes -= p.w * p.h * 4;
+        p.img = makeCanvas(1, 1)[0];
+        p.w = p.h = 1;
+      }
       return c;
     },
     thin() {
@@ -255,6 +271,8 @@ export function cardArt(id: string): Promise<CardArt | null> {
       }
     } finally {
       release();
+      // (what painting it kept is let go: its live code makes its own when it goes live)
+      letCachesGo(id);
     }
     const { canvases, st } = r.value;
     writeArt(key, canvases, st, true);
@@ -304,6 +322,7 @@ function evict(keep: string): void {
     if (id === keep || !onPage.has(id) || moving.has(id)) continue;
     ready.delete(id);
     a.thin();
+    releaseCardCache(id);
   }
   for (const [id, a] of ready) {
     if (ready.size <= KEEP_CARDS) break;
@@ -311,6 +330,7 @@ function evict(keep: string): void {
     if (id === keep || onPage.has(id)) continue;
     ready.delete(id);
     release(a);
+    releaseCardCache(id);
   }
 }
 
@@ -327,18 +347,85 @@ export async function prebuildCard(id: string): Promise<void> {
   const g = paintSteps(spec);
   let r = g.next();
   while (!r.done) r = g.next();
+  letCachesGo(id);
   writeArt(keyOf(id), r.value.canvases, r.value.st);
 }
 
-/** Each card's texture memory against its budget (loads them all: the prebuild's measure, scripts/prebuild/measure.mjs). */
-export async function cardArtMemory(): Promise<{ id: string; bytes: number; budget: number; pieces: number; ok: boolean }[]> {
+/** Let a card's module caches go, and the set's shared ones (cardBits, cardSky): made again when next wanted. */
+export function letCachesGo(id: string): void {
+  releaseCardCache(id);
+  releaseCardCache('shared');
+}
+
+/** Each card's texture memory against its budget (loads them all: the prebuild's measure, scripts/prebuild/measure.mjs):
+ *  its pieces and its still, and what its module caches hold once its live code has run round its loop (cardCache). */
+export async function cardArtMemory(): Promise<{ id: string; bytes: number; caches: number; budget: number; pieces: number; ok: boolean }[]> {
   const out = [];
   for (const id of cardArtIds()) {
     const a = await cardArt(id);
     if (!a) continue;
-    out.push({ id, bytes: a.bytes, budget: a.spec.budget, pieces: a.pieces.length, ok: a.bytes <= a.spec.budget });
+    // (as on the page: its still made first, which lets its still-only sprites go)
+    a.still();
+    const caches = liveCacheBytes(a);
+    letCachesGo(id);
+    const bytes = a.bytes + caches;
+    out.push({ id, bytes, caches, budget: a.spec.budget, pieces: a.pieces.length, ok: bytes <= a.spec.budget });
   }
   return out;
+}
+
+/** Dev: run a card's live code round its whole loop (prepared, then a frame every 0.1 s drawn at a shop card's scale,
+ *  a card unit a texel) and return what its module caches hold after. */
+export function liveCacheBytes(a: CardArt): number {
+  const id = a.spec.id;
+  const live = scenes[id]?.live;
+  const own = a.pieces.map((p) => p.img);
+  if (!live || a.spec.motion === 'still' || a.thinned) return cardCacheBytes(id, own);
+  const F = frameOf(a.spec);
+  const v = a.spec.view;
+  const unview = (b: CardPiece['box']) => (v ? { x: (b.x - v.x) / v.k, y: (b.y - v.y) / v.k, w: b.w / v.k, h: b.h / v.k } : b);
+  const sprites = new Map<string, CardSprite>();
+  const find = (sid: string) => {
+    const p = a.pieces.find((q) => q.piece.kind === 'sprite' && q.piece.id === sid);
+    if (!p) throw new Error(`card ${id}: no sprite layer ${sid}`);
+    return p;
+  };
+  const hooks = live({
+    sprite(sid) {
+      let sp = sprites.get(sid);
+      if (!sp) {
+        const p = find(sid);
+        const b = unview(p.piece.box);
+        sp = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1, alpha: p.piece.liveOnly ? 0 : 1, visible: true, blend: p.piece.blend, pivot: [b.x + b.w / 2, b.y + b.h / 2] };
+        sprites.set(sid, sp);
+      }
+      return sp;
+    },
+    image(sid) {
+      const p = find(sid);
+      return { img: p.img, box: unview(p.piece.box) };
+    },
+    shift: () => [0, 0],
+    tilt: { x: 0, y: 0 },
+    calm: false,
+  });
+  const pr = hooks.prepare?.();
+  if (pr) while (!pr.next().done);
+  const [, ctx] = makeCanvas(Math.round(F.w), Math.round(F.h));
+  const L = hooks.loop ?? 6;
+  for (let t = 0; t <= L + 1e-6; t += 0.1) {
+    hooks.update(0.1, t);
+    if (hooks.draw) {
+      ctx.save();
+      if (v) {
+        ctx.translate(v.x, v.y);
+        ctx.scale(v.k, v.k);
+      }
+      hooks.draw(ctx, t);
+      ctx.restore();
+    }
+  }
+  return cardCacheBytes(id, own);
 }
 
 /** Dev (the card loop, scripts/cardloop.mjs): paint a card's art now, in one go, never from or into a cache, and make it

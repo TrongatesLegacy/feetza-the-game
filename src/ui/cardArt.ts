@@ -18,8 +18,15 @@
 //   on screen (none of a never-seen card's art is decoded or drawn), and off screen again it's a still (`cart-asleep`:
 //   src/game/cardArt.ts thins it as a list row's), decoded whole again when it's back on screen. So only the cards on
 //   screen hold their pieces, however many the grid has.
+// - Going live is spread out: a card shows its still at once, and its live code is set up and its `prepare` steps run
+//   (CardHooks.prepare: its feet painted, its caches made) a slice at a time in idle moments, one card after another;
+//   only then does it move. A frame starts at most one card moving for the first time. So a shop of six Legendaries
+//   never paints them all in one long task.
+// - A card's module caches (src/art/scene/cardCache.ts) are let go once no element shows it moving: the shop closed, a
+//   lazy card scrolled away, its element gone from the page.
 
 import { CARD_SAFE, focusCrop, frameOf, stripCrop } from '../art/scene/card';
+import { cardCacheBytes, releaseCardCache } from '../art/scene/cardCache';
 import { type CardArt, type CardHooks, type CardSprite, TILT_DEPTH, TILT_TOP, cardArt, cardArtNow, cardLiveFn, cardScene, hasCardArt } from '../game/cardArt';
 import { crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
@@ -68,6 +75,22 @@ interface Shown {
   lazy: boolean;
   /** Driven by hand (cartFrames, dev): the frame loop leaves it alone. */
   held?: boolean;
+  /** Its live code being set up (in the go-live queue): null when it isn't. */
+  going: Going | null;
+  /** Has drawn a live frame since it went live (its first can cost more: a frame starts one card at most). */
+  warm: boolean;
+  /** Has been on the page (its observers have seen it): only then does leaving the page let it go (a card is made
+   *  before its window puts it on the page, sometimes a frame later). */
+  placed: boolean;
+}
+
+/** A card in the go-live queue: its live code made, then its prepare steps run, a slice per idle moment. */
+interface Going {
+  s: Shown;
+  art: CardArt;
+  make: () => CardHooks;
+  hooks: CardHooks | null;
+  steps: Iterator<unknown> | null;
 }
 
 const shown = new Set<Shown>();
@@ -85,6 +108,7 @@ function observe(s: Shown): void {
     for (const e of es) {
       const x = byEl.get(e.target);
       if (!x) continue;
+      x.placed = true;
       x.onScreen = e.isIntersecting;
       if (x.lazy) wake(x);
       if (x.onScreen) {
@@ -98,6 +122,7 @@ function observe(s: Shown): void {
     for (const e of es) {
       const x = byEl.get(e.target);
       if (!x) continue;
+      x.placed = true;
       x.w = e.contentRect.width;
       x.h = e.contentRect.height;
       // (a lazy card off screen is drawn when it's back: wake)
@@ -108,7 +133,10 @@ function observe(s: Shown): void {
   const layer = document.querySelector('#ui > .layer');
   if (layer && !watched.has(layer)) {
     watched.add(layer);
-    new MutationObserver(() => kick()).observe(layer, { childList: true, attributes: true, attributeFilter: ['class'], subtree: false });
+    new MutationObserver(() => {
+      sweep();
+      kick();
+    }).observe(layer, { childList: true, attributes: true, attributeFilter: ['class'], subtree: false });
   }
   io.observe(s.el);
   ro.observe(s.el);
@@ -121,16 +149,48 @@ function wake(s: Shown): void {
   if (s.onScreen) {
     // (the art it holds may have been thinned, or let go past the cap while it was off the page: only the loaded one's
     // pieces are sure to be open)
-    const want = !s.art || s.art !== cardArtNow(s.id) || (!s.hooks && !!cardLiveFn(s.id) && s.art.spec.motion !== 'still');
+    const want = !s.art || s.art !== cardArtNow(s.id) || (!s.hooks && !s.going && !!cardLiveFn(s.id) && s.art.spec.motion !== 'still');
     if (want) void cardArt(s.id).then((a) => a && s.onScreen && s.el.isConnected && start(s, a));
     return;
   }
-  s.hooks = null;
-  s.sprites.clear();
+  goStill(s);
   if (s.live) {
     s.live = false;
     draw(s);
   }
+}
+
+/** A card stops moving for good (off screen, off the page): its live code let go, and its caches once nothing else
+ *  shows it moving. */
+function goStill(s: Shown): void {
+  const had = !!(s.hooks || s.going);
+  s.hooks = null;
+  s.going = null;
+  s.warm = false;
+  s.sprites.clear();
+  s.el.classList.remove('live');
+  if (!had) return;
+  let others = false;
+  let any = false;
+  for (const x of shown) {
+    if (x === s || !(x.hooks || x.going)) continue;
+    any = true;
+    if (x.id === s.id) others = true;
+  }
+  if (!others) releaseCardCache(s.id);
+  if (!any) releaseCardCache('shared');
+}
+
+/** Let go of cards no longer on the page (a still never runs the frame loop that would): ones that were on it and have
+ *  left (not ones made but not put on it yet). */
+function sweep(): void {
+  for (const x of shown)
+    if (x.placed && !x.el.isConnected) {
+      shown.delete(x);
+      io?.unobserve(x.el);
+      ro?.unobserve(x.el);
+      goStill(x);
+    }
 }
 
 /** Is the card's window the one on top (no other window over it)? */
@@ -165,15 +225,11 @@ function frame(now: number): void {
   const dt = owed;
   owed = 0;
   let any = false;
+  // (a card's first live frame can make what its live code makes on first use: one a frame)
+  let cold = false;
+  sweep();
   for (const s of shown) {
     if (s.held) continue;
-    if (!s.el.isConnected) {
-      // (gone from the page: let it go)
-      shown.delete(s);
-      io?.unobserve(s.el);
-      ro?.unobserve(s.el);
-      continue;
-    }
     if (!moving(s)) {
       // (it just stopped: its still)
       if (s.live) {
@@ -183,6 +239,14 @@ function frame(now: number): void {
       continue;
     }
     any = true;
+    let first = 0;
+    if (!s.warm) {
+      if (cold) continue;
+      cold = true;
+      s.warm = true;
+      // real-time: a dev timing of a card's first live frame
+      first = performance.now();
+    }
     s.live = true;
     s.t += dt;
     // the tilt eases towards where the pointer aims (and back to rest when it leaves)
@@ -197,6 +261,7 @@ function frame(now: number): void {
     }
     s.hooks!.update(dt, s.t);
     draw(s);
+    if (first) logGo(s.id, 'first frame', first);
   }
   if (any) raf = requestAnimationFrame(frame);
 }
@@ -303,6 +368,11 @@ function draw(s: Shown): void {
       ctx.translate(s.tilt.x * sh, s.tilt.y * sh * 0.7);
     }
     ctx.globalCompositeOperation = p.piece.blend;
+    // (the still's own moment: never drawn live)
+    if (p.piece.stillOnly) {
+      ctx.restore();
+      continue;
+    }
     if (p.piece.kind === 'sprite') {
       const sp = s.sprites.get(p.piece.id);
       if (!sp && p.piece.liveOnly) {
@@ -411,8 +481,7 @@ function start(s: Shown, art: CardArt): void {
   // (a card thinned to its still since it was handed over: one that moves wants its pieces back)
   if (art.thinned && moves) return void cardArt(s.id).then((a) => a && !a.thinned && start(s, a));
   s.art = art;
-  s.hooks = null;
-  s.sprites.clear();
+  goStill(s);
   const live = cardLiveFn(s.id);
   if (live && moves && art.spec.motion !== 'still') {
     const sprite = (id: string): CardSprite => {
@@ -445,13 +514,95 @@ function start(s: Shown, art: CardArt): void {
       const vk = art.spec.view?.k ?? 1;
       return [(s.tilt.x * (sh - TILT_TOP[0])) / vk, (s.tilt.y * (sh * 0.7 - TILT_TOP[1])) / vk];
     };
-    s.hooks = live({ sprite, image, shift, tilt: s.tilt, get calm() {
-      return reduced();
-    } });
+    const make = () =>
+      live({ sprite, image, shift, tilt: s.tilt, get calm() {
+        return reduced();
+      } });
+    s.going = { s, art, make, hooks: null, steps: null };
+    goQueue.push(s.going);
+    pump();
   }
   s.el.classList.add('ready');
   draw(s);
   kick();
+}
+
+// ——— going live, a slice at a time ———
+
+const goQueue: Going[] = [];
+/** Dev (the measure): how long each slice of going live took, card by card (the last 200). */
+const goLog: { id: string; what: string; ms: number }[] = [];
+const logGo = (id: string, what: string, t0: number): void => {
+  // real-time: a dev timing of a slice, not gameplay
+  goLog.push({ id, what, ms: Math.round((performance.now() - t0) * 10) / 10 });
+  if (goLog.length > 200) goLog.shift();
+};
+/** Dev: the go-live slices' timings (scripts/prebuild/measure.mjs). */
+export const cartGoLiveLog = (): { id: string; what: string; ms: number }[] => goLog.slice();
+let pumping = false;
+/** Still wanted: its art the same, not let go since it was queued, and on the page (or not put on it yet). */
+const wanted = (g: Going): boolean => g.s.going === g && g.s.art === g.art && (g.s.el.isConnected || !g.s.placed);
+
+/** One slice of the queue's front card: its live code made, or one prepare step, or it goes live. True when it did work
+ *  (false: the front was dropped or went live: no painting). */
+function goStep(): boolean {
+  const g = goQueue[0];
+  if (!g) return false;
+  if (!wanted(g)) {
+    goQueue.shift();
+    return false;
+  }
+  // real-time: a dev timing of the slice
+  const t0 = performance.now();
+  if (!g.hooks) {
+    g.hooks = g.make();
+    g.steps = g.hooks.prepare?.() ?? null;
+    logGo(g.s.id, 'make', t0);
+    return true;
+  }
+  if (g.steps && !g.steps.next().done) {
+    logGo(g.s.id, 'prepare', t0);
+    return true;
+  }
+  goQueue.shift();
+  g.s.going = null;
+  g.s.hooks = g.hooks;
+  g.s.warm = false;
+  g.s.el.classList.add('live');
+  kick();
+  return false;
+}
+
+/** Run the queue in idle moments: slices while the moment lasts (at least one each), then wait for the next. */
+function pump(): void {
+  if (pumping || !goQueue.length) return;
+  pumping = true;
+  const run = (d?: IdleDeadline) => {
+    // real-time: how long a slice of painting took, to fit the idle moment (not gameplay)
+    const t0 = performance.now();
+    do {
+      goStep();
+      // real-time: as above
+    } while (goQueue.length && (d ? d.timeRemaining() > 6 : performance.now() - t0 < 6));
+    pumping = false;
+    pump();
+  };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 120 });
+  else
+    setTimeout(
+      // visual-only: waits for a quiet moment to set up a card's live art
+      () => run(),
+      16,
+    );
+}
+
+/** Dev: a card queued to go live made live now, in one go (cartFrames, the card loop). */
+function goNow(s: Shown): void {
+  const g = s.going;
+  if (!g) return;
+  const i = goQueue.indexOf(g);
+  if (i > 0) goQueue.unshift(...goQueue.splice(i, 1));
+  while (s.going === g) goStep();
 }
 
 /**
@@ -471,13 +622,8 @@ export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElemen
   if (lazy) canvas.width = canvas.height = 0;
   el.append(canvas);
   // (let go of art no longer on the page: a still never runs the loop that would)
-  for (const x of shown)
-    if (!x.el.isConnected && x.art) {
-      shown.delete(x);
-      io?.unobserve(x.el);
-      ro?.unobserve(x.el);
-    }
-  const s: Shown = { el, canvas, id, mode, art: null, hooks: null, sprites: new Map(), tilt: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, t: crand() * 4, onScreen: !lazy, live: false, w: 0, h: 0, host: o.host ?? null, lazy };
+  sweep();
+  const s: Shown = { el, canvas, id, mode, art: null, hooks: null, sprites: new Map(), tilt: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, t: crand() * 4, onScreen: !lazy, live: false, w: 0, h: 0, host: o.host ?? null, lazy, going: null, warm: false, placed: false };
   shown.add(s);
   byEl.set(el, s);
   observe(s);
@@ -553,12 +699,23 @@ export function cartSetTilt(x: number, y: number): void {
   kick();
 }
 
+/** Dev: each frame cartFrames stepped (its live code's update and a draw at the element's size), in ms. */
+const frameMs: number[] = [];
+/** Dev: what cartFrames' frames cost so far (the first, the average and the longest, ms), and clear it. */
+export function cartFrameStats(): { first: number; avg: number; max: number; n: number } {
+  const n = frameMs.length;
+  const out = { first: frameMs[0] ?? 0, avg: n ? frameMs.reduce((a, b) => a + b, 0) / n : 0, max: n ? Math.max(...frameMs) : 0, n };
+  frameMs.length = 0;
+  return out;
+}
+
 /** Dev: drive a moving card's art by hand (the frame loop then leaves it alone) and copy its canvas at each of `times`
  *  (seconds, rising: its live code stepped there at `dt` from `from`). For motion strips and for checking a card's loop
  *  is seamless: the frames just before and at its `loop` (CardHooks.loop) should match. The card stays held (still at
  *  the last time) until the page reloads: a dev check, not for play. */
 export function cartFrames(el: HTMLElement, times: number[], o: { from?: number; dt?: number } = {}): HTMLCanvasElement[] {
   const s = byEl.get(el);
+  if (s) goNow(s);
   if (!s?.hooks) return [];
   s.held = true;
   const dt = o.dt ?? 1 / 30;
@@ -570,7 +727,11 @@ export function cartFrames(el: HTMLElement, times: number[], o: { from?: number;
       const d = Math.min(dt, T - t);
       t += d;
       s.t = t;
+      // real-time: a dev timing of the live code's frame
+      const t0 = performance.now();
       s.hooks.update(d, t);
+      draw(s);
+      frameMs.push(performance.now() - t0);
     }
     s.live = true;
     draw(s);
@@ -584,4 +745,28 @@ export function cartFrames(el: HTMLElement, times: number[], o: { from?: number;
 }
 
 /** Dev: a card's loop (CardHooks.loop, seconds), once its live code is up. */
-export const cartLoop = (el: HTMLElement): number | undefined => byEl.get(el)?.hooks?.loop;
+export function cartLoop(el: HTMLElement): number | undefined {
+  const s = byEl.get(el);
+  if (s) goNow(s);
+  return s?.hooks?.loop;
+}
+
+/** Dev (scripts/prebuild/measure.mjs): what the cards on the page hold: each distinct card's pieces and still, the
+ *  page's canvases, and the module caches of the cards that have any (bytes). */
+export function cartMemory(): { cards: number; art: number; canvases: number; caches: number; live: number; total: number } {
+  sweep();
+  const arts = new Set<CardArt>();
+  const ids = new Set<string>();
+  let canvases = 0;
+  let live = 0;
+  for (const s of shown) {
+    if (s.art) arts.add(s.art);
+    ids.add(s.id);
+    canvases += s.canvas.width * s.canvas.height * 4;
+    if (s.hooks) live++;
+  }
+  const art = [...arts].reduce((n, a) => n + a.bytes, 0);
+  const own = [...arts].flatMap((a) => a.pieces.map((p) => p.img));
+  const caches = [...ids, 'shared'].reduce((n, id) => n + cardCacheBytes(id, own), 0);
+  return { cards: ids.size, art, canvases, caches, live, total: art + canvases + caches };
+}

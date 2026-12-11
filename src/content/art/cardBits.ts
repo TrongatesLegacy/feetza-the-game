@@ -10,8 +10,11 @@ import { LIGHT } from '../../art/style/kit';
 import type { R } from '../../art/scene/kit';
 import { groundShadow } from '../../art/scene/kit';
 import { type Ctx, makeCanvas, mix, rgba, shade } from '../../art/util';
+import { cardCache } from '../../art/scene/cardCache';
 
-const tops = new Map<string, HTMLCanvasElement>();
+const C = cardCache('shared');
+
+const tops = C.map<string, HTMLCanvasElement>();
 function pizzaTop(id: string): HTMLCanvasElement {
   let c = tops.get(id);
   if (!c) {
@@ -54,18 +57,26 @@ export function pizzaDisc(ctx: Ctx, id: string, x: number, y: number, w: number,
   ctx.restore();
 }
 
-const reliefs = new Map<string, HTMLCanvasElement>();
+const reliefs = C.map<string, HTMLCanvasElement>();
 /** A pizza's top with its toppings standing up off it: each piece's shadow cast down and right on the cheese, its
  *  edge towards the light (top left) lit and its far edge shaded, and the crust's ring rounded (lit on its upper
  *  left, falling into shade on its lower right). Made once a pizza. */
 export function reliefTop(id: string): HTMLCanvasElement {
-  let out = reliefs.get(id);
-  if (out) return out;
+  const g = reliefTopSteps(id);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+
+/** reliefTop a slice at a time (a card's live code making it in idle moments: CardHooks.prepare). */
+export function* reliefTopSteps(id: string): Generator<void, HTMLCanvasElement> {
+  const have = reliefs.get(id);
+  if (have) return have;
   const S = PIZZA_SIZE;
   const [c, ctx] = makeCanvas(S, S);
   const [tc, tx] = makeCanvas(S, S);
   const gen = pizzaTopSteps(PIZZA_BY_ID[id], { base: ctx, cheese: ctx, tops: tx });
-  while (!gen.next().done);
+  while (!gen.next().done) yield;
   // (the toppings' silhouette: their solid pixels, not the faint gloss laid over the whole pie)
   const [sc, sx] = makeCanvas(S, S);
   const im = tx.getImageData(0, 0, S, S);
@@ -76,6 +87,7 @@ export function reliefTop(id: string): HTMLCanvasElement {
     d[i + 3] = on ? 255 : 0;
   }
   sx.putImageData(im, 0, 0);
+  yield;
   const pie = (g: Ctx, paint: (h: Ctx) => void, op: GlobalCompositeOperation) => {
     const [e, ex] = makeCanvas(S, S);
     paint(ex);
@@ -95,6 +107,7 @@ export function reliefTop(id: string): HTMLCanvasElement {
     h.drawImage(c, 0, 0);
   }, 'source-over');
   ctx.drawImage(tc, 0, 0);
+  yield;
   // their rims: lit towards the light, shaded away from it
   const rim = (dx: number, dy: number, col: string, a: number, op: GlobalCompositeOperation) =>
     pie(ctx, (h) => {
@@ -114,7 +127,9 @@ export function reliefTop(id: string): HTMLCanvasElement {
       h.drawImage(sc, 0, 0);
     }, op);
   rim(6, 7, '#fff6e0', 0.75, 'screen');
+  yield;
   rim(-6, -7, '#2a0a02', 0.55, 'multiply');
+  yield;
   // the crust's ring, rounded: lit on its upper left, shaded on its lower right
   const C = S / 2;
   const ring = (g: Ctx) => {
@@ -146,9 +161,8 @@ export function reliefTop(id: string): HTMLCanvasElement {
   ctx.arc(C, C, PIZZA_R * 0.85, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
-  out = c;
-  reliefs.set(id, out);
-  return out;
+  reliefs.set(id, c);
+  return c;
 }
 
 /**

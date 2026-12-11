@@ -26,6 +26,9 @@ import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { footIn } from './cardBits';
 import { H, W } from './cardSky';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('eclipse');
 
 const HORIZON = 300;
 const G: Ground = { horizon: HORIZON, vx: W / 2, foot: H, w: W };
@@ -177,14 +180,14 @@ const GIANT = { x: 300, y: 196, w: 330 };
 /** Its sprites' box: the foot and its leg up off the top of the card. */
 const GB = { x: GIANT.x - Math.round(GIANT.w * 0.62), y: -30, w: Math.round(GIANT.w * 1.24), h: GIANT.y + 16 + 30 };
 
-let giantCache: HTMLCanvasElement | null = null;
+const giantCache = C.slot<HTMLCanvasElement>();
 /** The giant foot itself, unlit (its silhouette and its own detail), on a canvas of GB at 1 px a unit. */
 function giantRaw(): HTMLCanvasElement {
-  if (giantCache) return giantCache;
+  if (giantCache.v) return giantCache.v;
   const [c, x] = makeCanvas(GB.w, GB.h);
   x.translate(-GB.x, -GB.y);
   drawFigure(x, 'bob', STANCES.rest, GIANT.x, GIANT.y, GIANT.w, { leg: 120 });
-  giantCache = c;
+  giantCache.v = c;
   return c;
 }
 
@@ -403,7 +406,7 @@ export const ECLIPSE_CARD: CardSceneSpec = {
       { id: `night${i}`, depth: 0.45, motion: 'sprite' as const, box: crowdBox(f), draw: (ctx: Ctx) => crowdFoot(ctx, f, true) },
       { id: `day${i}`, depth: 0.45, motion: 'sprite' as const, liveOnly: true, box: crowdBox(f), draw: (ctx: Ctx) => crowdFoot(ctx, f, false) },
     ]),
-    { id: 'dizzy', depth: 0.45, motion: 'sprite', box: DIZZY, draw: (ctx) => CROWD.forEach((f, i) => dizzyOver(ctx, f, i * 1.3)) },
+    { id: 'dizzy', stillOnly: true, depth: 0.45, motion: 'sprite', box: DIZZY, draw: (ctx) => CROWD.forEach((f, i) => dizzyOver(ctx, f, i * 1.3)) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.02, '#fff0d8', 0.03, SPLIT),

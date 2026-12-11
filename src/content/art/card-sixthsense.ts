@@ -21,6 +21,9 @@ import { lay, noiseMask } from '../../art/scene/paint';
 import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { footIn } from './cardBits';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('sixthsense');
 
 const W = 560;
 const H = 600;
@@ -32,7 +35,9 @@ const sstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 const RED = '#ff2a3a';
-const RES = 2;
+/** Texels a unit the reflected feet are painted at (they're drawn at about their own size or smaller, squeezed by the
+ *  dome: a texel a unit is all a card at full size shows). */
+const RES = 1;
 
 // ——— the eye ———
 
@@ -49,7 +54,7 @@ function lids(x: number): [number, number] {
   const tilt = -u * 10;
   return [EYE.y - EYE.up * Math.pow(k, 0.62) * (1 - 0.08 * u) + tilt, EYE.y + EYE.down * Math.pow(k, 0.8) + tilt * 0.5];
 }
-const openings = new Map<number, Path2D>();
+const openings = C.map<number, Path2D>();
 /** Whether (x, y) is inside the opening (grown by `grow`). */
 function inEye(x: number, y: number, grow: number): boolean {
   if (Math.abs(x - EYE.x) > EYE.ax + grow) return false;
@@ -413,7 +418,7 @@ const FEET = [
   { id: 'patty', ax: 262, ay: 200, w: 34 },
   { id: 'garlicgary', ax: 370, ay: 276, w: 60 },
 ];
-const footCache = new Map<string, { img: HTMLCanvasElement; ox: number; oy: number }>();
+const footCache = C.map<string, { img: HTMLCanvasElement; ox: number; oy: number }>();
 function footImg(id: string, st: Stance, key: string, fw: number): { img: HTMLCanvasElement; ox: number; oy: number } {
   const ck = `${id}:${key}`;
   const got = footCache.get(ck);
@@ -450,7 +455,7 @@ function footImg(id: string, st: Stance, key: string, fw: number): { img: HTMLCa
   return out;
 }
 /** A foot marked: graded red, its edges burning (painted once a foot and stance). */
-const markedCache = new Map<HTMLCanvasElement, HTMLCanvasElement>();
+const markedCache = C.map<HTMLCanvasElement, HTMLCanvasElement>();
 function markedOf(img: HTMLCanvasElement): HTMLCanvasElement {
   const got = markedCache.get(img);
   if (got) return got;
@@ -465,11 +470,13 @@ function markedOf(img: HTMLCanvasElement): HTMLCanvasElement {
   x.globalCompositeOperation = 'source-atop';
   x.fillStyle = rgba('#ff2030', 0.22);
   x.fillRect(0, 0, c.width, c.height);
+  // (one foot is marked at a time: only its copy kept)
+  markedCache.clear();
   markedCache.set(img, c);
   return c;
 }
 /** A red copy of a foot (its glow when it's marked). */
-const redCache = new Map<HTMLCanvasElement, HTMLCanvasElement>();
+const redCache = C.map<HTMLCanvasElement, HTMLCanvasElement>();
 function redOf(img: HTMLCanvasElement): HTMLCanvasElement {
   const got = redCache.get(img);
   if (got) return got;
@@ -481,6 +488,7 @@ function redOf(img: HTMLCanvasElement): HTMLCanvasElement {
   x.globalCompositeOperation = 'source-in';
   x.fillStyle = RED;
   x.fillRect(0, 0, c.width, c.height);
+  redCache.clear();
   redCache.set(img, c);
   return c;
 }
@@ -888,7 +896,7 @@ export const SIXTH_SENSE_CARD: CardSceneSpec = {
     },
     {
       // the moment, for the still: the pupil a slit on a foot flaring red
-      id: 'moment',
+      id: 'moment', stillOnly: true,
       depth: 0.6,
       motion: 'sprite',
       box: EYE_BOX,
@@ -914,11 +922,19 @@ registerCardScene(SIXTH_SENSE_CARD, (k) => {
   const furI = k.image('fur');
   still.visible = k.calm;
   furS.visible = k.calm;
-  // (the feet at rest painted now; a foot's other stances and its marked and red copies the first time it needs them)
-  for (const f of FEET) footImg(f.id, STANCES.rest, 'rest', f.w);
   let t = 0;
   return {
     loop: LOOP,
+    // (what it paints for itself, a slice at a time in idle moments before it first moves: src/ui/cardArt.ts)
+    *prepare() {
+      // (each foot's three stances; its marked and red copies the first time it's marked)
+      for (const f of FEET) {
+        footImg(f.id, STANCES.rest, 'rest', f.w);
+        footImg(f.id, STANCES.poised, 'poised', f.w);
+        footImg(f.id, STANCES.stomp, 'stomp', f.w);
+        yield;
+      }
+    },
     update(_dt, time) {
       still.visible = k.calm;
       furS.visible = k.calm;

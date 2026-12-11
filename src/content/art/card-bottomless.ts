@@ -28,6 +28,9 @@ import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { reliefTop } from './cardBits';
 import { H, W } from './cardShop';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('bottomless');
 
 type P = [number, number];
 /** The box's rim seen from above (its outer top edges): far left, far right, near right, near left. */
@@ -359,7 +362,7 @@ function box(ctx: Ctx, r: R): void {
  *  the right of the shaft's middle (the live code turns it round the shaft, so these hold for every pizza): its
  *  shadow round it on what's below, its baked edge showing on its left (towards the deep, lit gold by it), its
  *  toppings lit from there, its far side in shade. */
-const seens = new Map<string, HTMLCanvasElement>();
+const seens = C.map<string, HTMLCanvasElement>();
 function seen(kind: string): HTMLCanvasElement {
   const had = seens.get(kind);
   if (had) return had;
@@ -521,7 +524,7 @@ export const BOTTOMLESS_CARD: CardSceneSpec = {
     },
     {
       // the spiral at rest (the still's; live, the top drawing turns it)
-      id: 'coil',
+      id: 'coil', stillOnly: true,
       depth: 0.85,
       motion: 'sprite',
       box: { x: INNER[3][0], y: INNER[0][1], w: INNER[2][0] - INNER[3][0], h: INNER[2][1] - INNER[0][1] },

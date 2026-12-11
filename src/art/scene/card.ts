@@ -75,7 +75,11 @@ export function cardBandProblem(spec: CardSceneSpec): string | null {
   return null;
 }
 
-export interface CardLayer extends Omit<SceneLayer, 'motion' | 'liveOnly'> {
+export interface CardLayer extends Omit<SceneLayer, 'motion' | 'liveOnly' | 'stillOnly'> {
+  /** A sprite only the still has (the moment a moving card holds when it doesn't move: reduced motion, a list row): the
+   * live stack never draws it, and its pixels are let go once the still is made (src/game/cardArt.ts). The live code
+   * may still ask for its sprite (its `visible` does nothing), never its image. */
+  stillOnly?: boolean;
   /** A sprite only the live stack has (a flash): left out of the still, and hidden (alpha 0) until the live code
    * shows it. */
   liveOnly?: boolean;
@@ -248,6 +252,8 @@ export interface CardPiece {
   blend: GlobalCompositeOperation;
   /** Not in the still; hidden until the live code shows it. */
   liveOnly?: boolean;
+  /** Only in the still: never drawn live, let go once the still is made. */
+  stillOnly?: boolean;
 }
 
 /** The live plan: consecutive still layers at the same depth share one flat piece; each sprite is a piece of its
@@ -269,7 +275,7 @@ export function planCard(spec: CardSceneSpec): { pieces: CardPiece[]; tops: Card
       last.box = union(last.box, b);
       continue;
     }
-    pieces.push({ kind: l.motion ? 'sprite' : 'flat', id: l.id, layers: [l], box: { ...b }, depth, blend: (l.motion && l.blend) || 'source-over', ...(l.liveOnly ? { liveOnly: true } : {}) });
+    pieces.push({ kind: l.motion ? 'sprite' : 'flat', id: l.id, layers: [l], box: { ...b }, depth, blend: (l.motion && l.blend) || 'source-over', ...(l.liveOnly ? { liveOnly: true } : {}), ...(l.stillOnly && l.motion === 'sprite' ? { stillOnly: true } : {}) });
   }
   // (a piece's box inside the frame, on whole card units)
   const F = FULL(spec);

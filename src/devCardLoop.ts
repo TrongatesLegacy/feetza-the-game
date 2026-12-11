@@ -5,8 +5,9 @@
 // Nothing else of the game loads: no Phaser, no boot, so a save is new pictures in about a second.
 
 import { CARD_SAFE, cardBandProblem, frameOf } from './art/scene/card';
-import { cardScene, paintCardArtNow } from './game/cardArt';
-import { type CardArtMode, cartFrames, cartLoop, toppingArt } from './ui/cardArt';
+import { cardCacheBytes } from './art/scene/cardCache';
+import { cardScene, letCachesGo, paintCardArtNow } from './game/cardArt';
+import { type CardArtMode, cartFrameStats, cartFrames, cartGoLiveLog, cartLoop, toppingArt } from './ui/cardArt';
 
 const q = new URLSearchParams(location.search);
 const id = q.get('id') ?? '';
@@ -94,6 +95,8 @@ async function run(): Promise<Record<string, unknown>> {
   const t1 = performance.now();
   const painted = (await paintCardArtNow(id))!;
   const tPaint = performance.now() - t1;
+  // (what painting kept is let go, as the game does: the memory line counts what its live code makes)
+  letCachesGo(id);
   const art = painted.art;
   const still = art.still();
   // the card's clear band drawn over a copy of the still, for the audit
@@ -116,10 +119,13 @@ async function run(): Promise<Record<string, unknown>> {
   // the live frames: the card at its full size, driven by hand across its loop
   const big = mount(spec.frame === 'full' ? 'full' : 'window', F.w / 2, F.h / 2);
   await frame2();
+  cartFrameStats();
   const L = cartLoop(big);
+  const going = cartGoLiveLog().filter((x) => x.id === id);
   let loop: HTMLCanvasElement | null = null;
   let at1: HTMLCanvasElement | null = null;
   let loopLine = 'a still (no live code)';
+  let liveLine = '';
   if (L) {
     // (--span a,b: the frames across that stretch, ends included; else across the whole loop)
     const span = (q.get('span') ?? '').split(',').map(Number);
@@ -129,6 +135,9 @@ async function run(): Promise<Record<string, unknown>> {
     // (in rising order: cartFrames steps the live code forward; the loop point's pair last)
     const all = [...new Set([...times, mid - DT, mid, L - DT, L])].sort((a, b) => a - b);
     const shots = cartFrames(big, all, { dt: DT });
+    const fs = cartFrameStats();
+    const prep = going.filter((x) => x.what === 'prepare');
+    liveLine = `going live: make ${going.find((x) => x.what === 'make')?.ms ?? 0} ms, prepare ${prep.length} slices (${Math.round(prep.reduce((n, x) => n + x.ms, 0))} ms, the longest ${Math.max(0, ...prep.map((x) => x.ms))}); a frame at full size: the first ${fs.first.toFixed(1)} ms, then ${fs.avg.toFixed(1)} on average, the longest ${fs.max.toFixed(1)} (${fs.n} frames)`;
     const at = (t: number) => shots[all.indexOf(t)];
     const wrap = delta(at(L - DT), at(L));
     const midD = delta(at(mid - DT), at(mid));
@@ -178,6 +187,7 @@ async function run(): Promise<Record<string, unknown>> {
     y += h + 22;
   });
   const MB = (n: number) => (n / 1048576).toFixed(2);
+  const caches = cardCacheBytes(id, art.pieces.map((p) => p.img));
   return {
     still: png(marked),
     loop: loop && png(loop),
@@ -186,8 +196,9 @@ async function run(): Promise<Record<string, unknown>> {
     lines: [
       `band: ${cardBandProblem(spec) ?? `focus (${Math.round(spec.focus.x)}, ${Math.round(spec.focus.y)}, r ${spec.focus.r}) in the clear band`}`,
       `paint ${Math.round(tPaint)} ms (${painted.ms.map((p) => `${p.id} ${Math.round(p.ms)}`).join(', ')}); modules ${Math.round(tLoad)} ms`,
-      `memory ${MB(art.bytes)} MB of ${MB(spec.budget)} MB${art.bytes > spec.budget ? '  ← over budget' : ''} (${art.pieces.length} pieces)`,
+      `memory ${MB(art.bytes + caches)} MB of ${MB(spec.budget)} MB${art.bytes + caches > spec.budget ? '  ← over budget' : ''} (${art.pieces.length} pieces; its caches ${MB(caches)} MB after the loop)`,
       loopLine,
+      ...(liveLine ? [liveLine] : []),
     ],
   };
 }

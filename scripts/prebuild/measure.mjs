@@ -6,8 +6,13 @@
 //            end (a screen every 150 ms) → every tile filled;
 //   run      a new run → its first stage's still art all in (the warmer idle);
 //   stage    the shop after wave 5 opened → the rooftop's live layer built (stage 2's backdrop) while it's up;
-//   cards    the shop opened with every topping card that has art → every card's art on screen, and each card's
-//            texture memory against its budget (CardSceneSpec.budget: over it fails the run).
+//   cards    the shop opened with every topping card that has art → every card's art on screen (its still), then every
+//            moving card live (src/ui/cardArt.ts's go-live queue: `.cart.live`), the long tasks over the first 3 s and
+//            the longest; and each card's memory against its budget (CardSceneSpec.budget: its pieces, its still and
+//            its module caches after a loop of its live code; over it fails the run).
+//   yours    Your Toppings opened with every full-art (Legendary) card owned and scrolled through: what the cards hold
+//            (F.cartMemory: art, canvases, module caches) and Chrome's memory (every process's RSS, after a GC), then
+//            again with the window closed (the caches let go).
 //   --steps cards (or boot,locker,run,stage,cards) runs only those; --modes noCardArt measures the shop with every
 //   card its icon (as before the cards had art); --cards a,b,c deals those cards (up to 6; default the first six with
 //   art), e.g. a batch's Legendaries against the pilot's four.
@@ -15,13 +20,14 @@
 //
 //   node scripts/prebuild/measure.mjs [--modes packs,noPacks] [--steps …] [--cache-dir DIR] [--cdp-port N]
 
+import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { sleep, startChrome, startVite } from './harness.mjs';
 
 const argv = process.argv.slice(2);
 const arg = (n, d) => (argv.includes(`--${n}`) ? argv[argv.indexOf(`--${n}`) + 1] : d);
 const modes = String(arg('modes', 'packs,noPacks')).split(',');
-const steps = new Set(String(arg('steps', 'boot,locker,run,stage,cards')).split(','));
+const steps = new Set(String(arg('steps', 'boot,locker,run,stage,cards,yours')).split(','));
 /** The cards the shop deals for the cards step (default: the first six with art). */
 const dealt = arg('cards') ? String(arg('cards')).split(',') : null;
 let overBudget = 0;
@@ -32,6 +38,25 @@ const PAGE_HELPERS = `
   if (!window.__ltObs) { window.__ltObs = new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push([e.startTime, e.duration]); }); window.__ltObs.observe({ type: 'longtask', buffered: true }); }
   window.__ltSum = (a, b) => Math.round(window.__lt.filter(([t]) => t >= a && t <= b).reduce((n, [, d]) => n + d, 0));
 `;
+
+/** Chrome's memory: the RSS of its process and all its descendants (MB). */
+function rssMb(pid) {
+  const rows = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,rss='], { encoding: 'utf8' })
+    .trim()
+    .split('\n')
+    .map((l) => l.trim().split(/\s+/).map(Number));
+  const kids = new Map();
+  for (const [p, pp] of rows) kids.set(pp, [...(kids.get(pp) ?? []), p]);
+  const rss = new Map(rows.map(([p, , r]) => [p, r]));
+  let n = 0;
+  const todo = [pid];
+  while (todo.length) {
+    const p = todo.pop();
+    n += rss.get(p) ?? 0;
+    todo.push(...(kids.get(p) ?? []));
+  }
+  return Math.round(n / 1024);
+}
 
 const out = {};
 for (const mode of modes) {
@@ -48,13 +73,22 @@ for (const mode of modes) {
     await sleep(1500);
 
     // the shop with the topping cards that have art, cold: until every card's art shows, and its memory
-    const cards = !steps.has('cards') ? null : await tab.eval(`
+    if (steps.has('cards'))
+      await tab.eval(`
       await import('/src/content/art.ts');
+      F.startGame({ wave: 12, coins: 900, intros: false, seed: 1 });
+      for (let i = 0; i < 600 && !document.querySelector('.shop2 .cards .card'); i++) await new Promise((r) => setTimeout(r, 20));
+      await new Promise((r) => setTimeout(r, 1500));`, 120_000);
+    // (--profile: a CPU profile of the shop's 3 s, its functions by their own time)
+    if (steps.has('cards') && argv.includes('--profile')) {
+      await tab.send('Profiler.enable');
+      await tab.send('Profiler.setSamplingInterval', { interval: 200 });
+      await tab.send('Profiler.start');
+    }
+    const cards = !steps.has('cards') ? null : await tab.eval(`
       const { cardArtIds } = await import('/src/game/cardArt.ts');
       const { UPGRADE_BY_ID } = await import('/src/content/toppingData.ts');
       const ids = ${JSON.stringify(dealt)} ?? cardArtIds();
-      F.startGame({ wave: 12, coins: 900, intros: false, seed: 1 });
-      for (let i = 0; i < 600 && !document.querySelector('.shop2 .cards .card'); i++) await new Promise((r) => setTimeout(r, 20));
       const g = F.scene('Game');
       const t0 = performance.now();
       g.core.shop.cur.cards = ids.slice(0, 6).map((id) => UPGRADE_BY_ID[id]);
@@ -64,13 +98,84 @@ for (const mode of modes) {
       for (let i = 0; i < 1200 && !shown(); i++) await new Promise((r) => setTimeout(r, 10));
       const ms = Math.round(performance.now() - t0);
       const lt = __ltSum(t0, performance.now());
-      return { renderMs, ms, lt, cards: ids.length, memory: new URLSearchParams(location.search).has('noCardArt') ? [] : await F.cardArtMemory() };`, 120_000);
+      // then every moving card live (the go-live queue marks them .live; a build without it: none, so the 3 s)
+      const moving = () => document.querySelectorAll('.shop2 .cart:not(.m-still)').length;
+      const lived = () => document.querySelectorAll('.shop2 .cart.live').length >= moving();
+      for (let i = 0; i < 300 && !lived() && performance.now() - t0 < 3000; i++) await new Promise((r) => setTimeout(r, 10));
+      const liveMs = lived() ? Math.round(performance.now() - t0) : null;
+      while (performance.now() - t0 < 3000) await new Promise((r) => setTimeout(r, 50));
+      const inWin = window.__lt.filter(([t]) => t >= t0 && t <= t0 + 3000);
+      const lt3 = Math.round(inWin.reduce((n, [, d]) => n + d, 0));
+      const ltMax = Math.round(inWin.reduce((n, [, d]) => Math.max(n, d), 0));
+      const slices = F.cartGoLive ? await F.cartGoLive() : [];
+      return { renderMs, ms, lt, liveMs, lt3, ltMax, ltCount: inWin.length, slices, cards: ids.length, memory: new URLSearchParams(location.search).has('noCardArt') ? [] : await F.cardArtMemory() };`, 120_000);
+    if (steps.has('cards') && argv.includes('--profile')) {
+      const { profile } = (await tab.send('Profiler.stop')).result;
+      const self = new Map();
+      const dt = new Map(profile.nodes.map((n) => [n.id, 0]));
+      const ts = profile.timeDeltas;
+      profile.samples.forEach((id, i) => dt.set(id, dt.get(id) + (ts[i + 1] ?? 0) / 1000));
+      for (const n of profile.nodes) {
+        const cf = n.callFrame;
+        const key = `${cf.functionName || '(anon)'} ${cf.url.replace(/^.*\/src\//, 'src/').replace(/\?.*$/, '')}:${cf.lineNumber + 1}`;
+        self.set(key, (self.get(key) ?? 0) + dt.get(n.id));
+      }
+      const top = [...self].filter(([k]) => !/^\((idle|program|garbage collector)\)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 30);
+      console.log("[profile] the shop's 3 s, by own time:");
+      for (const [k, v] of top) console.log(`  ${v.toFixed(1).padStart(7)} ms  ${k}`);
+      console.log(`  (idle ${(self.get('(idle) :0') ?? 0).toFixed(0)} ms, GC ${(self.get('(garbage collector) :0') ?? 0).toFixed(0)} ms, program ${(self.get('(program) :0') ?? 0).toFixed(0)} ms)`);
+    }
     if (cards) {
       for (const c of cards.memory) {
         if (!c.ok) overBudget++;
-        console.log(`[cards] ${c.id}: ${(c.bytes / 1048576).toFixed(2)} MB in ${c.pieces} pieces, budget ${(c.budget / 1048576).toFixed(2)} MB${c.ok ? '' : ' OVER'}`);
+        console.log(`[cards] ${c.id}: ${(c.bytes / 1048576).toFixed(2)} MB in ${c.pieces} pieces${c.caches !== undefined ? ` (caches ${(c.caches / 1048576).toFixed(2)})` : ''}, budget ${(c.budget / 1048576).toFixed(2)} MB${c.ok ? '' : ' OVER'}`);
       }
-      console.log(`[cards] ${mode}: the shop drawn in ${cards.renderMs} ms, its art all on screen in ${cards.ms} ms (long tasks ${cards.lt} ms)`);
+      const by = {};
+      for (const x of cards.slices) (by[x.id] ??= []).push(`${x.what} ${x.ms}`);
+      for (const [id, l] of Object.entries(by)) console.log(`[cards] ${mode}: ${id} going live: ${l.join(', ')} ms`);
+      console.log(`[cards] ${mode}: the shop drawn in ${cards.renderMs} ms, its art all on screen in ${cards.ms} ms (long tasks ${cards.lt} ms), live in ${cards.liveMs ?? '?'} ms; over its first 3 s ${cards.ltCount} long tasks, ${cards.lt3} ms, the longest ${cards.ltMax} ms`);
+    }
+
+    // Your Toppings with every full-art card owned, scrolled through: the memory the cards hold, and Chrome's
+    const yours = !steps.has('yours') || mode === 'noCardArt' ? null : await (async () => {
+      const before = await tab.eval(`
+        await import('/src/content/art.ts');
+        const { cardArtIds, cardScene } = await import('/src/game/cardArt.ts');
+        const ids = cardArtIds().filter((id) => cardScene(id)?.frame === 'full');
+        window.__ytIds = ids;
+        F.startGame({ wave: 12, coins: 900, intros: false, seed: 1, upgrades: Object.fromEntries(ids.map((id) => [id, 1])) });
+        for (let i = 0; i < 600 && !document.querySelector('.shop2 .cards .card'); i++) await new Promise((r) => setTimeout(r, 20));
+        await new Promise((r) => setTimeout(r, 3000));
+        return { owned: ids.length };`, 120_000);
+      await tab.send('HeapProfiler.collectGarbage');
+      const shopRss = rssMb(browser.pid);
+      const open = await tab.eval(`
+        const b = [...document.querySelectorAll('button')].find((x) => /YOUR TOPPINGS/i.test(x.textContent));
+        b?.click();
+        await new Promise((r) => setTimeout(r, 1500));
+        const sc = document.querySelector('.yt-list');
+        for (let i = 0; sc && i < 200 && sc.scrollTop + sc.clientHeight < sc.scrollHeight - 2; i++) { sc.scrollTop += sc.clientHeight * 0.8; await new Promise((r) => setTimeout(r, 250)); }
+        await new Promise((r) => setTimeout(r, 1500));
+        if (sc) sc.scrollTop = 0;
+        await new Promise((r) => setTimeout(r, 2500));
+        return { view: sc?.classList.contains('yt-cards') ? 'cards' : 'rows', mem: F.cartMemory ? await F.cartMemory() : null };`, 120_000);
+      await tab.send('HeapProfiler.collectGarbage');
+      const openRss = rssMb(browser.pid);
+      const shut = await tab.eval(`
+        const { ui } = await import('/src/ui/ui.ts');
+        ui.close();
+        await new Promise((r) => setTimeout(r, 2500));
+        return { mem: F.cartMemory ? await F.cartMemory() : null };`, 60_000);
+      await tab.send('HeapProfiler.collectGarbage');
+      const shutRss = rssMb(browser.pid);
+      return { ...before, view: open.view, shopRss, openRss, shutRss, open: open.mem, shut: shut.mem };
+    })();
+    if (yours) {
+      const mb = (n) => (n / 1048576).toFixed(1);
+      const m = (x) => (x ? `cards ${x.cards}, art ${mb(x.art)} MB, canvases ${mb(x.canvases)} MB, caches ${mb(x.caches)} MB, ${x.live} live; ${mb(x.total)} MB in all` : 'n/a');
+      console.log(`[yours] ${mode}: ${yours.owned} full-art cards owned, Your Toppings as ${yours.view}: Chrome ${yours.shopRss} MB in the shop → ${yours.openRss} MB with Your Toppings open → ${yours.shutRss} MB closed`);
+      console.log(`[yours] ${mode}: open: ${m(yours.open)}`);
+      console.log(`[yours] ${mode}: closed: ${m(yours.shut)}`);
     }
 
     // the Peel Locker, cold
@@ -127,7 +232,7 @@ for (const mode of modes) {
       return { ms: Math.round(performance.now() - t0), ok: has(), lt: __ltSum(t0, performance.now()) };`, 120_000);
     const packs = await tab.eval('return await F.packs()');
     const errors = tab.logs.filter((l) => l.type === 'error' || l.type === 'exception').map((l) => l.text.slice(0, 200));
-    out[mode] = { boot, cards, locker, run, stage, fetchedMb: packs.mb, decodes: packs.decodes, decodeMs: packs.decodeMs, hits: packs.hits, misses: packs.misses, errors };
+    out[mode] = { boot, cards, yours, locker, run, stage, fetchedMb: packs.mb, decodes: packs.decodes, decodeMs: packs.decodeMs, hits: packs.hits, misses: packs.misses, errors };
     console.log(mode, JSON.stringify(out[mode]));
   } finally {
     await browser.close();

@@ -26,6 +26,9 @@ import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { footIn, pizzaSolid } from './cardBits';
 import { partyHat } from './cardKitchen';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('pizzaparty');
 
 const W = 560;
 const H = 600;
@@ -568,20 +571,20 @@ function seams(ctx: Ctx, t: number): void {
 
 /** The wave's light on the floor: its slopes facing the lamp brighter, away darker, a glint along the crest (soft
  *  light over the vinyl, worked out on a small grid and drawn up). */
-let shadeCv: [HTMLCanvasElement, Ctx] | null = null;
-let shadeImg: ImageData | null = null;
+const shadeCv = C.slot<[HTMLCanvasElement, Ctx]>();
+const shadeImg = C.slot<ImageData>();
 function waveLight(ctx: Ctx, t: number): void {
   const tau = t - T.hit;
   if (tau <= 0 || tau > 3.9) return;
   // (a coarse grid, drawn up smooth; its pixels kept from frame to frame)
   const gw = 72;
   const gh = 40;
-  if (!shadeCv) {
-    shadeCv = makeCanvas(gw, gh);
-    shadeImg = shadeCv[1].createImageData(gw, gh);
+  if (!shadeCv.v) {
+    shadeCv.v = makeCanvas(gw, gh);
+    shadeImg.v = shadeCv.v[1].createImageData(gw, gh);
   }
-  const [cv, cx] = shadeCv;
-  const img = shadeImg!;
+  const [cv, cx] = shadeCv.v;
+  const img = shadeImg.v!;
   const d = img.data;
   const y0 = BACK_Y;
   const y1 = SILL_Y;
@@ -617,7 +620,7 @@ const BALLOONS = [
   { X: -0.66, z: 1.26, r: 0.085, col: '#ffc21a' },
   { X: 0.72, z: 1.42, r: 0.095, col: '#3ab0e8' },
 ];
-const balloonCache = new Map<number, HTMLCanvasElement>();
+const balloonCache = C.map<number, HTMLCanvasElement>();
 function balloonImg(i: number): HTMLCanvasElement {
   const got = balloonCache.get(i);
   if (got) return got;
@@ -739,8 +742,13 @@ function sill(ctx: Ctx, r: () => number): void {
 // ——— the pies, their hats, Bob ———
 
 /** A pie painted once (its top in relief, its crust's edge), its hat apart. */
-const pieCache = new Map<string, HTMLCanvasElement>();
-function pieImg(id: string): HTMLCanvasElement {
+/** (Live, the pies come from their own sprites, decoded from the packs: their tops in relief cost up to 180 ms to paint,
+ *  too long for a slice of going live.) */
+type Img = CanvasImageSource & { width: number; height: number };
+const pieCache = C.map<string, Img>();
+const PIE_IDS = [...new Set(PIES.map((p) => p.id))];
+const PIE_BOX = { x: 0, y: 0, w: Math.ceil(PIE_W * 1.1), h: Math.ceil(PIE_W * 0.5) };
+function pieImg(id: string): Img {
   const got = pieCache.get(id);
   if (got) return got;
   const res = 2;
@@ -750,7 +758,7 @@ function pieImg(id: string): HTMLCanvasElement {
   pieCache.set(id, c);
   return c;
 }
-const hatCache = new Map<number, HTMLCanvasElement>();
+const hatCache = C.map<number, HTMLCanvasElement>();
 const HAT_H = 46;
 function hatImg(i: number): HTMLCanvasElement {
   const got = hatCache.get(i);
@@ -818,12 +826,14 @@ function drawPie(ctx: Ctx, i: number, t: number): void {
 
 /** Bob's foot, painted once a stance (his leg running up off the card), his sole's contact at (0, 0). */
 const BOB_W = 108;
-const bobCache = new Map<string, { img: HTMLCanvasElement; ox: number; oy: number }>();
+/** Texels a unit Bob is painted at: he's drawn at about his own size, so a texel a unit is all a card at full size shows. */
+const BOB_RES = 1;
+const bobCache = C.map<string, { img: HTMLCanvasElement; ox: number; oy: number }>();
 function bobImg(stomp: boolean): { img: HTMLCanvasElement; ox: number; oy: number } {
   const key = stomp ? 'stomp' : 'poised';
   const got = bobCache.get(key);
   if (got) return got;
-  const res = 2;
+  const res = BOB_RES;
   const cw = BOB_W * 1.6;
   const ch = 460;
   const [c, x] = makeCanvas(cw * res, ch * res);
@@ -844,21 +854,24 @@ function bobImg(stomp: boolean): { img: HTMLCanvasElement; ox: number; oy: numbe
   bobCache.set(key, out);
   return out;
 }
-/** A copy of an image that fades out upwards from its sole (at y `sole`, texels): a reflection shows only the foot. */
-const reflCache = new Map<HTMLCanvasElement, HTMLCanvasElement>();
-function reflOf(img: HTMLCanvasElement, sole: number): HTMLCanvasElement {
+/** A copy of an image's foot end that fades out upwards from its sole (at y `sole`, texels) over `fade` texels: a
+ *  reflection shows only the foot (cut to the rows it shows: `y0`, the first row it keeps). */
+const reflCache = C.map<HTMLCanvasElement, { c: HTMLCanvasElement; y0: number }>();
+function reflOf(img: HTMLCanvasElement, sole: number, fade: number): { c: HTMLCanvasElement; y0: number } {
   const got = reflCache.get(img);
   if (got) return got;
-  const [c, x] = makeCanvas(img.width, img.height);
-  x.drawImage(img, 0, 0);
+  const y0 = Math.max(0, Math.floor(sole - fade));
+  const [c, x] = makeCanvas(img.width, img.height - y0);
+  x.drawImage(img, 0, -y0);
   x.globalCompositeOperation = 'destination-in';
-  const g = x.createLinearGradient(0, sole - 200, 0, sole);
+  const g = x.createLinearGradient(0, sole - fade - y0, 0, sole - y0);
   g.addColorStop(0, rgba('#000000', 0));
   g.addColorStop(1, rgba('#000000', 1));
   x.fillStyle = g;
   x.fillRect(0, 0, c.width, c.height);
-  reflCache.set(img, c);
-  return c;
+  const out = { c, y0 };
+  reflCache.set(img, out);
+  return out;
 }
 function drawBob(ctx: Ctx, t: number, refl: boolean): void {
   const s = bobAt(t);
@@ -875,8 +888,8 @@ function drawBob(ctx: Ctx, t: number, refl: boolean): void {
     ctx.translate(x, fy + (fy - top) + s.y);
     ctx.scale(1 - s.stretch * 0.03, -sy);
     ctx.globalAlpha = 0.16;
-    const rf = reflOf(im.img, im.oy * 2);
-    ctx.drawImage(rf, -im.ox, -im.oy, im.img.width / 2, im.img.height / 2);
+    const rf = reflOf(im.img, im.oy * BOB_RES, 100 * BOB_RES);
+    ctx.drawImage(rf.c, -im.ox, -im.oy + rf.y0 / BOB_RES, rf.c.width / BOB_RES, rf.c.height / BOB_RES);
     ctx.restore();
     return;
   }
@@ -889,7 +902,7 @@ function drawBob(ctx: Ctx, t: number, refl: boolean): void {
   ctx.save();
   ctx.translate(x, top - s.y);
   ctx.scale(1 - s.stretch * 0.03, sy);
-  ctx.drawImage(im.img, -im.ox, -im.oy, im.img.width / 2, im.img.height / 2);
+  ctx.drawImage(im.img, -im.ox, -im.oy, im.img.width / BOB_RES, im.img.height / BOB_RES);
   ctx.restore();
 }
 
@@ -956,17 +969,17 @@ function moment(ctx: Ctx, t: number, still = false): void {
 
 // ——— the card ———
 
-let upperCv: HTMLCanvasElement | null = null;
+const upperCv = C.slot<HTMLCanvasElement>();
 /** Everything over the floor on a canvas of its own (for the floor's reflection; let go once painted). */
 function upperImg(): HTMLCanvasElement {
-  if (upperCv) return upperCv;
+  if (upperCv.v) return upperCv.v;
   const [c, x] = makeCanvas(W, Math.ceil(BACK_Y));
   sky(x, rng(11));
   garden(x, rng(12));
   lights(x);
   castleBack(x);
   pillars(x);
-  upperCv = c;
+  upperCv.v = c;
   return c;
 }
 
@@ -975,7 +988,9 @@ export const PIZZA_PARTY_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 280, y: 214, r: 100 },
-  budget: 5.25 * 1048576,
+  // (5.5: Bob's two stances and their reflections, the hats and balloons its live code paints, 1.3 MB, counted
+  // since run 10)
+  budget: 5.5 * 1048576,
   layers: [
     { id: 'sky', depth: 1, box: { x: 0, y: 0, w: W, h: HOR + 60 }, draw: (ctx, r) => sky(ctx, r) },
     { id: 'garden', depth: 0.85, box: { x: 0, y: 0, w: W, h: BACK_Y + 4 }, draw: (ctx, r) => blurred(ctx, 1.6, (g) => garden(g, r)) },
@@ -1004,7 +1019,7 @@ export const PIZZA_PARTY_CARD: CardSceneSpec = {
     },
     {
       // the stomp, for the still (the live drawing replaces it)
-      id: 'moment',
+      id: 'moment', stillOnly: true,
       depth: 0.4,
       motion: 'sprite',
       box: { x: 0, y: -40, w: W, h: SILL_Y + 40 },
@@ -1016,10 +1031,12 @@ export const PIZZA_PARTY_CARD: CardSceneSpec = {
         floor(ctx, T.hit + 0.36);
         floorReflection(ctx, upperImg());
         ctx.restore();
-        upperCv = null;
+        upperCv.v = null;
         moment(ctx, 0, true);
       },
     },
+    // each pie painted apart for the live code (it draws them where the wave has them)
+    ...PIE_IDS.map((id) => ({ id: `pie-${id}`, depth: 0.4, motion: 'sprite' as const, liveOnly: true, box: PIE_BOX, draw: (ctx: Ctx) => ctx.drawImage(pieImg(id), PIE_BOX.x, PIE_BOX.y, PIE_BOX.w, PIE_BOX.h) })),
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.1, '#ffb8a0', 0.08, SPLIT),
@@ -1033,14 +1050,23 @@ registerCardScene(PIZZA_PARTY_CARD, (k) => {
   const strings = k.sprite('lights');
   strings.pivot = [W / 2, 20];
   castle.pivot = [W / 2, BACK_Y];
-  // (painted now, when it goes live, rather than on the first frame they show)
-  PIES.forEach((p, i) => (pieImg(p.id), hatImg(i)));
-  bobImg(false);
-  bobImg(true);
-  BALLOONS.forEach((_, i) => balloonImg(i));
   let t = 0;
   return {
     loop: LOOP,
+    // (what it paints for itself, a slice at a time in idle moments before it first moves: src/ui/cardArt.ts)
+    *prepare() {
+      for (let i = 0; i < PIES.length; i++) {
+        // (its pie: its own sprite, decoded)
+        pieCache.set(PIES[i].id, k.image(`pie-${PIES[i].id}`).img as Img);
+        hatImg(i);
+        yield;
+      }
+      bobImg(false);
+      yield;
+      bobImg(true);
+      yield;
+      for (let i = 0; i < BALLOONS.length; i++) balloonImg(i);
+    },
     update(_dt, time) {
       still.visible = k.calm;
       t = ((time % LOOP) + LOOP) % LOOP;

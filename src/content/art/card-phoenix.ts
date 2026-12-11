@@ -26,6 +26,9 @@ import { STANCES, drawFigure } from '../../art/style/figure';
 import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { H, W } from './cardSky';
+import { cardCache } from '../../art/scene/cardCache';
+
+const C = cardCache('phoenix');
 
 const LOOP = 8;
 /** Eye level: we're down in the ash, so the ground beyond the pit is at our eyes. */
@@ -88,7 +91,7 @@ const fbox = (f: Stander) => ({ x: Math.round(f.x - f.w * 0.95), y: Math.round(f
 /** A foot towering over us: the roster's own foot front-on, its leg rising into the dark, lit from below by the fire
  *  in the pit (a hot rim on the side towards it, the light up its front fading with height), the night's blue on its
  *  far side. */
-const footCache = new Map<string, HTMLCanvasElement>();
+const footCache = C.map<string, HTMLCanvasElement>();
 function footImg(f: Stander): HTMLCanvasElement {
   const got = footCache.get(f.id);
   if (got) return got;
@@ -164,9 +167,9 @@ function footImg(f: Stander): HTMLCanvasElement {
 }
 
 /** The heap: a foot of grey ash, its form slumped, its cracks glowing (its picture and its embers apart, to pulse). */
-let heapCache: { ash: HTMLCanvasElement; embers: HTMLCanvasElement } | null = null;
+const heapCache = C.slot<{ ash: HTMLCanvasElement; embers: HTMLCanvasElement }>();
 function heapImgs(): { ash: HTMLCanvasElement; embers: HTMLCanvasElement } {
-  if (heapCache) return heapCache;
+  if (heapCache.v) return heapCache.v;
   const w = HEAP.w;
   const [c, x] = makeCanvas(w * 1.6, w * 1.3);
   drawFigure(x, 'bob', STANCES.stomp, w * 0.8, w * 1.22, w, { leg: w * 0.5 });
@@ -188,8 +191,8 @@ function heapImgs(): { ash: HTMLCanvasElement; embers: HTMLCanvasElement } {
   ag.addColorStop(1, 'rgba(40,30,26,0.1)');
   ax.fillStyle = ag;
   ax.fillRect(0, 0, c.width, c.height);
-  heapCache = { ash: a, embers: ch.embers as HTMLCanvasElement };
-  return heapCache;
+  heapCache.v = { ash: a, embers: ch.embers as HTMLCanvasElement };
+  return heapCache.v;
 }
 const heapBox = () => ({ x: HEAP.x - HEAP.w * 0.8, y: HEAP.y - HEAP.w * 1.22, w: HEAP.w * 1.6, h: HEAP.w * 1.3 });
 
@@ -197,9 +200,9 @@ const heapBox = () => ({ x: HEAP.x - HEAP.w * 0.8, y: HEAP.y - HEAP.w * 1.22, w:
 
 const SPAN = 150;
 /** A wing of flame (the right one: the left is it mirrored), painted once round its shoulder at (0, 0). */
-let wingCache: { img: HTMLCanvasElement; ox: number; oy: number } | null = null;
+const wingCache = C.slot<{ img: HTMLCanvasElement; ox: number; oy: number }>();
 function wingImg(): { img: HTMLCanvasElement; ox: number; oy: number } {
-  if (wingCache) return wingCache;
+  if (wingCache.v) return wingCache.v;
   const ox = SPAN * 0.25;
   const oy = SPAN * 1.25;
   const [c, x] = makeCanvas(SPAN * 1.95, SPAN * 1.85);
@@ -228,16 +231,16 @@ function wingImg(): { img: HTMLCanvasElement; ox: number; oy: number } {
     flameShape(x, 0, 0, 10 + (1 - u) * 6, 24 + r() * 18, FIRE, 0);
     x.restore();
   }
-  wingCache = { img: c, ox, oy };
-  return wingCache;
+  wingCache.v = { img: c, ox, oy };
+  return wingCache.v;
 }
 
 /** Its body, painted once round its middle at (0, 0): a bird of flame seen from below and in front, its breast a
  *  blaze of flame feathers, its head up with a hooked beak and a white-hot eye, a crest of three plumes. */
-let bodyCache: HTMLCanvasElement | null = null;
+const bodyCache = C.slot<HTMLCanvasElement>();
 const BODY = { w: 120, h: 190 };
 function bodyImg(): HTMLCanvasElement {
-  if (bodyCache) return bodyCache;
+  if (bodyCache.v) return bodyCache.v;
   const [c, x] = makeCanvas(BODY.w, BODY.h);
   x.translate(BODY.w / 2, BODY.h * 0.55);
   const body = new Path2D();
@@ -305,7 +308,7 @@ function bodyImg(): HTMLCanvasElement {
     x.ellipse(s * 8, -63, 3.2, 2.2, s * 0.3, 0, Math.PI * 2);
     x.fill();
   }
-  bodyCache = c;
+  bodyCache.v = c;
   return c;
 }
 
@@ -639,7 +642,7 @@ export const PHOENIX_CARD: CardSceneSpec = {
     { id: 'pines', depth: 0.8, box: { x: 0, y: 0, w: W, h: EYE + 20 }, draw: (ctx, r) => pines(ctx, r) },
     {
       // the still's moment (reduced motion; live, the top drawing plays it)
-      id: 'moment',
+      id: 'moment', stillOnly: true,
       depth: 0.5,
       motion: 'sprite',
       box: { x: 0, y: 0, w: W, h: EYE + 40 },
@@ -653,7 +656,7 @@ export const PHOENIX_CARD: CardSceneSpec = {
         pit(ctx, r);
       },
     },
-    { id: 'heapStill', depth: 0.3, motion: 'sprite', box: { x: 130, y: EYE - 140, w: 304, h: 250 }, draw: (ctx) => heap(ctx, { glow: 0.9, broken: 1, back: 0.62 }, null) },
+    { id: 'heapStill', stillOnly: true, depth: 0.3, motion: 'sprite', box: { x: 130, y: EYE - 140, w: 304, h: 250 }, draw: (ctx) => heap(ctx, { glow: 0.9, broken: 1, back: 0.62 }, null) },
     ...FEET.map((f) => ({ id: `f-${f.id}`, depth: 0.5, motion: 'sprite' as const, liveOnly: true, box: { x: 0, y: 0, w: fbox(f).w, h: fbox(f).h }, draw: (ctx: Ctx) => ctx.drawImage(footImg(f), 0, 0) })),
     { id: 'fx', motion: 'top', draw() {} },
   ],

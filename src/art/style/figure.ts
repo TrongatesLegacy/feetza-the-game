@@ -8,6 +8,7 @@ import { FOOT_FRAME, drawFoot, styledCanvas } from '../feetArt';
 import { type Ctx, makeCanvas } from '../util';
 import { type Pose, pose } from './kit';
 import { styleFor } from './registry';
+import { cardCache } from '../scene/cardCache';
 
 export interface Stance {
   /** The toes (the rig's pose). */
@@ -51,7 +52,9 @@ export interface Figure {
   s: number;
 }
 
-const made = new Map<string, Figure>();
+/** (Kept with the topping cards' shared caches, src/art/scene/cardCache.ts: let go when no card moves and after a card
+ *  is painted; made again when next wanted.) */
+const made = cardCache('shared').map<string, Figure>();
 
 /**
  * A foot and `leg` design units of its leg, at a pose, `s` texels per design unit (the foot is about 220 units wide
