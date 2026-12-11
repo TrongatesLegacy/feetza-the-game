@@ -156,3 +156,28 @@ export async function feetSheet(only?: string[]): Promise<HTMLCanvasElement> {
   });
   return out;
 }
+
+/** `sheet:stills`: the stills of some cards side by side (a run's before and after sheets), each 280 × 300. */
+export async function stillsSheet(only: string[]): Promise<HTMLCanvasElement> {
+  const ids = only.filter((id) => cardScene(id));
+  const cw = 280;
+  const ch = 300;
+  const cols = Math.min(ids.length, 4);
+  const out = document.createElement('canvas');
+  out.width = cols * (cw + 12) + 12;
+  out.height = Math.ceil(ids.length / cols) * (ch + 32) + 12;
+  const x = out.getContext('2d')!;
+  x.fillStyle = '#120a06';
+  x.fillRect(0, 0, out.width, out.height);
+  x.font = '14px system-ui, sans-serif';
+  for (let i = 0; i < ids.length; i++) {
+    const { c } = await stillOf(ids[i], false);
+    letCachesGo(ids[i]);
+    const ox = 12 + (i % cols) * (cw + 12);
+    const oy = 12 + Math.floor(i / cols) * (ch + 32);
+    x.fillStyle = '#ffd84a';
+    x.fillText(UPGRADE_BY_ID[ids[i]]?.name ?? ids[i], ox, oy + 14);
+    x.drawImage(c, ox, oy + 20, cw, ch);
+  }
+  return out;
+}

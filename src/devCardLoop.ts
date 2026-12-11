@@ -77,6 +77,10 @@ function montage(frames: { c: HTMLCanvasElement; label: string; hot?: boolean }[
 async function runSheet(): Promise<Record<string, unknown>> {
   await import('./content/style');
   await import('./content/art');
+  if (id === 'sheet:stills') {
+    const { stillsSheet } = await import('./devFeetSheet');
+    return { still: png(await stillsSheet(q.get('only')?.split(',') ?? [])), lines: [] };
+  }
   if (id === 'sheet:feet') {
     const { feetSheet } = await import('./devFeetSheet');
     const t = performance.now();
