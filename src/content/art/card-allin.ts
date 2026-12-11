@@ -727,7 +727,7 @@ export const ALL_IN_CARD: CardSceneSpec = {
   id: 'allin',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 290, y: 200, r: 116 },
+  focus: { x: 272, y: 192, r: 112 },
   budget: 4.75 * 1048576,
   layers: [
     { id: 'sky', depth: 1, box: { x: 0, y: 0, w: W, h: WY + 4 }, draw: (ctx, r) => sky(ctx, r) },

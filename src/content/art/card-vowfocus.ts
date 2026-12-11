@@ -964,7 +964,7 @@ export const VOW_FOCUS_CARD: CardSceneSpec = {
   id: 'vowfocus',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 282, y: 208, r: 112 },
+  focus: { x: 278, y: 222, r: 112 },
   budget: 4.75 * 1048576,
   layers: [
     { id: 'sky', depth: 1, box: { x: 0, y: 0, w: W, h: HZ + 4 }, draw: (ctx, r) => sky(ctx, r) },

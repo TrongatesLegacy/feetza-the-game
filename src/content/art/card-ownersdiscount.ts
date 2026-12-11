@@ -118,7 +118,7 @@ function sunCut(ctx: Ctx): void {
   wedgePath(sx, R, R, R * 1.6, -Math.PI / 2, 0);
   sx.fill();
   sx.globalCompositeOperation = 'source-atop';
-  sx.strokeStyle = rgba('#fffaf0', 0.9);
+  sx.strokeStyle = rgba('#fffaf0', 0.5);
   sx.lineWidth = 2.4;
   sx.beginPath();
   sx.moveTo(R, 0);
