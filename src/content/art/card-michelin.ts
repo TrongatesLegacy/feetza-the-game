@@ -456,9 +456,11 @@ function footWarm(which: Which): HTMLCanvasElement {
 
 // ——— the timeline ———
 
-const T = { open: 0.7, wide: 2.5, enter: 1.7, hover: 3.2, dip: 3.75, lift: 3.95, slam: 4.25, shut: 4.42, free: 4.95, gone: 5.6, burp: 5.45 };
+const T = { open: -1.4, wide: 1.7, enter: 1.7, hover: 3.2, dip: 3.75, lift: 3.95, slam: 4.25, shut: 4.42, free: 4.95, gone: 5.6, burp: 5.45 };
 /** How open the lid is (0 shut … 1 wide, a touch over in the anticipation; a rebound after the slam). */
 function openAt(t: number): number {
+  // (it starts opening again before the loop comes round: shut only from the snap to the chuckle)
+  if (t >= LOOP + T.open) return sstep(LOOP + T.open, LOOP + T.wide, t);
   if (t < T.lift) return sstep(T.open, T.wide, t) - (t > T.dip ? 0.05 * Math.sin(((t - T.dip) / (T.lift - T.dip)) * Math.PI) : 0);
   if (t < T.slam) return 1 + 0.14 * sstep(T.lift, T.slam - 0.04, t);
   if (t < T.shut) {
@@ -1048,7 +1050,7 @@ const SHOAL = Array.from({ length: 22 }, (_, i) => {
 });
 /** Where the shoal's middle is, how much they look at the star, how scattered. */
 function shoalAt(t: number): { x: number; y: number; look: number; scatter: number } {
-  const lookK = sstep(T.open + 0.4, T.wide, t) * (1 - sstep(T.slam, T.slam + 0.3, t));
+  const lookK = t >= LOOP + T.open + 0.4 ? sstep(LOOP + T.open + 0.4, LOOP + T.wide, t) : sstep(T.open + 0.4, T.wide, t) * (1 - sstep(T.slam, T.slam + 0.3, t));
   const scatter = sstep(T.slam - 0.05, T.slam + 0.25, t) * (1 - sstep(T.slam + 0.8, 7.4, t));
   // (circling slowly off to the right; drawn in towards the star while it shows; one lap a loop)
   const a = (t / LOOP) * Math.PI * 2;
