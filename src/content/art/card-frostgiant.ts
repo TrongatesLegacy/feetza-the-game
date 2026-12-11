@@ -379,8 +379,8 @@ function mountain(ctx: Ctx, r: () => number): void {
   });
   // the brows' snow: a cornice heaped along each crest, overhanging a little, lit by the moon on top, blue under its lip
   for (const [ax, ay, bx, by] of [
-    [136, 116, 264, 134],
-    [428, 116, 300, 134],
+    [160, 122, 262, 134],
+    [404, 122, 302, 134],
   ]) {
     ctx.save();
     ctx.lineCap = 'round';
@@ -545,8 +545,8 @@ function faceHeight(x: number, y: number): number {
   // light, one in shade), snow lying on their upper faces
   for (const [ax, ay, bx, by, a, w] of SPURS) h += a * spur(x, y, ax, ay, bx, by, w);
   // the brows: sharp ridges angled down to the middle, overhanging the eyes, snow along their tops
-  h += 22 * spur(x, y, 136, 116, 264, 134, 11);
-  h += 22 * spur(x, y, 428, 116, 300, 134, 11);
+  h += 22 * spur(x, y, 160, 122, 262, 134, 11);
+  h += 22 * spur(x, y, 404, 122, 302, 134, 11);
   // the eyes' hollows under them
   for (const [ex, ey] of EYES) h -= 30 * gauss(x, y, ex, ey + 2, 48, 18);
   // the nose: a ridge down between them, broadening
@@ -737,7 +737,7 @@ function front(ctx: Ctx, puffs: HTMLCanvasElement[], y: number, a: number, after
   // (its body: a band of frost behind the crest)
   const bg = ctx.createLinearGradient(0, y - s * 0.9, 0, y + s * 0.4);
   bg.addColorStop(0, rgba('#f4fbff', 0));
-  bg.addColorStop(0.55, rgba('#f4fbff', 0.38 * a));
+  bg.addColorStop(0.55, rgba('#f4fbff', 0.3 * a));
   bg.addColorStop(0.75, rgba('#ffffff', 0.6 * a));
   bg.addColorStop(1, rgba('#ffffff', 0));
   ctx.fillStyle = bg;
@@ -747,7 +747,7 @@ function front(ctx: Ctx, puffs: HTMLCanvasElement[], y: number, a: number, after
     const x = -s * 0.4 + i * s * 0.4 + ((i * 37) % 11) * 0.8;
     const roll = Math.sin(t * 6 + i * 1.7);
     const ss = s * (0.85 + (0.35 * ((i * 13) % 7)) / 6);
-    ctx.globalAlpha = a * (0.5 + 0.2 * roll);
+    ctx.globalAlpha = a * (0.42 + 0.18 * roll);
     ctx.drawImage(puffs[i % puffs.length], x - ss / 2, y - ss * 0.8 + roll * s * 0.05, ss, ss * 0.8);
     // (spray thrown up ahead of it)
     ctx.globalAlpha = a * 0.35;
@@ -774,7 +774,7 @@ function hopper(ctx: Ctx, f: Hopper, img: HTMLCanvasElement, iced: HTMLCanvasEle
   const kr = 1 / (1 + s.lift / (f.w * 0.5));
   ctx.save();
   ctx.globalAlpha *= 0.16 * kr;
-  ctx.translate(0, (f.y + f.w * 0.06) * 2 + s.lift * 2);
+  ctx.translate(0, (f.y + f.w * 0.12) * 1.7);
   ctx.scale(1, -0.7);
   ctx.drawImage(s.ice > 0.5 ? iced : img, f.x - b.w / 2, f.y + f.w * 0.12 - b.h - s.lift, b.w, b.h);
   ctx.restore();
@@ -827,9 +827,8 @@ const flake = (c: CanvasRenderingContext2D, s: number) => {
 
 /** The still: the eyes open, the front gone by, every foot frozen where it was, hanging in the mist. */
 function stillMoment(ctx: Ctx): void {
-  const puffs = billows('#e6f4ff', true);
   eyes(ctx, 0.9, 0);
-  front(ctx, puffs, 430, 0, 0.75, 0);
+  front(ctx, [], 430, 0, 0.75, 0);
   FEET.forEach((f, i) => hopper(ctx, f, footImg(f), iceImg(f), { lift: hopAt(f, FREEZE[i]), ice: 1, shatter: 0 }));
 }
 
@@ -852,7 +851,7 @@ export const FROSTGIANT_CARD: CardSceneSpec = {
       id: 'moment',
       depth: 0.45,
       motion: 'sprite',
-      box: { x: 0, y: 100, w: W, h: 340 },
+      box: { x: 0, y: 60, w: W, h: 380 },
       draw: (ctx) => stillMoment(ctx),
     },
     ...FEET.flatMap((f) => [

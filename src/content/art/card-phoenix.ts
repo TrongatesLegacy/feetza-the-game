@@ -19,8 +19,7 @@ import { billows } from '../../art/scene/fx';
 import { SPLIT, glowAt, glowFast } from '../../art/scene/kit';
 import { fireWing } from '../../art/scene/divine';
 import { flameShape } from '../../art/scene/props';
-import { stars } from '../../art/scene/sky';
-import { skyFill } from '../../art/scene/sky';
+import { skyFill, stars } from '../../art/scene/sky';
 import { charOf, crumbler, rimLit } from '../../art/scene/burn';
 import { crag } from '../../art/scene/world';
 import { STANCES, drawFigure } from '../../art/style/figure';
@@ -34,7 +33,7 @@ const EYE = 362;
 /** The heap of ash in the middle of the pit (its foot on the ash) and its size. */
 const HEAP = { x: 282, y: 394, w: 124 };
 /** Where the phoenix hangs at its full size, and its size then. */
-const BIRD = { x: 282, y: 196, s: 1 };
+const BIRD = { x: 282, y: 172 };
 const FIRE: [string, string, string] = ['#d8301a', '#ff8a1c', '#ffe27a'];
 
 // ——— the timeline ———
@@ -44,11 +43,11 @@ const sstep = (a: number, b: number, x: number) => {
   const t = sat((x - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
-const T = { crack: 1.3, hatch: 2.3, grown: 3.7, burst: 3.9, fade: 6.1, gone: 7.0, settle: 6.6 };
+const T = { crack: 1.3, hatch: 2.3, grown: 3.7, burst: 3.9, fade: 6.1, settle: 6.6, gone: 7.0 };
 /** The heap's crack glow (0…1), how far it's broken (0…1: the crumbler's progress) and how much of it is back. */
 const heapAt = (t: number) => ({
-  glow: 0.35 + 0.65 * sstep(T.crack, T.hatch, t) * (1 - sstep(T.hatch + 0.2, T.hatch + 0.8, t)) + 0.15 * Math.sin((t / LOOP) * Math.PI * 2 * 4),
-  broken: sstep(T.hatch, T.hatch + 1.0, t) * (t < T.settle ? 1 : 0),
+  glow: Math.min(1, 0.35 + 0.65 * sstep(T.crack, T.hatch, t) * (1 - sstep(T.hatch + 0.2, T.hatch + 0.8, t)) + 0.15 * Math.sin((t / LOOP) * Math.PI * 2 * 4)),
+  broken: sstep(T.hatch, T.hatch + 1.0, t),
   back: sstep(T.settle, LOOP, t),
 });
 /** The bird: how big (0…1), how high (0 at the heap … 1 where it hangs), how wide its wings (0 folded … 1 spread), its
@@ -312,7 +311,7 @@ function bodyImg(): HTMLCanvasElement {
 
 /** The phoenix at its moment: its glow, its tail of fire streaming down into the pit, its wings (open by `spread`,
  *  beating), its body. */
-function phoenix(ctx: Ctx, b: ReturnType<typeof birdAt>, puffs: HTMLCanvasElement[], t: number): void {
+function phoenix(ctx: Ctx, b: ReturnType<typeof birdAt>, puffs: HTMLCanvasElement[], t: number, floor: boolean): void {
   if (b.vis <= 0.01) return;
   const x = BIRD.x;
   const y = HEAP.y - 60 + (BIRD.y - (HEAP.y - 60)) * b.rise;
@@ -322,7 +321,7 @@ function phoenix(ctx: Ctx, b: ReturnType<typeof birdAt>, puffs: HTMLCanvasElemen
   ctx.globalCompositeOperation = 'lighter';
   glowFast(ctx, x, y, 170 * s, '#ff7a1a', 0.5 + b.flash * 0.4);
   // (its light on the pit, the ash and the stones under it)
-  glowFast(ctx, x, EYE + 20, 230 * s, '#ff8a3a', 0.28 + b.flash * 0.2);
+  if (floor) glowFast(ctx, x, EYE + 20, 230 * s, '#ff8a3a', 0.28 + b.flash * 0.2);
   glowFast(ctx, x, y - 20 * s, 70 * s, '#ffe8a0', 0.4 + b.flash * 0.5);
   // its tail: billows of fire streaming down from it into the pit
   for (let i = 0; i < 9; i++) {
@@ -570,11 +569,11 @@ function pit(ctx: Ctx, r: () => number): void {
 function heap(ctx: Ctx, h: ReturnType<typeof heapAt>, crumble: { draw(ctx: Ctx, box: { x: number; y: number; w: number; h: number }, k: number): void } | null): void {
   const { ash, embers } = heapImgs();
   const b = heapBox();
-  if (h.broken > 0 && h.broken < 1 && crumble) crumble.draw(ctx, b, h.broken);
+  if (h.back <= 0 && h.broken > 0 && h.broken < 1 && crumble) crumble.draw(ctx, b, h.broken);
   else if (h.broken <= 0 || h.back > 0) {
-    const a = h.broken <= 0 ? 1 : Math.min(1, h.back * 2);
+    const a = h.back > 0 ? Math.min(1, h.back * 2) : 1;
     // (settling back: rising out of the ash from the bottom)
-    const rows = ash.height * (h.broken <= 0 ? 1 : h.back);
+    const rows = ash.height * (h.back > 0 ? h.back : 1);
     ctx.save();
     ctx.globalAlpha *= a;
     if (rows < ash.height) {
@@ -615,7 +614,7 @@ function stillMoment(ctx: Ctx): void {
   const t = T.burst + 0.45;
   const puffs = billows('#ff9a3a');
   FEET.forEach((f) => stander(ctx, f, footImg(f), 0.7, 0.6, t));
-  phoenix(ctx, { ...birdAt(t), flash: 0.25, beat: 0 }, puffs, t);
+  phoenix(ctx, { ...birdAt(t), flash: 0.25, beat: 0 }, puffs, t, false);
   // the feathers caught in the air on their way
   for (const f of FEET) {
     const [tx, ty] = toeAt(f);
@@ -632,7 +631,7 @@ export const PHOENIX_CARD: CardSceneSpec = {
   id: 'phoenix',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: BIRD.x, y: 200, r: 118 },
+  focus: { x: BIRD.x, y: 186, r: 106 },
   budget: 5.75 * 1048576,
   textures: ['stone'],
   layers: [
@@ -654,7 +653,7 @@ export const PHOENIX_CARD: CardSceneSpec = {
         pit(ctx, r);
       },
     },
-    { id: 'heapStill', depth: 0.3, motion: 'sprite', box: { x: 0, y: EYE - 140, w: W, h: 160 }, draw: (ctx) => heap(ctx, { glow: 0.9, broken: 1, back: 0.62 }, null) },
+    { id: 'heapStill', depth: 0.3, motion: 'sprite', box: { x: 130, y: EYE - 140, w: 304, h: 250 }, draw: (ctx) => heap(ctx, { glow: 0.9, broken: 1, back: 0.62 }, null) },
     ...FEET.map((f) => ({ id: `f-${f.id}`, depth: 0.5, motion: 'sprite' as const, liveOnly: true, box: { x: 0, y: 0, w: fbox(f).w, h: fbox(f).h }, draw: (ctx: Ctx) => ctx.drawImage(footImg(f), 0, 0) })),
     { id: 'fx', motion: 'top', draw() {} },
   ],
@@ -699,7 +698,7 @@ registerCardScene(PHOENIX_CARD, (k) => {
       ctx.save();
       ctx.translate(...k.shift(0.3));
       heap(ctx, heapAt(t), crumble);
-      phoenix(ctx, birdAt(t), puffs, t);
+      phoenix(ctx, birdAt(t), puffs, t, true);
       feathers(ctx, t);
       embers.draw(ctx, t);
       ctx.restore();

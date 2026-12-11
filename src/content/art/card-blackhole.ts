@@ -28,7 +28,7 @@ const LOOP = 9;
 /** The black hole: its centre and its shadow's radius; its disc's tilt and turn. */
 const HOLE = { x: 286, y: 164, r: 62, tilt: 0.26, rot: -0.1 };
 /** The hole's own piece: the disc and its lensed far side (its glow is the sky's). */
-const HOLE_BOX = { x: HOLE.x - 196, y: HOLE.y - 112, w: 392, h: 190 };
+const HOLE_BOX = { x: HOLE.x - 196, y: HOLE.y - 112, w: 392, h: 204 };
 
 // ——— the feet ———
 
@@ -58,6 +58,8 @@ const STUNNED = [
 /** Each foot's picture (its sprite): the roster's own foot, front-on, its leg fading up, lit by the disc's fire from
  *  the hole's side (a hot rim) and by starlight from the other (cool). */
 const FOOT_H = 1.7;
+/** A foot picture's box for its width (worked out, not painted: the packs needn't paint the feet to know it). */
+const footBox = (w: number) => ({ x: 0, y: 0, w: Math.round(w * 1.6), h: Math.round(w * FOOT_H) });
 const footCache = new Map<string, HTMLCanvasElement>();
 function footImg(id: string, w: number, from: [number, number]): HTMLCanvasElement {
   const key = `${id}:${w}:${from[0]}:${from[1]}`;
@@ -112,16 +114,16 @@ const sstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** How far round the disc a faller's toes have gone by k (radians from where it started): slow far out, faster as it
- *  falls; the toes, last to go, reach the inner edge at the end. */
 /** How far round it goes in all: a turn and a tenth. Each starts where it ends beside or over the hole (the far side's
  *  bent up over the shadow), so a noodle burns out on the bright ring and never across the dark. */
-const turnOf = (_f: Faller) => Math.PI * 2.2;
-const turnAt = (f: Faller, k: number) => turnOf(f) * sat(Math.max(0, k) / 0.97) ** 2.2;
+const TURN = Math.PI * 2.2;
+/** How far round the disc a faller's toes have gone by k (radians from where it started): slow far out, faster as it
+ *  falls; the toes, last to go, reach the inner edge at the end. */
+const turnAt = (_f: Faller, k: number) => TURN * sat(Math.max(0, k) / 0.97) ** 2.2;
 /** The disc's inner edge, where a noodle burns out (its radius over the shadow's). */
 const INNER = 1.42;
 /** How fast a faller's spiral closes: from where it starts to the disc's inner edge over its whole turn. */
-const fallOf = (f: Faller) => Math.log(f.r0 / (HOLE.r * INNER)) / turnOf(f);
+const fallOf = (f: Faller) => Math.log(f.r0 / (HOLE.r * INNER)) / TURN;
 
 type P = [number, number];
 
@@ -235,7 +237,7 @@ const cutAt = (k: number) => 0.55 * sstep(0.22, 0.42, k) + 0.25 * sstep(0.42, 0.
 function faller(ctx: Ctx, f: Faller, k: number, img: HTMLCanvasElement, sparks: boolean): void {
   if (k <= 0 || k >= 0.985) return;
   const look = lookOf(img);
-  const aEnd = f.a0 + turnOf(f);
+  const aEnd = f.a0 + TURN;
   const appear = sstep(0, 0.07, k);
   // (turning leg first to the hole, and onto the spiral)
   const turn = sstep(0.08, 0.3, k);
@@ -252,6 +254,7 @@ function faller(ctx: Ctx, f: Faller, k: number, img: HTMLCanvasElement, sparks: 
   ctx.globalAlpha *= appear * (1 - sstep(0.95, 0.985, k));
   ctx.beginPath();
   ctx.rect(0, 0, W, H);
+  ctx.moveTo(HOLE.x + HOLE.r * 1.02, HOLE.y);
   ctx.arc(HOLE.x, HOLE.y, HOLE.r * 1.02, 0, Math.PI * 2);
   ctx.clip('evenodd');
   // the stump's axis: from its toes on the spiral to where the spiral is a stump's length on (upright until it turns)
@@ -338,11 +341,11 @@ function faller(ctx: Ctx, f: Faller, k: number, img: HTMLCanvasElement, sparks: 
       }
       // its body: its own colour far out, the disc's orange nearer in, white-hot at the inner edge (by its distance from
       // the hole: the near side, where that's untrue, is under the shadow), a dark edge keeping it apart from the others
-      const g = ctx.createRadialGradient(HOLE.x, HOLE.y, HOLE.r * 1.4, HOLE.x, HOLE.y, HOLE.r * 2.8);
+      const g = ctx.createRadialGradient(HOLE.x, HOLE.y, HOLE.r * 1.4, HOLE.x, HOLE.y, HOLE.r * 3.4);
       g.addColorStop(0, rgba('#fff0c8', al));
-      g.addColorStop(0.25, rgba('#ff9a40', al));
-      g.addColorStop(0.55, rgba(mix(base, '#d8582a', 0.6), al));
-      g.addColorStop(1, rgba(base, al));
+      g.addColorStop(0.18, rgba('#ff9a40', al));
+      g.addColorStop(0.45, rgba(mix(base, '#d8582a', 0.65), al));
+      g.addColorStop(1, rgba(mix(base, '#c86a3a', 0.25), al));
       ctx.beginPath();
       ctx.moveTo(L[0][0], L[0][1]);
       for (let i = 1; i <= M; i++) ctx.lineTo(L[i][0], L[i][1]);
@@ -532,11 +535,11 @@ export const BLACKHOLE_CARD: CardSceneSpec = {
     },
     ...FALLERS.map((f) => {
       const img = () => fallerImg(f);
-      return { id: `f-${f.id}`, depth: 0.4, motion: 'sprite' as const, liveOnly: true, box: { x: 0, y: 0, w: img().width, h: img().height }, draw: (ctx: Ctx) => ctx.drawImage(img(), 0, 0) };
+      return { id: `f-${f.id}`, depth: 0.4, motion: 'sprite' as const, liveOnly: true, box: footBox(f.w), draw: (ctx: Ctx) => ctx.drawImage(img(), 0, 0) };
     }),
     ...STUNNED.map((s) => {
       const img = () => footImg(s.id, s.w, [s.x < HOLE.x ? 1 : -1, -0.4]);
-      return { id: `s-${s.id}`, depth: 0.5, motion: 'sprite' as const, liveOnly: true, box: { x: 0, y: 0, w: img().width, h: img().height }, draw: (ctx: Ctx) => ctx.drawImage(img(), 0, 0) };
+      return { id: `s-${s.id}`, depth: 0.5, motion: 'sprite' as const, liveOnly: true, box: footBox(s.w), draw: (ctx: Ctx) => ctx.drawImage(img(), 0, 0) };
     }),
     { id: 'fx', motion: 'top', draw() {} },
   ],
