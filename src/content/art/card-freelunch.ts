@@ -2,10 +2,10 @@
 // foot of a wild waterfall in a pine gorge on a cool morning, looking up the white water: the river pours over the lip
 // between the gorge's wet walls, pines standing over them against a misty sky. Hairy Harold's foot stands in the lip,
 // off the falls' middle, toes spread like a bear's paw. Salmon leap up out of the boil in silver arcs and fall back
-// (three misses); the fourth sails up into his toes and he grips it: the free lunch that comes to you. He holds it up,
+// (misses); one sails up into his toes and he grips it: the free lunch that comes to you. He holds it up,
 // lets it go, and it drops back into the pool. Spray, a faint rainbow in it, foam spreading over the pool under the text.
-// Far to near: the sky and the far hills (depth 1), the gorge's walls and pines (0.7), the pool (0.55), the falls, the
-// fish, his foot and the spray (the top drawing).
+// Far to near: the sky, the far hills and the gorge's walls and pines (depth 0.85), the pool and the lip (0.6), the
+// falls, the fish, his foot and the spray (the top drawing, 0.45).
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -1013,7 +1013,7 @@ interface Leap {
   to: [number, number];
   h: number;
 }
-/** The leaps (seconds into the loop): three that fall back, then the one that reaches his toes. */
+/** The leaps (seconds into the loop): five that fall back, and the one that reaches his toes. */
 const MISSES: Leap[] = [
   { t0: 0.3, t1: 1.3, from: [214, BASE + 6], to: [178, BASE + 10], h: 168 },
   { t0: 1.9, t1: 2.95, from: [300, BASE + 6], to: [352, BASE + 12], h: 190 },
@@ -1034,8 +1034,10 @@ function along(l: Leap, u: number): { x: number; y: number; ang: number } {
 }
 
 /** A splash where a fish leaves or goes back into the pool: a crown of drops, a puff of white, a ring. */
-function splash(ctx: Ctx, x: number, y: number, age: number): void {
-  if (age < 0 || age > 0.9) return;
+function splash(ctx: Ctx, x: number, y: number, age0: number): void {
+  // (its age round the loop: a splash late in the loop plays on past the wrap)
+  const age = ((age0 % LOOP) + LOOP) % LOOP;
+  if (age > 0.9) return;
   const B = billows('#f4f8f6');
   const a = 1 - age / 0.9;
   ctx.globalAlpha = a * 0.8;
@@ -1265,7 +1267,7 @@ export const FREE_LUNCH_CARD: CardSceneSpec = {
     { id: 'gorge', depth: 0.85, box: { x: 0, y: 0, w: W, h: 500 }, draw: (ctx, r) => gorge(ctx, r) },
     { id: 'pool', depth: 0.6, box: { x: 0, y: BASE - 10, w: W, h: H - BASE + 10 }, draw: (ctx, r) => pool(ctx, r) },
     { id: 'lip', depth: 0.6, box: { x: FALL_L0 - 8, y: LIP - 14, w: FALL_R0 - FALL_L0 + 16, h: 30 }, draw: (ctx, r) => tongue(ctx, r) },
-    { id: 'moment', stillOnly: true, depth: 0.45, motion: 'sprite', box: { x: 70, y: 30, w: 420, h: 540 }, draw: (ctx) => scene(ctx, STILL_T) },
+    { id: 'moment', stillOnly: true, depth: 0.45, motion: 'sprite', box: { x: 0, y: 30, w: W, h: 540 }, draw: (ctx) => scene(ctx, STILL_T) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.0, '#9ab8c8', 0.04, { warm: '#ffe0b0', cool: '#5a80b0', a: 0.18 }),

@@ -522,7 +522,7 @@ function sagAt(t: number, which: number): number {
   if (t < T.land || t > T.dark1) return 0;
   const k = t - T.land - which * 0.04;
   if (k < 0) return 0;
-  return 22 * Math.exp(-k * 2.6) * Math.cos(k * 9) + 6 * sstep(0, 0.4, k);
+  return 22 * Math.exp(-k * 2.6) * Math.cos(k * 9) + 6 * sstep(0, 0.4, k) * (1 - sstep(T.bow1, T.dark0, t));
 }
 
 function nets(ctx: Ctx, t: number): void {
@@ -569,7 +569,7 @@ function tony(ctx: Ctx, t: number): void {
     // loaded: his toes out of the bore, wiggling with the drumroll
     if (t > T.dark1 && t < T.up0) return;
     const f = footNow('awe');
-    const wig = Math.sin(t * 18) * 0.03 * sstep(T.roll, T.fuse, t);
+    const wig = Math.sin((t / LOOP) * TAU * 20) * 0.03 * (t < T.bang ? sstep(T.roll, T.fuse, t) : 0);
     ctx.save();
     ctx.translate(MUZZLE.x, MUZZLE.y);
     // (the barrel's way out is down this frame: only his toes past the bore's mouth show)
@@ -605,14 +605,15 @@ function tony(ctx: Ctx, t: number): void {
     const bow = Math.sin(sstep(T.bow0 + i * 0.12, T.bow1 + i * 0.12, t) * Math.PI);
     const f = footNow('awe');
     ctx.save();
-    ctx.globalAlpha = lights > 0.02 ? 1 : 0;
+    ctx.globalAlpha = lights;
     const squash = Math.max(0, sagAt(t, i)) / 28;
     drawLitFoot(ctx, f, { tilt: (i ? -1 : 1) * 0.06 + 0.38 * bow * (i ? -1 : 1), sx: 1 + 0.1 * squash, sy: 1 - 0.08 * bow - 0.12 * squash, lift: 0 }, n.x, n.y + sag - 2, TONY_W);
     ctx.restore();
     // the net's front over his toes: he's in it, not on it
     ctx.strokeStyle = rgba('#f4e8c8', 0.7);
     ctx.lineWidth = 1.2;
-    for (let row = 1; row < 2; row++) {
+    {
+      const row = 1;
       ctx.beginPath();
       for (let k = 0; k <= 12; k++) {
         const v = k / 12;
@@ -671,6 +672,7 @@ function bursts(ctx: Ctx, t: number): void {
   // confetti over the bow: falling, turning, in the beams' light
   const kc = t - T.bow0;
   if (kc > 0 && t < T.dark1 + 0.2) {
+    ctx.globalAlpha = 1 - sstep(T.dark0, T.dark1 + 0.2, t);
     const cols = ['#ff4a4a', '#ffd040', '#4ad0ff', '#ffffff', '#ff8ad8'];
     for (const [i, { dx, v, y0 }] of CONFETTI.entries()) {
       const x = 300 + dx + Math.sin(kc * 3 + i) * 10;
@@ -683,6 +685,7 @@ function bursts(ctx: Ctx, t: number): void {
       ctx.fillRect(-4, -1.5, 8, 3 * Math.abs(turn) + 0.6);
       ctx.restore();
     }
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -694,7 +697,8 @@ function beams(ctx: Ctx, t: number): void {
   // where each points
   const sweep = (i: number) => {
     if (t < T.fuse) {
-      const k = sstep(T.roll, T.fuse, t);
+      // (on the cannon as the loop starts, off sweeping the tent, back on it by the fuse)
+      const k = Math.max(sstep(T.roll, T.fuse, t), 1 - sstep(0, T.roll + 0.15, t));
       const wander = { x: 300 + Math.sin(t * 3 + i * 2) * 180, y: 330 + Math.cos(t * 2.3 + i) * 60 };
       return { x: lerp(wander.x, MUZZLE.x - 20, k), y: lerp(wander.y, MUZZLE.y + 30, k) };
     }
@@ -739,14 +743,17 @@ function blackout(ctx: Ctx, t: number): void {
   ctx.fillRect(0, 0, W, H);
 }
 
+/** The crowd's flashbulbs: each one's place and beat (worked out once). */
+const BULBS = Array.from({ length: 12 }, (_, i) => {
+  const rr = rng(900 + i);
+  return { x: 20 + rr() * 520, y: EAVE + 24 + rr() * 120, ph: rr() };
+});
+
 /** The crowd's flashes going off as he flies and as they bow, and dust drifting in the beams (seamless). */
 function crowdLife(ctx: Ctx, t: number): void {
   const hot = sstep(T.bang, T.bang + 0.3, t) * (1 - sstep(T.bow1, T.dark0, t));
-  for (let i = 0; i < 12; i++) {
-    const rr = rng(900 + i);
-    const x = 20 + rr() * 520;
-    const y = EAVE + 24 + rr() * 120;
-    const k = ((t / LOOP) * (2 + (i % 3)) + rr()) % 1;
+  for (const [i, { x, y, ph }] of BULBS.entries()) {
+    const k = ((t / LOOP) * (2 + (i % 3)) + ph) % 1;
     const pop = Math.exp(-k * 16) * (0.25 + 0.75 * hot);
     if (pop > 0.05) glowFast(ctx, x, y, 14, '#ffffff', 0.8 * pop);
   }

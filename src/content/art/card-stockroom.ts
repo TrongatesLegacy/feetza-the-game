@@ -666,8 +666,8 @@ function footNow(stance: Stance): LitFoot {
 
 // ——— the live scene ———
 
-/** Where a crate hangs at t, and how it's swinging: the one there now sinks away from T.sink0; the next one comes down
- *  from the bloom. Both swing on the same slow beat, so the new one arrives in the old one's place and phase. */
+/** How a hanging crate swings at t (radians): both crates swing on the same slow beat, so the new one arrives in the
+ *  old one's place and phase. */
 function swayAt(t: number): number {
   return 0.035 * Math.sin((t / LOOP) * TAU * 2);
 }
@@ -682,7 +682,7 @@ function drop(ctx: Ctx, x: number, y: number, rot: number, bloom: number, open: 
   // the rigging: lines from the hem to the slings
   const sx = lerp(0.12, 1, bloom);
   const sy = lerp(0.5, 1, bloom);
-  const hemY = (-CHUTE_DY - 60) * 0 + 60 * sy - 10 + 10;
+  const hemY = 60 * sy;
   ctx.strokeStyle = rgba('#f0e4d0', 0.85);
   ctx.lineWidth = 1;
   for (let i = 0; i <= 8; i++) {
@@ -854,7 +854,7 @@ function birds(ctx: Ctx, t: number): void {
   for (let i = 0; i < 2; i++) {
     const x = -20 + ((u + i * 0.03) % 1) * (W + 40);
     const y = 236 + i * 6 + Math.sin(u * TAU * 3 + i) * 4;
-    const flap = Math.sin(t * 14 + i * 2);
+    const flap = Math.sin(u * TAU * 18 + i * 2);
     ctx.strokeStyle = rgba('#3a2a30', 0.7);
     ctx.lineWidth = 1.3;
     ctx.beginPath();
@@ -890,7 +890,7 @@ export const STOCKROOM_CARD: CardSceneSpec = {
     { id: 'sky', depth: 1, box: { x: 0, y: 0, w: W, h: H }, draw: (ctx, r) => sky(ctx, r) },
     { id: 'near', depth: 0.7, box: { x: 60, y: 400, w: W - 60, h: H - 400 }, draw: (ctx, r) => nearCanopy(ctx, r) },
     { id: 'tree', depth: 0.35, box: { x: 0, y: 0, w: 300, h: H }, draw: (ctx, r) => tree(ctx, r) },
-    { id: 'moment', stillOnly: true, depth: 0.5, motion: 'sprite', box: { x: 0, y: 0, w: W, h: 470 }, draw: (ctx) => scene(ctx, STILL_T) },
+    { id: 'moment', stillOnly: true, depth: 0.5, motion: 'sprite', box: { x: 0, y: 0, w: W, h: 550 }, draw: (ctx) => scene(ctx, STILL_T) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.04, '#b8a8c8', 0.05, { warm: '#ffd8b0', cool: '#5a6aa0', a: 0.2 }),
