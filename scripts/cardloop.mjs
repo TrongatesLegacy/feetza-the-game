@@ -127,6 +127,8 @@ let vite = null;
 let chrome = null;
 let profileDir = null;
 let ws = null;
+/** Sends a CDP command to the tab (set once the tab is open: a save before that waits for the first load). */
+let send = null;
 let closing = false;
 
 /** Shut everything down (once), then exit. */
@@ -205,7 +207,8 @@ function repaint() {
       }
     };
     for (const d of WATCHED) if (existsSync(d)) walk(d);
-    send('Page.navigate', { url: pageUrl() });
+    // (a save while Chrome is still starting: its first load, still to come, paints the saved code)
+    if (send) send('Page.navigate', { url: pageUrl() });
   }, 60);
 }
 
@@ -324,7 +327,7 @@ for (let i = 0; i < 100; i++) {
 const tab = await (await fetch(`http://127.0.0.1:${cdpPort}/json/new?about:blank`, { method: 'PUT' })).json();
 ws = new WebSocket(tab.webSocketDebuggerUrl);
 let cid = 0;
-const send = (method, params = {}) => ws.send(JSON.stringify({ id: ++cid, method, params }));
+send = (method, params = {}) => ws.send(JSON.stringify({ id: ++cid, method, params }));
 ws.onmessage = (m) => {
   const d = JSON.parse(m.data);
   // the page's own errors and warnings, as they happen

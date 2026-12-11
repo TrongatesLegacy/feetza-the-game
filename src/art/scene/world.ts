@@ -5,7 +5,11 @@
 // everything far takes the air's colour (aerial perspective: paler, warmer or bluer, less contrast).
 //
 // - `wideSky(kind)`: a sky over the horizon with rows of clouds receding into it: 'storm', 'dusk', 'smoke' (a sky
-//   choked with it, the sun a pale disc), 'starry', 'burning' (a red sky, smoke banks lit from below by the fires).
+//   choked with it, the sun a pale disc), 'starry', 'burning' (a red sky, smoke banks lit from below by the fires),
+//   'noon' (a summer midday, fair-weather cumulus), 'clear' (not a cloud in it), 'totality' (a total eclipse: night
+//   overhead, a sunset all round the horizon).
+// - `crag`: a mass of rock in an outline (a sea stack, a summit boulder): faceted planes lit by their facing, cracks,
+//   the stone's grain and bumps, wet glints, a rim towards the light.
 // - `farRidges`: ranges of hills or mountains on the horizon, each further one paler and smaller, lit on the side
 //   towards the light.
 // - `land(kind)`: the ground from the horizon to the frame's foot: 'scorched' (charred earth to the horizon, cracks
@@ -15,11 +19,12 @@
 //   leaning with the wind; periodic, so a live layer drawing it at t / its period loops seamlessly.
 
 import { vnoise } from '../style/kit';
-import { type Ctx, makeCanvas, mix, rgba } from '../util';
+import { type Ctx, makeCanvas, mix, rgba, shade } from '../util';
 import { type Air, type Box, type R, airMix, glowAt, glowFast } from './kit';
 import { billows, fireJet } from './fx';
 import { lay, noiseMask } from './paint';
 import { cloud, horizonGlow, skyFill, stars, sun } from './sky';
+import { bump, texture } from './texture';
 
 // ——— the ground plane ———
 
@@ -42,7 +47,7 @@ export const airDepth = (z: number): number => Math.max(0, Math.min(1, 1 - 1 / z
 
 // ——— skies ———
 
-export type SkyKind = 'storm' | 'dusk' | 'smoke' | 'starry' | 'burning';
+export type SkyKind = 'storm' | 'dusk' | 'smoke' | 'starry' | 'burning' | 'noon' | 'totality' | 'clear';
 
 interface SkyLook {
   stops: [number, string][];
@@ -90,6 +95,35 @@ const SKIES: Record<SkyKind, SkyLook> = {
     haze: '#2a3256',
     cloud: { lit: '#5a6a9a', body: '#141a34', shadow: '#060812', kind: 'bank', rows: 3, a: 0.45, rim: 0.4 },
     stars: 260,
+  },
+  noon: {
+    // a summer midday: deep blue overhead, paling to a milky horizon, the sun high, fair-weather cumulus
+    stops: [[0, '#16408e'], [0.4, '#2e6cc0'], [0.78, '#78aee4'], [0.94, '#c4dcf0'], [1, '#e2ecf2']],
+    light: [0.5, -0.55],
+    lightCol: '#fff4d8',
+    haze: '#b4cce4',
+    cloud: { lit: '#ffffff', body: '#d0dcec', shadow: '#8098b8', kind: 'cumulus', rows: 4, a: 0.85, rim: 0.55 },
+    stars: 0,
+    sun: { r: 18, col: '#fffef4', a: 1 },
+  },
+  clear: {
+    // not a cloud in it: a flawless deep blue, paling only at the horizon (a calm morning, a still lake)
+    stops: [[0, '#1a4a9e'], [0.5, '#3a7ccc'], [0.85, '#86b8e6'], [1, '#cfe2f2']],
+    light: [0.8, -0.3],
+    lightCol: '#fff2d6',
+    haze: '#a8c6e4',
+    cloud: { lit: '#ffffff', body: '#d8e4f0', shadow: '#90a8c8', kind: 'cumulus', rows: 0, a: 0.8, rim: 0.5 },
+    stars: 0,
+  },
+  totality: {
+    // a total eclipse at noon: night overhead, stars and planets out, and all round the horizon a sunset (the light
+    // from beyond the moon's shadow)
+    stops: [[0, '#05061a'], [0.45, '#141644'], [0.72, '#2e2a66'], [0.88, '#7a4a78'], [0.96, '#d47a62'], [1, '#f2b070']],
+    light: [0.5, -0.55],
+    lightCol: '#cfc4ff',
+    haze: '#6a5684',
+    cloud: { lit: '#9a7aa8', body: '#2a2448', shadow: '#0c0c22', kind: 'bank', rows: 0, a: 0.6, rim: 0.4 },
+    stars: 120,
   },
   burning: {
     stops: [[0, '#14050a'], [0.3, '#3a0c10'], [0.62, '#86200e'], [0.86, '#d8501a'], [1, '#ff9a3a']],
@@ -260,6 +294,9 @@ export interface LandOpts {
   lightCol: string;
   /** Scorched: how much of the land glows (its cracks, 0…1, default 1). */
   heat?: number;
+  /** Scorched: nearer than this depth (z: 1 at the frame's foot) the ground goes quiet (soot and ash, its seams barely
+   *  lit), fading in from twice as far: under a card's text. */
+  quiet?: number;
   /** Plains: grass colour; sea: water colour (near). */
   col?: string;
   seed?: number;
@@ -389,9 +426,10 @@ function worley(x: number, y: number, seed: number): [number, number] {
 /** Scorched earth as a ground shader: charred soil with a crust broken into plates (a net of thin cracks between them,
  *  glowing with the fire under it, hotter and wider where the heat gathers), a few long fissures running hot, pale ash
  *  drifting over it, the plates' relief lit from the sky. */
-export function scorchedShader(o: { heat?: number; seed?: number } = {}): (X: number, Z: number, fw: number) => GroundPx {
+export function scorchedShader(o: { heat?: number; seed?: number; quiet?: number } = {}): (X: number, Z: number, fw: number) => GroundPx {
   const heat = o.heat ?? 1;
   const sd = o.seed ?? 7;
+  const qz = o.quiet ?? 0;
   const SOIL: [number, number, number] = [46, 28, 20];
   const CHAR: [number, number, number] = [10, 6, 5];
   const ASH: [number, number, number] = [112, 100, 92];
@@ -428,7 +466,16 @@ export function scorchedShader(o: { heat?: number; seed?: number } = {}): (X: nu
     const fis = sstep(1 - fw2 - soft * 0.2, 1 - fw2 * 0.3, ridge) * sstep(0.35, 0.6, hz);
     col = lerp3(col, CHAR, sstep(1 - fw2 * 4, 1 - fw2, ridge) * sstep(0.35, 0.6, hz) * 0.8);
     col = lerp3(col, EMBER, fis);
-    const glow = (seam * (0.1 + hot * 0.5) + fis * 0.8) * heat;
+    let glow = (seam * (0.1 + hot * 0.5) + fis * 0.8) * heat;
+    if (qz > 0) {
+      // nearer than `quiet` (under a card's text): the crust settles into soot and ash, its seams barely lit
+      const q = 1 - sstep(qz * 0.5, qz, Z);
+      if (q > 0) {
+        const calm = lerp3(lerp3(CHAR, SOIL, 0.45 + (s - 0.5) * 0.6), ASH, sstep(0.55, 0.8, a) * 0.3);
+        col = lerp3(col, calm, q * 0.75);
+        glow *= 1 - q * 0.85;
+      }
+    }
     return [col[0], col[1], col[2], Math.min(1, glow)];
   };
 }
@@ -536,7 +583,7 @@ export function land(ctx: Ctx, r: R, box: Box, g: Ground, o: LandOpts): void {
   const bx = { x: box.x, y: top, w: box.w, h: box.y + box.h - top };
   const haze = o.air.color;
   if (o.kind === 'scorched') {
-    groundShade(ctx, box, g, o.air, scorchedShader({ heat: o.heat, seed: o.seed }));
+    groundShade(ctx, box, g, o.air, scorchedShader({ heat: o.heat, seed: o.seed, quiet: o.quiet ? o.quiet * g.w * 0.9 : 0 }));
     scorchedLitter(ctx, r, g, { air: o.air, lightCol: o.lightCol });
     heatHaze(ctx, box, g.horizon, haze, 0.2);
     return;
@@ -731,5 +778,227 @@ export function heatHaze(ctx: Ctx, box: Box, horizon: number, col: string, a = 0
   ctx.globalCompositeOperation = 'screen';
   ctx.fillStyle = g;
   ctx.fillRect(box.x, horizon - 30, box.w, 70);
+  ctx.restore();
+}
+
+
+// ——— crags ———
+
+export interface CragOpts {
+  /** The rock's colour (its lit face's, before the light's colour). */
+  col: string;
+  /** Towards the light (a direction, [-1, -1] the top left) and its colour. */
+  light: [number, number];
+  lightCol: string;
+  /** Wet (rain, spray): glints down its lit faces and a sheen (0…1). */
+  wet?: number;
+  /** How big its facets are (units, default a fifth of its size). */
+  facet?: number;
+  /** Layered rock (a sea stack's sandstone, a cliff's shale): bands this deep (units), each a ledge (a lit lip, a
+   *  shadow under it), alternating in tone, tilted a little (`dip`, radians). */
+  strata?: number;
+  dip?: number;
+  /** Turned two ways: the faces on the far side of this x (a vertical edge down it) in shadow. */
+  edgeX?: number;
+  air?: Air;
+  depth?: number;
+  seed?: number;
+}
+
+/**
+ * A mass of rock in `outline` (a sea stack's top, a summit boulder, a cliff): broken into facets, each a plane turned its
+ * own way and lit by how it faces the light (lit faces in the light's colour, the ones turned away in shade), a few
+ * cracks with a lit lip, the stone's grain and bumps (texture 'stone', when loaded), wet glints running down its lit
+ * faces, its edges towards the light caught in a rim and its foot in its own occlusion.
+ */
+export function crag(ctx: Ctx, r: R, outline: [number, number][], o: CragOpts): void {
+  const path = new Path2D();
+  outline.forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)));
+  path.closePath();
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const [x, y] of outline) {
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  }
+  const bw = x1 - x0;
+  const bh = y1 - y0;
+  const base = o.air ? airMix(o.col, o.depth ?? 0, o.air) : o.col;
+  const ln = Math.hypot(o.light[0], o.light[1]) || 1;
+  const L = [o.light[0] / ln, o.light[1] / ln];
+  ctx.save();
+  ctx.clip(path);
+  // its body: lit towards the light, falling into shade away from it
+  const g = ctx.createLinearGradient(x0 + bw * (0.5 + L[0] * 0.5), y0 + bh * (0.5 + L[1] * 0.5), x0 + bw * (0.5 - L[0] * 0.5), y0 + bh * (0.5 - L[1] * 0.5));
+  g.addColorStop(0, mix(base, o.lightCol, 0.18));
+  g.addColorStop(0.5, base);
+  g.addColorStop(1, shade(base, -0.45));
+  ctx.fillStyle = g;
+  ctx.fillRect(x0 - 2, y0 - 2, bw + 4, bh + 4);
+  // facets: planes turned this way and that, each lit by its own facing
+  const f = o.facet ?? Math.max(10, Math.min(bw, bh) / 5);
+  const n = Math.round(((bw * bh) / (f * f)) * 1.6);
+  for (let i = 0; i < n; i++) {
+    const cx = x0 + r() * bw;
+    const cy = y0 + r() * bh;
+    const a = r() * Math.PI * 2;
+    const nx = Math.cos(a);
+    const ny = Math.sin(a) * 0.8 - 0.2;
+    const lit = nx * L[0] + ny * L[1];
+    const pts: [number, number][] = [];
+    const k = 3 + Math.floor(r() * 3);
+    const rad = f * (0.5 + r() * 0.8);
+    for (let j = 0; j < k; j++) {
+      const t = (j / k) * Math.PI * 2 + r() * 0.6;
+      pts.push([cx + Math.cos(t) * rad * (0.7 + r() * 0.5), cy + Math.sin(t) * rad * 0.7 * (0.7 + r() * 0.5)]);
+    }
+    ctx.fillStyle = lit > 0 ? rgba(mix(base, o.lightCol, 0.4), lit * 0.18) : rgba(shade(base, -0.6), -lit * 0.22);
+    ctx.beginPath();
+    pts.forEach(([px, py], j) => (j ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.closePath();
+    ctx.fill();
+    // its edge towards the light caught
+    if (lit > 0.3) {
+      ctx.strokeStyle = rgba(o.lightCol, 0.12 * lit);
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      ctx.lineTo(pts[1][0], pts[1][1]);
+      ctx.stroke();
+    }
+  }
+  // strata: bands of layered rock, each one's lip a ledge, alternating a touch lighter and darker
+  if (o.strata) {
+    const dip = o.dip ?? 0.04;
+    let y = y0 + o.strata * (0.3 + r() * 0.5);
+    let band = 0;
+    while (y < y1) {
+      const h = o.strata * (0.6 + r() * 0.8);
+      const bd = dip * (0.6 + r() * 0.8);
+      const ph = r() * 9;
+      const wav = (x: number) => y + (x - x0) * bd + Math.sin(x * 0.05 + ph) * 2.2 + Math.sin(x * 0.013 + ph * 2) * 3;
+      ctx.fillStyle = band % 2 ? rgba(shade(base, -0.4), 0.18) : rgba(mix(base, '#b8a890', 0.25), 0.1);
+      ctx.beginPath();
+      ctx.moveTo(x0, wav(x0));
+      for (let x = x0; x <= x1 + 6; x += 6) ctx.lineTo(x, wav(x));
+      ctx.lineTo(x1, wav(x1) + h);
+      ctx.lineTo(x0, wav(x0) + h);
+      ctx.closePath();
+      ctx.fill();
+      // the ledge: a lit lip, the shadow it casts under it
+      // (in broken runs: a ledge stops and starts)
+      ctx.lineWidth = 1;
+      for (let x = x0; x <= x1; ) {
+        const run = 20 + r() * 70;
+        const gap = 6 + r() * 30;
+        ctx.strokeStyle = rgba(o.lightCol, 0.1 + r() * 0.16);
+        ctx.beginPath();
+        for (let xx = x; xx <= Math.min(x1, x + run); xx += 5) (xx === x ? ctx.moveTo(xx, wav(xx) - 0.8) : ctx.lineTo(xx, wav(xx) - 0.8 + (r() - 0.5) * 0.6));
+        ctx.stroke();
+        ctx.strokeStyle = rgba('#000000', 0.2 + r() * 0.2);
+        ctx.lineWidth = 1.6 + r() * 1.4;
+        ctx.beginPath();
+        for (let xx = x; xx <= Math.min(x1, x + run); xx += 5) (xx === x ? ctx.moveTo(xx, wav(xx) + 1.4) : ctx.lineTo(xx, wav(xx) + 1.4));
+        ctx.stroke();
+        ctx.lineWidth = 1;
+        x += run + gap;
+      }
+      y += h;
+      band++;
+    }
+  }
+  // cracks: dark, jagged, a lit lip on the side towards the light
+  for (let i = 0; i < Math.round(bw / 40); i++) {
+    let x = x0 + r() * bw;
+    let y = y0 + r() * bh * 0.5;
+    const pts: [number, number][] = [[x, y]];
+    for (let j = 0; j < 6; j++) {
+      x += (r() - 0.5) * f * 0.7;
+      y += f * (0.3 + r() * 0.4);
+      pts.push([x, y]);
+    }
+    for (const [dx, dy, col, w] of [
+      [0, 0, rgba(shade(base, -0.75), 0.8), 1.4],
+      [L[0] * 1.2, L[1] * 1.2, rgba(o.lightCol, 0.22), 0.7],
+    ] as const) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      pts.forEach(([px, py], j) => (j ? ctx.lineTo(px + dx, py + dy) : ctx.moveTo(px + dx, py + dy)));
+      ctx.stroke();
+    }
+  }
+  // the stone's grain and its bumps, lit from the light
+  const box = { x: x0, y: y0, w: bw, h: bh };
+  texture(ctx, 'stone', path, box, { scale: Math.max(60, f * 4), alpha: 0.55, offset: [r() * 300, r() * 300] });
+  bump(ctx, 'stone', path, box, { scale: Math.max(60, f * 4), light: [L[0], L[1]], depth: 1.2, alpha: 0.5 });
+  // wet: glints running down the lit faces
+  const wet = o.wet ?? 0;
+  if (wet > 0) {
+    ctx.lineCap = 'round';
+    for (let i = 0; i < Math.round((bw * bh) / 400) * wet; i++) {
+      const x = x0 + r() * bw;
+      const y = y0 + r() * bh;
+      const l = 2 + r() * f * 0.5;
+      ctx.strokeStyle = rgba(o.lightCol, (0.1 + r() * 0.25) * wet);
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (r() - 0.5) * 1.5, y + l);
+      ctx.stroke();
+    }
+  }
+  // turned two ways: the far faces past the edge in shadow, the edge itself caught
+  if (o.edgeX !== undefined) {
+    const ex = o.edgeX;
+    const sg = ctx.createLinearGradient(ex - bw * 0.06, 0, x1, 0);
+    sg.addColorStop(0, rgba('#02040a', 0));
+    sg.addColorStop(0.18, rgba('#02040a', 0.42));
+    sg.addColorStop(1, rgba('#02040a', 0.62));
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.moveTo(ex - bw * 0.06, y0 - 2);
+    ctx.lineTo(x1 + 2, y0 - 2);
+    ctx.lineTo(x1 + 2, y1 + 2);
+    ctx.lineTo(ex - bw * 0.06 + bh * 0.05, y1 + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = rgba(o.lightCol, 0.12);
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(ex, y0);
+    for (let y = y0; y <= y1; y += 12) ctx.lineTo(ex + ((y - y0) / bh) * bh * 0.05 + (r() - 0.5) * 6, y);
+    ctx.stroke();
+  }
+  // its foot in occlusion
+  const og = ctx.createLinearGradient(0, y1 - bh * 0.35, 0, y1);
+  og.addColorStop(0, 'rgba(0,0,0,0)');
+  og.addColorStop(1, 'rgba(0,0,0,0.4)');
+  ctx.fillStyle = og;
+  ctx.fillRect(x0, y1 - bh * 0.35, bw, bh * 0.35);
+  ctx.restore();
+  // the rim: its outline's edges that face the light
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < outline.length; i++) {
+    const [ax, ay] = outline[i];
+    const [cx, cy] = outline[(i + 1) % outline.length];
+    // (the edge's outward normal, for a clockwise outline on screen)
+    const ex = cx - ax;
+    const ey = cy - ay;
+    const el = Math.hypot(ex, ey) || 1;
+    const facing = (ey / el) * L[0] - (ex / el) * L[1];
+    if (facing <= 0.15) continue;
+    ctx.strokeStyle = rgba(o.lightCol, 0.5 * facing * (1 - (o.depth ?? 0) * 0.6));
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(cx, cy);
+    ctx.stroke();
+  }
   ctx.restore();
 }

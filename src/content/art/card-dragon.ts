@@ -23,14 +23,14 @@ import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/car
 import { embersLive, liveAll, loopRate } from '../../art/scene/cardLive';
 import { billows, fireJet, fireRow } from '../../art/scene/fx';
 import { SPLIT, glowFast } from '../../art/scene/kit';
-import { burnSweep, charOf, crumbler } from '../../art/scene/burn';
-import { type FlyerSpec, breathAt, flyer, glideAt } from '../../art/scene/flyers';
+import { burnSweep, charOf, crumbler, rimLit } from '../../art/scene/burn';
+import { type FlyerSpec, breathAt, flyer, flyerMouth, glideAt } from '../../art/scene/flyers';
 import { type FarFire, type Ground, farFires, farRidges, groundY, groundZ, land, scatterFires, skyLight, spires, wideSky } from '../../art/scene/world';
-import { STANCES } from '../../art/style/figure';
+import { STANCES, drawFigure } from '../../art/style/figure';
+import { footBones } from '../../art/scene/bones';
 import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
-import { texture as tex } from '../../art/scene/texture';
+import { bump, texture as tex } from '../../art/scene/texture';
 import { registerCardScene } from '../../game/cardArt';
-import { footIn } from './cardBits';
 import { H, W } from './cardSky';
 
 // ——— the world ———
@@ -58,24 +58,25 @@ const FIRES: FarFire[] = scatterFires(rng(77), 14, 7, 60, 3.2);
 /** The dragons far off: each on its path, beating its wings a whole number of times a loop, two of them breathing
  *  down onto the plain in turn. */
 const FLYERS: FlyerSpec[] = [
-  { path: { kind: 'orbit', x: 170, y: 120, rx: 420, ry: 24, s: 0.72, depth: 0.25, phase: 0.18 }, beats: 9, air: LT.air, depth: 0.22, rimCol: '#ffa040', rim: 0.8, breath: [[0.04, 0.22]] },
-  { path: { kind: 'orbit', x: 420, y: 150, rx: 360, ry: 14, s: 0.46, depth: 0.2, phase: 0.55, ccw: true }, beats: 11, air: LT.air, depth: 0.45, rimCol: '#ffa040', rim: 0.7, breath: [[0.58, 0.76]] },
-  { path: { kind: 'pass', x: 640, y: 88, x1: -100, y1: 104, s: 0.38, ry: 5, phase: 0.3 }, beats: 8, air: LT.air, depth: 0.55, rimCol: '#ffa040' },
+  { path: { kind: 'orbit', x: 170, y: 120, rx: 420, ry: 24, s: 0.72, depth: 0.25, phase: 0.18 }, beats: 9, air: LT.air, depth: 0.22, rimCol: '#ffa040', rim: 1.2, breath: [[0.04, 0.22]] },
+  { path: { kind: 'orbit', x: 420, y: 150, rx: 360, ry: 14, s: 0.46, depth: 0.2, phase: 0.55, ccw: true }, beats: 11, air: LT.air, depth: 0.45, rimCol: '#ffa040', rim: 1.1, breath: [[0.58, 0.76]] },
+  { path: { kind: 'pass', x: 640, y: 88, x1: -100, y1: 104, s: 0.38, ry: 5, phase: 0.3 }, beats: 8, air: LT.air, depth: 0.5, rimCol: '#ffa040', rim: 1 },
 ];
 
 // ——— the foot ———
 
 /** Bob where he stops (his sole's contact, his width), and where he starts (out in the haze). */
 const FOOT_ID = 'bob';
-const END = { x: 286, y: 270, w: 150 };
+const END = { x: 286, y: 272, w: 166 };
 const Z_END = groundZ(G, END.y);
 const Z_START = 12;
 const X_START = 318;
 /** His sprites' box (card units): the foot at END, its leg fading out above. */
-const FB = { x: END.x - 92, y: 8, w: 184, h: END.y - 8 + 14 };
+const FB = { x: END.x - Math.round(END.w * 0.62), y: 8, w: Math.round(END.w * 1.24), h: END.y - 8 + 14 };
 const LEG = 150;
-/** How far down his sprite his leg fades in from nothing (a fraction of its height): up into the smoke. */
-const FADE = 0.6;
+/** How far down his sprite his leg fades in from nothing (a fraction of its height): his jeans' hem shows, the leg
+ *  above it goes up into the smoke. */
+const FADE = 0.13;
 
 /** When things happen (fractions of the loop). */
 const T = {
@@ -100,229 +101,106 @@ const sstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** His foot alone, at END, its leg fading out up top (on a canvas of FB). */
+/** His foot alone, at END, its leg fading out up top (on a canvas of FB): the roster's own Bob (his toes, his nails,
+ *  his jeans' hem), in this world's light. The burning sky behind and above him on the left (a hot rim along his top
+ *  and that side, the warm key on his near side), his far side and his front falling into shade, the fire in the
+ *  ground's cracks coming up warm under his toes; his skin's pores lit as bumps from the sky. */
 let footCache: HTMLCanvasElement | null = null;
 function footImg(): HTMLCanvasElement {
   if (footCache) return footCache;
   const [c, x] = makeCanvas(FB.w, FB.h);
   x.translate(-FB.x, -FB.y);
-  // (lit from behind by the burning sky: a hot rim on his top and his left, his front in the shade, warm)
-  footIn(x, FOOT_ID, STANCES.rest, END.x, END.y, END.w, (g) => {
-    // (the whole of him in the burning sky's warm light, then his far side and his front in shade)
-    g.fillStyle = 'rgba(214,92,40,0.34)';
-    g.fillRect(END.x - 120, 0, 240, END.y + 20);
-    const sg = g.createLinearGradient(END.x - 80, 0, END.x + 80, 0);
-    sg.addColorStop(0, 'rgba(255,170,90,0.18)');
-    sg.addColorStop(0.4, 'rgba(120,40,30,0.05)');
-    sg.addColorStop(1, 'rgba(40,10,24,0.55)');
-    g.fillStyle = sg;
-    g.fillRect(END.x - 120, 0, 240, END.y + 20);
-  }, { leg: LEG, rim: { from: [-0.7, -1], col: '#ffc070', a: 1, w: 6, soft: 2 } });
+  drawFigure(x, FOOT_ID, STANCES.rest, END.x, END.y, END.w, { leg: LEG });
   x.setTransform(1, 0, 0, 1, 0, 0);
-  // the leg fades up into the smoke
-  x.globalCompositeOperation = 'destination-out';
-  const g = x.createLinearGradient(0, 0, 0, FB.h * FADE);
-  g.addColorStop(0, 'rgba(0,0,0,1)');
-  g.addColorStop(0.4, 'rgba(0,0,0,0.95)');
-  g.addColorStop(0.75, 'rgba(0,0,0,0.6)');
-  g.addColorStop(1, 'rgba(0,0,0,0)');
-  x.fillStyle = g;
-  x.fillRect(0, 0, FB.w, FB.h * FADE);
-  // the fire-red sky on his near side, the fires' warmth from below
-  x.globalCompositeOperation = 'source-atop';
-  const lg = x.createLinearGradient(0, 0, FB.w, 0);
-  lg.addColorStop(0, rgba('#ff7a30', 0.28));
-  lg.addColorStop(0.5, rgba('#ff7a30', 0.04));
-  lg.addColorStop(1, rgba('#3a1020', 0.22));
+  const box = { x: 0, y: 0, w: FB.w, h: FB.h };
+  const [mask, mx] = makeCanvas(FB.w, FB.h);
+  mx.drawImage(c, 0, 0);
+  const ex = END.x - FB.x;
+  const ey = END.y - FB.y;
+  const top = ey - END.w * 1.2;
+  // the skin's pores, lit from the sky
+  bump(x, 'skin', (m) => m.drawImage(mask, 0, 0), box, { scale: 56, light: [-0.6, -0.8], depth: 0.5, alpha: 0.16 });
+  // the light's colour over all of him (kept: the roster's shading and detail show through)
+  x.globalCompositeOperation = 'multiply';
+  x.fillStyle = '#ffc8a8';
+  x.fillRect(0, 0, FB.w, FB.h);
+  // his far side and his front in shade: across him, and down off his instep's top
+  const sg = x.createLinearGradient(ex - END.w * 0.5, 0, ex + END.w * 0.55, 0);
+  // (round: its left edge turning away from us before the rim catches it, lit across its near half, shade beyond)
+  sg.addColorStop(0, '#c89c98');
+  sg.addColorStop(0.22, '#ffffff');
+  sg.addColorStop(0.55, '#f0d2c6');
+  sg.addColorStop(1, '#4a3058');
+  x.fillStyle = sg;
+  x.fillRect(0, 0, FB.w, FB.h);
+  // the leg up into the smoke's dusk
+  const lg = x.createLinearGradient(0, top - 40, 0, top + 30);
+  lg.addColorStop(0, '#9a7070');
+  lg.addColorStop(1, '#ffffff');
   x.fillStyle = lg;
   x.fillRect(0, 0, FB.w, FB.h);
-  footCache = c;
-  return c;
+  // the warm key on his near side, and the ground's fire coming up under his toes
+  x.globalCompositeOperation = 'soft-light';
+  const kg = x.createRadialGradient(ex - END.w * 0.3, top + END.w * 0.35, 0, ex - END.w * 0.3, top + END.w * 0.35, END.w * 0.8);
+  kg.addColorStop(0, 'rgba(255,170,90,1)');
+  kg.addColorStop(1, 'rgba(255,170,90,0)');
+  x.fillStyle = kg;
+  x.fillRect(0, 0, FB.w, FB.h);
+  x.globalCompositeOperation = 'screen';
+  const ug = x.createLinearGradient(0, ey - 50, 0, ey + 4);
+  ug.addColorStop(0, 'rgba(255,90,30,0)');
+  ug.addColorStop(1, 'rgba(255,90,30,0.35)');
+  x.fillStyle = ug;
+  x.fillRect(0, 0, FB.w, FB.h);
+  // kept to his silhouette
+  x.globalCompositeOperation = 'destination-in';
+  x.drawImage(mask, 0, 0);
+  x.globalCompositeOperation = 'source-over';
+  // the sky's hot rim along his top and his left, the ground's red along his right and the toes' undersides
+  const lit = rimLit(c, [
+    { from: [-0.75, -1], col: '#ffc070', w: 5, soft: 1.6, a: 0.95 },
+    { from: [0.9, 0.5], col: '#c83a1a', w: 2.5, soft: 1.4, a: 0.3 },
+  ]);
+  const [o2, ox] = makeCanvas(FB.w, FB.h);
+  ox.drawImage(lit, 0, 0);
+  // the leg fades up into the smoke
+  ox.globalCompositeOperation = 'destination-out';
+  const g = ox.createLinearGradient(0, 0, 0, FB.h * FADE);
+  g.addColorStop(0, 'rgba(0,0,0,1)');
+  g.addColorStop(0.55, 'rgba(0,0,0,0.85)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ox.fillStyle = g;
+  ox.fillRect(0, 0, FB.w, FB.h * FADE);
+  footCache = o2;
+  return o2;
 }
 
-/** The silhouette's left and right edges, row by row (canvas px), for laying the bones inside it. */
-function extents(c: HTMLCanvasElement): { l: number[]; r: number[] } {
-  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
-  const l: number[] = [];
-  const r: number[] = [];
-  for (let j = 0; j < c.height; j++) {
-    let a = -1;
-    let b = -1;
-    for (let i = 0; i < c.width; i++)
-      if (d[(j * c.width + i) * 4 + 3] > 140) {
-        if (a < 0) a = i;
-        b = i;
-      }
-    l.push(a);
-    r.push(b);
-  }
-  return { l, r };
-}
-
-/** A bone: a shaft from (x0, y0) to (x1, y1) flaring into its ends (r0 and r1 their half-widths, the shaft's waist
- *  `waist` of them), shaded round (lit from the top left, a hard line of light along its lit edge), a dark joint-gap
- *  round it. `lump` swells one side of an end (a malleolus, a bunion's head). */
-function bone(x: Ctx, x0: number, y0: number, x1: number, y1: number, r0: number, r1: number, waist = 0.62, lump = 0): void {
-  const ang = Math.atan2(y1 - y0, x1 - x0);
-  const len = Math.hypot(x1 - x0, y1 - y0);
-  const nx = -Math.sin(ang);
-  const ny = Math.cos(ang);
-  const ca = Math.cos(ang);
-  const sa = Math.sin(ang);
-  // its outline along the axis (t 0…1): flared end, waist, flared end; rounded caps beyond each end
-  const half = (t: number) => {
-    const r = r0 + (r1 - r0) * t;
-    const w = 1 - (1 - waist) * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.08) / 0.84))) ** 0.8;
-    return r * w;
-  };
-  const shape = (grow: number) => {
-    const N = 14;
-    x.beginPath();
-    for (let i = 0; i <= N; i++) {
-      const t = i / N;
-      const h = half(t) + grow + (t > 0.85 ? lump * (t - 0.85) / 0.15 : 0);
-      const px = x0 + ca * len * t + nx * h;
-      const py = y0 + sa * len * t + ny * h;
-      if (i) x.lineTo(px, py);
-      else x.moveTo(px, py);
-    }
-    x.arc(x1, y1, r1 + grow, ang + Math.PI / 2, ang - Math.PI / 2, true);
-    for (let i = N; i >= 0; i--) {
-      const t = i / N;
-      const h = half(t) + grow;
-      x.lineTo(x0 + ca * len * t - nx * h, y0 + sa * len * t - ny * h);
-    }
-    x.arc(x0, y0, r0 + grow, ang - Math.PI / 2, ang + Math.PI / 2, true);
-    x.closePath();
-  };
-  // the joint's gap round it, then the bone lit across its width
-  shape(1.4);
-  x.fillStyle = '#0c0605';
-  x.fill();
-  shape(0);
-  const mx = (x0 + x1) / 2;
-  const my = (y0 + y1) / 2;
-  const rr = Math.max(r0, r1);
-  // (the light from the top left: which side of the bone faces it)
-  const side = nx * -0.7 + ny * -0.7 > 0 ? 1 : -1;
-  const g = x.createLinearGradient(mx + nx * rr * side, my + ny * rr * side, mx - nx * rr * side, my - ny * rr * side);
-  g.addColorStop(0, '#f2e6cc');
-  g.addColorStop(0.35, '#c4ae90');
-  g.addColorStop(0.8, '#6a5440');
-  g.addColorStop(1, '#3a2a20');
-  x.fillStyle = g;
-  x.fill();
-  // its ends a touch brighter (the knuckles' domes), a hard line of light down the lit edge
-  for (const [px, py, pr] of [
-    [x0, y0, r0],
-    [x1, y1, r1],
-  ]) {
-    const kg = x.createRadialGradient(px - pr * 0.3, py - pr * 0.35, 0, px, py, pr * 1.1);
-    kg.addColorStop(0, 'rgba(255,246,226,0.45)');
-    kg.addColorStop(1, 'rgba(255,246,226,0)');
-    x.fillStyle = kg;
-    x.fillRect(px - pr * 1.2, py - pr * 1.2, pr * 2.4, pr * 2.4);
-  }
-  x.strokeStyle = 'rgba(255,240,214,0.55)';
-  x.lineWidth = Math.max(0.8, rr * 0.16);
-  x.beginPath();
-  for (let i = 1; i < 14; i++) {
-    const t = i / 14;
-    const h = half(t) * 0.72 * side;
-    const px = x0 + ca * len * t + nx * h;
-    const py = y0 + sa * len * t + ny * h;
-    if (i > 1) x.lineTo(px, py);
-    else x.moveTo(px, py);
-  }
-  x.stroke();
-}
-
-/** His skeleton, front-on and a little from above, laid inside his foot's silhouette (on a canvas of FB): the shin's
- *  tibia and fibula, their ankle knobs either side of the talus; the instep's row of tarsals; the five metatarsals
- *  fanning down from them; each toe's phalanges, joined, the big toe's two on the right (as the foot's art has it). */
+/** His skeleton (bones.ts), the shin snapped off ragged where the leg burned through. */
 let skelCache: HTMLCanvasElement | null = null;
-function skelImg(): HTMLCanvasElement {
-  if (skelCache) return skelCache;
-  const foot = footImg();
-  const { l, r } = extents(foot);
-  const [c, x] = makeCanvas(FB.w, FB.h);
-  // (canvas px; the contact at the foot's base)
-  const base = END.y - FB.y;
-  const s = END.w / 150;
-  const row = (y: number) => {
-    const j = Math.max(0, Math.min(l.length - 1, Math.round(y)));
-    return [l[j], r[j]] as const;
-  };
-  const [tl, tr] = row(base - 14 * s);
-  const tw = tr - tl;
-  const ankleY = base - 120 * s;
-  const instepY = base - 82 * s;
-  const [al, ar] = row(ankleY);
-  const ac = (al + ar) / 2 + 3 * s;
-  const aw = ar - al;
-  // the shin, snapped off ragged where the leg burned through: the fibula (thin, the little toe's side, its knob lower),
-  // the tibia (thick, tapering down to its knob on the big toe's side)
-  const snap = ankleY - 74 * s;
-  bone(x, ac - aw * 0.2, snap + 22 * s, ac - aw * 0.31, ankleY + 10 * s, 3.6 * s, 7 * s, 0.6);
-  bone(x, ac + aw * 0.0, snap, ac + aw * 0.11, ankleY - 2 * s, 13 * s, 16 * s, 0.6, 6 * s);
-  x.save();
-  x.globalCompositeOperation = 'destination-out';
-  x.beginPath();
-  x.moveTo(0, 0);
-  x.lineTo(FB.w, 0);
-  const jag = [0.1, 0.9, 0.3, 1.4, 0.2, 1.1, 0.5, 1.6, 0.4, 0.8, 0.2];
-  for (let i = 0; i <= 10; i++) x.lineTo(ac + aw * (0.45 - i * 0.09), snap + 4 * s + jag[i] * 9 * s);
-  x.lineTo(0, snap);
-  x.closePath();
-  x.fillStyle = '#000';
-  x.fill();
-  x.restore();
-  // the talus: the ankle's dome between them
-  bone(x, ac - aw * 0.16, ankleY + 10 * s, ac + aw * 0.2, ankleY + 8 * s, 12 * s, 12 * s, 0.9);
-  // the heel bone behind the ankle (its back and underside showing past the talus on the outside)
-  bone(x, ac - aw * 0.34, ankleY + 18 * s, ac - aw * 0.05, ankleY + 30 * s, 13 * s, 12 * s, 0.85);
-  // the tarsals across the instep: the cuboid on the outside, the navicular, the three cuneiforms in front of it,
-  // packed into one mass
-  bone(x, ac - aw * 0.36, instepY - 2 * s, ac - aw * 0.26, instepY + 10 * s, 11 * s, 10 * s, 0.95);
-  bone(x, ac - aw * 0.02, instepY - 12 * s, ac + aw * 0.22, instepY - 8 * s, 11 * s, 11 * s, 0.95);
-  for (const [u, a] of [
-    [-0.1, -0.3],
-    [0.08, 0],
-    [0.26, 0.3],
-  ])
-    bone(x, ac + aw * u, instepY + 4 * s, ac + aw * u + a * 6 * s, instepY + 14 * s, 7 * s, 6.5 * s, 0.92);
-  // the toes: where each one's tip is, its size, how many bones, where its metatarsal starts on the tarsals
-  const toes = [
-    { u: 0.1, r: 6.5, n: 3, from: -0.3 },
-    { u: 0.29, r: 7, n: 3, from: -0.17 },
-    { u: 0.47, r: 7.5, n: 3, from: -0.04 },
-    { u: 0.65, r: 8, n: 3, from: 0.1 },
-    { u: 0.87, r: 11, n: 2, from: 0.26 },
-  ];
-  for (const t of toes) {
-    const tx = tl + tw * t.u;
-    const k = t.r / 8;
-    // the metatarsal: from the tarsals down and forward, fanning out to the toe's root (its head the ball of the foot)
-    const hx = tx + (ac - tx) * 0.08;
-    const hy = base - 24 * s * k;
-    bone(x, ac + aw * t.from, instepY + 14 * s, hx, hy, 4.4 * s * k, 6.4 * s * k, 0.55);
-    // the phalanges, joined and short (they point at us): the last one the tip at the ground
-    const seg = t.n === 2 ? [[hy + 6 * s * k, base - 9 * s * k, 6.4, 6], [base - 8 * s * k, base - 3 * s * k, 6.2, 6.6]] : [[hy + 5 * s * k, base - 12 * s * k, 5, 4.6], [base - 11 * s * k, base - 7 * s * k, 4.4, 4.2], [base - 6 * s * k, base - 2 * s * k, 4.2, 4.8]];
-    for (const [y0, y1, r0, r1] of seg) bone(x, tx, y0, tx, y1, r0 * s * k, r1 * s * k, 0.72);
-  }
-  skelCache = c;
-  return c;
-}
+const skelImg = () => (skelCache ??= footBones(footImg(), END.y - FB.y, END.w, { snap: true }));
 
 let charCache: { char: HTMLCanvasElement; embers: HTMLCanvasElement } | null = null;
 const footChar = () => (charCache ??= charOf(footImg(), { seed: 5, form: 1.2, light: [-0.7, -0.7] }));
 let skelCharCache: { char: HTMLCanvasElement; embers: HTMLCanvasElement } | null = null;
-const skelChar = () => (skelCharCache ??= charOf(skelImg(), { seed: 9, cell: 6, form: 0.95, light: [-0.7, -0.7] }));
+/** The skeleton charred, with a hot rim along it from the fire's side and the ground's glow from under it: it has to
+ *  stand off the dark ground at a phone's size. */
+function skelChar(): { char: HTMLCanvasElement; embers: HTMLCanvasElement } {
+  if (skelCharCache) return skelCharCache;
+  const ch = charOf(skelImg(), { seed: 9, cell: 6, form: 0.8, light: [-0.7, -0.7] });
+  skelCharCache = {
+    char: rimLit(ch.char, [
+      { from: [-0.8, -0.9], col: '#ffdca8', w: 2.2, soft: 0.8, a: 1 },
+      { from: [0.6, 0.8], col: '#ff6a20', w: 1.8, soft: 0.8, a: 0.8 },
+    ]),
+    embers: ch.embers,
+  };
+  return skelCharCache;
+}
 
 // ——— the breath ———
 
 /** The dragon that breathes on him: across the top of the card from the left, low over us, nose down to him. */
-const NEAR = { x0: -280, y0: 44, x1: 780, y1: 8, s: 1.45, beats: 3, bank: 0.32 };
+const NEAR = { x0: -320, y0: 52, x1: 820, y1: 10, s: 1.85, beats: 3, bank: 0.32 };
 
 /** The dragon over him at sp (0…1 along its swoop), breathing at `jb` (0…1), its breath at phase ph: its place,
  *  turned nose down towards him, its breath from its jaws. */
@@ -333,13 +211,11 @@ function nearDragon(ctx: Ctx, sp: number, jb: number, ph: number): void {
   const ny = NEAR.y0 + (NEAR.y1 - NEAR.y0) * e + Math.sin(sp * Math.PI) * 26;
   // (its nose turns down towards him, more as it passes over)
   const bank = NEAR.bank + Math.max(0, (nx - HIT[0]) / 500) * 0.5;
-  const ca = Math.cos(bank);
-  const sa = Math.sin(bank);
-  const mx = nx + (51 * ca + 7 * sa) * NEAR.s;
-  const my = ny + (51 * sa - 7 * ca) * NEAR.s + 3 * NEAR.s;
+  const beat = (sp * NEAR.beats) % 1;
+  const [mx, my] = flyerMouth(nx, ny, NEAR.s, beat, { face: 1, bank });
   if (jb > 0) breath(ctx, ph, jb, [mx, my]);
   // (lit from under by its own fire and the land's, a hot glow in its jaws)
-  flyer(ctx, nx, ny, NEAR.s, (sp * NEAR.beats) % 1, { face: 1, bank, col: '#140909', rimCol: '#ffb050', rim: 1 + jb * 0.6, breath: 0 });
+  flyer(ctx, nx, ny, NEAR.s, beat, { face: 1, bank, col: '#1a0b0a', rimCol: '#ffb050', rim: 1 + jb * 0.6, breath: 0, jaw: jb });
   if (jb > 0) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -368,7 +244,27 @@ function wrap(ctx: Ctx, ph: number, a: number): void {
   ctx.restore();
 }
 
-// ——— the still's moment: the breath on him, half charred ———
+/** The smoke off the burning hanging behind him while he stands charred: dark against the burning sky, so the
+ *  skeleton's lit edges stand off it. */
+function pall(ctx: Ctx, a: number): void {
+  if (a <= 0) return;
+  for (const [dx, dy, r, k] of [
+    [0, -80, 110, 0.95],
+    [10, -160, 120, 0.9],
+    [26, -240, 130, 0.6],
+  ]) {
+    const x = END.x + dx;
+    const y = END.y + dy;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, rgba('#140806', k * a));
+    g.addColorStop(0.5, rgba('#140806', k * a * 0.6));
+    g.addColorStop(1, rgba('#140806', 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+}
+
+// ——— the still's moment: the payoff, the black skeleton standing in the dying fire, the dragon pulling away ———
 
 function stillMoment(ctx: Ctx): void {
   farFires(ctx, G, FIRES, 0, { air: LT.air, scale: 1.4 });
@@ -376,9 +272,20 @@ function stillMoment(ctx: Ctx): void {
     const g = glideAt(f.path, 0.1);
     flyer(ctx, g.x, g.y, g.s, 0.3, { ...f, face: g.face, bank: g.bank, breath: breathAt(f.breath, 0.1) });
   }
-  burnSweep(ctx, footImg(), footChar(), FB, 0.22, { dir: HEAT_DIR });
-  wrap(ctx, 0, 0.55);
-  nearDragon(ctx, 0.42, 0.75, 0);
+  // the char's smoke hanging behind him, his shadow, the skeleton with its embers lit
+  pall(ctx, 1);
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.beginPath();
+  ctx.ellipse(END.x + 10, END.y + 2, 82 * (END.w / 150), 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.drawImage(skelChar().char, FB.x, FB.y);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.drawImage(skelChar().embers, FB.x, FB.y);
+  glowFast(ctx, END.x - 10, END.y - 70, 120, '#ff7a2a', 0.12);
+  ctx.restore();
+  wrap(ctx, 0.3, 0.32);
+  nearDragon(ctx, 0.7, 0, 0);
 }
 
 // ——— the card ———
@@ -387,8 +294,8 @@ export const DRAGON_CARD: CardSceneSpec = {
   id: 'dragon',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: END.x, y: 182, r: 100 },
-  textures: ['smoke'],
+  focus: { x: END.x, y: 184, r: 96 },
+  textures: ['smoke', 'skin'],
   budget: 5.25 * 1048576,
   layers: [
     {
@@ -409,7 +316,7 @@ export const DRAGON_CARD: CardSceneSpec = {
       // (from where the spires' tops reach)
       box: { x: 0, y: 110, w: W, h: H - 110 },
       draw(ctx, r) {
-        land(ctx, r, { x: 0, y: 0, w: W, h: H }, G, { kind: 'scorched', air: LT.air, light: [LT.x, LT.y], lightCol: LT.col, seed: 21 });
+        land(ctx, r, { x: 0, y: 0, w: W, h: H }, G, { kind: 'scorched', air: LT.air, light: [LT.x, LT.y], lightCol: LT.col, seed: 21, quiet: 6 });
         spires(ctx, r, G, { items: SPIRES, air: LT.air, lightX: LT.x, lightCol: LT.col });
       },
     },
@@ -585,7 +492,8 @@ registerCardScene(DRAGON_CARD, (k) => {
       }
       else if (u < T.flake[0]) burnSweep(ctx, footCv, charSet, box, sstep(T.burn[0], T.burn[1], u), { dir: HEAT_DIR, glow: glow * (1 - sstep(T.burn[1], T.flake[0], u) * 0.4) });
       else if (u < T.dust[0] && !coming) {
-        // the skeleton under the char, glowing in its cracks; the char flaking off it
+        // the char's smoke hanging behind, the skeleton under the char, glowing in its cracks; the char flaking off it
+        pall(ctx, sstep(T.flake[0], T.flake[1], u) * (1 - sstep(T.dust[0] - 0.06, T.dust[0], u)));
         ctx.drawImage(sk.img, box.x, box.y, box.w, box.h);
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = Math.min(1, glow * 1.3);
@@ -624,7 +532,7 @@ registerCardScene(DRAGON_CARD, (k) => {
         const sx = -260 + sw * 1000;
         ctx.save();
         ctx.scale(1, 0.55);
-        const g = ctx.createRadialGradient(sx, 330 / 0.55, 0, sx, 330 / 0.55, 300);
+        const g = ctx.createRadialGradient(sx, 330 / 0.55, 0, sx, 330 / 0.55, 210);
         g.addColorStop(0, rgba('#0a0204', 0.5 * Math.sin(sw * Math.PI)));
         g.addColorStop(1, rgba('#0a0204', 0));
         ctx.fillStyle = g;

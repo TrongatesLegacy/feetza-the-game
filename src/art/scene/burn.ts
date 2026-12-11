@@ -8,6 +8,8 @@
 // - `burnSweep(ctx, base, char, box, k)`: the scorch at progress k: a front of heat crossing it from the side the
 //   fire comes from (the colour going red-hot ahead of the front, a white-gold seam at it), char behind it, the
 //   embers glowing in the char.
+// - `rimLit(img, rims)`: a copy of it with light along its edges facing each light (a fire's hot rim, the ground's glow
+//   from under it), so a dark charred thing still separates from a dark ground at a small size.
 // - `crumbler(img)` → `draw(ctx, box, k)`: the thing breaking up at progress k into flakes (its own pieces, cracked
 //   apart in place first, then torn off and blown away on the wind, turning, shrinking, greying to ash) with dust
 //   streaming off them and a few still glowing; at 1 nothing is left.
@@ -386,4 +388,49 @@ export function crumbler(img: Img, o: CrumbleOpts = {}): { draw(ctx: Ctx, box: {
       ctx.restore();
     },
   };
+}
+
+export interface Rim {
+  /** Where the light is (towards it, image space: [-1, -1] the top left). */
+  from: [number, number];
+  col: string;
+  /** How deep the rim reaches in from the edge (image px; default 4), its softness (px, default 1.5) and strength. */
+  w?: number;
+  soft?: number;
+  a?: number;
+}
+
+/** A copy of `img` with light along the edges that face each of `rims` (added: a rim glows), kept to its silhouette. */
+export function rimLit(img: Img, rims: Rim[]): Img {
+  const W = img.width;
+  const H = img.height;
+  const [c, cx] = makeCanvas(W, H);
+  cx.drawImage(img, 0, 0);
+  for (const rl of rims) {
+    const n = Math.hypot(rl.from[0], rl.from[1]) || 1;
+    const d = rl.w ?? 4;
+    const dx = (-rl.from[0] / n) * d;
+    const dy = (-rl.from[1] / n) * d;
+    // the silhouette less itself moved away from the light: its edge facing the light
+    const [e, ex] = makeCanvas(W, H);
+    ex.drawImage(img, 0, 0);
+    ex.globalCompositeOperation = 'destination-out';
+    ex.drawImage(img, dx, dy);
+    ex.globalCompositeOperation = 'source-in';
+    ex.fillStyle = rl.col;
+    ex.fillRect(0, 0, W, H);
+    // softened, kept inside the silhouette, added
+    const [f, fx] = makeCanvas(W, H);
+    fx.filter = `blur(${(rl.soft ?? 1.5).toFixed(2)}px)`;
+    fx.drawImage(e, 0, 0);
+    fx.filter = 'none';
+    fx.globalCompositeOperation = 'destination-in';
+    fx.drawImage(img, 0, 0);
+    cx.globalCompositeOperation = 'lighter';
+    cx.globalAlpha = rl.a ?? 1;
+    cx.drawImage(f, 0, 0);
+    cx.globalAlpha = 1;
+  }
+  cx.globalCompositeOperation = 'source-over';
+  return c;
 }
