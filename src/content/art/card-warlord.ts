@@ -262,6 +262,7 @@ function* clayFoot(id: string, fw: number, seed: number): Generator<void, LitFoo
   g.fillStyle = rgba('#c87a50', 0.25);
   g.fillRect(0, 0, c.width, c.height);
   const r = rng(seed);
+  if (id === 'bigfoot') clayHair(g, c, f.oy, fw, r);
   for (let i = 0; i < (c.width * c.height) / 30; i++) {
     g.fillStyle = r() < 0.5 ? rgba('#ffd8b0', 0.18) : rgba('#3a1a10', 0.2);
     g.fillRect(r() * c.width, r() * c.height, 1, 1);
@@ -293,6 +294,49 @@ function* clayFoot(id: string, fw: number, seed: number): Generator<void, LitFoo
   g.fill();
   g.globalCompositeOperation = 'source-over';
   return f;
+}
+
+/** A furry foot in clay (the Bigfoot): its fur smoothed into the fired mass, then carved back in as a sculptor does
+ *  terracotta hair: long grooves down the leg in locks, each with a shadowed cut and a lit lip, a glaze of sheen on
+ *  the clay's high points. Kept to its silhouette. */
+function clayHair(g: Ctx, c: HTMLCanvasElement, oy: number, fw: number, r: () => number): void {
+  // (the fur's fine strokes smoothed out: a soft copy of itself laid over it)
+  const [b, bx] = makeCanvas(c.width, c.height);
+  bx.filter = `blur(${Math.max(1.5, fw / 70).toFixed(1)}px)`;
+  bx.drawImage(c, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  g.globalAlpha = 0.85;
+  g.drawImage(b, 0, 0);
+  g.globalAlpha = 1;
+  // (its tufted outline filled out into one fired mass: the soft copy laid under it, twice, closing the gaps)
+  g.globalCompositeOperation = 'destination-over';
+  g.drawImage(b, 0, 0);
+  g.drawImage(b, 0, 0);
+  // the carved locks: grooves in arcs down the leg and over the instep
+  const top = oy - fw * 1.6;
+  for (let i = 0; i < 46; i++) {
+    const x0 = c.width * (0.18 + r() * 0.64);
+    const y0 = top + r() * fw * 1.3;
+    const len = fw * (0.12 + r() * 0.16);
+    const bend = (r() - 0.5) * fw * 0.08;
+    for (const [dx, col, a, lw] of [
+      [0, '#3a160c', 0.55, Math.max(1, fw / 90)],
+      [Math.max(0.8, fw / 120), '#ffd0a0', 0.35, Math.max(0.7, fw / 140)],
+    ] as const) {
+      g.strokeStyle = rgba(col, a);
+      g.lineWidth = lw;
+      g.beginPath();
+      g.moveTo(x0 + dx, y0);
+      g.quadraticCurveTo(x0 + bend + dx, y0 + len * 0.5, x0 + bend * 0.4 + dx, y0 + len);
+      g.stroke();
+    }
+  }
+  // a dull glaze on its high points, lit from the dawn on the left
+  const sg = g.createLinearGradient(0, 0, c.width, 0);
+  sg.addColorStop(0, rgba('#ffe0c0', 0.18));
+  sg.addColorStop(0.4, rgba('#ffe0c0', 0));
+  g.fillStyle = sg;
+  g.fillRect(0, 0, c.width, c.height);
 }
 
 /** A plinth: a square block of fired clay under a statue, lit from the left. */

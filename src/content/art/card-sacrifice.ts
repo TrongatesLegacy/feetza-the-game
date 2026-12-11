@@ -424,12 +424,19 @@ function* footSteps(key: 'rest' | 'flinch'): Generator<void, LitFoot> {
   // (in the surf: the sea's teal over the very foot of it, where the water stands round his toes)
   const g = f.canvas.getContext('2d')!;
   g.globalCompositeOperation = 'source-atop';
-  const wg = g.createLinearGradient(0, f.oy - 6 * f.k, 0, f.oy + 4 * f.k);
+  const wg = g.createLinearGradient(0, f.oy - 3 * f.k, 0, f.oy + 4 * f.k);
   wg.addColorStop(0, rgba('#5ab8a8', 0));
-  wg.addColorStop(0.35, rgba('#5ab8a8', 0.45));
-  wg.addColorStop(1, rgba('#2a6a78', 0.7));
+  wg.addColorStop(0.5, rgba('#5ab8a8', 0.3));
+  wg.addColorStop(1, rgba('#2a6a78', 0.6));
   g.fillStyle = wg;
-  g.fillRect(0, f.oy - 6 * f.k, f.canvas.width, 14 * f.k);
+  g.fillRect(0, f.oy - 3 * f.k, f.canvas.width, 10 * f.k);
+  // (the toes caught warm by the low sun and the sky behind them: lifted off the water)
+  const tg = g.createLinearGradient(0, f.oy - FOOT.w * 0.34 * f.k, 0, f.oy - 2 * f.k);
+  tg.addColorStop(0, rgba('#ffd8b0', 0));
+  tg.addColorStop(0.6, rgba('#ffd8b0', 0.22));
+  tg.addColorStop(1, rgba('#ffd8b0', 0));
+  g.fillStyle = tg;
+  g.fillRect(0, f.oy - FOOT.w * 0.34 * f.k, f.canvas.width, FOOT.w * 0.34 * f.k);
   g.globalCompositeOperation = 'source-over';
   feetC.set(key, f);
   return f;
@@ -492,6 +499,52 @@ function swell(ctx: Ctx, t: number): void {
     ctx.stroke();
   }
   ctx.restore();
+  // the curl: near his foot the lip is thrown forward over a tube of shadow, its face lit through
+  if (s.curl > 0.05) {
+    const reach = 22 * s.curl;
+    const span = 200;
+    ctx.save();
+    ctx.beginPath();
+    for (let x = peakX - span; x <= peakX + span; x += 6) {
+      ctx.lineTo(x, yAt(x) + 2);
+    }
+    for (let x = peakX + span; x >= peakX - span; x -= 6) {
+      const k = Math.exp(-(((x - peakX) / (span * 0.55)) ** 2));
+      ctx.lineTo(x, yAt(x) + 4 + reach * k * 1.6);
+    }
+    ctx.closePath();
+    const lg = ctx.createLinearGradient(0, top, 0, top + reach * 2 + 20);
+    lg.addColorStop(0, '#bff0e0');
+    lg.addColorStop(0.5, '#5ac0b0');
+    lg.addColorStop(1, '#1e5a68');
+    ctx.fillStyle = lg;
+    ctx.fill();
+    // the tube's shadow under the lip
+    ctx.beginPath();
+    for (let x = peakX - span * 0.8; x <= peakX + span * 0.8; x += 6) {
+      const k = Math.exp(-(((x - peakX) / (span * 0.45)) ** 2));
+      ctx.lineTo(x, yAt(x) + 4 + reach * k * 1.6);
+    }
+    for (let x = peakX + span * 0.8; x >= peakX - span * 0.8; x -= 6) {
+      const k = Math.exp(-(((x - peakX) / (span * 0.45)) ** 2));
+      ctx.lineTo(x, yAt(x) + 6 + reach * k * 2.6);
+    }
+    ctx.closePath();
+    ctx.fillStyle = rgba('#0a2a34', 0.55 * s.curl);
+    ctx.fill();
+    // foam along the lip's falling edge
+    ctx.strokeStyle = rgba('#ffffff', 0.85);
+    ctx.lineWidth = 2.5 + s.curl * 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let x = peakX - span; x <= peakX + span; x += 6) {
+      const k = Math.exp(-(((x - peakX) / (span * 0.55)) ** 2));
+      const y = yAt(x) + 4 + reach * k * 1.6 + Math.sin(x * 0.2) * 1.2;
+      x === peakX - span ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
   // its lip: a band of white water along the top, thicker as it curls over; spray blown back off it
   ctx.save();
   ctx.lineCap = 'round';
@@ -854,6 +907,16 @@ function footLive(ctx: Ctx, t: number, still = false): void {
   const f = hit > 0.5 && !still ? footOf('flinch') : footRest();
   // shoved a touch towards us by the wave
   const shove = hit * 3;
+  // (the trough behind his toes: darker water, so the toes stand out against it)
+  ctx.save();
+  ctx.translate(FOOT.x, FOOT.y - 4);
+  ctx.scale(1, 0.28);
+  const tr = ctx.createRadialGradient(0, 0, 4, 0, 0, FOOT.w * 0.75);
+  tr.addColorStop(0, rgba('#0e3a48', 0.55));
+  tr.addColorStop(1, rgba('#0e3a48', 0));
+  ctx.fillStyle = tr;
+  ctx.fillRect(-FOOT.w, -FOOT.w, FOOT.w * 2, FOOT.w * 2);
+  ctx.restore();
   // its shadow in the shallow water (the sun behind: towards us)
   groundShadow(ctx, FOOT.x, FOOT.y + 4, FOOT.w * 0.5, 6, 0.45, '#2a1a2a', 1);
   drawLitFoot(ctx, f, { tilt: hit * -0.04, sx: 1 + hit * 0.04, sy: 1 - hit * 0.06, lift: 0 }, FOOT.x, FOOT.y + shove, FOOT.w);
