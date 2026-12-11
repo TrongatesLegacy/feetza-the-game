@@ -646,13 +646,13 @@ function foil(): HTMLCanvasElement {
   const [c, g] = makeCanvas(fw, fh);
   const img = g.createImageData(fw, fh);
   const d = img.data;
+  // (value noise from a table of random values, 256 a side: no trig per lookup)
+  const tr = rng(57);
+  const TAB = new Float32Array(256 * 256).map(() => tr());
+  const h = (i: number, j: number) => TAB[((j & 255) << 8) | (i & 255)];
   const n = (x: number, y: number) => {
     const xi = Math.floor(x);
     const yi = Math.floor(y);
-    const h = (i: number, j: number) => {
-      const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
-      return s - Math.floor(s);
-    };
     const fx = x - xi;
     const fy = y - yi;
     const a = h(xi, yi);
