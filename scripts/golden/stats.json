@@ -1246,7 +1246,7 @@
 "mix:150":{"bigHurt":0.6,"bossDmg":0.4,"footHp":0.25,"coinsPerWave":3,"luck":1,"freeRerolls":2,"sightingMult":2,"sightingHits":1},
 "mix:151":{"critChance":0.2,"luck":3,"freeRerolls":1},
 "mix:152":{"damage":2.4,"coinMult":0.2,"luck":1,"freeRerolls":1},
-"mix:153":{"damage":0.5,"critChance":0.2,"critMult":1,"radius":-4.94,"burnDps":16,"footHp":1,"coinMult":0.05,"freeRerolls":1,"eventAlways":1,"regenAll":2,"shields":1},
+"mix:153":{"damage":0.5,"critChance":0.2,"critMult":1,"radius":-4.94,"burnDps":16,"coinMult":0.05,"freeRerolls":1,"eventAlways":1,"regenAll":2,"shields":1},
 "mix:154":{"damage":1.616,"critChance":0.3,"radius":40,"knockback":136.5,"coinMult":-0.4,"luck":3,"regenAll":1},
 "mix:155":{"damage":22.47695,"radius":-5.2,"chainChance":0.4,"chainCount":3,"chainDmg":0.3,"burnDps":27,"garlicDps":42,"luck":1,"stompExtra":0.16,"freshBonus":4},
 "mix:156":{"damage":8.90079758,"critChance":0.03,"stunChance":0.43,"speedMult":0.21,"coinMult":0.66,"luck":3,"superGain":1.2},
