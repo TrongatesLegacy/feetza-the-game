@@ -15,7 +15,7 @@
 
 import { UPGRADES } from '../content/toppingData';
 import { type CardPiece, type CardSceneSpec, bakeCardPiece, cardBandProblem, cardDropped, frameOf, paintCardShade, planCard } from '../art/scene/card';
-import { cardCacheBytes, releaseCardCache, releaseShared } from '../art/scene/cardCache';
+import { cardCacheBytes, releaseIdle } from '../art/scene/cardCache';
 import { holdTextures, loadTextures } from '../art/scene/texture';
 import { makeCanvas } from '../art/util';
 import { cachedArt, readArt, writeArt } from './artCache';
@@ -322,7 +322,7 @@ function evict(keep: string): void {
     if (id === keep || !onPage.has(id) || moving.has(id)) continue;
     ready.delete(id);
     a.thin();
-    releaseCardCache(id);
+    releaseIdle(id);
   }
   for (const [id, a] of ready) {
     if (ready.size <= KEEP_CARDS) break;
@@ -330,7 +330,7 @@ function evict(keep: string): void {
     if (id === keep || onPage.has(id)) continue;
     ready.delete(id);
     release(a);
-    releaseCardCache(id);
+    releaseIdle(id);
   }
 }
 
@@ -354,12 +354,13 @@ export async function prebuildCard(id: string): Promise<void> {
 /** Let a card's module caches go, and the set's shared ones (cardBits, cardSky, the figures) unless a card is moving:
  *  made again when next wanted. */
 export function letCachesGo(id: string): void {
-  releaseCardCache(id);
-  releaseShared();
+  releaseIdle(id);
+  releaseIdle('shared');
 }
 
 /** Each card's texture memory against its budget (loads them all: the prebuild's measure, scripts/prebuild/measure.mjs):
- *  its pieces and its still, and what its module caches hold once its live code has run round its loop (cardCache). */
+ *  its pieces and its still, and what its module caches hold once its live code has run round its loop (cardCache; a
+ *  still card, or one thinned to its still, has no live code to run: its caches as they are). */
 export async function cardArtMemory(): Promise<{ id: string; bytes: number; caches: number; budget: number; pieces: number; ok: boolean }[]> {
   const out = [];
   for (const id of cardArtIds()) {

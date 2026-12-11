@@ -26,7 +26,7 @@
 //   lazy card scrolled away, its element gone from the page.
 
 import { CARD_SAFE, focusCrop, frameOf, stripCrop } from '../art/scene/card';
-import { cardCacheBytes, releaseCardCache, whenSharedInUse } from '../art/scene/cardCache';
+import { cardCacheBytes, releaseCardCache, whenInUse } from '../art/scene/cardCache';
 import { type CardArt, type CardHooks, type CardSprite, TILT_DEPTH, TILT_TOP, cardArt, cardArtNow, cardLiveFn, cardScene, hasCardArt } from '../game/cardArt';
 import { crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
@@ -82,6 +82,8 @@ interface Shown {
   /** Has been on the page (its observers have seen it): only then does leaving the page let it go (a card is made
    *  before its window puts it on the page, sometimes a frame later). */
   placed: boolean;
+  /** When it was made (ms): one never put on the page is let go after a while. */
+  made: number;
 }
 
 /** A card in the go-live queue: its live code made, then its prepare steps run, a slice per idle moment. */
@@ -94,8 +96,8 @@ interface Going {
 }
 
 const shown = new Set<Shown>();
-// (the cards' shared caches stay while a card is moving or going live)
-whenSharedInUse(() => [...shown].some((x) => x.hooks || x.going));
+// (a card's caches stay while an element moves it or it's going live; the shared ones while any card is)
+whenInUse((id) => [...shown].some((x) => (x.hooks || x.going) && (id === 'shared' || x.id === id)));
 const byEl = new WeakMap<Element, Shown>();
 let io: IntersectionObserver | null = null;
 let ro: ResizeObserver | null = null;
@@ -183,11 +185,16 @@ function goStill(s: Shown): void {
   if (!any) releaseCardCache('shared');
 }
 
+/** A card made but never put on the page is let go after this long (ms). */
+const UNPLACED_MS = 3000;
+
 /** Let go of cards no longer on the page (a still never runs the frame loop that would): ones that were on it and have
  *  left (not ones made but not put on it yet). */
 function sweep(): void {
+  // real-time: how long a card has waited to be put on the page (a UI timeout, not gameplay)
+  const now = performance.now();
   for (const x of shown)
-    if (x.placed && !x.el.isConnected) {
+    if (!x.el.isConnected && (x.placed || now - x.made > UNPLACED_MS)) {
       shown.delete(x);
       io?.unobserve(x.el);
       ro?.unobserve(x.el);
@@ -552,6 +559,8 @@ function goStep(): boolean {
   if (!g) return false;
   if (!wanted(g)) {
     goQueue.shift();
+    // (let go of, so a card that comes back is queued again)
+    if (g.s.going === g) g.s.going = null;
     return false;
   }
   // real-time: a dev timing of the slice
@@ -608,13 +617,17 @@ function goNow(s: Shown): void {
   if (!g) return;
   const i = goQueue.indexOf(g);
   if (i > 0) goQueue.unshift(...goQueue.splice(i, 1));
-  while (s.going === g) goStep();
+  while (s.going === g && goQueue.length) goStep();
+  if (s.going === g) s.going = null;
 }
 
 /**
  * A topping's art as an element (null when it has none: the caller shows its icon). `host`: the card it sits on (a
  * Legendary's tilts with the pointer over it).
  */
+// real-time: when a card's element was made (a UI timeout, not gameplay)
+const madeAt = (): number => performance.now();
+
 export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElement | null; label?: string; lazy?: boolean } = {}): HTMLElement | null {
   const spec = cardScene(id);
   if (!spec) return null;
@@ -629,7 +642,7 @@ export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElemen
   el.append(canvas);
   // (let go of art no longer on the page: a still never runs the loop that would)
   sweep();
-  const s: Shown = { el, canvas, id, mode, art: null, hooks: null, sprites: new Map(), tilt: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, t: crand() * 4, onScreen: !lazy, live: false, w: 0, h: 0, host: o.host ?? null, lazy, going: null, warm: false, placed: false };
+  const s: Shown = { el, canvas, id, mode, art: null, hooks: null, sprites: new Map(), tilt: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, t: crand() * 4, onScreen: !lazy, live: false, w: 0, h: 0, host: o.host ?? null, lazy, going: null, warm: false, placed: false, made: madeAt() };
   shown.add(s);
   byEl.set(el, s);
   observe(s);

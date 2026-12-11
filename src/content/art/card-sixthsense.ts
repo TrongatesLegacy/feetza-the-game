@@ -470,8 +470,8 @@ function markedOf(img: HTMLCanvasElement): HTMLCanvasElement {
   x.globalCompositeOperation = 'source-atop';
   x.fillStyle = rgba('#ff2030', 0.22);
   x.fillRect(0, 0, c.width, c.height);
-  // (one foot is marked at a time: only its copy kept)
-  markedCache.clear();
+  // (a foot or two is marked at a time, in a stance or two: only the latest copies kept)
+  if (markedCache.size >= 2) markedCache.clear();
   markedCache.set(img, c);
   return c;
 }
@@ -488,7 +488,7 @@ function redOf(img: HTMLCanvasElement): HTMLCanvasElement {
   x.globalCompositeOperation = 'source-in';
   x.fillStyle = RED;
   x.fillRect(0, 0, c.width, c.height);
-  redCache.clear();
+  if (redCache.size >= 2) redCache.clear();
   redCache.set(img, c);
   return c;
 }

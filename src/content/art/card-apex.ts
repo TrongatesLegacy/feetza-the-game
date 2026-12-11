@@ -6,7 +6,7 @@
 // the snout's point at the top, the upper jaw's arch with its serrated teeth hanging down off the pink gum, a second
 // row behind them, the dark gullet going back and down, the palate's ridges and the floor of the mouth wet and lit by
 // the water's blue, the lower jaw's narrower teeth standing up; the black eyes far out on either side. The head is one
-// carved.v form (sculpt.ts: a height field lit pixel by pixel): the lamp's warm key from the top left with a hard wet
+// carved form (sculpt.ts: a height field lit pixel by pixel): the lamp's warm key from the top left with a hard wet
 // highlight, the sea's blue light up from below, a cold rim; the slate back and white belly meeting in a soft line
 // past the corners of the mouth; sharkskin's pebble and the skin's pores wrapped over it and lit as bumps, water
 // sheeting off it in runs and beads. The carving carries the relief (a domed snout and its ridge, brow ridges over
@@ -84,7 +84,7 @@ interface Carved {
   box: Box;
 }
 const carved = C.slot<{ head: Carved; jaw: Carved }>();
-/** The head and body, and the lower jaw (its chin), carved.v once. */
+/** The head and body, and the lower jaw (its chin), carved once. */
 function carvings(): { head: Carved; jaw: Carved } {
   if (carved.v) return carved.v;
   const o = { k: KS, x: HC.x, y: HC.y, lamps: LAMPS, albedo: countershade, ambient: [0.04, 0.06, 0.09] as [number, number, number], stone: [0.86, 0.88, 0.9] as [number, number, number], seed: 61, ink: 0.5, ao: 1.8, grain: 0.2, pits: 0, sheen: 0.32, gloss: 7, wet: [0.75, 520] as [number, number] };
@@ -129,7 +129,7 @@ function carvings(): { head: Carved; jaw: Carved } {
   return carved.v;
 }
 
-/** Sharkskin over a carved.v piece: slate on its back and white on its belly (multiplied, so its light stays), the
+/** Sharkskin over a carved piece: slate on its back and white on its belly (multiplied, so its light stays), the
  *  denticles' pebble and the skin's pores wrapped over it and lit as bumps from the lamp, its wet gloss. */
 function skin(ctx: Ctx, r: R, c: Carved): void {
   const mask = (m: Ctx) => m.drawImage(c.canvas, c.box.x, c.box.y);

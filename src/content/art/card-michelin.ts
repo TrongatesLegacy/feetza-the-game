@@ -80,7 +80,7 @@ const lidY = (x: number) => LIP + 10 * across(x) ** 2 - LID_H * Math.pow(sat(1 -
 const LIGHT: [number, number, number] = [-0.2, -0.85, 0.5];
 const SHELL = { base: '#d6cfc2', band: '#a08870', crust: '#a86a8a', weed: '#5a6a3a', light: '#cfeaff', shade: '#1c4a68' };
 
-// ——— the clam's parts.v, painted once ———
+// ——— the clam's parts, painted once ———
 
 const parts = C.slot<{ lid: HTMLCanvasElement; bowl: HTMLCanvasElement; inner: HTMLCanvasElement }>();
 const LID_BOX = { x: CX - HALF - 6, y: LIP - LID_H - 24, w: HALF * 2 + 12, h: LID_H + 24 + ZIG + 18 };

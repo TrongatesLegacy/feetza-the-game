@@ -48,15 +48,16 @@ export function cardCache(id: string): CardCache {
   };
 }
 
-/** Whether a card is moving or going live now (src/ui/cardArt.ts tells): the shared caches stay while one is. */
-let sharedInUse = (): boolean => false;
-export function whenSharedInUse(fn: () => boolean): void {
-  sharedInUse = fn;
+/** Whether a card (or, for 'shared', any card) is moving or going live now: src/ui/cardArt.ts tells. Its caches stay
+ *  while it is. */
+let inUse = (_id: string): boolean => false;
+export function whenInUse(fn: (id: string) => boolean): void {
+  inUse = fn;
 }
 
-/** Let the cards' shared caches go ('shared': cardBits, cardSky, the figures), unless a card is moving. */
-export function releaseShared(): void {
-  if (!sharedInUse()) releaseCardCache('shared');
+/** Let a card's caches go (or 'shared': cardBits, cardSky, the figures) unless an element is moving it. */
+export function releaseIdle(id: string): void {
+  if (!inUse(id)) releaseCardCache(id);
 }
 
 /** Let every cache of a card go (made again when next wanted). */

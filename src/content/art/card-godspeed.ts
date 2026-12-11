@@ -648,6 +648,8 @@ function planet(ctx: Ctx, t: number, shade: CanvasImageSource, mask: CanvasImage
 }
 
 const STILL_T = STRIDE * 0.86 + 0.25;
+/** The cities' scratch canvas (the live code's). */
+const scratchC = C.slot<[HTMLCanvasElement, Ctx]>();
 
 export const GODSPEED_CARD: CardSceneSpec = {
   id: 'godspeed',
@@ -680,7 +682,6 @@ registerCardScene(GODSPEED_CARD, (k) => {
   const world = k.sprite('world');
   const moment = k.sprite('moment');
   const airI = k.image('air');
-  let scratch: [HTMLCanvasElement, Ctx] | null = null;
   let t = 0;
   return {
     loop: LOOP,
@@ -697,7 +698,7 @@ registerCardScene(GODSPEED_CARD, (k) => {
       }
       wingImg(1);
       wingImg(-1);
-      scratch = makeCanvas(W / 2, (H - TOP) / 2);
+      scratchC.v ??= makeCanvas(W / 2, (H - TOP) / 2);
     },
     update(_dt, time) {
       world.visible = k.calm;
@@ -708,7 +709,7 @@ registerCardScene(GODSPEED_CARD, (k) => {
       if (k.calm) return;
       ctx.save();
       ctx.translate(...k.shift(0.7));
-      planet(ctx, t, shadeImg(), nightMask(), scratch, airI);
+      planet(ctx, t, shadeImg(), nightMask(), scratchC.v, airI);
       ctx.restore();
       ctx.save();
       ctx.translate(...k.shift(0.45));
