@@ -49,11 +49,15 @@ function lids(x: number): [number, number] {
   const tilt = -u * 10;
   return [EYE.y - EYE.up * Math.pow(k, 0.62) * (1 - 0.08 * u) + tilt, EYE.y + EYE.down * Math.pow(k, 0.8) + tilt * 0.5];
 }
+const openings = new Map<number, Path2D>();
 function openingPath(grow = 0): Path2D {
+  const got = openings.get(grow);
+  if (got) return got;
   const p = new Path2D();
   for (let x = EYE.x - EYE.ax - grow; x <= EYE.x + EYE.ax + grow; x += 4) p.lineTo(x, lids(x)[0] - grow);
   for (let x = EYE.x + EYE.ax + grow; x >= EYE.x - EYE.ax - grow; x -= 4) p.lineTo(x, lids(x)[1] + grow);
   p.closePath();
+  openings.set(grow, p);
   return p;
 }
 
@@ -466,9 +470,10 @@ const redCache = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 function redOf(img: HTMLCanvasElement): HTMLCanvasElement {
   const got = redCache.get(img);
   if (got) return got;
-  const [c, x] = makeCanvas(img.width, img.height);
-  x.filter = `blur(${3 * RES}px)`;
-  x.drawImage(img, 0, 0);
+  // (soft all over: made at half size, a quarter of the texels and the blur's work, drawn up)
+  const [c, x] = makeCanvas(Math.ceil(img.width / 2), Math.ceil(img.height / 2));
+  x.filter = `blur(${1.5 * RES}px)`;
+  x.drawImage(img, 0, 0, c.width, c.height);
   x.filter = 'none';
   x.globalCompositeOperation = 'source-in';
   x.fillStyle = RED;
@@ -835,13 +840,17 @@ function gloss(ctx: Ctx): void {
   ctx.ellipse(lx, ly, 3.5, 2.8, 0, 0, Math.PI * 2);
   ctx.fill();
   // the dome's sheen: a soft curved band of the sky's light along its upper left
-  ctx.strokeStyle = rgba('#e8f0ff', 0.12);
-  ctx.lineWidth = 16;
-  ctx.filter = 'blur(4px)';
-  ctx.beginPath();
-  ctx.arc(IRIS.x + 40, IRIS.y + 60, 210, Math.PI * 1.08, Math.PI * 1.38);
-  ctx.stroke();
-  ctx.filter = 'none';
+  // (two widths laid over each other: soft without a blur)
+  for (const [lw, a] of [
+    [22, 0.05],
+    [12, 0.07],
+  ]) {
+    ctx.strokeStyle = rgba('#e8f0ff', a);
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.arc(IRIS.x + 40, IRIS.y + 60, 210, Math.PI * 1.08, Math.PI * 1.38);
+    ctx.stroke();
+  }
   // the dome's broad sheen along its top
   const g = ctx.createLinearGradient(0, EYE.y - EYE.up, 0, EYE.y);
   g.addColorStop(0, rgba('#c8d8ff', 0));
@@ -903,11 +912,8 @@ registerCardScene(SIXTH_SENSE_CARD, (k) => {
   still.visible = k.calm;
   furS.visible = k.calm;
   // (painted now, when it goes live)
-  for (const f of FEET) for (const [st, key] of [[STANCES.rest, 'rest'], [STANCES.poised, 'poised'], [STANCES.stomp, 'stomp']] as [Stance, string][]) {
-    const im = footImg(f.id, st, key, f.w).img;
-    redOf(im);
-    markedOf(im);
-  }
+  // (the feet at rest painted now; a foot's other stances and its marked and red copies the first time it needs them)
+  for (const f of FEET) footImg(f.id, STANCES.rest, 'rest', f.w);
   let t = 0;
   return {
     loop: LOOP,

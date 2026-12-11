@@ -1018,7 +1018,8 @@ registerCardScene(ENDLESS_FEAST_CARD, (k) => {
     draw(ctx) {
       if (k.calm) return;
       const m = ctx.getTransform();
-      const px = Math.min(2, Math.hypot(m.a, m.b) || 1);
+      // (no finer than a texel a unit: the live hydra is drawn twice, itself and its reflection)
+      const px = Math.min(1, Math.hypot(m.a, m.b) || 1);
       const cw = Math.ceil((W + 40) * px);
       const ch = Math.ceil((WL + 54) * px);
       if (!hy || hy[0].width !== cw || hy[0].height !== ch) hy = makeCanvas(cw, ch);

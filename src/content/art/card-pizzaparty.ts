@@ -569,14 +569,19 @@ function seams(ctx: Ctx, t: number): void {
 /** The wave's light on the floor: its slopes facing the lamp brighter, away darker, a glint along the crest (soft
  *  light over the vinyl, worked out on a small grid and drawn up). */
 let shadeCv: [HTMLCanvasElement, Ctx] | null = null;
+let shadeImg: ImageData | null = null;
 function waveLight(ctx: Ctx, t: number): void {
   const tau = t - T.hit;
-  if (tau <= 0 || tau > 3.9) return;
-  const gw = 112;
-  const gh = 60;
-  if (!shadeCv) shadeCv = makeCanvas(gw, gh);
+  if (tau <= 0 || tau > 3.5) return;
+  // (a coarse grid, drawn up smooth; its pixels kept from frame to frame)
+  const gw = 72;
+  const gh = 40;
+  if (!shadeCv) {
+    shadeCv = makeCanvas(gw, gh);
+    shadeImg = shadeCv[1].createImageData(gw, gh);
+  }
   const [cv, cx] = shadeCv;
-  const img = cx.createImageData(gw, gh);
+  const img = shadeImg!;
   const d = img.data;
   const y0 = BACK_Y;
   const y1 = SILL_Y;
@@ -586,9 +591,9 @@ function waveLight(ctx: Ctx, t: number): void {
     const e = 0.02 * z;
     for (let i = 0; i < gw; i++) {
       const X = ((((i + 0.5) / gw) * W - VPX) * z) / K;
-      const h0 = wave(X, z, t);
-      const dX = (wave(X + e, z, t) - h0) / e;
-      const dZ = (wave(X, z + e, t) - h0) / e;
+      const h0 = stomp(X, z, t);
+      const dX = (stomp(X + e, z, t) - h0) / e;
+      const dZ = (stomp(X, z + e, t) - h0) / e;
       // (rising away from us faces the lamp behind us: a sheen; facing away: shade)
       const s = Math.max(-1, Math.min(1, dZ * 2.4 - dX * 1.2));
       const p = (j * gw + i) * 4;
