@@ -220,7 +220,7 @@ function faller(ctx: Ctx, f: Faller, k: number, img: HTMLCanvasElement, sparks: 
     const at = (s: number) => Math.min(N, Math.round(first + s * (N - first)));
     ribbon(ctx, img, src, path, { width, alpha: (s) => shown[at(s)] });
     // burning hotter towards the end that's gone furthest in
-    ribbon(ctx, hot, src, path, { width, alpha: (s) => shown[at(s)] * sstep(0.2, 0.9, life[at(s)]) * 0.95 });
+    ribbon(ctx, hot, src, path, { width, alpha: (s) => shown[at(s)] * sstep(0.55, 0.97, life[at(s)]) * 0.95 });
     // drawn out thin, each strand is a noodle: round, a line of the disc's light along it and its far edge in shade
     const tube = part;
     if (tube > 0) {
