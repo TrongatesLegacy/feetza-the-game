@@ -322,7 +322,7 @@ function jaw(face: 1 | -1, upper: boolean): HTMLCanvasElement {
       const de = Math.min(v - top, bot - v, (HL * 0.96 - u) * 0.4);
       const b = vnoise(u / 5, v / 4, 6);
       const char = vnoise(u / 3, v / 3, 14) > 0.72;
-      return { a: sat(de * 2), col: char ? [70, 36, 18] : [176 - b * 40, 106 - b * 30, 48 - b * 14], h: Math.min(5, de) + b * 1.5, ao: 0.9 };
+      return { a: sat(de * 2), col: char ? [70, 36, 18] : [200 - b * 40, 130 - b * 30, 62 - b * 14], h: Math.min(5, de) + b * 1.5, ao: 0.9 };
     }
     return null;
   }, { light: [KEY[0] * face, KEY[1], KEY[2]], lightCol: KEY_COL, lightA: 1.05, ambient: AMB, ambientA: 0.5, env, gloss: 0.42, shine: 38, specA: 0.8, rim: [-0.6 * face, -0.3, -0.6], rimCol: '#7ad8d0', rimA: 0.6 });
@@ -501,7 +501,7 @@ function regrowth(ctx: Ctx, stump: P, t: number, ang: number, s: number): void {
     neck(ctx, pts, 22 * s * (0.6 + 0.4 * kj), s);
     // the slice unfolding at its end: a bud, then a fan opening out to a head
     const unf = sstep(T.grow0 + 0.25 + j * 0.25, T.grow1 + 0.1 + j * 0.2, t);
-    head(ctx, tip[0], tip[1], -1, s * 0.88 * (0.35 + 0.65 * unf), j ? snap * 0.8 + 0.12 : snap + 0.1, (a + Math.PI) * 0.25 - 0.2, unf);
+    head(ctx, tip[0], tip[1], -1, s * 0.88 * (0.35 + 0.65 * unf), (j ? snap * 0.8 : snap) * 0.7 + 0.1, (a - Math.PI) * 0.35, unf);
   }
   // cheese stretched out of the stump to each new neck, thinning as it pulls, a drip hanging
   ctx.lineCap = 'round';

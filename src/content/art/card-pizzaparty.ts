@@ -114,7 +114,7 @@ function pieAt(i: number, t: number): { lift: number; squash: number; hat: numbe
   const idle = Math.max(0, Math.sin(t * w(8.4) + i * 2.1)) ** 1.5 * 0.035 * calmAround;
   if (i === 1) {
     const lift = hop(0.38, 1.05, 0.7) + hop(1.08, 1.46, 0.16) + hop(1.48, 1.7, 0.05);
-    const flat = tau > 0 && tau < 0.42 ? (tau < 0.06 ? tau / 0.06 : 1 - sstep(0.24, 0.42, tau)) * 0.55 : 0;
+    const flat = tau > 0 && tau < 0.42 ? (tau < 0.06 ? tau / 0.06 : 1 - sstep(0.24, 0.42, tau)) * 0.7 : 0;
     const squash = flat + land(1.06, 0.26) + land(1.47, 0.1);
     // (its hat flung off at the stomp, up and over, back on it as it lands the last time)
     const hu = tau > 0 && tau < 1.6 ? sat(tau / 1.6) : 0;
@@ -968,7 +968,7 @@ export const PIZZA_PARTY_CARD: CardSceneSpec = {
   id: 'pizzaparty',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 280, y: 196, r: 96 },
+  focus: { x: 280, y: 214, r: 100 },
   budget: 5.25 * 1048576,
   layers: [
     { id: 'sky', depth: 1, box: { x: 0, y: 0, w: W, h: HOR + 60 }, draw: (ctx, r) => sky(ctx, r) },

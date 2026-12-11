@@ -449,22 +449,14 @@ function markedOf(img: HTMLCanvasElement): HTMLCanvasElement {
   if (got) return got;
   const [c, x] = makeCanvas(img.width, img.height);
   x.drawImage(img, 0, 0);
-  x.globalCompositeOperation = 'source-atop';
-  x.fillStyle = rgba('#c8101e', 0.55);
+  // (its own shading kept: red multiplied over it, cut back to its shape, a little red light over that)
+  x.globalCompositeOperation = 'multiply';
+  x.fillStyle = '#ff6a62';
   x.fillRect(0, 0, c.width, c.height);
-  // (a hot rim: the red copy shifted in from each side, lighter)
-  x.globalCompositeOperation = 'lighter';
-  x.globalAlpha = 0.5;
-  for (const [dx, dy] of [
-    [2, 0],
-    [-2, 0],
-    [0, 2],
-  ]) {
-    x.drawImage(img, dx * RES, dy * RES);
-  }
+  x.globalCompositeOperation = 'destination-in';
+  x.drawImage(img, 0, 0);
   x.globalCompositeOperation = 'source-atop';
-  x.globalAlpha = 0.45;
-  x.fillStyle = '#ff3040';
+  x.fillStyle = rgba('#ff2030', 0.22);
   x.fillRect(0, 0, c.width, c.height);
   markedCache.set(img, c);
   return c;
