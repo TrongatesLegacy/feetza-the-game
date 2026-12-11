@@ -496,6 +496,51 @@ export function plainsShader(o: { col?: string; seed?: number } = {}): (X: numbe
   };
 }
 
+/** A frozen lake or fjord as a ground shader: clear black ice with the depth showing in it (greener where it's
+ *  thick), white cracks in a net with a few long fractures running across, snow blown over it in long drifts along the
+ *  wind and in powdery patches; `sky` tints the ice with what it reflects; nearer than `quiet` (under a card's text) the
+ *  drifts and cracks calm into plain snowy ice. */
+export function iceShader(o: { seed?: number; quiet?: number; sky?: string } = {}): (X: number, Z: number, fw: number) => GroundPx {
+  const sd = o.seed ?? 5;
+  const qz = o.quiet ?? 0;
+  const DEEP: [number, number, number] = [8, 22, 34];
+  const CLEAR: [number, number, number] = [22, 58, 74];
+  const SKY = rgbOf(o.sky ?? '#2a4a6a');
+  const SNOW: [number, number, number] = [176, 200, 222];
+  const CRACK: [number, number, number] = [196, 232, 250];
+  const CELL = 120;
+  return (X, Z, fw) => {
+    // the ice's depth: dark where it's clear, greener and paler where it's thick or full of bubbles
+    const d = fbmLod(X / 90, Z / 90, 5, fw / 90, sd);
+    let col = lerp3(DEEP, CLEAR, sstep(0.3, 0.75, d));
+    // the sky in it, more of it far off (a glancing look)
+    col = lerp3(col, SKY, Math.min(0.55, 0.15 + Z / 4000));
+    // cracks: a net of plates, the seams white, a dark line beside each (the crack's depth)
+    const wx = X / CELL + (fbmLod(X / 60, Z / 60, 3, fw / 60, sd + 9) - 0.5) * 0.8;
+    const wz = Z / (CELL * 0.6) + (fbmLod(X / 60 + 7, Z / 60, 3, fw / 60, sd + 19) - 0.5) * 0.8;
+    const [d1, d2] = worley(wx, wz, sd + 33);
+    const edge = d2 - d1;
+    const soft = Math.min(0.3, 0.015 + fw / CELL);
+    const seam = 1 - sstep(0.02 - soft * 0.4, 0.02 + soft, edge);
+    col = lerp3(col, [col[0] * 0.6, col[1] * 0.6, col[2] * 0.7], (1 - sstep(0.02, 0.07 + soft, edge)) * 0.5);
+    col = lerp3(col, CRACK, seam * 0.28);
+    // long fractures across it
+    const n = fbmLod(X / 260, Z / 140, 3, fw / 140, sd + 120);
+    const ridge = 1 - Math.abs(n * 2 - 1);
+    col = lerp3(col, CRACK, sstep(0.985 - soft * 0.1, 0.996, ridge) * 0.8);
+    // snow: long drifts blown across, and patches
+    const sn = fbmLod(X / 160, Z / 40, 5, fw / 40, sd + 40);
+    const patch = fbmLod(X / 70, Z / 70, 4, fw / 70, sd + 60);
+    const snow = Math.max(sstep(0.6, 0.76, sn), sstep(0.68, 0.8, patch) * 0.6);
+    col = lerp3(col, lerp3(SNOW, [255, 255, 255], sstep(0.7, 0.9, sn) * 0.3), snow * 0.7);
+    if (qz > 0) {
+      const q = 1 - sstep(qz * 0.5, qz, Z);
+      if (q > 0) col = lerp3(col, lerp3(CLEAR, SNOW, 0.35 + (d - 0.5) * 0.3), q * 0.6);
+    }
+    return [col[0], col[1], col[2], 0];
+  };
+}
+
 /** A line across the ground in perspective: points (u, z) projected, stroked with each width at its depth. */
 function groundLine(ctx: Ctx, g: Ground, pts: [number, number][], w: number, col: string, a: number): void {
   ctx.strokeStyle = rgba(col, a);
@@ -996,5 +1041,141 @@ export function crag(ctx: Ctx, r: R, outline: [number, number][], o: CragOpts): 
     ctx.lineTo(cx, cy);
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+// ——— a massif from a height field ———
+
+export interface MassifOpts {
+  /** Its outline: nothing is painted outside it. */
+  outline: [number, number][];
+  /** How far each point stands out towards us (scene units): the mountain's bulk and anything carved into it (a
+   *  brow, a hollow, a ridge). Ridges and gullies running down its faces are added on top (`rough`). */
+  height: (x: number, y: number) => number;
+  /** The ridges' and gullies' depth (units, default 22) and their size (default 34): they run down the slope. */
+  rough?: number;
+  grain?: number;
+  /** Towards the light (x right, y down, z out of the picture) and its colour; the sky's colour fills the shade. */
+  light: [number, number, number];
+  lightCol: string;
+  sky: string;
+  /** Rock's and snow's colours. */
+  rock?: string;
+  snow?: string;
+  /** How readily snow lies (0…1, default 0.55: on everything that faces up a little); none below `snowline` (y). */
+  snowy?: number;
+  snowline?: number;
+  /** Where the snow should stay off (a crevasse, a cave): 0…1 at a point. */
+  bare?: (x: number, y: number) => number;
+  /** The air thickening towards the mountain's foot (its y) and the air's colour. */
+  foot?: number;
+  air?: string;
+  seed?: number;
+}
+
+/**
+ * A mountain painted pixel by pixel from a height field: rock and snow by how each point faces (snow on what faces up,
+ * rock on the steep faces and in the gullies), lit by one light wrapped round the forms with the sky's colour in the
+ * shade, occlusion in the hollows (from how far a point sits below its surroundings), ridges and gullies running down
+ * its faces, the air thickening towards its foot. A face, a brow or a hollow carved into the height reads as part of
+ * the rock (a giant asleep in the mountain).
+ */
+export function massif(ctx: Ctx, box: Box, o: MassifOpts): void {
+  const k = Math.hypot(ctx.getTransform().a, ctx.getTransform().b) || 1;
+  const Wp = Math.max(2, Math.round(box.w * k));
+  const Hp = Math.max(2, Math.round(box.h * k));
+  const sd = o.seed ?? 11;
+  const rough = o.rough ?? 22;
+  const gr = o.grain ?? 34;
+  const h = new Float32Array(Wp * Hp);
+  for (let j = 0; j < Hp; j++) {
+    const y = box.y + (j + 0.5) / k;
+    for (let i = 0; i < Wp; i++) {
+      const x = box.x + (i + 0.5) / k;
+      // (ridges down the slope: ridged noise stretched along it, finer ridges on the big ones)
+      const n1 = 1 - Math.abs(fbmLod(x / gr, y / (gr * 1.3), 4, 0.5 / (gr * k), sd) * 2 - 1);
+      const n2 = 1 - Math.abs(fbmLod(x / (gr * 0.4), y / gr, 3, 0.5 / (gr * 0.4 * k), sd + 7) * 2 - 1);
+      h[j * Wp + i] = o.height(x, y) + rough * (n1 * n1 * 0.8 + n2 * 0.35);
+    }
+  }
+  // (each point's height against its surroundings': hollows sit below, for the occlusion)
+  const blur = new Float32Array(Wp * Hp);
+  const R = Math.max(2, Math.round(7 * k));
+  const tmp = new Float32Array(Wp * Hp);
+  for (let j = 0; j < Hp; j++) {
+    let s = 0;
+    for (let i = -R; i <= R; i++) s += h[j * Wp + Math.min(Wp - 1, Math.max(0, i))];
+    for (let i = 0; i < Wp; i++) {
+      tmp[j * Wp + i] = s / (2 * R + 1);
+      s += h[j * Wp + Math.min(Wp - 1, i + R + 1)] - h[j * Wp + Math.max(0, i - R)];
+    }
+  }
+  for (let i = 0; i < Wp; i++) {
+    let s = 0;
+    for (let j = -R; j <= R; j++) s += tmp[Math.min(Hp - 1, Math.max(0, j)) * Wp + i];
+    for (let j = 0; j < Hp; j++) {
+      blur[j * Wp + i] = s / (2 * R + 1);
+      s += tmp[Math.min(Hp - 1, j + R + 1) * Wp + i] - tmp[Math.max(0, j - R) * Wp + i];
+    }
+  }
+  const [lx0, ly0, lz0] = o.light;
+  const ll = Math.hypot(lx0, ly0, lz0) || 1;
+  const [lx, ly, lz] = [lx0 / ll, ly0 / ll, lz0 / ll];
+  const LC = rgbOf(o.lightCol);
+  const SK = rgbOf(o.sky);
+  const ROCK = rgbOf(o.rock ?? '#4a5468');
+  const SNOW = rgbOf(o.snow ?? '#eef4fc');
+  const AIR = rgbOf(o.air ?? o.sky);
+  const snowy = o.snowy ?? 0.55;
+  const img = new ImageData(Wp, Hp);
+  for (let j = 0; j < Hp; j++) {
+    const y = box.y + (j + 0.5) / k;
+    for (let i = 0; i < Wp; i++) {
+      const x = box.x + (i + 0.5) / k;
+      const p = j * Wp + i;
+      const hx = (h[j * Wp + Math.min(Wp - 1, i + 1)] - h[j * Wp + Math.max(0, i - 1)]) * k * 0.5;
+      const hy = (h[Math.min(Hp - 1, j + 1) * Wp + i] - h[Math.max(0, j - 1) * Wp + i]) * k * 0.5;
+      // (the surface's normal: out of the picture, leaning against the slope)
+      const nl = Math.hypot(hx, hy, 1);
+      const nx = -hx / nl;
+      const ny = -hy / nl;
+      const nz = 1 / nl;
+      const dif = nx * lx + ny * ly + nz * lz;
+      // (wrapped: the shade side still turns)
+      const lit = Math.max(0, (dif + 0.25) / 1.25);
+      // snow on what faces up (ny < 0 on the screen), broken up by noise, never on the steepest faces
+      const up = -ny * 0.9 + nz * 0.35;
+      const brk = fbmLod(x / 18, y / 26, 3, 0.5 / (18 * k), sd + 21);
+      let sn = sstep(0.62 - snowy * 0.4, 0.8 - snowy * 0.3, up + (brk - 0.5) * 0.35);
+      if (o.snowline !== undefined) sn *= 1 - sstep(o.snowline - 20, o.snowline + 20, y + (brk - 0.5) * 50);
+      if (o.bare) sn *= 1 - o.bare(x, y);
+      const alb = lerp3(ROCK, SNOW, sn);
+      // occlusion: hollows (below their surroundings) darker
+      const ao = 1 - Math.min(0.7, Math.max(0, (blur[p] - h[p]) / 24)) * 0.6;
+      const glint = sn * Math.max(0, dif) ** 18 * 0.35;
+      let r0 = alb[0] * ((SK[0] / 255) * 0.55 + (LC[0] / 255) * lit * 0.85) * ao + 255 * glint;
+      let g0 = alb[1] * ((SK[1] / 255) * 0.55 + (LC[1] / 255) * lit * 0.85) * ao + 255 * glint;
+      let b0 = alb[2] * ((SK[2] / 255) * 0.55 + (LC[2] / 255) * lit * 0.85) * ao + 255 * glint;
+      if (o.foot !== undefined) {
+        const a = sstep(o.foot - 90, o.foot + 4, y) * 0.55;
+        r0 += (AIR[0] - r0) * a;
+        g0 += (AIR[1] - g0) * a;
+        b0 += (AIR[2] - b0) * a;
+      }
+      img.data[p * 4] = r0;
+      img.data[p * 4 + 1] = g0;
+      img.data[p * 4 + 2] = b0;
+      img.data[p * 4 + 3] = 255;
+    }
+  }
+  const [c, cx] = makeCanvas(Wp, Hp);
+  cx.putImageData(img, 0, 0);
+  const path = new Path2D();
+  o.outline.forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)));
+  path.closePath();
+  ctx.save();
+  ctx.clip(path);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(c, box.x, box.y, box.w, box.h);
   ctx.restore();
 }

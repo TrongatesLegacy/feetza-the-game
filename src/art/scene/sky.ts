@@ -357,3 +357,87 @@ export function farLand(ctx: Ctx, pts: [number, number][], baseY: number, col: s
   ctx.fillRect(Math.min(...pts.map((p) => p[0])), top, 4000, baseY - top + 2);
   ctx.restore();
 }
+
+export interface AuroraOpts {
+  /** How many curtains, one behind another (default 3). */
+  curtains?: number;
+  /** Its hem's colour (the bright lower edge), its body's and the high fringe's (default green, teal, violet). */
+  cols?: [string, string, string];
+  /** Its strength (0…1, default 0.85). */
+  a?: number;
+  /** Where its folds are (radians: change it to move them). */
+  ph?: number;
+  /** How tall its rays are, as a fraction of the box (default 0.55). */
+  tall?: number;
+}
+
+/**
+ * The northern lights over `box`: curtains of light hanging in the sky, each a hem that folds and loops across the box
+ * (bright, a pink fringe under it at its brightest) with rays rising from it, fading and turning violet as they go up,
+ * brighter in bands where the curtain folds towards us; soft, as light in the air is. Light that adds: paint it on the
+ * sky (or a sprite laid with 'lighter').
+ */
+export function aurora(ctx: Ctx, r: R, box: Box, o: AuroraOpts = {}): void {
+  const n = o.curtains ?? 3;
+  const [hem, body, high] = o.cols ?? ['#7affb4', '#2ad8a0', '#8a5aff'];
+  const A = o.a ?? 0.85;
+  const tall = (o.tall ?? 0.55) * box.h;
+  const ph = o.ph ?? 0;
+  softly(
+    ctx,
+    { x: box.x - 10, y: box.y - 10, w: box.w + 20, h: box.h + 20 },
+    (g) => {
+      g.globalCompositeOperation = 'lighter';
+      g.lineCap = 'round';
+      for (let c = 0; c < n; c++) {
+        const far = 1 - c / Math.max(1, n - 1);
+        const base = box.y + box.h * (0.42 + 0.3 * (c / Math.max(1, n - 1)));
+        const f1 = 0.008 + r() * 0.006;
+        const f2 = 0.021 + r() * 0.01;
+        const p1 = r() * 6 + ph;
+        const p2 = r() * 6 - ph * 1.7;
+        const amp = box.h * (0.08 + r() * 0.06);
+        const ca = A * (0.55 + 0.45 * (1 - far));
+        const hemAt = (x: number) => base + Math.sin(x * f1 + p1) * amp + Math.sin(x * f2 + p2) * amp * 0.45;
+        // (bands of brightness along it, where the curtain folds towards us)
+        const fold = (x: number) => 0.35 + 0.65 * Math.max(0, Math.sin(x * f2 * 2.3 + p2 * 1.3)) ** 2 * (0.6 + 0.4 * Math.sin(x * 0.11 + c));
+        // its rays: fine vertical streaks rising from the hem, each fading up through the body's colour to the fringe
+        for (let x = box.x; x <= box.x + box.w; x += 1.6) {
+          const y0 = hemAt(x);
+          const k = fold(x) * (0.5 + r() * 0.5);
+          const h = tall * (0.45 + 0.55 * k) * (0.7 + 0.3 * far);
+          const gr = g.createLinearGradient(0, y0, 0, y0 - h);
+          gr.addColorStop(0, rgba(hem, 0.55 * k * ca));
+          gr.addColorStop(0.18, rgba(body, 0.4 * k * ca));
+          gr.addColorStop(0.6, rgba(mix(body, high, 0.6), 0.16 * k * ca));
+          gr.addColorStop(1, rgba(high, 0));
+          g.strokeStyle = gr;
+          g.lineWidth = 1.4 + r() * 1.4;
+          g.beginPath();
+          g.moveTo(x, y0 + 2);
+          g.lineTo(x + (r() - 0.5) * 2, y0 - h);
+          g.stroke();
+        }
+        // its hem: a bright edge along the bottom, a pink fringe under it where it's brightest
+        g.lineWidth = 2.2;
+        for (let x = box.x; x < box.x + box.w; x += 4) {
+          const k = fold(x);
+          g.strokeStyle = rgba(mix(hem, '#ffffff', 0.3), 0.5 * k * ca);
+          g.beginPath();
+          g.moveTo(x, hemAt(x));
+          g.lineTo(x + 4, hemAt(x + 4));
+          g.stroke();
+          if (k > 0.6) {
+            g.strokeStyle = rgba('#ff6aa8', 0.22 * (k - 0.6) * ca);
+            g.beginPath();
+            g.moveTo(x, hemAt(x) + 4);
+            g.lineTo(x + 4, hemAt(x + 4) + 4);
+            g.stroke();
+          }
+        }
+      }
+    },
+    0.5,
+    'lighter',
+  );
+}
