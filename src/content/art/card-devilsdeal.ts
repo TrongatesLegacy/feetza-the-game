@@ -435,6 +435,8 @@ function eyes(ctx: Ctx, open: number): void {
 
 /** Where his head turns on his neck (card units). */
 const NECK: [number, number] = [DEVIL.x, 292];
+/** How far his eyes sit above the neck's pivot (card units: their line, -13 devil units, through K; negative is up). */
+const EYE_RISE = DEVIL.y + -13 * K - NECK[1];
 /** The box his head and horns fill (card units). */
 const HEAD_BOX = { x: DEVIL.x - 150, y: -16, w: 300, h: 350 };
 
@@ -490,7 +492,8 @@ export const DEVILS_DEAL_CARD: CardSceneSpec = {
     {
       // his eyes (a sprite of light: they burn, narrow and flare)
       id: 'eyes',
-      depth: 0.68,
+      // (the head's depth: on a tilt they stay in their sockets)
+      depth: 0.7,
       motion: 'sprite',
       blend: 'lighter',
       box: { x: DEVIL.x - 70, y: DEVIL.y - 70, w: 140, h: 80 },
@@ -631,14 +634,17 @@ registerCardScene(DEVILS_DEAL_CARD, (k) => {
       coat.rotation = -0.022 * turnLag;
       light.rotation = coat.rotation;
       light.scaleY = coat.scaleY;
-      ey.rotation = hd.rotation;
-      ey.x = hd.x;
-      ey.y = hd.y;
       // the eyes: steady, then a narrowing (eased in), a flare, back
       const u = (t % BLINK) / BLINK;
       const narrow = u > 0.82 ? Math.sin(((u - 0.82) / 0.18) * Math.PI) : 0;
       ey.alpha = 0.85 - narrow * 0.6 + Math.max(0, flick) * 0.12 + (u > 0.95 ? 0.3 : 0);
       ey.scaleY = 1 - narrow * 0.5;
+      // they ride the head (its turn on the neck), but narrow about their own line, not the neck's: the squash
+      // about the pivot would slide them down his face, so they're carried back up along the head's turned axis
+      ey.rotation = hd.rotation;
+      const back = EYE_RISE * (1 - ey.scaleY);
+      ey.x = hd.x - Math.sin(ey.rotation) * back;
+      ey.y = hd.y + Math.cos(ey.rotation) * back;
       // the contract: lifted on the heat's gusts, on a spring (it overshoots and settles), swaying
       const aim = Math.sin(t * w(1.1)) * 8 + Math.sin(t * w(0.37)) * 5 - Math.max(0, flick) * 3;
       const st = Math.min(dt, 0.05);
