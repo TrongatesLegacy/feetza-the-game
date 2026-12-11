@@ -681,7 +681,8 @@ function pushAt(t: number): number {
 /** The clock, its stalk and the foot at a state, at time t (`still`: the still's moment, its seeds at a fixed time). */
 function scene(ctx: Ctx, s: State, t: number, still = false): void {
   // the new clock rising after the old one's gone, from below the card
-  const riseOff = (1 - s.rise) * 470;
+  // (it grows up into its place out of the grass just under it, not from the card's foot)
+  const riseOff = (1 - s.rise) * 150;
   const old = s.sink < 1 && (t >= T.touch || still) && t < T.rise0 + 0.4;
   const sinkOff = s.sink * s.sink * 480;
   const push = still ? 1 : pushAt(t);
@@ -704,10 +705,11 @@ function scene(ctx: Ctx, s: State, t: number, still = false): void {
     const img = headImg('white');
     const b = headBox();
     // (it opens as it rises: from a closed tuft to the full ball)
-    const open = still ? 1 : t >= T.rise0 ? 0.6 + 0.4 * sstep(T.rise0 + 0.2, T.rise1, t) : 1;
+    const open = still ? 1 : t >= T.rise0 ? 0.25 + 0.75 * sstep(T.rise0 + 0.1, T.rise1, t) : 1;
     ctx.save();
     ctx.translate(hx + sway * 0.5, hy);
     ctx.scale(open, open);
+    ctx.globalAlpha = still ? 1 : t >= T.rise0 ? sstep(T.rise0, T.rise0 + 0.5, t) : 1;
     ctx.drawImage(img, -b.w / 2, -b.h / 2, b.w, b.h);
     ctx.restore();
   }

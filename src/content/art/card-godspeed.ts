@@ -436,7 +436,7 @@ function footImg(key: 'rest' | 'stomp' | 'poised', st: Stance): { img: HTMLCanva
   // (her leg fading into the dark of space above: the foot is what reads)
   x.setTransform(1, 0, 0, 1, 0, 0);
   x.globalCompositeOperation = 'destination-in';
-  const fg = x.createLinearGradient(0, (-fw * FW.y - fw * 2.0) * k, 0, (-fw * FW.y - fw * 1.2) * k);
+  const fg = x.createLinearGradient(0, (-fw * FW.y - fw * 1.75) * k, 0, (-fw * FW.y - fw * 0.95) * k);
   fg.addColorStop(0, rgba('#000000', 0));
   fg.addColorStop(1, rgba('#000000', 1));
   x.fillStyle = fg;
@@ -509,7 +509,7 @@ function puffs(ctx: Ctx, t: number): void {
         const dist = rad * (0.25 + 0.35 * (i % 3) * 0.5);
         const bx = x0 + Math.cos(ang) * dist;
         const by = y0 + Math.sin(ang) * dist * 0.8 - rad * 0.15;
-        const bs = rad * (1.5 + (i % 2) * 0.5);
+        const bs = rad * (1.8 + (i % 2) * 0.6);
         ctx.globalAlpha = a;
         ctx.drawImage(B[(n * 3 + i) % B.length], bx - bs / 2, by - bs / 2, bs, bs);
         ctx.globalAlpha = 0.5 * a;
@@ -519,8 +519,8 @@ function puffs(ctx: Ctx, t: number): void {
       // the hit: a flash of light where the sole met the cloud, gone in an instant
       if (u < 0.25) {
         ctx.globalCompositeOperation = 'lighter';
-        glowFast(ctx, x0, y0, 40, '#fff2d0', 0.9 * (1 - u / 0.25));
-        glowFast(ctx, x0, y0, 12, '#ffffff', 0.8 * (1 - u / 0.25));
+        glowFast(ctx, x0, y0, 30, '#fff2d0', 0.6 * (1 - u / 0.25));
+        glowFast(ctx, x0, y0, 9, '#ffffff', 0.55 * (1 - u / 0.25));
         ctx.globalCompositeOperation = 'source-over';
       }
       // a ring of it running out along the cloud deck
@@ -607,7 +607,7 @@ function planet(ctx: Ctx, t: number, shade: CanvasImageSource, mask: CanvasImage
   ctx.clip();
   ctx.globalCompositeOperation = 'lighter';
   ctx.translate(RUNNER.x - 30, rimY(RUNNER.x) + 50);
-  ctx.scale(0.7, 1.5);
+  ctx.scale(1.7, 0.75);
   glowFast(ctx, 0, 0, 110, '#ffa848', 0.32);
   glowFast(ctx, 0, -20, 45, '#ffd890', 0.3);
   ctx.restore();
