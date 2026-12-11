@@ -791,19 +791,19 @@ function scene(ctx: Ctx, t: number, still = false): void {
 function tilt(ctx: Ctx, a: number): void {
   if (a <= 0.01) return;
   ctx.save();
-  ctx.font = '900 104px Impact, "Arial Black", sans-serif';
+  ctx.font = '900 80px Impact, "Arial Black", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   // (a dark plate behind it, so it reads over the art; then the neon, red round a white-hot core)
   ctx.fillStyle = rgba('#100208', 0.6 * a);
-  ctx.fillRect(120, 30, 320, 100);
+  ctx.fillRect(150, 70, 260, 78);
   ctx.globalCompositeOperation = 'lighter';
-  glowFast(ctx, 280, 80, 190, '#ff2a1a', 0.7 * a);
+  glowFast(ctx, 280, 108, 170, '#ff2a1a', 0.7 * a);
   ctx.lineWidth = 9;
   ctx.strokeStyle = rgba('#ff3a2a', 0.8 * a);
-  ctx.strokeText('TILT', 280, 84);
+  ctx.strokeText('TILT', 280, 110);
   ctx.fillStyle = rgba('#fff4e0', a);
-  ctx.fillText('TILT', 280, 84);
+  ctx.fillText('TILT', 280, 110);
   ctx.restore();
 }
 

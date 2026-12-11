@@ -772,7 +772,7 @@ function print(ctx: Ctx, r: () => number, ghost = false): void {
   ctx.stroke();
   // the story's type: lines of it in perspective on the near page, a drop cap
   const STORY = ['nce upon a time, in a', 'kingdom made of paper,', 'there lived a village of brave', 'little feet. They stomped and', 'they hopped, and every night', 'the moon came out to watch', 'them dance by the river, until', 'the night the peel came down', 'and the page was left white.'];
-  ctx.fillStyle = rgba('#2a1a10', 0.4);
+  ctx.fillStyle = rgba('#2a1a10', 0.3);
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
   ctx.font = '40px Georgia, serif';
@@ -781,8 +781,8 @@ function print(ctx: Ctx, r: () => number, ghost = false): void {
     const X = k < 3 ? 0.28 : -0.32;
     const [x0, y0] = P(X, 0, d);
     // (lying on the page: its width by the distance, its height by the distance squared)
-    const sx = (A * 0.052) / d / 40;
-    const sy = (A * 0.052) / (d * d) / 40;
+    const sx = (A * 0.046) / d / 40;
+    const sy = (A * 0.046) / (d * d) / 40;
     ctx.save();
     ctx.translate(x0, y0);
     ctx.scale(sx, sy * 1.6);
@@ -1358,7 +1358,7 @@ function leaf(ctx: Ctx, xf: number): void {
 
 // ——— the card ———
 
-const STILL_T = 3.42;
+const STILL_T = 3.3;
 
 export const OBLIVION_CARD: CardSceneSpec = {
   id: 'oblivion',

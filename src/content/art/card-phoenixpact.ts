@@ -48,9 +48,9 @@ const FIRE = { d: 19 };
 /** The walkers: a foot each, its line across the bed and where its walk starts in the loop. The first falters. */
 const WALKERS = [
   { id: 'clara', X: 0.0, ph: 0 },
-  { id: 'patty', X: -0.34, ph: 0.25 },
-  { id: 'harold', X: 0.3, ph: 0.5 },
-  { id: 'tony', X: -0.16, ph: 0.75 },
+  { id: 'patty', X: -0.34, ph: 0.22 },
+  { id: 'harold', X: -0.1, ph: 0.47 },
+  { id: 'tony', X: 0.44, ph: 0.72 },
 ];
 /** A foot's width (camera heights): giants on the coals, so they read. */
 const FOOT_W = 0.72;
