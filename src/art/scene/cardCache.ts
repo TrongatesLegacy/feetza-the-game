@@ -48,6 +48,17 @@ export function cardCache(id: string): CardCache {
   };
 }
 
+/** Whether a card is moving or going live now (src/ui/cardArt.ts tells): the shared caches stay while one is. */
+let sharedInUse = (): boolean => false;
+export function whenSharedInUse(fn: () => boolean): void {
+  sharedInUse = fn;
+}
+
+/** Let the cards' shared caches go ('shared': cardBits, cardSky, the figures), unless a card is moving. */
+export function releaseShared(): void {
+  if (!sharedInUse()) releaseCardCache('shared');
+}
+
 /** Let every cache of a card go (made again when next wanted). */
 export function releaseCardCache(id: string): void {
   const h = byCard.get(id);

@@ -1030,6 +1030,20 @@ registerCardScene(ENDLESS_FEAST_CARD, (k) => {
           yield;
         }
       ripples();
+      yield;
+      // (the feet at the stances the story uses)
+      for (const [st, key] of [
+        [STANCES.rest, 'rest'],
+        [STANCES.poised, 'poised'],
+        [STANCES.stomp, 'stomp'],
+        [STANCES.flinch, 'flinch'],
+      ] as const) {
+        footImg('patty', st, key, PATTY.w);
+        yield;
+      }
+      footImg('harold', STANCES.rest, 'rest', HAROLD.w);
+      yield;
+      footImg('harold', STANCES.flinch, 'flinch', HAROLD.w);
     },
     update(_dt, time) {
       still.visible = k.calm;

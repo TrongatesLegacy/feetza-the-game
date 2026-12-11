@@ -118,7 +118,7 @@ function surfaceStrip(lights: boolean): HTMLCanvasElement {
   while (!r.done) r = g.next();
   return r.value;
 }
-/** surfaceStrip forty rows at a time (the live code paints it in idle moments: its prepare). */
+/** surfaceStrip sixteen rows at a time (the live code paints it in idle moments: its prepare). */
 function* surfaceSteps(lights: boolean): Generator<void, HTMLCanvasElement> {
   const k = lights ? 0.5 : 1;
   const sw = Math.round(P * k);
@@ -129,7 +129,7 @@ function* surfaceSteps(lights: boolean): Generator<void, HTMLCanvasElement> {
   // (the noise's scale across: whole cells across the strip so it repeats)
   const CELLS = 7;
   for (let j = 0; j < sh; j++) {
-    if (j % 40 === 39) yield;
+    if (j % 16 === 15) yield;
     const y = TOP + j / k;
     const s = groundS(y);
     // (far rows, near the rim, are seen through more air and squeezed: their detail goes soft)

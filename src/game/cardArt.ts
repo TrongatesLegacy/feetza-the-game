@@ -15,7 +15,7 @@
 
 import { UPGRADES } from '../content/toppingData';
 import { type CardPiece, type CardSceneSpec, bakeCardPiece, cardBandProblem, cardDropped, frameOf, paintCardShade, planCard } from '../art/scene/card';
-import { cardCacheBytes, releaseCardCache } from '../art/scene/cardCache';
+import { cardCacheBytes, releaseCardCache, releaseShared } from '../art/scene/cardCache';
 import { holdTextures, loadTextures } from '../art/scene/texture';
 import { makeCanvas } from '../art/util';
 import { cachedArt, readArt, writeArt } from './artCache';
@@ -351,10 +351,11 @@ export async function prebuildCard(id: string): Promise<void> {
   writeArt(keyOf(id), r.value.canvases, r.value.st);
 }
 
-/** Let a card's module caches go, and the set's shared ones (cardBits, cardSky): made again when next wanted. */
+/** Let a card's module caches go, and the set's shared ones (cardBits, cardSky, the figures) unless a card is moving:
+ *  made again when next wanted. */
 export function letCachesGo(id: string): void {
   releaseCardCache(id);
-  releaseCardCache('shared');
+  releaseShared();
 }
 
 /** Each card's texture memory against its budget (loads them all: the prebuild's measure, scripts/prebuild/measure.mjs):

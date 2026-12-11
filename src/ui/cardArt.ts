@@ -26,7 +26,7 @@
 //   lazy card scrolled away, its element gone from the page.
 
 import { CARD_SAFE, focusCrop, frameOf, stripCrop } from '../art/scene/card';
-import { cardCacheBytes, releaseCardCache } from '../art/scene/cardCache';
+import { cardCacheBytes, releaseCardCache, whenSharedInUse } from '../art/scene/cardCache';
 import { type CardArt, type CardHooks, type CardSprite, TILT_DEPTH, TILT_TOP, cardArt, cardArtNow, cardLiveFn, cardScene, hasCardArt } from '../game/cardArt';
 import { crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
@@ -94,6 +94,8 @@ interface Going {
 }
 
 const shown = new Set<Shown>();
+// (the cards' shared caches stay while a card is moving or going live)
+whenSharedInUse(() => [...shown].some((x) => x.hooks || x.going));
 const byEl = new WeakMap<Element, Shown>();
 let io: IntersectionObserver | null = null;
 let ro: ResizeObserver | null = null;
@@ -580,10 +582,14 @@ function pump(): void {
   const run = (d?: IdleDeadline) => {
     // real-time: how long a slice of painting took, to fit the idle moment (not gameplay)
     const t0 = performance.now();
+    let s0 = t0;
     do {
+      // (a slice that ran long ends the moment: the next waits for the next one, so two never stack into a long task)
+      // real-time: as above
+      s0 = performance.now();
       goStep();
       // real-time: as above
-    } while (goQueue.length && (d ? d.timeRemaining() > 6 : performance.now() - t0 < 6));
+    } while (goQueue.length && performance.now() - s0 < 8 && (d ? d.timeRemaining() > 6 : performance.now() - t0 < 6));
     pumping = false;
     pump();
   };
