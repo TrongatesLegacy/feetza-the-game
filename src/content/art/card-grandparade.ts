@@ -802,7 +802,11 @@ function outlined(img: HTMLCanvasElement, wd = 1.4): HTMLCanvasElement {
 
 /** A decal (print on the vinyl) drawn on a canvas in the inflatable's units; read back as a colour a point. */
 function decal(box: { x: number; y: number; w: number; h: number }, draw: (x: Ctx) => void): (x: number, y: number) => [number, number, number, number] {
-  const [c, x] = makeCanvas(Math.ceil(box.w), Math.ceil(box.h));
+  // (a canvas kept on the CPU: reading a drawn canvas back costs a GPU round trip otherwise)
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(box.w);
+  c.height = Math.ceil(box.h);
+  const x = c.getContext('2d', { willReadFrequently: true })!;
   x.translate(-box.x, -box.y);
   draw(x);
   const d = x.getImageData(0, 0, c.width, c.height).data;
@@ -852,6 +856,7 @@ function* seagullSteps(): Generator<void, Balloon> {
   });
   // (the vinyl's panels: a wing in inflated chambers sewn across it, the body in gores; a seam a darker line)
   const seam = (c: RGB, d: number) => (d < 1.4 ? lerp3(c, hex('#8a8a98'), 0.55 * (1 - d / 1.4)) : c);
+  yield;
   const wingCol = (side: number) => (x: number, y: number): RGB => {
     const tip = sat((Math.abs(x) - (side > 0 ? 130 : 128)) / 24);
     const under = sat((y + 40) / 50);
