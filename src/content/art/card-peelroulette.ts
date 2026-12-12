@@ -495,10 +495,13 @@ function faceImg(): HTMLCanvasElement {
     x.scale(k, k);
     x.translate(-PEEL_HEAD.x, -PEEL_HEAD.y);
     // (its shadow on the wedge, then the peel)
+    const [sh, shx] = makeCanvas(skin.width, skin.height);
+    shx.drawImage(skin, 0, 0);
+    shx.globalCompositeOperation = 'source-in';
+    shx.fillStyle = '#000000';
+    shx.fillRect(0, 0, skin.width, skin.height);
     x.globalAlpha = 0.35;
-    x.filter = 'brightness(0)';
-    x.drawImage(skin, 6, 8);
-    x.filter = 'none';
+    x.drawImage(sh, 6, 8);
     x.globalAlpha = 1;
     x.drawImage(skin, 0, 0);
     x.restore();
@@ -754,7 +757,7 @@ function drawWheel(ctx: Ctx, P: Parts, a: number, t: number, mirror = false): vo
   ctx.restore();
   // (spinning fast: the face smeared round after itself)
   const sp = spinRate(t);
-  if (sp > 3) {
+  if (sp > 3 && !mirror) {
     ctx.globalAlpha = Math.min(0.45, (sp - 3) / 12);
     for (const back of [0.035, 0.07]) {
       ctx.save();
@@ -764,7 +767,7 @@ function drawWheel(ctx: Ctx, P: Parts, a: number, t: number, mirror = false): vo
     }
     ctx.globalAlpha = 1;
   }
-  const wk = winAt(t);
+  const wk = mirror ? 0 : winAt(t);
   if (wk > 0) {
     // (the winning wedge, now under the flapper at the face's right, lit up and flashing)
     const fl = 0.55 + 0.45 * Math.sin(t * w(16));

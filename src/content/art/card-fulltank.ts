@@ -1458,22 +1458,26 @@ function hose(ctx: Ctx, t: number): void {
   }
 }
 
-/** Tyre smoke: puffs thrown off the front wheels as it locks up into the box and off the rear ones as it launches,
- *  each swelling, rising and drifting left on the breeze, thinning out. */
-function smoke(ctx: Ctx, P2: Parts, t: number): void {
-  const k = tau(t);
-  const puffs: { k0: number; X: number; Z: number; size: number; life: number }[] = [];
+/** The smoke's puffs: where and when each is thrown (worked out once). */
+const PUFFS: { k0: number; X: number; Z: number; size: number; life: number }[] = (() => {
+  const out: { k0: number; X: number; Z: number; size: number; life: number }[] = [];
   for (let i = 0; i < 6; i++) {
     const k0 = T.stop - 0.45 + i * 0.07;
     const c = carAt(k0);
-    for (const sd of [-1, 1]) puffs.push({ k0, X: c.X + sd * CAR.fw.x, Z: c.Z + CAR.fw.z, size: 0.45, life: 1.4 });
+    for (const sd of [-1, 1]) out.push({ k0, X: c.X + sd * CAR.fw.x, Z: c.Z + CAR.fw.z, size: 0.45, life: 1.4 });
   }
   for (let i = 0; i < 9; i++) {
     const k0 = T.go + i * 0.06;
     const c = carAt(k0);
-    for (const sd of [-1, 1]) puffs.push({ k0, X: c.X + sd * CAR.rw.x, Z: c.Z + CAR.rw.z, size: 0.85, life: 1.2 });
+    for (const sd of [-1, 1]) out.push({ k0, X: c.X + sd * CAR.rw.x, Z: c.Z + CAR.rw.z, size: 0.85, life: 1.2 });
   }
-  puffs.forEach((p, n) => {
+  return out;
+})();
+/** Tyre smoke: puffs thrown off the front wheels as it locks up into the box and off the rear ones as it launches,
+ *  each swelling, rising and drifting left on the breeze, thinning out. */
+function smoke(ctx: Ctx, P2: Parts, t: number): void {
+  const k = tau(t);
+  PUFFS.forEach((p, n) => {
     const age = (((k - p.k0) % LOOP) + LOOP) % LOOP;
     if (age <= 0 || age > p.life) return;
     const u = age / p.life;
