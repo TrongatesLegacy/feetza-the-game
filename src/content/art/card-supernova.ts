@@ -560,7 +560,7 @@ function skinImg(R0: number): HTMLCanvasElement {
 // ——— the live parts ———
 
 const FOOT_LIGHT: FootLight = {
-  key: { from: [-0.9, 0.1], lit: '#fff0d0', shade: '#8a6a88' },
+  key: { from: [-0.9, 0.1], lit: '#fff4e0', shade: '#c0a4b4' },
   bounce: { col: '#c86a7a', a: 0.15, h: 0.3 },
   rims: [{ from: [-0.95, -0.1], col: '#ffe0a0', w: 3, soft: 1.3, a: 0.9 }],
 };
@@ -817,7 +817,7 @@ function burstAt(ctx: Ctx, P: Parts, p: Pose): void {
     ctx.globalAlpha = a * 0.6;
     ctx.drawImage(P.dusk[pf.v], x - size * 0.42 + size * 0.1, y - size * 0.42 + size * 0.08, size * 0.84, size * 0.84);
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = a * 0.48;
+    ctx.globalAlpha = a * 0.56;
     ctx.drawImage(P.gold[pf.v], x - size / 2, y - size / 2, size, size);
     ctx.globalCompositeOperation = 'source-over';
   }

@@ -531,7 +531,7 @@ function machine(ctx: Ctx, r: R): void {
   ctx.fillStyle = '#04140a';
   ctx.fillRect(pb.x0 + 6, pb.top + 8, pb.x1 - pb.x0 - 12, 20);
   ctx.save();
-  ctx.font = "18px 'Lilita One', sans-serif";
+  ctx.font = "22px 'Lilita One', sans-serif";
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = rgba('#5aff8a', 0.4);
@@ -658,8 +658,8 @@ function glassOver(ctx: Ctx): void {
 
 const TONY_W = 138;
 const TONY_LIGHT: FootLight = {
-  key: { from: [1, -0.15], lit: '#f4f8ff', shade: '#1e2440' },
-  wash: '#b8c4e0',
+  key: { from: [1, -0.15], lit: '#ffffff', shade: '#2a3254' },
+  wash: '#d0d8ec',
   bounce: { col: '#a8c8ff', a: 0.18, h: 0.3 },
   rims: [
     { from: [1, -0.2], col: '#e8f4ff', w: 3, soft: 1.2, a: 0.95 },
@@ -742,7 +742,7 @@ function slideAt(age: number): { x: number; y: number; s: number; sq: number; sp
   const e = 1 - (1 - u) * (1 - u) * 0.35 - 0.65 * (1 - u);
   const d = lerp(1 / MZ, 0.44, e);
   const x = lerp((TRAY.x0 + TRAY.x1) / 2, -100, e ** 1.1);
-  const y = HZ + (H - HZ) * d + 4;
+  const y = HZ + (H - HZ) * d + 4 + Math.sin(Math.PI * e) * 26;
   return { x, y, s: d * MZ, sq: Math.min(0.62, 0.34 + d * 0.4), spin: age * 0.35, a: Math.min(1, age * 6) };
 }
 

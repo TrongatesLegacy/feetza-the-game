@@ -47,7 +47,7 @@ const DOOR = { x0: 222, x1: 400, top: 166, sill: 252, sill1: 462 };
 const SLOTS = [246, 290, 334, 378];
 const PZ = 42;
 /** Patty on the sill's end outside the door. */
-const PATTY = { x: 434, y: 252, w: 54 };
+const PATTY = { x: 432, y: 252, w: 62 };
 /** The nest on its chimney on the right. */
 const NEST = { x: 520, y: 176 };
 
@@ -976,7 +976,7 @@ function pizzas(ctx: Ctx, P: Parts, t: number): void {
   // the little new one: out of the cloth (a hop of hello), then into the row, growing up
   const open = sstep(B.open0, B.open1, t);
   if (t >= B.open0) {
-    const grow = lerp(0.85, 1, sh);
+    const grow = lerp(0.9, 1, sh);
     const hello = t > B.open1 && t < B.open1 + 0.6 ? Math.abs(Math.sin(((t - B.open1) / 0.6) * Math.PI * 2)) * 12 : 0;
     const nx = lerp(SLOTS[0], SLOTS[1], sh);
     const nk = grow * (0.7 + open * 0.3);
