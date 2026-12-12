@@ -735,10 +735,31 @@ const ENV = skyEnv('#4a82cc', '#f4e4c8', '#6a6058', '#fff4d8', -0.7);
 
 /** An inflatable painted from its parts (its box in its own units), glossy, lit from the upper left with the sky's
  *  blue in its shade, and an ink outline as the game's things have. */
-function inflatable(box: { x: number; y: number; w: number; h: number }, parts: Part[], o: { gloss?: number; spec?: number; shine?: number } = {}): HTMLCanvasElement {
+function* inflatableSteps(box: { x: number; y: number; w: number; h: number }, parts: Part[], o: { gloss?: number; spec?: number; shine?: number; bands?: number } = {}): Generator<void, HTMLCanvasElement> {
   const pad = 3;
   const [c, x] = makeCanvas(Math.ceil(box.w + pad * 2), Math.ceil(box.h + pad * 2));
   x.translate(pad - box.x, pad - box.y);
+  // (in bands across it, a slice each, each painted a little past its edges and kept to its own rows, so the light
+  //  across a band's edge is worked out from both sides)
+  const n = o.bands ?? 1;
+  for (let b = 0; b < n; b++) {
+    if (b) yield;
+    const y0 = box.y + (box.h * b) / n;
+    const y1 = box.y + (box.h * (b + 1)) / n;
+    const ov = n > 1 ? 3 : 0;
+    const by0 = Math.max(box.y, y0 - ov);
+    const by1 = Math.min(box.y + box.h, y1 + ov);
+    x.save();
+    x.beginPath();
+    x.rect(box.x - pad, b ? y0 : box.y - pad, box.w + pad * 2, (b === n - 1 ? box.y + box.h + pad : y1) - (b ? y0 : box.y - pad));
+    x.clip();
+    vinylOf(x, { x: box.x, y: by0, w: box.w, h: by1 - by0 }, parts, o);
+    x.restore();
+  }
+  return outlined(c);
+}
+
+function vinylOf(x: Ctx, box: { x: number; y: number; w: number; h: number }, parts: Part[], o: { gloss?: number; spec?: number; shine?: number }): void {
   vinyl(
     x,
     box,
@@ -762,7 +783,6 @@ function inflatable(box: { x: number; y: number; w: number; h: number }, parts: 
     },
     { light: [-0.55, -0.6, 0.6], lightCol: '#fff0d8', lightA: 0.95, ambient: '#8a90b8', ambientA: 0.55, env: ENV, gloss: o.gloss ?? 0.6, shine: o.shine ?? 50, specA: o.spec ?? 0.9, rim: [0.6, -0.3, -0.75], rimCol: '#ffc878', rimA: 0.85 },
   );
-  return outlined(c);
 }
 
 /** A thin ink outline round an image (the game's line). */
@@ -806,7 +826,7 @@ interface Balloon {
 
 /** The Golden Seagull (the game's: white, wings spread with dark tips, an orange beak with the golden crust in it) as a
  *  giant balloon, seen from a little below, its head turned to the right. In units of a 150-wide body. */
-function seagull(): Balloon {
+function* seagullSteps(): Generator<void, Balloon> {
   const WHITE = hex('#f4f2ee');
   const GREY = hex('#c8ccd4');
   const TIP = hex('#3a3e46');
@@ -865,7 +885,7 @@ function seagull(): Balloon {
     { k: 'ell', x: -18, y: 50, rx: 14, ry: 8, d: 8, z: 30, col: ORANGE },
     { k: 'ell', x: 18, y: 52, rx: 14, ry: 8, d: 8, z: 30, col: ORANGE },
   ];
-  const img = inflatable(box, parts, { gloss: 0.12, spec: 0.4, shine: 22 });
+  const img = yield* inflatableSteps(box, parts, { gloss: 0.12, spec: 0.4, shine: 22, bands: 4 });
   return { img, cx: -box.x + 3, cy: -box.y + 3, ties: [[-120, -40], [-60, 46], [-10, 56], [40, 52], [130, -60]] };
 }
 
@@ -873,7 +893,7 @@ const lerp3 = (a: RGB, b: RGB, t: number): RGB => [lerp(a[0], b[0], t), lerp(a[1
 
 /** The Tip Balloon (the game's: a red balloon with the gold tip coin printed on it) as a giant balloon: a balloon of a
  *  balloon, its knot at the bottom. */
-function tipBalloon(): Balloon {
+function* tipBalloonSteps(): Generator<void, Balloon> {
   const RED = hex('#e23e26');
   const box = { x: -72, y: -82, w: 144, h: 182 };
   const coin = decal(box, (x) => {
@@ -900,12 +920,12 @@ function tipBalloon(): Balloon {
     { k: 'ell', x: 0, y: 66, rx: 18, ry: 10, d: 14, z: 20, col: hex('#c8301a') },
     { k: 'quad', o: [0, 82], a: [9, 0], b: [0, 8], d: 8, z: 18, sq: 2, col: hex('#a8261a') },
   ];
-  return { img: inflatable(box, parts, { gloss: 0.55 }), cx: -box.x + 3, cy: -box.y + 3, ties: [[0, 88], [-30, 60], [30, 60]] };
+  return { img: yield* inflatableSteps(box, parts, { gloss: 0.55, bands: 2 }), cx: -box.x + 3, cy: -box.y + 3, ties: [[0, 88], [-30, 60], [30, 60]] };
 }
 
 /** The Pizza Box Chest (the game's: a red-lidded PIZZA box with a cream body, a red stripe and gold corners) as a
  *  giant inflatable, three of its faces to us, the lid lifted a crack on gold. */
-function chest(): Balloon {
+function* chestSteps(): Generator<void, Balloon> {
   const box = { x: -84, y: -74, w: 172, h: 140 };
   const front = decal(box, (x) => {
     x.fillStyle = '#e5402a';
@@ -937,12 +957,12 @@ function chest(): Balloon {
     { k: 'quad', o: [-6, -20], a: [72, -6], b: [14, -8], d: 4, z: 2, sq: 3, col: hex('#ffd860') },
     { k: 'quad', o: [-12, -42], a: [70, -6], b: [26, -22], d: 24, z: 20, sq: 4, col: (x, y) => over(lerp3(hex('#ff6a4d'), hex('#c92a1a'), sat((y + 50) / 40)), lid(x, y)) },
   ];
-  return { img: inflatable(box, parts, { gloss: 0.55 }), cx: -box.x + 3, cy: -box.y + 3, ties: [[-60, 52], [40, 52]] };
+  return { img: yield* inflatableSteps(box, parts, { gloss: 0.55, bands: 2 }), cx: -box.x + 3, cy: -box.y + 3, ties: [[-60, 52], [40, 52]] };
 }
 
 /** The Delivery Drone (the game's: a grey body with a cyan eye, two arms with rotors, a parcel with a green ribbon
  *  hanging under it) as a giant inflatable. */
-function drone(): Balloon {
+function* droneSteps(): Generator<void, Balloon> {
   const box = { x: -96, y: -40, w: 192, h: 116 };
   const GREY = hex('#c8d0d8');
   const parcelD = decal(box, (x) => {
@@ -962,7 +982,7 @@ function drone(): Balloon {
     } },
     { k: 'quad', o: [0, 50], a: [30, 0], b: [0, 22], d: 14, z: 4, col: (x, y) => over(hex('#f6ecd8'), parcelD(x, y)) },
   ];
-  return { img: inflatable(box, parts, { gloss: 0.5 }), cx: -box.x + 3, cy: -box.y + 3, ties: [[-30, 70], [30, 70]] };
+  return { img: yield* inflatableSteps(box, parts, { gloss: 0.5, bands: 2 }), cx: -box.x + 3, cy: -box.y + 3, ties: [[-30, 70], [30, 70]] };
 }
 
 // ——— the team ———
@@ -999,13 +1019,13 @@ const partsC = C.slot<Parts>();
 
 function* partsSteps(): Generator<void, Parts> {
   if (partsC.v) return partsC.v;
-  const gull = seagull();
+  const gull = yield* seagullSteps();
   yield;
-  const tip = tipBalloon();
+  const tip = yield* tipBalloonSteps();
   yield;
-  const ch = chest();
+  const ch = yield* chestSteps();
   yield;
-  const dr = drone();
+  const dr = yield* droneSteps();
   yield;
   const grip: LitFoot[] = [];
   const dangle: LitFoot[] = [];
