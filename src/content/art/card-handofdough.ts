@@ -990,13 +990,13 @@ function bell(ctx: Ctx, x: number, y: number, rot: number, a = 1): void {
 function fistAt(t: number): [number, number, number, number] {
   // (out of the sky: down to its wind-up over the pad, the slam; it rests and kneads, then hauls itself off the pad
   // and back up out of the card, leaving the striker to the puck and the bell)
-  const come = sstep(0, 0.78, t);
+  // (off the card from LIFT1 till it comes back down out of the sky to its wind-up, hovering over the pad)
   const leave = sstep(LIFT0, LIFT1, t);
-  const hang = (1 - come) + leave;
-  const up = (1 - sstep(0.82, SLAM, t)) * (t < SLAM ? 1 : 0);
+  const hang = t > LIFT0 ? leave * (1 - sstep(BACK0, BACK1, t)) : 0;
+  const up = t < SLAM ? 1 - sstep(0.82, SLAM, t) : sstep(BACK0, BACK1, t);
   let dy = -230 * up - 560 * hang * hang;
   if (t > SLAM - 0.02 && t < SLAM + 0.25) dy += Math.sin(((t - SLAM) / 0.25) * Math.PI) * 6;
-  const dx = -60 * Math.max(up, leave);
+  const dx = -60 * Math.max(up, t > LIFT0 ? leave : 0);
   // (stretched as it falls, squashed wide on the hit, a spring after; stretched tall as it pulls off the pad)
   const fall = t > 0.82 && t < SLAM ? (t - 0.82) / (SLAM - 0.82) : 0;
   const hit = t >= SLAM && t < LIFT0 + 0.5 ? Math.exp(-(t - SLAM) * 6) * Math.cos((t - SLAM) * 18) : 0;
@@ -1010,6 +1010,9 @@ function fistAt(t: number): [number, number, number, number] {
 /** When the fist hauls itself off the pad and away. */
 const LIFT0 = 2.4;
 const LIFT1 = 3.1;
+/** When it comes back down out of the sky to hover over the pad, wound up. */
+const BACK0 = 5.2;
+const BACK1 = 7.4;
 
 /** The puck's height (y of its middle) and speed at t: rockets up from the slam, rings at RING, falls home, bounces. */
 function puckAt(t: number): { y: number; blur: number } {
