@@ -1,5 +1,5 @@
 // Guillotine's card (Epic: a window, always moving): the clippers (the Epic gate, GU1). A pink pedicure salon, close
-// and low: Hairy Harold's foot, toes to us, propped on a towelled footrest over a bubbling foot bath, one last toenail
+// and low: Pedicure Patty's foot, toes to us, propped on a towelled footrest over a bubbling foot bath, one last toenail
 // grown long and yellow and curling. A giant chrome nail clipper glides in, its jaws round the nail; the foot quivers,
 // a bead of sweat; the lever bears down slowly, then SNIP: a white glint, the foot squashed flat with the shock, the
 // nail spinning away in an arc and plopping into the foot bath. The foot faints, wilting over sideways with stars
@@ -15,14 +15,14 @@ import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../ar
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { dizzy } from '../../art/scene/fx';
-import { type R, castShadow, glowAt, glowFast, groundShadow, lightPool, solid } from '../../art/scene/kit';
+import { type R, castShadow, glowAt, glowFast, groundShadow, solid } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLegOn, drawLitFoot, legTop, litFootSteps } from '../../art/scene/litFoot';
 import { softly, surface } from '../../art/scene/paint';
 import { texture } from '../../art/scene/texture';
 import { twinkle } from '../../art/scene/treasure';
 import { STANCES } from '../../art/style/figure';
 import { pose } from '../../art/style/kit';
-import { type Ctx, makeCanvas, mix, rgba, shade } from '../../art/util';
+import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
 const C = cardCache('guillotine');
@@ -1000,5 +1000,3 @@ registerCardScene(GUILLOTINE_CARD, (k) => {
   };
 });
 
-void shade;
-void lightPool;

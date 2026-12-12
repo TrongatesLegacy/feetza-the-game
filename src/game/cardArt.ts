@@ -345,8 +345,8 @@ export async function prebuildCard(id: string): Promise<void> {
   if (!spec) return;
   await loadTextures(spec.textures);
   const g = paintSteps(spec);
-  let r = g.next();
-  while (!r.done) r = g.next();
+  let r = asCard(id, () => g.next());
+  while (!r.done) r = asCard(id, () => g.next());
   letCachesGo(id);
   writeArt(keyOf(id), r.value.canvases, r.value.st);
 }
@@ -379,6 +379,10 @@ export async function cardArtMemory(): Promise<{ id: string; bytes: number; cach
 /** Dev: run a card's live code round its whole loop (prepared, then a frame every 0.1 s drawn at a shop card's scale,
  *  a card unit a texel) and return what its module caches hold after. */
 export function liveCacheBytes(a: CardArt): number {
+  // (as the card: what it puts in the shared caches is counted as its own and let go with it)
+  return asCard(a.spec.id, () => liveCacheBytesIn(a));
+}
+function liveCacheBytesIn(a: CardArt): number {
   const id = a.spec.id;
   const live = scenes[id]?.live;
   const own = a.pieces.map((p) => p.img);

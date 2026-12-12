@@ -20,7 +20,7 @@ import { surface } from '../../art/scene/paint';
 import { texture } from '../../art/scene/texture';
 import { STANCES } from '../../art/style/figure';
 import { pose } from '../../art/style/kit';
-import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
+import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
 const C = cardCache('gravitybomb');
@@ -455,7 +455,7 @@ function dryersLive(ctx: Ctx, t: number): void {
   const by = DRYER.rows[BOMB_ROW] + 8 - fl.up * 14;
   const pulse = sstep(T.pulse - 0.5, T.pulse, t) * (1 - sstep(T.pulse, T.pulse + 0.3, t));
   const throb = 0.5 + 0.5 * Math.sin(t * w(4));
-  const R0 = 25 * (1 + pulse * 0.18);
+  const R0 = 31 * (1 + pulse * 0.18);
   glowFast(ctx, bx, by, 60 + pulse * 80 + throb * 10, '#b060ff', 0.7 + pulse * 0.3);
   glowFast(ctx, bx, by, 34, '#e8c0ff', 0.35 + throb * 0.2);
   const sg = ctx.createRadialGradient(bx - R0 * 0.35, by - R0 * 0.4, 1, bx, by, R0);
@@ -690,4 +690,3 @@ registerCardScene(GRAVITYBOMB_CARD, (k) => {
   };
 });
 
-void mix;

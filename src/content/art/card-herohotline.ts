@@ -10,7 +10,7 @@
 // Far to near: the sky, the far field and the farm, the path, the sunflowers at the sides; live: Patty and the net,
 // the Kid and his streak, the sparks, the bees and petals.
 
-import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../art/scene/card';
+import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { type R, glowAt, glowFast, groundShadow, solid } from '../../art/scene/kit';
@@ -20,7 +20,7 @@ import { cloud } from '../../art/scene/sky';
 import { texture } from '../../art/scene/texture';
 import { STANCES } from '../../art/style/figure';
 import { pose } from '../../art/style/kit';
-import { type Ctx, mix, rgba, shade } from '../../art/util';
+import { type Ctx, mix, rgba } from '../../art/util';
 import { props as heroProps } from '../props/heroes';
 import { registerCardScene } from '../../game/cardArt';
 
@@ -642,6 +642,3 @@ registerCardScene(HEROHOTLINE_CARD, (k) => {
   };
 });
 
-void shade;
-void STANCES;
-void CARD_LINE;

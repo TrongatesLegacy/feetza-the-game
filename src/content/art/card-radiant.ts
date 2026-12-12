@@ -662,7 +662,6 @@ function bather(ctx: Ctx, P2: Parts, i: number, t: number): void {
   const b = BATHERS[i];
   const wd = footW(b.Z);
   const [x, yHeel] = G(b.X, b.Z - 0.45, 0.3);
-  const fh = wd * 1.18;
   const near = i === BATHERS.length - 1;
   // its sizzle (the near one): a jolt as the heat hits, toes curling, a hop
   const sz = near ? sstep(FLARE.at + 0.3, FLARE.at + 0.45, t) * (1 - sstep(FLARE.at + 1.4, FLARE.at + 2.2, t)) : 0;
@@ -673,7 +672,6 @@ function bather(ctx: Ctx, P2: Parts, i: number, t: number): void {
   // (its sole's contact up at the top: the foot drawn turned half round, toes to the sky)
   // (standing on its towel, its leg running up out of the card as the game's feet do; the far ones' legs fade)
   const y = yHeel - hop;
-  void fh;
   groundShadow(ctx, x + wd * 0.15, yHeel + 2, wd * 0.32, wd * 0.05, 0.3, '#3a2a4a');
   if (i >= GROUNDED) drawLegOn(ctx, P2.feet[i], st, x, y, wd, wd, 400);
   drawLitFoot(ctx, P2.feet[i], st, x, y, wd);

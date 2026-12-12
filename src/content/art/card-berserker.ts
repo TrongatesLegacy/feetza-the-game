@@ -18,7 +18,7 @@ import { surface } from '../../art/scene/paint';
 import { texture } from '../../art/scene/texture';
 import type { Ground } from '../../art/scene/world';
 import { pose } from '../../art/style/kit';
-import { type Ctx, mix, rgba } from '../../art/util';
+import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
 const C = cardCache('berserker');
@@ -562,11 +562,9 @@ function crowdLife(ctx: Ctx, t: number): void {
 
 function scene(ctx: Ctx, P: Parts, t: number): void {
   crowdLife(ctx, t);
-  const b = bullAt(t);
   // (the cape behind him when he's passing in front of the barrel)
   cape(ctx, t);
   bull(ctx, P, t);
-  void b;
 }
 
 export const BERSERKER_CARD: CardSceneSpec = {
@@ -611,4 +609,3 @@ registerCardScene(BERSERKER_CARD, (k) => {
   };
 });
 
-void mix;
