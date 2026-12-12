@@ -993,6 +993,8 @@ export const EXCLUSIVE_MENU_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 400, y: 160, r: 80 },
+  // (the list row: the gold car whole, the coupling behind it)
+  row: { x: 330, y: 140, w: 230, h: 90 },
   budget: 4.5 * 1048576,
   textures: ['stone'],
   layers: [

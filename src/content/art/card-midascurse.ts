@@ -882,6 +882,8 @@ export const MIDAS_CURSE_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 250, y: 214, r: 116 },
+  // (the list row: the golden seed head and the foot reaching for it)
+  row: { x: 120, y: 90, w: 400, h: 220 },
   budget: 5 * 1048576,
   layers: [
     { id: 'sky', depth: 1, box: { x: 0, y: 0, w: W, h: CREST + 24 }, draw: (ctx, r) => sky(ctx, r) },

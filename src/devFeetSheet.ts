@@ -4,6 +4,7 @@
 // twice, once with its feet flat magenta (figure.ts's `figureDev`): where the two differ is where its feet are.
 
 import { STANCES, drawFigure, figureDev } from './art/style/figure';
+import { CARD_FRAME, rowBox } from './art/scene/card';
 import { cardArtIds, cardScene, letCachesGo, paintCardArtNow } from './game/cardArt';
 import { UPGRADE_BY_ID } from './content/toppingData';
 import { FOOT_BY_ID } from './data/feet';
@@ -165,7 +166,7 @@ export async function feetSheet(only?: string[]): Promise<HTMLCanvasElement> {
 }
 
 /** `sheet:stills`: the stills of some cards side by side (a run's before and after sheets), each 280 × 300. */
-export async function stillsSheet(only: string[]): Promise<HTMLCanvasElement> {
+export async function stillsSheet(only: string[], grid = false): Promise<HTMLCanvasElement> {
   const ids = only.filter((id) => cardScene(id));
   if (!ids.length) throw new Error('sheet:stills needs --only <card ids>');
   const cw = 280;
@@ -186,6 +187,36 @@ export async function stillsSheet(only: string[]): Promise<HTMLCanvasElement> {
     x.fillStyle = '#ffd84a';
     x.fillText(UPGRADE_BY_ID[ids[i]]?.name ?? ids[i], ox, oy + 14);
     x.drawImage(c, ox, oy + 20, cw, ch);
+    // (`grid`: every 50 frame units lined and numbered, the focus circle and the list row's box, to place them by)
+    const spec = cardScene(ids[i]);
+    if (grid && spec) {
+      const F = CARD_FRAME[spec.frame];
+      const k = cw / F.w;
+      x.save();
+      x.translate(ox, oy + 20);
+      x.scale(k, (ch / F.h));
+      x.lineWidth = 0.6 / k;
+      x.strokeStyle = 'rgba(255,255,255,0.35)';
+      x.fillStyle = 'rgba(255,255,255,0.8)';
+      x.font = `${9 / k}px system-ui, sans-serif`;
+      for (let g = 50; g < Math.max(F.w, F.h); g += 50) {
+        if (g < F.w) x.strokeRect(g, 0, 0, F.h);
+        if (g < F.h) x.strokeRect(0, g, F.w, 0);
+        if (g % 100 === 0) {
+          if (g < F.w) x.fillText(String(g), g + 1, 10 / k);
+          if (g < F.h) x.fillText(String(g), 1, g - 1);
+        }
+      }
+      x.lineWidth = 1.5 / k;
+      x.strokeStyle = 'rgba(120,255,160,0.9)';
+      x.beginPath();
+      x.arc(spec.focus.x, spec.focus.y, spec.focus.r, 0, Math.PI * 2);
+      x.stroke();
+      const b = rowBox(spec);
+      x.strokeStyle = 'rgba(255,90,200,0.95)';
+      x.strokeRect(b.x, b.y, b.w, b.h);
+      x.restore();
+    }
   }
   return out;
 }

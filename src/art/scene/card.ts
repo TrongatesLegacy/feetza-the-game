@@ -61,7 +61,7 @@ export function cardDropped(spec: CardSceneSpec): CardSceneSpec {
   const drop = Math.max(0, Math.round(CARD_TOP - (spec.focus.y - spec.focus.r)));
   if (!drop) return { ...spec, drop: 0 };
   const v = spec.view ?? { x: 0, y: 0, k: 1 };
-  return { ...spec, drop, view: { ...v, y: v.y + drop }, focus: { ...spec.focus, y: spec.focus.y + drop } };
+  return { ...spec, drop, view: { ...v, y: v.y + drop }, focus: { ...spec.focus, y: spec.focus.y + drop }, ...(spec.row ? { row: { ...spec.row, y: spec.row.y + drop } } : {}) };
 }
 
 /** A full card whose focus isn't in the clear band (the content check's line): its centre outside it, or its circle's
@@ -102,6 +102,10 @@ export interface CardSceneSpec {
   layers: CardLayer[];
   /** The part that reads at chip size (card units): its centre and a radius that holds it. */
   focus: { x: number; y: number; r: number };
+  /** A Legendary's Your Toppings row (rowCrop): the box (frame units, as `focus`) the row's clear part shows whole, its
+   *  subject at a row's height, where the focus circle cuts it (a pair of legs, a train, a crate under its chute). By
+   *  default the focus circle's square. */
+  row?: Box;
   /** Texture memory its pieces and its still may take, in bytes (checked by scripts/prebuild/measure.mjs). */
   budget: number;
   /** The colour grade over everything (pixel-local: every baked piece gets it too). Use cardGrade. */
@@ -342,6 +346,29 @@ export const stripLead = (aspect: number): number => Math.max(0.3, Math.min(0.5,
 /** A strip or a banner at a list row's full height (any aspect): the focus's height, widened sideways as the aspect
  * allows (more of the scene round the focus, not a closer crop), the focus where stripLead puts it. */
 export const stripCrop = (spec: CardSceneSpec, aspect: number): Box => focusCrop(spec, aspect, stripLead(aspect));
+
+/** What a Legendary's list row keeps whole (CardSceneSpec.row, else the focus circle's square). */
+export function rowBox(spec: CardSceneSpec): Box {
+  if (spec.row) return spec.row;
+  const { x, y, r } = spec.focus;
+  return { x: x - r, y: y - r, w: r * 2, h: r * 2 };
+}
+
+/** The box (card units) a full-art list row's clear part shows, `aspect` (w/h) the part left of its plaque: the row box
+ * whole with a little air round it (`air` of its size each side), centred on it, as big as that needs (no bigger than
+ * the frame), moved inside the frame. */
+export function rowCrop(spec: CardSceneSpec, aspect: number, air = 0.06): Box {
+  const F = frameOf(spec);
+  const b = rowBox(spec);
+  let h = Math.max(b.h, b.w / aspect) * (1 + air * 2);
+  let w = h * aspect;
+  const k = Math.min(1, F.w / w, F.h / h);
+  w *= k;
+  h *= k;
+  const cx = b.x + b.w / 2;
+  const cy = b.y + b.h / 2;
+  return { x: Math.max(0, Math.min(F.w - w, cx - w / 2)), y: Math.max(0, Math.min(F.h - h, cy - h / 2)), w, h };
+}
 
 /** The screen's size (for a scene painted in screen space and cropped into a card: kitCrop's boxes). */
 export const SCREEN = { w: W, h: H } as const;

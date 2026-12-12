@@ -828,6 +828,8 @@ export const GODSPEED_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 280, y: 214, r: 100 },
+  // (the list row: both winged feet over the world)
+  row: { x: 130, y: 110, w: 320, h: 200 },
   // (5.25: her two feet at two paces each, the tile and its half-size copy)
   budget: 5.25 * 1048576,
   layers: [

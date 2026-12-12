@@ -80,8 +80,9 @@ async function runSheet(): Promise<Record<string, unknown>> {
   await import('./content/art');
   if (id === 'sheet:stills') {
     const { stillsSheet } = await import('./devFeetSheet');
-    return { still: png(await stillsSheet(q.get('only')?.split(',') ?? [])), lines: [] };
+    return { still: png(await stillsSheet(q.get('only')?.split(',') ?? [], q.has('grid'))), lines: [] };
   }
+  if (id === 'sheet:rows') return { still: png(await rowsSheet(q.get('only')?.split(','))), lines: [] };
   if (id === 'sheet:feet') {
     const { feetSheet } = await import('./devFeetSheet');
     const t = performance.now();
@@ -95,6 +96,74 @@ async function runSheet(): Promise<Record<string, unknown>> {
   const times = [...Array.from({ length: N }, (_, i) => (s.loop * i) / N), s.loop - DT, s.loop];
   const loop = s.frames(times);
   return { still: png(s.still), loop: png(loop), lines: [`paint ${Math.round(tPaint)} ms`] };
+}
+
+/** A Legendary's Your Toppings row as the game lays it out (src/style.css's `.ytop`, the `.full-art` plaque): `em` CSS
+ *  px to the em, the plaque over the row from `plaque` em; the sheet shows its first `show` px (the art and the plaque's
+ *  edge: the rest is the plaque). */
+const ROWS = [
+  { w: 620, h: 52, em: 8.3, plaque: 8.1, wide: false, show: 110 },
+  { w: 638, h: 100, em: 15, plaque: 11.9, wide: true, show: 230 },
+] as const;
+
+/** `sheet:rows`: every full-art card's Your Toppings rows (a phone's and a desktop's, the plaque mocked over the row
+ *  where the game puts it), at twice their size: what each row's crop holds. `--only` picks cards. */
+async function rowsSheet(only?: string[]): Promise<HTMLCanvasElement> {
+  const { cardArtIds } = await import('./game/cardArt');
+  const ids = cardArtIds().filter((x) => cardScene(x)?.frame === 'full' && (!only || only.includes(x)));
+  const Z = 2;
+  const pad = 8;
+  const cellW = ROWS.reduce((n, r) => n + r.show * Z + pad, 0) + pad;
+  const cellH = Math.max(...ROWS.map((r) => r.h)) * Z + 22;
+  const cols = 4;
+  const out = document.createElement('canvas');
+  out.width = cellW * cols;
+  out.height = Math.ceil(ids.length / cols) * cellH + pad;
+  const ox = out.getContext('2d')!;
+  ox.fillStyle = '#2a1a10';
+  ox.fillRect(0, 0, out.width, out.height);
+  for (const [i, cid] of ids.entries()) {
+    const painted = await paintCardArtNow(cid);
+    if (!painted) continue;
+    let x = (i % cols) * cellW + pad;
+    const y = Math.floor(i / cols) * cellH + pad;
+    ox.fillStyle = '#ffd25a';
+    ox.font = '600 13px system-ui, sans-serif';
+    ox.fillText(cid, x, y + 11);
+    for (const r of ROWS) {
+      const row = document.createElement('div');
+      row.className = `ytop full-art${r.wide ? ' wide' : ''}`;
+      Object.assign(row.style, { position: 'relative', width: `${r.w}px`, height: `${r.h}px`, fontSize: `${r.em}px`, flex: 'none' });
+      // (src/style.css isn't on this page: the art's width it sets)
+      row.style.setProperty('--ytop-art', '8em');
+      const art = toppingArt(cid, 'fill')!;
+      row.append(art);
+      document.body.append(row);
+      await frame2();
+      await frame2();
+      const c = art.querySelector('canvas')!;
+      const k = c.width / r.w;
+      const top = y + 16;
+      ox.save();
+      ox.beginPath();
+      ox.rect(x, top, r.show * Z, r.h * Z);
+      ox.clip();
+      ox.drawImage(c, 0, 0, r.show * k, c.height, x, top, r.show * Z, r.h * Z);
+      // the plaque, where the game's row puts it (its top and bottom 0.35em in from the row's)
+      const inset = 0.35 * r.em * Z;
+      ox.fillStyle = 'rgb(255, 250, 236)';
+      ox.beginPath();
+      ox.roundRect(x + r.plaque * r.em * Z, top + inset, r.w * Z, r.h * Z - inset * 2, 0.6 * r.em * Z);
+      ox.fill();
+      ox.restore();
+      row.remove();
+      x += r.show * Z + pad;
+    }
+    // (the next card's paint is the only one held: this one thinned to its still and let go)
+    painted.art.thin();
+    letCachesGo(cid);
+  }
+  return out;
 }
 
 async function run(): Promise<Record<string, unknown>> {

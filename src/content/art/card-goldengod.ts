@@ -646,6 +646,8 @@ export const GOLDEN_GOD_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 280, y: 190, r: 100 },
+  // (the list row: both feet on their bastions, the ship between them)
+  row: { x: 70, y: 110, w: 460, h: 200 },
   budget: 4.5 * 1048576,
   textures: ['stone'],
   layers: [

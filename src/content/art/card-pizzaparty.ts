@@ -988,6 +988,8 @@ export const PIZZA_PARTY_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 280, y: 214, r: 100 },
+  // (the list row: the foot down on the pizza, the party round it)
+  row: { x: 120, y: 140, w: 300, h: 200 },
   // (5.5: Bob's two stances and their reflections, the hats and balloons its live code paints, 1.3 MB, counted
   // since run 10)
   budget: 5.5 * 1048576,

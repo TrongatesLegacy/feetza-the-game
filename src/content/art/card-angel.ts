@@ -276,6 +276,8 @@ export const ANGEL_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 318, y: 200, r: 104 },
+  // (the list row: the winged pizza and the foot beside it)
+  row: { x: 20, y: 60, w: 470, h: 260 },
   textures: ['wood'],
   budget: 4.5 * 1048576,
   layers: [

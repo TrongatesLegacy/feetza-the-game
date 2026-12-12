@@ -1534,6 +1534,8 @@ export const SACRIFICE_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 280, y: 200, r: 110 },
+  // (the list row: the pie over the circle, the near feet round it)
+  row: { x: 160, y: 70, w: 280, h: 220 },
   budget: 4.75 * 1048576,
   textures: ['stone'],
   layers: [

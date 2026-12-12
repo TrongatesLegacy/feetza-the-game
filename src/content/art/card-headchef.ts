@@ -785,6 +785,8 @@ export const HEAD_CHEF_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 330, y: 186, r: 104 },
+  // (the list row: the cannon, Tony and his double over it, the nets)
+  row: { x: 60, y: 80, w: 400, h: 330 },
   budget: 4.5 * 1048576,
   layers: [
     { id: 'tent', depth: 1, box: { x: 0, y: 0, w: W, h: CURB + 12 }, draw: (ctx, r) => tent(ctx, r) },

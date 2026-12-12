@@ -7,9 +7,9 @@
 //   scene's focus (the part that reads small), a still. 'strip': a list row's art at the row's full height, any
 //   aspect (a compact strip beside the text, or a wide banner fading out under it): the focus's height, widened
 //   sideways as the aspect allows (stripCrop), a still. 'fill': a Legendary's list row, full art as its card is: the
-//   whole row is its scene (out of focus behind, as an ambient backdrop), the focus sharp across the row's left part
-//   (as wide as the element's `--fill-sharp` times its height), fading into it, a still; the row puts its text on a
-//   plaque over it.
+//   whole row is its scene (out of focus behind, as an ambient backdrop), sharp across the row's clear part left of
+//   its plaque (the element's `--fill-clear`, a length) with the card's row box whole in it (rowCrop: its `row`, else
+//   its focus), fading into the backdrop past the plaque's edge, a still; the row puts its text on the plaque.
 // - Motion by rarity (the scene's `motion`): a still pops when bought (cartPop); an idle loop, always moving, or
 //   layered with tilt (the pointer or a finger over the card; the phone's tilt only when Settings → Graphics asks for
 //   it). Only cards on screen and on the top window animate: off screen, under another window, in a hidden tab or
@@ -25,7 +25,7 @@
 // - A card's module caches (src/art/scene/cardCache.ts) are let go once no element shows it moving: the shop closed, a
 //   lazy card scrolled away, its element gone from the page.
 
-import { CARD_SAFE, focusCrop, frameOf, stripCrop } from '../art/scene/card';
+import { CARD_SAFE, focusCrop, frameOf, rowBox, rowCrop, stripCrop } from '../art/scene/card';
 import { cardCacheBytes, releaseCardCache, whenInUse } from '../art/scene/cardCache';
 import { type CardArt, type CardHooks, type CardSprite, TILT_DEPTH, TILT_TOP, cardArt, cardArtNow, cardLiveFn, cardScene, hasCardArt } from '../game/cardArt';
 import { crand } from '../systems/cosmeticRandom';
@@ -35,9 +35,8 @@ import './cardArt.css';
 export type CardArtMode = 'window' | 'full' | 'chip' | 'strip' | 'fill';
 /** The modes shown as stills, cropped to the focus (small sizes and list rows: nothing in a list moves). */
 const STILL_MODES: readonly CardArtMode[] = ['chip', 'strip', 'fill'];
-/** A 'fill''s sharp part: its element's `--fill-sharp` times its height wide (the part of the row left clear of its
- * text: the row's CSS sets it for each layout; this by default), then a feather of FILL_FEATHER heights into the
- * backdrop. */
+/** A 'fill''s clear part, where its element has no `--fill-clear` (a dev sheet's row): this many heights wide. Then a
+ * feather of FILL_FEATHER heights into the backdrop (under the plaque's edge, in the row's margin round it). */
 const FILL_SHARP = 2;
 const FILL_FEATHER = 0.35;
 
@@ -352,9 +351,11 @@ function draw(s: Shown): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cw, ch);
   if (s.mode === 'fill') {
-    // (read here, not in a frame: a still draws only when its size, its art or its layout changes)
-    const k = parseFloat(getComputedStyle(s.el).getPropertyValue('--fill-sharp'));
-    return drawFill(ctx, art, cw, ch, k > 0 ? k : FILL_SHARP);
+    // (read here, not in a frame: a still draws only when its size, its art or its layout changes; a registered
+    // length, so in px: anything else is a browser without @property, and the default)
+    const v = getComputedStyle(s.el).getPropertyValue('--fill-clear').trim();
+    const clear = v.endsWith('px') && parseFloat(v) > 0 ? parseFloat(v) : h * FILL_SHARP;
+    return drawFill(ctx, art, cw, ch, Math.round(clear * d));
   }
   const vb = viewBox(s, w, h);
   const k = cw / vb.w;
@@ -442,20 +443,22 @@ function scratch(i: number, w: number, h: number): HTMLCanvasElement {
   return c;
 }
 
-/** 'fill': the whole scene covering the element, out of focus and a little darker (the ambient backdrop), then the focus
- * sharp over its left part, feathered into it on its right. */
-function drawFill(ctx: CanvasRenderingContext2D, art: CardArt, cw: number, ch: number, sharpK: number): void {
+/** 'fill': the whole scene covering the element, out of focus and a little darker (the ambient backdrop), then sharp
+ * over its clear part (`clear` device px from its left: the row box whole in it), carrying on under the plaque's edge
+ * and feathered into the backdrop there. */
+function drawFill(ctx: CanvasRenderingContext2D, art: CardArt, cw: number, ch: number, clear: number): void {
   const spec = art.spec;
   const F = frameOf(spec);
   const st = art.still();
   const r = art.res;
   ctx.imageSmoothingQuality = 'high';
-  // the backdrop: the frame covering the element round its focus (a long row: a band of it), out of focus
+  const rb = rowBox(spec);
+  // the backdrop: the frame covering the element round the row box (a long row: a band of it), out of focus
   const k = Math.max(cw / F.w, ch / F.h);
   const bw = cw / k;
   const bh = ch / k;
-  const by = Math.max(0, Math.min(F.h - bh, spec.focus.y - bh / 2));
-  const bx = Math.max(0, Math.min(F.w - bw, spec.focus.x - bw / 2));
+  const by = Math.max(0, Math.min(F.h - bh, rb.y + rb.h / 2 - bh / 2));
+  const bx = Math.max(0, Math.min(F.w - bw, rb.x + rb.w / 2 - bw / 2));
   // (out of focus by drawing it small and stretching it back: every browser smooths that, where a canvas filter
   // isn't everywhere yet; then a little darker)
   const small = scratch(0, Math.max(8, Math.round(cw / 10)), Math.max(4, Math.round(ch / 10)));
@@ -465,17 +468,21 @@ function drawFill(ctx: CanvasRenderingContext2D, art: CardArt, cw: number, ch: n
   ctx.drawImage(small, 0, 0, cw, ch);
   ctx.fillStyle = 'rgba(10, 4, 2, 0.24)';
   ctx.fillRect(0, 0, cw, ch);
-  // the focus, sharp, on its own canvas so its right edge can feather
-  const sw = Math.min(cw, Math.round(ch * sharpK));
-  const fw = Math.min(sw, Math.round(ch * FILL_FEATHER));
-  const vb = stripCrop(spec, sw / ch);
+  // the clear part, sharp, on its own canvas so its right edge can feather: the crop for the clear part, carried on
+  // at its scale over the feather
+  const cl = Math.max(4, Math.min(cw, clear));
+  const sw = Math.min(cw, cl + Math.round(ch * FILL_FEATHER));
+  const vb = rowCrop(spec, cl / ch);
+  const vw = (vb.w * sw) / cl;
   const sharp = scratch(1, sw, ch);
   const sx = sharp.getContext('2d')!;
   sx.imageSmoothingQuality = 'high';
-  sx.drawImage(st, vb.x * r, vb.y * r, vb.w * r, vb.h * r, 0, 0, sw, ch);
-  if (sw < cw) {
+  // (past the frame's right edge the crop's cut short, and so is what it's drawn to: the backdrop shows there)
+  const srcW = Math.min(vw, F.w - vb.x);
+  sx.drawImage(st, vb.x * r, vb.y * r, srcW * r, vb.h * r, 0, 0, (sw * srcW) / vw, ch);
+  if (sw > cl) {
     sx.globalCompositeOperation = 'destination-in';
-    const g = sx.createLinearGradient(sw - fw, 0, sw, 0);
+    const g = sx.createLinearGradient(cl, 0, sw, 0);
     g.addColorStop(0, '#000');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     sx.fillStyle = g;
@@ -671,7 +678,7 @@ export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElemen
   return el;
 }
 
-/** Draw a card's art again (its layout changed what it shows, e.g. a list row's `--fill-sharp`, without resizing it). */
+/** Draw a card's art again (its layout changed what it shows, e.g. a list row's `--fill-clear`, without resizing it). */
 export function redrawArt(el: Element | null): void {
   const s = el && byEl.get(el);
   if (s) draw(s);

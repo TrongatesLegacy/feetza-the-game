@@ -883,6 +883,8 @@ export const STOCKROOM_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 274, y: 210, r: 118 },
+  // (the list row: Bob on his branch and the crate under its chute)
+  row: { x: 100, y: 90, w: 340, h: 220 },
   // (4.75: Bob's two stances with his whole leg up out of the card, the chute and both crates painted for the live code)
   budget: 4.75 * 1048576,
   textures: ['wood'],

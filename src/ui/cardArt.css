@@ -248,10 +248,11 @@
 /* a Legendary row is full art (its card is): the scene under the whole row ('fill'), the text on a cream plaque in the
    same place as the other rows' text, opaque as the Legendary card's plaque */
 .ytop.full-art { background: #170a05; }
-/* (its sharp part, in row heights: about the left part a usual row keeps clear of its plaque, 8em or 12em; a taller row's
-   runs under the plaque, a shorter one's leaves a little of the soft backdrop before it) */
-.ytop > .cart-fill { position: absolute; inset: 0; --fill-sharp: 1.35; }
-.ytop.wide > .cart-fill { --fill-sharp: 1.85; }
+/* (its clear part: from the art's left to the plaque's, which is the row's padding less the plaque's 0.5em margin,
+   src/style.css's .ytop and .ytop.wide; the art keeps its row box whole in it, src/ui/cardArt.ts drawFill) */
+@property --fill-clear { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.ytop > .cart-fill { position: absolute; inset: 0; --fill-clear: calc(var(--ytop-art) + 0.1em); }
+.ytop.wide > .cart-fill { --fill-clear: 11.9em; }
 .ytop.used > .cart-fill { filter: saturate(0.45); }
 .ytop.full-art > .tx {
   position: relative;
