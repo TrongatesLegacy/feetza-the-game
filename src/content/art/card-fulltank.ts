@@ -32,7 +32,7 @@ const C = cardCache('fulltank');
 
 const W = 560;
 const H = 600;
-const LOOP = 6;
+const LOOP = 5.4;
 const TAU = Math.PI * 2;
 const w = (rate: number) => loopRate(LOOP, rate);
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -1163,7 +1163,7 @@ function partsAt(): Parts {
 /** The racer's own clock τ: it shows at the far end at τ 0, brakes into the box by T.stop, sits two seconds, launches
  *  at T.go and is out of the card by T.out; the next one shows at the far end a moment later, through the smoke (the
  *  loop's 0 falls there). */
-const T = { appear: 0.5, stop: 2.4, go: 4.4, out: 5.15 };
+const T = { appear: 0.5, stop: 1.8, go: 3.8, out: 4.55 };
 const tau = (t: number) => (((t + LOOP - T.appear) % LOOP) + LOOP) % LOOP;
 
 interface Car {
@@ -1471,7 +1471,7 @@ function smoke(ctx: Ctx, P2: Parts, t: number): void {
   for (let i = 0; i < 9; i++) {
     const k0 = T.go + i * 0.06;
     const c = carAt(k0);
-    for (const sd of [-1, 1]) puffs.push({ k0, X: c.X + sd * CAR.rw.x, Z: c.Z + CAR.rw.z, size: 0.85, life: 1.6 });
+    for (const sd of [-1, 1]) puffs.push({ k0, X: c.X + sd * CAR.rw.x, Z: c.Z + CAR.rw.z, size: 0.85, life: 1.2 });
   }
   puffs.forEach((p, n) => {
     const age = (((k - p.k0) % LOOP) + LOOP) % LOOP;

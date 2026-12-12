@@ -690,11 +690,11 @@ const partsC = C.slot<Parts>();
 /** Patty under the stage lights: a warm spot from the upper left, the backdrop's gold and violet behind her, the
  *  riser's pink glow from below. */
 const PATTY_LIGHT: FootLight = {
-  key: { from: [-0.7, -0.6], lit: '#fff0e0', shade: '#7a5a9a' },
+  key: { from: [-0.7, -0.6], lit: '#fff0e0', shade: '#6a4a8a' },
   wash: '#ffeef0',
   bounce: { col: '#ff6ac0', a: 0.5 },
   rims: [
-    { from: [0.9, -0.3], col: '#d8b8ff', a: 0.95, w: 3 },
+    { from: [0.9, -0.3], col: '#e0c8ff', a: 1, w: 3.5 },
     { from: [-0.8, -0.5], col: '#ffe0a0', a: 0.7, w: 2.5 },
   ],
   fade: [345, 292],
