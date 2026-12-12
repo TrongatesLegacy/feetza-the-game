@@ -3,7 +3,8 @@
 //
 // - cardCache(id): a card module's caches. `map()` for keyed ones (a Map, emptied when let go), `slot()` for a single
 //   value (`.v`, null again when let go: made again on next use).
-// - releaseCardCache(id): let every cache of a card go. src/game/cardArt.ts calls it after a card is painted (the
+// - releaseCardCache(id): let every cache of a card go, and the shared entries only it used (asCard: which card's code
+//   is running, so the shared caches know their users). src/game/cardArt.ts calls it after a card is painted (the
 //   prebuild, the fallback paint without packs), when its art is thinned or dropped past the decode cap, and
 //   src/ui/cardArt.ts when no element shows it moving any more (the shop closed, a card scrolled away).
 // - cardCacheBytes(id): what its caches hold now (canvases, image data and bitmaps, as texels × 4), counted in its
@@ -25,6 +26,64 @@ interface Held {
 
 const byCard = new Map<string, Held>();
 
+/** The card whose code is running now (src/ui/cardArt.ts and src/game/cardArt.ts set it round a card's live code and
+ *  painting: `asCard`), so the shared caches know which cards use each entry. */
+let user: string | null = null;
+
+/** Run a card's code (its live hooks, a slice of its painting) with the shared caches recording it as a user. */
+export function asCard<T>(id: string, fn: () => T): T {
+  const was = user;
+  user = id;
+  try {
+    return fn();
+  } finally {
+    user = was;
+  }
+}
+
+/**
+ * A shared cache (cardBits, cardSky, the figures): a Map that remembers which cards asked for each entry, so when a
+ * card's caches are let go the entries only it used go with them. Without it one card moving (a shop card under Your
+ * Toppings) kept everything every other card had put there (4.6 MB after Your Toppings closed, Epic run 2). An entry
+ * made outside any card's code is let go only with the whole shared cache.
+ */
+class SharedMap<K, V> extends Map<K, V> {
+  private users = new Map<K, Set<string>>();
+  private use(k: K): void {
+    if (!user) return;
+    let u = this.users.get(k);
+    if (!u) this.users.set(k, (u = new Set()));
+    u.add(user);
+  }
+  override get(k: K): V | undefined {
+    const v = super.get(k);
+    if (v !== undefined) this.use(k);
+    return v;
+  }
+  override set(k: K, v: V): this {
+    super.set(k, v);
+    // (Map's constructor calls set before the field exists)
+    if (this.users) this.use(k);
+    return this;
+  }
+  override delete(k: K): boolean {
+    this.users.delete(k);
+    return super.delete(k);
+  }
+  override clear(): void {
+    this.users.clear();
+    super.clear();
+  }
+  /** A card's caches let go: it no longer uses any entry; an entry no card uses any more goes. */
+  drop(id: string): void {
+    for (const [k, u] of this.users) {
+      if (!u.delete(id) || u.size) continue;
+      this.users.delete(k);
+      super.delete(k);
+    }
+  }
+}
+
 const held = (id: string): Held => {
   let h = byCard.get(id);
   if (!h) byCard.set(id, (h = { maps: [], slots: [] }));
@@ -36,7 +95,7 @@ export function cardCache(id: string): CardCache {
   const h = held(id);
   return {
     map<K, V>() {
-      const m = new Map<K, V>();
+      const m = id === 'shared' ? new SharedMap<K, V>() : new Map<K, V>();
       h.maps.push(m as Map<unknown, unknown>);
       return m;
     },
@@ -62,6 +121,8 @@ export function releaseIdle(id: string): void {
 
 /** Let every cache of a card go (made again when next wanted). */
 export function releaseCardCache(id: string): void {
+  // (the shared entries only this card used go with it)
+  if (id !== 'shared') for (const m of byCard.get('shared')?.maps ?? []) if (m instanceof SharedMap) m.drop(id);
   const h = byCard.get(id);
   if (!h) return;
   for (const m of h.maps) m.clear();

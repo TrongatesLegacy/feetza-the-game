@@ -165,10 +165,12 @@ for (const mode of modes) {
         const { ui } = await import('/src/ui/ui.ts');
         ui.close();
         await new Promise((r) => setTimeout(r, 2500));
-        return { mem: F.cartMemory ? await F.cartMemory() : null };`, 60_000);
+        const { cardCacheReport } = await import('/src/art/scene/cardCache.ts');
+        const shop = [...document.querySelectorAll('.shop2 .cart.live')].map((e) => e.closest('.card')?.dataset.id ?? '?');
+        return { mem: F.cartMemory ? await F.cartMemory() : null, held: cardCacheReport(), shop };`, 60_000);
       await tab.send('HeapProfiler.collectGarbage');
       const shutRss = rssMb(browser.pid);
-      return { ...before, view: open.view, shopRss, openRss, shutRss, open: open.mem, shut: shut.mem };
+      return { ...before, view: open.view, shopRss, openRss, shutRss, open: open.mem, shut: shut.mem, held: shut.held, shop: shut.shop };
     })();
     if (yours) {
       const mb = (n) => (n / 1048576).toFixed(1);
@@ -176,6 +178,7 @@ for (const mode of modes) {
       console.log(`[yours] ${mode}: ${yours.owned} full-art cards owned, Your Toppings as ${yours.view}: Chrome ${yours.shopRss} MB in the shop → ${yours.openRss} MB with Your Toppings open → ${yours.shutRss} MB closed`);
       console.log(`[yours] ${mode}: open: ${m(yours.open)}`);
       console.log(`[yours] ${mode}: closed: ${m(yours.shut)}`);
+      if (yours.held?.length) console.log(`[yours] ${mode}: caches held closed: ${yours.held.map((x) => `${x.id} ${mb(x.bytes)} MB`).join(', ')}; live in the shop: ${yours.shop.join(', ') || 'none'}`);
     }
 
     // the Peel Locker, cold

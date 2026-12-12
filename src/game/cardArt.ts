@@ -15,7 +15,7 @@
 
 import { UPGRADES } from '../content/toppingData';
 import { type CardPiece, type CardSceneSpec, bakeCardPiece, cardBandProblem, cardDropped, frameOf, paintCardShade, planCard } from '../art/scene/card';
-import { cardCacheBytes, releaseIdle } from '../art/scene/cardCache';
+import { asCard, cardCacheBytes, releaseIdle } from '../art/scene/cardCache';
 import { holdTextures, loadTextures } from '../art/scene/texture';
 import { makeCanvas } from '../art/util';
 import { cachedArt, readArt, writeArt } from './artCache';
@@ -264,10 +264,10 @@ export function cardArt(id: string): Promise<CardArt | null> {
       await loadTextures(spec.textures);
       const g = paintSteps(spec);
       await idle();
-      r = g.next();
+      r = asCard(id, () => g.next());
       while (!r.done) {
         await idle();
-        r = g.next();
+        r = asCard(id, () => g.next());
       }
     } finally {
       release();

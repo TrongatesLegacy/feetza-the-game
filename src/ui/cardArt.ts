@@ -26,7 +26,7 @@
 //   lazy card scrolled away, its element gone from the page.
 
 import { CARD_SAFE, focusCrop, frameOf, rowBox, rowCrop, stripCrop } from '../art/scene/card';
-import { cardCacheBytes, releaseCardCache, whenInUse } from '../art/scene/cardCache';
+import { asCard, cardCacheBytes, releaseCardCache, whenInUse } from '../art/scene/cardCache';
 import { type CardArt, type CardHooks, type CardSprite, TILT_DEPTH, TILT_TOP, cardArt, cardArtNow, cardLiveFn, cardScene, hasCardArt } from '../game/cardArt';
 import { crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
@@ -267,7 +267,7 @@ function frame(now: number): void {
       if (tx !== s.host.style.getPropertyValue('--tilt-x')) s.host.style.setProperty('--tilt-x', tx);
       if (ty !== s.host.style.getPropertyValue('--tilt-y')) s.host.style.setProperty('--tilt-y', ty);
     }
-    s.hooks!.update(dt, s.t);
+    asCard(s.id, () => s.hooks!.update(dt, s.t));
     draw(s);
     if (first) logGo(s.id, 'first frame', first);
   }
@@ -417,7 +417,8 @@ function draw(s: Shown): void {
       ctx.translate(v.x, v.y);
       ctx.scale(v.k, v.k);
     }
-    s.hooks.draw(ctx, s.t);
+    const hooks = s.hooks;
+    asCard(s.id, () => hooks.draw!(ctx, s.t));
     ctx.restore();
   }
   if (art.shade) {
@@ -573,12 +574,13 @@ function goStep(): boolean {
   // real-time: a dev timing of the slice
   const t0 = performance.now();
   if (!g.hooks) {
-    g.hooks = g.make();
+    g.hooks = asCard(g.s.id, g.make);
     g.steps = g.hooks.prepare?.() ?? null;
     logGo(g.s.id, 'make', t0);
     return true;
   }
-  if (g.steps && !g.steps.next().done) {
+  const steps = g.steps;
+  if (steps && !asCard(g.s.id, () => steps.next().done)) {
     logGo(g.s.id, 'prepare', t0);
     return true;
   }
@@ -755,7 +757,8 @@ export function cartFrames(el: HTMLElement, times: number[], o: { from?: number;
       s.t = t;
       // real-time: a dev timing of the live code's frame
       const t0 = performance.now();
-      s.hooks.update(d, t);
+      const hooks = s.hooks;
+      asCard(s.id, () => hooks.update(d, t));
       draw(s);
       frameMs.push(performance.now() - t0);
     }

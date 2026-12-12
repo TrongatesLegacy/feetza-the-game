@@ -125,14 +125,15 @@ const CLIMBERS: Climber[] = [
 const footY = (c: Climber) => heapY(c.x) + 2 + c.dz;
 
 const figCache = C.map<string, HTMLCanvasElement>();
+/** A climber's canvas size (known without painting it: the spec's sprite boxes are made when the module loads). */
+const figBox = (c: Climber) => ({ x: 0, y: 0, w: Math.round(c.w * 1.7), h: Math.round(c.w * 2.2) });
 /** A climber in a stance on a canvas of its own (its sole's contact at the canvas's bottom centre), lit by the sunset
  *  through the glass from the left, the sky's violet in its shade. */
 function figImg(c: Climber, st: Stance, key: string): HTMLCanvasElement {
   const k = `${c.id}:${key}`;
   const got = figCache.get(k);
   if (got) return got;
-  const cw = Math.round(c.w * 1.7);
-  const ch = Math.round(c.w * 2.2);
+  const { w: cw, h: ch } = figBox(c);
   const [cv, x] = makeCanvas(cw, ch);
   drawFigure(x, c.id, st, cw / 2, ch - c.w * 0.12, c.w, { leg: ch });
   x.globalCompositeOperation = 'source-atop';
@@ -540,8 +541,8 @@ export const SINGULARITY_CARD: CardSceneSpec = {
       },
     },
     ...CLIMBERS.flatMap((c) => [
-      { id: `a-${c.id}`, depth: 0.45, motion: 'sprite' as const, liveOnly: true, box: { x: 0, y: 0, w: aweImg(c).width, h: aweImg(c).height }, draw: (ctx: Ctx) => ctx.drawImage(aweImg(c), 0, 0) },
-      { id: `s-${c.id}`, depth: 0.45, motion: 'sprite' as const, liveOnly: true, box: { x: 0, y: 0, w: scrambleImg(c).width, h: scrambleImg(c).height }, draw: (ctx: Ctx) => ctx.drawImage(scrambleImg(c), 0, 0) },
+      { id: `a-${c.id}`, depth: 0.45, motion: 'sprite' as const, liveOnly: true, box: figBox(c), draw: (ctx: Ctx) => ctx.drawImage(aweImg(c), 0, 0) },
+      { id: `s-${c.id}`, depth: 0.45, motion: 'sprite' as const, liveOnly: true, box: figBox(c), draw: (ctx: Ctx) => ctx.drawImage(scrambleImg(c), 0, 0) },
     ]),
     { id: 'fx', motion: 'top', draw() {} },
   ],
