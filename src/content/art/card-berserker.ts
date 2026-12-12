@@ -1,0 +1,614 @@
+// Berserker's card (Epic: a window, always moving): the rodeo (the Epic gate, BK3). A dusty rodeo arena at night
+// under floodlights, low on the sawdust: the stands packed with a roaring crowd of feet in silhouette against the
+// floodlit haze, camera flashes popping, the arena's timber rails, and in the middle a rodeo clown's barrel with a red
+// cape flying from a pole. Hairy Harold has gone berserk: head down, steam jetting off his toes, he paws the dirt and
+// charges the cape; it whips up and aside at the last moment, he thunders through and overshoots, skids in a spray of
+// sawdust, turns, paws, snorts, and charges back the other way. Hot red and white against deep blue.
+//
+// Far to near: the night sky and the floodlights, the stands and the crowd, the rails, the arena floor; live: Harold
+// (his charge, his skids, the steam, the dirt), the cape, the floodlights' glare, the camera flashes.
+
+import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../art/scene/card';
+import { cardCache } from '../../art/scene/cardCache';
+import { loopRate } from '../../art/scene/cardLive';
+import { footCrowd } from '../../art/scene/crowd';
+import { type R, glowAt, glowFast, groundShadow, solid } from '../../art/scene/kit';
+import { type FootLight, type LitFoot, drawLegOn, drawLitFoot, legTop, litFootSteps } from '../../art/scene/litFoot';
+import { surface } from '../../art/scene/paint';
+import { texture } from '../../art/scene/texture';
+import type { Ground } from '../../art/scene/world';
+import { pose } from '../../art/style/kit';
+import { type Ctx, mix, rgba } from '../../art/util';
+import { registerCardScene } from '../../game/cardArt';
+
+const C = cardCache('berserker');
+
+const W = 560;
+const H = 300;
+const LOOP = 7;
+const TAU = Math.PI * 2;
+const w = (rate: number) => loopRate(LOOP, rate);
+const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const sstep = (a: number, b: number, x: number) => {
+  const t = sat((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const hash = (n: number) => {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+const INK = '#1a0e10';
+
+/** The rails' foot (the arena floor runs from here to us). */
+const RAIL = 168;
+/** Harold: his size, the line he charges along, his two ends. */
+const BULL = { w: 116, y: 264 };
+const LEFT = 150;
+const RIGHT = 430;
+/** The barrel and its cape. */
+const BARREL = { x: 300, y: 236 };
+/** The beats: pawing at the left, the charge right, the skid, the turn; pawing at the right, the charge left, the skid,
+ *  the turn; pawing again. */
+const T = { go1: 1.0, by1: 1.32, end1: 1.6, skid1: 2.0, go2: 3.6, by2: 3.92, end2: 4.2, skid2: 4.6 };
+const STILL_T = 1.18;
+
+// ——— the still world ———
+
+function sky(ctx: Ctx, r: R): void {
+  const g = ctx.createLinearGradient(0, 0, 0, 120);
+  g.addColorStop(0, '#070a24');
+  g.addColorStop(1, '#1a2a5a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, 130);
+  for (let i = 0; i < 40; i++) {
+    ctx.fillStyle = rgba('#ffffff', 0.3 + r() * 0.5);
+    ctx.fillRect(r() * W, r() * 50, 1.2, 1.2);
+  }
+}
+
+/** The floodlights: four banks of lamps on tall masts at the stands' back, blazing, beams through the dusty air. */
+const LAMPS = [[40, 18], [190, 10], [370, 10], [520, 18]] as const;
+function floodlights(ctx: Ctx): void {
+  for (const [x, y] of LAMPS) {
+    ctx.strokeStyle = '#2a2a3a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x, y + 10);
+    ctx.lineTo(x, 110);
+    ctx.stroke();
+    ctx.fillStyle = '#3a3a4a';
+    ctx.fillRect(x - 18, y - 6, 36, 16);
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = '#fffbe8';
+      ctx.beginPath();
+      ctx.arc(x - 13 + (i % 3) * 13, y - 1 + Math.floor(i / 3) * 7, 3, 0, TAU);
+      ctx.fill();
+    }
+    glowAt(ctx, x, y + 2, 70, '#fff4d0', 0.5);
+    // a beam down into the dust
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const bg = ctx.createLinearGradient(x, y, 280, 250);
+    bg.addColorStop(0, rgba('#fff4d0', 0.16));
+    bg.addColorStop(1, rgba('#fff4d0', 0));
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y + 6);
+    ctx.lineTo(x + 10, y + 6);
+    ctx.lineTo(280 + (x - 280) * 0.2 + 90, 260);
+    ctx.lineTo(280 + (x - 280) * 0.2 - 90, 260);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+/** The stands: tiers of seats rising behind the rails, packed with a crowd of feet in silhouette against the floodlit
+ *  haze, bunting along the front. */
+function stands(ctx: Ctx, r: R): void {
+  const g = ctx.createLinearGradient(0, 50, 0, RAIL);
+  g.addColorStop(0, '#2a2a4a');
+  g.addColorStop(1, '#3a3050');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 60, W, RAIL - 60);
+  // the haze the lights make over them
+  const hz = ctx.createLinearGradient(0, 40, 0, 120);
+  hz.addColorStop(0, rgba('#c8c0e0', 0));
+  hz.addColorStop(1, rgba('#c8c0e0', 0.35));
+  ctx.fillStyle = hz;
+  ctx.fillRect(0, 40, W, 90);
+  const G: Ground = { horizon: 20, vx: 280, foot: 150, w: W * 1.2 };
+  footCrowd(ctx, {
+    g: G,
+    ids: ['bob', 'tony', 'patty', 'clara', 'tina', 'sock', 'garlicgary', 'baby'],
+    rows: 4,
+    z0: 1,
+    z1: 1.9,
+    u0: -1.3,
+    u1: 1.3,
+    size: 38,
+    density: 0.85,
+    leg: 90,
+    air: { color: '#8a80b0', far: 0.5 },
+    backlit: 0.82,
+    shadowCol: '#140c24',
+    lightX: 280,
+    lightCol: '#fff0d0',
+    seed: 5,
+  });
+  // bunting along the stands' front
+  for (let i = 0; i < 24; i++) {
+    const x = i * 24 + 6;
+    const y = RAIL - 30 + Math.sin(i * 0.9) * 2;
+    ctx.fillStyle = ['#e8202a', '#ffffff', '#2a5ad8'][i % 3];
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 18, y);
+    ctx.lineTo(x + 9, y + 12);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.strokeStyle = rgba('#ffffff', 0.5);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, RAIL - 30);
+  ctx.lineTo(W, RAIL - 30);
+  ctx.stroke();
+  void r;
+}
+
+/** The arena's timber rails: posts and three rails, worn, lit from above, a gate. */
+function rails(ctx: Ctx, r: R): void {
+  for (const [y, h] of [[RAIL - 26, 6], [RAIL - 15, 6], [RAIL - 4, 5]] as const) {
+    solid(ctx, (c) => c.rect(0, y, W, h), { x: 0, y, w: W, h }, 'wood', '#8a6a4a', { line: CARD_LINE * 0.6, ink: INK });
+  }
+  texture(ctx, 'wood', (c) => c.rect(0, RAIL - 28, W, 30), { x: 0, y: RAIL - 28, w: W, h: 30 }, { scale: 40, alpha: 0.35, map: 'c' });
+  for (let x = 20; x < W; x += 70) {
+    solid(ctx, (c) => c.rect(x - 4, RAIL - 34, 8, 36), { x: x - 4, y: RAIL - 34, w: 8, h: 36 }, 'wood', '#6a4a30', { line: CARD_LINE * 0.6, ink: INK });
+  }
+  void r;
+}
+
+/** The arena floor: sawdust and dirt, raked into arcs, scuffed by hooves (and feet), the floodlights' pools on it. */
+function arena(ctx: Ctx, r: R): void {
+  surface(ctx, r, { x: 0, y: RAIL, w: W, h: H - RAIL }, '#c89a60', { vary: 0.6, mottle: 0.5, strokes: 0.4, seed: 11 });
+  texture(ctx, 'stone', (c) => c.rect(0, RAIL, W, H - RAIL), { x: 0, y: RAIL, w: W, h: H - RAIL }, { scale: 40, alpha: 0.25 });
+  // the far floor darker in the stands' shadow, the near in the floodlights
+  const g = ctx.createLinearGradient(0, RAIL, 0, H);
+  g.addColorStop(0, rgba('#3a2a3a', 0.5));
+  g.addColorStop(0.5, rgba('#3a2a3a', 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, RAIL, W, H - RAIL);
+  for (const x of [140, 300, 440]) {
+    const pg = ctx.createRadialGradient(x, 250, 0, x, 250, 150);
+    pg.addColorStop(0, rgba('#fff0d0', 0.25));
+    pg.addColorStop(1, rgba('#fff0d0', 0));
+    ctx.fillStyle = pg;
+    ctx.fillRect(0, RAIL, W, H - RAIL);
+  }
+  // raked arcs
+  ctx.strokeStyle = rgba('#8a6040', 0.3);
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 14; i++) {
+    const y = RAIL + 8 + i * 9 + i * i * 0.4;
+    ctx.beginPath();
+    ctx.ellipse(280, y + 200, 420 + i * 30, 200, 0, Math.PI * 1.2, Math.PI * 1.8);
+    ctx.stroke();
+  }
+  // the scuffs and the charge's ruts along Harold's line
+  for (let i = 0; i < 40; i++) {
+    const x = LEFT - 60 + r() * (RIGHT - LEFT + 120);
+    const y = BULL.y - 6 + (r() - 0.5) * 18;
+    ctx.fillStyle = rgba('#6a4028', 0.35);
+    ctx.beginPath();
+    ctx.ellipse(x, y, 8 + r() * 14, 2 + r() * 2, (r() - 0.5) * 0.2, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = rgba('#f0c890', 0.4);
+    ctx.beginPath();
+    ctx.ellipse(x, y - 2, 5 + r() * 8, 1.2, 0, 0, TAU);
+    ctx.fill();
+  }
+  // clods and sawdust flecks
+  for (let i = 0; i < 80; i++) {
+    const x = r() * W;
+    const y = RAIL + 10 + r() * (H - RAIL - 10);
+    ctx.fillStyle = r() < 0.5 ? rgba('#f4d8a0', 0.7) : rgba('#5a3a20', 0.5);
+    ctx.fillRect(x, y, 1.5 + r() * 2, 1 + r());
+  }
+}
+
+/** The rodeo clown's barrel: striped red and white, banded with iron, the pole stuck up out of it (the cape is live). */
+function barrel(ctx: Ctx, r: R): void {
+  const { x, y } = BARREL;
+  groundShadow(ctx, x + 6, y + 2, 40, 7, 0.55, '#1a0a0a');
+  const body = (c: Ctx) => {
+    c.moveTo(x - 30, y - 64);
+    c.quadraticCurveTo(x - 38, y - 32, x - 30, y);
+    c.lineTo(x + 30, y);
+    c.quadraticCurveTo(x + 38, y - 32, x + 30, y - 64);
+    c.closePath();
+  };
+  solid(ctx, body, { x: x - 38, y: y - 66, w: 76, h: 68 }, 'wood', '#f4f0e8', { line: CARD_LINE, ink: INK });
+  ctx.save();
+  ctx.beginPath();
+  body(ctx);
+  ctx.clip();
+  for (let i = -3; i <= 3; i += 2) {
+    ctx.fillStyle = '#d8202a';
+    ctx.beginPath();
+    ctx.moveTo(x + i * 10 - 5, y - 66);
+    ctx.lineTo(x + i * 10 + 5, y - 66);
+    ctx.lineTo(x + i * 11 + 5, y + 2);
+    ctx.lineTo(x + i * 11 - 5, y + 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = rgba('#000000', 0.25);
+  ctx.fillRect(x + 10, y - 66, 30, 70);
+  ctx.restore();
+  for (const by of [y - 54, y - 10]) {
+    ctx.strokeStyle = '#3a3a44';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x - 33, by);
+    ctx.lineTo(x + 33, by);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#1a1010';
+  ctx.beginPath();
+  ctx.ellipse(x, y - 64, 30, 6, 0, 0, TAU);
+  ctx.fill();
+  // the pole up out of it
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(x + 8, y - 62);
+  ctx.lineTo(x + 8, y - 150);
+  ctx.stroke();
+  ctx.strokeStyle = '#c8a070';
+  ctx.lineWidth = 3.4;
+  ctx.stroke();
+  void r;
+}
+
+// ——— the live parts ———
+
+const FLOOD: FootLight = {
+  key: { from: [0, -1], lit: '#fff8f0', shade: '#4a3a6a' },
+  wash: '#fff4f0',
+  bounce: { col: '#e8b070', a: 0.3 },
+  rims: [{ from: [-0.8, -0.6], col: '#fff0d0', a: 0.9, w: 3.5 }, { from: [0.8, -0.6], col: '#fff0d0', a: 0.7, w: 3 }],
+};
+
+interface Parts {
+  /** Pawing: toes dug in. */
+  paw: LitFoot;
+  /** Charging: toes splayed. */
+  charge: LitFoot;
+}
+const partsC = C.slot<Parts>();
+function* partsSteps(): Generator<void, Parts> {
+  if (partsC.v) return partsC.v;
+  const paw = rage(yield* litFootSteps('harold', pose({ curl: 0.45, wiggle: [0.3, -0.2, 0.2, -0.2, 0.3] }), BULL.w, { leg: 120, light: FLOOD }));
+  yield;
+  const charge = rage(yield* litFootSteps('harold', pose({ curl: -0.6, wiggle: [0.5, -0.3, 0.3, -0.3, 0.45] }), BULL.w, { leg: 120, light: FLOOD }));
+  return (partsC.v = { paw, charge });
+}
+/** Berserk: his foot flushed hot red (its own light and shade kept), and the leg's cut cleared for drawLegOn. */
+function rage(f: LitFoot): LitFoot {
+  const x = f.canvas.getContext('2d')!;
+  x.save();
+  x.globalCompositeOperation = 'source-atop';
+  const g = x.createLinearGradient(0, 0, 0, f.canvas.height);
+  g.addColorStop(0, rgba('#ff3a20', 0.08));
+  g.addColorStop(1, rgba('#ff3a20', 0.42));
+  x.fillStyle = g;
+  x.fillRect(0, 0, f.canvas.width, f.canvas.height);
+  x.restore();
+  return legTop(f);
+}
+
+function partsAt(): Parts {
+  if (partsC.v) return partsC.v;
+  const g = partsSteps();
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+
+/** Harold at t: where he is, which way he's facing (+1 right), his lean, whether he's charging, pawing or skidding. */
+function bullAt(t: number): { x: number; dir: number; lean: number; run: number; paw: number; skid: number; hop: number } {
+  const charge = (t0: number, t1: number, a: number, b: number) => lerp(a, b, sstep(t0, t1, t) ** 1.3);
+  let x = LEFT;
+  let dir = 1;
+  let run = 0;
+  let skid = 0;
+  let hop = 0;
+  if (t < T.go1) {
+    x = LEFT;
+  } else if (t < T.end1) {
+    x = charge(T.go1, T.end1, LEFT, RIGHT);
+    run = 1;
+  } else if (t < T.skid1) {
+    x = RIGHT + sstep(T.end1, T.skid1, t) * 26;
+    skid = 1 - sstep(T.end1, T.skid1, t);
+  } else if (t < T.go2) {
+    // turning: a hop round, then pawing facing left
+    x = lerp(RIGHT + 26, RIGHT, sstep(T.skid1, T.skid1 + 0.5, t));
+    dir = t < T.skid1 + 0.25 ? 1 : -1;
+    hop = t < T.skid1 + 0.5 ? Math.sin(((t - T.skid1) / 0.5) * Math.PI) * 18 : 0;
+  } else if (t < T.end2) {
+    x = charge(T.go2, T.end2, RIGHT, LEFT);
+    dir = -1;
+    run = 1;
+  } else if (t < T.skid2) {
+    x = LEFT - sstep(T.end2, T.skid2, t) * 26;
+    dir = -1;
+    skid = 1 - sstep(T.end2, T.skid2, t);
+  } else {
+    x = lerp(LEFT - 26, LEFT, sstep(T.skid2, T.skid2 + 0.5, t));
+    dir = t < T.skid2 + 0.25 ? -1 : 1;
+    hop = t < T.skid2 + 0.5 ? Math.sin(((t - T.skid2) / 0.5) * Math.PI) * 18 : 0;
+  }
+  // pawing whenever he's waiting to go: a scrape every half second
+  const waiting = run === 0 && skid === 0 && hop === 0;
+  const paw = waiting ? Math.max(0, Math.sin(t * w(14))) : 0;
+  const lean = dir * (run * 0.2 + 0.06) - dir * skid * 0.18;
+  return { x, dir, lean, run, paw, skid, hop };
+}
+
+/** The cape at t: how far it's been whipped up and aside as he passes (0 hanging … 1 flung), and its flutter. */
+function capeAt(t: number): { whip: number; side: number } {
+  for (const [by, side] of [[T.by1, -1], [T.by2, 1]] as const) {
+    const k = t - by;
+    if (k > -0.12 && k < 1.3) return { whip: sstep(-0.12, 0.05, k) * (1 - sstep(0.45, 1.3, k)), side };
+  }
+  return { whip: 0, side: 1 };
+}
+
+/** The red cape flying from the pole's crossbar: a sheet of red cloth, folds rippling; whipped up and aside. */
+function cape(ctx: Ctx, t: number): void {
+  const c = capeAt(t);
+  const px = BARREL.x + 8;
+  const py = BARREL.y - 146;
+  ctx.save();
+  ctx.translate(px, py);
+  // the crossbar
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(-32, 0);
+  ctx.lineTo(32, 0);
+  ctx.stroke();
+  ctx.strokeStyle = '#c8a070';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  // the cloth: hanging (with a breeze) or flung out sideways and up
+  const n = 8;
+  const len = 78;
+  const hem: [number, number][] = [];
+  for (let i = 0; i <= n; i++) {
+    const u = i / n;
+    const x0 = lerp(-30, 30, u);
+    const wave = Math.sin(t * w(3) + u * 6) * 5;
+    const taunt = Math.sin(t * w(2)) * 10 * u;
+    const hangX = x0 + wave * 0.6 + taunt;
+    const hangY = len + Math.sin(u * Math.PI) * 6 + wave;
+    const flungX = x0 * 0.6 + c.side * (len * 0.95 + Math.sin(u * 4 + t * 20) * 6);
+    // (flung out it billows: a belly of cloth sagging between the bar and its far corner)
+    const flungY = -6 + Math.sin(u * Math.PI) * 30 + u * 16 + Math.sin(u * 5 + t * 24) * 6;
+    hem.push([lerp(hangX, flungX, c.whip), lerp(hangY, flungY, c.whip)]);
+  }
+  const path = (p: Ctx) => {
+    p.moveTo(-30, 0);
+    p.lineTo(30, 0);
+    for (let i = n; i >= 0; i--) {
+      const [x, y] = hem[i];
+      const [x2, y2] = hem[Math.max(0, i - 1)];
+      p.quadraticCurveTo(x, y, (x + x2) / 2, (y + y2) / 2);
+    }
+    p.closePath();
+  };
+  ctx.beginPath();
+  path(ctx);
+  const g = ctx.createLinearGradient(-30, 0, 30, len);
+  g.addColorStop(0, '#ff3a3a');
+  g.addColorStop(0.6, '#d81820');
+  g.addColorStop(1, '#8a0a14');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = CARD_LINE;
+  ctx.stroke();
+  // its folds: dark troughs from the bar down to the hem, lit crests
+  ctx.save();
+  ctx.clip();
+  for (let i = 1; i < n; i += 2) {
+    const [hx, hy] = hem[i];
+    const x0 = lerp(-30, 30, i / n);
+    ctx.strokeStyle = rgba('#5a0408', 0.45);
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(x0, 2);
+    ctx.quadraticCurveTo((x0 + hx) / 2 + 4, (hy) / 2, hx, hy);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#ff8a80', 0.35);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 6, 2);
+    ctx.quadraticCurveTo((x0 + hx) / 2 + 10, hy / 2, hx + 6, hy);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.restore();
+}
+
+/** Steam jetting off his toes (a snort): puffs blasting out sideways and curling up. */
+function steam(ctx: Ctx, b: ReturnType<typeof bullAt>, t: number): void {
+  const y = BULL.y - 14;
+  const amt = 0.7 + b.paw * 0.3 + b.run * 0.3;
+  // two jets off his toes, one each side, blasting out and billowing up, a hot white core in each
+  for (let i = 0; i < 7; i++) {
+    const ph = ((t / LOOP) * 9 + i / 7) % 1;
+    for (const side of [-1, 1]) {
+      // (charging, the steam streams back behind him)
+      const lean = b.run ? -b.dir * 40 * ph : 0;
+      const dx = side * (BULL.w * 0.38 + ph * 70) + lean;
+      const dy = -ph * 34 - ph * ph * 60;
+      const rr = 9 + ph * 26;
+      ctx.fillStyle = rgba('#ffffff', 0.75 * amt * (1 - ph) ** 1.2);
+      ctx.beginPath();
+      ctx.arc(b.x + dx, y + dy, rr, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = rgba('#d8d0e8', 0.35 * amt * (1 - ph));
+      ctx.beginPath();
+      ctx.arc(b.x + dx + rr * 0.3, y + dy + rr * 0.3, rr * 0.7, 0, TAU);
+      ctx.fill();
+    }
+  }
+  // the jets' roots: bright streaks off the toes
+  ctx.strokeStyle = rgba('#ffffff', 0.85 * amt);
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(b.x + side * BULL.w * 0.36, y);
+    ctx.lineTo(b.x + side * (BULL.w * 0.36 + 26), y - 6);
+    ctx.stroke();
+  }
+}
+
+/** Dirt and sawdust kicked up: behind him as he paws, a spray as he skids, a trail as he charges. */
+function dirt(ctx: Ctx, b: ReturnType<typeof bullAt>, t: number): void {
+  const n = 14;
+  for (let i = 0; i < n; i++) {
+    const ph = ((t * 3) + i / n) % 1;
+    const back = -b.dir;
+    const str = b.paw * 0.8 + b.skid * 1.4 + b.run * 0.7;
+    if (str < 0.05) continue;
+    const sp = 50 + hash(i) * 60;
+    const a = -0.4 - hash(i + 3) * 1.0;
+    const x = b.x + back * (BULL.w * 0.3 + Math.cos(a) * sp * ph);
+    const y = BULL.y - 4 + Math.sin(a) * sp * ph * str + 200 * ph * ph;
+    if (y > BULL.y + 6) continue;
+    ctx.fillStyle = hash(i + 7) < 0.5 ? rgba('#f4d8a0', 0.9 * (1 - ph)) : rgba('#6a4028', 0.9 * (1 - ph));
+    ctx.beginPath();
+    ctx.arc(x, y, 1.6 + hash(i + 9) * 2.4, 0, TAU);
+    ctx.fill();
+  }
+  // the skid's wave of sawdust ahead of him
+  if (b.skid > 0.05) {
+    ctx.fillStyle = rgba('#e8c088', 0.6 * b.skid);
+    ctx.beginPath();
+    ctx.ellipse(b.x + b.dir * BULL.w * 0.5, BULL.y - 6, 30 * b.skid + 10, 14 * b.skid, 0, Math.PI, TAU);
+    ctx.fill();
+  }
+}
+
+/** Harold: pawing, charging with speed lines, skidding, hopping round. */
+function bull(ctx: Ctx, P: Parts, t: number): void {
+  const b = bullAt(t);
+  const lift = b.hop + b.paw * 6;
+  const st = { tilt: b.lean, sx: 1 + b.skid * 0.08, sy: 1 - b.skid * 0.08 + b.run * 0.03, lift: (lift * 220) / BULL.w };
+  groundShadow(ctx, b.x + 6, BULL.y + 2, BULL.w * 0.46, 8, 0.8, '#1a0a0a');
+  // speed lines behind him as he charges
+  if (b.run > 0) {
+    ctx.strokeStyle = rgba('#ffffff', 0.6);
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const y = BULL.y - 30 - i * 26;
+      const x0 = b.x - b.dir * (BULL.w * 0.55 + 10);
+      ctx.beginPath();
+      ctx.moveTo(x0, y);
+      ctx.lineTo(x0 - b.dir * (50 + hash(i) * 50), y);
+      ctx.stroke();
+    }
+  }
+  // berserk: a hot red glow throbbing round him
+  glowFast(ctx, b.x, BULL.y - BULL.w * 0.5, BULL.w * 1.1, '#ff2a1a', 0.3 + 0.15 * Math.sin(t * w(8)) + b.run * 0.15);
+  const f = b.run > 0 || b.skid > 0 ? P.charge : P.paw;
+  drawLegOn(ctx, f, st, b.x, BULL.y, BULL.w);
+  drawLitFoot(ctx, f, st, b.x, BULL.y, BULL.w);
+  steam(ctx, b, t);
+  dirt(ctx, b, t);
+  // and the red in him: a flush over his foot as he snorts
+  ctx.save();
+  ctx.globalAlpha = 0.18 + 0.1 * Math.sin(t * w(8));
+  ctx.globalCompositeOperation = 'multiply';
+  glowFast(ctx, b.x, BULL.y - BULL.w * 0.35, BULL.w * 0.6, '#ff4030', 1);
+  ctx.restore();
+}
+
+/** The crowd's roar: camera flashes popping in the stands, the floodlights' glare breathing. */
+function crowdLife(ctx: Ctx, t: number): void {
+  for (let i = 0; i < 6; i++) {
+    const ph = ((t / LOOP) * (3 + (i % 3)) + hash(i)) % 1;
+    if (ph > 0.12) continue;
+    const x = hash(i + 4) * W;
+    const y = 70 + hash(i + 8) * 60;
+    glowFast(ctx, x, y, 18, '#ffffff', (1 - ph / 0.12) * 0.9);
+  }
+  for (const [x, y] of LAMPS) glowFast(ctx, x, y + 2, 40, '#fff4d0', 0.2 + 0.08 * Math.sin(t * w(5) + x));
+  for (let i = 0; i < 24; i++) {
+    const ph = ((t / LOOP) * (1 + (i % 3)) + hash(i + 20)) % 1;
+    const x = hash(i + 30) * W + Math.sin(ph * TAU + i) * 10;
+    const y = 40 + hash(i + 40) * 140 - ph * 30;
+    ctx.fillStyle = rgba('#fff4d8', 0.5 * Math.sin(ph * Math.PI));
+    ctx.fillRect(x, y, 1.6, 1.6);
+  }
+}
+
+function scene(ctx: Ctx, P: Parts, t: number): void {
+  crowdLife(ctx, t);
+  const b = bullAt(t);
+  // (the cape behind him when he's passing in front of the barrel)
+  cape(ctx, t);
+  bull(ctx, P, t);
+  void b;
+}
+
+export const BERSERKER_CARD: CardSceneSpec = {
+  id: 'berserker',
+  frame: 'window',
+  motion: 'moving',
+  focus: { x: 290, y: 160, r: 110 },
+  budget: 2.25 * 1048576,
+  textures: ['wood', 'stone'],
+  layers: [
+    { id: 'world', draw: (ctx, r) => {
+      sky(ctx, r);
+      stands(ctx, r);
+      floodlights(ctx);
+      rails(ctx, r);
+      arena(ctx, r);
+      barrel(ctx, r);
+    } },
+    { id: 'moment', stillOnly: true, motion: 'sprite', draw: (ctx) => scene(ctx, partsAt(), STILL_T) },
+    { id: 'fx', motion: 'top', draw() {} },
+  ],
+  grade: cardGrade({ frame: 'window' }, 0.0, '#fff0e8', 0.04, { warm: '#ffb070', cool: '#3a4ac8', a: 0.14 }),
+  shade: cardVignette({ frame: 'window' }, 0.4, '#05061a', 0.5),
+};
+
+registerCardScene(BERSERKER_CARD, (k) => {
+  const moment = k.sprite('moment');
+  let t = 0;
+  return {
+    loop: LOOP,
+    *prepare() {
+      yield* partsSteps();
+    },
+    update(_dt, time) {
+      moment.visible = k.calm;
+      t = ((time % LOOP) + LOOP) % LOOP;
+    },
+    draw(ctx) {
+      if (k.calm) return;
+      scene(ctx, partsAt(), t);
+    },
+  };
+});
+
+void mix;
