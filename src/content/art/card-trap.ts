@@ -1,14 +1,14 @@
 // Mousetraps' card (Epic: a window, always moving): the mouse hole (the Epic gate, MT1). We look out from inside a
 // mouse hole in the skirting of a farmhouse kitchen at night, through its ragged arched mouth: the floorboards run
 // away in the moonlight from the window, a pizza sits on them, and in front of it a mousetrap is set, baited with
-// cheese. Hairy Harold's giant foot creeps in on tiptoe from the right, after the pizza, steps on the trap: SNAP, the
-// bar slams down on his toes; he leaps, howls and hops off out of sight shaking them. In the warm lamplight of the hole
-// three cartoon mice jump and cheer, then two scurry out, haul the bar back, set the trap again and scurry home.
-// Around the hole's mouth: its gnawed plaster edge, warm inside, a thimble lamp, a matchbox, crumbs; outside: the
+// cheese. Clumsy Clara's giant foot creeps in on tiptoe from the right, after the pizza, steps on the trap: SNAP, the
+// bar slams down on her toes; she leaps and hops off out of sight shaking them. In the warm lamplight of the hole
+// three cartoon mice duck, jump and cheer, then two scurry out, haul the bar back, set the trap again and scurry home.
+// Around the hole's mouth: its gnawed plaster edge, warm inside, a thimble lamp; outside: the
 // boards' gaps and grain, crumbs, the window's light lying on the floor in panes, the kitchen's dark beyond.
 //
 // Far to near: the kitchen's dark, the floor and the moonlight, the pizza, the hole's mouth and its inside; live: the
-// trap, Harold, the mice, the lamp's flicker, motes in the moonbeam.
+// trap, Clara, the mice, the lamp's flicker, motes in the moonbeam.
 
 import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -60,14 +60,14 @@ function mouthPath(): Path2D {
 }
 /** The trap on the boards: its base's middle, its width; the hinge line; the bait plate. */
 const TRAP = { x: 282, y: 240, w: 160, d: 52 };
-/** Harold: where he stops on the trap (his sole), how wide. */
+/** Clara: where she stops on the trap (her sole), how wide. */
 const FOOT = { x: 312, y: 262, w: 138 };
 /** The pizza beyond the trap. */
 const PIZZA = { x: 160, y: 196, w: 150 };
 
 /** The beats (seconds). */
 const T = { creep1: 2.6, snap: 2.85, gone: 5.0, cheer0: 3.3, cheer1: 5.2, out0: 5.1, set: 6.2, home: 7.3 } as const;
-/** The still: the instant of the snap, the bar on his toes, Harold flinching, the mice ducking. */
+/** The still: the instant of the snap, the bar on her toes, Clara flinching, the mice ducking. */
 const STILL_T = 2.93;
 
 // ——— the still world ———
@@ -185,7 +185,7 @@ function kitchen(ctx: Ctx, r: R): void {
 }
 
 /** The mouse hole's inside, round its mouth: the gnawed plaster edge, warm in the hole's lamplight; the hole's floor
- *  of packed dust, a matchbox bed, a thimble lamp, crumbs hoarded, a cotton reel. Clipped round the mouth. */
+ *  of packed dust and a thimble lamp. Clipped round the mouth. */
 function hole(ctx: Ctx, r: R): void {
   const m = mouthPath();
   ctx.save();
@@ -221,8 +221,6 @@ function hole(ctx: Ctx, r: R): void {
   ctx.lineWidth = 2;
   ctx.stroke(m);
   // tooth marks gnawed into the lip: little dark bites along it
-  const samp = new Path2D();
-  void samp;
   for (let i = 0; i < 40; i++) {
     const u = i / 39;
     const { x0, x1, top } = MOUTH;
@@ -239,7 +237,7 @@ function hole(ctx: Ctx, r: R): void {
   ctx.lineWidth = CARD_LINE;
   ctx.stroke(m);
   ctx.restore();
-  // the hole's floor in front (the near corners): packed dust, a matchbox bed with a scrap of blanket, a thimble
+  // the hole's floor in front (the near corners): packed dust and a thimble
   ctx.fillStyle = '#3a2216';
   ctx.beginPath();
   ctx.moveTo(0, 268);
@@ -279,8 +277,8 @@ function hole(ctx: Ctx, r: R): void {
 // ——— the live parts ———
 
 const CLARA_LIGHT: FootLight = {
-  key: { from: [-0.7, -0.5], lit: '#eef2ff', shade: '#1e2448' },
-  wash: '#b4bedc',
+  key: { from: [-0.7, -0.5], lit: '#f6f8ff', shade: '#283060' },
+  wash: '#ccd4ee',
   bounce: { col: '#6a80c8', a: 0.3 },
   rims: [
     { from: [-0.9, -0.4], col: '#a8c0ff', a: 0.9, w: 4 },
@@ -344,11 +342,6 @@ function trap(ctx: Ctx, t: number, front: boolean): void {
       ctx.bezierCurveTo(x - 20, y - d / 2 + 6 + i * 4.4, x + 20, y - d / 2 + i * 4.4, x + tw / 2 + 8, y - d / 2 + 3 + i * 4.4);
       ctx.stroke();
     }
-    // the moon on its far edge, the stamp
-    ctx.fillStyle = rgba('#3a2a6a', 0.35);
-    ctx.font = 'bold 7px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('VICTOR', x - 30, y + 10);
     ctx.restore();
     ctx.fillStyle = '#8a6038';
     ctx.fillRect(x - tw / 2, y + d / 2, tw, 7);
@@ -415,8 +408,8 @@ function trap(ctx: Ctx, t: number, front: boolean): void {
   ctx.restore();
 }
 
-/** Harold: creeping in on tiptoe, his toes onto the trap, the snap (a flinch, a leap, toes flung), hopping off. */
-function haroldAt(t: number): { x: number; lift: number; tilt: number; ouch: boolean; sx: number; sy: number } | null {
+/** Clara: creeping in on tiptoe, her toes onto the trap, the snap (a flinch, a leap, toes flung), hopping off. */
+function footAt(t: number): { x: number; lift: number; tilt: number; ouch: boolean; sx: number; sy: number } | null {
   if (t < T.creep1) {
     const e = 1 - (1 - sat(t / T.creep1)) ** 2;
     const tip = Math.abs(Math.sin(t * w(2.6))) * 20 * (1 - e * 0.6);
@@ -425,7 +418,7 @@ function haroldAt(t: number): { x: number; lift: number; tilt: number; ouch: boo
   if (t < T.snap) return { x: FOOT.x, lift: lerp(4, 0, sstep(T.creep1, T.snap, t)), tilt: 0.12, ouch: false, sx: 1, sy: 1 };
   const k0 = t - T.snap;
   if (t > T.gone) return null;
-  // (caught a beat on the trap, the bar on his toes, toes flung; then the leap: straight up with a jolt, then hopping
+  // (caught a beat on the trap, the bar on her toes, toes flung; then the leap: straight up with a jolt, then hopping
   // off to the right and away)
   const k = Math.max(0, k0 - 0.14);
   const leap = Math.sin(sat(k / 0.5) * Math.PI) * 70;
@@ -435,8 +428,8 @@ function haroldAt(t: number): { x: number; lift: number; tilt: number; ouch: boo
   return { x: FOOT.x + off * 330, lift: leap + hops, tilt: -0.2 * jolt + Math.sin(k * 18) * 0.12 * (1 - off * 0.5), ouch: true, sx: 1 - jolt * 0.05, sy: 1 + jolt * 0.08 };
 }
 
-function harold(ctx: Ctx, P: Parts, t: number): void {
-  const h = haroldAt(t);
+function foot(ctx: Ctx, P: Parts, t: number): void {
+  const h = footAt(t);
   if (!h) return;
   const img = h.ouch ? P.ouch : P.sneak;
   const st = { tilt: h.tilt, lift: h.lift * (220 / FOOT.w), sx: h.sx, sy: h.sy };
@@ -445,7 +438,7 @@ function harold(ctx: Ctx, P: Parts, t: number): void {
   drawLitFoot(ctx, img, st, h.x, FOOT.y, FOOT.w);
 }
 
-/** The snap's burst on his toes: a white star, the word, little stars spinning off. */
+/** The snap's burst on her toes: a white star, the word, little stars spinning off. */
 function snapFx(ctx: Ctx, t: number): void {
   const k = t - T.snap;
   if (k < 0 || k > 0.7) return;
@@ -497,14 +490,21 @@ function mouse(ctx: Ctx, x: number, y: number, s: number, f: number, pose: 'sit'
   ctx.rotate(lean);
   // the body: a pear, fur grey-brown, the lamp's warm rim on its back
   const bh = 18 + up * 8;
-  const g = ctx.createRadialGradient(3, -bh * 0.7, 2, 0, -bh * 0.5, bh);
-  g.addColorStop(0, '#a8988c');
-  g.addColorStop(0.7, '#6a5a52');
-  g.addColorStop(1, '#3a2e2a');
-  ctx.fillStyle = g;
+  // (flat fills, no gradient a frame: its fur, its lit back, its shade side)
+  ctx.fillStyle = '#6a5a52';
   ctx.beginPath();
   ctx.ellipse(0, -bh * 0.5, 11 - up * 1.5, bh * 0.55, 0, 0, TAU);
   ctx.fill();
+  ctx.fillStyle = '#9a8a80';
+  ctx.beginPath();
+  ctx.ellipse(2, -bh * 0.62, 6.5 - up, bh * 0.36, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = rgba('#2a201c', 0.45);
+  ctx.beginPath();
+  ctx.ellipse(-4, -bh * 0.35, 6, bh * 0.38, 0, 0, TAU);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(0, -bh * 0.5, 11 - up * 1.5, bh * 0.55, 0, 0, TAU);
   ctx.strokeStyle = rgba(INK, 0.9);
   ctx.lineWidth = 1.4;
   ctx.stroke();
@@ -600,9 +600,10 @@ function mice(ctx: Ctx, t: number): void {
     const s = lerp(1.8, 0.9, e);
     const moving = (go > 0 && go < 1) || (back > 0 && back < 1);
     const pulling = go >= 1 && back <= 0;
-    const facing = back > 0 ? 1 : -1;
+    // (facing the trap going out and pulling, home again on the way back: the same way at home at both ends of the loop)
+    const facing = back > 0 && back < 1 ? 1 : -1;
     const hop = cheer && e === 0 ? Math.abs(Math.sin(t * w(7) + 1 + i)) * 10 : moving ? Math.abs(Math.sin(t * w(16) + i)) * 4 : 0;
-    mouse(ctx, x, y - hop + (duck ? 8 : 0), s, i ? facing : facing, moving ? 'run' : pulling ? 'pull' : cheer ? 'cheer' : 'sit', t * w(6) + i);
+    mouse(ctx, x, y - hop + (duck ? 8 : 0), s, facing, moving ? 'run' : pulling ? 'pull' : cheer ? 'cheer' : 'sit', t * w(6) + i);
   }
 }
 
@@ -616,8 +617,10 @@ function airLight(ctx: Ctx, t: number): void {
   ctx.fill();
   for (let i = 0; i < 10; i++) {
     const x = 160 + hash(i) * 220 + Math.sin(t * w(0.4) + i) * 10;
-    const y = 120 + hash(i + 3) * 120 - ((t * 5 + i * 12) % 40);
-    ctx.fillStyle = rgba('#c8d8ff', 0.4 * Math.max(0, Math.sin(t * w(0.6) + i)));
+    const ph = ((t * 5 + i * 12) % 40) / 40;
+    const y = 120 + hash(i + 3) * 120 - ph * 40;
+    // (each fades out at the top of its rise and in at its foot, so the wrap never shows)
+    ctx.fillStyle = rgba('#c8d8ff', 0.4 * Math.sin(ph * Math.PI) * Math.max(0, Math.sin(t * w(0.6) + i)));
     ctx.fillRect(x, y, 1.2, 1.2);
   }
 }
@@ -627,7 +630,7 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
   ctx.clip(mouthPath());
   airLight(ctx, t);
   trap(ctx, t, false);
-  harold(ctx, P, t);
+  foot(ctx, P, t);
   trap(ctx, t, true);
   snapFx(ctx, t);
   ctx.restore();

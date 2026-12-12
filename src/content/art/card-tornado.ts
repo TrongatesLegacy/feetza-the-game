@@ -585,11 +585,11 @@ function drumFront(): HTMLCanvasElement {
 function wings(ctx: Ctx, a: number, spin: number): void {
   const { x: cx, r: R0, top, bot } = DOOR;
   const blur = sat((spin - 2) / 10);
-  const copies = 1 + Math.round(blur * 6);
+  const copies = 1 + Math.round(blur * 3);
   const list: { ph: number; z: number; al: number }[] = [];
   for (let i = 0; i < 4; i++) {
     for (let k = 0; k < copies; k++) {
-      const ph = a + (i * Math.PI) / 2 - k * 0.09 * blur * 3;
+      const ph = a + (i * Math.PI) / 2 - k * 0.18 * blur * 3;
       list.push({ ph, z: Math.sin(ph), al: (k ? 0.5 / copies : 1) * (1 - blur * 0.55) + (k ? 0 : blur * 0.1) });
     }
   }
@@ -608,11 +608,8 @@ function wings(ctx: Ctx, a: number, spin: number): void {
     // (the drum seen from a little above: each leaf's top and foot run out along the cap's and the floor's ellipses)
     const ty = top + 2 + z * RY * 0.97;
     const by = bot + z * RY * 0.97;
-    const g = ctx.createLinearGradient(cx, top, ex, bot);
-    g.addColorStop(0, rgba('#fff6e0', (0.18 + 0.12 * z) * al));
-    g.addColorStop(0.5, rgba('#ffe8b0', 0.1 * al));
-    g.addColorStop(1, rgba('#ffd890', (0.3 + 0.15 * z) * al));
-    ctx.fillStyle = g;
+    // (the glass: a warm sheen, stronger on the leaves nearer us; one flat fill a leaf, cheap with the blur's copies)
+    ctx.fillStyle = `rgba(255, 228, 168, ${((0.22 + 0.12 * z) * al).toFixed(3)})`;
     ctx.beginPath();
     ctx.moveTo(cx, top + 2);
     ctx.lineTo(ex, ty);
@@ -734,7 +731,9 @@ function footAt(i: number, t: number): { x: number; y: number; s: number; tilt: 
     const e = k;
     const x = lerp(ox, f.x, e);
     const y = lerp(oy, f.y, e) - Math.sin(e * Math.PI) * 70;
-    return { x, y, s: lerp(s0, 1, e * e), tilt: f.tilt * e - Math.sign(f.tilt) * (1 - e) * Math.PI * 1.5, al: 1, thrown: true, sy: 1, z: e };
+    // (out of the whirl's blur into full view, the tumble winding up from its upright ride)
+    const spin = sstep(0, 0.15, e);
+    return { x, y, s: lerp(s0, 1, e * e), tilt: f.tilt * e - Math.sign(f.tilt) * (1 - e) * Math.PI * 1.5 * spin, al: lerp(0.45, 1, sstep(0, 0.25, e)), thrown: true, sy: 1, z: e };
   }
   const land = t - (t0 + FLY);
   if (t < back0) {

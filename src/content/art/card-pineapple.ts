@@ -60,7 +60,7 @@ const PINS = [
 ] as const;
 
 /** The beats (seconds). */
-const T = { roll0: 0, hit: 2.1, settle: 3.2, sweep0: 3.2, sweep1: 3.9, lower0: 3.9, lower1: 4.9 } as const;
+const T = { hit: 2.1, sweep0: 3.2, sweep1: 3.9, lower0: 3.9, lower1: 4.9 } as const;
 /** The still: the burst at its height, the rack flung, STRIKE lit. */
 const STILL_T = 2.22;
 
@@ -232,7 +232,7 @@ function screen(ctx: Ctx): void {
 
 /** Our lane: maple boards in perspective, varnished, the arrows and the dots, the gutters, the neon in the varnish;
  *  the pin deck's spots. */
-function lane(ctx: Ctx, r: R): void {
+function lane(ctx: Ctx): void {
   const edge = (s: number, y: number) => VP.x + s * halfW(y);
   // the gutters
   for (const s of [-1, 1]) {
@@ -347,7 +347,6 @@ function lane(ctx: Ctx, r: R): void {
   ctx.strokeStyle = rgba(INK, 0.8);
   ctx.lineWidth = CARD_LINE * 0.7;
   ctx.stroke(lanePath);
-  void r;
 }
 
 // ——— the live parts ———
@@ -364,6 +363,8 @@ const PIN_LIGHT: FootLight = {
 };
 
 interface Parts {
+  /** The screen's words, lettered once (STRIKE! in pink neon, the X, ROLL IT! in teal). */
+  words: { strike: HTMLCanvasElement; x: HTMLCanvasElement; roll: HTMLCanvasElement };
   pins: LitFoot[];
   fruit: HTMLCanvasElement;
   boom: HTMLCanvasElement;
@@ -388,8 +389,32 @@ function* partsSteps(): Generator<void, Parts> {
   blast(bx, rng(5), S / 2, S / 2, BOOM_R, { cols: ['#c8501a', '#ffb030', '#fff0a0'], smoke: 0.5, ring: 0 });
   yield;
   const smoke = billows('#6a5a78', true);
-  return (partsC.v = { pins, fruit: fc, boom: bc, smoke });
+  const words = { strike: lettered('STRIKE!', 34, '#ffe8f6', '#ff4aa8'), x: lettered('X', 16, '#2ad8d0'), roll: lettered('ROLL IT!', 20, '#2ad8d0') };
+  return (partsC.v = { words, pins, fruit: fc, boom: bc, smoke });
 }
+/** A word lettered once on a canvas of its own (bold, centred on its middle; a neon stroke behind it if `glow`). */
+function lettered(text: string, size: number, fill: string, glow?: string): HTMLCanvasElement {
+  const wd = Math.ceil(text.length * size * 0.75 + 16);
+  const ht = Math.ceil(size * 1.6);
+  const [c, x] = makeCanvas(wd, ht);
+  x.font = `bold ${size}px sans-serif`;
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  if (glow) {
+    x.lineWidth = 6;
+    x.strokeStyle = rgba(glow, 0.6);
+    x.strokeText(text, wd / 2, ht / 2);
+  }
+  x.fillStyle = fill;
+  x.fillText(text, wd / 2, ht / 2);
+  return c;
+}
+const drawWord = (ctx: Ctx, img: HTMLCanvasElement, x: number, y: number, a: number) => {
+  ctx.globalAlpha = a;
+  ctx.drawImage(img, x - img.width / 2, y - img.height / 2);
+  ctx.globalAlpha = 1;
+};
+
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
   const g = partsSteps();
@@ -416,7 +441,7 @@ function pinAt(i: number, t: number): { x: number; y: number; tilt: number; al: 
   const k = t - T.hit - i * 0.03;
   if (k > 0 && t < T.lower0) {
     // flung: out from the burst, up, tumbling, falling into the pit
-    const dx = p.x - PINS[0].x + (i ? 0 : 1);
+    const dx = p.x - PINS[0].x;
     const dir = Math.sign(dx) || (i % 2 ? 1 : -1);
     const vx = dir * (50 + hash(i) * 70) + dx * 1.2;
     const vy = -(240 + hash(i + 5) * 90);
@@ -444,8 +469,10 @@ function pins(ctx: Ctx, P: Parts, t: number): void {
   for (const { i, p } of order) {
     const s = pinAt(i, t);
     if (!s) continue;
-    if (s.lift < 60 && s.y >= p.y - 2) {
-      groundShadow(ctx, p.x + 3, p.y + 1, p.w * 0.36, 3.2, 0.6 * s.al, '#140810');
+    // (standing, or coming down in the fresh rack: its shadow and its reflection, fading in as it's lowered)
+    const flung = t > T.hit + i * 0.03 && t < T.lower0;
+    if (!flung && s.lift < 60) {
+      groundShadow(ctx, s.x + 3, p.y + 1, p.w * 0.36, 3.2, 0.6 * s.al * (1 - s.lift / 60), '#140810');
       // (its reflection in the varnished deck, upside down, faint)
       ctx.save();
       ctx.globalAlpha = 0.2 * s.al * (1 - s.lift / 60);
@@ -560,7 +587,7 @@ function burst(ctx: Ctx, P: Parts, t: number): void {
       // a piece of a pineapple ring: its golden flesh with fibres, the scaly brown rind round its outside
       const r1 = sz;
       const r0 = sz * 0.45;
-      const sweep = 1.3 + h1 * 1.4;
+      const sweep = 0.9 + h1 * 0.6;
       ctx.fillStyle = '#ffd448';
       ctx.beginPath();
       ctx.arc(0, 0, r1, 0, sweep);
@@ -590,35 +617,24 @@ function burst(ctx: Ctx, P: Parts, t: number): void {
   }
 }
 
-/** The screen's neon: LANE 7's frame breathing; STRIKE blazing and flashing after the hit, its glow on the deck. */
-function neon(ctx: Ctx, t: number): void {
+/** The screen's neon: ROLL IT! breathing while it waits; STRIKE! blazing and flashing after the hit, an X either side,
+ *  its glow round the screen. */
+function neon(ctx: Ctx, P: Parts, t: number): void {
   const k = t - T.hit - 0.12;
   const on = k > 0 && k < 2.6 ? (Math.sin(k * 18) > -0.3 || k > 1.2 ? 1 : 0.35) * (1 - sstep(2.2, 2.6, k)) : 0;
   const x = VP.x;
   const y = 68;
-  ctx.font = 'bold 34px sans-serif';
-  ctx.textAlign = 'center';
+  // (the two crossfade: ROLL IT! dims out as STRIKE! comes on and back in as it goes)
+  const idle = 1 - sat(on * 3);
   if (on > 0) {
     ctx.globalCompositeOperation = 'lighter';
     glowFast(ctx, x, y - 12, 150, '#ff4aa8', 0.5 * on);
     ctx.globalCompositeOperation = 'source-over';
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = rgba('#ff4aa8', 0.6 * on);
-    ctx.strokeText('STRIKE!', x, y);
-    ctx.fillStyle = rgba('#ffe8f6', on);
-    ctx.fillText('STRIKE!', x, y);
-    // three X's in the frame boxes either side
-    ctx.font = 'bold 16px sans-serif';
-    ctx.fillStyle = rgba('#2ad8d0', on);
-    ctx.fillText('X', x - 112, y - 22);
-    ctx.fillText('X', x + 112, y - 22);
-  } else {
-    // idle: the alley's own neon, a slow pulse
-    const p = 0.55 + 0.25 * Math.sin(t * w(1.8));
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillStyle = rgba('#2ad8d0', p);
-    ctx.fillText('ROLL IT!', x, y - 6);
+    drawWord(ctx, P.words.strike, x, y - 12, on);
+    drawWord(ctx, P.words.x, x - 112, y - 28, on);
+    drawWord(ctx, P.words.x, x + 112, y - 28, on);
   }
+  if (idle > 0) drawWord(ctx, P.words.roll, x, y - 13, idle * (0.55 + 0.25 * Math.sin(t * w(1.8))));
 }
 
 /** The sweep: the pinsetter's bar coming down in front of the deck and pushing through, then going up. */
@@ -641,7 +657,7 @@ function sweep(ctx: Ctx, t: number): void {
 }
 
 function scene(ctx: Ctx, P: Parts, t: number): void {
-  neon(ctx, t);
+  neon(ctx, P, t);
   pins(ctx, P, t);
   burst(ctx, P, t);
   sweep(ctx, t);
@@ -653,13 +669,14 @@ export const PINEAPPLE_CARD: CardSceneSpec = {
   frame: 'window',
   motion: 'moving',
   focus: { x: 280, y: 150, r: 104 },
-  budget: 2.25 * 1048576,
+  // (its caches: six pins, the pineapple, the fireball, the smoke and the screen's lettered words)
+  budget: 2.5 * 1048576,
   textures: ['wood'],
   layers: [
     { id: 'hall', draw: (ctx, r) => {
       hall(ctx, r);
       screen(ctx);
-      lane(ctx, r);
+      lane(ctx);
     } },
     { id: 'moment', stillOnly: true, motion: 'sprite', draw: (ctx) => scene(ctx, partsAt(), STILL_T) },
     { id: 'fx', motion: 'top', draw() {} },

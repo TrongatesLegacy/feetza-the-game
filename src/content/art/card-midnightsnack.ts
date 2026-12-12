@@ -50,7 +50,7 @@ const LAD = { bx: 196, by: 312, tx: 236, ty: 212, wb: 104, wt: 84 };
 const HZ = 214;
 
 /** The beats of the loop (seconds). */
-const T = { grip: 0.7, pull0: 0.9, snap: 2.75, bite: [3.4, 4.15, 4.9], gone: 5.5, wax0: 5.6, wax1: 7.3 } as const;
+const T = { pull0: 0.9, snap: 2.75, bite: [3.4, 4.15, 4.9], gone: 5.5, wax0: 5.6, wax1: 7.3 } as const;
 /** The still: the slice pulled half out, the cheese stretched between it and the moon. */
 const STILL_T = 2.6;
 
@@ -221,7 +221,7 @@ const sliceAt = () => (sliceC.v ??= sliceImg());
 /** The moon in the sky with its slice gone: the gap's cut faces (the bake's dough under the cheese, sauce between) and
  *  cheese drooping from the cut. */
 function moonCut(ctx: Ctx): void {
-  const m = moonWhole();
+  const m = moonAt();
   const [c, x] = makeCanvas(m.width, m.height);
   x.drawImage(m, 0, 0);
   x.translate(m.width / 2, m.height / 2);
@@ -674,11 +674,14 @@ function drawSlice(ctx: Ctx, P: Parts, t: number): { cx: number; cy: number } {
   const [bc, bx] = P.bit;
   const eaten = s.bites;
   if (eaten >= 3.98 && s.wax <= 0) return { cx: 0, cy: 0 };
-  bx.setTransform(1, 0, 0, 1, 0, 0);
-  bx.clearRect(0, 0, bc.width, bc.height);
-  bx.drawImage(img, 0, 0);
-  bx.translate(bc.width / 2, bc.height / 2);
+  // (the slice whole, or a copy with the bites cut out of it on the scratch canvas)
+  let src: HTMLCanvasElement = img;
   if (eaten > 0 && s.wax <= 0) {
+    src = bc;
+    bx.setTransform(1, 0, 0, 1, 0, 0);
+    bx.clearRect(0, 0, bc.width, bc.height);
+    bx.drawImage(img, 0, 0);
+    bx.translate(bc.width / 2, bc.height / 2);
     // bites out of the tip: scalloped round holes, each a little further down the slice
     bx.globalCompositeOperation = 'destination-out';
     for (let i = 0; i < Math.ceil(eaten); i++) {
@@ -698,7 +701,7 @@ function drawSlice(ctx: Ctx, P: Parts, t: number): { cx: number; cy: number } {
     // back in the moon, waxing: drawn in place, fading in from its middle with a glow
     ctx.translate(MOON.x, MOON.y);
     ctx.globalAlpha = s.wax;
-    ctx.drawImage(bc, -bc.width / 2, -bc.height / 2);
+    ctx.drawImage(src, -src.width / 2, -src.height / 2);
     ctx.restore();
     const gl = Math.sin(s.wax * Math.PI);
     glowFast(ctx, MOON.x + ux * MOON.r * 0.5, MOON.y + uy * MOON.r * 0.5, 60, '#ffd88a', gl * 0.45);
@@ -709,7 +712,7 @@ function drawSlice(ctx: Ctx, P: Parts, t: number): { cx: number; cy: number } {
   ctx.rotate(rot);
   // (the canvas's middle is the slice's tip: the crust's middle sits MOON.r - 6 out along SL.a)
   ctx.translate(-ux * (MOON.r - 6), -uy * (MOON.r - 6));
-  ctx.drawImage(bc, -bc.width / 2, -bc.height / 2);
+  ctx.drawImage(src, -src.width / 2, -src.height / 2);
   ctx.restore();
   return { cx: c0x + ox, cy: c0y + oy };
 }
@@ -773,10 +776,6 @@ function cheese(ctx: Ctx, t: number): void {
 
 /** Crumbs from each bite tumbling down towards the village, turning, gone by the next loop. */
 function crumbs(ctx: Ctx, t: number): void {
-  const b = bobAt(t);
-  const [tx, ty] = toesAt(b);
-  void tx;
-  void ty;
   let i = 0;
   for (const tb of [T.snap, ...T.bite, T.gone]) {
     const k = t - tb;
@@ -815,8 +814,6 @@ function bob(ctx: Ctx, P: Parts, t: number): void {
 
 /** The village's windows breathing, a star or two twinkling, fireflies over the meadow. */
 function lights(ctx: Ctx, t: number): void {
-  const hy = (x: number) => HZ + 22 - 30 * 0.5 + 6 + Math.sin(x * 0.02) * 0;
-  void hy;
   for (let i = 0; i < WINDOWS.length; i++) {
     const [x] = WINDOWS[i];
     const on = 0.55 + 0.45 * Math.sin(t * w(0.6 + i * 0.13) + i * 1.7);
@@ -865,14 +862,15 @@ const WINY: number[] = WINDOWS.map(([x, dy]) => {
   const y0 = HZ + 22;
   const amp = 30;
   const yAt = y0 - amp * (0.5 + 0.3 * Math.sin(x * 0.011 + ph[0]) + 0.2 * Math.sin(x * 0.027 + ph[1]) + 0.08 * Math.sin(x * 0.09 + ph[2]));
-  return yAt + 6 - 6 + dy * 18;
+  return yAt + dy * 18;
 });
 
 function scene(ctx: Ctx, P: Parts, t: number): void {
   lights(ctx, t);
   cheese(ctx, t);
-  // (held, the slice's crust is tucked under his toes: drawn first; in the moon it's in front)
-  if (sliceState(t).out > 0.02) {
+  // (held, the slice's crust is tucked under his toes: drawn first; in the moon (in place or waxing back) it's in front)
+  const s = sliceState(t);
+  if (s.out > 0.02 && s.wax <= 0 && s.bites < 3.98) {
     drawSlice(ctx, P, t);
     // (his toes' shade on the crust where they grip it)
     const [tx, ty] = toesAt(bobAt(t));
@@ -922,7 +920,7 @@ export const MIDNIGHTSNACK_CARD: CardSceneSpec = {
         ctx.stroke();
       }
     } },
-    { id: 'moment', stillOnly: true, motion: 'sprite', box: { x: 100, y: 0, w: 460, h: 300 }, draw: (ctx) => scene(ctx, partsAt(), STILL_T) },
+    { id: 'moment', stillOnly: true, motion: 'sprite', draw: (ctx) => scene(ctx, partsAt(), STILL_T) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'window' }, 0.0, '#e8ecff', 0.04, { warm: '#ffd8a0', cool: '#5a6ac8', a: 0.12 }),

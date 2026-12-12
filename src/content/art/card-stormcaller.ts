@@ -1,13 +1,13 @@
 // Storm Caller's card (Epic: a window, always moving): the pet cloud (the Epic gate, SC3). A suburban street at dusk,
-// low on the pavement: Tattoo Tony walks a little thundercloud on a leash held in his toes, the way you'd walk a dog. It
-// rains on him the whole way (he's soaked, it doesn't care), and as they pass each house it growls, darkens and zaps
-// the neighbour waiting on the doorstep with a short crackling zigzag: Pedicure Patty, Hairy Harold, Toe-Sock Tina jump
-// in turn, smoking. Around them: the houses' gables and lit windows against an orange-violet sky, front hedges, a
+// low on the pavement: Pedicure Patty walks a little thundercloud on a leash looped round her toe, the way you'd walk a
+// dog. It rains on her the whole way (she's soaked, it doesn't care), and as they pass each house it growls, darkens
+// and zaps the neighbour waiting on the doorstep with a short kinked bolt: Clumsy Clara, Hairy Harold, Toe-Sock Tina
+// jump in turn, smoking. Around them: the houses' gables and lit windows against an orange-violet sky, front hedges, a
 // letterbox on its post, a street lamp coming on, parked cars along the kerb; below, the pavement's slabs with their
-// cracks and puddles holding the sky, the rain's splashes round Tony.
+// cracks and puddles holding the sky and the lamps, the rain's splashes round Patty.
 //
 // Far to near: the sky, the houses and hedges, the street and the cars, the pavement; live: the cloud (its face, its
-// rain, its zaps), Tony, the neighbours, the splashes, the lamp.
+// rain, its zaps), Patty, the neighbours, the splashes, the lamp.
 
 import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -44,8 +44,8 @@ const INK = '#1e1420';
  *  other side. In card units, as lines y = a + b·x. */
 const KERB = (x: number) => 300 - x * 0.24;
 const WALL = (x: number) => 228 - x * 0.2;
-/** Tony and his cloud. */
-const TONY = { x: 170, y: 274, w: 112 };
+/** Patty (walking) and her cloud. */
+const WALKER = { x: 170, y: 274, w: 112 };
 const CLOUD = { x: 246, y: 150, w: 128, h: 74 };
 /** The neighbours on their doorsteps (soles), nearest first, and when each is zapped. */
 const NB = [
@@ -53,7 +53,7 @@ const NB = [
   { id: 'harold', x: 452, y: 188, w: 62, zap: 3.6 },
   { id: 'tina', x: 516, y: 172, w: 50, zap: 5.4 },
 ] as const;
-/** The still: Patty zapped, jumping. */
+/** The still: Clara zapped, jumping. */
 const STILL_T = 1.9;
 
 // ——— the still world ———
@@ -430,7 +430,7 @@ const WET: FootLight = {
 };
 
 interface Parts {
-  tony: LitFoot;
+  walker: LitFoot;
   rest: LitFoot[];
   hit: LitFoot[];
   cloud: HTMLCanvasElement;
@@ -440,7 +440,7 @@ interface Parts {
 const partsC = C.slot<Parts>();
 function* partsSteps(): Generator<void, Parts> {
   if (partsC.v) return partsC.v;
-  const tony = legTop(yield* litFootSteps('patty', STANCES.rest.pose, TONY.w, { leg: 120, light: WET }));
+  const walker = legTop(yield* litFootSteps('patty', STANCES.rest.pose, WALKER.w, { leg: 120, light: WET }));
   yield;
   const rest: LitFoot[] = [];
   const hit: LitFoot[] = [];
@@ -458,7 +458,7 @@ function* partsSteps(): Generator<void, Parts> {
   dx.globalCompositeOperation = 'source-atop';
   dx.fillStyle = 'rgba(30, 24, 52, 0.6)';
   dx.fillRect(0, 0, cc.width, cc.height);
-  return (partsC.v = { tony, rest, hit, cloud: cc, dark: dc });
+  return (partsC.v = { walker, rest, hit, cloud: cc, dark: dc });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -528,7 +528,7 @@ function drawCloud(ctx: Ctx, P: Parts, t: number): void {
       ctx.strokeStyle = rgba('#1a1420', c.dark);
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(ex - 10 * Math.sign(ex) * -1 - 9, fy - 12 + (ex > 0 ? 4 : 0) * c.dark);
+      ctx.moveTo(ex - 9, fy - 12 + (ex > 0 ? 4 : 0) * c.dark);
       ctx.lineTo(ex + 9, fy - 12 + (ex < 0 ? 4 : 0) * c.dark);
       ctx.stroke();
     }
@@ -552,19 +552,19 @@ function drawCloud(ctx: Ctx, P: Parts, t: number): void {
   ctx.restore();
 }
 
-/** Tony's walk on the spot (a step a half second: a bob, a lean), soaked: drips off his toes. */
-function tonyAt(t: number): { lift: number; tilt: number; sy: number } {
+/** Patty's walk on the spot (a step a half second: a bob, a lean), soaked: drips off her toes. */
+function walkerAt(t: number): { lift: number; tilt: number; sy: number } {
   const ph = t * w(TAU);
   return { lift: Math.abs(Math.sin(ph / 2)) * 10, tilt: Math.sin(ph / 2) * 0.06 + 0.04, sy: 1 - Math.max(0, -Math.cos(ph)) * 0.04 };
 }
 
-/** The leash: from his toes up to the cloud's collar, a sag when slack, taut when it tugs. */
+/** The leash: from her toes up to the cloud's collar, a sag when slack, taut when it tugs. */
 function leash(ctx: Ctx, t: number): void {
   const c = cloudAt(t);
-  const tn = tonyAt(t);
-  const k = TONY.w / 220;
-  const x0 = TONY.x + 74 * k;
-  const y0 = TONY.y - tn.lift - 30 * k;
+  const tn = walkerAt(t);
+  const k = WALKER.w / 220;
+  const x0 = WALKER.x + 74 * k;
+  const y0 = WALKER.y - tn.lift - 30 * k;
   const x1 = c.x - 34;
   const y1 = c.y - 24;
   const sag = 26 * (1 - c.dark);
@@ -592,7 +592,7 @@ function leash(ctx: Ctx, t: number): void {
   ctx.stroke();
 }
 
-/** Rain from the cloud's belly falling on Tony (and only on him), splashing round his toes. */
+/** Rain from the cloud's belly falling on Patty (and only on her), splashing round her toes. */
 function rain(ctx: Ctx, t: number): void {
   const c = cloudAt(t);
   ctx.strokeStyle = rgba('#e0e8ff', 0.8);
@@ -602,7 +602,7 @@ function rain(ctx: Ctx, t: number): void {
     const ph = (t * 1.625 + h) % 1;
     const sx = c.x - 60 + hash(i + 2) * 100;
     const x = lerp(sx, sx - 26, ph);
-    const y = lerp(c.y + 10, TONY.y - 2, ph);
+    const y = lerp(c.y + 10, WALKER.y - 2, ph);
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(x + 2, y - 9);
@@ -610,8 +610,8 @@ function rain(ctx: Ctx, t: number): void {
   }
   for (let i = 0; i < 12; i++) {
     const ph = (t * 2.25 + hash(i + 40)) % 1;
-    const x = TONY.x - 60 + hash(i + 50) * 120;
-    const y = TONY.y + 6 + hash(i + 60) * 14;
+    const x = WALKER.x - 60 + hash(i + 50) * 120;
+    const y = WALKER.y + 6 + hash(i + 60) * 14;
     ctx.strokeStyle = rgba('#e8ecff', 0.6 * (1 - ph));
     ctx.beginPath();
     ctx.ellipse(x, y, 3 + ph * 10, 1 + ph * 3, 0, 0, TAU);
@@ -659,10 +659,19 @@ function neighbour(ctx: Ctx, P: Parts, i: number, t: number): void {
   const k = t - n.zap;
   const hit = k > 0 && k < 1.0;
   const jump = k > 0 && k < 0.7 ? Math.sin((k / 0.7) * Math.PI) * 75 * (n.w / 78) : 0;
-  const shake = hit ? Math.sin(k * 60) * 0.06 * (1 - k) : Math.sin(t * w(0.7) + i) * 0.02;
+  // (the jolt's shake dying away into its idle sway, so there's no step where one hands over to the other)
+  const idle = Math.sin(t * w(0.7) + i) * 0.02;
+  const shake = hit ? Math.sin(k * 60) * 0.06 * (1 - k) + idle * sstep(0.6, 1, k) : idle;
   groundShadow(ctx, n.x + 3, n.y + 1, n.w * 0.36 * (1 - jump / 80), 3, 0.55, '#140a14');
   const st = { tilt: shake, lift: (jump * 220) / n.w, sx: 1, sy: 1 };
-  drawLitFoot(ctx, hit ? P.hit[i] : P.rest[i], st, n.x, n.y, n.w);
+  // (the struck pose easing back into the resting one as it settles)
+  const back = hit ? sstep(0.75, 1, k) : 1;
+  if (back < 1) drawLitFoot(ctx, P.hit[i], st, n.x, n.y, n.w);
+  if (back > 0) {
+    ctx.globalAlpha = back;
+    drawLitFoot(ctx, P.rest[i], st, n.x, n.y, n.w);
+    ctx.globalAlpha = 1;
+  }
   // smoke curling off after
   if (k > 0.1 && k < 2.2) {
     const sk = k - 0.1;
@@ -679,18 +688,18 @@ function neighbour(ctx: Ctx, P: Parts, i: number, t: number): void {
   }
 }
 
-function tony(ctx: Ctx, P: Parts, t: number): void {
-  const tn = tonyAt(t);
-  groundShadow(ctx, TONY.x + 6, TONY.y + 2, TONY.w * 0.4 * (1 - tn.lift / 60), 6, 0.6, '#140a14');
-  const st = { tilt: tn.tilt, lift: (tn.lift * 220) / TONY.w, sx: 1, sy: tn.sy };
-  drawLegOn(ctx, P.tony, st, TONY.x, TONY.y, TONY.w);
-  drawLitFoot(ctx, P.tony, st, TONY.x, TONY.y, TONY.w);
-  // drips off his toes
+function walker(ctx: Ctx, P: Parts, t: number): void {
+  const tn = walkerAt(t);
+  groundShadow(ctx, WALKER.x + 6, WALKER.y + 2, WALKER.w * 0.4 * (1 - tn.lift / 60), 6, 0.6, '#140a14');
+  const st = { tilt: tn.tilt, lift: (tn.lift * 220) / WALKER.w, sx: 1, sy: tn.sy };
+  drawLegOn(ctx, P.walker, st, WALKER.x, WALKER.y, WALKER.w);
+  drawLitFoot(ctx, P.walker, st, WALKER.x, WALKER.y, WALKER.w);
+  // drips off her toes
   for (let i = 0; i < 4; i++) {
     const ph = (t * 1.25 + i * 0.25) % 1;
     ctx.fillStyle = rgba('#e0e8ff', 0.8 * (1 - ph));
     ctx.beginPath();
-    ctx.arc(TONY.x - 30 + i * 20, TONY.y - tn.lift + ph * 14, 1.6, 0, TAU);
+    ctx.arc(WALKER.x - 30 + i * 20, WALKER.y - tn.lift + ph * 14, 1.6, 0, TAU);
     ctx.fill();
   }
 }
@@ -700,7 +709,7 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
   glowFast(ctx, 48, 26, 40, '#ffe0a0', 0.15 + 0.1 * Math.sin(t * w(7)) * Math.sin(t * w(3)));
   for (let i = NB.length - 1; i >= 0; i--) neighbour(ctx, P, i, t);
   rain(ctx, t);
-  tony(ctx, P, t);
+  walker(ctx, P, t);
   leash(ctx, t);
   drawCloud(ctx, P, t);
   zap(ctx, t);
