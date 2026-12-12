@@ -883,7 +883,7 @@ export const SIXTH_SENSE_CARD: CardSceneSpec = {
   motion: 'tilt',
   focus: { x: 284, y: 192, r: 104 },
   // (the list row: the eye's middle, the bottle and the feet in it)
-  row: { x: 120, y: 90, w: 330, h: 230 },
+  row: { x: 90, y: 84, w: 390, h: 246 },
   budget: 5.25 * 1048576,
   layers: [
     { id: 'iris', depth: 0.6, box: EYE_BOX, draw: (ctx) => iris(ctx) },

@@ -41,7 +41,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The vanishing point; the floor and the ceiling (world units under and over the eye at depth 1); the tunnel's half
  *  width. A world point (X, Y) at depth z is at (VX + X / z, HY + Y / z). */
-const VX = 230;
+const VX = 205;
 const HY = 200;
 const FL = 100;
 const CE = -180;
@@ -67,7 +67,7 @@ const beltX = (z: number) => PAD_X * sstep(1.8, 1.0, z);
 /** A foot's width at depth 1 (card units). */
 const FOOT_W = 150;
 /** The big brushes: their middles on the card, radius, top and foot. */
-const BRUSH = { x: [104, 356], r: 54, top: 66, bot: 276 };
+const BRUSH = { x: [VX - 126, VX + 126], r: 54, top: 66, bot: 276 };
 
 const AQUA = '#4af2e4';
 const MINT = '#b4ff6a';
@@ -169,7 +169,7 @@ function lot(ctx: Ctx, r: R): void {
   ctx.fillStyle = '#04090c';
   ctx.fillRect(x0, hz - 16, W - x0, 1.5);
   // the vacuum stand: a post with a lit hood and a hose hanging in a loop
-  const vx = 500;
+  const vx = 508;
   ctx.fillStyle = '#0a1418';
   ctx.fillRect(vx - 6, 168, 12, gy - 168 + 6);
   ctx.fillStyle = '#123a44';
@@ -1287,8 +1287,8 @@ function brush(ctx: Ctx, cx: number, t: number, side: number, swing: number): vo
 
 /** The top brush across the mouth: strips hanging from a turning drum, scrolling over. */
 function topBrush(ctx: Ctx, t: number): void {
-  const x0 = 186;
-  const x1 = 374;
+  const x0 = VX - 94;
+  const x1 = VX + 94;
   const y = MOUTH.y0 + 6;
   const R = 22;
   const N = 18;
@@ -1355,6 +1355,23 @@ function cascadeTex(): HTMLCanvasElement {
   return (cascC.v = c);
 }
 
+/** A lump of suds: the top half of a shaded ball (lit white, aqua-grey round its foot), painted once. */
+const lumpC = C.slot<HTMLCanvasElement>();
+function lumpImg(): HTMLCanvasElement {
+  if (lumpC.v) return lumpC.v;
+  const R = 16;
+  const [c, x] = makeCanvas(R * 2, R);
+  const g = x.createRadialGradient(R * 0.7, R * 0.2, R * 0.1, R, R * 0.7, R);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.7, '#cfeef0');
+  g.addColorStop(1, rgba('#6a9aa4', 0.4));
+  x.fillStyle = g;
+  x.beginPath();
+  x.arc(R, R, R, Math.PI, TAU);
+  x.fill();
+  return (lumpC.v = c);
+}
+
 /** The foam arch pouring: its cascade sliding down (whole tiles a loop), the heap it makes on the belt and the floor,
  *  the hood's light on it. */
 function foamPour(ctx: Ctx, t: number): void {
@@ -1371,19 +1388,12 @@ function foamPour(ctx: Ctx, t: number): void {
   ctx.clip();
   ctx.drawImage(tex, x0, yTop - h0 + off);
   ctx.restore();
-  // the heap on the floor
+  // the heap on the floor: suds (one painted lump, drawn at each size)
+  const lump = lumpImg();
   for (let i = 0; i < 16; i++) {
     const X = (i - 7.5) * 24;
     const rad = (14 + (i % 4) * 3 + Math.sin(t * w(1) + i) * 1.5) / z;
-    const x = px(X, z);
-    const g = ctx.createRadialGradient(x - rad * 0.3, yBot - rad * 0.8, rad * 0.1, x, yBot - rad * 0.3, rad);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(0.7, '#cfeef0');
-    g.addColorStop(1, rgba('#6a9aa4', 0.4));
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, yBot - rad * 0.3, rad, Math.PI, TAU);
-    ctx.fill();
+    ctx.drawImage(lump, px(X, z) - rad, yBot - rad * 1.3, rad * 2, rad);
   }
   // the hood's light running down the foam
   ctx.save();
@@ -1556,7 +1566,7 @@ function drips(ctx: Ctx, t: number): void {
   for (let i = 0; i < 12; i++) {
     const ph = ((t * w(1.8 + (i % 3) * 0.7)) / TAU + i * 0.29) % 1;
     const x = MOUTH.x0 + 16 + ((i * 97) % (MOUTH.x1 - MOUTH.x0 - 32));
-    if (x > 176 && x < 384) continue;
+    if (x > VX - 104 && x < VX + 104) continue;
     const y = MOUTH.y0 + ph * ph * (MOUTH.y1 - MOUTH.y0 + 40);
     ctx.fillRect(x, y, 1.2, 4);
   }
@@ -1695,9 +1705,9 @@ export const MIDAS_CARD: CardSceneSpec = {
   id: 'midas',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 318, y: 200, r: 100 },
+  focus: { x: 293, y: 200, r: 100 },
   // (the list row: the gold foot on its pad, the brushes and the one between them)
-  row: { x: 150, y: 86, w: 290, h: 230 },
+  row: { x: 125, y: 86, w: 290, h: 230 },
   budget: 4.75 * 1048576,
   textures: ['stone', 'worn', 'brushed'],
   layers: [
@@ -1722,6 +1732,7 @@ export const MIDAS_CARD: CardSceneSpec = {
         feetReady();
         brushTex();
         cascadeTex();
+        lumpImg();
         scene(ctx, STILL_T);
       },
     },
@@ -1739,7 +1750,9 @@ registerCardScene(MIDAS_CARD, (k) => {
     *prepare() {
       yield* feetSteps();
       brushTex();
+      yield;
       cascadeTex();
+      lumpImg();
     },
     update(_dt, time) {
       moment.visible = k.calm;
