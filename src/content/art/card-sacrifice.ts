@@ -1,16 +1,17 @@
-// Sacrifice's card (Legendary: full art, layered, tilting): the summoning circle (the gate of 2026-12-11, S3, to
-// Tron's direction: a pizza sacrificed by a clan's feet in a dungeon, and made stronger by it). Low on the flagstones of
-// a torchlit dungeon chamber, among the cult's own feet: six roster feet in long dark robes (falling out of the dark to
+// Sacrifice's card (Legendary: full art, layered, tilting): the summoning circle (the gate of 2026-12-11, S3, to Tron's
+// direction: a pizza sacrificed by a clan's feet in a dungeon, and made stronger by it). Low on the flagstones of a
+// torchlit dungeon chamber, among the cult's own feet: six roster feet in long dark robes (falling out of the dark to
 // the floor, the cult's sign, a slice in a ring, stitched on each; the hem lifted in an arch over the foot, the game's
 // feet as the game draws them stepping out under it) stand round a rune circle cut into the floor, a pizza laid at its
-// heart; round it an outer band of runes, channels cut out towards us, a pool and candles on the near floor. One by one round the ring each foot stamps, its hem flaring, and the rune at its
-// toes lights and a pulse of light runs down the channels, a drum roll round the circle; when the ring closes, a blade of red light sweeps once round it like a
-// clock hand and cuts the pizza down to a single slice, the seven others crumbling to embers that are drawn down into
-// the runes. A ghost of the pizza, huge and translucent, its stronger self, rises out of the circle, turns once and
-// settles down into the slice; the slices grow back one by one in the circle's light, and the light lifts into a thin
-// dome over it. The ring bows, the light dies, and the pie lies there plain, as the next one is. Far to near: the
-// chamber's far wall and its torches (depth 1), the floor and the circle (0.7), the far feet, the pizza and the ghost
-// (the top drawing, 0.5), the two near feet at the card's sides (0.35).
+// heart; round it an outer band of runes, channels cut out towards us, a pool and candles on the near floor. One by one
+// round the ring each foot stamps, its hem flaring, and the rune at its toes lights and a pulse of light runs down the
+// channels, a drum roll round the circle; when the ring closes, a blade of red light sweeps once round it like a clock
+// hand and cuts the pizza down to a single slice, the seven others crumbling to embers that are drawn down into the
+// runes. A ghost of the pizza, huge and translucent, its stronger self, rises out of the circle, turns once and settles
+// down into the slice; the slices grow back one by one in the circle's light, and the light lifts into a thin dome over
+// it. The ring bows, the light dies, and the pie lies there plain, as the next one is. Far to near: the chamber's far
+// wall and its torches (depth 1), the floor and the circle (0.7), the far feet, the pizza and the ghost (the top
+// drawing, 0.5), the two near feet at the card's sides (0.35).
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
