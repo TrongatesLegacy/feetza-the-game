@@ -456,14 +456,11 @@ function floor(ctx: Ctx, r: R): void {
   // the puddle in the near floor: dark, glossy, its far edge wet and lit, the chamber's dark mirrored in it
   ctx.save();
   puddlePath(ctx);
-  ctx.save();
-  ctx.translate(PUDDLE.x, PUDDLE.y);
-  ctx.scale(1, PUDDLE.ry / PUDDLE.rx);
-  const fg = ctx.createRadialGradient(0, 0, PUDDLE.rx * 0.4, 0, 0, PUDDLE.rx * 1.15);
-  fg.addColorStop(0, rgba('#0a0610', 0.32));
+  // (darkest in its middle, feathered into the floor at its rim)
+  const fg = ctx.createRadialGradient(PUDDLE.x, PUDDLE.y, PUDDLE.ry * 0.4, PUDDLE.x, PUDDLE.y, PUDDLE.rx * 1.1);
+  fg.addColorStop(0, rgba('#0a0610', 0.4));
   fg.addColorStop(1, rgba('#0a0610', 0.06));
   ctx.fillStyle = fg;
-  ctx.restore();
   ctx.fill();
   ctx.clip();
   // (the vault's dark and the torches' haze mirrored: lighter at the far bank, darker towards us)
@@ -673,8 +670,8 @@ function robeBody(ctx: Ctx, c: Cultist, x: number, base: number, flare: number, 
     }
     return pts;
   };
-  const L = side(-1);
-  const R = side(1);
+  const left = side(-1);
+  const right = side(1);
   // its shadow on the foot under the arch
   ctx.save();
   ctx.translate(0, c.w * 0.07);
@@ -688,9 +685,9 @@ function robeBody(ctx: Ctx, c: Cultist, x: number, base: number, flare: number, 
   ctx.restore();
   ctx.save();
   ctx.beginPath();
-  L.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+  left.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
   hem.forEach(([px, py]) => ctx.lineTo(px, py));
-  for (let k = R.length - 1; k >= 0; k--) ctx.lineTo(...R[k]);
+  for (let k = right.length - 1; k >= 0; k--) ctx.lineTo(...right[k]);
   ctx.closePath();
   ctx.save();
   ctx.clip();
@@ -800,7 +797,7 @@ function robeBody(ctx: Ctx, c: Cultist, x: number, base: number, flare: number, 
   ctx.strokeStyle = rgba('#ffb070', 0.3);
   ctx.lineWidth = 1.3;
   ctx.beginPath();
-  (c.toward > 0 ? L : R).forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+  (c.toward > 0 ? left : right).forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
   ctx.stroke();
   // the girdle's rope end: down the front from the dark, a knot, a frayed end swinging with the stamp
   const gx = oxAt(top + (floorY - top) * 0.3) - c.toward * c.w * 0.08;

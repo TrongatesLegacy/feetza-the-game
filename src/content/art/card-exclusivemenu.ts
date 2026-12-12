@@ -4,7 +4,7 @@
 // (the shop's two fewer cards). The coupling flashes and lets go: the plain ones slow, stop and roll back into the
 // tunnel they came out of, their lamps going out, while the golden carriage runs on alone, faster and faster, its
 // windows' light streaking behind it, and away off the viaduct. The next train comes out of the tunnel, gold first. Far
-// to near: the sky and the moon (depth 1), the gorge beyond (0.85), the viaduct and its cliffs (0.5), the river with
+// to near: the sky, the moon and the gorge beyond (depth 1), the viaduct and its cliffs (0.5), the river with
 // the viaduct's reflection (0.45), the train and its light (the top drawing, 0.5).
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
@@ -93,7 +93,7 @@ function hermite(p0: number, p1: number, v0: number, v1: number, d: number, u: n
  *  tunnel again and slowing to the creep where the loop began. */
 function goldX(t: number): { x: number; v: number } {
   const V = 20;
-  const A = 118;
+  const A = 140;
   if (t < T.unhook) return { x: 300 + V * t, v: V };
   if (t < T.out) {
     const s = t - T.unhook;
@@ -101,9 +101,11 @@ function goldX(t: number): { x: number; v: number } {
   }
   const d = LOOP - T.out;
   const u = (t - T.out) / d;
-  const x = hermite(PORT_X - GH, 300, 170, V, d, u);
-  const x2 = hermite(PORT_X - GH, 300, 170, V, d, Math.min(1, u + 0.001));
-  return { x, v: ((x2 - x) / 0.001) * (1 / d) };
+  const p0 = PORT_X - GH;
+  const v0 = 170;
+  // (the cubic's slope at u, in units a second)
+  const du = (6 * u * u - 6 * u) * p0 + (3 * u * u - 4 * u + 1) * d * v0 + (-6 * u * u + 6 * u) * 300 + (3 * u * u - 2 * u) * d * V;
+  return { x: hermite(p0, 300, v0, V, d, u), v: du / d };
 }
 
 /** The plain cars' lead middle at t: coupled behind the gold one; after the unhook coasting to a stop, then rolling
@@ -588,8 +590,8 @@ function windows(half: number, n: number, maxW = 18, h = 30): { x: number; y: nu
 
 const goldC = C.slot<HTMLCanvasElement>();
 /** The golden saloon: a body of polished gold (the sky's blue in its upper curve, the moon's glint, its own lamps'
- *  warmth along its waist), beaded panels, tall lamplit windows with the feet's silhouettes, a cartouche with a fork
- *  and a crown of laurel, its headlamp. Painted once. */
+ *  warmth along its waist), beaded panels, tall lamplit windows with the feet at them, a cartouche, its headlamp.
+ *  Painted once. */
 function goldImg(): HTMLCanvasElement {
   if (goldC.v) return goldC.v;
   const [c, x] = carCanvas(GH);
@@ -704,7 +706,7 @@ function goldImg(): HTMLCanvasElement {
     x.fillRect(wn.x - wn.w, wn.y - wn.h, wn.w * 3, wn.h * 3);
   }
   x.restore();
-  // the cartouche between the middle windows: a gold oval, a fork crossed with a laurel
+  // the cartouche between the middle windows: a gold oval, two crossed strokes
   const cx = PAD + GH;
   const cy = bot - 8;
   x.fillStyle = '#ffe080';
@@ -864,9 +866,12 @@ function train(ctx: Ctx, t: number): void {
     ctx.stroke();
   }
   // the light streaks behind the gold car's windows as it runs away, and a glow of speed round it
-  if (fast > 0.01) {
+  // (fading as the car runs off the card's edge, gone before the next one comes out of the tunnel)
+  const away = 1 - sstep(W - 120, W + 60, gx - GH);
+  if (fast * away > 0.01) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = away;
     for (const wn of windows(GH, 3, 40, 38)) {
       const y = RAIL - CAR_H - PAD + 8 + wn.y + wn.h / 2;
       const x1 = gx - GH - PAD + wn.x;
@@ -893,6 +898,8 @@ function train(ctx: Ctx, t: number): void {
   ctx.globalCompositeOperation = 'lighter';
   const hx = gx + GH;
   const hy = RAIL - 20;
+  // (coming on as it leaves the tunnel)
+  ctx.globalAlpha = t >= T.out ? sstep(T.out, T.out + 0.35, t) : 1;
   glowFast(ctx, hx, hy, 16, '#fff4d0', 0.8);
   const bg = ctx.createLinearGradient(hx, 0, hx + 150, 0);
   bg.addColorStop(0, rgba('#fff0c0', 0.3));
@@ -905,7 +912,8 @@ function train(ctx: Ctx, t: number): void {
   ctx.lineTo(hx, hy + 3);
   ctx.closePath();
   ctx.fill();
-  // the gold's shine travelling along it (a glint sweeping its flank once a second)
+  ctx.globalAlpha = 1;
+  // the gold's shine travelling along it (a glint sweeping its flank every two seconds)
   const gp = (t * 0.5) % 1;
   glowFast(ctx, gx - GH + 12 + gp * (GH * 2 - 24), RAIL - CAR_H + 22, 12, '#fffbe0', 0.5 * Math.sin(gp * Math.PI));
   if (ku >= 0 && ku < 0.9) {

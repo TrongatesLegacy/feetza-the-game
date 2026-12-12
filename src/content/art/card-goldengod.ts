@@ -3,8 +3,8 @@
 // astride the mouth, one foot on each mole's head, its legs going up out of the card, the sea and the horizon seen
 // through the arch between them. Big sailing ships come in from the sea under it one after another; as each passes
 // between the feet a sailor tosses a coin over the side for luck, and the water glitters where it goes in. Gold only on
-// the colossus and the coins' glints. Far to near: the sky, the far coast and the sea (depth 1), the moles (0.7), the
-// colossus on its pedestals with its reflection (0.5), the ships, the gulls and the glitter (the top drawing).
+// the colossus and the coins' glints. Far to near: the sky and the far coast (depth 1), the sea (0.9), the moles and
+// the colossus's reflection (0.6), the colossus on its pedestals (0.5), the ships, the gulls and the glitter (the top drawing).
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -46,7 +46,7 @@ const FEET = [
 ];
 const FOOT_W = 178;
 const SOLE_Y = 240;
-const PED = { w: 196, top: 240, h: 22 };
+const PED = { w: 196, top: 240 };
 const MOUTH = { x0: 238, x1: 322 };
 
 // ——— the sky, the far coast, the sea ———
@@ -504,7 +504,7 @@ function ships(ctx: Ctx, t: number): void {
     // its shadow on the water, its reflection
     ctx.save();
     ctx.translate(v.x, v.y);
-    ctx.scale(v.s, -v.s * 0.4);
+    ctx.scale(v.s * (i ? 1 : -1), -v.s * 0.4);
     ctx.globalAlpha = v.a * 0.25;
     ctx.drawImage(im.c, -im.ox, -im.oy);
     ctx.restore();
@@ -513,7 +513,7 @@ function ships(ctx: Ctx, t: number): void {
     const rock = Math.sin(t * w(2.2) + i * 3) * 0.025;
     ctx.translate(v.x, v.y + Math.sin(t * w(3) + i) * 1.2 * v.s);
     ctx.rotate(rock);
-    ctx.scale(v.s * (i ? -1 : 1), v.s);
+    ctx.scale(v.s * (i ? 1 : -1), v.s);
     ctx.drawImage(im.c, -im.ox, -im.oy);
     ctx.restore();
     ctx.globalAlpha = 1;
@@ -522,14 +522,18 @@ function ships(ctx: Ctx, t: number): void {
     if (kc > 0 && kc < 1) {
       const cx = v.x + (i ? 1 : -1) * 34 * v.s - kc * 10 * (i ? -1 : 1);
       const cy = v.y - 40 * v.s - Math.sin(kc * Math.PI) * 50 * v.s + kc * 40 * v.s;
+      ctx.globalAlpha = sstep(0, 0.12, kc);
       coin(ctx, cx, cy, 8, { turn: Math.abs(Math.sin(kc * 14)) * 1.4, rot: kc * 3 });
       glowFast(ctx, cx, cy, 16, '#fff4c0', 0.7);
+      ctx.globalAlpha = 1;
     }
     // where it goes in: a splash, then the water glittering gold in widening rings
     const kg = (p - 0.67) / 0.22;
     if (kg > 0 && kg < 1) {
-      const gx = v.x + (i ? 1 : -1) * 34 * v.s - 10 * (i ? -1 : 1) + kg * (i ? -1 : 1) * 10;
-      const gy = v.y + 6;
+      // (where the coin went in: fixed on the water as the ship sails on)
+      const at = voyage(0.67, i ? -1 : 1);
+      const gx = at.x + (i ? 1 : -1) * 34 * at.s - 10 * (i ? -1 : 1);
+      const gy = at.y + 6;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.translate(gx, gy);
@@ -567,6 +571,7 @@ function ships(ctx: Ctx, t: number): void {
 
 /** The gulls wheeling round the colossus's legs (each on its own loop, whole turns a loop). */
 function gulls(ctx: Ctx, t: number): void {
+  ctx.save();
   ctx.strokeStyle = '#3a4250';
   ctx.lineCap = 'round';
   for (let i = 0; i < 4; i++) {
@@ -584,17 +589,22 @@ function gulls(ctx: Ctx, t: number): void {
     ctx.quadraticCurveTo(x + s * 0.4, y - s * 0.4, x + s, y - s * (0.2 + flap));
     ctx.stroke();
   }
+  ctx.restore();
 }
+
+/** The sea's glints: each one's place and phase (worked out once). */
+const GLINTS = Array.from({ length: 26 }, (_, i) => {
+  const rr = rng(400 + i);
+  const y = HZ + 6 + rr() ** 1.3 * 200;
+  return { y, x: SUN.x + (rr() + rr() - 1) * (16 + (y - HZ) * 0.5), ph: rr() };
+});
 
 /** The sea's sparkle: the sun's glints winking on the swell (seamless). */
 function sparkle(ctx: Ctx, t: number): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 26; i++) {
-    const rr = rng(400 + i);
-    const y = HZ + 6 + rr() ** 1.3 * 200;
-    const x = SUN.x + (rr() + rr() - 1) * (16 + (y - HZ) * 0.5);
-    const ph = (t / LOOP) * (2 + (i % 3)) + rr();
+  for (const [i, { x, y, ph: p0 }] of GLINTS.entries()) {
+    const ph = (t / LOOP) * (2 + (i % 3)) + p0;
     const f = Math.max(0, Math.sin(ph * TAU)) ** 6;
     if (f < 0.05) continue;
     ctx.fillStyle = rgba('#ffffff', f);
