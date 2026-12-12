@@ -79,7 +79,7 @@ const GAP = 8;
 const BEHIND = [GH + GAP + PH, GH + GAP + PH * 3 + GAP];
 
 // ——— the beats ———
-const T = { unhook: 2.6, out: 5.0, stop: 3.2, back0: 3.25, back1: 4.75 };
+const T = { unhook: 2.6, out: 4.7, stop: 3.2, back0: 3.25, back1: 4.5 };
 const STILL_T = 3.7;
 
 /** A cubic from p0 (speed v0) to p1 (speed v1) over d seconds, at u (0…1). */

@@ -315,12 +315,12 @@ function nearArc(c: Ctx, rr: number): void {
   }
 }
 /** A puddle in a dip of the near floor (seepage from the walls): its outline on the card, made once. */
-const PUDDLE = { x: 296, y: 536, rx: 150, ry: 24 };
+const PUDDLE = { x: 300, y: 532, rx: 112, ry: 20 };
 function puddlePath(c: Ctx): void {
   c.beginPath();
   for (let i = 0; i <= 40; i++) {
     const a = (i / 40) * TAU;
-    const wob = 1 + 0.12 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 5 + 2);
+    const wob = 1 + 0.2 * Math.sin(a * 3 + 1) + 0.12 * Math.sin(a * 5 + 2);
     c.lineTo(PUDDLE.x + Math.cos(a) * PUDDLE.rx * wob, PUDDLE.y + Math.sin(a) * PUDDLE.ry * wob);
   }
   c.closePath();
@@ -460,8 +460,8 @@ function floor(ctx: Ctx, r: R): void {
   ctx.translate(PUDDLE.x, PUDDLE.y);
   ctx.scale(1, PUDDLE.ry / PUDDLE.rx);
   const fg = ctx.createRadialGradient(0, 0, PUDDLE.rx * 0.4, 0, 0, PUDDLE.rx * 1.15);
-  fg.addColorStop(0, rgba('#0a0610', 0.5));
-  fg.addColorStop(1, rgba('#0a0610', 0.12));
+  fg.addColorStop(0, rgba('#0a0610', 0.32));
+  fg.addColorStop(1, rgba('#0a0610', 0.06));
   ctx.fillStyle = fg;
   ctx.restore();
   ctx.fill();
