@@ -9,8 +9,8 @@
 // racer roars out at us down the fast lane, leaving rubber and a cloud of tyre smoke; the next one comes in.
 //
 // Far to near: the sky, the grandstand, the garages, the pit wall and the lane (0.75), the fuel rig and the board (0.6);
-// live: the racer, the crew, the hose, the gauge's needle and the board's digits (0.5), the smoke (0.4); the tyre stack
-// and the gear near us (0.3).
+// live: the heat shimmer (0.75), the gauge's needle and the board's digits (0.6), the racer, the crew, the hose and the
+// smoke (0.5); the tyre stack and the gear near us (0.3).
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -1183,7 +1183,7 @@ function carAt(k: number): Car {
     // braking in: fast far off, easing to a stop on its marks
     const u = k / T.stop;
     const Z = BOX_Z + (90 - BOX_Z) * (1 - u) ** 2.6;
-    const dive = sstep(T.stop - 0.9, T.stop - 0.2, k) * (1 - sstep(T.stop - 0.15, T.stop + 0.1, k));
+    const dive = sstep(T.stop - 0.9, T.stop - 0.35, k) * (1 - sstep(T.stop - 0.3, T.stop, k));
     return { X: 0, Z, pitch: dive, on: true, stopped: 0, lift: 0 };
   }
   if (k < T.go) {
@@ -1197,7 +1197,7 @@ function carAt(k: number): Car {
     const u = (k - T.go) / (T.out - T.go);
     const Z = BOX_Z - (BOX_Z - 1.0) * u ** 1.7;
     const X = sstep(0.05, 0.8, u) * 1.9;
-    return { X, Z, pitch: -(1 - u), on: true, stopped: T.go - T.stop, lift: 0 };
+    return { X, Z, pitch: -sstep(0, 0.12, u) * (1 - u), on: true, stopped: T.go - T.stop, lift: 0 };
   }
   return { X: 0, Z: 999, pitch: 0, on: false, stopped: 0, lift: 0 };
 }
@@ -1351,7 +1351,7 @@ function crew(ctx: Ctx, P2: Parts, t: number, which: 'rear' | 'front'): void {
     if (m.carry !== undefined) {
       // the fresh wheel held at its toes, ready (picked up as the next one comes in), till it's carried on
       const j2 = jobAt(m.carry, k);
-      const holding = c.stopped > 0 ? j2 < 0.4 : k < T.go ? sstep(0.1, 0.5, k) : 0;
+      const holding = c.stopped > 0 ? j2 <= 0.36 : k < T.go ? sstep(0.1, 0.5, k) : 0;
       if (holding) {
         const { side: ws } = WHEELS[m.carry];
         const img = P2.wheels.front.fresh[ws < 0 ? 0 : 1];
@@ -1412,9 +1412,11 @@ function hose(ctx: Ctx, t: number): void {
   const fw = m.w * S(m.Z);
   const [x, y] = P(s.X, 0, s.Z);
   const toe: [number, number] = [x + fw * 0.3, y - fw * 0.18 - s.jump * 70 * (fw / 220)];
-  const plugged = c.stopped > 0.15 && k < T.go - 0.1;
+  // (the nozzle swung over to the port as the stop starts, and back as it ends)
+  const plug = c.stopped > 0 ? sstep(0.1, 0.35, c.stopped) * (1 - sstep(T.go - 0.3, T.go - 0.1, k)) : 0;
+  const plugged = plug > 0.99;
   const port = P(c.X - 0.85, 0.55, BOX_Z + 0.95);
-  const tip: [number, number] = plugged ? port : [toe[0] + 18, toe[1] - 10];
+  const tip: [number, number] = [lerp(toe[0] + 18, port[0], plug), lerp(toe[1] - 10, port[1], plug)];
   const reel = P(RIG.X + 0.42, 0.9, RIG.Z);
   // the hose: a thick black line sagging to the ground between the reel and the nozzle
   const mid: [number, number] = [(reel[0] + toe[0]) / 2, Math.max(reel[1], toe[1]) + 18];
@@ -1575,10 +1577,10 @@ function needle(ctx: Ctx, t: number): void {
   ctx.beginPath();
   ctx.arc(x, y, r * 0.12, 0, TAU);
   ctx.fill();
-  if (fill > 0.97) {
+  if (fill > 0.9) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    glowFast(ctx, x + Math.cos(GA1) * r * 0.55, y + Math.sin(GA1) * r * 0.55, r * 0.55, '#7aff9a', 0.4 + 0.15 * Math.sin(t * w(8)));
+    glowFast(ctx, x + Math.cos(GA1) * r * 0.55, y + Math.sin(GA1) * r * 0.55, r * 0.55, '#7aff9a', (0.4 + 0.15 * Math.sin(t * w(8))) * sstep(0.9, 1, fill));
     ctx.restore();
   }
 }
@@ -1606,7 +1608,6 @@ function digits(ctx: Ctx, t: number): void {
 function scene(ctx: Ctx, t: number, far: boolean, near: boolean): void {
   const P2 = partsAt();
   if (far) {
-    shimmer(ctx, P2, t);
     needle(ctx, t);
     digits(ctx, t);
   }
@@ -1672,6 +1673,11 @@ registerCardScene(FULLTANK_CARD, (k) => {
     },
     draw(ctx) {
       if (k.calm) return;
+      // (the heat's strip at the far layers' depth, the rig's gauge and the board at theirs, the racer and crew nearer)
+      ctx.save();
+      ctx.translate(...k.shift(0.75));
+      shimmer(ctx, partsAt(), t);
+      ctx.restore();
       ctx.save();
       ctx.translate(...k.shift(0.6));
       scene(ctx, t, true, false);

@@ -11,7 +11,7 @@
 // running off, a floor monitor.
 //
 // Far to near: the backdrop, the tiers and the truss (0.8), the stage floor (0.6); live: the spotlights' beams (0.75),
-// the wheel, the flapper, the bulbs and their reflections (0.5), the contestant (0.4), the confetti (0.3).
+// the wheel, the flapper, the bulbs and their reflections, the contestant and the confetti (0.5).
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -298,7 +298,7 @@ const MARQ_BULBS: [number, number][] = (() => {
 /** The stage: black lacquer in perspective (the studio's lights in long streaks on it, its boards' seams running away
  *  from us), its lit front lip; the riser under the contestant; gaffer-taped cables snaking off; a floor monitor. The
  *  wheel's and her reflections are live. */
-function stage(ctx: Ctx, r: R): void {
+function stage(ctx: Ctx): void {
   const g = ctx.createLinearGradient(0, STAGE, 0, H);
   g.addColorStop(0, '#1e1030');
   g.addColorStop(0.3, '#0e0818');
@@ -409,7 +409,6 @@ function stage(ctx: Ctx, r: R): void {
   ctx.moveTo(mx - 52, my - 22);
   ctx.lineTo(mx + 64, my - 22);
   ctx.stroke();
-  void r;
 }
 
 /** The contestant's riser: a round drum of light, gold-rimmed, glowing pink from inside. */
@@ -434,7 +433,7 @@ function riser(ctx: Ctx): void {
   ctx.ellipse(x, y, rx, ry, 0, Math.PI, 0, true);
   ctx.closePath();
   ctx.fill();
-  // its top: a gold rim round a dark disc, a star on it
+  // its top: a gold rim round a dark disc
   ctx.fillStyle = '#2a1030';
   ctx.beginPath();
   ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
@@ -858,21 +857,22 @@ function flapper(ctx: Ctx, a: number): void {
  *  (leaning in as it slows), the jump for joy at the win, settling. */
 function pattyAt(t: number): { img: 'ready' | 'kick' | 'joy'; tilt: number; dx: number; lift: number; sx: number; sy: number } {
   if (t < T.kick + 0.35) {
-    const wind = sstep(T.wind, T.kick - 0.05, t);
+    // (wound up, then easing out of it into the watching stance)
+    const wind = sstep(T.wind, T.kick - 0.05, t) * (1 - sstep(T.kick + 0.1, T.kick + 0.35, t));
     const lunge = t > T.kick - 0.08 ? Math.sin(sat((t - T.kick + 0.08) / 0.43) * Math.PI) : 0;
     return { img: lunge > 0.2 ? 'kick' : 'ready', tilt: 0.12 * wind - lunge * 0.4, dx: 14 * wind - lunge * 48, lift: lunge * 26, sx: 1 + lunge * 0.04, sy: 1 - lunge * 0.04 };
   }
   if (t < T.win) {
     // watching it go round: leaning in more as it slows, a nervous bob in time with the ticks
     const lean = sstep(T.kick + 0.4, T.stop, t);
-    const bob = Math.abs(Math.sin(t * w(5))) * (1 - lean) * 4;
+    const bob = Math.abs(Math.sin(t * w(5))) * (1 - lean) * 4 * sstep(T.kick + 0.35, T.kick + 0.6, t);
     return { img: 'ready', tilt: -0.1 * lean, dx: -10 * lean, lift: bob, sx: 1, sy: 1 };
   }
   // the win: two hops for joy, toes spread, then she settles back
   const d = t - T.jump;
   const hop = d > 0 && d < 1.3 ? Math.abs(Math.sin((d / 0.65) * Math.PI)) * 62 * (1 - d / 2) : 0;
   const settle = sstep(T.calm - 0.5, T.calm + 0.4, t);
-  return { img: settle > 0.5 ? 'ready' : 'joy', tilt: Math.sin(d * 7) * 0.08 * (1 - settle), dx: -10 * (1 - settle), lift: hop, sx: 1 - hop / 900, sy: 1 + hop / 600 };
+  return { img: settle > 0.5 ? 'ready' : 'joy', tilt: (Math.sin(Math.max(0, d) * 7) * 0.08 - 0.1) * (1 - settle), dx: -10 * (1 - settle), lift: hop, sx: 1 - hop / 900, sy: 1 + hop / 600 };
 }
 
 /** The kick's smack on the rim: a white star of impact and speed lines off it. */
@@ -948,7 +948,7 @@ function marqueeBulbs(ctx: Ctx, t: number): void {
   ctx.restore();
 }
 
-/** Confetti: drifting down in the top left the whole time, and a cannon's burst over the stage at the win, every piece
+/** Confetti: drifting down in the top right the whole time, and a cannon's burst over the stage at the win, every piece
  *  a tumbling paper square in the show's colours. */
 function confetti(ctx: Ctx, t: number): void {
   const cols = ['#ff4a5a', '#ffd23f', '#5ad8ff', '#ff8ad8', '#7aff9a', '#ffffff'];
@@ -967,13 +967,13 @@ function confetti(ctx: Ctx, t: number): void {
     const ph = ((t / LOOP) * (1 + (i % 2)) + hash(i)) % 1;
     const x = 400 + hash(i * 3.1) * 140 + Math.sin(t * w(1.2) + i) * 8;
     const y = -10 + ph * 170;
-    piece(x, y, i, 0.85 * (1 - ph * 0.6));
+    piece(x, y, i, 0.85 * sstep(0, 0.12, ph) * (1 - sstep(0.75, 1, ph)));
   }
   // (the win's burst: out of the truss, spreading and falling over the stage)
   const d = t - T.win;
   if (d > 0 && d < LOOP - T.win) {
     for (let i = 0; i < 80; i++) {
-      const life = 2.2 + hash(i * 7.7) * 0.8;
+      const life = 2.2 + hash(i * 7.7) * 0.6;
       if (d > life) continue;
       const u = d / life;
       const x0 = 80 + hash(i * 1.3) * 420;
@@ -1075,7 +1075,7 @@ export const PEELROULETTE_CARD: CardSceneSpec = {
       truss(ctx);
       marquee(ctx);
     } },
-    { id: 'stage', depth: 0.6, box: { x: 0, y: STAGE - 4, w: W, h: H - STAGE + 4 }, draw: (ctx, r) => stage(ctx, r) },
+    { id: 'stage', depth: 0.6, box: { x: 0, y: STAGE - 4, w: W, h: H - STAGE + 4 }, draw: (ctx) => stage(ctx) },
     { id: 'stand', depth: 0.6, box: { x: 0, y: WH.y - 20, w: W, h: H - WH.y + 20 }, draw: (ctx) => {
       stand(ctx);
       riser(ctx);

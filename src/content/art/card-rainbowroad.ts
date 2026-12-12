@@ -864,7 +864,8 @@ function drawShiny(ctx: Ctx, P: Parts, s: Shiny, t: number): void {
   x.fillStyle = g;
   x.fillRect(0, 0, sc.width, sc.height);
   const st = { tilt: s.tilt, lift: 0, sx: s.sx, sy: s.sy };
-  drawLegOn(ctx, { ...img, canvas: sc }, st, s.x, s.y, s.w, SW);
+  // (the leg from the foot without the shine: the shine's band would stretch up it)
+  drawLegOn(ctx, img, st, s.x, s.y, s.w, SW);
   drawLitFoot(ctx, { ...img, canvas: sc }, st, s.x, s.y, s.w, SW);
   ctx.restore();
 }
