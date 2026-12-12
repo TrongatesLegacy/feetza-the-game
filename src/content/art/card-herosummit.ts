@@ -67,12 +67,12 @@ const TUBE_L = 262;
 /** Where the fork holds the tube (its balance point) and the fork's base on the pier. */
 const TRUNNION: [number, number] = [BACK[0] + Math.cos(TUBE_ANG) * TUBE_L * 0.46, BACK[1] + Math.sin(TUBE_ANG) * TUBE_L * 0.46];
 const FORK_BASE: [number, number] = [318, 336];
-/** The tube's silhouette (the dew cap and the finder with it), for keeping what's out in the sky behind it. */
+/** The tube's silhouette (its dew cap with it), for keeping what's out in the sky behind it. */
 function tubePath(): Path2D {
   const c = Math.cos(TUBE_ANG);
   const n = Math.sin(TUBE_ANG);
   const at = (u: number, v: number): [number, number] => [BACK[0] + u * c - v * n, BACK[1] + u * n + v * c];
-  const pts: [number, number][] = [at(0, -36), at(0.4 * TUBE_L, -40), at(0.4 * TUBE_L, -66), at(0.8 * TUBE_L, -66), at(0.8 * TUBE_L, -46), at(TUBE_L + 44, -50), at(TUBE_L + 44, 50), at(0, 36)];
+  const pts: [number, number][] = [at(0, -27), at(TUBE_L - 2, -32), at(TUBE_L - 2, -36), at(TUBE_L + 36, -36), at(TUBE_L + 36, 36), at(0, 27)];
   const p = new Path2D();
   pts.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
   p.closePath();
@@ -87,7 +87,7 @@ function skyClip(ctx: Ctx): void {
   ctx.clip(p, 'evenodd');
 }
 /** The eyepiece (on the tube's back, sticking out towards the ladder) and where Baby Toes stands. */
-const EYE_AT: [number, number] = [222, 276];
+const EYE_AT: [number, number] = [210, 280];
 const BABY = { x: 170, y: 288, w: 92 };
 /** The eyepiece's view: a circle up by the dome on the left. */
 const VIEW = { x: 172, y: 110, r: 52 };
@@ -791,7 +791,7 @@ function partsAt(): Parts {
 
 /** The shutter's canvas covers the slit's width only. */
 const SHUT_X = 260;
-const SHUT_W = 240;
+const SHUT_W = 270;
 /** The shutter: a curved steel panel the slit's shape, its ribs across, rivets, lit at its lower edge. */
 function shutterImg(): HTMLCanvasElement {
   const [c, x] = makeCanvas(SHUT_W, SLIT.by + 20);
@@ -800,13 +800,13 @@ function shutterImg(): HTMLCanvasElement {
   g.addColorStop(0, '#1a1e2c');
   g.addColorStop(1, '#2e3244');
   x.fillStyle = g;
-  x.fillRect(260, 0, 240, SLIT.by + 20);
+  x.fillRect(260, 0, 270, SLIT.by + 20);
   const r = rng(3);
   for (let y = 10; y < SLIT.by + 20; y += 26) {
     x.fillStyle = rgba('#0a0c14', 0.7);
-    x.fillRect(260, y, 240, 3);
+    x.fillRect(260, y, 270, 3);
     x.fillStyle = rgba('#7a88b0', 0.3);
-    x.fillRect(260, y + 3, 240, 1);
+    x.fillRect(260, y + 3, 270, 1);
     for (let k = 0; k < 10; k++) {
       x.fillStyle = rgba('#9aa8d0', 0.3);
       x.beginPath();
@@ -816,7 +816,7 @@ function shutterImg(): HTMLCanvasElement {
   }
   // its lower edge: a lit lip, the seal
   x.fillStyle = '#5a6488';
-  x.fillRect(260, SLIT.by + 12, 240, 3);
+  x.fillRect(260, SLIT.by + 12, 270, 3);
   return c;
 }
 
@@ -827,12 +827,12 @@ function babyAt(t: number): { tilt: number; dx: number; lift: number; sx: number
   const jolt = jk > 0 && jk < 1.3;
   // the jolt: thrown back off the eyepiece, a hop on the step, settling
   const j = jolt ? Math.exp(-jk * 2.2) * Math.sin(Math.min(1, jk / 0.18) * Math.PI * 0.5) : 0;
-  const hop = jk > 0 && jk < 0.5 ? Math.sin((jk / 0.5) * Math.PI) * 30 : 0;
+  const hop = jk > 0 && jk < 0.55 ? Math.sin((jk / 0.55) * Math.PI) * 42 : 0;
   const peer = lean * (Math.sin(t * w(2.5)) * 0.015 + Math.max(0, Math.sin(t * w(1.2))) ** 4 * 0.03);
   const back = sstep(T.jolt + 0.9, T.back, t) * (t < T.back + 0.2 ? 1 : 1);
   const leanAmt = lean * (jolt ? lerp(0.2, 1, back) : 1);
   return {
-    tilt: 0.2 * leanAmt + peer - j * 0.28,
+    tilt: 0.22 * leanAmt + peer - j * 0.38,
     dx: 14 * leanAmt - j * 26,
     lift: hop + leanAmt * 6,
     sx: 1 - j * 0.04,

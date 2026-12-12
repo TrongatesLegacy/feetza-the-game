@@ -1007,7 +1007,7 @@ const TEAM: { id: string; x: number; y: number; tie: number; lag: number; hi: nu
   { id: 'tony', x: 348, y: 310, tie: 3, lag: 0.12, hi: 1.2 },
   { id: 'clara', x: 404, y: 302, tie: 4, lag: 0.04, hi: 0.95 },
 ];
-const TW = 50;
+const TW = 56;
 
 interface Parts {
   gull: Balloon;
@@ -1067,7 +1067,7 @@ function silhouette(img: HTMLCanvasElement): HTMLCanvasElement {
 /** The gust: in from the left at g0, at its height g1…g2, gone by g3. The seagull heaves at lift0…lift1, holds, sinks
  *  at sink0…sink1; the team lands one by one after it. */
 /** How far the seagull heaves up at the gust's height (px). */
-const LIFT = 56;
+const LIFT = 62;
 const T = { g0: 2.0, g1: 2.8, g2: 4.6, g3: 5.6, lift0: 2.55, lift1: 3.3, sink0: 4.7, sink1: 5.6 };
 /** The gust's strength at t (0…1). */
 const gustAt = (t: number) => sstep(T.g0, T.g1, t) * (1 - sstep(T.g2, T.g3, t));
@@ -1112,7 +1112,7 @@ function handlerAt(i: number, t: number, lift: number): { up: number; dx: number
   const k1 = T.sink0 + 0.45 + m.lag * 2.4;
   const on = sstep(k0, k0 + 0.35, t) * (1 - sstep(k1 - 0.3, k1, t));
   // (the slack in their ropes taken up first: they rise a little more than it does)
-  const up = on * (lift + 16) * m.hi;
+  const up = on * (lift + 24) * m.hi;
   // dangling: swinging and kicking; landing: a squash, a stagger
   const kick = on * (Math.sin(t * w(6 + i)) * 0.2 + Math.sin(t * w(2.4) + i) * 0.14);
   const land = t > k1 ? Math.exp(-(t - k1) * 7) * Math.sin(((t - k1) / 0.18) * Math.PI) * (t - k1 < 0.18 ? 1 : 0.4) : 0;
