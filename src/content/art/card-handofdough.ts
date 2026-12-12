@@ -1291,8 +1291,8 @@ export const HAND_OF_DOUGH_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 330, y: 170, r: 90 },
-  // (the list row: the bell and Baby on the puck at the top of the tower)
-  row: { x: 250, y: 70, w: 210, h: 170 },
+  // (the list row: the dough fist on the pad and the striker with Baby and the bell over it)
+  row: { x: 120, y: 80, w: 320, h: 340 },
   budget: 4.75 * 1048576,
   textures: ['wood'],
   layers: [
