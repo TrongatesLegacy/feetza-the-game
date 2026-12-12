@@ -1,15 +1,16 @@
 // Mimic Whisperer's card (Legendary: full art, layered, tilting): the snake charmer (batch 5's concept gate, MW1).
 // A desert city's market square at dusk: the old walls and towers a soft skyline against the afterglow, their tops
 // catching the last red-gold; food stalls along the far side under strings of coloured lanterns, their smoke rising;
-// near us a kilim rug on the trodden earth. Garlic Gary sits on a tasselled cushion playing a charmer's pipe held in
+// near us a kilim rug on the trodden earth. Hairy Harold sits on a tasselled cushion playing a charmer's pipe held in
 // his toes; before him a wicker basket. Its lid lifts back and out rises a pizza box mimic like a cobra: a neck of
 // pizza boxes swaying, its head a box with its lid flung up like a hood, teeth, two yellow eyes in the dark of its
 // mouth, a forked tongue flicking. Charmed, it sways to the tune, bows to him and coughs up its drop (a jewelled
 // peel) into the sack of peels by his cushion; then it sinks back and the lid drops shut.
 //
-// Far to near: the sky (0.95), the city (0.8), the square and the rug (0.45), the props (0.3: sacks of spice, the
-// brass lantern, the tea tray, the peel sack); live: the smoke, the lanterns' flicker, the basket's lid, the mimic,
-// Gary and his pipe, the notes, the peel.
+// Far to near: the sky (0.95), the square, the rug, the city and the stalls (0.6), the props (0.3: sacks of spice, the
+// brass lantern, the tea tray, the cushion); live: the smoke and the lantern strings' glow (at the stalls' depth), the
+// brass lantern's flicker, the basket and its lid, the mimic, Harold and his pipe, the notes, the peel and the sack (at
+// the props' depth).
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -43,8 +44,8 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** The horizon (we sit low on the rug), the ground plane. */
 const HZ = 272;
 const G: Ground = { horizon: HZ, vx: 300, foot: H + 60, w: W * 1.2 };
-/** Gary on his cushion (his sole), the basket (its middle, its rim, its base), the sack of peels. */
-const GARY = { x: 180, y: 328, w: 132 };
+/** Harold on his cushion (his sole), the basket (its middle, its rim, its base), the sack of peels. */
+const HAROLD = { x: 180, y: 328, w: 132 };
 const BASKET = { x: 384, rim: 270, base: 340, rx: 70, ry: 15 };
 const SACK = { x: 266, y: 388, k: 0.8 };
 /** The lantern on the rug (its base), the near spice sacks. */
@@ -648,7 +649,7 @@ function teaTray(ctx: Ctx, x: number, y: number): void {
   }
 }
 
-/** Gary's cushion: plump velvet, tasselled at its corners, the lantern's warmth on its right. */
+/** Harold's cushion: plump velvet, tasselled at its corners, the lantern's warmth on its right. */
 function cushion(ctx: Ctx, x: number, y: number): void {
   groundShadow(ctx, x + 6, y + 18, 70, 12, 0.6, '#1a0c14');
   const p = new Path2D();
@@ -765,7 +766,7 @@ function props(ctx: Ctx, r: R): void {
   // far left and right: sacks of spice at the rug's edge
   spiceSack(ctx, r, 488, 344, 0.62, '#e0a020');
   spiceSack(ctx, r, 540, 360, 0.7, '#c8402a');
-  // near: the tray between Gary and the basket, the lantern, more spice by us
+  // near: the tray between Harold and the basket, the lantern, more spice by us
   teaTray(ctx, 78, 420);
   brassLantern(ctx, LAMP.x, LAMP.y);
   spiceSack(ctx, r, 60, 584, 1.2, '#e0a020');
@@ -804,10 +805,10 @@ function props(ctx: Ctx, r: R): void {
     ctx.ellipse(220 + r() * 260, 430 + r() * 120, 3 + r() * 2, 1.6 + r(), r() * 3, 0, TAU);
     ctx.fill();
   }
-  cushion(ctx, GARY.x, GARY.y + 4);
+  cushion(ctx, HAROLD.x, HAROLD.y + 4);
 }
 
-// ——— the live parts: the basket, the mimic, Gary, the peel ———
+// ——— the live parts: the basket, the mimic, Harold, the peel ———
 
 /** The basket: woven wicker in rows, a dark mouth, the light from the lantern on its right, the sky's rim on its left.
  *  Its back (the inside of its far wall) and its front (over the mimic's neck) apart. */
@@ -1162,8 +1163,8 @@ function peelAt(): HTMLCanvasElement {
   return (peelC.v = c);
 }
 
-/** Gary: lit by the brass lantern on his right (warm), the afterglow behind on his left (a pink rim), the dusk's violet. */
-const GARY_LIGHT: FootLight = {
+/** Harold: lit by the brass lantern on his right (warm), the afterglow behind on his left (a pink rim), the dusk's violet. */
+const HAROLD_LIGHT: FootLight = {
   key: { from: [1, 0.2], lit: '#fff0d8', shade: '#86688f' },
   wash: '#f4e4f0',
   bounce: { col: '#ff9a4a', a: 0.18 },
@@ -1173,16 +1174,16 @@ const GARY_LIGHT: FootLight = {
   ],
   fade: [252, 188],
 };
-const garyC = C.slot<LitFoot>();
-function* garySteps(): Generator<void, LitFoot> {
-  if (garyC.v) return garyC.v;
+const haroldC = C.slot<LitFoot>();
+function* haroldSteps(): Generator<void, LitFoot> {
+  if (haroldC.v) return haroldC.v;
   // (his toes curled to grip the pipe)
-  const f = yield* litFootSteps('harold', pose({ curl: 0.35, wiggle: [0.15, -0.1, 0.1, -0.1, 0.2] }), GARY.w, { leg: 170, light: GARY_LIGHT });
-  return (garyC.v = f);
+  const f = yield* litFootSteps('harold', pose({ curl: 0.35, wiggle: [0.15, -0.1, 0.1, -0.1, 0.2] }), HAROLD.w, { leg: 170, light: HAROLD_LIGHT });
+  return (haroldC.v = f);
 }
-function garyAt(): LitFoot {
-  if (garyC.v) return garyC.v;
-  const g = garySteps();
+function haroldAt(): LitFoot {
+  if (haroldC.v) return haroldC.v;
+  const g = haroldSteps();
   let r = g.next();
   while (!r.done) r = g.next();
   return r.value;
@@ -1195,7 +1196,7 @@ function* partsSteps(): Generator<void, void> {
   yield;
   peelAt();
   yield;
-  yield* garySteps();
+  yield* haroldSteps();
 }
 
 // ——— the story ———
@@ -1231,7 +1232,7 @@ interface Pose {
   /** The basket's lid: tipped back (0 shut … 1 standing up behind), its jiggle (units up). */
   lid: number;
   jig: number;
-  /** Gary's sway and bob. */
+  /** Harold's sway and bob. */
   tilt: number;
   bob: number;
 }
@@ -1245,7 +1246,7 @@ function poseAt(t: number): Pose {
   // the sway: in time with the tune (two sways a loop's middle), growing as it comes out
   const ph = t * w(2.4) - 1.2;
   const sway = Math.sin(ph) * sat(rise * 1.2);
-  // the bow to Gary, the cough
+  // the bow to Harold, the cough
   const bow = sstep(B.bow0, B.spit, t) * (1 - sstep(B.spit + 0.3, B.sink0, t));
   const cough = t > B.spit - 0.15 && t < B.spit + 0.25 ? Math.sin(((t - B.spit + 0.15) / 0.4) * Math.PI) : 0;
   // the jaw: snapping open as it comes up, opening and shutting a little to the tune, wide on the cough
@@ -1257,14 +1258,14 @@ function poseAt(t: number): Pose {
   // the lid: jiggling, then tipping back on its hinge as the head comes up; down again at the end
   const jig = (t > B.jig0 && t < B.lid0 ? Math.abs(Math.sin(((t - B.jig0) / (B.lid0 - B.jig0)) * Math.PI * 3)) * 5 : 0) + (t > B.shut1 && t < B.shut1 + 0.12 ? Math.sin(((t - B.shut1) / 0.12) * Math.PI) * 2 : 0);
   const lid = sstep(B.lid0, B.lid1, t) * (1 - sstep(B.shut0, B.shut1, t));
-  // Gary: swaying with his tune, a bob on each beat
+  // Harold: swaying with his tune, a bob on each beat
   const tilt = Math.sin(t * w(2.4) - 0.4) * 0.05;
   const bob = Math.abs(Math.sin(t * w(4.7) * 0.5)) * 3;
   return { rise, sway, ph, bow, jaw, tongue, cough, lid, jig, tilt, bob };
 }
 
 /** The neck's spine: from the basket's mouth up to the head, a cobra's S swaying side to side (the head leaning in
- *  to bow towards Gary). Returns its points (base to head) and the head's place and tilt. */
+ *  to bow towards Harold). Returns its points (base to head) and the head's place and tilt. */
 function spine(p: Pose): { pts: [number, number, number][]; head: [number, number, number] } {
   const n = 6;
   const len = 112 * p.rise;
@@ -1510,7 +1511,7 @@ function notes(ctx: Ctx, t: number, end: [number, number]): void {
 
 /** How big the pipe is drawn. */
 const PIPE_K = 1.3;
-/** Gary's pipe: a gourd at his toes and two reeds running out towards the basket, inlaid with little mirrors. Returns
+/** Harold's pipe: a gourd at his toes and two reeds running out towards the basket, inlaid with little mirrors. Returns
  *  the reeds' end. */
 function pipe(ctx: Ctx, x: number, y: number, a: number): [number, number] {
   ctx.save();
@@ -1547,15 +1548,20 @@ function pipe(ctx: Ctx, x: number, y: number, a: number): [number, number] {
   ctx.fill();
   ctx.stroke();
   // the gourd: a round bulb narrowing to his toes, polished, with a band of mirrors and beads
-  const g = ctx.createRadialGradient(4, -8, 2, 8, 0, 22);
-  g.addColorStop(0, '#f0c070');
-  g.addColorStop(0.6, '#b0682a');
-  g.addColorStop(1, '#5a2a10');
-  ctx.fillStyle = g;
+  ctx.fillStyle = '#9a5a24';
   ctx.beginPath();
   ctx.ellipse(10, 0, 16, 13, 0, 0, TAU);
   ctx.fill();
   ctx.stroke();
+  // (its polish: a lit crown, flat fills so nothing is made a frame)
+  ctx.fillStyle = '#d89850';
+  ctx.beginPath();
+  ctx.ellipse(7, -4, 10, 7, -0.3, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#f8d898';
+  ctx.beginPath();
+  ctx.ellipse(4, -7, 4, 2.4, -0.3, 0, TAU);
+  ctx.fill();
   ctx.fillStyle = '#c8783a';
   ctx.beginPath();
   ctx.roundRect(-14, -3.5, 14, 7, 3);
@@ -1598,7 +1604,7 @@ function peelFlight(age: number, from: [number, number]): { x: number; y: number
 function scene(ctx: Ctx, t: number): void {
   const Bk = basketAt();
   const M = mimicAt();
-  const gary = garyAt();
+  const harold = haroldAt();
   const p = poseAt(t);
   // the sack's back and the handles in it, the lid tipped up behind the mimic
   const sack = (fn: (c: Ctx, x: number, y: number) => void) => {
@@ -1648,11 +1654,11 @@ function scene(ctx: Ctx, t: number): void {
     }
     star(ctx, SACK.x + 10, SACK.y - 76 - pk * 10, 12 * Math.sin(pk * Math.PI), '#fff4d0');
   }
-  // Gary and his pipe, his toes on it
-  const gx = GARY.x;
-  const gy = GARY.y - p.bob;
-  groundShadow(ctx, gx + 6, GARY.y + 1, GARY.w * 0.5, 8, 0.8, '#1a0410');
-  drawLitFoot(ctx, gary, { tilt: p.tilt, lift: 0, sx: 1, sy: 1 }, gx, gy, GARY.w);
+  // Harold and his pipe, his toes on it
+  const gx = HAROLD.x;
+  const gy = HAROLD.y - p.bob;
+  groundShadow(ctx, gx + 6, HAROLD.y + 1, HAROLD.w * 0.5, 8, 0.8, '#1a0410');
+  drawLitFoot(ctx, harold, { tilt: p.tilt, lift: 0, sx: 1, sy: 1 }, gx, gy, HAROLD.w);
   const pa = -0.7 + p.tilt * 0.8 + Math.sin(t * w(4.7)) * 0.03;
   const end = pipe(ctx, gx + 30 + p.tilt * 40, gy - 22, pa);
   notes(ctx, t, end);
@@ -1706,7 +1712,13 @@ function lanternGlow(ctx: Ctx, t: number): void {
     const f = 0.75 + 0.25 * Math.sin(t * w(1 + (i % 4) * 0.7) + i * 1.3);
     glowFast(ctx, l.x, l.y, 11, l.col, 0.35 * f);
   });
-  // the brass lantern's pool, flickering
+  ctx.restore();
+}
+
+/** The brass lantern's pool, flickering. */
+function lampGlow(ctx: Ctx, t: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
   const fl = 0.85 + 0.1 * Math.sin(t * w(7)) + 0.05 * Math.sin(t * w(13) + 1);
   glowFast(ctx, LAMP.x, LAMP.y - 28, 60, '#ffb050', 0.4 * fl);
   ctx.restore();
@@ -1720,7 +1732,7 @@ export const MIMICWHISPERER_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 360, y: 190, r: 108 },
-  // (the list row: Gary on his cushion, the mimic over its basket)
+  // (the list row: Harold on his cushion, the mimic over its basket)
   row: { x: 90, y: 90, w: 400, h: 280 },
   budget: 4.5 * 1048576,
   textures: ['wool', 'velvet', 'paper'],
@@ -1730,9 +1742,10 @@ export const MIMICWHISPERER_CARD: CardSceneSpec = {
     { id: 'city', depth: 0.6, box: { x: 0, y: 150, w: W, h: HZ - 140 }, draw: (ctx, r) => city(ctx, r) },
     { id: 'stalls', depth: 0.6, box: { x: 0, y: 180, w: W, h: HZ + 24 - 180 }, draw: (ctx, r) => stalls(ctx, r) },
     { id: 'props', depth: 0.3, box: { x: 0, y: 250, w: W, h: H - 250 }, draw: (ctx, r) => props(ctx, r) },
-    { id: 'moment', stillOnly: true, depth: 0.4, motion: 'sprite', box: { x: 0, y: 60, w: W, h: 400 }, draw: (ctx) => {
+    { id: 'moment', stillOnly: true, depth: 0.3, motion: 'sprite', box: { x: 0, y: 60, w: W, h: 400 }, draw: (ctx) => {
       smoke(ctx, STILL_T);
       lanternGlow(ctx, STILL_T);
+      lampGlow(ctx, STILL_T);
       scene(ctx, STILL_T);
     } },
     { id: 'fx', motion: 'top', draw() {} },
@@ -1756,12 +1769,13 @@ registerCardScene(MIMICWHISPERER_CARD, (k) => {
     draw(ctx) {
       if (k.calm) return;
       ctx.save();
-      ctx.translate(...k.shift(0.7));
+      ctx.translate(...k.shift(0.6));
       smoke(ctx, t);
       lanternGlow(ctx, t);
       ctx.restore();
       ctx.save();
-      ctx.translate(...k.shift(0.4));
+      ctx.translate(...k.shift(0.3));
+      lampGlow(ctx, t);
       scene(ctx, t);
       ctx.restore();
     },

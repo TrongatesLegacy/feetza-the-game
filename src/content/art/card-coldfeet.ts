@@ -1,13 +1,13 @@
 // Cold Feet's card (Legendary: full art, layered, tilting): the tightrope (batch 5's concept gate, CF3). Dawn high over
 // a city: a wire strung between the roofs of two tall narrow towers, the whole city far below (rooftops and water
 // tanks in perspective, the avenue running away into the morning haze with its car lights, fog in the streets), the
-// far skyline's towers catching the first pink-gold. Toe-Sock Tina inches along the wire with a balancing pole in her
-// toes, frozen with nerves: frost creeping up her toes, shivering, edging forward at half speed; two pigeons land on
+// far skyline's towers catching the first pink-gold. Pedicure Patty inches along the wire with a balancing pole behind
+// her, frozen with nerves: frost creeping up her toes, shivering, edging forward at half speed; two pigeons land on
 // the wire and set it swaying and she freezes stiff; then the cold wears off (the topping's five seconds): the frost
 // cracks off, she dashes the rest, hops onto the far roof and off; the next walker comes out onto the near roof and
 // her toes start to frost.
 //
-// Far to near: the sky and the far skyline (0.95), the city below (0.75), the two towers (0.4); live: the wire, Tina and
+// Far to near: the sky and the far skyline (0.95), the city below (0.75), the two towers (0.4); live: the wire, Patty and
 // her pole, the frost, the pigeons, the cars, the aircraft lights.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
@@ -42,14 +42,14 @@ const VX = 280;
 const F = 520;
 const EYE = 420;
 const proj = (X: number, Y: number, Z: number): [number, number] => [VX + (X * F) / Z, HZ + ((EYE - Y) * F) / Z];
-/** The wire's anchors (on the two towers' roofs) and how far it sags at rest under her. */
+/** The wire's anchors (on the two towers' roofs). */
 const A = { x: 66, y: 246 };
 const B = { x: 494, y: 246 };
 /** The towers' roofs (their parapets' tops) and their inner edges. */
 const ROOF = 262;
 const TOWER_L = 70;
 const TOWER_R = 490;
-/** Tina's width. */
+/** Patty's width. */
 const TW = 132;
 /** The sun, low on the right behind the far towers. */
 const SUN = { x: 430, y: 186 };
@@ -265,7 +265,7 @@ function farCity(ctx: Ctx): void {
 }
 
 /** The near city below us (Z under 2000): the streets and the avenue, the blocks, fog in the streets, street lamps. */
-function nearCity(ctx: Ctx, r: R): void {
+function nearCity(ctx: Ctx): void {
   const [, yFar] = proj(0, 0, 2000);
   // the street level: asphalt in the shade of the blocks, the avenue paler with the haze
   const g = ctx.createLinearGradient(0, yFar, 0, H);
@@ -297,7 +297,6 @@ function nearCity(ctx: Ctx, r: R): void {
       glowFast(ctx, x, y, Math.max(2, 900 / z), '#ffcf80', 0.35);
     }
   }
-  void r;
 }
 
 // ——— the two towers ———
@@ -389,8 +388,8 @@ function towers(ctx: Ctx, r: R): void {
 
 // ——— the live parts ———
 
-/** Tina in the dawn: the low sun's warmth on her right, the sky's violet in her shade, a pink rim off the sky behind. */
-const TINA_LIGHT: FootLight = {
+/** Patty in the dawn: the low sun's warmth on her right, the sky's violet in her shade, a pink rim off the sky behind. */
+const PATTY_LIGHT: FootLight = {
   key: { from: [1, -0.2], lit: '#fff0e4', shade: '#8a82b8' },
   wash: '#f4ecf4',
   bounce: { col: '#c8a0d0', a: 0.18 },
@@ -401,8 +400,8 @@ const TINA_LIGHT: FootLight = {
   fade: [370, 250],
 };
 interface Parts {
-  tina: LitFoot;
-  /** Tina frozen: the same foot in an icy blue with rime over her toes, laid over her as the frost grows. */
+  patty: LitFoot;
+  /** Patty frozen: the same foot in an icy blue with rime over her toes, laid over her as the frost grows. */
   icy: HTMLCanvasElement;
   pigeons: HTMLCanvasElement[];
 }
@@ -410,12 +409,12 @@ const partsC = C.slot<Parts>();
 
 function* partsSteps(): Generator<void, Parts> {
   if (partsC.v) return partsC.v;
-  const tina = yield* litFootSteps('patty', pose({ curl: 0.08, wiggle: [0.2, -0.1, 0.15, -0.15, 0.2] }), TW, { leg: 200, light: TINA_LIGHT });
+  const patty = yield* litFootSteps('patty', pose({ curl: 0.08, wiggle: [0.2, -0.1, 0.15, -0.15, 0.2] }), TW, { leg: 200, light: PATTY_LIGHT });
   yield;
-  const icy = icyOf(tina);
+  const icy = icyOf(patty);
   yield;
   const pigeons = [pigeon(0), pigeon(1), pigeon(-1)];
-  return (partsC.v = { tina, icy, pigeons });
+  return (partsC.v = { patty, icy, pigeons });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -629,7 +628,8 @@ function wireY(x: number, sx: number | null, d: number): number {
   const base = A.y + Math.sin(u * Math.PI) * 4;
   if (sx === null || sx < A.x || sx > B.x) return base;
   const k = x < sx ? (x - A.x) / (sx - A.x) : (B.x - x) / (B.x - sx);
-  return base + d * k;
+  // (the dip eases off as she nears an anchor: none at the posts)
+  return base + d * k * sat(Math.min(sx - A.x, B.x - sx) / 60);
 }
 
 interface Pose {
@@ -655,6 +655,8 @@ function poseAt(t: number): Pose {
   let x: number;
   let onWire = true;
   let hop = 0;
+  // (stepping up off the roof onto the wire: the height blended from one to the other)
+  let stepK = -1;
   if (t < T.creep1) {
     // the creep: small shuffles, a stop when the pigeons land and she freezes
     const steps = 9;
@@ -677,12 +679,12 @@ function poseAt(t: number): Pose {
   } else if (t < T.off1) {
     x = lerp(524, 650, sstep(T.joy1, T.off1, t));
     onWire = false;
-    hop = Math.abs(Math.sin((t - T.joy1) * 10)) * 6;
+    hop = Math.abs(Math.sin(sat((t - T.joy1) / (T.off1 - T.joy1)) * Math.PI * 4)) * 6;
   } else if (t < T.in1) {
     // the next walker coming out onto the near roof
     x = lerp(-80, 34, sstep(T.in0, T.in1, t));
     onWire = false;
-    hop = Math.abs(Math.sin((t - T.in0) * 9)) * 5;
+    hop = Math.abs(Math.sin(sat((t - T.in0) / (T.in1 - T.in0)) * Math.PI * 4)) * 5;
   } else if (t < T.step0) {
     x = 34;
     onWire = false;
@@ -691,6 +693,7 @@ function poseAt(t: number): Pose {
     x = lerp(34, X_START, sstep(0, 1, k));
     hop = Math.sin(Math.min(1, k * 1.4) * Math.PI) * 16;
     onWire = k > 0.45;
+    stepK = sstep(0.2, 0.8, k);
   }
   // the frost: creeping up her toes while she's nervous, gone in a crack when the cold wears off
   let fr: number;
@@ -711,7 +714,7 @@ function poseAt(t: number): Pose {
   // her weight on the wire
   const dip = onWire ? 12 + land * 12 : 0;
   const yWire = wireY(x, x, dip);
-  const y = (onWire ? yWire : ROOF - 8) - hop;
+  const y = (stepK >= 0 ? lerp(ROOF - 8, wireY(x, x, 12), stepK) : onWire ? yWire : ROOF - 8) - hop;
   const sq = (t > T.hop1 && t < T.hop1 + 0.12 ? Math.sin(((t - T.hop1) / 0.12) * Math.PI) * 0.08 : 0) + (dash ? 0.04 : 0);
   const knock = fr * Math.sin(t * w(23)) * 0.015;
   return { x: x + shiver, y, onWire, tilt, sx: 1 + sq + knock, sy: 1 - sq - knock, frost: fr, shatter, pole: wob * 1.2 + crackShake * 0.5, dip: onWire ? dip : 0, dash };
@@ -882,11 +885,11 @@ function scene(ctx: Ctx, t: number): void {
     ctx.ellipse(p.x + 4, p.y + 2, TW * 0.4, 4, 0, 0, TAU);
     ctx.fill();
   }
-  drawLitFoot(ctx, P.tina, st, p.x, p.y, TW);
+  drawLitFoot(ctx, P.patty, st, p.x, p.y, TW);
   if (p.frost > 0.01) {
     ctx.save();
     ctx.globalAlpha = p.frost;
-    drawLitFoot(ctx, { ...P.tina, canvas: P.icy }, st, p.x, p.y, TW);
+    drawLitFoot(ctx, { ...P.patty, canvas: P.icy }, st, p.x, p.y, TW);
     ctx.restore();
   }
   // shiver marks either side of her while she's frosted (a cartoon tremble)
@@ -928,16 +931,17 @@ export const COLDFEET_CARD: CardSceneSpec = {
   frame: 'full',
   motion: 'tilt',
   focus: { x: 250, y: 190, r: 104 },
-  // (the list row: the wire across, Tina on it and the pigeons)
+  // (the list row: the wire across, Patty on it and the pigeons)
   row: { x: 70, y: 100, w: 420, h: 190 },
   budget: 4.5 * 1048576,
   layers: [
     { id: 'sky', depth: 0.95, box: { x: 0, y: 0, w: W, h: HZ + 30 }, draw: (ctx, r) => sky(ctx, r) },
     { id: 'far', depth: 0.95, box: { x: 0, y: 60, w: W, h: HZ + 80 }, draw: (ctx) => farCity(ctx) },
-    { id: 'near', depth: 0.75, box: { x: 0, y: HZ, w: W, h: H - HZ }, draw: (ctx, r) => nearCity(ctx, r) },
+    { id: 'near', depth: 0.75, box: { x: 0, y: HZ, w: W, h: H - HZ }, draw: (ctx) => nearCity(ctx) },
     { id: 'towers', depth: 0.4, box: { x: 0, y: A.y - 12, w: W, h: H - A.y + 12 }, draw: (ctx, r) => towers(ctx, r) },
     { id: 'moment', stillOnly: true, depth: 0.4, motion: 'sprite', box: { x: 0, y: 40, w: W, h: 420 }, draw: (ctx) => {
       blinks(ctx, STILL_T);
+      cars(ctx, STILL_T);
       scene(ctx, STILL_T);
     } },
     { id: 'fx', motion: 'top', draw() {} },
@@ -961,9 +965,12 @@ registerCardScene(COLDFEET_CARD, (k) => {
     draw(ctx) {
       if (k.calm) return;
       ctx.save();
-      ctx.translate(...k.shift(0.8));
-      cars(ctx, t);
+      ctx.translate(...k.shift(0.95));
       blinks(ctx, t);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(...k.shift(0.75));
+      cars(ctx, t);
       ctx.restore();
       ctx.save();
       ctx.translate(...k.shift(0.4));

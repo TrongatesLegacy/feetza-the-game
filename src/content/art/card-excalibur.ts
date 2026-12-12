@@ -43,8 +43,7 @@ const HZ = 330;
 const CUT = { x0: 560, y0: 118, x1: 0, y1: 296 };
 const cutY = (x: number) => lerp(CUT.y0, CUT.y1, (CUT.x0 - x) / (CUT.x0 - CUT.x1));
 /** Where the pizza hangs when it's cut (its middle), its width. */
-const PZ = { x: 304, y: 0, w: 178 };
-PZ.y = cutY(PZ.x);
+const PZ = { x: 304, y: cutY(304), w: 178 };
 /** Tony: his sole, his width. */
 const TONY = { x: 136, y: 410, w: 146 };
 /** The scabbard hung on a stalk at his side. */
@@ -502,10 +501,15 @@ const B = {
   gust1: 7.7,
 };
 
+/** When the grove is put back: the gust's thickest moment. */
+const RESET = (B.gust0 + B.gust1 + 0.2) / 2;
+/** The pizza's squash at its apex (where the cut finds it). */
+const SQ0 = 0.42 + 0.1 * Math.sin(B.apex * 9);
+
 /** The pizza (whole, then its slices): up out of the dark spinning to its apex, hanging there through the cut, then
  *  its eight slices parting along their cuts and falling, turning, to the floor. */
 function pizza(ctx: Ctx, P: Parts, t: number): void {
-  if (t < B.toss0 || t > B.gust1 - 0.2) return;
+  if (t < B.toss0 || t > RESET) return;
   const img = P.pizza;
   const pw = PZ.w;
   if (t < B.hold1) {
@@ -564,8 +568,18 @@ function pizza(ctx: Ctx, P: Parts, t: number): void {
     }
     return;
   }
-  // the slices: parting outwards, then falling, turning, to the floor in a scatter
+  // the slices: parting outwards, then falling, turning, to the floor in a scatter (the parted halves fading into
+  // them over the first moment)
   const k = sat((t - B.hold1) / (B.fall1 - B.hold1));
+  const fadeIn = Math.min(1, k / 0.1);
+  if (fadeIn < 1) {
+    ctx.save();
+    ctx.globalAlpha = 1 - fadeIn;
+    pizza(ctx, P, B.hold1 - 1e-3);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.globalAlpha = fadeIn;
   for (let i = 0; i < 8; i++) {
     const a = (i + 0.5) * (TAU / 8) + 0.3;
     const part = Math.min(1, k * 3) * 10;
@@ -580,29 +594,36 @@ function pizza(ctx: Ctx, P: Parts, t: number): void {
     const my = Math.sin(a) * pw * 0.3;
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(1, 0.46 + fall * 0.1);
-    ctx.rotate(rot - 0.3);
+    ctx.rotate(0.06);
+    ctx.scale(1, lerp(SQ0, 0.56, fall));
+    ctx.rotate(rot);
     ctx.translate(-mx, -my);
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.arc(0, 0, pw / 2, a - TAU / 16, a + TAU / 16);
     ctx.closePath();
     ctx.clip();
+    // its crust's edge under it, then its top
+    ctx.fillStyle = '#6a3a1a';
+    ctx.beginPath();
+    ctx.arc(0, pw * 0.06, pw / 2, 0, TAU);
+    ctx.fill();
     ctx.drawImage(img, -pw / 2, -pw / 2);
     ctx.restore();
   }
+  ctx.restore();
 }
 
 /** The slices lying on the floor (once fallen) until the gust; their small shadows. */
 function slicesShadow(ctx: Ctx, t: number): void {
-  if (t < B.fall1 || t > B.gust1 - 0.2) return;
-  groundShadow(ctx, PZ.x + 10, 478, 90, 12, 0.4, '#040a08');
+  if (t < B.hold1 || t > RESET) return;
+  groundShadow(ctx, PZ.x + 10, 478, 90, 12, 0.4 * sstep(B.hold1, B.fall1, t), '#040a08');
 }
 
 /** The cut stalks: whole before the cut; after it their tops slide down along the cut and topple away. */
-function stalks(ctx: Ctx, P: Parts, t: number, gone: number): void {
+function stalks(ctx: Ctx, P: Parts, t: number): void {
   P.stalks.forEach((s, i) => {
-    const after = t > B.slash + 0.05 && t < B.gust1 - 0.2;
+    const after = t > B.slash + 0.05 && t < RESET;
     ctx.drawImage(s.bot, s.x0, s.botY);
     if (!after) {
       ctx.drawImage(s.top, s.x0, s.y0);
@@ -616,7 +637,6 @@ function stalks(ctx: Ctx, P: Parts, t: number, gone: number): void {
     const tip = sstep(0.25, 1, k) ** 2 * 1.3 * s.side;
     const drop = sstep(0.5, 1, k) ** 2 * 260;
     ctx.save();
-    ctx.globalAlpha = 1 - gone;
     ctx.translate(CUTS[i].x + dx, s.cy + dy + drop);
     ctx.rotate(tip);
     ctx.translate(-CUTS[i].x, -s.cy);
@@ -661,7 +681,7 @@ function tonyAndSword(ctx: Ctx, P: Parts, t: number): void {
   // the scabbard hung on the stalk by its strap
   const sc = P.scabbard;
   ctx.save();
-  const sway = t > B.sheath1 && t < B.gust1 ? Math.sin((t - B.sheath1) * 3.2) * Math.exp(-(t - B.sheath1) * 0.5) * 0.05 : 0;
+  const sway = t > B.sheath1 && t < B.gust1 ? Math.sin((t - B.sheath1) * 3.2) * Math.exp(-(t - B.sheath1) * 0.5) * 0.05 * (1 - sstep(B.gust0, B.gust1, t)) : 0;
   ctx.translate(SCAB.x, SCAB.y);
   ctx.rotate(-0.05 + sway);
   ctx.drawImage(sc, -15, -10);
@@ -762,32 +782,30 @@ function fireflies(ctx: Ctx, t: number): void {
 }
 
 /** The night wind's gust of leaves through the grove: a dense drift from the right, the scene put back under it. */
-function gust(ctx: Ctx, t: number): number {
+function gust(ctx: Ctx, t: number): void {
   const k = (t - B.gust0) / (B.gust1 + 0.2 - B.gust0);
-  if (k <= 0 || k >= 1) return 0;
+  if (k <= 0 || k >= 1) return;
   // a veil of night mist carried with it
   ctx.fillStyle = rgba('#1e3a34', 0.4 * Math.sin(k * Math.PI));
   ctx.fillRect(0, 0, W, H);
   const r = rng(41);
   ctx.save();
-  for (let i = 0; i < 170; i++) {
+  for (let i = 0; i < 110; i++) {
+    // (every leaf's numbers drawn whether it shows or not, so each keeps its own from frame to frame)
     const sp = 0.7 + r() * 0.6;
-    const x = W + 80 - (k * sp * 1.6 - r() * 0.6) * (W + 200);
+    const off = r() * 0.6;
     const y = 60 + r() * 500 + Math.sin(k * 8 + i) * 16;
+    const turn = r() < 0.5 ? 1 : -1;
+    const col = r() < 0.5 ? '#4a7a40' : '#7a9a50';
+    const len = 11 + r() * 8;
+    const x = W + 80 - (k * sp * 1.6 - off) * (W + 200);
     if (x < -40 || x > W + 40) continue;
-    const a = k * 12 * (r() < 0.5 ? 1 : -1) + i;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(a);
-    ctx.fillStyle = r() < 0.5 ? '#4a7a40' : '#7a9a50';
+    ctx.fillStyle = col;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 11 + r() * 8, 2.8, 0, 0, TAU);
+    ctx.ellipse(x, y, len, 2.8, k * 12 * turn + i, 0, TAU);
     ctx.fill();
-    ctx.restore();
   }
   ctx.restore();
-  // how much it hides (0…1): the scene is put back at its thickest
-  return Math.sin(k * Math.PI);
 }
 
 function star(ctx: Ctx, x: number, y: number, s: number, col: string): void {
@@ -812,7 +830,7 @@ function star(ctx: Ctx, x: number, y: number, s: number, col: string): void {
 
 function scene(ctx: Ctx, t: number): void {
   const P = partsAt();
-  stalks(ctx, P, t, 0);
+  stalks(ctx, P, t);
   slicesShadow(ctx, t);
   pizza(ctx, P, t);
   tonyAndSword(ctx, P, t);
