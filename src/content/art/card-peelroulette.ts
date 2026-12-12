@@ -241,7 +241,7 @@ function truss(ctx: Ctx): void {
 
 /** The show's marquee at the top left: PEEL ROULETTE in red on cream, ringed with bulbs, on a gold frame, hanging
  *  from the truss on two chains. The bulbs chase live. */
-const MARQ = { x: 30, y: 36, w: 108, h: 46 };
+const MARQ = { x: 24, y: 92, w: 94, h: 42 };
 function marquee(ctx: Ctx): void {
   const { x, y, w: mw, h: mh } = MARQ;
   ctx.strokeStyle = '#6a6a78';
@@ -268,14 +268,14 @@ function marquee(ctx: Ctx): void {
   ctx.beginPath();
   ctx.roundRect(x + 7, y + 7, mw - 14, mh - 14, 5);
   ctx.fill();
-  ctx.font = 'bold 16px Fredoka, sans-serif';
+  ctx.font = 'bold 14px Fredoka, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = rgba('#ff4a3a', 0.4);
   ctx.fillText('PEEL', x + mw / 2, y + mh * 0.36 + 1);
   ctx.fillStyle = '#ffe8c8';
   ctx.fillText('PEEL', x + mw / 2, y + mh * 0.36);
-  ctx.font = 'bold 12px Fredoka, sans-serif';
+  ctx.font = 'bold 10.5px Fredoka, sans-serif';
   ctx.fillStyle = '#ff5a4a';
   ctx.fillText('ROULETTE', x + mw / 2, y + mh * 0.68);
   ctx.strokeStyle = rgba(INK, 0.9);
