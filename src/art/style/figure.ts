@@ -4,7 +4,7 @@
 // the game's own art (its style's draw at that pose), front-on as always: nothing here is a new drawing.
 
 import { FOOT_BY_ID, type FootType } from '../../data/feet';
-import { FOOT_FRAME, drawFoot, styledCanvas } from '../feetArt';
+import { FOOT_FRAME, drawFoot, styledCanvas, styledLegTex } from '../feetArt';
 import { type Ctx, makeCanvas } from '../util';
 import { type Pose, pose } from './kit';
 import { styleFor } from './registry';
@@ -66,6 +66,15 @@ const made = cardCache('shared').map<string, Figure>();
  * like the hero foot's source).
  */
 export function footFigure(id: string, p: Pose, s: number, leg = 160, keep = true): Figure {
+  const g = footFigureSteps(id, p, s, leg, keep);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+
+/** footFigure a stage at a time (its leg, its foot at the pose, the two put together), for a card's `prepare`: a
+ *  page's first foot pays the style kit's warm-up, too long for one slice. */
+export function* footFigureSteps(id: string, p: Pose, s: number, leg = 160, keep = true): Generator<void, Figure> {
   const key = `${id}|${JSON.stringify(p)}|${s.toFixed(3)}|${leg}`;
   if (figureDev.on) {
     figureDev.seen.push(id);
@@ -77,10 +86,13 @@ export function footFigure(id: string, p: Pose, s: number, leg = 160, keep = tru
   if (!type) throw new Error(`footFigure: no foot ${id}`);
   const { padX, padY, w: DW, h: DH } = FOOT_FRAME;
   const style = styleFor(id);
-  // its textures at this size: the leg tile and cuff from drawFoot, the foot at the pose from its style
+  // its textures at this size: the leg tile and cuff (drawFoot's, without painting its foot at rest for a styled
+  // foot), the foot at the pose from its style
   const res = s / type.scale;
-  const tex = drawFoot(type, res);
-  const foot = style ? styledCanvas(type, p, { live: false }, undefined, s) : tex.foot;
+  const tex = (style && styledLegTex(type, res)) || drawFoot(type, res);
+  yield;
+  const foot = style ? styledCanvas(type, p, { live: false }, undefined, s) : (tex as ReturnType<typeof drawFoot>).foot;
+  yield;
   const [c, ctx] = makeCanvas(Math.ceil(DW * s), Math.ceil((leg + DH) * s));
   const legH = leg * s;
   const legEnd = tex.legEnd ?? 14;

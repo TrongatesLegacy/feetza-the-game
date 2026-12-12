@@ -7,7 +7,7 @@
 
 import { FOOT_FRAME } from '../feetArt';
 import type { Pose } from '../style/kit';
-import { type Stance, footFigure } from '../style/figure';
+import { type Stance, footFigureSteps } from '../style/figure';
 import { type Ctx, makeCanvas, rgba } from '../util';
 import { type Rim, rimLit } from './burn';
 
@@ -57,7 +57,8 @@ export interface LitFootOpts {
 export function* litFootSteps(id: string, pose: Pose, w: number, o: LitFootOpts): Generator<void, LitFoot> {
   const res = o.res ?? 1;
   const k = (w / 220) * res;
-  const fig = footFigure(id, pose, k, o.leg ?? 160, false);
+  // (the figure in its own slices: a page's first foot warms the style kit up)
+  const fig = yield* footFigureSteps(id, pose, k, o.leg ?? 160, false);
   yield;
   const W = fig.canvas.width;
   const H = fig.canvas.height;

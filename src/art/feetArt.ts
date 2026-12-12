@@ -1309,6 +1309,22 @@ export function resolvedLeg(type: FootType, styleLeg: LegSpec): { spec: LegSpec;
   return { spec: { ...spec, color, accent }, color, accent };
 }
 
+/** A styled foot's leg tile and cuff as drawFoot makes them, without painting the foot itself (a card's figure paints
+ *  the foot at its own pose: src/art/style/figure.ts). Undefined for a foot with no style. */
+export function styledLegTex(type: FootType, res: number): Pick<FootTextures, 'leg' | 'cuff' | 'legEnd' | 'cuffTop'> | undefined {
+  const style = styleFor(type.id);
+  if (!style) return undefined;
+  const s = type.scale * res;
+  const leg = style.leg ? resolvedLeg(type, style.leg) : undefined;
+  const spec = leg?.spec;
+  return {
+    leg: leg && spec ? styledLeg(spec, leg.color, leg.accent, s) : drawLeg(type, s),
+    cuff: leg && spec ? (spec.join === 'hem' ? styledHem(spec, leg.color, s) : undefined) : drawCuff(type, s),
+    legEnd: spec ? legEnd(spec) : undefined,
+    cuffTop: spec?.join === 'hem' ? -18 : undefined,
+  };
+}
+
 /** A foot's textures. `classic` draws a redrawn foot's old art instead (the style sheet's before/after). */
 export function drawFoot(type: FootType, resOverride?: number, classic = false): FootTextures {
   const res = resOverride ?? (classic ? ART_RES : footRes(type));
