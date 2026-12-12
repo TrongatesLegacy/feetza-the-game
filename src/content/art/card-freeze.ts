@@ -513,12 +513,14 @@ function* partsSteps(): Generator<void, Parts> {
   for (const id of FILM_IDS) {
     const f = yield* litFootSteps(id, pose({ curl: 0.15 }), FILM_W, { leg: 140, light: FILM_LIGHT });
     lits.push(f);
+    yield;
     film.push(grey(f));
     yield;
   }
   const aud: Record<string, LitFoot> = {};
   for (const id of AUD_IDS) {
     const f = yield* litFootSteps(id, pose({}), AUD_W, { leg: 90, light: AUD_LIGHT });
+    yield;
     aud[id] = silhouette(f);
     yield;
   }
@@ -528,6 +530,7 @@ function* partsSteps(): Generator<void, Parts> {
   px.drawImage(src, 0, 0, peel.width, peel.height);
   yield;
   const grain = grainCanvas();
+  yield;
   const dust = dustCanvas();
   yield;
   const plain = plainCanvas();
@@ -894,11 +897,7 @@ function beam(ctx: Ctx, t: number, bright: number, amber: number): void {
     const sx = 160 + hash(i) * 240 + Math.sin(ph * TAU + i) * 30;
     const sy = 120 - ph * 150;
     const rr = 26 + hash(i + 3) * 30;
-    const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, rr);
-    sg.addColorStop(0, rgba(col, 0.16 * Math.sin(ph * Math.PI) * bright));
-    sg.addColorStop(1, rgba(col, 0));
-    ctx.fillStyle = sg;
-    ctx.fillRect(sx - rr, sy - rr, rr * 2, rr * 2);
+    glowFast(ctx, sx, sy, rr, col, 0.16 * Math.sin(ph * Math.PI) * bright);
   }
   // motes
   for (let i = 0; i < 44; i++) {

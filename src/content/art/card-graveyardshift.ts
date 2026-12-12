@@ -698,7 +698,7 @@ function strike(ctx: Ctx, t: number): void {
     const k = sat((t - STRIKE) / 0.5);
     if (k > 0 && k < 1) {
       ctx.fillStyle = rgba('#b8a0ff', 0.12 * (1 - k));
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(0, 0, W, HILL + 40);
     }
     ctx.restore();
   }
