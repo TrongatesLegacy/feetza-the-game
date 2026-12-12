@@ -441,7 +441,7 @@ function wart(u: number, v: number): number {
 
 /** The puffball painted pixel by pixel: a soft white ball, its skin like suede with faint cracks and brown flecks, the
  *  low sun behind it on the left glowing through its edge, the dawn's lavender in its shade, its foot in the grass. */
-function puffballImg(R0: number): HTMLCanvasElement {
+function* puffballSteps(R0: number): Generator<void, HTMLCanvasElement> {
   const S = Math.ceil(R0 * 2 + 8);
   const [c, x] = makeCanvas(S, S);
   const img = x.createImageData(S, S);
@@ -449,7 +449,9 @@ function puffballImg(R0: number): HTMLCanvasElement {
   const cy = S / 2;
   const L = [-0.55, -0.25, 0.8];
   const ln = Math.hypot(...L);
-  for (let j = 0; j < S; j++)
+  for (let j = 0; j < S; j++) {
+    // (a slice of rows at a time: the warts' cellular bumps are costly)
+    if (j % 24 === 23) yield;
     for (let i = 0; i < S; i++) {
       const dx = (i + 0.5 - cx) / R0;
       // (a little flattened at its foot, as it sits)
@@ -499,6 +501,7 @@ function puffballImg(R0: number): HTMLCanvasElement {
       img.data[o + 2] = Math.min(255, bb);
       img.data[o + 3] = Math.min(255, (1.01 - d) * 255 * R0 * 0.5);
     }
+  }
   x.putImageData(img, 0, 0);
   return c;
 }
@@ -574,7 +577,7 @@ const partsC = C.slot<Parts>();
 
 function* partsSteps(): Generator<void, Parts> {
   if (partsC.v) return partsC.v;
-  const ball = puffballImg(BALL.r);
+  const ball = yield* puffballSteps(BALL.r);
   yield;
   const skin = skinImg(BALL.r);
   yield;
