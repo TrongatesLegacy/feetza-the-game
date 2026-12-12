@@ -764,7 +764,7 @@ function poseAt(tau: number, other: Load[] = []): Pose | null {
   const dash = t > T.dash0 && t < T.dash1 ? Math.sin(((t - T.dash0) / (T.dash1 - T.dash0)) * Math.PI) : 0;
   const tilt = wob * 0.6 + crackShake + dash * 0.12 + peer;
   // her weight on the wire
-  const dip = onWire ? 15 + land * 14 : 0;
+  const dip = onWire ? 15 + land * 24 : 0;
   const yWire = wireY(x, [[x, dip], ...other]);
   const y = (stepK >= 0 ? lerp(ROOF - 8, wireY(x, [[x, 12], ...other]), stepK) : onWire ? yWire : ROOF - 8) - hop;
   const sq = (t > T.hop1 && t < T.hop1 + 0.12 ? Math.sin(((t - T.hop1) / 0.12) * Math.PI) * 0.08 : 0) + (dash ? 0.04 : 0);
@@ -875,13 +875,13 @@ function shards(ctx: Ctx, x: number, y: number, k: number): void {
   if (k <= 0 || k >= 1) return;
   const r = rng(9);
   ctx.save();
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < 34; i++) {
     const a = -Math.PI * (0.1 + r() * 0.8);
     const v = 60 + r() * 120;
     const px = x + Math.cos(a) * v * k * (r() < 0.5 ? -1 : 1);
     const py = y - 20 + Math.sin(a) * v * k * 0.6 + 260 * k * k;
-    const s = 2 + r() * 3.5;
-    ctx.fillStyle = rgba(r() < 0.5 ? '#ffffff' : '#bfe4ff', 0.9 * (1 - k));
+    const s = 2.5 + r() * 4.5;
+    ctx.fillStyle = rgba(r() < 0.5 ? '#ffffff' : '#bfe4ff', 0.95 * (1 - k));
     ctx.beginPath();
     ctx.moveTo(px, py - s);
     ctx.lineTo(px + s * 0.6, py);

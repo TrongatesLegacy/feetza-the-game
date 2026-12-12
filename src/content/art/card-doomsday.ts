@@ -960,8 +960,8 @@ function veil(ctx: Ctx, t: number): void {
   const front = frontY(t);
   const vg = ctx.createLinearGradient(0, front - 160, 0, front + 16);
   vg.addColorStop(0, rgba('#eef4fc', 0));
-  vg.addColorStop(0.7, rgba('#eef4fc', 0.45 * (1 - settle)));
-  vg.addColorStop(0.92, rgba('#f4f8fe', 0.7 * (1 - settle)));
+  vg.addColorStop(0.7, rgba('#eef4fc', 0.32 * (1 - settle)));
+  vg.addColorStop(0.92, rgba('#f4f8fe', 0.5 * (1 - settle)));
   vg.addColorStop(1, rgba('#f4f8fe', 0));
   ctx.save();
   ctx.beginPath();
@@ -990,7 +990,7 @@ function billowsAt(t: number): Billow[] {
     const rad = (14 + grow * Math.min(1.25, age)) * (1 + settle * 0.25);
     const x = x0 + Math.sin(age * 1.3 + i) * 8;
     const y = base - rise * (1 - Math.exp(-age * 1.4));
-    const a = Math.min(1, age * 4) * (1 - settle) ** 1.3;
+    const a = Math.min(0.88, age * 4) * (1 - settle) ** 1.3;
     if (a > 0.01) out.push({ x, y, rad, a, img: i % 4, base, h: sat((base - y) / 190) });
   }
   return out;

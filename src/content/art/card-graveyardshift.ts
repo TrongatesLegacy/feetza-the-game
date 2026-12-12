@@ -693,7 +693,13 @@ function strike(ctx: Ctx, t: number): void {
   if (fl > 0) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    glowFast(ctx, CLOCK.x, CLOCK.y, 40, '#ffd070', 0.5 * fl);
+    glowFast(ctx, CLOCK.x, CLOCK.y, 60, '#ffd070', 0.7 * fl);
+    // (midnight's first stroke: a pulse of the dial's light over the churchyard)
+    const k = sat((t - STRIKE) / 0.5);
+    if (k > 0 && k < 1) {
+      ctx.fillStyle = rgba('#b8a0ff', 0.12 * (1 - k));
+      ctx.fillRect(0, 0, W, H);
+    }
     ctx.restore();
   }
 }
