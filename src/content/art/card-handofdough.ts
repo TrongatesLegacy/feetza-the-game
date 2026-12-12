@@ -690,6 +690,8 @@ function star(ctx: Ctx, x: number, y: number, s: number, col: string): void {
 
 const BULBS = 13;
 const bulbYs = (): number[] => Array.from({ length: BULBS }, (_, i) => T_BASE - 16 - (i * (T_BASE - T_TOP - 40)) / (BULBS - 1));
+/** (worked out once: the live bulbs use them every frame) */
+const BULB_YS = bulbYs();
 
 // ——— the fist ———
 
@@ -703,7 +705,8 @@ const fistC = C.slot<{ canvas: HTMLCanvasElement; box: { x: number; y: number; w
 function fistImg(): { canvas: HTMLCanvasElement; box: { x: number; y: number; w: number; h: number } } {
   if (fistC.v) return fistC.v;
   const box = { x: FIST.x - 92, y: FIST.y - 200, w: 184, h: 206 };
-  const k = 2;
+  // (a texel a unit: the live sprite never shows it bigger)
+  const k = 1;
   const [c, x] = makeCanvas(box.w * k, box.h * k);
   x.scale(k, k);
   x.translate(FIST.x - box.x, FIST.y - box.y);
@@ -1047,7 +1050,7 @@ function bulbAt(i: number, t: number): { on: number; pop: number } {
 }
 
 function bulbs(ctx: Ctx, t: number): void {
-  const ys = bulbYs();
+  const ys = BULB_YS;
   const x0 = TX - TW / 2;
   ctx.save();
   for (let i = 0; i < BULBS; i++) {
@@ -1088,16 +1091,8 @@ function flourBurst(ctx: Ctx, t: number): void {
     const x = PAD.x + Math.cos(a) * sp * (1 - (1 - k) ** 3);
     const y = PAD.y - 10 + Math.sin(a) * sp * 0.35 * (1 - (1 - k) ** 3) + k * 10;
     const rad = (8 + r() * 14) * (0.6 + k);
-    ctx.globalAlpha = 0.5 * (1 - k) ** 1.5;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
-    g.addColorStop(0, '#fff8ec');
-    g.addColorStop(1, rgba('#fff8ec', 0));
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, rad, 0, TAU);
-    ctx.fill();
+    glowFast(ctx, x, y, rad, '#fff8ec', 0.5 * (1 - k) ** 1.5);
   }
-  ctx.globalAlpha = 1;
   // the impact's flash on the pad
   if (k < 0.12) {
     ctx.save();

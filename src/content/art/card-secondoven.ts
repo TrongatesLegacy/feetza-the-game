@@ -1566,10 +1566,7 @@ function scene(ctx: Ctx, t: number): void {
         for (let i = 0; i < 12; i++) {
           const a = (i / 12) * TAU;
           const len = 90 + kf * 120 + (i % 2) * 30;
-          const g = ctx.createLinearGradient(0, 0, Math.cos(a) * len, Math.sin(a) * len);
-          g.addColorStop(0, rgba('#ffe8a0', 0.4 * f));
-          g.addColorStop(1, rgba('#ffb050', 0));
-          ctx.fillStyle = g;
+          ctx.fillStyle = rgba('#ffe0a0', 0.22 * f);
           ctx.beginPath();
           ctx.moveTo(0, 0);
           ctx.lineTo(Math.cos(a - 0.07) * len, Math.sin(a - 0.07) * len);
@@ -1698,13 +1695,19 @@ const FLAKES = Array.from({ length: 90 }, (_, i) => {
   return { x: r() * W, y: r(), d, laps: [1, 2, 3][d], ph: r() * TAU, s: [1.1, 1.8, 2.8][d] };
 });
 function snow(ctx: Ctx, t: number): void {
-  for (const f of FLAKES) {
-    const y = (((f.y + (t / LOOP) * f.laps) % 1) + 1) % 1;
-    const yy = -10 + y * (H + 20);
-    const x = f.x + Math.sin(t * w(0.8 + f.d * 0.4) + f.ph) * (6 + f.d * 4) + y * 30;
-    ctx.fillStyle = rgba('#f4f4ff', 0.45 + f.d * 0.2);
+  // (one path a depth, its colour set once)
+  for (let d = 0; d < 3; d++) {
+    ctx.fillStyle = rgba('#f4f4ff', 0.45 + d * 0.2);
     ctx.beginPath();
-    ctx.arc(((x % W) + W) % W, yy, f.s, 0, TAU);
+    for (const f of FLAKES) {
+      if (f.d !== d) continue;
+      const y = (((f.y + (t / LOOP) * f.laps) % 1) + 1) % 1;
+      const yy = -10 + y * (H + 20);
+      const x = f.x + Math.sin(t * w(0.8 + f.d * 0.4) + f.ph) * (6 + f.d * 4) + y * 30;
+      const xx = ((x % W) + W) % W;
+      ctx.moveTo(xx + f.s, yy);
+      ctx.arc(xx, yy, f.s, 0, TAU);
+    }
     ctx.fill();
   }
 }
@@ -1729,15 +1732,19 @@ function lamps(ctx: Ctx, t: number): void {
     const fx = bx - 28 + i * 11;
     const h = 10 + 7 * (0.5 + 0.5 * Math.sin(t * w(6 + i * 1.3) + i * 2)) + 4 * Math.sin(t * w(11 + i) + i);
     const sway = Math.sin(t * w(4 + i * 0.7) + i) * 3;
-    const g = ctx.createLinearGradient(0, by - 2, 0, by - 2 - h);
-    g.addColorStop(0, rgba('#ffd060', 0.75));
-    g.addColorStop(0.6, rgba('#ff6a18', 0.45));
-    g.addColorStop(1, rgba('#ff3a08', 0));
-    ctx.fillStyle = g;
+    // (flat fills: an orange tongue and a hot yellow core, no gradient a frame)
+    ctx.fillStyle = rgba('#ff6a18', 0.45);
     ctx.beginPath();
     ctx.moveTo(fx - 5, by - 2);
     ctx.quadraticCurveTo(fx - 4 + sway * 0.3, by - 2 - h * 0.6, fx + sway, by - 2 - h);
     ctx.quadraticCurveTo(fx + 4 + sway * 0.3, by - 2 - h * 0.6, fx + 5, by - 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = rgba('#ffd060', 0.6);
+    ctx.beginPath();
+    ctx.moveTo(fx - 2.5, by - 2);
+    ctx.quadraticCurveTo(fx - 2 + sway * 0.2, by - 2 - h * 0.35, fx + sway * 0.5, by - 2 - h * 0.55);
+    ctx.quadraticCurveTo(fx + 2 + sway * 0.2, by - 2 - h * 0.35, fx + 2.5, by - 2);
     ctx.closePath();
     ctx.fill();
   }
