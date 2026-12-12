@@ -3,11 +3,11 @@
 // stalls glowing along the far side of the square (one of them selling nesting dolls), a string of lamps across it,
 // snow falling. In the middle of the square on a granite drum stands a giant nesting doll in red lacquer, a whole
 // pizza painted on its apron: the last pizza. Barefoot Bob comes down onto its head, taps it twice, twists its top half
-// round with his toes and lifts it off; inside stands a smaller doll in gold, beaming, a pizza of three slices painted
-// on its apron; it hops for joy in a puff of warm light and snow. Bob sets the top back on, twists it shut and goes.
-// No stomp: he opens it as you open a doll. Far to near: the sky (depth 1), the domes and the houses (0.85), the stalls
-// and the string of lamps (0.7), the square (0.6), the drum and the doll's bottom half (0.45), then the top drawing:
-// the small doll, the top half, Bob, the light and the snow.
+// round with his toes, lifts it off and swings it aside; inside stands a smaller doll in gold, beaming, a pizza of three
+// slices painted on its apron; it hops up for joy in a flash of warm light. Bob sets the top back on, twists it shut
+// and goes. No stomp: he opens it as you open a doll. Far to near: the sky and the domes (depth 1), the square and the
+// stalls (0.65), the drum and the doll's bottom half (0.45), the lamp post, the brazier and the sled (0.3–0.26), then
+// the top drawing: the small doll, the top half, Bob, the light, the brazier's flames and the snow.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -1502,7 +1502,7 @@ function poseAt(t: number): Pose {
   const aside = sstep(B.aside0, B.aside1, t) * (1 - sstep(B.back0, B.back1, t));
   // (it swings over in an arc; held aside it sways a little on his toes; it lands with a bump)
   const arc = Math.sin(aside * Math.PI) * 14;
-  const held = aside > 0.99 ? Math.sin((t - B.aside1) * w(2.4)) : 0;
+  const held = Math.sin((t - B.aside1) * w(2.4)) * sstep(B.aside1, B.aside1 + 0.3, t) * (1 - sstep(B.back0 - 0.4, B.back0, t));
   const land = t > B.down1 && t < B.down1 + 0.25 ? Math.sin(((t - B.down1) / 0.25) * Math.PI) * 2.5 : 0;
   const lx = ASIDE.x * aside;
   const ly = -UP * up + ASIDE.y * aside - arc + held * 1.5 + land;

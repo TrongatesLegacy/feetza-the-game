@@ -298,7 +298,7 @@ function ground(ctx: Ctx, r: R): void {
   // the boardwalk: planks running from us back to the striker and on between the booths, grained and worn, lit gold
   // along their tops by the dusk, sawdust drifted on them, lamp posts along its edge with their pools
   boardwalk(ctx, r);
-  // the long shadows of the dusk running right from the tower and the fist's arm
+  // the tower's long shadow in the dusk, running right
   ctx.save();
   ctx.globalAlpha = 0.28;
   ctx.fillStyle = '#2a1420';
@@ -991,9 +991,8 @@ function bell(ctx: Ctx, x: number, y: number, rot: number, a = 1): void {
 /** The fist's place at t: winding up from rest (up and back, squashed tall), the slam down (stretched), the hit (a
  *  squash wide), the settle; resting on the pad after, kneading. [dx, dy, sx, sy] about its base. */
 function fistAt(t: number): [number, number, number, number] {
-  // (out of the sky: down to its wind-up over the pad, the slam; it rests and kneads, then hauls itself off the pad
-  // and back up out of the card, leaving the striker to the puck and the bell)
-  // (off the card from LIFT1 till it comes back down out of the sky to its wind-up, hovering over the pad)
+  // (the slam from its wind-up over the pad; it rests and kneads, hauls itself off the pad and up out of the card
+  // (LIFT0…LIFT1), and comes back down out of the sky to hover wound up (BACK0…BACK1), breathing, till the next slam)
   const leave = sstep(LIFT0, LIFT1, t);
   const hang = t > LIFT0 ? leave * (1 - sstep(BACK0, BACK1, t)) : 0;
   const up = t < SLAM ? 1 - sstep(0.82, SLAM, t) : sstep(BACK0, BACK1, t);
@@ -1006,7 +1005,9 @@ function fistAt(t: number): [number, number, number, number] {
   // (resting on the pad it squeezes, twice, as dough being worked)
   const knead = Math.sin(sstep(1.3, LIFT0, t) * Math.PI * 4) * 0.04;
   const pull = t > LIFT0 - 0.1 && t < LIFT0 + 0.35 ? Math.sin(((t - LIFT0 + 0.1) / 0.45) * Math.PI) * 0.16 : 0;
-  const sy = 1 + fall * 0.14 - hit * 0.2 + up * 0.06 - knead + pull;
+  // (hovering wound up it breathes, a whole number of breaths a loop, faded in and gone by the slam)
+  const breath = Math.sin(t * w(3.1)) * 0.025 * sstep(BACK1, BACK1 + 0.4, t);
+  const sy = 1 + fall * 0.14 - hit * 0.2 + up * 0.06 - knead + pull + breath;
   const sx = 1 - fall * 0.07 + hit * 0.16 + knead - pull * 0.4;
   return [dx, dy, sx, sy];
 }
@@ -1056,7 +1057,8 @@ function bulbs(ctx: Ctx, t: number): void {
   for (let i = 0; i < BULBS; i++) {
     const { on, pop } = bulbAt(i, t);
     // a chase up them while all lit, before the slam
-    const chase = t < SLAM || t > 6.2 ? 0.6 + 0.4 * Math.max(0, Math.sin(t * w(10) - i * 0.9)) : 1;
+    const ch = t < SLAM ? 1 : sstep(6.0, 6.4, t);
+    const chase = 1 - ch * 0.4 * (1 - Math.max(0, Math.sin(t * w(10) - i * 0.9)));
     for (const ex of [x0 - 1, x0 + TW + 1]) {
       const y = ys[i];
       ctx.globalCompositeOperation = 'source-over';
@@ -1224,11 +1226,11 @@ function doughStrand(ctx: Ctx, t: number): void {
     // (a drip gathering at its low middle)
     ctx.fillStyle = '#ecd6aa';
     ctx.beginPath();
-    ctx.ellipse(mx - 1, my + th * 0.3 + 2, th * 0.45 + 2, th * 0.55 + 3 + (k / 0.7) * 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(mx - 1, my + th * 0.3 + 2, th * 0.45 + 2, th * 0.55 + 3 + (k / 0.7) * 4, 0, 0, TAU);
     ctx.fill();
     ctx.fillStyle = rgba('#fff8e8', 0.6);
     ctx.beginPath();
-    ctx.ellipse(mx - th * 0.2 - 1, my + th * 0.2, 1.4, 2, 0, 0, Math.PI * 2);
+    ctx.ellipse(mx - th * 0.2 - 1, my + th * 0.2, 1.4, 2, 0, 0, TAU);
     ctx.fill();
     // (thick blobs where it holds on at each end)
     for (const [x, y, rr] of [
@@ -1237,7 +1239,7 @@ function doughStrand(ctx: Ctx, t: number): void {
     ] as [number, number, number][]) {
       ctx.fillStyle = '#ecd6aa';
       ctx.beginPath();
-      ctx.ellipse(x, y, rr, rr * 0.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y, rr, rr * 0.6, 0, 0, TAU);
       ctx.fill();
     }
   } else {
