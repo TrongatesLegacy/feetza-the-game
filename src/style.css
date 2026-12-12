@@ -7012,8 +7012,8 @@ body.still-peels .peel-big.shiny::after {
 .tcut-veil {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 70%, rgba(120, 0, 16, 0.18), rgba(30, 0, 6, 0.55) 75%);
-  animation: tcutVeil 0.9s ease-out both;
+  background: radial-gradient(ellipse at 50% 70%, rgba(150, 0, 20, 0.32), rgba(30, 0, 6, 0.72) 75%);
+  animation: tcutVeil 1.3s ease-out both;
 }
 
 @keyframes tcutVeil {
@@ -7024,19 +7024,20 @@ body.still-peels .peel-big.shiny::after {
 
 .tcut-slash {
   position: absolute;
-  height: 0.38em;
-  margin-top: -0.19em;
+  height: 0.6em;
+  margin-top: -0.3em;
   border-radius: 1em;
   background: linear-gradient(90deg, transparent, #ffe9e0 18%, #fff 50%, #ffe9e0 82%, transparent);
-  box-shadow: 0 0 0.6em 0.2em rgba(255, 40, 60, 0.85), 0 0 1.6em 0.5em rgba(200, 0, 30, 0.5);
+  box-shadow: 0 0 0.8em 0.3em rgba(255, 40, 60, 0.95), 0 0 2.2em 0.8em rgba(220, 0, 30, 0.6);
   transform: translateX(-50%) rotate(-17deg) scaleX(0);
   transform-origin: 50% 50%;
-  animation: tcutSlash 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation: tcutSlash 0.8s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
 
 @keyframes tcutSlash {
   0% { transform: translateX(-50%) rotate(-17deg) scaleX(0); opacity: 1; }
-  30% { transform: translateX(-50%) rotate(-17deg) scaleX(1); opacity: 1; }
+  20% { transform: translateX(-50%) rotate(-17deg) scaleX(1); opacity: 1; }
+  55% { transform: translateX(-50%) rotate(-17deg) scaleX(1.04); opacity: 0.9; }
   100% { transform: translateX(-50%) rotate(-17deg) scaleX(1.08) scaleY(0.2); opacity: 0; }
 }
 
@@ -7048,7 +7049,7 @@ body.still-peels .peel-big.shiny::after {
 .tcut-half {
   position: absolute;
   object-fit: contain;
-  animation: tcutTop 0.85s cubic-bezier(0.5, 0, 0.75, 0.6) 0.12s both;
+  animation: tcutTop 1.2s cubic-bezier(0.5, 0, 0.75, 0.6) 0.12s both;
 }
 
 .tcut-half.top {

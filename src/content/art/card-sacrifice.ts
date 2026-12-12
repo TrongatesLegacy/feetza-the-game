@@ -1008,7 +1008,7 @@ function ghost(ctx: Ctx, t: number): void {
   ctx.save();
   ctx.translate(PX, y);
   ctx.scale(sx, sq);
-  ctx.globalAlpha = a * 0.6;
+  ctx.globalAlpha = a * 0.7;
   ctx.drawImage(img, -wd / 2, -wd / 2, wd, wd);
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = a * 0.4;

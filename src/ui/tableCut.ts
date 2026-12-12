@@ -70,6 +70,6 @@ export function tableCut(screen: HTMLElement | null, places: readonly number[]):
     setTimeout(() => {
       made.forEach((e) => e.remove());
       cut.forEach((t) => t.classList.remove('tcut', 'tcut-calm'));
-    }, 1700);
+    }, 2000);
   });
 }
