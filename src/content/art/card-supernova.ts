@@ -585,7 +585,11 @@ function* partsSteps(): Generator<void, Parts> {
   for (const f of FEET) feet.push(yield* litFootSteps(f.id, STANCES.thrown.pose, f.w, { leg: 120, light: { ...FOOT_LIGHT, fade: [300, 240] } }));
   const harold = yield* litFootSteps('harold', STANCES.stomp.pose, STOMP_W, { leg: 220, light: FOOT_LIGHT });
   yield;
-  return (partsC.v = { ball, skin, feet, harold, gold: billows('#ffc870', true), dusk: billows('#6a4a58', true) });
+  // (the kit's billow masks are made the first time a page asks: a slice of their own, then each colour's)
+  const gold = billows('#ffc870', true);
+  yield;
+  const dusk = billows('#6a4a58', true);
+  return (partsC.v = { ball, skin, feet, harold, gold, dusk });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -803,24 +807,29 @@ function burstAt(ctx: Ctx, P: Parts, p: Pose): void {
   }
   // the cloud: puffs thrown out with the ring (low) and up (the dome), growing, slowing, thinning; the dusk side dark
   const fade = 1 - sstep(1.6, 3.6, s);
-  for (const pf of PUFFS) {
-    const ss = s - pf.d0;
-    if (ss <= 0) continue;
-    const go = 1 - Math.exp(-ss * 2.6 * pf.sp);
-    const dist = go * (pf.up > 0.3 ? 170 : 260) * pf.sp;
-    const x = cx + Math.cos(pf.a) * dist + ss * 10;
-    const y = cy - 30 + Math.sin(pf.a) * dist * 0.24 - pf.up * go * 105 - ss * 3;
-    const size = (40 + go * 70) * pf.s;
-    const a = Math.min(1, ss * 8) * fade * (pf.up > 0.3 ? 0.55 : 0.7);
-    if (a < 0.01) continue;
-    // (a dusky core in its own shade, then lit gold through from the sun behind, the light adding)
-    ctx.globalAlpha = a * 0.6;
-    ctx.drawImage(P.dusk[pf.v], x - size * 0.42 + size * 0.1, y - size * 0.42 + size * 0.08, size * 0.84, size * 0.84);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = a * 0.56;
-    ctx.drawImage(P.gold[pf.v], x - size / 2, y - size / 2, size, size);
-    ctx.globalCompositeOperation = 'source-over';
+  // (two passes: the dusky cores in their own shade, then the gold lit through from the sun behind, the light adding)
+  for (const gold of [false, true]) {
+    if (gold) ctx.globalCompositeOperation = 'lighter';
+    for (const pf of PUFFS) {
+      const ss = s - pf.d0;
+      if (ss <= 0) continue;
+      const go = 1 - Math.exp(-ss * 2.6 * pf.sp);
+      const dist = go * (pf.up > 0.3 ? 170 : 260) * pf.sp;
+      const x = cx + Math.cos(pf.a) * dist + ss * 10;
+      const y = cy - 30 + Math.sin(pf.a) * dist * 0.24 - pf.up * go * 105 - ss * 3;
+      const size = (40 + go * 70) * pf.s;
+      const a = Math.min(1, ss * 8) * fade * (pf.up > 0.3 ? 0.55 : 0.7);
+      if (a < 0.01) continue;
+      if (gold) {
+        ctx.globalAlpha = a * 0.56;
+        ctx.drawImage(P.gold[pf.v], x - size / 2, y - size / 2, size, size);
+      } else {
+        ctx.globalAlpha = a * 0.6;
+        ctx.drawImage(P.dusk[pf.v], x - size * 0.42 + size * 0.1, y - size * 0.42 + size * 0.08, size * 0.84, size * 0.84);
+      }
+    }
   }
+  ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
   // spores glittering in the light, drifting down
   ctx.save();

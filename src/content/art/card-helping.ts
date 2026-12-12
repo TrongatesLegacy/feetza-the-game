@@ -678,11 +678,9 @@ function feather(ctx: Ctx, x: number, y: number, ang: number, len: number, wd: n
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(ang);
-  const g = ctx.createLinearGradient(0, -wd / 2, 0, wd / 2);
-  g.addColorStop(0, lit);
-  g.addColorStop(0.5, col);
-  g.addColorStop(1, shade(col, -0.25));
-  ctx.fillStyle = g;
+  // (flat fills, no gradient a feather: a stork is drawn every frame. Its body colour, then its light along its upper
+  // edge and its ink)
+  ctx.fillStyle = col;
   ctx.beginPath();
   ctx.moveTo(0, -wd * 0.35);
   ctx.quadraticCurveTo(len * 0.6, -wd * 0.55, len, -wd * 0.08);
@@ -692,6 +690,12 @@ function feather(ctx: Ctx, x: number, y: number, ang: number, len: number, wd: n
   ctx.fill();
   ctx.strokeStyle = rgba('#1a1a24', 0.75);
   ctx.lineWidth = 0.9;
+  ctx.stroke();
+  ctx.strokeStyle = lit;
+  ctx.lineWidth = Math.max(0.8, wd * 0.18);
+  ctx.beginPath();
+  ctx.moveTo(wd * 0.3, -wd * 0.3);
+  ctx.quadraticCurveTo(len * 0.6, -wd * 0.42, len * 0.94, -wd * 0.08);
   ctx.stroke();
   ctx.restore();
 }
