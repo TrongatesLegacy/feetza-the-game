@@ -19,7 +19,7 @@ import { softly, surface } from '../../art/scene/paint';
 import { cloud, skyFill } from '../../art/scene/sky';
 import { bump, texture } from '../../art/scene/texture';
 import { STANCES } from '../../art/style/figure';
-import { type Ctx, makeCanvas, mix, rgba, rng, shade } from '../../art/util';
+import { type Ctx, hashStr, makeCanvas, mix, rgba, rng, shade } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { pizzaSolid, reliefTopSteps } from './cardBits';
 
@@ -323,8 +323,9 @@ function canal(ctx: Ctx, r: R): void {
   const src = (() => {
     // (paint the sky and the town again on their own: the canvas under this layer may be cut to its box)
     const [s, sx] = makeCanvas(W, QUAY);
+    // (the sky with the sky layer's own stream, so its clouds are the ones mirrored)
+    sky(sx, rng(hashStr('card:helping:sky')));
     const rr = rng(5);
-    sky(sx, rr);
     townRow(sx);
     middleHouse(sx, rr);
     trees(sx, rng(9));
@@ -644,7 +645,8 @@ function storkAt(t: number): { x: number; y: number; s: number; flap: number; br
     a = 1 - sstep(B.gone - 0.4, B.gone, t);
   }
   const brake = sstep(B.hover - 0.6, B.hover, t) * (1 - sstep(B.letGo, B.letGo + 0.4, t)) * (t < B.back ? 1 : 0);
-  const flap = Math.sin(t * w(brake > 0.5 ? 6.5 : 4.2));
+  // (gliding beats and quick braking ones, blended by how hard it's braking, so the wings never jump)
+  const flap = lerp(Math.sin(t * w(4.2)), Math.sin(t * w(6.5)), brake);
   return { x, y, s: sc, flap, brake, tilt: -0.06 + brake * 0.2 - sstep(B.letGo, B.letGo + 0.6, t) * (t < B.back ? 0.25 : 0), on: a > 0.01, a };
 }
 
@@ -748,7 +750,7 @@ function stork(ctx: Ctx, t: number): void {
   ctx.scale(s.s, s.s);
   const ink = '#2a2a34';
   const span = 128;
-  const lift = s.brake > 0.5 ? 0.7 + s.flap * 0.45 : s.flap * 0.6;
+  const lift = lerp(s.flap * 0.6, 0.7 + s.flap * 0.45, s.brake);
   // the far wing
   ctx.save();
   ctx.translate(8, -6);
@@ -1010,9 +1012,6 @@ function pizzas(ctx: Ctx, P: Parts, t: number): void {
     }
   }
   // (at the loop's end the row is three again, in the same places: the start)
-  if (t < B.open0) {
-    // nothing more: three on the sill
-  }
 }
 
 /** Patty beside the row on the sill's end: a little hop of delight at the new one; the nudge of the end pizza indoors
@@ -1105,10 +1104,13 @@ function ripples(ctx: Ctx, t: number): void {
   }
 }
 
-function scene(ctx: Ctx, t: number): void {
+function scene(ctx: Ctx, t: number, still = false): void {
   const P = partsAt();
-  ripples(ctx, t);
-  ducks(ctx, t);
+  // (the still leaves the canal's passing life to the live card)
+  if (!still) {
+    ripples(ctx, t);
+    ducks(ctx, t);
+  }
   mate(ctx, t);
   const held = t < B.set || t >= B.back;
   if (!held) bundle(ctx, P, t);
@@ -1159,7 +1161,7 @@ function ducks(ctx: Ctx, t: number): void {
   }
 }
 
-/** The still: the stork hovering at the door, lowering the bundle onto the sill beside the three. */
+/** The still: the little one just out of the cloth beside the row, the stork flying off over the roofs. */
 const STILL_T = 3.62;
 
 export const HELPING_CARD: CardSceneSpec = {
@@ -1178,7 +1180,7 @@ export const HELPING_CARD: CardSceneSpec = {
     { id: 'house', depth: 0.55, box: { x: HOUSE.x0 - 4, y: HOUSE.top - 30, w: HOUSE.x1 - HOUSE.x0 + 50, h: QUAY - HOUSE.top + 32 }, draw: (ctx, r) => middleHouse(ctx, r) },
     { id: 'trees', depth: 0.45, box: { x: -120, y: 200, w: W + 240, h: QUAY - 196 }, draw: (ctx) => trees(ctx, rng(9)) },
     { id: 'near', depth: 0.3, box: { x: 0, y: 380, w: W, h: 120 }, draw: (ctx, r) => { boat(ctx, r); rowboat(ctx); } },
-    { id: 'moment', stillOnly: true, depth: 0.5, motion: 'sprite', box: { x: 0, y: 40, w: W, h: 400 }, draw: (ctx) => scene(ctx, STILL_T) },
+    { id: 'moment', stillOnly: true, depth: 0.5, motion: 'sprite', box: { x: 0, y: 40, w: W, h: 400 }, draw: (ctx) => scene(ctx, STILL_T, true) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.0, '#fff4e0', 0.03, { warm: '#ffd0a0', cool: '#6a8ac8', a: 0.1 }),

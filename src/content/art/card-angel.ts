@@ -8,9 +8,9 @@
 // up in the light; then it comes apart from the wingtips in, the leaves rain down, the pizza settles back into the
 // litter and the falling leaves cover the stain as the next foot's shadow comes over it.
 //
-// Far to near: the wood (depth 1: the light, the canopy, the far trunks in haze), the litter (0.7), the shafts (light),
-// the mid and near trunks with their roots, the mushrooms and the bracken (0.45), the near leaves (0.15); live: the
-// pizza, the foot, the angel's leaves, the gust (0.4).
+// Far to near: the wood, the litter, the shafts and the mid trunks with the mushrooms and the bracken (depth 0.85: the
+// light, the canopy, the far trunks in haze), the near trunk (0.5), the trunk at the card's edge (0.25), the near leaves
+// (0.15); live: the pizza, the foot, the angel's leaves, the gust (0.4).
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -613,7 +613,7 @@ function midWood(ctx: Ctx, r: R): void {
   bracken(ctx, r, 78, 402, 110, 4, 1);
 }
 
-/** A near trunk alone (its own depth for the tilt), with bracken at its foot. */
+/** A near trunk alone (its own depth for the tilt). */
 function nearTrunk(ctx: Ctx, r: R, i: number): void {
   const [x, base, wd, d] = NEAR_TRUNKS[i];
   trunk(ctx, r, x, base, wd, d, HAZE);
@@ -1214,7 +1214,9 @@ function leafAt(L: Leaf, p: Pose, t: number): { x: number; y: number; ang: numbe
     // falling: drifting down, swinging side to side, turning over
     const e = u * u * 0.4 + u * 0.6;
     const sway = Math.sin(u * 7 + L.ph) * 34 * (1 - u);
-    return { x: lerp(fx, L.lx, e) + sway, y: lerp(fy, L.ly, e), ang: fa + u * 5 + Math.sin(u * 7 + L.ph) * 0.8, s: lerp(1, 0.55, u), flipK: Math.cos(u * 9 + L.ph), a: 1, lit: 1 - u };
+    // (one that won't stay sinks into the litter on the same fade as those already lying, so none pops on landing)
+    const fa2 = L.stays ? 1 : 1 - sstep(B.land1 - 0.2, LOOP - 0.05, t);
+    return { x: lerp(fx, L.lx, e) + sway, y: lerp(fy, L.ly, e), ang: fa + u * 5 + Math.sin(u * 7 + L.ph) * 0.8, s: lerp(1, 0.55, u), flipK: Math.cos(u * 9 + L.ph), a: fa2, lit: 1 - u };
   }
   if (L.stays) return lie;
   const a = 1 - sstep(B.land1 - 0.2, LOOP - 0.05, t);
@@ -1405,13 +1407,12 @@ function angelGlow(ctx: Ctx, p: Pose): void {
 /** Its face over the leaves of its head: two closed eyes and a small smile, as the game draws a face (ink lines),
  *  and its halo's glow. */
 function face(ctx: Ctx, p: Pose): void {
-  const on = sstep(B.gather1 - 0.3, B.gather1 + 0.2, 0) + p.angel.on;
   if (p.angel.on < 0.3) return;
   const A = p.angel;
   const x = A.x + HEAD.x;
   const y = A.y + HEAD.y + 4;
   ctx.save();
-  ctx.globalAlpha = sat((p.angel.on - 0.3) / 0.5) * Math.min(1, on);
+  ctx.globalAlpha = sat((p.angel.on - 0.3) / 0.5);
   // its head round: lit from the sun behind on the upper left, its own shade on the lower right
   const hg = ctx.createRadialGradient(x - HEAD.r * 0.4, y - HEAD.r * 0.5, 2, x, y - 4, HEAD.r * 1.05);
   hg.addColorStop(0, rgba('#fff4c8', 0.35));

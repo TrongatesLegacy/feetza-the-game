@@ -508,7 +508,8 @@ function* puffballSteps(R0: number): Generator<void, HTMLCanvasElement> {
 
 /** The torn skin after the burst: the lower half of the ball split into ragged petals, dark spore mass inside. */
 function skinImg(R0: number): HTMLCanvasElement {
-  const S = Math.ceil(R0 * 2 + 8);
+  // (wider than the ball: its torn petals flop out past it)
+  const S = Math.ceil(R0 * 2.6 + 8);
   const [c, x] = makeCanvas(S, S);
   const cx = S / 2;
   const cy = S / 2;
@@ -632,7 +633,9 @@ function footAt(i: number, t: number): { x: number; y: number; rot: number; flip
   const f = FEET[i];
   const fly = sat((t - f.hit) / 0.8);
   const back = sat((t - 3.6 - i * 0.25) / 1.6);
-  const idle = Math.max(0, Math.sin(t * w(1.6) + i * 2)) * 9 * (fly === 0 || back === 1 ? 1 : 0);
+  // (its idle hops fade out as it's hit and back in after its last hop home, so it never jumps)
+  const idleOn = fly === 0 ? 1 : 1 - sat(fly * 8) + sstep(0.85, 1, back);
+  const idle = Math.max(0, Math.sin(t * w(1.6) + i * 2)) * 9 * Math.min(1, idleOn);
   let x = f.x;
   let y = f.y - idle;
   let rot = 0;
@@ -643,13 +646,11 @@ function footAt(i: number, t: number): { x: number; y: number; rot: number; flip
     const e = 1 - (1 - fly) * (1 - fly);
     x = f.x + f.away[0] * e;
     y = f.y + f.away[1] * e - Math.sin(Math.PI * fly) * (90 + f.w * 0.3);
-    if (f.spin) rot = f.spin * TAU * e;
-    else flipY = Math.cos(TAU * e * 0.5) * (fly < 1 ? 1 : 1);
+    rot = f.spin * TAU * e;
     if (fly >= 1) {
       // landed out there; a squash, then hops home
       const land = t - f.hit - 0.8;
       sq = land < 0.2 ? Math.sin((land / 0.2) * Math.PI) * 0.1 : 0;
-      flipY = f.spin ? 1 : -1 + 2 * sstep(0, 0.25, land);
       const hb = back;
       if (hb > 0) {
         const hops = 3;
@@ -705,8 +706,9 @@ function ballAt(ctx: Ctx, P: Parts, p: Pose, t: number): void {
   if (pop > 0) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, pop * 1.6);
-    const sx = 1.06 + (1 - pop) * 0.3;
-    const sy = 0.42 + 0.48 * pop * pop;
+    // (from the squash under his foot: a split-second swell as it bursts, then the slump)
+    const sx = lerp(1.36, 1.25, pop);
+    const sy = lerp(0.42, 0.62, pop) + 0.22 * Math.sin(Math.PI * sat((1 - pop) / 0.5));
     const S = P.ball.width;
     ctx.drawImage(P.ball, BALL.x - (S / 2) * sx, foot - S * sy + 4 * sy, S * sx, S * sy);
     // its split: a dark ragged tear across its top, spores welling out

@@ -678,8 +678,10 @@ const partsC = C.slot<Parts>();
 /** The pizza flat (sliding on the salt), painted at the biggest it's drawn. */
 const FLAT_W = 150;
 
-function* partsSteps(): Generator<void, Parts> {
-  if (partsC.v) return partsC.v;
+/** Each row's pizza face (the machine's still needs only these: kept apart from the live parts). */
+const facesC = C.slot<HTMLCanvasElement[]>();
+function* facesSteps(): Generator<void, HTMLCanvasElement[]> {
+  if (facesC.v) return facesC.v;
   const faces: HTMLCanvasElement[] = [];
   for (const kind of KINDS) {
     yield* reliefTopSteps(kind);
@@ -697,6 +699,19 @@ function* partsSteps(): Generator<void, Parts> {
     fx.fillRect(0, 0, fs, fs);
     faces.push(face);
   }
+  return (facesC.v = faces);
+}
+function facesAt(): HTMLCanvasElement[] {
+  if (facesC.v) return facesC.v;
+  const g = facesSteps();
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+
+function* partsSteps(): Generator<void, Parts> {
+  if (partsC.v) return partsC.v;
+  const faces = yield* facesSteps();
   const [flat, lx] = makeCanvas(FLAT_W + 10, Math.round(FLAT_W * 0.5));
   pizzaSolid(lx, 'pepperoni', flat.width / 2, flat.height / 2 - 2, FLAT_W, 0.4, { thick: 0.06 });
   // the night's cold light over it, the machine's white on its far rim
@@ -735,7 +750,7 @@ const B = {
 const SLIDE = 8.6;
 
 /** Where a sliding pizza is at an age (from the tray out across the salt towards us and away past the left edge). */
-function slideAt(age: number): { x: number; y: number; s: number; sq: number; spin: number; a: number } | null {
+function slideAt(age: number): { x: number; y: number; s: number; sq: number; a: number } | null {
   if (age < 0 || age > SLIDE) return null;
   const u = age / SLIDE;
   // (constant speed over the ground: its nearness grows evenly; out of the tray it's quicker, then glides)
@@ -743,7 +758,7 @@ function slideAt(age: number): { x: number; y: number; s: number; sq: number; sp
   const d = lerp(1 / MZ, 0.44, e);
   const x = lerp((TRAY.x0 + TRAY.x1) / 2, -100, e ** 1.1);
   const y = HZ + (H - HZ) * d + 4 + Math.sin(Math.PI * e) * 26;
-  return { x, y, s: d * MZ, sq: Math.min(0.62, 0.34 + d * 0.4), spin: age * 0.35, a: Math.min(1, age * 6) };
+  return { x, y, s: d * MZ, sq: Math.min(0.62, 0.34 + d * 0.4), a: Math.min(1, age * 6) };
 }
 
 interface Pose {
@@ -1019,7 +1034,7 @@ const STILL_T = 3.0;
 /** The machine with its glass and pizzas (the turning coil left out), painted once for the live code. */
 function machineAll(ctx: Ctx, r: R): void {
   machine(ctx, r);
-  interior(ctx, partsAt(), true);
+  interior(ctx, { faces: facesAt() }, true);
 }
 
 export const BOTTOMLESS_CARD: CardSceneSpec = {
@@ -1035,7 +1050,7 @@ export const BOTTOMLESS_CARD: CardSceneSpec = {
     { id: 'sky', depth: 0.85, box: { x: 0, y: 0, w: W, h: HZ + 4 }, draw: (ctx, r) => sky(ctx, r) },
     { id: 'salt', depth: 0.85, box: { x: 0, y: HZ, w: W, h: H - HZ }, draw: (ctx, r) => salt(ctx, r) },
     { id: 'machine', depth: 0.5, motion: 'sprite', box: { x: M.x0 - M.side - 4, y: M.top - 4, w: M.x1 - M.x0 + M.side + 10, h: M.base - M.top + 18 }, draw: (ctx, r) => machineAll(ctx, r) },
-    { id: 'moment', stillOnly: true, depth: 0.5, motion: 'sprite', box: { x: 0, y: 60, w: W, h: 420 }, draw: (ctx) => scene(ctx, STILL_T) },
+    { id: 'moment', stillOnly: true, depth: 0.5, motion: 'sprite', box: { x: 0, y: 60, w: W, h: 540 }, draw: (ctx) => scene(ctx, STILL_T) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'full' }, 0.0, '#c8d8ff', 0.04, { warm: '#ffb080', cool: '#3a4a8a', a: 0.12 }),
