@@ -844,11 +844,8 @@ function sheet(ctx: Ctx, li: number, u0: number, u1: number, col: string, t: num
   ctx.save();
   ctx.beginPath();
   path(ctx);
-  const g = ctx.createLinearGradient(top[0][0], 0, top[n][0], 0);
-  g.addColorStop(0, col);
-  g.addColorStop(0.5, shade(col, 0.1));
-  g.addColorStop(1, shade(col, -0.15));
-  ctx.fillStyle = g;
+  // (a flat fill and a shaded strip down its far side: no gradient made a frame)
+  ctx.fillStyle = col;
   ctx.fill();
   ctx.strokeStyle = rgba(INK, 0.7);
   ctx.lineWidth = 1;
@@ -861,7 +858,9 @@ function sheet(ctx: Ctx, li: number, u0: number, u1: number, col: string, t: num
     ctx.fillStyle = rgba('#3a3a6a', 0.1);
     ctx.fillRect(x - 3, 0, 6, H);
   }
-  // the sun through it
+  // its far side in shade, the sun through it
+  ctx.fillStyle = rgba('#3a3a6a', 0.12);
+  ctx.fillRect((top[0][0] + top[n][0]) / 2, 0, W, H);
   ctx.fillStyle = rgba('#fff8e0', 0.2);
   ctx.fillRect(0, 0, W, H);
   ctx.restore();

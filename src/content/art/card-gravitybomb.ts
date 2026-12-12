@@ -425,20 +425,17 @@ function dryersLive(ctx: Ctx, t: number): void {
       if (c === BOMB_COL && ri === BOMB_ROW) continue;
       const cx = DRYER.x0 + c * DRYER.w;
       const cy = cy0 + 4;
-      ctx.save();
+      // (cheap a frame: a flat fill and a cached glow for the drum's light, no clip: the washing stays inside the glass)
+      ctx.fillStyle = '#d8682a';
       ctx.beginPath();
       ctx.arc(cx, cy, DRYER.r, 0, TAU);
-      ctx.clip();
-      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, DRYER.r);
-      g.addColorStop(0, '#ffc070');
-      g.addColorStop(1, '#c8501a');
-      ctx.fillStyle = g;
-      ctx.fillRect(cx - DRYER.r, cy - DRYER.r, DRYER.r * 2, DRYER.r * 2);
+      ctx.fill();
+      glowFast(ctx, cx, cy, DRYER.r * 0.95, '#ffd890', 0.8);
       // the washing: blobs going round (weightless, it drifts to the middle and hangs)
       const spin = t * w(1 + ((c + ri) % 3)) + c * 1.7 + ri;
       for (let k = 0; k < 5; k++) {
         const a = spin + (k / 5) * TAU;
-        const d = DRYER.r * lerp(0.6, 0.25, fl.up);
+        const d = DRYER.r * lerp(0.5, 0.25, fl.up);
         ctx.fillStyle = ['#f4f0e8', '#3a6ae8', '#e8402a', '#ffd040', '#8a5ae8'][(k + c) % 5];
         ctx.beginPath();
         ctx.ellipse(cx + Math.cos(a) * d, cy + Math.sin(a) * d + (1 - fl.up) * 8, 11, 7, a, 0, TAU);
@@ -449,7 +446,6 @@ function dryersLive(ctx: Ctx, t: number): void {
       ctx.beginPath();
       ctx.ellipse(cx - 10, cy - 12, 12, 6, -0.6, 0, TAU);
       ctx.fill();
-      ctx.restore();
       glowFast(ctx, cx, cy, 44, '#ff9a3a', 0.25 + 0.05 * Math.sin(t * w(4) + c));
     }
   }
