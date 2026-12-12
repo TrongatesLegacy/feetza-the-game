@@ -241,6 +241,14 @@ async function run(): Promise<Record<string, unknown>> {
     ['strip 65×54', 'strip', 65, 54],
     ['banner 216×100', 'strip', 216, 100],
     ['chip 64', 'chip', 64, 64],
+    // (a window card's shop window at its narrowest, usual and widest: a scrolling row, a shop of four, a wide card)
+    ...(spec.frame === 'window'
+      ? ([
+          ['window 137×105 (a shop row, 1.3:1)', 'window', 137, 105],
+          ['window 190×118 (a shop of four, 1.6:1)', 'window', 190, 118],
+          ['window 283×118 (a wide card, 2.4:1)', 'window', 283, 118],
+        ] as [string, CardArtMode, number, number][])
+      : []),
     ...(spec.frame === 'full'
       ? ([
           ['row fill 619×41 (phone)', 'fill', 619, 41],
