@@ -15,12 +15,10 @@ import { dizzy } from '../../art/scene/fx';
 import { type R, glowFast, groundShadow } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, litFootSteps } from '../../art/scene/litFoot';
 import { surface } from '../../art/scene/paint';
-import { type Form, sculpt } from '../../art/scene/sculpt';
 import { texture } from '../../art/scene/texture';
 import { type Ground, groundX, groundY, wideSky } from '../../art/scene/world';
 import { STANCES } from '../../art/style/figure';
-import { fbm } from '../../art/style/kit';
-import { type Ctx, rgba, rng } from '../../art/util';
+import { type Ctx, makeCanvas, rgba, rng, shade } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
 const C = cardCache('handofdough');
@@ -695,141 +693,187 @@ const bulbYs = (): number[] => Array.from({ length: BULBS }, (_, i) => T_BASE - 
 
 // ——— the fist ———
 
-/** The fist of dough, carved (sculpt.ts): a hammer-fist seen from the front, its four curled fingers stacked (the
- *  index on top, the little one at the foot) with the creases between them, the knuckles proud on the right, the
- *  thumb laid across the top, the wrist and the forearm going up and away to the top left out of the card; kneaded
- *  dough, floured on what faces the sky, lit gold by the dusk from the left and warm from the striker's lamps. Its base
- *  (where it meets the pad) at the sculpt's origin. */
-function fistForms(): Form[] {
-  const f: Form[] = [
-    // the hand's mass behind the fingers
-    { a: [-0.01, 0.12], r: 0.095, ry: 0.11, w: -0.01, rz: 0.07 },
-  ];
-  const rows: [number, number, number][] = [
-    [0.172, 0.03, 0.074],
-    [0.118, 0.031, 0.08],
-    [0.066, 0.029, 0.076],
-    [0.022, 0.024, 0.064],
-  ];
-  for (const [v, rr, len] of rows) {
-    f.push({ a: [-0.07, v + 0.004], b: [len, v], r: rr * 0.92, r1: rr, w: 0.05, w1: 0.06, blend: 0.012 });
-    // its knuckle, proud at the right
-    f.push({ a: [len + 0.006, v + 0.002], r: rr * 1.05, w: 0.055, blend: 0.014 });
-  }
-  // the creases between the fingers
-  for (const v of [0.145, 0.092, 0.044]) f.push({ a: [-0.06, v], b: [0.09, v - 0.002], r: 0.004, cut: 0.016 });
-  // the thumb across the top of the index finger, its tip and its nail's bed
-  f.push({ a: [-0.1, 0.175], b: [0.04, 0.205], r: 0.032, r1: 0.027, w: 0.095, blend: 0.028 });
-  f.push({ a: [0.046, 0.203], r: 0.029, ry: 0.024, w: 0.1, blend: 0.01 });
-  // (the crease under the thumb, where it lies on the index finger)
-  f.push({ a: [-0.08, 0.157], b: [0.05, 0.183], r: 0.007, cut: 0.005 });
-  // the wrist and the forearm, up and away to the top left: a rope of dough, not an arm (no muscle, no taper: it
-  // thickens where it sags and pinches where it's been stretched)
-  f.push({ a: [-0.04, 0.2], b: [-0.17, 0.36], r: 0.07, r1: 0.066, w: -0.01, blend: 0.04 });
-  f.push({ a: [-0.17, 0.36], b: [-0.42, 0.62], r: 0.068, r1: 0.09, w: -0.02, blend: 0.03, bulge: [0.55, 0.016] });
-  // lumps where it was worked unevenly, proud of its edges
-  for (const [s0, side, rr] of [
-    [0.16, 1, 0.026],
-    [0.3, -1, 0.03],
-    [0.44, 1, 0.024],
-    [0.52, -1, 0.026],
-  ] as [number, number, number][]) {
-    f.push({ a: [-0.04 + AX[0] * s0 + PX[0] * side * 0.062, 0.2 + AX[1] * s0 + PX[1] * side * 0.062], r: rr, w: -0.015, blend: 0.025 });
-  }
-  // the give: a heavy belly of dough sagging under the forearm
-  f.push({ a: [-0.252, 0.34], r: 0.04, ry: 0.05, rot: 0.5, w: -0.01, blend: 0.035 });
-  return f;
-}
-
-/** The forearm's axis (from the wrist up and away) and across it, in the sculpt's frame. */
-const AX: [number, number] = [-0.671, 0.742];
-const PX: [number, number] = [0.742, 0.671];
-
-/** Kneaded dough worked into the carving (m): soft lumps all over; on the forearm, fine striations along it where it
- *  was stretched, and ridges across it where it was folded over on itself, each with the crease beside it. */
-function doughRelief(u: number, v: number): number {
-  let h = (fbm(u * 26, v * 26, 3, 7) - 0.5) * 0.009 + (fbm(u * 60, v * 60, 2, 9) - 0.5) * 0.004;
-  if (v < 0.22) {
-    // (the fist: lumpier, worked in the hand; a fold or two pressed across its fingers)
-    h += (fbm(u * 40, v * 40, 3, 15) - 0.5) * 0.008;
-    for (const f of [0.05, 0.13]) {
-      const d = v - f - (fbm(u * 9, f * 10, 2, 5) - 0.5) * 0.03;
-      h -= Math.exp(-(d * d) / 0.00003) * 0.0025 * sat((u + 0.05) / 0.04);
-    }
-  }
-  if (v > 0.17) {
-    const s0 = (u + 0.04) * AX[0] + (v - 0.2) * AX[1];
-    const p0 = (u + 0.04) * PX[0] + (v - 0.2) * PX[1];
-    const wob = (fbm(s0 * 6, p0 * 6, 2, 11) - 0.5) * 0.05;
-    // (the striations broken: they show only in patches, where it was pulled thin)
-    const patch = sat((fbm(s0 * 8 + 3, p0 * 8, 2, 13) - 0.5) * 4);
-    h -= Math.pow(Math.abs(Math.sin((p0 + wob) * 120)), 4) * 0.0007 * patch * sat((s0 - 0.03) / 0.08);
-    for (const f of [0.14, 0.34]) {
-      const d = s0 - f - (fbm(p0 * 5, f * 10, 2, 3) - 0.5) * 0.12;
-      h += Math.exp(-(d * d) / 0.0009) * 0.003 - Math.exp(-((d + 0.02) ** 2) / 0.00008) * 0.0025;
-    }
-  }
-  return h;
-}
-
+/** The fist of dough, drawn as the game draws its feet: a cartoon thing, one chunky outlined silhouette shaded round
+ *  with one light (the dusk from the upper left), not a human hand. A puffy mitten of raw dough in a hammer-fist: four
+ *  fat finger rolls stacked on its front with soft creases, a stubby thumb laid over the top, a pinched-off puff of
+ *  dough where a wrist would be (no arm: it comes down out of the sky on its own, trailing a wisp of flour), flour
+ *  dusted over its top, a few air pits. Painted once; its base (where it meets the pad) at (FIST.x, FIST.y). */
+const DOUGH = { hi: '#f8e4b4', body: '#e6c286', mid: '#cc9e5e', lo: '#94622e', ink: '#5a3618' };
 const fistC = C.slot<{ canvas: HTMLCanvasElement; box: { x: number; y: number; w: number; h: number } }>();
 function fistImg(): { canvas: HTMLCanvasElement; box: { x: number; y: number; w: number; h: number } } {
   if (fistC.v) return fistC.v;
-  const seed = 91;
-  const albedo = (u: number, v: number): [number, number, number] => {
-    // dough with a floury bloom where it faces up, a darker kneaded fold here and there
-    // (raw dough: pale cream, a yellower cast where it's thick, white bloom where the flour lies)
-    const n = fbm(u * 14, v * 14, 3, seed);
-    const fl = sat((n - 0.45) * 2.4) * 0.85;
-    const y = (fbm(u * 5, v * 5, 2, seed + 4) - 0.5) * 0.08;
-    return [lerp(0.97, 1, fl), lerp(0.9 - y, 0.98, fl), lerp(0.72 - y * 2, 0.93, fl)];
-  };
-  const carved = sculpt(fistForms(), {
-    k: FIST.k,
-    x: FIST.x,
-    y: FIST.y,
-    lamps: [
-      { dir: [-0.75, -0.35, 0.55], col: [1.1, 0.88, 0.66], wrap: 0.3 },
-      { at: [TX, 300, 120], col: [0.5, 0.42, 0.3], reach: 300, wrap: 0.3 },
-      { dir: [0.2, -0.9, 0.3], col: [0.22, 0.2, 0.36], wrap: 0.4 },
-    ],
-    ambient: [0.1, 0.07, 0.09],
-    stone: [0.92, 0.78, 0.56],
-    albedo,
-    seed,
-    ink: 0.22,
-    ao: 1.3,
-    grain: 0.3,
-    pits: 0.22,
-    sheen: 0.035,
-    gloss: 5,
-    relief: (u, v) => doughRelief(u, v),
-  });
-  // flour dusted over it, thicker on what faces up, a few dimples where the knuckles pressed it
-  const x = carved.canvas.getContext('2d')!;
-  const r = rng(seed + 3);
-  x.save();
-  x.globalCompositeOperation = 'source-atop';
-  for (let i = 0; i < 26; i++) {
-    // soft drifts of flour lying on the top of the forearm and the knuckles
-    const px = r() * carved.canvas.width;
-    const py = r() ** 1.3 * carved.canvas.height * 0.8;
-    const g = x.createRadialGradient(px, py, 0, px, py, 8 + r() * 16);
-    g.addColorStop(0, rgba('#fffcf4', 0.4 + r() * 0.2));
-    g.addColorStop(1, rgba('#fffcf4', 0));
+  const box = { x: FIST.x - 92, y: FIST.y - 200, w: 184, h: 206 };
+  const k = 2;
+  const [c, x] = makeCanvas(box.w * k, box.h * k);
+  x.scale(k, k);
+  x.translate(FIST.x - box.x, FIST.y - box.y);
+  const r = rng(91);
+  const LINE = 2.6;
+  /** A dough form: its path filled with the dough shaded round (light from the upper left), a rim of warm dusk on
+   *  its right, its outline. */
+  const form = (path: Path2D, bx: number, by: number, bw: number, bh: number, tone = 0) => {
+    const g = x.createRadialGradient(bx + bw * 0.32, by + bh * 0.28, 1, bx + bw * 0.5, by + bh * 0.55, Math.max(bw, bh) * 0.75);
+    g.addColorStop(0, DOUGH.hi);
+    g.addColorStop(0.35, shadeHex(DOUGH.body, tone));
+    g.addColorStop(0.8, shadeHex(DOUGH.mid, tone));
+    g.addColorStop(1, shadeHex(DOUGH.lo, tone));
     x.fillStyle = g;
-    x.fillRect(px - 26, py - 26, 52, 52);
-  }
-  for (let i = 0; i < 1300; i++) {
-    const px = r() * carved.canvas.width;
-    const py = r() ** 1.5 * carved.canvas.height;
-    x.fillStyle = rgba('#fffaf0', 0.12 + r() * 0.3);
-    x.fillRect(px, py, 0.8 + r(), 0.8 + r());
+    x.fill(path);
+    x.save();
+    x.clip(path);
+    // the striker's lamps warm on its right edge, the sky's violet under it
+    const rg = x.createLinearGradient(bx + bw * 0.6, 0, bx + bw, 0);
+    rg.addColorStop(0, rgba('#ffb060', 0));
+    rg.addColorStop(1, rgba('#ffb060', 0.35));
+    x.fillStyle = rg;
+    x.fillRect(bx, by, bw, bh);
+    const ug = x.createLinearGradient(0, by + bh * 0.6, 0, by + bh);
+    ug.addColorStop(0, rgba('#6a4a7a', 0));
+    ug.addColorStop(1, rgba('#6a4a7a', 0.25));
+    x.fillStyle = ug;
+    x.fillRect(bx, by, bw, bh);
+    x.restore();
+    x.strokeStyle = DOUGH.ink;
+    x.lineWidth = LINE;
+    x.lineJoin = 'round';
+    x.stroke(path);
+  };
+  // (every edge a little lumpy: worked dough, never a clean glove)
+  const lumpy = (pts: [number, number][], amt: number, sd: number) => {
+    const p = new Path2D();
+    const n = pts.length;
+    for (let i = 0; i <= n; i++) {
+      const [px, py] = pts[i % n];
+      const [qx, qy] = pts[(i + 1) % n];
+      const nx = qy - py;
+      const ny = -(qx - px);
+      const l = Math.hypot(nx, ny) || 1;
+      const d = (Math.sin(i * 1.7 + sd) * 0.6 + Math.sin(i * 0.53 + sd * 3) * 0.4) * amt;
+      const mx = (px + qx) / 2 + (nx / l) * d;
+      const my = (py + qy) / 2 + (ny / l) * d;
+      if (i === 0) p.moveTo(mx, my);
+      else p.quadraticCurveTo(px, py, mx, my);
+    }
+    p.closePath();
+    return p;
+  };
+  // the wrist's puff, pinched off, and the wisp of flour it trails up and away to the upper left
+  x.save();
+  x.globalAlpha = 0.5;
+  for (let i = 0; i < 26; i++) {
+    const t = i / 26;
+    x.fillStyle = rgba('#fff8e8', 0.5 * (1 - t));
+    x.beginPath();
+    x.arc(-58 - t * 40 + Math.sin(t * 9) * 4, -150 - t * 50, 7 - t * 4, 0, TAU);
+    x.fill();
   }
   x.restore();
-  fistC.v = carved;
+  const puffPts: [number, number][] = [];
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * TAU;
+    puffPts.push([-40 + Math.cos(a) * 34 * Math.cos(-0.5) - Math.sin(a) * 22 * Math.sin(-0.5), -138 + Math.cos(a) * 34 * Math.sin(-0.5) + Math.sin(a) * 22 * Math.cos(-0.5)]);
+  }
+  const puff = lumpy(puffPts, 2.5, 3);
+  form(puff, -74, -160, 68, 44, -0.04);
+  // the fist: one soft lumpy mass (a ball of dough pressed into a fist), its thumb a lobe along its top, its
+  // bottom sagging out over the pad
+  const backPts: [number, number][] = [];
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * TAU;
+    const sx = Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), 0.55);
+    const sy = Math.sign(Math.sin(a)) * Math.pow(Math.abs(Math.sin(a)), 0.6);
+    let px = 0 + sx * 76;
+    let py = -66 + sy * 64;
+    if (sy > 0) px *= 1 + sy * 0.1;
+    // (the thumb's lobe swelling up off the top towards the front)
+    if (sy < -0.5 && sx > -0.3) py -= Math.sin(((sx + 0.3) / 1.3) * Math.PI) * 9;
+    // (the four fingers' ends bulging out along its front edge: knuckles)
+    if (sx > 0.6) px += Math.abs(Math.sin(((py + 134) / 132) * Math.PI * 4)) * 9 * (sx - 0.6) * 2.5;
+    backPts.push([px, py]);
+  }
+  const back = lumpy(backPts, 2.6, 7);
+  form(back, -80, -140, 160, 142);
+  // the fingers: soft grooves pressed across its front (shade above each, a lit lip below), knuckle bumps lit
+  for (const [gy, x0, x1] of [
+    [-92, -20, 72],
+    [-62, -24, 74],
+    [-32, -22, 70],
+  ] as [number, number, number][]) {
+    x.strokeStyle = rgba(DOUGH.ink, 0.55);
+    x.lineWidth = 2.2;
+    x.beginPath();
+    x.moveTo(x0, gy + 2);
+    x.quadraticCurveTo((x0 + x1) / 2, gy - 3, x1, gy + 1);
+    x.stroke();
+    x.strokeStyle = rgba(DOUGH.hi, 0.7);
+    x.lineWidth = 1.4;
+    x.beginPath();
+    x.moveTo(x0 + 4, gy + 4.5);
+    x.quadraticCurveTo((x0 + x1) / 2, gy, x1 - 4, gy + 3.5);
+    x.stroke();
+  }
+  for (const ky of [-106, -77, -47, -18]) {
+    x.fillStyle = rgba(DOUGH.hi, 0.5);
+    x.beginPath();
+    x.ellipse(58, ky, 9, 6, 0, 0, TAU);
+    x.fill();
+  }
+  // the thumb's crease along the top, its tip
+  x.strokeStyle = rgba(DOUGH.ink, 0.5);
+  x.lineWidth = 2;
+  x.beginPath();
+  x.moveTo(-58, -112);
+  x.quadraticCurveTo(-10, -104, 36, -116);
+  x.stroke();
+  // a fold where the dough was pressed over, on its back
+  x.strokeStyle = rgba(DOUGH.ink, 0.4);
+  x.lineWidth = 1.6;
+  x.beginPath();
+  x.arc(-56, -60, 18, -1.2, 1.4);
+  x.stroke();
+  // flour lying thick on its top: soft white drifts
+  for (const [fx, fy, fr] of [
+    [-20, -124, 30],
+    [30, -122, 20],
+    [-60, -100, 16],
+  ] as [number, number, number][]) {
+    const fg = x.createRadialGradient(fx, fy, 0, fx, fy, fr);
+    fg.addColorStop(0, rgba('#fffdf4', 0.75));
+    fg.addColorStop(1, rgba('#fffdf4', 0));
+    x.save();
+    x.clip(back);
+    x.fillStyle = fg;
+    x.fillRect(fx - fr, fy - fr, fr * 2, fr * 2);
+    x.restore();
+  }
+  // flour dusted over the tops, thicker on the thumb and the top roll; air pits; a fingerprint of flour
+  x.save();
+  x.clip(back);
+  x.restore();
+  for (let i = 0; i < 260; i++) {
+    const px = -80 + r() * 160;
+    const py = -150 + r() ** 1.8 * 150;
+    x.fillStyle = rgba('#fffdf6', 0.25 + r() * 0.45);
+    x.fillRect(px, py, 1 + r() * 1.2, 1 + r() * 1.2);
+  }
+  for (let i = 0; i < 22; i++) {
+    const px = -60 + r() * 120;
+    const py = -120 + r() * 110;
+    x.fillStyle = rgba(DOUGH.lo, 0.5);
+    x.beginPath();
+    x.arc(px, py, 0.8 + r() * 1.2, 0, TAU);
+    x.fill();
+  }
+  // a hot highlight on the top of the thumb and the top roll
+  x.fillStyle = rgba('#ffffff', 0.55);
+  x.beginPath();
+  x.ellipse(-30, -124, 16, 3.5, -0.1, 0, TAU);
+  x.ellipse(-10, -110, 12, 2.5, 0, 0, TAU);
+  x.fill();
+  fistC.v = { canvas: c, box };
   return fistC.v;
 }
+const shadeHex = (col: string, t: number) => (t === 0 ? col : shade(col, t));
 
 // ——— Baby on the puck, the bell ———
 
@@ -944,19 +988,28 @@ function bell(ctx: Ctx, x: number, y: number, rot: number, a = 1): void {
 /** The fist's place at t: winding up from rest (up and back, squashed tall), the slam down (stretched), the hit (a
  *  squash wide), the settle; resting on the pad after, kneading. [dx, dy, sx, sy] about its base. */
 function fistAt(t: number): [number, number, number, number] {
-  const up = sstep(0.1, 0.75, t) * (1 - sstep(0.82, SLAM, t));
-  const dy = -230 * up + (t > SLAM - 0.02 && t < SLAM + 0.25 ? Math.sin(((t - SLAM) / 0.25) * Math.PI) * 6 : 0);
-  const dx = -60 * up;
-  // (stretched as it falls, squashed wide on the hit, a spring after)
+  // (out of the sky: down to its wind-up over the pad, the slam; it rests and kneads, then hauls itself off the pad
+  // and back up out of the card, leaving the striker to the puck and the bell)
+  const come = sstep(0, 0.78, t);
+  const leave = sstep(LIFT0, LIFT1, t);
+  const hang = (1 - come) + leave;
+  const up = (1 - sstep(0.82, SLAM, t)) * (t < SLAM ? 1 : 0);
+  let dy = -230 * up - 560 * hang * hang;
+  if (t > SLAM - 0.02 && t < SLAM + 0.25) dy += Math.sin(((t - SLAM) / 0.25) * Math.PI) * 6;
+  const dx = -60 * Math.max(up, leave);
+  // (stretched as it falls, squashed wide on the hit, a spring after; stretched tall as it pulls off the pad)
   const fall = t > 0.82 && t < SLAM ? (t - 0.82) / (SLAM - 0.82) : 0;
-  const hit = t >= SLAM ? Math.exp(-(t - SLAM) * 6) * Math.cos((t - SLAM) * 18) : 0;
+  const hit = t >= SLAM && t < LIFT0 + 0.5 ? Math.exp(-(t - SLAM) * 6) * Math.cos((t - SLAM) * 18) : 0;
   // (resting on the pad it squeezes, twice, as dough being worked)
-  // (dough has give: it stretches long as it's hauled up and falls, splats wide on the hit and wobbles back)
-  const knead = Math.sin(sstep(2.6, 6.2, t) * Math.PI * 4) * 0.04 * (1 - sstep(5.8, 6.2, t));
-  const sy = 1 + fall * 0.14 - hit * 0.2 + up * 0.08 - knead;
-  const sx = 1 - fall * 0.07 + hit * 0.16 + knead;
+  const knead = Math.sin(sstep(1.3, LIFT0, t) * Math.PI * 4) * 0.04;
+  const pull = t > LIFT0 - 0.1 && t < LIFT0 + 0.35 ? Math.sin(((t - LIFT0 + 0.1) / 0.45) * Math.PI) * 0.16 : 0;
+  const sy = 1 + fall * 0.14 - hit * 0.2 + up * 0.06 - knead + pull;
+  const sx = 1 - fall * 0.07 + hit * 0.16 + knead - pull * 0.4;
   return [dx, dy, sx, sy];
 }
+/** When the fist hauls itself off the pad and away. */
+const LIFT0 = 2.4;
+const LIFT1 = 3.1;
 
 /** The puck's height (y of its middle) and speed at t: rockets up from the slam, rings at RING, falls home, bounces. */
 function puckAt(t: number): { y: number; blur: number } {
@@ -1134,7 +1187,7 @@ function towerGlow(ctx: Ctx, t: number): void {
 /** As the fist lifts off the pad to wind up, the dough sticks: a strand stretches from the pad up to its base,
  *  thinning, sagging, and snaps, its two ends springing back as blobs. */
 function doughStrand(ctx: Ctx, t: number): void {
-  const k = (t - 0.12) / 0.42;
+  const k = (t - LIFT0 + 0.05) / 0.5;
   if (k <= 0 || k >= 1) return;
   const [dx, dy, sx] = fistAt(t);
   const bx = FIST.x + dx + 6 * sx;
@@ -1144,7 +1197,7 @@ function doughStrand(ctx: Ctx, t: number): void {
   ctx.save();
   if (k < 0.7) {
     // (stretching: thick at the ends, thin and sagging in the middle)
-    const th = lerp(22, 4.5, k / 0.7);
+    const th = lerp(30, 6, k / 0.7);
     const mx = (bx + px) / 2 + 6;
     const my = (by + py) / 2 + 10 * (k / 0.7);
     const band = (w0: number, col: string) => {
@@ -1256,7 +1309,7 @@ export const HAND_OF_DOUGH_CARD: CardSceneSpec = {
       id: 'fist',
       depth: 0.25,
       motion: 'sprite',
-      box: { x: -110, y: 0, w: 420, h: 440 },
+      box: { x: 100, y: 190, w: 230, h: 240 },
       draw(ctx) {
         const f = fistImg();
         groundShadow(ctx, FIST.x + 10, PAD.y + 4, 70, 9, 0.5, '#1a0a08');
