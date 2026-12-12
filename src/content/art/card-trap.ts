@@ -616,7 +616,7 @@ function airLight(ctx: Ctx, t: number): void {
   ctx.fill();
   for (let i = 0; i < 10; i++) {
     const x = 160 + hash(i) * 220 + Math.sin(t * w(0.4) + i) * 10;
-    const y = 120 + hash(i + 3) * 120 - ((t * 6 + i * 12) % 40);
+    const y = 120 + hash(i + 3) * 120 - ((t * 5 + i * 12) % 40);
     ctx.fillStyle = rgba('#c8d8ff', 0.4 * Math.max(0, Math.sin(t * w(0.6) + i)));
     ctx.fillRect(x, y, 1.2, 1.2);
   }
