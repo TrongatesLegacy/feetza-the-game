@@ -1556,13 +1556,16 @@ function* prepareAll(): Generator<void> {
     yield* footSteps(i, 'rest');
     yield* footSteps(i, 'stomp');
   }
+  yield;
   pieImg();
   yield;
   ghostImg();
+  yield;
   // (the robes' scratch, at the near robes' size, so a frame never has to make it)
   // (the biggest robe's box at a texel a unit, as the card is drawn at full size; a bigger draw grows it once)
   const big = Math.max(...CULT.map((c) => c.w));
   if (!scratch.v) scratch.v = makeCanvas(Math.ceil(big * 2.1), Math.ceil(big * 2));
+  yield;
   glyphsOf();
   emberList();
   CULT.forEach(tearsOf);
