@@ -1011,8 +1011,8 @@ function fistAt(t: number): [number, number, number, number] {
 const LIFT0 = 2.4;
 const LIFT1 = 3.1;
 /** When it comes back down out of the sky to hover over the pad, wound up. */
-const BACK0 = 5.2;
-const BACK1 = 7.4;
+const BACK0 = 3.9;
+const BACK1 = 5.9;
 
 /** The puck's height (y of its middle) and speed at t: rockets up from the slam, rings at RING, falls home, bounces. */
 function puckAt(t: number): { y: number; blur: number } {
