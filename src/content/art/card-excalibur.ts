@@ -37,8 +37,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The moon, high on the left. */
 const MOON = { x: 150, y: 112, r: 50 };
-/** The grove's floor: where the near stalks stand (their feet) and the ground's horizon. */
-const FLOOR = 430;
+/** The grove floor's horizon. */
 const HZ = 330;
 /** The cut: a straight line through the pizza at its height, from upper right to lower left. */
 const CUT = { x0: 560, y0: 118, x1: 0, y1: 296 };
@@ -50,8 +49,6 @@ PZ.y = cutY(PZ.x);
 const TONY = { x: 136, y: 410, w: 146 };
 /** The scabbard hung on a stalk at his side. */
 const SCAB = { x: 50, y: 250 };
-const SKY = '#0c1a22';
-const MOONLIGHT = '#bfe8dc';
 
 // ——— the sky, the moon, the far grove ———
 
@@ -846,8 +843,6 @@ export const EXCALIBUR_CARD: CardSceneSpec = {
   grade: cardGrade({ frame: 'full' }, 0.0, '#c8f0e8', 0.05, { warm: '#e8ffd8', cool: '#1a3a5a', a: 0.12 }),
   shade: cardVignette({ frame: 'full' }, 0.45, '#020806', 0.5),
 };
-void SKY;
-void MOONLIGHT;
 
 registerCardScene(EXCALIBUR_CARD, (k) => {
   const moment = k.sprite('moment');
