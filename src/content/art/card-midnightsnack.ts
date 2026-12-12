@@ -890,7 +890,7 @@ export const MIDNIGHTSNACK_CARD: CardSceneSpec = {
   frame: 'window',
   motion: 'moving',
   focus: { x: 300, y: 140, r: 100 },
-  budget: 2.5 * 1048576,
+  budget: 2.25 * 1048576,
   layers: [
     { id: 'sky', draw: (ctx, r) => sky(ctx, r) },
     { id: 'moon', box: { x: MOON.x - 130, y: MOON.y - 130, w: 260, h: 260 }, draw: (ctx, r) => {
