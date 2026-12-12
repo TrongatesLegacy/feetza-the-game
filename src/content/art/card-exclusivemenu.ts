@@ -764,7 +764,7 @@ function plainImg(): { body: HTMLCanvasElement; lamps: HTMLCanvasElement } {
     lx.fillStyle = rgba('#e8a050', 0.75);
     lx.fillRect(wn.x, wn.y + 2, wn.w, wn.h - 6);
     if (i === 2) {
-      const f = footNow('harold');
+      const f = footNow('clara');
       lx.save();
       lx.beginPath();
       lx.rect(wn.x, wn.y + 2, wn.w, wn.h - 6);
@@ -1013,7 +1013,7 @@ registerCardScene(EXCLUSIVE_MENU_CARD, (k) => {
   return {
     loop: LOOP,
     *prepare() {
-      for (const f of [...FEET.map((f) => f.id), 'harold']) yield* footSteps(f);
+      for (const f of [...FEET.map((f) => f.id), 'clara']) yield* footSteps(f);
       goldImg();
       yield;
       plainImg();
