@@ -1538,7 +1538,7 @@ function goldShine(ctx: Ctx, p: Pose, k: number, t: number): void {
   ctx.restore();
   // glints winking over the metal
   for (let j = 0; j < 5; j++) {
-    const ph = (t * 0.9 + j * 0.37) % 1;
+    const ph = ((t / LOOP) * 8 + j * 0.37) % 1;
     const s = Math.max(0, Math.sin(ph * Math.PI)) ** 3;
     if (s < 0.05) continue;
     const gx = cx + [-0.32, 0.28, -0.05, 0.36, -0.2][j] * wd;
@@ -1663,7 +1663,7 @@ function scene(ctx: Ctx, t: number): void {
       if (!p.gold && ct > 1.15) cleanShine(ctx, p, ct - 1.15);
     }
     // drying off: drips falling from it, a squeaky sparkle now and then
-    if (Math.abs(p.z - LOT.z) < 0.01 && !p.gold) cleanShine(ctx, p, (ct + p.i * 0.7) % 1.2);
+    if (Math.abs(p.z - LOT.z) < 0.01 && !p.gold) cleanShine(ctx, p, (ct + p.i * 0.7) % 1.5);
   }
   if (!pourDrawn) foamPour(ctx, t);
   if (!brushesDrawn) brushes();

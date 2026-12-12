@@ -928,7 +928,9 @@ function bulbAt(i: number, t: number): { on: number; pop: number } {
   if (t < blowAt) return { on: 1, pop: 0 };
   const pop = t < blowAt + 0.15 ? 1 - (t - blowAt) / 0.15 : 0;
   if (t < backAt) return { on: 0, pop };
-  return { on: sstep(backAt, backAt + 0.08, t) * (0.85 + 0.15 * Math.sin(t * 30 + i)), pop: 0 };
+  // (a flicker as each comes back, settling before the loop's end so it meets its start lit steady)
+  const fl = 0.15 * (0.5 + 0.5 * Math.sin(t * w(30) + i)) * (1 - sstep(6.8, 7.6, t));
+  return { on: sstep(backAt, backAt + 0.08, t) * (1 - fl), pop: 0 };
 }
 
 function bulbs(ctx: Ctx, t: number): void {

@@ -135,7 +135,7 @@ async function rowsSheet(only?: string[]): Promise<HTMLCanvasElement> {
       row.className = `ytop full-art${r.wide ? ' wide' : ''}`;
       Object.assign(row.style, { position: 'relative', width: `${r.w}px`, height: `${r.h}px`, fontSize: `${r.em}px`, flex: 'none' });
       // (src/style.css isn't on this page: the art's width it sets)
-      row.style.setProperty('--ytop-art', '8em');
+      row.style.setProperty('--ytop-art', r.wide ? '13.5em' : '8em');
       const art = toppingArt(cid, 'fill')!;
       row.append(art);
       document.body.append(row);
