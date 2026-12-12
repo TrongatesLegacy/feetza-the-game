@@ -913,18 +913,11 @@ function* footSteps(id: string, wd: number): Generator<void, FootImg> {
 function foamed(f: FootImg, seed: number): FootImg {
   const [c, x] = makeCanvas(f.c.width, f.c.height);
   x.drawImage(f.c, 0, 0);
-  const a = f.c.getContext('2d')!.getImageData(0, 0, f.c.width, f.c.height).data;
   const r = rng(seed);
   const s = f.w / 160;
+  // (heaped on the top of the foot and its instep, thinning down to the toes; kept to its shape after)
   const pts: [number, number][] = [];
-  for (let i = 0; i < 6000 && pts.length < 55; i++) {
-    const X = Math.floor(r() * f.c.width);
-    // (heaped on the top of the foot and its instep, thinning down to the toes)
-    const Y = Math.floor(f.oy - 50 * s - r() ** 0.7 * 190 * s);
-    if (Y < 0 || Y >= f.c.height) continue;
-    // (the toes' tips left bare here and there)
-    if (a[(Y * f.c.width + X) * 4 + 3] > 120 && !(Y > f.oy - 34 * s && r() < 0.45)) pts.push([X, Y]);
-  }
+  for (let i = 0; i < 70; i++) pts.push([f.ox + (r() - 0.5) * 140 * s, f.oy - 40 * s - r() ** 0.7 * 200 * s]);
   // a lather coat first: the foot's own shape gone soft white, then the suds heaped on it
   const [lc, lx] = makeCanvas(c.width, c.height);
   lx.drawImage(f.c, 0, 0);
@@ -938,18 +931,29 @@ function foamed(f: FootImg, seed: number): FootImg {
   x.globalAlpha = 0.14;
   x.drawImage(lc, 0, 0);
   x.globalAlpha = 1;
+  const [bc, bx] = makeCanvas(c.width, c.height);
   for (const [X, Y] of pts) {
     const rad = (3 + r() * 6) * s * (1 + r() * r() * 1.4);
-    const g = x.createRadialGradient(X - rad * 0.35, Y - rad * 0.4, rad * 0.1, X, Y, rad);
+    const g = bx.createRadialGradient(X - rad * 0.35, Y - rad * 0.4, rad * 0.1, X, Y, rad);
     g.addColorStop(0, '#ffffff');
     g.addColorStop(0.5, '#dcf0f4');
     g.addColorStop(0.85, '#7aa4b4');
     g.addColorStop(1, rgba('#4a7a8a', 0.6));
-    x.fillStyle = g;
-    x.beginPath();
-    x.arc(X, Y, rad, 0, TAU);
-    x.fill();
+    bx.fillStyle = g;
+    bx.beginPath();
+    bx.arc(X, Y, rad, 0, TAU);
+    bx.fill();
   }
+  // (the suds kept to the foot, its toes' tips left bare)
+  bx.globalCompositeOperation = 'destination-in';
+  bx.drawImage(f.c, 0, 0);
+  bx.globalCompositeOperation = 'destination-out';
+  const tg = bx.createLinearGradient(0, f.oy - 40 * s, 0, f.oy - 10 * s);
+  tg.addColorStop(0, 'rgba(0,0,0,0)');
+  tg.addColorStop(1, 'rgba(0,0,0,0.7)');
+  bx.fillStyle = tg;
+  bx.fillRect(0, f.oy - 40 * s, c.width, 40 * s);
+  x.drawImage(bc, 0, 0);
   // drips off its lower edge
   x.strokeStyle = rgba('#eaffff', 0.7);
   x.lineCap = 'round';
@@ -989,7 +993,7 @@ function goldAt(l: number): [number, number, number] {
  *  through a steep curve onto gold's ramp: polished metal is darker in its shade and brighter in its lights than skin),
  *  the world in the metal (a dark band where the horizon is mirrored, the tubes' white along its top), the neon caught
  *  down its edges: aqua down its left, mint down its right. */
-function golden(f: FootImg): FootImg {
+function* goldenSteps(f: FootImg): Generator<void, FootImg> {
   const [c, x] = makeCanvas(f.c.width, f.c.height);
   x.drawImage(f.c, 0, 0);
   const id = x.getImageData(0, 0, c.width, c.height);
@@ -1013,6 +1017,7 @@ function golden(f: FootImg): FootImg {
     d[i + 2] = B;
   }
   x.putImageData(id, 0, 0);
+  yield;
   // round: metal goes dark where it turns away (towards its silhouette), a hot line of light down its middle
   const [ec, ex] = makeCanvas(c.width, c.height);
   ex.fillStyle = '#2a1402';
@@ -1060,7 +1065,7 @@ function* feetSteps(): Generator<void> {
   if (!imgC.has('gold')) {
     const b = yield* footSteps(FEET[GOLD], FOOT_W);
     yield;
-    imgC.set('gold', golden(b));
+    imgC.set('gold', yield* goldenSteps(b));
   }
 }
 function feetReady(): void {

@@ -1,298 +1,618 @@
-// Infinite Oven's card (Legendary: full art, layered, tilting). The Trattoria's wood-fired oven at full blast: its
-// brick dome and arched mouth, the fire inside gone white-hot, and on the bricks beside it the oven's brass dial,
-// its needle swung right past the red and pinned on ∞ (every topping that levels can go two levels higher). Crusty
-// Foot flinches from the heat, sweating. Far to near: the kitchen (depth 1), the oven and its fire, the flare (a
-// sprite of light: it flickers), the dial and its needle (a sprite: it shudders), the hearth's ledge, Crusty (depth
-// 0.25). Embers rise out of the mouth.
+// Infinite Oven's card (Legendary: full art, layered, tilting): the endless stair (run 14's concept gate, IO1). An
+// impossible castle on a mountain's summit at dusk, seen from high up at three-quarters: a stair runs round its
+// courtyard on all four sides, every flight climbing, and arrives where it started (Penrose's stair). Four feet climb
+// it for ever, a step a hop, and every step they take sends up a spark (a level, and another: the topping lets them go
+// higher); in the courtyard's middle a small well of light breathes sparks up into the dusk. No oven.
+//
+// The stair is built for real in three dimensions as a helix that drifts towards us as it climbs (each step a block,
+// the next one a riser higher and shifted the same along the line of sight, (1, 1, 0) × its rise): seen from exactly
+// along that line in an isometric view, the drift and the climb cancel, the ring's treads lie on one diamond and the
+// risers show climbing all the way round. Painted far to near (painter's order along the line of sight), so the seam
+// where the top meets the bottom hides itself. Far to near: the dusk sky and the far ranges (depth 1), the summit's
+// rock and the valley's mist (0.75), the castle: the courtyard, the stair, its turrets (0.5), then the top drawing:
+// the feet, their sparks, the well's light.
 
-import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
-import { embersLive, liveAll } from '../../art/scene/cardLive';
-import { fireMouth } from '../../art/scene/fx';
-import { type R, SPLIT, castShadow, crevice, glowAt, rim, solid, within } from '../../art/scene/kit';
-import { bricks } from '../../art/scene/materials';
-import { surface } from '../../art/scene/paint';
-import { flameShape } from '../../art/scene/props';
-import { goldSolid } from '../../art/scene/treasure';
+import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
+import { cardCache } from '../../art/scene/cardCache';
+import { loopRate } from '../../art/scene/cardLive';
+import { type R, glowFast } from '../../art/scene/kit';
+import { type FootLight, type LitFoot, drawLitFoot, litFootSteps } from '../../art/scene/litFoot';
+import { cloud } from '../../art/scene/sky';
+import { bump, texture } from '../../art/scene/texture';
+import { twinkle } from '../../art/scene/treasure';
+import { crag, farRidges, wideSky } from '../../art/scene/world';
 import { STANCES } from '../../art/style/figure';
-import { spec as specular } from '../../art/style/kit';
-import { type Ctx, rgba, shade } from '../../art/util';
+import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
-import { footIn, sweatDrop } from './cardBits';
-import { H, W, room } from './cardShop';
 
-const LEDGE = 194;
-const MOUTH = { x: 300, w: 196, h: 118 };
-const DIAL = { x: 474, y: 70, r: 36 };
-/** The needle's angle at rest in the picture (past the red, on ∞). */
-const NEEDLE = 0.62;
-const CRUSTY = { x: 158, y: 202, w: 112 };
-const PAL = ['#a8462a', '#b85434', '#94402a', '#c0603a', '#8a3a24'];
+const C = cardCache('infiniteoven');
 
-const mouthPath = (c: Ctx, grow = 0) => {
-  const x0 = MOUTH.x - MOUTH.w / 2 - grow;
-  const x1 = MOUTH.x + MOUTH.w / 2 + grow;
-  const top = LEDGE - MOUTH.h - grow;
-  c.beginPath();
-  c.moveTo(x0, LEDGE);
-  c.lineTo(x0, LEDGE - MOUTH.h * 0.45);
-  c.bezierCurveTo(x0, top, x1, top, x1, LEDGE - MOUTH.h * 0.45);
-  c.lineTo(x1, LEDGE);
-  c.closePath();
+const W = 560;
+const H = 600;
+const LOOP = 12;
+const TAU = Math.PI * 2;
+const w = (rate: number) => loopRate(LOOP, rate);
+const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const sstep = (a: number, b: number, x: number) => {
+  const t = sat((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
 };
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/** The oven's brass dial: a cream face with its scale, the red zone, ∞ past it, the bezel; no needle. */
-function dial(ctx: Ctx, r: R): void {
-  const { x, y, r: rr } = DIAL;
-  const bez = (c: Ctx) => {
-    c.beginPath();
-    c.arc(x, y, rr, 0, Math.PI * 2);
-  };
-  castShadow(ctx, bez, 6, 8, 0.5);
-  goldSolid(ctx, bez, { x: x - rr, y: y - rr, w: rr * 2, h: rr * 2 }, { base: '#c8963a', line: CARD_LINE, polish: 0.5 });
-  const face = (c: Ctx) => {
-    c.beginPath();
-    c.arc(x, y, rr * 0.8, 0, Math.PI * 2);
-  };
-  solid(ctx, face, { x: x - rr, y: y - rr, w: rr * 2, h: rr * 2 }, 'plastic', '#f6ecd4', { line: 1.4, depth: 0, spec: false });
-  within(ctx, face, () => {
-    // the scale: from lower left round over the top to the right, ticks and the red zone at its end
-    const a0 = Math.PI * 0.8;
-    const a1 = Math.PI * 2.05;
-    ctx.lineWidth = rr * 0.12;
-    ctx.strokeStyle = '#d82a2a';
+// ——— the impossible stair ———
+
+/** The isometric view: the ring's far corner on the card, cos 30°. A world point (X, Y, Z) is at
+ *  (O.x + (X − Y)·c, O.y + (X + Y)/2 − Z). */
+const O = { x: 280, y: 112 };
+const c30 = Math.cos(Math.PI / 6);
+const iso = (X: number, Y: number, Z: number): [number, number] => [O.x + (X - Y) * c30, O.y + (X + Y) / 2 - Z];
+/** The ring: its centreline square's side, the treads' width across, steps a side (the corner landing and M more), a
+ *  riser's height, how deep the blocks go down into the rock. */
+const L = 210;
+const T = 44;
+const M = 6;
+const PER = M + 1;
+const N = PER * 4;
+const RISE = 15;
+const DEEP = 74;
+/** The whole loop's climb; the drift towards us that undoes it (X and Y, each this much a loop). */
+const CLIMB = N * RISE;
+
+interface Step {
+  k: number;
+  /** Its block in the world: x0..x1, y0..y1, its top and its foot. */
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  zt: number;
+  zb: number;
+  /** Its middle (the centreline), where a foot stands. */
+  cx: number;
+  cy: number;
+  side: number;
+}
+
+const CORNERS: [number, number][] = [
+  [0, 0],
+  [L, 0],
+  [L, L],
+  [0, L],
+];
+const DIRS: [number, number][] = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+];
+
+/** Every step of the ring, in order up it: each side's corner landing (a square), then M steps along it; each a block
+ *  a riser higher than the last and drifted towards us by as much along (1, 1). */
+function steps(): Step[] {
+  const out: Step[] = [];
+  for (let j = 0; j < 4; j++) {
+    const [cx, cy] = CORNERS[j];
+    const [dx, dy] = DIRS[j];
+    for (let m = 0; m < PER; m++) {
+      const k = j * PER + m;
+      let a: [number, number];
+      let b: [number, number];
+      if (m === 0) {
+        a = [cx - T / 2, cy - T / 2];
+        b = [cx + T / 2, cy + T / 2];
+      } else {
+        const len = (L - T) / M;
+        const s0 = T / 2 + (m - 1) * len;
+        const s1 = s0 + len;
+        const p0: [number, number] = [cx + dx * s0, cy + dy * s0];
+        const p1: [number, number] = [cx + dx * s1, cy + dy * s1];
+        const nx = dy === 0 ? 0 : 1;
+        const ny = dx === 0 ? 0 : 1;
+        a = [Math.min(p0[0], p1[0]) - (nx * T) / 2, Math.min(p0[1], p1[1]) - (ny * T) / 2];
+        b = [Math.max(p0[0], p1[0]) + (nx * T) / 2, Math.max(p0[1], p1[1]) + (ny * T) / 2];
+      }
+      const d = (k / N) * CLIMB;
+      const zt = k * RISE;
+      out.push({ k, x0: a[0] + d, x1: b[0] + d, y0: a[1] + d, y1: b[1] + d, zt, zb: zt - DEEP, cx: (a[0] + b[0]) / 2 + d, cy: (a[1] + b[1]) / 2 + d, side: j });
+    }
+  }
+  return out;
+}
+
+/** Where a foot is at s (0…1 round the loop; 1 is 0 again, exactly, in the picture): on the tread of its step, and
+ *  how far it's hopped between this step and the next. */
+function along(s: number): { x: number; y: number; depth: number; hop: number; k: number } {
+  const ss = ((s % 1) + 1) % 1;
+  const f = ss * N;
+  const k = Math.floor(f);
+  const u = f - k;
+  const st = STEPS[k];
+  const nx = STEPS[(k + 1) % N];
+  // (the next step's place in the picture: past the seam it's step 0's, which the picture puts in the same place)
+  const [x0, y0] = iso(st.cx, st.cy, st.zt);
+  let [x1, y1] = iso(nx.cx, nx.cy, nx.zt);
+  if (k === N - 1) [x1, y1] = iso(nx.cx + CLIMB, nx.cy + CLIMB, nx.zt + CLIMB);
+  // a hop: the first half of the step's time standing, the second in the air to the next
+  const e = sstep(0.45, 1, u);
+  const hop = Math.sin(e * Math.PI) * 12;
+  return { x: lerp(x0, x1, e), y: lerp(y0, y1, e) - hop, depth: st.cx + st.cy + st.zt, hop: sstep(0.45, 0.55, u) * (1 - sstep(0.9, 1, u)), k };
+}
+
+const STEPS = steps();
+
+// ——— the far world ———
+
+function sky(ctx: Ctx, r: R): void {
+  wideSky(ctx, r, { x: 0, y: 0, w: W, h: 420 }, { horizon: 420, kind: 'dusk', light: [0.85, -0.02], rows: 3, clouds: 0.45 });
+  // the first stars over the castle, a thin moon
+  ctx.fillStyle = rgba('#fff8e8', 0.9);
+  ctx.beginPath();
+  ctx.arc(96, 70, 11, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#20204a';
+  ctx.beginPath();
+  ctx.arc(101, 66, 10, 0, TAU);
+  ctx.fill();
+  glowFast(ctx, 96, 70, 40, '#d8e0ff', 0.25);
+  // the far ranges, their snows lit by the last of the sun from the right (the alpenglow)
+  farRidges(ctx, r, 0, W, { horizon: 400, n: 3, h: 90, kind: 'peaks', col: '#4a3a6a', air: { color: '#c890a8', far: 0.8 }, light: [1, -0.6], lightCol: '#ffb090' });
+}
+
+/** The summit under the castle: a crag of grey rock broken into facets, the last light on its right faces, snow lying
+ *  on its ledges; its foot sinking into a sea of cloud in the valley, the far peaks standing out of it. */
+function summit(ctx: Ctx, r: R): void {
+  // the sea of cloud the summit stands out of: its body filling the valley, lit pink on its tops
+  const sg = ctx.createLinearGradient(0, 400, 0, H);
+  sg.addColorStop(0, '#c89ab8');
+  sg.addColorStop(0.3, '#8a78a8');
+  sg.addColorStop(1, '#4a3a6e');
+  ctx.fillStyle = sg;
+  ctx.fillRect(0, 398, W, H - 398);
+  for (let i = 0; i < 9; i++) {
+    const cx = -40 + i * 80 + r() * 30;
+    cloud(ctx, r, cx, 470 + (i % 3) * 18, 130, 40, { lit: '#ffd0c0', body: '#8a7aa8', shadow: '#4a3a6a', sunX: W, sunY: 380, rim: 0.4, depth: 0.6, a: 0.9 });
+  }
+  // the summit: a peak narrowing down from under the castle into the cloud, jagged, its right faces in the last light
+  const outline: [number, number][] = [
+    [34, 290],
+    [70, 268],
+    [140, 300],
+    [280, 380],
+    [420, 300],
+    [492, 270],
+    [528, 292],
+    [516, 340],
+    [470, 372],
+    [448, 420],
+    [404, 450],
+    [380, 500],
+    [336, 530],
+    [300, 580],
+    [262, 548],
+    [214, 520],
+    [180, 470],
+    [130, 440],
+    [96, 392],
+    [50, 350],
+  ];
+  crag(ctx, r, outline, { col: '#5e5872', light: [0.9, -0.5], lightCol: '#ffb898', facet: 30, edgeX: 290 });
+  // snow lying on its ledges: thin lit strips along the strata, deeper in the clefts
+  ctx.save();
+  const p = new Path2D();
+  outline.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+  p.closePath();
+  ctx.clip(p);
+  for (let i = 0; i < 46; i++) {
+    const x = 40 + r() * (W - 80);
+    const y = 300 + r() * 220;
+    const wd = 6 + r() * 22;
+    const lit = x > 290;
+    ctx.fillStyle = rgba(lit ? '#ffe0d8' : '#b8c0e0', 0.5 + r() * 0.35);
     ctx.beginPath();
-    ctx.arc(x, y, rr * 0.62, a0 + (a1 - a0) * 0.72, a1);
-    ctx.stroke();
-    ctx.strokeStyle = '#3a2a1a';
-    ctx.lineWidth = 1.2;
-    for (let i = 0; i <= 10; i++) {
-      const a = a0 + ((a1 - a0) * i) / 10;
-      const l = i % 5 ? 0.12 : 0.2;
+    ctx.moveTo(x - wd, y);
+    ctx.quadraticCurveTo(x, y - 2.5, x + wd, y + wd * 0.18);
+    ctx.quadraticCurveTo(x, y + 1.2, x - wd, y);
+    ctx.fill();
+  }
+  // a lit rim down its right edge from the sunset
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = rgba('#ffb898', 0.7);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (const [i, [x, y]] of outline.slice(5, 13).entries()) (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.stroke();
+  ctx.clip(p);
+  // a band of mist across its middle
+  const band = ctx.createLinearGradient(0, 380, 0, 470);
+  band.addColorStop(0, rgba('#a890c0', 0));
+  band.addColorStop(0.5, rgba('#a890c0', 0.45));
+  band.addColorStop(1, rgba('#a890c0', 0));
+  ctx.fillStyle = band;
+  ctx.fillRect(0, 380, W, 90);
+  // the mist rising round its foot
+  const mg = ctx.createLinearGradient(0, 440, 0, H);
+  mg.addColorStop(0, rgba('#8a7aa8', 0));
+  mg.addColorStop(1, rgba('#6a5a8a', 0.7));
+  ctx.fillStyle = mg;
+  ctx.fillRect(0, 440, W, H - 440);
+  ctx.restore();
+  // cloud drifting round the summit's foot in front of it
+  for (let i = 0; i < 6; i++) cloud(ctx, r, 30 + i * 100 + r() * 30, 560 + (i % 2) * 20, 150, 46, { lit: '#ffd8cc', body: '#7a6a98', shadow: '#3a2a5a', sunX: W, sunY: 400, rim: 0.4, depth: 0.3, a: 0.85 });
+}
+
+// ——— the castle ———
+
+/** A block's three faces we see: its top (the sky's light), its +X face (towards the sunset on the right: warm), its
+ *  +Y face (towards the left: the cool of the dusk). Stone, coursed. */
+function block(ctx: Ctx, r: R, s: Step): void {
+  const P = (X: number, Y: number, Z: number) => iso(X, Y, Z);
+  const face = (pts: [number, number][], fill: string) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.fill();
+  };
+  const tone = (base: [number, number, number], k: number) => `rgb(${Math.round(base[0] * k)},${Math.round(base[1] * k)},${Math.round(base[2] * k)})`;
+  const v = 0.92 + r() * 0.12;
+  // +Y face (left): cool
+  const fy: [number, number][] = [P(s.x0, s.y1, s.zb), P(s.x1, s.y1, s.zb), P(s.x1, s.y1, s.zt), P(s.x0, s.y1, s.zt)];
+  face(fy, tone([92, 88, 124], v));
+  // +X face (right): warm, the sunset on it
+  const fx: [number, number][] = [P(s.x1, s.y0, s.zb), P(s.x1, s.y1, s.zb), P(s.x1, s.y1, s.zt), P(s.x1, s.y0, s.zt)];
+  face(fx, tone([196, 140, 128], v));
+  // their courses: a joint every 12 units down
+  ctx.strokeStyle = rgba('#2a2038', 0.35);
+  ctx.lineWidth = 0.6;
+  for (let z = s.zt - 12; z > s.zb; z -= 12) {
+    for (const [a, b] of [
+      [P(s.x0, s.y1, z), P(s.x1, s.y1, z)],
+      [P(s.x1, s.y0, z), P(s.x1, s.y1, z)],
+    ]) {
       ctx.beginPath();
-      ctx.moveTo(x + Math.cos(a) * rr * 0.72, y + Math.sin(a) * rr * 0.72);
-      ctx.lineTo(x + Math.cos(a) * rr * (0.72 - l), y + Math.sin(a) * rr * (0.72 - l));
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
       ctx.stroke();
     }
-    // ∞ past the end of the scale, where the needle is pinned
-    ctx.font = `${Math.round(rr * 0.52)}px 'Lilita One', sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#b81e1e';
-    ctx.fillText('∞', x + Math.cos(NEEDLE) * rr * 0.42, y + Math.sin(NEEDLE) * rr * 0.42 + 2);
-    // the glass: a curved sheen
-    ctx.fillStyle = rgba('#ffffff', 0.35);
+  }
+  // occlusion: the faces darken towards the block's foot (into the rock) and under the tread's lip
+  for (const f of [fy, fx]) {
+    const g = ctx.createLinearGradient(0, f[3][1], 0, f[0][1]);
+    g.addColorStop(0, rgba('#1a1030', 0));
+    g.addColorStop(0.15, rgba('#1a1030', 0.05));
+    g.addColorStop(1, rgba('#1a1030', 0.55));
+    face(f, g as unknown as string);
+  }
+  ctx.strokeStyle = rgba('#140a24', 0.5);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(fy[3][0], fy[3][1] + 1.2);
+  ctx.lineTo(fy[2][0], fy[2][1] + 1.2);
+  ctx.lineTo(fx[3][0], fx[3][1] + 1.2);
+  ctx.stroke();
+  // the top: worn treads, the sky's light, the nosing's lit edge
+  const ft: [number, number][] = [P(s.x0, s.y0, s.zt), P(s.x1, s.y0, s.zt), P(s.x1, s.y1, s.zt), P(s.x0, s.y1, s.zt)];
+  face(ft, tone([206, 196, 214], v));
+  ctx.strokeStyle = rgba('#fff0e8', 0.6);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(ft[3][0], ft[3][1]);
+  ctx.lineTo(ft[2][0], ft[2][1]);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#ffc0a0', 0.85);
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(ft[2][0], ft[2][1]);
+  ctx.lineTo(ft[1][0], ft[1][1]);
+  ctx.stroke();
+  // on the flights climbing away from us (their risers face away), the crease where this tread meets the next step's
+  // riser and that step's lit nosing just over it: the steps read all the way round
+  if (s.side < 2 && s.k % PER !== PER - 1) {
+    const [a0, a1] = s.side === 0 ? [P(s.x1, s.y0, s.zt), P(s.x1, s.y1, s.zt)] : [P(s.x0, s.y1, s.zt), P(s.x1, s.y1, s.zt)];
+    ctx.strokeStyle = rgba('#140a24', 0.9);
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.ellipse(x - rr * 0.3, y - rr * 0.35, rr * 0.35, rr * 0.14, -0.6, 0, Math.PI * 2);
-    ctx.fill();
-  });
-  rim(ctx, bez, 0.6, 3);
-  void r;
+    ctx.moveTo(a0[0], a0[1]);
+    ctx.lineTo(a1[0], a1[1]);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#fff4ec', 0.95);
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(a0[0], a0[1] - 3);
+    ctx.lineTo(a1[0], a1[1] - 3);
+    ctx.stroke();
+  }
+  // the edges in shadow
+  ctx.strokeStyle = rgba('#1a1028', 0.55);
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(fy[0][0], fy[0][1]);
+  ctx.lineTo(fy[3][0], fy[3][1]);
+  ctx.moveTo(fx[1][0], fx[1][1]);
+  ctx.lineTo(fx[2][0], fx[2][1]);
+  ctx.stroke();
 }
 
-/** The needle (pointing at angle a round the dial's centre) and its hub. */
-function needle(ctx: Ctx, a: number): void {
-  const { x, y, r: rr } = DIAL;
+/** The courtyard: the inner diamond far below the treads, flagged, in the dusk's blue; its well in the middle, a ring
+ *  of stone round a pool of gold light (lit live). */
+function courtyard(ctx: Ctx, r: R): void {
+  const zc = -DEEP + 6;
+  const d = CLIMB / 2;
+  const q: [number, number][] = [iso(T / 2 + d, T / 2 + d, zc + CLIMB / 2), iso(L - T / 2 + d, T / 2 + d, zc + CLIMB / 2), iso(L - T / 2 + d, L - T / 2 + d, zc + CLIMB / 2), iso(T / 2 + d, L - T / 2 + d, zc + CLIMB / 2)];
   ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(a);
-  ctx.fillStyle = '#1a1210';
   ctx.beginPath();
-  ctx.moveTo(-rr * 0.18, -2.2);
-  ctx.lineTo(rr * 0.7, 0);
-  ctx.lineTo(-rr * 0.18, 2.2);
+  q.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, q[0][1], 0, q[2][1]);
+  g.addColorStop(0, '#3a3260');
+  g.addColorStop(1, '#6a5a8a');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.clip();
+  const box = { x: q[3][0], y: q[0][1], w: q[1][0] - q[3][0], h: q[2][1] - q[0][1] };
+  texture(ctx, 'stone', 'alpha', box, { scale: 40, alpha: 0.4 });
+  // flagstone joints in the iso grid
+  ctx.strokeStyle = rgba('#120c24', 0.4);
+  ctx.lineWidth = 0.7;
+  for (let i = 1; i < 8; i++) {
+    const t = i / 8;
+    const a = [lerp(q[0][0], q[1][0], t), lerp(q[0][1], q[1][1], t)];
+    const b = [lerp(q[3][0], q[2][0], t), lerp(q[3][1], q[2][1], t)];
+    const e = [lerp(q[0][0], q[3][0], t), lerp(q[0][1], q[3][1], t)];
+    const f = [lerp(q[1][0], q[2][0], t), lerp(q[1][1], q[2][1], t)];
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.moveTo(e[0], e[1]);
+    ctx.lineTo(f[0], f[1]);
+    ctx.stroke();
+  }
+  // the well's warm light on the flags round it
+  const [wx, wy] = WELL;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.translate(wx, wy);
+  ctx.scale(1, 0.55);
+  glowFast(ctx, 0, 0, 120, '#ffc070', 0.5);
+  ctx.restore();
+  // the well: a ring of stone, its dark mouth (the light rises live)
+  const [wx2, wy2] = WELL;
+  ctx.fillStyle = '#5a5070';
+  ctx.beginPath();
+  ctx.ellipse(wx2, wy2 + 5, 34, 19, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#8a809a';
+  ctx.beginPath();
+  ctx.ellipse(wx2, wy2, 34, 19, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#ffd890';
+  ctx.beginPath();
+  ctx.ellipse(wx2, wy2, 23, 12.5, 0, 0, TAU);
+  ctx.fill();
+  void r;
+}
+const WELL: [number, number] = (() => {
+  const d = CLIMB / 2;
+  return iso(L / 2 + d, L / 2 + d, -DEEP + 6 + CLIMB / 2);
+})();
+
+/** A turret at a corner of the ring: a round tower of the same stone, its conical roof, a lit window. (x, y) its foot
+ *  on the card. */
+function turret(ctx: Ctx, x: number, y: number, h: number, rad: number): void {
+  const g = ctx.createLinearGradient(x - rad, 0, x + rad, 0);
+  g.addColorStop(0, '#5a5480');
+  g.addColorStop(0.55, '#8a7a9a');
+  g.addColorStop(0.8, '#c88a80');
+  g.addColorStop(1, '#6a5078');
+  ctx.fillStyle = g;
+  ctx.fillRect(x - rad, y - h, rad * 2, h);
+  ctx.beginPath();
+  ctx.ellipse(x, y, rad, rad * 0.5, 0, 0, Math.PI);
+  ctx.fill();
+  // its crenels
+  ctx.fillStyle = '#4a4470';
+  for (let i = 0; i < 4; i++) ctx.fillRect(x - rad + i * ((rad * 2) / 4) + 1, y - h - 6, rad / 3, 6);
+  // the roof
+  const rg = ctx.createLinearGradient(x - rad, 0, x + rad, 0);
+  rg.addColorStop(0, '#3a2a5a');
+  rg.addColorStop(0.7, '#8a4a5a');
+  rg.addColorStop(1, '#4a2a4a');
+  ctx.fillStyle = rg;
+  ctx.beginPath();
+  ctx.moveTo(x - rad - 4, y - h - 4);
+  ctx.lineTo(x, y - h - rad * 2.6);
+  ctx.lineTo(x + rad + 4, y - h - 4);
   ctx.closePath();
   ctx.fill();
-  ctx.restore();
-  goldSolid(ctx, (c) => {
-    c.beginPath();
-    c.arc(x, y, 4, 0, Math.PI * 2);
-  }, { x: x - 4, y: y - 4, w: 8, h: 8 }, { base: '#c8963a', line: 1 });
+  // a pennant, a lit window
+  ctx.strokeStyle = '#2a2030';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x, y - h - rad * 2.6);
+  ctx.lineTo(x, y - h - rad * 2.6 - 12);
+  ctx.stroke();
+  ctx.fillStyle = '#c8a040';
+  ctx.beginPath();
+  ctx.moveTo(x, y - h - rad * 2.6 - 12);
+  ctx.lineTo(x + 10, y - h - rad * 2.6 - 9);
+  ctx.lineTo(x, y - h - rad * 2.6 - 6);
+  ctx.fill();
+  ctx.fillStyle = '#ffd080';
+  ctx.fillRect(x - 2, y - h * 0.6, 4, 7);
+  glowFast(ctx, x, y - h * 0.6 + 3, 10, '#ffc070', 0.4);
 }
+
+/** The castle: the courtyard, then every block of the stair far to near along the line of sight; a turret at the far
+ *  corner standing over the seam, and one at each side corner. */
+function castle(ctx: Ctx, r: R): void {
+  courtyard(ctx, r);
+  const order = [...STEPS].sort((a, b) => a.x0 + a.y0 + a.zt - (b.x0 + b.y0 + b.zt));
+  for (const s of order) block(ctx, r, s);
+  // the turrets: on the far corner (over where the stair meets itself) and at the left and right corners
+  const far = iso(STEPS[0].cx, STEPS[0].cy, STEPS[0].zt);
+  turret(ctx, far[0], far[1] - 2, 46, 15);
+  const left = iso(STEPS[3 * PER].cx, STEPS[3 * PER].cy, STEPS[3 * PER].zt);
+  turret(ctx, left[0] - 26, left[1] + 10, 40, 13);
+  const right = iso(STEPS[PER].cx, STEPS[PER].cy, STEPS[PER].zt);
+  turret(ctx, right[0] + 26, right[1] + 10, 40, 13);
+  // stone texture over everything the castle painted
+  const box = { x: 40, y: 20, w: W - 80, h: 360 };
+  texture(ctx, 'stone', 'alpha', box, { scale: 46, alpha: 0.4 });
+  bump(ctx, 'stone', 'alpha', box, { scale: 46, alpha: 0.35, light: [0.8, -0.6] });
+}
+
+// ——— the feet, the sparks ———
+
+const FEET = ['patty', 'harold', 'clara', 'baby'] as const;
+const FOOT_W = 62;
+const FOOT_LIGHT: FootLight = {
+  key: { from: [0.8, -0.5], lit: '#ffd8c8', shade: '#6a5a8a' },
+  bounce: { col: '#c8c0e0', a: 0.25, h: 0.3 },
+  rims: [
+    { from: [1, -0.2], col: '#ffb090', w: 3, soft: 1.5, a: 0.85 },
+    { from: [-1, -0.3], col: '#a8b0ff', w: 2.5, soft: 1.5, a: 0.5 },
+  ],
+  fade: [300, 282],
+};
+const feetC = C.map<string, LitFoot>();
+function* feetSteps(): Generator<void> {
+  for (const id of FEET)
+    for (const st of ['rest', 'stomp'] as const) {
+      const key = `${id}:${st}`;
+      if (!feetC.has(key)) feetC.set(key, yield* litFootSteps(id, STANCES[st].pose, FOOT_W, { leg: 30, light: FOOT_LIGHT }));
+    }
+}
+function feetReady(): void {
+  const g = feetSteps();
+  while (!g.next().done);
+}
+
+/** A foot's place round the loop at t: a quarter of the loop apart, each once round the whole stair a loop. */
+const footS = (i: number, t: number) => (i / 4 + t / LOOP) % 1;
+
+/** The sparks: from each step a foot lands on, a mote of gold rising (a level up); the well breathing them up too. */
+function sparks(ctx: Ctx, t: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 4; i++) {
+    // the last few landings behind each foot, each spark rising and fading
+    for (let j = 0; j < 4; j++) {
+      const s = footS(i, t) - j / N;
+      const f = (((s % 1) + 1) % 1) * N;
+      const age = (f - Math.floor(f) + j) * (LOOP / N);
+      const k = Math.floor((((s % 1) + 1) % 1) * N);
+      const st = STEPS[k];
+      const [x, y] = iso(st.cx, st.cy, st.zt);
+      const a = sat(1 - age / 1.3);
+      if (a <= 0) continue;
+      for (const [dx, dl] of [
+        [-7, 0],
+        [7, 0.18],
+      ] as const) {
+        const aa = sat(1 - (age - dl) / 1.3) * (age > dl ? 1 : 0);
+        if (aa <= 0) continue;
+        const yy = y - 8 - (age - dl) * 46;
+        glowFast(ctx, x + dx, yy, 10, '#ffd070', 0.85 * aa);
+        twinkle(ctx, x + dx, yy, 7 * aa, aa, 0, '#fff4c8');
+      }
+    }
+  }
+  // the well's light rising, motes going up in it, two by two (a level, and another)
+  const [wx, wy] = WELL;
+  const br = 0.8 + 0.2 * Math.sin(t * w(1.2));
+  const g = ctx.createLinearGradient(0, wy, 0, wy - 160);
+  g.addColorStop(0, rgba('#ffd080', 0.35 * br));
+  g.addColorStop(1, rgba('#ffd080', 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(wx - 23, wy);
+  ctx.lineTo(wx - 12, wy - 160);
+  ctx.lineTo(wx + 12, wy - 160);
+  ctx.lineTo(wx + 23, wy);
+  ctx.closePath();
+  ctx.fill();
+  glowFast(ctx, wx, wy, 30, '#ffe0a0', 0.5 * br);
+  for (let i = 0; i < 12; i++) {
+    const ph = ((t / LOOP) * 4 + i / 12) % 1;
+    const x = wx + Math.sin(ph * 9 + i) * 6 + (i % 2 ? 4 : -4);
+    const y = wy - ph * 150;
+    const a = Math.sin(ph * Math.PI);
+    glowFast(ctx, x, y, 4, '#ffe8a0', 0.8 * a);
+  }
+  ctx.restore();
+}
+
+/** The four climbers, sorted far to near (the ones on the far flights first), each on its step, hopping to the next. */
+function feet(ctx: Ctx, t: number): void {
+  const ps = FEET.map((id, i) => ({ id, ...along(footS(i, t)) })).sort((a, b) => a.depth - b.depth);
+  for (const p of ps) {
+    const f = feetC.get(`${p.id}:${p.hop > 0.5 ? 'stomp' : 'rest'}`) ?? feetC.get(`${p.id}:rest`);
+    if (!f) continue;
+    // its shadow on the tread under it (smaller as it hops)
+    ctx.save();
+    ctx.translate(p.x + 4, p.y + 2 + p.hop * 10);
+    ctx.scale(1, 0.4);
+    glowFast(ctx, 0, 0, FOOT_W * 0.42 * (1 - p.hop * 0.3), '#0a0418', 0.85 * (1 - p.hop * 0.5));
+    ctx.restore();
+    drawLitFoot(ctx, f, { tilt: 0, sx: 1 + p.hop * -0.04, sy: 1 + p.hop * 0.06, lift: 0 }, p.x, p.y, FOOT_W);
+  }
+}
+
+function scene(ctx: Ctx, t: number): void {
+  sparks(ctx, t);
+  feet(ctx, t);
+}
+
+const STILL_T = 1.2;
 
 export const INFINITE_OVEN_CARD: CardSceneSpec = {
   id: 'infiniteoven',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: 252, y: 118, r: 92 },
-  budget: 5 * 1048576,
+  focus: { x: 280, y: 196, r: 104 },
+  // (the list row: the whole ring of the stair)
+  row: { x: 70, y: 60, w: 420, h: 260 },
+  budget: 4.75 * 1048576,
+  textures: ['stone'],
   layers: [
+    { id: 'sky', depth: 1, box: { x: 0, y: 0, w: W, h: 430 }, draw: (ctx, r) => sky(ctx, r) },
+    { id: 'summit', depth: 0.75, box: { x: 0, y: 200, w: W, h: H - 200 }, draw: (ctx, r) => summit(ctx, r) },
+    { id: 'castle', depth: 0.5, box: { x: 0, y: 0, w: W, h: 420 }, draw: (ctx, r) => castle(ctx, r) },
     {
-      id: 'room',
-      depth: 1,
-      draw(ctx) {
-        room(ctx, 'kitchen', { x: 960, y: 40, w: 640, h: 690 }, '#4a3040');
-      },
-    },
-    {
-      // the oven: its brick face, the arch of its mouth, the fire roaring inside it
-      id: 'oven',
-      depth: 0.6,
-      box: { x: 0, y: 0, w: W, h: LEDGE + 6 },
-      draw(ctx, r) {
-        // the face, bricks lit warm by the fire from below, sooted over the mouth
-        bricks(ctx, r, { x: 20, y: -10, w: W - 40, h: LEDGE + 10 }, PAL, '#5a4a40', 46, 18);
-        const g = ctx.createLinearGradient(0, 0, 0, LEDGE);
-        g.addColorStop(0, rgba('#1a0a08', 0.7));
-        g.addColorStop(1, rgba('#1a0a08', 0.2));
-        ctx.fillStyle = g;
-        ctx.fillRect(20, -10, W - 40, LEDGE + 10);
-        // its sides fall away into the dark (the dome's curve)
-        for (const [x0, x1] of [
-          [20, 110],
-          [W - 20, W - 110],
-        ] as const) {
-          const sg = ctx.createLinearGradient(x0, 0, x1, 0);
-          sg.addColorStop(0, rgba('#0a0404', 0.85));
-          sg.addColorStop(1, rgba('#0a0404', 0));
-          ctx.fillStyle = sg;
-          ctx.fillRect(Math.min(x0, x1), -10, Math.abs(x1 - x0), LEDGE + 10);
-        }
-        // the soot above the mouth
-        ctx.save();
-        ctx.translate(MOUTH.x, LEDGE - MOUTH.h - 10);
-        ctx.scale(1, 0.6);
-        const sg = ctx.createRadialGradient(0, 0, 10, 0, 0, 110);
-        sg.addColorStop(0, rgba('#0a0606', 0.75));
-        sg.addColorStop(1, rgba('#0a0606', 0));
-        ctx.fillStyle = sg;
-        ctx.fillRect(-110, -110, 220, 220);
-        ctx.restore();
-        // the fire's light on the bricks round the mouth
-        glowAt(ctx, MOUTH.x, LEDGE - 40, 190, '#ff8a2a', 0.45, 0.7);
-        // the arch: brick voussoirs round the mouth
-        for (let i = 0; i < 15; i++) {
-          const t0 = i / 15;
-          const t1 = (i + 1) / 15;
-          const ang = (t: number) => Math.PI + t * Math.PI;
-          const rx = MOUTH.w / 2;
-          const ry = MOUTH.h * 0.55;
-          const cy = LEDGE - MOUTH.h * 0.45;
-          const p = (c: Ctx) => {
-            c.beginPath();
-            c.moveTo(MOUTH.x + Math.cos(ang(t0)) * rx, cy + Math.sin(ang(t0)) * ry);
-            c.lineTo(MOUTH.x + Math.cos(ang(t0)) * (rx + 18), cy + Math.sin(ang(t0)) * (ry + 18));
-            c.lineTo(MOUTH.x + Math.cos(ang(t1)) * (rx + 18), cy + Math.sin(ang(t1)) * (ry + 18));
-            c.lineTo(MOUTH.x + Math.cos(ang(t1)) * rx, cy + Math.sin(ang(t1)) * ry);
-            c.closePath();
-          };
-          solid(ctx, p, { x: MOUTH.x - rx - 20, y: cy - ry - 20, w: rx * 2 + 40, h: ry + 20 }, 'stone', shade('#b0583a', (r() - 0.5) * 0.18), { line: 1.4, depth: 0 });
-          glowAt(ctx, MOUTH.x + Math.cos(ang((t0 + t1) / 2)) * rx, cy + Math.sin(ang((t0 + t1) / 2)) * ry, 14, '#ffb050', 0.25);
-        }
-        // inside: the dome's dark, the fire at its back, white-hot
-        within(ctx, (c) => mouthPath(c), () => {
-          const ig = ctx.createLinearGradient(0, LEDGE - MOUTH.h, 0, LEDGE);
-          ig.addColorStop(0, '#2a0c06');
-          ig.addColorStop(1, '#6a2008');
-          ctx.fillStyle = ig;
-          ctx.fillRect(MOUTH.x - MOUTH.w, LEDGE - MOUTH.h - 10, MOUTH.w * 2, MOUTH.h + 10);
-          glowAt(ctx, MOUTH.x, LEDGE - 30, MOUTH.w * 0.6, '#ff6a1a', 0.6, 0.6);
-          fireMouth(ctx, r, MOUTH.x, LEDGE - 8, MOUTH.w * 0.85, MOUTH.h * 0.95, 1.15);
-        });
-        ctx.strokeStyle = '#1a0804';
-        ctx.lineWidth = CARD_LINE;
-        mouthPath(ctx);
-        ctx.stroke();
-      },
-    },
-    {
-      // the fire's flare: tall tongues of flame licking up out of the mouth (light: it adds, and flickers)
-      id: 'flare',
-      depth: 0.55,
+      id: 'moment',
+      stillOnly: true,
+      depth: 0.4,
       motion: 'sprite',
-      blend: 'lighter',
-      box: { x: MOUTH.x - MOUTH.w / 2, y: LEDGE - MOUTH.h - 30, w: MOUTH.w, h: MOUTH.h + 34 },
-      draw(ctx, r) {
-        ctx.save();
-        mouthPath(ctx);
-        ctx.clip();
-        for (let i = 0; i < 5; i++) {
-          const fx = MOUTH.x + (i - 2) * 30 + (r() - 0.5) * 10;
-          flameShape(ctx, fx, LEDGE - 6, 34, 90 + r() * 30, ['#ff6a1a', '#ffb02a', '#fff6d0'], (r() - 0.5) * 0.3);
-        }
-        ctx.restore();
-      },
-    },
-    {
-      // the dial on the bricks
-      id: 'dial',
-      depth: 0.45,
-      box: { x: DIAL.x - DIAL.r - 6, y: DIAL.y - DIAL.r - 6, w: DIAL.r * 2 + 22, h: DIAL.r * 2 + 22 },
-      draw(ctx, r) {
-        dial(ctx, r);
-      },
-    },
-    {
-      // its needle, pinned past the red (a sprite: it shudders)
-      id: 'needle',
-      depth: 0.44,
-      motion: 'sprite',
-      box: { x: DIAL.x - DIAL.r, y: DIAL.y - DIAL.r, w: DIAL.r * 2, h: DIAL.r * 2 },
+      box: { x: 0, y: 0, w: W, h: H },
       draw(ctx) {
-        needle(ctx, NEEDLE);
-      },
-    },
-    {
-      // the hearth: a stone ledge in front of the mouth, its front face down into the dark
-      id: 'ledge',
-      depth: 0.35,
-      box: { x: 0, y: LEDGE - 4, w: W, h: H - LEDGE + 4 },
-      draw(ctx, r) {
-        const top = { x: -10, y: LEDGE, w: W + 20, h: 20 };
-        surface(ctx, r, top, '#8a7a6e', { vary: 0.4, cells: 5, grain: 0.3, grainKind: 'stone' });
-        glowAt(ctx, MOUTH.x, LEDGE + 6, 160, '#ff9a3a', 0.5, 0.15);
-        const front = { x: -10, y: LEDGE + 20, w: W + 20, h: H - LEDGE };
-        bricks(ctx, r, front, PAL.map((c) => shade(c, -0.2)), '#3a2a24', 46, 18);
-        const fg = ctx.createLinearGradient(0, LEDGE + 20, 0, H);
-        fg.addColorStop(0, rgba('#0a0404', 0.5));
-        fg.addColorStop(1, rgba('#0a0404', 0.9));
-        ctx.fillStyle = fg;
-        ctx.fillRect(front.x, front.y, front.w, front.h);
-        crevice(ctx, -10, W + 10, LEDGE + 20, 16, 0.6);
-        ctx.fillStyle = rgba('#ffd8b0', 0.35);
-        ctx.fillRect(-10, LEDGE + 19, W + 20, 1.4);
-      },
-    },
-    {
-      // Crusty Foot, flinching from the heat, sweating
-      id: 'crusty',
-      depth: 0.25,
-      box: { x: CRUSTY.x - 120, y: 0, w: 250, h: 222 },
-      draw(ctx) {
-        footIn(ctx, 'crusty', { ...STANCES.flinch, tilt: -0.16 }, CRUSTY.x, CRUSTY.y, CRUSTY.w, (c) => {
-          const g = c.createRadialGradient(CRUSTY.x + 70, 150, 0, CRUSTY.x + 70, 150, 110);
-          g.addColorStop(0, rgba('#ff7a2a', 0.45));
-          g.addColorStop(1, rgba('#ff7a2a', 0));
-          c.fillStyle = g;
-          c.fillRect(CRUSTY.x - 60, 20, 240, 200);
-        });
-        sweatDrop(ctx, CRUSTY.x + 54, 84, 4.5, -0.5);
-        sweatDrop(ctx, CRUSTY.x - 48, 100, 4, Math.PI + 0.5);
-        sweatDrop(ctx, CRUSTY.x + 60, 124, 3.6, 0.1);
-        specular(ctx, CRUSTY.x - 10, 120, 6, 3, 0.4);
+        feetReady();
+        scene(ctx, STILL_T);
       },
     },
     { id: 'fx', motion: 'top', draw() {} },
   ],
-  grade: cardGrade({ frame: 'full' }, 0.02, '#ffc890', 0.1, SPLIT),
-  shade: cardVignette({ frame: 'full' }, 0.6, '#0a0406', 0.42),
+  grade: cardGrade({ frame: 'full' }, 0.0, '#e0c8ff', 0.04, { warm: '#ffb890', cool: '#5a5ab8', a: 0.18 }),
+  shade: cardVignette({ frame: 'full' }, 0.35, '#120a24', 0.5),
 };
 
 registerCardScene(INFINITE_OVEN_CARD, (k) => {
-  const flare = k.sprite('flare');
-  const nd = k.sprite('needle');
-  flare.pivot = [MOUTH.x, LEDGE];
-  nd.pivot = [DIAL.x, DIAL.y];
-  const fx = liveAll(embersLive({ x: MOUTH.x, y: LEDGE - 30, w: MOUTH.w * 0.7, h: 190, n: 18, wind: 4 }));
+  const moment = k.sprite('moment');
+  let t = 0;
   return {
-    update(dt, t) {
-      flare.scaleY = 1 + Math.sin(t * 7.3) * 0.06 + Math.sin(t * 11.1) * 0.04;
-      flare.scaleX = 1 + Math.sin(t * 5.1) * 0.03;
-      flare.alpha = 0.85 + Math.sin(t * 9.7) * 0.12;
-      nd.rotation = Math.sin(t * 31) * 0.03 + Math.sin(t * 13) * 0.02;
-      fx.update(dt, k.calm);
+    loop: LOOP,
+    *prepare() {
+      yield* feetSteps();
     },
-    draw(ctx, t) {
-      fx.draw(ctx, t);
+    update(_dt, time) {
+      moment.visible = k.calm;
+      t = ((time % LOOP) + LOOP) % LOOP;
+    },
+    draw(ctx) {
+      if (k.calm) return;
+      ctx.save();
+      ctx.translate(...k.shift(0.45));
+      scene(ctx, t);
+      ctx.restore();
     },
   };
 });
