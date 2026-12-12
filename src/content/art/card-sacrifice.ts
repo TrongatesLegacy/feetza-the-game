@@ -1,9 +1,10 @@
 // Sacrifice's card (Legendary: full art, layered, tilting): the summoning circle (the gate of 2026-12-11, S3, to
 // Tron's direction: a pizza sacrificed by a clan's feet in a dungeon, and made stronger by it). Low on the flagstones of
-// a torchlit dungeon chamber, among the cult's own feet: six roster feet in hooded robes (the robes' cloth gathered
-// round their legs, the game's feet as the game draws them under the hems) stand round a rune circle cut into the
-// floor, a pizza laid at its heart. One by one round the ring each foot stamps, its hem flaring, and the rune at its
-// toes lights, a drum roll round the circle; when the ring closes, a blade of red light sweeps once round it like a
+// a torchlit dungeon chamber, among the cult's own feet: six roster feet in long dark robes (falling out of the dark to
+// the floor, the cult's sign, a slice in a ring, stitched on each; the hem lifted in an arch over the foot, the game's
+// feet as the game draws them stepping out under it) stand round a rune circle cut into the floor, a pizza laid at its
+// heart; round it an outer band of runes, channels cut out towards us, a pool and candles on the near floor. One by one round the ring each foot stamps, its hem flaring, and the rune at its
+// toes lights and a pulse of light runs down the channels, a drum roll round the circle; when the ring closes, a blade of red light sweeps once round it like a
 // clock hand and cuts the pizza down to a single slice, the seven others crumbling to embers that are drawn down into
 // the runes. A ghost of the pizza, huge and translucent, its stronger self, rises out of the circle, turns once and
 // settles down into the slice; the slices grow back one by one in the circle's light, and the light lifts into a thin
@@ -73,14 +74,15 @@ interface Cultist {
   near: boolean;
 }
 const at = (a: number, r: number) => ground(Math.cos(a) * r, Z0 + Math.sin(a) * r);
-const FAR = [2.62, 2.08, 1.06, 0.52];
+/** (the far four drawn in close round the ring's far side, shoulder to shoulder, big enough to read as feet) */
+const FAR = [2.56, 2.02, 1.12, 0.58];
 const CULT: Cultist[] = [
-  { id: 'patty', x: 64, y: 300, w: 150, robe: '#260c14', top: -20, toward: 1, rune: 4.15, near: true },
+  { id: 'patty', x: 78, y: 304, w: 150, robe: '#1e1618', top: -20, toward: 1, rune: 4.15, near: true },
   ...FAR.map((a, i): Cultist => {
-    const [x, y] = at(a, RAD * 1.36);
-    return { id: ['stan', 'baby', 'bob', 'patty'][i], x, y, w: (1.2 * F) / (Z0 + Math.sin(a) * RAD * 1.36), robe: ['#1e0e1c', '#260c14', '#1e0e1c', '#260c14'][i], top: 0, toward: Math.cos(a) > 0 ? -1 : 1, rune: a, near: false };
+    const [x, y] = at(a, RAD * 1.17);
+    return { id: ['stan', 'baby', 'bob', 'patty'][i], x, y, w: (1.62 * F) / (Z0 + Math.sin(a) * RAD * 1.17), robe: ['#1a1620', '#1e1618', '#1a1620', '#1e1618'][i], top: 0, toward: Math.cos(a) > 0 ? -1 : 1, rune: a, near: false };
   }),
-  { id: 'bob', x: 496, y: 300, w: 150, robe: '#1e0e1c', top: -20, toward: -1, rune: 5.27, near: true },
+  { id: 'bob', x: 482, y: 304, w: 150, robe: '#1a1620', top: -20, toward: -1, rune: 5.27, near: true },
 ];
 
 // ——— the beats (seconds into the 8 s loop) ———
@@ -258,6 +260,86 @@ function starPath(c: Ctx): void {
   }
 }
 
+/** The outer ring: a band of big runes cut into the floor round the circle, running out under the text (its two
+ *  grooves' radii), and the channels cut from the circle out towards us, down which its light runs (their angles from
+ *  the ring's near point, and how near they come). */
+const OUT = [RAD * 1.5, RAD * 1.78];
+const CHANNELS = [-0.95, -0.34, 0.34, 0.95].map((d) => -Math.PI / 2 + d);
+const NEAR_Z = 1.1;
+/** The runes in the outer band: along its near half, clear of the channels. */
+const OUT_RUNES = [-0.66, -0.12, 0.12, 0.66].map((d) => (Math.PI * 3) / 2 + d);
+/** A channel's line on the card: from the circle's ring out to the near floor. */
+function channelPts(a: number): [number, number][] {
+  const rmax = (Z0 - NEAR_Z) / Math.max(0.2, -Math.sin(a));
+  const pts: [number, number][] = [];
+  for (let k = 0; k <= 10; k++) {
+    const rr = RAD + ((rmax - RAD) * k) / 10;
+    pts.push(ground(Math.cos(a) * rr, Z0 + Math.sin(a) * rr));
+  }
+  return pts;
+}
+/** A channel as a band on the floor (its width growing as it comes near), as a closed path. */
+function channelPath(c: Ctx, a: number, upto = 1): void {
+  const pts = channelPts(a);
+  const m = Math.max(1, Math.round(upto * 10));
+  const hw = (k: number) => 1.5 + (pts[k][1] - PY) * 0.022;
+  c.beginPath();
+  for (let k = 0; k <= m; k++) c.lineTo(pts[k][0] - hw(k), pts[k][1]);
+  for (let k = m; k >= 0; k--) c.lineTo(pts[k][0] + hw(k), pts[k][1]);
+  c.closePath();
+}
+/** An outer rune: a glyph (one of the circle's, bigger) lying in the band at angle `a`, its strokes as card points. */
+function outerRune(i: number, a: number, path: (pts: [number, number][]) => void): void {
+  const g = glyphsOf()[(i * 5) % RUNES.length];
+  const mid = (OUT[0] + OUT[1]) / 2;
+  const span = (OUT[1] - OUT[0]) * 0.8;
+  for (const st of g) {
+    path(
+      st.map(([u, v]): [number, number] => {
+        const rr = mid + v * span;
+        const aa = a + (u * span * 1.1) / mid;
+        return ground(Math.cos(aa) * rr, Z0 + Math.sin(aa) * rr);
+      }),
+    );
+  }
+}
+/** The near half of a ring of radius `rr` (where it runs under the text), as a path. */
+function nearArc(c: Ctx, rr: number): void {
+  c.beginPath();
+  for (let i = 0; i <= 48; i++) {
+    const a = Math.PI + (i / 48) * Math.PI;
+    const [x, y] = onRing(a, rr);
+    if (i) c.lineTo(x, y);
+    else c.moveTo(x, y);
+  }
+}
+/** A puddle in a dip of the near floor (seepage from the walls): its outline on the card, made once. */
+const PUDDLE = { x: 296, y: 536, rx: 150, ry: 24 };
+function puddlePath(c: Ctx): void {
+  c.beginPath();
+  for (let i = 0; i <= 40; i++) {
+    const a = (i / 40) * TAU;
+    const wob = 1 + 0.12 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 5 + 2);
+    c.lineTo(PUDDLE.x + Math.cos(a) * PUDDLE.rx * wob, PUDDLE.y + Math.sin(a) * PUDDLE.ry * wob);
+  }
+  c.closePath();
+}
+/** The candles on the near floor at the corners: each its place on the floor (X, Z), its height and width. */
+const CANDLES: { X: number; Z: number; h: number; w: number }[] = [
+  { X: -1.28, Z: 2.25, h: 0.2, w: 0.07 },
+  { X: -1.12, Z: 2.05, h: 0.12, w: 0.065 },
+  { X: -1.42, Z: 2.6, h: 0.28, w: 0.075 },
+  { X: 1.3, Z: 2.3, h: 0.24, w: 0.07 },
+  { X: 1.14, Z: 2.1, h: 0.13, w: 0.065 },
+  { X: 1.44, Z: 2.7, h: 0.17, w: 0.075 },
+];
+/** A candle's flame's tip on the card, and its scale. */
+const candleAt = (c: (typeof CANDLES)[number]): { x: number; y: number; s: number } => {
+  const [x, y] = ground(c.X, c.Z);
+  const s = F / c.Z;
+  return { x, y: y - c.h * s, s };
+};
+
 function floor(ctx: Ctx, r: R): void {
   const box = { x: 0, y: WALL_Y - 2, w: W, h: H - WALL_Y + 2 };
   surface(ctx, r, box, '#3a3036', { warm: '#6a4a3a', cool: '#1a1420', cells: 4, mottle: 0.45, strokes: 0.15, grain: 0.3, seed: 9 });
@@ -318,7 +400,7 @@ function floor(ctx: Ctx, r: R): void {
   ctx.restore();
   const ng = ctx.createLinearGradient(0, 320, 0, H);
   ng.addColorStop(0, rgba('#05030a', 0));
-  ng.addColorStop(1, rgba('#05030a', 0.7));
+  ng.addColorStop(1, rgba('#05030a', 0.55));
   ctx.fillStyle = ng;
   ctx.fillRect(0, 320, W, H - 320);
   // the circle cut into the floor: its two rings, the star, the runes: grooves, dark, a lit lip on the far side
@@ -345,6 +427,92 @@ function floor(ctx: Ctx, r: R): void {
       c.beginPath();
       rune(i, (pts) => pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))));
     }, 2.4);
+  }
+  // the outer ring: two grooves and a band of big runes, running out under the text
+  groove((c) => nearArc(c, OUT[0]), 2.6);
+  groove((c) => nearArc(c, OUT[1]), 3.4);
+  OUT_RUNES.forEach((a, i) =>
+    groove((c) => {
+      c.beginPath();
+      outerRune(i, a, (pts) => pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))));
+    }, 4),
+  );
+  // the channels cut from the circle out towards us, wider as they come near; the stone cracked along them
+  for (const a of CHANNELS) {
+    channelPath(ctx, a);
+    ctx.fillStyle = rgba('#05030a', 0.6);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(0, 1.5);
+    ctx.strokeStyle = rgba('#b08868', 0.16);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+    const pts = channelPts(a);
+    const [ex, ey] = pts[6];
+    crack(ctx, r, ex, ey, Math.atan2(pts[7][1] - pts[5][1], pts[7][0] - pts[5][0]) + (r() < 0.5 ? 0.9 : -0.9), 40 + r() * 30, { a: 0.55, w: 1.8 });
+  }
+  // the puddle in the near floor: dark, glossy, its far edge wet and lit, the chamber's dark mirrored in it
+  ctx.save();
+  puddlePath(ctx);
+  ctx.save();
+  ctx.translate(PUDDLE.x, PUDDLE.y);
+  ctx.scale(1, PUDDLE.ry / PUDDLE.rx);
+  const fg = ctx.createRadialGradient(0, 0, PUDDLE.rx * 0.4, 0, 0, PUDDLE.rx * 1.15);
+  fg.addColorStop(0, rgba('#0a0610', 0.5));
+  fg.addColorStop(1, rgba('#0a0610', 0.12));
+  ctx.fillStyle = fg;
+  ctx.restore();
+  ctx.fill();
+  ctx.clip();
+  // (the vault's dark and the torches' haze mirrored: lighter at the far bank, darker towards us)
+  const pg = ctx.createLinearGradient(0, PUDDLE.y - PUDDLE.ry, 0, PUDDLE.y + PUDDLE.ry);
+  pg.addColorStop(0, rgba('#6a5058', 0.45));
+  pg.addColorStop(0.5, rgba('#2a2028', 0.2));
+  pg.addColorStop(1, rgba('#0a0608', 0));
+  ctx.fillStyle = pg;
+  ctx.fillRect(PUDDLE.x - PUDDLE.rx * 1.3, PUDDLE.y - PUDDLE.ry * 1.3, PUDDLE.rx * 2.6, PUDDLE.ry * 2.6);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(0, -1);
+  puddlePath(ctx);
+  ctx.strokeStyle = rgba('#c8a0a0', 0.14);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+  // the candles at the corners: stubs of old wax standing in pools of it, drips down their sides
+  for (const cd of CANDLES) {
+    const [x, y] = ground(cd.X, cd.Z);
+    const s = F / cd.Z;
+    const cw = cd.w * s;
+    const ch = cd.h * s;
+    ctx.fillStyle = rgba('#d8c8a8', 0.5);
+    ctx.beginPath();
+    ctx.ellipse(x + cw * 0.3, y, cw * 1.5, cw * 0.4, 0, 0, TAU);
+    ctx.fill();
+    const g = ctx.createLinearGradient(x - cw / 2, 0, x + cw / 2, 0);
+    g.addColorStop(0, '#5a4a3a');
+    g.addColorStop(0.35, '#e8d8b8');
+    g.addColorStop(1, '#4a3a2a');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - cw / 2, y - ch, cw, ch);
+    ctx.fillStyle = '#f4e8cc';
+    ctx.beginPath();
+    ctx.ellipse(x, y - ch, cw / 2, cw * 0.16, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = rgba('#f4e8cc', 0.8);
+    for (let d = 0; d < 2; d++) {
+      const dx = x + (r() - 0.5) * cw * 0.7;
+      ctx.beginPath();
+      ctx.ellipse(dx, y - ch + ch * 0.2, cw * 0.09, ch * (0.15 + r() * 0.25), 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#1a1008';
+    ctx.lineWidth = Math.max(0.8, cw * 0.06);
+    ctx.beginPath();
+    ctx.moveTo(x, y - ch);
+    ctx.lineTo(x, y - ch - cw * 0.3);
+    ctx.stroke();
   }
   // old wax and soot inside the ring: the rite has been done here before
   for (let i = 0; i < 9; i++) {
@@ -376,7 +544,8 @@ function* footSteps(i: number, st: 'rest' | 'stomp'): Generator<void, LitFoot> {
   const got = feet.get(k);
   if (got) return got;
   const c = CULT[i];
-  const f = yield* litFootSteps(c.id, STANCES[st].pose, c.w, { leg: 50, light: lightOf(c), flip: c.toward < 0 && c.near });
+  // (the far four a little under a texel a unit: they're drawn small and in the circle's glow)
+  const f = yield* litFootSteps(c.id, STANCES[st].pose, c.w, { leg: 50, light: lightOf(c), flip: c.toward < 0 && c.near, res: c.near ? 1 : 0.68 });
   feet.set(k, f);
   return f;
 }
@@ -403,175 +572,265 @@ function stamp(i: number, t: number): { lift: number; down: boolean; flare: numb
 }
 
 const tearsC = C.map<number, number[]>();
-/** A robe's torn hem: how far each of its points hangs (worked out once a robe). */
+/** A robe's hem: how far each of its points hangs (a few frayed tears; worked out once a robe). */
 function tearsOf(c: Cultist): number[] {
   let v = tearsC.get(c.rune);
   if (!v) {
     const r = rng(Math.round(c.rune * 1000));
-    v = Array.from({ length: 19 }, (_, k) => (k % 2 ? 0.03 + r() * 0.06 : r() * 0.02));
+    v = Array.from({ length: 25 }, (_, k) => (k % 3 === 1 ? 0.015 + r() * 0.04 : r() * 0.012));
     tearsC.set(c.rune, v);
   }
   return v;
 }
 
-/** Where a robe's hem and top fall for a foot whose sole is at `base`. */
-const hemOf = (c: Cultist, base: number) => base - c.w * 0.7;
-const robeTop = (c: Cultist, base: number) => hemOf(c, base) - c.w * (c.near ? 1.25 : 1.55);
+/** A robe's shape for a foot whose sole is at `base`: the hem on the floor behind the foot (its back), the arch of its
+ *  front hem over the instep, its top (faded into the dark), its half-widths at the top and the hem. */
+function robeGeom(c: Cultist, base: number, flare: number) {
+  const floorY = base - c.w * 0.05;
+  const instep = base - c.w * (c.near ? 0.6 : 0.66);
+  const top = floorY - c.w * (c.near ? 1.85 : 1.7);
+  return { floorY, instep, top, hw: c.w * ((c.near ? 0.78 : 0.68) + flare * 0.14), tw: c.w * (c.near ? 0.22 : 0.18), aw: c.w * 0.56 };
+}
 
-/** A robe gathered round a foot's leg: the cloth falls in folds out of the dark, is bound tight at the ankle by a cord
- *  (its knot and ends hanging), and spills out below it in a short torn skirt over the top of the foot. Round like the
- *  leg inside it (dark at both edges); the circle's red light catches the skirt and the edge that faces it, the
- *  torches' rim the far edge. `flare` blows the skirt out as the foot stamps; `bow` leans it in. */
-function robeBody(ctx: Ctx, c: Cultist, x: number, base: number, flare: number, glow: number, bow: number): void {
-  const hemY = hemOf(c, base);
-  const top = robeTop(c, base);
-  const tieY = hemY - c.w * 0.2;
-  const hw = c.w * (0.4 + flare * 0.3);
-  const pw = c.w * 0.25;
-  const bw = c.w * 0.4;
-  const tw = c.w * 0.3;
-  const lean = bow * c.toward * c.w * 0.14;
-  const lx = (y: number) => lean * sat((tieY - y) / (tieY - top)) * 2;
-  const n = 9;
-  const tears = tearsOf(c);
-  const hemAt = (u: number, k: number) => hemY + tears[k] * c.w + Math.sin(u * Math.PI) * c.w * 0.04 - flare * c.w * 0.09 * Math.sin(u * Math.PI);
-  const midY = top + (tieY - top) * 0.55;
-  const body = (cx: Ctx) => {
-    cx.beginPath();
-    cx.moveTo(x - tw + lx(top), top);
-    cx.lineTo(x + tw + lx(top), top);
-    // down the right: out over the calf, in to the cord, out into the skirt
-    cx.bezierCurveTo(x + bw * 1.05 + lx(midY), midY, x + bw + lx(tieY - c.w * 0.3), tieY - c.w * 0.25, x + pw, tieY);
-    cx.quadraticCurveTo(x + hw * 0.8, tieY + c.w * 0.05, x + hw, hemAt(1, n * 2));
-    // the torn hem, right to left
-    for (let k = n * 2; k >= 0; k--) cx.lineTo(x - hw + (k / (n * 2)) * hw * 2, hemAt(k / (n * 2), k));
-    cx.quadraticCurveTo(x - hw * 0.8, tieY + c.w * 0.05, x - pw, tieY);
-    cx.bezierCurveTo(x - bw + lx(tieY - c.w * 0.3), tieY - c.w * 0.25, x - bw * 1.05 + lx(midY), midY, x - tw + lx(top), top);
-    cx.closePath();
-  };
-  const [r0, r1] = [x - hw - 8, x + hw + 8];
+/** The robe's colours across it, round like the body in it: dark at both edges, its own colour down the middle. */
+function robeFill(ctx: Ctx, c: Cultist, x0: number, x1: number): CanvasGradient {
+  const g = ctx.createLinearGradient(x0, 0, x1, 0);
+  g.addColorStop(0, mix(c.robe, '#000000', 0.8));
+  g.addColorStop(0.3, mix(c.robe, '#4a2a3a', 0.1));
+  g.addColorStop(0.5, mix(c.robe, '#6a5a60', 0.3));
+  g.addColorStop(0.72, mix(c.robe, '#3a2030', 0.08));
+  g.addColorStop(1, mix(c.robe, '#000000', 0.82));
+  return g;
+}
+
+/** The hem's trim: a crimson band with gold rune-stitching along a path of points (the band's lower edge). */
+function trim(ctx: Ctx, c: Cultist, pts: [number, number][], glow: number): void {
+  const bw = c.w * 0.07;
   ctx.save();
-  body(ctx);
-  ctx.clip();
-  // round, like the leg in it: dark at both edges, the cloth's own colour down the middle
-  const g = ctx.createLinearGradient(r0, 0, r1, 0);
-  g.addColorStop(0, mix(c.robe, '#000000', 0.75));
-  g.addColorStop(0.36, mix(c.robe, '#5a3a4a', 0.12));
-  g.addColorStop(0.52, mix(c.robe, '#6a4a5a', 0.22));
-  g.addColorStop(1, mix(c.robe, '#000000', 0.8));
-  ctx.fillStyle = g;
-  ctx.fillRect(r0, top - 2, r1 - r0, hemY - top + c.w * 0.2);
-  // the folds above the cord: hanging out of the dark, drawn in to the binding
-  for (let k = -3; k <= 3; k++) {
-    const xb = x + (k / 3.6) * pw * 1.3;
-    const xt = x + (k / 3.6) * tw * 1.1 + lx(top);
-    const xm = x + (k / 3.6) * bw * 1.1 + lx(midY);
-    ctx.lineWidth = c.w * 0.06;
-    ctx.strokeStyle = rgba('#000000', 0.34);
-    ctx.beginPath();
-    ctx.moveTo(xt, top);
-    ctx.quadraticCurveTo(xm, midY, xb, tieY);
-    ctx.stroke();
-    ctx.lineWidth = c.w * 0.018;
-    ctx.strokeStyle = rgba(mix(c.robe, '#ffb0a0', 0.5), 0.14);
-    ctx.beginPath();
-    ctx.moveTo(xt + c.w * 0.035, top);
-    ctx.quadraticCurveTo(xm + c.w * 0.035, midY, xb + c.w * 0.02, tieY);
-    ctx.stroke();
-  }
-  // the skirt's folds below it, fanning out to the torn hem
-  for (let k = -4; k <= 4; k++) {
-    const xb = x + (k / 4.4) * hw;
-    const xt = x + (k / 4.4) * pw;
-    ctx.lineWidth = c.w * 0.04;
-    ctx.strokeStyle = rgba('#000000', 0.3);
-    ctx.beginPath();
-    ctx.moveTo(xt, tieY);
-    ctx.lineTo(xb, hemY + c.w * 0.06);
-    ctx.stroke();
-  }
-  // the circle's light: up the skirt from below, and along the edge that faces it
-  ctx.globalCompositeOperation = 'lighter';
-  const vg = ctx.createLinearGradient(0, tieY - c.w * 0.3, 0, hemY + 4);
-  vg.addColorStop(0, rgba('#ff2a2a', 0));
-  vg.addColorStop(1, rgba('#ff3a2a', 0.06 + glow * 0.16));
-  ctx.fillStyle = vg;
-  ctx.fillRect(r0, tieY - c.w * 0.3, r1 - r0, c.w * 0.5);
-  const ex = c.toward > 0 ? r1 : r0;
-  const sg = ctx.createLinearGradient(ex, 0, ex - c.toward * hw, 0);
-  sg.addColorStop(0, rgba('#ff4a3a', 0.05 + glow * 0.12));
-  sg.addColorStop(1, rgba('#ff4a3a', 0));
-  ctx.fillStyle = sg;
-  ctx.fillRect(r0, top, r1 - r0, hemY - top + 10);
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.restore();
-  // the cord: wound twice round the ankle, its knot on the side towards us, its ends hanging with a tassel
-  ctx.save();
-  ctx.lineCap = 'round';
-  for (const dy of [-c.w * 0.025, c.w * 0.025]) {
-    ctx.strokeStyle = '#2a1a10';
-    ctx.lineWidth = c.w * 0.045;
-    ctx.beginPath();
-    ctx.ellipse(x, tieY + dy, pw * 1.05, c.w * 0.03, 0, 0.1, Math.PI - 0.1);
-    ctx.stroke();
-    ctx.strokeStyle = rgba('#c8904a', 0.55);
-    ctx.lineWidth = c.w * 0.014;
-    ctx.beginPath();
-    ctx.ellipse(x, tieY + dy - c.w * 0.008, pw * 1.05, c.w * 0.03, 0, 0.5, Math.PI - 0.5);
-    ctx.stroke();
-  }
-  const kx = x + c.toward * pw * 0.45;
-  const ky = tieY + c.w * 0.03;
-  ctx.fillStyle = '#3a2414';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = mix(c.robe, '#8a1a22', 0.65);
+  ctx.lineWidth = bw;
   ctx.beginPath();
-  ctx.ellipse(kx, ky, c.w * 0.04, c.w * 0.03, 0, 0, TAU);
-  ctx.fill();
-  const sway = flare * c.toward * c.w * 0.06;
-  for (const [ox, len] of [
-    [-0.02, 0.22],
-    [0.02, 0.17],
-  ]) {
-    ctx.strokeStyle = '#2a1a10';
-    ctx.lineWidth = c.w * 0.022;
-    ctx.beginPath();
-    ctx.moveTo(kx, ky);
-    ctx.quadraticCurveTo(kx + ox * c.w + sway * 0.5, ky + len * c.w * 0.5, kx + ox * c.w * 2 + sway, ky + len * c.w);
-    ctx.stroke();
-    ctx.fillStyle = '#8a5a2a';
-    ctx.beginPath();
-    ctx.ellipse(kx + ox * c.w * 2 + sway, ky + len * c.w + c.w * 0.02, c.w * 0.018, c.w * 0.03, 0, 0, TAU);
-    ctx.fill();
-  }
-  // the torn hem catching the circle's light
-  ctx.strokeStyle = rgba('#ff7a5a', 0.22 + glow * 0.3);
-  ctx.lineWidth = 1.1;
+  pts.forEach(([px, py], k) => (k ? ctx.lineTo(px, py - bw / 2) : ctx.moveTo(px, py - bw / 2)));
+  ctx.stroke();
+  // (the stitching: little gold marks along the band, catching the circle's light)
+  ctx.strokeStyle = rgba(mix('#c8903a', '#ffb090', glow * 0.4), 0.55 + glow * 0.25);
+  ctx.lineWidth = Math.max(0.7, c.w * 0.01);
   ctx.beginPath();
-  for (let k = 0; k <= n * 2; k++) {
-    const hx = x - hw + (k / (n * 2)) * hw * 2;
-    if (k) ctx.lineTo(hx, hemAt(k / (n * 2), k) - 0.5);
-    else ctx.moveTo(hx, hemAt(0, 0) - 0.5);
+  for (let k = 1; k < pts.length - 1; k += 1) {
+    const [px, py] = pts[k];
+    const y = py - bw / 2;
+    if (k % 2) {
+      ctx.moveTo(px - bw * 0.25, y - bw * 0.3);
+      ctx.lineTo(px + bw * 0.25, y + bw * 0.3);
+    } else {
+      ctx.moveTo(px, y - bw * 0.32);
+      ctx.lineTo(px, y + bw * 0.32);
+    }
   }
   ctx.stroke();
-  // the torches' rim down the far edge above the cord
-  ctx.strokeStyle = rgba('#ffb070', 0.32);
-  ctx.lineWidth = 1.4;
-  const sd = -c.toward;
+  ctx.strokeStyle = rgba('#d8a050', 0.4);
+  ctx.lineWidth = Math.max(0.5, c.w * 0.006);
   ctx.beginPath();
-  ctx.moveTo(x + sd * tw + lx(top), top + (tieY - top) * 0.35);
-  ctx.bezierCurveTo(x + sd * bw * 1.05 + lx(midY), midY, x + sd * bw + lx(tieY - c.w * 0.3), tieY - c.w * 0.25, x + sd * pw, tieY - 2);
+  pts.forEach(([px, py], k) => (k ? ctx.lineTo(px, py - bw) : ctx.moveTo(px, py - bw)));
   ctx.stroke();
   ctx.restore();
 }
 
+/**
+ * A robe's back (drawn behind the foot): a long hooded-cult robe falling out of the dark, widening as it falls to a hem
+ * that lies on the floor either side of the foot, a crimson trim on it; the folds fanning out down it; its front opening
+ * edged in the same trim, the rope girdle's end hanging down it. Round like the body in it; the circle's red light up
+ * from the floor and along the edge facing it, the torches' rim down the far edge. `flare` swings the hem out as the
+ * foot stamps; `bow` leans it in.
+ */
+function robeBody(ctx: Ctx, c: Cultist, x: number, base: number, flare: number, glow: number, bow: number): void {
+  const { floorY, instep, top, tw, hw, aw } = robeGeom(c, base, flare);
+  const lean = bow * c.toward * c.w * 0.16;
+  const lx = (y: number) => lean * sat((floorY - y) / (floorY - top));
+  const tears = tearsOf(c);
+  const n = tears.length - 1;
+  // the hem: a wave of folds lying on the floor beside the foot, lifted in an arch over it (the toes stepping out)
+  const hemAt = (u: number): [number, number] => {
+    const k = Math.round(u * n);
+    const hx = x - hw + u * hw * 2;
+    const v = (hx - x) / aw;
+    const arch = Math.abs(v) < 1 ? Math.pow(Math.cos((v * Math.PI) / 2), 0.35) : 0;
+    const fold = Math.sin(u * Math.PI * 9) * c.w * 0.014;
+    return [hx, floorY + tears[k] * c.w * (1 - arch) + fold - (floorY - instep) * arch - flare * c.w * 0.05 * (1 - arch)];
+  };
+  const HN = 40;
+  const hem: [number, number][] = [];
+  for (let k = 0; k <= HN; k++) hem.push(hemAt(k / HN));
+  const side = (s: number) => {
+    // (an A-line: from the shoulders' width at the top out to the hem, fuller low down)
+    const pts: [number, number][] = [];
+    for (let k = 0; k <= 8; k++) {
+      const v = k / 8;
+      const y = top + (floorY - top) * v;
+      pts.push([x + s * (tw + (hw - tw) * Math.pow(v, 1.5)) + lx(y), y]);
+    }
+    return pts;
+  };
+  const L = side(-1);
+  const R = side(1);
+  // its shadow on the foot under the arch
+  ctx.save();
+  ctx.translate(0, c.w * 0.07);
+  ctx.beginPath();
+  hem.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+  ctx.lineTo(x + hw, instep - c.w * 0.2);
+  ctx.lineTo(x - hw, instep - c.w * 0.2);
+  ctx.closePath();
+  ctx.fillStyle = rgba('#0a0408', 0.35);
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  L.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+  hem.forEach(([px, py]) => ctx.lineTo(px, py));
+  for (let k = R.length - 1; k >= 0; k--) ctx.lineTo(...R[k]);
+  ctx.closePath();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = robeFill(ctx, c, x - hw, x + hw);
+  ctx.fillRect(x - hw - 10, top - 2, hw * 2 + 20, floorY - top + c.w * 0.2);
+  // the folds: fanning out from the top down to the hem, bending out round the arch; a dark crease, a lit ridge
+  for (let k = -6; k <= 6; k++) {
+    const u = (k + 6.5) / 13;
+    const xt = x + (k / 6.5) * tw * 0.9 + lx(top);
+    const [xb, yb] = hemAt(u);
+    const xm = (xt + xb) / 2 + Math.sin(k * 1.7) * c.w * 0.03 + lx((top + floorY) / 2);
+    const ym = (top + yb) / 2;
+    ctx.lineWidth = c.w * 0.05;
+    ctx.strokeStyle = rgba('#000000', 0.3);
+    ctx.beginPath();
+    ctx.moveTo(xt, top);
+    ctx.quadraticCurveTo(xm, ym, xb, yb + 4);
+    ctx.stroke();
+    // (the ridges facing the circle catch its red light, the far ones the torches' warm grey)
+    const facing = sat(0.5 + (c.toward * k) / 12);
+    ctx.lineWidth = c.w * 0.02;
+    ctx.strokeStyle = rgba(mix('#c8a8a0', '#ff6a4a', facing), 0.1 + facing * (0.1 + glow * 0.18));
+    ctx.beginPath();
+    ctx.moveTo(xt + c.toward * c.w * 0.03, top);
+    ctx.quadraticCurveTo(xm + c.toward * c.w * 0.04, ym, xb + c.toward * c.w * 0.035, yb + 4);
+    ctx.stroke();
+  }
+  // the front opening: one panel lapped over the other down to the arch, a shadow under its edge, its trim
+  const ox = x + c.toward * c.w * 0.12;
+  const oxAt = (y: number) => ox + lx(y);
+  const oy1 = instep - c.w * 0.02;
+  ctx.strokeStyle = rgba('#000000', 0.45);
+  ctx.lineWidth = c.w * 0.06;
+  ctx.beginPath();
+  ctx.moveTo(oxAt(top) + c.toward * c.w * 0.03, top);
+  ctx.lineTo(oxAt(oy1) + c.toward * c.w * 0.03, oy1);
+  ctx.stroke();
+  ctx.strokeStyle = mix(c.robe, '#8a1a22', 0.6);
+  ctx.lineWidth = c.w * 0.05;
+  ctx.beginPath();
+  ctx.moveTo(oxAt(top), top);
+  ctx.lineTo(oxAt(oy1), oy1);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#c8903a', 0.4);
+  ctx.lineWidth = Math.max(0.6, c.w * 0.008);
+  ctx.setLineDash([c.w * 0.03, c.w * 0.025]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // the cult's sigil embroidered on its breast: the circle and its star in crimson and gold thread, catching the light
+  {
+    const sy = top + (floorY - top) * 0.6;
+    const sx = x - c.toward * c.w * 0.1 + lx(sy);
+    const sr = c.w * 0.12;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = mix(c.robe, '#8a1a22', 0.75);
+    ctx.lineWidth = c.w * 0.03;
+    ctx.beginPath();
+    ctx.arc(0, 0, sr, 0, TAU);
+    ctx.stroke();
+    ctx.strokeStyle = rgba(mix('#c8903a', '#ff8a6a', glow * 0.6), 0.5 + glow * 0.4);
+    ctx.lineWidth = Math.max(0.7, c.w * 0.012);
+    ctx.beginPath();
+    ctx.arc(0, 0, sr, 0, TAU);
+    // (the cult's sign: a slice, point down, its crust across the top, three rounds of pepperoni)
+    ctx.moveTo(-sr * 0.62, -sr * 0.42);
+    ctx.quadraticCurveTo(0, -sr * 0.62, sr * 0.62, -sr * 0.42);
+    ctx.lineTo(0, sr * 0.72);
+    ctx.closePath();
+    ctx.moveTo(-sr * 0.58, -sr * 0.3);
+    ctx.quadraticCurveTo(0, -sr * 0.48, sr * 0.58, -sr * 0.3);
+    for (const [px, py] of [
+      [-0.18, -0.12],
+      [0.2, -0.08],
+      [0.01, 0.26],
+    ]) {
+      ctx.moveTo(px * sr + sr * 0.09, py * sr);
+      ctx.arc(px * sr, py * sr, sr * 0.09, 0, TAU);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  // the circle's light: up the robe from the floor and under the arch, and along the edge that faces it
+  ctx.globalCompositeOperation = 'lighter';
+  const vg = ctx.createLinearGradient(0, floorY - c.w * 1.0, 0, floorY);
+  vg.addColorStop(0, rgba('#ff2a2a', 0));
+  vg.addColorStop(1, rgba('#ff3a2a', 0.06 + glow * 0.18));
+  ctx.fillStyle = vg;
+  ctx.fillRect(x - hw - 10, floorY - c.w * 1.0, hw * 2 + 20, c.w * 1.1);
+  const ex = x + c.toward * hw;
+  const sg = ctx.createLinearGradient(ex, 0, ex - c.toward * hw * 0.9, 0);
+  sg.addColorStop(0, rgba('#ff4a3a', 0.05 + glow * 0.12));
+  sg.addColorStop(1, rgba('#ff4a3a', 0));
+  ctx.fillStyle = sg;
+  ctx.fillRect(x - hw - 10, top, hw * 2 + 20, floorY - top + 10);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.restore();
+  // the hem's trim, along the floor and up over the arch
+  trim(ctx, c, hem, glow);
+  ctx.strokeStyle = rgba('#ff8a6a', 0.2 + glow * 0.35);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  hem.forEach(([px, py], k) => (k ? ctx.lineTo(px, py + 0.4) : ctx.moveTo(px, py + 0.4)));
+  ctx.stroke();
+  // the torches' rim down the far edge
+  ctx.strokeStyle = rgba('#ffb070', 0.3);
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  (c.toward > 0 ? L : R).forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+  ctx.stroke();
+  // the girdle's rope end: down the front from the dark, a knot, a frayed end swinging with the stamp
+  const gx = oxAt(top + (floorY - top) * 0.3) - c.toward * c.w * 0.08;
+  const gy0 = top + (floorY - top) * 0.3;
+  const gy1 = instep - c.w * 0.22;
+  const sway = flare * c.toward * c.w * 0.08;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#3a2416';
+  ctx.lineWidth = c.w * 0.035;
+  ctx.beginPath();
+  ctx.moveTo(gx, gy0);
+  ctx.quadraticCurveTo(gx + sway * 0.3, (gy0 + gy1) / 2, gx + sway, gy1);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#c8a070', 0.35);
+  ctx.lineWidth = c.w * 0.01;
+  ctx.stroke();
+  ctx.fillStyle = '#4a3020';
+  ctx.beginPath();
+  ctx.ellipse(gx + sway, gy1, c.w * 0.03, c.w * 0.035, 0, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
 const scratch = C.slot<[HTMLCanvasElement, Ctx]>();
-/** A robe (robeBody) painted on a scratch canvas at the scale the card is drawn at, its top faded out into the dark of
- *  the chamber, and laid in. */
+/** A robe's back (robeBody) painted on a scratch canvas at the scale the card is drawn at, its top faded out into the
+ *  dark of the chamber, and laid in. */
 function robe(ctx: Ctx, c: Cultist, x: number, base: number, flare: number, glow: number, bow: number): void {
-  const hemY = hemOf(c, base);
-  const top = robeTop(c, base);
-  const bx = x - c.w * 0.75;
-  const bw = c.w * 1.5;
-  const bh = hemY - top + c.w * 0.2;
+  const { floorY, top } = robeGeom(c, base, flare);
+  const bx = x - c.w * 1.05;
+  const bw = c.w * 2.1;
+  const bh = floorY - top + c.w * 0.12;
   const k = Math.abs(ctx.getTransform().a) || 1;
   const pw = Math.ceil(bw * k);
   const ph = Math.ceil(bh * k);
@@ -583,29 +842,14 @@ function robe(ctx: Ctx, c: Cultist, x: number, base: number, flare: number, glow
   robeBody(sx, c, x, base, flare, glow, bow);
   // (up into the dark: the top fades out)
   sx.globalCompositeOperation = 'destination-out';
-  const g = sx.createLinearGradient(0, top, 0, top + (hemY - top) * 0.8);
+  const g = sx.createLinearGradient(0, top, 0, top + (floorY - top) * (c.near ? 0.62 : 0.78));
   g.addColorStop(0, 'rgba(0,0,0,1)');
   g.addColorStop(1, 'rgba(0,0,0,0)');
   sx.fillStyle = g;
-  sx.fillRect(bx, top, bw, (hemY - top) * 0.8);
+  sx.fillRect(bx, top, bw, (floorY - top) * (c.near ? 0.62 : 0.78));
   sx.globalCompositeOperation = 'source-over';
-  // the figure going up into the dark above its robe: a soft shadow rising off it
-  const dg = ctx.createLinearGradient(0, top - c.w * 0.8, 0, hemY);
-  dg.addColorStop(0, rgba('#05030a', 0));
-  dg.addColorStop(0.6, rgba('#05030a', 0.55));
-  dg.addColorStop(1, rgba('#05030a', 0.2));
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x - c.w, top - c.w * 2, c.w * 2, hemY - top + c.w * 2 - c.w * 0.3);
-  ctx.clip();
-  ctx.fillStyle = dg;
-  ctx.beginPath();
-  ctx.ellipse(x, (top + hemY) / 2 - c.w * 0.3, c.w * 0.42, (hemY - top) / 2 + c.w * 0.6, 0, 0, TAU);
-  ctx.fill();
-  ctx.restore();
   ctx.drawImage(sc, 0, 0, pw, ph, bx, top, pw / k, ph / k);
 }
-
 /** One of the cult at t: its foot (lifted, stamping, bowing) under its robe, the dust its stamp throws up. */
 function cultist(ctx: Ctx, i: number, t: number, glow: number): void {
   const c = CULT[i];
@@ -614,23 +858,16 @@ function cultist(ctx: Ctx, i: number, t: number, glow: number): void {
   const st = s.down ? STANCES.stomp : STANCES.rest;
   const squash = s.down ? 1 - sat(s.since / 0.28) : 0;
   const y = c.y - s.lift + s.bow * c.w * 0.07;
-  groundShadow(ctx, c.x + c.w * 0.04, c.y + 2, c.w * (0.55 - s.lift / c.w), c.w * 0.07, 0.55);
+  groundShadow(ctx, c.x + c.w * 0.04, c.y + 2, c.w * (0.95 - s.lift / c.w), c.w * 0.12, 0.7);
   drawLitFoot(ctx, f, { tilt: s.bow * c.toward * 0.14, sx: 1 + (st.sx - 1) * squash, sy: 1 + (st.sy - 1) * squash, lift: 0 }, c.x, y, c.w);
-  // the circle's light on its toes and the side that faces it; the skirt's shadow over the top of the foot
+  // the circle's light on its toes and the side that faces it
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.translate(c.x + c.toward * c.w * 0.22, y - c.w * 0.16);
   ctx.scale(1, 0.7);
   glowFast(ctx, 0, 0, c.w * 0.55, '#ff2a3a', 0.04 + 0.1 * glow);
   ctx.restore();
-  const hem = hemOf(c, y);
-  const shg = ctx.createLinearGradient(0, hem - 2, 0, hem + c.w * 0.16);
-  shg.addColorStop(0, rgba('#0a0408', 0.5));
-  shg.addColorStop(1, rgba('#0a0408', 0));
-  ctx.fillStyle = shg;
-  ctx.beginPath();
-  ctx.ellipse(c.x, hem + c.w * 0.03, c.w * 0.44, c.w * 0.13, 0, 0, TAU);
-  ctx.fill();
+  // the robe over it, falling to the floor beside the foot, its hem lifted in an arch over the instep
   robe(ctx, c, c.x, y, s.flare, glow, s.bow);
   // the stamp's dust, puffed out sideways along the floor, and its shock running out round the foot
   if (s.since >= 0 && s.since < 0.7) {
@@ -707,6 +944,135 @@ function circleLit(ctx: Ctx, t: number, k: number): void {
     }, 2.4, Math.min(1, a));
   }
   ctx.restore();
+}
+
+/** The floor beyond the circle alight: its light running out down the channels towards us (a pulse down each as a foot
+ *  stamps), the outer runes kindling when the ring closes, the cracks glowing, the candles burning. */
+function floorLit(ctx: Ctx, t: number, k: number): void {
+  const fl = 0.85 + 0.15 * Math.sin(t * w(17)) * Math.sin(t * w(7));
+  const closed = sstep(T.closed - 0.15, T.closed + 0.3, t) * (1 - sstep(T.dark0, T.dark1, t));
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  // the circle's light pooling on the flagstones round it and spilling out over the near floor; a smoulder left in the
+  // stone between rites
+  const ember = 0.16 * (0.8 + 0.2 * Math.sin(t * w(2)));
+  const kk = Math.max(k, ember);
+  ctx.save();
+  ctx.translate(PX, PY + 40);
+  ctx.scale(1.6, 0.4);
+  glowFast(ctx, 0, 0, 230, '#ff3a1a', 0.2 * kk * fl);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(PX, PY + 130);
+  ctx.scale(1.5, 0.45);
+  glowFast(ctx, 0, 0, 300, '#ff2a1a', 0.1 * kk * fl);
+  ctx.restore();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // the channels: lit from the ring outwards as the circle burns, the light thinning as it runs out; a pulse running
+  // down each after every stamp
+  const reach = sat(Math.max(kk, k * 1.4));
+  for (const [ci, a] of CHANNELS.entries()) {
+    const pts = channelPts(a);
+    const [x0, y0] = pts[0];
+    const [x1, y1] = pts[10];
+    if (reach > 0.02) {
+      const lit = 0.5 * kk + 0.4 * closed;
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, rgba('#ff6a4a', 0.9 * lit * fl));
+      g.addColorStop(Math.max(0.01, reach * 0.45), rgba('#ff3a2a', 0.45 * lit * fl));
+      g.addColorStop(reach, rgba('#ff2a1a', 0));
+      ctx.fillStyle = g;
+      channelPath(ctx, a, reach);
+      ctx.fill();
+    }
+    for (const st of STAMP) {
+      const p = (t - st - (ci % 3) * 0.05) / 0.7;
+      if (p <= 0 || p >= 1) continue;
+      const e = 1 - (1 - p) * (1 - p);
+      const x = x0 + (x1 - x0) * e;
+      const y = y0 + (y1 - y0) * e;
+      const s = 0.6 + e * 2.2;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(0.5, 1);
+      glowFast(ctx, 0, 0, 18 * s, '#ff5a3a', 0.6 * (1 - p) * fl);
+      ctx.restore();
+    }
+  }
+  // the outer runes and the band, kindling once the ring closes
+  if (closed > 0.01) {
+    ctx.strokeStyle = rgba('#ff3a2a', 0.3 * closed * fl);
+    ctx.lineWidth = 5;
+    nearArc(ctx, OUT[0]);
+    ctx.stroke();
+    nearArc(ctx, OUT[1]);
+    ctx.stroke();
+    for (const [i, a] of OUT_RUNES.entries()) {
+      const on = sat((t - T.closed - i * 0.06) / 0.2) * closed * fl;
+      if (on < 0.02) continue;
+      ctx.strokeStyle = rgba('#ff3a2a', 0.4 * on);
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      outerRune(i, a, (pts) => pts.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y))));
+      ctx.stroke();
+      ctx.strokeStyle = rgba('#ffb0a0', 0.75 * on);
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  // the puddle mirrors the circle's glow (stretched up and down, as still water does), and shivers with each stamp
+  ctx.save();
+  puddlePath(ctx);
+  ctx.clip();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.save();
+  ctx.translate(PX + 6, PUDDLE.y - 4);
+  ctx.scale(0.9, 0.22);
+  glowFast(ctx, 0, 0, 130, '#ff3a2a', (0.6 * kk + 0.35 * closed) * fl);
+  ctx.restore();
+  // (the candles' flames mirrored as short streaks at the pool's ends)
+  for (const sx of [PUDDLE.x - PUDDLE.rx * 0.85, PUDDLE.x + PUDDLE.rx * 0.85]) {
+    ctx.save();
+    ctx.translate(sx, PUDDLE.y - 2);
+    ctx.scale(0.25, 1);
+    glowFast(ctx, 0, 0, 22, '#ffb060', 0.3 * fl);
+    ctx.restore();
+  }
+  ctx.lineWidth = 1;
+  for (const [i, st] of STAMP.entries()) {
+    const p = (t - st - 0.15) / 1.4;
+    if (p <= 0 || p >= 1) continue;
+    const x = PUDDLE.x + (i - 2.5) * 30;
+    ctx.strokeStyle = rgba('#ffb090', 0.35 * (1 - p));
+    ctx.beginPath();
+    ctx.ellipse(x, PUDDLE.y, 6 + p * 70, 1.5 + p * 12, 0, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // the candles: each flame its own flicker, its small pool of light
+  for (const [i, cd] of CANDLES.entries()) {
+    const { x, y, s } = candleAt(cd);
+    const f = 0.8 + 0.2 * Math.sin(t * w(13 + i * 3) + i) * Math.sin(t * w(5 + i) + i * 2);
+    const fh = cd.w * s * 1.5 * f;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    glowFast(ctx, x, y - fh * 0.4, fh * 3.2, '#ff9a3a', 0.22 * f);
+    ctx.restore();
+    const sway = Math.sin(t * w(3 + i)) * fh * 0.12;
+    ctx.fillStyle = rgba('#ffd890', 0.95);
+    ctx.beginPath();
+    ctx.moveTo(x - fh * 0.22, y - cd.w * s * 0.25);
+    ctx.quadraticCurveTo(x - fh * 0.3, y - fh * 0.5, x + sway, y - fh);
+    ctx.quadraticCurveTo(x + fh * 0.3, y - fh * 0.5, x + fh * 0.22, y - cd.w * s * 0.25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = rgba('#fffaf0', 0.9);
+    ctx.beginPath();
+    ctx.ellipse(x, y - fh * 0.3, fh * 0.09, fh * 0.2, 0, 0, TAU);
+    ctx.fill();
+  }
 }
 
 /** The blade of light sweeping once round the circle, like a clock hand: a white-hot edge from the middle to the
@@ -1153,6 +1519,7 @@ function scene(ctx: Ctx, t: number): void {
   ctx.restore();
   haze(ctx, t);
   circleLit(ctx, t, k);
+  floorLit(ctx, t, k);
   // the far four behind the circle, then the pie, its embers, the ghost and the dome; the near two in front
   for (let i = 1; i <= 4; i++) cultist(ctx, i, t, k);
   pizza(ctx, t, k);
@@ -1194,7 +1561,7 @@ function* prepareAll(): Generator<void> {
   // (the robes' scratch, at the near robes' size, so a frame never has to make it)
   // (the biggest robe's box at a texel a unit, as the card is drawn at full size; a bigger draw grows it once)
   const big = Math.max(...CULT.map((c) => c.w));
-  if (!scratch.v) scratch.v = makeCanvas(Math.ceil(big * 1.5), Math.ceil(big * 1.8));
+  if (!scratch.v) scratch.v = makeCanvas(Math.ceil(big * 2.1), Math.ceil(big * 2));
   glyphsOf();
   emberList();
   CULT.forEach(tearsOf);
