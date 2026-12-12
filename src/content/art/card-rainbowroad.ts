@@ -15,7 +15,7 @@ import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/car
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { type R, glowFast, groundShadow } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLitFoot, litFootSteps } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLegOn, drawLitFoot, legTop, litFootSteps } from '../../art/scene/litFoot';
 import { softly, surface } from '../../art/scene/paint';
 import { cloud } from '../../art/scene/sky';
 import { coinPile, twinkle } from '../../art/scene/treasure';
@@ -649,7 +649,6 @@ const MEADOW_LIGHT: FootLight = {
   key: { from: [-0.7, -0.6], lit: '#fff6e8', shade: '#9aaed0' },
   bounce: { col: '#8ad060', a: 0.25 },
   rims: [{ from: [0.8, -0.5], col: '#ffffff', a: 0.45, w: 2 }],
-  fade: [386, 276],
 };
 /** The shiny foot's own light: brighter, with a white-gold rim all round. */
 const SHINY_LIGHT: FootLight = {
@@ -659,7 +658,6 @@ const SHINY_LIGHT: FootLight = {
     { from: [0.8, -0.5], col: '#fff4c0', a: 0.9, w: 3 },
     { from: [-0.8, -0.4], col: '#ffffff', a: 0.6, w: 2 },
   ],
-  fade: [430, 290],
 };
 
 /** The three plain feet in the meadow gawping: who, where they stand, how big. */
@@ -693,8 +691,8 @@ function* partsSteps(): Generator<void, Parts> {
   const gawp: LitFoot[] = [];
   const rest: LitFoot[] = [];
   for (const g of GAWPERS) {
-    rest.push(yield* litFootSteps(g.id, STANCES.rest.pose, g.w, { leg: 110, light: MEADOW_LIGHT }));
-    gawp.push(yield* litFootSteps(g.id, pose({ curl: -0.6, wiggle: [0.6, 0.3, -0.3, 0.4, -0.5] }), g.w, { leg: 110, light: MEADOW_LIGHT }));
+    rest.push(legTop(yield* litFootSteps(g.id, STANCES.rest.pose, g.w, { leg: 150, light: MEADOW_LIGHT })));
+    gawp.push(legTop(yield* litFootSteps(g.id, pose({ curl: -0.6, wiggle: [0.6, 0.3, -0.3, 0.4, -0.5] }), g.w, { leg: 150, light: MEADOW_LIGHT })));
   }
   const [scratch] = makeCanvas(shiny.canvas.width, shiny.canvas.height);
   return (partsC.v = { shiny, shinyHop, gawp, rest, scratch });
@@ -765,15 +763,8 @@ function shinyOf(f: LitFoot): LitFoot {
     ox.drawImage(m, 0, 0);
   }
   ox.drawImage(c, 0, 0);
-  // (the leg's fade kept: the outline fades with it)
-  ox.globalCompositeOperation = 'destination-in';
-  const ku = SW / 220;
-  const fg = ox.createLinearGradient(0, f.oy - 430 * ku, 0, f.oy - 294 * ku);
-  fg.addColorStop(0, 'rgba(0,0,0,0)');
-  fg.addColorStop(1, 'rgba(0,0,0,1)');
-  ox.fillStyle = fg;
-  ox.fillRect(0, 0, Wc, Hc);
-  return { ...f, canvas: o };
+  // (its leg runs on up out of the card: drawLegOn, from under the cut's outline)
+  return legTop({ ...f, canvas: o }, 8);
 }
 
 // ——— the beats ———
@@ -872,7 +863,9 @@ function drawShiny(ctx: Ctx, P: Parts, s: Shiny, t: number): void {
   g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g;
   x.fillRect(0, 0, sc.width, sc.height);
-  drawLitFoot(ctx, { ...img, canvas: sc }, { tilt: s.tilt, lift: 0, sx: s.sx, sy: s.sy }, s.x, s.y, s.w, SW);
+  const st = { tilt: s.tilt, lift: 0, sx: s.sx, sy: s.sy };
+  drawLegOn(ctx, { ...img, canvas: sc }, st, s.x, s.y, s.w, SW);
+  drawLitFoot(ctx, { ...img, canvas: sc }, st, s.x, s.y, s.w, SW);
   ctx.restore();
 }
 
@@ -969,7 +962,10 @@ function gawpers(ctx: Ctx, P: Parts, t: number): void {
     const lift = on * (Math.max(0, Math.sin(t * w(2.2) + g.ph)) ** 8 * 6 + 4) + jump;
     groundShadow(ctx, g.x + 5, g.y + 1, g.w * 0.5 * (1 - lift / 80), 7, 0.85 * (1 - lift / 60), '#0a1a08');
     const img = on > 0.5 ? P.gawp[i] : P.rest[i];
-    drawLitFoot(ctx, img, { tilt, lift: lift * (220 / g.w), sx: 1 - on * 0.02, sy: 1 + on * 0.03 }, g.x, g.y, g.w);
+    const st = { tilt, lift: lift * (220 / g.w), sx: 1 - on * 0.02, sy: 1 + on * 0.03 };
+    // (its leg running on up out of the card, then the foot)
+    drawLegOn(ctx, img, st, g.x, g.y, g.w);
+    drawLitFoot(ctx, img, st, g.x, g.y, g.w);
   });
 }
 
@@ -1000,7 +996,9 @@ function scene(ctx: Ctx, t: number): void {
       ctx.translate(s.x, GROUND + 7);
       ctx.scale(1, -0.5);
       ctx.translate(-s.x, -(GROUND + 7));
-      drawLitFoot(ctx, s.hop ? P.shinyHop : P.shiny, { tilt: 0, lift: 0, sx: 1, sy: 1 }, s.x, s.y, s.w, SW);
+      const st = { tilt: 0, lift: 0, sx: 1, sy: 1 };
+      drawLegOn(ctx, s.hop ? P.shinyHop : P.shiny, st, s.x, s.y, s.w, SW);
+      drawLitFoot(ctx, s.hop ? P.shinyHop : P.shiny, st, s.x, s.y, s.w, SW);
       ctx.restore();
     }
     drawShiny(ctx, P, s, t);
@@ -1012,7 +1010,7 @@ function scene(ctx: Ctx, t: number): void {
 
 /** The still: it has just landed in its burst of sparkle, the gawpers rocked back. */
 const STILL_T = 3.1;
-const MOMENT = { x: 0, y: 60, w: W, h: 500 };
+const MOMENT = { x: 0, y: 0, w: W, h: 560 };
 
 export const RAINBOWROAD_CARD: CardSceneSpec = {
   id: 'rainbowroad',

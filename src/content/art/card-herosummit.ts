@@ -16,7 +16,7 @@ import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/car
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { type R, glowFast, groundShadow } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLitFoot, litFootSteps } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLegOn, drawLitFoot, legTop, litFootSteps } from '../../art/scene/litFoot';
 import { softly, surface } from '../../art/scene/paint';
 import { stars } from '../../art/scene/sky';
 import { texture } from '../../art/scene/texture';
@@ -131,11 +131,11 @@ function dome(ctx: Ctx, r: R): void {
   ctx.save();
   ctx.clip(inside, 'evenodd');
   const g = ctx.createLinearGradient(0, 0, 0, 280);
-  g.addColorStop(0, '#141826');
-  g.addColorStop(1, '#2a2c3c');
+  g.addColorStop(0, '#262c44');
+  g.addColorStop(1, '#46485e');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, 290);
-  surface(ctx, r, { x: 0, y: 0, w: W, h: 290 }, '#22263a', { over: true, warm: '#3a3448', cool: '#141a2a', vary: 0.5, strokes: 0.3 });
+  surface(ctx, r, { x: 0, y: 0, w: W, h: 290 }, '#3a3e58', { over: true, warm: '#5a5068', cool: '#262c44', vary: 0.5, strokes: 0.3 });
   texture(ctx, 'worn', 'alpha', { x: 0, y: 0, w: W, h: 290 }, { scale: 110, alpha: 0.45 });
   // the ribs: meridians from the base ring up to the crown (above the card), each lit on its edge towards the slit
   const crown: [number, number] = [384, -420];
@@ -182,8 +182,8 @@ function dome(ctx: Ctx, r: R): void {
   // the twilight through the slit lighting the panels beside it, the lamp's warmth from below on the right
   softly(ctx, { x: 150, y: 0, w: 420, h: 290 }, (c) => {
     const lg = c.createRadialGradient(390, 120, 20, 390, 120, 230);
-    lg.addColorStop(0, rgba('#7a6ac8', 0.6));
-    lg.addColorStop(0.5, rgba('#5a9a9a', 0.25));
+    lg.addColorStop(0, rgba('#8a7ad8', 0.75));
+    lg.addColorStop(0.5, rgba('#5a9a9a', 0.35));
     lg.addColorStop(1, rgba('#5a9a9a', 0));
     c.fillStyle = lg;
     c.fillRect(150, 0, 420, 290);
@@ -226,13 +226,13 @@ function drum(ctx: Ctx, r: R): void {
   ctx.save();
   ctx.clip(wall);
   const g = ctx.createLinearGradient(0, 200, 0, H);
-  g.addColorStop(0, '#36241c');
-  g.addColorStop(1, '#140a06');
+  g.addColorStop(0, '#5a3c2a');
+  g.addColorStop(1, '#2a1810');
   ctx.fillStyle = g;
   ctx.fillRect(0, 180, W, H - 180);
   // the boards: vertical, curving with the drum, wood grain
   for (let x = -10; x < W; x += 16) {
-    ctx.fillStyle = rgba(r() < 0.5 ? '#5a3a28' : '#3a2418', 0.5);
+    ctx.fillStyle = rgba(r() < 0.5 ? '#7a5238' : '#5a3a26', 0.5);
     ctx.fillRect(x, 180, 15, H);
     ctx.fillStyle = rgba('#140a06', 0.6);
     ctx.fillRect(x + 15, 180, 1, H);
@@ -241,8 +241,8 @@ function drum(ctx: Ctx, r: R): void {
   // the lamp's warm pool on the wall behind the desk, and the twilight's cool from above
   softly(ctx, { x: 260, y: 200, w: 300, h: 400 }, (c) => {
     const lg = c.createRadialGradient(LAMP.x, LAMP.y - 30, 10, LAMP.x, LAMP.y - 30, 230);
-    lg.addColorStop(0, rgba('#ffc070', 0.8));
-    lg.addColorStop(0.5, rgba('#ff9a50', 0.25));
+    lg.addColorStop(0, rgba('#ffc070', 0.95));
+    lg.addColorStop(0.5, rgba('#ff9a50', 0.35));
     lg.addColorStop(1, rgba('#ffc070', 0));
     c.fillStyle = lg;
     c.fillRect(260, 200, 300, 400);
@@ -732,7 +732,7 @@ function desk(ctx: Ctx, r: R): void {
   // the card's foot: the room falling dark under the text
   const dg = ctx.createLinearGradient(0, 360, 0, H);
   dg.addColorStop(0, rgba('#0a0608', 0));
-  dg.addColorStop(1, rgba('#0a0608', 0.45));
+  dg.addColorStop(1, rgba('#0a0608', 0.3));
   ctx.fillStyle = dg;
   ctx.fillRect(0, 360, W, H - 360);
 }
@@ -755,7 +755,6 @@ const BABY_LIGHT: FootLight = {
     { from: [0.9, -0.6], col: '#b8c8ff', a: 0.7, w: 2.5 },
     { from: [-0.7, 0.3], col: '#ffb060', a: 0.4, w: 2 },
   ],
-  fade: [450, 330],
 };
 
 interface Parts {
@@ -770,9 +769,9 @@ const partsC = C.slot<Parts>();
 
 function* partsSteps(): Generator<void, Parts> {
   if (partsC.v) return partsC.v;
-  const lean = yield* litFootSteps('baby', STANCES.sneak.pose, BABY.w, { leg: 140, light: BABY_LIGHT });
+  const lean = legTop(yield* litFootSteps('baby', STANCES.sneak.pose, BABY.w, { leg: 140, light: BABY_LIGHT }));
   yield;
-  const jolt = yield* litFootSteps('baby', pose({ curl: -0.85, wiggle: [0.8, -0.5, 0.6, -0.7, 0.6] }), BABY.w, { leg: 140, light: BABY_LIGHT });
+  const jolt = legTop(yield* litFootSteps('baby', pose({ curl: -0.85, wiggle: [0.8, -0.5, 0.6, -0.7, 0.6] }), BABY.w, { leg: 140, light: BABY_LIGHT }));
   yield;
   const kid = heroProps.s_kid();
   yield;
@@ -963,7 +962,11 @@ function view(ctx: Ctx, P: Parts, t: number): void {
 function baby(ctx: Ctx, P: Parts, t: number): void {
   const c = babyAt(t);
   groundShadow(ctx, BABY.x + c.dx + 8, BABY.y + 2, BABY.w * 0.4 * (1 - c.lift / 80), 4, 0.6, '#120a08');
-  drawLitFoot(ctx, c.jolt ? P.jolt : P.lean, { tilt: c.tilt, lift: c.lift * (220 / BABY.w), sx: c.sx, sy: c.sy }, BABY.x + c.dx, BABY.y, BABY.w);
+  const img = c.jolt ? P.jolt : P.lean;
+  const st = { tilt: c.tilt, lift: c.lift * (220 / BABY.w), sx: c.sx, sy: c.sy };
+  // (his leg running on up out of the card, then the foot)
+  drawLegOn(ctx, img, st, BABY.x + c.dx, BABY.y, BABY.w);
+  drawLitFoot(ctx, img, st, BABY.x + c.dx, BABY.y, BABY.w);
 }
 
 /** The "!" over his as he jolts back (over the eyepiece's view as it snaps shut). */
@@ -1068,8 +1071,8 @@ export const HEROSUMMIT_CARD: CardSceneSpec = {
     } },
     { id: 'fx', motion: 'top', draw() {} },
   ],
-  grade: cardGrade({ frame: 'full' }, 0.0, '#f0e0ff', 0.04, { warm: '#ffb070', cool: '#5a6ab8', a: 0.14 }),
-  shade: cardVignette({ frame: 'full' }, 0.4, '#0a0610', 0.5),
+  grade: cardGrade({ frame: 'full' }, 0.0, '#fff0f0', 0.05, { warm: '#ffb878', cool: '#6a7ac8', a: 0.14 }),
+  shade: cardVignette({ frame: 'full' }, 0.24, '#0a0610', 0.55),
 };
 
 registerCardScene(HEROSUMMIT_CARD, (k) => {

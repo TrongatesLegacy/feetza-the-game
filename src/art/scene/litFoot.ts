@@ -32,6 +32,8 @@ export interface LitFoot {
   oy: number;
   /** Texels per card unit. */
   k: number;
+  /** Its leg's cut cleared down to this row (legTop): where drawLegOn takes the leg's section from. */
+  legRow?: number;
 }
 
 /**
@@ -144,5 +146,31 @@ export function drawLitFoot(ctx: Ctx, f: LitFoot, stance: Pick<Stance, 'tilt' | 
   ctx.rotate(stance.tilt);
   ctx.scale(stance.sx, stance.sy);
   ctx.drawImage(f.canvas, -f.ox * d, -f.oy * d, f.canvas.width * d, f.canvas.height * d);
+  ctx.restore();
+}
+
+/** Clear a lit foot's top rows (its leg's cut: the outline and the rims run across it) so `drawLegOn` can carry the leg
+ *  on up from below them without a seam. Once, in a card's `prepare`. */
+export function legTop(f: LitFoot, rows = 6): LitFoot {
+  f.canvas.getContext('2d')!.clearRect(0, 0, f.canvas.width, rows);
+  f.legRow = rows;
+  return f;
+}
+
+/** Run a lit foot's leg on up out of the picture (Tron 2026-12-12: a leg fading out reads as a column at small sizes; a
+ *  grounded leg running out of the frame doesn't): its leg's section (a row of its canvas under the cut `legTop`
+ *  cleared: its colours, the card's light across it, its outline) stretched `len` units on up, at the stance
+ *  `drawLitFoot` draws it at (draw it first, under the foot). For a foot painted without `fade`, with leg enough to clear
+ *  its cuff. */
+export function drawLegOn(ctx: Ctx, f: LitFoot, stance: Pick<Stance, 'tilt' | 'sx' | 'sy' | 'lift'>, x: number, y: number, w: number, paintedW = w, len = 1200): void {
+  const s = w / paintedW;
+  const d = s / f.k;
+  const row = f.legRow ?? 2;
+  ctx.save();
+  ctx.translate(x, y - stance.lift * (w / 220));
+  ctx.rotate(stance.tilt);
+  ctx.scale(stance.sx, stance.sy);
+  // (down over the cleared rows and a row into the foot's canvas, so there's no seam)
+  ctx.drawImage(f.canvas, 0, row, f.canvas.width, 1, -f.ox * d, -f.oy * d - len, f.canvas.width * d, len + (row + 1) * d);
   ctx.restore();
 }
