@@ -1211,6 +1211,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
         return !r.heatStats.noRebake ? null : `Off on ${r.heatDef.name}`;
       case 'card':
         return rarityOpen(a.rarity, r.wave) ? null : `From wave ${RARITY_DEFS[a.rarity].from}`;
+      // ('stale' a guard: only a topping takes a cost, as the effects audit holds)
       case 'refresh':
       case 'stale':
         return r.heatStats.freshDrain > 0 ? null : 'Freshness is off';

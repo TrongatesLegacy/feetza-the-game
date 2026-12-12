@@ -263,12 +263,12 @@ export function procOf(u: Upgrade): { effects: EffectData[]; look: LookData } | 
   return list.length ? { effects: list, look: u.look ?? {} } : undefined;
 }
 
-/** What happens the moment a topping is picked (Effect.OnPick), if anything. */
 /** A topping's one-off actions when it's bought (its Effect.Bought: Sacrifice's cut), in order. */
 export function boughtOf(u: Upgrade): RunActData[] {
   return (u.effects ?? []).flatMap((e) => (e.kind === 'bought' ? e.does : []));
 }
 
+/** What happens the moment a topping is picked (Effect.OnPick), if anything. */
 export function onPickOf(u: Upgrade): OnPick | undefined {
   for (const e of u.effects ?? []) if (e.kind === 'onPick') return e.pick;
   return undefined;

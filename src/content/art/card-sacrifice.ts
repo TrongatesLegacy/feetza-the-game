@@ -402,6 +402,18 @@ function stamp(i: number, t: number): { lift: number; down: boolean; flare: numb
   };
 }
 
+const tearsC = C.map<number, number[]>();
+/** A robe's torn hem: how far each of its points hangs (worked out once a robe). */
+function tearsOf(c: Cultist): number[] {
+  let v = tearsC.get(c.rune);
+  if (!v) {
+    const r = rng(Math.round(c.rune * 1000));
+    v = Array.from({ length: 19 }, (_, k) => (k % 2 ? 0.03 + r() * 0.06 : r() * 0.02));
+    tearsC.set(c.rune, v);
+  }
+  return v;
+}
+
 /** Where a robe's hem and top fall for a foot whose sole is at `base`. */
 const hemOf = (c: Cultist, base: number) => base - c.w * 0.7;
 const robeTop = (c: Cultist, base: number) => hemOf(c, base) - c.w * (c.near ? 1.25 : 1.55);
@@ -421,8 +433,7 @@ function robeBody(ctx: Ctx, c: Cultist, x: number, base: number, flare: number, 
   const lean = bow * c.toward * c.w * 0.14;
   const lx = (y: number) => lean * sat((tieY - y) / (tieY - top)) * 2;
   const n = 9;
-  const r = rng(c.rune * 1000);
-  const tears = Array.from({ length: n * 2 + 1 }, (_, k) => (k % 2 ? 0.03 + r() * 0.06 : r() * 0.02));
+  const tears = tearsOf(c);
   const hemAt = (u: number, k: number) => hemY + tears[k] * c.w + Math.sin(u * Math.PI) * c.w * 0.04 - flare * c.w * 0.09 * Math.sin(u * Math.PI);
   const midY = top + (tieY - top) * 0.55;
   const body = (cx: Ctx) => {
@@ -925,37 +936,56 @@ function pizza(ctx: Ctx, t: number, k: number): void {
   ctx.restore();
 }
 
+interface Ember {
+  t0: number;
+  dur: number;
+  sx: number;
+  sy: number;
+  ex: number;
+  ey: number;
+  arc: number;
+}
+const embersC = C.slot<Ember[]>();
+/** The cut's sparks, worked out once: each charred slice's nine, where they start, the rune each flies to, when. */
+function emberList(): Ember[] {
+  if (!embersC.v) {
+    const r = rng(5);
+    const out: Ember[] = [];
+    for (let i = 0; i < 8; i++) {
+      if (i === KEEP) continue;
+      const mid = (SLICES[i][0] + SLICES[i][1]) / 2;
+      const a = (((mid + Math.PI / 2) % TAU) + TAU) % TAU;
+      const tc = T.sweep0 + (a / TAU) * (T.sweep1 - T.sweep0);
+      for (let j = 0; j < 9; j++) {
+        const t0 = tc + 0.1 + r() * 0.3;
+        const dur = 0.7 + r() * 0.4;
+        const u0 = 0.2 + r() * 0.35;
+        // (to the rune nearest the slice's way out)
+        const [ex, ey] = onRing(mid + (r() - 0.5) * 0.4, RAD * 0.9);
+        out.push({ t0, dur, sx: PX + Math.cos(mid) * PIE_W * u0, sy: PY + Math.sin(mid) * PIE_W * PIE_SQ * u0, ex, ey, arc: 14 + r() * 18 });
+      }
+    }
+    embersC.v = out;
+  }
+  return embersC.v;
+}
+
 /** The cut's embers: each charred slice breaking into sparks drawn down to the runes round the ring. */
 function embers(ctx: Ctx, t: number): void {
-  const r = rng(5);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 8; i++) {
-    if (i === KEEP) continue;
-    const mid = (SLICES[i][0] + SLICES[i][1]) / 2;
-    const a = (((mid + Math.PI / 2) % TAU) + TAU) % TAU;
-    const tc = T.sweep0 + (a / TAU) * (T.sweep1 - T.sweep0);
-    for (let j = 0; j < 9; j++) {
-      const t0 = tc + 0.1 + r() * 0.3;
-      const dur = 0.7 + r() * 0.4;
-      const u0 = 0.2 + r() * 0.35;
-      const sx = PX + Math.cos(mid) * PIE_W * u0;
-      const sy = PY + Math.sin(mid) * PIE_W * PIE_SQ * u0;
-      // (to the rune nearest the slice's way out)
-      const ra = Math.atan2(Math.sin(mid), Math.cos(mid)) + (r() - 0.5) * 0.4;
-      const [ex, ey] = onRing(ra, RAD * 0.86);
-      const p = (t - t0) / dur;
-      if (p <= 0 || p >= 1) continue;
-      const e = p * p * (3 - 2 * p);
-      const x = sx + (ex - sx) * e;
-      const y = sy + (ey - sy) * e - Math.sin(p * Math.PI) * (14 + r() * 18);
-      const al = Math.sin(p * Math.PI);
-      glowFast(ctx, x, y, 7, '#ff5a2a', 0.45 * al);
-      ctx.fillStyle = rgba('#ffe0a0', 0.9 * al);
-      ctx.beginPath();
-      ctx.arc(x, y, 1.3, 0, TAU);
-      ctx.fill();
-    }
+  for (const m of emberList()) {
+    const p = (t - m.t0) / m.dur;
+    if (p <= 0 || p >= 1) continue;
+    const e = p * p * (3 - 2 * p);
+    const x = m.sx + (m.ex - m.sx) * e;
+    const y = m.sy + (m.ey - m.sy) * e - Math.sin(p * Math.PI) * m.arc;
+    const al = Math.sin(p * Math.PI);
+    glowFast(ctx, x, y, 7, '#ff5a2a', 0.45 * al);
+    ctx.fillStyle = rgba('#ffe0a0', 0.9 * al);
+    ctx.beginPath();
+    ctx.arc(x, y, 1.3, 0, TAU);
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -1162,7 +1192,12 @@ function* prepareAll(): Generator<void> {
   yield;
   ghostImg();
   // (the robes' scratch, at the near robes' size, so a frame never has to make it)
-  if (!scratch.v) scratch.v = makeCanvas(Math.ceil(CULT[0].w * 1.5), Math.ceil(CULT[0].w * 1.7));
+  // (the biggest robe's box at a texel a unit, as the card is drawn at full size; a bigger draw grows it once)
+  const big = Math.max(...CULT.map((c) => c.w));
+  if (!scratch.v) scratch.v = makeCanvas(Math.ceil(big * 1.5), Math.ceil(big * 1.8));
+  glyphsOf();
+  emberList();
+  CULT.forEach(tearsOf);
 }
 
 registerCardScene(SACRIFICE_CARD, (k) => {

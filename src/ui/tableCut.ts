@@ -24,6 +24,7 @@ export function tableCut(screen: HTMLElement | null, places: readonly number[]):
     const img = before[i]?.querySelector<HTMLImageElement>('.pt-pic img');
     if (img?.src) was.set(i, img.src);
   }
+  // (after the redraw: the shop runs a topping's one-off, then refreshes, before the next frame)
   requestAnimationFrame(() => {
     const host = burstLayer();
     const calm = !!save.settings.reducedMotion;
@@ -49,6 +50,9 @@ export function tableCut(screen: HTMLElement | null, places: readonly number[]):
       const cx = r.left + r.width / 2;
       const cy = r.top + r.height / 2;
       const box = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+      // (restarted if a cut is still playing on it)
+      tile.classList.remove('tcut', 'tcut-calm');
+      void tile.offsetWidth;
       tile.classList.add(calm ? 'tcut-calm' : 'tcut');
       cut.push(tile);
       // the blade, then a red flash where it cut
