@@ -1,508 +1,1204 @@
-// Second Helping's card (Legendary: full art, layered, tilting). No table, no tablecloth: the Trattoria's wood oven,
-// close. Its brick mouth fills the left of the card, the fire roaring at its back; out of it, on the baker's long
-// wooden peel, a brand-new pizza is coming to the table, big in the card's middle, bubbling and steaming, lit gold
-// from the oven behind and from the kitchen's lamp; the peel's handle runs away off the card's foot to the right. On
-// the oven's stone ledge, last time's pizza: its tray, the crusts and a slice left. The kitchen beyond, in the dark.
-// Far to near: the kitchen (1), the oven and its fire (0.7), the ledge and the old pizza (0.5), the peel and the new
-// pizza (0.2).
+// Second Helping's card (Legendary: full art, layered, tilting): the stork (run 17's concept gate, H1). A canal town on
+// a bright spring morning, seen from the water: a row of tall narrow houses with stepped gables against a pale sky, a
+// cherry in blossom on the quay, a stork's nest on a chimney with its mate standing in it. High in the middle gable
+// the loading door under the hoist beam stands open, and on its sill three pizzas stand in a row like pies set out to
+// cool, Pedicure Patty beside them. A stork flies in with a bundle hanging from its beak, hovers and lowers it onto the
+// sill; the cloth falls open on a brand-new little pizza; Patty nudges the end one indoors to the table, the row
+// shuffles along and the little one hops in, growing to the size of the others; the cloth flutters down to the canal;
+// the stork flies off. Below, the canal mirrors it all, a green boat moored with its pots of tulips, petals adrift.
 //
-// Motion (a 6 s loop): the peel draws the pizza out towards us and lifts it (eased), checks and settles with a little
-// bounce (follow-through), then eases back a touch, every 3 s; the fire in the oven rolls (fireRow, periodic), its light
-// breathing on the pizza and the bricks; steam curls up off the pie; the cheese glistens; sparks drift up the mouth.
-// Reduced motion: the still.
+// Far to near: the sky (depth 1), the town and its reflection (0.75), the middle house (0.55), the tree and the boat
+// (0.3); live: the stork, the bundle, the pizzas, Patty, the ripples, the petals (0.5).
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
-import { embersLive, liveAll, loopRate, twinkles } from '../../art/scene/cardLive';
-import { fireRow, steam } from '../../art/scene/fx';
-import { type Box, type R, SPLIT, castShadow, glowAt, glowFast, groundShadow, polyPath, solid } from '../../art/scene/kit';
-import { bump, texture as tex } from '../../art/scene/texture';
-import { type Ctx, mix, rgba } from '../../art/util';
+import { cardCache } from '../../art/scene/cardCache';
+import { loopRate } from '../../art/scene/cardLive';
+import { type R, glowFast, groundShadow } from '../../art/scene/kit';
+import { type FootLight, type LitFoot, drawLitFoot, litFootSteps } from '../../art/scene/litFoot';
+import { softly, surface } from '../../art/scene/paint';
+import { cloud, skyFill } from '../../art/scene/sky';
+import { bump, texture } from '../../art/scene/texture';
+import { STANCES } from '../../art/style/figure';
+import { type Ctx, makeCanvas, mix, rgba, rng, shade } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
-import { pizzaSolid } from './cardBits';
-import { pizzaCut } from './cardKitchen';
-import { H, W, room } from './cardShop';
+import { pizzaSolid, reliefTopSteps } from './cardBits';
 
-const LOOP = 6;
+const C = cardCache('helping');
+
+const W = 560;
+const H = 600;
+const LOOP = 8;
+const TAU = Math.PI * 2;
 const w = (rate: number) => loopRate(LOOP, rate);
-/** The oven's mouth: an arch, its middle and half-width, its crown and its sill. */
-const MOUTH = { x: 176, top: 112, sill: 300, hw: 118 };
-/** The ledge in front of the mouth (its top edge, and its front edge's drop). */
-const LEDGE = { y: 300, drop: 30 };
-/** The new pizza on the peel, and the old one on the ledge. */
-const NEW = { x: 300, y: 214, w: 196 };
-const OLD = { x: 70, y: 312, w: 110 };
-/** The peel's blade under the new pizza, its handle running off to the lower right. */
-const PEEL_ANG = 0.92;
-const FIRE = ['#ffe8a0', '#ffc04a', '#ff8a24', '#f0501a', '#a8200e'];
+const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const sstep = (a: number, b: number, x: number) => {
+  const t = sat((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/** The arch of the mouth (to the sill). */
-function mouthPath(c: Ctx): void {
-  const { x, top, sill, hw } = MOUTH;
-  const ry = sill - top;
-  c.beginPath();
-  c.moveTo(x - hw, sill);
-  c.ellipse(x, sill, hw, ry, 0, Math.PI, Math.PI * 2);
-  c.closePath();
+/** The quay's edge (the water's line). */
+const QUAY = 380;
+/** The middle house: its front, its eaves, its gable's top; the loading door and its sill. */
+const HOUSE = { x0: 198, x1: 424, eaves: 214, top: 104 };
+/** Its window (open, shutters back) and the stone sill under it, running on past it for Patty. */
+const DOOR = { x0: 222, x1: 400, top: 166, sill: 252, sill1: 462 };
+/** The pizzas' places on the sill (their middles); their width. */
+const SLOTS = [246, 290, 334, 378];
+const PZ = 42;
+/** Patty on the sill's end outside the door. */
+const PATTY = { x: 434, y: 252, w: 54 };
+/** The nest on its chimney on the right. */
+const NEST = { x: 520, y: 176 };
+
+// ——— the sky and the town ———
+
+function sky(ctx: Ctx, r: R): void {
+  skyFill(
+    ctx,
+    { x: 0, y: 0, w: W, h: QUAY },
+    [
+      [0, '#7ab4e8'],
+      [0.5, '#a8d0f0'],
+      [0.85, '#d8ecf8'],
+      [1, '#eef6fa'],
+    ],
+    0.03,
+  );
+  // soft spring clouds, lit from the upper left
+  const co = { lit: '#ffffff', body: '#eef4fa', shadow: '#b8cce0', sunX: -60, sunY: -80, a: 0.9 };
+  cloud(ctx, r, 60, 96, 200, 60, co);
+  cloud(ctx, r, 450, 70, 170, 46, co);
+  cloud(ctx, r, 300, 210, 260, 30, { ...co, kind: 'stratus', a: 0.6 });
+  glowFast(ctx, -40, -40, 300, '#fffbe8', 0.5);
 }
 
-/** Inside the oven: its dark dome, the fire at the back on the hearth, the glow on the vault. */
-function inside(ctx: Ctx): void {
-  const { x, top, sill, hw } = MOUTH;
-  ctx.save();
-  mouthPath(ctx);
-  ctx.clip();
-  const g = ctx.createRadialGradient(x - 30, sill - 30, 10, x, sill - 60, hw * 1.3);
-  g.addColorStop(0, '#ff9a3a');
-  g.addColorStop(0.35, '#a83a14');
-  g.addColorStop(1, '#1a0604');
-  ctx.fillStyle = g;
-  ctx.fillRect(x - hw, top, hw * 2, sill - top);
-  // the vault's bricks, faint in the glow
-  ctx.strokeStyle = rgba('#2a0a04', 0.18);
-  ctx.lineWidth = 1;
-  for (let i = 1; i < 4; i++) {
-    ctx.beginPath();
-    ctx.ellipse(x, sill + 20, hw * (1 - i * 0.12), (sill - top) * (1 - i * 0.1), 0, Math.PI, Math.PI * 2);
-    ctx.stroke();
+/** A canal house: a narrow brick or plastered front rising to its gable (stepped, bell or spout), windows with white
+ *  frames in rows, a cornice, the sun on its left edges. Drawn with its own seeded stream, so its reflection matches. */
+function canalHouse(ctx: Ctx, seed: number, x0: number, x1: number, eaves: number, top: number, kind: 'step' | 'bell' | 'neck', col: string, depth: number): void {
+  const r = rng(seed);
+  const air = (c: string) => mix(c, '#c8dcec', depth);
+  const mid = (x0 + x1) / 2;
+  const wd = x1 - x0;
+  const p = new Path2D();
+  p.moveTo(x0, QUAY);
+  p.lineTo(x0, eaves);
+  if (kind === 'step') {
+    const steps = 4;
+    const topW = wd * 0.3;
+    for (let i = 0; i < steps; i++) {
+      const xa = lerp(x0, mid - topW / 2, i / steps);
+      const xb = lerp(x0, mid - topW / 2, (i + 1) / steps);
+      const ya = lerp(eaves, top + 14, i / steps);
+      const yb = lerp(eaves, top + 14, (i + 1) / steps);
+      p.lineTo(xa, yb);
+      p.lineTo(xb, yb);
+      void ya;
+    }
+    p.lineTo(mid - topW / 2, top);
+    p.lineTo(mid + topW / 2, top);
+    for (let i = steps - 1; i >= 0; i--) {
+      const xa = lerp(x1, mid + topW / 2, (i + 1) / steps);
+      const xb = lerp(x1, mid + topW / 2, i / steps);
+      const yb = lerp(eaves, top + 14, (i + 1) / steps);
+      p.lineTo(xa, yb);
+      p.lineTo(xb, yb);
+    }
+  } else if (kind === 'bell') {
+    p.bezierCurveTo(x0 + wd * 0.05, eaves - (eaves - top) * 0.4, x0 + wd * 0.3, top + 20, mid - wd * 0.18, top + 6);
+    p.quadraticCurveTo(mid, top - 10, mid + wd * 0.18, top + 6);
+    p.bezierCurveTo(x1 - wd * 0.3, top + 20, x1 - wd * 0.05, eaves - (eaves - top) * 0.4, x1, eaves);
+  } else {
+    p.quadraticCurveTo(x0 + wd * 0.12, eaves - 10, mid - wd * 0.2, eaves - 18);
+    p.lineTo(mid - wd * 0.2, top + 10);
+    p.lineTo(mid, top);
+    p.lineTo(mid + wd * 0.2, top + 10);
+    p.lineTo(mid + wd * 0.2, eaves - 18);
+    p.quadraticCurveTo(x1 - wd * 0.12, eaves - 10, x1, eaves);
   }
-  // the hearth: glowing coals and ash across the oven's floor
-  const hy = sill - 16;
-  ctx.fillStyle = '#2a0c06';
-  ctx.beginPath();
-  ctx.ellipse(x, hy + 10, hw * 0.95, 22, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2;
-    glowAt(ctx, x - 50 + Math.cos(a * 3.1) * 50, hy + 4 + Math.sin(a * 1.7) * 6, 6 + (i % 4) * 2, i % 3 ? '#ff6a1a' : '#ffc050', 0.55);
-  }
-  glowAt(ctx, x - 40, hy - 20, 110, '#ff8a2a', 0.4, 0.6);
-  ctx.restore();
-}
-
-/** The fire at the oven's back (still; live it burns). */
-function ovenFire(ctx: Ctx, ph: number): void {
+  p.lineTo(x1, QUAY);
+  p.closePath();
   ctx.save();
-  mouthPath(ctx);
-  ctx.clip();
-  fireRow(ctx, MOUTH.x - 110, MOUTH.x + 20, MOUTH.sill - 12, 120, ph, { n: 5, seed: 3, cols: FIRE });
-  ctx.restore();
-}
-
-/** The oven's front: brick, the arch's voussoirs round the mouth, soot over it, the fire's light on its edge. */
-function ovenFace(ctx: Ctx, r: R): void {
-  const { x, top, sill, hw } = MOUTH;
-  // the face: from off the card's left to past the arch, from the top down to the ledge
-  const face = polyPath([[-30, -30], [x + hw + 110, -30], [x + hw + 80, LEDGE.y], [-30, LEDGE.y]]);
-  const fb: Box = { x: -30, y: -30, w: x + hw + 140, h: LEDGE.y + 30 };
-  ctx.save();
-  face(ctx);
-  ctx.clip();
-  ctx.fillStyle = '#3a1a14';
-  ctx.fillRect(fb.x, fb.y, fb.w, fb.h);
-  // courses of brick
-  const BH = 17;
-  for (let row = 0; row * BH < LEDGE.y + 40; row++) {
-    const y0 = -30 + row * BH;
-    const off = (row & 1) * 22;
-    for (let bx = -60 + off; bx < fb.x + fb.w; bx += 44) {
-      ctx.fillStyle = mix(mix('#7a3424', '#5a2418', r()), '#8a5038', r() * 0.25);
-      ctx.fillRect(bx + 1.2, y0 + 1.2, 41.6, BH - 2.4);
+  ctx.clip(p);
+  surface(ctx, r, { x: x0, y: top - 10, w: wd, h: QUAY - top + 10 }, air(col), { warm: air(shade(col, 0.2)), cool: air(shade(col, -0.25)), cells: 3, mottle: 0.3, strokes: 0.15, grain: 0.25 });
+  if (depth < 0.5) {
+    // brick courses
+    ctx.strokeStyle = rgba(air('#3a1a10'), 0.18);
+    ctx.lineWidth = 0.6;
+    for (let y = top; y < QUAY; y += 4) {
+      ctx.beginPath();
+      ctx.moveTo(x0, y);
+      ctx.lineTo(x1, y);
+      ctx.stroke();
     }
   }
-  const m = (c: Ctx) => face(c);
-  void m;
-  const fm = (c: Ctx) => c.fillRect(fb.x, fb.y, fb.w, fb.h);
-  tex(ctx, 'stone', fm, fb, { alpha: 0.5, scale: 130, offset: [r() * 200, r() * 200] });
-  bump(ctx, 'stone', fm, fb, { alpha: 0.4, scale: 130, light: [0.6, 1] });
-  // the arch: two rings of wedge bricks round the mouth
-  for (let ring = 0; ring < 2; ring++) {
-    const r0 = 1 + ring * 0.16;
-    const r1 = r0 + 0.15;
-    const n = 15 + ring * 2;
+  // the sun from the upper left: its left side lit, its right in shade
+  const g = ctx.createLinearGradient(x0, 0, x1, 0);
+  g.addColorStop(0, rgba('#fff4d8', 0.18));
+  g.addColorStop(0.5, rgba('#fff4d8', 0));
+  g.addColorStop(1, rgba('#2a3a5a', 0.22));
+  ctx.fillStyle = g;
+  ctx.fillRect(x0, top - 10, wd, QUAY - top + 10);
+  // windows: rows of tall white-framed sashes
+  const rows = Math.max(1, Math.floor((QUAY - eaves) / 46));
+  const cols = Math.max(1, Math.round(wd / 34));
+  for (let j = 0; j < rows + 1; j++) {
+    const wy = eaves + 14 + j * 46 - (j === rows ? 46 * 1.8 : 0);
+    if (j === rows && kind === 'neck') continue;
+    const n = j === rows ? 1 : cols;
     for (let i = 0; i < n; i++) {
-      const a0 = Math.PI + (i / n) * Math.PI;
-      const a1 = Math.PI + ((i + 1) / n) * Math.PI;
-      const ry = sill - top;
-      const pt = (a: number, k: number): [number, number] => [x + Math.cos(a) * hw * k, sill + Math.sin(a) * ry * k];
-      const p = polyPath([pt(a0 + 0.008, r0), pt(a1 - 0.008, r0), pt(a1 - 0.008, r1), pt(a0 + 0.008, r1)]);
-      ctx.fillStyle = mix(mix('#8a3a26', '#6a2a1c', r()), '#a05a40', r() * 0.3);
-      p(ctx);
+      const wx = n === 1 ? mid - 8 : x0 + ((i + 0.5) * wd) / n - 8;
+      if (wy + 30 > QUAY - 6) continue;
+      ctx.fillStyle = air('#f4f0e8');
+      ctx.fillRect(wx - 2, wy - 2, 20, 32);
+      ctx.fillStyle = air(r() < 0.2 ? '#f0d890' : '#3a4a5a');
+      ctx.fillRect(wx, wy, 16, 28);
+      ctx.fillStyle = air('#f4f0e8');
+      ctx.fillRect(wx + 7.3, wy, 1.4, 28);
+      ctx.fillRect(wx, wy + 13.3, 16, 1.4);
+      // the sky caught in the upper panes
+      ctx.fillStyle = rgba('#d8ecff', 0.35);
+      ctx.fillRect(wx + 1, wy + 1, 6, 6);
+    }
+  }
+  ctx.restore();
+  // its outline and the step caps, the sun on their tops
+  ctx.strokeStyle = rgba(air('#3a2a2a'), 0.7);
+  ctx.lineWidth = 1;
+  ctx.stroke(p);
+  ctx.save();
+  ctx.clip(p);
+  ctx.strokeStyle = rgba('#fff8e8', 0.5 * (1 - depth));
+  ctx.lineWidth = 1.6;
+  ctx.stroke(p);
+  ctx.restore();
+}
+
+/** The town along the far bank: houses of brick and plaster, gables stepped, belled and necked, left and right of the
+ *  middle one; trees between; chimneys, one with the stork's nest. */
+function townRow(ctx: Ctx): void {
+  const houses: [number, number, number, number, number, 'step' | 'bell' | 'neck', string, number][] = [
+    // seed, x0, x1, eaves, top, kind, colour, depth
+    [11, -20, 74, 280, 222, 'bell', '#e8dcc0', 0.35],
+    [12, 70, 150, 290, 240, 'neck', '#5a6a5a', 0.3],
+    [15, 146, 218, 270, 206, 'step', '#c8a070', 0.3],
+    [13, 392, 470, 250, 190, 'step', '#a8584a', 0.25],
+    [14, 466, 580, 262, 200, 'bell', '#e0c8a0', 0.3],
+  ];
+  for (const [seed, x0, x1, eaves, top, kind, col, depth] of houses) canalHouse(ctx, seed, x0, x1, eaves, top, kind, col, depth);
+  // the chimney with the nest on the right house
+  ctx.fillStyle = '#7a3a2a';
+  ctx.fillRect(NEST.x - 9, NEST.y + 4, 18, 36);
+  ctx.fillStyle = '#5a2a20';
+  ctx.fillRect(NEST.x - 11, NEST.y + 2, 22, 5);
+  // the nest: a heap of sticks
+  ctx.save();
+  const nr = rng(77);
+  for (let i = 0; i < 90; i++) {
+    const a = nr() * Math.PI;
+    const d = nr() * 20;
+    const x = NEST.x + Math.cos(a) * d * 1.3;
+    const y = NEST.y + 2 - Math.sin(a) * d * 0.35;
+    ctx.strokeStyle = nr() < 0.5 ? '#7a5a3a' : '#4a3020';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x - 6, y + (nr() - 0.5) * 3);
+    ctx.lineTo(x + 6, y + (nr() - 0.5) * 3);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** The middle house: brick, its stepped gable crowned with a little pediment and a stone ball, white stone caps on
+ *  its steps; high in the gable its window stands open (shutters folded back, the warm room inside with the table laid),
+ *  and under it the white stone sill runs on a little past it. Lit from the upper left. */
+function middleHouse(ctx: Ctx, r: R): void {
+  const { x0, x1, eaves, top } = HOUSE;
+  canalHouse(ctx, 21, x0, x1, eaves, top, 'step', '#9a4a3a', 0);
+  const box = { x: x0, y: top, w: x1 - x0, h: QUAY - top };
+  texture(ctx, 'stone', 'alpha', box, { scale: 50, alpha: 0.2 });
+  bump(ctx, 'stone', 'alpha', box, { scale: 50, alpha: 0.18, light: [-0.8, -0.6] });
+  const mid = (x0 + x1) / 2;
+  // the crown: a little pediment and a stone ball, lit on the left
+  ctx.fillStyle = '#f0ece0';
+  ctx.beginPath();
+  ctx.moveTo(mid - 30, top + 2);
+  ctx.lineTo(mid, top - 12);
+  ctx.lineTo(mid + 30, top + 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = rgba('#5a4a3a', 0.6);
+  ctx.stroke();
+  const bg = ctx.createRadialGradient(mid - 2, top - 19, 1, mid, top - 17, 6);
+  bg.addColorStop(0, '#ffffff');
+  bg.addColorStop(1, '#a8a090');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.arc(mid, top - 17, 5, 0, TAU);
+  ctx.fill();
+  // pale sandstone string courses across the front, lit on their tops; a little brick variation between them
+  for (const y of [DOOR.sill + 14, DOOR.sill + 64]) {
+    const sg2 = ctx.createLinearGradient(0, y, 0, y + 5);
+    sg2.addColorStop(0, '#f6eedc');
+    sg2.addColorStop(1, '#b8a890');
+    ctx.fillStyle = sg2;
+    ctx.fillRect(x0, y, x1 - x0, 5);
+  }
+  const vr = rng(88);
+  for (let i = 0; i < 60; i++) {
+    ctx.fillStyle = rgba(vr() < 0.5 ? '#7a3428' : '#b8604a', 0.3);
+    ctx.fillRect(x0 + vr() * (x1 - x0 - 10), DOOR.sill + 20 + vr() * 110, 9, 3.5);
+  }
+  // the window: the warm room inside (the table laid, a lamp's glow), a white frame, the two casements folded back
+  const d = DOOR;
+  const ig = ctx.createLinearGradient(0, d.top, 0, d.sill);
+  ig.addColorStop(0, '#5a3420');
+  ig.addColorStop(1, '#7a4a2a');
+  ctx.fillStyle = ig;
+  ctx.beginPath();
+  ctx.roundRect(d.x0, d.top, d.x1 - d.x0, d.sill - d.top, [30, 30, 0, 0]);
+  ctx.fill();
+  glowFast(ctx, mid + 14, d.top + 26, 60, '#ffc070', 0.4);
+  // the warm room: a lamp's light on the back wall
+  ctx.save();
+  ctx.clip();
+  glowFast(ctx, (d.x0 + d.x1) / 2, d.top + 40, 90, '#ffcc80', 0.45);
+  ctx.restore();
+  // the table laid inside: its cloth's edge in red check, a jug
+  ctx.fillStyle = '#eee6d6';
+  ctx.fillRect(d.x0 + 18, d.top + 48, d.x1 - d.x0 - 36, 9);
+  ctx.fillStyle = rgba('#c83a2a', 0.65);
+  for (let i = 0; i < 6; i++) ctx.fillRect(d.x0 + 22 + i * 17, d.top + 48, 8, 9);
+  ctx.fillStyle = '#d8c8a8';
+  ctx.beginPath();
+  ctx.roundRect(d.x1 - 46, d.top + 30, 12, 18, 3);
+  ctx.fill();
+  ctx.strokeStyle = '#f4f0e8';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.roundRect(d.x0 - 2, d.top - 2, d.x1 - d.x0 + 4, d.sill - d.top + 2, [32, 32, 0, 0]);
+  ctx.stroke();
+  // the casements folded back against the wall either side: green shutters with their panels
+  for (const [lx, dir] of [
+    [d.x0 - 4, -1],
+    [d.x1 + 4, 1],
+  ] as [number, number][]) {
+    const lw = 20;
+    const g = ctx.createLinearGradient(lx, 0, lx + dir * lw, 0);
+    g.addColorStop(0, dir < 0 ? '#4a8a5a' : '#2a5a3a');
+    g.addColorStop(1, dir < 0 ? '#3a7a4a' : '#1a3a28');
+    ctx.fillStyle = g;
+    ctx.fillRect(Math.min(lx, lx + dir * lw), d.top + 8, lw, d.sill - d.top - 10);
+    ctx.strokeStyle = rgba('#0a1a10', 0.5);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(Math.min(lx, lx + dir * lw), d.top + 8, lw, d.sill - d.top - 10);
+    ctx.strokeRect(Math.min(lx, lx + dir * lw) + 4, d.top + 16, lw - 8, 26);
+    ctx.strokeRect(Math.min(lx, lx + dir * lw) + 4, d.top + 48, lw - 8, 26);
+  }
+  // the sill: white stone, lit on its top, its shadow on the brick under it
+  ctx.fillStyle = rgba('#2a1010', 0.35);
+  ctx.fillRect(d.x0 - 14, d.sill + 6, d.sill1 - d.x0 + 14, 7);
+  const sg = ctx.createLinearGradient(0, d.sill, 0, d.sill + 7);
+  sg.addColorStop(0, '#fffaf0');
+  sg.addColorStop(1, '#a8a090');
+  ctx.fillStyle = sg;
+  ctx.fillRect(d.x0 - 14, d.sill, d.sill1 - d.x0 + 14, 7);
+  void r;
+}
+
+/** The canal: green water in the morning, the town and the sky mirrored in it, broken by the ripples, the quay's stone
+ *  edge, a moored boat with tulips in pots, the blossom tree on the quay. */
+function canal(ctx: Ctx, r: R): void {
+  const g = ctx.createLinearGradient(0, QUAY, 0, H);
+  g.addColorStop(0, '#6a9a8a');
+  g.addColorStop(0.5, '#3a6a5e');
+  g.addColorStop(1, '#244a44');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, QUAY, W, H - QUAY);
+  // the town and sky mirrored, row by row, darker and greener, a little broken
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, QUAY, W, H - QUAY);
+  ctx.clip();
+  const src = (() => {
+    // (paint the sky and the town again on their own: the canvas under this layer may be cut to its box)
+    const [s, sx] = makeCanvas(W, QUAY);
+    const rr = rng(5);
+    sky(sx, rr);
+    townRow(sx);
+    middleHouse(sx, rr);
+    trees(sx, rng(9));
+    return s;
+  })();
+  for (let y = 0; y < H - QUAY; y += 2) {
+    const sy = QUAY - y * 1.05 - 1;
+    if (sy < 0) break;
+    const wob = Math.sin(y * 0.18 + Math.sin(y * 0.05) * 2) * (0.6 + y * 0.015);
+    ctx.globalAlpha = 0.62;
+    ctx.drawImage(src, 0, sy, W, 2, wob, QUAY + y, W, 2);
+  }
+  ctx.globalAlpha = 1;
+  // green of the water over it, deeper near us
+  const tg = ctx.createLinearGradient(0, QUAY, 0, H);
+  tg.addColorStop(0, rgba('#4a8a7a', 0.24));
+  tg.addColorStop(1, rgba('#1a3a34', 0.38));
+  ctx.fillStyle = tg;
+  ctx.fillRect(0, QUAY, W, H - QUAY);
+  // ripple lines catching the sky
+  for (let i = 0; i < 60; i++) {
+    const y = QUAY + 6 + r() ** 1.3 * (H - QUAY - 10);
+    const xw = 10 + (y - QUAY) * 0.25;
+    const xx = r() * W;
+    ctx.strokeStyle = rgba('#f0f8ff', 0.2 + r() * 0.2);
+    ctx.lineWidth = 0.8 + (y - QUAY) * 0.004;
+    ctx.beginPath();
+    ctx.moveTo(xx - xw, y);
+    ctx.quadraticCurveTo(xx, y - 1.5, xx + xw, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // the quay's edge: dressed stone, a dark wet line at the water
+  const qg = ctx.createLinearGradient(0, QUAY - 8, 0, QUAY + 4);
+  qg.addColorStop(0, '#c8c0b0');
+  qg.addColorStop(0.6, '#8a8478');
+  qg.addColorStop(1, '#3a3a34');
+  ctx.fillStyle = qg;
+  ctx.fillRect(0, QUAY - 8, W, 12);
+  ctx.strokeStyle = rgba('#3a3a34', 0.5);
+  ctx.lineWidth = 0.7;
+  for (let x = 0; x < W; x += 26) {
+    ctx.beginPath();
+    ctx.moveTo(x, QUAY - 8);
+    ctx.lineTo(x, QUAY + 3);
+    ctx.stroke();
+  }
+  // the near water calmer and darker under the text
+  const ng = ctx.createLinearGradient(0, 470, 0, H);
+  ng.addColorStop(0, rgba('#0a1a18', 0));
+  ng.addColorStop(1, rgba('#0a1a18', 0.25));
+  ctx.fillStyle = ng;
+  ctx.fillRect(0, 470, W, H - 470);
+}
+
+/** The blossom trees along the quay: young cherries in flower hiding the houses' lower floors (their crowns lower in
+ *  front of the middle house so its sill shows), each crown a soft mass of pink and white blossom lit from the upper
+ *  left, speckled with single flowers, dark boughs showing through; their trunks down to the quay. */
+const TREES: [number, number, number][] = [
+  // x, crown top, crown width
+  [24, 250, 130],
+  [150, 296, 100],
+  [310, 318, 90],
+  [470, 300, 100],
+  [556, 262, 110],
+];
+function trees(ctx: Ctx, r: R): void {
+  for (const [x, top, cw] of TREES) {
+    const by = (top + QUAY) / 2 + 20;
+    // the trunk and boughs
+    ctx.strokeStyle = '#3a2a26';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(x, QUAY);
+    ctx.lineTo(x + 2, by);
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    for (const dx of [-0.35, 0, 0.3]) {
+      ctx.beginPath();
+      ctx.moveTo(x + 2, by + 4);
+      ctx.quadraticCurveTo(x + dx * cw * 0.4, by - 10, x + dx * cw, top + 18);
+      ctx.stroke();
+    }
+    // the crown: soft masses, then single flowers over them
+    softly(ctx, { x: x - cw, y: top - 20, w: cw * 2, h: by - top + 40 }, (c) => {
+      for (let i = 0; i < 34; i++) {
+        const cx = x + (r() - 0.5) * cw * 0.95;
+        const cy = lerp(top + 10, by - 6, r());
+        const rad = cw * (0.07 + r() * 0.08);
+        const g = c.createRadialGradient(cx - rad * 0.4, cy - rad * 0.5, 1, cx, cy, rad);
+        g.addColorStop(0, '#fff4f8');
+        g.addColorStop(0.55, '#f6c4d4');
+        g.addColorStop(1, rgba('#c87898', 0.85));
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(cx, cy, rad, 0, TAU);
+        c.fill();
+      }
+    }, 0.5);
+    // dark gaps between the clusters, where the boughs show
+    for (let i = 0; i < 10; i++) {
+      const gx = x + (r() - 0.5) * cw * 0.8;
+      const gy = lerp(top + 20, by - 10, r());
+      ctx.fillStyle = rgba('#7a4058', 0.35);
+      ctx.beginPath();
+      ctx.ellipse(gx, gy, 4 + r() * 6, 2 + r() * 3, r() * 3, 0, TAU);
+      ctx.fill();
+    }
+    for (let i = 0; i < cw * 3.5; i++) {
+      const a = r() * TAU;
+      const d = Math.sqrt(r());
+      const fx = x + Math.cos(a) * d * cw * 0.5;
+      const fy = lerp(top + 6, by, 0.5 + Math.sin(a) * d * 0.5);
+      const lit = fx < x && fy < (top + by) / 2;
+      ctx.fillStyle = rgba(lit ? '#ffffff' : r() < 0.5 ? '#ffd4e0' : '#e8a0b8', 0.85);
+      ctx.beginPath();
+      ctx.arc(fx, fy, 1 + r() * 1.3, 0, TAU);
       ctx.fill();
     }
   }
-  tex(ctx, 'stone', fm, fb, { alpha: 0.25, scale: 90, offset: [r() * 200, r() * 200] });
-  // soot blown up the face over the mouth, the fire's light on the arch's inner edge and the face round it
-  const so = ctx.createRadialGradient(x - 20, top - 10, 10, x - 20, top - 30, 150);
-  so.addColorStop(0, rgba('#0a0402', 0.7));
-  so.addColorStop(1, rgba('#0a0402', 0));
-  ctx.fillStyle = so;
-  ctx.fillRect(fb.x, fb.y, fb.w, fb.h);
-  ctx.globalCompositeOperation = 'lighter';
-  glowAt(ctx, x, sill - 20, hw * 1.7, '#ff6a2a', 0.3, 0.8);
-  // the kitchen's lamp from the upper right on the face's far side
-  glowAt(ctx, x + hw + 40, 40, 220, '#ffd8a0', 0.12, 0.8);
-  ctx.globalCompositeOperation = 'source-over';
-  // the face falling into the dark at the card's left and top
-  const dk = ctx.createLinearGradient(-30, 0, x + 40, 0);
-  dk.addColorStop(0, rgba('#0a0406', 0.6));
-  dk.addColorStop(1, rgba('#0a0406', 0));
-  ctx.fillStyle = dk;
-  ctx.fillRect(fb.x, fb.y, fb.w, fb.h);
+}
+
+/** A little red rowboat tied up on the right, its oars shipped. */
+function rowboat(ctx: Ctx): void {
+  const bx = 470;
+  const by = 430;
+  const hull = new Path2D();
+  hull.moveTo(bx - 56, by - 8);
+  hull.quadraticCurveTo(bx - 50, by + 8, bx - 30, by + 10);
+  hull.lineTo(bx + 34, by + 10);
+  hull.quadraticCurveTo(bx + 54, by + 4, bx + 60, by - 10);
+  hull.closePath();
+  ctx.save();
+  ctx.globalAlpha = 0.35;
+  ctx.translate(0, (by + 10) * 2);
+  ctx.scale(1, -1);
+  ctx.fillStyle = '#5a1a14';
+  ctx.fill(hull);
   ctx.restore();
-  // the face's edge on the right, catching the lamp
-  ctx.strokeStyle = rgba('#ffc890', 0.35);
+  const g = ctx.createLinearGradient(0, by - 10, 0, by + 10);
+  g.addColorStop(0, '#e05a3a');
+  g.addColorStop(1, '#8a2418');
+  ctx.fillStyle = g;
+  ctx.fill(hull);
+  ctx.strokeStyle = '#3a0c08';
+  ctx.lineWidth = 1.1;
+  ctx.stroke(hull);
+  ctx.strokeStyle = '#f4e8d0';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(bx - 54, by - 6);
+  ctx.quadraticCurveTo(bx, by - 2, bx + 58, by - 8);
+  ctx.stroke();
+  ctx.strokeStyle = '#c8a070';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(x + hw + 110, -30);
-  ctx.lineTo(x + hw + 80, LEDGE.y);
+  ctx.moveTo(bx - 30, by - 12);
+  ctx.lineTo(bx + 36, by - 16);
   ctx.stroke();
 }
 
-/** The stone ledge in front of the mouth (its top and its front edge), and under it the oven's brick base with its
- *  arched store of logs, stacked end on to us, lit by the fire above. */
-function ledge(ctx: Ctx, r: R): void {
-  const T = LEDGE.y;
-  const F = T + 22;
-  const B = F + LEDGE.drop;
-  // the base: brick, from under the ledge to the card's foot
-  const base: Box = { x: -30, y: B, w: W + 60, h: H + 30 - B };
-  ctx.fillStyle = '#2e140e';
-  ctx.fillRect(base.x, base.y, base.w, base.h);
-  const BH = 17;
-  for (let row = 0; B + row * BH < H + 20; row++) {
-    const off = (row & 1) * 22;
-    for (let bx = -60 + off; bx < W + 40; bx += 44) {
-      ctx.fillStyle = mix(mix('#6a2e20', '#4a2018', r()), '#7a4434', r() * 0.25);
-      ctx.fillRect(bx + 1.2, B + row * BH + 1.2, 41.6, BH - 2.4);
-    }
-  }
-  const bm = (c: Ctx) => c.fillRect(base.x, base.y, base.w, base.h);
-  tex(ctx, 'stone', bm, base, { alpha: 0.45, scale: 130, offset: [r() * 200, r() * 200] });
-  // the log store: an arch in the base, dark inside, logs stacked end on
-  const LX = 210;
-  const LW = 170;
-  const LT = B + 60;
-  const store = (c: Ctx) => {
-    c.beginPath();
-    c.moveTo(LX - LW, H + 30);
-    c.lineTo(LX - LW, LT + 70);
-    c.ellipse(LX, LT + 70, LW, 70, 0, Math.PI, Math.PI * 2);
-    c.lineTo(LX + LW, H + 30);
-    c.closePath();
-  };
-  ctx.fillStyle = '#0e0604';
-  store(ctx);
-  ctx.fill();
+/** The boat moored at the left: a green-painted wooden boat with a pale stripe, pots of tulips along it, its reflection. */
+function boat(ctx: Ctx, r: R): void {
+  const bx = 120;
+  const by = 456;
+  const bw = 200;
+  const hull = new Path2D();
+  hull.moveTo(bx - bw / 2, by - 14);
+  hull.quadraticCurveTo(bx - bw / 2 + 6, by + 10, bx - bw / 2 + 30, by + 14);
+  hull.lineTo(bx + bw / 2 - 20, by + 14);
+  hull.quadraticCurveTo(bx + bw / 2, by + 8, bx + bw / 2 + 12, by - 18);
+  hull.closePath();
+  // its reflection
   ctx.save();
-  store(ctx);
-  ctx.clip();
-  const logs: [number, number, number][] = [];
-  for (let row = 0; row < 7; row++) {
-    const rr = 21;
-    const y = H + 10 - row * rr * 1.72;
-    for (let i = -1; i < 10; i++) logs.push([LX - LW + i * rr * 2 + (row & 1) * rr + (r() - 0.5) * 4, y + (r() - 0.5) * 4, rr * (0.82 + r() * 0.24)]);
-  }
-  for (const [x, y, rr] of logs) {
-    // bark, then the cut face: pale wood, its rings, a crack, darker towards its edge
-    ctx.fillStyle = '#2a160c';
-    ctx.beginPath();
-    ctx.arc(x, y, rr, 0, Math.PI * 2);
-    ctx.fill();
-    const g = ctx.createRadialGradient(x - rr * 0.2, y - rr * 0.25, 1, x, y, rr * 0.86);
-    g.addColorStop(0, '#d8a870');
-    g.addColorStop(0.7, '#a87040');
-    g.addColorStop(1, '#5a3418');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, rr * 0.84, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = rgba('#5a3014', 0.4);
-    ctx.lineWidth = 0.8;
-    for (let k = 1; k < 4; k++) {
-      ctx.beginPath();
-      ctx.arc(x + 1, y + 1, rr * 0.2 * k, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = rgba('#2a1206', 0.6);
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    const a = r() * 6.28;
-    ctx.lineTo(x + Math.cos(a) * rr * 0.8, y + Math.sin(a) * rr * 0.8);
-    ctx.stroke();
-  }
-  const lm = (c: Ctx) => c.fillRect(LX - LW, LT, LW * 2, H);
-  tex(ctx, 'wood', lm, { x: LX - LW, y: LT, w: LW * 2, h: H - LT }, { alpha: 0.35, scale: 90, offset: [r() * 200, r() * 200] });
-  // the store's dark: deep under its crown, the light from the room in front catching the lower logs
-  const sd = ctx.createLinearGradient(0, LT, 0, H);
-  sd.addColorStop(0, rgba('#050202', 0.85));
-  sd.addColorStop(0.5, rgba('#050202', 0.35));
-  sd.addColorStop(1, rgba('#050202', 0.5));
-  ctx.fillStyle = sd;
-  ctx.fillRect(LX - LW, LT, LW * 2, H);
+  ctx.globalAlpha = 0.35;
+  ctx.translate(0, (by + 14) * 2);
+  ctx.scale(1, -1);
+  ctx.fillStyle = '#1a4a30';
+  ctx.fill(hull);
   ctx.restore();
-  // the store's arch: a ring of brick
-  ctx.strokeStyle = '#7a3424';
-  ctx.lineWidth = 12;
+  const g = ctx.createLinearGradient(0, by - 18, 0, by + 14);
+  g.addColorStop(0, '#4a9a6a');
+  g.addColorStop(0.5, '#2a6a44');
+  g.addColorStop(1, '#16402a');
+  ctx.fillStyle = g;
+  ctx.fill(hull);
+  ctx.strokeStyle = '#0a2416';
+  ctx.lineWidth = 1.2;
+  ctx.stroke(hull);
+  ctx.strokeStyle = '#f0e8d0';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(LX - LW - 6, H + 30);
-  ctx.lineTo(LX - LW - 6, LT + 70);
-  ctx.ellipse(LX, LT + 70, LW + 6, 76, 0, Math.PI, Math.PI * 2);
-  ctx.lineTo(LX + LW + 6, H + 30);
+  ctx.moveTo(bx - bw / 2 + 6, by - 6);
+  ctx.quadraticCurveTo(bx, by - 2, bx + bw / 2 + 4, by - 10);
   ctx.stroke();
-  // the base in the dark, the fire's light on its top under the ledge
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  glowAt(ctx, MOUTH.x, B, 280, '#ff6a2a', 0.18, 0.3);
-  ctx.restore();
-  const dk = ctx.createLinearGradient(0, B, 0, H);
-  dk.addColorStop(0, rgba('#0a0406', 0.25));
-  dk.addColorStop(1, rgba('#0a0406', 0.6));
-  ctx.fillStyle = dk;
-  ctx.fillRect(base.x, base.y, base.w, base.h);
-  // the ledge: its top (seen from a little above) and its front edge, stone, floured, lit by the oven
-  const top = polyPath([[-30, T], [W + 30, T], [W + 30, F], [-30, F]]);
-  const front = polyPath([[-30, F], [W + 30, F], [W + 30, B], [-30, B]]);
-  const lb: Box = { x: -30, y: T, w: W + 60, h: B - T };
-  solid(ctx, top, lb, 'stone', '#8a7a70', { line: false, depth: 0 });
-  solid(ctx, front, lb, 'stone', '#4a3e3a', { line: false, depth: 0 });
-  for (const [p, l] of [
-    [top, [-0.4, -1]],
-    [front, [0, -1]],
-  ] as const) {
-    const m = (c: Ctx) => {
-      p(c);
-      c.fill();
-    };
-    tex(ctx, 'stone', m, lb, { alpha: 0.55, scale: 90, offset: [r() * 200, r() * 200] });
-    bump(ctx, 'stone', m, lb, { alpha: 0.4, scale: 90, light: l });
-  }
-  ctx.save();
-  top(ctx);
-  ctx.clip();
-  ctx.fillStyle = rgba('#f4ece0', 0.3);
-  for (let i = 0; i < 50; i++) {
+  // tulips in pots along its gunwale
+  for (let i = 0; i < 5; i++) {
+    const px = bx - 70 + i * 34;
+    const py = by - 16;
+    ctx.fillStyle = '#b8603a';
     ctx.beginPath();
-    ctx.arc(r() * W, T + 2 + r() * 18, 0.8 + r() * 2.2, 0, Math.PI * 2);
+    ctx.moveTo(px - 7, py);
+    ctx.lineTo(px + 7, py);
+    ctx.lineTo(px + 5, py + 10);
+    ctx.lineTo(px - 5, py + 10);
+    ctx.closePath();
     ctx.fill();
+    for (let k = 0; k < 3; k++) {
+      const tx = px - 5 + k * 5;
+      ctx.strokeStyle = '#3a7a2a';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(tx, py);
+      ctx.lineTo(tx + (r() - 0.5) * 3, py - 12);
+      ctx.stroke();
+      ctx.fillStyle = ['#e83a4a', '#f8c83a', '#e86ab0'][(i + k) % 3];
+      ctx.beginPath();
+      ctx.ellipse(tx, py - 14, 2.8, 4, 0, 0, TAU);
+      ctx.fill();
+    }
   }
-  ctx.globalCompositeOperation = 'lighter';
-  glowAt(ctx, MOUTH.x, T + 6, 220, '#ff7a2a', 0.45, 0.2);
-  ctx.restore();
-  // its near edge catching the light; its foot's shadow on the base
-  ctx.strokeStyle = rgba('#ffd8b0', 0.45);
+  // its mooring rope up to a ring on the quay
+  ctx.strokeStyle = '#d8c8a0';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(-30, F);
-  ctx.lineTo(W + 30, F);
+  ctx.moveTo(bx + bw / 2 + 8, by - 16);
+  ctx.quadraticCurveTo(bx + bw / 2 + 30, by - 30, bx + bw / 2 + 40, QUAY - 2);
   ctx.stroke();
-  const fs = ctx.createLinearGradient(0, B, 0, B + 18);
-  fs.addColorStop(0, rgba('#050202', 0.7));
-  fs.addColorStop(1, rgba('#050202', 0));
-  ctx.fillStyle = fs;
-  ctx.fillRect(-30, B, W + 60, 18);
 }
 
-/** The old pizza on its tray: the crusts gnawed, one slice left, crumbs. */
-function old(ctx: Ctx, r: R): void {
-  const { x, y, w: pw } = OLD;
-  const rx = pw * 0.56;
-  const ry = rx * 0.34;
-  groundShadow(ctx, x + 8, y + 6, rx * 1.05, ry * 0.9, 0.55);
-  const tray = (c: Ctx) => {
-    c.beginPath();
-    c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-  };
-  solid(ctx, tray, { x: x - rx, y: y - ry, w: rx * 2, h: ry * 2 }, 'chrome', '#8a8480', { line: 1.4, depth: 0 });
-  ctx.strokeStyle = rgba('#fff0d0', 0.4);
-  ctx.lineWidth = 1.4;
+// ——— the live parts ———
+
+const PATTY_LIGHT: FootLight = {
+  key: { from: [-0.8, -0.6], lit: '#fffaf4', shade: '#e0d0dc' },
+  bounce: { col: '#ffd8c0', a: 0.15, h: 0.3 },
+  rims: [{ from: [-0.8, -0.6], col: '#ffffff', w: 2, soft: 1, a: 0.6 }],
+};
+
+interface Parts {
+  face: HTMLCanvasElement;
+  patty: LitFoot;
+}
+const partsC = C.slot<Parts>();
+
+function* partsSteps(): Generator<void, Parts> {
+  if (partsC.v) return partsC.v;
+  yield* reliefTopSteps('margherita');
+  yield;
+  const fs = PZ + 6;
+  const [face, fx] = makeCanvas(fs, fs);
+  pizzaSolid(fx, 'margherita', fs / 2, fs / 2 - 1, PZ, 0.96, { thick: 0.06 });
+  fx.globalCompositeOperation = 'source-atop';
+  const lg = fx.createLinearGradient(0, 0, fs, fs);
+  lg.addColorStop(0, rgba('#fffbe8', 0.2));
+  lg.addColorStop(0.5, rgba('#fffbe8', 0));
+  lg.addColorStop(1, rgba('#3a2a4a', 0.25));
+  fx.fillStyle = lg;
+  fx.fillRect(0, 0, fs, fs);
+  yield;
+  const patty = yield* litFootSteps('patty', STANCES.awe.pose, PATTY.w, { leg: 60, light: { ...PATTY_LIGHT, fade: [270, 222] } });
+  return (partsC.v = { face, patty });
+}
+function partsAt(): Parts {
+  if (partsC.v) return partsC.v;
+  const g = partsSteps();
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+
+/** The beats (seconds). */
+const B = {
+  hover: 1.7,
+  lower: 2.1,
+  set: 2.6,
+  letGo: 2.85,
+  gone: 5.0,
+  back: 5.4,
+  open0: 2.9,
+  open1: 3.5,
+  nudge0: 3.9,
+  nudge1: 4.5,
+  shuffle0: 4.5,
+  shuffle1: 6.1,
+  cloth0: 4.4,
+  cloth1: 5.35,
+};
+
+/** Where the stork hovers to lower the bundle. */
+const HOVER = { x: 116, y: 126 };
+
+/** The stork's path: far off and small in the sky on the left, coming in on a long glide with wingbeats, growing,
+ *  slowing to hover by the window, the bundle lowered; then up and away over the roofs to the right, small again and
+ *  gone; and back far off on the left for the next. Its scale too. */
+function storkAt(t: number): { x: number; y: number; s: number; flap: number; brake: number; tilt: number; on: boolean; a: number } {
+  // (the approach runs over the loop's end into its start)
+  const ta = t >= B.back ? t - B.back : t + LOOP - B.back;
+  const inSpan = LOOP - B.back + B.hover;
+  let x: number;
+  let y: number;
+  let sc: number;
+  let a = 1;
+  if (t < B.hover || t >= B.back) {
+    const u = sat(ta / inSpan);
+    const e = 1 - (1 - u) ** 2.2;
+    x = lerp(40, HOVER.x, e) + Math.sin(u * Math.PI) * 30;
+    y = lerp(56, HOVER.y, e) - Math.sin(u * Math.PI) * 20;
+    sc = lerp(0.28, 1, e ** 1.3);
+    a = Math.min(1, u * 8);
+  } else {
+    const low = sstep(B.lower, B.set, t);
+    const off = sstep(B.letGo, B.gone, t);
+    x = HOVER.x + low * 16 * (1 - off) + (500 - HOVER.x) * off ** 1.2;
+    y = HOVER.y + low * 10 * (1 - off) - off * 120;
+    sc = lerp(1, 0.3, off ** 0.8);
+    a = 1 - sstep(B.gone - 0.4, B.gone, t);
+  }
+  const brake = sstep(B.hover - 0.6, B.hover, t) * (1 - sstep(B.letGo, B.letGo + 0.4, t)) * (t < B.back ? 1 : 0);
+  const flap = Math.sin(t * w(brake > 0.5 ? 6.5 : 4.2));
+  return { x, y, s: sc, flap, brake, tilt: -0.06 + brake * 0.2 - sstep(B.letGo, B.letGo + 0.6, t) * (t < B.back ? 0.25 : 0), on: a > 0.01, a };
+}
+
+/** Where the bundle is: hanging from the bill (swinging) until it's set on the sill at the first slot. */
+function bundleAt(t: number, s: ReturnType<typeof storkAt>): { x: number; y: number; swing: number; held: boolean; k: number } {
+  const [tx, ty] = billTip(s);
+  const swing = Math.sin(t * w(2.2)) * 0.15 * (1 - sstep(B.lower, B.set, t));
+  if (t < B.set || t >= B.back) {
+    const k = t >= B.back ? 0 : sstep(B.lower, B.set, t);
+    const bk = Math.max(0.55, s.s);
+    return { x: lerp(tx + Math.sin(swing) * 30 * bk, SLOTS[0], k), y: lerp(ty + 40 * bk, DOOR.sill - 20, k), swing, held: true, k: lerp(bk, 1, k) };
+  }
+  return { x: SLOTS[0], y: DOOR.sill - 20, swing: 0, held: false, k: 1 };
+}
+
+/** The tip of the stork's bill (where the bundle's knot hangs). */
+function billTip(s: ReturnType<typeof storkAt>): [number, number] {
+  const hx = 70;
+  const hy = -10 + s.brake * 10;
+  const ba = 0.35 + s.brake * 0.35;
+  const lx = hx + 6 + Math.cos(ba) * 30;
+  const ly = hy + 1 + Math.sin(ba) * 30;
+  const c = Math.cos(s.tilt);
+  const n = Math.sin(s.tilt);
+  return [s.x + (lx * c - ly * n) * s.s, s.y + (lx * n + ly * c) * s.s];
+}
+
+/** One feather: a long rounded blade from its root out along `ang`, `len` long, `wd` wide, in its colour with a lit
+ *  edge on the side towards the light and a dark shaft. */
+function feather(ctx: Ctx, x: number, y: number, ang: number, len: number, wd: number, col: string, lit: string): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  const g = ctx.createLinearGradient(0, -wd / 2, 0, wd / 2);
+  g.addColorStop(0, lit);
+  g.addColorStop(0.5, col);
+  g.addColorStop(1, shade(col, -0.25));
+  ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.ellipse(x, y, rx - 3, ry - 2, 0, Math.PI * 1.1, Math.PI * 1.7);
+  ctx.moveTo(0, -wd * 0.35);
+  ctx.quadraticCurveTo(len * 0.6, -wd * 0.55, len, -wd * 0.08);
+  ctx.quadraticCurveTo(len * 1.02, wd * 0.12, len * 0.92, wd * 0.3);
+  ctx.quadraticCurveTo(len * 0.5, wd * 0.6, 0, wd * 0.35);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = rgba('#1a1a24', 0.75);
+  ctx.lineWidth = 0.9;
   ctx.stroke();
-  pizzaCut(ctx, 'margherita', x, y - 2, pw * 0.92, 0.34, [[-2.9, 1.9]]);
-  // crusts left on the tray
+  ctx.restore();
+}
+
+/** A wing: from its shoulder, rows of feathers along its arm, raised by `lift`: pale coverts over black secondaries,
+ *  the long black primaries fanning at the tip like fingers. `span` its reach; `dark` darkens it (the far wing). */
+function storkWing(ctx: Ctx, lift: number, span: number, dark: number): void {
+  ctx.save();
+  ctx.rotate(-lift);
+  const blk = mix('#22222c', '#0a0a10', dark);
+  const blkLit = mix('#5a5a6a', '#2a2a34', dark);
+  const wht = mix('#f6f8fc', '#a8b0c0', dark);
+  const whtLit = mix('#ffffff', '#c8d0dc', dark);
+  // primaries at the tip, fanning
+  for (let i = 0; i < 6; i++) {
+    const u = 0.72 + i * 0.05;
+    feather(ctx, span * u * 0.75, -span * u * 0.38, -0.5 + i * 0.16, span * (0.42 - i * 0.025), span * 0.09, blk, blkLit);
+  }
+  // secondaries along the arm, hanging back: the black trailing half of the wing
+  for (let i = 0; i < 9; i++) {
+    const u = 0.08 + i * 0.075;
+    feather(ctx, span * u * 0.75, -span * u * 0.38, 2.05 - i * 0.1, span * 0.4, span * 0.13, blk, blkLit);
+  }
+  // the coverts over them near the leading edge, white: two overlapping rows, short
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < 9; i++) {
+      const u = 0.04 + i * 0.075;
+      feather(ctx, span * u * 0.74 - row * 2, -span * u * 0.37 + row * 3, 1.95 - i * 0.1, span * (0.16 - row * 0.03), span * 0.13, wht, whtLit);
+    }
+  }
+  // the leading edge's light
+  ctx.strokeStyle = rgba('#ffffff', 0.7 * (1 - dark));
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -2);
+  ctx.quadraticCurveTo(span * 0.3, -span * 0.22, span * 0.66, -span * 0.32);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The stork: a round white body shaded under the sun from the upper left, black tail, its neck stretched forward, red
+ *  bill and legs; its far wing behind, its near wing over, both beating (or spread and braking as it hovers). */
+function stork(ctx: Ctx, t: number): void {
+  const s = storkAt(t);
+  if (!s.on) return;
+  ctx.save();
+  ctx.globalAlpha = s.a;
+  ctx.translate(s.x, s.y);
+  ctx.rotate(s.tilt);
+  ctx.scale(s.s, s.s);
+  const ink = '#2a2a34';
+  const span = 128;
+  const lift = s.brake > 0.5 ? 0.7 + s.flap * 0.45 : s.flap * 0.6;
+  // the far wing
+  ctx.save();
+  ctx.translate(8, -6);
+  storkWing(ctx, lift * 0.85 + 0.2, span * 0.8, 0.6);
+  ctx.restore();
+  // legs trailing (dangling as it hovers)
+  ctx.strokeStyle = '#d83a2a';
+  ctx.lineWidth = 3;
   ctx.lineCap = 'round';
-  for (let i = 0; i < 3; i++) {
-    const a = 2.2 + i * 0.5;
-    ctx.strokeStyle = '#a8662c';
-    ctx.lineWidth = 6;
+  const dg = s.brake;
+  ctx.beginPath();
+  ctx.moveTo(-30, 8);
+  ctx.lineTo(-56 + dg * 26, 14 + dg * 20);
+  ctx.lineTo(-80 + dg * 36, 16 + dg * 38);
+  ctx.moveTo(-28, 10);
+  ctx.lineTo(-52 + dg * 22, 18 + dg * 22);
+  ctx.lineTo(-76 + dg * 30, 22 + dg * 42);
+  ctx.stroke();
+  // the body
+  const body = new Path2D();
+  body.moveTo(46, -6);
+  body.bezierCurveTo(32, -24, -32, -24, -48, -2);
+  body.bezierCurveTo(-32, 20, 32, 20, 46, -6);
+  const bg = ctx.createRadialGradient(-6, -16, 4, 0, -2, 52);
+  bg.addColorStop(0, '#ffffff');
+  bg.addColorStop(0.55, '#eef2f8');
+  bg.addColorStop(1, '#a4b0c8');
+  ctx.fillStyle = bg;
+  ctx.fill(body);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1.6;
+  ctx.stroke(body);
+  // the black tail
+  ctx.fillStyle = '#1a1a22';
+  ctx.beginPath();
+  ctx.moveTo(-42, -8);
+  ctx.quadraticCurveTo(-58, -8, -64, -2);
+  ctx.quadraticCurveTo(-58, 6, -44, 4);
+  ctx.closePath();
+  ctx.fill();
+  // the neck stretched forward, a white tube shaded below
+  const hy = -10 + s.brake * 10;
+  const neck = (lw: number, col: string | CanvasGradient) => {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.ellipse(x - 6 + i * 10, y + 2, rx * 0.6, ry * 0.5, 0, a, a + 0.5);
+    ctx.moveTo(36, -8);
+    ctx.quadraticCurveTo(56, -18 + s.brake * 6, 68, hy);
     ctx.stroke();
-    ctx.strokeStyle = rgba('#e8b070', 0.7);
-    ctx.lineWidth = 2;
+  };
+  neck(12.5, ink);
+  const ng = ctx.createLinearGradient(0, -22, 0, 4);
+  ng.addColorStop(0, '#ffffff');
+  ng.addColorStop(1, '#b8c4d8');
+  neck(9.5, ng);
+  // the head, the eye with its dark mask, the bill
+  const hg = ctx.createRadialGradient(68, hy - 4, 1, 70, hy, 10);
+  hg.addColorStop(0, '#ffffff');
+  hg.addColorStop(1, '#c8d0e0');
+  ctx.fillStyle = hg;
+  ctx.beginPath();
+  ctx.ellipse(70, hy, 9.5, 7.5, 0.2, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#1a1a1a';
+  ctx.beginPath();
+  ctx.arc(73, hy - 2, 1.8, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(73.4, hy - 3, 0.8, 0.8);
+  ctx.save();
+  ctx.translate(76, hy + 1);
+  ctx.rotate(0.35 + s.brake * 0.35);
+  const bill = ctx.createLinearGradient(0, -3.5, 0, 3.5);
+  bill.addColorStop(0, '#ff7a54');
+  bill.addColorStop(1, '#b01c14');
+  ctx.fillStyle = bill;
+  ctx.beginPath();
+  ctx.moveTo(0, -3.5);
+  ctx.lineTo(30, -0.6);
+  ctx.lineTo(30, 0.9);
+  ctx.lineTo(0, 3.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+  // the near wing over all
+  ctx.save();
+  ctx.translate(2, -4);
+  storkWing(ctx, lift, span, 0);
+  ctx.restore();
+  ctx.restore();
+}
+
+/** The bundle: a white cloth knotted at its top, hanging from the bill; set on the sill, its corners fall open on the
+ *  little pizza. */
+function bundle(ctx: Ctx, P: Parts, t: number): void {
+  const s = storkAt(t);
+  const b = bundleAt(t, s);
+  const open = t >= B.back ? 0 : sstep(B.open0, B.open1, t);
+  // the cloth flutters down off the sill into the canal once the little one has hopped out
+  const fall = t >= B.back ? 0 : sat((t - B.cloth0) / (B.cloth1 - B.cloth0));
+  if (fall >= 1 || (t > B.cloth1 && t < B.back) || !s.on) {
+    if (!b.held || fall >= 1) return;
+  }
+  ctx.save();
+  if (b.held) {
+    // the knot to the bill
+    const [tipX, tipY] = billTip(s);
+    ctx.globalAlpha = s.a;
+    ctx.strokeStyle = '#f0f0f0';
+    ctx.lineWidth = 3 * b.k;
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(b.x, b.y - 18 * b.k);
     ctx.stroke();
   }
-  ctx.fillStyle = rgba('#d8a050', 0.8);
-  for (let i = 0; i < 8; i++) ctx.fillRect(x + (r() - 0.5) * rx * 1.4, y + (r() - 0.5) * ry, 2, 1.6);
+  let x = b.x;
+  let y = b.y;
+  let a = 1;
+  if (fall > 0) {
+    x += fall * 40 + Math.sin(fall * 9) * 10;
+    y += fall * fall * (QUAY + 40 - y);
+    a = 1 - sstep(0.8, 1, fall);
+  }
+  ctx.globalAlpha = a * (b.held ? s.a : 1);
+  ctx.translate(x, y);
+  ctx.rotate(b.swing + (fall > 0 ? Math.sin(fall * 7) * 0.6 : 0));
+  ctx.scale(b.k, b.k);
+  if (open < 0.02 || fall > 0) {
+    // closed: a round sack with two knotted ears, soft folds, lit from the upper left
+    const g = ctx.createRadialGradient(-6, -6, 2, 0, 0, 24);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(1, '#c8d0dc');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    if (fall > 0) {
+      ctx.ellipse(0, 0, 22, 8, 0, 0, TAU);
+    } else {
+      ctx.moveTo(-6, -16);
+      ctx.bezierCurveTo(-26, -10, -26, 18, 0, 19);
+      ctx.bezierCurveTo(26, 18, 26, -10, 6, -16);
+      ctx.closePath();
+    }
+    ctx.fill();
+    ctx.strokeStyle = '#4a4a5a';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    if (fall <= 0) {
+      ctx.fillStyle = '#f4f4f8';
+      ctx.beginPath();
+      ctx.ellipse(-6, -19, 4, 6, -0.6, 0, TAU);
+      ctx.ellipse(6, -19, 4, 6, 0.6, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = rgba('#8a90a0', 0.5);
+      ctx.beginPath();
+      ctx.moveTo(-10, -6);
+      ctx.quadraticCurveTo(-4, 4, -8, 14);
+      ctx.moveTo(8, -6);
+      ctx.quadraticCurveTo(4, 6, 8, 14);
+      ctx.stroke();
+    }
+  } else {
+    // opening: four corners falling outward round the little one, the cloth spread on the sill
+    ctx.fillStyle = '#f4f6fa';
+    ctx.strokeStyle = '#4a4a5a';
+    ctx.lineWidth = 1.2;
+    for (const [dx, dy, rot] of [
+      [-1, 0, -1],
+      [1, 0, 1],
+    ] as [number, number, number][]) {
+      ctx.save();
+      ctx.translate(dx * 8, 18);
+      ctx.rotate(rot * open * 1.3);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(dx * 18, -18, dx * 4, -36 + dy);
+      ctx.lineTo(dx * -2, -30);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.ellipse(0, 18, 26 * (0.6 + open * 0.4), 4, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+  void P;
 }
 
-/** The peel's blade under the pie and its handle off the card's foot, wood lit by the oven and the lamp. */
-function peelAndPie(ctx: Ctx, r: R): void {
-  const { x, y, w: pw } = NEW;
-  const bw = pw * 1.26;
-  const bh = bw * 0.36;
-  // the handle: from the blade's near edge away to the lower right, off the card
-  const hx = x + Math.cos(PEEL_ANG) * bw * 0.42;
-  const hy = y + Math.sin(PEEL_ANG) * bh * 0.9;
-  const ex = hx + Math.cos(PEEL_ANG) * 520;
-  const ey = hy + Math.sin(PEEL_ANG) * 520;
-  const nx = -Math.sin(PEEL_ANG);
-  const ny = Math.cos(PEEL_ANG);
-  const pole = polyPath([[hx + nx * 9, hy + ny * 9], [ex + nx * 16, ey + ny * 16], [ex - nx * 16, ey - ny * 16], [hx - nx * 9, hy - ny * 9]]);
-  const pb: Box = { x: hx - 20, y: hy - 20, w: ex - hx + 40, h: ey - hy + 40 };
-  castShadow(ctx, pole, 10, 10, 0.4);
-  solid(ctx, pole, pb, 'wood', '#a8743e', { line: 1.6, depth: 0 });
-  const pm = (c: Ctx) => {
-    pole(c);
-    c.fill();
+/** The pizzas on the sill: three in a row standing up like pies set out to cool; the little new one out of the cloth
+ *  (a hop of hello, a sparkle), the end one nudged indoors by Patty to the table, the row shuffling along a place, the
+ *  little one hopping in and growing to the others' size. */
+function pizzas(ctx: Ctx, P: Parts, t: number): void {
+  const sill = DOOR.sill;
+  const draw = (x: number, k: number, lift: number, a = 1, dark = 0) => {
+    const s = PZ * k;
+    const fw = P.face.width * k;
+    ctx.save();
+    ctx.globalAlpha = a;
+    groundShadow(ctx, x + 2, sill, s * 0.45, 2.5, 0.45 * a, '#2a1010');
+    ctx.drawImage(P.face, x - fw / 2, sill - s - lift - 2, fw, fw);
+    if (dark > 0) {
+      ctx.fillStyle = rgba('#1a0c08', dark);
+      ctx.beginPath();
+      ctx.arc(x, sill - s / 2 - lift - 2, s / 2, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
   };
-  tex(ctx, 'wood', pm, pb, { alpha: 0.6, scale: 140, rot: PEEL_ANG, form: 'cyl', axis: PEEL_ANG, offset: [r() * 200, r() * 200] });
-  // the blade: a thin board, its edge showing, the pie on it
-  const blade = (c: Ctx) => {
-    c.beginPath();
-    c.ellipse(x, y + 6, bw / 2, bh / 2, 0, 0, Math.PI * 2);
-  };
-  ctx.fillStyle = '#5a3a1c';
-  ctx.beginPath();
-  ctx.ellipse(x, y + 12, bw / 2, bh / 2, 0, 0, Math.PI * 2);
-  ctx.fill();
-  castShadow(ctx, blade, 12, 12, 0.35);
-  const bb: Box = { x: x - bw / 2, y: y + 6 - bh / 2, w: bw, h: bh };
-  solid(ctx, blade, bb, 'wood', '#c08a50', { line: 1.8, depth: 0 });
-  const bm = (c: Ctx) => {
-    blade(c);
-    c.fill();
-  };
-  tex(ctx, 'wood', bm, bb, { alpha: 0.55, scale: 120, offset: [r() * 200, r() * 200] });
+  const sh = sstep(B.shuffle0, B.shuffle1, t);
+  const hop = (k: number) => Math.abs(Math.sin(k * Math.PI * 2)) * 13;
+  // the end one, nudged in: slides back into the room, smaller and darker, gone
+  const nudge = sstep(B.nudge0, B.nudge1, t);
+  if (nudge < 1) {
+    const k = 1 - nudge * 0.4;
+    draw(SLOTS[3] - nudge * 18, k, nudge * 18, 1 - sstep(0.7, 1, nudge), nudge * 0.6);
+  }
+  // the middle two shuffle along a place
+  for (const i of [1, 2]) draw(lerp(SLOTS[i], SLOTS[i + 1], sh), 1, hop(sh) * 0.6);
+  // the little new one: out of the cloth (a hop of hello), then into the row, growing up
+  const open = sstep(B.open0, B.open1, t);
+  if (t >= B.open0) {
+    const grow = lerp(0.85, 1, sh);
+    const hello = t > B.open1 && t < B.open1 + 0.6 ? Math.abs(Math.sin(((t - B.open1) / 0.6) * Math.PI * 2)) * 12 : 0;
+    const nx = lerp(SLOTS[0], SLOTS[1], sh);
+    const nk = grow * (0.7 + open * 0.3);
+    const ny = hello + hop(sh) + (1 - open) * 4;
+    // (new: a warm light round it while it's still little)
+    if (sh < 1) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      glowFast(ctx, nx, sill - (PZ * nk) / 2 - ny, PZ * 1.2, '#fff0c0', 0.5 * open * (1 - sh));
+      // a twinkle over it: new
+      const tw = 0.6 + 0.4 * Math.sin(t * w(3));
+      const gx = nx + PZ * 0.32;
+      const gy = sill - PZ * nk - ny - 4;
+      ctx.fillStyle = rgba('#ffffff', 0.9 * open * (1 - sh) * tw);
+      ctx.fillRect(gx - 6, gy - 0.6, 12, 1.2);
+      ctx.fillRect(gx - 0.6, gy - 6, 1.2, 12);
+      ctx.restore();
+    }
+    draw(nx, nk, ny);
+    // a sparkle as it appears
+    const k = (t - B.open1 + 0.1) / 0.6;
+    if (k > 0 && k < 1) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      glowFast(ctx, SLOTS[0], sill - 20, 26 + k * 20, '#fff4c8', 0.5 * (1 - k));
+      ctx.restore();
+    }
+  }
+  // (at the loop's end the row is three again, in the same places: the start)
+  if (t < B.open0) {
+    // nothing more: three on the sill
+  }
+}
+
+/** Patty beside the row on the sill's end: a little hop of delight at the new one; the nudge of the end pizza indoors
+ *  (she leans over and gives it a push with her toes). */
+function patty(ctx: Ctx, P: Parts, t: number): void {
+  const n = sstep(B.nudge0 - 0.2, B.nudge0 + 0.2, t) * (1 - sstep(B.nudge1 - 0.1, B.nudge1 + 0.3, t));
+  const joy = t > B.open1 && t < B.open1 + 0.7 ? Math.abs(Math.sin(((t - B.open1) / 0.7) * Math.PI * 2)) * 10 : 0;
+  const breathe = Math.sin(t * w(1.5)) * 0.015;
+  groundShadow(ctx, PATTY.x + 4, DOOR.sill + 1, PATTY.w * 0.42, 3, 0.5, '#2a1010');
+  drawLitFoot(ctx, P.patty, { tilt: -n * 0.35, lift: 0, sx: 1 - breathe, sy: 1 + breathe }, PATTY.x - n * 14, DOOR.sill + 1 - joy, PATTY.w);
+}
+
+/** The mate on the nest: standing tall, its bill tipped back to clatter now and then (whole clatters a loop). */
+function mate(ctx: Ctx, t: number): void {
+  const x = NEST.x;
+  const y = NEST.y;
+  const clatter = Math.max(0, Math.sin(t * w(0.75))) ** 4;
   ctx.save();
-  blade(ctx);
-  ctx.clip();
-  ctx.fillStyle = rgba('#fff8ea', 0.3);
-  for (let i = 0; i < 40; i++) {
+  ctx.translate(x, y);
+  // legs in the nest, body upright, neck up, head tipped back as it clatters
+  ctx.fillStyle = '#f4f6fa';
+  ctx.strokeStyle = '#2a2a34';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.ellipse(0, -14, 10, 15, 0.1, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#1a1a22';
+  ctx.beginPath();
+  ctx.ellipse(-3, -8, 8, 11, 0.2, 0, Math.PI);
+  ctx.fill();
+  ctx.strokeStyle = '#2a2a34';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(2, -26);
+  ctx.quadraticCurveTo(6, -36, 4, -42);
+  ctx.stroke();
+  ctx.strokeStyle = '#f4f6fa';
+  ctx.lineWidth = 4.4;
+  ctx.stroke();
+  ctx.save();
+  ctx.translate(4, -44);
+  ctx.rotate(-0.3 - clatter * 1.0);
+  ctx.fillStyle = '#f4f6fa';
+  ctx.beginPath();
+  ctx.arc(0, 0, 4, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#d83a2a';
+  ctx.beginPath();
+  ctx.moveTo(3, -1.5);
+  ctx.lineTo(18, 0);
+  ctx.lineTo(3, 1.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}
+
+/** Petals drifting down off the blossom and floating on the canal (falling ones on whole paths a loop). */
+function petals(ctx: Ctx, t: number): void {
+  for (let i = 0; i < 16; i++) {
+    const r = rng(300 + i);
+    const t0 = r() * LOOP;
+    const u = (((t - t0) / LOOP) % 1 + 1) % 1;
+    const x0 = 20 + r() * 150;
+    const x = x0 + u * 160 + Math.sin(u * 12 + i) * 12;
+    const y = 200 + u * (QUAY + 60 - 200) + (u > 0.78 ? -(u - 0.78) * 260 : 0);
+    const spin = Math.cos(u * 18 + i);
+    ctx.fillStyle = rgba(i % 2 ? '#ffd8e4' : '#ffffff', 0.9 * Math.min(1, u * 8) * Math.min(1, (1 - u) * 6));
     ctx.beginPath();
-    ctx.arc(x + (r() - 0.5) * bw, y + 6 + (r() - 0.5) * bh, 1 + r() * 2.2, 0, Math.PI * 2);
+    ctx.ellipse(x, y, 2.4, 1.6 * Math.abs(spin) + 0.4, u * 6, 0, TAU);
     ctx.fill();
   }
-  ctx.restore();
-  // the pie: fresh, thick, its toppings in relief; the oven's gold under its edge
-  pizzaSolid(ctx, 'pepperoni', x, y, pw, 0.36, { thick: 0.07, under: '#ffb050', underA: 0.6 });
-  // the oven's light from behind on its far edge, the lamp's on its near cheese
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  glowAt(ctx, x - pw * 0.3, y - pw * 0.12, pw * 0.4, '#ff9a3a', 0.35, 0.4);
-  glowAt(ctx, x + pw * 0.15, y - 4, pw * 0.25, '#fff0c0', 0.25, 0.4);
-  ctx.restore();
 }
+
+/** Ripples spreading on the canal here and there (each on its own beat, whole a loop). */
+function ripples(ctx: Ctx, t: number): void {
+  for (let i = 0; i < 4; i++) {
+    const r = rng(400 + i);
+    const x = 80 + r() * 420;
+    const y = QUAY + 30 + r() * 140;
+    const k = (((t / LOOP) * 2 + r()) % 1 + 1) % 1;
+    const rad = 6 + k * 40;
+    ctx.strokeStyle = rgba('#e8f4ff', 0.3 * (1 - k));
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rad, rad * 0.22, 0, 0, TAU);
+    ctx.stroke();
+  }
+}
+
+function scene(ctx: Ctx, t: number): void {
+  const P = partsAt();
+  ripples(ctx, t);
+  ducks(ctx, t);
+  mate(ctx, t);
+  const held = t < B.set || t >= B.back;
+  if (!held) bundle(ctx, P, t);
+  pizzas(ctx, P, t);
+  patty(ctx, P, t);
+  if (held) bundle(ctx, P, t);
+  stork(ctx, t);
+  petals(ctx, t);
+}
+
+/** Two ducks paddling slowly along the canal, their wakes spreading behind them (across the card a loop). */
+function ducks(ctx: Ctx, t: number): void {
+  for (let i = 0; i < 2; i++) {
+    const u = (t / LOOP + i * 0.08) % 1;
+    const x = lerp(640, -80, u) + i * 34;
+    const y = 508 + i * 12;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1.5, 1.5);
+    ctx.translate(-x, -y);
+    const bob = Math.sin(t * w(2) + i) * 1;
+    // the wake: a V of ripples behind it
+    ctx.strokeStyle = rgba('#e8f4ff', 0.25);
+    ctx.lineWidth = 1;
+    for (let k = 1; k < 4; k++) {
+      ctx.beginPath();
+      ctx.moveTo(x + 8 + k * 10, y + 2 - k * 2.2);
+      ctx.lineTo(x + 2, y + 3);
+      ctx.lineTo(x + 8 + k * 10, y + 4 + k * 2.2);
+      ctx.stroke();
+    }
+    // the body, the head, the bill
+    ctx.fillStyle = i ? '#8a6a4a' : '#6a5a48';
+    ctx.beginPath();
+    ctx.ellipse(x + 8, y + bob, 10, 5, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = i ? '#7a5a3a' : '#2a6a4a';
+    ctx.beginPath();
+    ctx.arc(x - 1, y - 5 + bob, 4, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#f0b030';
+    ctx.beginPath();
+    ctx.moveTo(x - 4, y - 5 + bob);
+    ctx.lineTo(x - 9, y - 4 + bob);
+    ctx.lineTo(x - 4, y - 3 + bob);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+/** The still: the stork hovering at the door, lowering the bundle onto the sill beside the three. */
+const STILL_T = 3.62;
 
 export const HELPING_CARD: CardSceneSpec = {
   id: 'helping',
   frame: 'full',
   motion: 'tilt',
-  focus: { x: NEW.x - 20, y: NEW.y - 10, r: 104 },
-  textures: ['stone', 'wood'],
-  // (raised from 4.75: the peel and its pie are one big sprite, its handle running off the card)
-  budget: 5.25 * 1048576,
+  focus: { x: 270, y: 186, r: 104 },
+  // (the list row: the stork with its bundle and the sill with its row)
+  row: { x: 40, y: 80, w: 440, h: 200 },
+  budget: 4.5 * 1048576,
+  textures: ['stone'],
   layers: [
-    {
-      // the kitchen beyond, dark and out of focus
-      id: 'room',
-      depth: 1,
-      draw(ctx) {
-        room(ctx, 'kitchen', { x: 900, y: 200, w: 760, h: 820 }, '#3a2a30', 3);
-        glowAt(ctx, 470, 60, 200, '#ffd8a0', 0.16, 0.8);
-      },
-    },
-    {
-      id: 'oven',
-      depth: 0.7,
-      box: { x: 0, y: 0, w: W, h: LEDGE.y + 4 },
-      draw(ctx, r) {
-        ovenFace(ctx, r);
-        inside(ctx);
-      },
-    },
-    {
-      // the fire (still; live it burns)
-      id: 'fire', stillOnly: true,
-      depth: 0.7,
-      motion: 'sprite',
-      box: { x: MOUTH.x - MOUTH.hw, y: MOUTH.top, w: MOUTH.hw * 2, h: MOUTH.sill - MOUTH.top },
-      draw(ctx) {
-        ovenFire(ctx, 0);
-      },
-    },
-    {
-      id: 'ledge',
-      depth: 0.5,
-      box: { x: 0, y: LEDGE.y - 10, w: W, h: H - LEDGE.y + 10 },
-      draw(ctx, r) {
-        ledge(ctx, r);
-        old(ctx, r);
-      },
-    },
-    {
-      // the peel and the new pie (it comes out to us and settles)
-      id: 'new',
-      depth: 0.2,
-      motion: 'sprite',
-      box: { x: NEW.x - 130, y: NEW.y - 90, w: W - NEW.x + 130, h: H - NEW.y + 90 },
-      draw(ctx, r) {
-        peelAndPie(ctx, r);
-        steam(ctx, r, NEW.x, NEW.y - 26, 90, 90, 0.35);
-      },
-    },
+    { id: 'sky', depth: 1, box: { x: 0, y: 0, w: W, h: QUAY }, draw: (ctx, r) => sky(ctx, r) },
+    { id: 'town', depth: 0.75, box: { x: 0, y: 120, w: W, h: QUAY - 110 }, draw: (ctx) => townRow(ctx) },
+    { id: 'canal', depth: 0.75, box: { x: 0, y: QUAY - 10, w: W, h: H - QUAY + 10 }, draw: (ctx, r) => canal(ctx, r) },
+    { id: 'house', depth: 0.55, box: { x: HOUSE.x0 - 4, y: HOUSE.top - 30, w: HOUSE.x1 - HOUSE.x0 + 50, h: QUAY - HOUSE.top + 32 }, draw: (ctx, r) => middleHouse(ctx, r) },
+    { id: 'trees', depth: 0.45, box: { x: -120, y: 200, w: W + 240, h: QUAY - 196 }, draw: (ctx) => trees(ctx, rng(9)) },
+    { id: 'near', depth: 0.3, box: { x: 0, y: 380, w: W, h: 120 }, draw: (ctx, r) => { boat(ctx, r); rowboat(ctx); } },
+    { id: 'moment', stillOnly: true, depth: 0.5, motion: 'sprite', box: { x: 0, y: 40, w: W, h: 400 }, draw: (ctx) => scene(ctx, STILL_T) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
-  grade: cardGrade({ frame: 'full' }, 0.02, '#ffc890', 0.08, SPLIT),
-  shade: cardVignette({ frame: 'full' }, 0.55, '#0a0406', 0.42),
+  grade: cardGrade({ frame: 'full' }, 0.0, '#fff4e0', 0.03, { warm: '#ffd0a0', cool: '#6a8ac8', a: 0.1 }),
+  shade: cardVignette({ frame: 'full' }, 0.3, '#0a1418', 0.55),
 };
 
 registerCardScene(HELPING_CARD, (k) => {
-  const pie = k.sprite('new');
-  const fire = k.sprite('fire');
-  pie.pivot = [W, H];
-  const fx = liveAll(
-    twinkles({ x: NEW.x, y: NEW.y - 4, rx: 80, ry: 24, every: [0.2, 0.5], size: [3, 6], follow: () => [pie.x, pie.y] }),
-    embersLive({ x: MOUTH.x - 30, y: MOUTH.sill - 40, w: 160, h: 200, n: 14, wind: 6 }),
-  );
+  const moment = k.sprite('moment');
+  let t = 0;
   return {
     loop: LOOP,
-    update(dt, t) {
-      fx.update(dt, k.calm);
-      fire.visible = k.calm;
-      if (k.calm) return;
-      // every 3 s: drawn out to us and lifted (eased in and out), a check and a little bounce as it settles, then
-      // eased back a touch, ready to come again
-      const b = (t / (LOOP / 2)) % 1;
-      const out = b < 0.35 ? ease(b / 0.35) : b < 0.75 ? 1 : 1 - ease((b - 0.75) / 0.25);
-      const bounce = b > 0.35 && b < 0.75 ? Math.sin(((b - 0.35) / 0.4) * Math.PI * 3) * Math.exp(-((b - 0.35) / 0.4) * 5) : 0;
-      pie.x = out * 16;
-      pie.y = out * 12 - Math.sin(Math.min(1, b / 0.35) * Math.PI) ** 2 * 10 + bounce * 4;
-      pie.rotation = -bounce * 0.008 + Math.sin(t * w(1.1)) * 0.003;
+    *prepare() {
+      yield* partsSteps();
     },
-    draw(ctx, t) {
-      if (!k.calm) {
-        ctx.save();
-        ctx.translate(...k.shift(0.7));
-        ovenFire(ctx, (t / 1.5) % 1);
-        ctx.restore();
-        // the fire's light breathing on the pie and the bricks
-        glowFast(ctx, MOUTH.x, MOUTH.sill - 40, 260, '#ff6a2a', 0.06 + Math.sin(t * w(5.2)) * 0.02 + Math.sin(t * w(8.9)) * 0.015);
-        // steam curling up off the pie
-        for (let i = 0; i < 5; i++) {
-          const p = (t / 2 + i / 5) % 1;
-          const sx = NEW.x + pie.x - 40 + i * 20 + Math.sin(p * 5 + i) * 10;
-          const sy = NEW.y + pie.y - 20 - p * 110;
-          glowFast(ctx, sx, sy, 10 + p * 26, '#fff4e4', 0.12 * Math.sin(p * Math.PI));
-        }
-      }
-      fx.draw(ctx, t);
+    update(_dt, time) {
+      moment.visible = k.calm;
+      t = ((time % LOOP) + LOOP) % LOOP;
+    },
+    draw(ctx) {
+      if (k.calm) return;
+      ctx.save();
+      ctx.translate(...k.shift(0.5));
+      scene(ctx, t);
+      ctx.restore();
     },
   };
 });
-
-const ease = (u: number) => {
-  const x = Math.max(0, Math.min(1, u));
-  return x * x * (3 - 2 * x);
-};
