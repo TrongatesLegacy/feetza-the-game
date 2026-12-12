@@ -719,14 +719,57 @@ function fistForms(): Form[] {
   // the creases between the fingers
   for (const v of [0.145, 0.092, 0.044]) f.push({ a: [-0.06, v], b: [0.09, v - 0.002], r: 0.004, cut: 0.016 });
   // the thumb across the top of the index finger, its tip and its nail's bed
-  f.push({ a: [-0.1, 0.175], b: [0.04, 0.205], r: 0.032, r1: 0.027, w: 0.095, blend: 0.014 });
+  f.push({ a: [-0.1, 0.175], b: [0.04, 0.205], r: 0.032, r1: 0.027, w: 0.095, blend: 0.028 });
   f.push({ a: [0.046, 0.203], r: 0.029, ry: 0.024, w: 0.1, blend: 0.01 });
   // (the crease under the thumb, where it lies on the index finger)
-  f.push({ a: [-0.08, 0.157], b: [0.05, 0.183], r: 0.004, cut: 0.012 });
-  // the wrist and the forearm, up and away to the top left
-  f.push({ a: [-0.04, 0.2], b: [-0.17, 0.36], r: 0.07, r1: 0.075, w: -0.01, blend: 0.04 });
-  f.push({ a: [-0.17, 0.36], b: [-0.42, 0.62], r: 0.076, r1: 0.088, w: -0.02, blend: 0.03, bulge: [0.4, 0.012] });
+  f.push({ a: [-0.08, 0.157], b: [0.05, 0.183], r: 0.007, cut: 0.005 });
+  // the wrist and the forearm, up and away to the top left: a rope of dough, not an arm (no muscle, no taper: it
+  // thickens where it sags and pinches where it's been stretched)
+  f.push({ a: [-0.04, 0.2], b: [-0.17, 0.36], r: 0.07, r1: 0.066, w: -0.01, blend: 0.04 });
+  f.push({ a: [-0.17, 0.36], b: [-0.42, 0.62], r: 0.068, r1: 0.09, w: -0.02, blend: 0.03, bulge: [0.55, 0.016] });
+  // lumps where it was worked unevenly, proud of its edges
+  for (const [s0, side, rr] of [
+    [0.16, 1, 0.026],
+    [0.3, -1, 0.03],
+    [0.44, 1, 0.024],
+    [0.52, -1, 0.026],
+  ] as [number, number, number][]) {
+    f.push({ a: [-0.04 + AX[0] * s0 + PX[0] * side * 0.062, 0.2 + AX[1] * s0 + PX[1] * side * 0.062], r: rr, w: -0.015, blend: 0.025 });
+  }
+  // the give: a heavy belly of dough sagging under the forearm
+  f.push({ a: [-0.252, 0.34], r: 0.04, ry: 0.05, rot: 0.5, w: -0.01, blend: 0.035 });
   return f;
+}
+
+/** The forearm's axis (from the wrist up and away) and across it, in the sculpt's frame. */
+const AX: [number, number] = [-0.671, 0.742];
+const PX: [number, number] = [0.742, 0.671];
+
+/** Kneaded dough worked into the carving (m): soft lumps all over; on the forearm, fine striations along it where it
+ *  was stretched, and ridges across it where it was folded over on itself, each with the crease beside it. */
+function doughRelief(u: number, v: number): number {
+  let h = (fbm(u * 26, v * 26, 3, 7) - 0.5) * 0.009 + (fbm(u * 60, v * 60, 2, 9) - 0.5) * 0.004;
+  if (v < 0.22) {
+    // (the fist: lumpier, worked in the hand; a fold or two pressed across its fingers)
+    h += (fbm(u * 40, v * 40, 3, 15) - 0.5) * 0.008;
+    for (const f of [0.05, 0.13]) {
+      const d = v - f - (fbm(u * 9, f * 10, 2, 5) - 0.5) * 0.03;
+      h -= Math.exp(-(d * d) / 0.00003) * 0.0025 * sat((u + 0.05) / 0.04);
+    }
+  }
+  if (v > 0.17) {
+    const s0 = (u + 0.04) * AX[0] + (v - 0.2) * AX[1];
+    const p0 = (u + 0.04) * PX[0] + (v - 0.2) * PX[1];
+    const wob = (fbm(s0 * 6, p0 * 6, 2, 11) - 0.5) * 0.05;
+    // (the striations broken: they show only in patches, where it was pulled thin)
+    const patch = sat((fbm(s0 * 8 + 3, p0 * 8, 2, 13) - 0.5) * 4);
+    h -= Math.pow(Math.abs(Math.sin((p0 + wob) * 120)), 4) * 0.0007 * patch * sat((s0 - 0.03) / 0.08);
+    for (const f of [0.14, 0.34]) {
+      const d = s0 - f - (fbm(p0 * 5, f * 10, 2, 3) - 0.5) * 0.12;
+      h += Math.exp(-(d * d) / 0.0009) * 0.003 - Math.exp(-((d + 0.02) ** 2) / 0.00008) * 0.0025;
+    }
+  }
+  return h;
 }
 
 const fistC = C.slot<{ canvas: HTMLCanvasElement; box: { x: number; y: number; w: number; h: number } }>();
@@ -735,17 +778,19 @@ function fistImg(): { canvas: HTMLCanvasElement; box: { x: number; y: number; w:
   const seed = 91;
   const albedo = (u: number, v: number): [number, number, number] => {
     // dough with a floury bloom where it faces up, a darker kneaded fold here and there
+    // (raw dough: pale cream, a yellower cast where it's thick, white bloom where the flour lies)
     const n = fbm(u * 14, v * 14, 3, seed);
-    const fl = sat((n - 0.5) * 2.2) * 0.7;
-    return [lerp(0.93, 1, fl), lerp(0.8, 0.96, fl), lerp(0.6, 0.9, fl)];
+    const fl = sat((n - 0.45) * 2.4) * 0.85;
+    const y = (fbm(u * 5, v * 5, 2, seed + 4) - 0.5) * 0.08;
+    return [lerp(0.97, 1, fl), lerp(0.9 - y, 0.98, fl), lerp(0.72 - y * 2, 0.93, fl)];
   };
   const carved = sculpt(fistForms(), {
     k: FIST.k,
     x: FIST.x,
     y: FIST.y,
     lamps: [
-      { dir: [-0.75, -0.35, 0.55], col: [1.15, 0.78, 0.48], wrap: 0.3 },
-      { at: [TX, 300, 120], col: [0.6, 0.42, 0.22], reach: 300, wrap: 0.3 },
+      { dir: [-0.75, -0.35, 0.55], col: [1.1, 0.88, 0.66], wrap: 0.3 },
+      { at: [TX, 300, 120], col: [0.5, 0.42, 0.3], reach: 300, wrap: 0.3 },
       { dir: [0.2, -0.9, 0.3], col: [0.22, 0.2, 0.36], wrap: 0.4 },
     ],
     ambient: [0.1, 0.07, 0.09],
@@ -754,21 +799,32 @@ function fistImg(): { canvas: HTMLCanvasElement; box: { x: number; y: number; w:
     seed,
     ink: 0.22,
     ao: 1.3,
-    grain: 0.25,
-    pits: 0.12,
-    sheen: 0.1,
-    gloss: 9,
+    grain: 0.3,
+    pits: 0.22,
+    sheen: 0.035,
+    gloss: 5,
+    relief: (u, v) => doughRelief(u, v),
   });
   // flour dusted over it, thicker on what faces up, a few dimples where the knuckles pressed it
   const x = carved.canvas.getContext('2d')!;
   const r = rng(seed + 3);
   x.save();
   x.globalCompositeOperation = 'source-atop';
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 26; i++) {
+    // soft drifts of flour lying on the top of the forearm and the knuckles
+    const px = r() * carved.canvas.width;
+    const py = r() ** 1.3 * carved.canvas.height * 0.8;
+    const g = x.createRadialGradient(px, py, 0, px, py, 8 + r() * 16);
+    g.addColorStop(0, rgba('#fffcf4', 0.4 + r() * 0.2));
+    g.addColorStop(1, rgba('#fffcf4', 0));
+    x.fillStyle = g;
+    x.fillRect(px - 26, py - 26, 52, 52);
+  }
+  for (let i = 0; i < 1300; i++) {
     const px = r() * carved.canvas.width;
     const py = r() ** 1.5 * carved.canvas.height;
-    x.fillStyle = rgba('#fffaf0', 0.15 + r() * 0.35);
-    x.fillRect(px, py, 1 + r(), 1 + r());
+    x.fillStyle = rgba('#fffaf0', 0.12 + r() * 0.3);
+    x.fillRect(px, py, 0.8 + r(), 0.8 + r());
   }
   x.restore();
   fistC.v = carved;
@@ -895,9 +951,10 @@ function fistAt(t: number): [number, number, number, number] {
   const fall = t > 0.82 && t < SLAM ? (t - 0.82) / (SLAM - 0.82) : 0;
   const hit = t >= SLAM ? Math.exp(-(t - SLAM) * 6) * Math.cos((t - SLAM) * 18) : 0;
   // (resting on the pad it squeezes, twice, as dough being worked)
-  const knead = Math.sin(sstep(2.6, 6.2, t) * Math.PI * 4) * 0.025 * (1 - sstep(5.8, 6.2, t));
-  const sy = 1 + fall * 0.1 - hit * 0.14 + up * 0.04 - knead;
-  const sx = 1 - fall * 0.05 + hit * 0.1 + knead;
+  // (dough has give: it stretches long as it's hauled up and falls, splats wide on the hit and wobbles back)
+  const knead = Math.sin(sstep(2.6, 6.2, t) * Math.PI * 4) * 0.04 * (1 - sstep(5.8, 6.2, t));
+  const sy = 1 + fall * 0.14 - hit * 0.2 + up * 0.08 - knead;
+  const sx = 1 - fall * 0.07 + hit * 0.16 + knead;
   return [dx, dy, sx, sy];
 }
 
@@ -1074,8 +1131,85 @@ function towerGlow(ctx: Ctx, t: number): void {
   ctx.restore();
 }
 
+/** As the fist lifts off the pad to wind up, the dough sticks: a strand stretches from the pad up to its base,
+ *  thinning, sagging, and snaps, its two ends springing back as blobs. */
+function doughStrand(ctx: Ctx, t: number): void {
+  const k = (t - 0.12) / 0.42;
+  if (k <= 0 || k >= 1) return;
+  const [dx, dy, sx] = fistAt(t);
+  const bx = FIST.x + dx + 6 * sx;
+  const by = FIST.y + dy - 2;
+  const px = PAD.x + 6;
+  const py = PAD.y - 2;
+  ctx.save();
+  if (k < 0.7) {
+    // (stretching: thick at the ends, thin and sagging in the middle)
+    const th = lerp(22, 4.5, k / 0.7);
+    const mx = (bx + px) / 2 + 6;
+    const my = (by + py) / 2 + 10 * (k / 0.7);
+    const band = (w0: number, col: string) => {
+      ctx.strokeStyle = col;
+      ctx.lineCap = 'round';
+      for (const [a, b, w1] of [
+        [0, 0.5, w0],
+        [0.5, 1, w0],
+      ] as [number, number, number][]) {
+        ctx.lineWidth = w1;
+        ctx.beginPath();
+        ctx.moveTo(lerp(px, mx, a * 2 > 1 ? 1 : a * 2), lerp(py, my, a * 2 > 1 ? 1 : a * 2));
+        if (b <= 0.5) ctx.lineTo(mx, my);
+        else ctx.quadraticCurveTo(mx, my, bx, by);
+        ctx.stroke();
+      }
+    };
+    band(th, '#c8a070');
+    band(th * 0.7, '#f4e2bc');
+    ctx.strokeStyle = rgba('#fff8e8', 0.7);
+    ctx.lineWidth = Math.max(0.8, th * 0.2);
+    ctx.beginPath();
+    ctx.moveTo(px - th * 0.2, py);
+    ctx.quadraticCurveTo(mx - th * 0.2, my, bx - th * 0.2, by);
+    ctx.stroke();
+    // (a drip gathering at its low middle)
+    ctx.fillStyle = '#ecd6aa';
+    ctx.beginPath();
+    ctx.ellipse(mx - 1, my + th * 0.3 + 2, th * 0.45 + 2, th * 0.55 + 3 + (k / 0.7) * 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = rgba('#fff8e8', 0.6);
+    ctx.beginPath();
+    ctx.ellipse(mx - th * 0.2 - 1, my + th * 0.2, 1.4, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // (thick blobs where it holds on at each end)
+    for (const [x, y, rr] of [
+      [px, py, th * 0.9 + 4],
+      [bx, by, th * 0.7 + 3],
+    ] as [number, number, number][]) {
+      ctx.fillStyle = '#ecd6aa';
+      ctx.beginPath();
+      ctx.ellipse(x, y, rr, rr * 0.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    // (snapped: the two ends spring back into blobs and settle)
+    const q = (k - 0.7) / 0.3;
+    const len = 18 * (1 - q) * (1 + Math.sin(q * 12) * 0.2);
+    ctx.fillStyle = '#ecd6aa';
+    ctx.strokeStyle = '#ecd6aa';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 3 * (1 - q) + 1;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px + 2, py - len);
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx - 2, by + len * 0.8);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function scene(ctx: Ctx, t: number, o: { wheel?: boolean } = {}): void {
   if (o.wheel !== false) wheel(ctx, t);
+  doughStrand(ctx, t);
   motes(ctx, t);
   towerGlow(ctx, t);
   bulbs(ctx, t);
