@@ -15,7 +15,7 @@ import { PEEL_HEAD, type PeelLook, drawPeelSkin } from '../../art/peelArt';
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
 import { type R, glowFast, groundShadow } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLitFoot, litFootSteps } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLitFoot, litFoot, litFootSteps } from '../../art/scene/litFoot';
 import { softly } from '../../art/scene/paint';
 import { drape } from '../../art/scene/props';
 import { rimLit } from '../../art/scene/burn';
@@ -461,14 +461,13 @@ const FILM_IDS = ['bob', 'sandy', 'gymbro', 'patty'];
 
 interface Parts {
   film: HTMLCanvasElement[];
-  aud: Record<string, LitFoot>;
+  /** The film feet's sole point (all four painted alike at FILM_W). */
+  filmFoot: { k: number; ox: number; oy: number };
   peel: HTMLCanvasElement;
   grain: HTMLCanvasElement;
   dust: HTMLCanvasElement;
   /** The plain the stampede crosses (the film's background, grey). */
   plain: HTMLCanvasElement;
-  /** The frame the film sticks on (painted when it sticks: what the burn eats). */
-  held: { c: HTMLCanvasElement | null };
 }
 const partsC = C.slot<Parts>();
 
@@ -517,13 +516,6 @@ function* partsSteps(): Generator<void, Parts> {
     film.push(grey(f));
     yield;
   }
-  const aud: Record<string, LitFoot> = {};
-  for (const id of AUD_IDS) {
-    const f = yield* litFootSteps(id, pose({}), AUD_W, { leg: 90, light: AUD_LIGHT });
-    yield;
-    aud[id] = silhouette(f);
-    yield;
-  }
   const src = drawPeelSkin(PEEL);
   const [peel, px] = makeCanvas(Math.round(src.width * PEEL_S), Math.round(src.height * PEEL_S));
   px.filter = 'grayscale(1) contrast(1.2)';
@@ -534,10 +526,8 @@ function* partsSteps(): Generator<void, Parts> {
   const dust = dustCanvas();
   yield;
   const plain = plainCanvas();
-  FILM_FOOT.k = lits[0].k;
-  FILM_FOOT.ox = lits[0].ox;
-  FILM_FOOT.oy = lits[0].oy;
-  return (partsC.v = { film, aud, peel, grain, dust, plain, held: { c: null } });
+  const filmFoot = { k: lits[0].k, ox: lits[0].ox, oy: lits[0].oy };
+  return (partsC.v = { film, filmFoot, peel, grain, dust, plain });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -546,8 +536,6 @@ function partsAt(): Parts {
   while (!r.done) r = g.next();
   return r.value;
 }
-/** The film feet's sole points (all four painted alike at FILM_W). */
-const FILM_FOOT = { k: 1, ox: 0, oy: 0 };
 /** The film's peel, drawn at this scale (its head 74 units across on the screen). */
 const PEEL_S = 0.55;
 const FILM_W = 70;
@@ -668,7 +656,7 @@ function stampede(x: Ctx, P: Parts, ft: number): void {
         x.drawImage(P.dust, fx - dr * 1.2, fy - dr * 0.9, dr * 2.4, dr * 1.4);
         x.globalAlpha = a;
         const img = P.film[i % P.film.length];
-        drawLitFoot(x, { canvas: img, k: FILM_FOOT.k, ox: FILM_FOOT.ox, oy: FILM_FOOT.oy }, { tilt: Math.sin(i + ft * 3) * 0.06, lift: 0, sx: 1 - stride * 0.04, sy: 1 + stride * 0.05 }, fx, fy - stride * 9 * s, FILM_W * s, FILM_W);
+        drawLitFoot(x, { canvas: img, ...P.filmFoot }, { tilt: Math.sin(i + (ft / STAMPEDE) * TAU * 2) * 0.06, lift: 0, sx: 1 - stride * 0.04, sy: 1 + stride * 0.05 }, fx, fy - stride * 9 * s, FILM_W * s, FILM_W);
         x.globalAlpha = 1;
       },
     });
@@ -838,7 +826,8 @@ function screen(ctx: Ctx, P: Parts, t: number): { bright: number; amber: number 
       filmLook(ctx, P, frame, true);
       amber = burn(ctx, Math.min(t, T.kick));
     } else {
-      filmFrame(ctx, P, ft, t > T.roll1 || t < T.slam0 ? t : 0);
+      // (the running film shows the peel only on its way down, before it sticks; after the roll it's moved on)
+      filmFrame(ctx, P, ft, t < T.stick ? t : 0);
       filmLook(ctx, P, frame, false);
     }
     ctx.restore();
@@ -911,13 +900,8 @@ function beam(ctx: Ctx, t: number, bright: number, amber: number): void {
 }
 
 /** The screen's light over the hall: cold flicker on the stalls and the curtains, amber while it burns. */
-function hallLight(ctx: Ctx, bright: number, amber: number, still = false): void {
+function hallLight(ctx: Ctx, bright: number, amber: number): void {
   ctx.save();
-  if (still) {
-    ctx.beginPath();
-    ctx.rect(0, 0, W, 330);
-    ctx.clip();
-  }
   ctx.globalCompositeOperation = 'lighter';
   const col = mix('#8aa0d0', '#ff9a40', amber);
   const g = ctx.createRadialGradient(W / 2, SCR.y + SCR.h * 0.6, 40, W / 2, SCR.y + SCR.h, 420);
@@ -943,7 +927,9 @@ function scene(ctx: Ctx, t: number): void {
 
 /** The stalls (still): the rows far to near, the audience in their seats, popcorn. */
 function stalls(ctx: Ctx, r: R): void {
-  const P = partsAt();
+  // (the audience only the stalls' still layer draws: painted here and let go, not kept for the live card)
+  const aud: Record<string, LitFoot> = {};
+  for (const id of AUD_IDS) aud[id] = silhouette(litFoot(id, pose({}), AUD_W, { leg: 90, light: AUD_LIGHT }));
   // the floor of the aisle between the rows' ends, dark carpet
   const fg = ctx.createLinearGradient(0, STAGE, 0, H);
   fg.addColorStop(0, '#1a0c10');
@@ -958,7 +944,7 @@ function stalls(ctx: Ctx, r: R): void {
       const fw = AUD_W * s * 1.1;
       groundShadow(ctx, x, y + 8 * s, fw * 0.4, 3 * s, 0.4, '#000000');
       // (perched up in their seats: their toes over the seat backs, their legs rising into the dark)
-      drawLitFoot(ctx, P.aud[id], { tilt: (hash(ri * 9 + u * 50) - 0.5) * 0.12, lift: 0, sx: 1, sy: 1 }, x, y + 1 * s, fw, AUD_W);
+      drawLitFoot(ctx, aud[id], { tilt: (hash(ri * 9 + u * 50) - 0.5) * 0.12, lift: 0, sx: 1, sy: 1 }, x, y + 1 * s, fw, AUD_W);
       if (hash(ri + u * 31) < 0.4) popcorn(ctx, r, x + fw * 0.55, y + 14 * s, s);
     }
     seatRow(ctx, y, s, '#a8b8e8');

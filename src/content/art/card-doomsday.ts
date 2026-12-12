@@ -755,7 +755,7 @@ function teamAt(i: number, t: number): { x: number; y: number; lift: number; til
 }
 
 /** The crack's progress (0…1 from Skip's landing out to both ends) and the slab's slide (0…1). */
-const crackK = (t: number) => (t < T.land || t > T.reset0 + 0.6 ? 0 : sstep(T.land, T.crack1, t));
+const crackK = (t: number) => (t < T.land ? 0 : sstep(T.land, T.crack1, t));
 const slideK = (t: number) => (t < T.go ? 0 : sat((t - T.go) / (T.bury - T.go)) ** 2.2);
 
 // ——— the live drawing ———
@@ -1011,7 +1011,7 @@ function billow(ctx: Ctx, P: Parts, b: Billow): void {
  *  the team burst out of their heaps: both cover the slope being made new. */
 function spindrift(ctx: Ctx, P: Parts, t: number): void {
   const s = since(t, T.reset0 - 0.2);
-  if (s > 2.0) return;
+  if (s > 1.3) return;
   const env = sstep(0, 0.6, s) * (1 - sstep(0.85, 1.28, s));
   const r = rng(131);
   ctx.save();
@@ -1096,7 +1096,6 @@ function peel(ctx: Ctx, P: Parts, t: number): void {
       ctx.restore();
     }
   }
-  // its shadow on the snow when it's low
   ctx.drawImage(P.peel, -PEEL_HEAD.x * k, -PEEL_HEAD.y * k);
   ctx.restore();
 }
@@ -1145,7 +1144,7 @@ function scene(ctx: Ctx, t: number): void {
     });
   }
   // the heaps where they were buried, the toes coming up out of them
-  if (t >= T.bury - 0.2 || t < 0.6) {
+  if (t >= T.bury - 0.2) {
     const ha = t >= T.bury - 0.2 ? sstep(T.clear0 - 0.3, T.clear0 + 0.3, t) * (t > T.pop ? 1 - sstep(T.pop, T.pop + 0.25, t) : 1) : 0;
     TEAM.forEach((f, i) => {
       const bx = f.x - 9 + (i % 2) * 6;
@@ -1199,7 +1198,7 @@ function ski(ctx: Ctx, x: number, y: number, a: number, t: number): void {
   heap(ctx, x, y + 2, 18, a);
 }
 
-/** The still, a moment made for it: the slab just gone at the crack, the powder wall already towering behind the
+/** The still, a moment made for it: the crack open, the powder wall already towering up out of it behind the
  *  team as they look up at it in full colour, Skip dizzy on the slope in front of it. */
 function stillMoment(ctx: Ctx): void {
   const P = partsAt();

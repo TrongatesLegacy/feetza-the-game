@@ -516,9 +516,11 @@ function popAt(p: [number, number, number], t: number): { up: number; rattle: nu
 /** The watchman at t: where he is (he hops to the grave he's about to bonk), his lean into the swing, the peel's
  *  angle (raised back, then down on the bonk). */
 function watchAt(t: number): { x: number; y: number; tilt: number; peel: number; side: number; target: [number, number] } {
-  // the next bonk coming, and the one just done
-  const next = POPS.find((p) => p[2] >= t - 0.25) ?? POPS[0];
-  const prev = [...POPS].reverse().find((p) => p[2] < t - 0.25);
+  // the next bonk coming, and the one just done: he turns to the next once his follow-through is over (sooner when the
+  // next comes quickly); after the last he stays put and the walk home below takes him back
+  const idx = POPS.findIndex((p, i) => p[2] + followThrough(i) >= t);
+  const prev = idx > 0 ? POPS[idx - 1] : idx < 0 ? POPS[POPS.length - 1] : null;
+  const next = idx >= 0 ? POPS[idx] : POPS[POPS.length - 1];
   // (where he stands to bonk a grave: beside it, near enough to swing; the one behind him from where he is)
   const stand = (p: [number, number, number]) => {
     const g = GRAVES[p[0]];
@@ -527,8 +529,8 @@ function watchAt(t: number): { x: number; y: number; tilt: number; peel: number;
     return { x: g.x - side * (p[0] < 2 ? 96 : 84), y: p[0] < 2 ? WATCH.y : WATCH.y - 14 };
   };
   const a = prev ? stand(prev) : { x: WATCH.x, y: WATCH.y };
-  const b = stand(next);
-  const t0 = prev ? prev[2] + 0.12 : 0;
+  const b = idx >= 0 ? stand(next) : a;
+  const t0 = prev ? prev[2] + followThrough(POPS.indexOf(prev)) : 0;
   const t1 = Math.max(t0 + 0.1, next[2] - 0.24);
   const k = sstep(t0, t1, t);
   const hop = Math.sin(sat((t - t0) / (t1 - t0)) * Math.PI) * 14 * (Math.hypot(b.x - a.x, b.y - a.y) > 8 ? 1 : 0.3);
@@ -545,6 +547,11 @@ function watchAt(t: number): { x: number; y: number; tilt: number; peel: number;
   const startle = next[0] === 4 ? sstep(6.95, 7.05, t) * (1 - sstep(7.4, 7.6, t)) : 0;
   return { x, y, tilt: side * (0.04 + swing * 0.08) + Math.sin(t * w(1.5)) * 0.02 - startle * 0.12, peel: swing * (1 - home), side, target };
 }
+
+/** How long after bonk i he keeps on that grave: his follow-through, cut short when the next bonk is close. */
+const followThrough = (i: number) => (i + 1 < POPS.length ? Math.min(0.4, (POPS[i + 1][2] - POPS[i][2]) * 0.5) : 0.4);
+/** How long a bonk's puff and stars last (the last one gone before the loop wraps). */
+const bonkLife = (p: [number, number, number]) => Math.min(0.8, LOOP - p[2] - 0.02);
 
 /** The bonk where the peel lands: a puff of bone dust, sparks and a star. */
 function bonk(ctx: Ctx, P: Parts, x: number, y: number, k: number, s: number): void {
@@ -587,7 +594,7 @@ function bonk(ctx: Ctx, P: Parts, x: number, y: number, k: number, s: number): v
 }
 
 /** A skeleton coming up out of its grave (cut off at the ground), clods of earth thrown up as it breaks out. */
-function skeleton(ctx: Ctx, P: Parts, gi: number, i: number, st: { up: number; rattle: number; squash: number }, t: number): void {
+function skeleton(ctx: Ctx, P: Parts, gi: number, i: number, st: { up: number; rattle: number; squash: number }): void {
   const g = GRAVES[gi];
   const fw = SKEL_W * g.s;
   const img = P.skel[i % P.skel.length];
@@ -619,7 +626,6 @@ function skeleton(ctx: Ctx, P: Parts, gi: number, i: number, st: { up: number; r
   ctx.beginPath();
   ctx.ellipse(g.x, g.y + 1, fw * 0.5 * Math.min(1, st.up * 3 + 0.3), 4 * g.s, 0, 0, TAU);
   ctx.fill();
-  void t;
 }
 
 /** The lantern hooked on his big toe: a brass hurricane lantern, its glass, its flame flickering, and its light. */
@@ -715,7 +721,7 @@ function scene(ctx: Ctx, t: number): void {
     const st = popAt(p, t);
     if (!st) return;
     const g = GRAVES[p[0]];
-    items.push([g.y, () => skeleton(ctx, P, p[0], i, st, t)]);
+    items.push([g.y, () => skeleton(ctx, P, p[0], i, st)]);
   });
   PEEKS.forEach((p, i) => {
     const [, t0, t1] = p;
@@ -723,7 +729,7 @@ function scene(ctx: Ctx, t: number): void {
     // (up slowly, a look round, down quick)
     const up = sstep(t0, t0 + 0.4, t) * (1 - sstep(t1 - 0.2, t1, t)) * 0.8;
     const g = GRAVES[p[0]];
-    items.push([g.y, () => skeleton(ctx, P, p[0], i + 1, { up, rattle: Math.sin(t * w(4)) * 0.6, squash: 0 }, t)]);
+    items.push([g.y, () => skeleton(ctx, P, p[0], i + 1, { up, rattle: Math.sin(t * w(4)) * 0.6, squash: 0 })]);
   });
   items.push([
     wt.y,
@@ -749,7 +755,7 @@ function scene(ctx: Ctx, t: number): void {
   // the bonks
   POPS.forEach((p) => {
     const g = GRAVES[p[0]];
-    const k = (t - p[2]) / 0.8;
+    const k = (t - p[2]) / bonkLife(p);
     bonk(ctx, P, g.x, g.y - SKEL_W * g.s * 0.36, k, g.s * 1.4);
     if (k > 0.2 && k < 1) dizzy(ctx, g.x, g.y - SKEL_W * g.s * 0.5, 16 * g.s, 3, t * 7, '#ffe066');
   });

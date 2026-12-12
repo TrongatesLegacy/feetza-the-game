@@ -409,8 +409,8 @@ const PATTY_LIGHT: FootLight = {
 };
 interface Parts {
   patty: LitFoot;
-  /** Patty frozen: the same foot in an icy blue with rime over her toes, laid over her as the frost grows (only her
-   *  foot's lower part, where the cold is: its own sole point). */
+  /** Patty frozen: the same foot in an icy blue with rime over her toes, laid over her as the frost grows. Cut to her
+   *  foot's lower part, where the cold is (it has faded out well below the cut), with its sole point moved to match. */
   icy: LitFoot;
   pigeons: HTMLCanvasElement[];
 }
@@ -713,7 +713,8 @@ function poseAt(tau: number, other: Load[] = []): Pose | null {
   let stepK = -1;
   if (t < N.wait) {
     // the next walker coming out onto the near roof
-    x = lerp(-80, X_EDGE, sstep(N.walk, N.wait, t));
+    // (from far enough off that her pole comes in with her)
+    x = lerp(-260, X_EDGE, sstep(N.walk, N.wait, t));
     onWire = false;
     hop = Math.abs(Math.sin(sat((t - N.walk) / (N.wait - N.walk)) * Math.PI * 4)) * 5;
   } else if (t < N.step) {
@@ -742,7 +743,8 @@ function poseAt(tau: number, other: Load[] = []): Pose | null {
     onWire = false;
     hop = Math.sin(((t - T.hop1) / (T.joy1 - T.hop1)) * Math.PI) * 14;
   } else {
-    x = lerp(524, 650, sstep(T.joy1, T.off1, t));
+    // (off far enough that her pole goes with her)
+    x = lerp(524, W + 260, sstep(T.joy1, T.off1, t));
     onWire = false;
     hop = Math.abs(Math.sin(sat((t - T.joy1) / (T.off1 - T.joy1)) * Math.PI * 4)) * 6;
   }
