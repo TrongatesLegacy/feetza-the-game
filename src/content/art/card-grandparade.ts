@@ -1064,13 +1064,18 @@ function silhouette(img: HTMLCanvasElement): HTMLCanvasElement {
 
 // ——— the beats ———
 
-/** The gust: in from the left at g0, at its height g1…g2, gone by g3. The seagull heaves at lift0…lift1, holds, sinks
- *  at sink0…sink1; the team lands one by one after it. */
 /** How far the seagull heaves up at the gust's height (px). */
 const LIFT = 62;
+/** The gust: in from the left at g0, at its height g1…g2, gone by g3. The seagull heaves at lift0…lift1, holds, sinks
+ *  at sink0…sink1; the team lands one by one after it (landAt). */
 const T = { g0: 2.0, g1: 2.8, g2: 4.6, g3: 5.6, lift0: 2.55, lift1: 3.3, sink0: 4.7, sink1: 5.6 };
 /** The gust's strength at t (0…1). */
 const gustAt = (t: number) => sstep(T.g0, T.g1, t) * (1 - sstep(T.g2, T.g3, t));
+/** When handler m lands. */
+const landAt = (m: { lag: number }) => T.sink0 + 0.45 + m.lag * 2.4;
+/** How far the gust has carried loose things (px of a full wrap: 0 before it, all of it after, so the loop's ends
+ *  match). */
+const carriedAt = (t: number) => sstep(T.g0, T.g3, t);
 
 
 /** A balloon's sway and lift at t: its own slow bob, a lean when the gust's front reaches it (x), easing back. */
@@ -1109,7 +1114,7 @@ function handlerAt(i: number, t: number, lift: number): { up: number; dx: number
   const m = TEAM[i];
   // (each is pulled up as the ropes go taut, a beat after the one before: lifted by more the higher the seagull)
   const k0 = T.lift0 + 0.25 + m.lag;
-  const k1 = T.sink0 + 0.45 + m.lag * 2.4;
+  const k1 = landAt(m);
   const on = sstep(k0, k0 + 0.35, t) * (1 - sstep(k1 - 0.3, k1, t));
   // (the slack in their ropes taken up first: they rise a little more than it does)
   const up = on * (lift + 24) * m.hi;
@@ -1244,7 +1249,8 @@ function tape(ctx: Ctx, t: number, near: boolean): void {
     const s = near ? 3.2 + hash(seed * 2) * 2 : 1.4 + hash(seed * 2) * 1.4;
     const x0 = hash(seed * 3) * (W + 200) - 100;
     // (the gust carries it right as it passes)
-    const drift = gustAt(t) * (near ? 120 : 70) * (0.5 + hash(seed * 7));
+    // (carried a whole wrap along by the gust as it passes, so it's where it started when the loop comes round)
+    const drift = carriedAt(t) * (W + 200);
     const x = ((x0 + Math.sin(u * TAU * 2 + seed) * 12 + drift + 100) % (W + 200)) - 100;
     const y = -10 + u * (H + 20);
     const spin = t * w(4 + (i % 4)) + seed;
@@ -1312,7 +1318,7 @@ function leaves(ctx: Ctx, t: number): void {
 /** Confetti puffs where the handlers land. */
 function puffs(ctx: Ctx, t: number): void {
   TEAM.forEach((m, i) => {
-    const k1 = T.sink0 + 0.45 + m.lag * 2.4;
+    const k1 = landAt(m);
     const k = (t - k1) / 0.7;
     if (k < 0 || k > 1) return;
     for (let j = 0; j < 16; j++) {
@@ -1338,16 +1344,17 @@ function puffs(ctx: Ctx, t: number): void {
 function team(ctx: Ctx, P: Parts, t: number): void {
   const g = gullAt(t);
   gullShadow(ctx, P, g);
+  const hs = TEAM.map((_, i) => handlerAt(i, t, g.lift));
   // their shadows on the road (shrinking as they're lifted)
   TEAM.forEach((m, i) => {
-    const h = handlerAt(i, t, g.lift);
+    const h = hs[i];
     groundShadow(ctx, m.x + h.dx + 6 + h.up * 0.25, m.y, TW * 0.5 * (1 - h.up / 160), 5 * (1 - h.up / 160), 0.7 * (1 - h.up / 150), '#141838');
   });
   // the handlers, each gripping their rope: far ones first
   const order = TEAM.map((_, i) => i).sort((a, b) => TEAM[a].y - TEAM[b].y);
   for (const i of order) {
     const m = TEAM[i];
-    const h = handlerAt(i, t, g.lift);
+    const h = hs[i];
     const fy = m.y - h.up;
     const fx = m.x + h.dx;
     const img = h.dangle ? P.dangle[i] : P.grip[i];
@@ -1377,6 +1384,8 @@ function scene(ctx: Ctx, t: number, far: boolean, near: boolean): void {
 
 /** The still: the gust at its height, the seagull heaved up and its team dangling off their toes. */
 const STILL_T = 3.5;
+// (the still's moment keeps to the band and the road below it; the ticker tape and leaves over the trees at the card's
+//  foot are live only, under the text)
 const MOMENT = { x: 0, y: 20, w: W, h: 420 };
 
 export const GRANDPARADE_CARD: CardSceneSpec = {

@@ -9,8 +9,8 @@
 // pinned to the drum's wall, the telescope's shadow, the ladder, a desk with a green banker's lamp's warm pool on an
 // open star atlas.
 //
-// Far to near: the sky, the dome, the drum, the telescope and the desk (0.7); live (0.45): the shutter, the streak, the
-// eyepiece's view, Baby Toes, the stars' twinkle, the lamp.
+// Far to near: the sky, the dome, the drum, the telescope and the desk (0.7); live: the shutter, the streak, the stars'
+// twinkle and the lamp (0.7), the eyepiece's view and Baby Toes (0.45).
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -358,7 +358,7 @@ function chart(ctx: Ctx, r: R, x: number, y: number, cw: number, ch: number, rot
 /** The tube: cream-painted steel turned round as a cylinder (lit cool from the slit above, warm from the lamp on the
  *  right below), brass bands and a dew cap at its mouth, the finder scope riding on it, the focuser and the eyepiece
  *  at its back; drawn along its axis. */
-function tube(ctx: Ctx, r: R): void {
+function tube(ctx: Ctx): void {
   ctx.save();
   ctx.translate(BACK[0], BACK[1]);
   ctx.rotate(TUBE_ANG);
@@ -471,13 +471,12 @@ function tube(ctx: Ctx, r: R): void {
   ctx.beginPath();
   ctx.ellipse(ex + 4, ey - 2, 1.5, 4, 0.1, 0, TAU);
   ctx.fill();
-  void r;
 }
 
 /** The mount under it: a fork on a cast-iron pier, its near arm rising to the tube's trunnion (the declination circle
  *  there, brass), the fork's base turning on the big brass hour circle, the drive's gear; the pier fluted, going down
  *  out of the card. */
-function mount(ctx: Ctx, r: R): void {
+function mount(ctx: Ctx): void {
   const [bx, by] = FORK_BASE;
   // the pier: a fluted cast-iron column, green-black, the lamp on its right edge
   const pier = new Path2D();
@@ -558,7 +557,6 @@ function mount(ctx: Ctx, r: R): void {
   ctx.lineWidth = 1.2;
   ctx.stroke();
   ctx.restore();
-  void r;
 }
 
 /** The declination circle on the trunnion, over the tube (drawn after it). */
@@ -829,8 +827,9 @@ function babyAt(t: number): { tilt: number; dx: number; lift: number; sx: number
   const j = jolt ? Math.exp(-jk * 2.2) * Math.sin(Math.min(1, jk / 0.18) * Math.PI * 0.5) : 0;
   const hop = jk > 0 && jk < 0.55 ? Math.sin((jk / 0.55) * Math.PI) * 42 : 0;
   const peer = lean * (Math.sin(t * w(2.5)) * 0.015 + Math.max(0, Math.sin(t * w(1.2))) ** 4 * 0.03);
-  const back = sstep(T.jolt + 0.9, T.back, t) * (t < T.back + 0.2 ? 1 : 1);
-  const leanAmt = lean * (jolt ? lerp(0.2, 1, back) : 1);
+  const back = sstep(T.jolt + 0.9, T.back, t);
+  // (thrown off the eyepiece at the jolt, a quick ramp, easing back in to look again)
+  const leanAmt = lean * (jk > 0 ? lerp(1, lerp(0.2, 1, back), sstep(0, 0.1, jk)) : 1);
   return {
     tilt: 0.22 * leanAmt + peer - j * 0.38,
     dx: 14 * leanAmt - j * 26,
@@ -856,7 +855,7 @@ function streak(ctx: Ctx, t: number): void {
     pts.push([x, y0 - (x - 300) * 0.5 + (i % 2 ? -14 : 14) * (1 - (head - x) / 280)]);
   }
   const fade = k > 1 ? 1 - (k - 1) / 0.8 : 1;
-  const flick = 0.75 + 0.25 * Math.sin(t * 90);
+  const flick = 0.75 + 0.25 * Math.sin(t * w(90));
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -915,7 +914,7 @@ function view(ctx: Ctx, P: Parts, t: number): void {
   // the Kid flying through, left to right, a little up: the game's sighting, big, with speed lines behind
   const k = sat((t - T.view0 - 0.1) / (T.view1 - T.view0 - 0.3));
   const kx = cx + lerp(-1.3, 1.3, k) * rr;
-  const ky = cy + lerp(0.25, -0.15, k) * rr + Math.sin(t * 7) * 2;
+  const ky = cy + lerp(0.25, -0.15, k) * rr + Math.sin(t * w(7)) * 2;
   const kid = P.kid;
   const s = (rr * 2.1) / kid.width;
   ctx.strokeStyle = rgba('#fff4c0', 0.6);
@@ -1058,12 +1057,12 @@ export const HEROSUMMIT_CARD: CardSceneSpec = {
     { id: 'dome', depth: 0.7, box: { x: 0, y: 0, w: W, h: 300 }, draw: (ctx, r) => dome(ctx, r) },
     { id: 'drum', depth: 0.7, box: { x: 0, y: 170, w: W, h: H - 170 }, draw: (ctx, r) => drum(ctx, r) },
     { id: 'scope', depth: 0.7, box: { x: 0, y: 0, w: W, h: H }, draw: (ctx, r) => {
-      mount(ctx, r);
-      tube(ctx, r);
+      mount(ctx);
+      tube(ctx);
       trunnion(ctx);
       desk(ctx, r);
     } },
-    { id: 'moment', stillOnly: true, depth: 0.45, motion: 'sprite', box: { x: 60, y: 0, w: 460, h: 330 }, draw: (ctx) => {
+    { id: 'moment', stillOnly: true, depth: 0.45, motion: 'sprite', box: { x: 60, y: 0, w: 500, h: 490 }, draw: (ctx) => {
       sceneFar(ctx, STILL_T);
       sceneNear(ctx, STILL_T);
     } },

@@ -2,7 +2,7 @@
 // Rolling green coastal hills on a warm afternoon just after a summer shower: the storm moving off to the left (its
 // slate bank and a veil of rain over the far fields), the sky clearing blue behind, the sun on the wet hills, mist
 // lying in the valley, the sea glinting beyond. A vivid double rainbow arcs over the valley, its near leg coming down
-// right in front of us on the meadow by an old iron pot of gold. Down it slides a shiny foot (the game's Barefoot Bob,
+// right in front of us on the meadow by an old iron pot of gold. Down it slides a shiny foot (the game's Pedicure Patty,
 // prismatic, glittering, a white-gold glow) as if it were a playground slide, faster and faster, and lands at its end
 // with a burst of sparkle and a splash in the puddle, beside the pot; three plain feet in the wet meadow gawp, rocked
 // back. It shimmers, gives a happy hop and twinkles away, and the next one pops out at the top of the arc. Below: the
@@ -743,10 +743,10 @@ function shinyOf(f: LitFoot): LitFoot {
   x.globalCompositeOperation = 'source-over';
   const r = rng(17);
   for (let i = 0; i < 90; i++) {
-    const px = r() * Wc;
-    const py = r() * Hc;
+    const gx = r() * Wc;
+    const gy = r() * Hc;
     x.fillStyle = rgba(['#ffffff', '#fff6c0', '#c8f0ff', '#ffd0f0'][i % 4], 0.5 + r() * 0.5);
-    x.fillRect(px, py, 1.4, 1.4);
+    x.fillRect(gx, gy, 1.4, 1.4);
   }
   // (back to its silhouette)
   x.globalCompositeOperation = 'destination-in';
@@ -807,6 +807,9 @@ function rideAt(t: number): [number, number] {
   return [x + Math.cos(n) * e, y + Math.sin(n) * e];
 }
 
+/** Its lean riding the slide at the bow's angle there. */
+const slideTilt = (ang: number) => Math.max(-0.5, Math.min(0.75, ang * 0.55)) - 0.12;
+
 function shinyAt(t: number): Shiny | null {
   if (t < T.pop || t > T.gone) return null;
   const pop = sstep(T.pop, T.pop + 0.35, t);
@@ -818,8 +821,8 @@ function shinyAt(t: number): Shiny | null {
     const ang = bezAng(tb);
     // (it sits on the slide, leaning back as it goes, growing as it comes towards us)
     const wv = lerp(66, SW, sat((tb - TS0) / (TS1 - TS0)) ** 1.3);
-    const wob = t < T.slide0 ? Math.sin(t * 18) * 0.06 * (1 - pop * 0.5) : 0;
-    return { x, y, w: wv * (0.4 + 0.6 * pop), tilt: Math.max(-0.5, Math.min(0.75, ang * 0.55)) - 0.12 + wob, sx: 1, sy: 1, a: pop, hop: false, speed: t < T.slide0 ? 0 : k, tb };
+    const wob = t < T.slide0 ? Math.sin(t * w(18)) * 0.06 * (1 - pop * 0.5) : 0;
+    return { x, y, w: wv * (0.4 + 0.6 * pop), tilt: slideTilt(ang) + wob, sx: 1, sy: 1, a: pop, hop: false, speed: t < T.slide0 ? 0 : k, tb };
   }
   // landed: a squash, settle, shimmer; then a happy hop and away in sparkle
   const u = t - T.land;
@@ -830,7 +833,8 @@ function shinyAt(t: number): Shiny | null {
   const skid = sstep(0, 0.4, u);
   let y = lerp(ey, GROUND + 6, sstep(0, 0.12, u));
   let hop = false;
-  let tilt = Math.sin(u * 2.2) * 0.04;
+  // (the slide's lean easing off as it skids to a stop)
+  let tilt = lerp(slideTilt(bezAng(TS1)), 0, sstep(0, 0.3, u)) + Math.sin(u * 2.2) * 0.04;
   if (t > T.hop0 && t < T.hop1) {
     const h = (t - T.hop0) / (T.hop1 - T.hop0);
     y -= Math.sin(h * Math.PI) * 40;
@@ -859,7 +863,7 @@ function drawShiny(ctx: Ctx, P: Parts, s: Shiny, t: number): void {
   x.globalCompositeOperation = 'source-over';
   x.drawImage(img.canvas, 0, 0);
   x.globalCompositeOperation = 'source-atop';
-  const ph = ((t * 0.9) % 1) * 1.8 - 0.4;
+  const ph = (((t / LOOP) * 7) % 1) * 1.8 - 0.4;
   const g = x.createLinearGradient(0, sc.height * (1 - ph), sc.width, sc.height * (0.5 - ph));
   g.addColorStop(0, 'rgba(255,255,255,0)');
   g.addColorStop(0.45, 'rgba(255,255,255,0)');
@@ -881,7 +885,7 @@ function sparkles(ctx: Ctx, s: Shiny, t: number): void {
       if (tb < TS0) break;
       const [x, y] = rideAt(tb);
       const k = 1 - i / 10;
-      twinkle(ctx, x + Math.sin(i * 2.1 + t * 9) * 5, y - 8 - hash(i) * 20, (3 + 6 * k) * (0.5 + s.speed), k * s.a, t * 2 + i, COLS[i % COLS.length]);
+      twinkle(ctx, x + Math.sin(i * 2.1 + t * w(9)) * 5, y - 8 - hash(i) * 20, (3 + 6 * k) * (0.5 + s.speed), k * s.a, t * 2 + i, COLS[i % COLS.length]);
     }
   }
   // glints popping round it, each on its own beat
@@ -955,7 +959,7 @@ function pops(ctx: Ctx, t: number): void {
 /** The gawpers: rocked back in awe as it comes down (each a beat after the one before), back to rest after it's gone. */
 function gawpers(ctx: Ctx, P: Parts, t: number): void {
   GAWPERS.forEach((g, i) => {
-    const on = sstep(T.slide0 + 0.6 + i * 0.15, T.slide0 + 1.0 + i * 0.15, t) * (1 - sstep(T.gone + 0.2, T.gone + 0.8, t));
+    const on = sstep(T.slide0 + 0.6 + i * 0.15, T.slide0 + 1.0 + i * 0.15, t) * (1 - sstep(T.gone - 0.1, T.gone + 0.25, t));
     const jolt = t > T.land ? Math.exp(-(t - T.land) * 3) * Math.sin((t - T.land) * 16) * 0.14 * on : 0;
     // (jumping at the landing's burst)
     const jump = t > T.land + i * 0.08 && t < T.land + 0.45 + i * 0.08 ? Math.sin(((t - T.land - i * 0.08) / 0.45) * Math.PI) * 14 : 0;
@@ -1008,7 +1012,7 @@ function scene(ctx: Ctx, t: number): void {
 
 /** The still: it has just landed in its burst of sparkle, the gawpers rocked back. */
 const STILL_T = 3.1;
-const MOMENT = { x: 0, y: 60, w: W, h: 340 };
+const MOMENT = { x: 0, y: 60, w: W, h: 500 };
 
 export const RAINBOWROAD_CARD: CardSceneSpec = {
   id: 'rainbowroad',
