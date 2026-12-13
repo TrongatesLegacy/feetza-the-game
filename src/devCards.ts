@@ -217,7 +217,9 @@ export async function openCardSheet(): Promise<void> {
       const u = UPGRADE_BY_ID[id];
       const spec = cardScene(id)!;
       const line = led.get(norm(u.name));
-      const status: Status = u.rarity !== Rarity.Legendary ? 'pilot' : !led.size || !line ? 'unknown' : line.flags === '—' || line.flags === '-' ? 'ok' : 'redo';
+      // (an Epic, Rare or Common card's ledger flags are its review notes, not rework flags: in the ledger, it's done)
+      const status: Status =
+        u.rarity !== Rarity.Legendary ? (line ? 'ok' : 'pilot') : !led.size || !line ? 'unknown' : line.flags === '—' || line.flags === '-' ? 'ok' : 'redo';
       const facts = { u, spec, mb: -1, budget: spec.budget / 1048576, line, status, kind: kindOf(u), band: outOfBand.has(id) };
       return [id, facts] as const;
     }),
@@ -256,7 +258,10 @@ export async function openCardSheet(): Promise<void> {
   const required = led.size ? 'status' : 'rarity';
   const firstStatus = (['ok', 'redo', 'pilot', 'unknown'] as Status[]).find((s) => statusCount(s) > 0) ?? 'unknown';
   const chosen: Record<string, string> = { rarity: '', status: '', kind: '', motion: '', band: '' };
-  chosen[required] = q.get(required) ?? (required === 'status' ? firstStatus : Rarity.Legendary);
+  // (with no ledger, as in a worktree where it's git-ignored, the rarity is required: start on the first one that has
+  // cards, or an &only= of Epics would open on an empty Legendary filter)
+  const firstRarity = [Rarity.Legendary, Rarity.Epic, Rarity.Rare, Rarity.Common].find((r) => [...info.values()].some((i) => i.u.rarity === r)) ?? Rarity.Legendary;
+  chosen[required] = q.get(required) ?? (required === 'status' ? firstStatus : firstRarity);
   const groups: { key: string; label: string; opts: [string, string, string?][]; of: (i: Info) => string }[] = [
     {
       key: 'rarity',
