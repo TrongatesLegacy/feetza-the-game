@@ -641,7 +641,7 @@ function peel(ctx: Ctx, P: Parts, t: number): void {
   const a = swingAt(t);
   const [bx, by] = bladeAt(a);
   const m = BLADE / PEEL_HEAD.r;
-  // the handle's end, where the hook holds it (near the end of the skin.s handle, so it hangs long like a peel)
+  // the handle's end, where the hook holds it (near the end of the skin's handle, so it hangs long like a peel)
   const hookD = (336 - PEEL_HEAD.y) * m;
   const hx = bx - Math.sin(a) * hookD;
   const hy = by - Math.cos(a) * hookD;
