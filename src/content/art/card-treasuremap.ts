@@ -22,7 +22,7 @@ import { type FootLight, type LitFoot, drawLegOn, drawLitFoot, legTop, litFootSt
 import { texture } from '../../art/scene/texture';
 import { GOLD_COL, coin, goldSolid, twinkle } from '../../art/scene/treasure';
 import { pose } from '../../art/style/kit';
-import { type Ctx, makeCanvas, rgba, rng } from '../../art/util';
+import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
 const C = cardCache('treasuremap');
@@ -1196,4 +1196,3 @@ registerCardScene(TREASUREMAP_CARD, (k) => {
   };
 });
 
-void rng;

@@ -37,6 +37,8 @@ const H = 300;
 const LOOP = 4.4;
 const TAU = Math.PI * 2;
 const w = (rate: number) => loopRate(LOOP, rate);
+/** Whole cycles a loop, as cycles a second: for 0..1 phases that wrap at the loop. */
+const cyc = (rate: number) => Math.max(1, Math.round(rate * LOOP)) / LOOP;
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const sstep = (a: number, b: number, x: number) => {
   const t = sat((x - a) / (b - a));
@@ -571,8 +573,8 @@ function shotAt(s: (typeof SHOTS)[number], t: number): { x: number; y: number; s
 
 /** Each mitt: where (reaching for its catch, snapping back), how open, a squash and a shake after the catch. */
 function mittAt(i: number, t: number): { x: number; y: number; rot: number; open: boolean; sq: number } {
-  let x = REST[i].x + Math.sin(TAU * w(2) * t + i * 2) * 3;
-  let y = REST[i].y + Math.sin(TAU * w(3) * t + i) * 3;
+  let x = REST[i].x + Math.sin(w(TAU * 2) * t + i * 2) * 3;
+  let y = REST[i].y + Math.sin(w(TAU * 3) * t + i) * 3;
   let rot = (i ? 1 : -1) * 0.12;
   let open = false;
   let sq = 0;
@@ -602,7 +604,7 @@ function keepAt(t: number): { tilt: number; dy: number } {
     const k = sstep(s.t1 - 0.45, s.t1 - 0.05, t) * (1 - sstep(s.t1 + 0.35, s.t1 + 0.8, t));
     tilt += k * (s.at.x - KEEP.x) * 0.0015;
   }
-  return { tilt, dy: Math.sin(TAU * w(2) * t) * 1.5 };
+  return { tilt, dy: Math.sin(w(TAU * 2) * t) * 1.5 };
 }
 
 /** A shooter: the wind-up (rocked back), the flick (toes curled hard, rocked forward), back to rest. */
@@ -611,7 +613,7 @@ function footAt(i: number, t: number): { tilt: number; which: 'rest' | 'flick'; 
   const k = t - s.t0;
   const wind = sstep(-0.35, -0.08, k) * (1 - sstep(-0.08, 0, k));
   const flick = k >= 0 && k < 0.35 ? Math.sin((k / 0.35) * Math.PI) : 0;
-  return { tilt: -0.18 * wind + 0.2 * flick + Math.sin(TAU * w(2) * t + i * 2.1) * 0.04, which: k >= -0.05 && k < 0.3 ? 'flick' : 'rest', lift: flick * 10 };
+  return { tilt: -0.18 * wind + 0.2 * flick + Math.sin(w(TAU * 2) * t + i * 2.1) * 0.04, which: k >= -0.05 && k < 0.3 ? 'flick' : 'rest', lift: flick * 10 };
 }
 
 // ——— live layers ———
@@ -626,11 +628,12 @@ function rain(ctx: Ctx, t: number, near: boolean): void {
     const seed = i + (near ? 500 : 0);
     const x0 = hash(seed) * (W + 60) - 30;
     const sp = near ? 3 + (i % 2) : 2 + (i % 3);
-    const ph = (w(sp) * t + hash(seed + 1)) % 1;
+    const ph = (cyc(sp) * t + hash(seed + 1)) % 1;
     const y = ph * (H + 60) - 30;
     const x = x0 + (y / H) * 30;
     const len = near ? 22 : 12;
-    const beam = Math.max(...LAMPS.map((l) => Math.exp(-(((x - (l.x + (y - l.y) * (l.x < W / 2 ? 0.55 : -0.55))) / 90) ** 2))));
+    let beam = 0;
+    for (const l of LAMPS) beam = Math.max(beam, Math.exp(-(((x - (l.x + (y - l.y) * (l.x < W / 2 ? 0.55 : -0.55))) / 90) ** 2)));
     ctx.strokeStyle = rgba('#dce8ff', (near ? 0.32 : 0.2) + beam * 0.4);
     ctx.lineWidth = near ? 1.4 : 0.9;
     ctx.beginPath();
@@ -645,7 +648,7 @@ function rain(ctx: Ctx, t: number, near: boolean): void {
 function rings(ctx: Ctx, t: number): void {
   ctx.save();
   for (let i = 0; i < 16; i++) {
-    const ph = (w(3) * t + hash(i + 40)) % 1;
+    const ph = (cyc(3) * t + hash(i + 40)) % 1;
     const x = 40 + hash(i + 41) * (W - 80);
     const y = 220 + hash(i + 42) * 72;
     const rr = 2 + ph * 10 * (y / 260);
@@ -902,7 +905,7 @@ function keeper(ctx: Ctx, P: Parts, t: number, mits: ReturnType<typeof mittAt>[]
   ctx.lineWidth = 1;
   for (let i = 0; i < 5; i++) {
     const x = -KEEP.r * 0.6 + i * KEEP.r * 0.3;
-    const ph = (w(1 + (i % 2)) * t + hash(i + 70)) % 1;
+    const ph = (cyc(1 + (i % 2)) * t + hash(i + 70)) % 1;
     ctx.beginPath();
     ctx.moveTo(x, -KEEP.r * 0.5 + ph * KEEP.r);
     ctx.lineTo(x + 1, -KEEP.r * 0.5 + ph * KEEP.r + 8);

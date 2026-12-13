@@ -31,6 +31,8 @@ const H = 300;
 const LOOP = 6;
 const TAU = Math.PI * 2;
 const w = (rate: number) => loopRate(LOOP, rate);
+/** Whole cycles a loop, as cycles a second: for 0..1 phases that wrap at the loop. */
+const cyc = (rate: number) => Math.max(1, Math.round(rate * LOOP)) / LOOP;
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const sstep = (a: number, b: number, x: number) => {
   const t = sat((x - a) / (b - a));
@@ -394,6 +396,7 @@ function* partsSteps(): Generator<void, Parts> {
   const colH = legColumn(howl, dark);
   yield;
   const edge = edgeOf(rest);
+  yield;
   const edgeH = edgeOf(howl);
   yield;
   let s = 11;
@@ -440,11 +443,11 @@ function moonLive(ctx: Ctx, P: Parts, t: number): void {
 /** Bats: flapping silhouettes flitting across the moon and the towers, each crossing a whole number of times a loop. */
 function bats(ctx: Ctx, t: number): void {
   for (let i = 0; i < 5; i++) {
-    const ph = (w(1) * t + hash(i + 2)) % 1;
+    const ph = (cyc(1) * t + hash(i + 2)) % 1;
     const x = -30 + ph * (W * 0.75) + Math.sin(ph * TAU * 2 + i) * 20;
     const y = 40 + hash(i + 5) * 80 + Math.sin(ph * TAU * 3 + i * 2) * 14;
     const s = 5 + hash(i + 7) * 5;
-    const flap = Math.sin(TAU * w(14 + i * 2) * t + i);
+    const flap = Math.sin(w(TAU * (14 + i * 2)) * t + i);
     ctx.fillStyle = '#0a0408';
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -469,7 +472,7 @@ function mist(ctx: Ctx, t: number, near: boolean): void {
   const n = near ? 7 : 9;
   for (let i = 0; i < n; i++) {
     const seed = i + (near ? 30 : 0);
-    const ph = (w(1) * t + hash(seed)) % 1;
+    const ph = (cyc(1) * t + hash(seed)) % 1;
     const x = -80 + ph * (W + 160);
     const y = near ? 290 + hash(seed + 1) * 10 : 190 + hash(seed + 1) * 30;
     const rr = near ? 60 + hash(seed + 2) * 30 : 36 + hash(seed + 2) * 20;
@@ -490,7 +493,7 @@ function harold(ctx: Ctx, P: Parts, t: number): void {
   // (a shiver building before the howl, then the howl's shake)
   const pre = sstep(1.5, 2.3, t) * (1 - sstep(2.3, 2.5, t));
   const shake = (hw * 1.4 + pre * 1.8) * Math.sin(t * 60);
-  const st = { tilt: -0.2 * hw + Math.sin(TAU * w(1) * t) * 0.01, sx: 1 + hw * 0.04, sy: 1 + hw * 0.1 - wf * 0.02, lift: hw * 34 };
+  const st = { tilt: -0.2 * hw + Math.sin(w(TAU * 1) * t) * 0.01, sx: 1 + hw * 0.04, sy: 1 + hw * 0.1 - wf * 0.02, lift: hw * 34 };
   const x = FOOT.x + shake;
   const y = FOOT.y;
   groundShadow(ctx, x + 20, y + 4, FOOT.w * 0.58, 12, 0.75, '#050208', 1.4);
@@ -512,7 +515,7 @@ function harold(ctx: Ctx, P: Parts, t: number): void {
       const px = (p.x - lf.ox) * d;
       const py = (p.y - lf.oy) * d;
       const len = wf * (14 + hash(j) * 18) * (p.ny < -0.5 ? 0.9 : 1.15);
-      const sw = Math.sin(TAU * w(3) * t + j) * 0.3 + (p.nx || 0) * 0.2;
+      const sw = Math.sin(w(TAU * 3) * t + j) * 0.3 + (p.nx || 0) * 0.2;
       const ex = px + (p.nx + sw) * len;
       const ey = py + (p.ny - 0.3) * len;
       // a tuft: a tapered curved lock, thick at the root, its tip curling with the sway; the moon's red down the side

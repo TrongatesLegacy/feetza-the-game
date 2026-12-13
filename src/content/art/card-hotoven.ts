@@ -1104,7 +1104,7 @@ function foot(ctx: Ctx, P: Parts, t: number, s: FootState): void {
   drawLitFoot(ctx, lf, st, x, y, FW);
   if (s.heat > 0.01 && s.which !== 'poised') {
     const hot = s.which === 'stomp' ? P.stomp.hot : P.hop.hot;
-    const fl = 0.85 + 0.15 * Math.sin(t * 31);
+    const fl = 0.85 + 0.15 * Math.sin(t * w(31));
     ctx.save();
     ctx.translate(x, y - st.lift * (FW / 220));
     ctx.rotate(st.tilt);
@@ -1200,7 +1200,7 @@ function sizzleFront(ctx: Ctx, t: number, s: FootState): void {
     for (let i = 0; i < 4; i++) {
       const fx = FOOT.x + [-54, -24, 24, 52][i];
       const fy = FOOT.y + 4;
-      fireJet(ctx, fx, fy, -Math.PI / 2 + (i - 1.5) * 0.14, 44 + Math.sin(t * 9 + i) * 9, 16, 4, ((t / LOOP) * 6 + i * 0.27) % 1, { n: 9, cols: FLAME, a: 0.85 * fk, stretch: 1.8, rise: 4, seed: 3 + i, billows: STEAM });
+      fireJet(ctx, fx, fy, -Math.PI / 2 + (i - 1.5) * 0.14, 44 + Math.sin(t * w(9) + i) * 9, 16, 4, ((t / LOOP) * 6 + i * 0.27) % 1, { n: 9, cols: FLAME, a: 0.85 * fk, stretch: 1.8, rise: 4, seed: 3 + i, billows: STEAM });
     }
   }
   // steam curling up off the toes while it's hot

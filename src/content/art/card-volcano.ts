@@ -891,8 +891,6 @@ function crater(ctx: Ctx, t: number): void {
   }
 }
 
-/** Smoke puffing out of the crater during the rumble, a cloud with the burst, drifting up and thinning; a lazy wisp
- *  curling off it all along. */
 /** The smoke's soft puffs (a plain one, and one lit from its upper left with a shaded rim), made once and kept in the
  *  card's cache; drawn at each puff's strength. */
 const puffC = C.slot<HTMLCanvasElement[]>();
@@ -914,6 +912,8 @@ function smokePuff(lit: boolean): HTMLCanvasElement {
   return puffC.v[lit ? 1 : 0];
 }
 
+/** Smoke puffing out of the crater during the rumble, a cloud with the burst, drifting up and thinning; a lazy wisp
+ *  curling off it all along. */
 function smoke(ctx: Ctx, t: number): void {
   for (let i = 0; i < 3; i++) {
     const k = ((t / LOOP) * 2 + i / 3) % 1;

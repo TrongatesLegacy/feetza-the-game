@@ -711,11 +711,11 @@ const since = (t: number) => (t >= B.land ? t - B.land : -1);
 
 /** How much the canoe rocks (radians) and bobs (units): an idle bob, and the burst's wave knocking it, dying away. */
 function canoeAt(t: number): { tilt: number; dy: number } {
-  const bob = Math.sin(TAU * w(2) * t) * 0.8;
+  const bob = Math.sin(w(TAU * 2) * t) * 0.8;
   const tau = since(t);
-  if (tau < 0) return { tilt: Math.sin(TAU * w(1) * t) * 0.006, dy: bob };
+  if (tau < 0) return { tilt: Math.sin(w(TAU * 1) * t) * 0.006, dy: bob };
   const k = Math.exp(-tau * 1.1) * (1 - sstep(2.4, 3.2, tau));
-  return { tilt: Math.sin(TAU * w(1) * t) * 0.006 + Math.sin(tau * 6) * 0.07 * k, dy: bob - Math.sin(tau * 6 + 0.6) * 4 * k };
+  return { tilt: Math.sin(w(TAU * 1) * t) * 0.006 + Math.sin(tau * 6) * 0.07 * k, dy: bob - Math.sin(tau * 6 + 0.6) * 4 * k };
 }
 /** How scared the crew are (0…1): from when they see it coming till a while after the splash. */
 const scareAt = (t: number) => sstep(B.land - 0.55, B.land - 0.3, t) * (1 - sstep(B.land + 1.4, B.land + 2.1, t));
@@ -729,7 +729,7 @@ function flag(ctx: Ctx, t: number): void {
   for (let i = 0; i < n; i++) {
     const u0 = i / n;
     const u1 = (i + 1) / n;
-    const wv = (u: number) => Math.sin(TAU * w(3) * t * 1 - u * 5) * 2.4 * u;
+    const wv = (u: number) => Math.sin(w(TAU * 3) * t - u * 5) * 2.4 * u;
     const x0 = FLAG.x + u0 * fw;
     const x1 = FLAG.x + u1 * fw + 0.4;
     const y0 = FLAG.y + wv(u0);
@@ -746,7 +746,7 @@ function flag(ctx: Ctx, t: number): void {
   }
   // its emblem: a little white half-moon
   const ex = FLAG.x + fw * 0.5;
-  const ey = FLAG.y + fh * 0.5 + Math.sin(TAU * w(3) * t - 2.5) * 1.2;
+  const ey = FLAG.y + fh * 0.5 + Math.sin(w(TAU * 3) * t - 2.5) * 1.2;
   ctx.fillStyle = '#fff6e4';
   ctx.beginPath();
   ctx.arc(ex, ey + 2.5, 5, Math.PI, 0);
@@ -764,7 +764,7 @@ function glitter(ctx: Ctx, t: number): void {
     const spread = (12 + 46 / Math.sqrt(z)) * 0.8;
     const x = SUN_AT.x + (hash(i + 7) - 0.5) * 2 * spread;
     const ph = hash(i + 3);
-    const on = Math.max(0, Math.sin(TAU * (w(2 + (i % 3)) * t + ph))) ** 10;
+    const on = Math.max(0, Math.sin(w(TAU * (2 + (i % 3))) * t + TAU * ph)) ** 10;
     if (on < 0.02) continue;
     const s = 3 + (1 - z / 30) * 3;
     glowFast(ctx, x, y, s * 2.2, '#fff4d0', 0.5 * on);
@@ -850,7 +850,7 @@ function water(ctx: Ctx, P: Parts, t: number, cs: { tilt: number; dy: number }):
   ];
   const rf = rippleField(src, t, { light: '#f4fbff', shade: '#0e3a48' });
   const box = { x: CANOE.x + HULL_BOX.x, y: CANOE.y + HULL_BOX.y + cs.dy, w: HULL_BOX.w, h: HULL_BOX.h };
-  reflect(ctx, P.front, box, CANOE.y + 1, { a: 0.42, wobble: (y) => rf.wobble(y) + Math.sin(y * 0.7 + TAU * w(2) * t) * 0.8, clip: { x: 0, y: CANOE.y, w: W, h: 50 }, squash: 0.8 });
+  reflect(ctx, P.front, box, CANOE.y + 1, { a: 0.42, wobble: (y) => rf.wobble(y) + Math.sin(y * 0.7 + w(TAU * 2) * t) * 0.8, clip: { x: 0, y: CANOE.y, w: W, h: 50 }, squash: 0.8 });
   // the legs' and feet's colour in the water under the canoe: soft dark streaks
   ctx.fillStyle = rgba('#0e2a34', 0.16);
   ctx.fillRect(CANOE.x - HL + 20, CANOE.y + 1, CANOE.len - 40, 3);
@@ -920,7 +920,7 @@ function canoe(ctx: Ctx, P: Parts, t: number, cs: { tilt: number; dy: number }):
     const sci = scareAt(t - i * 0.08);
     const shocked = sci > 0.5;
     const lf = shocked ? p.shock : p.rest;
-    const sway = Math.sin(TAU * w(2) * t + i * 1.7) * 0.035;
+    const sway = Math.sin(w(TAU * 2) * t + i * 1.7) * 0.035;
     // the blast's kick: a jolt back and a wobble, each a little later
     const ti = tau - i * 0.08;
     const kick = ti > 0 && ti < 1.6 ? Math.sin(ti * 11) * Math.exp(-ti * 3) * 0.12 : 0;
@@ -956,7 +956,7 @@ function canoe(ctx: Ctx, P: Parts, t: number, cs: { tilt: number; dy: number }):
   ctx.beginPath();
   for (let i = 0; i <= 20; i++) {
     const xx = -HL + 26 + (i / 20) * (CANOE.len - 52);
-    const yy = 1.6 + Math.sin(i * 1.7 + TAU * w(3) * t) * 0.6;
+    const yy = 1.6 + Math.sin(i * 1.7 + w(TAU * 3) * t) * 0.6;
     if (i) ctx.lineTo(xx, yy);
     else ctx.moveTo(xx, yy);
   }
