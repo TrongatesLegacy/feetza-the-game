@@ -14,15 +14,13 @@ function encode(b: ImageBitmap): Promise<Blob | null> {
     const c = new OffscreenCanvas(b.width, b.height);
     const x = c.getContext('2d')!;
     x.globalCompositeOperation = 'copy';
-    try {
-      x.drawImage(b, 0, 0);
-    } finally {
-      b.close();
-    }
+    x.drawImage(b, 0, 0);
+    b.close();
     const copy = new OffscreenCanvas(c.width, c.height);
     copy.getContext('2d')!.putImageData(x.getImageData(0, 0, c.width, c.height), 0, 0);
     return copy.convertToBlob({ type: 'image/png' }).catch(() => null);
   } catch {
+    b.close();
     return Promise.resolve(null);
   }
 }

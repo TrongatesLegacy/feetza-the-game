@@ -270,7 +270,8 @@ async function encodeOff(canvases: HTMLCanvasElement[], fallback: () => Promise<
   if (!w) return fallback();
   const snaps = await Promise.allSettled(canvases.map((c) => createImageBitmap(c)));
   const bitmaps = snaps.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : []));
-  if (bitmaps.length < canvases.length) {
+  // (a worker dropped while the snapshots were taken: the main thread encodes them)
+  if (bitmaps.length < canvases.length || encoder !== w) {
     for (const b of bitmaps) b.close();
     return fallback();
   }

@@ -20,7 +20,7 @@ import { cloud, skyFill } from '../../art/scene/sky';
 import { pose } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
-import { pizzaSolid } from './cardBits';
+import { pizzaSolid, reliefTopSteps } from './cardBits';
 
 const C = cardCache('feastfamine');
 
@@ -360,6 +360,8 @@ interface Parts {
 
 const PS = 176;
 function* pizzaParts(): Generator<void, { body: HTMLCanvasElement; dryBody: HTMLCanvasElement; slices: HTMLCanvasElement[]; drySlices: HTMLCanvasElement[] }> {
+  yield* reliefTopSteps('pepperoni');
+  yield;
   const [full, fx] = makeCanvas(PS, PS);
   pizzaSolid(fx, 'pepperoni', PS / 2, PS / 2, PIZZA.w, 0.96, { thick: 0.05 });
   yield;

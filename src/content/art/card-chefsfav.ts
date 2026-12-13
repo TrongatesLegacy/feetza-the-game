@@ -21,7 +21,7 @@ import { cloud, skyFill } from '../../art/scene/sky';
 import { pose } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
-import { pizzaSolid } from './cardBits';
+import { pizzaSolid, reliefTopSteps } from './cardBits';
 
 const C = cardCache('chefsfav');
 
@@ -697,6 +697,9 @@ function* partsSteps(): Generator<void, Parts> {
   const petal = petalSprite();
   yield;
   const garland = garlandSprite();
+  yield;
+  // (the pizza's top in relief, a slice at a time: made whole it was one 50 ms step)
+  yield* reliefTopSteps('pepperoni');
   yield;
   const pizza = pizzaSprite();
   yield;

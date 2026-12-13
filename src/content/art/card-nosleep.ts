@@ -157,7 +157,6 @@ function meadow(ctx: Ctx, r: R): void {
   ctx.fillRect(0, HOR, W, H - HOR);
   // the path: a paler track winding from the bottom left up over the hill
   ctx.save();
-  ctx.strokeStyle = rgba('#8a90c0', 0.32);
   ctx.lineCap = 'round';
   for (const [lw, a] of [[30, 0.22], [18, 0.28]] as const) {
     ctx.lineWidth = lw;
@@ -261,7 +260,7 @@ function starSprite(): HTMLCanvasElement {
 
 /** A sheep-shaped cloud for the sky: a woolly cloud with a faint face and legs, soft. */
 function cloudSheepSprite(): HTMLCanvasElement {
-  const [c, x] = makeCanvas(120, 70);
+  const [c, x] = makeCanvas(120, 76);
   x.globalAlpha = 0.85;
   sheep(x, 64, 34, 80, false, 0.85, '#6a60a0');
   x.globalAlpha = 1;
@@ -309,7 +308,7 @@ function plainAt(u: number): FootState {
   const big = over(x);
   const small = bob(u);
   const lift = Math.max(big, small);
-  return { x, lift, tilt: big > 0 ? 0.1 * Math.cos(((x - FENCE.x0 + 20) / (FENCE.x1 - FENCE.x0 + 40)) * Math.PI) : 0, sq: lift < 2 ? 0.06 : 0, dizzy: 0, on: true };
+  return { x, lift, tilt: big > 0 ? 0.1 * Math.sin(((x - FENCE.x0 + 20) / (FENCE.x1 - FENCE.x0 + 40)) * TAU) : 0, sq: lift < 2 ? 0.06 : 0, dizzy: 0, on: true };
 }
 
 // the bonker's beats, in seconds after it sets off
@@ -328,7 +327,9 @@ function bonkerAt(u: number): FootState {
     const x = X0 + vx * u;
     const big = over(x) * 0.62;
     const lift = Math.max(big, bob(u));
-    return { x, lift, tilt: 0.06, sq: lift < 2 ? 0.06 : 0, dizzy: 0, on: true };
+    // (leaning into it as it rises, upright again as it meets the rail: no pop either side)
+    const lean = Math.sin(sat((x - FENCE.x0 + 20) / (hitX - FENCE.x0 + 20)) * Math.PI) * 0.06;
+    return { x, lift, tilt: lean, sq: lift < 2 ? 0.06 : 0, dizzy: 0, on: true };
   }
   if (u < B_DOWN) {
     // the bonk: knocked back off the rail and down, spinning a little
@@ -347,7 +348,7 @@ function bonkerAt(u: number): FootState {
     // gathers itself and hops on over
     const k = (u - B_UP) / (B_OVER - B_UP);
     const x = lerp(backX, FENCE.x1 + 30, k);
-    return { x, lift: Math.sin(k * Math.PI) * 122, tilt: 0.1 * Math.cos(k * Math.PI), sq: 0, dizzy: 1 - sat(k * 2), on: true };
+    return { x, lift: Math.sin(k * Math.PI) * 122, tilt: 0.1 * Math.sin(k * TAU), sq: 0, dizzy: 1 - sat(k * 2), on: true };
   }
   const v = u - B_OVER;
   const x = FENCE.x1 + 30 + vx * v;
@@ -400,7 +401,7 @@ function zed(ctx: Ctx, x: number, y: number, s: number, a: number, rot: number):
   ctx.restore();
 }
 
-/** The bonked foot's Zs blowing away on the night air, up and to the right. */
+/** The bonked foot's Zs blowing away on the night air, up and to the left. */
 function zs(ctx: Ctx, t: number): void {
   const u = (((t - FEET[BONKER].start) % LOOP) + LOOP) % LOOP;
   const f = FEET[BONKER];
@@ -428,8 +429,10 @@ function fireflies(ctx: Ctx, t: number): void {
     const y = by + Math.cos(t * w(TAU * 0.75) + i * 2) * 4;
     const blink = Math.max(0, Math.sin(t * w(TAU * (1 + (i % 3))) + i * 1.7)) ** 2;
     const near = 0.5 + (1 - p) * 0.8;
-    glowFast(ctx, x, y, 7 * near, '#ffe890', 0.5 * blink);
-    glowFast(ctx, x, y, 1.8 * near, '#ffffe0', 0.9 * blink);
+    // (fading in and out at the path's ends, so none pops as it wraps round)
+    const ends = Math.sin(p * Math.PI);
+    glowFast(ctx, x, y, 7 * near, '#ffe890', 0.5 * blink * ends);
+    glowFast(ctx, x, y, 1.8 * near, '#ffffe0', 0.9 * blink * ends);
   }
   // a few out over the meadow on the right
   for (let i = 0; i < 6; i++) {

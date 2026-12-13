@@ -70,8 +70,7 @@ export function dealCard(card: HTMLElement, r: PizzaRarity, id: string, order: n
     if (r === Rarity.Rare) audio.sfx('sfx_tierchime', { volume: 0.55, throttle: 120 });
     else {
       audio.sfx('sfx_tierrise', { volume: 0.6, throttle: 120 });
-      // the sparkles burst as the card lands face up
-      // (its place read after the frame's layout, not forcing one: afterLayout)
+      // the sparkles burst as the card lands face up (its place read after the frame's layout, not forcing one)
       setTimeout(() => afterLayout(`deal:${id}:${order}`, () => card.isConnected && tierBurst((card.querySelector('.offer-pic') ?? card).getBoundingClientRect(), r, 14, 1.3)), 260);
     }
   }, delay);
