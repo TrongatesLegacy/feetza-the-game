@@ -16,7 +16,7 @@ import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/car
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { type R, glowFast, groundShadow, lightPool, solid, within } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { skyFill } from '../../art/scene/sky';
 import { fbm, pose, vnoise } from '../../art/style/kit';
 import { type Ctx, hashStr, makeCanvas, mix, rgba, rng } from '../../art/util';
@@ -46,9 +46,10 @@ const sx = (u: number, z: number) => VX + (u * F) / z;
 const sy = (y: number, z: number) => HZ - (y * F) / z;
 
 /** The sign: its blade (screen), the letters down it, the star on top, the EAT box hung under it, the pole's foot. */
-const SIGN = { x: 222, y: 16, w: 70, h: 126 };
+/** (big enough that its letters and sparks still read in a phone's shop) */
+const SIGN = { x: 214, y: 14, w: 84, h: 150 };
 const LETTERS = ['D', 'I', 'N', 'E', 'R'];
-const letterY = (i: number) => SIGN.y + 17 + i * 23;
+const letterY = (i: number) => SIGN.y + 20 + i * 27.5;
 const STAR = { x: SIGN.x + SIGN.w / 2, y: SIGN.y - 2 };
 const EATB = { x: SIGN.x + 7, y: SIGN.y + SIGN.h + 10, w: SIGN.w - 14, h: 22 };
 const POLE = { x: SIGN.x + SIGN.w / 2, foot: sy(-1, 3.4) };
@@ -313,7 +314,7 @@ function starPath(ctx: Ctx, x: number, y: number, rad: number): void {
 
 /** The letters as tubes, stroked (their outlines, as neon follows a letter's edge). */
 function letters(ctx: Ctx, col: string, lw: number, under?: string, only?: number): void {
-  ctx.font = '700 23px Fredoka, sans-serif';
+  ctx.font = '700 28px Fredoka, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
@@ -514,8 +515,8 @@ interface Parts {
 
 /** A letter lit: its glow and its hot tube, on a sprite the sign's size. */
 function litLetter(i: number): HTMLCanvasElement {
-  const [c, x] = makeCanvas(SIGN.w + 40, 40);
-  x.translate(-(SIGN.x - 20), -(letterY(i) - 20));
+  const [c, x] = makeCanvas(SIGN.w + 40, 48);
+  x.translate(-(SIGN.x - 20), -(letterY(i) - 24));
   x.save();
   x.filter = 'blur(3px)';
   x.globalAlpha = 0.7;
@@ -535,7 +536,8 @@ function* partsSteps(): Generator<void, Parts> {
     const lf = legTop(yield* litFootSteps(f.id, pose({ curl: 0.15, wiggle: [0.1, -0.1, 0.1, -0.1, 0.1] }), f.w, { leg: 60, light: NEON }));
     feet.push(lf);
     yield;
-    cols.push(roundLeg(legColumn(lf, { col: '#0a0c1e', a: 0.35 }, 64)));
+    // (a round leg: the neon's pink down its left, the dusk's blue rim on its right)
+    cols.push(shapedLeg(lf, f.y + 40, { key: -1, lit: '#ff9aa8', litA: 0.32, shade: '#0a1030', shadeA: 0.45, rim: { col: '#4a8aff', a: 0.5 }, dark: { col: '#0a0c1e', a: 0.35 }, calf: 0.14 }));
     yield;
   }
   const lit: HTMLCanvasElement[] = [];
@@ -554,23 +556,6 @@ function* partsSteps(): Generator<void, Parts> {
   const mask = puddleMask();
   const [buf] = makeCanvas(RB.w, RB.h);
   return (partsC.v = { feet, cols, lit, car: carC, sign, mask, buf });
-}
-/** A leg's column rounded: the neon's pink down its left, the dusk's blue on its right. */
-function roundLeg(c: HTMLCanvasElement): HTMLCanvasElement {
-  const x = c.getContext('2d')!;
-  const a = c.width * 0.3;
-  const b = c.width * 0.7;
-  x.globalCompositeOperation = 'source-atop';
-  const g = x.createLinearGradient(a, 0, b, 0);
-  g.addColorStop(0, rgba('#ff9aa8', 0.4));
-  g.addColorStop(0.15, rgba('#ff9aa8', 0.12));
-  g.addColorStop(0.45, rgba('#000000', 0));
-  g.addColorStop(0.8, rgba('#0a1030', 0.35));
-  g.addColorStop(1, rgba('#4a8aff', 0.35));
-  x.fillStyle = g;
-  x.fillRect(0, 0, c.width, c.height);
-  x.globalCompositeOperation = 'source-over';
-  return c;
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -592,9 +577,13 @@ function neon(ctx: Ctx, P: Parts, t: number, refl = false): void {
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < LETTERS.length; i++) {
     const l = letterLight(i, t);
-    if (l <= 0) continue;
-    ctx.globalAlpha = Math.min(1, l);
-    ctx.drawImage(P.lit[i], SIGN.x - 20, letterY(i) - 20);
+    // (a dead letter keeps a faint glow in its tubes, so the sign never goes flat grey)
+    ctx.globalAlpha = Math.max(0.14, Math.min(1, l));
+    if (l <= 0) {
+      if (!refl) ctx.drawImage(P.lit[i], SIGN.x - 20, letterY(i) - 24);
+      continue;
+    }
+    ctx.drawImage(P.lit[i], SIGN.x - 20, letterY(i) - 24);
     if (l > 1) glowFast(ctx, SIGN.x + SIGN.w / 2, letterY(i), 40, '#fff0f0', 0.5 * (l - 1));
   }
   ctx.globalAlpha = 1;
@@ -782,15 +771,15 @@ function sparks(ctx: Ctx, t: number): void {
     const py = s.y + s.vy * pd + 0.5 * G * pd * pd;
     const a = (1 - k * k) * s.hot;
     ctx.strokeStyle = rgba(mix('#ff8a2a', '#ffe8a0', 1 - k), 0.9 * a);
-    ctx.lineWidth = 2.8;
+    ctx.lineWidth = 3.6;
     ctx.beginPath();
     ctx.moveTo(px, py);
     ctx.lineTo(x, y);
     ctx.stroke();
-    glowFast(ctx, x, y, 9, '#ffa040', 0.4 * a);
+    glowFast(ctx, x, y, 14, '#ffa040', 0.6 * a);
     ctx.fillStyle = rgba('#f4f8ff', a);
     ctx.beginPath();
-    ctx.arc(x, y, 2.5, 0, TAU);
+    ctx.arc(x, y, 3.2, 0, TAU);
     ctx.fill();
   }
   ctx.restore();
