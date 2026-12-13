@@ -223,6 +223,8 @@ export interface LegShape {
   /** A bare leg: its colour pulled this far (0…1) to the skin of the foot's instep, where the foot's lit painting and
    *  the leg's raw section part company (a bare leg otherwise reads as a pole of another colour above the ankle). */
   skin?: number;
+  /** Rows of texture a unit of its length (0.5; it's smooth up its length, so a card short of memory can take less). */
+  res?: number;
 }
 
 /**
@@ -249,7 +251,7 @@ export function shapedLeg(f: LitFoot, len: number, o: LegShape): HTMLCanvasEleme
   const cx = (l + r + 1) / 2;
   const hw = (r - l + 1) / 2;
   // (half a texel a unit down its length: it changes slowly that way)
-  const rows = Math.max(32, Math.min(240, Math.round(len * f.k * 0.5)));
+  const rows = Math.max(32, Math.min(240, Math.round(len * f.k * (o.res ?? 0.5))));
   // the straight column, shaded round across its width (the shading on a layer of its own, faded in over the column's
   // first ankle-width so it meets the foot's own painted leg without a seam)
   const [s, sx] = makeCanvas(W, rows);

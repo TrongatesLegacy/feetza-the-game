@@ -15,7 +15,7 @@ import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/car
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { type R, glowFast, solid } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLitFoot, litFootSteps } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { pose } from '../../art/style/kit';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
@@ -242,11 +242,14 @@ const HOT: FootLight = {
     { from: [0.4, 0.9], col: '#ffb050', a: 0.9, w: 3 },
     { from: [-0.7, -0.6], col: '#fff6e0', a: 0.8, w: 2.4 },
   ],
-  fade: [262, 214],
 };
 
+/** The legs: round columns, the kitchen light on their left, the oil's glow along their right. */
+const LEG = { key: -1 as const, lit: '#fff0d8', litA: 0.25, shade: '#5a3a3a', shadeA: 0.45, rim: { col: '#ffb050', a: 0.6 }, dark: { col: '#3a2010', a: 0.25 }, calf: 0.14, res: 0.25 };
 interface Kernel {
   rest: LitFoot;
+  /** Its leg running on up out of the picture (a foot standing in the oil, not a vase sitting in it). */
+  col: HTMLCanvasElement;
 }
 interface Parts {
   feet: Kernel[];
@@ -320,9 +323,9 @@ function* partsSteps(): Generator<void, Parts> {
   const feet: Kernel[] = [];
   for (const [i, f] of FEET.entries()) {
     // (one stance: toes splayed, as if braced for it)
-    const rest = yield* litFootSteps(f.id, pose({ curl: -0.5, wiggle: [0.4, -0.2, 0.3, -0.2, 0.35 + 0.03 * i] }), f.w, { leg: 60, light: HOT });
+    const rest = legTop(yield* litFootSteps(f.id, pose({ curl: -0.5, wiggle: [0.4, -0.2, 0.3, -0.2, 0.35 + 0.03 * i] }), f.w, { leg: 60, light: HOT }));
     yield;
-    feet.push({ rest });
+    feet.push({ rest, col: shapedLeg(rest, f.y + 40, LEG) });
   }
   let s = 7;
   const r: R = () => {
@@ -522,7 +525,9 @@ function feet(ctx: Ctx, P: Parts, t: number, front: boolean): void {
       ctx.rect(f.x - f.w * 2, 0, f.w * 4, f.y - sink + s.lift);
       ctx.clip();
     }
-    drawLitFoot(ctx, lf, { tilt: s.tilt, sx: s.sx, sy: s.sy, lift: s.lift * (220 / f.w) }, f.x, f.y, f.w);
+    const st = { tilt: s.tilt, sx: s.sx, sy: s.sy, lift: s.lift * (220 / f.w) };
+    drawLegColumn(ctx, lf, K.col, st, f.x, f.y, f.w, f.y + 40);
+    drawLitFoot(ctx, lf, st, f.x, f.y, f.w);
     if (h > 0.02) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.25 * h;
