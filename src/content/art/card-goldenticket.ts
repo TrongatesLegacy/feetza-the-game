@@ -293,7 +293,6 @@ function sky(d: V3): V3 {
   return [col[0] + 255 * g, col[1] + 230 * g, col[2] + 170 * g];
 }
 
-const ELEVS = C.slot<ElevSet[]>();
 
 function shadeHit(h: Hit, o: V3, d: V3, E: ElevSet[]): V3 {
   if (h.kind === 'sky') return sky(d);
@@ -431,7 +430,6 @@ function street(ctx: Ctx): void {
     }
   cx.putImageData(img, 0, 0);
   ctx.drawImage(c, 0, 0, W, H);
-  void ELEVS;
 }
 
 /** The sun's glow down the street: a bloom round it and a long soft streak in the wet under it. */
@@ -715,11 +713,9 @@ const LUNGE = 4.3;
 const LUNGE_LIFT = 110;
 /** A chaser `s` seconds into its run: its depth (out of the haze to past us), its lane, its hop. */
 function chaserAt(i: number, s: number): { z: number; u: number; stance: { tilt: number; sx: number; sy: number; lift: number }; alpha: number } {
-  const k = s / LOOP;
-  // coming fast out of the haze, slowing as it closes on the ticket, the lunge, then on past us
-  const iz = lerp(1 / 13, 1 / 3.2, ss(0, LUNGE / LOOP, k) * 0.6 + (k / (LUNGE / LOOP)) * 0.4 * (k < LUNGE / LOOP ? 1 : 0) + (k >= LUNGE / LOOP ? 0.4 : 0));
-  let z = 1 / iz;
-  if (s > LUNGE) z = lerp(3.2, 1.0, ((s - LUNGE) / (LOOP - LUNGE)) ** 1.3);
+  // coming fast out of the haze to 3.2 as it lunges (eased and steady, by its inverse depth), then on past us
+  const kl = Math.min(1, s / LUNGE);
+  const z = s > LUNGE ? lerp(3.2, 1.0, ((s - LUNGE) / (LOOP - LUNGE)) ** 1.3) : 1 / lerp(1 / 13, 1 / 3.2, ss(0, 1, kl) * 0.6 + kl * 0.4);
   const lane = CHASERS[i].u;
   const u = lane * (1 - ss(LUNGE - 1.2, LUNGE, s) * 0.3) + (s > LUNGE ? (i === 1 ? 1 : -1) * ((s - LUNGE) / (LOOP - LUNGE)) * 1.4 : 0);
   // a hop every 0.4 s, bigger near; the lunge a long leap up at the ticket with the toes spread

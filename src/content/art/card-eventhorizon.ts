@@ -603,7 +603,7 @@ function signBulbs(ctx: Ctx, t: number): void {
   glowFast(ctx, cx, cy, (x1 - x0) * 0.6, '#ffcf60', 0.3);
   ctx.fillStyle = '#ffe9a0';
   ctx.fillText('EVENTS', cx, cy);
-  // the chase round the edge: a bulb every few px, every third one lit, stepping on 10 times a beat
+  // the chase round the edge: a bulb every few px, every third one lit, stepping on 9 times a beat (45 a loop, a whole number of threes)
   const per = (x1 - x0) * 2 + (y1 - y0) * 2;
   const n = Math.round(per / 4);
   const step = Math.floor((t / BEAT) * 9 + 0.5) % 3;
@@ -1184,9 +1184,9 @@ function box(ctx: Ctx, P: Parts, b: BoxState): void {
 /** Arthur at a beat's time `tau` past the pop: leaning in as it comes, jolting back at the pop, then leaning in to look
  *  and nodding twice, settling. */
 function arthurStance(tau: number): { tilt: number; sx: number; sy: number; lift: number } {
-  const lean = ss(-0.6, -0.05, tau) * (1 - ss(0, 0.06, tau)) + ss(0.35, 0.6, tau) * (1 - ss(1.1, 1.4, tau));
+  const lean = ss(-0.6, -0.05, tau) * (1 - ss(0, 0.06, tau)) + ss(0.35, 0.6, tau) * (1 - ss(0.84, 0.98, tau));
   const jolt = bump(tau, 0, 0.32);
-  const nod = bump(tau, 0.62, 0.8) + bump(tau, 0.82, 1.0);
+  const nod = bump(tau, 0.6, 0.76) + bump(tau, 0.78, 0.94);
   const land = bump(tau, 0.3, 0.45);
   return {
     tilt: -lean * 0.2 + jolt * 0.2 - nod * 0.08,
@@ -1197,7 +1197,8 @@ function arthurStance(tau: number): { tilt: number; sx: number; sy: number; lift
 }
 
 function arthur(ctx: Ctx, P: Parts, t: number): void {
-  const tau = (((t + BEAT * 0.5) % BEAT) + BEAT) % BEAT - BEAT * 0.5;
+  // (his beat runs from 0.6 s before the pop to 1.0 s after it: every term is at rest at both ends)
+  const tau = ((((t + 0.6) % BEAT) + BEAT) % BEAT) - 0.6;
   const st = arthurStance(tau);
   const w = (FOOT_U * F) / ARTHUR_Z;
   const x = sx(ARTHUR_U, ARTHUR_Z);

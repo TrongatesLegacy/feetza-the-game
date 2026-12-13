@@ -695,8 +695,8 @@ function partsAt(): Parts {
 /** A card's turn at `t` (radians; 0 and π face us and the glass, each side printed), lingering a little face-on. */
 function turnOf(s: Stand, t: number): number {
   const k = ((t / LOOP + s.ph) % 1 + 1) % 1;
-  // eased: lingers face-out (k near 0.5) and face-in (k near 0)
-  return (k + Math.sin(k * TAU * 2) * 0.05) * TAU;
+  // eased: slows square-on (k near 0 and ½), where it glints
+  return (k - Math.sin(k * TAU * 2) * 0.05) * TAU;
 }
 
 /** The glints: when a card faces the glass (its face to Patty) it flashes twice, white. Returns 0…1 for each. */
@@ -755,16 +755,15 @@ function menuCard(ctx: Ctx, P: Parts, s: Stand, i: number, t: number, still?: nu
   g.addColorStop(1, rgba('#000000', 0.25));
   ctx.fillStyle = g;
   ctx.fillRect(-w / 2, -hh, w, hh);
-  // the edge: a white line when it's near side-on
   // its edge as it goes side-on: the card's thickness, lacquer with a silver lit edge
   const edge = sat(1 - Math.abs(c) * 5);
   if (edge > 0) {
-    const tw = Math.max(3.5, hh * 0.05);
+    const ew = Math.max(3.5, hh * 0.05);
     ctx.globalAlpha = edge;
     ctx.fillStyle = '#2a1e50';
-    ctx.fillRect(-tw / 2, -hh, tw, hh);
+    ctx.fillRect(-ew / 2, -hh, ew, hh);
     ctx.fillStyle = rgba('#e8ecff', 0.7);
-    ctx.fillRect(-tw / 2, -hh, tw * 0.35, hh);
+    ctx.fillRect(-ew / 2, -hh, ew * 0.35, hh);
     ctx.globalAlpha = 1;
   }
   ctx.restore();
@@ -805,7 +804,7 @@ function beams(ctx: Ctx, t: number): void {
   for (const [i, s] of STANDS.entries()) {
     const x = sx(s.u, s.z);
     const y = sy(VEL, s.z);
-    const top = sx(s.u + 0.15, s.z);
+    const topX = sx(s.u + 0.15, s.z);
     const br = 0.85 + 0.15 * Math.sin((t / LOOP) * TAU * 3 + i * 2);
     const g = ctx.createLinearGradient(0, 0, 0, y);
     g.addColorStop(0, rgba('#dfe6ff', 0.0));
@@ -815,8 +814,8 @@ function beams(ctx: Ctx, t: number): void {
     const w0 = (0.04 * F) / s.z;
     const w1 = (0.3 * F) / s.z;
     ctx.beginPath();
-    ctx.moveTo(top - w0, -10);
-    ctx.lineTo(top + w0, -10);
+    ctx.moveTo(topX - w0, -10);
+    ctx.lineTo(topX + w0, -10);
     ctx.lineTo(x + w1, y);
     ctx.lineTo(x - w1, y);
     ctx.closePath();
@@ -946,7 +945,7 @@ function fog(ctx: Ctx, t: number): void {
 /** Sparkles drifting in the spots' light (each a whole number of drifts a loop). */
 function sparkles(ctx: Ctx, t: number): void {
   for (let i = 0; i < 24; i++) {
-    const s = STANDS[i % 3];
+    const s = STANDS[i % STANDS.length];
     const k = ((t / LOOP) * (1 + (i % 2)) + hash(i * 4.3)) % 1;
     const x = sx(s.u, s.z) + (hash(i * 6.1) - 0.5) * 60;
     const y = sy(VEL, s.z) - 10 - k * 90;

@@ -5,7 +5,7 @@
 // over the escalator, a palm in a planter, and the polished floor holding the shops' light.
 // Pedicure Patty hops on at the bottom and rides up; a step up, the next step's riser lights gold behind her, she
 // crouches and springs up onto it: a free extra step, stamped +1 in gold on its riser as she lands. She rides on up,
-// smaller and smaller, and steps off at the top into the gallery. Barefoot Bob does the same half a loop later.
+// smaller and smaller, and steps off at the top into the gallery. Tattoo Tony does the same half a loop later.
 //
 // Far to near: the atrium (one ray cast: the roof and the sky through it, the walls' shopfronts, the galleries' slabs,
 // soffits and glass, the floor with its reflections and the sun's shafts), the palm: painted once. Live: the steps
@@ -1025,7 +1025,6 @@ interface RiderState {
   stance: { tilt: number; sx: number; sy: number; lift: number };
   alpha: number;
   /** The near edge of its step (a), if it's on one, and the step it won (the +1's riser), and the gold's strength. */
-  step: number | null;
   plus: number | null;
   gold: number;
   /** The +1's stamp: 0 before it lands, then its age (s). */
@@ -1042,7 +1041,7 @@ function riderAt(tau: number): RiderState {
     const k = sat((tau - OFF) / (LOOP - 0.6 - OFF));
     const z = ZC + TOP_A + k * 1.2;
     const hop = Math.abs(Math.sin(k * Math.PI));
-    return { u: RU, y: YT, z, stance: { ...st, lift: hop * 50 }, alpha: sat(1 - k), step: null, plus: null, gold: 0, stamp: tau - LAND };
+    return { u: RU, y: YT, z, stance: { ...st, lift: hop * 50 }, alpha: sat(1 - k), plus: null, gold: 0, stamp: tau - LAND };
   }
   let z = ZC + a + 0.5;
   let y = tread(a);
@@ -1065,7 +1064,7 @@ function riderAt(tau: number): RiderState {
   st.tilt += Math.sin(tau * 2.6) * 0.02;
   const gold = Math.max(ss(CROUCH - 0.2, HOP, tau) * (1 - ss(LAND + 0.4, 6, tau)), 0);
   // (rising into the picture from under it)
-  return { u: RU, y, z, stance: st, alpha: sat((tau + 0.6) / 0.35), step: tau < HOP ? S0 + tau : a, plus: tau < LAND ? S0 + tau + 1 : a, gold, stamp: tau >= LAND ? tau - LAND : 0 };
+  return { u: RU, y, z, stance: st, alpha: sat((tau + 0.6) / 0.35), plus: tau < LAND ? S0 + tau + 1 : a, gold, stamp: tau >= LAND ? tau - LAND : 0 };
 }
 
 /** The steps: from the top down, each its tread (where it's below the eye) and its riser; the gold riser and its +1. */
@@ -1132,14 +1131,14 @@ function steps(ctx: Ctx, P: Parts, t: number, rs: RiderState[]): void {
       // the won step: its riser gold, stamped +1
       for (const r of rs) {
         if (r.plus === null || Math.abs(r.plus - a) > 0.05 || r.gold <= 0) continue;
-        goldRiser(ctx, x0, x1, top, bot, r.gold, r.stamp, z0);
+        goldRiser(ctx, x0, x1, top, bot, r.gold, r.stamp);
       }
     }
   }
 }
 
 /** The won step's riser lit gold, its +1 stamped on as the rider lands (a flash, the stamp settling). */
-function goldRiser(ctx: Ctx, x0: number, x1: number, top: number, bot: number, gold: number, stamp: number, z: number): void {
+function goldRiser(ctx: Ctx, x0: number, x1: number, top: number, bot: number, gold: number, stamp: number): void {
   const w = x1 - x0;
   const h = bot - top;
   ctx.save();
@@ -1179,7 +1178,6 @@ function goldRiser(ctx: Ctx, x0: number, x1: number, top: number, bot: number, g
     const fl = Math.exp(-stamp * 7);
     if (fl > 0.02) glowFast(ctx, (x0 + x1) / 2, (top + bot) / 2, w * (0.6 + (1 - fl) * 0.8), '#fff4c0', fl);
   }
-  void z;
 }
 
 /** A rider: its shadow on its step, its leg on up out of the picture, the foot. */
@@ -1211,7 +1209,7 @@ function rider(ctx: Ctx, P: Parts, i: number, s: RiderState): void {
   ctx.globalAlpha = 1;
 }
 
-/** The gold of the free step: sparkles round the rider as it lands, a +1 floating up off it. */
+/** The gold of the free step: sparkles round the rider as it lands (the +1 itself is stamped on the riser). */
 function bonusFx(ctx: Ctx, s: RiderState, tau: number): void {
   const w = (FOOT_U * F) / s.z;
   const x = sx(s.u, s.z);
