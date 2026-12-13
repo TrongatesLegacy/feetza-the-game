@@ -639,6 +639,11 @@ function fireball(ctx: Ctx, P: Parts, t: number): void {
 
 /** The lanterns: dark paper globes on their string, each lit as its puff comes, the tenth big and red; all flashing as
  *  the fireball goes, dark again before the next round. */
+const LANTERN_COLS = Array.from({ length: 10 }, (_, i) => {
+  const col = i === 9 ? '#e8302a' : ['#f0b030', '#e86a2a', '#f0d040'][i % 3];
+  return { col, paper: shade(col, -0.2), unlit: shade(mix(col, '#6a5a5a', 0.4), -0.78) };
+});
+
 function lanterns(ctx: Ctx, t: number): void {
   const n = litAt(t);
   const off = t >= DARK ? sat((t - DARK) / 0.4) : 0;
@@ -652,7 +657,7 @@ function lanterns(ctx: Ctx, t: number): void {
     const on = i < n ? (1 - off) * (1 + flash * 0.4) : 0;
     const age = i < n ? t - (i < 9 ? PUFF0 + i * BEAT : BALL) : 0;
     const pop = age > 0 && age < 0.25 ? 1 + (1 - age / 0.25) * 0.5 : 1;
-    const col = big ? '#e8302a' : ['#f0b030', '#e86a2a', '#f0d040'][i % 3];
+    const { col, paper, unlit } = LANTERN_COLS[i];
     ctx.strokeStyle = '#2a1a14';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -660,7 +665,7 @@ function lanterns(ctx: Ctx, t: number): void {
     ctx.lineTo(lx, ly - r);
     ctx.stroke();
     if (on > 0) glowFast(ctx, lx, ly, r * 4.2 * pop, col, 0.9 * Math.min(1, on));
-    ctx.fillStyle = on > 0 ? mix(shade(col, -0.2), '#fff4c0', 0.45 * Math.min(1, on)) : shade(mix(col, "#6a5a5a", 0.4), -0.78);
+    ctx.fillStyle = on > 0 ? mix(paper, '#fff4c0', 0.45 * Math.min(1, on)) : unlit;
     ctx.beginPath();
     ctx.ellipse(lx, ly, r * 0.86 * pop, r * pop, 0, 0, TAU);
     ctx.fill();

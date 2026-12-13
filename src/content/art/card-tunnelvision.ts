@@ -916,6 +916,9 @@ function page(ctx: Ctx, k: number): void {
   }
 }
 
+/** The gutter's shading, made once for the canvas it's drawn on. */
+let gutter: { ctx: Ctx; g: CanvasGradient } | undefined;
+
 /** The book lying open at her toes: its red cover, two pages of lines, the spine's gutter. */
 function book(ctx: Ctx, t: number): void {
   const { x, near, far, half } = BOOK;
@@ -952,11 +955,14 @@ function book(ctx: Ctx, t: number): void {
       ctx.stroke();
     }
   }
-  const g = ctx.createLinearGradient(x - 8, 0, x + 8, 0);
-  g.addColorStop(0, rgba('#3a2a1a', 0));
-  g.addColorStop(0.5, rgba('#3a2a1a', 0.45));
-  g.addColorStop(1, rgba('#3a2a1a', 0));
-  ctx.fillStyle = g;
+  if (gutter?.ctx !== ctx) {
+    const g = ctx.createLinearGradient(x - 8, 0, x + 8, 0);
+    g.addColorStop(0, rgba('#3a2a1a', 0));
+    g.addColorStop(0.5, rgba('#3a2a1a', 0.45));
+    g.addColorStop(1, rgba('#3a2a1a', 0));
+    gutter = { ctx, g };
+  }
+  ctx.fillStyle = gutter.g;
   ctx.fillRect(x - 8, far, 16, near - far);
   const k = (t - TURN) / TURN_D;
   if (k > 0 && k < 1) page(ctx, k * k * (3 - 2 * k));

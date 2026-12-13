@@ -832,6 +832,9 @@ function glints(ctx: Ctx, t: number): void {
 }
 
 /** Caustics swimming over the floor (two layers of the tile drifting different ways), laid with light. */
+/** One matrix for the caustics' pattern, made on first use (no DOMMatrix where the core runs in Node). */
+let causticM: DOMMatrix | undefined;
+
 function caustics(ctx: Ctx, P: Parts, t: number): void {
   ctx.save();
   ctx.beginPath();
@@ -842,8 +845,14 @@ function caustics(ctx: Ctx, P: Parts, t: number): void {
     [1, 0, 0.16, 1.2],
     [-1, 1, 0.12, 1.7],
   ] as const) {
-    const m = new DOMMatrix().translate((t / LOOP) * 96 * sc * dx, (t / LOOP) * 96 * sc * 0.45 * dy).scale(sc, sc * 0.45);
-    P.caustics.setTransform(m);
+    causticM ??= new DOMMatrix();
+    causticM.a = sc;
+    causticM.b = 0;
+    causticM.c = 0;
+    causticM.d = sc * 0.45;
+    causticM.e = (t / LOOP) * 96 * sc * dx;
+    causticM.f = (t / LOOP) * 96 * sc * 0.45 * dy;
+    P.caustics.setTransform(causticM);
     ctx.globalAlpha = a;
     ctx.fillStyle = P.caustics;
     ctx.fillRect(0, RIM + 20, W, H - RIM - 20);

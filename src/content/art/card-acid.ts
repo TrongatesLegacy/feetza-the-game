@@ -1335,13 +1335,15 @@ function ambient(ctx: Ctx, t: number): void {
   }
 }
 
+const FAR_FIRST = [3, 2, 1, 0];
+
 function scene(ctx: Ctx, P: Parts, t: number): void {
   ambient(ctx, t);
   farPlane(ctx, P, t);
   planeShadow(ctx, P, t);
   settle(ctx, P, t);
   // far feet first
-  for (const i of [3, 2, 1, 0]) foot(ctx, P, i, t);
+  for (const i of FAR_FIRST) foot(ctx, P, i, t);
   spray(ctx, P, t);
   plane(ctx, P, t);
 }
