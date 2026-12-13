@@ -16,7 +16,6 @@ import { footCrowd } from '../../art/scene/crowd';
 import { type R, glowAt, groundShadow, solid } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
 import { cloud } from '../../art/scene/sky';
-import { bump, texture } from '../../art/scene/texture';
 import { type Ground, farRidges, groundShade } from '../../art/scene/world';
 import { STANCES } from '../../art/style/figure';
 import { pose } from '../../art/style/kit';
@@ -384,8 +383,18 @@ function caberCanvas(): HTMLCanvasElement {
   x.fill();
   x.save();
   x.clip();
-  texture(x, 'wood', path, { x: cx - CAB.w0 / 2, y: pad, w: CAB.w0, h: CAB.len }, { scale: 60, rot: Math.PI / 2, alpha: 0.6, map: 'c', form: 'cyl' });
-  bump(x, 'wood', path, { x: cx - CAB.w0 / 2, y: pad, w: CAB.w0, h: CAB.len }, { scale: 60, rot: Math.PI / 2, alpha: 0.5, form: 'cyl' });
+  // painted grain only: this is live (prepare), where the texture packs may not be loaded
+  for (let i = 0; i < 26; i++) {
+    const y0 = pad + r() * CAB.len;
+    const len = 18 + r() * 50;
+    const gx = cx + (r() - 0.5) * CAB.w0 * 0.8;
+    x.strokeStyle = rgba(r() < 0.5 ? '#5a3a1e' : '#fff0c8', 0.12 + r() * 0.12);
+    x.lineWidth = 0.6 + r() * 0.6;
+    x.beginPath();
+    x.moveTo(gx, y0);
+    x.quadraticCurveTo(gx + (r() - 0.5) * 3, y0 + len / 2, gx + (r() - 0.5) * 2, y0 + len);
+    x.stroke();
+  }
   // knots where branches were trimmed, the odd strip of bark left on
   // the grain's long lines down it
   for (let i = 0; i < 9; i++) {
