@@ -371,14 +371,6 @@ function matchbox(ctx: Ctx, r: R): void {
   }
   ctx.restore();
   // the sleeve (the cover): top face, front, its striker side
-  const top = (c: Ctx) => {
-    c.moveTo(x0, y0);
-    c.lineTo(x0 + 90, y0 - 10);
-    c.lineTo(x0 + 90 + 26, y0 - 10 + dep * 0.4);
-    c.lineTo(x0 + 26, y0 + dep * 0.4);
-    c.closePath();
-  };
-  void top;
   const front = (c: Ctx) => c.rect(x0, y0, 90, bh);
   solid(ctx, front, { x: x0, y: y0, w: 90, h: bh }, 'canvas', '#c8281e', { line: CARD_LINE, ink: INK });
   texture(ctx, 'paper', (c) => c.rect(x0, y0, 90, bh), { x: x0, y: y0, w: 90, h: bh }, { scale: 60, alpha: 0.4 });

@@ -632,7 +632,6 @@ function games(ctx: Ctx, t: number): void {
 function scene(ctx: Ctx, P: Parts, t: number): void {
   const s = stateAt(t);
   games(ctx, t);
-  // (the caber behind him while it's in his toes: he's in front of its foot)
   // (the caber behind his foot except while it flies)
   const flying = !s.inToes && s.thud === 0;
   man(ctx, P, s, t, 'leg');

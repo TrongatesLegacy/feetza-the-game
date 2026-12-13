@@ -160,7 +160,7 @@ function inside(ctx: Ctx, r: R): void {
     ctx.fillStyle = rgba('#ffffff', 0.9);
     ctx.fillRect(x, snowY(x) + 2 + r() * 30, 1, 1);
   }
-  village(ctx, r);
+  village(ctx);
   ctx.restore();
 }
 
@@ -227,7 +227,7 @@ function fir(ctx: Ctx, x: number, y: number, h: number): void {
 }
 
 /** The village: houses back and front, a church with its steeple, firs, lamp posts. */
-function village(ctx: Ctx, r: R): void {
+function village(ctx: Ctx): void {
   // the back row, smaller
   for (const [x, s, wl, rf] of [[64, 1.1, '#d8b8a0', '#8a3a3a'], [178, 1.0, '#a8c0d8', '#3a4a7a'], [392, 1.0, '#c8a0b0', '#4a3a5a'], [500, 1.1, '#b8d0b0', '#3a5a3a']] as const) house(ctx, x, snowY(x) + 2, s, wl, rf);
   for (const [x, h] of [[20, 30], [100, 26], [276, 24], [362, 30], [470, 26], [540, 30]] as const) fir(ctx, x, snowY(x) - 2, h);
@@ -312,7 +312,6 @@ function village(ctx: Ctx, r: R): void {
     ctx.fill();
     glowAt(ctx, x, y - 22, 12, '#ffc860', 0.55);
   }
-  void r;
 }
 
 /** The glass: its edge curving round the scene (thick, catching the fire's light), reflections across it, and the
@@ -353,7 +352,6 @@ function glassAndBase(ctx: Ctx): void {
   ctx.restore();
   // the base: a turned wooden ring, red-painted with a holly garland, the fire's light along its rim
   const half = halfAt(BASE_Y);
-  const top = (c: Ctx) => c.ellipse(GL.x, BASE_Y, half, 9, 0, 0, TAU);
   const body = (c: Ctx) => {
     c.moveTo(GL.x - half, BASE_Y);
     c.lineTo(GL.x - half - 14, 290);
@@ -390,7 +388,6 @@ function glassAndBase(ctx: Ctx): void {
   ctx.beginPath();
   ctx.ellipse(GL.x, 287, half + 13, 8, 0, 0, Math.PI);
   ctx.stroke();
-  void top;
 }
 
 function world(ctx: Ctx, r: R): void {

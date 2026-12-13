@@ -238,8 +238,6 @@ function field(ctx: Ctx, r: R): void {
   }
   ctx.restore();
   // the rows of corn either side, far to near
-  const rowsL: [number, number][] = [];
-  for (let i = 1; i <= 7; i++) rowsL.push([-1, i]);
   const plants: { x: number; y: number; h: number; d: number }[] = [];
   for (const side of [-1, 1]) {
     for (let row = 1; row <= 8; row++) {
@@ -257,7 +255,6 @@ function field(ctx: Ctx, r: R): void {
   }
   plants.sort((a, b) => a.y - b.y);
   for (const p of plants) corn(ctx, r, p.x, p.y, p.h, Math.min(0.9, p.d * 1.1));
-  void rowsL;
   // the scarecrow among the rows at the right
   const sx = 392;
   const sy = 200;
