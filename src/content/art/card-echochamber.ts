@@ -43,6 +43,8 @@ const NEAR_W = 80;
 const HIT = 2;
 const ECHO = 0.5;
 const STILL_T = HIT + 0.04;
+/** The wheel sparks' rate: whole cycles a loop. */
+const SPARK_RATE = Math.max(1, Math.round(3.2 * LOOP)) / LOOP;
 
 /** The board's angle round the lap at t (0 at the top, its apex), and where it is. */
 const lapAngle = (t: number) => -Math.PI / 2 + ((t - HIT) / LOOP) * TAU;
@@ -559,17 +561,19 @@ function rider(ctx: Ctx, P: Parts, t: number): void {
   ctx.restore();
   // the underlights' pool on the concrete below the board (on the floor or the wall it rides), and sparks off the
   // wheels where they bite
-  if (p.y > APEX.y + 20) {
+  // (faded in and out over the lip rather than switched)
+  const onWall = sat((p.y - APEX.y - 20) / 20);
+  if (onWall > 0) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.translate(p.x, p.y + fw * 0.2);
     ctx.scale(1, 0.25);
-    glowFast(ctx, 0, 0, fw * 1.1, '#3ae8d8', 0.45);
+    glowFast(ctx, 0, 0, fw * 1.1, '#3ae8d8', 0.45 * onWall);
     ctx.restore();
     for (let q = 0; q < 4; q++) {
-      const ph = (t * 3.2 + q / 4) % 1;
+      const ph = (t * SPARK_RATE + q / 4) % 1;
       const sd = q % 2 ? 1 : -1;
-      glowFast(ctx, p.x + sd * fw * (0.45 + ph * 0.5), p.y + fw * 0.2 - ph * 10 + ph * ph * 14, 2.2, '#ffe0a0', 1 - ph);
+      glowFast(ctx, p.x + sd * fw * (0.45 + ph * 0.5), p.y + fw * 0.2 - ph * 10 + ph * ph * 14, 2.2, '#ffe0a0', (1 - ph) * onWall);
     }
   }
   const lf = struck ? P.hit : P.ride;

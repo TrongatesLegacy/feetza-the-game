@@ -530,8 +530,9 @@ function ball(ctx: Ctx, spr: HTMLCanvasElement, x: number, y: number, r: number,
   if (a <= 0.01) return;
   if (yf > 0 && yf - (y + r) < 160) {
     const up = Math.max(0, yf - (y + r));
+    // faded out towards the cut-off so it doesn't pop in
     const k = 1 / (1 + up / 40);
-    ctx.fillStyle = rgba('#3a1020', 0.35 * a * k);
+    ctx.fillStyle = rgba('#3a1020', 0.35 * a * k * Math.min(1, (160 - up) / 40));
     ctx.beginPath();
     ctx.ellipse(x + up * 0.08, yf, r * (1.1 - 0.3 * (1 - k)), r * 0.32, 0, 0, TAU);
     ctx.fill();

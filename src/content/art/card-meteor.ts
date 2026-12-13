@@ -691,7 +691,6 @@ function pepSprite(): HTMLCanvasElement {
   return (pepC.v = c);
 }
 
-/** The meteor: a blazing pepperoni, its fire streaming back along its path, smoke behind; the ground lit as it comes. */
 /** The meteor's smoke trail, hanging in the sky after the hit and drifting apart. */
 function trail(ctx: Ctx, t: number): void {
   const k = t - HIT;
@@ -707,6 +706,7 @@ function trail(ctx: Ctx, t: number): void {
   ctx.globalAlpha = 1;
 }
 
+/** The meteor: a blazing pepperoni, its fire streaming back along its path, smoke behind; the ground lit as it comes. */
 function meteor(ctx: Ctx, t: number): void {
   const u = (t - STREAK) / (HIT - STREAK);
   if (u < 0 || u >= 1) return;

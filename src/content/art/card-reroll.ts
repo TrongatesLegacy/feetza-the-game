@@ -162,9 +162,13 @@ function footAt(t: number): { tilt: number; sx: number; sy: number; lift: number
   }
   if (kk >= 0 && kk < 0.7) {
     // the kick: swung in hard to the die, held a beat, then back to rest
-    const swing = kk < 0.06 ? kk / 0.06 : kk < 0.2 ? 1 : 1 - (kk - 0.2) / 0.5;
-    const e = sat(swing);
     const sq = kk < 0.12 ? Math.sin((kk / 0.12) * Math.PI) : 0;
+    if (kk < 0.06) {
+      // swung straight on from the top of the wind-up, no dip back to rest between
+      const u = kk / 0.06;
+      return { tilt: idle + 0.16 - u * 0.36, sx: 1 + sq * 0.08, sy: 1 - sq * 0.06, lift: 26 - u * 4, dx: 14 - u * 72, kick: true };
+    }
+    const e = sat(kk < 0.2 ? 1 : 1 - (kk - 0.2) / 0.5);
     return { tilt: idle - e * 0.2, sx: 1 + sq * 0.08, sy: 1 - sq * 0.06, lift: e * 22, dx: -e * 58, kick: kk < 0.3 };
   }
   return { tilt: idle, sx: 1, sy: 1, lift: 0, dx: 0, kick: false };
