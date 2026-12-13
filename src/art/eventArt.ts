@@ -49,7 +49,7 @@ function badge(glyph: string): HTMLCanvasElement {
   return c;
 }
 
-function balloon(): HTMLCanvasElement {
+export function balloon(): HTMLCanvasElement {
   const [c, ctx] = makeCanvas(120, 200);
   ctx.beginPath();
   ctx.moveTo(60, 118);
@@ -135,7 +135,7 @@ function drone(): HTMLCanvasElement {
   return c;
 }
 
-function moth(): HTMLCanvasElement {
+export function moth(): HTMLCanvasElement {
   const [c, ctx] = makeCanvas(160, 120);
   for (const sx of [-1, 1]) {
     ctx.save();
@@ -175,7 +175,7 @@ function moth(): HTMLCanvasElement {
   return c;
 }
 
-function seagull(): HTMLCanvasElement {
+export function seagull(): HTMLCanvasElement {
   const [c, ctx] = makeCanvas(220, 130);
   // wings
   ctx.beginPath();
@@ -228,7 +228,7 @@ function seagull(): HTMLCanvasElement {
   return c;
 }
 
-function pizzaBox(open: number, teeth = false): HTMLCanvasElement {
+export function pizzaBox(open: number, teeth = false): HTMLCanvasElement {
   const [c, ctx] = makeCanvas(220, 170);
   const top = 70;
   // lid
