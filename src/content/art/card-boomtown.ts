@@ -702,10 +702,10 @@ function tonyAt(t: number): { s: { tilt: number; sx: number; sy: number; lift: n
     return { s: { tilt: Math.sin(u * 30) * 0.03 * Math.exp(-u * 3), sx: 1 + 0.12 + sq * 0.5, sy: 1 - 0.14 - sq, lift: blast }, down: true };
   }
   const u = ease(sat((t - BACK0) / (BACK1 - BACK0)));
-  return { s: { tilt: 0, sx: lerp(1.12, 1, u), sy: lerp(0.86, 1, u), lift: lerp(0, 80 + Math.sin(LOOP * w(TAU)) * 8, u) }, down: u < 0.4 };
+  return { s: { tilt: 0, sx: lerp(1.12, 1, u), sy: lerp(0.86, 1, u), lift: lerp(0, 80, u) }, down: u < 0.4 };
 }
 
-/** The crate's top (where Tony lands) and whether it's there. */
+/** The crate's top (where Tony lands). */
 const CRATE_TOP = CRATE.y - CRATE.h;
 /** Tony's leg, behind the plume (his foot sits in front of it). */
 function tonyLeg(ctx: Ctx, P: Parts, t: number): void {
@@ -857,7 +857,7 @@ function cart(ctx: Ctx, P: Parts, t: number): void {
   } else if (t >= RESET && t < RESET + 0.4) a = (t - RESET) / 0.4;
   if (a <= 0) return;
   ctx.globalAlpha = a;
-  ctx.drawImage(P.shadow, x - CART.w * 0.6 * sc, (u >= 0 && t < RESET ? CRASH.y : CART.y) - 6, CART.w * 1.2 * sc, 12);
+  ctx.drawImage(P.shadow, x - CART.w * 0.6 * sc, (u >= 0 && t < RESET ? lerp(CART.y, CRASH.y, Math.min(1, u / 1.2)) : CART.y) - 6, CART.w * 1.2 * sc, 12);
   ctx.save();
   ctx.translate(x, y - CART.w * 0.35 * sc);
   ctx.rotate(rot);

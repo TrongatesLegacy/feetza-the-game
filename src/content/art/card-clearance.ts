@@ -66,7 +66,7 @@ const CH = 42;
 // ——— the world ———
 
 /** The shop behind: ceiling, strip lights, aisles of shelves running away, soft as if out of focus. */
-function shop(ctx: Ctx, r: R): void {
+function shop(ctx: Ctx): void {
   const g = ctx.createLinearGradient(0, 0, 0, VP.y);
   g.addColorStop(0, '#c8ccd8');
   g.addColorStop(1, '#e8e4dc');
@@ -82,7 +82,7 @@ function shop(ctx: Ctx, r: R): void {
       x.fillRect(VP.x - half, y, half * 2, lerp(6, 1.5, t));
     }
     // the aisles: shelf units either side of each aisle, running to the vanishing point
-    for (const [ax, sd] of [[-250, -1], [-120, 1], [130, -1], [260, 1]] as const) {
+    for (const ax of [-250, -120, 130, 260]) {
       const nx = VP.x + ax;
       const top = 30;
       const bot = 200;
@@ -127,7 +127,6 @@ function shop(ctx: Ctx, r: R): void {
         x.lineTo(fx, y1 + 1);
         x.stroke();
       }
-      void sd;
     }
     // the far wall at the end of the aisles
     x.fillStyle = '#d8d0c0';
@@ -157,7 +156,6 @@ function shop(ctx: Ctx, r: R): void {
     ctx.fillText('OFF', 0, 10);
     ctx.restore();
   }
-  void r;
 }
 
 /** The signs hung from the ceiling either side of the divers: CLEARANCE on the left, SALE on the right. */
@@ -353,9 +351,9 @@ function binBack(ctx: Ctx, cards: HTMLCanvasElement[]): void {
   strew(ctx, cards, 180, 11, heapTop, BIN.y + 20, BIN.x - BIN.rx * 0.95, BIN.x + BIN.rx * 0.95, 1.2);
 }
 
-function world(ctx: Ctx, r: R): void {
+function world(ctx: Ctx, _r: R): void {
   const cards = Array.from({ length: 9 }, (_, i) => cardSprite(i));
-  shop(ctx, r);
+  shop(ctx);
   floor(ctx);
   banner(ctx);
   binBack(ctx, cards);
@@ -543,7 +541,7 @@ const UP0 = 0.12;
 const TOP = 0.42;
 const DIVE = 0.56;
 const SPLASH = 0.66;
-/** Its sole's depth below the heap: buried deep, or up out of it at the top of its hop (design units of lift). */
+/** Its hop out of the heap and back in (design units of lift above where it's buried), its turn and squash. */
 function diverAt(t: number, i: number): { lift: number; tilt: number; sx: number; sy: number; tuck: boolean; k: number } {
   const D = DIVERS[i];
   const k = (((t / CYCLE + D.ph) % 1) + 1) % 1;
@@ -571,7 +569,7 @@ function diverAt(t: number, i: number): { lift: number; tilt: number; sx: number
   return { lift: 0, tilt: wig * sat(u * 4), sx: 1 + sq * 0.7, sy: 1 - sq, tuck: false, k };
 }
 
-/** A diver's sole: buried below the heap's top. */
+/** A diver's sole below the heap's top: plunged to its ankle after the splash, half buried as it works up. */
 const soleOf = (i: number, k: number) => {
   // under: plunged to its ankle just after the splash, working back up to half buried before it pops out
   let d = 0.5;

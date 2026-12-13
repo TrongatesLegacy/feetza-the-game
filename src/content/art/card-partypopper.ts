@@ -2,8 +2,8 @@
 // a deep blue sky full of stars over a dark sea, two palms leaning in from the edges with a string of fairy lights
 // swagged between them, a bonfire on the sand at the left lighting the party, the sand trodden with footprints. A
 // giant party popper (a foil cone in gold and magenta stripes, its mouth capped in tissue) lies propped on a bank of
-// sand in the middle, aimed up over the dancers; its string runs from its tail to two feet in the front (Toe-Sock Tina
-// and Barefoot Bob, their legs running up out of the picture), who grip it in their toes like a tug-of-war rope. A
+// sand in the middle, aimed up over the dancers; its string runs from its tail to two feet in the front (Flip-Flop Phil
+// and Toe-Sock Tina, their legs running up out of the picture), who grip it in their toes like a tug-of-war rope. A
 // crowd dances on the right (Pedicure Patty, Clumsy Clara, Baby Toes, Hairy Harold and a small boss, Sandcastle Sam).
 // The pullers tug once, twice, and POP: the cap tears off, streamers and confetti burst up over the dancers (the big
 // shape at the upper right), the pullers tumble back on the sand, the popper kicks. The confetti rains down on the
@@ -179,7 +179,6 @@ function palm(ctx: Ctx, r: R, x0: number, base: number, lean: number, h: number)
     ctx.stroke();
   }
   ctx.restore();
-  void r;
   // fronds: long arching leaves, their leaflets combed off a midrib
   const fronds = 9;
   for (let i = 0; i < fronds; i++) {

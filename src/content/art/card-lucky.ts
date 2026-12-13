@@ -672,9 +672,16 @@ function goldAt(t: number): { y: number; tilt: number; on: boolean } {
     const back = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2;
     return { y: lerp(GOLD_LOW, GOLD_HIGH, back), tilt: 0, on: true };
   }
-  if (t < SINK0) return { y: GOLD_HIGH + bob * sat((t - RISE1) / 0.3), tilt: Math.sin((t - RISE1) * 2.4) * 0.06, on: true };
+  if (t < SINK0) {
+    // (the bob and turn eased in and out, so the rise and the sink meet them still)
+    const k = sat((t - RISE1) / 0.3) * (1 - sat((t - (SINK0 - 0.3)) / 0.3));
+    return { y: GOLD_HIGH + bob * k, tilt: Math.sin((t - RISE1) * 2.4) * 0.06 * k, on: true };
+  }
   return { y: lerp(GOLD_HIGH, GOLD_LOW, ease((t - SINK0) / (SINK1 - SINK0))), tilt: 0, on: true };
 }
+
+/** How much of the golden foot's company to show (its ripples, its motes): eased in as it rises, out as it sinks. */
+const onWindow = (t: number) => sat((t - RISE0) / 0.4) * (1 - sat((t - (SINK1 - 0.4)) / 0.4));
 
 function water(ctx: Ctx, t: number): void {
   const g = glowAt(t);
@@ -695,18 +702,19 @@ function water(ctx: Ctx, t: number): void {
     glowFast(ctx, WELL.x, WATER.y - 6, WATER.rx * 0.9, '#ffd070', 0.35 * g);
   }
   // the ripples: from the plink, and round the golden foot's ankle while it's in the water
-  const rings: number[] = [];
-  for (let i = 0; i < 3; i++) rings.push(t - PLINK - i * 0.22);
+  // (each ring its age and its strength: the foot's eased in and out with it, so none pops on or off)
+  const rings: [number, number][] = [];
+  for (let i = 0; i < 3; i++) rings.push([t - PLINK - i * 0.22, 1]);
   const G = goldAt(t);
-  if (G.on) for (let i = 0; i < 3; i++) rings.push(((t * 1.2 + i / 3) % 1) * 1.6);
+  if (G.on) for (let i = 0; i < 3; i++) rings.push([((t * 1.2 + i / 3) % 1) * 1.6, onWindow(t)]);
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(WELL.x, WATER.y, WATER.rx, WATER.ry, 0, 0, TAU);
   ctx.clip();
-  for (const u of rings) {
+  for (const [u, str] of rings) {
     if (u < 0 || u > 1.6) continue;
     const k = u / 1.6;
-    ctx.strokeStyle = rgba(g > 0.2 ? '#fffbe0' : '#a0c0d0', (1 - k) * 0.9);
+    ctx.strokeStyle = rgba(g > 0.2 ? '#fffbe0' : '#a0c0d0', (1 - k) * 0.9 * str);
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.ellipse(WELL.x, WATER.y, 6 + k * WATER.rx, 1.5 + k * WATER.ry, 0, 0, TAU);
@@ -734,7 +742,7 @@ function golden(ctx: Ctx, P: Parts, t: number): void {
     const u = ((t * 0.8 + hash(i + 200)) % 1);
     const x = WELL.x + (hash(i + 210) - 0.5) * GOLD.w * 0.8 + Math.sin(u * 6 + i) * 4;
     const y = lerp(WATER.y, G.y - 2, u);
-    const a = Math.sin(u * Math.PI) * 0.8;
+    const a = Math.sin(u * Math.PI) * 0.8 * onWindow(t);
     glowFast(ctx, x, y, 4, '#fff0a0', a);
     ctx.fillStyle = rgba('#fffff0', a);
     ctx.fillRect(x - 0.8, y - 0.8, 1.6, 1.6);
@@ -748,7 +756,7 @@ function coin(ctx: Ctx, P: Parts, t: number): void {
   if (u < 0 || u > T) return;
   const k = u / T;
   const x = lerp(BABY.x - BABY.w * 0.3, WELL.x + 6, k);
-  const y = lerp(BABY.y - BABY.w * 0.55, WATER.y, k) - Math.sin(k * Math.PI) * 120 - (k < 0.5 ? 0 : 0);
+  const y = lerp(BABY.y - BABY.w * 0.55, WATER.y, k) - Math.sin(k * Math.PI) * 120;
   const flip = Math.cos(u * 26);
   const r = 12;
   for (let i = 1; i <= 5; i++) {

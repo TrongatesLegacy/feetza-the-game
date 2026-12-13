@@ -634,7 +634,7 @@ function burst(ctx: Ctx, P: Parts, t: number): void {
     }
     ctx.restore();
   }
-  // crumbs of pepperoni flying out, falling, tumbling, gone by the time the feet land
+  // crumbs of pepperoni flying out, falling, tumbling, gone soon after the feet land
   const cf = 1 - sat((u - 1.2) / 0.5);
   for (let i = 0; i < 7; i++) {
     const a = hash(i + 60) * TAU;
@@ -665,7 +665,7 @@ function footAt(t: number, i: number): { x: number; s: { tilt: number; sx: numbe
   if (t < LAND) {
     const k = sat(u / (LAND - MEET_T));
     const lift = Math.sin(k * Math.PI) * 260;
-    const tilt = F.dir * Math.sin(k * Math.PI * 0.5 + k * Math.PI * 0.5) * 0.7;
+    const tilt = F.dir * Math.sin(k * Math.PI) * 0.7;
     return { x: F.x + F.dir * push * ease(k), s: { tilt, sx: 1, sy: 1, lift }, hit: true, daze: 0 };
   }
   if (t < BACK0) {
