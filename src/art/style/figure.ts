@@ -50,6 +50,8 @@ export interface Figure {
   oy: number;
   /** Texels per design unit. */
   s: number;
+  /** Its leg tile's width (texels), centred on the canvas: the leg's section without reading the canvas back. */
+  legW?: number;
 }
 
 /** Dev (the feet sheet, src/devFeetSheet.ts): `on` records each figure asked for and caches none; `mask` paints them
@@ -115,7 +117,7 @@ export function* footFigureSteps(id: string, p: Pose, s: number, leg = 160, keep
     ctx.fillStyle = '#ff00ff';
     ctx.fillRect(0, 0, c.width, c.height);
   }
-  const f: Figure = { canvas: c, ox: (110 + padX) * s, oy: legH + (cy + padY) * s, s };
+  const f: Figure = { canvas: c, ox: (110 + padX) * s, oy: legH + (cy + padY) * s, s, legW: tex.leg.width };
   if (keep) made.set(key, f);
   return f;
 }

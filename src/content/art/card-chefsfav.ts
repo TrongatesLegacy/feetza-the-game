@@ -668,7 +668,7 @@ function* partsSteps(): Generator<void, Parts> {
   const pattyCurl = legTop(yield* litFootSteps(PATTY.id, pose({ curl: 0.6, wiggle: [0.5, 0.35, 0.3, 0.35, 0.5] }), PATTY.w, { leg: 40, light: SUN }));
   yield;
   // (a round leg with a calf: the sun down her left, the garden's cool shade on her right, a warm rim: a leg, not a pole)
-  const pattyCol = shapedLeg(patty, PATTY.y + 40, { key: -1, lit: '#fff6e8', litA: 0.4, shade: '#4a2a5a', shadeA: 0.5, rim: { col: '#fff0c0', a: 0.75 }, dark: { col: '#2a3a20', a: 0.3 }, calf: 0.24, skin: 0.8 });
+  const pattyCol = shapedLeg(patty, PATTY.y + 40, { key: -1, lit: '#fff6e8', litA: 0.4, shade: '#4a2a5a', shadeA: 0.5, rim: { col: '#fff0c0', a: 0.75 }, dark: { col: '#2a3a20', a: 0.3 }, calf: 0.24, skin: { col: '#b9764f', a: 0.8 } });
   yield;
   const wings: HTMLCanvasElement[][] = [[], []];
   for (const l of LIFTS) {
