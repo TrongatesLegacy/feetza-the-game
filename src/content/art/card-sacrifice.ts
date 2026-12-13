@@ -252,7 +252,7 @@ function ringPath(c: Ctx, r = RAD): void {
   c.closePath();
 }
 /** How many small runes run round the inner band. */
-const BAND = 22;
+const BAND = 16;
 function bandPath(c: Ctx): void {
   ringPath(c, RAD * 0.55);
   const g = glyphsOf();
@@ -261,8 +261,8 @@ function bandPath(c: Ctx): void {
     const a = (i / BAND) * TAU + 0.09;
     for (const st of g[(i * 7) % g.length]) {
       st.forEach(([u, v], k) => {
-        const rr = mid + v * RAD * 0.13;
-        const aa = a + u * 0.09;
+        const rr = mid + v * RAD * 0.16;
+        const aa = a + u * 0.14;
         const [x, y] = ground(Math.cos(aa) * rr, Z0 + Math.sin(aa) * rr);
         if (k) c.lineTo(x, y);
         else c.moveTo(x, y);
@@ -432,7 +432,7 @@ function floor(ctx: Ctx, r: R): void {
   };
   groove((c) => ringPath(c, RAD), 3.4);
   groove((c) => ringPath(c, RAD * 0.72), 2.2);
-  groove(bandPath, 1.5);
+  groove(bandPath, 2);
   for (let i = 0; i < RUNES.length; i++) {
     groove((c) => {
       c.beginPath();
@@ -930,7 +930,7 @@ function circleLit(ctx: Ctx, t: number, k: number): void {
   if (closed > 0) {
     line((c) => ringPath(c, RAD), 2.2, closed * fl);
     line((c) => ringPath(c, RAD * 0.72), 1.5, closed * fl * 0.8);
-    line(bandPath, 1.2, closed * fl * 0.8);
+    line(bandPath, 1.7, closed * fl * 0.9);
   }
   for (let i = 0; i < RUNES.length; i++) {
     const s = t - STAMP[Math.floor(i / 2)];
