@@ -1,15 +1,15 @@
 // Tunnel Vision's card (Epic: a window, always moving): the blanket fort (the Epic gate, TV3). A living room at night,
 // low on the rug in front of a fort: a patchwork quilt thrown over two chair backs for a roof, its front hanging as
 // curtains tied back with ribbons, a string of fairy lights along its hem, the moon in the window above it. Inside, on a
-// duvet among pillows, a foot (Tina in her rainbow toe socks) reads a book lying open at her toes, under the warm cone
-// of a torch propped on a cushion. Behind her the fort's back sheet glows with the party going on in the room beyond:
-// coloured lights slide across it and the shadows of dancing feet hop past. The party peaks (the lights strobe, the
-// shadows jump, notes fly up over the roof) and she turns the page. The rug, blocks, a toy car, a ball and a teddy carry
-// the floor.
+// duvet among pillows, a foot (Patty) reads a book lying open at her toes, under the warm cone of a torch propped on a
+// cushion. Behind her the fort's back sheet glows with the party going on in the room beyond: coloured lights slide
+// across it and the shadows of dancing feet hop past. The party peaks (the lights strobe, the shadows jump, notes fly up
+// over the roof) and she turns the page. The rug, blocks, a toy car, a ball and a teddy carry the floor.
 //
-// Far to near: the room, the window, the back sheet, the rug and toys: painted once. Live: the party on the sheet (its
-// lights, the dancers' shadows), the sheet's folds over them, the inside (pillows, duvet, torch), Tina, the book and its
-// turning page, the torch's beam and its pool, the fort's front (roof and curtains, cached), its fairy lights, notes, motes.
+// Far to near: the room, the window, the back sheet, the rug, the fort's front and the toys: painted once. Live, clipped
+// to the fort's mouth: the party on the sheet (its lights, the dancers' shadows), the sheet's folds over them, the
+// inside (pillows, duvet, torch), Patty, the book and its turning page, the torch's beam and its pool. Over it all: the
+// fairy lights along the hem, the notes, the party's wash on the room.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -67,7 +67,7 @@ const IN = { x: 96, y: 168, w: 368, h: 108 };
 /** The floor of the fort's mouth, where the rug begins. */
 const SILL = 262;
 
-/** Tina, the book at her toes, the torch on its cushion. */
+/** The reader (Patty; TINA in the code), the book at her toes, the torch on its cushion. */
 const TINA = { id: 'patty', w: 92, x: 300, y: 234 };
 const BOOK = { x: 290, near: 268, far: 246, half: 56 };
 const TORCH = { x: 164, y: 222 };
