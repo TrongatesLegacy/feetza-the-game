@@ -2849,31 +2849,29 @@ body.pad .slam .pd {
 }
 .gitem.on.arm span {
   font-weight: 700;
-  white-space: nowrap;
 }
 @keyframes gitem-arm {
   to { filter: brightness(1.12); }
 }
 
+/* every name, note, price and the armed ask fits a third of the menu on one line; one that doesn't wraps
+   (the row grows a line) rather than losing its end to an ellipsis */
 .gitem b {
   font-family: 'Lilita One', sans-serif;
   font-weight: 400;
   font-size: 1em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .gitem span {
   font-weight: 600;
   font-size: 0.8em;
   color: var(--ink-soft);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.2em;
+  gap: 0 0.2em;
 }
 
 .gitem .coin-ico {

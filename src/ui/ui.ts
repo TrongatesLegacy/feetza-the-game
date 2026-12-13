@@ -1810,9 +1810,10 @@ class UI {
           'div',
           { class: 'gitems' },
           ...st.golden.map((g) => {
-            const price = `${CRUST_SVG.replace('class="coin"', 'class="coin-ico"')} ${g.cost}`;
+            const price = `${CRUST_SVG.replace('class="coin"', 'class="coin-ico"')} ${fmt(g.cost)}`;
+            const name = h('b', {}, g.name);
             const line = h('span', { html: g.available ? price : g.note || 'Not now' });
-            const el = h('button', { class: `gitem${g.available ? ' on' : ''}`, type: 'button', title: `${g.desc}${g.note ? ` · ${g.note}` : ''}` }, h('b', {}, g.name), line) as HTMLButtonElement;
+            const el = h('button', { class: `gitem${g.available ? ' on' : ''}`, type: 'button', title: `${g.desc}${g.note ? ` · ${g.note}` : ''}` }, name, line) as HTMLButtonElement;
             el.disabled = !g.available;
             // banked crusts take a long time to earn: the first tap only picks it (and says so), a second tap buys it;
             // a tap anywhere else, or a few seconds, puts it back
@@ -1826,7 +1827,9 @@ class UI {
               disarmGolden();
               e.stopPropagation();
               el.classList.add('arm');
-              line.innerHTML = `TAP AGAIN TO BUY · ${price}`;
+              // a third of the menu's width holds no more than this: the ask takes the name's line, the price stays below
+              name.textContent = 'TAP AGAIN';
+              line.innerHTML = `TO BUY · ${price}`;
               const off = (ev: Event) => {
                 if (!el.contains(ev.target as Node)) disarmGolden();
               };
@@ -1836,6 +1839,7 @@ class UI {
                 window.clearTimeout(timer);
                 document.removeEventListener('pointerdown', off, true);
                 el.classList.remove('arm');
+                name.textContent = g.name;
                 line.innerHTML = price;
               };
             });
@@ -2050,7 +2054,7 @@ class UI {
     const sync = () => {
       tiles.forEach((t) => t.classList.toggle('picked', Number(t.dataset.i) === picked));
       const p = o.pizzas[picked];
-      confirm.innerHTML = p ? `${CRUST_SVG.replace('class="coin"', 'class="coin-ico"')} ENHANCE · ${o.cost}` : 'ENHANCE';
+      confirm.innerHTML = p ? `${CRUST_SVG.replace('class="coin"', 'class="coin-ico"')} ENHANCE · ${fmt(o.cost)}` : 'ENHANCE';
       confirm.disabled = !p;
     };
     o.pizzas.forEach((p, i) => {
@@ -2075,7 +2079,7 @@ class UI {
     const panel = h(
       'div',
       { class: 'swap2 enhance2' },
-      h('div', { class: 'incoming' }, h('div', { class: 'in-star' }, '★'), h('div', { class: 'in-text' }, h('span', { class: 'tag' }, 'GOLDEN MENU · ENHANCE A PIZZA'), h('b', {}, 'Make one perk stronger'), h('span', {}, 'About +50% for the rest of the run, or a better effect. One per pizza.')), h('div', { class: 'in-ask' }, h('b', {}, 'WHICH PIZZA?'), h('span', {}, `${o.cost} crusts · the price doubles each time`))),
+      h('div', { class: 'incoming' }, h('div', { class: 'in-star' }, '★'), h('div', { class: 'in-text' }, h('span', { class: 'tag' }, 'GOLDEN MENU · ENHANCE A PIZZA'), h('b', {}, 'Make one perk stronger'), h('span', {}, 'About +50% for the rest of the run, or a better effect. One per pizza.')), h('div', { class: 'in-ask' }, h('b', {}, 'WHICH PIZZA?'), h('span', {}, `${fmt(o.cost)} crusts · the price doubles each time`))),
       h('div', { class: 'swaprow' }, ...tiles),
       h('div', { class: 'swapfoot' }, btn('CANCEL', 'cream', () => this.close(s), { 'data-pad': 'back' }), confirm),
     );
@@ -2257,7 +2261,7 @@ class UI {
       { class: 'panel modal second' },
       h('div', { class: 'title' }, 'ALL PIZZAS STOMPED'),
       h('div', { class: 'gold-card' }, h('span', { class: 'intro-tag' }, 'GOLDEN MENU'), h('b', {}, 'Second Chance'), h('p', {}, `Replay wave ${o.wave} with 3 pizzas at half slices. The run is marked as a second-chance run.`), h('span', { class: 'hint' }, `You have ${fmt(o.bank)} crusts banked · next use costs ${fmt(o.nextCost)}`)),
-      h('div', { class: 'row' }, btn('NO THANKS', 'cream', o.decline, { 'data-pad': 'back', 'data-no-x': '' }), btn(`${CRUST_SVG.replace('class="coin"', 'class="coin-ico"')} USE ${o.cost} CRUSTS`, 'yellow big', o.use)),
+      h('div', { class: 'row' }, btn('NO THANKS', 'cream', o.decline, { 'data-pad': 'back', 'data-no-x': '' }), btn(`${CRUST_SVG.replace('class="coin"', 'class="coin-ico"')} USE ${fmt(o.cost)} CRUSTS`, 'yellow big', o.use)),
     );
     return this.open(panel);
   }
