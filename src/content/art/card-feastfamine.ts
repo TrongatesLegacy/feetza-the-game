@@ -406,6 +406,7 @@ function* pizzaParts(): Generator<void, { body: HTMLCanvasElement; dryBody: HTML
     x.restore();
     return c;
   });
+  yield;
   // the same slices withered: browned and dulled
   const drySlices = slices.map((sl) => {
     const [c, x] = makeCanvas(PS, PS);
@@ -519,7 +520,9 @@ function* partsSteps(): Generator<void, Parts> {
   yield;
   const { body, dryBody, slices, drySlices } = yield* pizzaParts();
   yield;
-  return (partsC.v = { harold, haroldCol, can: canSprite(), body, dryBody, slices, drySlices, bigLeaf: bigLeafSprite() });
+  const can = canSprite();
+  yield;
+  return (partsC.v = { harold, haroldCol, can, body, dryBody, slices, drySlices, bigLeaf: bigLeafSprite() });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
