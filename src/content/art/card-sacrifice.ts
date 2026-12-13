@@ -240,7 +240,8 @@ function rune(i: number, path: (pts: [number, number][]) => void): void {
   }
 }
 
-/** The ring (two circles cut in the floor) and the six-pointed star between the feet, as paths on the card. */
+/** The ring (two circles cut in the floor) and the inner band (a third ring inside them and small runes all the way
+ *  round between it and the second: a plain rune circle, no star), as paths on the card. */
 function ringPath(c: Ctx, r = RAD): void {
   c.beginPath();
   for (let i = 0; i <= 72; i++) {
@@ -250,13 +251,22 @@ function ringPath(c: Ctx, r = RAD): void {
   }
   c.closePath();
 }
-function starPath(c: Ctx): void {
-  c.beginPath();
-  for (const k of [0, 1]) {
-    for (let i = 0; i <= 3; i++) {
-      const [x, y] = onRing(CULT[(k + i * 2) % 6].rune, RAD * 0.72);
-      if (i) c.lineTo(x, y);
-      else c.moveTo(x, y);
+/** How many small runes run round the inner band. */
+const BAND = 22;
+function bandPath(c: Ctx): void {
+  ringPath(c, RAD * 0.55);
+  const g = glyphsOf();
+  const mid = RAD * 0.635;
+  for (let i = 0; i < BAND; i++) {
+    const a = (i / BAND) * TAU + 0.09;
+    for (const st of g[(i * 7) % g.length]) {
+      st.forEach(([u, v], k) => {
+        const rr = mid + v * RAD * 0.13;
+        const aa = a + u * 0.09;
+        const [x, y] = ground(Math.cos(aa) * rr, Z0 + Math.sin(aa) * rr);
+        if (k) c.lineTo(x, y);
+        else c.moveTo(x, y);
+      });
     }
   }
 }
@@ -404,7 +414,7 @@ function floor(ctx: Ctx, r: R): void {
   ng.addColorStop(1, rgba('#05030a', 0.55));
   ctx.fillStyle = ng;
   ctx.fillRect(0, 320, W, H - 320);
-  // the circle cut into the floor: its two rings, the star, the runes: grooves, dark, a lit lip on the far side
+  // the circle cut into the floor: its rings, the inner band of small runes, the big runes: grooves, dark, a lit lip on the far side
   const groove = (path: (c: Ctx) => void, wdt: number) => {
     ctx.save();
     ctx.lineJoin = 'round';
@@ -422,7 +432,7 @@ function floor(ctx: Ctx, r: R): void {
   };
   groove((c) => ringPath(c, RAD), 3.4);
   groove((c) => ringPath(c, RAD * 0.72), 2.2);
-  groove(starPath, 1.8);
+  groove(bandPath, 1.5);
   for (let i = 0; i < RUNES.length; i++) {
     groove((c) => {
       c.beginPath();
@@ -736,7 +746,7 @@ function robeBody(ctx: Ctx, c: Cultist, x: number, base: number, flare: number, 
   ctx.setLineDash([c.w * 0.03, c.w * 0.025]);
   ctx.stroke();
   ctx.setLineDash([]);
-  // the cult's sigil embroidered on its breast: the circle and its star in crimson and gold thread, catching the light
+  // the cult's sigil embroidered on its breast: the circle and its slice in crimson and gold thread, catching the light
   {
     const sy = top + (floorY - top) * 0.6;
     const sx = x - c.toward * c.w * 0.1 + lx(sy);
@@ -891,7 +901,7 @@ function cultist(ctx: Ctx, i: number, t: number, glow: number): void {
 
 // ——— the circle alight ———
 
-/** The runes and the ring burning: each foot's two runes from its stamp, the ring and the star once it closes; the
+/** The runes and the ring burning: each foot's two runes from its stamp, the ring and the inner band once it closes; the
  *  floor round it lit red. */
 function circleLit(ctx: Ctx, t: number, k: number): void {
   if (k <= 0.01) return;
@@ -920,7 +930,7 @@ function circleLit(ctx: Ctx, t: number, k: number): void {
   if (closed > 0) {
     line((c) => ringPath(c, RAD), 2.2, closed * fl);
     line((c) => ringPath(c, RAD * 0.72), 1.5, closed * fl * 0.8);
-    line(starPath, 1.2, closed * fl * 0.7);
+    line(bandPath, 1.2, closed * fl * 0.8);
   }
   for (let i = 0; i < RUNES.length; i++) {
     const s = t - STAMP[Math.floor(i / 2)];
