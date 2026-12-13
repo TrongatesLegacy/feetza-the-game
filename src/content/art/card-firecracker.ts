@@ -1,12 +1,12 @@
 // Firecracker's card (Epic: a window, always moving): the hammock (the Epic gate, FC2). A lagoon at golden hour, low on
 // the sand between two leaning palms: the sun going down into the sea in a glitter path, a reef's surf line, a far
-// islet with its own palms. A striped hammock hangs between the trunks, and Flip-Flop Phil snoozes in it, snoring
+// islet with its own palms. A striped hammock hangs between the trunks, and Barefoot Bob snoozes in it, snoring
 // (Zzz), swaying. Under it a fat red firecracker sits in the sand, its fuse snaking away over the sand with a spark
-// fizzing along it. BANG: a flash, a puff of smoke, red paper shreds, and Phil is flung up out of the hammock, wobbling,
+// fizzing along it. BANG: a flash, a puff of smoke, red paper shreds, and Bob is flung up out of the hammock, wobbling,
 // drops back in, bounces, sees stars, and nods off again; a little crab scuttles in pushing the next firecracker into
 // place. On the sand: shells, footprints, a coconut cocktail with a paper umbrella.
 //
-// Far to near: the sky and the sun, the sea, the islet, the sand; live: the palms' fronds, the hammock and Phil, the
+// Far to near: the sky and the sun, the sea, the islet, the sand; live: the palms' fronds, the hammock and Bob, the
 // fuse and its spark, the bang, the shreds, the crab and the next firecracker, the glitter, the Zzz.
 
 import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../art/scene/card';
@@ -14,7 +14,7 @@ import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { dizzy } from '../../art/scene/fx';
 import { type R, glowFast, groundShadow } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { sand } from '../../art/scene/materials';
 import { cloud, sun } from '../../art/scene/sky';
 import { STANCES } from '../../art/style/figure';
@@ -46,13 +46,14 @@ const HOR = 124;
 const SHORE = 172;
 /** The hammock: its two ends on the trunks, its sag's lowest point. */
 const HAM = { x0: 92, y0: 128, x1: 470, y1: 120, sag: 214 };
-/** Phil in the hammock: his sole's contact in the sag, his width. */
-const FOOT = { id: 'flipflop', x: 286, y: 220, w: 84 };
+
+/** The sleeper: Barefoot Bob (Flip-Flop Phil's flip-flop front-on read as a bulb with a V on it; bare toes read). */
+const FOOT = { id: 'bob', x: 286, y: 222, w: 104 };
 /** The firecracker in the sand under him, and its fuse. */
 const CRACK = { x: 296, y: 258 };
 /** The beats: the fuse lit, the bang, the top of the flight, back in, the bounces done, asleep, the crab. */
 const B = { fuse0: 0.2, bang: 3.2, top: 3.75, land: 4.3, settle: 5.2, sleep: 6.0, crab0: 5.8, crab1: 7.0, crabOff: 7.85 };
-/** The still: the bang, the cracker burst open in its flash, Phil jolted up out of the hammock. */
+/** The still: the bang, the cracker burst open in its flash, Bob jolted up out of the hammock. */
 const STILL_T = 3.34;
 
 // ——— the still world ———
@@ -455,7 +456,7 @@ function crowns(ctx: Ctx, t: number): void {
   }
 }
 
-/** Where the hammock's bed is at t: its sag (deeper under Phil's weight, snapping up when he's flung off, bouncing as
+/** Where the hammock's bed is at t: its sag (deeper under Bob's weight, snapping up when he's flung off, bouncing as
  *  he lands) and its sway. */
 function hamAt(t: number): { sag: number; sway: number } {
   let sag = HAM.sag;
@@ -473,7 +474,7 @@ function hamAt(t: number): { sag: number; sway: number } {
   return { sag, sway };
 }
 
-/** Phil's lift above his rest in the hammock at t, and his wobble. */
+/** Bob's lift above his rest in the hammock at t, and his wobble. */
 function philAt(t: number): { lift: number; tilt: number; hot: boolean; breathe: number } {
   let lift = 0;
   let tilt = 0;
@@ -489,12 +490,12 @@ function philAt(t: number): { lift: number; tilt: number; hot: boolean; breathe:
   return { lift, tilt, hot, breathe };
 }
 
-/** How much Phil's weight is in the hammock: all of it but for his flight. */
+/** How much Bob's weight is in the hammock: all of it but for his flight. */
 function inHammock(t: number): number {
   return 1 - sstep(B.bang, B.bang + 0.12, t) + sstep(B.land - 0.1, B.land, t);
 }
 
-/** The hammock's back half (the bed behind Phil's sole) or its front lip (over it), between its ropes. */
+/** The hammock's back half (the bed behind Bob's sole) or its front lip (over it), between its ropes. */
 function hammock(ctx: Ctx, t: number, front: boolean): void {
   const h = hamAt(t);
   const mid = (HAM.x0 + HAM.x1) / 2 + h.sway;
@@ -946,7 +947,7 @@ function fuseAndCracker(ctx: Ctx, t: number): void {
 }
 
 const GOLD: FootLight = {
-  key: { from: [0.7, -0.5], lit: '#fff0d8', shade: '#b08aa0' },
+  key: { from: [0.7, -0.5], lit: '#fff0d8', shade: '#8a5a80' },
   wash: '#fff4ec',
   bounce: { col: '#f0b070', a: 0.3 },
   rims: [
@@ -967,8 +968,11 @@ function* partsSteps(): Generator<void, Parts> {
   yield;
   const hot = legTop(yield* litFootSteps(FOOT.id, STANCES.thrown.pose, FOOT.w, { leg: 120, light: GOLD }));
   yield;
-  const dark = { col: '#5a3050', a: 0.3 };
-  return (partsC.v = { rest, hot, col: legColumn(rest, dark), colHot: legColumn(hot, dark) });
+  // (round legs: the low sun on his right, the dusk's violet in the shade on his left, a gold rim)
+  const shape = { key: 1, lit: '#fff0d0', litA: 0.26, shade: '#4a2448', shadeA: 0.42, rim: { col: '#ffd890', a: 0.5 }, dark: { col: '#5a3050', a: 0.3 }, calf: 0.14 } as const;
+  const col = shapedLeg(rest, 300, shape);
+  yield;
+  return (partsC.v = { rest, hot, col, colHot: shapedLeg(hot, 300, shape) });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -978,7 +982,7 @@ function partsAt(): Parts {
   return r.value;
 }
 
-/** Phil: in the hammock, breathing, flung, back. */
+/** Bob: in the hammock, breathing, flung, back. */
 function phil(ctx: Ctx, P: Parts, t: number): void {
   const s = philAt(t);
   const f = s.hot ? P.hot : P.rest;
@@ -1037,7 +1041,7 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
   groundShadow(ctx, 300 + h.sway, 250, 150, 12, 0.3, '#5a3040');
   bang(ctx, t, false);
   fuseAndCracker(ctx, t);
-  // Phil's shadow on the sand while he's up, small and faint the higher he goes
+  // Bob's shadow on the sand while he's up, small and faint the higher he goes
   const up = philAt(t).lift;
   if (up > 4) groundShadow(ctx, FOOT.x, 252, FOOT.w * 0.6 * (1 - up / 260), 6, 0.4 * (1 - up / 200), '#4a2030');
   hammock(ctx, t, false);
@@ -1046,7 +1050,7 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
   const inIt = inHammock(t);
   if (inIt > 0) {
     const sh = ctx.createRadialGradient(FOOT.x, FOOT.y + 4, 4, FOOT.x, FOOT.y + 4, FOOT.w * 0.75);
-    sh.addColorStop(0, rgba('#2a1020', 0.5 * Math.min(1, inIt)));
+    sh.addColorStop(0, rgba('#2a1020', 0.65 * Math.min(1, inIt)));
     sh.addColorStop(1, rgba('#2a1020', 0));
     ctx.fillStyle = sh;
     ctx.beginPath();
