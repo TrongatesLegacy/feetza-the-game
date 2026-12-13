@@ -13,7 +13,7 @@ import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { footCrowd } from '../../art/scene/crowd';
 import { type R, glowAt, glowFast, groundShadow, solid } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLegOn, drawLitFoot, legTop, litFootSteps } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { surface } from '../../art/scene/paint';
 import { texture } from '../../art/scene/texture';
 import type { Ground } from '../../art/scene/world';
@@ -43,7 +43,9 @@ const INK = '#1a0e10';
 /** The rails' foot (the arena floor runs from here to us). */
 const RAIL = 168;
 /** Harold: his size, the line he charges along, his two ends. */
-const BULL = { w: 116, y: 264 };
+const BULL = { w: 120, y: 250 };
+/** His leg's length: enough to leave the top of the card at his highest hop. */
+const LEG_LEN = 300;
 const LEFT = 150;
 const RIGHT = 430;
 /** The barrel and its cape. */
@@ -51,7 +53,8 @@ const BARREL = { x: 300, y: 236 };
 /** The beats: pawing at the left, the charge right, the skid, the turn; pawing at the right, the charge left, the skid,
  *  the turn; pawing again. */
 const T = { go1: 1.0, by1: 1.32, end1: 1.6, skid1: 2.0, go2: 3.6, by2: 3.92, end2: 4.2, skid2: 4.6 };
-const STILL_T = 1.18;
+/** The still: he's thundering through, right at the cape as it whips up and aside. */
+const STILL_T = 1.22;
 
 // ——— the still world ———
 
@@ -286,6 +289,8 @@ interface Parts {
   paw: LitFoot;
   /** Charging: toes splayed. */
   charge: LitFoot;
+  /** His leg, round and lit, running up out of the card. */
+  leg: HTMLCanvasElement;
 }
 const partsC = C.slot<Parts>();
 function* partsSteps(): Generator<void, Parts> {
@@ -293,16 +298,18 @@ function* partsSteps(): Generator<void, Parts> {
   const paw = rage(yield* litFootSteps('harold', pose({ curl: 0.45, wiggle: [0.3, -0.2, 0.2, -0.2, 0.3] }), BULL.w, { leg: 120, light: FLOOD }));
   yield;
   const charge = rage(yield* litFootSteps('harold', pose({ curl: -0.6, wiggle: [0.5, -0.3, 0.3, -0.3, 0.45] }), BULL.w, { leg: 120, light: FLOOD }));
-  return (partsC.v = { paw, charge });
+  yield;
+  const leg = shapedLeg(paw, LEG_LEN, { key: -1, lit: '#fff0d8', litA: 0.2, shade: '#2a1438', shadeA: 0.45, rim: { col: '#fff0d0', a: 0.75 }, dark: { col: '#0a0a24', a: 0.5 }, calf: 0.16 });
+  return (partsC.v = { paw, charge, leg });
 }
-/** Berserk: his foot flushed hot red (its own light and shade kept), and the leg's cut cleared for drawLegOn. */
+/** Berserk: his foot flushed hot red (its own light and shade kept), and the leg's cut cleared for its leg. */
 function rage(f: LitFoot): LitFoot {
   const x = f.canvas.getContext('2d')!;
   x.save();
   x.globalCompositeOperation = 'source-atop';
   const g = x.createLinearGradient(0, 0, 0, f.canvas.height);
-  g.addColorStop(0, rgba('#ff3a20', 0.08));
-  g.addColorStop(1, rgba('#ff3a20', 0.42));
+  g.addColorStop(0, rgba('#ff3a20', 0.06));
+  g.addColorStop(1, rgba('#ff3a20', 0.26));
   x.fillStyle = g;
   x.fillRect(0, 0, f.canvas.width, f.canvas.height);
   x.restore();
@@ -354,7 +361,8 @@ function bullAt(t: number): { x: number; dir: number; lean: number; run: number;
   // pawing whenever he's waiting to go: a scrape every half second
   const waiting = run === 0 && skid === 0 && hop === 0;
   const paw = waiting ? Math.max(0, Math.sin(t * w(14))) : 0;
-  const lean = dir * (run * 0.2 + 0.06) - dir * skid * 0.18;
+  // (kept near upright: a foot leaning far over reads as a trunk or a fist)
+  const lean = dir * (run * 0.09 + 0.03) - dir * skid * 0.08;
   return { x, dir, lean, run, paw, skid, hop };
 }
 
@@ -454,19 +462,15 @@ function steam(ctx: Ctx, b: ReturnType<typeof bullAt>, t: number): void {
     for (const side of [-1, 1]) {
       // (charging, the steam streams back behind him)
       const lean = b.run ? -b.dir * 40 * ph : 0;
-      const dx = side * (BULL.w * 0.38 + ph * 70) + lean;
-      const dy = -ph * 34 - ph * ph * 60;
-      const rr = 9 + ph * 26;
+      const dx = side * (BULL.w * 0.4 + ph * 46) + lean;
+      const dy = -ph * 56 - ph * ph * 80;
+      const rr = 12 + ph * 30;
       // (each puff swells in from nothing at the toe, so a new one never pops in)
       const born = Math.min(1, ph * 10);
-      ctx.fillStyle = rgba('#ffffff', 0.75 * amt * born * (1 - ph) ** 1.2);
-      ctx.beginPath();
-      ctx.arc(b.x + dx, y + dy, rr, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = rgba('#d8d0e8', 0.35 * amt * born * (1 - ph));
-      ctx.beginPath();
-      ctx.arc(b.x + dx + rr * 0.3, y + dy + rr * 0.3, rr * 0.7, 0, TAU);
-      ctx.fill();
+      // (soft billows, a hot white core fading to a cool grey edge: steam, not bubbles)
+      // (a soft cool grey edge and a denser white body, rising: layered so it reads as steam at a list row's size)
+      glowFast(ctx, b.x + dx + rr * 0.35, y + dy + rr * 0.25, rr * 1.8, '#a8a0c0', 0.4 * amt * born * (1 - ph));
+      glowFast(ctx, b.x + dx, y + dy, rr * 1.5, '#ece8f2', 0.6 * amt * born * (1 - ph) ** 1.1);
     }
   }
   // the jets' roots: bright streaks off the toes
@@ -508,6 +512,34 @@ function dirt(ctx: Ctx, b: ReturnType<typeof bullAt>, t: number): void {
   }
 }
 
+/** The cartoon rage over him: a red anger mark (four bent strokes) throbbing over his instep and puffs of steam
+ *  snorted straight up off his big toe: berserk at a glance, even in a list row. */
+function fury(ctx: Ctx, b: ReturnType<typeof bullAt>, t: number): void {
+  const th = 1 + 0.3 * Math.sin(t * w(8)) ** 2;
+  const s = 25 * th;
+  // (in the air by his ankle on the side he's come from, clear of the foot and the cape)
+  const x = b.x - b.dir * BULL.w * 0.6;
+  const y = BULL.y - BULL.w * 1.08 - b.hop - b.paw * 6;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(0.3 * b.dir);
+  ctx.lineCap = 'round';
+  for (const [col, lw] of [['#fff4e8', 9], [INK, 6.6], ['#ff2a2a', 4]] as const) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw;
+    for (let q = 0; q < 4; q++) {
+      ctx.save();
+      ctx.rotate((q * Math.PI) / 2);
+      ctx.beginPath();
+      ctx.moveTo(s * 0.25, -s);
+      ctx.quadraticCurveTo(s * 0.25, -s * 0.25, s, -s * 0.25);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
 /** Harold: pawing, charging with speed lines, skidding, hopping round. */
 function bull(ctx: Ctx, P: Parts, t: number): void {
   const b = bullAt(t);
@@ -529,15 +561,16 @@ function bull(ctx: Ctx, P: Parts, t: number): void {
     }
   }
   // berserk: a hot red glow throbbing round him
-  glowFast(ctx, b.x, BULL.y - BULL.w * 0.5, BULL.w * 1.1, '#ff2a1a', 0.3 + 0.15 * Math.sin(t * w(8)) + b.run * 0.15);
+  glowFast(ctx, b.x, BULL.y - BULL.w * 0.75, BULL.w * 1.2, '#ff2a1a', 0.16 + 0.08 * Math.sin(t * w(8)) + b.run * 0.08);
   const f = b.run > 0 || b.skid > 0 ? P.charge : P.paw;
-  drawLegOn(ctx, f, st, b.x, BULL.y, BULL.w);
+  drawLegColumn(ctx, f, P.leg, st, b.x, BULL.y, BULL.w, LEG_LEN);
   drawLitFoot(ctx, f, st, b.x, BULL.y, BULL.w);
   steam(ctx, b, t);
   dirt(ctx, b, t);
+  fury(ctx, b, t);
   // and the red in him: a flush over his foot as he snorts
   ctx.save();
-  ctx.globalAlpha = 0.18 + 0.1 * Math.sin(t * w(8));
+  ctx.globalAlpha = 0.08 + 0.05 * Math.sin(t * w(8));
   ctx.globalCompositeOperation = 'multiply';
   glowFast(ctx, b.x, BULL.y - BULL.w * 0.35, BULL.w * 0.6, '#ff4030', 1);
   ctx.restore();
