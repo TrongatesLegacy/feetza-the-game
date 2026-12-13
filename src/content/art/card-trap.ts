@@ -14,7 +14,7 @@ import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../ar
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { type R, glowAt, glowFast, groundShadow } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLegOn, drawLitFoot, legTop, litFootSteps } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { surface } from '../../art/scene/paint';
 import { texture } from '../../art/scene/texture';
 import { STANCES } from '../../art/style/figure';
@@ -59,7 +59,7 @@ function mouthPath(): Path2D {
   return p;
 }
 /** The trap on the boards: its base's middle, its width; the hinge line; the bait plate. */
-const TRAP = { x: 282, y: 240, w: 160, d: 52 };
+const TRAP = { x: 282, y: 240, w: 184, d: 60 };
 /** Clara: where she stops on the trap (her sole), how wide. */
 const FOOT = { x: 312, y: 262, w: 138 };
 /** The pizza beyond the trap. */
@@ -276,19 +276,29 @@ function hole(ctx: Ctx, r: R): void {
 
 // ——— the live parts ———
 
+/** Clara in two lights: the hole's warm lamp on her near side (it's behind us, low on the left) and the moon on her far
+ *  side (a cool shade, a bright rim off the window), so she has a lit side, a shade side and an edge: a round foot, not
+ *  a flat pale one. */
 const CLARA_LIGHT: FootLight = {
-  key: { from: [-0.7, -0.5], lit: '#f6f8ff', shade: '#283060' },
-  wash: '#ccd4ee',
-  bounce: { col: '#6a80c8', a: 0.3 },
+  key: { from: [-0.8, 0.15], lit: '#fff0dc', shade: '#5a6098' },
+  wash: '#f2f0fa',
+  bounce: { col: '#ffb070', a: 0.28, h: 0.3 },
   rims: [
-    { from: [-0.9, -0.4], col: '#a8c0ff', a: 0.9, w: 4 },
-    { from: [0.9, 0.2], col: '#ffb060', a: 0.35, w: 2 },
+    { from: [0.85, -0.5], col: '#c8d8ff', a: 0.95, w: 4.5 },
+    { from: [-0.9, 0.1], col: '#ffc888', a: 0.5, w: 2.5 },
   ],
 };
+/** Her leg: as long as her leap needs to stay out of the top of the card. */
+const LEG_LEN = 340;
+/** The far hop: once off the trap she hops back across the far boards from right to left, small, shaking her toes. */
+const FAR = { y: 150, w: 66, x0: W + 40, x1: -60 } as const;
 
 interface Parts {
   sneak: LitFoot;
   ouch: LitFoot;
+  leg: HTMLCanvasElement;
+  far: LitFoot;
+  farLeg: HTMLCanvasElement;
 }
 const partsC = C.slot<Parts>();
 function* partsSteps(): Generator<void, Parts> {
@@ -296,7 +306,14 @@ function* partsSteps(): Generator<void, Parts> {
   const sneak = legTop(yield* litFootSteps('clara', STANCES.sneak.pose, FOOT.w, { leg: 200, light: CLARA_LIGHT }));
   yield;
   const ouch = legTop(yield* litFootSteps('clara', STANCES.flinch.pose, FOOT.w, { leg: 200, light: CLARA_LIGHT }));
-  return (partsC.v = { sneak, ouch });
+  yield;
+  const shape = { key: -1, lit: '#ffe4c0', litA: 0.26, shade: '#283068', shadeA: 0.5, rim: { col: '#c8d8ff', a: 0.55 }, dark: { col: '#0a0c18', a: 0.45 } } as const;
+  const leg = shapedLeg(sneak, LEG_LEN, shape);
+  yield;
+  const far = legTop(yield* litFootSteps('clara', STANCES.flinch.pose, FAR.w, { leg: 200, light: { ...CLARA_LIGHT, wash: '#c8d0ee' } }));
+  yield;
+  const farLeg = shapedLeg(far, 200, { ...shape, dark: { col: '#0a0c18', a: 0.6 } });
+  return (partsC.v = { sneak, ouch, leg, far, farLeg });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -325,38 +342,85 @@ function trap(ctx: Ctx, t: number, front: boolean): void {
   ctx.translate(0, -hop);
   if (!front) {
     groundShadow(ctx, x + 4, y + d * 0.55 + hop, tw * 0.55, 6, 0.6, '#04040a');
-    // the base: its top a parallelogram in perspective, its front edge's thickness
+    // the base: its top a parallelogram in perspective (lit from the far side by the moon, warm at the near edge from
+    // the lamp), its front edge's thickness in shade, grain along it, staples, the maker's stamp
     const top = [[x - tw / 2 + 8, y - d / 2], [x + tw / 2 + 8, y - d / 2], [x + tw / 2, y + d / 2], [x - tw / 2, y + d / 2]] as const;
-    ctx.fillStyle = '#c8a06a';
+    const tg = ctx.createLinearGradient(0, y - d / 2, 0, y + d / 2);
+    tg.addColorStop(0, '#e2c08a');
+    tg.addColorStop(0.5, '#c89c62');
+    tg.addColorStop(1, '#d8a060');
+    ctx.fillStyle = tg;
     ctx.beginPath();
     top.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
     ctx.closePath();
     ctx.fill();
     ctx.save();
     ctx.clip();
-    for (let i = 0; i < 9; i++) {
-      ctx.strokeStyle = rgba('#8a5a2a', 0.35);
-      ctx.lineWidth = 0.8;
+    for (let i = 0; i < 13; i++) {
+      ctx.strokeStyle = rgba(i % 3 ? '#8a5a2a' : '#6a3e18', i % 3 ? 0.3 : 0.45);
+      ctx.lineWidth = i % 3 ? 0.7 : 1.1;
+      const yy = y - d / 2 + 2 + i * (d / 13);
       ctx.beginPath();
-      ctx.moveTo(x - tw / 2, y - d / 2 + 3 + i * 4.4);
-      ctx.bezierCurveTo(x - 20, y - d / 2 + 6 + i * 4.4, x + 20, y - d / 2 + i * 4.4, x + tw / 2 + 8, y - d / 2 + 3 + i * 4.4);
+      ctx.moveTo(x - tw / 2, yy + 1);
+      ctx.bezierCurveTo(x - 30, yy + 3 + Math.sin(i) * 2, x + 26, yy - 2, x + tw / 2 + 8, yy + 1);
       ctx.stroke();
     }
+    // a knot, the maker's stamp, the moon's sheen along the far half
+    ctx.fillStyle = rgba('#6a3e18', 0.5);
+    ctx.beginPath();
+    ctx.ellipse(x - tw * 0.3, y + d * 0.18, 5, 2.4, 0.1, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = rgba('#7a2a18', 0.55);
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('SNAPPER', x + tw * 0.24, y + d * 0.32);
+    const sh = ctx.createLinearGradient(0, y - d / 2, 0, y);
+    sh.addColorStop(0, rgba('#e8eeff', 0.35));
+    sh.addColorStop(1, rgba('#e8eeff', 0));
+    ctx.fillStyle = sh;
+    ctx.fillRect(x - tw / 2, y - d / 2, tw + 10, d / 2);
     ctx.restore();
-    ctx.fillStyle = '#8a6038';
-    ctx.fillRect(x - tw / 2, y + d / 2, tw, 7);
+    const fe = ctx.createLinearGradient(0, y + d / 2, 0, y + d / 2 + 10);
+    fe.addColorStop(0, '#8a5a30');
+    fe.addColorStop(1, '#4a2e18');
+    ctx.fillStyle = fe;
+    ctx.fillRect(x - tw / 2, y + d / 2, tw, 10);
+    ctx.fillStyle = rgba('#ffb060', 0.25);
+    ctx.fillRect(x - tw / 2, y + d / 2, tw * 0.4, 10);
     ctx.strokeStyle = rgba(INK, 0.9);
     ctx.lineWidth = CARD_LINE * 0.8;
     ctx.beginPath();
     top.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
     ctx.closePath();
     ctx.stroke();
-    ctx.strokeRect(x - tw / 2, y + d / 2, tw, 7);
-    ctx.strokeStyle = rgba('#d8e0ff', 0.5);
-    ctx.lineWidth = 1;
+    ctx.strokeRect(x - tw / 2, y + d / 2, tw, 10);
+    ctx.strokeStyle = rgba('#e8eeff', 0.7);
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(x - tw / 2 + 8, y - d / 2 + 0.8);
     ctx.lineTo(x + tw / 2 + 8, y - d / 2 + 0.8);
+    ctx.stroke();
+    // the staples holding the bar's hinge, their glints
+    for (const sx of [-50, -6, 40]) {
+      ctx.strokeStyle = '#7a7e90';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + sx - 4, y + 2);
+      ctx.lineTo(x + sx - 4, y - 2);
+      ctx.lineTo(x + sx + 4, y - 2);
+      ctx.lineTo(x + sx + 4, y + 2);
+      ctx.stroke();
+      ctx.fillStyle = rgba('#ffffff', 0.8);
+      ctx.fillRect(x + sx - 1, y - 3, 2, 1);
+    }
+    // the catch: the long wire from the far end to the bait plate (set, it holds the bar back; sprung, it's flung aside)
+    const sprung = t >= T.snap && t < T.set - 0.2;
+    ctx.strokeStyle = '#c8ccd8';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x - tw * 0.42 + 6, y - d * 0.34);
+    if (sprung) ctx.lineTo(x - tw * 0.42 - 16, y - d * 0.05);
+    else ctx.lineTo(x + 14, y - 4);
     ctx.stroke();
     // the bait plate and its cheese (gone once sprung: knocked off)
     ctx.fillStyle = '#a8a8b8';
@@ -392,18 +456,38 @@ function trap(ctx: Ctx, t: number, front: boolean): void {
   if (isFront === front) {
     const L = 40;
     const ey = y - L * Math.sin(a) * 1.4 - (L * 0.45) * Math.cos(a);
-    ctx.strokeStyle = '#e8ecf8';
-    ctx.lineWidth = 3;
+    const bar = () => {
+      ctx.beginPath();
+      ctx.moveTo(x - 64, y);
+      ctx.lineTo(x - 64 - 2 * Math.cos(a), ey);
+      ctx.lineTo(x + 64 - 2 * Math.cos(a), ey);
+      ctx.lineTo(x + 64, y);
+    };
     ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x - 56, y);
-    ctx.lineTo(x - 56 - 2 * Math.cos(a), ey);
-    ctx.lineTo(x + 56 - 2 * Math.cos(a), ey);
-    ctx.lineTo(x + 56, y);
+    // (its shadow on the base, its dark outline, the steel, the moon's glint along its top)
+    if (!front) {
+      ctx.save();
+      ctx.translate(4, 4);
+      ctx.strokeStyle = rgba('#2a1808', 0.45);
+      ctx.lineWidth = 4;
+      bar();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(INK, 0.95);
+    ctx.lineWidth = 5.4;
+    bar();
     ctx.stroke();
-    ctx.strokeStyle = rgba('#4a4a6a', 0.9);
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#a8aec4';
+    ctx.lineWidth = 3.4;
     ctx.stroke();
+    ctx.save();
+    ctx.translate(-0.6, -0.8);
+    ctx.strokeStyle = rgba('#ffffff', 0.85);
+    ctx.lineWidth = 1.2;
+    bar();
+    ctx.stroke();
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -434,8 +518,49 @@ function foot(ctx: Ctx, P: Parts, t: number): void {
   const img = h.ouch ? P.ouch : P.sneak;
   const st = { tilt: h.tilt, lift: h.lift * (220 / FOOT.w), sx: h.sx, sy: h.sy };
   groundShadow(ctx, h.x + 8, FOOT.y + 2, FOOT.w * 0.4 * sat(1 - h.lift / 140), 7, 0.85, '#020208');
-  drawLegOn(ctx, img, st, h.x, FOOT.y, FOOT.w);
+  // (the lamp's warm pool on the boards round her toes, as she comes into it)
+  if (h.x < W) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(h.x - 10, FOOT.y);
+    ctx.scale(1, 0.32);
+    glowFast(ctx, 0, 0, FOOT.w * 0.7, '#ffb060', 0.16 * sat(1 - h.lift / 90));
+    ctx.restore();
+  }
+  drawLegColumn(ctx, img, P.leg, st, h.x, FOOT.y, FOOT.w, LEG_LEN);
   drawLitFoot(ctx, img, st, h.x, FOOT.y, FOOT.w);
+}
+
+/** Her hop home across the far boards (right to left, small, in the moonlight), shaking her toes, little stars round
+ *  them: the loop's back half isn't the mice alone. */
+function farHop(ctx: Ctx, P: Parts, t: number): void {
+  const k = (t - (T.gone + 0.1)) / (LOOP - 0.25 - T.gone);
+  if (k <= 0 || k >= 1) return;
+  const x = lerp(FAR.x0, FAR.x1, k);
+  const ph = k * 7 * Math.PI;
+  const hop = Math.abs(Math.sin(ph));
+  const land = Math.max(0, 1 - hop * 4);
+  const st = { tilt: Math.sin(ph * 2) * 0.14, lift: (hop * 26 * 220) / FAR.w, sx: 1 + land * 0.08, sy: 1 - land * 0.1 };
+  groundShadow(ctx, x + 3, FAR.y + 1, FAR.w * 0.42 * (1 - hop * 0.5), 3.5, 0.7, '#020208');
+  drawLegColumn(ctx, P.far, P.farLeg, st, x, FAR.y, FAR.w, 200);
+  drawLitFoot(ctx, P.far, st, x, FAR.y, FAR.w);
+  // the stars round her sore toes
+  const ty = FAR.y - hop * 26 - FAR.w * 0.32;
+  for (let i = 0; i < 3; i++) {
+    const a = t * w(3) + (i * TAU) / 3;
+    const sx = x + Math.cos(a) * FAR.w * 0.42;
+    const sy = ty + Math.sin(a) * 6;
+    ctx.fillStyle = rgba('#ffe880', 0.85);
+    ctx.beginPath();
+    for (let j = 0; j < 10; j++) {
+      const rr = j % 2 ? 1.6 : 4;
+      const aa = (j / 10) * TAU + a;
+      if (j) ctx.lineTo(sx + Math.cos(aa) * rr, sy + Math.sin(aa) * rr);
+      else ctx.moveTo(sx + Math.cos(aa) * rr, sy + Math.sin(aa) * rr);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
 /** The snap's burst on her toes: a white star, the word, little stars spinning off. */
@@ -629,6 +754,7 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
   ctx.save();
   ctx.clip(mouthPath());
   airLight(ctx, t);
+  farHop(ctx, P, t);
   trap(ctx, t, false);
   foot(ctx, P, t);
   trap(ctx, t, true);
