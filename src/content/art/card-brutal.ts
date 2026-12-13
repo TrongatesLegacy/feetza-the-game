@@ -13,7 +13,7 @@
 import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
-import { type R, glowFast, groundShadow } from '../../art/scene/kit';
+import { type R, glowFast, groundShadow, solid } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
 import { bricks } from '../../art/scene/materials';
 import { surface } from '../../art/scene/paint';
@@ -463,9 +463,9 @@ function world(ctx: Ctx, r: R): void {
 
 // ——— the peel and the foot (painted once) ———
 
-/** The wrecking peel: the game's peel in polished steel, riveted, a crit's red star on its blade. */
+/** The wrecking peel: the game's peel (its handle; the head is replaced below by a baker's steel blade). */
 const STEEL: PeelLook = {
-  shape: 'round',
+  shape: 'square',
   head: ['#f4f6fa', '#aab2bc', '#4a525c'],
   handle: ['#c08a50', '#6a4220'],
   pattern: 'plain',
@@ -474,35 +474,80 @@ const STEEL: PeelLook = {
   trail: '#ffffff',
   seed: 'brutalpeel',
 };
+/** The blade on the skin: its half-width (wider than the game's head), its straight front edge (top), where its sides turn in to the shoulders, the neck. */
+const SQ = { w: PEEL_HEAD.r + 14, t: PEEL_HEAD.y - PEEL_HEAD.r + 4, sh: PEEL_HEAD.y + PEEL_HEAD.r * 0.42, b: PEEL_HEAD.y + PEEL_HEAD.r + 12 };
 
-/** The peel's skin, its blade dressed: rivets round its rim, a red star with CRIT across it, scuffs. */
+/** The blade's outline: a baker's steel peel, wider than it's long, its front edge straight across, its shoulders
+ *  sweeping in to a short neck (a peel, not a pan or a spatula). */
+function bladePath(g: Ctx): void {
+  const { x: hx } = PEEL_HEAD;
+  const hr = SQ.w;
+  g.beginPath();
+  g.moveTo(hx - 13, SQ.b);
+  g.quadraticCurveTo(hx - 16, SQ.sh + 30, hx - hr + 22, SQ.sh + 12);
+  g.quadraticCurveTo(hx - hr, SQ.sh + 6, hx - hr, SQ.sh - 10);
+  g.lineTo(hx - hr, SQ.t + 10);
+  g.quadraticCurveTo(hx - hr, SQ.t, hx - hr + 10, SQ.t);
+  g.lineTo(hx + hr - 10, SQ.t);
+  g.quadraticCurveTo(hx + hr, SQ.t, hx + hr, SQ.t + 10);
+  g.lineTo(hx + hr, SQ.sh - 10);
+  g.quadraticCurveTo(hx + hr, SQ.sh + 6, hx + hr - 22, SQ.sh + 12);
+  g.quadraticCurveTo(hx + 16, SQ.sh + 30, hx + 13, SQ.b);
+  g.closePath();
+}
+
+/** The peel's skin: the game's peel's handle with a steel baker's blade on it (polished, brushed across, the front
+ *  edge ground to a bright bevel, a dusting of flour), the neck's strap riveted to the handle, a red crit star, scuffs. */
 function peelSkin(): HTMLCanvasElement {
   const src = drawPeelSkin(STEEL);
   const [c, x] = makeCanvas(src.width, src.height);
   x.drawImage(src, 0, 0);
+  const { x: hx, y: hy } = PEEL_HEAD;
+  const hr = SQ.w;
+  // the game's round head off, the handle kept
+  x.clearRect(0, 0, c.width, SQ.b - 6);
+  solid(x, bladePath, { x: hx - hr, y: SQ.t, w: hr * 2, h: SQ.b - SQ.t }, 'chrome', '#d8dee6', { line: CARD_LINE * 1.4, ink: INK });
   x.save();
-  x.globalCompositeOperation = 'source-atop';
-  const { x: hx, y: hy, r: hr } = PEEL_HEAD;
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * TAU;
-    const rx = hx + Math.cos(a) * hr * 0.86;
-    const ry = hy + Math.sin(a) * hr * 0.86;
-    x.fillStyle = '#5a626c';
+  bladePath(x);
+  x.clip();
+  // brushed across, a broad sheen down its middle
+  const r = rng(77);
+  x.strokeStyle = rgba('#ffffff', 0.16);
+  x.lineWidth = 1;
+  for (let i = 0; i < 40; i++) {
+    const y = SQ.t + r() * (SQ.sh - SQ.t + 20);
     x.beginPath();
-    x.arc(rx, ry, 4, 0, TAU);
-    x.fill();
-    x.fillStyle = rgba('#ffffff', 0.7);
-    x.beginPath();
-    x.arc(rx - 1, ry - 1, 1.6, 0, TAU);
-    x.fill();
+    x.moveTo(hx - hr, y);
+    x.lineTo(hx + hr, y + (r() - 0.5) * 2);
+    x.stroke();
   }
+  const sheen = x.createLinearGradient(hx - hr, 0, hx + hr, 0);
+  sheen.addColorStop(0.15, rgba('#ffffff', 0));
+  sheen.addColorStop(0.32, rgba('#ffffff', 0.4));
+  sheen.addColorStop(0.45, rgba('#ffffff', 0));
+  x.fillStyle = sheen;
+  x.fillRect(hx - hr, SQ.t, hr * 2, SQ.b - SQ.t);
+  // the bevel: the front edge ground thin and bright, the line where the grind starts
+  const bev = x.createLinearGradient(0, SQ.t, 0, SQ.t + 18);
+  bev.addColorStop(0, rgba('#ffffff', 0.95));
+  bev.addColorStop(0.6, rgba('#eef2f6', 0.55));
+  bev.addColorStop(1, rgba('#eef2f6', 0));
+  x.fillStyle = bev;
+  x.fillRect(hx - hr, SQ.t, hr * 2, 18);
+  x.strokeStyle = rgba('#3a424c', 0.6);
+  x.lineWidth = 2;
+  x.beginPath();
+  x.moveTo(hx - hr + 6, SQ.t + 17);
+  x.lineTo(hx + hr - 6, SQ.t + 17);
+  x.stroke();
   // the star
+  const sy = hy - 6;
   x.fillStyle = '#d8281a';
   x.beginPath();
   for (let i = 0; i < 10; i++) {
     const a = -Math.PI / 2 + (i / 10) * TAU;
-    const rr = i % 2 ? hr * 0.24 : hr * 0.56;
-    x.lineTo(hx + Math.cos(a) * rr, hy + Math.sin(a) * rr);
+    const rr = i % 2 ? hr * 0.2 : hr * 0.46;
+    x.lineTo(hx + Math.cos(a) * rr, sy + Math.sin(a) * rr);
   }
   x.closePath();
   x.fill();
@@ -510,18 +555,43 @@ function peelSkin(): HTMLCanvasElement {
   x.lineWidth = 4;
   x.stroke();
   // scuffs: fine scratches across the steel
-  const r = rng(77);
   x.strokeStyle = rgba('#ffffff', 0.25);
-  x.lineWidth = 1;
   for (let i = 0; i < 30; i++) {
-    const sx = hx + (r() - 0.5) * hr * 1.6;
-    const sy = hy + (r() - 0.5) * hr * 1.6;
+    const px = hx + (r() - 0.5) * hr * 1.7;
+    const py = SQ.t + 20 + r() * (SQ.sh - SQ.t);
     x.beginPath();
-    x.moveTo(sx, sy);
-    x.lineTo(sx + (r() - 0.5) * 30, sy + (r() - 0.5) * 8);
+    x.moveTo(px, py);
+    x.lineTo(px + (r() - 0.5) * 30, py + (r() - 0.5) * 8);
     x.stroke();
   }
+  // a dusting of flour from the bakery it came from, thickest along the front edge
+  for (let i = 0; i < 90; i++) {
+    const px = hx + (r() - 0.5) * hr * 1.9;
+    const py = SQ.t + 4 + r() * r() * 70;
+    x.fillStyle = rgba('#fffaf0', 0.35 + r() * 0.4);
+    x.beginPath();
+    x.arc(px, py, 0.8 + r() * 1.6, 0, TAU);
+    x.fill();
+  }
   x.restore();
+  // the neck's strap over the handle's top, two rivets
+  x.fillStyle = '#8a929c';
+  x.beginPath();
+  x.roundRect(hx - 15, SQ.b - 14, 30, 30, 5);
+  x.fill();
+  x.strokeStyle = INK;
+  x.lineWidth = CARD_LINE;
+  x.stroke();
+  for (const dy of [-4, 8]) {
+    x.fillStyle = '#4a525c';
+    x.beginPath();
+    x.arc(hx, SQ.b + dy, 4, 0, TAU);
+    x.fill();
+    x.fillStyle = rgba('#ffffff', 0.75);
+    x.beginPath();
+    x.arc(hx - 1.2, SQ.b + dy - 1.2, 1.6, 0, TAU);
+    x.fill();
+  }
   return c;
 }
 
@@ -613,14 +683,19 @@ function peel(ctx: Ctx, P: Parts, t: number): void {
   ctx.rotate(Math.PI - a);
   ctx.scale(m, m);
   ctx.drawImage(P.peel, -PEEL_HEAD.x, -PEEL_HEAD.y);
-  ctx.restore();
-  // the low sun along its right edge, and a glint running over the blade with the swing
-  ctx.save();
+  // the low sun along its right edge (the skin's left side, turned half round) and its front edge
   ctx.strokeStyle = rgba('#ffc888', 0.85);
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.4 / m;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.arc(bx, by, BLADE - 1, -1.2 - a, 0.6 - a);
+  ctx.moveTo(-SQ.w + 2, SQ.sh - PEEL_HEAD.y - 10);
+  ctx.lineTo(-SQ.w + 2, SQ.t - PEEL_HEAD.y + 10);
+  ctx.quadraticCurveTo(-SQ.w + 2, SQ.t - PEEL_HEAD.y + 2, -SQ.w + 12, SQ.t - PEEL_HEAD.y + 2);
+  ctx.lineTo(PEEL_HEAD.r * 0.2, SQ.t - PEEL_HEAD.y + 2);
   ctx.stroke();
+  ctx.restore();
+  // a glint running over the blade with the swing
+  ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const gl = 0.5 + 0.5 * Math.sin(a * 6 + 1);
   glowFast(ctx, bx + BLADE * 0.4, by - BLADE * 0.45, 18, '#fff4e0', 0.5 * gl);
