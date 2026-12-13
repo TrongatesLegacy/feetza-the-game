@@ -74,7 +74,13 @@ export function* reliefTopSteps(id: string): Generator<void, HTMLCanvasElement> 
   if (have) return have;
   const S = PIZZA_SIZE;
   const [c, ctx] = makeCanvas(S, S);
-  const [tc, tx] = makeCanvas(S, S);
+  // (the toppings on a canvas kept on the CPU: their silhouette is read back below, and reading a GPU canvas back
+  // blocks till the GPU catches up, a 45-70 ms step in the shop)
+  const tc = document.createElement('canvas');
+  tc.width = tc.height = S;
+  const tx = tc.getContext('2d', { willReadFrequently: true })!;
+  tx.lineJoin = 'round';
+  tx.lineCap = 'round';
   const gen = pizzaTopSteps(PIZZA_BY_ID[id], { base: ctx, cheese: ctx, tops: tx });
   while (!gen.next().done) yield;
   // (the toppings' silhouette: their solid pixels, not the faint gloss laid over the whole pie)
