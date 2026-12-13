@@ -48,8 +48,8 @@ const BASE_Z = 4.6;
 const LED = { y0: 198, y1: 220 };
 
 /** The backboard (screen), the shot clock on it, the rim under it and the net's hang. */
-const BOARD = { x: 166, y: 82, w: 228, h: 70 };
-const CLOCK = { x: 214, y: 38, w: 132, h: 40 };
+const BOARD = { x: 166, y: 88, w: 228, h: 64 };
+const CLOCK = { x: 202, y: 36, w: 156, h: 48 };
 const RIM = { x: 280, y: 162, rx: 64, ry: 13 };
 const NET = { h: 62, rb: 32 };
 
