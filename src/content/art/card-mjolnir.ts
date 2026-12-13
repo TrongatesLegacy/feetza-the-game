@@ -360,7 +360,8 @@ registerCardScene(MJOLNIR_CARD, (k) => {
     },
     draw(ctx, t) {
       if (k.calm) return;
-      const frame = Math.floor(t * 24);
+      // (the flicker's frames counted from the loop's start, so its crackle and bolts are the same every loop)
+      const frame = Math.floor((((t % LOOP) + LOOP) % LOOP) * 24);
       // the storm's flash over everything at the strike, and now and then far off
       const flash = Math.exp(-(((u - T.strike) / 0.012) ** 2)) + 0.35 * Math.exp(-(((u - 0.86) / 0.01) ** 2)) + 0.25 * Math.exp(-(((u - 0.2) / 0.008) ** 2));
       if (flash > 0.01) {

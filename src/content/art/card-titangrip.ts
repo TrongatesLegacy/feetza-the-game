@@ -279,8 +279,9 @@ function throwAt(s: number, dir: number): { mx: number; lift: number; sq: number
   let shake = 0;
   let grip = 0;
   if (s < B.run) {
-    grip = sstep(0, 0.4, s);
-    shake = grip;
+    // (still gripping from the hop over at the last throw's end: he took hold of it then)
+    grip = 1;
+    shake = sstep(0, 0.4, s);
   } else if (s < B.heave) {
     // hopping up to speed
     const k = (s - B.run) / (B.heave - B.run);
@@ -331,10 +332,12 @@ function throwAt(s: number, dir: number): { mx: number; lift: number; sq: number
 }
 
 /** Where everything is at t: the first throw left to right, the second back. */
-function stateAt(t: number): ReturnType<typeof throwAt> & { dir: number; flips: number } {
-  if (t < HALF) return { ...throwAt(t, 1), dir: 1, flips: 0 };
+function stateAt(t: number): ReturnType<typeof throwAt> & { dir: number; flips: number; lean: number } {
+  // (his lean towards the way he'll throw: turned round once he's taken hold of the caber at the far side)
+  const lean = (s: number, dir: number) => -dir * 0.04 * (1 - 2 * sstep(B.hop1, HALF, s));
+  if (t < HALF) return { ...throwAt(t, 1), dir: 1, flips: 0, lean: lean(t, 1) };
   const s = throwAt(t - HALF, -1);
-  return { ...s, ang: s.ang + Math.PI, dir: -1, flips: 1 };
+  return { ...s, ang: s.ang + Math.PI, dir: -1, flips: 1, lean: lean(t - HALF, -1) };
 }
 
 interface Parts {
@@ -554,7 +557,7 @@ function thud(ctx: Ctx, s: ReturnType<typeof stateAt>): void {
 function man(ctx: Ctx, P: Parts, s: ReturnType<typeof stateAt>, t: number, part: 'leg' | 'foot'): void {
   const f = s.grip > 0.3 || (s.inToes && s.lift > 0) ? P.grip : P.stand;
   const tremble = s.shake * Math.sin(t * 60) * 1.2;
-  const st = { tilt: tremble * 0.01 + (s.sq ? 0 : -s.dir * 0.04), sx: 1 + s.sq * 0.1, sy: 1 - s.sq * 0.12, lift: (s.lift * 220) / MAN.w };
+  const st = { tilt: tremble * 0.01 + (s.sq ? 0 : s.lean), sx: 1 + s.sq * 0.1, sy: 1 - s.sq * 0.12, lift: (s.lift * 220) / MAN.w };
   if (part === 'leg') {
     groundShadow(ctx, s.mx + 5, MAN.y + 1, MAN.w * 0.45 * (1 - s.lift / 120), 6, 0.6 * (1 - s.lift / 100), '#1a2a10');
     drawLegColumn(ctx, f, P.col, st, s.mx + tremble, MAN.y, MAN.w, 240);

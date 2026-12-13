@@ -1428,7 +1428,7 @@ function mimic(ctx: Ctx, M: Mimic, p: Pose, t: number): void {
   // the tongue: long, forked, bright red, flicking out over its lower teeth and down its front
   if (p.tongue > 0.01) {
     const L = 62 * p.tongue;
-    const wv = Math.sin(t * 40) * 4;
+    const wv = Math.sin(t * w(40)) * 4;
     ctx.fillStyle = '#ff2a4a';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.4;

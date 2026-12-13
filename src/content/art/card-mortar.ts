@@ -610,6 +610,14 @@ function machine(ctx: Ctx, P: Parts, t: number): void {
   // (the front one slides off into the chute, the rest shuffle up a place, and a fresh one drops in at the back, so
   // the stack is as it was when the feed is done)
   const slot = (v: number) => [70 + v * 22, 134 - Math.abs(Math.sin((v * Math.PI) / 2)) * 6] as const;
+  // (the fresh one first: it ends where the stack's first starts, under the rest, so the loop comes round as it was)
+  if (feed > 0.02) {
+    const [sx, sy] = slot(0);
+    const drop = (1 - sstep(0.3, 0.8, feed)) * 1.4 - Math.sin(sstep(0.8, 1, feed) * Math.PI) * 0.12;
+    ctx.globalAlpha = sstep(0.02, 0.3, feed);
+    pizza(ctx, sx, sy - drop * 40, 24, 0.66, -0.15, 3);
+    ctx.globalAlpha = 1;
+  }
   for (let i = 0; i < 5; i++) {
     const v = i + (i < 4 ? feed : 0);
     const [sx, sy] = slot(v);
@@ -617,13 +625,6 @@ function machine(ctx: Ctx, P: Parts, t: number): void {
     const py = sy + (i === 4 ? feed * 26 : 0);
     if (i === 4 && feed > 0.98) continue;
     pizza(ctx, px, py, 24, 0.66, -0.15 + Math.min(v, 4) * 0.05, 3);
-  }
-  if (feed > 0.02) {
-    const [sx, sy] = slot(0);
-    const drop = (1 - sstep(0.3, 0.8, feed)) * 1.4 - Math.sin(sstep(0.8, 1, feed) * Math.PI) * 0.12;
-    ctx.globalAlpha = sstep(0.02, 0.3, feed);
-    pizza(ctx, sx, sy - drop * 40, 24, 0.66, -0.15, 3);
-    ctx.globalAlpha = 1;
   }
   // the machine itself
   ctx.drawImage(P.machine, MX, MY);

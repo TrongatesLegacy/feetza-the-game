@@ -37,6 +37,9 @@ const H = 300;
 const LOOP = 4.4;
 const TAU = Math.PI * 2;
 const w = (rate: number) => loopRate(LOOP, rate);
+/** A time from a beat at t0, taken the short way round the loop (−LOOP/2 … LOOP/2): a wind-up just before a beat
+ *  early in the loop happens at the end of the one before. */
+const since = (t: number, t0: number) => ((((t - t0 + LOOP / 2) % LOOP) + LOOP) % LOOP) - LOOP / 2;
 /** Whole cycles a loop, as cycles a second: for 0..1 phases that wrap at the loop. */
 const cyc = (rate: number) => Math.max(1, Math.round(rate * LOOP)) / LOOP;
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -610,7 +613,7 @@ function keepAt(t: number): { tilt: number; dy: number } {
 /** A shooter: the wind-up (rocked back), the flick (toes curled hard, rocked forward), back to rest. */
 function footAt(i: number, t: number): { tilt: number; which: 'rest' | 'flick'; lift: number } {
   const s = SHOTS.find((q) => q.foot === i)!;
-  const k = t - s.t0;
+  const k = since(t, s.t0);
   const wind = sstep(-0.35, -0.08, k) * (1 - sstep(-0.08, 0, k));
   const flick = k >= 0 && k < 0.35 ? Math.sin((k / 0.35) * Math.PI) : 0;
   return { tilt: -0.18 * wind + 0.2 * flick + Math.sin(w(TAU * 2) * t + i * 2.1) * 0.04, which: k >= -0.05 && k < 0.3 ? 'flick' : 'rest', lift: flick * 10 };
@@ -681,7 +684,7 @@ function feet(ctx: Ctx, P: Parts, t: number): void {
     drawLegColumn(ctx, lf, s.which === 'flick' ? p.colF : p.col, st, f.x, f.y, f.w, 220);
     drawLitFoot(ctx, lf, st, f.x, f.y, f.w);
     // the kick's spray off the wet grass
-    const k = t - SHOTS.find((q) => q.foot === i)!.t0;
+    const k = since(t, SHOTS.find((q) => q.foot === i)!.t0);
     if (k > -0.02 && k < 0.45) {
       const a = 1 - sstep(0.15, 0.45, k);
       ctx.fillStyle = rgba('#e8f0ff', 0.8 * a);

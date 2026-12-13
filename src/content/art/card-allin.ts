@@ -481,6 +481,8 @@ function diverLive(ctx: Ctx, t: number): void {
     ctx.save();
     ctx.globalAlpha = sat(k * 4);
     const hop = Math.abs(Math.sin(k * Math.PI * 2)) * 6 * (1 - k);
+    // (his shadow on the ledge with him, as the crouch at the loop's start has it)
+    groundShadow(ctx, LEDGE.x + 4 - 30 * (1 - k), LEDGE.y + 1, FOOT_W * 0.45, 4, 0.6, '#0a0406', 1);
     drawLitFoot(ctx, f, STANCES.rest, LEDGE.x - 30 * (1 - k), LEDGE.y - hop, FOOT_W);
     ctx.restore();
   }

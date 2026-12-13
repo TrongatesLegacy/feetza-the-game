@@ -582,7 +582,7 @@ registerCardScene(BLACKHOLE_CARD, (k) => {
       ctx.translate(...k.shift(0.5));
       STUNNED.forEach((s, i) => {
         stunnedFoot(ctx, s, Math.sin(u * Math.PI * 2 + i * 2) * 3, sImg[i], Math.sin(u * Math.PI * 4 + i) * 0.05);
-        dizzy(ctx, s.x, s.y - s.w * 1.25 + Math.sin(u * Math.PI * 2 + i * 2) * 3, s.w * 0.45, 3, (u * 3 + i / 3) % 1);
+        dizzy(ctx, s.x, s.y - s.w * 1.25 + Math.sin(u * Math.PI * 2 + i * 2) * 3, s.w * 0.45, 3, u * Math.PI * 6 + i * 2.1);
       });
       ctx.restore();
       // the three falling in

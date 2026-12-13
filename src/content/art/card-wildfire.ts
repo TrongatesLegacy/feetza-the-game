@@ -709,7 +709,7 @@ function embers(ctx: Ctx, t: number): void {
     const sw = m.w;
     const x = m.x + (hash(i + 3) - 0.5) * sw * 3 + Math.sin(ph * 9 + i) * 8 + ph * 30;
     const y = m.y - m.h - ph * (60 + hash(i + 5) * 60);
-    const a = (1 - ph) * b.flame * (0.7 + 0.3 * Math.sin(t * 20 + i));
+    const a = (1 - ph) * b.flame * (0.7 + 0.3 * Math.sin(t * w(20) + i));
     if (i % 2) glowFast(ctx, x, y, 3.5, '#ff9a2a', 0.5 * a);
     else {
       ctx.fillStyle = rgba('#ff9a2a', 0.3 * a);

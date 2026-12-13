@@ -914,7 +914,8 @@ function heatLines(ctx: Ctx, t: number): void {
 /** The egg's bubbles: little blisters swelling and popping round its frill. */
 function eggLive(ctx: Ctx, t: number): void {
   for (let i = 0; i < 9; i++) {
-    const per = 0.9 + hash(i + 5) * 0.8;
+    // (each a whole number of times a loop)
+    const per = LOOP / Math.round(LOOP / (0.9 + hash(i + 5) * 0.8));
     const ph = ((t / per + hash(i)) % 1 + 1) % 1;
     const a = hash(i + 3) * TAU;
     const d = 0.55 + hash(i + 7) * 0.35;
@@ -938,8 +939,8 @@ function eggLive(ctx: Ctx, t: number): void {
     ctx.lineWidth = 0.6;
     ctx.stroke();
   }
-  // a wisp off it now and then
-  const ph = (t / 3.2) % 1;
+  // a wisp off it now and then (twice a loop)
+  const ph = (t / (LOOP / 2)) % 1;
   ctx.strokeStyle = rgba('#ffffff', Math.sin(ph * Math.PI) * 0.35);
   ctx.lineWidth = 2;
   ctx.beginPath();

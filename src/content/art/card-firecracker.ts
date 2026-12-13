@@ -780,7 +780,7 @@ function bangFront(ctx: Ctx, k: number, x: number, y: number): void {
 
 /** The crab, scuttling in sideways from the right pushing the next firecracker into place. */
 function crab(ctx: Ctx, x: number, y: number, t: number): void {
-  const step = Math.sin(t * 40);
+  const step = Math.sin(t * w(40));
   groundShadow(ctx, x + 2, y + 6, 14, 3, 0.4, '#5a2a2a');
   // legs
   ctx.strokeStyle = '#c83a1a';

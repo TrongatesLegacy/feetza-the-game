@@ -343,7 +343,9 @@ function poleAt(t: number): number {
     return CATCH + over + jerk;
   }
   if (t < T.back) return lerp(CATCH, CATCH + 0.25, sstep(T.release, T.gone, t));
-  return lerp(CATCH + 0.25, READY, sstep(T.back, LOOP - 0.2, t));
+  // (back to the ready, swaying as it waits there: the loop's start)
+  const k = sstep(T.back, LOOP - 0.2, t);
+  return lerp(CATCH + 0.25, READY + Math.sin(t * w(2)) * 0.03, k);
 }
 
 /** The grip on the card, and the hoop's centre for a pole angle. */
@@ -383,7 +385,9 @@ function kidAt(t: number): { x: number; y: number; ang: number; inNet: boolean; 
  *  swing (or bulging with the Kid). */
 function net(ctx: Ctx, t: number, bulge: number): void {
   const a = poleAt(t);
-  const da = (poleAt(t + 0.03) - poleAt(t - 0.03)) / 0.06;
+  // (its swing's speed, round the loop's end)
+  const wrap = (x: number) => ((x % LOOP) + LOOP) % LOOP;
+  const da = (poleAt(wrap(t + 0.03)) - poleAt(wrap(t - 0.03))) / 0.06;
   const [gx, gy] = grip();
   const [hx, hy] = hoopAt(a);
   // the pole
@@ -488,7 +492,7 @@ function kid(ctx: Ctx, P: Parts, t: number): void {
     }
     ctx.restore();
   }
-  glowFast(ctx, k.x, k.y, 70, '#ffc820', k.inNet ? 0.45 + 0.25 * Math.sin(t * 40) : 0.4);
+  glowFast(ctx, k.x, k.y, 70, '#ffc820', k.inNet ? 0.45 + 0.25 * Math.sin(t * w(40)) : 0.4);
   ctx.save();
   ctx.translate(k.x, k.y);
   ctx.rotate(k.ang);
@@ -555,9 +559,10 @@ function life(ctx: Ctx, t: number): void {
   for (let i = 0; i < 4; i++) {
     const cx = [70, 480, 120, 520][i];
     const cy = [150, 140, 210, 200][i];
-    const a = t * w(2 + (i % 2)) + i;
-    const x = cx + Math.cos(a) * 26 + Math.sin(a * 2.3) * 8;
-    const y = cy + Math.sin(a * 1.4) * 14;
+    // (each wobble a whole number of times a loop)
+    const r = 2 + (i % 2);
+    const x = cx + Math.cos(t * w(r) + i) * 26 + Math.sin(t * w(r * 2.3) + i * 2.3) * 8;
+    const y = cy + Math.sin(t * w(r * 1.4) + i * 1.4) * 14;
     ctx.fillStyle = '#ffd020';
     ctx.beginPath();
     ctx.ellipse(x, y, 4.4, 3, 0, 0, TAU);
@@ -568,7 +573,7 @@ function life(ctx: Ctx, t: number): void {
     ctx.fillStyle = INK;
     ctx.fillRect(x - 1, y - 3, 1.6, 6);
     ctx.fillStyle = rgba('#ffffff', 0.7);
-    const fl = Math.sin(t * 60 + i) > 0 ? 1 : 0.6;
+    const fl = Math.sin(t * w(60) + i) > 0 ? 1 : 0.6;
     ctx.beginPath();
     ctx.ellipse(x - 1, y - 4, 3 * fl, 1.8, -0.4, 0, TAU);
     ctx.ellipse(x + 2, y - 4, 3 * fl, 1.8, 0.4, 0, TAU);

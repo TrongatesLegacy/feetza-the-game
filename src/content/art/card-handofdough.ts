@@ -79,8 +79,8 @@ function wheel(ctx: Ctx, t: number): void {
     ctx.lineTo(fx + Math.cos(a) * fr, fy + Math.sin(a) * fr);
   }
   ctx.stroke();
+  // (a gondola on every spoke: the wheel turns a spoke a loop, so any gap would jump along at the loop's end)
   for (let i = 0; i < 16; i++) {
-    if (i % 4 === 3) continue;
     const a = (i / 16) * TAU + rot + 0.1;
     const gx = fx + Math.cos(a) * fr;
     const gy = fy + Math.sin(a) * fr;
@@ -96,7 +96,8 @@ function wheel(ctx: Ctx, t: number): void {
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 32; i++) {
     const a = (i / 32) * TAU + rot;
-    const ch = 0.55 + 0.45 * Math.max(0, Math.sin(t * w(6) - i * 0.6));
+    // (the chase by where a lamp is, not which: the wheel carries each two lamps on a loop)
+    const ch = 0.55 + 0.45 * Math.max(0, Math.sin(t * w(6) - a * 3.06));
     glowFast(ctx, fx + Math.cos(a) * fr, fy + Math.sin(a) * fr, 5, '#ffe0a0', 0.55 * ch);
   }
   glowFast(ctx, fx, fy, 14, '#ffe0a0', 0.6);

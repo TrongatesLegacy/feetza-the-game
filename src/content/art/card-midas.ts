@@ -30,6 +30,8 @@ const TURN = 3;
 const LOOP = TURN * 3;
 const TAU = Math.PI * 2;
 const w = (rate: number) => loopRate(LOOP, rate);
+/** Whole cycles a loop, as cycles a second: for 0..1 phases that wrap at the loop. */
+const cyc = (rate: number) => Math.max(1, Math.round(rate * LOOP)) / LOOP;
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const sstep = (a: number, b: number, x: number) => {
   const t = sat((x - a) / (b - a));
@@ -1255,10 +1257,11 @@ function brush(ctx: Ctx, cx: number, t: number, side: number, swing: number): vo
   // flaps flung out past its edges by the spin, blurred
   for (let i = 0; i < 16; i++) {
     const y = BRUSH.top + 10 + ((i * 41) % (h - 24));
-    const ph = (t * w(2.6) * 0.5 + i * 0.61) % 1;
+    const ph = (t * cyc(1.4) + i * 0.61) % 1;
     for (const e of [-1, 1]) {
       const ex = x0 + e * R * 0.98;
-      ctx.fillStyle = rgba(i % 3 === 1 ? '#3a7ac8' : '#3ac8c4', 0.5 * (1 - ph));
+      // (swelling in from nothing as it's flung, so a new one never pops in)
+      ctx.fillStyle = rgba(i % 3 === 1 ? '#3a7ac8' : '#3ac8c4', 0.5 * (1 - ph) * Math.min(1, ph * 8));
       ctx.beginPath();
       ctx.ellipse(ex + e * (3 + ph * 8), y + ph * 3, 5 + ph * 6, 3, e * 0.2, 0, TAU);
       ctx.fill();
@@ -1279,7 +1282,7 @@ function brush(ctx: Ctx, cx: number, t: number, side: number, swing: number): vo
     const ph = ((t * w(1.3)) / TAU + i / 14) % 1;
     const y = BRUSH.top + 20 + ((i * 37) % (h - 40));
     const xx = x0 + side * -(R + ph * 40);
-    ctx.globalAlpha = 1 - ph;
+    ctx.globalAlpha = (1 - ph) * Math.min(1, ph * 8);
     ctx.fillRect(xx, y + ph * ph * 30, 3 - ph * 2, 1.2);
   }
   ctx.globalAlpha = 1;
@@ -1327,31 +1330,36 @@ function cascadeTex(): HTMLCanvasElement {
   const z = FOAM_Z;
   const w0 = Math.ceil(((CASCADE.X * 2) / z) + 10);
   const h0 = Math.ceil(py(FL, z) - py(CASCADE.top, z));
-  const [c, x] = makeCanvas(w0, h0 * 2);
+  // (one period painted wrapping round, then laid twice: the scroll comes round seamlessly)
+  const [tile, x] = makeCanvas(w0, h0);
   const r = rng(2203);
   const ropes = 5;
   for (let i = 0; i < ropes; i++) {
     const cx = 5 + ((i + 0.5) / ropes) * (w0 - 10);
     const rw = 4.5 + r() * 2.5;
-    for (let y = -6; y < h0 * 2 + 6; y += 2.5) {
-      // (the tile wraps: a lump near the top is drawn again past the foot)
+    for (let y = 0; y < h0; y += 2.5) {
       const rad = rw * (0.7 + r() * 0.5);
       const lx = cx + Math.sin(y * 0.15 + i) * 1.6 + (r() - 0.5) * 2;
-      const g = x.createRadialGradient(lx - rad * 0.3, y - rad * 0.35, rad * 0.1, lx, y, rad);
-      g.addColorStop(0, rgba('#ffffff', 0.9));
-      g.addColorStop(0.5, rgba('#e2f6f6', 0.8));
-      g.addColorStop(0.85, rgba('#94c4cc', 0.6));
-      g.addColorStop(1, rgba('#5a8a96', 0));
-      x.fillStyle = g;
-      x.beginPath();
-      x.arc(lx, y, rad, 0, TAU);
-      x.fill();
+      for (const ly of [y - h0, y, y + h0]) {
+        const g = x.createRadialGradient(lx - rad * 0.3, ly - rad * 0.35, rad * 0.1, lx, ly, rad);
+        g.addColorStop(0, rgba('#ffffff', 0.9));
+        g.addColorStop(0.5, rgba('#e2f6f6', 0.8));
+        g.addColorStop(0.85, rgba('#94c4cc', 0.6));
+        g.addColorStop(1, rgba('#5a8a96', 0));
+        x.fillStyle = g;
+        x.beginPath();
+        x.arc(lx, ly, rad, 0, TAU);
+        x.fill();
+      }
     }
   }
   // (a veil of spray between the ropes, thin)
   x.globalCompositeOperation = 'destination-over';
   x.fillStyle = rgba('#d8f4f4', 0.12);
-  x.fillRect(0, 0, w0, h0 * 2);
+  x.fillRect(0, 0, w0, h0);
+  const [c, x2] = makeCanvas(w0, h0 * 2);
+  x2.drawImage(tile, 0, 0);
+  x2.drawImage(tile, 0, h0);
   return (cascC.v = c);
 }
 
@@ -1590,11 +1598,12 @@ function drips(ctx: Ctx, t: number): void {
   ctx.globalAlpha = 1;
 }
 
-/** The sign's bulbs chasing along its foot, quicker when the gold one shows; the exit's signal; a tube that flickers. */
+/** The sign's bulbs chasing along its foot (gold when the gold one shows); the exit's signal; a tube that flickers. */
 function signLive(ctx: Ctx, t: number, gold: number): void {
   const b = SIGN;
   const n = 16;
-  const step = Math.floor(t * (6 + gold * 6));
+  // (a whole number of fours a loop, about six steps a second: the chase comes round where it started)
+  const step = Math.floor(t * (56 / LOOP));
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < n; i++) {

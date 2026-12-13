@@ -395,9 +395,9 @@ function cape(ctx: Ctx, t: number): void {
     const taunt = Math.sin(t * w(2)) * 10 * u;
     const hangX = x0 + wave * 0.6 + taunt;
     const hangY = len + Math.sin(u * Math.PI) * 6 + wave;
-    const flungX = x0 * 0.6 + c.side * (len * 0.95 + Math.sin(u * 4 + t * 20) * 6);
+    const flungX = x0 * 0.6 + c.side * (len * 0.95 + Math.sin(u * 4 + t * w(20)) * 6);
     // (flung out it billows: a belly of cloth sagging between the bar and its far corner)
-    const flungY = -6 + Math.sin(u * Math.PI) * 30 + u * 16 + Math.sin(u * 5 + t * 24) * 6;
+    const flungY = -6 + Math.sin(u * Math.PI) * 30 + u * 16 + Math.sin(u * 5 + t * w(24)) * 6;
     hem.push([lerp(hangX, flungX, c.whip), lerp(hangY, flungY, c.whip)]);
   }
   const path = (p: Ctx) => {
@@ -457,11 +457,13 @@ function steam(ctx: Ctx, b: ReturnType<typeof bullAt>, t: number): void {
       const dx = side * (BULL.w * 0.38 + ph * 70) + lean;
       const dy = -ph * 34 - ph * ph * 60;
       const rr = 9 + ph * 26;
-      ctx.fillStyle = rgba('#ffffff', 0.75 * amt * (1 - ph) ** 1.2);
+      // (each puff swells in from nothing at the toe, so a new one never pops in)
+      const born = Math.min(1, ph * 10);
+      ctx.fillStyle = rgba('#ffffff', 0.75 * amt * born * (1 - ph) ** 1.2);
       ctx.beginPath();
       ctx.arc(b.x + dx, y + dy, rr, 0, TAU);
       ctx.fill();
-      ctx.fillStyle = rgba('#d8d0e8', 0.35 * amt * (1 - ph));
+      ctx.fillStyle = rgba('#d8d0e8', 0.35 * amt * born * (1 - ph));
       ctx.beginPath();
       ctx.arc(b.x + dx + rr * 0.3, y + dy + rr * 0.3, rr * 0.7, 0, TAU);
       ctx.fill();

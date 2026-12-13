@@ -14,7 +14,7 @@
 // dies back into the embers; the heap settles.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
-import { embersLive } from '../../art/scene/cardLive';
+import { embersLive, loopRate } from '../../art/scene/cardLive';
 import { billows } from '../../art/scene/fx';
 import { SPLIT, glowAt, glowFast } from '../../art/scene/kit';
 import { fireWing } from '../../art/scene/divine';
@@ -31,6 +31,8 @@ import { cardCache } from '../../art/scene/cardCache';
 const C = cardCache('phoenix');
 
 const LOOP = 8;
+/** A rate (rad/s) moved to come round a whole number of times a loop. */
+const lr = (rate: number) => loopRate(LOOP, rate);
 /** Eye level: we're down in the ash, so the ground beyond the pit is at our eyes. */
 const EYE = 362;
 /** The heap of ash in the middle of the pit (its foot on the ash) and its size. */
@@ -328,9 +330,9 @@ function phoenix(ctx: Ctx, b: ReturnType<typeof birdAt>, puffs: HTMLCanvasElemen
   glowFast(ctx, x, y - 20 * s, 70 * s, '#ffe8a0', 0.4 + b.flash * 0.5);
   // its tail: billows of fire streaming down from it into the pit
   for (let i = 0; i < 9; i++) {
-    const u = (((t * 1.2 + i / 9) % 1) + 1) % 1;
+    const u = (((t * 1.25 + i / 9) % 1) + 1) % 1;
     const ty = y + 40 * s + u * (HEAP.y - y - 20 * s + 20);
-    const tx = x + Math.sin(i * 2.3 + t * 3) * 10 * (1 - u) * s;
+    const tx = x + Math.sin(i * 2.3 + t * lr(3)) * 10 * (1 - u) * s;
     const ts = (46 - u * 20) * s;
     ctx.globalAlpha = b.vis * (1 - u) * 0.7;
     ctx.drawImage(puffs[i % puffs.length], tx - ts / 2, ty - ts / 2, ts, ts);
@@ -400,8 +402,8 @@ function toesAlight(ctx: Ctx, f: Stander, k: number, t: number): void {
   glowFast(ctx, tx, ty - f.w * 0.15, f.w * 0.6, '#ff8a2a', 0.6 * k);
   ctx.restore();
   for (let i = 0; i < 4; i++) {
-    const fl = 0.75 + 0.25 * Math.sin(t * 17 + i * 2.1);
-    flameShape(ctx, tx + (i - 1.5) * f.w * 0.09, ty + 2, f.w * 0.09, f.w * 0.46 * k * fl, FIRE, Math.sin(t * 5 + i) * 0.2);
+    const fl = 0.75 + 0.25 * Math.sin(t * lr(17) + i * 2.1);
+    flameShape(ctx, tx + (i - 1.5) * f.w * 0.09, ty + 2, f.w * 0.09, f.w * 0.46 * k * fl, FIRE, Math.sin(t * lr(5) + i) * 0.2);
   }
 }
 

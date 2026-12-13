@@ -841,7 +841,9 @@ function activeCoil(ctx: Ctx, P: Parts, p: Pose): void {
       sq = 0.4 - p.fall * 0.1;
     }
     const fw = face.width * k;
-    ctx.drawImage(face, f.x - fw / 2, y + DISC * k * (1 - sq) - (fw * sq) / 2, fw, fw * sq);
+    // (as narrow across as the coil's others: seen a little from the left; the one that stepped into its place at the
+    // loop's end is drawn by coilPizza, so the loop comes round without a jump)
+    ctx.drawImage(face, f.x - (fw * 0.86) / 2, y + DISC * k * (1 - sq) - (fw * sq) / 2, fw * 0.86, fw * sq);
     if (p.fall <= 0) coilLoop(ctx, f.x, f.y, k, p.turn, 1);
   }
   ctx.restore();

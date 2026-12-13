@@ -533,11 +533,12 @@ function drawGiven(ctx: Ctx, t: number): void {
     ctx.translate(p.x, p.y);
     if (g.kind === 'menu') {
       const m = menuImg();
-      ctx.rotate(spin * 0.35);
+      // (a whole turn a loop, so it comes round where it started)
+      ctx.rotate(u * TAU + g.ph * 2.45);
       ctx.scale((Math.cos(spin) * p.s) / 2, p.s / 2);
       ctx.drawImage(m, -m.width / 2, -m.height / 2);
     } else if (g.kind === 'coin') {
-      coin(ctx, 0, 0, 24 * p.s, { turn: 0.3 + Math.abs(Math.sin(spin)) * 1.1, rot: spin * 0.4 });
+      coin(ctx, 0, 0, 24 * p.s, { turn: 0.3 + Math.abs(Math.sin(spin)) * 1.1, rot: u * TAU + g.ph * 2.8 });
     } else if (g.kind === 'banner') {
       const b = bannerImg();
       ctx.rotate(Math.sin(spin) * 0.3 - 0.15);
@@ -551,7 +552,8 @@ function drawGiven(ctx: Ctx, t: number): void {
       }
     } else {
       const f = goldFoot();
-      ctx.rotate(spin * 0.5);
+      // (rocked as it's carried, never turned over: a foot upside down reads as a fist; a whole rock a loop)
+      ctx.rotate(Math.sin(spin) * 0.5);
       drawLitFoot(ctx, f, { tilt: 0, sx: 1, sy: 1, lift: 0 }, 0, 24 * p.s, 56 * p.s, GOLD_W);
     }
     ctx.restore();

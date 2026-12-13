@@ -516,7 +516,7 @@ function pinata(ctx: Ctx, P: Parts, t: number): void {
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(PIN.x - 20, 0);
-    ctx.lineTo(PIN.x + Math.sin(t * 5) * 6, PIN.y - 50);
+    ctx.lineTo(PIN.x + Math.sin(t * w(5)) * 6, PIN.y - 50);
     ctx.stroke();
     return;
   }
@@ -698,7 +698,7 @@ function cards(ctx: Ctx, t: number): void {
     if (k > 0.98 && take === 0) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      glowFast(ctx, x, y, 24, '#b06aff', 0.3 + 0.15 * Math.sin(t * 12 + i));
+      glowFast(ctx, x, y, 24, '#b06aff', 0.3 + 0.15 * Math.sin(t * w(12) + i));
       ctx.restore();
     }
     if (take > 0 && take < 1) {

@@ -505,13 +505,13 @@ function drone(ctx: Ctx, P: Parts, t: number): void {
   // the rotors: blurred discs flickering
   for (const s of [-1, 1]) {
     const rx = s * DRONE.w * 0.5;
-    ctx.fillStyle = rgba('#c8d8e8', 0.22 + 0.1 * Math.sin(t * 50 + s));
+    ctx.fillStyle = rgba('#c8d8e8', 0.22 + 0.1 * Math.sin(t * w(50) + s));
     ctx.beginPath();
     ctx.ellipse(rx, -10, 22, 4, 0, 0, TAU);
     ctx.fill();
     ctx.strokeStyle = rgba('#ffffff', 0.5);
     ctx.lineWidth = 1;
-    const a = t * 40 * s;
+    const a = t * w(40) * s;
     ctx.beginPath();
     ctx.moveTo(rx + Math.cos(a) * 22, -10 + Math.sin(a) * 4);
     ctx.lineTo(rx - Math.cos(a) * 22, -10 - Math.sin(a) * 4);

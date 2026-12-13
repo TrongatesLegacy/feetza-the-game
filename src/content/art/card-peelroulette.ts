@@ -1039,7 +1039,7 @@ function scene(ctx: Ctx, t: number, far: boolean, near: boolean): void {
       const burst = sstep(T.win, T.win + 0.25, t) * (1 - sstep(T.win + 0.6, T.calm, t));
       glowFast(ctx, x, y, 80, '#fff0b0', 0.18 * burst);
       ctx.translate(x, y);
-      ctx.rotate(t * 0.6);
+      ctx.rotate(t * w(0.6));
       for (let i = 0; i < 10; i++) {
         ctx.rotate(TAU / 10);
         ctx.fillStyle = rgba('#fff4c8', 0.22 * burst);

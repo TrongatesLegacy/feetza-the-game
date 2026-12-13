@@ -9,6 +9,9 @@
 //   npm run cardloop -- dragon --once          paint once and exit (no watching)
 //   npm run cardloop -- sheet:kit --only flyer the kit's test sheet (src/devKitSheet.ts), only the panels whose labels
 //                                              start with these words (comma-separated)
+//   npm run cardloop -- sheet:loops --once [--only a,b]  the loop audit: every moving card's frames either side of its
+//                                              loop point, and a line a card flagging a jump there or a motion that
+//                                              isn't the same a whole loop later
 //
 // It starts one Vite (a port in 5600-5700, its own dependency cache in .cache/cardloop/vite) and one headless Chrome
 // (CDP in 9400-9800, never 9444), and they stay up for the session. The page (src/devCardLoop.ts) loads only the art
@@ -19,7 +22,7 @@
 //   <out>/<id>-<n>-crops.png    Your Toppings' strips and banner, the full-art rows (a phone's and a desktop's), a chip
 //
 // and prints the safe-band audit, the paint time (each piece), the memory against the budget and the loop check (how
-// much a frame changes across the loop point against mid-loop). <out> is .cache/cardloop/ (git-ignored) or --out. On a
+// much a frame changes across the loop point against mid-loop, and the same moment a loop later). <out> is .cache/cardloop/ (git-ignored) or --out. On a
 // save under src/ or public/art/ it reloads the page and writes the next numbered set. Options: --frames N (8 across the
 // loop), --at <seconds> (one live frame at full size: <id>-<n>-at.png), --only (a sheet's panels), --grid (sheet:stills: a 50-unit grid,
 // the focus and the list row's box over each), --out dir. Ctrl-C, SIGTERM or --stop shut Vite and Chrome down and remove Chrome's profile.

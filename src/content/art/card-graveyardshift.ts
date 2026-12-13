@@ -538,9 +538,12 @@ function watchAt(t: number): { x: number; y: number; tilt: number; peel: number;
   const home = sstep(7.5, LOOP, t);
   const x = lerp(lerp(a.x, b.x, k), WATCH.x, home);
   const y = lerp(lerp(a.y, b.y, k), WATCH.y, home) - hop * (1 - home);
-  const g = GRAVES[next[0]];
-  const target: [number, number] = [g.x, g.y - SKEL_W * g.s * 0.36];
-  const side = Math.sign(target[0] - x) || 1;
+  // (the grave he's after; on the walk home he turns to the loop's first, so the loop comes round without a jump)
+  const aim = (p: [number, number, number]): [number, number] => [GRAVES[p[0]].x, GRAVES[p[0]].y - SKEL_W * GRAVES[p[0]].s * 0.36];
+  const now = aim(next);
+  const first = aim(POPS[0]);
+  const target: [number, number] = [lerp(now[0], first[0], home), lerp(now[1], first[1], home)];
+  const side = lerp(Math.sign(now[0] - x) || 1, Math.sign(first[0] - WATCH.x) || 1, home);
   // the swing: 0 raised behind him, 1 down on the skeleton's head (a little past it, then back up)
   const dt = t - next[2];
   const swing = dt < -0.3 ? 0 : dt < 0 ? sstep(-0.3, 0, dt) ** 2 * 1.08 : 1.08 - sstep(0.05, 0.4, dt) * 1.08;

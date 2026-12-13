@@ -586,7 +586,8 @@ function hydra(ctx: Ctx, t: number, still = false): void {
     }
     // the smallest neck's bud: a short neck out of its middle, a small slice unfolding on it
     if (i === 4) {
-      const kb = sstep(T.bud0, T.bud1, t);
+      // (gone again while the neck's under the water, so it rises bare at the loop's start)
+      const kb = sstep(T.bud0, T.bud1, t) * (1 - sstep(T.duck1 - 0.05, T.rise, t));
       if (kb > 0) {
         const m = pts[6];
         const snap = Math.max(0, Math.sin(sat((t - T.snap - 0.2) / 0.7) * Math.PI));

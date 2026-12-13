@@ -642,7 +642,9 @@ export function dizzy(ctx: Ctx, x: number, y: number, rx: number, n = 3, phase =
     ctx.lineWidth = Math.max(0.8, s * 0.18);
     ctx.beginPath();
     for (let j = 0; j < 10; j++) {
-      const t = -Math.PI / 2 + a * 0.5 + (j * Math.PI) / 5;
+      // (each star turns 0.4 of the ring's turn: two points' worth a lap, so a ring that comes round a whole number of
+      // laps a loop brings its stars round exactly as they were)
+      const t = -Math.PI / 2 + a * 0.4 + (j * Math.PI) / 5;
       const rr = j % 2 ? s * 0.45 : s;
       ctx.lineTo(sx + Math.cos(t) * rr, sy + Math.sin(t) * rr);
     }

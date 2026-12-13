@@ -14,7 +14,7 @@
 // the eyes close; the ice cracks, they drop, hopping again.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
-import { fallingLive } from '../../art/scene/cardLive';
+import { fallingLive, loopRate } from '../../art/scene/cardLive';
 import { billows } from '../../art/scene/fx';
 import { SPLIT, glowFast } from '../../art/scene/kit';
 import { aurora, skyFill, stars } from '../../art/scene/sky';
@@ -29,6 +29,7 @@ import { cardCache } from '../../art/scene/cardCache';
 const C = cardCache('frostgiant');
 
 const LOOP = 9;
+const w = (rate: number) => loopRate(LOOP, rate);
 /** The fjord's far shore: the mountain stands on it, the ice runs from it to the card's foot. */
 const SHORE = 254;
 const GROUND: Ground = { horizon: 238, vx: 286, foot: H, w: W };
@@ -748,7 +749,7 @@ function front(ctx: Ctx, puffs: HTMLCanvasElement[], y: number, a: number, after
   const n = Math.ceil(W / (s * 0.4)) + 2;
   for (let i = 0; i < n; i++) {
     const x = -s * 0.4 + i * s * 0.4 + ((i * 37) % 11) * 0.8;
-    const roll = Math.sin(t * 6 + i * 1.7);
+    const roll = Math.sin(t * w(6) + i * 1.7);
     const ss = s * (0.85 + (0.35 * ((i * 13) % 7)) / 6);
     ctx.globalAlpha = a * (0.42 + 0.18 * roll);
     ctx.drawImage(puffs[i % puffs.length], x - ss / 2, y - ss * 0.8 + roll * s * 0.05, ss, ss * 0.8);
@@ -763,7 +764,7 @@ function front(ctx: Ctx, puffs: HTMLCanvasElement[], y: number, a: number, after
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 9; i++) {
     const x = (i * 71 + ((i * i * 13) % 37)) % W;
-    const tw = Math.max(0, Math.sin(t * 9 + i * 2.1));
+    const tw = Math.max(0, Math.sin(t * w(9) + i * 2.1));
     glowFast(ctx, x, y - s * 0.3 - ((i * 7) % 5) * s * 0.06, 2 + s * 0.04, '#ffffff', 0.6 * a * tw);
   }
   ctx.restore();
@@ -898,7 +899,7 @@ registerCardScene(FROSTGIANT_CARD, (k) => {
       const o = openAt(t);
       ctx.save();
       ctx.translate(...k.shift(0.75));
-      eyes(ctx, o, Math.sin(t * 23));
+      eyes(ctx, o, Math.sin(t * w(23)));
       // (snow sloughing off the brows as they open)
       const slough = sstep(T.open, T.opened + 0.4, t) * (1 - sstep(T.opened + 0.2, T.opened + 1.2, t));
       if (slough > 0) {
