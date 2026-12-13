@@ -863,7 +863,6 @@ function consoleLive(ctx: Ctx, P: Parts, t: number): void {
   ctx.translate(3, 4);
   ctx.rotate(a + Math.PI);
   ctx.globalAlpha = 0.45;
-  ctx.filter = 'none';
   ctx.globalCompositeOperation = 'multiply';
   ctx.drawImage(P.peel, -PEEL_HEAD.x * PEEL_S, -PEEL_HEAD.y * PEEL_S);
   ctx.restore();

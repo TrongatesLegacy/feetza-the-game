@@ -59,7 +59,7 @@ const CROWD = [
   { id: 'tina', x: 86, w: 32, dy: 0 },
   { id: 'sneaker', x: 134, w: 38, dy: 3 },
   { id: 'clara', x: 190, w: 30, dy: -2 },
-  { id: 'harold', x: 404, w: 38, dy: 4 },
+  { id: 'dad', x: 404, w: 38, dy: 4 },
   { id: 'flipflop', x: 452, w: 30, dy: -2 },
   { id: 'baby', x: 494, w: 34, dy: 1 },
   { id: 'tony', x: 540, w: 42, dy: 6 },
