@@ -759,7 +759,7 @@ function hit(ctx: Ctx, t: number): void {
     const s = 0.7 + 0.35 * sstep(0, 0.1, k) - 0.05 * sstep(0.1, 0.3, k);
     ctx.scale(s, s);
     ctx.globalAlpha = ck;
-    ctx.font = 'bold 32px sans-serif';
+    ctx.font = 'bold 36px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';

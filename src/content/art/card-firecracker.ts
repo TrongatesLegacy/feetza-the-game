@@ -480,7 +480,7 @@ function philAt(t: number): { lift: number; tilt: number; hot: boolean; breathe:
   const hot = t > B.bang - 0.02 && t < B.settle;
   if (t > B.bang && t < B.land) {
     const u = (t - B.bang) / (B.land - B.bang);
-    lift = 4 * u * (1 - u) * 104;
+    lift = 4 * u * (1 - u) * 122;
     tilt = Math.sin(u * TAU * 1.5) * 0.12;
   }
   const h = hamAt(t);

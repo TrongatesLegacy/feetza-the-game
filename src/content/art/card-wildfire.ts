@@ -519,7 +519,8 @@ function* partsSteps(): Generator<void, Parts> {
   const flames = [flameSprite(3), flameSprite(7), flameSprite(11)];
   yield;
   // the billows the fire and the smoke draw live, painted here a set a slice rather than on the first frame that needs
-  // them: the fire's colours (the jets' and the leaps'), the jets' smoke, the bank's three
+  // them: the fire's colours (the jets' and the leaps') and the smoke's three (the wisps' and the bank's; the jets draw
+  // none)
   for (const col of FIRE) {
     billows(col, false, BILLOWS);
     yield;

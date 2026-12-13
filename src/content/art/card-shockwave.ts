@@ -658,8 +658,9 @@ function peelAt(t: number): { x: number; y: number; a: number } {
   } else {
     const k = t - B.strike;
     const rebound = 34 * Math.sin(Math.min(k, 0.5) * Math.PI) * Math.exp(-k * 1.2);
-    const rest = 24 * sstep(0.4, 1.2, k);
-    off = Math.max(rebound, rest) + 46 * sstep(B.back0, LOOP, t);
+    // (it rests clear of the gong's face, then draws back off the edge to where the loop starts)
+    const rest = 46 * sstep(0.4, 1.2, k);
+    off = Math.max(rebound, rest) + 24 * sstep(B.back0, LOOP, t);
   }
   return { x: GONG.x - 26 - off * 1.5, y: GONG.y + 10 + off * 0.5, a: -0.5 - off * 0.006 };
 }
