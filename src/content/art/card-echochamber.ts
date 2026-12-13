@@ -35,7 +35,7 @@ const BOWL = { x: 280, y: 252, rx: 400, ry: 100 };
 const FLOOR = 246;
 /** The lap the board rides (an ellipse round the bowl, the air over the lip at its top), and its feet's widths far
  *  and near. */
-const LAP = { x: 270, y: 232, rx: 165, ry: 48 };
+const LAP = { x: 284, y: 232, rx: 132, ry: 46 };
 const AIR = 54;
 const FAR_W = 66;
 const NEAR_W = 80;
