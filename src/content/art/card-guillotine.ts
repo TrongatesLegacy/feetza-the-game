@@ -16,7 +16,7 @@ import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { dizzy } from '../../art/scene/fx';
 import { type R, castShadow, glowAt, glowFast, groundShadow, solid } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLegOn, drawLitFoot, legTop, litFootSteps } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { softly, surface } from '../../art/scene/paint';
 import { texture } from '../../art/scene/texture';
 import { twinkle } from '../../art/scene/treasure';
@@ -395,15 +395,20 @@ function tray(ctx: Ctx, r: R): void {
 
 // ——— the live parts ———
 
+/** The salon's lights on her: the ceiling's warm key from the top left, a rosy shade turning her far side, the ring
+ *  mirror's bulbs a bright rim down her right, the NAILS sign's teal kiss, the pink towel's bounce under her toes. */
 const SALON: FootLight = {
-  key: { from: [-0.6, -0.8], lit: '#fff4ec', shade: '#b07a9a' },
-  wash: '#fff2f4',
-  bounce: { col: '#ff9ac0', a: 0.3 },
+  key: { from: [-0.7, -0.6], lit: '#fff6ee', shade: '#7a3a62' },
+  wash: '#fff0f2',
+  bounce: { col: '#ff7ab0', a: 0.45, h: 0.3 },
   rims: [
-    { from: [0.9, -0.3], col: '#60f0e8', a: 0.5, w: 2.5 },
+    { from: [0.95, -0.2], col: '#ffffff', a: 1, w: 6 },
+    { from: [0.6, -0.8], col: '#50f0e8', a: 0.65, w: 4 },
     { from: [-0.9, -0.5], col: '#ffe8d0', a: 0.6, w: 2.5 },
   ],
 };
+/** Her leg's length: up out of the card. */
+const LEG_LEN = 160;
 
 interface Parts {
   /** The SNIP! burst, lettered once. */
@@ -411,6 +416,8 @@ interface Parts {
   rest: LitFoot;
   /** Gone (fainted): the toes slack and curled. */
   slack: LitFoot;
+  /** Her leg, round and lit. */
+  leg: HTMLCanvasElement;
 }
 const partsC = C.slot<Parts>();
 function* partsSteps(): Generator<void, Parts> {
@@ -419,7 +426,9 @@ function* partsSteps(): Generator<void, Parts> {
   yield;
   const slack = legTop(yield* litFootSteps('patty', pose({ curl: 0.85, wiggle: [-0.3, 0.2, -0.15, 0.25, -0.3] }), FOOT.w, { leg: 40, light: SALON, res: 0.8 }));
   yield;
-  return (partsC.v = { rest, slack, word: snipWord() });
+  const leg = shapedLeg(rest, LEG_LEN, { key: -1, lit: '#fff6ee', litA: 0.22, shade: '#7a3a5a', shadeA: 0.42, rim: { col: '#fff8f0', a: 0.6 }, calf: 0.1 });
+  yield;
+  return (partsC.v = { rest, slack, leg, word: snipWord() });
 }
 /** The SNIP! burst: a jagged white star with the word in it, magenta outlined. */
 function snipWord(): HTMLCanvasElement {
@@ -581,7 +590,31 @@ function longNail(ctx: Ctx, st: { tilt: number; sx: number; sy: number }, k: num
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(st.tilt + wob);
+  // its shadow on the toe under it, then the nail, then the cuticle's fold of skin over its root: grown out of the toe
+  ctx.fillStyle = rgba('#5a1a34', 0.35);
+  ctx.beginPath();
+  ctx.ellipse(16, 9, 20, 6, 0.05, 0, TAU);
+  ctx.fill();
   nailPiece(ctx, 0, lerp(CUT, 1, Math.max(0, k)));
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#e8987a';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(-1, -13);
+  ctx.quadraticCurveTo(-6, 0, -1, 13);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#fff0e0', 0.8);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-4, -10);
+  ctx.quadraticCurveTo(-8, 0, -4, 8);
+  ctx.stroke();
+  ctx.strokeStyle = rgba(INK, 0.8);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(2, -12);
+  ctx.quadraticCurveTo(-3, 0, 2, 12);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -932,12 +965,23 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
   const st = footAt(t);
   // the foot's shadow on the towel, its leg on up out of the card, the foot (slack while it's out)
   groundShadow(ctx, FOOT.x + 8, FOOT.y + 2, FOOT.w * 0.42, 6, 0.4, '#8a2a50');
-  drawLegOn(ctx, P.rest, st, FOOT.x, FOOT.y, FOOT.w);
+  drawLegColumn(ctx, P.rest, P.leg, st, FOOT.x, FOOT.y, FOOT.w, LEG_LEN);
   if (st.gone < 1) drawLitFoot(ctx, P.rest, st, FOOT.x, FOOT.y, FOOT.w);
   if (st.gone > 0) {
     ctx.globalAlpha = st.gone;
     drawLitFoot(ctx, P.slack, st, FOOT.x, FOOT.y, FOOT.w);
     ctx.globalAlpha = 1;
+  }
+  // the lotion's sheen on her instep, from the ceiling's key: the round of the foot
+  {
+    const [hx, hy] = onFoot(st, -34, -128);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(hx, hy);
+    ctx.rotate(-0.5);
+    ctx.scale(1, 0.55);
+    glowFast(ctx, 0, 0, 52, '#fff0e8', 0.24 * (1 - st.gone * 0.5));
+    ctx.restore();
   }
   const n = nailLen(t);
   longNail(ctx, st, n.k, n.wob);
