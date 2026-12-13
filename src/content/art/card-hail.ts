@@ -528,7 +528,7 @@ function ballSprites(): HTMLCanvasElement[] {
 /** A gumball at x, y (its centre), radius r; with its shadow on the floor at yf (none if yf < 0). */
 function ball(ctx: Ctx, spr: HTMLCanvasElement, x: number, y: number, r: number, a: number, yf: number): void {
   if (a <= 0.01) return;
-  if (yf > 0) {
+  if (yf > 0 && yf - (y + r) < 160) {
     const up = Math.max(0, yf - (y + r));
     const k = 1 / (1 + up / 40);
     ctx.fillStyle = rgba('#3a1020', 0.35 * a * k);

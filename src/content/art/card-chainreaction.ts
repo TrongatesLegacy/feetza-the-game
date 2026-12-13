@@ -661,14 +661,8 @@ function steam(ctx: Ctx, t: number): void {
     const x = 160 + i * 46 + Math.sin(ph * TAU + i) * 10;
     const y = 40 - ph * 60;
     const rr = 14 + ph * 26;
-    ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.14;
-    const g = ctx.createRadialGradient(x, y, 1, x, y, rr);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(1, rgba('#ffffff', 0));
-    ctx.fillStyle = g;
-    ctx.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+    glowFast(ctx, x, y, rr, '#ffffff', Math.sin(ph * Math.PI) * 0.14);
   }
-  ctx.globalAlpha = 1;
 }
 
 const lidC = C.slot<HTMLCanvasElement>();

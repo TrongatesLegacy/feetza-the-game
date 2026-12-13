@@ -1034,6 +1034,21 @@ function sparkles(ctx: Ctx, P: Parts, t: number): void {
   }
 }
 
+/** A flash's streak: a soft horizontal strip, white in its middle, fading to a cold blue at its ends, painted once
+ *  and stretched to size. */
+const stripC = C.slot<HTMLCanvasElement>();
+function flashStrip(): HTMLCanvasElement {
+  if (stripC.v) return stripC.v;
+  const [c, x] = makeCanvas(64, 1);
+  const g = x.createLinearGradient(0, 0, 64, 0);
+  g.addColorStop(0, rgba('#cfe0ff', 0));
+  g.addColorStop(0.5, '#ffffff');
+  g.addColorStop(1, rgba('#cfe0ff', 0));
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 1);
+  return (stripC.v = c);
+}
+
 /** The flashes: each a burst at its camera's flash gun (a white core, a cross of rays, a long streak across the lens),
  *  its gleam in the marble under it, and the whole night lit white for an instant. */
 function flashes(ctx: Ctx, t: number): void {
@@ -1048,24 +1063,22 @@ function flashes(ctx: Ctx, t: number): void {
     glowFast(ctx, fx, fy, (60 + f.big * 70) * s, '#dfe8ff', 0.55 * a);
     glowFast(ctx, fx, fy, (18 + f.big * 20) * s, '#ffffff', a);
     // the streak across, and the cross
+    const strip = flashStrip();
     for (const [len, th, al] of [
       [190 * f.big * s, 2.2 * s, 0.7],
       [60 * f.big * s, 1.4 * s, 0.9],
     ] as const) {
-      const g = ctx.createLinearGradient(fx - len, 0, fx + len, 0);
-      g.addColorStop(0, rgba('#cfe0ff', 0));
-      g.addColorStop(0.5, rgba('#ffffff', al * a));
-      g.addColorStop(1, rgba('#cfe0ff', 0));
-      ctx.fillStyle = g;
-      ctx.fillRect(fx - len, fy - th / 2, len * 2, th);
+      ctx.globalAlpha = al * a;
+      ctx.drawImage(strip, fx - len, fy - th / 2, len * 2, th);
     }
     const vl = 46 * f.big * s;
-    const vg = ctx.createLinearGradient(0, fy - vl, 0, fy + vl);
-    vg.addColorStop(0, rgba('#ffffff', 0));
-    vg.addColorStop(0.5, rgba('#ffffff', 0.8 * a));
-    vg.addColorStop(1, rgba('#ffffff', 0));
-    ctx.fillStyle = vg;
-    ctx.fillRect(fx - 1, fy - vl, 2, vl * 2);
+    ctx.globalAlpha = 0.8 * a;
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(strip, -vl, -1, vl * 2, 2);
+    ctx.restore();
+    ctx.globalAlpha = 1;
     // its gleam in the marble, straight down under it
     const c = PAPS[f.p];
     const gy = sy(c.z) + (sy(c.z) - fy) * 0.8;
