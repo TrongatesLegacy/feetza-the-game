@@ -30,7 +30,7 @@ import { backdropPack, dropBackdropsExcept, prefetchPack } from '../game/packs';
 import { bossAttached, bossPhased } from '../game/view/bosses/director';
 import { BossViews } from '../game/view/bosses';
 import '../game/view/bosses/fights';
-import { measureHudKeepOut } from '../game/hudKeepOut';
+import { afterLayout, measureHudKeepOut } from '../game/hudKeepOut';
 import { phaseCardFor } from '../game/phaseCards';
 import { eventsLook } from '../game/events';
 import { Foot } from '../game/Foot';
@@ -1406,7 +1406,9 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.keepOutT -= real;
     if (this.keepOutT <= 0) {
       this.keepOutT = 0.4;
-      measureHudKeepOut(this.game.canvas, ui.hud.root.querySelectorAll('.bl > button, .slam'));
+      // (read after the browser's own layout of the frame, never forcing one: src/game/hudKeepOut.ts's afterLayout)
+      const canvas = this.game.canvas;
+      afterLayout('hud', () => measureHudKeepOut(canvas, ui.hud.root.querySelectorAll('.bl > button, .slam')));
     }
     this.backdrop.update(real);
     contentFx.tick(this, real);

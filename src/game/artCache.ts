@@ -226,6 +226,54 @@ export function recordArt(key: string, canvases: HTMLCanvasElement[], data: unkn
 }
 export const artRecording = (): boolean => !!artRecorder;
 
+// ——— the encoder worker (src/game/artCacheWorker.ts) ———
+
+let encoder: Worker | null | undefined;
+let encodeSeq = 0;
+const encoding = new Map<number, (blobs: (Blob | null)[]) => void>();
+
+function encoderWorker(): Worker | null {
+  if (encoder !== undefined) return encoder;
+  try {
+    if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function' || typeof createImageBitmap !== 'function') return (encoder = null);
+    encoder = new Worker(new URL('./artCacheWorker.ts', import.meta.url), { type: 'module' });
+    encoder.onmessage = (e: MessageEvent<{ id: number; blobs: (Blob | null)[] }>) => {
+      encoding.get(e.data.id)?.(e.data.blobs);
+      encoding.delete(e.data.id);
+    };
+    // (a worker that fails: what it had misses the cache, and the rest encode on the main thread)
+    encoder.onerror = () => {
+      encoder = null;
+      for (const f of encoding.values()) f([]);
+      encoding.clear();
+    };
+  } catch {
+    encoder = null;
+  }
+  return encoder;
+}
+
+/**
+ * Canvases as PNGs, read back and encoded in the worker from snapshots (createImageBitmap: a copy on the GPU, no
+ * wait), so the main thread never blocks on a readback; on the main thread (`fallback`) without a worker.
+ */
+async function encodeOff(canvases: HTMLCanvasElement[], fallback: () => Promise<(Blob | null)[]>): Promise<(Blob | null)[]> {
+  const w = encoderWorker();
+  if (!w) return fallback();
+  let bitmaps: ImageBitmap[];
+  try {
+    bitmaps = await Promise.all(canvases.map((c) => createImageBitmap(c)));
+  } catch {
+    return fallback();
+  }
+  const blobs = await new Promise<(Blob | null)[]>((res) => {
+    const id = ++encodeSeq;
+    encoding.set(id, res);
+    w.postMessage({ id, bitmaps }, bitmaps);
+  });
+  return canvases.map((_, i) => blobs[i] ?? null);
+}
+
 const writes: (() => Promise<void>)[] = [];
 let writing = false;
 
@@ -252,10 +300,11 @@ export function writeArt(key: string, canvases: HTMLCanvasElement[], data: unkno
     }),
   );
   const now = later ? null : capture();
+  // (`later`: read and encoded off the main thread, from snapshots taken in idle time: encodeOff)
   const dims = canvases.map((c) => [c.width, c.height] as [number, number]);
   writes.push(async () => {
     const db = await dbp;
-    const bs = await (now ?? capture());
+    const bs = await (now ?? encodeOff(canvases, capture));
     if (!db || bs.some((b) => !b)) return;
     const meta: CacheMeta = { key, v, t: Date.now(), bytes: bs.reduce((n, b) => n + b!.size, 0), dims, data };
     const tx = db.transaction([META, BLOBS], 'readwrite');

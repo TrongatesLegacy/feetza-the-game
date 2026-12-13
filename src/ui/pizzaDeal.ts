@@ -8,6 +8,7 @@
 // motion is in style.css (.pzd-*); reduced motion keeps the light and the sound, without the flip or the burst.
 import type { PizzaRarity } from '../data/pizzaRarity';
 import { RARITY_DEFS, Rarity } from '../data/rarity';
+import { afterLayout } from '../game/hudKeepOut';
 import { audio } from '../systems/audio';
 import { crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
@@ -70,7 +71,8 @@ export function dealCard(card: HTMLElement, r: PizzaRarity, id: string, order: n
     else {
       audio.sfx('sfx_tierrise', { volume: 0.6, throttle: 120 });
       // the sparkles burst as the card lands face up
-      setTimeout(() => card.isConnected && tierBurst((card.querySelector('.offer-pic') ?? card).getBoundingClientRect(), r, 14, 1.3), 260);
+      // (its place read after the frame's layout, not forcing one: afterLayout)
+      setTimeout(() => afterLayout(`deal:${id}:${order}`, () => card.isConnected && tierBurst((card.querySelector('.offer-pic') ?? card).getBoundingClientRect(), r, 14, 1.3)), 260);
     }
   }, delay);
 }

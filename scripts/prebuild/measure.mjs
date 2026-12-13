@@ -36,6 +36,9 @@ const { vite, url } = await startVite({ cacheDir: arg('cache-dir') ? resolve(arg
 const PAGE_HELPERS = `
   window.__lt = window.__lt || [];
   if (!window.__ltObs) { window.__ltObs = new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push([e.startTime, e.duration]); }); window.__ltObs.observe({ type: 'longtask', buffered: true }); }
+  // the long animation frames (what a long frame spent its time on: its scripts, by source, and its style and layout)
+  window.__loaf = window.__loaf || [];
+  if (!window.__loafObs && PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')) { window.__loafObs = new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__loaf.push({ t: e.startTime, d: e.duration, layout: e.startTime + e.duration - (e.styleAndLayoutStart || e.startTime + e.duration), blocking: e.blockingDuration, scripts: e.scripts.map((s) => ({ d: Math.round(s.duration), forced: Math.round(s.forcedStyleAndLayoutDuration), what: (s.invoker || s.invokerType) + ' ' + (s.sourceFunctionName || '') + ' ' + String(s.sourceURL).split('/src/').pop().split('?')[0] })).filter((s) => s.d >= 4) }); }); window.__loafObs.observe({ type: 'long-animation-frame', buffered: true }); }
   window.__ltSum = (a, b) => Math.round(window.__lt.filter(([t]) => t >= a && t <= b).reduce((n, [, d]) => n + d, 0));
 `;
 
@@ -110,7 +113,7 @@ for (const mode of modes) {
       const slices = F.cartGoLive ? await F.cartGoLive() : [];
       // (profiling: the memory is measured after the profile stops, so its painting stays out of the shop's 3 s)
       const noMem = new URLSearchParams(location.search).has('noCardArt') || ${argv.includes('--profile')};
-      return { renderMs, ms, lt, liveMs, lt3, ltMax, ltCount: inWin.length, longTasks: inWin.map(([t, d]) => [Math.round(t - t0), Math.round(d)]), slices, cards: ids.length, memory: noMem ? [] : await F.cardArtMemory() };`, 120_000);
+      return { renderMs, ms, lt, liveMs, lt3, ltMax, ltCount: inWin.length, longTasks: inWin.map(([t, d]) => [Math.round(t - t0), Math.round(d)]), loaf: window.__loaf.filter((e) => e.t >= t0 && e.t <= t0 + 3000 && e.blocking > 0).map((e) => ({ ...e, t: Math.round(e.t - t0), d: Math.round(e.d), layout: Math.round(e.layout) })), slices, cards: ids.length, memory: noMem ? [] : await F.cardArtMemory() };`, 120_000);
     if (steps.has('cards') && argv.includes('--profile')) {
       const { profile } = (await tab.send('Profiler.stop')).result;
       const self = new Map();
@@ -140,6 +143,20 @@ for (const mode of modes) {
         owner.set(id, o);
         return o;
       };
+      // who forces a layout: the time in getBoundingClientRect by its caller (a read with the page's layout dirty pays
+      // for the layout there)
+      const rectBy = new Map();
+      for (const [id, d] of dt) {
+        const n = byId.get(id);
+        if (n.callFrame.functionName !== 'getBoundingClientRect' || d <= 0 || !parent.has(id)) continue;
+        const cf = byId.get(parent.get(id)).callFrame;
+        const k = `${cf.functionName || '(anon)'} ${cf.url.replace(/^.*\/src\//, 'src/').replace(/\?.*$/, '')}:${cf.lineNumber + 1}`;
+        rectBy.set(k, (rectBy.get(k) ?? 0) + d);
+      }
+      if (rectBy.size) {
+        console.log("[profile] the shop's 3 s, getBoundingClientRect by its caller:");
+        for (const [k, v] of [...rectBy].sort((a, b) => b[1] - a[1]).slice(0, 10)) console.log(`  ${v.toFixed(1).padStart(7)} ms  ${k}`);
+      }
       const files = new Map();
       for (const [id, d] of dt) {
         const o = ownerOf(id);
@@ -157,6 +174,7 @@ for (const mode of modes) {
       const by = {};
       for (const x of cards.slices) (by[x.id] ??= []).push(`${x.what} ${x.ms}`);
       for (const [id, l] of Object.entries(by)) console.log(`[cards] ${mode}: ${id} going live: ${l.join(', ')} ms`);
+      for (const e of cards.loaf ?? []) console.log(`[cards] ${mode}: a long frame at ${e.t} ms, ${e.d} ms (style and layout ${e.layout} ms): ${e.scripts.map((x) => `${x.what} ${x.d}${x.forced ? ` (forced layout ${x.forced})` : ''}`).join('; ')}`);
       if (cards.longTasks?.length) console.log(`[cards] ${mode}: long tasks (ms after the deal, ms long): ${cards.longTasks.map(([a, d]) => `${a}+${d}`).join(', ')}`);
       console.log(`[cards] ${mode}: the shop drawn in ${cards.renderMs} ms, its art all on screen in ${cards.ms} ms (long tasks ${cards.lt} ms), live in ${cards.liveMs ?? '?'} ms; over its first 3 s ${cards.ltCount} long tasks, ${cards.lt3} ms, the longest ${cards.ltMax} ms`);
     }

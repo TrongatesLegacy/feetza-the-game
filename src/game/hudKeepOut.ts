@@ -15,6 +15,23 @@ export interface KeepOut {
 /** The buttons' boxes in game space, and a count that changes whenever they do. */
 export const hudKeepOut: { rects: KeepOut[]; version: number } = { rects: [], version: 0 };
 
+/**
+ * Run `fn` just after the browser has laid out and painted its next frame, when a layout read costs nothing: nothing
+ * is dirty then. A read inside a frame's update instead forces the layout of whatever the page changed in it (the shop
+ * freshly built after the deal: 50–100 ms in one long task, Epic run 10's profile). One call pending at a time per key.
+ */
+const pending = new Set<string>();
+export function afterLayout(key: string, fn: () => void): void {
+  if (pending.has(key)) return;
+  pending.add(key);
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      pending.delete(key);
+      fn();
+    }, 0),
+  );
+}
+
 /** Measure the buttons (page pixels → game space). Hidden ones (the HUD in the shop or a menu) take no room. */
 export function measureHudKeepOut(canvas: HTMLCanvasElement, els: Iterable<Element>): void {
   const cr = canvas.getBoundingClientRect();
