@@ -860,14 +860,26 @@ export function fireTrail(ctx: Ctx, r: R, x: number, y: number, w: number, ang: 
   c.width = 0;
 }
 
-/** Billows of fire or smoke: soft blots with ragged, curling edges (four shapes, 96 px). The shapes are painted once
- *  (white, their alpha the blot) and tinted per colour, which is cheap; `col` is a '#rrggbb'. */
-const billowMasks = new Map<boolean, HTMLCanvasElement[]>();
-const billowSets = new Map<string, HTMLCanvasElement[]>();
-function billowMask(smoke: boolean): HTMLCanvasElement[] {
-  const got = billowMasks.get(smoke);
+/** Billows of fire or smoke: soft blots with ragged, curling edges (four shapes, 96 px by default). The shapes are
+ *  painted once (white, their alpha the blot) and tinted per colour, which is cheap; `col` is a '#rrggbb'.
+ *
+ *  By default they're kept in fx's own module caches, shared by every painter (backdrops, flyers, cards painted once).
+ *  A card whose live code draws many of them passes its own `BillowCache` (`cardCache(id).map()`) and a smaller `size`:
+ *  then they're its own, counted in its memory budget and let go with its caches (Wildfire). */
+export type BillowCache = Map<string, HTMLCanvasElement[]>;
+export interface BillowOpts {
+  /** Where the masks and the tinted sets are kept (default fx's own). */
+  cache?: BillowCache;
+  /** Their size in px (default 96; a card's live billows at a texel a unit need less). */
+  size?: number;
+}
+const billowsOwn: BillowCache = new Map();
+function billowMask(smoke: boolean, o: BillowOpts = {}): HTMLCanvasElement[] {
+  const S = o.size ?? 96;
+  const cache = o.cache ?? billowsOwn;
+  const key = `mask|${smoke}|${S}`;
+  const got = cache.get(key);
   if (got) return got;
-  const S = 96;
   const set = [0, 1, 2, 3].map((v) => {
     const [c, g] = makeCanvas(S, S);
     const img = g.createImageData(S, S);
@@ -880,21 +892,22 @@ function billowMask(smoke: boolean): HTMLCanvasElement[] {
         const n = fbm(dx * 2.4 + v * 7.3, dy * 2.4 - v * 3.1, 4, 11 + v);
         const e = 1 - Math.min(1, Math.max(0, (r + (n - 0.5) * (smoke ? 0.5 : 1.0) - 0.25) / 0.7));
         const a = smoke ? e * e * (3 - 2 * e) : e ** 1.8 * Math.max(0, Math.min(1, 0.2 + (n - 0.35) * 2.2));
-        const o = (j * S + i) * 4;
-        img.data[o] = img.data[o + 1] = img.data[o + 2] = 255;
-        img.data[o + 3] = Math.min(255, a * 255);
+        const o2 = (j * S + i) * 4;
+        img.data[o2] = img.data[o2 + 1] = img.data[o2 + 2] = 255;
+        img.data[o2 + 3] = Math.min(255, a * 255);
       }
     g.putImageData(img, 0, 0);
     return c;
   });
-  billowMasks.set(smoke, set);
+  cache.set(key, set);
   return set;
 }
-export function billows(col: string, smoke = false): HTMLCanvasElement[] {
-  const key = `${col}|${smoke}`;
-  const got = billowSets.get(key);
+export function billows(col: string, smoke = false, o: BillowOpts = {}): HTMLCanvasElement[] {
+  const cache = o.cache ?? billowsOwn;
+  const key = `${col}|${smoke}|${o.size ?? 96}`;
+  const got = cache.get(key);
   if (got) return got;
-  const set = billowMask(smoke).map((m) => {
+  const set = billowMask(smoke, o).map((m) => {
     const [c, g] = makeCanvas(m.width, m.height);
     g.drawImage(m, 0, 0);
     g.globalCompositeOperation = 'source-in';
@@ -902,12 +915,14 @@ export function billows(col: string, smoke = false): HTMLCanvasElement[] {
     g.fillRect(0, 0, m.width, m.height);
     return c;
   });
-  billowSets.set(key, set);
+  cache.set(key, set);
   return set;
 }
 /** Each palette's billow sets, looked up once per palette (a live jet passes the same array every frame). */
 const paletteSets = new WeakMap<readonly string[], HTMLCanvasElement[][]>();
-const setsOf = (cols: readonly string[]) => {
+const setsOf = (cols: readonly string[], o: BillowOpts) => {
+  // (a card's own cache: looked up in it each time, so its sets go when it lets them go)
+  if (o.cache) return cols.map((c) => billows(c, false, o));
   let s = paletteSets.get(cols);
   if (!s) paletteSets.set(cols, (s = cols.map((c) => billows(c))));
   return s;
@@ -932,6 +947,8 @@ export interface FireJetOpts {
   /** How far its far end rises as it goes (units; the heat lifting it). */
   rise?: number;
   seed?: number;
+  /** Its billows from a card's own cache and at its size (`billows`). */
+  billows?: BillowOpts;
 }
 
 const JET_COLS = ['#fffbe8', '#ffe8a0', '#ffc04a', '#ff8a24', '#f0501a', '#b8240e'];
@@ -965,7 +982,7 @@ export function fireJet(ctx: Ctx, x: number, y: number, ang: number, len: number
   // smoke first (the fire lights over it): dark billows off the far half, swelling as they go
   const sm = o.smoke ?? 0;
   if (sm > 0) {
-    const set = billows('#1c1012', true);
+    const set = billows('#1c1012', true, o.billows);
     for (let i = 0; i < n; i += 2) {
       const p = (i / n + ph + 0.37) % 1;
       if (p < 0.4) continue;
@@ -982,7 +999,7 @@ export function fireJet(ctx: Ctx, x: number, y: number, ang: number, len: number
     }
   }
   ctx.globalCompositeOperation = 'lighter';
-  const sets = setsOf(cols);
+  const sets = setsOf(cols, o.billows ?? {});
   const band = (heat: number, r: number, q: { px: number; py: number; rot: number; s: number }, a: number, k: number) => {
     // (between two of its colours, each at its share, so a billow cools smoothly as it goes)
     const f = Math.max(0, Math.min(cols.length - 1.0001, heat * (cols.length - 1)));

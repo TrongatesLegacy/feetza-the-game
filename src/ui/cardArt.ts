@@ -729,11 +729,22 @@ export function cartSetTilt(x: number, y: number): void {
 
 /** Dev: each frame cartFrames stepped (its live code's update and a draw at the element's size), in ms. */
 const frameMs: number[] = [];
-/** Dev: what cartFrames' frames cost so far (the first, the average and the longest, ms), and clear it. */
-export function cartFrameStats(): { first: number; avg: number; max: number; n: number } {
+/** Dev: the images each of those frames drew (drawImage calls: a live layer's cost on a phone showing several cards). */
+const frameDraws: number[] = [];
+/** Dev: what cartFrames' frames cost so far (the first, the average and the longest, ms; the images drawn a frame, on
+ *  average and at the most), and clear it. */
+export function cartFrameStats(): { first: number; avg: number; max: number; n: number; draws: number; drawsMax: number } {
   const n = frameMs.length;
-  const out = { first: frameMs[0] ?? 0, avg: n ? frameMs.reduce((a, b) => a + b, 0) / n : 0, max: n ? Math.max(...frameMs) : 0, n };
+  const out = {
+    first: frameMs[0] ?? 0,
+    avg: n ? frameMs.reduce((a, b) => a + b, 0) / n : 0,
+    max: n ? Math.max(...frameMs) : 0,
+    n,
+    draws: n ? frameDraws.reduce((a, b) => a + b, 0) / n : 0,
+    drawsMax: n ? Math.max(...frameDraws) : 0,
+  };
   frameMs.length = 0;
+  frameDraws.length = 0;
   return out;
 }
 
@@ -758,9 +769,22 @@ export function cartFrames(el: HTMLElement, times: number[], o: { from?: number;
       // real-time: a dev timing of the live code's frame
       const t0 = performance.now();
       const hooks = s.hooks;
-      asCard(s.id, () => hooks.update(d, t));
-      draw(s);
+      // (the images it draws: drawImage counted for this frame only)
+      const proto = CanvasRenderingContext2D.prototype;
+      const real = proto.drawImage;
+      let draws = 0;
+      proto.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]) {
+        draws++;
+        return (real as (...x: unknown[]) => void).apply(this, a);
+      } as typeof real;
+      try {
+        asCard(s.id, () => hooks.update(d, t));
+        draw(s);
+      } finally {
+        proto.drawImage = real;
+      }
       frameMs.push(performance.now() - t0);
+      frameDraws.push(draws);
     }
     s.live = true;
     draw(s);

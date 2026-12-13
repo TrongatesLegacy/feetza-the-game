@@ -24,6 +24,11 @@ import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
 const C = cardCache('wildfire');
+/** The fire's and the smoke's billows: Wildfire's own, not fx's shared ones (counted in its budget and let go with its
+ *  caches), small (a live billow needs no more than a texel a unit), the fire in four colours. */
+const BILLOWS = { cache: C.map<string, HTMLCanvasElement[]>(), size: 48 };
+const SMOKES = { cache: BILLOWS.cache, size: 32 };
+const FIRE = ['#fffbe8', '#ffd070', '#ff8a2a', '#c8300e'];
 
 const W = 560;
 const H = 300;
@@ -513,14 +518,16 @@ function* partsSteps(): Generator<void, Parts> {
   }
   const flames = [flameSprite(3), flameSprite(7), flameSprite(11)];
   yield;
-  // the billows the fire and the smoke draw live (fx's own caches), painted here a set a slice rather than on the first
-  // frame that needs them
-  for (const [col, smoke] of [['#ff8a2a', false], ['#ffe08a', false], ['#3a3040', true], ['#a8583a', true], ['#8a8098', true]] as const) {
-    billows(col, smoke);
+  // the billows the fire and the smoke draw live, painted here a set a slice rather than on the first frame that needs
+  // them: the fire's colours (the jets' and the leaps'), the jets' smoke, the bank's three
+  for (const col of FIRE) {
+    billows(col, false, BILLOWS);
     yield;
   }
-  // (and the jet's flame colours and its smoke, by drawing one jet where nobody sees it)
-  fireJet(makeCanvas(2, 2)[1], 1, 1, 0, 1, 1, 1, 0.5, { n: 2, smoke: 0.6 });
+  for (const col of ['#3a3040', '#a8583a', '#8a8098']) {
+    billows(col, true, SMOKES);
+    yield;
+  }
   return (partsC.v = { feet, flames });
 }
 function partsAt(): Parts {
@@ -545,8 +552,8 @@ function leaps(ctx: Ctx, t: number): void {
     const cx = (ax + bx) / 2;
     const cy = Math.min(ay, by) - 46;
     // a tongue of fire arcing over: billows along the arc up to its head
-    const set = billows('#ff8a2a');
-    const hot = billows('#ffe08a');
+    const set = billows(FIRE[2], false, BILLOWS);
+    const hot = billows(FIRE[1], false, BILLOWS);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const n = 14;
@@ -635,7 +642,7 @@ function fire(ctx: Ctx, P: Parts, m: Match, t: number, i: number): void {
   // the flame
   if (m.row === 0) {
     glowFast(ctx, m.x, cy - sw * 1.6, sw * 2.6, '#ffd070', 0.5 * b.flame);
-    fireJet(ctx, m.x, cy - hh * 0.1, -Math.PI / 2 + Math.sin(t * w(2) + i) * 0.1, sw * 5.2 * (0.88 + 0.12 * Math.sin(t * w(7) + i)), sw * 2.3, sw * 0.7, ((t / LOOP) * 4 + i * 0.27) % 1, { n: 16, a: b.flame, smoke: 0.6, rise: 6, seed: 5 + i });
+    fireJet(ctx, m.x, cy - hh * 0.1, -Math.PI / 2 + Math.sin(t * w(2) + i) * 0.1, sw * 5.2 * (0.88 + 0.12 * Math.sin(t * w(7) + i)), sw * 2.3, sw * 0.7, ((t / LOOP) * 4 + i * 0.27) % 1, { n: 9, cols: FIRE, a: b.flame * 1.15, rise: 6, seed: 5 + i, billows: BILLOWS });
   } else {
     const spr = P.flames[i % 3];
     const fh = sw * (m.row === 1 ? 5.6 : 5) * (0.85 + 0.15 * Math.sin(t * w(8) + i * 2.3)) * b.flame;
@@ -679,9 +686,11 @@ function sparkRain(ctx: Ctx, t: number): void {
     const x = lerp(m.x, gx, ph);
     const y = lerp(m.y - m.h, gy, ph * ph);
     if (ph < 0.92) {
+      // (a hot fleck with a softer halo round it: two rects, no glow image a spark)
+      ctx.fillStyle = rgba('#ff8a2a', 0.35 * b.flame);
+      ctx.fillRect(x - 2, y - 2, 4, 4);
       ctx.fillStyle = rgba('#ffd27a', 0.9 * b.flame);
       ctx.fillRect(x - 1, y - 1, 2, 2);
-      glowFast(ctx, x, y, 4, '#ff8a2a', 0.4 * b.flame);
     } else glowFast(ctx, gx, gy, 10, '#ffb04a', ((1 - ph) / 0.08) * 0.7 * b.flame);
   }
   ctx.restore();
@@ -691,7 +700,7 @@ function sparkRain(ctx: Ctx, t: number): void {
 function embers(ctx: Ctx, t: number): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 28; i++) {
     const m = MATCHES[i % MATCHES.length];
     const b = burnAt(m, t);
     if (!b.lit || b.flame < 0.05) continue;
@@ -700,7 +709,11 @@ function embers(ctx: Ctx, t: number): void {
     const x = m.x + (hash(i + 3) - 0.5) * sw * 3 + Math.sin(ph * 9 + i) * 8 + ph * 30;
     const y = m.y - m.h - ph * (60 + hash(i + 5) * 60);
     const a = (1 - ph) * b.flame * (0.7 + 0.3 * Math.sin(t * 20 + i));
-    glowFast(ctx, x, y, 3.5, '#ff9a2a', 0.5 * a);
+    if (i % 2) glowFast(ctx, x, y, 3.5, '#ff9a2a', 0.5 * a);
+    else {
+      ctx.fillStyle = rgba('#ff9a2a', 0.3 * a);
+      ctx.fillRect(x - 1.6, y - 1.6, 3.2, 3.2);
+    }
     ctx.fillStyle = rgba('#fff2b0', 0.9 * a);
     ctx.fillRect(x - 0.7, y - 0.7, 1.4, 1.4);
   }
@@ -809,13 +822,13 @@ function feet(ctx: Ctx, P: Parts, t: number): void {
         const u = (j - 1.5) / 1.5;
         const tx = s.x + u * FOOT_W * 0.34 + Math.sin(s.tilt) * 12;
         const fh = (40 + hash(i * 5 + j) * 22) * (0.75 + 0.25 * Math.sin(t * w(12) + j * 1.9 + i)) * s.burn;
-        glowFast(ctx, tx, y + 2, 11, '#ffb04a', 0.55 * s.burn);
         const fw = fh * (0.55 + 0.08 * Math.sin(t * w(9) + j));
         ctx.drawImage(P.flames[(i + j) % 3], tx - fw / 2, y - fh + 10 + Math.abs(u) * 6, fw, fh);
       }
       // their light on the floor under them
       glowFast(ctx, s.x, SOLE + 4, FOOT_W * 0.9, '#ff6a20', 0.3 * s.burn * (1 - s.lift / 120));
       glowFast(ctx, s.x, y - 4, FOOT_W * 0.55, '#ff7a2a', 0.35 * s.burn);
+      glowFast(ctx, s.x, y + 2, FOOT_W * 0.42, '#ffb04a', 0.5 * s.burn);
       ctx.restore();
     }
   }
@@ -824,8 +837,8 @@ function feet(ctx: Ctx, P: Parts, t: number): void {
 /** Smoke: wisps off the burning heads all along, and the bank that rolls over the treetops at the end. */
 function smoke(ctx: Ctx, t: number): void {
   const env = sstep(SMOKE.in0, SMOKE.in1, t) * (1 - sstep(SMOKE.out0, SMOKE.out1, t));
-  const set = billows('#3a3040', true);
-  const lit = billows('#a8583a', true);
+  const set = billows('#3a3040', true, SMOKES);
+  const lit = billows('#a8583a', true, SMOKES);
   ctx.save();
   // the bank: big billows rolling in from the left over the top of the forest, lit from below by the dying fire
   if (env > 0.01) {
@@ -837,11 +850,11 @@ function smoke(ctx: Ctx, t: number): void {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, 170);
     const roll = sstep(SMOKE.in0, SMOKE.out1, t);
-    const top = billows('#8a8098', true);
-    for (let j = 0; j < 26; j++) {
-      const x = -60 + (j % 9) * 76 + hash(j) * 40 + roll * 90;
-      const y = 14 + Math.floor(j / 9) * 46 + hash(j + 9) * 20 - roll * 14;
-      const rr = 46 + hash(j + 4) * 34;
+    const top = billows('#8a8098', true, SMOKES);
+    for (let j = 0; j < 18; j++) {
+      const x = -60 + (j % 6) * 114 + hash(j) * 50 + roll * 90;
+      const y = 14 + Math.floor(j / 6) * 46 + hash(j + 9) * 20 - roll * 14;
+      const rr = 58 + hash(j + 4) * 40;
       ctx.globalAlpha = Math.min(1, env * 1.25);
       ctx.drawImage(set[j % 4], x - rr, y - rr, rr * 2, rr * 2);
       // a cool lit top (the moon over the smoke) and the fire's last light on the underside

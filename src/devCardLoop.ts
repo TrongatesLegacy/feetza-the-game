@@ -221,7 +221,7 @@ async function run(): Promise<Record<string, unknown>> {
     const shots = cartFrames(big, all, { dt: DT });
     const fs = cartFrameStats();
     const prep = going.filter((x) => x.what === 'prepare');
-    liveLine = `going live: make ${going.find((x) => x.what === 'make')?.ms ?? 0} ms, prepare ${prep.length} slices (${Math.round(prep.reduce((n, x) => n + x.ms, 0))} ms, the longest ${Math.max(0, ...prep.map((x) => x.ms))}); a frame at full size: the first ${fs.first.toFixed(1)} ms, then ${fs.avg.toFixed(1)} on average, the longest ${fs.max.toFixed(1)} (${fs.n} frames)`;
+    liveLine = `going live: make ${going.find((x) => x.what === 'make')?.ms ?? 0} ms, prepare ${prep.length} slices (${Math.round(prep.reduce((n, x) => n + x.ms, 0))} ms, the longest ${Math.max(0, ...prep.map((x) => x.ms))}); a frame at full size: the first ${fs.first.toFixed(1)} ms, then ${fs.avg.toFixed(1)} on average, the longest ${fs.max.toFixed(1)} (${fs.n} frames); images drawn a frame ${Math.round(fs.draws)} on average, ${fs.drawsMax} at the most`;
     const at = (t: number) => shots[all.indexOf(t)];
     const wrap = delta(at(L - DT), at(L));
     const midD = delta(at(mid - DT), at(mid));
