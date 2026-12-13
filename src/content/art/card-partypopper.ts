@@ -974,10 +974,11 @@ function bonfire(ctx: Ctx, t: number): void {
 }
 
 /** The fairy lights: warm bulbs along the wire, each breathing on its own, all flashing with the pop. */
+const BULBS = ['#ffd080', '#ff9ab0', '#9ae0ff', '#c8ff9a'];
 function lights(ctx: Ctx, t: number): void {
   const flash = t >= POP && t < POP + 0.5 ? 1 - (t - POP) / 0.5 : 0;
   for (const [i, p] of WIRE.entries()) {
-    const col = ['#ffd080', '#ff9ab0', '#9ae0ff', '#c8ff9a'][i % 4];
+    const col = BULBS[i % 4];
     const tw = 0.7 + 0.3 * Math.sin(t * w(TAU * (0.5 + (i % 3) * 0.5)) + i * 1.7);
     glowFast(ctx, p.x, p.y + 3, 9 + flash * 3, col, 0.5 * tw + flash * 0.2);
     ctx.fillStyle = mix(col, '#ffffff', 0.4 * tw + flash * 0.5);
@@ -998,13 +999,15 @@ interface Bit {
   sf: number;
   floor: number;
   col: string;
+  /** Its back, seen as it turns over. */
+  dark: string;
   spin: number;
   s: number;
 }
 const BITS: Bit[] = Array.from({ length: 140 }, (_, i) => {
   const a = AX.ang + 0.08 + (hash(i * 3) - 0.5) * 1.5 + (hash(i * 3 + 1) - 0.5) * 0.3;
   const v = 260 + hash(i * 5) * 460;
-  return { vx: Math.cos(a) * v, vy: Math.sin(a) * v, k: 2.4 + hash(i * 7) * 1.4, fall: 24 + hash(i * 11) * 26, sway: 5 + hash(i * 13) * 9, sf: 3 + hash(i * 17) * 4, floor: 178 + hash(i * 19) * 116, col: CONFETTI[i % CONFETTI.length], spin: 4 + hash(i * 23) * 10, s: 5 + hash(i * 29) * 3.6 };
+  return { vx: Math.cos(a) * v, vy: Math.sin(a) * v, k: 2.4 + hash(i * 7) * 1.4, fall: 24 + hash(i * 11) * 26, sway: 5 + hash(i * 13) * 9, sf: 3 + hash(i * 17) * 4, floor: 178 + hash(i * 19) * 116, col: CONFETTI[i % CONFETTI.length], dark: shade(CONFETTI[i % CONFETTI.length], -0.3), spin: 4 + hash(i * 23) * 10, s: 5 + hash(i * 29) * 3.6 };
 });
 function bitAt(b: Bit, u: number): { x: number; y: number; landed: boolean } {
   const e = 1 - Math.exp(-b.k * u);
@@ -1034,7 +1037,7 @@ function confetti(ctx: Ctx, t: number): void {
     ctx.translate(p.x, p.y);
     ctx.rotate(i + (p.landed ? 0 : ui * 3));
     ctx.scale(1, Math.max(0.15, Math.abs(turn)));
-    ctx.fillStyle = turn < 0 ? shade(b.col, -0.3) : b.col;
+    ctx.fillStyle = turn < 0 ? b.dark : b.col;
     ctx.fillRect(-b.s / 2, -b.s * 0.32, b.s, b.s * 0.64);
     ctx.restore();
   }
@@ -1043,8 +1046,11 @@ function confetti(ctx: Ctx, t: number): void {
 /** The streamers: paper ribbons flung out of the mouth, curling as they fly, falling over the dancers. */
 const STREAMERS = Array.from({ length: 9 }, (_, i) => {
   const a = AX.ang + (i / 8 - 0.5) * 1.2 + (hash(i + 70) - 0.5) * 0.15;
-  return { a, v: 400 + hash(i + 80) * 200, col: ['#ff3d7f', '#ffd23f', '#4cc9f0', '#3ddc97', '#b06bff', '#ff8c42', '#ff3d7f', '#ffd23f', '#4cc9f0'][i], curl: (hash(i + 90) - 0.5) * 2.4 };
+  const col = ['#ff3d7f', '#ffd23f', '#4cc9f0', '#3ddc97', '#b06bff', '#ff8c42', '#ff3d7f', '#ffd23f', '#4cc9f0'][i];
+  // its colours worked out once: the back of the paper, and four levels of its lit face
+  return { a, v: 400 + hash(i + 80) * 200, dark: shade(col, -0.35), lit: [0, 1, 2, 3].map((k) => mix(col, '#ffffff', (k / 3) * 0.25)), curl: (hash(i + 90) - 0.5) * 2.4 };
 });
+const RIBBON = new Float32Array(26 * 2);
 function streamers(ctx: Ctx, t: number): void {
   const u = t - POP;
   if (u < 0) return;
@@ -1052,13 +1058,15 @@ function streamers(ctx: Ctx, t: number): void {
   if (gone <= 0) return;
   const N = 26;
   ctx.lineCap = 'round';
+  ctx.globalAlpha = gone;
+  const pts = RIBBON;
   for (const [si, s] of STREAMERS.entries()) {
-    const pts: [number, number][] = [];
     for (let j = 0; j < N; j++) {
       // each point of the ribbon leaves the mouth a little after the one before, a little slower: the tail trails
       const uj = u - j * 0.024;
       if (uj <= 0) {
-        pts.push([MOUTH.x, MOUTH.y]);
+        pts[j * 2] = MOUTH.x;
+        pts[j * 2 + 1] = MOUTH.y;
         continue;
       }
       const k = 2.2;
@@ -1072,16 +1080,16 @@ function streamers(ctx: Ctx, t: number): void {
         y = floor;
         x += (j - N / 2) * 2;
       }
-      pts.push([x, y]);
+      pts[j * 2] = x;
+      pts[j * 2 + 1] = y;
     }
     for (let j = 0; j < N - 1; j++) {
       const tw = Math.sin(j * 0.9 + si * 2 + u * 4);
-      ctx.strokeStyle = tw < 0 ? shade(s.col, -0.35) : mix(s.col, '#ffffff', tw * 0.25);
+      ctx.strokeStyle = tw < 0 ? s.dark : s.lit[Math.round(tw * 3)];
       ctx.lineWidth = 2.4 + Math.abs(tw) * 4.8;
-      ctx.globalAlpha = gone;
       ctx.beginPath();
-      ctx.moveTo(pts[j][0], pts[j][1]);
-      ctx.lineTo(pts[j + 1][0], pts[j + 1][1]);
+      ctx.moveTo(pts[j * 2], pts[j * 2 + 1]);
+      ctx.lineTo(pts[j * 2 + 2], pts[j * 2 + 3]);
       ctx.stroke();
     }
   }

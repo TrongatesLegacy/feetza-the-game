@@ -515,35 +515,40 @@ function discDepth(t: number, far: boolean): number {
 }
 
 /** The beam line: a faint hum along it, brightening behind each disc as it comes. */
+const BEAM_N = 18;
+/** Each beam's points along the axis (far beam, near beam), worked out once. */
+const BEAM_PTS = [true, false].map((far) => Array.from({ length: BEAM_N + 1 }, (_, i) => {
+  const sa = lerp(far ? S_MEET : S_NEAR, far ? 0.7 : S_MEET, i / BEAM_N);
+  return { s: sa, ...axisOf(sa) };
+}));
 function beams(ctx: Ctx, t: number): void {
   const hum = 0.1 + 0.04 * Math.sin(t * w(TAU * 3));
   const live = t >= LAUNCH && t < MEET_T;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
-  for (const far of [true, false]) {
-    const s0 = far ? S_MEET : S_NEAR;
-    const s1 = far ? 0.7 : S_MEET;
+  for (const [bi, far] of [true, false].entries()) {
+    const pts = BEAM_PTS[bi];
     const ds = live ? discDepth(t, far) : -9;
-    const N = 18;
-    for (let i = 0; i < N; i++) {
-      const sa = lerp(s0, s1, i / N);
-      const sb = lerp(s0, s1, (i + 1) / N);
-      const a = axisOf(sa);
-      const b = axisOf(sb);
+    for (let i = 0; i < BEAM_N; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
       // the trail: brightest just behind the disc, back along the way it came
       let k = hum;
       if (live) {
-        const behind = far ? sa - ds : ds - sa;
+        const behind = far ? a.s - ds : ds - a.s;
         if (behind >= -0.01 && behind < 0.35) k += (1 - behind / 0.35) * 0.75;
       }
-      ctx.strokeStyle = rgba(far ? '#7fe0ff' : '#9cb4ff', Math.min(1, k));
+      // (the colour fixed, its strength in the alpha: no colour strings made a frame)
+      ctx.globalAlpha = Math.min(1, k);
+      ctx.strokeStyle = far ? '#7fe0ff' : '#9cb4ff';
       ctx.lineWidth = a.r * 0.03;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
-      ctx.strokeStyle = rgba('#ffffff', Math.min(1, k * 0.7));
+      ctx.globalAlpha = Math.min(1, k * 0.7);
+      ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = a.r * 0.008;
       ctx.stroke();
     }
@@ -606,7 +611,7 @@ function burst(ctx: Ctx, P: Parts, t: number): void {
   // the flash star
   if (u < 0.6) {
     const f = u < 0.05 ? u / 0.05 : 1 - (u - 0.05) / 0.55;
-    const L = r0 * (0.22 + 0.5 * f);
+    const L = r0 * (0.3 + 0.6 * f);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.translate(MEET.x, MEET.y);

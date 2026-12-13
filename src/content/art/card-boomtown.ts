@@ -418,6 +418,11 @@ interface Parts {
   plank: HTMLCanvasElement[];
   roof: HTMLCanvasElement;
   shadow: HTMLCanvasElement;
+  /** The plume's billow sets: dust, smoke and the fire's colours, hot to cool. */
+  dust: HTMLCanvasElement[];
+  smoke: HTMLCanvasElement[];
+  fire: HTMLCanvasElement[][];
+  kick: HTMLCanvasElement[];
 }
 
 /** The shack: plank walls, a tin roof, a door and a window with a lamp lit in it, painted once. */
@@ -632,13 +637,16 @@ function* partsSteps(): Generator<void, Parts> {
     sideCol.push(legColumn(side[side.length - 1], { col: '#2a2040', a: 0.3 }, 60));
     yield;
   }
+  const fire: HTMLCanvasElement[][] = [];
   for (const c of FIRE) {
-    billows(c, false, FLAMES);
+    fire.push(billows(c, false, FLAMES));
     yield;
   }
-  billows('#1c1012', true, FLAMES);
-  billows('#8a6a52', true, FLAMES);
-  billows('#a07a5a', true, FLAMES);
+  const smoke = billows('#1c1012', true, FLAMES);
+  yield;
+  const dust = billows('#8a6a52', true, FLAMES);
+  yield;
+  const kick = billows('#a07a5a', true, FLAMES);
   yield;
   const full = drawPeelSkin(CLASSIC);
   const [peel, px] = makeCanvas(Math.ceil(full.width * PEEL_S), Math.ceil(full.height * PEEL_S));
@@ -647,7 +655,9 @@ function* partsSteps(): Generator<void, Parts> {
   const shack = shackSprite();
   yield;
   const crate = crateSprite();
+  yield;
   const cart = cartSprite();
+  yield;
   const plank = Array.from({ length: 4 }, (_, i) => plankSprite(i));
   const roof = roofSprite();
   yield;
@@ -660,7 +670,7 @@ function* partsSteps(): Generator<void, Parts> {
   sx.fillStyle = sg;
   sx.fillRect(0, 0, 64, 64);
   sx.restore();
-  return (partsC.v = { tony, tonySquash, tonyCol, soot, side, sideHit, sideCol, peel, shack, crate, cart, plank, roof, shadow });
+  return (partsC.v = { tony, tonySquash, tonyCol, soot, side, sideHit, sideCol, peel, shack, crate, cart, plank, roof, shadow, dust, smoke, fire, kick });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -886,7 +896,7 @@ function sides(ctx: Ctx, P: Parts, t: number): void {
     // the dust kicked up where they skid
     const u = since(t);
     if (u > 0.3 && u < 1.6) {
-      const set = billows('#a07a5a', true, FLAMES);
+      const set = P.kick;
       for (let j = 0; j < 4; j++) {
         const k = sat((u - 0.3 - j * 0.08) / 1);
         if (k <= 0) continue;
@@ -926,7 +936,7 @@ function peel(ctx: Ctx, P: Parts, t: number): void {
 
 /** The blast: a white flash, then one big plume of fire rolling up out of the crate into a column of dust, dust
  *  rolling out along the floor at its foot. */
-function plume(ctx: Ctx, t: number): void {
+function plume(ctx: Ctx, P: Parts, t: number): void {
   const u = since(t);
   if (u < 0 || u > 4) return;
   if (u < 0.25) {
@@ -939,9 +949,7 @@ function plume(ctx: Ctx, t: number): void {
   }
   // the plume: billows rolling up out of the crate into one column, a fireball at first (painted over the camp, hot
   // at its heart, deep red at its skin) cooling as it climbs into brown dust and dark smoke
-  const dust = billows('#8a6a52', true, FLAMES);
-  const smoke = billows('#1c1012', true, FLAMES);
-  const fire = FIRE.map((c) => billows(c, false, FLAMES));
+  const { dust, smoke, fire } = P;
   const end = 1 - sat((u - 2.6) / 1.4);
   const at = (i: number) => {
     const ui = u - i * 0.035;
@@ -990,10 +998,10 @@ function plume(ctx: Ctx, t: number): void {
 }
 
 /** The dust rolling over the camp after: low billows spreading out along the floor, a haze over everything. */
-function dustRoll(ctx: Ctx, t: number): void {
+function dustRoll(ctx: Ctx, P: Parts, t: number): void {
   const d = dustAt(t);
   if (d <= 0) return;
-  const set = billows('#8a6a52', true, FLAMES);
+  const set = P.dust;
   for (let i = 0; i < 14; i++) {
     const side = i % 2 ? 1 : -1;
     const k = hash(i + 60);
@@ -1017,12 +1025,12 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
   cart(ctx, P, t);
   crate(ctx, P, t);
   tonyLeg(ctx, P, t);
-  plume(ctx, t);
+  plume(ctx, P, t);
   tony(ctx, P, t);
   debris(ctx, P, t);
   sides(ctx, P, t);
   peel(ctx, P, t);
-  dustRoll(ctx, t);
+  dustRoll(ctx, P, t);
 }
 
 export const BOOMTOWN_CARD: CardSceneSpec = {
