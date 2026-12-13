@@ -15,7 +15,7 @@ import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { type R, glowAt, glowFast, groundShadow } from '../../art/scene/kit';
 import { shaft } from '../../art/scene/light';
-import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { surface } from '../../art/scene/paint';
 import { texture } from '../../art/scene/texture';
 import { STANCES } from '../../art/style/figure';
@@ -52,8 +52,8 @@ const VOL = { x: 296, y: 226, hw: 122, h: 136, cw: 26 };
 const CRATER = { x: VOL.x + 4, y: VOL.y - VOL.h };
 /** The three feet round it, near to far drawn last to first: their soles, widths, when the sauce lands on each. */
 const FEET = [
-  { id: 'harold', x: 88, y: 292, w: 86, land: 2.32 },
-  { id: 'baby', x: 476, y: 292, w: 80, land: 2.44 },
+  { id: 'harold', x: 88, y: 276, w: 86, land: 2.32 },
+  { id: 'baby', x: 476, y: 276, w: 80, land: 2.44 },
   { id: 'patty', x: 404, y: 254, w: 66, land: 2.2 },
 ] as const;
 /** The beats: the rumble, the burst, the fountain's fall, the sauce running, the drain. */
@@ -816,7 +816,8 @@ function* partsSteps(): Generator<void, Parts> {
     yield;
     const hot = legTop(yield* litFootSteps(f.id, STANCES.flinch.pose, f.w, { leg: 120, light: GYM }));
     yield;
-    feet.push({ rest, hot, col: legColumn(rest, { col: '#3a3038', a: 0.45 }) });
+    // (a round leg: the gym's windows lighting its left, a cool shade down its right, the far windows' rim)
+    feet.push({ rest, hot, col: shapedLeg(rest, 340, { key: -1, lit: '#fffaf0', litA: 0.24, shade: '#3a2a38', shadeA: 0.42, rim: { col: '#eef6ff', a: 0.45 }, dark: { col: '#3a3038', a: 0.45 }, calf: 0.14 }) });
   }
   const vol = volcanoCanvas();
   return (partsC.v = { vol, feet });
@@ -942,21 +943,30 @@ function blob(ctx: Ctx, x: number, y: number, rx: number, ry: number, rot = 0, i
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
+  // (a soft liquid edge: its points joined by curves through their midpoints, gently uneven)
   const lumpy = (k: number, ox = 0, oy = 0) => {
+    const pt = (j: number): [number, number] => {
+      const a = ((j % 9) / 9) * TAU;
+      const rr = k * (0.9 + 0.18 * hash(i * 11 + (j % 9)));
+      return [ox + Math.cos(a) * rx * rr, oy + Math.sin(a) * ry * rr];
+    };
     ctx.beginPath();
     for (let j = 0; j <= 9; j++) {
-      const a = (j / 9) * TAU;
-      const rr = k * (0.82 + 0.3 * hash(i * 11 + j));
-      const px = ox + Math.cos(a) * rx * rr;
-      const py = oy + Math.sin(a) * ry * rr;
-      if (j) ctx.lineTo(px, py);
-      else ctx.moveTo(px, py);
+      const [px, py] = pt(j);
+      const [qx, qy] = pt(j + 1);
+      if (j) ctx.quadraticCurveTo(px, py, (px + qx) / 2, (py + qy) / 2);
+      else ctx.moveTo((px + qx) / 2, (py + qy) / 2);
     }
     ctx.closePath();
   };
   ctx.fillStyle = SAUCE.dark;
   lumpy(1.05);
   ctx.fill();
+  if (rx > 5) {
+    ctx.strokeStyle = rgba(INK, 0.5);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
   ctx.fillStyle = SAUCE.body;
   lumpy(0.86, -rx * 0.06, -ry * 0.1);
   ctx.fill();
@@ -1182,11 +1192,23 @@ function rivulets(ctx: Ctx, t: number): void {
       ctx.closePath();
       ctx.fill();
     }
-    for (let k = 1; k < 4; k++) {
-      const u = lerp(tail, len, (k + hash(i * 9 + k) * 0.6) / 4.6);
+    // (the gloss running down it: the gym's lights in the wet, a streak a little left of its middle)
+    ctx.strokeStyle = rgba(SAUCE.gloss, 0.75);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let k = 0; k <= n; k++) {
+      const u = lerp(tail, len, k / n);
       const [x, y] = pt(u);
-      const rr = wd(u) * (0.45 + hash(i * 5 + k) * 0.3);
-      blob(ctx, x + (hash(k + i) - 0.5) * wd(u) * 0.3, y, rr, rr * 0.75, 0, i * 7 + k);
+      const gx = x - wd(u) * 0.2;
+      if (k) ctx.lineTo(gx, y);
+      else ctx.moveTo(gx, y);
+    }
+    ctx.stroke();
+    for (let k = 1; k < 3; k++) {
+      const u = lerp(tail, len, (k + hash(i * 9 + k) * 0.6) / 3.6);
+      const [x, y] = pt(u);
+      const rr = wd(u) * (0.3 + hash(i * 5 + k) * 0.15);
+      blob(ctx, x + (hash(k + i) - 0.5) * wd(u) * 0.2, y, rr, rr * 0.6, 0, i * 7 + k);
     }
     // its head, a fat drop
     const [hx, hy] = pt(len);
@@ -1255,7 +1277,7 @@ function sauceOn(ctx: Ctx, i: number, t: number, w0: number): void {
     ctx.fill();
     ctx.fillStyle = rgba(SAUCE.gloss, 0.7);
     ctx.fillRect(x - ww * 0.3, cy + 2, ww * 0.22, run - 4);
-    blob(ctx, x, cy + run, ww * 0.85, ww * 0.95, 0, j + i);
+    blob(ctx, x, cy + run, ww * 0.62, ww * 0.72, 0, j + i);
   }
   // the dollop on the instep: a lumpy cap, glossy, a herb fleck or two
   blob(ctx, 0, cy, cw, w0 * 0.11 * (0.7 + 0.3 * spread), 0, i * 3);
@@ -1274,13 +1296,7 @@ function sizzle(ctx: Ctx, i: number, t: number, x: number, y: number, w0: number
     const sx = x + (j - 1.5) * w0 * 0.2 + Math.sin(ph * 6 + j) * 5;
     const sy = y - w0 * 0.75 - ph * 46;
     const rr = 5 + ph * 14;
-    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr);
-    g.addColorStop(0, rgba('#ffffff', 0.6 * a * (1 - ph)));
-    g.addColorStop(1, rgba('#ffffff', 0));
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(sx, sy, rr, 0, TAU);
-    ctx.fill();
+    glowFast(ctx, sx, sy, rr, '#ffffff', 0.6 * a * (1 - ph));
   }
 }
 

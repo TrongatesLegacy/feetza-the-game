@@ -261,9 +261,10 @@ export function shapedLeg(f: LitFoot, len: number, o: LegShape): HTMLCanvasEleme
   g.addColorStop(0, rgba(lit, la * 0.5));
   g.addColorStop(0.22, rgba(lit, la));
   g.addColorStop(0.42, rgba(lit, 0));
-  g.addColorStop(0.62, rgba(shade, sa * 0.45));
-  g.addColorStop(0.86, rgba(shade, sa));
-  g.addColorStop(1, rgba(shade, sa * 0.7));
+  g.addColorStop(0.55, rgba(shade, sa * 0.12));
+  g.addColorStop(0.75, rgba(shade, sa * 0.6));
+  g.addColorStop(0.92, rgba(shade, sa));
+  g.addColorStop(1, rgba(shade, sa * 0.85));
   sx.fillStyle = g;
   sx.fillRect(0, 0, W, rows);
   if (o.rim) {
