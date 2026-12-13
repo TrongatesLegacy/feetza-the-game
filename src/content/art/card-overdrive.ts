@@ -13,7 +13,7 @@ import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/car
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { type R, glowFast, groundShadow, lightPool, solid } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { skyFill } from '../../art/scene/sky';
 import { fbm, pose, vnoise } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
@@ -36,7 +36,8 @@ const hash = (n: number) => {
 
 // ——— the room (eye at the origin, a unit its height over the floor) ———
 
-const F = 200;
+/** (a longer lens than the room first had: the treadmills and their runners nearer and bigger in the window) */
+const F = 236;
 const VX = 300;
 const HZ = 118;
 /** The walls, the ceiling, the glass at the back. */
@@ -56,9 +57,9 @@ const MHW = 0.24;
 const RZ = 1.86;
 /** The runners: who, how big (card units at RZ). */
 const RUNNERS = [
-  { id: 'tina', w: 78 },
-  { id: 'sneaker', w: 80 },
-  { id: 'flipflop', w: 76 },
+  { id: 'tina', w: 96 },
+  { id: 'sneaker', w: 98 },
+  { id: 'flipflop', w: 92 },
 ];
 
 /** The console in front: its dial's centre and size; the meter beside it. */
@@ -631,6 +632,8 @@ const CLASSIC: PeelLook = {
   seed: 'overdrivepeel',
 };
 const PEEL_S = 0.3;
+/** The runners' legs: up out of the top of the window. */
+const LEG_LEN = 180;
 
 interface Parts {
   runners: LitFoot[];
@@ -638,24 +641,6 @@ interface Parts {
   peel: HTMLCanvasElement;
   /** A slat of the belt (a strip across it), its shine. */
   hoods: HTMLCanvasElement;
-}
-
-/** A leg's column rounded: the panels' light down its left side, its right turning into shade. */
-function roundLeg(c: HTMLCanvasElement): HTMLCanvasElement {
-  const x = c.getContext('2d')!;
-  const a = c.width * 0.3;
-  const b = c.width * 0.7;
-  x.globalCompositeOperation = 'source-atop';
-  const g = x.createLinearGradient(a, 0, b, 0);
-  g.addColorStop(0, rgba('#ffffff', 0.45));
-  g.addColorStop(0.15, rgba('#ffffff', 0.12));
-  g.addColorStop(0.45, rgba('#000000', 0));
-  g.addColorStop(0.8, rgba('#101420', 0.3));
-  g.addColorStop(1, rgba('#101420', 0.55));
-  x.fillStyle = g;
-  x.fillRect(0, 0, c.width, c.height);
-  x.globalCompositeOperation = 'source-over';
-  return c;
 }
 
 const partsC = C.slot<Parts>();
@@ -667,7 +652,7 @@ function* partsSteps(): Generator<void, Parts> {
     const lf = legTop(yield* litFootSteps(f.id, pose({ curl: 0.25, wiggle: [0.25, -0.15, 0.2, -0.15, 0.25] }), f.w, { leg: 40, light: GYM }));
     runners.push(lf);
     yield;
-    cols.push(roundLeg(legColumn(lf, { col: '#2a2e38', a: 0.35 }, 64)));
+    cols.push(shapedLeg(lf, LEG_LEN, { key: -1, lit: '#ffffff', litA: 0.3, shade: '#101420', shadeA: 0.45, rim: { col: '#e0f0ff', a: 0.7 }, dark: { col: '#2a2e38', a: 0.2 }, calf: 0.14 }));
     yield;
   }
   const full = drawPeelSkin(CLASSIC);
@@ -770,7 +755,7 @@ function runner(ctx: Ctx, P: Parts, i: number, t: number): void {
     ctx.globalAlpha = 1;
   }
   const st = stance(lift, sq);
-  drawLegColumn(ctx, P.runners[i], P.cols[i], st, x, y, f.w, y + 30);
+  drawLegColumn(ctx, P.runners[i], P.cols[i], st, x, y, f.w, LEG_LEN);
   drawLitFoot(ctx, P.runners[i], st, x, y, f.w);
   if (blur > 0) {
     // speed lines either side
