@@ -555,7 +555,7 @@ function foot(ctx: Ctx, P: Parts, i: number, t: number): void {
   drawLitFoot(ctx, lit, s, f.x, f.y, f.w);
   // the candles' and the frosting's warm light on its toes
   glowFast(ctx, f.x, f.y - f.w * 0.16 - s.lift * (f.w / 220), f.w * 0.62, '#ffb878', i === 2 ? 0.42 : 0.32);
-  ctx.drawImage(ft.near, f.x - ft.near.width / 2, f.y + 6 - 6);
+  ctx.drawImage(ft.near, f.x - ft.near.width / 2, f.y);
 }
 
 /** A candle's flame: flickering; bent low by the gust; roaring up in its flare. */

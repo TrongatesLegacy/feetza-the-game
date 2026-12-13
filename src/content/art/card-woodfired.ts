@@ -1,7 +1,7 @@
 // Wood-Fired's card (Epic: a window, always moving): the fire-eater (the Epic gate, WF2). A medieval fair at dusk: a
 // violet-to-amber sky over far hills and a castle, striped tents with pennants on their poles, a string of ten paper
 // lanterns swagged across the top, a hay-strewn floor and a water barrel. On a little wooden stage skirted with bunting
-// stands the fire-eater (Barefoot Bob, his jeans leg running up out of the picture; FAY in the code), a torch gripped in
+// stands the fire-eater (Barefoot Bob, his jeans leg running up out of the picture), a torch gripped in
 // his toes. He puffs a small flame off it each beat, and each puff lights the next lantern along the string; on the
 // tenth he winds up (the torch drawn up and back, a crouch) and whips it round, and a fireball roars up beside him,
 // hangs, and flies away up over the tents, lighting the fair orange, the big red tenth lantern lit with it. Two
@@ -39,8 +39,8 @@ const ease = (x: number) => x * x * (3 - 2 * x);
 /** The fair's ground line (the tents stand on it) and the stage. */
 const GROUND = 198;
 const STAGE = { x0: 196, x1: 384, top: 236, front: 262 };
-/** Fay, and her torch's grip at her toes (from her sole's centre) and its length. */
-const FAY = { id: 'bob', w: 104, x: 290, y: 240 };
+/** Bob, and his torch's grip at his toes (from his sole's centre) and its length. */
+const BOB = { id: 'bob', w: 104, x: 290, y: 240 };
 const GRIP = { dx: 30, dy: -10 };
 const TORCH_L = 96;
 /** The lanterns along their string: where each hangs. */
@@ -465,9 +465,9 @@ function flameSprite(): HTMLCanvasElement {
 const partsC = C.slot<Parts>();
 function* partsSteps(): Generator<void, Parts> {
   if (partsC.v) return partsC.v;
-  const fay = legTop(yield* litFootSteps(FAY.id, pose({ curl: -0.2, wiggle: [-0.3, 0.1, 0.05, 0.05, 0.1] }), FAY.w, { leg: 40, light: TORCHLIGHT }));
+  const fay = legTop(yield* litFootSteps(BOB.id, pose({ curl: -0.2, wiggle: [-0.3, 0.1, 0.05, 0.05, 0.1] }), BOB.w, { leg: 40, light: TORCHLIGHT }));
   yield;
-  const fayUp = legTop(yield* litFootSteps(FAY.id, pose({ curl: -0.5, wiggle: [-0.6, 0.4, -0.3, 0.4, -0.4] }), FAY.w, { leg: 40, light: TORCHLIGHT }));
+  const fayUp = legTop(yield* litFootSteps(BOB.id, pose({ curl: -0.5, wiggle: [-0.6, 0.4, -0.3, 0.4, -0.4] }), BOB.w, { leg: 40, light: TORCHLIGHT }));
   const col = legColumn(fay, { col: '#2a1a3a', a: 0.18 }, 60);
   yield;
   const crowd: LitFoot[] = [];
@@ -512,7 +512,7 @@ function puffAt(t: number): { k: number; u: number } | null {
   const u = (t - PUFF0 - k * BEAT) / 0.35;
   return u < 1 ? { k, u } : { k, u: 1 };
 }
-/** How many lanterns are lit at t (0..10), and the flash and fade at the end. */
+/** How many lanterns are lit at t (0..10). */
 function litAt(t: number): number {
   if (t < PUFF0) return 0;
   if (t < WIND) return Math.floor((t - PUFF0) / BEAT) + 1;
@@ -524,7 +524,7 @@ function ballAt(t: number): number {
   return t < BALL ? -1 : (t - BALL) / 1.5;
 }
 
-/** Fay's stance and the torch's angle: a flick a puff; the wind-up (a crouch, the torch drawn back), the whip. */
+/** Bob's stance and the torch's angle: a flick a puff; the wind-up (a crouch, the torch drawn back), the whip. */
 function fayAt(t: number): { s: { tilt: number; sx: number; sy: number; lift: number }; ang: number; up: boolean } {
   const breathe = Math.sin(t * w(TAU * 0.5)) * 0.01;
   let ang = -0.95;
@@ -557,27 +557,27 @@ function fayAt(t: number): { s: { tilt: number; sx: number; sy: number; lift: nu
   return { s: { tilt, sx: 2 - sy, sy, lift }, ang, up };
 }
 
-/** The torch's head (where its flame sits) at Fay's stance. */
+/** The torch's head (where its flame sits) at Bob's stance. */
 function torchHead(t: number): { x: number; y: number; ang: number } {
   const { s, ang } = fayAt(t);
-  const k = FAY.w / 220;
-  const gx = FAY.x + GRIP.dx;
-  const gy = FAY.y + GRIP.dy - s.lift * k;
+  const k = BOB.w / 220;
+  const gx = BOB.x + GRIP.dx;
+  const gy = BOB.y + GRIP.dy - s.lift * k;
   return { x: gx + Math.cos(ang) * TORCH_L, y: gy + Math.sin(ang) * TORCH_L, ang };
 }
 
 function fay(ctx: Ctx, P: Parts, t: number): void {
   const { s, ang, up } = fayAt(t);
   const f = up ? P.fayUp : P.fay;
-  const k = FAY.w / 220;
+  const k = BOB.w / 220;
   ctx.globalAlpha = 1 - sat(s.lift / 60) * 0.5;
-  ctx.drawImage(P.shadow, FAY.x - FAY.w * 0.62, FAY.y - 9, FAY.w * 1.24, 18);
+  ctx.drawImage(P.shadow, BOB.x - BOB.w * 0.62, BOB.y - 9, BOB.w * 1.24, 18);
   ctx.globalAlpha = 1;
-  drawLegColumn(ctx, f, P.col, s, FAY.x, FAY.y, FAY.w, 600);
-  drawLitFoot(ctx, f, s, FAY.x, FAY.y, FAY.w);
+  drawLegColumn(ctx, f, P.col, s, BOB.x, BOB.y, BOB.w, 600);
+  drawLitFoot(ctx, f, s, BOB.x, BOB.y, BOB.w);
   // the torch, gripped between his toes
   ctx.save();
-  ctx.translate(FAY.x + GRIP.dx, FAY.y + GRIP.dy - s.lift * k);
+  ctx.translate(BOB.x + GRIP.dx, BOB.y + GRIP.dy - s.lift * k);
   ctx.rotate(ang);
   ctx.drawImage(P.torch, -6, -10);
   ctx.restore();
@@ -609,7 +609,7 @@ function torchFire(ctx: Ctx, P: Parts, t: number): void {
 function fireball(ctx: Ctx, P: Parts, t: number): void {
   const b = ballAt(t);
   if (b < 0 || b > 1) return;
-  const h0 = { x: FAY.x + GRIP.dx + Math.cos(-0.4) * TORCH_L, y: FAY.y + GRIP.dy + Math.sin(-0.4) * TORCH_L };
+  const h0 = { x: BOB.x + GRIP.dx + Math.cos(-0.4) * TORCH_L, y: BOB.y + GRIP.dy + Math.sin(-0.4) * TORCH_L };
   // up to its height over the stage (slowing, swelling), a beat there, then away over the tents
   const APEX = { x: 404, y: 98 };
   const up = ease(sat(b / 0.4));
@@ -624,10 +624,10 @@ function fireball(ctx: Ctx, P: Parts, t: number): void {
   const vx = away > 0 ? 436 - APEX.x : APEX.x - h0.x;
   const vy = away > 0 ? -180 - APEX.y : APEX.y - h0.y;
   const ang = Math.atan2(-vy, -vx);
-  fireJet(ctx, x, y, ang, R * (1.6 + (1 - up) * 1.6 + away * 1.4), R * 1.3, R * 0.5, (t * 1.7) % 1, { cols: BALL_COLS, n: 16, a: 0.75 * a, smoke: 0.5, stretch: 1.2, seed: 11, billows: FLAMES });
+  fireJet(ctx, x, y, ang, R * (1.6 + (1 - up) * 1.6 + away * 1.4), R * 1.3, R * 0.5, ((t * w(TAU * 1.7)) / TAU) % 1, { cols: BALL_COLS, n: 16, a: 0.75 * a, smoke: 0.5, stretch: 1.2, seed: 11, billows: FLAMES });
   // the ball itself, rolling a little (not spinning: its lit side stays up-left), swapping between its two shapes
   const which = Math.floor(t * 12) % 2;
-  const wob = 1 + Math.sin(t * 37) * 0.05;
+  const wob = 1 + Math.sin(t * w(37)) * 0.05;
   ctx.save();
   ctx.globalAlpha = a;
   ctx.translate(x, y);

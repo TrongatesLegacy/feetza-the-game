@@ -46,10 +46,10 @@ const URCHIN = { x: 292, y: 212, r: 34, spine: 46 };
 /** The water's surface where the urchin's rock and the feet meet it. */
 const WATER_Y = 240;
 
-/** The stepper (Patty, called Bob in the code) over the urchin and where she comes down; Baby Toes (PATTY) on the rock at left. */
-const BOB = { id: 'patty', w: 92, x: URCHIN.x + 4, y: URCHIN.y - URCHIN.r - 22 };
+/** The stepper (Patty) over the urchin and where she comes down; Baby Toes on the rock at left. */
+const PATTY = { id: 'patty', w: 92, x: URCHIN.x + 4, y: URCHIN.y - URCHIN.r - 22 };
 const LAND = { x: 432, y: 272 };
-const PATTY = { id: 'baby', w: 62, x: 118, y: 206 };
+const BABY = { id: 'baby', w: 62, x: 118, y: 206 };
 
 /** The beats: Bob lowering till STEP; the flare and the leap; down in the water at SPLASH; stunned; lifting back from
  *  BACK0 to BACK1, hovering, lowering again. */
@@ -671,13 +671,13 @@ interface Parts {
 const partsC = C.slot<Parts>();
 function* partsSteps(): Generator<void, Parts> {
   if (partsC.v) return partsC.v;
-  const bob = legTop(yield* litFootSteps(BOB.id, pose({ curl: -0.15, wiggle: [0.3, -0.2, 0.25, -0.2, 0.3] }), BOB.w, { leg: 40, light: SUNLIGHT }));
+  const bob = legTop(yield* litFootSteps(PATTY.id, pose({ curl: -0.15, wiggle: [0.3, -0.2, 0.25, -0.2, 0.3] }), PATTY.w, { leg: 40, light: SUNLIGHT }));
   yield;
-  const bobOw = legTop(yield* litFootSteps(BOB.id, pose({ curl: -0.5, wiggle: [-0.6, 0.5, -0.5, 0.6, -0.5] }), BOB.w, { leg: 40, light: SUNLIGHT }));
+  const bobOw = legTop(yield* litFootSteps(PATTY.id, pose({ curl: -0.5, wiggle: [-0.6, 0.5, -0.5, 0.6, -0.5] }), PATTY.w, { leg: 40, light: SUNLIGHT }));
   yield;
-  const patty = legTop(yield* litFootSteps(PATTY.id, pose({ curl: 0.05, wiggle: [0.05, 0, 0.05, 0, 0.05] }), PATTY.w, { leg: 40, light: SUNLIGHT }));
+  const patty = legTop(yield* litFootSteps(BABY.id, pose({ curl: 0.05, wiggle: [0.05, 0, 0.05, 0, 0.05] }), BABY.w, { leg: 40, light: SUNLIGHT }));
   yield;
-  const pattyF = legTop(yield* litFootSteps(PATTY.id, pose({ curl: 0.5, wiggle: [0.4, -0.3, 0.3, -0.3, 0.3] }), PATTY.w, { leg: 40, light: SUNLIGHT }));
+  const pattyF = legTop(yield* litFootSteps(BABY.id, pose({ curl: 0.5, wiggle: [0.4, -0.3, 0.3, -0.3, 0.3] }), BABY.w, { leg: 40, light: SUNLIGHT }));
   const colP = legColumn(patty, { col: '#2a4a6a', a: 0.14 }, 60);
   yield;
   const colB = legColumn(bob, { col: '#2a4a6a', a: 0.12 }, 60);
@@ -712,7 +712,7 @@ function bobAt(t: number): { x: number; y: number; lift: number; tilt: number; s
     // hovering high where the swing back left him, lowering over it, toes wiggling in curiosity
     const u = (tt - BACK1) / (STEP + LOOP - BACK1);
     const h = lerp(150, 0, ease(sat(u)));
-    return { x: BOB.x, y: BOB.y, lift: h, tilt: idle, sx: 1, sy: 1, ow: false, wet: 0 };
+    return { x: PATTY.x, y: PATTY.y, lift: h, tilt: idle, sx: 1, sy: 1, ow: false, wet: 0 };
   }
   const k = t - STEP;
   if (t < UP) {
@@ -720,12 +720,12 @@ function bobAt(t: number): { x: number; y: number; lift: number; tilt: number; s
     const HOLD = 0.26;
     const sq = k < HOLD ? Math.min(1, k / 0.06) : 0;
     const up = k < HOLD ? 0 : ((k - HOLD) / (UP - STEP - HOLD)) ** 0.7 * 520;
-    return { x: BOB.x, y: BOB.y, lift: up, tilt: Math.sin(k * 40) * 0.08, sx: 1 + sq * 0.14, sy: 1 - sq * 0.18, ow: true, wet: 0 };
+    return { x: PATTY.x, y: PATTY.y, lift: up, tilt: Math.sin(k * 40) * 0.08, sx: 1 + sq * 0.14, sy: 1 - sq * 0.18, ow: true, wet: 0 };
   }
   if (t < SPLASH) {
     // coming down out of the sky on the right into the water
     const u = (t - UP) / (SPLASH - UP);
-    return { x: lerp(BOB.x + 60, LAND.x, u), y: LAND.y, lift: (1 - u * u) * 560, tilt: 0.1 * (1 - u), sx: 1, sy: 1, ow: true, wet: 0 };
+    return { x: lerp(PATTY.x + 60, LAND.x, u), y: LAND.y, lift: (1 - u * u) * 560, tilt: 0.1 * (1 - u), sx: 1, sy: 1, ow: true, wet: 0 };
   }
   if (t < BACK0) {
     // down in the water, stunned: a squash as he lands, a wobble
@@ -735,7 +735,7 @@ function bobAt(t: number): { x: number; y: number; lift: number; tilt: number; s
   }
   // lifting out of the water and swinging back over the urchin, hovering high
   const u = ease((t - BACK0) / (BACK1 - BACK0));
-  return { x: lerp(LAND.x, BOB.x, u), y: lerp(LAND.y, BOB.y, u), lift: Math.sin(u * Math.PI) * 120 + u * 150, tilt: -0.06 * Math.sin(u * Math.PI), sx: 1, sy: 1, ow: false, wet: sat(1 - u * 4) };
+  return { x: lerp(LAND.x, PATTY.x, u), y: lerp(LAND.y, PATTY.y, u), lift: Math.sin(u * Math.PI) * 120 + u * 150, tilt: -0.06 * Math.sin(u * Math.PI), sx: 1, sy: 1, ow: false, wet: sat(1 - u * 4) };
 }
 
 /** The flare of the spines: at the step, decaying over a second. */
@@ -791,9 +791,9 @@ function burst(ctx: Ctx, t: number): void {
   for (const sd of [-1, 1]) {
     for (let q = 0; q < 3; q++) {
       const an = (sd < 0 ? Math.PI : 0) + (q - 1) * 0.45 * sd;
-      const r0 = BOB.w * 0.62 + k * 30;
-      const bx = BOB.x + Math.cos(an) * r0;
-      const by = BOB.y - BOB.w * 0.25 + Math.sin(an) * r0 * 0.6;
+      const r0 = PATTY.w * 0.62 + k * 30;
+      const bx = PATTY.x + Math.cos(an) * r0;
+      const by = PATTY.y - PATTY.w * 0.25 + Math.sin(an) * r0 * 0.6;
       ctx.beginPath();
       ctx.moveTo(bx, by);
       ctx.lineTo(bx + Math.cos(an) * 14, by + Math.sin(an) * 9);
@@ -831,10 +831,10 @@ function glints(ctx: Ctx, t: number): void {
   }
 }
 
-/** Caustics swimming over the floor (two layers of the tile drifting different ways), laid with light. */
 /** One matrix for the caustics' pattern, made on first use (no DOMMatrix where the core runs in Node). */
 let causticM: DOMMatrix | undefined;
 
+/** Caustics swimming over the floor (two layers of the tile drifting different ways), laid with light. */
 function caustics(ctx: Ctx, P: Parts, t: number): void {
   ctx.save();
   ctx.beginPath();
@@ -898,27 +898,27 @@ function softShadow(): HTMLCanvasElement {
 function bob(ctx: Ctx, P: Parts, t: number): void {
   const s = bobAt(t);
   const f = s.ow ? P.bobOw : P.bob;
-  const up = s.lift * (BOB.w / 220);
+  const up = s.lift * (PATTY.w / 220);
   // his shadow on the urchin's rock or the water under him
   ctx.globalAlpha = sat(1 - up / 140) * 0.8;
-  ctx.drawImage(softShadow(), s.x - BOB.w * 0.6, (s.wet > 0.5 ? LAND.y : WATER_Y - 22) - 6, BOB.w * 1.2, 14);
+  ctx.drawImage(softShadow(), s.x - PATTY.w * 0.6, (s.wet > 0.5 ? LAND.y : WATER_Y - 22) - 6, PATTY.w * 1.2, 14);
   ctx.globalAlpha = 1;
-  drawLegColumn(ctx, f, P.colB, s, s.x, s.y, BOB.w, 400);
-  drawLitFoot(ctx, f, s, s.x, s.y, BOB.w);
+  drawLegColumn(ctx, f, P.colB, s, s.x, s.y, PATTY.w, 400);
+  drawLitFoot(ctx, f, s, s.x, s.y, PATTY.w);
   // in the water: its toes under the surface (the water's tint over them), a ring of foam round the ankle
   if (s.wet > 0) {
     const wy = LAND.y - 8;
     ctx.save();
     ctx.globalAlpha = s.wet;
-    ctx.drawImage(P.wet, s.x - BOB.w * 0.75, wy - 4, BOB.w * 1.5, 22);
+    ctx.drawImage(P.wet, s.x - PATTY.w * 0.75, wy - 4, PATTY.w * 1.5, 22);
     ctx.strokeStyle = rgba('#ffffff', 0.75);
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.ellipse(s.x, wy, BOB.w * 0.55, 5, 0, Math.PI, TAU);
+    ctx.ellipse(s.x, wy, PATTY.w * 0.55, 5, 0, Math.PI, TAU);
     ctx.stroke();
     ctx.strokeStyle = rgba('#ffffff', 0.4);
     ctx.beginPath();
-    ctx.ellipse(s.x, wy, BOB.w * 0.55, 5, 0, 0, Math.PI);
+    ctx.ellipse(s.x, wy, PATTY.w * 0.55, 5, 0, 0, Math.PI);
     ctx.stroke();
     ctx.restore();
   }
@@ -926,7 +926,7 @@ function bob(ctx: Ctx, P: Parts, t: number): void {
   const kk = t - SPLASH;
   if (kk > 0.1 && kk < 1.05) {
     ctx.globalAlpha = sat((1.05 - kk) / 0.25) * sat(kk / 0.15);
-    dizzy(ctx, s.x, s.y - BOB.w * 1.0, BOB.w * 0.68, 5, t * w(TAU * 1.5));
+    dizzy(ctx, s.x, s.y - PATTY.w * 1.0, PATTY.w * 0.68, 5, t * w(TAU * 1.5));
     ctx.globalAlpha = 1;
   }
 }
@@ -936,9 +936,9 @@ function patty(ctx: Ctx, P: Parts, t: number): void {
   const flinch = k > 0 && k < 0.7 ? Math.sin((k / 0.7) * Math.PI) : 0;
   const s = { tilt: Math.sin(t * w(TAU * 0.5)) * 0.02 - flinch * 0.08, sx: 1 + flinch * 0.04, sy: 1 - flinch * 0.06, lift: flinch * 50 };
   const f = flinch > 0.2 ? P.pattyF : P.patty;
-  ctx.drawImage(softShadow(), PATTY.x - PATTY.w * 0.55, PATTY.y - 6, PATTY.w * 1.2, 12);
-  drawLegColumn(ctx, f, P.colP, s, PATTY.x, PATTY.y, PATTY.w, 400);
-  drawLitFoot(ctx, f, s, PATTY.x, PATTY.y, PATTY.w);
+  ctx.drawImage(softShadow(), BABY.x - BABY.w * 0.55, BABY.y - 6, BABY.w * 1.2, 12);
+  drawLegColumn(ctx, f, P.colP, s, BABY.x, BABY.y, BABY.w, 400);
+  drawLitFoot(ctx, f, s, BABY.x, BABY.y, BABY.w);
 }
 
 function scene(ctx: Ctx, P: Parts, t: number): void {

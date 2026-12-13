@@ -969,7 +969,6 @@ function passAt(x: number): number {
   }
   return lo * PASS;
 }
-/** Each foot's moment: when the falling sauce reaches it (the plane passed over it, the mist's fall). */
 /** The spray's fall below the boom after a seconds (it's forced down, then drops) and its drift back. */
 const fallAt = (a: number) => a * 240 + a * a * 120;
 const DRIFT = 30;
@@ -1138,8 +1137,8 @@ function planeShadow(ctx: Ctx, P: Parts, t: number): void {
   ctx.restore();
 }
 
-/** The far turn: the plane, small and hazy over the hills, banking round from the right to the left for its next
- *  pass. */
+/** The far turn: the plane, small and hazy over the hills, crossing from the left to the right on its way round
+ *  for the next pass. */
 function farPlane(ctx: Ctx, P: Parts, t: number): void {
   if (t < TURN0 || t > TURN1) return;
   const u = (t - TURN0) / (TURN1 - TURN0);

@@ -67,8 +67,8 @@ const IN = { x: 96, y: 168, w: 368, h: 108 };
 /** The floor of the fort's mouth, where the rug begins. */
 const SILL = 262;
 
-/** The reader (Patty; TINA in the code), the book at her toes, the torch on its cushion. */
-const TINA = { id: 'patty', w: 92, x: 300, y: 234 };
+/** The reader (Patty), the book at her toes, the torch on its cushion. */
+const PATTY = { id: 'patty', w: 92, x: 300, y: 234 };
 const BOOK = { x: 290, near: 268, far: 246, half: 56 };
 const TORCH = { x: 164, y: 222 };
 
@@ -776,9 +776,9 @@ interface Parts {
 const partsC = C.slot<Parts>();
 function* partsSteps(): Generator<void, Parts> {
   if (partsC.v) return partsC.v;
-  const tina = legTop(yield* litFootSteps(TINA.id, pose({ curl: 0.2, wiggle: [0.1, 0, 0.05, 0, 0.05] }), TINA.w, { leg: 90, light: TORCHLIGHT }));
+  const tina = legTop(yield* litFootSteps(PATTY.id, pose({ curl: 0.2, wiggle: [0.1, 0, 0.05, 0, 0.05] }), PATTY.w, { leg: 90, light: TORCHLIGHT }));
   yield;
-  const tinaFlick = legTop(yield* litFootSteps(TINA.id, pose({ curl: -0.1, wiggle: [-0.6, 0.2, 0.1, 0, 0.05] }), TINA.w, { leg: 90, light: TORCHLIGHT }));
+  const tinaFlick = legTop(yield* litFootSteps(PATTY.id, pose({ curl: -0.1, wiggle: [-0.6, 0.2, 0.1, 0, 0.05] }), PATTY.w, { leg: 90, light: TORCHLIGHT }));
   const col = legColumn(tina, { col: '#1a1030', a: 0.2 }, 60);
   yield;
   const dancers: HTMLCanvasElement[] = [];
@@ -975,9 +975,9 @@ function tina(ctx: Ctx, P: Parts, t: number): void {
   const f = fk > 0.3 ? P.tinaFlick : P.tina;
   const breathe = Math.sin(t * w(TAU * 0.25));
   const s = { tilt: -0.1 * fk + breathe * 0.012, sx: 1 + breathe * 0.008, sy: 1 - breathe * 0.01 + fk * 0.04, lift: fk * 26 };
-  ctx.drawImage(P.shadow, TINA.x - TINA.w * 0.62, TINA.y - 8, TINA.w * 1.24, 18);
-  drawLegColumn(ctx, f, P.col, s, TINA.x, TINA.y, TINA.w, 120);
-  drawLitFoot(ctx, f, s, TINA.x, TINA.y, TINA.w);
+  ctx.drawImage(P.shadow, PATTY.x - PATTY.w * 0.62, PATTY.y - 8, PATTY.w * 1.24, 18);
+  drawLegColumn(ctx, f, P.col, s, PATTY.x, PATTY.y, PATTY.w, 120);
+  drawLitFoot(ctx, f, s, PATTY.x, PATTY.y, PATTY.w);
 }
 
 /** The torch's beam and its pool, flickering a touch; motes turning in it. */
@@ -1090,7 +1090,7 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
   party(ctx, P, t);
   // the sheet dimmed in a soft column behind her, so she stands clear of the party's light
   ctx.globalAlpha = 0.85;
-  ctx.drawImage(P.shadow, TINA.x - 80, 60, 160, 200);
+  ctx.drawImage(P.shadow, PATTY.x - 80, 60, 160, 200);
   ctx.globalAlpha = 1;
   ctx.drawImage(P.inside, IN.x, IN.y);
   beam(ctx, P, t);
