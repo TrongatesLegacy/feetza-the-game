@@ -881,6 +881,7 @@ function reflections(ctx: Ctx, P: Parts, t: number): void {
   const b = P.buf.getContext('2d')!;
   b.setTransform(1, 0, 0, 1, 0, 0);
   b.globalCompositeOperation = 'source-over';
+  b.globalAlpha = 1;
   b.clearRect(0, 0, RB.w, RB.h);
   b.save();
   b.translate(-RB.x, -RB.y + POLE.foot);

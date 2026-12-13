@@ -481,7 +481,7 @@ function clock(ctx: Ctx, t: number): void {
   const on = sat(t / 0.12) * sat((LOOP - 0.05 - t) / 0.2);
   ctx.save();
   ctx.globalAlpha = on;
-  const v = Math.max(0, SWISH - 0.18 - t);
+  const v = Math.max(0, SHOT - t);
   const s = t < SHOT ? v.toFixed(1) : '0.0';
   const hot = t >= SHOT;
   const flash = hot && t < SHOT + 1.6 ? 0.7 + 0.3 * Math.cos((t - SHOT) * TAU * 2.5) : 1;

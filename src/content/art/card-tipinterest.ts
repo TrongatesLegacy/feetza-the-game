@@ -1018,6 +1018,7 @@ function partsAt(): Parts {
 // 0.6–1.5 she honks (twice), 1.5–2.4 she wobbles, 2.4–2.95 she strains up, 2.95 the coin pops, flies over her back
 // (its glint at the top, about 3.35), drops into the nest at 3.9; she settles, proud; the boot hops at the gold.
 
+const STRAIN = 2.4;
 const POP = 2.95;
 const LAND = 3.9;
 
@@ -1055,13 +1056,13 @@ function goosePose(t: number): GoosePose {
     }
   }
   // the wobble: side to side, her tail wagging
-  const wb = bump(t, 1.55, 2.4);
+  const wb = bump(t, 1.55, STRAIN);
   if (wb > 0) {
     tilt = Math.sin((t - 1.55) * 22) * 0.06 * wb;
     hx += Math.sin((t - 1.55) * 22 + 1) * 5 * wb;
   }
   // the strain: up off the nest, neck down and tense, eyes squeezed
-  const st = t > 2.4 && t < POP + 0.25 ? ease(sat((t - 2.4) / 0.45)) * (1 - ease(sat((t - POP) / 0.25))) : 0;
+  const st = t > STRAIN && t < POP + 0.25 ? ease(sat((t - STRAIN) / 0.45)) * (1 - ease(sat((t - POP) / 0.25))) : 0;
   if (st > 0) {
     rise = 14 * st;
     sy = lerp(sy, 1.06, st);
