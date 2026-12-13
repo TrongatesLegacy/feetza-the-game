@@ -872,6 +872,14 @@ const LAMPLIGHT: FootLight = {
   rims: [{ from: [0.4, -0.9], col: '#fff0d0', a: 0.55, w: 2 }],
 };
 
+/** The commuters' light: the same lamps, softer (a foot going by close under them was lit too hot for its toes to
+ *  read): a warmer, dimmer lit side, a deeper shade, the rim kept. */
+const WALKLIGHT: FootLight = {
+  ...LAMPLIGHT,
+  key: { from: [-0.45, -0.9], lit: '#f4dcc4', shade: '#3e3850' },
+  wash: '#f2e2d2',
+};
+
 /** The commuters: who, when each sets off down the platform (s). */
 const WALKERS = [
   { id: 'bob', start: 0 },
@@ -916,7 +924,7 @@ function* partsSteps(): Generator<void, Parts> {
   const walkers: LitFoot[] = [];
   const walkerCols: HTMLCanvasElement[] = [];
   for (const f of WALKERS) {
-    const lf = legTop(yield* litFootSteps(f.id, pose({ curl: 0.15, wiggle: [0.1, -0.1, 0.1, -0.1, 0.1] }), WALK_W, { leg: 60, light: LAMPLIGHT }));
+    const lf = legTop(yield* litFootSteps(f.id, pose({ curl: 0.15, wiggle: [0.1, -0.1, 0.1, -0.1, 0.1] }), WALK_W, { leg: 60, light: WALKLIGHT }));
     walkers.push(lf);
     yield;
     // (its leg going up into the dark under the ceiling)
@@ -1027,14 +1035,14 @@ function coins(ctx: Ctx, P: Parts, t: number): void {
         ctx.moveTo(x, y - 16 - 10 * k);
         ctx.lineTo(x, y - r);
         ctx.stroke();
-        glowFast(ctx, x, y, r * 1.6, '#ffd860', 0.14);
+        glowFast(ctx, x, y, r * 1.2, '#ffd860', 0.08);
         ctx.drawImage(spin, x - r, y - r, r * 2, r * 2);
         continue;
       }
       if (d < 0.12) {
         // the ping: a flash and a little star where it struck
         const k = d / 0.12;
-        glowFast(ctx, hx, hy, 12, '#fff2c0', 0.6 * (1 - k));
+        glowFast(ctx, hx, hy, 9, '#fff2c0', 0.35 * (1 - k));
         twinkle(ctx, hx, hy, 10 * (1 - k * 0.5), 1 - k, 0.3);
       }
       const [cx, cy] = fp(c.cu, c.cz);
@@ -1045,7 +1053,7 @@ function coins(ctx: Ctx, P: Parts, t: number): void {
         const x = lerp(hx, cx, k * (0.8 + 0.2 * k));
         const y = lerp(hy, ty, k) - Math.sin(k * Math.PI) * (80 + j * 9);
         const rr = lerp(r, 5.5, k * k);
-        glowFast(ctx, x, y, rr * 2, '#ffd860', 0.3 * (1 - k));
+        glowFast(ctx, x, y, rr * 1.5, '#ffd860', 0.16 * (1 - k));
         ctx.drawImage(spin, x - rr, y - rr, rr * 2, rr * 2);
         continue;
       }
