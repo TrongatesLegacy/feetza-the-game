@@ -174,3 +174,33 @@ export function drawLegOn(ctx: Ctx, f: LitFoot, stance: Pick<Stance, 'tilt' | 's
   ctx.drawImage(f.canvas, 0, row, f.canvas.width, 1, -f.ox * d, -f.oy * d - len, f.canvas.width * d, len + (row + 1) * d);
   ctx.restore();
 }
+
+/** A lit foot's leg as a column to run on up out of the picture (its section under the cut `legTop` cleared, stretched),
+ *  with a darkness laid down it: `col` at `a` at its top, half that a little under halfway, none at the foot (a leg
+ *  rising out of a scene's light into its night: a forest fire's, a plasma globe's). Once, in a card's `prepare`. */
+export function legColumn(f: LitFoot, dark: { col: string; a: number }, rows = 96): HTMLCanvasElement {
+  const row = f.legRow ?? 2;
+  const [c, x] = makeCanvas(f.canvas.width, rows);
+  x.drawImage(f.canvas, 0, row, f.canvas.width, 1, 0, 0, f.canvas.width, rows);
+  x.globalCompositeOperation = 'source-atop';
+  const g = x.createLinearGradient(0, 0, 0, rows);
+  g.addColorStop(0, rgba(dark.col, dark.a));
+  g.addColorStop(0.45, rgba(dark.col, dark.a * 0.52));
+  g.addColorStop(1, rgba(dark.col, 0));
+  x.fillStyle = g;
+  x.fillRect(0, 0, f.canvas.width, rows);
+  return c;
+}
+
+/** Draw a `legColumn` under a lit foot at its stance (as `drawLegOn` does), `len` units on up: make it just long enough
+ *  to leave the picture, so its darkness falls where the picture's top is. */
+export function drawLegColumn(ctx: Ctx, f: LitFoot, col: HTMLCanvasElement, stance: Pick<Stance, 'tilt' | 'sx' | 'sy' | 'lift'>, x: number, y: number, w: number, len: number, paintedW = w): void {
+  const d = w / paintedW / f.k;
+  const row = f.legRow ?? 2;
+  ctx.save();
+  ctx.translate(x, y - stance.lift * (w / 220));
+  ctx.rotate(stance.tilt);
+  ctx.scale(stance.sx, stance.sy);
+  ctx.drawImage(col, -f.ox * d, -f.oy * d - len, f.canvas.width * d, len + (row + 1) * d);
+  ctx.restore();
+}
