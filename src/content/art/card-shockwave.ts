@@ -563,6 +563,8 @@ function* partsSteps(): Generator<void, Parts> {
   const full = drawPeelSkin(PEEL);
   const [peel, px] = makeCanvas(Math.ceil(full.width * PEEL_K), Math.ceil(full.height * PEEL_K));
   px.drawImage(full, 0, 0, peel.width, peel.height);
+  // (the full-size skin's pixels let go now)
+  full.width = full.height = 0;
   yield;
   const feet: Parts['feet'] = [];
   const dark = { col: '#4a3a5a', a: 0.28 };
@@ -820,6 +822,19 @@ function feetDraw(ctx: Ctx, P: Parts, t: number): void {
   }
 }
 
+/** A soft white disc (the mist's puffs), made once and kept in the card's cache. */
+const discC = C.slot<HTMLCanvasElement>();
+function softDisc(): HTMLCanvasElement {
+  if (discC.v) return discC.v;
+  const [c, x] = makeCanvas(64, 64);
+  const g = x.createRadialGradient(32, 32, 2.5, 32, 32, 32);
+  g.addColorStop(0, rgba('#fbf6f4', 1));
+  g.addColorStop(1, rgba('#fbf6f4', 0));
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  return (discC.v = c);
+}
+
 /** The mist drifting over the terrace's back edge and pushed along by the rings; the lamps' flames. */
 function mist(ctx: Ctx, t: number): void {
   for (let i = 0; i < 7; i++) {
@@ -827,14 +842,10 @@ function mist(ctx: Ctx, t: number): void {
     const x = ((hash(i) * W + ph * 120 + blastAt(hash(i) * W, t) * 30) % (W + 100)) - 50;
     const y = TERRACE - 6 + hash(i + 3) * 14;
     const rr = 50 + hash(i + 5) * 40;
-    const g = ctx.createRadialGradient(x, y, 4, x, y, rr);
-    g.addColorStop(0, rgba('#fbf6f4', 0.5 * Math.sin(ph * Math.PI)));
-    g.addColorStop(1, rgba('#fbf6f4', 0));
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(x, y, rr, rr * 0.25, 0, 0, TAU);
-    ctx.fill();
+    ctx.globalAlpha = 0.5 * Math.sin(ph * Math.PI);
+    ctx.drawImage(softDisc(), x - rr, y - rr * 0.25, rr * 2, rr * 0.5);
   }
+  ctx.globalAlpha = 1;
   // the butter lamps' flames, flickering, leaning away when the sound passes
   for (const [i, [x, y]] of LAMPS.entries()) {
     const bl = blastAt(x + 200, t) * 0.4;

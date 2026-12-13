@@ -920,9 +920,24 @@ export function billows(col: string, smoke = false, o: BillowOpts = {}): HTMLCan
 }
 /** Each palette's billow sets, looked up once per palette (a live jet passes the same array every frame). */
 const paletteSets = new WeakMap<readonly string[], HTMLCanvasElement[][]>();
+/** With a card's own cache: each palette's first colour's key in it (by size), and its sets by its first colour's set
+ *  (held weakly by that set, so they go when the card lets its cache go and a fresh set is made after). */
+const firstKeys = new WeakMap<readonly string[], Map<number, string>>();
+const setsByFirst = new WeakMap<HTMLCanvasElement[], HTMLCanvasElement[][]>();
 const setsOf = (cols: readonly string[], o: BillowOpts) => {
-  // (a card's own cache: looked up in it each time, so its sets go when it lets them go)
-  if (o.cache) return cols.map((c) => billows(c, false, o));
+  if (o.cache) {
+    const size = o.size ?? 96;
+    let keys = firstKeys.get(cols);
+    if (!keys) firstKeys.set(cols, (keys = new Map()));
+    let k0 = keys.get(size);
+    if (k0 === undefined) keys.set(size, (k0 = `${cols[0]}|false|${size}`));
+    const first = o.cache.get(k0);
+    const got = first && setsByFirst.get(first);
+    if (got) return got;
+    const sets = cols.map((c) => billows(c, false, o));
+    setsByFirst.set(sets[0], sets);
+    return sets;
+  }
   let s = paletteSets.get(cols);
   if (!s) paletteSets.set(cols, (s = cols.map((c) => billows(c))));
   return s;

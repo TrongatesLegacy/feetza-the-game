@@ -893,21 +893,37 @@ function crater(ctx: Ctx, t: number): void {
 
 /** Smoke puffing out of the crater during the rumble, a cloud with the burst, drifting up and thinning; a lazy wisp
  *  curling off it all along. */
+/** The smoke's soft puffs (a plain one, and one lit from its upper left with a shaded rim), made once and kept in the
+ *  card's cache; drawn at each puff's strength. */
+const puffC = C.slot<HTMLCanvasElement[]>();
+function smokePuff(lit: boolean): HTMLCanvasElement {
+  if (!puffC.v) {
+    puffC.v = [false, true].map((l) => {
+      const [c, x] = makeCanvas(64, 64);
+      const g = l ? x.createRadialGradient(22.4, 22.4, 3.2, 32, 32, 32) : x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, rgba('#f4ece4', 1));
+      if (l) g.addColorStop(0.6, rgba('#c8b8b0', 0.7));
+      g.addColorStop(1, rgba(l ? '#a89890' : '#c8b8b0', 0));
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(32, 32, 32, 0, Math.PI * 2);
+      x.fill();
+      return c;
+    });
+  }
+  return puffC.v[lit ? 1 : 0];
+}
+
 function smoke(ctx: Ctx, t: number): void {
   for (let i = 0; i < 3; i++) {
     const k = ((t / LOOP) * 2 + i / 3) % 1;
     const x = CRATER.x + Math.sin(k * 5 + i) * 6 + k * 18;
     const y = CRATER.y - 4 - k * 60;
     const rr = 4 + k * 14;
-    const a = 0.22 * Math.sin(k * Math.PI);
-    const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
-    g.addColorStop(0, rgba('#f4ece4', a));
-    g.addColorStop(1, rgba('#c8b8b0', 0));
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, rr, 0, TAU);
-    ctx.fill();
+    ctx.globalAlpha = 0.22 * Math.sin(k * Math.PI);
+    ctx.drawImage(smokePuff(false), x - rr, y - rr, rr * 2, rr * 2);
   }
+  ctx.globalAlpha = 1;
   for (let i = 0; i < 9; i++) {
     const born = B.rumble + i * 0.32;
     const k = (t - born) / 2.6;
@@ -915,15 +931,9 @@ function smoke(ctx: Ctx, t: number): void {
     const x = CRATER.x + Math.sin(i * 2.1) * 6 + k * 40 * (hash(i) - 0.3);
     const y = CRATER.y - 6 - k * 90;
     const rr = 6 + k * 26 + (i >= 4 ? 8 : 0);
-    const a = 0.35 * Math.sin(k * Math.PI) * (i >= 4 ? 1.2 : 0.8);
-    const g = ctx.createRadialGradient(x - rr * 0.3, y - rr * 0.3, rr * 0.1, x, y, rr);
-    g.addColorStop(0, rgba('#f4ece4', a));
-    g.addColorStop(0.6, rgba('#c8b8b0', a * 0.7));
-    g.addColorStop(1, rgba('#a89890', 0));
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, rr, 0, TAU);
-    ctx.fill();
+    ctx.globalAlpha = Math.min(1, 0.35 * Math.sin(k * Math.PI) * (i >= 4 ? 1.2 : 0.8));
+    ctx.drawImage(smokePuff(true), x - rr, y - rr, rr * 2, rr * 2);
+    ctx.globalAlpha = 1;
   }
 }
 
