@@ -218,6 +218,8 @@ function fence(ctx: Ctx): void {
 function world(ctx: Ctx, r: R): void {
   sky(ctx, r);
   meadow(ctx, r);
+  // a soft lilac light where the bonked foot sits, so it holds up small
+  lightPool(ctx, FENCE.x0 - 50, GROUND - 36, 70, 56, '#c8c0ff', 0.3, 'screen');
   fence(ctx);
 }
 

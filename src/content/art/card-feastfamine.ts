@@ -522,7 +522,9 @@ function* partsSteps(): Generator<void, Parts> {
   yield;
   const can = canSprite();
   yield;
-  return (partsC.v = { harold, haroldCol, can, body, dryBody, slices, drySlices, bigLeaf: bigLeafSprite() });
+  const bigLeaf = bigLeafSprite();
+  yield;
+  return (partsC.v = { harold, haroldCol, can, body, dryBody, slices, drySlices, bigLeaf });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -633,7 +635,6 @@ function vine(ctx: Ctx, P: Parts, t: number, sway: number, top: number): void {
     ctx.translate(x + (i >= 4 ? sway * 0.3 : 0), y);
     ctx.rotate(a + droop + Math.sin(t * w(TAU) + i) * 0.04);
     ctx.scale(sz, sz);
-    if (S.dry > 0) ctx.filter = 'none';
     ctx.drawImage(P.bigLeaf, -30, -46);
     if (S.dry > 0.05) {
       ctx.globalAlpha = S.dry * 0.55;

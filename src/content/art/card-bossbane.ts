@@ -44,7 +44,7 @@ const GIANT = { id: 'gargoyle', x: 392, y: 258, w: 230 };
 /** Its big toe, where the stone strikes (set from the foot's picture). */
 const TOE = { x: 330, y: 236 };
 /** Tina on her rock, and the rock's top. */
-const TINA = { id: 'tina', x: 122, y: 246, w: 76 };
+const TINA = { id: 'tina', x: 126, y: 246, w: 90 };
 const LEDGE = 246;
 /** The sling's hand (the toes' grip) and its whirl's radius. */
 const GRIP = { x: TINA.x + 24, y: TINA.y - 14 };
@@ -188,6 +188,8 @@ interface Parts {
   giantCol: HTMLCanvasElement;
   tina: LitFoot;
   star: HTMLCanvasElement;
+  /** A stone (stoneAt at radius 10) for the live draws: one image, no gradient a frame. */
+  stone: HTMLCanvasElement;
   dust: HTMLCanvasElement;
 }
 
@@ -214,6 +216,18 @@ function starSprite(): HTMLCanvasElement {
   return c;
 }
 
+function stoneSprite(): HTMLCanvasElement {
+  const [c, x] = makeCanvas(24, 22);
+  stoneAt(x, 12, 11, 10);
+  return c;
+}
+
+/** A stone from the sprite, radius `s`. */
+function stoneLive(ctx: Ctx, P: Parts, x: number, y: number, s: number): void {
+  const k = s / 10;
+  ctx.drawImage(P.stone, x - 12 * k, y - 11 * k, 24 * k, 22 * k);
+}
+
 /** A puff of valley dust. */
 function dustSprite(): HTMLCanvasElement {
   const [c, x] = makeCanvas(64, 64);
@@ -235,7 +249,7 @@ function* partsSteps(): Generator<void, Parts> {
   yield;
   const tina = yield* litFootSteps(TINA.id, pose({ curl: 0.45, wiggle: [0.3, 0.1, 0.2, 0.1, 0.3] }), TINA.w, { leg: 40, light: TINA_LIGHT });
   yield;
-  return (partsC.v = { giant, giantCol, tina, star: starSprite(), dust: dustSprite() });
+  return (partsC.v = { giant, giantCol, tina, star: starSprite(), dust: dustSprite(), stone: stoneSprite() });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -375,7 +389,7 @@ function impact(ctx: Ctx, P: Parts, t: number): void {
   // the stone bouncing off and away
   const bx = TOE.x - 40 * d;
   const by = TOE.y - 30 * d + 90 * d * d;
-  if (by < H - 10) stoneAt(ctx, bx, by, 3.6);
+  if (by < H - 10) stoneLive(ctx, P, bx, by, 3.6);
 }
 
 /** Dust where the giant lands each hop. */
@@ -454,10 +468,10 @@ function tinaDraw(ctx: Ctx, P: Parts, t: number): void {
   ctx.ellipse(px, py, 13, 9, S.ang, 0, TAU);
   ctx.fill();
   ctx.stroke();
-  if (S.loaded) stoneAt(ctx, px, py - 1, 6);
+  if (S.loaded) stoneLive(ctx, P, px, py - 1, 6);
 }
 
-function flight(ctx: Ctx, t: number): void {
+function flight(ctx: Ctx, P: Parts, t: number): void {
   const p = stoneAt2(t);
   if (!p) return;
   const k = (t - WHIRL1) / (HIT - WHIRL1);
@@ -471,8 +485,8 @@ function flight(ctx: Ctx, t: number): void {
     const at = (kk: number): [number, number] => [lerp(sx0, TOE.x, kk), lerp(sy0, TOE.y, kk) - Math.sin(kk * Math.PI) * 46];
     const [x0, y0] = at(k0);
     const [x1, y1] = at(k1);
-    ctx.strokeStyle = rgba('#fff4d8', 0.75 * (1 - i / 10));
-    ctx.lineWidth = 6 * (1 - i / 12);
+    ctx.strokeStyle = rgba('#ffffff', 0.95 * (1 - i / 10));
+    ctx.lineWidth = 7.5 * (1 - i / 12);
     ctx.beginPath();
     ctx.moveTo(x0, y0);
     ctx.lineTo(x1, y1);
@@ -486,7 +500,7 @@ function flight(ctx: Ctx, t: number): void {
     const y = lerp(sy, TOE.y, kk) - Math.sin(kk * Math.PI) * 46;
     glowFast(ctx, x, y, 9 - i * 0.8, '#fff4d8', 0.6 - i * 0.08);
   }
-  stoneAt(ctx, p[0], p[1], 6.5);
+  stoneLive(ctx, P, p[0], p[1], 6.5);
 }
 
 /** The valley's breeze: motes of dust drifting across the low sun, catching it. */
@@ -505,7 +519,7 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
   giantDraw(ctx, P, t);
   impact(ctx, P, t);
   tinaDraw(ctx, P, t);
-  flight(ctx, t);
+  flight(ctx, P, t);
 }
 
 export const BOSSBANE_CARD: CardSceneSpec = {

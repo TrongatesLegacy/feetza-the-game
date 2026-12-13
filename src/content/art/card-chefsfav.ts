@@ -41,7 +41,9 @@ const hash = (n: number) => {
 /** The path's vanishing point (under the arch) and the garden's ground line behind the beds. */
 const VP = { x: 252, y: 146 };
 /** Cupid: Baby Toes hovering, his sole at (x, y). */
-const CUPID = { id: 'baby', x: 166, y: 150, w: 74 };
+const CUPID = { id: 'baby', x: 166, y: 150, w: 88 };
+/** Cupid's size against the one his bow, wings and garland were drawn at (74 wide). */
+const CK = CUPID.w / 74;
 /** Patty on the path, smitten. */
 const PATTY = { id: 'patty', x: 322, y: 282, w: 90 };
 /** The plinth and the Chef's Special on it. */
@@ -681,6 +683,7 @@ function* partsSteps(): Generator<void, Parts> {
   const patty = legTop(yield* litFootSteps(PATTY.id, pose({ curl: 0, wiggle: [0.1, -0.05, 0.05, -0.05, 0.1] }), PATTY.w, { leg: 40, light: SUN }));
   yield;
   const pattyCurl = legTop(yield* litFootSteps(PATTY.id, pose({ curl: 0.6, wiggle: [0.5, 0.35, 0.3, 0.35, 0.5] }), PATTY.w, { leg: 40, light: SUN }));
+  yield;
   const pattyCol = roundLeg(legColumn(patty, { col: '#2a3a20', a: 0.4 }, 60));
   yield;
   const wings: HTMLCanvasElement[][] = [[], []];
@@ -689,7 +692,15 @@ function* partsSteps(): Generator<void, Parts> {
     wings[1].push(wingSprite(l, 1));
     yield;
   }
-  return (partsC.v = { cupid, cupidDraw, patty, pattyCurl, pattyCol, wings, arrow: arrowSprite(), heart: heartSprite(), petal: petalSprite(), garland: garlandSprite(), pizza: pizzaSprite() });
+  const arrow = arrowSprite();
+  const heart = heartSprite();
+  const petal = petalSprite();
+  yield;
+  const garland = garlandSprite();
+  yield;
+  const pizza = pizzaSprite();
+  yield;
+  return (partsC.v = { cupid, cupidDraw, patty, pattyCurl, pattyCol, wings, arrow, heart, petal, garland, pizza });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -724,8 +735,8 @@ function cupidAt(t: number): { x: number; y: number; tilt: number; flap: number;
 
 /** The arrow: on the bow, in flight, stuck and quivering, or fading. Its tail point, angle and alpha. */
 function arrowAt(t: number, c: { x: number; y: number }, d: number): { x: number; y: number; a: number; al: number; quiver: number } | null {
-  const bx = c.x + 56;
-  const by = c.y - 30;
+  const bx = c.x + 56 * CK;
+  const by = c.y - 30 * CK;
   const ang0 = Math.atan2(TO.y - FROM.y, TO.x - FROM.x);
   if (t < REL) {
     if (t < NOCK0 - LOOP + LOOP && t >= NOCK1 - LOOP) return { x: bx - 26 - d * 14, y: by + 1, a: ang0 - 0.05, al: 1, quiver: 0 };
@@ -753,10 +764,10 @@ function cupid(ctx: Ctx, P: Parts, t: number): void {
   // his wings behind him at the ankle, beating
   const li = Math.round(((c.flap + 1) / 2) * (LIFTS.length - 1));
   const ay = c.y - CUPID.w * 1.12;
-  ctx.drawImage(P.wings[0][li], c.x - 14 - (WBOX.w - WBOX.ox), ay - WBOX.oy);
-  ctx.drawImage(P.wings[1][li], c.x + 14 - WBOX.ox, ay - WBOX.oy);
+  ctx.drawImage(P.wings[0][li], c.x - (14 + WBOX.w - WBOX.ox) * CK, ay - WBOX.oy * CK, WBOX.w * CK, WBOX.h * CK);
+  ctx.drawImage(P.wings[1][li], c.x + (14 - WBOX.ox) * CK, ay - WBOX.oy * CK, WBOX.w * CK, WBOX.h * CK);
   // a warm glow round him: he hangs in the sunlit air; his shadow far below on the gravel
-  glowFast(ctx, c.x, c.y - 34, 62, '#fff4dc', 0.28);
+  glowFast(ctx, c.x, c.y - 34 * CK, 62 * CK, '#fff4dc', 0.28);
   ctx.fillStyle = rgba('#3a3020', 0.3);
   ctx.beginPath();
   ctx.ellipse(c.x + 30, 214, 26 - (c.y - CUPID.y) * 0.3, 5, 0, 0, TAU);
@@ -767,16 +778,17 @@ function cupid(ctx: Ctx, P: Parts, t: number): void {
   ctx.save();
   ctx.translate(c.x, ay + 4);
   ctx.rotate(c.tilt);
-  ctx.drawImage(P.garland, -40 * 0.62, -15 * 0.62, 80 * 0.62, 30 * 0.62);
+  ctx.drawImage(P.garland, -40 * 0.62 * CK, -15 * 0.62 * CK, 80 * 0.62 * CK, 30 * 0.62 * CK);
   ctx.restore();
   // a flash at the bow as it looses
-  if (t >= REL && t < REL + 0.25) glowFast(ctx, c.x + 56, c.y - 30, 26, '#fff0f4', 0.8 * (1 - (t - REL) / 0.25));
+  if (t >= REL && t < REL + 0.25) glowFast(ctx, c.x + 56 * CK, c.y - 30 * CK, 26, '#fff0f4', 0.8 * (1 - (t - REL) / 0.25));
   // the bow in his toes: a gold recurve standing at his front, the string drawn back to his little toe
-  const bx = c.x + 36;
-  const by = c.y - 30;
+  const bx = c.x + 36 * CK;
+  const by = c.y - 30 * CK;
   ctx.save();
   ctx.translate(bx, by);
   ctx.rotate(c.tilt * 0.5);
+  ctx.scale(CK, CK);
   const bend = 14 + d * 3;
   ctx.lineCap = 'round';
   ctx.strokeStyle = '#7a4a10';

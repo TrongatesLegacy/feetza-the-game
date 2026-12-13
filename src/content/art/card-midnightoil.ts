@@ -534,13 +534,16 @@ function* partsSteps(): Generator<void, Parts> {
   const bob = legTop(yield* litFootSteps(BOB.id, pose({ curl: 0.25, wiggle: [0.2, -0.1, 0.15, -0.1, 0.2] }), BOB.w, { leg: 40, light: LAMPLIT }));
   yield;
   const bobCurl = legTop(yield* litFootSteps(BOB.id, pose({ curl: 0.45, wiggle: [0.35, 0.2, 0.25, 0.2, 0.3] }), BOB.w, { leg: 40, light: LAMPLIT }));
-  const bobCol = roundLeg(legColumn(bob, { col: '#2a1a30', a: 0.2 }, 60));
+  const bobCol = roundLeg(legColumn(bob, { col: '#2a1a30', a: 0.1 }, 60));
   yield;
   const lamp = lampSprite();
   yield;
   const pl = peelSprite();
   yield;
-  return (partsC.v = { bob, bobCurl, bobCol, lamp, peel: pl, puff: puffSprite(), face: faceSprite() });
+  const puff = puffSprite();
+  const face = faceSprite();
+  yield;
+  return (partsC.v = { bob, bobCurl, bobCol, lamp, peel: pl, puff, face });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -557,11 +560,11 @@ function roundLeg(c: HTMLCanvasElement): HTMLCanvasElement {
   const b = c.width * 0.73;
   x.globalCompositeOperation = 'source-atop';
   const g = x.createLinearGradient(a, 0, b, 0);
-  g.addColorStop(0, rgba('#1a0a20', 0.38));
-  g.addColorStop(0.3, rgba('#2a1020', 0.16));
+  g.addColorStop(0, rgba('#1a0a20', 0.22));
+  g.addColorStop(0.3, rgba('#2a1020', 0.08));
   g.addColorStop(0.6, rgba('#000000', 0));
-  g.addColorStop(0.85, rgba('#ffc890', 0.22));
-  g.addColorStop(1, rgba('#ffe0b0', 0.4));
+  g.addColorStop(0.85, rgba('#ffc890', 0.3));
+  g.addColorStop(1, rgba('#ffe0b0', 0.5));
   x.fillStyle = g;
   x.fillRect(0, 0, c.width, c.height);
   x.globalCompositeOperation = 'source-over';

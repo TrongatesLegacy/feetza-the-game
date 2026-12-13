@@ -232,6 +232,18 @@ let encoder: Worker | null | undefined;
 let encodeSeq = 0;
 const encoding = new Map<number, (blobs: (Blob | null)[]) => void>();
 
+/** Give up on the worker: its jobs resolve empty (their art misses the cache), and later ones encode on the main
+ *  thread. */
+function dropEncoder(): void {
+  encoder?.terminate();
+  encoder = null;
+  for (const f of encoding.values()) f([]);
+  encoding.clear();
+}
+
+/** A job the worker hasn't answered in this long: it's hung, so it's dropped (the writes queue never stalls on it). */
+const ENCODE_TIMEOUT = 8000;
+
 function encoderWorker(): Worker | null {
   if (encoder !== undefined) return encoder;
   try {
@@ -242,11 +254,7 @@ function encoderWorker(): Worker | null {
       encoding.delete(e.data.id);
     };
     // (a worker that fails: what it had misses the cache, and the rest encode on the main thread)
-    encoder.onerror = () => {
-      encoder = null;
-      for (const f of encoding.values()) f([]);
-      encoding.clear();
-    };
+    encoder.onerror = encoder.onmessageerror = () => dropEncoder();
   } catch {
     encoder = null;
   }
@@ -260,17 +268,34 @@ function encoderWorker(): Worker | null {
 async function encodeOff(canvases: HTMLCanvasElement[], fallback: () => Promise<(Blob | null)[]>): Promise<(Blob | null)[]> {
   const w = encoderWorker();
   if (!w) return fallback();
-  let bitmaps: ImageBitmap[];
-  try {
-    bitmaps = await Promise.all(canvases.map((c) => createImageBitmap(c)));
-  } catch {
+  const snaps = await Promise.allSettled(canvases.map((c) => createImageBitmap(c)));
+  const bitmaps = snaps.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : []));
+  if (bitmaps.length < canvases.length) {
+    for (const b of bitmaps) b.close();
     return fallback();
   }
-  const blobs = await new Promise<(Blob | null)[]>((res) => {
-    const id = ++encodeSeq;
-    encoding.set(id, res);
-    w.postMessage({ id, bitmaps }, bitmaps);
+  const id = ++encodeSeq;
+  const blobs = await new Promise<(Blob | null)[] | null>((res) => {
+    const timer = setTimeout(() => {
+      // hung: its art misses the cache (the canvases may have been drawn on since), and the worker goes
+      encoding.delete(id);
+      res([]);
+      dropEncoder();
+    }, ENCODE_TIMEOUT);
+    encoding.set(id, (b) => {
+      clearTimeout(timer);
+      res(b);
+    });
+    try {
+      w.postMessage({ id, bitmaps }, bitmaps);
+    } catch {
+      clearTimeout(timer);
+      encoding.delete(id);
+      for (const b of bitmaps) b.close();
+      res(null);
+    }
   });
+  if (!blobs) return fallback();
   return canvases.map((_, i) => blobs[i] ?? null);
 }
 
