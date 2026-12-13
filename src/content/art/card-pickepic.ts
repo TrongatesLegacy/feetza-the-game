@@ -14,7 +14,7 @@ import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../ar
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { type R, glowFast, groundShadow, solid } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { surface } from '../../art/scene/paint';
 import { cloud } from '../../art/scene/sky';
 import { texture } from '../../art/scene/texture';
@@ -399,49 +399,66 @@ function bodyCanvas(): HTMLCanvasElement {
 /** The pizza peel, upright, its handle's end at the canvas's foot (centre): a long ash handle, a broad paddle worn
  *  pale where the pizzas slide. */
 function peelCanvas(): HTMLCanvasElement {
-  const [c, x] = makeCanvas(84, PEEL + 8);
-  x.translate(42, PEEL + 4);
+  const [c, x] = makeCanvas(104, PEEL + 8);
+  x.translate(52, PEEL + 4);
   // the handle, its end rounded, a hole to hang it by
   solid(x, (g) => g.roundRect(-4.5, -PEEL * 0.6, 9, PEEL * 0.6, 4), { x: -5, y: -PEEL * 0.6, w: 10, h: PEEL * 0.6 }, 'wood', '#c8945a', { line: CARD_LINE * 0.8, ink: INK });
   x.fillStyle = INK;
   x.beginPath();
   x.arc(0, -10, 2, 0, TAU);
   x.fill();
-  // the paddle: a round wooden blade on a tapered neck, its edge bevelled thin, flour on it
+  // the blade: a pizza peel's, wide and flat, wider than it's tall, its shoulders flaring out from the neck, its
+  // front edge straight across and thinned to a bevel (a peel, not a paddle or a mallet), seen flat on
+  const top = -PEEL;
+  const sh = -PEEL * 0.6;
   const blade = (g: Ctx) => {
-    g.moveTo(-6, -PEEL * 0.58);
-    g.quadraticCurveTo(-12, -PEEL * 0.64, -24, -PEEL * 0.68);
-    g.arc(0, -PEEL * 0.83, 34, Math.PI * 0.72, Math.PI * 2.28);
-    g.quadraticCurveTo(12, -PEEL * 0.64, 6, -PEEL * 0.58);
+    g.moveTo(-6, sh + 4);
+    g.quadraticCurveTo(-10, sh - 6, -40, sh - 16);
+    g.quadraticCurveTo(-48, sh - 19, -48, sh - 30);
+    g.lineTo(-48, top + 10);
+    g.quadraticCurveTo(-48, top + 1, -38, top);
+    g.lineTo(38, top);
+    g.quadraticCurveTo(48, top + 1, 48, top + 10);
+    g.lineTo(48, sh - 30);
+    g.quadraticCurveTo(48, sh - 19, 40, sh - 16);
+    g.quadraticCurveTo(10, sh - 6, 6, sh + 4);
     g.closePath();
   };
-  solid(x, blade, { x: -36, y: -PEEL, w: 72, h: PEEL * 0.42 }, 'wood', '#e8b878', { line: CARD_LINE, ink: INK });
+  solid(x, blade, { x: -48, y: top, w: 96, h: sh - top + 4 }, 'wood', '#e8b878', { line: CARD_LINE, ink: INK });
   x.save();
   x.beginPath();
   blade(x);
   x.clip();
+  // its grain running up the blade, the boards' joins, the bevel's pale band across the front edge, the oven's scorch
+  // on one corner, flour
   x.strokeStyle = rgba('#a8783a', 0.4);
   x.lineWidth = 1;
-  for (let i = -4; i <= 4; i++) {
+  for (let i = -5; i <= 5; i++) {
     x.beginPath();
-    x.moveTo(i * 8, -PEEL * 0.6);
-    x.quadraticCurveTo(i * 8.5 + 2, -PEEL * 0.8, i * 8.2, -PEEL);
+    x.moveTo(i * 9, sh);
+    x.quadraticCurveTo(i * 9.4 + 2, (sh + top) / 2, i * 9.1, top);
     x.stroke();
   }
-  // the bevel's lighter ring, the oven's scorch on the far edge, flour
-  x.strokeStyle = rgba('#fff0c8', 0.5);
-  x.lineWidth = 3;
-  x.beginPath();
-  x.arc(0, -PEEL * 0.83, 31, Math.PI * 1.05, Math.PI * 1.6);
-  x.stroke();
+  x.strokeStyle = rgba('#7a4a20', 0.5);
+  x.lineWidth = 1.2;
+  for (const bx of [-16, 16]) {
+    x.beginPath();
+    x.moveTo(bx, sh - 10);
+    x.lineTo(bx, top);
+    x.stroke();
+  }
+  const bv = x.createLinearGradient(0, top, 0, top + 14);
+  bv.addColorStop(0, rgba('#fff4d8', 0.75));
+  bv.addColorStop(1, rgba('#fff4d8', 0));
+  x.fillStyle = bv;
+  x.fillRect(-48, top, 96, 14);
   x.fillStyle = rgba('#4a2410', 0.3);
   x.beginPath();
-  x.arc(0, -PEEL * 0.83, 34, Math.PI * 1.7, Math.PI * 2.2);
-  x.lineTo(0, -PEEL * 0.83);
+  x.ellipse(40, top + 8, 18, 12, 0.4, 0, TAU);
   x.fill();
-  x.fillStyle = rgba('#ffffff', 0.25);
+  x.fillStyle = rgba('#ffffff', 0.28);
   x.beginPath();
-  x.ellipse(-6, -PEEL * 0.84, 14, 9, 0.3, 0, TAU);
+  x.ellipse(-10, (sh + top) / 2 - 4, 22, 12, 0.2, 0, TAU);
   x.fill();
   x.restore();
   return c;
@@ -455,7 +472,7 @@ function* partsSteps(): Generator<void, Parts> {
   const lift = legTop(yield* litFootSteps('clara', pose({ curl: -0.6, wiggle: [0.3, -0.2, 0.25, -0.2, 0.3] }), FOOT.w, { leg: 120, light: SUN }));
   yield;
   const cones = [0, 1, 2, 3, 4].map(coneCanvas);
-  return (partsC.v = { peel: peelCanvas(), stand, lift, col: legColumn(stand, { col: '#5a3a3a', a: 0.3 }), cones, body: bodyCanvas() });
+  return (partsC.v = { peel: peelCanvas(), stand, lift, col: shapedLeg(stand, 300, { key: -1, lit: '#fff8ec', litA: 0.24, shade: '#5a2a3a', shadeA: 0.4, rim: { col: '#fff4d8', a: 0.5 }, dark: { col: '#5a3a3a', a: 0.3 }, calf: 0.14 }), cones, body: bodyCanvas() });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -732,7 +749,7 @@ function clara(ctx: Ctx, P: Parts, t: number): void {
   ctx.save();
   ctx.translate(gx, gy);
   ctx.rotate(s.ang);
-  ctx.drawImage(P.peel, -42, -PEEL - 4);
+  ctx.drawImage(P.peel, -52, -PEEL - 4);
   ctx.restore();
   // the whoosh of a swing
   const v = Math.abs(swingAt(t + 0.02).ang - s.ang);
@@ -747,27 +764,67 @@ function clara(ctx: Ctx, P: Parts, t: number): void {
     }
   }
   drawLitFoot(ctx, f, st, FOOT.x, FOOT.y, FOOT.w);
-  // the blindfold: a red bandana tied round her foot's top, its knot and tails flapping
-  const by = FOOT.y - s.lift - FOOT.w * 0.58;
+  // the blindfold: a red bandana tied round her foot's top, wide and folded like a cloth over the eyes, two closed eyes
+  // stitched on it in white (a blindfold at a glance, not a strap), its knot and tails flapping
+  const by = FOOT.y - s.lift - FOOT.w * 0.6;
   ctx.save();
   ctx.translate(FOOT.x, by);
   ctx.rotate(s.lean);
-  ctx.fillStyle = '#d8202a';
-  ctx.beginPath();
-  ctx.moveTo(-FOOT.w * 0.44, -10);
-  ctx.quadraticCurveTo(0, -17, FOOT.w * 0.44, -10);
-  ctx.lineTo(FOOT.w * 0.46, 11);
-  ctx.quadraticCurveTo(0, 4, -FOOT.w * 0.46, 11);
-  ctx.closePath();
+  const band = () => {
+    ctx.beginPath();
+    ctx.moveTo(-FOOT.w * 0.45, -14);
+    ctx.quadraticCurveTo(0, -22, FOOT.w * 0.45, -14);
+    ctx.lineTo(FOOT.w * 0.47, 13);
+    ctx.quadraticCurveTo(0, 6, -FOOT.w * 0.47, 13);
+    ctx.closePath();
+  };
+  // (its shadow on the foot under it, so it wraps the foot rather than sitting on it)
+  ctx.save();
+  ctx.translate(1, 5);
+  ctx.fillStyle = rgba('#4a1418', 0.35);
+  band();
+  ctx.fill();
+  ctx.restore();
+  const bg = ctx.createLinearGradient(0, -20, 0, 14);
+  bg.addColorStop(0, '#f0383a');
+  bg.addColorStop(0.5, '#d01c26');
+  bg.addColorStop(1, '#8a1018');
+  ctx.fillStyle = bg;
+  band();
   ctx.fill();
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 1.6;
   ctx.stroke();
-  ctx.fillStyle = rgba('#ffffff', 0.8);
-  for (let i = 0; i < 7; i++) {
+  // the light along its top edge, its folds
+  ctx.strokeStyle = rgba('#ffb0a0', 0.7);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-FOOT.w * 0.42, -12.5);
+  ctx.quadraticCurveTo(0, -20, FOOT.w * 0.42, -12.5);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#6a0810', 0.55);
+  ctx.lineWidth = 1.2;
+  for (const fy of [-6, 5]) {
     ctx.beginPath();
-    ctx.arc(-FOOT.w * 0.35 + i * FOOT.w * 0.115, 0 + Math.sin(i) * 1.5, 1.4, 0, TAU);
-    ctx.fill();
+    ctx.moveTo(-FOOT.w * 0.42, fy + 1);
+    ctx.quadraticCurveTo(0, fy - 5, FOOT.w * 0.42, fy + 1);
+    ctx.stroke();
+  }
+  // the two stitched eyes, shut: lashed arcs in white thread
+  ctx.strokeStyle = '#fff6e8';
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  for (const ex of [-FOOT.w * 0.17, FOOT.w * 0.17]) {
+    ctx.beginPath();
+    ctx.arc(ex, -6, 9, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.stroke();
+    for (const la of [0.3, 0.5, 0.7]) {
+      const a = Math.PI * la;
+      ctx.beginPath();
+      ctx.moveTo(ex + Math.cos(a) * 9, -6 + Math.sin(a) * 9);
+      ctx.lineTo(ex + Math.cos(a) * 13, -6 + Math.sin(a) * 13);
+      ctx.stroke();
+    }
   }
   // the knot and its tails at her side
   const flap = Math.sin(t * w(6)) * 0.3 + s.ang * 0.2;
