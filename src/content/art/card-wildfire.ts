@@ -520,6 +520,15 @@ function* partsSteps(): Generator<void, Parts> {
     feet.push({ stand, hot, col: legColumn(stand, { col: '#080614', a: 0.8 }) });
   }
   const flames = [flameSprite(3), flameSprite(7), flameSprite(11)];
+  yield;
+  // the billows the fire and the smoke draw live (fx's own caches), painted here a set a slice rather than on the first
+  // frame that needs them
+  for (const [col, smoke] of [['#ff8a2a', false], ['#ffe08a', false], ['#3a3040', true], ['#a8583a', true], ['#8a8098', true]] as const) {
+    billows(col, smoke);
+    yield;
+  }
+  // (and the jet's flame colours and its smoke, by drawing one jet where nobody sees it)
+  fireJet(makeCanvas(2, 2)[1], 1, 1, 0, 1, 1, 1, 0.5, { n: 2, smoke: 0.6 });
   return (partsC.v = { feet, flames });
 }
 function partsAt(): Parts {

@@ -374,11 +374,12 @@ function caberCanvas(): HTMLCanvasElement {
   x.beginPath();
   path(x);
   const g = x.createLinearGradient(cx - CAB.w0 / 2, 0, cx + CAB.w0 / 2, 0);
-  g.addColorStop(0, '#8a5a30');
-  g.addColorStop(0.22, '#f4d29a');
-  g.addColorStop(0.5, '#c8925a');
-  g.addColorStop(0.85, '#6a4224');
-  g.addColorStop(1, '#3a2414');
+  // a pale golden peeled pine, well clear of Harold's brown leg
+  g.addColorStop(0, '#a87a3c');
+  g.addColorStop(0.22, '#fff0b8');
+  g.addColorStop(0.5, '#e8c070');
+  g.addColorStop(0.85, '#9a6a2c');
+  g.addColorStop(1, '#5a3c18');
   x.fillStyle = g;
   x.fill();
   x.save();

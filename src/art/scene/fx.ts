@@ -54,6 +54,9 @@ export interface BoltOpts {
   forks?: number;
   /** Strength of the glow round it (0…1, default 1). */
   glow?: number;
+  /** Live (false by default): the wide glow as plain wide strokes rather than painted soft on a canvas of its own, so a
+   *  card's live frame makes no canvas. */
+  live?: boolean;
   col?: Partial<BoltCols>;
 }
 
@@ -79,12 +82,18 @@ export function bolt(ctx: Ctx, r: R, x0: number, y0: number, x1: number, y1: num
   const g = o.glow ?? 1;
   const minX = Math.min(x0, x1) - l * 0.4;
   const minY = Math.min(y0, y1) - l * 0.4;
-  softly(ctx, { x: minX, y: minY, w: Math.abs(x1 - x0) + l * 0.8, h: Math.abs(y1 - y0) + l * 0.8 }, (c) => {
-    c.lineCap = 'round';
-    c.lineJoin = 'round';
-    strokePts(c, pts, w * 7, rgba(col.glow, 0.35 * g));
-    for (const f of forks) strokePts(c, f, w * 4, rgba(col.glow, 0.25 * g));
-  }, 0.25, 'lighter');
+  if (o.live) {
+    strokePts(ctx, pts, w * 9, rgba(col.glow, 0.12 * g));
+    strokePts(ctx, pts, w * 5.5, rgba(col.glow, 0.16 * g));
+    for (const f of forks) strokePts(ctx, f, w * 4, rgba(col.glow, 0.14 * g));
+  } else {
+    softly(ctx, { x: minX, y: minY, w: Math.abs(x1 - x0) + l * 0.8, h: Math.abs(y1 - y0) + l * 0.8 }, (c) => {
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      strokePts(c, pts, w * 7, rgba(col.glow, 0.35 * g));
+      for (const f of forks) strokePts(c, f, w * 4, rgba(col.glow, 0.25 * g));
+    }, 0.25, 'lighter');
+  }
   strokePts(ctx, pts, w * 2.6, rgba(col.glow, 0.45 * g));
   for (const f of forks) strokePts(ctx, f, w * 1.4, rgba(col.glow, 0.4 * g));
   strokePts(ctx, pts, w, rgba(col.body, 0.95));

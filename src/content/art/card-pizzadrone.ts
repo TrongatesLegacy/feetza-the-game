@@ -542,7 +542,7 @@ function zap(ctx: Ctx, t: number): void {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = a;
-    bolt(ctx, rng(i * 31 + Math.floor(t * 24)), d.x, d.y + 20, f.x, f.y - f.w * 0.5, { w: 2.2, segs: 9, amp: 18, forks: 2, col: { glow: '#3ad8c8', body: '#b8fff4', core: '#ffffff' } });
+    bolt(ctx, rng(i * 31 + Math.floor(t * 24)), d.x, d.y + 20, f.x, f.y - f.w * 0.5, { w: 2.2, segs: 9, amp: 18, forks: 2, live: true, col: { glow: '#3ad8c8', body: '#b8fff4', core: '#ffffff' } });
     ctx.restore();
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
