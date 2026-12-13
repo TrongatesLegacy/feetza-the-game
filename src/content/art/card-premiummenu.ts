@@ -451,7 +451,7 @@ interface Stand {
 const STANDS: Stand[] = [
   { u: -0.5, z: 1.1, h: 0.5, ph: 0, price: '4,800' },
   { u: 0.04, z: 1.55, h: 0.36, ph: 1 / 3, price: '12,500' },
-  { u: 0.55, z: 1.15, h: 0.46, ph: 2 / 3, price: '950' },
+  { u: 0.42, z: 1.15, h: 0.46, ph: 2 / 3, price: '950' },
 ];
 
 function plinths(ctx: Ctx): void {
@@ -654,7 +654,7 @@ function tagArt(price: string): HTMLCanvasElement {
 /** Patty's light: the window's white light on her from in front and below, the lamp's warm rim from the left, the
  *  night's blue on her far side. */
 const WINDOW_LIGHT: FootLight = {
-  key: { from: [0.1, 0.3], lit: '#f4f6ff', shade: '#4a4a6a' },
+  key: { from: [0.1, 0.3], lit: '#ffffff', shade: '#5e5c7c' },
   wash: '#eef0ff',
   bounce: { col: '#8a90c8', a: 0.25, h: 0.35 },
   rims: [
@@ -959,10 +959,11 @@ function sparkles(ctx: Ctx, t: number): void {
 /** The picture at `t`; `still` poses the cards' turns by hand for the shop's still. */
 function scene(ctx: Ctx, P: Parts, t: number, still?: number[]): void {
   rain(ctx, t);
+  // (the spots' beams under her: they're in front of the glass, but over her they'd wash her out)
+  beams(ctx, t);
   patty(ctx, P, t);
   fog(ctx, t);
   drips(ctx, t);
-  beams(ctx, t);
   // the cards far to near
   const order = STANDS.map((s, i) => ({ s, i })).sort((a, b) => b.s.z - a.s.z);
   for (const { s, i } of order) menuCard(ctx, P, s, i, t, still?.[i]);
