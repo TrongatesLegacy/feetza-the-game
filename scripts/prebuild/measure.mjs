@@ -108,7 +108,9 @@ for (const mode of modes) {
       const lt3 = Math.round(inWin.reduce((n, [, d]) => n + d, 0));
       const ltMax = Math.round(inWin.reduce((n, [, d]) => Math.max(n, d), 0));
       const slices = F.cartGoLive ? await F.cartGoLive() : [];
-      return { renderMs, ms, lt, liveMs, lt3, ltMax, ltCount: inWin.length, slices, cards: ids.length, memory: new URLSearchParams(location.search).has('noCardArt') ? [] : await F.cardArtMemory() };`, 120_000);
+      // (profiling: the memory is measured after the profile stops, so its painting stays out of the shop's 3 s)
+      const noMem = new URLSearchParams(location.search).has('noCardArt') || ${argv.includes('--profile')};
+      return { renderMs, ms, lt, liveMs, lt3, ltMax, ltCount: inWin.length, longTasks: inWin.map(([t, d]) => [Math.round(t - t0), Math.round(d)]), slices, cards: ids.length, memory: noMem ? [] : await F.cardArtMemory() };`, 120_000);
     if (steps.has('cards') && argv.includes('--profile')) {
       const { profile } = (await tab.send('Profiler.stop')).result;
       const self = new Map();
@@ -124,6 +126,28 @@ for (const mode of modes) {
       console.log("[profile] the shop's 3 s, by own time:");
       for (const [k, v] of top) console.log(`  ${v.toFixed(1).padStart(7)} ms  ${k}`);
       console.log(`  (idle ${(self.get('(idle) :0') ?? 0).toFixed(0)} ms, GC ${(self.get('(garbage collector) :0') ?? 0).toFixed(0)} ms, program ${(self.get('(program) :0') ?? 0).toFixed(0)} ms)`);
+      // whose code it was: the time under each source file of the art (a card, a style pack, the kit), counted once a
+      // sample at the innermost such file on its stack
+      const parent = new Map();
+      for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
+      const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+      const owner = new Map();
+      const ownerOf = (id) => {
+        if (owner.has(id)) return owner.get(id);
+        const n = byId.get(id);
+        const m = n.callFrame.url.match(/\/src\/((?:content|art|ui|game)\/[^?]+)/);
+        const o = m ? m[1] : parent.has(id) ? ownerOf(parent.get(id)) : null;
+        owner.set(id, o);
+        return o;
+      };
+      const files = new Map();
+      for (const [id, d] of dt) {
+        const o = ownerOf(id);
+        if (o && d > 0) files.set(o, (files.get(o) ?? 0) + d);
+      }
+      console.log("[profile] the shop's 3 s, by source file (the innermost art file on the stack):");
+      for (const [k, v] of [...files].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`  ${v.toFixed(1).padStart(7)} ms  ${k}`);
+      if (cards && mode !== 'noCardArt') cards.memory = await tab.eval('return await F.cardArtMemory()', 120_000);
     }
     if (cards) {
       for (const c of cards.memory) {
@@ -133,6 +157,7 @@ for (const mode of modes) {
       const by = {};
       for (const x of cards.slices) (by[x.id] ??= []).push(`${x.what} ${x.ms}`);
       for (const [id, l] of Object.entries(by)) console.log(`[cards] ${mode}: ${id} going live: ${l.join(', ')} ms`);
+      if (cards.longTasks?.length) console.log(`[cards] ${mode}: long tasks (ms after the deal, ms long): ${cards.longTasks.map(([a, d]) => `${a}+${d}`).join(', ')}`);
       console.log(`[cards] ${mode}: the shop drawn in ${cards.renderMs} ms, its art all on screen in ${cards.ms} ms (long tasks ${cards.lt} ms), live in ${cards.liveMs ?? '?'} ms; over its first 3 s ${cards.ltCount} long tasks, ${cards.lt3} ms, the longest ${cards.ltMax} ms`);
     }
 
