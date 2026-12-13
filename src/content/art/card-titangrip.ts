@@ -12,9 +12,9 @@
 import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
-import { footCrowd } from '../../art/scene/crowd';
+import { crowdRows } from '../../art/scene/crowd';
 import { type R, glowAt, groundShadow, solid } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { cloud } from '../../art/scene/sky';
 import { type Ground, farRidges, groundShade } from '../../art/scene/world';
 import { STANCES } from '../../art/style/figure';
@@ -244,22 +244,34 @@ function world(ctx: Ctx, r: R): void {
   marquee(ctx, 70, 140, 120, 60, '#c8302a');
   marquee(ctx, 176, 134, 80, 42, '#2a5ab8');
   marquee(ctx, 466, 140, 136, 64, '#2a7a3a');
-  footCrowd(ctx, {
+  // (the grass trodden darker along where they stand, so the rows sit on the field)
+  const crowd = crowdRows({
     g: GROUND,
     ids: ['bob', 'tony', 'patty', 'clara', 'tina', 'garlicgary', 'baby', 'harold'],
-    rows: 2,
-    z0: 4.0,
-    z1: 5.4,
-    u0: -1.2,
-    u1: 1.2,
-    size: 62,
-    density: 0.55,
+    // (nearer and fuller than a horizon band: a crowd along the field's far edge, each foot big enough to keep its toes)
+    rows: 3,
+    z0: 2.3,
+    z1: 3.3,
+    u0: -1.3,
+    u1: 1.3,
+    size: 64,
+    density: 0.85,
     leg: 80,
-    air: { color: '#b8d0d8', far: 0.45 },
+    air: { color: '#b8d0d8', far: 0.1 },
     lightX: 80,
     lightCol: '#fff4d0',
     seed: 11,
   });
+  for (const row of crowd) {
+    const fy = row.y + row.h - (64 / row.z) * 0.2;
+    const sg = ctx.createLinearGradient(0, fy - 6, 0, fy + 6);
+    sg.addColorStop(0, rgba('#1a3a10', 0));
+    sg.addColorStop(0.55, rgba('#1a3a10', 0.4));
+    sg.addColorStop(1, rgba('#1a3a10', 0));
+    ctx.fillStyle = sg;
+    ctx.fillRect(row.x + 10, fy - 6, row.w - 20, 12);
+  }
+  for (const row of crowd) ctx.drawImage(row.img, row.x, row.y, row.w, row.h);
   // the sun's warmth on the near grass, the shade of the stand at the far edge
   glowAt(ctx, 120, 210, 260, '#fff0c0', 0.18, 0.4);
   rope(ctx);
@@ -454,6 +466,7 @@ function caberCanvas(): HTMLCanvasElement {
 const partsC = C.slot<Parts>();
 function* partsSteps(): Generator<void, Parts> {
   if (partsC.v) return partsC.v;
+  const shape = { key: -1, lit: '#fff8e8', litA: 0.24, shade: '#3a3a5a', shadeA: 0.4, rim: { col: '#fffbe0', a: 0.5 }, calf: 0.14 } as const;
   const grip = legTop(yield* litFootSteps('harold', pose({ curl: 0.75, wiggle: [0.4, -0.2, 0.3, -0.2, 0.3] }), MAN.w, { leg: 120, light: SUN }));
   yield;
   const stand = legTop(yield* litFootSteps('harold', STANCES.rest.pose, MAN.w, { leg: 120, light: SUN }));
@@ -462,10 +475,10 @@ function* partsSteps(): Generator<void, Parts> {
   for (const f of FRONT) {
     const rest = legTop(yield* litFootSteps(f.id, STANCES.awe.pose, f.w, { leg: 120, light: CROWD_SUN, flip: f.x > 300, res: 0.85 }));
     yield;
-    crowd.push({ rest, cheer: rest, col: legColumn(rest, { col: '#3a3a5a', a: 0.3 }) });
+    crowd.push({ rest, cheer: rest, col: shapedLeg(rest, 340, { ...shape, dark: { col: '#3a3a5a', a: 0.3 } }) });
   }
   const caber = caberCanvas();
-  return (partsC.v = { grip, stand, col: legColumn(stand, { col: '#3a3a5a', a: 0.2 }), crowd, caber });
+  return (partsC.v = { grip, stand, col: shapedLeg(stand, 240, { ...shape, dark: { col: '#3a3a5a', a: 0.2 } }), crowd, caber });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;

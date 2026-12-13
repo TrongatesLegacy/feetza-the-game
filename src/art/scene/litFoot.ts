@@ -247,17 +247,18 @@ export function shapedLeg(f: LitFoot, len: number, o: LegShape): HTMLCanvasEleme
   const hw = (r - l + 1) / 2;
   // (half a texel a unit down its length: it changes slowly that way)
   const rows = Math.max(32, Math.min(240, Math.round(len * f.k * 0.5)));
-  // the straight column, shaded round across its width
+  // the straight column, shaded round across its width (the shading on a layer of its own, faded in over the column's
+  // first ankle-width so it meets the foot's own painted leg without a seam)
   const [s, sx] = makeCanvas(W, rows);
   sx.drawImage(f.canvas, 0, row, W, 1, 0, 0, W, rows);
-  sx.globalCompositeOperation = 'source-atop';
+  const [sh, shx] = makeCanvas(W, rows);
   const lit = o.lit ?? '#fff4e0';
   const shade = o.shade ?? '#1a1420';
   const la = o.litA ?? 0.22;
   const sa = o.shadeA ?? 0.4;
   const from = o.key < 0 ? cx - hw : cx + hw;
   const to = o.key < 0 ? cx + hw : cx - hw;
-  const g = sx.createLinearGradient(from, 0, to, 0);
+  const g = shx.createLinearGradient(from, 0, to, 0);
   g.addColorStop(0, rgba(lit, la * 0.5));
   g.addColorStop(0.22, rgba(lit, la));
   g.addColorStop(0.42, rgba(lit, 0));
@@ -265,25 +266,35 @@ export function shapedLeg(f: LitFoot, len: number, o: LegShape): HTMLCanvasEleme
   g.addColorStop(0.75, rgba(shade, sa * 0.6));
   g.addColorStop(0.92, rgba(shade, sa));
   g.addColorStop(1, rgba(shade, sa * 0.85));
-  sx.fillStyle = g;
-  sx.fillRect(0, 0, W, rows);
+  shx.fillStyle = g;
+  shx.fillRect(0, 0, W, rows);
   if (o.rim) {
-    const rg = sx.createLinearGradient(to - (to - from) * 0.12, 0, to, 0);
+    const rg = shx.createLinearGradient(to - (to - from) * 0.12, 0, to, 0);
     rg.addColorStop(0, rgba(o.rim.col, 0));
     rg.addColorStop(0.7, rgba(o.rim.col, o.rim.a));
     rg.addColorStop(1, rgba(o.rim.col, o.rim.a * 0.4));
-    sx.fillStyle = rg;
-    sx.fillRect(0, 0, W, rows);
+    shx.fillStyle = rg;
+    shx.fillRect(0, 0, W, rows);
   }
   if (o.dark) {
-    const dg = sx.createLinearGradient(0, 0, 0, rows);
+    const dg = shx.createLinearGradient(0, 0, 0, rows);
     const reach = Math.min(1, 420 / Math.max(1, len));
     dg.addColorStop(0, rgba(o.dark.col, o.dark.a));
     dg.addColorStop(Math.max(0.05, 1 - reach * 0.55), rgba(o.dark.col, o.dark.a * 0.52));
     dg.addColorStop(1, rgba(o.dark.col, 0));
-    sx.fillStyle = dg;
-    sx.fillRect(0, 0, W, rows);
+    shx.fillStyle = dg;
+    shx.fillRect(0, 0, W, rows);
   }
+  shx.globalCompositeOperation = 'destination-in';
+  const join = Math.min(0.6, ((hw * 2) / f.k / len) * 1.2);
+  const fg = shx.createLinearGradient(0, rows * (1 - join), 0, rows);
+  fg.addColorStop(0, 'rgba(0,0,0,1)');
+  fg.addColorStop(1, 'rgba(0,0,0,0)');
+  shx.fillStyle = fg;
+  shx.fillRect(0, 0, W, rows);
+  sx.globalCompositeOperation = 'source-atop';
+  sx.drawImage(sh, 0, 0);
+  sx.globalCompositeOperation = 'source-over';
   // each row widened about the leg's middle by the calf's swell at its height (in ankle widths up from the cut)
   const [c, x] = makeCanvas(W, rows);
   const calf = o.calf ?? 0.12;
