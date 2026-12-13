@@ -1167,7 +1167,7 @@ function scene(ctx: Ctx, t: number): void {
     ctx.rotate(sk.rot);
     drawLitFoot(ctx, P.skip, { tilt: 0, lift: 0, sx: 1, sy: 1 }, 0, SKIP.w * 0.5, SKIP.w);
     ctx.restore();
-    if (sk.dizzy > 0) dizzy(ctx, sk.x, sk.y - SKIP.w * 1.1, 20, 3, t * 6, '#ffe066');
+    if (sk.dizzy > 0) dizzy(ctx, sk.x, sk.y - SKIP.w * 1.1, 20, 3, t * w(6), '#ffe066');
   }
   if (!(up && t < T.bury)) for (const b of bl) billow(ctx, P, b);
   koStar(ctx, SKIP.x + 14, SKIP.y - 30, t);

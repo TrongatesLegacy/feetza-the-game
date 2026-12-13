@@ -387,27 +387,29 @@ function jar(ctx: Ctx, x: number, y: number, s: number, kind: number): void {
   solid(ctx, (p) => p.rect(x - jw / 2 - 1, y - jh - 5 * s, jw + 2, 5 * s), { x: x - jw / 2, y: y - jh - 5 * s, w: jw, h: 5 * s }, 'enamel', kind % 2 ? '#e8426a' : '#ffd21a', { line: 1, ink: INK });
 }
 
-/** One floor pixel: pink and cream checks running away, polished: the window's light lying in it, darker near. */
+/** The floor's 2×2 sample offsets, its two checks' colours, and the pixel floorPx works out (one, reused). */
+const SUB = [-0.25, 0.25];
+const CHECK_A = [226, 174, 186];
+const CHECK_B = [246, 232, 222];
+const PX: [number, number, number] = [0, 0, 0];
+
+/** One floor pixel (into PX): pink and cream checks running away, polished: the window's light lying in it, darker
+ *  near. */
 function floorPx(i: number, j: number): [number, number, number] {
   let cr = 0;
   let cg = 0;
   let cb = 0;
   // (2×2 samples, so the checks' edges are smooth)
-  for (const [di, dj] of [
-    [-0.25, -0.25],
-    [0.25, -0.25],
-    [-0.25, 0.25],
-    [0.25, 0.25],
-  ]) {
-    const y = j + dj - VY;
-    const u = ((i + di - VX) / y) * 3;
-    const v = 560 / y;
-    const odd = (Math.floor(u) + Math.floor(v)) & 1;
-    const c = odd ? [226, 174, 186] : [246, 232, 222];
-    cr += c[0];
-    cg += c[1];
-    cb += c[2];
-  }
+  for (const dj of SUB)
+    for (const di of SUB) {
+      const y = j + dj - VY;
+      const u = ((i + di - VX) / y) * 3;
+      const v = 560 / y;
+      const c = (Math.floor(u) + Math.floor(v)) & 1 ? CHECK_A : CHECK_B;
+      cr += c[0];
+      cg += c[1];
+      cb += c[2];
+    }
   cr /= 4;
   cg /= 4;
   cb /= 4;
@@ -426,7 +428,10 @@ function floorPx(i: number, j: number): [number, number, number] {
   // further off a little paler and greyer; near the bottom darker, so the words sit on it
   const fade = sstep(0.35, 1, d) * 0.42;
   const k = 1 - fade;
-  return [cr * k * 0.94 + 18 * fade, cg * k * 0.9 + 6 * fade, cb * k * 0.92 + 14 * fade];
+  PX[0] = cr * k * 0.94 + 18 * fade;
+  PX[1] = cg * k * 0.9 + 6 * fade;
+  PX[2] = cb * k * 0.92 + 14 * fade;
+  return PX;
 }
 
 function* floorSteps(ctx: Ctx): Generator<void, void> {
@@ -774,6 +779,7 @@ function* partsSteps(): Generator<void, Parts> {
     // (the leg's the same in both: one column for the two)
     col.push(fadeUp(legColumn(a, dark, 40)));
   }
+  yield;
   const machine = globeCanvas(ballSprites());
   return (partsC.v = { rest, ouch, col, machine });
 }

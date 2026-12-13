@@ -760,7 +760,7 @@ function scene(ctx: Ctx, t: number): void {
     const g = GRAVES[p[0]];
     const k = (t - p[2]) / bonkLife(p);
     bonk(ctx, P, g.x, g.y - SKEL_W * g.s * 0.36, k, g.s * 1.4);
-    if (k > 0.2 && k < 1) dizzy(ctx, g.x, g.y - SKEL_W * g.s * 0.5, 16 * g.s, 3, t * 7, '#ffe066');
+    if (k > 0.2 && k < 1) dizzy(ctx, g.x, g.y - SKEL_W * g.s * 0.5, 16 * g.s, 3, t * w(7), '#ffe066');
   });
   fog(ctx, P, t + 3, 300, 420);
 }

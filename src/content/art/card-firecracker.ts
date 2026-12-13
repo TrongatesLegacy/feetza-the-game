@@ -1059,7 +1059,7 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
     const a = sstep(B.land, B.land + 0.2, t) * (1 - sstep(B.sleep - 0.2, B.sleep + 0.3, t));
     ctx.save();
     ctx.globalAlpha = a;
-    dizzy(ctx, FOOT.x, FOOT.y - FOOT.w * 1.05 + philAt(t).lift * -1, 34, 4, t * 4);
+    dizzy(ctx, FOOT.x, FOOT.y - FOOT.w * 1.05 + philAt(t).lift * -1, 34, 4, t * w(4));
     ctx.restore();
   }
   // speed lines under his sole on the way up

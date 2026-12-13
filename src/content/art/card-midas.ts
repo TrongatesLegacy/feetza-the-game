@@ -1613,8 +1613,8 @@ function signLive(ctx: Ctx, t: number, gold: number): void {
     glowFast(ctx, x, y, on ? 7 : 3, gold > 0.1 ? '#ffd860' : '#e8fff8', on ? 0.9 : 0.25);
   }
   // the exit's signal: red while a foot comes out, green as it hops off
-  const cyc = t % TURN;
-  const go = cyc > 0.05 && cyc < 0.75;
+  const turnK = t % TURN;
+  const go = turnK > 0.05 && turnK < 0.75;
   glowFast(ctx, MOUTH.x1 + 15, 133, go ? 5 : 9, '#ff4a3a', go ? 0.25 : 0.95);
   glowFast(ctx, MOUTH.x1 + 15, 160, go ? 9 : 5, '#5aff7a', go ? 0.95 : 0.2);
   ctx.restore();

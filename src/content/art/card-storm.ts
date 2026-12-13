@@ -713,6 +713,25 @@ function lamp(ctx: Ctx, t: number): void {
   ctx.restore();
 }
 
+/** A soft vertical streak of one colour (bright down its middle, nothing at its sides), painted once, stretched to
+ *  size. */
+const streaksC = C.slot<Map<string, HTMLCanvasElement>>();
+function streakOf(col: string): HTMLCanvasElement {
+  const m = (streaksC.v ??= new Map());
+  let c = m.get(col);
+  if (!c) {
+    const [cv, x] = makeCanvas(32, 1);
+    const g = x.createLinearGradient(0, 0, 32, 0);
+    g.addColorStop(0, rgba(col, 0));
+    g.addColorStop(0.5, rgba(col, 1));
+    g.addColorStop(1, rgba(col, 0));
+    x.fillStyle = g;
+    x.fillRect(0, 0, 32, 1);
+    m.set(col, (c = cv));
+  }
+  return c;
+}
+
 /** The lights lying in the puddles: the tram's lamp a long warm streak, each umbrella's blaze as it's struck. */
 function puddleLights(ctx: Ctx, t: number): void {
   ctx.save();
@@ -724,12 +743,9 @@ function puddleLights(ctx: Ctx, t: number): void {
     ctx.clip();
     const streak = (x: number, col: string, a: number, wd: number) => {
       if (a < 0.01 || x < p.x - p.rx - wd || x > p.x + p.rx + wd) return;
-      const g = ctx.createLinearGradient(x - wd, 0, x + wd, 0);
-      g.addColorStop(0, rgba(col, 0));
-      g.addColorStop(0.5, rgba(col, a));
-      g.addColorStop(1, rgba(col, 0));
-      ctx.fillStyle = g;
-      ctx.fillRect(x - wd, p.y - p.ry, wd * 2, p.ry * 2);
+      ctx.globalAlpha = a;
+      ctx.drawImage(streakOf(col), x - wd, p.y - p.ry, wd * 2, p.ry * 2);
+      ctx.globalAlpha = 1;
     };
     streak(LAMP.x + Math.sin(t * w(TAU * 1.5) + p.x) * 2, '#ffe8b0', 0.75, 10);
     for (let i = 0; i < FEET.length; i++) streak(FEET[i].x, '#fff0b0', 0.8 * footStance(i, t).glow, 22);

@@ -243,12 +243,17 @@ async function rowsSheet(only?: string[]): Promise<HTMLCanvasElement> {
   return out;
 }
 
-/** How a moving card's loop wraps (the loop audit): `jump`, the change across its loop point (jumpAt: the pixels that change sharply in the half millisecond across it; a bat or a sway that jumps shows,
- *  however small),
- *  and `period`, the most a tile differs between the same moment a whole loop apart (a motion that doesn't come round
+/** How a moving card's loop wraps (the loop audit): `jump`, the change across its loop point (jumpAt: the pixels that
+ *  change sharply in the half millisecond across it; a bat or a sway that jumps shows, however small), and `period`, the most a tile differs between the same moment a whole loop apart (a motion that doesn't come round
  *  a whole number of times a loop, a loopRate multiplied by TAU again or a 0..1 phase that isn't whole cycles, shows
  *  here even when it never jumps). Particles from crand differ a little between loops, so neither is always 0. */
-export const loopFlags = (jump: number, period: number): string[] => [...(jump > 25 ? ['a jump at the loop point'] : []), ...(period > 12 ? ['not the same a loop later'] : [])];
+export const loopFlags = (jump: number, period: number): string[] => [...(jump > JUMP_FLAG ? ['a jump at the loop point'] : []), ...(period > PERIOD_FLAG ? ['not the same a loop later'] : [])];
+/** The audit's thresholds: pixels that jump across the loop point, a tile's Δ a loop apart. */
+const JUMP_FLAG = 25;
+const PERIOD_FLAG = 12;
+/** The audit's mid-loop moment: a moment off the round numbers beats fall on (a beat starting just there would differ
+ *  by a hair of time between the two frames compared). */
+const midOf = (L: number) => +(L / 2 + 0.0173).toFixed(4);
 
 /** `sheet:loops`: the loop audit over every moving card (`--only` picks some): each card's frames just before and at
  *  its loop point side by side, and a line a card with its wrap, mid-loop and a-loop-later Δ (loopFlags). */
@@ -277,8 +282,7 @@ async function loopsSheet(only?: string[]): Promise<{ sheet: HTMLCanvasElement; 
     await frame2();
     const L = cartLoop(art);
     if (L) {
-      // (a moment off the round numbers that beats fall on: a beat starting just there would differ by a hair of time)
-      const mid = +(L / 2 + 0.0173).toFixed(4);
+      const mid = midOf(L);
       const ts = [mid - DT, mid, L - DT, L - EPS, L, mid + L];
       const f = cartFrames(art, ts, { dt: DT });
       const { n: jump, map } = jumpMap(f[3], f[4]);
@@ -287,8 +291,8 @@ async function loopsSheet(only?: string[]): Promise<{ sheet: HTMLCanvasElement; 
       lines.push(`${cid.padEnd(16)} loop ${L.toFixed(2)} s: jump ${jump} px, a loop later ${period.toFixed(1)} (mid-loop Δ ${delta(f[0], f[1]).toFixed(2)})${flags.length ? `  ← ${flags.join(', ')}` : ''}`);
       cells.push({ cid, a: f[3], b: f[4], map, bad: flags.length > 0 });
       // (not the same a loop later: that pair too, mid-loop and a loop on)
-      if (period > 12) cells.push({ cid: `${cid} a loop later`, a: f[1], b: f[5], map: jumpMap(f[1], f[5]).map, bad: true });
-    }
+      if (period > PERIOD_FLAG) cells.push({ cid: `${cid} a loop later`, a: f[1], b: f[5], map: jumpMap(f[1], f[5]).map, bad: true });
+    } else lines.push(`${cid.padEnd(16)} no loop`);
     box.remove();
     painted.art.thin();
     letCachesGo(cid);
@@ -365,7 +369,7 @@ async function run(): Promise<Record<string, unknown>> {
     const span = (q.get('span') ?? '').split(',').map(Number);
     const sp = span.length === 2 && span.every((v) => v >= 0 && v <= L) && span[1] > span[0] ? span : null;
     const times = sp ? Array.from({ length: N }, (_, i) => +(sp[0] + ((sp[1] - sp[0]) * i) / (N - 1)).toFixed(3)) : Array.from({ length: N }, (_, i) => (L * i) / N);
-    const mid = L / 2;
+    const mid = midOf(L);
     // (in rising order: cartFrames steps the live code forward; the loop point's pair last)
     const all = [...new Set([...times, mid - DT, mid, L - DT, L - EPS, L, mid + L])].sort((a, b) => a - b);
     const shots = cartFrames(big, all, { dt: DT });
