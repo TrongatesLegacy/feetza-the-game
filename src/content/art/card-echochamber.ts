@@ -447,6 +447,7 @@ function* partsSteps(): Generator<void, Parts> {
   yield;
   const col = legColumn(ride, { col: '#1a1030', a: 0.3 }, 60);
   const ghostFoot = ghostOf(hit.canvas);
+  yield;
   const ghostCol = tintOf(legColumn(hit, { col: '#1a1030', a: 0.2 }, 60));
   yield;
   const full = drawPeelSkin(CLASSIC);

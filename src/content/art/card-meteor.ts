@@ -975,18 +975,28 @@ function glare(ctx: Ctx, t: number): void {
   ctx.restore();
 }
 
+/** A foot's soft shadow on the grass, made once and stretched to each foot (its alpha set as it lifts). */
+const footShadowC = C.slot<HTMLCanvasElement>();
+function footShadow(): HTMLCanvasElement {
+  if (footShadowC.v) return footShadowC.v;
+  const [c, x] = makeCanvas(64, 64);
+  const g = x.createRadialGradient(32, 32, 0.5, 32, 32, 32);
+  g.addColorStop(0, rgba('#1a2a10', 0.62));
+  g.addColorStop(0.55, rgba('#1a2a10', 0.4));
+  g.addColorStop(1, rgba('#1a2a10', 0));
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  return (footShadowC.v = c);
+}
+
 function foot(ctx: Ctx, P: Parts, i: number, t: number): void {
   const f = FEET[i];
   const s = footAt(i, t);
   const lf = s.hit ? P.hit[i] : P.rest[i];
   const up = s.lift * (f.w / 220);
-  const g = ctx.createRadialGradient(s.x - 8, s.y + 2, 1, s.x - 8, s.y + 2, f.w * 0.55);
-  g.addColorStop(0, rgba('#1a2a10', 0.5 / (1 + up / 30)));
-  g.addColorStop(1, rgba('#1a2a10', 0));
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.ellipse(s.x - 8, s.y + 2, f.w * 0.55, 7, 0, 0, TAU);
-  ctx.fill();
+  ctx.globalAlpha = 1 / (1 + up / 30);
+  ctx.drawImage(footShadow(), s.x - 8 - f.w * 0.55, s.y + 2 - 7, f.w * 1.1, 14);
+  ctx.globalAlpha = 1;
   drawLegColumn(ctx, lf, P.col[i], s, s.x, s.y, f.w, 260);
   drawLitFoot(ctx, lf, s, s.x, s.y, f.w);
   // the pad strapped over the shin, its foot over the ankle, running on up out of the picture
