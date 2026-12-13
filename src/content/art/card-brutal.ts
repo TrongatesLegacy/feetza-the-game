@@ -475,7 +475,7 @@ const STEEL: PeelLook = {
   seed: 'brutalpeel',
 };
 /** The blade on the skin: its half-width (wider than the game's head), its straight front edge (top), where its sides turn in to the shoulders, the neck. */
-const SQ = { w: PEEL_HEAD.r + 18, t: PEEL_HEAD.y - PEEL_HEAD.r + 34, sh: PEEL_HEAD.y + PEEL_HEAD.r * 0.4, b: PEEL_HEAD.y + PEEL_HEAD.r + 12 };
+const SQ = { w: PEEL_HEAD.r + 14, t: PEEL_HEAD.y - PEEL_HEAD.r + 34, sh: PEEL_HEAD.y + PEEL_HEAD.r * 0.4, b: PEEL_HEAD.y + PEEL_HEAD.r + 12 };
 
 /** The blade's outline: a baker's steel peel, wider than it's long, its front edge straight across, its shoulders
  *  sweeping in to a short neck (a peel, not a pan or a spatula). */

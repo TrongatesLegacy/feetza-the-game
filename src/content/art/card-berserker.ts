@@ -467,7 +467,6 @@ function steam(ctx: Ctx, b: ReturnType<typeof bullAt>, t: number): void {
       const rr = 12 + ph * 30;
       // (each puff swells in from nothing at the toe, so a new one never pops in)
       const born = Math.min(1, ph * 10);
-      // (soft billows, a hot white core fading to a cool grey edge: steam, not bubbles)
       // (a soft cool grey edge and a denser white body, rising: layered so it reads as steam at a list row's size)
       glowFast(ctx, b.x + dx + rr * 0.35, y + dy + rr * 0.25, rr * 1.8, '#a8a0c0', 0.4 * amt * born * (1 - ph));
       glowFast(ctx, b.x + dx, y + dy, rr * 1.5, '#ece8f2', 0.6 * amt * born * (1 - ph) ** 1.1);
