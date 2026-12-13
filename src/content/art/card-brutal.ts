@@ -475,7 +475,7 @@ const STEEL: PeelLook = {
   seed: 'brutalpeel',
 };
 /** The blade on the skin: its half-width (wider than the game's head), its straight front edge (top), where its sides turn in to the shoulders, the neck. */
-const SQ = { w: PEEL_HEAD.r + 14, t: PEEL_HEAD.y - PEEL_HEAD.r + 4, sh: PEEL_HEAD.y + PEEL_HEAD.r * 0.42, b: PEEL_HEAD.y + PEEL_HEAD.r + 12 };
+const SQ = { w: PEEL_HEAD.r + 18, t: PEEL_HEAD.y - PEEL_HEAD.r + 34, sh: PEEL_HEAD.y + PEEL_HEAD.r * 0.4, b: PEEL_HEAD.y + PEEL_HEAD.r + 12 };
 
 /** The blade's outline: a baker's steel peel, wider than it's long, its front edge straight across, its shoulders
  *  sweeping in to a short neck (a peel, not a pan or a spatula). */
@@ -502,7 +502,7 @@ function peelSkin(): HTMLCanvasElement {
   const src = drawPeelSkin(STEEL);
   const [c, x] = makeCanvas(src.width, src.height);
   x.drawImage(src, 0, 0);
-  const { x: hx, y: hy } = PEEL_HEAD;
+  const { x: hx } = PEEL_HEAD;
   const hr = SQ.w;
   // the game's round head off, the handle kept
   x.clearRect(0, 0, c.width, SQ.b - 6);
@@ -541,12 +541,12 @@ function peelSkin(): HTMLCanvasElement {
   x.lineTo(hx + hr - 6, SQ.t + 17);
   x.stroke();
   // the star
-  const sy = hy - 6;
+  const sy = (SQ.t + SQ.sh) / 2 + 6;
   x.fillStyle = '#d8281a';
   x.beginPath();
   for (let i = 0; i < 10; i++) {
     const a = -Math.PI / 2 + (i / 10) * TAU;
-    const rr = i % 2 ? hr * 0.2 : hr * 0.46;
+    const rr = i % 2 ? hr * 0.17 : hr * 0.4;
     x.lineTo(hx + Math.cos(a) * rr, sy + Math.sin(a) * rr);
   }
   x.closePath();
@@ -641,8 +641,8 @@ function peel(ctx: Ctx, P: Parts, t: number): void {
   const a = swingAt(t);
   const [bx, by] = bladeAt(a);
   const m = BLADE / PEEL_HEAD.r;
-  // the handle's end, where the hook holds it (the skin's handle runs down from the head: PEEL_H - 20 or so)
-  const hookD = (300 - PEEL_HEAD.y) * m;
+  // the handle's end, where the hook holds it (near the end of the skin.s handle, so it hangs long like a peel)
+  const hookD = (336 - PEEL_HEAD.y) * m;
   const hx = bx - Math.sin(a) * hookD;
   const hy = by - Math.cos(a) * hookD;
   // its shadow on the rubble below, long in the low sun
