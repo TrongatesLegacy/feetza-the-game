@@ -387,13 +387,8 @@ function ballSprite(seed: number): HTMLCanvasElement {
     const v = Math.sin(n * 91.7 + seed * 13.3) * 43758.5453;
     return v - Math.floor(v);
   };
-  for (const [rad, col, jag, n] of [
-    [60, '#b8240e', 0.28, 14],
-    [50, '#f0501a', 0.26, 12],
-    [38, '#ff8a24', 0.22, 10],
-    [26, '#ffc04a', 0.16, 9],
-    [14, '#fff0b0', 0.1, 8],
-  ] as const) {
+  // its outer edge ragged tongues, then rolling puffs inside it, so it has volume rather than a star's outline
+  const tongues = (rad: number, col: string, jag: number, n: number) => {
     x.fillStyle = col;
     x.beginPath();
     for (let i = 0; i <= n * 2; i++) {
@@ -409,7 +404,27 @@ function ballSprite(seed: number): HTMLCanvasElement {
     }
     x.closePath();
     x.fill();
-  }
+  };
+  const puffs = (rad: number, col: string, n: number, dx: number, dy: number) => {
+    x.fillStyle = col;
+    x.beginPath();
+    x.arc(S / 2 + dx, S / 2 + dy, rad * k * 0.62, 0, TAU);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + h(i + rad) * 0.5;
+      const rr = rad * k * (0.36 + h(i * 3 + rad) * 0.16);
+      const cx = S / 2 + dx + Math.cos(a) * rad * k * 0.58;
+      const cy = S / 2 + dy + Math.sin(a) * rad * k * 0.58;
+      x.moveTo(cx + rr, cy);
+      x.arc(cx, cy, rr, 0, TAU);
+    }
+    x.fill();
+  };
+  tongues(60, '#a01e0c', 0.22, 13);
+  puffs(52, '#e2441a', 9, 0, 0);
+  puffs(42, '#ff7a22', 8, -2, -2);
+  puffs(31, '#ffaa36', 7, -4, -4);
+  puffs(20, '#ffd660', 6, -5, -6);
+  puffs(10, '#fff4c4', 5, -6, -7);
   // its roundness: lit at its upper left (its own heat), smouldering darker to the lower right
   x.globalCompositeOperation = 'source-atop';
   const g = x.createRadialGradient(S * 0.4, S * 0.38, S * 0.05, S * 0.5, S * 0.5, S * 0.52);
@@ -610,14 +625,13 @@ function fireball(ctx: Ctx, P: Parts, t: number): void {
   const vy = away > 0 ? -180 - APEX.y : APEX.y - h0.y;
   const ang = Math.atan2(-vy, -vx);
   fireJet(ctx, x, y, ang, R * (1.6 + (1 - up) * 1.6 + away * 1.4), R * 1.3, R * 0.5, (t * 1.7) % 1, { cols: BALL_COLS, n: 16, a: 0.75 * a, smoke: 0.5, stretch: 1.2, seed: 11, billows: FLAMES });
-  // the ball itself, tumbling, swapping between its two shapes, its edge flickering
-  const spin = t * 5;
+  // the ball itself, rolling a little (not spinning: its lit side stays up-left), swapping between its two shapes
   const which = Math.floor(t * 12) % 2;
   const wob = 1 + Math.sin(t * 37) * 0.05;
   ctx.save();
   ctx.globalAlpha = a;
   ctx.translate(x, y);
-  ctx.rotate(spin);
+  ctx.rotate(Math.sin(t * w(TAU * 2)) * 0.15);
   ctx.drawImage(P.ball[which], -R * wob, -R * wob, R * 2 * wob, R * 2 * wob);
   ctx.restore();
   glowFast(ctx, x, y, R * 0.5, '#fff0b0', 0.4 * a);

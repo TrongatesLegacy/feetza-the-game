@@ -1082,6 +1082,10 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
   mouth(ctx);
   ctx.clip();
   party(ctx, P, t);
+  // the sheet dimmed in a soft column behind her, so she stands clear of the party's light
+  ctx.globalAlpha = 0.85;
+  ctx.drawImage(P.shadow, TINA.x - 80, 60, 160, 200);
+  ctx.globalAlpha = 1;
   ctx.drawImage(P.inside, IN.x, IN.y);
   beam(ctx, P, t);
   tina(ctx, P, t);
