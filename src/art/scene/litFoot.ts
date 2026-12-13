@@ -220,6 +220,9 @@ export interface LegShape {
   dark?: { col: string; a: number };
   /** How far the calf swells out (0.12 of the ankle's width): a cartoon swell, not anatomy. */
   calf?: number;
+  /** A bare leg: its colour pulled this far (0…1) to the skin of the foot's instep, where the foot's lit painting and
+   *  the leg's raw section part company (a bare leg otherwise reads as a pole of another colour above the ankle). */
+  skin?: number;
 }
 
 /**
@@ -251,6 +254,30 @@ export function shapedLeg(f: LitFoot, len: number, o: LegShape): HTMLCanvasEleme
   // first ankle-width so it meets the foot's own painted leg without a seam)
   const [s, sx] = makeCanvas(W, rows);
   sx.drawImage(f.canvas, 0, row, W, 1, 0, 0, W, rows);
+  if (o.skin) {
+    // (the instep's skin: the opaque middle of a row a little below halfway down the foot)
+    const iy = Math.round(row + (f.oy - row) * 0.62);
+    const ip = f.canvas.getContext('2d')!.getImageData(Math.round(cx - hw * 0.5), iy, Math.max(1, Math.round(hw)), 1).data;
+    let n = 0;
+    const sum = [0, 0, 0];
+    for (let i = 0; i < ip.length; i += 4) {
+      if (ip[i + 3] < 220) continue;
+      sum[0] += ip[i];
+      sum[1] += ip[i + 1];
+      sum[2] += ip[i + 2];
+      n++;
+    }
+    if (n) {
+      sx.globalCompositeOperation = 'color';
+      sx.globalAlpha = o.skin;
+      sx.fillStyle = `rgb(${sum.map((v) => Math.round(v / n)).join(',')})`;
+      sx.fillRect(0, 0, W, rows);
+      sx.globalAlpha = 1;
+      sx.globalCompositeOperation = 'destination-in';
+      sx.drawImage(f.canvas, 0, row, W, 1, 0, 0, W, rows);
+      sx.globalCompositeOperation = 'source-over';
+    }
+  }
   const [sh, shx] = makeCanvas(W, rows);
   const lit = o.lit ?? '#fff4e0';
   const shade = o.shade ?? '#1a1420';

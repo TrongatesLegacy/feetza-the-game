@@ -15,7 +15,7 @@ import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { wing } from '../../art/scene/divine';
 import { type R, castShadow, glowFast, groundShadow, lightPool, solid } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { softly, surface } from '../../art/scene/paint';
 import { cloud, skyFill } from '../../art/scene/sky';
 import { pose } from '../../art/style/kit';
@@ -637,23 +637,6 @@ function petalSprite(): HTMLCanvasElement {
   return c;
 }
 
-/** A leg column rounded by the sun from the top left: lit down its left, falling into shade on its right. */
-function roundLeg(c: HTMLCanvasElement): HTMLCanvasElement {
-  const x = c.getContext('2d')!;
-  const a = c.width * 0.27;
-  const b = c.width * 0.73;
-  x.globalCompositeOperation = 'source-atop';
-  const g = x.createLinearGradient(a, 0, b, 0);
-  g.addColorStop(0, rgba('#fff4e0', 0.42));
-  g.addColorStop(0.16, rgba('#fff8f0', 0.16));
-  g.addColorStop(0.42, rgba('#000000', 0));
-  g.addColorStop(0.75, rgba('#4a2030', 0.34));
-  g.addColorStop(1, rgba('#2a1020', 0.62));
-  x.fillStyle = g;
-  x.fillRect(0, 0, c.width, c.height);
-  x.globalCompositeOperation = 'source-over';
-  return c;
-}
 
 /** Cupid's garland: a ring of little roses round his ankle where his wings spring from. */
 function garlandSprite(): HTMLCanvasElement {
@@ -684,7 +667,8 @@ function* partsSteps(): Generator<void, Parts> {
   yield;
   const pattyCurl = legTop(yield* litFootSteps(PATTY.id, pose({ curl: 0.6, wiggle: [0.5, 0.35, 0.3, 0.35, 0.5] }), PATTY.w, { leg: 40, light: SUN }));
   yield;
-  const pattyCol = roundLeg(legColumn(patty, { col: '#2a3a20', a: 0.4 }, 60));
+  // (a round leg with a calf: the sun down her left, the garden's cool shade on her right, a warm rim: a leg, not a pole)
+  const pattyCol = shapedLeg(patty, PATTY.y + 40, { key: -1, lit: '#fff6e8', litA: 0.4, shade: '#4a2a5a', shadeA: 0.5, rim: { col: '#fff0c0', a: 0.75 }, dark: { col: '#2a3a20', a: 0.3 }, calf: 0.24, skin: 0.8 });
   yield;
   const wings: HTMLCanvasElement[][] = [[], []];
   for (const l of LIFTS) {
