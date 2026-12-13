@@ -291,7 +291,7 @@ const CLARA_LIGHT: FootLight = {
 /** Her leg: as long as her leap needs to stay out of the top of the card. */
 const LEG_LEN = 340;
 /** The far hop: once off the trap she hops back across the far boards from right to left, small, shaking her toes. */
-const FAR = { y: 150, w: 66, x0: W + 40, x1: -60 } as const;
+const FAR = { y: 168, w: 84, x0: W + 50, x1: -70 } as const;
 
 interface Parts {
   sneak: LitFoot;
@@ -518,6 +518,7 @@ function foot(ctx: Ctx, P: Parts, t: number): void {
   const img = h.ouch ? P.ouch : P.sneak;
   const st = { tilt: h.tilt, lift: h.lift * (220 / FOOT.w), sx: h.sx, sy: h.sy };
   groundShadow(ctx, h.x + 8, FOOT.y + 2, FOOT.w * 0.4 * sat(1 - h.lift / 140), 7, 0.85, '#020208');
+  groundShadow(ctx, h.x + 2, FOOT.y, FOOT.w * 0.3 * sat(1 - h.lift / 60), 3.5, 0.9, '#020208');
   // (the lamp's warm pool on the boards round her toes, as she comes into it)
   if (h.x < W) {
     ctx.save();
@@ -540,12 +541,12 @@ function farHop(ctx: Ctx, P: Parts, t: number): void {
   const ph = k * 7 * Math.PI;
   const hop = Math.abs(Math.sin(ph));
   const land = Math.max(0, 1 - hop * 4);
-  const st = { tilt: Math.sin(ph * 2) * 0.14, lift: (hop * 26 * 220) / FAR.w, sx: 1 + land * 0.08, sy: 1 - land * 0.1 };
-  groundShadow(ctx, x + 3, FAR.y + 1, FAR.w * 0.42 * (1 - hop * 0.5), 3.5, 0.7, '#020208');
+  const st = { tilt: Math.sin(ph * 2) * 0.14, lift: (hop * 18 * 220) / FAR.w, sx: 1 + land * 0.08, sy: 1 - land * 0.1 };
+  groundShadow(ctx, x + 3, FAR.y + 1, FAR.w * 0.42 * (1 - hop * 0.5), 4, 0.85, '#020208');
   drawLegColumn(ctx, P.far, P.farLeg, st, x, FAR.y, FAR.w, 200);
   drawLitFoot(ctx, P.far, st, x, FAR.y, FAR.w);
   // the stars round her sore toes
-  const ty = FAR.y - hop * 26 - FAR.w * 0.32;
+  const ty = FAR.y - hop * 18 - FAR.w * 0.32;
   for (let i = 0; i < 3; i++) {
     const a = t * w(3) + (i * TAU) / 3;
     const sx = x + Math.cos(a) * FAR.w * 0.42;
