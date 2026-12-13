@@ -2,10 +2,10 @@
 // low over the water: the sea out to a bright horizon, wet dark rocks either side fringed with wrack and barnacles, gulls;
 // the pool clear and turquoise, its floor of sand and pebbles seen through the water with sunlight's caustics swimming
 // over it, anemones swaying, starfish, shells, a hermit crab. On a rock in the middle of it sits a big purple sea urchin,
-// its spines graphic spikes. A foot (Barefoot Bob, his leg running up out of the picture) comes down over it, curious,
-// toes wiggling, and steps on it: the spines flare, a spike-burst flash, and he leaps straight up out of the pool in a
-// spray of droplets, comes down in the water on the right with a splash, stunned (stars round him), then lifts and
-// hovers back over the urchin to try again. Patty stands on a rock at the left and flinches at the crunch.
+// its spines graphic spikes. A foot (Patty, her leg running up out of the picture) comes down over it, curious,
+// toes wiggling, and steps on it: the spines flare, a spike-burst flash, and she leaps straight up out of the pool in a
+// spray of droplets, comes down in the water on the right with a splash, stunned (stars round her), then lifts and
+// hovers back over the urchin to try again. Baby Toes stands on a rock at the left and flinches at the crunch.
 //
 // Far to near: sky, sea, rocks, the pool and its floor, the urchin's rock: painted once. Live: the caustics, glints, the
 // anemones' tentacles, the urchin's spines (wiggling, flaring), the feet, the droplets, splashes and ripples, gulls.
@@ -46,7 +46,7 @@ const URCHIN = { x: 292, y: 212, r: 34, spine: 46 };
 /** The water's surface where the urchin's rock and the feet meet it. */
 const WATER_Y = 240;
 
-/** Bob over the urchin and where he comes down on the right; Patty on her rock at the left. */
+/** The stepper (Patty, called Bob in the code) over the urchin and where she comes down; Baby Toes (PATTY) on the rock at left. */
 const BOB = { id: 'patty', w: 92, x: URCHIN.x + 4, y: URCHIN.y - URCHIN.r - 22 };
 const LAND = { x: 432, y: 272 };
 const PATTY = { id: 'baby', w: 62, x: 118, y: 206 };
