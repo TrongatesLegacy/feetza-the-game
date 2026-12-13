@@ -14,7 +14,7 @@ import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../ar
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { type R, glowAt, glowFast, groundShadow, solid } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { surface } from '../../art/scene/paint';
 import { bump, texture } from '../../art/scene/texture';
 import { STANCES } from '../../art/style/figure';
@@ -663,7 +663,13 @@ function* partsSteps(): Generator<void, Parts> {
     yield;
     const zap = legTop(yield* litFootSteps(f.id, STANCES.struck.pose, f.w, { leg: 120, light, flip: f.flip }));
     yield;
-    feet.push({ rest, zap, col: legColumn(rest, f.id === 'clara' ? { col: '#3a1a5a', a: 0.45 } : { col: '#080410', a: 0.82 }) });
+    // Clara's leg, seen through the glass, a round column lit violet by the plasma on its left with a pink rim and a
+    // calf (not a post); the two in front keep their dark columns, silhouettes against the room
+    const col =
+      f.id === 'clara'
+        ? shapedLeg(rest, 260, { key: -1, lit: '#ffd0ff', litA: 0.35, shade: '#24103a', shadeA: 0.7, rim: { col: '#ff9af0', a: 0.85 }, dark: { col: '#3a1a5a', a: 0.3 }, calf: 0.2 })
+        : legColumn(rest, { col: '#080410', a: 0.82 });
+    feet.push({ rest, zap, col });
   }
   return (partsC.v = { feet });
 }
