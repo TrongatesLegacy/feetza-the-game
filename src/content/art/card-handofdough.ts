@@ -792,43 +792,88 @@ function fistImg(): { canvas: HTMLCanvasElement; box: { x: number; y: number; w:
     // (the thumb's lobe swelling up off the top towards the front)
     if (sy < -0.5 && sx > -0.3) py -= Math.sin(((sx + 0.3) / 1.3) * Math.PI) * 9;
     // (the four fingers' ends bulging out along its front edge: knuckles)
-    if (sx > 0.6) px += Math.abs(Math.sin(((py + 134) / 132) * Math.PI * 4)) * 9 * (sx - 0.6) * 2.5;
+    if (sx > 0.6) px += Math.abs(Math.sin(((py + 134) / 132) * Math.PI * 4)) * 15 * (sx - 0.6) * 2.5;
     backPts.push([px, py]);
   }
   const back = lumpy(backPts, 2.6, 7);
   form(back, -80, -140, 160, 142);
-  // the fingers: soft grooves pressed across its front (shade above each, a lit lip below), knuckle bumps lit
+  // the fingers: four fat rolls curled into the palm, each pressed apart from the next by a deep groove running in
+  // from the front (dark in the groove, a lit lip on the roll under it), each roll's end a round knuckle bulging out
   for (const [gy, x0, x1] of [
-    [-92, -20, 72],
-    [-62, -24, 74],
-    [-32, -22, 70],
+    [-92, -6, 80],
+    [-62, -10, 82],
+    [-32, -8, 78],
   ] as [number, number, number][]) {
-    x.strokeStyle = rgba(DOUGH.ink, 0.55);
-    x.lineWidth = 2.2;
+    x.strokeStyle = rgba(DOUGH.lo, 0.6);
+    x.lineWidth = 6;
+    x.lineCap = 'round';
     x.beginPath();
-    x.moveTo(x0, gy + 2);
-    x.quadraticCurveTo((x0 + x1) / 2, gy - 3, x1, gy + 1);
+    x.moveTo(x0, gy + 1);
+    x.quadraticCurveTo((x0 + x1) / 2, gy - 4, x1, gy);
     x.stroke();
-    x.strokeStyle = rgba(DOUGH.hi, 0.7);
-    x.lineWidth = 1.4;
+    x.strokeStyle = rgba(DOUGH.ink, 0.9);
+    x.lineWidth = 2.6;
     x.beginPath();
-    x.moveTo(x0 + 4, gy + 4.5);
-    x.quadraticCurveTo((x0 + x1) / 2, gy, x1 - 4, gy + 3.5);
+    x.moveTo(x0 + 6, gy + 1);
+    x.quadraticCurveTo((x0 + x1) / 2, gy - 4, x1, gy);
+    x.stroke();
+    x.strokeStyle = rgba(DOUGH.hi, 0.85);
+    x.lineWidth = 1.8;
+    x.beginPath();
+    x.moveTo(x0 + 10, gy + 5);
+    x.quadraticCurveTo((x0 + x1) / 2, gy + 1, x1 - 6, gy + 4.5);
     x.stroke();
   }
   for (const ky of [-106, -77, -47, -18]) {
-    x.fillStyle = rgba(DOUGH.hi, 0.5);
+    const kg = x.createRadialGradient(60, ky - 3, 1, 60, ky, 14);
+    kg.addColorStop(0, rgba('#fff6dc', 0.8));
+    kg.addColorStop(1, rgba('#fff6dc', 0));
+    x.fillStyle = kg;
+    x.fillRect(46, ky - 14, 28, 28);
+  }
+  // the thumb: its own fat roll of dough laid along the top and curling down over the front of the first finger,
+  // outlined, so the shape reads as a fist (not a loaf)
+  {
+    const line: [number, number][] = [];
+    for (let i = 0; i <= 12; i++) {
+      const u = i / 12;
+      // (along the top from the back, then round and down over the front)
+      const a = u * 1.45;
+      line.push([-46 + Math.sin(a) * 92, -112 - Math.cos(a) * 10 + Math.max(0, u - 0.55) * 42 - Math.sin(u * Math.PI) * 6]);
+    }
+    const rad = (u: number) => 18 - u * 4 + Math.sin(u * Math.PI) * 2.5;
+    const left: [number, number][] = [];
+    const right: [number, number][] = [];
+    line.forEach(([px, py], i) => {
+      const [qx, qy] = line[Math.min(line.length - 1, i + 1)];
+      const [ox, oy] = line[Math.max(0, i - 1)];
+      const dx = qx - ox;
+      const dy = qy - oy;
+      const l = Math.hypot(dx, dy) || 1;
+      const rr = rad(i / 12);
+      left.push([px - (dy / l) * rr, py + (dx / l) * rr]);
+      right.push([px + (dy / l) * rr, py - (dx / l) * rr]);
+    });
+    // (a round cap at its tip)
+    const [tx, ty] = line[line.length - 1];
+    const [lx, ly] = left[left.length - 1];
+    const cap: [number, number][] = [];
+    for (let k = 1; k < 6; k++) {
+      const a = Math.atan2(ly - ty, lx - tx) - (k / 6) * Math.PI;
+      cap.push([tx + Math.cos(a) * rad(1), ty + Math.sin(a) * rad(1)]);
+    }
+    const thumb = lumpy([...left, ...cap, ...right.reverse()], 1.4, 11);
+    x.save();
+    x.translate(2, 4);
+    x.fillStyle = rgba(DOUGH.lo, 0.45);
+    x.fill(thumb);
+    x.restore();
+    form(thumb, -62, -134, 132, 70, 0.04);
+    x.fillStyle = rgba('#ffffff', 0.5);
     x.beginPath();
-    x.ellipse(58, ky, 9, 6, 0, 0, TAU);
+    x.ellipse(-8, -124, 22, 3.5, -0.05, 0, TAU);
     x.fill();
   }
-  // the thumb's crease along the top, its tip
-  x.strokeStyle = rgba(DOUGH.ink, 0.5);
-  x.lineWidth = 2;
-  x.beginPath();
-  x.moveTo(-58, -112);
-  x.quadraticCurveTo(-10, -104, 36, -116);
-  x.stroke();
   // a fold where the dough was pressed over, on its back
   x.strokeStyle = rgba(DOUGH.ink, 0.4);
   x.lineWidth = 1.6;
@@ -854,10 +899,10 @@ function fistImg(): { canvas: HTMLCanvasElement; box: { x: number; y: number; w:
   x.save();
   x.clip(back);
   x.restore();
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 150; i++) {
     const px = -80 + r() * 160;
     const py = -150 + r() ** 1.8 * 150;
-    x.fillStyle = rgba('#fffdf6', 0.25 + r() * 0.45);
+    x.fillStyle = rgba('#fffdf6', 0.2 + r() * 0.3);
     x.fillRect(px, py, 1 + r() * 1.2, 1 + r() * 1.2);
   }
   for (let i = 0; i < 22; i++) {
