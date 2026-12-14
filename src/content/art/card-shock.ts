@@ -34,7 +34,7 @@ const sc = (z: number) => F / z;
 /** The far end. */
 const END = 720;
 /** Fay, and the knob beside her (on the right wall's near door). */
-const FAY = { id: 'fireside', x: 50, z: 104, w: 30 };
+const FAY = { id: 'fireside', x: 58, z: 104, w: 30 };
 const KNOB = { z: 112, y: 44 };
 /** The queue for ice, nearest first. */
 const QUEUE = [

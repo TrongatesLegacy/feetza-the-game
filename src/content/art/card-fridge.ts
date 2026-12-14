@@ -416,6 +416,12 @@ function house(ctx: Ctx, r: R): void {
   ctx.restore();
   wall(ctx, r);
   stores(ctx, r);
+  // the cold lying on the floor: a low frost fog drifting over the straw
+  for (let k = 0; k < 16; k++) {
+    const x = (k / 15) * W + (r() - 0.5) * 30;
+    const y = H - 14 - r() * 22;
+    glowFast(ctx, x, y, 34 + r() * 20, '#d8ecff', 0.28);
+  }
   // the sun's light through the door in the cold air: a faint gold shaft onto the floor
   lightPool(ctx, DOOR.cx, DOOR.sill + 30, DOOR.hw * 1.3, 30, '#ffe0a0', 0.25, 'screen');
 }
