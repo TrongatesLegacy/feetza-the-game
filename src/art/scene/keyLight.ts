@@ -141,7 +141,8 @@ export function keyLight(s: KeySource): KeyRig {
     },
     cast(ctx, path, at, dist, soft, a = 0.55) {
       const [tx, ty] = towards(at[0], at[1]);
-      const k = Math.hypot(ctx.getTransform().a, ctx.getTransform().b) || 1;
+      const m = ctx.getTransform();
+      const k = Math.hypot(m.a, m.b) || 1;
       const OFF = 20000;
       for (const [d, sf, aa] of [[dist, soft, a * 0.7], [dist * 0.4, soft * 0.35, a * 0.5]] as const) {
         ctx.save();

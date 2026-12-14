@@ -37,7 +37,7 @@ const CX = (CH.x0 + CH.x1) / 2;
 const LID = { top: 46, x0: 202, x1: 432 };
 /** The keyhole, and the key's bow (its centre, its ring's radius) out in front of it, down and to the left. */
 const HOLE = { x: CX, y: 206 };
-const BOW = { x: CX - 106, y: 216, r: 32 };
+const BOW = { x: CX - 98, y: 210, r: 38 };
 
 /** The one light: the gold heaped in the chest. */
 /** The moon through the grating: a cool rim on the far sides of things. */
@@ -361,7 +361,7 @@ function rays(ctx: Ctx, r: R): void {
 }
 
 function gold(ctx: Ctx, r: R): void {
-  L.bloom(ctx, 0.55, 100);
+  L.bloom(ctx, 0.48, 100);
   // the heap: coins clipped to the opening's sides, standing up over the front rim
   ctx.save();
   ctx.beginPath();
@@ -713,7 +713,7 @@ export const SKELETONKEY_CARD: CardSceneSpec = {
   id: 'skeletonkey',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 294, y: 168, r: 132 },
+  focus: { x: 284, y: 170, r: 132 },
   budget: RARE_BUDGET,
   textures: ['wood'],
   layers: [
