@@ -21,7 +21,7 @@ const H = 300;
 /** The stretcher: its middle, half length, half width and angle. */
 const BED = { x: 276, y: 166, hl: 300, hw: 92, a: -0.08 };
 /** The pizza on its tray. */
-const PIE = { x: 292, y: 164, r: 76 };
+const PIE = { x: 292, y: 168, r: 84 };
 /** Where the last slice is (its middle angle); the other three are the ones that come back. */
 const LAST = 2.0;
 /** The paddles: where each presses (card units) and the angle its handle runs off at. */
@@ -229,23 +229,36 @@ function wedge(ctx: Ctx, r: R, a0: number, a1: number, shrink = 1.5): void {
 function tray(ctx: Ctx, r: R): void {
   const { x, y, r: R0 } = PIE;
   groundShadow(ctx, x + 6, y + 8, R0 + 12, R0 * 0.9, 0.45, '#1a2440');
-  solid(ctx, (p) => p.arc(x, y, R0 + 12, 0, Math.PI * 2), { x: x - R0 - 12, y: y - R0 - 12, w: R0 * 2 + 24, h: R0 * 2 + 24 }, 'chrome', '#c8d0dc', { line: CARD_LINE });
-  ctx.strokeStyle = rgba('#ffffff', 0.7);
+  // a round wooden pizza board with its handle
+  solid(ctx, (p) => p.roundRect(x - 14, y - R0 - 44, 28, 40, 8), { x: x - 14, y: y - R0 - 44, w: 28, h: 40 }, 'wood', '#b07840', { line: CARD_LINE });
+  solid(ctx, (p) => p.arc(x, y, R0 + 12, 0, Math.PI * 2), { x: x - R0 - 12, y: y - R0 - 12, w: R0 * 2 + 24, h: R0 * 2 + 24 }, 'wood', '#c88a50', { line: CARD_LINE });
+  // where the pizza was: a greasy round, the knife's cuts across it, a smear of sauce, crumbs
+  ctx.fillStyle = rgba('#8a4a1a', 0.35);
+  ctx.beginPath();
+  ctx.arc(x, y, R0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rgba('#5a2a0a', 0.55);
   ctx.lineWidth = 2;
+  ctx.setLineDash([8, 6]);
   ctx.beginPath();
-  ctx.arc(x, y, R0 + 6, Math.PI * 1.1, Math.PI * 1.6);
+  ctx.arc(x, y, R0 - 2, 0, Math.PI * 2);
+  for (let k = 0; k < 4; k++) {
+    const a = LAST + Math.PI / 4 + (k * Math.PI) / 2;
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * R0, y + Math.sin(a) * R0);
+  }
   ctx.stroke();
-  // sauce smears and crumbs
-  ctx.fillStyle = rgba('#b8301a', 0.35);
+  ctx.setLineDash([]);
+  ctx.fillStyle = rgba('#b8301a', 0.4);
   ctx.beginPath();
-  ctx.ellipse(x + 10, y - 6, 34, 20, 0.6, 0, Math.PI * 2);
+  ctx.ellipse(x + 14, y - 10, 30, 16, 0.6, 0, Math.PI * 2);
   ctx.fill();
   for (let k = 0; k < 40; k++) {
     const a = r() * Math.PI * 2;
     const d = r() * R0;
-    ctx.fillStyle = mix('#c88a40', '#f0c070', r());
+    ctx.fillStyle = mix('#a8642a', '#f0c070', r());
     ctx.beginPath();
-    ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 1 + r() * 2, 0, Math.PI * 2);
+    ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 1 + r() * 2.4, 0, Math.PI * 2);
     ctx.fill();
   }
   wedge(ctx, r, LAST - Math.PI / 4, LAST + Math.PI / 4);
@@ -275,8 +288,8 @@ function machine(ctx: Ctx): void {
   ctx.stroke();
   glowFast(ctx, x + w / 2, y + h * 0.6, 40, '#40ff90', 0.2);
   ctx.fillStyle = '#ff4050';
-  ctx.font = 'bold 9px Fredoka, sans-serif';
-  ctx.fillText('0 bpm', x + 6, y + 13);
+  ctx.font = 'bold 13px Fredoka, sans-serif';
+  ctx.fillText('0 bpm', x + 6, y + 15);
   // its dials and the big red button
   for (let k = 0; k < 2; k++) {
     solid(ctx, (p) => p.arc(x + 14 + k * 28, y + h + 22, 9, 0, Math.PI * 2), { x: x + 5 + k * 28, y: y + h + 13, w: 18, h: 18 }, 'plastic', '#3a3a44', { line: 1.4 });
@@ -325,9 +338,9 @@ function sneaker(ctx: Ctx, x: number, y: number, a: number, col: string): void {
 function scene(ctx: Ctx, r: R): void {
   bay(ctx, r);
   // the paramedics' toes in at the top edge and the bottom left, the sneakers' ends only
-  sneaker(ctx, 352, -6, Math.PI / 2 + 0.12, '#2a3a5a');
-  sneaker(ctx, 410, -12, Math.PI / 2 - 0.05, '#2a3a5a');
-  sneaker(ctx, 150, 312, -Math.PI / 2 + 0.1, '#5a2a3a');
+  sneaker(ctx, 352, 8, Math.PI / 2 + 0.12, '#2a3a5a');
+  sneaker(ctx, 412, 4, Math.PI / 2 - 0.05, '#2a3a5a');
+  sneaker(ctx, 150, 298, -Math.PI / 2 + 0.1, '#5a2a3a');
   stretcher(ctx, r);
   tray(ctx, r);
   machine(ctx);
