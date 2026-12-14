@@ -38,9 +38,9 @@ const FAY = { id: 'fireside', x: 58, z: 104, w: 30 };
 const KNOB = { z: 112, y: 44 };
 /** The queue for ice, nearest first. */
 const QUEUE = [
-  { id: 'bob', x: -36, z: 150, w: 34 },
-  { id: 'patty', x: 16, z: 205, w: 34 },
-  { id: 'clara', x: -14, z: 285, w: 34 },
+  { id: 'bob', x: -34, z: 132, w: 34 },
+  { id: 'patty', x: 14, z: 176, w: 34 },
+  { id: 'clara', x: -12, z: 236, w: 34 },
 ];
 const ARC = { glow: '#7ab8ff', body: '#e0f0ff', core: '#ffffff' };
 
@@ -243,7 +243,7 @@ function corridor(ctx: Ctx, r: R): void {
 /** The near door's brass knob beside Fay, big and polished. */
 function bigKnob(ctx: Ctx): void {
   const k = knob();
-  const s = sc(KNOB.z);
+  const s = sc(KNOB.z) * 1.6;
   solid(ctx, (p) => p.ellipse(k.x + 2, k.y, 2.4 * s, 4.4 * s, 0, 0, Math.PI * 2), { x: k.x, y: k.y - 4.4 * s, w: 5 * s, h: 8.8 * s }, 'chrome', '#c89a40', { line: 1.4 });
   solid(ctx, (p) => p.arc(k.x - 2, k.y, 3.6 * s, 0, Math.PI * 2), { x: k.x - 2 - 3.6 * s, y: k.y - 3.6 * s, w: 7.2 * s, h: 7.2 * s }, 'chrome', '#e8c060', { line: 1.6 });
   glowFast(ctx, k.x - 4, k.y - 4, 2 * s, '#ffffff', 0.9);
