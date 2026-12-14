@@ -405,6 +405,7 @@ registerCardScene(
       return {
         beat(u) {
           u0 = u;
+          // (two full turns to the beam's one: its notches are half a turn apart, so it ends as it began)
           wh.rotation = ease(u) * Math.PI * 4;
         },
         rest() {

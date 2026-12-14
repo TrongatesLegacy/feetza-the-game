@@ -29,7 +29,7 @@ export interface RareBeat {
 export interface RareParts {
   /** Set the sprites for the beat at progress u (0…1, eased by the shapes below). */
   beat(u: number): void;
-  /** The sprites at rest (the still's own placing): called whenever the beat isn't playing. Default: every sprite
+  /** The sprites at rest (the still's own placing): called on each drawn frame outside the beat (a resting card isn't drawn again). Default: every sprite
    *  `rareLive` was handed put back to x, y 0, no turn, scale 1, alpha 1 (0 for a live-only one). */
   rest?(): void;
   /** Draw the beat's own top layer at progress u (a glow, sparks); only while the beat plays. */

@@ -475,7 +475,7 @@ registerCardScene(
           }
           // they grow in from nothing, overshoot and settle with a wobble
           const g = Math.min(1, pop * 2.2);
-          sl.scaleX = sl.scaleY = g < 0.25 ? (g / 0.25) * 1.12 : 1 + 0.12 * spring((g - 0.25) / 0.75, 3, 0.01);
+          sl.scaleX = sl.scaleY = g < 0.25 ? (g / 0.25) * 1.12 : 1 + 0.12 * spring((g - 0.25) / 0.75, 3, 0);
           sl.alpha = pop > 0.82 ? Math.max(0, 1 - (pop - 0.82) / 0.18) : 1;
         },
         rest() {
@@ -502,7 +502,10 @@ registerCardScene(
           const t = Math.max(0, (u - HIT - 0.1) / (1 - HIT - 0.1));
           if (t > 0) {
             const { x, y, w, h } = SCREEN;
+            // (it fades over the beat's last tenth, back to the still's flat line, so the loop has no pop)
+            const fade = Math.min(1, (1 - u) / 0.1);
             ctx.save();
+            ctx.globalAlpha = fade;
             ctx.beginPath();
             ctx.rect(x + 2, y + 2, w - 4, h - 4);
             ctx.clip();
@@ -526,7 +529,7 @@ registerCardScene(
             ctx.font = 'bold 9px Fredoka, sans-serif';
             ctx.fillText('♥ 72', x + 6, y + 13);
             ctx.restore();
-            glowFast(ctx, x + w / 2, y + h * 0.6, 50, '#40ff90', 0.35 * (1 - t * 0.5));
+            glowFast(ctx, x + w / 2, y + h * 0.6, 50, '#40ff90', 0.35 * (1 - t * 0.5) * fade);
           }
         },
       };

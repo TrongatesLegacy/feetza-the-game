@@ -333,7 +333,7 @@ registerCardScene(
           const kb = knob();
           // the knob crackles, then the spark jumps
           if (u < 0.12) {
-            glowFast(ctx, kb.x - 4, kb.y, 10 + u * 80, ARC.glow, 0.5 + u * 3);
+            glowFast(ctx, kb.x - 4, kb.y, 10 + u * 80, ARC.glow, Math.min(1, u / 0.05) * (0.5 + u * 3));
             return;
           }
           const rr = lcg(1 + Math.floor(u * 30));

@@ -539,7 +539,7 @@ registerCardScene(
       return {
         beat(u) {
           // the buzz first (a flicker, the bulb trembling), then the flare and the arcs, twice
-          buzz = u < 0.25 ? (Math.sin(u * 140) > 0.2 ? 1 : 0.4) : 0;
+          buzz = u < 0.25 ? (Math.sin(u * 140) > 0.2 ? 1 : 0.4) * Math.min(1, u / 0.05) : 0;
           bulbS.x = buzz ? Math.sin(u * 220) * 1.2 : 0;
           const v = u < 0.25 ? 0 : (u - 0.25) / 0.75;
           fl = flash(v, 0.5);

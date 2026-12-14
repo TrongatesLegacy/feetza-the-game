@@ -403,7 +403,7 @@ registerCardScene(
           // the fuse fizzing: the spark flares and spits
           if (u < 0.3) {
             const f = 0.6 + 0.4 * Math.sin(u * 90);
-            glowFast(ctx, SPARK.x, SPARK.y + 6, 30 * f, '#ffd060', 0.8);
+            glowFast(ctx, SPARK.x, SPARK.y + 6, 30 * f, '#ffd060', 0.8 * Math.min(1, u / 0.05));
             for (let i = 0; i < 5; i++) {
               const a = u * 40 + i * 1.3;
               glowFast(ctx, SPARK.x + Math.cos(a) * 14 * f, SPARK.y + 6 + Math.sin(a) * 10 * f, 2.5, '#ffffff', 0.9);
