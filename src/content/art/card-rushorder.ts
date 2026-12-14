@@ -293,7 +293,7 @@ function sparks(ctx: Ctx, r: R): void {
 function feet(ctx: Ctx): void {
   for (const f of FEET) {
     groundShadow(ctx, f.x + (f.flip ? 6 : -6), f.y + 1, f.w * 0.5, 4, 0.5, '#0a0a14');
-    const lf = litFoot(f.id, STANCES.flinch.pose, f.w, { ...farFoot(DUSK, { shin: '#3a2a60' }), flip: f.flip });
+    const lf = litFoot(f.id, STANCES.flinch.pose, f.w, farFoot(DUSK, { shin: '#3a2a60', flip: f.flip }));
     drawLitFoot(ctx, lf, { tilt: f.tilt, sx: 1, sy: 1, lift: 0 }, f.x, f.y, f.w);
   }
 }
@@ -422,7 +422,7 @@ registerCardScene(
         },
         draw(ctx) {
           const u = u0;
-          if (u < 0 || u < 0.25) return;
+          if (u < 0.25) return;
           const v = (u - 0.25) / 0.75;
           // the flare at its tail as it kicks
           const tx = ROCKET.x + rk.x;

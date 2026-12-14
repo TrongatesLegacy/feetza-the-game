@@ -19,7 +19,7 @@ import { registerCardScene } from '../../game/cardArt';
 const W = 560;
 const H = 300;
 /** Bob at the roof's far edge, just in front of the parapet, top right. */
-const PHIL = { id: 'bob', x: 424, y: 124, w: 64 };
+const BOB = { id: 'bob', x: 424, y: 124, w: 64 };
 /** The parapet's inner foot along the top: the city beyond and below it. */
 const PY = 108;
 
@@ -307,18 +307,18 @@ function world(ctx: Ctx, r: R): void {
 }
 
 /** Bob at the parapet, his foot dusted gold up to the ankle. */
-function phil(ctx: Ctx): void {
-  groundShadow(ctx, PHIL.x + 6, PHIL.y, PHIL.w * 0.55, 5, 0.45, '#1a2a5a');
-  const f = litFoot(PHIL.id, STANCES.rest.pose, PHIL.w, farFoot(SUN, { shin: '#7a6a9a' }));
+function bob(ctx: Ctx): void {
+  groundShadow(ctx, BOB.x + 6, BOB.y, BOB.w * 0.55, 5, 0.45, '#1a2a5a');
+  const f = litFoot(BOB.id, STANCES.rest.pose, BOB.w, farFoot(SUN, { shin: '#7a6a9a' }));
   const [c, x] = makeCanvas(W, H);
-  drawLitFoot(x, f, { tilt: 0, sx: 1, sy: 1, lift: 0 }, PHIL.x, PHIL.y, PHIL.w);
+  drawLitFoot(x, f, { tilt: 0, sx: 1, sy: 1, lift: 0 }, BOB.x, BOB.y, BOB.w);
   // the turmeric on him: gold dust over his lower foot, fading up
   x.globalCompositeOperation = 'source-atop';
-  const g = x.createLinearGradient(0, PHIL.y, 0, PHIL.y - PHIL.w * 0.5);
+  const g = x.createLinearGradient(0, BOB.y, 0, BOB.y - BOB.w * 0.5);
   g.addColorStop(0, rgba('#f0b010', 0.6));
   g.addColorStop(1, rgba('#f0b010', 0));
   x.fillStyle = g;
-  x.fillRect(PHIL.x - PHIL.w, PHIL.y - PHIL.w, PHIL.w * 2, PHIL.w + 10);
+  x.fillRect(BOB.x - BOB.w, BOB.y - BOB.w, BOB.w * 2, BOB.w + 10);
   ctx.drawImage(c, 0, 0);
   c.width = 0;
 }
@@ -331,7 +331,7 @@ export const SPICERACK_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx, r) => world(ctx, r) },
-    { id: 'phil', motion: 'sprite', box: { x: PHIL.x - 50, y: 16, w: 100, h: 122 }, draw: (ctx) => phil(ctx) },
+    { id: 'bob', motion: 'sprite', box: { x: BOB.x - 50, y: 16, w: 100, h: 122 }, draw: (ctx) => bob(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'window' }, 0.0, '#fff8f0', 0.03, { warm: '#ffd090', cool: '#6080c0', a: 0.08 }),
@@ -344,10 +344,10 @@ registerCardScene(
     loop: 5.2,
     at: 2.4,
     dur: 2,
-    sprites: { phil: 1 },
+    sprites: { bob: 1 },
     setup(k) {
-      const p = k.sprite('phil');
-      p.pivot = [PHIL.x, PHIL.y];
+      const p = k.sprite('bob');
+      p.pivot = [BOB.x, BOB.y];
       let u0 = -1;
       return {
         beat(u) {
@@ -370,8 +370,8 @@ registerCardScene(
             const red = i % 3 === 0;
             const sx = red ? 60 + t * 180 : 280 + t * 230;
             const sy = red ? 140 + ((i * 37) % 60) : 140 + ((i * 53) % 66);
-            const tx = PHIL.x - 20 + Math.sin(i) * 40;
-            const ty = PHIL.y - 34 + Math.cos(i * 1.7) * 30;
+            const tx = BOB.x - 20 + Math.sin(i) * 40;
+            const ty = BOB.y - 34 + Math.cos(i * 1.7) * 30;
             const e = Math.min(1, u * 1.3) ** 1.4;
             const x = sx + (tx - sx) * e + Math.sin(u * 6 + i) * 14 * e;
             const y = sy + (ty - sy) * e - Math.sin(e * Math.PI) * 40;
@@ -391,8 +391,8 @@ registerCardScene(
             for (let i = 0; i < 6; i++) {
               const a = -Math.PI * 0.95 + i * 0.3;
               ctx.beginPath();
-              ctx.moveTo(PHIL.x + Math.cos(a) * 40, PHIL.y - 40 + Math.sin(a) * 40);
-              ctx.lineTo(PHIL.x + Math.cos(a) * (50 + 12 * f), PHIL.y - 40 + Math.sin(a) * (50 + 12 * f));
+              ctx.moveTo(BOB.x + Math.cos(a) * 40, BOB.y - 40 + Math.sin(a) * 40);
+              ctx.lineTo(BOB.x + Math.cos(a) * (50 + 12 * f), BOB.y - 40 + Math.sin(a) * (50 + 12 * f));
               ctx.stroke();
             }
           }

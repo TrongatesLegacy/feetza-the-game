@@ -180,7 +180,7 @@ function village(ctx: Ctx, r: R): void {
   }, { x: 500, y: 100, w: 28, h: 68 }, 'stone', '#3a4460', { line: 1.2, depth: 0.7 });
   // the middle row, nearer and lit
   for (let i = 0; i < 8; i++) gable(ctx, r, 30 + i * 72 + r() * 10, 204 + (i % 2) * 6, 56 + r() * 10, 40, 0.3, 1);
-  // the near roof: one long slate slope from its ridge down out of the picture, a dormer, a chimney stack
+  // the near roof: one long slate slope from its ridge down out of the picture, a chimney stack
   const roof = (p: Path2D | CanvasRenderingContext2D) => {
     p.moveTo(-10, RY + 4);
     p.lineTo(W + 10, RY - 2);

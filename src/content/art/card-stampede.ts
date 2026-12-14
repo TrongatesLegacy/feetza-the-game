@@ -2,8 +2,7 @@
 // Spanish street from a balcony high on a whitewashed house, red geraniums on the rails below us, the morning sun
 // slanting across: three great warm-brown bulls come charging up the cobbles towards us in a cloud of dust, horns
 // first, and three feet leap aside for their lives, mid-air against the walls with their shadows flung on the
-// cobbles under them. Every few seconds the herd surges: the bulls lunge on with a thunder of dust and the leapers
-// kick higher.
+// cobbles under them. Every few seconds the herd surges: the bulls lunge on with a thunder of dust.
 //
 // Far to near: the street and its walls, balconies and doors (painted once), the leapers (painted once), the herd (a
 // sprite that lunges), our own balcony's rail and flowers along the bottom (painted once). Live: the beat (the dust).

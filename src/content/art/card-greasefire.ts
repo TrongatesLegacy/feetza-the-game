@@ -166,20 +166,20 @@ function world(ctx: Ctx, r: R): void {
 
 /** One chip (a fat chunky chip): a rounded baton, golden, darker and crisp along its edges and ends, a pale fluffy
  *  side to the light, beads of bubbles clinging to it. */
-function chip(ctx: Ctx, r: R, x: number, y: number, w: number, len: number, ang: number, near: number): void {
+function chip(ctx: Ctx, r: R, x: number, y: number, w: number, len: number, ang: number, nearness: number): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(ang);
   const path = (p: Path2D | CanvasRenderingContext2D) => p.roundRect(-w / 2, -len, w, len, w * 0.42);
-  const base = mix('#b86a10', '#e89a1c', near);
-  solid(ctx, path, { x: -w / 2, y: -len, w, h: len }, 'skin', base, { line: Math.max(1, CARD_LINE * near), form: 0.7 });
+  const base = mix('#b86a10', '#e89a1c', nearness);
+  solid(ctx, path, { x: -w / 2, y: -len, w, h: len }, 'skin', base, { line: Math.max(1, CARD_LINE * nearness), form: 0.7 });
   const p = new Path2D();
   path(p);
   ctx.save();
   ctx.clip(p);
   // round across its width: a lit face, a darker crisp edge
   const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-  g.addColorStop(0, rgba('#fff0b0', 0.5 * near));
+  g.addColorStop(0, rgba('#fff0b0', 0.5 * nearness));
   g.addColorStop(0.35, rgba('#ffe090', 0.1));
   g.addColorStop(0.8, rgba('#8a4010', 0.25));
   g.addColorStop(1, rgba('#5a2a08', 0.5));
@@ -198,7 +198,7 @@ function chip(ctx: Ctx, r: R, x: number, y: number, w: number, len: number, ang:
   }
   ctx.restore();
   // beads of bubbles along its edge
-  for (let i = 0; i < len / 14; i++) bubble(ctx, w / 2 + 1 + r() * 2, -r() * len, 1 + r() * 2.2 * near, 0.9);
+  for (let i = 0; i < len / 14; i++) bubble(ctx, w / 2 + 1 + r() * 2, -r() * len, 1 + r() * 2.2 * nearness, 0.9);
   ctx.restore();
 }
 
@@ -280,7 +280,7 @@ function foot(ctx: Ctx): void {
   drawLitFoot(x, f, { tilt: 0, sx: 1, sy: 0.94, lift: 0 }, FOOT.x, FOOT.y, FOOT.w);
   for (let y = 0; y < 112; y += 2) ctx.drawImage(c, 0, y, W, 2, Math.sin(y * 0.33) * 0.8 + Math.sin(y * 0.09 + 2) * 0.8, y, W, 2);
   c.width = 0;
-  // the warm haze over it, and its toes' reflection bright on the surface's underside
+  // the warm haze over it
   ctx.save();
   ctx.globalCompositeOperation = 'source-atop';
   ctx.fillStyle = rgba('#ffb040', 0.1);

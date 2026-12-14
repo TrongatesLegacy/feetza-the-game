@@ -4,7 +4,7 @@
 // to the newest, white-hot and steaming, where Pedicure Patty hops on far off, small against the dusk. Every few
 // seconds she hops again: up off the rock and down, and the newest print flares and puffs up a gout of steam.
 //
-// Far to near: the sky, the volcano, the lava field and its prints (painted once); Sue (a sprite that hops). Live: the
+// Far to near: the sky, the volcano, the lava field and its prints (painted once); Patty (a sprite that hops). Live: the
 // beat (the flare and the puff).
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
@@ -21,7 +21,7 @@ const W = 560;
 const H = 300;
 /** The horizon. */
 const HY = 118;
-/** The prints, oldest (nearest) first: their place, their size across, their heat (1 the newest). */
+/** The prints, oldest (nearest) first: their place and their size across (the newest, last, is the hottest). */
 const PRINTS: { x: number; y: number; s: number }[] = [
   { x: 150, y: 282, s: 92 },
   { x: 262, y: 246, s: 74 },
@@ -31,8 +31,8 @@ const PRINTS: { x: number; y: number; s: number }[] = [
   { x: 288, y: 160, s: 33 },
   { x: 256, y: 149, s: 27 },
 ];
-/** Sue, hopping on from the newest print. */
-const SUE = { id: 'patty', x: 322, y: 150, w: 66 };
+/** Pedicure Patty, hopping on from the newest print. */
+const PATTY = { id: 'patty', x: 322, y: 150, w: 66 };
 const NEW = PRINTS[PRINTS.length - 1];
 
 /** The dusk behind her, the rock's glow under her. */
@@ -214,13 +214,13 @@ function world(ctx: Ctx, r: R): void {
   field(ctx, r);
 }
 
-/** Sue, hopping on: one foot lifted off the rock, the rock's glow under her. */
-function sue(ctx: Ctx): void {
+/** Patty, hopping on: one foot lifted off the rock, the rock's glow under her. */
+function patty(ctx: Ctx): void {
   // the rock under her glowing from her hot sole
-  glowFast(ctx, SUE.x, SUE.y, SUE.w * 0.7, '#ff7a30', 0.5);
-  groundShadow(ctx, SUE.x, SUE.y + 1, SUE.w * 0.4, 3, 0.6, '#000000');
-  const f = litFoot(SUE.id, STANCES.awe.pose, SUE.w, farFoot(DUSK, { leg: 90, shin: '#6a4a6a', a: 0.3 }));
-  drawLitFoot(ctx, f, { tilt: 0.06, sx: 1, sy: 1, lift: 0 }, SUE.x, SUE.y, SUE.w);
+  glowFast(ctx, PATTY.x, PATTY.y, PATTY.w * 0.7, '#ff7a30', 0.5);
+  groundShadow(ctx, PATTY.x, PATTY.y + 1, PATTY.w * 0.4, 3, 0.6, '#000000');
+  const f = litFoot(PATTY.id, STANCES.awe.pose, PATTY.w, farFoot(DUSK, { leg: 90, shin: '#6a4a6a', a: 0.3 }));
+  drawLitFoot(ctx, f, { tilt: 0.06, sx: 1, sy: 1, lift: 0 }, PATTY.x, PATTY.y, PATTY.w);
 }
 
 export const SIZZLE_CARD: CardSceneSpec = {
@@ -231,7 +231,7 @@ export const SIZZLE_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx, r) => world(ctx, r) },
-    { id: 'sue', motion: 'sprite', box: { x: SUE.x - 50, y: 20, w: 100, h: 136 }, draw: (ctx) => sue(ctx) },
+    { id: 'patty', motion: 'sprite', box: { x: PATTY.x - 50, y: 20, w: 100, h: 136 }, draw: (ctx) => patty(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'window' }, 0.0, '#fff0f0', 0.03, { warm: '#ffa070', cool: '#604070', a: 0.12 }),
@@ -244,10 +244,10 @@ registerCardScene(
     loop: 5,
     at: 2.4,
     dur: 1.6,
-    sprites: { sue: 1 },
+    sprites: { patty: 1 },
     setup(k) {
-      const s = k.sprite('sue');
-      s.pivot = [SUE.x, SUE.y];
+      const s = k.sprite('patty');
+      s.pivot = [PATTY.x, PATTY.y];
       let u0 = -1;
       return {
         beat(u) {

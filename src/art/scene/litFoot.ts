@@ -35,12 +35,13 @@ const ANKLE = 268;
  * A small, far foot's leg and fade (Rare run 2: a foot under about 90 card units whose top was faded inside its own
  * frame, `fade: [270, 222]`, lost its ankle and read as a thumb). Its ankle and a stretch of its own leg stay solid,
  * the shin darkens a little as it rises and the leg fades out well above the ankle, so the eye reads toes, a foot and
- * a leg going up. `light` is the card's; spread the result into `litFoot`'s options.
+ * a leg going up. `light` is the card's; its own `fade` and `shin` are replaced. Pass the result to `litFoot`.
  */
-export function farFoot(light: FootLight, o: { leg?: number; shin?: string; a?: number } = {}): LitFootOpts {
+export function farFoot(light: FootLight, o: { leg?: number; shin?: string; a?: number; flip?: boolean } = {}): LitFootOpts {
   const leg = o.leg ?? 110;
   return {
     leg,
+    flip: o.flip,
     light: {
       ...light,
       shin: { col: o.shin ?? '#5a5068', a: o.a ?? 0.45, from: ANKLE - 6, to: ANKLE + leg * 0.8 },
