@@ -22,12 +22,13 @@
 //   L.contact(ctx, x, y, rx, ry)                 a firm contact shadow, thrown away from the light
 //   L.cast(ctx, path, at, dist, soft)            a shape's shadow on the surface behind, thrown away from the light
 //   L.foot([x, y])                               a FootLight for a roster foot standing there (litFoot's `light`)
-//   grade: L.grade(spec), shade: L.shade(spec)   the card's grade (warm towards the light, cool and richer away) and
+//   grade: L.grade(frame), shade: L.shade(frame) the card's grade (warm towards the light, cool and richer away) and
 //                                                its vignette centred on the light, in the surround's colour
 // Everything is plain canvas work at paint time: nothing here runs a frame, so it costs a Rare's still nothing live.
 
 import type { FootLight } from './litFoot';
-import { type Box, type Ctx, type PathFn, ao, glowAt, lightPool, trace } from './kit';
+import { type Box, type Ctx, H, type PathFn, W, ao, glowAt, lightPool, trace } from './kit';
+import { pxPerUnit } from '../style/kit';
 import { type RelightLight, relight } from './light';
 import { mix, rgba } from '../util';
 
@@ -36,7 +37,7 @@ export interface KeySource {
   /** Where it is (card units): the open chest's mouth, the globe's heart, the sun behind the snail. */
   x: number;
   y: number;
-  /** Its colour, saturated (gold '#ffb43a', plasma '#c060ff', dawn '#ffa860'). */
+  /** Its colour, saturated (gold '#ffb43a', plasma '#c060ff', dawn '#ffa860'). Every colour here is '#rrggbb'. */
   col: string;
   /** How far it carries (card units): past this the world is in the surround. */
   reach: number;
@@ -44,8 +45,8 @@ export interface KeySource {
   dark: string;
   /** The light in the shade (the sky's, the moon's): a cooler colour than `col`, mid-dark. */
   fill: string;
-  /** The rim's colour (default `col` towards white) and the light's white-hot heart (default nearly white). */
-  rim?: string;
+  /** The rim's colour (default `col` towards white; the rigs' `rim` options are strengths, 0…1) and the light's white-hot heart (default nearly white). */
+  rimCol?: string;
   hot?: string;
 }
 
@@ -91,7 +92,7 @@ export interface KeyRig extends Required<KeySource> {
 
 /** A card's lighting pass from its one light. See the top of this file. */
 export function keyLight(s: KeySource): KeyRig {
-  const L: Required<KeySource> = { ...s, rim: s.rim ?? mix(s.col, '#ffffff', 0.45), hot: s.hot ?? mix(s.col, '#ffffff', 0.82) };
+  const L: Required<KeySource> = { ...s, rimCol: s.rimCol ?? mix(s.col, '#ffffff', 0.45), hot: s.hot ?? mix(s.col, '#ffffff', 0.82) };
   const towards = (x: number, y: number): [number, number] => {
     const dx = L.x - x;
     const dy = L.y - y;
@@ -101,7 +102,7 @@ export function keyLight(s: KeySource): KeyRig {
   return {
     ...L,
     towards,
-    surround(ctx, a = 1, box = { x: 0, y: 0, w: 560, h: 300 }) {
+    surround(ctx, a = 1, box = { x: 0, y: 0, w: W, h: H }) {
       ctx.save();
       ctx.globalCompositeOperation = 'multiply';
       const g = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.reach * 1.9);
@@ -141,8 +142,7 @@ export function keyLight(s: KeySource): KeyRig {
     },
     cast(ctx, path, at, dist, soft, a = 0.55) {
       const [tx, ty] = towards(at[0], at[1]);
-      const m = ctx.getTransform();
-      const k = Math.hypot(m.a, m.b) || 1;
+      const k = pxPerUnit(ctx);
       const OFF = 20000;
       for (const [d, sf, aa] of [[dist, soft, a * 0.7], [dist * 0.4, soft * 0.35, a * 0.5]] as const) {
         ctx.save();
@@ -163,7 +163,7 @@ export function keyLight(s: KeySource): KeyRig {
         key: { from: [tx, ty], lit: mix(L.col, '#ffffff', 0.6), shade: mix(L.fill, '#ffffff', 0.25) },
         wash: o.wash ?? mix(L.col, '#ffffff', 0.85),
         bounce: { col: o.bounce ?? L.col, a: 0.3, h: 0.35 },
-        rims: [{ from: [tx, ty], col: L.rim, a: o.rim ?? 1, w: 5 }, { from: [-tx * 0.6, -0.8], col: mix(L.fill, '#ffffff', 0.5), a: 0.45, w: 3 }],
+        rims: [{ from: [tx, ty], col: L.rimCol, a: o.rim ?? 1, w: 5 }, { from: [-tx * 0.6, -0.8], col: mix(L.fill, '#ffffff', 0.5), a: 0.45, w: 3 }],
       };
     },
     grade(frame, o = {}) {

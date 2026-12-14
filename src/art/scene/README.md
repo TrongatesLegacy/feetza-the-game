@@ -213,8 +213,9 @@ contact shadows, objects that didn't separate. What Hydra Peel and Pizza Drone d
   bottle green: never plain black or brown) and a cooler fill for the shade.
 - **A dark surround.** Paint the backdrop at its true colours, then `L.surround(ctx)`: everything falls away from the
   light into `dark`, through `fill`. The Epics' walls and skies sit near black in the light's own family.
-- **The glow.** `L.bloom(ctx)` (a wide haze, a bloom, a white-hot heart) and `L.pool()` where it lands. Glows add
-  (`'lighter'`): keep them in still layers, not sprites.
+- **The glow.** `L.bloom(ctx)` (a wide haze, a bloom, a white-hot heart) and `L.pool()` where it lands. Big glows add
+  (`'lighter'`) over whatever is behind them: keep them in still layers, not sprites. A sprite's own small highlights
+  (a specular, a glint, a rim stroke over its own body) are fine in it.
 - **Every form lit and rimmed.** Paint each prop inside `L.lit(ctx, box, (c) => …)`: its own painting is dimmed to the
   fill, lit by the key's colour falling off across it (`reach` sets how fast: smaller for a strong near/far side), and
   rimmed on the edges facing the light. Call it per form, not over a whole group, so each gets its own rim. A second

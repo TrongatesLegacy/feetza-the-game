@@ -4,14 +4,14 @@
 // grating overhead, barrels and a coil of rope. In the middle a big iron-bound mahogany treasure chest stands with its
 // lid thrown open, gold heaped inside, rubies and emeralds in it, and its gold light blazing up out of it over
 // everything: the lid's inside, the hull, the deck. In its brass lock a big bone skeleton key, its bow a grinning
-// skull in a ring with crossed bones, turned. Every few seconds the key clunks round again, the lid jumps, the gold
-// flares and a coin flips out.
+// skull in a ring with crossed bones, turned. Every few seconds the key clunks round again, the gold flares and a coin
+// flips out.
 //
 // Lit with the kit's lighting pass (keyLight): the gold is the one light; the hold falls away into its navy dark, every
 // form gets its gold rim, the moon through the grating a cool fill from the left.
 //
-// Far to near: the hold (still), the chest's body, the gold and its rays (still); the lid (a sprite that jumps), the
-// key (a sprite that turns on the keyhole). Live: the beat's flare, glints and the flipped coin (top).
+// Far to near: the hold, the rays, the open lid, the gold and the chest's body (all still); the key (a sprite that
+// turns on the keyhole). Live: the beat's flare, glints and the flipped coin (top).
 
 import { CARD_LINE, type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
@@ -114,8 +114,8 @@ function hold(ctx: Ctx, r: R): void {
   ctx.fillStyle = cg;
   ctx.fillRect(0, FLOOR, W, 14);
   ctx.restore();
-  lightPool(ctx);
-  // the hold falls away into the dark from the chest; the moonlit pool stays cool
+  goldPools(ctx);
+  // the hold falls away into the dark from the chest
   L.surround(ctx, 1);
   // the deck's near corners quieter still
   for (const [cx, cy] of [[0, H], [W, H]] as const) {
@@ -135,7 +135,7 @@ function hold(ctx: Ctx, r: R): void {
 }
 
 /** The chest's gold pool on the deck in front of it and on the hull behind (added). */
-function lightPool(ctx: Ctx): void {
+function goldPools(ctx: Ctx): void {
   L.pool(ctx, CX, CH.bot + 6, 250, 40, 0.55);
   glowAt(ctx, CX, 70, 220, '#ff9a2a', 0.12, 0.7);
 }
@@ -176,7 +176,7 @@ function rope(ctx: Ctx): void {
   const x = 92;
   const y = 262;
   L.contact(ctx, x, y + 6, 46, 9, 0.85);
-  L.lit(ctx, { x: x - 52, y: y - 30, w: 104, h: 44 }, (c) => {
+  L.lit(ctx, { x: x - 52, y: y - 30, w: 104, h: 50 }, (c) => {
     for (let i = 0; i < 5; i++) {
       const rx = 44 - i * 7;
       const yy = y - i * 4.5;
@@ -515,7 +515,7 @@ function key(ctx: Ctx): void {
   const sy0 = HOLE.y - 6;
   const ang = Math.atan2(y - sy0, x - sx0);
   const len = Math.hypot(x - sx0, y - sy0);
-  const box = { x: x - R0 - 30, y: sy0 - 32, w: sx0 - x + R0 + 44, h: y + R0 + 30 - sy0 + 32 };
+  const box = { x: x - R0 - 30, y: sy0 - 56, w: sx0 - x + R0 + 44, h: y + R0 + 30 - sy0 + 56 };
   // its shadow on the chest's front, thrown down away from the light
   L.cast(ctx, (p) => {
     p.arc(x, y, R0 + 4, 0, TAU);
@@ -718,7 +718,7 @@ export const SKELETONKEY_CARD: CardSceneSpec = {
   textures: ['wood'],
   layers: [
     { id: 'world', draw: (ctx, r) => world(ctx, r) },
-    { id: 'key', motion: 'sprite', box: { x: BOW.x - BOW.r - 34, y: HOLE.y - 44, w: HOLE.x - BOW.x + BOW.r + 50, h: BOW.y + BOW.r + 40 - HOLE.y + 44 }, draw: (ctx) => key(ctx) },
+    { id: 'key', motion: 'sprite', box: { x: BOW.x - BOW.r - 34, y: HOLE.y - 62, w: HOLE.x - BOW.x + BOW.r + 50, h: BOW.y + BOW.r + 40 - HOLE.y + 62 }, draw: (ctx) => key(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }),
@@ -748,7 +748,7 @@ registerCardScene(
         draw(ctx) {
           const u = u0;
           if (u < 0) return;
-          // the gold flares as the lid jumps
+          // the gold flares as the key turns
           const f = flash(Math.max(0, u - 0.13), 0.5);
           glowFast(ctx, CX, CH.top - 18, 190, '#ffb43a', 0.45 * f);
           glowFast(ctx, CX, CH.top - 20, 70, '#fff4d0', 0.6 * f);
