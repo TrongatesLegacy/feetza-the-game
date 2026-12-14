@@ -20,9 +20,9 @@ import { registerCardScene } from '../../game/cardArt';
 const W = 560;
 const H = 300;
 /** The oil's surface (seen from under it): its line across the picture. */
-const SY = 146;
+const SY = 124;
 /** The foot on the fryer's rim above it. */
-const FOOT = { id: 'tony', x: 300, y: 98, w: 86 };
+const FOOT = { id: 'tony', x: 296, y: 104, w: 108 };
 
 /** The shop's strip light from above, through the hot air; the oil's gold coming up from under. */
 const SHOP: FootLight = {
@@ -39,8 +39,8 @@ function above(ctx: Ctx, r: R): void {
   // the tiles: white glazed squares with grey grout, a green band, a sheen from the strip light
   ctx.fillStyle = '#dcdcd0';
   ctx.fillRect(0, 0, W, 94);
-  ctx.strokeStyle = rgba('#6a6a60', 0.8);
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = rgba('#8a8a80', 0.45);
+  ctx.lineWidth = 1.2;
   for (let x = 0; x <= W; x += 26) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
@@ -65,7 +65,7 @@ function above(ctx: Ctx, r: R): void {
   ctx.fillRect(0, 0, W, 94);
   // the shop's warm gloom up towards the top
   const dk = ctx.createLinearGradient(0, 0, 0, 94);
-  dk.addColorStop(0, rgba('#3a2010', 0.45));
+  dk.addColorStop(0, rgba('#3a2010', 0.7));
   dk.addColorStop(1, rgba('#3a2010', 0));
   ctx.fillStyle = dk;
   ctx.fillRect(0, 0, W, 94);
@@ -152,12 +152,12 @@ function world(ctx: Ctx, r: R): void {
     shaft(ctx, r, [x0, SY + 6, x0 + w0, SY + 6], [x0 - 60, H, x0 + w0 * 2 - 30, H], '#fff0b0', 0.14, { streaks: 4, motes: 0 });
   }
   // far chips standing in the gold, soft and dim
-  for (let i = 0; i < 11; i++) chip(ctx, r, 10 + i * 52 + r() * 20, H + 10, 12 + r() * 5, 70 + r() * 70, (r() - 0.5) * 1.1, 0.4);
+  for (let i = 0; i < 7; i++) chip(ctx, r, 20 + i * 84 + r() * 24, H + 10, 18 + r() * 6, 90 + r() * 70, (r() - 0.5) * 1.0, 0.4);
   // the oil thick between us and them
   ctx.fillStyle = rgba('#d88a28', 0.35);
   ctx.fillRect(0, SY + 16, W, H - SY);
   // little bubbles streaming up everywhere
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 90; i++) {
     const x = r() * W;
     const y = SY + 10 + r() * (H - SY);
     bubble(ctx, x, y, 0.8 + r() * 2.2, 0.6);
@@ -226,23 +226,23 @@ function bubble(ctx: Ctx, x: number, y: number, s: number, a: number): void {
 /** The near chips leaning up past us, the basket's wire mesh across the bottom, the big bubbles. */
 function near(ctx: Ctx, r: R): void {
   // the basket's mesh: a wire grid lying across the bottom, in perspective, dark against the gold
-  ctx.strokeStyle = rgba('#2a1a08', 0.55);
+  ctx.strokeStyle = rgba('#2a1a08', 0.3);
   ctx.lineWidth = 2;
-  for (let i = -14; i <= 14; i++) {
+  for (let i = -7; i <= 7; i++) {
     ctx.beginPath();
-    ctx.moveTo(W / 2 + i * 22, 236);
-    ctx.lineTo(W / 2 + i * 70, H + 4);
+    ctx.moveTo(W / 2 + i * 44, 244);
+    ctx.lineTo(W / 2 + i * 140, H + 4);
     ctx.stroke();
   }
-  for (const y of [240, 252, 268, 290]) {
+  for (const y of [248, 272]) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(W, y);
     ctx.stroke();
   }
-  ctx.strokeStyle = rgba('#ffe0a0', 0.25);
+  ctx.strokeStyle = rgba('#ffe0a0', 0.2);
   ctx.lineWidth = 0.8;
-  for (const y of [239, 251, 267, 289]) {
+  for (const y of [247, 271]) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(W, y);
@@ -250,27 +250,22 @@ function near(ctx: Ctx, r: R): void {
   }
   // the big chips, leaning up from the basket's floor past us on either side
   const CH: [number, number, number, number, number][] = [
-    [36, 316, 36, 190, 0.34],
-    [96, 312, 30, 150, -0.1],
-    [150, 318, 26, 110, -0.42],
-    [60, 330, 30, 120, 0.7],
-    [452, 320, 30, 140, 0.26],
-    [508, 314, 38, 200, -0.3],
-    [404, 326, 24, 100, 0.52],
-    [540, 330, 30, 110, -0.7],
+    [44, 320, 46, 200, 0.3],
+    [128, 324, 38, 140, -0.32],
+    [450, 326, 38, 150, 0.3],
+    [522, 318, 48, 210, -0.28],
+    [84, 340, 40, 120, 0.8],
   ];
   for (const [x, y, w, len, ang] of CH) chip(ctx, r, x, y, w, len, ang, 1);
   // big bubbles wobbling up the middle
   const BB: [number, number, number][] = [
-    [214, 200, 9],
-    [236, 164, 7],
-    [226, 126, 5],
-    [352, 214, 11],
-    [340, 170, 8],
-    [360, 132, 6],
-    [286, 238, 6],
-    [80, 120, 6],
-    [474, 104, 7],
+    [214, 210, 10],
+    [232, 174, 7],
+    [222, 146, 5],
+    [356, 220, 12],
+    [344, 178, 8],
+    [362, 148, 6],
+    [286, 244, 6],
   ];
   for (const [x, y, s] of BB) {
     glowFast(ctx, x, y, s * 2.4, '#fff0a0', 0.25);
@@ -281,15 +276,15 @@ function near(ctx: Ctx, r: R): void {
 /** Tattoo Tony on the rim (above the surface: wobbled a little, warm-hazed). */
 function foot(ctx: Ctx): void {
   const f = litFoot(FOOT.id, STANCES.rest.pose, FOOT.w, { leg: 120, light: { ...SHOP, shin: { col: '#a88a8a', a: 0.4, to: 420 } } });
-  const [c, x] = makeCanvas(W, 108);
+  const [c, x] = makeCanvas(W, 112);
   drawLitFoot(x, f, { tilt: 0, sx: 1, sy: 0.94, lift: 0 }, FOOT.x, FOOT.y, FOOT.w);
-  for (let y = 0; y < 108; y += 2) ctx.drawImage(c, 0, y, W, 2, Math.sin(y * 0.33) * 0.8 + Math.sin(y * 0.09 + 2) * 0.8, y, W, 2);
+  for (let y = 0; y < 112; y += 2) ctx.drawImage(c, 0, y, W, 2, Math.sin(y * 0.33) * 0.8 + Math.sin(y * 0.09 + 2) * 0.8, y, W, 2);
   c.width = 0;
   // the warm haze over it, and its toes' reflection bright on the surface's underside
   ctx.save();
   ctx.globalCompositeOperation = 'source-atop';
   ctx.fillStyle = rgba('#ffb040', 0.1);
-  ctx.fillRect(0, 0, W, 108);
+  ctx.fillRect(0, 0, W, 112);
   ctx.restore();
 }
 
@@ -327,7 +322,7 @@ export const GREASEFIRE_CARD: CardSceneSpec = {
   layers: [
     { id: 'world', draw: (ctx, r) => world(ctx, r) },
     { id: 'near', draw: (ctx, r) => near(ctx, r) },
-    { id: 'foot', motion: 'sprite', box: { x: FOOT.x - 64, y: 0, w: 128, h: 106 }, draw: (ctx) => foot(ctx) },
+    { id: 'foot', motion: 'sprite', box: { x: FOOT.x - 76, y: 0, w: 152, h: 112 }, draw: (ctx) => foot(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'window' }, 0.0, '#fff0d0', 0.04, { warm: '#ffc070', cool: '#a06030', a: 0.1 }),
