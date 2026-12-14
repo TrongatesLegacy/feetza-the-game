@@ -25,12 +25,12 @@ const H = 300;
 const WIN = { cx: 280, hw: 78, spring: 76, top: 6, sill: 196 };
 /** The hole the foot came through, and the foot. */
 const HOLE = { x: 282, y: 134, r: 50 };
-const CRASH = { id: 'tony', x: 284, y: 176, w: 100 };
+const CRASH = { id: 'tony', x: 284, y: 180, w: 110 };
 /** The three feet in the aisle, nearest first. */
 const AISLE = [
-  { id: 'clara', x: 176, y: 272, w: 64 },
-  { id: 'harold', x: 398, y: 266, w: 58 },
-  { id: 'baby', x: 470, y: 238, w: 40 },
+  { id: 'clara', x: 206, y: 276, w: 62 },
+  { id: 'harold', x: 362, y: 272, w: 58 },
+  { id: 'baby', x: 286, y: 250, w: 40 },
 ];
 /** The glass's colours: crust gold, amber, toasted brown, cream, a tomato red for the rose's sauce, basil green. */
 const GLASS = ['#f0b040', '#e08a2a', '#b8641e', '#f8d888', '#d8401e', '#4a9a3a', '#ffc860'];
@@ -338,9 +338,9 @@ function shard(ctx: Ctx, r: R, x: number, y: number, s: number, a: number, col: 
 
 function shards(ctx: Ctx, r: R): void {
   // bursting out of the hole towards us, bigger the nearer they've come, some already falling on the aisle
-  for (let k = 0; k < 15; k++) {
-    const a = (k / 15) * Math.PI * 2 + r() * 0.3;
-    const d = HOLE.r * (1.05 + r() * 1.5);
+  for (let k = 0; k < 11; k++) {
+    const a = (k / 11) * Math.PI * 2 + r() * 0.3;
+    const d = HOLE.r * (1.3 + r() * 1.05);
     const x = HOLE.x + Math.cos(a) * d * 1.25;
     const y = HOLE.y + Math.sin(a) * d * 0.95 + (Math.sin(a) > 0 ? d * 0.2 : 0);
     const s = 9 + (d / HOLE.r) * 8 + r() * 6;
@@ -349,6 +349,14 @@ function shards(ctx: Ctx, r: R): void {
 }
 
 function crasher(ctx: Ctx): void {
+  // a dark halo behind it so it stands clear of the busy glass
+  const hx = CRASH.x;
+  const hy = CRASH.y - CRASH.w * 0.55;
+  const g = ctx.createRadialGradient(hx, hy, CRASH.w * 0.35, hx, hy, CRASH.w * 0.72);
+  g.addColorStop(0, rgba('#1a1018', 0.55));
+  g.addColorStop(1, rgba('#1a1018', 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(hx - CRASH.w, hy - CRASH.w, CRASH.w * 2, CRASH.w * 2);
   const f = litFoot(CRASH.id, STANCES.thrown.pose, CRASH.w, { leg: 50, light: SUNLIT });
   drawLitFoot(ctx, f, { tilt: 0.12, sx: 1, sy: 1, lift: 0 }, CRASH.x, CRASH.y, CRASH.w);
 }
@@ -361,8 +369,8 @@ export const SHARDS_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'chapel', draw: (ctx, r) => scene(ctx, r) },
-    { id: 'foot', motion: 'sprite', box: { x: CRASH.x - 76, y: CRASH.y - 130, w: 152, h: 140 }, draw: (ctx) => crasher(ctx) },
-    { id: 'shards', motion: 'sprite', box: { x: HOLE.x - 170, y: HOLE.y - 130, w: 340, h: 250 }, draw: (ctx, r) => shards(ctx, r) },
+    { id: 'foot', motion: 'sprite', box: { x: CRASH.x - 80, y: CRASH.y - 146, w: 160, h: 156 }, draw: (ctx) => crasher(ctx) },
+    { id: 'shards', motion: 'sprite', box: { x: HOLE.x - 150, y: HOLE.y - 124, w: 300, h: 230 }, draw: (ctx, r) => shards(ctx, r) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'window' }, 0.0, '#fff4e0', 0.04, { warm: '#ffc060', cool: '#6a6aa8', a: 0.12 }),
