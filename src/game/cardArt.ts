@@ -68,6 +68,9 @@ export interface CardHooks {
   update(dt: number, t: number): void;
   /** Draw the `top` layers (card units, over the whole stack). */
   draw?(ctx: CanvasRenderingContext2D, t: number): void;
+  /** At rest at t: the frame is the same picture as the last one at rest, so the page doesn't draw it again (a Rare's
+   *  idle beat, src/art/scene/rare.ts: still between its beats). */
+  resting?(t: number): boolean;
 }
 
 export type CardLiveFn = (k: CardLive) => CardHooks;

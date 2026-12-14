@@ -66,6 +66,8 @@ interface Shown {
   onScreen: boolean;
   /** Drawn moving last frame (false: drawn as its still). */
   live: boolean;
+  /** Its last live frame was drawn at rest (CardHooks.resting): the next at rest isn't drawn again. */
+  rested?: boolean;
   /** Width and height (CSS px) last drawn at. */
   w: number;
   h: number;
@@ -170,6 +172,7 @@ function goStill(s: Shown): void {
   s.hooks = null;
   s.going = null;
   s.warm = false;
+  s.rested = false;
   s.sprites.clear();
   s.el.classList.remove('live');
   if (!had) return;
@@ -255,6 +258,13 @@ function frame(now: number): void {
       // real-time: a dev timing of a card's first live frame
       first = performance.now();
     }
+    // (a card at rest since its last drawn frame, a Rare between its beats: nothing to draw)
+    const resting = !!s.hooks!.resting?.(s.t + dt);
+    if (resting && s.live && s.rested) {
+      s.t += dt;
+      continue;
+    }
+    s.rested = resting;
     s.live = true;
     s.t += dt;
     // the tilt eases towards where the pointer aims (and back to rest when it leaves)
