@@ -14,7 +14,8 @@
 
 import type { CardHooks, CardLive, CardSprite } from '../../game/cardArt';
 
-/** A Rare card's texture budget (bytes): its base, its still, its sprites and its caches. Epics take 2.25 MB. */
+/** A Rare card's texture budget (bytes): its base, its still, its sprites and its caches; a ceiling, not a target
+ *  (the base and still alone are 1.28 MB, so keep the moving sprites small). Epics take 2.25 MB. */
 export const RARE_BUDGET = 1.75 * 1048576;
 
 export interface RareBeat {

@@ -258,9 +258,10 @@ function frame(now: number): void {
       // real-time: a dev timing of a card's first live frame
       first = performance.now();
     }
-    // (a card at rest since its last drawn frame, a Rare between its beats: nothing to draw)
+    // (a card at rest since its last drawn frame, a Rare between its beats, its tilt settled: nothing to draw)
     const resting = !!s.hooks!.resting?.(s.t + dt);
-    if (resting && s.live && s.rested) {
+    const settled = Math.abs(s.aim.x - s.tilt.x) < 1e-3 && Math.abs(s.aim.y - s.tilt.y) < 1e-3;
+    if (resting && settled && s.live && s.rested) {
       s.t += dt;
       continue;
     }

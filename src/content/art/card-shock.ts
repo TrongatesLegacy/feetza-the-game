@@ -353,7 +353,7 @@ registerCardScene(
           if (a <= 0) return;
           ctx.save();
           ctx.globalAlpha = a;
-          bolt(ctx, rr, kb.x - 4, kb.y, touch[0], touch[1], { w: 4, col: ARC, forks: 2 });
+          bolt(ctx, rr, kb.x - 4, kb.y, touch[0], touch[1], { w: 4, col: ARC, forks: 2, live: true });
           strike(ctx, rr, kb.x - 4, kb.y, 16, ARC);
           // on down the queue, foot to foot
           let from: [number, number] = [fa2.x - fa2.w * 0.2, fa2.y - fa2.w * 0.7 + fay.y];
@@ -361,7 +361,7 @@ registerCardScene(
             if (v < 0.08 + i * 0.07) break;
             const b = at(qf);
             const to: [number, number] = [b.x, b.y - b.w * 0.6 + q.y];
-            bolt(ctx, rr, from[0], from[1], to[0], to[1], { w: 3 - i * 0.6, col: ARC, forks: 1 });
+            bolt(ctx, rr, from[0], from[1], to[0], to[1], { w: 3 - i * 0.6, col: ARC, forks: 1, live: true });
             strike(ctx, rr, to[0], to[1], 10 - i * 2, ARC);
             from = to;
           }
