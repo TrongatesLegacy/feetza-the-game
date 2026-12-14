@@ -2,7 +2,7 @@
 // roofs and timbered gables on a deep blue night, seen from up among its chimneys: a great fireball tears across the
 // sky on a bold diagonal, its burning head low over the far roofs and its tail streaming back up out of the corner,
 // lighting every roof's face orange. A row of the village's feet stand along the long ridge of the nearest roof to
-// watch it go, dark against the sky, its fire on their rims and their tops. Every few seconds the fireball flares:
+// watch it go, the night on their fronts and its fire on their rims and their tops. Every few seconds the fireball flares:
 // the sky flashes orange, a shower of embers breaks off its head and the watchers hop.
 //
 // Far to near: the sky and the fireball, the far roofs, the near roof (painted once); the watchers (a sprite that
@@ -10,7 +10,7 @@
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { type R, glowFast, solid } from '../../art/scene/kit';
-import { type FootLight, drawLitFoot, litFoot } from '../../art/scene/litFoot';
+import { type FootLight, drawLitFoot, farFoot, litFoot } from '../../art/scene/litFoot';
 import { softly } from '../../art/scene/paint';
 import { RARE_BUDGET, bump, rareLive, spring, squash } from '../../art/scene/rare';
 import { skyFill, stars } from '../../art/scene/sky';
@@ -23,25 +23,21 @@ const H = 300;
 /** The fireball's head and the way it's going (its tail streams back the other way). */
 const BALL = { x: 372, y: 104, r: 22, ang: 0.5 };
 /** The near roof's ridge (the watchers stand on it). */
-const RY = 214;
+const RY = 236;
 /** The watchers along the ridge, left to right. */
 const CROWD = [
-  { id: 'bob', x: 98, w: 30 },
-  { id: 'tina', x: 138, w: 28 },
-  { id: 'harold', x: 182, w: 32 },
-  { id: 'patty', x: 222, w: 27 },
-  { id: 'clara', x: 262, w: 30 },
-  { id: 'baby', x: 296, w: 24 },
-  { id: 'tony', x: 336, w: 31 },
-  { id: 'dad', x: 378, w: 29 },
-  { id: 'sneaker', x: 418, w: 30 },
-  { id: 'stan', x: 458, w: 28 },
+  { id: 'bob', x: 120, w: 44 },
+  { id: 'tina', x: 180, w: 40 },
+  { id: 'harold', x: 244, w: 46 },
+  { id: 'clara', x: 306, w: 42 },
+  { id: 'tony', x: 372, w: 46 },
+  { id: 'sneaker', x: 436, w: 44 },
 ];
 
 /** Against the sky: the night on their fronts, the fireball's fire on their tops and up-left edges. */
 const WATCH: FootLight = {
-  key: { from: [0.4, -0.9], lit: '#ffc890', shade: '#5a5a7a' },
-  wash: '#a8a0c0',
+  key: { from: [0.4, -0.9], lit: '#ffd8a8', shade: '#8080a0' },
+  wash: '#d0c8e0',
   rims: [
     { from: [0.5, -0.9], col: '#ffa040', a: 1, w: 1.8 },
     { from: [-0.8, -0.3], col: '#8aa8ff', a: 0.5, w: 1.2 },
@@ -253,25 +249,6 @@ function village(ctx: Ctx, r: R): void {
   for (const px of [506, 522]) solid(ctx, (p) => p.rect(px, RY - 52, 10, 14), { x: px, y: RY - 52, w: 10, h: 14 }, 'stone', '#b0603a', { line: 1.2 });
   ctx.fillStyle = rgba('#ff9a4a', 0.4);
   ctx.fillRect(500, RY - 40, 14, 44);
-  // a dormer low on the slope, its window lit
-  solid(ctx, (p) => {
-    p.moveTo(70, 262);
-    p.lineTo(70, 240);
-    p.lineTo(100, 222);
-    p.lineTo(130, 240);
-    p.lineTo(130, 262);
-    p.closePath();
-  }, { x: 70, y: 222, w: 60, h: 40 }, 'stone', '#8a8070', { line: CARD_LINE });
-  ctx.fillStyle = '#ffd080';
-  ctx.fillRect(86, 242, 28, 18);
-  ctx.strokeStyle = '#3a2a20';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(86, 242, 28, 18);
-  ctx.beginPath();
-  ctx.moveTo(100, 242);
-  ctx.lineTo(100, 260);
-  ctx.stroke();
-  glowFast(ctx, 100, 252, 36, '#ffb050', 0.3);
 }
 
 function world(ctx: Ctx, r: R): void {
@@ -283,7 +260,7 @@ function world(ctx: Ctx, r: R): void {
 function watchers(ctx: Ctx): void {
   for (const f of CROWD) {
     const y = RY + 2 - (f.x / W) * 6;
-    const lf = litFoot(f.id, STANCES.awe.pose, f.w, { leg: 200, light: { ...WATCH, shin: { col: '#202040', a: 0.55, to: 420 }, fade: [440, 360] } });
+    const lf = litFoot(f.id, STANCES.awe.pose, f.w, farFoot(WATCH, { shin: '#6a6a90', a: 0.4 }));
     drawLitFoot(ctx, lf, { tilt: 0, sx: 1, sy: 1, lift: 0 }, f.x, y, f.w);
   }
 }
@@ -296,7 +273,7 @@ export const FIREBALL_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx, r) => world(ctx, r) },
-    { id: 'crowd', motion: 'sprite', box: { x: 70, y: 100, w: 420, h: 120 }, draw: (ctx) => watchers(ctx) },
+    { id: 'crowd', motion: 'sprite', box: { x: 80, y: 130, w: 400, h: 112 }, draw: (ctx) => watchers(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'window' }, 0.0, '#fff0e0', 0.03, { warm: '#ffa060', cool: '#4060a0', a: 0.12 }),
