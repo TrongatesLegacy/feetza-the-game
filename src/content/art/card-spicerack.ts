@@ -2,7 +2,7 @@
 // roof in a blue Rajasthani city at mid-morning: the roof is laid with great bold squares of spice drying on their
 // cloths in the sun, a bed of red chillies, a square of turmeric gold, black peppercorns and green cardamom, a
 // patchwork as loud as a flag, inside a low blue parapet with the blue city's roofs and its fort beyond. A line of
-// footprints has tramped right through the chillies and the turmeric and on in gold up to the parapet, and up on it
+// footprints has tramped right through the chillies and the turmeric and on in gold up to the parapet, and there
 // stands the culprit, Barefoot Bob, dusted gold to the ankles. Every few seconds a gust lifts a cloud of red and gold spice off the beds and
 // swirls it over him, and he sneezes.
 //
@@ -18,8 +18,8 @@ import { registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
-/** Bob up on the parapet at the roof's far edge, top right. */
-const PHIL = { id: 'bob', x: 452, y: 98, w: 62 };
+/** Bob at the roof's far edge, just in front of the parapet, top right. */
+const PHIL = { id: 'bob', x: 424, y: 124, w: 64 };
 /** The parapet's inner foot along the top: the city beyond and below it. */
 const PY = 108;
 
@@ -291,8 +291,8 @@ function world(ctx: Ctx, r: R): void {
     [262, 184, 40, -0.1, 1],
     [314, 158, 40, 0.05, 1],
     [364, 182, 40, -0.3, 1],
-    [418, 172, 38, -0.9, 2],
-    [440, 132, 36, -1.35, 2],
+    [410, 190, 36, -0.7, 2],
+    [428, 156, 34, -1.3, 2],
   ];
   for (const [x, y, s, a, kind] of trail) {
     if (kind === 2) {
@@ -306,7 +306,7 @@ function world(ctx: Ctx, r: R): void {
   }
 }
 
-/** Bob up on the parapet, his foot dusted gold up to the ankle. */
+/** Bob at the parapet, his foot dusted gold up to the ankle. */
 function phil(ctx: Ctx): void {
   groundShadow(ctx, PHIL.x + 6, PHIL.y, PHIL.w * 0.55, 5, 0.45, '#1a2a5a');
   const f = litFoot(PHIL.id, STANCES.rest.pose, PHIL.w, farFoot(SUN, { shin: '#7a6a9a' }));
@@ -331,7 +331,7 @@ export const SPICERACK_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx, r) => world(ctx, r) },
-    { id: 'phil', motion: 'sprite', box: { x: PHIL.x - 50, y: 0, w: 100, h: 112 }, draw: (ctx) => phil(ctx) },
+    { id: 'phil', motion: 'sprite', box: { x: PHIL.x - 50, y: 16, w: 100, h: 122 }, draw: (ctx) => phil(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'window' }, 0.0, '#fff8f0', 0.03, { warm: '#ffd090', cool: '#6080c0', a: 0.08 }),

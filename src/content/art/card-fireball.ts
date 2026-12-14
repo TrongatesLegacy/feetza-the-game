@@ -260,7 +260,7 @@ function world(ctx: Ctx, r: R): void {
 function watchers(ctx: Ctx): void {
   for (const f of CROWD) {
     const y = RY + 2 - (f.x / W) * 6;
-    const lf = litFoot(f.id, STANCES.awe.pose, f.w, farFoot(WATCH, { shin: '#6a6a90', a: 0.4 }));
+    const lf = litFoot(f.id, STANCES.awe.pose, f.w, farFoot(WATCH, { shin: '#8a8ab0', a: 0.3 }));
     drawLitFoot(ctx, lf, { tilt: 0, sx: 1, sy: 1, lift: 0 }, f.x, y, f.w);
   }
 }

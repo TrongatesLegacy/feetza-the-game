@@ -32,7 +32,7 @@ const PRINTS: { x: number; y: number; s: number }[] = [
   { x: 256, y: 149, s: 27 },
 ];
 /** Sue, hopping on from the newest print. */
-const SUE = { id: 'patty', x: 316, y: 146, w: 50 };
+const SUE = { id: 'patty', x: 322, y: 150, w: 66 };
 const NEW = PRINTS[PRINTS.length - 1];
 
 /** The dusk behind her, the rock's glow under her. */
@@ -219,7 +219,7 @@ function sue(ctx: Ctx): void {
   // the rock under her glowing from her hot sole
   glowFast(ctx, SUE.x, SUE.y, SUE.w * 0.7, '#ff7a30', 0.5);
   groundShadow(ctx, SUE.x, SUE.y + 1, SUE.w * 0.4, 3, 0.6, '#000000');
-  const f = litFoot(SUE.id, STANCES.awe.pose, SUE.w, farFoot(DUSK, { shin: '#5a3a5a' }));
+  const f = litFoot(SUE.id, STANCES.awe.pose, SUE.w, farFoot(DUSK, { leg: 90, shin: '#6a4a6a', a: 0.3 }));
   drawLitFoot(ctx, f, { tilt: 0.06, sx: 1, sy: 1, lift: 0 }, SUE.x, SUE.y, SUE.w);
 }
 
@@ -231,7 +231,7 @@ export const SIZZLE_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx, r) => world(ctx, r) },
-    { id: 'sue', motion: 'sprite', box: { x: SUE.x - 40, y: 30, w: 80, h: 122 }, draw: (ctx) => sue(ctx) },
+    { id: 'sue', motion: 'sprite', box: { x: SUE.x - 50, y: 20, w: 100, h: 136 }, draw: (ctx) => sue(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'window' }, 0.0, '#fff0f0', 0.03, { warm: '#ffa070', cool: '#604070', a: 0.12 }),
