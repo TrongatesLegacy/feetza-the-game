@@ -1,16 +1,16 @@
 // Spice Rack's card (Rare: a still and one idle beat; the Rare gate, SR2, the drying roof). Straight down on a flat
 // roof in a blue Rajasthani city at mid-morning: the roof is laid with great bold squares of spice drying on their
 // cloths in the sun, a bed of red chillies, a square of turmeric gold, black peppercorns and green cardamom, a
-// patchwork as loud as a flag, the city's blue walls round its edges. A line of footprints has
-// tramped right through the turmeric and the chillies, and at the edge of the roof stands the culprit, Barefoot
-// Bob, dusted gold to the ankles. Every few seconds a gust lifts a cloud of red and gold spice off the beds and
+// patchwork as loud as a flag, inside a low blue parapet with the blue city's roofs and its fort beyond. A line of
+// footprints has tramped right through the chillies and the turmeric and on in gold up to the parapet, and up on it
+// stands the culprit, Barefoot Bob, dusted gold to the ankles. Every few seconds a gust lifts a cloud of red and gold spice off the beds and
 // swirls it over him, and he sneezes.
 //
 // Painted once: the roof and its beds, the prints; Bob (a sprite that sneezes). Live: the beat (the spice cloud).
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { type R, groundShadow, solid } from '../../art/scene/kit';
-import { type FootLight, drawLitFoot, litFoot } from '../../art/scene/litFoot';
+import { type FootLight, drawLitFoot, farFoot, litFoot } from '../../art/scene/litFoot';
 import { RARE_BUDGET, bump, rareLive, spring, squash } from '../../art/scene/rare';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
@@ -18,8 +18,10 @@ import { registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
-/** Bob at the roof's edge, bottom right. */
-const PHIL = { id: 'bob', x: 468, y: 282, w: 96 };
+/** Bob up on the parapet at the roof's far edge, top right. */
+const PHIL = { id: 'bob', x: 452, y: 98, w: 62 };
+/** The parapet's inner foot along the top: the city beyond and below it. */
+const PY = 108;
 
 /** The morning sun high on the left. */
 const SUN: FootLight = {
@@ -109,10 +111,10 @@ function grains(base: string, lo: string, hi: string, size: number, oblong = 1) 
 }
 
 const BEDS: Bed[] = [
-  { x: 14, y: 12, w: 236, h: 128, rot: -0.02, cloth: '#f4f0e4', fill: chillies },
-  { x: 268, y: 22, w: 250, h: 132, rot: 0.025, cloth: '#2a5ab8', fill: powder('#f0b010', '#ffe070', '#b87a00') },
-  { x: 24, y: 160, w: 206, h: 130, rot: 0.02, cloth: '#e8d8c0', fill: grains('#3a2e28', '#120c0a', '#8a7a6a', 3.4) },
-  { x: 244, y: 172, w: 150, h: 118, rot: -0.03, cloth: '#c82a6a', fill: grains('#6a8a2a', '#4a6a1a', '#b8d870', 3.2, 1.5) },
+  { x: 18, y: 128, w: 190, h: 74, rot: -0.03, cloth: '#f4f0e4', fill: chillies },
+  { x: 228, y: 130, w: 168, h: 76, rot: 0.03, cloth: '#2a5ab8', fill: powder('#f0b010', '#ffe070', '#b87a00') },
+  { x: 26, y: 222, w: 160, h: 64, rot: 0.025, cloth: '#e8d8c0', fill: grains('#3a2e28', '#120c0a', '#8a7a6a', 3.6) },
+  { x: 208, y: 228, w: 140, h: 60, rot: -0.035, cloth: '#c82a6a', fill: grains('#6a8a2a', '#4a6a1a', '#b8d870', 3.6, 1.5) },
 ];
 
 /** A bed: its cloth (a coloured border with a fringe), its spice laid over it, and a soft shadow under the cloth. */
@@ -170,60 +172,150 @@ function print(ctx: Ctx, x: number, y: number, s: number, ang: number, dark: str
   ctx.restore();
 }
 
+/** Beyond the parapet and below it: the blue city's flat roofs stepping away, a lane's shadow between, water tanks. */
+function city(ctx: Ctx, r: R): void {
+  const sg = ctx.createLinearGradient(0, 0, 0, PY);
+  sg.addColorStop(0, '#6a8ab0');
+  sg.addColorStop(1, '#3a5070');
+  ctx.fillStyle = sg;
+  ctx.fillRect(0, 0, W, PY);
+  // the lane far below, deep in shade
+  ctx.fillStyle = '#26324a';
+  ctx.fillRect(0, PY - 18, W, 18);
+  // far off, a fort on its hill over the city
+  solid(ctx, (p) => {
+    p.moveTo(-10, 40);
+    p.quadraticCurveTo(140, 2, 300, 30);
+    p.lineTo(300, 44);
+    p.lineTo(-10, 44);
+    p.closePath();
+  }, { x: -10, y: 2, w: 310, h: 42 }, 'stone', '#8a8aa8', { line: 1, depth: 0.75 });
+  solid(ctx, (p) => {
+    p.rect(60, 4, 90, 18);
+    p.rect(70, -4, 14, 10);
+    p.rect(122, -4, 14, 10);
+  }, { x: 60, y: -4, w: 90, h: 26 }, 'stone', '#b09a90', { line: 1, depth: 0.7 });
+  for (const row of [0, 1] as const) {
+    let x = row ? -10 : 280;
+    const y0 = row ? 26 : 10;
+    const y1 = row ? PY - 24 : 40;
+    while (x < W) {
+      const w = (row ? 50 : 30) + r() * (row ? 50 : 26);
+      const top = y0 + r() * 12;
+      const h = y1 - top;
+      const blue = mix(row ? '#4a88d8' : '#8ab0e0', row ? '#7ab0e8' : '#a8c8f0', r());
+      ctx.fillStyle = mix(blue, '#1a2a4a', 0.45);
+      ctx.fillRect(x, top + h - 2, w - 4, 8);
+      solid(ctx, (p) => p.rect(x, top, w - 4, h - 4), { x, y: top, w: w - 4, h: h - 4 }, 'stone', blue, { line: row ? 1.2 : 0.8, depth: row ? 0.4 : 0.7 });
+      // its flat top lit pale in the sun, its front dropping away in shade with a window or two
+      const fy = top + (h - 4) * 0.5;
+      ctx.fillStyle = rgba('#e8f4ff', 0.35);
+      ctx.fillRect(x + 1, top + 1, w - 6, fy - top - 1);
+      ctx.fillStyle = rgba('#0a1a40', 0.35);
+      ctx.fillRect(x + 1, fy, w - 6, top + h - 5 - fy);
+      ctx.fillStyle = rgba('#0a1a40', 0.3);
+      ctx.fillRect(x + 1, fy, w - 6, 2);
+      for (let wx = x + 7; wx < x + w - 14; wx += 16) {
+        ctx.fillStyle = r() < 0.3 ? '#ffd890' : '#1a2440';
+        ctx.fillRect(wx, fy + (top + h - 5 - fy) * 0.3, row ? 6 : 4, Math.max(2, (top + h - 5 - fy) * 0.45));
+      }
+      if (row && r() < 0.5) {
+        // a water tank on it
+        const tx = x + 8 + r() * (w - 28);
+        solid(ctx, (p) => p.ellipse(tx + 6, top + h * 0.4, 7, 5, 0, 0, Math.PI * 2), { x: tx - 1, y: top + h * 0.4 - 5, w: 14, h: 10 }, 'plastic', '#2a2a2a', { line: 1, depth: 0.4 });
+      } else if (row && r() < 0.7) {
+        // a little line of washing
+        ctx.strokeStyle = rgba('#20283a', 0.6);
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(x + 6, top + 8);
+        ctx.lineTo(x + w - 10, top + 10);
+        ctx.stroke();
+        for (let i = 0; i < 4; i++) {
+          ctx.fillStyle = ['#f0e0c0', '#e84a6a', '#f8c020', '#ffffff'][i];
+          ctx.fillRect(x + 10 + i * ((w - 24) / 4), top + 9, 5, 7);
+        }
+      }
+      x += w;
+    }
+  }
+  // haze over it all: it's well below and away
+  ctx.fillStyle = rgba('#c8d8f0', 0.18);
+  ctx.fillRect(0, 0, W, PY);
+}
+
 function world(ctx: Ctx, r: R): void {
+  city(ctx, r);
   // the roof: warm pink-sand plaster between the beds
   ctx.fillStyle = '#e0b8a0';
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, PY, W, H - PY);
   for (let i = 0; i < 300; i++) {
     ctx.fillStyle = rgba(r() < 0.5 ? '#f0d0b8' : '#b88a78', 0.3);
-    ctx.fillRect(r() * W, r() * H, 2, 2);
+    ctx.fillRect(r() * W, PY + r() * (H - PY), 2, 2);
   }
+  // the parapet's shadow falling on the roof from the morning sun
+  const shg = ctx.createLinearGradient(0, PY, 0, PY + 18);
+  shg.addColorStop(0, rgba('#6a3a4a', 0.4));
+  shg.addColorStop(1, rgba('#6a3a4a', 0));
+  ctx.fillStyle = shg;
+  ctx.fillRect(0, PY, W, 18);
   for (const b of BEDS) bed(ctx, r, b);
-  // the city's blue at the right edge: the parapet's blue wall, its scalloped top, the next roof below it
+  // the parapet: a low blue wall round the roof, along the top and down the right
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-10, PY - 26, W + 20, H);
+  ctx.clip();
   solid(ctx, (p) => {
-    p.moveTo(528, -10);
-    for (let y = -10; y < H + 10; y += 20) p.quadraticCurveTo(518, y + 10, 528, y + 20);
+    p.moveTo(-10, PY - 26);
+    p.lineTo(W + 10, PY - 26);
     p.lineTo(W + 10, H + 10);
-    p.lineTo(W + 10, -10);
+    p.lineTo(522, H + 10);
+    p.lineTo(522, PY);
+    p.lineTo(-10, PY);
     p.closePath();
-  }, { x: 518, y: -10, w: 52, h: H + 20 }, 'stone', '#3a7ac8', { line: CARD_LINE });
-  ctx.fillStyle = rgba('#a8d0ff', 0.45);
-  ctx.fillRect(530, 0, 4, H);
-  // the prints: a tramp right through the chillies and the turmeric, then off the cloth towards the edge
-  const trail: [number, number, number, number][] = [
-    [52, 56, 34, -0.9],
-    [104, 88, 34, -1.2],
-    [158, 66, 35, -1.0],
-    [210, 98, 36, -1.3],
-    [244, 84, 0, 0],
-    [300, 100, 37, -1.1],
-    [350, 80, 37, -1.25],
-    [398, 112, 38, -0.8],
-    [420, 160, 0, 0],
+  }, { x: -10, y: PY - 26, w: W + 20, h: H - PY + 36 }, 'stone', '#3a7ac8', { line: CARD_LINE });
+  ctx.restore();
+  // the coping's lit top
+  ctx.fillStyle = rgba('#b8dcff', 0.55);
+  ctx.fillRect(-10, PY - 24, 534, 4);
+  ctx.fillRect(526, PY - 24, 4, H);
+  // the inner face of the wall: a darker band where it meets the roof
+  ctx.fillStyle = rgba('#1a3a7a', 0.35);
+  ctx.fillRect(-10, PY - 6, 532, 6);
+  ctx.fillRect(522, PY - 6, 5, H);
+  // the prints: a tramp right through the chillies and the turmeric, then on gold over the plaster to Bob
+  const trail: [number, number, number, number, number][] = [
+    [58, 168, 38, -0.15, 0],
+    [110, 184, 38, -0.05, 0],
+    [162, 160, 38, -0.2, 0],
+    [262, 184, 40, -0.1, 1],
+    [314, 158, 40, 0.05, 1],
+    [364, 182, 40, -0.3, 1],
+    [418, 172, 38, -0.9, 2],
+    [440, 132, 36, -1.35, 2],
   ];
-  for (const [x, y, s, a] of trail) {
-    if (!s) continue;
-    const inT = x > 268;
-    print(ctx, x, y, s, a + Math.PI / 2, inT ? '#8a5200' : '#5a0606', inT ? '#fff0a0' : '#ff7a5a');
-  }
-  // gold dust prints on the plaster on the way to the edge
-  for (const [x, y, a] of [[424, 168, -0.3]] as const) {
-    ctx.globalAlpha = 0.6;
-    print(ctx, x, y, 36, a, '#e8a010', '#ffe070');
-    ctx.globalAlpha = 1;
+  for (const [x, y, s, a, kind] of trail) {
+    if (kind === 2) {
+      // gold dust on the plaster: a halo of spilt powder round a bright print
+      ctx.fillStyle = rgba('#f8c020', 0.25);
+      ctx.beginPath();
+      ctx.ellipse(x, y, s * 0.42, s * 0.55, a + Math.PI / 2, 0, Math.PI * 2);
+      ctx.fill();
+      print(ctx, x, y, s, a + Math.PI / 2, '#d89000', '#fff0a0');
+    } else print(ctx, x, y, s, a + Math.PI / 2, kind ? '#8a5200' : '#5a0606', kind ? '#fff0a0' : '#ff7a5a');
   }
 }
 
-/** Bob at the roof's edge, his foot dusted gold up to the ankle. */
+/** Bob up on the parapet, his foot dusted gold up to the ankle. */
 function phil(ctx: Ctx): void {
-  groundShadow(ctx, PHIL.x + 12, PHIL.y, PHIL.w * 0.55, 7, 0.45, '#5a3a3a');
-  const f = litFoot(PHIL.id, STANCES.rest.pose, PHIL.w, { leg: 160, light: { ...SUN, shin: { col: '#9a7a9a', a: 0.4, to: 400 }, fade: [370, 300] } });
+  groundShadow(ctx, PHIL.x + 6, PHIL.y, PHIL.w * 0.55, 5, 0.45, '#1a2a5a');
+  const f = litFoot(PHIL.id, STANCES.rest.pose, PHIL.w, farFoot(SUN, { shin: '#7a6a9a' }));
   const [c, x] = makeCanvas(W, H);
   drawLitFoot(x, f, { tilt: 0, sx: 1, sy: 1, lift: 0 }, PHIL.x, PHIL.y, PHIL.w);
   // the turmeric on him: gold dust over his lower foot, fading up
   x.globalCompositeOperation = 'source-atop';
-  const g = x.createLinearGradient(0, PHIL.y, 0, PHIL.y - PHIL.w * 0.45);
-  g.addColorStop(0, rgba('#f0b010', 0.55));
+  const g = x.createLinearGradient(0, PHIL.y, 0, PHIL.y - PHIL.w * 0.5);
+  g.addColorStop(0, rgba('#f0b010', 0.6));
   g.addColorStop(1, rgba('#f0b010', 0));
   x.fillStyle = g;
   x.fillRect(PHIL.x - PHIL.w, PHIL.y - PHIL.w, PHIL.w * 2, PHIL.w + 10);
@@ -239,7 +331,7 @@ export const SPICERACK_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx, r) => world(ctx, r) },
-    { id: 'phil', motion: 'sprite', box: { x: PHIL.x - 66, y: 120, w: 132, h: 180 }, draw: (ctx) => phil(ctx) },
+    { id: 'phil', motion: 'sprite', box: { x: PHIL.x - 50, y: 0, w: 100, h: 112 }, draw: (ctx) => phil(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: cardGrade({ frame: 'window' }, 0.0, '#fff8f0', 0.03, { warm: '#ffd090', cool: '#6080c0', a: 0.08 }),
@@ -277,9 +369,9 @@ registerCardScene(
             const t = (i * 0.618) % 1;
             const red = i % 3 === 0;
             const sx = red ? 60 + t * 180 : 280 + t * 230;
-            const sy = red ? 30 + ((i * 37) % 100) : 40 + ((i * 53) % 110);
+            const sy = red ? 140 + ((i * 37) % 60) : 140 + ((i * 53) % 66);
             const tx = PHIL.x - 20 + Math.sin(i) * 40;
-            const ty = PHIL.y - 110 + Math.cos(i * 1.7) * 30;
+            const ty = PHIL.y - 34 + Math.cos(i * 1.7) * 30;
             const e = Math.min(1, u * 1.3) ** 1.4;
             const x = sx + (tx - sx) * e + Math.sin(u * 6 + i) * 14 * e;
             const y = sy + (ty - sy) * e - Math.sin(e * Math.PI) * 40;
@@ -299,8 +391,8 @@ registerCardScene(
             for (let i = 0; i < 6; i++) {
               const a = -Math.PI * 0.95 + i * 0.3;
               ctx.beginPath();
-              ctx.moveTo(PHIL.x + Math.cos(a) * 60, PHIL.y - 70 + Math.sin(a) * 60);
-              ctx.lineTo(PHIL.x + Math.cos(a) * (72 + 14 * f), PHIL.y - 70 + Math.sin(a) * (72 + 14 * f));
+              ctx.moveTo(PHIL.x + Math.cos(a) * 40, PHIL.y - 40 + Math.sin(a) * 40);
+              ctx.lineTo(PHIL.x + Math.cos(a) * (50 + 12 * f), PHIL.y - 40 + Math.sin(a) * (50 + 12 * f));
               ctx.stroke();
             }
           }
