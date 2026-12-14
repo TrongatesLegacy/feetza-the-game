@@ -23,6 +23,30 @@ export interface FootLight {
   rims?: Rim[];
   /** Its leg fading into the picture: fully gone `from` design units above the sole, solid from `to` down. */
   fade?: [number, number];
+  /** Its shin in shade: `col` multiplied over its leg from its ankle (`from` design units above the sole, about the
+   *  foot frame's top, 268) up, at `a` by `to` units up (a far foot's leg stepping back from its lit ankle). */
+  shin?: { col: string; a: number; from?: number; to?: number };
+}
+
+/** The foot frame's top above the sole (design units): its ankle; a fade that starts below it eats the ankle. */
+const ANKLE = 268;
+
+/**
+ * A small, far foot's leg and fade (Rare run 2: a foot under about 90 card units whose top was faded inside its own
+ * frame, `fade: [270, 222]`, lost its ankle and read as a thumb). Its ankle and a stretch of its own leg stay solid,
+ * the shin darkens a little as it rises and the leg fades out well above the ankle, so the eye reads toes, a foot and
+ * a leg going up. `light` is the card's; spread the result into `litFoot`'s options.
+ */
+export function farFoot(light: FootLight, o: { leg?: number; shin?: string; a?: number } = {}): LitFootOpts {
+  const leg = o.leg ?? 110;
+  return {
+    leg,
+    light: {
+      ...light,
+      shin: { col: o.shin ?? '#5a5068', a: o.a ?? 0.45, from: ANKLE - 6, to: ANKLE + leg * 0.8 },
+      fade: [ANKLE + leg * 0.96, ANKLE + leg * 0.12],
+    },
+  };
 }
 
 export interface LitFoot {
@@ -119,6 +143,24 @@ export function* litFootSteps(id: string, pose: Pose, w: number, o: LitFootOpts)
     x.fillStyle = g;
     x.fillRect(0, fig.oy - h, W, h + 30 * k);
     x.globalCompositeOperation = 'source-over';
+  }
+  if (L.shin) {
+    const { col, a, from = ANKLE - 6, to = ANKLE + 80 } = L.shin;
+    const [m, mx] = makeCanvas(W, H);
+    mx.drawImage(c, 0, 0);
+    const g = mx.createLinearGradient(0, fig.oy - from * k, 0, fig.oy - to * k);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(1, col);
+    mx.globalCompositeOperation = 'multiply';
+    mx.globalAlpha = a;
+    mx.fillStyle = g;
+    mx.fillRect(0, 0, W, Math.max(0, fig.oy - from * k));
+    mx.globalAlpha = 1;
+    mx.globalCompositeOperation = 'destination-in';
+    mx.drawImage(c, 0, 0);
+    x.clearRect(0, 0, W, H);
+    x.drawImage(m, 0, 0);
+    m.width = 0;
   }
   let out = c;
   for (const r of L.rims ?? []) {

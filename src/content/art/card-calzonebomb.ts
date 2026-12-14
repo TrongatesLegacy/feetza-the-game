@@ -11,7 +11,7 @@
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { type R, glowFast, groundShadow, lightPool, solid } from '../../art/scene/kit';
-import { type FootLight, drawLitFoot, litFoot } from '../../art/scene/litFoot';
+import { type FootLight, drawLitFoot, farFoot, litFoot } from '../../art/scene/litFoot';
 import { reflect } from '../../art/scene/mirror';
 import { RARE_BUDGET, bump, rareLive, spring, squash } from '../../art/scene/rare';
 import { cloud, skyFill } from '../../art/scene/sky';
@@ -39,7 +39,6 @@ const MORNING: FootLight = {
   wash: '#fffaf0',
   bounce: { col: '#9ad0c0', a: 0.3, h: 0.35 },
   rims: [{ from: [0.7, -0.7], col: '#ffffff', a: 0.7, w: 2 }],
-  fade: [270, 222],
 };
 
 // ——— the world ———
@@ -348,7 +347,7 @@ function ducklings(ctx: Ctx, r: R): void {
     ctx.ellipse(d.x + d.w * 0.7, d.y + 3, d.w * 0.5, 3, 0, Math.PI * 0.6, Math.PI * 1.4, true);
     ctx.stroke();
     groundShadow(ctx, d.x + 3, d.y, d.w * 0.4, 3, 0.45, '#1a3a2a');
-    const f = litFoot(d.id, pose({ curl: 0.1, wiggle: [0.2, -0.1, 0.1, -0.1, 0.2] }), d.w, { leg: 50, light: MORNING });
+    const f = litFoot(d.id, pose({ curl: 0.1, wiggle: [0.2, -0.1, 0.1, -0.1, 0.2] }), d.w, farFoot(MORNING));
     drawLitFoot(ctx, f, { tilt: 0, sx: 1, sy: 1, lift: 0 }, d.x, d.y, d.w);
   }
 }

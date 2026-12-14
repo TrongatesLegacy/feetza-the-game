@@ -9,7 +9,7 @@
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { type R, glowFast, groundShadow, solid, within } from '../../art/scene/kit';
-import { type FootLight, drawLitFoot, litFoot } from '../../art/scene/litFoot';
+import { type FootLight, drawLitFoot, farFoot, litFoot } from '../../art/scene/litFoot';
 import { water } from '../../art/scene/materials';
 import { surface } from '../../art/scene/paint';
 import { RARE_BUDGET, rareLive } from '../../art/scene/rare';
@@ -39,7 +39,6 @@ const DUSK: FootLight = {
   wash: '#ffe8e0',
   bounce: { col: '#4a6aa8', a: 0.25, h: 0.3 },
   rims: [{ from: [0.9, -0.3], col: '#ffb060', a: 0.95, w: 1.6 }],
-  fade: [270, 222],
 };
 
 // ——— the bay ———
@@ -132,7 +131,7 @@ function boat(ctx: Ctx, b: (typeof BOATS)[number]): void {
   ctx.ellipse(x, y - h * 1.05, len * 0.48, h * 0.45, -0.04, 0, Math.PI * 2);
   ctx.fill();
   // the foot standing in it
-  const f = litFoot(b.id, STANCES.rest.pose, b.w, { leg: 34, light: DUSK });
+  const f = litFoot(b.id, STANCES.rest.pose, b.w, farFoot(DUSK, { shin: '#3a3060' }));
   drawLitFoot(ctx, f, { tilt: 0, sx: 1, sy: 1, lift: 0 }, x - len * 0.04, y - h * 1.1 - b.w * 0.3, b.w);
   // the hull: painted planks, a lit top strake
   solid(ctx, hull, { x: x - len / 2, y: y - h * 1.2, w: len, h: h * 1.4 }, 'wood', b.id === 'bob' ? '#d84a3a' : b.id === 'clara' ? '#3a8ab8' : '#e8c040', { line: Math.max(1.2, CARD_LINE * (len / 96)) });
