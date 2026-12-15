@@ -183,7 +183,7 @@ function scene(x: number, y: number, z: number): number {
 /** The crack's light: the middle of the gap under the lid's front edge, a little out from it. */
 const GLOW_W: V3 = [0.05, BH + 0.16, -BD - 0.2];
 const GLOW_COL: RGB = [0.62, 1.0, 0.32];
-const SKY: RGB = [0.34, 0.31, 0.62];
+const SKY: RGB = [0.42, 0.38, 0.72];
 const RIM: RGB = [0.55, 0.5, 0.95];
 /** The afterglow's direction (behind and to the left, high). */
 const DUSK_L = norm3([-0.6, 0.7, 0.5]);
@@ -527,8 +527,8 @@ const HAZE_HEX = `#${HAZE.map((v) => v.toString(16).padStart(2, '0')).join('')}`
 /** The crack on screen: its front edge's middle, under the lid's lip. */
 const LIP = proj(lidWorld(0.02, 0, -2 * BD - 0.06));
 const RIMTOP = proj([0.02, BH, -BD]);
-const EYE = { x: (LIP[0] + RIMTOP[0]) / 2, y: (LIP[1] + RIMTOP[1]) / 2 + 2, rx: 70, ry: 0 };
-EYE.ry = Math.max(21, (RIMTOP[1] - LIP[1]) * 0.6);
+const EYE = { x: (LIP[0] + RIMTOP[0]) / 2, y: (LIP[1] + RIMTOP[1]) / 2 + 2, rx: 78, ry: 0 };
+EYE.ry = Math.max(23, (RIMTOP[1] - LIP[1]) * 0.66);
 
 /** The almond of the eye at (x, y), half-width rx, its lids' curves reaching ry*2 above and below. */
 function almond(ctx: Ctx, x: number, y: number, rx: number, ry: number): void {
@@ -740,7 +740,7 @@ function world(ctx: Ctx): void {
   traced(ctx);
   L.surround(ctx, 0.6);
   // the crack's glow: a band of light out from under the lid, and its spill on the leaves
-  glowAt(ctx, EYE.x, EYE.y, 160, '#9aff40', 0.22, 0.45);
+  glowAt(ctx, EYE.x, EYE.y, 170, '#9aff40', 0.3, 0.45);
   glowAt(ctx, EYE.x, EYE.y + 110, 200, '#7adf30', 0.14, 0.3);
   eye(ctx);
   teeth(ctx);
