@@ -96,6 +96,7 @@ const CL = Math.cos(LIFT);
 const SL = Math.sin(LIFT);
 
 const MAT = { m: 0 };
+const SIDES = [-1, 1];
 /** Materials: 1 the body's planks, 2 an iron strap, 3 the lid's slats, 4 the back's slats, 5 the iron ends, 6 the path,
  *  7 the maw (the chest's inside, glowing). */
 
@@ -160,7 +161,7 @@ function scene(x: number, y: number, z: number): number {
   }
   // the cast-iron ends: a frame each side (a front leg, a tall back post carrying the back's slats, the arm across the
   // top curling over at the front, a stretcher low down), the body's side showing between
-  for (const sx of [-1, 1]) {
+  for (const sx of SIDES) {
     const ex = x - sx * (BW + 0.07);
     const front = sdBox(ex, y - 0.78, z + BD + 0.04, 0.07, 0.78, 0.07, 0.03);
     const by = y - (BH + 1.05) * 0.5;
@@ -593,14 +594,17 @@ function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
   ctx.beginPath();
   ctx.arc(x, y, ir, 0, TAU);
   ctx.fill();
-  for (let i = 0; i < 40; i++) {
-    const an = (i / 40) * TAU + hash(i, 70) * 0.1;
-    const r0 = ir * (0.3 + hash(i, 71) * 0.1);
-    ctx.strokeStyle = i % 2 ? rgba('#1e5a06', 0.5) : rgba('#f0ffa0', 0.35);
-    ctx.lineWidth = i % 2 ? 0.9 : 0.6;
+  // (the fibres, dark and light alternately: one path for each)
+  for (const odd of [1, 0]) {
+    ctx.strokeStyle = odd ? rgba('#1e5a06', 0.5) : rgba('#f0ffa0', 0.35);
+    ctx.lineWidth = odd ? 0.9 : 0.6;
     ctx.beginPath();
-    ctx.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0);
-    ctx.lineTo(x + Math.cos(an + 0.08) * ir * 0.93, y + Math.sin(an + 0.08) * ir * 0.93);
+    for (let i = odd; i < 40; i += 2) {
+      const an = (i / 40) * TAU + hash(i, 70) * 0.1;
+      const r0 = ir * (0.3 + hash(i, 71) * 0.1);
+      ctx.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0);
+      ctx.lineTo(x + Math.cos(an + 0.08) * ir * 0.93, y + Math.sin(an + 0.08) * ir * 0.93);
+    }
     ctx.stroke();
   }
   ctx.strokeStyle = rgba('#e8ff90', 0.45);
