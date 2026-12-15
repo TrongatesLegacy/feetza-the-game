@@ -38,7 +38,7 @@ const CHAIN = { l: 104, r: 98 };
 /** A pan's rim (half-width, its ellipse's depth) and its bowl's depth. */
 const PAN = { rx: 80, ry: 17, deep: 28 };
 /** The coins' hop: from the top of the coin stack, out past the pan's rim, down onto the heap on the counter; the
- *  still's coin is at HOP_REST. */
+ *  still's coin is HOP_REST of the way along. */
 const HOP = { x1: 388, y1: 250, cx: 498, cy: -8 };
 const HOP_REST = 0.45;
 /** The hopping coin's radius. */
@@ -54,8 +54,8 @@ const L = keyLight({ x: SC.x, y: SC.pivot + 52, col: '#ffb43a', reach: 250, dark
 type P = Path2D | CanvasRenderingContext2D;
 
 /** A beam end at the rest tilt (side -1 left, 1 right), and its hook's eye where the chains hang. */
-function endAt(side: -1 | 1, tilt = SC.tilt): [number, number] {
-  return [SC.x + side * SC.arm * Math.cos(tilt), SC.pivot - side * SC.arm * Math.sin(tilt)];
+function endAt(side: -1 | 1): [number, number] {
+  return [SC.x + side * SC.arm * Math.cos(SC.tilt), SC.pivot - side * SC.arm * Math.sin(SC.tilt)];
 }
 /** A pan's rim centre at the rest tilt. */
 function panAt(side: -1 | 1): [number, number] {
@@ -74,7 +74,7 @@ function hopAt(s: number): [number, number] {
   return [t * t * x0 + 2 * t * s * HOP.cx + s * s * HOP.x1, t * t * y0 + 2 * t * s * HOP.cy + s * s * HOP.y1];
 }
 
-/** A turned or rounded form's shading over what's painted in `path`: the lamp's side hot, the far side falling to a
+/** A turned or rounded form's shading over what's painted in `path`: the side towards the brass's heart hot, the far side falling to a
  *  deep shade, the night's cool rim along its far edge (across x for a column or a bowl, down y for a bar). */
 function form(c: Ctx, path: (p: P) => void, box: { x: number; y: number; w: number; h: number }, across: 'x' | 'y' = 'x', a = 1, flip = false): void {
   c.save();
@@ -381,7 +381,7 @@ function counter(ctx: Ctx, r: R): void {
   }
 }
 
-/** The heap of coins that have hopped off, on the counter at the right, and a couple strayed nearer. */
+/** The heap of coins that have hopped off, on the counter at the right of the column (its strays: spill). */
 function heap(ctx: Ctx, r: R): void {
   const [hx, hy] = [HOP.x1, HOP.y1 + 6];
   L.contact(ctx, hx + 4, hy + 6, 62, 9, 1);
@@ -403,15 +403,11 @@ function heap(ctx: Ctx, r: R): void {
   // the last to land, on top: the beat's coin lands here
   coin(ctx, HOP.x1, HOP.y1, 11, { turn: 1.05, rot: 0.2, stamp: false });
   for (const [x, y] of [[hx - 22, hy - 8], [hx + 18, hy - 12], [hx + 2, hy - 2]] as const) twinkle(ctx, x, y, 9, 0.85);
-  for (const [x, y, t, ro] of [[340, 262, 1.2, 0.4], [442, 266, 1.1, -0.3]] as const) {
-    L.contact(ctx, x, y + 3, 10, 3, 0.75);
-    coin(ctx, x, y, 9, { turn: t, rot: ro, stamp: false });
-  }
 }
 
 /** Coins strayed from the heap towards us across the counter. */
 function spill(ctx: Ctx): void {
-  for (const [x, y, t, ro] of [[326, 268, 1.2, 0.15], [458, 266, 1.15, -0.25], [440, 272, 1.25, 0.5]] as const) {
+  for (const [x, y, t, ro] of [[326, 268, 1.2, 0.15], [346, 258, 1.2, 0.4], [458, 264, 1.15, -0.25], [424, 274, 1.25, 0.5]] as const) {
     L.contact(ctx, x, y + 3, 11, 3, 0.8);
     coin(ctx, x, y, 10.5, { turn: t, rot: ro, stamp: false });
   }
@@ -492,7 +488,7 @@ function pillar(ctx: Ctx): void {
       c.stroke();
     }
   }, { a: 1.9, rim: 1, rimW: 3.5, shadeK: 0.85, also: [NIGHT] });
-  // the lamp's speculars down the column's lit side, on the knop, round the foot's domes
+  // the blaze's speculars down the column's lit side, on the knop, round the foot's domes
   spec(ctx, [[x - 4, pivot + 18], [x - 5, pivot + 38]], 1.8);
   spec(ctx, [[x - 13, pivot + 46], [x - 14, pivot + 58]], 2.4);
   spec(ctx, [[x - 6, pivot + 68], [x - 6.5, pivot + 84]], 1.8, 0.75);
@@ -568,7 +564,7 @@ function beam(ctx: Ctx): void {
     c.beginPath();
     c.arc(0, 0, 3.5, 0, TAU);
     c.fill();
-    // the lamp's specular along the bar's top edge, hottest under the lamp
+    // the blaze's specular along the bar's top edge, hottest over the column
     spec(c, [[-arm * 0.92, -3], [-arm * 0.3, -5.8], [arm * 0.1, -7]], 1.6, 0.85);
     spec(c, [[-6, -8], [4, -9]], 2, 0.9);
     c.restore();
@@ -654,13 +650,13 @@ function pan(ctx: Ctx, r: R, side: -1 | 1): void {
     c.ellipse(px, py, PAN.rx - 1, PAN.ry - 0.8, 0, 0.1, Math.PI - 0.1);
     c.stroke();
   }, { a: 1.9, reach: 320, rim: 1, rimW: 3, shadeK: 0.85, also: [NIGHT] });
-  // the lamp's speculars on the bowl's front and its near rim
+  // the blaze's speculars on the bowl's front and its near rim
   const lx = px < L.x ? 1 : -1;
   spec(ctx, [[px + lx * PAN.rx * 0.75, py + 4], [px + lx * PAN.rx * 0.45, py + PAN.deep * 0.72]], 2, 0.6);
   spec(ctx, [[px - PAN.rx * 0.5, py + PAN.ry * 0.88], [px + PAN.rx * 0.3, py + PAN.ry * 0.92]], 1.2, 0.55);
-  // what's in it: the pepperoni lit by the lamp as a form of its own; the coins gold in their own right, glinting
+  // what's in it: the pepperoni lit by the blaze as a form of its own; the coins gold in their own right, glinting
   if (side < 0) {
-    // painted in the lamp's light as it is (it sits right under it): only the pan's shade low on the heap
+    // painted in the blaze's light as it is: only the pan's shade low on the heap
     pepperoni(ctx, px, py);
     ctx.save();
     ctx.beginPath();
@@ -672,7 +668,7 @@ function pan(ctx: Ctx, r: R, side: -1 | 1): void {
     ctx.fillStyle = sh;
     ctx.fillRect(px - PAN.rx, py - 30, PAN.rx * 2, 44);
     ctx.restore();
-    // its greasy gloss: glints on the slices' near rims, the lamp's streak on the stick
+    // its greasy gloss: glints on the slices' near rims, the blaze's streak along the heap
     for (const [gx, gy] of [[px - 48, py - 10], [px - 24, py - 14], [px + 2, py - 13], [px - 38, py - 2], [px - 13, py], [px + 13, py - 1], [px - 26, py - 24], [px + 4, py - 27]] as const) spec(ctx, [[gx - 1.5, gy], [gx + 2.5, gy - 0.8]], 1.6, 0.55);
   }
   else coins(ctx, r, px, py);
@@ -724,7 +720,7 @@ function coins(c: Ctx, r: R, px: number, py: number): void {
   // stacks: coins lying flat one on another (their milled edges a ribbed column), each a touch off true
   for (const [sx, n] of [[px - 20, 7], [px + 16, 12]] as const) {
     for (let i = 0; i < n; i++) coin(c, sx + (r() - 0.5) * 2, py - 1 - i * 3.6, 13, { turn: 1.28, rot: (r() - 0.5) * 0.05, glint: i === n - 1 ? 1 : 0, stamp: false });
-    // the lamp's light down the stack's left side, the dark on its right
+    // the blaze down the stack's left side, the dark on its right
     const top = py - 1 - (n - 1) * 3.6;
     const g = c.createLinearGradient(sx - 13, 0, sx + 13, 0);
     g.addColorStop(0, rgba('#fff0b0', 0.4));
@@ -759,7 +755,7 @@ function hopCoin(ctx: Ctx): void {
   glowAt(ctx, x, y, 40, '#ffb43a', 0.4);
   glowAt(ctx, x, y, 20, '#fff0c0', 0.35);
   coin(ctx, x, y, HOP_R, { turn: 0.5, rot: 0.6, stamp: false });
-  // the lamp's rim along its top edge, a hot glint
+  // the blaze's rim along its top edge, a hot glint
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.strokeStyle = rgba('#fff4c8', 0.9);

@@ -59,8 +59,8 @@ export interface CoinOpts {
 }
 
 /**
- * The game's tip coin (the in-play coin's look: gold with a slice stamped on it), radius `rad`, at any angle: its
- * face an ellipse, its milled edge showing below, lit from the top left.
+ * The game's tip coin (the in-play coin's look: gold with a slice stamped on it, unless `stamp: false`), radius `rad`,
+ * at any angle: its face an ellipse, its milled edge showing below, lit from the top left.
  */
 export function coin(ctx: Ctx, x: number, y: number, rad: number, o: CoinOpts = {}): void {
   const turn = o.turn ?? 0.9;
@@ -100,7 +100,7 @@ export function coin(ctx: Ctx, x: number, y: number, rad: number, o: CoinOpts = 
   ctx.beginPath();
   ctx.ellipse(0, th * 0.5, rad, ry + th * 0.5, 0, 0, Math.PI * 2);
   ctx.stroke();
-  // the raised rim and the slice stamped in it
+  // the raised rim, and the slice stamped inside it (unless `stamp: false`)
   ctx.strokeStyle = rgba('#a86a00', 0.75);
   ctx.lineWidth = Math.max(0.4, rad * 0.07);
   ctx.beginPath();

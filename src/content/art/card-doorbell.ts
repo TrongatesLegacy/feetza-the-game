@@ -11,8 +11,9 @@
 // Lit with the kit's lighting pass (keyLight): the button is the one light, warm amber; the doorstep falls away into a
 // navy night, every form near the bell rimmed amber, the street's blue the fill (and the light the shadow is cast in).
 //
-// Far to near: the brick, the door with its glowing gaps, the bell, the step, the mat and the pavement (still); the
-// foot's shadow on the door (a sprite). Live: the bell's flare and its rings, the spot's flare (top).
+// Far to near: the brick, the door with its glowing gaps, the night past the pier, the bell, the step, the mat and the
+// pavement (still); the foot's shadow on the door (a sprite). Live: the bell's flare and its rings, the spot's flare
+// (top).
 
 import { CARD_LINE, type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
@@ -50,6 +51,11 @@ const ks = (x: number, y: number): [number, number] => [VP.x + (x - VP.x) * ((y 
 const L = keyLight({ x: BTN.x, y: BTN.y, col: '#ffa83a', reach: 220, dark: '#03050f', fill: '#2a3c7a', hot: '#fff4d8' });
 /** The street lamp behind us: the door's cool light, the one the shadow is cast in. */
 const STREET = { col: '#5a7ad8' };
+/** The foot's shadow on the door (its toes' centre and width), the coir mat on the step (its near edge's ends), and the
+ *  foot's spot glowing on the mat right under the shadow's toes. */
+const SH = { x: 196, y: SILL - 16, w: 112 };
+const MAT = { x0: 92, x1: 312 };
+const SPOT = { x: SH.x, y: SILL + 21, rx: 66, ry: 12 };
 
 type P = Path2D | CanvasRenderingContext2D;
 const poly = (p: P, pts: [number, number][]) => {
@@ -223,7 +229,7 @@ function door(ctx: Ctx, r: R): void {
 
 /** The doorbell: a big brass plate screwed to the brick, an engraved border, and its button, a domed amber glass push
  *  lit from inside with a bell on its face, in a polished bezel with a ring of light round it. The scene's light. */
-function bell(ctx: Ctx, r: R): void {
+function bell(ctx: Ctx): void {
   const { x, y, hw, hh } = PLATE;
   // the plate's shadow on the brick, a little down and out (the street behind us)
   ctx.save();
@@ -392,7 +398,6 @@ function bell(ctx: Ctx, r: R): void {
   ctx.arc(bx, by, br, 0, TAU);
   ctx.stroke();
   twinkle(ctx, bx + br * 0.62, by - br * 0.7, 14, 0.9);
-  void r;
 }
 
 // ——— the step and the mat ———
@@ -401,7 +406,7 @@ function bell(ctx: Ctx, r: R): void {
 const VPF = { x: 206, y: -300 };
 const fl = (x: number, y: number): [number, number] => [VPF.x + (x - VPF.x) * ((y - VPF.y) / (EDGE - VPF.y)), y];
 /** The street lamp behind us, low over the pavement: the cool light on the step's riser and the door. */
-const STREET_LIGHT = { x: 210, y: 480, col: '#5a7ad8', a: 0.6, reach: 520, rim: 0.35, rimW: 2 };
+const STREET_LIGHT = { x: 210, y: 480, col: STREET.col, a: 0.6, reach: 520, rim: 0.35, rimW: 2 };
 
 /** The stone step under the door, big and near: its top running back to the sill with a coir mat on it, its rounded
  *  front edge catching both lights, and its riser down to the wet pavement. */
@@ -534,10 +539,9 @@ function pavement(ctx: Ctx, r: R): void {
   ctx.fillStyle = rgba('#c88a30', 0.4);
   ctx.fillRect(PLATE.x - PLATE.hw + 6, KERB + 6, PLATE.hw * 2 - 12, 12);
   // the hall's light round the door's right edge and its pool of street light
-  for (const x of [ks(DOOR.x1, SILL)[0] + 1]) {
-    ctx.fillStyle = rgba('#ffb050', 0.5);
-    ctx.fillRect(x - 1.5, KERB + 6, 3, H - KERB);
-  }
+  const gx = ks(DOOR.x1, SILL)[0] + 1;
+  ctx.fillStyle = rgba('#ffb050', 0.5);
+  ctx.fillRect(gx - 1.5, KERB + 6, 3, H - KERB);
   lightPool(ctx, SH.x + 40, KERB + 30, 70, 30, STREET.col, 0.3);
   // ripples: rings stretched flat, lit on their near side
   ctx.globalCompositeOperation = 'source-over';
@@ -622,10 +626,6 @@ function mat(ctx: Ctx, r: R): void {
 /** The foot's shadow on the door: Barefoot Bob's foot coming down onto the step, thrown by the street lamp behind us
  *  into its pool on the door, toes down and spread just above the sill, its leg running up out of the picture. Painted
  *  as the roster foot, made one dark shape and blurred. */
-const SH = { x: 196, y: SILL - 16, w: 112 };
-/** The coir mat on the step (its near edge's ends), and the foot's spot glowing on it right under the shadow's toes. */
-const MAT = { x0: 92, x1: 312 };
-const SPOT = { x: SH.x, y: SILL + 21, rx: 66, ry: 12 };
 function shadow(ctx: Ctx): void {
   const f = litFoot('bob', STANCES.stomp.pose, SH.w, { leg: 420, light: {} });
   const k = Math.max(1, ctx.getTransform().a || 1);
@@ -717,10 +717,10 @@ function front(ctx: Ctx, r: R): void {
 function landing(ctx: Ctx, a: number): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  lightPool(ctx, SPOT.x, SPOT.y, SPOT.rx * 1.7, SPOT.ry * 2.6, '#ff7a10', 0.55 * a, 'lighter');
-  lightPool(ctx, SPOT.x, SPOT.y, SPOT.rx * 0.9, SPOT.ry * 1.1, '#ffa030', 0.45 * a, 'lighter');
-  lightPool(ctx, SPOT.x, EDGE + 2, SPOT.rx * 1.4, 10, '#ff9a30', 0.4 * a, 'lighter');
-  lightPool(ctx, SPOT.x, EDGE + 22, SPOT.rx * 1.2, 22, '#ff8a20', 0.2 * a, 'lighter');
+  lightPool(ctx, SPOT.x, SPOT.y, SPOT.rx * 1.7, SPOT.ry * 2.6, '#ff7a10', 0.55 * a);
+  lightPool(ctx, SPOT.x, SPOT.y, SPOT.rx * 0.9, SPOT.ry * 1.1, '#ffa030', 0.45 * a);
+  lightPool(ctx, SPOT.x, EDGE + 2, SPOT.rx * 1.4, 10, '#ff9a30', 0.4 * a);
+  lightPool(ctx, SPOT.x, EDGE + 22, SPOT.rx * 1.2, 22, '#ff8a20', 0.2 * a);
   for (const [w, col, al] of [[10, '#ff6a00', 0.45], [4, '#ff9a20', 0.7], [1.8, '#ffe8b0', 0.95]] as const) {
     ctx.strokeStyle = rgba(col, al * a);
     ctx.lineWidth = w;
@@ -784,7 +784,7 @@ export const DOORBELL_CARD: CardSceneSpec = {
   layers: [
     { id: 'world', draw: (ctx, r) => {
       world(ctx, r);
-      bell(ctx, r);
+      bell(ctx);
       L.bloom(ctx, 0.55, 70);
       front(ctx, r);
     } },
