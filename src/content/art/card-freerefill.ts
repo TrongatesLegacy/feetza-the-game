@@ -159,7 +159,7 @@ function traceDie(side: number, k: number, rot = turn(DIE.yaw, DIE.pitch, DIE.ro
     return [h[0] / l, h[1] / l, h[2] / l];
   })();
   const pipR = A * 0.17;
-  const oak: [V3, V3] = [hex('#d9a05c') as V3, hex('#8c5528') as V3];
+  const oak: [V3, V3] = [hex('#d9a05c'), hex('#8c5528')];
   const cool = hex('#8ea6ec');
   const warm = hex('#ffa43a');
   const half2 = side / 2;
@@ -201,7 +201,8 @@ function traceDie(side: number, k: number, rot = turn(DIE.yaw, DIE.pitch, DIE.ro
           const ax = Math.abs(nl[0]) > Math.abs(nl[1]) ? (Math.abs(nl[0]) > Math.abs(nl[2]) ? 0 : 2) : Math.abs(nl[1]) > Math.abs(nl[2]) ? 1 : 2;
           const flat = Math.abs(nl[ax]);
           const bevel = 1 - smooth(0.82, 0.995, flat);
-          // the wood: oak, its grain running along the die's x; rings on the two end faces, long figure on the rest
+          // the wood: oak, its grain running along the die's x, the rings round an axis well off the die (so they cross
+          // the faces as broad arcs and stripes)
           const ry = p[1] + 210;
           const rz = p[2] - 160;
           const rho = Math.sqrt(ry * ry + rz * rz);
@@ -328,20 +329,20 @@ function laneX(left: boolean, y: number): number {
 }
 
 /** What is at a point of the steps: 'riser' or 'tread', the step's index, how far down it (0 top … 1 bottom). */
-function stepAt(y: number): { kind: 'riser' | 'tread'; i: number; f: number; nose: number } | null {
+function stepAt(y: number): { kind: 'riser' | 'tread'; i: number; f: number } | null {
   for (let i = 0; i < NOSES.length; i++) {
     const below = NOSES[i];
     const above = NOSES[i + 1] ?? ARCH.y;
     if (y >= below) {
-      if (i === 0) return { kind: 'riser', i: 0, f: (y - below) / (H - below), nose: below };
+      if (i === 0) return { kind: 'riser', i: 0, f: (y - below) / (H - below) };
       continue;
     }
     if (y < above) continue;
     // between the nose above (the upper step's) and this one: the upper step's riser, then this step's tread
     const span = below - above;
     const riser = span * 0.6;
-    if (y < above + riser) return { kind: 'riser', i: i + 1, f: (y - above) / riser, nose: above };
-    return { kind: 'tread', i, f: (y - above - riser) / (span - riser), nose: below };
+    if (y < above + riser) return { kind: 'riser', i: i + 1, f: (y - above) / riser };
+    return { kind: 'tread', i, f: (y - above - riser) / (span - riser) };
   }
   return null;
 }
@@ -377,6 +378,8 @@ function lane(ctx: Ctx): void {
       let b: number;
       let lit: number;
       let moon = 0;
+      // above the top step, inside the lane: the arch and the night show through
+      if (!st && x >= xl && x <= xr) continue;
       if (x < xl || x > xr || !st) {
         // a wall: plaster over a stone footing, lit by the die from across the lane
         const left = x < xl;
@@ -404,7 +407,7 @@ function lane(ctx: Ctx): void {
         g *= grain;
         b *= grain;
         // damp and grime low on the wall
-        const damp = smooth(0.6, 1, (y - laneTop(left, x)) / 60);
+        const damp = 1 - smooth(0, 60, laneTop(left, x) - y);
         r *= 1 - damp * 0.35;
         g *= 1 - damp * 0.3;
         b *= 1 - damp * 0.2;
@@ -659,7 +662,7 @@ function fronts(ctx: Ctx): void {
   }
 }
 
-/** The night over the lane's top: the sky, the moon, the arch's stone and the roofs either side. */
+/** The night over the lane's top: the sky, its stars and the moon. */
 function night(ctx: Ctx): void {
   const g = ctx.createLinearGradient(0, 0, 0, ARCH.y + 10);
   g.addColorStop(0, '#060a22');
@@ -684,8 +687,8 @@ function night(ctx: Ctx): void {
   ctx.fill();
 }
 
-/** The arch at the lane's top and the house fronts' upper storeys: dark shapes against the sky, their edges cool-rimmed
- *  by the moon, a shuttered window glowing faintly with the die's light low on the right wall. */
+/** The arch at the lane's top and the house fronts' upper storeys: dark shapes against the sky, the arch's curve
+ *  cool-rimmed by the moon. */
 function arch(ctx: Ctx): void {
   const xl = laneX(true, ARCH.y);
   const xr = laneX(false, ARCH.y);
@@ -707,8 +710,7 @@ function arch(ctx: Ctx): void {
   ctx.lineTo(xr + 50, 0);
   ctx.closePath();
   ctx.fill();
-  // the arch: a stone span over the lane with its voussoirs, the night through it
-  ctx.save();
+  // the arch: a stone span over the lane, the night through it
   ctx.beginPath();
   ctx.rect(xl - 8, ARCH.top - 14, xr - xl + 16, ARCH.y - ARCH.top + 16);
   ctx.moveTo(xl + 2, ARCH.y + 2);
@@ -718,8 +720,6 @@ function arch(ctx: Ctx): void {
   ctx.closePath();
   ctx.fillStyle = '#262a3a';
   ctx.fill('evenodd');
-  ctx.clip('evenodd');
-  ctx.restore();
   // the moon's cool rim along the arch's curve and the eaves
   ctx.strokeStyle = rgba('#9ab0f0', 0.55);
   ctx.lineWidth = 1.4;
@@ -736,10 +736,7 @@ function dieOnLane(ctx: Ctx): void {
   L.pool(ctx, DIE.x, nose + 6, 150, 24, 0.45);
   lightPool(ctx, DIE.x, nose - 6, 120, 22, '#ffb860', 0.35);
   // its shadow on the tread behind it (thrown up the steps, away from us and from the moon)
-  ctx.save();
-  ctx.globalCompositeOperation = 'multiply';
   lightPool(ctx, DIE.x + 30, nose - 14, 90, 9, '#2a2440', 0.9, 'multiply');
-  ctx.restore();
   L.contact(ctx, DIE.x + 6, nose + 1, 48, 6, 1);
   // a puff of grit and dust kicked off the nose, lit warm by the die
   for (let i = 0; i < 14; i++) {
@@ -753,8 +750,8 @@ function dieOnLane(ctx: Ctx): void {
   }
 }
 
-/** The tumble it came down in: two faint, blurred copies of the die up the steps behind it, turned back along its roll,
- *  and the arc it bounced along, a streak of its light. */
+/** The tumble it came down in: three faint, soft copies of the die up the steps behind it, turned back along its roll,
+ *  and speed lines along the path it bounced down. */
 function blur(ctx: Ctx): void {
   const k = Math.min(1, pxPerUnit(ctx));
   for (const [dx, dy, a, s, turnBy] of [
@@ -849,6 +846,8 @@ function pipsOnScreen(): [number, number][] {
 }
 
 /** The beat's blur: copies of the die trailing it, each a little behind in the hop (its lag) and fainter. */
+/** When in the beat (0…1) the die lands again. */
+const LAND = 0.7;
 const TRAIL = [
   [0.1, 0.22],
   [0.2, 0.12],
@@ -865,26 +864,21 @@ registerCardScene(
       const s = k.sprite('die');
       const dieImg = k.image('die');
       const pips = pipsOnScreen();
-      let u0 = -1;
+      /** The hop: up off the nose and back down onto it by u = LAND. */
+      const hopAt = (u: number) => bump(u / LAND, 0.45);
       return {
         beat(u) {
-          u0 = u;
-          // it bounces again: a hop off the nose with a turn, a squash as it lands, then settles
-          const hop = bump(u, 0.4);
+          // it bounces again: a hop off the nose with a turn, and a small rock as it settles after landing
+          const hop = hopAt(u);
           s.y = -26 * hop;
           s.x = -6 * hop;
-          s.rotation = -0.22 * hop + 0.05 * spring(Math.max(0, (u - 0.75) / 0.25), 2, 0.1);
+          s.rotation = -0.22 * hop + 0.05 * spring((u - LAND) / (1 - LAND), 2, 0.1);
         },
-        rest() {
-          u0 = -1;
-        },
-        draw(ctx) {
-          const u = u0;
-          if (u < 0) return;
-          const hop = bump(u, 0.4);
+        draw(ctx, u) {
+          const hop = hopAt(u);
           // its tumble blur: two fading copies trailing it as it rises and turns
           for (const [lag, a] of TRAIL) {
-            const h2 = bump(Math.max(0, u - lag), 0.4);
+            const h2 = hopAt(Math.max(0, u - lag));
             if (h2 <= 0) continue;
             ctx.save();
             ctx.globalAlpha = a * hop;
@@ -895,8 +889,8 @@ registerCardScene(
             ctx.restore();
           }
           // its pips flare as it lands again, and its light flares on the step
-          const f = flash(Math.max(0, u - 0.62), 0.38);
-          const g = Math.max(f, bump(u, 0.5) * 0.4);
+          const f = flash(Math.max(0, u - LAND + 0.02), 0.28);
+          const g = Math.max(f, hop * 0.4);
           glowFast(ctx, DIE.x + s.x, DIE.y + s.y, 170, '#ffa83a', 0.4 * g);
           // (each pip turned with the die about its centre, then moved with it)
           const cr = Math.cos(s.rotation);
