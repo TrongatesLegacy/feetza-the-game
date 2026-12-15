@@ -306,14 +306,17 @@ function traceDie(side: number, k: number, rot = turn(DIE.yaw, DIE.pitch, DIE.ro
   return out;
 }
 
-/** The die's sprite box: it and the room its bounce and turn need. */
-const DIE_SIDE = 280;
+/** The die's sprite box: the die as turned for the still (its projected half-extents are about 113 by 103; the hop and
+ *  turn move the whole sprite, so they need no room in it). The tumble's echoes, turned further, trace in a larger one. */
+const DIE_SIDE = 236;
+const ECHO_SIDE = 280;
 const DIE_BOX = { x: DIE.x - DIE_SIDE / 2, y: DIE.y - DIE_SIDE / 2, w: DIE_SIDE, h: DIE_SIDE };
 
 function die(ctx: Ctx): void {
   const k = Math.min(2, pxPerUnit(ctx));
   const c = traceDie(DIE_SIDE, k);
   ctx.drawImage(c, DIE_BOX.x, DIE_BOX.y, DIE_SIDE, DIE_SIDE);
+  c.width = c.height = 0;
 }
 
 // ——— the lane ———
@@ -759,13 +762,14 @@ function blur(ctx: Ctx): void {
     [86, -54, 0.22, 0.82, -0.52],
     [44, -26, 0.3, 0.92, -0.26],
   ] as const) {
-    const c = traceDie(DIE_SIDE, k * 0.5, turn(DIE.yaw + turnBy, DIE.pitch + turnBy * 0.6, DIE.roll + turnBy), 1);
+    // traced at half a texel a unit, so drawn up it is already soft (no blur filter)
+    const c = traceDie(ECHO_SIDE, k * 0.5, turn(DIE.yaw + turnBy, DIE.pitch + turnBy * 0.6, DIE.roll + turnBy), 1);
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.filter = `blur(${(1.5 * k).toFixed(1)}px)`;
-    const sz = DIE_SIDE * s;
+    const sz = ECHO_SIDE * s;
     ctx.drawImage(c, DIE.x + dx - sz / 2, DIE.y + dy - sz / 2, sz, sz);
     ctx.restore();
+    c.width = c.height = 0;
   }
   // the arc of its bounce: a streak of light from the upper steps down to it
   ctx.save();
@@ -844,6 +848,12 @@ function pipsOnScreen(): [number, number][] {
   return out;
 }
 
+/** The beat's blur: copies of the die trailing it, each a little behind in the hop (its lag) and fainter. */
+const TRAIL = [
+  [0.1, 0.22],
+  [0.2, 0.12],
+] as const;
+
 registerCardScene(
   FREEREFILL_CARD,
   rareLive({
@@ -873,7 +883,7 @@ registerCardScene(
           if (u < 0) return;
           const hop = bump(u, 0.4);
           // its tumble blur: two fading copies trailing it as it rises and turns
-          for (const [lag, a] of [[0.1, 0.22], [0.2, 0.12]] as const) {
+          for (const [lag, a] of TRAIL) {
             const h2 = bump(Math.max(0, u - lag), 0.4);
             if (h2 <= 0) continue;
             ctx.save();
@@ -888,7 +898,14 @@ registerCardScene(
           const f = flash(Math.max(0, u - 0.62), 0.38);
           const g = Math.max(f, bump(u, 0.5) * 0.4);
           glowFast(ctx, DIE.x + s.x, DIE.y + s.y, 170, '#ffa83a', 0.4 * g);
-          for (const [px, py] of pips) glowFast(ctx, px + s.x, py + s.y, 18, '#fff0c0', 0.75 * g);
+          // (each pip turned with the die about its centre, then moved with it)
+          const cr = Math.cos(s.rotation);
+          const sr = Math.sin(s.rotation);
+          for (const [px, py] of pips) {
+            const ox = px - DIE.x;
+            const oy = py - DIE.y;
+            glowFast(ctx, DIE.x + ox * cr - oy * sr + s.x, DIE.y + ox * sr + oy * cr + s.y, 18, '#fff0c0', 0.75 * g);
+          }
           glowFast(ctx, DIE.x, NOSES[LANDING] + 6, 150, '#ffb050', 0.35 * f);
           if (f > 0) twinkle(ctx, DIE.x - 40, NOSES[LANDING] - 4, 18 * f, f, u * 3);
         },
