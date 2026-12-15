@@ -13,8 +13,10 @@
 // and the tower are painted over it; the hero is the game's Tattoo Tony lit by the beam (`hero`), its far side split
 // off in a hard, cool terminator (`terminator`).
 //
-// Far to near: the sky, the cell block, the yard and the beam (traced), the fence and the wire, the dark feet, the
-// ball and chain (still); the hero foot (a sprite). Live: the snap's flash and the iris (top), the foot's flinch.
+// Far to near: the sky, the cell block, the yard and the beam (traced), the tower, the fence and the wire, the mist at
+// its foot, the beam's haze, the dark feet, the circle's bright rim, the hero's contact, the ball and chain, the lamp
+// and its glare (all still); the hero foot with its shackle and chain (a sprite). Live: the snap's flash, the iris and
+// the rim ringing (top), the foot's flinch.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -383,8 +385,9 @@ function finish(x: Ctx, cw: number, ch: number, k: number, px: Uint8ClampedArray
   }
   // a small glint on each lesser toe's nail (the big toe has its own below)
   x.globalCompositeOperation = 'lighter';
+  const bigW = Math.max(...toes.map((t) => t[2]));
   for (const [tx, ty, tw] of toes) {
-    if (tw === Math.max(...toes.map((t) => t[2]))) continue;
+    if (tw === bigW) continue;
     x.fillStyle = rgba('#ffffff', 0.5);
     x.beginPath();
     x.ellipse(tx - tw * 0.1, ty - tw * 0.32, tw * 0.11, tw * 0.045, -0.2, 0, TAU);
@@ -678,9 +681,10 @@ function traced(ctx: Ctx): HTMLCanvasElement {
 
 /** The fence: its line across the yard (world z), its height; posts every so often. */
 const FENCE_Z = 2.6;
-/** The searchlight's lamp in the corner: its lens's radius and its turn (facing down to the right, at the foot). */
-const LAMP = { x: 80, y: 40, r: 40, rot: 0.55 };
 const FENCE_H = 1.75;
+/** The searchlight's lamp in the corner: where its face is held at least (card units), its lens's radius and its turn
+ *  (facing down to the right, at the foot). */
+const LAMP = { x: 80, y: 40, r: 40, rot: 0.55 };
 
 function fence(ctx: Ctx): void {
   const [, yb] = proj(0, 0, FENCE_Z);
@@ -707,7 +711,6 @@ function fence(ctx: Ctx): void {
   g.addColorStop(0, rgba('#e8ecff', 0.6));
   g.addColorStop(0.5, rgba('#e8ecff', 0.18));
   g.addColorStop(1, rgba('#e8ecff', 0));
-  ctx.globalCompositeOperation = 'source-atop';
   ctx.restore();
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -831,7 +834,7 @@ function silhouette(f: LitFoot, side: number): LitFoot {
     ...f,
     canvas: rimLit(c, [
       { from: [side, 0.5], col: '#7c8cc8', a: 0.6, w: 1.6 * f.k, soft: 1 * f.k },
-      { from: [-0.8, -0.6], col: '#c8d4ff', a: 0.55, w: 1.4 * f.k, soft: 0.8 * f.k },
+      { from: [-0.8, -0.6], col: '#c8d4ff', a: 0.75, w: 1.5 * f.k, soft: 0.8 * f.k },
       { from: [0, 1], col: '#a0b0e8', a: 0.75, w: 1.6 * f.k, soft: 1 * f.k },
     ]) as HTMLCanvasElement,
   };

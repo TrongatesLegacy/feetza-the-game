@@ -5,7 +5,7 @@
 // pitched among the pines, its canvas glowing amber from the lantern hung inside, DO NOT DISTURB stencilled big across its
 // door, and from under the door's hem a sleeper's toes poking out into the night. Past it, small against the blue wood,
 // the events tiptoe by unheeded: a golden seagull and a pizza-box mimic. Every few seconds the sleeper snores: a puff and
-// its Z rise from the vent, the glow breathes, the toes twitch.
+// its Zs flare over the vent, the glow breathes, the toes twitch, and the passers freeze on tiptoe and creep on.
 //
 // Lit with the kit's lighting pass (keyLight): the lantern inside is the light, amber; the canvas is its lamp shade, so
 // the tent is the brightest and biggest form, and the wood falls away from it into a blue night with the moon as a cool
@@ -16,8 +16,10 @@
 // by the moon, painted on their own canvas with creases and a glint on each toe, a hard cool terminator down the far
 // side (`terminator`), seated on the needles under a padded roll of the bag's quilt.
 //
-// Far to near: the sky and the wood, the passers, the ground, the tent and its ropes (all still), the toes (a sprite).
-// Live: the snore (the puff and its Z, the glow's breath; top) and the toes' twitch.
+// Far to near: the sky and the wood, the ground, the tent and its ropes, the bag, the passers' shadows, the snore (all
+// still); the gull and the mimic (a sprite); the foot (a sprite). Live: the snore (the puff and its Zs, the glow's
+// breath; top), the toes' twitch and the passers' freeze. No module caches: everything is painted once into the still
+// and the two sprites.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
@@ -36,8 +38,8 @@ const TAU = Math.PI * 2;
 const T = { ax: 238, ay: 48, lx: 104, rx: 372, by: 240, bx: 446, bay: 220, rax: 330, ray: 66 };
 /** The lantern inside, hung under the ridge. */
 const LAMP = { x: 246, y: 88 };
-/** The sleeper's foot: its sole's contact on the sleeping bag's lip in front of the door, its width, a slump to one
- *  side (radians). */
+/** The sleeper's foot: its sole's contact on the needles in front of the bag's mouth, its width, a slump to one side
+ *  (radians). */
 const FOOT = { x: 236, y: 250, w: 142, tilt: -0.04 };
 /** The door's hem at x: along the tent's foot, rolled up in an arch over the sleeping bag where the foot pokes out. */
 const hemY = (x: number): number => T.by - 60 * Math.exp(-(((x - FOOT.x + 4) / 92) ** 4));
@@ -512,8 +514,8 @@ const PASS = { gull: [356, 258] as const, mimic: [440, 263] as const };
 /** The events tiptoeing past behind the tent, ignored: their shadows, their dotted tracks, a sneaking mark. */
 function passers(ctx: Ctx): void {
   for (const [x, y, rx] of [
-    [PASS.gull[0], PASS.gull[1], 19],
-    [PASS.mimic[0], PASS.mimic[1], 21],
+    [PASS.gull[0], PASS.gull[1], 21],
+    [PASS.mimic[0], PASS.mimic[1], 23],
   ] as const) {
     ctx.fillStyle = rgba('#03060e', 0.85);
     ctx.beginPath();
@@ -529,22 +531,26 @@ function passers(ctx: Ctx): void {
   }
 }
 
+/** The gull's height (card units) and where its golden crust sits in its own frame (`gull`'s 40-unit drawing). */
+const GULL_H = 60;
+const CRUST: [number, number] = [-28, -29];
+
 /** The passers' sprite box (card units): the gull, the mimic and the hush over them. */
-const PASS_BOX = { x: 310, y: 192, w: 160, h: 76 };
+const PASS_BOX = { x: 294, y: 184, w: 182, h: 84 };
 
 /** The passers themselves (a sprite: they freeze on tiptoe when the sleeper stirs), a hush over them. */
 function passersUp(ctx: Ctx): void {
-  gull(ctx, PASS.gull[0], PASS.gull[1], 54);
+  gull(ctx, PASS.gull[0], PASS.gull[1], GULL_H);
   // its golden crust catching the tent's glow
-  glowAt(ctx, PASS.gull[0] - 28 * (54 / 40), PASS.gull[1] - 29 * (54 / 40), 13, '#ffd040', 0.95);
-  mimic(ctx, PASS.mimic[0], PASS.mimic[1], 48);
+  glowAt(ctx, PASS.gull[0] + CRUST[0] * (GULL_H / 40), PASS.gull[1] + CRUST[1] * (GULL_H / 40), 13, '#ffd040', 0.95);
+  mimic(ctx, PASS.mimic[0], PASS.mimic[1], 53);
   // a hush: tiny tiptoe strokes over them
   ctx.strokeStyle = rgba('#c8d8ff', 0.55);
   ctx.lineWidth = 1;
   ctx.lineCap = 'round';
   for (const [x, y] of [
-    [PASS.gull[0], PASS.gull[1] - 58],
-    [PASS.mimic[0] + 2, PASS.mimic[1] - 40],
+    [PASS.gull[0], PASS.gull[1] - 64],
+    [PASS.mimic[0] + 2, PASS.mimic[1] - 52],
   ] as const) {
     for (const d of [-4, 0, 4]) {
       ctx.beginPath();
@@ -673,9 +679,9 @@ function tent(ctx: Ctx): void {
       // dark brown paint, a little light coming through it, rough at its edges
       const rough = 0.85 + 0.3 * vnoise(x * 1.3, y * 1.3);
       const k = sat(ink * rough);
-      rr = rr * (1 - k) + (48 + 22 * gl) * k;
-      gg = gg * (1 - k) + (18 + 10 * gl) * k;
-      bb = bb * (1 - k) + (12 + 4 * gl) * k;
+      rr = rr * (1 - k) + (24 + 10 * gl) * k;
+      gg = gg * (1 - k) + (8 + 5 * gl) * k;
+      bb = bb * (1 - k) + (10 + 3 * gl) * k;
     }
     out[0] = rr;
     out[1] = gg;
@@ -1114,8 +1120,8 @@ function terminator(c: HTMLCanvasElement): void {
   x.putImageData(img, 0, 0);
 }
 
-/** The sleeper's light: the lantern above and in front of it (the door's glow), warm; the moon's cool rim on its right;
- *  the dark blue bag under it. */
+/** The sleeper's light: the lantern above it and a little to its left (the door's glow), warm; the moon's cool rim on
+ *  its right and the lantern's warm bounce off the needles low on that side. */
 const SLEEP: FootLight = {
   key: { from: [-0.35, -1], lit: '#fff0e2', shade: '#a47e90' },
   wash: '#fff0e4',
@@ -1132,14 +1138,14 @@ const FOOT_BOX = { x: FOOT.x - 92, y: MOUTH.y - 26, w: 184, h: FOOT.y - MOUTH.y 
 
 /** The sleeper's bare foot poking out of the bag's mouth, front-on, slumped to one side, the toes curled lazily: the
  *  game's Barefoot Bob, finished on its own canvas for its size (creases, glints, a cool rim, its top in the lip's
- *  shadow), its seat on the bag's lip. */
+ *  shadow, a hard terminator down its far side), its seat on the needles. */
 function foot(ctx: Ctx): void {
   const f = finishFoot(litFoot('bob', pose({ curl: -0.3, wiggle: [0.6, -0.4, 0.45, -0.5, 0.7] }), FOOT.w, { leg: 60, light: SLEEP, res: Math.min(2, pxPerUnit(ctx)) }), {
     w: FOOT.w,
     crease: { col: '#200810', a: 1, w: 2.4, len: 0.2 },
     pad: { col: '#fff0e4', a: 0.75 },
     glint: { col: '#fff8ea', a: 1 },
-    key: { from: [0.15, -1], col: '#ffe4dc', a: 0.3 },
+    key: { from: [-0.35, -1], col: '#ffe4dc', a: 0.3 },
     form: { lit: '#fff2e4', shade: '#2a1a3a', a: 0.45, shift: -0.3 },
     seat: { col: '#160a14', a: 0.9, h: 8 },
   });
@@ -1273,7 +1279,7 @@ function snore(ctx: Ctx, u: number, a: number): void {
     ctx.bezierCurveTo(wx + 12, wy - 2 - u * 2, wx + 10, wy - 10 - u * 3, wx + 24 + u * 8, wy - 9 - u * 4);
     ctx.stroke();
   }
-  // the Zs rising from it and out past the top edge, bigger as they go
+  // the Zs drifting out to the right from it, inside the picture, bigger as they go
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (let i = 0; i < 4; i++) {
@@ -1316,10 +1322,10 @@ registerCardScene(
           p.x = 2.5 * bump(u, 0.75);
         },
         draw(ctx, u) {
-          // the snore: the glow breathes in, a fresh puff and its Z rise from the vent
+          // the snore: the glow breathes in, the puff and its Zs flare over the still's (the same place: no ghost)
           glowFast(ctx, LAMP.x, LAMP.y + 20, 170, '#ffa040', 0.3 * bump(u, 0.35));
           const p = bump(u, 0.6);
-          if (p > 0) snore(ctx, 0.75 + u * 0.25, p * 0.5);
+          if (p > 0) snore(ctx, 0.75, p * 0.5);
         },
       };
     },
