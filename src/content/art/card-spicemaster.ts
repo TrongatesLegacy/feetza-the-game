@@ -140,7 +140,7 @@ function body(ctx: Ctx): void {
   const w = Math.ceil(b.w * k);
   const h = Math.ceil(b.h * k);
   const hf = new Float32Array(w * h);
-  const ef = new Float32Array(w * h).fill(-1e9);
+  const ef = new Float32Array(w * h);
   const tf = new Float32Array(w * h);
   const vf = new Float32Array(w * h);
   for (let j = 0; j < h; j++) {
@@ -252,7 +252,7 @@ function body(ctx: Ctx): void {
     }
   }
   cg.putImageData(img, 0, 0);
-  ctx.drawImage(cv, b.x, b.y, b.w * (w / k / b.w), b.h * (h / k / b.h));
+  ctx.drawImage(cv, b.x, b.y, w / k, h / k);
   // the groove lines, inked lightly where the lobes meet (on the lit back they catch a hairline of light)
   for (const [v, a] of [[-0.3, 0.42], [0.42, 0.3]] as const) {
     ctx.save();
@@ -261,7 +261,7 @@ function body(ctx: Ctx): void {
     let first = true;
     for (let s = 40; s < SAMPLES.length - 22; s += 3) {
       const S = SAMPLES[s];
-      const x = S.x - S.ty * v * S.r * -1;
+      const x = S.x - S.ty * v * S.r;
       const y = S.y + S.tx * v * S.r;
       if (first) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
@@ -579,6 +579,7 @@ function scorch(ctx: Ctx, r: R): void {
   ctx.fillRect(cx - 190, cy - 190, 380, 380);
   ctx.restore();
   // the lit ground in front: straw flecks of singed grass and a few dark cracks in the baked soil
+  ctx.save();
   ctx.lineCap = 'round';
   for (let i = 0; i < 320; i++) {
     const x = r() * W;
@@ -617,14 +618,14 @@ function scorch(ctx: Ctx, r: R): void {
     ctx.globalAlpha = 0.4 + hot * 0.6;
     ctx.fillRect(x, y, 1.2 + r() * 1.5, 1 + r());
   }
-  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 /** One footprint burnt into the grass, `s` across, in perspective, the toes pointing up the trail: the grass round it
  *  scorched flat in a straw ring, the sole and toes charred black with ash and cracks in them, a dull ember still in
  *  the heel, the ball and the big toe, a wisp of smoke.
- *  `heat` 0 the oldest … 1 the newest, by the chilli. */
-function print(ctx: Ctx, r: R, x: number, y: number, s: number, flip: boolean, heat: number): void {
+ *  `warm` 0 the oldest … 1 the newest, by the chilli. */
+function print(ctx: Ctx, r: R, x: number, y: number, s: number, flip: boolean, warm: number): void {
   const sole = new Path2D();
   sole.ellipse(0, s * 0.36, s * 0.17, s * 0.19, 0, 0, TAU);
   sole.ellipse(s * 0.02, -s * 0.06, s * 0.25, s * 0.22, 0, 0, TAU);
@@ -711,7 +712,7 @@ function print(ctx: Ctx, r: R, x: number, y: number, s: number, flip: boolean, h
   }
   ctx.stroke();
   ctx.restore();
-  const emberA = 0.45 + heat * 0.45;
+  const emberA = 0.45 + warm * 0.45;
   for (const [ex, ey, er] of [[0, s * 0.36, s * 0.12], [s * 0.02, -s * 0.08, s * 0.14]] as const) {
     const g = ctx.createRadialGradient(ex, ey, 0, ex, ey, er);
     g.addColorStop(0, rgba('#e0501a', emberA));
@@ -727,21 +728,23 @@ function print(ctx: Ctx, r: R, x: number, y: number, s: number, flip: boolean, h
   ctx.fill();
   ctx.restore();
   // a little of that ember's light on the grass, and a wisp of smoke
-  glowAt(ctx, x, y, s * 0.5, '#d0401a', 0.12 + heat * 0.18, 0.6);
+  glowAt(ctx, x, y, s * 0.5, '#d0401a', 0.12 + warm * 0.18, 0.6);
+  ctx.save();
+  ctx.lineCap = 'round';
   for (let i = 0; i < 2; i++) {
     const sx = x + (r() - 0.5) * s * 0.4;
-    const top = y - s * (0.9 + heat * 0.3);
+    const top = y - s * (0.9 + warm * 0.3);
     const g = ctx.createLinearGradient(0, y, 0, top);
     g.addColorStop(0, rgba('#b0a0a8', 0.22));
     g.addColorStop(1, rgba('#b0a0a8', 0));
     ctx.strokeStyle = g;
     ctx.lineWidth = 0.8 + s * 0.035;
-    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(sx, y - 2);
     ctx.bezierCurveTo(sx - s * 0.3, y - s * 0.3, sx + s * 0.35, y - s * 0.55, sx - s * 0.1, top);
     ctx.stroke();
   }
+  ctx.restore();
 }
 
 /** A few embers lifting off the chilli's back. */
