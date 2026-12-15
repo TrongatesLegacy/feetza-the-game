@@ -323,7 +323,7 @@ const BEECH_L = hex3('#f6cc8e');
 const BRASS = hex3('#e0a84a');
 
 /** The colour and normal where a ray met a box. */
-function surfaceAt(h: Hit, p: V3): { n: V3; m: Mat; slot?: boolean } {
+function surfaceAt(h: Hit, p: V3): { n: V3; m: Mat } {
   const { b, f } = h;
   const axis = f >> 1;
   const n: V3 = [0, 0, 0];
@@ -435,7 +435,7 @@ function surfaceAt(h: Hit, p: V3): { n: V3; m: Mat; slot?: boolean } {
     if (z > BOARD.z0 - SLOT - 0.01 && z < BOARD.z1 + SLOT + 0.01 && dSlot < 0.018 + vnoise(z * 60, 1) * 0.008) slot = true;
   }
   const c = lerp3(WALNUT_D, WALNUT_L, g0 * 0.85);
-  return { n: nn, m: { c: slot ? [1.25, 1.05, 0.8] : c, gloss: 24, spec: 0.32, metal: false, ao }, slot };
+  return { n: nn, m: { c: slot ? [1.25, 1.05, 0.8] : c, gloss: 24, spec: 0.32, metal: false, ao } };
 }
 
 /** Trace `boxes` into the window's box `bx` at the ctx's resolution (supersampled), drawing what's hit; the rest stays
@@ -1001,6 +1001,16 @@ function cardPath(ctx: Ctx, dx = 0, grow = 0): void {
 function halo(ctx: Ctx, r: R): void {
   L.bloom(ctx, 0.85, 110);
   glowAt(ctx, CC[0], CC[1] + 10, 150, '#2a6aff', 0.22, 1.1);
+  // the light the card gives off at its edges, round where it stands
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [w, col, a] of [[9, '#3f96ff', 0.35], [4.5, '#8ac8ff', 0.6]] as const) {
+    ctx.strokeStyle = rgba(col, a);
+    ctx.lineWidth = w;
+    cardPath(ctx, 0, 0.5);
+    ctx.stroke();
+  }
+  ctx.restore();
   // dust hanging in its light
   for (let i = 0; i < 40; i++) {
     const a = r() * TAU;
@@ -1038,7 +1048,7 @@ function world(ctx: Ctx, r: R): void {
   const sx = pt(SIDE.x - SIDE.post - 0.02, 0, SIDE.z0)[0];
   const ex = pt(SIDE.x, 0, SIDE.z1)[0];
   render(ctx, { x: Math.max(0, sx - 4), y: 0, w: ex - Math.max(0, sx - 4) + 4, h: H }, [SIDE_BOX, POST_BOX, BOARD_BOX], [BOARD_BOX]);
-  // the slot's dark mouth past the board
+  // sawdust hanging by the slot
   dust(ctx, r);
 }
 
@@ -1053,7 +1063,7 @@ function shelf(ctx: Ctx, r: R): void {
   // the card mirrored in the board's varnish, broken by its grain, fading out towards us
   const face = cardFace();
   try {
-  {
+    {
     const top = [pt(SIDE.x, BOARD.y, BOARD.z0), pt(BOARD.x1, BOARD.y, BOARD.z0), pt(BOARD.x1, BOARD.y, BOARD.z1), pt(SIDE.x, BOARD.y, BOARD.z1)];
     const ro = pt(CARD.x - CARD.w / 2, BOARD.y - CARD.h * 0.5, CARD.z + CARD.lean * 0.5);
     const ru = pt(CARD.x + CARD.w / 2, BOARD.y - CARD.h * 0.5, CARD.z + CARD.lean * 0.5);
@@ -1111,19 +1121,15 @@ function shelf(ctx: Ctx, r: R): void {
   ctx.closePath();
   ctx.fill();
   onCard(ctx, face);
-  // the white-hot rim of its frame: the light it gives off at its edges
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (const [w, col, a] of [[9, '#3f96ff', 0.35], [4.5, '#8ac8ff', 0.6], [1.8, '#f4fbff', 0.95]] as const) {
-    ctx.strokeStyle = rgba(col, a);
-    ctx.lineWidth = w;
-    cardPath(ctx, 0, 0.5);
-    ctx.stroke();
-  }
-  ctx.restore();
+  // the white-hot rim of its frame (its glow past the edge is in the still: added light stays out of a sprite)
+  ctx.strokeStyle = rgba('#f4fbff', 0.95);
+  ctx.lineWidth = 1.8;
+  cardPath(ctx, 0, 0.5);
+  ctx.stroke();
   // the easel's lip across its foot, brass
   const lip0 = pt(CARD.x - CARD.w / 2 - 0.03, BOARD.y + 0.045, CARD.z - 0.01);
   const lip1 = pt(CARD.x + CARD.w / 2 + 0.03, BOARD.y + 0.045, CARD.z - 0.01);
+  ctx.save();
   ctx.lineCap = 'round';
   for (const [w, col] of [[7, '#2a1404'], [4.6, '#c88a2a'], [2, '#ffe6a0']] as const) {
     ctx.strokeStyle = col;
@@ -1133,6 +1139,7 @@ function shelf(ctx: Ctx, r: R): void {
     ctx.lineTo(lip1[0], lip1[1] - (w === 2 ? 1.2 : 0));
     ctx.stroke();
   }
+  ctx.restore();
   // its light on the board's top in front of it
   glowAt(ctx, foot[0], foot[1] + 8, 100, '#3f96ff', 0.3, 0.2);
   // the bracket: a brass knee screwed to the side under the rail, its brace curving up to the runner, a scroll in it
@@ -1142,6 +1149,7 @@ function shelf(ctx: Ctx, r: R): void {
   const k1 = pt(SIDE.x + 0.2, by, bz);
   const k2 = pt(SIDE.x + 0.012, by - 0.16, bz);
   const brass = (path: () => void, w: number) => {
+    ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const [lw, col] of [[w + 2.6, '#1a0a02'], [w, '#9a6a1c'], [w * 0.5, '#e8b850']] as const) {
@@ -1159,6 +1167,7 @@ function shelf(ctx: Ctx, r: R): void {
     ctx.beginPath();
     path();
     ctx.stroke();
+    ctx.restore();
     ctx.restore();
   };
   brass(() => {
@@ -1218,7 +1227,6 @@ function shelf(ctx: Ctx, r: R): void {
   }
 }
 
-
 /** The sprite's box: the board from the slot to its end, the runner, the card and its ghosts, the quiver. */
 const SHELF_BOX = (() => {
   const a = pt(SIDE.x, BOARD.y + SLOT, BOARD.z1 + SLOT);
@@ -1269,21 +1277,14 @@ registerCardScene(
     sprites: { shelf: 1 },
     setup(k) {
       const sh = k.sprite('shelf');
-      let u0 = -1;
       return {
         beat(u) {
-          u0 = u;
           // the board shoots out a little further along its runner and springs back, the card riding it
-          const j = 17 * bump(u, 0.1) * (u < 0.3 ? 1 : 0) + 5 * spring(Math.max(0, (u - 0.2) / 0.8), 3, 0.1);
+          const j = 17 * bump(Math.min(1, u / 0.35), 0.3) + 5 * spring(Math.max(0, (u - 0.2) / 0.8), 3, 0.1);
           sh.x = OUT[0] * j;
           sh.y = OUT[1] * j;
         },
-        rest() {
-          u0 = -1;
-        },
-        draw(ctx) {
-          const u = u0;
-          if (u < 0) return;
+        draw(ctx, u) {
           // the card flares and sparkles
           const f = flash(Math.max(0, u - 0.06), 0.55);
           glowFast(ctx, CC[0] + sh.x, CC[1] + sh.y, 190, '#3f96ff', 0.5 * f);
@@ -1292,12 +1293,13 @@ registerCardScene(
             const g = bump(Math.max(0, Math.min(1, (u - 0.08 - i * 0.06) / 0.4)), 0.35);
             if (g <= 0) continue;
             const a = (i / 7) * TAU + 0.4;
-            twinkle(ctx, CC[0] + sh.x + Math.cos(a) * (80 + i * 4), CC[1] + Math.sin(a) * (104 + i * 3), 10 + (i % 2) * 5, g, 0, '#e8f6ff');
+            twinkle(ctx, CC[0] + sh.x + Math.cos(a) * (80 + i * 4), CC[1] + sh.y + Math.sin(a) * (104 + i * 3), 10 + (i % 2) * 5, g, 0, '#e8f6ff');
           }
           // a puff of sawdust out of the slot
           const s = pt(SIDE.x + 0.02, BOARD.y - BOARD.t / 2, (BOARD.z0 + BOARD.z1) / 2);
           const v = Math.max(0, Math.min(1, (u - 0.04) / 0.7));
           if (v > 0 && v < 1) {
+            ctx.save();
             for (let i = 0; i < 12; i++) {
               const x = s[0] + 4 + v * (18 + (i % 4) * 10) + Math.sin(i * 2.3) * 6 * v;
               const y = s[1] - 6 + Math.cos(i * 1.7) * 10 * v + v * v * (14 + i * 3);
@@ -1305,7 +1307,7 @@ registerCardScene(
               ctx.globalAlpha = 0.75 * (1 - v);
               ctx.fillRect(x, y, 2, 2);
             }
-            ctx.globalAlpha = 1;
+            ctx.restore();
           }
         },
       };

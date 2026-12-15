@@ -226,9 +226,9 @@ function bricks(ctx: Ctx, r: R, x0: number, x1: number, y0: number, y1: number, 
 // ——— the grinder ———
 
 /** The grinder's oak frame: two legs either side of the wheel, its axle's bearing block, and the trough between. */
-function frame(ctx: Ctx, r: R): void {
+function frame(ctx: Ctx): void {
   const also = [MOON];
-  // the far leg, behind the wheel, and the near one, the axle's block on it
+  // the far leg, behind the wheel (nearLeg draws the near one and the axle's block)
   L.lit(ctx, { x: WH.x - 30, y: WH.y - 10, w: 80, h: H - WH.y + 10 }, (c) => {
     solid(c, (p) => {
       p.moveTo(WH.x - 8, WH.y);
@@ -269,7 +269,6 @@ function frame(ctx: Ctx, r: R): void {
   ctx.fillStyle = '#0a1020';
   ctx.fillRect(tx + 4, TROUGH - 4, tw - 8, 5);
   glowAt(ctx, BITE[0] - 30, TROUGH - 2, 70, '#ffb040', 0.5, 0.12);
-  void r;
 }
 
 /** The wheel, pixel by pixel: the near face a sandstone disc with a chamfered edge, its grit, wear rings and the
@@ -339,12 +338,12 @@ function wheel(ctx: Ctx): void {
             } else {
               const sand = 0.58 + grit * 0.18 + ring * 0.12;
               base = [sand * 0.8, sand * 0.76, sand * 0.7];
-              // dark where the trough's water wets it, low down
               // a scored groove round the flange
               if (u > 0.2 && u < 0.25) {
                 const gq = Math.sin(((u - 0.2) / 0.05) * Math.PI);
                 base = [base[0] * (1 - gq * 0.6), base[1] * (1 - gq * 0.6), base[2] * (1 - gq * 0.55)];
               }
+              // dark where the trough's water wets it, low down
               const wet = smooth(WH.y + R0 * 0.45, WH.y + R0 * 0.9, y);
               base = [base[0] * (1 - wet * 0.45), base[1] * (1 - wet * 0.42), base[2] * (1 - wet * 0.35)];
             }
@@ -360,7 +359,6 @@ function wheel(ctx: Ctx): void {
             r += spec;
             g += spec * 0.82;
             b += spec * 0.55;
-            // a cast shadow on the face from the blade, up and right of the bite: none (the blade is in front, right)
           } else if (df < R0 && x > WH.x) {
             // the tread, seen between the faces: a band of the cylinder, its normal round the wheel
             const a = Math.atan2(y - fy, x - fx);
@@ -568,7 +566,7 @@ function blade(ctx: Ctx): void {
           nx /= nl;
           ny /= nl;
           nz /= nl;
-          const [fl, dist] = fanLight(x, y, [nx, ny, nz], 30);
+          const [fl] = fanLight(x, y, [nx, ny, nz], 30);
           // brushed steel: a streak of the fan's light along the brushing (round the centre), broken by its scratches
           const brush = vnoise(a * 90, u * 3) * 0.5 + vnoise(a * 260, u * 8) * 0.5;
           const towards = Math.atan2(BITE[1] - y, BITE[0] - x);
@@ -613,7 +611,6 @@ function blade(ctx: Ctx): void {
               g += glow * 0.72 + wire * 0.95 + dull;
               b += glow * 0.3 + wire * 0.8 + dull * 1.1;
             }
-            void dist;
           }
           ar += r;
           ag += g;
@@ -697,9 +694,9 @@ function fan(ctx: Ctx, r: R): void {
     ctx.quadraticCurveTo((xa + xb) / 2, (ya + yb) / 2 - 2, xb, yb);
     ctx.stroke();
   }
-  // where they land: little glows on the cobbles and the trough's lip
+  // where they land: little glows on the cobbles past the trough
   for (let i = 0; i < 16; i++) glowFast(ctx, 260 + r() * 190, TROUGH + 54 + r() * 12, 8 + r() * 8, '#ffae3a', 0.5);
-  // sparks bouncing off the cobbles where the fan lands: a hop up and on, and an ember where each struck
+  // sparks bouncing off the cobbles where the fan lands, past the trough: a hop up and on, and an ember where each struck
   for (let i = 0; i < 26; i++) {
     const x = 340 + r() * 140;
     const y = TROUGH + 56 + r() * 12;
@@ -781,7 +778,7 @@ function world(ctx: Ctx, r: R): void {
   L.surround(ctx, 1);
   spill(ctx);
   lamp(ctx);
-  frame(ctx, r);
+  frame(ctx);
   wheel(ctx);
   nearLeg(ctx);
   cutter(ctx);
@@ -861,7 +858,7 @@ registerCardScene(
           // a glint runs round the blade's edge from the bite, over the top, to a star: sharp
           const g = Math.max(0, Math.min(1, (u - 0.25) / 0.55));
           if (g > 0 && g < 1) {
-            const a = BITE_ON_BLADE + g * (-Math.PI * 0.2 - BITE_ON_BLADE - 0.4);
+            const a = BITE_ON_BLADE + g * (Math.PI * 1.5 - BITE_ON_BLADE);
             const x = BL.x + Math.cos(a) * BL.r * BL.sx;
             const y = BL.y + Math.sin(a) * BL.r;
             glowFast(ctx, x, y, 22, '#fff6dc', 0.7);
