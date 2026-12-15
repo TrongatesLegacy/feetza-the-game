@@ -53,6 +53,9 @@ export interface CoinOpts {
   rot?: number;
   /** The light's glint on its face (0…1, default 1). */
   glint?: number;
+  /** The slice stamped on its face (default true). false: a plain face inside its raised rim, for a coin that should
+   *  read as money and not as the game's tip coin (its stamp reads as a play button when the coin is the subject). */
+  stamp?: boolean;
 }
 
 /**
@@ -104,6 +107,28 @@ export function coin(ctx: Ctx, x: number, y: number, rad: number, o: CoinOpts = 
   ctx.ellipse(0, 0, rad * 0.74, ry * 0.74, 0, 0, Math.PI * 2);
   ctx.stroke();
   const k = ry / rad;
+  if (o.stamp ?? true) stampSlice(ctx, rad, k);
+  else {
+    // a plain face: the field inside the rim a touch deeper, lit along its far edge
+    ctx.strokeStyle = rgba('#fff2b0', 0.45);
+    ctx.lineWidth = Math.max(0.4, rad * 0.05);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rad * 0.66, ry * 0.66, 0, Math.PI * 0.1, Math.PI * 0.9);
+    ctx.stroke();
+  }
+  // the light's glint
+  const gl = o.glint ?? 1;
+  if (gl > 0) {
+    ctx.fillStyle = rgba('#ffffff', 0.75 * gl);
+    ctx.beginPath();
+    ctx.ellipse(-rad * 0.38, -ry * 0.42, rad * 0.22, Math.max(0.5, ry * 0.12), -0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** The tip coin's stamp: a slice with three pepperoni, on a face `rad` wide squashed to `k` of its height. */
+function stampSlice(ctx: Ctx, rad: number, k: number): void {
   ctx.beginPath();
   ctx.moveTo(0, rad * 0.42 * k);
   ctx.lineTo(-rad * 0.34, -rad * 0.3 * k);
@@ -121,15 +146,6 @@ export function coin(ctx: Ctx, x: number, y: number, rad: number, o: CoinOpts = 
     ctx.ellipse(dx * rad, dy * rad * k, rad * 0.07, rad * 0.07 * k, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  // the light's glint
-  const gl = o.glint ?? 1;
-  if (gl > 0) {
-    ctx.fillStyle = rgba('#ffffff', 0.75 * gl);
-    ctx.beginPath();
-    ctx.ellipse(-rad * 0.38, -ry * 0.42, rad * 0.22, Math.max(0.5, ry * 0.12), -0.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
 }
 
 /** A heap of coins: a mound `w` wide and `h` high on the ground at (x, y), coins lying at random angles, the top
