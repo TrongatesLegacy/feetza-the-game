@@ -625,7 +625,7 @@ function mat(ctx: Ctx, r: R): void {
 const SH = { x: 196, y: SILL - 16, w: 112 };
 /** The coir mat on the step (its near edge's ends), and the foot's spot glowing on it right under the shadow's toes. */
 const MAT = { x0: 92, x1: 312 };
-const SPOT = { x: SH.x, y: SILL + 21, rx: 58, ry: 10 };
+const SPOT = { x: SH.x, y: SILL + 21, rx: 66, ry: 12 };
 function shadow(ctx: Ctx): void {
   const f = litFoot('bob', STANCES.stomp.pose, SH.w, { leg: 420, light: {} });
   const k = Math.max(1, ctx.getTransform().a || 1);
@@ -654,7 +654,7 @@ function shadow(ctx: Ctx): void {
   ctx.filter = `blur(${(4 * k).toFixed(1)}px)`;
   ctx.globalAlpha = 0.45;
   ctx.drawImage(c, SH.x - bw / 2 - 3, SH.y - (bh - pad) - 2, bw + 6, bh + 4);
-  ctx.filter = `blur(${(0.5 * k).toFixed(1)}px)`;
+  ctx.filter = `blur(${(0.3 * k).toFixed(1)}px)`;
   ctx.globalAlpha = 0.9;
   ctx.drawImage(c, SH.x - bw / 2, SH.y - (bh - pad), bw, bh);
   ctx.filter = 'none';
@@ -671,6 +671,8 @@ function world(ctx: Ctx, r: R): void {
   // the shadow all round, so the shadow's edge and toes sit on lit paint)
   lightPool(ctx, SH.x + 6, 80, 124, 190, STREET.col, 0.85);
   lightPool(ctx, SH.x + 6, 96, 96, 140, '#a8c0ff', 0.55);
+  // brightest low on the door round the toes, so they stand out sharp against it at shop size
+  lightPool(ctx, SH.x, SILL - 22, 84, 26, '#c0d2ff', 0.4);
   gapGlow(ctx);
   night(ctx, r);
   // the bell's warm light over the brick round it and the door's right side
@@ -719,7 +721,7 @@ function landing(ctx: Ctx, a: number): void {
   lightPool(ctx, SPOT.x, SPOT.y, SPOT.rx * 0.9, SPOT.ry * 1.1, '#ffa030', 0.45 * a, 'lighter');
   lightPool(ctx, SPOT.x, EDGE + 2, SPOT.rx * 1.4, 10, '#ff9a30', 0.4 * a, 'lighter');
   lightPool(ctx, SPOT.x, EDGE + 22, SPOT.rx * 1.2, 22, '#ff8a20', 0.2 * a, 'lighter');
-  for (const [w, col, al] of [[9, '#ff6a00', 0.4], [3.5, '#ff9a20', 0.6], [1.5, '#ffe0a0', 0.85]] as const) {
+  for (const [w, col, al] of [[10, '#ff6a00', 0.45], [4, '#ff9a20', 0.7], [1.8, '#ffe8b0', 0.95]] as const) {
     ctx.strokeStyle = rgba(col, al * a);
     ctx.lineWidth = w;
     ctx.beginPath();
