@@ -170,12 +170,12 @@ function corner(ctx: Ctx, r: R): void {
     solid(ctx, (p) => p.rect(cx - w, y + 1, w + 4, 20), { x: cx - w, y, w: w + 4, h: 22 }, 'stone', '#b8a890', { line: 1.2, ink: INK, depth: 0.5 });
   }
   // the street-name plaque on the near wall, enamel blue with a white rim
-  solid(ctx, (p) => p.roundRect(330, 6, 70, 24, 4), { x: 330, y: 6, w: 70, h: 24 }, 'plastic', '#2a4aa0', { line: 1.4, ink: INK, depth: 0.4 });
+  solid(ctx, (p) => p.roundRect(196, 8, 70, 24, 4), { x: 196, y: 8, w: 70, h: 24 }, 'plastic', '#2a4aa0', { line: 1.4, ink: INK, depth: 0.4 });
   ctx.strokeStyle = rgba('#e8ecf8', 0.85);
   ctx.lineWidth = 1.4;
-  ctx.strokeRect(334, 10, 62, 16);
+  ctx.strokeRect(200, 12, 62, 16);
   ctx.fillStyle = rgba('#e8ecf8', 0.85);
-  for (const [x, w] of [[340, 14], [358, 10], [372, 18]] as const) ctx.fillRect(x, 16, w, 4);
+  for (const [x, w] of [[206, 14], [224, 10], [238, 18]] as const) ctx.fillRect(x, 18, w, 4);
   // the pavement: the kerb's granite edge, the cobbles running back
   ctx.save();
   ctx.beginPath();
@@ -336,7 +336,7 @@ function wheel(ctx: Ctx): void {
               }
             } else {
               const sand = 0.58 + grit * 0.18 + ring * 0.12;
-              base = [sand * 0.86, sand * 0.74, sand * 0.6];
+              base = [sand * 0.8, sand * 0.76, sand * 0.7];
               // dark where the trough's water wets it, low down
               // a scored groove round the flange
               if (u > 0.2 && u < 0.25) {
@@ -666,7 +666,7 @@ function fan(ctx: Ctx, r: R): void {
   ctx.lineCap = 'round';
   // the cone of light at its root
   const cone = ctx.createRadialGradient(BITE[0], BITE[1], 2, BITE[0], BITE[1], 220);
-  cone.addColorStop(0, rgba('#fff2c8', 0.42));
+  cone.addColorStop(0, rgba('#fff2c8', 0.34));
   cone.addColorStop(0.3, rgba('#ffb040', 0.22));
   cone.addColorStop(1, rgba('#ff7a20', 0));
   ctx.fillStyle = cone;
@@ -697,18 +697,19 @@ function fan(ctx: Ctx, r: R): void {
   }
   // where they land: little glows on the cobbles and the trough's lip
   for (let i = 0; i < 16; i++) glowFast(ctx, 260 + r() * 190, TROUGH + 54 + r() * 12, 8 + r() * 8, '#ffae3a', 0.5);
-  // sparks bouncing up off the cobbles where the fan lands, and on the trough's lip
-  for (let i = 0; i < 40; i++) {
-    const x = 250 + r() * 200;
-    const y = TROUGH + 52 + r() * 14;
-    const len = 6 + r() * 14;
-    const a = -Math.PI / 2 + 0.3 + r() * 0.9;
-    ctx.strokeStyle = rgba(r() < 0.5 ? '#ffd070' : '#ff9a40', 0.5 + r() * 0.4);
-    ctx.lineWidth = 1;
+  // sparks bouncing off the cobbles where the fan lands: a hop up and on, and an ember where each struck
+  for (let i = 0; i < 26; i++) {
+    const x = 340 + r() * 140;
+    const y = TROUGH + 56 + r() * 12;
+    const len = 10 + r() * 16;
+    ctx.strokeStyle = rgba(r() < 0.5 ? '#ffd070' : '#ff9a40', 0.55 + r() * 0.35);
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    ctx.quadraticCurveTo(x + len * 0.5, y - len * 0.6, x + len, y - len * 0.2);
     ctx.stroke();
+    ctx.fillStyle = rgba('#fff0c0', 0.9);
+    ctx.fillRect(x - 0.8, y - 0.8, 1.6, 1.6);
   }
   ctx.restore();
 }
@@ -783,7 +784,7 @@ function world(ctx: Ctx, r: R): void {
   nearLeg(ctx);
   cutter(ctx);
   fan(ctx, r);
-  L.bloom(ctx, 0.7, 52);
+  L.bloom(ctx, 0.55, 46);
   bite(ctx);
 }
 

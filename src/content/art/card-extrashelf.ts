@@ -432,10 +432,10 @@ function surfaceAt(h: Hit, p: V3): { n: V3; m: Mat; slot?: boolean } {
     }
     // round the slot: its cut lip pale and splintered
     const dSlot = Math.min(Math.abs(y - (BOARD.y + SLOT)), Math.abs(y - (BOARD.y - BOARD.t - SLOT)));
-    if (z > BOARD.z0 - SLOT - 0.01 && z < BOARD.z1 + SLOT + 0.01 && dSlot < 0.012 + vnoise(z * 60, 1) * 0.008) slot = true;
+    if (z > BOARD.z0 - SLOT - 0.01 && z < BOARD.z1 + SLOT + 0.01 && dSlot < 0.018 + vnoise(z * 60, 1) * 0.008) slot = true;
   }
   const c = lerp3(WALNUT_D, WALNUT_L, g0 * 0.85);
-  return { n: nn, m: { c: slot ? [0.95, 0.8, 0.6] : c, gloss: 24, spec: 0.32, metal: false, ao }, slot };
+  return { n: nn, m: { c: slot ? [1.25, 1.05, 0.8] : c, gloss: 24, spec: 0.32, metal: false, ao }, slot };
 }
 
 /** Trace `boxes` into the window's box `bx` at the ctx's resolution (supersampled), drawing what's hit; the rest stays
