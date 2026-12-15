@@ -109,7 +109,7 @@ const LANT: V3[] = [[-1.42, 1.6, -0.42], [1.42, 1.6, -0.42]];
 const LR: V3 = [0.15, 0.19, 0.15];
 
 const M = { WOOD: 1, GILT: 2, OAK: 3, PANEL: 4, PELMET: 5, VELVET: 6, ROPE: 7, IRON: 8, LANTERN: 9, COBBLE: 10, PLASTER: 11, PAPER: 12, BRASS: 13, COINS: 14 } as const;
-/** On the play-board: the takings' tin (its middle, radius) and a brass hand-bell. */
+/** On the play-board: the takings' tin and a brass hand-bell (where each stands). */
 const TIN: V3 = [0.9, LEDGE_Y, -0.24];
 const BELL: V3 = [1.17, LEDGE_Y, -0.3];
 const MAT = { m: 0 };
@@ -280,7 +280,6 @@ function scene(x: number, y: number, z: number): number {
       const pz = z - L0[2];
       const k0 = Math.hypot(px / LR[0], py / LR[1], pz / LR[2]);
       const lan = ((k0 - 1) * Math.min(LR[0], LR[1], LR[2])) * 0.9;
-      // (its ribs: shallow grooves round it)
       if (lan < d) {
         d = lan;
         MAT.m = M.LANTERN;
@@ -505,7 +504,7 @@ function traceAt(sx: number, sy: number, out: RGB): void {
     // thin to us (facing), its edges deeper red
     const L0 = p[0] < 0 ? LANT[0] : LANT[1];
     const ly = (p[1] - L0[1]) / LR[1];
-    const rib = Math.abs(Math.sin(ly * Math.PI * 4.5)) ;
+    const rib = Math.abs(Math.sin(ly * Math.PI * 4.5));
     const face = Math.max(0, dot(n, v));
     const k = (0.35 + 0.75 * face ** 1.5) * (0.7 + 0.3 * smooth(0.1, 0.4, rib)) * (0.9 + 0.15 * fbm(p[0] * 40, p[1] * 40));
     emit = [255 * k * 1.05, 255 * k * 0.42, 255 * k * 0.18];
@@ -637,7 +636,7 @@ const FOOT_BOX = { x: FOOT.x - 96, y: 54, w: 192, h: FOOT.y + 8 - 54 };
 /** The peel: the puppeteer's grip (the swing's pivot), the handle's angle (radians, from +x, screen y down), its length,
  *  the blade's width and length. */
 const PEEL = { x: 132, y: 226, ang: -0.36, len: 92, bw: 70, bl: 70 };
-const PEEL_BOX = { x: 112, y: 120, w: 186, h: 116 };
+const PEEL_BOX = { x: 112, y: 114, w: 194, h: 122 };
 
 /** The peel's outline at a turn `rot` about its grip: a long round handle, shoulders flaring into a wide blade, its
  *  front a shallow curve with rounded corners, a hanging hole near the handle's end. */
@@ -702,7 +701,7 @@ function shadowOf(ctx: Ctx, draw: (c: Ctx) => void, box: { x: number; y: number;
 function footShape(c: Ctx): void {
   const k = Math.max(1, c.getTransform().a || 1);
   const s = Math.min(3, (FOOT.w / 220) * k);
-  const f = footFigure('bob', STRUCK.pose, s, 200, false);
+  const f = footFigure('bob', STRUCK.pose, s, 200);
   const d = FOOT.w / 220 / f.s;
   // the figure on its own canvas at texel size, its dark creases and outline found by their value
   const B = FOOT_BOX;
@@ -738,6 +737,26 @@ function footShape(c: Ctx): void {
       avg[j * fw + i] = sum / n;
     }
   }
+  // (its alpha blurred: deep inside the shape it's near 1, at the rim it falls; a cut-out's thin middle lets a little
+  // of the screen through, its edges stay dark)
+  const al = new Float32Array(fw * fh);
+  const R2 = Math.max(3, Math.round(6 * k));
+  for (let j = 0; j < fh; j++) {
+    for (let i = 0; i < fw; i++) {
+      let sum = 0;
+      let n = 0;
+      for (let t = Math.max(0, i - R2); t <= Math.min(fw - 1, i + R2); t++, n++) sum += px[(j * fw + t) * 4 + 3];
+      tmp[j * fw + i] = sum / n;
+    }
+  }
+  for (let j = 0; j < fh; j++) {
+    for (let i = 0; i < fw; i++) {
+      let sum = 0;
+      let n = 0;
+      for (let t = Math.max(0, j - R2); t <= Math.min(fh - 1, j + R2); t++, n++) sum += tmp[t * fw + i];
+      al[j * fw + i] = sum / n / 255;
+    }
+  }
   const [sr, sg, sb] = hex(SHADOW);
   const cutY = (FOOT.y - 70 - B.y) * k;
   for (let i = 0, q = 0; q < px.length; i++, q += 4) {
@@ -749,7 +768,7 @@ function footShape(c: Ctx): void {
     px[q] = sr;
     px[q + 1] = sg;
     px[q + 2] = sb;
-    px[q + 3] = a * (1 - cut);
+    px[q + 3] = a * (1 - cut) * (1 - 0.16 * smooth(0.75, 1, al[i]));
   }
   fx.putImageData(img, 0, 0);
   // the leg paler as it rises
@@ -816,13 +835,12 @@ function swing(ctx: Ctx): void {
     }
   }
   // the foot knocked twice: two fading echoes of it shaken aside
-  for (const [dx, a] of [[20, 0.2], [10, 0.34]] as const) {
+  for (const [dx, a] of [[20, 0.26], [10, 0.42]] as const) {
     shadowOf(ctx, (c) => {
       c.translate(dx, -dx * 0.15);
       footShape(c);
     }, { x: FOOT_BOX.x + dx, y: FOOT_BOX.y - dx * 0.15, w: FOOT_BOX.w, h: FOOT_BOX.h }, a, 3);
   }
-  ctx.globalAlpha = 1;
   ctx.restore();
 }
 
@@ -922,8 +940,33 @@ function world(ctx: Ctx): void {
     glowAt(ctx, lx, ly, 70, '#ff5a20', 0.32);
     glowAt(ctx, lx, ly, 26, '#ffc080', 0.35);
   }
+  boardRim(ctx);
   hangings(ctx);
   swing(ctx);
+}
+
+/** The play-board's front edge caught by the lanterns and the screen: a warm line along it, brightest under the screen. */
+function boardRim(ctx: Ctx): void {
+  const [x0, y0] = proj([-1.45, LEDGE_Y, -LEDGE_D]);
+  const [x1, y1] = proj([1.45, LEDGE_Y, -LEDGE_D]);
+  const g = ctx.createLinearGradient(x0, 0, x1, 0);
+  g.addColorStop(0, rgba('#ff8a40', 0));
+  g.addColorStop(0.2, rgba('#ffa050', 0.5));
+  g.addColorStop(0.5, rgba('#ffd090', 0.7));
+  g.addColorStop(0.8, rgba('#ffa050', 0.5));
+  g.addColorStop(1, rgba('#ff8a40', 0));
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = g;
+  for (const [w, a] of [[4, 0.25], [1.2, 0.8]] as const) {
+    ctx.globalAlpha = a;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 + 0.5);
+    ctx.lineTo(x1, y1 + 0.5);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /** The one light: the screen, its hot spot where the lantern burns behind it, amber; the night a deep blue. */
@@ -980,23 +1023,16 @@ registerCardScene(
       const foot = k.sprite('foot');
       peel.pivot = [PEEL.x, PEEL.y];
       foot.pivot = [FOOT.x, FOOT.y];
-      let u0 = -1;
       return {
         beat(u) {
-          u0 = u;
           const { rot, sq } = slaps(u);
           peel.rotation = rot;
-          // (at ease: taller and narrower than the still's squash, and leaning back the other way)
+          // (at ease: wider and lower than the still's struck pose, which the slap squeezes sideways, and leaning back)
           foot.scaleX = 1 + 0.2 * sq;
           foot.scaleY = 1 - 0.1 * sq;
           foot.rotation = -0.14 * sq;
         },
-        rest() {
-          u0 = -1;
-        },
-        draw(ctx) {
-          const u = u0;
-          if (u < 0) return;
+        draw(ctx, u) {
           // a flash of the paper behind the hit at each slap, and the burst's spikes thrown out
           for (const [t0, s] of [[0.22, 1], [0.48, 0.8]] as const) {
             const v = (u - t0) / 0.14;
