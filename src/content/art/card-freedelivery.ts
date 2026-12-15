@@ -20,6 +20,7 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { smooth } from '../../art/scene/paint';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
@@ -65,10 +66,6 @@ function vnoise(x: number, y: number): number {
 }
 const fbm = (x: number, y: number): number => vnoise(x, y) * 0.5 + vnoise(x * 2.03 + 5, y * 2.03 + 1) * 0.3 + vnoise(x * 4.1 + 3, y * 4.1 + 7) * 0.2;
 const sat = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
-const smooth = (a: number, b: number, x: number): number => {
-  const t = sat((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
 type RGB = [number, number, number];
 const tone = (v: number): number => (v < 170 ? v : 255 - 85 * Math.exp(-(v - 170) / 85));
 
@@ -102,6 +99,7 @@ function raster(ctx: Ctx, x0: number, y0: number, w: number, h: number, px: (x: 
 const MOON = { x: 418, y: 30, r: 12 };
 
 function sky(ctx: Ctx): void {
+  ctx.save();
   const g = ctx.createLinearGradient(0, 0, 0, HY + 10);
   g.addColorStop(0, '#050a1e');
   g.addColorStop(0.65, '#0e1c40');
@@ -194,6 +192,7 @@ function sky(ctx: Ctx): void {
     }
     ctx.stroke();
   }
+  ctx.restore();
 }
 
 // ——— the line and the halt ———
@@ -297,6 +296,7 @@ function ground(ctx: Ctx): void {
 function halt(ctx: Ctx): void {
   const y = HY + 26;
   const x = edgeX(y) + 40;
+  ctx.save();
   ctx.fillStyle = '#0c1020';
   ctx.fillRect(x - 1, y - 30, 2, 30);
   ctx.fillRect(x + 22, y - 30, 2, 30);
@@ -310,6 +310,7 @@ function halt(ctx: Ctx): void {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('CRUST END', x + 12, y - 31.3);
+  ctx.restore();
 }
 
 // ——— the locomotive ———
@@ -727,9 +728,10 @@ function crane(ctx: Ctx): void {
 
 /** How far the crane's arm has sprung up (radians) now the bag is gone. */
 const ARM_UP = 0.13;
-/** The crane's arm: a timber beam out from the post's top towards the line, sprung up now the bag's been torn off, its
- *  empty clip open and a snapped cord swinging from it. `a` < 1 draws its ghost where it was (in the still). */
+/** The arm's sprite box: the beam and its clip at any angle the beat springs them to. */
 const ARM_BOX = { x: CRANE.armX - 12, y: CRANE.top - 36, w: CRANE.x - CRANE.armX + 24, h: CRANE.armY - CRANE.top + 52 };
+/** The crane's arm: a timber beam out from the post's top towards the line, sprung up now the bag's been torn off, its
+ *  empty clip open and a snapped cord swinging from it. `ghost` draws it pale where it was before (in the still). */
 function arm(ctx: Ctx, up = ARM_UP, ghost = false): void {
   const { x, top, armX, armY } = CRANE;
   const draw = (c: Ctx) => {
@@ -760,7 +762,16 @@ function arm(ctx: Ctx, up = ARM_UP, ghost = false): void {
       c.moveTo(armX + 4, armY - 6);
       c.lineTo(armX + 11, armY + 4);
       c.stroke();
-      c.strokeStyle = '#c8a070';
+      // the jaw's edges catching the headlamp, so the empty clip reads at shop size
+      c.strokeStyle = '#ffe6a8';
+      c.lineWidth = 1.1;
+      c.beginPath();
+      c.moveTo(armX + 3, armY - 5);
+      c.lineTo(armX - 2.5, armY + 4.5);
+      c.moveTo(armX + 5, armY - 5);
+      c.lineTo(armX + 10.5, armY + 3);
+      c.stroke();
+      c.strokeStyle = '#f0d098';
       c.lineWidth = 1.6;
       c.beginPath();
       c.moveTo(armX + 4, armY - 4);
@@ -779,7 +790,7 @@ function arm(ctx: Ctx, up = ARM_UP, ghost = false): void {
   if (ghost) {
     // a pale smear where it was: its shape lit by the lamp, half see-through, motion lines up to where it is
     ctx.save();
-    ctx.globalAlpha = 0.5;
+    ctx.globalAlpha = 0.65;
     draw(ctx);
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.35;
@@ -845,10 +856,10 @@ function bag(ctx: Ctx): void {
     const pinch = Math.exp(-(((v - strapV) / 0.05) ** 2));
     const fold = Math.sin(u * 7 + fbm(u * 2, v * 3) * 3) * (1 - smooth(0.15, 0.75, v)) * 0.35;
     const nx = u * 0.85 + fold * 0.4;
-    const ny = (v < strapV ? -0.25 : 0.2) * (1 - pinch) - pinch * 0.0 + (smooth(0.8, 1, v) * 0.7);
+    const ny = (v < strapV ? -0.25 : 0.2) * (1 - pinch) + smooth(0.8, 1, v) * 0.7;
     const nz = Math.sqrt(Math.max(0.05, 1 - nx * nx - ny * ny));
     const key = Math.max(0, nx * lxN + ny * lyN + nz * 0.35);
-    const moon = Math.max(0, -nx * 0.2 + nx * 0.9 - ny * 0.3) * (u > 0 ? 1 : 0.2);
+    const moon = Math.max(0, nx * 0.7 - ny * 0.3) * (u > 0 ? 1 : 0.2);
     const rim = smooth(0.78, 0.98, -u) * 1.1;
     const weave = 0.84 + (vnoise(x * 2.4, y * 0.7) * 0.5 + vnoise(x * 0.7, y * 2.4) * 0.5) * 0.3 + (((Math.floor(x * 2) + Math.floor(y * 2)) & 1) ? 0.03 : -0.03);
     const wear = 0.9 + fbm(x * 0.12, y * 0.12) * 0.2;
@@ -886,32 +897,32 @@ function bag(ctx: Ctx): void {
   ctx.strokeStyle = '#a01208';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '800 26px Fredoka, sans-serif';
+  ctx.font = '800 29px Fredoka, sans-serif';
   ctx.lineWidth = 2.6;
   ctx.strokeText('FREE', BAG.x + 2, BAG.top + BAG.h * 0.74);
   ctx.fillText('FREE', BAG.x + 2, BAG.top + BAG.h * 0.74);
   // the postmark: a ring round a slice
   const pmx = BAG.x + 3;
   const pmy = BAG.top + BAG.h * 0.3;
-  ctx.lineWidth = 1.8;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.arc(pmx, pmy, 12, 0, TAU);
+  ctx.arc(pmx, pmy, 15, 0, TAU);
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(pmx - 7, pmy - 6);
-  ctx.lineTo(pmx + 7, pmy - 6);
-  ctx.lineTo(pmx, pmy + 8);
+  ctx.moveTo(pmx - 9, pmy - 7);
+  ctx.lineTo(pmx + 9, pmy - 7);
+  ctx.lineTo(pmx, pmy + 10);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
   ctx.fillStyle = '#ffd040';
   for (const [dx, dy] of [
-    [-2, -3],
-    [3, -2.5],
-    [0.5, 1.5],
+    [-2.5, -3.8],
+    [3.7, -3.2],
+    [0.6, 1.8],
   ] as const) {
     ctx.beginPath();
-    ctx.arc(pmx + dx, pmy + dy, 1.4, 0, TAU);
+    ctx.arc(pmx + dx, pmy + dy, 1.8, 0, TAU);
     ctx.fill();
   }
   // the strap round its middle: leather, its buckle, the ring the hook bites
@@ -1010,17 +1021,19 @@ function steam(ctx: Ctx): void {
   }
 }
 
-/** Letters fluttering out of the bag's neck as it's snatched (u: 0 the still … 1 the beat's end), lit on the side
- *  towards the lamp. */
-function letters(ctx: Ctx, u: number, a: number): void {
+/** A handful of letters fluttering out of the bag's neck as it's snatched (u: how far they've flown, 0 … 1), lit on
+ *  the side towards the lamp. `seed` picks the handful: the still's (0) hang where they are, the beat's (4) are a fresh
+ *  handful out of the neck, so the still's letters are never drawn twice. */
+function letters(ctx: Ctx, u: number, a: number, seed = 0): void {
+  if (a <= 0) return;
   for (let i = 0; i < 4; i++) {
     const t = sat(u * 1.2 - i * 0.08);
     // spilling out of the neck's far side and blown back, clear of the claw and the crane
-    const x = BAG.x + 20 + i * 15 + t * 34 + hash(i, 7) * 6;
-    const y = BAG.top + 2 + i * 7 - t * 34 + t * t * 22;
-    const rot = (hash(i, 8) - 0.5) * 1.6 + t * (i % 2 ? 3 : -3);
+    const x = BAG.x + 20 + i * 15 + t * 34 + hash(i + seed, 7) * 6;
+    const y = BAG.top + 2 + i * 7 - t * 34 + t * t * 22 + seed * 1.5;
+    const rot = (hash(i + seed, 8) - 0.5) * 1.6 + t * (i % 2 ? 3 : -3);
     ctx.save();
-    ctx.globalAlpha = a * (1 - smooth(0.7, 1, t) * (u > 0.5 ? 1 : 0));
+    ctx.globalAlpha = a * (1 - smooth(0.7, 1, t));
     ctx.translate(x, y);
     ctx.rotate(rot);
     ctx.scale(2.1, 2.1);
@@ -1070,7 +1083,9 @@ function world(ctx: Ctx): void {
   L.bloom(ctx, 0.9, 46);
   // the beam's haze down the line towards us
   glowAt(ctx, LAMP.x, LAMP.y + 120, 170, '#ffc870', 0.12, 0.4);
-  L.pool(ctx, 400, 262, 120, 18, 0.4);
+  L.pool(ctx, 400, 262, 120, 18, 0.55);
+  // the lamp's warm bounce on the near grass at the left
+  L.pool(ctx, 40, 272, 80, 14, 0.22);
   letters(ctx, 0.35, 0.95);
 }
 
@@ -1078,7 +1093,7 @@ export const FREEDELIVERY_CARD: CardSceneSpec = {
   id: 'freedelivery',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 270, y: 150, r: 125 },
+  focus: { x: 290, y: 150, r: 125 },
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
@@ -1112,7 +1127,7 @@ registerCardScene(
         draw(ctx, u) {
           // the lamp flares, letters fly, a puff of steam from the cylinders
           glowFast(ctx, LAMP.x, LAMP.y, 90, '#ffe0a0', 0.5 * flash(u, 0.4));
-          letters(ctx, 0.35 + u * 0.65, bump(u, 0.3));
+          letters(ctx, u, bump(u, 0.3), 4);
           const p = bump(u, 0.5);
           if (p > 0) glowFast(ctx, LOCO.x + LOCO.half - 10, LOCO.y + 78, 30 + 20 * u, '#e8ecf8', 0.35 * p);
         },
