@@ -254,7 +254,8 @@ function traceDie(side: number, k: number, rot = turn(DIE.yaw, DIE.pitch, DIE.ro
           bg += spec * 0.92 + fres * (62 * (1 - toMoon) + 100 * toMoon);
           bb += spec + fres * (26 * (1 - toMoon) + 170 * toMoon);
           // the night sky's cool rim along the top edges of the faces turned away from the moon
-          const sky = fres * sat(-nv[1] * 1.4) * (1 - toMoon);
+          // (the top edges and the right-hand edge, so the dark side keeps its silhouette against the wall)
+          const sky = fres * Math.max(sat(-nv[1] * 1.4), sat(nv[0] * 1.3) * 0.8) * (1 - toMoon);
           br += sky * 60;
           bg += sky * 95;
           bb += sky * 170;
@@ -406,6 +407,7 @@ function lane(ctx: Ctx): void {
         b *= 1 - damp * 0.2;
         // the wall faces across the lane: lit by the die, more on the wall nearer it
         lit = dieLight(x, y, 115) * (0.5 + 0.5 * sat(1 - wx / 120));
+        moon = 0.1;
         // the corner where the wall meets the steps, dark
         const corner = 1 - 0.55 * (1 - sat(wx / 10));
         r *= corner;
@@ -753,9 +755,9 @@ function dieOnLane(ctx: Ctx): void {
 function blur(ctx: Ctx): void {
   const k = Math.min(1, pxPerUnit(ctx));
   for (const [dx, dy, a, s, turnBy] of [
-    [132, -84, 0.22, 0.7, -0.8],
-    [86, -54, 0.3, 0.82, -0.52],
-    [44, -26, 0.4, 0.92, -0.26],
+    [132, -84, 0.16, 0.7, -0.8],
+    [86, -54, 0.22, 0.82, -0.52],
+    [44, -26, 0.3, 0.92, -0.26],
   ] as const) {
     const c = traceDie(DIE_SIDE, k * 0.5, turn(DIE.yaw + turnBy, DIE.pitch + turnBy * 0.6, DIE.roll + turnBy), 1);
     ctx.save();
