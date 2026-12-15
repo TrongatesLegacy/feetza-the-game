@@ -1,6 +1,6 @@
 // Rare Pick's card (Rare: a still and one idle beat; the gate's RK1, the claw machine; painted in Rare batch 6,
 // finished in Rare batch 7, 2026-12-15). The card hands over a pick of Rares, so it's the prize everybody wants out of
-// the claw machine: inside the cabinet, on a heap of plush toppings (slices, mushrooms, tomatoes, olives, dough balls,
+// the claw machine: inside the cabinet, on a heap of plush toppings (slices, mushrooms, tomatoes, peppers, olives, dough balls,
 // each with a stitched face), three prize capsules: two ordinary ones, red and green, sat whole on the heap, and the
 // rare one, blue, glowing, a Rare topping card (gold border, blue gem, a slice in its art window) inside its glass
 // dome, caught at last in the claw, its two chrome prongs' rubber pads pressed into it at the equator (the third
@@ -49,46 +49,45 @@ type P = Path2D | CanvasRenderingContext2D;
 
 // ——— capsules ———
 
+/** An ordinary capsule's look (the rare one is drawn pixel by pixel in heroCapsule). */
 interface CapsuleLook {
   /** The bottom shell's plastic, mid colour. */
   shell: string;
-  /** Glowing from inside (the rare one), or lit only from outside. */
-  glow: boolean;
   /** What's inside the dome. */
   inside(c: Ctx, r: number): void;
 }
 
-/** A prize capsule at (x, y), radius r, tilted rot: a coloured plastic bottom shell, a clear glass dome over what's
- *  inside, the seam where they snap together. In local units: the equator seen a little from above (its front lower
- *  than its back). */
+/** An ordinary prize capsule at (x, y), radius r, tilted rot, lit only from outside: a coloured plastic bottom shell,
+ *  a clear glass dome over what's inside, the seam where they snap together. In local units: the equator seen a
+ *  little from above (its front lower than its back). */
 function capsule(ctx: Ctx, x: number, y: number, r: number, rot: number, look: CapsuleLook): void {
   const EQ = r * 0.3;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
-  const bottom = (p: P) => {
+  const bottom = pathOf((p) => {
     p.moveTo(r, 0);
     p.arc(0, 0, r, 0, Math.PI);
     p.ellipse(0, 0, r, EQ, 0, Math.PI, 0, true);
     p.closePath();
-  };
-  const dome = (p: P) => {
+  });
+  const dome = pathOf((p) => {
     p.moveTo(-r, 0);
     p.arc(0, 0, r, Math.PI, TAU);
     p.ellipse(0, 0, r, EQ, 0, 0, Math.PI);
     p.closePath();
-  };
+  });
   // what's inside, seen through the dome (and its far half down to the back of the seam)
   ctx.save();
   ctx.beginPath();
   ctx.arc(0, 0, r - 1, 0, TAU);
   ctx.clip();
-  ctx.fillStyle = look.glow ? '#0a2a6a' : mix(look.shell, '#05050c', 0.75);
+  ctx.fillStyle = mix(look.shell, '#05050c', 0.75);
   ctx.fillRect(-r, -r, r * 2, r * 2);
   // the shell's inside wall, its far half, seen through the glass
   const iw = ctx.createLinearGradient(0, -EQ, 0, EQ);
-  iw.addColorStop(0, look.glow ? '#2a7ae8' : mix(look.shell, '#000000', 0.5));
-  iw.addColorStop(1, look.glow ? '#12428e' : mix(look.shell, '#000000', 0.7));
+  iw.addColorStop(0, mix(look.shell, '#000000', 0.5));
+  iw.addColorStop(1, mix(look.shell, '#000000', 0.7));
   ctx.fillStyle = iw;
   ctx.beginPath();
   ctx.ellipse(0, 0, r - 2, EQ - 1, 0, Math.PI, TAU);
@@ -98,30 +97,23 @@ function capsule(ctx: Ctx, x: number, y: number, r: number, rot: number, look: C
   ctx.fill();
   look.inside(ctx, r);
   ctx.restore();
-  // the bottom shell: translucent plastic, lit through from the inside when it glows, darker towards its foot
+  // the bottom shell: plastic, darker towards its foot
   const g = ctx.createLinearGradient(0, 0, 0, r);
-  if (look.glow) {
-    g.addColorStop(0, '#9ad8ff');
-    g.addColorStop(0.35, '#3a96ff');
-    g.addColorStop(0.8, '#1446c0');
-    g.addColorStop(1, '#0a1e66');
-  } else {
-    g.addColorStop(0, mix(look.shell, '#ffffff', 0.15));
-    g.addColorStop(0.6, look.shell);
-    g.addColorStop(1, mix(look.shell, '#000000', 0.6));
-  }
+  g.addColorStop(0, mix(look.shell, '#ffffff', 0.15));
+  g.addColorStop(0.6, look.shell);
+  g.addColorStop(1, mix(look.shell, '#000000', 0.6));
   ctx.fillStyle = g;
-  ctx.fill(new Path2D(pathOf(bottom)));
+  ctx.fill(bottom);
   // its roundness: shade along both sides, a broad sheen on the left
   ctx.save();
-  ctx.clip(new Path2D(pathOf(bottom)));
+  ctx.clip(bottom);
   const sg = ctx.createRadialGradient(-r * 0.25, r * 0.2, r * 0.2, 0, r * 0.2, r * 1.05);
   sg.addColorStop(0, rgba('#000000', 0));
   sg.addColorStop(0.7, rgba('#000000', 0.12));
   sg.addColorStop(1, rgba('#000000', 0.55));
   ctx.fillStyle = sg;
   ctx.fillRect(-r, 0, r * 2, r);
-  // a band of moulded ridges round the foot, and the plastic's speculars
+  // a band of moulded ridges round the foot (the clip trims their ends to the shell), and the plastic's specular
   ctx.strokeStyle = rgba('#000000', 0.22);
   ctx.lineWidth = 1.2;
   for (const k of [0.62, 0.72]) {
@@ -129,17 +121,17 @@ function capsule(ctx: Ctx, x: number, y: number, r: number, rot: number, look: C
     ctx.ellipse(0, r * k * 0.55, r * Math.sqrt(1 - k * k) * 1.02 + r * 0.25, EQ * 0.8, 0, 0.15, Math.PI - 0.15);
     ctx.stroke();
   }
-  ctx.fillStyle = rgba('#ffffff', look.glow ? 0.55 : 0.35);
+  ctx.fillStyle = rgba('#ffffff', 0.35);
   ctx.beginPath();
   ctx.ellipse(-r * 0.55, r * 0.42, r * 0.09, r * 0.26, 0.6, 0, TAU);
   ctx.fill();
   ctx.restore();
   ctx.strokeStyle = INK;
   ctx.lineWidth = CARD_LINE * 0.9;
-  ctx.stroke(new Path2D(pathOf(bottom)));
+  ctx.stroke(bottom);
   // the glass dome: a faint tint, a fresnel rim, the window's reflection and a hot specular
   ctx.save();
-  ctx.clip(new Path2D(pathOf(dome)));
+  ctx.clip(dome);
   const dg = ctx.createRadialGradient(-r * 0.1, -r * 0.2, r * 0.3, 0, -r * 0.1, r);
   dg.addColorStop(0, rgba('#bfe0ff', 0.04));
   dg.addColorStop(0.75, rgba('#bfe0ff', 0.12));
@@ -166,7 +158,7 @@ function capsule(ctx: Ctx, x: number, y: number, r: number, rot: number, look: C
   ctx.arc(0, 0, r, Math.PI, TAU);
   ctx.stroke();
   // the seam: the shell's lip, lit on its top edge
-  ctx.strokeStyle = look.glow ? '#cfeeff' : mix(look.shell, '#ffffff', 0.5);
+  ctx.strokeStyle = mix(look.shell, '#ffffff', 0.5);
   ctx.lineWidth = 2.6;
   ctx.beginPath();
   ctx.ellipse(0, 0, r - 0.5, EQ, 0, 0.02, Math.PI - 0.02);
@@ -183,7 +175,7 @@ function capsule(ctx: Ctx, x: number, y: number, r: number, rot: number, look: C
   ctx.restore();
 }
 
-/** A path function's outline as an SVG-free Path2D (so it can clip and fill more than once). */
+/** A path function's outline as a reusable Path2D (so it can clip, fill and stroke more than once). */
 function pathOf(fn: (p: P) => void): Path2D {
   const p = new Path2D();
   fn(p);
@@ -278,9 +270,9 @@ function rareCard(c: Ctx, r: number): void {
   // the name bar and the text lines
   c.fillStyle = '#fff1d6';
   c.fillRect(wx, wy + wh + 4, ww, ch * 0.3);
-  c.fillStyle = rgba('#5a3a1a', 0.75);
+  c.fillStyle = rgba('#2a1a40', 0.9);
   c.fillRect(-cw * 0.3, wy + wh + 9, cw * 0.6, 2.4);
-  c.fillStyle = rgba('#5a3a1a', 0.45);
+  c.fillStyle = rgba('#2a2a50', 0.7);
   c.fillRect(-cw * 0.26, wy + wh + 15, cw * 0.52, 1.6);
   c.fillRect(-cw * 0.2, wy + wh + 20, cw * 0.4, 1.6);
   c.restore();
@@ -307,10 +299,9 @@ function cabinet(ctx: Ctx, r: R): void {
     }
   }
   // the panel's seams and the back corner where it meets the side glass
-  ctx.strokeStyle = rgba('#000000', 0.5);
-  ctx.lineWidth = 2;
   for (const x of [70, 150, 420, 490]) {
     ctx.strokeStyle = rgba('#000000', 0.6);
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, HEAP);
@@ -322,7 +313,6 @@ function cabinet(ctx: Ctx, r: R): void {
     ctx.moveTo(x + (x < CAP.x ? 1.5 : -1.5), 30);
     ctx.lineTo(x + (x < CAP.x ? 1.5 : -1.5), HEAP);
     ctx.stroke();
-    ctx.lineWidth = 2;
   }
   // the capsule's reflection in the back panel's gloss, soft
   glowAt(ctx, CAP.x + 18, CAP.y - 30, 120, '#2a6aff', 0.1);
@@ -423,7 +413,7 @@ function grille(ctx: Ctx, x: number, y: number, w: number, h: number): void {
       c.arc(sx, sy, 2, 0, TAU);
       c.fill();
     }
-  }, { a: 1.6, rim: 1, rimW: 2, shadeK: 1, also: [{ ...ARCADE, a: 0.8 }] });
+  }, { a: 1.9, rim: 1, rimW: 2.5, shadeK: 1, also: [{ ...ARCADE, a: 0.9 }] });
 }
 
 /** The header's pink neon strip across the cabinet's top, under the gantry: its glow on the back panel, the tube with
@@ -483,7 +473,7 @@ const PLUSH: Plush[] = [
   { kind: 'tomato', x: 106, y: 206, s: 52, rot: 0.2 },
   { kind: 'mushroom', x: 466, y: 204, s: 56, rot: -0.15 },
   // the near heap (open under the capsule, where its light pools), low, clear of the two capsules
-  { kind: 'slice', x: 40, y: 276, s: 64, rot: -0.35 },
+  { kind: 'slice', x: 34, y: 282, s: 54, rot: -0.35 },
   { kind: 'slice', x: 214, y: 288, s: 56, rot: 0.2 },
   { kind: 'dough', x: 354, y: 288, s: 50, rot: 0.1 },
   { kind: 'pepper', x: 98, y: 286, s: 52, rot: 0.25 },
@@ -547,7 +537,7 @@ function plush(ctx: Ctx, o: Plush): void {
     c.translate(x, y);
     c.rotate(rot);
     solid(c, shape, { x: -s * 0.55, y: -s * 0.55, w: s * 1.1, h: s * 1.1 }, 'plush', PLUSH_COL[o.kind], { line: CARD_LINE * 0.55, ink: mix(PLUSH_COL[o.kind], INK, 0.75) });
-    // the toy's details: the slice's crust and pepperoni, the mushroom's cap, the tomato's stalk, the olive's hole
+    // the toy's details: the slice's crust and pepperoni, the mushroom's cap, the tomato's and the pepper's stalks, the olive's hole
     if (o.kind === 'slice') {
       solid(c, (p) => {
         p.moveTo(-s * 0.52, -s * 0.32);
@@ -580,7 +570,6 @@ function plush(ctx: Ctx, o: Plush): void {
       c.ellipse(s * 0.18, -s * 0.12, s * 0.1, s * 0.07, 0, 0, TAU);
       c.fill();
     }
-    // a seam of stitches and its face
     // the seams, stitched: a sunk line with its stitches across it, and the fabric's soft fold beside it
     for (const [x0, y0, x1, y1, qx, qy] of [[-s * 0.34, s * 0.22, s * 0.34, s * 0.22, 0, s * 0.34], [-s * 0.3, -s * 0.24, -s * 0.36, s * 0.16, -s * 0.44, -s * 0.04]] as const) {
       c.strokeStyle = rgba('#000000', 0.3);
@@ -658,7 +647,7 @@ function heap(ctx: Ctx, r: R): void {
   // arcade in front and rimmed blue on the side facing the rare one
   for (const o of SPARES) {
     L.contact(ctx, o.x, o.y + o.r * 0.82, o.r * 1.1, 10, 1);
-    L.lit(ctx, { x: o.x - o.r - 10, y: o.y - o.r - 10, w: o.r * 2 + 20, h: o.r * 2 + 20 }, (c) => capsule(c, o.x, o.y, o.r, o.rot, { shell: o.shell, glow: false, inside: (cc, rr) => trinket(cc, rr, o.toy) }), { a: 1.35, rim: 1, rimW: 3.5, shadeK: 1, also: [{ ...ARCADE, a: 1.1 }] });
+    L.lit(ctx, { x: o.x - o.r - 10, y: o.y - o.r - 10, w: o.r * 2 + 20, h: o.r * 2 + 20 }, (c) => capsule(c, o.x, o.y, o.r, o.rot, { shell: o.shell, inside: (cc, rr) => trinket(cc, rr, o.toy) }), { a: 1.35, rim: 1, rimW: 3.5, shadeK: 1, also: [{ ...ARCADE, a: 1.1 }] });
     // the plastic's own colour glowing back, and a hard window glint on the dome
     glowAt(ctx, o.x, o.y + o.r * 0.3, o.r * 0.9, o.shell, 0.16);
     twinkle(ctx, o.x - o.r * 0.38, o.y - o.r * 0.55, 8, 0.85);
@@ -974,6 +963,7 @@ function backProng(c: Ctx, r: number): void {
 /** The claw's hub: a ribbed chrome drum on the cable, its collar over the prongs' roots. */
 function hub(ctx: Ctx): void {
   const { x, y } = HUB;
+  ctx.save();
   // the cable, up to the trolley
   ctx.strokeStyle = '#1a1c26';
   ctx.lineWidth = 4;
@@ -1002,6 +992,7 @@ function hub(ctx: Ctx): void {
   ctx.lineTo(x + 27, y + 15);
   ctx.stroke();
   solid(ctx, (p) => p.ellipse(x, y + 22, 36, 11, 0, 0, TAU), { x: x - 36, y: y + 11, w: 72, h: 22 }, 'chrome', '#d4dcea', { line: CARD_LINE * 0.8, ink: INK });
+  ctx.restore();
 }
 
 /** The claw with the rare capsule in its grip: the capsule, the two side prongs pressing into it at the equator (the
@@ -1216,7 +1207,10 @@ function heroCapsule(ctx: Ctx): void {
   }
   og.putImageData(img, 0, 0);
   ctx.drawImage(out, CAP.x - R0 - 2, CAP.y - R0 - 2, side, side);
-  // a fine dark edge round the shell's foot and the dome's top, and a few hairline scuffs on the glass
+  // let the two scratch canvases' backing stores go now, not at the next collection
+  ig.canvas.width = 0;
+  out.width = 0;
+  // a fine dark edge round the shell's foot and the dome's top, and a few hairline scuffs on the glass and the shell
   ctx.save();
   ctx.translate(CAP.x, CAP.y);
   ctx.rotate(CAP.rot);
@@ -1366,10 +1360,10 @@ registerCardScene(
           // sparkles burst off it
           for (let i = 0; i < 8; i++) {
             const a = (i / 8) * TAU + 0.3;
-            const v = Math.max(0, Math.min(1, (u - 0.08 - (i % 3) * 0.04) / 0.6));
-            if (v <= 0 || v >= 1) continue;
-            const d = CAP.r + 8 + v * 100;
-            twinkle(ctx, cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, 18 - v * 6, bump(v, 0.25), v * 2);
+            const sv = Math.max(0, Math.min(1, (u - 0.08 - (i % 3) * 0.04) / 0.6));
+            if (sv <= 0 || sv >= 1) continue;
+            const d = CAP.r + 8 + sv * 100;
+            twinkle(ctx, cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, 18 - sv * 6, bump(sv, 0.25), sv * 2);
           }
         },
       };
