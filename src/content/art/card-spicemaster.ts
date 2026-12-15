@@ -43,10 +43,10 @@ const MOON = { x: 70, y: 30, col: '#8aa8ff', a: 0.45, reach: 520, rim: 0.7, rimW
 
 /** The footprints, oldest (nearest us) first: where each sits, its size across, which foot. */
 const PRINTS: { x: number; y: number; s: number; flip: boolean }[] = [
-  { x: 88, y: 270, s: 108, flip: false },
-  { x: 164, y: 258, s: 92, flip: true },
-  { x: 220, y: 244, s: 76, flip: false },
-  { x: 270, y: 234, s: 62, flip: true },
+  { x: 84, y: 262, s: 108, flip: false },
+  { x: 166, y: 252, s: 92, flip: true },
+  { x: 228, y: 240, s: 76, flip: false },
+  { x: 282, y: 230, s: 62, flip: true },
 ];
 /** The way the toes point: up the trail and away from us, steeper than the trail itself so each print reads as a
  *  foot at card size (heel near us, toes towards the chilli). */
@@ -662,7 +662,7 @@ function print(ctx: Ctx, r: R, x: number, y: number, s: number, flip: boolean, h
     ctx.fill();
     ctx.restore();
   };
-  ring(1.3, 3, '#d0aa5a', 0.5);
+  ring(1.34, 3.4, '#e0bc6a', 0.62);
   ring(1.2, 2.2, '#9a7034', 0.55);
   ring(1.1, 1.4, '#3a200c', 0.85);
   // flattened stalks fanned out from the print in the singed ring
@@ -711,7 +711,7 @@ function print(ctx: Ctx, r: R, x: number, y: number, s: number, flip: boolean, h
   }
   ctx.stroke();
   ctx.restore();
-  const emberA = 0.35 + heat * 0.4;
+  const emberA = 0.45 + heat * 0.45;
   for (const [ex, ey, er] of [[0, s * 0.36, s * 0.12], [s * 0.02, -s * 0.08, s * 0.14]] as const) {
     const g = ctx.createRadialGradient(ex, ey, 0, ex, ey, er);
     g.addColorStop(0, rgba('#e0501a', emberA));
@@ -847,11 +847,11 @@ registerCardScene(
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
             // (its near half only: the far half is behind the chilli)
-            const rx = 150 + v * 200;
-            const ry = 12 + v * 50;
-            const fade = 1 - v * v;
+            const rx = 150 + v * 140;
+            const ry = 12 + v * 40;
+            const fade = (1 - v) ** 1.5;
             ctx.beginPath();
-            ctx.ellipse(RING.x, RING.y, rx, ry, 0, 0, Math.PI);
+            ctx.ellipse(RING.x, RING.y - 4, rx, ry, 0, 0, Math.PI);
             ctx.strokeStyle = rgba('#ff5a14', 0.7 * fade);
             ctx.lineWidth = 14 * (1 - v) + 4;
             ctx.stroke();
