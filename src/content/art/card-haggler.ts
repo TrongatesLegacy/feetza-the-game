@@ -804,7 +804,8 @@ const panBox = (side: -1 | 1) => {
 const HOP_BOX = (() => {
   const [x0, y0] = hopAt(0.1);
   const [x1, y1] = hopAt(HOP_REST);
-  return { x: Math.min(x0, x1) - 50, y: Math.min(y0, y1) - 50, w: Math.abs(x1 - x0) + 100, h: Math.abs(y1 - y0) + 100 };
+  // the coin's glow (radius 40) round both ends of its streak
+  return { x: Math.min(x0, x1) - 42, y: Math.min(y0, y1) - 42, w: Math.abs(x1 - x0) + 84, h: Math.abs(y1 - y0) + 84 };
 })();
 
 export const HAGGLER_CARD: CardSceneSpec = {

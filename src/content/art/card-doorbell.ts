@@ -771,7 +771,8 @@ function night(ctx: Ctx, r: R): void {
   ctx.stroke();
 }
 
-const SHADOW_BOX = { x: SH.x - 125, y: 0, w: 250, h: SILL };
+/** The shadow's sprite: its 152-unit canvas and penumbra, with room for the beat's 8% growth about its toes. */
+const SHADOW_BOX = { x: SH.x - 95, y: 0, w: 190, h: SILL };
 
 export const DOORBELL_CARD: CardSceneSpec = {
   id: 'doorbell',
