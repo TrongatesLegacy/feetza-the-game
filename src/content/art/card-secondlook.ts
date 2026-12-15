@@ -1,19 +1,20 @@
-// Second Look's card (Rare: a still and one idle beat; the gate's SL1, the double take, with the pilot's re-check: a
-// lamp-lit path at dusk, the mimic's opening eye glowing as the payoff, no feet; painted in Rare batch 13, 2026-12-15).
-// The card brings a missed wave event back once: look again. A park bench on an autumn path at dusk that is really a
-// chest (an oak chest with a slatted seat for its lid, a slatted back and cast-iron ends, a brass plaque); its seat has
-// lifted a crack, and out of the dark under it a big eye has opened and is looking straight at us, a row of teeth along
-// the lid's edge, the mimic's green light spilling over the fallen leaves. Every few seconds it blinks: the eye shuts,
-// the light dies, and it opens again, wider (the second look).
+// Second Look's card (Rare: a still and one idle beat; the gate's SL1, the double take, with the pilot's re-check: the
+// mimic's opening eye glowing as the payoff, no feet; painted in Rare batch 13, 2026-12-15). The card brings a missed
+// wave event back once: look again. A park bench on an autumn path at dusk that is really a chest (an oak chest with a
+// slatted seat for its lid, a slatted back and cast-iron ends); its seat has lifted, and in the dark mouth under it a
+// big eye has opened and is looking straight at us between the fangs on the lid's lip and the rim, the mimic's green
+// light spilling over the leaves drifted against it. Every few seconds it blinks: the lid comes down, the light dims,
+// and it opens again, wider (the second look).
 //
-// Lit with the kit's lighting pass (keyLight): the eye and the glow out of the crack are the one light, an eerie lime
-// green; the park falls away from it into a violet dusk, the last of the sky a cool fill from above. The bench-chest and
-// the leaf-strewn path are traced pixel by pixel as one scene of rounded boxes (planks with grain and gaps, iron straps
-// with rivets, the lid hinged up at the back), lit by the crack's light with soft shadows and occlusion, the dusk's cool
-// fill on the tops, a rim from the sky behind.
+// Lit with the kit's lighting pass (keyLight): the eye and the mouth are the one light, an eerie lime green; the park
+// falls away from it into a violet dusk, a far park lamp only a cool speck. The bench-chest and the leaf-strewn path are
+// traced pixel by pixel as one scene of rounded boxes (planks with grain, knots, bevels and nails, iron straps with
+// rivets, the lid hinged up at the back), lit by the mouth's light with soft shadows, occlusion and a contact pocket,
+// the dusk's fill from above, the afterglow a cool edge from behind, the leaves' warm bounce up the planks.
 //
-// Far to near: the dusk and the park's trees, the bench-chest and the path (traced), the maw's glow, the eye and the
-// teeth (all still). Live: the blink and the second look (top).
+// Far to near: the dusk, the bare oaks and the lamp, the bench-chest and the path (traced), the mouth's glow, the eye,
+// the fangs, a few falling leaves (all still). Live: the blink and the second look, the fangs and the glow drawn back
+// over the eye (top).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
@@ -95,10 +96,10 @@ const LIFT = 0.3;
 const CL = Math.cos(LIFT);
 const SL = Math.sin(LIFT);
 
-const MAT = { m: 0 };
-const SIDES = [-1, 1];
 /** Materials: 1 the body's planks, 2 an iron strap, 3 the lid's slats, 4 the back's slats, 5 the iron ends, 6 the path,
  *  7 the maw (the chest's inside, glowing). */
+const MAT = { m: 0 };
+const SIDES = [-1, 1];
 
 function sdBox(x: number, y: number, z: number, bx: number, by: number, bz: number, r: number): number {
   const qx = Math.abs(x) - bx + r;
@@ -167,7 +168,7 @@ function scene(x: number, y: number, z: number): number {
     const by = y - (BH + 1.05) * 0.5;
     const back = sdBox(ex, by, z - BD - 0.08 - (y - BH) * 0.14 * (y > BH ? 1 : 0), 0.07, (BH + 1.05) * 0.5, 0.06, 0.03);
     const arm = sdBox(ex, y - 1.5, z - 0.02, 0.08, 0.05, BD + 0.14, 0.04);
-    const curl = Math.abs(Math.hypot(ex * 0.0 + (z + BD + 0.1), y - 1.42) - 0.09) - 0.035;
+    const curl = Math.abs(Math.hypot(z + BD + 0.1, y - 1.42) - 0.09) - 0.035;
     const curlD = Math.max(curl, Math.abs(ex) - 0.07);
     const rail = sdBox(ex, y - 0.16, z, 0.05, 0.05, BD + 0.06, 0.02);
     const e = Math.min(front, back, arm, curlD, rail);
@@ -312,19 +313,12 @@ function traceAt(sx: number, sy: number, out: RGB): number {
     k = sat(k + 0.35 * smooth(0.06, 0.1, f) * smooth(0.16, 0.1, f) - 0.25 * smooth(0.86, 0.92, f) * smooth(0.95, 0.92, f));
     alb = [OAK[1][0] + (OAK[0][0] - OAK[1][0]) * k, OAK[1][1] + (OAK[0][1] - OAK[1][1]) * k, OAK[1][2] + (OAK[0][2] - OAK[1][2]) * k];
     alb = [alb[0] * (0.12 + 0.88 * gap), alb[1] * (0.12 + 0.88 * gap), alb[2] * (0.12 + 0.88 * gap)];
-    // (a nail head either side of each strap, a plank's width apart)
-    if (m === 1 && f > 0.35 && f < 0.65) {
-      const sxn = Math.min(Math.abs(Math.abs(p[0]) - 1.12), Math.abs(p[0]));
-      if (Math.abs(sxn - 0.15) < 0.022 && Math.abs(f - 0.5) < 0.1) {
-        alb = [40, 36, 40];
-        ks = 1.4;
-        pw = 50;
-      }
-    }
-    if (ks < 1) {
-      ks = 0.25;
-      pw = 20;
-    }
+    // (a nail head either side of each strap, in the middle of each plank)
+    const sxn = Math.min(Math.abs(Math.abs(p[0]) - 1.12), Math.abs(p[0]));
+    const nail = m === 1 && Math.abs(sxn - 0.15) < 0.022 && Math.abs(f - 0.5) < 0.1;
+    if (nail) alb = [40, 36, 40];
+    ks = nail ? 1.4 : 0.25;
+    pw = nail ? 50 : 20;
   } else if (m === 2 || m === 5) {
     // iron: dark, a little rust, rivets on the straps
     const rust = fbm(p[0] * 9 + p[2] * 4, p[1] * 9) * 0.35;
@@ -373,7 +367,7 @@ function traceAt(sx: number, sy: number, out: RGB): number {
   // the dusk's fill from above and its rim from behind
   const ao = occlusion(p, n);
   const sky = (0.5 + 0.5 * n[1]) * ao;
-  const rim = Math.max(0, -dot(n, v) * 0 + n[2] * 0.6 + n[1] * 0.4) * (1 - Math.max(0, dot(n, v))) ** 2 * ao;
+  const rim = Math.max(0, n[2] * 0.6 + n[1] * 0.4) * (1 - Math.max(0, dot(n, v))) ** 2 * ao;
   // the afterglow behind, high on the left: a cool edge on the bench's back, its ends and the lid's top
   const cool = Math.max(0, dot(n, DUSK_L)) * ao * 0.6;
   const cspec = Math.max(0, dot(n, norm3([DUSK_L[0] + v[0], DUSK_L[1] + v[1], DUSK_L[2] + v[2]]))) ** pw * ks * 0.6 * ao;
@@ -485,12 +479,14 @@ function dusk(ctx: Ctx): void {
     ctx.fillStyle = rgba('#e8e4ff', 0.2 + hash(i, 5) * 0.5);
     ctx.fillRect(hash(i, 3) * W, hash(i, 4) * HORIZON * 0.5, 1, 1);
   }
+  ctx.save();
   ctx.lineCap = 'round';
   for (const t of TREES) {
     const col = t.far ? '#3a2448' : '#120a18';
     const leaf = t.far ? '#6a3448' : '#5a2014';
     limb(ctx, t.x, t.base, -Math.PI / 2 + (hash(t.x, 1) - 0.5) * 0.15, t.len, t.w, t.depth, t.x | 0, col, leaf);
   }
+  ctx.restore();
   // a park lamp far down the path, its glass dim and cool
   const lx = 478;
   const lb = HORIZON + 14;
@@ -528,10 +524,9 @@ const HAZE_HEX = `#${HAZE.map((v) => v.toString(16).padStart(2, '0')).join('')}`
 /** The crack on screen: its front edge's middle, under the lid's lip. */
 const LIP = proj(lidWorld(0.02, 0, -2 * BD - 0.06));
 const RIMTOP = proj([0.02, BH, -BD]);
-const EYE = { x: (LIP[0] + RIMTOP[0]) / 2, y: (LIP[1] + RIMTOP[1]) / 2 + 2, rx: 78, ry: 0 };
-EYE.ry = Math.max(23, (RIMTOP[1] - LIP[1]) * 0.66);
+const EYE = { x: (LIP[0] + RIMTOP[0]) / 2, y: (LIP[1] + RIMTOP[1]) / 2 + 2, rx: 78, ry: Math.max(23, (RIMTOP[1] - LIP[1]) * 0.66) };
 
-/** The almond of the eye at (x, y), half-width rx, its lids' curves reaching ry*2 above and below. */
+/** The almond of the eye at (x, y), half-width rx, its lids' curves bowing about ry*1.1 above and ry*0.9 below. */
 function almond(ctx: Ctx, x: number, y: number, rx: number, ry: number): void {
   ctx.beginPath();
   ctx.moveTo(x - rx, y + ry * 0.1);
@@ -825,7 +820,12 @@ registerCardScene(
             ctx.fillRect(EYE.x - 150, EYE.y - 150, 300, 300);
             ctx.restore();
           }
-          if (shut > 0.01 || wide > 0.01) eye(ctx, 1 + wide * 0.45, shut, wide);
+          if (shut > 0.01 || wide > 0.01) {
+            // (the eye over the still's, then the fangs and the glow back over it, as in the still)
+            eye(ctx, 1 + wide * 0.45, shut, wide);
+            teeth(ctx);
+            glowAt(ctx, EYE.x, EYE.y, 70, '#c8ff70', 0.22 * (1 - shut), 0.6);
+          }
           if (wide > 0.01) {
             glowFast(ctx, EYE.x, EYE.y, 130, '#b8ff50', 0.4 * wide);
             glowFast(ctx, EYE.x - 120, EYE.y, 60, '#e8ffb0', 0.25 * wide);
