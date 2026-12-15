@@ -1051,7 +1051,8 @@ function shelf(ctx: Ctx, r: R): void {
   const foot = pt(CARD.x, BOARD.y, CARD.z - 0.02);
   L.contact(ctx, foot[0], foot[1] + 2, (CARD_U[0] - CARD_O[0]) * 0.56, 5, 1);
   // the card mirrored in the board's varnish, broken by its grain, fading out towards us
-  const face = FACE.v ?? (FACE.v = cardFace());
+  const face = cardFace();
+  try {
   {
     const top = [pt(SIDE.x, BOARD.y, BOARD.z0), pt(BOARD.x1, BOARD.y, BOARD.z0), pt(BOARD.x1, BOARD.y, BOARD.z1), pt(SIDE.x, BOARD.y, BOARD.z1)];
     const ro = pt(CARD.x - CARD.w / 2, BOARD.y - CARD.h * 0.5, CARD.z + CARD.lean * 0.5);
@@ -1212,11 +1213,11 @@ function shelf(ctx: Ctx, r: R): void {
     else ctx.moveTo(xx, yy);
   }
   ctx.stroke();
-  void r;
+  } finally {
+    face.width = face.height = 0;
+  }
 }
 
-/** The card's face, painted once per paint (a scratch canvas, let go with the paint). */
-const FACE: { v: HTMLCanvasElement | null } = { v: null };
 
 /** The sprite's box: the board from the slot to its end, the runner, the card and its ghosts, the quiver. */
 const SHELF_BOX = (() => {
@@ -1251,11 +1252,7 @@ export const EXTRASHELF_CARD: CardSceneSpec = {
       id: 'shelf',
       motion: 'sprite',
       box: SHELF_BOX,
-      draw: (ctx, r) => {
-        shelf(ctx, r);
-        if (FACE.v) FACE.v.width = FACE.v.height = 0;
-        FACE.v = null;
-      },
+      draw: (ctx, r) => shelf(ctx, r),
     },
     { id: 'fx', motion: 'top', draw() {} },
   ],
@@ -1304,9 +1301,11 @@ registerCardScene(
             for (let i = 0; i < 12; i++) {
               const x = s[0] + 4 + v * (18 + (i % 4) * 10) + Math.sin(i * 2.3) * 6 * v;
               const y = s[1] - 6 + Math.cos(i * 1.7) * 10 * v + v * v * (14 + i * 3);
-              ctx.fillStyle = rgba(i % 3 ? '#ffe8c8' : '#bfe0ff', 0.75 * (1 - v));
+              ctx.fillStyle = i % 3 ? '#ffe8c8' : '#bfe0ff';
+              ctx.globalAlpha = 0.75 * (1 - v);
               ctx.fillRect(x, y, 2, 2);
             }
+            ctx.globalAlpha = 1;
           }
         },
       };

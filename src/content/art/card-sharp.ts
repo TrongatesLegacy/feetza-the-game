@@ -36,6 +36,8 @@ const BITE_A = -0.2;
 const BITE: [number, number] = [WH.x + WH.dx + Math.cos(BITE_A) * WH.r, WH.y + WH.dy + Math.sin(BITE_A) * WH.r];
 /** The cutter's blade: its centre, radius and the squash of its face (seen a little from the side). */
 const BL = { x: BITE[0] + 70, y: BITE[1] - 14, r: 72, sx: 0.9 };
+/** Where the bite is on the blade's edge: its angle about the blade's centre (in the blade's unsquashed frame). */
+const BITE_ON_BLADE = Math.atan2(BITE[1] - BL.y, (BITE[0] - BL.x) / BL.sx);
 /** The cobbles' top edge (the kerb's line) and the trough's top. */
 const KERB = 238;
 const TROUGH = 230;
@@ -540,7 +542,7 @@ function blade(ctx: Ctx): void {
   const d = img.data;
   const SS = 2;
   // where the bite is on the blade's edge (its angle about the blade's centre)
-  const biteA = Math.atan2(BITE[1] - BL.y, (BITE[0] - BL.x) / BL.sx);
+  const biteA = BITE_ON_BLADE;
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
       let ar = 0;
@@ -645,7 +647,7 @@ function blade(ctx: Ctx): void {
   // the edge's glints: it's sharp now
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const bA = Math.atan2(BITE[1] - BL.y, (BITE[0] - BL.x) / BL.sx);
+  const bA = BITE_ON_BLADE;
   for (const [a, s] of [[bA + 0.08, 26], [bA + 1.5, 12], [bA + 2.6, 8]] as const) twinkle(ctx, BL.x + Math.cos(a) * R0 * BL.sx, BL.y + Math.sin(a) * R0, s, 0.95, 0.2, '#fffaf0');
   ctx.restore();
 }
@@ -790,7 +792,7 @@ function world(ctx: Ctx, r: R): void {
 
 /** The bite: a thin white-hot line along the blade's edge where the stone takes it, and a star on it. */
 function bite(ctx: Ctx): void {
-  const bA = Math.atan2(BITE[1] - BL.y, (BITE[0] - BL.x) / BL.sx);
+  const bA = BITE_ON_BLADE;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
@@ -847,7 +849,8 @@ registerCardScene(
             if (t <= 0 || t >= 1) continue;
             const [xa, ya] = sparkAt(s.a, s.v, Math.max(0, t - 0.12));
             const [xb, yb] = sparkAt(s.a, s.v, t);
-            ctx.strokeStyle = rgba(t < 0.4 ? '#fffbe8' : '#ffc060', 0.9 * (1 - t));
+            ctx.strokeStyle = t < 0.4 ? '#fffbe8' : '#ffc060';
+            ctx.globalAlpha = 0.9 * (1 - t);
             ctx.lineWidth = 2.2 * (1 - t) + 0.6;
             ctx.beginPath();
             ctx.moveTo(xa, ya);
@@ -858,8 +861,7 @@ registerCardScene(
           // a glint runs round the blade's edge from the bite, over the top, to a star: sharp
           const g = Math.max(0, Math.min(1, (u - 0.25) / 0.55));
           if (g > 0 && g < 1) {
-            const biteA = Math.atan2(BITE[1] - BL.y, (BITE[0] - BL.x) / BL.sx);
-            const a = biteA + g * (-Math.PI * 0.5 - biteA - 0.4 + Math.PI * 0.3);
+            const a = BITE_ON_BLADE + g * (-Math.PI * 0.2 - BITE_ON_BLADE - 0.4);
             const x = BL.x + Math.cos(a) * BL.r * BL.sx;
             const y = BL.y + Math.sin(a) * BL.r;
             glowFast(ctx, x, y, 22, '#fff6dc', 0.7);
