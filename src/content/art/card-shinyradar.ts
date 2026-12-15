@@ -328,8 +328,7 @@ function sky(ctx: Ctx): void {
   glowAt(ctx, 120, HY + 6, 180, '#d06048', 0.25, 0.25);
 }
 
-/** The hedgerow along the field's far edge: a dark line of hedge and two trees against the sunset, an oak and a thorn;
- *  a gate. */
+/** The hedgerow along the field's far edge: a dark line of hedge and two trees against the sunset, an oak and a thorn. */
 function hedgerow(ctx: Ctx): void {
   ctx.fillStyle = '#0c0a1a';
   ctx.beginPath();
@@ -344,7 +343,10 @@ function hedgerow(ctx: Ctx): void {
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * TAU;
     const r = 22 + vnoise(i, 3) * 9;
-    ctx.ellipse(86 + Math.cos(a) * r * 0.9, HY - 52 + Math.sin(a) * r * 0.55, 12, 10, 0, 0, TAU);
+    const ex = 86 + Math.cos(a) * r * 0.9;
+    const ey = HY - 52 + Math.sin(a) * r * 0.55;
+    ctx.moveTo(ex + 12, ey);
+    ctx.ellipse(ex, ey, 12, 10, 0, 0, TAU);
   }
   ctx.fill();
   // a thin thorn tree further right
@@ -370,8 +372,8 @@ function hedgerow(ctx: Ctx): void {
 
 // ——— the toes ———
 
-/** The shiny foot's own light: white-gold from inside, warm gold in its shade, a hot rim. */
-// (in the foot's own frame: it is drawn turned over, so its lower right is the picture's upper left)
+/** The shiny foot's own light: white-gold from inside, warm gold in its shade, a hot rim (in the foot's own frame: it
+ *  is drawn turned over, so its lower right is the picture's upper left). */
 const SHINY: FootLight = {
   key: { from: [0.6, 0.75], lit: '#fff6d4', shade: '#7a4a14' },
   wash: '#ffd870',
@@ -405,9 +407,7 @@ const GLINTS: [number, number, number][] = (
  *  golden; the soil heaped round their base, the shine sweeping across them. */
 function toes(ctx: Ctx): void {
   const f = litFoot('bob', pose({ curl: -0.55, wiggle: [0.8, -0.5, 0.55, -0.5, 0.75] }), TOES.w, { leg: 40, light: SHINY });
-  // how much of it shows above the soil (card units, from the tips down)
-  const show = SHOW;
-  const tipY = TOES.y - show + 6;
+  const tipY = TOES.y - SHOW + 6;
   // drawn on its own so its shading stays on the gold
   const k = Math.min(2, pxPerUnit(ctx));
   const ox = TOES.x - TOES.w;
@@ -451,7 +451,7 @@ function toes(ctx: Ctx): void {
   sg.addColorStop(0.5, rgba('#fffbe8', 0.45));
   sg.addColorStop(0.62, rgba('#ffffff', 0));
   fg.fillStyle = sg;
-  fg.fillRect(ox, tipY - 20, TOES.w * 2, show + 30);
+  fg.fillRect(ox, tipY - 20, TOES.w * 2, SHOW + 30);
   // a hot rim round the little toes' upper left edges, to stand them off the soil
   for (const [x, y, r] of [
     [TOES.x + 30, TOES.y - 26, 15],
@@ -471,7 +471,7 @@ function toes(ctx: Ctx): void {
     fg.fill();
   }
   fg.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(cv, ox, 0, TOES.w * 2, TOES.y + 2);
+  ctx.drawImage(cv, ox, 0, cv.width / k, cv.height / k);
   cv.width = cv.height = 0;
   // the earth heaved up round their base: a ragged lip of broken soil, clods piled highest in the middle, their tops
   // lit gold by the toes over them, their faces towards us dark, a few crumbs rolling down
@@ -733,6 +733,9 @@ function detector(ctx: Ctx): void {
   ctx.restore();
 }
 
+/** The rings' height in the world, just over the soil. */
+const RING_Y = HC - 0.04;
+
 /** The beep ring in the still: a pale green ring on the soil round the coil, as its signal runs out to the toes. */
 function ringOnSoil(ctx: Ctx, r: number, a: number, col = '#9affc0'): void {
   ctx.save();
@@ -741,7 +744,10 @@ function ringOnSoil(ctx: Ctx, r: number, a: number, col = '#9affc0'): void {
   ctx.beginPath();
   for (let i = 0; i <= 56; i++) {
     const t = (i / 56) * TAU;
-    const [x, y] = proj(COIL.x + Math.cos(t) * r, HC - 0.04, COIL.z + Math.sin(t) * r);
+    // (proj inlined: this runs every frame of the beat)
+    const z = COIL.z + Math.sin(t) * r;
+    const x = CX + (FL * (COIL.x + Math.cos(t) * r)) / z;
+    const y = HY + (FL * RING_Y) / z;
     if (i) ctx.lineTo(x, y);
     else ctx.moveTo(x, y);
   }
@@ -754,7 +760,7 @@ function world(ctx: Ctx): void {
   hedgerow(ctx);
   field(ctx);
   // the sparkle's warm bounce over the near soil
-  glowAt(ctx, TOES.x - 20, TOES.y + 50, 200, '#ff9a30', 0.2);
+  glowAt(ctx, TOES.x - 20, TOES.y + 56, 220, '#ff9a30', 0.27);
   ringOnSoil(ctx, COIL.r * 1.55, 0.35);
   ringOnSoil(ctx, COIL.r * 2.2, 0.18);
   shafts(ctx);
