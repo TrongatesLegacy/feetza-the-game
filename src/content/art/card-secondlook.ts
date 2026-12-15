@@ -1,0 +1,835 @@
+// Second Look's card (Rare: a still and one idle beat; the gate's SL1, the double take, with the pilot's re-check: a
+// lamp-lit path at dusk, the mimic's opening eye glowing as the payoff, no feet; painted in Rare batch 13, 2026-12-15).
+// The card brings a missed wave event back once: look again. A park bench on an autumn path at dusk that is really a
+// chest (an oak chest with a slatted seat for its lid, a slatted back and cast-iron ends, a brass plaque); its seat has
+// lifted a crack, and out of the dark under it a big eye has opened and is looking straight at us, a row of teeth along
+// the lid's edge, the mimic's green light spilling over the fallen leaves. Every few seconds it blinks: the eye shuts,
+// the light dies, and it opens again, wider (the second look).
+//
+// Lit with the kit's lighting pass (keyLight): the eye and the glow out of the crack are the one light, an eerie lime
+// green; the park falls away from it into a violet dusk, the last of the sky a cool fill from above. The bench-chest and
+// the leaf-strewn path are traced pixel by pixel as one scene of rounded boxes (planks with grain and gaps, iron straps
+// with rivets, the lid hinged up at the back), lit by the crack's light with soft shadows and occlusion, the dusk's cool
+// fill on the tops, a rim from the sky behind.
+//
+// Far to near: the dusk and the park's trees, the bench-chest and the path (traced), the maw's glow, the eye and the
+// teeth (all still). Live: the blink and the second look (top).
+
+import { type CardSceneSpec } from '../../art/scene/card';
+import { keyLight } from '../../art/scene/keyLight';
+import { glowAt, glowFast } from '../../art/scene/kit';
+import { smooth } from '../../art/scene/paint';
+import { RARE_BUDGET, bump, rareLive } from '../../art/scene/rare';
+import { pxPerUnit } from '../../art/style/kit';
+import { type Ctx, makeCanvas, rgba } from '../../art/util';
+import { registerCardScene } from '../../game/cardArt';
+
+const W = 560;
+const H = 300;
+const TAU = Math.PI * 2;
+
+type V3 = [number, number, number];
+type RGB = [number, number, number];
+
+// ——— noise ———
+
+function hash(i: number, j: number): number {
+  let n = Math.imul(i, 374761393) + Math.imul(j, 668265263);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise(x: number, y: number): number {
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  const fx = x - i;
+  const fy = y - j;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const a = hash(i, j);
+  const b = hash(i + 1, j);
+  const c = hash(i, j + 1);
+  const d = hash(i + 1, j + 1);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+const fbm = (x: number, y: number): number => vnoise(x, y) * 0.5 + vnoise(x * 2.03 + 5, y * 2.03 + 1) * 0.3 + vnoise(x * 4.1 + 3, y * 4.1 + 7) * 0.2;
+const sat = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
+const hex = (h: string): RGB => {
+  const n = parseInt(h.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+const norm3 = (v: V3): V3 => {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const tone = (v: number): number => (v < 170 ? v : 255 - 85 * Math.exp(-(v - 170) / 85));
+
+// ——— the camera (world: x right, y up, z away; the path at y 0) ———
+
+const EYE_AT: V3 = [-3.3, 1.75, -5.4];
+const LOOK: V3 = [0.25, 0.78, 0];
+const FL = 660;
+const CX = 280;
+const CY = 160;
+const FWD = norm3([LOOK[0] - EYE_AT[0], LOOK[1] - EYE_AT[1], LOOK[2] - EYE_AT[2]]);
+const RIGHT = norm3(cross([0, 1, 0], FWD));
+const UP = cross(FWD, RIGHT);
+
+/** A world point on screen. */
+function proj(p: V3): [number, number] {
+  const d: V3 = [p[0] - EYE_AT[0], p[1] - EYE_AT[1], p[2] - EYE_AT[2]];
+  const z = dot(d, FWD);
+  return [CX + (FL * dot(d, RIGHT)) / z, CY - (FL * dot(d, UP)) / z];
+}
+
+// ——— the bench-chest ———
+
+/** The chest: its half-width, its depth's half, its height; the lid's thickness and how far it has lifted (radians,
+ *  hinged along the back's top edge). */
+const BW = 1.5;
+const BD = 0.66;
+const BH = 1.05;
+const LID_T = 0.13;
+const LIFT = 0.3;
+const CL = Math.cos(LIFT);
+const SL = Math.sin(LIFT);
+
+const MAT = { m: 0 };
+/** Materials: 1 the body's planks, 2 an iron strap, 3 the lid's slats, 4 the back's slats, 5 the iron ends, 6 the path,
+ *  7 the maw (the chest's inside, glowing). */
+
+function sdBox(x: number, y: number, z: number, bx: number, by: number, bz: number, r: number): number {
+  const qx = Math.abs(x) - bx + r;
+  const qy = Math.abs(y) - by + r;
+  const qz = Math.abs(z) - bz + r;
+  const ox = Math.max(qx, 0);
+  const oy = Math.max(qy, 0);
+  const oz = Math.max(qz, 0);
+  return Math.sqrt(ox * ox + oy * oy + oz * oz) + Math.min(Math.max(qx, qy, qz), 0) - r;
+}
+
+/** The lid in its own frame: the hinge at the back's top edge, turned up by LIFT. */
+function lidLocal(x: number, y: number, z: number): V3 {
+  const py = y - BH;
+  const pz = z - BD;
+  // rotate about the x axis (the front comes up)
+  const ly = py * CL + pz * SL;
+  const lz = -py * SL + pz * CL;
+  return [x, ly, lz];
+}
+
+/** A point of the lid (in its own frame) in the world. */
+function lidWorld(lx: number, ly: number, lz: number): V3 {
+  return [lx, BH + ly * CL - lz * SL, BD + ly * SL + lz * CL];
+}
+
+/** The scene's distance at a point, setting MAT to what's nearest. */
+function scene(x: number, y: number, z: number): number {
+  // the path, the leaves drifted up against the chest's foot
+  const fx = Math.max(Math.abs(x) - BW - 0.14, 0);
+  const fz = Math.max(Math.abs(z) - BD - 0.1, 0);
+  const drift = 0.08 * Math.exp(-Math.hypot(fx, fz) / 0.16) * (0.5 + 0.8 * vnoise(x * 4, z * 4));
+  let d = (y - drift) * 0.85;
+  MAT.m = 6;
+  // the body: a box hollowed at the top (the maw), its front's top a little below the lid
+  const box = sdBox(x, y - BH * 0.5, z, BW, BH * 0.5, BD, 0.04);
+  const hollow = -sdBox(x, y - BH, z, BW - 0.1, 0.5, BD - 0.1, 0.02);
+  const b = Math.max(box, hollow);
+  if (b < d) {
+    d = b;
+    // (iron straps round the body near each end and at the middle)
+    const strap = Math.min(Math.abs(Math.abs(x) - 1.12), Math.abs(x)) < 0.09;
+    MAT.m = hollow > box ? 7 : strap ? 2 : 1;
+  }
+  // the lid: the bench's seat, slats along it
+  const [lx, ly, lz] = lidLocal(x, y, z);
+  const lid = sdBox(lx, ly - LID_T * 0.5, lz + BD, BW + 0.05, LID_T * 0.5, BD + 0.06, 0.03);
+  if (lid < d) {
+    d = lid;
+    MAT.m = 3;
+  }
+  // the back: three slats on two iron posts, leaning back a little
+  const bz = z - BD - 0.06 - (y - BH) * 0.14;
+  for (let i = 0; i < 3; i++) {
+    const s = sdBox(x, y - (BH + 0.42 + i * 0.26), bz, BW, 0.09, 0.04, 0.025);
+    if (s < d) {
+      d = s;
+      MAT.m = 4;
+    }
+  }
+  // the cast-iron ends: a frame each side (a front leg, a tall back post carrying the back's slats, the arm across the
+  // top curling over at the front, a stretcher low down), the body's side showing between
+  for (const sx of [-1, 1]) {
+    const ex = x - sx * (BW + 0.07);
+    const front = sdBox(ex, y - 0.78, z + BD + 0.04, 0.07, 0.78, 0.07, 0.03);
+    const by = y - (BH + 1.05) * 0.5;
+    const back = sdBox(ex, by, z - BD - 0.08 - (y - BH) * 0.14 * (y > BH ? 1 : 0), 0.07, (BH + 1.05) * 0.5, 0.06, 0.03);
+    const arm = sdBox(ex, y - 1.5, z - 0.02, 0.08, 0.05, BD + 0.14, 0.04);
+    const curl = Math.abs(Math.hypot(ex * 0.0 + (z + BD + 0.1), y - 1.42) - 0.09) - 0.035;
+    const curlD = Math.max(curl, Math.abs(ex) - 0.07);
+    const rail = sdBox(ex, y - 0.16, z, 0.05, 0.05, BD + 0.06, 0.02);
+    const e = Math.min(front, back, arm, curlD, rail);
+    if (e < d) {
+      d = e;
+      MAT.m = 5;
+    }
+  }
+  return d;
+}
+
+// ——— the light ———
+
+/** The crack's light: the middle of the gap under the lid's front edge, a little out from it. */
+const GLOW_W: V3 = [0.05, BH + 0.16, -BD - 0.2];
+const GLOW_COL: RGB = [0.62, 1.0, 0.32];
+const SKY: RGB = [0.34, 0.31, 0.62];
+const RIM: RGB = [0.55, 0.5, 0.95];
+/** The afterglow's direction (behind and to the left, high). */
+const DUSK_L = norm3([-0.6, 0.7, 0.5]);
+/** The dusk's horizon: the far path fades into it. */
+const HAZE: RGB = [92, 58, 92];
+
+function shadowTo(p: V3, to: V3): number {
+  const dx = to[0] - p[0];
+  const dy = to[1] - p[1];
+  const dz = to[2] - p[2];
+  const len = Math.hypot(dx, dy, dz);
+  let t = 0.04;
+  let res = 1;
+  for (let i = 0; i < 28 && t < len - 0.05; i++) {
+    const h = scene(p[0] + (dx / len) * t, p[1] + (dy / len) * t, p[2] + (dz / len) * t);
+    if (h < 0.002) return 0;
+    res = Math.min(res, (10 * h) / t);
+    t += Math.max(0.02, h);
+  }
+  return sat(res);
+}
+
+function occlusion(p: V3, n: V3): number {
+  let o = 0;
+  for (let i = 1; i <= 4; i++) {
+    const h = 0.06 * i;
+    o += (h - scene(p[0] + n[0] * h, p[1] + n[1] * h, p[2] + n[2] * h)) / 2 ** i;
+  }
+  return sat(1 - o * 3.5);
+}
+
+const OAK: [RGB, RGB] = [hex('#a8703e'), hex('#5a3418')];
+const IRON: RGB = hex('#545462');
+const LEAF_COLS: RGB[] = [hex('#c8501e'), hex('#e08a2a'), hex('#a83218'), hex('#d8a83a'), hex('#7a3a1a')];
+
+/** The leaf lying at (x, z) on the path, if any: its colour's index (-1 bare gravel), how near its edge (0 the middle …
+ *  1 the rim), and whether on its midrib. Cells of a grid each scatter two leaves; the last laid wins. */
+const LEAF = { id: -1, edge: 0, rib: false };
+function leafAt(x: number, z: number): typeof LEAF {
+  LEAF.id = -1;
+  const S = 0.16;
+  const ci = Math.floor(x / S);
+  const cj = Math.floor(z / S);
+  let best = -1;
+  for (let dj = -1; dj <= 1; dj++) {
+    for (let di = -1; di <= 1; di++) {
+      for (let n = 0; n < 2; n++) {
+        const i = ci + di;
+        const j = cj + dj;
+        const seed = i * 7 + n * 131;
+        // (fewer out in the open, thick in drifts along the chest and the path's edge)
+        if (hash(seed, j) > 0.55 + 0.4 * fbm(i * 0.3, j * 0.3)) continue;
+        const lx = (i + hash(seed, j + 1)) * S;
+        const lz = (j + hash(seed, j + 2)) * S;
+        const ang = hash(seed, j + 3) * TAU;
+        const len = S * (0.55 + hash(seed, j + 4) * 0.5);
+        const dx = x - lx;
+        const dz = z - lz;
+        const u = (dx * Math.cos(ang) + dz * Math.sin(ang)) / len;
+        const v = (-dx * Math.sin(ang) + dz * Math.cos(ang)) / (len * 0.42);
+        if (u < -1 || u > 1) continue;
+        // (a pointed oval: its half-width falls to nothing at the tips)
+        const half = Math.sqrt(1 - u * u) * (1 - 0.25 * u);
+        if (Math.abs(v) > half) continue;
+        const order = hash(seed, j + 5);
+        if (order < best) continue;
+        best = order;
+        LEAF.id = Math.floor(hash(seed, j + 6) * LEAF_COLS.length);
+        LEAF.edge = Math.abs(v) / Math.max(0.05, half);
+        LEAF.rib = Math.abs(v) < 0.07 && u < 0.85;
+      }
+    }
+  }
+  return LEAF;
+}
+
+/** A ray from the eye through screen (sx, sy): its colour (0…255) into out, the alpha returned (0: the sky behind). */
+function traceAt(sx: number, sy: number, out: RGB): number {
+  const a = (sx - CX) / FL;
+  const b = -(sy - CY) / FL;
+  const dir = norm3([FWD[0] + RIGHT[0] * a + UP[0] * b, FWD[1] + RIGHT[1] * a + UP[1] * b, FWD[2] + RIGHT[2] * a + UP[2] * b]);
+  let t = 0;
+  let hit = false;
+  for (let i = 0; i < 120; i++) {
+    const p0 = EYE_AT[0] + dir[0] * t;
+    const p1 = EYE_AT[1] + dir[1] * t;
+    const p2 = EYE_AT[2] + dir[2] * t;
+    const h = scene(p0, p1, p2);
+    if (h < 0.0015 * (1 + t * 0.3)) {
+      hit = true;
+      break;
+    }
+    t += h * 0.9;
+    if (t > 60) break;
+  }
+  if (!hit) return 0;
+  const p: V3 = [EYE_AT[0] + dir[0] * t, EYE_AT[1] + dir[1] * t, EYE_AT[2] + dir[2] * t];
+  const e = 0.002;
+  const n = norm3([
+    scene(p[0] + e, p[1], p[2]) - scene(p[0] - e, p[1], p[2]),
+    scene(p[0], p[1] + e, p[2]) - scene(p[0], p[1] - e, p[2]),
+    scene(p[0], p[1], p[2] + e) - scene(p[0], p[1], p[2] - e),
+  ]);
+  scene(p[0], p[1], p[2]);
+  const m = MAT.m;
+  // the material's colour
+  let alb: RGB;
+  let ks = 0.1;
+  let pw = 12;
+  if (m === 1 || m === 3 || m === 4) {
+    // oak planks: grain running along x, dark gaps between the planks, weathered pale on the edges
+    const along = p[0] * 3;
+    const across = m === 1 ? p[1] / 0.21 : m === 3 ? lidLocal(p[0], p[1], p[2])[2] / 0.22 : 0.5;
+    const plank = Math.floor(across);
+    const f = across - plank;
+    const gap = m === 4 ? 1 : smooth(0, 0.06, f) * smooth(1, 0.94, f);
+    // (long streaks of grain, its rings drawn out along the plank, a knot now and then)
+    const gx = along * 0.22 + plank * 3.1;
+    const ring = Math.sin((f * 5 + fbm(gx, plank * 2.3) * 6) * TAU * 0.5);
+    const grain = fbm(gx, f * 7 + plank) * 0.55 + vnoise(along * 5 + plank * 3, f * 26) * 0.25 + ring * 0.12;
+    const kx = along * 0.5 - Math.floor(along * 0.5) - 0.5;
+    const knot = hash(Math.floor(along * 0.5), plank + m * 17) > 0.86 ? Math.exp(-((kx * 6) ** 2 + ((f - 0.5) * 5) ** 2)) : 0;
+    let k = sat(0.2 + grain * 0.85 + (hash(plank, m) - 0.5) * 0.35 - knot * 0.6);
+    // (each plank's top edge bevelled and catching the light, its bottom edge in shade)
+    k = sat(k + 0.35 * smooth(0.06, 0.1, f) * smooth(0.16, 0.1, f) - 0.25 * smooth(0.86, 0.92, f) * smooth(0.95, 0.92, f));
+    alb = [OAK[1][0] + (OAK[0][0] - OAK[1][0]) * k, OAK[1][1] + (OAK[0][1] - OAK[1][1]) * k, OAK[1][2] + (OAK[0][2] - OAK[1][2]) * k];
+    alb = [alb[0] * (0.12 + 0.88 * gap), alb[1] * (0.12 + 0.88 * gap), alb[2] * (0.12 + 0.88 * gap)];
+    // (a nail head either side of each strap, a plank's width apart)
+    if (m === 1 && f > 0.35 && f < 0.65) {
+      const sxn = Math.min(Math.abs(Math.abs(p[0]) - 1.12), Math.abs(p[0]));
+      if (Math.abs(sxn - 0.15) < 0.022 && Math.abs(f - 0.5) < 0.1) {
+        alb = [40, 36, 40];
+        ks = 1.4;
+        pw = 50;
+      }
+    }
+    if (ks < 1) {
+      ks = 0.25;
+      pw = 20;
+    }
+  } else if (m === 2 || m === 5) {
+    // iron: dark, a little rust, rivets on the straps
+    const rust = fbm(p[0] * 9 + p[2] * 4, p[1] * 9) * 0.35;
+    alb = [IRON[0] + 60 * rust, IRON[1] + 30 * rust, IRON[2] + 10 * rust];
+    const sx = Math.min(Math.abs(Math.abs(p[0]) - 1.12), Math.abs(p[0]));
+    const rv = m === 2 && Math.abs(((p[1] + 0.105) % 0.21) - 0.105) < 0.025 && sx < 0.03;
+    ks = rv ? 1.6 : 0.6;
+    pw = rv ? 60 : 30;
+  } else if (m === 7) {
+    // the maw: the chest's inside, dark, lit only round the eye down in it
+    const dg = Math.hypot(p[0] * 0.6, p[1] - BH - 0.05, p[2] + BD - 0.25);
+    const gl = 1 / (1 + (dg / 0.32) ** 2);
+    out[0] = tone(12 + 130 * gl);
+    out[1] = tone(16 + 255 * gl);
+    out[2] = tone(10 + 70 * gl);
+    return 1;
+  } else {
+    // the path: fallen leaves over gravel, each leaf a pointed oval with a midrib, curled a little, lying every way
+    const lf = leafAt(p[0], p[2]);
+    const gk = 0.7 + 0.5 * vnoise(p[0] * 40, p[2] * 40);
+    if (lf.id >= 0) {
+      const lc = LEAF_COLS[lf.id];
+      // (the midrib dark, the blade lighter towards its edges where it curls up to the light, its own speckle)
+      const k = (0.75 + 0.35 * lf.edge) * (lf.rib ? 0.55 : 1) * (0.85 + 0.3 * vnoise(p[0] * 60, p[2] * 60));
+      alb = [lc[0] * k, lc[1] * k, lc[2] * k];
+      ks = 0.2;
+    } else {
+      alb = [70 * gk, 64 * gk, 70 * gk];
+      ks = 0.05;
+    }
+    pw = 10;
+  }
+  // the crack's light: its colour falling off with distance, shadowed (the lid casts the light down and out)
+  const lv: V3 = [GLOW_W[0] - p[0], GLOW_W[1] - p[1], GLOW_W[2] - p[2]];
+  const dist = Math.hypot(lv[0], lv[1], lv[2]);
+  const l: V3 = [lv[0] / dist, lv[1] / dist, lv[2] / dist];
+  const ndl = Math.max(0, dot(n, l));
+  const fall = 3.2 / (1 + (dist / 1.3) ** 2);
+  // (the light comes out under the lid: nothing above the lid's plane at the front gets it)
+  const below = m === 3 ? 1 : sat((GLOW_W[1] + 0.15 - p[1]) * 3 + (p[2] > 0 ? 1 : 0));
+  const sh = ndl > 0 && fall > 0.05 ? shadowTo([p[0] + n[0] * 0.01, p[1] + n[1] * 0.01, p[2] + n[2] * 0.01], GLOW_W) : 0;
+  const key = ndl * fall * sh * below * (m === 3 ? 0.45 : 1);
+  const v = norm3([EYE_AT[0] - p[0], EYE_AT[1] - p[1], EYE_AT[2] - p[2]]);
+  const hv = norm3([l[0] + v[0], l[1] + v[1], l[2] + v[2]]);
+  const spec = Math.max(0, dot(n, hv)) ** pw * ks * fall * sh * below;
+  // the dusk's fill from above and its rim from behind
+  const ao = occlusion(p, n);
+  const sky = (0.5 + 0.5 * n[1]) * ao;
+  const rim = Math.max(0, -dot(n, v) * 0 + n[2] * 0.6 + n[1] * 0.4) * (1 - Math.max(0, dot(n, v))) ** 2 * ao;
+  // the afterglow behind, high on the left: a cool edge on the bench's back, its ends and the lid's top
+  const cool = Math.max(0, dot(n, DUSK_L)) * ao * 0.6;
+  const cspec = Math.max(0, dot(n, norm3([DUSK_L[0] + v[0], DUSK_L[1] + v[1], DUSK_L[2] + v[2]]))) ** pw * ks * 0.6 * ao;
+  // the lit leaves' warm bounce up the chest's lower planks and the ends
+  const bounce = m !== 6 ? sat(0.4 - n[1] * 0.6) * sat(1 - p[1] / 0.9) * 0.45 * ao : 0;
+  let r = alb[0] * (SKY[0] * sky + GLOW_COL[0] * key + RIM[0] * rim * 1.3 + 0.5 * cool + 0.8 * bounce) + 255 * (spec * GLOW_COL[0] + cspec * 0.55);
+  let g = alb[1] * (SKY[1] * sky + GLOW_COL[1] * key + RIM[1] * rim * 1.3 + 0.44 * cool + 0.62 * bounce) + 255 * (spec * GLOW_COL[1] + cspec * 0.5);
+  let bl = alb[2] * (SKY[2] * sky + GLOW_COL[2] * key + RIM[2] * rim * 1.3 + 0.8 * cool + 0.22 * bounce) + 255 * (spec * GLOW_COL[2] + cspec * 0.85);
+  // the chest's contact shadow on the leaves: darker the nearer its foot
+  if (m === 6) {
+    const qx = Math.max(Math.abs(p[0]) - BW - 0.16, 0);
+    const qz = Math.max(Math.abs(p[2]) - BD - 0.1, 0);
+    const c = 0.12 + 0.88 * smooth(0, 0.6, Math.hypot(qx, qz));
+    r *= c;
+    g *= c;
+    bl *= c;
+  }
+  // the far path into the dusk's haze, the same colour as the sky at the horizon
+  const haze = smooth(4, 22, t);
+  r = r * (1 - haze) + HAZE[0] * haze;
+  g = g * (1 - haze) + HAZE[1] * haze;
+  bl = bl * (1 - haze) + HAZE[2] * haze;
+  out[0] = tone(r);
+  out[1] = tone(g);
+  out[2] = tone(bl);
+  return 1;
+}
+
+function traced(ctx: Ctx): void {
+  const k = Math.min(2, pxPerUnit(ctx));
+  const y0 = 40;
+  const w = Math.ceil(W * k);
+  const h = Math.ceil((H - y0) * k);
+  const [cv, cg] = makeCanvas(w, h);
+  const img = cg.createImageData(w, h);
+  const d = img.data;
+  const rgb: RGB = [0, 0, 0];
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      const a = traceAt((i + 0.5) / k, y0 + (j + 0.5) / k, rgb);
+      const q = (j * w + i) * 4;
+      d[q] = rgb[0];
+      d[q + 1] = rgb[1];
+      d[q + 2] = rgb[2];
+      d[q + 3] = a * 255;
+    }
+  }
+  cg.putImageData(img, 0, 0);
+  ctx.drawImage(cv, 0, y0, W, H - y0);
+  cv.width = cv.height = 0;
+}
+
+// ——— the dusk and the park ———
+
+/** Where the path meets the sky on screen. */
+const HORIZON = proj([EYE_AT[0] + FWD[0] * 2000, 0, EYE_AT[2] + FWD[2] * 2000])[1];
+
+/** A limb and its branches, down to twigs with a few last leaves on them (seeded, so the same every paint). */
+function limb(ctx: Ctx, x: number, y: number, ang: number, len: number, w: number, depth: number, seed: number, col: string, leaf: string): void {
+  const x1 = x + Math.cos(ang) * len;
+  const y1 = y + Math.sin(ang) * len;
+  const bend = (hash(seed, 1) - 0.5) * len * 0.25;
+  ctx.strokeStyle = col;
+  ctx.lineWidth = w;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo((x + x1) / 2 - Math.sin(ang) * bend, (y + y1) / 2 + Math.cos(ang) * bend, x1, y1);
+  ctx.stroke();
+  if (depth === 0 || len < 3) {
+    ctx.fillStyle = leaf;
+    for (let i = 0; i < 3; i++) {
+      if (hash(seed, 10 + i) < 0.45) continue;
+      ctx.beginPath();
+      ctx.ellipse(x1 + (hash(seed, 20 + i) - 0.5) * 6, y1 + (hash(seed, 30 + i) - 0.5) * 5, 1.6, 1, hash(seed, 40 + i) * 3, 0, TAU);
+      ctx.fill();
+    }
+    return;
+  }
+  const n = hash(seed, 2) < 0.4 ? 3 : 2;
+  for (let i = 0; i < n; i++) {
+    const spread = (i - (n - 1) / 2) * (0.45 + hash(seed, 3 + i) * 0.3);
+    limb(ctx, x1, y1, ang + spread + (hash(seed, 6 + i) - 0.5) * 0.3, len * (0.68 + hash(seed, 8 + i) * 0.14), w * 0.66, depth - 1, seed * 3 + i + 1, col, leaf);
+  }
+}
+
+/** The park's trees: autumn oaks nearly bare, their limbs black against the afterglow, a last few leaves on the twigs;
+ *  the far row hazed into the dusk, the near pair darker, framing the bench. */
+const TREES = [
+  { x: 150, base: HORIZON + 4, len: 26, w: 5, depth: 6, far: true },
+  { x: 262, base: HORIZON + 2, len: 22, w: 4, depth: 6, far: true },
+  { x: 388, base: HORIZON + 3, len: 28, w: 5, depth: 6, far: true },
+  { x: 488, base: HORIZON + 5, len: 24, w: 4.5, depth: 6, far: true },
+  { x: 26, base: HORIZON + 40, len: 46, w: 11, depth: 7, far: false },
+  { x: 540, base: HORIZON + 34, len: 42, w: 10, depth: 7, far: false },
+];
+
+function dusk(ctx: Ctx): void {
+  // the sky: night overhead, the afterglow low down behind the trees
+  const g = ctx.createLinearGradient(0, 0, 0, HORIZON);
+  g.addColorStop(0, '#0c0822');
+  g.addColorStop(0.45, '#241843');
+  g.addColorStop(0.8, '#55305a');
+  g.addColorStop(1, '#8a4c5e');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, HORIZON + 1);
+  ctx.fillStyle = rgba(HAZE_HEX, 1);
+  ctx.fillRect(0, HORIZON, W, H - HORIZON);
+  for (let i = 0; i < 30; i++) {
+    ctx.fillStyle = rgba('#e8e4ff', 0.2 + hash(i, 5) * 0.5);
+    ctx.fillRect(hash(i, 3) * W, hash(i, 4) * HORIZON * 0.5, 1, 1);
+  }
+  ctx.lineCap = 'round';
+  for (const t of TREES) {
+    const col = t.far ? '#3a2448' : '#120a18';
+    const leaf = t.far ? '#6a3448' : '#5a2014';
+    limb(ctx, t.x, t.base, -Math.PI / 2 + (hash(t.x, 1) - 0.5) * 0.15, t.len, t.w, t.depth, t.x | 0, col, leaf);
+  }
+  // a park lamp far down the path, its glass dim and cool
+  const lx = 478;
+  const lb = HORIZON + 14;
+  ctx.fillStyle = '#1a1028';
+  ctx.fillRect(lx - 1.2, lb - 62, 2.4, 62);
+  ctx.fillRect(lx - 3.5, lb - 4, 7, 4);
+  ctx.beginPath();
+  ctx.moveTo(lx - 6, lb - 62);
+  ctx.lineTo(lx + 6, lb - 62);
+  ctx.lineTo(lx + 4, lb - 74);
+  ctx.lineTo(lx - 4, lb - 74);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#8a90c8';
+  ctx.fillRect(lx - 3, lb - 72, 6, 8);
+  glowAt(ctx, lx, lb - 68, 22, '#8a90e0', 0.18);
+  ctx.fillStyle = '#1a1028';
+  ctx.beginPath();
+  ctx.moveTo(lx - 7, lb - 74);
+  ctx.lineTo(lx, lb - 80);
+  ctx.lineTo(lx + 7, lb - 74);
+  ctx.closePath();
+  ctx.fill();
+  // the mist along the ground at the horizon
+  const mg = ctx.createLinearGradient(0, HORIZON - 26, 0, HORIZON + 8);
+  mg.addColorStop(0, rgba(HAZE_HEX, 0));
+  mg.addColorStop(1, rgba(HAZE_HEX, 0.85));
+  ctx.fillStyle = mg;
+  ctx.fillRect(0, HORIZON - 26, W, 34);
+}
+const HAZE_HEX = `#${HAZE.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+
+// ——— the eye and the teeth ———
+
+/** The crack on screen: its front edge's middle, under the lid's lip. */
+const LIP = proj(lidWorld(0.02, 0, -2 * BD - 0.06));
+const RIMTOP = proj([0.02, BH, -BD]);
+const EYE = { x: (LIP[0] + RIMTOP[0]) / 2, y: (LIP[1] + RIMTOP[1]) / 2 + 2, rx: 70, ry: 0 };
+EYE.ry = Math.max(21, (RIMTOP[1] - LIP[1]) * 0.6);
+
+/** The almond of the eye at (x, y), half-width rx, its lids' curves reaching ry*2 above and below. */
+function almond(ctx: Ctx, x: number, y: number, rx: number, ry: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x - rx, y + ry * 0.1);
+  ctx.bezierCurveTo(x - rx * 0.5, y - ry * 1.45, x + rx * 0.45, y - ry * 1.5, x + rx, y - ry * 0.05);
+  ctx.bezierCurveTo(x + rx * 0.5, y + ry * 1.25, x - rx * 0.45, y + ry * 1.2, x - rx, y + ry * 0.1);
+  ctx.closePath();
+}
+
+/** The eye: a wet almond, its white veined and shaded as a ball, a big lime iris with fibres and a dark limbal ring, a
+ *  slit pupil (narrowing as it flares), glints and the leaves' warm reflection; fleshy lids round it, the upper lid's
+ *  shadow on it. `shut` brings the upper lid down over it (0 open … 1 shut), `open` scales it (the second look, wider). */
+function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
+  const { x, y } = EYE;
+  const rx = EYE.rx * (1 + (open - 1) * 0.5);
+  const ry = EYE.ry * open;
+  ctx.save();
+  // the socket: dark flesh round the almond, sunk into the maw's dark
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, (ry * 1.5) / (rx * 1.1));
+  const sk = ctx.createRadialGradient(0, 0, rx * 0.5, 0, 0, rx * 1.1);
+  sk.addColorStop(0, rgba('#141a08', 0.7));
+  sk.addColorStop(1, rgba('#141a08', 0));
+  ctx.fillStyle = sk;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx * 1.1, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+  almond(ctx, x, y, rx, ry);
+  const wg = ctx.createRadialGradient(x - rx * 0.1, y - ry * 0.2, 2, x, y, rx);
+  wg.addColorStop(0, '#f6ffe4');
+  wg.addColorStop(0.5, '#dcf0b8');
+  wg.addColorStop(0.85, '#86a460');
+  wg.addColorStop(1, '#3a4a1e');
+  ctx.fillStyle = wg;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // veins from the corners
+  ctx.lineWidth = 0.7;
+  for (let i = 0; i < 10; i++) {
+    const side = i % 2 ? 1 : -1;
+    const y0 = y + (hash(i, 61) - 0.5) * ry * 1.4;
+    ctx.strokeStyle = rgba('#a8402a', 0.25 + hash(i, 62) * 0.25);
+    ctx.beginPath();
+    ctx.moveTo(x + side * rx, y0);
+    const mx = x + side * rx * (0.55 + hash(i, 63) * 0.15);
+    ctx.quadraticCurveTo(mx, y0 + (hash(i, 64) - 0.5) * ry, x + side * rx * (0.3 + hash(i, 65) * 0.12), y0 + (hash(i, 66) - 0.5) * ry * 0.8);
+    ctx.stroke();
+  }
+  // the iris and the slit, looking straight at us
+  const ir = ry * 1.2;
+  const ig = ctx.createRadialGradient(x - ir * 0.15, y - ir * 0.2, 1, x, y, ir);
+  ig.addColorStop(0, '#fbffb0');
+  ig.addColorStop(0.3, '#d8ff58');
+  ig.addColorStop(0.62, '#7acc22');
+  ig.addColorStop(0.88, '#2e7a0c');
+  ig.addColorStop(1, '#0e2a04');
+  ctx.fillStyle = ig;
+  ctx.beginPath();
+  ctx.arc(x, y, ir, 0, TAU);
+  ctx.fill();
+  for (let i = 0; i < 40; i++) {
+    const an = (i / 40) * TAU + hash(i, 70) * 0.1;
+    const r0 = ir * (0.3 + hash(i, 71) * 0.1);
+    ctx.strokeStyle = i % 2 ? rgba('#1e5a06', 0.5) : rgba('#f0ffa0', 0.35);
+    ctx.lineWidth = i % 2 ? 0.9 : 0.6;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0);
+    ctx.lineTo(x + Math.cos(an + 0.08) * ir * 0.93, y + Math.sin(an + 0.08) * ir * 0.93);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = rgba('#e8ff90', 0.45);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(x, y, ir * 0.42, 0, TAU);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#081a02', 0.8);
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(x, y, ir - 1, 0, TAU);
+  ctx.stroke();
+  const pw = ir * 0.17 * (1 - flare * 0.45);
+  const pg = ctx.createRadialGradient(x, y, 0, x, y, ir * 0.85);
+  pg.addColorStop(0, '#000000');
+  pg.addColorStop(1, '#0a1a04');
+  ctx.fillStyle = pg;
+  ctx.beginPath();
+  ctx.ellipse(x, y, pw, ir * 0.86, 0, 0, TAU);
+  ctx.fill();
+  // wet: a soft sheen, a hard glint, a second glint, the leaves' warm light along the bottom
+  ctx.fillStyle = rgba('#ffffff', 0.22);
+  ctx.beginPath();
+  ctx.ellipse(x - rx * 0.25, y - ry * 0.55, rx * 0.42, ry * 0.3, -0.12, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.96)';
+  ctx.beginPath();
+  ctx.ellipse(x - ir * 0.38, y - ir * 0.42, ir * 0.17, ir * 0.11, -0.4, 0, TAU);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x + ir * 0.3, y + ir * 0.32, ir * 0.05, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = rgba('#e8902a', 0.35);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(x, y + ry * 0.2, rx * 0.6, ry * 0.75, 0, 0.25 * Math.PI, 0.75 * Math.PI);
+  ctx.stroke();
+  // the upper lid's shadow
+  const sg = ctx.createLinearGradient(0, y - ry * 1.3, 0, y - ry * 0.2);
+  sg.addColorStop(0, rgba('#0a1404', 0.8));
+  sg.addColorStop(1, rgba('#0a1404', 0));
+  ctx.fillStyle = sg;
+  ctx.fillRect(x - rx, y - ry * 1.4, rx * 2, ry * 1.2);
+  // the upper lid coming down (the blink)
+  if (shut > 0) {
+    const e = y - ry * 1.5 + ry * 2.7 * shut;
+    const lg = ctx.createLinearGradient(0, y - ry * 1.5, 0, e);
+    lg.addColorStop(0, '#20240c');
+    lg.addColorStop(1, '#4a5220');
+    ctx.fillStyle = lg;
+    ctx.beginPath();
+    ctx.moveTo(x - rx - 2, y - ry * 2);
+    ctx.lineTo(x + rx + 2, y - ry * 2);
+    ctx.lineTo(x + rx + 2, y);
+    ctx.quadraticCurveTo(x, e + ry * 0.4 * shut, x - rx - 2, y + ry * 0.1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#080a03';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + rx + 2, y);
+    ctx.quadraticCurveTo(x, e + ry * 0.4 * shut, x - rx - 2, y + ry * 0.1);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // the lids' rims: dark flesh, a wet line along the lower lid
+  almond(ctx, x, y, rx, ry);
+  ctx.strokeStyle = '#0e1406';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#c8e890', 0.4);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x - rx * 0.8, y + ry * 0.6);
+  ctx.quadraticCurveTo(x, y + ry * 1.25, x + rx * 0.8, y + ry * 0.55);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The teeth along the lid's lip (fangs down) and the body's rim (pegs up), bone lit green from the maw, a dark gum
+ *  behind each row; a couple of long fangs near the corners, each tooth curved and shaded on one side. */
+function teeth(ctx: Ctx): void {
+  const row = (at: (u: number) => [number, number], down: boolean, n: number, len: number) => {
+    const s = down ? 1 : -1;
+    // the gum
+    ctx.strokeStyle = '#2a0c0a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let i = 0; i <= 20; i++) {
+      const [px, py] = at(i / 20);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    for (let i = 0; i < n; i++) {
+      const u0 = (i + 0.08) / n;
+      const u1 = (i + 0.92) / n;
+      const [x0, y0] = at(u0);
+      const [x1, y1] = at(u1);
+      const mx = (x0 + x1) / 2;
+      const my = (y0 + y1) / 2;
+      const fang = i === 1 || i === n - 2;
+      const l = len * (fang ? 1.7 : 0.6 + hash(i, down ? 1 : 2) * 0.5);
+      const lean = (hash(i, down ? 3 : 4) - 0.5) * (x1 - x0) * 0.5;
+      const tx = mx + lean;
+      const ty = my + s * l;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(x0 + (x1 - x0) * 0.1, my + s * l * 0.7, tx, ty);
+      ctx.quadraticCurveTo(x1 - (x1 - x0) * 0.05, my + s * l * 0.5, x1, y1);
+      ctx.closePath();
+      const g = ctx.createLinearGradient(x0, my, x1, my);
+      g.addColorStop(0, '#5a6a34');
+      g.addColorStop(0.45, '#e8f8c0');
+      g.addColorStop(0.7, '#f8ffe4');
+      g.addColorStop(1, '#8a9a5a');
+      ctx.fillStyle = g;
+      ctx.fill();
+      const rg = ctx.createLinearGradient(mx, my, mx, ty);
+      rg.addColorStop(0, rgba('#2a1a08', 0.55));
+      rg.addColorStop(0.4, rgba('#2a1a08', 0));
+      ctx.fillStyle = rg;
+      ctx.fill();
+      ctx.strokeStyle = rgba('#141c08', 0.7);
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    }
+  };
+  const lipAt = (u: number): [number, number] => proj(lidWorld(-BW * 0.92 + u * BW * 1.84, 0, -2 * BD - 0.02));
+  const rimAt = (u: number): [number, number] => proj([-BW * 0.92 + u * BW * 1.84, BH + 0.005, -BD + 0.02]);
+  row(lipAt, true, 12, 11);
+  row(rimAt, false, 12, 8);
+}
+
+function world(ctx: Ctx): void {
+  dusk(ctx);
+  traced(ctx);
+  L.surround(ctx, 0.6);
+  // the crack's glow: a band of light out from under the lid, and its spill on the leaves
+  glowAt(ctx, EYE.x, EYE.y, 160, '#9aff40', 0.22, 0.45);
+  glowAt(ctx, EYE.x, EYE.y + 110, 200, '#7adf30', 0.14, 0.3);
+  eye(ctx);
+  teeth(ctx);
+  glowAt(ctx, EYE.x, EYE.y, 70, '#c8ff70', 0.22, 0.6);
+  // a few leaves still coming down through the light
+  for (const [x, y, sz, a, c] of FALLING) fallingLeaf(ctx, x, y, sz, a, c);
+}
+
+/** Leaves in the air: where, how big, their turn, their colour. */
+const FALLING: [number, number, number, number, string][] = [
+  [452, 62, 6, 0.6, '#d88a2a'],
+  [168, 196, 5, 2.2, '#c8501e'],
+  [500, 150, 7, -0.9, '#e0a83a'],
+];
+
+/** A falling leaf: a pointed oval, lit on the side towards the eye, its midrib dark. */
+function fallingLeaf(ctx: Ctx, x: number, y: number, sz: number, a: number, col: string): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  ctx.beginPath();
+  ctx.moveTo(-sz, 0);
+  ctx.quadraticCurveTo(0, -sz * 0.55, sz, 0);
+  ctx.quadraticCurveTo(0, sz * 0.55, -sz, 0);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(-sz, -sz, sz, sz);
+  g.addColorStop(0, col);
+  g.addColorStop(1, '#3a1a10');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = rgba('#2a1008', 0.7);
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.moveTo(-sz, 0);
+  ctx.lineTo(sz * 1.2, 0);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The one light: the eye and the crack's glow, lime green; the dusk a deep violet, the shade a cool violet. */
+const L = keyLight({ x: EYE.x, y: EYE.y, col: '#a8ff48', reach: 270, dark: '#0a0618', fill: '#3a2e6a', hot: '#f4ffd8', rimCol: '#d8ffa0' });
+
+export const SECONDLOOK_CARD: CardSceneSpec = {
+  id: 'secondlook',
+  frame: 'window',
+  motion: 'idle',
+  focus: { x: EYE.x, y: EYE.y + 20, r: 120 },
+  budget: RARE_BUDGET,
+  layers: [
+    { id: 'world', draw: (ctx) => world(ctx) },
+    { id: 'fx', motion: 'top', draw() {} },
+  ],
+  grade: L.grade({ w: W, h: H }, { warm: 0.15 }),
+  shade: L.shade({ w: W, h: H }, 0.45, 0.3),
+};
+
+registerCardScene(
+  SECONDLOOK_CARD,
+  rareLive({
+    loop: 5.5,
+    at: 1.6,
+    dur: 1.6,
+    setup() {
+      return {
+        beat() {},
+        draw(ctx, u) {
+          // the blink: the lid comes down (u 0.04…0.14), stays shut, lifts (u 0.3…0.4), the light dying while it's shut;
+          // then the second look: the eye opens wider, its slit narrowing, and the light flares out over the leaves
+          const shut = u < 0.04 ? 0 : u < 0.14 ? smooth(0.04, 0.14, u) : u < 0.3 ? 1 : 1 - smooth(0.3, 0.4, u);
+          const wide = u < 0.36 ? 0 : bump((u - 0.36) / 0.64, 0.22);
+          if (shut > 0.01) {
+            ctx.save();
+            ctx.globalAlpha = 0.5 * shut;
+            const dg = ctx.createRadialGradient(EYE.x, EYE.y, 10, EYE.x, EYE.y, 150);
+            dg.addColorStop(0, '#060a04');
+            dg.addColorStop(1, rgba('#060a04', 0));
+            ctx.fillStyle = dg;
+            ctx.fillRect(EYE.x - 150, EYE.y - 150, 300, 300);
+            ctx.restore();
+          }
+          if (shut > 0.01 || wide > 0.01) eye(ctx, 1 + wide * 0.45, shut, wide);
+          if (wide > 0.01) {
+            glowFast(ctx, EYE.x, EYE.y, 130, '#b8ff50', 0.4 * wide);
+            glowFast(ctx, EYE.x - 120, EYE.y, 60, '#e8ffb0', 0.25 * wide);
+            glowFast(ctx, EYE.x + 120, EYE.y, 60, '#e8ffb0', 0.25 * wide);
+            glowFast(ctx, EYE.x, EYE.y + 130, 190, '#8aef40', 0.28 * wide);
+          }
+        },
+      };
+    },
+  }),
+);
