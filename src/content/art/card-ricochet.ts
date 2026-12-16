@@ -71,7 +71,7 @@ const B_W: [number, number, number] = [XW, 1.3, 6.8];
 const A = proj(...A_W);
 const B = proj(...B_W);
 /** The ball against his shoe's right side, low (screen), and its radius. */
-const BALL = { x: FOOT.x + 84, y: FOOT.y - 42, r: 41 };
+const BALL = { x: FOOT.x + 92, y: FOOT.y - 50, r: 51 };
 
 // ——— noise ———
 
@@ -545,8 +545,8 @@ function world(ctx: Ctx): void {
   L.pool(ctx, T_AT[0] + 10, T_AT[1] + 6, 190, 30, 0.3);
   trail(ctx);
   // the splats where it struck the front wall and the side wall (seen at a slant), over the path's glow
-  splat(ctx, A[0], A[1], 14, 1, 3);
-  splat(ctx, B[0], B[1], 20, 0.45, 5);
+  splat(ctx, A[0], A[1], 18, 1, 3);
+  splat(ctx, B[0], B[1], 26, 0.5, 5);
 }
 
 // ——— Steve ———
@@ -656,7 +656,7 @@ function glass(ctx: Ctx): void {
 
 // ——— the meatball ———
 
-const BALL_BOX = { x: BALL.x - 48, y: BALL.y - 46, w: 96, h: 92 };
+const BALL_BOX = { x: BALL.x - 58, y: BALL.y - 62, w: 116, h: 124 };
 
 /**
  * The meatball, squashed against Steve's shoe: a rough, browned ball of mince (lumps, char, flecks of herb and onion),
@@ -816,7 +816,7 @@ export const RICOCHET_CARD: CardSceneSpec = {
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.15 }),
-  shade: L.shade({ w: W, h: H }, 0.5, 0.35),
+  shade: L.shade({ w: W, h: H }, 0.44, 0.35),
 };
 
 registerCardScene(

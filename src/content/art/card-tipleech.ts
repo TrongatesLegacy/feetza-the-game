@@ -484,11 +484,11 @@ function mist(ctx: Ctx): void {
   }
 }
 
-/** Cattails at the lower right, near us: dark stems and heads, rimmed gold on the belly's side. */
-function reeds(ctx: Ctx): void {
-  for (let i = 0; i < 9; i++) {
-    const x = 470 + hash(i, 1101) * 90;
-    const h = 90 + hash(i, 1102) * 80;
+/** Cattails near us (from `x0`, `n` of them, `s` their height): dark stems and heads, rimmed gold on the belly's side. */
+function reeds(ctx: Ctx, x0 = 470, n = 9, s = 1): void {
+  for (let i = 0; i < n; i++) {
+    const x = x0 + hash(i + (x0 < 200 ? 40 : 0), 1101) * 90;
+    const h = (90 + hash(i, 1102) * 80) * s;
     const lean = (hash(i, 1103) - 0.6) * 24;
     const yb = 304;
     const tx = x + lean;
@@ -559,6 +559,8 @@ function world(ctx: Ctx): void {
   mist(ctx);
   L.bloom(ctx, 0.75, 110);
   reeds(ctx);
+  // a few far ones on the left, against the mist, so the dark there keeps some depth
+  reeds(ctx, 4, 7, 0.75);
 }
 
 // ——— Harold ———
@@ -715,6 +717,14 @@ function wing(ctx: Ctx, root: [number, number], tip: [number, number], wd: numbe
     ctx.lineTo(x + 4, wd * 0.25);
     ctx.stroke();
   }
+  // the belly's gold rimming its lower (trailing) edge
+  ctx.strokeStyle = rgba('#ffc860', 0.75 * a);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(len, -wd * 0.2);
+  ctx.bezierCurveTo(len * 1.02, wd * 0.35, len * 0.7, wd * 0.6, len * 0.35, wd * 0.45);
+  ctx.quadraticCurveTo(len * 0.1, wd * 0.3, 0, 0);
+  ctx.stroke();
   // its fringe of scales and a crisp edge, lit on the belly's side
   ctx.strokeStyle = rgba('#e8f4ff', 0.5 * a);
   ctx.lineWidth = 0.9;
@@ -1226,7 +1236,7 @@ export const TIPLEECH_CARD: CardSceneSpec = {
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.2 }),
-  shade: L.shade({ w: W, h: H }, 0.5, 0.3),
+  shade: L.shade({ w: W, h: H }, 0.44, 0.3),
 };
 
 /** When in the beat (0…1) the coin reaches the belly. */
