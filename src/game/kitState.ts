@@ -25,6 +25,10 @@ export interface KitShop {
   /** The Appraiser: the levels of a topping sold in this shop, waiting for the next topping bought that levels up
    *  (up to its most). */
   carry: number;
+  /** Toppings bought or levelled in this shop (they sell for at most what was paid, The Appraiser or not: no buying to
+   *  sell straight back at a profit), and toppings sold in it (The Appraiser's carried levels never go back on one). */
+  levelled: string[];
+  soldIds: string[];
 }
 
 export interface KitState {
@@ -54,7 +58,7 @@ export interface KitState {
 }
 
 export function freshKitShop(): KitShop {
-  return { bought: 0, clearance: null, restocked: false, exclusive: [], soldToppings: 0, soldPizzas: 0, tradeIns: 0, carry: 0 };
+  return { bought: 0, clearance: null, restocked: false, exclusive: [], soldToppings: 0, soldPizzas: 0, tradeIns: 0, carry: 0, levelled: [], soldIds: [] };
 }
 
 export function freshKitState(): KitState {

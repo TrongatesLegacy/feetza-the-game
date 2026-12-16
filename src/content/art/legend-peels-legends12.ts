@@ -10,7 +10,7 @@ import { makeCanvas, type Ctx } from '../../art/util';
 import { PIZZA_SIZE } from '../../art/pizzaArt';
 import { crand } from '../../systems/cosmeticRandom';
 import { save } from '../../systems/save';
-import { APPRAISER, drawAppraiserCoin, drawAssayRing, drawGlint, paintAppraiserSeal } from './toppings-appraiser';
+import { APPRAISER, SEAL, drawAppraiserCoin, drawAssayRing, drawGlint, paintAppraiserSeal } from './toppings-appraiser';
 
 const calm = () => !!save.settings.reducedMotion;
 
@@ -81,7 +81,21 @@ const sealArt = () => {
 
 LEGEND_PEEL.appraiser = {
   pie(ctx, pl) {
-    ctx.drawImage(sealArt(), pl.x, pl.y, pl.w, pl.h);
+    // (the seal twice as big as on the table's pie, on a shadow, so it reads on a peel's thumbnail)
+    const sx = pl.x + (SEAL.x / PIZZA_SIZE) * pl.w;
+    const sy = pl.y + (SEAL.y / PIZZA_SIZE) * pl.h;
+    const k = 2.1;
+    const sr = (SEAL.r / PIZZA_SIZE) * pl.w * k;
+    // (a dark shadow under it, so the gold reads against the cheese)
+    ctx.fillStyle = 'rgba(40,16,4,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(sx + sr * 0.12, sy + sr * 0.18, sr * 1.08, sr * 1.04, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(k, k);
+    ctx.drawImage(sealArt(), pl.x - sx, pl.y - sy, pl.w, pl.h);
+    ctx.restore();
   },
   back(ctx, l) {
     const m = l.mini;

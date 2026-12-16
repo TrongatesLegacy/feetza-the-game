@@ -913,7 +913,7 @@ export function buildView(inp: BuildInput): BuildView {
   if (appraiserLvl > 0) {
     const sealed = inp.pizzas.find((q) => q.appraised && !q.dead);
     const carry = inp.carry ?? 0;
-    eco.push({ label: 'The Appraiser', num: pct(Math.max(1, st.sellCap)), fmt: 'pct', pre: 'up to ', icon: '🧐', tone: 'up', from: [topSrc('appraiser', appraiserLvl), ...(sealed ? [pzSrc(sealed)] : [])], note: `of what you paid a sale can fetch (+25% on every sale) · ${carry > 0 ? `${carry} level${carry === 1 ? '' : 's'} from a topping sold here wait${carry === 1 ? 's' : ''} for the next topping you buy that levels up` : 'a topping sold passes its levels to the next topping you buy that shop'}${sealed ? ` · its seal is on ${sealed.name}, your pizza that sells for the most` : ''}` });
+    eco.push({ label: 'The Appraiser', num: pct(Math.max(1, st.sellCap)), fmt: 'pct', pre: 'up to ', icon: '🧐', tone: 'up', from: [topSrc('appraiser', appraiserLvl), ...(sealed ? [pzSrc(sealed)] : [])], note: `of what you paid a sale can fetch (+25% on every sale) · ${carry > 0 ? `${carry} level${carry === 1 ? '' : 's'} from a topping sold here wait${carry === 1 ? 's' : ''} for the next topping you buy in this shop that levels up (gone when it closes)` : 'a topping sold passes its levels to the next topping you buy that shop'}${sealed ? ` · its seal is on ${sealed.name}, your pizza that sells for the most` : ''}` });
   }
   if (st.crustBonus > 0 || st.endCrustMult > 0) eco.push({ label: 'End-of-run crusts', num: pct(st.crustBonus + st.endCrustMult), fmt: 'pct', pre: '+', icon: '🥧', tone: 'up', from: from('crustBonus', 'endCrustMult') });
   if (st.scoreMult !== 1) eco.push(statTile('scoreMult'));

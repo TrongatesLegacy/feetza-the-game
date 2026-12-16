@@ -318,14 +318,14 @@ function fitsNoMore(g: SimGame, u: Upgrade): boolean {
   return !!u.offerIf && !u.offerIf(r.env);
 }
 
+/** The toppings that make selling pay (they're kept: selling one to fund a buy throws away what the sale is for). */
+const SALE_TOPPINGS = new Set(['yardsale', 'pawnshop', 'tradein']);
 /** Selling (src/core/shop.ts sellTopping, sellPizza), one a shop each (two with Pawn Shop), as a player would: a
  *  topping that no longer fits; a one-level Common for the tips to buy an Epic or Legendary card worth buying that's
  *  otherwise out of reach (with Trade-In, reckoning the 25% off the sale brings it); holding The Appraiser, a Common or
  *  Rare of two levels or more ahead of buying a rarer card that levels up, so its levels pass to it; and with the table
  *  full, its weakest pizza (the lowest tier, then the fewest slices left) to make room for a rarer one at the counter
  *  that the sale makes affordable (bought straight after, into the seat it left). */
-/** The toppings that make selling pay (they're kept: selling one to fund a buy throws away what the sale is for). */
-const SALE_TOPPINGS = new Set(['yardsale', 'pawnshop', 'tradein']);
 function sellOnce(g: SimGame, st: ShopState): boolean {
   if (g.shop.pickOpen) return false;
   const yours = g.shop.yourToppings().filter((y) => y.sell?.can);
