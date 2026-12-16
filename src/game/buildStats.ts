@@ -167,6 +167,8 @@ export interface TablePizza {
   seance?: boolean;
   /** Crowned with the Saffron Crown (its strength ×1.5). */
   crowned?: boolean;
+  /** Wearing The Appraiser's seal (the pizza that sells for the most). */
+  appraised?: boolean;
   img: string;
   /** A growing perk's running total, read from the run's ledger (its card's NOW tag): Kraken's Hoard. */
   now?: { total: string; why: string; pct: number } | null;
@@ -195,6 +197,8 @@ export interface BuildInput {
   bossWave: boolean;
   /** Topping cards each shop deals now (Extra Shelf, Exclusive Menu, Mac & Cheese… included), and with none of them. */
   shopCards: { now: number; base: number; dealt: number | null };
+  /** The Appraiser: levels of a topping sold in this shop, waiting for the next topping bought that levels up. */
+  carry?: number;
   /** Pizza Romana's follow-up chance (on top of doubleChance). */
   extraDouble: number;
   /** Seaside Fritto pays more this wave (or the next, in the shop): a slice was lost in the one before. */
@@ -899,7 +903,18 @@ export function buildView(inp: BuildInput): BuildView {
   }
   if (st.goldenDiscount > 0) eco.push(statTile('goldenDiscount'));
   // selling: what a sale pays of what you paid (the heat's rate and any sell bonuses, up to the most a sale can pay)
-  eco.push({ label: 'Sales pay', num: pct(Math.min(st.heatSell + st.sellRate, Math.max(1, st.sellCap))), fmt: 'pct', icon: '🤝', tone: st.heatSell + st.sellRate > STAT_DEFS.heatSell.base ? 'up' : st.heatSell + st.sellRate < STAT_DEFS.heatSell.base ? 'down' : 'flat', from: from('heatSell', 'sellRate', 'sellCap'), note: `of what you paid (a pizza less for missing slices and freshness), up to ${pct(Math.max(1, st.sellCap))}% of it · one topping and one pizza a shop` });
+  const sales = 1 + Math.max(0, Math.round(st.sellExtra));
+  const salesWords = sales === 1 ? 'one topping and one pizza a shop' : `${sales} toppings and ${sales} pizzas a shop`;
+  eco.push({ label: 'Sales pay', num: pct(Math.min(st.heatSell + st.sellRate, Math.max(1, st.sellCap))), fmt: 'pct', icon: '🤝', tone: st.heatSell + st.sellRate > STAT_DEFS.heatSell.base ? 'up' : st.heatSell + st.sellRate < STAT_DEFS.heatSell.base ? 'down' : 'flat', from: from('heatSell', 'sellRate', 'sellCap', 'sellExtra'), note: `of what you paid (a pizza less for missing slices and freshness), up to ${pct(Math.max(1, st.sellCap))}% of it · ${salesWords}` });
+  if (st.sellExtra > 0) eco.push(statTile('sellExtra'));
+  if (st.taglioSell) eco.push({ ...statTile('taglioSell'), note: 'of what you paid, whatever the heat (sell bonuses on top), less for missing slices and freshness' });
+  // The Appraiser (a Legendary topping): sales up to 125% of what you paid, and the levels a sale carries
+  const appraiserLvl = inp.owned.appraiser ?? 0;
+  if (appraiserLvl > 0) {
+    const sealed = inp.pizzas.find((q) => q.appraised && !q.dead);
+    const carry = inp.carry ?? 0;
+    eco.push({ label: 'The Appraiser', num: pct(Math.max(1, st.sellCap)), fmt: 'pct', pre: 'up to ', icon: '🧐', tone: 'up', from: [topSrc('appraiser', appraiserLvl), ...(sealed ? [pzSrc(sealed)] : [])], note: `of what you paid a sale can fetch (+25% on every sale) · ${carry > 0 ? `${carry} level${carry === 1 ? '' : 's'} from a topping sold here wait${carry === 1 ? 's' : ''} for the next topping you buy that levels up` : 'a topping sold passes its levels to the next topping you buy that shop'}${sealed ? ` · its seal is on ${sealed.name}, your pizza that sells for the most` : ''}` });
+  }
   if (st.crustBonus > 0 || st.endCrustMult > 0) eco.push({ label: 'End-of-run crusts', num: pct(st.crustBonus + st.endCrustMult), fmt: 'pct', pre: '+', icon: '🥧', tone: 'up', from: from('crustBonus', 'endCrustMult') });
   if (st.scoreMult !== 1) eco.push(statTile('scoreMult'));
   if (st.comboBonus !== 0) eco.push(statTile('comboBonus'));

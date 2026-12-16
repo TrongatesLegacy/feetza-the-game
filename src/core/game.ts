@@ -204,6 +204,9 @@ export interface GameLook<F extends FootState, P extends PizzaState> {
   /** A counter pizza bought: its tier's moment at its card; a special unlocked for good (its toast, a moment later). */
   pizzaBought(id: string, rarity: PizzaRarity): void;
   pizzaUnlocked(id: string, name: string): void;
+  /** A sale with The Appraiser (src/core/shop.ts sold): its moment, the loupe over what was sold and what it fetched
+   *  (`pic`: a pizza's id; `carry`: levels now waiting for the next topping bought). */
+  appraised(o: { name: string; price: number; pic: string | null; carry: number }): void;
   /** A pizza enhanced (its burst, ring, words, bounce and sting). */
   enhanced(p: P): void;
   /** A milestone reached: its toast (and a Legendary's reveal), or its crusts. */

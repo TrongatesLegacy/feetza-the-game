@@ -568,6 +568,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       enhancePicker: (o) => void ui.enhancePicker(o),
       crownPicker: (o) => void ui.crownPicker(o),
       pizzaBought: (id, rarity) => ui.pizzaBought(id, rarity),
+      appraised: (o) => ui.appraised(o),
       pizzaUnlocked: (id, name) => this.time.delayedCall(900, () => ui.hud.toast(pizzaPortraitURL(id), 'NEW PIZZA UNLOCKED', `${name} is on your menu for good`)),
       enhanced: (p) => {
         this.fx.healBurst(p.x, p.surfaceY - 20);
@@ -1134,6 +1135,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       echo: hasRule(p, Rule.Echo),
       seance: hasRule(p, Rule.Seance),
       crowned: !!p.flags.crowned,
+      appraised: !!p.flags.appraised,
       img: pizzaPortraitURL(p.type.id),
       now: p.perk ? this.core.perkKit.perkNow(p) : null,
     }));
@@ -1163,6 +1165,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         const sh = this.core.shop.cur;
         return { now: shopCardTotal(r), base: usualCards(), dealt: sh ? sh.cards.length : null };
       })(),
+      carry: r.kit.shop.carry,
       extraDouble: this.core.perkKit.extraDouble(),
       lossTips: this.core.perkKit.lossTipsOn(),
       ghosts: this.core.perkKit.ghostCount(),

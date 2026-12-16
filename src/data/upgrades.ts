@@ -127,6 +127,10 @@ export interface Stats {
    *  as a multiple of what you paid (1; The Appraiser's 1.25). */
   sellRate: number;
   sellCap: number;
+  /** Pawn Shop: toppings (and pizzas) more each shop can sell. */
+  sellExtra: number;
+  /** A peel's (Slice Strike's successor): Pizza al Taglio sells at full price, whatever the heat. */
+  taglioSell: boolean;
   /** Counter pizzas price multiplier (surcharges). */
   counterMult: number;
   /** Levels added to every topping that levels up (Infinite Oven). */

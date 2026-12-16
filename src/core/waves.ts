@@ -5,6 +5,7 @@
 // scene's flow through the host (GameHost).
 
 import { CROWN_ID } from './legends11';
+import { APPRAISER_ID } from './appraiser';
 import { W } from '../config';
 import { FOOT_BY_ID, type FootType } from '../data/feet';
 import { BOSS_MINION, JOURNEY_WAVES, STAGES, WAVES_PER_STAGE, actStartWave, isActEnd, isActStart, waveInJourney } from '../data/stages';
@@ -499,6 +500,8 @@ export class Waves<F extends FootState, P extends PizzaState> {
     for (const p of g.alivePizzas()) save.pizzaWaves[p.type.id] = (save.pizzaWaves[p.type.id] ?? 0) + 1;
     // (the Saffron Crown's peel: waves cleared with a crowned pizza on the table, under the topping's id)
     if (g.alivePizzas().some((p) => p.flags.crowned)) save.pizzaWaves[CROWN_ID] = (save.pizzaWaves[CROWN_ID] ?? 0) + 1;
+    // (The Appraiser's peel: waves cleared with a pizza wearing its seal)
+    if (g.alivePizzas().some((p) => p.flags.appraised)) save.pizzaWaves[APPRAISER_ID] = (save.pizzaWaves[APPRAISER_ID] ?? 0) + 1;
     const eqId = g.peelId;
     save.peelBest[eqId] = Math.max(save.peelBest[eqId] ?? 0, n);
     // new peels unlocked (their toasts) a moment after the clear, on the game clock

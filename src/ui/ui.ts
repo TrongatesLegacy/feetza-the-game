@@ -17,6 +17,7 @@ import type { EmptySlot, RunSummary, SellButton, ShopActions, ShopCard, ShopPizz
 import { INTROS, freshBar, freshForever, pizzaThumb } from './bits';
 import { tierAttrs, tierFrame, tierGem, tierLabel } from './pizzaTier';
 import { LEGENDARY_COUNTER, boughtCard, dealCard } from './pizzaDeal';
+import { appraisedMoment } from './appraised';
 import { legendReveal } from './legendDeal';
 import { legendGate, legendToppingGate } from '../game/legendary';
 import { pickByTier, type PizzaRarity } from '../data/pizzaRarity';
@@ -1967,6 +1968,11 @@ class UI {
     const card = document.querySelector<HTMLElement>(`.shop2 .offer[data-offer="${CSS.escape(id)}"]`);
     // (centred on its picture, so the burst stays off the cards round it)
     boughtCard((card?.querySelector('.offer-pic') ?? card)?.getBoundingClientRect() ?? null, rarity, id);
+  }
+
+  /** A sale with The Appraiser: its moment over the shop (src/ui/appraised.ts). */
+  appraised(o: { name: string; price: number; carry: number }): void {
+    appraisedMoment(o);
   }
 
   /** Next Wave pressed while it's locked: shake the counter so the eye goes there. */

@@ -157,6 +157,8 @@ export const LEGEND_LOOK: Record<string, LegendLook> = {
   seance: { col: 0x8affc8, col2: 0xffcf6a, css: '#8affc8', css2: '#ffd98a', confetti: ['#8affc8', '#ffcf6a', '#5a3018', '#efe4c8', '#3a1a3a'], line: 'A séance in the Crypt, Act 6' },
   saffroncrown: { col: 0xffb020, col2: 0xff5a1a, css: '#ffbe3a', css2: '#ff8a5a', confetti: ['#ffb020', '#b8180a', '#8a5ad8', '#ffe68a', '#ffffff'], line: 'The red gold, a Legendary topping' },
   midnightslice: { col: 0xa88aff, col2: 0xfff2b8, css: '#b8a0ff', css2: '#fff2c0', confetti: ['#a88aff', '#fff2b8', '#1a1838', '#c8d8ff', '#ffffff'], line: 'Midnight over Goth-Ham, Act 7' },
+  // selling run 2: The Appraiser (a Legendary topping, Act 10's): its loupe's brass and the jade of its glass
+  appraiser: { col: 0xf2c25a, col2: 0x6ae0b8, css: '#f2c25a', css2: '#a8f0d4', confetti: ['#f2c25a', '#6ae0b8', '#fff2c0', '#7a5210', '#1e4a3e'], line: 'The Appraiser’s loupe, a Legendary topping of Act 10' },
 };
 
 const GOLD: LegendLook = { col: 0xffc83a, col2: 0xfff2a0, css: '#ffc83a', css2: '#fff2a0', confetti: ['#ffc83a', '#fff2a0', '#d08a08', '#ffffff'], line: 'Legendary' };

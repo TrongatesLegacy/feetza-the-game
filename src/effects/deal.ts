@@ -23,6 +23,8 @@ export const DealRule = {
   Clearance: 'clearance',
   /** The first card bought in each shop restocks. */
   Restock: 'restock',
+  /** A topping sold passes its levels to the next topping bought in that shop, up to its most (The Appraiser). */
+  CarryLevels: 'carryLevels',
 } as const;
 export type DealRuleId = (typeof DealRule)[keyof typeof DealRule];
 
@@ -33,6 +35,7 @@ const WORDS: Record<DealRuleId, string> = {
   chefsSpecial: 'a Chef’s Special always on the counter',
   clearance: 'one topping card in every shop half price',
   restock: 'the first card bought in each shop restocks',
+  carryLevels: 'a sold topping’s levels pass to the next topping you buy that shop',
 };
 
 export interface DealData {

@@ -20,6 +20,11 @@ export interface KitShop {
   /** Selling (src/core/shop.ts sellTopping, sellPizza): toppings and pizzas sold in this shop (sellLimit). */
   soldToppings: number;
   soldPizzas: number;
+  /** Trade-In: sales in this shop whose 25% off the next topping bought hasn't been used yet (one a buy). */
+  tradeIns: number;
+  /** The Appraiser: the levels of a topping sold in this shop, waiting for the next topping bought that levels up
+   *  (up to its most). */
+  carry: number;
 }
 
 export interface KitState {
@@ -49,7 +54,7 @@ export interface KitState {
 }
 
 export function freshKitShop(): KitShop {
-  return { bought: 0, clearance: null, restocked: false, exclusive: [], soldToppings: 0, soldPizzas: 0 };
+  return { bought: 0, clearance: null, restocked: false, exclusive: [], soldToppings: 0, soldPizzas: 0, tradeIns: 0, carry: 0 };
 }
 
 export function freshKitState(): KitState {

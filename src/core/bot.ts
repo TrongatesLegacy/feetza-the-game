@@ -19,6 +19,7 @@ import { PIZZAS } from '../content/pizzaData';
 import { Rarity } from '../data/rarity';
 import { REROLL_PRICE } from '../data/prices';
 import { GoldenId } from '../data/shopNames';
+import { DealRule, Price } from '../effects';
 import { bestRarity } from '../game/Run';
 import { Needs, NeedsMeter, UpgradeKind, boughtOf, isAutoTopping, kindOf, upgradePrice, type Upgrade } from '../data/upgrades';
 import { UPGRADES, UPGRADE_BY_ID } from '../content/toppingData';
@@ -317,21 +318,45 @@ function fitsNoMore(g: SimGame, u: Upgrade): boolean {
   return !!u.offerIf && !u.offerIf(r.env);
 }
 
-/** Selling (src/core/shop.ts sellTopping, sellPizza), one a shop each, as a player would: a topping that no longer
- *  fits; a one-level Common for the tips to buy an Epic or Legendary card worth buying that's otherwise out of reach;
- *  and with the table full, its weakest pizza (the lowest tier, then the fewest slices left) to make room for a rarer
- *  one at the counter that the sale makes affordable (bought straight after, into the seat it left). */
+/** Selling (src/core/shop.ts sellTopping, sellPizza), one a shop each (two with Pawn Shop), as a player would: a
+ *  topping that no longer fits; a one-level Common for the tips to buy an Epic or Legendary card worth buying that's
+ *  otherwise out of reach (with Trade-In, reckoning the 25% off the sale brings it); holding The Appraiser, a Common or
+ *  Rare of two levels or more ahead of buying a rarer card that levels up, so its levels pass to it; and with the table
+ *  full, its weakest pizza (the lowest tier, then the fewest slices left) to make room for a rarer one at the counter
+ *  that the sale makes affordable (bought straight after, into the seat it left). */
+/** The toppings that make selling pay (they're kept: selling one to fund a buy throws away what the sale is for). */
+const SALE_TOPPINGS = new Set(['yardsale', 'pawnshop', 'tradein']);
 function sellOnce(g: SimGame, st: ShopState): boolean {
   if (g.shop.pickOpen) return false;
   const yours = g.shop.yourToppings().filter((y) => y.sell?.can);
   const misfit = yours.find((y) => fitsNoMore(g, UPGRADE_BY_ID[y.id]));
   if (misfit) return (g.shop.sellTopping(misfit.id), true);
+  // (Trade-In: a sale takes its share off the next card, unless one already waits)
+  const trade = g.run.shopPrice(Price.TradeIn);
+  const tradeOff = trade && g.run.kit.shop.tradeIns === 0 ? 1 - trade.off : 1;
   const want = st.cards.filter((c) => !c.sold && !c.free && Rarity.atLeast(c.rarity, Rarity.Epic) && c.price > st.coins).sort((a, b) => a.price - b.price)[0];
   if (want) {
     const plain = yours
-      .filter((y) => !y.armed && y.lvl === 1 && UPGRADE_BY_ID[y.id].rarity === Rarity.Common && y.id !== want.id && st.coins + (y.sell?.price ?? 0) >= want.price)
+      .filter((y) => !y.armed && !SALE_TOPPINGS.has(y.id) && y.lvl === 1 && UPGRADE_BY_ID[y.id].rarity === Rarity.Common && y.id !== want.id && st.coins + (y.sell?.price ?? 0) >= want.price * tradeOff)
       .sort((a, b) => (a.sell?.price ?? 0) - (b.sell?.price ?? 0))[0];
     if (plain) return (g.shop.sellTopping(plain.id), true);
+  }
+  // The Appraiser: a lesser topping's levels moved onto a rarer card about to be bought (one that levels up and isn't
+  // yours yet), when the tips after the sale pay for it
+  if (g.run.deal(DealRule.CarryLevels) && g.run.kit.shop.carry === 0) {
+    const next = st.cards
+      .filter((c) => !c.sold && UPGRADE_BY_ID[c.id] && kindOf(UPGRADE_BY_ID[c.id]) === UpgradeKind.Permanent && g.run.level(c.id) === 0 && g.run.maxLevel(UPGRADE_BY_ID[c.id]) >= 3)
+      .sort((a, b) => Rarity.rank(b.rarity) - Rarity.rank(a.rarity))[0];
+    if (next) {
+      const lesser = yours
+        .filter((y) => !y.armed && !SALE_TOPPINGS.has(y.id) && y.lvl >= 2 && Rarity.rank(UPGRADE_BY_ID[y.id].rarity) < Rarity.rank(next.rarity) && Rarity.atMost(UPGRADE_BY_ID[y.id].rarity, Rarity.Rare) && (next.free || st.coins + (y.sell?.price ?? 0) >= next.price * tradeOff))
+        .sort((a, b) => b.lvl - a.lvl)[0];
+      if (lesser) {
+        g.shop.sellTopping(lesser.id);
+        g.shop.buy(next.id);
+        return true;
+      }
+    }
   }
   if (st.tableFull && !st.table.some((p) => p.dead)) {
     let weak = -1;

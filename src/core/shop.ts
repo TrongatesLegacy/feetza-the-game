@@ -14,9 +14,10 @@ import { PIZZERIA_SPECIAL_CHANCE, pickByTier, rollTier } from '../data/pizzaRari
 import { COUNTER_PRICE, REHEAT_PRICE, REROLL_PRICE, waveGrowth } from '../data/prices';
 import { WAVES_PER_STAGE } from '../data/stages';
 import { CROWN_ID } from './legends11';
+import { appraise } from './appraiser';
 import { CROWN } from '../data/perkVocab';
 import { OnPick, RARITY_DEFS, Rarity, UpgradeKind, boughtOf, hasDeal, kindOf, onPickOf, type Upgrade } from '../data/upgrades';
-import { ChargeFrom, DealRule } from '../effects';
+import { ChargeFrom, DealRule, Price } from '../effects';
 import { Rule } from '../effects/rule';
 import { cardText, levelLine } from '../game/cardText';
 import { freshKitShop } from '../game/kitState';
@@ -513,6 +514,8 @@ export class Shop<F extends FootState, P extends PizzaState> {
 
   refresh(): void {
     if (!this.cur) return;
+    // The Appraiser's seal: on the pizza that would sell for the most now (src/core/appraiser.ts)
+    appraise(this.g.pizzas, this.g.run.deal(DealRule.CarryLevels) > 0, (p) => this.pizzaSellPrice(p));
     this.cur.state = this.shopState(this.cur.state.title === 'WELCOME BACK!' || this.cur.state.title.endsWith('STOCK UP') ? this.cur.state.title : undefined);
     this.g.look.shopChanged(this.cur.state);
     this.g.saves.save();
@@ -542,11 +545,15 @@ export class Shop<F extends FootState, P extends PizzaState> {
       persist();
     }
     const had = this.g.run.level(id) > 0;
+    // Trade-In: a sale's 25% off went on this card (one a sale; a free card doesn't use it)
+    if (!cp.free && k.shop.tradeIns > 0 && this.g.run.shopPrice(Price.TradeIn)) k.shop.tradeIns--;
     this.applyUpgrade(u, { paid: price });
     // what was paid on it (its card and every level since; a one-use topping's while it's armed): what it sells for
     // (a first level starts it afresh, whatever an earlier copy, gone some other way, left behind)
     if (kindOf(u) !== UpgradeKind.Consumable) k.paid[id] = (had ? (k.paid[id] ?? 0) : 0) + price;
     else if (this.g.run.armed.includes(id)) k.paid[id] = price;
+    // The Appraiser: the levels of a topping sold in this shop pass to it, if it levels up (up to its most)
+    this.carryLevels(u);
     // Stockroom Key: the first card bought in each shop is back on the shelf (or a fresh one in its place)
     if (this.g.run.deal(DealRule.Restock) && !k.shop.restocked && !hasDeal(u, DealRule.Restock)) {
       k.shop.restocked = true;
@@ -1192,6 +1199,9 @@ export class Shop<F extends FootState, P extends PizzaState> {
       const p = this.placeNewPizza(id, label, index >= 0 ? index : undefined, Rarity.atLeast(PIZZA_BY_ID[id].rarity, Rarity.Epic));
       if (p) {
         p.flags.paid = cost;
+        // (a Chef's Special sells as that pizza bought plain at the counter would, never the unlock's mark-up: what it
+        // sells for, flags.worth; Pizza al Taglio's refund stays on what was paid)
+        if (off.kind === 'special' && cost > 0) p.flags.worth = Math.min(cost, this.boughtOut(counterPrice(this.g.run, this.pizzaPrice(p.type), 'pizza')));
         if (off.kind === 'enhanced') this.enhance(p, true);
       }
       // a Chef's Special is yours for good
@@ -1498,7 +1508,31 @@ export class Shop<F extends FootState, P extends PizzaState> {
   // ——— Selling (.claude/plans/selling.md; the prices: src/game/sellPrice.ts) ———
   /** Toppings and pizzas each shop can sell (run 2: Pawn Shop makes it two). */
   sellLimit(): { toppings: number; pizzas: number } {
-    return { toppings: SELL_LIMIT, pizzas: SELL_LIMIT };
+    // (Pawn Shop: one more of each)
+    const n = SELL_LIMIT + Math.max(0, Math.round(this.g.run.stats.sellExtra));
+    return { toppings: n, pizzas: n };
+  }
+
+  /** A sale made in this shop: Trade-In's 25% off the next topping bought (one a sale) and The Appraiser's moment. */
+  private sold(what: { name: string; price: number; pic: string | null }): void {
+    const k = this.g.run.kit.shop;
+    if (this.g.run.shopPrice(Price.TradeIn)) k.tradeIns++;
+    if (this.g.run.deal(DealRule.CarryLevels)) this.g.look.appraised({ ...what, carry: k.carry });
+  }
+
+  /** The Appraiser: levels carried from a topping sold in this shop go on this one, just bought, if it levels up (up
+   *  to its most; any past that are lost). One that doesn't level up (a one-use or Once-per-run card, or one at its
+   *  most) leaves them for the next. */
+  private carryLevels(u: Upgrade): void {
+    const r = this.g.run;
+    const k = r.kit.shop;
+    if (k.carry <= 0 || !r.deal(DealRule.CarryLevels) || kindOf(u) !== UpgradeKind.Permanent) return;
+    const room = r.maxLevel(u) - r.level(u.id);
+    if (room <= 0) return;
+    const n = Math.min(k.carry, room);
+    k.carry = 0;
+    for (let i = 0; i < n; i++) this.applyUpgrade(u, { bonus: true });
+    this.g.look.toast(null, 'APPRAISED', `${u.name}: ${n === 1 ? 'a level' : `${n} levels`} from the topping you sold (now LV ${r.level(u.id)})`);
   }
 
   /** A pizza as it is now, taken as it stood when the shop opened (one bought in the shop: as it arrived). */
@@ -1532,7 +1566,10 @@ export class Shop<F extends FootState, P extends PizzaState> {
     const worth = p.flags.worth === undefined ? paid : Number(p.flags.worth);
     const refund = ruleAt(p, Rule.Refund, this.g.perkKit.beyond(p));
     const open = p.flags.shopSlices === undefined ? undefined : { slices: Number(p.flags.shopSlices), fresh: Number(p.flags.shopFresh ?? p.fresh), spent: Number(p.flags.shopSpent ?? 0) };
-    return salePizza(this.g.run.stats, this.g.run.wave, { paid: worth, slices: p.slices, max: p.maxSlices - p.overSlices, fresh: p.fresh, maxFresh: p.maxFresh, freshOn: p.freshOn, open, refund: refund && paid ? paid * refund : 0 });
+    // (Pizza al Taglio's peel: it sells at full price, whatever the heat, its sell bonuses on top)
+    const st = this.g.run.stats;
+    const rate = st.taglioSell && refund ? 1 + st.sellRate : undefined;
+    return salePizza(st, this.g.run.wave, { paid: worth, slices: p.slices, max: p.maxSlices - p.overSlices, fresh: p.fresh, maxFresh: p.maxFresh, freshOn: p.freshOn, open, refund: refund && paid ? paid * refund : 0, rate });
   }
 
   /** A topping's Sell button in Your Toppings (null: it can't be sold, or the shop isn't open). */
@@ -1540,7 +1577,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     const price = this.toppingSellPrice(id);
     if (!this.cur || price === null) return null;
     const used = this.g.run.kit.shop.soldToppings >= this.sellLimit().toppings;
-    return { price, can: !used && !this.leaving && !this.pickOpen, note: used ? 'Sold one this shop' : null };
+    return { price, can: !used && !this.leaving && !this.pickOpen, note: used ? 'Sold one this shop' : this.pickOpen ? 'Pick first' : null };
   }
 
   /** A table pizza's Sell button (null: eaten, or the shop isn't open). */
@@ -1549,7 +1586,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     if (!this.cur || price === null) return null;
     const used = this.g.run.kit.shop.soldPizzas >= this.sellLimit().pizzas;
     const last = this.g.alivePizzas().length < 2;
-    return { price, can: !used && !last && !this.leaving && !this.pickOpen, note: used ? 'Sold one this shop' : last ? 'Your last pizza' : null, enhanced: p.enhanced };
+    return { price, can: !used && !last && !this.leaving && !this.pickOpen, note: used ? 'Sold one this shop' : last ? 'Your last pizza' : this.pickOpen ? 'Pick first' : null, enhanced: p.enhanced };
   }
 
   /** Sell a topping you have (one a shop): its tips back (sellPrice), and it's gone, its perks and its downsides with
@@ -1571,12 +1608,15 @@ export class Shop<F extends FootState, P extends PizzaState> {
     // its one-off gift twice, and Frugal counts it at the most it was held; a one-use topping has none)
     if (levels > 0) r.kit.soldTops[id] = Math.max(r.kit.soldTops[id] ?? 0, levels);
     r.kit.shop.soldToppings++;
+    // (The Appraiser: its levels wait for the next topping bought in this shop that levels up)
+    if (levels > 0 && kindOf(u) === UpgradeKind.Permanent && r.deal(DealRule.CarryLevels)) r.kit.shop.carry += levels;
     // (Buy One Get One's free level not yet taken goes with it)
     if (onPickOf(u) === OnPick.Bogo && r.kit.bogo === 'ready') r.kit.bogo = 'used';
     r.coins += price;
     this.g.build.recompute();
     this.g.look.sfx(SELL_SFX, { volume: 0.42 });
     this.g.look.toast(null, `SOLD: ${u.name.toUpperCase()}`, `+${price} tips`);
+    this.sold({ name: u.name, price, pic: null });
     this.refresh();
   }
 
@@ -1601,6 +1641,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     this.g.build.recompute();
     this.g.look.sfx(SELL_SFX, { volume: 0.42 });
     this.g.look.toast(this.g.look.portrait('pizza', id), `SOLD: ${name.toUpperCase()}`, `+${price} tips`);
+    this.sold({ name, price, pic: id });
     this.refresh();
   }
 

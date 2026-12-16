@@ -3100,12 +3100,14 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Gold(Colour.Purple),
   ),
+  // (selling run 2, Tron 2026-12-16: Pizza al Taglio, sold by the slice, sells at full price, whatever the heat: its
+  // strike every 4 s retired; src/core/shop.ts pizzaSellPrice)
   'pizza:taglio': Ability(
-    'Slice Strike',
+    'Sold by the Slice',
     [
-      Effect.Every(
-        Unit.Seconds(4),
-        Action.Damage(Unit.Mult(2.5), Target.Toughest(Unit.Count(1))),
+      Effect.Stat(
+        Stat.TaglioSell,
+        Op.On(),
       ),
     ],
     Look.Burst(Colour.Red),
@@ -4685,6 +4687,19 @@ export const ABILITIES: Record<string, Ability> = {
     ],
     Look.Gold(Colour.Amber),
   ),
+  // selling run 2: The Appraiser's peel (a Legendary topping's): its loupe sizes up the toughest foot now and then (it
+  // takes more damage for a while) and the valuation pays a few tips
+  'topping:appraiser': Ability(
+    'Valuation',
+    [
+      Effect.Every(
+        Unit.Seconds(6),
+        Action.Mark(Unit.Mult(1.5), Unit.Seconds(4), Target.Toughest(Unit.Count(1))),
+        Action.Tips(Unit.Amount(4)),
+      ),
+    ],
+    Look.Gold(Colour.Gold),
+  ),
 
   // ——— Act 7 · Comics: places, bosses and villain feet ———
   'place:metropizza': Ability(
@@ -5282,6 +5297,8 @@ export const ABILITIES: Record<string, Ability> = {
   // early and a modest share late, where a wave's tips are thousands; he buys, so the shop is cheaper and better. Waves
   // 80-90 on Extra Hot earned about 22% more tips than the average peel, under King Midas's; the discount isn't in that
   // count, so the late-game tip sink (.claude/plans/late-game.md) should look at his banked tips too)
+  // (selling run 2: the merchant's peel sells too; its discount lowers what you paid, so no money loop, and it never
+  // lets a sale pay more than you paid: only The Appraiser does)
   'boss:soleprop': Ability(
     'Hostile Takeover',
     [
@@ -5293,6 +5310,10 @@ export const ABILITIES: Record<string, Ability> = {
       Effect.Stat(
         Stat.GuaranteedEpic,
         Op.Add(Unit.Count(1)),
+      ),
+      Effect.Stat(
+        Stat.SellRate,
+        Op.Add(Unit.Percent(25)),
       ),
     ],
     Look.Gold(Colour.Gold),

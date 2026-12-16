@@ -99,6 +99,9 @@ export function toppingDiscount(run: Run, u: Upgrade): number {
   const haggle = run.shopPrice(Price.Haggle);
   if (haggle) d += Math.min(haggle.cap ?? MAX_DISCOUNT, haggle.off * k.bought);
   if (k.clearance === u.id) d += 0.5;
+  // Trade-In: a sale in this shop takes this off the next topping bought (one a sale)
+  const trade = run.shopPrice(Price.TradeIn);
+  if (trade && k.tradeIns > 0) d += trade.off;
   // Exclusive Menu's guaranteed card (LV2+)
   if (k.exclusive.includes(u.id)) d += st.exclusiveDiscount;
   return Math.min(MAX_DISCOUNT, d);

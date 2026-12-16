@@ -210,6 +210,9 @@ export const STAT_DEFS = {
   // (sell bonuses, added to the heat's rate, heatSell: src/game/sellPrice.ts)
   sellRate: def({ unit: UnitKind.Percent, stack: Add, base: 0, label: 'Sell bonus', icon: '🤝', section: Economy, better: Up, show: Show.pct('+'), note: 'of what you paid, on top of the heat’s rate' , words: { say: (c) => (c.dir > 0 ? `sales pay ${c.size} more of what you paid` : `sales pay ${c.size} less of what you paid`) } }),
   sellCap: def({ unit: UnitKind.Mult, stack: Max, base: 1, label: 'Sales pay up to', icon: '🤝', section: Economy, better: Up, show: Show.x(), note: 'what you paid' , words: { say: (c) => `sales can pay up to ${Math.round(c.value * 100)}% of what you paid` } }),
+  // (Pawn Shop: more sales a shop, src/core/shop.ts sellLimit; a peel's: Pizza al Taglio sells at full price)
+  sellExtra: def({ unit: UnitKind.Count, stack: Add, base: 0, label: 'Sales a shop', icon: '💍', section: Economy, better: Up, show: Show.int('+'), note: 'more toppings and pizzas you can sell each shop (one of each without)' , words: { say: (c) => `sell ${inWords(c)} more topping${plural(c)} and ${inWords(c)} more pizza${plural(c)} each shop` } }),
+  taglioSell: flag({ say: () => 'your Pizza al Taglio sells at full price' }, 'Pizza al Taglio sells', '🍕', Economy, Up, 'FULL PRICE'),
   freeTopping: { ...flag({ say: () => 'one shop topping free every 5th wave' }, 'Free topping', '🎁', Economy), note: 'one shop topping free every 5th wave (every 3rd enhanced)' },
   freeItem: { ...flag({ say: () => 'one topping card free in every shop' }, 'Free card', '📜', Economy, Up, 'EVERY SHOP'), note: 'one topping card free in every shop (never the Exclusive Menu’s card)' },
   capBonus: def({ unit: UnitKind.Count, stack: Add, base: 0, label: 'Topping levels', icon: '🌡️', section: Economy, better: Up, show: Show.int('+'), note: 'on every topping that levels up' , words: { say: (c) => `every topping that levels up can go ${c.size} level${plural(c)} higher` } }),
@@ -385,6 +388,8 @@ export const Stat = {
   GoldenDiscount: 'goldenDiscount',
   SellRate: 'sellRate',
   SellCap: 'sellCap',
+  SellExtra: 'sellExtra',
+  TaglioSell: 'taglioSell',
   CounterMult: 'counterMult',
   CapBonus: 'capBonus',
   HeatHp: 'heatHp',

@@ -78,6 +78,20 @@ export const toppings: Upgrade[] = [
       ),
     ],
   }),
+  // Selling's toppings (.claude/plans/selling.md: run 2; the sale's price is src/game/sellPrice.ts): each adds to the
+  // heat's rate (75% of what you paid on Mild and Regular, 50% from Hot up) or to the sales a shop, never past what you
+  // paid unless you hold The Appraiser.
+  Topping({
+    id: 'yardsale', name: 'Yard Sale', icon: '🧺',
+    rarity: Rarity.Common,
+    maxLevel: 2,
+    effects: [
+      Effect.Stat(
+        Stat.SellRate,
+        Op.Add(Unit.Percent(10)),
+      ),
+    ],
+  }),
   // ——— Rare ———
   PickTopping({
     id: 'pickrare', name: 'Rare Pick', icon: '🎀',
@@ -140,6 +154,19 @@ export const toppings: Upgrade[] = [
       Effect.Stat(
         Stat.RerollMult,
         Op.Mul(Unit.Mult(2)),
+      ),
+    ],
+  }),
+  // (one more topping and one more pizza sold each shop: src/core/shop.ts sellLimit)
+  Topping({
+    id: 'pawnshop', name: 'Pawn Shop', icon: '💍',
+    rarity: Rarity.Rare,
+    maxLevel: 1,
+    text: { up: 'Sell up to two toppings and two pizzas each shop' },
+    effects: [
+      Effect.Stat(
+        Stat.SellExtra,
+        Op.Add(Unit.Count(1)),
       ),
     ],
   }),
@@ -219,6 +246,20 @@ export const toppings: Upgrade[] = [
       Effect.Stat(
         Stat.CounterMult,
         Op.Mul(Unit.Mult(1.2)),
+      ),
+    ],
+  }),
+  // (each sale in a shop takes 25% off the next topping card bought there, one a sale: src/game/shopDeals.ts
+  // toppingDiscount, counted by kit.shop.tradeIns)
+  KitTopping({
+    id: 'tradein', name: 'Trade-In', icon: '🔁',
+    rarity: Rarity.Epic,
+    maxLevel: 1,
+    text: { up: 'After you sell, the next topping you buy that shop is 25% off' },
+    effects: [
+      Effect.ShopPrice(
+        Price.TradeIn,
+        Unit.Percent(25),
       ),
     ],
   }),
@@ -306,6 +347,32 @@ export const toppings: Upgrade[] = [
         Op.Set(Unit.Percent(40)),
         { atLevel: 4 },
       ),
+    ],
+  }),
+  // The Appraiser (selling run 2, a Legendary topping with all a Legendary has, as the Saffron Crown: its look, aura and
+  // signature src/game/legendAuras12.ts, its peel src/content/art/legend-peels-legends12.ts, its moment ui.appraised,
+  // its STATS tile). Sales pay 25% more of what you paid and can pay up to 125% of it (the only way a sale pays more
+  // than you paid); a topping sold passes its levels to the next topping bought in that shop that levels up, up to
+  // its most (kit.shop.carry, saved with the shop: src/core/shop.ts carryLevels). On the table its seal sits on the
+  // pizza that would sell for the most. Its gate (act 10, the Finale: the Sole Proprietor's world, whose merchant
+  // deals the other Act 10 Legendaries trade on, and the act with no Pizzeria Legendary of its own): sold once Sole
+  // Unbound (Act 10's boss) is beaten on Hot or hotter (legendToppingGate).
+  KitTopping({
+    id: 'appraiser', name: 'The Appraiser', icon: '🧐',
+    rarity: Rarity.Legendary,
+    maxLevel: 1,
+    act: 10,
+    text: { up: 'Sales pay 25% more, up to 125% of what you paid; a sold topping’s levels pass to your next buy' },
+    effects: [
+      Effect.Stat(
+        Stat.SellRate,
+        Op.Add(Unit.Percent(25)),
+      ),
+      Effect.Stat(
+        Stat.SellCap,
+        Op.Set(Unit.Mult(1.25)),
+      ),
+      Effect.Deal(DealRule.CarryLevels),
     ],
   }),
 ];

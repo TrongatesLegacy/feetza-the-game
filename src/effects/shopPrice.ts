@@ -23,6 +23,8 @@ export const Price = {
   Owner: 'owner',
   /** A Chef's Special on the counter: `off`. */
   ChefsSpecial: 'chefsSpecial',
+  /** After a sale in a shop, the next topping card bought there: `off` (Trade-In; one a sale). */
+  TradeIn: 'tradeIn',
 } as const;
 export type PriceId = (typeof Price)[keyof typeof Price];
 
@@ -32,6 +34,7 @@ const WORDS: Record<PriceId, string> = {
   haggle: 'each topping bought takes this off the next',
   owner: 'rerolls and counter pizzas',
   chefsSpecial: 'Chef’s Specials on the counter',
+  tradeIn: 'the next topping bought after a sale',
 };
 
 export interface ShopPriceData {

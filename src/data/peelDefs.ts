@@ -174,9 +174,11 @@ export const ULTRA: [string, string, EventId, number, Plain][] = [
 
 /** Pizza peels that aren't a pizza's own (group 'pizza', crafted 'pizza'): a Legendary topping's peel shows a pie
  *  wearing it, with its show-piece. By peel id: the pie it shows and its LEGEND_PEEL key. */
-export const PEEL_PIE: Record<string, { pizza: string; legend: string }> = {
+export const PEEL_PIE: Record<string, { pizza: string; legend: string; wears?: string }> = {
   // the Saffron Crown (batch 11): a Margherita crowned with saffron
   'topping:saffroncrown': { pizza: 'margherita', legend: 'saffroncrown' },
+  // The Appraiser (selling run 2): a Margherita under its loupe, its seal on the crust (the pie it values most wears it)
+  'topping:appraiser': { pizza: 'margherita', legend: 'appraiser', wears: 'The Appraiser’s seal' },
 };
 
 /** The makers of each kind of peel's look (the view's: src/game/peels.ts; none in Node). */
@@ -329,7 +331,7 @@ export function buildPeelDefs<L>(L: PeelLooks<L>): (PeelData & { look: L })[] {
       id,
       name: `${u.name} Peel`,
       group: 'pizza',
-      how: `Clear ${PIZZA_WAVES} waves with a pizza wearing the ${u.name} (a Legendary topping).`,
+      how: `Clear ${PIZZA_WAVES} waves with a pizza wearing ${pp.wears ?? `the ${u.name}`} (a Legendary topping).`,
       progress: () => [Math.min(PIZZA_WAVES, save.pizzaWaves[u.id] ?? 0), PIZZA_WAVES],
       look: L.pizza(pz, pp.legend),
     });
