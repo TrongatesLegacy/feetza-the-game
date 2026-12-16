@@ -8186,7 +8186,7 @@ body.reduced-motion .pzr-legendary img { animation: none !important; }
   filter: none;
   opacity: 1;
   color: #5c4a3a;
-  background: repeating-linear-gradient(135deg, #e3d7c2 0 0.5em, #ebe1cf 0.5em 1em);
+  background: repeating-linear-gradient(135deg, #d6c8ae 0 0.5em, #e4d8c2 0.5em 1em);
   box-shadow: 0 0.08em 0 var(--ink);
 }
 .sell-w.arm .btn.sell {
@@ -8242,6 +8242,19 @@ body.reduced-motion .pzr-legendary img { animation: none !important; }
 .ytop .yt-head .btn.sell {
   font-size: 0.8em;
   padding: 0.18em 0.6em 0.24em;
+}
+/* (its ask to the button's left, in the row's own space: above it, the list's top would cut the first row's off) */
+.ytop .yt-head .sell-ask {
+  left: auto;
+  right: calc(100% + 0.5em);
+  bottom: auto;
+  top: 50%;
+  transform: translateY(-50%);
+}
+/* a phone: the tile's SELL a bigger target */
+@media (max-height: 500px) {
+  .ptile .psell .btn.sell { padding-top: 0.4em; padding-bottom: 0.46em; }
+  .ptile .sell-ask { bottom: calc(100% + 0.1em); }
 }
 
 /* a Your Toppings card's: its level bar and SELL side by side, where BUY sits */
