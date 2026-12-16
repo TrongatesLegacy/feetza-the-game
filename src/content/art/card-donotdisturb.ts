@@ -14,7 +14,7 @@
 // the letters stand dark against the glow, its hem and the side panel's far end falling into shade, the moon on its
 // outside. The toes are the game's Barefoot Bob, front-on, lit from above and in front by the door's glow, rimmed cool
 // by the moon, painted on their own canvas with creases and a glint on each toe, a hard cool terminator down the far
-// side (`terminator`), seated on the needles under a padded roll of the bag's quilt.
+// side (the kit's `terminatorOn`), seated on the needles under a padded roll of the bag's quilt.
 //
 // Far to near: the sky and the wood, the ground, the tent and its ropes, the bag, the passers' shadows, the snore (all
 // still); the gull and the mimic (a sprite); the foot (a sprite). Live: the snore (the puff and its Zs, the glow's
@@ -24,7 +24,7 @@
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLitFoot, litFoot } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLitFoot, litFoot, terminatorOn } from '../../art/scene/litFoot';
 import { RARE_BUDGET, bump, rareLive } from '../../art/scene/rare';
 import { pose, pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
@@ -1091,35 +1091,6 @@ function finishFoot(f: LitFoot, o: FootFinish): { foot: LitFoot; toes: [number, 
   return { foot: { ...f, canvas: c }, toes };
 }
 
-/** The lantern's terminator across the foot: in each row its far side (right, away from the door's glow) turns to a
- *  flat cool shade over a few texels, a two-tone split that follows the outline; the moon's rim stays on its edge. */
-function terminator(c: HTMLCanvasElement): void {
-  const x = c.getContext('2d')!;
-  const img = x.getImageData(0, 0, c.width, c.height);
-  const d = img.data;
-  const cw = c.width;
-  for (let j = 0; j < c.height; j++) {
-    let L0 = -1;
-    let R0 = -1;
-    for (let i = 0; i < cw; i++) {
-      if (d[(j * cw + i) * 4 + 3] > 128) {
-        if (L0 < 0) L0 = i;
-        R0 = i;
-      }
-    }
-    if (R0 - L0 < 6) continue;
-    for (let i = L0; i <= R0; i++) {
-      const q = (j * cw + i) * 4;
-      const t = (i - L0) / (R0 - L0);
-      const m = smooth(0.68, 0.76, t) * (0.26 - 0.24 * smooth(0.9, 1, t));
-      d[q] *= 1 - m * 0.5;
-      d[q + 1] *= 1 - m * 0.55;
-      d[q + 2] *= 1 - m * 0.25;
-    }
-  }
-  x.putImageData(img, 0, 0);
-}
-
 /** The sleeper's light: the lantern above it and a little to its left (the door's glow), warm; the moon's cool rim on
  *  its right and the lantern's warm bounce off the needles low on that side. */
 const SLEEP: FootLight = {
@@ -1149,7 +1120,8 @@ function foot(ctx: Ctx): void {
     form: { lit: '#fff2e4', shade: '#2a1a3a', a: 0.45, shift: -0.3 },
     seat: { col: '#160a14', a: 0.9, h: 8 },
   });
-  terminator(f.foot.canvas);
+  // the lantern's terminator: its far side (right, away from the door's glow) a flat cool shade; the moon's rim stays
+  terminatorOn(f.foot.canvas, { at: 0.68, depth: 0.26, lift: 0.24, shade: [0.5, 0.45, 0.75] });
   const k = Math.min(2, pxPerUnit(ctx));
   const bx = FOOT_BOX.x;
   const by = FOOT_BOX.y;

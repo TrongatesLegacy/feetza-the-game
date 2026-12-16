@@ -11,7 +11,7 @@
 // are traced pixel by pixel (the asphalt's aggregate, cracks, patches and a worn yellow line in perspective, lit only
 // inside the beam, the hero's shadow thrown back across it from the foot's own silhouette); the fence, its razor wire
 // and the tower are painted over it; the hero is the game's Tattoo Tony lit by the beam (`hero`), its far side split
-// off in a hard, cool terminator (`terminator`).
+// off in a hard, cool terminator (the kit's `terminator`).
 //
 // Far to near: the sky, the cell block, the yard and the beam (traced), the tower, the fence and the wire, the mist at
 // its foot, the beam's haze, the dark feet, the circle's bright rim, the hero's contact, the ball and chain, the lamp
@@ -22,7 +22,7 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLitFoot, litFoot } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLitFoot, litFoot, terminator } from '../../art/scene/litFoot';
 import { rimLit } from '../../art/scene/burn';
 import { smooth } from '../../art/scene/paint';
 import { RARE_BUDGET, flash, rareLive, spring } from '../../art/scene/rare';
@@ -214,7 +214,7 @@ function hero(k: number): Hero {
       d[q + 2] = d[q + 2] * (b + o * nb);
     }
   }
-  terminator(d, cw, ch, k);
+  split(d, cw, ch, k);
   cx.putImageData(img, 0, 0);
   finish(cx, cw, ch, k, d);
   const alpha = new Uint8ClampedArray(cw * ch);
@@ -222,37 +222,12 @@ function hero(k: number): Hero {
   return (heroC.v = { canvas: cv, k, alpha });
 }
 
-/** The searchlight's hard terminator: across each row of the foot, the far side (away from the light, on the right)
- *  turns to a flat, cool shade over a few texels, a two-tone split that follows the foot's own outline, not a gradient. */
-function terminator(d: Uint8ClampedArray, cw: number, ch: number, k: number): void {
-  const [sr, sg, sb] = [0.5, 0.4, 0.68];
-  // the foot's rows, sole to ankle: the split bends out towards the edge above and below the foot's widest part
+/** The searchlight's hard terminator (the kit's `terminator`): the far side (away from the light, on the right) a flat,
+ *  cool shade, the split bending out towards the edge above and below the foot's widest part. */
+function split(d: Uint8ClampedArray, cw: number, ch: number, k: number): void {
   const sole = (FOOT.y - FOOT_BOX.y) * k;
   const top = sole - FOOT.w * (TOE_BAND + (1.2 - TOE_BAND) * INSTEP) * k;
-  const mid = (sole + top) / 2;
-  for (let j = 0; j < ch; j++) {
-    let L = -1;
-    let R = -1;
-    for (let i = 0; i < cw; i++) {
-      if (d[(j * cw + i) * 4 + 3] > 128) {
-        if (L < 0) L = i;
-        R = i;
-      }
-    }
-    if (R - L < 6) continue;
-    const v = Math.max(-1.2, Math.min(1.2, (j - mid) / ((sole - top) / 2)));
-    const thr = 0.6 + 0.1 * v * v;
-    for (let i = L; i <= R; i++) {
-      const q = (j * cw + i) * 4;
-      if (!d[q + 3]) continue;
-      const t = (i - L) / (R - L);
-      // the shade, and the yard's bounce lifting it a little right at the edge
-      const m = smooth(thr, thr + 0.08, t) * (0.58 - 0.2 * smooth(0.9, 1, t));
-      d[q] *= 1 - m + m * sr;
-      d[q + 1] *= 1 - m + m * sg;
-      d[q + 2] *= 1 - m + m * sb;
-    }
-  }
+  terminator(d, cw, ch, { at: 0.6, depth: 0.58, lift: 0.2, shade: [0.5, 0.4, 0.68], bend: { mid: (sole + top) / 2, half: (sole - top) / 2, k: 0.1 } });
 }
 
 /** The foot finished for its size, on its own canvas (`px` its pixels before): its toes found from the bottom of its
