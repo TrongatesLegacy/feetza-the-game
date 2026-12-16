@@ -2,7 +2,8 @@
 // core (plain state, no Phaser). Its rules live where the sale is (src/core/shop.ts: the rate and the most a sale pays
 // are its stats, the levels it carries kit.shop.carry); this is its seal: held, the pizza on the table that would sell
 // for the most wears it (flags.appraised, saved with the pie; the first of equals), chosen again whenever the shop
-// changes. Its aura and stomp are the seal's (MARKS, src/game/legendAuras12.ts); a wave cleared with a pie wearing it
+// changes (only in the shop: through a wave it stays where the last shop left it, and the wave cleared counts that
+// pie). Its aura and stomp are the seal's (MARKS, src/game/legendAuras12.ts); a wave cleared with a pie wearing it
 // counts towards its peel (src/core/waves.ts).
 
 import type { PizzaState } from './pizza';

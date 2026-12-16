@@ -294,7 +294,11 @@ export class Shop<F extends FootState, P extends PizzaState> {
       this.g.run.kit.shop = freshKitShop();
       // (each pizza as the shop opened: slices and freshness bought back here add at most half their cost to what it
       // sells for, src/game/sellPrice.ts; saved with its flags)
-      for (const p of this.g.pizzas) this.asOpened(p);
+      for (const p of this.g.pizzas) {
+        this.asOpened(p);
+        // (bought in an earlier shop now, whatever the wave: The Appraiser's 125% may apply)
+        delete p.flags.boughtWave;
+      }
     }
     if (!cards) {
       // (a shop's first deal: Exclusive Menu's guaranteed card is in it, and kept with the shop's deals)
@@ -1529,7 +1533,8 @@ export class Shop<F extends FootState, P extends PizzaState> {
     const r = this.g.run;
     const k = r.kit.shop;
     // (never back onto a topping sold in this shop: selling one and buying it again isn't a free trip to its levels)
-    if (k.carry <= 0 || !r.deal(DealRule.CarryLevels) || kindOf(u) !== UpgradeKind.Permanent || k.soldIds.includes(u.id)) return;
+    // (nor onto one whose level opens a window, a Pick, Peel Roulette or the Crown: a carried level is never a second pick)
+    if (k.carry <= 0 || !r.deal(DealRule.CarryLevels) || kindOf(u) !== UpgradeKind.Permanent || k.soldIds.includes(u.id) || onPickOf(u) !== undefined) return;
     const room = r.maxLevel(u) - r.level(u.id);
     if (room <= 0) return;
     const n = Math.min(k.carry, room);
@@ -1578,7 +1583,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     const refund = ruleAt(p, Rule.Refund, this.g.perkKit.beyond(p));
     const open = p.flags.shopSlices === undefined ? undefined : { slices: Number(p.flags.shopSlices), fresh: Number(p.flags.shopFresh ?? p.fresh), spent: Number(p.flags.shopSpent ?? 0) };
     // (Pizza al Taglio's peel: it sells at full price, whatever the heat, its sell bonuses on top)
-    const st = this.saleStats(p.flags.boughtWave === this.g.run.wave);
+    const st = this.saleStats(p.flags.boughtWave !== undefined);
     const rate = st.taglioSell && refund ? 1 + st.sellRate : undefined;
     return salePizza(st, this.g.run.wave, { paid: worth, slices: p.slices, max: p.maxSlices - p.overSlices, fresh: p.fresh, maxFresh: p.maxFresh, freshOn: p.freshOn, open, refund: refund && paid ? paid * refund : 0, rate });
   }

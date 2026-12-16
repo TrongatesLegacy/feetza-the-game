@@ -101,6 +101,15 @@ function loupe(): string {
 }
 
 /** A sale with The Appraiser: its moment over the screen (what was sold, what it fetched, the levels now waiting). */
+/** The moment playing now (its pieces and its timers), ended early when another starts. */
+let current: { made: HTMLElement[]; timers: number[] } | null = null;
+function finishMoment(): void {
+  if (!current) return;
+  for (const t of current.timers) window.clearTimeout(t);
+  for (const e of current.made) e.remove();
+  current = null;
+}
+
 export function appraisedMoment(o: { name: string; price: number; carry: number }): void {
   if (typeof document === 'undefined') return;
   const host = burstLayer();
@@ -113,6 +122,11 @@ export function appraisedMoment(o: { name: string; price: number; carry: number 
   const cy = H * 0.42;
   const made: HTMLElement[] = [];
   const add = (e: HTMLElement) => (host.appendChild(e), made.push(e), e);
+  // (a second sale straight after: the first moment ends now, its sounds and its pieces with it)
+  finishMoment();
+  const timers: number[] = [];
+  const later = (fn: () => void, ms: number) => timers.push(window.setTimeout(fn, ms));
+  current = { made, timers };
 
   // a soft gold wash behind it all, so it reads over the shop
   const wash = add(document.createElement('i'));
@@ -143,7 +157,7 @@ export function appraisedMoment(o: { name: string; price: number; carry: number 
         ],
     { duration: 1700, easing: 'linear', fill: 'forwards' },
   );
-  setTimeout(() => audio.sfx('sfx_soleprop_stamp', { volume: 0.5 }), stampAt);
+  later(() => audio.sfx('sfx_soleprop_stamp', { volume: 0.5 }), stampAt);
 
   // the levels it carries: a line under the seal
   if (o.carry > 0) {
@@ -154,7 +168,7 @@ export function appraisedMoment(o: { name: string; price: number; carry: number 
   }
 
   if (still) {
-    setTimeout(() => made.forEach((e) => e.remove()), 2000);
+    later(() => made.forEach((e) => e.remove()), 2000);
     return;
   }
 
@@ -175,7 +189,7 @@ export function appraisedMoment(o: { name: string; price: number; carry: number 
     ],
     { duration: 1700, easing: 'linear', fill: 'forwards' },
   );
-  setTimeout(() => audio.sfx('sfx_hero_glint', { volume: 0.45 }), 380);
+  later(() => audio.sfx('sfx_hero_glint', { volume: 0.45 }), 380);
 
   // the glass catches the light: a streak across it and a ring of gold going out
   const streak = add(document.createElement('i'));
@@ -194,5 +208,5 @@ export function appraisedMoment(o: { name: string; price: number; carry: number 
     sp.style.cssText = `position:fixed;left:${cx - r}px;top:${cy - r}px;width:${r * 2}px;height:${r * 2}px;pointer-events:none;background:${i % 2 ? look.css2 : look.css};clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);opacity:0`;
     sp.animate([{ transform: 'translate(0,0) scale(0.4)', opacity: 0 }, { transform: 'translate(0,0) scale(0.4)', opacity: 0, offset: 0.4 }, { opacity: 1, offset: 0.45 }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d * 0.8}px) scale(1) rotate(${Math.round(crand() * 180)}deg)`, opacity: 0 }], { duration: 1300, easing: 'ease-out', fill: 'forwards' });
   }
-  setTimeout(() => made.forEach((e) => e.remove()), 2000);
+  later(() => made.forEach((e) => e.remove()), 2000);
 }
