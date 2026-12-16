@@ -124,6 +124,10 @@ function crumbleOne(img: HTMLImageElement, crust: string, delay: number): void {
     pc.closePath();
     pc.clip();
     pc.drawImage(img, ox, oy, w, h);
+    // (its broken edges darkened, so a piece reads against the tile at a phone's size)
+    pc.strokeStyle = 'rgba(70,38,16,0.85)';
+    pc.lineWidth = lw * 2.4;
+    pc.stroke();
     const mid = (aa + ab) / 2;
     const dx = Math.cos(mid);
     const dy = Math.sin(mid);
@@ -136,7 +140,7 @@ function crumbleOne(img: HTMLImageElement, crust: string, delay: number): void {
       dy,
       pop: w * (0.05 + crand() * 0.07),
       drop: h * (1.9 + crand() * 1.1),
-      blow: wind * w * (1.3 + crand() * 1.3) + dx * w * 0.2,
+      blow: wind * w * (0.7 + crand() * 0.7) + dx * w * 0.15,
       spin: ((crand() - 0.5) * 90 + wind * 35) * (Math.PI / 180),
       hold: crand() * 0.15,
       shed: 0,
@@ -150,7 +154,7 @@ function crumbleOne(img: HTMLImageElement, crust: string, delay: number): void {
   const unit = w / 120;
   const shedCrumbs = (x: number, y: number, n: number) => {
     for (let k = 0; k < n; k++)
-      crumbs.push({ x, y, vx: (crand() - 0.3) * 90 * unit * wind + wind * 60 * unit, vy: -(40 + crand() * 160) * unit, s: (1.6 + crand() * 2.4) * unit, c: crumbCols[k % crumbCols.length], t: 0, life: 0.6 + crand() * 0.5, rot: crand() * 6 });
+      crumbs.push({ x, y, vx: (crand() - 0.3) * 60 * unit * wind + wind * 35 * unit, vy: -(40 + crand() * 160) * unit, s: (1.6 + crand() * 2.4) * unit, c: crumbCols[k % crumbCols.length], t: 0, life: 0.6 + crand() * 0.5, rot: crand() * 6 });
   };
   const puff = (x: number, y: number, n: number) => {
     for (let k = 0; k < n; k++) dust.push({ x: x + (crand() - 0.5) * w * 0.3, y: y + (crand() - 0.5) * h * 0.2, vx: wind * (20 + crand() * 90) * unit, vy: -(5 + crand() * 40) * unit, s: (10 + crand() * 12) * unit, t: 0, life: 0.8 + crand() * 0.6 });
@@ -167,16 +171,12 @@ function crumbleOne(img: HTMLImageElement, crust: string, delay: number): void {
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0);
     last = now;
     if (t < 0) return requestAnimationFrame(frame);
-    // the tile's own picture hidden: the canvas draws it from here
-    img.style.visibility = 'hidden';
     ctx.clearRect(0, 0, cw, ch);
     if (t < CRACK_MS) {
-      // 1. the crack: a shudder, the cracks growing (the branches from half way), crumbs off their ends
+      // 1. the crack, over the tile's own picture (and its EATEN stamp; the tile shudders, style.css): the cracks
+      // growing (the branches from half way), crumbs off their ends
       const u = t / CRACK_MS;
-      const j = (1 - u) * w * 0.025;
       ctx.save();
-      ctx.translate((crand() - 0.5) * j * 2, 0);
-      ctx.drawImage(img, ox, oy, w, h);
       const g = Math.min(1, u * 1.3);
       const lines = [...cracks.map((pts) => ({ pts, g })), ...branches.map((pts) => ({ pts, g: Math.max(0, g * 2 - 1) }))];
       for (const [k, col] of [[1, 'rgba(52,30,16,0.9)'], [0.4, 'rgba(255,226,180,0.6)']] as [number, string][]) {
@@ -207,9 +207,10 @@ function crumbleOne(img: HTMLImageElement, crust: string, delay: number): void {
         shedCrumbs(end[0], end[1], 2);
       }
     } else {
-      // 2. the break
+      // 2. the break: the tile's own picture hidden, its pieces drawn from here
       if (!broke) {
         broke = true;
+        img.style.visibility = 'hidden';
         puff(mx, my, 9);
         shedCrumbs(mx, my, 14);
       }
@@ -228,6 +229,10 @@ function crumbleOne(img: HTMLImageElement, crust: string, delay: number): void {
         ctx.translate(x, y);
         ctx.rotate(p.spin * v);
         ctx.scale(s, s);
+        // (a soft shadow under it: it stands off the tile)
+        ctx.shadowColor = 'rgba(40,20,8,0.45)';
+        ctx.shadowBlur = 5 * unit;
+        ctx.shadowOffsetY = 3 * unit;
         ctx.drawImage(p.c, ox - p.px, oy - p.py, w, h);
         ctx.restore();
         // crumbs and a wisp of dust off it as it goes
