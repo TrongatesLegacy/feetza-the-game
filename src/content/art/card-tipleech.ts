@@ -127,7 +127,7 @@ function farTrees(ctx: Ctx): void {
   }
 }
 
-/** The swamp's water: still and murky, the trees mirrored in it, duckweed, the belly's gold laid along it. */
+/** The swamp's water: still and murky, the trees mirrored in it, duckweed (the belly's gold on it is `reflection()`'s). */
 function water(ctx: Ctx): void {
   const y0 = 148;
   const g = ctx.createLinearGradient(0, y0, 0, H);
@@ -362,7 +362,7 @@ function log(ctx: Ctx): void {
       const w = 10 + hash(i, 516) * 22;
       for (let k = 0; k < w * 2.2; k++) {
         const px = x + (hash(i * 131 + k, 517) - 0.5) * w;
-        const py = up(px) + 1 - Math.sqrt(1 - ((px - x) / (w / 2)) ** 2 || 0) * 4 + hash(i * 131 + k, 518) * 5;
+        const py = up(px) + 1 - Math.sqrt(Math.max(0, 1 - ((px - x) / (w / 2)) ** 2)) * 4 + hash(i * 131 + k, 518) * 5;
         c.fillStyle = mix('#203a14', '#6a8e2a', hash(i * 131 + k, 512));
         c.beginPath();
         c.arc(px, py, 1.2 + hash(i * 131 + k, 513) * 1.6, 0, TAU);
@@ -1054,7 +1054,7 @@ function bellyPath(): Path2D {
 }
 
 /** The belly's box (the sprite's). */
-const BELLY_BOX = { x: BELLY.x - 104, y: BELLY.y - 86, w: 216, h: 170 };
+const BELLY_BOX = { x: BELLY.x - 104, y: BELLY.y - 100, w: 216, h: 206 };
 
 /**
  * The belly: a stretched, translucent sack packed with gold coins, glowing from inside. The coins jumbled at every

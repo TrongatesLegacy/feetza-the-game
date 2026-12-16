@@ -661,7 +661,7 @@ const BALL_BOX = { x: BALL.x - 58, y: BALL.y - 62, w: 116, h: 124 };
 /**
  * The meatball, squashed against Steve's shoe: a rough, browned ball of mince (lumps, char, flecks of herb and onion),
  * glossy with sauce, lit from the lamp above with a hard specular, rimmed by the trail's hot glow behind it, flattened
- * on the side where it meets the shoe; the impact's ring round the contact.
+ * on the side where it meets the shoe (the impact's ring is `bonk()`'s).
  */
 function meatball(ctx: Ctx): void {
   const { x, y, r } = BALL;
