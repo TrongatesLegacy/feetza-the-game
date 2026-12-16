@@ -298,10 +298,11 @@ export function nodeGame(o: NodeStart, page: NodePage = new NodePage()): NodeGam
         return true;
       });
     },
-    // (the first eaten pizza (it crumbles at Next Wave anyway), else a new plate when there's room, else the first stale
+    // (the first eaten pizza (one that crumbles at Next Wave anyway first), else a new plate when there's room, else the first stale
     // pizza, else the first: the window's own pick)
     swapPicker: (w) => {
-      const eaten = w.current.findIndex((p) => p.dead);
+      const crumbling = w.current.findIndex((p) => p.crumbles);
+      const eaten = crumbling >= 0 ? crumbling : w.current.findIndex((p) => p.dead);
       const stale = w.current.findIndex((p) => p.stale);
       const picked = eaten >= 0 ? eaten : w.canAdd ? -1 : stale >= 0 ? stale : w.current.length ? 0 : -1;
       opened('swap', (close) => {

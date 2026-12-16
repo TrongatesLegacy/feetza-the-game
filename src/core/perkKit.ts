@@ -369,6 +369,10 @@ export class PizzaPerkKit {
   private waveKills = 0;
   /** A pizza was destroyed this run (Untouchable's goal). */
   private lost = false;
+  /** Has the run lost a pizza (Untouchable's record)? Saved with the run. */
+  get anyLost(): boolean {
+    return this.lost;
+  }
   /** A wave's opening changed a perk (a new colour, a pick): the stats are worked out again after it. */
   private changed = false;
   /** Seaside Fritto: a slice was lost last wave, so this one pays more (saved with the run). */
@@ -1020,9 +1024,10 @@ export class PizzaPerkKit {
     this.legends.runStart();
   }
 
-  /** A saved run comes back: did it lose a pizza already? */
-  restored(pizzas: PizzaState[]): void {
-    this.lost = pizzas.some((p) => p.dead || p.flags.lost);
+  /** A saved run comes back: did it lose a pizza already? (`lost`: the save says so; a pizza lost and crumbled away
+   *  is on no table) */
+  restored(pizzas: PizzaState[], lost = false): void {
+    this.lost = lost || pizzas.some((p) => p.dead || p.flags.lost);
     // older saves (and dev scenarios) may lack a borrower's pick
     for (const p of pizzas) this.placed(p, false);
   }

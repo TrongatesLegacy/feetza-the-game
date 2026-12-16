@@ -285,7 +285,7 @@ function worthBuying(g: SimGame, c: ShopState['cards'][number], mode: 'rarity' |
  *  the wave (upgradePrice, no level owned, no discount): near enough for the choice. */
 function goldenOnce(g: SimGame, st: ShopState): boolean {
   const on = (id: GoldenId) => st.golden.find((x) => x.id === id && x.available);
-  if (on(GoldenId.Rebake) && st.table.some((p) => p.dead) && !st.table.some((p) => p.rebake?.can)) return (g.shop.golden(GoldenId.Rebake), true);
+  if (on(GoldenId.Rebake) && st.table.some((p) => p.fate === 'crumbles') && !st.table.some((p) => p.rebake?.can && p.fate === 'crumbles')) return (g.shop.golden(GoldenId.Rebake), true);
   if (on(GoldenId.Fresh) && st.table.filter((p) => !p.dead && p.freshOn && !p.neverStale && p.fresh <= FRESH_BATCH.stale).length >= FRESH_BATCH.pizzas) return (g.shop.golden(GoldenId.Fresh), true);
   const legendary = UPGRADES.filter((u) => u.rarity === Rarity.Legendary && !u.lateMenu && g.run.offerable(u, st.wave));
   if (on(GoldenId.Topping) && legendary.length && st.coins >= Math.max(...legendary.map((u) => upgradePrice(u, st.wave)))) return (g.shop.golden(GoldenId.Topping), true);
@@ -318,7 +318,8 @@ export function shopOnce(g: SimGame, mode: 'rarity' | 'auto' = 'rarity'): boolea
     if (keep) return (g.shop.rebake(keep.i), true);
     if (cheap && cheap.cost <= st.coins) return (g.shop.buyPizza(cheap.id), true);
   }
-  const dead = st.table.findIndex((p) => p.rebake?.can);
+  // (not one Deadpeel brings back next wave anyway)
+  const dead = st.table.findIndex((p) => p.rebake?.can && p.fate !== 'returns');
   if (dead >= 0) return (g.shop.rebake(dead), true);
   const hurt = st.table.some((p) => !p.dead && p.slices <= p.max / 2);
   if (hurt && st.heal.can && st.coins >= st.heal.cost + 20) return (g.shop.heal(), true);

@@ -57,6 +57,10 @@ export interface RunSnapshot {
   slicesLost: number;
   /** Seaside Fritto: a slice was lost in the last wave cleared, so the next one pays more. */
   lostLastWave?: boolean;
+  /** A pizza was lost this run (it may have crumbled away since: Untouchable's record). */
+  pizzaLost?: boolean;
+  /** An armed Very First Slice crumbled away: its last stand still holds (src/core/legends10.ts sliceGone). */
+  legendSliceGone?: 'plain' | 'enhanced';
   /** Colossus Forge: waves survived this run (its damage grows with them). */
   forgeWaves?: number;
   /** The First Bake: the pizza types that have had their slice over the top this run. */

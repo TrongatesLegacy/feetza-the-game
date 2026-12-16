@@ -70,12 +70,12 @@ export const INTROS: Record<string, { tag: string; title: string; lines: string[
   rebake: {
     tag: 'NEW: REBAKE',
     title: 'Back from the ashes',
-    lines: ['Tap the oven door on a toasted pizza to rebake it: back with half its slices, fully fresh. Leave the shop without rebaking it and it crumbles away for good.', 'It costs one and a half times that pizza’s counter price the first time in a run, then twice its price after that. Not on Inferno.'],
+    lines: ['Tap the oven door on a toasted pizza to rebake it: back with half its slices, fully fresh. Leave the shop without rebaking it and it crumbles away for good (unless Deadpeel brings it back).', 'It costs one and a half times that pizza’s counter price the first time in a run, then twice its price after that. Not on Inferno.'],
   },
   crumble: {
     tag: 'NEW: USE IT OR LOSE IT',
     title: 'Eaten pizzas crumble',
-    lines: ['A pizza with every slice eaten crumbles away when you leave the shop: off your table for good, and its place with it.', 'Rebake it first to keep it (not on Inferno). Its tile says CRUMBLES AT NEXT WAVE until you do.'],
+    lines: ['A pizza with every slice eaten crumbles away when you leave the shop: off your table for good, and its place with it.', 'Rebake it first to keep it, or put a counter pizza in its place (on Inferno, where nothing rebakes, only that). Its tile says CRUMBLES AT NEXT WAVE.'],
   },
   sungap: {
     tag: 'NEW: THE SUN-GAP',

@@ -44,10 +44,12 @@ export class Saves<F extends FootState, P extends PizzaState> {
       firstKills: r.firstKills,
       slicesLost: r.slicesLost,
       lostLastWave: this.g.perkKit.lostLastWave,
+      pizzaLost: this.g.perkKit.anyLost,
       forgeWaves: this.g.perkKit.forgeWaves,
       legendBaked: [...this.g.perkKit.legends.act1.baked],
       legendFeast: this.g.perkKit.legends.act8.feastUsed,
       legendSlice: this.g.perkKit.legends.act10.sliceUsed,
+      legendSliceGone: this.g.perkKit.legends.act10.sliceGone ?? undefined,
       legendFeastWaiting: this.g.perkKit.legends.act8.feastsWaiting(this.g.pizzas),
       stageSeen: this.g.stageSeen,
       stageLost: this.g.stageLost,
@@ -138,13 +140,14 @@ export class Saves<F extends FootState, P extends PizzaState> {
     }
     this.g.shop.layoutPizzas(false);
     const pk = this.g.perkKit;
-    pk.restored(this.g.pizzas);
+    pk.restored(this.g.pizzas, !!s.pizzaLost);
     pk.lostLastWave = !!s.lostLastWave;
     // (older saves don't have it: the waves already cleared stand in)
     pk.forgeWaves = s.forgeWaves ?? this.g.run.wave;
     pk.legends.act1.baked = new Set(s.legendBaked ?? []);
     pk.legends.act8.feastUsed = !!s.legendFeast;
     pk.legends.act10.sliceUsed = !!s.legendSlice;
+    pk.legends.act10.sliceGone = s.legendSliceGone ?? null;
     pk.legends.act10.markSpent();
     pk.legends.act8.restoreFeasts(this.g.pizzas, (s.legendFeastWaiting ?? []) as Parameters<typeof pk.legends.act8.restoreFeasts>[1]);
     this.g.stageSeen = s.stageSeen ?? -1;

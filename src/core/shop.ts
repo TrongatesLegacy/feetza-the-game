@@ -85,7 +85,7 @@ export interface SwapPickerOpts {
   cost: number;
   coins: number;
   canAdd: boolean;
-  current: { id: string; name: string; perk: string; slices: number; max: number; dead: boolean; stale: boolean; fresh: number; freshOn: boolean }[];
+  current: { id: string; name: string; perk: string; slices: number; max: number; dead: boolean; crumbles: boolean; stale: boolean; fresh: number; freshOn: boolean }[];
   /** -1: a new plate. */
   onChoose: (index: number) => void;
 }
@@ -340,9 +340,10 @@ export class Shop<F extends FootState, P extends PizzaState> {
     // crumble card for a player who saw the rebake card before eaten pizzas crumbled, and on Inferno (no rebake)
     if (this.g.pizzas.some((p) => p.dead)) {
       const noRebake = this.g.run.heatStats.noRebake;
-      if (!noRebake && !save.seenIntros.includes('rebake') && !save.seenIntros.includes('crumble')) save.seenIntros.push('crumble');
+      const crumbling = this.g.pizzas.some((p) => this.crumbles(p));
+      if (crumbling && !noRebake && !save.seenIntros.includes('rebake') && !save.seenIntros.includes('crumble')) save.seenIntros.push('crumble');
       if (!noRebake) this.g.flow.introCard('rebake');
-      if (this.g.pizzas.some((p) => this.crumbles(p))) this.g.flow.introCard('crumble');
+      if (crumbling) this.g.flow.introCard('crumble');
     }
   }
 
@@ -595,7 +596,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     if (!o.bonus) this.bought(u);
     if (onPick === OnPick.ExtraPizza) {
       if (this.g.pizzas.length >= MAX_PIZZAS) {
-        const dead = this.g.pizzas.find((p) => p.dead);
+        const dead = this.eaten();
         if (dead) {
           this.g.pizzas.splice(this.g.pizzas.indexOf(dead), 1);
           dead.destroy();
@@ -1111,7 +1112,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
   /** Rebake a dead pizza (its tile's oven door in the shop): back with half its slices, fully fresh. Off on Inferno. */
   rebake(index?: number): void {
     if (this.leaving) return;
-    const p = index === undefined ? this.g.pizzas.find((x) => x.dead) : this.g.pizzas[index];
+    const p = index === undefined ? this.eaten() : this.g.pizzas[index];
     if (!p || !p.dead || this.g.run.heatStats.noRebake) return;
     const cost = this.boughtOut(this.rebakePrice(p));
     if (this.g.run.coins < cost) return;
@@ -1190,7 +1191,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
       cost,
       coins: this.g.run.coins,
       canAdd: !full,
-      current: this.g.pizzas.map((p) => ({ id: p.type.id, name: p.type.name, perk: p.perkText, slices: p.slices, max: p.maxSlices - p.overSlices, dead: p.dead, stale: p.stale, fresh: p.fresh, freshOn: p.freshOn })),
+      current: this.g.pizzas.map((p) => ({ id: p.type.id, name: p.type.name, perk: p.perkText, slices: p.slices, max: p.maxSlices - p.overSlices, dead: p.dead, crumbles: this.crumbles(p), stale: p.stale, fresh: p.fresh, freshOn: p.freshOn })),
       onChoose: commit,
     }));
   }
@@ -1305,7 +1306,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
   private runAct(a: RunActData, sh: ShopRun | null, chosen: P | null): void {
     switch (a.a) {
       case 'revive': {
-        const p = this.g.pizzas.find((x) => x.dead);
+        const p = this.eaten();
         if (p) {
           p.revive(p.maxSlices);
           p.setFresh(p.maxFresh);
@@ -1403,9 +1404,16 @@ export class Shop<F extends FootState, P extends PizzaState> {
     return p.dead && !this.g.heroes.keeps(p);
   }
 
+  /** The eaten pizza to bring back or replace first: one that would crumble, before one a hero brings back. */
+  eaten(): P | undefined {
+    return this.g.pizzas.find((p) => this.crumbles(p)) ?? this.g.pizzas.find((p) => p.dead);
+  }
+
   private crumble(gone: P[]): void {
     for (const p of gone) {
-      if (!this.g.pizzas.includes(p)) continue;
+      // (one brought back during the hold, a Guardian Angel's or Carbonara's rise landing late, stays)
+      if (!this.g.pizzas.includes(p) || !this.crumbles(p)) continue;
+      this.g.perkKit.legends.act10.crumbled(p);
       this.g.pizzas.splice(this.g.pizzas.indexOf(p), 1);
       if (p === this.g.possessedPizza) this.g.possessedPizza = null;
       p.destroy();
@@ -1441,7 +1449,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
       return fresh;
     }
     if (this.g.pizzas.length >= MAX_PIZZAS) {
-      const dead = this.g.pizzas.find((p) => p.dead);
+      const dead = this.eaten();
       if (!dead) return null;
       this.g.pizzas.splice(this.g.pizzas.indexOf(dead), 1);
       dead.destroy();

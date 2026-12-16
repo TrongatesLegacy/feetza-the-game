@@ -1731,7 +1731,7 @@ class UI {
               p.stale
                 ? h('span', { class: 'flag', title: 'Out of freshness: its perk is off until you reheat it. It keeps its slices.' }, 'STALE')
                 : p.dead
-                  ? h('span', { class: 'flag dead', title: p.fate === 'returns' ? 'Every slice was eaten. Deadpeel brings it back next wave.' : 'Every slice was eaten. Rebake it before Next Wave, or it crumbles away.' }, 'EATEN')
+                  ? h('span', { class: 'flag dead', title: p.fate === 'returns' ? 'Every slice was eaten. Deadpeel brings it back next wave.' : p.rebake ? 'Every slice was eaten. Rebake it before Next Wave, or it crumbles away.' : 'Every slice was eaten. At Next Wave it crumbles away.' }, 'EATEN')
                   : null,
               p.enhanced ? h('span', { class: 'star-badge', title: 'Enhanced: its perk is stronger this run', 'aria-label': 'Enhanced' }, '★') : null,
               p.crowned ? h('span', { class: 'crown-badge', title: 'Crowned with saffron: its perk is ×1.5 as strong', 'aria-label': 'Crowned' }, '🌸') : null,
@@ -2149,14 +2149,14 @@ class UI {
     cost: number;
     coins: number;
     canAdd: boolean;
-    current: { id: string; name: string; perk: string; slices: number; max: number; dead: boolean; stale: boolean; fresh: number; freshOn: boolean }[];
+    current: { id: string; name: string; perk: string; slices: number; max: number; dead: boolean; crumbles: boolean; stale: boolean; fresh: number; freshOn: boolean }[];
     onChoose: (index: number) => void; // -1 = new plate
   }): HTMLElement {
     let s: HTMLElement;
-    // left to right as on the table (and the shop's), the first eaten pizza picked to start (it crumbles at Next Wave
-    // anyway), else the first stale one: the obvious swap
+    // left to right as on the table (and the shop's), the first eaten pizza picked to start (one that crumbles at Next
+    // Wave anyway before one a hero brings back), else the first stale one: the obvious swap
     const order = o.current.map((p, i) => ({ p, i }));
-    let picked = (order.find(({ p }) => p.dead) ?? order.find(({ p }) => p.stale) ?? order[0])?.i ?? -1;
+    let picked = (order.find(({ p }) => p.crumbles) ?? order.find(({ p }) => p.dead) ?? order.find(({ p }) => p.stale) ?? order[0])?.i ?? -1;
     const lose = h('div', { class: 'diff lose' });
     const confirm = btn('', 'green big', () => {
       if (picked === -2) return;

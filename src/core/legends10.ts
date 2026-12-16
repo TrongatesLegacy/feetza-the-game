@@ -83,6 +83,9 @@ export class Act10Legends {
   readonly view: Legends10Look;
   /** The Very First Slice: its once-a-run last stand is spent (saved with the run). */
   sliceUsed = false;
+  /** An armed Very First Slice crumbled away (the shop left with it eaten): its last stand still holds, as it would
+   *  have on the table ('enhanced': it was). Saved with the run. */
+  sliceGone: 'plain' | 'enhanced' | null = null;
 
   constructor(arena: LegendArena, host: LegendHost, view: Legends10Look) {
     this.a = arena;
@@ -92,6 +95,7 @@ export class Act10Legends {
 
   runStart(): void {
     this.sliceUsed = false;
+    this.sliceGone = null;
     this.clear();
   }
 
@@ -176,15 +180,23 @@ export class Act10Legends {
     p.flags.firstArmed = on ? 1 : 0;
   }
 
+  /** A pizza crumbles away (src/core/shop.ts crumble): an armed Very First Slice leaves its last stand armed. */
+  crumbled(p: PizzaState): void {
+    if (p.type.perk === PizzaPerk.FirstSlice && p.flags.firstArmed && !this.sliceUsed) this.sliceGone = p.enhanced || this.sliceGone === 'enhanced' ? 'enhanced' : 'plain';
+  }
+
   /** The table's last pizza is lost and nothing brought one back (the scene asks as the run would end): once a run,
    *  if a Very First Slice fell with its perk on, every pizza comes back on its very first slice. True: it held. */
   lastStand(): boolean {
     if (this.sliceUsed || this.a.alivePizzas().length) return false;
     const all = this.a.allPizzas().filter((q) => !q.flags.eaten);
-    const slice = all.find((q) => q.type.perk === PizzaPerk.FirstSlice && q.dead && q.flags.firstArmed);
+    const armed = all.find((q) => q.type.perk === PizzaPerk.FirstSlice && q.dead && q.flags.firstArmed);
+    // (one that crumbled away holds too: its slice rises from the middle pie)
+    const slice = armed ?? (this.sliceGone ? all[Math.floor(all.length / 2)] : undefined);
     if (!slice) return false;
     this.sliceUsed = true;
-    const n = pickEnh(ACT10.firstSlices, slice.enhanced);
+    const n = pickEnh(ACT10.firstSlices, armed ? armed.enhanced : this.sliceGone === 'enhanced');
+    this.sliceGone = null;
     for (const q of all) {
       q.revive(Math.min(n, q.maxSlices));
       if (q.freshOn) q.setFresh(q.maxFresh);
