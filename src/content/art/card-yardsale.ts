@@ -524,11 +524,14 @@ function crateFront(ctx: Ctx, r: R): void {
     c.beginPath();
     for (const [y, h] of slats) c.rect(x0 + 10, y, x1 - x0 - 20, h);
     c.clip();
-    c.globalAlpha = 0.9;
-    c.fillStyle = '#d24432';
+    c.globalAlpha = 0.95;
     c.font = `800 26px Fredoka, sans-serif`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
+    // a lit edge on the paint where the sun catches it, then the stencil itself in a warm tomato red
+    c.fillStyle = '#ffc890';
+    c.fillText('POMODORI', (x0 + x1) / 2 + 17, top + 39);
+    c.fillStyle = '#f0583a';
     c.fillText('POMODORI', (x0 + x1) / 2 + 18, top + 40);
     c.beginPath();
     c.arc(x0 + 70, top + 40, 15, 0, TAU);
@@ -784,7 +787,7 @@ function string(ctx: Ctx): void {
 
 function grassFront(ctx: Ctx, r: R): void {
   // the crate's contact on the lawn
-  L.contact(ctx, (CRATE.x0 + CRATE.x1) / 2, CRATE.bot + 1, (CRATE.x1 - CRATE.x0) * 0.56, 7, 0.9);
+  L.contact(ctx, (CRATE.x0 + CRATE.x1) / 2, CRATE.bot + 1, (CRATE.x1 - CRATE.x0) * 0.58, 9, 1);
   // blades in clumps: dark against the shade, lit through at their edges by the low sun; thinner in front of the
   // crate, so its foot shows
   for (let k = 0; k < 46; k++) {

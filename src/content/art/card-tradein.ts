@@ -9,10 +9,10 @@
 // raking across the table; the shop falls away into a warm brown dark, the harbour's blue the cool fill. The conch's lip
 // glows pink where the sun comes through it.
 //
-// Loop (8 s): the conch is set down with a glint and the old shell slides into the basket (0-1.2), the crab walks in
-// in its old shell (0.8-2.6), taps the conch twice (2.6-3.2), climbs out and the SOLD tag flips onto the old shell
-// (3.2-3.8), holds there between the two, shy (3.8-4.4: the still at 4), backs into the conch (4.4-5), turns (5-5.3)
-// and walks off right with it (5.3-7); the table waits (7-8). Motes drift in the beam the whole loop.
+// Loop (6.5 s, the crab on the table for most of it): the crab walks in in its old shell (0-1.5), taps the conch
+// twice (1.5-2.1), climbs out and the SOLD tag flips onto the old shell (2.1-2.7), holds there between the two, shy
+// (2.7-3.3: the still at 3), backs into the conch (3.3-3.85), turns and walks off right with it (3.85-5.2); the old
+// shell slides into the basket (4.4-5.45) and a fresh conch is set down with a glint (5.3-6.1). Motes drift in the beam the whole loop.
 //
 // Far to near: the shop (shelves, the window onto the harbour), the beam, the table and its quiet trays, the basket's
 // back (all still); live (top): the shells, the crab, the tags, the basket's front, the glints and motes. The still is a
@@ -33,7 +33,7 @@ const C = cardCache('tradein');
 
 const W = 560;
 const H = 300;
-const LOOP = 8;
+const LOOP = 6.5;
 const TAU = Math.PI * 2;
 const INK = '#1a0c08';
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -56,7 +56,7 @@ const CONCH = { x: 416, y: 250 };
 /** The basket at the left the old shells go into. */
 const BASKET = { x: 64, y: 286, w: 118 };
 /** The still. */
-const STILL_T = 4.05;
+const STILL_T = 3;
 /** The crab's size (its parts are drawn at 1 and scaled). */
 const CS = 1.8;
 
@@ -874,30 +874,20 @@ function stateAt(t: number): State {
     conch: { pop: 1, x: CONCH.x, y: CONCH.y, flip: false, bob: 0 },
     crab: { mode: 'none', x: 0, y: 0, dir: 1, ph: 0, reach: 0, into: 0, squash: 0 },
   };
-  // 0-1.2: the old one (sold) slides into the basket and drops in; the fresh conch set down with a glint
-  if (t < 1.2) {
-    const k = sstep(0, 0.9, t);
-    s.old.x = lerp(OLD.x, BASKET.x + 6, k);
-    s.old.y = OLD.y - Math.sin(k * Math.PI) * 10 + sstep(0.75, 1.05, t) * 60;
-    s.old.rot = -k * 0.5;
-    s.old.on = t < 1.05;
-    s.conch.pop = sstep(0.3, 1.1, t);
-  }
-  // 1.05-3.2: no sold tag on the shell the crab arrives in
-  if (t >= 1.05 && t < 3.5) s.old.sold = 0;
-  if (t >= 3.5 && t < 3.8) s.old.sold = sstep(3.5, 3.8, t);
-  // 0.8-2.6: the crab walks in in its old shell; 2.6-3.2 it taps the conch
-  if (t >= 1.05 && t < 3.2) {
-    const k = sstep(1.05, 2.6, t);
-    s.old.x = lerp(-90, OLD.x, k);
+  // 0-1.5: the crab walks in in its old shell (no tag on it yet); 1.5-2.1 it taps the conch
+  if (t < 2.4) s.old.sold = 0;
+  if (t < 2.1) {
+    const k = sstep(0, 1.5, t);
+    s.old.x = lerp(-170, OLD.x, k);
     s.old.y = OLD.y - Math.abs(Math.sin(t * 12)) * 2 * (k < 1 ? 1 : 0);
-    s.crab = { mode: 'old', x: s.old.x + 40, y: OLD.y, dir: 1, ph: t * 12, reach: t > 2.6 ? Math.max(0, Math.sin((t - 2.6) * Math.PI * 3.3)) : 0, into: 0, squash: 0 };
+    s.crab = { mode: 'old', x: s.old.x + 40, y: OLD.y, dir: 1, ph: t * 12, reach: t > 1.5 ? Math.max(0, Math.sin((t - 1.5) * Math.PI * 3.3)) : 0, into: 0, squash: 0 };
   }
-  // 3.2-4.4: it climbs out and holds between the two, shy; 4.4-5 it backs into the conch
-  if (t >= 3.2 && t < 5) {
-    const k = sstep(3.2, 3.8, t);
+  // 2.1-2.7: it climbs out (the SOLD tag flips on 2.4-2.7) and holds between the two, shy; 3.3-3.85 it backs into the conch
+  if (t >= 2.4 && t < 2.7) s.old.sold = sstep(2.4, 2.7, t);
+  if (t >= 2.1 && t < 3.85) {
+    const k = sstep(2.1, 2.7, t);
     const x = lerp(OLD.x + 40, 284, k);
-    const back = sstep(4.4, 4.95, t);
+    const back = sstep(3.3, 3.85, t);
     s.crab = {
       mode: 'out',
       x: lerp(x, CONCH.x - 30, back),
@@ -906,18 +896,27 @@ function stateAt(t: number): State {
       ph: t * 10 * (k < 1 || back > 0 ? 1 : 0),
       reach: 0,
       into: back,
-      squash: t > 3.8 && t < 4.4 ? Math.sin((t - 3.8) * 10) * 0.04 : 0,
+      squash: t > 2.7 && t < 3.3 ? Math.sin((t - 2.7) * 10) * 0.04 : 0,
     };
   }
-  // 5-5.3 the turn; 5.3-7 it walks off right with the conch
-  if (t >= 5 && t < 7.2) {
-    const k = sstep(5.3, 7, t);
-    s.conch.flip = t >= 5.15;
+  // 3.85-4.15 the turn; 4.15-5.2 it walks off right with the conch
+  if (t >= 3.85 && t < 5.2) {
+    const k = sstep(4.15, 5.2, t);
+    s.conch.flip = t >= 4;
     s.conch.x = lerp(CONCH.x, 680, k);
     s.conch.bob = Math.abs(Math.sin(t * 11)) * 2 * (k > 0 && k < 1 ? 1 : 0);
-    s.crab = { mode: 'in', x: s.conch.x, y: CONCH.y, dir: s.conch.flip ? 1 : -1, ph: t * 11, reach: 0, into: 1, squash: t < 5.3 ? Math.sin(((t - 5) / 0.3) * Math.PI) * 0.12 : 0 };
+    s.crab = { mode: 'in', x: s.conch.x, y: CONCH.y, dir: s.conch.flip ? 1 : -1, ph: t * 11, reach: 0, into: 1, squash: t < 4.15 ? Math.sin(((t - 3.85) / 0.3) * Math.PI) * 0.12 : 0 };
   }
-  if (t >= 7) s.conch.pop = 0;
+  // 5.2-6.1: a fresh conch is set down with a glint
+  if (t >= 5.2) s.conch.pop = sstep(5.3, 6.1, t);
+  // 4.4-5.45: the old shell, SOLD, slides off into the basket and drops in
+  if (t >= 4.4) {
+    const k = sstep(4.4, 5.3, t);
+    s.old.x = lerp(OLD.x, BASKET.x + 6, k);
+    s.old.y = OLD.y - Math.sin(k * Math.PI) * 10 + sstep(5.15, 5.45, t) * 60;
+    s.old.rot = -k * 0.5;
+    s.old.on = t < 5.45;
+  }
   return s;
 }
 
@@ -925,8 +924,7 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
   const s = stateAt(t);
   // the old shell (and the crab in it), the conch: contact shadows, then the shells, the crab, the tags
   if (s.old.on) {
-    const inBasket = sat((t - 0.75) / 0.3);
-    ground(ctx, P, s.old.x - 4, OLD.y + 1, 118, t < 1.2 ? 1 - inBasket : 1);
+    ground(ctx, P, s.old.x - 4, OLD.y + 1, 118, 1 - sat((t - 5.15) / 0.3));
     if (s.crab.mode === 'old') legs(ctx, s.crab.x + 6, s.crab.y + 2, 1, s.crab.ph, 0.8, 1);
     put(ctx, P.old, s.old.x, s.old.y, { rot: s.old.rot });
     if (s.crab.mode === 'old') {
@@ -956,7 +954,7 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
     // its 25% OFF tag on its string from the spire (it stays with it when carried off)
     const ax = s.conch.x + (s.conch.flip ? -18 : 18);
     const ay = s.conch.y - 94 - s.conch.bob;
-    const sw = Math.sin(t * 2.4) * 0.08 + (pop < 1 ? (1 - pop) * 0.5 : 0);
+    const sw = Math.sin((t / LOOP) * TAU * 2) * 0.08 + (pop < 1 ? (1 - pop) * 0.5 : 0);
     ctx.save();
     ctx.globalAlpha *= pop;
     ctx.strokeStyle = '#6a4a2a';
@@ -1012,6 +1010,9 @@ function world(ctx: Ctx, r: R): void {
   dk.addColorStop(1, rgba(L.dark, 0));
   ctx.fillStyle = dk;
   ctx.fillRect(0, 0, 190, TB);
+  // the harbour view held down a little, so the beam and the crab stay the brightest things
+  ctx.fillStyle = rgba('#1a1030', 0.2);
+  ctx.fillRect(240, 8, 306, 182);
   L.surround(ctx, 1);
   beam(ctx, r);
   table(ctx, r);

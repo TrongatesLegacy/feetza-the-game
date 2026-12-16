@@ -492,7 +492,7 @@ export const PAWNSHOP_CARD: CardSceneSpec = {
   id: 'pawnshop',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 284, y: 150, r: 128 },
+  focus: { x: 302, y: 156, r: 146 },
   budget: RARE_BUDGET,
   textures: ['stone'],
   layers: [
