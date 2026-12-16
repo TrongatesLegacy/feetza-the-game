@@ -293,11 +293,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
       this.g.run.kit.shop = freshKitShop();
       // (each pizza as the shop opened: slices and freshness bought back here add at most half their cost to what it
       // sells for, src/game/sellPrice.ts; saved with its flags)
-      for (const p of this.g.pizzas) {
-        p.flags.shopSlices = p.slices;
-        p.flags.shopFresh = p.fresh;
-        p.flags.shopSpent = 0;
-      }
+      for (const p of this.g.pizzas) this.asOpened(p);
     }
     if (!cards) {
       // (a shop's first deal: Exclusive Menu's guaranteed card is in it, and kept with the shop's deals)
@@ -545,9 +541,11 @@ export class Shop<F extends FootState, P extends PizzaState> {
       save.toppingRuns[id] = (save.toppingRuns[id] ?? 0) + 1;
       persist();
     }
+    const had = this.g.run.level(id) > 0;
     this.applyUpgrade(u, { paid: price });
     // what was paid on it (its card and every level since; a one-use topping's while it's armed): what it sells for
-    if (kindOf(u) !== UpgradeKind.Consumable) k.paid[id] = (k.paid[id] ?? 0) + price;
+    // (a first level starts it afresh, whatever an earlier copy, gone some other way, left behind)
+    if (kindOf(u) !== UpgradeKind.Consumable) k.paid[id] = (had ? (k.paid[id] ?? 0) : 0) + price;
     else if (this.g.run.armed.includes(id)) k.paid[id] = price;
     // Stockroom Key: the first card bought in each shop is back on the shelf (or a fresh one in its place)
     if (this.g.run.deal(DealRule.Restock) && !k.shop.restocked && !hasDeal(u, DealRule.Restock)) {
@@ -1207,17 +1205,21 @@ export class Shop<F extends FootState, P extends PizzaState> {
       commit(-1);
       return;
     }
-    // the swap window opens once its intro card is closed (straight away when that's been seen)
-    this.g.flow.introCard('swap', () => this.g.look.swapPicker({
-      id,
-      name: off.name,
-      perk: off.perk,
-      cost,
-      coins: this.g.run.coins,
-      canAdd: !full,
-      current: this.g.pizzas.map((p) => ({ id: p.type.id, name: p.type.name, perk: p.perkText, slices: p.slices, max: p.maxSlices - p.overSlices, dead: p.dead, crumbles: this.crumbles(p), stale: p.stale, fresh: p.fresh, freshOn: p.freshOn })),
-      onChoose: commit,
-    }));
+    // the swap window opens once its intro card is closed (straight away when that's been seen); the slot chosen is
+    // the pizza that was in it (one sold meanwhile: a new plate)
+    this.g.flow.introCard('swap', () => {
+      const was = [...this.g.pizzas];
+      this.g.look.swapPicker({
+        id,
+        name: off.name,
+        perk: off.perk,
+        cost,
+        coins: this.g.run.coins,
+        canAdd: !full,
+        current: was.map((p) => ({ id: p.type.id, name: p.type.name, perk: p.perkText, slices: p.slices, max: p.maxSlices - p.overSlices, dead: p.dead, crumbles: this.crumbles(p), stale: p.stale, fresh: p.fresh, freshOn: p.freshOn })),
+        onChoose: (i) => commit(i >= 0 ? this.g.pizzas.indexOf(was[i]) : i),
+      });
+    });
   }
 
   /** Enhance a pizza for the rest of the run: about +50% to its perk, or an upgraded effect. `atCounter`: bought
@@ -1226,7 +1228,8 @@ export class Shop<F extends FootState, P extends PizzaState> {
   enhance(p: P, atCounter = false): void {
     if (p.enhanced) return;
     p.flags.enhanced = true;
-    // (what it sells for, not what was paid: Pizza al Taglio's swap refund stays on the tips really paid)
+    // (what it sells for, not what was paid: Pizza al Taglio's swap refund stays on the tips really paid; a free pizza
+    // enhanced sells as an enhanced one too, the crusts' worth back in tips, as a counter-enhanced one bought would)
     if (!atCounter) p.flags.worth = specialPrice(this.pizzaPrice(p.type), p.type, this.g.run.wave);
     // Meat Feast and Lahmacun: two more slices
     const more = ruleOf(p, Rule.EnhanceSlices);
@@ -1465,6 +1468,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
       }
       if (old === this.g.possessedPizza) this.g.possessedPizza = null;
       const fresh = this.addPizza(id, slices, true);
+      if (this.cur) this.asOpened(fresh);
       this.g.pizzas.pop();
       this.g.pizzas.splice(swapIndex, 1, fresh);
       this.g.look.fx.puff(old.x, old.surfaceY, 10);
@@ -1483,6 +1487,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
       dead.destroy();
     }
     const p = this.addPizza(id, slices, true);
+    if (this.cur) this.asOpened(p);
     this.layoutPizzas(true);
     this.g.build.recompute();
     if (!quiet) this.g.look.sfx('sfx_levelup', { volume: 0.6 });
@@ -1494,6 +1499,13 @@ export class Shop<F extends FootState, P extends PizzaState> {
   /** Toppings and pizzas each shop can sell (run 2: Pawn Shop makes it two). */
   sellLimit(): { toppings: number; pizzas: number } {
     return { toppings: SELL_LIMIT, pizzas: SELL_LIMIT };
+  }
+
+  /** A pizza as it is now, taken as it stood when the shop opened (one bought in the shop: as it arrived). */
+  private asOpened(p: P): void {
+    p.flags.shopSlices = p.slices;
+    p.flags.shopFresh = p.fresh;
+    p.flags.shopSpent = 0;
   }
 
   /** Tips spent on these pizzas in this shop (a heal, a reheat, a rebake: shared between them): what that bought adds
@@ -1528,7 +1540,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     const price = this.toppingSellPrice(id);
     if (!this.cur || price === null) return null;
     const used = this.g.run.kit.shop.soldToppings >= this.sellLimit().toppings;
-    return { price, can: !used && !this.leaving, note: used ? 'Sold one this shop' : null };
+    return { price, can: !used && !this.leaving && !this.pickOpen, note: used ? 'Sold one this shop' : null };
   }
 
   /** A table pizza's Sell button (null: eaten, or the shop isn't open). */
@@ -1537,7 +1549,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     if (!this.cur || price === null) return null;
     const used = this.g.run.kit.shop.soldPizzas >= this.sellLimit().pizzas;
     const last = this.g.alivePizzas().length < 2;
-    return { price, can: !used && !last && !this.leaving, note: used ? 'Sold one this shop' : last ? 'Your last pizza' : null, enhanced: p.enhanced };
+    return { price, can: !used && !last && !this.leaving && !this.pickOpen, note: used ? 'Sold one this shop' : last ? 'Your last pizza' : null, enhanced: p.enhanced };
   }
 
   /** Sell a topping you have (one a shop): its tips back (sellPrice), and it's gone, its perks and its downsides with
@@ -1555,8 +1567,9 @@ export class Shop<F extends FootState, P extends PizzaState> {
     if (kindOf(u) === UpgradeKind.Consumable) r.armed = r.armed.filter((x) => x !== id);
     else delete r.owned[id];
     delete r.kit.paid[id];
-    // (the levels sold: a Once-per-run one isn't dealt again, and Frugal counts them; a one-use topping has none)
-    if (levels > 0) r.kit.soldTops[id] = (r.kit.soldTops[id] ?? 0) + levels;
+    // (the most levels of it ever sold at once: a Once-per-run one isn't dealt again, a level bought again doesn't give
+    // its one-off gift twice, and Frugal counts it at the most it was held; a one-use topping has none)
+    if (levels > 0) r.kit.soldTops[id] = Math.max(r.kit.soldTops[id] ?? 0, levels);
     r.kit.shop.soldToppings++;
     // (Buy One Get One's free level not yet taken goes with it)
     if (onPickOf(u) === OnPick.Bogo && r.kit.bogo === 'ready') r.kit.bogo = 'used';
@@ -1580,13 +1593,14 @@ export class Shop<F extends FootState, P extends PizzaState> {
     r.kit.shop.soldPizzas++;
     r.coins += price;
     if (p === this.g.possessedPizza) this.g.possessedPizza = null;
+    const { id, name } = p.type;
     this.g.pizzas.splice(index, 1);
     this.g.look.fx.puff(p.x, p.surfaceY, 10);
     p.destroy();
     this.layoutPizzas(true);
     this.g.build.recompute();
     this.g.look.sfx(SELL_SFX, { volume: 0.42 });
-    this.g.look.toast(this.g.look.portrait('pizza', p.type.id), `SOLD: ${p.type.name.toUpperCase()}`, `+${price} tips`);
+    this.g.look.toast(this.g.look.portrait('pizza', id), `SOLD: ${name.toUpperCase()}`, `+${price} tips`);
     this.refresh();
   }
 

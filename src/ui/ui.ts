@@ -203,7 +203,8 @@ function disarmGolden(): void {
   f?.();
 }
 
-/** The Sell button asked by a first tap (waiting for the second): putting it back. */
+/** The Sell button asked by a first tap (waiting for the second): putting it back. (One drawn over while asking, the
+ *  shop redrawn, just puts back a button no longer shown: harmless.) */
 let sellArmed: (() => void) | null = null;
 function disarmSell(): void {
   const f = sellArmed;
@@ -1992,6 +1993,8 @@ class UI {
       ? (id: string) => {
           list = sorted(sell(id));
           rows = rowsOf(list);
+          // (the last of the rarity shown sold: all of them again)
+          if (rarity && !rows.some((r) => r.rarity === rarity)) rarity = null;
           counts();
           filter();
         }

@@ -322,6 +322,7 @@ function fitsNoMore(g: SimGame, u: Upgrade): boolean {
  *  and with the table full, its weakest pizza (the lowest tier, then the fewest slices left) to make room for a rarer
  *  one at the counter that the sale makes affordable (bought straight after, into the seat it left). */
 function sellOnce(g: SimGame, st: ShopState): boolean {
+  if (g.shop.pickOpen) return false;
   const yours = g.shop.yourToppings().filter((y) => y.sell?.can);
   const misfit = yours.find((y) => fitsNoMore(g, UPGRADE_BY_ID[y.id]));
   if (misfit) return (g.shop.sellTopping(misfit.id), true);
