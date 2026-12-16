@@ -1,6 +1,6 @@
 // Bubble Wrap's card (Rare: a still and one idle beat; the gate's BW3, the soap bubble, with the pilot's re-check: one
 // foot below reaching up, not feet; a low sun through the bubble's skin, its iridescence the brightest thing; painted in
-// Rare batch 11, 2026-12-15). The card shields the weakest pizza at each wave's start, so a pizza is carried off out of
+// Rare batch 11, 2026-12-15, finished in Rare batch 17: the gable behind the foot, the foot lit on our side). The card shields the weakest pizza at each wave's start, so a pizza is carried off out of
 // harm's way: a big soap bubble drifts up over a town's low tiled roofs at sunset with a pizza safe inside it, and the
 // one foot below, on tiptoe on the ridge, strains up after it and can't reach. Every few seconds the bubble wobbles.
 //
@@ -42,7 +42,7 @@ const SUN = { x: 432, y: 210, r: 15 };
 const RIDGE_Y = 244;
 const VERGE_X = 292;
 /** The foot: its sole on the ridge, its width, its lean towards the bubble. */
-const FOOT = { x: 178, w: 130, tilt: 0.42 };
+const FOOT = { x: 184, w: 130, tilt: 0.42 };
 
 /** The one light: the low sun, peach-gold; the dusk a deep violet, the shade a cool blue. */
 const L = keyLight({ x: SUN.x, y: SUN.y - 6, col: '#ffb45a', reach: 300, dark: '#120e26', fill: '#43508e', hot: '#fff6dc', rimCol: '#ffd89a' });
@@ -881,8 +881,8 @@ function foot(ctx: Ctx): void {
   fg.setTransform(1, 0, 0, 1, 0, 0);
   // the hard terminator: his far side (left, away from the bubble and the sun) a flat cool violet
   terminatorOn(cv, { far: 'left', at: 0.55, soft: 0.06, depth: 0.64, shade: [0.4, 0.36, 0.8], lift: 0.22 });
-  // the sun's rim, thick and gold, down his sunward edge (the toes' upper right sides): his silhouette less itself
-  // moved away from the sun
+  // the sun's rim, thick and gold, down his sunward edge (the toes' upper right sides): his silhouette with a copy of
+  // itself, shifted away from the sun, cut out of it, leaving a crescent along that edge
   const [e, ex] = makeCanvas(cv.width, cv.height);
   ex.drawImage(cv, 0, 0);
   ex.globalCompositeOperation = 'destination-out';
@@ -904,7 +904,7 @@ function foot(ctx: Ctx): void {
   ex.globalCompositeOperation = 'destination-out';
   ex.drawImage(cv, 2.2 * k, 0.6 * k);
   ex.globalCompositeOperation = 'source-in';
-  ex.fillStyle = rgba('#b8b0ff', 0.85);
+  ex.fillStyle = rgba('#c4bcff', 0.95);
   ex.fillRect(0, 0, e.width, e.height);
   fg.globalCompositeOperation = 'source-atop';
   fg.drawImage(e, 0, 0);
@@ -996,7 +996,7 @@ export const BUBBLEWRAP_CARD: CardSceneSpec = {
   id: 'bubblewrap',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 300, y: 150, r: 130 },
+  focus: { x: 306, y: 150, r: 130 },
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },

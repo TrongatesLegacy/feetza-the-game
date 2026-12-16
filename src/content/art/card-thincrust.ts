@@ -1,6 +1,6 @@
-// Thin Crust's card (Rare: a still and one idle beat; the gate's TN2, the crisp, with the pilot's re-check: off the
-// flagstone path onto a peel at a wood oven's mouth, the oven's glow the light; painted in Rare batch 10, restaged in
-// Rare batch 17, 2026-12-16). The card trades area for a big hit and a chance of an extra stomp, so the crust is thin
+// Thin Crust's card (Rare: a still and one idle beat; the gate's TN2, the crisp, with the pilot's re-check: a peel at
+// a wood oven's mouth, the oven's glow the light; painted in Rare batch 10, restaged in Rare batch 17, 2026-12-16,
+// looking out of the mouth so the fire lights the foot from our side). The card trades area for a big hit and a chance of an extra stomp, so the crust is thin
 // and crisp: we look out of a wood-fired oven's mouth at night, a Margherita just out of it on its peel on the stone
 // hearth slab, hanging out over the slab's front edge, and Barefoot Bob has stamped on the overhang: SNAP, a slice has
 // broken off along a bright crack-line and drops off the edge, leaning down to the floor, big crumbs flying. Every few
@@ -16,8 +16,12 @@
 // dusted with flour, ash and embers by the mouth. Bob is lit on his front with a warm rim on the fire's side, a cool
 // rim from the night on the other and the kit's hard terminator down his far side.
 //
-// Far to near: the night, the hearth and the pizza, the crumbs, the arch round the mouth (all still); Bob (a sprite
-// that stamps). Live: the stamp's flare at the crack and its burst of crumbs (top).
+// Far to near: the night, the hearth and the pizza, the slice's contact, the steam, the crack's glow and the crumbs,
+// the two big crumbs, the arch round the mouth (all still); Bob (a sprite that stamps). Live: the stamp's flare at the
+// crack and its burst of crumbs (top).
+//
+// The still's per-pixel march paints in about 2.8 s (at 2 texels a unit): paint time only, in the prebuild's packs; the
+// live fallback (no packs) would pay it once on the main thread, as Shiny Radar's 1.6 s does.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
@@ -39,7 +43,7 @@ const TAU = Math.PI * 2;
 const CX = 280;
 const HY = -40;
 const FL = 582;
-/** The eye's height over the landing. */
+/** The eye's height over the floor. */
 const HC = 1.117;
 /** The pizza's centre on the landing. */
 const XC = -0.02;
@@ -54,7 +58,7 @@ const RIM = 0.022;
 /** The peel's blade in the pizza's own frame (px, pz from its centre): a rounded rectangle; the pizza hangs over its
  *  front edge, and there the slice snapped. */
 const BLADE = { x0: -1.06, x1: 1.04, z0: -0.3, z1: 1.42, r: 0.22 };
-/** The handle: lying on the landing from the blade's far edge away from us, towards the baker outside. */
+/** The handle: lying on the slab from the blade's far edge away from us, towards the baker outside. */
 const HANDLE = { x0: 0.12, z0: 1.3, x1: 0.3, z1: 2.45, r: 0.042 };
 /** The snapped slice: the crack along the blade's edge (pz) under the toes and down its two sides (px) to the rim; it
  *  has dropped off the slab's edge, a rigid plate leaning down to the floor (`sliceDrop`), moved a little off the rest and
@@ -67,7 +71,7 @@ const LEFT = 0.0;
 const SLAB = 0.12;
 
 /** How far the slice has dropped at sz (its own frame): a rigid plate pivoting at the crack, its tip on the floor. */
-const sliceDrop = (sz: number): number => (PT + SLAB - 0.004) * Math.min(1, Math.max(0, HINGE - sz) / 0.6) + 0.003;
+const sliceDrop = (sz: number): number => (PT + SLAB - 0.004) * Math.min(1, Math.max(0, HINGE - sz) / 0.5) + 0.003;
 const GAP = 0.03;
 const SHIFT: [number, number] = [0.025, -0.075];
 const YAW = 0.09;
@@ -83,7 +87,7 @@ const proj = (x: number, y: number, z: number): [number, number] => [CX + (FL * 
 const FAR_Y = HY + (FL * HC) / ZFAR;
 /** The oven's mouth round the picture (we are inside it, looking out): the opening's ellipse on screen; outside it, in
  *  the top corners, the arch's firebrick underside. */
-const MOUTH = { cx: 280, cy: 214, rx: 312, ry: 262 };
+const MOUTH = { cx: 280, cy: 214, rx: 300, ry: 248 };
 /** The fire behind us on the oven floor, low on the left, and the hot dome's glow over the mouth (world). */
 const FIRE_W: [number, number, number] = [-0.7, HC - 0.4, -0.2];
 const MOUTH_W: [number, number, number] = [0.15, HC - 1.05, 1.5];
@@ -133,7 +137,7 @@ const hex = (h: string): [number, number, number] => {
 type RGB = [number, number, number];
 const lerp3 = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-// ——— the height field: the landing (0), the peel's blade and handle, the pizza and its snapped slice ———
+// ——— the height field: the floor (0), the hearth slab (`SLAB`), the peel's blade and handle, the pizza, its slice ———
 
 const enum Id {
   Ledge,
@@ -153,7 +157,7 @@ const inSlice = (px: number, pz: number, g: number): boolean => crackA(px, pz) <
 /** The crust's edge radius at an angle (a little out of round, hand-stretched). */
 const edgeR = (ang: number): number => 1 + 0.012 * Math.sin(ang * 3 + 0.4) + 0.007 * Math.sin(ang * 7 + 2) + 0.004 * Math.sin(ang * 17 + 1);
 
-/** The pizza's top over the landing at its own (px, pz) (−1 off it); `full` adds the blisters, toppings and cuts. */
+/** The pizza's top over the slab at its own (px, pz) (−1 off it); `full` adds the blisters, toppings and cuts. */
 function pizzaTop(px: number, pz: number, full: boolean): number {
   const r = Math.hypot(px, pz);
   if (r > 1.03) return -1;
@@ -218,7 +222,7 @@ interface Hit {
   blade: number;
 }
 const hitTmp: Hit = { a: 0, id: Id.Ledge, bot: 0, blade: 0 };
-/** The height over the landing at world (x, z), and what is there. */
+/** The height over the floor at world (x, z), and what is there. */
 function heightAt(x: number, z: number, full: boolean, out: Hit = hitTmp): Hit {
   const px = x - XC;
   const pz = z - Z0;
@@ -521,7 +525,7 @@ function hearth(ctx: Ctx): void {
 const hit: Hit = { a: 0, id: Id.Ledge, bot: 0, blade: 0 };
 const tmp: Hit = { a: 0, id: Id.Ledge, bot: 0, blade: 0 };
 const mat: Mat = { c: [0, 0, 0], ks: 0, p: 1, emit: 0 };
-/** The slab of heights a ray is marched down through (over the landing), in this many levels. */
+/** The band of heights a ray is marched down through (from over the pizza to the floor), in this many levels. */
 const AMAX = 0.3;
 const LEVELS = 80;
 
@@ -529,7 +533,7 @@ const LEVELS = 80;
 function shadeAt(x: number, y: number, out: RGB): number {
   const dy = (y - HY) / FL;
   const dx = (x - CX) / FL;
-  // march down through the slab of heights: from AMAX over the landing to the landing itself
+  // march down through the band of heights: from AMAX to the floor
   let prevA = AMAX;
   let hitA = 0;
   let found = false;
@@ -578,8 +582,13 @@ function shadeAt(x: number, y: number, out: RGB): number {
     t = HC / dy;
     hitA = 0;
     if (t > ZE) {
+      // past the slab's edge: its top, or (where the ray meets its height still in front of the edge) its front face
       t = (HC - SLAB) / dy;
       hitA = SLAB;
+      if (t < ZE) {
+        t = ZE - 0.001;
+        hitA = HC - dy * t;
+      }
     }
     X = t * dx;
     Z = t;
@@ -966,7 +975,7 @@ function snapFx(ctx: Ctx): void {
     const px = LEFT + 0.06 + hash(i, 11) * (RIGHT - LEFT);
     const pz = HINGE - 0.08 - hash(i, 12) * 0.4;
     if (Math.hypot(px, pz) > 0.95) continue;
-    const [x, y] = proj(XC + px, HC - SLAB - PT + sliceDrop(pz), Z0 + pz);
+    const [x, y] = proj(XC + px, HC - SLAB - PT + sliceDrop(sliceLocal(px, pz)[1]), Z0 + pz);
     const s = 1.6 + hash(i, 13) * 2.4;
     ctx.fillStyle = rgba('#140806', 0.6);
     ctx.beginPath();
@@ -1113,10 +1122,10 @@ function bob(ctx: Ctx): void {
   const col = shapedLeg(f, LEG, {
     key: -1,
     lit: '#ffb060',
-    litA: 0.5,
+    litA: 0.65,
     shade: '#141028',
     shadeA: 0.6,
-    rim: { col: '#8a9ad8', a: 0.55 },
+    rim: { col: '#9aaae8', a: 0.8 },
     dark: { col: '#0c0610', a: 0.45 },
     skin: { col: '#e0a070', a: 0.25 },
     calf: 0.14,

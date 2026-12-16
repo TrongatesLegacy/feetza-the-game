@@ -379,8 +379,9 @@ export function shapedLeg(f: LitFoot, len: number, o: LegShape): HTMLCanvasEleme
 
 /** How `terminator` splits a lit foot into its lit side and its shade. */
 export interface Terminator {
-  /** Where the split falls across each row, 0 (the near edge) … 1 (the far edge), and how soft it is (0.08). */
+  /** Where the split falls across each row, 0 (the near edge) … 1 (the far edge). */
   at: number;
+  /** How soft the split is, as a fraction of the row (0.08). */
   soft?: number;
   /** The far side: 'right' (the default) or 'left', the side away from the light. */
   far?: 'left' | 'right';
@@ -394,15 +395,15 @@ export interface Terminator {
   bend?: { mid: number; half: number; k: number };
 }
 
-const sm = (a: number, b: number, v: number): number => {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+const step = (a: number, b: number, v: number): number => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a || 1e-6)));
   return t * t * (3 - 2 * t);
 };
 
 /** A hard terminator across a finished foot's pixels (`d`, `cw` × `ch` RGBA, unpremultiplied): in each row the far
  *  side (away from the light) turns to a flat, cool shade over a few texels, a two-tone split that follows the foot's
  *  own outline rather than a gradient. It reads as volume at shop size where a gradient reads as airbrushed (Rare
- *  batch 16: Mark of the Peel, Do Not Disturb; batch 17: Bubble Wrap). */
+ *  batch 16: Mark of the Peel, Do Not Disturb; batch 17: Bubble Wrap, Thin Crust). */
 export function terminator(d: Uint8ClampedArray, cw: number, ch: number, o: Terminator): void {
   const soft = o.soft ?? 0.08;
   const lift = o.lift ?? 0;
@@ -427,7 +428,7 @@ export function terminator(d: Uint8ClampedArray, cw: number, ch: number, o: Term
       const q = (j * cw + i) * 4;
       if (!d[q + 3]) continue;
       const t = left ? (R - i) / (R - L) : (i - L) / (R - L);
-      const m = sm(thr, thr + soft, t) * (o.depth - lift * sm(0.9, 1, t));
+      const m = step(thr, thr + soft, t) * (o.depth - lift * step(0.9, 1, t));
       d[q] *= 1 - m + m * sr;
       d[q + 1] *= 1 - m + m * sg;
       d[q + 2] *= 1 - m + m * sb;
