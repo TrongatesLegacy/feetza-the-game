@@ -594,7 +594,10 @@ export class Shop<F extends FootState, P extends PizzaState> {
       this.openPending();
     }
     if (onPick === OnPick.Bogo) this.g.run.kit.bogo = 'ready';
-    if (onPick === OnPick.Crispy) {
+    // (a gift as it's bought, Extra Crispy's slice and Fridge Magnet's top-up: not again for a level already paid out
+    // before it was sold, so selling and buying back never farms it)
+    const regift = k !== UpgradeKind.Consumable && this.g.run.level(u.id) <= (this.g.run.kit.soldTops[u.id] ?? 0);
+    if (onPick === OnPick.Crispy && !regift) {
       // Extra Crispy: the pizza with the fewest slices to its name gets one more
       const p = [...this.g.alivePizzas()].sort((a, b) => a.maxSlices - b.maxSlices)[0];
       if (p) {
@@ -603,7 +606,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
         this.g.look.fx.quip(p.x, p.surfaceY - 160, 'EXTRA CRISPY! +1 SLICE', '#ffb070', 38);
       }
     }
-    if (onPick === OnPick.Fridge) for (const p of this.g.alivePizzas()) if (p.freshOn) p.setFresh(p.fresh + 4);
+    if (onPick === OnPick.Fridge && !regift) for (const p of this.g.alivePizzas()) if (p.freshOn) p.setFresh(p.fresh + 4);
     // trade-offs paid in freshness: a one-time hit to the pizzas on the table, never enough to make one stale
     if (u.freshNow && !o.bonus) for (const p of this.g.alivePizzas()) if (p.freshOn && p.fresh > 1) p.setFresh(Math.max(1, p.fresh - u.freshNow));
     // on Mild (no freshness) those trade-offs cost slices instead, never the last one
@@ -1223,7 +1226,8 @@ export class Shop<F extends FootState, P extends PizzaState> {
   enhance(p: P, atCounter = false): void {
     if (p.enhanced) return;
     p.flags.enhanced = true;
-    if (!atCounter) p.flags.paid = specialPrice(this.pizzaPrice(p.type), p.type, this.g.run.wave);
+    // (what it sells for, not what was paid: Pizza al Taglio's swap refund stays on the tips really paid)
+    if (!atCounter) p.flags.worth = specialPrice(this.pizzaPrice(p.type), p.type, this.g.run.wave);
     // Meat Feast and Lahmacun: two more slices
     const more = ruleOf(p, Rule.EnhanceSlices);
     if (more) p.addSlices(more);
@@ -1510,10 +1514,13 @@ export class Shop<F extends FootState, P extends PizzaState> {
    *  when that's better. */
   pizzaSellPrice(p: P): number | null {
     if (p.dead) return null;
+    // (enhanced through the Golden Menu: priced as a counter-enhanced one, flags.worth; its refund is still on what was
+    // really paid in tips)
     const paid = Number(p.flags.paid ?? 0);
+    const worth = p.flags.worth === undefined ? paid : Number(p.flags.worth);
     const refund = ruleAt(p, Rule.Refund, this.g.perkKit.beyond(p));
     const open = p.flags.shopSlices === undefined ? undefined : { slices: Number(p.flags.shopSlices), fresh: Number(p.flags.shopFresh ?? p.fresh), spent: Number(p.flags.shopSpent ?? 0) };
-    return salePizza(this.g.run.stats, this.g.run.wave, { paid, slices: p.slices, max: p.maxSlices - p.overSlices, fresh: p.fresh, maxFresh: p.maxFresh, freshOn: p.freshOn, open, refund: refund && paid ? paid * refund : 0 });
+    return salePizza(this.g.run.stats, this.g.run.wave, { paid: worth, slices: p.slices, max: p.maxSlices - p.overSlices, fresh: p.fresh, maxFresh: p.maxFresh, freshOn: p.freshOn, open, refund: refund && paid ? paid * refund : 0 });
   }
 
   /** A topping's Sell button in Your Toppings (null: it can't be sold, or the shop isn't open). */

@@ -574,8 +574,9 @@ registerTrackers({
     waveClear: (_e, c) => {
       if (c.st.done || c.run.wave < 30 || c.run.firstWave > 1) return;
       c.st.done = true;
-      // (levels sold count too: bought and sold again was still owned)
-      return Object.values(c.run.owned).reduce((a, b) => a + b, 0) + Object.values(c.run.soldTops).reduce((a, b) => a + b, 0) <= 5;
+      // (levels sold count too, bought and sold again was still owned: each topping at the most it was held)
+      const ids = new Set([...Object.keys(c.run.owned), ...Object.keys(c.run.soldTops)]);
+      return [...ids].reduce((n, id) => n + Math.max(c.run.owned[id] ?? 0, c.run.soldTops[id] ?? 0), 0) <= 5;
     },
   }],
   oneSmack: ['Defeat feet with a single smack each', {
