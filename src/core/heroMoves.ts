@@ -1926,23 +1926,15 @@ registerPassives({
   },
 
   'hero:deadpeel': {
-    // (a pizza waiting to come back doesn't crumble as the shop is left)
-    keeps: (k, p) => ((k.st.regen as unknown as PizzaState[] | undefined) ?? []).includes(p),
-    destroyed: (k, p) => {
-      const q = (k.st.regen as unknown as PizzaState[] | undefined) ?? [];
-      q.push(p);
-      (k.st as Record<string, unknown>).regen = q;
-      return false;
-    },
+    // every pizza lost comes back next wave: one on the table eaten is waiting to (so it doesn't crumble as the shop is
+    // left). Read from the table, not a list kept since the loss, so a saved run keeps it too.
+    keeps: (_k, p) => p.dead,
     waveStart: (k) => {
-      const q = (k.st.regen as unknown as PizzaState[] | undefined) ?? [];
-      for (const p of q) {
-        // a pizza swapped out in the shop isn't on the table any more
-        if (!p.dead || !k.host.pizzas().includes(p)) continue;
+      for (const p of k.host.pizzas()) {
+        if (!p.dead) continue;
         k.host.revive(p, PASSIVE_N.deadpeel.slices);
         k.heroes.backFromDead(p);
       }
-      (k.st as Record<string, unknown>).regen = [];
     },
   },
 

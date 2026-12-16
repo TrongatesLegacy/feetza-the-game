@@ -20,7 +20,7 @@ import { burstLayer } from './pizzaDeal';
 /** Its sounds that load lazily (wanted as a shop opens with a pizza eaten; sfx_legendpuff loads at boot). */
 export const CRUMBLE_SFX = ['sfx_smack_crispy_heavy', 'sfx_sandcastle_pour'];
 const CRACK_MS = 380;
-const BREAK_MS = 820;
+const BREAK_MS = 700;
 const PIECES = 7;
 /** One tile a beat after another. */
 const STAGGER = 70;
