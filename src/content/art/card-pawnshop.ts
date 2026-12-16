@@ -20,7 +20,7 @@ import { surface } from '../../art/scene/paint';
 import { RARE_BUDGET, flash, rareLive } from '../../art/scene/rare';
 import { texture } from '../../art/scene/texture';
 import { GOLD, GOLD_COL, twinkle } from '../../art/scene/treasure';
-import { type Ctx, mix, rgba } from '../../art/util';
+import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
 const W = 560;
