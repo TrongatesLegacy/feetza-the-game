@@ -444,7 +444,8 @@ export const toppings: Upgrade[] = [
   // enhancing and Napoletana's boost raise, so an enhanced pie's 1.5 becomes 2.25). Stacking: once a run (its one
   // level), one pizza at a time; no pie wears two crowns. A Legendary can be crowned: its perk is ×1.5 wherever it
   // reads its strength (its damage, timers, chances, tips), its counts and once-a-run moments as they were. A crowned
-  // pie that leaves the table gives the crown back and the next shop asks again; an eaten one keeps it for its rebake.
+  // pie that leaves the table gives the crown back and the next shop asks again; an eaten one keeps it for its rebake
+  // in that shop (not rebaked, it crumbles at Next Wave, and the shop asks for another to crown first).
   // Shown: the saffron threads laid on the pie, its own aura, a crown on its shop tile, its STATS tile. Its gate (act
   // 4, Home Cooking, the kitchen's saffron): sold once the Gargoyle (Act 4's boss) is beaten on Hot or hotter, as a
   // Pizzeria Legendary of Act 4 (legendToppingGate); its locked card in the Toppings tab says so.

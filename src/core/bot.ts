@@ -301,13 +301,25 @@ function goldenOnce(g: SimGame, st: ShopState): boolean {
   return false;
 }
 
-/** Shopping, in one go: heal when hurt, the Golden Menu, reheat stale pizzas, take a free last-stand pizza, rebake,
- *  buy the best affordable card worth buying, reroll the rest (a free reroll, Golden Reroll, or paid when tips allow),
- *  then buy the best plain card; returns true when it did something (the bot comes back next action), false = next
- *  wave. */
+/** Shopping, in one go: an eaten pizza first (now or never: it crumbles away at Next Wave), rebaked or a cheaper
+ *  counter pizza in its place, heal when hurt, the Golden Menu, reheat stale pizzas, take a free last-stand pizza, buy the best affordable card worth buying, reroll the rest (a free reroll, Golden Reroll,
+ *  or paid when tips allow), then buy the best plain card; returns true when it did something (the bot comes back next
+ *  action), false = next wave. */
 export function shopOnce(g: SimGame, mode: 'rarity' | 'auto' = 'rarity'): boolean {
   const st = g.shop.cur?.state;
   if (!st) return false;
+  // an eaten pizza is now or never (it crumbles away at Next Wave): an Epic or Legendary is rebaked; any other is
+  // rebaked only when that costs no more than the cheapest counter pizza, which otherwise takes its place (on full
+  // slices, at a counter price a rebake is half as much again over); with neither affordable, whatever can be rebaked
+  const crumbling = st.table.map((p, i) => ({ p, i })).filter(({ p }) => p.fate === 'crumbles');
+  if (crumbling.length) {
+    const cheap = [...st.offers].sort((a, b) => a.cost - b.cost)[0];
+    const keep = crumbling.find(({ p }) => p.rebake?.can && (Rarity.atLeast(p.rarity, Rarity.Epic) || !cheap || p.rebake.cost <= cheap.cost));
+    if (keep) return (g.shop.rebake(keep.i), true);
+    if (cheap && cheap.cost <= st.coins) return (g.shop.buyPizza(cheap.id), true);
+  }
+  const dead = st.table.findIndex((p) => p.rebake?.can);
+  if (dead >= 0) return (g.shop.rebake(dead), true);
   const hurt = st.table.some((p) => !p.dead && p.slices <= p.max / 2);
   if (hurt && st.heal.can && st.coins >= st.heal.cost + 20) return (g.shop.heal(), true);
   if (goldenOnce(g, st)) return true;
@@ -317,8 +329,6 @@ export function shopOnce(g: SimGame, mode: 'rarity' | 'auto' = 'rarity'): boolea
     const free = st.offers.find((o) => o.cost <= st.coins);
     if (free) return (g.shop.buyPizza(free.id), true);
   }
-  const dead = st.table.findIndex((p) => p.rebake?.can);
-  if (dead >= 0) return (g.shop.rebake(dead), true);
   // (rarer first: Common 1 up to Legendary 4, as before)
   const score = (c: ShopState['cards'][number]) => Rarity.rank(c.rarity) + 1 + (mode === 'auto' && UPGRADE_BY_ID[c.id] && isAutoTopping(UPGRADE_BY_ID[c.id]) ? 10 : 0);
   const left = st.cards.filter((c) => !c.sold);

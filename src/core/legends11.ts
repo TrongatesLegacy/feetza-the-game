@@ -11,7 +11,7 @@
 //   (the shop's picker); it's crowned (flags.crowned, saved with the pie) and its perk is ×1.5 as strong (its
 //   strength: weight). One pizza at a time: a crowned pie that leaves the table (sold, swapped, its place taken while
 //   eaten) gives the crown back, and the next shop asks you to crown another (recrown). An eaten crowned pie keeps
-//   its crown for when it's rebaked. Any pizza can be crowned, a Legendary too: its perk is ×1.5 wherever it reads
+//   its crown for when it's rebaked in that shop (left eaten, it crumbles at Next Wave: the shop asks first). Any pizza can be crowned, a Legendary too: its perk is ×1.5 wherever it reads
 //   its strength (its damage, timers, chances, tips), never its counts or once-a-run moments.
 //
 // Gameplay reads plain state only; the channel's source is table order (no randomness).

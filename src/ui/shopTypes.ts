@@ -51,6 +51,9 @@ export interface ShopPizza {
   crowned?: boolean;
   /** Its own Reheat button (null when freshness is off for the run; `need` false when it's already fully fresh). */
   reheat: { cost: number; can: boolean; need: boolean } | null;
+  /** Eaten, and what becomes of it as the shop is left with Next Wave: it crumbles away (off the table for good), or a
+   *  hero brings it back next wave (Deadpeel's Regenerating). Null when it isn't eaten. */
+  fate: 'crumbles' | 'returns' | null;
   /** A dead pizza's Rebake (its oven-door overlay; null when it isn't dead, or on Inferno). */
   rebake: { cost: number; can: boolean } | null;
   /** Its tier: its tile's frame. */

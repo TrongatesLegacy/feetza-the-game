@@ -31,7 +31,7 @@ function seed(n: number | null): void {
 
 function skipIntros(): void {
   // (the player's own phase cards seen are kept; phase cards are muted for this page only, not saved off)
-  save.seenIntros = [...new Set([...save.seenIntros, 'shop', 'kinds', 'swap', 'freshness', 'phases', 'mini', 'events', 'golden', 'tiers', 'rebake', 'sungap'])];
+  save.seenIntros = [...new Set([...save.seenIntros, 'shop', 'kinds', 'swap', 'freshness', 'phases', 'mini', 'events', 'golden', 'tiers', 'rebake', 'crumble', 'sungap'])];
   phaseCardsMuted.on = true;
   save.tutorialDone = true;
 }
@@ -46,7 +46,7 @@ function scenarioSnapshot(o: { wave: number; heat: HeatId; lineup?: string[]; ow
   };
 }
 
-/** Bot shopping: heal when hurt, reheat stale pizzas, buy the best affordable card, then next wave. */
+/** Bot shopping: rebake an eaten pizza, heal when hurt, reheat stale pizzas, buy the best affordable card, then next wave. */
 function botShop(g: AnyScene): void {
   const st = g.core.shop.cur?.state;
   if (!st || g.__botBusy) return;
@@ -55,6 +55,9 @@ function botShop(g: AnyScene): void {
   // a Pick or Peel Roulette window: take the first choice (the Saffron Crown's picker: crown the first pizza)
   const pick = document.querySelector<HTMLElement>('.pickwin .card, .pickwin .roul-tile, .crown2 .swapfoot .btn');
   if (pick) return pick.click();
+  // (an eaten pizza first: it crumbles away at Next Wave)
+  const dead = st.table.findIndex((p: any) => p.rebake?.can); // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (dead >= 0) return g.core.shop.rebake(dead);
   const hurt = st.table.some((p: any) => !p.dead && p.slices <= p.max / 2); // eslint-disable-line @typescript-eslint/no-explicit-any
   if (hurt && st.heal.can && st.coins >= st.heal.cost + 20) return g.core.shop.heal();
   const stale = st.table.findIndex((p: any) => p.reheat?.can && p.fresh <= 2); // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -69,8 +72,6 @@ function botShop(g: AnyScene): void {
       return;
     }
   }
-  const dead = st.table.findIndex((p: any) => p.rebake?.can); // eslint-disable-line @typescript-eslint/no-explicit-any
-  if (dead >= 0) return g.core.shop.rebake(dead);
   const rank: Record<string, number> = { legendary: 4, epic: 3, rare: 2, common: 1 };
   const card = st.cards.filter((c: any) => !c.sold && (c.free || st.coins >= c.price)).sort((a: any, b: any) => rank[b.rarity] - rank[a.rarity])[0]; // eslint-disable-line @typescript-eslint/no-explicit-any
   if (card) return g.core.shop.buy(card.id);

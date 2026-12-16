@@ -1926,6 +1926,8 @@ registerPassives({
   },
 
   'hero:deadpeel': {
+    // (a pizza waiting to come back doesn't crumble as the shop is left)
+    keeps: (k, p) => ((k.st.regen as unknown as PizzaState[] | undefined) ?? []).includes(p),
     destroyed: (k, p) => {
       const q = (k.st.regen as unknown as PizzaState[] | undefined) ?? [];
       q.push(p);
@@ -2108,6 +2110,11 @@ export class HeroDirector {
 
   destroyed(p: PizzaState): boolean {
     return !!this.passive?.destroyed?.(this.k, p);
+  }
+
+  /** Does the passive bring this lost pizza back next wave (so it doesn't crumble as the shop is left)? */
+  keeps(p: PizzaState): boolean {
+    return !!this.passive?.keeps?.(this.k, p);
   }
 
   dmgMult(f: FootState, source: DmgSource): number {

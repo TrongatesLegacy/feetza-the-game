@@ -1731,7 +1731,7 @@ class UI {
               p.stale
                 ? h('span', { class: 'flag', title: 'Out of freshness: its perk is off until you reheat it. It keeps its slices.' }, 'STALE')
                 : p.dead
-                  ? h('span', { class: 'flag dead', title: 'Every slice was eaten. Rebake it to bring it back.' }, 'EATEN')
+                  ? h('span', { class: 'flag dead', title: p.fate === 'returns' ? 'Every slice was eaten. Deadpeel brings it back next wave.' : 'Every slice was eaten. Rebake it before Next Wave, or it crumbles away.' }, 'EATEN')
                   : null,
               p.enhanced ? h('span', { class: 'star-badge', title: 'Enhanced: its perk is stronger this run', 'aria-label': 'Enhanced' }, '★') : null,
               p.crowned ? h('span', { class: 'crown-badge', title: 'Crowned with saffron: its perk is ×1.5 as strong', 'aria-label': 'Crowned' }, '🌸') : null,
@@ -1739,7 +1739,12 @@ class UI {
               h('div', { class: 'nm', title: p.name }, p.name),
               // (a stale or dead pizza's perk crossed out: what reheating or rebaking brings back)
               h('div', { class: `ds${p.stale || p.dead ? ' off' : ''}` }, p.enhanced && !p.stale && !p.dead ? perkDiff(p.basePerk, p.perk) : p.perk),
-              h('div', { class: 'sl' }, `${p.slices} / ${p.max} slices`),
+              // (an eaten pizza: what Next Wave does to it, where its slices would be)
+              p.fate === 'crumbles'
+                ? h('div', { class: 'sl fate crumbles', title: 'Not rebaked by Next Wave, it crumbles away: off the table for good.' }, 'CRUMBLES AT NEXT WAVE')
+                : p.fate === 'returns'
+                  ? h('div', { class: 'sl fate returns', title: 'Deadpeel’s Regenerating brings it back next wave.' }, 'BACK NEXT WAVE')
+                  : h('div', { class: 'sl' }, `${p.slices} / ${p.max} slices`),
               p.freshness ? (p.dead ? h('div', { class: 'fresh blank' }) : p.neverStale ? freshForever() : freshBar(p.fresh, p.maxFresh)) : null,
               actions,
             );
@@ -2148,9 +2153,10 @@ class UI {
     onChoose: (index: number) => void; // -1 = new plate
   }): HTMLElement {
     let s: HTMLElement;
-    // left to right as on the table (and the shop's), the first eaten or stale pizza picked to start: the obvious swap
+    // left to right as on the table (and the shop's), the first eaten pizza picked to start (it crumbles at Next Wave
+    // anyway), else the first stale one: the obvious swap
     const order = o.current.map((p, i) => ({ p, i }));
-    let picked = (order.find(({ p }) => p.dead || p.stale) ?? order[0])?.i ?? -1;
+    let picked = (order.find(({ p }) => p.dead) ?? order.find(({ p }) => p.stale) ?? order[0])?.i ?? -1;
     const lose = h('div', { class: 'diff lose' });
     const confirm = btn('', 'green big', () => {
       if (picked === -2) return;

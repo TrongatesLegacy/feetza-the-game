@@ -188,6 +188,9 @@ export interface GameLook<F extends FootState, P extends PizzaState> {
   /** Pizzas cut down at once by a cost paid as a topping is bought (Sacrifice: RunAction.CutTo): a blade across each,
    *  the shop's table tiles too, and its sound. */
   cutDown(ps: P[]): void;
+  /** Pizzas eaten and not rebaked crumble away as the shop is left (src/core/shop.ts crumble): Next Wave pressed, their
+   *  tiles on the shop's table crack, break up and blow away (CRUMBLE_MS), then they're taken off and the shop closes. */
+  crumbling(ps: P[]): void;
   /** Next Wave can't go yet (last pizza standing): the counter pulses. */
   nudgeCounter(): void;
   /** The shop's windows. */

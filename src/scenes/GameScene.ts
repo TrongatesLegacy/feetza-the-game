@@ -64,6 +64,7 @@ import { pickWindow, rouletteWindow, slotsPrizeWindow } from '../ui/pickWindows'
 import { legendGate, legendHeat } from '../game/legendary';
 import { legendReveal } from '../ui/legendDeal';
 import { tableCut } from '../ui/tableCut';
+import { CRUMBLE_SFX, tableCrumble } from '../ui/tableCrumble';
 import { PizzaPerkKit } from '../core/perkKit';
 import { perkTextOf } from '../core/pizzaBorrow';
 import { PERK_SFX, PerkView } from '../game/perkView';
@@ -513,6 +514,8 @@ export class GameScene extends Phaser.Scene implements Arena {
       },
       shopOpened: (state) => {
         const shop = this.core.shop;
+        // a pizza eaten: its crumble's sounds ready in case it's left that way
+        if (state.table.some((p) => p.dead)) audio.preload(this, CRUMBLE_SFX);
         // (each command looked up as it's sent: the balance sim's bot wraps them)
         this.shopEl = ui.shop(state, {
           buy: (id) => shop.buy(id),
@@ -545,6 +548,7 @@ export class GameScene extends Phaser.Scene implements Arena {
         ui.setPlaying(true);
         audio.duck(1);
       },
+      crumbling: (ps) => tableCrumble(this.shopEl, ps.map((p) => ({ place: this.core.pizzas.indexOf(p), crust: p.type.crust }))),
       cutDown: (ps) => {
         // (the shop's tiles, before it redraws them; the table behind it too)
         tableCut(this.shopEl, ps.map((p) => this.core.pizzas.indexOf(p)));

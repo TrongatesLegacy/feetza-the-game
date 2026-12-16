@@ -236,6 +236,9 @@ export interface Passive {
   lost?: (k: HeroKit, n: number) => void;
   /** A pizza was destroyed: return true if it's saved. */
   destroyed?: (k: HeroKit, p: PizzaState) => boolean;
+  /** A lost pizza the passive brings back next wave (Deadpeel's Regenerating): it doesn't crumble as the shop is
+   *  left (src/core/shop.ts crumble). */
+  keeps?: (k: HeroKit, p: PizzaState) => boolean;
   dmgMult?: (k: HeroKit, f: FootState, source: DmgSource) => number;
   meterMult?: (k: HeroKit) => number;
   peelImmune?: boolean;

@@ -298,10 +298,12 @@ export function nodeGame(o: NodeStart, page: NodePage = new NodePage()): NodeGam
         return true;
       });
     },
-    // (a new plate when there's room, else the first eaten or stale pizza, else the first: the window's own pick)
+    // (the first eaten pizza (it crumbles at Next Wave anyway), else a new plate when there's room, else the first stale
+    // pizza, else the first: the window's own pick)
     swapPicker: (w) => {
-      const first = w.current.findIndex((p) => p.dead || p.stale);
-      const picked = w.canAdd ? -1 : first >= 0 ? first : w.current.length ? 0 : -1;
+      const eaten = w.current.findIndex((p) => p.dead);
+      const stale = w.current.findIndex((p) => p.stale);
+      const picked = eaten >= 0 ? eaten : w.canAdd ? -1 : stale >= 0 ? stale : w.current.length ? 0 : -1;
       opened('swap', (close) => {
         close();
         w.onChoose(picked);
@@ -354,7 +356,7 @@ export function nodeGame(o: NodeStart, page: NodePage = new NodePage()): NodeGam
   // skipIntros)
   phaseCardsMuted.on = true;
   save.tutorialDone = true;
-  save.seenIntros = [...new Set([...save.seenIntros, 'shop', 'kinds', 'swap', 'freshness', 'phases', 'mini', 'events', 'golden', 'tiers', 'rebake', 'sungap'])];
+  save.seenIntros = [...new Set([...save.seenIntros, 'shop', 'kinds', 'swap', 'freshness', 'phases', 'mini', 'events', 'golden', 'tiers', 'rebake', 'crumble', 'sungap'])];
   g.reset();
   g.clock.clear();
   const heat = o.snapshot?.heat ?? o.heat;

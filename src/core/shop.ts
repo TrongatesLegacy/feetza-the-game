@@ -104,6 +104,9 @@ export function randomLineup(n: number): string[] {
   return out;
 }
 
+/** Game ms the shop's table shows a pizza crumbling away (Next Wave pressed) before the shop closes. */
+export const CRUMBLE_MS = 1100;
+
 export class Shop<F extends FootState, P extends PizzaState> {
   private readonly g: Game<F, P>;
   /** The shop that's open (null between shops). */
@@ -113,6 +116,8 @@ export class Shop<F extends FootState, P extends PizzaState> {
   healCost = 30;
   /** Rebakes bought this run (the first is cheaper). */
   rebakes = 0;
+  /** Next Wave pressed with a pizza crumbling (CRUMBLE_MS): the shop's commands are off till it closes. */
+  leaving = false;
   /** A Pick or Peel Roulette window is open. */
   pickOpen = false;
   /** A topping a Pizza Slots win is offering (set while the prize is drawn). */
@@ -129,6 +134,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     this.healCost = 30;
     this.rebakes = 0;
     this.pickOpen = false;
+    this.leaving = false;
   }
 
   // ——— Pizzas ———
@@ -330,7 +336,14 @@ export class Shop<F extends FootState, P extends PizzaState> {
     // (an item on offer is one the crusts banked can pay for)
     if (this.cur.state.golden.some((g) => g.available)) this.g.flow.introCard('golden');
     if (counter.some((o) => PIZZA_BY_ID[o.id] && PIZZA_BY_ID[o.id].rarity !== Rarity.Common)) this.g.flow.introCard('tiers');
-    if (!this.g.run.heatStats.noRebake && this.g.pizzas.some((p) => p.dead)) this.g.flow.introCard('rebake');
+    // a pizza eaten: the rebake card (which tells of the crumble too, so the crumble card isn't needed after it); the
+    // crumble card for a player who saw the rebake card before eaten pizzas crumbled, and on Inferno (no rebake)
+    if (this.g.pizzas.some((p) => p.dead)) {
+      const noRebake = this.g.run.heatStats.noRebake;
+      if (!noRebake && !save.seenIntros.includes('rebake') && !save.seenIntros.includes('crumble')) save.seenIntros.push('crumble');
+      if (!noRebake) this.g.flow.introCard('rebake');
+      if (this.g.pizzas.some((p) => this.crumbles(p))) this.g.flow.introCard('crumble');
+    }
   }
 
   /** Clearance Rack: one card that isn't free is half price. */
@@ -386,6 +399,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
         freshOn: p.freshOn,
         stale: p.stale,
         dead: p.dead,
+        fate: !p.dead ? null : this.crumbles(p) ? 'crumbles' : 'returns',
         reheat: reheatOn ? { cost, can: needs && this.g.run.coins >= cost, need: needs } : null,
         rebake: p.dead && !this.g.run.heatStats.noRebake ? { cost: this.boughtOut(this.rebakePrice(p)), can: this.g.run.coins >= this.boughtOut(this.rebakePrice(p)) } : null,
         rarity: p.type.rarity,
@@ -495,6 +509,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
   }
 
   buy(id: string): void {
+    if (this.leaving) return;
     const sh = this.cur;
     const u = UPGRADE_BY_ID[id];
     if (!sh || !u || sh.sold.has(id)) return;
@@ -685,9 +700,14 @@ export class Shop<F extends FootState, P extends PizzaState> {
     });
   }
 
-  /** A crown with no pie wearing it (its pie left the table): the shop asks for a pizza to crown again. */
-  private recrown(): void {
-    if (this.g.run.kit.pendingPick || !this.g.perkKit.legends.batch11.crownFree()) return;
+  /** A crown with no pie wearing it (its pie left the table): the shop asks for a pizza to crown again. `onNext` (Next
+   *  Wave): a crowned pie that's eaten is about to crumble, so it asks now too (the crown leaves it as another's
+   *  crowned). */
+  private recrown(onNext = false): void {
+    const kit = this.g.perkKit.legends.batch11;
+    const pie = kit.crownedPie() as P | null;
+    const free = kit.crownFree() || (onNext && !!pie && this.crumbles(pie));
+    if (this.g.run.kit.pendingPick || !free) return;
     this.g.run.kit.pendingPick = { id: CROWN_ID, paid: 0 };
   }
 
@@ -734,6 +754,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
   }
 
   reroll(): void {
+    if (this.leaving) return;
     const sh = this.cur;
     // (every card bought: nothing to reroll, and the key mustn't spend a reroll either; late in a run, a restock)
     if (!sh || (!sh.cards.some((u) => !sh.sold.has(u.id)) && !this.restockOpen())) return;
@@ -875,6 +896,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
   }
 
   slots(pay: 'tips' | 'crusts'): void {
+    if (this.leaving) return;
     const sh = this.cur;
     if (!sh || sh.slots?.used || !this.slotsShown()) return;
     const cost = this.slotsCost();
@@ -930,6 +952,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
 
   /** Keep the topping Pizza Slots won, or sell it for half its usual price. */
   slotsTake(choice: 'add' | 'sell'): void {
+    if (this.leaving) return;
     const o = this.cur?.slots?.result?.offer;
     if (!o || o.taken) return;
     const u = UPGRADE_BY_ID[o.id];
@@ -1038,6 +1061,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
 
   /** Your Table's reorder mode: paid for once a shop (then every move, and opening it again, is free there). */
   reorder(on: boolean): void {
+    if (this.leaving) return;
     const sh = this.cur;
     if (!sh) return;
     if (on && !sh.reorderPaid) {
@@ -1053,6 +1077,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
 
   /** In reorder mode: a pizza moves to another place on the table (its lane and its neighbours change with it). */
   movePizza(from: number, to: number): void {
+    if (this.leaving) return;
     const n = this.g.pizzas.length;
     if (!this.cur?.reordering || from === to || from < 0 || to < 0 || from >= n || to >= n) return;
     const [p] = this.g.pizzas.splice(from, 1);
@@ -1064,6 +1089,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
   }
 
   healPizza(index: number): void {
+    if (this.leaving) return;
     const p = this.g.pizzas[index];
     const cost = this.boughtOut(this.healOnePrice());
     if (!p || p.dead || p.slices >= p.maxSlices || this.g.run.coins < cost) return;
@@ -1074,6 +1100,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
   }
 
   heal(): void {
+    if (this.leaving) return;
     if (this.g.run.coins < this.boughtOut(this.healPrice())) return;
     this.g.run.coins -= this.boughtOut(this.healPrice());
     this.healCost = Math.round(this.healCost * 1.45 + 10);
@@ -1083,6 +1110,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
 
   /** Rebake a dead pizza (its tile's oven door in the shop): back with half its slices, fully fresh. Off on Inferno. */
   rebake(index?: number): void {
+    if (this.leaving) return;
     const p = index === undefined ? this.g.pizzas.find((x) => x.dead) : this.g.pizzas[index];
     if (!p || !p.dead || this.g.run.heatStats.noRebake) return;
     const cost = this.boughtOut(this.rebakePrice(p));
@@ -1102,6 +1130,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
 
   /** Reheat one pizza back to full freshness. */
   reheat(index: number): void {
+    if (this.leaving) return;
     const p = this.g.pizzas[index];
     if (!p || p.dead || !p.freshOn || p.fresh >= p.maxFresh || this.g.run.heatStats.freshDrain <= 0) return;
     const cost = this.reheatCost(p);
@@ -1117,6 +1146,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
   }
 
   buyPizza(id: string): void {
+    if (this.leaving) return;
     const sh = this.cur;
     const off = sh?.counter.find((o) => o.id === id);
     if (!sh || !off) return;
@@ -1235,6 +1265,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
   /** Buy a Golden Menu item. `pizza` (the sim's bot): the table place an item on a chosen pizza goes to, in place of
    *  the picker. */
   golden(id: GoldenItem['id'], pizza?: number): void {
+    if (this.leaving) return;
     const sh = this.cur;
     const g = sh?.state.golden.find((x) => x.id === id);
     const def = GOLDEN_BY_ID[id];
@@ -1317,12 +1348,13 @@ export class Shop<F extends FootState, P extends PizzaState> {
   }
 
   next(): void {
-    if (!this.cur) return;
+    if (!this.cur || this.leaving) return;
     // a topping won on Pizza Slots and not yet chosen: it's kept
     const won = this.cur.slots?.result?.offer;
     if (won && !won.taken) this.slotsTake('add');
-    // a crown given back this shop (its pie swapped or sold) is put on another before the wave
-    this.recrown();
+    // a crown given back this shop (its pie swapped or sold, or eaten and about to crumble) is put on another before the
+    // wave
+    this.recrown(true);
     // a bought Pick or Peel Roulette must be chosen first
     if (this.g.run.kit.pendingPick) {
       this.openPending();
@@ -1337,12 +1369,49 @@ export class Shop<F extends FootState, P extends PizzaState> {
     // the next stage's backdrop still coming from its pack (a slow line, the last shop before an act): wait for it
     // with a note, rather than paint it now
     if (!this.g.host.stageReady(backdropFor(this.g.run.wave + 1), () => this.next())) return;
+    // a pizza eaten and not rebaked crumbles away on the shop's table first (the shop held, its commands off), then
+    // it's taken off and the shop closes
+    const gone = this.g.pizzas.filter((p) => this.crumbles(p));
+    if (gone.length) {
+      this.leaving = true;
+      this.g.look.crumbling(gone);
+      this.g.clock.after(CRUMBLE_MS, () => {
+        this.leaving = false;
+        if (!this.cur || this.g.over) return;
+        this.crumble(gone);
+        this.leave();
+      });
+      return;
+    }
+    this.leave();
+  }
+
+  /** The shop closes and the next wave starts. */
+  private leave(): void {
     this.g.saves.save();
     this.g.look.shopClosed();
     this.cur = null;
     this.g.inUpgrade = false;
     this.g.look.shopLeft();
     this.g.clock.after(400, () => this.g.waves.beginWave(this.g.run.wave + 1));
+  }
+
+  /** A pizza eaten and not rebaked by the time the shop is left (Next Wave) crumbles away: off the table for good, the
+   *  rest laid out again. On every heat (Inferno's too, where nothing rebakes). Not one a hero brings back next wave
+   *  (Deadpeel's Regenerating: Passive.keeps). */
+  crumbles(p: P): boolean {
+    return p.dead && !this.g.heroes.keeps(p);
+  }
+
+  private crumble(gone: P[]): void {
+    for (const p of gone) {
+      if (!this.g.pizzas.includes(p)) continue;
+      this.g.pizzas.splice(this.g.pizzas.indexOf(p), 1);
+      if (p === this.g.possessedPizza) this.g.possessedPizza = null;
+      p.destroy();
+    }
+    this.layoutPizzas(true);
+    this.g.build.recompute();
   }
 
   /** Put a new pizza on the table: into the given slot (swapping that pizza out), or a new plate. */
