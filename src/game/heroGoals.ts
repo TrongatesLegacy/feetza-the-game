@@ -316,6 +316,8 @@ export interface RunView {
   peel: string;
   pizzasAlive: number;
   owned: Record<string, number>;
+  /** Topping levels sold this run, by topping (Frugal counts them: selling down to five isn't owning five). */
+  soldTops: Record<string, number>;
   /** Toppings that add chain lightning, owned this run. */
   chainToppings: number;
   /** Main bosses beaten this run. */
@@ -572,7 +574,8 @@ registerTrackers({
     waveClear: (_e, c) => {
       if (c.st.done || c.run.wave < 30 || c.run.firstWave > 1) return;
       c.st.done = true;
-      return Object.values(c.run.owned).reduce((a, b) => a + b, 0) <= 5;
+      // (levels sold count too: bought and sold again was still owned)
+      return Object.values(c.run.owned).reduce((a, b) => a + b, 0) + Object.values(c.run.soldTops).reduce((a, b) => a + b, 0) <= 5;
     },
   }],
   oneSmack: ['Defeat feet with a single smack each', {

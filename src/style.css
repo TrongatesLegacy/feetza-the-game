@@ -8163,3 +8163,118 @@ body.reduced-motion .pzr-legendary img { animation: none !important; }
 .tipbox .ptile.tip-card .pt-pic img { width: 8em; height: auto; }
 .tipbox .ptile.tip-card .nm { font-family: 'Lilita One', sans-serif; font-size: 1.2em; }
 .tipbox .ptile.tip-card .ds { flex: none; }
+
+/* ——— Selling (src/ui/ui.ts sellBtn): SELL · price on a table tile, a Your Toppings row and its card. The first tap
+   asks (SELL FOR N?, in tomato, with a bubble over it: tap again, and an enhanced pizza's enhancement lost), the second
+   sells. Greyed, saying why, once one's sold this shop (or on the last pizza) ——— */
+.sell-w {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.btn.sell {
+  width: 100%;
+  margin: 0;
+  background: linear-gradient(180deg, #fffaf0 0%, var(--paper) 100%);
+  color: var(--ink);
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.btn.sell.off[disabled] {
+  filter: none;
+  opacity: 1;
+  color: #5c4a3a;
+  background: repeating-linear-gradient(135deg, #e3d7c2 0 0.5em, #ebe1cf 0.5em 1em);
+  box-shadow: 0 0.08em 0 var(--ink);
+}
+.sell-w.arm .btn.sell {
+  background: linear-gradient(180deg, #ff6a4d 0%, var(--tomato) 55%, #cf341f 100%);
+  color: #fff;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.14em var(--ink);
+  text-shadow: 0 0.08em 0 var(--ink);
+}
+.sell-ask {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.45em);
+  transform: translateX(-50%);
+  z-index: 5;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05em;
+  width: max-content;
+  max-width: 13em;
+  padding: 0.3em 0.6em 0.35em;
+  font-size: 0.78em;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--ink);
+  background: #fffaf0;
+  border: 0.14em solid var(--ink);
+  border-radius: 0.6em;
+  box-shadow: 0 0.15em 0 var(--ink);
+  pointer-events: none;
+}
+.sell-ask b { font-family: 'Lilita One', sans-serif; font-weight: 400; letter-spacing: 0.02em; }
+.sell-ask span { color: var(--tomato-d); }
+.sell-w.arm .sell-ask { display: flex; }
+
+/* a table tile's: a row of its own under HEAL and REHEAT (an eaten tile keeps the row, empty) */
+.ptile .psell {
+  width: 100%;
+  min-height: 1.75em;
+}
+.ptile .psell.blank { visibility: hidden; }
+.ptile .psell .btn.sell {
+  font-size: 0.72em;
+  padding: 0.22em 0.3em 0.28em;
+}
+
+/* a Your Toppings row's: at the end of its head, after its level */
+.ytop .yt-head .sell-w {
+  flex: none;
+}
+.ytop .yt-head .btn.sell {
+  font-size: 0.8em;
+  padding: 0.18em 0.6em 0.24em;
+}
+
+/* a Your Toppings card's: its level bar and SELL side by side, where BUY sits */
+.yt-cards .card .yt-bars,
+.yt-cards .card > .plaque > .yt-bars {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0.3em;
+  width: 100%;
+  min-width: 0;
+}
+.yt-cards .card .yt-bars > .yt-lv,
+.yt-cards .card .yt-bars .btn.sell {
+  font-size: 0.95em;
+  height: 100%;
+}
+.yt-cards .card .yt-bars .btn.sell {
+  font-size: 0.8em;
+}
+.yt-cards .card .yt-bars > .yt-lv {
+  cursor: default;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: linear-gradient(180deg, #fffaf0 0%, var(--paper) 100%);
+  color: var(--ink);
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  box-shadow: 0 0.12em 0 var(--ink), inset 0 0.12em 0 rgba(255, 255, 255, 0.6);
+}
+.yt-cards .card .yt-bars > .yt-lv.max {
+  background: linear-gradient(180deg, #ffe680 0%, var(--cheese) 55%, #f0b400 100%);
+}
+/* the STATS pop-up's card: what it sells for (in the shop) */
+.tipbox .tip-card .tip-sell { font-size: 0.8em; font-weight: 700; color: var(--ink-soft); margin-top: 0.3em; text-align: center; }
+.tipbox .tip-card .tip-sell b { color: var(--ink); }

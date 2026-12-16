@@ -25,13 +25,14 @@ import { hasRule, perkValue, ruleAt, ruleOf, tableRule } from '../game/perkRules
 import { awardMilestones, backdropFor, bestRarity, rarityOpen, specialPrice } from '../game/Run';
 import { cardCount, counterFreebie, counterPrice, dealBlock, dealCards, freeLunchReady, goldenPrice, happyHour, movePrice, rerollPrice, toppingPrice, usualCards } from '../game/shopDeals';
 import { usesMeter } from '../game/abilities';
+import { SELL_LIMIT, SELL_SFX, sellPizza as salePizza, sellTopping as saleTopping } from '../game/sellPrice';
 import type { CounterSnap, RunSnapshot } from '../game/snapshot';
 import { markToppingsSeen, nextLockedPizza, persist, save } from '../systems/save';
 import { setupOf } from '../data/meta';
 import { GOLDEN_MENU, GOLDEN_BY_ID, boughtActs, type GoldenDef } from '../data/goldenMenu';
 import { Setup, type RunActData } from '../effects';
 import { goldenText } from '../game/shopText';
-import type { EmptySlot, GoldenItem, ShopCard, ShopOffer, ShopPizza, ShopState, SlotSymbol, SlotsResult, YourTopping } from '../ui/shopTypes';
+import type { EmptySlot, GoldenItem, SellButton, ShopCard, ShopOffer, ShopPizza, ShopState, SlotSymbol, SlotsResult, YourTopping } from '../ui/shopTypes';
 import { CAP_SOURCE } from '../effects/ledger';
 import { readSource } from '../effects/source';
 import type { PickOption } from '../ui/pickWindows';
@@ -288,7 +289,16 @@ export class Shop<F extends FootState, P extends PizzaState> {
     const future = !bossReward ? this.g.heroT.shop : null;
     this.g.heroT.shop = null;
     // a new shop: its deals start over (a resumed shop keeps them, even one saved with no cards left)
-    if (!keepCards && !this.restored?.shop) this.g.run.kit.shop = freshKitShop();
+    if (!keepCards && !this.restored?.shop) {
+      this.g.run.kit.shop = freshKitShop();
+      // (each pizza as the shop opened: slices and freshness bought back here add at most half their cost to what it
+      // sells for, src/game/sellPrice.ts; saved with its flags)
+      for (const p of this.g.pizzas) {
+        p.flags.shopSlices = p.slices;
+        p.flags.shopFresh = p.fresh;
+        p.flags.shopSpent = 0;
+      }
+    }
     if (!cards) {
       // (a shop's first deal: Exclusive Menu's guaranteed card is in it, and kept with the shop's deals)
       const deal = future ?? dealCards(this.g.run, { boss: bossReward, exclude });
@@ -333,6 +343,8 @@ export class Shop<F extends FootState, P extends PizzaState> {
     // a Pick or Peel Roulette bought before a reload is still waiting
     if (this.g.run.kit.pendingPick) this.g.clock.after(300, () => this.openPending());
     if (cards.some((u) => kindOf(u) !== UpgradeKind.Permanent)) this.g.flow.introCard('kinds');
+    // a Sell button showing for the first time (a topping that can be sold, or a second live pizza)
+    if (this.yourToppings().some((y) => y.sell) || this.g.alivePizzas().length > 1) this.g.flow.introCard('sell');
     // (an item on offer is one the crusts banked can pay for)
     if (this.cur.state.golden.some((g) => g.available)) this.g.flow.introCard('golden');
     if (counter.some((o) => PIZZA_BY_ID[o.id] && PIZZA_BY_ID[o.id].rarity !== Rarity.Common)) this.g.flow.introCard('tiers');
@@ -407,6 +419,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
         heal: { cost: healOne, can: !p.dead && p.slices < p.maxSlices && this.g.run.coins >= healOne, need: !p.dead && p.slices < p.maxSlices },
         neverStale: hasRule(p, Rule.NeverStale),
         freshness: reheatOn,
+        sell: this.pizzaSell(p),
       };
     });
   }
@@ -496,8 +509,8 @@ export class Shop<F extends FootState, P extends PizzaState> {
     const r = this.g.run;
     const out: YourTopping[] = Object.entries(r.owned)
       .filter(([id, lvl]) => UPGRADE_BY_ID[id] && lvl > 0)
-      .map(([id, lvl]) => ({ id, lvl, armed: false, back: null, max: r.maxLevel(UPGRADE_BY_ID[id]) }));
-    for (const id of r.armed) if (UPGRADE_BY_ID[id]) out.push({ id, lvl: 1, armed: true, back: null });
+      .map(([id, lvl]) => ({ id, lvl, armed: false, back: null, max: r.maxLevel(UPGRADE_BY_ID[id]), sell: this.toppingSell(id) }));
+    for (const id of r.armed) if (UPGRADE_BY_ID[id]) out.push({ id, lvl: 1, armed: true, back: null, sell: this.toppingSell(id) });
     for (const [id, w] of Object.entries(r.cooldowns)) if (UPGRADE_BY_ID[id] && w > r.wave && !r.armed.includes(id)) out.push({ id, lvl: 0, armed: false, back: w });
     return out;
   }
@@ -533,6 +546,9 @@ export class Shop<F extends FootState, P extends PizzaState> {
       persist();
     }
     this.applyUpgrade(u, { paid: price });
+    // what was paid on it (its card and every level since; a one-use topping's while it's armed): what it sells for
+    if (kindOf(u) !== UpgradeKind.Consumable) k.paid[id] = (k.paid[id] ?? 0) + price;
+    else if (this.g.run.armed.includes(id)) k.paid[id] = price;
     // Stockroom Key: the first card bought in each shop is back on the shelf (or a fresh one in its place)
     if (this.g.run.deal(DealRule.Restock) && !k.shop.restocked && !hasDeal(u, DealRule.Restock)) {
       k.shop.restocked = true;
@@ -1096,15 +1112,18 @@ export class Shop<F extends FootState, P extends PizzaState> {
     if (!p || p.dead || p.slices >= p.maxSlices || this.g.run.coins < cost) return;
     this.g.run.coins -= cost;
     this.healCost = Math.round(this.healCost * 1.45 + 10);
+    this.spentOn([p], cost);
     this.g.healPizza(p, 2);
     this.refresh();
   }
 
   heal(): void {
     if (this.leaving) return;
-    if (this.g.run.coins < this.boughtOut(this.healPrice())) return;
-    this.g.run.coins -= this.boughtOut(this.healPrice());
+    const cost = this.boughtOut(this.healPrice());
+    if (this.g.run.coins < cost) return;
+    this.g.run.coins -= cost;
     this.healCost = Math.round(this.healCost * 1.45 + 10);
+    this.spentOn(this.g.alivePizzas().filter((p) => p.slices < p.maxSlices), cost);
     for (const p of this.g.alivePizzas()) this.g.healPizza(p, 2);
     this.refresh();
   }
@@ -1118,6 +1137,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     if (this.g.run.coins < cost) return;
     this.g.run.coins -= cost;
     this.rebakes++;
+    this.spentOn([p], cost);
     p.revived = false;
     p.revive(Math.ceil(p.maxSlices / 2));
     p.setFresh(p.maxFresh);
@@ -1138,6 +1158,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
     if (this.g.run.coins < cost) return;
     this.g.run.coins -= cost;
     this.g.run.reheatUses++;
+    this.spentOn([p], cost);
     p.setFresh(p.maxFresh);
     this.g.look.fx.healBurst(p.x, p.surfaceY);
     this.g.look.sfx('sfx_reheat');
@@ -1170,7 +1191,7 @@ export class Shop<F extends FootState, P extends PizzaState> {
       const p = this.placeNewPizza(id, label, index >= 0 ? index : undefined, Rarity.atLeast(PIZZA_BY_ID[id].rarity, Rarity.Epic));
       if (p) {
         p.flags.paid = cost;
-        if (off.kind === 'enhanced') this.enhance(p);
+        if (off.kind === 'enhanced') this.enhance(p, true);
       }
       // a Chef's Special is yours for good
       if (off.kind === 'special' && this.g.run.unlock(id, PIZZA_BY_ID[id].route === Route.Pizzeria ? 'Bought as a Pizzeria Special' : "Bought as a Chef's Special")) {
@@ -1196,10 +1217,13 @@ export class Shop<F extends FootState, P extends PizzaState> {
     }));
   }
 
-  /** Enhance a pizza for the rest of the run: about +50% to its perk, or an upgraded effect. */
-  enhance(p: P): void {
+  /** Enhance a pizza for the rest of the run: about +50% to its perk, or an upgraded effect. `atCounter`: bought
+   *  enhanced (what was paid is its price); otherwise (the Golden Menu) it sells as one bought enhanced at the counter
+   *  now would. */
+  enhance(p: P, atCounter = false): void {
     if (p.enhanced) return;
     p.flags.enhanced = true;
+    if (!atCounter) p.flags.paid = specialPrice(this.pizzaPrice(p.type), p.type, this.g.run.wave);
     // Meat Feast and Lahmacun: two more slices
     const more = ruleOf(p, Rule.EnhanceSlices);
     if (more) p.addSlices(more);
@@ -1460,6 +1484,103 @@ export class Shop<F extends FootState, P extends PizzaState> {
     if (!quiet) this.g.look.sfx('sfx_levelup', { volume: 0.6 });
     this.g.look.toast(this.g.look.portrait('pizza', id), 'NEW PIZZA ON THE TABLE', `${label}: ${PIZZA_BY_ID[id].perkText}`);
     return p;
+  }
+
+  // ——— Selling (.claude/plans/selling.md; the prices: src/game/sellPrice.ts) ———
+  /** Toppings and pizzas each shop can sell (run 2: Pawn Shop makes it two). */
+  sellLimit(): { toppings: number; pizzas: number } {
+    return { toppings: SELL_LIMIT, pizzas: SELL_LIMIT };
+  }
+
+  /** Tips spent on these pizzas in this shop (a heal, a reheat, a rebake: shared between them): what that bought adds
+   *  at most half of it to what each sells for. */
+  private spentOn(ps: P[], cost: number): void {
+    for (const p of ps) p.flags.shopSpent = Number(p.flags.shopSpent ?? 0) + cost / Math.max(1, ps.length);
+  }
+
+  /** What a topping you have sells for now (null: it can't be: a Legendary, or one not yours). */
+  toppingSellPrice(id: string): number | null {
+    const u = UPGRADE_BY_ID[id];
+    const r = this.g.run;
+    if (!u || u.rarity === Rarity.Legendary || !(r.level(id) > 0 || r.armed.includes(id))) return null;
+    return saleTopping(r.stats, r.wave, r.kit.paid[id] ?? 0);
+  }
+
+  /** What a live pizza on the table sells for now (null: it can't be: eaten). Pizza al Taglio pays its own refund
+   *  when that's better. */
+  pizzaSellPrice(p: P): number | null {
+    if (p.dead) return null;
+    const paid = Number(p.flags.paid ?? 0);
+    const refund = ruleAt(p, Rule.Refund, this.g.perkKit.beyond(p));
+    const open = p.flags.shopSlices === undefined ? undefined : { slices: Number(p.flags.shopSlices), fresh: Number(p.flags.shopFresh ?? p.fresh), spent: Number(p.flags.shopSpent ?? 0) };
+    return salePizza(this.g.run.stats, this.g.run.wave, { paid, slices: p.slices, max: p.maxSlices - p.overSlices, fresh: p.fresh, maxFresh: p.maxFresh, freshOn: p.freshOn, open, refund: refund && paid ? paid * refund : 0 });
+  }
+
+  /** A topping's Sell button in Your Toppings (null: it can't be sold, or the shop isn't open). */
+  private toppingSell(id: string): SellButton | null {
+    const price = this.toppingSellPrice(id);
+    if (!this.cur || price === null) return null;
+    const used = this.g.run.kit.shop.soldToppings >= this.sellLimit().toppings;
+    return { price, can: !used && !this.leaving, note: used ? 'Sold one this shop' : null };
+  }
+
+  /** A table pizza's Sell button (null: eaten, or the shop isn't open). */
+  private pizzaSell(p: P): SellButton | null {
+    const price = this.pizzaSellPrice(p);
+    if (!this.cur || price === null) return null;
+    const used = this.g.run.kit.shop.soldPizzas >= this.sellLimit().pizzas;
+    const last = this.g.alivePizzas().length < 2;
+    return { price, can: !used && !last && !this.leaving, note: used ? 'Sold one this shop' : last ? 'Your last pizza' : null, enhanced: p.enhanced };
+  }
+
+  /** Sell a topping you have (one a shop): its tips back (sellPrice), and it's gone, its perks and its downsides with
+   *  it; its one-off as it was bought stays done (Sacrifice's cut stays cut). It's back in the deal (a Once-per-run
+   *  one isn't: once a run), and what's counted once a run (Free Delivery's pizza, Buy One Get One) stays counted. */
+  sellTopping(id: string): void {
+    if (this.leaving || this.pickOpen) return;
+    const sh = this.cur;
+    const u = UPGRADE_BY_ID[id];
+    const r = this.g.run;
+    const price = this.toppingSellPrice(id);
+    if (!sh || !u || price === null || r.kit.shop.soldToppings >= this.sellLimit().toppings) return;
+    const levels = r.level(id);
+    // (a one-use topping armed: no cooldown, it's back in the deal now)
+    if (kindOf(u) === UpgradeKind.Consumable) r.armed = r.armed.filter((x) => x !== id);
+    else delete r.owned[id];
+    delete r.kit.paid[id];
+    // (the levels sold: a Once-per-run one isn't dealt again, and Frugal counts them; a one-use topping has none)
+    if (levels > 0) r.kit.soldTops[id] = (r.kit.soldTops[id] ?? 0) + levels;
+    r.kit.shop.soldToppings++;
+    // (Buy One Get One's free level not yet taken goes with it)
+    if (onPickOf(u) === OnPick.Bogo && r.kit.bogo === 'ready') r.kit.bogo = 'used';
+    r.coins += price;
+    this.g.build.recompute();
+    this.g.look.sfx(SELL_SFX, { volume: 0.42 });
+    this.g.look.toast(null, `SOLD: ${u.name.toUpperCase()}`, `+${price} tips`);
+    this.refresh();
+  }
+
+  /** Sell a live pizza on the table (one a shop, never the last): its tips back, and it's off the table, its perk with
+   *  it (and its crown, which the shop asks to put on another before Next Wave). */
+  sellPizza(index: number): void {
+    if (this.leaving || this.pickOpen) return;
+    const sh = this.cur;
+    const p = this.g.pizzas[index];
+    const r = this.g.run;
+    if (!sh || !p || sh.reordering || r.kit.shop.soldPizzas >= this.sellLimit().pizzas || this.g.alivePizzas().length < 2) return;
+    const price = this.pizzaSellPrice(p);
+    if (price === null) return;
+    r.kit.shop.soldPizzas++;
+    r.coins += price;
+    if (p === this.g.possessedPizza) this.g.possessedPizza = null;
+    this.g.pizzas.splice(index, 1);
+    this.g.look.fx.puff(p.x, p.surfaceY, 10);
+    p.destroy();
+    this.layoutPizzas(true);
+    this.g.build.recompute();
+    this.g.look.sfx(SELL_SFX, { volume: 0.42 });
+    this.g.look.toast(this.g.look.portrait('pizza', p.type.id), `SOLD: ${p.type.name.toUpperCase()}`, `+${price} tips`);
+    this.refresh();
   }
 
   /** Award any milestones reached: each unlocks the pizza it names (or 50 crusts). */

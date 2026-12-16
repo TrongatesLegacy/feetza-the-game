@@ -357,7 +357,7 @@ export function nodeGame(o: NodeStart, page: NodePage = new NodePage()): NodeGam
   // skipIntros)
   phaseCardsMuted.on = true;
   save.tutorialDone = true;
-  save.seenIntros = [...new Set([...save.seenIntros, 'shop', 'kinds', 'swap', 'freshness', 'phases', 'mini', 'events', 'golden', 'tiers', 'rebake', 'crumble', 'sungap'])];
+  save.seenIntros = [...new Set([...save.seenIntros, 'shop', 'kinds', 'swap', 'freshness', 'phases', 'mini', 'events', 'golden', 'tiers', 'rebake', 'crumble', 'sell', 'sungap'])];
   g.reset();
   g.clock.clear();
   const heat = o.snapshot?.heat ?? o.heat;

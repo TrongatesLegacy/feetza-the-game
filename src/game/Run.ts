@@ -687,7 +687,8 @@ export class Run {
     // freshness toppings do nothing where freshness is off (Mild)
     if (u.needs?.includes(Needs.Freshness) && this.heatStats.freshDrain <= 0) return false;
     const k = kindOf(u);
-    if (k === UpgradeKind.Unique) return this.level(u.id) === 0;
+    // (a Once-per-run topping sold isn't dealt again: once a run)
+    if (k === UpgradeKind.Unique) return this.level(u.id) === 0 && !this.kit.soldTops[u.id];
     if (k === UpgradeKind.Consumable) return !this.armed.includes(u.id) && (this.cooldowns[u.id] ?? 0) <= wave;
     return this.level(u.id) < this.maxLevel(u);
   }
@@ -696,6 +697,8 @@ export class Run {
   consume(id: string): void {
     this.armed = this.armed.filter((x) => x !== id);
     this.cooldowns[id] = this.wave + CONSUMABLE_COOLDOWN + 1;
+    // (used, it's no longer yours to sell)
+    delete this.kit.paid[id];
   }
 
   /** What can be dealt now, less `exclude`. */

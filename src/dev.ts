@@ -31,7 +31,7 @@ function seed(n: number | null): void {
 
 function skipIntros(): void {
   // (the player's own phase cards seen are kept; phase cards are muted for this page only, not saved off)
-  save.seenIntros = [...new Set([...save.seenIntros, 'shop', 'kinds', 'swap', 'freshness', 'phases', 'mini', 'events', 'golden', 'tiers', 'rebake', 'crumble', 'sungap'])];
+  save.seenIntros = [...new Set([...save.seenIntros, 'shop', 'kinds', 'swap', 'freshness', 'phases', 'mini', 'events', 'golden', 'tiers', 'rebake', 'crumble', 'sell', 'sungap'])];
   phaseCardsMuted.on = true;
   save.tutorialDone = true;
 }

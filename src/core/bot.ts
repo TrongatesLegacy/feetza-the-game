@@ -20,7 +20,7 @@ import { Rarity } from '../data/rarity';
 import { REROLL_PRICE } from '../data/prices';
 import { GoldenId } from '../data/shopNames';
 import { bestRarity } from '../game/Run';
-import { UpgradeKind, boughtOf, isAutoTopping, kindOf, upgradePrice } from '../data/upgrades';
+import { Needs, NeedsMeter, UpgradeKind, boughtOf, isAutoTopping, kindOf, upgradePrice, type Upgrade } from '../data/upgrades';
 import { UPGRADES, UPGRADE_BY_ID } from '../content/toppingData';
 import { peelById, peelData } from '../data/peelDefs';
 import { migrate, phaseCardsMuted, save } from '../systems/save';
@@ -127,6 +127,8 @@ export interface ShopLog {
   /** What the bot bought, in order: 'card:<rarity>:<id>', 'pizza:<id>', 'reheat', 'heal', 'rebake', 'reroll', with
    *  what it paid (a pizza through the swap window once it's placed; a free last-stand pizza at 0). */
   bought: { what: string; paid: number }[];
+  /** What the bot sold, in order ('topping:<id>', 'pizza:<id>'), with what it got. */
+  sold: { what: string; got: number }[];
 }
 
 export interface SimResult {
@@ -160,6 +162,8 @@ export interface SimResult {
   lostBy?: Record<string, number>;
   /** The most turned (zombie) feet on the field at once. */
   peakZombies?: number;
+  /** Sales over the run: toppings and pizzas sold, and the tips they brought. */
+  sales?: { toppings: number; pizzas: number; tips: number };
   /** The Golden Menu's items bought (id: how many), the crusts they cost, and the rerolls taken (free ones
    *  and the Golden Reroll too). */
   golden?: Record<string, number>;
@@ -217,7 +221,7 @@ export function simProfile(o: SimRun): void {
   const settings = save.settings;
   Object.assign(save, migrate({}), { settings });
   save.tutorialDone = true;
-  save.seenIntros = ['shop', 'kinds', 'swap', 'freshness', 'phases', 'mini', 'events', 'golden'];
+  save.seenIntros = ['shop', 'kinds', 'swap', 'freshness', 'phases', 'mini', 'events', 'golden', 'sell'];
   phaseCardsMuted.on = true;
   if (o.meta && Object.keys(o.meta).length) save.meta = { ...save.meta, ...o.meta };
   if (o.crusts) save.crusts = o.crusts;
@@ -301,6 +305,53 @@ function goldenOnce(g: SimGame, st: ShopState): boolean {
   return false;
 }
 
+/** A topping that no longer fits the run (what the deal checks before dealing it, src/game/Run.ts offerable: the
+ *  Peel Slam or the meter it needs gone with a peel swap, wave events off, freshness off): worth nothing kept. */
+function fitsNoMore(g: SimGame, u: Upgrade): boolean {
+  const r = g.run;
+  if (r.slamless.slam && u.needs?.includes(Needs.Slam)) return true;
+  if (r.slamless.meter && u.needsMeter) return true;
+  if (u.needsMeter === NeedsMeter.Tank && r.slamless.tank) return true;
+  if (u.needsEvents && (r.stats.noEvents || (r.stats.eventMult <= 0 && !r.stats.eventAlways))) return true;
+  if (u.needs?.includes(Needs.Freshness) && r.heatStats.freshDrain <= 0) return true;
+  return !!u.offerIf && !u.offerIf(r.env);
+}
+
+/** Selling (src/core/shop.ts sellTopping, sellPizza), one a shop each, as a player would: a topping that no longer
+ *  fits; a one-level Common for the tips to buy an Epic or Legendary card worth buying that's otherwise out of reach;
+ *  and with the table full, its weakest pizza (the lowest tier, then the fewest slices left) to make room for a rarer
+ *  one at the counter that the sale makes affordable (bought straight after, into the seat it left). */
+function sellOnce(g: SimGame, st: ShopState): boolean {
+  const yours = g.shop.yourToppings().filter((y) => y.sell?.can);
+  const misfit = yours.find((y) => fitsNoMore(g, UPGRADE_BY_ID[y.id]));
+  if (misfit) return (g.shop.sellTopping(misfit.id), true);
+  const want = st.cards.filter((c) => !c.sold && !c.free && Rarity.atLeast(c.rarity, Rarity.Epic) && c.price > st.coins).sort((a, b) => a.price - b.price)[0];
+  if (want) {
+    const plain = yours
+      .filter((y) => !y.armed && y.lvl === 1 && UPGRADE_BY_ID[y.id].rarity === Rarity.Common && y.id !== want.id && st.coins + (y.sell?.price ?? 0) >= want.price)
+      .sort((a, b) => (a.sell?.price ?? 0) - (b.sell?.price ?? 0))[0];
+    if (plain) return (g.shop.sellTopping(plain.id), true);
+  }
+  if (st.tableFull && !st.table.some((p) => p.dead)) {
+    let weak = -1;
+    st.table.forEach((p, i) => {
+      if (!p.sell?.can) return;
+      const w = st.table[weak];
+      if (weak < 0 || Rarity.rank(p.rarity) < Rarity.rank(w.rarity) || (p.rarity === w.rarity && p.slices / p.max < w.slices / w.max)) weak = i;
+    });
+    if (weak >= 0) {
+      const p = st.table[weak];
+      const better = st.offers.filter((o) => Rarity.rank(o.rarity) > Rarity.rank(p.rarity) && st.coins + p.sell!.price >= o.cost).sort((a, b) => Rarity.rank(b.rarity) - Rarity.rank(a.rarity) || a.cost - b.cost)[0];
+      if (better) {
+        g.shop.sellPizza(weak);
+        g.shop.buyPizza(better.id);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** Shopping, in one go: an eaten pizza first (now or never: it crumbles away at Next Wave), rebaked or a cheaper
  *  counter pizza in its place, heal when hurt, the Golden Menu, reheat stale pizzas, take a free last-stand pizza, buy the best affordable card worth buying, reroll the rest (a free reroll, Golden Reroll,
  *  or paid when tips allow), then buy the best plain card; returns true when it did something (the bot comes back next
@@ -324,6 +375,7 @@ export function shopOnce(g: SimGame, mode: 'rarity' | 'auto' = 'rarity'): boolea
   const hurt = st.table.some((p) => !p.dead && p.slices <= p.max / 2);
   if (hurt && st.heal.can && st.coins >= st.heal.cost + 20) return (g.shop.heal(), true);
   if (goldenOnce(g, st)) return true;
+  if (sellOnce(g, st)) return true;
   const stale = st.table.findIndex((p) => p.reheat?.can && p.fresh <= 2);
   if (stale >= 0) return (g.shop.reheat(stale), true);
   if (st.lastStand) {
@@ -601,6 +653,26 @@ async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
   spend('heal', () => 'heal');
   spend('rebake', () => 'rebake');
   spend('reroll', () => 'reroll');
+  // what the bot sells, and what it brings
+  const sales = { toppings: 0, pizzas: 0, tips: 0 };
+  const sale = (name: 'sellTopping' | 'sellPizza', what: (a: unknown) => string) => {
+    const fn = shop[name];
+    shop[name] = function (this: unknown, ...a: unknown[]) {
+      const before = core.run.coins;
+      const label = what(a[0]);
+      const r = fn.apply(this, a);
+      const got = Math.round(core.run.coins - before);
+      if (got > 0) {
+        shopLog?.sold.push({ what: label, got });
+        if (name === 'sellTopping') sales.toppings++;
+        else sales.pizzas++;
+        sales.tips += got;
+      }
+      return r;
+    };
+  };
+  sale('sellTopping', (id) => `topping:${String(id)}`);
+  sale('sellPizza', (i) => `pizza:${core.pizzas[Number(i)]?.type.id}`);
   // the Golden Menu's buys and the crusts they cost, and the rerolls taken (free ones and the Golden Reroll too)
   const golden: Record<string, number> = {};
   let crustsSpent = 0;
@@ -642,6 +714,7 @@ async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
       reroll: Number(/\d+$/.exec(st.rerollLabel)?.[0] ?? 0) * (/free/.test(st.rerollLabel) ? 0 : 1),
       reorder: st.reorder.cost,
       bought: [],
+      sold: [],
     };
   };
 
@@ -801,6 +874,7 @@ async function playRun(host: SimHost, opts: SimRun): Promise<SimResult> {
     golden,
     crustsSpent,
     rerolls,
+    sales,
   };
   if (opts.trace) {
     rng.play = seeded;

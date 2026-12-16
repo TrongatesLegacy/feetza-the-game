@@ -64,6 +64,18 @@ export interface ShopPizza {
   neverStale: boolean;
   /** Freshness is on for the run (off on Mild: no freshness row on any tile). */
   freshness: boolean;
+  /** Its Sell button (null: eaten, so it can't be sold). */
+  sell: SellButton | null;
+}
+
+/** A Sell button (a Your Toppings row, a table tile): what it sells for now, and whether it can be sold now (`note`
+ *  says why not: "Sold one this shop", "Your last pizza"). `enhanced`: a pizza whose enhancement goes with it (the
+ *  confirm says so). */
+export interface SellButton {
+  price: number;
+  can: boolean;
+  note: string | null;
+  enhanced?: boolean;
 }
 
 export interface ShopOffer {
@@ -141,6 +153,8 @@ export interface YourTopping {
   back: number | null;
   /** Its level cap this run (Infinite Oven raises it). */
   max?: number;
+  /** Its Sell button in the shop (none outside the shop, for a Legendary, or a used one-use topping). */
+  sell?: SellButton | null;
 }
 
 export type SlotSymbol = 'tips' | 'slices' | 'slam' | 'topping' | 'epic' | 'crust' | 'chef';
@@ -173,6 +187,8 @@ export interface ShopActions {
   reorder(on: boolean): void;
   /** Open the Your Toppings window. */
   toppings(): void;
+  /** Sell the live pizza at this table index (one a shop, never the last). */
+  sellPizza(index: number): void;
   buyPizza(id: string): void;
   /** Buy a Golden Menu item; `pizza`: the table place for one on a chosen pizza, in place of the picker (the sim). */
   golden(id: GoldenItem['id'], pizza?: number): void;

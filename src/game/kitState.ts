@@ -17,6 +17,9 @@ export interface KitShop {
    *  shop: a reroll before then picks one of the new cards). */
   deed?: string | null;
   deedTaken?: boolean;
+  /** Selling (src/core/shop.ts sellTopping, sellPizza): toppings and pizzas sold in this shop (sellLimit). */
+  soldToppings: number;
+  soldPizzas: number;
 }
 
 export interface KitState {
@@ -37,15 +40,20 @@ export interface KitState {
   rainbowDone: boolean;
   /** Second Look: a missed event to bring back next wave (each one comes back once). */
   retry: EventId | null;
+  /** Tips paid for each topping you have (its card's price plus every level bought on it since; a one-use topping's,
+   *  while it's armed): what it sells for is worked out from this (src/game/sellPrice.ts). None or 0: it came free. */
+  paid: Record<string, number>;
+  /** Levels of each topping sold this run (a sold Once-per-run topping isn't dealt again; Frugal's count). */
+  soldTops: Record<string, number>;
   shop: KitShop;
 }
 
 export function freshKitShop(): KitShop {
-  return { bought: 0, clearance: null, restocked: false, exclusive: [] };
+  return { bought: 0, clearance: null, restocked: false, exclusive: [], soldToppings: 0, soldPizzas: 0 };
 }
 
 export function freshKitState(): KitState {
-  return { crumbs: 0, freeLunchAt: -1, bottomlessAt: -1, freeDeliveryUsed: false, bogo: 'none', secondOvenUsed: false, pendingPick: null, shinyCrusts: 0, rainbowDone: false, retry: null, shop: freshKitShop() };
+  return { crumbs: 0, freeLunchAt: -1, bottomlessAt: -1, freeDeliveryUsed: false, bogo: 'none', secondOvenUsed: false, pendingPick: null, shinyCrusts: 0, rainbowDone: false, retry: null, paid: {}, soldTops: {}, shop: freshKitShop() };
 }
 
 /** Old saves (and dev scenarios) have no kit: fill in what's missing. */

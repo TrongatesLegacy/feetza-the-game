@@ -1,6 +1,10 @@
 // Small shared UI pieces for the Feetza 2.0 screens.
 
 import { pizzaStateURL } from '../game/assets';
+import { HEAT_BY_ID } from '../data/difficulty';
+import { heatStats } from '../data/heatEffects';
+import { runHeat } from '../game/heatRules';
+import { save } from '../systems/save';
 import { h } from './ui';
 
 /** A pizza drawn with its eaten slices missing, so slice count reads at a glance at any size. `charred`: a dead
@@ -26,7 +30,8 @@ export function freshBar(fresh: number, max: number): HTMLElement {
   );
 }
 
-export const INTROS: Record<string, { tag: string; title: string; lines: string[] }> = {
+/** A first-time card's words (`lines` worked out as it opens, where they depend on the run: the sell card's heat). */
+export const INTROS: Record<string, { tag: string; title: string; lines: string[] | (() => string[]) }> = {
   kinds: {
     tag: 'NEW: UPGRADE KINDS',
     title: 'Three kinds of topping',
@@ -76,6 +81,19 @@ export const INTROS: Record<string, { tag: string; title: string; lines: string[
     tag: 'NEW: USE IT OR LOSE IT',
     title: 'Eaten pizzas crumble',
     lines: ['A pizza with every slice eaten crumbles away when you leave the shop: off your table for good, and its place with it.', 'Rebake it first to keep it, or put a counter pizza in its place (on Inferno, where nothing rebakes, only that). Its tile says CRUMBLES AT NEXT WAVE.'],
+  },
+  sell: {
+    tag: 'NEW: SELL',
+    title: 'Sell what you don’t need',
+    lines: () => {
+      const heat = runHeat() ?? save.heat;
+      const rate = Math.round(heatStats(heat).heatSell * 100);
+      return [
+        'Each shop you can sell one topping (SELL on its row in Your Toppings) and one pizza on your table (SELL on its tile). Tap SELL, then tap again to confirm.',
+        `On ${HEAT_BY_ID[heat].name} a sale pays ${rate}% of what you paid${rate === 50 ? ' (half)' : ''}. A pizza pays less for missing slices and lost freshness; anything that came free pays a little.`,
+        'Legendaries can’t be sold, nor an eaten pizza or your last one. A sold topping can turn up in the shop again.',
+      ];
+    },
   },
   sungap: {
     tag: 'NEW: THE SUN-GAP',

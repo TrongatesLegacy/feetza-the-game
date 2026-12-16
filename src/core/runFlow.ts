@@ -26,7 +26,7 @@ export function phaseCardsOn(): boolean {
   return !phaseCardsMuted.on && !save.seenIntros.includes(PHASE_CARDS_OFF);
 }
 
-export type IntroId = 'kinds' | 'swap' | 'freshness' | 'phases' | 'mini' | 'events' | 'golden' | 'tiers' | 'rebake' | 'crumble' | 'sungap';
+export type IntroId = 'kinds' | 'swap' | 'freshness' | 'phases' | 'mini' | 'events' | 'golden' | 'tiers' | 'rebake' | 'crumble' | 'sell' | 'sungap';
 
 /** How a run starts (the scene's start data). */
 export interface RunStart {

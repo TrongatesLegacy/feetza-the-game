@@ -68,6 +68,15 @@ const fullCrowd = (deepHp: number, lateGuard: number): EffectData[] => [
   ),
 ];
 
+/** Selling (src/game/sellPrice.ts): on Hot and hotter a sale pays half what you paid, not three quarters (the stat's
+ *  base, Mild's and Regular's). Sell bonuses (Stat.SellRate) add to it. */
+const halfSales = (): EffectData[] => [
+  Effect.Stat(
+    Stat.HeatSell,
+    Op.Set(Unit.Percent(50)),
+  ),
+];
+
 /** Every heat's effects. */
 function declare(): Record<HeatId, readonly EffectData[]> {
   return {
@@ -287,6 +296,7 @@ function declare(): Record<HeatId, readonly EffectData[]> {
       // (0.20 a wave past wave 60: the steepest, as Hot banked the most tips; kept under the point where its late feet
       // would outlast Extra Hot's, ×1.3 health against ×1.7)
       ...fullCrowd(20, 10),
+      ...halfSales(),
       Effect.Stat(
         Stat.HoverMul,
         Op.Set(Unit.Mult(0.95)),
@@ -339,6 +349,7 @@ function declare(): Record<HeatId, readonly EffectData[]> {
         Op.Set(Unit.Seconds(1.5)),
       ),
       ...fullCrowd(13, 20),
+      ...halfSales(),
       Effect.Stat(
         Stat.HoverMul,
         Op.Set(Unit.Mult(0.85)),
@@ -399,6 +410,7 @@ function declare(): Record<HeatId, readonly EffectData[]> {
         Op.Set(Unit.Seconds(1.5)),
       ),
       ...fullCrowd(13, 20),
+      ...halfSales(),
       Effect.Stat(
         Stat.HoverMul,
         Op.Set(Unit.Mult(0.75)),

@@ -197,6 +197,7 @@ export function runView<F extends FootState, P extends PizzaState>(g: Game<F, P>
     peel: g.peelId,
     pizzasAlive: g.alivePizzas().length,
     owned: g.run.owned,
+    soldTops: g.run.kit.soldTops,
     chainToppings: g.build.chainToppings,
     bosses: g.heroT.bosses,
     pizzasLost: g.heroT.lost,

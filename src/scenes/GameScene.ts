@@ -46,7 +46,7 @@ import { pad } from '../systems/gamepad';
 import { nextLockedPizza, onSettingsChange, persist, save, updateSettings } from '../systems/save';
 import { backdropsAnimated, peelsAnimated } from '../systems/graphics';
 import type { RunSummary } from '../ui/shopTypes';
-import { ui, fmtTime } from '../ui/ui';
+import { ui, fmtTime, setSellPrices } from '../ui/ui';
 import { PEELS, PEEL_BY_ID, abilityPeel, applyPeelLook, hasPeel, isGreekGod, lookPeel, checkPeelAchievements, peelCanvas, peelFootId, peelThumbURL, placePeelReady, peelTrail, titleCase } from '../game/peels';
 import type { PeelData } from '../data/peelDefs';
 import { WAVES_PER_STAGE } from '../data/stages';
@@ -65,6 +65,7 @@ import { legendGate, legendHeat } from '../game/legendary';
 import { legendReveal } from '../ui/legendDeal';
 import { tableCut } from '../ui/tableCut';
 import { CRUMBLE_SFX, tableCrumble } from '../ui/tableCrumble';
+import { SELL_SFX } from '../game/sellPrice';
 import { PizzaPerkKit } from '../core/perkKit';
 import { perkTextOf } from '../core/pizzaBorrow';
 import { PERK_SFX, PerkView } from '../game/perkView';
@@ -516,6 +517,8 @@ export class GameScene extends Phaser.Scene implements Arena {
         const shop = this.core.shop;
         // a pizza eaten: its crumble's sounds ready in case it's left that way
         if (state.table.some((p) => p.dead)) audio.preload(this, CRUMBLE_SFX);
+        // (a sale's till)
+        audio.preload(this, [SELL_SFX]);
         // (each command looked up as it's sent: the balance sim's bot wraps them)
         this.shopEl = ui.shop(state, {
           buy: (id) => shop.buy(id),
@@ -529,6 +532,7 @@ export class GameScene extends Phaser.Scene implements Arena {
           movePizza: (from, to) => shop.movePizza(from, to),
           reorder: (on) => shop.reorder(on),
           toppings: () => this.shopToppings(),
+          sellPizza: (i) => shop.sellPizza(i),
           buyPizza: (id) => shop.buyPizza(id),
           golden: (id) => shop.golden(id),
           next: () => shop.next(),
@@ -823,6 +827,16 @@ export class GameScene extends Phaser.Scene implements Arena {
     // smacks sound like the look on the cursor
     setRunSmack(this, look.id);
     this.events.once('shutdown', () => setRunSmack(null, null));
+    // the STATS pop-up's sell prices: a topping or a pizza of yours, while the shop is open
+    setSellPrices((key) => {
+      const shop = this.core.shop;
+      if (!shop.cur) return null;
+      const [kind, id] = key.split(':');
+      if (kind === 'top') return shop.toppingSellPrice(id);
+      const p = kind === 'pizza' ? this.core.pizzas.find((q) => q.type.id === id && !q.dead) : undefined;
+      return p ? shop.pizzaSellPrice(p) : null;
+    });
+    this.events.once('shutdown', () => setSellPrices(null));
     this.peelTrailColor = peelTrail(look);
     this.peelShiny = !!look.shiny;
     // the run's peel and its ability (runs saved with the old Peel Slam switch keep their choice)
@@ -1171,7 +1185,12 @@ export class GameScene extends Phaser.Scene implements Arena {
 
   private shopToppings(): void {
     if (!this.core.shop.cur) return;
-    ui.yourToppings(this.core.shop.yourToppings(), this.core.run.wave, () => this.statsView());
+    // (in the shop: a topping sold from it, and the list as it is after)
+    const shop = this.core.shop;
+    ui.yourToppings(shop.yourToppings(), this.core.run.wave, () => this.statsView(), 'toppings', (id) => {
+      shop.sellTopping(id);
+      return shop.yourToppings();
+    });
   }
 
   // ——— Pizza Slots: the counter's third slot when no Chef's Special turned up ———

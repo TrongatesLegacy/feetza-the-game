@@ -80,6 +80,8 @@ const STAT_FAMILY: Partial<Record<StatKey, Role>> = {
   exclusiveDiscount: Role.Shop,
   extraConsumable: Role.Shop,
   goldenDiscount: Role.Shop,
+  sellRate: Role.Shop,
+  sellCap: Role.Shop,
   freeTopping: Role.Shop,
   freeItem: Role.Shop,
   eventMult: Role.Events,

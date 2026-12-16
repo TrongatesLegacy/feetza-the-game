@@ -13,7 +13,7 @@ import { AUTO_TOPPING_NOTE, RARITY_DEFS, Rarity, UPGRADE_KIND_DEFS, UpgradeKind,
 import { UPGRADES, UPGRADE_BY_ID } from '../content/toppingData';
 import { cardLine, cardText, type CardText } from '../game/cardText';
 import { glyph, slamPrompt } from '../systems/gamepad';
-import type { EmptySlot, RunSummary, ShopActions, ShopCard, ShopPizza, ShopState, SlotSymbol, YourTopping } from './shopTypes';
+import type { EmptySlot, RunSummary, SellButton, ShopActions, ShopCard, ShopPizza, ShopState, SlotSymbol, YourTopping } from './shopTypes';
 import { INTROS, freshBar, freshForever, pizzaThumb } from './bits';
 import { tierAttrs, tierFrame, tierGem, tierLabel } from './pizzaTier';
 import { LEGENDARY_COUNTER, boughtCard, dealCard } from './pizzaDeal';
@@ -89,7 +89,21 @@ const X_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M1
 /** A chunky cog for the shop's pause-menu button (centred in its box, unlike the ⚙ glyph). */
 /** The empty counter: a chalk SOLD OUT board hanging over an empty plate with a few crumbs (the game's plate). */
 /** A topping card's tier frame (the pizza tiers' cousin, in the topping's own rarity colour): its ring. */
-/** A topping's or a pizza's whole card, for a tip (the STATS tab's "from" chips): its frame, picture, name and text. */
+/** What a topping or a pizza of yours sells for now (its tip card's key, top:<id> or pizza:<id>), while the shop is
+ *  open: null when it can't be sold (set by the game scene). */
+let sellPriceOf: ((key: string) => number | null) | null = null;
+export function setSellPrices(fn: ((key: string) => number | null) | null): void {
+  sellPriceOf = fn;
+}
+
+/** A tip card's sell price, under its text (the STATS pop-up), when it can be sold now. */
+function sellLine(key: string): HTMLElement | null {
+  const n = sellPriceOf?.(key) ?? null;
+  return n === null ? null : h('div', { class: 'tip-sell' }, 'Sells for ', h('b', {}, `${fmt(n)} tips`));
+}
+
+/** A topping's or a pizza's whole card, for a tip (the STATS tab's "from" chips): its frame, picture, name and text;
+ *  in the shop, what it sells for. */
 export function previewCard(key: string, el: HTMLElement): HTMLElement | null {
   const [kind, id] = key.split(':');
   if (kind === 'top') {
@@ -107,7 +121,7 @@ export function previewCard(key: string, el: HTMLElement): HTMLElement | null {
       toppingFrame(),
       h('div', { class: 'rarity ttab' }, u.rarity),
       ...(full ? [h('div', { class: 'cwin over-art' }), pills(tag)] : tcardTop(u.id, u.icon, tag)),
-      ...plaqued(full, h('div', { class: 'nm' }, `${u.name}${u.maxLevel > 1 ? ` LV${lvl}` : ''}`), ...cardTextBlock(cardText(u, lvl), 'ds')),
+      ...plaqued(full, h('div', { class: 'nm' }, `${u.name}${u.maxLevel > 1 ? ` LV${lvl}` : ''}`), ...cardTextBlock(cardText(u, lvl), 'ds'), ...[sellLine(key)].filter((x): x is HTMLElement => !!x)),
     );
     if (full) card.querySelector('.cwin')?.before(toppingArt(u.id, 'full', { host: card }) ?? '');
     return card;
@@ -126,6 +140,7 @@ export function previewCard(key: string, el: HTMLElement): HTMLElement | null {
       h('div', { class: 'pt-pic' }, h('img', { src: pizzaPortraitURL(p.id), alt: '' })),
       h('div', { class: 'nm' }, p.name),
       h('div', { class: 'ds' }, line),
+      sellLine(key),
     );
   }
   return null;
@@ -186,6 +201,54 @@ function disarmGolden(): void {
   const f = goldenArmed;
   goldenArmed = null;
   f?.();
+}
+
+/** The Sell button asked by a first tap (waiting for the second): putting it back. */
+let sellArmed: (() => void) | null = null;
+function disarmSell(): void {
+  const f = sellArmed;
+  sellArmed = null;
+  f?.();
+}
+
+/**
+ * A Sell button (a table tile's, a Your Toppings row's or card's): SELL · its price. The first tap asks (SELL FOR N?,
+ * with a line over it: tap again, and for an enhanced pizza that its enhancement is lost), the second sells; a tap
+ * anywhere else, or a few seconds, puts it back. Greyed, saying why, when it can't sell now (Sold one this shop, your
+ * last pizza). `what`: its name, for the words.
+ */
+function sellBtn(s: SellButton, what: string, onSell: () => void): HTMLElement {
+  const price = fmt(s.price);
+  const label = s.can ? `SELL · ${price}` : (s.note ?? 'Can’t sell').toUpperCase();
+  const ask = h('span', { class: 'sell-ask', role: 'status' }, h('b', {}, 'Tap again to sell'), s.enhanced ? h('span', {}, 'Its enhancement is lost') : null);
+  const wrap = h('span', { class: 'sell-w' });
+  const b = btn(label, `small sell${s.can ? '' : ' off'}`, () => {
+    if (!s.can) return;
+    if (wrap.classList.contains('arm')) {
+      disarmSell();
+      onSell();
+      return;
+    }
+    disarmSell();
+    wrap.classList.add('arm');
+    b.textContent = `SELL FOR ${price}?`;
+    b.setAttribute('aria-label', `Sell ${what} for ${s.price} tips?${s.enhanced ? ' Its enhancement is lost.' : ''} Press again to sell.`);
+    const off = (ev: Event) => {
+      if (!wrap.contains(ev.target as Node)) disarmSell();
+    };
+    const timer = window.setTimeout(() => disarmSell(), 4000);
+    document.addEventListener('pointerdown', off, true);
+    sellArmed = () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('pointerdown', off, true);
+      wrap.classList.remove('arm');
+      b.textContent = label;
+      b.setAttribute('aria-label', `Sell ${what} for ${s.price} tips`);
+    };
+  }, { 'aria-label': s.can ? `Sell ${what} for ${s.price} tips` : `${what}: ${s.note ?? 'can’t be sold now'}`, title: s.can ? `Sell for ${price} tips${s.enhanced ? ' (its enhancement is lost)' : ''}: one topping and one pizza a shop` : `${s.note ?? 'Can’t be sold now'}: one topping and one pizza a shop` });
+  b.disabled = !s.can;
+  wrap.append(b, ask);
+  return wrap;
 }
 
 const toppingFrame = (): HTMLElement => h('span', { class: 'tfx', 'aria-hidden': 'true' });
@@ -295,7 +358,7 @@ function ownedState(y: YourTopping, wave: number): { short: string; long: string
  * same height (LV 2 / 4, MAX, a one-use card's state). Nothing to buy, so no key, price or hover lift. Its art is
  * lazy: a grid of forty cards decodes only the ones on screen (src/ui/cardArt.ts).
  */
-function ownedCard(y: YourTopping, wave: number): HTMLElement {
+function ownedCard(y: YourTopping, wave: number, sell?: (id: string) => void): HTMLElement {
   const u = UPGRADE_BY_ID[y.id];
   const k = kindOf(u);
   // what it does at the level you have (level 1 for one-use and used ones), and what the next level brings
@@ -311,6 +374,8 @@ function ownedCard(y: YourTopping, wave: number): HTMLElement {
     { class: `btn small yt-lv${st.cls ? ` ${st.cls}` : ''}`, title: st.long },
     st.short,
   );
+  // in the shop, its Sell button beside its level (half each)
+  const bars = y.sell && sell ? h('div', { class: 'yt-bars' }, bar, sellBtn(y.sell, u.name, () => sell(y.id))) : bar;
   const words = [u.name, u.rarity, UPGRADE_KIND_DEFS[k].tag, st.long, t.up, t.down ? `Downside: ${t.down}` : '', next ? `Next level: ${next}` : '', auto ? AUTO_TOPPING_NOTE : ''];
   const el = h(
     'div',
@@ -326,7 +391,7 @@ function ownedCard(y: YourTopping, wave: number): HTMLElement {
       full,
       h('div', { class: 'name' }, u.name),
       h('div', { class: 'ctext', title: [t.up, t.down ? `▼ ${t.down}` : '', next ? `Next level: ${next}` : '', auto ? AUTO_TOPPING_NOTE : ''].filter(Boolean).join('\n') }, ...cardTextBlock(t, 'desc'), next ? h('div', { class: 'next' }, `Next level: ${next}`) : null),
-      bar,
+      bars,
       true,
     ),
   );
@@ -1381,7 +1446,8 @@ class UI {
             h('span', { class: 'chilis', html: '🌶️'.repeat(hd.chilis) }),
             h('b', {}, hd.name),
             h('span', {}, hd.desc),
-            h('small', {}, ok ? `Crusts ${heatStats(hd.id).heatCrusts}×${hd.id === 'regular' ? ' · default' : ''}` : `Beat wave 30 on ${HEAT_BY_ID[hd.unlockAfter!].name}`),
+            // (Hot and up: sales pay half what you paid, not three quarters)
+            h('small', {}, ok ? `Crusts ${heatStats(hd.id).heatCrusts}×${hd.id === 'regular' ? ' · default' : ''}${heatStats(hd.id).heatSell < heatStats('regular').heatSell ? ` · Sells for ${heatStats(hd.id).heatSell === 0.5 ? 'half' : `${Math.round(heatStats(hd.id).heatSell * 100)}%`}` : ''}` : `Beat wave 30 on ${HEAT_BY_ID[hd.unlockAfter!].name}`),
           ) as HTMLButtonElement;
           b.disabled = !ok;
           b.addEventListener('click', () => {
@@ -1649,7 +1715,7 @@ class UI {
       // of slots, every card the same size, each empty one a quiet card saying why (no key, no hover, no tilt)
       const empties = st.empty.map((e) => emptySlotCard(e));
       const slots = cards.length + empties.length;
-      const yoursBtn = btn('YOUR TOPPINGS', 'small cream', () => act.toppings(), { title: 'Every topping you have, its level, and when used ones come back', 'aria-label': `Your toppings: ${st.yours.filter((y) => y.back === null).length}` });
+      const yoursBtn = btn('YOUR TOPPINGS', 'small cream', () => act.toppings(), { title: 'Every topping you have, its level, and when used ones come back. Sell one here, once a shop.', 'aria-label': `Your toppings: ${st.yours.filter((y) => y.back === null).length}` });
       const reroll = btn(st.rerollLabel, 'yellow small', () => act.reroll(), { 'data-pad': 'y' });
       reroll.disabled = !st.canReroll;
       const toppings = h(
@@ -1715,6 +1781,8 @@ class UI {
               (rebake as HTMLButtonElement).disabled = true;
             }
             let actions = p.dead ? h('div', { class: 'pacts' }, rebake) : h('div', { class: 'pacts' }, heal, reheat);
+            // its Sell button under them (an eaten one, or in reorder mode, keeps the row empty so the tiles line up)
+            const sell = p.sell && !ro.on ? h('div', { class: 'psell' }, sellBtn(p.sell, p.name, () => act.sellPizza(i))) : h('div', { class: 'psell blank' });
             // reorder mode: arrows in place of the buttons (and the whole tile drags)
             if (ro.on) {
               const left = btn('◀', 'cream small mv', () => act.movePizza(i, i - 1), { 'aria-label': `Move ${p.name} left` });
@@ -1747,6 +1815,7 @@ class UI {
                   : h('div', { class: 'sl' }, `${p.slices} / ${p.max} slices`),
               p.freshness ? (p.dead ? h('div', { class: 'fresh blank' }) : p.neverStale ? freshForever() : freshBar(p.fresh, p.maxFresh)) : null,
               actions,
+              sell,
             );
           }),
         ),
@@ -1909,13 +1978,24 @@ class UI {
   }
 
   // ——— Your Toppings: everything you own, searchable; and the STATS tab, the build in numbers ———
-  yourToppings(list: YourTopping[], wave: number, stats?: () => BuildView, tab: 'toppings' | 'stats' = 'toppings'): HTMLElement {
+  /** `sell` (in the shop): sell a topping (its rows' and cards' Sell buttons), returning the list as it is after. */
+  yourToppings(list: YourTopping[], wave: number, stats?: () => BuildView, tab: 'toppings' | 'stats' = 'toppings', sell?: (id: string) => YourTopping[]): HTMLElement {
     let s: HTMLElement;
     const search = h('input', { class: 'yt-search', type: 'search', placeholder: 'Search your toppings', 'aria-label': 'Search your toppings' }) as HTMLInputElement;
     const body = h('div', { class: 'scroll yt-list' });
     // rarest first, then by name; a row of rarity tabs filters them
     const rank = (id: string) => (UPGRADE_BY_ID[id] ? -Rarity.rank(UPGRADE_BY_ID[id].rarity) : 9);
-    list = [...list].sort((a, b) => rank(a.id) - rank(b.id) || (UPGRADE_BY_ID[a.id]?.name ?? '').localeCompare(UPGRADE_BY_ID[b.id]?.name ?? ''));
+    const sorted = (l: YourTopping[]) => [...l].sort((a, b) => rank(a.id) - rank(b.id) || (UPGRADE_BY_ID[a.id]?.name ?? '').localeCompare(UPGRADE_BY_ID[b.id]?.name ?? ''));
+    list = sorted(list);
+    // a topping sold: the list as it is now, drawn again (its rows and cards made afresh: every Sell button greys)
+    const sold = sell
+      ? (id: string) => {
+          list = sorted(sell(id));
+          rows = rowsOf(list);
+          counts();
+          filter();
+        }
+      : undefined;
     let rarity: string | null = null;
     const rarTabs = h('div', { class: 'tabs locker-tabs yt-rar' });
     // each topping as a row or a card, made the first time the view shows it (so the view not shown asks for no art)
@@ -1937,14 +2017,16 @@ class UI {
         // its art at the row's full height (a strip, or a banner fading out under the text: ytopFit), or its icon on
         // the same shape's rarity-tinted backdrop while it has none
         (full ? toppingArt(u.id, 'fill') : toppingArt(u.id, 'strip')) ?? h('div', { class: 'cart cart-strip no-art', 'aria-hidden': 'true' }, h('span', { class: 'icon' }, u.icon)),
-        h('div', { class: 'tx' }, h('div', { class: 'yt-head' }, h('b', {}, u.name), h('span', { class: `rar ${u.rarity}` }, u.rarity), status), h('span', {}, text.up), next ? h('small', { class: 'next' }, `Next level: ${next}`) : null, isAutoTopping(u) ? h('small', { class: 'next auto' }, AUTO_TOPPING_NOTE) : null, text.down ? h('em', { class: 'down' }, `▼ ${text.down}`) : null),
+        h('div', { class: 'tx' }, h('div', { class: 'yt-head' }, h('b', {}, u.name), h('span', { class: `rar ${u.rarity}` }, u.rarity), status, y.sell && sold ? sellBtn(y.sell, u.name, () => sold(y.id)) : null), h('span', {}, text.up), next ? h('small', { class: 'next' }, `Next level: ${next}`) : null, isAutoTopping(u) ? h('small', { class: 'next auto' }, AUTO_TOPPING_NOTE) : null, text.down ? h('em', { class: 'down' }, `▼ ${text.down}`) : null),
       );
     };
-    const rows = list.map((y) => {
-      const u = UPGRADE_BY_ID[y.id];
-      const t = cardText(u, kindOf(u) === UpgradeKind.Permanent ? Math.max(1, y.lvl) : 1);
-      return { y, row: null as HTMLElement | null, card: null as HTMLElement | null, rarity: u.rarity as string, text: `${u.name} ${t.up} ${u.rarity} ${t.down ?? ''}`.toLowerCase() };
-    });
+    const rowsOf = (l: YourTopping[]) =>
+      l.map((y) => {
+        const u = UPGRADE_BY_ID[y.id];
+        const t = cardText(u, kindOf(u) === UpgradeKind.Permanent ? Math.max(1, y.lvl) : 1);
+        return { y, row: null as HTMLElement | null, card: null as HTMLElement | null, rarity: u.rarity as string, text: `${u.name} ${t.up} ${u.rarity} ${t.down ?? ''}`.toLowerCase() };
+      });
+    let rows = rowsOf(list);
     const empty = h('div', { class: 'hint' }, list.length ? 'No toppings match that.' : 'No toppings yet. Buy some from the cards!');
     // cards where the list has room for them, else rows (ytView: null until the list is first laid out)
     let cards: boolean | null = null;
@@ -1953,7 +2035,7 @@ class UI {
       const shown = rows.filter((r) => (!q || r.text.includes(q)) && (!rarity || r.rarity === rarity));
       if (cards !== null) {
         body.classList.toggle('yt-cards', cards);
-        const els = shown.map((r) => (cards ? (r.card ??= ownedCard(r.y, wave)) : (r.row ??= rowOf(r.y))));
+        const els = shown.map((r) => (cards ? (r.card ??= ownedCard(r.y, wave, sold)) : (r.row ??= rowOf(r.y))));
         body.replaceChildren(...els, ...(shown.length ? [] : [empty]));
         // (a list of its rows or cards, each with its words for a screen reader; just the hint when none match)
         if (shown.length) {
@@ -1986,11 +2068,11 @@ class UI {
       filter();
     });
     filter();
-    const owned = list.filter((y) => y.back === null).length;
+    const subtitle = h('div', { class: 'subtitle' });
     const topsPane = h(
       'div',
       { class: 'yt-pane', id: 'yt-pane-tops', role: 'tabpanel', 'aria-labelledby': 'yt-tab-tops' },
-      h('div', { class: 'subtitle' }, `${owned} topping${owned === 1 ? '' : 's'} on your pizzas${list.length > owned ? ` · ${list.length - owned} coming back` : ''}`),
+      subtitle,
       rarTabs,
       search,
       body,
@@ -1998,7 +2080,14 @@ class UI {
     // STATS: worked out when the tab opens (and again each time), so it always shows the build as it is
     const statsScroll = h('div', { class: 'scroll st-scroll' });
     const statsPane = h('div', { class: 'yt-pane', id: 'yt-pane-stats', role: 'tabpanel', 'aria-labelledby': 'yt-tab-stats', hidden: true }, statsScroll);
-    const tabTops = btn(`TOPPINGS <small>${owned}</small>`, 'small', () => show('toppings'), { role: 'tab', id: 'yt-tab-tops', 'aria-controls': 'yt-pane-tops' });
+    const tabTops = btn('TOPPINGS', 'small', () => show('toppings'), { role: 'tab', id: 'yt-tab-tops', 'aria-controls': 'yt-pane-tops' });
+    // (the counts: drawn again after a sale)
+    const counts = () => {
+      const owned = list.filter((y) => y.back === null).length;
+      subtitle.textContent = `${owned} topping${owned === 1 ? '' : 's'} on your pizzas${list.length > owned ? ` · ${list.length - owned} coming back` : ''}${list.some((y) => y.sell) ? ' · sell one a shop' : ''}`;
+      tabTops.innerHTML = `TOPPINGS <small>${owned}</small>`;
+    };
+    counts();
     const tabStats = btn('📊 STATS', 'small', () => show('stats'), { role: 'tab', id: 'yt-tab-stats', 'aria-controls': 'yt-pane-stats' });
     const show = (t: 'toppings' | 'stats') => {
       const st = t === 'stats' && !!stats;
@@ -2230,7 +2319,7 @@ class UI {
       { class: 'panel modal intro' },
       h('span', { class: 'intro-tag' }, c.tag),
       h('div', { class: 'title' }, c.title),
-      ...c.lines.map((l) => h('p', {}, l)),
+      ...(typeof c.lines === 'function' ? c.lines() : c.lines).map((l) => h('p', {}, l)),
       h('div', { class: 'row' }, btn('GOT IT', 'green', () => {
         this.close(s);
         onClose();

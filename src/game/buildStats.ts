@@ -898,6 +898,8 @@ export function buildView(inp: BuildInput): BuildView {
     eco.push({ label: 'Cards per shop', num: now, fmt: 'int', icon: '🃏', tone: now > usual ? 'up' : now < usual ? 'down' : 'flat', from: src, note });
   }
   if (st.goldenDiscount > 0) eco.push(statTile('goldenDiscount'));
+  // selling: what a sale pays of what you paid (the heat's rate and any sell bonuses, up to the most a sale can pay)
+  eco.push({ label: 'Sales pay', num: pct(Math.min(st.heatSell + st.sellRate, Math.max(1, st.sellCap))), fmt: 'pct', icon: '🤝', tone: st.heatSell + st.sellRate > STAT_DEFS.heatSell.base ? 'up' : st.heatSell + st.sellRate < STAT_DEFS.heatSell.base ? 'down' : 'flat', from: from('heatSell', 'sellRate', 'sellCap'), note: `of what you paid (a pizza less for missing slices and freshness), up to ${pct(Math.max(1, st.sellCap))}% of it · one topping and one pizza a shop` });
   if (st.crustBonus > 0 || st.endCrustMult > 0) eco.push({ label: 'End-of-run crusts', num: pct(st.crustBonus + st.endCrustMult), fmt: 'pct', pre: '+', icon: '🥧', tone: 'up', from: from('crustBonus', 'endCrustMult') });
   if (st.scoreMult !== 1) eco.push(statTile('scoreMult'));
   if (st.comboBonus !== 0) eco.push(statTile('comboBonus'));

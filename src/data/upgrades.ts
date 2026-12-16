@@ -123,6 +123,10 @@ export interface Stats {
   rerollMult: number;
   /** Share off Golden Menu crust prices. */
   goldenDiscount: number;
+  /** Selling (src/game/sellPrice.ts): sell bonuses, added to the heat's rate (heatSell), and the most a sale can pay,
+   *  as a multiple of what you paid (1; The Appraiser's 1.25). */
+  sellRate: number;
+  sellCap: number;
   /** Counter pizzas price multiplier (surcharges). */
   counterMult: number;
   /** Levels added to every topping that levels up (Infinite Oven). */
@@ -138,6 +142,9 @@ export interface Stats {
   heatTips: number;
   /** Golden Crusts multiplier. */
   heatCrusts: number;
+  /** The share of what you paid a sale pays, before slices and freshness (75%; 50% from Hot up): sell bonuses
+   *  (sellRate) add to it. */
+  heatSell: number;
   /** Topping damage that hits by itself is scaled by this, so a run still needs smacking: timed procs, orbiting
    *  cutters, the drone, auras, burns, traps, throws. A peel's own ability (timed, on-hit or charged), hero passives and
    *  the Peel Slam aren't. */
