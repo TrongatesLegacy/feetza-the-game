@@ -986,6 +986,12 @@ const HIT = 0.56;
 /** The cleaver's pivot: the handle's butt (it swings out from the bite round its own grip). */
 const PIV = fromCl(HANDLE.to, HANDLE.v);
 
+/** The bite's nine splinters: each one's way out (cos, sin) and speed, worked out once. */
+const SPLINTERS: [number, number, number][] = Array.from({ length: 9 }, (_, i) => {
+  const a = -0.4 - hash(i, 91) * 1.6;
+  return [Math.cos(a), Math.sin(a), 60 + hash(i, 92) * 90];
+});
+
 registerCardScene(
   CLEAVER_CARD,
   rareLive({
@@ -1044,17 +1050,19 @@ registerCardScene(
           if (t < 0.6) {
             ctx.save();
             ctx.lineCap = 'round';
-            for (let i = 0; i < 9; i++) {
-              const a = -0.4 - hash(i, 91) * 1.6;
-              const sp = 60 + hash(i, 92) * 90;
-              const r0 = sp * t;
-              const x = BITE[0] + Math.cos(a) * r0;
-              const y = BITE[1] + Math.sin(a) * r0 + 90 * t * t;
-              ctx.strokeStyle = rgba(i % 2 ? '#ffe0a0' : '#f0d8a8', 1 - t / 0.6);
-              ctx.lineWidth = 1.6;
+            ctx.lineWidth = 1.6;
+            ctx.globalAlpha = 1 - t / 0.6;
+            // one path for each of the two colours
+            for (let c = 0; c < 2; c++) {
+              ctx.strokeStyle = c ? '#ffe0a0' : '#f0d8a8';
               ctx.beginPath();
-              ctx.moveTo(x, y);
-              ctx.lineTo(x - Math.cos(a) * 5, y - Math.sin(a) * 5);
+              for (let i = c; i < SPLINTERS.length; i += 2) {
+                const [cx, cy, sp] = SPLINTERS[i];
+                const x = BITE[0] + cx * sp * t;
+                const y = BITE[1] + cy * sp * t + 90 * t * t;
+                ctx.moveTo(x, y);
+                ctx.lineTo(x - cx * 5, y - cy * 5);
+              }
               ctx.stroke();
             }
             ctx.restore();
