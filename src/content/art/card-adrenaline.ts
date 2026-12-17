@@ -1,16 +1,18 @@
 // Adrenaline's card (Rare: a still and one idle beat; the feet budget re-gate's AD6, the heart; painted in Rare batch
 // 24, 2026-12-17). The card charges the Peel Slam faster and gives double smacks, so: in an inventor's attic at night a
-// big cartoon heart sits in a glass bell jar on a mahogany plinth, wired through the jar's brass terminal to a pizza
-// peel on a stand at the edge, and it pounds two beats at a time (thump-thump: the double smack), the jar's glass
-// ringing with it, the peel's blade charged red; a small gauge on the plinth reads FULL (the slam's charge). No foot.
+// big cartoon heart sits in a glass bell jar on a mahogany plinth, wired through the jar's brass terminal to a steel
+// pizza peel leaning at the edge, and it pounds two beats at a time (thump-thump: the double smack), the jar's glass
+// ringing with it, the peel's blade charged red; a small gauge beside the plinth reads FULL (the slam's charge), a red
+// lamp lit. No foot.
 //
 // Lit with the kit's lighting pass (keyLight): the heart glowing red from within is the one light. The heart is painted
-// pixel by pixel as a pillowed form (a hot core, crimson towards its edges, glowing veins, a wet gloss, an ink line);
+// pixel by pixel as a pillowed form (a hot core, crimson towards its edges, darker vessels, a wet gloss, an ink line);
 // so is the bell jar's glass (a cylinder and a dome: thick edges catching the heart's light, the moonlit window and the
 // heart's own glow in streaks, stronger at grazing angles), the plinth, the bench and the attic round it (rafters, a
 // collar beam, boarded walls in deep blue shadow, a small round window with the moon's cool fill).
 //
-// Far to near: the attic, the bench, the plinth, the jar's back wall, the heart's glow, the thump lines (still); the
+// Far to near: the attic, the bench, the plinth, the gauge, the peel and its lead, the jar's back wall, the heart's
+// glow, the thump lines (still); the
 // heart (a sprite that pounds); the jar's glass, its knob and collar (still, over the heart). Live: the flashes, the
 // rings and the glass ringing (top).
 
@@ -1037,7 +1039,7 @@ function shelf(ctx: Ctx): void {
 
 /** The double thump: two pairs of arcs either side of the jar (the heart's two beats at once), and the glass
  *  ringing at the dome's shoulders. */
-function thumps(ctx: Ctx, k = 1): void {
+function thumps(ctx: Ctx): void {
   ctx.save();
   ctx.lineCap = 'round';
   for (const side of [-1, 1]) {
@@ -1045,19 +1047,19 @@ function thumps(ctx: Ctx, k = 1): void {
       const a0 = side > 0 ? -0.42 : Math.PI - 0.42;
       const a1 = side > 0 ? 0.42 : Math.PI + 0.42;
       ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = rgba('#ff2a3c', 0.35 * k);
+      ctx.strokeStyle = rgba('#ff2a3c', 0.35);
       ctx.lineWidth = 11;
       ctx.beginPath();
       ctx.arc(HC.x, HC.y + 8, rr, a0 + i * 0.06, a1 - i * 0.06);
       ctx.stroke();
       ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = rgba('#ffd6dc', 0.95 * k);
+      ctx.strokeStyle = rgba('#ffd6dc', 0.95);
       ctx.lineWidth = 4.2 - i * 0.7;
       ctx.stroke();
     }
   }
   // the glass ringing: short ticks off the dome's shoulders
-  ctx.strokeStyle = rgba('#e0ecff', 0.95 * k);
+  ctx.strokeStyle = rgba('#e0ecff', 0.95);
   ctx.lineWidth = 2.2;
   for (const side of [-1, 1]) {
     for (const [i, a] of [-0.62, -0.92, -1.2].entries()) {
@@ -1210,9 +1212,11 @@ registerCardScene(
             const v = u - at;
             if (v < 0 || v > 0.5) continue;
             const f = (1 - v / 0.5) ** 2 * amp;
-            if (v < 0.25) {
-              glowFast(ctx, HC.x, HC.y, 150, '#ff2a3c', 0.35 * f);
-              glowFast(ctx, HC.x, HC.y, 60, '#ffd0d0', 0.4 * f);
+            // the flash: faded out by a quarter of the beat
+            const fl = f * smooth(0.25, 0.15, v);
+            if (fl > 0) {
+              glowFast(ctx, HC.x, HC.y, 150, '#ff2a3c', 0.35 * fl);
+              glowFast(ctx, HC.x, HC.y, 60, '#ffd0d0', 0.4 * fl);
             }
             // a ring out through the glass
             const R = JAR.r + 10 + v * 160;

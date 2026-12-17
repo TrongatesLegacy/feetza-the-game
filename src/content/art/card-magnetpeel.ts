@@ -5,13 +5,13 @@
 // the picture (the reach), and a steel ball bearing is flung away off the far pole (the knockback). No foot.
 //
 // Lit with the kit's lighting pass (keyLight): the field's glow over the poles is the one light. The field lines are
-// traced from the two poles as a dipole's (each a glowing line, brighter near the poles, running out of the picture);
+// traced from the two poles as a dipole's (nested loops from cap to cap picked by how high each rises, and wide ones running out of the picture);
 // the filings are laid along them, short dark needles lit on their edges, standing up in tufts on the caps. The magnet
 // is painted pixel by pixel (a cast bar with bevelled edges, red lacquer lit from the field above: its inner faces
 // blue-white, its outer ones falling into the dark, the lacquer's highlight), and so are the steel caps and the bearing
 // (a mirror ball: the field's glow in it). The bench is a black epoxy top, seen only in what it reflects.
 //
-// Far to near: the dark lab, the bench, the field and its filings, the magnet and what's stuck to it (still); three
+// Far to near: the dark lab, the bench, the field and its filings, the magnet and what's stuck to it (still); four
 // things flying in (sprites that snap in) and the bearing (a sprite flung out). Live: the field's pulse (top).
 
 import { type CardSceneSpec } from '../../art/scene/card';
@@ -489,6 +489,9 @@ function magnet(ctx: Ctx): void {
 
 // ——— the bench and the lab ———
 
+/** The magnet's colour where the bench mirrors it (reused a pixel at a time). */
+const MIR = new Float32Array(4);
+
 /** The dark lab behind (near black, the glow's haze over it, the faint shapes of a retort stand and flasks along the
  *  back, rimmed blue) and the bench's black epoxy top (only what it reflects: the glow and the magnet's foot). */
 function lab(ctx: Ctx): void {
@@ -507,12 +510,12 @@ function lab(ctx: Ctx): void {
       g = 0.01 + refl * 0.6 * rip;
       b = 0.02 + refl * rip;
       // the magnet mirrored in the epoxy, faint, fading away from its foot, broken by the ripples
-      const m = new Float32Array(4);
-      magnetPx(x + (rip - 1) * 3, 2 * BENCH - y, m);
-      const k = m[3] * 0.5 * (1 - smooth(0, 22, y - BENCH));
-      r = r * (1 - k) + m[0] * k;
-      g = g * (1 - k) + m[1] * k;
-      b = b * (1 - k) + m[2] * k;
+      MIR[3] = 0;
+      magnetPx(x + (rip - 1) * 3, 2 * BENCH - y, MIR);
+      const mk = MIR[3] * 0.5 * (1 - smooth(0, 22, y - BENCH));
+      r = r * (1 - mk) + MIR[0] * mk;
+      g = g * (1 - mk) + MIR[1] * mk;
+      b = b * (1 - mk) + MIR[2] * mk;
       // its front edge catching a line of the glow
       if (Math.abs(y - (BENCH + 1)) < 1.2) {
         const e = 1 / (1 + ((x - L.x) / 200) ** 2);
@@ -687,7 +690,7 @@ const flyBox = (f: Flyer): Box => {
   const y0 = Math.min(f.at[1] - (dy / l) * back, f.at[1]) - f.s;
   const x1 = Math.max(f.at[0] - (dx / l) * back, f.at[0]) + f.s;
   const y1 = Math.max(f.at[1] - (dy / l) * back, f.at[1]) + f.s;
-  return { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1 - x0), h: Math.ceil(y1 - y0) };
+  return { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0), h: Math.ceil(y1) - Math.floor(y0) };
 };
 
 function flyer(ctx: Ctx, f: Flyer): void {
@@ -760,7 +763,7 @@ function bearing(ctx: Ctx): void {
   pixels(ctx, { x: BALL.x - BALL.r - 1, y: BALL.y - BALL.r - 1, w: BALL.r * 2 + 2, h: BALL.r * 2 + 2 }, bearingPx);
   twinkle(ctx, BALL.x - BALL.r * 0.42, BALL.y - BALL.r * 0.45, 14, 1, 0.2, '#f0f8ff');
 }
-const BALL_BOX: Box = { x: BALL.x - 110, y: BALL.y - 60, w: 110 + BALL.r * 2.2 + 4, h: 60 + BALL.r * 2.2 + 4 };
+const BALL_BOX: Box = { x: BALL.x - 110, y: BALL.y - 74, w: 110 + BALL.r * 2.2 + 4, h: 74 + BALL.r * 2.2 + 4 };
 
 /** The kick: where the bearing left the south cap, a white star and a ring. */
 function kick(ctx: Ctx): void {
