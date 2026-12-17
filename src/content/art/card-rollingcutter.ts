@@ -490,7 +490,7 @@ const CHEESE = { x: 452, y: 236, r: 20 };
 /** A small cheese wheel running on ahead, tumbling: an orange rind, a pale face, its own speed lines and shadow. */
 function cheese(ctx: Ctx): void {
   const { x, y, r } = CHEESE;
-  L.contact(ctx, x + 2, y + r + 14, r * 0.9, 3, 0.55);
+  L.contact(ctx, x + 2, y + r + 10, r * 1.1, 4, 0.8);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(0.5);
@@ -524,10 +524,10 @@ function cheese(ctx: Ctx): void {
   ctx.lineWidth = 1;
   ctx.stroke();
   // the sun's rim along its top
-  ctx.strokeStyle = rgba('#ffe8a8', 0.8);
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = rgba('#fff0c0', 1);
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.ellipse(th * 0.5, 0, r * 0.45, r, 0, -Math.PI / 2 - 0.2, -0.4);
+  ctx.ellipse(th * 0.5, 0, r * 0.45, r, 0, -Math.PI / 2 - 0.3, -0.3);
   ctx.stroke();
   ctx.restore();
   // its hop: a dashed arc back to where it last touched
@@ -769,11 +769,14 @@ function cutterPx(x: number, y: number, o: Float32Array): void {
     n = norm3([(dx / rr) * tilt, (dy / rr) * tilt, 1]);
     // brushed in rings: streaks along the circles, and the brushing's bright band across it (towards the sun)
     const brush = vnoise(rr * 90, ang * 2.5) * 0.6 + vnoise(rr * 220, ang * 6) * 0.4;
-    const aniso = Math.abs(Math.cos(ang - Math.atan2(-0.55, -0.7))) ** 7;
+    const aniso = Math.abs(Math.cos(ang - Math.atan2(-0.55, -0.7))) ** 4;
     col = shadeMetal(n, hex('#8a9098'), 0.7, 0.2);
     col = lerp3(col, [col[0] * (0.82 + brush * 0.36), col[1] * (0.82 + brush * 0.36), col[2] * (0.82 + brush * 0.36)], 1 - bev * 0.5);
     col = lerp3(col, [col[0] * 0.62, col[1] * 0.66, col[2] * 0.74], (1 - aniso) * (1 - bev) * 0.6);
-    col = lerp3(col, hex('#fff0c8'), aniso * 0.95 * (1 - bev) * (0.3 + 0.7 * rr));
+    col = lerp3(col, hex('#fff0c8'), aniso * 0.9 * (1 - bev) * (0.3 + 0.7 * rr));
+    // the plate's core shade, away from the sun (lower left), so it reads as a dished plate, not flat grey
+    const away = sat((dy - dx) * 0.707 * 0.9 + 0.1);
+    col = lerp3(col, [col[0] * 0.55, col[1] * 0.6, col[2] * 0.7], away ** 1.5 * 0.45 * (1 - bev));
     // the bevel's ground line (where the flat meets the bevel)
     col = lerp3(col, hex('#1a1e22'), smooth(0.012, 0, Math.abs(rr - 0.86)) * 0.6);
     // temper colours creeping in from the hot edge, then the edge itself burning white-gold
@@ -914,7 +917,7 @@ const LAND = laneAt(1);
 function world(ctx: Ctx): void {
   pixels(ctx, { x: 0, y: 0, w: W, h: H }, worldPx);
   sun(ctx);
-  L.surround(ctx, 0.45);
+  L.surround(ctx, 0.58);
   blades(ctx);
   tussocks(ctx);
   lane(ctx);
@@ -922,11 +925,11 @@ function world(ctx: Ctx): void {
   L.bloom(ctx, 0.4, 80);
   // the ring's warm light on the turf under it, and the wheel's shadow there (it's in the air)
   glowAt(ctx, LAND[0], LAND[1] - 6, 120, '#ffb040', 0.4, 0.4);
-  L.contact(ctx, LAND[0] + 4, LAND[1] + 1, C.r * 0.66, 8, 1);
-  L.contact(ctx, LAND[0] + 4, LAND[1] + 1, C.r * 0.4, 4, 1);
-  ctx.fillStyle = rgba('#040a06', 0.55);
+  L.contact(ctx, LAND[0] + 4, LAND[1] + 1, C.r * 0.8, 10, 1);
+  L.contact(ctx, LAND[0] + 4, LAND[1] + 1, C.r * 0.48, 5, 1);
+  ctx.fillStyle = rgba('#040a06', 0.7);
   ctx.beginPath();
-  ctx.ellipse(LAND[0] + 4, LAND[1] + 1, C.r * 0.26, 2.2, 0, 0, TAU);
+  ctx.ellipse(LAND[0] + 4, LAND[1] + 1, C.r * 0.32, 2.8, 0, 0, TAU);
   ctx.fill();
   hops(ctx);
   thrown(ctx);
@@ -938,7 +941,7 @@ export const ROLLINGCUTTER_CARD: CardSceneSpec = {
   id: 'rollingcutter',
   frame: 'window',
   motion: 'idle',
-  focus: { x: C.x, y: C.y + 10, r: 116 },
+  focus: { x: C.x + 20, y: C.y + 12, r: 120 },
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
