@@ -12,7 +12,7 @@
 // is only a faint red smear far back on the left.
 //
 // Far to near: the smithy, the anvil and its stump, the pizza (still); the clang's rings and the sparks (a sprite of
-// light); the sledge (a sprite that slams and rebounds). Live: the beat's flash, the rings and the sparks (top).
+// light); the sledge (a sprite that slams and rebounds). Live: the beat's flash and one ring running out (top).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
@@ -141,7 +141,7 @@ function smin(a: number, b: number, k: number): number {
   return b + (a - b) * h - k * h * (1 - h);
 }
 
-const M = { NONE: 0, ANVIL: 1, FACE: 2, STUMP: 3, SLEDGE: 4, HANDLE: 5, FLOOR: 6, WALL: 7 } as const;
+const M = { NONE: 0, ANVIL: 1, FACE: 2, STUMP: 3, SLEDGE: 4, HANDLE: 5 } as const;
 let MAT = 0;
 
 /** The anvil and its stump (anvil frame: x along the anvil, the horn at -x). */
@@ -179,7 +179,7 @@ function sledgeLocal(wx: number, wy: number, wz: number): V3 {
 
 /** The sledge's head (local y along it, its struck face at -y) with a chip broken out of the face's front edge, and its
  *  handle out of the head's side up and to the right. */
-function sdSledge(wx: number, wy: number, wz: number, withHandle = true): number {
+function sdSledge(wx: number, wy: number, wz: number): number {
   const [x, y, z] = sledgeLocal(wx, wy, wz);
   const h = SLEDGE.half;
   let d = sdRoundBox(x, y, z, h[0], h[1], h[2], 3);
@@ -189,16 +189,14 @@ function sdSledge(wx: number, wy: number, wz: number, withHandle = true): number
   const chip = Math.hypot(x + h[0] * 0.95, y + h[1] - 2, z - h[2] * 0.55) - 11;
   d = Math.max(d, -chip);
   MAT = M.SLEDGE;
-  if (withHandle) {
-    // the handle: through the head across its middle, out along local +x, rising to the top right
-    const hx = x - 8;
-    const along = hx;
-    const rad = 8.4 - sat(along / 300) * 1.2;
-    const dh = along < 0 ? 1e9 : Math.hypot(y - along * 0.06, z) - rad;
-    if (dh < d) {
-      MAT = M.HANDLE;
-      d = dh;
-    }
+  // the handle: through the head across its middle, out along local +x, rising to the top right
+  const hx = x - 8;
+  const along = hx;
+  const rad = 8.4 - sat(along / 300) * 1.2;
+  const dh = along < 0 ? 1e9 : Math.hypot(y - along * 0.06, z) - rad;
+  if (dh < d) {
+    MAT = M.HANDLE;
+    d = dh;
   }
   return d;
 }
@@ -530,7 +528,7 @@ function shadeSolid(p: V3, n: V3, d: V3, mat: number, out: number[], sledge: boo
 }
 
 /** The smithy's dark: a soot-black stone wall and the trodden floor, lit only by the pie's glow falling off. */
-function shadeRoom(sx: number, sy: number, d: V3, out: number[]): number {
+function shadeRoom(d: V3, out: number[]): number {
   // the floor (y 0) or the back wall (z -320)
   const o = CAM;
   let t = Infinity;
@@ -594,13 +592,10 @@ function shadeRoom(sx: number, sy: number, d: V3, out: number[]): number {
   if (floor) {
     const rr = Math.hypot(x - 10, z - 2);
     ao = 1 - 0.75 * Math.exp(-Math.max(0, rr - 96) / 18);
-    // the pie's shade: the floor under its overhang is out of its light
   }
   out[0] += (r + AMB[0] * a[0] * 0.5) * ao;
   out[1] += (g + AMB[1] * a[1] * 0.5) * ao;
   out[2] += (b + AMB[2] * a[2] * 0.5) * ao;
-  void sx;
-  void sy;
   return floor ? 1 : 2;
 }
 
@@ -693,7 +688,7 @@ function sample(sx: number, sy: number, out: number[], sledge: boolean): number 
     shadePie([CAM[0] + d[0] * tp, CAM[1] + d[1] * tp, CAM[2] + d[2] * tp], d, out);
     return side ? 31 : 30;
   }
-  return shadeRoom(sx, sy, d, out);
+  return shadeRoom(d, out);
 }
 
 /** Trace into the context's pixels over `box` (card units): the world, or only the sledge (with its cover as alpha). */
@@ -844,6 +839,7 @@ function clang(ctx: Ctx, k = 1, a = 1): void {
   ctx.restore();
 }
 
+/** The clang's box: its fastest spark ends about 138 out from the strike, so keep spark speeds inside this if raised. */
 const CLANG_BOX = { x: HIT2[0] - 140, y: HIT2[1] - 140, w: 280, h: 210 };
 
 // ——— the picture ———

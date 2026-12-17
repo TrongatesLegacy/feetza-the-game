@@ -163,6 +163,8 @@ interface Prim {
   shadow: boolean;
   /** Its screen box (from its corners), for a quick reject. */
   sb: [number, number, number, number];
+  /** Its id in the traced picture (its place in PRIMS, plus one), for the ink line. */
+  id: number;
 }
 
 const PRIMS: Prim[] = [];
@@ -183,12 +185,12 @@ function screenBox(pts: [number, number, number][]): [number, number, number, nu
 function addBox(b: [number, number, number, number, number, number], m: number, col: string, f = -1, shadow = true): void {
   const pts: [number, number, number][] = [];
   for (const x of [b[0], b[1]]) for (const y of [b[2], b[3]]) for (const z of [b[4], b[5]]) pts.push([x, y, z]);
-  PRIMS.push({ k: 0, b, m, f, col: hex(col), shadow, sb: screenBox(pts) });
+  PRIMS.push({ k: 0, b, m, f, col: hex(col), shadow, sb: screenBox(pts), id: PRIMS.length + 1 });
 }
 function addCyl(cx: number, cz: number, r: number, y0: number, y1: number, m: number, col: string, f = -1, shadow = true): void {
   const pts: [number, number, number][] = [];
   for (const y of [y0, y1]) for (const [dx, dz] of [[-r, -r], [r, -r], [-r, r], [r, r]]) pts.push([cx + dx, y, cz + dz]);
-  PRIMS.push({ k: 1, b: [cx, cz, r, y0, y1], m, f, col: hex(col), shadow, sb: screenBox(pts) });
+  PRIMS.push({ k: 1, b: [cx, cz, r, y0, y1], m, f, col: hex(col), shadow, sb: screenBox(pts), id: PRIMS.length + 1 });
 }
 
 // the shell: four walls with their rolled rim and the cavity's floor
@@ -226,7 +228,7 @@ addCyl(366, 11, 10, BY1, H + 30, M.CONDUIT, '#7a8288', -1, false);
 {
   const pts: [number, number, number][] = [];
   for (const u of [0, DOOR.w]) for (const y of [BY0, BY1]) for (const n of [0, DOOR.t]) pts.push(doorToWorld(u, y, n));
-  PRIMS.push({ k: 2, b: [], m: M.DOOR, f: -1, col: hex('#748e82'), shadow: true, sb: screenBox(pts) });
+  PRIMS.push({ k: 2, b: [], m: M.DOOR, f: -1, col: hex('#748e82'), shadow: true, sb: screenBox(pts), id: PRIMS.length + 1 });
 }
 
 function doorToWorld(u: number, y: number, n: number): [number, number, number] {
@@ -484,7 +486,7 @@ function material(p: Prim | null, x: number, y: number, z: number): void {
     }
     case M.BOARD: {
       bevel(p.b, x, y, z, N, 2.5);
-      // slate: a fine grain, a few scratches, soot above the caps
+      // slate: a fine grain, soot above the caps
       const g = 0.78 + 0.3 * fbm(x * 0.4, y * 0.12) + 0.1 * vnoise(x * 2.2, y * 0.4);
       S.a[0] *= g;
       S.a[1] *= g;
@@ -531,7 +533,7 @@ function material(p: Prim | null, x: number, y: number, z: number): void {
         }
         const dg = Math.max(Math.abs(x - fx) - FUSE.glassR, 0);
         S.ao = (1 - 0.5 * Math.exp(-dm / 3)) * (1 - 0.35 * Math.exp(-dg / 4));
-        // a red band on the new one's foot, the circuit's number on its label
+        // a red band on the new one's foot
         if (p.f === 4 && y > FUSE.by1 - 26 && y < FUSE.by1 - 15) {
           S.a[0] = 0.78;
           S.a[1] = 0.1;
@@ -697,8 +699,8 @@ function shade(x: number, y: number, z: number, vx: number, vy: number, vz: numb
     if (ndl <= 0) continue;
     const fall = L.i / (1 + (d / L.d) ** 2);
     if (fall < 0.004) continue;
-    if ((L.shadow || L.own !== undefined) && clear(px, py, pz, L) === 0) continue;
     if (self && L.own !== undefined && self.f === L.own && self.m !== M.BASE) continue;
+    if ((L.shadow || L.own !== undefined) && clear(px, py, pz, L) === 0) continue;
     const dif = ndl * kd * fall;
     // Blinn's half vector
     let hx = lx + ux;
@@ -807,7 +809,7 @@ function sample(sx: number, sy: number, out: number[]): number {
   }
   material(p, x, y, z);
   shade(x, y, z, -dx, -dy, -dz, out, p);
-  return p ? PRIMS.indexOf(p) + 1 : 0;
+  return p ? p.id : 0;
 }
 
 /** Paints the traced world into the context's pixels (in its own scale), supersampled where things meet. */
@@ -1002,7 +1004,7 @@ function drawArc(ctx: Ctx, a: Arc, o: { a?: number; seed?: number; strands?: num
   ctx.restore();
 }
 
-/** An arc's box on the card (with room for its glow). */
+/** An arc's box on the card (with room for its glow): an upper bound, the extra strands taken at their highest lift. */
 function arcBox(a: Arc, strands = 1): { x: number; y: number; w: number; h: number } {
   let x0 = 1e9;
   let y0 = 1e9;
