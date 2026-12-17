@@ -760,7 +760,7 @@ function bearing(ctx: Ctx): void {
   pixels(ctx, { x: BALL.x - BALL.r - 1, y: BALL.y - BALL.r - 1, w: BALL.r * 2 + 2, h: BALL.r * 2 + 2 }, bearingPx);
   twinkle(ctx, BALL.x - BALL.r * 0.42, BALL.y - BALL.r * 0.45, 14, 1, 0.2, '#f0f8ff');
 }
-const BALL_BOX: Box = { x: BALL.x - 110, y: BALL.y - 60, w: 110 + BALL.r + 22, h: 60 + BALL.r + 24 };
+const BALL_BOX: Box = { x: BALL.x - 110, y: BALL.y - 60, w: 110 + BALL.r * 2.2 + 4, h: 60 + BALL.r * 2.2 + 4 };
 
 /** The kick: where the bearing left the south cap, a white star and a ring. */
 function kick(ctx: Ctx): void {
