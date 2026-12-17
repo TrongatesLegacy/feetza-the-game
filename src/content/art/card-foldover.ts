@@ -429,7 +429,7 @@ function ghost(ctx: Ctx, a = 1): void {
   ctx.lineJoin = 'round';
   for (const sgn of [-1, 1]) {
     const [tx, ty] = lipAt(sgn * 0.8, -1);
-    for (const [k, w, al] of [[0, 3.6, 0.95], [11, 2.6, 0.75]] as const) {
+    for (const [k, w, al] of [[0, 4.3, 0.95], [11, 3.1, 0.75]] as const) {
       const x0 = GX + sgn * (R * 0.95 + k) - 4;
       const y0 = GY - sgn * R * sr - 4;
       const x1 = tx + sgn * (22 + k);

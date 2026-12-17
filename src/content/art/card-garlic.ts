@@ -524,6 +524,19 @@ function pizza(ctx: Ctx): void {
     o[2] = c[2];
     o[3] = 1;
   });
+  // the waft's light along the far crust's top (a lit rim), the sun's on its near left
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = rgba('#efffb8', 0.75);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(PZ.x, PZ.y, PZ.rx - 2, PZ.ry - 1.5, 0, Math.PI * 1.1, Math.PI * 1.95);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#ffd9a0', 0.6);
+  ctx.beginPath();
+  ctx.ellipse(PZ.x, PZ.y + 3, PZ.rx - 1, PZ.ry, 0, Math.PI * 0.7, Math.PI * 1.0);
+  ctx.stroke();
+  ctx.restore();
 }
 
 // ——— the bucket and the flowers ———
@@ -721,7 +734,7 @@ const TENDRILS: { x: number; y: number; a: number; len: number; curl: number; w:
 ];
 /** The plume of gas rising off the pizza into the waft's tail: its foot on the pizza, its top in the tail, and its half
  *  widths there. */
-const PLUME = { x0: PZ.x + 22, y0: PZ.y - 8, w0: 26, x1: 262, y1: 186, w1: 18 };
+const PLUME = { x0: PZ.x + 22, y0: PZ.y - 8, w0: 32, x1: 262, y1: 186, w1: 20 };
 
 /** The plume: soft, no ink, faint where it leaves the pizza and thickening as it rises into the waft, with a few pale
  *  wavy currents up it. */
@@ -736,7 +749,7 @@ function plume(ctx: Ctx): void {
   p.closePath();
   ctx.save();
   const g = ctx.createLinearGradient(x0, y0, x1, y1);
-  g.addColorStop(0, rgba('#d8ff90', 0.55));
+  g.addColorStop(0, rgba('#e4ffa0', 0.8));
   g.addColorStop(0.55, rgba('#b0e458', 0.6));
   g.addColorStop(1, rgba('#9ad848', 0.85));
   ctx.fillStyle = g;
