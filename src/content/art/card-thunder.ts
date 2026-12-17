@@ -36,7 +36,7 @@ const JELLY: [number, number, number][] = [
   [250, 70, 24],
   [318, 50, 25],
   [384, 64, 24],
-  [430, 110, 23],
+  [422, 110, 23],
 ];
 
 /** The eel's spine, snout to tail (card units), and its radius along it. */
@@ -640,9 +640,9 @@ function jump(ctx: Ctx, i: number): void {
     stroke(c, pts, 22, rgba('#7a3aff', 0.4));
     stroke(c, pts, 9, rgba('#a070ff', 0.55));
   }, 0.3, 'lighter');
-  stroke(ctx, pts, 5.5, rgba('#b890ff', 0.75));
-  stroke(ctx, pts, 3, rgba('#eadcff', 0.95));
-  stroke(ctx, pts, 1.4, '#ffffff');
+  stroke(ctx, pts, 7, rgba('#b890ff', 0.75));
+  stroke(ctx, pts, 3.8, rgba('#eadcff', 0.95));
+  stroke(ctx, pts, 1.8, '#ffffff');
   // a fork off its middle
   const m = pts[4];
   const fk: [number, number][] = [m, [m[0] + 7, m[1] - 9], [m[0] + 4, m[1] - 16]];
@@ -667,7 +667,7 @@ export const THUNDER_CARD: CardSceneSpec = {
   id: 'thunder',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 290, y: 140, r: 125 },
+  focus: { x: 282, y: 140, r: 125 },
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
