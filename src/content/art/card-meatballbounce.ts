@@ -173,7 +173,7 @@ function courtyardPx(x: number, y: number, o: Float32Array): void {
       // stone courses showing through
       const cy = Math.floor(y / 14);
       const cx = Math.floor((x + (cy & 1) * 13) / 26);
-      const mortar = Math.min(Math.abs(y - cy * 14), Math.abs(((x + (cy & 1) * 13) % 26) - 0)) < 1.2 ? 1 : 0;
+      const mortar = Math.min(Math.abs(y - cy * 14), Math.abs(((x + (cy & 1) * 13) % 26))) < 1.2 ? 1 : 0;
       const stone = lerp3(hex('#9a8466'), hex('#b8a07a'), hash(cx, cy));
       base = lerp3(base, lerp3(stone, hex('#5a4a3a'), mortar * 0.7), fallen);
     }
@@ -182,7 +182,7 @@ function courtyardPx(x: number, y: number, o: Float32Array): void {
     const crack = 1 - smooth(0, 1.2, Math.abs(x - 470 - 30 * fbm(y * 0.02, 3, 3) + y * 0.15));
     base = lerp3(base, hex('#4a3420'), crack * smooth(60, 120, y) * (1 - smooth(200, 240, y)) * 0.8);
     // the noon sun on its top, under the eave's shadow (a soft band), the rest in a cool blue shade
-    const sunBand = smooth(eave + 14, eave + 6, y) * smooth(eave + 1, eave + 5, y) + smooth(eave + 58, eave + 18, y) * 0.0;
+    const sunBand = smooth(eave + 14, eave + 6, y) * smooth(eave + 1, eave + 5, y);
     const sunLit = Math.max(sunBand, smooth(84, 50, y) * 0.9 * smooth(eave + 4, eave + 10, y));
     const shade = lerp3(hex('#2c3858'), hex('#46557a'), smooth(260, 60, y));
     c = [base[0] * (shade[0] / 255) * 1.3, base[1] * (shade[1] / 255) * 1.3, base[2] * (shade[2] / 255) * 1.3];
@@ -467,7 +467,6 @@ function hops(ctx: Ctx): void {
   ctx.lineCap = 'round';
   for (let i = 0; i < 3; i++) {
     const age = (2 - i) / 2;
-    const end = 1;
     for (const [w, col, a] of [
       [13, '#ff7a2a', 0.26],
       [5, '#ffd8a0', 0.9],
@@ -477,7 +476,7 @@ function hops(ctx: Ctx): void {
       ctx.lineWidth = w * (1 - age * 0.35);
       ctx.beginPath();
       for (let k = 0; k <= 24; k++) {
-        const [x, y] = hopPt(i, (k / 24) * end);
+        const [x, y] = hopPt(i, k / 24);
         if (k) ctx.lineTo(x, y);
         else ctx.moveTo(x, y);
       }
@@ -527,10 +526,6 @@ function drop(ctx: Ctx, x: number, y: number, r: number): void {
  *  light); the noon sun's gold rim along its top from behind; a sheen of the sky; an ink edge. */
 function meatball(ctx: Ctx): void {
   const { x, y, r } = BALL;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  glowAt(ctx, x, y, r * 1.9, '#ff6a20', 0.35);
-  ctx.restore();
   L.contact(ctx, x + r * 0.9, y + 4, 6, r * 0.5, 0.35);
   const k = Math.min(3, pxPerUnit(ctx) * 1.5);
   const bw = Math.ceil(r * 2.3 * k);
@@ -615,7 +610,7 @@ function meatball(ctx: Ctx): void {
 
 // ——— the picture ———
 
-const BALL_BOX = { x: BALL.x - BALL.r * 1.45, y: BALL.y - BALL.r * 1.45, w: BALL.r * 2.9, h: BALL.r * 2.9 };
+const BALL_BOX = { x: BALL.x - BALL.r * 1.45, y: BALL.y - BALL.r * 1.45, w: BALL.r * 3.2, h: BALL.r * 2.9 };
 const S3_BOX = { x: S3.x - 14, y: POLE_Y, w: S3.bow * 1.25 + 34, h: FLOOR_Y - POLE_Y + 4 };
 
 function world(ctx: Ctx): void {
@@ -627,6 +622,11 @@ function world(ctx: Ctx): void {
   twanging(ctx, S1, 11);
   twanging(ctx, S2, 22);
   L.bloom(ctx, 0.35, 70);
+  // the meatball's own heat glowing out over the strands (here, so the ball's box doesn't clip it)
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  glowAt(ctx, BALL.x, BALL.y, BALL.r * 1.9, '#ff6a20', 0.35);
+  ctx.restore();
   hops(ctx);
 }
 
@@ -672,7 +672,7 @@ registerCardScene(
           ball.scaleX = 1 + sq;
           ball.scaleY = 1 - sq * 0.8;
           // the bow: relaxing as the ball draws off, then thrown wide and ringing
-          str.scaleX = 1 - 0.7 * back + 1.1 * ring;
+          str.scaleX = Math.max(0.85, 1 - 0.7 * back + 1.1 * ring);
         },
         draw(ctx, u) {
           const f = flash(u - HIT, 0.22);

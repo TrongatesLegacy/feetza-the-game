@@ -1417,20 +1417,15 @@ function world(ctx: Ctx): void {
   glowAt(ctx, SUN.x, SUN.y, 30, '#fff4d8', 0.4);
   ctx.restore();
   L.bloom(ctx, 0.5, 90);
+  // the gull's own glow over the garden behind it as it lands
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  glowAt(ctx, 290, 166, 60, '#fff0c0', 0.35);
+  ctx.restore();
   // the post and its foot in the grass, its contact
   L.contact(ctx, POST.x - 4, 298, 18, 5, 0.6);
   pixels(ctx, { x: POST.x - 14, y: POST.y - 4, w: 28, h: H - POST.y + 4 }, postPx);
   brackets(ctx);
-}
-
-/** The gull's glow over the tray and the garden as it lands (the still's light flare). */
-function flare(ctx: Ctx): void {
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  glowAt(ctx, 290, 166, 60, '#fff0c0', 0.35);
-  // its warm light on the tray's top under it
-  glowAt(ctx, 278, 228, 60, '#ffc050', 0.3, 0.3);
-  ctx.restore();
 }
 
 export const BIRDFEEDER_CARD: CardSceneSpec = {
@@ -1445,7 +1440,6 @@ export const BIRDFEEDER_CARD: CardSceneSpec = {
     { id: 'tray', motion: 'sprite', box: TRAY_SPRITE, draw: (ctx) => tray(ctx) },
     { id: 'gull', box: { x: 200, y: 84, w: 216, h: 156 }, draw: (ctx) => {
       gullBody(ctx);
-      flare(ctx);
     } },
     { id: 'near', motion: 'sprite', box: NEAR_BOX, draw: (ctx) => wing(ctx, NEAR, NEAR_BOX) },
     { id: 'crust', motion: 'sprite', box: CRUST_BOX, draw: (ctx) => crust(ctx) },
@@ -1457,7 +1451,7 @@ export const BIRDFEEDER_CARD: CardSceneSpec = {
 };
 
 /** The beat (0…1): the wings beat down hard and back up (the landing), the table tips further and wobbles back, the
- *  crust slides off and drops, the sparrows scatter on out of the picture; all fade back in at rest. */
+ *  crust slides off and drops, the sparrows scatter, fading as they go; crust and sparrows fade back in at rest. */
 registerCardScene(
   BIRDFEEDER_CARD,
   rareLive({
@@ -1499,7 +1493,7 @@ registerCardScene(
             if (u < 0.7) {
               s.x = p.go[0] * 60 * fly;
               s.y = p.go[1] * 60 * fly;
-              s.scaleY = 1 + 0.25 * Math.sin(u * 40 + i);
+              s.scaleY = 1 + 0.25 * Math.sin(u * 40 + i) * smooth(0, 0.08, u);
               s.alpha = 1 - smooth(0.4, 0.7, u);
             } else {
               s.x = s.y = 0;
