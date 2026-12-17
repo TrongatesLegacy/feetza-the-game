@@ -683,19 +683,20 @@ const BITE: Pt = (() => {
  *  the sky on her left. */
 const FOOT_LIGHT: FootLight = {
   key: { from: [0.55, 0.6], lit: '#ffe6c8', shade: '#5a5a90' },
-  wash: '#f8e2d4',
-  bounce: { col: '#ffc070', a: 0.45, h: 0.35 },
+  wash: '#f4e4dc',
+  bounce: { col: '#ffc070', a: 0.3, h: 0.35 },
   rims: [
-    { from: [0.9, -0.3], col: '#ffd078', a: 1, w: 6 },
+    { from: [0.9, -0.3], col: '#ffd078', a: 0.9, w: 5 },
     { from: [-0.9, -0.4], col: '#b0b4ff', a: 0.6, w: 3 },
   ],
 };
 /** Toes spread on the crust (the mouth): the struck stance's pose, no lean of its own (FOOT.tilt is hers). */
 const ST = STANCES.struck;
 const STANCE = { tilt: FOOT.tilt, sx: ST.sx, sy: ST.sy, lift: 0 };
-const FOOT_BOX = { x: FOOT.x - 90, y: 0, w: 260, h: FOOT.y + 40 };
+/** Her sprite's box: her foot, the water sheet on her ankle (its top about y 40) and the drops off it. */
+const FOOT_BOX = { x: FOOT.x - 90, y: 24, w: 260, h: FOOT.y + 16 };
 
-function leaper(ctx: Ctx): void {
+function pattyLeap(ctx: Ctx): void {
   // her leg running on a little above the ankle and fading out inside the water wrapped round it (no leg shows)
   const f = litFoot(FOOT.id, ST.pose, FOOT.w, { leg: 60, light: { ...FOOT_LIGHT, fade: [318, 272] }, res: 2 });
   // the instep's form: the fill's highlight on the top of her foot
@@ -739,20 +740,13 @@ function leaper(ctx: Ctx): void {
   drawLitFoot(ctx, f, STANCE, FOOT.x, FOOT.y, FOOT.w);
   ctx.restore();
   f.canvas.width = f.canvas.height = 0;
-  // water running off her and dripping from her toes
-  ctx.save();
-  for (let i = 0; i < 6; i++) {
-    const [x, y] = footPt(-40 + i * 16, -4 - hash(i, 41) * 10);
-    drop(ctx, x - 2, y + 6 + hash(i, 42) * 10, 1.4 + hash(i, 43) * 1.4, 1.5);
-  }
-  ctx.restore();
-  collar(ctx);
+  waterSheet(ctx);
 }
 
 /** The water she dragged up out of the lake, still streaming off her: the spray's stream widening into a see-through
  *  sheet over her ankle, her leg fading out inside it, its near end thinning to nothing on her skin (no edge to read as
  *  a cuff); gold on the sun's side, glints, a ragged sky-side edge shedding drops, runnels down her instep. */
-function collar(ctx: Ctx): void {
+function waterSheet(ctx: Ctx): void {
   const N = 36;
   const t0 = 0.72;
   const left: Pt[] = [];
@@ -775,16 +769,20 @@ function collar(ctx: Ctx): void {
   for (const q of left) p.lineTo(q[0], q[1]);
   for (let i = N; i >= 0; i--) p.lineTo(right[i][0], right[i][1]);
   p.closePath();
-  // the sheet on a scratch canvas (card units, over her box), faded out along its last stretch onto her skin
+  // the sheet on a scratch canvas (over her box, at the sprite's own resolution), faded out along its last stretch onto
+  // her skin
   const B = FOOT_BOX;
-  const [sc, sx] = makeCanvas(B.w, B.h);
+  const m = ctx.getTransform();
+  const res = Math.hypot(m.a, m.b) || 1;
+  const [sc, sx] = makeCanvas(B.w * res, B.h * res);
+  sx.scale(res, res);
   sx.translate(-B.x, -B.y);
   const mid = N >> 1;
   const across = sx.createLinearGradient(right[mid][0], right[mid][1], left[mid][0], left[mid][1]);
-  across.addColorStop(0, rgba('#ffd28a', 0.85));
-  across.addColorStop(0.3, rgba('#c8d2f0', 0.6));
-  across.addColorStop(0.7, rgba('#6c7cb8', 0.62));
-  across.addColorStop(1, rgba('#8ea2dc', 0.8));
+  across.addColorStop(0, rgba('#ffd28a', 0.75));
+  across.addColorStop(0.3, rgba('#c8d2f0', 0.5));
+  across.addColorStop(0.7, rgba('#6c7cb8', 0.52));
+  across.addColorStop(1, rgba('#8ea2dc', 0.7));
   sx.fillStyle = across;
   sx.fill(p);
   sx.strokeStyle = rgba('#24203c', 0.55);
@@ -829,22 +827,21 @@ function collar(ctx: Ctx): void {
   along.addColorStop(1, 'rgba(0,0,0,0)');
   sx.fillStyle = along;
   sx.fillRect(B.x, B.y, B.w, B.h);
-  ctx.drawImage(sc, B.x, B.y);
+  ctx.drawImage(sc, B.x, B.y, B.w, B.h);
   sc.width = sc.height = 0;
-  // drops shed off its ragged sky-side edge, and runnels down her instep
+  // drops shed off its ragged sky-side edge, and thin runnels down her instep
   for (let i = 4; i < N; i += 6) drop(ctx, left[i][0] - 4 - hash(i, 68) * 8, left[i][1] - 3 - hash(i, 69) * 8, 1.3 + hash(i, 70) * 1.5);
   ctx.save();
   ctx.lineCap = 'round';
   for (let i = 0; i < 3; i++) {
     const [x0, y0] = footPt(-22 + i * 20, FOOT_H - 14 - hash(i, 71) * 6);
     const [x1, y1] = footPt(-24 + i * 20, FOOT_H - 34 - hash(i, 72) * 16);
-    ctx.strokeStyle = rgba('#dce6ff', 0.7);
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = rgba('#dce6ff', 0.6);
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(x0, y0);
     ctx.quadraticCurveTo((x0 + x1) / 2 + 2, (y0 + y1) / 2, x1, y1);
     ctx.stroke();
-    drop(ctx, x1, y1 + 1, 1.7, 1.3);
   }
   ctx.restore();
 }
@@ -898,7 +895,7 @@ export const PIZZABAIT_CARD: CardSceneSpec = {
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
     { id: 'pizza', motion: 'sprite', box: PIZZA_BOX, draw: (ctx) => pizza(ctx) },
-    { id: 'foot', motion: 'sprite', box: FOOT_BOX, draw: (ctx) => leaper(ctx) },
+    { id: 'foot', motion: 'sprite', box: FOOT_BOX, draw: (ctx) => pattyLeap(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.16, cool: 0.24, sat: 0.1 }),
@@ -908,6 +905,12 @@ export const PIZZABAIT_CARD: CardSceneSpec = {
 /** The beat (0…1): Patty drops back a little towards the lake, then leaps up into the bite (at BITE_U): a flash at her
  *  toes, the pizza yanked on its line, crumbs; rings spread on the lake and drops fly off the leap. */
 const BITE_U = 0.42;
+/** The drops flung off the leap: each one's velocity (card units over the throw) and size. */
+const FLUNG = Array.from({ length: 8 }, (_, i) => {
+  const a = -Math.PI / 2 + (hash(i, 71) - 0.2) * 2;
+  const v = 40 + hash(i, 72) * 50;
+  return [Math.cos(a) * v, Math.sin(a) * v, 4 + 2 * hash(i, 73)] as const;
+});
 
 registerCardScene(
   PIZZABAIT_CARD,
@@ -917,37 +920,30 @@ registerCardScene(
     dur: 2.4,
     sprites: { pizza: 1, foot: 1 },
     setup(k) {
-      const bb = k.sprite('foot');
+      const foot = k.sprite('foot');
       const pz = k.sprite('pizza');
-      bb.pivot = [ANKLE[0], ANKLE[1]];
+      foot.pivot = [ANKLE[0], ANKLE[1]];
       pz.pivot = [HOOK[0], HOOK[1]];
-      let u0 = -1;
       return {
         beat(u) {
-          u0 = u;
           if (u < BITE_U) {
             // sinking back along the leap, then springing up into the bite
             const t = u / BITE_U;
             const back = Math.sin(t * Math.PI) * (t < 0.5 ? 1 : 1 - (t - 0.5) * 0.4);
-            bb.x = 22 * back;
-            bb.y = 20 * back;
-            bb.rotation = 0.08 * back;
+            foot.x = 22 * back;
+            foot.y = 20 * back;
+            foot.rotation = 0.08 * back;
           } else {
             const s = spring((u - BITE_U) / (1 - BITE_U), 3, 0.04);
-            bb.x = -5 * s;
-            bb.y = -4 * s;
-            bb.rotation = -0.03 * s;
+            foot.x = -5 * s;
+            foot.y = -4 * s;
+            foot.rotation = -0.03 * s;
             pz.x = 6 * s;
             pz.y = -3 * s;
             pz.rotation = 0.12 * s;
           }
         },
-        rest() {
-          u0 = -1;
-        },
-        draw(ctx) {
-          const u = u0;
-          if (u < 0) return;
+        draw(ctx, u) {
           // the bite's flash
           const f = flash(u - BITE_U, 0.3);
           if (f > 0) {
@@ -956,25 +952,22 @@ registerCardScene(
           }
           // rings spreading on the lake from the splash
           ctx.save();
+          ctx.strokeStyle = '#ffe4b0';
+          ctx.lineWidth = 1.6;
           for (let i = 0; i < 2; i++) {
-            const t = (u - i * 0.3) / 0.7;
-            if (t <= 0 || t >= 1) continue;
-            ctx.strokeStyle = rgba('#ffe4b0', 0.6 * (1 - t));
-            ctx.lineWidth = 1.6;
+            const r = (u - i * 0.3) / 0.7;
+            if (r <= 0 || r >= 1) continue;
+            ctx.globalAlpha = 0.6 * (1 - r);
             ctx.beginPath();
-            ctx.ellipse(RING.x, RING.y + 2, RING.rx * (1.2 + t * 1.6), RING.ry * (1.2 + t * 1.6), 0, 0, TAU);
+            ctx.ellipse(RING.x, RING.y + 2, RING.rx * (1.2 + r * 1.6), RING.ry * (1.2 + r * 1.6), 0, 0, TAU);
             ctx.stroke();
           }
           ctx.restore();
           // drops flung off the leap as she springs
           const t = (u - BITE_U + 0.1) / 0.5;
           if (t > 0 && t < 1) {
-            for (let i = 0; i < 8; i++) {
-              const a = -Math.PI / 2 + (hash(i, 71) - 0.2) * 2;
-              const v = 40 + hash(i, 72) * 50;
-              const x = ANKLE[0] + Math.cos(a) * v * t;
-              const y = ANKLE[1] + Math.sin(a) * v * t + 70 * t * t;
-              glowFast(ctx, x, y, 4 + 2 * hash(i, 73), '#ffe0a0', 0.9 * (1 - t));
+            for (const [dx, dy, r] of FLUNG) {
+              glowFast(ctx, ANKLE[0] + dx * t, ANKLE[1] + dy * t + 70 * t * t, r, '#ffe0a0', 0.9 * (1 - t));
             }
           }
         },

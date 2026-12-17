@@ -167,13 +167,9 @@ function spiralFrame(phi: number): { p: V3; a: V3; b: V3; t: V3 } {
 /** The frame on the run out past the spiral's end, s metres along it. */
 function runFrame(s: number): { p: V3; a: V3; b: V3; t: V3 } {
   const f = spiralFrame(PHI_END);
-  const bank = BANK * smooth(PHI_END - 0.05, PHI_END + 0.5, PHI_END);
-  const nr: V3 = [Math.sin(PHI_END), 0, Math.cos(PHI_END)];
-  const a = add(mul(nr, Math.cos(bank)), [0, Math.sin(bank), 0]);
-  const b = add(mul(nr, -Math.sin(bank)), [0, Math.cos(bank), 0]);
-  // flattening out as it runs
+  // flattening out as it runs, its section the spiral's last
   const t = norm([f.t[0], f.t[1] * 0.6, f.t[2]]);
-  return { p: add(f.p, mul(t, s)), a, b, t };
+  return { p: add(f.p, mul(t, s)), a: f.a, b: f.b, t };
 }
 
 /** The section: a shallow round dish (ARC either side of its floor), the inner face from the left lip down round the
@@ -523,7 +519,6 @@ function shade(p: V3, n0: V3, u: number, v: number, m: number, view: V3): RGB {
     const amb = 0.5 + 0.5 * Math.max(0, n[1]);
     c = [c[0] + 70 * red + 255 * FILL_C[0] * amb * 0.5, c[1] + 12 * red + 255 * FILL_C[1] * amb * 0.5, c[2] + 8 * red + 255 * FILL_C[2] * amb * 0.5];
     if (m === M_STEEL) {
-      // the box's contact on the floor and the lamp's shadow of it
       // the streaks the box has left: hot red lines along the run behind it, fading back up the bend
       const back = u - (BOX_U - BOX_SIZE[0] * 0.3);
       if (back < 0 && back > -1.6) {
@@ -670,14 +665,17 @@ function timer(u: number, v: number): [RGB, boolean] {
     seg(sx + 0.12, -0.3, sx + 0.12, -0.58);
     seg(sx - 0.1, -0.6, sx + 0.12, -0.6);
   }
-  const core = smooth(0.085, 0.05, d);
+  const core = smooth(0.1, 0.065, d);
   const halo = Math.exp(-d / 0.14);
   const e: RGB = [255 * (core * 1.1 + halo * 0.9), 255 * (core * 0.55 + halo * 0.12), 255 * (core * 0.4 + halo * 0.06)];
-  // the glass's own sheen and a faint grid of unlit segments
+  // the glass's own faint sheen
   return [[e[0] + 12, e[1] + 6, e[2] + 8], true];
 }
 
 // ——— the rasteriser ———
+
+/** The ink test's neighbours (a texel each way). */
+const INK_OFFS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
 /** The chute and box painted through a z-buffer, SS samples a texel each way, over the context's own texels; `keep`
  *  chooses which materials are laid down (everything is drawn for depth). An ink line where depth or material jumps. */
@@ -786,7 +784,6 @@ function render(ctx: Ctx, box: { x: number; y: number; w: number; h: number }, t
   const [cv, cx] = makeCanvas(NI, NJ);
   const img = cx.createImageData(NI, NJ);
   const d = img.data;
-  const inkW = 1;
   for (let j = 0; j < NJ; j++) {
     for (let i = 0; i < NI; i++) {
       let r = 0;
@@ -806,7 +803,7 @@ function render(ctx: Ctx, box: { x: number; y: number; w: number; h: number }, t
           // the ink: a neighbour nearer by a jump in depth, or of another part
           const z = 1 / zbuf[q];
           let ink = 0;
-          for (const [dx, dy] of al[q] < 1 ? [] : [[inkW, 0], [-inkW, 0], [0, inkW], [0, -inkW]]) {
+          if (al[q] >= 1) for (const [dx, dy] of INK_OFFS) {
             const nx = gx + dx;
             const ny = gy + dy;
             if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
@@ -1000,11 +997,10 @@ function coins(ctx: Ctx): void {
 
 // ——— the picture ———
 
-/** The chute's and box's meshes (made once a paint). */
-function meshes(): { chute: Tri[]; box: Tri[] } {
-  return { chute: [...postTris(), ...chuteTris()], box: boxTris() };
-}
+/** The chute's mesh (its post and brackets, the trough and rail), made in each paint that needs it. */
+const chuteMesh = (): Tri[] => [...postTris(), ...chuteTris()];
 
+/** The box's sprite: the lid's screen box padded for the shadow and red spill on the steel round it, carried with it. */
 const BOX_BOX = (() => {
   const pts: V3[] = [];
   for (const x of [-0.5, 0.5]) for (const y of [-0.5, 0.5]) for (const z of [0, 1]) pts.push(project(boxPt(x, y, z)));
@@ -1018,7 +1014,7 @@ function world(ctx: Ctx): void {
   L.surround(ctx, 0.5);
   lamp(ctx);
   // the chute whole (the box is a sprite over it: what's under it shows as it whips in)
-  render(ctx, { x: 0, y: 0, w: W, h: H }, meshes().chute, () => true);
+  render(ctx, { x: 0, y: 0, w: W, h: H }, chuteMesh(), () => true);
   // the red light thrown into the air round the box
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -1053,10 +1049,10 @@ function speedLines(ctx: Ctx): void {
   ctx.restore();
 }
 
-/** The box alone (its pixels where it shows in front of the chute), and the timer's glow over its lid. */
+/** The box alone (its pixels where it shows in front of the chute; the timer's glow is in its lid's shading), and its
+ *  shadow and red spill on the steel under it. */
 function boxLayer(ctx: Ctx): void {
-  const { chute, box } = meshes();
-  render(ctx, BOX_BOX, [...chute, ...box], (m) => m === M_BOX || m === M_LID, true);
+  render(ctx, BOX_BOX, [...chuteMesh(), ...boxTris()], (m) => m === M_BOX || m === M_LID, true);
 }
 
 export const DELIVERYRUSH_CARD: CardSceneSpec = {
@@ -1077,6 +1073,12 @@ export const DELIVERYRUSH_CARD: CardSceneSpec = {
 /** The beat (0…1): the box whips in round the bend from up the chute (to ARRIVE), settles with a jolt; coins burst
  *  out of the end. */
 const ARRIVE = 0.3;
+/** The coins flung out of the chute's end in the burst: each one's velocity (card units over the throw) and radius. */
+const BURST = Array.from({ length: 9 }, (_, i) => {
+  const a = Math.atan2(OUT[1], OUT[0]) + (hash(i, 21) - 0.5) * 1.4 - 0.3;
+  const v = 60 + hash(i, 22) * 70;
+  return [Math.cos(a) * v, Math.sin(a) * v, 7 + 4 * hash(i, 23)] as const;
+});
 /** Where it comes from on the card (up the run, the way it travels reversed). */
 const FROM = (() => {
   const a = project(spiralFrame(BOX_PHI + 0.5).p);
@@ -1094,10 +1096,8 @@ registerCardScene(
     setup(k) {
       const bx = k.sprite('box');
       bx.pivot = [LIT[0], LIT[1]];
-      let u0 = -1;
       return {
         beat(u) {
-          u0 = u;
           if (u < ARRIVE) {
             const t = u / ARRIVE;
             const e = 1 - (1 - t) ** 2;
@@ -1111,22 +1111,18 @@ registerCardScene(
             bx.rotation = 0.04 * s;
           }
         },
-        rest() {
-          u0 = -1;
-        },
-        draw(ctx) {
-          const u = u0;
-          if (u < 0) return;
+        draw(ctx, u) {
           // the streaks flaring behind the box as it comes
           const fl = u < ARRIVE + 0.2 ? Math.sin(Math.min(1, u / (ARRIVE + 0.2)) * Math.PI) : 0;
           if (fl > 0) {
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
             ctx.lineCap = 'round';
+            ctx.strokeStyle = '#ff6a4a';
+            ctx.globalAlpha = 0.45 * fl;
+            ctx.lineWidth = 2.2;
             for (let i = 0; i < 5; i++) {
               const off = (i - 2) * 9;
-              ctx.strokeStyle = rgba('#ff6a4a', 0.45 * fl);
-              ctx.lineWidth = 2.2;
               ctx.beginPath();
               ctx.moveTo(LIT[0] + 40 + off * 0.3, LIT[1] + off);
               ctx.lineTo(LIT[0] + 40 + FROM[0] * 0.9, LIT[1] + off + FROM[1] * 0.9);
@@ -1142,18 +1138,16 @@ registerCardScene(
             glowFast(ctx, END[0], END[1], 40, '#fff4d0', 0.9 * f);
           }
           if (t > 0 && t < 1) {
-            for (let i = 0; i < 9; i++) {
-              const a = Math.atan2(OUT[1], OUT[0]) + (hash(i, 21) - 0.5) * 1.4 - 0.3;
-              const v = 60 + hash(i, 22) * 70;
-              const x = END[0] + Math.cos(a) * v * t;
-              const y = END[1] + Math.sin(a) * v * t - 50 * t + 80 * t * t;
-              const r = 7 + 4 * hash(i, 23);
+            ctx.save();
+            ctx.strokeStyle = '#5a2e00';
+            ctx.lineWidth = 1.2;
+            for (const [i, [vx, vy, r]] of BURST.entries()) {
+              const x = END[0] + vx * t;
+              const y = END[1] + vy * t - 50 * t + 80 * t * t;
               const ry = r * Math.abs(Math.cos(t * 9 + i)) + 1;
               glowFast(ctx, x, y, r * 3, '#ffc040', 0.5 * (1 - t));
               ctx.globalAlpha = 1 - t * t;
               ctx.fillStyle = '#e8a010';
-              ctx.strokeStyle = '#5a2e00';
-              ctx.lineWidth = 1.2;
               ctx.beginPath();
               ctx.ellipse(x, y, r, ry, 0, 0, TAU);
               ctx.fill();
@@ -1162,8 +1156,8 @@ registerCardScene(
               ctx.beginPath();
               ctx.ellipse(x - r * 0.15, y - ry * 0.15, r * 0.7, ry * 0.7, 0, 0, TAU);
               ctx.fill();
-              ctx.globalAlpha = 1;
             }
+            ctx.restore();
           }
         },
       };
