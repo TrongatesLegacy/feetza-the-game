@@ -1,0 +1,1319 @@
+// Double Cheese's card (Rare: a still and one idle beat; the gate's DC2, the two cows, re-checked in the Rare pilot:
+// no foot, a low morning sun behind the cows rimming their backs, the cheese pull glowing, round necks; painted fresh in
+// Rare batch 21, 2026-12-17). The card regrows a slice on your weakest pizza, so: a flat polder meadow at sunrise, two
+// big friendly cows either side of a milk churn with a pepperoni pizza on its lid. A slice has just popped back up out of
+// its gap, a long cheese pull stretched gold between it and the pizza (the double), and the brown cow throws her head
+// back and MOOs while the black-and-white one gazes at it.
+//
+// Lit with the kit's lighting pass (keyLight): the one light is the low sun just over the horizon behind the
+// black-and-white cow's back, so every form is rimmed gold on its sunward edges, the fur along the backs glows in a fuzz,
+// the ears glow through, and the shade sides take the cool morning sky; the cheese pull, translucent and backlit, is
+// the brightest thing. Shadows run long towards us across the dewy grass.
+//
+// The cows and the churn are painted pixel by pixel: each cow a set of round masses (a smooth union of ellipses and
+// tapered capsules, inflated into a height field, so the necks and legs are round), lit from the sun behind (wrap and
+// rim), the sky above and the grass below; the churn a surface of revolution in galvanised steel.
+//
+// Far to near: the sky, the sun's halo, the poplars and a windmill on the horizon, the shining ditch, the meadow
+// (still); the cows; the churn and the pizza with its gap (still); the cheese pull (a sprite that stretches); the slice
+// (a sprite that pops). Live: the moo's rings and the pop's sparkle (top).
+
+import { type CardSceneSpec } from '../../art/scene/card';
+import { keyLight } from '../../art/scene/keyLight';
+import { glowAt, glowFast } from '../../art/scene/kit';
+import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { twinkle } from '../../art/scene/treasure';
+import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
+import { registerCardScene } from '../../game/cardArt';
+import { reliefTop } from './cardBits';
+
+const W = 560;
+const H = 300;
+const TAU = Math.PI * 2;
+const INK = '#16120e';
+/** The horizon. */
+const HZ = 132;
+/** The sun, just over the horizon behind the black-and-white cow's back. */
+const SUN: [number, number] = [168, 124];
+/** The churn: its axis, its foot on the grass and its lid's top. */
+const CHURN = { x: 300, foot: 292, lid: 186 };
+/** The pizza on the lid: its centre, its width, how squashed (the eye's height), its crust's thickness. */
+const PIZ = { x: 300, y: 182, w: 158, sq: 0.36, t: 10 };
+/** The gap: the front slice's middle angle (down the screen: towards us) and its half width. */
+const GAP = { a: Math.PI / 2 + 0.12, half: Math.PI / 8 };
+/** How high the slice hovers over its gap in the still. */
+const LIFT = 76;
+/** The slice drawn a little bigger than its gap (it reads at a row's size). */
+const SL_K = 1.22;
+
+/** The one light: the low sun behind the cows. */
+const L = keyLight({ x: SUN[0], y: SUN[1], col: '#ffb24c', reach: 330, dark: '#0c1826', fill: '#56708e', hot: '#fff6dc', rimCol: '#ffe2a2' });
+
+// ——— noise ———
+
+function hash(i: number, j: number): number {
+  let n = Math.imul(i, 374761393) + Math.imul(j, 668265263);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+function vnoise(x: number, y: number): number {
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  const fx = x - i;
+  const fy = y - j;
+  const u = fx * fx * (3 - 2 * fx);
+  const v = fy * fy * (3 - 2 * fy);
+  const a = hash(i, j);
+  const b = hash(i + 1, j);
+  const c = hash(i, j + 1);
+  const d = hash(i + 1, j + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+
+function fbm(x: number, y: number, oct = 4): number {
+  let s = 0;
+  let a = 0.5;
+  let f = 1;
+  for (let o = 0; o < oct; o++) {
+    s += a * vnoise(x * f, y * f);
+    f *= 2.03;
+    a *= 0.5;
+  }
+  return s / (1 - 0.5 ** oct);
+}
+
+const sat = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
+const smooth = (a: number, b: number, x: number): number => {
+  const t = sat((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+
+type RGB = [number, number, number];
+const hex = (h: string): RGB => {
+  const n = parseInt(h.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+// ——— the round masses: a smooth union of ellipses and tapered capsules, inflated and lit pixel by pixel ———
+
+/** An ellipse (centre, radii, turn) or a tapered capsule (two ends, their radii). */
+type Prim = { e: [number, number, number, number, number] } | { c: [number, number, number, number, number, number] };
+
+function primSdf(p: Prim, x: number, y: number): number {
+  if ('e' in p) {
+    const [cx, cy, rx, ry, rot] = p.e;
+    const c = Math.cos(rot);
+    const s = Math.sin(rot);
+    const px = c * (x - cx) + s * (y - cy);
+    const py = -s * (x - cx) + c * (y - cy);
+    const q = Math.hypot(px / rx, py / ry);
+    const g = Math.hypot(px / (rx * rx), py / (ry * ry));
+    return g > 1e-6 ? ((q - 1) * q) / g : -Math.min(rx, ry);
+  }
+  const [ax, ay, bx, by, ra, rb] = p.c;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const t = sat(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1));
+  return Math.hypot(x - ax - dx * t, y - ay - dy * t) - (ra + (rb - ra) * t);
+}
+
+function smin(a: number, b: number, k: number): number {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - (h * h * k) / 4;
+}
+
+interface Part {
+  prims: Prim[];
+  /** How softly the masses melt together (units). */
+  k?: number;
+  /** How far in the form rounds over (units): a leg's radius, a body's. */
+  R: number;
+  /** Its colour at a point (the hide's patches, a muzzle's pink). */
+  col: (x: number, y: number) => RGB;
+  /** The ink line's width (units), the backlit fuzz outside its sunward edge (units), the sun through it (ears). */
+  ink?: number;
+  fur?: number;
+  glow?: number;
+  /** Darker (a far leg in the body's shade): 0 … 1. */
+  dim?: number;
+  /** The sun's rim on it (0…1+), default 1. */
+  rim?: number;
+}
+
+const SKY_FILL = hex('#c4d2ea');
+const GROUND_FILL = hex('#9aa65a');
+const SUN_C = hex('#ffbe62');
+const RIM_C = hex('#ffe6b0');
+const INK_C = hex(INK);
+
+/** A mass's height out of the picture (units): an ellipsoid over an ellipse, a round tube over a capsule; 0 outside. */
+function primH(p: Prim, x: number, y: number): number {
+  if ('e' in p) {
+    const [cx, cy, rx, ry, rot] = p.e;
+    const c = Math.cos(rot);
+    const s = Math.sin(rot);
+    const px = (c * (x - cx) + s * (y - cy)) / rx;
+    const py = (-s * (x - cx) + c * (y - cy)) / ry;
+    const q = 1 - px * px - py * py;
+    return q > 0 ? Math.sqrt(q) * Math.min(rx, ry) : 0;
+  }
+  const [ax, ay, bx, by, ra, rb] = p.c;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const t = sat(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1));
+  const r = ra + (rb - ra) * t;
+  const q = r * r - (x - ax - dx * t) ** 2 - (y - ay - dy * t) ** 2;
+  return q > 0 ? Math.sqrt(q) : 0;
+}
+
+/** A part's height: its masses' heights melted together (a smooth maximum), so the joins round over. */
+function partH(pt: Part, x: number, y: number): number {
+  let h = 0;
+  const k = (pt.k ?? 6) * 0.8;
+  for (const p of pt.prims) h = -smin(-h, -primH(p, x, y), k);
+  return h;
+}
+
+/** A part's signed distance (units; negative inside). */
+function partSdf(pt: Part, x: number, y: number): number {
+  let d = 1e9;
+  const k = pt.k ?? 6;
+  for (const p of pt.prims) d = smin(d, primSdf(p, x, y), k);
+  return d;
+}
+
+/** Paint a part pixel by pixel in the context's own scale: its form rounded from its outline, lit from the sun behind
+ *  (a wrap on the sunward edges, a rim, a fuzz of backlit hair outside them), the sky on its top and the grass's green
+ *  on its underside, an ink line round it that turns gold where the sun catches it. */
+function paintPart(ctx: Ctx, pt: Part): void {
+  const m = ctx.getTransform();
+  const k = Math.hypot(m.a, m.b) || 1;
+  let x0 = 1e9;
+  let y0 = 1e9;
+  let x1 = -1e9;
+  let y1 = -1e9;
+  for (const p of pt.prims) {
+    if ('e' in p) {
+      const r = Math.max(p.e[2], p.e[3]);
+      x0 = Math.min(x0, p.e[0] - r);
+      x1 = Math.max(x1, p.e[0] + r);
+      y0 = Math.min(y0, p.e[1] - r);
+      y1 = Math.max(y1, p.e[1] + r);
+    } else {
+      const r = Math.max(p.c[4], p.c[5]);
+      x0 = Math.min(x0, p.c[0] - r, p.c[2] - r);
+      x1 = Math.max(x1, p.c[0] + r, p.c[2] + r);
+      y0 = Math.min(y0, p.c[1] - r, p.c[3] - r);
+      y1 = Math.max(y1, p.c[1] + r, p.c[3] + r);
+    }
+  }
+  const pad = (pt.fur ?? 0) + 3;
+  const I0 = Math.floor(m.e + (x0 - pad) * k);
+  const J0 = Math.floor(m.f + (y0 - pad) * k);
+  const Wp = Math.ceil((x1 - x0 + pad * 2) * k) + 2;
+  const Hp = Math.ceil((y1 - y0 + pad * 2) * k) + 2;
+  const [cv, cx] = makeCanvas(Wp, Hp);
+  const img = cx.createImageData(Wp, Hp);
+  const d = img.data;
+  // (the sun's light through the hair and along the rim, laid on with 'lighter' so it outshines the sky behind)
+  const [gv, gc] = makeCanvas(Wp, Hp);
+  const gimg = gc.createImageData(Wp, Hp);
+  const gd = gimg.data;
+  const R = pt.R;
+  const e = 0.6;
+  const fur = pt.fur ?? 0;
+  const ink = pt.ink ?? 1.1;
+  const dim = pt.dim ?? 0;
+  const rimK = pt.rim ?? 1;
+  const hOf = (sd: number) => {
+    if (sd >= 0) return 0;
+    const t = Math.min(1, -sd / R);
+    return R * Math.sqrt(1 - (1 - t) * (1 - t));
+  };
+  for (let j = 0; j < Hp; j++) {
+    const y = (J0 + j + 0.5 - m.f) / k;
+    for (let i = 0; i < Wp; i++) {
+      const x = (I0 + i + 0.5 - m.e) / k;
+      const sd = partSdf(pt, x, y);
+      if (sd > fur + 1) continue;
+      // the way to the sun across the picture, and how near it is
+      let sx = SUN[0] - x;
+      let sy = SUN[1] - y;
+      const sl = Math.hypot(sx, sy) || 1;
+      sx /= sl;
+      sy /= sl;
+      const near = 0.5 + 0.5 * sat(1 - sl / 420);
+      // the outline's normal (outward), from the distance's slope
+      const gx = partSdf(pt, x + e, y) - partSdf(pt, x - e, y);
+      const gy = partSdf(pt, x, y + e) - partSdf(pt, x, y - e);
+      const gl = Math.hypot(gx, gy) || 1;
+      const ox = gx / gl;
+      const oy = gy / gl;
+      // how much an edge facing (ox, oy) catches the sun low behind everything: its top edges most (the halo over the
+      // backs), the edges turned towards the sun more, its underside not at all
+      const facing = sat(0.55 * sat(-oy * 0.9 + 0.35) + 0.45 * (ox * sx + oy * sy));
+      const p = (j * Wp + i) * 4;
+      if (sd > 0) {
+        // the backlit fuzz outside the sunward edge
+        if (fur <= 0 || facing <= 0.05) continue;
+        const hair = vnoise(x * 1.7 + y * 0.3, y * 1.7 - x * 0.3) * vnoise(x * 0.5, y * 0.5);
+        const a = Math.min(1, (1 - sd / fur) * smooth(0.08, 0.45, facing) * (0.45 + hair * 1.2) * near * 1.4 * rimK);
+        if (a <= 0) continue;
+        gd[p] = RIM_C[0];
+        gd[p + 1] = RIM_C[1];
+        gd[p + 2] = RIM_C[2];
+        gd[p + 3] = Math.min(255, a * 255);
+        continue;
+      }
+      // the rounded form's normal
+      const hc = Math.max(partH(pt, x, y), hOf(sd));
+      const hx = (Math.max(partH(pt, x + e, y), hOf(partSdf(pt, x + e, y))) - Math.max(partH(pt, x - e, y), hOf(partSdf(pt, x - e, y)))) / (2 * e);
+      const hy = (Math.max(partH(pt, x, y + e), hOf(partSdf(pt, x, y + e))) - Math.max(partH(pt, x, y - e), hOf(partSdf(pt, x, y - e)))) / (2 * e);
+      let nx = -hx;
+      let ny = -hy;
+      let nz = 1;
+      const nl = Math.hypot(nx, ny, nz);
+      nx /= nl;
+      ny /= nl;
+      nz /= nl;
+      const A = pt.col(x, y);
+      // fur: a fine grain along the hair, a little darker in the hollows
+      const grain = 0.84 + 0.14 * vnoise(x * 1.6 + y * 0.5, y * 3.2) + 0.12 * vnoise(x * 0.45, y * 2.4) + 0.06 * vnoise(x * 0.3, y * 0.3);
+      const ao = 0.72 + 0.28 * sat(hc / (R * 0.5));
+      // the sky above and the grass below on its shade, a soft light from our side
+      const up = sat(0.68 - 0.6 * ny);
+      const amb = 0.4 + 0.3 * nz;
+      const fr = (GROUND_FILL[0] + (SKY_FILL[0] - GROUND_FILL[0]) * up) / 255;
+      const fg = (GROUND_FILL[1] + (SKY_FILL[1] - GROUND_FILL[1]) * up) / 255;
+      const fb = (GROUND_FILL[2] + (SKY_FILL[2] - GROUND_FILL[2]) * up) / 255;
+      const lum = (A[0] * 0.3 + A[1] * 0.59 + A[2] * 0.11) / 255;
+      // the sun behind: a wrap round the sunward edges and a rim at the silhouette
+      const n2 = Math.hypot(nx, ny) || 1;
+      const ux = nx / n2;
+      const uy = ny / n2;
+      const toward = sat(0.55 * sat(-uy * 0.9 + 0.35) + 0.45 * (ux * sx + uy * sy));
+      const edge = 1 - nz;
+      const wrap = toward * Math.pow(edge, 0.9) * 1.3;
+      const rim = toward * Math.pow(edge, 1.7) * 2.6;
+      // and through it, where it's thin (an ear)
+      const thru = (pt.glow ?? 0) * sat(0.6 + 0.4 * toward);
+      const sun = (wrap * (0.45 + 0.75 * lum) + rim + thru) * near * rimK;
+      // (away from the sun the forms fall into the morning's cool shade)
+      const kk = ao * grain * amb * (0.66 + 0.5 * up) * (0.72 + 0.28 * sat(1 - sl / 380)) * (1 - dim * 0.55);
+      let r = A[0] * fr * kk + SUN_C[0] * sun * (0.45 + 0.55 * (A[0] / 255));
+      let g = A[1] * fg * kk + SUN_C[1] * sun * (0.45 + 0.55 * (A[1] / 255));
+      let b = A[2] * fb * kk + SUN_C[2] * sun * (0.4 + 0.5 * (A[2] / 255));
+      // the ink line, gold where the sun catches the edge
+      const il = smooth(ink, ink * 0.25, -sd);
+      if (il > 0) {
+        const gold = sat(facing * 1.5) * near * rimK;
+        const ir = INK_C[0] + (RIM_C[0] - INK_C[0]) * gold;
+        const ig = INK_C[1] + (RIM_C[1] - INK_C[1]) * gold;
+        const ib = INK_C[2] + (RIM_C[2] - INK_C[2]) * gold;
+        r += (ir - r) * il * 0.9;
+        g += (ig - g) * il * 0.9;
+        b += (ib - b) * il * 0.9;
+      }
+      d[p] = r > 255 ? 255 : r;
+      d[p + 1] = g > 255 ? 255 : g;
+      d[p + 2] = b > 255 ? 255 : b;
+      d[p + 3] = Math.min(255, sat(0.5 - sd * k) * 255);
+      const ga = sat(rim * near * rimK * 0.5);
+      if (ga > 0.01) {
+        gd[p] = RIM_C[0];
+        gd[p + 1] = RIM_C[1];
+        gd[p + 2] = RIM_C[2];
+        gd[p + 3] = ga * 255;
+      }
+    }
+  }
+  cx.putImageData(img, 0, 0);
+  gc.putImageData(gimg, 0, 0);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(cv, I0, J0);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.drawImage(gv, I0, J0);
+  ctx.restore();
+  cv.width = cv.height = 0;
+  gv.width = gv.height = 0;
+}
+
+// ——— the meadow ———
+
+/** The morning sky: a clear blue high up, warming through peach to gold at the horizon, a few long lit stratus. */
+function sky(ctx: Ctx): void {
+  const g = ctx.createLinearGradient(0, 0, 0, HZ);
+  g.addColorStop(0, '#4c6a9e');
+  g.addColorStop(0.45, '#9a9cba');
+  g.addColorStop(0.75, '#f0b890');
+  g.addColorStop(1, '#ffdca0');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, HZ + 2);
+  // long morning stratus, their undersides lit by the sun below them
+  for (let i = 0; i < 7; i++) {
+    const y = 18 + i * 12 + hash(i, 1) * 8;
+    const x = hash(i, 2) * W;
+    const w = 120 + hash(i, 3) * 160;
+    const h = 3 + hash(i, 4) * 4;
+    const dist = Math.abs(x - SUN[0]) / W;
+    ctx.fillStyle = rgba(mix('#7a7ca8', '#a88aa0', i / 7), 0.55);
+    ctx.beginPath();
+    ctx.ellipse(x, y, w / 2, h, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = rgba('#ffd0a0', 0.55 * (1 - dist));
+    ctx.beginPath();
+    ctx.ellipse(x, y + h * 0.6, w / 2 - 6, h * 0.45, 0, 0, TAU);
+    ctx.fill();
+  }
+  // the sun's halo over the horizon (its disc behind the cow)
+  glowAt(ctx, SUN[0], SUN[1] + 6, 260, '#ffb060', 0.35);
+  glowAt(ctx, SUN[0], SUN[1] + 6, 110, '#ffd890', 0.55);
+  glowAt(ctx, SUN[0], SUN[1] + 6, 40, '#fff8e0', 0.9);
+  ctx.fillStyle = '#fffbea';
+  ctx.beginPath();
+  ctx.arc(SUN[0], SUN[1] + 6, 15, 0, TAU);
+  ctx.fill();
+  // rays fanning up from it
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 14; i++) {
+    const a = -Math.PI + 0.12 + (i / 13) * (Math.PI - 0.24) + (hash(i, 9) - 0.5) * 0.08;
+    const len = 150 + hash(i, 8) * 140;
+    const wd = 0.03 + hash(i, 7) * 0.03;
+    const gr = ctx.createRadialGradient(SUN[0], SUN[1] + 6, 10, SUN[0], SUN[1] + 6, len);
+    gr.addColorStop(0, rgba('#ffd8a0', 0.08));
+    gr.addColorStop(1, rgba('#ffd8a0', 0));
+    ctx.fillStyle = gr;
+    ctx.beginPath();
+    ctx.moveTo(SUN[0], SUN[1] + 6);
+    ctx.arc(SUN[0], SUN[1] + 6, len, a - wd, a + wd);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** A Lombardy poplar on the horizon: a tall narrow flame of leaves, dark against the dawn, a gold edge on its sun side. */
+function poplar(ctx: Ctx, x: number, h: number, w: number, haze: number): void {
+  const base = HZ + 1;
+  ctx.beginPath();
+  ctx.moveTo(x, base - h);
+  ctx.bezierCurveTo(x + w * 0.7, base - h * 0.7, x + w * 0.55, base - h * 0.2, x + w * 0.2, base);
+  ctx.lineTo(x - w * 0.2, base);
+  ctx.bezierCurveTo(x - w * 0.55, base - h * 0.2, x - w * 0.7, base - h * 0.7, x, base - h);
+  ctx.closePath();
+  ctx.fillStyle = mix('#24343a', '#c8a088', haze);
+  ctx.fill();
+  const side = x < SUN[0] ? 1 : -1;
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = rgba('#ffcf8a', 0.5 * (1 - haze * 0.5));
+  for (let i = 0; i < 9; i++) {
+    const yy = base - h * (0.1 + i * 0.1);
+    ctx.beginPath();
+    ctx.ellipse(x + side * w * 0.45, yy, w * 0.18, h * 0.04, 0, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** A polder windmill far off on the right, in the haze: its tower, cap and sails. */
+function windmill(ctx: Ctx, x: number, s: number): void {
+  const base = HZ + 1;
+  const col = '#7a6c80';
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(x - 8 * s, base);
+  ctx.lineTo(x - 5 * s, base - 26 * s);
+  ctx.lineTo(x + 5 * s, base - 26 * s);
+  ctx.lineTo(x + 8 * s, base);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x - 6 * s, base - 26 * s);
+  ctx.quadraticCurveTo(x, base - 34 * s, x + 6 * s, base - 26 * s);
+  ctx.fill();
+  const hx = x - 1 * s;
+  const hy = base - 28 * s;
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 1.4 * s;
+  for (let i = 0; i < 4; i++) {
+    const a = 0.5 + (i * Math.PI) / 2;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.lineTo(hx + Math.cos(a) * 22 * s, hy + Math.sin(a) * 22 * s);
+    ctx.stroke();
+    ctx.fillStyle = rgba(col, 0.6);
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(a);
+    ctx.fillRect(6 * s, 0, 15 * s, 4 * s);
+    ctx.restore();
+  }
+}
+
+/** The horizon: poplars in a row along a dyke, a farm's roofs, the windmill; all in the dawn haze. */
+function horizon(ctx: Ctx): void {
+  // the far dyke's line and the land
+  ctx.fillStyle = '#6a7462';
+  ctx.fillRect(0, HZ - 2, W, 6);
+  for (let i = 0; i < 26; i++) {
+    const x = 6 + i * 22 + hash(i, 21) * 10;
+    if (Math.abs(x - SUN[0]) < 26) continue;
+    const near = Math.abs(x - SUN[0]) / W;
+    poplar(ctx, x, 26 + hash(i, 22) * 22, 7 + hash(i, 23) * 4, 0.35 + 0.4 * (1 - near) * 0.6);
+  }
+  // a farm under the poplars on the left
+  ctx.fillStyle = '#4a4650';
+  ctx.beginPath();
+  ctx.moveTo(40, HZ);
+  ctx.lineTo(48, HZ - 12);
+  ctx.lineTo(70, HZ - 12);
+  ctx.lineTo(78, HZ);
+  ctx.fill();
+  windmill(ctx, 512, 1);
+  // the mist lying along the land
+  const g = ctx.createLinearGradient(0, HZ - 22, 0, HZ + 14);
+  g.addColorStop(0, rgba('#ffd8b0', 0));
+  g.addColorStop(0.6, rgba('#ffe0c0', 0.55));
+  g.addColorStop(1, rgba('#f0d0b8', 0.2));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, HZ - 22, W, 36);
+}
+
+/** The meadow: the ditch shining across the middle distance, then grass in perspective, backlit, each tuft's blades
+ *  dark with gold tips, dew glinting, the cows' and the churn's long shadows running towards us. */
+function meadow(ctx: Ctx): void {
+  // the ground's base: a deep green, the haze near the horizon
+  const g = ctx.createLinearGradient(0, HZ, 0, H);
+  g.addColorStop(0, '#8a9a6a');
+  g.addColorStop(0.12, '#5a7040');
+  g.addColorStop(0.4, '#3a5a2a');
+  g.addColorStop(1, '#22401e');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, HZ + 2, W, H - HZ);
+  // the ditch: a straight band of water, the sky's gold in it, reeds on its banks
+  const dy = HZ + 10;
+  const dg = ctx.createLinearGradient(0, 0, W, 0);
+  dg.addColorStop(0, '#e8a878');
+  dg.addColorStop(SUN[0] / W, '#ffe8b8');
+  dg.addColorStop(0.45, '#a88a80');
+  dg.addColorStop(0.62, '#8a8090');
+  dg.addColorStop(1, '#8a90a8');
+  ctx.fillStyle = dg;
+  ctx.beginPath();
+  ctx.moveTo(0, dy);
+  ctx.lineTo(W, dy - 2);
+  ctx.lineTo(W, dy + 3);
+  ctx.lineTo(0, dy + 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = rgba('#2a3a22', 0.85);
+  for (let x = 0; x < W; x += 3) {
+    const h = 2 + hash(x, 31) * 5;
+    ctx.fillRect(x, dy - 1 - h, 1, h);
+  }
+  // the grass in rows, far to near: a tuft of blades a step, the rows bigger nearer
+  for (let row = 0; row < 46; row++) {
+    const t = row / 45;
+    const y = HZ + 16 + (H - HZ - 4) * t * t * 0.95 + t * 8;
+    const s = 0.4 + t * 2.6;
+    const step = 5 + s * 3;
+    for (let x = -10 + hash(row, 1) * step; x < W + 10; x += step * (0.7 + hash(row, Math.floor(x)) * 0.6)) {
+      const n = 3 + Math.floor(hash(Math.floor(x), row) * 3);
+      for (let b = 0; b < n; b++) {
+        const bx = x + (hash(b, Math.floor(x) + row) - 0.5) * step;
+        const bh = (4 + hash(b * 7, row + Math.floor(x)) * 5) * s;
+        const lean = (hash(b * 3, row * 5 + Math.floor(x)) - 0.5) * bh * 0.6;
+        const sunward = bx < SUN[0] + 60 ? 1 : 0.6;
+        ctx.strokeStyle = mix('#1e3418', '#4a6a2a', hash(b, row * 13 + Math.floor(x)));
+        ctx.lineWidth = 0.5 + s * 0.35;
+        ctx.beginPath();
+        ctx.moveTo(bx, y);
+        ctx.quadraticCurveTo(bx + lean * 0.3, y - bh * 0.6, bx + lean, y - bh);
+        ctx.stroke();
+        // the blade's tip lit from behind
+        ctx.strokeStyle = rgba('#ffd890', (0.35 + 0.4 * (1 - t)) * sunward);
+        ctx.lineWidth = 0.4 + s * 0.2;
+        ctx.beginPath();
+        ctx.moveTo(bx + lean * 0.75, y - bh * 0.75);
+        ctx.lineTo(bx + lean, y - bh);
+        ctx.stroke();
+      }
+    }
+  }
+  // dew: glints on the near grass
+  for (let i = 0; i < 70; i++) {
+    const x = hash(i, 41) * W;
+    const y = HZ + 40 + hash(i, 42) * (H - HZ - 40);
+    ctx.fillStyle = rgba('#fff4d0', 0.4 + hash(i, 43) * 0.5);
+    ctx.fillRect(x, y, 1.2, 1.2);
+  }
+}
+
+/** A long shadow on the grass towards us from a foot at (x, y): the sun behind, so it runs down and to the right. */
+function longShadow(ctx: Ctx, x: number, y: number, w: number, len: number, a: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.transform(1, 0, 0.42, 1, 0, 0);
+  const g = ctx.createLinearGradient(0, 0, 0, len);
+  g.addColorStop(0, rgba('#0a1a10', a));
+  g.addColorStop(1, rgba('#0a1a10', 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(0, len * 0.45, w / 2, len * 0.55, 0, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+function world(ctx: Ctx): void {
+  sky(ctx);
+  horizon(ctx);
+  meadow(ctx);
+  // the near meadow in the cows' and the dyke's shade: the sun is behind everything, so the grass towards us is dark
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  const sh = ctx.createLinearGradient(0, HZ + 30, 0, H);
+  sh.addColorStop(0, '#ffffff');
+  sh.addColorStop(1, '#5a6a88');
+  ctx.fillStyle = sh;
+  ctx.fillRect(0, HZ + 30, W, H - HZ - 30);
+  ctx.restore();
+  L.surround(ctx, 0.8);
+  // the cows' and the churn's long shadows, towards us
+  longShadow(ctx, 118, 252, 220, 70, 0.72);
+  longShadow(ctx, 460, 252, 220, 70, 0.66);
+  longShadow(ctx, CHURN.x, CHURN.foot - 2, 80, 26, 0.6);
+  // the sun's light along the grass towards it
+  L.pool(ctx, SUN[0] + 20, HZ + 18, 260, 18, 0.35);
+}
+
+// ——— the cows ———
+
+const HOL_W = hex('#f2ece4');
+const HOL_B = hex('#2a2626');
+const PINK = hex('#f0a0a0');
+const BROWN = hex('#b8682e');
+const BROWN_L = hex('#e8b880');
+const HOOF = hex('#3a2a22');
+const HORN = hex('#f0e2c0');
+
+/** The Holstein's patches: big rounded black islands on white. */
+const holstein = (x: number, y: number): RGB => {
+  const n = fbm(x * 0.022 + 3.1, y * 0.026 + 1.7, 3) + 0.25 * vnoise(x * 0.08, y * 0.08);
+  const t = smooth(0.6, 0.625, n);
+  return [HOL_W[0] + (HOL_B[0] - HOL_W[0]) * t, HOL_W[1] + (HOL_B[1] - HOL_W[1]) * t, HOL_W[2] + (HOL_B[2] - HOL_W[2]) * t];
+};
+
+/** The brown cow's hide: a warm chestnut, paler on her belly and inside her legs. */
+const brown = (x: number, y: number): RGB => {
+  const t = smooth(150, 190, y) * 0.5 + 0.1 * fbm(x * 0.05, y * 0.05, 2);
+  // a darker saddle over her back and rump, mottled
+  const dk = 0.3 * smooth(140, 100, y) * (0.6 + 0.4 * fbm(x * 0.03, y * 0.03, 2)) + 0.18 * smooth(0.55, 0.75, fbm(x * 0.04 + 7, y * 0.04, 3));
+  const c = (i: number) => (BROWN[i] + (BROWN_L[i] - BROWN[i]) * t) * (1 - dk);
+  return [c(0), c(1), c(2)];
+};
+
+const flat = (c: RGB) => (): RGB => c;
+
+/** A leg from its top to its hoof: a round tapered capsule, its knee, and the hoof. */
+function leg(top: [number, number], foot: [number, number], r0: number, r1: number, col: (x: number, y: number) => RGB, dim = 0): Part[] {
+  const kx = (top[0] + foot[0]) / 2;
+  const ky = top[1] + (foot[1] - top[1]) * 0.55;
+  return [
+    { prims: [{ c: [top[0], top[1], kx, ky, r0, r1 * 1.15] }, { c: [kx, ky, foot[0], foot[1] - 7, r1 * 1.15, r1] }, { e: [kx, ky, r1 * 1.3, r1 * 1.1, 0] }], k: 5, R: r1 * 1.2, col, dim, fur: 1.6 },
+    { prims: [{ e: [foot[0], foot[1] - 4, r1 * 1.05, 5, 0] }], R: 4, col: flat(HOOF), dim, ink: 0.9 },
+  ];
+}
+
+/** The black-and-white cow, side-on facing right, her head lowered towards the pizza and turned to us. */
+function holsteinCow(ctx: Ctx): void {
+  const G = 256;
+  // far legs first, in the body's shade
+  for (const p of [...leg([86, 176], [96, G - 2], 15, 9, holstein, 0.5), ...leg([170, 178], [178, G - 2], 14, 9, holstein, 0.5)]) paintPart(ctx, p);
+  // the tail, hanging off the rump with its tuft
+  paintPart(ctx, { prims: [{ c: [18, 120, 8, 168, 4, 3] }, { c: [8, 168, 12, 206, 3, 2.5] }], R: 3, col: holstein, fur: 1 });
+  paintPart(ctx, { prims: [{ e: [12, 214, 6, 11, 0.1] }], R: 5, col: flat(HOL_B), fur: 2.5 });
+  // the body: rump, barrel, chest and belly as one round mass
+  paintPart(ctx, {
+    prims: [{ e: [52, 142, 44, 40, -0.1] }, { e: [112, 150, 82, 40, 0] }, { e: [168, 152, 44, 42, 0.15] }, { e: [112, 170, 72, 30, 0] }, { e: [58, 114, 20, 12, 0] }, { e: [160, 116, 24, 12, 0.1] }, { c: [180, 136, 222, 162, 32, 25] }, { e: [206, 182, 14, 20, 0.2] }],
+    k: 22,
+    R: 14,
+    col: holstein,
+    fur: 4.6,
+    ink: 1.3,
+  });
+  // the udder, pink, between the hind legs
+  paintPart(ctx, { prims: [{ e: [78, 194, 17, 11, 0] }, { c: [70, 198, 70, 207, 3, 2.5] }, { c: [86, 198, 87, 207, 3, 2.5] }], k: 4, R: 9, col: flat(PINK), fur: 0 });
+  // near legs
+  for (const p of [...leg([62, 168], [58, G + 4], 18, 10, holstein), ...leg([182, 170], [196, G + 6], 16, 10, holstein)]) paintPart(ctx, p);
+}
+
+/** Her head, turned three-quarters to us, lowered, looking at the slice. */
+function holsteinHead(ctx: Ctx): void {
+  const H0: [number, number] = [232, 160];
+  // ears out to the sides, the sun glowing through them
+  paintPart(ctx, { prims: [{ e: [H0[0] - 32, H0[1] - 18, 16, 8, -0.35] }], R: 6, col: flat(HOL_B), glow: 0.8, fur: 1.6 });
+  paintPart(ctx, { prims: [{ e: [H0[0] + 32, H0[1] - 18, 15, 7.5, 0.35] }], R: 6, col: flat(HOL_W), glow: 0.5, fur: 1.4 });
+  paintPart(ctx, { prims: [{ e: [H0[0] - 33, H0[1] - 18, 9, 4, -0.35] }], R: 3, col: flat(PINK), glow: 0.7, ink: 0.4 });
+  paintPart(ctx, { prims: [{ e: [H0[0] + 31, H0[1] - 18, 8.5, 3.8, 0.35] }], R: 3, col: flat(PINK), glow: 0.5, ink: 0.4 });
+  // short horns
+  paintPart(ctx, { prims: [{ c: [H0[0] - 14, H0[1] - 26, H0[0] - 20, H0[1] - 40, 4, 2] }], R: 3, col: flat(HORN), ink: 0.8 });
+  paintPart(ctx, { prims: [{ c: [H0[0] + 14, H0[1] - 26, H0[0] + 19, H0[1] - 40, 4, 2] }], R: 3, col: flat(HORN), ink: 0.8 });
+  // the head: a broad brow, narrowing to the muzzle
+  paintPart(ctx, {
+    prims: [{ e: [H0[0], H0[1] - 8, 26, 24, 0] }, { e: [H0[0], H0[1] + 10, 21, 22, 0] }],
+    k: 12,
+    R: 20,
+    col: (x, y) => (Math.abs(x - H0[0]) < 8 - (y - H0[1] + 30) * 0.12 && y < H0[1] + 16 ? HOL_W : x < H0[0] ? HOL_B : holstein(x, y)),
+    fur: 2,
+  });
+  // the muzzle, pink and round
+  paintPart(ctx, { prims: [{ e: [H0[0], H0[1] + 28, 24, 16, 0] }], R: 12, col: flat(PINK) });
+  face(ctx, H0[0], H0[1], 0.25, 0.6, false);
+}
+
+/** A cow's eyes, nostrils and mouth on her head at (x, y): eyes looking (lx, ly); `moo` shuts them happily and opens
+ *  the mouth wide. */
+function face(ctx: Ctx, x: number, y: number, lx: number, ly: number, moo: boolean): void {
+  // nostrils
+  ctx.fillStyle = '#7a3a40';
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(x + s * 9, y + 26, 3.6, 2.4, s * 0.4, 0, TAU);
+    ctx.fill();
+  }
+  if (!moo) {
+    // a smile
+    ctx.strokeStyle = '#6a2a30';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(x, y + 30, 9, 0.25 * Math.PI, 0.75 * Math.PI);
+    ctx.stroke();
+    // eyes: big whites, dark irises looking at the slice, a sparkle each
+    for (const s of [-1, 1]) {
+      const ex = x + s * 11;
+      const ey = y - 6;
+      ctx.fillStyle = '#fbf6ee';
+      ctx.beginPath();
+      ctx.ellipse(ex, ey, 6.5, 7.5, 0, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#2a1a12';
+      ctx.beginPath();
+      ctx.ellipse(ex + lx * 3, ey + ly * 3, 4.2, 5, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex + lx * 3 - 1.4, ey + ly * 3 - 2, 1.5, 0, TAU);
+      ctx.fill();
+      // lashes
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 3; i++) {
+        const a = -Math.PI / 2 + s * (0.3 + i * 0.3);
+        ctx.beginPath();
+        ctx.moveTo(ex + Math.cos(a) * 6.5, ey + Math.sin(a) * 7.5);
+        ctx.lineTo(ex + Math.cos(a) * 9.5, ey + Math.sin(a) * 10.5);
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+/** The brown cow, side-on facing left, her head thrown back to moo. */
+function brownCow(ctx: Ctx): void {
+  const G = 256;
+  for (const p of [...leg([476, 176], [470, G - 2], 15, 9, brown, 0.5), ...leg([396, 178], [386, G - 2], 14, 9, brown, 0.5)]) paintPart(ctx, p);
+  paintPart(ctx, { prims: [{ c: [546, 120, 556, 170, 4, 3] }, { c: [556, 170, 552, 206, 3, 2.5] }], R: 3, col: brown, fur: 1 });
+  paintPart(ctx, { prims: [{ e: [552, 214, 6, 11, -0.1] }], R: 5, col: flat(hex('#4a2410')), fur: 2.5 });
+  paintPart(ctx, {
+    prims: [{ e: [510, 142, 44, 40, 0.1] }, { e: [452, 150, 82, 40, 0] }, { e: [396, 152, 44, 42, -0.15] }, { e: [452, 170, 72, 30, 0] }, { e: [504, 114, 20, 12, 0] }, { e: [404, 116, 24, 12, -0.1] }, { c: [404, 140, 384, 104, 33, 26] }, { e: [400, 170, 14, 18, -0.2] }],
+    k: 22,
+    R: 14,
+    col: brown,
+    fur: 4.6,
+    ink: 1.3,
+  });
+  for (const p of [...leg([502, 168], [506, G + 4], 18, 10, brown), ...leg([382, 170], [372, G + 6], 16, 10, brown)]) paintPart(ctx, p);
+}
+
+/** The brown cow's head: its centre and its tilt (thrown back to the left). */
+const BH: [number, number] = [386, 82];
+const BROT = 0.2;
+/** Her open mouth (the moo's rings roll out of it). */
+const MOUTH: [number, number] = [BH[0] - 36 * Math.sin(BROT), BH[1] + 36 * Math.cos(BROT)];
+
+/** The moo's rings rolling out of her mouth at progress t (0…1 each), up and to the left. */
+function mooRings(ctx: Ctx, ts: number[], a = 1): void {
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const t of ts) {
+    if (t <= 0 || t >= 1) continue;
+    ctx.strokeStyle = rgba('#fff0d0', 0.8 * a * (1 - t));
+    ctx.lineWidth = 3 * (1 - t) + 0.8;
+    ctx.beginPath();
+    ctx.arc(MOUTH[0] + 10, MOUTH[1] - 4, 20 + t * 54, -Math.PI * 0.32, Math.PI * 0.12);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Her head, thrown back, eyes shut, mouth wide: MOO. */
+function brownHead(ctx: Ctx): void {
+  const H0 = BH;
+  const rot = BROT;
+  const at = (dx: number, dy: number): [number, number] => [H0[0] + dx * Math.cos(rot) - dy * Math.sin(rot), H0[1] + dx * Math.sin(rot) + dy * Math.cos(rot)];
+  const [e1x, e1y] = at(-30, -14);
+  const [e2x, e2y] = at(30, -14);
+  paintPart(ctx, { prims: [{ e: [e1x, e1y, 16, 8, rot - 0.4] }], R: 6, col: brown, glow: 0.9, fur: 1.6 });
+  paintPart(ctx, { prims: [{ e: [e2x, e2y, 15, 7.5, rot + 0.4] }], R: 6, col: brown, glow: 0.6, fur: 1.4 });
+  const [h1x, h1y] = at(-14, -24);
+  const [h1tx, h1ty] = at(-22, -38);
+  const [h2x, h2y] = at(14, -24);
+  const [h2tx, h2ty] = at(20, -38);
+  paintPart(ctx, { prims: [{ c: [h1x, h1y, h1tx, h1ty, 4, 2] }], R: 3, col: flat(HORN), ink: 0.8 });
+  paintPart(ctx, { prims: [{ c: [h2x, h2y, h2tx, h2ty, 4, 2] }], R: 3, col: flat(HORN), ink: 0.8 });
+  const [b1x, b1y] = at(0, -6);
+  const [b2x, b2y] = at(0, 10);
+  paintPart(ctx, {
+    prims: [{ e: [b1x, b1y, 26, 24, rot] }, { e: [b2x, b2y, 21, 22, rot] }],
+    k: 12,
+    R: 20,
+    col: (x, y) => {
+      // a white blaze down her face
+      const lx = (x - H0[0]) * Math.cos(-rot) - (y - H0[1]) * Math.sin(-rot);
+      const ly = (x - H0[0]) * Math.sin(-rot) + (y - H0[1]) * Math.cos(-rot);
+      return Math.abs(lx) < 4.5 + (ly + 26) * 0.12 && ly > -26 && ly < 16 ? HOL_W : brown(x, y + 60);
+    },
+    fur: 2,
+  });
+  const [mx, my] = at(0, 28);
+  paintPart(ctx, { prims: [{ e: [mx, my, 24, 17, rot] }], R: 12, col: flat(hex('#e8a090')) });
+  // mouth wide open: a dark oval with a pink tongue, on the muzzle's lower half
+  const [ox, oy] = at(0, 34);
+  ctx.save();
+  ctx.translate(ox, oy);
+  ctx.rotate(rot);
+  ctx.fillStyle = '#3a0e14';
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 13, 9, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+  ctx.fillStyle = '#e86a7a';
+  ctx.beginPath();
+  ctx.ellipse(0, 6, 8, 4, 0, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+  // nostrils, high on the muzzle
+  for (const s of [-1, 1]) {
+    const [nx, ny] = at(s * 10, 20);
+    ctx.fillStyle = '#7a3a40';
+    ctx.beginPath();
+    ctx.ellipse(nx, ny, 3.4, 2.2, rot + s * 0.4, 0, TAU);
+    ctx.fill();
+  }
+  // eyes shut happily: curved lids with lashes
+  for (const s of [-1, 1]) {
+    const [ex, ey] = at(s * 11, -6);
+    ctx.save();
+    ctx.translate(ex, ey);
+    ctx.rotate(rot);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, -2, 6, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 3; i++) {
+      const a = 0.25 * Math.PI + i * 0.25 * Math.PI;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 6, -2 + Math.sin(a) * 6);
+      ctx.lineTo(Math.cos(a) * 9, -2 + Math.sin(a) * 9);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // her breath in the cold morning air, backlit
+  const [bx, by] = at(4, 42);
+  for (let i = 0; i < 6; i++) glowAt(ctx, bx + 12 + i * 9, by - 4 - i * 7, 9 + i * 3, '#ffe8c8', 0.26 - i * 0.03);
+}
+
+/** Where the cows' hooves meet the grass: a firm contact under each. */
+const HOOVES: [number, number, number][] = [[96, 254, 0.7], [178, 254, 0.7], [58, 260, 1], [196, 262, 1], [470, 254, 0.7], [386, 254, 0.7], [506, 260, 1], [372, 262, 1]];
+
+function cows(ctx: Ctx): void {
+  for (const [x, y, a] of HOOVES) L.contact(ctx, x + 2, y, 15, 4, 0.8 * a);
+  holsteinCow(ctx);
+  brownCow(ctx);
+  holsteinHead(ctx);
+  brownHead(ctx);
+}
+
+// ——— the churn and the pizza ———
+
+/** The churn's radius at a height above its foot (units): a foot ring, the barrel, the shoulder, the neck, the collar. */
+function churnR(h: number): number {
+  if (h < 4) return 33;
+  if (h < 52) return 31 + Math.sin((h / 52) * Math.PI) * 1.5;
+  if (h < 66) return 31 - ((h - 52) / 14) ** 0.8 * 13;
+  if (h < 78) return 18;
+  if (h < 82) return 21;
+  return 19;
+}
+
+/** The milk churn, galvanised steel, pixel by pixel: a surface of revolution with the sky's blue on its top half, the
+ *  grass's green low down, the sun's hard rim down its left edge, a dented, scuffed barrel, a brass plate, two handles. */
+function churn(ctx: Ctx): void {
+  const m = ctx.getTransform();
+  const k = Math.hypot(m.a, m.b) || 1;
+  const top = CHURN.foot - (CHURN.foot - CHURN.lid);
+  const x0 = CHURN.x - 52;
+  const I0 = Math.floor(m.e + x0 * k);
+  const J0 = Math.floor(m.f + top * k);
+  const Wp = Math.ceil(104 * k);
+  const Hp = Math.ceil((CHURN.foot - top + 2) * k);
+  const [cv, cx] = makeCanvas(Wp, Hp);
+  const img = cx.createImageData(Wp, Hp);
+  const d = img.data;
+  const span = CHURN.foot - CHURN.lid;
+  for (let j = 0; j < Hp; j++) {
+    const y = (J0 + j + 0.5 - m.f) / k;
+    const h = ((CHURN.foot - y) / span) * 86;
+    if (h < 0 || h > 86) continue;
+    const r = churnR(h) * 1.45;
+    const slope = (churnR(h + 1) - churnR(h - 1)) / 2;
+    for (let i = 0; i < Wp; i++) {
+      const x = (I0 + i + 0.5 - m.e) / k;
+      const dx = (x - CHURN.x) / r;
+      if (Math.abs(dx) > 1) continue;
+      const nz0 = Math.sqrt(1 - dx * dx);
+      // the normal: round the axis, tipped up where the profile narrows
+      let nx = dx;
+      let ny = slope * 0.9;
+      let nz = nz0;
+      const nl = Math.hypot(nx, ny, nz);
+      nx /= nl;
+      ny /= nl;
+      nz /= nl;
+      // what it reflects: the sky above (gold towards the sun on the left), the green below
+      const ry = -ny * 2 * nz;
+      const up = ry - 0.15 + nx * 0.0;
+      let cr: number;
+      let cg: number;
+      let cb: number;
+      if (up > 0) {
+        const t = Math.min(1, up * 1.5);
+        cr = 226 + (120 - 226) * t;
+        cg = 200 + (138 - 200) * t;
+        cb = 176 + (178 - 176) * t;
+      } else {
+        const t = Math.min(1, -up * 2);
+        cr = 104 + (54 - 104) * t;
+        cg = 112 + (64 - 112) * t;
+        cb = 108 + (60 - 108) * t;
+      }
+      // brushed, scuffed steel: streaks round the barrel, a dent, grime low down
+      const streak = 0.9 + 0.18 * vnoise(x * 0.2, y * 3);
+      const scuff = 1 - 0.25 * smooth(0.6, 0.8, fbm(x * 0.15, y * 0.15, 3)) - 0.25 * smooth(20, 0, h);
+      const dent = Math.exp(-((x - CHURN.x + 12) ** 2 + (y - (CHURN.foot - 30)) ** 2) / 50) * 0.35;
+      // a dark core band where it turns from the sky, the steel's own contrast
+      const core = 1 - 0.45 * Math.exp(-((dx - 0.5) ** 2) / 0.04);
+      const shade = (0.4 + 0.6 * nz0) * core * streak * scuff * (1 - dent);
+      cr *= shade;
+      cg *= shade;
+      cb *= shade;
+      // the sun's hard rim down its left edge, and a softer one on the right from the sky
+      const rimL = smooth(-0.72, -0.96, dx);
+      const rimR = smooth(0.82, 0.98, dx) * 0.35;
+      cr += 255 * rimL * 0.95 + 180 * rimR;
+      cg += 210 * rimL * 0.95 + 190 * rimR;
+      cb += 140 * rimL * 0.95 + 210 * rimR;
+      // a vertical highlight where the sky's gold catches the front
+      const hl = Math.exp(-((dx + 0.38) ** 2) / 0.004) * 0.85 + Math.exp(-((dx + 0.6) ** 2) / 0.02) * 0.2;
+      cr += 255 * hl;
+      cg += 230 * hl;
+      cb += 190 * hl;
+      // the ribs at the foot ring, the shoulder and the collar
+      const rib = h < 4 || (h > 78 && h < 82) || Math.abs(h - 52) < 1.2 ? 0.75 : 1;
+      const p = (j * Wp + i) * 4;
+      const edge = smooth(1, 0.94, Math.abs(dx));
+      d[p] = Math.min(255, cr * rib);
+      d[p + 1] = Math.min(255, cg * rib);
+      d[p + 2] = Math.min(255, cb * rib);
+      d[p + 3] = 255 * (0.3 + 0.7 * edge);
+      // its ink edge
+      if (Math.abs(dx) > 0.965) {
+        const ink = rimL > 0.5 ? 0.15 : 0.8;
+        d[p] *= 1 - ink;
+        d[p + 1] *= 1 - ink;
+        d[p + 2] *= 1 - ink;
+        d[p + 3] = 255;
+      }
+    }
+  }
+  cx.putImageData(img, 0, 0);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(cv, I0, J0);
+  ctx.restore();
+  cv.width = cv.height = 0;
+  const yAt = (h: number) => CHURN.foot - (h / 86) * span;
+  // the handles: two steel loops either side of the shoulder
+  for (const s of [-1, 1]) {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.ellipse(CHURN.x + s * 37, yAt(58), 11, 9, 0, s < 0 ? Math.PI * 0.5 : -Math.PI * 0.5, s < 0 ? Math.PI * 1.5 : Math.PI * 0.5);
+    ctx.stroke();
+    ctx.strokeStyle = s < 0 ? '#ffe0a8' : '#9aa4b0';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  // the brass plate on the barrel
+  const py = yAt(32);
+  ctx.fillStyle = '#b08840';
+  ctx.beginPath();
+  ctx.ellipse(CHURN.x - 4, py, 15, 9, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = rgba('#fff0c0', 0.7);
+  ctx.beginPath();
+  ctx.ellipse(CHURN.x - 9, py - 3.5, 7, 2, -0.2, 0, TAU);
+  ctx.fill();
+  // milk dribbled down from the neck
+  ctx.fillStyle = rgba('#f8f4ee', 0.85);
+  for (const [dx, len] of [[-12, 18], [7, 12], [14, 26]] as const) {
+    const y0 = yAt(64);
+    ctx.beginPath();
+    ctx.moveTo(CHURN.x + dx - 1.6, y0);
+    ctx.lineTo(CHURN.x + dx + 1.6, y0);
+    ctx.lineTo(CHURN.x + dx + 1.2, y0 + len);
+    ctx.arc(CHURN.x + dx, y0 + len, 1.6, 0, Math.PI);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // its contact on the grass
+  L.contact(ctx, CHURN.x + 4, CHURN.foot, 54, 6, 0.9);
+}
+
+// ——— the pizza ———
+
+/** The pizza's top made once: the kit's relief pepperoni top (its toppings standing off it). */
+function topOf(): HTMLCanvasElement {
+  return reliefTop('pepperoni');
+}
+
+/** The top with the front slice cut out (`keep`) or only the slice (`!keep`). */
+function cutTop(keep: boolean): HTMLCanvasElement {
+  const t = topOf();
+  const S = t.width;
+  const [c, x] = makeCanvas(S, S);
+  x.drawImage(t, 0, 0);
+  x.globalCompositeOperation = keep ? 'destination-out' : 'destination-in';
+  x.beginPath();
+  x.moveTo(S / 2, S / 2);
+  x.arc(S / 2, S / 2, S, GAP.a - GAP.half, GAP.a + GAP.half);
+  x.closePath();
+  x.fill();
+  return c;
+}
+
+const RX = PIZ.w * 0.47;
+const RY = PIZ.w * PIZ.sq * 0.47;
+/** A point on the pizza's rim (or `f` of the way out) at angle a, on its top (or `dz` below). */
+const onPie = (a: number, f = 1, dz = 0): [number, number] => [PIZ.x + Math.cos(a) * RX * f, PIZ.y + Math.sin(a) * RY * f + dz];
+
+/** The crust's edge: the band under the top's front rim, from angle a0 to a1, lit gold on the sun's side. */
+function crustEdge(ctx: Ctx, a0: number, a1: number, cx0: number, cy0: number, rx: number, ry: number, t: number): void {
+  ctx.beginPath();
+  ctx.ellipse(cx0, cy0, rx, ry, 0, a0, a1);
+  ctx.ellipse(cx0, cy0 + t, rx, ry, 0, a1, a0, true);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(cx0 - rx, 0, cx0 + rx, 0);
+  g.addColorStop(0, '#f0b060');
+  g.addColorStop(0.3, '#b86a2a');
+  g.addColorStop(1, '#5a2a10');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  const vg = ctx.createLinearGradient(0, cy0, 0, cy0 + ry + t);
+  vg.addColorStop(0, rgba('#000000', 0));
+  vg.addColorStop(1, rgba('#2a0c02', 0.5));
+  ctx.fillStyle = vg;
+  ctx.fillRect(cx0 - rx, cy0 - ry, rx * 2, ry * 2 + t * 2);
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+/** A cut face of the pizza (a wall from its middle out to its rim at angle a): bread, sauce and cheese in layers. */
+function cutFace(ctx: Ctx, a: number, cx0: number, cy0: number, rx: number, ry: number, t: number, lit: number): void {
+  const ex = cx0 + Math.cos(a) * rx;
+  const ey = cy0 + Math.sin(a) * ry;
+  const layer = (z0: number, z1: number, col: string) => {
+    ctx.beginPath();
+    ctx.moveTo(cx0, cy0 + z0);
+    ctx.lineTo(ex, ey + z0);
+    ctx.lineTo(ex, ey + z1);
+    ctx.lineTo(cx0, cy0 + z1);
+    ctx.closePath();
+    ctx.fillStyle = col;
+    ctx.fill();
+  };
+  layer(0, t, mix('#a86a34', '#e8b878', lit));
+  layer(0, t * 0.35, mix('#c88a1a', '#ffe070', lit));
+  layer(t * 0.35, t * 0.5, mix('#8a1a10', '#d84020', lit));
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(cx0, cy0);
+  ctx.lineTo(ex, ey);
+  ctx.lineTo(ex, ey + t);
+  ctx.lineTo(cx0, cy0 + t);
+  ctx.closePath();
+  ctx.stroke();
+}
+
+/** The pizza on the churn's lid with its gap at the front: its crust's edge, the cut faces, the top. */
+function pizza(ctx: Ctx): void {
+  const yAt = (h: number) => CHURN.foot - (h / 86) * (CHURN.foot - CHURN.lid);
+  // the lid: a steel dome on the collar under the pizza
+  ctx.fillStyle = '#6a7480';
+  ctx.beginPath();
+  ctx.ellipse(CHURN.x, yAt(86), 30, 8, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  // the pizza's shadow on the lid and the churn's shoulder
+  glowAt(ctx, PIZ.x + 4, PIZ.y + 16, 50, '#0a1018', 0.5, 0.35);
+  const a0 = GAP.a - GAP.half;
+  const a1 = GAP.a + GAP.half;
+  // the crust's edge round the front, broken at the gap
+  crustEdge(ctx, 0, a0, PIZ.x, PIZ.y, RX, RY, PIZ.t);
+  crustEdge(ctx, a1, Math.PI, PIZ.x, PIZ.y, RX, RY, PIZ.t);
+  // the cut faces into the gap, the right one towards us in shade, the left catching the sun
+  cutFace(ctx, a0, PIZ.x, PIZ.y, RX, RY, PIZ.t, 0.2);
+  cutFace(ctx, a1, PIZ.x, PIZ.y, RX, RY, PIZ.t, 0.6);
+  // the top, the slice cut out
+  const top = cutTop(true);
+  const S = top.width;
+  ctx.drawImage(top, PIZ.x - PIZ.w / 2, PIZ.y - (PIZ.w * PIZ.sq) / 2, PIZ.w, PIZ.w * PIZ.sq * (top.height / S));
+  top.width = top.height = 0;
+  // the sun's rim along the back crust
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = rgba('#ffc870', 0.8);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(PIZ.x, PIZ.y - 1, RX - 1, RY - 1, 0, Math.PI * 1.02, Math.PI * 1.75);
+  ctx.stroke();
+  ctx.restore();
+  // the pull's glow on everything round it (the strands themselves are the sprite above)
+  const [gx, gy] = onPie(GAP.a, 0.5);
+  glowAt(ctx, gx, gy - LIFT * 0.45, 110, '#ffa830', 0.4);
+  glowAt(ctx, gx, gy - LIFT * 0.4, 46, '#ffd060', 0.45);
+}
+
+// ——— the slice and its pull ———
+
+/** The slice's home on the pizza: the gap's middle point (its middle out at half the radius). */
+const HOME = onPie(GAP.a, 0.5);
+/** Where the slice is drawn (its local frame's origin, the pizza's centre, lifted). */
+const SLICE_AT: [number, number] = [PIZ.x + 6, PIZ.y - LIFT];
+
+/** The slice, popping back up: drawn as the cut wedge from the pizza, tipped a little more towards us, its crust's
+ *  edge and its cut sides under it, a pop of light round it. */
+function slice(ctx: Ctx): void {
+  const [sx, sy] = SLICE_AT;
+  const sq = PIZ.sq * 1.25;
+  const rx = RX;
+  const ry = PIZ.w * sq * 0.47;
+  const a0 = GAP.a - GAP.half;
+  const a1 = GAP.a + GAP.half;
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.rotate(-0.08);
+  ctx.scale(SL_K, SL_K);
+  ctx.translate(-sx, -sy);
+  glowAt(ctx, sx + Math.cos(GAP.a) * rx * 0.55, sy + Math.sin(GAP.a) * ry * 0.6, 60, '#ffd070', 0.4);
+  // its underside's walls: the two cut faces seen from below them, the crust's front edge
+  cutFace(ctx, a0, sx, sy, rx, ry, PIZ.t, 0.35);
+  cutFace(ctx, a1, sx, sy, rx, ry, PIZ.t, 0.75);
+  crustEdge(ctx, a0, a1, sx, sy, rx, ry, PIZ.t);
+  const top = cutTop(false);
+  const S = top.width;
+  ctx.drawImage(top, sx - PIZ.w / 2, sy - (PIZ.w * sq) / 2, PIZ.w, PIZ.w * sq * (top.height / S));
+  top.width = top.height = 0;
+  // the sun's rim along its crust
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = rgba('#ffd890', 0.7);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.lineTo(sx + Math.cos(a1) * rx, sy + Math.sin(a1) * ry);
+  ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
+
+/** The cheese pull: strands from the slice's cut sides down to the gap's, sagging, thick at the ends and drawn thin in
+ *  the middle, two snapped and dripping; translucent and backlit, gold with white-hot cores, the brightest thing. */
+function pull(ctx: Ctx): void {
+  const [sx, sy] = SLICE_AT;
+  const sq = PIZ.sq * 1.25;
+  const ry = PIZ.w * sq * 0.47;
+  const a0 = GAP.a - GAP.half;
+  const a1 = GAP.a + GAP.half;
+  const strands: [number, number, number, number, number][] = [];
+  // along each cut side, a strand every so often, plus a few across the slice's underside
+  for (const [a, side] of [[a0, -1], [a1, 1]] as const) {
+    for (const f of [0.25, 0.48, 0.7, 0.9]) {
+      const tx = sx + Math.cos(a) * RX * f * SL_K;
+      const ty = sy + (Math.sin(a) * ry * f + PIZ.t) * SL_K;
+      const [bx, by] = onPie(a, f);
+      strands.push([tx, ty, bx, by, side]);
+    }
+  }
+  for (const f of [0.35, 0.65]) {
+    const a = GAP.a + (f - 0.5) * GAP.half * 1.4;
+    const tx = sx + Math.cos(a) * RX * 0.75 * SL_K;
+    const ty = sy + (Math.sin(a) * ry * 0.75 + PIZ.t) * SL_K;
+    const [bx, by] = onPie(a, 0.75, 0);
+    strands.push([tx, ty, bx, by, 0]);
+  }
+  glowAt(ctx, (sx + HOME[0]) / 2, (sy + HOME[1]) / 2 + 10, 74, '#ffb040', 0.6);
+  glowAt(ctx, (sx + HOME[0]) / 2, (sy + HOME[1]) / 2 + 10, 36, '#ffe080', 0.5);
+  strands.forEach(([tx, ty, bx, by, side], i) => {
+    const broken = i === 2 || i === 7;
+    const sag = side * (4 + hash(i, 5) * 5);
+    const thick = 3.2 + hash(i, 6) * 2.2;
+    const n = 26;
+    for (const pass of [0, 1, 2]) {
+      for (let s = 0; s <= n; s++) {
+        const t = s / n;
+        if (broken && t > 0.42 && t < 0.62) continue;
+        const x = tx + (bx - tx) * t + Math.sin(t * Math.PI) * sag;
+        const y = ty + (by - ty) * t;
+        const w = thick * (0.35 + 0.65 * Math.abs(1 - 2 * t) ** 1.6) * (broken && (t > 0.3 && t < 0.75) ? 0.6 : 1);
+        if (pass === 0) {
+          ctx.fillStyle = rgba('#c86a10', 0.9);
+          ctx.beginPath();
+          ctx.arc(x, y, w + 0.7, 0, TAU);
+          ctx.fill();
+        } else if (pass === 1) {
+          ctx.fillStyle = '#ffc838';
+          ctx.beginPath();
+          ctx.arc(x - 0.2, y, w, 0, TAU);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = rgba('#fffbe6', 0.95);
+          ctx.beginPath();
+          ctx.arc(x - w * 0.3, y, w * 0.45, 0, TAU);
+          ctx.fill();
+        }
+      }
+    }
+    if (broken) {
+      // a drip hanging off each broken end
+      const t = 0.42;
+      const x = tx + (bx - tx) * t + Math.sin(t * Math.PI) * sag;
+      const y = ty + (by - ty) * t;
+      ctx.fillStyle = '#ffd040';
+      ctx.beginPath();
+      ctx.ellipse(x, y + 3, 1.8, 3, 0, 0, TAU);
+      ctx.fill();
+    }
+  });
+}
+
+// ——— the picture ———
+
+const PULL_BOX = { x: PIZ.x - 72, y: SLICE_AT[1] - 8, w: 150, h: HOME[1] - SLICE_AT[1] + 30 };
+const SLICE_BOX = { x: PIZ.x - 64, y: SLICE_AT[1] - 40, w: 140, h: 136 };
+
+export const DOUBLECHEESE_CARD: CardSceneSpec = {
+  id: 'doublecheese',
+  frame: 'window',
+  motion: 'idle',
+  focus: { x: 300, y: 170, r: 120 },
+  budget: RARE_BUDGET,
+  layers: [
+    { id: 'world', draw: (ctx) => world(ctx) },
+    { id: 'cows', draw: (ctx) => cows(ctx) },
+    { id: 'churn', draw: (ctx) => churn(ctx) },
+    { id: 'pizza', draw: (ctx) => pizza(ctx) },
+    { id: 'pull', motion: 'sprite', box: PULL_BOX, draw: (ctx) => pull(ctx) },
+    { id: 'slice', motion: 'sprite', box: SLICE_BOX, draw: (ctx) => slice(ctx) },
+    { id: 'fx', motion: 'top', draw() {} },
+  ],
+  grade: L.grade({ w: W, h: H }, { warm: 0.26, cool: 0.26, sat: 0.12 }),
+  shade: L.shade({ w: W, h: H }, 0.52, 0.32),
+};
+
+/** The beat (0…1): the slice dips into its gap (the pull bunching), POP, it springs back up on its stretching pull;
+ *  the brown cow moos as it pops. */
+const POP = 0.3;
+
+registerCardScene(
+  DOUBLECHEESE_CARD,
+  rareLive({
+    loop: 5,
+    at: 1.4,
+    dur: 1.8,
+    sprites: { pull: 1, slice: 1 },
+    setup(k) {
+      const pl = k.sprite('pull');
+      const sl = k.sprite('slice');
+      pl.pivot = [HOME[0], HOME[1]];
+      sl.pivot = [SLICE_AT[0], SLICE_AT[1]];
+      let u0 = -1;
+      return {
+        beat(u) {
+          u0 = u;
+          // down into the gap, then a spring back up past the still's height and settling
+          const down = u < POP ? bump(u / POP, 0.85) : 0;
+          const up = u >= POP ? spring((u - POP) / (1 - POP), 3, 0.08) : 0;
+          const dy = LIFT * 0.8 * down - 16 * up;
+          sl.y = dy;
+          sl.scaleX = 1 + 0.06 * down;
+          sl.scaleY = 1 - 0.08 * down;
+          const len = HOME[1] - SLICE_AT[1];
+          pl.scaleY = Math.max(0.15, (len - dy) / len);
+          pl.scaleX = 1 + 0.25 * (1 - pl.scaleY);
+        },
+        rest() {
+          u0 = -1;
+        },
+        draw(ctx) {
+          const u = u0;
+          if (u < 0) return;
+          // the pop: a flash and a twinkle where the slice met its gap
+          const f = flash(Math.max(0, u - POP + 0.02), 0.35);
+          if (f > 0) {
+            glowFast(ctx, HOME[0], HOME[1] - 10, 70, '#ffd060', 0.55 * f);
+            twinkle(ctx, HOME[0] + 26, HOME[1] - 24, 16 * f, f);
+            twinkle(ctx, HOME[0] - 30, HOME[1] - 8, 11 * f, f);
+          }
+          // the moo: rings rolling out of the brown cow's open mouth
+          const m = u > POP ? (u - POP) / (1 - POP) : 0;
+          if (m > 0) {
+            mooRings(ctx, [m * 1.4, m * 1.4 - 0.2, m * 1.4 - 0.4]);
+          }
+        },
+      };
+    },
+  }),
+);
