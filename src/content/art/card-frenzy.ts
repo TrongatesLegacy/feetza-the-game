@@ -37,6 +37,9 @@ const Z = 1.6;
 const NC: [number, number] = [250, 240];
 const PV: [number, number] = [(NC[0] - 194 * Z) / (1 - Z), (NC[1] - 211 * Z) / (1 - Z)];
 const T = (x: number, y: number): [number, number] => [PV[0] + (x - PV[0]) * Z, PV[1] + (y - PV[1]) * Z];
+/** The card's right and bottom edges in machine units (what of the machine is in the picture). */
+const VIS_RIGHT = PV[0] + (W - PV[0]) / Z;
+const VIS_BOTTOM = PV[1] + (H - PV[1]) / Z;
 const TB = (b: { x: number; y: number; w: number; h: number }): { x: number; y: number; w: number; h: number } => {
   const [x, y] = T(b.x, b.y);
   return { x: Math.floor(x), y: Math.floor(y), w: Math.ceil(b.w * Z) + 2, h: Math.ceil(b.h * Z) + 2 };
@@ -366,9 +369,9 @@ function shadeMetal(x: number, y: number, nx: number, ny: number, nz: number, go
   const [dif, spec, sheen, fill] = light(x, y, nx, ny, nz);
   const fres = (1 - nz) ** 2;
   // black japanning: a deep blue-black, the lamp's warm sheen and a sharp highlight, the night's cool rim
-  let r = 0.028 + dif * 0.1 * LC[0] + sheen * 0.45 * LC[0] + spec * 1.1 * LC[0] + fill * fres * 0.22 * FILL[0] + fill * 0.012;
-  let g = 0.03 + dif * 0.1 * LC[1] + sheen * 0.45 * LC[1] + spec * 1.05 * LC[1] + fill * fres * 0.22 * FILL[1] + fill * 0.014;
-  let b = 0.042 + dif * 0.1 * LC[2] + sheen * 0.45 * LC[2] + spec * 0.95 * LC[2] + fill * fres * 0.22 * FILL[2] + fill * 0.022;
+  let r = 0.028 + dif * 0.1 * LC[0] + sheen * 0.45 * LC[0] + spec * 1.1 * LC[0] + fill * fres * 0.26 * FILL[0] + fill * 0.012;
+  let g = 0.03 + dif * 0.1 * LC[1] + sheen * 0.45 * LC[1] + spec * 1.05 * LC[1] + fill * fres * 0.26 * FILL[1] + fill * 0.014;
+  let b = 0.042 + dif * 0.1 * LC[2] + sheen * 0.45 * LC[2] + spec * 0.95 * LC[2] + fill * fres * 0.26 * FILL[2] + fill * 0.022;
   // the dim shop above mirrored in the rounded tops: a long glossy streak, warm near the lamp, cool away from it
   const streak = smooth(0.35, 0.6, -ny) * (1 - smooth(0.82, 0.95, -ny)) * nz;
   const nearL = 1 / (1 + (Math.hypot(x - LAMP[0], y - LAMP[1]) / 160) ** 2);
@@ -555,8 +558,8 @@ function wallPx(x: number, y: number, o: Float32Array): void {
   const base = 0.75 + 0.35 * n;
   // the lamp's spill up the wall behind the arm, so the black casting stands off it
   const back = 1 / (1 + (Math.hypot((x - 430) * 0.7, y - 170) / 150) ** 2);
-  o[0] = Math.min(255, (26 + 16 * stripe) * base + 70 * glow + 44 * back);
-  o[1] = Math.min(255, (14 + 8 * stripe) * base + 34 * glow + 20 * back);
+  o[0] = Math.min(255, (28 + 17 * stripe) * base + 76 * glow + 50 * back);
+  o[1] = Math.min(255, (15 + 9 * stripe) * base + 37 * glow + 23 * back);
   o[2] = Math.min(255, (24 + 12 * stripe) * base + 18 * glow + 16 * back);
   o[3] = 1;
 }
@@ -979,32 +982,28 @@ function clothPx(x: number, y: number, o: Float32Array): void {
     nx = 0.35 * Math.sin(x * 0.45) * rip;
     edge = Math.max(1 - smooth(0.3, 1.2, y - BAND.y0), 1 - smooth(0.3, 1.2, BAND.y1 - y)) * 0.6;
   } else {
-    // the tails: hanging from the bed's ends, flaring as they fall, their folds across them
-    for (const side of [-1]) {
-      const top = BAND.y0 + 2;
-      if (y < top) continue;
-      const t = sat((y - top) / (H - top));
-      const xa = side < 0 ? BAND.x0 + 12 - 26 * t - 4 * Math.sin(t * 5) : BAND.x1 - 12 - 4 * t;
-      const xb = side < 0 ? BAND.x0 + 26 - 4 * t : BAND.x1 + 6 + 10 * t + 3 * Math.sin(t * 4);
-      // the right tail is short: its hem
-      const hem = side < 0 ? H + 2 : 286 + 6 * Math.sin(x * 0.4);
-      if (x < xa - 0.5 || x > xb + 0.5 || y > hem) continue;
-      cover = sat(x - xa + 0.5) * sat(xb + 0.5 - x) * sat(hem - y + 0.5);
-      const ph = (x - xa) / Math.max(1, xb - xa);
-      // folds: the cloth swinging in and out across the tail
-      const f = Math.sin(ph * TAU * 1.6 + t * 3 + (side > 0 ? 1 : 0));
-      nx = 0.75 * f;
-      // where it turns over the bed's end it faces up
-      const over = 1 - smooth(top, top + 12, y);
-      ny = -0.8 * over;
-      nz = Math.sqrt(Math.max(0.05, 1 - nx * nx - ny * ny));
-      edge = Math.max(1 - smooth(0.3, 1.2, x - xa), 1 - smooth(0.3, 1.2, xb - x)) * 0.7;
-      // the folds' hollows in shade
-      edge = Math.max(edge, smooth(0.4, 1, -f) * 0.35);
-      // and their crests catching the lamp
-      ridge = smooth(0.55, 1, f) * (1 - over);
-      break;
-    }
+    // the tail: hanging off the bed's left end, flaring as it falls out of the picture (its foot, VIS_BOTTOM, the
+    // card's bottom edge in machine units), its folds across it
+    const top = BAND.y0 + 2;
+    if (y < top) return;
+    const t = sat((y - top) / (VIS_BOTTOM - top));
+    const xa = BAND.x0 + 12 - 26 * t - 4 * Math.sin(t * 5);
+    const xb = BAND.x0 + 26 - 4 * t;
+    if (x < xa - 0.5 || x > xb + 0.5) return;
+    cover = sat(x - xa + 0.5) * sat(xb + 0.5 - x);
+    const ph = (x - xa) / Math.max(1, xb - xa);
+    // folds: the cloth swinging in and out across the tail
+    const f = Math.sin(ph * TAU * 1.6 + t * 3);
+    nx = 0.75 * f;
+    // where it turns over the bed's end it faces up
+    const over = 1 - smooth(top, top + 12, y);
+    ny = -0.8 * over;
+    nz = Math.sqrt(Math.max(0.05, 1 - nx * nx - ny * ny));
+    edge = Math.max(1 - smooth(0.3, 1.2, x - xa), 1 - smooth(0.3, 1.2, xb - x)) * 0.7;
+    // the folds' hollows in shade
+    edge = Math.max(edge, smooth(0.4, 1, -f) * 0.35);
+    // and their crests catching the lamp
+    ridge = smooth(0.55, 1, f) * (1 - over);
   }
   if (cover <= 0) return;
   const nl = Math.hypot(nx, ny, nz);
@@ -1060,7 +1059,7 @@ function stitch(ctx: Ctx, x: number, fresh = false): void {
 
 /** The stitch pairs behind the needle (to the right; the cloth runs right), the newest pair aside (sprites). */
 function stitches(ctx: Ctx): void {
-  for (let x = PAIR0 + PITCH; x < BAND.x1 - 24; x += PITCH) {
+  for (let x = PAIR0 + PITCH; x < VIS_RIGHT + 4; x += PITCH) {
     stitch(ctx, x);
     stitch(ctx, x + TWIN);
   }
@@ -1103,7 +1102,7 @@ function machine(ctx: Ctx): void {
     c.fill();
   }, 0.3);
   // the lamp's light on the wall round it
-  glowAt(ctx, LAMP[0], LAMP[1] - 10, 90, '#ff8a30', 0.1);
+  glowAt(ctx, LAMP[0], LAMP[1] - 10, 100, '#ff8a30', 0.13);
   pixels(ctx, CAST_BOX, castPx);
   pixels(ctx, BED_BOX, bedPx);
   // the bed's shadow under it (on nothing we see: a dark falling away)
@@ -1156,13 +1155,15 @@ function world(ctx: Ctx): void {
   shop(ctx);
   L.surround(ctx, 1);
   zoomed(ctx, () => machine(ctx));
+  // the decal mask is only for painting the still: let it go
+  decalMask = null;
 }
 
 export const FRENZY_CARD: CardSceneSpec = {
   id: 'frenzy',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 270, y: 170, r: 120 },
+  focus: { x: 264, y: 164, r: 120 },
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
@@ -1208,7 +1209,7 @@ registerCardScene(
           for (const h of HITS) {
             const f = flash(u - h, 0.25);
             if (f > 0) {
-              glowFast(ctx, nx, ny, 90, '#ffb040', 0.8 * f);
+              glowFast(ctx, nx, ny, 76, '#ffb040', 0.68 * f);
               glowFast(ctx, nx, ny, 26, '#ffffff', f);
             }
             // a ring thrown out across the cloth at each strike
