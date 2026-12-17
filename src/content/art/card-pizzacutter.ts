@@ -1,6 +1,6 @@
-// Pizza Cutter's card (Rare: a still and one idle beat; the gate's PC4, the pizza, re-pitched in the Rare pilot's
-// re-check: straight down on a big pizza under a pendant lamp, the pendant's pool the light, the table dark round it,
-// the loop the hero, no tablecloth; painted in Rare batch 21, 2026-12-17). The card throws a pizza cutter like a
+// Pizza Cutter's card (Rare: a still and one idle beat; the gate's PC4, the pizza: straight down on a big pizza under a
+// pendant lamp, the pendant's pool the light, the table dark round it, the loop the hero, no tablecloth; painted in Rare
+// batch 21, 2026-12-17). The card throws a pizza cutter like a
 // boomerang that hits out and back, so: we look straight down on a round walnut table at night, a big pepperoni pizza in
 // the pendant lamp's pool. A pizza cutter, thrown from off the table on the right, has flown out low across the pizza,
 // whipped round its far (left) side and come back across the top, carving a glowing out-and-back loop through the
@@ -131,7 +131,7 @@ const AWAY_PTS = sampled(AWAY, 80);
 /** The carved part: out and back (the cutter doesn't cut on its way away). */
 const CARVE = [...OUT_PTS, ...BACK_PTS];
 
-/** The distance from (x, y) to the carved loop (units), on a coarse grid of the nearest points for speed. */
+/** The distance from (x, y) to the carved loop (units), to the nearest of its sampled points (run once, at prebuild). */
 function cutDist(x: number, y: number): number {
   let best = 1e9;
   for (let i = 0; i < CARVE.length; i++) {
@@ -498,9 +498,9 @@ function world(ctx: Ctx): void {
 /** Clara in the pendant's light: it comes from the up-left on the picture, which, her foot turned with its toes to the
  *  left, is from her toes and a little from her lit side; the plum dark on her far side and her ankle. */
 const FOOT_LIGHT: FootLight = {
-  key: { from: [-0.82, 0.57], lit: '#ffe6cc', shade: '#3a2a4a' },
-  wash: '#f4e2d6',
-  bounce: { col: '#ffb070', a: 0.35, h: 0.3 },
+  key: { from: [-0.82, 0.57], lit: '#ffdcb4', shade: '#4a2c3c' },
+  wash: '#f8dcc4',
+  bounce: { col: '#ffa860', a: 0.42, h: 0.3 },
   rims: [
     { from: [-0.82, 0.57], col: '#ffd090', a: 1, w: 6 },
     { from: [-1, -0.1], col: '#ffc070', a: 0.7, w: 4 },
@@ -726,15 +726,20 @@ const IN = 0.12;
 const HIT = 0.68;
 
 /** A point along the return (0 the loop's far end … 1 the nick) and its heading. */
-function along(t: number): [number, number, number] {
-  const n = BACK_PTS.length - 1;
+function on(pts: Pt[], t: number): [number, number, number] {
+  const n = pts.length - 1;
   const f = Math.max(0, Math.min(n - 1e-6, t * n));
   const i = Math.floor(f);
   const u = f - i;
-  const a = BACK_PTS[i];
-  const b = BACK_PTS[i + 1];
+  const a = pts[i];
+  const b = pts[i + 1];
   return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, Math.atan2(b[1] - a[1], b[0] - a[0])];
 }
+const along = (t: number): [number, number, number] => on(BACK_PTS, t);
+/** Where the loop ends (the nick) and its heading there, which the still's cutter is drawn along. */
+const END = along(1);
+/** How far along the away path the cutter gets before it has faded out. */
+const AWAY_REACH = 0.38;
 
 registerCardScene(
   PIZZACUTTER_CARD,
@@ -758,7 +763,7 @@ registerCardScene(
           if (u < IN) {
             // away off her toes towards the thrower, fading
             const t = u / IN;
-            const [x, y] = AWAY_PTS[Math.min(AWAY_PTS.length - 1, Math.floor(t * 30))];
+            const [x, y] = on(AWAY_PTS, t * AWAY_REACH);
             ct.x = x - AWAY_PTS[0][0];
             ct.y = y - AWAY_PTS[0][1];
             ct.rotation = t * 6;
@@ -768,10 +773,9 @@ registerCardScene(
             const t = (u - IN) / (HIT - IN);
             const e = t * t * (3 - 2 * t) * 0.15 + t * 0.85;
             const [x, y, a] = along(0.04 + e * 0.96);
-            const [x1, y1] = along(1);
-            ct.x = x - x1;
-            ct.y = y - y1;
-            ct.rotation = a - HEAD_E + (1 - t) * 12;
+            ct.x = x - END[0];
+            ct.y = y - END[1];
+            ct.rotation = a - END[2] + (1 - t) * 12;
             ct.alpha = Math.min(1, (u - IN) / 0.06);
             hx = x;
             hy = y;
