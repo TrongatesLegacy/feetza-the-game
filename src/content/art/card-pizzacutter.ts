@@ -759,8 +759,8 @@ registerCardScene(
             // away off her toes towards the thrower, fading
             const t = u / IN;
             const [x, y] = AWAY_PTS[Math.min(AWAY_PTS.length - 1, Math.floor(t * 30))];
-            ct.x = x - NICK[0];
-            ct.y = y - NICK[1];
+            ct.x = x - AWAY_PTS[0][0];
+            ct.y = y - AWAY_PTS[0][1];
             ct.rotation = t * 6;
             ct.alpha = 1 - t;
           } else if (u < HIT) {
