@@ -159,16 +159,12 @@ function lockPx(x: number, y: number, o: Float32Array): void {
   // the walls' tops: the coping's line runs from the gates' top out to the frame's top corners
   const topL = GT - (FX0 - x) * 0.42;
   const topR = GT - (x - FX1) * 0.42;
-  if (x < FX0 && y > topL - 1 && x < lx + (y > GB ? 0 : (GB - y) * 0) && x < FX0) {
+  if (x < FX0 && y > topL - 1 && x < lx) {
     c = wall(x, y, -1, topL);
   } else if (x > FX1 && y > topR - 1) {
     c = wall(x, y, 1, topR);
   } else if (y > GB && x > lx && x < rx) {
     c = floor(x, y);
-  } else if (x <= FX0 && y > GB && x <= lx) {
-    c = wall(x, y, -1, topL);
-  } else if (x >= FX1 && y > GB && x >= rx) {
-    c = wall(x, y, 1, topR);
   } else {
     // the sky: a deep blue, lighter towards the glow, a few stars
     c = lerp3(hex('#060c22'), hex('#14203e'), smooth(-20, 60, y));
@@ -305,9 +301,9 @@ function leaf(ctx: Ctx, side: number, part: 'outer' | 'inner'): void {
   const x1 = Math.max(hinge, inner);
   ctx.save();
   // the outer part stays put (the world); the inner end, its mitre post, moves (a sprite), overlapping a little
-  const cutX = inner - side * MITRE;
+  const cutX = inner + side * MITRE;
   ctx.beginPath();
-  if (part === 'outer') ctx.rect(Math.min(hinge, cutX) - (side < 0 ? 0 : -2), 0, Math.abs(cutX - hinge) + 2, H);
+  if (part === 'outer') ctx.rect(Math.min(hinge, cutX) - (side < 0 ? 0 : 2), 0, Math.abs(cutX - hinge) + 2, H);
   else ctx.rect(Math.min(inner, cutX) - 1, 0, MITRE + 3, H);
   ctx.clip();
   // the leaf's face (towards us, in shade), its planks
@@ -687,17 +683,20 @@ function massPx(top: number, bot: number): (x: number, y: number, o: Float32Arra
   };
 }
 
-/** The burst through the gap: sauce squeezing out of the crack between the leaves in glossy bulges all the way down
- *  it, a thick tongue of it pouring down into the wave, and a crown of spray thrown up where it breaks through at the
- *  top. */
+/** The burst through the gap: the mass of sauce pouring down it into the wave (the crest sprite). */
 function jet(ctx: Ctx): void {
   const top = GT + 4;
   const bot = crestY(290) + 8;
   pixels(ctx, { x: 290 - gapW(bot) - 2, y: top - 8, w: gapW(bot) * 2 + 4, h: bot - top + 10 }, massPx(top, bot), 2);
-  // the crown of spray thrown up out of the gap's top
-  for (let i = 0; i < 11; i++) {
-    const a = -Math.PI / 2 + (i / 10 - 0.5) * 2.4 + (hash(i, 81) - 0.5) * 0.2;
-    const r = 14 + hash(i, 82) * 20;
+}
+
+/** The crown of spray thrown up where the sauce breaks through at the gap's top (the world: it rises above the crest
+ *  sprite's box). */
+function crown(ctx: Ctx): void {
+  const top = GT + 4;
+  for (let i = 0; i < 8; i++) {
+    const a = -Math.PI / 2 + (i / 7 - 0.5) * 2.6 + (hash(i, 81) - 0.5) * 0.6;
+    const r = 8 + hash(i, 82) * 30;
     drop(ctx, 290 + Math.cos(a) * r, top - 2 + Math.sin(a) * r * 0.8, 1.6 + hash(i, 83) * 1.8, Math.cos(a), Math.sin(a), 2);
   }
 }
@@ -727,7 +726,7 @@ function lipCurl(ctx: Ctx): void {
   ctx.beginPath();
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y + 1.5) : ctx.moveTo(x, y + 1.5)));
   ctx.stroke();
-  // the overhang's edge: the falling lip's lower rim, a glossy rolled bead, drips hanging off it into the barrel
+  // the overhang's edge: the falling lip's lower rim in shadow, drips hanging off it into the barrel
   const ov: [number, number][] = [];
   for (let x = l0 + 10; x <= r0 - 10; x += 2) ov.push([x, overY(x)]);
   ctx.strokeStyle = rgba('#1a0204', 0.5);
@@ -838,7 +837,7 @@ const SPRAY: [number, number, number, number, number][] = [
   [380, 86, 2.4, 0.8, -1],
   [96, 104, 2.4, -1, -0.5],
   [490, 98, 2.2, 1, -0.5],
-  [226, 36, 4, -1, -1.2],
+  [226, 42, 4, -1, -1.2],
   [356, 42, 3.6, 1, -1.2],
   [196, 58, 4.4, -1, -0.8],
   [392, 60, 4.2, 1, -0.7],
@@ -888,12 +887,13 @@ function world(ctx: Ctx): void {
   beams(ctx);
   leaf(ctx, -1, 'outer');
   leaf(ctx, 1, 'outer');
+  crown(ctx);
   lantern(ctx);
   L.surround(ctx, 0.5);
   for (const [x, y, r] of SPLATS) splat(ctx, x, y, r);
   // the wave's lower face and foot, its contact on the floor
   L.contact(ctx, 290, FOOT + 6, 240, 10, 1);
-  pixels(ctx, { x: 40, y: SEAM - 2, w: 480, h: FOOT - SEAM + 12 }, wavePx('face'), 2);
+  pixels(ctx, { x: 30, y: SEAM - 2, w: 500, h: FOOT - SEAM + 12 }, wavePx('face'), 2);
 }
 
 function crest(ctx: Ctx): void {
