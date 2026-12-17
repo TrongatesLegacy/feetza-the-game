@@ -11,12 +11,13 @@
 //
 // Loop (6.5 s, the crab on the table for most of it): the crab walks in in its old shell (0-1.5), taps the conch
 // twice (1.5-2.1), climbs out and the SOLD tag flips onto the old shell (2.1-2.7), holds there between the two, shy
-// (2.7-3.3: the still at 3), backs into the conch (3.3-3.85), turns and walks off right with it (3.85-5.2); the old
-// shell slides into the basket (4.4-5.45) and a fresh conch is set down with a glint (5.3-6.1). Motes drift in the beam the whole loop.
+// (2.7-3.2: the still at 3), turns round (3.2-3.4) and backs into the conch (3.4-3.85), turns with it (3.85-4.15) and
+// walks off right (4.15-5.2); the old shell slides into the basket (4.4-5.45) and a fresh conch is set down with a
+// glint (5.3-6.1). Motes drift in the beam the whole loop.
 //
 // Far to near: the shop (shelves, the window onto the harbour), the beam, the table and its quiet trays, the basket's
 // back (all still); live (top): the shells, the crab, the tags, the basket's front, the glints and motes. The still is a
-// still-only sprite of the scene at 4 s.
+// still-only sprite of the scene at 3 s.
 
 import { CARD_LINE, type CardSceneSpec } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -594,7 +595,7 @@ function tagPart(text: string, red: boolean): Part {
   g.beginPath();
   g.arc(7, 13, 2.2, 0, TAU);
   g.fill();
-  return { c, ox: 4 + 6, oy: 4 + 13, w: w + 8, h: 34 };
+  return { c, ox: 4 + 7, oy: 4 + 13, w: w + 8, h: 34 };
 }
 
 /** The crab's front: its carapace, eyes on stalks, feelers and claws (facing right; flipped to face left). */
@@ -862,8 +863,9 @@ function legs(ctx: Ctx, x: number, y: number, dir: number, ph: number, s = 1, si
 interface State {
   /** The old shell: where its base is, its alpha (sliding into the basket), whether the SOLD tag shows (0…1 flip). */
   old: { x: number; y: number; rot: number; sold: number; on: boolean };
-  /** The conch: shown (0…1 pop), where, flipped (carried off to the right). */
-  conch: { pop: number; x: number; y: number; flip: boolean; bob: number };
+  /** The conch: shown (0…1 pop), where, which way it faces (1 its mouth to the left, -1 turned to go off right, through 0
+   *  edge-on as it turns). */
+  conch: { pop: number; x: number; y: number; face: number; bob: number };
   /** The crab: in which shell ('old', 'conch'), or out (its front and tail), where, facing, stepping. */
   crab: { mode: 'none' | 'old' | 'out' | 'in'; x: number; y: number; dir: number; ph: number; reach: number; into: number; squash: number };
 }
@@ -871,7 +873,7 @@ interface State {
 function stateAt(t: number): State {
   const s: State = {
     old: { x: OLD.x, y: OLD.y, rot: 0, sold: 1, on: true },
-    conch: { pop: 1, x: CONCH.x, y: CONCH.y, flip: false, bob: 0 },
+    conch: { pop: 1, x: CONCH.x, y: CONCH.y, face: 1, bob: 0 },
     crab: { mode: 'none', x: 0, y: 0, dir: 1, ph: 0, reach: 0, into: 0, squash: 0 },
   };
   // 0-1.5: the crab walks in in its old shell (no tag on it yet); 1.5-2.1 it taps the conch
@@ -880,34 +882,35 @@ function stateAt(t: number): State {
     const k = sstep(0, 1.5, t);
     s.old.x = lerp(-170, OLD.x, k);
     s.old.y = OLD.y - Math.abs(Math.sin(t * 12)) * 2 * (k < 1 ? 1 : 0);
-    s.crab = { mode: 'old', x: s.old.x + 40, y: OLD.y, dir: 1, ph: t * 12, reach: t > 1.5 ? Math.max(0, Math.sin((t - 1.5) * Math.PI * 3.3)) : 0, into: 0, squash: 0 };
+    s.crab = { mode: 'old', x: s.old.x + 40, y: OLD.y, dir: 1, ph: t * 12, reach: t > 1.5 ? Math.max(0, Math.sin((t - 1.5) * Math.PI * 6.6)) : 0, into: 0, squash: 0 };
   }
-  // 2.1-2.7: it climbs out (the SOLD tag flips on 2.4-2.7) and holds between the two, shy; 3.3-3.85 it backs into the conch
+  // 2.1-2.7: it climbs out (the SOLD tag flips on 2.4-2.7) and holds between the two, shy (2.7-3.2); it turns round
+  // (3.2-3.4) and backs into the conch (3.4-3.85); its legs still while it holds
   if (t >= 2.4 && t < 2.7) s.old.sold = sstep(2.4, 2.7, t);
   if (t >= 2.1 && t < 3.85) {
     const k = sstep(2.1, 2.7, t);
     const x = lerp(OLD.x + 40, 284, k);
-    const back = sstep(3.3, 3.85, t);
+    const back = sstep(3.4, 3.85, t);
     s.crab = {
       mode: 'out',
       x: lerp(x, CONCH.x - 30, back),
       y: OLD.y,
-      dir: back > 0 ? -1 : 1,
-      ph: t * 10 * (k < 1 || back > 0 ? 1 : 0),
+      dir: 1 - 2 * sstep(3.2, 3.4, t),
+      ph: 10 * Math.min(t, 2.7) + 10 * Math.max(0, t - 3.2),
       reach: 0,
       into: back,
-      squash: t > 2.7 && t < 3.3 ? Math.sin((t - 2.7) * 10) * 0.04 : 0,
+      squash: t > 2.7 && t < 3.2 ? Math.sin(((t - 2.7) / 0.5) * TAU) * 0.04 : 0,
     };
   }
-  // 3.85-4.15 the turn; 4.15-5.2 it walks off right with the conch
+  // 3.85-4.15 the turn (the conch, the crab in it, through edge-on); 4.15-5.2 it walks off right with it
   if (t >= 3.85 && t < 5.2) {
     const k = sstep(4.15, 5.2, t);
-    s.conch.flip = t >= 4;
+    s.conch.face = Math.cos(sstep(3.85, 4.15, t) * Math.PI);
     s.conch.x = lerp(CONCH.x, 680, k);
     s.conch.bob = Math.abs(Math.sin(t * 11)) * 2 * (k > 0 && k < 1 ? 1 : 0);
-    s.crab = { mode: 'in', x: s.conch.x, y: CONCH.y, dir: s.conch.flip ? 1 : -1, ph: t * 11, reach: 0, into: 1, squash: t < 4.15 ? Math.sin(((t - 3.85) / 0.3) * Math.PI) * 0.12 : 0 };
+    s.crab = { mode: 'in', x: s.conch.x, y: CONCH.y, dir: -s.conch.face, ph: t * 11, reach: 0, into: 1, squash: t < 4.15 ? Math.sin(((t - 3.85) / 0.3) * Math.PI) * 0.06 : 0 };
   }
-  // 5.2-6.1: a fresh conch is set down with a glint
+  // 5.3-6.1: a fresh conch is set down with a glint
   if (t >= 5.2) s.conch.pop = sstep(5.3, 6.1, t);
   // 4.4-5.45: the old shell, SOLD, slides off into the basket and drops in
   if (t >= 4.4) {
@@ -925,10 +928,13 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
   // the old shell (and the crab in it), the conch: contact shadows, then the shells, the crab, the tags
   if (s.old.on) {
     ground(ctx, P, s.old.x - 4, OLD.y + 1, 118, 1 - sat((t - 5.15) / 0.3));
-    if (s.crab.mode === 'old') legs(ctx, s.crab.x + 6, s.crab.y + 2, 1, s.crab.ph, 0.8, 1);
+    if (s.crab.mode === 'old') {
+      legs(ctx, s.crab.x + 6, s.crab.y + 2, 1, s.crab.ph, 0.85, -1);
+      legs(ctx, s.crab.x + 10, s.crab.y + 2, 1, s.crab.ph + 1, 0.85, 1);
+    }
     put(ctx, P.old, s.old.x, s.old.y, { rot: s.old.rot });
     if (s.crab.mode === 'old') {
-      put(ctx, P.front, s.crab.x + 8 + s.crab.reach * 16, s.crab.y - 12, { rot: -s.crab.reach * 0.2 });
+      put(ctx, P.front, s.crab.x + 8 + s.crab.reach * 16, s.crab.y - 16, { rot: -s.crab.reach * 0.2 });
     }
     if (s.old.sold > 0) {
       // the SOLD tag flipping on, on its string from the spire
@@ -940,19 +946,20 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
       ctx.moveTo(fx, fy);
       ctx.lineTo(fx + 4, fy + 14);
       ctx.stroke();
-      put(ctx, P.tagSold, fx + 4, fy + 14, { sx: -1 + 2 * s.old.sold, rot: 0.3 + s.old.rot });
+      put(ctx, P.tagSold, fx + 4, fy + 14, { sx: s.old.sold, rot: 0.3 + s.old.rot });
     }
   }
   if (s.conch.pop > 0) {
     const pop = s.conch.pop;
     const sc = 0.6 + 0.4 * pop + Math.sin(pop * Math.PI) * 0.08;
     ground(ctx, P, s.conch.x, CONCH.y + 1, 140 * sc, pop);
-    if (s.crab.mode === 'in') legs(ctx, s.conch.x + (s.conch.flip ? 44 : -44), CONCH.y + 2, s.conch.flip ? 1 : -1, s.crab.ph, 0.8, 1);
-    glowFast(ctx, s.conch.x + (s.conch.flip ? 34 : -34), s.conch.y - 42, 60, '#ff8aa0', 0.26 * pop);
-    put(ctx, s.conch.flip ? P.conchFlip : P.conch, s.conch.x, s.conch.y - s.conch.bob, { sx: sc * (1 - s.crab.squash), sy: sc * (1 + s.crab.squash), a: pop });
-    if (s.crab.mode === 'in') put(ctx, P.front, s.conch.x + (s.conch.flip ? 46 : -46), CONCH.y - 18 - s.conch.bob, { sx: (s.conch.flip ? 1 : -1) * 0.85, sy: 0.85 });
+    const f = s.conch.face;
+    if (s.crab.mode === 'in') legs(ctx, s.conch.x - 44 * f, CONCH.y + 2, -f, s.crab.ph, 0.85, 1);
+    glowFast(ctx, s.conch.x - 34 * f, s.conch.y - 42, 60, '#ff8aa0', 0.26 * pop * Math.abs(f));
+    put(ctx, f < 0 ? P.conchFlip : P.conch, s.conch.x, s.conch.y - s.conch.bob, { sx: sc * Math.abs(f) * (1 - s.crab.squash), sy: sc * (1 + s.crab.squash), a: pop });
+    if (s.crab.mode === 'in') put(ctx, P.front, s.conch.x - 46 * f, CONCH.y - 18 - s.conch.bob, { sx: -f * 0.85, sy: 0.85 });
     // its 25% OFF tag on its string from the spire (it stays with it when carried off)
-    const ax = s.conch.x + (s.conch.flip ? -18 : 18);
+    const ax = s.conch.x + 18 * f;
     const ay = s.conch.y - 94 - s.conch.bob;
     const sw = Math.sin((t / LOOP) * TAU * 2) * 0.08 + (pop < 1 ? (1 - pop) * 0.5 : 0);
     ctx.save();
@@ -961,9 +968,9 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(ax, ay);
-    ctx.lineTo(ax + (s.conch.flip ? -14 : 14), ay - 6);
+    ctx.lineTo(ax + 14 * f, ay - 6);
     ctx.stroke();
-    put(ctx, P.tagOff, ax + (s.conch.flip ? -14 : 14), ay - 6, { rot: 0.2 + sw });
+    put(ctx, P.tagOff, ax + 14 * f, ay - 6, { rot: 0.2 + sw });
     ctx.restore();
     if (pop < 1) twinkle(ctx, CONCH.x - 20, CONCH.y - 70, 26 * Math.sin(pop * Math.PI), Math.sin(pop * Math.PI));
   }
@@ -975,13 +982,17 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
     ctx.scale(1 + s.crab.squash, 1 - s.crab.squash);
     ctx.translate(-x, -y);
     ground(ctx, P, x, y + 1, 96);
-    // backing in: its tail goes first, into the conch's mouth (hidden behind the lip, so drawn fading)
-    put(ctx, P.tail, x + (dir > 0 ? 4 : 2), y - 8, { sx: dir * 0.72, sy: 0.72, a: 1 - sstep(0.2, 0.6, into) });
+    // its tail out of the old shell (fading in as it climbs out); backing in, the tail goes first into the conch's mouth
+    // (hidden behind the lip, so drawn fading)
+    put(ctx, P.tail, x + 3 + dir, y - 8, { sx: dir * 0.72, sy: 0.72, a: Math.min(sat((t - 2.1) / 0.2), 1 - sstep(0.2, 0.6, into)) });
     legs(ctx, x + 6 * dir, y + 2, dir, s.crab.ph, 0.85, -1);
     legs(ctx, x + 10 * dir, y + 2, dir, s.crab.ph + 1, 0.85, 1);
-    put(ctx, P.front, x + 8 * dir, y - 16, { sx: dir });
-    ctx.restore();
+    // the conch's lip closing over the tail as the crab settles in (the conch itself is drawn above, behind the crab)
     if (into > 0.85) put(ctx, P.conch, CONCH.x, CONCH.y, { a: (into - 0.85) / 0.15 });
+    // the front settles to where it sits in the conch's mouth, over the lip
+    const sk = sstep(0.6, 1, into);
+    put(ctx, P.front, lerp(x + 8 * dir, CONCH.x - 46, sk), lerp(y - 16, CONCH.y - 18, sk), { sx: dir * lerp(1, 0.85, sk), sy: lerp(1, 0.85, sk) });
+    ctx.restore();
   }
   // the basket's front over the shells going into it
   put(ctx, P.basket, BASKET.x, BASKET.y);
