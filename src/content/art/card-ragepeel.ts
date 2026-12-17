@@ -455,7 +455,7 @@ function nestPx(x: number, y: number, o: Float32Array): void {
   // rims: the sun's pink on the right (the side facing it), the sky's cool violet on the left
   const edge = smooth(0.7, 0.96, Math.abs(wc));
   const facing = Math.sign(wc) * (CT * SUN[0] + SN * SUN[1]);
-  const pink = edge * smooth(0.0, 0.6, facing) * 1.3;
+  const pink = edge * smooth(0.0, 0.6, facing) * 1.3 + smooth(0.88, 0.97, Math.abs(wc)) * smooth(0.2, 0.7, facing) * 0.7;
   const cool = edge * smooth(0.1, -0.7, facing) * 0.6;
   R += 255 * pink + 40 * cool;
   G += 120 * pink + 40 * cool;
@@ -480,7 +480,7 @@ const NEST_BOX = (() => {
     }
   }
   const x0 = Math.floor(Math.min(...xs)) - 4;
-  const y0 = Math.max(0, Math.floor(Math.min(...ys)) - 4);
+  const y0 = Math.max(0, Math.floor(Math.min(...ys)) - 8);
   return { x: x0, y: y0, w: Math.ceil(Math.max(...xs)) + 26 - x0, h: Math.ceil(Math.max(...ys)) + 8 - y0 };
 })();
 
@@ -600,8 +600,8 @@ function nest(ctx: Ctx): void {
 // ——— the wasps ———
 
 /** A wasp at (x, y) flying towards `ang`, its body `s` long: a pointed abdomen banded yellow and black, a dark thorax,
- *  a round head with a big eye, a blur of wings over its back, legs trailing; lit on the side facing the nest (a hot
- *  rim), an ink edge; `trail` long a tapered streak behind it. */
+ *  a round head with a big eye, a blur of wings over its back, legs trailing, an ink edge; a warm spot of the nest's
+ *  light on its near side when close; `trail` long a tapered streak behind it. */
 function wasp(ctx: Ctx, x: number, y: number, ang: number, s: number, trail: number): void {
   const lit = glowAtPt(x, y, 160);
   const [lx, ly] = L.towards(x, y);
@@ -774,12 +774,12 @@ const STREAM: Flyer[] = (() => {
     if (x < EXIT[0] - 10 && y > 90) continue;
     out.push({ x, y, a: a + (hash(i, 13) - 0.5), s: 8 + hash(i, 14) * 8, tr: 12 + hash(i, 15) * 14 });
   }
-  // the jet: a dense knot of them just out of the split
-  for (let i = 0; i < 14; i++) {
+  // the jet: a knot of them just out of the split
+  for (let i = 0; i < 8; i++) {
     const t = 0.01 + hash(i, 61) * 0.14;
     const [px, py] = P(t);
     const a = -0.2 + (hash(i, 62) - 0.5) * 1.6;
-    out.push({ x: px + (hash(i, 63) - 0.3) * 30, y: py + (hash(i, 64) - 0.5) * 34, a, s: 8 + hash(i, 65) * 6, tr: 14 + hash(i, 66) * 12 });
+    out.push({ x: px + (hash(i, 63) - 0.3) * 40, y: py + (hash(i, 64) - 0.5) * 46, a, s: 8 + hash(i, 65) * 6, tr: 14 + hash(i, 66) * 12 });
   }
   // the nearest: a few big ones right at us, clear of the nest, so they read as wasps at shop size
   for (const [x, y, a, sz] of [
@@ -892,10 +892,34 @@ function peel(ctx: Ctx): void {
   ctx.lineWidth = 1.5;
   ctx.stroke(face);
   ctx.stroke(edge);
+  flour(ctx);
   knock(ctx);
 }
+
+/** Flour knocked off the blade by the blow: a pale puff off its front, lit warm by the nest, and specks thrown up. */
+function flour(ctx: Ctx): void {
+  softly(ctx, { x: TIP[0] - 60, y: TIP[1] - 40, w: 70, h: 80 }, (c) => {
+    for (const [dx, dy, r, a] of [
+      [-14, -16, 12, 0.35],
+      [-26, -8, 10, 0.3],
+      [-8, 10, 9, 0.25],
+      [-34, 4, 8, 0.2],
+    ] as const) {
+      c.fillStyle = rgba('#ffe6c8', a);
+      c.beginPath();
+      c.arc(TIP[0] + dx, TIP[1] + dy, r, 0, TAU);
+      c.fill();
+    }
+  }, 0.5);
+  for (let i = 0; i < 14; i++) {
+    const a = -Math.PI * (0.55 + hash(i, 71) * 0.6);
+    const d = 10 + hash(i, 72) * 26;
+    ctx.fillStyle = rgba('#fff4e0', 0.5 + hash(i, 73) * 0.4);
+    ctx.fillRect(TIP[0] - 6 + Math.cos(a) * d, TIP[1] + Math.sin(a) * d * 0.8, 1.6, 1.6);
+  }
+}
 /** The blade's box (and room for its rim and the knock's flash). */
-const PEEL_BOX = { x: 0, y: Math.floor(bladeY(-10)) - 30, w: TIP[0] + 36, h: Math.ceil(BLADE.h + 60 + 10 * BLADE.slope) };
+const PEEL_BOX = { x: 0, y: Math.floor(bladeY(-10)) - 30, w: TIP[0] + 36, h: BLADE.h + 46 };
 
 /** The knock: a white-gold star where the blade met the paper, impact ticks. */
 function knock(ctx: Ctx): void {
@@ -945,8 +969,42 @@ function swing(ctx: Ctx): void {
 
 // ——— the picture ———
 
+/** The ground under the nest: its warm light caught along the near treeline's crowns and pooled softly on the dark
+ *  below them, so the bottom of the picture isn't a flat black band. */
+function ground(ctx: Ctx): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.beginPath();
+  for (let x = 60; x <= 480; x += 4) {
+    const y = 262 - 22 * Math.abs(Math.sin(x * 0.03 + 7)) * (0.6 + 0.4 * vnoise(x * 0.05, 7)) - 10 * vnoise(x * 0.012, 11);
+    if (x === 60) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  const g = ctx.createLinearGradient(60, 0, 480, 0);
+  g.addColorStop(0, rgba('#ff8a3a', 0));
+  g.addColorStop(0.45, rgba('#ff9a4a', 0.45));
+  g.addColorStop(1, rgba('#ff8a3a', 0));
+  ctx.strokeStyle = g;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.restore();
+  // a soft pool of it on the dark under the trees
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.translate(GC[0] + 10, 290);
+  ctx.scale(1, 0.16);
+  const pool = ctx.createRadialGradient(0, 0, 0, 0, 0, 190);
+  pool.addColorStop(0, rgba('#a8482a', 0.3));
+  pool.addColorStop(0.5, rgba('#7a3424', 0.14));
+  pool.addColorStop(1, rgba('#5a2a2a', 0));
+  ctx.fillStyle = pool;
+  ctx.fillRect(-190, -190, 380, 380);
+  ctx.restore();
+}
+
 function world(ctx: Ctx): void {
   sky(ctx);
+  ground(ctx);
   L.surround(ctx, 0.55);
   // the nest's glow on the air round it
   L.bloom(ctx, 0.5, 80);
@@ -955,6 +1013,11 @@ function world(ctx: Ctx): void {
   swing(ctx);
   stream(ctx);
 }
+
+/** The burst's baked wasp: where it is baked (heading right), its size, and its box (the streak runs back to the left). */
+const BW: [number, number] = [520, 40];
+const BW_S = 22;
+const BW_BOX = { x: BW[0] - Math.ceil(BW_S * 2.2), y: BW[1] - Math.ceil(BW_S * 0.7), w: Math.ceil(BW_S * 3), h: Math.ceil(BW_S * 1.4) };
 
 export const RAGEPEEL_CARD: CardSceneSpec = {
   id: 'ragepeel',
@@ -966,6 +1029,8 @@ export const RAGEPEEL_CARD: CardSceneSpec = {
     { id: 'world', draw: (ctx) => world(ctx) },
     { id: 'nest', motion: 'sprite', box: NEST_BOX, draw: (ctx) => nest(ctx) },
     { id: 'peel', motion: 'sprite', box: PEEL_BOX, draw: (ctx) => peel(ctx) },
+    // the burst's wasp, baked once alone (only the beat draws it, turned and scaled, a dozen times)
+    { id: 'bwasp', motion: 'sprite', liveOnly: true, box: BW_BOX, draw: (ctx) => wasp(ctx, BW[0], BW[1], 0, BW_S, BW_S * 1.6) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.12, cool: 0.3, sat: 0.1 }),
@@ -990,10 +1055,9 @@ registerCardScene(
       const peelS = k.sprite('peel');
       nestS.pivot = [ST[0], ST[1]];
       peelS.pivot = [TIP[0], TIP[1]];
-      let u0 = -1;
+      const bw = k.image('bwasp');
       return {
         beat(u) {
-          u0 = u;
           if (u < KNOCK) {
             const p = u / KNOCK;
             // back towards hanging straight, the peel drawn back then lunging in
@@ -1005,12 +1069,7 @@ registerCardScene(
             peelS.x = -6 * Math.sin(Math.min(1, q * 4) * Math.PI) * (1 - q);
           }
         },
-        rest() {
-          u0 = -1;
-        },
-        draw(ctx) {
-          const u = u0;
-          if (u < 0) return;
+        draw(ctx, u) {
           const f = flash(u - KNOCK, 0.3);
           if (f > 0) {
             glowFast(ctx, TIP[0] + 2, TIP[1], 46, '#ffb050', 0.7 * f);
@@ -1024,7 +1083,15 @@ registerCardScene(
             if (tt < 1) {
               ctx.save();
               ctx.globalAlpha = 1 - tt * tt;
-              for (const b of BURST) wasp(ctx, EXIT[0] + Math.cos(b.a) * b.v * tt, EXIT[1] + Math.sin(b.a) * b.v * tt * 0.7 + 20 * tt, b.a, b.s * (0.6 + 0.6 * tt), b.s * 1.6);
+              for (const b of BURST) {
+                const sc = (b.s * (0.6 + 0.6 * tt)) / BW_S;
+                ctx.save();
+                ctx.translate(EXIT[0] + Math.cos(b.a) * b.v * tt, EXIT[1] + Math.sin(b.a) * b.v * tt * 0.7 + 20 * tt);
+                ctx.rotate(b.a);
+                ctx.scale(sc, sc);
+                ctx.drawImage(bw.img, bw.box.x - BW[0], bw.box.y - BW[1], bw.box.w, bw.box.h);
+                ctx.restore();
+              }
               ctx.restore();
             }
           }

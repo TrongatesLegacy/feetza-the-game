@@ -140,10 +140,8 @@ function pixels(ctx: Ctx, box: { x: number; y: number; w: number; h: number }, p
 
 // ——— the wood ———
 
-/** The far wood in mist: a cool blue-grey haze, lighter low down where the mist lies, pine trunks at three depths
- *  (fainter and paler the further), the dawn a pale band high at the right; the thin shaft of it slanting down. */
+/** The far wood's pine trunks: x, half-width, depth (0 near … 1 far). */
 const FAR_TRUNKS: [number, number, number][] = [
-  // x, half-width, depth (0 near … 1 far)
   [34, 9, 0.85],
   [96, 6, 0.95],
   [150, 13, 0.6],
@@ -153,6 +151,9 @@ const FAR_TRUNKS: [number, number, number][] = [
   [530, 22, 0.35],
   [70, 24, 0.3],
 ];
+/** The far wood in mist: a cool blue-grey haze, lighter low down where the mist lies, pine trunks at three depths
+ *  (fainter and paler the further, broken by drifting mist), the dawn a pale band high at the right; the thin shaft of it
+ *  slanting down. */
 function wood(ctx: Ctx): void {
   pixels(ctx, { x: 0, y: 0, w: W, h: H }, (x, y, o) => {
     const t = y / H;
@@ -169,10 +170,14 @@ function wood(ctx: Ctx): void {
       const d = Math.abs(x - tx - 2 * Math.sin(y * 0.02 + tx));
       if (d > w + 1) continue;
       const cov = 1 - smooth(w - 0.6, w + 0.6, d);
-      const haze = 0.15 + dz * 0.75 + mist * 0.2 + smooth(0.6, 1, t) * 0.25;
-      let tc = lerp3(hex('#1c1a22'), c, Math.min(0.92, haze));
+      // mist drifting across them in wisps, thicker in patches up their height, so they aren't flat bands
+      const wisp = smooth(0.35, 0.8, fbm(x * 0.01 + tx, y * 0.012 + dz * 5, 3));
+      const haze = 0.15 + dz * 0.7 + mist * 0.2 + smooth(0.6, 1, t) * 0.25 + wisp * 0.3 * dz;
+      let tc = lerp3(hex('#1c1a22'), c, Math.min(0.94, haze));
+      // round: darker on the shadow side, the dawn side lighter and warm
       const side = (x - tx) / w;
-      tc = lerp3(tc, hex('#c8c0b0'), smooth(0.5, 1, side) * 0.12 * (1 - dz));
+      tc = tc.map((v) => v * (1 - 0.12 * smooth(0, -1, side) * (1 - dz * 0.5))) as RGB;
+      tc = lerp3(tc, hex('#d8c8b0'), smooth(0.3, 1, side) * (0.12 + 0.2 * (1 - dz)) * (0.5 + dawn));
       const bark = (vnoise(x * 0.4, y * 0.06) - 0.5) * 0.15 * (1 - dz);
       tc = tc.map((v) => v * (1 + bark)) as RGB;
       c = lerp3(c, tc, cov);
@@ -200,7 +205,7 @@ function wood(ctx: Ctx): void {
 }
 
 /** A pine bough: a dark twig sagging along, clumps of drooping needle tufts off it (layered, the back ones paler in the
- *  mist), the needles' near tips caught by the dawn. */
+ *  mist). */
 function bough(ctx: Ctx, x0: number, y0: number, len: number, ang: number, droop: number, seed: number): void {
   const pts: [number, number][] = [];
   for (let i = 0; i <= 24; i++) {
@@ -337,6 +342,16 @@ function trunkPx(x: number, y: number, o: Float32Array): void {
 
 // ——— the pizza ———
 
+/** The pepperoni slices (from the pizza's centre). */
+const PEPS: [number, number][] = [
+  [-26, -24],
+  [18, -34],
+  [36, 8],
+  [-8, 18],
+  [-38, 20],
+  [10, 42],
+  [-20, -2],
+];
 /** The pizza pixel by pixel, nailed flat to the trunk: a puffed crust ring (blistered, browned), the sauce, melted
  *  cheese with bubbles, pepperoni cups; glowing warm from the strike, brightest at the struck rim; a firm shadow round
  *  it on the bark (it stands off the trunk a little at its edge); the nail through its middle. */
@@ -370,15 +385,6 @@ function pizzaPx(x: number, y: number, o: Float32Array): void {
     // browned spots and an orange sheen of grease
     col = lerp3(col, hex('#a8601e'), smooth(0.72, 0.85, fbm(dx * 0.12, dy * 0.12 + 4, 2)) * cheese * 0.6);
     col = lerp3(col, hex('#f09a30'), smooth(0.6, 0.75, vnoise(dx * 0.08 + 20, dy * 0.08)) * cheese * 0.3);
-    const PEPS: [number, number][] = [
-      [-26, -24],
-      [18, -34],
-      [36, 8],
-      [-8, 18],
-      [-38, 20],
-      [10, 42],
-      [-20, -2],
-    ];
     for (const [px, py] of PEPS) {
       const d = Math.hypot(dx - px, dy - py);
       if (d < 11) {
@@ -446,8 +452,7 @@ function nail(ctx: Ctx): void {
 
 // ——— the woodpecker ———
 
-/** The bird's parts, each an ellipsoid melted into the next (centre, radii, its turn): the body clinging upright to the
- *  trunk's side, its belly to the bark; the neck thrust forward; the head; the stiff tail propped on the bark. */
+/** One of the bird's parts: an ellipsoid (centre, radii, its turn) melted into the others. */
 interface Blob {
   x: number;
   y: number;
@@ -459,6 +464,9 @@ interface Blob {
 }
 /** The head (in the still: struck forward, the beak's tip on the crust). */
 const HEAD = { x: SP[0] + 50, y: SP[1] - 22, r: 27 };
+/** The bird's parts, each melted into the next: the body clinging upright to the trunk's side, its belly to the bark;
+ *  the stiff tail propped on the bark; the folded wing over the body's back. The head's own sprite has the neck thrust
+ *  forward and the head. */
 const BODY: Blob[] = [
   { x: 346, y: 200, rx: 36, ry: 72, ang: 0.1, part: 'body' },
   { x: 326, y: 280, rx: 12, ry: 40, ang: 0.5, part: 'tail' },
@@ -592,7 +600,7 @@ function birdPx(blobs: Blob[]): (x: number, y: number, o: Float32Array) => void 
     const slope = Math.hypot(gx, gy);
     const edgeK = smooth(0.8, 2.5, slope);
     const face = slope > 0 ? (-gx * DAWN[0] - gy * DAWN[1]) / slope : 0;
-    const rim = edgeK * smooth(0.2, 0.8, face) * 1.5;
+    const rim = edgeK * smooth(0.15, 0.75, face) * 1.9;
     // the pizza's warm rim on the edges facing it, and a bounce off the lit bark up the lower belly
     const tl = Math.hypot(Lx, Ly) || 1;
     const faceL = slope > 0 ? (-gx * Lx - gy * Ly) / (slope * tl) : 0;
@@ -782,7 +790,7 @@ function wingEdge(ctx: Ctx): void {
 
 /** The two rings thrown off the pizza (the double tap): pale-gold arcs round it, the first close and bright, the second
  *  further and fainter, broken where the bird is; each a glow, a crisp line and a thin inner echo. */
-function rings(ctx: Ctx, k = 1): void {
+function rings(ctx: Ctx): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
@@ -797,17 +805,17 @@ function rings(ctx: Ctx, k = 1): void {
       [0.5, Math.PI * (far ? 0.86 : 0.97)],
     ];
     for (const [a0, a1] of spans) {
-      ctx.strokeStyle = rgba('#ffc860', 0.25 * a * k);
+      ctx.strokeStyle = rgba('#ffc860', 0.25 * a);
       ctx.lineWidth = lw * 4;
       ctx.beginPath();
       ctx.arc(PZ.x, PZ.y, rr, a0, a1);
       ctx.stroke();
-      ctx.strokeStyle = rgba('#fff0c0', a * k);
+      ctx.strokeStyle = rgba('#fff0c0', a);
       ctx.lineWidth = lw;
       ctx.beginPath();
       ctx.arc(PZ.x, PZ.y, rr, a0, a1);
       ctx.stroke();
-      ctx.strokeStyle = rgba('#ffe0a0', 0.4 * a * k);
+      ctx.strokeStyle = rgba('#ffe0a0', 0.4 * a);
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(PZ.x, PZ.y, rr - 7, a0 + 0.1, a1 - 0.1);
@@ -817,6 +825,9 @@ function rings(ctx: Ctx, k = 1): void {
   ctx.restore();
 }
 
+/** A chip's outline at size 1 (made once, on first use: no Path2D at load, where there is no page). */
+let chipPath: Path2D | null = null;
+const chipOutline = (): Path2D => (chipPath ??= new Path2D('M-1 -0.4 L-0.2 -0.8 L1 -0.3 L0.6 0.6 L-0.6 0.5 Z'));
 /** A chip of crust flying off: a jagged golden-brown fleck, lit on its near side, a short speed streak. */
 function chip(ctx: Ctx, x: number, y: number, s: number, rot: number, dir: number): void {
   ctx.save();
@@ -828,22 +839,16 @@ function chip(ctx: Ctx, x: number, y: number, s: number, rot: number, dir: numbe
   ctx.stroke();
   ctx.translate(x, y);
   ctx.rotate(rot);
-  const p = new Path2D();
-  p.moveTo(-s, -s * 0.4);
-  p.lineTo(-s * 0.2, -s * 0.8);
-  p.lineTo(s, -s * 0.3);
-  p.lineTo(s * 0.6, s * 0.6);
-  p.lineTo(-s * 0.6, s * 0.5);
-  p.closePath();
-  const g = ctx.createLinearGradient(-s, -s, s, s);
+  ctx.scale(s, s);
+  const g = ctx.createLinearGradient(-1, -1, 1, 1);
   g.addColorStop(0, '#ffe0a0');
   g.addColorStop(0.5, '#d8903e');
   g.addColorStop(1, '#6a3a16');
   ctx.fillStyle = g;
-  ctx.fill(p);
+  ctx.fill(chipOutline());
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 0.9;
-  ctx.stroke(p);
+  ctx.lineWidth = 0.9 / s;
+  ctx.stroke(chipOutline());
   ctx.restore();
 }
 
@@ -858,7 +863,7 @@ function strike(ctx: Ctx): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   glowAt(ctx, SP[0], SP[1], 46, '#ffc860', 0.8);
-  glowAt(ctx, SP[0], SP[1], 16, '#fffbe8', 1);
+  glowAt(ctx, SP[0], SP[1], 13, '#fffbe8', 0.8);
   ctx.restore();
   ctx.strokeStyle = '#fff4d0';
   ctx.lineCap = 'round';
@@ -899,18 +904,23 @@ function world(ctx: Ctx): void {
   nail(ctx);
   rings(ctx);
   body(ctx);
-  for (const c of CHIPS) chip(ctx, c[0], c[1], c[2], c[3], c[4]);
-  strike(ctx);
 }
+
+/** The still's strike and its two chips, each a sprite of its own: they fade out as the head draws back and the beat's
+ *  own flashes and chips take over, and fade back in as it settles on the crust. */
+const CHIPS_BOX = { x: SP[0] - 32, y: SP[1] - 52, w: 44, h: 100 };
+const STRIKE_BOX = { x: SP[0] - 48, y: SP[1] - 48, w: 96, h: 96 };
 
 export const ECHO_CARD: CardSceneSpec = {
   id: 'echo',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 292, y: 146, r: 112 },
+  focus: { x: 286, y: 146, r: 112 },
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
+    { id: 'chips', motion: 'sprite', box: CHIPS_BOX, draw: (ctx) => CHIPS.forEach((c) => chip(ctx, c[0], c[1], c[2], c[3], c[4])) },
+    { id: 'strike', motion: 'sprite', box: STRIKE_BOX, blend: 'lighter', draw: (ctx) => strike(ctx) },
     { id: 'head', motion: 'sprite', box: HEAD_BOX, draw: (ctx) => head(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
@@ -931,11 +941,11 @@ registerCardScene(
     loop: 4.5,
     at: 1.2,
     dur: 2,
-    sprites: { head: 1 },
+    sprites: { head: 1, chips: 1, strike: 1 },
     setup(k) {
       const headS = k.sprite('head');
+      const stillFx = [k.sprite('chips'), k.sprite('strike')];
       headS.pivot = PIV;
-      let u0 = -1;
       /** the head's pull back (rad) at u: back, strike, back, strike, rest on the crust */
       const back = (u: number): number => {
         if (u < TAP1) return 0.32 * Math.sin((u / TAP1) * Math.PI) ** 0.7;
@@ -944,15 +954,12 @@ registerCardScene(
       };
       return {
         beat(u) {
-          u0 = u;
           headS.rotation = back(u);
+          // the still's strike and chips: out as the head draws back, in again as it settles after the second tap
+          const a = u < 0.1 ? 1 - u / 0.1 : smooth(TAP2 + 0.1, TAP2 + 0.35, u);
+          for (const s of stillFx) s.alpha = a;
         },
-        rest() {
-          u0 = -1;
-        },
-        draw(ctx) {
-          const u = u0;
-          if (u < 0) return;
+        draw(ctx, u) {
           for (const [tap, i] of [
             [TAP1, 0],
             [TAP2, 1],
@@ -962,7 +969,7 @@ registerCardScene(
             const f = flash(q, 0.18);
             if (f > 0) {
               glowFast(ctx, SP[0], SP[1], 44, '#ffc860', 0.8 * f);
-              glowFast(ctx, SP[0], SP[1], 14, '#fffbe8', 0.95 * f);
+              glowFast(ctx, SP[0], SP[1], 11, '#fffbe8', 0.7 * f);
             }
             // a ring thrown off the pizza, spreading and fading
             const rq = q / 0.4;
