@@ -123,7 +123,7 @@ const BENCH = { back: 212, front: 284 };
 const WIN = { x: 112, y: 104, r: 25 };
 /** The terminal on the jar's top (a brass knob) and the peel on its stand at the right. */
 const KNOB = { x: JAR.x, y: JAR.dome - JAR.r - 12, r: 9 };
-const PEEL = { x: 410, y: 112, w: 76, h: 62, foot: 268, lean: 0.1 };
+const PEEL = { x: 400, y: 112, w: 76, h: 62, foot: 268, lean: 0.1 };
 /** A point on the peel (as drawn upright) where it stands, leaning back against the roof. */
 function onPeel(px: number, py: number): [number, number] {
   const c = Math.cos(PEEL.lean);
@@ -852,13 +852,21 @@ function peel(ctx: Ctx): void {
     c.stroke();
     c.restore();
   }, { rim: 0.8, shadeK: 0.95, a: 0.35 });
-  // the moonlit window mirrored in the steel: a cool streak down its left side
+  // the moonlit window mirrored in the steel: the blade's own cool grey back over the heart's tint, a cool streak
+  // down its left side
   ctx.save();
   ctx.translate(x, foot);
   ctx.rotate(lean);
   ctx.translate(-x, -foot);
   bladePath(ctx);
   ctx.clip();
+  const cool = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+  cool.addColorStop(0, rgba('#4a5464', 0.6));
+  cool.addColorStop(0.3, rgba('#b8c6da', 0.6));
+  cool.addColorStop(0.6, rgba('#7c889c', 0.6));
+  cool.addColorStop(1, rgba('#3c4452', 0.6));
+  ctx.fillStyle = cool;
+  ctx.fillRect(x - w / 2 - 2, y - h / 2 - 6, w + 4, h + 12);
   const sh = ctx.createLinearGradient(x - w / 2, 0, x - w / 2 + 22, 0);
   sh.addColorStop(0, rgba('#c8dcff', 0));
   sh.addColorStop(0.5, rgba('#d8e6ff', 0.6));
@@ -929,11 +937,11 @@ function lead(ctx: Ctx): void {
     ctx.quadraticCurveTo(cx, cy, x1, y1);
   };
   ctx.strokeStyle = '#12060a';
-  ctx.lineWidth = 5.4;
+  ctx.lineWidth = 6.4;
   path();
   ctx.stroke();
   ctx.strokeStyle = '#8a1a14';
-  ctx.lineWidth = 3.8;
+  ctx.lineWidth = 4.6;
   path();
   ctx.stroke();
   // the heart's light along its underside, falling off along it

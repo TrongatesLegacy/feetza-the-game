@@ -449,9 +449,9 @@ function capPx(x: number, y: number, o: Float32Array): void {
   const brush = 0.9 + 0.2 * vnoise(x * 1.2, y * 0.06);
   const flat = nz > 0.97 ? 1 : 0;
   const refl = flat * (0.1 + 0.25 * smooth(CAP.bot, CAP.top, y)) * brush;
-  let r = 0.05 + dif * 0.32 * brush + refl * 0.5 + spec * 0.8;
-  let g = 0.06 + dif * 0.36 * brush + refl * 0.6 + spec * 0.85;
-  let b = 0.08 + dif * 0.45 * brush + refl * 0.75 + spec * 0.95;
+  let r = 0.05 + dif * 0.26 * brush + refl * 0.42 + spec * 0.5;
+  let g = 0.06 + dif * 0.3 * brush + refl * 0.5 + spec * 0.55;
+  let b = 0.08 + dif * 0.38 * brush + refl * 0.62 + spec * 0.62;
   // the rim: the field leaving the top edge, white-hot
   const rim = smooth(-3, -0.5, d) * (0.45 + 0.55 * smooth(CAP.top + 14, CAP.top, y));
   r += rim * 0.8;
@@ -546,7 +546,7 @@ function lab(ctx: Ctx): void {
     c.lineTo(80, 112);
     c.closePath();
     c.fill();
-  }, { rim: 1, shadeK: 0.8, a: 1 });
+  }, { rim: 1, shadeK: 0.9, a: 1 });
   L.lit(ctx, { x: 450, y: 50, w: 110, h: BENCH - 50 }, (c) => {
     c.fillStyle = '#262c3a';
     // a retort stand: its base, rod and a clamp ring
@@ -597,10 +597,10 @@ function paperClip(ctx: Ctx, x: number, y: number, a: number, s: number): void {
   ctx.lineJoin = 'round';
   path();
   ctx.strokeStyle = '#1a1e26';
-  ctx.lineWidth = 3.4;
+  ctx.lineWidth = 4;
   ctx.stroke();
-  ctx.strokeStyle = '#a8b4c8';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#c0ccde';
+  ctx.lineWidth = 2.4;
   ctx.stroke();
   ctx.strokeStyle = rgba('#f0f8ff', 0.85);
   ctx.lineWidth = 0.6;
@@ -789,7 +789,7 @@ function world(ctx: Ctx): void {
   tufts(ctx);
   stuck(ctx);
   // the field's hot heart between the caps, over everything
-  glowAt(ctx, L.x, L.y + 6, 60, '#d8ecff', 0.4);
+  glowAt(ctx, L.x, L.y + 2, 50, '#d8ecff', 0.32);
   kick(ctx);
 }
 
@@ -868,9 +868,9 @@ registerCardScene(
           // the pulse: the caps flare, bright beads run out along the field
           const f = Math.sin(Math.min(1, u / 0.5) * Math.PI);
           if (f > 0) {
-            glowFast(ctx, POLES[0][0], POLES[0][1] + 6, 70, '#8cc0ff', 0.4 * f);
-            glowFast(ctx, POLES[1][0], POLES[1][1] + 6, 70, '#8cc0ff', 0.4 * f);
-            glowFast(ctx, L.x, L.y + 6, 50, '#e8f4ff', 0.35 * f);
+            glowFast(ctx, POLES[0][0], POLES[0][1] - 10, 70, '#8cc0ff', 0.22 * f);
+            glowFast(ctx, POLES[1][0], POLES[1][1] - 10, 70, '#8cc0ff', 0.22 * f);
+            glowFast(ctx, L.x, L.y - 4, 50, '#e8f4ff', 0.2 * f);
           }
           if (u < 0.6) {
             const t = u / 0.6;
