@@ -321,8 +321,8 @@ function laneAt(s: number): Pt {
   const t = f - i;
   return [LANE[i][0] + (LANE[i + 1][0] - LANE[i][0]) * t, LANE[i][1] + (LANE[i + 1][1] - LANE[i][1]) * t];
 }
-/** Where the blade was on the ground (it cut) and in the air (it didn't): a long run off the crest, then shorter cuts
- *  at each landing, bigger hops between as it gathered speed. */
+/** Where the blade was on the ground (it cut) and in the air (it didn't): a long run off the crest, a hop, a shorter
+ *  cut, and the hop it's in now. */
 const CUTS: [number, number][] = [
   [0, 0.4],
   [0.55, 0.84],
@@ -691,7 +691,8 @@ function nearGrass(ctx: Ctx): void {
 
 // ——— the cutter ———
 
-/** Which part of the cutter (x, y) is on, top-most first, and its numbers: 'hub', 'tang', 'ferrule', 'handle', 'disc'. */
+/** Which part of the cutter (x, y) is on, top-most first: 'hub', 'tang' (with its 'rivet's), 'ferrule', 'handle' (with its
+ *  hanging 'hole'), 'disc'. */
 type Part = 'hub' | 'tang' | 'rivet' | 'ferrule' | 'handle' | 'hole' | 'disc' | '';
 const HUB_R = 0.19;
 const TANG_END = 1.1;
@@ -749,7 +750,7 @@ function cutterPx(x: number, y: number, o: Float32Array): void {
     e = lerp3(e, hex('#fff0c0'), toSun ** 6);
     return e;
   };
-  const shadeMetal = (nn: [number, number, number], base: RGB, refl: number, rough: number): RGB => {
+  const shadeMetal = (nn: [number, number, number], base: RGB, refl: number, heat: number): RGB => {
     const r: [number, number, number] = [2 * nn[2] * nn[0], 2 * nn[2] * nn[1], 2 * nn[2] * nn[2] - 1];
     const e = env(r);
     const diff = 0.3 + 0.45 * Math.max(0, -nn[1]) + 0.25 * nn[2];
@@ -758,7 +759,7 @@ function cutterPx(x: number, y: number, o: Float32Array): void {
     const rim = smooth(0.15, 0.6, dot3(nn, SUN_IN)) * (1 - nn[2] * 0.6);
     c = lerp3(c, hex('#ffdc90'), sat(rim * 1.3));
     // the blade's own heat bouncing up on the faces turned to it (the tang and hub face the edge only a little)
-    c = [c[0] + 30 * rough, c[1] + 20 * rough, c[2] + 6 * rough];
+    c = [c[0] + 30 * heat, c[1] + 20 * heat, c[2] + 6 * heat];
     return c;
   };
 
@@ -974,6 +975,8 @@ registerCardScene(
           const sq = u >= HIT ? bump((u - HIT) / 0.2, 0.3) : 0;
           cut.scaleX = 1 + 0.05 * sq;
           cut.scaleY = 1 - 0.07 * sq;
+          // the squash pivots on the hub, so drop it by what it takes off the bottom: the blade stays on the lane
+          cut.y += C.r * (1 - cut.scaleY);
           cut.rotation = 0.12 * bump(u, HIT);
         },
         draw(ctx, u) {
