@@ -2,8 +2,9 @@
 // 25, 2026-12-17). The card chains lightning from a kill to four more feet, so: in a dark aquarium tank an electric eel
 // whose body is a baked pizza crust (a puffed, blistered cornicione, golden where the light catches it) coils across
 // the picture and fires from its open mouth; a violet-white bolt chains through exactly four blue-white jellyfish in
-// an arc over its coil, each one lit up as the bolt reaches it, the bolt jumping a clear gap of open water between
-// each. Every few seconds the bolt goes out and fires again, jelly to jelly. No foot.
+// an arc over its coil, each one lit up as the bolt reaches it, each jump leaving from inside a bell and crossing a
+// clear gap of open water before it strikes the next. Every few seconds the bolt goes out and fires again, jelly to
+// jelly. No foot.
 //
 // Lit with the kit's lighting pass (keyLight): the one light is the charge in the eel's mouth, violet-white; it and
 // the bolt light the crust's near side and rim it violet, the jellies glow from within, and the tank falls away to
@@ -55,10 +56,12 @@ const SPINE: [number, number][] = [
   [410, 140],
   [372, 152],
 ];
+const body = (t: number): number => 28 + 2 * Math.sin(t * 9);
+/** (continuous: the head swells up into the body, the tail tapers from where the body leaves off) */
 const radius = (t: number): number => {
-  if (t < 0.05) return 18 + 10 * Math.sin((t / 0.05) * Math.PI * 0.5);
-  if (t < 0.55) return 28 + 2 * Math.sin(t * 9);
-  return 4 + 24 * Math.pow((1 - t) / 0.45, 0.8);
+  if (t < 0.05) return 18 + (body(0.05) - 18) * Math.sin((t / 0.05) * Math.PI * 0.5);
+  if (t < 0.55) return body(t);
+  return 4 + (body(0.55) - 4) * Math.pow((1 - t) / 0.45, 0.8);
 };
 
 // ——— noise ———
@@ -367,7 +370,9 @@ function jellyGlow(ctx: Ctx, i: number): void {
 const glowBox = (i: number) => {
   const [x, y, r] = JELLY[i];
   const R = Math.ceil(r * 2.7);
-  return { x: Math.floor(x - R), y: Math.floor(y - R), w: R * 2, h: R * 2 };
+  // (cut at the window's top: nothing shows above it)
+  const y0 = Math.max(0, Math.floor(y - R));
+  return { x: Math.floor(x - R), y: y0, w: R * 2, h: Math.floor(y + R) - y0 };
 };
 
 // ——— the eel ———
@@ -652,15 +657,13 @@ function jump(ctx: Ctx, i: number): void {
   const e = pts[pts.length - 1];
   glowAt(ctx, e[0], e[1], 7, '#ffffff', 0.9);
   // the strike into the bell: a few short bright tendrils across the last gap
-  if (i < JELLY.length) {
-    const [jx, jy, jr] = JELLY[i];
-    const a0 = Math.atan2(e[1] - jy, e[0] - jx);
-    for (let s = -1; s <= 1; s++) {
-      const a = a0 + s * 0.35;
-      const tip: [number, number] = [jx + Math.cos(a) * jr * 0.85, jy + Math.sin(a) * jr * 0.85];
-      const mid: [number, number] = [(e[0] + tip[0]) / 2 + s * 2, (e[1] + tip[1]) / 2 - 2];
-      stroke(ctx, [e, mid, tip], 1, rgba('#f2eaff', 0.85));
-    }
+  const [jx, jy, jr] = JELLY[i];
+  const a0 = Math.atan2(e[1] - jy, e[0] - jx);
+  for (let s = -1; s <= 1; s++) {
+    const a = a0 + s * 0.35;
+    const tip: [number, number] = [jx + Math.cos(a) * jr * 0.85, jy + Math.sin(a) * jr * 0.85];
+    const mid: [number, number] = [(e[0] + tip[0]) / 2 + s * 2, (e[1] + tip[1]) / 2 - 2];
+    stroke(ctx, [e, mid, tip], 1, rgba('#f2eaff', 0.85));
   }
   ctx.restore();
 }
@@ -710,7 +713,7 @@ registerCardScene(
           const u = u0;
           if (u < 0) return;
           // the mouth's charge flares before it fires
-          const ch = u < HITS[0] ? smoothRise(u, 0.1, HITS[0]) : flash(u - HITS[0], 0.2);
+          const ch = u < HITS[0] ? smooth(0.1, HITS[0], u) : flash(u - HITS[0], 0.2);
           if (ch > 0) glowFast(ctx, MOUTH[0], MOUTH[1], 60, '#b47aff', 0.6 * ch);
           for (let i = 0; i < JELLY.length; i++) {
             const [x, y, r] = JELLY[i];
@@ -725,7 +728,3 @@ registerCardScene(
     },
   }),
 );
-
-function smoothRise(u: number, a: number, b: number): number {
-  return smooth(a, b, u);
-}
