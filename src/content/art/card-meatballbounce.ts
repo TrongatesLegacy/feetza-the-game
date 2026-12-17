@@ -421,7 +421,16 @@ function strand3(ctx: Ctx): void {
   // the ghosts of its swing, then the strand itself, brighter than the rest
   for (const g of [0.75, 1.18]) strand(ctx, strandPts(S3.x, 333, s3Bend(g)), 1.8, 0.35);
   const pts = strandPts(S3.x, 333, s3Bend(1));
-  strand(ctx, pts, 2.6, 1);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = rgba('#ffb060', 0.35);
+  ctx.lineWidth = 7;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+  ctx.restore();
+  strand(ctx, pts, 3.2, 1);
   // its contact with the ball lit hot
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -460,9 +469,9 @@ function hops(ctx: Ctx): void {
     const age = (2 - i) / 2;
     const end = 1;
     for (const [w, col, a] of [
-      [10, '#ff7a2a', 0.22],
-      [4, '#ffd8a0', 0.85],
-      [1.6, '#fffaf0', 1],
+      [13, '#ff7a2a', 0.26],
+      [5, '#ffd8a0', 0.9],
+      [2, '#fffaf0', 1],
     ] as const) {
       ctx.strokeStyle = rgba(col, a * (1 - age * 0.55));
       ctx.lineWidth = w * (1 - age * 0.35);
@@ -668,7 +677,7 @@ registerCardScene(
         draw(ctx, u) {
           const f = flash(u - HIT, 0.22);
           if (f > 0) {
-            glowFast(ctx, S3.x + S3.bow, S3_CONTACT, 46, '#ffb060', 0.8 * f);
+            glowFast(ctx, S3.x + S3.bow, S3_CONTACT, 66, '#ffb060', 0.85 * f);
             glowFast(ctx, S3.x + S3.bow, S3_CONTACT, 14, '#fffbe8', 0.8 * f);
           }
           // drops flicked off the strike

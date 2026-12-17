@@ -532,7 +532,7 @@ function tray(ctx: Ctx): void {
 
 /** The crust: the puffed, pale-gold crust end of a slice, blistered, tipping off the tray's low end, crumbs and seed
  *  going with it; the gull's light along its top. */
-const CRUST = { x: 206, y: 236, rot: -Math.PI / 2 - 0.45 };
+const CRUST = { x: 214, y: 235, rot: -Math.PI / 2 - 0.45 };
 function crust(ctx: Ctx): void {
   const { x, y, rot } = CRUST;
   ctx.save();
@@ -822,11 +822,11 @@ function bodyPx(g: Grid): (x: number, y: number, o: Float32Array) => void {
     const tailTip = smooth(378, 398, x);
     // the belly's underside turned from the sky: deeper
     const belly = smooth(178, 198, y + (x - 300) * 0.25);
-    const tint = 1.05 * (1 - m) - 0.25 * m - 1.2 * tailTip - 0.9 * belly;
+    const tint = 1.05 * (1 - m) - 0.25 * m - 1.2 * tailTip - 1.3 * belly;
     const core = Math.exp(-Math.hypot(x - 296, (y - 168) * 1.2) / 36);
     const seam = smooth(0.62, 0.68, rip) * (1 - smooth(0.68, 0.74, rip));
     const heat = Math.min(1, core * 0.32 + seam * 0.22 + 0.1);
-    gold(n, heat, (1 - tip) * 0.2 * fk + belly * 0.15, tint, o);
+    gold(n, heat, (1 - tip) * 0.2 * fk + belly * 0.25, tint, o);
     const ink = 1 - smooth(-0.2, 2.2, h);
     o[0] = o[0] * (1 - ink) + 40 * ink;
     o[1] = o[1] * (1 - ink) + 16 * ink;
@@ -1401,7 +1401,7 @@ const NEAR_BOX = { x: 306, y: 34, w: 182, h: 150 };
 const FAR_BOX = { x: 160, y: 32, w: 148, h: 122 };
 const TRAY_BOX = { x: 196, y: 196, w: 196, h: 70 };
 const TRAY_SPRITE = { x: 194, y: 194, w: 200, h: 74 };
-const CRUST_BOX = { x: 164, y: 196, w: 72, h: 98 };
+const CRUST_BOX = { x: 172, y: 195, w: 72, h: 98 };
 
 function world(ctx: Ctx): void {
   pixels(ctx, { x: 0, y: 0, w: W, h: H }, gardenPx);
