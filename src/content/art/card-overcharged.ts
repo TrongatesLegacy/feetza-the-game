@@ -942,8 +942,27 @@ function strokePts(ctx: Ctx, pts: [number, number][], w: number, col: string): v
   ctx.stroke();
 }
 
-/** An arc, painted: a wide soft blue glow, a pale body and a white heart, forked. Added light. */
-function drawArc(ctx: Ctx, a: Arc, o: { a?: number; seed?: number; strands?: number; glow?: number } = {}): void {
+/** The box round an arc's strands, padded for its glow. */
+function arcGlowBox(strands: { pts: [number, number][] }[], w: number): { x: number; y: number; w: number; h: number } {
+  let x0 = 1e9;
+  let y0 = 1e9;
+  let x1 = -1e9;
+  let y1 = -1e9;
+  for (const s of strands) for (const [x, y] of s.pts) {
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  }
+  const pad = w * 9;
+  return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 };
+}
+
+/**
+ * An arc, painted: a wide soft blue glow, a pale body and a white heart, forked. Added light. `soft: false` lays the
+ * glow on as two wide faint strokes instead of through an offscreen (for the beat's live streamer: no canvas a frame).
+ */
+function drawArc(ctx: Ctx, a: Arc, o: { a?: number; seed?: number; strands?: number; glow?: number; soft?: boolean } = {}): void {
   const al = o.a ?? 1;
   const gl = al * (o.glow ?? 1);
   const strands: { pts: [number, number][]; forks: [number, number][][]; w: number }[] = [];
@@ -953,33 +972,26 @@ function drawArc(ctx: Ctx, a: Arc, o: { a?: number; seed?: number; strands?: num
     const sub = arcPath({ ...a, lift: a.lift * (1 + (s % 2 ? 0.16 : -0.14)), out: a.out * 0.9, amp: a.amp * 1.3 }, (o.seed ?? a.seed) + s * 101);
     strands.push({ ...sub, w: a.w * 0.32, forks: [] });
   }
-  const box = (() => {
-    let x0 = 1e9;
-    let y0 = 1e9;
-    let x1 = -1e9;
-    let y1 = -1e9;
-    for (const s of strands) for (const [x, y] of s.pts) {
-      x0 = Math.min(x0, x);
-      y0 = Math.min(y0, y);
-      x1 = Math.max(x1, x);
-      y1 = Math.max(y1, y);
-    }
-    const pad = a.w * 9;
-    return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 };
-  })();
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.globalCompositeOperation = 'lighter';
-  softly(ctx, box, (c) => {
-    c.lineCap = 'round';
-    c.lineJoin = 'round';
+  if (o.soft === false) {
     for (const s of strands) {
-      strokePts(c, s.pts, s.w * 11, rgba('#2a5cff', 0.32 * gl));
-      strokePts(c, s.pts, s.w * 5, rgba('#5a8cff', 0.45 * gl));
-      for (const f of s.forks) strokePts(c, f, s.w * 4, rgba('#3a6cff', 0.3 * gl));
+      strokePts(ctx, s.pts, s.w * 8, rgba('#2a5cff', 0.12 * gl));
+      strokePts(ctx, s.pts, s.w * 4.5, rgba('#5a8cff', 0.22 * gl));
     }
-  }, 0.3, 'lighter');
+  } else {
+    softly(ctx, arcGlowBox(strands, a.w), (c) => {
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      for (const s of strands) {
+        strokePts(c, s.pts, s.w * 11, rgba('#2a5cff', 0.32 * gl));
+        strokePts(c, s.pts, s.w * 5, rgba('#5a8cff', 0.45 * gl));
+        for (const f of s.forks) strokePts(c, f, s.w * 4, rgba('#3a6cff', 0.3 * gl));
+      }
+    }, 0.3, 'lighter');
+  }
   for (const s of strands) {
     strokePts(ctx, s.pts, s.w * 2.6, rgba('#7aa6ff', 0.55 * gl));
     for (const f of s.forks) strokePts(ctx, f, s.w * 1.2, rgba('#7aa6ff', 0.5 * al));
@@ -1224,7 +1236,7 @@ registerCardScene(
           if (u > 0.36 && u < LEAP_AT) {
             const g = (u - 0.36) / (LEAP_AT - 0.36);
             const fr = Math.floor(u * 90);
-            drawArc(ctx, { ...LEAP, b: arcAt(LEAP, 0.2 + 0.35 * g), lift: LEAP.lift * 0.35 * (0.6 + g), out: LEAP.out * 0.4, w: 2, amp: 5, n: 8 }, { a: 0.7, seed: fr });
+            drawArc(ctx, { ...LEAP, b: arcAt(LEAP, 0.2 + 0.35 * g), lift: LEAP.lift * 0.35 * (0.6 + g), out: LEAP.out * 0.4, w: 2, amp: 5, n: 8 }, { a: 0.7, seed: fr, soft: false });
           }
           // the leap: a flash over the whole box, the fifth's bloom, its sparks flying
           const f = flash(Math.max(0, u - LEAP_AT), 0.3);

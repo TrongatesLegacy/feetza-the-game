@@ -911,14 +911,14 @@ function tools(ctx: Ctx): void {
   ctx.stroke();
   const tong = (x: number, len: number, spread: number) => {
     for (const s of [-1, 1]) {
-      ctx.strokeStyle = '#0e0806';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#1c110c';
+      ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(x, railY);
       ctx.quadraticCurveTo(x + s * spread * 0.3, railY + len * 0.6, x + s * spread, railY + len);
       ctx.stroke();
-      ctx.strokeStyle = rgba('#ff9a40', 0.7);
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = rgba('#ffa850', 0.95);
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(x - 1.2, railY + 2);
       ctx.quadraticCurveTo(x + s * spread * 0.3 - 1.2, railY + len * 0.6, x + s * spread - 1.2, railY + len);
@@ -928,11 +928,11 @@ function tools(ctx: Ctx): void {
   tong(470, 70, 6);
   tong(500, 82, 8);
   // a hammer hanging head down
-  ctx.fillStyle = '#0e0806';
+  ctx.fillStyle = '#1c110c';
   ctx.fillRect(531, railY, 3, 54);
   ctx.fillRect(522, railY + 52, 22, 11);
-  ctx.strokeStyle = rgba('#ff8a30', 0.45);
-  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = rgba('#ff9a40', 0.75);
+  ctx.lineWidth = 1.2;
   ctx.strokeRect(522, railY + 52, 22, 11);
   ctx.restore();
 }
