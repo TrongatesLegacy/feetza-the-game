@@ -22,7 +22,7 @@ import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLitFoot, litFoot, terminatorOn } from '../../art/scene/litFoot';
 import { RARE_BUDGET, bump, rareLive, spring } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
-import { STANCES } from '../../art/style/figure';
+import { STANCES, type StanceId } from '../../art/style/figure';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
@@ -39,7 +39,6 @@ const HORIZON = 174;
 
 const L = keyLight({ x: SUN[0], y: SUN[1], col: '#ffb040', reach: 250, dark: '#1c0a14', fill: '#4a3a6a', hot: '#fff8e0', rimCol: '#ffe0a0' });
 
-type StanceId = 'flinch' | 'struck' | 'awe';
 /** The three feet: their soles, widths, stances and which side is away from the light. */
 const FEET: { id: string; x: number; y: number; w: number; st: StanceId; far: 'left' | 'right'; tilt: number }[] = [
   { id: 'baby', x: 172, y: 266, w: 96, st: 'flinch', far: 'left', tilt: 0.05 },
@@ -186,13 +185,13 @@ function cloudAt(x: number, y: number, o: number[]): void {
     }
   }
   // over the feet it thins out downwards, so each leg dissolves into the dust rather than ending at an edge
-  let fade = 1;
-  if (x > 104) {
-    // its underside broken into wisps and curls hanging down round the legs
-    const edge = SKIRT + (fbm(x / 22, 3.3, 3) - 0.5) * 30 + Math.max(0, Math.sin(x / 9 + fbm(x / 40, 9, 2) * 6)) * 10;
-    const t = Math.min(1, Math.max(0, (edge - y) / 34));
-    fade = t * t * (3 - 2 * t);
-  }
+  // (the underside's edge slopes down to the left along the cloud's rise off the mats, so the billows there keep their
+  // own underside rather than meeting a column cut)
+  const edge =
+    SKIRT + (fbm(x / 22, 3.3, 3) - 0.5) * 30 + Math.max(0, Math.sin(x / 9 + fbm(x / 40, 9, 2) * 6)) * 10 + Math.max(0, 140 - x) * 1.3;
+  // its underside broken into wisps and curls hanging down round the legs
+  const t = Math.min(1, Math.max(0, (edge - y) / 34));
+  const fade = t * t * (3 - 2 * t);
   o[0] = Math.min(1, c * 1.15) * fade;
   if (wsum > 0) {
     const l = Math.hypot(nx, ny, nz) || 1;
@@ -210,7 +209,7 @@ function cloudAt(x: number, y: number, o: number[]): void {
 /** The cloud at k texels a unit, shaded per texel: each billow a ball of dust lit from behind by the sun (a hot rim on
  *  the edges facing it, light through its thin parts), the cloud between it and the sun shading it, the sky's violet on
  *  the tops, the dust's umber in the shade, streaks along the wind. */
-function cloudCanvas(k: number): HTMLCanvasElement {
+function cloudCanvas(k: number, only: boolean): HTMLCanvasElement {
   const gs = 2;
   const gw = Math.ceil(W / gs) + 1;
   const gh = Math.ceil(H / gs) + 1;
@@ -245,6 +244,7 @@ function cloudCanvas(k: number): HTMLCanvasElement {
     const y = (j + 0.5) / k;
     for (let i = 0; i < w; i++) {
       const x = (i + 0.5) / k;
+      if (inVeil(x, y, only ? 2 : -2) !== only) continue;
       if (at(x, y) <= 0 && at(x + 6, y) <= 0 && at(x - 6, y) <= 0 && at(x, y + 6) <= 0 && at(x, y - 6) <= 0) continue;
       cloudAt(x, y, o);
       const a = o[0];
@@ -295,10 +295,15 @@ function cloudCanvas(k: number): HTMLCanvasElement {
   return cv;
 }
 
-/** The cloud, all of it but the veil's box (`only`: just the veil's box). */
+/** Whether (x, y) is in the veil's box grown by `m` (a margin either side of its edge is shaded for both layers). */
+function inVeil(x: number, y: number, m: number): boolean {
+  return x > VEIL.x - m && x < VEIL.x + VEIL.w + m && y > VEIL.y - m && y < VEIL.y + VEIL.h + m;
+}
+
+/** The cloud, all of it but the veil's box (`only`: just the veil's box). Each shades only its own texels. */
 function cloud(ctx: Ctx, only = false): void {
   const k = Math.min(2, pxPerUnit(ctx));
-  const cv = cloudCanvas(k);
+  const cv = cloudCanvas(k, only);
   ctx.save();
   ctx.beginPath();
   if (only) ctx.rect(VEIL.x, VEIL.y, VEIL.w, VEIL.h);
@@ -362,7 +367,7 @@ function sky(ctx: Ctx): void {
   }
 }
 
-/** A pepper vine's heart-shaped leaf at (x, y), r across, turned `rot`; `lit` 0…1 how much the sun rims it. */
+/** A pepper vine's heart-shaped leaf at (x, y), r across, turned `rot`; `rimA` 0…1 how much the sun rims it. */
 function leaf(ctx: Ctx, x: number, y: number, r: number, rot: number, body: string, rimA: number): void {
   ctx.save();
   ctx.translate(x, y);
@@ -642,7 +647,7 @@ function stars(ctx: Ctx, cx: number, cy: number, rx: number, phase: number, fron
     const a = phase + (i / 5) * TAU;
     const s = Math.sin(a);
     if (s >= 0 !== front) continue;
-    glowAt(ctx, cx + Math.cos(a) * rx, cy + s * ry, 14, '#fff4b0', 0.6);
+    glowAt(ctx, cx + Math.cos(a) * rx, cy + s * ry, 10, '#fff4b0', 0.7);
     star(ctx, cx + Math.cos(a) * rx, cy + s * ry, 7 + s * 1.8, a, 1);
   }
 }
@@ -655,7 +660,7 @@ function sneeze(ctx: Ctx, x: number, y: number, w: number, seed: number): void {
       const t = i / 3;
       const px = x + s * w * (0.42 + t * 0.36);
       const py = y - 3 - t * 7 - hash(i, seed * 9 + s) * 4;
-      const r = 7 + t * 8;
+      const r = 9 + t * 10;
       const g = ctx.createRadialGradient(px - s * r * 0.2, py - r * 0.45, r * 0.1, px, py, r);
       g.addColorStop(0, rgba('#fff0c8', 1 - t * 0.25));
       g.addColorStop(0.55, rgba('#d89058', 0.75 - t * 0.3));
@@ -666,7 +671,7 @@ function sneeze(ctx: Ctx, x: number, y: number, w: number, seed: number): void {
       ctx.fill();
     }
     // the blast's hot core either side of the toes
-    glowAt(ctx, x + s * w * 0.52, y - 6, 16, '#fff4c8', 0.7);
+    glowAt(ctx, x + s * w * 0.52, y - 6, 20, '#fff4c8', 0.85);
     // speed lines along the mat, out from the toes
     ctx.strokeStyle = rgba('#fff0d0', 0.85);
     ctx.lineCap = 'round';
@@ -762,7 +767,7 @@ function world(ctx: Ctx): void {
 
 const BOX = (i: number) => {
   const f = FEET[i];
-  return { x: Math.round(f.x - f.w * 0.66), y: 94, w: Math.round(f.w * 1.32), h: Math.round(f.y + 8 - 94) };
+  return { x: Math.round(f.x - f.w * 0.68), y: 94, w: Math.round(f.w * 1.36), h: Math.round(f.y + 8 - 94) };
 };
 
 export const PEPPERSPRAY_CARD: CardSceneSpec = {
@@ -802,14 +807,14 @@ registerCardScene(
       return {
         beat(u) {
           u0 = u;
-          FEET.forEach((_, i) => {
+          for (let i = 0; i < FEET.length; i++) {
             const v = (u - i * LAG) / SPAN;
             const s = sp[i];
             if (v <= 0 || v >= 1) {
               s.scaleX = s.scaleY = 1;
               s.rotation = 0;
               s.y = 0;
-              return;
+              continue;
             }
             // the in-breath: drawn up tall; then the sneeze: slammed down and wide, shaking
             const ah = v < IN ? bump(v / IN, 0.85) : 0;
@@ -818,7 +823,7 @@ registerCardScene(
             s.scaleX = 1 - 0.03 * ah + 0.07 * choo;
             s.rotation = 0.05 * choo * (i % 2 ? -1 : 1);
             s.y = -4 * ah;
-          });
+          }
         },
         rest() {
           u0 = -1;
@@ -827,7 +832,7 @@ registerCardScene(
           const u = u0;
           if (u < 0) return;
           // the gust's specks sweeping right along the mats, ahead of the sneezes
-          const gx = -40 + u * 700;
+          const gx = -40 + u * 780;
           for (let i = 0; i < 26; i++) {
             const x = gx - hash(i, 801) * 120;
             const y = 150 + hash(i, 802) * 110 - (x / W) * 20;
@@ -836,9 +841,10 @@ registerCardScene(
             ctx.fillRect(x, y, 3 + hash(i, 803) * 6, 1.2);
           }
           // each sneeze's flash at the toes and a burst of stars
-          FEET.forEach((f, i) => {
+          for (let i = 0; i < FEET.length; i++) {
+            const f = FEET[i];
             const v = (u - i * LAG) / SPAN;
-            if (v < IN || v > 1) return;
+            if (v < IN || v > 1) continue;
             const t = (v - IN) / (1 - IN);
             const a = (1 - t) ** 1.5;
             glowFast(ctx, f.x, f.y - 6, f.w * (0.5 + t * 0.4), '#ffd8a0', 0.5 * a);
@@ -847,7 +853,7 @@ registerCardScene(
               const r = f.w * (0.3 + t * 0.5);
               twinkle(ctx, f.x + Math.cos(ang) * r, f.y - 8 + Math.sin(ang) * r * 0.3, 8 * a, a);
             }
-          });
+          }
         },
       };
     },

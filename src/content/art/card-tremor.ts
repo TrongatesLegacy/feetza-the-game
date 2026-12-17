@@ -19,7 +19,7 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLitFoot, litFoot, terminatorOn } from '../../art/scene/litFoot';
-import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, flash, rareLive, spring } from '../../art/scene/rare';
 import { texture } from '../../art/scene/texture';
 import { STANCES } from '../../art/style/figure';
 import { pxPerUnit } from '../../art/style/kit';
@@ -193,7 +193,7 @@ function steamAt(x: number, y: number, o: number[]): void {
 
 /** The steam at k texels a unit: white where the floodlight strikes each billow (from the front left, falling off with
  *  distance), a cool grey-blue in its own shade, the far sodium's warm on the undersides. */
-function steamCanvas(k: number): HTMLCanvasElement {
+function steamCanvas(k: number, only: boolean): HTMLCanvasElement {
   const w = Math.ceil(W * k);
   const h = Math.ceil(H * k);
   const [cv, cg] = makeCanvas(w, h);
@@ -209,6 +209,7 @@ function steamCanvas(k: number): HTMLCanvasElement {
     for (let i = 0; i < w; i++) {
       const x = (i + 0.5) / k;
       if (x < PD.x - 30) continue;
+      if (inVeil(x, y, only ? 2 : -2) !== only) continue;
       steamAt(x, y, o);
       const a = o[0];
       if (a <= 0.003) continue;
@@ -236,10 +237,15 @@ function steamCanvas(k: number): HTMLCanvasElement {
   return cv;
 }
 
-/** The steam, all of it but the veil's box (`only`: just the veil's box). */
+/** Whether (x, y) is in the veil's box grown by `m` (a margin either side of its edge is shaded for both layers). */
+function inVeil(x: number, y: number, m: number): boolean {
+  return x > VEIL.x - m && x < VEIL.x + VEIL.w + m && y > VEIL.y - m && y < VEIL.y + VEIL.h + m;
+}
+
+/** The steam, all of it but the veil's box (`only`: just the veil's box). Each shades only its own texels. */
 function steam(ctx: Ctx, only = false): void {
   const k = Math.min(2, pxPerUnit(ctx));
-  const cv = steamCanvas(k);
+  const cv = steamCanvas(k, only);
   ctx.save();
   ctx.beginPath();
   if (only) ctx.rect(VEIL.x, VEIL.y, VEIL.w, VEIL.h);
@@ -355,7 +361,7 @@ function mud(ctx: Ctx): void {
 }
 
 /** A scaffold board lying on the mud in perspective: (x0, y0) its near left corner, its length off to the right and its
- *  width; `lift` raises its far end (bounced by the shock). */
+ *  width; `slope` how far its far end drops a unit along. */
 function board(ctx: Ctx, x0: number, y0: number, len: number, wd: number, slope: number, seed: number): void {
   const q: [number, number][] = [
     [x0, y0],
@@ -714,7 +720,7 @@ function hammer(ctx: Ctx): void {
   ctx.restore();
 }
 
-/** The slam: a white flash and sparks at the helmet, steam blasted out of the ports, the dust ring (the still's). */
+/** The slam's dust rings on the boards (the still's; its flash and sparks are the `flash` layer). */
 function slam(ctx: Ctx): void {
   dustRing(ctx, 150, 0.85);
   dustRing(ctx, 92, 0.5);
@@ -723,7 +729,7 @@ function slam(ctx: Ctx): void {
 function strikeFlash(ctx: Ctx, a: number): void {
   const x = PD.x;
   const y = PD.strike + 2;
-  glowAt(ctx, x, y, 70, '#dce8ff', 0.5 * a);
+  glowAt(ctx, x, y, 60, '#dce8ff', 0.6 * a);
   glowAt(ctx, x, y, 24, '#ffffff', 0.8 * a);
   ctx.strokeStyle = rgba('#fff4d0', 0.95 * a);
   ctx.lineCap = 'round';
@@ -831,7 +837,7 @@ function foot(ctx: Ctx, i: number): void {
   ctx.lineWidth = 1.6;
   for (const k of [-1, 1]) {
     for (let m = 0; m < 2; m++) {
-      const x = f.x + k * f.w * (0.6 + m * 0.12);
+      const x = f.x + k * f.w * (0.5 + m * 0.07);
       const y = sy - f.w * (0.2 + m * 0.25);
       ctx.beginPath();
       ctx.moveTo(x, y + 6);
@@ -926,7 +932,7 @@ export const TREMOR_CARD: CardSceneSpec = {
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
     { id: 'ram', motion: 'sprite', box: RAM_BOX, draw: (ctx) => hammer(ctx) },
-    { id: 'flash', box: { x: PD.x - 74, y: PD.strike - 40, w: 148, h: 70 }, draw: (ctx) => strikeFlash(ctx, 1) },
+    { id: 'flash', motion: 'sprite', box: { x: PD.x - 64, y: PD.strike - 62, w: 128, h: 126 }, draw: (ctx) => strikeFlash(ctx, 1) },
     { id: 'fa', motion: 'sprite', box: BOX(0), draw: (ctx) => foot(ctx, 0) },
     { id: 'fb', motion: 'sprite', box: BOX(1), draw: (ctx) => foot(ctx, 1) },
     { id: 'fc', motion: 'sprite', box: BOX(2), draw: (ctx) => foot(ctx, 2) },
@@ -948,28 +954,35 @@ registerCardScene(
     loop: 5,
     at: 1,
     dur: 2.2,
-    sprites: { ram: 1, fa: 1, fb: 1, fc: 1 },
+    sprites: { ram: 1, flash: 1, fa: 1, fb: 1, fc: 1 },
     setup(k) {
       const ram = k.sprite('ram');
+      const fl = k.sprite('flash');
       const sp = ['fa', 'fb', 'fc'].map((id) => k.sprite(id));
       FEET.forEach((f, i) => (sp[i].pivot = [f.x, f.y - f.hop]));
       let u0 = -1;
+      let up0 = 0;
       return {
         beat(u) {
           u0 = u;
           // the lift (eased up), the hang, the drop (fast, accelerating), the slam's shudder
-          const up = u < LIFT ? bump(u / LIFT / 2, 0.999) : u < SLAM ? 1 - ((u - LIFT) / (SLAM - LIFT)) ** 2 : 0;
+          const e = Math.min(1, u / LIFT);
+          const up = u < LIFT ? e * e * (3 - 2 * e) : u < SLAM ? 1 - ((u - LIFT) / (SLAM - LIFT)) ** 2 : 0;
+          up0 = up;
           const shake = u >= SLAM ? spring((u - SLAM) / (1 - SLAM), 5, 0.03) : 0;
           ram.y = -66 * up + 1.5 * shake;
-          // the feet: settled on the boards while the hammer is up, bounced back up at the slam
-          FEET.forEach((f, i) => {
+          // the still's flash and sparks die as the hammer leaves the helmet and are back at the slam, under its live flash
+          fl.alpha = u < SLAM ? Math.max(0, 1 - u / 0.08) : 1;
+          // the feet: settled on the boards while the hammer is up, kicked back up at the slam (over a few frames)
+          for (let i = 0; i < FEET.length; i++) {
+            const f = FEET[i];
             const s = sp[i];
-            const settle = u < SLAM ? Math.min(1, u / 0.25) : 0;
+            const settle = u < SLAM ? Math.min(1, u / 0.25) : 1 - Math.min(1, (u - SLAM) / 0.04);
             const hop = u >= SLAM ? spring((u - SLAM - i * 0.03) / (1 - SLAM), 2, 0.08) : 0;
             s.y = f.hop * settle - f.hop * 0.3 * Math.max(0, hop);
             s.scaleY = 1 - 0.06 * settle + 0.05 * hop;
             s.scaleX = 1 + 0.04 * settle - 0.03 * hop;
-          });
+          }
         },
         rest() {
           u0 = -1;
@@ -979,10 +992,13 @@ registerCardScene(
           if (u < 0) return;
           // the steam hissing from the ports as it lifts
           if (u < SLAM) {
-            const a = u < LIFT ? 0.5 : 0.25;
+            // in over the first frames, out by the drop's end
+            const a = 0.5 * Math.min(1, u / 0.06) * (1 - Math.max(0, (u - LIFT) / (SLAM - LIFT)));
             for (let i = 0; i < 3; i++) {
-              const t = ((u * 6 + i / 3) % 1);
-              for (const s of [-1, 1]) glowFast(ctx, PD.x + s * (32 + t * 30), CYL.y + 20 - 66 * Math.min(1, u / LIFT) - t * 14, 10 + t * 14, '#dce4f4', a * (1 - t));
+              const t = (u * 6 + i / 3) % 1;
+              const y = CYL.y + 20 - 66 * up0 - t * 14;
+              glowFast(ctx, PD.x - (32 + t * 30), y, 10 + t * 14, '#dce4f4', a * (1 - t));
+              glowFast(ctx, PD.x + (32 + t * 30), y, 10 + t * 14, '#dce4f4', a * (1 - t));
             }
           }
           if (u >= SLAM) {
