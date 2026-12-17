@@ -38,7 +38,7 @@ const FOC = 330;
 
 /** The brazier: its bowl's middle and rim, its feet on the floor; the fire's heart (the one light). */
 const BRZ = { x: 458, rim: 186, w: 64, foot: 266 };
-const FIRE = { x: 458, y: 160 };
+const FIRE = { x: BRZ.x, y: 160 };
 
 /** The Bigfoot: the sole's contact as drawLitFoot takes it, its width; its big toe (card units) and the next. */
 const FOOT = { id: 'bigfoot', x: -24, y: 221, w: 540 };
@@ -887,7 +887,7 @@ function chip(ctx: Ctx): void {
     ctx.stroke();
   }
   ctx.restore();
-  glowAt(ctx, CHIP_AT[0] + 4, CHIP_AT[1], 50, '#ffb060', 0.45);
+  glowAt(ctx, CHIP_AT[0] + 4, CHIP_AT[1], 34, '#ffb060', 0.5);
   chipShape(ctx, CHIP_AT[0], CHIP_AT[1], -0.35, 2);
   const spl: [number, number, number][] = [[262, 96, 0.8], [244, 126, -0.6], [236, 106, 2.1], [318, 50, 1.2], [300, 82, -1.1], [254, 74, 0.3], [312, 66, 2.6]];
   for (const [sx, sy, a] of spl) {
@@ -914,7 +914,7 @@ const CHIP_BOX = { x: 196, y: 24, w: 150, h: 156 };
 /** The bite's flash in the still: hot where the steel went in at the top of the cut, a twinkle. */
 const BITE: [number, number] = [212, 165];
 function bite(ctx: Ctx): void {
-  glowAt(ctx, BITE[0], BITE[1], 56, '#ffb050', 0.6);
+  glowAt(ctx, BITE[0], BITE[1], 50, '#ffb050', 0.6);
   glowAt(ctx, BITE[0], BITE[1], 18, '#fff6d8', 0.95);
   twinkle(ctx, BITE[0] + 2, BITE[1] - 2, 24, 1);
 }

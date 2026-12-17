@@ -2,8 +2,9 @@
 // budget re-gate; painted in Rare batch 23, 2026-12-17). The card gives one more pizza cutter and harder cutters, so: a
 // brass orrery in a dark study, its sun a pizza glowing inside a pierced brass globe, and riding its arms instead of
 // planets, pizza cutters (a steel wheel on its axle, a red lacquered grip); a new arm, carrying the biggest cutter, has
-// just clicked into its notch on the column (the +1: a glint on its collar, tick marks, a short arc of its drop). Every few seconds the arms tick round and the new
-// arm drops into its notch again with a click and a glint.
+// just clicked into its notch on the column (the +1: a glint on its collar, tick marks, a short arc of its drop).
+// Every few seconds the new arm lifts out and drops into its notch again with a click and a glint, and the front arm
+// ticks round with it.
 //
 // Lit with the kit's lighting pass (keyLight): the one light is the pizza-sun inside the globe, warm gold; its light
 // leaks out through the globe's holes and throws the holes' own pattern as spots and little stars over the study's
@@ -120,7 +121,7 @@ function pixels(ctx: Ctx, box: Box, px: (x: number, y: number, out: Float32Array
 
 // ——— the orrery's metal: shapes with their own normals, lit by the sun ———
 
-type Mat = 'brass' | 'steel' | 'grip' | 'dark';
+type Mat = 'brass' | 'steel' | 'grip';
 
 /** A rod (a capsule from a to b, radius r) or a wheel (a disc seen face-on: its bevelled edge, its hub). `z`: how far
  *  in front of the sun's plane it is (the light comes from behind what's in front). */
@@ -132,7 +133,6 @@ const MATS: Record<Mat, { alb: RGB; refl: number; diff: number; pw: number; spec
   brass: { alb: [0.92, 0.66, 0.3], refl: 0.75, diff: 0.45, pw: 40, spec: 1.2 },
   steel: { alb: [0.8, 0.82, 0.86], refl: 0.9, diff: 0.45, pw: 60, spec: 1.6 },
   grip: { alb: [0.86, 0.12, 0.06], refl: 0.35, diff: 1, pw: 30, spec: 0.9 },
-  dark: { alb: [0.3, 0.22, 0.14], refl: 0.3, diff: 0.6, pw: 30, spec: 0.5 },
 };
 
 /** A shape's signed distance at (x, y) and its normal there (screen: x right, y down, z towards us). */
@@ -180,7 +180,7 @@ function envAt(x: number, y: number, z: number, rx: number, ry: number, rz: numb
   return [sun + desk + room * 0.7, sun * 0.7 + desk * 0.6 + room * 0.8, sun * 0.32 + desk * 0.3 + room];
 }
 
-/** Paint a set of shapes (later ones in front) pixel by pixel inside `box`; `glint` adds to a wheel's edge. */
+/** Paint a set of shapes (later ones in front) pixel by pixel inside `box`; a wheel's `hot` brightens its cutting edge. */
 function metal(ctx: Ctx, box: Box, prims: Prim[]): void {
   const n: [number, number, number] = [0, 0, 1];
   pixels(ctx, box, (x, y, o) => {
@@ -784,8 +784,8 @@ export const WHEEL_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.5, 0.3),
 };
 
-/** The beat (0…1): the new arm lifts out of its notch and swings back a touch, then drops in at CLICK; the old arms
- *  tick round with it. */
+/** The beat (0…1): the new arm lifts out of its notch and swings back a touch, then drops in at CLICK; the front arm
+ *  ticks round with it. */
 const CLICK = 0.5;
 
 registerCardScene(
@@ -796,11 +796,8 @@ registerCardScene(
     dur: 2,
     sprites: { arm3: 1, armNew: 1 },
     setup(k) {
-      const olds = ARMS.slice(2, 3).map((a) => {
-        const s = k.sprite(a.id);
-        s.pivot = [COL.x, a.y];
-        return s;
-      });
+      const front = k.sprite(ARMS[2].id);
+      front.pivot = [COL.x, ARMS[2].y];
       const nw = k.sprite(NEW.id);
       nw.pivot = [COL.x, NEW.y];
       let u0 = -1;
@@ -812,9 +809,9 @@ registerCardScene(
           const bounce = u >= CLICK ? spring((u - CLICK) / (1 - CLICK), 3, 0.04) : 0;
           nw.y = -24 * up + 4 * bounce;
           nw.rotation = -0.05 * up + 0.012 * bounce;
-          // the old arms tick on at the click and settle back
+          // the front arm ticks on at the click and settles back
           const tick = u >= CLICK ? spring((u - CLICK) / (1 - CLICK), 2, 0.03) : 0;
-          olds.forEach((s) => (s.rotation = 0.05 * tick));
+          front.rotation = 0.05 * tick;
         },
         rest() {
           u0 = -1;
