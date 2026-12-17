@@ -2,11 +2,11 @@
 // pilot's re-check: one warm lantern, rimming the jar and the olive, the courtyard in blue dark; painted in Rare batch
 // 19, 2026-12-17). The card lobs olives at the feet on its own, so: a taverna's courtyard at night under a vine pergola,
 // and a big terracotta olive jar, chocked back in a wooden cradle with a brass spout in its mouth, is a mortar. It has
-// lobbed an olive in a high arc across the courtyard and it lands on Toe-Sock Tina's big toe, BONK; she flinches. Every
+// lobbed an olive in a high arc across the courtyard and it lands on Toe-Sock Tina's big toe, BONK; her toes spread. Every
 // few seconds it thumps again: the jar kicks down in its cradle, smoke puffs from the spout and the next olive flies.
 //
 // Lit with the kit's lighting pass (keyLight): the one light is the jar's own lantern, a brass lantern hung from a brass
-// arm on the jar's shoulder, warm; it rims the jar, the spout and the olive and lights Tina on the side we see; the
+// arm off the collar on the jar's neck, warm; it rims the jar, the spout and the olive and lights Tina on the side we see; the
 // courtyard falls away into a blue dark (the whitewashed wall behind her is the dark she stands against, the vine
 // overhead in silhouette).
 //
@@ -362,7 +362,7 @@ function flight(ctx: Ctx): void {
 function strike(ctx: Ctx): void {
   const [x, y] = HIT;
   glowAt(ctx, x - 2, y, 60, '#ffc060', 0.6);
-  glowAt(ctx, x + 2, y, 20, '#fff4d0', 0.6);
+  glowAt(ctx, x + 2, y, 20, '#fff4d0', 0.42);
   ctx.strokeStyle = rgba('#fff0c8', 0.95);
   ctx.lineCap = 'round';
   for (let i = 0; i < 9; i++) {
@@ -760,7 +760,7 @@ function cradle(ctx: Ctx): void {
 /** The jar, lit by its own lantern: drawn in its own frame, relit by the light (its near side warm, a rim on its edges
  *  facing the lantern, the night's blue in its far side). */
 function jar(ctx: Ctx): void {
-  L.lit(ctx, { x: JAR.x - 90, y: MUZZLE[1] - 20, w: 260, h: JAR.y - MUZZLE[1] + 34 }, (c) => {
+  L.lit(ctx, { x: JAR.x - 90, y: MUZZLE[1] - 20, w: 260, h: JAR.y - MUZZLE[1] + 52 }, (c) => {
     c.save();
     c.translate(JAR.x, JAR.y);
     c.rotate(JAR.tilt);
@@ -912,7 +912,7 @@ function rail(ctx: Ctx): void {
   }, { rim: 1, rimW: 2 });
 }
 
-const JAR_BOX = { x: JAR.x - 96, y: MUZZLE[1] - 24, w: 250, h: JAR.y - MUZZLE[1] + 30 };
+const JAR_BOX = { x: JAR.x - 96, y: MUZZLE[1] - 24, w: 250, h: JAR.y - MUZZLE[1] + 48 };
 const LAMP_BOX = { x: ARM[0] - 6, y: HOOK[1] - 12, w: HOOK[0] - ARM[0] + 30, h: LAMP[1] - HOOK[1] + 40 };
 
 export const OLIVE_CARD: CardSceneSpec = {
@@ -953,6 +953,14 @@ registerCardScene(
       jr.pivot = [JAR.x, JAR.y + 6];
       ln.pivot = [ARM[0], ARM[1]];
       let u0 = -1;
+      /** Where a point bolted to the jar is carried by the jar's squash and kick (the sprite's own transform). */
+      const onKicked = (p: readonly [number, number]): [number, number] => {
+        const dx = (p[0] - jr.pivot[0]) * jr.scaleX;
+        const dy = (p[1] - jr.pivot[1]) * jr.scaleY;
+        const c = Math.cos(jr.rotation);
+        const s = Math.sin(jr.rotation);
+        return [jr.pivot[0] + jr.x + dx * c - dy * s, jr.pivot[1] + jr.y + dx * s + dy * c];
+      };
       return {
         beat(u) {
           u0 = u;
@@ -962,7 +970,10 @@ registerCardScene(
           jr.scaleY = 1 - 0.03 * pre - 0.07 * Math.max(0, kick);
           jr.scaleX = 1 + 0.02 * pre + 0.04 * Math.max(0, kick);
           jr.rotation = -0.02 * kick;
-          // the lantern jolts and swings on its arm
+          // the lantern rides the collar it is bolted to, and jolts and swings on its arm
+          const [ax, ay] = onKicked(ARM);
+          ln.x = ax - ARM[0];
+          ln.y = ay - ARM[1];
           ln.rotation = 0.12 * (u >= THUMP ? spring((u - THUMP) / (1 - THUMP), 4, 0.05) : 0);
         },
         rest() {
@@ -971,18 +982,19 @@ registerCardScene(
         draw(ctx) {
           const u = u0;
           if (u < 0) return;
-          // the muzzle's flash and smoke
+          // the muzzle's flash and smoke, where the kick has carried the muzzle
+          const [mx, my] = onKicked(MUZZLE);
           const f = flash(Math.max(0, u - THUMP), 0.25);
           if (f > 0) {
-            glowFast(ctx, MUZZLE[0], MUZZLE[1], 60, '#ffc060', 0.6 * f);
-            glowFast(ctx, MUZZLE[0], MUZZLE[1], 22, '#fff4d0', 0.9 * f);
+            glowFast(ctx, mx, my, 60, '#ffc060', 0.6 * f);
+            glowFast(ctx, mx, my, 22, '#fff4d0', 0.9 * f);
           }
           const sm = u > THUMP ? Math.min(1, (u - THUMP) / 0.6) : 0;
           if (sm > 0 && sm < 1) {
             for (let i = 0; i < 4; i++) {
               const t = sm * (0.7 + i * 0.1);
               const r = 8 + t * 26;
-              glowFast(ctx, MUZZLE[0] + 6 + t * 30 + i * 6, MUZZLE[1] - 6 - t * 22 - i * 4, r, '#b8b0c0', 0.32 * (1 - sm));
+              glowFast(ctx, mx + 6 + t * 30 + i * 6, my - 6 - t * 22 - i * 4, r, '#b8b0c0', 0.32 * (1 - sm));
             }
           }
           // the next olive in flight, arriving as the still's olive does
@@ -993,7 +1005,7 @@ registerCardScene(
             olive(ctx, x, y, 7 + t * 5, t * 8);
           }
           // its bonk on her toe, the strike flaring
-          const b = flash(Math.max(0, u - LAND), 0.6);
+          const b = flash(Math.max(0, u - LAND), 1 - LAND);
           if (b > 0) {
             glowFast(ctx, HIT[0], HIT[1], 60, '#ffd070', 0.55 * b);
             twinkle(ctx, HIT[0] + 4, HIT[1] - 12, 18 * b, b);
