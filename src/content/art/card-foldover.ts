@@ -967,27 +967,32 @@ export const FOLDOVER_CARD: CardSceneSpec = {
 const SNAPS = [0.32, 0.72];
 
 /** The near half swinging open (o 0 shut … 1 fallen open towards us, about the spine): its outline, see-through. */
+/** The near half's rim, before it turns (x, y, z along the round edge; worked out once, not every frame). */
+const FLAP_RIM = Array.from({ length: 41 }, (_, i) => {
+  const x = -1 + i / 20;
+  const [y, z] = bendAt(-chord(x));
+  return { x, y, z };
+});
+
 function flap(ctx: Ctx, o: number, a: number): void {
   const th = o * 1.25;
   const c = Math.cos(th);
   const sn = Math.sin(th);
-  const p = new Path2D();
-  for (let i = 0; i <= 40; i++) {
-    const x = -1 + i / 20;
-    const [y, z] = bendAt(-chord(x));
+  ctx.save();
+  ctx.beginPath();
+  for (const [i, { x, y, z }] of FLAP_RIM.entries()) {
     // turned about the spine (y 0, z 0) away from the far half
     const [px, py] = toCard(x, y * c - z * sn, y * sn + z * c);
-    if (i) p.lineTo(px, py);
-    else p.moveTo(px, py);
+    if (i) ctx.lineTo(px, py);
+    else ctx.moveTo(px, py);
   }
-  p.closePath();
-  ctx.save();
+  ctx.closePath();
   ctx.globalAlpha = a;
   ctx.fillStyle = rgba('#e8b070', 0.45);
-  ctx.fill(p);
+  ctx.fill();
   ctx.strokeStyle = rgba('#fff4dc', 0.9);
   ctx.lineWidth = 2;
-  ctx.stroke(p);
+  ctx.stroke();
   ctx.restore();
 }
 
