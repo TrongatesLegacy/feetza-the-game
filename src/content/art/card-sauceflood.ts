@@ -205,7 +205,9 @@ function wall(x: number, y: number, side: number, top: number): RGB {
   c = lerp3(c, hex('#141a14'), tide * 0.6);
   // the coping: big pale stones along the top
   const cop = smooth(top + 12 + depth * 18, top + 10 + depth * 18, y);
-  if (cop > 0) c = lerp3(c, lerp3(hex('#5a5a5e'), hex('#6a6466'), hash(Math.floor(ex / 22), 1)), cop);
+  // (darkening towards us, out of the glow, so the near stones don't stand out pale in the frame's top corners)
+  const copC = lerp3(hex('#5a5a5e'), hex('#6a6466'), hash(Math.floor(ex / 22), 1)).map((v) => v * (1 - 0.65 * smooth(0.35, 1, depth))) as RGB;
+  if (cop > 0) c = lerp3(c, copC, cop);
   // the gates' glow on it, strongest at the far end; the lantern's pool on the left wall
   const g = Math.exp(-ex / 45) * 0.9;
   c = [c[0] + 170 * g * 0.6, c[1] + 60 * g * 0.45, c[2] + 20 * g * 0.3];
@@ -241,7 +243,9 @@ function floor(x: number, y: number): RGB {
   c = [c[0] + 160 * rr * (0.6 + 0.4 * vnoise(x * 0.15, y * 0.5)), c[1] + 20 * rr, c[2] + 14 * rr];
   // the canal water left standing in the empty chamber: puddles over the setts, the night sky's blue in them
   const pud = smooth(0.56, 0.62, fbm(x * 0.03, y * 0.09 + 3, 3));
-  c = lerp3(c, hex('#22386a'), pud * 0.9);
+  // bluer and brighter towards the wall bases, out of the sauce's light
+  const edge = smooth(70, 150, Math.abs(x - 290));
+  c = lerp3(c, lerp3(hex('#22386a'), hex('#34528e'), edge), pud * 0.9);
   c = [c[0], c[1] + 18 * pud * smooth(0.6, 0.7, vnoise(x * 0.2, y * 0.6)), c[2] + 34 * pud * smooth(0.6, 0.7, vnoise(x * 0.2, y * 0.6))];
   // the glow on the wet stones: a long streak of it down the middle, broken by the setts
   const streak = Math.exp(-((x - 290) ** 2) / (2 * (30 + (y - GB) * 0.9) ** 2)) * smooth(GB, GB + 30, y) * (1 - joint * 0.7);
@@ -432,12 +436,13 @@ function beams(ctx: Ctx): void {
     beam.closePath();
     ctx.fillStyle = '#0e0a0c';
     ctx.fill(beam);
-    // the white-painted end, as lock beams have, lit by the lantern on the left
+    // the white-painted end, as lock beams have, dim out here in the dark (only a faint catch of the lantern on the
+    // left), so it doesn't stand out pale in the frame's top corners
     ctx.save();
     ctx.clip(beam);
     const tip = ctx.createLinearGradient(ex, 0, ex - side * 22, 0);
-    tip.addColorStop(0, side < 0 ? '#e8e0d4' : '#8a8a94');
-    tip.addColorStop(1, side < 0 ? '#c8c0b4' : '#6a6a74');
+    tip.addColorStop(0, side < 0 ? '#5a544e' : '#34343c');
+    tip.addColorStop(1, side < 0 ? '#4a443e' : '#2a2a32');
     ctx.fillStyle = tip;
     ctx.fillRect(Math.min(ex, ex - side * 22), ey - 20, 22, 40);
     ctx.restore();
@@ -943,8 +948,8 @@ registerCardScene(
         draw(ctx, u) {
           const f = bump(u, 0.25);
           if (f > 0) {
-            glowFast(ctx, 290, 60, 200, '#ff5a24', 0.4 * f);
-            glowFast(ctx, 290, 50, 30, '#fff0d0', 0.6 * f);
+            glowFast(ctx, 290, 70, 220, '#ff5a24', 0.55 * f);
+            glowFast(ctx, 290, 54, 40, '#fff0d0', 0.8 * f);
           }
           // spray flung off the crest as it surges
           const q = (u - 0.25) / 0.6;
