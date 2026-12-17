@@ -186,9 +186,15 @@ async function packItems(out: { atlases: UnitAtlas[]; entries: Record<string, Pa
     it.canvases.map((c, ci) => {
       const box = lossy ? null : drawnBox(c);
       const [sx, sy, w, h] = box ?? [0, 0, c.width, c.height];
-      return { ii, ci, c, sx, sy, w, h, trimmed: w !== c.width || h !== c.height };
+      return { ii, ci, c, sx, sy, w, h, trimmed: w !== c.width || h !== c.height, blank: !lossy && !box };
     }),
   );
+  // a canvas lost under the painter's feet (the GPU dropped it) or a topping card painted wholly transparent is a
+  // failed paint, never art: packed, it ships blank (Hydra Peel's card in Rare batch 33's packs: no world, no shade,
+  // so its Your Toppings row was empty and its cards showed only their live drawing). Fail the run: the old packs stay
+  for (const im of imgs) if ((im.c.getContext('2d') as CanvasRenderingContext2D & { isContextLost?: () => boolean }).isContextLost?.()) throw new Error(`${items[im.ii].key}: its canvas was lost while painting`);
+  for (const [ii, it] of items.entries())
+    if (it.key.startsWith('card:') && !lossy && imgs.every((im) => im.ii !== ii || im.blank)) throw new Error(`${it.key}: painted blank (every image transparent)`);
   // (tallest first; equal heights keep their order: the Locker's thumbnails stay in the Locker's order)
   imgs.sort((a, b) => b.h - a.h);
   interface Sheet { w: number; h: number; place: { img: (typeof imgs)[number]; x: number; y: number }[] }
