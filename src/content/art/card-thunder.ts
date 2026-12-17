@@ -379,6 +379,8 @@ function eelPx(x: number, y: number, o: Float32Array): void {
   const nb = nearest(x, y);
   const s = SAMPLES[nb.i];
   const t = s.t;
+  // (well clear of the body and its fin: nothing to paint)
+  if (nb.d > radius(t) * 1.6 + 4) return;
   const along = t * SPINE_LEN;
   // the puffs: the radius swells and pinches along it, like a cornicione's rolls
   const puff = 1 + 0.05 * Math.sin(along * 0.24) + 0.06 * (fbm(along * 0.08, 3, 2) - 0.5);
@@ -696,10 +698,10 @@ registerCardScene(
       return {
         beat(u) {
           u0 = u;
-          js.forEach((s, i) => {
-            s.alpha = u < 0.06 ? 1 - u / 0.06 : u < HITS[i] ? 0 : Math.min(1, (u - HITS[i]) / 0.03);
+          for (let i = 0; i < js.length; i++) {
+            js[i].alpha = u < 0.06 ? 1 - u / 0.06 : u < HITS[i] ? 0 : Math.min(1, (u - HITS[i]) / 0.03);
             gs[i].alpha = u < 0.08 ? 1 - u / 0.08 : u < HITS[i] ? 0 : Math.min(1, (u - HITS[i]) / 0.05);
-          });
+          }
         },
         rest() {
           u0 = -1;
@@ -710,13 +712,14 @@ registerCardScene(
           // the mouth's charge flares before it fires
           const ch = u < HITS[0] ? smoothRise(u, 0.1, HITS[0]) : flash(u - HITS[0], 0.2);
           if (ch > 0) glowFast(ctx, MOUTH[0], MOUTH[1], 60, '#b47aff', 0.6 * ch);
-          JELLY.forEach(([x, y, r], i) => {
+          for (let i = 0; i < JELLY.length; i++) {
+            const [x, y, r] = JELLY[i];
             const f = flash(u - HITS[i], 0.22);
             if (f > 0) {
               glowFast(ctx, x, y, r * 3.4, '#8ac8ff', 0.6 * f);
               glowFast(ctx, x, y - r * 0.1, r * 1.2, '#f4fbff', 0.8 * f);
             }
-          });
+          }
         },
       };
     },
