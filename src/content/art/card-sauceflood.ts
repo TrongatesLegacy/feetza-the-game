@@ -839,12 +839,15 @@ const SPRAY: [number, number, number, number, number][] = [
   [96, 104, 2.4, -1, -0.5],
   [490, 98, 2.2, 1, -0.5],
   [226, 36, 4, -1, -1.2],
-  [356, 30, 3.6, 1, -1.2],
+  [356, 42, 3.6, 1, -1.2],
   [196, 58, 4.4, -1, -0.8],
   [392, 60, 4.2, 1, -0.7],
-  [248, 18, 3, -0.6, -1],
-  [330, 14, 2.8, 0.6, -1],
+  [248, 40, 3, -0.6, -1],
+  [330, 38, 2.8, 0.6, -1],
 ];
+/** The drop the beat flings, baked once alone (flying along +x; the beat turns and scales it): the biggest it draws. */
+const BD = { x: 530, y: 280, r: 4.8 };
+
 /** The drops already landed on the floor in front of the wave: splats with their rims and glints. */
 const SPLATS: [number, number, number][] = [
   [150, 272, 6],
@@ -914,6 +917,8 @@ export const SAUCEFLOOD_CARD: CardSceneSpec = {
     { id: 'world', draw: (ctx) => world(ctx) },
     { id: 'leafL', motion: 'sprite', box: LEAF_L, draw: (ctx) => leaf(ctx, -1, 'inner') },
     { id: 'leafR', motion: 'sprite', box: LEAF_R, draw: (ctx) => leaf(ctx, 1, 'inner') },
+    // the beat's spray drop, baked once (only the beat draws it)
+    { id: 'bdrop', motion: 'sprite', liveOnly: true, box: { x: BD.x - 10, y: BD.y - 7, w: 20, h: 14 }, draw: (ctx) => drop(ctx, BD.x, BD.y, BD.r, 1, 0) },
     { id: 'crest', motion: 'sprite', box: CREST_BOX, draw: (ctx) => crest(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
@@ -934,7 +939,9 @@ registerCardScene(
       const lL = k.sprite('leafL');
       const lR = k.sprite('leafR');
       const cr = k.sprite('crest');
+      const bd = k.image('bdrop');
 
+      // pivoted low on the face, so the crest grows up past its box as it surges (sprites scale, they don't clip)
       cr.pivot = [290, SEAM + 20];
       return {
         beat(u) {
@@ -961,7 +968,13 @@ registerCardScene(
               const vx = (x0 - 290) * 0.5;
               const x = x0 + vx * q;
               const y = crestY(x0) - 6 - 70 * q + 90 * q * q * (0.8 + (i % 3) * 0.2);
-              drop(ctx, x, y, 2.4 + (i % 4) * 0.8, vx, -70 + 180 * q);
+              const sc = (2.4 + (i % 4) * 0.8) / BD.r;
+              ctx.save();
+              ctx.translate(x, y);
+              ctx.rotate(Math.atan2(-70 + 180 * q, vx));
+              ctx.scale(sc, sc);
+              ctx.drawImage(bd.img, bd.box.x - BD.x, bd.box.y - BD.y, bd.box.w, bd.box.h);
+              ctx.restore();
             }
             ctx.restore();
           }
