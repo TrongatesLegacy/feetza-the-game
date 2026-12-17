@@ -952,9 +952,33 @@
   z-index: 2;
 }
 
+/* the FROM wrapper spans its tile's width (its own box takes no pointer: only the tag and the popover do), so its
+   popover of source chips wraps inside the tile however many sources it lists, and never runs past the panel's edge
+   from a tile in the last column (Rare batch 23: Chain lightning's FROM 2, Overcharged and Hydra Peel) */
 .st-pw.from {
   top: -0.8em;
   left: 0.6em;
+  right: 0.6em;
+  pointer-events: none;
+}
+
+.st-pw.from > * {
+  pointer-events: auto;
+}
+
+/* an open popover sits over its tile's i button */
+.st-pw.open,
+.st-pw:hover,
+.st-pw:focus-within {
+  z-index: 3;
+}
+
+.st-pw.from .st-pop,
+.st-pw.from.to-left .st-pop,
+.st-pw.from.to-right .st-pop {
+  left: 0;
+  right: auto;
+  max-width: 100%;
 }
 
 .st-pw.info {
@@ -1014,10 +1038,6 @@
   border-radius: 0.7em;
   box-shadow: 0 0.22em 0 var(--ink), 0 0.6em 1.4em rgba(42, 24, 16, 0.25);
   z-index: 30;
-}
-
-.st-pw.from .st-pop {
-  left: 0;
 }
 
 .st-pw.info .st-pop {
