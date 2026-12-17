@@ -11,8 +11,8 @@
 //
 // Far to near: the café (a window, the sun low in it, warm bokeh, the shade), the neighbouring glasses' rims, the glass
 // and the drink with its streams of bubbles (still); the crown's back wall, the slice, the crown's front wall with its
-// jets and drops (sprites). Live: the crown settles and the slice bobs up, then plunges again: the crown springs up,
-// drops are flung out, the bubbles burst up round it.
+// jets and drops (sprites). Live: the crown sinks back and the slice rocks up, then it plunges again: the crown
+// springs up, drops are flung out, a flash where it went in.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
@@ -255,7 +255,7 @@ function neighbourPx(n: (typeof NEIGH)[number]): (x: number, y: number, o: Float
     // its walls: a bright line at each side, a darker band inside it
     const wall = smooth(0.86, 0.95, Math.abs(dx));
     c = lerp3(c, hex('#0e0608'), smooth(0.8, 0.88, Math.abs(dx)) * (1 - wall) * 0.5);
-    c = lerp3(c, hex('#ffe6b0'), wall * 0.75);
+    c = lerp3(c, hex('#ffe6b0'), wall * 0.9);
     // the rim: a bright ring, the far side brightest against the window
     const rimD = Math.min(Math.abs(y - back), Math.abs(y - front));
     const rim = 1 - smooth(0.9, 2.2, rimD);
@@ -365,7 +365,7 @@ function glassPx(x: number, y: number, o: Float32Array): void {
     const inner = (1 - smooth(0.05, 0.3, Math.abs(wt - 0.05))) * 0.7;
     const bright = smooth(0.25, 0.5, wt) * (1 - smooth(0.75, 0.92, wt));
     c = lerp3(c, hex('#2a1408'), inner);
-    c = lerp3(c, hex('#fff4cc'), bright * (0.55 + 0.4 * smooth(220, 120, Math.abs(y - SUN.y))));
+    c = lerp3(c, hex('#fff4cc'), bright * (0.75 + 0.25 * smooth(220, 120, Math.abs(y - SUN.y))));
   }
   // a cool tint at the glass's edges (the café's shade in it)
   c = lerp3(c, hex('#9aa0d0'), smooth(0.86, 0.97, Math.abs(u)) * 0.25);
@@ -464,7 +464,7 @@ function bubble(ctx: Ctx, x: number, y: number, r: number, a = 1): void {
 }
 
 /** The drink's region (for clipping what's in it): the inside of the glass below the surface's ellipse. */
-function drinkPath(p: Path2D | CanvasRenderingContext2D): void {
+function drinkPath(p: Path2D): void {
   const top = glassW(SURF) - WALL - 0.5;
   const bot = glassW(H + 10) - WALL - 0.5;
   p.moveTo(GX - top, SURF);
@@ -557,6 +557,7 @@ function slicePx(x: number, y: number, o: Float32Array): void {
   o[3] = a * (1 - smooth(1.0, 1.015, Math.min(rr, rrE))) * (under ? 0.88 : 1);
 }
 
+/** The slice's box: its disc and a margin for the rind's ink and glint. */
 const SLICE_BOX = { x: SL.x - SL.r - 6, y: SL.y - SL.r - 6, w: SL.r * 2 + 12, h: SL.r * 2 + 12 };
 
 /** The slice: painted, its wet sheen along the rind on the sun's side, the waterline where it cuts the surface (a
@@ -795,8 +796,7 @@ function drop(ctx: Ctx, x: number, y: number, r: number, a = 1, stretch = 1, ang
   ctx.restore();
 }
 
-/** The drops flung out of the crown: x, y, radius, stretch, turn (along its flight); the far ones over the rim, down
- *  onto the neighbours' rims. */
+/** The drops flung out of the crown: x, y, radius, stretch, turn (along its flight). */
 const FLUNG: [number, number, number, number, number][] = [
   [198, 52, 6.8, 1.35, 0.5],
   [170, 76, 5.5, 1.3, 0.7],
@@ -818,18 +818,15 @@ const FAR_DROPS: [number, number, number, number, number][] = [
   [66, 176, 3.6, 1.3, 1.1],
   [536, 184, 3.4, 1.3, -1.1],
 ];
-/** The crown's boxes: its back wall; its front wall with the glass's front rim; the drops flung out of it. */
-const CROWN_B_BOX = { x: CR.x - CR.rxT - 12, y: 36, w: (CR.rxT + 12) * 2, h: CR.y - 30 };
-const CROWN_F_BOX = { x: GX - glassW(RIM) - 4, y: 36, w: Math.max(CR.x + CR.rxT + 12, GX + glassW(RIM) + 4) - (GX - glassW(RIM) - 4), h: CR.y + CR.ry + 6 - 36 };
-const FLUNG_BOX = { x: 138, y: 14, w: 316, h: 104 };
+/** The crown's boxes (its back wall; its front wall; the drops flung out of it), each with room for the outermost
+ *  jet's drop and its ink; and the glass's front rim, a sprite that stays still while the crown scales. */
+const CROWN_B_BOX = { x: CR.x - CR.rxT - 12, y: 28, w: (CR.rxT + 12) * 2, h: CR.y - 22 };
+const CROWN_F_BOX = { x: GX - glassW(RIM) - 4, y: 36, w: 396 - (GX - glassW(RIM) - 4), h: CR.y + CR.ry + 6 - 36 };
+const FLUNG_BOX = { x: 132, y: 18, w: 328, h: 108 };
+const RIM_F_BOX = { x: GX - glassW(RIM) - 4, y: RIM - 4, w: glassW(RIM) * 2 + 8, h: RIM_RY + 10 };
 /** The baked drop the beat flings about. */
 const BD = { x: 20, y: 20, r: 6 };
 
-/** The crown's front wall, its jets and drops, and the glass's front rim over the slice (the slice is in the glass). */
-function crownFront(ctx: Ctx): void {
-  rim(ctx, 'front');
-  crownWall(ctx, 'front');
-}
 
 /** The splashes where drops land on the neighbours' rims: a bead sitting on the rim, a tiny coronet, a few specks. */
 function landings(ctx: Ctx): void {
@@ -937,7 +934,7 @@ function world(ctx: Ctx): void {
   rim(ctx, 'back');
 }
 
-/** drinkPath as a Path2D (made where it's used: no Path2D at load). */
+/** drinkPath as a Path2D, made where it's used. */
 function drinkPathD(): Path2D {
   const p = new Path2D();
   drinkPath(p);
@@ -954,7 +951,9 @@ export const LEMON_CARD: CardSceneSpec = {
     { id: 'world', draw: (ctx) => world(ctx) },
     { id: 'crownB', motion: 'sprite', box: CROWN_B_BOX, draw: (ctx) => crownWall(ctx, 'back') },
     { id: 'slice', motion: 'sprite', box: SLICE_BOX, draw: (ctx) => slice(ctx) },
-    { id: 'crownF', motion: 'sprite', box: CROWN_F_BOX, draw: (ctx) => crownFront(ctx) },
+    // the glass's front rim over the slice (the slice is in the glass), under the crown's front wall
+    { id: 'rimF', motion: 'sprite', box: RIM_F_BOX, draw: (ctx) => rim(ctx, 'front') },
+    { id: 'crownF', motion: 'sprite', box: CROWN_F_BOX, draw: (ctx) => crownWall(ctx, 'front') },
     { id: 'flung', motion: 'sprite', box: FLUNG_BOX, draw: (ctx) => FLUNG.forEach(([x, y, r, st, an]) => drop(ctx, x, y, r, 1, st, an)) },
     // the drop the beat flings about, baked once alone (only the beat draws it)
     { id: 'bdrop', motion: 'sprite', liveOnly: true, box: { x: BD.x - 9, y: BD.y - 12, w: 18, h: 24 }, draw: (ctx) => drop(ctx, BD.x, BD.y, BD.r, 1, 1.3) },
@@ -965,7 +964,7 @@ export const LEMON_CARD: CardSceneSpec = {
 };
 
 /** The beat (0…1): the crown sinks back and the slice bobs up (to SINK), then the slice plunges again (PLUNGE): the
- *  crown springs up past its height and settles, drops flung out of it, a flash where it went in, bubbles bursting up. */
+ *  crown springs up past its height and settles, drops flung out of it, a flash where it went in. */
 const SINK = 0.32;
 const PLUNGE = 0.42;
 /** The beat's flung drops: each one's heading off the crown's rim, speed, size. */
@@ -980,7 +979,7 @@ registerCardScene(
     loop: 5,
     at: 1.2,
     dur: 2.2,
-    sprites: { crownB: 1, crownF: 1, slice: 1, flung: 1 },
+    sprites: { crownB: 1, rimF: 1, crownF: 1, slice: 1, flung: 1 },
     setup(k) {
       const cb = k.sprite('crownB');
       const cf = k.sprite('crownF');
