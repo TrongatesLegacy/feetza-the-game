@@ -1492,7 +1492,8 @@ registerCardScene(
           if (u >= 0.6) {
             crustS.x = crustS.y = crustS.rotation = 0;
           }
-          SPARROWS.forEach((p, i) => {
+          for (let i = 0; i < SPARROWS.length; i++) {
+            const p = SPARROWS[i];
             const s = sps[i];
             const fly = smooth(0, 0.7, u);
             if (u < 0.7) {
@@ -1505,7 +1506,7 @@ registerCardScene(
               s.scaleY = 1;
               s.alpha = smooth(0.8, 1, u);
             }
-          });
+          }
         },
         draw(ctx, u) {
           // the landing's flare off the gull at the downstroke
