@@ -78,8 +78,7 @@ const lipAt = (x: number, side: number): [number, number] => {
 const SN: [number, number] = toCard(0, 0, bendAt(1)[1] + 0.02);
 const L = keyLight({ x: SN[0], y: SN[1], col: '#ffa82a', reach: 210, dark: '#030a1e', fill: '#1d3c74', hot: '#fff6da', rimCol: '#ffd27a' });
 
-/** The fold's middle and half its length across the card (for the ghost and the swing lines). */
-const CX = OX;
+/** Half the fold's length across the card (the ledge's lit stretch under it). */
 const A = K * cP;
 /** The ledge: its top's back edge (where the hatch's wall meets it) and its front edge, then its front face. */
 const LEDGE = Math.round(OY - (0.45 * sB - TZ * cB) * K);
@@ -363,7 +362,7 @@ function ledge(ctx: Ctx): void {
     let c = shadeAt(alb, norm3(n), x, y, { gain: 1.0, amb: 0.9, spec: 0.7, shine: 14 });
     if (top) {
       // the fold's reflection in the steel: a smeared warm band under it
-      const u = (x - CX) / (A + 20);
+      const u = (x - OX) / (A + 20);
       if (Math.abs(u) < 1) c = mixc(c, [190, 120, 50], 0.35 * (1 - u * u) * smooth(LEDGE, LEDGE_F, y));
       // its back edge darker where it meets the wall
       c = mixc(c, [10, 12, 20], 0.6 * (1 - smooth(LEDGE, LEDGE + 4, y)));
@@ -386,12 +385,11 @@ const GHOST_PEPS: [number, number][] = [[-0.5, -0.32], [-0.14, -0.62], [0.26, -0
 
 /** The pizza open, a moment before: see-through and pale, its toppings towards us, leaning behind the fold; two pairs
  *  of swing lines from its sides down onto the fold (it came down twice). */
-function ghost(ctx: Ctx, a = 1): void {
+function ghost(ctx: Ctx): void {
   const { x: GX, y: GY, rx: R, ry: RY, rot } = GHOST;
   const cr = Math.cos(rot);
   const sr = Math.sin(rot);
   ctx.save();
-  ctx.globalAlpha = a;
   pixels(ctx, { x: GX - R - 4, y: GY - R * 0.6, w: R * 2 + 8, h: R * 1.2 }, (x, y, o) => {
     const dx = x - GX;
     const dy = y - GY;
@@ -489,8 +487,9 @@ function lipCol(x: number, y: number): RGB {
   return c;
 }
 
-/** The pizza's top (inside the fold): melted cheese over sauce, pepperoni, at (x, s) on the pizza. */
+/** The pepperoni on the pizza's top (x, s on the pizza). */
 const DISC_PEPS: [number, number][] = [[-0.62, -0.32], [-0.3, -0.6], [0.05, -0.36], [0.4, -0.62], [0.66, -0.2], [-0.5, 0.36], [-0.12, 0.64], [0.2, 0.3], [0.55, 0.5], [-0.8, 0.05]];
+/** The pizza's top (inside the fold): melted cheese over sauce, pepperoni, at (x, s) on the pizza. */
 function toppingCol(x: number, s: number): RGB {
   const n = fbm(x * 9 + 3, s * 9, 3);
   let c: RGB = mixc([250, 214, 120], [228, 170, 72], n);
@@ -505,10 +504,11 @@ function toppingCol(x: number, s: number): RGB {
   return c;
 }
 
-/** Where the folded pizza is, as distances (its own units): `prof` puts the point's distance from the bent
- *  cross-section (− inside the fold) in pD and how far along the pizza from the spine it is in pS. */
+/** `prof`'s answers (set by each call, read straight after). */
 let pD = 0;
 let pS = 0;
+/** Where the folded pizza is, as distances (its own units): the point's distance from the bent cross-section
+ *  (− inside the fold) into pD, and how far along the pizza from the spine it is into pS. */
 function prof(y: number, z: number): void {
   const ay = Math.abs(y);
   const ry = ay - P0[0];
@@ -687,7 +687,7 @@ function foldPx(sx: number, sy: number, o: Float32Array, px: number): void {
   const nl = norm3([gx, gy, gz]);
   const nw: V3 = [nl[0] * cP - nl[1] * sP, nl[0] * sP + nl[1] * cP, nl[2]];
   let c = foldShade(x, y, zw, nw, sx, sy);
-  // an ink line round the silhouette and where the crust meets the filling
+  // an ink line round the silhouette
   if (!hit) c = mixc(c, [40, 16, 8], 0.85);
   o[0] = c[0];
   o[1] = c[1];
@@ -875,11 +875,11 @@ function cheesePx(x: number, y: number, o: Float32Array): void {
 // ——— the snap ———
 
 /** The SNAP: a white-gold starburst where the halves met, two rings, impact ticks round it. */
-function snap(ctx: Ctx, k = 1): void {
+function snap(ctx: Ctx): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  glowAt(ctx, SN[0], SN[1] - 4, 50 * k, '#ffcc66', 0.4);
-  glowAt(ctx, SN[0], SN[1] - 4, 20 * k, '#fff6e0', 0.7);
+  glowAt(ctx, SN[0], SN[1] - 4, 50, '#ffcc66', 0.4);
+  glowAt(ctx, SN[0], SN[1] - 4, 20, '#fff6e0', 0.7);
   ctx.restore();
   ctx.save();
   ctx.translate(SN[0], SN[1] - 6);
@@ -887,7 +887,7 @@ function snap(ctx: Ctx, k = 1): void {
   const p = new Path2D();
   for (let i = 0; i < N * 2; i++) {
     const a = (i / (N * 2)) * TAU - Math.PI / 2;
-    const r = (i % 2 ? 8 : 20 + (hash(i, 7) - 0.3) * 12) * k;
+    const r = (i % 2 ? 8 : 20 + (hash(i, 7) - 0.3) * 12);
     if (i) p.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.82);
     else p.moveTo(Math.cos(a) * r, Math.sin(a) * r * 0.82);
   }
@@ -899,13 +899,13 @@ function snap(ctx: Ctx, k = 1): void {
   ctx.stroke(p);
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.ellipse(0, 0, 6 * k, 4.5 * k, 0, 0, TAU);
+  ctx.ellipse(0, 0, 6, 4.5, 0, 0, TAU);
   ctx.fill();
   ctx.lineWidth = 1.6;
   for (const [r, a] of [[44, 0.55], [62, 0.3]] as const) {
     ctx.strokeStyle = rgba('#ffe6a8', a);
     ctx.beginPath();
-    ctx.ellipse(0, 4, r * k, r * 0.5 * k, 0, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.ellipse(0, 4, r, r * 0.5, 0, Math.PI * 1.05, Math.PI * 1.95);
     ctx.stroke();
   }
   ctx.lineCap = 'round';
@@ -913,8 +913,8 @@ function snap(ctx: Ctx, k = 1): void {
   ctx.lineWidth = 2;
   for (const a of [-2.7, -2.25, -0.9, -0.45, -1.57 - 0.25, -1.57 + 0.25]) {
     ctx.beginPath();
-    ctx.moveTo(Math.cos(a) * 40 * k, Math.sin(a) * 34 * k);
-    ctx.lineTo(Math.cos(a) * 56 * k, Math.sin(a) * 47 * k);
+    ctx.moveTo(Math.cos(a) * 40, Math.sin(a) * 34);
+    ctx.lineTo(Math.cos(a) * 56, Math.sin(a) * 47);
     ctx.stroke();
   }
   ctx.restore();
@@ -962,11 +962,10 @@ export const FOLDOVER_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.5, 0.45),
 };
 
-/** The beat (0…1): the top half swings up open and slaps down onto the fold (to SNAPS[0]), again (to SNAPS[1]), a
+/** The beat (0…1): the near half swings open and slaps back onto the fold (to SNAPS[0]), again (to SNAPS[1]), a
  *  flash and a spit of cheese at each. */
 const SNAPS = [0.32, 0.72];
 
-/** The near half swinging open (o 0 shut … 1 fallen open towards us, about the spine): its outline, see-through. */
 /** The near half's rim, before it turns (x, y, z along the round edge; worked out once, not every frame). */
 const FLAP_RIM = Array.from({ length: 41 }, (_, i) => {
   const x = -1 + i / 20;
@@ -974,7 +973,8 @@ const FLAP_RIM = Array.from({ length: 41 }, (_, i) => {
   return { x, y, z };
 });
 
-function flap(ctx: Ctx, o: number, a: number): void {
+/** The near half swinging open (o 0 shut … 1 fallen open towards us, about the spine): its outline, see-through. */
+function flap(ctx: Ctx, o: number): void {
   const th = o * 1.25;
   const c = Math.cos(th);
   const sn = Math.sin(th);
@@ -987,7 +987,7 @@ function flap(ctx: Ctx, o: number, a: number): void {
     else ctx.moveTo(px, py);
   }
   ctx.closePath();
-  ctx.globalAlpha = a;
+  ctx.globalAlpha = 0.9;
   ctx.fillStyle = rgba('#e8b070', 0.45);
   ctx.fill();
   ctx.strokeStyle = rgba('#fff4dc', 0.9);
@@ -1003,24 +1003,16 @@ registerCardScene(
     at: 1,
     dur: 2,
     setup() {
-      let u0 = -1;
       return {
-        beat(u) {
-          u0 = u;
-        },
-        rest() {
-          u0 = -1;
-        },
-        draw(ctx) {
-          const u = u0;
-          if (u < 0) return;
+        beat() {},
+        draw(ctx, u) {
           for (const [i, sn] of SNAPS.entries()) {
             const start = i ? SNAPS[0] + 0.06 : 0.02;
             if (u > start && u < sn) {
               const p = (u - start) / (sn - start);
               // open fast, a hang, then slapped shut
               const op = p < 0.45 ? smooth(0, 0.45, p) : 1 - ((p - 0.45) / 0.55) ** 2.2;
-              flap(ctx, op, 0.9);
+              flap(ctx, op);
             }
             const f = flash(u - sn, 0.22);
             if (f > 0) {

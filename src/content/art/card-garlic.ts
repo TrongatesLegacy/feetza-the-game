@@ -1,4 +1,4 @@
-// Garlic Breath's card (Rare: a still and one idle beat; the feet budget re-gate's GB5, the stall; painted in Rare
+// Garlic Breath's card (Rare: a still and one idle beat; pick GB5 from the feet budget re-gate, the stall; painted in Rare
 // batch 29, 2026-12-17). The card breathes garlic on the feet near the pizza, a steady hurt, so: a Provençal market
 // stall under the plane trees, garlic braids hanging over a garlic pizza on a striped cloth, and off the pizza a green
 // waft of garlic breath rolls into the next stall, where a bucket of cut sunflowers wilts in it. No foot.
@@ -284,13 +284,8 @@ function planeLeaf(ctx: Ctx, x: number, y: number, r: number, rot: number): void
     const base = 0.5 + 0.5 * lobe * (a > Math.PI * 0.3 && a < Math.PI * 0.7 ? 0.3 : 1);
     pts.push([Math.cos(a) * r * base, Math.sin(a) * r * base]);
   }
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rot);
   pts.forEach(([px, py], i) => (i ? p.lineTo(px, py) : p.moveTo(px, py)));
   p.closePath();
-  ctx.translate(-x, -y);
-  ctx.restore();
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
@@ -327,9 +322,7 @@ const LEAVES: [number, number, number, number][] = [
 /** A garlic bulb: papery white, faint violet streaks down its cloves, its root tuft at the bottom, its neck into the
  *  braid above; lit green on the waft's side and rimmed warm by the sun on the left. */
 function bulb(ctx: Ctx, x: number, y: number, r: number, rot: number, seed: number): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rot);
+  // its outline in its own frame (turned with it below)
   const p = new Path2D();
   p.moveTo(0, -r * 1.15);
   p.bezierCurveTo(r * 0.35, -r * 0.8, r * 1.05, -r * 0.5, r * 1.0, r * 0.15);
@@ -337,7 +330,6 @@ function bulb(ctx: Ctx, x: number, y: number, r: number, rot: number, seed: numb
   p.bezierCurveTo(-r * 0.4, r * 0.95, -r * 0.95, r * 0.75, -r * 1.0, r * 0.15);
   p.bezierCurveTo(-r * 1.05, -r * 0.5, -r * 0.35, -r * 0.8, 0, -r * 1.15);
   p.closePath();
-  ctx.restore();
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
@@ -462,7 +454,7 @@ function cloth(ctx: Ctx): void {
     if (band % 2 === 0 && Math.abs(((u + 400) % 18) - 9) < 2 && Math.abs((y % 10) - 5) < 2) c = [236, 220, 170];
     // the fold over the counter's front edge
     const edge = CLOTH + 22;
-    let k = 0.85;
+    let k: number;
     if (y > edge) k = 0.4;
     else k = 0.5 + 0.5 * smooth(CLOTH, CLOTH + 10, y) * (1 - smooth(edge - 4, edge, y));
     const g = glowOf(x, y);
@@ -485,11 +477,9 @@ const SLICES = Array.from({ length: 16 }, (_, i) => ({ u: (hash(i, 21) - 0.5) * 
  *  from above by the waft rising off it. */
 function pizza(ctx: Ctx): void {
   // the board
-  ctx.save();
   const bd = new Path2D();
   bd.ellipse(PZ.x, PZ.y + 6, PZ.rx + 14, PZ.ry + 8, 0, 0, TAU);
   litFill(ctx, bd, PZ.x, PZ.y + 6, PZ.rx, [150, 104, 60], { sun: 0.9 });
-  ctx.restore();
   pixels(ctx, { x: PZ.x - PZ.rx - 2, y: PZ.y - PZ.ry - 8, w: PZ.rx * 2 + 4, h: PZ.ry * 2 + 16 }, (x, y, o) => {
     const u = (x - PZ.x) / PZ.rx;
     const v = (y - PZ.y) / PZ.ry;
@@ -690,6 +680,7 @@ function droopFlower(ctx: Ctx): void {
   stem(ctx, DROOP.px, DROOP.py, DROOP.px - 2, DROOP.py - 18, DROOP.x1 + 4, DROOP.y1 + 10);
   sunflower(ctx, DROOP.x1, DROOP.y1, DROOP.r, 0.95, 0.65, 0.75, 7);
 }
+/** The droop sprite's box: the head and the stem's top above the pivot, with room for the petals. */
 const DROOP_BOX = { x: DROOP.x1 - DROOP.r * 1.8, y: DROOP.y1 - DROOP.r * 1.6, w: DROOP.r * 3.6, h: DROOP.py - DROOP.y1 + DROOP.r * 2 };
 
 // ——— the waft ———
@@ -710,7 +701,7 @@ const LOBES: [number, number, number][] = [
 const DOME = { x: 350, y: 140, rx: 135, ry: 72 };
 
 /** The lobes back to front: the higher ones behind the lower. */
-const ORDER = [...LOBES].sort((p, q) => p[1] - q[1]);
+const ORDER = [...LOBES.entries()].sort((p, q) => p[1][1] - q[1][1]);
 
 /** A lobe's radius at angle a: a little uneven (gas, not a ball). */
 const lobeR = (r: number, i: number, a: number): number => r * (1 + 0.03 * Math.sin(3 * a + i * 1.7) + 0.02 * Math.sin(5 * a + i * 2.9));
@@ -784,15 +775,15 @@ function tendrilPath(t: (typeof TENDRILS)[number]): { p: Path2D; x0: number; y0:
     x += (Math.cos(h) * t.len) / N;
     y += (Math.sin(h) * t.len) / N;
   }
-  const L: [number, number][] = [];
-  const R: [number, number][] = [];
+  const lt: [number, number][] = [];
+  const rt: [number, number][] = [];
   for (const [i, [px, py, h]] of c.entries()) {
     const w = t.w * (1 - i / N) ** 0.9 + 0.6;
-    L.push([px - Math.sin(h) * w, py + Math.cos(h) * w]);
-    R.push([px + Math.sin(h) * w, py - Math.cos(h) * w]);
+    lt.push([px - Math.sin(h) * w, py + Math.cos(h) * w]);
+    rt.push([px + Math.sin(h) * w, py - Math.cos(h) * w]);
   }
   const p = new Path2D();
-  [...L, ...R.reverse()].forEach(([px, py], i) => (i ? p.lineTo(px, py) : p.moveTo(px, py)));
+  [...lt, ...rt.reverse()].forEach(([px, py], i) => (i ? p.lineTo(px, py) : p.moveTo(px, py)));
   p.closePath();
   return { p, x0: t.x, y0: t.y, x1: c[N][0], y1: c[N][1] };
 }
@@ -821,8 +812,7 @@ function waftBody(ctx: Ctx): void {
   ctx.fillStyle = '#6aa82a';
   ctx.fill(all);
   ctx.clip(all);
-  for (const [x, y, r] of ORDER) {
-    const i = LOBES.findIndex((l) => l[0] === x && l[1] === y);
+  for (const [i, [x, y, r]] of ORDER) {
     const lg = ctx.createLinearGradient(x - r * 0.55, y - r * 0.8, x + r * 0.45, y + r * 0.9);
     lg.addColorStop(0, '#e6ffa0');
     lg.addColorStop(0.32, '#b4ea5a');
@@ -997,19 +987,12 @@ registerCardScene(
     setup(k) {
       const dr = k.sprite('droop');
       dr.pivot = [DROOP.px, DROOP.py];
-      let u0 = -1;
       return {
         beat(u) {
-          u0 = u;
           // the sunflower nods over as it reaches it, and lifts again slowly
           dr.rotation = -0.85 * bump(u, 0.55);
         },
-        rest() {
-          u0 = -1;
-        },
-        draw(ctx) {
-          const u = u0;
-          if (u < 0) return;
+        draw(ctx, u) {
           // a fresh curl rising off the pizza
           const t = u * 1.4;
           if (t < 1) {
