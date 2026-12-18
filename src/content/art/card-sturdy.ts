@@ -985,7 +985,8 @@ registerCardScene(
             sl.y = -lift * (1 - fall) + DROP * fall;
             sl.x = -8 * fall;
             sl.rotation = 0.05 * fall;
-            cl.alpha = 0;
+            // (the still's clang fades as the sledge lifts)
+            cl.alpha = 1 - Math.min(1, w / 0.2);
           } else {
             // the rebound: up past the still's place and settling into it
             const v = (u - SLAM) / (1 - SLAM);
