@@ -31,7 +31,7 @@ const INK = '#120a08';
 /** The small pizza hatching: its middle and its half-width and half-depth (a disc lying in the straw). */
 const SM = { x: 222, y: 250, rx: 84, ry: 30, seed: 4 };
 /** The new slice: its base (the middle of its crust, in the crack) and its tip (up). */
-const SL = { bx: 222, by: 252, tx: 204, ty: 96, hw: 52 };
+const SL = { bx: 222, by: 252, tx: 203, ty: 90, hw: 56 };
 /** The light: the new slice. */
 const L = keyLight({ x: 222, y: 196, col: '#ffb848', reach: 250, dark: '#0e0c18', fill: '#2c3452', hot: '#fff4d0', rimCol: '#ffd890' });
 /** The moon through the door (a small gold disc) and the way its light comes in (from the upper left, behind). */
@@ -505,7 +505,7 @@ const henPx = (wingOnly: boolean) => (x: number, y: number, o: Float32Array): vo
   const rim = edgeK * smooth(0.3, 0.9, faceM) * 1.0;
   // the night's cool rim on her back and tail (the edges facing up and back), and the straw's warm bounce under her
   const faceS = slope > 0 ? (-gx * 0.5 + gy * 0.85) / slope : 0;
-  const coolRim = edgeK * smooth(0.2, 0.9, faceS) * 0.75 * smooth(300, 420, x);
+  const coolRim = edgeK * smooth(0.2, 0.9, faceS) * 0.95 * smooth(300, 420, x);
   R += 70 * coolRim;
   G += 90 * coolRim;
   B += 130 * coolRim;
@@ -527,9 +527,9 @@ const henPx = (wingOnly: boolean) => (x: number, y: number, o: Float32Array): vo
   // her back rounded under the night: the top of her back turned to the door takes a soft cool-gold light, brightest
   // where it faces straight up and back, falling off round its curve
   const backLit = Math.max(0, -n[1] * 0.85 - n[0] * 0.25) * smooth(330, 420, x) * (1 - sat(key * 3));
-  R += 96 * backLit * backLit + 30 * backLit;
-  G += 96 * backLit * backLit + 32 * backLit;
-  B += 116 * backLit * backLit + 44 * backLit;
+  R += 112 * backLit * backLit + 36 * backLit;
+  G += 112 * backLit * backLit + 38 * backLit;
+  B += 136 * backLit * backLit + 52 * backLit;
   // the shade core across her side under the lit back, before the straw's bounce comes up under her
   const core = smooth(0.15, 0.45, n[1]) * (1 - smooth(0.75, 0.95, n[1])) * smooth(340, 420, x) * (1 - sat(key * 3)) * 0.35;
   R *= 1 - core;
@@ -1221,7 +1221,7 @@ function world(ctx: Ctx): void {
   // the moon's halo spilling a little in at the door
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  glowAt(ctx, MOON.x, MOON.y, 30, '#e8c070', 0.14);
+  glowAt(ctx, MOON.x, MOON.y, 38, '#e8c070', 0.24);
   ctx.restore();
   sheaf(ctx);
   L.surround(ctx, 0.85);
@@ -1257,7 +1257,7 @@ export const HARVEST_CARD: CardSceneSpec = {
   id: 'harvest',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 236, y: 164, r: 112 },
+  focus: { x: 230, y: 166, r: 112 },
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
@@ -1292,7 +1292,7 @@ registerCardScene(
           // down into the crack, then up with a spring and a wobble
           const down = u < CRACK ? smooth(0, SINK, u) : 0;
           const up = u >= CRACK ? spring((u - CRACK) / (1 - CRACK), 3, 0.08) : 0;
-          sl.scaleY = 1 - 0.42 * down + 0.12 * up;
+          sl.scaleY = 1 - 0.34 * down + 0.12 * up;
           sl.scaleX = 1 + 0.06 * down - 0.04 * up;
           sl.rotation = 0.06 * up;
           // the steam: gone as it sinks, a fresh puff rising after the crack
