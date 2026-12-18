@@ -190,7 +190,7 @@ const IRON_DARK: RGB = hex('#14121a');
 /** The top of the flask: its iron frame, the rammed sand, the cavity and the iron in it. */
 function topPx(u: number, v: number, o: Float32Array): void {
   const frame = u < RIM || u > MU - RIM || v < RIM || v > MV - RIM;
-  const edge = peelEdge(u, v);
+  const edge = frame ? 0 : peelEdge(u, v); // the frame never asks
   const h = heatAt(u, v);
   let c: RGB;
   if (frame) {
@@ -354,7 +354,8 @@ function flaskPx(x: number, y: number, o: Float32Array): void {
     return;
   }
   // the near side: under the edge from the near-left corner to the near-right
-  const [nl, nr] = [CORNERS[3], CORNERS[2]];
+  const nl = CORNERS[3];
+  const nr = CORNERS[2];
   let s = (x - nl[0]) / (nr[0] - nl[0]);
   if (s >= 0 && s <= 1) {
     const top = nl[1] + s * (nr[1] - nl[1]);
@@ -365,7 +366,7 @@ function flaskPx(x: number, y: number, o: Float32Array): void {
     }
   }
   // the left side: under the edge from the far-left corner to the near-left
-  const [fl] = [CORNERS[0]];
+  const fl = CORNERS[0];
   s = (x - fl[0]) / (nl[0] - fl[0]);
   if (s >= 0 && s <= 1) {
     const top = fl[1] + s * (nl[1] - fl[1]);
@@ -377,9 +378,9 @@ const FLASK_BOX = { x: 40, y: 92, w: 484, h: 210 };
 
 // ——— the crucible, the stream, the splash ———
 
-/** The crucible: a bucket of refractory-lined iron tipped forward on its bail, its mouth to the lower left. Its axis
- *  (from the mouth's centre up into its body), radius and length. */
+/** The crucible: a bucket of refractory-lined iron tipped forward on its bail, its mouth to the lower left. */
 const MOUTH: Pt = [LAND_AT[0] + 30, 70];
+/** Its axis (from the mouth's centre up into its body), radius and length. */
 const AX: Pt = (() => {
   const a = -0.5;
   return [Math.cos(a), Math.sin(a)];
@@ -728,16 +729,17 @@ function foundry(ctx: Ctx): void {
 
 function world(ctx: Ctx): void {
   foundry(ctx);
-  inGroup(ctx, () => {
-    L.pool(ctx, 300, 262, 300, 50, 0.3);
-    // the flask's seat on the floor: a hard dark contact under its near and left sides
-    L.contact(ctx, 300, 297, 250, 9, 1);
-    L.contact(ctx, 80, 270, 30, 40, 0.9);
-  });
+  // drawn in card units (the light is), the group's points and sizes taken onto the card
+  const k = GROUP_K;
+  const at = (x: number, y: number): Pt => toCard([x, y]);
+  L.pool(ctx, ...at(300, 262), 300 * k, 50 * k, 0.3);
+  // the flask's seat on the floor: a hard dark contact under its near and left sides
+  L.contact(ctx, ...at(300, 297), 250 * k, 9 * k, 1);
+  L.contact(ctx, ...at(80, 270), 30 * k, 40 * k, 0.9);
 }
 
 /** The flask's silhouette inked, and its lugs. */
-function lugs(ctx: Ctx): void {
+function flaskEdge(ctx: Ctx): void {
   const [fl, fr, nr, nl] = CORNERS;
   ctx.save();
   ctx.strokeStyle = INK;
@@ -773,7 +775,7 @@ export const HEAVY_CARD: CardSceneSpec = {
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
     { id: 'flask', box: boxOnCard(FLASK_BOX), draw: (ctx) => inGroup(ctx, () => pixels(ctx, FLASK_BOX, flaskPx, 2)) },
-    { id: 'lugs', draw: (ctx) => inGroup(ctx, () => lugs(ctx)) },
+    { id: 'flask-edge', draw: (ctx) => inGroup(ctx, () => flaskEdge(ctx)) },
     { id: 'flames', draw: (ctx) => inGroup(ctx, () => flames(ctx)) },
     { id: 'heat', draw: (ctx) => inGroup(ctx, () => heat(ctx)) },
     { id: 'crucible', box: boxOnCard(CRUCIBLE_BOX), draw: (ctx) => inGroup(ctx, () => pixels(ctx, CRUCIBLE_BOX, cruciblePx, 2)) },

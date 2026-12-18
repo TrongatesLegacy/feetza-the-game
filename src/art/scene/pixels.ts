@@ -1,25 +1,25 @@
-// Painting a card pixel by pixel (Common batch 1, 2026-12-18): what the Rares that passed (Gold Fever, Pizza Drone's
-// heirs) each copied into their own file, gathered once. A card describes a material as a function of a point (its
+// Painting a card pixel by pixel (written in Common batch 1, shipped in batch 2 with Critical Crust and Heavy Hand,
+// 2026-12-18): what the Rares that passed (Gold Fever, Pizza Drone's heirs) each copied into their own file, gathered once. A card describes a material as a function of a point (its
 // colour lit by its light, its alpha) and `pixels()` runs it over a box at the canvas's own resolution, so the result is
 // as crisp at the prebuild's scale as at 1 texel a unit.
 //
 //   pixels(ctx, box, (x, y, out) => { …; put(out, rgb, alpha) }, ss)   paint a box (ss × ss samples a pixel for fine edges)
 //   hash, vnoise, fbm                                                  noise (value noise and its octaves, 0…1)
 //   sat, smooth                                                        clamp to 0…1, smoothstep
-//   hex, lerp3, mul3, add3, tint3, norm3, dot3                         colours (0…255) and vectors
-//   tone, put                                                          a soft shoulder for hot values, and the output
+//   hex, lerp3, mul3, add3                                             colours (0…255)
+//   put                                                                the output (hot values rolled off to white)
 //   catmull                                                            a smooth path through points
 //   homography(from, to)                                               a plane in perspective: four corners to four
 //                                                                      (and back with its inverse), for a surface
 //                                                                      painted in its own coordinates
-//   nearest(path, S, x, y)                                             the nearest point on a polyline: along, across
+//   lengths(path), nearest(path, S, x, y)                              a polyline's running lengths, and its nearest
+//                                                                      point: along, across, the tangent there
 //
 // Everything runs at paint time only (a still's layer or a sprite's bake): nothing here costs a frame.
 
 import { type Ctx, makeCanvas } from '../util';
 
 export type RGB = [number, number, number];
-export type V3 = [number, number, number];
 export type Pt = [number, number];
 
 /** A hash of two integers, 0…1. */
@@ -70,16 +70,9 @@ export const hex = (h: string): RGB => {
 export const lerp3 = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export const mul3 = (a: RGB, k: number): RGB => [a[0] * k, a[1] * k, a[2] * k];
 export const add3 = (a: RGB, b: RGB, k = 1): RGB => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-/** Each channel of a times b's (0…255 as 0…1): a colour lit by a light. */
-export const tint3 = (a: RGB, b: RGB, k = 1): RGB => [(a[0] * b[0] * k) / 255, (a[1] * b[1] * k) / 255, (a[2] * b[2] * k) / 255];
-export function norm3(v: V3): V3 {
-  const l = Math.hypot(v[0], v[1], v[2]) || 1;
-  return [v[0] / l, v[1] / l, v[2] / l];
-}
-export const dot3 = (a: readonly number[], b: readonly number[]): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** A soft shoulder for bright values (a hot light rolls off to white rather than clipping). */
-export const tone = (v: number): number => (v < 170 ? v : 255 - 85 * Math.exp(-(v - 170) / 85));
+const tone = (v: number): number => (v < 170 ? v : 255 - 85 * Math.exp(-(v - 170) / 85));
 /** Write a colour (toned) and an alpha (0…1) to a pixel's out. */
 export const put = (o: Float32Array, c: RGB, a = 1): void => {
   o[0] = tone(c[0]);

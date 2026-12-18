@@ -33,8 +33,7 @@ const INK = '#120a08';
 
 // ——— the board ———
 
-/** The board's centre and its rings' radii (the board's own units: drawn scaled by BOARD_K round C): the bull, the
- *  outer bull, the treble ring, the double ring, the crust, the number ring's outer edge. */
+/** The board's centre on the card. */
 const C: Pt = [282, 150];
 /** The board's scale on the card: about 80% of the clear band's height, so the list strip shows it whole. */
 const BOARD_K = 0.72;
@@ -49,6 +48,8 @@ function onBoard(ctx: Ctx, draw: () => void): void {
 }
 /** A point of the board (its own units) on the card. */
 const onCard = (p: Pt): Pt => [C[0] + (p[0] - C[0]) * BOARD_K, C[1] + (p[1] - C[1]) * BOARD_K];
+/** The rings' radii (the board's own units: drawn scaled by BOARD_K round C): the bull, the outer bull, the treble ring,
+ *  the double ring, the crust, the number ring's outer edge. */
 const R_BULL = 9.5;
 const R_OBULL = 17;
 const R_T0 = 60;
@@ -228,15 +229,15 @@ function dartShadow(ctx: Ctx, d: (typeof DARTS)[number]): void {
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
   ctx.lineCap = 'round';
-  for (const [w, a, blur] of [
-    [9, 0.25, 0],
-    [4, 0.45, 0],
+  for (const [w, a] of [
+    [9, 0.25],
+    [4, 0.45],
   ] as const) {
     ctx.strokeStyle = rgba('#2a1010', a);
     ctx.lineWidth = w;
     ctx.beginPath();
     ctx.moveTo(px, py);
-    ctx.lineTo(px + ux * d.len * 0.7 + blur, py + uy * d.len * 0.15 + d.len * 0.5);
+    ctx.lineTo(px + ux * d.len * 0.7, py + uy * d.len * 0.15 + d.len * 0.5);
     ctx.stroke();
   }
   // the flight's shadow
@@ -547,7 +548,6 @@ function hit(ctx: Ctx): void {
     ctx.stroke();
   }
 }
-
 
 export const CRIT_CARD: CardSceneSpec = {
   id: 'crit',
