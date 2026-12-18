@@ -13,7 +13,7 @@ import { cardCache } from '../../art/scene/cardCache';
 import { frost } from '../../art/scene/fx';
 import { type R, glowFast, groundShadow, solid } from '../../art/scene/kit';
 import { type FootLight, drawLitFoot, litFoot } from '../../art/scene/litFoot';
-import { RARE_BUDGET, bump, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, bump, rareLive, rise } from '../../art/scene/rare';
 import { skyFill, stars } from '../../art/scene/sky';
 import { pose } from '../../art/style/kit';
 import { type Ctx, rgba, rng } from '../../art/util';
@@ -347,7 +347,8 @@ registerCardScene(
           if (u < 0 || !f) return;
           // the ferns race out (fast, then slowing), hold a moment glittering, then melt back
           const g = Math.min(1, (u / 0.45) ** 0.6);
-          const a = u < 0.6 ? 1 : Math.max(0, 1 - (u - 0.6) / 0.4);
+          // (and in over the beat's first 0.1 s: the glints at the toes don't pop on)
+          const a = (u < 0.6 ? 1 : Math.max(0, 1 - (u - 0.6) / 0.4)) * rise(u, 0.1 / 2.2);
           ctx.save();
           // (on the panes, behind the bars)
           ctx.beginPath();
