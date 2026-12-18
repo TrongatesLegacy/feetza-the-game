@@ -16,7 +16,7 @@
 // toss's swoosh; the five pizzas, lowest first; the crumbs and basil flicked off them. All still (a Common has no
 // motion: the shop's pop on buy is shared code).
 //
-// Scale: the pan's rim is about 330 across (over half the frame), centred under the stack; the pan and the stack stand
+// Scale: the pan's rim is about 300 across (over half the frame), centred under the stack; the pan and the stack stand
 // about 80% of the clear band's height.
 
 import { type CardSceneSpec } from '../../art/scene/card';
@@ -80,7 +80,6 @@ function proj(p: V3): Pt {
   const d = CAM_D + p[1] * CP - p[2] * SP;
   return [CX + (K * p[0]) / d, CY - (K * (p[1] * SP + p[2] * CP)) / d];
 }
-const projP = (p: V3): Pt => proj(toWorld(p));
 /** The camera, and its ray through a point of the card (the world's units). */
 const EYE: V3 = [0, -CAM_D * CP, CAM_D * SP];
 function ray(sx: number, sy: number): V3 {
@@ -90,7 +89,7 @@ function ray(sx: number, sy: number): V3 {
 }
 
 /** The handle: from the pan's left side out of the frame, low to high (pan units), its radius. */
-const HA: V3 = [-1.0, -0.05, PD * 0.72];
+const HA: V3 = [-1.04, -0.05, PD * 0.72];
 const HB_: V3 = [-3.6, -0.55, PD + 0.62];
 const HR = 0.15;
 
@@ -107,18 +106,19 @@ function seg3(p: V3, a: V3, b: V3): number {
   return Math.hypot(p[0] - a[0] - e[0] * t, p[1] - a[1] - e[1] * t, p[2] - a[2] - e[2] * t);
 }
 
-/** The pan's parts' distances at a point (pan units): the wall, the floor, the rim, the handle (a tapering bar), the
- *  rivets. */
+/** The handle's two rivets, on the copper wall's outside either side of its root (pan units). */
 const RIVETS: V3[] = [
-  [-1.02, -0.2, PD * 0.62],
-  [-1.04, 0.12, PD * 0.62],
+  [-0.928, -0.2, PD * 0.66],
+  [-0.942, 0.12, PD * 0.66],
 ];
+/** The pan's parts' distances at a point (pan units): the wall, the floor, the rim, the handle (a round bar, thicker
+ *  towards its end), the rivets. */
 function parts(p: V3): [number, number, number, number, number] {
   const q = Math.hypot(p[0], p[1]);
   const wall = seg2(q, p[2], PB, 0, 1, PD) - TH / 2;
   const floor = seg2(q, p[2], 0, 0, PB, 0) - TH / 2;
   const rim = Math.hypot(q - 1 - RR * 0.35, p[2] - PD) - RR;
-  // the handle: a flattened bar, thicker towards its end
+  // the handle: a round bar, thicker towards its end
   const hs = seg3(p, HA, HB_);
   const handle = hs - HR * (0.85 + 0.35 * Math.min(1, Math.max(0, (-p[0] - 1) / 2.6)));
   let riv = 9;
@@ -199,7 +199,7 @@ function env(r: V3, rough: number, flame = 1): RGB {
   return c;
 }
 
-/** The flame's own light on a point (pan units in, world out): from the nearest part of the ring below. */
+/** The flame's own light on a point (world units): from the nearest part of the ring below. */
 function flameOn(pw: V3, n: V3): number {
   const a = Math.atan2(pw[1] - RING_C[1], pw[0] - RING_C[0]);
   const rp: V3 = [RING_C[0] + Math.cos(a) * RING_R, RING_C[1] + Math.sin(a) * RING_R, RING_Z + 0.12];
@@ -421,12 +421,13 @@ function tongue(ctx: Ctx, x: number, y: number, w: number, h: number, lean: numb
 }
 
 
-/** Crumbs, a basil leaf and a pepperoni slice flicked off the top of the toss, each crisp with an ink edge. */
+/** Crumbs, a basil leaf and a pepperoni slice flicked off the top of the toss (clear of the top pizza, to its right),
+ *  each crisp with an ink edge. */
 function flecks(ctx: Ctx): void {
   ctx.save();
   for (let i = 0; i < 8; i++) {
-    const x = 372 + 70 * hash(i, 1);
-    const y = 40 + 70 * hash(i, 2);
+    const x = 462 + 46 * hash(i, 1);
+    const y = 34 + 72 * hash(i, 2);
     const sz = 2 + 2.5 * hash(i, 3);
     ctx.fillStyle = ['#e8b060', '#f4e0a0', '#c06a2a'][i % 3];
     ctx.strokeStyle = INK;
@@ -442,7 +443,7 @@ function flecks(ctx: Ctx): void {
   }
   // a basil leaf
   ctx.save();
-  ctx.translate(436, 118);
+  ctx.translate(472, 118);
   ctx.rotate(0.7);
   ctx.fillStyle = '#2e8a30';
   ctx.beginPath();
@@ -458,10 +459,10 @@ function flecks(ctx: Ctx): void {
   ctx.lineTo(7, 0);
   ctx.stroke();
   ctx.restore();
-  // a slice of pepperoni, turning
+  // a slice of pepperoni, tumbling
   ctx.fillStyle = '#b8281a';
   ctx.beginPath();
-  ctx.ellipse(424, 36, 7, 3.4, -0.4, 0, TAU);
+  ctx.ellipse(462, 34, 7, 3.4, -0.4, 0, TAU);
   ctx.fill();
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1;
@@ -494,7 +495,7 @@ function flames(ctx: Ctx, front: boolean): void {
 /** The burner's cast-iron cap and the grate's arms under the flames (dark, their edges lit blue). */
 function burner(ctx: Ctx): void {
   const [bx, by] = RING_CARD;
-  const [rx] = [proj([RING_C[0] + RING_R, 0, RING_Z])[0] - bx];
+  const rx = proj([RING_C[0] + RING_R, 0, RING_Z])[0] - bx;
   const ry = rx * 0.4;
   ctx.save();
   ctx.fillStyle = rgba('#000000', 0.8);
@@ -674,6 +675,8 @@ function rail(ctx: Ctx): void {
   ctx.lineTo(228, 21.5);
   ctx.stroke();
   ctx.fillStyle = '#10141f';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.6;
   for (const bx of [30, 210]) {
     ctx.fillRect(bx - 3, 0, 6, 17);
     ctx.strokeRect(bx - 3, 0, 6, 17);
@@ -791,14 +794,6 @@ function pan(ctx: Ctx): void {
   flames(ctx, true);
 }
 
-/** The flecks were laid out round the old stack: moved with it (its top was at 354, 60 in the group). */
-function flecksAt(ctx: Ctx): void {
-  ctx.save();
-  ctx.translate(36, 0);
-  flecks(ctx);
-  ctx.restore();
-}
-
 export const COMBO_CARD: CardSceneSpec = {
   id: 'combo',
   frame: 'window',
@@ -810,12 +805,10 @@ export const COMBO_CARD: CardSceneSpec = {
     { id: 'pan', draw: (ctx) => pan(ctx) },
     { id: 'swoosh', draw: (ctx) => swoosh(ctx) },
     { id: 'stack', draw: (ctx) => stack(ctx) },
-    { id: 'flecks', draw: (ctx) => flecksAt(ctx) },
+    { id: 'flecks', draw: (ctx) => flecks(ctx) },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.2, cool: 0.3, sat: 0.12 }),
   shade: L.shade({ w: W, h: H }, 0.5, 0.4),
 };
 
 registerCardScene(COMBO_CARD);
-
-void projP;
