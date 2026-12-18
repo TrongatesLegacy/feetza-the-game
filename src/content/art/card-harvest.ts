@@ -970,26 +970,39 @@ const FLAKES: [number, number, number, number][] = [
   [SM.x + 98, 246, 8, 2.1],
   [SM.x + 22, 290, 8, 2.8],
 ];
-function flakeAt(ctx: Ctx, x: number, y: number, s: number, rot: number): void {
+/** A flake's lit colour where it lies at rest (the slice's light on it), worked out once. */
+const FLAKE_LIT = FLAKES.map(([x, y]) => `rgb(${lerp3(hex('#8a5a2a'), hex('#ffe0a0'), keyFall(x, y, 20)).map(Math.round).join(',')})`);
+/** A flake's outline, a unit across (scaled to each flake). */
+function unitFlake(): Path2D {
+  const p = new Path2D();
+  p.moveTo(-1, -0.3);
+  p.lineTo(-0.2, -0.7);
+  p.lineTo(0.4, -0.5);
+  p.lineTo(1, 0.1);
+  p.lineTo(0.3, 0.6);
+  p.lineTo(-0.6, 0.5);
+  p.closePath();
+  return p;
+}
+/** Flake i at (x, y), turned rot: in the still shaded from its lit edge to dark; in the beat (given the outline made once
+ *  at go-live, `live`) one flat lit fill, so a frame makes no gradient or path. */
+function flakeAt(ctx: Ctx, i: number, x: number, y: number, rot: number, live: Path2D | null = null): void {
+  const s = FLAKES[i][2];
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
-  const p = new Path2D();
-  p.moveTo(-s, -s * 0.3);
-  p.lineTo(-s * 0.2, -s * 0.7);
-  p.lineTo(s * 0.4, -s * 0.5);
-  p.lineTo(s, s * 0.1);
-  p.lineTo(s * 0.3, s * 0.6);
-  p.lineTo(-s * 0.6, s * 0.5);
-  p.closePath();
-  const k = keyFall(x, y, 20);
-  const g = ctx.createLinearGradient(-s, -s, s, s);
-  g.addColorStop(0, `rgb(${lerp3(hex('#8a5a2a'), hex('#ffe0a0'), k).map(Math.round).join(',')})`);
-  g.addColorStop(1, '#4a2410');
-  ctx.fillStyle = g;
+  ctx.scale(s, s);
+  if (live) ctx.fillStyle = FLAKE_LIT[i];
+  else {
+    const g = ctx.createLinearGradient(-1, -1, 1, 1);
+    g.addColorStop(0, FLAKE_LIT[i]);
+    g.addColorStop(1, '#4a2410');
+    ctx.fillStyle = g;
+  }
+  const p = live ?? unitFlake();
   ctx.fill(p);
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 0.9;
+  ctx.lineWidth = 0.9 / s;
   ctx.stroke(p);
   ctx.restore();
 }
@@ -1114,7 +1127,8 @@ function slice(ctx: Ctx): void {
   }
 }
 
-const SLICE_BOX = { x: 150, y: 80, w: 150, h: 190 };
+/** The slice's box: room above its tip for the spring's overshoot (it scales up to about 1.08 about its foot). */
+const SLICE_BOX = { x: 150, y: 60, w: 150, h: 210 };
 
 // ——— the steam ———
 
@@ -1244,7 +1258,7 @@ function world(ctx: Ctx): void {
   for (const p of CLUTCH) disc(ctx, p);
   disc(ctx, SM, true);
   nest(ctx, true, 12);
-  for (const [x, y, s, r] of FLAKES) flakeAt(ctx, x, y, s, r);
+  for (const [i, [x, y, , r]] of FLAKES.entries()) flakeAt(ctx, i, x, y, r);
   L.pool(ctx, SM.x, SM.y + 8, 130, 34, 0.4);
   // the slice's halo, in the world (a glow baked into the slice's sprite would be clipped by its box)
   ctx.save();
@@ -1287,6 +1301,7 @@ registerCardScene(
       const pf = k.sprite('puff');
       sl.pivot = [SL.bx, SL.by + 4];
       pf.pivot = [SL.bx - 24, 232];
+      const flake = unitFlake();
       return {
         beat(u) {
           // down into the crack, then up with a spring and a wobble
@@ -1312,14 +1327,13 @@ registerCardScene(
           // flakes of crust flung off the crack like shell
           const cq = q / 0.45;
           if (cq < 1) {
-            for (const [i, [fx, fy, s, r]] of FLAKES.entries()) {
-              const ax = fx - SM.x;
-              const h = bump(cq, 0.4);
-              ctx.save();
-              ctx.globalAlpha = 1 - smooth(0.7, 1, cq);
-              flakeAt(ctx, SM.x + ax * cq, SM.y + (fy - SM.y) * cq - 30 * h * (1 + i * 0.2), s, r + cq * 5);
-              ctx.restore();
+            const h = bump(cq, 0.4);
+            const a0 = ctx.globalAlpha;
+            ctx.globalAlpha = a0 * (1 - smooth(0.7, 1, cq));
+            for (const [i, [fx, fy, , r]] of FLAKES.entries()) {
+              flakeAt(ctx, i, SM.x + (fx - SM.x) * cq, SM.y + (fy - SM.y) * cq - 30 * h * (1 + i * 0.2), r + cq * 5, flake);
             }
+            ctx.globalAlpha = a0;
           }
         },
       };
