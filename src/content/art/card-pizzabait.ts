@@ -19,7 +19,7 @@ import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLitFoot, litFoot, terminatorOn } from '../../art/scene/litFoot';
 import { softly } from '../../art/scene/paint';
-import { RARE_BUDGET, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, flash, rareLive, rise, spring } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
@@ -957,7 +957,8 @@ registerCardScene(
           for (let i = 0; i < 2; i++) {
             const r = (u - i * 0.3) / 0.7;
             if (r <= 0 || r >= 1) continue;
-            ctx.globalAlpha = 0.6 * (1 - r);
+            // (each in over 0.1 s)
+            ctx.globalAlpha = 0.6 * (1 - r) * rise(r, 0.06);
             ctx.beginPath();
             ctx.ellipse(RING.x, RING.y + 2, RING.rx * (1.2 + r * 1.6), RING.ry * (1.2 + r * 1.6), 0, 0, TAU);
             ctx.stroke();
