@@ -13,7 +13,7 @@ import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../ar
 import { type R, glowFast, groundShadow, solid } from '../../art/scene/kit';
 import { shaft } from '../../art/scene/light';
 import { type FootLight, drawLitFoot, litFoot } from '../../art/scene/litFoot';
-import { RARE_BUDGET, bump, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, bump, rareLive, rise } from '../../art/scene/rare';
 import { cloud, skyFill } from '../../art/scene/sky';
 import { coin, twinkle } from '../../art/scene/treasure';
 import { STANCES } from '../../art/style/figure';
@@ -357,7 +357,9 @@ registerCardScene(
           // the plop: a bright ring spreading on the surface, a burst of bubbles under it
           const ring = Math.min(1, u / 0.55);
           const fa = bump(u, 0.08);
-          ctx.strokeStyle = rgba('#f0fffa', 0.8 * (1 - ring));
+          // (the ring and the bubbles in over the beat's first 0.1 s)
+          const on = rise(u, 0.1 / 2.3);
+          ctx.strokeStyle = rgba('#f0fffa', 0.8 * (1 - ring) * on);
           ctx.lineWidth = 2.4 * (1 - ring) + 0.6;
           for (let k = 0; k < 2; k++) {
             ctx.beginPath();
@@ -373,7 +375,7 @@ registerCardScene(
           const s = 15 + v * 4;
           const turn = 0.6 + Math.sin(v * 14) * 0.6;
           // its trail of bubbles back up to the plop, fading as it goes
-          const ta = Math.min(1, (1 - u) * 2.4);
+          const ta = Math.min(1, (1 - u) * 2.4) * on;
           bubbles(ctx, cx, cy - s, Math.max(DROP.y + 6, cy - 90), 7, 2.6, ta, u * 6);
           // the burst of bubbles at the plop, rising and thinning
           for (let i = 0; i < 9; i++) {
@@ -381,7 +383,7 @@ registerCardScene(
             const rr = 6 + u * 28 * (0.4 + (i % 3) * 0.3);
             const bx = DROP.x + Math.cos(a) * rr * 1.4;
             const by = DROP.y + 10 + Math.abs(Math.sin(a)) * rr - u * 18;
-            ctx.strokeStyle = rgba('#f0fffa', 0.8 * (1 - u));
+            ctx.strokeStyle = rgba('#f0fffa', 0.8 * (1 - u) * on);
             ctx.lineWidth = 1;
             ctx.beginPath();
             ctx.arc(bx, by, 2 + (i % 3), 0, Math.PI * 2);
