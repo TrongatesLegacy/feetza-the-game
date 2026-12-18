@@ -245,7 +245,7 @@ function far(ctx: Ctx): void {
   pennant(ctx, 251, 22, 26, 7, '#d83a3a', '#a82030', 1.4, 1);
   pennant(ctx, 521, 26, 22, 6, '#e8c040', '#c89020', 2.2, 1);
   // the haze over the far stone
-  ctx.fillStyle = rgba('#d8dcef', 0.22);
+  ctx.fillStyle = rgba('#d8dcef', 0.12);
   ctx.fillRect(0, 20, W, 120);
   // the stands: a long timber gallery under striped canopies, the cloth bright in the sun
   const canopies: [number, number, string, string][] = [[-10, 120, '#c8303a', '#f4ece0'], [110, 108, '#2a4aa0', '#f0c848'], [218, 130, '#c8303a', '#f4ece0'], [348, 104, '#2a7a4a', '#f4ece0'], [452, 120, '#2a4aa0', '#f0c848']];
@@ -799,7 +799,7 @@ function seams(ctx: Ctx): void {
 
 /** Where the knight stands in the picture (its crust's contact on the pillar) and its scale (the knight is drawn at
  *  its own size round PZ, then scaled into place). */
-const KN = { x: 286, y: 240, s: 0.92 };
+const KN = { x: 286, y: 248, s: 0.92 };
 /** A point of the knight's own drawing in the picture. */
 const kn = (x: number, y: number): [number, number] => [KN.x + (x - PZ.x) * KN.s, KN.y + (y - GROUND) * KN.s];
 /** The crater: a round bowl punched into the sand (seen low, an ellipse), its middle, radii, depth. */
@@ -889,7 +889,7 @@ function cracks(ctx: Ctx): void {
       pts.push([x, y]);
     }
     for (const [col, w, dy] of [['#fff0c8', 1.8, 1.2], ['#2a1828', 2.6, 0]] as const) {
-      ctx.strokeStyle = rgba(col, 0.8);
+      ctx.strokeStyle = rgba(col, col === '#2a1828' ? 0.95 : 0.8);
       ctx.lineWidth = w;
       ctx.beginPath();
       pts.forEach(([px, py], k) => (k ? ctx.lineTo(px, py + dy) : ctx.moveTo(px, py + dy)));
@@ -1048,12 +1048,12 @@ function bubble(ctx: Ctx, a = 1): void {
   ctx.beginPath();
   ctx.ellipse(cx, cy, rx, ry, 0, Math.PI * 0.94, Math.PI * 2.06);
   ctx.stroke();
-  ctx.lineWidth = 2.6;
-  ctx.strokeStyle = rgba('#ffcc50', 0.95 * a);
+  ctx.lineWidth = 3.4;
+  ctx.strokeStyle = rgba('#ffd860', a);
   ctx.stroke();
   const fill = ctx.createRadialGradient(cx, cy, rx * 0.5, cx, cy, rx);
   fill.addColorStop(0, rgba('#ffc040', 0));
-  fill.addColorStop(1, rgba('#ffb030', 0.24 * a));
+  fill.addColorStop(1, rgba('#ffb030', 0.3 * a));
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.ellipse(cx, cy, rx, ry, 0, Math.PI, TAU);
@@ -1184,7 +1184,18 @@ function world(ctx: Ctx): void {
   pixels(ctx, { x: KN.x - PIL.rx - 2, y: KN.y - PIL.ry - 4, w: PIL.rx * 2 + 4, h: CR.y + 40 - KN.y + PIL.ry }, pillarPx);
   // the pillar's foot: a dark gap and loose sand where it meets the floor
   L.contact(ctx, KN.x, CR.y + 22, PIL.rx * 0.95, 4, 1);
-  L.surround(ctx, 0.78);
+  // the sun catching the rim's crest on the right, where it faces the light
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const [w, al] of [[5, 0.25], [2, 0.7]] as const) {
+    ctx.lineWidth = w;
+    ctx.strokeStyle = rgba('#fff0c8', al);
+    ctx.beginPath();
+    ctx.ellipse(CR.x, CR.y, CR.rx * 1.01, CR.ry * 1.01, 0, -Math.PI * 0.42, -Math.PI * 0.06);
+    ctx.stroke();
+  }
+  ctx.restore();
+  L.surround(ctx, 0.9);
   bentPole(ctx);
   planks(ctx);
   knight(ctx);
@@ -1192,22 +1203,22 @@ function world(ctx: Ctx): void {
   clods(ctx);
 }
 
-const SPARK_BOX = { x: 150, y: 0, w: 276, h: 176 };
+const SPARK_BOX = { x: 150, y: 0, w: 276, h: 184 };
 
 export const CRUSTARMOUR_CARD: CardSceneSpec = {
   id: 'crustarmour',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 286, y: 158, r: 118 },
+  focus: { x: 286, y: 166, r: 118 },
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
-    { id: 'bubble', box: { x: 136, y: 6, w: 300, h: 180 }, draw: (ctx) => bubble(ctx) },
+    { id: 'bubble', box: { x: 136, y: 10, w: 300, h: 184 }, draw: (ctx) => bubble(ctx) },
     { id: 'sparks', motion: 'sprite', box: SPARK_BOX, draw: (ctx) => sparks(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.3, cool: 0.32, sat: 0.12 }),
-  shade: L.shade({ w: W, h: H }, 0.58, 0.36),
+  shade: L.shade({ w: W, h: H }, 0.7, 0.42),
 };
 
 registerCardScene(
