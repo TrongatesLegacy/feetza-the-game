@@ -108,9 +108,16 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 type RGB = [number, number, number];
+/** A hex colour as RGB, parsed once per colour (the painters call it per pixel; the arrays are shared, never changed). */
+const HEX = new Map<string, RGB>();
 const hex = (h: string): RGB => {
-  const n = parseInt(h.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  let c = HEX.get(h);
+  if (!c) {
+    const n = parseInt(h.slice(1), 16);
+    c = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    HEX.set(h, c);
+  }
+  return c;
 };
 const lerp3 = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const norm3 = (v: [number, number, number]): [number, number, number] => {
@@ -214,7 +221,7 @@ function yardPx(x: number, y: number, o: Float32Array): void {
     tower(y, tw, towerBase, o);
     return;
   }
-  if (y < WALL_TOP || (y < WALL_TOP + 0.5 && false)) {
+  if (y < WALL_TOP) {
     // a merlon?
     const m = (((x - SUN.x - 7) % CREN) + CREN) % CREN;
     if (y > WALL_TOP - MERLON && m < CREN - 13) {
@@ -303,8 +310,8 @@ function tower(y: number, tw: number, base: number, o: Float32Array): void {
   c = c.map((v) => v * (1 + 0.12 * pillow)) as RGB;
   c = lerp3(c, hex('#1a2030'), joint * 0.75);
   // the cylinder: lit by the cold sky from the front left, falling off to the right; the sun's warm rim on its limb
-  const sky = 0.42 + 0.38 * Math.max(0, nz * 0.8 - wc * 0.4);
-  c = c.map((v) => v * sky) as RGB;
+  const skyK = 0.42 + 0.38 * Math.max(0, nz * 0.8 - wc * 0.4);
+  c = c.map((v) => v * skyK) as RGB;
   const rim = smooth(0.8, 0.985, wc) * (1 - joint * 0.5);
   c = lerp3(c, hex('#ffcf90'), rim * 0.85);
   c = lerp3(c, hex('#8a6a5a'), smooth(0.4, 0.8, wc) * 0.25);
@@ -377,7 +384,7 @@ function setts(x: number, y: number, o: Float32Array): void {
 // ——— the block ———
 
 /** The oak block pixel by pixel: its front face (long grain, checks, two iron straps, in the cold shade), its top (lit
- *  gold by the low sun grazing it, old cuts across it), its left end (end grain, rings), the neck notch scooped across
+ *  gold by the low sun grazing it, old cuts across it), its right end (end grain, rings, radial checks), the neck notch scooped across
  *  the top at the front edge; worn rounded arrises catching the light; an ink line round it. */
 function blockPx(x: number, y: number, o: Float32Array): void {
   const { x0, x1, y0, y1 } = BF;
@@ -519,7 +526,6 @@ function blockPx(x: number, y: number, o: Float32Array): void {
   const inkTop = face === 'top' ? Math.max(1 - smooth(0.6, 1.3, x1 + s * BKX - x), 1 - smooth(0.04, 0.07, 1 - s)) : 0;
   const inkEnd = face === 'end' ? Math.max(1 - smooth(0.6, 1.3, x1 + BKX - x), 1 - smooth(0.6, 1.3, y1 - (x - x1) / BKX * BKY - y)) : 0;
   c = lerp3(c, hex(INK), Math.max(inkFront, inkTop, inkEnd) * 0.85);
-  // the face edges: a soft line where the end meets the front and the top
   put(o, c);
 }
 
@@ -670,7 +676,7 @@ function headPx(x: number, y: number, o: Float32Array): void {
   const facing = sat(nx * SUN_L[0] + ny * SUN_L[1]);
   const rimW = 1 - smooth(0.2, 2.2, -d);
   const rimK = rimW * facing * (0.7 + 0.5 * smooth(0, 50, q));
-  c = lerp3(c, hex('#ffe8bc'), Math.min(1, rimK * 1.1));
+  c = lerp3(c, hex('#ffe8bc'), Math.min(1, rimK * 1.3));
   // the ink line round it (none on the edge, where it burns)
   c = lerp3(c, hex(INK), (1 - smooth(0.2, 1.1, -d)) * (1 - Math.min(1, rimK)) * (1 - smooth(3, 1, ed)) * 0.95);
   put(o, c, a);
@@ -925,9 +931,9 @@ function ravenPx(x: number, y: number, o: Float32Array): void {
   let G0 = 13 + 4 * inWing;
   let B0 = 18 + 6 * inWing;
   // the cold sky's sheen: blue-violet on what faces up and towards us, broad and soft
-  const sky = Math.max(0, -n[1] * 0.75 + n[2] * 0.35 - n[0] * 0.15);
+  const skyK = Math.max(0, -n[1] * 0.75 + n[2] * 0.35 - n[0] * 0.15);
   const irid = 0.5 + 0.5 * Math.sin(n[0] * 3 + n[1] * 4 + lx * 0.04);
-  const sk = sky * sky * (0.9 + 0.25 * fea);
+  const sk = skyK * skyK * (0.9 + 0.25 * fea);
   R0 += (26 + 16 * irid) * sk;
   G0 += (30 + 4 * irid) * sk;
   B0 += (62 + 14 * (1 - irid)) * sk;
@@ -955,7 +961,7 @@ function ravenPx(x: number, y: number, o: Float32Array): void {
   B0 *= 1 - 0.4 * under;
   // the sun's gold-white rim round the outline facing it
   const facing = sat(B.nx * SUN_R[0] + B.ny * SUN_R[1]);
-  const rim = (1 - smooth(0.2 / RS, 1.8 / RS, -B.d)) * smooth(0.25, 0.8, facing) * 1.3;
+  const rim = (1 - smooth(0.2 / RS, 2.2 / RS, -B.d)) * smooth(0.2, 0.8, facing) * 1.5;
   R0 += 255 * rim;
   G0 += 214 * rim;
   B0 += 150 * rim;
@@ -1125,7 +1131,7 @@ const FLICK_BOX = { x: COIN.x - 30, y: COIN.y - 30, w: 60, h: BEAK_TIP[1] - COIN
 /** The flick (the still's only: the beat throws the coin for real): a short arc of light from the beak up to the coin,
  *  spin ticks round it. */
 function flick(ctx: Ctx): void {
-  // the flick: a few dashes of a trail rising from the beak to the coin (fading back down), spin ticks round it
+  // (a still-only sprite with no blend is painted straight into the still, so 'lighter' adds onto the picture)
   ctx.save();
   ctx.lineCap = 'round';
   ctx.globalCompositeOperation = 'lighter';
@@ -1162,7 +1168,7 @@ function coinStill(ctx: Ctx): void {
   // its own warm glow against the cold wall
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  glowAt(ctx, COIN.x, COIN.y, 31, '#ffb850', 0.3);
+  glowAt(ctx, COIN.x, COIN.y, 33, '#ffb850', 0.42);
   ctx.restore();
   coin(ctx, COIN.x, COIN.y, COIN.r, { turn: 0.85, rot: -0.55, stamp: false, glint: 1 });
   // the sun's rim on its upper edge
@@ -1192,7 +1198,7 @@ function world(ctx: Ctx): void {
   // the sun's glow over the parapet and the yard's far haze, under the block and the axe
   L.bloom(ctx, 0.6, 70);
   pixels(ctx, { x: BF.x0 - 2, y: BF.y0 - BKY - 2, w: BF.x1 - BF.x0 + BKX + 4, h: BF.y1 - BF.y0 + BKY + 4 }, blockPx, 2);
-  pixels(ctx, { x: E[0] - 20, y: E[1] - HAFT_L * -HD[1] - 14, w: HAFT_L * HD[0] + 36, h: HAFT_L * -HD[1] + 32 }, haftPx, 2);
+  pixels(ctx, { x: E[0] - 26, y: E[1] - HAFT_L * -HD[1] - 14, w: HAFT_L * HD[0] + 42, h: HAFT_L * -HD[1] + 36 }, haftPx, 2);
   pixels(ctx, { x: E[0] - 20, y: E[1] - 30, w: 140, h: CUT_Y - E[1] + 32 }, headPx, 2);
   bite(ctx);
   legs(ctx);
@@ -1223,7 +1229,7 @@ export const HEADSMAN_CARD: CardSceneSpec = {
     { id: 'coin', motion: 'sprite', box: COIN_BOX, draw: (ctx) => coinStill(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
-  grade: L.grade({ w: W, h: H }, { warm: 0.14, cool: 0.32, sat: 0.08 }),
+  grade: L.grade({ w: W, h: H }, { warm: 0.18, cool: 0.3, sat: 0.08 }),
   shade: L.shade({ w: W, h: H }, 0.45, 0.45),
 };
 
@@ -1231,6 +1237,12 @@ export const HEADSMAN_CARD: CardSceneSpec = {
  *  spinning and glinting each time it turns face-on, and it rises back to where the still holds it as the bird
  *  settles. */
 const PECK = 0.34;
+/** The beak's tip at the peck (the bird tipped forward 0.09 about its perch), where the flash fires. */
+const PECK_TIP = ((a: number): [number, number] => {
+  const dx = BEAK_TIP[0] + 4 - PERCH[0];
+  const dy = BEAK_TIP[1] + 2 - PERCH[1];
+  return [PERCH[0] + dx * Math.cos(a) - dy * Math.sin(a), PERCH[1] + dx * Math.sin(a) + dy * Math.cos(a)];
+})(-0.09);
 /** How far the coin falls to the block before the peck, how high the peck throws it past its still place, and how many
  *  half-turns it spins. */
 const DROP = BEAK_TIP[1] - 4 - COIN.y;
@@ -1272,13 +1284,13 @@ registerCardScene(
           if (q < 0) return;
           const f = flash(q, 0.2);
           if (f > 0) {
-            glowFast(ctx, BEAK_TIP[0] + 4, BEAK_TIP[1] + 2, 30, '#ffc860', 0.75 * f);
-            glowFast(ctx, BEAK_TIP[0] + 4, BEAK_TIP[1] + 2, 9, '#fffbe8', 0.75 * f);
+            glowFast(ctx, PECK_TIP[0], PECK_TIP[1], 30, '#ffc860', 0.75 * f);
+            glowFast(ctx, PECK_TIP[0], PECK_TIP[1], 9, '#fffbe8', 0.75 * f);
           }
-          // the coin's glint each time it turns face-on to the sun
+          // the coin's glint each time it turns face-on to the sun: the still's star (baked in the coin) flaring
           const t = q / (1 - PECK);
           const g = Math.abs(Math.cos(t * Math.PI * SPINS * 0.5)) ** 10 * (1 - t) ** 0.6;
-          if (g > 0.03) twinkle(ctx, COIN.x + 4, COIN.y - 4 + coinY(u), 14 * g, g);
+          if (g > 0.03) twinkle(ctx, COIN.x + 7, COIN.y - 6 + coinY(u), 14 * g, g);
         },
       };
     },
