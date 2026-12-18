@@ -26,6 +26,10 @@ import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, smooth, vnois
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
+/** The colours the shading asks for, parsed once (`hex` parses its string on every call, and these run per sample). */
+const HEX: Record<string, RGB> = {};
+const hx = (h: string): RGB => (HEX[h] ??= hex(h));
+
 const W = 560;
 const H = 300;
 const TAU = Math.PI * 2;
@@ -86,9 +90,9 @@ function ray(sx: number, sy: number): V3 {
 
 /** The bulb, in the box's units: above the box, a little in front of it and to the left. */
 const BULB = toBox([-2.8, -1.7, 2.7]);
-const BULB_COL = hex('#eef6ff');
-const FILL_COL = hex('#2a3c70');
-const FOOD_FILL = hex('#6a4a3a');
+const BULB_COL = hx('#eef6ff');
+const FILL_COL = hx('#2a3c70');
+const FOOD_FILL = hx('#6a4a3a');
 
 /** The one light, on the card (just out of frame above the box). */
 const L = keyLight({ x: 190, y: -16, col: '#cfe4ff', reach: 430, dark: '#040914', fill: '#22305e', hot: '#ffffff', rimCol: '#eef7ff' });
@@ -225,32 +229,32 @@ function fernAt(u: number, v: number): number {
 function frostOver(c: RGB, u: number, v: number): RGB {
   const fern = fernAt(u, v);
   const h = rimeH(u, v);
-  if (fern > 0) c = lerp3(c, lerp3(hex('#9cb8d0'), hex('#e6f2fc'), fern), fern * 0.85);
+  if (fern > 0) c = lerp3(c, lerp3(hx('#9cb8d0'), hx('#e6f2fc'), fern), fern * 0.85);
   if (h > 0) {
     // the bead's slope towards the light: up and left on the lid
     const e = 0.012;
     const gx = (rimeH(u + e, v) - rimeH(u - e, v)) / (2 * e);
     const gy = (rimeH(u, v + e) - rimeH(u, v - e)) / (2 * e);
     const facing = Math.max(-1, Math.min(1, (-gx * -0.6 + gy * 0.8) * 0.06));
-    let r: RGB = lerp3(hex('#7fa6cc'), hex('#f4faff'), 0.55 + 0.45 * facing);
+    let r: RGB = lerp3(hx('#7fa6cc'), hx('#f4faff'), 0.55 + 0.45 * facing);
     // needles of ice across it
     const needle = smooth(0.62, 0.72, vnoise(u * 95 + v * 35, v * 95 - u * 35));
-    r = add3(r, hex('#ffffff'), needle * 0.25);
+    r = add3(r, hx('#ffffff'), needle * 0.25);
     r = mul3(r, 0.92 + 0.12 * h);
     const edge = smooth(0, 0.35, h);
     c = lerp3(c, r, edge);
     // a cold blue shadow just off its lower right edge (it stands off the cardboard)
   } else {
     const sh = Math.max(rimeH(u - 0.03, v + 0.04), rimeH(u - 0.055, v + 0.075) * 0.7);
-    if (sh > 0) c = lerp3(c, hex('#3a2a30'), 0.55 * smooth(0, 0.3, sh) + 0.15);
+    if (sh > 0) c = lerp3(c, hx('#3a2a30'), 0.55 * smooth(0, 0.3, sh) + 0.15);
   }
-  if ((h > 0.2 || fern > 0.5) && hash(Math.floor(u * 170), Math.floor(v * 170)) > 0.965) c = add3(c, hex('#ffffff'), 0.7);
+  if ((h > 0.2 || fern > 0.5) && hash(Math.floor(u * 170), Math.floor(v * 170)) > 0.965) c = add3(c, hx('#ffffff'), 0.7);
   // a few sparkles on the 4's crest: four-pointed glints
   for (const [su, sv, sr] of SPARKS) {
     const du = Math.abs(u - su);
     const dv = Math.abs(v - sv);
     const g = Math.max(smooth(sr, 0, du) * smooth(0.012, 0, dv), smooth(sr, 0, dv) * smooth(0.012, 0, du)) + smooth(0.03, 0, Math.hypot(du, dv));
-    if (g > 0) c = add3(c, hex('#ffffff'), Math.min(1, g) * 1.2);
+    if (g > 0) c = add3(c, hx('#ffffff'), Math.min(1, g) * 1.2);
   }
   return c;
 }
@@ -413,9 +417,9 @@ function shadowAt(p: V3): number {
 
 // ——— materials ———
 
-const KRAFT = hex('#cc8c4c');
-const KRAFT_IN = hex('#e0a868');
-const RIM = hex('#f2d6a6');
+const KRAFT = hx('#cc8c4c');
+const KRAFT_IN = hx('#e0a868');
+const RIM = hx('#f2d6a6');
 /** Where the food's glints come from (a direction in the box's units). */
 const GLINT = norm(toBox([-0.35, 0.45, 1]));
 /** The bulb's strength on the box. */
@@ -464,7 +468,7 @@ function shadeHit(h: Hit, d: V3): RGB {
       base = mul3(KRAFT_IN, 0.86 + 0.18 * fbm(h.u * 24, h.v * 24, 3));
       const g = fbm(h.u * 3.2 + 5, h.v * 3.2, 4);
       const grease = smooth(0.56, 0.6, g) * 0.55 + smooth(0.62, 0.64, fbm(h.u * 9, h.v * 9 + 3, 3)) * 0.3;
-      base = lerp3(base, hex('#8a5426'), grease);
+      base = lerp3(base, hx('#8a5426'), grease);
       if (hash(Math.floor(h.u * 90), Math.floor(h.v * 90)) > 0.985) base = mul3(base, 0.55);
       // crumbs of crust: golden flecks, each lit on its top and dark on its lower side
       {
@@ -477,7 +481,7 @@ function shadeHit(h: Hit, d: V3): RGB {
           const oy = cj + 0.3 + 0.4 * hash(ci + 7, cj);
           const rr = 0.12 + 0.12 * hash(ci + 1, cj + 1);
           const dd = Math.hypot(cu - ox, cv - oy) / rr;
-          if (dd < 1) base = (cv - oy) / rr > 0.2 ? hex('#fff0c8') : dd > 0.7 ? hex('#5a3010') : hex('#e0a050');
+          if (dd < 1) base = (cv - oy) / rr > 0.2 ? hx('#fff0c8') : dd > 0.7 ? hx('#5a3010') : hx('#e0a050');
           else if (dd < 1.6 && cv < oy) base = mul3(base, 0.7);
         }
       }
@@ -488,7 +492,7 @@ function shadeHit(h: Hit, d: V3): RGB {
       for (const [ox, oy] of [[0.025, 0], [-0.025, 0], [0, 0.025], [0, -0.025], [0.07, 0], [-0.07, 0], [0, 0.07], [0, -0.07]]) if (slice(h.u + ox, h.v + oy).h > 0) near++;
       base = mul3(base, 1 - near * 0.085);
       // the slice's warm bounce on the cardboard round it
-      if (near > 0 && near < 5) base = add3(base, hex('#ffb040'), 0.05 * near);
+      if (near > 0 && near < 5) base = add3(base, hx('#ffb040'), 0.05 * near);
       break;
     }
     case 7:
@@ -497,26 +501,26 @@ function shadeHit(h: Hit, d: V3): RGB {
       if (h.id === 8) {
         // a pepperoni: dark red, its cupped rim darker, a fat-shine in its middle
         const pd = pepDist(h.p[0], h.p[1]);
-        base = lerp3(hex('#c42a18'), hex('#5a0c08'), smooth(0.6, 1, pd));
+        base = lerp3(hx('#c42a18'), hx('#5a0c08'), smooth(0.6, 1, pd));
         base = mul3(base, 0.9 + 0.2 * fbm(h.p[0] * 50, h.p[1] * 50, 2));
         specK = 1.5;
         specPow = 70;
       } else if (m === 2) {
         // the crust: golden, browner on its top, flour dust
-        base = lerp3(hex('#f2b45a'), hex('#b8682a'), smooth(0.06, 0.16, h.p[2] - FL) * 0.75);
+        base = lerp3(hx('#f2b45a'), hx('#b8682a'), smooth(0.06, 0.16, h.p[2] - FL) * 0.75);
         base = mul3(base, 0.88 + 0.24 * fbm(h.p[0] * 40, h.p[1] * 40, 2));
         // blisters: dark spots baked on its top
-        base = lerp3(base, hex('#6a3412'), smooth(0.7, 0.78, fbm(h.p[0] * 26, h.p[1] * 26 + 4, 2)) * smooth(0.1, 0.15, h.p[2] - FL));
+        base = lerp3(base, hx('#6a3412'), smooth(0.7, 0.78, fbm(h.p[0] * 26, h.p[1] * 26 + 4, 2)) * smooth(0.1, 0.15, h.p[2] - FL));
         specK = 0.25;
         specPow = 18;
       } else if (m === 3) {
-        base = hex('#c8341c');
+        base = hx('#c8341c');
         specK = 0.6;
       } else {
         // the cheese: melted gold, orange oil pooling in it, a few browned spots
         const oil = fbm(h.p[0] * 11 + 2, h.p[1] * 11, 3);
-        base = lerp3(hex('#ffb92a'), hex('#e8741a'), smooth(0.42, 0.68, oil));
-        base = lerp3(base, hex('#b85a18'), smooth(0.72, 0.8, fbm(h.p[0] * 20, h.p[1] * 20 + 9, 2)) * 0.6);
+        base = lerp3(hx('#ffb92a'), hx('#e8741a'), smooth(0.42, 0.68, oil));
+        base = lerp3(base, hx('#b85a18'), smooth(0.72, 0.8, fbm(h.p[0] * 20, h.p[1] * 20 + 9, 2)) * 0.6);
         specK = 1;
         specPow = 55;
       }
@@ -530,10 +534,10 @@ function shadeHit(h: Hit, d: V3): RGB {
       {
         const gr = Math.hypot((h.u + 0.15) / 1.05, (h.v - 1.05) / 0.92);
         const ring = smooth(0.06, 0, Math.abs(gr - 1 + 0.08 * (fbm(h.u * 6, h.v * 6, 2) - 0.5)));
-        base = lerp3(base, hex('#9a5e2a'), ring * 0.5 * smooth(0.5, 0.62, fbm(h.u * 3 + 1, h.v * 3, 3) + 0.2));
+        base = lerp3(base, hx('#9a5e2a'), ring * 0.5 * smooth(0.5, 0.62, fbm(h.u * 3 + 1, h.v * 3, 3) + 0.2));
         const blot = smooth(0.62, 0.66, fbm(h.u * 4.5 + 8, h.v * 4.5 + 2, 3));
-        base = lerp3(base, hex('#a8682e'), blot * 0.4);
-        base = lerp3(base, hex('#7a4418'), smooth(0.66, 0.68, fbm(h.u * 4.5 + 8, h.v * 4.5 + 2, 3)) * smooth(0.7, 0.68, fbm(h.u * 4.5 + 8, h.v * 4.5 + 2, 3)) * 0.5);
+        base = lerp3(base, hx('#a8682e'), blot * 0.4);
+        base = lerp3(base, hx('#7a4418'), smooth(0.66, 0.68, fbm(h.u * 4.5 + 8, h.v * 4.5 + 2, 3)) * smooth(0.7, 0.68, fbm(h.u * 4.5 + 8, h.v * 4.5 + 2, 3)) * 0.5);
       }
       base = mul3(base, 0.55 + 0.45 * smooth(0, 0.22, h.v));
       break;
@@ -558,14 +562,14 @@ function shadeHit(h: Hit, d: V3): RGB {
     c = add3(c, BULB_COL, spec * 1.5);
     // a crisp cool rim where the food turns away from us (its edges catch the bulb)
     const fres = (1 - Math.max(0, dot(h.n, view))) ** 3;
-    c = add3(c, hex('#dceaff'), fres * (h.u === 2 ? 0.45 : 0.15) * sh);
+    c = add3(c, hx('#dceaff'), fres * (h.u === 2 ? 0.45 : 0.15) * sh);
   }
   if (h.id === 1 || h.id === 2) {
     // the outer walls face the bulb in front of them as well as above: a lift over the kraft
     c = add3(c, mul3(base, 1 / 255), 70);
     // the outer walls' foot: the glass shelf throws the bulb back up onto them, a cool lit band just above the
     // contact, so the wall stands clear of the shelf
-    c = add3(c, hex('#b8d4f0'), 0.32 * smooth(0.07, 0.01, h.p[2]) * smooth(0, 0.01, h.p[2]));
+    c = add3(c, hx('#b8d4f0'), 0.32 * smooth(0.07, 0.01, h.p[2]) * smooth(0, 0.01, h.p[2]));
   }
   if (h.id === 9) c = frostOver(c, h.u, h.v);
   return c;
@@ -654,7 +658,7 @@ function paintBox(ctx: Ctx, box: { x: number; y: number; w: number; h: number },
   {
     const rw = Math.max(1, Math.round(4 * k * ss));
     const RL = [-0.42, -0.9];
-    const rimC = hex('#eef7ff');
+    const rimC = hx('#eef7ff');
     const group0 = (id: number): number => (id === 0 ? 0 : BOX_IDS.includes(id) ? 1 : LID_IDS.includes(id) ? 2 : 3);
     for (let j = 0; j < GJ; j++) {
       for (let i = 0; i < GI; i++) {
@@ -702,8 +706,8 @@ function paintBox(ctx: Ctx, box: { x: number; y: number; w: number; h: number },
     }
   };
   const INKC = hex(INK);
-  const CREASE = hex('#2a1508');
-  const PEPC = hex('#3a0705');
+  const CREASE = hx('#2a1508');
+  const PEPC = hx('#3a0705');
   const u = k * ss;
   for (let j = 0; j < GJ - 1; j++) {
     for (let i = 0; i < GI - 1; i++) {
@@ -855,19 +859,19 @@ function wallCol(pw: V3, side: number): RGB {
   else if (rz > 0.8) nz = -0.7;
   else if (rz > 0.66) ao = 0.22 + 0.78 * smooth(0.8, 0.66, rz);
   const n: V3 = norm([-side, 0, nz]);
-  let c: RGB = hex('#e4ecf4');
+  let c: RGB = hx('#e4ecf4');
   // a fine stipple in the plastic, and the moulding's faint vertical draw lines
   c = mul3(c, 0.93 + 0.08 * fbm(pw[1] * 14, z * 14, 2) + 0.03 * Math.sin(pw[1] * 40));
   // the mouth's gasket: a grey rubber band at the wall's front edge, its ridges
   const gas = pw[1] > MOUTH - 0.18;
-  if (gas) c = mul3(hex('#566070'), 0.75 + 0.35 * Math.abs(Math.sin((pw[1] - MOUTH) * 70)));
+  if (gas) c = mul3(hx('#566070'), 0.75 + 0.35 * Math.abs(Math.sin((pw[1] - MOUTH) * 70)));
   // the dark where the wall meets the shelf and the ceiling
   ao *= 0.55 + 0.45 * smooth(0, 0.35, z) * smooth(FTOP, FTOP - 0.4, z);
   const lit = Math.min(1.2, bulbOn(pw, n) * 1.7);
   const lv = (0.3 + 1.05 * lit) * ao;
   c = [c[0] * lv * 0.9, c[1] * lv * 0.97, c[2] * lv * 1.07];
   // the rails' top edges: a crisp white line where they catch the bulb
-  if (!gas && rz > 0.86 && rz < 0.9) c = add3(c, hex('#ffffff'), 0.6 * lit);
+  if (!gas && rz > 0.86 && rz < 0.9) c = add3(c, hx('#ffffff'), 0.6 * lit);
   // the rails inked: a dark line under each and along its top
   if (!gas && ((rz > 0.795 && rz < 0.812) || rz > 0.988)) c = mul3(c, 0.18);
   // condensation: beads on the wall, each with a bright fleck on its top and a dark lower edge
@@ -885,13 +889,13 @@ function wallCol(pw: V3, side: number): RGB {
       if (dd < 1) {
         const up = (gz - oz) / rr;
         c = mul3(c, dd > 0.8 ? 0.35 : 0.8 + 0.25 * up);
-        if (up > 0.35 && dd < 0.7) c = add3(c, hex('#ffffff'), 0.5 * lit + 0.1);
+        if (up > 0.35 && dd < 0.7) c = add3(c, hx('#ffffff'), 0.5 * lit + 0.1);
       }
     }
   }
   // frost in the back corners
   const fr = smooth(0.6, 0.64, fbm(pw[1] * 3, z * 3, 4) + smooth(0.2, MOUTH, pw[1]) * 0.25 - z * 0.05);
-  c = lerp3(c, mul3(hex('#f0f8ff'), 0.3 + 0.8 * lit), fr * 0.6);
+  c = lerp3(c, mul3(hx('#f0f8ff'), 0.3 + 0.8 * lit), fr * 0.6);
   return c;
 }
 
@@ -919,20 +923,20 @@ function fridgePx(x: number, y: number, o: Float32Array): void {
       const lit = bulbOn(ps, [0, -0.5, 0.86]);
       let c: RGB;
       if (k < 0.07) {
-        const g = lerp3(hex('#5ad2b4'), hex('#1a6a5c'), smooth(0.0, 0.07, k));
+        const g = lerp3(hx('#5ad2b4'), hx('#1a6a5c'), smooth(0.0, 0.07, k));
         c = mul3(g, 0.5 + 0.9 * lit);
-        c = add3(c, hex('#ffffff'), 0.9 * smooth(0.016, 0.004, k) * (0.4 + lit));
+        c = add3(c, hx('#ffffff'), 0.9 * smooth(0.016, 0.004, k) * (0.4 + lit));
         // the glass's inner reflections: brighter flecks along the edge
-        c = add3(c, hex('#bff8e8'), 0.35 * smooth(0.6, 0.75, vnoise(ps[0] * 6, 3)) * smooth(0.06, 0.02, k));
+        c = add3(c, hx('#bff8e8'), 0.35 * smooth(0.6, 0.75, vnoise(ps[0] * 6, 3)) * smooth(0.06, 0.02, k));
       } else if (k < 0.1) {
-        c = hex('#04080c');
+        c = hx('#04080c');
       } else {
         const top = k < 0.2;
-        c = mul3(hex('#dce6f2'), top ? 0.3 + 0.9 * lit : 0.1 + 0.3 * lit);
-        if (top) c = add3(c, hex('#ffffff'), 0.55 * smooth(0.13, 0.1, k));
+        c = mul3(hx('#dce6f2'), top ? 0.3 + 0.9 * lit : 0.1 + 0.3 * lit);
+        if (top) c = add3(c, hx('#ffffff'), 0.55 * smooth(0.13, 0.1, k));
         c = mul3(c, 0.94 + 0.1 * fbm(ps[0] * 8, k * 30, 2));
         const fr = smooth(0.64, 0.7, fbm(ps[0] * 5, ps[1] * 30, 3)) * (top ? 0.8 : 0.3);
-        c = lerp3(c, hex('#f2f8ff'), fr * 0.7);
+        c = lerp3(c, hx('#f2f8ff'), fr * 0.7);
       }
       put(o, c);
       return;
@@ -941,7 +945,7 @@ function fridgePx(x: number, y: number, o: Float32Array): void {
       // the trim: white plastic, its top edge catching the bulb
       const k = (ps[1] - (MOUTH - TRIM)) / TRIM;
       const lit = bulbOn(ps, [0, -0.3, 0.95]);
-      const c = mul3(hex('#d8e4f0'), 0.22 + 0.7 * lit * (k < 0.3 ? 1.5 : 1));
+      const c = mul3(hx('#d8e4f0'), 0.22 + 0.7 * lit * (k < 0.3 ? 1.5 : 1));
       put(o, c);
       return;
     }
@@ -952,18 +956,18 @@ function fridgePx(x: number, y: number, o: Float32Array): void {
     const under = bulbOn([ps[0], ps[1], -0.35], [0, -0.2, 0.98]) * 0.42;
     // the bulb's pool on the glass: a crisp-edged oval of cool light round the box's foot, thrown forward and left
     const pool = smooth(1.08, 0.94, Math.hypot((ps[0] + 0.35) / 2.45, (ps[1] + 0.35) / 1.55) + 0.05 * (fbm(ps[0] * 2, ps[1] * 2, 2) - 0.5));
-    let c: RGB = mul3(hex('#9ab4c4'), 0.06 + under);
+    let c: RGB = mul3(hx('#9ab4c4'), 0.06 + under);
     // the crisper's lid: ribs across it, its front lip
     const rib = ((ps[1] * 3.2) % 1 + 1) % 1;
     c = mul3(c, rib < 0.1 ? 0.7 : rib < 0.16 ? 1.15 : 1);
     c = mul3(c, 0.9 + 0.2 * fbm(ps[0] * 3, ps[1] * 3, 3));
-    c = lerp3(c, hex('#06181c'), 0.55);
-    c = add3(c, hex('#a8d0f0'), 0.42 * pool * (0.55 + 0.45 * smooth(1.6, -0.6, ps[1])));
+    c = lerp3(c, hx('#06181c'), 0.55);
+    c = add3(c, hx('#a8d0f0'), 0.42 * pool * (0.55 + 0.45 * smooth(1.6, -0.6, ps[1])));
     // the glass's own sheen: the bulb's streak towards us
     const r: V3 = [d[0], d[1], -d[2]];
     const tb = norm([BULB_W[0] - ps[0], BULB_W[1] - ps[1], BULB_W[2] - ps[2]]);
     const sp = Math.max(0, dot(r, tb));
-    c = add3(c, hex('#dff0ff'), sp ** 90 * 2.2 + sp ** 14 * 0.6 + sp ** 3 * 0.08);
+    c = add3(c, hx('#dff0ff'), sp ** 90 * 2.2 + sp ** 14 * 0.6 + sp ** 3 * 0.08);
     // the box mirrored in the glass: crisp, fading with the distance below its foot
     {
       const ro = toBox(ps);
@@ -974,7 +978,7 @@ function fridgePx(x: number, y: number, o: Float32Array): void {
         // darker than the box and tinted by the glass, fading fast with the height mirrored (so it reads as a
         // reflection under a dark contact, not as more box)
         const k = (0.15 * fres + 0.42) * (1 - 0.9 * smooth(0.0, 0.7, away));
-        c = lerp3(c, mul3(lerp3(shadeHit(hb, rd), hex('#2a6a66'), 0.25), 0.8), k);
+        c = lerp3(c, mul3(lerp3(shadeHit(hb, rd), hx('#2a6a66'), 0.25), 0.8), k);
       }
       // the walls mirrored in it towards the sides: their lit rails as streaks in the glass
       if (!hb.id || hb.p[2] > 0.45) {
@@ -987,12 +991,12 @@ function fridgePx(x: number, y: number, o: Float32Array): void {
     {
       const u = ps[0] + 0.9 * ps[1];
       const band = (smooth(-2.62, -2.6, u) - smooth(-2.32, -2.3, u)) * 0.13 + (smooth(-2.18, -2.16, u) - smooth(-2.1, -2.08, u)) * 0.09;
-      c = add3(c, hex('#d8ecff'), band * smooth(0.6, -0.4, ps[1]));
+      c = add3(c, hx('#d8ecff'), band * smooth(0.6, -0.4, ps[1]));
     }
     // smudges and fine scratches on the glass, catching the bulb
-    c = add3(c, hex('#b8d8f0'), 0.06 * smooth(0.6, 0.8, fbm(ps[0] * 1.6, ps[1] * 1.6, 3)) * (0.3 + sp));
+    c = add3(c, hx('#b8d8f0'), 0.06 * smooth(0.6, 0.8, fbm(ps[0] * 1.6, ps[1] * 1.6, 3)) * (0.3 + sp));
     // frost along the glass's edges
-    c = add3(c, hex('#a8c8e0'), 0.16 * smooth(FW - 0.35, FW, Math.abs(ps[0])) * (0.6 + 0.4 * fbm(ps[0] * 9, ps[1] * 9, 3)));
+    c = add3(c, hx('#a8c8e0'), 0.16 * smooth(FW - 0.35, FW, Math.abs(ps[0])) * (0.6 + 0.4 * fbm(ps[0] * 9, ps[1] * 9, 3)));
     put(o, c);
     return;
   }
@@ -1022,15 +1026,15 @@ function doorPx(x: number, y: number, d: [number, number, number, number]): RGB 
   const v = y - y0;
   if (u < 0 || v < 0 || u > w0 || v > h0) return null;
   const e = Math.min(u, v, w0 - u, h0 - v);
-  let c: RGB = hex('#17264a');
+  let c: RGB = hx('#17264a');
   // the grain, running down the door
   c = mul3(c, 0.88 + 0.2 * fbm(x * 0.35, y * 0.03, 3));
-  if (e < 1.2) return hex('#03060f');
+  if (e < 1.2) return hx('#03060f');
   if (e > 5 && e < 8.5) {
     // the bevel: which edge is nearest says which way it faces
     const facing = e === u - 0 || e === v ? 1 : -1;
     c = mul3(c, facing > 0 ? 1.9 : 0.45);
-    if (facing > 0 && e < 6.2) c = hex('#7a9ad8');
+    if (facing > 0 && e < 6.2) c = hx('#7a9ad8');
   } else if (e >= 8.5) {
     c = mul3(c, 1.12);
   }
@@ -1042,7 +1046,7 @@ function doorPx(x: number, y: number, d: [number, number, number, number]): RGB 
 /** The kitchen through the door, pixel by pixel: a blue-dark wall, the window (a moonlit sky over the rooftops, a
  *  few warm windows in them), the counters and the cupboards, the oven. */
 function kitchenPx(x: number, y: number, o: Float32Array): void {
-  let c: RGB = lerp3(hex('#0c1834'), hex('#060c20'), smooth(0, MOUTH_Y, y));
+  let c: RGB = lerp3(hx('#0c1834'), hx('#060c20'), smooth(0, MOUTH_Y, y));
   // the wall's tiles behind the counter, faint
   if (y > 84 && y < 100) {
     const t = (Math.abs(((x % 12) + 12) % 12 - 6) < 0.6 || Math.abs(((y - 84) % 8) - 4) < 0.5) ? 0.8 : 1.05;
@@ -1052,29 +1056,29 @@ function kitchenPx(x: number, y: number, o: Float32Array): void {
   // the window
   const [wx, wy, ww, wh] = WIN;
   if (x > wx && x < wx + ww && y > wy && y < wy + wh) {
-    const sky = lerp3(hex('#2450a8'), hex('#4a80d0'), (y - wy) / wh);
+    const sky = lerp3(hx('#2450a8'), hx('#4a80d0'), (y - wy) / wh);
     c = sky;
     // the moon and its halo
     const md = Math.hypot(x - (wx + 50), y - (wy + 22));
-    c = add3(c, hex('#9ab8ff'), 0.6 * Math.exp(-((md / 20) ** 2)));
-    if (md < 9) c = lerp3(hex('#fafcff'), hex('#d8e4f8'), smooth(3, 9, md) * (x > wx + 50 ? 1 : 0.4));
+    c = add3(c, hx('#9ab8ff'), 0.6 * Math.exp(-((md / 20) ** 2)));
+    if (md < 9) c = lerp3(hx('#fafcff'), hx('#d8e4f8'), smooth(3, 9, md) * (x > wx + 50 ? 1 : 0.4));
     // stars
-    if (hash(Math.floor(x), Math.floor(y)) > 0.992 && y < wy + 40) c = add3(c, hex('#ffffff'), 0.6);
+    if (hash(Math.floor(x), Math.floor(y)) > 0.992 && y < wy + 40) c = add3(c, hx('#ffffff'), 0.6);
     // the rooftops, a chimney, a few lit windows
     const roof = y > wy + 52 - (x > wx + 26 && x < wx + 42 ? 10 - Math.abs(x - wx - 34) : 0) - (x > wx + 56 && x < wx + 62 ? 8 : 0);
     if (roof) {
-      c = hex('#0a1430');
+      c = hx('#0a1430');
       const lx = Math.floor((x - wx) / 7);
       const ly = Math.floor((y - wy - 56) / 6);
-      if (ly >= 0 && hash(lx, ly) > 0.8 && (x - wx) % 7 > 2 && (y - wy - 56) % 6 > 2) c = hex('#ffb44a');
+      if (ly >= 0 && hash(lx, ly) > 0.8 && (x - wx) % 7 > 2 && (y - wy - 56) % 6 > 2) c = hx('#ffb44a');
     }
   }
   // the oven: its dark glass door (the kitchen mirrored dimly), its handle lit by the moon
   const [ox, oy, ow, oh] = OVEN;
   if (x > ox && x < ox + ow && y > oy && y < oy + oh) {
-    c = hex('#10182c');
-    if (x > ox + 8 && x < ox + ow - 8 && y > oy + 12 && y < oy + oh - 4) c = lerp3(hex('#04060e'), hex('#1a2a50'), smooth(oy + 12, oy + oh, y) * 0.3 + 0.2 * smooth(0.5, 0.7, fbm(x * 0.1, y * 0.1, 2)));
-    if (y > oy + 6 && y < oy + 9 && x > ox + 10 && x < ox + ow - 10) c = hex('#8aa8e0');
+    c = hx('#10182c');
+    if (x > ox + 8 && x < ox + ow - 8 && y > oy + 12 && y < oy + oh - 4) c = lerp3(hx('#04060e'), hx('#1a2a50'), smooth(oy + 12, oy + oh, y) * 0.3 + 0.2 * smooth(0.5, 0.7, fbm(x * 0.1, y * 0.1, 2)));
+    if (y > oy + 6 && y < oy + 9 && x > ox + 10 && x < ox + ow - 10) c = hx('#8aa8e0');
   }
   for (const d of DOORS) {
     const dc = doorPx(x, y, d);
@@ -1082,7 +1086,7 @@ function kitchenPx(x: number, y: number, o: Float32Array): void {
   }
   // the counters: a lit front edge, the top's thickness
   for (const [x0, x1, cy] of COUNTERS) {
-    if (x > x0 && x < x1 && y > cy && y < cy + 6) c = y < cy + 1.5 ? hex('#9ab4e8') : hex('#1c2c54');
+    if (x > x0 && x < x1 && y > cy && y < cy + 6) c = y < cy + 1.5 ? hx('#9ab4e8') : hx('#1c2c54');
   }
   put(o, c);
 }
@@ -1198,7 +1202,7 @@ function vessel(ctx: Ctx, v: Vessel): void {
       if (onCap) {
         c = mul3(hex(v.cap), 0.9 + 0.3 * (0.5 - (y - capY) / (f.rs * f.sq * 2 + 1)));
         // the lid's lit lip on the bulb's side
-        if (y - capY < 2.2 && dx < 0.2) c = add3(c, hex('#ffffff'), 0.55);
+        if (y - capY < 2.2 && dx < 0.2) c = add3(c, hx('#ffffff'), 0.55);
       } else {
         c = v.mat(dx, t, x, y);
       }
@@ -1210,10 +1214,10 @@ function vessel(ctx: Ctx, v: Vessel): void {
       // the glass: darker through its thick edges, a hard specular streak and a lit rim on the bulb's side, a cool
       // rim on the far side
       c = mul3(c, (1 - 0.45 * smooth(0.7, 1, Math.abs(dx))) * (1 - 0.4 * smooth(0.05, 0.95, dx)));
-      c = add3(c, hex('#ffffff'), smooth(0.1, 0.03, Math.abs(dx + 0.5)) * 2.2 * v.lit + smooth(0.05, 0, Math.abs(dx - 0.68)) * 0.35);
-      c = add3(c, hex('#ffffff'), smooth(0.035, 0.015, Math.abs(dx + 0.36)) * 0.6 * v.lit);
-      c = add3(c, hex('#dceaff'), smooth(-0.8, -0.93, dx) * 1.5 * v.lit);
-      c = add3(c, hex('#6a8acc'), smooth(0.85, 1, dx) * 0.45);
+      c = add3(c, hx('#ffffff'), smooth(0.1, 0.03, Math.abs(dx + 0.5)) * 2.2 * v.lit + smooth(0.05, 0, Math.abs(dx - 0.68)) * 0.35);
+      c = add3(c, hx('#ffffff'), smooth(0.035, 0.015, Math.abs(dx + 0.36)) * 0.6 * v.lit);
+      c = add3(c, hx('#dceaff'), smooth(-0.8, -0.93, dx) * 1.5 * v.lit);
+      c = add3(c, hx('#6a8acc'), smooth(0.85, 1, dx) * 0.45);
       // the foot's dark underside, where the glass shelf presses
       c = mul3(c, 1 - 0.5 * smooth(0.08, 0.0, t));
       put(o, c);
@@ -1252,16 +1256,16 @@ const VESSELS: Vessel[] = [
     h: 0.74,
     prof: (t) => (t < 0.85 ? 1 : 1 - 0.12 * smooth(0.85, 1, t)),
     mat: (nx, t, x, y) => {
-      if (t > 0.88) return hex('#1c2a22');
+      if (t > 0.88) return hx('#1c2a22');
       // three pickles standing in the brine, bumpy, a dill sprig's dark threads
-      const brine = lerp3(hex('#a8b844'), hex('#dcd070'), 0.5 + 0.5 * nx);
+      const brine = lerp3(hx('#a8b844'), hx('#dcd070'), 0.5 + 0.5 * nx);
       let c = brine;
       for (const [px, pw, top] of [[-0.5, 0.34, 0.8], [0.12, 0.36, 0.86], [0.66, 0.28, 0.72]]) {
         const u = (nx - px) / pw;
         const capT = top - 0.08 * (1 - Math.sqrt(Math.max(0, 1 - u * u)));
         if (Math.abs(u) < 1 && t < capT && t > 0.04) {
           const sh = Math.sqrt(1 - u * u);
-          c = lerp3(hex('#1e3a10'), hex('#6aa22c'), sh * (0.7 + 0.3 * -u));
+          c = lerp3(hx('#1e3a10'), hx('#6aa22c'), sh * (0.7 + 0.3 * -u));
           if (hash(Math.floor(x * 0.5), Math.floor(y * 0.5)) > 0.9) c = mul3(c, 1.35);
           c = mul3(c, 0.85 + 0.3 * smooth(0.5, 0.8, vnoise(x * 0.7, y * 0.4)));
         }
@@ -1278,10 +1282,10 @@ const VESSELS: Vessel[] = [
     h: 0.95,
     prof: (t) => (t < 0.55 ? 1 : t < 0.86 ? 1 - 0.48 * smooth(0.55, 0.86, t) : 0.52),
     mat: (nx, t) => {
-      if (t > 0.86) return hex('#cfd6de');
-      let c: RGB = t < 0.8 ? hex('#f4f6f8') : hex('#c8d4e0');
-      if (t > 0.26 && t < 0.42) c = hex('#2a62c8');
-      if (t > 0.3 && t < 0.38 && Math.abs(nx) < 0.45) c = hex('#f4f6f8');
+      if (t > 0.86) return hx('#cfd6de');
+      let c: RGB = t < 0.8 ? hx('#f4f6f8') : hx('#c8d4e0');
+      if (t > 0.26 && t < 0.42) c = hx('#2a62c8');
+      if (t > 0.3 && t < 0.38 && Math.abs(nx) < 0.45) c = hx('#f4f6f8');
       return c;
     },
     cap: '#d8dee6',
