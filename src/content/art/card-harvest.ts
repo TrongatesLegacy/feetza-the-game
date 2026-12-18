@@ -11,7 +11,8 @@
 // rows with a lit and a shade side), as Echo Smack's woodpecker; the steam a see-through puff, as Garlic Breath's waft.
 //
 // Far to near: the barn and the door with the night outside, the sheaf, the nest's back, the hen, the pizzas, the small
-// pizza cracked open, the nest's front straw (still); the new slice and the steam puff (sprites). Live: it pushes up
+// pizza cracked open, the nest's front straw, the flakes (still); the new slice (sprite); the small pizza's front and its
+// broken shards over the slice's foot (still); the steam puff (sprite). Live: it pushes up
 // again: the slice sinks back into the crack, the crack flashes and flakes of crust fly like shell, the slice springs
 // up and a fresh puff of steam rises.
 
@@ -171,7 +172,7 @@ function barnPx(x: number, y: number, o: Float32Array): void {
     const hz = 150 + 6 * Math.sin(x * 0.04) + 3 * Math.sin(x * 0.11);
     let stook = 0;
     for (const sx of [84, 120, 156]) {
-      const sh = sx === 114 ? 30 : 24;
+      const sh = 24;
       const dx = Math.abs(x - sx);
       if (y > hz - sh && dx < (y - (hz - sh)) * 0.45) stook = 1;
     }
@@ -502,7 +503,7 @@ const henPx = (wingOnly: boolean) => (x: number, y: number, o: Float32Array): vo
   const slope = Math.hypot(gx, gy);
   const edgeK = smooth(0.8, 2.6, slope);
   const faceM = slope > 0 ? (-gx * MOONDIR[0] - gy * MOONDIR[1]) / slope : 0;
-  const rim = edgeK * smooth(0.3, 0.9, faceM) * 1.0;
+  const rim = edgeK * smooth(0.3, 0.9, faceM);
   // the night's cool rim on her back and tail (the edges facing up and back), and the straw's warm bounce under her
   const faceS = slope > 0 ? (-gx * 0.5 + gy * 0.85) / slope : 0;
   const coolRim = edgeK * smooth(0.2, 0.9, faceS) * 0.95 * smooth(300, 420, x);
@@ -1094,7 +1095,7 @@ function slice(ctx: Ctx): void {
   cg.addColorStop(0.4, '#e8a050');
   cg.addColorStop(1, rgba('#f8c070', 0));
   ctx.fillStyle = cg;
-  ctx.fillRect(bx - hw * 1.6, by - 44, hw * 3.2, 60);
+  ctx.fillRect(bx - hw * 1.6, by - 44, hw * 3.2, 60); // (clipped to the wedge: only its foot shows the band)
   ctx.restore();
   ctx.strokeStyle = rgba('#3a1404', 0.95);
   ctx.lineWidth = 2.6;
@@ -1304,7 +1305,8 @@ registerCardScene(
       const flake = unitFlake();
       return {
         beat(u) {
-          // down into the crack, then up with a spring and a wobble
+          // down into the crack, then up with a spring and a wobble: at the crack it pops straight back to full height
+          // (the burst out of the shell, on the flash), then overshoots and settles
           const down = u < CRACK ? smooth(0, SINK, u) : 0;
           const up = u >= CRACK ? spring((u - CRACK) / (1 - CRACK), 3, 0.08) : 0;
           sl.scaleY = 1 - 0.34 * down + 0.12 * up;
@@ -1324,7 +1326,7 @@ registerCardScene(
             glowFast(ctx, SM.x, SM.y, 90, '#ffb848', 0.7 * f);
             glowFast(ctx, SM.x, SM.y, 28, '#fff4d0', 0.7 * f);
           }
-          // flakes of crust flung off the crack like shell
+          // flakes of crust flung off the crack like shell, landing where the still's flakes lie (so they fade into them)
           const cq = q / 0.45;
           if (cq < 1) {
             const h = bump(cq, 0.4);
