@@ -757,7 +757,7 @@ function stinkLine(ctx: Ctx, k: Stink, wave = 0, alpha = 1): void {
 function stinks(ctx: Ctx, wave = 0): void {
   for (const k of STINKS) stinkLine(ctx, k, wave);
 }
-const STINK_BOX: Box = { x: 140, y: 14, w: 250, h: 202 };
+const STINK_BOX: Box = { x: 122, y: 24, w: 268, h: 200 };
 
 // ——— the flies ———
 
@@ -878,7 +878,7 @@ function downed(ctx: Ctx): void {
 /** The fly dropping out of the air through the stink (a sprite: it tumbles down in the beat): wings folded, legs
  *  up, crosses for eyes, a little arc of motion lines over it. */
 const DROP: [number, number, number] = [342, 94, 20];
-const DROP_BOX: Box = { x: DROP[0] - 44, y: DROP[1] - 50, w: 88, h: 96 };
+const DROP_BOX: Box = { x: DROP[0] - 38, y: DROP[1] - 40, w: 76, h: 76 };
 function dropper(ctx: Ctx): void {
   const [x, y, r] = DROP;
   // (a little of the lines' green behind it, so it stands off the dark arch)
@@ -1152,7 +1152,7 @@ function cage(ctx: Ctx): void {
   ctx.stroke();
 }
 
-const CAGE_BOX: Box = { x: CAGE.x - CAGE.r - 12, y: HOOK[1] - 2, w: CAGE.r * 2 + 24, h: CAGE.bot - HOOK[1] + 6 };
+const CAGE_BOX: Box = { x: CAGE.x - CAGE.r - 40, y: HOOK[1] - 2, w: CAGE.r * 2 + 52, h: CAGE.bot - HOOK[1] + 6 };
 
 // ——— the picture ———
 
