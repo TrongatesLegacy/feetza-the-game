@@ -12,7 +12,7 @@
 //
 // Far to near: the back room's shelving (boards, two shelves), its jars and bottles and hanging bunches of herbs,
 // dulled into the dark; the bench (only a strip at the foot: its waxed top and its near edge); the alembic on the left
-// (pixel by pixel: its pot on an iron trivet over a spirit lamp, its onion-domed helm; its beak running down to the right
+// (pixel by pixel: its pot on an iron trivet over a spirit lamp, its onion-domed helm; its beak reaching out to the right
 // over the flask); the flask in its cork ring (pixel by pixel: the liquid, its surface, the empty glass above, the thick
 // glass edge), its neck and lip, its gauge with a red flag at the top mark; the oregano leaves and bubbles in the
 // liquid, the fizz over it; a sprig of oregano on the bench; the drop on its way down and the bead left on the beak's
@@ -47,7 +47,7 @@ const SQ = 0.2;
 const NW = 14;
 const LIP = 80;
 /** The drop, falling: its centre and radius (a teardrop, its tip up). */
-const DROP: [number, number] = [FX - 1, 62];
+const DROP: [number, number] = [FX - 1, 67];
 const DROP_R = 10.5;
 /** The beak's tip, where the drop came from. */
 const TIP: [number, number] = [FX - 3, 38];
@@ -64,13 +64,13 @@ const FLAME: [number, number] = [82, 236];
 const SW = RX * Math.sqrt(1 - ((SURF - FY) / RY) ** 2);
 const SH = SW * SQ;
 
-/** Oregano leaves suspended in the liquid: centre, length, angle, depth (0 near … 1 far). */
+/** Oregano leaves suspended in the liquid: centre, half-length, angle, depth (0 near … 1 far). */
 const LEAVES: [number, number, number, number, number][] = [
   [248, 226, 9, 0.6, 0.2],
   [330, 210, 8, -0.9, 0.6],
   [304, 244, 8.5, 2.4, 0.3],
   [222, 204, 6.5, 1.4, 0.8],
-  [352, 236, 7, 0.3, 0.4],
+  [330, 246, 7, 0.3, 0.4],
   [276, 202, 6, -0.4, 0.9],
 ];
 
@@ -400,7 +400,6 @@ const JARS: [number, number, number, number, JarKind, string][] = [
   [444, 112, 24, 56, 'bottle', '#6a3a1a'],
   [480, 112, 34, 44, 'jar', '#3a6a3a'],
   [522, 112, 26, 50, 'bottle', '#2a3a6a'],
-  [384, 206, 28, 42, 'jar', '#7a4a20'],
   [420, 206, 22, 50, 'bottle', '#3a6a5a'],
   [458, 206, 34, 36, 'pot', '#c8c0a8'],
   [500, 206, 26, 54, 'bottle', '#5a2a2a'],
@@ -594,13 +593,13 @@ function alembicInk(ctx: Ctx): void {
   ctx.beginPath();
   ctx.ellipse(POT.x, POT.y, POT.rx, POT.ry, 0, 0, TAU);
   ctx.stroke();
-  // the band's rivets
+  // the band's rivets (the end ones would sit off the pot's curve, so not those)
   ctx.fillStyle = '#ffc890';
-  for (let i = 1; i < 10; i++) {
+  for (let i = 2; i < 9; i++) {
     const a = 0.15 + (i / 10) * (Math.PI - 0.3);
     const nx = Math.cos(a) * 0.9;
     ctx.beginPath();
-    ctx.arc(POT.x + nx * POT.rx, POT.y - 26 + 12 * Math.sin(a) - 12 + 12, 1.7, 0, TAU);
+    ctx.arc(POT.x + nx * POT.rx, POT.y - 38 + 12 * Math.sin(a), 1.7, 0, TAU);
     ctx.fill();
   }
   // the helm's outline (its sides traced from its profile)
@@ -633,7 +632,7 @@ function alembicInk(ctx: Ctx): void {
   beak(ctx);
 }
 
-/** The beak: a tapering copper tube from the helm's shoulder down to its tip over the flask, lit along its top edge
+/** The beak: a tapering copper tube from the helm's shoulder out to its tip over the flask (rising a little), lit along its top edge
  *  (green towards the flask), a band at its joint. */
 function beak(ctx: Ctx): void {
   const x0 = HELM.x + 34;
@@ -690,13 +689,13 @@ function beak(ctx: Ctx): void {
 function burner(ctx: Ctx): void {
   const [x, y] = FLAME;
   ctx.save();
-  // the trivet: three iron legs from under the pot's belly to the bench, a ring under the pot
+  // the trivet: three iron legs from under the pot's belly to the bench (the third behind, clear of the flame)
   ctx.strokeStyle = INK;
   ctx.lineCap = 'round';
   for (const [x0, x1] of [
     [POT.x - 50, POT.x - 62],
     [POT.x + 50, POT.x + 62],
-    [POT.x + 6, POT.x + 8],
+    [POT.x - 22, POT.x - 26],
   ] as const) {
     ctx.lineWidth = 5.5;
     ctx.beginPath();
@@ -744,15 +743,15 @@ function drop(ctx: Ctx): void {
   const [x, y] = DROP;
   const r = DROP_R;
   ctx.save();
-  // its streak: two crisp tapering lines down from the tip
+  // its streaks: two crisp short lines trailing beside its narrow tip (clear of the bead on the beak above)
   ctx.strokeStyle = rgba('#c8ff90', 0.55);
   ctx.lineWidth = 1.6;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(x - 3, y - 20);
-  ctx.lineTo(x - 2.4, y - r - 2);
-  ctx.moveTo(x + 3, y - 17);
-  ctx.lineTo(x + 2.4, y - r - 1);
+  ctx.moveTo(x - 4.5, y - r * 1.8);
+  ctx.lineTo(x - 4, y - r * 1.2);
+  ctx.moveTo(x + 4.5, y - r * 1.65);
+  ctx.lineTo(x + 4, y - r * 1.15);
   ctx.stroke();
   ctx.globalCompositeOperation = 'lighter';
   glowAt(ctx, x, y + 2, 34, '#78ff3a', 0.7);
@@ -780,14 +779,14 @@ function drop(ctx: Ctx): void {
   // the bead still hanging on the beak's tip
   const [tx, ty] = TIP;
   ctx.beginPath();
-  ctx.arc(tx + 1, ty + 5, 4.2, 0, TAU);
+  ctx.arc(tx + 1, ty + 3.6, 3.4, 0, TAU);
   ctx.fillStyle = '#8aff4a';
   ctx.fill();
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.4;
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(tx - 0.4, ty + 3, 1.2, 1.2);
+  ctx.fillRect(tx - 0.4, ty + 2.2, 1.2, 1.2);
   ctx.restore();
 }
 
@@ -833,7 +832,7 @@ function fizz(ctx: Ctx): void {
     [312, 212, 1.6],
     [296, 230, 2],
     [242, 232, 2],
-    [340, 214, 1.6],
+    [326, 226, 1.6],
   ];
   for (const [x, y, r] of bub) {
     ctx.strokeStyle = rgba('#f4ffd8', 0.9);
@@ -986,7 +985,7 @@ function flask(ctx: Ctx): void {
 
 function front(ctx: Ctx): void {
   fizz(ctx);
-  L.lit(ctx, { x: 360, y: 222, w: 160, h: 44 }, sprig, { a: 1, rim: 1, rimW: 2 });
+  L.lit(ctx, { x: 352, y: 212, w: 178, h: 58 }, sprig, { a: 1, rim: 1, rimW: 2 });
   drop(ctx);
 }
 
