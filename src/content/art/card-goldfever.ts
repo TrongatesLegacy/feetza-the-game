@@ -15,7 +15,7 @@
 // (pixel by pixel); the quartz boulder (big flat faces under one outline, hard edges, veins, gold on the strike's side,
 // cold blue and a rose rim on the other), its crystal points and the drift banked against it; the pick (two tubes shaded from their centrelines: the haft, gilded from the eye down
 // to the front, and the head, folded at the point), the near bank over the haft's butt; the spray of nuggets and flakes and the strike's flash (still). Live:
-// the strike flares again, a sparkle runs up the gilded haft to the front, which flares, a fresh spray of flakes leaps
+// the strike flares again, a sparkle runs down the gilded haft from the eye to the front, which flares, a fresh spray of flakes leaps
 // off the bend and a bead of molten gold drips from the bent point onto the quartz.
 
 import { type CardSceneSpec } from '../../art/scene/card';
@@ -649,7 +649,8 @@ const HEAD_LEN = HEAD_S[HEAD_S.length - 1];
 const EYE_S = HEAD_S[HEAD_PTS.indexOf(EYE) * SPAN];
 const BEND_S = HEAD_S[HEAD_PTS.indexOf(BEND) * SPAN];
 /** The head's half-width along it: a flared chisel at the back, full at the eye, tapering towards the point; the knee
- *  bulges where it squashed, and the folded point lies flattened and fat, mushroomed at its tip. */
+ *  swells where it squashed, and the folded point lies flattened and fat, mushroomed at its tip (pressed into the
+ *  crown a little). */
 function headR(s: number): number {
   if (s < EYE_S) {
     const t = s / EYE_S;
@@ -660,7 +661,7 @@ function headR(s: number): number {
     return 13.8 - 4.6 * smooth(0, 1, t) + 1.6 * smooth(0.8, 1, t);
   }
   const t = (s - BEND_S) / (HEAD_LEN - BEND_S);
-  return (12.8 - 5.6 * smooth(0, 0.8, t) + 2.6 * smooth(0.82, 0.97, t)) * Math.sqrt(Math.max(0, 1 - t ** 12));
+  return (10.8 + 2 * smooth(0, 0.08, t) - 5.6 * smooth(0.05, 0.8, t) + 2.6 * smooth(0.82, 0.97, t)) * Math.sqrt(Math.max(0, 1 - t ** 12));
 }
 
 /** The nearest point on a polyline: [s along it, signed distance across (+ to its right as it runs), tangent x, y]. */
@@ -842,7 +843,8 @@ function headPx(x: number, y: number, o: Float32Array): void {
 const HAFT_BOX = { x: BUTT[0] - 14, y: EYE[1] - 14, w: EYE[0] - BUTT[0] + 30, h: BUTT[1] - EYE[1] + 26 };
 const HEAD_BOX = { x: 150, y: 36, w: 258, h: 180 };
 
-/** The pick's shadow thrown on the quartz and the snow, away from the strike (soft, short). */
+/** The pick's shadow thrown on the quartz and the snow, away from the strike (soft, short); multiplied over the
+ *  boulder (the still's flat layers share one canvas, so it darkens what's under it). */
 function pickShadow(ctx: Ctx): void {
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
@@ -921,15 +923,16 @@ function spray(ctx: Ctx): void {
   for (const p of SPRAY) if (p.big) nugget(ctx, p.x, p.y, p.r, p.rot);
 }
 
+/** The strike's hot core: at the contact under the knee's left, kept small so the fold stays clear. */
+const STAR: Pt = [STRIKE[0] - 9, STRIKE[1] + 1];
+/** The strike's warm halo, under the pick: a soft glow left of the knee, off the fold. */
 function strike(ctx: Ctx): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   glowAt(ctx, STAR[0] - 6, STAR[1] + 4, 40, '#ffa030', 0.2);
   ctx.restore();
 }
-/** The strike's hot core: at the contact under the knee's left, kept small so the fold stays clear. */
-const STAR: Pt = [STRIKE[0] - 9, STRIKE[1] + 1];
-/** The strike's star, over the pick: at the contact, under the bent point, so the fold stays clear. */
+/** The strike's star, over the pick: a small white core and a thin twinkle. */
 function star(ctx: Ctx): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -983,13 +986,7 @@ export const GOLDFEVER_CARD: CardSceneSpec = {
     { id: 'shadow', box: { x: STRIKE[0] - 12, y: STRIKE[1] - 30, w: 100, h: 50 }, draw: (ctx) => pickShadow(ctx) },
     { id: 'haft', box: HAFT_BOX, draw: (ctx) => pixels(ctx, HAFT_BOX, haftPx, 2) },
     { id: 'near', box: NEAR_BOX, draw: (ctx) => pixels(ctx, NEAR_BOX, nearPx, 2) },
-    {
-      id: 'head',
-      box: HEAD_BOX,
-      draw: (ctx) => {
-        pixels(ctx, HEAD_BOX, headPx, 2);
-      },
-    },
+    { id: 'head', box: HEAD_BOX, draw: (ctx) => pixels(ctx, HEAD_BOX, headPx, 2) },
     { id: 'spray', box: { x: STRIKE[0] - 124, y: STRIKE[1] - 90, w: 234, h: 124 }, draw: (ctx) => spray(ctx) },
     { id: 'front', box: { x: FRONT_AT[0] - 36, y: FRONT_AT[1] - 36, w: 72, h: 72 }, draw: (ctx) => front(ctx) },
     { id: 'star', box: { x: STRIKE[0] - 50, y: STRIKE[1] - 40, w: 90, h: 86 }, draw: (ctx) => star(ctx) },
@@ -1005,15 +1002,14 @@ export const GOLDFEVER_CARD: CardSceneSpec = {
 const DUR = 2.4;
 /** Fresh flakes leaping off the bend: their heading and speed. */
 const FRESH = Array.from({ length: 9 }, (_, i) => ({ a: -Math.PI * (0.2 + 0.7 * hash(i, 41)), v: 40 + 50 * hash(i, 42), r: 1 + hash(i, 43) * 1.4 }));
-const DRIP_FROM: Pt = [HEAD_PTS[HEAD_PTS.length - 1][0] + 6, HEAD_PTS[HEAD_PTS.length - 1][1] + 9];
+/** Where the bead swells: under the folded point's mushroomed end. */
+const DRIP_FROM: Pt = [HEAD_PTS[HEAD_PTS.length - 1][0] - 4, HEAD_PTS[HEAD_PTS.length - 1][1] + 5];
 const DRIP_INK = rgba(INK, 0.7);
 
-/** A point up the haft from the eye towards the front (q 0 at the eye … 1 at the front), x and y apart (nothing
- *  allocated a frame). */
+/** A point on the haft from the eye down to the gilding's front (q 0 at the eye … 1 at the front), x and y apart
+ *  (nothing allocated a frame). */
 const hx = (q: number): number => BUTT[0] + HU[0] * HAFT_LEN * (1 - (1 - FRONT) * q);
 const hy = (q: number): number => BUTT[1] + HU[1] * HAFT_LEN * (1 - (1 - FRONT) * q);
-/** The gilding's front (where the sparkle stops). */
-const FRONT_END: Pt = [hx(1), hy(1)];
 
 registerCardScene(
   GOLDFEVER_CARD,
@@ -1031,7 +1027,7 @@ registerCardScene(
             glowFast(ctx, STAR[0], STAR[1], 70, '#ffb040', 0.3 * f);
             glowFast(ctx, STAR[0], STAR[1], 14, '#fffbe6', 0.7 * f);
           }
-          // a sparkle runs up the gilded haft to the front, which flares
+          // a sparkle runs down the gilded haft from the eye to the front, which flares
           const run = (u - 0.12) / 0.45;
           if (run > 0 && run < 1) {
             const sx = hx(run);
@@ -1042,7 +1038,7 @@ registerCardScene(
           }
           const fr = bump((u - 0.5) / 0.4, 0.3);
           if (fr > 0) {
-            const [fx, fy] = FRONT_END;
+            const [fx, fy] = FRONT_AT;
             glowFast(ctx, fx, fy, 26, '#ffa030', 0.6 * fr);
             twinkle(ctx, fx + HN[0] * 3, fy + HN[1] * 3, 12, fr, 0.6, '#fff4d0');
           }
