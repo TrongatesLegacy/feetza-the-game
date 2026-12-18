@@ -285,7 +285,7 @@ function sack(ctx: Ctx): void {
 }
 
 function world(ctx: Ctx): void {
-  pixels(ctx, { x: 0, y: 0, w: W, h: H }, backdropPx, 2);
+  pixels(ctx, { x: 0, y: 0, w: W, h: H }, backdropPx, 1);
   doorFrame(ctx);
   sack(ctx);
   L.surround(ctx, 0.55);
@@ -387,15 +387,17 @@ function woodAt(c: Cyl, hit: { u: number; n: number; cap: number }, x: number, y
   return col;
 }
 
+/** The pin's parts, nearest first: the right handle and collar, the barrel (floured), the left collar, the left handle. */
+const PARTS: readonly (readonly [Cyl, boolean])[] = [
+  [HANDLE_R, false],
+  [COLLAR_R, false],
+  [BARREL, true],
+  [COLLAR_L, false],
+  [HANDLE_L, false],
+];
+
 function pinPx(x: number, y: number, o: Float32Array): void {
-  // nearest first: the right handle and collar, the barrel, the left collar, the left handle
-  for (const [c, flour] of [
-    [HANDLE_R, false],
-    [COLLAR_R, false],
-    [BARREL, true],
-    [COLLAR_L, false],
-    [HANDLE_L, false],
-  ] as const) {
+  for (const [c, flour] of PARTS) {
     const hit = onCyl(c, x, y);
     if (hit) {
       put(o, woodAt(c, hit, x, y, flour));
