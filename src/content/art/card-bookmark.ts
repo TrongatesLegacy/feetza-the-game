@@ -25,7 +25,7 @@ import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLitFoot, litFoot, terminator } from '../../art/scene/litFoot';
 import { rimLit } from '../../art/scene/burn';
 import { smooth } from '../../art/scene/paint';
-import { RARE_BUDGET, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, flash, rareLive, rise, spring } from '../../art/scene/rare';
 import { pose, pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
@@ -1172,7 +1172,8 @@ registerCardScene(
             const pts = circleAt(sc);
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
-            ctx.strokeStyle = rgba('#eef2ff', 0.55 * (0.4 + 0.6 * close));
+            // (faded in over the beat's first 0.1 s)
+            ctx.strokeStyle = rgba('#eef2ff', 0.55 * (0.4 + 0.6 * close) * rise(u, 0.1 / 1.4));
             ctx.lineWidth = 3;
             ctx.beginPath();
             pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
