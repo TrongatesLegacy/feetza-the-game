@@ -406,7 +406,7 @@ registerCardScene(
           const u = u0;
           if (u < 0) return;
           // the sun through the hole flares, and glints spark on the shards
-          const f = flash(u, 0.3);
+          const f = flash(u, 0.3, 0.1 / 1.4);
           const b = bump(u, 0.18);
           glowFast(ctx, HOLE.x, HOLE.y, 120 + 80 * b, '#fff0c0', 0.5 * b + 0.4 * f);
           for (let i = 0; i < 9; i++) {
