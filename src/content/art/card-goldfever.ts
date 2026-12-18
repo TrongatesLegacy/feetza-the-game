@@ -591,7 +591,7 @@ function nearPx(x: number, y: number, o: Float32Array): void {
 }
 const NEAR_BOX = { x: 0, y: 262, w: 264, h: 38 };
 
-const DRIFT_BOX = { x: 268, y: 244, w: 206, h: 56 };
+const DRIFT_BOX = { x: 268, y: 262, w: 206, h: 38 };
 
 /** Gold smeared on the quartz where the soft point scraped and slid (the quartz unmarked under it). */
 function smear(ctx: Ctx): void {
@@ -839,7 +839,7 @@ function headPx(x: number, y: number, o: Float32Array): void {
   put(o, c, smooth(1, 0.92, Math.abs(t)));
 }
 
-const HAFT_BOX = { x: BUTT[0] - 14, y: EYE[1] - 10, w: EYE[0] - BUTT[0] + 30, h: BUTT[1] - EYE[1] + 22 };
+const HAFT_BOX = { x: BUTT[0] - 14, y: EYE[1] - 14, w: EYE[0] - BUTT[0] + 30, h: BUTT[1] - EYE[1] + 26 };
 const HEAD_BOX = { x: 150, y: 36, w: 258, h: 180 };
 
 /** The pick's shadow thrown on the quartz and the snow, away from the strike (soft, short). */
@@ -990,9 +990,9 @@ export const GOLDFEVER_CARD: CardSceneSpec = {
         pixels(ctx, HEAD_BOX, headPx, 2);
       },
     },
-    { id: 'spray', box: { x: STRIKE[0] - 110, y: STRIKE[1] - 90, w: 220, h: 110 }, draw: (ctx) => spray(ctx) },
+    { id: 'spray', box: { x: STRIKE[0] - 124, y: STRIKE[1] - 90, w: 234, h: 124 }, draw: (ctx) => spray(ctx) },
     { id: 'front', box: { x: FRONT_AT[0] - 36, y: FRONT_AT[1] - 36, w: 72, h: 72 }, draw: (ctx) => front(ctx) },
-    { id: 'star', box: { x: STRIKE[0] - 46, y: STRIKE[1] - 36, w: 84, h: 80 }, draw: (ctx) => star(ctx) },
+    { id: 'star', box: { x: STRIKE[0] - 50, y: STRIKE[1] - 40, w: 90, h: 86 }, draw: (ctx) => star(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.18, cool: 0.3, sat: 0.1 }),
@@ -1008,11 +1008,12 @@ const FRESH = Array.from({ length: 9 }, (_, i) => ({ a: -Math.PI * (0.2 + 0.7 * 
 const DRIP_FROM: Pt = [HEAD_PTS[HEAD_PTS.length - 1][0] + 6, HEAD_PTS[HEAD_PTS.length - 1][1] + 9];
 const DRIP_INK = rgba(INK, 0.7);
 
-/** A point up the haft from the eye towards the front (q 0 at the eye … 1 at the front). */
-const upHaft = (q: number): Pt => {
-  const a = 1 - (1 - FRONT) * q;
-  return [BUTT[0] + HU[0] * HAFT_LEN * a, BUTT[1] + HU[1] * HAFT_LEN * a];
-};
+/** A point up the haft from the eye towards the front (q 0 at the eye … 1 at the front), x and y apart (nothing
+ *  allocated a frame). */
+const hx = (q: number): number => BUTT[0] + HU[0] * HAFT_LEN * (1 - (1 - FRONT) * q);
+const hy = (q: number): number => BUTT[1] + HU[1] * HAFT_LEN * (1 - (1 - FRONT) * q);
+/** The gilding's front (where the sparkle stops). */
+const FRONT_END: Pt = [hx(1), hy(1)];
 
 registerCardScene(
   GOLDFEVER_CARD,
@@ -1033,14 +1034,15 @@ registerCardScene(
           // a sparkle runs up the gilded haft to the front, which flares
           const run = (u - 0.12) / 0.45;
           if (run > 0 && run < 1) {
-            const [sx, sy] = upHaft(run);
+            const sx = hx(run);
+            const sy = hy(run);
             const a = rise(run, 0.15) * (1 - smooth(0.85, 1, run));
             glowFast(ctx, sx, sy, 16, '#ffd060', 0.7 * a);
             twinkle(ctx, sx, sy, 14, a, run * 3, '#fffbe6');
           }
           const fr = bump((u - 0.5) / 0.4, 0.3);
           if (fr > 0) {
-            const [fx, fy] = upHaft(1);
+            const [fx, fy] = FRONT_END;
             glowFast(ctx, fx, fy, 26, '#ffa030', 0.6 * fr);
             twinkle(ctx, fx + HN[0] * 3, fy + HN[1] * 3, 12, fr, 0.6, '#fff4d0');
           }
