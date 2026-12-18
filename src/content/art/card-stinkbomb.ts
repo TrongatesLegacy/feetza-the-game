@@ -44,10 +44,10 @@ const WH = { x: 234, y: 182, rx: 112, ry: 30, side: 50 };
 const NOTCH: [number, number] = [0.98, 2.0];
 const inNotch = (a: number): boolean => a > NOTCH[0] && a < NOTCH[1];
 /** The doorway: an arch in the back wall, its sides, top of its straight sides, sill. */
-const DOOR = { x0: 362, x1: 456, spring: 110, sill: 262 };
+const DOOR = { x0: 350, x1: 444, spring: 110, sill: 262 };
 /** The cage's hook (its pivot) and its body. */
-const HOOK: [number, number] = [409, 70];
-const CAGE = { x: 409, top: 122, bot: 248, r: 42 };
+const HOOK: [number, number] = [397, 70];
+const CAGE = { x: 397, top: 122, bot: 248, r: 42 };
 /** The rack's front plank under the wheel. */
 const PLANK = { y0: 228, y1: 244, x0: 84, x1: 384 };
 
@@ -621,10 +621,10 @@ interface Stink {
 }
 /** Four big lines, back to front, fanning up out of the split; they cross once each (the overlap). */
 const STINKS: Stink[] = [
-  { x: 216, y: 196, dx: -70, len: 136, amp: 12, waves: 2.2, ph: 0.4, w: 12 },
-  { x: 272, y: 198, dx: 78, len: 138, amp: 12, waves: 2.3, ph: 2.4, w: 12 },
-  { x: 234, y: 204, dx: -16, len: 168, amp: 14, waves: 2.6, ph: 3.6, w: 14 },
-  { x: 254, y: 206, dx: 30, len: 158, amp: 14, waves: 2.4, ph: 0.9, w: 13 },
+  { x: 216, y: 196, dx: -76, len: 118, amp: 10, waves: 1.9, ph: 0.4, w: 11 },
+  { x: 272, y: 198, dx: 70, len: 146, amp: 13, waves: 2.6, ph: 2.4, w: 12 },
+  { x: 234, y: 204, dx: -10, len: 172, amp: 16, waves: 2.2, ph: 3.6, w: 15 },
+  { x: 254, y: 206, dx: 36, len: 132, amp: 12, waves: 3.0, ph: 0.9, w: 12 },
 ];
 /** A point along a stink line (t 0 at the paste … 1 at its tip) and its half thickness there (swelling up out of the
  *  paste, tapering to a curled point). */
@@ -685,6 +685,7 @@ function stinkLine(ctx: Ctx, k: Stink, wave = 0, alpha = 1): void {
   for (let i = N; i >= 0; i--) shape.lineTo(b[i][0], b[i][1]);
   shape.closePath();
   // the smell's haze round it (gas, not a stalk)
+  glowAt(ctx, mid[0][0], mid[0][1] - 14, k.w * 2.2, '#c8f050', 0.22);
   ctx.strokeStyle = rgba('#b8f040', 0.12);
   ctx.lineCap = 'butt';
   ctx.lineWidth = k.w * 2.2;
@@ -880,6 +881,8 @@ const DROP: [number, number, number] = [342, 94, 20];
 const DROP_BOX: Box = { x: DROP[0] - 44, y: DROP[1] - 50, w: 88, h: 96 };
 function dropper(ctx: Ctx): void {
   const [x, y, r] = DROP;
+  // (a little of the lines' green behind it, so it stands off the dark arch)
+  glowAt(ctx, x, y, r * 1.8, '#c8f060', 0.22);
   fly(ctx, x, y, r, 2.5, GLOW[0], true);
   ctx.save();
   ctx.strokeStyle = rgba('#f4ffd0', 0.75);
