@@ -7,7 +7,7 @@
 import { CARD_SAFE, cardBandProblem, frameOf } from './art/scene/card';
 import { cardCacheBytes } from './art/scene/cardCache';
 import { cardScene, letCachesGo, paintCardArtNow } from './game/cardArt';
-import { type CardArtMode, cartFrameStats, cartFrames, cartGoLiveLog, cartLoop, toppingArt } from './ui/cardArt';
+import { type CardArtMode, cartFrameStats, cartFrames, cartGoLiveLog, cartLoop, cartResting, toppingArt } from './ui/cardArt';
 
 const q = new URLSearchParams(location.search);
 const id = q.get('id') ?? '';
@@ -255,6 +255,29 @@ const PERIOD_FLAG = 12;
  *  by a hair of time between the two frames compared). */
 const midOf = (L: number) => +(L / 2 + 0.0173).toFixed(4);
 
+/** Where a card's beat leaves the rest and comes back to it (CardHooks.resting), to a fifth of a millisecond: each edge's moment
+ *  is the first frame on its far side, lo the last on its near side, a fifth of a millisecond before. */
+function beatEdges(resting: ((t: number) => boolean) | undefined, L: number): { kind: 'start' | 'end'; lo: number; t: number }[] {
+  if (!resting) return [];
+  const out: { kind: 'start' | 'end'; lo: number; t: number }[] = [];
+  const step = 0.01;
+  for (let t = step; t <= L + 1e-9; t += step) {
+    const was = resting(t - step);
+    if (was === resting(t)) continue;
+    // (narrow it to a fifth of a millisecond: lo on the near side, hi on the far)
+    let lo = t - step;
+    let hi = t;
+    while (hi - lo > 0.0002) {
+      const m = (lo + hi) / 2;
+      if (resting(m) === was) lo = m;
+      else hi = m;
+    }
+    // (an edge at the loop point is the loop point's own check)
+    if (hi > 0.002 && hi < L - 0.002) out.push({ kind: was ? 'start' : 'end', lo, t: hi });
+  }
+  return out;
+}
+
 /** `sheet:loops`: the loop audit over every moving card (`--only` picks some): each card's frames just before and at
  *  its loop point side by side, and a line a card with its wrap, mid-loop and a-loop-later Δ (loopFlags). */
 async function loopsSheet(only?: string[]): Promise<{ sheet: HTMLCanvasElement; lines: string[] }> {
@@ -292,6 +315,15 @@ async function loopsSheet(only?: string[]): Promise<{ sheet: HTMLCanvasElement; 
       cells.push({ cid, a: f[3], b: f[4], map, bad: flags.length > 0 });
       // (not the same a loop later: that pair too, mid-loop and a loop on)
       if (period > PERIOD_FLAG) cells.push({ cid: `${cid} a loop later`, a: f[1], b: f[5], map: jumpMap(f[1], f[5]).map, bad: true });
+      // a Rare's beat (rareLive) sits inside the loop: it must leave the rest and come back to it without a jump too
+      for (const e of beatEdges(cartResting(art), L)) {
+        const [a, b] = cartFrames(art, [e.lo, e.t], { dt: DT });
+        const { n, map } = jumpMap(a, b);
+        if (n > JUMP_FLAG) {
+          lines.push(`${''.padEnd(16)} its beat's ${e.kind} at ${e.t.toFixed(3)} s: jump ${n} px  ← a jump at the beat's ${e.kind}`);
+          cells.push({ cid: `${cid} beat ${e.kind}`, a, b, map, bad: true });
+        }
+      }
     } else lines.push(`${cid.padEnd(16)} no loop`);
     box.remove();
     painted.art.thin();

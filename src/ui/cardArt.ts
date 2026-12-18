@@ -815,6 +815,13 @@ export function cartLoop(el: HTMLElement): number | undefined {
   return s?.hooks?.loop;
 }
 
+/** Dev: whether a card is at rest at t (CardHooks.resting: a Rare's beat, rareLive), once its live code is up. */
+export function cartResting(el: HTMLElement): ((t: number) => boolean) | undefined {
+  const s = byEl.get(el);
+  if (s) goNow(s);
+  return s?.hooks?.resting;
+}
+
 /** Dev (scripts/prebuild/measure.mjs): what the cards on the page hold: each distinct card's pieces and still, the
  *  page's canvases, and the module caches of the cards that have any (bytes). */
 export function cartMemory(): { cards: number; art: number; canvases: number; caches: number; live: number; total: number } {
