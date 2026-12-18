@@ -46,7 +46,7 @@ const NECK = 54;
 const SH = 118;
 
 /** The jar and the piano round it are laid out in their own units and drawn at GROUP_K round GROUP_AT (inGroup): the
- *  jar and its heap about 70% of the clear band's height, up and to the left, with only as much lid as the reflection
+ *  jar and its heap about 75% of the clear band's height, a little left of centre, with only as much lid as the reflection
  *  and the spill need. The bar behind is not scaled. */
 const GROUP_K = 1.3;
 const GROUP_AT: Pt = [243, 161];

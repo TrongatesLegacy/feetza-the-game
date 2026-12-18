@@ -61,9 +61,9 @@ const LID = homography(UNIT, [LID_FREE_N, LID_FREE_F, TBR, TFR]);
 
 /** The one light: the display lamp above, out of frame. */
 const L = keyLight({ x: 290, y: -20, col: '#ffe2a8', reach: 300, dark: '#0c0612', fill: '#2c2240', hot: '#fffaf0', rimCol: '#fff0d0' });
-/** The lamp's light on a point (1 under it, falling off to the sides and down). */
 /** The lamp's shade (its arm's foot) on the card, just inside the top edge. */
 const LAMP: Pt = [292, 4];
+/** The lamp's light on a point (1 under it, falling off to the sides and down). */
 const lampAt = (x: number, y: number): number => Math.exp(-(((x - 290) / 170) ** 2)) * (0.55 + 0.45 * Math.exp(-Math.max(0, y - 120) / 160));
 
 /** Two '#rrggbb' colours mixed. */
@@ -359,7 +359,6 @@ function coils(ctx: Ctx, near: boolean): void {
       seg(i, 0.6);
     }
     if (near) {
-      ctx.lineWidth = 1.4;
       for (let i = 1; i < pts.length; i++) {
         ctx.strokeStyle = rgba('#ffd89a', Math.sqrt(pts[i].face));
         ctx.lineWidth = 2;
@@ -819,9 +818,9 @@ export const SPRING_CARD: CardSceneSpec = {
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
     { id: 'box', draw: (ctx) => box(ctx) },
-    { id: 'front', draw: (ctx) => front(ctx) },
-    { id: 'back', draw: (ctx) => coils(ctx, false) },
-    { id: 'front', draw: (ctx) => coils(ctx, true) },
+    { id: 'props', draw: (ctx) => front(ctx) },
+    { id: 'coilsFar', draw: (ctx) => coils(ctx, false) },
+    { id: 'coilsNear', draw: (ctx) => coils(ctx, true) },
     {
       id: 'pizza',
       draw(ctx) {
