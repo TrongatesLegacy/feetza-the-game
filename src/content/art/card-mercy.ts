@@ -879,12 +879,12 @@ function sliceDrips(ctx: Ctx): void {
     ctx.fillRect(bx - 1.4, by + 1, 1, len * 0.5);
   }
 }
-const SLICE_BOX = { x: 228, y: BITE[1] + 1, w: 132, h: 298 - BITE[1] - 1 };
+const SLICE_BOX = { x: 228, y: BITE[1] + 1, w: 142, h: 298 - BITE[1] - 1 };
 function slice(ctx: Ctx): void {
-  ropeGlow(ctx, BITE_S + 2, ROPE_LEN, false);
+  ropeGlow(ctx, BITE_S + 10, ROPE_LEN, false);
   pixels(ctx, SLICE_BOX, slicePx, 2);
   sliceDrips(ctx);
-  pixels(ctx, { x: BITE[0] - 16, y: BITE[1] + 1, w: 40, h: TIP[1] - BITE[1] + 8 }, ropePx(BITE_S + 0.6, ROPE_LEN), 2);
+  pixels(ctx, { x: BITE[0] - 16, y: BITE[1] + 1, w: 58, h: TIP[1] - BITE[1] + 18 }, ropePx(BITE_S + 0.6, ROPE_LEN), 2);
 }
 
 // ——— the cutter ———
@@ -1053,9 +1053,9 @@ function cutterPx(x: number, y: number, o: Float32Array): void {
   put(o, col);
 }
 const CUT_BOX = {
-  x: C.x - C.r - 3,
+  x: C.x - C.r - 18,
   y: Math.floor(C.y + DIR[1] * C.r * HANDLE[1] - C.r * 0.25),
-  w: Math.ceil(DIR[0] * C.r * HANDLE[1] + C.r * 1.3 + 6),
+  w: Math.ceil(DIR[0] * C.r * HANDLE[1] + C.r * 1.3 + 21),
   h: 0,
 };
 CUT_BOX.h = Math.ceil(C.y + C.r + 3 - CUT_BOX.y);
@@ -1118,18 +1118,28 @@ const GRIT = Array.from({ length: 13 }, (_, i) => {
   const t = hash(i, 22);
   return { x: 262 + hash(i, 21) * 14 - t * 6, y: 186 + t * 92, r: 1.1 + hash(i, 23) * 1.8 * (1 - t * 0.5) };
 });
-function grit(ctx: Ctx, fall = 0): void {
-  for (const { x, y, r } of GRIT) {
-    const gy = y + fall * 26;
-    ctx.fillStyle = '#9a7890';
-    ctx.strokeStyle = rgba(INK, 0.75);
-    ctx.lineWidth = 0.6;
-    ctx.beginPath();
-    ctx.arc(x, gy, r, 0, TAU);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = rgba('#ffd8a0', 0.85);
-    ctx.fillRect(x - r * 0.4, gy - r * 0.6, r * 0.6, r * 0.45);
+const GRIT_INK = rgba(INK, 0.75);
+const GRIT_LIT = rgba('#ffd8a0', 0.85);
+/** A crumb of rock (lit on top). */
+function crumb(ctx: Ctx, x: number, gy: number, r: number): void {
+  ctx.fillStyle = '#9a7890';
+  ctx.strokeStyle = GRIT_INK;
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.arc(x, gy, r, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = GRIT_LIT;
+  ctx.fillRect(x - r * 0.4, gy - r * 0.6, r * 0.6, r * 0.45);
+}
+function grit(ctx: Ctx): void {
+  for (const { x, y, r } of GRIT) crumb(ctx, x, y, r);
+}
+/** Fresh crumbs knocked off the corner by the bite (the beat's own, at q 0…1 of their fall). */
+function freshGrit(ctx: Ctx, q: number): void {
+  for (let i = 0; i < 6; i++) {
+    const { r } = GRIT[i];
+    crumb(ctx, BITE[0] - 6 + i * 2.2 - q * (4 + i * 1.5), BITE[1] + 12 + i * 3 + 150 * q * q, r);
   }
 }
 
@@ -1170,6 +1180,11 @@ export const MERCY_CARD: CardSceneSpec = {
 /** The beat (0…1): the cutter lifts off the rope and bites again (at HIT): a flash, the slice drops a hand's width on
  *  the stretching rope and swings, a drip of cheese falls from the neck; then it all hangs on as it was. */
 const HIT = 0.3;
+/** The two strands left across the neck while the slice drops: their offset across and width. */
+const STRANDS: readonly (readonly [number, number])[] = [
+  [-1.4, 1.6],
+  [1.2, 1.1],
+];
 const HANDLE_END: [number, number] = [C.x + DIR[0] * C.r * HANDLE[1], C.y + DIR[1] * C.r * HANDLE[1]];
 
 registerCardScene(
@@ -1188,7 +1203,7 @@ registerCardScene(
       return {
         beat(u) {
           // the cutter swings up off the rope, then bites back down at HIT and rests there
-          cu.rotation = u < HIT ? -0.14 * Math.sin((u / HIT) * Math.PI) : 0;
+          cu.rotation = u < HIT ? 0.12 * Math.sin((u / HIT) * Math.PI) : 0;
           // the slice drops on the stretching rope at the bite and swings, then creeps back up to where it hangs
           const v = (u - HIT) / (1 - HIT);
           drop = u > HIT ? 9 * bump(v, 0.12) : 0;
@@ -1207,12 +1222,10 @@ registerCardScene(
           // the strands stretched across the gap the drop opens at the neck
           if (drop > 0.05) {
             ctx.save();
-            ctx.strokeStyle = rgba('#ffe8a8', 0.95 * smooth(0.05, 2, drop));
+            ctx.strokeStyle = '#ffe8a8';
+            ctx.globalAlpha = 0.95 * smooth(0.05, 2, drop);
             ctx.lineCap = 'round';
-            for (const [off, wd] of [
-              [-1.4, 1.6],
-              [1.2, 1.1],
-            ] as const) {
+            for (const [off, wd] of STRANDS) {
               ctx.lineWidth = wd;
               ctx.beginPath();
               ctx.moveTo(BITE[0] + off, BITE[1] - 1);
@@ -1240,9 +1253,10 @@ registerCardScene(
             ctx.restore();
           }
           if (u > HIT) {
+            const q = (u - HIT) / (1 - HIT);
             ctx.save();
-            ctx.globalAlpha = 1 - smooth(0.8, 1, u);
-            grit(ctx, (u - HIT) * 2);
+            ctx.globalAlpha = smooth(0, 0.06, q) * (1 - smooth(0.6, 0.95, q));
+            freshGrit(ctx, q);
             ctx.restore();
           }
         },
