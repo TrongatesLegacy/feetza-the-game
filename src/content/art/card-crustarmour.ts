@@ -13,8 +13,9 @@
 // blazes in the armour's polish (a mirror of the yard, pixel by pixel). The sparks are the brightest thing.
 //
 // Far to near: the sky, the castle and the stands, the snapped rail, the sand, the crater and the pillar, the bent pole
-// and flung boards, the knight, the clods (still); the shield's dome (a boxed still); the sparks (a sprite). Live: the
-// sparks die down and flare again off the helm with a flash; a late clod drops back into the crater.
+// and flung boards, the knight, the clods (still); the shield's dome (a boxed still); the sparks (a sprite). Live (a 2 s
+// beat in a 5 s loop): the sparks die down and flare again off the helm with a flash; a late clod drops back into the
+// crater.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
@@ -289,7 +290,6 @@ function far(ctx: Ctx): void {
     ctx.fill();
     pennant(ctx, x + w / 2, top - 30, 20, 6, b === '#f0c848' ? '#f0c848' : a, mix(a, '#000000', 0.2), x * 0.05, 1.2);
   }
-  // the tilt rail: a long barrier across the yard, boards painted in red and white chevrons, a capping rail
   // the tilt rail: a long barrier across the yard, boards painted in red and white chevrons, a capping rail; snapped
   // in the middle by the blow, its ends splayed outward
   const GAP: [number, number] = [184, 390];
@@ -302,7 +302,7 @@ function far(ctx: Ctx): void {
   const RB = 158;
   ctx.fillStyle = '#5a3a28';
   for (let x = 6; x < W; x += 74) ctx.fillRect(x, RT - 3, 5, RB - RT + 6);
-  for (let x = -20; x < W; x += 18) {
+  for (let x = -18; x < W; x += 18) {
     ctx.fillStyle = (x / 18) % 2 ? '#f2e8d8' : '#c22e34';
     ctx.beginPath();
     ctx.moveTo(x, RB);
@@ -364,7 +364,6 @@ function sand(ctx: Ctx): void {
     // raked furrows across the yard, and hoof scuffs
     const fur = Math.sin(z * 26 + n * 3) * 0.5 + 0.5;
     const scuff = smooth(0.62, 0.78, fbm(X * 2.4 + 9, z * 3.2, 3));
-    // the light: the low sun, catching the furrows' near faces
     // grain and pebbles near us, each pebble lit on its sunward side
     const grain = (fbm(x * 0.55, y * 1.1, 2) - 0.5) * 0.22 * smooth(170, 260, y);
     const pb = fbm(x * 0.16 + 31, y * 0.32, 2);
@@ -496,7 +495,6 @@ function ell(x: number, y: number, cx: number, cy: number, rx: number, ry: numbe
  *  pizza; an ink line round each piece; the steel a mirror of the yard. */
 function knightPx(x: number, y: number, o: Float32Array): void {
   const col: RGB = [0, 0, 0];
-  let sdOut = 1e9;
   let ink = 0;
   let done = false;
   // the helm: a barrel with a domed crown, an eye slit with a cross of brass, breaths on its right cheek
@@ -506,7 +504,6 @@ function knightPx(x: number, y: number, o: Float32Array): void {
     let sd: number;
     if (y < dome) sd = Math.hypot(x - HELM.x, ((y - dome) * HELM.hw) / 12) - HELM.hw;
     else sd = Math.max(Math.abs(x - HELM.x) - HELM.hw, y - HELM.bot);
-    sdOut = Math.min(sdOut, sd);
     if (sd < 0.5) {
       let nx = Math.max(-0.98, Math.min(0.98, hx));
       let ny = 0;
@@ -534,7 +531,7 @@ function knightPx(x: number, y: number, o: Float32Array): void {
       for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
         if (Math.hypot(x - (HELM.x + 12 + i * 5), y - (86 + j * 4.5)) < 1.3) col[0] = col[1] = col[2] = 20;
       }
-      ink = smooth(-1.6, -0.5, sd) + (Math.abs(sd) < 0.5 ? 0 : 0);
+      ink = smooth(-1.6, -0.5, sd);
       done = true;
       o[3] = sat(0.5 - sd);
     }
@@ -543,19 +540,16 @@ function knightPx(x: number, y: number, o: Float32Array): void {
   if (!done) {
     for (const p of PAUL) {
       const e = ell(x, y, p.x, p.y, p.rx, p.ry, p.rot);
-      sdOut = Math.min(sdOut, e.sd);
       if (e.sd < 0.5) {
-        const q = Math.min(0.97, Math.hypot(e.u, e.v));
         const c = Math.cos(p.rot);
         const s = Math.sin(p.rot);
-        let nx = (e.u * c - e.v * s) * 0.9;
+        const nx = (e.u * c - e.v * s) * 0.9;
         let ny = (e.u * s + e.v * c) * 0.9;
         // the lames: steps across it
         const lame = e.v > 0.15 ? (e.v > 0.55 ? 2 : 1) : 0;
         const lv = lame === 0 ? 0 : e.v - (lame === 1 ? 0.15 : 0.55);
         if (lame) ny += 0.35 - lv * 1.2;
         const nz = Math.sqrt(Math.max(0.03, 1 - Math.min(0.97, nx * nx + ny * ny)));
-        nx *= q > 0 ? 1 : 1;
         steel(nx, ny, nz, Math.abs(lv) < 0.05 && lame ? 1 : 0, 0.95, col);
         // the lame's edge: an ink step
         if (lame && lv < 0.05) {
@@ -573,7 +567,6 @@ function knightPx(x: number, y: number, o: Float32Array): void {
   // the gorget: a collar of steel under the helm
   if (!done) {
     const e = ell(x, y, HELM.x, HELM.bot + 2, HELM.hw + 6, 9);
-    sdOut = Math.min(sdOut, e.sd);
     if (e.sd < 0.5) {
       const nx = e.u * 0.85;
       const ny = e.v * 0.7 - 0.2;
@@ -589,7 +582,6 @@ function knightPx(x: number, y: number, o: Float32Array): void {
     const e = ell(x, y, CU.x, CU.y, CU.rx, CU.ry);
     // cut flat along its foot, where the faulds take over
     const sd = Math.max(e.sd, y - (CU.y + CU.ry * 0.78));
-    sdOut = Math.min(sdOut, sd);
     if (sd < 0.5) {
       const q2 = Math.min(0.96, e.u * e.u + e.v * e.v);
       let nx = e.u * 0.86;
@@ -673,7 +665,6 @@ function knightPx(x: number, y: number, o: Float32Array): void {
       const y0 = top0 + i * 10 + 7 * dx * dx;
       const y1 = y0 + 12;
       const sd = Math.max(Math.abs(x - CU.x) - (46 - i * 5), Math.max(y0 - y, y - y1));
-      if (i === 0) sdOut = Math.min(sdOut, sd);
       if (sd < 0.5) {
         const t = (y - y0) / 12;
         const nx = dx * 0.7;
@@ -692,8 +683,8 @@ function knightPx(x: number, y: number, o: Float32Array): void {
     if (sd < 0.5) {
       pizzaAt(x, y, col);
       ink = smooth(-1.6, -0.5, sd);
-      // the plates' shadow on the cheese round them (the sun from the right and in front)
-      const e = ell(x + 5, y + 3, CU.x, CU.y, CU.rx, CU.ry);
+      // the plates' shadow on the cheese round them, thrown left and down (the sun up on the right and in front)
+      const e = ell(x + 5, y - 3, CU.x, CU.y, CU.rx, CU.ry);
       const shadow = e.sd < 4 ? 0.45 : 0;
       col[0] *= 1 - shadow;
       col[1] *= 1 - shadow;
@@ -703,7 +694,6 @@ function knightPx(x: number, y: number, o: Float32Array): void {
     }
   }
   if (!done) return;
-  void sdOut;
   o[0] = Math.min(255, col[0] * (1 - ink) + 26 * ink);
   o[1] = Math.min(255, col[1] * (1 - ink) + 16 * ink);
   o[2] = Math.min(255, col[2] * (1 - ink) + 24 * ink);
@@ -815,7 +805,7 @@ function craterPx(x: number, y: number, o: Float32Array): void {
   const u = (x - CR.x) / CR.rx;
   const v = (y - CR.y) / CR.ry;
   const q = Math.hypot(u, v);
-  if (q > 1.3 && Math.abs(u) > 1.3) return;
+  if (Math.abs(u) > 1.3) return;
   const n = fbm(x * 0.1, y * 0.2, 3);
   const su = Math.sqrt(Math.max(0, 1 - u * u));
   const far = CR.y - CR.ry * su;
@@ -921,8 +911,8 @@ function pillarPx(x: number, y: number, o: Float32Array): void {
     c = lerp3(c, hex('#3a2638'), band * 0.25);
     c = lerp3(c, hex('#fff0c8'), smooth(top + PIL.ry * 2 + 2, top + PIL.ry * 2 - 1, y) * smooth(0.2, 0.9, dx) * 0.6);
   }
-  // its edge rimmed by the sun on the right, an ink line round it
-  put(o, c, smooth(-1, 0.5, Math.min(y - top, bot - y) * 1.0) * smooth(1, 0.985, Math.abs(dx)));
+  // its edge rimmed by the sun on the right
+  put(o, c, smooth(-1, 0.5, Math.min(y - top, bot - y)) * smooth(1, 0.985, Math.abs(dx)));
 }
 
 /** Clods of sand still in the air over the crater, thrown up and out: dark lumps lit on their sunward (right) tops,
@@ -1037,23 +1027,23 @@ function planks(ctx: Ctx): void {
 }
 
 /** The fading shield bubble: one clean gold ring round the knight (the stomp shield, spent), a thin dome. */
-function bubble(ctx: Ctx, a = 1): void {
+function bubble(ctx: Ctx): void {
   const [cx, cy] = kn(PZ.x, (HELM.top + GROUND) / 2 + 14);
   const rx = 140;
   const ry = 112;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineWidth = 7;
-  ctx.strokeStyle = rgba('#ffa020', 0.45 * a);
+  ctx.strokeStyle = rgba('#ffa020', 0.45);
   ctx.beginPath();
   ctx.ellipse(cx, cy, rx, ry, 0, Math.PI * 0.94, Math.PI * 2.06);
   ctx.stroke();
   ctx.lineWidth = 3.4;
-  ctx.strokeStyle = rgba('#ffd860', a);
+  ctx.strokeStyle = '#ffd860';
   ctx.stroke();
   const fill = ctx.createRadialGradient(cx, cy, rx * 0.5, cx, cy, rx);
   fill.addColorStop(0, rgba('#ffc040', 0));
-  fill.addColorStop(1, rgba('#ffb030', 0.3 * a));
+  fill.addColorStop(1, rgba('#ffb030', 0.3));
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.ellipse(cx, cy, rx, ry, 0, Math.PI, TAU);
@@ -1061,7 +1051,7 @@ function bubble(ctx: Ctx, a = 1): void {
   // ripples where the stomp struck it, over the helm
   for (const [k, al] of [[1, 0.8], [2, 0.5]] as const) {
     ctx.lineWidth = 2;
-    ctx.strokeStyle = rgba('#fff4c0', al * a);
+    ctx.strokeStyle = rgba('#fff4c0', al);
     ctx.beginPath();
     ctx.ellipse(cx, cy - ry, 18 + k * 16, 5 + k * 4, 0, 0.15 * Math.PI, 0.85 * Math.PI);
     ctx.stroke();
@@ -1069,7 +1059,7 @@ function bubble(ctx: Ctx, a = 1): void {
   ctx.restore();
 }
 
-/** Where the stomp's sparks fly from: the helm's crown, both pauldrons, the breastplate's boss; [x, y, size]. */
+/** Where the stomp's sparks fly from: the helm's crown and both pauldrons; [x, y, size]. The helm's (bigger than BIG_BURST) throws every streak, the pauldrons a third each. */
 const BURSTS: [number, number, number][] = [
   [...kn(HELM.x, HELM.top + 2), 1.35],
   [...kn(PAUL[0].x - 8, PAUL[0].y - 10), 0.85],
@@ -1081,24 +1071,28 @@ const SPARKS: [number, number, number, number][] = Array.from({ length: 34 }, (_
   return [Math.cos(a), Math.sin(a), 20 + hash(i, 12) * 52, 0.9 + hash(i, 13) * 0.9];
 });
 
+/** A burst this big or bigger throws every streak. */
+const BIG_BURST = 1.2;
+/** How far along their flight the still shows the streaks (0 leaving the armour, 1 at full length). */
+const T = 0.5;
+
 /** The sparks still skittering off the armour, brightest at the helm's crown where the blow came down. */
-function sparks(ctx: Ctx, t = 0.5, a = 1): void {
+function sparks(ctx: Ctx): void {
   BURSTS.forEach(([hx, hy, s], b) => {
-    glowAt(ctx, hx, hy, 46 * s, '#ffb030', 0.7 * a);
-    glowAt(ctx, hx, hy, 20 * s, '#fffbe8', a);
+    glowAt(ctx, hx, hy, 46 * s, '#ffb030', 0.7);
+    glowAt(ctx, hx, hy, 20 * s, '#fffbe8', 1);
     ctx.save();
     ctx.lineCap = 'round';
-    ctx.globalAlpha = a;
     ctx.globalCompositeOperation = 'lighter';
     SPARKS.forEach(([cx, cy, sp, w], i) => {
-      if (i % 3 !== b && s < 1.2) return;
-      const L0 = sp * s;
-      const d0 = L0 * Math.max(0, t - 0.3);
-      const d1 = L0 * t;
+      if (i % 3 !== b && s < BIG_BURST) return;
+      const reach = sp * s;
+      const d0 = reach * Math.max(0, T - 0.3);
+      const d1 = reach * T;
       const x0 = hx + cx * d0;
-      const y0 = hy + cy * d0 + 40 * (t - 0.3) ** 2;
+      const y0 = hy + cy * d0 + 40 * (T - 0.3) ** 2;
       const x1 = hx + cx * d1;
-      const y1 = hy + cy * d1 + 40 * t * t;
+      const y1 = hy + cy * d1 + 40 * T * T;
       ctx.strokeStyle = rgba('#ff9a20', 0.75);
       ctx.lineWidth = w * 2.6;
       ctx.beginPath();
@@ -1113,7 +1107,7 @@ function sparks(ctx: Ctx, t = 0.5, a = 1): void {
       ctx.stroke();
     });
     ctx.restore();
-    twinkle(ctx, hx, hy, 30 * s * a, 1, 0.3 + b);
+    twinkle(ctx, hx, hy, 30 * s, 1, 0.3 + b);
   });
 }
 
@@ -1230,29 +1224,27 @@ registerCardScene(
     sprites: { sparks: 1 },
     setup(k) {
       const sp = k.sprite('sparks');
-      let u0 = -1;
       return {
         beat(u) {
-          u0 = u;
           // the sparks die down, then skitter up again off the helm
           sp.alpha = u < 0.3 ? 1 - smooth(0, 0.25, u) * 0.75 : 0.25 + 0.75 * smooth(0.3, 0.42, u);
         },
-        rest() {
-          u0 = -1;
-        },
-        draw(ctx) {
-          const u = u0;
-          if (u < 0) return;
-          // a flash at the crown as the sparks flare again, and the spent shield's ring pulsing once
+        draw(ctx, u) {
+          // a flash at the crown as the sparks flare again
           const f = flash(u - 0.3, 0.3);
           const [hx, hy] = BURSTS[0];
           if (f > 0) {
             glowFast(ctx, hx, hy, 70, '#ffc050', 0.5 * f);
             glowFast(ctx, hx, hy, 22, '#fffbe8', 0.8 * f);
           }
-          // a late clod dropping back into the crater
+          // a late clod dropping back into the crater's shade, fading in high up and out as it lands
           const t = smooth(0.1, 0.9, u);
-          if (t > 0 && t < 1) clod(ctx, 140 + 30 * t, 112 + 120 * t * t, 4.5);
+          if (t > 0 && t < 1) {
+            ctx.save();
+            ctx.globalAlpha = sat(t / 0.15) * sat((1 - t) / 0.15);
+            clod(ctx, 178 + 24 * t, 60 + 160 * t * t, 4.5);
+            ctx.restore();
+          }
         },
       };
     },
