@@ -26,6 +26,10 @@ import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, smooth } from
 import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
+/** The colours the shading asks for, parsed once (`hex` parses its string on every call, and these run per sample). */
+const HEX: Record<string, RGB> = {};
+const hx = (h: string): RGB => (HEX[h] ??= hex(h));
+
 const W = 560;
 const H = 300;
 const TAU = Math.PI * 2;
@@ -127,13 +131,15 @@ function parts(p: V3): void {
   const rq = Math.hypot(u, v);
   const flare = 1 + 0.16 * smooth(0.3, 0, s);
   const [, taped] = spiral(s, th);
-  const handle = Math.max(rq - RH * flare, -s);
+  const handle = Math.max(rq - RH * flare, -s, s - LH);
   D[1] = taped ? 9 : handle;
   D[2] = taped ? Math.max(rq - RH * flare - TH, -s) : 9;
   // the blade: flat in the picture's plane, widening from the shoulder
   const bw = RH + (BW - RH) * smooth(LH, LH + SH, s);
   const blade = Math.max(Math.abs(u) - bw, Math.abs(v) - BT * smooth(LH - 0.2, LH + 0.6, s) - 0.02, LH - s);
-  D[3] = smin(blade, Math.max(rq - RH, LH - 0.6 - s), 0.25);
+  // (the handle's root swells into the blade at the shoulder and stops there; the blade's width grows faster than its
+  // distance, so its distance is taken shorter to march safely past the shoulder's sides)
+  D[3] = smin(blade * 0.6, Math.max(rq - RH, LH - 0.6 - s, s - LH - 0.3), 0.25);
   if (s < LH - 0.6) D[3] = Math.max(D[3], LH - 0.65 - s);
   // (each group of parts only where a point is near it; further off its bound stands for it)
   const rb = seg(p, LEAVE, ROLL) - ROLL_R - 0.3;
@@ -230,9 +236,9 @@ const KEY = norm([-0.28, -0.5, 0.82]);
 /** The lamp's place (world units), for its falloff: the near end of the handle gets the most of it. */
 const LAMP: V3 = [-3.2, -3.5, 4.2];
 const RIM = norm([0.85, 0.2, -0.3]);
-const KEY_C = hex('#ffc27a');
-const FILL_C = hex('#3a3050');
-const RIM_C = hex('#8abcff');
+const KEY_C = hx('#ffc27a');
+const FILL_C = hx('#3a3050');
+const RIM_C = hx('#8abcff');
 
 const L = keyLight({ x: -60, y: -40, col: '#ffaa50', reach: 560, dark: '#120a0c', fill: '#3a2a3a', hot: '#fff0d0', rimCol: '#ffd8a0' });
 
@@ -253,7 +259,7 @@ function lit(alb: RGB, n: V3, d: V3, gloss: number, tight: number, p: V3): RGB {
   c = add3(c, [(alb[0] * 0xa0) / 255, (alb[1] * 0x60) / 255, (alb[2] * 0x30) / 255], 0.3 * Math.max(0, -n[2]));
   const r = reflect(d, n);
   const rk = Math.max(0, dot(r, KEY));
-  c = add3(c, hex('#ffe8c8'), fall * gloss * (0.35 * rk ** (tight / 5) + 1.4 * rk ** tight));
+  c = add3(c, hx('#ffe8c8'), fall * gloss * (0.35 * rk ** (tight / 5) + 1.4 * rk ** tight));
   return c;
 }
 
@@ -269,7 +275,7 @@ function shade(id: number, p: V3, n0: V3, d: V3): RGB {
     // the overlap's step: the band's leading edge rolls up
     const lip = smooth(0.06, 0.0, w);
     n = norm(addV(n, AX, -0.9 * lip));
-    let c = lit(hex('#d81c26'), n, d, 1.5, 40, p);
+    let c = lit(hx('#d81c26'), n, d, 1.5, 40, p);
     // the perforations: little holes in rows along the tape
     const along = (th * RH) / 0.1;
     const acr = (w - 0.06) / 0.1;
@@ -280,7 +286,7 @@ function shade(id: number, p: V3, n0: V3, d: V3): RGB {
     c = mul3(c, 0.9 + 0.14 * fbm(along * 3, acr * 3, 2));
     // the step's shadow just behind each edge
     if (w > PITCH - 0.04) c = mul3(c, 0.45);
-    if (w < 0.025) c = add3(c, hex('#ff9a80'), 0.4);
+    if (w < 0.025) c = add3(c, hx('#ff9a80'), 0.4);
     return c;
   }
   if (id === 1 || id === 3) {
@@ -288,27 +294,28 @@ function shade(id: number, p: V3, n0: V3, d: V3): RGB {
     // where years of bakes have browned it
     const g = fbm(s * 1.2, (id === 1 ? th * 2 : u * 3) + 5, 3);
     const streak = fbm(s * 0.4, (id === 1 ? th * 9 : u * 14) + 2, 2);
-    let alb = lerp3(hex('#c08448'), hex('#e0b070'), g);
+    let alb = lerp3(hx('#c08448'), hx('#e0b070'), g);
     alb = mul3(alb, 0.82 + 0.3 * smooth(0.3, 0.7, streak));
     // the grain's lines: late wood in thin dark bands along the length, wandering a little, closer where the handle
     // turns away
     const a0 = id === 1 ? th * RH : u;
     const gl = a0 / 0.085 + 2.4 * fbm(s * 0.32 + 3, a0 * 0.5 + 1, 2) + s * 0.06;
     const gf = gl - Math.floor(gl);
-    alb = lerp3(alb, hex('#6a3816'), 0.55 * smooth(0.0, 0.08, gf) * smooth(0.34, 0.18, gf));
+    alb = lerp3(alb, hx('#6a3816'), 0.55 * smooth(0.0, 0.08, gf) * smooth(0.34, 0.18, gf));
     // and a few long darker streaks (the ray flecks of beech)
     alb = mul3(alb, 1 - 0.18 * smooth(0.62, 0.7, fbm(s * 2.2, a0 * 30 + 4, 2)));
-    if (id === 3) alb = mul3(lerp3(alb, hex('#7a4a22'), 0.25 * smooth(LH + 1.2, LH + 2.6, s) * smooth(1.4, 0.4, Math.abs(u))), 0.82 + 0.25 * smooth(0.35, 0.65, fbm(s * 0.6, u * 18, 2)));
-    let c = lit(alb, n0, d, id === 1 ? 1.0 : 0.5, id === 1 ? 24 : 30, p);
+    if (id === 3) alb = mul3(lerp3(alb, hx('#7a4a22'), 0.25 * smooth(LH + 1.2, LH + 2.6, s) * smooth(1.4, 0.4, Math.abs(u))), 0.82 + 0.25 * smooth(0.35, 0.65, fbm(s * 0.6, u * 18, 2)));
+    // (the blade, further from the lamp, lifted so the peel's face reads beyond the shoulder)
+    let c = lit(id === 3 ? mul3(alb, 1.25) : alb, n0, d, id === 1 ? 1.0 : 0.5, id === 1 ? 24 : 30, p);
     // the blade's edge: a bevel catching the lamp
-    if (id === 3 && Math.abs(v) < BT && Math.abs(u) > 0.5) c = add3(c, hex('#ffd8a0'), 0.2);
+    if (id === 3 && Math.abs(v) < BT && Math.abs(u) > 0.5) c = add3(c, hx('#ffd8a0'), 0.2);
     // the blade's lamp-side edges rimmed warm
-    if (id === 3) c = add3(c, hex('#ffd8a0'), 0.9 * (1 - Math.max(0, -dot(n0, d))) ** 2 * smooth(0, 0.4, dot(n0, KEY)));
+    if (id === 3) c = add3(c, hx('#ffd8a0'), 0.9 * (1 - Math.max(0, -dot(n0, d))) ** 2 * smooth(0, 0.4, dot(n0, KEY)));
     return c;
   }
   if (id === 4 || id === 5) {
     // the strip and the roll: the same red; the roll's side face shows its wound layers as rings
-    let c = lit(hex('#c81a24'), n0, d, 0.6, 40, p);
+    let c = lit(hx('#c81a24'), n0, d, 0.6, 40, p);
     if (id === 5) {
       const r = sub(p, ROLL);
       const ra = dot(r, RAX);
@@ -319,22 +326,22 @@ function shade(id: number, p: V3, n0: V3, d: V3): RGB {
     }
     return c;
   }
-  if (id === 6) return lit(hex('#d8c8a0'), n0, d, 0.1, 10, p);
+  if (id === 6) return lit(hx('#d8c8a0'), n0, d, 0.1, 10, p);
   if (id === 7 || id === 8) {
     // the clamp: dark blued steel (a hard sheen) and black rubber pads
-    if (id === 8) return lit(hex('#1a1616'), n0, d, 0.25, 12, p);
+    if (id === 8) return lit(hx('#1a1616'), n0, d, 0.25, 12, p);
     // (polished steel: dark in itself, the room in its mirror: the lamp-lit board above, the dark floor below, the
     // window's blue to the right, the lamp's hot streak)
-    let c = lit(hex('#4a505c'), n0, d, 2.2, 50, p);
+    let c = lit(hx('#4a505c'), n0, d, 2.2, 50, p);
     const r = reflect(d, n0);
-    c = add3(c, hex('#b07848'), 0.55 * smooth(-0.1, 0.5, r[2]) * smooth(0.3, -0.4, r[0]));
-    c = add3(c, hex('#6a9ae8'), 0.7 * smooth(0.1, 0.7, r[0]));
-    c = add3(c, hex('#5a6a90'), 0.25 * Math.max(0, -n0[2]));
+    c = add3(c, hx('#b07848'), 0.55 * smooth(-0.1, 0.5, r[2]) * smooth(0.3, -0.4, r[0]));
+    c = add3(c, hx('#6a9ae8'), 0.7 * smooth(0.1, 0.7, r[0]));
+    c = add3(c, hx('#5a6a90'), 0.25 * Math.max(0, -n0[2]));
     return c;
   }
   // the old tape: black, its gloss gone to a dull sheen, cracked straight across every little way (pale lines with a
   // dark gap), its edges frayed lighter
-  let c = lit(hex('#201e24'), n0, d, 1.6, 30, p);
+  let c = lit(hx('#201e24'), n0, d, 1.6, 30, p);
   // (a warm rim on its lamp side, so the black reads off the dark)
   c = add3(c, KEY_C, 0.7 * (1 - Math.max(0, -dot(n0, d))) ** 2 * smooth(0, 0.5, dot(n0, KEY)));
   let k = COIL[0];
@@ -353,10 +360,9 @@ function shade(id: number, p: V3, n0: V3, d: V3): RGB {
   const seg0 = Math.floor(ct);
   const f = ct - seg0;
   if (hash(seg0, Math.round(k.r * 100)) > 0.45) {
-    if (f < 0.06) c = add3(c, hex('#f0e4dc'), 1.25);
+    if (f < 0.06) c = add3(c, hx('#f0e4dc'), 1.25);
     else if (f < 0.1) c = mul3(c, 0.3);
   }
-  void v;
   return c;
 }
 
@@ -434,7 +440,7 @@ const racketOf = (x: number, y: number, rot: number, k: number, frame: string, s
 const RACKETS: Racket[] = [
   racketOf(74, 70, -0.35, 1.02, '#94683e', '#4a2814', '#5a3020', true),
   racketOf(192, 52, 0.18, 0.95, '#2a6ae0', '#f4f4f0', '#f0ece4'),
-  racketOf(490, 226, 0.42, 0.95, '#c8d0dc', '#e0302a', '#22222a'),
+  racketOf(490, 226, 0.42, 0.95, '#e0e6f0', '#e0302a', '#22222a'),
 ];
 const RA = 44;
 const RB = 58;
@@ -575,7 +581,7 @@ function racketLit(alb: RGB, nx: number, ny: number, nz: number, x: number, y: n
   const rx = 2 * nz * nx;
   const ry = 2 * nz * ny;
   const rk = Math.max(0, rx * LS[0] + ry * LS[1] + rz * LS[2]);
-  c = add3(c, hex('#fff0d8'), gloss * (0.3 + 1.2 * pool) * rk ** 24);
+  c = add3(c, hx('#fff0d8'), gloss * (0.3 + 1.2 * pool) * rk ** 24);
   return c;
 }
 
@@ -628,14 +634,14 @@ function wallPx(x: number, y: number, o: Float32Array): void {
 }
 
 function boardPx(x: number, y: number): RGB {
-  let c = lerp3(hex('#7a4c32'), hex('#62402e'), fbm(x * 0.01, y * 0.01, 3));
+  let c = lerp3(hx('#7a4c32'), hx('#62402e'), fbm(x * 0.01, y * 0.01, 3));
   // the board's fibre: faint streaks
   c = mul3(c, 0.92 + 0.12 * fbm(x * 0.05, y * 0.4, 2));
   const gx = x / 18 - Math.floor(x / 18);
   const gy = y / 18 - Math.floor(y / 18);
   const hole = Math.hypot(gx - 0.5, gy - 0.5) * 18;
   if (hole < 2.4) c = mul3(c, 0.3);
-  else if (hole < 3.6 && gy > 0.5) c = add3(c, hex('#ffc890'), 0.14);
+  else if (hole < 3.6 && gy > 0.5) c = add3(c, hx('#ffc890'), 0.14);
   // old marks: darker patches where tools hung for years
   c = mul3(c, 1 - 0.25 * smooth(0.6, 0.72, fbm(x * 0.008 + 9, y * 0.012, 3)));
   // the rackets' shadows: thrown down-right away from the lamp, up-left of the window's panes
@@ -648,14 +654,14 @@ function boardPx(x: number, y: number): RGB {
     if (m.part) msh = Math.min(msh, 1 - (m.part === 4 ? 0.5 : 0.85) * m.a);
   }
   const pool = poolAt(x, y);
-  c = mul3(c, 0.13 + 0.9 * pool * sh);
+  c = mul3(c, 0.16 + 0.9 * pool * sh);
   // the shade's rim: a warm line at the pool's edge
   const pe = Math.hypot((x - 130) / 300, (y - 30) / 290);
-  c = add3(c, hex('#ffb060'), 0.45 * smooth(0.97, 0.9, pe) * smooth(0.82, 0.9, pe) * sh);
+  c = add3(c, hx('#ffb060'), 0.45 * smooth(0.97, 0.9, pe) * smooth(0.82, 0.9, pe) * sh);
   // the window's cool panes
-  c = add3(c, hex('#5a8ae8'), 2.1 * moonAt(x, y) * msh);
+  c = add3(c, hx('#5a8ae8'), 2.6 * moonAt(x, y) * msh);
   // the dark falls cool towards the right
-  c = add3(c, hex('#1a2a5a'), 0.2 * smooth(300, 560, x) * (1 - pool));
+  c = add3(c, hx('#1a2a5a'), 0.2 * smooth(300, 560, x) * (1 - pool));
   return c;
 }
 

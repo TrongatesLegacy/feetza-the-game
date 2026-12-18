@@ -26,6 +26,10 @@ import { twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
+/** The colours the shading asks for, parsed once (`hex` parses its string on every call, and these run per sample). */
+const HEX: Record<string, RGB> = {};
+const hx = (h: string): RGB => (HEX[h] ??= hex(h));
+
 const W = 560;
 const H = 300;
 const INK = '#0c0a14';
@@ -65,11 +69,11 @@ function cone(p: V3, z0: number, z1: number, r0: number, r1: number): number {
 }
 const torus = (p: V3, z: number, R: number, r: number): number => Math.hypot(Math.hypot(p[0], p[1]) - R, p[2] - z) - r;
 
-/** The parts' distances: 1 the tip cup's paper, 2 its sleeve, 3 its rolled rim, 6 the lidded cup's paper, 7 its lid,
- *  8 its sleeve, 9 the stack's paper, 10 the stack's lips. */
 /** A bound round an upright cup at (x, y) on the shelf: a cylinder of radius r up to height h (a lower bound on the
  *  distance to anything inside it). */
 const cylBound = (p: V3, x: number, y: number, r: number, h: number): number => Math.max(Math.hypot(p[0] - x, p[1] - y) - r, Math.abs(p[2] - h / 2) - h / 2);
+/** The parts' distances: 1 the tip cup's paper, 2 its sleeve, 3 its rolled rim, 6 the lidded cup's paper, 7 its lid,
+ *  8 its sleeve, 9 the stack's paper, 10 the stack's lips. */
 function parts(p: V3, out: number[]): void {
   // (each cup only where a point is near it; further off its bound stands for it)
   const b1 = cylBound(p, 0, 0, RT + 0.15, CH + 0.15);
@@ -274,9 +278,9 @@ function hitMass(o: V3, d: V3): number {
 /** The hatch lamp (towards it from the cups: up, left, towards us), warm; the dawn's rim from behind on the right. */
 const KEY = norm([-0.78, -0.45, 0.45]);
 const RIM = norm([0.8, 0.5, 0.3]);
-const KEY_C = hex('#ffbc6a');
-const FILL_C = hex('#5a7ed8');
-const RIM_C = hex('#9cc6ff');
+const KEY_C = hx('#ffbc6a');
+const FILL_C = hx('#5a7ed8');
+const RIM_C = hx('#9cc6ff');
 
 const L = keyLight({ x: -40, y: -30, col: '#ffb45a', reach: 520, dark: '#08102a', fill: '#3a5288', hot: '#fff2d0', rimCol: '#ffd89a' });
 
@@ -292,28 +296,28 @@ function matte(alb: RGB, n: V3, view: V3, k = 1, z = 9): RGB {
   // the coated paper's sheen where it mirrors the lamp, the dawn's rim down the far edge
   const nv = Math.max(0, dot(n, view));
   const rr = reflect([-view[0], -view[1], -view[2]], n);
-  c = add3(c, hex('#ffe4b8'), 0.45 * k * Math.max(0, dot(rr, KEY)) ** 8);
+  c = add3(c, hx('#ffe4b8'), 0.45 * k * Math.max(0, dot(rr, KEY)) ** 8);
   // the dawn's rim down the far edge: a crisp band, not a gradient
   c = add3(c, RIM_C, 1.5 * smooth(0.6, 0.72, 1 - nv) * smooth(0, 0.4, dot(n, RIM)));
   // and the lamp's own crisp rim down the lit edge
   c = add3(c, KEY_C, 0.55 * k * smooth(0.62, 0.74, 1 - nv) * smooth(0, 0.4, nl));
   // the shelf's warm bounce low down
-  c = add3(c, hex('#a0602a'), 0.3 * smooth(0.5, 0, z) * (1 - smooth(-0.1, 0.4, nl)));
+  c = add3(c, hx('#a0602a'), 0.3 * smooth(0.5, 0, z) * (1 - smooth(-0.1, 0.4, nl)));
   return c;
 }
 
 /** What gold mirrors: the hatch lamp's warm glare up on the left, the dawn's blue overhead and behind, the dark street. */
 function goldEnv(r: V3): RGB {
   let c: RGB = [30, 18, 8];
-  c = add3(c, hex('#ffe2a0'), 2.2 * Math.max(0, dot(r, KEY)) ** 4);
+  c = add3(c, hx('#ffe2a0'), 2.2 * Math.max(0, dot(r, KEY)) ** 4);
   // the lamp's broad warm glow overhead and to the left: a face-up coin mirrors it gold
-  c = add3(c, hex('#ffb850'), 0.75 * smooth(0.25, 0.85, r[2]) * smooth(0.45, -0.4, r[0]));
-  c = add3(c, hex('#fff6dc'), 2.2 * Math.max(0, dot(r, KEY)) ** 40);
-  c = add3(c, hex('#5a7ac8'), 0.7 * smooth(-0.1, 0.7, r[2]) * smooth(-0.3, 0.6, r[1]));
+  c = add3(c, hx('#ffb850'), 0.75 * smooth(0.25, 0.85, r[2]) * smooth(0.45, -0.4, r[0]));
+  c = add3(c, hx('#fff6dc'), 2.2 * Math.max(0, dot(r, KEY)) ** 40);
+  c = add3(c, hx('#5a7ac8'), 0.7 * smooth(-0.1, 0.7, r[2]) * smooth(-0.3, 0.6, r[1]));
   // the dawn on the right: the coins turned that way go cool
-  c = add3(c, hex('#4a78d8'), 0.3 * smooth(0.1, 0.8, r[0]) * smooth(-0.3, 0.4, r[2]));
-  c = add3(c, hex('#9cc6ff'), 0.9 * Math.max(0, dot(r, RIM)) ** 8);
-  c = add3(c, hex('#5a3418'), 0.5 * smooth(0, -0.6, r[2]));
+  c = add3(c, hx('#4a78d8'), 0.3 * smooth(0.1, 0.8, r[0]) * smooth(-0.3, 0.4, r[2]));
+  c = add3(c, hx('#9cc6ff'), 0.9 * Math.max(0, dot(r, RIM)) ** 8);
+  c = add3(c, hx('#5a3418'), 0.5 * smooth(0, -0.6, r[2]));
   return c;
 }
 const GOLD: RGB = [1, 0.74, 0.3];
@@ -363,7 +367,7 @@ function shadeCoin(i: number, h: { n: V3; face: boolean; lx: number; ly: number 
   const e = goldEnv(r);
   let c: RGB = [e[0] * GOLD[0] * 1.8, e[1] * GOLD[1] * 1.8, e[2] * GOLD[2] * 1.8];
   // the gold's own body in the light, and a little white in the glare (the fresnel)
-  c = add3(c, hex('#d08a12'), 0.5 + 0.7 * Math.max(0, dot(n, KEY)));
+  c = add3(c, hx('#d08a12'), 0.5 + 0.7 * Math.max(0, dot(n, KEY)));
   const nv = Math.max(0, dot(n, view));
   c = add3(c, e, 0.25 * (1 - nv) ** 3);
   return mul3(c, body);
@@ -412,12 +416,12 @@ function markerMask(): { w: number; h: number; a: Uint8ClampedArray } {
 function shadeCup(id: number, p: V3, n: V3, d: V3, mk: { w: number; h: number; a: Uint8ClampedArray }): RGB {
   const view: V3 = [-d[0], -d[1], -d[2]];
   const ang = Math.atan2(p[1], p[0]);
-  const paper = hex('#f6efe2');
+  const paper = hx('#f6efe2');
   if (id === 1 || id === 3) {
     let alb = paper;
     // the printed band under the rim: a deep teal ring with a cream line through it
     const z = p[2];
-    if (id === 1 && z > CH - 0.42 && z < CH - 0.2) alb = z > CH - 0.33 && z < CH - 0.3 ? hex('#f0e2c0') : hex('#1e6a74');
+    if (id === 1 && z > CH - 0.42 && z < CH - 0.2) alb = z > CH - 0.33 && z < CH - 0.3 ? hx('#f0e2c0') : hx('#1e6a74');
     // the paper's crumple: a faint bend in the normal from its own noise
     const cu = fbm(ang * 5 + 9, z * 4, 3) - 0.5;
     const nb = id === 1 ? norm(addV(n, [-Math.sin(ang) * cu, Math.cos(ang) * cu, 0], 0.14)) : n;
@@ -429,7 +433,7 @@ function shadeCup(id: number, p: V3, n: V3, d: V3, mk: { w: number; h: number; a
     // the paper's fine tooth, the seam at the back left, the shadow under the rolled rim and under the heap's lip
     c = mul3(c, 0.88 + 0.2 * fbm(ang * 9, z * 10, 2));
     if (id === 1) c = mul3(c, 1 - 0.32 * smooth(CH - 0.16, CH - 0.04, z));
-    if (id === 3) c = add3(c, hex('#fff6e0'), 0.5 * Math.max(0, dot(reflect(d, n), KEY)) ** 12);
+    if (id === 3) c = add3(c, hx('#fff6e0'), 0.5 * Math.max(0, dot(reflect(d, n), KEY)) ** 12);
     return c;
   }
   if (id === 2 || id === 8) {
@@ -437,14 +441,14 @@ function shadeCup(id: number, p: V3, n: V3, d: V3, mk: { w: number; h: number; a
     const rib = Math.sin(ang * 70);
     const tn: V3 = [-Math.sin(ang), Math.cos(ang), 0];
     const nn = norm(addV(n, tn, rib * 0.22));
-    let c = matte(hex('#c08a52'), nn, view, 1.0, p[2]);
+    let c = matte(hx('#c08a52'), nn, view, 1.0, p[2]);
     c = mul3(c, 0.9 + 0.12 * fbm(ang * 30, p[2] * 6, 2));
     if (id === 2) {
       const u = 0.5 + (ang + Math.PI / 2 + 0.1) / 1.55;
       const v = (SL1 - 0.03 - p[2]) / (SL1 - SL0 - 0.06);
       if (u > 0 && u < 1 && v > 0 && v < 1) {
         const ai = mk.a[(Math.floor(v * mk.h) * mk.w + Math.floor(u * mk.w)) * 4 + 3] / 255;
-        c = lerp3(c, hex('#141018'), ai * 0.94);
+        c = lerp3(c, hx('#141018'), ai * 0.94);
       }
       // the sleeve's top and bottom edges: a thin dark line where the card stands off the paper
       c = mul3(c, 1 - 0.3 * smooth(SL0 + 0.04, SL0, p[2]) - 0.3 * smooth(SL1 - 0.04, SL1, p[2]));
@@ -453,13 +457,13 @@ function shadeCup(id: number, p: V3, n: V3, d: V3, mk: { w: number; h: number; a
   }
   if (id === 7) {
     // the lid: white plastic, a hard sheen
-    let c = matte(hex('#ece8e4'), n, view, 1.1);
-    c = add3(c, hex('#fff8ea'), 1.1 * Math.max(0, dot(reflect(d, n), KEY)) ** 30);
+    let c = matte(hx('#ece8e4'), n, view, 1.1);
+    c = add3(c, hx('#fff8ea'), 1.1 * Math.max(0, dot(reflect(d, n), KEY)) ** 30);
     return c;
   }
   // the lidded cup's and the stack's paper (6, 9, 10): the same white, the stack's lips a hair warmer
-  let c = matte(id === 10 ? hex('#efe2cc') : paper, n, view, id >= 9 ? 0.95 : 1.2, p[2]);
-  if (id === 6 && p[2] > (CH - 0.42) * LID_K && p[2] < (CH - 0.2) * LID_K) c = matte(hex('#1e6a74'), n, view, 0.95);
+  let c = matte(id === 10 ? hx('#efe2cc') : paper, n, view, id >= 9 ? 0.95 : 1.2, p[2]);
+  if (id === 6 && p[2] > (CH - 0.42) * LID_K && p[2] < (CH - 0.2) * LID_K) c = matte(hx('#1e6a74'), n, view, 0.95);
   c = mul3(c, 0.95 + 0.08 * fbm(ang * 12, p[2] * 14, 2));
   return c;
 }
@@ -494,7 +498,7 @@ function paintCups(ctx: Ctx): void {
       const p = addV(eye, d, tm);
       // packed coins in the heap's shadow: dark gold, broken up into rims
       const g = fbm(p[0] * 9, p[1] * 9 + p[2] * 5, 3);
-      out = { id: 5, c: lerp3(hex('#160802'), hex('#5a3206'), smooth(0.4, 0.75, g)) };
+      out = { id: 5, c: lerp3(hx('#160802'), hx('#5a3206'), smooth(0.4, 0.75, g)) };
     }
     for (let i = 0; i < COINS.length; i++) {
       const [bx, by, br] = COIN_BOX[i];
@@ -533,28 +537,28 @@ function backPx(x: number, y: number, o: Float32Array): void {
   if (y < SHELF_BACK) {
     // the dawn: a deep navy overhead, a band of rose and gold low behind the city; two rows of blocks against it, the
     // far row hazed blue-violet, the near row dark with its windows lit warm; a few of the city's lights out of focus
-    let c = lerp3(hex('#0a1238'), hex('#24408e'), smooth(0, 150, y));
-    c = lerp3(c, hex('#d8708a'), smooth(105, 165, y) * 0.75);
-    c = lerp3(c, hex('#ffb86a'), smooth(140, 190, y));
-    c = lerp3(c, hex('#ffe0a0'), smooth(170, 200, y) * 0.8);
+    let c = lerp3(hx('#0a1238'), hx('#24408e'), smooth(0, 150, y));
+    c = lerp3(c, hx('#d8708a'), smooth(105, 165, y) * 0.75);
+    c = lerp3(c, hx('#ffb86a'), smooth(140, 190, y));
+    c = lerp3(c, hx('#ffe0a0'), smooth(170, 200, y) * 0.8);
     // the far row
     const fx = Math.floor((x + 7) / 31);
     const ftop = 128 + 34 * hash(fx, 71) + (hash(fx, 72) > 0.8 ? -22 : 0);
     const fe = smooth(ftop - 1, ftop + 1, y);
-    c = lerp3(c, lerp3(hex('#5a5a9a'), hex('#7a6a9e'), smooth(130, 200, y)), fe * 0.85);
+    c = lerp3(c, lerp3(hx('#5a5a9a'), hx('#7a6a9e'), smooth(130, 200, y)), fe * 0.85);
     // the near row: darker, its tops rimmed by the dawn, its windows lit
     const nx = Math.floor((x + 20) / 46);
     const ntop = 150 + 40 * hash(nx, 77) + 6 * Math.sin(x * 0.02);
     const ne = smooth(ntop - 1, ntop + 1, y);
-    c = lerp3(c, lerp3(hex('#141a3e'), hex('#1e2450'), hash(nx, 78)), ne);
-    c = add3(c, hex('#ffa070'), 0.7 * smooth(ntop - 1, ntop + 0.5, y) * (1 - smooth(ntop + 1, ntop + 2.5, y)));
+    c = lerp3(c, lerp3(hx('#141a3e'), hx('#1e2450'), hash(nx, 78)), ne);
+    c = add3(c, hx('#ffa070'), 0.7 * smooth(ntop - 1, ntop + 0.5, y) * (1 - smooth(ntop + 1, ntop + 2.5, y)));
     const wx = (x + 20) % 46;
     const wy = y - ntop - 8;
     if (ne > 0.5 && wx > 6 && wx < 40 && wy > 0) {
       const cx = Math.floor((wx - 6) / 7);
       const cy = Math.floor(wy / 9);
       const inWin = (wx - 6) % 7 < 4 && wy % 9 < 5;
-      if (inWin && hash(nx * 13 + cx, cy + 40) > 0.62) c = lerp3(c, hash(nx + cx, cy) > 0.3 ? hex('#ffc070') : hex('#9ad0ff'), 0.85);
+      if (inWin && hash(nx * 13 + cx, cy + 40) > (x > 300 ? 0.48 : 0.62)) c = lerp3(c, hash(nx + cx, cy) > 0.3 ? hx('#ffc070') : hx('#9ad0ff'), 0.85);
     }
     for (const [bx0, by0, r, col, a] of BOKEH) {
       const dd = Math.hypot(x - bx0, y - by0);
@@ -570,7 +574,7 @@ function backPx(x: number, y: number, o: Float32Array): void {
   if (y < SHELF_FRONT) {
     // the shelf's top: oiled walnut in perspective, its grain running across, the lamp's warm pool on its left
     const z = (y - SHELF_BACK) / (SHELF_FRONT - SHELF_BACK);
-    let c = lerp3(hex('#3a2418'), hex('#5a3420'), z);
+    let c = lerp3(hx('#3a2418'), hx('#5a3420'), z);
     const g = fbm(x * 0.012, (y - SHELF_BACK) * 0.5 / (0.4 + z), 3);
     c = mul3(c, 0.7 + 0.6 * g);
     // the grain: long dark streaks across, tightening with distance
@@ -582,9 +586,9 @@ function backPx(x: number, y: number, o: Float32Array): void {
     c = mul3(c, 1 - 0.55 * smooth(0, 0.1, gf) * smooth(0.32, 0.16, gf));
     // the hatch lamp's pool: a warm oval with a firm edge, hottest under the lamp
     const pe = Math.hypot((x - 170) / 210, (z - 0.55) / 0.9);
-    c = add3(c, hex('#ff9a4a'), (1.0 * (1 - smooth(0.82, 1.0, pe)) + 0.5 * Math.exp(-((pe / 0.5) ** 2))) * (0.5 + 0.5 * z));
+    c = add3(c, hx('#ff9a4a'), (1.0 * (1 - smooth(0.82, 1.0, pe)) + 0.5 * Math.exp(-((pe / 0.5) ** 2))) * (0.5 + 0.5 * z));
     // the back edge: a thin lit line where the shelf ends against the street
-    if (y < SHELF_BACK + 1.6) c = add3(c, hex('#ffd8a0'), 0.6);
+    if (y < SHELF_BACK + 1.6) c = add3(c, hx('#ffd8a0'), 0.6);
     put(o, c);
     return;
   }
@@ -592,20 +596,20 @@ function backPx(x: number, y: number, o: Float32Array): void {
   // cart's painted front in shade
   if (y < SHELF_FRONT + 9) {
     const t = (y - SHELF_FRONT) / 9;
-    let c = lerp3(hex('#fff0d4'), hex('#2a3a66'), smooth(0.12, 0.5, t));
-    c = lerp3(c, hex('#0c1228'), smooth(0.6, 1, t));
-    c = add3(c, hex('#ffcf8e'), 0.5 * Math.exp(-(((x - 140) / 200) ** 2)) * (1 - t));
+    let c = lerp3(hx('#fff0d4'), hx('#2a3a66'), smooth(0.12, 0.5, t));
+    c = lerp3(c, hx('#0c1228'), smooth(0.6, 1, t));
+    c = add3(c, hx('#ffcf8e'), 0.5 * Math.exp(-(((x - 140) / 200) ** 2)) * (1 - t));
     put(o, c);
     return;
   }
   // the cart's painted front: deep teal, the lamp's warm on its left, a cream pinstripe and its rivets
-  let c = lerp3(hex('#1e5a64'), hex('#0e2a34'), smooth(SHELF_FRONT + 9, H, y));
+  let c = lerp3(hx('#1e5a64'), hx('#0e2a34'), smooth(SHELF_FRONT + 9, H, y));
   c = mul3(c, 0.85 + 0.2 * fbm(x * 0.04, y * 0.2, 2));
-  c = add3(c, hex('#ff9a4a'), 0.35 * Math.exp(-(((x - 150) / 190) ** 2)));
+  c = add3(c, hx('#ff9a4a'), 0.35 * Math.exp(-(((x - 150) / 190) ** 2)));
   const ps = Math.abs(y - SHELF_FRONT - 15);
-  if (ps < 1.8) c = lerp3(c, hex('#fff0c8'), smooth(1.8, 0.9, ps));
+  if (ps < 1.8) c = lerp3(c, hx('#fff0c8'), smooth(1.8, 0.9, ps));
   const rv = Math.hypot(((x + 12) % 40) - 20, y - SHELF_FRONT - 24);
-  if (rv < 2.4) c = lerp3(c, hex('#e8d8b8'), smooth(2.4, 1.4, rv) * (rv < 1.2 ? 1 : 0.6));
+  if (rv < 2.4) c = lerp3(c, hx('#e8d8b8'), smooth(2.4, 1.4, rv) * (rv < 1.2 ? 1 : 0.6));
   put(o, c);
 }
 

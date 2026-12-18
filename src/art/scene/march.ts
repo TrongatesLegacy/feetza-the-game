@@ -1,7 +1,7 @@
-// Solids traced pixel by pixel into a card (Common batch 8): the recipe Combo Chef's pan and Rolling Pin's pin wrote
-// out by hand, as a kit piece. A card describes its hero in 3D (a signed distance per part, or its own ray test), shades
+// Solids traced pixel by pixel into a card (written in Common batch 8, shipped in batch 9): the recipe that Combo
+// Chef's pan and Rolling Pin's pin wrote out by hand (they still carry their own copies), as a kit piece. A card describes its hero in 3D (a signed distance per part, or its own ray test), shades
 // each hit, and `traceSolid` rasterises it: every sample of a grid `ss` times finer than the canvas's pixels asks the
-// card for a part id and a colour, the edges between ids (and against the empty background) are inked with
+// card for a part id and a colour (one at each pixel's centre, more only where a pixel needs them), the edges between ids (and against the empty background) are inked with
 // anti-aliased discs of the width the card names, and the grid is filtered down and toned (`put`) into the canvas.
 // Painting a hero this way (a lit solid with a bold outline) is what reaches the Epics' finish; canvas strokes and
 // gradients read as line art beside them (Common batch 7).
@@ -26,7 +26,8 @@ export const norm = (a: V3): V3 => {
 export const reflect = (d: V3, n: V3): V3 => addV(d, n, -2 * dot(d, n));
 
 /** A camera looking along +y (the world's z up), pitched down by `pitch` radians, `dist` from the world's origin; the
- *  origin lands on the card at (cx, cy), `k` the card units a world unit makes at the origin's depth × dist. */
+ *  origin lands on the card at (cx, cy). `k` is the scale at unit depth: a point at depth d (along the view) and x
+ *  across lands k·x/d card units from the centre, so at the origin (depth `dist`) a world unit is k/dist units. */
 export interface Camera {
   eye: V3;
   /** A world point on the card. */
@@ -73,19 +74,6 @@ export function normalAt(sdf: (p: V3) => number, p: V3, e = 0.0015): V3 {
   return norm([a - b - c + d, -a - b + c + d, -a + b - c + d]);
 }
 
-/** A ray's hit on an upright cylinder's side (axis z through (0, 0), radius r, from z0 to z1): t, or -1 (o outside). */
-export function hitCylZ(o: V3, d: V3, r: number, z0: number, z1: number): number {
-  const a = d[0] * d[0] + d[1] * d[1];
-  const b = 2 * (o[0] * d[0] + o[1] * d[1]);
-  const c = o[0] * o[0] + o[1] * o[1] - r * r;
-  const disc = b * b - 4 * a * c;
-  if (a < 1e-9 || disc < 0) return -1;
-  const t = (-b - Math.sqrt(disc)) / (2 * a);
-  if (t < 0) return -1;
-  const z = o[2] + d[2] * t;
-  return z >= z0 && z <= z1 ? t : -1;
-}
-
 /** What a card's sampler returns for one sample: its part's id (1…255; 0 or null for nothing) and its colour (0…255,
  *  may run hot: `put` tones it). */
 export interface Sample {
@@ -97,7 +85,9 @@ export interface Sample {
  * Trace a solid into `box` (card units): `sample(x, y)` once at every pixel's centre, then again at every point of a
  * grid `ss` × finer only in the pixels that need it (a part's edge: a neighbour with another id; or, with `tol`, a
  * neighbour whose colour differs by more than `tol` in a channel); elsewhere the centre's sample stands for the whole
- * pixel, so a hero costs about one sample a pixel and its edges stay smooth. Then the inks: where two neighbouring
+ * pixel, so a hero costs about one sample a pixel and its edges stay smooth. (So anything finer than a pixel that
+ * falls between two centres alike, a thin line or a sliver of a part, can be missed, and a change from one centre to a
+ * diagonal neighbour alone isn't looked at; a shading edge milder than `tol` keeps one sample a pixel.) Then the inks: where two neighbouring
  * samples' ids differ, a disc of `inkW(a, b)` card units across (0: no line) is stamped in `ink`; the background is
  * id 0, so `inkW(id, 0)` is the outline's width. Filtered down and laid over what's painted.
  */
