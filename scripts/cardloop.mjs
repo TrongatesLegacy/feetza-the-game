@@ -22,7 +22,8 @@
 //   <out>/<id>-<n>-crops.png    Your Toppings' strips and banner, the full-art rows (a phone's and a desktop's), a chip
 //
 // and prints the safe-band audit, the paint time (each piece), the memory against the budget and the loop check (how
-// much a frame changes across the loop point against mid-loop, and the same moment a loop later). <out> is .cache/cardloop/ (git-ignored) or --out. On a
+// much a frame changes across the loop point against mid-loop, and the same moment a loop later; a Rare's beat's start and
+// end, where it leaves the still and comes back). A jump at the loop point or a beat's edge fails --once and --next. <out> is .cache/cardloop/ (git-ignored) or --out. On a
 // save under src/ or public/art/ it reloads the page and writes the next numbered set. Options: --frames N (8 across the
 // loop), --at <seconds> (one live frame at full size: <id>-<n>-at.png), --only (a sheet's panels), --grid (sheet:stills: a 50-unit grid,
 // the focus and the list row's box over each), --out dir. Ctrl-C, SIGTERM or --stop shut Vite and Chrome down and remove Chrome's profile.
@@ -37,6 +38,8 @@ const ROOT = resolve(import.meta.dirname, '..');
 const argv = process.argv.slice(2);
 const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 const STATE = join(ROOT, '.cache/cardloop/state.json');
+/** What the page's lines say of a jump (devCardLoop.ts: loopFlags, a Rare's beat's edges). */
+const JUMPED = '← a jump';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** A file's modified time (0 if it went between the listing and the look: an editor's temp file). */
 const mtime = (f) => {
@@ -105,8 +108,10 @@ if (argv.includes('--next')) {
   };
   for (const d of WATCHED) if (existsSync(d)) walk(d);
   const r = await fetch(`${s.url}__cardloop/next?since=${Math.floor(newest)}${arg('--at') ? `&at=${arg('--at')}` : ''}${arg('--span') ? `&span=${arg('--span')}` : ''}`, { signal: AbortSignal.timeout(180_000) }).catch((e) => ({ ok: false, text: async () => String(e) }));
-  console.log(await r.text());
-  process.exit(r.ok ? 0 : 1);
+  const text = await r.text();
+  console.log(text);
+  // (a jump at the loop point or at a Rare's beat's edges fails it, as --once)
+  process.exit(r.ok && !text.includes(JUMPED) ? 0 : 1);
 }
 
 // ——— the loop ———
@@ -244,7 +249,8 @@ function report(body) {
     return repaint();
   }
   for (const w of waiters.splice(0)) w(lastReport);
-  if (once) void shutdown(body.error ? 1 : 0);
+  // (a jump at the loop point or at a Rare's beat's edges fails a --once run: the page's lines flag it)
+  if (once) void shutdown(body.error || lastReport.includes(JUMPED) ? 1 : 0);
 }
 
 const { createServer } = await import(join(ROOT, 'node_modules/vite/dist/node/index.js'));

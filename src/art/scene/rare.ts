@@ -5,6 +5,9 @@
 //   layer (baked alone, moved by the beat), and if the beat needs light that adds or a few particles, a `top` layer the
 //   beat draws while it plays. The still must tell the card's story on its own: reduced motion and every list row show
 //   it, and the beat only makes the moment land.
+// - The beat eases out of the still and back into it: nothing in it jumps, pops in, vanishes or flashes on in one frame
+//   at its start or its end (a glow ramps in over 0.1 s or more: `rise`, `flash`'s attack), and the loop audit
+//   (`npm run cardloop -- <id>`, sheet:loops) flags any jump at the beat's edges.
 // - `rareLive` runs the beat: `beat(u)` gets the beat's progress 0…1 while it plays and sets its sprites; outside it
 //   every sprite is put back at rest (`rest()`), so the loop is seamless whatever the beat does, as long as `beat(0)`
 //   and `beat(1)` are the rest too (the shapes below all are). At rest the card says so (CardHooks.resting) and the
@@ -95,11 +98,21 @@ export function spring(u: number, n = 3, attack = 0.06): number {
   return a * Math.cos(u * n * Math.PI) * (1 - u) ** 1.6;
 }
 
-/** A flash: on at once, a second dimmer flicker, out by `len` of the beat. */
-export function flash(u: number, len = 0.45): number {
+/** A ramp in: 0 at u = 0 up to 1 by u = `len`, eased. Fade in what the beat adds at its start (a ring, a glow, a
+ *  speck) over 0.1 s or more (`len` = 0.1 / the beat's dur), so nothing pops on in one frame; `rise(1 - u, len)` fades
+ *  it out at the end. */
+export function rise(u: number, len: number): number {
+  const x = sat(u / len);
+  return x * x * (3 - 2 * x);
+}
+
+/** A flash: on at once (or over `attack` of the beat: one at the beat's start needs 0.1 s of it, 0.1 / dur, or it
+ *  pops on in one frame), a second dimmer flicker, out by `len` of the beat. */
+export function flash(u: number, len = 0.45, attack = 0): number {
   if (u <= 0 || u >= len) return 0;
   const x = u / len;
-  return Math.max(x < 0.18 ? 1 : 0, x > 0.3 && x < 0.48 ? 0.6 : 0) * (1 - x * 0.4);
+  const on = Math.max(0.18, attack / len + 0.06);
+  return Math.max(x < on ? 1 : 0, x > 0.3 && x < 0.48 ? 0.6 : 0) * (1 - x * 0.4) * (attack > 0 ? rise(u, attack) : 1);
 }
 
 /** Squash and stretch for a sprite at rest scale 1 from a signed spring value (+ squashed wide and low). */

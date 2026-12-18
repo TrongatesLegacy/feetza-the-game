@@ -396,6 +396,7 @@ async function run(): Promise<Record<string, unknown>> {
   let at1: HTMLCanvasElement | null = null;
   let loopLine = 'a still (no live code)';
   let liveLine = '';
+  let beatLines: string[] = [];
   if (L) {
     // (--span a,b: the frames across that stretch, ends included; else across the whole loop)
     const span = (q.get('span') ?? '').split(',').map(Number);
@@ -415,6 +416,12 @@ async function run(): Promise<Record<string, unknown>> {
     const period = tileMax(at(mid), at(mid + L));
     const flags = loopFlags(jump, period);
     loopLine = `loop ${L.toFixed(2)} s: across the loop point Δ ${wrap.toFixed(2)} (its jump ${jump} px; a loop later ${period.toFixed(1)}), mid-loop Δ ${midD.toFixed(2)}${flags.length ? `  ← ${flags.join(', ')}` : ''}`;
+    // a Rare's beat (rareLive): its edges, as the loop audit checks them (a jump there fails --once)
+    beatLines = beatEdges(cartResting(big), L).map((e) => {
+      const [a, b] = cartFrames(big, [e.lo, e.t], { dt: DT });
+      const n = jumpAt(a, b);
+      return `its beat's ${e.kind} at ${e.t.toFixed(3)} s: jump ${n} px${n > JUMP_FLAG ? `  ← a jump at the beat's ${e.kind}` : ''}`;
+    });
     // --at: one moment of it at full size (its frame alone)
     const atT = Number(q.get('at'));
     if (q.get('at') && atT >= 0) at1 = cartFrames(big, [atT], { from: 0, dt: DT })[0];
@@ -479,6 +486,7 @@ async function run(): Promise<Record<string, unknown>> {
       `paint ${Math.round(tPaint)} ms (${painted.ms.map((p) => `${p.id} ${Math.round(p.ms)}`).join(', ')}); modules ${Math.round(tLoad)} ms`,
       `memory ${MB(art.bytes + caches)} MB of ${MB(spec.budget)} MB${art.bytes + caches > spec.budget ? '  ← over budget' : ''} (${art.pieces.length} pieces; its caches ${MB(caches)} MB after the loop)`,
       loopLine,
+      ...beatLines,
       ...(liveLine ? [liveLine] : []),
     ],
   };
