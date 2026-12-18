@@ -19,7 +19,7 @@ import { CARD_LINE, type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { type R, glowAt, glowFast, solid } from '../../art/scene/kit';
 import { surface } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, bump, rareLive, rise } from '../../art/scene/rare';
 import { skyFill, stars } from '../../art/scene/sky';
 import { pxPerUnit, vnoise } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
@@ -852,7 +852,7 @@ registerCardScene(
             // (its near half only: the far half is behind the chilli)
             const rx = 150 + v * 140;
             const ry = 12 + v * 40;
-            const fade = (1 - v) ** 1.5;
+            const fade = (1 - v) ** 1.5 * rise(u, 0.1 / 2);
             ctx.beginPath();
             ctx.ellipse(RING.x, RING.y - 4, rx, ry, 0, 0, Math.PI);
             ctx.strokeStyle = rgba('#ff5a14', 0.7 * fade);
