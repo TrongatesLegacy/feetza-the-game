@@ -165,7 +165,7 @@ function makeScale(): Scale {
   // the stop: a heavy bar at the end of the scale
   cx.fillRect(xOf(PHI_STOP) - 10, 0, 20, h);
   // past it, the scale carried on by hand: 65, 70, 75 scratched in, uneven, the last over the pointer
-  cx.font = 'italic 700 31px "Fredoka", sans-serif';
+  cx.font = 'italic 700 34px "Fredoka", sans-serif';
   for (let i = 1; i <= 3; i++) {
     const phi = PHI_60 + 0.04 + i * 0.18;
     for (const pass of [0, 1]) {
@@ -225,7 +225,7 @@ function coolOn(c: RGB, n: V3, d: V3, gloss: number, rim = 1): RGB {
   const a = dot(r, COOL_U);
   const b = dot(r, COOL_V);
   if (rk > 0 && Math.abs(a) < 0.26 && Math.abs(b) < 0.32 && Math.abs(a) > 0.025 && Math.abs(b - 0.02) > 0.025) {
-    c = add3(c, hx('#d8ecff'), gloss * 1.5 * smooth(0.26, 0.22, Math.abs(a)) * smooth(0.32, 0.28, Math.abs(b)));
+    c = add3(c, hx('#d8ecff'), gloss * 1.2 * smooth(0.26, 0.22, Math.abs(a)) * smooth(0.32, 0.28, Math.abs(b)));
   }
   return c;
 }
