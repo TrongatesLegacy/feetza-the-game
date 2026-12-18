@@ -216,9 +216,9 @@ const mixHex = (a: string, b: string, t: number): string => {
  *  length on the card. Big against the smaller board and fanned three ways (up and right, out to the right, up and left)
  *  so each reads on its own in the list strip; the last, in the bull, the biggest. */
 const DARTS: { at: Pt; dir: Pt; len: number }[] = [
-  { at: onCard([C[0] + 32, C[1] - 58]), dir: [0.8, -0.6], len: 96 },
+  { at: onCard([C[0] + 32, C[1] - 58]), dir: [0.8, -0.6], len: 90 },
   { at: onCard([C[0] + 97, C[1] + 22]), dir: [0.94, -0.34], len: 106 },
-  { at: [C[0], C[1]], dir: [-0.68, -0.58], len: 132 },
+  { at: [C[0], C[1]], dir: [-0.68, -0.58], len: 122 },
 ];
 
 /** A dart's shadow on the board, thrown down by the lamp above. */
@@ -553,7 +553,7 @@ export const CRIT_CARD: CardSceneSpec = {
   id: 'crit',
   frame: 'window',
   motion: 'still',
-  focus: { x: C[0], y: C[1], r: 110 },
+  focus: { x: C[0] + 8, y: C[1], r: 110 },
   budget: 1.5 * 1048576,
   textures: ['wood'],
   layers: [

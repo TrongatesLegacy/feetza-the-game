@@ -768,7 +768,7 @@ export const HEAVY_CARD: CardSceneSpec = {
   id: 'heavy',
   frame: 'window',
   motion: 'still',
-  focus: { x: 256, y: 172, r: 106 },
+  focus: { x: 263, y: 165, r: 106 },
   budget: 1.5 * 1048576,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
