@@ -22,7 +22,7 @@ import { CARD_LINE, type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { type R, glowAt, glowFast, lightPool, solid } from '../../art/scene/kit';
 import { surface } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, bump, flash, rareLive, rise, spring } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
@@ -1339,7 +1339,9 @@ registerCardScene(
         draw(ctx) {
           const u = u0;
           if (u < 0) return;
-          const f = flash(Math.max(0, u - 0.06), 0.5);
+          // (the flash and the ring on over 0.1 s)
+          const IN = 0.1 / 1.8;
+          const f = flash(Math.max(0, u - 0.06), 0.5, IN);
           const cx = CAP.x + g.x;
           const cy = CAP.y + g.y;
           glowFast(ctx, cx, cy - 10, 240, '#3a9cff', 0.55 * f);
@@ -1352,7 +1354,7 @@ registerCardScene(
             ctx.globalCompositeOperation = 'lighter';
             ctx.beginPath();
             ctx.ellipse(CAP.x, HEAP + 40, 130 + v * 290, 22 + v * 44, 0, 0, TAU);
-            ctx.strokeStyle = rgba('#8fd0ff', 0.85 * (1 - v));
+            ctx.strokeStyle = rgba('#8fd0ff', 0.85 * (1 - v) * rise(u, IN));
             ctx.lineWidth = 10 * (1 - v) + 2;
             ctx.stroke();
             ctx.restore();
