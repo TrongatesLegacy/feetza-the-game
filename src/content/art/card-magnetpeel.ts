@@ -17,7 +17,7 @@
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, rareLive, rise } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
@@ -880,7 +880,7 @@ registerCardScene(
             for (const pts of PULSE) {
               const q = Math.min(pts.length - 1, Math.floor(t * Math.min(pts.length - 1, 260)));
               const [x, y] = pts[q];
-              glowFast(ctx, x, y, 14, '#c8e0ff', 0.7 * (1 - t));
+              glowFast(ctx, x, y, 14, '#c8e0ff', 0.7 * (1 - t) * rise(u, 0.1 / 2.2));
             }
           }
           // each flyer's snap: a glint where it lands
