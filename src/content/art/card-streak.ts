@@ -17,7 +17,7 @@
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
-import { type Sample, type V3, addV, camera, dot, march, norm, normalAt, reflect, sub, traceSolid } from '../../art/scene/march';
+import { type Sample, type V3, addV, camera, cross, dot, march, norm, normalAt, reflect, sub, traceSolid } from '../../art/scene/march';
 import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, smooth } from '../../art/scene/pixels';
 import { type Ctx, makeCanvas } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
@@ -48,7 +48,7 @@ const PHI_STOP = PHI_60 + 0.105;
 /** The scale's numbers every NUM_STEP radians back from 60. */
 const NUM_STEP = 0.3;
 
-/** Each part's distance at the last point asked: 1 the dial, 2 the base, 3 the calyx's leaves, 4 the stem. */
+/** Each part's distance at the last point asked, by id (0 unused): 1 the dial, 2 the base, 3 the calyx's leaves, 4 the stem. */
 const D = [9, 9, 9, 9, 9];
 const IDS = [1, 2, 3, 4];
 
@@ -127,7 +127,7 @@ const COOL = norm([-0.75, 0.55, 0.45]);
 const COOL_C = hx('#5ac0ff');
 /** Two directions across the window as the gloss sees it (level, and up), for its panes' reflection. */
 const COOL_U = norm([-COOL[1], COOL[0], 0]);
-const COOL_V = norm([COOL[1] * COOL_U[2] - COOL[2] * COOL_U[1], COOL[2] * COOL_U[0] - COOL[0] * COOL_U[2], COOL[0] * COOL_U[1] - COOL[1] * COOL_U[0]]);
+const COOL_V = norm(cross(COOL, COOL_U));
 
 const L = keyLight({ x: 282, y: 150, col: '#ff3a18', reach: 360, dark: '#0a0306', fill: '#1a0a18', hot: '#ffe0a0', rimCol: '#ff9a60' });
 
@@ -142,6 +142,10 @@ const BAND_BOT = SEAM + 0.035;
 const PHI0 = PHI_P - 2.4;
 const PHI1 = PHI_P + 0.9;
 
+/** The scale for this paint: built by the first layer that asks, let go by the timer's layer (the last). */
+let scaleMemo: Scale | null = null;
+const scale = (): Scale => (scaleMemo ??= makeScale());
+
 function makeScale(): Scale {
   const w = 900;
   const h = 60;
@@ -155,9 +159,8 @@ function makeScale(): Scale {
   for (let i = 0; i <= 6; i++) {
     const phi = PHI_60 - i * NUM_STEP;
     cx.fillText(String(60 - i * 5), xOf(phi), h * 0.42);
-    for (let j = 1; j < 5; j++) {
+    for (let j = 1; j < 5 && i > 0; j++) {
       const tp = xOf(phi + (j * NUM_STEP) / 5);
-      if (i === 0) continue;
       cx.fillRect(tp - 1.5, h * 0.84, 3, h * 0.16);
     }
     cx.fillRect(xOf(phi) - 2.5, h * 0.78, 5, h * 0.22);
@@ -190,7 +193,7 @@ function makeScale(): Scale {
 
 /** The scale's ink at a point of the dial (0 … 1). */
 function scaleAt(sc: Scale, phi: number, z: number, ch = 0): number {
-  if (z < BAND_BOT || z > BAND_TOP || phi < PHI0 || phi > PHI1) return 0;
+  if (z <= BAND_BOT || z > BAND_TOP || phi < PHI0 || phi >= PHI1) return 0;
   const x = Math.floor(((phi - PHI0) / (PHI1 - PHI0)) * sc.w);
   const y = Math.floor(((BAND_TOP - z) / (BAND_TOP - BAND_BOT)) * sc.h);
   // (the printed scale in the red channel's ink, the scratched numbers in the green's)
@@ -256,7 +259,7 @@ function shade(id: number, p: V3, n: V3, d: V3, sc: Scale): RGB {
       }
     } else {
       // the pointer: a dark triangle on the base just under the seam, pointing up at the dial
-      const dp = (phi - PHI_P) * 1.0;
+      const dp = phi - PHI_P;
       const zz = SEAM - p[2];
       if (zz > 0.03 && zz < 0.17 && Math.abs(dp) < (zz - 0.03) * 0.55) c = lerp3(c, hx('#1a0402'), 0.95);
     }
@@ -282,7 +285,8 @@ function inkW(a: number, b: number): number {
 }
 
 function paintTimer(ctx: Ctx): void {
-  const sc = makeScale();
+  const sc = scale();
+  scaleMemo = null;
   const eye = CAM.eye;
   const sample = (x: number, y: number): Sample | null => {
     const d = CAM.ray(x, y);
@@ -439,7 +443,7 @@ function steam(ctx: Ctx): void {
 }
 
 function kitchen(ctx: Ctx): void {
-  const sc = makeScale();
+  const sc = scale();
   pixels(ctx, { x: 0, y: 0, w: W, h: H }, (x, y, o) => kitchenPx(x, y, o, sc));
   L.surround(ctx, 0.75);
   contact(ctx);

@@ -7,12 +7,12 @@
 // above the box and a little in front of it. It makes the box the brightest thing (the kraft's near walls and the lid's
 // inside lit pale, the slice's cheese and pepperoni glossy with hard highlights, the frost 4 white), and falls away
 // across the shelf to the other leftovers at the sides; beyond the door the kitchen is a small, blue-dark room (a
-// window with the moon, the oven's clock at 12:00), the cold spilling out of the fridge over the shelf's edge.
+// window with the moon, the oven's clock at 12:00), a faint shaft of the bulb's light falling through the cold air.
 //
 // Far to near: the kitchen through the door (its window, cupboards, the oven's clock); the fridge's inside walls and
-// the open door's shelves; the glass shelf (its front edge, the crisper under it); the other leftovers (a noodle pail,
-// a jar); the box, ray-traced in its own units pixel by pixel (its walls, rims and lid, the slice a heightfield on the
-// box's floor, every edge inked from an id buffer); the box's print, the frost and the cold air spilling over the shelf.
+// the open door's shelves; the glass shelf (its front edge, the crisper under it); the other leftovers (a pickle jar,
+// a milk bottle); the box, ray-traced in its own units pixel by pixel (its walls, rims and lid, the slice a heightfield on the
+// box's floor, every edge inked from an id buffer); the box's print and the frost.
 // All still (a Common has no motion: the shop's pop on buy is shared code).
 //
 // The bulb is the named light: it falls off across the box (the lid's top left and the near corner hottest) and lays a
@@ -59,6 +59,8 @@ const LV: V3 = [0, -Math.cos(LID_TH), Math.sin(LID_TH)];
 const LN_OUT: V3 = [0, Math.sin(LID_TH), Math.cos(LID_TH)];
 const HINGE: V3 = [0, 1, HB];
 
+// Its own small vector maths and analytic tracer (planes and a heightfield slice, not a distance field), so it
+// doesn't use march.ts.
 type V3 = [number, number, number];
 const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const norm = (a: V3): V3 => {
@@ -276,6 +278,9 @@ interface Hit {
  *  the floor, 7 the slice, 8 a pepperoni, 9 the lid's inside, 10 the lid's edges. */
 const BOX_IDS = [1, 2, 3, 4, 5, 6];
 const LID_IDS = [9, 10];
+/** Which piece an id is part of, for the rims and the inks: 0 nothing, 1 the box, 2 the lid, 3 the slice. */
+const GROUP = Array.from({ length: 16 }, (_, id) => (id === 0 ? 0 : BOX_IDS.includes(id) ? 1 : LID_IDS.includes(id) ? 2 : 3));
+const group = (id: number): number => GROUP[id];
 
 function hitPlane(o: V3, d: V3, axis: 0 | 1 | 2, at: number): number {
   const dd = d[axis];
@@ -310,7 +315,8 @@ function trace(o: V3, d: V3): Hit {
   // the walls inside: the back and the right
   tryHit(hitPlane(o, d, 1, I), 4, [0, -1, 0], (p) => (Math.abs(p[0]) <= I && p[2] >= FL && p[2] <= HB ? [p[0], p[2]] : null));
   tryHit(hitPlane(o, d, 0, I), 5, [-1, 0, 0], (p) => (Math.abs(p[1]) <= I && p[2] >= FL && p[2] <= HB ? [p[1], p[2]] : null));
-  // the floor, and the slice on it: march down from the slice's top
+  // the floor, and the slice on it: march down from the slice's top (a ray from below, the glass's reflection, would
+  // march it upwards; it can only come up under the box's floor, which hides it)
   const t0 = hitPlane(o, d, 2, FL + 0.17);
   const t1 = hitPlane(o, d, 2, FL);
   if (t1 > 0 && t1 < best.t) {
@@ -340,13 +346,13 @@ function trace(o: V3, d: V3): Hit {
           const px = o[0] + d[0] * hi;
           const py = o[1] + d[1] * hi;
           const e = 0.006;
-          const hx = slice(px + e, py).h - slice(px - e, py).h;
-          const hy = slice(px, py + e).h - slice(px, py - e).h;
+          const gx = slice(px + e, py).h - slice(px - e, py).h;
+          const gy = slice(px, py + e).h - slice(px, py - e).h;
           const ss = slice(px, py);
           best.id = ss.m === 1 ? 8 : 7;
           best.t = hi;
           best.p = [px, py, FL + ss.h];
-          best.n = norm([-hx / (2 * e), -hy / (2 * e), 1]);
+          best.n = norm([-gx / (2 * e), -gy / (2 * e), 1]);
           best.u = ss.m;
           best.v = ss.s;
         }
@@ -659,7 +665,6 @@ function paintBox(ctx: Ctx, box: { x: number; y: number; w: number; h: number },
     const rw = Math.max(1, Math.round(4 * k * ss));
     const RL = [-0.42, -0.9];
     const rimC = hx('#eef7ff');
-    const group0 = (id: number): number => (id === 0 ? 0 : BOX_IDS.includes(id) ? 1 : LID_IDS.includes(id) ? 2 : 3);
     for (let j = 0; j < GJ; j++) {
       for (let i = 0; i < GI; i++) {
         const id = ids[j * GI + i];
@@ -669,7 +674,7 @@ function paintBox(ctx: Ctx, box: { x: number; y: number; w: number; h: number },
           const ii = Math.round(i + RL[0] * st);
           const jj = Math.round(j + RL[1] * st);
           const o2 = ii < 0 || jj < 0 || ii >= GI || jj >= GJ ? 0 : ids[jj * GI + ii];
-          if (group0(o2) !== group0(id)) {
+          if (group(o2) !== group(id)) {
             edge = 1 - (st - 1) / rw;
             break;
           }
@@ -685,7 +690,6 @@ function paintBox(ctx: Ctx, box: { x: number; y: number; w: number; h: number },
   }
   // the inks: an outline where the box meets nothing, the lid meets the box or the slice meets the floor; a thinner
   // brown crease between the box's faces; a dark red line round each pepperoni
-  const group = (id: number): number => (id === 0 ? 0 : BOX_IDS.includes(id) ? 1 : LID_IDS.includes(id) ? 2 : 3);
   const ink = new Float32Array(GI * GJ * 4);
   const stamp = (ci: number, cj: number, rad: number, c: RGB): void => {
     const R = Math.ceil(rad);
@@ -776,16 +780,13 @@ function paintBox(ctx: Ctx, box: { x: number; y: number; w: number; h: number },
 
 /** The pizzeria's print on the box's front wall: a red band, the word and a little chef's hat, printed into the
  *  kraft (multiplied), on the wall's plane (near enough affine at this size). */
-function print(ctx: Ctx, mirrored = false): void {
-  // mirrored: the print as the glass shows it, upside down below the wall's foot
-  const zt = mirrored ? -HB : HB;
-  const o = projB([-1, -1, zt]);
-  const ex = projB([1, -1, zt]);
+function print(ctx: Ctx): void {
+  const o = projB([-1, -1, HB]);
+  const ex = projB([1, -1, HB]);
   const ey = projB([-1, -1, 0]);
   const PW = 200;
   const PH = 25;
   ctx.save();
-  if (mirrored) ctx.globalAlpha = 0.32;
   ctx.transform((ex[0] - o[0]) / PW, (ex[1] - o[1]) / PW, (ey[0] - o[0]) / PH, (ey[1] - o[1]) / PH, o[0], o[1]);
   // clipped inside the wall's inks
   ctx.beginPath();
@@ -1032,7 +1033,7 @@ function doorPx(x: number, y: number, d: [number, number, number, number]): RGB 
   if (e < 1.2) return hx('#03060f');
   if (e > 5 && e < 8.5) {
     // the bevel: which edge is nearest says which way it faces
-    const facing = e === u - 0 || e === v ? 1 : -1;
+    const facing = e === u || e === v ? 1 : -1;
     c = mul3(c, facing > 0 ? 1.9 : 0.45);
     if (facing > 0 && e < 6.2) c = hx('#7a9ad8');
   } else if (e >= 8.5) {
@@ -1200,7 +1201,7 @@ function vessel(ctx: Ctx, v: Vessel): void {
       const nz = Math.sqrt(1 - dx * dx);
       let c: RGB | null;
       if (onCap) {
-        c = mul3(hex(v.cap), 0.9 + 0.3 * (0.5 - (y - capY) / (f.rs * f.sq * 2 + 1)));
+        c = mul3(hx(v.cap), 0.9 + 0.3 * (0.5 - (y - capY) / (f.rs * f.sq * 2 + 1)));
         // the lid's lit lip on the bulb's side
         if (y - capY < 2.2 && dx < 0.2) c = add3(c, hx('#ffffff'), 0.55);
       } else {
@@ -1210,7 +1211,6 @@ function vessel(ctx: Ctx, v: Vessel): void {
       const lam = Math.max(0, dx * LS[0] + 0.2 * LS[1] + nz * LS[2]);
       const lv = (0.22 + 0.95 * lam) * v.lit;
       c = [c[0] * lv * 0.92, c[1] * lv * 0.98, c[2] * lv * 1.06];
-      // the glass's highlights: a hard streak on the bulb's side, a faint one on the far side, a cool rim
       // the glass: darker through its thick edges, a hard specular streak and a lit rim on the bulb's side, a cool
       // rim on the far side
       c = mul3(c, (1 - 0.45 * smooth(0.7, 1, Math.abs(dx))) * (1 - 0.4 * smooth(0.05, 0.95, dx)));
