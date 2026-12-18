@@ -443,7 +443,7 @@ function tufts(ctx: Ctx): void {
   }
   for (let i = 0; i < 90; i++) {
     const bx = 4 + hash(i, 41) * 262;
-    if (bx > 102 && bx < 262) continue;
+    if (bx > 112 && bx < 262) continue;
     const by = frontY(bx) - 0.5;
     const a = -Math.PI / 2 + (hash(i, 43) - 0.5) * 1.1;
     const len = 5 + hash(i, 42) * 9;
@@ -464,7 +464,7 @@ function tufts(ctx: Ctx): void {
 
 /** The pizza lying on the clifftop: its middle, radius (card units across), how much its depth is squashed (we look
  *  down at it a little), and how high its height field stands up on the card a unit. */
-const PC: [number, number] = [180, 94];
+const PC: [number, number] = [190, 94];
 const PR = 68;
 const FS = 0.33;
 const PK = 0.95;
@@ -627,7 +627,7 @@ const TIP: [number, number] = [294, 166];
  *  down to the slice's tip. */
 const ROPE = catmull(
   [
-    [PC[0] + 32, PC[1] + 8],
+    [PC[0] + 26, PC[1] + 8],
     [236, 107],
     [253, 109],
     [264, 113],
@@ -649,7 +649,7 @@ const NECK = 4;
  *  stretched cord below, swelling as it melts into the tip. */
 function ropeR(s: number): number {
   const d = s - BITE_S - NECK;
-  let r = 6.5 + 4.5 * smooth(4, 26, s) + 0.9 * Math.sin(s * 0.45) * smooth(0, 10, s) - 1.6 * smooth(BITE_S + 14, ROPE_LEN - 10, s) * (1 - smooth(ROPE_LEN - 10, ROPE_LEN - 2, s));
+  let r = 7 + 4.8 * smooth(4, 26, s) + 0.9 * Math.sin(s * 0.45) * smooth(0, 10, s) - 1.6 * smooth(BITE_S + 14, ROPE_LEN - 10, s) * (1 - smooth(ROPE_LEN - 10, ROPE_LEN - 2, s));
   r = r * (1 - 0.8 * Math.exp(-((d / 4.2) ** 2)));
   r *= 1 - 0.12 * smooth(4, 14, d) * (1 - smooth(14, 30, d));
   r += 3.6 * smooth(ROPE_LEN - 14, ROPE_LEN, s);
@@ -1154,7 +1154,7 @@ export const MERCY_CARD: CardSceneSpec = {
   id: 'mercy',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 296, y: 170, r: 108 },
+  focus: { x: 292, y: 170, r: 108 },
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
