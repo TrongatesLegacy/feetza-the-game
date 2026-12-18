@@ -1070,8 +1070,9 @@ export const DELIVERYRUSH_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.5, 0.4),
 };
 
-/** The beat (0…1): the box whips in round the bend from up the chute (to ARRIVE), settles with a jolt; coins burst
- *  out of the end. */
+/** The beat (0…1): the box whips away up the chute from where it rests (to AWAY), whips back in round the bend (to
+ *  ARRIVE), settles with a jolt; coins burst out of the end. */
+const AWAY = 0.09;
 const ARRIVE = 0.3;
 /** The coins flung out of the chute's end in the burst: each one's velocity (card units over the throw) and radius. */
 const BURST = Array.from({ length: 9 }, (_, i) => {
@@ -1098,8 +1099,14 @@ registerCardScene(
       bx.pivot = [LIT[0], LIT[1]];
       return {
         beat(u) {
-          if (u < ARRIVE) {
-            const t = u / ARRIVE;
+          if (u < AWAY) {
+            // (yanked up the chute from the still's place, faster and faster: the streaks hide where it goes)
+            const e = (u / AWAY) ** 2;
+            bx.x = FROM[0] * e;
+            bx.y = FROM[1] * e;
+            bx.rotation = -0.2 * e;
+          } else if (u < ARRIVE) {
+            const t = (u - AWAY) / (ARRIVE - AWAY);
             const e = 1 - (1 - t) ** 2;
             bx.x = FROM[0] * (1 - e);
             bx.y = FROM[1] * (1 - e);
