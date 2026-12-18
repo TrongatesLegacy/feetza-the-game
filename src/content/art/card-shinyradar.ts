@@ -19,7 +19,7 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLitFoot, litFoot } from '../../art/scene/litFoot';
-import { RARE_BUDGET, bump, flash, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, bump, flash, rareLive, rise } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { pose, pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
@@ -804,7 +804,7 @@ registerCardScene(
           for (let i = 0; i < 3; i++) {
             const v = (u - i * 0.12) / 0.6;
             if (v <= 0 || v >= 1) continue;
-            ringOnSoil(ctx, COIL.r * (1.1 + v * 2.6), 0.75 * (1 - v), '#b8ffd0');
+            ringOnSoil(ctx, COIL.r * (1.1 + v * 2.6), 0.75 * (1 - v) * rise(v, 0.1), '#b8ffd0');
           }
           const f = bump(u, 0.4);
           glowFast(ctx, TOES.x - 24, TOES.y - 108, 70, '#ffc040', 0.22 * f);
@@ -816,7 +816,7 @@ registerCardScene(
             twinkle(ctx, TOES.x - 84, TOES.y - 96, 10 * s, s, u);
           }
           // the box's screen blinks
-          glowFast(ctx, BOX[0], BOX[1], 22, '#5aff8a', 0.4 * flash(u, 0.3));
+          glowFast(ctx, BOX[0], BOX[1], 22, '#5aff8a', 0.4 * flash(u, 0.3, 0.1 / 1.6));
         },
       };
     },
