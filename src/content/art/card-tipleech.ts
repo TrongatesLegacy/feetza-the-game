@@ -17,7 +17,7 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLegColumn, drawLitFoot, legTop, litFoot, shapedLeg, terminatorOn } from '../../art/scene/litFoot';
-import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, bump, flash, rareLive, rise, spring } from '../../art/scene/rare';
 import { coin, twinkle } from '../../art/scene/treasure';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, mix, rgba } from '../../art/util';
@@ -1269,8 +1269,11 @@ registerCardScene(
             const q = 1 - t;
             const cx = q * q * BITE[0] + 2 * q * t * (HEAD.x - 24) + t * t * hx;
             const cy = q * q * BITE[1] + 2 * q * t * (HEAD.y + 20) + t * t * hy;
+            // (faded in at the toe over 0.1 s)
+            ctx.globalAlpha = rise(u, 0.1 / 1.6);
             glowFast(ctx, cx, cy, 10, '#ffc040', 0.6);
             coin(ctx, cx, cy, 3.4, { turn: 1.2, rot: t * 4, stamp: false });
+            ctx.globalAlpha = 1;
           }
           // the clink: a flash in the belly and a twinkle where it lands
           const f = flash(Math.max(0, u - CLINK), 0.4);
