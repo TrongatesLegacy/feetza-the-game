@@ -17,7 +17,7 @@
 // top, its handles), the star at the impact; the flour flying off the pin. All still (a Common has no motion: the
 // shop's pop on buy is shared code).
 //
-// Scale: the pin about 60% of the frame's width and the biggest form; the foot about 90 across (the Epics' feet are
+// Scale: the pin about half the frame's width and the biggest form; the foot about 90 across (the Epics' feet are
 // 80–84), the second.
 
 import { type CardSceneSpec } from '../../art/scene/card';
@@ -290,6 +290,8 @@ function world(ctx: Ctx): void {
   sack(ctx);
   L.surround(ctx, 0.55);
   L.bloom(ctx, 0.28, 90);
+  // the pin's shadow on the yard, under the foot (the foot's layer is above it)
+  pinShadow(ctx);
 }
 
 // ——— the pin ———
@@ -442,14 +444,23 @@ function pinShadow(ctx: Ctx): void {
 }
 
 function pin(ctx: Ctx): void {
-  pinShadow(ctx);
-  pixels(ctx, { x: HL[0] - 12, y: P0[1] - R0 - 14, w: HR[0] - HL[0] + 30, h: P1[1] + R1 - P0[1] + R0 + 30 }, pinPx, 2);
-  // its ink: a bold outline round it all, the collars' and the end's edges thinner
-  const all = new Path2D();
-  for (const c of [HANDLE_L, COLLAR_L, BARREL, COLLAR_R, HANDLE_R]) cylPath(all, c);
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.strokeStyle = INK;
+  pixels(ctx, { x: HL[0] - 12, y: P0[1] - R0 - 14, w: HR[0] - HL[0] + 30, h: P1[1] + R1 - P0[1] + R0 + 30 }, pinPx, 2);
+  // its bold outer ink: every part's outline stroked 8 wide on a canvas of its own, the pin's whole shape (the parts'
+  // union, by the nonzero fill) cut out of it, so 4 px show round the outside and no seam inside the pin is inked
+  const [ic, ix] = makeCanvas(W, H);
+  const sil = silhouette();
+  ix.lineJoin = 'round';
+  ix.strokeStyle = INK;
+  ix.lineWidth = 8;
+  ix.stroke(sil);
+  ix.globalCompositeOperation = 'destination-out';
+  ix.fill(sil);
+  ctx.drawImage(ic, 0, 0);
+  ic.width = ic.height = 0;
+  // then the collars' and the near end's edges, thin, over the wood
   ctx.lineWidth = 2;
   for (const c of [COLLAR_L, COLLAR_R]) {
     const p = new Path2D();
@@ -463,12 +474,10 @@ function pin(ctx: Ctx): void {
   ctx.beginPath();
   ctx.ellipse(P1[0], P1[1], R1 * 0.34, R1, ang, 0, TAU);
   ctx.stroke();
-  ctx.lineWidth = 4;
-  ctx.stroke(new Path2D(silhouette()));
   ctx.restore();
 }
 
-/** The whole pin's outline (one path of its outer edge: each part's outline, unioned by the stroke's fill rule). */
+/** Every part of the pin's outline in one path (stroked under the wood, so only its outer edge shows). */
 function silhouette(): Path2D {
   const p = new Path2D();
   for (const c of [HANDLE_L, COLLAR_L, BARREL, COLLAR_R, HANDLE_R]) cylPath(p, c);
@@ -477,8 +486,8 @@ function silhouette(): Path2D {
 
 // ——— the flour flying, the impact ———
 
-/** A puff of flour: a cluster of crisp lobes, sunlit gold on its side towards the sun, cool on its shade side, an ink
- *  line on its shade side only (it's backlit: its sun side melts into the glow). */
+/** A puff of flour: a cluster of crisp lobes, sunlit gold on its side towards the sun, cool on its shade side, inked
+ *  all round, with a gold rim inside the ink on its sun side (it's backlit). */
 function puff(ctx: Ctx, x: number, y: number, r: number, seed: number): void {
   const lobes: [number, number, number][] = [];
   for (let k = 0; k < 6; k++) {
