@@ -742,7 +742,7 @@ function woodPx(N: V3, x: number, y: number, along: number, across: number): RGB
   c = add3(c, hex('#ffb850'), (0.25 + 0.8 * ks) * Math.max(0, N[0] * 0.75 + N[1] * 0.5) ** 4);
   c = add3(c, ROSE, 0.3 * Math.max(0, N[0] * 0.6 + N[1] * 0.6) ** 3);
   // the sky's warm afterglow along its upper edge
-  c = add3(c, hex('#ff9a8a'), 0.3 * Math.max(0, -N[0] * 0.6 - N[1] * 0.75) ** 3);
+  c = add3(c, hex('#ff9a8a'), 0.5 * Math.max(0, -N[0] * 0.6 - N[1] * 0.75) ** 3);
   return c;
 }
 
@@ -971,7 +971,7 @@ export const GOLDFEVER_CARD: CardSceneSpec = {
   id: 'goldfever',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 312, y: 150, r: 108 },
+  focus: { x: 318, y: 150, r: 108 },
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
@@ -1027,8 +1027,8 @@ registerCardScene(
           // the strike flares again (ramping in over 0.1 s)
           const f = flash(u, 0.3, 0.1 / DUR);
           if (f > 0) {
-            glowFast(ctx, STAR[0], STAR[1], 70, '#ffb040', 0.4 * f);
-            glowFast(ctx, STAR[0], STAR[1], 14, '#fffbe6', 0.85 * f);
+            glowFast(ctx, STAR[0], STAR[1], 70, '#ffb040', 0.3 * f);
+            glowFast(ctx, STAR[0], STAR[1], 14, '#fffbe6', 0.7 * f);
           }
           // a sparkle runs up the gilded haft to the front, which flares
           const run = (u - 0.12) / 0.45;
