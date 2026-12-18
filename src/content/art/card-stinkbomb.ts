@@ -128,7 +128,7 @@ function pixels(ctx: Ctx, box: Box, px: (x: number, y: number, out: Float32Array
 
 // ——— light ———
 
-/** The green glow on a point with normal n: [diffuse, highlight]; falls off from the cloud's heart. */
+/** The green glow on a point with normal n: [diffuse, highlight]; falls off from the glowing paste. */
 function glowLight(x: number, y: number, nx: number, ny: number, nz: number, shine = 30): [number, number] {
   const lx = GLOW[0] - x;
   const ly = GLOW[1] - y;
@@ -160,7 +160,7 @@ function inDoor(x: number, y: number): number {
   return sat(r - Math.hypot(x - cx, y - DOOR.spring) + 0.5);
 }
 
-/** The cave pixel by pixel: rough stone vault, warm and near black, lit green near the cloud and cool round the
+/** The cave pixel by pixel: rough stone vault, warm and near black, lit green near the paste and cool round the
  *  doorway; the doorway itself a misty blue night with a dim hillside and a few trees. */
 function cavePx(x: number, y: number, o: Float32Array): void {
   const door = inDoor(x, y);
@@ -255,7 +255,7 @@ function oldWheel(ctx: Ctx, x: number, y: number, rx: number, h: number, col: st
   ctx.strokeStyle = rgba('#000000', 0.4);
   ctx.lineWidth = 0.8;
   ctx.stroke();
-  // the cloud's glow on its edge towards it
+  // the paste's glow on its edge towards it
   ctx.strokeStyle = rgba('#b8f060', 0.45);
   ctx.lineWidth = 1.2;
   ctx.beginPath();
@@ -382,7 +382,7 @@ function splitAt(x: number): { y: number; w: number } {
 
 /** The wheel pixel by pixel: a squat cylinder (its top an ellipse, its side a band) in a sticky orange washed rind
  *  with a cloth's print and a dusting of bloom; split across its top (the lips lifted, the pale paste with its holes
- *  inside glowing green from the cloud); lit by the glow above, the doorway's cool on its right edge. */
+ *  inside glowing green from the paste); lit by the glow above, the doorway's cool on its right edge. */
 function wheelPx(x: number, y: number, o: Float32Array): void {
   const { x: cx, y: cy, rx, ry, side } = WH;
   const u = (x - cx) / rx;
@@ -465,7 +465,7 @@ function wheelPx(x: number, y: number, o: Float32Array): void {
     }
   }
   if (paste > 0) {
-    // the paste: pale, holed, soft; lit green from the cloud pouring out of it
+    // the paste: pale, holed, soft; lit green from the paste itself
     const hole = smooth(0.6, 0.7, fbm(x * 0.35, y * 0.6 + 5, 2)) * 0.6;
     ar = ar * (1 - paste) + (0.95 - hole * 0.6) * paste;
     ag = ag * (1 - paste) + (0.9 - hole * 0.5) * paste;
@@ -511,7 +511,7 @@ function wheelPx(x: number, y: number, o: Float32Array): void {
 }
 
 /** The wedge's gap pixel by pixel: its two cut faces down into the wheel, the pale paste with its holes (each a
- *  shaded crater), lit green from above where the cloud wells out of the gap, the thin orange rind at their outer edge. */
+ *  shaded crater), lit green from above where the stink rises out of the gap, the thin orange rind at their outer edge. */
 function facePx(x: number, y: number, o: Float32Array): void {
   const { x: cx, y: cy, rx, ry, side } = WH;
   // the near face first: the left face (NOTCH[1]) is nearer us than the right where they overlap at the centre
@@ -572,7 +572,7 @@ function facePx(x: number, y: number, o: Float32Array): void {
       g = g * (1 - shadeLip * 0.45) + lip * 0.15;
       b = b * (1 - shadeLip * 0.5) + lip * 0.1;
     }
-    // the cloud's green from above, strongest at the top
+    // the glow's green over the cut face, strongest at its top where the stink rises
     const gr = smooth(0.7, 0, v) * 0.6;
     r = r * (1 - gr * 0.3) + gr * 0.42;
     g = g * (1 - gr * 0.1) + gr * 0.62;
@@ -628,17 +628,17 @@ const STINKS: Stink[] = [
 ];
 /** A point along a stink line (t 0 at the paste … 1 at its tip) and its half thickness there (swelling up out of the
  *  paste, tapering to a curled point). */
-function stinkAt(k: Stink, t: number, wave = 0): { x: number; y: number; h: number } {
+function stinkAt(k: Stink, t: number): { x: number; y: number; h: number } {
   const e = t * t * (3 - 2 * t);
-  const x = k.x + k.dx * e + k.amp * Math.sin(t * k.waves * TAU + k.ph + wave) * smooth(0, 0.25, t);
+  const x = k.x + k.dx * e + k.amp * Math.sin(t * k.waves * TAU + k.ph) * smooth(0, 0.25, t);
   const y = k.y - k.len * t;
   const h = (k.w / 2) * smooth(0, 0.12, t) ** 0.6 * (1 - 0.72 * t) * (1 + 0.16 * Math.sin(t * 9 + k.ph)) + 0.6;
   return { x, y, h };
 }
 /** The line's two edges (samples), the near-the-paste side's normal pointing towards the glow. */
-function stinkEdges(k: Stink, wave = 0): { a: [number, number][]; b: [number, number][]; mid: [number, number][]; nrm: [number, number][]; hs: number[] } {
+function stinkEdges(k: Stink): { a: [number, number][]; b: [number, number][]; mid: [number, number][]; nrm: [number, number][]; hs: number[] } {
   const N = 48;
-  const pts = Array.from({ length: N + 1 }, (_, i) => stinkAt(k, i / N, wave));
+  const pts = Array.from({ length: N + 1 }, (_, i) => stinkAt(k, i / N));
   const a: [number, number][] = [];
   const b: [number, number][] = [];
   const mid: [number, number][] = [];
@@ -671,14 +671,13 @@ function stinkEdges(k: Stink, wave = 0): { a: [number, number][]; b: [number, nu
  *  deep olive on its far side, acid green through its middle, a sickly yellow-lime side lit from the glowing paste
  *  below, a hot white-lime streak along that edge, a darker core shadow just past the middle; where it rises out of the
  *  dark it cools. Drawn as strips across the tube, each its own colour along its length. */
-function stinkLine(ctx: Ctx, k: Stink, wave = 0, alpha = 1): void {
-  const { a, b, mid, nrm, hs } = stinkEdges(k, wave);
+function stinkLine(ctx: Ctx, k: Stink): void {
+  const { a, b, mid, nrm, hs } = stinkEdges(k);
   const N = mid.length - 1;
   ctx.save();
-  ctx.globalAlpha = alpha;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  // the outline: the whole shape filled in ink a little fatter
+  // the outline: the whole shape stroked in ink
   const shape = new Path2D();
   shape.moveTo(a[0][0], a[0][1]);
   for (let i = 1; i <= N; i++) shape.lineTo(a[i][0], a[i][1]);
@@ -753,21 +752,21 @@ function stinkLine(ctx: Ctx, k: Stink, wave = 0, alpha = 1): void {
   ctx.restore();
 }
 
-/** The stink lines and the paste's glow on them (a sprite: it sways and rises in the beat). */
-function stinks(ctx: Ctx, wave = 0): void {
-  for (const k of STINKS) stinkLine(ctx, k, wave);
+/** The stink lines (a sprite: it sways and rises in the beat). */
+function stinks(ctx: Ctx): void {
+  for (const k of STINKS) stinkLine(ctx, k);
 }
 const STINK_BOX: Box = { x: 122, y: 24, w: 268, h: 200 };
 
 // ——— the flies ———
 
-/** A housefly, `r` its body's half length, lying at (x, y) rotated `rot` (0: head up, π: on its back, legs up), its
- *  wings spread or folded, its eyes crosses (knocked out by the smell). Lit from the paste's glow (from `lx`). */
-function fly(ctx: Ctx, x: number, y: number, r: number, rot: number, lx: number, legsUp: boolean): void {
+/** A housefly knocked out by the smell, `r` its body's half length, at (x, y) rotated `rot` (0: head up, π: on its
+ *  back), legs up, its eyes crosses; lit green from the paste's side. */
+function fly(ctx: Ctx, x: number, y: number, r: number, rot: number): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
-  const side = lx < x ? -1 : 1;
+  const side = GLOW[0] < x ? -1 : 1;
   // legs: three a side, kinked, sticking up (on its back) or splayed
   ctx.strokeStyle = '#120e10';
   ctx.lineWidth = r * 0.12;
@@ -777,7 +776,7 @@ function fly(ctx: Ctx, x: number, y: number, r: number, rot: number, lx: number,
     for (let i = 0; i < 3; i++) {
       const ay = -r * 0.2 + i * r * 0.32;
       const kx = sd * r * (0.75 + 0.1 * i);
-      const ky = ay + (legsUp ? r * 0.15 : r * 0.35);
+      const ky = ay + r * 0.15;
       ctx.beginPath();
       ctx.moveTo(sd * r * 0.3, ay);
       ctx.lineTo(kx, ky - r * 0.35);
@@ -871,7 +870,7 @@ const DOWNED: [number, number, number, number][] = [
 function downed(ctx: Ctx): void {
   for (const [x, y, r, rot] of DOWNED) {
     L.contact(ctx, x, y + r * 0.6, r * 1.4, 3, 0.9);
-    fly(ctx, x, y - r * 0.2, r, rot, GLOW[0], true);
+    fly(ctx, x, y - r * 0.2, r, rot);
   }
 }
 
@@ -883,7 +882,7 @@ function dropper(ctx: Ctx): void {
   const [x, y, r] = DROP;
   // (a little of the lines' green behind it, so it stands off the dark arch)
   glowAt(ctx, x, y, r * 1.8, '#c8f060', 0.22);
-  fly(ctx, x, y, r, 2.5, GLOW[0], true);
+  fly(ctx, x, y, r, 2.5);
   ctx.save();
   ctx.strokeStyle = rgba('#f4ffd0', 0.75);
   ctx.lineWidth = 1.4;
@@ -917,7 +916,7 @@ function canary(ctx: Ctx): void {
   ctx.beginPath();
   ctx.ellipse(0, 0, 11, 7.5, 0, 0, TAU);
   ctx.fill();
-  // its back, now underneath, turned away from the cloud: a darker olive-ochre, a hard turn
+  // its back, now underneath, turned away from the paste: a darker olive-ochre, a hard turn
   ctx.save();
   ctx.clip();
   const ug = ctx.createLinearGradient(0, -1, 0, 7.5);
@@ -930,7 +929,7 @@ function canary(ctx: Ctx): void {
   ctx.strokeStyle = '#4a2a02';
   ctx.lineWidth = 0.9;
   ctx.stroke();
-  // the cloud's green rim along its belly, the night's cool rim on its far side
+  // the paste's green rim along its belly, the night's cool rim on its far side
   ctx.strokeStyle = rgba('#e8ff90', 0.9);
   ctx.lineWidth = 0.8;
   ctx.beginPath();
@@ -1030,7 +1029,7 @@ function canary(ctx: Ctx): void {
 }
 
 /** The brass cage on its chain from the hook: a domed birdcage (bars bowing into a finial), a base tray, a perch; the
- *  brass lit green on the cloud's side, a cool rim from the night behind; the canary fainted on its floor. */
+ *  brass lit green on the paste's side, a cool rim from the night behind; the canary fainted on its floor. */
 function cage(ctx: Ctx): void {
   const { x, top, bot, r } = CAGE;
   const dome = top + 25;
@@ -1069,7 +1068,7 @@ function cage(ctx: Ctx): void {
       ctx.stroke();
       return;
     }
-    // a round brass rod: a dark ink under it, its shade side, then its lit side towards the cloud
+    // a round brass rod: a dark ink under it, its shade side, then its lit side towards the paste
     ctx.strokeStyle = rgba('#120a02', 0.9);
     ctx.lineWidth = 3.4;
     path();
@@ -1135,7 +1134,7 @@ function cage(ctx: Ctx): void {
   ctx.strokeStyle = '#5a4010';
   ctx.lineWidth = 0.8;
   ctx.stroke();
-  // the cloud's glow on its left side (a green rim down the left bars and the rings) and a cool rim on its right
+  // the paste's glow on its left side (a green rim down the left bars and the rings) and a cool rim on its right
   glowAt(ctx, x - r, (top + bot) / 2, 40, '#a8ff50', 0.3);
   ctx.strokeStyle = rgba('#c8ff60', 0.95);
   ctx.lineWidth = 2;
@@ -1250,10 +1249,8 @@ registerCardScene(
       cg.pivot = [HOOK[0], HOOK[1]];
       st.pivot = [GLOW[0], GLOW[1] + 10];
       dr.pivot = [DROP[0], DROP[1]];
-      let u0 = -1;
       return {
         beat(u) {
-          u0 = u;
           // the paste belches: the lines heave up out of it and sway, settling back
           const b = bump(u, 0.3);
           st.scaleY = 1 + 0.08 * b;
@@ -1269,12 +1266,7 @@ registerCardScene(
           // the canary's cage swings as the stink reaches it
           cg.rotation = 0.12 * spring(sat((u - 0.3) / 0.7), 3, 0.15);
         },
-        rest() {
-          u0 = -1;
-        },
-        draw(ctx) {
-          const u = u0;
-          if (u < 0) return;
+        draw(ctx, u) {
           const f = flash(u - 0.04, 0.4);
           if (f > 0) {
             glowFast(ctx, GLOW[0], GLOW[1] + 6, 100, '#c8f048', 0.5 * f);
