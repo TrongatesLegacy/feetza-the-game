@@ -89,7 +89,8 @@ export const put = (o: Float32Array, c: RGB, a = 1): void => {
 };
 
 /** Paint a box pixel by pixel in the context's own resolution: `px(x, y, out)` (card units) fills out[0..3] (rgb
- *  0…255, alpha 0…1); the result is laid over what's painted. `ss` samples a pixel ss × ss times (for fine edges). */
+ *  0…255, alpha 0…1); the result is laid over what's painted. `ss` samples a pixel ss × ss times (for fine edges).
+ *  The context's transform may scale and move (a uniform scale), never rotate or skew. */
 export function pixels(ctx: Ctx, box: { x: number; y: number; w: number; h: number }, px: (x: number, y: number, out: Float32Array) => void, ss = 1): void {
   const m = ctx.getTransform();
   const k = Math.hypot(m.a, m.b) || 1;

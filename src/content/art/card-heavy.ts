@@ -373,7 +373,7 @@ function flaskPx(x: number, y: number, o: Float32Array): void {
     if (t >= 0 && t <= 1) put(o, mul3(sidePx(s, t, false), 0.8));
   }
 }
-const FLASK_BOX = { x: 40, y: 96, w: 484, h: 200 };
+const FLASK_BOX = { x: 40, y: 92, w: 484, h: 210 };
 
 // ——— the crucible, the stream, the splash ———
 
