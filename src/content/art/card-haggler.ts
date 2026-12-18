@@ -17,7 +17,7 @@ import { CARD_LINE, type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { type R, glowAt, glowFast, lightPool, solid } from '../../art/scene/kit';
 import { surface } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, bump, rareLive, rise, spring } from '../../art/scene/rare';
 import { texture } from '../../art/scene/texture';
 import { coin, polish, twinkle } from '../../art/scene/treasure';
 import { type Ctx, rgba } from '../../art/util';
@@ -836,12 +836,18 @@ registerCardScene(
       const panR = k.sprite('panR');
       const hop = k.sprite('hop');
       beamS.pivot = [SC.x, SC.pivot];
+      /** 0.1 s of the beat. */
+      const IN = 0.1 / 1.9;
+      /** The live coin's alpha: in over the beat's first 0.1 s, out over its last (the sprite's the rest of it). */
+      const live = (u: number) => rise(u, IN) * (1 - rise(u - (1 - IN), IN));
       let u0 = -1;
       return {
         beat(u) {
           u0 = u;
-          // the still's coin is drawn live while the beat plays (top), from where it hangs to the heap
-          hop.alpha = 0;
+          // the still's coin is drawn live while the beat plays (top), from where it hangs to the heap: the sprite (its
+          // streak, glow and glint) crossfades to the live coin over the beat's first 0.1 s, and back from the next coin
+          // over its last 0.1 s as that one comes to the still's place
+          hop.alpha = 1 - live(u);
           // the next coin pushes off at 0.62: the pan dips under the push, then the lightened pan bobs up and rings
           // down to rest; the beam tips with it (more tilt: the pepperoni's side lower)
           const push = u > 0.58 && u < 0.66 ? -bump((u - 0.58) / 0.08, 0.5) * 0.4 : 0;
@@ -864,8 +870,10 @@ registerCardScene(
             const b = u > 0.34 ? bump((u - 0.34) / 0.16, 0.4) * 7 : 0;
             y -= b;
             if (s >= 1) x = HOP.x1;
+            ctx.globalAlpha = live(u);
             glowFast(ctx, x, y, 40, '#ffb43a', 0.5 * (1 - u * 2));
             coin(ctx, x, y, u < 0.34 ? HOP_R - 6.5 * (u / 0.34) : 10.5, { turn: u < 0.34 ? 0.5 + Math.abs(Math.sin(u * 22)) * 0.9 : 1.05, rot: 0.6 - u, stamp: false });
+            ctx.globalAlpha = 1;
             if (u > 0.32) twinkle(ctx, HOP.x1 + 6, HOP.y1 - 6, 12, bump((u - 0.32) / 0.2, 0.3));
           }
           // the next hops off the stack (u 0.62 … 1), up and over to where the still's coin is
@@ -873,8 +881,10 @@ registerCardScene(
             const v = (u - 0.62) / 0.38;
             const s = HOP_REST * (1 - (1 - v) ** 1.6);
             const [x, y] = hopAt(s);
+            ctx.globalAlpha = live(u);
             glowFast(ctx, x, y, 46, '#ffb43a', 0.55 * v);
             coin(ctx, x, y, HOP_R, { turn: 1.2 - 0.7 * v + Math.sin(v * 9) * 0.25 * (1 - v), rot: 0.6 * v, stamp: false });
+            ctx.globalAlpha = 1;
           }
         },
       };
