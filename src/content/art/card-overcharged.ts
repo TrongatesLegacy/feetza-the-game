@@ -1207,8 +1207,8 @@ registerCardScene(
         beat(u) {
           u0 = u;
           const fr = Math.floor(u * 90);
-          // (the still's arcs die down over the beat's first 0.1 s, not in one frame)
-          const out = rise(u, 0.1 / 2);
+          // (the still's arcs die down over the beat's first 0.18 s, not in one frame: the first hop is back at 0.2 s)
+          const out = rise(u, 0.18 / 2);
           const fade = (a: number) => 1 + (a - 1) * out;
           // each hop: out as the arc drops, back with a crackle at its time, flickering a little after
           hops.forEach((s, i) => {
