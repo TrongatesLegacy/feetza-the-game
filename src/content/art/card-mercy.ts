@@ -1,8 +1,8 @@
 // Cutter's Mercy's card (Rare: a still and one idle beat). The card finishes off a foot that is nearly beaten (an
 // execute: smacks finish feet under a little health), so: on the very lip of a sea cliff at golden hour a pepperoni
 // pizza lies at the edge, and one slice has slid off it and hangs over the long drop to the sea, held only by one last
-// rope of molten mozzarella; a pizza cutter, whole in clean side profile, rolls down onto the rope where it goes over
-// the lip and bites through it: a white-gold flash, the rope necked to its last strands. Hanging on by a thread, finished
+// rope of molten mozzarella; a pizza cutter, whole in clean side profile, is set on the rope where it goes over the
+// lip and bites through it: a white-gold flash, the rope necked to its last strands. Hanging on by a thread, finished
 // with one small cut. No foot (re-pitched in Rare batch 42 after four foot failures: the gate's CM5, the last strand).
 //
 // Lit with the kit's lighting pass (keyLight): the one light is the bite's flash (the brightest thing), gold on the
@@ -468,7 +468,7 @@ const PC: [number, number] = [190, 94];
 const PR = 68;
 const FS = 0.33;
 const PK = 0.95;
-/** The gap where the slice was: its middle's way (right and a little towards us, at the corner) and half its angle. */
+/** The gap where the slice was: its middle's way (mostly towards us and to the right, at the corner) and half its angle. */
 const GAP = 0.85;
 const GAP_HALF = 0.42;
 /** Pepperoni on the pizza (plane units from its middle). */
@@ -623,7 +623,7 @@ function catmull(p: Pt[], n: number): Pt[] {
 
 /** The slice's tip, where the rope melts into it; the slice hangs from it, swung a little to the right. */
 const TIP: [number, number] = [294, 166];
-/** The rope's line: out of the gap from the pizza's middle, over the turf to the corner, over the lip, past the bite,
+/** The rope's line: out of the gap's cheese a little way from the pizza's middle, over the turf to the corner, over the lip, past the bite,
  *  down to the slice's tip. */
 const ROPE = catmull(
   [
@@ -774,6 +774,7 @@ const ROPE_TOP_BOX = { x: PC[0] - 2, y: PC[1] - 12, w: BITE[0] - PC[0] + 14, h: 
 /** The slice: hanging from its tip, its crust down and swung a little right; its way down from the tip and across. */
 const AX: [number, number] = [0.2, 0.98];
 const PX: [number, number] = [-AX[1], AX[0]];
+/** Its length: longer than the pizza's radius on purpose (it hangs nearer us than the pizza, and it's the hero). */
 const SL = 116;
 const SHALF = 0.44;
 /** Pepperoni on the slice: along it from the tip, across it, radius. */
@@ -790,16 +791,15 @@ const sliceLocal = (x: number, y: number): [number, number] => {
 /** The slice's height towards us at (r along, w across) and its part (as the pizza's). It hangs, so its cheese has
  *  sagged a little down towards the crust and bulges over the cut sides. */
 function sliceH(r: number, w: number): [number, number] {
-  if (r < 0 || r > SL + 1) return [0, 0];
+  if (r < 0) return [0, 0];
   const hw = Math.tan(SHALF) * r + 1.5;
   const edge = hw - Math.abs(w);
-  const cr = (r - (SL - 10)) / 10;
   // the crust's rim curves with the pizza's edge
   const rr = Math.hypot(r, w);
   if (edge < 0 || rr > SL + 1) return [0, 0];
   const wall = smooth(0, 1.8, Math.min(edge, SL + 1 - rr));
   const crr = (rr - (SL - 10)) / 10;
-  if (crr > -1 || cr > -1) {
+  if (crr > -1) {
     const roll = Math.sqrt(Math.max(0, 1 - crr * crr));
     const ch = (4 + 9 * roll) * smooth(0, 4, edge) + 1.3 * (fbm(r * 0.3, w * 0.3, 2) - 0.5);
     if (crr > -0.3 || ch > 7) return [Math.max(ch, 3.6 * wall), 2];
@@ -1090,7 +1090,8 @@ function cutter(ctx: Ctx): void {
 // ——— the bite ———
 
 /** The bite: the flash where the wheel's edge meets the rope, the brightest thing (a white-gold core, a star), and short
- *  "snip" lines round it. */
+ *  "snip" lines round it. A still: the still is the contact moment, so it stays lit while the beat lifts the cutter, and
+ *  the beat ramps its own flash in on top as the wheel comes back down. */
 function bite(ctx: Ctx): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -1119,18 +1120,19 @@ const GRIT = Array.from({ length: 13 }, (_, i) => {
   return { x: 262 + hash(i, 21) * 14 - t * 6, y: 186 + t * 92, r: 1.1 + hash(i, 23) * 1.8 * (1 - t * 0.5) };
 });
 const GRIT_INK = rgba(INK, 0.75);
+const DRIP_INK = rgba(INK, 0.7);
 const GRIT_LIT = rgba('#ffd8a0', 0.85);
 /** A crumb of rock (lit on top). */
-function crumb(ctx: Ctx, x: number, gy: number, r: number): void {
+function crumb(ctx: Ctx, x: number, y: number, r: number): void {
   ctx.fillStyle = '#9a7890';
   ctx.strokeStyle = GRIT_INK;
   ctx.lineWidth = 0.6;
   ctx.beginPath();
-  ctx.arc(x, gy, r, 0, TAU);
+  ctx.arc(x, y, r, 0, TAU);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = GRIT_LIT;
-  ctx.fillRect(x - r * 0.4, gy - r * 0.6, r * 0.6, r * 0.45);
+  ctx.fillRect(x - r * 0.4, y - r * 0.6, r * 0.6, r * 0.45);
 }
 function grit(ctx: Ctx): void {
   for (const { x, y, r } of GRIT) crumb(ctx, x, y, r);
@@ -1199,6 +1201,7 @@ registerCardScene(
       const cu = k.sprite('cutter');
       sl.pivot = [BITE[0], BITE[1]];
       cu.pivot = HANDLE_END;
+      /** How far the slice has dropped (set by the beat, read by its draw: draw only runs while the beat plays). */
       let drop = 0;
       return {
         beat(u) {
@@ -1209,9 +1212,6 @@ registerCardScene(
           drop = u > HIT ? 9 * bump(v, 0.12) : 0;
           sl.y = drop;
           sl.rotation = u > HIT ? 0.07 * spring(v, 3) : 0;
-        },
-        rest() {
-          drop = 0;
         },
         draw(ctx, u) {
           const f = u < HIT ? smooth(HIT - 0.05, HIT, u) : flash(u - HIT, 0.25);
@@ -1225,8 +1225,9 @@ registerCardScene(
             ctx.strokeStyle = '#ffe8a8';
             ctx.globalAlpha = 0.95 * smooth(0.05, 2, drop);
             ctx.lineCap = 'round';
-            for (const [off, wd] of STRANDS) {
-              ctx.lineWidth = wd;
+            for (let i = 0; i < STRANDS.length; i++) {
+              const off = STRANDS[i][0];
+              ctx.lineWidth = STRANDS[i][1];
               ctx.beginPath();
               ctx.moveTo(BITE[0] + off, BITE[1] - 1);
               ctx.lineTo(BITE[0] + off * 0.6, BITE[1] + drop + 2);
@@ -1237,12 +1238,12 @@ registerCardScene(
           // a drip of cheese falling from the neck
           const dq = (u - HIT - 0.05) / 0.5;
           if (dq > 0 && dq < 1) {
-            const dx = BITE[0] - 6;
+            const dx = BITE[0] + 2 - 12 * dq;
             const dy = BITE[1] + 10 + 120 * dq * dq;
             ctx.save();
             ctx.globalAlpha = smooth(0, 0.15, dq) * (1 - smooth(0.7, 1, dq));
             ctx.fillStyle = '#ffd468';
-            ctx.strokeStyle = rgba(INK, 0.7);
+            ctx.strokeStyle = DRIP_INK;
             ctx.lineWidth = 0.8;
             ctx.beginPath();
             ctx.ellipse(dx, dy, 2.4, 3.4 + 2 * dq, 0, 0, TAU);
