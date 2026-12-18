@@ -187,7 +187,7 @@ const COS = 0.848;
 
 /** The slice: lying flat on the turf, its tip towards us at the right, its crust up the slope behind it at the left
  *  (plane units: x across, z away). */
-const TIP = { x: 318, z: (GY0 - 284) / SIN };
+const TIP = { x: 326, z: (GY0 - 284) / SIN };
 const AX: [number, number] = [-0.79, 0.613];
 const PX: [number, number] = [-AX[1], AX[0]];
 const R = 200;
@@ -453,7 +453,7 @@ function icicles(ctx: Ctx): void {
   ctx.restore();
 }
 
-const SLICE_BOX = { x: 100, y: 168, w: 236, h: 130 };
+const SLICE_BOX = { x: 108, y: 168, w: 236, h: 130 };
 
 /** A snowflake: six arms with two pairs of branches, an ink outline, ice-white, a glint. */
 function flake(ctx: Ctx, x: number, y: number, r: number, rot: number, sy = 1, a = 1): void {
@@ -755,7 +755,7 @@ const CROOK_BOX = { x: 228, y: 34, w: 140, h: 266 };
 /** The dog: a border collie in its "eye", crouched flat facing left at the slice, head low and level with its
  *  shoulders, forelegs out on the turf, hind legs folded under, tail low; drawn in its own units (DS card units each)
  *  round DOG, the ground at 35. */
-const DOG = { x: 566, y: 238 };
+const DOG = { x: 556, y: 238 };
 const DS = 1.5;
 type P = [number, number];
 /** The ring's way from the dog (on screen). */
@@ -1020,7 +1020,7 @@ function dog(ctx: Ctx): void {
 // ——— the picture ———
 
 /** The flake settled on the slice's cheese (lying flat, so squashed), where the falling one lands. */
-const SETTLED: [number, number] = [244, 246];
+const SETTLED: [number, number] = [252, 246];
 /** Where the falling flake starts (on the ring's front, below the hook). */
 const FALL0: [number, number] = [236, 150];
 const FALL_BOX = { x: FALL0[0] - 18, y: FALL0[1] - 18, w: 36, h: 36 };

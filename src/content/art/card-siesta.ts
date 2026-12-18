@@ -1071,11 +1071,11 @@ function oneZ(ctx: Ctx, x: number, y: number, s: number, a: number): void {
 }
 
 /** Where the Zzz rise from (over her toes) and their three: offset and size. */
-const ZZ: [number, number] = [240, 84];
+const ZZ: [number, number] = [232, 96];
 const ZS: [number, number, number][] = [
   [0, 0, 10],
-  [-22, -24, 14],
-  [-50, -50, 19],
+  [-20, -18, 12],
+  [-42, -36, 15],
 ];
 
 // ——— the picture ———
