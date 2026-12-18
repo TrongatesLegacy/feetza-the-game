@@ -12,7 +12,7 @@
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { type R, glowFast, groundShadow, lightPool, solid, within } from '../../art/scene/kit';
 import { surface } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, bump, flash, rareLive, rise, spring } from '../../art/scene/rare';
 import { type Ctx, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
@@ -488,7 +488,9 @@ registerCardScene(
           // the charge: a whine of blue light building on both peels
           if (u < HIT) {
             const c = u / HIT;
-            for (const p of PADS) glowFast(ctx, p.x, p.y, 20 + c * 30, '#9ad0ff', 0.3 + c * 0.5 * (0.8 + 0.2 * Math.sin(u * 200)));
+            // (on over the beat's first 0.1 s)
+            const on = rise(u, 0.1 / 2.8);
+            for (const p of PADS) glowFast(ctx, p.x, p.y, 20 + c * 30, '#9ad0ff', on * (0.3 + c * 0.5 * (0.8 + 0.2 * Math.sin(u * 200))));
             return;
           }
           // CLEAR: the flash over everything, an arc between the peels through the pizza
