@@ -20,7 +20,7 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { softly } from '../../art/scene/paint';
-import { RARE_BUDGET, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, flash, rareLive, rise, spring } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
@@ -1207,15 +1207,18 @@ registerCardScene(
         beat(u) {
           u0 = u;
           const fr = Math.floor(u * 90);
+          // (the still's arcs die down over the beat's first 0.1 s, not in one frame)
+          const out = rise(u, 0.1 / 2);
+          const fade = (a: number) => 1 + (a - 1) * out;
           // each hop: out as the arc drops, back with a crackle at its time, flickering a little after
           hops.forEach((s, i) => {
             const on = u >= HOP_AT[i];
-            const fl = on ? 0.75 + 0.25 * hash(fr, i + 3) : 0.04;
+            const fl = on ? 0.75 + 0.25 * hash(fr, i + 3) : fade(0.04);
             s.alpha = u > 0.9 ? fl + (1 - fl) * ((u - 0.9) / 0.1) : fl;
             s.x = on && u < 0.9 ? (hash(fr, i + 9) - 0.5) * 1.6 : 0;
           });
-          leap.alpha = u >= LEAP_AT ? Math.min(1, 0.8 + 0.2 * hash(fr, 17) + (u > 0.9 ? 1 : 0)) : 0;
-          bl.alpha = u >= LEAP_AT ? 1 : 0.05;
+          leap.alpha = u >= LEAP_AT ? Math.min(1, 0.8 + 0.2 * hash(fr, 17) + (u > 0.9 ? 1 : 0)) : fade(0);
+          bl.alpha = u >= LEAP_AT ? 1 : fade(0.05);
           const v = u >= LEAP_AT ? (u - LEAP_AT) / (1 - LEAP_AT) : 0;
           const sc = 1 + 0.3 * Math.max(0, spring(v, 2, 0.04));
           bl.scaleX = bl.scaleY = sc;
