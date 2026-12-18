@@ -560,7 +560,7 @@ function eyes(ctx: Ctx): void {
   ctx.stroke();
 }
 
-const HEAD_BOX = { x: 88, y: 80, w: 130, h: G - 80 + 2 };
+const HEAD_BOX = { x: 88, y: 76, w: 130, h: G - 76 + 2 };
 
 function head(ctx: Ctx): void {
   pixels(ctx, HEAD_BOX, skinPx(NECK_T, true), 2);
@@ -1023,7 +1023,7 @@ function patty(ctx: Ctx): void {
     const [bx, by] = onCard(84, -30);
     L.contact(ctx, bx, by + 5, 24, 5, 0.8);
   }
-  pixels(ctx, { x: 240, y: 44, w: 150, h: 120 }, solePx, 2);
+  pixels(ctx, { x: 236, y: 44, w: 154, h: 120 }, solePx, 2);
   // the roll's soft edge lapping over her heel's back
   const [hx, hy] = onCard(1, 0);
   ctx.save();
