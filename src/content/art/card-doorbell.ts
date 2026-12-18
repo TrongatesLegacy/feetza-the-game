@@ -20,7 +20,7 @@ import { keyLight } from '../../art/scene/keyLight';
 import { type R, glowFast, lightPool, solid } from '../../art/scene/kit';
 import { drawLitFoot, litFoot } from '../../art/scene/litFoot';
 import { surface } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, flash, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, bump, flash, rareLive, rise } from '../../art/scene/rare';
 import { texture } from '../../art/scene/texture';
 import { polish, twinkle } from '../../art/scene/treasure';
 import { STANCES } from '../../art/style/figure';
@@ -820,8 +820,8 @@ registerCardScene(
         draw(ctx) {
           const u = u0;
           if (u < 0) return;
-          // the button flares, rings of light pulse out of it
-          const f = flash(u, 0.5);
+          // the button flares (on over its first 0.1 s), rings of light pulse out of it
+          const f = flash(u, 0.5, 0.1 / 1.6);
           glowFast(ctx, BTN.x, BTN.y, 160, '#ffa83a', 0.5 * f);
           glowFast(ctx, BTN.x, BTN.y, 50, '#fff4d8', 0.7 * f);
           // and the foot's spot on the mat flares with it
@@ -831,7 +831,7 @@ registerCardScene(
           for (let i = 0; i < 3; i++) {
             const v = (u - i * 0.16) / 0.55;
             if (v <= 0 || v >= 1) continue;
-            ctx.strokeStyle = rgba('#ffc060', 0.75 * (1 - v));
+            ctx.strokeStyle = rgba('#ffc060', 0.75 * (1 - v) * rise(v, 0.12));
             ctx.lineWidth = 4 * (1 - v) + 1;
             ctx.beginPath();
             ctx.arc(BTN.x, BTN.y, BTN.r + 16 + v * 90, 0, TAU);
