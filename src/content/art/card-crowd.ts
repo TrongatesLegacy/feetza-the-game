@@ -322,9 +322,8 @@ function hillPx(x: number, y: number, o: Float32Array): void {
   fr = Math.max(fr, lip * 0.95);
   // the ring's light on the turf, and the slice's contact (a soft dark round its footprint)
   const g = Math.exp(-Math.hypot((x - RING.x) * 0.9, (y - 252) * 2.2) / 110);
-  const lr2 = lr;
-  const sideD = Math.abs(lw) - halfW(Math.max(2, lr2));
-  const inFoot = lr2 > -2 && lr2 < R + 4 ? Math.max(sideD, -lr2, lr2 - R - 2) : 99;
+  const sideD = Math.abs(lw) - halfW(Math.max(2, lr));
+  const inFoot = lr > -2 && lr < R + 4 ? Math.max(sideD, -lr, lr - R - 2) : 99;
   const ao = 1 - 0.9 * Math.exp(-Math.max(0, inFoot) / 3.6);
   const frC = lerp3(hex('#9ab4d8'), hex('#fff0c8'), g);
   const spark = smooth(0.94, 0.985, hash(Math.floor(x * 1.3), Math.floor(y * 1.6))) * fr;
@@ -516,10 +515,11 @@ function flake(ctx: Ctx, x: number, y: number, r: number, rot: number, sy = 1, a
 
 // ——— the crook ———
 
-/** The crook's centreline (screen), foot to nose, and its radius along it: the hazel shaft planted in the turf, a brass
- *  collar, then the ram's-horn hook over the top and down to its flared nose. */
+/** The crook's foot in the turf, and how high its brass collar stands (the shaft below it, the horn above). */
 const FOOT: [number, number] = [352, 280];
 const COLLAR = 150;
+/** The crook's centreline (screen), foot to nose, and its radius along it: the hazel shaft planted in the turf, a brass
+ *  collar, then the ram's-horn hook over the top and down to its flared nose. */
 function crookLine(): { p: [number, number][]; r: number[]; s: number[] } {
   const p: [number, number][] = [];
   const r: number[] = [];
@@ -552,6 +552,8 @@ function crookLine(): { p: [number, number][]; r: number[]; s: number[] } {
   return { p, r, s };
 }
 const CL = crookLine();
+/** The collar's arclength up the centreline (the shaft is near upright, so its height above the foot). */
+const COLLAR_S = FOOT[1] - COLLAR;
 
 /** The nearest point of the crook's centreline: [distance, arclength, radius there, the normal's x, y]. */
 function nearCrook(x: number, y: number): [number, number, number, number, number] {
@@ -596,21 +598,20 @@ function crookPx(x: number, y: number, o: Float32Array): void {
   let shine = 30;
   let spk = 0.5;
   // along the length: up to the collar's arclength the shaft, then the collar, then horn
-  const colS = FOOT[1] - COLLAR;
-  if (s < colS - 3) {
+  if (s < COLLAR_S - 3) {
     base = lerp3(hex('#5a2e1a'), hex('#7a4426'), fbm(s * 0.05, q * 3, 3));
     base = lerp3(base, hex('#c8a078'), smooth(0.86, 0.93, vnoise(s * 0.5, q * 6 + nx * 3)) * 0.6);
     const node = Math.exp(-(((s - 58) / 3) ** 2)) + Math.exp(-(((s - 104) / 2.6) ** 2));
     base = lerp3(base, hex('#3a1a10'), node * 0.6);
     shine = 18;
     spk = 0.35;
-  } else if (s < colS + 3) {
+  } else if (s < COLLAR_S + 3) {
     base = lerp3(hex('#c89a40'), hex('#6a4a18'), q * 0.6);
-    base = lerp3(base, hex('#3a2808'), Math.exp(-(((s - colS) / 0.6) ** 2)) * 0.5);
+    base = lerp3(base, hex('#3a2808'), Math.exp(-(((s - COLLAR_S) / 0.6) ** 2)) * 0.5);
     shine = 70;
     spk = 1.4;
   } else {
-    const hs = s - colS;
+    const hs = s - COLLAR_S;
     const ridge = 0.5 + 0.5 * Math.sin(hs * 0.7 + 2 * vnoise(hs * 0.1, 0));
     base = lerp3(hex('#f0dcae'), hex('#c89a5a'), smooth(20, 150, hs) * 0.8 + 0.25 * fbm(hs * 0.06, q * 4 + nx, 3));
     base = lerp3(base, hex('#5a3a20'), smooth(150, 190, hs) * 0.75);
@@ -629,7 +630,7 @@ function crookPx(x: number, y: number, o: Float32Array): void {
   G2 += 236 * sp * spk;
   B2 += 190 * sp * spk;
   // a hot rim where the inside of the hook faces the ring
-  const rim = smooth(0.7, 0.98, q) * Math.max(0, dot3([nx, ny, 0], norm3([RING.x - x, RING.y - y, 0]))) * smooth(0, 100, s - colS);
+  const rim = smooth(0.7, 0.98, q) * Math.max(0, dot3([nx, ny, 0], norm3([RING.x - x, RING.y - y, 0]))) * smooth(0, 100, s - COLLAR_S);
   R2 += 255 * rim * 0.9;
   G2 += 210 * rim * 0.9;
   B2 += 120 * rim * 0.9;
@@ -697,7 +698,8 @@ const onRing = (a: number): [number, number, number] => [RING.x + Math.cos(a) * 
 
 /** The ring's half behind the hook (`front` false) or in front: its spin trail (arcs of light behind each rider, the
  *  way it spins) and its riders, bigger and brighter at the front. */
-function ring(ctx: Ctx, front: boolean, phase = PHASE): void {
+function ring(ctx: Ctx, front: boolean): void {
+  const phase = PHASE;
   // the trail: a bright arc following each rider round, fading behind it
   ctx.save();
   ctx.lineCap = 'round';
@@ -742,13 +744,14 @@ function ring(ctx: Ctx, front: boolean, phase = PHASE): void {
   }
 }
 
+const CROOK_BOX = { x: 228, y: 34, w: 140, h: 266 };
+
 /** The crook's sprite: the ring's back half, the crook, the ring's front half and the stars' hot heart. */
 function crook(ctx: Ctx): void {
   ring(ctx, false);
   pixels(ctx, CROOK_BOX, crookPx, 2);
   ring(ctx, true);
 }
-const CROOK_BOX = { x: 228, y: 34, w: 140, h: 266 };
 
 // ——— the dog ———
 
@@ -853,10 +856,10 @@ function dogPx(G: { d: Float32Array; w: Float32Array }, cx: number, cy: number, 
   const y = (cy - DOG.y) / DS;
   const d = at(G.d, x, y);
   if (d < -1.5) return;
-  const face = x < -88;
-  const strand = face ? vnoise(x * 0.6, y * 0.6) : vnoise(x * 0.2 + vnoise(x * 0.06, y * 0.06) * 3, y * 0.7);
+  const isFace = x < -88;
+  const strand = isFace ? vnoise(x * 0.6, y * 0.6) : vnoise(x * 0.2 + vnoise(x * 0.06, y * 0.06) * 3, y * 0.7);
   const hang = vnoise(x * 0.7, y * 0.08);
-  const shag = face ? 0.25 : y > 18 && x > -50 && x < 26 ? 2.4 : 1.3;
+  const shag = isFace ? 0.25 : y > 18 && x > -50 && x < 26 ? 2.4 : 1.3;
   const edge = d + 1.2 - shag * (hang * 0.6 + strand * 0.4) * 1.4;
   if (edge <= 0) return;
   const e = 0.6;
@@ -873,26 +876,26 @@ function dogPx(G: { d: Float32Array; w: Float32Array }, cx: number, cy: number, 
   const nd = n[0] * RING_DIR[0] + n[1] * RING_DIR[1] * 0.7 + n[2] * 0.42;
   const key = smooth(0.14, 0.3, nd) * (0.5 + 0.5 * nd) * fall;
   const dark = 1 - wt;
-  let R = col[0] * (0.36 + key * 1.3) + key * dark * (40 + 34 * strand);
+  let Rc = col[0] * (0.36 + key * 1.3) + key * dark * (40 + 34 * strand);
   let Gc = col[1] * (0.36 + key * 1.05) + key * dark * (30 + 26 * strand);
   let B = col[2] * (0.5 + key * 0.7) + key * dark * (18 + 16 * strand);
   const sky = Math.max(0, -n[1] * 0.7 + n[2] * 0.3) * (1 - key);
-  R += (14 + 10 * wt) * sky;
+  Rc += (14 + 10 * wt) * sky;
   Gc += (18 + 16 * wt) * sky;
   B += (46 + 34 * wt) * sky;
   const bounce = Math.max(0, n[1]) * 0.5;
-  R += 26 * bounce * (0.3 + wt);
+  Rc += 26 * bounce * (0.3 + wt);
   Gc += 34 * bounce * (0.3 + wt);
   B += 48 * bounce * (0.3 + wt);
   // the ring's rim along its edges facing up and left, fringed by the fur
   const ex = at(G.d, x - 1.2, y - 0.6) - d;
   const ey2 = at(G.d, x - 0.5, y - 1.2) - d;
   const rim = Math.max(smooth(-0.2, -0.9, ex), smooth(-0.3, -1, ey2) * (0.4 + 0.4 * smooth(30, -60, x))) * smooth(4, 0.5, d) * (0.6 + 0.6 * strand) * 1.2 * fall;
-  R += 255 * rim;
+  Rc += 255 * rim;
   Gc += 200 * rim;
   B += 110 * rim;
   const ink = (1 - smooth(0.2, 1.1, edge)) * (1 - Math.min(1, rim));
-  o[0] = tone(R * (1 - ink) + 10 * ink);
+  o[0] = tone(Rc * (1 - ink) + 10 * ink);
   o[1] = tone(Gc * (1 - ink) + 8 * ink);
   o[2] = tone(B * (1 - ink) + 12 * ink);
   o[3] = smooth(0, 0.45, edge);
@@ -932,34 +935,34 @@ function face(ctx: Ctx): void {
     ctx.quadraticCurveTo(ex - 5, -32, ex + lean * 4, -38);
     ctx.stroke();
   }
-  const ex = -91;
-  const ey = -10;
+  const eyeX = -91;
+  const eyeY = -10;
   ctx.fillStyle = '#100a0a';
   ctx.beginPath();
-  ctx.ellipse(ex, ey, 4.8, 3.6, -0.15, 0, TAU);
+  ctx.ellipse(eyeX, eyeY, 4.8, 3.6, -0.15, 0, TAU);
   ctx.fill();
-  const g = ctx.createRadialGradient(ex - 0.6, ey - 0.2, 0.3, ex, ey, 3.6);
-  g.addColorStop(0, '#ffd878');
-  g.addColorStop(0.7, '#cc7a1e');
-  g.addColorStop(1, '#5a3008');
-  ctx.fillStyle = g;
+  const eg = ctx.createRadialGradient(eyeX - 0.6, eyeY - 0.2, 0.3, eyeX, eyeY, 3.6);
+  eg.addColorStop(0, '#ffd878');
+  eg.addColorStop(0.7, '#cc7a1e');
+  eg.addColorStop(1, '#5a3008');
+  ctx.fillStyle = eg;
   ctx.beginPath();
-  ctx.ellipse(ex, ey, 3.6, 2.8, -0.15, 0, TAU);
+  ctx.ellipse(eyeX, eyeY, 3.6, 2.8, -0.15, 0, TAU);
   ctx.fill();
   ctx.fillStyle = '#060408';
   ctx.beginPath();
-  ctx.ellipse(ex - 1.4, ey + 0.4, 1.6, 2.2, 0, 0, TAU);
+  ctx.ellipse(eyeX - 1.4, eyeY + 0.4, 1.6, 2.2, 0, 0, TAU);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(ex - 1.8, ey - 0.6, 0.65, 0, TAU);
+  ctx.arc(eyeX - 1.8, eyeY - 0.6, 0.65, 0, TAU);
   ctx.fill();
   // the brow: a hard frown down towards the slice
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.3;
   ctx.beginPath();
-  ctx.moveTo(ex - 5, ey - 3);
-  ctx.quadraticCurveTo(ex, ey - 6, ex + 5, ey - 5);
+  ctx.moveTo(eyeX - 5, eyeY - 3);
+  ctx.quadraticCurveTo(eyeX, eyeY - 6, eyeX + 5, eyeY - 5);
   ctx.stroke();
   const nx = -120;
   const ny = 2.5;
@@ -1097,7 +1100,7 @@ registerCardScene(
           // a flake shaken off the ring flutters down onto the slice and melts into the settled one
           const t = smooth(0.05, 0.85, u);
           fl.alpha = smooth(0.02, 0.1, u) * (1 - smooth(0.8, 0.95, u));
-          fl.x = (SETTLED[0] - FALL0[0]) * t + 8 * Math.sin(t * 9);
+          fl.x = (SETTLED[0] - FALL0[0]) * t + 8 * Math.sin(t * 9) * (1 - t);
           fl.y = (SETTLED[1] - FALL0[1]) * t;
           fl.rotation = 1.8 * t;
           fl.scaleY = 1 - 0.45 * smooth(0.6, 0.85, u);

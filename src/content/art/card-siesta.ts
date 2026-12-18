@@ -8,10 +8,9 @@
 //
 // Lit with the kit's lighting pass (keyLight): the one light is the low sun off to the right, on our side of Patty and
 // the snail: her sole, the snail's wet skin and its shell take it on their right, rimmed gold, with a hard terminator
-// down Patty's far side; the garden behind is planned dark (a blue-green hedge in shade), so she reads against it. An
-// upright roster foot on the saddle read as a bell or a cone (batches 31-32), so Patty is painted from the sole side, pixel
-// by pixel as one height field (the sole's pillow, the heel's and ball's pads, the arch hollowed, five toes as their
-// own pads standing off the ball). The snail is painted pixel by pixel as one form: an inked silhouette, a flat foot on
+// down Patty's far side; the garden behind is planned dark (a blue-green hedge in shade), so she reads against it.
+// Patty is painted from the sole side, pixel by pixel as one height field (the sole's pillow, the heel's and ball's
+// pads, the arch hollowed, five toes as their own pads lifted over the pommel). The snail is painted pixel by pixel as one form: an inked silhouette, a flat foot on
 // the path with a pale skirt, a neck rising to the head and two eye stalks, wet glossy skin in a net of grooves with
 // speculars; its shell a lit spiral with growth lines and chestnut bands.
 //
@@ -157,8 +156,8 @@ function gardenPx(x: number, y: number, o: Float32Array): void {
   let c: RGB;
   if (y < G - 14) {
     // the hedge: masses of leaves, darker low down and away from the sun
-    const leaf = fbm(x * 0.035, y * 0.04, 4);
-    const lx = smooth(0.3, 0.75, leaf);
+    const lf = fbm(x * 0.035, y * 0.04, 4);
+    const lx = smooth(0.3, 0.75, lf);
     c = lerp3(hex('#0a1a1a'), hex('#1e3a34'), lx);
     c = lerp3(c, hex('#2a4a3a'), smooth(0.7, 0.85, fbm(x * 0.09 + 3, y * 0.1, 2)) * 0.6);
     // the sun's warmth reaching in from the right, and its gold through the gaps
@@ -407,7 +406,8 @@ function skinPx(t0: number, stalks: boolean): (x: number, y: number, o: Float32A
     if (y > G + 0.5) return;
     const f = form(x, y, t0, stalks);
     if (!f) return;
-    let [nx, ny, nz] = f.n;
+    let [nx, ny] = f.n;
+    const nz = f.n[2];
     // wrinkles: grooves running along it, crossed by fainter ones; low tubercles between
     const w1 = Math.sin(f.v * 9 + vnoise(x * 0.08, y * 0.08) * 2);
     const w2 = Math.sin((f.stalk ? y * 0.9 : x * 0.42 + f.v * 3) + vnoise(x * 0.1 + 5, y * 0.1) * 2.5);
@@ -510,7 +510,7 @@ function shellPx(x: number, y: number, o: Float32Array): void {
   let R = col[0] * (0.26 + key * 1.35) + 14 * sky;
   let G2 = col[1] * (0.32 + key * 1.15) + 26 * sky;
   let B = col[2] * (0.55 + key * 0.75) + 40 * sky;
-  const hv = norm3([FSUN[0], FSUN[1], FSUN[2] + 1]);
+  const hv = norm3([SUN[0], SUN[1], SUN[2] + 1]);
   const sp = Math.pow(Math.max(0, n[0] * hv[0] + n[1] * hv[1] + n[2] * hv[2]), 60) * (1 - suture);
   R += 255 * sp * 1.5;
   G2 += 240 * sp * 1.5;
@@ -824,12 +824,12 @@ function polyD(pts: [number, number][], x: number, y: number): number {
   return inside ? -Math.sqrt(best) : Math.sqrt(best);
 }
 
-/** Her lit side and her shade (Tron's feet bar: the light on our side, a hard terminator, a gold rim, the dark hedge
- *  behind her). */
+/** Her skin, the pink of her pads and the paler arch. */
 const SKIN: RGB = hex('#eaa07a');
 const PAD: RGB = hex('#ee8682');
 const ARCH: RGB = hex('#f0b890');
-/** The sun on her: from the right, low, a little in front (raking, so her form shows). */
+/** The sun on her: from the right, low, a little in front, raking so her form shows (her lit side towards us, a hard
+ *  terminator down her far side, a gold rim, the dark hedge behind her). */
 const FSUN: [number, number, number] = norm3([0.86, -0.32, 0.4]);
 const NAIL: RGB = hex('#e8407c');
 const SHADE: RGB = hex('#5a5890');
@@ -893,10 +893,12 @@ function solePx(x: number, y: number, o: Float32Array): void {
   put(o, c, smooth(0, 0.6, h));
 }
 
+/** The bedroll across the cantle: its rolled end's middle, its length back from it, its radius, its turn. */
+const ROLL = { x: 392, y: 140, len: 26, r: 19, ang: -0.55 };
+
 /** The bedroll across the cantle, her ankle going into its side behind her heel: a soft rolled wool blanket (cream,
  *  striped in the saddle blanket's colours) lying across the saddle so its rolled end faces us, a leather strap round
  *  it; drawn whole behind her heel. */
-const ROLL = { x: 392, y: 140, len: 26, r: 19, ang: AXIS[1] > 0 ? 0 : -0.55 };
 function bedroll(ctx: Ctx): void {
   const { x, y, len, r, ang } = ROLL;
   ctx.save();
@@ -1011,8 +1013,8 @@ function ankle(ctx: Ctx): void {
 /** Her sprite's box: her foot, the bedroll. */
 const FOOT_BOX = { x: 236, y: 40, w: 196, h: 132 };
 
-/** Patty asleep: the bedroll, her shadow on the seat under her, her sole and toes, the roll's edge folded over the
- *  back of her heel (where her ankle goes into it). */
+/** Patty asleep: her ankle and the bedroll it goes into, her shadow on the seat under her, her sole and toes, the
+ *  roll's edge folded over the back of her heel. */
 function patty(ctx: Ctx): void {
   ankle(ctx);
   bedroll(ctx);
@@ -1163,8 +1165,9 @@ registerCardScene(
           const z = u;
           oneZ(ctx, ZZ[0] + 8 - z * 60, ZZ[1] + 10 - z * 70, 8 + z * 12, bump(u, 0.3) * 0.95);
           // a glint running down the trail away from the tail
-          const gx = 480 + u * 70;
-          const gy = G + 1 + (gx - 470) * 0.05;
+          const t = u * 0.95;
+          const gx = 474 + 120 * t - 40 * t * t;
+          const gy = G + 1 + 46 * t * t;
           glowFast(ctx, gx, gy, 14, '#fff0c8', 0.6 * bump(u, 0.5));
           twinkle(ctx, gx, gy, 9, bump(u, 0.5));
         },
