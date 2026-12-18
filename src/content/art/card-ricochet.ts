@@ -18,7 +18,7 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLegColumn, drawLitFoot, legTop, litFoot, shapedLeg, terminatorOn } from '../../art/scene/litFoot';
-import { RARE_BUDGET, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, flash, rareLive, rise, spring } from '../../art/scene/rare';
 import { pxPerUnit } from '../../art/style/kit';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
@@ -829,28 +829,30 @@ registerCardScene(
     setup(k) {
       const s = k.sprite('ball');
       s.pivot = [HIT[0], HIT[1]];
+      /** The bonk's attack: the squash, the flash, the ring and the flecks come on over its first 0.1 s. */
+      const IN = 0.1 / 1.2;
       return {
         beat(u) {
           // it bonks again: squashed flat against the shoe, then springing back round
-          const v = spring(u, 4, 0.05);
+          const v = spring(u, 4, IN);
           s.scaleX = 1 - 0.22 * v;
           s.scaleY = 1 + 0.16 * v;
           s.x = -3 * v;
         },
         draw(ctx, u) {
-          const f = flash(u, 0.35);
+          const f = flash(u, 0.35, IN);
           if (f > 0) glowFast(ctx, HIT[0], HIT[1], 60, '#ffd090', 0.5 * f);
           // the ring going out
           const t = Math.min(1, u / 0.6);
           if (t < 1) {
-            ctx.strokeStyle = rgba('#fff4e0', 0.9 * (1 - t));
+            ctx.strokeStyle = rgba('#fff4e0', 0.9 * (1 - t) * rise(u, IN));
             ctx.lineWidth = 3 * (1 - t) + 0.5;
             ctx.beginPath();
             ctx.ellipse(HIT[0], HIT[1], 20 + t * 46, 28 + t * 60, 0, 0, TAU);
             ctx.stroke();
           }
           // flecks of sauce flying off
-          const fade = 1 - u;
+          const fade = (1 - u) * rise(u, IN);
           for (let i = 0; i < 10; i++) {
             const a = Math.PI + (hash(i, 141) - 0.5) * 2.4;
             const sp = 50 + hash(i, 142) * 60;
