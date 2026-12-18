@@ -61,8 +61,9 @@ function inGroup(ctx: Ctx, draw: () => void): void {
 }
 /** A point of the group on the card. */
 const toCard = (p: Pt): Pt => [GROUP_AT[0] + (p[0] - GROUP_AT[0]) * GROUP_K, GROUP_AT[1] + (p[1] - GROUP_AT[1]) * GROUP_K];
-/** The jar's heart on the card. */
-const HEART = toCard([JX, 150]);
+/** The height of the jar's heart (its glow's centre) in the group's units, and the heart on the card. */
+const HEART_Y = 150;
+const HEART = toCard([JX, HEART_Y]);
 
 /** The one light: the coins in the jar. */
 const L = keyLight({ x: HEART[0], y: HEART[1], col: '#ffb030', reach: 230, dark: '#12060a', fill: '#4a2228', hot: '#fff4d0', rimCol: '#ffd27a' });
@@ -186,7 +187,7 @@ function keys(ctx: Ctx): void {
     const t0 = i / N;
     const t1 = (i + 1) / N;
     const p = [back(t0), back(t1), front(t1), front(t0)];
-    const lit = 0.85 + 0.15 * Math.exp(-Math.hypot(p[0][0] - JX, p[0][1] - 150) / 200);
+    const lit = 0.85 + 0.15 * Math.exp(-Math.hypot(p[0][0] - JX, p[0][1] - HEART_Y) / 200);
     ctx.fillStyle = `rgb(${Math.round(246 * lit)},${Math.round(226 * lit)},${Math.round(188 * lit)})`;
     ctx.beginPath();
     ctx.moveTo(...p[0]);
@@ -398,7 +399,7 @@ const IN_JAR: Coin[] = (() => {
   for (const layer of [0, 1]) {
     for (let y = JB + 4; y > SH - 18; y -= layer ? 13 : 15) {
       for (let x = JX - JR - 6 + r() * 10; x < JX + JR + 8; x += layer ? 16 : 19) {
-        const glow = Math.exp(-Math.hypot(x - JX, (y - 152) * 1.1) / 60);
+        const glow = Math.exp(-Math.hypot(x - JX, (y - HEART_Y) * 1.1) / 60);
         out.push({ x: x + (r() - 0.5) * 6, y: y + (r() - 0.5) * 6, r: 9 + r() * 3, turn: 0.35 + r() * 1.05, rot: (r() - 0.5) * 1.6, lit: layer ? 0.55 + 0.45 * glow : 0.3 + 0.3 * glow });
       }
     }
@@ -503,7 +504,7 @@ function jarInside(ctx: Ctx): void {
   jarPath(ctx, WALL);
   ctx.clip();
   // the gold's glow inside
-  const g = ctx.createRadialGradient(JX, 152, 6, JX, 152, 96);
+  const g = ctx.createRadialGradient(JX, HEART_Y, 6, JX, HEART_Y, 96);
   g.addColorStop(0, '#fff2b0');
   g.addColorStop(0.35, '#ffc23a');
   g.addColorStop(0.8, '#a85808');
@@ -513,22 +514,21 @@ function jarInside(ctx: Ctx): void {
   for (const k of IN_JAR) tipCoin(ctx, k.x, k.y, k.r, k.turn, k.rot, k.lit);
   // the light in the heart of it: added over the coins
   ctx.globalCompositeOperation = 'lighter';
-  glowAt(ctx, JX, 152, 52, '#ffb030', 0.35);
+  glowAt(ctx, JX, HEART_Y, 52, '#ffb030', 0.35);
   ctx.restore();
 }
 
 /** The glass over the coins: thicker at its sides (a darker amber band and a bright refracted edge), the light's
  *  streaks down its front, the shoulder's highlight, the threaded rim, the ink outline. */
 function jarGlass(ctx: Ctx): void {
+  const outline = new Path2D();
+  jarPath(outline);
   ctx.save();
-  ctx.beginPath();
-  jarPath(ctx);
   ctx.save();
-  ctx.clip();
+  ctx.clip(outline);
   // the glass wall between the outline and the coins: dark amber glass with the gold coming through it, its inner face
   // catching a bright line where it meets the coins (even-odd: the outline less the inside)
-  const wallPath = new Path2D();
-  jarPath(wallPath);
+  const wallPath = new Path2D(outline);
   jarPath(wallPath, WALL);
   ctx.fillStyle = rgba('#1e0e04', 0.94);
   ctx.fill(wallPath, 'evenodd');
@@ -575,13 +575,13 @@ function jarGlass(ctx: Ctx): void {
   ctx.strokeStyle = rgba('#d8ecff', 0.85);
   ctx.lineWidth = 2.4;
   ctx.save();
-  ctx.clip();
-  ctx.stroke();
+  ctx.clip(outline);
+  ctx.stroke(outline);
   ctx.restore();
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3.2;
   ctx.lineJoin = 'round';
-  ctx.stroke();
+  ctx.stroke(outline);
   ctx.restore();
 }
 
@@ -750,7 +750,8 @@ function reflection(ctx: Ctx): void {
 }
 
 function jar(ctx: Ctx): void {
-  // its contact on the lid
+  // its contact on the lid (in the group's units against the light's card position: the light is almost straight above
+  // the jar, so the direction barely moves)
   L.contact(ctx, JX, JB + 2, JR * 1.02, 6, 1);
   // the hard dark line where the glass meets the lacquer
   ctx.fillStyle = '#000000';
@@ -918,7 +919,8 @@ function musicDesk(ctx: Ctx): void {
 function glints(ctx: Ctx): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  glowAt(ctx, JX, 140, 120, '#ff9a20', 0.16);
+  // the bloom centred a little above the heart, over the heap
+  glowAt(ctx, JX, HEART_Y - 10, 120, '#ff9a20', 0.16);
   ctx.restore();
   for (const [x, y, s] of [
     [JX - 14, JT - 14, 14],

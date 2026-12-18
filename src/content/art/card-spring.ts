@@ -14,7 +14,7 @@
 // lamp's beam and pool; the lid (hinged on the top's right edge), its lining towards us; the box (pixel by pixel in
 // perspective: lacquered tin, a harlequin of red and gold on its front and stars on its side, gold trim, wear, its crank
 // in profile) and its dark mouth; a lettered block and two marbles in front of it; the spring's far halves of turn, its
-// near halves; the pizza on the spring's cap; the pop's action lines; the lamp. All still (a Common has no motion: the
+// near halves; the pizza on the spring's top; the pop's action lines; the lamp. All still (a Common has no motion: the
 // shop's pop on buy is shared code).
 //
 // Scale: the spring and its pizza stand about 65% of the clear band's height, the box below them about a third.
@@ -91,7 +91,7 @@ function boxPx(x: number, y: number, o: Float32Array): void {
   let p = FRONT.inv(x, y);
   if (inside(p)) {
     const [u, v] = p;
-    // a harlequin of red and gold diamonds, a gold border, a pizza-slice badge in the middle of it all
+    // a harlequin of red and gold diamonds, a gold border, a dark line inside the border
     const du = u * 4;
     const dv = v * 3;
     const a = Math.abs((du % 1) - 0.5) + Math.abs((dv % 1) - 0.5);
@@ -99,9 +99,8 @@ function boxPx(x: number, y: number, o: Float32Array): void {
     if (Math.abs(a - 0.5) < 0.035) c = hex('#f0c040');
     // the border: a gold band inset from the edges, with a dark line inside it
     const e = Math.min(u, 1 - u, v * 1.4, (1 - v) * 1.4);
-    if (e < 0.06) c = hex('#e8b030');
+    if (e < 0.06) c = add3(hex('#e8b030'), hex('#fff0b0'), 0.25);
     else if (e < 0.075) c = hex('#3a0a08');
-    if (e < 0.06) c = add3(c, hex('#fff0b0'), 0.25);
     c = tin(c, u, v, x, y);
     // the lamp from above: the front lit at its top, falling off down it and towards its left end; the lacquer's
     // sheen as a vertical band (the lamp mirrored) and a lit top edge
@@ -126,10 +125,10 @@ function boxPx(x: number, y: number, o: Float32Array): void {
     const r = Math.hypot(cx, cy * 1.2);
     const th = Math.atan2(cy, cx);
     const star = 0.24 + 0.12 * Math.cos(th * 5 + 1.57);
-    if (r < star) c = hex('#e8b030');
+    const isStar = r < star;
+    if (isStar) c = hex('#e8b030');
     const e = Math.min(u, 1 - u, v * 1.2, (1 - v) * 1.2);
     if (e < 0.06) c = hex('#c89428');
-    const isStar = r < star;
     c = tin(c, u, v, x, y);
     c = mul3(c, 0.5 + 0.55 * lit * (1 - 0.45 * v));
     // the stars' gold picks up the lamp on their upper points
@@ -141,14 +140,14 @@ function boxPx(x: number, y: number, o: Float32Array): void {
   p = TOP.inv(x, y);
   if (inside(p)) {
     const [u, v] = p;
-    // the open top: a gold rim round the mouth, the mouth dark (the inside in shadow but for the lamp down the back)
+    // the open top: a gold rim round the mouth, the mouth dark (lightest just inside its front edge, black towards the back)
     const e = Math.min(u, 1 - u, v, 1 - v);
     let c: RGB;
     if (e < 0.09) {
       c = tin(hex('#f0c040'), u, v, x, y);
       c = mul3(c, 0.6 + 0.6 * lit);
-      // the rim's front edge catching the lamp: a crisp white line
-      if (v > 0.91 - 0.04 && v < 0.94) c = add3(c, hex('#fff8e0'), 0.6);
+      // the rim's back edge (v near 1), nearest the lamp, catching it: a crisp white line
+      if (v > 0.87 && v < 0.94) c = add3(c, hex('#fff8e0'), 0.6);
     } else {
       c = lerp3(hex('#050308'), hex('#2a1418'), smooth(0.55, 0.12, v));
     }
@@ -266,7 +265,7 @@ function boxInk(ctx: Ctx): void {
 
 // ——— the spring ———
 
-/** The spring's axis: from the box's mouth up and over to its cap (bent by the pop), the coil's radius along it, and
+/** The spring's axis: from the box's mouth up and over to its top (bent by the pop), the coil's radius along it, and
  *  how many turns. */
 const AX0: Pt = [282, 192];
 const AX1: Pt = [236, 148];
@@ -275,7 +274,7 @@ const TURNS = 4.6;
 const SPRING_R = (t: number): number => 36 - 8 * t;
 /** The view's squash of a turn (a little from above). */
 const SQ = 0.27;
-/** A point of the axis and its direction at t (0 the mouth, 1 the cap). */
+/** A point of the axis and its direction at t (0 the mouth, 1 the top under the pizza). */
 function axis(t: number): { p: Pt; d: Pt } {
   const a = 1 - t;
   const p: Pt = [a * a * AX0[0] + 2 * a * t * AX1[0] + t * t * AX2[0], a * a * AX0[1] + 2 * a * t * AX1[1] + t * t * AX2[1]];
@@ -380,24 +379,6 @@ function coils(ctx: Ctx, near: boolean): void {
   ctx.restore();
 }
 
-/** The spring's cap: a small steel cup the pizza sits on. */
-function cap(ctx: Ctx): void {
-  const { p } = axis(1);
-  ctx.save();
-  ctx.fillStyle = '#8a92a8';
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.ellipse(p[0], p[1] - 2, 20, 7, 0.25, 0, TAU);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = rgba('#ffffff', 0.8);
-  ctx.beginPath();
-  ctx.ellipse(p[0] - 6, p[1] - 5, 7, 1.6, 0.25, 0, TAU);
-  ctx.fill();
-  ctx.restore();
-}
-
 // ——— the pizza ———
 
 /** The pizza on the spring: where it sits, its width, its tilt (thrown up and rocking), its squash. */
@@ -448,7 +429,7 @@ function pizza(ctx: Ctx): void {
   ctx.restore();
 }
 
-/** The pop: crisp action lines fanned round the pizza and the spring's top, and two short arcs where the lid swung. */
+/** The pop: crisp action lines fanned round the pizza and the spring's top, two short arcs either side of the spring for its wobble, and one past the lid's free edge for its swing. */
 function pop(ctx: Ctx): void {
   ctx.save();
   ctx.lineCap = 'round';
@@ -457,13 +438,12 @@ function pop(ctx: Ctx): void {
     const a = -Math.PI * 0.95 + (i / 8) * Math.PI * 0.9 + 0.08 * hash(i, 2);
     const r0 = 92 + 8 * hash(i, 3);
     const r1 = r0 + 14 + 10 * hash(i, 4);
-    const sx = 1;
     const sy = 0.62;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 4.6;
     ctx.beginPath();
-    ctx.moveTo(PZ[0] + Math.cos(a) * r0 * sx, PZ[1] + 4 + Math.sin(a) * r0 * sy);
-    ctx.lineTo(PZ[0] + Math.cos(a) * r1 * sx, PZ[1] + 4 + Math.sin(a) * r1 * sy);
+    ctx.moveTo(PZ[0] + Math.cos(a) * r0, PZ[1] + 4 + Math.sin(a) * r0 * sy);
+    ctx.lineTo(PZ[0] + Math.cos(a) * r1, PZ[1] + 4 + Math.sin(a) * r1 * sy);
     ctx.stroke();
     ctx.strokeStyle = '#fff2c8';
     ctx.lineWidth = 2.4;
@@ -490,7 +470,10 @@ function pop(ctx: Ctx): void {
 
 // ——— the shop ———
 
-/** The shop behind: a plum dark with the shelves' plank edges (lit by the lamp near it) and the toys on them in
+/** The upper shelf's top, where the far toys stand. */
+const SHELF_Y = 104;
+
+/** The shop behind: a plum dark with the upper shelf's plank edge (lit by the lamp near it) and the toys on them in
  *  silhouette, edges caught. */
 function roomPx(x: number, y: number, o: Float32Array): void {
   const lit = lampAt(x, y);
@@ -498,12 +481,11 @@ function roomPx(x: number, y: number, o: Float32Array): void {
   c = mul3(c, 0.85 + 0.2 * fbm(x * 0.02, y * 0.02, 3));
   // the back of the shelving: dark wood, a vertical grain
   c = lerp3(c, mul3(hex('#2a160e'), 0.4 + 0.8 * lit), 0.55 * (0.7 + 0.3 * vnoise(x * 0.4, y * 0.01)));
-  // the shelf planks' edges at two heights: a lit lip, a dark underside
-  for (const sy of [104]) {
-    if (y > sy && y < sy + 8) c = mul3(hex('#5a3420'), 0.5 + 0.9 * lit);
-    if (y > sy && y < sy + 1.4) c = add3(c, hex('#ffd8a0'), 0.6 * lit);
-    if (y >= sy + 8 && y < sy + 22) c = mul3(c, 0.45 + 0.5 * smooth(sy + 8, sy + 22, y));
-  }
+  // the upper shelf's plank edge (its top at SHELF_Y): a lit lip, a dark underside
+  const sy = SHELF_Y;
+  if (y > sy && y < sy + 8) c = mul3(hex('#5a3420'), 0.5 + 0.9 * lit);
+  if (y > sy && y < sy + 1.4) c = add3(c, hex('#ffd8a0'), 0.6 * lit);
+  if (y >= sy + 8 && y < sy + 22) c = mul3(c, 0.45 + 0.5 * smooth(sy + 8, sy + 22, y));
   // the shelf the box stands on: a wide plank seen from a little above, its grain running across, its front edge lit
   if (y > 236) {
     const t = (y - 236) / 44;
@@ -548,7 +530,7 @@ function toys(ctx: Ctx): void {
     ctx.textBaseline = 'middle';
     ctx.fillText(ch, x + s / 2, y + s * 0.55);
   };
-  const lit = (box: { x: number; y: number; w: number; h: number }, paint: () => void): void => L.lit(ctx, box, () => paint(), { a: 0.35, rim: 1, rimW: 2.6, shadeK: 0.38 });
+  const lit = (box: { x: number; y: number; w: number; h: number }, paint: () => void): void => L.lit(ctx, box, paint, { a: 0.35, rim: 1, rimW: 2.6, shadeK: 0.38 });
   // upper shelf (stands on y 104): three alphabet blocks
   lit({ x: 38, y: 34, w: 74, h: 72 }, () => {
     block(44, 72, 30, dim('#8a2a24'), 'A');
@@ -821,13 +803,7 @@ export const SPRING_CARD: CardSceneSpec = {
     { id: 'props', draw: (ctx) => front(ctx) },
     { id: 'coilsFar', draw: (ctx) => coils(ctx, false) },
     { id: 'coilsNear', draw: (ctx) => coils(ctx, true) },
-    {
-      id: 'pizza',
-      draw(ctx) {
-        cap(ctx);
-        pizza(ctx);
-      },
-    },
+    { id: 'pizza', draw: (ctx) => pizza(ctx) },
     { id: 'pop', draw: (ctx) => pop(ctx) },
     { id: 'lamp', draw: (ctx) => lamp(ctx) },
   ],
