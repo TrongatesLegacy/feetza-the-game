@@ -1125,8 +1125,8 @@ registerCardScene(
           a.rotation = 0.12 * spring(u, 5, 0.04);
         },
         draw(ctx, u) {
-          // the lamp flares, letters fly, a puff of steam from the cylinders
-          glowFast(ctx, LAMP.x, LAMP.y, 90, '#ffe0a0', 0.5 * flash(u, 0.4));
+          // the lamp flares (on over 0.1 s), letters fly, a puff of steam from the cylinders
+          glowFast(ctx, LAMP.x, LAMP.y, 90, '#ffe0a0', 0.5 * flash(u, 0.4, 0.1 / 2.4));
           letters(ctx, u, bump(u, 0.3), 4);
           const p = bump(u, 0.5);
           if (p > 0) glowFast(ctx, LOCO.x + LOCO.half - 10, LOCO.y + 78, 30 + 20 * u, '#e8ecf8', 0.35 * p);
