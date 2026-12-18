@@ -732,6 +732,8 @@ function reflection(ctx: Ctx): void {
   ctx.scale(1, -1);
   jarInside(ctx);
   jarGlass(ctx);
+  // the label fainter than the jar, so its mirrored letters don't read as text at strip size
+  ctx.globalAlpha = 0.45;
   label(ctx);
   ctx.restore();
   // the lacquer darkens it towards us
@@ -852,8 +854,8 @@ function musicDesk(ctx: Ctx): void {
     const b1 = up(b, HT - 6 + curl);
     quad(a0, b0, b1, a1);
     const pgG = ctx.createLinearGradient(a0[0], 0, b0[0], 0);
-    pgG.addColorStop(0, '#8a765a');
-    pgG.addColorStop(1, '#f4e4c0');
+    pgG.addColorStop(0, '#7a684e');
+    pgG.addColorStop(1, '#d8c8a6');
     ctx.fillStyle = pgG;
     ctx.fill();
     ctx.strokeStyle = INK;

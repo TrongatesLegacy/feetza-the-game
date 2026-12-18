@@ -423,6 +423,21 @@ function pizza(ctx: Ctx): void {
   ctx.ellipse(0, t, rx, ry, 0, 0, Math.PI);
   ctx.closePath();
   ctx.stroke();
+  // the crust's side band in shade, the lamp being above: darkest along the bottom edge (the top's ellipse cut out)
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx, ry, 0, Math.PI, TAU);
+  ctx.lineTo(rx, t);
+  ctx.ellipse(0, t, rx, ry, 0, 0, Math.PI);
+  ctx.closePath();
+  ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
+  ctx.clip('evenodd');
+  const under = ctx.createLinearGradient(0, 0, 0, t + ry);
+  under.addColorStop(0, rgba('#2a0e06', 0.1));
+  under.addColorStop(1, rgba('#2a0e06', 0.6));
+  ctx.fillStyle = under;
+  ctx.fillRect(-rx - 2, -2, rx * 2 + 4, t + ry + 4);
+  ctx.restore();
   // the lamp's light across its top: a warm sheen on the near half of the cheese
   ctx.save();
   ctx.beginPath();
@@ -656,16 +671,10 @@ function toys(ctx: Ctx): void {
     ctx.fill();
   });
   ctx.save();
-  // the shelving's uprights at the sides: dark boards, their inner edges caught by the lamp
-  for (const [x0, x1, lip] of [
-    [0, 18, 17],
-    [540, 560, 541],
-  ]) {
-    ctx.fillStyle = '#140a0c';
-    ctx.fillRect(x0, 0, x1 - x0, 240);
-    ctx.fillStyle = rgba('#ffc890', 0.4);
-    ctx.fillRect(lip, 0, 1.4, 240);
-  }
+  // the shelving's uprights at the sides: dark boards, unlit, so no line shows at the edge of a wide crop
+  ctx.fillStyle = '#140a0c';
+  ctx.fillRect(0, 0, 18, 240);
+  ctx.fillRect(540, 0, 20, 240);
   ctx.restore();
 }
 
@@ -745,7 +754,7 @@ function world(ctx: Ctx): void {
   ctx.closePath();
   ctx.fill();
   ctx.restore();
-  L.pool(ctx, 290, 262, 160, 20, 0.85);
+  L.pool(ctx, 290, 262, 160, 20, 0.95);
 }
 
 /** The display lamp at the top: a brass shade on its arm, its mouth glowing. */
