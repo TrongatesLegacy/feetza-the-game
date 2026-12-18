@@ -790,12 +790,15 @@ export const SHINYRADAR_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.38, 0.3),
 };
 
+/** The beat's length (s): its ramps at the edges are 0.1 s of it. */
+const DUR = 1.6;
+
 registerCardScene(
   SHINYRADAR_CARD,
   rareLive({
     loop: 5,
     at: 1.5,
-    dur: 1.6,
+    dur: DUR,
     setup() {
       return {
         beat() {},
@@ -816,7 +819,7 @@ registerCardScene(
             twinkle(ctx, TOES.x - 84, TOES.y - 96, 10 * s, s, u);
           }
           // the box's screen blinks
-          glowFast(ctx, BOX[0], BOX[1], 22, '#5aff8a', 0.4 * flash(u, 0.3, 0.1 / 1.6));
+          glowFast(ctx, BOX[0], BOX[1], 22, '#5aff8a', 0.4 * flash(u, 0.3, 0.1 / DUR));
         },
       };
     },

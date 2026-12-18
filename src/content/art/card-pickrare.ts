@@ -1315,12 +1315,15 @@ export const PICKRARE_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.5),
 };
 
+/** The beat's length (s): its ramps at the edges are 0.1 s of it. */
+const DUR = 1.8;
+
 registerCardScene(
   PICKRARE_CARD,
   rareLive({
     loop: 5.5,
     at: 2,
-    dur: 1.8,
+    dur: DUR,
     sprites: { grab: 1 },
     setup(k) {
       const g = k.sprite('grab');
@@ -1340,7 +1343,7 @@ registerCardScene(
           const u = u0;
           if (u < 0) return;
           // (the flash and the ring on over 0.1 s)
-          const IN = 0.1 / 1.8;
+          const IN = 0.1 / DUR;
           const f = flash(Math.max(0, u - 0.06), 0.5, IN);
           const cx = CAP.x + g.x;
           const cy = CAP.y + g.y;

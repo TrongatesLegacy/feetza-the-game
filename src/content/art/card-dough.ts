@@ -444,12 +444,15 @@ export const DOUGH_CARD: CardSceneSpec = {
   shade: cardVignette({ frame: 'window' }, 0.3, '#04060e', 0.65),
 };
 
+/** The beat's length (s): its ramps at the edges are 0.1 s of it. */
+const DUR = 2.8;
+
 registerCardScene(
   DOUGH_CARD,
   rareLive({
     loop: 5.6,
     at: 2.4,
-    dur: 2.8,
+    dur: DUR,
     sprites: { slices: 0, padL: 1, padR: 1 },
     setup(k) {
       const sl = k.sprite('slices');
@@ -489,7 +492,7 @@ registerCardScene(
           if (u < HIT) {
             const c = u / HIT;
             // (on over the beat's first 0.1 s)
-            const on = rise(u, 0.1 / 2.8);
+            const on = rise(u, 0.1 / DUR);
             for (const p of PADS) glowFast(ctx, p.x, p.y, 20 + c * 30, '#9ad0ff', on * (0.3 + c * 0.5 * (0.8 + 0.2 * Math.sin(u * 200))));
             return;
           }

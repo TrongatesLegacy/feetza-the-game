@@ -377,12 +377,15 @@ export const SHARDS_CARD: CardSceneSpec = {
   shade: cardVignette({ frame: 'window' }, 0.3, '#0e0a14', 0.6),
 };
 
+/** The beat's length (s): its ramps at the edges are 0.1 s of it. */
+const DUR = 1.4;
+
 registerCardScene(
   SHARDS_CARD,
   rareLive({
     loop: 5,
     at: 2.6,
-    dur: 1.4,
+    dur: DUR,
     sprites: { foot: 1, shards: 1 },
     setup(k) {
       const ft = k.sprite('foot');
@@ -406,7 +409,7 @@ registerCardScene(
           const u = u0;
           if (u < 0) return;
           // the sun through the hole flares, and glints spark on the shards
-          const f = flash(u, 0.3, 0.1 / 1.4);
+          const f = flash(u, 0.3, 0.1 / DUR);
           const b = bump(u, 0.18);
           glowFast(ctx, HOLE.x, HOLE.y, 120 + 80 * b, '#fff0c0', 0.5 * b + 0.4 * f);
           for (let i = 0; i < 9; i++) {

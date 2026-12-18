@@ -1105,12 +1105,15 @@ export const FREEDELIVERY_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.45, 0.3),
 };
 
+/** The beat's length (s): its ramps at the edges are 0.1 s of it. */
+const DUR = 2.4;
+
 registerCardScene(
   FREEDELIVERY_CARD,
   rareLive({
     loop: 5,
     at: 1.2,
-    dur: 2.4,
+    dur: DUR,
     sprites: { arm: 1, bag: 1 },
     setup(k) {
       const b = k.sprite('bag');
@@ -1126,7 +1129,7 @@ registerCardScene(
         },
         draw(ctx, u) {
           // the lamp flares (on over 0.1 s), letters fly, a puff of steam from the cylinders
-          glowFast(ctx, LAMP.x, LAMP.y, 90, '#ffe0a0', 0.5 * flash(u, 0.4, 0.1 / 2.4));
+          glowFast(ctx, LAMP.x, LAMP.y, 90, '#ffe0a0', 0.5 * flash(u, 0.4, 0.1 / DUR));
           letters(ctx, u, bump(u, 0.3), 4);
           const p = bump(u, 0.5);
           if (p > 0) glowFast(ctx, LOCO.x + LOCO.half - 10, LOCO.y + 78, 30 + 20 * u, '#e8ecf8', 0.35 * p);

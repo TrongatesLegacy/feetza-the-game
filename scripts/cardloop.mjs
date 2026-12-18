@@ -11,7 +11,8 @@
 //                                              start with these words (comma-separated)
 //   npm run cardloop -- sheet:loops --once [--only a,b]  the loop audit: every moving card's frames either side of its
 //                                              loop point, and a line a card flagging a jump there or a motion that
-//                                              isn't the same a whole loop later
+//                                              isn't the same a whole loop later (and a Rare's jump at its beat's
+//                                              start or end); it exits 1 if any card jumps
 //
 // It starts one Vite (a port in 5600-5700, its own dependency cache in .cache/cardloop/vite) and one headless Chrome
 // (CDP in 9400-9800, never 9444), and they stay up for the session. The page (src/devCardLoop.ts) loads only the art

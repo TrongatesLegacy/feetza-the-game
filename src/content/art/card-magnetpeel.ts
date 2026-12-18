@@ -818,12 +818,15 @@ const SNAP = [0.22, 0.3, 0.27, 0.36];
 /** Field lines the pulse runs along (every few). */
 const PULSE = LINES.filter((_, i) => i % 3 === 1);
 
+/** The beat's length (s): its ramps at the edges are 0.1 s of it. */
+const DUR = 2.2;
+
 registerCardScene(
   MAGNETPEEL_CARD,
   rareLive({
     loop: 5,
     at: 1.2,
-    dur: 2.2,
+    dur: DUR,
     sprites: { nail1: 1, clip1: 1, clip2: 1, nail2: 1, ball: 1 },
     setup(k) {
       const fl = FLYERS.map((f) => ({ f, s: k.sprite(f.id), to: aim(f) }));
@@ -880,7 +883,7 @@ registerCardScene(
             for (const pts of PULSE) {
               const q = Math.min(pts.length - 1, Math.floor(t * Math.min(pts.length - 1, 260)));
               const [x, y] = pts[q];
-              glowFast(ctx, x, y, 14, '#c8e0ff', 0.7 * (1 - t) * rise(u, 0.1 / 2.2));
+              glowFast(ctx, x, y, 14, '#c8e0ff', 0.7 * (1 - t) * rise(u, 0.1 / DUR));
             }
           }
           // each flyer's snap: a glint where it lands

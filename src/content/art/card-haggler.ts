@@ -823,12 +823,15 @@ export const HAGGLER_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.5),
 };
 
+/** The beat's length (s): its ramps at the edges are 0.1 s of it. */
+const DUR = 1.9;
+
 registerCardScene(
   HAGGLER_CARD,
   rareLive({
     loop: 5.5,
     at: 2,
-    dur: 1.9,
+    dur: DUR,
     sprites: { panL: 1, panR: 1, beam: 1, hop: 1 },
     setup(k) {
       const beamS = k.sprite('beam');
@@ -837,7 +840,7 @@ registerCardScene(
       const hop = k.sprite('hop');
       beamS.pivot = [SC.x, SC.pivot];
       /** 0.1 s of the beat. */
-      const IN = 0.1 / 1.9;
+      const IN = 0.1 / DUR;
       /** The live coin's alpha: in over the beat's first 0.1 s, out over its last (the sprite's the rest of it). */
       const live = (u: number) => rise(u, IN) * (1 - rise(u - (1 - IN), IN));
       let u0 = -1;

@@ -795,12 +795,15 @@ export const DOORBELL_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.5),
 };
 
+/** The beat's length (s): its ramps at the edges are 0.1 s of it. */
+const DUR = 1.6;
+
 registerCardScene(
   DOORBELL_CARD,
   rareLive({
     loop: 5,
     at: 1.6,
-    dur: 1.6,
+    dur: DUR,
     sprites: { shadow: 1 },
     setup(k) {
       const sh = k.sprite('shadow');
@@ -821,7 +824,7 @@ registerCardScene(
           const u = u0;
           if (u < 0) return;
           // the button flares (on over its first 0.1 s), rings of light pulse out of it
-          const f = flash(u, 0.5, 0.1 / 1.6);
+          const f = flash(u, 0.5, 0.1 / DUR);
           glowFast(ctx, BTN.x, BTN.y, 160, '#ffa83a', 0.5 * f);
           glowFast(ctx, BTN.x, BTN.y, 50, '#fff4d8', 0.7 * f);
           // and the foot's spot on the mat flares with it

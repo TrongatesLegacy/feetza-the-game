@@ -1190,12 +1190,15 @@ export const OVERCHARGED_CARD: CardSceneSpec = {
 const HOP_AT = [0.1, 0.17, 0.24, 0.31];
 const LEAP_AT = 0.48;
 
+/** The beat's length (s): its ramps at the edges are 0.1 s of it. */
+const DUR = 2;
+
 registerCardScene(
   OVERCHARGED_CARD,
   rareLive({
     loop: 5,
     at: 1.5,
-    dur: 2,
+    dur: DUR,
     sprites: { hop0: 1, hop1: 1, hop2: 1, hop3: 1, leap: 1, bloom: 1 },
     setup(k) {
       const hops = ARCS.map((_, i) => k.sprite(`hop${i}`));
@@ -1208,17 +1211,16 @@ registerCardScene(
           u0 = u;
           const fr = Math.floor(u * 90);
           // (the still's arcs die down over the beat's first 0.18 s, not in one frame: the first hop is back at 0.2 s)
-          const out = rise(u, 0.18 / 2);
-          const fade = (a: number) => 1 + (a - 1) * out;
+          const out = rise(u, 0.18 / DUR);
           // each hop: out as the arc drops, back with a crackle at its time, flickering a little after
           hops.forEach((s, i) => {
             const on = u >= HOP_AT[i];
-            const fl = on ? 0.75 + 0.25 * hash(fr, i + 3) : fade(0.04);
+            const fl = on ? 0.75 + 0.25 * hash(fr, i + 3) : 1 - 0.96 * out;
             s.alpha = u > 0.9 ? fl + (1 - fl) * ((u - 0.9) / 0.1) : fl;
             s.x = on && u < 0.9 ? (hash(fr, i + 9) - 0.5) * 1.6 : 0;
           });
-          leap.alpha = u >= LEAP_AT ? Math.min(1, 0.8 + 0.2 * hash(fr, 17) + (u > 0.9 ? 1 : 0)) : fade(0);
-          bl.alpha = u >= LEAP_AT ? 1 : fade(0.05);
+          leap.alpha = u >= LEAP_AT ? Math.min(1, 0.8 + 0.2 * hash(fr, 17) + (u > 0.9 ? 1 : 0)) : 1 - out;
+          bl.alpha = u >= LEAP_AT ? 1 : 1 - 0.95 * out;
           const v = u >= LEAP_AT ? (u - LEAP_AT) / (1 - LEAP_AT) : 0;
           const sc = 1 + 0.3 * Math.max(0, spring(v, 2, 0.04));
           bl.scaleX = bl.scaleY = sc;

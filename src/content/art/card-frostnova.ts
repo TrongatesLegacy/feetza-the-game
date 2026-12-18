@@ -323,12 +323,15 @@ export const FROSTNOVA_CARD: CardSceneSpec = {
   shade: cardVignette({ frame: 'window' }, 0.3, '#0a0610', 0.55),
 };
 
+/** The beat's length (s): its ramps at the edges are 0.1 s of it. */
+const DUR = 2.2;
+
 registerCardScene(
   FROSTNOVA_CARD,
   rareLive({
     loop: 5.6,
     at: 2.6,
-    dur: 2.2,
+    dur: DUR,
     setup() {
       let u0 = -1;
       return {
@@ -348,7 +351,7 @@ registerCardScene(
           // the ferns race out (fast, then slowing), hold a moment glittering, then melt back
           const g = Math.min(1, (u / 0.45) ** 0.6);
           // (and in over the beat's first 0.1 s: the glints at the toes don't pop on)
-          const a = (u < 0.6 ? 1 : Math.max(0, 1 - (u - 0.6) / 0.4)) * rise(u, 0.1 / 2.2);
+          const a = (u < 0.6 ? 1 : Math.max(0, 1 - (u - 0.6) / 0.4)) * rise(u, 0.1 / DUR);
           ctx.save();
           // (on the panes, behind the bars)
           ctx.beginPath();

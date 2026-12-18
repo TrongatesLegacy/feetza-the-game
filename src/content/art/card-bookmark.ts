@@ -1145,12 +1145,15 @@ export const BOOKMARK_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.5, 0.3),
 };
 
+/** The beat's length (s): its ramps at the edges are 0.1 s of it. */
+const DUR = 1.4;
+
 registerCardScene(
   BOOKMARK_CARD,
   rareLive({
     loop: 5,
     at: 1.4,
-    dur: 1.4,
+    dur: DUR,
     sprites: { foot: 1 },
     setup(k) {
       const foot = k.sprite('foot');
@@ -1173,7 +1176,7 @@ registerCardScene(
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
             // (faded in over the beat's first 0.1 s)
-            ctx.strokeStyle = rgba('#eef2ff', 0.55 * (0.4 + 0.6 * close) * rise(u, 0.1 / 1.4));
+            ctx.strokeStyle = rgba('#eef2ff', 0.55 * (0.4 + 0.6 * close) * rise(u, 0.1 / DUR));
             ctx.lineWidth = 3;
             ctx.beginPath();
             pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));

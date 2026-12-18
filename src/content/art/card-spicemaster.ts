@@ -822,12 +822,15 @@ export const SPICEMASTER_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.5),
 };
 
+/** The beat's length (s): its ramps at the edges are 0.1 s of it. */
+const DUR = 2;
+
 registerCardScene(
   SPICEMASTER_CARD,
   rareLive({
     loop: 5.5,
     at: 1.8,
-    dur: 2,
+    dur: DUR,
     setup() {
       let u0 = -1;
       return {
@@ -852,7 +855,7 @@ registerCardScene(
             // (its near half only: the far half is behind the chilli)
             const rx = 150 + v * 140;
             const ry = 12 + v * 40;
-            const fade = (1 - v) ** 1.5 * rise(u, 0.1 / 2);
+            const fade = (1 - v) ** 1.5 * rise(u, 0.1 / DUR);
             ctx.beginPath();
             ctx.ellipse(RING.x, RING.y - 4, rx, ry, 0, 0, Math.PI);
             ctx.strokeStyle = rgba('#ff5a14', 0.7 * fade);

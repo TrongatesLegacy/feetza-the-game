@@ -1242,12 +1242,15 @@ export const TIPLEECH_CARD: CardSceneSpec = {
 /** When in the beat (0…1) the coin reaches the belly. */
 const CLINK = 0.5;
 
+/** The beat's length (s): its ramps at the edges are 0.1 s of it. */
+const DUR = 1.6;
+
 registerCardScene(
   TIPLEECH_CARD,
   rareLive({
     loop: 5,
     at: 1.4,
-    dur: 1.6,
+    dur: DUR,
     sprites: { belly: 1 },
     setup(k) {
       const s = k.sprite('belly');
@@ -1270,7 +1273,7 @@ registerCardScene(
             const cx = q * q * BITE[0] + 2 * q * t * (HEAD.x - 24) + t * t * hx;
             const cy = q * q * BITE[1] + 2 * q * t * (HEAD.y + 20) + t * t * hy;
             // (faded in at the toe over 0.1 s)
-            ctx.globalAlpha = rise(u, 0.1 / 1.6);
+            ctx.globalAlpha = rise(u, 0.1 / DUR);
             glowFast(ctx, cx, cy, 10, '#ffc040', 0.6);
             coin(ctx, cx, cy, 3.4, { turn: 1.2, rot: t * 4, stamp: false });
             ctx.globalAlpha = 1;

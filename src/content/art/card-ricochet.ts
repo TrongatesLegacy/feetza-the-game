@@ -819,18 +819,22 @@ export const RICOCHET_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.44, 0.35),
 };
 
+/** The beat's length (s): its ramps at the edges are 0.1 s of it. */
+const DUR = 1.2;
+
 registerCardScene(
   RICOCHET_CARD,
   rareLive({
     loop: 5,
     at: 1.5,
-    dur: 1.2,
+    dur: DUR,
     sprites: { ball: 1 },
     setup(k) {
       const s = k.sprite('ball');
       s.pivot = [HIT[0], HIT[1]];
-      /** The bonk's attack: the squash, the flash, the ring and the flecks come on over its first 0.1 s. */
-      const IN = 0.1 / 1.2;
+      /** The bonk's attack: the squash, the flash, the ring and the flecks come on over its first 0.1 s (the squash's
+       *  spring a touch softer for it, its wobble the same). */
+      const IN = 0.1 / DUR;
       return {
         beat(u) {
           // it bonks again: squashed flat against the shoe, then springing back round

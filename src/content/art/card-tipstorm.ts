@@ -336,12 +336,15 @@ export const TIPSTORM_CARD: CardSceneSpec = {
   shade: cardVignette({ frame: 'window' }, 0.3, '#04161c', 0.55),
 };
 
+/** The beat's length (s): its ramps at the edges are 0.1 s of it. */
+const DUR = 2.3;
+
 registerCardScene(
   TIPSTORM_CARD,
   rareLive({
     loop: 5,
     at: 2.4,
-    dur: 2.3,
+    dur: DUR,
     setup() {
       let u0 = -1;
       return {
@@ -358,7 +361,7 @@ registerCardScene(
           const ring = Math.min(1, u / 0.55);
           const fa = bump(u, 0.08);
           // (the ring and the bubbles in over the beat's first 0.1 s)
-          const on = rise(u, 0.1 / 2.3);
+          const on = rise(u, 0.1 / DUR);
           ctx.strokeStyle = rgba('#f0fffa', 0.8 * (1 - ring) * on);
           ctx.lineWidth = 2.4 * (1 - ring) + 0.6;
           for (let k = 0; k < 2; k++) {
