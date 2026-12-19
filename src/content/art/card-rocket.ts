@@ -99,7 +99,7 @@ function lidD(p: V3): number {
   // the disc, a little domed, its rim rolled
   const dome = 0.06 * (1 - (r / LID_R) ** 2);
   const disc = Math.max(r - LID_R, Math.abs(h - dome * 0.5) - 0.06 - dome * 0.5);
-  const rim = len2(r - LID_R + 0.04, h) - 0.085;
+  const rim = len2(r - LID_R + 0.05, h) - 0.11;
   return Math.min(disc, rim);
 }
 function knobD(p: V3): number {
@@ -230,9 +230,9 @@ function shadeBowl(p: V3, n: V3, d: V3): RGB {
   // the lamp's pool hot on the shoulder that faces it (a broad warm hot spot, falling off round the belly)
   const ld = lampDir(p);
   const face = dot(n, ld);
-  c = add3(c, [alb[0] * 1.3 + 40, alb[1] * 1.3 + 14, alb[2] + 8], (inside ? 0.2 : 0.8) * smooth(0.45, 0.92, face) * smooth(0.2, BH * 0.8, p[2]));
+  c = add3(c, [alb[0] * 1.3 + 40, alb[1] * 1.3 + 14, alb[2] + 8], (inside ? 0.2 : 1.05) * smooth(0.45, 0.92, face) * smooth(0.2, BH * 0.8, p[2]));
   // a warm rim where the bowl turns away against the dark
-  c = add3(c, hx('#ffb070'), 0.5 * (1 - nv) ** 2.5 * smooth(-0.1, 0.4, face) * (inside ? 0 : 1));
+  c = add3(c, hx('#ffb070'), 0.8 * (1 - nv) ** 2.5 * smooth(-0.1, 0.4, face) * (inside ? 0 : 1));
   // its gloss
   c = add3(c, hx('#fff2d8'), 2.0 * smooth(0.97, 0.99, dot(r, ld)));
   c = add3(c, hx('#ffb890'), 0.35 * smooth(0.6, 0.95, dot(r, ld)));

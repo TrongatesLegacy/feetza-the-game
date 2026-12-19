@@ -45,7 +45,7 @@ const INK = '#0c1012';
 
 // ——— the camera (world units: z up, y away from us; the table's top at z = 0) ———
 
-const CAM = camera({ cx: 280, cy: 262, k: 650, pitch: (22 * Math.PI) / 180, dist: 9 });
+const CAM = camera({ cx: 280, cy: 255, k: 650, pitch: (22 * Math.PI) / 180, dist: 9 });
 
 /** The sun, out of frame at the upper left and a little behind the glass. */
 const SUN = norm([-0.5, -0.35, 0.8]);
@@ -400,7 +400,9 @@ function shadeGlass(p: V3, n: V3, d: V3): RGB {
   const qr = len2(q[0] - PZ_C[0], q[1] - PZ_C[1]);
   let c = qr < PZ_R - 0.02 ? shadePizza(q, [0, 0, 1], false) : shadeTable([q[0], q[1], 0], [0, 0, 1]);
   // the glass keeps it mid-value and cool: it's the point it makes that burns, not the glass
-  c = add3(mul3(c, 0.7), hx('#2a6a70'), 0.2);
+  // a touch more contrast than the plain view, so the magnified pizza reads through the glass
+  c = add3(mul3(c, 0.76), hx('#2a6a70'), 0.2);
+  c = add3(c, [-34, -34, -30], 1);
   // the cone's warm light bounced up inside the glass along its lower edge, towards the point
   c = add3(c, hx('#ffb060'), 0.55 * smooth(-0.3, -0.1, s) * smooth(-0.04, -0.09, s) * smooth(0, -0.8, v * 0.3 + (p[2] - LC[2]) * 1.6));
   // the sun's light gathered in it: a faint warm glow round its lower half, where the cone leaves
@@ -415,7 +417,7 @@ function shadeGlass(p: V3, n: V3, d: V3): RGB {
   const r = reflect(d, n);
   c = add3(c, hx('#a0d0e8'), 0.5 * (1 - nv) ** 3);
   c = add3(c, hx('#ffffff'), 2.2 * smooth(0.965, 0.985, dot(r, SUN)));
-  const streak = Math.abs(u * 0.8 + v * 0.6 + 0.45) < 0.07 && u < 0.2 && v < 0.5 ? 1 : 0;
+  const streak = Math.abs(u * 0.8 + v * 0.6 + 0.45) < 0.045 && u < 0.2 && v < 0.5 ? 1 : 0;
   c = add3(c, hx('#f4ffff'), 0.65 * streak * smooth(-0.05, -0.2, s));
   return c;
 }
