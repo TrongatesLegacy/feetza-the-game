@@ -570,9 +570,9 @@ function smoke(ctx: Ctx): void {
     ctx.strokeStyle = INK;
     ctx.stroke();
     const g = ctx.createLinearGradient(0, y0, 0, y0 - hgt - 12);
-    g.addColorStop(0, '#c4705a');
-    g.addColorStop(0.45, '#7a6a80');
-    g.addColorStop(1, '#4c5878');
+    g.addColorStop(0, '#e88a68');
+    g.addColorStop(0.45, '#9a88a0');
+    g.addColorStop(1, '#64729a');
     ctx.fillStyle = g;
     shape();
     ctx.fill();
@@ -593,7 +593,7 @@ export const CHILI_CARD: CardSceneSpec = {
   id: 'chili',
   frame: 'window',
   motion: 'still',
-  focus: { x: 270, y: 160, r: 120 },
+  focus: { x: 300, y: 165, r: 115 },
   budget: 1.5 * 1048576,
   layers: [
     {
