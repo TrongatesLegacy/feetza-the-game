@@ -145,7 +145,7 @@ function pizzaD(p: V3): number {
 
 // ——— the mallet, in the air at the right, bounced off ———
 
-const MH: V3 = [1.95, -0.35, 2.1];
+const MH: V3 = [1.8, -0.35, 2.1];
 const MA: V3 = norm([0.35, -0.25, 0.9]);
 const MH_L = 0.62;
 const MH_R = 0.3;
@@ -669,7 +669,7 @@ export const PEARLS_CARD: CardSceneSpec = {
   id: 'pearls',
   frame: 'window',
   motion: 'still',
-  focus: { x: 280, y: 150, r: 120 },
+  focus: { x: 305, y: 150, r: 122 },
   budget: 1.5 * 1048576,
   layers: [
     {

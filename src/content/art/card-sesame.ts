@@ -756,7 +756,7 @@ export const SESAME_CARD: CardSceneSpec = {
   id: 'sesame',
   frame: 'window',
   motion: 'still',
-  focus: { x: 280, y: 140, r: 120 },
+  focus: { x: 290, y: 140, r: 132 },
   budget: 1.5 * 1048576,
   layers: [
     {
