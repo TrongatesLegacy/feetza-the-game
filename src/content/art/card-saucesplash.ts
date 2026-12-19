@@ -144,6 +144,7 @@ function crownD(p: V3): number {
   const x = p[0];
   const y = p[1];
   const h = p[2] - HC;
+  // below the rim it gives up (not a bound): canD holds that band, and wantLow is on wherever a ray reaches it
   if (h < -0.06) return 9;
   const r = len2(x, y);
   const a = Math.atan2(y, x);
@@ -189,13 +190,14 @@ function dripD(p: V3): number {
   return m;
 }
 
-/** Part ids: 1 the hero can, 2 its label, 3 the crown, 4 a drop, 5 a can beside it, 6 its label, 7 the belt, 8 its rail. */
 const BELT_Y0 = -1.2;
 const BELT_Y1 = 1.8;
 function beltD(p: V3): number {
   const top = Math.max(p[2], Math.abs(p[1] - (BELT_Y0 + BELT_Y1) / 2) - (BELT_Y1 - BELT_Y0) / 2, -p[2] - 0.5);
   return top;
 }
+/** The height of the bolts along the rail's face. */
+const BOLT_Z = -0.2;
 function railD(p: V3): number {
   // the steel side rail along the belt's near edge: a box just proud of the belt's top
   return Math.max(Math.abs(p[1] - (BELT_Y0 - 0.06)) - 0.06, p[2] - 0.06, -p[2] - 0.5);
@@ -207,7 +209,7 @@ const DROP_PX = DROPS.map(([c, r, w, len]) => {
   const [x, y] = CAM.proj(c);
   const [tx, ty] = CAM.proj(addV(c, w, -len));
   const k = CAM.proj([c[0] + r, c[1], c[2]])[0] - x;
-  return [x, y, Math.max(k, len2(tx - x, ty - y) + k) + 4];
+  return [x, y, len2(tx - x, ty - y) + k + 4];
 });
 const nearDrops = new Int32Array(DROPS.length);
 let nNear = 0;
@@ -244,6 +246,8 @@ function sdf(p: V3): number {
   return Math.min(m, dripD(p));
 }
 
+/** Part ids: 1 the hero can, 3 the crown, 4 a drop, 5 a can beside it, 7 the belt, 8 its rail, 9 a drip (inked as the
+ *  crown). partAt gives these; 2 and 6 (the labels) come from shadeCan. */
 function partAt(p: V3): number {
   let m = canD(HERO, p);
   let id = 1;
@@ -256,7 +260,7 @@ function partAt(p: V3): number {
   t(canD(SIDES[0], p), 5);
   t(canD(SIDES[1], p), 5);
   t(crownD(p), 3);
-  t(dripD(p), 3);
+  t(dripD(p), 9);
   t(dropsD(p), 4);
   t(beltD(p), 7);
   t(railD(p), 8);
@@ -368,7 +372,7 @@ function shadeBelt(id: number, p: V3, n: V3, d: V3): RGB {
     let c = lerp3(hx('#14181e'), hx('#4a525c'), smooth(-0.2, 0.6, n[2]));
     c = add3(c, hx('#ffd0a0'), 1.2 * smooth(0.85, 0.97, dot(r, LAMP)));
     // bolts along it
-    if (n[1] < -0.5 && Math.abs(((p[0] * 2.5) % 1 + 1) % 1 - 0.5) < 0.04 && Math.abs(p[2] + 0.2) < 0.035) c = hx('#4a525c');
+    if (n[1] < -0.5 && Math.abs(((p[0] * 2.5) % 1 + 1) % 1 - 0.5) < 0.04 && Math.abs(p[2] - BOLT_Z) < 0.035) c = hx('#4a525c');
     return c;
   }
   // the belt's rubber: near-black with treads across it, the lamp catching their edges; red drips where the sauce fell
@@ -389,7 +393,8 @@ function shadeBelt(id: number, p: V3, n: V3, d: V3): RGB {
 }
 
 function shade(id: number, p: V3, n: V3, d: V3): Sample {
-  if (id === 3) return { id, c: dripD(p) < 0.01 ? shadeSauce(n, d, 0.3, 0.5) : shadeSauce(n, d, 1) };
+  if (id === 9) return { id: 3, c: shadeSauce(n, d, 0.3, 0.5) };
+  if (id === 3) return { id, c: shadeSauce(n, d, 1) };
   if (id === 4) return { id, c: shadeSauce(n, d, 0.4) };
   if (id === 7 || id === 8) return { id, c: shadeBelt(id, p, n, d) };
   if (id === 1) return shadeCan(HERO, p, n, d);
@@ -433,15 +438,23 @@ function paintSolids(ctx: Ctx): void {
 
 // ——— the cannery at night ———
 
+/** The wall's pipes: across (their y and radius) and down (their x and radius). */
+const HPIPES: readonly (readonly [number, number])[] = [
+  [58, 13],
+  [92, 8],
+];
+const VPIPES: readonly (readonly [number, number])[] = [
+  [36, 11],
+  [520, 14],
+  [492, 6],
+];
+
 function cannPx(x: number, y: number, o: Float32Array): void {
   // a dark teal wall, deeper at the top
   let c = lerp3(hx('#050c14'), hx('#0c1c24'), smooth(0, 260, y));
   // big pipes running across and down it, each a dark cylinder with a cool rim along its top and a warm one from the
   // lamp on its left
-  for (const [py, pr] of [
-    [58, 13],
-    [92, 8],
-  ] as [number, number][]) {
+  for (const [py, pr] of HPIPES) {
     const dy = y - py;
     if (Math.abs(dy) < pr) {
       const t = dy / pr;
@@ -450,11 +463,7 @@ function cannPx(x: number, y: number, o: Float32Array): void {
       if (Math.abs(((x + py) % 110) - 55) < 3) c = mul3(c, 0.5);
     }
   }
-  for (const [px, pr] of [
-    [36, 11],
-    [520, 14],
-    [492, 6],
-  ] as [number, number][]) {
+  for (const [px, pr] of VPIPES) {
     const dx = x - px;
     if (Math.abs(dx) < pr && y > 40) {
       const t = dx / pr;
