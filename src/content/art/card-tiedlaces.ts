@@ -43,7 +43,7 @@ const EYE = CAM.eye;
 /** The sun, low behind at the right: where it shows (card units) and its direction from the conkers. */
 const SUN = { x: 506, y: 168, r: 15 };
 const SUN_D: V3 = norm([0.6, 0.72, 0.2]);
-/** The sky's cool fill, from in front, up on the left (behind us), and the tarmac's warm bounce from below. */
+/** The sky's cool fill, from in front, up on the left (behind us). */
 const SKY_D: V3 = norm([-0.45, -0.75, 0.5]);
 /** The side the sun rims (to the right and up, a little behind): its gold edge on every form. */
 const RIM_D: V3 = norm([0.85, 0.2, 0.5]);
@@ -84,7 +84,7 @@ for (const C of [C1, C2]) C.hole = norm([KNOT[0] - C.c[0], KNOT[1] - C.c[1], KNO
 // the right one's hole turned towards us (its lace drawn over it), so its cracked crown shows
 C2.hole = norm([C2.hole[0], C2.hole[1] - 0.95, C2.hole[2]]);
 C2.chip = C2.hole;
-/** A conker's point on its surface in direction d (card units), and the lace's way out on its far side. */
+/** A conker's point on its surface in direction d (card units). */
 const onConker = (C: Conker, d: V3): [number, number] => CAM.proj([C.c[0] + d[0] * C.r[0], C.c[1] + d[1] * C.r[1], C.c[2] + d[2] * C.r[2]]);
 
 function conkerD(C: Conker, p: V3): number {
@@ -282,8 +282,7 @@ function shadePeel(s: number, t: number, e: number): RGB {
   return c;
 }
 
-/** The scene's sample: the peel (in front), else the conkers. */
-// the peel, in the card's plane
+/** The peel, in the card's plane (the fx pass traces it alone, over the lace and the swing lines). */
 function samplePeel(x: number, y: number): Sample | null {
   const dx = x - PEEL.x;
   const dy = y - PEEL.y;
@@ -294,7 +293,7 @@ function samplePeel(x: number, y: number): Sample | null {
     let inside = Math.abs(t) < hw;
     // the tip's rounded corners, its edge a little convex
     const tipBulge = 3 * (1 - (t / hw) ** 2);
-    if (s < -tipBulge + 0) inside = false;
+    if (s < -tipBulge) inside = false;
     const cs = s - PEEL.corner;
     const ct = Math.abs(t) - (hw - PEEL.corner);
     if (cs < 0 && ct > 0 && len2(cs, ct) > PEEL.corner) inside = false;
@@ -320,6 +319,7 @@ function sampleConkers(x: number, y: number): Sample | null {
   return { id: D[1] === 1 ? (flesh ? 4 : 1) : flesh ? 5 : 2, c: shadeConker(C, p, n, rd, flesh) };
 }
 
+/** The scene's sample: the peel (in front), else the conkers. */
 function sample(x: number, y: number): Sample | null {
   return samplePeel(x, y) ?? sampleConkers(x, y);
 }
@@ -488,8 +488,6 @@ function hedge(x: number, y: number): RGB | null {
   return c;
 }
 
-/** The grass beyond the railings (HEDGE…RAIL_FOOT): lit by the low sun in long stripes, the railings' shadows thrown at
- *  us between them; fallen leaves. And the tarmac (RAIL_FOOT…H) the same, with its painted hopscotch. */
 /** Is (x, y) in a railing bar's long shadow? Its bars stand on RAIL_FOOT; the sun's behind on the right, so each throws
  *  its shadow towards us and to the left (and the grass beyond in the far railing's shadows, at a shallower angle). */
 function railShadow(x: number, y: number, foot: number, slope: number): number {
@@ -506,6 +504,8 @@ const CONKER_SHADOWS: [number, number, number, number][] = [
   [176, 282, 40, 14],
   [318, 274, 34, 12],
 ];
+/** The grass beyond the railings (HEDGE…RAIL_FOOT): lit by the low sun in long stripes, the railings' shadows thrown at
+ *  us between them; fallen leaves. And the tarmac (RAIL_FOOT…H) the same, with its painted hopscotch. */
 function ground(x: number, y: number): RGB | null {
   if (y < HEDGE) return null;
   const sunPool = 0.55 + 0.9 * Math.exp(-Math.abs(x - SUN.x + 40) / 220);
@@ -754,7 +754,6 @@ function chip(ctx: Ctx, x: number, y: number, r: number, rot: number, seed: numb
     else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr * 0.75);
   }
   ctx.closePath();
-  ctx.fillStyle = INK;
   ctx.lineWidth = 3.2;
   ctx.strokeStyle = INK;
   ctx.stroke();

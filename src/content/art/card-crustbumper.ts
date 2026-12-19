@@ -90,13 +90,12 @@ function gloveD(p: V3): [number, number] {
   let d = ellip(x + 0.02, y, z, 0.36, 0.31, 0.32);
   // the thumb: a fat lobe on the near side, along the fist's top, its tip towards the knuckles
   const th = ellip(x + 0.02, y + 0.22, z - 0.1, 0.2, 0.1, 0.12);
-  const thumb = th;
-  d = smin(d, thumb, 0.05);
+  d = smin(d, th, 0.05);
   // the cuff: a padded tube back to the right, narrower than the fist, a rolled white band at its end
   const rc = Math.sqrt(y * y + (z + 0.05) ** 2);
   const cuff = len2(Math.max(rc - 0.2, 0), Math.max(Math.abs(x - 0.44) - 0.22, 0)) - 0.01;
   d = smin(d, cuff, 0.06);
-  const band = x > 0.56 ? 2 : thumb < 0.004 && thumb < cuff ? 3 : 1;
+  const band = x > 0.56 ? 2 : th < 0.004 && th < cuff ? 3 : 1;
   return [d, band];
 }
 
@@ -113,8 +112,9 @@ function crustT(th: number): number {
   return PZ.t * (1 - 0.09 * crease - 0.2 * dent);
 }
 
-/** The parts: 1 the cheese face, 2 the crust, 3 a pepperoni, 4 the post, 5 a strap, 6 a buckle, 7 the glove, 8 its band. */
+/** The parts: 1 the cheese face, 2 the crust, 3 a pepperoni, 4 the post, 5 a strap, 6 a buckle, 7 the glove, 8 its band, 9 its thumb (the glove's leather, no seam lines). */
 const D = [0, 0];
+const SIDES = [1, -1];
 function nearest(p: V3): void {
   const [x, y, z] = p;
   const r = len2(x, z);
@@ -141,7 +141,7 @@ function nearest(p: V3): void {
     id = 4;
   }
   // two leather straps over the crust at the top and the bottom, back round the post; a buckle on each
-  for (const sz of [1, -1]) {
+  for (const sz of SIDES) {
     // a ring of leather round the crust's tube where it crosses the top and the bottom, its buckle at the front
     const zc = sz * PZ.R;
     const ds = Math.max(Math.abs(x) - 0.095, Math.abs(len2(y, z - zc) - (PZ.t + 0.02)) - 0.022);
@@ -279,7 +279,7 @@ function shade(id: number, p: V3, rd: V3): RGB {
   // the glove: glossy red leather (a seam over the knuckles), the cuff's white band
   const [gx, gy, gz] = gloveLocal(p);
   let alb = id === 8 ? hx('#e8e4ec') : lerp3(hx('#b8141a'), hx('#d82424'), fbm(gx * 14, gz * 14, 2));
-  if (id === 7 && Math.abs(gy + 0.0) < 0.012 && gx < 0.05) alb = mul3(alb, 0.6);
+  if (id === 7 && Math.abs(gy) < 0.012 && gx < 0.05) alb = mul3(alb, 0.6);
   if (id === 7 && Math.abs(Math.sqrt(gy * gy + gz * gz) - 0.2) < 0.01 && gx > 0.1) alb = mul3(alb, 0.65);
   let c = lit(alb, n, rd, 1.4, 0.95);
   // its form shadow: the lower right turned away from the spot, deeper; the cuff's band a hard highlight on top
@@ -296,7 +296,6 @@ function sample(x: number, y: number): Sample | null {
   const t = march(sdf, EYE, rd, 3.6, 9.5, 0.0012, 110);
   if (t < 0) return null;
   const p: V3 = [EYE[0] + rd[0] * t, EYE[1] + rd[1] * t, EYE[2] + rd[2] * t];
-  // the post runs below the frame: keep it, but nothing past the canvas (it stands on it)
   nearest(p);
   const id = D[1];
   return { id, c: shade(id, p, rd) };
@@ -371,7 +370,7 @@ function rope(x: number, y: number): RGB | null {
     const shadow = smooth(PZ_SHADOW.r, PZ_SHADOW.r - 18, len2(x - PZ_SHADOW.x, y - PZ_SHADOW.y));
     const cone = coneAt(x, y) * (1 - 0.85 * shadow);
     let c = mul3(alb, 0.12 + 0.16 * nz);
-    c = add3(c, mul3(alb, 1.0), smooth(0.3, -0.7, s) * (0.3 + 1.1 * cone));
+    c = add3(c, alb, smooth(0.3, -0.7, s) * (0.3 + 1.1 * cone));
     c = add3(c, hx('#fff4d8'), smooth(-0.3, -0.5, s) * smooth(-0.85, -0.6, s) * (0.25 + cone) * 0.8);
     c = add3(c, hx('#5a6ad0'), smooth(0.55, 0.95, s) * 0.45);
     best = mul3(c, 1 - 0.4 * shadow);
@@ -383,7 +382,7 @@ function rope(x: number, y: number): RGB | null {
 function hall(x: number, y: number): RGB {
   let c = lerp3(hx('#0e1030'), hx('#1c1a40'), smooth(0, 200, y));
   c = mul3(c, 0.9 + 0.2 * fbm(x * 0.02, y * 0.03, 3));
-  // the truss across the top: two chords with a zigzag web, dark against the haze, lamps hanging off it (off)
+  // the truss across the top: two chords with a zigzag web, dark against the haze
   if (y > 12 && y < 34) {
     const top = Math.abs(y - 14) < 1.8;
     const bot = Math.abs(y - 32) < 1.8;
@@ -408,7 +407,6 @@ function hall(x: number, y: number): RGB {
       if (inHead && y < hy - hh * 0.45) cc = add3(cc, hx('#8a90e0'), 0.4 * (1 - i * 0.15));
       // the near tiers warmer where the spot spills
       cc = add3(cc, hx('#ffb060'), Math.exp(-Math.abs(x - POST_S[0]) / 160) * 0.12 * (1 - i * 0.2));
-      // a camera flash, here and there: a crisp four-pointed star
       return cc;
     }
   }
@@ -420,8 +418,8 @@ function hall(x: number, y: number): RGB {
     const fy = (fj + 0.5) * 22;
     const dx = Math.abs(x - fx);
     const dy = Math.abs(y - fy);
-    const star = (dx < 0.9 && dy < 5) || (dy < 0.9 && dx < 5) || len2(dx, dy) < 1.6;
-    if (star) return hx('#f0f4ff');
+    const isFlash = (dx < 0.9 && dy < 5) || (dy < 0.9 && dx < 5) || len2(dx, dy) < 1.6;
+    if (isFlash) return hx('#f0f4ff');
     c = add3(c, hx('#a0b0ff'), Math.exp(-len2(dx, dy) / 4) * 0.5);
   }
   return c;
