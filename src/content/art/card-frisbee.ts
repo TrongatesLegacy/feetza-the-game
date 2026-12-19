@@ -40,7 +40,7 @@ const INK = '#0a0c14';
 
 // ——— the camera (world units: z up, y away from us; the pole's foot under the origin) ———
 
-const CAM = camera({ cx: 280, cy: 338, k: 845, pitch: (3 * Math.PI) / 180, dist: 6.5 });
+const CAM = camera({ cx: 280, cy: 346, k: 800, pitch: (3 * Math.PI) / 180, dist: 6.5 });
 
 /** The low sun's shaft: from behind, high at the left (a soft rim only). */
 const SUN = norm([-0.6, 0.7, 0.4]);
@@ -381,7 +381,7 @@ function shadeBand(p: V3, n: V3, d: V3): RGB {
   let alb: RGB = r < BAND_R - 0.04 ? hx('#3a4048') : hx('#e0b020');
   alb = mul3(alb, 0.8 + 0.25 * fbm(Math.atan2(p[1], p[0]) * 12, p[2] * 20, 2));
   const g = glowOn(p, n);
-  let c: RGB = mul3(alb, 0.32 + 0.45 * smooth(-0.4, 0.8, dot(n, SKY)));
+  let c: RGB = mul3(alb, 0.46 + 0.5 * smooth(-0.4, 0.8, dot(n, SKY)));
   c = add3(c, [alb[0] * 1.2, alb[1] * 0.8, alb[2] * 0.4], 1.6 * g);
   const rf = reflect(d, n);
   c = add3(c, hx('#e8f0ff'), 0.4 * smooth(0.9, 0.98, dot(rf, SKY)));
@@ -442,11 +442,11 @@ const BIRCH_ORDER = [...BIRCHES].sort((a, b) => b[2] - a[2]);
 const FLOOR_Y = 250;
 function woodPx(x: number, y: number, o: Float32Array): void {
   // the mist: a deep blue overhead (the canopy's dark), a pale blue band low down where it lies thickest
-  let c = lerp3(hx('#0e1828'), hx('#2a3c54'), smooth(0, 150, y));
-  c = lerp3(c, hx('#5a7494'), Math.exp(-(((y - 215) / 45) ** 2)) * 0.8);
+  let c = lerp3(hx('#122036'), hx('#344a66'), smooth(0, 150, y));
+  c = lerp3(c, hx('#6888aa'), Math.exp(-(((y - 215) / 45) ** 2)) * 0.8);
   // the low sun's soft shaft from the upper left, crossing the mist
   const sx = x + y * 0.8;
-  c = add3(c, hx('#4a4434'), 0.85 * Math.exp(-(((sx - 150) / 60) ** 2)) * smooth(300, 40, y));
+  c = add3(c, hx('#5a5238'), 1.0 * Math.exp(-(((sx - 150) / 60) ** 2)) * smooth(300, 40, y));
   // birches, far to near: the far ones ghosts in the mist, the near ones paler bark, all dim
   for (const [bx, bw, dep, lean] of BIRCH_ORDER) {
     const foot = FLOOR_Y + 30 * (1 - dep);
@@ -470,9 +470,9 @@ function woodPx(x: number, y: number, o: Float32Array): void {
     // the mist between: the farther the paler and bluer
     const mist = lerp3(hx('#1e2c42'), hx('#6080a0'), Math.exp(-(((y - 215) / 60) ** 2)));
     b = lerp3(b, mist, 0.2 + 0.72 * dep);
-    c = mul3(b, 0.7);
+    c = mul3(b, 0.8);
     // the shaft's soft cool rim down their lit side
-    if (dx < -0.55) c = add3(c, hx('#8aa0c0'), 0.35 * Math.exp(-(((sx - 150) / 90) ** 2)) * (1 - dep * 0.6));
+    if (dx < -0.55) c = add3(c, hx('#8aa0c0'), 0.5 * Math.exp(-(((sx - 150) / 90) ** 2)) * (1 - dep * 0.6));
   }
   // the forest floor: a gentle bank under the mist, dark moss and leaf litter, a little mist lying on it
   if (y > FLOOR_Y) {
