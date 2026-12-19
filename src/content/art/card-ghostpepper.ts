@@ -119,7 +119,8 @@ function lumps(p: V3): number {
   return 0.028 * Math.sin(p[0] * 9.1 + Math.sin(p[2] * 6.3) * 2) * Math.sin(p[2] * 10.7 + p[1] * 7.3 + p[0] * 2.1) + 0.016 * Math.sin(p[0] * 21 + p[2] * 13);
 }
 
-/** The parts: 1 the skin, 2 the calyx, 3 the stem (eyes and mouth are ids 4 and 5, decided where they're shaded). */
+/** The parts: 1 the skin, 2 the calyx, 3 the stem (eyes and mouth are ids 4 and 5, decided where they're shaded; 6 is
+ *  the heart seen through the skin, set by `shadeSkin`). */
 const D = [0, 0];
 function nearest(p: V3): void {
   let d = (chain(p, SKIN) + lumps(p)) * 0.8;
@@ -271,7 +272,6 @@ function shadeSkin(p: V3, rd: V3, back: RGB): Sample {
   c = add3(c, hx('#ff3a20'), near * 0.45 * (1 - fr * 0.5));
   // the moon behind: a cold rim round the silhouette, strongest on the back and the top
   c = add3(c, hx('#bcd0ff'), smooth(0.45, 0.95, fr) * (0.35 + 0.65 * Math.max(0, dot(n, MOON) + 0.4)) * 1.2);
-  // the glint: the window in the glass, a hard white highlight; and a softer sheen round it
   // the lumps' shadowed folds darker, so the crinkle reads
   c = mul3(c, 0.85 + 0.3 * smooth(-0.6, 0.6, dot(n, MOON) * 0.4 + n[2] * 0.6));
   // the glint: the far window mirrored in the glassy skin (off the smooth pod, not its crinkle), a hard white
@@ -717,7 +717,8 @@ function smoke(ctx: Ctx): void {
 }
 
 /** A portrait's flinch: three short crisp ticks off its frame's side away from the ghost. */
-function flinch(ctx: Ctx, P: Portrait, dir: number): void {
+function flinch(ctx: Ctx, P: Portrait): void {
+  const dir = P.lean;
   const side = P.wall > 0 ? HALL.right : HALL.left;
   const [ax, ay] = CAM.proj([side, P.lean < 0 ? P.y0 : P.y1, (P.z0 + P.z1) / 2 + 0.4]);
   ctx.save();
@@ -743,6 +744,9 @@ function flinch(ctx: Ctx, P: Portrait, dir: number): void {
   }
   ctx.restore();
 }
+
+/** The skin against the heart seen through it (ids 1 and 6): a thinner line. */
+const skinHeart = (a: number, b: number): boolean => (a === 1 && b === 6) || (a === 6 && b === 1);
 
 const L = keyLight({ x: HEART_S[0], y: HEART_S[1], col: '#ff4a24', reach: 230, dark: '#0a0c22', fill: '#2a3a78', hot: '#fff0d0', rimCol: '#ffc0a0' });
 
@@ -774,7 +778,7 @@ export const GHOSTPEPPER_CARD: CardSceneSpec = {
       id: 'solids',
       draw: (ctx) => {
         glowAt(ctx, HEART_S[0], HEART_S[1], 170, '#ff3018', 0.22);
-        traceSolid(ctx, TBOX, 2, sample, (a, b) => (a === 0 || b === 0 ? 3.4 : a + b === 7 && a * b === 6 ? 1.5 : 2), hex(INK), 40);
+        traceSolid(ctx, TBOX, 2, sample, (a, b) => (a === 0 || b === 0 ? 3.4 : skinHeart(a, b) ? 1.5 : 2), hex(INK), 40);
       },
     },
     {
@@ -782,8 +786,9 @@ export const GHOSTPEPPER_CARD: CardSceneSpec = {
       draw: (ctx) => {
         glowAt(ctx, HEART_S[0], HEART_S[1], 70, '#ff7a30', 0.3);
         glowAt(ctx, HEART_S[0], HEART_S[1], 30, '#fff0c0', 0.35);
-        flinch(ctx, PORTRAITS[0], 1);
-        flinch(ctx, PORTRAITS[3], -1);
+        // the two nearest sitters, one on each wall, get flinch ticks
+        flinch(ctx, PORTRAITS[0]);
+        flinch(ctx, PORTRAITS[3]);
       },
     },
   ],
