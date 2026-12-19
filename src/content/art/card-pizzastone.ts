@@ -691,7 +691,7 @@ export const PIZZASTONE_CARD: CardSceneSpec = {
   id: 'pizzastone',
   frame: 'window',
   motion: 'still',
-  focus: { x: 288, y: 165, r: 120 },
+  focus: { x: 318, y: 165, r: 120 },
   budget: 1.5 * 1048576,
   layers: [
     {
