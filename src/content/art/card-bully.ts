@@ -1,20 +1,20 @@
 // Bully Smack's card (Common: a still; Common batch 12, the gate's BS1, the jogger). The card hits healthy feet harder,
-// so the picture is the healthiest foot in the game getting smacked: on a running track's bend at dawn Gym Bro Greg, in
-// his tube sock and trainer with a sweatband and a fitness tracker on his ankle, a gleam of health on his calf, has
-// just taken a pizza peel's blade on the toes from the side: a star burst at the hit, and over him his full green
-// health bar, cracked through.
+// so the picture is the healthiest foot in the game getting smacked: on a running track's bend at dawn Pedicure Patty,
+// a fitness tracker on her ankle and a terry sweatband up her shin, a gleam of health on her shin, has just taken a
+// pizza peel's blade on her little toe from the side: a star burst at the hit, and over her her full green health bar,
+// cracked through, its halves knocked apart.
 //
 // Lit with the kit's lighting pass (keyLight): the one light is the low sun behind us on the right, gold. It comes
-// through a gap in the stands behind us, so it falls as a pool on the track round the foot and lights him from the
-// front, his long shadow thrown away up the track to the left; the rest of the track and the trees beyond are still in
-// the dawn's cool shade, only the crowns of the trees catching the first gold. The peel's blade is lit from the same
-// side.
+// through a gap in the stands behind us, so it falls as a pool on the track round her and lights her from the front
+// (a hard terminator down her far side, the dawn sky's cool rim on it); the rest of the track and the trees beyond are
+// still in the dawn's cool shade, only the far crowns' tops catching the first gold. The peel is lit from the same side.
 //
-// Far to near: the dawn sky (blue high, the pink band low, the setting moon); the dark stand of trees, their crowns
-// rimmed gold; the track's bend and the infield's grass (painted pixel by pixel in a real perspective: rubber
-// granules, lane lines, the kerb, the dew, the sun's pool and the foot's shadow); the foot (the game's roster foot,
-// litFoot) with its ankle's sweatband and tracker; the peel (traced pixel by pixel: a wooden blade and handle, its
-// grain, its bevelled edges); the star burst; the health bar. All still.
+// Far to near: the dawn sky (blue high, the pink band low, the setting moon); the stand of trees (two rows of inked
+// crowns, mist at their feet); the track's bend and the infield's grass (painted pixel by pixel in a real perspective:
+// rubber granules, scuffed lane middles and worn patches, lane lines, the kerb, the dew, the sun's pool and her
+// shadow); the foot (the game's roster foot, litFoot, her leg running out of the top of the frame) with her tracker
+// and sweatband; the peel (traced pixel by pixel: a wooden blade and handle, its grain, its bevelled edges, the
+// board's thickness); the star burst; the health bar. All still.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
@@ -253,6 +253,10 @@ const LIGHT: FootLight = {
   ],
 };
 
+/** Her ankle's height over her sole (card units), where the tracker sits; the sweatband's, up her shin. */
+const ANKLE_Y = 124;
+const SWEAT_Y = 150;
+
 const STANCE = { tilt: 0.06, sx: STANCES.struck.sx, sy: STANCES.struck.sy, lift: 0 };
 /** Her leg's length on up from the cut (card units): out of the top of the picture. */
 const LEG = 300;
@@ -391,7 +395,7 @@ function trackerFace(ctx: Ctx, x: number, y: number): void {
   glowAt(ctx, x, y, 22, '#60ff80', 0.3);
 }
 
-/** A gleam of health: four-point twinkles on her shin's lit side and her big toe's nail. */
+/** A gleam of health: a four-point twinkle (on her shin's lit side). */
 function twinkle(ctx: Ctx, x: number, y: number, r: number): void {
   glowAt(ctx, x, y, r * 2.2, '#fff4d0', 0.35);
   ctx.fillStyle = '#ffffff';
@@ -407,7 +411,7 @@ function twinkle(ctx: Ctx, x: number, y: number, r: number): void {
 function foot(ctx: Ctx): void {
   const f = legTop(litFoot(FOOT.id, STANCES.struck.pose, FOOT.w, { leg: 100, light: LIGHT, res: 2 }));
   // the hard terminator down her far side, away from the sun
-  sunOn2(f.canvas);
+  sunLift(f.canvas);
   terminatorOn(f.canvas, { at: 0.62, depth: 0.5, shade: [0.5, 0.46, 0.86], lift: 0.55, far: 'left' });
   const col = shapedLeg(f, LEG, {
     key: 1,
@@ -445,12 +449,7 @@ function foot(ctx: Ctx): void {
   band(ctx, f, ANKLE_Y, 7, 1, strap);
   const [, acx] = legSpan(f, ANKLE_Y - 3.5);
   trackerFace(ctx, acx + 6, -ANKLE_Y + 2.5);
-  ctx.restore();
-  ctx.save();
-  ctx.translate(FOOT.x, FOOT.y);
-  ctx.rotate(STANCE.tilt);
-  ctx.scale(STANCE.sx, STANCE.sy);
-  bandAbove(ctx, f, col);
+  band(ctx, f, SWEAT_Y, 18, 3, terry);
   ctx.restore();
   // a gleam of health off her shin's lit side
   twinkle(ctx, FOOT.x + 30, FOOT.y - 146, 8);
@@ -460,7 +459,7 @@ function foot(ctx: Ctx): void {
 }
 
 /** The low sun full on her front: her skin lifted and warmed towards gold, most on the side towards it (right). */
-function sunOn2(c: HTMLCanvasElement): void {
+function sunLift(c: HTMLCanvasElement): void {
   const x = c.getContext('2d')!;
   const img = x.getImageData(0, 0, c.width, c.height);
   const d = img.data;
@@ -484,15 +483,6 @@ function sunOn2(c: HTMLCanvasElement): void {
     }
   }
   x.putImageData(img, 0, 0);
-}
-
-/** Her ankle's height over her sole (card units), where the tracker sits; the sweatband's, up her shin. */
-const ANKLE_Y = 124;
-const SWEAT_Y = 150;
-
-/** The sweatband up her shin, on her leg's column (its width read off the foot's top row, swelled a little). */
-function bandAbove(ctx: Ctx, f: LitFoot, _col: HTMLCanvasElement): void {
-  band(ctx, f, SWEAT_Y, 18, 3, terry);
 }
 
 // ——— the peel ———
