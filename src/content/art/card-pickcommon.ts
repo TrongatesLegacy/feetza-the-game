@@ -73,7 +73,7 @@ function cup(x: number, y: number, z: number, tip: number, roll: number): Cup {
 }
 const CUPS: Cup[] = [cup(-0.76, 0.14, 0, 0.08, -0.26), cup(0.02, 0.2, 0.72, 0.8, -0.12), cup(0.78, 0.12, 0, 0.08, 0.26)];
 /** The mushroom under the lifted cup: its cap's middle, radii, and its stalk. */
-const MU = { x: 0.0, y: -0.06, z: 0.23, rx: 0.33, rz: 0.2 };
+const MU = { x: 0.0, y: -0.06, z: 0.25, rx: 0.36, rz: 0.22 };
 const GLOW_W: V3 = [MU.x, MU.y - 0.05, MU.z + 0.12];
 const GLOW = CAM.proj([MU.x, MU.y, MU.z]);
 /** The night's cool fill, from up behind on the left. */
@@ -131,7 +131,7 @@ function nearest(p: V3): void {
     d = cap;
     who = 3;
   }
-  const stalk = Math.max(ml - 0.13 - 0.025 * sat(-mz / 0.23), mz, -p[2]);
+  const stalk = Math.max(ml - 0.14 - 0.025 * sat(-mz / 0.25), mz, -p[2]);
   if (stalk < d) {
     d = stalk;
     who = 4;
@@ -303,6 +303,8 @@ function crateTop(px: number, py: number): RGB {
     if ((px - cu.o[0]) * inward > 0.03 && fl < 0.022) c = add3(c, lerp3(hx('#ffa040'), hx('#fff0c0'), smooth(0.012, 0.0, fl)), 1.1 * smooth(0.022, 0.006, fl) * k);
   }
   // under the mushroom: its warm contact and a hot spot
+  // the crate's near edge falls off into the dark
+  c = mul3(c, 1 - 0.35 * smooth(CRATE.y0 + 0.3, CRATE.y0, py));
   const md = len2(px - MU.x, py - MU.y);
   c = mul3(c, 1 - 0.7 * smooth(0.17, 0.1, md));
   return c;

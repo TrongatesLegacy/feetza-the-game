@@ -376,7 +376,7 @@ function shade(id: number, p: V3, rd: V3): RGB {
     let lit = light(alb, p, n, rd, 0.7, 40);
     const [ld, li] = aceAt(p);
     const fr = 1 - Math.abs(dot(n, rd));
-    lit = add3(lit, hx('#ffb060'), smooth(0.45, 0.9, fr) * Math.max(0, dot(n, ld)) * li * 0.55);
+    lit = add3(lit, hx('#ffb060'), smooth(0.45, 0.9, fr) * Math.max(0, dot(n, ld)) * li * 0.8);
     if (n[2] < 0.6) lit = add3(lit, mul3(alb, 0.5), Math.max(0, -n[1]) * 0.12);
     return lit;
   }
@@ -694,7 +694,7 @@ export const GAMBLER_CARD: CardSceneSpec = {
       id: 'back',
       draw: (ctx) => {
         pixels(ctx, { x: 0, y: 0, w: W, h: H }, backPx);
-        L.surround(ctx, 0.3);
+        L.surround(ctx, 0.42);
         lamp(ctx);
         rays(ctx);
       },

@@ -37,7 +37,7 @@ const len3 = (a: number, b: number, c: number): number => Math.sqrt(a * a + b * 
 
 // ——— the camera (world units: z up, y away from us; the floor at z = 0) ———
 
-const CAM = camera({ cx: 268, cy: 284, k: 840, pitch: 0.14, dist: 6 });
+const CAM = camera({ cx: 268, cy: 274, k: 840, pitch: 0.14, dist: 6 });
 const EYE = CAM.eye;
 
 // ——— the press ———
@@ -87,7 +87,7 @@ const TN: V3 = norm([TU[1] * TV[2] - TU[2] * TV[1], TU[2] * TV[0] - TU[0] * TV[2
 /** The gem: a brilliant, popped up above the slot to the right of the token; its size, its frame (tipped so its table
  *  faces us and up). */
 const GEM: V3 = [0.22, FRONT_Y - 0.86, 0.64];
-const GS = 0.205;
+const GS = 0.25;
 const G_TIP = 0.75;
 const G_SPIN = 0.3;
 /** The gem's facets: each a normal and how far its plane is (in the gem's own frame, z up through its table). */
@@ -390,7 +390,7 @@ function shade(id: number, p: V3, rd: V3): RGB {
     if (h > 0.86) c = lerp3(c, hx('#e8f8ff'), 0.75);
     const [sx, sy] = CAM.proj(p);
     const r = len2(sx - GLOW[0], sy - GLOW[1]);
-    c = lerp3(c, hx('#f4fcff'), smooth(15, 2, r) * 0.85);
+    c = lerp3(c, hx('#ffffff'), smooth(22, 3, r) * 0.92);
     if (f === 0) c = lerp3(c, hx('#8ad4ff'), 0.45);
     return mul3(c, 1.15);
   }
@@ -405,17 +405,17 @@ function shade(id: number, p: V3, rd: V3): RGB {
       if (e > 0.82 && e < 0.9) bump = 1;
       // the pizza: a slice, point down, its crust a raised arc along the top, three pepperoni raised on it
       const sv = v + 0.05;
-      const w = 0.62 * sat((sv + 0.5) / 0.85);
-      if (sv > -0.5 && sv < 0.35 && Math.abs(u) < w) {
-        const edge = Math.min(w - Math.abs(u), sv + 0.5, 0.35 - sv);
-        bump = sv > 0.22 ? 1 : edge < 0.05 ? -0.6 : 0.4;
+      const w = 0.72 * sat((sv + 0.66) / 0.98);
+      if (sv > -0.66 && sv < 0.32 && Math.abs(u) < w) {
+        const edge = Math.min(w - Math.abs(u), sv + 0.66, 0.32 - sv);
+        bump = sv > 0.18 ? 1 : edge < 0.06 ? -0.8 : 0.4;
         for (const [cu, cv] of [
-          [-0.18, 0.05],
-          [0.2, 0.02],
-          [0.0, -0.22],
+          [-0.22, -0.02],
+          [0.22, -0.05],
+          [0.0, -0.32],
         ]) {
           const pd = len2(u - cu, sv - cv);
-          if (pd < 0.1) bump = pd > 0.075 ? -0.6 : 1;
+          if (pd < 0.12) bump = pd > 0.09 ? -0.8 : 1;
         }
       }
       if (maskAt(tokenMask, (u + 0.62) / 1.24, (v - 0.55) / 0.28 + 0.5) > 0.5) bump = 1;
@@ -561,7 +561,7 @@ function wallPx(rd: V3): RGB {
     if (wz > 0.88) c = lerp3(hx('#5a3a20'), hx('#2a180c'), (wz - 0.88) / 0.07);
   } else {
     const g = fbm(wx * 2, wz * 2, 4);
-    c = lerp3(hx('#16343a'), hx('#24484c'), g);
+    c = lerp3(hx('#102628'), hx('#1c3a3e'), g);
     // a stencilled trellis: thin diagonal lines, a small dot where they cross
     const d1 = Math.abs((((wx * 2.4 + wz * 2.4) % 1) + 1) % 1 - 0.5);
     const d2 = Math.abs((((wx * 2.4 - wz * 2.4) % 1) + 1) % 1 - 0.5);
@@ -711,12 +711,12 @@ function shelf(ctx: Ctx): void {
   ctx.restore();
 }
 
-/** The souvenir corner's sign: a small painted board hung from the picture rail at the upper right, SOUVENIRS. */
+/** The souvenir corner's sign: a small painted board hung from the picture rail at the upper right (inside the shop's crop), SOUVENIRS. */
 function sign(ctx: Ctx): void {
   ctx.save();
   ctx.lineJoin = 'round';
-  const x = 448;
-  const y = 22;
+  const x = 396;
+  const y = 34;
   ctx.strokeStyle = '#2a2a30';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
@@ -780,7 +780,7 @@ export const LUCKYPENNY_CARD: CardSceneSpec = {
         spinner(ctx);
         shelf(ctx);
         sign(ctx);
-        L.surround(ctx, 0.42);
+        L.surround(ctx, 0.55);
         L.pool(ctx, GLOW[0], 266, 160, 24, 0.4);
       },
     },
@@ -797,8 +797,8 @@ export const LUCKYPENNY_CARD: CardSceneSpec = {
     {
       id: 'fx',
       draw: (ctx) => {
-        glowAt(ctx, GLOW[0], GLOW[1], 160, '#3a90ff', 0.3);
-        L.bloom(ctx, 0.2, 24);
+        glowAt(ctx, GLOW[0], GLOW[1], 210, '#3a90ff', 0.36);
+        L.bloom(ctx, 0.3, 28);
         sparkle(ctx, GLOW[0] + 18, GLOW[1] - 20, 11);
         sparkle(ctx, GLOW[0] + 40, GLOW[1] - 46, 6);
         sparkle(ctx, GLOW[0] + 46, GLOW[1] + 8, 5);
