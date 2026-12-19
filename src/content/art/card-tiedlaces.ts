@@ -274,7 +274,7 @@ function shadePeel(s: number, t: number, e: number): RGB {
   c = add3(c, [alb[0] * 1.6, alb[1] * 1.25, alb[2] * 0.7], sun * 0.9);
   c = add3(c, hx('#ffd080'), bev * Math.pow(sun, 0.6) * 0.9);
   // the sun's gold along its upper edge and its tip, a hard line on the bevel
-  if (t < 0 || s < 10) c = add3(c, hx('#ffc860'), smooth(3.2, 1.2, e) * 1.1);
+  if (t < 0 || s < 10) c = add3(c, hx('#ffc860'), smooth(3.6, 1.2, e) * 1.35);
   // its lower edge turns away into shade
   else c = mul3(c, 1 - 0.35 * bev);
   // the handle's round: shade across it
@@ -283,8 +283,8 @@ function shadePeel(s: number, t: number, e: number): RGB {
 }
 
 /** The scene's sample: the peel (in front), else the conkers. */
-function sample(x: number, y: number): Sample | null {
-  // the peel, in the card's plane
+// the peel, in the card's plane
+function samplePeel(x: number, y: number): Sample | null {
   const dx = x - PEEL.x;
   const dy = y - PEEL.y;
   const s = -(dx * PEEL.ux + dy * PEEL.uy);
@@ -303,6 +303,11 @@ function sample(x: number, y: number): Sample | null {
       return { id: 3, c: shadePeel(s, t, e) };
     }
   }
+  return null;
+}
+
+// the conkers, marched
+function sampleConkers(x: number, y: number): Sample | null {
   const rd = CAM.ray(x, y);
   const tt = march(sdf, EYE, rd, 4.6, 7.6, 0.0012, 90);
   if (tt < 0) return null;
@@ -313,6 +318,10 @@ function sample(x: number, y: number): Sample | null {
   const nl = norm([(p[0] - C.c[0]) / C.r[0], (p[1] - C.c[1]) / C.r[1], (p[2] - C.c[2]) / C.r[2]]);
   const flesh = inChip(C, nl);
   return { id: D[1] === 1 ? (flesh ? 4 : 1) : flesh ? 5 : 2, c: shadeConker(C, p, n, rd, flesh) };
+}
+
+function sample(x: number, y: number): Sample | null {
+  return samplePeel(x, y) ?? sampleConkers(x, y);
 }
 
 // ——— the playground: sky, trees, the school, the hedge, the grass, the railings, the tarmac ———
@@ -951,10 +960,7 @@ export const TIEDLACES_CARD: CardSceneSpec = {
         laceRight(ctx);
         bow(ctx);
         swingLines(ctx);
-        traceSolid(ctx, PBOX, 2, (x, y) => {
-          const s = sample(x, y);
-          return s && s.id === 3 ? s : null;
-        }, (a, b) => (a === 0 || b === 0 ? 3.4 : 1.8), hex(INK));
+        traceSolid(ctx, PBOX, 2, samplePeel, (a, b) => (a === 0 || b === 0 ? 3.4 : 1.8), hex(INK));
         burst(ctx, TIPP[0] + 3, TIPP[1] - 4, 28, -2.4, 3);
         burst(ctx, H2[0] + 14, H2[1] - 20, 24, -1.6, 9);
       },
