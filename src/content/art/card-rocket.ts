@@ -121,7 +121,7 @@ function gearD(p: V3): number {
   return Math.max(Math.abs(r - 0.55) - 0.06 - teeth, Math.abs(h + 0.12) - 0.06);
 }
 
-/** The table: oiled boards, a thin band; its back edge against the wall. */
+/** What the spinner stands on: a slab of slate (shaded as a thin dim edge), its back edge against the wall. */
 const TABLE_BACK = 1.85;
 function tableD(p: V3): number {
   return Math.max(p[2], -p[2] - 0.25, p[1] - TABLE_BACK, -4 - p[1]);
@@ -313,7 +313,8 @@ function shadeHeap(p: V3, n: V3): RGB {
   const r = len2(p[0], p[1]);
   const a = Math.atan2(p[1], p[0]);
   const s = a + r * 1.6;
-  const [b, lit, pick] = leafCell(s * 3.2, r * 3.4, 1.15, 3);
+  // the angle scaled so a whole number of cells (17) goes round: no seam where atan2 wraps
+  const [b, lit, pick] = leafCell(s * ((17 * 1.15) / TAU), r * 3.4, 1.15, 3);
   let alb: RGB;
   if (b > 0.05) {
     alb = lerp3(lerp3(hx('#3e9a26'), hx('#245e16'), pick), hx('#b8f070'), Math.max(0, lit) * 0.75);
@@ -335,10 +336,10 @@ function shadeHeap(p: V3, n: V3): RGB {
 function shadeLid(id: number, p: V3, n: V3, d: V3): RGB {
   const r = reflect(d, n);
   const ld = lampDir(p);
-  const [u, v] = lidLocal(p);
+  const [u, v, h] = lidLocal(p);
   const lr = len2(u, v);
   let alb: RGB = id === 5 ? hx('#d8301a') : id === 6 ? hx('#5a6a6a') : hx('#a4b0b0');
-  if (id === 5 && lidLocal(p)[2] > 0.44 && len2(u - 1.0, v) < 0.2) alb = hx('#f0ece0');
+  if (id === 5 && h > 0.44 && len2(u - 1.0, v) < 0.2) alb = hx('#f0ece0');
   // a stamped ring of ribs round the lid's top
   if (id === 4 && Math.abs(lr - 1.05) < 0.03) alb = mul3(alb, 0.8);
   const l = lampAt(p, n);
@@ -353,7 +354,7 @@ function shadeLid(id: number, p: V3, n: V3, d: V3): RGB {
   // the lid's rolled rim: a hard glint where it turns to the lamp
   if (id === 4 && lr > LID_R - 0.1) c = add3(c, hx('#fff8e8'), 1.4 * smooth(0.9, 0.97, dot(r, ld)));
   // its top a touch warm in the lamp, its underside cool
-  if (id === 4) c = lidLocal(p)[2] > 0 ? [c[0] * 1.04, c[1] * 0.98, c[2] * 0.86] : [c[0] * 0.8, c[1] * 0.9, c[2] * 1.0];
+  if (id === 4) c = h > 0 ? [c[0] * 1.04, c[1] * 0.98, c[2] * 0.86] : [c[0] * 0.8, c[1] * 0.9, c[2] * 1.0];
   return c;
 }
 
@@ -418,14 +419,13 @@ const BOWL_PX = CAM.proj([0, 0, BH * 0.5]);
 const POOL_X = 250;
 
 function wallPx(x: number, y: number, o: Float32Array): void {
-  // subway tiles: 40 × 20, offset every other row, each glazed (a bulge lit from above), grout between
+  // square tiles, 34 a side, each glaze a bulge lit from above, grout between
   const TW = 34;
   const TH = 34;
   const row = Math.floor(y / TH);
-  const ox = 0;
-  const tx = (((x + ox) % TW) + TW) % TW;
+  const tx = ((x % TW) + TW) % TW;
   const ty = ((y % TH) + TH) % TH;
-  const col = Math.floor((x + ox) / TW);
+  const col = Math.floor(x / TW);
   const edge = Math.min(tx, TW - tx, ty, TH - ty);
   let c: RGB = lerp3(hx('#2a4a50'), hx('#36585c'), hash(col, row));
   // the glaze's bulge: lighter towards the top edge, darker at the bottom
@@ -478,7 +478,7 @@ function leafPath(len: number, wid: number, bend: number, seed: number): [Pt[], 
     const l = Math.hypot(len, dy);
     const nx = -dy / l;
     const ny = len / l;
-    top.push([x + nx * w * wid, y + ny * w * wid * -1 + 0]);
+    top.push([x + nx * w * wid, y - ny * w * wid]);
     bot.push([x - nx * w * wid * 0.85, y + ny * w * wid * 0.85]);
   }
   return [top, bot];

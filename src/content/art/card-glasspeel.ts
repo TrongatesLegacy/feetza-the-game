@@ -47,7 +47,7 @@ const INK = '#0c1012';
 
 const CAM = camera({ cx: 280, cy: 255, k: 650, pitch: (22 * Math.PI) / 180, dist: 9 });
 
-/** The sun, out of frame at the upper left and a little behind the glass. */
+/** The sun, out of frame at the upper left and a little in front of the glass (towards us). */
 const SUN = norm([-0.5, -0.35, 0.8]);
 /** The shade's sky: the cool light from above in the garden. */
 const SKY = norm([0.1, -0.3, 1]);
@@ -100,7 +100,8 @@ function rimD(u: number, v: number, w: number): number {
   const b = Math.max(Math.abs(w) - 0.085, 0);
   return len2(a, b) - 0.03;
 }
-/** The glass: bulged, thickest in the blade's middle. */
+/** The glass: bulged, thickest in the blade's middle (its thickness varies with the outline's distance, so this is
+ *  not a strict lower bound; the slope is gentle and stays within the march's tolerance). */
 function glassD(u: number, v: number, w: number): number {
   const s = peel2(u, v);
   const th = 0.025 + 0.1 * smooth(0, R, -s);
@@ -230,7 +231,7 @@ function partAt(p: V3): number {
 const TABLE_Y = CAM.proj([0, TABLE_BACK, 0])[1];
 const HOT_PX = CAM.proj(HOT);
 
-/** One layer of leaves: a jittered grid of pointed ovals, each lit on its sun side; returns [shade, leafness]. */
+/** One layer of leaves: a jittered grid of pointed ovals, each lit on its sun side; returns [height, lit, which]. */
 function leafCell(x: number, y: number, s: number, seed: number): [number, number, number] {
   const gx = Math.floor(x / s);
   const gy = Math.floor(y / s);
@@ -274,7 +275,7 @@ function leafCell(x: number, y: number, s: number, seed: number): [number, numbe
   return [best, lit, pick];
 }
 
-/** The garden at a point of the card (shade, leaves, a sunlit gap, the pot); `lens` drops the sun flecks' sparkle. */
+/** The garden at a point of the card (shade, leaves, a sunlit gap, the pot). */
 function gardenAt(x: number, y: number): RGB {
   // the sunlit lawn and fence far off through the gap at the left: a crisp edge, the hedge's own leaves over it
   const edge = x + 0.25 * (y - 120) + 18 * Math.sin(y * 0.05);
@@ -515,8 +516,8 @@ function shadePizza(p: V3, n: V3, burn = true): RGB {
   let c = mul3(alb, sky);
   c = [c[0] * 0.86, c[1] * 0.95, c[2] * 1.08];
   // the point: a white-hot heart, a yellow then orange glow, an ember ring crackled through black char, a brown scorch
-  // halo; big enough to read at shop size (the pizza's seen almost edge-on, so the ring is a flat ellipse)
-  // (stretched in depth, so the ring reads rounder seen this flat)
+  // halo; big enough to read at shop size. The pizza is seen at a slant, so the ring is stretched in depth to read
+  // rounder on the card.
   const hd = len2(p[0] - HOT[0], (p[1] - HOT[1]) * 0.6);
   if (burn && hd < CHAR_R && p[2] > 0.02) {
     const ang = Math.atan2(p[1] - HOT[1], p[0] - HOT[0]);
@@ -542,7 +543,7 @@ function shadePizza(p: V3, n: V3, burn = true): RGB {
   if (!burn) return c;
   // the point's warm light round it (the char takes little of it: it's black)
   const hl = hotAt(p, n) * smooth(CHAR_R, CHAR_R + 0.35, hd);
-  c = add3(c, mul3(alb, 1), Math.min(2.2, hl * 2.2));
+  c = add3(c, alb, Math.min(2.2, hl * 2.2));
   c = add3(c, hx('#ff9a30'), Math.min(0.8, hl * 0.6));
   return c;
 }
