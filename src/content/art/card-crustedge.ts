@@ -108,7 +108,7 @@ function crustD(p: V3): number {
   const rho = len2(x, y);
   const th = Math.atan2(y, x);
   const a = rho - CRUST.R;
-  const ph = Math.atan2(z, a);
+  const ph = Math.atan2(z * 1.18, a);
   // the tube a little squat (wider than tall), its radius uneven round the ring and across the tube
   const rt = crustTube(th, ph);
   return (len2(a, z * 1.18) - rt) * 0.78;
@@ -267,6 +267,7 @@ function paintSolids(ctx: Ctx): void {
 
 /** Where the green meets the trees (card units), and the light's place low behind them. */
 const HORIZON = CAM.proj([0, 60, 0])[1];
+/** The afterglow's x on the card (the sky's hot spot and the tree line's gold rims round it). */
 const SUN_X = 150;
 /** The far tree line's top: rounded crowns, and the church tower with its spire at the right. */
 function treeTop(x: number): number {
@@ -300,7 +301,7 @@ function duskPx(x: number, y: number, o: Float32Array): void {
     // a lit window in the tower
     if (Math.abs(x - 446) < 3 && y > HORIZON - 52 && y < HORIZON - 42) c = hx('#c88a40');
   }
-  if (y >= HORIZON + 2 || (y > HORIZON - 1 && y > tt)) {
+  if (y > HORIZON - 1) {
     // the village green: its depth from the ray, darker and hazier far off; mown stripes across it; blade tips catching the glow
     const d = CAM.ray(x, y);
     const eye = CAM.eye;

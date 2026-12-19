@@ -170,7 +170,8 @@ const CHAINS: Chain[] = (() => {
   return out;
 })();
 
-/** Which chains a ray through this pixel may meet (a bit a chain), set per pixel before it's marched. */
+/** Which chains a ray through this pixel may meet (a bit a chain): set at the top of each `sample`, before its march
+ *  (sdf and partAt run synchronously inside it, so it never leaks between pixels). */
 let want = 0;
 
 function linkD(L: Link, p: V3): number {
@@ -199,7 +200,11 @@ function chainD(C: Chain, p: V3): number {
   for (let k = 0; k < ls.length; k++) {
     const L = ls[k];
     const dz = p[2] - L.c[2];
-    if (dz > 0.19 || dz < -0.19) continue;
+    // a link this far off in height: its height gap less its reach (LE + LR + LW) is a true lower bound
+    if (dz > 0.19 || dz < -0.19) {
+      m = Math.min(m, Math.abs(dz) - (LE + LR + LW));
+      continue;
+    }
     m = Math.min(m, linkD(L, p));
   }
   return m;
@@ -235,7 +240,8 @@ function bandD(r: number, z: number): number {
 function trayD(p: V3, r: number): number {
   const rim = len2(r - TRAY_R, p[2] - TRAY_Z) - 0.026;
   const ring = len2(r - TRAY_R2, p[2] - TRAY_Z2) - 0.02;
-  // the wires: sixteen slanting from the rim down to the bottom ring
+  // the wires: sixteen slanting from the rim down to the bottom ring, only the nearest measured (not a strict bound at a
+  // cell's edge, but the wires are 0.016 thin and the march's small steps there never skip one)
   const ang = Math.atan2(p[1], p[0]);
   const cell = Math.round((ang / (Math.PI * 2)) * 16);
   const a0 = (cell / 16) * Math.PI * 2;
