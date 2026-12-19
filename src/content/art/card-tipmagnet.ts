@@ -314,6 +314,8 @@ function sky(x: number, y: number): RGB {
     // the side banks stay to their sides, clear of the jar
     if (i === 1 && x > 250 + 20 * Math.sin(y * 0.1)) continue;
     if (i === 2 && x < 400 + 20 * Math.sin(y * 0.1)) continue;
+    // past the band its edges can reach (fbm in 0–1: the top at least top - 1.12 amp - 5, the bottom at most bot + 13)
+    if (y < B.top - 1.12 * B.amp - 7 || y > B.bot + 15) continue;
     const [t, b] = bankEdges(x, B.top, B.bot, B.amp, B.seed);
     if (y < t - 1.5 || y > b + 1.5) continue;
     // a crisp inked edge round the bank
