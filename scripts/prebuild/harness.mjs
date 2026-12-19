@@ -20,10 +20,18 @@ const portFree = (port) =>
 
 /** A port range from the environment (FEETZA_VITE_PORTS=5800-5899, FEETZA_CDP_PORTS=9850-9950: two checkouts at once
  * keep apart), else the machine's default. */
-export const envRange = (k, lo, hi) => { const m = /^(\d+)-(\d+)$/.exec(process.env[k] ?? ''); return m ? [Number(m[1]), Number(m[2])] : [lo, hi]; };
+export const envRange = (k, lo, hi) => {
+  const v = process.env[k];
+  if (!v) return [lo, hi];
+  const m = /^(\d+)-(\d+)$/.exec(v);
+  if (m && Number(m[1]) <= Number(m[2])) return [Number(m[1]), Number(m[2])];
+  console.warn(`${k}=${v} isn't a range lo-hi: using ${lo}-${hi}`);
+  return [lo, hi];
+};
 /** A free port: `want` if given, else one picked at random in lo–hi (never 9444 or 5288, which are in use), else
  * any. */
-export async function freePort(want, lo = envRange('FEETZA_CDP_PORTS', 9400, 9800)[0], hi = envRange('FEETZA_CDP_PORTS', 9400, 9800)[1]) {
+export async function freePort(want, ...range) {
+  const [lo, hi] = range.length ? range : envRange('FEETZA_CDP_PORTS', 9400, 9800);
   if (want) {
     if (!(await portFree(want))) throw new Error(`port ${want} is in use`);
     return want;

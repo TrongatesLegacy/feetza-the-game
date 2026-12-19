@@ -144,10 +144,17 @@ const runCapMs = Number(arg('run-cap', 60)) * 1000;
 const stopAt = deadline(budget);
 let stopped = 0;
 
-/** A free port in [lo, hi] (the machine's ranges for the sim's Vite and Chrome; never one in `skip`), or any free one. */
 /** A port range from the environment (FEETZA_VITE_PORTS=5800-5899, FEETZA_CDP_PORTS=9850-9950: two checkouts at once
  * keep apart), else the machine's default. */
-const envRange = (k, lo, hi) => { const m = /^(\d+)-(\d+)$/.exec(process.env[k] ?? ''); return m ? [Number(m[1]), Number(m[2])] : [lo, hi]; };
+const envRange = (k, lo, hi) => {
+  const v = process.env[k];
+  if (!v) return [lo, hi];
+  const m = /^(\d+)-(\d+)$/.exec(v);
+  if (m && Number(m[1]) <= Number(m[2])) return [Number(m[1]), Number(m[2])];
+  console.warn(`${k}=${v} isn't a range lo-hi: using ${lo}-${hi}`);
+  return [lo, hi];
+};
+/** A free port in [lo, hi] (the machine's ranges for the sim's Vite and Chrome; never one in `skip`), or any free one. */
 const freePort = async (lo, hi, skip = []) => {
   const tryPort = (port) =>
     new Promise((res) => {

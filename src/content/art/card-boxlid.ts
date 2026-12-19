@@ -113,8 +113,10 @@ function pizzaD(p: V3): number {
   return Math.min(disc, crust);
 }
 
-/** The parts: 1 the base, 2 the pizza's top, 3 its crust, 4 the lid, 5 the flap. */
-function partAt(p: V3): [number, number] {
+/** The parts: 1 the base, 2 the pizza's top, 3 its crust, 4 the lid, 5 the flap. partAt writes the nearest's distance
+ *  and id into D (no array a march step). */
+const D = [0, 0];
+function partAt(p: V3): void {
   const b = baseD(p);
   const l = lidD(p);
   let d = b;
@@ -131,9 +133,13 @@ function partAt(p: V3): [number, number] {
       id = 2;
     }
   }
-  return [d, id];
+  D[0] = d;
+  D[1] = id;
 }
-const sdf = (p: V3): number => partAt(p)[0];
+const sdf = (p: V3): number => {
+  partAt(p);
+  return D[0];
+};
 
 /** A part's normal, from its own distance (four samples). */
 function partNormal(f: (p: V3) => number, p: V3, e = 0.0015): V3 {
@@ -327,7 +333,8 @@ function boxSample(x: number, y: number): Sample | null {
   const t = march(sdf, EYE, rd, 4.4, 9.2, 0.0012, 90);
   if (t < 0) return null;
   const p: V3 = [EYE[0] + rd[0] * t, EYE[1] + rd[1] * t, EYE[2] + rd[2] * t];
-  const id = partAt(p)[1];
+  partAt(p);
+  const id = D[1];
   return { id, c: shadeBox(id, p, rd) };
 }
 
@@ -400,7 +407,8 @@ function roofPx(x: number, y: number, rd: V3): RGB | null {
     const tm = march(sdf, p, rdir, 0.002, 3.4, 0.002, 50);
     if (tm > 0) {
       const q: V3 = [p[0] + rdir[0] * tm, p[1] + rdir[1] * tm, p[2] + rdir[2] * tm];
-      const id = partAt(q)[1];
+      partAt(q);
+      const id = D[1];
       const m = shadeBox(id, q, rdir);
       const k = 0.72 * (1 - smooth(0.1, 1.2, tm));
       c = lerp3(c, mul3(m, 0.8), k);
