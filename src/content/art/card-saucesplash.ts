@@ -113,7 +113,7 @@ for (const side of [-1, 1]) {
   const to = SIDES[side < 0 ? 0 : 1];
   for (let j = 0; j < 3; j++) {
     const t = (j + 0.6) / 3.2;
-    const x = side * (1.25 + (Math.abs(to.c[0]) - 1.25) * t);
+    const x = side * (1.25 + (Math.abs(to.c[0]) - 1.6) * t);
     const y = 0.1 + (to.c[1] - 0.1) * t;
     const z = HC + 0.45 + 0.2 * Math.sin(t * Math.PI) - (0.45 - 0.12) * t * t;
     // its way: out and, past the top of its arc, down
@@ -357,7 +357,7 @@ function shadeCan(k: Can, p: V3, n: V3, d: V3): Sample {
     if (hero && z > k.h - 0.06 && len2(x, y) < k.r - 0.04) c = hx('#3a0604');
   }
   // the cans a little below the splash in value (the splash the brightest read), the ones beside it dimmer still
-  c = mul3(c, hero ? 0.9 : 0.86);
+  c = mul3(c, hero ? 0.9 : 0.92);
   return { id, c };
 }
 
