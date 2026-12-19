@@ -329,7 +329,7 @@ function shadeGlaze(p: V3, rd: V3): Sample {
   // the cracks over its near side and its top: a glowing gold core (its own part, so it's inked), a hot rim on the glaze
   // the cracks: a white-hot core, gold to their edges (their own part, so they're inked), the glaze chipped along them
   const ck = y < 0.35 ? crackK(x, z) : 99;
-  if (ck < 1) return { id: 7, c: mul3(lerp3(hx('#fffae8'), hx('#ff9a24'), smooth(0.25, 0.95, ck)), 1.25) };
+  if (ck < 1) return { id: 7, c: mul3(lerp3(hx('#fffae8'), hx('#ff9a24'), smooth(0.45, 1, ck)), 1.25) };
   if (ck < 2.2 && fbm(x * 13 + 3, z * 13, 2) > 0.6 - 0.12 * smooth(2.2, 1, ck)) {
     // a chip flaked off the glaze: the white bisque under it, lit gold
     return { id: 8, c: add3(mul3(hx('#efe4d4'), 0.45 + goldOn(p, n, 0.62) * 0.5), GOLD, 0.35) };
@@ -348,7 +348,7 @@ function shadeGlaze(p: V3, rd: V3): Sample {
   const g = goldOn(p, n, 0.62);
   // the cool shade and the moon on its far side; the gold from inside landing on the near side round the split
   let c = mul3(alb, 0.18 + 0.85 * moon);
-  c = add3(c, hx('#2a3490'), 0.42 * (1 - moon));
+  c = add3(c, hx('#2a3490'), 0.5 * (1 - moon));
   // its belly and underside deeper, the shelf's gold bounced up into them
   c = mul3(c, 0.6 + 0.4 * smooth(-0.8, 0.2, n[2]));
   c = add3(c, [alb[0] * GOLD[0] / 255, alb[1] * GOLD[1] / 255, alb[2] * GOLD[2] / 255], smooth(0, -0.7, n[2]) * Math.min(0.8, goldOn([p[0], p[1], 0], [0, 0, 1]) * 0.9));

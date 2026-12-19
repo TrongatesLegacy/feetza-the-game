@@ -468,9 +468,9 @@ function shadePizza(id: number, p: V3, rd: V3): Sample {
       continue;
     }
     rid = 14;
-    if (k > 0.93) {
+    if (k > 0.88) {
       // the ember seam on its edge, still glowing
-      c = lerp3(hx('#ff5a10'), hx('#ffc860'), smooth(1.04, 0.97, k) * smooth(0.93, 0.97, k));
+      c = lerp3(hx('#ff5a10'), hx('#ffd070'), smooth(1.04, 0.96, k) * smooth(0.88, 0.94, k));
     } else if (k > 0.52) {
       // the char: black, crazed
       c = lerp3(hx('#0c0604'), hx('#24100a'), fbm(p[0] * 40, p[1] * 40, 2));
@@ -622,7 +622,7 @@ function tuft(x: number, z: number): { alb: RGB; n: V3; ao: number } {
 /** The light on the room's surfaces: the heat (it falls off over the room), the green fill, a cool sheen. */
 function roomLit(alb: RGB, p: V3, n: V3, ao: number, gloss: number, rd: V3, hk = 3.4): RGB {
   const h = heatOn(p, n);
-  let c: RGB = [alb[0] * (h[0] * hk + 0.5 * ao) + 2, alb[1] * (h[1] * hk + 0.5 * ao) + 3, alb[2] * (h[2] * hk + 0.5 * ao) + 3];
+  let c: RGB = [alb[0] * (h[0] * hk + 0.68 * ao) + 3, alb[1] * (h[1] * hk + 0.68 * ao) + 5, alb[2] * (h[2] * hk + 0.68 * ao) + 5];
   const rf = reflect(rd, n);
   const toM = toMouth(p);
   c = add3(c, hx('#ff8a40'), smooth(0.9, 0.99, dot(rf, toM)) * gloss * Math.min(1.2, h[0] * 2.5) * ao);
@@ -759,7 +759,7 @@ export const GRINDER_CARD: CardSceneSpec = {
       draw: (ctx) => {
         // the pool where the corns land, and their own glow in the rings
         L.pool(ctx, MOUTH_S[0] + 10, RING_S[0][1] + 4, 90, 26, 0.35);
-        for (const [x, y] of RING_S) glowAt(ctx, x, y - 3, 16, '#ff7a20', 0.45);
+        for (const [x, y] of RING_S) glowAt(ctx, x, y - 3, 20, '#ff7a20', 0.55);
         trails(ctx);
         // the heat's bloom at the mouth: an orange haze and a white-hot heart
         glowAt(ctx, MOUTH_S[0], MOUTH_S[1] + 4, 48, '#ff6a1c', 0.3);
