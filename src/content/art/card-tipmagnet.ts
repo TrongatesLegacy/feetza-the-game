@@ -215,7 +215,7 @@ function shade(id: number, p: V3, rd: V3): RGB {
     let alb = hx('#c89a40');
     if (side) alb = mul3(alb, 0.75 + 0.35 * Math.abs(Math.sin(th * 46)));
     let c = mul3(alb, 0.25);
-    c = add3(c, [(alb[0] * 255) / 255, (alb[1] * 220) / 255, (alb[2] * 150) / 255], Math.max(0, dot(n, ld)) * li * 1.6);
+    c = add3(c, [alb[0], (alb[1] * 220) / 255, (alb[2] * 150) / 255], Math.max(0, dot(n, ld)) * li * 1.6);
     c = add3(c, [(alb[0] * 90) / 255, (alb[1] * 80) / 255, (alb[2] * 150) / 255], 0.4 * Math.max(0, dot(n, NIGHT)));
     const hv = norm([ld[0] - rd[0], ld[1] - rd[1], ld[2] - rd[2]]);
     c = add3(c, hx('#fff4d0'), Math.pow(Math.max(0, dot(n, hv)), 30) * li * 2);
@@ -227,7 +227,7 @@ function shade(id: number, p: V3, rd: V3): RGB {
     const t = sat((p[2] - ROD.z0) / (ROD.z1 - ROD.z0));
     const alb = hx('#d07a40');
     let c = mul3(alb, 0.3);
-    c = add3(c, [(alb[0] * 255) / 255, (alb[1] * 200) / 255, (alb[2] * 140) / 255], (0.5 + 0.5 * Math.max(0, n[0] * 0.4 + 0.6)) * li * 1.2);
+    c = add3(c, [alb[0], (alb[1] * 200) / 255, (alb[2] * 140) / 255], (0.5 + 0.5 * Math.max(0, n[0] * 0.4 + 0.6)) * li * 1.2);
     c = add3(c, hx('#b098e8'), smooth(0.5, 0.95, fr) * 0.5 * Math.max(0, -n[0] + 0.3));
     c = lerp3(c, hx('#fff6d8'), smooth(0.55, 0.95, t));
     // a hard specular line down its lit side
@@ -342,8 +342,8 @@ function sky(x: number, y: number): RGB {
   // slanting rain: crisp thin streaks
   const rx = x + y * 0.35;
   const k = Math.floor(rx / 7);
-  const ry = (y + hash(k, 5) * 300) % 40;
-  if (Math.abs(rx - (k + 0.5) * 7) < 0.55 && ry < 12 && hash(k, Math.floor((y + hash(k, 5) * 300) / 40)) > 0.55) c = add3(c, hx('#8a80c0'), 0.35);
+  const ph = y + hash(k, 5) * 300;
+  if (Math.abs(rx - (k + 0.5) * 7) < 0.55 && ph % 40 < 12 && hash(k, Math.floor(ph / 40)) > 0.55) c = add3(c, hx('#8a80c0'), 0.35);
   return c;
 }
 
@@ -361,7 +361,7 @@ function skyline(x: number, y: number): RGB | null {
   const inW = wx > 0.1 && wx < 0.9 && (x % 6) > 1.6 && ((y - top) % 8) > 3;
   if (inW && hash(wi + k * 7, wj) > 0.72) c = lerp3(hx('#ffc060'), hx('#ff9040'), hash(wi, wj + k));
   else if (inW) c = mul3(c, 1.25);
-  // the strike's gold catching the near edges of the roofs
+  // a cool violet rim along the roofs' tops, against the storm
   if (y - top < 2) c = add3(c, hx('#9a6aa8'), 0.5);
   return c;
 }
@@ -422,7 +422,7 @@ function balloonPx(x: number, y: number, o: Float32Array): void {
   const n: V3 = [u / w, v, nz];
   // red rubber: lit gold from the strike below right, the night's violet above left, a hard window highlight
   let c = mul3(hx('#d8301e'), 0.35);
-  c = add3(c, [216 * 1.0, 80 * 0.8, 40 * 0.4], Math.max(0, n[0] * 0.55 + n[1] * 0.6 + nz * 0.3) * 0.9);
+  c = add3(c, [216, 64, 16], Math.max(0, n[0] * 0.55 + n[1] * 0.6 + nz * 0.3) * 0.9);
   c = add3(c, hx('#7a5ab0'), Math.max(0, -n[0] * 0.5 - n[1] * 0.6) * 0.45);
   c = add3(c, hx('#ffc060'), smooth(0.5, 1, r) * Math.max(0, n[0] * 0.6 + n[1]) * 1.3);
   if (len2(u + 0.38, (v + 0.42) * 0.8) < 0.18) c = lerp3(c, hx('#fff4f0'), 0.85);

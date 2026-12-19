@@ -12,7 +12,8 @@
 // with reflector posts; the road (textured asphalt, tar seams, the white lane dashes, cat's eyes); the near verge's
 // grass. Traced pixel by pixel with march.ts as solids and inked: the burger (a glossy sesame bun, a seared patty, gold
 // cheese melting down over it in drips, a pizza with its crust and pepperoni between the patty and the top bun).
-// Then: the speed camera on its pole and its flash, crisp speed lines and steam streaming back off the burger.
+// Behind the burger: crisp speed lines and steam streaming back off it; in front, the speed camera on its pole and its
+// flash.
 //
 // Scale: the burger about three fifths of the clear band's height, in its middle band.
 
@@ -38,8 +39,8 @@ const len2 = (a: number, b: number): number => Math.sqrt(a * a + b * b);
 const CAM = camera({ cx: 244, cy: 156, k: 700, pitch: 0.08, dist: 7 });
 const EYE = CAM.eye;
 
-/** The road's level under the burger, and its near and far edges (y). */
-const ROAD = { z: -1.0, y0: -2.2, y1: 4.6 };
+/** The road's level under the burger, and its far edge (y). */
+const ROAD = { z: -1.0, y1: 4.6 };
 /** The flash: where it fires (world), and on the card. */
 const FLASH: V3 = [1.4, -1.4, 0.6];
 const FLASH_S = CAM.proj(FLASH);
@@ -126,9 +127,8 @@ function nearest(p: V3): void {
     const k = z - TOP.z0;
     const dome = len2(r / BUN, Math.max(k, 0) / TOP.h) * Math.min(BUN, TOP.h) - Math.min(BUN, TOP.h);
     const db = Math.max(dome, -k);
-    const dbr = Math.max(db, -(k + 0.0)) ;
-    if (dbr < d) {
-      d = dbr;
+    if (db < d) {
+      d = db;
       who = 5;
     }
   }
@@ -175,7 +175,7 @@ function light(alb: RGB, p: V3, n: V3, rd: V3, spec: number, rough: number): RGB
   const gz = CHEESE_W[2] - p[2];
   const gl = Math.sqrt(gx * gx + gy * gy + gz * gz);
   const gd = Math.max(0, (n[0] * gx + n[1] * gy + n[2] * gz) / gl);
-  c = add3(c, [(alb[0] * 255) / 255, (alb[1] * 170) / 255, (alb[2] * 60) / 255], (gd * 1.6) / (1 + gl * gl * 2.5));
+  c = add3(c, [alb[0], (alb[1] * 170) / 255, (alb[2] * 60) / 255], (gd * 1.6) / (1 + gl * gl * 2.5));
   // the road's warm bounce (the cheese's glow on the asphalt) up into undersides
   c = add3(c, [(alb[0] * 200) / 255, (alb[1] * 120) / 255, (alb[2] * 60) / 255], Math.max(0, -n[2]) * 0.35);
   const fr = 1 - Math.abs(dot(n, rd));
@@ -416,15 +416,15 @@ function backPx(x: number, y: number, o: Float32Array): void {
 // ——— the devices ———
 
 /** Crisp lines: a dark stroke under a light one. */
-function crisp(ctx: Ctx, path: () => void, col: string, w: number, a = 1): void {
+function crisp(ctx: Ctx, path: () => void, col: string, w: number): void {
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   path();
-  ctx.strokeStyle = rgba(INK, 0.85 * a);
+  ctx.strokeStyle = rgba(INK, 0.85);
   ctx.lineWidth = w + 2.4;
   ctx.stroke();
-  ctx.strokeStyle = rgba(col, a);
+  ctx.strokeStyle = col;
   ctx.lineWidth = w;
   ctx.stroke();
   ctx.restore();
@@ -513,7 +513,7 @@ function speedCam(ctx: Ctx): void {
   ctx.stroke();
   ctx.fillStyle = 'rgba(200,215,255,0.5)';
   ctx.fillRect(fx + 13.5, fy + 12, 2, H - fy);
-  // the box: yellow, its front panel, a hood over the lens
+  // the box: yellow, shaded across, with its chequer band and the dark lens housing at its left
   ctx.beginPath();
   ctx.roundRect(fx - 8, fy - 24, 42, 40, 4);
   const g = ctx.createLinearGradient(fx - 8, 0, fx + 34, 0);
