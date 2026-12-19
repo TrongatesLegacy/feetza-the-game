@@ -182,10 +182,14 @@ function forkD(f: Fork, p: V3): number {
 const BREAD_T = 0.78;
 /** Each bread's middle (the cheese coats them). */
 const BREAD_COATS: V3[] = FORKS.filter((f) => f.bread).map((f) => addV(f.a, f.d, BREAD_T));
-function breadD(f: Fork, p: V3): number {
-  const c = addV(f.a, f.d, BREAD_T);
-  const q = [Math.abs(p[0] - c[0]) - 0.13, Math.abs(p[1] - c[1]) - 0.13, Math.abs(p[2] - c[2]) - 0.13];
-  return len3(Math.max(q[0], 0), Math.max(q[1], 0), Math.max(q[2], 0)) + Math.min(Math.max(q[0], q[1], q[2]), 0) - 0.03;
+/** Each fork's bread's middle (by the fork's index; held once, not made per step). */
+const BREAD_C: V3[] = FORKS.map((f) => addV(f.a, f.d, BREAD_T));
+function breadD(i: number, p: V3): number {
+  const c = BREAD_C[i];
+  const qx = Math.abs(p[0] - c[0]) - 0.13;
+  const qy = Math.abs(p[1] - c[1]) - 0.13;
+  const qz = Math.abs(p[2] - c[2]) - 0.13;
+  return len3(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - 0.03;
 }
 
 // ——— the cheese ———
@@ -340,6 +344,8 @@ function cheeseD(p: V3): number {
   for (const [c, rr] of DROPS) m = Math.min(m, len3(p[0] - c[0], p[1] - c[1], (p[2] - c[2]) * 0.8) - rr);
   // a glossy coat of cheese over each fork's bread, a drop hanging off its front
   for (const c of BREAD_COATS) {
+    // (the coat and its drop lie within 0.35 of the bread's middle)
+    if (len3(p[0] - c[0], p[1] - c[1], p[2] - c[2]) - 0.35 > m + 0.05) continue;
     const qx = Math.abs(p[0] - c[0]) - 0.12;
     const qy = Math.abs(p[1] - c[1]) - 0.12;
     const qz = Math.abs(p[2] - c[2] - 0.12) - 0.03;
@@ -407,7 +413,7 @@ function sdf(p: V3): number {
     if (!wantFork[i]) continue;
     const f = FORKS[i];
     m = Math.min(m, forkD(f, p));
-    if (f.bread) m = Math.min(m, breadD(f, p));
+    if (f.bread) m = Math.min(m, breadD(i, p));
   }
   if (wantCheese && p[2] > 0.3) m = Math.min(m, cheeseD(p));
   return m;
@@ -433,7 +439,7 @@ function partAt(p: V3): number {
   t(bellD(p), 16);
   FORKS.forEach((f, i) => {
     t(forkD(f, p), 8 + i);
-    if (f.bread) t(breadD(f, p), 12 + i);
+    if (f.bread) t(breadD(i, p), 12 + i);
   });
   return id;
 }
@@ -562,9 +568,12 @@ function shadeFork(f: Fork, p: V3, n: V3, d: V3): RGB {
 
 function shadeBread(f: Fork, p: V3, n: V3): RGB {
   // a cube of crusty bread: a golden-brown crust on its edges and back, its torn crumb on the faces, pocked with holes
-  const c0 = addV(f.a, f.d, BREAD_T);
-  const q = [Math.abs(p[0] - c0[0]), Math.abs(p[1] - c0[1]), Math.abs(p[2] - c0[2])].sort((a, b) => b - a);
-  const edge = q[1] > 0.1;
+  const c0 = BREAD_C[FORKS.indexOf(f)];
+  const ax = Math.abs(p[0] - c0[0]);
+  const ay = Math.abs(p[1] - c0[1]);
+  const az = Math.abs(p[2] - c0[2]);
+  // on an edge: the second-largest offset near the cube's half-size too
+  const edge = ax + ay + az - Math.max(ax, ay, az) - Math.min(ax, ay, az) > 0.1;
   const hole = fbm(p[0] * 40 + p[2] * 7, p[2] * 40 + p[1] * 40, 2) > 0.66;
   let alb: RGB = edge ? hx('#8a4a18') : lerp3(hx('#d89a48'), hx('#a8642a'), fbm(p[0] * 20, p[2] * 20 + p[1] * 20, 2));
   if (!edge && hole) alb = hx('#5a3010');
@@ -688,10 +697,10 @@ function chaletPx(x: number, y: number, o: Float32Array): void {
     const inside = x > wx0 && x < wx1 && y > wy0 && y < wy1;
     if (!inside) c = lerp3(hx('#2a1a10'), hx('#4a2c18'), smooth(wy1 + 8, wy0 - 8, y));
     else {
-      c = lerp3(hx('#1a3a6a'), hx('#0a1a3a'), smooth(wy0, wy1, y));
+      c = lerp3(hx('#14305a'), hx('#081530'), smooth(wy0, wy1, y));
       // a snowy slope outside and a far pine
       const hill = wy1 - 18 - 8 * Math.sin((x - wx0) * 0.03);
-      if (y > hill) c = lerp3(hx('#9ab8e0'), hx('#5a7aa8'), smooth(hill, wy1, y));
+      if (y > hill) c = lerp3(hx('#7a98c0'), hx('#46628c'), smooth(hill, wy1, y));
       const tx = x - 135;
       if (Math.abs(tx) < (y - (hill - 46)) * 0.35 && y < hill + 2 && y > hill - 46) c = hx('#0e1e30');
       // snow falling: round flakes, a few to each cell
@@ -700,7 +709,7 @@ function chaletPx(x: number, y: number, o: Float32Array): void {
       if (hash(gx, gy) > 0.55) {
         const fx = gx * 9 + 2 + 5 * hash(gx, gy + 7);
         const fy = gy * 9 + 2 + 5 * hash(gx + 3, gy);
-        c = add3(c, hx('#e8f2ff'), 0.85 * smooth(1.6, 0.6, len2(x - fx, y - fy)));
+        c = add3(c, hx('#e8f2ff'), 0.6 * smooth(1.6, 0.6, len2(x - fx, y - fy)));
       }
       // the mullions
       if (Math.abs(x - (wx0 + wx1) / 2) < 3 || Math.abs(y - (wy0 + wy1) / 2) < 3) c = hx('#2a1a10');
