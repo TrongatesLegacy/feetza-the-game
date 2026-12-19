@@ -245,11 +245,13 @@ function leafCell(x: number, y: number, s: number, seed: number): [number, numbe
       const h2 = hash(cx * 7 - seed, cy * 11 + seed);
       const ox = (cx + 0.2 + 0.6 * h1) * s;
       const oy = (cy + 0.2 + 0.6 * h2) * s;
+      const dx = x - ox;
+      const dy = y - oy;
+      // a leaf lies inside the circle of its half-length: skip the trig for any it can't reach
+      if (dx * dx + dy * dy >= (s * 0.62) ** 2) continue;
       const ang = -0.9 + 1.8 * hash(cx + seed * 13, cy);
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
-      const dx = x - ox;
-      const dy = y - oy;
       const a = (dx * ca + dy * sa) / (s * 0.62);
       const b = (-dx * sa + dy * ca) / (s * 0.3);
       // a pointed oval: narrower towards its tips
@@ -487,14 +489,15 @@ function shadePizza(p: V3, n: V3, burn = true): RGB {
     const ch = fbm(x * 2.6 + 5, y * 2.6, 4);
     alb = ch > 0.42 ? lerp3(hx('#fff0c0'), hx('#f6d070'), fbm(x * 8, y * 8, 2)) : lerp3(hx('#c0281a'), hx('#e04a20'), fbm(x * 6, y * 6, 2));
     if (ch > 0.42 && ch < 0.46) alb = lerp3(alb, hx('#e88a30'), 0.6);
-    const bl = fbm(x * 12, y * 12, 2);
+    // (the lens's small, darkened view skips the fine blisters and the pepperoni's grain)
+    const bl = burn && ch > 0.5 ? fbm(x * 12, y * 12, 2) : 0;
     if (ch > 0.5 && bl > 0.7) alb = lerp3(alb, hx('#d89038'), smooth(0.7, 0.78, bl));
     for (const [px, py, pr] of PEPS) {
       const dd = len2(x - px, y - py);
       if (dd < pr) {
         const cup = dd / pr;
         alb = lerp3(hx('#b0281c'), hx('#6a100c'), smooth(0.55, 1, cup));
-        if (fbm(x * 25, y * 25, 2) > 0.62) alb = mul3(alb, 0.75);
+        if (burn && fbm(x * 25, y * 25, 2) > 0.62) alb = mul3(alb, 0.75);
         if (cup > 0.9) alb = hx('#3a0806');
         // the cupped rim catches the sky
         if (cup > 0.72 && cup < 0.88 && y - py > 0) alb = add3(alb, hx('#ff8060'), 0.25);
