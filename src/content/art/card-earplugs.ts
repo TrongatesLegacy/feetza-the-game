@@ -156,11 +156,11 @@ function toesD(p: V3): number {
 const PLUGS: [V3, V3][] = [
   [
     [OX - 0.52, -0.16, 1.8],
-    [OX - 0.78, -0.24, 1.84],
+    [OX - 0.84, -0.26, 1.84],
   ],
   [
     [OX + 0.52, -0.16, 1.8],
-    [OX + 0.78, -0.24, 1.84],
+    [OX + 0.84, -0.26, 1.84],
   ],
 ];
 function plugD(p: V3): number {
@@ -168,7 +168,7 @@ function plugD(p: V3): number {
   for (const [a, b] of PLUGS) {
     const [d, t] = seg(p, a, b);
     // narrow where it goes into the ear, swelling to its outer end, which is cut flat with a softened edge
-    const r = 0.085 + 0.05 * t;
+    const r = 0.1 + 0.06 * t;
     const ab: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const L = Math.sqrt(dot(ab, ab));
     const along = ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1] + (p[2] - a[2]) * ab[2]) / L;
@@ -475,7 +475,7 @@ function shadePlug(p: V3, n: V3, d: V3, sx: number, sy: number): RGB {
   if (endFace) alb = lerp3(alb, hx('#ffb050'), 0.35);
   const [m] = moonOn(sx, sy, n, 0.3);
   // its own colour carries in the dark (foam glows orange against the navy), darker underneath
-  let c: RGB = mul3(alb, (0.5 + 0.35 * smooth(-0.3, 1, dot(n, FILL_D))) * (1 - 0.35 * smooth(0, -0.8, n[2])));
+  let c: RGB = mul3(alb, (0.68 + 0.35 * smooth(-0.3, 1, dot(n, FILL_D))) * (1 - 0.35 * smooth(0, -0.8, n[2])));
   c = add3(c, alb, 0.75 * m);
   const r = reflect(d, n);
   // a soft sheen band along its top and a hot point where the moon catches it
