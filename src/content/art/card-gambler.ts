@@ -703,8 +703,11 @@ export const GAMBLER_CARD: CardSceneSpec = {
       id: 'solids',
       draw: (ctx) => {
         buildGlyphs();
-        traceSolid(ctx, BOX, 2, sample, (a, b) => (a === 0 || b === 0 ? 3 : a >= 20 && b >= 20 ? 1.4 : (a >= 11 && a < 16) || (b >= 11 && b < 16) ? 1 : (a >= 6 && a < 11) !== (b >= 6 && b < 11) && (a - 1) % 5 === (b - 1) % 5 ? 1.2 : 2), hex(INK), 60);
-        glyphMask = null;
+        try {
+          traceSolid(ctx, BOX, 2, sample, (a, b) => (a === 0 || b === 0 ? 3 : a >= 20 && b >= 20 ? 1.4 : (a >= 11 && a < 16) || (b >= 11 && b < 16) ? 1 : (a >= 6 && a < 11) !== (b >= 6 && b < 11) && (a - 1) % 5 === (b - 1) % 5 ? 1.2 : 2), hex(INK), 60);
+        } finally {
+          glyphMask = null;
+        }
       },
     },
     {

@@ -55,6 +55,7 @@ const dirLocal = (n: V3): V3 => [n[0] * TC + n[1] * TS, -n[0] * TS + n[1] * TC, 
 /** The dome on top and its finial. */
 const DOME = { z: CB.z + CB.hz, rx: 0.54, ry: 0.34, rz: 0.26 };
 const FIN: V3 = [0, CB.y, DOME.z + DOME.rz + 0.05];
+const FIN_FOOT: V3 = [FIN[0], FIN[1], DOME.z + DOME.rz - 0.04];
 /** The pedestal and its plinth. */
 const PED = { hx: 0.36, hy: 0.24, z0: 0.1, z1: CB.z - CB.hz };
 const PLINTH = { hx: 0.5, hy: 0.36, h: 0.1 };
@@ -70,6 +71,15 @@ const WR = 0.2;
 const WT = 0.032;
 const GRIP_A = 0.65;
 const GRIP: V3 = [WH[0] + WR * Math.cos(GRIP_A), WH[1], WH[2] + WR * Math.sin(GRIP_A)];
+/** The wheel's four spokes' ends on its rim, and the grip's stem and handle (held once: they run per march step). */
+const SPOKES: V3[] = [0, 1, 2, 3].map((i) => {
+  const a = (i / 4) * TAU + 0.3;
+  return [WH[0] + Math.cos(a) * WR, WH[1], WH[2] + Math.sin(a) * WR];
+});
+const SHAFT_END: V3 = [WH[0], FRONT_Y + 0.02, WH[2]];
+const GRIP_STEM: V3 = [GRIP[0], GRIP[1] - 0.06, GRIP[2]];
+const GRIP_A0: V3 = [GRIP[0], GRIP[1] - 0.07, GRIP[2]];
+const GRIP_A1: V3 = [GRIP[0], GRIP[1] - 0.24, GRIP[2]];
 
 // ——— the token and the gem ———
 
@@ -233,7 +243,7 @@ function partAt(p: V3): void {
   }
   // the dome and its finial
   const dd = Math.max(ellD(x, cy, z - DOME.z, DOME.rx, DOME.ry, DOME.rz), DOME.z - z);
-  const df = Math.min(len3(x - FIN[0], y - FIN[1], z - FIN[2]) - 0.06, seg(q, [FIN[0], FIN[1], DOME.z + DOME.rz - 0.04], FIN, 0.025));
+  const df = Math.min(len3(x - FIN[0], y - FIN[1], z - FIN[2]) - 0.06, seg(q, FIN_FOOT, FIN, 0.025));
   if (Math.min(dd, df) < d) {
     d = Math.min(dd, df);
     id = 2;
@@ -263,16 +273,13 @@ function partAt(p: V3): void {
   const wl = len2(wx, wz);
   if (wl < WR + 0.12 && Math.abs(wy) < 0.35) {
     let dw = len2(wl - WR, wy) - WT;
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * TAU + 0.3;
-      dw = Math.min(dw, seg(q, WH, [WH[0] + Math.cos(a) * WR, WH[1], WH[2] + Math.sin(a) * WR], 0.018));
-    }
-    dw = Math.min(dw, len3(wx, wy * 1.6, wz) - 0.055, seg(q, WH, [WH[0], FRONT_Y + 0.02, WH[2]], 0.03));
+    for (const e of SPOKES) dw = Math.min(dw, seg(q, WH, e, 0.018));
+    dw = Math.min(dw, len3(wx, wy * 1.6, wz) - 0.055, seg(q, WH, SHAFT_END, 0.03));
     if (dw < d) {
       d = dw;
       id = 6;
     }
-    const dgp = Math.min(seg(q, GRIP, [GRIP[0], GRIP[1] - 0.06, GRIP[2]], 0.016), seg(q, [GRIP[0], GRIP[1] - 0.07, GRIP[2]], [GRIP[0], GRIP[1] - 0.24, GRIP[2]], 0.035));
+    const dgp = Math.min(seg(q, GRIP, GRIP_STEM, 0.016), seg(q, GRIP_A0, GRIP_A1, 0.035));
     if (dgp < d) {
       d = dgp;
       id = 7;
@@ -335,6 +342,13 @@ function maskAt(m: Mask | null, u: number, v: number): number {
 
 // ——— shading ———
 
+/** The token's stamped slice's three pepperoni (across, up it). */
+const STAMP_PEPS: [number, number][] = [
+  [-0.22, -0.02],
+  [0.22, -0.05],
+  [0.0, -0.32],
+];
+
 /** The gem's light at p: its direction and strength (a small hot source). */
 function gemAt(p: V3): [V3, number] {
   const dx = GEM[0] - p[0];
@@ -382,6 +396,9 @@ function light(alb: RGB, p: V3, n: V3, rd: V3, spec: number, rough: number, meta
 
 function shade(id: number, p: V3, rd: V3): RGB {
   const n = normalAtP(p);
+  // the normal's offset samples overwrote the gem's facet and the token's coordinates: take them again at p
+  if (id === 11) gemD(p);
+  if (id === 10) tokenD(p);
   if (id === 11) {
     // the gem: ice blue from within, each facet its own shade, a white-hot heart; the table's sparkle
     const f = gemFacet;
@@ -409,11 +426,7 @@ function shade(id: number, p: V3, rd: V3): RGB {
       if (sv > -0.66 && sv < 0.32 && Math.abs(u) < w) {
         const edge = Math.min(w - Math.abs(u), sv + 0.66, 0.32 - sv);
         bump = sv > 0.18 ? 1 : edge < 0.06 ? -0.8 : 0.4;
-        for (const [cu, cv] of [
-          [-0.22, -0.02],
-          [0.22, -0.05],
-          [0.0, -0.32],
-        ]) {
+        for (const [cu, cv] of STAMP_PEPS) {
           const pd = len2(u - cu, sv - cv);
           if (pd < 0.12) bump = pd > 0.09 ? -0.8 : 1;
         }
@@ -789,9 +802,12 @@ export const LUCKYPENNY_CARD: CardSceneSpec = {
       draw: (ctx) => {
         plaqueMask = buildMask('PRESSED PENNY', 256, 40, 26);
         tokenMask = buildMask('LUCKY', 128, 40, 34);
-        traceSolid(ctx, BOX, 2, sample, (a, b) => (a === 0 || b === 0 ? 3 : a === 4 || b === 4 || a === 8 || b === 8 ? 1.4 : 2), hex(INK), 60);
-        plaqueMask = null;
-        tokenMask = null;
+        try {
+          traceSolid(ctx, BOX, 2, sample, (a, b) => (a === 0 || b === 0 ? 3 : a === 4 || b === 4 || a === 8 || b === 8 ? 1.4 : 2), hex(INK), 60);
+        } finally {
+          plaqueMask = null;
+          tokenMask = null;
+        }
       },
     },
     {
