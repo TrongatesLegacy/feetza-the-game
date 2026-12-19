@@ -10,8 +10,8 @@
 // the peel's handle; blue through the snow plinth under the blade. The counter-colour is the warm wood of the peel and
 // the pepperoni's crimson under the frost; the surround is the snowbank's blue-black.
 //
-// Far to near: the cave, per pixel (its dome carved in big scallops, its floor dug in scoops, the mouth's lip and the
-// bank round it, the snow glowing blue through near the mouth); then traced pixel by pixel with march.ts and inked: a
+// Far to near: the cave, per pixel (its dome carved in big scallops, its floor dug in scoops, the mouth's lip, the
+// shelf's front edge below it and the bank round it, the snow glowing blue through near the mouth); then traced pixel by pixel with march.ts and inked: a
 // stoneware crock on the floor at the left, the snow plinth, the peel (a wooden blade and its long handle out of the
 // mouth to the lower right) and the pizza on it (a puffed crust, cheese, five pepperoni), its frost a few big
 // hard-edged feathers over the crust and the cheese.
@@ -38,20 +38,21 @@ const len3 = (a: number, b: number, c: number): number => Math.sqrt(a * a + b * 
 const CAM = camera({ cx: 280, cy: 145, k: 760, pitch: 0.28, dist: 9 });
 const EYE = CAM.eye;
 
-// ——— the floor: packed snow sloping up away from us (so the pizza on it turns to us) ———
+// ——— the floor (packed snow, rising a little away from us) and the pizza's frame ———
 
+/** The floor's height under (x, y) and its normal. */
 const FSL = 0.08;
-/** The floor's height under (x, y) and its normal; the pizza's frame, tipped up towards us on a carved snow plinth:
- *  across (U), up its slope (V), out of its face (NF). */
 const FZ0 = -0.95;
 const floorZ = (y: number): number => FZ0 + y * FSL;
 const FN: V3 = norm([0, -FSL, 1]);
+/** The pizza's frame, tipped up towards us on a carved snow plinth: across (U), up its slope (V), out of its face
+ *  (NF). */
 const TILT = 0.45;
 const NF: V3 = norm([0, -TILT, 1]);
 const U: V3 = [1, 0, 0];
 const V: V3 = norm([0, 1, TILT]);
 
-// ——— the pizza and the peel, in the pizza's frame (u across, v up the slope, w out of the floor) ———
+// ——— the pizza and the peel, in the pizza's frame (u across, v up its slope, w out of its face) ———
 
 /** The pizza's centre (on the blade's top) and radius; the crust's ring and tube. */
 const C: V3 = [0, 0, 0];
@@ -91,11 +92,10 @@ function local(p: V3): void {
   PL[1] = x * V[0] + y * V[1] + z * V[2];
   PL[2] = x * NF[0] + y * NF[1] + z * NF[2];
 }
-/** The handle's ends (world). */
-const HA0: V3 = [C[0] + (U[0] * HD[0] + V[0] * HD[1]) * NECK1, C[1] + (U[1] * HD[0] + V[1] * HD[1]) * NECK1, 0];
-HA0[2] = C[2] + (U[2] * HD[0] + V[2] * HD[1]) * NECK1 - NF[2] * BL_T * 0.5;
-HA0[1] -= NF[1] * BL_T * 0.5;
-const HDW: V3 = norm([U[0] * HD[0] + V[0] * HD[1] + NF[0] * 0.28, U[1] * HD[0] + V[1] * HD[1] + NF[1] * 0.28, U[2] * HD[0] + V[2] * HD[1] + NF[2] * 0.28]);
+/** The handle's way in the blade's plane (world), its ends: from the neck's end, mid-blade, out and a little up. */
+const HDP: V3 = [U[0] * HD[0] + V[0] * HD[1], U[1] * HD[0] + V[1] * HD[1], U[2] * HD[0] + V[2] * HD[1]];
+const HA0: V3 = [0, 1, 2].map((i) => C[i] + HDP[i] * NECK1 - NF[i] * BL_T * 0.5) as V3;
+const HDW: V3 = norm([HDP[0] + NF[0] * 0.28, HDP[1] + NF[1] * 0.28, HDP[2] + NF[2] * 0.28]);
 const HA1: V3 = [HA0[0] + HDW[0] * HA_LEN, HA0[1] + HDW[1] * HA_LEN, HA0[2] + HDW[2] * HA_LEN];
 
 function pizzaD(u: number, v: number, w: number): number {
@@ -235,10 +235,10 @@ function frostAt(u: number, v: number): void {
 
 // ——— the scene ———
 // ids: 1 the crust, 2 the cheese, 3 a pepperoni, 4 frost on the pizza, 5 the blade, 6 the handle, 7 the snow
-// plinth, 9 the crock.
+// plinth, 9 the crock (8 unused). nearest() tells only 2 (the pizza), 5, 6, 7 and 9; shadePizza tells 1, 3 and 4.
 
 const D = [0, 0];
-/** The pizza's bounding sphere and the handle's. */
+/** The handle's middle (its bounding sphere's centre). */
 const HMID: V3 = [(HA0[0] + HA1[0]) / 2, (HA0[1] + HA1[1]) / 2, (HA0[2] + HA1[2]) / 2];
 function nearest(p: V3): void {
   let d = 1e9;
@@ -326,7 +326,7 @@ function handleShade(p: V3): number {
   const gy = p[1] + d1[1] * s - HA0[1] - d2[1] * t;
   const gz = p[2] + d1[2] * s - HA0[2] - d2[2] * t;
   const g = len3(gx, gy, gz);
-  // the penumbra widens with the distance from the handle (the light is big)
+  // the penumbra: a little wider the further the handle is from the light (the light is big)
   const far = (1 - s) * Math.sqrt(a);
   return 0.25 + 0.75 * smooth(HA_R * 0.6, HA_R + 0.12 * far, g);
 }
@@ -342,8 +342,8 @@ function iceCol(e: number): RGB {
 
 // ——— shading: the pizza glows from within ———
 
-/** The pizza's glow at a point (its local u, v, w and normal n): 1 at its heart, falling to its rim and to the
- *  crust's far side. */
+/** The pizza's glow at a point (its local u, v, its normal n, the ray rd): 1 at its heart, falling to its rim and to
+ *  the crust's far side. */
 function glowAt(u: number, v: number, n: V3, rd: V3): number {
   const r = len2(u, v) / R;
   const facing = dot(n, NF);
@@ -368,7 +368,7 @@ function shadePizza(p: V3, rd: V3): Sample {
   // the frost over it all: big feathers in hard crystals
   frostAt(u, v);
   if (FR[0] && w > 0.06) {
-    // a crystal: white at its middle, a hard blue edge on the side away from the heart
+    // a crystal: white at its middle, a hard blue edge on one side of each barb (the side turned from the lower right)
     const lit = FR[2] * (u * 0.3 + v * 0.5) < 0 ? 1 : 0.5;
     const e = sat(g * 1.0 + 0.12) * (0.72 + 0.28 * FR[1]) * lit + 0.06;
     return { id: 4, c: mul3(iceCol(e), 1.1) };
@@ -467,13 +467,13 @@ function shadePlinth(p: V3): Sample {
   return { id: 7, c };
 }
 
-/** Where along the handle a point is (0 at the blade). */
+/** The handle's length (for how far along it a point is: 0 at the blade, 1 at its end). */
 const HLEN = len3(HA1[0] - HA0[0], HA1[1] - HA0[1], HA1[2] - HA0[2]);
 function shadeHandle(p: V3, rd: V3): Sample {
   const n = normalAt((x) => capsule(x, HA0, HA1, HA_R), p, 0.002);
   const along = ((p[0] - HA0[0]) * HDW[0] + (p[1] - HA0[1]) * HDW[1] + (p[2] - HA0[2]) * HDW[2]) / HLEN;
   const lt = moonLight(p, n, 0.15) * 9;
-  // turned ash: pale warm wood, long grain, a dark worn grip near its end; the light a hard white stripe on its top
+  // turned ash: pale warm wood, long grain; the light a hard white stripe on its top
   const side = Math.atan2(n[2], n[0]);
   let alb = lerp3(hx('#8a5a30'), hx('#c08a50'), fbm(along * 30, side * 2, 2));
   alb = mul3(alb, 0.88 + 0.12 * Math.sin(side * 9 + along * 3));
