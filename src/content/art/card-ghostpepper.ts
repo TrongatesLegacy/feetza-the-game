@@ -149,6 +149,8 @@ const sdf = (p: V3): number => {
   return D[0];
 };
 const heartSdf = (p: V3): number => chain(p, HEART);
+/** The smooth pod without its crinkle (for the window's glint). */
+const skinSdf = (p: V3): number => chain(p, SKIN);
 /** The pepper's distance in the hall's units. */
 const sdfW = (p: V3): number => sdf(toLocal(p)) * PS;
 function normalAtP(p: V3, f: (p: V3) => number): V3 {
@@ -274,7 +276,7 @@ function shadeSkin(p: V3, rd: V3, back: RGB): Sample {
   c = mul3(c, 0.85 + 0.3 * smooth(-0.6, 0.6, dot(n, MOON) * 0.4 + n[2] * 0.6));
   // the glint: the far window mirrored in the glassy skin (off the smooth pod, not its crinkle), a hard white
   // four-paned highlight with a soft sheen round it, and the crinkle's own small sparkles near it
-  const rf = reflect(rd, normalAtP(p, (q) => chain(q, SKIN)));
+  const rf = reflect(rd, normalAtP(p, skinSdf));
   const g = dot(rf, GLINT);
   if (g > 0.75) {
     const u = dot(rf, GLINT_U);
