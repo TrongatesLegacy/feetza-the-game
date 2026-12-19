@@ -10,12 +10,12 @@
 //
 // Far to near: the bedroom (a per-pixel wall of indigo wallpaper sprinkled with gilt stars of every size and the odd
 // crescent, the window's edge at the right with its frame lit cold and the moon's light laid on the wall and the shelf
-// from it, the shelf's thin edge on its brackets); then traced pixel by
-// pixel with march.ts and inked: the pig (a pink glazed china body, its snout, ears, trotters and curly tail, a painted
-// eye and blush, the slot on its back, the cracks real fractures tapering from white-hot cores, the glaze chipped to
-// white bisque along them, the split in its side broken open on a heap of gold inside, its broken edge white bisque)
-// and six big gold coins (a stamped slice on each face, milled edges) spilling from the split, two in the air,
-// one rolling on its edge, three down on the shelf.
+// from it, the shelf's thin edge on its brackets); then traced pixel by pixel with march.ts and inked: the pig (a pink
+// glazed china body, its snout, ears, trotters and curly tail, a painted eye and blush, the slot on its back, the
+// cracks real fractures tapering from white-hot cores, the glaze chipped to white bisque along them, the split in its
+// side broken open on a heap of gold inside, its broken edge white bisque) and six big gold coins (a stamped slice on
+// each face, milled edges) spilling from the split: two in the air, one caught on the split's lip, one rolling on its
+// edge, two flat on the shelf.
 //
 // Scale: the pig, trotters to ears, about four fifths of the clear band's height.
 
@@ -167,8 +167,8 @@ function coinD(p: V3, k: Coin): number {
 }
 
 // ——— the scene ———
-// ids: 1 the glaze, 2 the gold inside the split, 3 the slot's inside, 4 a coin, 7 a crack's glowing core, 8 the
-// split's broken edge (white bisque).
+// ids: 1 the glaze, 2 the gold inside the split, 3 the slot's inside, 4 a coin, 5 the painted eye, 7 a crack's
+// glowing core, 8 the split's broken edge (white bisque) and the chips along the cracks.
 
 const D = [0, 0, 0];
 function nearest(p: V3): void {
@@ -195,7 +195,7 @@ const sdf = (p: V3): number => {
 
 // ——— the light ———
 
-/** The gold inside: at the split (strong), up out of the slot, and a little along the cracks. */
+/** The gold inside: at the split (strong) and up out of the slot (the cracks glow in shadeGlaze). */
 const GOLD_AT: { at: V3; k: number; reach: number }[] = [
   { at: [SPLIT_W[0], SPLIT_W[1] - 0.25, SPLIT_W[2]], k: 1.5, reach: 1.1 },
   { at: toWorld([SLOT.x, 0, 2.35]), k: 0.55, reach: 0.9 },
@@ -326,7 +326,6 @@ function shadeGlaze(p: V3, rd: V3): Sample {
   const n = normalAt(sdf, p, 0.002);
   const q = toLocal(p);
   const [x, y, z] = q;
-  // the cracks over its near side and its top: a glowing gold core (its own part, so it's inked), a hot rim on the glaze
   // the cracks: a white-hot core, gold to their edges (their own part, so they're inked), the glaze chipped along them
   const ck = y < 0.35 ? crackK(x, z) : 99;
   if (ck < 1) return { id: 7, c: mul3(lerp3(hx('#fffae8'), hx('#ff9a24'), smooth(0.45, 1, ck)), 1.25) };
@@ -351,8 +350,9 @@ function shadeGlaze(p: V3, rd: V3): Sample {
   c = add3(c, hx('#2a3490'), 0.5 * (1 - moon));
   // its belly and underside deeper, the shelf's gold bounced up into them
   c = mul3(c, 0.6 + 0.4 * smooth(-0.8, 0.2, n[2]));
-  c = add3(c, [alb[0] * GOLD[0] / 255, alb[1] * GOLD[1] / 255, alb[2] * GOLD[2] / 255], smooth(0, -0.7, n[2]) * Math.min(0.8, goldOn([p[0], p[1], 0], [0, 0, 1]) * 0.9));
-  c = add3(c, [alb[0] * GOLD[0] / 255, alb[1] * GOLD[1] / 255, alb[2] * GOLD[2] / 255], Math.min(1.3, g * 1.3));
+  const albGold: RGB = [(alb[0] * GOLD[0]) / 255, (alb[1] * GOLD[1]) / 255, (alb[2] * GOLD[2]) / 255];
+  c = add3(c, albGold, smooth(0, -0.7, n[2]) * Math.min(0.8, goldOn([p[0], p[1], 0], [0, 0, 1]) * 0.9));
+  c = add3(c, albGold, Math.min(1.3, g * 1.3));
   // the hot gold glow in the glaze round each crack (the gold shining through the china)
   if (ck < 7) c = add3(c, hx('#ffa838'), smooth(5, 1, ck) ** 2 * 0.9 + smooth(7, 2, ck) * 0.18);
   // the painted eye: a black bead with a white glint, a lid line over it
@@ -375,10 +375,9 @@ function shadeGlaze(p: V3, rd: V3): Sample {
 
 function shadeInside(id: number, p: V3): Sample {
   const q = toLocal(p);
-  const n = normalAt(sdf, p, 0.002);
   if (id === 8) {
     // the broken edge: white bisque, the gold on it
-    const c = add3(mul3(hx('#e8dccc'), 0.35 + goldOn(p, n) * 0.8), GOLD, 0.25);
+    const c = add3(mul3(hx('#e8dccc'), 0.35 + goldOn(p, normalAt(sdf, p, 0.002)) * 0.8), GOLD, 0.25);
     return { id, c };
   }
   // the gold heaped inside: the edges of stacked coins, white-hot deep in, gold to its edge

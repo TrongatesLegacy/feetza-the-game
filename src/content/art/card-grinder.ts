@@ -12,8 +12,8 @@
 // Far to near: the booth (a per-pixel plane: deep-buttoned green-black leather in diamond tufts, its top roll, the
 // panelled wall over it, the next booth's wing at the right) and the table's dark walnut; then traced pixel by pixel
 // with march.ts and inked: the steak board (oiled oak, a juice groove, a lit arris), the pizza (a golden crust, cheese
-// and sauce, three big pepperoni, the three scorch rings each with its corn smouldering in the middle), the steak knife,
-// the falling corns and the mill (a lathe: a foot ring, a fluted body, a collar, a domed head and a finial). Then the
+// and sauce, five pepperoni, the three scorch rings each with its corn smouldering in the middle), the steak knife, the
+// falling corns and the mill (a lathe: a foot ring, a fluted body, a collar, a domed head and a finial). Then the
 // corns' short trails and the heat's bloom.
 //
 // Scale: the mill, finial to mouth, about three quarters of the clear band's height.
@@ -233,7 +233,7 @@ const KD = [0, 0];
 function knife(p: V3): void {
   const [u, v] = knifeUV(p);
   // the blade: thin, its spine on the far side (+v), the edge's belly curving up to the point
-  const vc = v - 0.0 - (u > 1.3 ? (bladeW(1.3) - bladeW(u)) : 0);
+  const vc = v - (u > 1.3 ? (bladeW(1.3) - bladeW(u)) : 0);
   const bw = Math.max(Math.abs(vc) - bladeW(u), -u, u - BLADE_L);
   const bz = Math.abs(p[2] - (ZB + 0.018)) - 0.018;
   const blade = len2(Math.max(bw, 0), Math.max(bz, 0)) + Math.min(Math.max(bw, bz), 0);
