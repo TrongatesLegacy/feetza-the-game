@@ -131,7 +131,8 @@ function sdf(p: V3): number {
   let m = pegD(p);
   const bc = boundD(CRUST, p);
   m = Math.min(m, bc > 0.1 ? bc : crustD(p));
-  for (const Q of QUOITS) {
+  for (let i = 0; i < QUOITS.length; i++) {
+    const Q = QUOITS[i];
     const b = boundD(Q, p);
     m = Math.min(m, b > 0.1 ? b : quoitD(Q, p));
   }

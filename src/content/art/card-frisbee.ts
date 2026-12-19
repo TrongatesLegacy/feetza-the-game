@@ -174,10 +174,16 @@ const CHAINS: Chain[] = (() => {
 let want = 0;
 
 function linkD(L: Link, p: V3): number {
-  const q = sub(p, L.c);
-  const x = dot(q, L.s);
-  const y = Math.max(Math.abs(dot(q, L.a)) - LE, 0);
-  const z = dot(q, L.n);
+  // p - the link's middle, in its frame (scalars: no array a step)
+  const qx = p[0] - L.c[0];
+  const qy = p[1] - L.c[1];
+  const qz = p[2] - L.c[2];
+  const s = L.s;
+  const a = L.a;
+  const n = L.n;
+  const x = qx * s[0] + qy * s[1] + qz * s[2];
+  const y = Math.max(Math.abs(qx * a[0] + qy * a[1] + qz * a[2]) - LE, 0);
+  const z = qx * n[0] + qy * n[1] + qz * n[2];
   return len2(len2(x, y) - LR, z) - LW;
 }
 function chainD(C: Chain, p: V3): number {
