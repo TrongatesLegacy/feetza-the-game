@@ -12,10 +12,10 @@
 //
 // Far to near: the van at night (pine tongue-and-groove panels, a small window of black woods under a deep blue sky
 // with gingham curtains tied back, a mint cabinet with a chrome latch, the dome light's rim at the top); then traced
-// pixel by pixel with march.ts as solids, every edge inked: the bowl (a teal glaze, a cream band), the dough (a swollen
-// crown, lopsided bulges over the rim, drips down the bowl, blisters, pits and flour), the lid sliding off its shoulder, the spoon
-// half sunk in it (a collar of dough round it), the two slices standing up out of its top, the counter under them all
-// (a speckled laminate with a chrome trim, the drips pooling on it).
+// pixel by pixel with march.ts as solids, every edge inked: the bowl (a teal glaze, a cream band), the dough (a
+// swollen crown, lopsided bulges over the rim, drips down the bowl, blisters, pits and flour), the lid sliding off its
+// shoulder, the spoon half sunk in it (a collar of dough round it), the two slices standing up out of its top, the
+// counter under them all (a speckled laminate with a chrome trim, the long drip pooling on it).
 //
 // Scale: the dough, bowl and slices about 64% of the clear band's height, the slices and steam inside the shop crop.
 
@@ -85,7 +85,7 @@ const DRIPS: readonly (readonly [number, number, number])[] = [
 ];
 const DRIP_C = DRIPS.map(([a, down, fat]) => [Math.cos(a) * (RIM_R + 0.08), Math.sin(a) * (RIM_R + 0.08), RIM_Z - down * 0.55, fat, down] as const);
 /** The puddle where the long drip reached the counter. */
-const PUDDLE: V3 = [Math.cos(-1.95) * (RIM_R + 0.25), Math.sin(-1.95) * (RIM_R + 0.25), 0.03];
+const PUDDLE: V3 = [Math.cos(DRIPS[0][0]) * (RIM_R + 0.25), Math.sin(DRIPS[0][0]) * (RIM_R + 0.25), 0.03];
 /** Bulges on its crown, lopsided (a living thing pushing out): a big lobe low at the front left, one at the right, a
  *  lump at the front, the crown's top heaving back. */
 const BULGES: readonly (readonly [number, number, number, number])[] = [
@@ -161,7 +161,7 @@ function spoonD(p: V3): number {
 }
 
 /** A slice standing up out of the crown: its tip (sunk in the dough), the way to its crust (up and out), its width's
- *  way, its length and half-width at the crust. */
+ *  way and its face's normal (its length and half-width at the crust are SL_LEN and SL_W). */
 interface Slice {
   o: V3;
   ea: V3;
@@ -183,7 +183,7 @@ function sliceD(s: Slice, p: V3): number {
   const n = dot(q, s.en);
   if (a < -0.2 || a > SL_LEN + 0.3 || Math.abs(w) > SL_W + 0.3 || Math.abs(n) > 0.3)
     return Math.max(-a - 0.15, a - SL_LEN - 0.25, Math.abs(w) - SL_W - 0.25, Math.abs(n) - 0.15, 0.04);
-  // a wedge: its sides narrowing to the tip, a little droop of cheese over its face
+  // a wedge: its sides narrowing to the tip
   const half = (SL_W * Math.max(0, a)) / SL_LEN;
   const side = (Math.abs(w) - half) / Math.sqrt(1 + (SL_W / SL_LEN) ** 2);
   const wedge = Math.max(side, -a, a - SL_LEN, Math.abs(n) - 0.045);
@@ -273,6 +273,12 @@ function env(r: V3): RGB {
   return c;
 }
 
+/** The blisters' grids: cell size, how few (a hash threshold), how much each tilts the normal. */
+const BLISTER_SETS: readonly (readonly [number, number, number])[] = [
+  [0.34, 0.72, 0.55],
+  [0.15, 0.8, 0.45],
+];
+
 /** The dough: glowing from within: its crown a cool pale cream, its overhang and drips a warmer peach-gold (thinner,
  *  the glow comes through), its underside where it meets the bowl shadowed; stretched glossy, blistered and pitted,
  *  floured on its crown; the dome light's pool and sheen on top; darker where the lid, the slices and the spoon press
@@ -341,11 +347,6 @@ function shadeDough(p: V3, n0: V3, d: V3): RGB {
   c = mul3(c, 0.55 + 0.45 * smooth(0.0, 0.1, near));
   return c;
 }
-/** The blisters' grids: cell size, how few (a hash threshold), how much each tilts the normal. */
-const BLISTER_SETS: readonly (readonly [number, number, number])[] = [
-  [0.34, 0.72, 0.55],
-  [0.15, 0.8, 0.45],
-];
 
 /** The counter: a speckled cream laminate, the dough's warm pool on it, firm contacts round the bowl and the drips. */
 function shadeCounter(p: V3, n: V3, d: V3): RGB {
@@ -416,7 +417,6 @@ function shadeSpoon(p: V3, n: V3, d: V3): RGB {
   const gr = fbm(t * 40, (p[0] + p[2]) * 3, 3);
   let alb: RGB = lerp3(hx('#b07a44'), hx('#d8a868'), gr);
   if (Math.abs(((gr * 9) % 1) - 0.5) < 0.06) alb = mul3(alb, 0.8);
-  // a hole near its end (to hang it), a dark ring
   const [gl, gi] = glowAt(p);
   const ld = domeAt(p);
   const lit = 0.2 + 0.55 * smooth(-0.2, 1, dot(n, ld)) + 0.7 * gi * smooth(-0.2, 1, dot(n, gl));
@@ -574,15 +574,15 @@ function vanPx(x: number, y: number, o: Float32Array): void {
       // the night: deep blue, a few stars, pines in black against it, the glass's sheen
       let s: RGB = lerp3(hx('#0c1a3c'), hx('#1a2e5a'), smooth(WIN.y0, WIN.y1, y));
       if (hash(Math.floor(x / 4), Math.floor(y / 4)) > 0.975 && len2((x % 4) - 2, (y % 4) - 2) < 0.9) s = hx('#e8f0ff');
-      let pine = 999;
+      let pine = false;
       for (let i = 0; i < 7; i++) {
         const px = WIN.x0 + 6 + i * 21 + 8 * hash(i, 1);
         const top = WIN.y0 + 30 + 40 * hash(i, 3);
         const half = Math.max(0, (y - top) * (0.34 + 0.06 * hash(i, 5)));
         const saw = 3 * Math.abs(((y - top) / 9) % 1 - 0.5);
-        if (Math.abs(x - px) < half + saw - 1.5) pine = Math.min(pine, y);
+        if (Math.abs(x - px) < half + saw - 1.5) pine = true;
       }
-      if (pine < 999) s = lerp3(hx('#040a12'), hx('#0a1622'), fbm(x * 0.2, y * 0.2, 2));
+      if (pine) s = lerp3(hx('#040a12'), hx('#0a1622'), fbm(x * 0.2, y * 0.2, 2));
       if (y > WIN.y1 - 22) s = lerp3(hx('#040a12'), hx('#081420'), fbm(x * 0.1, y * 0.3, 2));
       // the glass: two crisp diagonal sheens of the dough's warm
       const sh = x + y * 0.8;

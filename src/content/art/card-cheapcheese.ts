@@ -9,8 +9,7 @@
 // lit from below) and on the plate's fluted rim; the night round it is a deep navy, the can's far side rimmed cool.
 //
 // Far to near: a near-black navy ground with a cheap advert's burst of dim rays behind the swirl, a halftone print and
-// a few dim stars; the coins' trails from the nozzle; then
-// traced pixel by pixel with march.ts as solids, every edge inked: the paper plate's rim, the pizza drooping over it
+// a few dim stars; the coins' trails from the nozzle; then traced pixel by pixel with march.ts as solids, every edge inked: the paper plate's rim, the pizza drooping over it
 // (sauce, rubbery cheese, pepperoni, a crust), the swirl (a piped ridged spiral, the stream from the nozzle into its
 // tip, a few flung drops), the can (a cobalt label with a yellow band and CHEEZ on it, a chrome shoulder and bead, a red
 // actuator, its nozzle) and the coins in the air (milled gold with a stamped slice).
@@ -70,7 +69,8 @@ function pizzaD(p: V3): number {
   const y = p[1] - PC[1];
   const r = len2(x, y);
   if (r > PR + 0.2 || p[2] > ZB + 0.5) return Math.max(r - PR - 0.1, p[2] - ZB - 0.4, 0.05);
-  // the fold's stiffness depends only on the angle round the pizza, so the crust's point (on the same ray) shares it
+  // the fold's stiffness depends only on the angle round the pizza, so the crust's point (on the same ray) shares it;
+  // the slab's slope factor g takes only the droop along the radius (the folds' turn round it is gentle: still a bound)
   const fk = foldK(p[0], p[1]);
   const t = overhang(p[0], p[1]);
   const f = ZB + 0.11 - t * (0.28 + fk * t);
@@ -155,19 +155,20 @@ const BODY0 = 0.74;
 const BODY1 = 1.62;
 const CANR = 0.36;
 /** The stream: from the nozzle's tip to the swirl's tip, bowed down a little (a polyline of capsules). */
+const STREAM_N = 10;
 const STREAM: V3[] = [];
 {
   const a = NZ;
   const c: V3 = [SC[0] - 0.02, SC[1], SC[2] + SH + 0.1];
   const b: V3 = [NZ[0] + CA[0] * 0.35, NZ[1] + CA[1] * 0.35, NZ[2] + CA[2] * 0.35];
-  for (let i = 0; i <= 10; i++) {
-    const t = i / 10;
+  for (let i = 0; i <= STREAM_N; i++) {
+    const t = i / STREAM_N;
     const u = 1 - t;
     STREAM.push([u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1], u * u * a[2] + 2 * u * t * b[2] + t * t * c[2]]);
   }
 }
 
-/** A point in the can's frame: [along the axis back from the tip, across (up), across (towards us)]. */
+/** A point in the can's frame: [along the axis back from the tip, across (away from us), across (up)]. */
 function canLocal(p: V3): V3 {
   const q: V3 = [p[0] - NZ[0], p[1] - NZ[1], p[2] - NZ[2]];
   return [-dot(q, CA), dot(q, CV), dot(q, CU)];
@@ -210,7 +211,7 @@ function streamD(p: V3): number {
     const py = p[1] - a[1];
     const pz = p[2] - a[2];
     const t = Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz)));
-    const d = len3(px - bx * t, py - by * t, pz - bz * t) - (0.055 + 0.035 * ((i + t) / 10));
+    const d = len3(px - bx * t, py - by * t, pz - bz * t) - (0.055 + 0.035 * ((i + t) / STREAM_N));
     if (d < m) m = d;
   }
   return m;
@@ -279,9 +280,8 @@ let nNear = 0;
 
 // ——— the scene ———
 
-/** Part ids: 1 the swirl (and the stream and drops), 2 the can's body, 3 its chrome, 4 the actuator, 5 the nozzle,
- *  6 the pizza, 7 the plate, 10… the coins. */
-/** Which parts a ray can meet (set per sample, by its place on the card). */
+/** Which parts a ray can meet, set per sample by its place on the card: the can, the swirl (with the stream and the
+ *  drops), the pizza and plate. */
 let wantCan = true;
 let wantSwirl = true;
 let wantPizza = true;
@@ -314,8 +314,15 @@ const SWIRL_BOX = boxOf(
   [...STREAM, ...DROPS.map(([x, y, z]) => [x, y, z] as V3), ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [0, SH + 0.2].map((h) => [SC[0] + 0.8 * Math.cos(i), SC[1] + 0.8 * Math.sin(i), SC[2] + h] as V3))],
   8,
 );
+/** How many points round the pizza's and the plate's rims bound them on the card. */
+const RING_N = 12;
 const PIZZA_BOX = boxOf(
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].flatMap((i) => [ZB + 0.25, ZB - 1.2].flatMap((z) => [[PC[0] + (PR + 0.1) * Math.cos((i / 12) * TAU), PC[1] + (PR + 0.1) * Math.sin((i / 12) * TAU), z] as V3, [PLC[0] + PLATE_R * Math.cos((i / 12) * TAU), PLC[1] + PLATE_R * Math.sin((i / 12) * TAU), z] as V3])),
+  Array.from({ length: RING_N }, (_, i) => (i / RING_N) * TAU).flatMap((a) =>
+    [ZB + 0.25, ZB - 1.2].flatMap((z) => [
+      [PC[0] + (PR + 0.1) * Math.cos(a), PC[1] + (PR + 0.1) * Math.sin(a), z] as V3,
+      [PLC[0] + PLATE_R * Math.cos(a), PLC[1] + PLATE_R * Math.sin(a), z] as V3,
+    ]),
+  ),
   8,
 );
 /** The can on the card: its axis from the nozzle to its foot, and its half-width (px). */
@@ -329,6 +336,8 @@ function nearCan(x: number, y: number): boolean {
   return len2(x - CAN_A[0] - bx * t, y - CAN_A[1] - by * t) < Math.abs(CAN_W) + 14;
 }
 
+/** Part ids: 1 the swirl (and the stream and drops), 2 the can's body, 3 its chrome, 4 the actuator, 5 the nozzle,
+ *  6 the pizza, 7 the plate, 10 and up the coins (10 + its index). */
 function partAt(p: V3): number {
   let m = swirlD(p);
   let id = 1;
@@ -425,15 +434,15 @@ function shadeSwirl(p: V3, n: V3, d: V3): RGB {
   const nv = Math.max(0, -dot(n, d));
   const h = p[2] - SC[2];
   const r = len2(p[0] - SC[0], p[1] - SC[1]);
-  // the ridges: the normal turned away from the bead's own middle shows as a groove
+  // its heart: brighter towards the spiral's core, where the cheese is thickest
   const heart = smooth(0.9, 0.1, r / Math.max(0.15, swirlR(Math.max(0, h)) + tubeR(Math.max(0, h))));
   let c: RGB = lerp3(hx('#d03000'), hx('#ff7410'), smooth(0.05, 0.8, nv));
   c = lerp3(c, hx('#ffb030'), 0.5 * nv ** 3 + 0.2 * heart);
   // grazing edges deep and saturated (it glows from within: the thin edge is the darkest)
   c = mul3(c, 0.7 + 0.3 * smooth(0.0, 0.45, nv));
-  // the bounce of the pizza's warm light under the beads, the night's cool on their tops
+  // the night's cool on the beads' tops
   c = add3(c, hx('#2a1a5a'), 0.35 * smooth(0.3, 1, n[2]) * (1 - nv));
-  // wet gloss: the cool night mirrored on the tops, a hard white glint from the upper left
+  // wet gloss: a hard white glint from the upper left and a softer warm sheen round it
   const rr = reflect(d, n);
   c = add3(c, hx('#fff6e0'), 2.2 * smooth(0.86, 0.96, dot(rr, norm([-0.55, -0.35, 0.75]))));
   c = add3(c, hx('#ffe8b0'), 0.5 * smooth(0.6, 0.9, dot(rr, norm([-0.55, -0.35, 0.75]))));
@@ -522,7 +531,7 @@ function shadePizza(p: V3, n: V3, d: V3): RGB {
     const bl = fbm(x * 14 + 3, y * 14, 2);
     if (bl > 0.7) alb = lerp3(alb, hx('#b86a26'), smooth(0.7, 0.78, bl));
     if (ch < 0.3 || r > PR - 0.27) alb = lerp3(hx('#b8260e'), hx('#d84418'), fbm(x * 9, y * 9, 2));
-    // pepperoni: rounds scattered on a jittered grid (none under the swirl)
+    // pepperoni: rounds scattered on a jittered grid (the swirl's puddle covers any under it)
     const gx = Math.floor(x / 0.55);
     const gy = Math.floor(y / 0.55);
     for (let j = -1; j <= 1; j++) {
@@ -545,7 +554,8 @@ function shadePizza(p: V3, n: V3, d: V3): RGB {
   let c = shadeGloss(p, n, d, alb, gl, 0.3, 0.8);
   // the neon cheese oozed round the swirl's foot: a glowing puddle with a crisp edge
   const sr = len2(p[0] - SC[0], p[1] - SC[1]);
-  const pr = 0.52 + 0.07 * Math.sin(Math.atan2(p[1] - SC[1], p[0] - SC[0]) * 5) + 0.05 * Math.cos(Math.atan2(p[1] - SC[1], p[0] - SC[0]) * 9);
+  const sa = Math.atan2(p[1] - SC[1], p[0] - SC[0]);
+  const pr = 0.52 + 0.07 * Math.sin(sa * 5) + 0.05 * Math.cos(sa * 9);
   if (top && sr < pr) c = lerp3(hx('#ff8a1c'), hx('#ffc860'), smooth(pr, 0.3, sr) * 0.6);
   else if (top) c = add3(c, hx('#ff6a10'), 0.6 * Math.exp(-(((sr - pr) / 0.3) ** 2)));
   return c;
