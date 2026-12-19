@@ -214,7 +214,7 @@ function light(alb: RGB, p: V3, n: V3, rd: V3, spec: number, rough: number): RGB
   }
   // the moon's cool rim on the edges turned away from us and towards it
   const fr = 1 - Math.abs(dot(n, rd));
-  c = add3(c, hx('#8aa0ff'), Math.pow(fr, 3) * Math.max(0, dot(n, MOON)) * 0.9);
+  c = add3(c, hx('#8aa0ff'), Math.pow(fr, 3) * Math.max(0, dot(n, MOON)) * 1.2);
   return c;
 }
 
@@ -823,7 +823,7 @@ function foot(ctx: Ctx): void {
   sx.fillStyle = INK;
   sx.fillRect(0, 0, f.canvas.width, f.canvas.height);
   const inked: LitFoot = { ...f, canvas: sc };
-  for (let a = 0; a < 12; a++) drawLitFoot(ctx, inked, STANCE, FOOT.x + Math.cos((a / 12) * TAU) * 3, FOOT.y + Math.sin((a / 12) * TAU) * 3, FOOT.w);
+  for (let a = 0; a < 12; a++) drawLitFoot(ctx, inked, STANCE, FOOT.x + Math.cos((a / 12) * TAU) * 3.6, FOOT.y + Math.sin((a / 12) * TAU) * 3.6, FOOT.w);
   sc.width = sc.height = 0;
   drawLitFoot(ctx, f, STANCE, FOOT.x, FOOT.y, FOOT.w);
   ctx.save();
@@ -972,7 +972,7 @@ export const BOXLID_CARD: CardSceneSpec = {
   id: 'boxlid',
   frame: 'window',
   motion: 'still',
-  focus: { x: 276, y: 150, r: 118 },
+  focus: { x: 304, y: 150, r: 118 },
   budget: 1.5 * 1048576,
   layers: [
     {
@@ -988,7 +988,7 @@ export const BOXLID_CARD: CardSceneSpec = {
         const [fx, fy] = CAM.proj([XC, -HY, 0]);
         L.contact(ctx, fx, fy + 1, 112, 4, 1);
         // the lamp's pool on the paint round the box's front, warm
-        L.pool(ctx, cx - 30, cy + 22, 200, 18, 0.48);
+        L.pool(ctx, cx - 30, cy + 22, 200, 18, 0.58);
       },
     },
     {

@@ -37,7 +37,7 @@ const len3 = (a: number, b: number, c: number): number => Math.sqrt(a * a + b * 
 
 // ——— the camera (world units: z up, y away from us; the table's top at z = 0) ———
 
-const CAM = camera({ cx: 272, cy: 226, k: 880, pitch: 0.17, dist: 6 });
+const CAM = camera({ cx: 262, cy: 226, k: 880, pitch: 0.17, dist: 6 });
 const EYE = CAM.eye;
 
 // ——— the cosy and the pot ———
@@ -344,7 +344,7 @@ function shade(id: number, p: V3, rd: V3, sx: number, sy: number): RGB {
     // its inside, seen under the lifted brim: in the cosy's own dark
     if (ellD(p[0] - CO.x, p[1] - CO.y, p[2], CO.rx, CO.ry, CO.rz) < -0.02) c = mul3(c, 0.35);
     // the stitch's own relief: a gap dark, a leg lit on the side towards the glow
-    c = mul3(c, 0.42 + 0.7 * raised);
+    c = mul3(c, 0.38 + 0.64 * raised);
     return c;
   }
   if (id === 3) {
