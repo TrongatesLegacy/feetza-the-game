@@ -11,7 +11,7 @@
 // Far to near: the sunset beyond the glass (above the waterline only: a gold sky round the sun's disc, teal far from
 // it); the cola below the waterline (its surface seen from beneath as a silvered band, shafts of sun in it); the cube
 // (traced pixel by pixel with march.ts as a rounded box, every edge inked: its faces frosted and glowing, crisp bevels,
-// a fracture sheet inside, its cloudy heart, and the pizza frozen in it, painted opaque and inked so it reads); the
+// two fracture sheets inside, its cloudy heart, and the pizza frozen in it, painted opaque and inked so it reads); the
 // waterline across the cube; the bubbles (crisp rings, rising and clinging to the cube) and the fizz; the glass itself
 // (its curved walls at either side, its rim at the top, a hard highlight down it). All still (a Common has no motion:
 // the shop's pop on buy is shared code).
@@ -20,7 +20,7 @@
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
-import { type Sample, type V3, addV, camera, dot, march, norm, normalAt, reflect, sub, traceSolid } from '../../art/scene/march';
+import { type Sample, type V3, addV, camera, cross, dot, march, norm, normalAt, reflect, sub, traceSolid } from '../../art/scene/march';
 import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, smooth } from '../../art/scene/pixels';
 import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
@@ -81,7 +81,7 @@ const PZ_N: V3 = norm(dirToCube(CUBES[0], norm([0.1, -0.8, 0.55])));
 const PZ_R = 0.68;
 /** Two directions across the pizza (cube space). */
 const PZ_U: V3 = norm([PZ_N[1], -PZ_N[0], 0]);
-const PZ_V: V3 = [PZ_N[1] * PZ_U[2] - PZ_N[2] * PZ_U[1], PZ_N[2] * PZ_U[0] - PZ_N[0] * PZ_U[2], PZ_N[0] * PZ_U[1] - PZ_N[1] * PZ_U[0]];
+const PZ_V: V3 = cross(PZ_N, PZ_U);
 
 /** The sun behind the glass: towards it (world), and where its disc is on the card. */
 const SUN = norm([0.25, 1, 0.32]);
@@ -195,6 +195,9 @@ const CRACKS: [V3, number, number][] = [
 /** The ice at a point of the cube's front face: glowing white-blue from the sun behind (whiter where the ice is thin,
  *  at its edges and corners; a deeper blue through its thick middle), frosted, its cloudy heart, crisp bevels; under
  *  the cola, warmed and dimmed a little. Returns the colour and whether the frozen pizza shows here. */
+/** Each cube's middle on the card (for its heart's feathered cracks). */
+const CUBE_PX = CUBES.map((k) => CAM.proj(k.c));
+
 function shadeIce(ci: number, p: V3, n: V3, d: V3, x: number, y: number): Sample {
   const k0 = CUBES[ci];
   // (cube space scaled to the big cube's size, so the patterns in the ice are the same size in each)
@@ -250,7 +253,7 @@ function shadeIce(ci: number, p: V3, n: V3, d: V3, x: number, y: number): Sample
   // the cloudy heart: milky white round the middle, feathered with fine radial cracks
   const mid = Math.hypot(q[0] + e[0] * th * 0.5, q[1] + e[1] * th * 0.5, q[2] + e[2] * th * 0.5);
   const cloud = smooth(0.75, 0.3, mid);
-  const [hx0, hy0] = CAM.proj(k0.c);
+  const [hx0, hy0] = CUBE_PX[ci];
   const ang = Math.atan2(y - hy0, x - hx0);
   const feather = smooth(0.6, 0.95, Math.abs(Math.sin(ang * 23 + 3 * fbm(ang * 4, 1, 2))));
   if (!pizza) c = lerp3(c, hx('#f0faff'), cloud * (0.25 + 0.45 * feather));
@@ -413,8 +416,6 @@ function glass(ctx: Ctx): void {
     g.addColorStop(1, 'rgba(6, 14, 20, 0.85)');
     ctx.fillStyle = g;
     ctx.fillRect(Math.min(x0, x0 + dir * 40), 0, 40, H);
-    ctx.fillStyle = 'rgba(6, 14, 20, 0.92)';
-    ctx.fillRect(dir < 0 ? 0 : x0 + 36, 0, dir < 0 ? x0 - 36 : W - x0 - 36, H);
     // the hard edge: a crisp bright line, warm above the cola and amber below it
     ctx.fillStyle = rgba('#fff0d8', 0.95);
     ctx.fillRect(x0 + dir * 29 - 2.5, 0, 5, WL);
@@ -535,7 +536,7 @@ function bubbles(ctx: Ctx): void {
 const L = keyLight({ x: SUN_X, y: SUN_Y + 30, col: '#ffd8a0', reach: 330, dark: '#0a0604', fill: '#1a3a5a', hot: '#ffffff', rimCol: '#e8f6ff' });
 
 function back(ctx: Ctx): void {
-  pixels(ctx, { x: 0, y: 0, w: W, h: H }, (x, y, o) => backPx(x, y, o));
+  pixels(ctx, { x: 0, y: 0, w: W, h: H }, backPx);
   L.surround(ctx, 0.5);
   // the cube's own cool glow, lighting the cola round it
   ctx.save();

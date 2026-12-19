@@ -31,6 +31,9 @@ const H = 300;
 const TAU = Math.PI * 2;
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const INK = '#100a14';
+/** Colours parsed once (the pixel loops ask for the same few thousands of times). */
+const HEX: Record<string, RGB> = {};
+const hx = (h: string): RGB => (HEX[h] ??= hex(h));
 
 // ——— the ground's perspective (world: x right, z away from us, the ground at height 0, the eye EH over it) ———
 
@@ -57,7 +60,6 @@ const SHADOW_DIR = (() => {
   return [-0.42 / l, 1 / l];
 })();
 
-
 const L = keyLight({ x: 470, y: 340, col: '#ffc060', reach: 380, dark: '#0a0812', fill: '#28306a', hot: '#fff2cc', rimCol: '#ffd890' });
 
 // ——— the sky and the trees ———
@@ -78,6 +80,11 @@ const CROWNS: Crown[] = (() => {
 })();
 /** The crowns' ragged edge: leaf clumps bumping out of a round. */
 const ragged = (c: Crown, a: number): number => c.r * (0.88 + 0.16 * fbm(Math.cos(a) * 2.2 + c.x * 0.05, Math.sin(a) * 2.2 + c.y * 0.05, 3));
+
+/** Above this no crown reaches (its ragged edge stands out to 1.04 of its radius). */
+const CROWN_TOP = Math.min(...CROWNS.map((c) => c.y - c.r * 1.05)) - 1;
+/** The canopy's dark under the crowns, near the ground. */
+const UNDER: Crown = { x: 0, y: 60, r: 80, far: false };
 
 /** The crown in front at (x, y) and how far inside its edge the point is (card units), or null for the sky. */
 function crownAt(x: number, y: number): [Crown, number, Crown | null] | null {
@@ -104,16 +111,16 @@ function crownAt(x: number, y: number): [Crown, number, Crown | null] | null {
 function skyPx(x: number, y: number): RGB {
   // the western sky at dawn: deep blue high, the pink belt low over the trees
   const t = smooth(-10, 90, y);
-  let c = lerp3(hex('#4a5cb0'), hex('#a898d4'), smooth(0, 0.45, t));
-  c = lerp3(c, hex('#f8b0c0'), smooth(0.3, 0.7, t));
-  c = lerp3(c, hex('#ffd4b4'), smooth(0.7, 1, t));
+  let c = lerp3(hx('#4a5cb0'), hx('#a898d4'), smooth(0, 0.45, t));
+  c = lerp3(c, hx('#f8b0c0'), smooth(0.3, 0.7, t));
+  c = lerp3(c, hx('#ffd4b4'), smooth(0.7, 1, t));
   // the setting moon, pale and cool
   const md = Math.hypot(x - 508, y - 24);
-  c = lerp3(c, hex('#f4f0ff'), 1 - smooth(10.5, 12, md));
-  c = add3(c, hex('#c0c0ff'), 0.35 * Math.exp(-md / 26) * smooth(11, 14, md));
+  c = lerp3(c, hx('#f4f0ff'), 1 - smooth(10.5, 12, md));
+  c = add3(c, hx('#c0c0ff'), 0.35 * Math.exp(-md / 26) * smooth(11, 14, md));
   // a few thin clouds, lit pink from below
   const cl = smooth(0.58, 0.7, fbm(x * 0.01, y * 0.05, 4)) * smooth(10, 40, y) * (1 - smooth(70, 100, y));
-  c = lerp3(c, hex('#f0b0c8'), cl * 0.55);
+  c = lerp3(c, hx('#f0b0c8'), cl * 0.55);
   return c;
 }
 
@@ -123,20 +130,20 @@ function treesPx(x: number, y: number, c0: Crown, inside: number, behind: Crown 
   const ny = (y - c0.y) / c0.r;
   const n = fbm(x * 0.09, y * 0.09, 3);
   const up = smooth(0.2, -0.9, ny);
-  let c = lerp3(hex('#0c161c'), hex('#22383a'), up * 0.7 + n * 0.35);
-  if (c0.far) c = lerp3(c, hex('#4a4a78'), 0.32);
+  let c = lerp3(hx('#0c161c'), hx('#22383a'), up * 0.7 + n * 0.35);
+  if (c0.far) c = lerp3(c, hx('#4a4a78'), 0.32);
   // its top catching the first gold, on the side towards the sun (behind us on the right)
   const catchK = smooth(0.1, 0.8, -ny + nx * 0.25) * smooth(0.3, 0.7, n + 0.2) * smooth(12, 1, inside);
-  c = lerp3(c, hex(c0.far ? '#f0a860' : '#b87848'), catchK * (c0.far ? 0.9 : 0.35));
-  c = add3(c, hex('#ffe0a0'), smooth(1.6, 0.4, inside) * smooth(0, -0.4, ny) * 0.55);
+  c = lerp3(c, hx(c0.far ? '#f0a860' : '#b87848'), catchK * (c0.far ? 0.9 : 0.35));
+  c = add3(c, hx('#ffe0a0'), smooth(1.6, 0.4, inside) * smooth(0, -0.4, ny) * 0.55);
   // the ink round its edge where it stands in front of another crown (the skyline's edge has the gold)
-  if (behind && inside < 1.4) c = lerp3(c, hex('#06080c'), 0.75 * smooth(1.4, 0.5, inside));
+  if (behind && inside < 1.4) c = lerp3(c, hx('#06080c'), 0.75 * smooth(1.4, 0.5, inside));
   // the trunks and the dark under the canopy near the ground
   const trunk = smooth(0.9, 1, Math.abs(Math.sin(x * 0.13 + fbm(x * 0.02, 1, 2) * 4))) * smooth(112, 132, y);
   c = mul3(c, 1 - trunk * 0.55);
   c = mul3(c, 1 - smooth(100, 132, y) * 0.35);
   // a cool mist at their feet
-  c = lerp3(c, hex('#5a5a8a'), smooth(124, 142, y) * 0.5);
+  c = lerp3(c, hx('#5a5a8a'), smooth(124, 142, y) * 0.5);
   return c;
 }
 
@@ -173,7 +180,7 @@ function trackPx(x: number, y: number): RGB {
   // the rubber: terracotta, its granules
   const g = hash(Math.floor(x * 1.3), Math.floor(y * 1.3));
   const far = smooth(HY + 70, HY + 12, y);
-  let alb = lerp3(hex('#a8442a'), hex('#c45a34'), lerp(fbm(gx * 2.2, gz * 2.2, 3), 0.5, far));
+  let alb = lerp3(hx('#a8442a'), hx('#c45a34'), lerp(fbm(gx * 2.2, gz * 2.2, 3), 0.5, far));
   alb = mul3(alb, 1 + (g - 0.5) * 0.24 * smooth(50, 130, y - HY));
   // the lane lines: white paint, a little worn
   const lane = (r - KERB) / LANE;
@@ -182,7 +189,7 @@ function trackPx(x: number, y: number): RGB {
   const arc = Math.atan2(gz - BEND.z, gx - BEND.x) * r;
   const mid = lane - Math.floor(lane) - 0.5;
   const wearK = 1 - far * 0.55;
-  alb = lerp3(alb, hex('#d88a62'), Math.exp(-(mid * mid) / 0.018) * 0.3 * smooth(0.45, 0.7, fbm(arc * 0.8, lane * 3, 3)) * wearK);
+  alb = lerp3(alb, hx('#d88a62'), Math.exp(-(mid * mid) / 0.018) * 0.3 * smooth(0.45, 0.7, fbm(arc * 0.8, lane * 3, 3)) * wearK);
   alb = mul3(alb, 1 - 0.26 * smooth(0.56, 0.72, fbm(arc * 1.4 + 9, r * 4, 3)) * wearK);
   if (y > HY + 60 && hash(Math.floor(gx * 26), Math.floor(gz * 26)) > 0.965) alb = mul3(alb, 0.72);
   const dl = Math.abs(lane - Math.round(lane)) * LANE;
@@ -194,30 +201,30 @@ function trackPx(x: number, y: number): RGB {
   const pw = Math.max(Math.abs(Math.hypot(ax - BEND.x, az - BEND.z) - r), Math.abs(Math.hypot(bx - BEND.x, bz - BEND.z) - r), 1e-4);
   const cover = Math.min(1, Math.max(0, (lineW + pw / 2 - dl) / pw)) * Math.min(1, (2 * lineW) / pw) ** 0.55;
   const line = cover * (r > KERB + 0.3 ? 1 : 0) * (0.85 + 0.15 * fbm(gx * 8, gz * 8, 2));
-  alb = lerp3(alb, hex('#f0ece4'), line);
+  alb = lerp3(alb, hx('#f0ece4'), line);
   // the kerb: a white raised strip at the infield's edge
   const kerb = (1 - smooth(0.09 - 0.5 / fine, 0.09 + 0.5 / fine, Math.abs(r - KERB - 0.08))) * (1 - grass);
-  alb = lerp3(alb, hex('#e8e4dc'), kerb);
+  alb = lerp3(alb, hx('#e8e4dc'), kerb);
   // the infield's grass, wet with dew
   const gn = fbm(gx * 6, gz * 6, 3);
-  const grassC = lerp3(hex('#2a4a1c'), hex('#4a7a2a'), gn);
+  const grassC = lerp3(hx('#2a4a1c'), hx('#4a7a2a'), gn);
   alb = lerp3(alb, grassC, grass);
   // the light: the sun's gold in its pool, the sky's cool blue elsewhere
   const sun = sunOn(gx, gz);
-  const gold = hex('#ffdcaa');
+  const gold = hx('#ffdcaa');
   const inSun: RGB = mul3([(alb[0] * gold[0]) / 255, (alb[1] * gold[1]) / 255, (alb[2] * gold[2]) / 255], 1.55);
   // in the shade: the rubber's red sunk into the dawn's blue, the paint a cool grey-blue
-  const inShade = lerp3(mul3(alb, 0.5), hex('#3c3c70'), 0.45);
+  const inShade = lerp3(mul3(alb, 0.5), hx('#3c3c70'), 0.45);
   let c = lerp3(inShade, inSun, sun);
   // the far track's sheen towards the pink sky (a dewy rubber), fading near
-  c = add3(c, hex('#a87aa0'), smooth(HY + 40, HY, y) * 0.35 * (1 - grass));
+  c = add3(c, hx('#a87aa0'), smooth(HY + 40, HY, y) * 0.35 * (1 - grass));
   // dew sparkles on the grass in the sun
   if (grass > 0.5 && sun > 0.2) {
     const s = hash(Math.floor(x * 0.7), Math.floor(y * 0.9));
-    if (s > 0.985) c = add3(c, hex('#ffffff'), (s - 0.985) * 60 * sun);
+    if (s > 0.985) c = add3(c, hx('#ffffff'), (s - 0.985) * 60 * sun);
   }
   // the mist on the far track
-  c = lerp3(c, hex('#6a6898'), smooth(HY + 30, HY, y) * 0.5);
+  c = lerp3(c, hx('#6a6898'), smooth(HY + 30, HY, y) * 0.5);
   return c;
 }
 
@@ -226,9 +233,9 @@ function worldPx(x: number, y: number, o: Float32Array): void {
     put(o, trackPx(x, y));
     return;
   }
-  const t = y > 30 ? crownAt(x, y) : null;
+  const t = y > CROWN_TOP ? crownAt(x, y) : null;
   if (t) put(o, treesPx(x, y, t[0], t[1], t[2]));
-  else if (y > 128) put(o, treesPx(x, y, { x, y: 60, r: 80, far: false }, 20, null));
+  else if (y > 128) put(o, treesPx(x, y, UNDER, 20, null));
   else put(o, skyPx(x, y));
 }
 
@@ -273,6 +280,7 @@ function legSpan(f: LitFoot, ly: number): [number, number] {
       r = i;
     }
   }
+  if (l < 0) return [0, 0];
   return [(r - l + 1) / 2 / f.k, ((l + r + 1) / 2 - f.ox) / f.k];
 }
 
@@ -310,22 +318,19 @@ function band(ctx: Ctx, f: LitFoot, ly: number, h: number, puff: number, fill: (
       }
       const v = (bot - y) / (bot - top);
       // round: lit from the right and in front, the left side in the dawn's cool shade
-      const nx = u;
-      const nz = c;
-      const diff = Math.max(0, nx * 0.5 + nz * 0.82);
+      const k = Math.max(0, u * 0.5 + c * 0.82);
       const base = fill(u, v);
       const lit: RGB = [255, 226, 176];
       const sh: RGB = [96, 92, 160];
-      const k = diff;
       let col: RGB = [
         (base[0] * (sh[0] + (lit[0] - sh[0]) * k)) / 255,
         (base[1] * (sh[1] + (lit[1] - sh[1]) * k)) / 255,
         (base[2] * (sh[2] + (lit[2] - sh[2]) * k)) / 255,
       ];
       // its rolled top and bottom edges darken into the ring
-      col = mul3(col, 0.72 + 0.28 * Math.sin(Math.PI * Math.min(1, Math.max(0, v)) ) ** 0.5);
+      col = mul3(col, 0.72 + 0.28 * Math.sin(Math.PI * Math.min(1, Math.max(0, v))) ** 0.5);
       // the cool rim on its far left edge
-      col = add3(col, hex('#a8a0ff'), smooth(-0.7, -0.95, u) * 0.5);
+      col = add3(col, hx('#a8a0ff'), smooth(-0.7, -0.95, u) * 0.5);
       img.data[q] = col[0];
       img.data[q + 1] = col[1];
       img.data[q + 2] = col[2];
@@ -341,16 +346,16 @@ function band(ctx: Ctx, f: LitFoot, ly: number, h: number, puff: number, fill: (
 /** Terry towelling: white loops, a teal and a pink stripe. */
 function terry(u: number, v: number): RGB {
   const loops = hash(Math.floor((u + 1) * 40), Math.floor(v * 9)) * 0.16;
-  let c: RGB = mul3(hex('#f6f2ec'), 0.9 + loops);
+  let c: RGB = mul3(hx('#f6f2ec'), 0.9 + loops);
   const st = Math.abs(v - 0.27) < 0.13 ? 1 : Math.abs(v - 0.73) < 0.13 ? 2 : 0;
-  if (st === 1) c = mul3(hex('#1ab8b0'), 0.92 + loops);
-  if (st === 2) c = mul3(hex('#ff4a8a'), 0.92 + loops);
+  if (st === 1) c = mul3(hx('#1ab8b0'), 0.92 + loops);
+  if (st === 2) c = mul3(hx('#ff4a8a'), 0.92 + loops);
   return c;
 }
 
 /** The tracker's strap: matt black rubber, faint ribs. */
 function strap(u: number, v: number): RGB {
-  return mul3(hex('#2a2a34'), 0.9 + 0.1 * Math.sin(u * 60) + 0.15 * v);
+  return mul3(hx('#2a2a34'), 0.9 + 0.1 * Math.sin(u * 60) + 0.15 * v);
 }
 
 /** Its face at the front of her ankle: a glass screen, the heart and the pulse lit green on it. */
@@ -541,38 +546,38 @@ function peelSample(x: number, y: number): Sample | null {
     n = [nx / l, ny / l, 1 / l];
     const grain = fbm(u * 0.02, v * 0.35, 4);
     const ring = 0.5 + 0.5 * Math.sin(v * 0.9 + grain * 9 + u * 0.01);
-    base = lerp3(hex('#c08442'), hex('#ecc080'), 0.55 * grain + 0.15 * ring);
+    base = lerp3(hx('#c08442'), hx('#ecc080'), 0.55 * grain + 0.15 * ring);
     // the grain's figure: a few long darker lines wandering along the board
     const fig = Math.abs(Math.sin(v * 0.32 + fbm(u * 0.01, v * 0.05, 3) * 7));
     base = mul3(base, 1 - 0.24 * smooth(0.14, 0, fig));
     // scorch at the tip, from the oven
-    base = lerp3(base, hex('#5a3418'), smooth(14, 0, u) * 0.35 * (0.5 + fbm(v * 0.2, u * 0.2, 2)));
+    base = lerp3(base, hx('#5a3418'), smooth(14, 0, u) * 0.35 * (0.5 + fbm(v * 0.2, u * 0.2, 2)));
     // its thickness along the lower edge: the board's end grain, turned down out of the sun
     if (v > 0 && -d < 3.4 && u > 2) {
-      base = mul3(lerp3(base, hex('#8a5426'), 0.5), 0.8);
+      base = mul3(lerp3(base, hx('#8a5426'), 0.5), 0.8);
       n = [-PS * 0.85, PC * 0.85, 0.5];
     }
   } else {
     // the handle: a round dowel, darker
     const t = v / HANDLE_R;
-    n = [-Math.sqrt(Math.max(0, 1 - t * t)) * 0 + t * PS * -1, t * PC, Math.sqrt(Math.max(0, 1 - t * t))];
+    n = [-t * PS, t * PC, Math.sqrt(Math.max(0, 1 - t * t))];
     const l = Math.hypot(n[0], n[1], n[2]);
     n = [n[0] / l, n[1] / l, n[2] / l];
     const grain = fbm(u * 0.03, v * 0.6, 3);
-    base = lerp3(hex('#8a4e26'), hex('#b06a34'), grain);
+    base = lerp3(hx('#8a4e26'), hx('#b06a34'), grain);
   }
   const diff = Math.max(0, n[0] * KEY_DIR[0] + n[1] * KEY_DIR[1] + n[2] * KEY_DIR[2]);
   const sunK = smooth(40, 200, x); // the sun's pool reaches its blade, not its handle off in the shade
-  const light: RGB = lerp3(hex('#5a5aa0'), hex('#ffe2a8'), sunK);
+  const light: RGB = lerp3(hx('#5a5aa0'), hx('#ffe2a8'), sunK);
   let c: RGB = [(base[0] * (0.28 + diff * 0.95 * light[0] / 255)), base[1] * (0.28 + diff * 0.95 * light[1] / 255), base[2] * (0.3 + diff * 0.95 * light[2] / 255)];
   // a hard glint along the bevel facing the sun
   const h = n[0] * 0.4 - n[1] * 0.5 + n[2] * 0.76;
-  c = add3(c, hex('#fff0c8'), Math.pow(Math.max(0, h), 40) * 0.8 * sunK);
+  c = add3(c, hx('#fff0c8'), Math.pow(Math.max(0, h), 40) * 0.8 * sunK);
   // the cool sky rim on its edge away from the sun
-  c = add3(c, hex('#8a8aff'), smooth(-0.2, -0.7, n[0]) * 0.4);
+  c = add3(c, hx('#8a8aff'), smooth(-0.2, -0.7, n[0]) * 0.4);
   // the sun's rim along its top edge (the bevel turned up, towards the light behind us) and its underside in shade
-  const upEdge = -(n[0] * PS * -1 + n[1] * PC) ;
-  c = add3(c, hex('#ffd890'), smooth(0.25, 0.6, upEdge) * 0.75 * sunK);
+  const upEdge = n[0] * PS - n[1] * PC;
+  c = add3(c, hx('#ffd890'), smooth(0.25, 0.6, upEdge) * 0.75 * sunK);
   c = mul3(c, 1 - smooth(0.25, 0.6, -upEdge) * 0.3);
   return { id, c };
 }
@@ -660,9 +665,9 @@ function hit(ctx: Ctx): void {
 
 // ——— the health bar ———
 
-const BAR = { x: 220, y: 54, w: 186, h: 24 };
+const BAR = { x: 232, y: 54, w: 186, h: 24 };
 /** Where the crack runs down through it. */
-const CRACK_X = 294;
+const CRACK_X = 306;
 
 function barPath(ctx: Ctx, x: number, y: number, w: number, h: number): void {
   ctx.beginPath();

@@ -1,7 +1,7 @@
 // Olive Oil Drizzle's card (Common: a still; Common batch 12, the gate's OD2, the cruet). The card adds burn to every
 // hit, so the picture is oil poured onto a pizza so hot it sizzles: by a Tuscan kitchen window at sunset a glass cruet
 // tips a long golden ribbon of oil onto a pizza, the low sun straight through the ribbon so it glows like a filament,
-// and where it lands the oil spits and a wisp of smoke curls up. No foot.
+// and where it lands the oil spits and two wisps of smoke curl up. No foot.
 //
 // Lit with the kit's lighting pass (keyLight): the one light is the low sun's gold, seen through the oil. The ribbon is
 // the brightest thing in the window, white-hot at its core where it crosses the sun's disc; its glow pools on the pizza
@@ -15,8 +15,8 @@
 // edge inked: the cruet (opaque: its glass's thick edge, a hard window glint, the oil inside an opaque gold body whose
 // level lies flat as it tips, a cork collar and a steel pourer), the pizza on its round wooden peel (the peel's handle
 // running off to the lower right), olives and an olive twig at the lower left; the oil's ribbon (a flat ribbon,
-// twisting, traced with them so it's inked too). Last the ribbon's glow, the spits (crisp droplets) and the smoke (one
-// shaped wisp, never puffs). All still (a Common has no motion: the shop's pop on buy is shared code).
+// twisting, traced with them so it's inked too). Last the smoke (two shaped wisps, never puffs), the ribbon's glow and
+// the spits (crisp droplets). All still (a Common has no motion: the shop's pop on buy is shared code).
 //
 // Scale: the cruet, the ribbon and the pizza together fill the window from the top band to the foot; the pizza about
 // half its width.
@@ -146,7 +146,8 @@ function cruetParts(p: V3): void {
   const bulge = RB * (1 - 0.1 * smooth(-0.1, 0.25, s));
   let body = (Math.hypot(r, s * 0.78) - bulge) * 0.9;
   body = Math.max(body, S_BOT - s);
-  const shoulder = Math.max(r - (0.075 + 0.2 * smooth(S_NECK0 + 0.1, S_NECK0 - 0.2, s)) * smooth(-0.4, 0.05, s), s - S_NECK1, -0.05 - s) * 0.85;
+  // (its radius changes with s, so the field is scaled down to stay a lower bound)
+  const shoulder = Math.max(r - (0.075 + 0.2 * smooth(S_NECK0 + 0.1, S_NECK0 - 0.2, s)) * smooth(-0.4, 0.05, s), s - S_NECK1, -0.05 - s) * 0.7;
   let glass = smin(body, shoulder, 0.1);
   // the neck's lip: a bead of glass under the cork
   glass = Math.min(glass, Math.hypot(r - 0.085, s - (S_NECK1 - 0.02)) - 0.022);
@@ -176,6 +177,8 @@ const BASIL: [number, number, number][] = [
   [-0.62, 0.42, 2.6],
   [0.25, -0.72, -0.5],
 ];
+/** The basil leaves with their turn's cosine and sine. */
+const BASIL_CS = BASIL.map(([u, v, a]) => [u, v, Math.cos(a), Math.sin(a)] as const);
 
 /** The handle's two ends (world), on the peel's mid-plane. */
 const HANDLE_P0: V3 = [Math.cos(HANDLE_A) * (PEEL_R - 0.1), Math.sin(HANDLE_A) * (PEEL_R - 0.1), -PEEL_T / 2];
@@ -205,9 +208,9 @@ function pizzaParts(p: V3): void {
     D[9] = pep;
     // the basil: leaves lying on the cheese, a little arched
     let bas = 9;
-    for (const [bu, bv, ba] of BASIL) {
-      const cu = (p[0] - bu) * Math.cos(ba) + (p[1] - bv) * Math.sin(ba);
-      const cv = -(p[0] - bu) * Math.sin(ba) + (p[1] - bv) * Math.cos(ba);
+    for (const [bu, bv, bc, bs] of BASIL_CS) {
+      const cu = (p[0] - bu) * bc + (p[1] - bv) * bs;
+      const cv = -(p[0] - bu) * bs + (p[1] - bv) * bc;
       const e = (Math.hypot(cu / 0.13, cv / 0.06) - 1) * 0.06;
       const zc = 0.056 + 0.012 * (1 - (cu / 0.13) ** 2);
       bas = Math.min(bas, Math.max(e, Math.abs(p[2] - zc) - 0.006));
@@ -217,7 +220,8 @@ function pizzaParts(p: V3): void {
   // the peel: a round board, and its handle running off towards us and the right (flattened: a board's handle)
   const peel = Math.max(r - PEEL_R, Math.abs(p[2] + PEEL_T / 2) - PEEL_T / 2) - 0.008;
   const hq: V3 = [p[0], p[1], HANDLE_P0[2] + (p[2] - HANDLE_P0[2]) * 1.6];
-  D[5] = Math.min(peel, capsule(hq, HANDLE_P0, HANDLE_P1) - 0.085);
+  // (z stretched 1.6 ×: divided back so the distance stays a lower bound)
+  D[5] = Math.min(peel, (capsule(hq, HANDLE_P0, HANDLE_P1) - 0.085) / 1.6);
 }
 
 function oliveParts(p: V3): void {
@@ -258,15 +262,18 @@ function oliveParts(p: V3): void {
   D[7] = tw;
 }
 
+/** The bounds' centres: the cruet's sphere, the peel handle's circle. */
+const CRUET_BC = addV(CRUET_C, CRUET_A, 0.22);
+const HANDLE_BC = [Math.cos(HANDLE_A) * 1.6, Math.sin(HANDLE_A) * 1.6];
+
 /** The bounds (world): past them, their parts aren't measured. */
 const BOUNDS = {
-  cruet: (p: V3): number => Math.hypot(...sub(p, addV(CRUET_C, CRUET_A, 0.22))) - 0.78,
+  cruet: (p: V3): number => Math.hypot(p[0] - CRUET_BC[0], p[1] - CRUET_BC[1], p[2] - CRUET_BC[2]) - 0.78,
   pizza: (p: V3): number => {
-    const hc = [Math.cos(HANDLE_A) * 1.6, Math.sin(HANDLE_A) * 1.6];
-    const r = Math.min(Math.hypot(p[0], p[1]) - PEEL_R - 0.05, Math.hypot(p[0] - hc[0], p[1] - hc[1]) - 0.7);
+    const r = Math.min(Math.hypot(p[0], p[1]) - PEEL_R - 0.05, Math.hypot(p[0] - HANDLE_BC[0], p[1] - HANDLE_BC[1]) - 0.7);
     return Math.max(r, p[2] - 0.25, COUNTER - 0.05 - p[2]);
   },
-  olives: (p: V3): number => Math.max(Math.hypot(p[0] + 1.75, p[1] + 0.6) - 0.8, p[2] - 0.25),
+  olives: (p: V3): number => Math.max(Math.hypot(p[0] + 1.75, p[1] + 0.6) - 0.95, p[2] - 0.25),
 };
 
 /** Which groups a ray through this point of the card may meet (from their boxes on the card). */
@@ -591,7 +598,7 @@ function inkW(a: number, b: number): number {
 /** The groups' boxes on the card (each a little generous), so a ray marches only what it may meet. */
 const BOX_CRUET = { x0: 60, x1: 275, y0: 20, y1: 160 };
 const BOX_PIZZA = { x0: 110, x1: 560, y0: 150, y1: 300 };
-const BOX_OLIVES = { x0: 0, x1: 140, y0: 200, y1: 300 };
+const BOX_OLIVES = { x0: 0, x1: 150, y0: 200, y1: 300 };
 const inBox = (b: { x0: number; x1: number; y0: number; y1: number }, x: number, y: number): boolean => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
 
 function paintSolids(ctx: Ctx): void {
@@ -852,24 +859,23 @@ function ribbonGlow(ctx: Ctx): void {
 /** The spits: crisp droplets of oil thrown up and out from where it lands, each inked, lit gold, a glint. */
 const SPITS: [number, number, number, number][] = [
   // [dx, dy from the landing, size, angle of flight]
-  [-26, -20, 3.4, -2.4],
-  [-44, -9, 2.6, -2.8],
-  [24, -24, 3.2, -0.7],
-  [42, -12, 2.4, -0.4],
-  [-12, -36, 2.4, -1.9],
-  [14, -40, 2.0, -1.2],
-  [-58, -2, 1.8, -3.0],
-  [57, -3, 2.0, -0.2],
-  [32, -40, 1.6, -0.9],
+  [-31.2, -24, 5.1, -2.4],
+  [-52.8, -10.8, 3.9, -2.8],
+  [28.8, -28.8, 4.8, -0.7],
+  [50.4, -14.4, 3.6, -0.4],
+  [-14.4, -43.2, 3.6, -1.9],
+  [16.8, -48, 3, -1.2],
+  [-69.6, -2.4, 2.7, -3],
+  [68.4, -3.6, 3, -0.2],
+  [38.4, -48, 2.4, -0.9],
 ];
 
 function spits(ctx: Ctx): void {
   const [lx, ly] = CAM.proj(LAND);
   ctx.save();
-  for (const [dx, dy, s0, a] of SPITS) {
-    const s = s0 * 1.5;
-    const x = lx + dx * 1.2;
-    const y = ly + dy * 1.2;
+  for (const [dx, dy, s, a] of SPITS) {
+    const x = lx + dx;
+    const y = ly + dy;
     // a short hot streak behind it (its flight)
     ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = rgba('#ffb040', 0.5);
@@ -905,7 +911,7 @@ function spits(ctx: Ctx): void {
   ctx.restore();
 }
 
-/** The smoke: one shaped wisp curling up off the pizza where the oil sizzles, a crisp tapering ribbon (never puffs),
+/** The smoke: two shaped wisps curling up off the pizza where the oil sizzles, a crisp tapering ribbon (never puffs),
  *  lit warm from below, the dusk's cool on its far edge, thinning to nothing. */
 function smoke(ctx: Ctx): void {
   const [lx, ly] = CAM.proj(LAND);
@@ -957,7 +963,7 @@ function smoke(ctx: Ctx): void {
 const L = keyLight({ x: SUN_X, y: SUN_Y + 6, col: '#ffa83a', reach: 300, dark: '#0e0606', fill: '#2a2a50', hot: '#fff0c0', rimCol: '#ffc070' });
 
 function room(ctx: Ctx): void {
-  pixels(ctx, { x: 0, y: 0, w: W, h: H }, (x, y, o) => roomPx(x, y, o));
+  pixels(ctx, { x: 0, y: 0, w: W, h: H }, roomPx);
   L.surround(ctx, 0.75);
   contacts(ctx);
 }
