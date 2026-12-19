@@ -527,8 +527,8 @@ function swirl(ctx: Ctx, x: number, y: number, r: number, a: number): void {
   ctx.save();
   ctx.lineCap = 'round';
   for (const [w, col] of [
-    [6.4, INK],
-    [3.2, '#e8d4ff'],
+    [8, INK],
+    [4.4, '#efe0ff'],
   ] as [number, string][]) {
     ctx.lineWidth = w;
     ctx.strokeStyle = col;
@@ -566,10 +566,11 @@ function burst(ctx: Ctx): void {
     ctx.restore();
     for (let i = 0; i < 9; i++) {
       const a = base + (hash(i, k + 3) - 0.5) * 2.6 + (k ? 0.5 : -0.5);
-      const dist = 36 + 34 * hash(i, k + 7) ** 0.8;
+      const sa = Math.sin(a);
+      // pulled in (never past 26 px from the holes) so every flake stays whole inside the shop's crop (its top ~36, a flake ~8 px each way)
+      const dist = Math.max(26, Math.min(36 + 34 * hash(i, k + 7) ** 0.8, sa < 0 ? (top[1] - 48) / -sa : 1e9));
       const x = top[0] + Math.cos(a) * dist;
-      const y = top[1] + Math.sin(a) * dist;
-      if (y < 22) continue;
+      const y = top[1] + sa * dist;
       flake(ctx, x, y, 10 + 6 * hash(i, k + 9), a + hash(i, k + 11) * 3, greens[i % 4]);
     }
   });
@@ -577,9 +578,9 @@ function burst(ctx: Ctx): void {
   star(ctx, 268, 72, 14, 0.2);
   star(ctx, 84, 150, 12, 0.5);
   star(ctx, 486, 160, 13, 0.1);
-    swirl(ctx, 90, 82, 15, 2.2);
-  swirl(ctx, 478, 90, 15, 1.1);
-    swirl(ctx, 64, 236, 13, 1.6);
+  swirl(ctx, 90, 82, 17, 2.2);
+  swirl(ctx, 478, 90, 17, 1.1);
+  swirl(ctx, 64, 236, 15, 1.6);
   star(ctx, 500, 236, 11, 0.3);
 }
 
