@@ -499,7 +499,7 @@ function shadeBoard(p: V3, rd: V3): Sample {
   const ed = -(len2(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - BR);
   let ao = 1;
   if (n[2] > 0.9 && Math.abs(ed - 0.2) < 0.035) {
-    alb = mul3(alb, 0.5 + 0.4 * smooth(0, 0.035, ed - 0.2 + 0.035) * 0);
+    alb = mul3(alb, 0.5);
     ao = 0.5;
   }
   if (n[2] < 0.5) alb = lerp3(alb, hx('#2a160a'), 0.3);
@@ -593,8 +593,8 @@ function tuft(x: number, z: number): { alb: RGB; n: V3; ao: number } {
   const v = x / su - z / sz;
   const fu = u - Math.floor(u) - 0.5;
   const fv = v - Math.floor(v) - 0.5;
-  // the pillow: highest in the middle of each diamond, creased along its edges, pulled in to the buttons
-  const hgt = Math.cos(Math.PI * fu) * Math.cos(Math.PI * fv);
+  // the pillow (cos(pi u) cos(pi v)): highest in the middle of each diamond, creased along its edges, pulled in to
+  // the buttons; its slopes:
   const gu = -Math.PI * Math.sin(Math.PI * fu) * Math.cos(Math.PI * fv);
   const gv = -Math.PI * Math.cos(Math.PI * fu) * Math.sin(Math.PI * fv);
   // d/dx and d/dz of the height (u and v both run with x; with z, u up and v down)
@@ -615,7 +615,6 @@ function tuft(x: number, z: number): { alb: RGB; n: V3; ao: number } {
     alb = hx('#1c4434');
     ao = 1;
   }
-  void hgt;
   return { alb, n: bn ?? n, ao };
 }
 

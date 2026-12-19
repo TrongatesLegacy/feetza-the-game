@@ -373,7 +373,7 @@ function shadeGlaze(p: V3, rd: V3): Sample {
   return { id, c };
 }
 
-function shadeInside(id: number, p: V3, rd: V3): Sample {
+function shadeInside(id: number, p: V3): Sample {
   const q = toLocal(p);
   const n = normalAt(sdf, p, 0.002);
   if (id === 8) {
@@ -388,7 +388,6 @@ function shadeInside(id: number, p: V3, rd: V3): Sample {
   let c = lerp3(hx('#fff4c8'), hx('#ffa020'), deep * 0.8);
   if (row < 0.09) c = lerp3(c, hx('#c86a10'), 0.6);
   c = add3(c, hx('#ffffff'), smooth(0.2, 0.0, row) * 0.15);
-  void rd;
   return { id, c: mul3(c, 1.35) };
 }
 
@@ -448,7 +447,7 @@ function sample(x: number, y: number): Sample | null {
   const id = D[1];
   if (id === 1) return shadeGlaze(p, rd);
   if (id === 4) return shadeCoin(D[2], p, rd);
-  return shadeInside(id, p, rd);
+  return shadeInside(id, p);
 }
 
 // ——— the bedroom, per pixel ———
@@ -476,7 +475,7 @@ function roomCol(x: number, y: number): RGB {
       let c = lerp3(hx('#0c0c22'), hx('#16163a'), fbm(fx * 2, fz * 2, 2));
       // the shelf's shadow under it, and a bracket at each end
       c = mul3(c, 0.4 + 0.6 * smooth(-SHELF_T, -SHELF_T - 0.6, fz));
-      for (const bx of [-2.6, 3.0]) if (Math.abs(fx - bx) < 0.06 && fz > -SHELF_T - 0.5 + (Math.abs(fx - bx) < 0.06 ? 0 : 0)) c = lerp3(hx('#2a2a48'), hx('#6a6a9a'), smooth(0.06, -0.06, fx - bx));
+      for (const bx of [-2.6, 3.0]) if (Math.abs(fx - bx) < 0.06 && fz > -SHELF_T - 0.5) c = lerp3(hx('#2a2a48'), hx('#6a6a9a'), smooth(0.06, -0.06, fx - bx));
       return c;
     }
     // the shelf's top: painted wood, the gold pooled on it, the coins' and the pig's contact
