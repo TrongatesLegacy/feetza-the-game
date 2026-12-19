@@ -105,10 +105,7 @@ function owlShell(p: V3): number {
   const b = ell(p, BODY, BODY_R);
   const h = headD(p);
   let m = smin(b, h, 0.18);
-  for (const s of [-1, 1]) {
-    const w = ell(p, WING_C[s < 0 ? 0 : 1], WING_R);
-    m = smin(m, w, 0.05);
-  }
+  for (const c of WING_C) m = smin(m, ell(p, c, WING_R), 0.05);
   return m;
 }
 /** The face: the head's front cut flat (the heart-shaped disc), returned with which side won. */
@@ -344,6 +341,10 @@ function partOf(p: V3): number {
 
 // ——— shading ———
 
+/** The bell's two dark creases, each between a pair of its raised rings. */
+const CREASE_HI = 0.47;
+const CREASE_LO = HB - 0.52;
+
 /** A raised ring round the bell at height `c` (in its frame), `w` wide: 1 on it, falling to 0. */
 const ringAt = (h: number, c: number, w: number): number => smooth(w, w * 0.4, Math.abs(h - c));
 /** A specular band down the bell at azimuth `c0`, `w` wide. */
@@ -567,7 +568,7 @@ function shadeBell(p: V3, n: V3, d: V3, sx: number, sy: number): RGB {
   if (h < 0.5 && fbm(lx * 4, h * 6 + ly, 2) > 0.58) alb = lerp3(alb, hx('#4a8a7a'), 0.6);
   const rings = Math.max(ringAt(h, 0.38, 0.06), ringAt(h, 0.55, 0.03), ringAt(h, HB - 0.42, 0.05), ringAt(h, HB - 0.62, 0.03));
   alb = lerp3(alb, hx('#d8a050'), 0.5 * rings);
-  if (Math.abs(h - 0.47) < 0.012 || Math.abs(h - HB - 0.52 + 1.04) < 0.01) alb = mul3(alb, 0.5);
+  if (Math.abs(h - CREASE_HI) < 0.012 || Math.abs(h - CREASE_LO) < 0.01) alb = mul3(alb, 0.5);
   const [m, s] = moonOn(sx, sy, n, 0.1);
   const f = smooth(-0.4, 1, dot(n, FILL_D));
   let c: RGB = mul3(alb, 0.18 + 0.16 * f);
@@ -740,7 +741,8 @@ function timbers(ctx: Ctx): void {
       ctx.lineTo(x1 + nx * k, y1 + ny * k);
       ctx.stroke();
     }
-    // its edge towards the shaft lit cool
+    // its edge towards the shaft lit cool: +n is the side facing it for each of these (the post's left, the cross-beam's
+    // underside, the braces' lower sides, which the shaft passes below)
     ctx.strokeStyle = 'rgba(150,180,230,0.45)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -800,6 +802,11 @@ function eyes(ctx: Ctx): void {
   ctx.lineCap = 'round';
   for (const s of [-1, 1]) {
     const [x, y] = CAM.proj([OX + s * 0.2, FACE_Y, 1.79]);
+    // the dark smudge round the eye a barn owl has, soft, under the lid's ink
+    ctx.fillStyle = 'rgba(90,60,40,0.18)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 1, 12, 7, 0, 0, TAU);
+    ctx.fill();
     // a content curve: a shut lid bowed down, a lash flick at its outer end
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3.4;
@@ -812,16 +819,11 @@ function eyes(ctx: Ctx): void {
     ctx.moveTo(x + s * 9, y - 1);
     ctx.lineTo(x + s * 13, y - 4);
     ctx.stroke();
-    // the dark smudge round the eye a barn owl has, soft
-    ctx.fillStyle = 'rgba(90,60,40,0.18)';
-    ctx.beginPath();
-    ctx.ellipse(x, y + 1, 12, 7, 0, 0, TAU);
-    ctx.fill();
   }
   ctx.restore();
 }
 
-/** The sound rings: crisp arcs rolling off the bell's lip towards the owl, and a fainter set off its far side. */
+/** The sound rings: crisp arcs rolling off the bell's lip at the owl's near plug, a faint warm glow along them. */
 function soundRings(ctx: Ctx): void {
   const [mx, my] = CAM.proj(addV(PV, [SS, 0, -CS], CROWN + HB));
   ctx.save();
@@ -863,6 +865,8 @@ function soundRings(ctx: Ctx): void {
 }
 
 const [KX, KY] = CAM.proj([OX, FACE_Y, 1.6]);
+/** The grade's light sits up and to the left of the owl's face, towards the shaft it stands in (the shaft itself is
+ *  drawn by shaftAir and litForm; keyLight here only grades and shades the card round it). */
 const L = keyLight({ x: KX - 40, y: KY - 20, col: '#b8ccff', reach: 280, dark: '#060a18', fill: '#26345a', hot: '#eef4ff', rimCol: '#d8e4ff' });
 
 export const EARPLUGS_CARD: CardSceneSpec = {
