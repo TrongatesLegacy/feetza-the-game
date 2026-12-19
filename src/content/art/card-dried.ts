@@ -5,7 +5,7 @@
 //
 // Lit with the kit's lighting pass (keyLight): the one light is the oregano's own green glow through the glass. It
 // lights the shelf in a green pool, rims the spice tins either side on their jar-facing edges and the shelf above on
-// its underside; the lid takes it from below and the sparks from above. The shelf's dark is a bottle green.
+// its underside; the lid takes it from below and the sparks from above. The cupboard's dark is a violet-black, the counter-colour to the green.
 //
 // Far to near: the back boards of the spice cupboard; the shelf above (only its underside, at the top edge); the spice
 // tins and the pepper mill along the shelf, dark; the shelf's top and front edge; the jar (traced pixel by pixel as a
@@ -72,7 +72,7 @@ const TINS: [number, number, number, number, number][] = [
 const D: number[] = new Array(16).fill(9);
 function parts(p: V3): void {
   // (the jar only near it, each tin only near it: past a bound, the bound's distance stands in)
-  const jb = Math.max(Math.hypot(p[0], p[1]) - LR - 0.1, Math.abs(p[2] - T1 / 2) - T1 / 2 - 0.1);
+  const jb = Math.max(Math.hypot(p[0], p[1]) - Math.max(R, LR) - 0.1, Math.abs(p[2] - T1 / 2) - T1 / 2 - 0.1);
   if (jb > 0.2) D[1] = D[3] = D[4] = jb;
   else jarParts(p);
   tinParts(p);
@@ -87,7 +87,7 @@ function jarParts(p: V3): void {
 function tinParts(p: V3): void {
   TINS.forEach(([x, y, r, h, kind], i) => {
     const l: V3 = [p[0] - x, p[1] - y, p[2]];
-    const tb = Math.max(Math.hypot(l[0], l[1]) - r * 1.1, Math.abs(l[2] - h / 2) - h / 2 - 0.05);
+    const tb = Math.max(Math.hypot(l[0], l[1]) - r * 1.1, Math.abs(l[2] - h / 2) - h / 2 - 0.15);
     if (tb > 0.2) {
       D[6 + 2 * i] = D[7 + 2 * i] = tb;
       return;
@@ -97,7 +97,8 @@ function tinParts(p: V3): void {
       const q = Math.hypot(l[0], l[1]);
       const rz = r * (0.82 + 0.18 * Math.cos((l[2] / h) * TAU * 0.9));
       D[6 + 2 * i] = Math.max(q - rz, -l[2], l[2] - h * 0.86);
-      D[7 + 2 * i] = Math.hypot(q * 1.1, l[2] - h * 0.92) - r * 0.52;
+      // (the knob squashed across: its distance scaled back so it never overstates)
+      D[7 + 2 * i] = (Math.hypot(q * 1.1, l[2] - h * 0.92) - r * 0.52) / 1.1;
     } else {
       D[6 + 2 * i] = rcyl(l, r, 0, h * 0.84, 0.05);
       D[7 + 2 * i] = rcyl(l, r * 1.04, h * 0.8, h, 0.04);
@@ -240,8 +241,7 @@ function shadeGlass(p: V3, n: V3, d: V3): RGB {
   const ang = Math.atan2(p[1], p[0]);
   const z = p[2];
   // the flakes: torn leaf bits packed against the glass (a cell noise: each cell a flake with its own olive, their
-  // edges dark), the glow showing through the cracks between them
-  // two sizes of flake: big torn leaves in drifts among the fine crumble
+  // edges dark) in two sizes, big torn leaves in drifts among the fine crumble
   const big = fbm(ang * 1.8 + 2, z * 1.8, 2) > 0.55;
   const fs = big ? 7.5 : 13;
   const [f1, f2, fid] = cells(ang * R * fs + 0.6 * fbm(ang * 4, z * 4, 2), z * fs);
@@ -303,7 +303,6 @@ function shadeLabel(p: V3, n: V3, d: V3, art: { w: number; h: number; d: Uint8Cl
   c = add3(c, hex('#6aff3a'), 0.5 * smooth(0.3, 0.05, nv));
   // the paper's ends tucked: darker just inside the band's top and bottom
   c = mul3(c, 1 - 0.3 * smooth(LZ0 + 0.05, LZ0, p[2]) - 0.3 * smooth(LZ1 - 0.05, LZ1, p[2]));
-  void reflect;
   return c;
 }
 
@@ -417,8 +416,8 @@ const SHELF_FRONT = CAM.proj([0, -1.6, 0])[1];
 /** The shelf above: its underside's front edge on the card. */
 const UPPER = 22;
 
-/** Wood (a warm albedo) under the jar's green light and the cupboard's faint plum fill: lit near the jar, its own warm
- *  brown in between, plum in the dark. */
+/** Wood (a warm albedo) under the jar's green light and the cupboard's faint violet fill: lit near the jar, its own warm
+ *  brown in between, violet in the dark. */
 function woodLit(alb: RGB, g: number): RGB {
   return [alb[0] * (FILL[0] / 255 + (GLOW[0] / 255) * g), alb[1] * (FILL[1] / 255 + (GLOW[1] / 255) * g), alb[2] * (FILL[2] / 255 + (GLOW[2] / 255) * g)];
 }
@@ -516,7 +515,7 @@ function glow(ctx: Ctx): void {
 }
 
 /** The fizz off the lid: forked green sparks crackling out from its rim and the terminal (a lime body, a white core),
- *  crisp dots and four-point stars flung out. */
+ *  crisp dots flung out. */
 function sparks(ctx: Ctx): void {
   const top = CAM.proj([0, 0, T1]);
   const rimL = CAM.proj([-LR, 0, LID1]);

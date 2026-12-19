@@ -3,12 +3,13 @@
 // a pizza stands tilted up on a gilt easel in the spotlight, the footlights along the bow's rail blazing up at it, bulb
 // strings swagged from the stacks, the calliope on the upper deck letting off steam. No crowd, no foot.
 //
-// Lit with the kit's lighting pass (keyLight): the one light is the show's own, warm gold: the spotlight (off the frame,
-// front left, its beam crossing the window) and the footlights on the rail both on the pizza (the brightest thing in the window), its pool on the stage round
-// the stand, the cabin's windows and the bulbs. All of it lies in the dark river below as broken gold streaks (the pool
-// the brief names). The counter-colour is the night's blue: the sky, the shade sides of the white boat, the river.
+// Lit with the kit's lighting pass (keyLight): the one light is the show's own warm gold. The spotlight (off the frame,
+// front left, its beam crossing the window) and the footlights on the rail both fall on the pizza, the brightest thing
+// in the window, and pool on the stage round the easel; the cabin's windows and the bulbs glow the same gold. All of it
+// lies in the dark river below as broken gold streaks, so the light's pool reaches the water. The counter-colour is the
+// night's blue: the sky, the shade sides of the white boat, the river.
 //
-// Framing (the brief: a wide boat forces small parts): the bow and the upper deck only, close, the pizza about a third
+// Framing (a whole boat would leave every part small): the bow and the upper deck only, close, the pizza about a third
 // of the frame's height in its middle, the calliope beside it; the rest of the boat runs off the edges.
 //
 // Far to near: the night sky and its stars, the far shore a dark band of trees; the river; the boat (traced pixel by
@@ -42,7 +43,8 @@ const INK = '#06060f';
 
 // ——— the camera and the boat (world units: z up, y away from us; the bow's deck at z = 0, the stand's foot the origin) ———
 
-const CAM = camera({ cx: 280, cy: 196, k: 770, pitch: (13 * Math.PI) / 180, dist: 9 });
+const CAM_K = 770;
+const CAM = camera({ cx: 280, cy: 196, k: CAM_K, pitch: (13 * Math.PI) / 180, dist: 9 });
 
 /** The river's surface, and its far bank (world y). */
 const WATER = -0.42;
@@ -135,6 +137,9 @@ const EASEL: [V3, V3, number][] = [
   [addV(PLATE_FOOT, [-0.5, 0, 0]), addV(PLATE_FOOT, [0.5, 0, 0]), 0.05],
 ];
 
+/** Where the easel's three legs meet the deck. */
+const EASEL_FEET: V3[] = EASEL.slice(0, 3).map(([a]) => a);
+
 function capsule(p: V3, a: V3, b: V3): number {
   const ab = sub3(b, a);
   const ap = sub3(p, a);
@@ -199,7 +204,8 @@ function lowParts(x: number, y: number, z: number): void {
   let bulb = 9;
   // (they stand in a band just inside the outline: well within it, a bound stands in)
   if (ol < -0.65) hood = bulb = Math.max(0.05, 0.5 * (-ol - 0.5));
-  else if (y < BOW_Y0 + 0.2 && z < 0.4) {
+  else if (!(y < BOW_Y0 + 0.2 && z < 0.4)) hood = bulb = Math.max(z - 0.2, y - BOW_Y0 - 0.2, 0.02);
+  else {
     for (const [fx, fy, ca, sa] of FOOT) {
       const dx = x - fx;
       const dy = y - fy;
@@ -419,11 +425,12 @@ function shadeWhite(p: V3, n: V3, d: V3): RGB {
     // the cabin's boards (level) and its windows: tall arches glowing warm from inside
     const bd = b[2] / 0.12;
     if (bd - Math.floor(bd) < 0.07) alb = mul3(alb, 0.78);
-    if (Math.abs(nb[1] + 1) < 0.1 && b[2] < CAB_H - 0.05) {
-      const wx = b[0] / 0.62;
+    if (Math.abs(nb[1] + 1) < 0.1 && b[2] < CAB_H) {
+      // (seven across the front, the outer two clear of the corners; arch and frame clear of the roof)
+      const wx = b[0] / 0.58;
       const wi = Math.round(wx);
-      const fx = (wx - wi) * 0.62;
-      const wz = b[2] - 0.62;
+      const fx = (wx - wi) * 0.58;
+      const wz = b[2] - 0.56;
       const inWin = Math.abs(fx) < 0.17 && wz > -0.4 && (wz < 0.2 || Math.hypot(fx, wz - 0.2) < 0.17);
       if (inWin && Math.abs(wi) <= 3) {
         // the window: warm light inside, its glazing bars, a curtain's edge
@@ -453,7 +460,7 @@ function shadeWhite(p: V3, n: V3, d: V3): RGB {
     const sh = standShadow(p);
     c = mul3(c, 0.35 + 0.65 * sh);
     // the easel's feet pressing down: a dark contact under each
-    for (const [a] of EASEL.slice(0, 3)) c = mul3(c, 0.35 + 0.65 * smooth(0.04, 0.16, Math.hypot(p[0] - a[0], p[1] - a[1])));
+    for (const a of EASEL_FEET) c = mul3(c, 0.35 + 0.65 * smooth(0.04, 0.16, Math.hypot(p[0] - a[0], p[1] - a[1])));
   }
   // the windows' warm spill on the deck before them
   if (nb[2] > 0.8 && b[1] > CAB_Y - 1.2) c = add3(c, mul3(alb, 0.25), smooth(CAB_Y - 1.2, CAB_Y, b[1]));
@@ -616,9 +623,10 @@ function boxSpan(o: V3, d: V3): [number, number] {
 
 /** The height above which only the stacks stand (world z). */
 const TOP = CAB_H + 1.45;
-/** A ray's first hit on a stack's side past t0 (the stacks are upright cylinders in the boat's frame): t, or -1. */
-function stackHit(o: V3, d: V3, t0: number): number {
-  const ob = toBoat(o);
+/** A ray's (from the eye) first hit on a stack's side past t0 (the stacks are upright cylinders in the boat's frame): t, or -1. */
+const EYE_B = toBoat(CAM.eye);
+function stackHit(d: V3, t0: number): number {
+  const ob = EYE_B;
   const db = toBoat(d);
   let best = -1;
   for (const [sx, sy] of STACKS) {
@@ -645,7 +653,7 @@ function conePass(): Float32Array {
   const out = new Float32Array(nx * ny);
   // (the cone's half-angle: the tile's half diagonal and a pixel over, at the lens's k; a margin for parts whose
   // distances run a little steep)
-  const a = (1.5 * (TILE * 0.7072 + 1)) / 770;
+  const a = (1.5 * (TILE * 0.7072 + 1)) / CAM_K;
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
       const d = CAM.ray((i + 0.5) * TILE, (j + 0.5) * TILE);
@@ -653,7 +661,8 @@ function conePass(): Float32Array {
       let start = 99;
       if (t1 > t0) {
         let t = Math.max(3, t0);
-        for (let k = 0; k < 80 && t < t1 + 0.5; k++) {
+        let k = 0;
+        for (; k < 80 && t < t1 + 0.5; k++) {
           const sd = sdf(addV(eye, d, t));
           if (sd < t * a + 0.01) {
             start = Math.max(3, t - 0.05);
@@ -661,6 +670,8 @@ function conePass(): Float32Array {
           }
           t += (sd - t * a) * 0.9;
         }
+        // (out of steps short of the box's far side: start the tile's rays where the cone stopped, never skip them)
+        if (k === 80) start = Math.max(3, t - 0.05);
       }
       out[j * nx + i] = start;
     }
@@ -689,17 +700,21 @@ function paintSolids(ctx: Ctx): void {
       const q = toBoat(addV(eye, d, tDeck));
       deck = q[1] < CAB_Y - 0.01 && outline(q[0], q[1]) < -0.12;
     }
+    let t = -1;
     NO_DECK = deck;
-    const t = t1 > t0 && ts < tm ? march(sdf, eye, d, ts, deck ? tDeck : tm, 0.003, 100) : -1;
-    NO_DECK = false;
+    try {
+      if (t1 > t0 && ts < tm) t = march(sdf, eye, d, ts, deck ? tDeck : tm, 0.003, 100);
+    } finally {
+      NO_DECK = false;
+    }
     if (deck && t < 0) {
       const p = addV(eye, d, tDeck);
       return { id: 3, c: shadeWhite(p, [0, 0, 1], d) };
     }
     if (t < 0 && tTop < 99) {
-      const ts = stackHit(eye, d, tTop);
-      if (ts > 0) {
-        const p = addV(eye, d, ts);
+      const tStack = stackHit(d, tTop);
+      if (tStack > 0) {
+        const p = addV(eye, d, tStack);
         const b = toBoat(p);
         const [sx, sy] = STACKS[Math.abs(b[0] - STACKS[0][0]) < Math.abs(b[0] - STACKS[1][0]) ? 0 : 1];
         const n = fromBoat(norm([b[0] - sx, b[1] - sy, 0]));
@@ -730,7 +745,7 @@ function skyPx(x: number, y: number, o: Float32Array): void {
   let c = lerp3(hx('#050a26'), hx('#1a2e5a'), smooth(0, 100, y));
   if (hash(Math.floor(x), Math.floor(y)) > 0.997) c = add3(c, hx('#e8f0ff'), 0.4 + 0.6 * hash(Math.floor(y), Math.floor(x)));
   if (y > shore(x)) {
-    // the far shore: a dark band of trees, a cottage's lit window or two far off
+    // the far shore: a dark band of trees, three cottages' lit windows far off
     c = mul3(hx('#070b1c'), 0.9 + 0.2 * fbm(x * 0.1, y * 0.1, 2));
     for (const wx of [62, 118, 486]) if (Math.abs(x - wx) < 1.6 && Math.abs(y - shore(wx) - 9) < 1.4) c = hx('#ffc060');
   }
@@ -765,7 +780,11 @@ function beam(ctx: Ctx): void {
   ctx.restore();
 }
 
-/** A catenary of bulbs between two world points, sagging; its reflection in the river below. */
+/** Where the river shows on a column of the card below the boat: hand-picked from the still (under the hull its foot,
+ *  at about y 262; past the hull's ends, from the shore down). */
+const riverTop = (x: number): number => (Math.abs(x - 280) < 210 ? 262 : 120);
+
+/** A swag of bulbs between two world points, sagging; its reflection in the river below. */
 function bulbString(ctx: Ctx, a: V3, b: V3, sag: number, n: number, seed: number): void {
   const pts: [number, number][] = [];
   const ref: [number, number][] = [];
@@ -824,8 +843,6 @@ function bulbString(ctx: Ctx, a: V3, b: V3, sag: number, n: number, seed: number
   }
   ctx.restore();
 }
-/** Where the river shows on a column of the card below the boat (rough: the hull's foot). */
-const riverTop = (x: number): number => (Math.abs(x - 280) < 210 ? 262 : 120);
 
 function bulbs(ctx: Ctx): void {
   const top = (i: number): V3 => fromBoat([STACKS[i][0], STACKS[i][1] - 0.24, 2.9]);
@@ -871,19 +888,28 @@ function steam(ctx: Ctx): void {
   ctx.restore();
 }
 
-/** The footlights' and the windows' glow (added), crisp at their hearts. */
+/** The footlights' glow (added), crisp at their hearts, and the pizza's warm spill on the stage round the easel. */
 function glows(ctx: Ctx): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const f of FOOT_W) {
     const [x, y] = CAM.proj(addV(f, [0, 0, 0.02]));
-    const g = ctx.createRadialGradient(x, y, 0, x, y, 26);
-    g.addColorStop(0, rgba('#fff0c0', 0.55));
-    g.addColorStop(0.3, rgba('#ffb848', 0.2));
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 30);
+    g.addColorStop(0, rgba('#fff0c0', 0.65));
+    g.addColorStop(0.3, rgba('#ffb848', 0.24));
     g.addColorStop(1, rgba('#ffb848', 0));
     ctx.fillStyle = g;
-    ctx.fillRect(x - 26, y - 26, 52, 52);
+    ctx.fillRect(x - 30, y - 30, 60, 60);
   }
+  // (flattened onto the deck: an ellipse round the easel's foot)
+  const [sx, sy] = CAM.proj([PC[0], PC[1], 0]);
+  ctx.translate(sx, sy);
+  ctx.scale(1, 0.4);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 120);
+  g.addColorStop(0, rgba('#ffc860', 0.22));
+  g.addColorStop(1, rgba('#ffc860', 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(-120, -120, 240, 240);
   ctx.restore();
 }
 
