@@ -173,6 +173,10 @@ const LIGHTS: V3[] = [
 const LW = [1, 1.25, 0.8];
 /** The ember's light at p (normal n): N·L, inverse square; `wrap` softens the terminator. */
 function emberLight(p: V3, n: V3, wrap = 0): number {
+  // only the face's side gets the light (the blade hides the rest)
+  const side = (p[0] - P0[0]) * PN[0] + (p[1] - P0[1]) * PN[1] + (p[2] - P0[2]) * PN[2];
+  const shade = smooth(-0.35, 0.05, side);
+  if (shade <= 0) return 0;
   let lit = 0;
   for (let i = 0; i < 3; i++) {
     const L = LIGHTS[i];
@@ -183,9 +187,6 @@ function emberLight(p: V3, n: V3, wrap = 0): number {
     const nl = (n[0] * dx + n[1] * dy + n[2] * dz) / Math.sqrt(d2);
     const k = wrap ? clamp((nl + wrap) / (1 + wrap), 0, 1) : Math.max(0, nl);
     if (k <= 0) continue;
-    // only the face's side gets the light (the blade hides the rest)
-    const side = (p[0] - P0[0]) * PN[0] + (p[1] - P0[1]) * PN[1] + (p[2] - P0[2]) * PN[2];
-    const shade = smooth(-0.35, 0.05, side);
     lit += (LW[i] * 0.9 * k * shade) / (1 + 2.6 * d2);
   }
   return lit;
@@ -278,6 +279,8 @@ interface Log {
   r: number;
   split: number;
   len: number;
+  /** The split's normal (cos, sin of split), filled in below. */
+  sc?: [number, number];
 }
 const LOGS: Log[] = [
   { c: [-1.5, 0.75, 0.36], r: 0.36, split: 9, len: 1.5 },
@@ -296,6 +299,7 @@ const LOGS: Log[] = [
   { c: [0.7, 0.98, 1.6], r: 0.33, split: -1.4, len: 1.3 },
   { c: [1.45, 1.0, 1.58], r: 0.32, split: 9, len: 1.3 },
 ];
+for (const g of LOGS) g.sc = [Math.cos(g.split), Math.sin(g.split)];
 /** A log's distance: a round along y (its end at c[1], running back), cut flat where it's split. */
 function logD(g: Log, p: V3): number {
   const dx = p[0] - g.c[0];
@@ -304,7 +308,7 @@ function logD(g: Log, p: V3): number {
   const a = Math.atan2(dz, dx);
   const r = g.r * (1 + 0.04 * Math.sin(a * 5 + g.c[0] * 7));
   let d = len2(dx, dz) - r;
-  if (g.split < 8) d = Math.max(d, -(dx * Math.cos(g.split) + dz * Math.sin(g.split)) - 0.02 * r);
+  if (g.split < 8) d = Math.max(d, -(dx * g.sc![0] + dz * g.sc![1]) - 0.02 * r);
   const dy = Math.max(g.c[1] - p[1], p[1] - g.c[1] - g.len);
   return Math.max(d, dy) - 0.012;
 }
@@ -381,17 +385,19 @@ function shadeCrust(s: number, t: number, n: V3, d: V3): RGB {
   c = add3(c, [40, 40, 70], 0.25 * (1 - nv) ** 3);
   return c;
 }
+/** The shoe's temper colours, from the crust's edge to the blade's. */
+const SHOE_STOPS: RGB[] = [
+  [236, 196, 116],
+  [190, 120, 60],
+  [130, 60, 110],
+  [56, 84, 190],
+  [44, 64, 120],
+  [26, 28, 36],
+];
 /** The steel shoe: heat-tinted from the crust's edge to the blade's: straw, bronze, purple, blue, near-black. */
 function shadeShoe(s: number, p: V3, n: V3, d: V3): RGB {
   const u = clamp(1 - s / SHOE, 0, 1);
-  const stops: RGB[] = [
-    [236, 196, 116],
-    [190, 120, 60],
-    [130, 60, 110],
-    [56, 84, 190],
-    [44, 64, 120],
-    [26, 28, 36],
-  ];
+  const stops = SHOE_STOPS;
   const f = u * (stops.length - 1);
   const i = Math.min(stops.length - 2, Math.floor(f));
   let alb = lerp3(stops[i], stops[i + 1], f - i);
@@ -435,34 +441,42 @@ const ID_SHOE = 3;
 const ID_HANDLE = 4;
 const ID_LOG = 20;
 
-const PEEL_C: V3 = [P0[0] + PU[0] * 1.8, P0[1] + PU[1] * 1.8, P0[2] + PU[2] * 1.8];
-const PEEL_R = 2.3;
-function sphereIO(d: V3, c: V3, r: number): [number, number] {
-  const ox = EYE[0] - c[0];
-  const oy = EYE[1] - c[1];
-  const oz = EYE[2] - c[2];
-  const b = ox * d[0] + oy * d[1] + oz * d[2];
-  const h = b * b - (ox * ox + oy * oy + oz * oz - r * r);
-  if (h <= 0) return [-1, -1];
-  const t1 = -b + Math.sqrt(h);
-  if (t1 < 0) return [-1, -1];
-  return [Math.max(0, -b - Math.sqrt(h)), t1];
+/** The peel's bounding box in its own frame (along, across, off the face): the blade, its crust and the handle. */
+const BOX_LO: V3 = [-0.02, -(BW + 0.04), -0.09];
+const BOX_HI: V3 = [BL + HL + 0.08, BW + 0.04, 0.17];
+const EYE_Q: V3 = [0, 0, 0];
+peelF(EYE[0], EYE[1], EYE[2], EYE_Q);
+/** Where a ray enters and leaves the peel's box ([-1, -1] if it misses). */
+function boxIO(d: V3): [number, number] {
+  const dq = [d[0] * PU[0] + d[1] * PU[1] + d[2] * PU[2], d[0] * PW[0] + d[1] * PW[1] + d[2] * PW[2], d[0] * PN[0] + d[1] * PN[1] + d[2] * PN[2]];
+  let t0 = 0;
+  let t1 = 1e9;
+  for (let i = 0; i < 3; i++) {
+    const inv = 1 / dq[i];
+    let a = (BOX_LO[i] - EYE_Q[i]) * inv;
+    let b = (BOX_HI[i] - EYE_Q[i]) * inv;
+    if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a);
+    t1 = Math.min(t1, b);
+    if (t0 >= t1) return [-1, -1];
+  }
+  return [t0, t1];
 }
+const peelSdf = (p: V3): number => {
+  const [b, c, h] = peelParts(p);
+  return Math.min(b, c, h);
+};
 
 function sample(x: number, y: number): Sample | null {
   const d = CAM.ray(x, y);
-  const [t0, t1] = sphereIO(d, PEEL_C, PEEL_R);
+  const [t0, t1] = boxIO(d);
   if (t0 < 0) return null;
-  const sdf = (p: V3): number => {
-    const [b, c, h] = peelParts(p);
-    return Math.min(b, c, h);
-  };
-  const t = march(sdf, EYE, d, t0, t1, 0.0008, 180);
+  const t = march(peelSdf, EYE, d, t0, t1, 0.0008, 180);
   if (t < 0) return null;
   const p: V3 = [EYE[0] + d[0] * t, EYE[1] + d[1] * t, EYE[2] + d[2] * t];
-  const n = normalAt(sdf, p, 0.0012);
+  const n = normalAt(peelSdf, p, 0.0012);
+  // (peelParts leaves the point's peel frame in pq)
   const [b, c, h] = peelParts(p);
-  peelF(p[0], p[1], p[2], pq);
   const s = pq[0];
   const tt = pq[1];
   if (h < b && h < c) return { id: ID_HANDLE, c: shadeWood(true, p, n, d) };
@@ -492,13 +506,7 @@ function logSample(x: number, y: number): Sample | null {
     const te = (g.c[1] - EYE[1]) / d[1];
     const ex = EYE[0] + d[0] * te - g.c[0];
     const ez = EYE[2] + d[2] * te - g.c[2];
-    if (len2(ex, ez) < g.r * 1.06 && te < best) {
-      const t = march((p) => logD(g, p), EYE, d, te - 0.05, te + g.len, 0.0008, 60);
-      if (t > 0 && t < best) {
-        best = t;
-        bi = i;
-      }
-    } else if (len2(ex, ez) < g.r * 2.4) {
+    if (len2(ex, ez) < g.r * 2.4 && te - 0.05 < best) {
       const t = march((p) => logD(g, p), EYE, d, te - 0.05, te + g.len, 0.0008, 60);
       if (t > 0 && t < best) {
         best = t;
