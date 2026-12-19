@@ -399,7 +399,7 @@ function shade(id: number, p: V3, rd: V3): RGB {
       if (pr === 2) {
         // the ace's pepperoni (or the index's small one), glowing gold round its lip
         const c = lerp3(pepperoni(PIPQ[0], PIPQ[1], PIPQ[2]), hx('#ffc050'), smooth(0.86, 1, PIPQ[0]) * 0.7);
-        return mul3(c, len2(x, y) < ACE_R ? 1.1 : 1.15);
+        return mul3(c, 1.12);
       }
       return hx('#b8200e');
     }

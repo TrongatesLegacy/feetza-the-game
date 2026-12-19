@@ -210,9 +210,9 @@ function partAt(p: V3): void {
   let dc = rbox(x - CB.x, cy, z - CB.z, CB.hx, CB.hy, CB.hz, CB.r);
   const inRect = (r: { x0: number; x1: number; z0: number; z1: number }, pad: number): number => Math.max(r.x0 - pad - x, x - r.x1 - pad, r.z0 - pad - z, z - r.z1 - pad);
   const front = y - FRONT_Y;
-  // the window: recessed 0.03 behind a raised brass frame
+  // the window: recessed 0.03 into the front
   const wr = inRect(WIN, 0);
-  dc = Math.max(dc, -Math.max(wr, -front - 0.03 + 0.06 - 0.06, front - 0.03));
+  dc = Math.max(dc, -Math.max(wr, -front - 0.03, front - 0.03));
   const sl = inRect(SLOT, 0);
   dc = Math.max(dc, -Math.max(sl, front - 0.12));
   if (dc < d) {
@@ -370,7 +370,7 @@ function light(alb: RGB, p: V3, n: V3, rd: V3, spec: number, rough: number, meta
   c = add3(c, [(alb[0] * 220) / 255, (alb[1] * 160) / 255, (alb[2] * 100) / 255], (0.32 * wd + 0.16) * (1 + 0.7 * metal));
   if (spec > 0) {
     const hv = norm([ld[0] - rd[0], ld[1] - rd[1], ld[2] - rd[2]]);
-    c = add3(c, metal ? hx('#78c0ff') : hx('#d0ecff'), spec * Math.pow(Math.max(0, dot(n, hv)), rough) * li * (metal ? 1.6 : 1.6));
+    c = add3(c, metal ? hx('#78c0ff') : hx('#d0ecff'), spec * Math.pow(Math.max(0, dot(n, hv)), rough) * li * 1.6);
     const hw = norm([WARM[0] - rd[0], WARM[1] - rd[1], WARM[2] - rd[2]]);
     c = add3(c, hx('#ffe0a8'), spec * 0.35 * Math.pow(Math.max(0, dot(n, hw)), rough * 0.6));
   }
@@ -490,7 +490,7 @@ function shade(id: number, p: V3, rd: V3): RGB {
     if (Math.abs(e - 0.06) < 0.008) alb = mul3(alb, 0.45);
     const along = ex < ez ? pl[2] : pl[0];
     const rv = len2(e - 0.035, ((((along * 10) % 1) + 1) % 1 - 0.5) / 10);
-    if (rv < 0.014) alb = lerp3(hx('#fff0b0'), hx('#6a4010'), smooth(0.0, 0.014, rv + (pl[0] + pl[2]) * 0.0));
+    if (rv < 0.014) alb = lerp3(hx('#fff0b0'), hx('#6a4010'), smooth(0.0, 0.014, rv));
   }
   if (nl[1] < -0.8 && (id === 1 || id === 3)) {
     // a polished flat face mirrors the dark room in broad diagonal bands, the lamps' warm one between
@@ -517,8 +517,6 @@ function sample(x: number, y: number): Sample | null {
   const p: V3 = [EYE[0] + rd[0] * t, EYE[1] + rd[1] * t, EYE[2] + rd[2] * t];
   partAt(p);
   const id = D[1];
-  if (id === 10) tokenD(p);
-  if (id === 11) gemD(p);
   return { id, c: shade(id, p, rd) };
 }
 
@@ -610,7 +608,6 @@ function spinner(ctx: Ctx): void {
   ctx.save();
   ctx.lineJoin = 'round';
   const x0 = 22;
-  const x1 = 104;
   // the pole and the foot
   ctx.fillStyle = '#2a2a30';
   ctx.fillRect(60, 30, 5, 214);
@@ -657,7 +654,6 @@ function spinner(ctx: Ctx): void {
       ctx.stroke();
     }
   }
-  void x1;
   ctx.restore();
 }
 
@@ -800,9 +796,9 @@ export const LUCKYPENNY_CARD: CardSceneSpec = {
     {
       id: 'solids',
       draw: (ctx) => {
-        plaqueMask = buildMask('PRESSED PENNY', 256, 40, 26);
-        tokenMask = buildMask('LUCKY', 128, 40, 34);
         try {
+          plaqueMask = buildMask('PRESSED PENNY', 256, 40, 26);
+          tokenMask = buildMask('LUCKY', 128, 40, 34);
           traceSolid(ctx, BOX, 2, sample, (a, b) => (a === 0 || b === 0 ? 3 : a === 4 || b === 4 || a === 8 || b === 8 ? 1.4 : 2), hex(INK), 60);
         } finally {
           plaqueMask = null;

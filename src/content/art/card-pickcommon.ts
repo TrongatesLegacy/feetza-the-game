@@ -191,7 +191,8 @@ function idAt(p: V3, who: number): number {
   const [x, y, h] = CL;
   const r = len2(x, y);
   if (h < 0.04 && r > R0 - 0.03) return 7 + who;
-  if (Math.abs(h - 0.2) < 0.016 || Math.abs(h - 0.38) < 0.016 || h > CH - 0.02) return 7 + who;
+  const outer = r > rAt(h) - T * 0.5;
+  if ((outer && (Math.abs(h - 0.2) < 0.016 || Math.abs(h - 0.38) < 0.016)) || h > CH - T * 0.5) return 7 + who;
   return r < rAt(h) - T * 0.5 && h < CH - T * 0.5 ? 4 + who : 1 + who;
 }
 
@@ -299,12 +300,12 @@ function crateTop(px: number, py: number): RGB {
     // light slipping out under the raised inner edge: a thin warm crescent on the planks just outside it
     const inward = (MU.x - cu.o[0]) > 0 ? 1 : -1;
     const fl = Math.abs(len2(px - cu.o[0], py - cu.o[1]) - R0 - 0.025);
-    const k = sat(((px - cu.o[0]) * inward) / R0);
-    if ((px - cu.o[0]) * inward > 0.03 && fl < 0.022) c = add3(c, lerp3(hx('#ffa040'), hx('#fff0c0'), smooth(0.012, 0.0, fl)), 1.1 * smooth(0.022, 0.006, fl) * k);
+    const kk = sat(((px - cu.o[0]) * inward) / R0);
+    if ((px - cu.o[0]) * inward > 0.03 && fl < 0.022) c = add3(c, lerp3(hx('#ffa040'), hx('#fff0c0'), smooth(0.012, 0.0, fl)), 1.1 * smooth(0.022, 0.006, fl) * kk);
   }
-  // under the mushroom: its warm contact and a hot spot
   // the crate's near edge falls off into the dark
   c = mul3(c, 1 - 0.35 * smooth(CRATE.y0 + 0.3, CRATE.y0, py));
+  // under the mushroom: its dark contact
   const md = len2(px - MU.x, py - MU.y);
   c = mul3(c, 1 - 0.7 * smooth(0.17, 0.1, md));
   return c;
