@@ -1,0 +1,170 @@
+[
+  {
+    "name": "skin",
+    "files": [
+      "skin.webp",
+      "skin-h.webp"
+    ],
+    "title": "Leather White",
+    "author": "Rob Tuytel",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/leather_white",
+    "site": "Poly Haven",
+    "use": "skin and pores: fine, soft grain (a foot, a face, a hand)"
+  },
+  {
+    "name": "neoprene",
+    "files": [
+      "neoprene.webp",
+      "neoprene-h.webp"
+    ],
+    "title": "Scuba Suede",
+    "author": "colormass, Rico Cilliers",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/scuba_suede",
+    "site": "Poly Haven",
+    "use": "wet rubber and sharkskin: a tight, even pebble"
+  },
+  {
+    "name": "leather",
+    "files": [
+      "leather.webp",
+      "leather-h.webp"
+    ],
+    "title": "Leather 037",
+    "author": "Lennart Demes (ambientCG)",
+    "license": "CC0 1.0",
+    "url": "https://ambientcg.com/view?id=Leather037",
+    "site": "ambientCG",
+    "use": "leather: creased, worn grain (a boot, a strap, a book)"
+  },
+  {
+    "name": "velvet",
+    "files": [
+      "velvet.webp",
+      "velvet-h.webp"
+    ],
+    "title": "Velour Velvet",
+    "author": "colormass, Rico Cilliers",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/velour_velvet",
+    "site": "Poly Haven",
+    "use": "velvet: soft pile with its sheen breaks (curtains, a cushion)"
+  },
+  {
+    "name": "wool",
+    "files": [
+      "wool.webp",
+      "wool-h.webp"
+    ],
+    "title": "Caban",
+    "author": "colormass, Rico Cilliers",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/caban",
+    "site": "Poly Haven",
+    "use": "wool coat cloth: a woven twill (a coat, a jacket, a hat)"
+  },
+  {
+    "name": "paper",
+    "files": [
+      "paper.webp",
+      "paper-h.webp",
+      "paper-c.webp"
+    ],
+    "title": "Paper 006",
+    "author": "Lennart Demes (ambientCG)",
+    "license": "CC0 1.0",
+    "url": "https://ambientcg.com/view?id=Paper006",
+    "site": "ambientCG",
+    "use": "parchment and paper: fibre and mottling (a contract, a menu)"
+  },
+  {
+    "name": "wood",
+    "files": [
+      "wood.webp",
+      "wood-h.webp",
+      "wood-c.webp"
+    ],
+    "title": "American Walnut Veneer",
+    "author": "Jenelle van Heerden",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/american_walnut_veneer",
+    "site": "Poly Haven",
+    "use": "wood grain: walnut veneer (a table, a frame, a peel)"
+  },
+  {
+    "name": "stone",
+    "files": [
+      "stone.webp",
+      "stone-h.webp"
+    ],
+    "title": "Rock 030",
+    "author": "Lennart Demes (ambientCG)",
+    "license": "CC0 1.0",
+    "url": "https://ambientcg.com/view?id=Rock030",
+    "site": "ambientCG",
+    "use": "stone: rough, cracked rock (an idol, a wall, a plinth)"
+  },
+  {
+    "name": "brushed",
+    "files": [
+      "brushed.webp",
+      "brushed-h.webp"
+    ],
+    "title": "Metal 009",
+    "author": "Lennart Demes (ambientCG)",
+    "license": "CC0 1.0",
+    "url": "https://ambientcg.com/view?id=Metal009",
+    "site": "ambientCG",
+    "use": "brushed metal: fine scratches in one direction (steel, a tank frame)"
+  },
+  {
+    "name": "worn",
+    "files": [
+      "worn.webp",
+      "worn-h.webp"
+    ],
+    "title": "Metal 053 C",
+    "author": "Lennart Demes (ambientCG)",
+    "license": "CC0 1.0",
+    "url": "https://ambientcg.com/view?id=Metal053C",
+    "site": "ambientCG",
+    "use": "worn metal: pitted, scuffed iron (armour, brass, an old tool)"
+  },
+  {
+    "name": "lava",
+    "files": [
+      "lava.webp",
+      "lava-h.webp",
+      "lava-c.webp"
+    ],
+    "title": "Lava 004",
+    "author": "Lennart Demes (ambientCG)",
+    "license": "CC0 1.0",
+    "url": "https://ambientcg.com/view?id=Lava004",
+    "site": "ambientCG",
+    "use": "fire and embers: cracked crust over glowing veins (hellfire, coals)"
+  },
+  {
+    "name": "caustics",
+    "files": [
+      "caustics.webp"
+    ],
+    "title": "Caustics (drawn for Feetza)",
+    "author": "Made for Feetza (scripts/textures/run.mjs)",
+    "license": "CC0 1.0",
+    "url": "",
+    "use": "water caustics: a bright web of light (add it over water and what is under it)"
+  },
+  {
+    "name": "smoke",
+    "files": [
+      "smoke.webp"
+    ],
+    "title": "Smoke noise (drawn for Feetza)",
+    "author": "Made for Feetza (scripts/textures/run.mjs)",
+    "license": "CC0 1.0",
+    "url": "",
+    "use": "smoke and noise: soft warped fBm (smoke, mist, steam, clouds)"
+  }
+]
