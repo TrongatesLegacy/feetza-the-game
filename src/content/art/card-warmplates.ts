@@ -11,8 +11,9 @@
 // Far to near: the cottage wall (dim plaster, the window far behind on the left, a plate rack on the right with its
 // plates catching a little of the glow), the table's oak top (a thin band, the glow's pool, the contacts); traced pixel
 // by pixel with march.ts as solids, every edge inked: the cosy (knitted stockinette, each stitch a crisp lit V, cream
-// and mustard stripes, a ribbed brim, a bobbled pompom), the teapot's spout and handle (a brown glaze) through it, the
-// plate, the pizza tipped up under the cosy's brim and the new slice in its gap; then the steam as crisp ribbons, and
+// and mustard stripes, a ribbed brim, a bobbled pompom), the teapot (a brown glaze: its spout out through the
+// cosy's side, its belly seen under the lifted brim), the plate, the pizza tucked under the brim and the new slice in its
+// gap, a teacup on its saucer front left (tea in it); then the steam as crisp ribbons, and
 // two small heal sparkles.
 //
 // Scale: the pot and the pizza about seven tenths of the clear band's height.
@@ -112,7 +113,7 @@ function pzLocal(p: V3): [number, number, number] {
 const inGap = (a: number): boolean => Math.abs(Math.atan2(Math.sin(a - GAP_A), Math.cos(a - GAP_A))) < GAP_W;
 
 /** The parts' ids: 1 the cosy, 2 its brim (the knit's lowest rows, ribbed), 3 the pompom, 4 the pot (belly and
- *  spout), 6 the plate, 7 the pizza, 8 its crust, 9 the new slice. */
+ *  spout), 6 the plate, 7 the pizza, 8 its crust, 9 the new slice, 10 the teacup and saucer, 11 the tea. */
 const D = [0, 0];
 function partAt(p: V3): void {
   const [x, y, z] = p;
@@ -128,12 +129,12 @@ function partAt(p: V3): void {
     d = dc;
     id = z - bz < 0.12 ? 2 : 1;
   }
-  // the pompom: a ball of yarn tufts, its outline bobbled
+  // the pompom: a ball of yarn tufts, its outline bobbled (the bobbles' distance scaled by 0.8: their slope is over 1)
   const ox = x - POM[0];
   const oy = y - POM[1];
   const oz = z - POM[2];
   const ol = len3(ox, oy, oz);
-  const dp = ol > POM_R + 0.05 ? ol - POM_R - 0.03 : ol - POM_R - 0.022 * Math.sin(Math.atan2(oy, ox) * 9) * Math.sin(Math.acos(Math.max(-1, Math.min(1, oz / (ol || 1)))) * 8);
+  const dp = ol > POM_R + 0.05 ? ol - POM_R - 0.03 : 0.8 * (ol - POM_R - 0.022 * Math.sin(Math.atan2(oy, ox) * 9) * Math.sin(Math.acos(Math.max(-1, Math.min(1, oz / (ol || 1)))) * 8));
   if (dp < d) {
     d = dp;
     id = 3;
@@ -272,7 +273,7 @@ function knit(th: number, h: number): [RGB, number] {
   return [c, raised];
 }
 
-function shade(id: number, p: V3, rd: V3, sx: number, sy: number): RGB {
+function shade(id: number, p: V3, rd: V3): RGB {
   const n = normalAtP(p);
   if (id === 9) {
     // the new slice: cheese glowing gold from within, a white-hot heart at its middle, bubbled, its crust a rounded
@@ -292,8 +293,6 @@ function shade(id: number, p: V3, rd: V3, sx: number, sy: number): RGB {
     }
     const pd = len2(u - 0.22 * Math.cos(GAP_A + 0.1), v - 0.22 * Math.sin(GAP_A + 0.1));
     if (pd < 0.065) c = lerp3(c, hx('#d8401e'), pd > 0.052 ? 0.85 : 0.6);
-    void sx;
-    void sy;
     return mul3(c, 1.15);
   }
   if (id === 7 || id === 8) {
@@ -326,7 +325,7 @@ function shade(id: number, p: V3, rd: V3, sx: number, sy: number): RGB {
     // the old slices take the new one's light more softly (it's beside them, low): the new slice stays the brightest
     let c = mul3(light(alb, p, n, rd, 0.5, 26), 0.8);
     // the crust's underside towards us still takes the slice's warmth off the plate (a bounce)
-    if (id === 8 || r > PR - 0.08) c = add3(c, lerp3(alb, hx("#ffa050"), 0.3), 0.75 * smooth(0.6, -0.2, dot(n, PN)));
+    if (id === 8 || r > PR - 0.08) c = add3(c, lerp3(alb, hx('#ffa050'), 0.3), 0.75 * smooth(0.6, -0.2, dot(n, PN)));
     return c;
   }
   if (id === 1 || id === 2) {
@@ -363,7 +362,7 @@ function shade(id: number, p: V3, rd: V3, sx: number, sy: number): RGB {
     // the teapot's brown glaze (a Brown Betty), glossy
     const alb = mul3(hx('#4a2010'), 0.9 + 0.1 * fbm(p[0] * 20, p[2] * 20, 2));
     // the spout's mouth: dark inside
-    if (id === 4 && len3(p[0] - SPOUT_B[0], p[1] - SPOUT_B[1], p[2] - SPOUT_B[2]) < 0.06 && n[2] < 0.6) return hx('#1a0c08');
+    if (len3(p[0] - SPOUT_B[0], p[1] - SPOUT_B[1], p[2] - SPOUT_B[2]) < 0.06 && n[2] < 0.6) return hx('#1a0c08');
     // under the cosy's brim the belly is in its shadow, but for the slice's light slanting in under the wing
     const under = smooth(0.0, -0.25, ellD(p[0] - CO.x, p[1] - CO.y, p[2], CO.rx, CO.ry, CO.rz));
     return mul3(light(alb, p, n, rd, 1.8, 50), 1 - 0.45 * under);
@@ -391,7 +390,7 @@ function sample(x: number, y: number): Sample | null {
   const p: V3 = [EYE[0] + rd[0] * t, EYE[1] + rd[1] * t, EYE[2] + rd[2] * t];
   partAt(p);
   const id = D[1];
-  return { id, c: shade(id, p, rd, x, y) };
+  return { id, c: shade(id, p, rd) };
 }
 
 // ——— the room ———
@@ -400,7 +399,7 @@ function sample(x: number, y: number): Sample | null {
 const WALL_Y = 1.05;
 const TABLE_FRONT = -1.45;
 
-function tablePx(x: number, y: number, rd: V3): RGB | null {
+function tablePx(x: number, rd: V3): RGB | null {
   if (rd[2] >= 0) return null;
   const t = -EYE[2] / rd[2];
   const px = EYE[0] + rd[0] * t;
@@ -426,7 +425,6 @@ function tablePx(x: number, y: number, rd: V3): RGB | null {
   c = mul3(c, 1 - 0.55 * smooth(1.2, 0.97, pr));
   // the front edge: the board's rounded nose catching the glow
   if (py < TABLE_FRONT + 0.05) c = add3(mul3(c, 0.7), hx('#ffb060'), 0.25 * li * 4);
-  void y;
   return c;
 }
 
@@ -531,7 +529,7 @@ function apronPx(x: number, y: number): RGB {
 
 function backPx(x: number, y: number, o: Float32Array): void {
   const rd = CAM.ray(x, y);
-  const t = tablePx(x, y, rd);
+  const t = tablePx(x, rd);
   put(o, t ?? (rd[2] < 0 && y > 200 ? apronPx(x, y) : wallPx(x, y)));
 }
 

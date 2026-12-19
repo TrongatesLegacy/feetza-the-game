@@ -160,8 +160,8 @@ function lampAt(p: V3): [V3, number] {
   const ax = dx / l;
   const ay = dy / l;
   const az = dz / l;
-  const cone = smooth(0.6, 0.8, -(ax * 0.38 + ay * 0.42 + az * -0.82));
-  return [[ax, ay, az], (20 / (1 + l * l * 1.2)) * (0.25 + 0.75 * cone)];
+  const inCone = smooth(0.6, 0.8, -(ax * 0.38 + ay * 0.42 + az * -0.82));
+  return [[ax, ay, az], (20 / (1 + l * l * 1.2)) * (0.25 + 0.75 * inCone)];
 }
 
 // ——— the print on the base's front: "PIZZA" in a mask, read in the wall's own (u, v) ———
@@ -210,7 +210,6 @@ function light(alb: RGB, p: V3, n: V3, rd: V3, spec: number, rough: number): RGB
   const fk = 0.28 + 0.18 * n[2];
   c = add3(c, [(alb[0] * fill[0]) / 255, (alb[1] * fill[1]) / 255, (alb[2] * fill[2]) / 255], fk);
   // the teal roof's bounce under it
-  c = add3(c, mul3(alb, 1 / 255), 0);
   const bounce = Math.max(0, -n[2]) * 0.4;
   c = add3(c, [(alb[0] * 30) / 255, (alb[1] * 110) / 255, (alb[2] * 120) / 255], bounce);
   // the lamp's highlight
@@ -296,7 +295,7 @@ function shadeBox(id: number, p: V3, rd: V3): RGB {
     } else if (Math.abs(dot(n, LA)) > 0.7 || (!onFlap && Math.abs(n[0]) > 0.7)) {
       // a cut edge: the flutes showing between the liners
       alb = kraft(u, a, 1.18);
-      const mid = side > -2 ? nn + T / 2 : 0;
+      const mid = nn + T / 2;
       const wave = Math.sin((onFlap ? nn : u) * 260) * T * 0.28;
       if (Math.abs(mid - wave) < T * 0.13) alb = mul3(alb, 0.45);
     } else {
@@ -390,7 +389,7 @@ function roofPx(x: number, y: number, rd: V3): RGB | null {
   const crest = smooth(ROOF_FAR - 0.3, ROOF_FAR, p[1]);
   const [ld, li] = lampAt(p);
   const lit = lampSeen(p);
-  let c: RGB = mul3([(alb[0] * 255) / 255, (alb[1] * 200) / 255, (alb[2] * 120) / 255], Math.max(0, ld[2]) * li * lit * 1.1);
+  let c: RGB = mul3([alb[0], (alb[1] * 200) / 255, (alb[2] * 120) / 255], Math.max(0, ld[2]) * li * lit * 1.1);
   c = add3(c, mul3(alb, 0.22));
   // the street mirrored in it, stronger towards the far edge (a glancing look)
   const fres = 0.4 + 0.5 * smooth(ROOF_NEAR, ROOF_FAR, p[1]);
