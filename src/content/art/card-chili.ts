@@ -339,7 +339,7 @@ function shadeLog(i: number, p: V3, n: V3, d: V3): RGB {
   }
   const lit = emberLight(p, n, 0.1);
   const sky = Math.max(0, n[0] * SKY_D[0] + n[1] * SKY_D[1] + n[2] * SKY_D[2]);
-  let c = emberOn(alb, lit * 0.32, 0.1 + 0.3 * sky, FILL);
+  let c = emberOn(alb, lit * 0.55, 0.13 + 0.36 * sky, FILL);
   // the rim: the ember's red catching the edges turned to it
   const nv = Math.max(0, -(n[0] * d[0] + n[1] * d[1] + n[2] * d[2]));
   c = add3(c, [340, 80, 28], Math.min(1, lit * 2.2) * (1 - nv) ** 1.6);
@@ -408,8 +408,8 @@ function shadeShoe(s: number, p: V3, n: V3, d: V3): RGB {
 /** The blade's beech round the crust, scorched dark near it; the handle's grain, a red rim of the ember along it. */
 function shadeWood(handle: boolean, p: V3, n: V3, d: V3): RGB {
   peelF(p[0], p[1], p[2], pq);
-  const gr = fbm(pq[0] * 2.4 + 9, pq[1] * 30, 3);
-  let alb: RGB = lerp3([128, 82, 44], [196, 142, 86], gr);
+  const gr = handle ? fbm(pq[0] * 1.2 + 9, pq[1] * 110 + pq[2] * 110, 3) : fbm(pq[0] * 2.4 + 9, pq[1] * 30, 3);
+  let alb: RGB = handle ? lerp3([96, 58, 30], [178, 124, 72], gr * gr * 1.3) : lerp3([128, 82, 44], [196, 142, 86], gr);
   if (!handle) {
     // scorched round the crust, toasted on the margin
     const near = smooth(0.12, 0.0, Math.min(Math.abs(Math.abs(pq[1]) - CR_W), Math.abs(pq[0] - CR_S1), Math.abs(pq[0] - CR_S0)));
@@ -418,7 +418,7 @@ function shadeWood(handle: boolean, p: V3, n: V3, d: V3): RGB {
   }
   const lit = emberLight(p, n, 0.35) * (handle ? 1 : 0.35);
   const sky = Math.max(0, n[0] * SKY_D[0] + n[1] * SKY_D[1] + n[2] * SKY_D[2]);
-  let c = emberOn(alb, lit, 0.14 + 0.32 * sky, FILL);
+  let c = emberOn(alb, lit, handle ? 0.08 + 0.4 * sky * sky : 0.14 + 0.32 * sky, FILL);
   const nv = Math.max(0, -(n[0] * d[0] + n[1] * d[1] + n[2] * d[2]));
   // the red rim on the side turned to the blade, falling off up the handle
   const fres = (1 - nv) ** 2;
@@ -539,7 +539,7 @@ function smoke(ctx: Ctx): void {
       const u = i / N;
       cx.push(x0 + dir * (11 * Math.sin(u * 2 * Math.PI * 1.1) * (0.4 + u) + 6 * u));
       cy.push(y0 - hgt * u);
-      hw.push(0.8 + 6.4 * Math.sin(Math.PI * Math.min(1, u * 1.6 + 0.05)) ** 0.6 * (1 - u) ** 0.5);
+      hw.push(0.8 + 8.2 * Math.sin(Math.PI * Math.min(1, u * 1.6 + 0.05)) ** 0.6 * (1 - u) ** 0.5);
     }
     // the ribbon's outline as a polygon: left side up, right side down
     const side = (k: number): [number, number][] => {
