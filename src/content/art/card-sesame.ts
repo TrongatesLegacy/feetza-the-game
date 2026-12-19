@@ -146,6 +146,7 @@ const FLY: Fly[] = (
 ).map(([u, r], i) => {
   const c: V3 = [B[0] + u[0] * r, B[1] + u[1] * r, B[2] + u[2] * r];
   // each flies outwards, its flat face turned between us and the ball (so the ball's light lands on it)
+  // (each turned a little further right than the last, so the three don't show the same face)
   const n0 = norm([-u[0] * 0.4 + 0.1 * (i - 1), -1 - u[1] * 0.4, 0.15 - u[2] * 0.4]);
   const a = norm([u[0] - n0[0] * dot(u, n0), u[1] - n0[1] * dot(u, n0), u[2] - n0[2] * dot(u, n0)]);
   return { c, a, n: n0 };
@@ -202,9 +203,10 @@ function wiresD(p: V3): number {
   const r = len2(p[0], p[1]);
   // the rim: a thick wire ring
   const rim = len2(r - RIM_R, p[2] - RIM_Z) - WIRE * 1.9;
-  if (p[2] > RIM_Z + 0.1 || r > RIM_R + 0.1) return Math.max(rim, -0.5 + len2(r - RIM_R, p[2] - RIM_Z));
+  // the mesh lies on the bowl's sphere, below the rim's height and inside its radius: away from it, the largest of
+  // those three gaps less a wire bounds it
   const shell = Math.abs(len3(p[0] - SK_C[0], p[1] - SK_C[1], p[2] - SK_C[2]) - SK_R);
-  if (shell > 0.12) return Math.min(rim, shell - 0.05);
+  if (shell > 0.12 || p[2] > RIM_Z + 0.1 || r > RIM_R + 0.1) return Math.min(rim, Math.max(shell, p[2] - RIM_Z, r - RIM_R) - 0.05);
   const m = r > RIM_R ? 9 : meshDist(r, Math.atan2(p[1], p[0]));
   return Math.min(rim, len2(shell, m) - WIRE);
 }
@@ -227,7 +229,7 @@ function lipD(p: V3): number {
   return len2(len2(p[0] - WK[0], p[1] - WK[1]) - WK_R, p[2] - WK[2]) - 0.075;
 }
 
-// ——— the back: the wall, the counter, a stack of steamers and a ladle ———
+// ——— the back: the wall, the stove top, a stack of steamers and a glazed jar ———
 
 const WALL_Y = 5.1;
 const STEAM: V3 = [-3.55, 4.2, -0.1];
@@ -330,7 +332,6 @@ const sdf = (p: V3): number => {
   nearest(p);
   return D[0];
 };
-/** Seeds' ids: a seed on the ball is told from the skin when it's shaded (its id comes from where on the ball). */
 
 // ——— the light: the ball, a sphere of light ———
 
@@ -377,7 +378,6 @@ function meshShade(p: V3): number {
   return 0.18 + 0.82 * smooth(WIRE * 0.9, WIRE * 2.6, m);
 }
 
-/** The ball's heat as seen from the eye at a surface point: 1 at its heart (facing us), 0 at its edge. */
 /** Where the heat burns hottest on the ball: towards us, up and to the left. */
 const HEAT_D: V3 = norm([-0.38, -1, 0.45]);
 /** The ball's heat at a surface point (normal q), as seen: 1 at its heart, 0 at its edge. */
@@ -671,7 +671,6 @@ function bakeryCol(x: number, y: number): RGB {
     c = add3(c, GOLD, smooth(0, 0.5, seen) * 0.35);
     // its shade under the wok's lip
     c = mul3(c, 0.35 + 0.65 * smooth(0.02, 0.35, rr - WK_R));
-    // a burner ring's grille at the front corners
     return c;
   }
   // the wall: glazed teal tiles, each a little different, dark grout, the ball's warmth on them near it
@@ -702,7 +701,7 @@ function bakeryCol(x: number, y: number): RGB {
     c = add3(c, hx('#5a9a98'), 0.12 * smooth(0.88, 0.98, fz));
     if (fbm(px * 22 + hsh * 9, pz * 22, 2) > 0.74) c = mul3(c, 0.82);
   }
-  // the wall's foot: a darker band behind the counter
+  // the wall's foot: a darker band behind the stove top
   c = mul3(c, 0.55 + 0.45 * smooth(-0.1, 0.6, pz));
   return c;
 }
@@ -762,7 +761,7 @@ export const SESAME_CARD: CardSceneSpec = {
     {
       id: 'back',
       draw: (ctx) => {
-        pixels(ctx, { x: 0, y: 0, w: W, h: H }, bakeryPx, 1);
+        pixels(ctx, TBOX, bakeryPx, 1);
         L.surround(ctx, 0.25);
         streaks(ctx);
       },

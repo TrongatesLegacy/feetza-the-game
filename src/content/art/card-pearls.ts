@@ -14,7 +14,7 @@
 // pearl's light broken on them and rings round the farm's floats, the raft's wet planks with their grain, knots and
 // lit lips, and their thin front edge); then traced pixel by pixel with march.ts and inked: the floats, a bucket on
 // the deck, the oyster (a rough shell in growth ridges, its lid stood open on its hinge, both lined with nacre in hard
-// growth bands each its own orient, the flesh in a few big folds), the pearl, the pizza curled round its foot (a
+// growth bands each its own orient, the flesh in a few big folds), the pearl, the pizza curled round its base (a
 // crust rim, cheese dripping over sauce, pepperoni) and the mallet in the air (pale grained wood, iron hoops); then
 // the star where the mallet struck the lid's lip and its bounce.
 //
@@ -85,7 +85,6 @@ function dish(x: number, y: number, z: number): void {
   const o = outer - layers * smooth(0.3, 0.9, rr);
   const top = z - 0.04 - lip;
   const d = Math.max(o, -inner, top);
-  // round the lip off
   // (the ellipsoids' distances run long inside: step short so no ray passes through the thin shell)
   SD[0] = (d - 0.01) * 0.85;
   // the nacre where the inside's surface is the nearest
@@ -174,7 +173,7 @@ function bucketD(p: V3): number {
   const x = p[0] - BK[0];
   const y = p[1] - BK[1];
   const r = len2(x, y);
-  // tapered staves, open at the top (a thin wall), a rope handle's loop left out
+  // tapered staves round a solid drum, its top dished a little below the rim (it reads as full), no rope handle
   const rr = BK_R * (0.86 + 0.14 * (p[2] / BK_H));
   const wall = Math.max(r - rr, Math.abs(p[2] - BK_H / 2) - BK_H / 2);
   const hollow = Math.max(r - rr + 0.05, BK_H - 0.04 - p[2]);
@@ -194,8 +193,9 @@ function floatsD(p: V3): number {
 }
 
 // ——— the scene ———
-// ids: 1 the pearl, 2 the pizza's crust, 3 the pizza's cheese, 4 the shells' rough outside, 5 the nacre, 6 the flesh,
-// 7 the mallet's head, 8 its handle.
+// ids: 1 the pearl, 2 the pizza's crust, 3 the pizza's cheese (told from the crust when it's shaded, never by
+// nearest), 4 the shells' rough outside, 5 the nacre, 6 the flesh, 7 the mallet's head, 8 its handle, 9 the bucket,
+// 10 the floats.
 
 const D = [0, 0];
 function nearest(p: V3): void {
@@ -257,7 +257,10 @@ function nearest(p: V3): void {
     const qx = p[0] - MH[0];
     const qy = p[1] - MH[1];
     const qz = p[2] - MH[2];
-    id = len3(qx, qy, qz) < MH_L + MH_R + 0.05 ? 7 : 8;
+    // the head: within its cylinder (along its axis and round it); the rest the handle
+    const h = qx * MA[0] + qy * MA[1] + qz * MA[2];
+    const radial = Math.sqrt(Math.max(0, qx * qx + qy * qy + qz * qz - h * h));
+    id = Math.abs(h) < MH_L + 0.03 && radial < MH_R + 0.03 ? 7 : 8;
   }
   D[0] = d;
   D[1] = id;
@@ -343,8 +346,8 @@ function shadePizza(p: V3, rd: V3): Sample {
     // its base, against the pearl
     alb = hx('#d8a870');
   } else {
-    // curled toppings-out round the pearl: melted cheese over red sauce, big pepperoni
-    // sauce red under it all, melted cheese hanging from the crust in drips over it
+    // curled toppings-out round the pearl: sauce red under it all, melted cheese hanging from the crust in drips over
+    // it, big pepperoni
     const a = Math.atan2(y, x);
     const drip = 0.16 + 0.16 * Math.abs(Math.sin(a * 6)) ** 3 + 0.05 * fbm(a * 6, 1, 2);
     const fromRim = RIM_Z - PC[2] - z;
@@ -359,7 +362,7 @@ function shadePizza(p: V3, rd: V3): Sample {
     }
     id = 3;
   }
-  // the nacre's bounce: the pearl's light thrown back up off the dish onto its underside, silvery pink
+  // the dish's bounce: the pearl's light thrown back up off the nacre onto the pizza's underside, silvery pink
   const bounce = 0.35 * smooth(0.2, -0.6, n[2]) + 0.15;
   let c = mul3(alb, 0.15 + 2.2 * lt + bounce);
   c = add3(c, hx('#16264a'), 0.35 * (1 - sat(lt * 3)));
@@ -434,7 +437,6 @@ function shadeFlesh(p: V3, rd: V3): Sample {
   alb = lerp3(alb, hx('#4a3448'), smooth(0.8, 0.96, rr));
   // the mantle's frilled edge: a dark scalloped band
   alb = mul3(alb, 1 - 0.35 * smooth(0.86, 0.9, rr) * (0.5 + 0.5 * Math.sin(Math.atan2(y, x) * 22)));
-  // its folds: the side of each turned from the pearl in shade, the crests catching it
   // each fold's face turned to the pearl lit, its far face dark
   const tp = norm([PC[0] - p[0], PC[1] - p[1], PC[2] - p[2]]);
   const face = sat(0.5 + 0.8 * dot(n, tp));
@@ -532,12 +534,12 @@ function sea(p: V3, rd: V3): RGB {
   // the sky mirrored, lighter to the horizon
   c = add3(c, hx('#1a2c58'), smooth(0.05, 0.3, 1 - rf[2]) * 0.5 * (0.6 + 0.4 * far));
   c = add3(c, hx('#2a4478'), smooth(0.55, 0.8, sw) * 0.35);
-  // the pearl's light: a broken column of hard bright bands on the water below it
   // rings round the farm's floats
   for (const f of FLOATS) {
     const rr = len2(p[0] - f[0], (p[1] - f[1]) * 1.1);
     if (rr < 1.6 && rr > FLOAT_R) c = add3(c, hx('#2a4070'), smooth(0.6, 0.85, Math.sin(rr * 9)) * smooth(1.6, 0.6, rr) * 0.6);
   }
+  // the pearl's light: a broken column of hard bright bands on the water below it
   const lt = pearlLight(p, n) * 3;
   const band = smooth(0.3, 0.55, sw) * smooth(1.0, 0.3, Math.abs(p[0] - PC[0]) / (1.4 + p[1] * 0.25));
   c = add3(c, lerp3(BLUE, CREAM, 0.6), Math.min(0.9, lt * 4 + 0.15) * band);
@@ -679,7 +681,7 @@ export const PEARLS_CARD: CardSceneSpec = {
     {
       id: 'back',
       draw: (ctx) => {
-        pixels(ctx, { x: 0, y: 0, w: W, h: H }, harbourPx, 1);
+        pixels(ctx, TBOX, harbourPx, 1);
         L.surround(ctx, 0.2);
       },
     },
