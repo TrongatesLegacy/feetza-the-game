@@ -109,11 +109,14 @@ function profileR(h: number): number {
   return 0.13;
 }
 
-/** The censer's parts: [body (bowl and lid), girdle, lantern, ring, foot], and its frame's angle, arc and height. */
+/** The censer's parts' distances, as the last call left them: [body (bowl and lid), girdle, lantern, ring, foot]; and
+ *  its frame's angle, window and arc. Reused, so the march allocates nothing. */
+const cParts: [number, number, number, number, number] = [0, 0, 0, 0, 0];
 let cAng = 0;
 let cWin = 0;
 let cArc = 0;
-function censerParts(p: V3): [number, number, number, number, number] {
+/** The censer's distance (its own units); fills cParts, cAng, cWin and cArc. */
+function censerParts(p: V3): number {
   cenF(p[0], p[1], p[2], cq);
   const h = cq[0];
   const u = cq[1];
@@ -143,7 +146,12 @@ function censerParts(p: V3): [number, number, number, number, number] {
   const ring = len2(len2(u, h - RING_H) - 0.1, v) - 0.035;
   // the foot: a knob under the bowl
   const foot = Math.min(len3(u, v, h + BD + 0.06) - 0.12, len2(Math.max(r - 0.2, 0), Math.abs(h + (BD - 0.02))) - 0.03);
-  return [body, girdle, Math.min(lant, cap), ring, foot];
+  cParts[0] = body;
+  cParts[1] = girdle;
+  cParts[2] = Math.min(lant, cap);
+  cParts[3] = ring;
+  cParts[4] = foot;
+  return Math.min(body, girdle, cParts[2], ring, foot);
 }
 
 // ——— the chain: thick oval links from the ring up out of frame ———
@@ -392,8 +400,7 @@ function shadeOpen(win: number, h: number, arc: number): RGB {
 }
 
 function censerSdf(p: V3): number {
-  const [a, b, c, d, e] = censerParts(p);
-  return Math.min(a, b, c, d, e) * SC;
+  return censerParts(p) * SC;
 }
 const chainW = (p: V3): number => chainD(p) * SC;
 const fullSdf = (p: V3): number => Math.min(censerSdf(p), chainW(p));
@@ -450,12 +457,12 @@ function sample(x: number, y: number): Sample | null {
   if (t < 0) return null;
   const p: V3 = [EYE[0] + d[0] * t, EYE[1] + d[1] * t, EYE[2] + d[2] * t];
   const ch = chainD(p);
-  const parts = censerParts(p);
+  const min = censerParts(p);
+  const [body, girdle, lant, ring] = cParts;
   const h = cq[0];
   const ang = cAng;
   const win = cWin;
   const arc = cArc;
-  const min = Math.min(...parts);
   if (ch < min) {
     const n = normalAt(chainW, p, 0.0012);
     const s = h - CH0;
@@ -463,7 +470,6 @@ function sample(x: number, y: number): Sample | null {
     return { id: ID_LINK0 + (li & 7), c: shadeLink(p, n, d, s) };
   }
   const n = normalAt(censerSdf, p, 0.0012);
-  const [body, girdle, lant, ring] = parts;
   if (min === body) {
     if (win < 0 && h > -0.5) return { id: ID_OPEN, c: shadeOpen(win, h, arc) };
     const lick = 1.6 * Math.exp(-Math.max(0, win) / 0.03) * (h > 0 ? 1 : 0.7);

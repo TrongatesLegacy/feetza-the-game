@@ -409,10 +409,26 @@ function sceneD(p: V3): number {
   return d;
 }
 
+/** Spheres that hold every traced thing: the tortoise (shell, slice, head, legs) and each lettuce. */
+const BOUNDS: [V3, number][] = [
+  [[SC[0] - 0.2, SC[1] - 0.1, 0.55], 1.75],
+  ...LETTUCES.map(([c, R]): [V3, number] => [c, R * 1.6]),
+];
+/** Whether the eye's ray d passes within r of c (ahead of the eye). */
+function rayHits(d: V3, c: V3, r: number): boolean {
+  const ox = EYE[0] - c[0];
+  const oy = EYE[1] - c[1];
+  const oz = EYE[2] - c[2];
+  const b = ox * d[0] + oy * d[1] + oz * d[2];
+  return b * b - (ox * ox + oy * oy + oz * oz - r * r) > 0 && b < 0;
+}
+
 function sample(x: number, y: number): Sample | null {
   const d = CAM.ray(x, y);
   // stop at the ground (the step's top, or the soil beside it)
   const tg = d[2] < 0 ? (SOIL_Z - EYE[2]) / d[2] : 30;
+  // only march rays that pass near the tortoise or a lettuce (each inside its sphere)
+  if (!BOUNDS.some(([c, r]) => rayHits(d, c, r))) return null;
   const t = march(sceneD, EYE, d, 3, Math.min(tg, 30), 0.0008, 200);
   if (t < 0) return null;
   const p: V3 = [EYE[0] + d[0] * t, EYE[1] + d[1] * t, EYE[2] + d[2] * t];
@@ -477,6 +493,13 @@ function shadeShell(p: V3, n: V3, d: V3, seam: number, ring: number, idx: number
   return c;
 }
 
+/** The slice's three pepperoni: (across, up) in its frame. */
+const PEPS: [number, number][] = [
+  [-0.1, 0.16],
+  [0.12, 0.24],
+  [0.0, 0.44],
+];
+
 /** The slice: its front sauce and bubbling golden cheese with three pepperoni, its cut sides the glowing dough
  *  (white-gold: it's still rising), its crust a puffed gold roll; the back plain dough. */
 function shadeSlice(p: V3, n: V3, d: V3): RGB {
@@ -507,11 +530,7 @@ function shadeSlice(p: V3, n: V3, d: V3): RGB {
       ? lerp3([340, 230, 80], [470, 350, 140], smooth(0.4, 0.72, cheese))
       : lerp3([230, 46, 24], [280, 70, 34], fbm(w * 18, s * 18, 2));
   if (fbm(w * 26 + 5, s * 26, 2) > 0.68 && cheese > 0.45) c = lerp3(c, [300, 170, 60], 0.6);
-  for (const [pw, ps] of [
-    [-0.1, 0.16],
-    [0.12, 0.24],
-    [0.0, 0.44],
-  ]) {
+  for (const [pw, ps] of PEPS) {
     const e = len2(w - pw, s - ps);
     if (e < 0.068) {
       c = e > 0.056 ? [140, 30, 18] : lerp3([250, 54, 30], [320, 84, 46], fbm(w * 40, s * 40, 2));
