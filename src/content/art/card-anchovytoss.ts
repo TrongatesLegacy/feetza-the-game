@@ -5,17 +5,18 @@
 // foot.
 //
 // Lit with the kit's lighting pass (keyLight): the one light is the quay lamp in front of her, at the top left, warm
-// yellow. It pools on the wet granite round her, lights her front and the fish (a hard window of it in the fish's silver
-// and in every drop of brine) and lays its reflection down the wet stones. The cool fill is the harbour's night: the
-// dark water behind, the boats and the far quay's houses, rimming her far side and the fish's back blue.
+// yellow. It pools on the wet granite round her, lights her front and the fish (a hard window of it in the fish's
+// silver and in every drop of brine) and lays its reflection down the wet stones. The cool fill is the harbour's night:
+// the dark water behind, the boats and the far quay's houses, rimming her far side and the fish's back blue.
 //
 // Far to near: the night sky (brushed, a few stars), the far quay (granite houses, slate roofs, lit windows), the
-// harbour (dark water, ripples, the lights' streaks, the jetty's green harbour light), two moored fishing boats (planked hulls, a wheelhouse, masts and
-// rigging), a heap of nets with floats on the quay; the quay's wet granite setts in perspective with the lamp's pool,
-// its streaked reflection and puddles; Patty (the game's roster foot, litFoot, front-on, her leg fading above her ankle)
-// with her contact; the splash (jets of brine out from the hit, a white flash of foam); then traced pixel by pixel and inked: the anchovy (a glossy silver body bent
-// round her big toe, its blue-green back, a lateral line, scales, an eye, a forked tail) and the drops of brine (each a
-// lit glassy bead); then the lamp's head at the corner and its glints.
+// harbour (dark water, ripples, the lights' streaks, the jetty's green harbour light), two moored fishing boats
+// (planked hulls, a wheelhouse, masts and rigging), a heap of nets with floats on the quay; the quay's wet granite
+// setts in perspective with the lamp's pool, its streaked reflection and puddles; Patty (the game's roster foot,
+// litFoot, front-on, her leg fading above her ankle) with her contact; the splash (jets of brine out from the hit, a
+// white flash of foam); then traced pixel by pixel and inked: the anchovy (a glossy silver body bent round her big toe,
+// its blue-green back, a lateral line, scales, an eye, a forked tail) and the drops of brine (each a lit glassy bead);
+// then the lamp's head at the corner and its glints.
 //
 // Scale: the foot and the fish about two thirds of the frame; the hit near the focus.
 
