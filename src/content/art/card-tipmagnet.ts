@@ -266,11 +266,11 @@ const COPE_B = 270;
 
 /** The bolt: its coins' centres (card units), from the balloon down to the rod's tip; a zigzag. */
 const BOLT: [number, number][] = [
-  [186, 60],
-  [238, 58],
-  [214, 76],
-  [276, 70],
-  [256, 88],
+  [194, 76],
+  [238, 56],
+  [222, 86],
+  [274, 64],
+  [258, 94],
   [TIP_S[0] - 1, TIP_S[1] - 3],
 ];
 /** The distance from (x, y) to the bolt's path. */
@@ -403,7 +403,7 @@ function backPx(x: number, y: number, o: Float32Array): void {
 // ——— the balloon ———
 
 /** The event balloon: its envelope's middle and radii (card units), floating up left of the jar. */
-const BAL = { x: 168, y: 34, rx: 25, ry: 29 };
+const BAL = { x: 168, y: 80, rx: 25, ry: 29 };
 
 function balloonPx(x: number, y: number, o: Float32Array): void {
   const u = (x - BAL.x) / BAL.rx;

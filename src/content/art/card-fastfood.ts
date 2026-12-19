@@ -505,18 +505,18 @@ function speedCam(ctx: Ctx): void {
   ctx.translate(-fx, -fy);
   // the pole, down to the verge
   ctx.beginPath();
-  ctx.rect(fx + 22, fy + 10, 9, H - fy);
+  ctx.rect(fx + 12, fy + 10, 9, H - fy);
   ctx.fillStyle = '#4a5060';
   ctx.fill();
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.4;
   ctx.stroke();
   ctx.fillStyle = 'rgba(200,215,255,0.5)';
-  ctx.fillRect(fx + 23.5, fy + 12, 2, H - fy);
+  ctx.fillRect(fx + 13.5, fy + 12, 2, H - fy);
   // the box: yellow, its front panel, a hood over the lens
   ctx.beginPath();
-  ctx.roundRect(fx - 8, fy - 24, 54, 40, 4);
-  const g = ctx.createLinearGradient(fx - 8, 0, fx + 46, 0);
+  ctx.roundRect(fx - 8, fy - 24, 42, 40, 4);
+  const g = ctx.createLinearGradient(fx - 8, 0, fx + 34, 0);
   g.addColorStop(0, '#ffe27a');
   g.addColorStop(0.4, '#f0b820');
   g.addColorStop(1, '#8a6010');
@@ -526,13 +526,13 @@ function speedCam(ctx: Ctx): void {
   ctx.lineWidth = 2.6;
   ctx.stroke();
   // its black and white chequer band
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 5; i++) {
     ctx.fillStyle = i % 2 ? '#f0f0f0' : '#1a1a20';
-    ctx.fillRect(fx - 6 + i * 8.5, fy + 8, 8.5, 6);
+    ctx.fillRect(fx - 6 + i * 7.6, fy + 8, 7.6, 6);
   }
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.4;
-  ctx.strokeRect(fx - 6, fy + 8, 51, 6);
+  ctx.strokeRect(fx - 6, fy + 8, 38, 6);
   // the lens housing and the hood
   ctx.beginPath();
   ctx.roundRect(fx - 14, fy - 18, 16, 20, 3);
