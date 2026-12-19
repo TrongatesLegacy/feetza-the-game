@@ -62,11 +62,7 @@ function foldK(x: number, y: number): number {
 /** The pizza's underside height at (x, y): flat on the plate's rim, then drooping off it in soft folds. */
 function pizzaZ(x: number, y: number): number {
   const t = overhang(x, y);
-  return ZB + 0.11 - t * (0.28 + foldK(x, y) * t * 1.0);
-}
-function pizzaSlope(x: number, y: number): number {
-  const t = overhang(x, y);
-  return t > 0 ? 0.28 + 2 * foldK(x, y) * t * 1.0 : 0;
+  return ZB + 0.11 - t * (0.28 + foldK(x, y) * t);
 }
 
 function pizzaD(p: V3): number {
@@ -74,13 +70,17 @@ function pizzaD(p: V3): number {
   const y = p[1] - PC[1];
   const r = len2(x, y);
   if (r > PR + 0.2 || p[2] > ZB + 0.5) return Math.max(r - PR - 0.1, p[2] - ZB - 0.4, 0.05);
-  const f = pizzaZ(p[0], p[1]);
-  const g = Math.sqrt(1 + pizzaSlope(p[0], p[1]) ** 2);
+  // the fold's stiffness depends only on the angle round the pizza, so the crust's point (on the same ray) shares it
+  const fk = foldK(p[0], p[1]);
+  const t = overhang(p[0], p[1]);
+  const f = ZB + 0.11 - t * (0.28 + fk * t);
+  const g = Math.sqrt(1 + (t > 0 ? 0.28 + 2 * fk * t : 0) ** 2);
   // the bread: a slab following the droop, cut at its rim
   const slab = Math.max((Math.abs(p[2] - f - PT / 2) - PT / 2) / g, r - PR + 0.06);
   // the crust: a fat ring round its edge, following the droop
   const k = (PR - 0.11) / (r || 1);
-  const fc = pizzaZ(PC[0] + x * k, PC[1] + y * k);
+  const tc = overhang(PC[0] + x * k, PC[1] + y * k);
+  const fc = ZB + 0.11 - tc * (0.28 + fk * tc);
   const crust = len2(r - (PR - 0.12), (p[2] - fc - 0.07) * 1.05) - 0.12;
   return Math.min(slab, crust * 0.9);
 }
@@ -174,7 +174,13 @@ function canLocal(p: V3): V3 {
 }
 
 function canD(p: V3): number {
-  const [s, u, v] = canLocal(p);
+  // canLocal inlined: this is the hottest call near the can
+  const qx = p[0] - NZ[0];
+  const qy = p[1] - NZ[1];
+  const qz = p[2] - NZ[2];
+  const s = -(qx * CA[0] + qy * CA[1] + qz * CA[2]);
+  const u = qx * CV[0] + qy * CV[1] + qz * CV[2];
+  const v = qx * CU[0] + qy * CU[1] + qz * CU[2];
   const r = len2(u, v);
   // the bound: a capsule round it
   if (s < -0.1 || s > BODY1 + 0.1 || r > CANR + 0.12) return Math.max(-s - 0.1, s - BODY1 - 0.1, r - CANR - 0.1, 0.02);
