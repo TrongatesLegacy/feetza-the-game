@@ -126,7 +126,7 @@ function baconLight(p: V3, n: V3, wrap: number): [number, number] {
   }
   return [lit, s];
 }
-/** The bacon's glare in a mirror direction r from p (the griddle's, the backsplash's gloss): a streak per point. */
+/** The bacon's glare in a mirror direction r from p (the griddle's and the pizza's gloss): a streak per point. */
 function baconGlare(p: V3, r: V3, sharp: number): number {
   let g = 0;
   for (const q of BL) {
@@ -165,7 +165,9 @@ function boxOf(pts: V3[], pad: number): [number, number, number, number] {
   return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
 }
 const inBox = (b: [number, number, number, number], x: number, y: number): boolean => x > b[0] && x < b[2] && y > b[1] && y < b[3];
-const RING = Array.from({ length: 24 }, (_, i) => (i / 24) * TAU);
+/** The points round a circle the screen boxes are bounded by. */
+const RING_N = 24;
+const RING = Array.from({ length: RING_N }, (_, i) => (i / RING_N) * TAU);
 const PIZZA_BOX = boxOf(RING.flatMap((a) => [0, 0.25].map((z) => [(PR + 0.05) * Math.cos(a), (PR + 0.05) * Math.sin(a), z] as V3)), 6);
 const BACON_BOX = boxOf(RING.flatMap((a) => [0, 1.05].map((z) => [1.75 * Math.cos(a), 1.75 * Math.sin(a), z] as V3)), 6);
 
@@ -309,7 +311,8 @@ function shadeGriddle(p: V3, d: V3): RGB {
   const brush = fbm(x * 1.2, y * 40, 2);
   const patina = fbm(x * 2.2 + 5, y * 2.2, 3);
   let c: RGB = lerp3(hx('#141012'), hx('#2a2220'), 0.5 * brush + 0.5 * patina);
-  // scrape marks: a few crisp bright streaks along it
+  // scrape marks: a few crisp bright streaks along it (JS's % keeps the sign, so only on the far half, y > 0: kept so,
+  // as reviewed)
   const sc = Math.abs(((y * 9 + 0.3 * Math.sin(x * 2)) % 1) - 0.5);
   if (sc < 0.02 && hash(Math.floor(y * 9), Math.floor(x * 1.5)) > 0.6) c = add3(c, hx('#4a4448'), 0.6);
   const n: V3 = [0.03 * (brush - 0.5), 0.05 * (patina - 0.5), 1];
@@ -389,7 +392,6 @@ function inkW(a: number, b: number): number {
   const hi = Math.max(a, b);
   if (hi >= ID_GRIDDLE && lo >= ID_GRIDDLE) return hi === ID_APRON && lo === ID_GRIDDLE ? 2.2 : 1.6;
   if (lo === 0) return hi >= ID_GRIDDLE ? 1.8 : 3.4;
-  if (hi >= ID_GRIDDLE) return 2.6;
   return 2.6;
 }
 
@@ -495,8 +497,7 @@ function dinerPx(x: number, y: number, o: Float32Array): void {
   put(o, c);
 }
 
-/** The far stools along the counter: chrome-rimmed red vinyl seats, button-tufted, on chrome posts; lit warm on the
- *  side towards the crown, cool on the other. */
+/** The far stools' x and scale. */
 const STOOLS: readonly (readonly [number, number])[] = [
   [34, 1],
   [100, 0.95],
@@ -505,6 +506,8 @@ const STOOLS: readonly (readonly [number, number])[] = [
   [460, 0.95],
   [528, 1],
 ];
+/** The far stools along the counter: chrome-rimmed red vinyl seats, button-tufted, on chrome posts; lit warm on the
+ *  side towards the crown, cool on the other. */
 function stools(ctx: Ctx): void {
   ctx.save();
   for (const [x, k] of STOOLS) {
@@ -629,7 +632,7 @@ function knobs(ctx: Ctx): void {
       ctx.stroke();
     }
     // the knob: a black ribbed cap, its pointer, a glint
-    const kg = ctx.createRadialGradient(x - warm * -4, y - 5, 1, x, y, 13);
+    const kg = ctx.createRadialGradient(x + 4 * warm, y - 5, 1, x, y, 13);
     kg.addColorStop(0, '#5a5052');
     kg.addColorStop(0.5, '#1c1618');
     kg.addColorStop(1, '#060406');

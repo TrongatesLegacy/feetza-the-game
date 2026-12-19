@@ -9,9 +9,10 @@
 //
 // Far to near: a dusk sky over the rooftops (crisp cloud bands, a wire), the alley's brick wall (crisp mortar, every
 // brick its own tone, the heap's warmth on it), a drainpipe and its brackets at the right, the shop's steel back door
-// at the left, a vent and a torn poster, a strip of wet cobbles; then traced pixel by pixel with march.ts, every edge inked: the bin (a tapered
-// green body with ribs and a recessed front panel, a thick lip, a handle bar, wheels), its lid propped up on the heap,
-// the banner, and the heap (a wedge of cheese, a tomato, a mushroom, a salami), each a lit solid glowing.
+// at the left, a vent and a torn poster, a strip of wet cobbles, a flattened pizza box; then traced pixel by pixel with
+// march.ts, every edge inked: the bin (a tapered green body with ribs and a recessed front panel, a thick lip, a handle
+// bar, wheels), its lid propped up on the heap, the banner, and the heap (a wedge of cheese, a tomato, a mushroom, a
+// salami), each a lit solid glowing.
 //
 // Scale: the bin's body about 65% of the clear band's height, its lid above it; all inside the shop's 1.3:1 crop.
 
@@ -143,7 +144,7 @@ function cheeseD(q: V3): number {
   const slope = (z - 0.36 + (x + 0.48) * 0.55) * 0.88;
   return Math.max(box, slope);
 }
-/** The tomato, the mushroom (cap and stem), the salami (a capsule, its cut end to the front), the olives. */
+/** The tomato, the mushroom (cap and stem), the salami (a capsule, its cut end to the front). */
 const TOM: V3 = [0.36, -0.36, 1.8];
 const TOM_R = 0.34;
 const MUSH: V3 = [-0.02, 0.08, 1.8];
@@ -524,7 +525,8 @@ function boxOf(pts: V3[], pad: number): [number, number, number, number] {
 }
 const corners = (x: number, y: number, z0: number, z1: number): V3[] => [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [z0, z1].map((z) => [i * x, j * y, z] as V3)));
 const ALL_BOX = boxOf([...corners(HW1 + 0.12, HD1 + 0.25, 0, BH), ...[-1, 1].flatMap((i) => [[i * (HW1 + 0.12), HINGE_Y - LID_L * CA, HINGE_Z + LID_L * SA + 0.1] as V3])], 6);
-const HEAP_BOX = boxOf(corners(HW1 + 0.1, HD1, FLOOR - 0.15, 2.5), 6);
+// the depth past HD1: the turned cheese wedge's thin end reaches about y -0.72
+const HEAP_BOX = boxOf(corners(HW1 + 0.1, HD1 + 0.16, FLOOR - 0.15, 2.5), 6);
 const inBox = (b: [number, number, number, number], x: number, y: number): boolean => x > b[0] && x < b[2] && y > b[1] && y < b[3];
 
 function paintSolids(ctx: Ctx): void {

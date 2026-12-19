@@ -63,7 +63,8 @@ function handleD(q: V3): number {
   return Math.min(post, bar);
 }
 
-/** The pizza stone: at the origin, its handle pointing towards us. */
+/** The pizza stone: at the origin, its handle's bar across the screen (along x). Its y is mirrored (q's -p[1]): the
+ *  body is symmetric, so that only turns the speckle's pattern in shadePizzaStone. */
 const PS_Z = SHH;
 /** The pizza baked into its top: radius and a little rise. */
 const PIZ_R = 0.78;
@@ -112,8 +113,13 @@ function sdf(p: V3): number {
 
 // ——— the house and the lamp ———
 
-/** The house's middle (behind the pizza stone) and its rings' radii: the blue twelve-foot, the white, the red, the button. */
+/** The house's middle (behind the pizza stone). */
 const HOUSE: [number, number] = [0.3, 4.6];
+/** Its rings' radii: the blue twelve-foot, the white, the red, the button. */
+const RING_R = [2.0, 1.35, 0.75, 0.25] as const;
+/** Where on the ice the stones' shadows can fall (marched only there): short of this y, right of this x. */
+const SHADOW_Y1 = 4;
+const SHADOW_X0 = -2.5;
 /** The lamp: low on the boards at the left (world). */
 const LAMP: V3 = [-1.4, 1.9, 0.78];
 const LAMP_COL = hex('#ffb45a');
@@ -257,8 +263,6 @@ function shadeGranite(p: V3, n: V3, d: V3): RGB {
 
 /** The ice: blue-black, pebbled (a fine field of bumps catching the lamp), the house's rings and the centre line
  *  painted under it, the lamp's pool and its glare, the stones' shadows and contact. */
-/** How far a point on the ice is from the guard's middle. */
-const rp0 = (x: number, y: number): number => len2(x, y);
 
 function shadeIce(p: V3, d: V3): RGB {
   const x = p[0];
@@ -276,14 +280,15 @@ function shadeIce(p: V3, d: V3): RGB {
   // what's under the ice: the house's rings, the centre line, the pale ice
   const hr = len2(x - HOUSE[0], y - HOUSE[1]);
   let under = hx('#0c1628');
-  if (hr < 2.0) under = hx('#1a3a8a');
-  if (hr < 1.35) under = hx('#c8d4e8');
-  if (hr < 0.75) under = hx('#b8202a');
-  if (hr < 0.25) under = hx('#c8d4e8');
+  if (hr < RING_R[0]) under = hx('#1a3a8a');
+  if (hr < RING_R[1]) under = hx('#c8d4e8');
+  if (hr < RING_R[2]) under = hx('#b8202a');
+  if (hr < RING_R[3]) under = hx('#c8d4e8');
   if (Math.abs(x - HOUSE[0]) < 0.025 && y > 1.0) under = hx('#1a2238');
   // the far tee line through the house
   if (Math.abs(y - HOUSE[1]) < 0.025) under = hx('#1a2238');
-  // scratches in the ice: fine bright lines, a few
+  // scratches in the ice: fine bright lines, a few (JS's % keeps the sign, so they show only where x * 0.6 + y * 0.2 is
+  // positive: the far ice and the right, none near the lamp; kept so, as reviewed)
   const scr = Math.abs((((x * 0.6 + y * 0.2) * 3) % 1) - 0.5);
   let c: RGB = mul3(under, 0.45);
   if (scr < 0.008 && hash(Math.floor((x * 0.6 + y * 0.2) * 3), Math.floor(y)) > 0.45) c = add3(c, hx('#5a6a8a'), 0.55);
@@ -292,7 +297,8 @@ function shadeIce(p: V3, d: V3): RGB {
   if (sw < 0.012 && y < 0.2 && x > 0.8 && hash(Math.floor(len2(x - 2.6, y + 2.2) * 2), Math.floor(Math.atan2(y + 2.2, x - 2.6) * 6)) > 0.5) c = add3(c, hx('#4a5a7a'), 0.6);
   // the lamp: its pool, shadowed by the stones
   const [ld, li] = lampAt(p);
-  const sh = p[1] < 4 && p[0] > -2.5 ? lampShadow(p) : 1;
+  // the stones' shadows fall away from the lamp, so only the ice short of the house and right of the lamp needs one
+  const sh = p[1] < SHADOW_Y1 && p[0] > SHADOW_X0 ? lampShadow(p) : 1;
   const pool = li * Math.max(0, ld[2]) * 3 * sh;
   c = add3(c, mul3(under, 0.3 * pool), 1);
   c = add3(c, hx('#e07a28'), 0.16 * Math.min(pool, 3.5));
@@ -306,7 +312,7 @@ function shadeIce(p: V3, d: V3): RGB {
   // the stands mirrored low in the ice: their sections' colours, soft, broken by the pebble
   const sec = Math.floor(Math.atan2(r[0], r[1]) * 5 + 20) % 3;
   const sc2 = sec === 1 ? hx('#5a2034') : sec === 2 ? hx('#1a4a5a') : hx('#24346a');
-  c = add3(c, sc2, 0.45 * smooth(0.02, 0.12, r[2]) * smooth(0.3, 0.14, r[2]) * smooth(0.5, 2.5, Math.min(rp0(x, y), 3)));
+  c = add3(c, sc2, 0.45 * smooth(0.02, 0.12, r[2]) * smooth(0.3, 0.14, r[2]) * smooth(0.5, 2.5, Math.min(len2(x, y), 3)));
   if (pr < 0.38 && dx < -0.05 && dy > 0.05) c = add3(c, hx('#6a82b8'), 0.12);
   // the stones mirrored in the ice near them (a reflected ray marched against them), dimmed and rippled by the pebble
   const rp = len2(x, y);
@@ -429,7 +435,7 @@ function arenaPx(x: number, y: number, o: Float32Array): void {
     const rowH = 13;
     const row = Math.floor(y / rowH);
     const v = y - row * rowH;
-    const aisle = Math.abs(((x + row * 0) % 150) - 75) < 7;
+    const aisle = Math.abs((x % 150) - 75) < 7;
     c = lerp3(hx('#0a1022'), hx('#141c34'), fbm(x * 0.03, y * 0.03, 2));
     if (!aisle) {
       // a seat: a back with a rounded top, a gap between seats; the sections' colours, a few seats tipped up
@@ -616,7 +622,8 @@ function spray(ctx: Ctx): void {
   ctx.restore();
 }
 
-/** The crack: a jagged white split in the ice from the strike, inked. */
+/** The crack: a jagged white split in the ice from the strike, inked; and the thrown stone's skid, a pale curved
+ *  scrape from the strike to its foot. */
 function crack(ctx: Ctx): void {
   const [x0, y0] = CAM.proj([1.0, 0.15, 0]);
   const pts: [number, number][] = [
@@ -662,7 +669,7 @@ function crack(ctx: Ctx): void {
   ctx.restore();
 }
 
-/** The spin: crisp curved arcs round the thrown stone, and its skid's track on the ice from the strike. */
+/** The spin: crisp curved arcs round the thrown stone. */
 function spin(ctx: Ctx): void {
   ctx.save();
   ctx.lineCap = 'round';
