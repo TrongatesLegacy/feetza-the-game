@@ -1,20 +1,23 @@
-// Glass Peel's card (Common: a still; Common batch 20, the gate's GP2, the burning glass). The card trades the peel's
-// reach for a harder hit, so the picture is a peel made into a burning glass: a magnifying glass whose lens is a pizza
-// peel's blade (a round blade, straight shoulders tapering into a short neck, a wooden peel handle with its hanging
-// hole) focuses the noon sun into one white-hot point on a pizza, which chars and smokes in a tiny circle. No foot.
+// Glass Peel's card (Common: a still; Common batches 20 and 22, the gate's GP2, the burning glass). The card trades the
+// peel's reach for a harder hit, so the picture is a peel made into a burning glass: a magnifying glass whose lens is a
+// pizza peel's blade (a round blade, straight shoulders tapering into a short neck, a wooden peel handle with its
+// hanging hole) focuses the noon sun into one white-hot point on a pizza, which chars and smokes in a ragged black
+// ring. No foot.
 //
 // Lit with the kit's lighting pass (keyLight): the sun is out of frame at the upper left and the garden is in cool noon
 // shade; only the glass stands in the sun. The light of the picture is what the glass makes of it: the cone of focused
 // light under the lens and its white-hot point on the pizza, which lights the cheese, the crust and the table round it
-// warm and blooms; the lens's brass rim and the handle take the sun hard (a firm terminator, white glints), the shade's
-// blue-green sky in their dark sides.
+// warm and blooms. The lens itself is kept mid-value and cool so the point outshines it; its brass rim and the handle
+// take the sun hard (a firm terminator, white glints), the shade's blue-green sky in their dark sides. A shaft of sun
+// through the bough falls on the slats to the right, the glass's shadow in it.
 //
-// Far to near: the garden (a hedge of crisp lit leaves in shade, sun flecks breaking through, a sunlit lawn and a white
-// fence through a gap at the left, a terracotta pot of red geraniums at the right); traced pixel by pixel with march.ts
-// as solids, every edge inked: the garden table's painted slats, the pizza on it (a blistered crust, cheese, sauce,
-// pepperoni and basil, the char ring round the point), the glass (its bulged lens showing the garden upside down, a
-// brass rim, a ferrule, the wooden handle); then the cone of light and the crisp ribbons of smoke and the sparks. All
-// still.
+// Far to near: the garden (a hedge of crisp lit leaves in shade, sun flecks breaking through; through a crisp
+// leaf-edged gap at the left a blue sky with an inked cloud, a far tree line, a white fence and a striped lawn; a
+// terracotta pot of red geraniums at the right); traced pixel by pixel with march.ts as solids, every edge inked: the
+// garden table's painted slats (grain, chipped paint, nails, sun-coins), the pizza on it (a blistered crust, cheese,
+// sauce, pepperoni and basil, the char ring round the point), the glass (its bulged lens showing the pizza below
+// magnified and upside down, a brass rim, a ferrule, the wooden handle); then the cone of light and the crisp ribbons
+// of smoke and the sparks. All still.
 //
 // Scale: the lens the biggest form (about 45% of the card's height), the handle out to the upper right, the pizza a
 // band low in the frame, all inside the shop's 1.3:1 crop but the handle's end.
@@ -397,8 +400,7 @@ function shadeGlass(p: V3, n: V3, d: V3): RGB {
   const qr = len2(q[0] - PZ_C[0], q[1] - PZ_C[1]);
   let c = qr < PZ_R - 0.02 ? shadePizza(q, [0, 0, 1], false) : shadeTable([q[0], q[1], 0], [0, 0, 1]);
   // the glass keeps it mid-value and cool: it's the point it makes that burns, not the glass
-  const lum = (c[0] + c[1] + c[2]) / 3;
-  c = add3(mul3(c, 0.36 + 0.34 * Math.min(1, lum)), hx('#2a6a70'), 0.2);
+  c = add3(mul3(c, 0.7), hx('#2a6a70'), 0.2);
   // the cone's warm light bounced up inside the glass along its lower edge, towards the point
   c = add3(c, hx('#ffb060'), 0.55 * smooth(-0.3, -0.1, s) * smooth(-0.04, -0.09, s) * smooth(0, -0.8, v * 0.3 + (p[2] - LC[2]) * 1.6));
   // the sun's light gathered in it: a faint warm glow round its lower half, where the cone leaves
