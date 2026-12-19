@@ -150,17 +150,18 @@ const MA: V3 = norm([0.35, -0.25, 0.9]);
 const MH_L = 0.62;
 const MH_R = 0.3;
 const MHAND: V3 = norm([0.85, -0.3, -0.3]);
+const MH_A: V3 = [MH[0] - MA[0] * MH_L, MH[1] - MA[1] * MH_L, MH[2] - MA[2] * MH_L];
+const MH_B: V3 = [MH[0] + MA[0] * MH_L, MH[1] + MA[1] * MH_L, MH[2] + MA[2] * MH_L];
+const MH_E: V3 = [MH[0] + MHAND[0] * 1.45, MH[1] + MHAND[1] * 1.45, MH[2] + MHAND[2] * 1.45];
 function malletD(p: V3): number {
-  const a: V3 = [MH[0] - MA[0] * MH_L, MH[1] - MA[1] * MH_L, MH[2] - MA[2] * MH_L];
-  const b: V3 = [MH[0] + MA[0] * MH_L, MH[1] + MA[1] * MH_L, MH[2] + MA[2] * MH_L];
-  const head = capsule(p, a, b, MH_R) + 0.0;
+  const head = capsule(p, MH_A, MH_B, MH_R);
   // flatten its ends: a cylinder
   const qx = p[0] - MH[0];
   const qy = p[1] - MH[1];
   const qz = p[2] - MH[2];
   const h = qx * MA[0] + qy * MA[1] + qz * MA[2];
   const cyl = Math.max(head, Math.abs(h) - MH_L - 0.02);
-  const handle = capsule(p, MH, [MH[0] + MHAND[0] * 1.45, MH[1] + MHAND[1] * 1.45, MH[2] + MHAND[2] * 1.45], 0.08);
+  const handle = capsule(p, MH, MH_E, 0.08);
   return Math.min(cyl, handle);
 }
 
@@ -204,7 +205,9 @@ function nearest(p: V3): void {
   const dp = len3(p[0] - PC[0], p[1] - PC[1], p[2] - PC[2]) - PR;
   d = dp;
   id = 1;
-  const dz = pizzaD(p);
+  // (the pizza, and the mallet below, each behind a bounding sphere)
+  const bz = dp - 0.35;
+  const dz = bz > 0.2 ? bz : pizzaD(p);
   if (dz < d) {
     d = dz;
     id = 2;
@@ -247,7 +250,8 @@ function nearest(p: V3): void {
       id = 10;
     }
   } else d = Math.min(d, 5.2 - p[1]);
-  const dm = malletD(p);
+  const bm = len3(p[0] - MH[0], p[1] - MH[1], p[2] - MH[2]) - 1.6;
+  const dm = bm > 0.2 ? bm : malletD(p);
   if (dm < d) {
     d = dm;
     const qx = p[0] - MH[0];
