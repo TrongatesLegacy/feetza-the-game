@@ -17,7 +17,7 @@
 // half sunk in it (a collar of dough round it), the two slices standing up out of its top, the counter under them all
 // (a speckled laminate with a chrome trim, the drips pooling on it).
 //
-// Scale: the dough, bowl and slices about 70% of the clear band's height, the slices and steam inside the shop crop.
+// Scale: the dough, bowl and slices about 64% of the clear band's height, the slices and steam inside the shop crop.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
@@ -37,7 +37,7 @@ const INK = '#1a0c06';
 
 // ——— the camera (world units: z up, y away from us; the bowl's foot at the origin) ———
 
-const CAM = camera({ cx: 280, cy: 266, k: 630, pitch: (13 * Math.PI) / 180, dist: 9 });
+const CAM = camera({ cx: 280, cy: 252, k: 565, pitch: (13 * Math.PI) / 180, dist: 9 });
 
 /** An ellipsoid's distance (a bound, good near its surface), axis-aligned. */
 function ellD(p: V3, c: V3, r: V3): number {

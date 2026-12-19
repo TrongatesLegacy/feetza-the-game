@@ -742,7 +742,7 @@ export const CHEAPCHEESE_CARD: CardSceneSpec = {
   id: 'cheapcheese',
   frame: 'window',
   motion: 'still',
-  focus: { x: 330, y: 160, r: 120 },
+  focus: { x: 278, y: 160, r: 120 },
   budget: 1.5 * 1048576,
   layers: [
     {
