@@ -98,7 +98,6 @@ const SC_S = Math.sin(SCA);
 
 /** What the last evaluation of a half found at its point (for the shading). */
 interface HalfAt {
-  d: number;
   s: number;
   th: number;
   rho: number;
@@ -110,7 +109,7 @@ interface HalfAt {
   fu: number;
   fv: number;
 }
-const HA: HalfAt = { d: 9, s: 0, th: 0, rho: 0, groove: 0, ear: 0, face: false, fu: 0, fv: 0 };
+const HA: HalfAt = { s: 0, th: 0, rho: 0, groove: 0, ear: 0, face: false, fu: 0, fv: 0 };
 
 /** Where the break's torn surface lies (along the axis) at angle th and radius share rho: the crumb pulled out in a
  *  torn bulge at the middle, the crust ring broken into jagged teeth reaching out past it. */
@@ -162,7 +161,6 @@ function halfSdf(h: Half, p: V3, full: boolean): number {
   const face = dc > d;
   d = Math.max(d, dc);
   if (full) {
-    HA.d = d;
     HA.s = s;
     HA.th = th;
     HA.rho = rho;
@@ -271,7 +269,7 @@ function shadeFace(h: Half, n: V3, d: V3): RGB {
   alb = lerp3(alb, hx('#6a3c18'), 0.9 * hole);
   let c = litBy(alb, n, d, 0.7);
   // the sun shining through it: warm white, strongest on the side towards the sun and thinnest at the torn edge
-  const sunSide = smooth(-1, 1, -(dot(h.e2, SUN) * HA.fu + dot(h.e3, SUN) * HA.fv) / R);
+  const sunSide = smooth(-1, 1, -(dot(h.e2, SUN) * fu + dot(h.e3, SUN) * fv) / R);
   c = add3(c, mul3(lerp3(hx('#ffd890'), hx('#fff4d8'), 0.5), 1 - 0.85 * hole), 0.9 + 0.6 * sunSide);
   // white-hot where the sun comes through thinnest, at the middle of the torn bulge
   c = add3(c, hx('#ffffff'), (1 - hole) * 0.9 * smooth(0.75, 0.1, rho));
@@ -440,7 +438,7 @@ function outside(x: number, y: number): RGB {
   }
   // the house's corner towards the sun catching it warm; the far side cooler and darker
   if (u < 0.035 && y > eave) c = add3(c, hx('#ff9a58'), 0.45 * smooth(0.035, 0, u) * Math.exp(-Math.abs(x - SUN_X) / 200));
-  c = lerp3(c, mul3(hx('#1e1e40'), 1), 0.3 * smooth(250, 560, x));
+  c = lerp3(c, hx('#1e1e40'), 0.3 * smooth(250, 560, x));
   // the low sun's glare in the morning haze, warming the façades nearest it
   c = add3(c, hx('#ff9a60'), 0.3 * Math.exp(-Math.hypot(x - SUN_X, y - SUN_Y) / 110));
   // the sun behind them rims their top edges
@@ -480,17 +478,18 @@ function windowPx(x: number, y: number, o: Float32Array): void {
     const g = fbm(x * 0.02, y * 0.4, 3);
     c = lerp3(hx('#1e1410'), hx('#36241a'), g);
     if (Math.abs(fbm(x * 0.006 + 3, y * 0.25, 2) - 0.5) < 0.02) c = mul3(c, 0.7);
-    let pk = poolAt(x, y);
+    const pool0 = poolAt(x, y);
+    let pk = pool0;
     // the loaf's own shadow on the board: the point here traced back towards the sun
     const d = CAM.ray(x, y);
     const t = (BOARD_Z - CAM.eye[2]) / d[2];
     const bp = addV(CAM.eye, d, t);
     if (bp[1] < 4.5 && march(sdf, bp, SUN, 0.03, 9, 0.004, 70) > 0) pk *= 0.1;
     else pk *= 1 + 0.6 * Math.exp(-Math.hypot(x - 250, y - 285) / 90);
-    if (pk < 0.12 && bp[1] < 4.5 && poolAt(x, y) > 0) c = mul3(c, 0.6);
-    c = add3(c, mul3(lerp3(hx('#ff9a40'), hx('#ffe0a0'), Math.min(1, pk)), 1), 1.3 * pk);
+    if (pk < 0.12 && bp[1] < 4.5 && pool0 > 0) c = mul3(c, 0.6);
+    c = add3(c, lerp3(hx('#ff9a40'), hx('#ffe0a0'), Math.min(1, pk)), 1.3 * pk);
     // the bars' shadows across it: the board between the pool's patches near black
-    if (poolAt(x, y) === 0) c = mul3(c, 0.6);
+    if (pool0 === 0) c = mul3(c, 0.6);
     // the board's front edge: a worn, lit arris
     if (y > 296) c = lerp3(c, hx('#120a08'), 0.6);
   } else {
@@ -498,10 +497,7 @@ function windowPx(x: number, y: number, o: Float32Array): void {
     let inPane = false;
     const y0 = y < TRANSOM0 ? 10 : TRANSOM1;
     const y1 = y < TRANSOM0 ? TRANSOM0 : SILL0;
-    if (y >= TRANSOM0 && y < TRANSOM1) inPane = false;
-    else {
-      for (const [a, b] of PANES) if (x > a && x < b && y > y0 + 1 && y < y1 - 1) inPane = true;
-    }
+    if (y < TRANSOM0 || y >= TRANSOM1) for (const [a, b] of PANES) if (x > a && x < b && y > y0 + 1 && y < y1 - 1) inPane = true;
     if (inPane) {
       c = outside(x, y);
       // the glass's own sheen: two crisp diagonal glints in a pane
@@ -535,7 +531,7 @@ function lettering(ctx: Ctx): void {
   ctx.clip();
   ctx.translate(W / 2, 46);
   ctx.scale(-1, 1);
-  ctx.globalAlpha = 0.58;
+  ctx.globalAlpha = 0.45;
   ctx.font = 'bold 32px Georgia, "Times New Roman", serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';

@@ -17,7 +17,8 @@
 // its flight in from the upper left drawn dashed, ending in the corkscrew of its fall). All still (a Common has no
 // motion: the shop's pop on buy is shared code).
 //
-// Scale: the palisade's ring about two thirds of the window's width, its back knots near the top of the clear band.
+// Scale: the palisade's ring about two fifths of the window's width (the slate about three fifths), its back knots near
+// the top of the clear band.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
@@ -94,8 +95,8 @@ const COLLAR = 0.4;
 const LEAN_C = Math.cos(0.8);
 const LEAN_S = Math.sin(0.8);
 /** A knot's distance at p (an approximate field, scaled down to stay under the truth): two strands of dough twisted
- *  round each other up to a stake's point, tied round with a knot (a fat collar of dough, leaning) a little above
- *  half way. */
+ *  round each other up to a stake's point, tied round with a knot (a fat collar of dough, leaning) below half
+ *  way. */
 function knotSdf(k: Knot, p: V3): number {
   const z = p[2];
   const q0 = p[0] - k.x - k.tx * z;
@@ -168,7 +169,7 @@ function pizzaParts(p: V3): void {
   // branch and measured again)
   if (top > 0.07 || r > P_R) {
     D[2] = Math.max(r - P_R + 0.07, top - 0.022, -p[2]);
-    D[4] = Math.max(p[2] - 0.095, r - 0.6);
+    D[4] = Math.max(p[2] - 0.095, r - 0.65);
     D[5] = D[4];
   } else {
     const bub = 0.02 * fbm(p[0] * 11 + 3, p[1] * 11, 2);
@@ -363,7 +364,7 @@ function sdf(p: V3): number {
     }
   }
   if (want & 8) {
-    const b = Math.min(Math.hypot(p[0] - BULB[0], p[1] - BULB[1], p[2] - 0.22) - 0.42, Math.max(Math.hypot(p[0] - 1.28, p[1] + 0.8) - 0.5, p[2] - 0.25));
+    const b = Math.min(Math.hypot(p[0] - BULB[0], p[1] - BULB[1], p[2] - 0.22) - 0.42, Math.max(Math.hypot(p[0] - 1.28, p[1] + 0.8) - 0.56, p[2] - 0.25));
     if (b > 0.06) m = Math.min(m, b);
     else {
       garlicParts(p);
@@ -467,7 +468,7 @@ function shadeKnot(k: Knot, p: V3, n: V3, d: V3): RGB {
   c = add3(c, hx('#ff8a20'), 0.1 + 0.9 * (1 - nv) ** 2.5 + 0.45 * smooth(k.h - 0.3, k.h, z));
   c = mul3(c, (1 - 0.7 * inCrease) * (0.35 + 0.65 * ao) * (0.55 + 0.45 * smooth(0, 0.14, z)));
   // the shade side cooler, into the haze's green-dark; the back of the ring a little into the haze
-  c = lerp3(c, mul3(hx('#1a3a14'), 1), 0.45 * smooth(0.15, -0.55, kl));
+  c = lerp3(c, hx('#1a3a14'), 0.45 * smooth(0.15, -0.55, kl));
   c = lerp3(c, mul3(hx('#3a6a28'), 1.2), 0.22 * smooth(0, RING, k.y));
   // the pool's gold bounced up into the foot
   c = add3(c, [alb[0] * 0.6, alb[1] * 0.35, alb[2] * 0.1], 0.6 * smooth(0.25, 0, z) * smooth(0.2, -0.6, n[2]));
@@ -644,7 +645,7 @@ function paintSolids(ctx: Ctx): void {
   const sample = (x: number, y: number): Sample | null => {
     nk = 0;
     for (let i = 0; i < KNOTS.length; i++) if (inBox(KNOT_BOX[i], x, y)) near[nk++] = i;
-    want = 4 | (nk ? 1 : 0) | (inBox(PIZZA_BOX, x, y) ? 2 : 0) | (GARLIC_BOXES.some((b) => inBox(b, x, y)) ? 8 : 0) | (inBox(BOX_FLY, x, y) ? 16 : 0);
+    want = 4 | (nk ? 1 : 0) | (inBox(PIZZA_BOX, x, y) ? 2 : 0) | (inBox(GARLIC_BOXES[0], x, y) || inBox(GARLIC_BOXES[1], x, y) ? 8 : 0) | (inBox(BOX_FLY, x, y) ? 16 : 0);
     const d = CAM.ray(x, y);
     // the slate's top met in closed form, away from its chipped edge (marched only there)
     const tp = CAM.eye[2] / -d[2];
@@ -652,12 +653,11 @@ function paintSolids(ctx: Ctx): void {
     const e = slateEdge(pp[0], pp[1]);
     const onTop = e < -0.06;
     if (e < -0.06 || e > 0.35) want &= ~4;
-    const top = (): Sample | null => (onTop ? { id: 1, c: shadeSlate(pp, [0, 0, 1]) } : null);
-    if (!want) return top();
+    if (!want) return onTop ? { id: 1, c: shadeSlate(pp, [0, 0, 1]) } : null;
     // (everything but the fly lies below z 1.3: a ray starts there)
     const t0 = want & 16 ? 6 : Math.max(6, (CAM.eye[2] - 1.3) / -d[2]);
     const t = march(sdf, eye, d, t0, 16, 0.0015, 120);
-    if (t < 0 || (onTop && t > tp)) return top();
+    if (t < 0 || (onTop && t > tp)) return onTop ? { id: 1, c: shadeSlate(pp, [0, 0, 1]) } : null;
     const p = addV(eye, d, t);
     const id = partAt(p);
     if (!id) return null;
@@ -718,17 +718,17 @@ function wisp(ctx: Ctx, x0: number, y0: number, h: number, w: number, ph: number
   };
   // the body: translucent lime, glowing
   ctx.globalCompositeOperation = 'screen';
-  ctx.fillStyle = fade('#98f050', 0.5);
+  ctx.fillStyle = fade('#a8ff58', 0.62);
   path();
   ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
   // the outline: bold and bright, a dark green line inside it
-  ctx.strokeStyle = fade('#0c2a08', 0.7);
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = fade('#0c2a08', 0.75);
+  ctx.lineWidth = 3.8;
   path();
   ctx.stroke();
-  ctx.strokeStyle = fade('#d8ff90', 1);
-  ctx.lineWidth = 1.9;
+  ctx.strokeStyle = fade('#e4ffa0', 1);
+  ctx.lineWidth = 2.4;
   path();
   ctx.stroke();
   // a bright core line down its middle
