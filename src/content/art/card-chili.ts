@@ -1,14 +1,14 @@
 // Chili Flakes' card (Common: a still; Common batch 38, the gate's CF4, the ember blade). The card makes the peel
 // burn what it hits, so the picture is a peel that burns: in a dark pizzeria's wood store at night, a peel leant
-// against the log stack, its steel-shod blade dredged in chili flakes so hot they've fused into one glowing ember skin,
-// glowing like a grill. No foot.
+// against the log stack, its steel-shod blade dredged in chili flakes so hot they've fused into one ember skin that
+// glows like a grill. No foot.
 //
-// Lit with the kit's lighting pass (keyLight): the ember crust is the only light and the brightest read (yellow-white
-// at its heart, through orange to a dark red edge, its big fused flakes rimmed in char and split by hotter seams). Its
-// light lands as it would: a hot pool on the thin strip of brick floor under the blade (the blade's contact shadow in
-// it), red on the ends of the split logs stacked behind, facing it ring by ring, a red rim down the handle's grain;
-// the blade's steel shoe heat-tinted from straw by the crust through bronze and blue to near-black at its edge. Smoke
-// rises off it in a few crisp inked curls. The counter-colour is the wood store's cold blue-black; the timber brown.
+// Lit with the kit's lighting pass (keyLight): the ember crust is the only warm light and the brightest read
+// (yellow-white at its heart, through orange to a dark red edge, its big fused flakes rimmed in char and split by
+// hotter seams). Its light lands as it would: a hot pool on the thin strip of brick floor under the blade (the
+// blade's contact shadow in it), red on the ends of the split logs stacked behind, facing it ring by ring, a red rim
+// down the handle's grain; the blade's steel shoe heat-tinted from straw by the crust through bronze and blue to
+// near-black at its edge. Smoke rises off it in two crisp inked curls. The counter-colour is the wood store's cold blue-black; the timber brown.
 //
 // Far to near, per pixel in one 3D scene: the store's boarded back wall, the brick floor; traced pixel by pixel with
 // march.ts and inked: the split logs (end grain, bark), the peel (its beech blade, the crust's height field, the steel
@@ -35,8 +35,8 @@ const clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? 
 const CAM = camera({ cx: 262, cy: 200, k: 840, pitch: (15 * Math.PI) / 180, dist: 6.2 });
 const EYE = CAM.eye;
 
-// ——— the peel: its blade's front (the steel shoe) on the bricks at the front right, leant back up to the left on the
-// logs ———
+// ——— the peel: its blade's front (the steel shoe) on the bricks at the front right, leant back up to the left
+// on the logs ———
 
 /** The shoe's middle on the floor, the peel's axis (from the shoe up the handle), across it, and its face's normal. */
 const P0: V3 = [0.95, -0.85, 0.05];
@@ -141,9 +141,9 @@ function peelParts(p: V3): [number, number, number] {
   const t = pq[1];
   const h = pq[2];
   // the blade's outline: rounded front corners, the shoulders narrowing to the neck past BL
-  const sc = clamp(s, 0.22, BL - 0.25);
+  const sMid = clamp(s, 0.22, BL - 0.25);
   const bw = BW * (1 - 0.62 * smooth(BL - 0.4, BL + 0.15, s));
-  const out = len2(Math.max(Math.abs(t) - bw + 0.22, 0), s - sc) - 0.22;
+  const out = len2(Math.max(Math.abs(t) - bw + 0.22, 0), s - sMid) - 0.22;
   const thick = BT * (s < SHOE ? 1.25 : 1);
   const blade = Math.max(out, Math.abs(h) - thick, -s);
   // the crust: a height field over the face
@@ -279,27 +279,29 @@ interface Log {
   r: number;
   split: number;
   len: number;
-  /** The split's normal (cos, sin of split), filled in below. */
-  sc?: [number, number];
+  /** The split's normal: cos and sin of `split`. */
+  cs: number;
+  sn: number;
 }
-const LOGS: Log[] = [
-  { c: [-1.5, 0.75, 0.36], r: 0.36, split: 9, len: 1.5 },
-  { c: [-0.78, 0.7, 0.33], r: 0.34, split: 2.6, len: 1.5 },
-  { c: [-0.08, 0.72, 0.38], r: 0.38, split: 9, len: 1.5 },
-  { c: [0.7, 0.76, 0.34], r: 0.35, split: -2.2, len: 1.5 },
-  { c: [1.42, 0.72, 0.36], r: 0.37, split: 9, len: 1.5 },
-  { c: [2.15, 0.74, 0.33], r: 0.34, split: 1.0, len: 1.5 },
-  { c: [-1.15, 0.86, 0.98], r: 0.33, split: 9, len: 1.4 },
-  { c: [-0.44, 0.84, 1.0], r: 0.34, split: -0.6, len: 1.4 },
-  { c: [0.3, 0.88, 1.02], r: 0.35, split: 9, len: 1.4 },
-  { c: [1.05, 0.86, 0.99], r: 0.33, split: 2.2, len: 1.4 },
-  { c: [1.8, 0.88, 0.98], r: 0.34, split: 9, len: 1.4 },
-  { c: [-0.8, 0.98, 1.6], r: 0.33, split: 1.6, len: 1.3 },
-  { c: [-0.05, 1.0, 1.62], r: 0.34, split: 9, len: 1.3 },
-  { c: [0.7, 0.98, 1.6], r: 0.33, split: -1.4, len: 1.3 },
-  { c: [1.45, 1.0, 1.58], r: 0.32, split: 9, len: 1.3 },
-];
-for (const g of LOGS) g.sc = [Math.cos(g.split), Math.sin(g.split)];
+const LOGS: Log[] = (
+  [
+    { c: [-1.5, 0.75, 0.36], r: 0.36, split: 9, len: 1.5 },
+    { c: [-0.78, 0.7, 0.33], r: 0.34, split: 2.6, len: 1.5 },
+    { c: [-0.08, 0.72, 0.38], r: 0.38, split: 9, len: 1.5 },
+    { c: [0.7, 0.76, 0.34], r: 0.35, split: -2.2, len: 1.5 },
+    { c: [1.42, 0.72, 0.36], r: 0.37, split: 9, len: 1.5 },
+    { c: [2.15, 0.74, 0.33], r: 0.34, split: 1.0, len: 1.5 },
+    { c: [-1.15, 0.86, 0.98], r: 0.33, split: 9, len: 1.4 },
+    { c: [-0.44, 0.84, 1.0], r: 0.34, split: -0.6, len: 1.4 },
+    { c: [0.3, 0.88, 1.02], r: 0.35, split: 9, len: 1.4 },
+    { c: [1.05, 0.86, 0.99], r: 0.33, split: 2.2, len: 1.4 },
+    { c: [1.8, 0.88, 0.98], r: 0.34, split: 9, len: 1.4 },
+    { c: [-0.8, 0.98, 1.6], r: 0.33, split: 1.6, len: 1.3 },
+    { c: [-0.05, 1.0, 1.62], r: 0.34, split: 9, len: 1.3 },
+    { c: [0.7, 0.98, 1.6], r: 0.33, split: -1.4, len: 1.3 },
+    { c: [1.45, 1.0, 1.58], r: 0.32, split: 9, len: 1.3 },
+  ] as Omit<Log, 'cs' | 'sn'>[]
+).map((g) => ({ ...g, cs: Math.cos(g.split), sn: Math.sin(g.split) }));
 /** A log's distance: a round along y (its end at c[1], running back), cut flat where it's split. */
 function logD(g: Log, p: V3): number {
   const dx = p[0] - g.c[0];
@@ -308,7 +310,7 @@ function logD(g: Log, p: V3): number {
   const a = Math.atan2(dz, dx);
   const r = g.r * (1 + 0.04 * Math.sin(a * 5 + g.c[0] * 7));
   let d = len2(dx, dz) - r;
-  if (g.split < 8) d = Math.max(d, -(dx * g.sc![0] + dz * g.sc![1]) - 0.02 * r);
+  if (g.split < 8) d = Math.max(d, -(dx * g.cs + dz * g.sn) - 0.02 * r);
   const dy = Math.max(g.c[1] - p[1], p[1] - g.c[1] - g.len);
   return Math.max(d, dy) - 0.012;
 }
@@ -418,7 +420,8 @@ function shadeWood(handle: boolean, p: V3, n: V3, d: V3): RGB {
   let alb: RGB = handle ? lerp3([96, 58, 30], [178, 124, 72], gr * gr * 1.3) : lerp3([128, 82, 44], [196, 142, 86], gr);
   if (!handle) {
     // scorched round the crust, toasted on the margin
-    const near = smooth(0.12, 0.0, Math.min(Math.abs(Math.abs(pq[1]) - CR_W), Math.abs(pq[0] - CR_S1), Math.abs(pq[0] - CR_S0)));
+    const gap = Math.min(Math.abs(Math.abs(pq[1]) - CR_W), Math.abs(pq[0] - CR_S1), Math.abs(pq[0] - CR_S0));
+    const near = smooth(0.12, 0.0, gap);
     alb = lerp3(alb, [40, 18, 10], 0.75 * near);
     alb = mul3(alb, 0.6);
   }
@@ -445,10 +448,13 @@ const ID_LOG = 20;
 const BOX_LO: V3 = [-0.02, -(BW + 0.04), -0.09];
 const BOX_HI: V3 = [BL + HL + 0.08, BW + 0.04, 0.17];
 const EYE_Q: V3 = [0, 0, 0];
+const dq: V3 = [0, 0, 0];
 peelF(EYE[0], EYE[1], EYE[2], EYE_Q);
 /** Where a ray enters and leaves the peel's box ([-1, -1] if it misses). */
 function boxIO(d: V3): [number, number] {
-  const dq = [d[0] * PU[0] + d[1] * PU[1] + d[2] * PU[2], d[0] * PW[0] + d[1] * PW[1] + d[2] * PW[2], d[0] * PN[0] + d[1] * PN[1] + d[2] * PN[2]];
+  dq[0] = d[0] * PU[0] + d[1] * PU[1] + d[2] * PU[2];
+  dq[1] = d[0] * PW[0] + d[1] * PW[1] + d[2] * PW[2];
+  dq[2] = d[0] * PN[0] + d[1] * PN[1] + d[2] * PN[2];
   let t0 = 0;
   let t1 = 1e9;
   for (let i = 0; i < 3; i++) {
@@ -458,7 +464,8 @@ function boxIO(d: V3): [number, number] {
     if (a > b) [a, b] = [b, a];
     t0 = Math.max(t0, a);
     t1 = Math.min(t1, b);
-    if (t0 >= t1) return [-1, -1];
+    // (also a miss for the NaN of a ray lying exactly in a face's plane)
+    if (!(t0 < t1)) return [-1, -1];
   }
   return [t0, t1];
 }
@@ -588,14 +595,24 @@ function smoke(ctx: Ctx): void {
     ctx.strokeStyle = 'rgba(255,190,160,0.35)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    for (let i = 2; i < N - 4; i++) (i > 2 ? ctx.lineTo(cx[i] - dir * 1.2, cy[i]) : ctx.moveTo(cx[i] - dir * 1.2, cy[i]));
+    ctx.moveTo(cx[2] - dir * 1.2, cy[2]);
+    for (let i = 3; i < N - 4; i++) ctx.lineTo(cx[i] - dir * 1.2, cy[i]);
     ctx.stroke();
   }
   ctx.restore();
 }
 
 const [LX, LY] = CAM.proj(LIGHTS[1]);
-const L = keyLight({ x: LX, y: LY, col: '#ff5a24', reach: 300, dark: '#070814', fill: '#1c2650', hot: '#ffe2b0', rimCol: '#ff9a60' });
+const L = keyLight({
+  x: LX,
+  y: LY,
+  col: '#ff5a24',
+  reach: 300,
+  dark: '#070814',
+  fill: '#1c2650',
+  hot: '#ffe2b0',
+  rimCol: '#ff9a60',
+});
 
 export const CHILI_CARD: CardSceneSpec = {
   id: 'chili',
