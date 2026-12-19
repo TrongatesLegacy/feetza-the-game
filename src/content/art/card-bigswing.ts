@@ -627,7 +627,7 @@ export const BIGSWING_CARD: CardSceneSpec = {
   id: 'bigswing',
   frame: 'window',
   motion: 'still',
-  focus: { x: 266, y: 150, r: 112 },
+  focus: { x: 288, y: 152, r: 112 },
   budget: 1.5 * 1048576,
   layers: [
     {

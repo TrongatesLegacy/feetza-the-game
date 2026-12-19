@@ -613,7 +613,7 @@ export const PROOF_CARD: CardSceneSpec = {
   id: 'proof',
   frame: 'window',
   motion: 'still',
-  focus: { x: 280, y: 160, r: 112 },
+  focus: { x: 280, y: 168, r: 112 },
   budget: 1.5 * 1048576,
   layers: [
     {
