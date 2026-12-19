@@ -390,7 +390,7 @@ function picado(ctx: Ctx, x0: number, x1: number, y0: number, y1: number, cols: 
     ctx.moveTo(-w / 2, 0);
     ctx.lineTo(w / 2, 0);
     ctx.lineTo(w / 2, h);
-    for (let k = 4; k >= 0; k--) ctx.lineTo(-w / 2 + (k * w) / 4 + (k % 2 ? 0 : 0), h - (k % 2 ? 4 : 0));
+    for (let k = 4; k >= 0; k--) ctx.lineTo(-w / 2 + (k * w) / 4, h - (k % 2 ? 4 : 0));
     ctx.closePath();
     ctx.fillStyle = cols[i % cols.length];
     ctx.fill();
@@ -419,8 +419,8 @@ function picado(ctx: Ctx, x0: number, x1: number, y0: number, y1: number, cols: 
 const ON_CARD = MARACAS.map((M) => {
   const c = CAM.proj(M.c);
   const top = CAM.proj(addV(M.c, M.a, CAP_Z + 0.15));
-  const r = (CAM.proj(addV(M.c, M.u, GR))[0] - c[0]) * Math.sign(M.u[0]);
-  return { c, top, r: Math.abs(r) };
+  const r = Math.abs(CAM.proj(addV(M.c, M.u, GR))[0] - c[0]);
+  return { c, top, r };
 });
 
 function inked(ctx: Ctx, draw: () => void, fill: string, w = 2): void {
@@ -567,7 +567,8 @@ function burst(ctx: Ctx): void {
     for (let i = 0; i < 9; i++) {
       const a = base + (hash(i, k + 3) - 0.5) * 2.6 + (k ? 0.5 : -0.5);
       const sa = Math.sin(a);
-      // pulled in (never past 26 px from the holes) so every flake stays whole inside the shop's crop (its top ~36, a flake ~8 px each way)
+      // never nearer the holes than 26 px, and capped so every flake stays whole inside the shop's crop (its top ~36, a
+      // flake ~8 px each way)
       const dist = Math.max(26, Math.min(36 + 34 * hash(i, k + 7) ** 0.8, sa < 0 ? (top[1] - 48) / -sa : 1e9));
       const x = top[0] + Math.cos(a) * dist;
       const y = top[1] + sa * dist;

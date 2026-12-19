@@ -21,6 +21,7 @@
 // Scale: the cage about two thirds of the clear band's height.
 
 import { type CardSceneSpec } from '../../art/scene/card';
+import { cardCache } from '../../art/scene/cardCache';
 import { keyLight } from '../../art/scene/keyLight';
 import { type Sample, type V3, addV, camera, cross, dot, march, norm, normalAt, reflect, sub, traceSolid } from '../../art/scene/march';
 import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, smooth } from '../../art/scene/pixels';
@@ -122,6 +123,8 @@ const TH = 0.05;
 const CH_A: V3 = cw(0.6, -0.3, -0.9);
 const CH_B: V3 = cw(1.55, -0.85, -1.12);
 const CH_R = 0.2;
+const CH_L = Math.sqrt(dot(sub(CH_B, CH_A), sub(CH_B, CH_A)));
+const CH_DIR = norm(sub(CH_B, CH_A));
 
 /** The coins: pouring off the chute's lip, tumbling down out of the frame. */
 interface Coin {
@@ -209,9 +212,16 @@ function cageParts(p: V3): void {
   for (let i = 0; i < NB; i++) D[20 + i] = barD(i, lx, ly, lz);
   bulbParts(p);
 }
+/** An end's spokes and hub, measured only near the end's plane (its bound's distance stands in when far). */
+function endD(ly: number, lz: number, rad: number, off: number): number {
+  const e = Math.max(Math.abs(off) - 0.13, rad - R);
+  return e > 0.05 ? e : Math.min(spokes(ly, lz, off), len3(off, ly, lz) - 0.13);
+}
 function spokes(ly: number, lz: number, off: number): number {
   let s = 9;
-  for (const [ca, sa] of SPOKES) {
+  for (let i = 0; i < SPOKES.length; i++) {
+    const ca = SPOKES[i][0];
+    const sa = SPOKES[i][1];
     const t = Math.max(0, Math.min(R, ly * ca + lz * sa));
     s = Math.min(s, len2(ly - ca * t, lz - sa * t));
   }
@@ -245,10 +255,7 @@ function cageD(p: V3): number {
     for (let i = 0; i < NB; i++) m = Math.min(m, barD(i, lx, ly, lz));
   }
   // the ends: spokes and hubs in the planes at either end
-  for (const off of [lx + HL, lx - HL]) {
-    const e = Math.max(Math.abs(off) - 0.13, rad - R);
-    m = Math.min(m, e > 0.05 ? e : Math.min(spokes(ly, lz, off), len3(off, ly, lz) - 0.13));
-  }
+  m = Math.min(m, endD(ly, lz, rad, lx + HL), endD(ly, lz, rad, lx - HL));
   m = Math.min(m, len3(Math.max(0, lx - AXL1, AXL0 - lx), ly, lz) - 0.055);
   const bb = len3(p[0] - BULB[0], p[1] - BULB[1], p[2] - BULB[2] - 0.1) - 0.36;
   if (bb > 0.05) m = Math.min(m, bb);
@@ -268,18 +275,18 @@ function sdf(p: V3): number {
     for (let i = 0; i < SLICES.length; i++) {
       const s = SLICES[i];
       const b = len3(p[0] - s.c[0], p[1] - s.c[1], p[2] - s.c[2]) - s.r - 0.06;
-      m = Math.min(m, b > 0.05 ? b : (D[30 + i] = sliceD(s, p)));
+      m = Math.min(m, b > 0.05 ? b : sliceD(s, p));
     }
   }
   if (want & 4) {
     const b = len3(p[0] - POP.c[0], p[1] - POP.c[1], p[2] - POP.c[2]) - POP.r - 0.06;
-    m = Math.min(m, b > 0.05 ? b : (D[40] = sliceD(POP, p)));
+    m = Math.min(m, b > 0.05 ? b : sliceD(POP, p));
   }
   if (want & 8) {
     for (let i = 0; i < COINS.length; i++) {
       const c = COINS[i];
       const b = len3(p[0] - c.c[0], p[1] - c.c[1], p[2] - c.c[2]) - COIN_R - 0.04;
-      m = Math.min(m, b > 0.04 ? b : (D[50 + i] = coinD(c, p)));
+      m = Math.min(m, b > 0.04 ? b : coinD(c, p));
     }
   }
   if (want & 16) {
@@ -292,32 +299,36 @@ function sdf(p: V3): number {
   }
   if (want & 32) {
     // a half-pipe: a tube cut open along its top
-    const ab = sub(CH_B, CH_A);
-    const ap = sub(p, CH_A);
-    const h = Math.max(0, Math.min(1, dot(ap, ab) / dot(ab, ab)));
-    const off = sub(ap, scale(ab, h));
-    const tube = Math.abs(len3(off[0], off[1], off[2]) - CH_R) - 0.035;
-    const ends = Math.max(-dot(ap, norm(ab)), dot(sub(p, CH_B), norm(ab)));
-    D[10] = Math.max(tube, ends, off[2] - 0.02);
+    const ax = p[0] - CH_A[0];
+    const ay = p[1] - CH_A[1];
+    const az = p[2] - CH_A[2];
+    const along = ax * CH_DIR[0] + ay * CH_DIR[1] + az * CH_DIR[2];
+    const h = Math.max(0, Math.min(CH_L, along));
+    const ox = ax - CH_DIR[0] * h;
+    const oy = ay - CH_DIR[1] * h;
+    const oz = az - CH_DIR[2] * h;
+    const tube = Math.abs(len3(ox, oy, oz) - CH_R) - 0.035;
+    D[10] = Math.max(tube, -along, along - CH_L, oz - 0.02);
     m = Math.min(m, D[10]);
   }
   return m;
 }
 
-/** The text on the popped slice: "8%" drawn once into a mask, read in the slice's own (u, v) from −1 to 1. */
+/** The text on the popped slice: "8%" drawn into a mask for the paint (and let go after it), read in the slice's own
+ *  (u, v) from −1 to 1. */
 const MASK_N = 128;
-let mask: Uint8ClampedArray | null = null;
+const NUM = cardCache('pepcount').slot<Uint8ClampedArray>();
 function numerals(): Uint8ClampedArray {
-  if (mask) return mask;
+  if (NUM.v) return NUM.v;
   const [cv, cx] = makeCanvas(MASK_N, MASK_N);
   cx.fillStyle = '#fff';
   cx.textAlign = 'center';
   cx.textBaseline = 'middle';
   cx.font = `800 ${MASK_N * 0.62}px Fredoka, sans-serif`;
   cx.fillText('8%', MASK_N / 2, MASK_N * 0.53);
-  mask = cx.getImageData(0, 0, MASK_N, MASK_N).data;
+  NUM.v = cx.getImageData(0, 0, MASK_N, MASK_N).data;
   cv.width = cv.height = 0;
-  return mask;
+  return NUM.v;
 }
 function onNumerals(p: V3): boolean {
   const q = sub(p, POP.c);
@@ -327,7 +338,7 @@ function onNumerals(p: V3): boolean {
   const i = Math.floor((u * 0.5 + 0.5) * MASK_N);
   const j = Math.floor((0.5 - v * 0.5) * MASK_N);
   if (i < 0 || j < 0 || i >= MASK_N || j >= MASK_N) return false;
-  return (mask as Uint8ClampedArray)[(j * MASK_N + i) * 4 + 3] > 127;
+  return numerals()[(j * MASK_N + i) * 4 + 3] > 127;
 }
 
 function partAt(p: V3): number {
@@ -419,6 +430,8 @@ function shadePep(s: Slice, popped: boolean, p: V3, n: V3, d: V3, seed: number):
   if (fl > 0.7) alb = lerp3(alb, hx('#f2a890'), smooth(0.7, 0.74, fl));
   alb = lerp3(alb, hx('#5a0e06'), smooth(0.8, 0.98, rr));
   if (!face) alb = lerp3(hx('#6a160c'), hx('#a83a20'), fbm(u * 20, v * 20, 2));
+  // (the bulb's direction and fall-off, read once: the popped slice outside the cage doesn't use them)
+  const [l, att] = popped ? [FILL, 0] : bulbAt(p);
   let c: RGB;
   if (popped) {
     // out of the cage, in front, in the bulb's spill: lit from the upper left across its cup (brighter there, its far
@@ -430,7 +443,6 @@ function shadePep(s: Slice, popped: boolean, p: V3, n: V3, d: V3, seed: number):
     c = add3(c, [alb[0] * 1.7, alb[1] * 1.15, alb[2] * 0.8], 1.25 * (0.3 + 0.7 * lam) * (0.45 + 0.75 * cupK));
     c = add3(c, hx('#ff9a40'), 1.2 * (1 - nv) ** 3 + (face ? 0 : 0.5));
   } else {
-    const [l, att] = bulbAt(p);
     const lam = Math.max(0, dot(n, l));
     c = mul3(alb, 0.07);
     c = add3(c, [alb[0] * 0.3, alb[1] * 0.35, alb[2] * 0.55], 0.4 * smooth(-0.2, 0.9, dot(n, FILL)));
@@ -445,10 +457,7 @@ function shadePep(s: Slice, popped: boolean, p: V3, n: V3, d: V3, seed: number):
   const wob: V3 = norm([n[0] + 0.3 * (fbm(u * 14, v * 14, 2) - 0.5), n[1] + 0.3 * (fbm(u * 14 + 5, v * 14, 2) - 0.5), n[2]]);
   const r = reflect(d, wob);
   if (popped) c = add3(c, hx('#fff0e0'), 1.4 * smooth(0.9, 0.97, dot(r, norm([-0.35, -0.8, 0.5]))));
-  else {
-    const [l, att] = bulbAt(p);
-    c = add3(c, hx('#fff0d0'), 1.6 * att * smooth(0.93, 0.98, dot(r, l)));
-  }
+  else c = add3(c, hx('#fff0d0'), 1.6 * att * smooth(0.93, 0.98, dot(r, l)));
   return c;
 }
 
@@ -570,22 +579,21 @@ const WALL_Y = 2.4;
  *  the bulb to it, met where it leaves the cage (through the bars' cylinder or an end's spokes), tested against the
  *  parts there; the shadows soften with the distance past the cage. */
 function wallLight(q: V3): number {
-  const bx = 0;
-  const by = 0;
+  // (the bulb hangs on the cage's axis: 0 along it and across it, BULB[2] up)
   const bz = BULB[2];
-  const dx = dot(q, AX) - bx;
-  const dy = dot(q, AY) - by;
+  const dx = dot(q, AX);
+  const dy = dot(q, AY);
   const dz = q[2] - bz;
   const a = dy * dy + dz * dz;
-  const b = 2 * (by * dy + bz * dz);
-  const c = by * by + bz * bz - R * R;
+  const b = 2 * bz * dz;
+  const c = bz * bz - R * R;
   const t = (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
-  const lx = bx + dx * t;
+  const lx = dx * t;
   // (the penumbra: wider the farther the wall is past the cage)
   const soft = 0.008 + 0.012 * (1 - t);
   let lit = 1;
   if (Math.abs(lx) <= HL) {
-    const ly = by + dy * t;
+    const ly = dy * t;
     const lz = bz + dz * t;
     const th = Math.atan2(lz, ly);
     for (const ba of BAR_A) {
@@ -597,8 +605,8 @@ function wallLight(q: V3): number {
   } else {
     // out through an end: its spokes and hub
     const e = Math.sign(lx) * HL;
-    const te = (e - bx) / dx;
-    const ly = by + dy * te;
+    const te = e / dx;
+    const ly = dy * te;
     const lz = bz + dz * te;
     const rr = len2(ly, lz);
     let sp = 9;
@@ -687,7 +695,7 @@ function board(ctx: Ctx): void {
   ctx.restore();
 }
 
-/** Crisp speed arcs from the door to the popped slice, and a small inked burst where it left. */
+/** Crisp speed arcs from the cage's top (`EXIT`) to the popped slice, and a small inked burst where it left. */
 function popArcs(ctx: Ctx): void {
   const [dx, dy] = CAM.proj(EXIT);
   const [px, py] = CAM.proj(POP.c);
