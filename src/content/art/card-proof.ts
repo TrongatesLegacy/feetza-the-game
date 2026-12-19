@@ -6,12 +6,13 @@
 //
 // Lit with the kit's lighting pass (keyLight): the shell's scores are the only warm light and the brightest read
 // (white-gold deep in the cracks, gold on the plates' edges, falling to a toasted brown crust on each plate's dome,
-// egg-washed and glossy). Its light lands as it would: gold on the top of the scaly head and the stubby legs, a pool on
-// the stone step round the tortoise (its shadow tight under the shell), rims on the big lettuces either side; the rest
-// in the garden's deep blue-green night. The counter-colour is that blue-green.
+// egg-washed and glossy). Its light lands as it would: gold on the scaly head and the stubby legs, a pool on the stone
+// step round the tortoise (its shadow tight under the shell), rims on the three big lettuces round it; the rest in the
+// garden's deep blue-green night. The counter-colour is that blue-green.
 //
-// Far to near, per pixel in one 3D scene: the garden's wall and sky, the beds' soil, the stone step; traced pixel by
-// pixel with march.ts and inked: the lettuces, the tortoise (its shell, the slice, its head and legs).
+// Far to near, per pixel in one 3D scene: the sky (crisp moonlit cloud bands, a few stars), a row of round tree crowns,
+// the garden's low wall with its moonlit capping, the beds' soil, the stone step and its face; traced pixel by pixel
+// with march.ts and inked: the lettuces, the tortoise (its shell, the slice, its head and legs).
 //
 // Scale: the tortoise about two thirds of the clear band's height (the slice on its crown at the band's upper third).
 
@@ -63,7 +64,7 @@ const CROWN0 = -Math.PI / 2 - Math.PI / 4;
 
 /** Where a point on the shell is: its elevation, azimuth and the plate it's on: [ring, index, distance to the nearest
  *  score (in world units, about)]. */
-function plateOf(p: V3): [number, number, number, number, number] {
+function plateOf(p: V3): [number, number, number, number] {
   const qx = (p[0] - SC[0]) / SR[0];
   const qy = (p[1] - SC[1]) / SR[1];
   const qz = (p[2] - SC[2]) / SR[2];
@@ -87,7 +88,7 @@ function plateOf(p: V3): [number, number, number, number, number] {
   const lo = RINGS[ring][0];
   const hi = ring < RINGS.length - 1 ? RINGS[ring + 1][0] : 9;
   const dEl = Math.min(el - lo + (ring === 0 ? 9 : 0), hi - el);
-  return [ring, idx, Math.min(dAz, dEl) * 0.85, el, az];
+  return [ring, idx, Math.min(dAz, dEl) * 0.85, el];
 }
 
 /** The shell: an ellipsoid of dough, each plate a little pillowed, the scores sunk between them; the slice raised. */
@@ -118,7 +119,11 @@ const SL_B: V3 = [SC[0] + 0.02, SC[1] - 0.12, SC[2] + SR[2] - 0.1];
 const SL_U: V3 = unit([0.08, 0.32, 0.94]);
 const SL_X: V3 = unit([1, -0.32, 0]);
 const SL_N: V3 = (() => {
-  const n: V3 = [SL_X[1] * SL_U[2] - SL_X[2] * SL_U[1], SL_X[2] * SL_U[0] - SL_X[0] * SL_U[2], SL_X[0] * SL_U[1] - SL_X[1] * SL_U[0]];
+  const n: V3 = [
+    SL_X[1] * SL_U[2] - SL_X[2] * SL_U[1],
+    SL_X[2] * SL_U[0] - SL_X[0] * SL_U[2],
+    SL_X[0] * SL_U[1] - SL_X[1] * SL_U[0],
+  ];
   return n[1] > 0 ? [-n[0], -n[1], -n[2]] : n;
 })();
 const SL_H = 0.74;
@@ -178,9 +183,9 @@ const LEGS: V3[] = [
 ].map(([a, b]) => [SC[0] + a * HX - b * HY, SC[1] + a * HY + b * HX, 0]);
 function legsD(p: V3): number {
   let best = 9;
-  for (const L of LEGS) {
-    const dx = p[0] - L[0];
-    const dy = p[1] - L[1];
+  for (const leg of LEGS) {
+    const dx = p[0] - leg[0];
+    const dy = p[1] - leg[1];
     // a squat column, a little splayed, rounded at its foot (no toes: a stump)
     const zc = clamp(p[2], 0.1, 0.36);
     const r = 0.2 + 0.03 * smooth(0.36, 0.1, zc);
@@ -225,10 +230,10 @@ LW.push(1.1);
 function glow(p: V3, n: V3, wrap = 0): number {
   let lit = 0;
   for (let i = 0; i < LIGHTS.length; i++) {
-    const L = LIGHTS[i];
-    const dx = L[0] - p[0];
-    const dy = L[1] - p[1];
-    const dz = L[2] - p[2];
+    const lp = LIGHTS[i];
+    const dx = lp[0] - p[0];
+    const dy = lp[1] - p[1];
+    const dz = lp[2] - p[2];
     const d2 = dx * dx + dy * dy + dz * dz;
     const nl = (n[0] * dx + n[1] * dy + n[2] * dz) / Math.sqrt(d2);
     const k = wrap ? clamp((nl + wrap) / (1 + wrap), 0, 1) : Math.max(0, nl);
@@ -278,7 +283,7 @@ function backPx(x: number, y: number, o: Float32Array): void {
   put(o, c);
 }
 
-/** The step's top: one big old slab, worn smooth in the middle, chipped at its arrises, a crack across it; the
+/** The step's top: one big old slab, worn smooth in the middle, chipped at its arrises; the
  *  shell's gold pool on it (the tortoise's shadow tight under it), cold beyond. */
 function slab(p: V3): RGB {
   let alb: RGB = lerp3([84, 88, 80], [128, 126, 112], fbm(p[0] * 1.4, p[1] * 1.4, 3));
@@ -301,7 +306,7 @@ function slab(p: V3): RGB {
   const sx = (p[0] - SC[0]) / (SR[0] * 0.98);
   const sy = (p[1] - SC[1]) / (SR[1] * 0.98);
   c = mul3(c, 0.15 + 0.85 * smooth(0.75, 1.12, len2(sx, sy)));
-  for (const L of LEGS) c = mul3(c, 0.4 + 0.6 * smooth(0.18, 0.3, len2(p[0] - L[0], p[1] - L[1])));
+  for (const leg of LEGS) c = mul3(c, 0.4 + 0.6 * smooth(0.18, 0.3, len2(p[0] - leg[0], p[1] - leg[1])));
   // the head's shadow
   c = mul3(c, 0.5 + 0.5 * smooth(0.18, 0.4, len2(p[0] - HEAD[0] + 0.05, p[1] - HEAD[1] - 0.1)));
   return c;
@@ -409,7 +414,8 @@ function sceneD(p: V3): number {
   return d;
 }
 
-/** Spheres that hold every traced thing: the tortoise (shell, slice, head, legs) and each lettuce. */
+/** Spheres that hold every traced thing: the tortoise (shell, slice, head, legs; all within about 1.35 of its
+ *  centre, the slice's tip the highest) and each lettuce (its ruffles within about 1.23 R). */
 const BOUNDS: [V3, number][] = [
   [[SC[0] - 0.2, SC[1] - 0.1, 0.55], 1.75],
   ...LETTUCES.map(([c, R]): [V3, number] => [c, R * 1.6]),
@@ -450,8 +456,13 @@ function sample(x: number, y: number): Sample | null {
   if (id === ID_SHELL) {
     const [ring, idx, seam] = plateOf(p);
     c = shadeShell(p, n, d, seam, ring, idx);
-  } else if (id === ID_SLICE) c = shadeSlice(p, n, d); else if (id === ID_HEAD || id === ID_LEGS) c = shadeSkin(p, n, d, id === ID_HEAD);
-  else c = shadeLettuce(id - ID_LET0, p, n, d);
+  } else if (id === ID_SLICE) {
+    c = shadeSlice(p, n, d);
+  } else if (id === ID_HEAD || id === ID_LEGS) {
+    c = shadeSkin(p, n, d, id === ID_HEAD);
+  } else {
+    c = shadeLettuce(id - ID_LET0, p, n, d);
+  }
   return { id, c };
 }
 
@@ -596,7 +607,8 @@ function shadeLettuce(i: number, p: V3, n: V3, d: V3): RGB {
   const [c0] = LETTUCES[i];
   const a = Math.atan2(p[1] - c0[1], p[0] - c0[0]);
   const rib = Math.abs(Math.sin(a * 7 + i * 1.3));
-  let alb: RGB = lerp3([38, 82, 40], [96, 140, 66], smooth(0.2, 1, p[2] - c0[2] + 0.3) * 0.6 + 0.4 * fbm(p[0] * 6, p[1] * 6 + p[2] * 6, 2));
+  const tone = smooth(0.2, 1, p[2] - c0[2] + 0.3) * 0.6 + 0.4 * fbm(p[0] * 6, p[1] * 6 + p[2] * 6, 2);
+  let alb: RGB = lerp3([38, 82, 40], [96, 140, 66], tone);
   alb = lerp3(alb, [170, 210, 130], smooth(0.08, 0.0, rib) * 0.5);
   const lit = glow(p, n, 0.25);
   const moon = Math.max(0, dot(n, MOON));

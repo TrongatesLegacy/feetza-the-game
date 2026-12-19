@@ -1,7 +1,7 @@
 // Big Swing's card (Common: a still; Common batch 40, the gate's BW5, the censer). The card swings wider and hits
 // softer, so the picture is the biggest swing there is: in a cathedral's dark nave at night a giant silver censer,
-// swung out on its thick chain, flies up towards the vault, its coals glowing through its pierced lid, a trail of
-// smoke curling behind it. No foot.
+// swung out on its thick chain, flies up towards the vault, its coals glowing through its pierced lid, two curls of
+// smoke pouring from it (one trailing back down its arc). No foot.
 //
 // Lit with the kit's lighting pass (keyLight): the coals inside the censer are the only warm light and the brightest
 // read (pale gold-white through its few big pointed openings and its lantern's slots). Its light lands as it would:
@@ -60,7 +60,9 @@ const WSTEP = Math.PI / 3;
 /** Turn of its openings round the axis (so one window faces us, a little turned). */
 const TURN = (() => {
   const e: V3 = [EYE[0] - C[0], EYE[1] - C[1], EYE[2] - C[2]];
-  return Math.atan2(e[0] * B2[0] + e[1] * B2[1] + e[2] * B2[2], e[0] * B1[0] + e[1] * B1[1] + e[2] * B1[2]) + WSTEP / 2 + 0.1;
+  const y = e[0] * B2[0] + e[1] * B2[1] + e[2] * B2[2];
+  const x = e[0] * B1[0] + e[1] * B1[1] + e[2] * B1[2];
+  return Math.atan2(y, x) + WSTEP / 2 + 0.1;
 })();
 /** Its size: the censer and chain are modelled in units of this. */
 const SC = 1.72;
@@ -76,7 +78,7 @@ function cenF(x: number, y: number, z: number, o: V3): void {
   o[2] = (qx * B2[0] + qy * B2[1] + qz * B2[2]) / SC;
 }
 
-/** The lid's four big pointed windows, in (the angle from the nearest window's middle × the radius, height): the
+/** The lid's six big pointed windows, in (the angle from the nearest window's middle × the radius, height): the
  *  signed distance to the window's outline (< 0 inside). */
 function windowD(arc: number, h: number): number {
   const hw = 0.15;
@@ -90,7 +92,7 @@ function windowD(arc: number, h: number): number {
   const head = len2(Math.abs(arc) + rr - hw, h - spring) - rr;
   return Math.max(head, b0 - h);
 }
-/** The lantern's four slots. */
+/** The lantern's six slots. */
 function slotD(arc: number, h: number): number {
   return Math.max(Math.abs(arc) - 0.035, Math.abs(h - 0.75) - 0.08);
 }
@@ -98,7 +100,7 @@ function slotD(arc: number, h: number): number {
 /** The profile's radius at height h (the bowl a half-onion, the lid an ogee dome, the lantern a short drum). */
 function profileR(h: number): number {
   if (h <= 0) {
-    const t = clamp(-h / (BD), 0, 1);
+    const t = clamp(-h / BD, 0, 1);
     return R * Math.sqrt(Math.max(0, 1 - t * t)) * (1 - 0.08 * t);
   }
   if (h < LID) {
@@ -126,7 +128,8 @@ function censerParts(p: V3): number {
   cAng = a;
   // the body: a revolved profile, a thin bulge at the gadroons (raised lobes on the bowl)
   const pr = profileR(clamp(h, -BD, LID));
-  const gad = h < 0 ? 0.06 * Math.abs(Math.cos((a - TURN) * 5)) ** 0.7 * smooth(-0.55, -0.15, h) * smooth(0, -0.08, h) : 0;
+  const lobe = Math.abs(Math.cos((a - TURN) * 5)) ** 0.7;
+  const gad = h < 0 ? 0.06 * lobe * smooth(-0.55, -0.15, h) * smooth(0, -0.08, h) : 0;
   let body = (r - pr - gad) * 0.85;
   body = Math.max(body, h - LID - 0.02, -h - BD);
   // the window's embossed frame: a raised band round each opening
@@ -227,7 +230,7 @@ const webZ = (x: number, y: number): number => Math.max(archZ(spanX(x), XL, R1),
 function webPx(x: number, y: number, o: Float32Array): void {
   const d = CAM.ray(x, y);
   // march up the ray to the vault's web
-  // (the web is all above the springing: start there)
+  // (the web is all above the springing: start where the ray reaches it, and no nearer than 4)
   let t = d[2] > 0.02 ? Math.max(4, (ZS - EYE[2]) / d[2]) : 0;
   let hit = -1;
   let p: V3 = [0, 0, 0];
@@ -353,7 +356,10 @@ function silver(p: V3, n: V3, d: V3, lick: number, emb: number): RGB {
   // the environment it mirrors: near-black up in the vault, a cold horizon band, the warm stone low and right
   const up = r[2];
   // a crisp horizon: the dark vault above, a bright cold band on it, the warm-lit stone below to the right
-  let env: RGB = up > 0.12 ? lerp3([30, 34, 48], [6, 7, 12], smooth(0.12, 0.7, up)) : lerp3([84, 80, 80], [26, 26, 32], smooth(0.05, -0.6, up));
+  let env: RGB =
+    up > 0.12
+      ? lerp3([30, 34, 48], [6, 7, 12], smooth(0.12, 0.7, up))
+      : lerp3([84, 80, 80], [26, 26, 32], smooth(0.05, -0.6, up));
   env = add3(env, [200, 206, 226], smooth(0.12, 0.1, Math.abs(up - 0.12)) * smooth(-0.3, 0.3, -r[0]));
   env = add3(env, [170, 140, 108], smooth(0.25, 0.45, r[0]) * (up < 0.05 ? 1 : 0.15));
   // the cold glint (the moonlight's mirror)
@@ -376,7 +382,10 @@ function shadeOpen(win: number, h: number, arc: number): RGB {
   const wave = arc + 0.05 * Math.sin(h * 22);
   const tongue = smooth(0.5, 0.54, fbm(wave * 14 + 3, h * 4 - 1, 2) + 0.35 * (0.32 - h));
   const k = depth * (0.7 + 0.3 * tongue);
-  let c: RGB = k < 0.35 ? lerp3([320, 120, 36], [540, 340, 140], k / 0.35) : lerp3([540, 360, 160], [740, 690, 560], (k - 0.35) / 0.65);
+  let c: RGB =
+    k < 0.35
+      ? lerp3([320, 120, 36], [540, 340, 140], k / 0.35)
+      : lerp3([540, 360, 160], [740, 690, 560], (k - 0.35) / 0.65);
   // the coals: a row of lumps on the bed
   const cw = 0.12;
   const ci = Math.floor(arc / cw);
@@ -431,10 +440,12 @@ function bound(d: V3): [number, number] {
   }
   return t1 < 0 ? [-1, -1] : [Math.max(0, t0), t1];
 }
+/** The chain's line's start, and the eye from it. */
+const CH_A0: V3 = [C[0] + AX[0] * CH0 * SC, C[1] + AX[1] * CH0 * SC, C[2] + AX[2] * CH0 * SC];
+const CH_W0: V3 = [EYE[0] - CH_A0[0], EYE[1] - CH_A0[1], EYE[2] - CH_A0[2]];
 /** Where the ray passes nearest the chain's line, if within reach of it. */
 function chainNear(d: V3): number {
-  const a0: V3 = [C[0] + AX[0] * CH0 * SC, C[1] + AX[1] * CH0 * SC, C[2] + AX[2] * CH0 * SC];
-  const w0: V3 = [EYE[0] - a0[0], EYE[1] - a0[1], EYE[2] - a0[2]];
+  const w0 = CH_W0;
   const bb = d[0] * AX[0] + d[1] * AX[1] + d[2] * AX[2];
   const dd = d[0] * w0[0] + d[1] * w0[1] + d[2] * w0[2];
   const ee = AX[0] * w0[0] + AX[1] * w0[1] + AX[2] * w0[2];
@@ -536,7 +547,8 @@ function crPt(P: [number, number][], u: number): [number, number] {
 function curl(ctx: Ctx, path: [number, number][], w: number): void {
   const N = path.length - 1;
   const hwAt = (t: number): number =>
-    0.8 + w * Math.sin(Math.PI * Math.min(1, t * 1.5 + 0.08)) ** 0.6 * (1 - t) ** 0.35 * (0.75 + 0.25 * Math.sin(t * 19));
+    0.8 +
+    w * Math.sin(Math.PI * Math.min(1, t * 1.5 + 0.08)) ** 0.6 * (1 - t) ** 0.35 * (0.75 + 0.25 * Math.sin(t * 19));
   const side = (k: number): [number, number][] =>
     path.map(([x, y], i) => {
       const a = path[Math.max(0, i - 1)];
@@ -592,8 +604,18 @@ function smoke(ctx: Ctx): void {
   // two curls pouring out of the openings, one trailing back down the swing's arc and one rising, each curling at
   // its tip: [where it leaves the censer (card units), the path from there, its fullest half-width]
   const curls: { at: [number, number]; pts: [number, number][]; w: number; turns: number }[] = [
-    { at: [232, 164], pts: [[0, 0], [-24, 22], [-50, 44], [-86, 58], [-124, 56], [-150, 40], [-154, 18], [-138, 10]], w: 9, turns: 2.5 },
-    { at: [258, 90], pts: [[0, 0], [-14, -18], [-40, -30], [-70, -28], [-88, -40], [-86, -58], [-72, -60]], w: 6, turns: 1.8 },
+    {
+      at: [232, 164],
+      pts: [[0, 0], [-24, 22], [-50, 44], [-86, 58], [-124, 56], [-150, 40], [-154, 18], [-138, 10]],
+      w: 9,
+      turns: 2.5,
+    },
+    {
+      at: [258, 90],
+      pts: [[0, 0], [-14, -18], [-40, -30], [-70, -28], [-88, -40], [-86, -58], [-72, -60]],
+      w: 6,
+      turns: 1.8,
+    },
   ];
   ctx.save();
   for (const c of curls) {
