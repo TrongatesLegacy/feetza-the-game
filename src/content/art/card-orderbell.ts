@@ -1,17 +1,19 @@
-// Order Bell's card (Common: a still; Common batch 17, the gate's OB1, the ding). The card pays tips at the start of every
+// Order Bell's card (Common: a still; Common batch 17, the gate's OB1, the ding; reworked in batch 23). The card pays tips at the start of every
 // wave, so the picture is the ding that pays them: a brass service bell on a pizzeria's pass at night, just struck,
 // rings of sound off its dome and six gold coins leaping out of it. No foot.
 //
 // Lit with the kit's lighting pass (keyLight): the one light is the pass's heat lamp, red-gold, just above the frame
 // (not in it). The polished brass dome mirrors it as a hard white-gold glint and a hot band, the dark kitchen as a
-// near-black belt round its middle and the lit steel of the pass as a warm band at its foot; the coins catch it the
-// same way. A cool steel-blue from the kitchen behind rims the far edges (warm against cool).
+// dark warm belt round its middle and the lit steel of the pass as a warm band at its foot; the coins catch it the
+// same way. Its light lands as a red-gold pool on the back wall and on the pass; away from it the steel is teal, and a
+// teal bounce from the kitchen lies in the dome's shade and on the base (warm against cool).
 //
-// Far to near: the kitchen at night (near-black, a cool steel shelf and the ticket rail with its orders dim across the
-// top, the heat lamp's red-gold spill from above); the rings of sound (crisp inked arcs); traced pixel by pixel with
-// march.ts as solids, every edge inked: the pass (a thin brushed-steel edge), the bell (a black enamel base with a brass
-// bead, the polished dome, its plunger pressed down) and the six coins in the air (each a milled gold disc with a
-// raised rim and a slice stamped on its face). All still.
+// Far to near: the kitchen at night (stainless panels with the lamp's pool high in the middle, a steel shelf, the
+// ticket rail with six orders of their own sizes and leans, lit warm near the lamp and dim away); traced pixel by pixel
+// with march.ts as solids, every edge inked: the pass (brushed steel, the lamp's pool and glare, the bell mirrored in
+// it), the bell (an oxblood enamel base with a brass bead, the polished dome, its plunger pressed down) and the six
+// coins in the air (each a milled gold disc with a raised rim and a slice stamped on its face); then over them the
+// rings of sound on the dome's shoulders and the strike's strokes off the button (crisp inked arcs). All still.
 //
 // Scale: the bell about 60% of the clear band's height, the coins round its top inside the shop's 1.3:1 crop.
 
@@ -113,7 +115,7 @@ const COINS: Coin[] = [
   coinAt(-1.58, -0.2, 1.22, 1.1, -0.2, 0.24),
   coinAt(0.5, -0.3, 1.74, -0.25, 0.6, 0.27),
   coinAt(1.1, -0.3, 1.50, 0.9, 0.4),
-  coinAt(1.58, -0.25, 1.20, -0.4, 0.95, 0.24),
+  coinAt(1.5, -0.25, 1.20, -0.4, 0.95, 0.24),
 ];
 
 function coinD(k: Coin, p: V3): number {
@@ -183,7 +185,7 @@ function partAt(p: V3): number {
 function env(r: V3): RGB {
   const up = r[2];
   const kl = dot(r, LAMP);
-  // the kitchen round the horizon: near-black, a cool steel-blue band of its shelves just above it
+  // the kitchen round the horizon: near-black, a dark warm band of its lit walls just above it
   let c: RGB = lerp3(hx('#0c0c0e'), hx('#3a302c'), smooth(0.0, 0.14, up) * smooth(0.46, 0.2, up));
   // the ceiling round the lamp: a deep warm brown, and the lamp itself: a red-gold glare round a white-hot heart
   c = add3(c, hx('#6a3a14'), smooth(0.35, 0.8, up));
@@ -218,6 +220,13 @@ function shadeMetal(n: V3, d: V3, tint: RGB, rimK = 1, diffK = 1): RGB {
 const BRASS = hex('#ffd27a');
 const GOLD = hex('#ffe04a');
 
+/** The stamped slice's three pepperoni (across, up the coin's face, in its radius). */
+const PEPS: readonly (readonly [number, number])[] = [
+  [0, 0.12],
+  [-0.12, -0.16],
+  [0.12, -0.1],
+];
+
 function shadeCoin(k: Coin, p: V3, n: V3, d: V3): RGB {
   const q: V3 = [p[0] - k.c[0], p[1] - k.c[1], p[2] - k.c[2]];
   const a = dot(q, k.n);
@@ -247,11 +256,7 @@ function shadeCoin(k: Coin, p: V3, n: V3, d: V3): RGB {
     }
     if (crust && v > 0.47) dv += 0.9;
     if (Math.abs(v - 0.32) < 0.04 && Math.abs(u) < 0.6) dv -= 0.8;
-    for (const [pu, pv] of [
-      [0, 0.12],
-      [-0.12, -0.16],
-      [0.12, -0.1],
-    ]) {
+    for (const [pu, pv] of PEPS) {
       const dd = len2(u - pu, v - pv);
       if (dd < 0.1) {
         tone = 0.8;
@@ -264,13 +269,12 @@ function shadeCoin(k: Coin, p: V3, n: V3, d: V3): RGB {
     // the milled edge: fine ridges round it
     const ang = Math.atan2(v, u);
     const ridge = Math.cos(ang * 64);
-    nn = norm(addV(n, addV(mul3V(k.u, -Math.sin(ang)), k.v, Math.cos(ang)), ridge * 0.25));
+    nn = norm(addV(n, addV(scaleN(k.u, -Math.sin(ang)), k.v, Math.cos(ang)), ridge * 0.25));
     tone = 0.9;
   }
   return mul3(shadeMetal(nn, d, GOLD, 1.1, 2.6), tone);
 }
 const scaleN = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
-const mul3V = scaleN;
 
 function shadeBase(p: V3, n: V3, d: V3): RGB {
   const r = reflect(d, n);
@@ -316,13 +320,14 @@ function shadePass(p: V3, n: V3, d: V3): RGB {
   c = add3(c, hx('#8a4020'), 0.5 * smooth(-1.5, -4, p[0]) * smooth(0.5, -1.5, p[1]));
   c = add3(c, hx('#2a6a7a'), 0.6 * smooth(1.5, 4, p[0]) * smooth(0.5, -1.5, p[1]));
   // the bell mirrored in the steel, blurred a little along the brushing
-  if (Math.abs(p[0]) < BR + 0.2 && p[1] < 0.2 && p[1] > -BR - 1.2) {
-    const t = march(bellD, p, r, 0.005, 3.5, 0.004, 48);
+  const t0 = Math.abs(p[0]) < BR + 0.2 && p[1] < 0.2 && p[1] > -BR - 1.2 ? bellEntry(p, r) : -1;
+  if (t0 >= 0) {
+    const t = march(bellD, p, r, Math.max(0.005, t0), 3.5, 0.004, 48);
     if (t > 0) {
       const h = addV(p, r, t);
       const hn = normalAt(bellD, h, 0.003);
       const mc = domeD(h) < baseD(h) ? shadeMetal(hn, r, BRASS, 1, 0.6) : add3(shadeBase(h, hn, r), hx('#2a4a52'), 0.6);
-      c = lerp3(c, mul3(mc, 0.78 + 0.25 * brush), 0.7);
+      c = lerp3(c, mul3(mc, 0.85 + 0.25 * brush), 0.76);
     }
   }
   // contact: the base's shadow, tight round its foot
@@ -330,6 +335,8 @@ function shadePass(p: V3, n: V3, d: V3): RGB {
   c = mul3(c, 0.15 + 0.85 * smooth(BR * 0.98, BR * 1.18, q));
   // the coins' small shadows below them
   for (const k of COINS) {
+    // past this across, the shadow's falloff is already 1
+    if (Math.abs(p[0] - k.c[0]) > 0.8) continue;
     const s2 = len2((p[0] - k.c[0] - 0.1) * 0.8, p[1] - k.c[1] - 0.3);
     c = mul3(c, 0.65 + 0.35 * smooth(0.15, 0.5, s2));
   }
@@ -338,6 +345,19 @@ function shadePass(p: V3, n: V3, d: V3): RGB {
 }
 
 const bellD = (p: V3): number => Math.min(baseD(p), domeD(p));
+/** Where a ray from o along d enters the sphere round the bell's base and dome (centre (0, 0, 0.7), radius 1.6), or -1
+ *  if it misses: the mirror's trace skips the rays that can't meet the bell and starts the rest at its edge. */
+function bellEntry(o: V3, d: V3): number {
+  const ox = o[0];
+  const oy = o[1];
+  const oz = o[2] - 0.7;
+  const b = ox * d[0] + oy * d[1] + oz * d[2];
+  const q = ox * ox + oy * oy + oz * oz - 1.6 * 1.6;
+  const disc = b * b - q;
+  if (disc < 0) return -1;
+  const t1 = -b + Math.sqrt(disc);
+  return t1 < 0 ? -1 : Math.max(0, -b - Math.sqrt(disc));
+}
 
 function shade(id: number, p: V3, n: V3, d: V3): Sample {
   if (id === 1) return { id, c: add3(shadeMetal(n, d, BRASS, 1, 0.6), hx('#2a7a98'), 0.95 * smooth(0.2, -0.5, dot(n, LAMP)) * smooth(-0.5, 0.4, n[0])) };
@@ -429,10 +449,10 @@ function kitchenPx(x: number, y: number, o: Float32Array): void {
     const ly = (ty - 15) % 6.5;
     if (ty > 15 && ty < tl - 8 && ly < 1.6 && lx > 5 && lx < tw - 6 - (tw - 14) * 0.6 * hash(i, line)) pc2 = mul3(pc2, 0.45);
     if (ty > tl - 8 && ty < tl - 5 && lx > tw * 0.5 && lx < tw - 5) pc2 = mul3(pc2, 0.35);
-    // the clip at its top, and its shadow on the wall a little down and right
+    // the clip at its top
     if (ty < 4) pc2 = lx > tw * 0.3 && lx < tw * 0.7 ? hx('#9aa4aa') : mul3(pc2, 0.7);
     // the lamp on it: warm near, cool far; the edge facing away darker
-    pc2 = mul3(pc2, 0.4 + 0.6 * lit);
+    pc2 = mul3(pc2, 0.5 + 0.5 * lit);
     pc2 = [pc2[0] * (0.75 + 0.35 * lit), pc2[1] * (0.7 + 0.25 * lit), pc2[2] * (0.75 + 0.05 * lit)];
     if (lx > tw - 2.5) pc2 = mul3(pc2, 0.7);
     c = pc2;
@@ -476,6 +496,7 @@ function rings(ctx: Ctx): void {
   for (let i = 0; i < 5; i++) {
     const a = -Math.PI / 2 + (i - 2) * 0.42;
     const r0 = 20;
+    // the middle stroke a little longer, straight up off the button
     const r1 = i === 2 ? 34 : 32;
     ctx.beginPath();
     ctx.moveTo(bx + Math.cos(a) * r0, by + Math.sin(a) * r0);
