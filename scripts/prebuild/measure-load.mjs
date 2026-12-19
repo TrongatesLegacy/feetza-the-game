@@ -19,7 +19,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { loadavg } from 'node:os';
 import { gzipSync } from 'node:zlib';
-import { ROOT, freePort, sleep, startChrome, startVite } from './harness.mjs';
+import { ROOT, envRange, freePort, sleep, startChrome, startVite } from './harness.mjs';
 
 const argv = process.argv.slice(2);
 const what = argv[0];
@@ -59,7 +59,7 @@ async function boot() {
     }
     res.end(readFileSync(f));
   });
-  const port = await freePort(undefined, 5600, 5700);
+  const port = await freePort(undefined, ...envRange('FEETZA_VITE_PORTS', 5600, 5700));
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
   const out = [];
   for (let i = 0; i < runs; i++) {

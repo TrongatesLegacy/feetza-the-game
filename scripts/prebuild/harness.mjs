@@ -18,9 +18,12 @@ const portFree = (port) =>
     s.listen(port, '127.0.0.1', () => s.close(() => res(true)));
   });
 
+/** A port range from the environment (FEETZA_VITE_PORTS=5800-5899, FEETZA_CDP_PORTS=9850-9950: two checkouts at once
+ * keep apart), else the machine's default. */
+export const envRange = (k, lo, hi) => { const m = /^(\d+)-(\d+)$/.exec(process.env[k] ?? ''); return m ? [Number(m[1]), Number(m[2])] : [lo, hi]; };
 /** A free port: `want` if given, else one picked at random in lo–hi (never 9444 or 5288, which are in use), else
  * any. */
-export async function freePort(want, lo = 9400, hi = 9800) {
+export async function freePort(want, lo = envRange('FEETZA_CDP_PORTS', 9400, 9800)[0], hi = envRange('FEETZA_CDP_PORTS', 9400, 9800)[1]) {
   if (want) {
     if (!(await portFree(want))) throw new Error(`port ${want} is in use`);
     return want;
@@ -62,7 +65,7 @@ export async function startVite({ port, cacheDir, plugins = [] } = {}) {
     logLevel: 'error',
     cacheDir: cacheDir ?? mkdtempSync(join(tmpdir(), 'feetza-prebuild-vite-')),
     plugins,
-    server: { port: await freePort(port, 5600, 5700), strictPort: true, host: '127.0.0.1', fs: { strict: false } },
+    server: { port: await freePort(port, ...envRange('FEETZA_VITE_PORTS', 5600, 5700)), strictPort: true, host: '127.0.0.1', fs: { strict: false } },
   });
   await vite.listen();
   return { vite, url: vite.resolvedUrls.local[0] };

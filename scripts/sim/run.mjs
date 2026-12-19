@@ -145,6 +145,9 @@ const stopAt = deadline(budget);
 let stopped = 0;
 
 /** A free port in [lo, hi] (the machine's ranges for the sim's Vite and Chrome; never one in `skip`), or any free one. */
+/** A port range from the environment (FEETZA_VITE_PORTS=5800-5899, FEETZA_CDP_PORTS=9850-9950: two checkouts at once
+ * keep apart), else the machine's default. */
+const envRange = (k, lo, hi) => { const m = /^(\d+)-(\d+)$/.exec(process.env[k] ?? ''); return m ? [Number(m[1]), Number(m[2])] : [lo, hi]; };
 const freePort = async (lo, hi, skip = []) => {
   const tryPort = (port) =>
     new Promise((res) => {
@@ -202,10 +205,10 @@ if (nodeMode) {
   }
 } else {
   const { createServer } = await import(join(ROOT, 'node_modules/vite/dist/node/index.js'));
-  vite = await createServer({ root: ROOT, logLevel: 'error', ...(cacheDir && cacheDir !== true ? { cacheDir: resolve(String(cacheDir)) } : {}), server: { port: await freePort(5600, 5700), strictPort: false, host: '127.0.0.1', fs: { strict: false } } });
+  vite = await createServer({ root: ROOT, logLevel: 'error', ...(cacheDir && cacheDir !== true ? { cacheDir: resolve(String(cacheDir)) } : {}), server: { port: await freePort(...envRange('FEETZA_VITE_PORTS', 5600, 5700)), strictPort: false, host: '127.0.0.1', fs: { strict: false } } });
   await vite.listen();
   url = vite.resolvedUrls.local[0];
-  cdpPort = await freePort(9400, 9800, [9444]);
+  cdpPort = await freePort(...envRange('FEETZA_CDP_PORTS', 9400, 9800), [9444]);
   profileDir = mkdtempSync(join(tmpdir(), 'feetza-sim-'));
   browser = spawn(
     chrome,

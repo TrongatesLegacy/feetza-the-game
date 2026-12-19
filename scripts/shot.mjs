@@ -34,6 +34,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pair = null;
 
 
+/** A port range from the environment (FEETZA_VITE_PORTS=5800-5899, FEETZA_CDP_PORTS=9850-9950: two checkouts at once
+ * keep apart), else the machine's default. */
+const envRange = (k, lo, hi) => { const m = /^(\d+)-(\d+)$/.exec(process.env[k] ?? ''); return m ? [Number(m[1]), Number(m[2])] : [lo, hi]; };
 /** A free port in [lo, hi], never one in `skip`. */
 async function freePort(lo, hi, skip = []) {
   const tryPort = (port) =>
@@ -92,10 +95,10 @@ function stop(s) {
 /** Start Vite and Chrome, detached (so a --keep outlives this process). */
 async function start() {
   mkdirSync(join(ROOT, '.cache/shot'), { recursive: true });
-  const port = await freePort(5600, 5700);
+  const port = await freePort(...envRange('FEETZA_VITE_PORTS', 5600, 5700));
   const vite = spawn(process.execPath, [join(ROOT, 'scripts/shot.mjs'), '--serve', String(port)], { cwd: ROOT, detached: true, stdio: 'ignore' });
   vite.unref();
-  const cdpPort = await freePort(9400, 9800, [9444]);
+  const cdpPort = await freePort(...envRange('FEETZA_CDP_PORTS', 9400, 9800), [9444]);
   const profileDir = mkdtempSync(join(tmpdir(), 'feetza-shot-'));
   const chromeBin = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const chrome = spawn(chromeBin, ['--headless=new', '--mute-audio', `--remote-debugging-port=${cdpPort}`, `--user-data-dir=${profileDir}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', 'about:blank'], { detached: true, stdio: 'ignore' });
