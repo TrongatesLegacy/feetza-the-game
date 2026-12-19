@@ -295,22 +295,44 @@ const ID_CLAP = 8;
 const ID_HS = 9;
 
 function partOf(p: V3): number {
-  const cands: [number, number][] = [
-    [ID_BEAM, beamD(p)],
-    [ID_OWL, owlD(p)],
-    [ID_BEAK, beakD(p)],
-    [ID_TOES, toesD(p)],
-    [ID_PLUG, plugD(p)],
-    [ID_BELL, bellD(p)],
-    [ID_CLAP, clapperD(p)],
-  ];
+  // the nearest part, unrolled (no per-pixel array)
   let id = 0;
   let m = 9;
-  for (const [i, d] of cands) {
-    if (d < m) {
-      m = d;
-      id = i;
-    }
+  let d: number;
+  d = beamD(p);
+  if (d < m) {
+    m = d;
+    id = ID_BEAM;
+  }
+  d = owlD(p);
+  if (d < m) {
+    m = d;
+    id = ID_OWL;
+  }
+  d = beakD(p);
+  if (d < m) {
+    m = d;
+    id = ID_BEAK;
+  }
+  d = toesD(p);
+  if (d < m) {
+    m = d;
+    id = ID_TOES;
+  }
+  d = plugD(p);
+  if (d < m) {
+    m = d;
+    id = ID_PLUG;
+  }
+  d = bellD(p);
+  if (d < m) {
+    m = d;
+    id = ID_BELL;
+  }
+  d = clapperD(p);
+  if (d < m) {
+    m = d;
+    id = ID_CLAP;
   }
   if (id === ID_OWL && p[2] > 1.3 && p[1] < FACE_Y + 0.004) return ID_FACE;
   if (id === ID_BELL) {
@@ -321,6 +343,11 @@ function partOf(p: V3): number {
 }
 
 // ——— shading ———
+
+/** A raised ring round the bell at height `c` (in its frame), `w` wide: 1 on it, falling to 0. */
+const ringAt = (h: number, c: number, w: number): number => smooth(w, w * 0.4, Math.abs(h - c));
+/** A specular band down the bell at azimuth `c0`, `w` wide. */
+const bandAt = (az: number, c0: number, w: number): number => smooth(w, w * 0.45, Math.abs(az - c0));
 
 /** The cool dark's fill on everything out of the shaft: a navy from above and in front. */
 const FILL_D = norm([0.3, -0.6, 0.75]);
@@ -538,8 +565,7 @@ function shadeBell(p: V3, n: V3, d: V3, sx: number, sy: number): RGB {
   let alb: RGB = lerp3(hx('#7a4a1c'), hx('#b07a36'), fbm(lx * 3 + ly, h * 3, 2));
   // verdigris in its crown and in the rings' creases
   if (h < 0.5 && fbm(lx * 4, h * 6 + ly, 2) > 0.58) alb = lerp3(alb, hx('#4a8a7a'), 0.6);
-  const ring = (c: number, w: number): number => smooth(w, w * 0.4, Math.abs(h - c));
-  const rings = Math.max(ring(0.38, 0.06), ring(0.55, 0.03), ring(HB - 0.42, 0.05), ring(HB - 0.62, 0.03));
+  const rings = Math.max(ringAt(h, 0.38, 0.06), ringAt(h, 0.55, 0.03), ringAt(h, HB - 0.42, 0.05), ringAt(h, HB - 0.62, 0.03));
   alb = lerp3(alb, hx('#d8a050'), 0.5 * rings);
   if (Math.abs(h - 0.47) < 0.012 || Math.abs(h - HB - 0.52 + 1.04) < 0.01) alb = mul3(alb, 0.5);
   const [m, s] = moonOn(sx, sy, n, 0.1);
@@ -553,9 +579,8 @@ function shadeBell(p: V3, n: V3, d: V3, sx: number, sy: number): RGB {
   // one on its far side
   const nlx = n[0] * CS + n[2] * SS;
   const az = Math.atan2(n[1], nlx) + Math.PI / 2;
-  const band = (c0: number, w: number): number => smooth(w, w * 0.45, Math.abs(az - c0));
-  c = add3(c, hx('#fff6e0'), (1.5 * band(-0.62, 0.11) + 1.0 * band(-0.3, 0.04)) * (0.4 + 0.6 * s) * smooth(0.05, 0.3, h / HB));
-  c = add3(c, hx('#ffb860'), 0.8 * band(0.75, 0.07));
+  c = add3(c, hx('#fff6e0'), (1.5 * bandAt(az, -0.62, 0.11) + 1.0 * bandAt(az, -0.3, 0.04)) * (0.4 + 0.6 * s) * smooth(0.05, 0.3, h / HB));
+  c = add3(c, hx('#ffb860'), 0.8 * bandAt(az, 0.75, 0.07));
   // its lip's underside dark
   c = mul3(c, 1 - 0.5 * smooth(HB - 0.15, HB + 0.05, h) * smooth(0, -0.6, n[2]));
   const glint = smooth(0.9, 0.96, dot(rf, MOON));
