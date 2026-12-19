@@ -10,11 +10,13 @@
 // Far to near: the chalet at night (near-black log walls warmed round the geyser, a small window on the snow);
 // traced pixel by pixel with march.ts as solids, every edge inked: the table (a thin plank edge), the wrought-iron stand
 // and its burner with the blue flame, the caquelon (a red glazed pot with a white flower band and a stubby handle), the
-// forks leaning on its rim (steel shafts, wooden handles with coloured ends, bread on one), and the cheese: a pool
-// welling in the pot, a column rising from it to a fat crown, thick glossy ropes arcing off the crown and down over
-// the forks, each ending in a drop, a few drops let go. All still.
+// forks leaning on its rim (steel shafts, wooden handles with coloured ends, bread on two), a cowbell hanging at the
+// upper right, and the cheese: a pool welling in the pot, a column swelling in lobes as it rises to a flared crown torn
+// into spikes each swelling to a drop, two ropes flung down onto the bread (coated, dripping), thin drips down the
+// pot's front, a few drops let go. All still.
 //
-// Scale: the pot the widest form, about 60% of the band across; the geyser above it inside the shop's 1.3:1 crop.
+// Scale: the pot the widest form (about 37% of the card across, the most of the 1.3:1 crop's middle), the geyser above
+// it about as tall again, inside the shop's crop.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
@@ -59,7 +61,8 @@ const POT_TOP = 0.92;
 const MOUTH = PA * Math.sqrt(1 - ((POT_TOP - PZ) / PC) ** 2);
 const POOL_Z = POT_TOP - 0.08;
 
-function potD(p: V3): number {
+/** The pot's body: its glazed shell and rim (its handle apart, so it takes its own id). */
+function bodyD(p: V3): number {
   const r = len2(p[0], p[1]);
   const z = p[2] - PZ;
   // an ellipsoid shell cut flat at its foot and its mouth (under the truth, scaled)
@@ -67,10 +70,10 @@ function potD(p: V3): number {
   const shell = Math.max(e, -e - 0.08, -p[2], p[2] - POT_TOP);
   // the rim: a rolled lip
   const rim = len2(r - MOUTH + 0.02, p[2] - POT_TOP) - 0.065;
-  // the handle: a stubby tapered bar out to the back left
-  const ha = handleD(p);
-  return Math.min(shell, rim, ha);
+  return Math.min(shell, rim);
 }
+/** The pot: its body and its handle (a stubby tapered bar out to the back left). */
+const potD = (p: V3): number => Math.min(bodyD(p), handleD(p));
 const HA0: V3 = [-1.2, 0.35, 0.62];
 const HA1: V3 = [-2.05, 0.75, 0.8];
 const HAD = norm([HA1[0] - HA0[0], HA1[1] - HA0[1], HA1[2] - HA0[2]]);
@@ -86,7 +89,8 @@ function handleD(p: V3): number {
 // ——— the stand, the burner and the table ———
 
 const TABLE_Z = -0.5;
-const LEGS = [-Math.PI / 2 + 0.5, Math.PI / 2, -Math.PI / 2 - 0.5 + Math.PI * 2].map((a) => a);
+/** The stand's three legs' angles round the pot: two at the front either side, one at the back. */
+const LEGS = [-Math.PI / 2 + 0.5, Math.PI / 2, (3 * Math.PI) / 2 - 0.5];
 function standD(p: V3): number {
   const r = len2(p[0], p[1]);
   // the ring cradling the pot's belly
@@ -122,7 +126,7 @@ function tableD(p: V3): number {
   return Math.max(p[2] - TABLE_Z, -p[2] + TABLE_Z - 0.3, -2.4 - p[1]);
 }
 
-/** A cowbell hanging on its strap from a beam at the upper right (the chalet's one alpine hint): a tapered brass box,
+/** A cowbell hanging on its strap from out of frame at the upper right (the chalet's one alpine hint): a tapered brass box,
  *  its mouth open at the bottom, a clapper's ball under it. */
 const BELL: V3 = [2.6, 1.0, 2.5];
 const BELL_H = 0.62;
@@ -180,10 +184,10 @@ function forkD(f: Fork, p: V3): number {
 }
 /** The bread on a fork: a cube on the shaft just above the rim. */
 const BREAD_T = 0.78;
-/** Each bread's middle (the cheese coats them). */
-const BREAD_COATS: V3[] = FORKS.filter((f) => f.bread).map((f) => addV(f.a, f.d, BREAD_T));
 /** Each fork's bread's middle (by the fork's index; held once, not made per step). */
 const BREAD_C: V3[] = FORKS.map((f) => addV(f.a, f.d, BREAD_T));
+/** The breads' middles (the cheese coats them). */
+const BREAD_COATS: V3[] = BREAD_C.filter((_, i) => FORKS[i].bread);
 function breadD(i: number, p: V3): number {
   const c = BREAD_C[i];
   const qx = Math.abs(p[0] - c[0]) - 0.13;
@@ -336,7 +340,8 @@ function cheeseD(p: V3): number {
   // the ropes (each bounded by its box first)
   for (const R of ROPES) {
     const bx = Math.max(R.lo[0] - p[0], p[0] - R.hi[0], R.lo[1] - p[1], p[1] - R.hi[1], R.lo[2] - p[2], p[2] - R.hi[2]);
-    if (bx > m) continue;
+    // (past the smooth union's reach)
+    if (bx > m + 0.09) continue;
     let d = 9;
     for (let i = 0; i < R.pts.length - 1; i++) d = Math.min(d, capsule(p, R.pts[i], R.pts[i + 1], R.rad[i], R.rad[i + 1]));
     m = smin(m, d, 0.09);
@@ -420,7 +425,7 @@ function sdf(p: V3): number {
 }
 
 /** Part ids: 1 the cheese, 2 the pot, 3 its handle, 4 the stand, 5 the burner, 6 the flame, 7 the table, 8…11 the
- *  forks, 12…15 the bread on them. */
+ *  forks, 12…15 the bread on them, 16 the cowbell. */
 function partAt(p: V3): number {
   let m = cheeseD(p);
   let id = 1;
@@ -430,7 +435,7 @@ function partAt(p: V3): number {
       id = i;
     }
   };
-  t(potD(p), 2);
+  t(bodyD(p), 2);
   t(handleD(p), 3);
   t(standD(p), 4);
   t(burnerD(p), 5);
@@ -480,6 +485,9 @@ const CHEESE_EDGE = hex('#c4500a');
 const CHEESE_MID = hex('#ffaa1a');
 const CHEESE_CORE = hex('#fff0a8');
 
+/** The direction the cheese's form is lit from (its glow reads strongest on its upper faces). */
+const TOPL = norm([-0.3, -0.5, 0.8]);
+
 /** The molten cheese: glowing gold from within (hottest where it's thick, facing us; a deep orange at its edges), with
  *  a broad cool sheen and a hard white glint of the window, and the glow's own hot gloss. */
 function shadeCheese(p: V3, n: V3, d: V3): RGB {
@@ -498,8 +506,6 @@ function shadeCheese(p: V3, n: V3, d: V3): RGB {
   c = add3(c, hx('#ffffff'), 1.7 * smooth(0.95, 0.975, dot(r, MOON)));
   return mul3(c, 1.1);
 }
-/** The direction the cheese's form is lit from (its glow reads strongest on its upper faces). */
-const TOPL = norm([-0.3, -0.5, 0.8]);
 
 /** The red glazed pot: lit gold from above by the cheese, its belly rimmed cool by the burner, a white flower band. */
 function shadePot(p: V3, n: V3, d: V3, handle: boolean): RGB {
@@ -566,9 +572,9 @@ function shadeFork(f: Fork, p: V3, n: V3, d: V3): RGB {
   return c;
 }
 
-function shadeBread(f: Fork, p: V3, n: V3): RGB {
+function shadeBread(i: number, p: V3, n: V3): RGB {
   // a cube of crusty bread: a golden-brown crust on its edges and back, its torn crumb on the faces, pocked with holes
-  const c0 = BREAD_C[FORKS.indexOf(f)];
+  const c0 = BREAD_C[i];
   const ax = Math.abs(p[0] - c0[0]);
   const ay = Math.abs(p[1] - c0[1]);
   const az = Math.abs(p[2] - c0[2]);
@@ -592,6 +598,14 @@ function shadeIron(p: V3, n: V3, d: V3): RGB {
   return c;
 }
 
+/** Splashes of cheese on the boards: their middles and sizes. */
+const SPLATS: readonly (readonly [number, number, number])[] = [
+  [-1.7, -0.75, 0.13],
+  [1.85, -0.5, 0.11],
+  [-1.25, -1.35, 0.09],
+  [1.2, -1.25, 0.1],
+];
+
 function shadeTable(p: V3, n: V3): RGB {
   if (n[1] < -0.7) {
     // the plank's front edge: dark, its top arris lit
@@ -604,13 +618,8 @@ function shadeTable(p: V3, n: V3): RGB {
   c = add3(c, hx('#d07a20'), 1.5 * Math.exp(-(p[0] * p[0]) / 5 - ((p[1] + 0.2) * (p[1] + 0.2)) / 2.6) * smooth(PA * 0.75, PA * 1.15, len2(p[0], p[1] - 0.15)));
   c = add3(c, hx('#2a4ac0'), 0.8 * Math.exp(-(p[0] * p[0] + p[1] * p[1]) / 0.4));
   // splashes of cheese on the boards
-  for (const [x, y, s] of [
-    [-1.7, -0.75, 0.13],
-    [1.85, -0.5, 0.11],
-    [-1.25, -1.35, 0.09],
-    [1.2, -1.25, 0.1],
-  ]) {
-    if (len2((p[0] - x) * 0.8, p[1] - y) < s * (0.8 + 0.4 * fbm(p[0] * 9, p[1] * 9, 2))) return mul3(CHEESE_MID, 1.0);
+  for (const [x, y, s] of SPLATS) {
+    if (len2((p[0] - x) * 0.8, p[1] - y) < s * (0.8 + 0.4 * fbm(p[0] * 9, p[1] * 9, 2))) return CHEESE_MID;
   }
   // the stand's shadow and the pot's (cast away from the glow, a tight dark round the burner)
   c = mul3(c, 0.4 + 0.6 * smooth(0.25, 0.5, len2(p[0], p[1])));
@@ -644,7 +653,7 @@ function shade(id: number, p: V3, n: V3, d: V3): Sample {
     }
     return { id, c };
   }
-  if (id >= 12) return { id, c: shadeBread(FORKS[id - 12], p, n) };
+  if (id >= 12) return { id, c: shadeBread(id - 12, p, n) };
   return { id, c: shadeFork(FORKS[id - 8], p, n, d) };
 }
 
@@ -653,8 +662,6 @@ function inkW(a: number, b: number): number {
   const pair = (x: number, y: number): boolean => (a === x && b === y) || (a === y && b === x);
   if (pair(2, 3)) return 1.6;
   if (pair(5, 6)) return 1.2;
-  if (pair(1, 2)) return 2.4;
-  if (a === 1 || b === 1) return 2.4;
   return 2.4;
 }
 
