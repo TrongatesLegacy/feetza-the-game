@@ -83,6 +83,7 @@ import { HeroDirector } from '../core/heroMoves';
 import { HeroKitView, HeroMovesView } from '../game/heroView';
 import { GodMovesView } from '../game/godView';
 import { AbilityFx } from '../game/abilityFx';
+import { LegendMoments } from '../game/legendMoments';
 import { PeelFxBus } from '../game/peelFxEvents';
 import { PeelBus } from '../game/peelBus';
 import { Rule } from '../effects/rule';
@@ -138,6 +139,8 @@ export class GameScene extends Phaser.Scene implements Arena {
   private peelFx!: PeelFxBus;
   /** The meter abilities' own visuals (src/game/abilityFx.ts). */
   private abilityFx!: AbilityFx;
+  /** The Legendary toppings' moments in a wave (src/game/legendMoments.ts; F.legendMoment fires one). */
+  legendMoments!: LegendMoments;
   private lastPeelPos = { x: 0, y: 0 };
   /** The orbiting cutters' and the garlic auras' pictures (their places are the core's: src/core/passives.ts). */
   private cutters: Phaser.GameObjects.Image[] = [];
@@ -551,6 +554,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       shopLeft: () => {
         ui.setPlaying(true);
         audio.duck(1);
+        this.legendMoments.waveStart(Object.keys(this.core.run.owned));
       },
       crumbling: (ps) => tableCrumble(this.shopEl, ps.map((p) => ({ place: this.core.pizzas.indexOf(p), crust: p.type.crust }))),
       cutDown: (ps) => {
@@ -604,6 +608,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       peelTint: (c) => (c === null ? this.peel.clearTint() : this.peel.setTint(c)),
       peelFx: (ev, d) => this.peelFx.emit(ev, d),
       abilityPlayed: (a, hits) => this.abilityFx.play(a, hits),
+      procFired: (id) => this.legendMoments.proc(id),
       peelSlam: () => {
         const big = this.add.image(-400, 560, 'peel').setScale(3.2).setAngle(-90).setOrigin(0.5, 100 / 360);
         this.fxLayer.add(big);
@@ -757,6 +762,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.grade = this.add.rectangle(W / 2, H / 2, W, H, 0xffffff).setBlendMode(Phaser.BlendModes.MULTIPLY).setAlpha(0.28);
     this.children.moveBelow(this.grade, this.fxLayer);
     this.add.image(W / 2, H / 2, 'vignette').setDisplaySize(W, H);
+    // (the Legendary toppings' moments: over the feet and the effects, under the cursor peel)
+    const momentLayer = this.add.container(0, 0);
     this.cursorLayer = this.add.container(0, 0);
     this.backdrop = new BackdropView(this, bg, ambient);
     this.fx = new Fx(this, this.fxLayer);
@@ -795,6 +802,15 @@ export class GameScene extends Phaser.Scene implements Arena {
       shake: (ms, k) => this.shake(ms, k),
       rumble: (k, ms) => this.rumble(k, ms),
     });
+    this.legendMoments = new LegendMoments({
+      sc: this,
+      fx: this.fx,
+      layer: momentLayer,
+      now: () => this.core.clock.now,
+      live: () => this.core.waveActive && !this.core.over && !this.core.paused && !this.core.inUpgrade && !ui.modalOpen,
+      bossFight: () => !!(this.core.bossFoot?.alive || this.core.miniFoot?.alive),
+      shake: (ms, k) => this.shake(ms, k),
+    });
     this.core.tracker = new HeroTracker(
       () => runView(this.core),
       () => this.peelToasts(checkPeelAchievements()),
@@ -820,6 +836,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       aliveHooks.bossFight = undefined;
     });
     this.core.flow.table(this.start);
+    this.legendMoments.waveStart(Object.keys(this.core.run.owned));
 
     // cursor peel
     // the equipped peel brings the ability; a worn look (if any) only changes how it looks

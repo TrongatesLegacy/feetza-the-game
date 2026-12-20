@@ -127,7 +127,10 @@ export class Build<F extends FootState, P extends PizzaState> {
       return {
         key: pr.id,
         effects: procEffects(pr.effects),
-        run: (acts, fire) => g.peel.run(acts, g.peel.at(fire.ev, true), st.colour, st.style, false, procTag(pr.id), true, pr.look),
+        run: (acts, fire) => {
+          g.look.procFired(pr.id);
+          g.peel.run(acts, g.peel.at(fire.ev, true), st.colour, st.style, false, procTag(pr.id), true, pr.look);
+        },
         k: () => 1,
       };
     }));

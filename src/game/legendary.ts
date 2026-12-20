@@ -158,6 +158,11 @@ export const LEGEND_LOOK: Record<string, LegendLook> = {
   saffroncrown: { col: 0xffb020, col2: 0xff5a1a, css: '#ffbe3a', css2: '#ff8a5a', confetti: ['#ffb020', '#b8180a', '#8a5ad8', '#ffe68a', '#ffffff'], line: 'The red gold, a Legendary topping' },
   midnightslice: { col: 0xa88aff, col2: 0xfff2b8, css: '#b8a0ff', css2: '#fff2c0', confetti: ['#a88aff', '#fff2b8', '#1a1838', '#c8d8ff', '#ffffff'], line: 'Midnight over Goth-Ham, Act 7' },
   // selling run 2: The Appraiser (a Legendary topping, Act 10's): its loupe's brass and the jade of its glass
+  // the Legendary toppings' moments in a wave (src/game/legendMoments.ts): Total Eclipse's violet dusk and its corona,
+  // Pizzapocalypse's burning sky, Thunder Peel's storm
+  eclipse: { col: 0x9a6aff, col2: 0xfff2d0, css: '#b09aff', css2: '#fff2d0', confetti: ['#9a6aff', '#fff2d0', '#2a1a5a', '#ffd27a', '#ffffff'], line: 'Total Eclipse, a Legendary topping' },
+  apocalypse: { col: 0xff5a1a, col2: 0xffc870, css: '#ff6a2a', css2: '#ffd08a', confetti: ['#ff5a1a', '#ffc870', '#8a1a0a', '#2a1a1a', '#fff0c0'], line: 'Pizzapocalypse, a Legendary topping' },
+  mjolnir: { col: 0x4ac8ff, col2: 0xe8f8ff, css: '#6ad4ff', css2: '#e4f6ff', confetti: ['#4ac8ff', '#e8f8ff', '#2a4a8a', '#ffe27a', '#ffffff'], line: 'Thunder Peel, a Legendary topping' },
   appraiser: { col: 0xf2c25a, col2: 0x6ae0b8, css: '#f2c25a', css2: '#a8f0d4', confetti: ['#f2c25a', '#6ae0b8', '#fff2c0', '#7a5210', '#1e4a3e'], line: 'The Appraiser’s loupe, a Legendary topping of Act 10' },
 };
 

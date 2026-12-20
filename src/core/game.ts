@@ -234,6 +234,9 @@ export interface GameLook<F extends FootState, P extends PizzaState> {
   peelFx<E extends PeelFxId>(ev: E, d: PeelFxData<F>[E]): void;
   /** A meter ability's own visual, over the feet its effects reached. */
   abilityPlayed(a: Ability, hits: HitRec[]): void;
+  /** A topping's proc went off (its id, just before its actions run): a Legendary's moment at screen level
+   *  (src/game/legendMoments.ts). A look only: it decides nothing. */
+  procFired(id: string): void;
   /** The Peel Slam sweeps across (its picture and whoosh); it lands 230 ms later (its sounds, shake and flash). */
   peelSlam(): void;
   slamLands(): void;
