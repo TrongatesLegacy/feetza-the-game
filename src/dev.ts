@@ -262,7 +262,10 @@ export function installDevTools(game: Phaser.Game): void {
     /** A Legendary topping's moment in a wave, now (src/game/legendMoments.ts): F.legendMoment('eclipse'), or its
      *  light repeat with `true`. Any Legendary topping with card art plays (one with no moment of its own yet in gold,
      *  silent); its cooldown is ignored. */
-    legendMoment: (id: string, light = false): Promise<string> => (game.scene.getScene('Game') as AnyScene).legendMoments.dev(id, light),
+    legendMoment: async (id: string, light = false): Promise<string> => {
+      const g = game.scene.getScene('Game') as AnyScene;
+      return g?.legendMoments && g.sys.isActive() ? g.legendMoments.dev(id, light) : 'no run is on: start one first';
+    },
     /** The moments' dev switch and log: F.legendMoments().off = true turns them off (a wave's frame times with and
      *  without them); .log lists what each banner took to make and each moment to start (ms). */
     legendMoments: async () => (await import('./game/legendMoments')).momentDev,

@@ -39,7 +39,6 @@ import { UPGRADE_BY_ID } from '../content/toppingData';
 import { Rarity } from '../data/rarity';
 import { cardArt, cardScene } from './cardArt';
 import { legendLook, type LegendLook } from './legendary';
-import type { Fx } from './Fx';
 
 /** How a moment's flourish is drawn (each its own function below). */
 type Flourish = 'eclipse' | 'meteors' | 'bolt' | 'none';
@@ -64,18 +63,31 @@ export interface LegendMoment {
 /** The Legendary toppings with a moment (the pilot's three: a rare big one, a medium one and a frequent one). */
 export const MOMENTS: Record<string, LegendMoment> = {
   // every 15 s (12.5 s at level 2): every proc is a full moment
-  eclipse: { size: 'big', again: 0, light: 0, sfx: 'sfx_legendmoment_eclipse', vol: 0.9, lightVol: 0.4, flourish: 'eclipse', call: 'TOTALITY!' },
+  eclipse: {
+    size: 'big', again: 0, light: 0,
+    sfx: 'sfx_legendmoment_eclipse', vol: 0.9, lightVol: 0.4,
+    flourish: 'eclipse', call: 'TOTALITY!',
+  },
   // every 8 s (6.7 s): a full moment every other proc, the light repeat between
-  apocalypse: { size: 'mid', again: 15, light: 4, sfx: 'sfx_legendmoment_apocalypse', vol: 0.8, lightVol: 0.4, flourish: 'meteors', call: 'INCOMING!' },
+  apocalypse: {
+    size: 'mid', again: 15, light: 4,
+    sfx: 'sfx_legendmoment_apocalypse', vol: 0.8, lightVol: 0.4,
+    flourish: 'meteors', call: 'INCOMING!',
+  },
   // a quarter of smacks (about one a second): a full moment as the wave opens, then about every 45 s; light between
-  mjolnir: { size: 'small', again: 45, light: 6, sfx: 'sfx_legendmoment_mjolnir', vol: 0.85, lightVol: 0.42, flourish: 'bolt', call: 'WORTHY!' },
+  mjolnir: {
+    size: 'small', again: 45, light: 6,
+    sfx: 'sfx_legendmoment_mjolnir', vol: 0.85, lightVol: 0.42,
+    flourish: 'bolt', call: 'WORTHY!',
+  },
 };
 
-/** The sounds the moments play (loaded as a wave starts with one owned). */
-export const MOMENT_SFX = Object.values(MOMENTS).map((m) => m.sfx);
-
 /** A Legendary topping without a moment of its own yet (the dev hook only): gold, no sound, no flourish. */
-const PLAIN: LegendMoment = { size: 'mid', again: 0, light: 0, sfx: '', vol: 0, lightVol: 0, flourish: 'none', call: 'LEGENDARY!' };
+const PLAIN: LegendMoment = {
+  size: 'mid', again: 0, light: 0,
+  sfx: '', vol: 0, lightVol: 0,
+  flourish: 'none', call: 'LEGENDARY!',
+};
 
 const ADD = Phaser.BlendModes.ADD;
 const INK = '#2a1810';
@@ -94,20 +106,34 @@ const BOSS_K = 0.62;
 const MEDAL_K = 1.1;
 const MEDAL_BOSS_K = 0.85;
 
-/** Dev (F.legendMoments): moments off (to compare a wave's frame times with and without them), and what each banner
- *  took to make and each moment to start (ms). */
 type Logged = 'banner' | 'upload' | 'medal' | 'full' | 'light';
+/** Dev (F.legendMoments): moments off (to compare a wave's frame times with and without them), and what each step of
+ *  making a banner and each moment's start took (ms). */
 export const momentDev = { off: false, log: [] as { id: string; what: Logged; ms: number }[] };
 const logged = (id: string, what: Logged, t0: number) => {
-  if (momentDev.log.length < 400) momentDev.log.push({ id, what, ms: +(performance.now() - t0).toFixed(2) }); // real-time: a dev budget
+  const ms = +(performance.now() - t0).toFixed(2); // real-time: a dev budget
+  if (momentDev.log.length < 400) momentDev.log.push({ id, what, ms });
 };
 
-const calmNow = (): boolean => !!save.settings.reducedMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+/** An idle moment (a frame's leftover time; a tick later where the browser has no idle callback). */
+const idle = (): Promise<void> =>
+  new Promise((r) =>
+    typeof requestIdleCallback === 'function'
+      ? requestIdleCallback(() => r(), { timeout: 600 })
+      : setTimeout(
+          // visual-only: a step of making a moment's banner
+          r,
+          0,
+        ),
+  );
+
+const calmNow = (): boolean =>
+  !!save.settings.reducedMotion ||
+  (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const SIM = typeof location !== 'undefined' && new URLSearchParams(location.search).has('sim');
 
 export interface MomentHost {
   sc: Phaser.Scene;
-  fx: Fx;
   /** The moments' own layer: over the feet and their effects, under the cursor peel. */
   layer: Phaser.GameObjects.Container;
   /** The game's clock (s): cooldowns run in game time (they stop in a pause). */
@@ -134,6 +160,8 @@ export class LegendMoments {
   private making = new Set<string>();
   /** A counter for the little variations (no random draws here). */
   private n = 0;
+  /** The scene has shut down: a banner still being made is dropped. */
+  private dead = false;
 
   constructor(h: MomentHost) {
     this.h = h;
@@ -141,7 +169,10 @@ export class LegendMoments {
     if (!sc.textures.exists('lm_edge')) sc.textures.addCanvas('lm_edge', edgeGlow());
     // (the banners and medallions are the run's: let them go with the scene, made again for the next run's toppings)
     sc.events.once('shutdown', () => {
-      for (const k of sc.textures.getTextureKeys()) if (k.startsWith('lm_banner_') || k.startsWith('lm_medal_')) sc.textures.remove(k);
+      this.dead = true;
+      for (const k of sc.textures.getTextureKeys()) {
+        if (k.startsWith('lm_banner_') || k.startsWith('lm_medal_')) sc.textures.remove(k);
+      }
     });
   }
 
@@ -191,7 +222,8 @@ export class LegendMoments {
       this.endBanner();
       this.full(id, m);
     }
-    return `${id}: ${light ? 'light repeat' : 'full moment'}${MOMENTS[id] ? '' : ' (no moment of its own yet: gold, silent)'}`;
+    const own = MOMENTS[id] ? '' : ' (no moment of its own yet: gold, silent)';
+    return `${id}: ${light ? 'light repeat' : 'full moment'}${own}`;
   }
 
   private ready(id: string): boolean {
@@ -201,34 +233,37 @@ export class LegendMoments {
   /** Make its banner and medallion from its card's still (once a scene), a step per idle moment: the banner drawn,
    *  its texture made, the medallion (each a few ms; the GPU's copy of the card's still comes due in the first). */
   private prepare(id: string): Promise<void> {
-    if (this.ready(id) || this.making.has(id) || !cardScene(id)) return Promise.resolve();
-    this.making.add(id);
     const sc = this.h.sc;
-    const idle = () => new Promise<void>((r) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 600 }) : r()));
-    // (the scene may have gone meanwhile)
-    const gone = () => !sc.sys?.textures;
+    const has = (key: string) => sc.textures.exists(key);
+    const done = this.ready(id) && has(medalKey(id));
+    if (done || this.making.has(id) || !cardScene(id) || this.dead) return Promise.resolve();
+    this.making.add(id);
     return (async () => {
       const art = await cardArt(id);
       if (!art) return;
-      await idle();
-      if (gone() || this.ready(id)) return;
-      let t0 = performance.now(); // real-time: a dev budget
-      const still = art.still();
       const look = legendLook(id);
-      const banner = bannerArt(art.spec, still, UPGRADE_BY_ID[id]?.name ?? id, (MOMENTS[id] ?? PLAIN).call, look);
-      logged(id, 'banner', t0);
+      if (!this.ready(id)) {
+        await idle();
+        if (this.dead) return;
+        let t0 = performance.now(); // real-time: a dev budget
+        const call = (MOMENTS[id] ?? PLAIN).call;
+        const banner = bannerArt(art.spec, art.still(), UPGRADE_BY_ID[id]?.name ?? id, call, look);
+        logged(id, 'banner', t0);
+        await idle();
+        if (this.dead) return;
+        t0 = performance.now(); // real-time: a dev budget
+        if (!this.ready(id)) sc.textures.addCanvas(bannerKey(id), banner);
+        logged(id, 'upload', t0);
+      }
       await idle();
-      if (gone() || this.ready(id)) return;
-      t0 = performance.now(); // real-time: a dev budget
-      sc.textures.addCanvas(bannerKey(id), banner);
-      logged(id, 'upload', t0);
-      await idle();
-      if (gone() || sc.textures.exists(medalKey(id))) return;
-      t0 = performance.now(); // real-time: a dev budget
+      if (this.dead || has(medalKey(id))) return;
+      const t0 = performance.now(); // real-time: a dev budget
       sc.textures.addCanvas(medalKey(id), medallion(art.spec, art.still(), look));
       logged(id, 'medal', t0);
     })()
-      .catch(() => {})
+      .catch((e) => {
+        if (import.meta.env?.DEV) console.warn(`[moments] ${id}: its banner failed`, e);
+      })
       .finally(() => this.making.delete(id));
   }
 
@@ -237,7 +272,7 @@ export class LegendMoments {
     this.banner = null;
   }
 
-  // ———————————————————————————————————— the full moment ————————————————————————————————————
+  // ——————————————— the full moment ———————————————
 
   private full(id: string, m: LegendMoment): void {
     const { sc, layer } = this.h;
@@ -258,7 +293,7 @@ export class LegendMoments {
     if (m.sfx) audio.sfx(m.sfx, { volume: m.vol * (boss ? 0.7 : 1), throttle: 200 });
 
     // the edges of the screen glow in its colour
-    const edge = add(sc.add.image(W / 2, H / 2, 'lm_edge').setDisplaySize(W, H).setTint(look.col).setBlendMode(ADD).setAlpha(0));
+    const edge = add(edgeImage(sc, look));
     const edgeA = (calm ? 0.5 : 1) * (m.size === 'big' ? 0.55 : m.size === 'mid' ? 0.45 : 0.38) * (boss ? 0.7 : 1);
     sc.tweens.add({ targets: edge, alpha: edgeA, duration: 200, ease: 'Quad.Out' });
     sc.tweens.add({ targets: edge, alpha: 0, delay: 260, duration: len * 0.55, ease: 'Quad.In' });
@@ -274,12 +309,16 @@ export class LegendMoments {
 
     // the glow blooming behind the banner
     const restY = top + (ART.y + ART.h / 2) * k;
-    const bloom = add(sc.add.image(cx, restY, 'glow').setTint(look.col2).setBlendMode(ADD).setAlpha(0).setScale(0.5 * k));
-    sc.tweens.add({ targets: bloom, alpha: calm ? 0.35 : 0.7, scaleX: 3.6 * k, scaleY: 1.9 * k, delay: calm ? 0 : 200, duration: 320, ease: 'Quad.Out' });
+    const bloom = add(sc.add.image(cx, restY, 'glow').setTint(look.col2).setBlendMode(ADD));
+    bloom.setAlpha(0).setScale(0.5 * k);
+    sc.tweens.add({
+      targets: bloom, alpha: calm ? 0.35 : 0.7, scaleX: 3.6 * k, scaleY: 1.9 * k,
+      delay: calm ? 0 : 200, duration: 320, ease: 'Quad.Out',
+    });
     sc.tweens.add({ targets: bloom, alpha: 0, delay: len * 0.55, duration: len * 0.35 });
 
     // its flourish, under the banner
-    if (!calm) this.flourish(m.flourish, look, cx, top, k, add);
+    if (!calm) this.flourish(m.flourish, look, cx, top, k, add, () => this.banner === made);
     // the banner: drops in from above, settles with a little swing round its top, holds, lifts away
     const b = add(sc.add.image(cx, top, bannerKey(id)).setOrigin(0.5, 0).setScale(k));
     const swing = this.n % 2 ? 1 : -1;
@@ -300,7 +339,10 @@ export class LegendMoments {
       });
       // a slow push in while it holds
       sc.tweens.add({ targets: b, scale: k * 1.025, delay: 300, duration: len - 600, ease: 'Sine.Out' });
-      sc.tweens.add({ targets: b, y: top - BH * k - 30, alpha: 0.4, delay: len - 280, duration: 260, ease: 'Quad.In', onComplete: () => this.done(made) });
+      sc.tweens.add({
+        targets: b, y: top - BH * k - 30, alpha: 0.4, delay: len - 280, duration: 260, ease: 'Quad.In',
+        onComplete: () => this.done(made),
+      });
       // a shine across it as it lands (WebGL only)
       b.preFX?.addShine(1.3, 0.35, 4, false);
     }
@@ -312,9 +354,17 @@ export class LegendMoments {
     if (this.banner === made) this.banner = null;
   }
 
-  // ———————————————————————————————————— its flourish ————————————————————————————————————
+  // ——————————————— its flourish ———————————————
 
-  private flourish(f: Flourish, look: LegendLook, cx: number, top: number, k: number, add: <T extends Phaser.GameObjects.GameObject>(o: T) => T): void {
+  private flourish(
+    f: Flourish,
+    look: LegendLook,
+    cx: number,
+    top: number,
+    k: number,
+    add: <T extends Phaser.GameObjects.GameObject>(o: T) => T,
+    showing: () => boolean,
+  ): void {
     const { sc } = this.h;
     const bx = cx;
     const by = top + (ART.y + ART.h / 2) * k;
@@ -322,15 +372,22 @@ export class LegendMoments {
       case 'eclipse': {
         // the corona: a ring of white fire opening round the banner as it lands, and a second, slower
         for (const [i, s] of [[0, 3.2], [1, 4.4]] as const) {
-          const r = add(sc.add.image(bx, by, 'ring').setTint(i ? look.col : 0xffffff).setBlendMode(ADD).setScale(0.4 * k, 0.24 * k).setAlpha(0));
-          sc.tweens.add({ targets: r, alpha: { from: 0.9, to: 0 }, scaleX: s * k, scaleY: s * 0.5 * k, delay: 280 + i * 160, duration: 700 + i * 300, ease: 'Quad.Out' });
+          const r = add(sc.add.image(bx, by, 'ring').setTint(i ? look.col : 0xffffff).setBlendMode(ADD));
+          r.setScale(0.4 * k, 0.24 * k).setAlpha(0);
+          sc.tweens.add({
+            targets: r, alpha: { from: 0.9, to: 0 }, scaleX: s * k, scaleY: s * 0.5 * k,
+            delay: 280 + i * 160, duration: 700 + i * 300, ease: 'Quad.Out',
+          });
         }
         // and stars coming out along the top
         for (let i = 0; i < 7; i++) {
           const x = bx + (i - 3) * 120 * k + ((i * 37) % 50) - 25;
           const y = top + (30 + ((i * 53) % 120)) * k;
           const st = add(sc.add.image(x, y, 'star').setTint(look.col2).setBlendMode(ADD).setScale(0).setAlpha(0.9));
-          sc.tweens.add({ targets: st, scale: (0.22 + (i % 3) * 0.08) * k, angle: 90, delay: 320 + i * 70, duration: 380, yoyo: true, hold: 300, ease: 'Sine.InOut' });
+          sc.tweens.add({
+            targets: st, scale: (0.22 + (i % 3) * 0.08) * k, angle: 90,
+            delay: 320 + i * 70, duration: 380, yoyo: true, hold: 300, ease: 'Sine.InOut',
+          });
         }
         break;
       }
@@ -342,22 +399,30 @@ export class LegendMoments {
           const y0 = -60 - i * 20;
           const dx = -side * 30 - 120;
           const d = 520 + i * 60;
-          const st = add(sc.add.image(x0, y0, 'afx_streak').setTint(look.col).setBlendMode(ADD).setAlpha(0.85).setScale(0.9 * k, 0.45 * k));
+          const st = add(sc.add.image(x0, y0, 'afx_streak').setTint(look.col).setBlendMode(ADD).setAlpha(0.85));
+          st.setScale(0.9 * k, 0.45 * k);
           st.setRotation(Math.atan2(260, dx) + Math.PI);
           const ball = add(sc.add.image(x0, y0, 'glow').setTint(0xfff0c0).setBlendMode(ADD).setScale(0.35 * k));
-          sc.tweens.add({ targets: [st, ball], x: x0 + dx, y: y0 + 260 * k + i * 30, alpha: 0, delay: 120 + i * 110, duration: d, ease: 'Quad.In' });
+          sc.tweens.add({
+            targets: [st, ball], x: x0 + dx, y: y0 + 260 * k + i * 30, alpha: 0,
+            delay: 120 + i * 110, duration: d, ease: 'Quad.In',
+          });
         }
         if (!this.h.bossFight()) this.h.shake(120, 0.0025);
         break;
       }
       case 'bolt': {
-        // the bolt out of the top of the screen onto the banner as it lands, and again on its other side
+        // the bolt down one side of the banner as it lands, and down its other side
         for (const [at, side] of [[240, 1], [430, -1]] as const) {
           sc.time.delayedCall(at, () => {
-            if (!sc.sys?.isActive()) return;
+            if (!sc.sys?.isActive() || !showing()) return;
             const s = side * (this.n % 2 ? 1 : -1);
-            this.h.fx.lightning(bx + s * 190 * k, -20, bx + s * 90 * k, by - 40 * k);
-            const fl = add(sc.add.image(bx, by, 'glow').setTint(0xe8f8ff).setBlendMode(ADD).setScale(2.4 * k, 1.2 * k).setAlpha(0.8));
+            // (out of the top of the screen and down the banner's side, crackling along its frame)
+            const edgeX = bx + s * (BW / 2 - ART.x + 4) * k;
+            const bolt = add(boltGraphic(sc, edgeX + s * 30 * k, -20, edgeX, top + (ART.y + ART.h) * k, s));
+            sc.tweens.add({ targets: bolt, alpha: 0, duration: 240, ease: 'Quad.In' });
+            const fl = add(sc.add.image(edgeX, top + (ART.y + ART.h / 2) * k, 'glow').setTint(0xe8f8ff).setBlendMode(ADD));
+            fl.setAlpha(0.9).setScale(1.1 * k);
             sc.tweens.add({ targets: fl, alpha: 0, duration: 260, ease: 'Quad.Out' });
           });
         }
@@ -368,7 +433,7 @@ export class LegendMoments {
     }
   }
 
-  // ———————————————————————————————————— the light repeat ————————————————————————————————————
+  // ——————————————— the light repeat ———————————————
 
   private light(id: string, m: LegendMoment): void {
     const { sc, layer } = this.h;
@@ -377,16 +442,20 @@ export class LegendMoments {
     const calm = calmNow();
     if (m.sfx) audio.sfx(m.sfx, { volume: m.lightVol * (boss ? 0.7 : 1), throttle: 200 });
     // its edges glow faintly
-    const edge = sc.add.image(W / 2, H / 2, 'lm_edge').setDisplaySize(W, H).setTint(look.col).setBlendMode(ADD).setAlpha(0);
+    const edge = edgeImage(sc, look);
     layer.add(edge);
-    sc.tweens.add({ targets: edge, alpha: (calm ? 0.12 : 0.22) * (boss ? 0.7 : 1), duration: 140, yoyo: true, hold: 120, ease: 'Quad.Out', onComplete: () => edge.destroy() });
+    sc.tweens.add({
+      targets: edge, alpha: (calm ? 0.12 : 0.22) * (boss ? 0.7 : 1),
+      duration: 140, yoyo: true, hold: 120, ease: 'Quad.Out',
+      onComplete: () => edge.destroy(),
+    });
     // the medallion dips in at the top edge (one at a time; none until its art is ready)
     // (in a boss fight, none while a banner shows: the boss's own targets are under there)
     if (this.medal || !sc.textures.exists(medalKey(id)) || (boss && this.banner)) return;
     this.medal = true;
     const k = boss ? MEDAL_BOSS_K : MEDAL_K;
-    // (top centre, or beside a banner that's showing; in a boss fight at the top right under the tips)
-    const x = boss ? W - 16 - (MD * k) / 2 : this.banner ? W / 2 + BW / 2 + 24 + (MD * k) / 2 : W / 2;
+    // (top centre, or beside a banner that's showing, even a big one; in a boss fight at the top right under the tips)
+    const x = boss ? W - 16 - (MD * k) / 2 : this.banner ? W / 2 + BW * 0.54 + 24 + (MD * k) / 2 : W / 2;
     const y = boss ? 124 + (MD * k) / 2 : 4 + (MD * k) / 2;
     const md = sc.add.image(x, calm ? y : -MD, medalKey(id)).setScale(k);
     layer.add(md);
@@ -405,12 +474,35 @@ export class LegendMoments {
   }
 }
 
-// ———————————————————————————————————— the pictures ————————————————————————————————————
+// ——————————————— the pictures ———————————————
+
+/** Its zigzag, across the bolt (a fixed one: no random draws here), flipped by `side`. */
+const JAG = [0, 0.7, -0.4, 0.9, -0.6, 0.35, -0.8, 0.5, -0.25, 0];
+
+/** A bolt of lightning from (x0, y0) to (x1, y1): a cyan glow, a pale core, a white heart, added. */
+function boltGraphic(sc: Phaser.Scene, x0: number, y0: number, x1: number, y1: number, side: number) {
+  const g = sc.add.graphics().setBlendMode(ADD);
+  const n = JAG.length - 1;
+  const pts = JAG.map((j, i) => [x0 + ((x1 - x0) * i) / n + j * 34 * side, y0 + ((y1 - y0) * i) / n] as const);
+  for (const [w, c, a] of [[14, 0x4cc9f0, 0.35], [6, 0xbff4ff, 0.9], [2, 0xffffff, 1]] as const) {
+    g.lineStyle(w, c, a);
+    g.beginPath();
+    g.moveTo(pts[0][0], pts[0][1]);
+    for (const p of pts.slice(1)) g.lineTo(p[0], p[1]);
+    g.strokePath();
+  }
+  return g;
+}
+
+/** The screen's edge glow, in a moment's colour (faded in from nothing). */
+const edgeImage = (sc: Phaser.Scene, look: LegendLook) =>
+  sc.add.image(W / 2, H / 2, 'lm_edge').setDisplaySize(W, H).setTint(look.col).setBlendMode(ADD).setAlpha(0);
 
 /** The edges of the screen, white fading to nothing in the middle (tinted with a moment's colour, added). */
 function edgeGlow(): HTMLCanvasElement {
   const [c, x] = makeCanvas(256, 144);
-  const g = x.createRadialGradient(128, 72, 40, 128, 72, 150);
+  // (drawn in a square squashed to the screen's shape: the gradient's circle with it, so its centre is the square's)
+  const g = x.createRadialGradient(128, 128, 40, 128, 128, 150);
   g.addColorStop(0, 'rgba(255,255,255,0)');
   g.addColorStop(0.6, 'rgba(255,255,255,0)');
   g.addColorStop(0.88, 'rgba(255,255,255,0.3)');
@@ -433,7 +525,9 @@ function gold(x: CanvasRenderingContext2D, y0: number, y1: number): CanvasGradie
 
 /** A moment's banner: its card's art across (the focus, widened as a strip shows it) in a gold frame, a plaque under
  *  it with its call and its name. */
-function bannerArt(spec: Parameters<typeof stripCrop>[0], still: HTMLCanvasElement, name: string, call: string, look: LegendLook): HTMLCanvasElement {
+type Spec = Parameters<typeof stripCrop>[0];
+
+function bannerArt(spec: Spec, still: HTMLCanvasElement, name: string, call: string, look: LegendLook) {
   const [c, x] = makeCanvas(BW, BH);
   const F = frameOf(spec);
   const res = still.width / F.w;
@@ -527,7 +621,7 @@ function bannerArt(spec: Parameters<typeof stripCrop>[0], still: HTMLCanvasEleme
 }
 
 /** A moment's medallion (its light repeat): its card's focus in a round gold rim. */
-function medallion(spec: Parameters<typeof focusCrop>[0], still: HTMLCanvasElement, look: LegendLook): HTMLCanvasElement {
+function medallion(spec: Spec, still: HTMLCanvasElement, look: LegendLook): HTMLCanvasElement {
   const [c, x] = makeCanvas(MD, MD);
   const F = frameOf(spec);
   const res = still.width / F.w;

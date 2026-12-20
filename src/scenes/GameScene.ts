@@ -804,7 +804,6 @@ export class GameScene extends Phaser.Scene implements Arena {
     });
     this.legendMoments = new LegendMoments({
       sc: this,
-      fx: this.fx,
       layer: momentLayer,
       now: () => this.core.clock.now,
       live: () => this.core.waveActive && !this.core.over && !this.core.paused && !this.core.inUpgrade && !ui.modalOpen,
