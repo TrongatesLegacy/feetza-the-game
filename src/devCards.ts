@@ -202,8 +202,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
 export async function openCardSheet(): Promise<void> {
   document.querySelector('.cs-wrap')?.remove();
   await (window as unknown as { F?: { boot?: () => Promise<void> } }).F?.boot?.();
-  // (the scenes register as the cards' chunk loads: src/content/cards.ts)
-  await Promise.all([import('./content/art'), import('./content/cards')]);
+  // (the scenes register as the cards' chunk loads: src/content/cards.ts; the backdrops' as theirs do)
+  await Promise.all([import('./content/art'), import('./content/cards'), import('./game/sceneLoad').then((m) => m.loadAllScenes())]);
   const q = new URLSearchParams(location.search);
   const only = q.get('only')?.split(',');
   const ids = cardArtIds().filter((id) => !only || only.includes(id));

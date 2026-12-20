@@ -5,8 +5,8 @@ import { BACKDROPS, type AmbientKind, type BackdropId, type BackdropInfo, drawLe
 import { H, W } from '../config';
 import { crand } from '../systems/cosmeticRandom';
 import { addCanvas, ensureBackdrop } from './assets';
-import '../content/live';
 import { type LiveScene, startLive } from './liveBackdrop';
+import { loadScene, sceneIn } from './sceneLoad';
 import { save } from '../systems/save';
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
@@ -37,6 +37,11 @@ export class BackdropView {
   private quakeKick = 0;
   /** 'legacy' shows the old art of a redrawn scene (the before/after page). */
   private variant?: 'legacy';
+  /** A backdrop asked for before its scene was in (src/game/sceneLoad.ts), shown when it comes. */
+  private waiting: { id: BackdropId; wave?: number } | null = null;
+  private gone = false;
+  /** Told when a backdrop shows late (its scene came after it was asked for): the game scene's light follows it. */
+  onLate?: (id: BackdropId) => void;
 
   constructor(scene: Phaser.Scene, bgLayer: Phaser.GameObjects.Container, ambientLayer: Phaser.GameObjects.Container, variant?: 'legacy') {
     this.scene = scene;
@@ -74,6 +79,7 @@ export class BackdropView {
 
   /** The wave within the stage (1–5): live layers change their weather and light with it. */
   setWave(wave: number): void {
+    if (this.waiting) this.waiting.wave = wave;
     if (wave === this.wave) return;
     this.wave = wave;
     this.live?.setWave?.(wave);
@@ -83,9 +89,24 @@ export class BackdropView {
    * backdrop's live layer, still fading out, keeps its own). */
   show(id: BackdropId, fadeMs = 0, wave?: number): void {
     if (this.current === id) {
+      this.waiting = null;
       if (wave !== undefined) this.setWave(wave);
       return;
     }
+    // its scene not in yet (everything that shows one loads it ahead: a load that failed, a dev page): the backdrop
+    // before it stays until it comes, then it fades in
+    if (this.variant !== 'legacy' && !sceneIn(id)) {
+      this.waiting = { id, wave };
+      void loadScene(id).then((ok) => {
+        const w = this.waiting;
+        if (!ok || this.gone || w?.id !== id) return;
+        this.waiting = null;
+        this.show(id, 600, w.wave ?? this.wave);
+        this.onLate?.(id);
+      });
+      return;
+    }
+    this.waiting = null;
     this.current = id;
     if (wave !== undefined) this.wave = wave;
     // the incoming image goes on top and fades in
@@ -140,6 +161,8 @@ export class BackdropView {
 
   /** Stop everything (the before/after page drops cards that scroll away). */
   destroy(): void {
+    this.gone = true;
+    this.waiting = null;
     for (const f of this.fading) {
       f.live?.destroy();
       f.layer.destroy();

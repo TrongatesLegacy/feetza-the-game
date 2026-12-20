@@ -14,6 +14,8 @@ import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { apart } from './cardBits';
 import { H, TOP, W, checkTable } from './cardShop';
 import { cardCache } from '../../art/scene/cardCache';
+// (the rooftop's scene, whose sky the cards paint: the backdrops' scenes load an act at a time, src/game/sceneLoad.ts)
+import './scene-rooftop';
 
 const C = cardCache('shared');
 

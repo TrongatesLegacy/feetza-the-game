@@ -11,7 +11,6 @@ import type { BackdropId, LocationId } from '../art/backdrops';
 import { BACKDROPS } from '../art/backdrops';
 import { makeCanvas, rgba } from '../art/util';
 import { FIN } from '../content/sceneLayout';
-import { STAGES } from '../data/stages';
 import { save } from '../systems/save';
 import { audio, bossSfx } from '../systems/audio';
 import { addCanvas, ensureBackdrop } from './assets';
@@ -20,6 +19,7 @@ import type { Foot } from './Foot';
 import { PEEL_BY_ID, hasPeel, peelCanvas } from './peels';
 import { PEEL_H, PEEL_W } from '../art/peelArt';
 import { isBossWave, locationFor, waveInStage } from './Run';
+import { memoryPlaces, sceneIn } from './sceneLoad';
 import { crand } from '../systems/cosmeticRandom';
 
 const W = 1920;
@@ -113,13 +113,9 @@ export function screenGlitch(sc: Phaser.Scene, ms = 600, peak = 1): void {
   });
 }
 
-/** Earlier stages, in journey order, for memory lane (no stand-ins, nothing from the finale). */
-function memories(): LocationId[] {
-  const end = STAGES.findIndex((s) => s.location === 'oven');
-  const out: LocationId[] = [];
-  for (const s of STAGES.slice(0, end < 0 ? STAGES.length : end)) if (!s.dev && !out.includes(s.location)) out.push(s.location);
-  return out;
-}
+/** Earlier stages, in journey order, for memory lane (no stand-ins, nothing from the finale): those whose scenes are
+ *  in (the shop loads them all ahead of the finale's stage: src/game/sceneLoad.ts stageScenes). */
+const memories = (): LocationId[] => memoryPlaces().filter(sceneIn);
 
 /** The cosmic frame over a memory: void and stars at the edges, the memory clear in the middle. */
 function memFrame(): HTMLCanvasElement {

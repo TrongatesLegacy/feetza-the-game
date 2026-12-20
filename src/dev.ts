@@ -87,7 +87,8 @@ export function installDevTools(game: Phaser.Game): void {
   void import('./devBossLab').then((m) => m.installBossLab(game));
   void import('./devLookLab').then((m) => m.installLookLab());
   void import('./devStyleSheet').then((m) => m.installStyleSheet());
-  void import('./devStages').then((m) => m.installStageSheet());
+  // (the before/after page shows the redrawn scenes' old art: dev only, src/content/scenes.ts)
+  void Promise.all([import('./devStages'), import('./game/sceneLoad').then((m) => m.loadLegacyScenes())]).then(([m]) => m.installStageSheet());
   void import('./devCards').then((m) => m.installCardSheet());
   // the smack recorder is always on in dev (what each click did goes to .dev-logs/smacks.jsonl); the 🎯 Hitboxes
   // button (or ?dev&hitboxes) shows every target's hit area and where smacks land

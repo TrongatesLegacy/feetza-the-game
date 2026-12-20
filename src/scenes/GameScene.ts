@@ -26,6 +26,7 @@ import type { Arena } from '../game/arena';
 import { ensurePropSprites, evictFootArt, footPortraitURL, pizzaPortraitURL, setArtWarmBusy, textureURL, texturesInUse, warmFootArt } from '../game/assets';
 import { BackdropView } from '../game/BackdropView';
 import { packedReady, prepareLive, preparePacked, releaseLive } from '../game/liveBackdrop';
+import { loadAhead, loadScenes, sceneIn, scenesReady, waveScenes } from '../game/sceneLoad';
 import { backdropPack, dropBackdropsExcept, prefetchPack } from '../game/packs';
 import { bossAttached, bossPhased } from '../game/view/bosses/director';
 import { BossViews } from '../game/view/bosses';
@@ -318,7 +319,10 @@ export class GameScene extends Phaser.Scene implements Arena {
       // (its one caller is Pizza Slots' reels stopping: the prize was paid as the pull was made)
       realTimer: (ms, fn) => void window.setTimeout(/* visual-only: the slot reels' reveal on the shop's screen */ fn, ms),
       stageReady: (bd, retry) => {
-        if (bd === this.core.backdrop || this.packGaveUp === bd || packedReady(this, bd)) return true;
+        // the next wave's scenes (their code, loaded from the shop a stage ahead: src/game/sceneLoad.ts), and the next
+        // stage's backdrop decoded from its pack
+        const code = this.sceneGaveUp === bd ? [] : waveScenes(this.core.run.wave + 1).filter((id) => !sceneIn(id));
+        if (!code.length && (bd === this.core.backdrop || this.packGaveUp === bd || packedReady(this, bd))) return true;
         if (this.packWait) return false;
         const el = this.shopEl!;
         const note = document.createElement('div');
@@ -327,13 +331,19 @@ export class GameScene extends Phaser.Scene implements Arena {
         note.style.cssText = 'position:absolute;left:50%;bottom:14px;transform:translateX(-50%);padding:6px 14px;border-radius:10px;background:#1d1422e6;color:#ffe9c7;font:600 15px Fredoka,system-ui,sans-serif;z-index:5;pointer-events:none';
         el.appendChild(note);
         this.packWait = true;
-        void preparePacked(this, bd, 15000).then(() => {
-          this.packWait = false;
-          // (still not in after the wait: it's painted)
-          this.packGaveUp = bd;
-          note.remove();
-          if (this.shopEl === el) retry();
-        });
+        void scenesReady(code, 15000)
+          .then((ok) => {
+            // (still not in after the wait: the backdrop before it stays on until it comes, src/game/BackdropView.ts)
+            if (!ok) this.sceneGaveUp = bd;
+            return preparePacked(this, bd, 15000);
+          })
+          .then(() => {
+            this.packWait = false;
+            // (its pack still not in after the wait: it's painted)
+            this.packGaveUp = bd;
+            note.remove();
+            if (this.shopEl === el) retry();
+          });
         return false;
       },
     };
@@ -387,6 +397,8 @@ export class GameScene extends Phaser.Scene implements Arena {
         audio.sfx('sfx_whoosh');
       },
       location: (n, bd, loc, was, wasLoc, immediate) => {
+        // (a run's first wave: its stage's scenes and the next's, loading from now; the shop asks after every wave)
+        if (!was) void loadAhead(n);
         // every stage's live layer follows the wave within the stage (its weather and light change across it)
         if (bd === was) this.backdrop.setWave(waveInStage(n));
         if (bd !== was) {
@@ -510,8 +522,11 @@ export class GameScene extends Phaser.Scene implements Arena {
         this.tweens.add({ targets: p.root, scale: 1, y: PIZZA_Y, duration: 700, ease: 'Bounce.Out' });
       },
       layout: (p, animate) => p.v.layout(p.x, animate),
-      prepareStage: (bd) => this.time.delayedCall(500, () => this.core.inUpgrade && void preparePacked(this, bd).then(() => this.core.inUpgrade && prepareLive(this, bd))),
+      prepareStage: (bd) =>
+        this.time.delayedCall(500, () => this.core.inUpgrade && void Promise.all([preparePacked(this, bd), loadScenes([bd])]).then(() => this.core.inUpgrade && prepareLive(this, bd))),
       shopEntered: () => {
+        // the scenes of this stage and the next (their code), from now: in long before they show
+        void loadAhead(this.core.run.wave + 1);
         ui.setPlaying(false);
         audio.duck(0.55);
         this.displayCoins = this.core.run.coins;
@@ -750,6 +765,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     // (the scene is reused between runs: a wait for a backdrop from its pack never carries over)
     this.packWait = false;
     this.packGaveUp = null;
+    this.sceneGaveUp = null;
     this.core.run.heat = this.start.snapshot?.heat ?? this.start.heat ?? save.heat;
     setRunHeat(this.core.run.heat);
     this.registry.set('traitIcons', save.settings.traitIcons);
@@ -769,6 +785,8 @@ export class GameScene extends Phaser.Scene implements Arena {
     const momentLayer = this.add.container(0, 0);
     this.cursorLayer = this.add.container(0, 0);
     this.backdrop = new BackdropView(this, bg, ambient);
+    // (a backdrop whose scene came late: the room's light follows it in)
+    this.backdrop.onLate = (id) => this.tintGrade(BACKDROPS[id].light, 600);
     this.fx = new Fx(this, this.fxLayer);
     this.core.throws = new Throws(throwsHost(this.core), new Projectiles(this, this.fxLayer, this.fx, { peel: () => this.peel, peelPos: () => this.core.peel.pos }));
     this.core.director.clear(false);
@@ -1220,6 +1238,8 @@ export class GameScene extends Phaser.Scene implements Arena {
   /** The next act's backdrop is being decoded from its pack while the shop waits (shopNext). */
   private packWait = false;
   private packGaveUp: BackdropId | null = null;
+  /** The next wave's scene whose code didn't come in the shop's wait (the backdrop before it stays until it does). */
+  private sceneGaveUp: BackdropId | null = null;
 
   // ——— Combat ———
   private movePointer(p: Phaser.Input.Pointer): void {

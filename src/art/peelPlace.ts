@@ -19,6 +19,7 @@ import { PEEL_HEAD, headPath, plainHeadOver, plainHeadUnder, type PeelLook, type
 import { windowBars } from './peelCraftArt';
 import { PLACE_HEADS, headOver } from './peelPlaceHeads';
 import { PLACE_DEFS, type LoopDef, type PlaceDef, type PlaceEmit, type PlaceState } from './peelPlaceDefs';
+import { hasPlaceFile, loadPlace, placeIn } from '../game/sceneLoad';
 import { kitSpec, paintCropSteps } from './scene/layers';
 import { makeCanvas, rgba, shade, type Ctx } from './util';
 import { INK } from './feetCommon';
@@ -38,8 +39,12 @@ export interface Box {
   h: number;
 }
 
-/** Does this location's peel have a window (a place def)? */
-export const hasPlaceWindow = (loc: string): loc is LocationId => !!PLACE_DEFS[loc as LocationId];
+/** Does this location's peel have a window (a place def)? Known from boot; the def itself loads with its scene
+ *  (src/game/sceneLoad.ts: placeBaseAsync waits for it). */
+export const hasPlaceWindow = (loc: string): loc is LocationId => hasPlaceFile(loc);
+
+/** Is a place's window drawable now (its def and scene in, or no window at all)? A peel painted before isn't kept. */
+export const placeWindowIn = (loc: string): boolean => placeIn(loc);
 
 // ════════════════════════════ the window's shape ════════════════════════════
 
@@ -180,11 +185,19 @@ const idle = (fn: () => void) => {
 /** Have a place's window base ready (from the art cache, or painted a layer per idle moment): the locker waits on
  *  it before drawing the place's thumbnail, and a run warms its location's so an unlock's toast is a quick draw. */
 export function placeBaseAsync(loc: LocationId, shape: PeelShape): Promise<void> {
-  if (bases.has(loc) || !PLACE_DEFS[loc]) return Promise.resolve();
+  if (!hasPlaceFile(loc) || (bases.has(loc) && placeIn(loc))) return Promise.resolve();
   let p = pending.get(loc);
   if (!p) {
     p = (async () => {
-      if (await baseFromCache(loc)) return;
+      // its def and scene (what the live window plays, and what paints its base) alongside the cached base
+      const code = loadPlace(loc);
+      const hit = await baseFromCache(loc);
+      if (!(await code)) {
+        // (the line's gone: whoever waits on it asks again, but not at once)
+        await new Promise((r) => setTimeout(r, 5000));
+        return;
+      }
+      if (hit) return;
       const gen = baseSteps(loc, shape);
       await new Promise<void>((done) => {
         const step = () => {
@@ -209,8 +222,8 @@ export function placeBaseAsync(loc: LocationId, shape: PeelShape): Promise<void>
   return p;
 }
 
-/** Is a place's window base in memory? */
-export const placeBaseReady = (loc: LocationId): boolean => bases.has(loc);
+/** Is a place's window base in memory, and its def (what plays it)? */
+export const placeBaseReady = (loc: LocationId): boolean => bases.has(loc) && placeIn(loc);
 
 /** The base now (painted on the spot if it isn't ready). */
 function baseNow(loc: LocationId, shape: PeelShape): Painted | null {

@@ -15,6 +15,7 @@ import { previewCard, ui } from './ui/ui';
 import { installTips, setTipCards } from './ui/tips';
 import { installCosmeticKeys, installCosmeticShake } from './systems/cosmeticText';
 import { loadCardScenes } from './game/cardScenes';
+import { loadAllScenes } from './game/sceneLoad';
 
 /** The balance sim (?sim) always draws with Phaser's canvas renderer. With AUTO a sim page got WebGL only while the
  *  browser would give it a context: with two worker tabs and a fresh page every run, contexts ran out part way
@@ -30,9 +31,10 @@ installCosmeticKeys();
 installCosmeticShake();
 
 // Dev-only: the art prebuild's page (scripts/prebuild/run.mjs) runs the painters on a game of its own (the topping
-// cards' scenes and the run's scene, chunks of their own, loaded first: everything a page of the game loads)
+// cards' scenes, the run's scene and every backdrop's scene, chunks of their own, loaded first: everything a page of
+// the game loads)
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('prebuild'))
-  void Promise.all([import('./devPrebuild'), import('./content/cards'), import('./scenes/GameScene')])
+  void Promise.all([import('./devPrebuild'), import('./content/cards'), import('./scenes/GameScene'), loadAllScenes()])
     .then(([m]) => m.runPrebuild())
     // (a module that throws as it loads: the runner fails at once instead of waiting for the page)
     .catch((e: unknown) => Object.assign(window, { __prebuild: { state: 'error', step: 'loading', error: String((e as Error)?.stack ?? e) } }));
@@ -69,10 +71,10 @@ function startGame(): void {
 
   setGame(game);
 
-  // Development-only helpers for debugging and automated visual review (once the topping cards' scenes and the run's
-  // scene are in: dev pages show cards and start runs straight away; a build loads them behind the splash,
-  // src/scenes/BootScene.ts)
+  // Development-only helpers for debugging and automated visual review (once the topping cards' scenes, the run's
+  // scene and every backdrop's scene are in: dev pages show cards, start runs and jump to any stage straight away; a
+  // build loads them behind the splash and an act at a time, src/scenes/BootScene.ts, src/game/sceneLoad.ts)
   if (import.meta.env.DEV) {
-    void Promise.all([import('./dev'), loadCardScenes(), loadGameScene(game)]).then(([m]) => m.installDevTools(game));
+    void Promise.all([import('./dev'), loadCardScenes(), loadGameScene(game), loadAllScenes()]).then(([m]) => m.installDevTools(game));
   }
 }

@@ -24,7 +24,8 @@ export const LIP = 206;
 
 /**
  * A room of the shop's world as the backdrop: the screen box `crop` of the place's still, out of focus, over the whole
- * card (a little past it, for the tilt), dimmed and warmed by `tint` (a multiply) so the lit subject reads on it.
+ * card (a little past it, for the tilt), dimmed and warmed by `tint` (a multiply) so the lit subject reads on it. The
+ * card's file imports the place's scene (import './scene-<file>'): the backdrops' scenes load an act at a time.
  */
 export function room(ctx: Ctx, place: BackdropId, crop: Box, tint = '#5a3a46', blur = 2.4): void {
   kitCrop(ctx, kitSpec(place), crop, { x: -24, y: -24, w: W + 48, h: H + 48 }, { blur });

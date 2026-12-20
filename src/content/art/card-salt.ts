@@ -12,6 +12,8 @@ import { LIGHT } from '../../art/style/kit';
 import { type Ctx, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { crystal, footIn, jolt, patch, pizzaOnTable, pour, sweatDrop } from './cardBits';
+// (the beach's scene, whose corner the card paints: the backdrops' scenes load an act at a time, src/game/sceneLoad.ts)
+import './scene-beach';
 
 /** Where things are (card units: the window is 720 × 200). */
 const FOOT = { x: 322, y: 190, w: 128 };

@@ -1,6 +1,7 @@
 // Procedural 1920x1080 scene backdrops (wall + table) for every location and boss arena.
 // Everything is painted with Canvas 2D in the same bold cartoon style as the feet and pizzas.
 
+import { BACKDROP_NAMES, type BackdropName } from './backdropNames';
 import { legacySceneDef, onSceneRegistered, sceneDef } from './registry';
 import { type Ctx, blob, ellipse, hashStr, makeCanvas, mix, rgba, rng, roundRect, shade } from './util';
 
@@ -4961,15 +4962,26 @@ const REDRAWN = new Set<BackdropId>(['trattoria', 'beach', 'space',
 
 // redrawn scenes keep their old info for the before/after page (their old glows and particles with their old art)
 const LEGACY_INFO: Partial<Record<BackdropId, BackdropInfo>> = {};
+for (const id of REDRAWN) {
+  const old = (BACKDROPS as Partial<Record<BackdropId, BackdropInfo>>)[id];
+  if (old) LEGACY_INFO[id] = old;
+}
 export const legacyInfo = (id: BackdropId): BackdropInfo | undefined => {
   const old = legacySceneDef(id);
   return old ? { ...old.info, id } : LEGACY_INFO[id];
 };
 
-// registered scenes replace their placeholder info as soon as they load
+// Every backdrop has its name and subtitle from boot (src/art/backdropNames.ts: the Pizzapedia, the peels, the HUD),
+// though only the Trattoria's scene comes with it: the rest load an act at a time (src/game/sceneLoad.ts). The rest
+// of an entry (its glows, light and particles) is only read where the backdrop shows, and its scene is in by then.
+const NOT_IN: Omit<BackdropInfo, 'id' | 'name' | 'subtitle'> = { ambient: [], glows: [], light: '#ffffff', tableTint: '#ffffff' };
+for (const [id, nm] of Object.entries(BACKDROP_NAMES) as [BackdropId, BackdropName][]) {
+  const was = (BACKDROPS as Partial<Record<BackdropId, BackdropInfo>>)[id];
+  (BACKDROPS as Record<BackdropId, BackdropInfo>)[id] = { ...(was ?? NOT_IN), id, name: nm.name, subtitle: nm.subtitle };
+}
+
+// registered scenes replace that info as soon as they load
 onSceneRegistered((id, def) => {
-  const prev = (BACKDROPS as Partial<Record<BackdropId, BackdropInfo>>)[id];
-  if (prev && REDRAWN.has(id) && !LEGACY_INFO[id]) LEGACY_INFO[id] = prev;
   (BACKDROPS as Record<BackdropId, BackdropInfo>)[id] = { ...def.info, id };
 });
 

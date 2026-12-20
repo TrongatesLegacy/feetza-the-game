@@ -43,6 +43,18 @@ export function setNemesisPeel(id: string): void {
   run.peel = id;
 }
 
+/** fn's answer as a run with this ability peel meets the journey (the menu reads a saved run's stages before its run
+ *  starts). */
+export function asRunPeel<T>(id: string, fn: () => T): T {
+  const was = run.peel;
+  run.peel = id;
+  try {
+    return fn();
+  } finally {
+    run.peel = was;
+  }
+}
+
 /** The nemesis the run's peel brings, if any. */
 export function activeNemesis(): Nemesis | null {
   return run.peel ? (NEMESES.find((n) => n.peels.includes(run.peel)) ?? null) : null;

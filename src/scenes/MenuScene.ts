@@ -21,7 +21,9 @@ import { SETUP_DEFS, Setup } from '../effects';
 import { ui } from '../ui/ui';
 import { randomLineup } from '../core/shop';
 import { lokiPeek } from '../game/lokiSecret';
-import { lookPeel } from '../game/peels';
+import { abilityPeel, lookPeel } from '../game/peels';
+import { asRunPeel } from '../game/nemesis';
+import { loadScenes, waveScenes } from '../game/sceneLoad';
 import { preloadSmack } from '../game/smacks';
 import { Trait } from '../effects/trait';
 import { typeHas } from '../data/footTraits';
@@ -155,10 +157,15 @@ export class MenuScene extends Phaser.Scene {
             this.cameras.main.fadeOut(400, 18, 10, 6);
             // the saved wave's backdrop from its pre-built pack, while the screen fades (a few seconds at most). Not past
             // the journey's first time through (Endless+ deals its places from the run's own seed, set when it resumes)
-            const bd = loopOf(snapshot.wave) === 0 ? preparePacked(this, backdropFor(snapshot.wave), 5000) : Promise.resolve();
+            const first = loopOf(snapshot.wave) === 0;
+            const bd = first ? preparePacked(this, asRunPeel(abilityPeel(snapshot.peel).id, () => backdropFor(snapshot.wave)), 5000) : Promise.resolve();
+            // its scenes' code (loading since the splash: src/game/sceneLoad.ts), asked for again once if it failed (if it
+            // never comes, the run's backdrop shows when it does)
+            const ids = first ? asRunPeel(abilityPeel(snapshot.peel).id, () => waveScenes(snapshot.wave)) : [];
+            const code = loadScenes(ids).then((ok) => ok || loadScenes(ids));
             // (and the run's props, its code and the topping cards' code, loading since the splash: in by now, unless the
             // line is slow)
-            this.cameras.main.once('camerafadeoutcomplete', () => void this.intoRun([bd, propSpritesReady()], () => this.scene.start('Game', { snapshot })));
+            this.cameras.main.once('camerafadeoutcomplete', () => void this.intoRun([bd, code, propSpritesReady()], () => this.scene.start('Game', { snapshot })));
           }
         : null,
       pizzeria: () => {

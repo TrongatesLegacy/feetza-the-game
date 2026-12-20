@@ -17,8 +17,8 @@ export { hasPeel, killsNeeded, MASTER_WAVE, PIZZA_WAVES, titleCase, type PeelGro
 import type { LocationId } from '../art/backdrops';
 import { ankleOf, drawPeelSkin, handleFrom, headFrom, primeAnkle, PEEL_H, PEEL_W, type CraftKind, type FootAnkle, type PeelLook, type PeelPattern, type PeelShape } from '../art/peelArt';
 import { paintCraftHead } from '../art/peelCraftArt';
-import { hasPlaceWindow, placeBaseAsync } from '../art/peelPlace';
-import { actPrepAsync, medalHooks } from '../art/peelMedal';
+import { hasPlaceWindow, placeBaseAsync, placeWindowIn } from '../art/peelPlace';
+import { actInfo, actPrepAsync, medalHooks } from '../art/peelMedal';
 import { EVENT_SCENES } from '../art/peelEventDefs';
 import { hashStr, makeCanvas, mix, shade } from '../art/util';
 import { FOOT_FRAME, styledCanvas } from '../art/feetArt';
@@ -577,17 +577,33 @@ export function peelCanvas(id: string): HTMLCanvasElement {
  * follows the feet's art), so editing how any peel is drawn draws its thumbnails again. */
 const thumbKey = (id: string, h: number) => `thumb:${PEEL_VERSION}:${id}@${h}`;
 
-/** A small data URL for menus, cached (and saved to the art cache, so the next visit only decodes it). */
+/** The places whose windows a peel's look shows: a place peel's own, an act peel's medallion's (their code loads with
+ *  their scenes: src/game/sceneLoad.ts). */
+export function peelPlaces(id: string): LocationId[] {
+  const d = PEEL_BY_ID[id];
+  if (d?.group === 'place') return hasPlaceWindow(id.slice(6)) ? [id.slice(6) as LocationId] : [];
+  if (d?.group === 'act') return (actInfo(Number(id.slice(4)))?.places ?? []).filter(hasPlaceWindow);
+  return [];
+}
+
+/** A small data URL for menus, cached (and saved to the art cache, so the next visit only decodes it). One drawn
+ *  before its places' windows are in (they load with their scenes) is drawn without them, and isn't kept: the
+ *  windows are asked for, and the next call draws it whole. */
 export function peelThumbURL(id: string, h = 180): string {
   const k = `${id}@${h}`;
   let url = thumbCache.get(k);
   if (!url) {
+    const whole = peelPlaces(id).every(placeWindowIn);
     const big = peelCanvas(id);
     const w = Math.round((PEEL_W * h) / PEEL_H);
     const [c, ctx] = makeCanvas(w, h);
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(big, 0, 0, w, h);
     url = c.toDataURL('image/png');
+    if (!whole) {
+      void placePeelReady(id);
+      return url;
+    }
     thumbCache.set(k, url);
     writeArt(thumbKey(id, h), [c], null, true);
   }
