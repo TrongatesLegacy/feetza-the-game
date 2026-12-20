@@ -1602,8 +1602,9 @@ function drips(ctx: Ctx, t: number): void {
 function signLive(ctx: Ctx, t: number, gold: number): void {
   const b = SIGN;
   const n = 16;
-  // (a whole number of fours a loop, about six steps a second: the chase comes round where it started)
-  const step = Math.floor(t * (56 / LOOP));
+  // (a whole number of fours a loop, about six steps a second: the chase comes round where it started; each step
+  // centred on its moment, so the loop point falls mid-step, not on a change)
+  const step = Math.floor(t * (56 / LOOP) + 0.5);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < n; i++) {
