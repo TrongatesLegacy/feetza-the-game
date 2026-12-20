@@ -40,7 +40,7 @@ import { wave1 } from './sceneBits';
 import type { Pt } from './scene-rink';
 import { type Summit, type View, NIGHT, massif, snowTile, topOf } from './scene-slopes';
 import { icicle } from './scene-yeti';
-import { RUNES } from './scenes-act8';
+import { RUNES } from '../sceneLayout';
 
 // ——— layout ———
 

@@ -49,7 +49,7 @@ import { Loop, Parts, Rate, Spring, Swing, sheet } from '../../game/sceneAnim';
 import { type KitLive, calm, flicker, lerp, registerKitScene, waveK, wander } from '../../game/sceneLive';
 import { fireFrame, smokeFrame } from './sceneBits';
 import { PT, pteroFrame } from './scene-valley';
-import { FIN } from './scenes-act10';
+import { FIN, FP_LAYOUT, ridge } from '../sceneLayout';
 
 type Pt = [number, number];
 type Box = { x: number; y: number; w: number; h: number };
@@ -66,7 +66,7 @@ const WALL = { x1: W + 14, top: 404, face: 440, foot: 752 };
 /** The oven. */
 const HIVE = FIN.hive;
 /** The top of the oven's stone platform: the hearth, the oven floor at the mouth. */
-const PLAT = 742;
+const PLAT = FP_LAYOUT.PLAT;
 const DOME_H = 352;
 const DOME_R = 212;
 const CROWN = PLAT - DOME_H;
@@ -78,7 +78,7 @@ const domeHalf = (y: number) => {
 /** Hand-built: the daub bulges a little here and there. */
 const wob = (y: number, s: number) => Math.sin(y * 0.045 + s * 2) * 2.6 + Math.sin(y * 0.11 + s) * 1.3;
 /** The mouth: a round arch on short jambs, down to the sill. */
-const MOUTH = { x: HIVE.x, half: 90, spring: 666, rise: 74 };
+const MOUTH = FP_LAYOUT.MOUTH;
 /** The smoke hole's collar at the crown. */
 const HOLE = { x: HIVE.x - 4, y: CROWN - 8, rx: 24, ry: 7 };
 /** The fire inside (its base at the back of the floor). */
@@ -151,23 +151,6 @@ function smoothLine(c: Ctx, pts: Pt[]): void {
   }
   const l = pts[pts.length - 1];
   c.lineTo(l[0], l[1]);
-}
-/** A ridge line through control points, broken up with small-scale noise. */
-function ridge(ctrl: Pt[], seed: number, amp: number, step = 8): Pt[] {
-  const rr = rng(seed);
-  const out: Pt[] = [];
-  for (let i = 0; i < ctrl.length - 1; i++) {
-    const [ax, ay] = ctrl[i];
-    const [bx, by] = ctrl[i + 1];
-    const n = Math.max(1, Math.round(Math.abs(bx - ax) / step));
-    for (let k = 0; k < n; k++) {
-      const t = k / n;
-      const e = (1 - Math.cos(t * Math.PI)) / 2;
-      out.push([ax + (bx - ax) * t, ay + (by - ay) * e + (rr() - 0.5) * amp + Math.sin((ax + (bx - ax) * t) * 0.05 + seed) * amp * 0.6]);
-    }
-  }
-  out.push(ctrl[ctrl.length - 1]);
-  return out;
 }
 /** A leaf from (x, y) along ang: ovate, its half that faces the sky lit. */
 function leaf(ctx: Ctx, x: number, y: number, len: number, wid: number, ang: number, col: string, lit: string, litA = 0.6): void {
@@ -414,7 +397,7 @@ function volcano(ctx: Ctx, r: R): void {
   strokePath(ctx, p, rgba('#14102a', 0.5), 1.2);
 }
 
-const FAR_RANGE: Pt[] = ridge([[560, 312], [640, 314], [720, 306], [800, 284], [880, 268], [950, 276], [1020, 252], [1090, 238], [1140, 254], [1200, 230], [1270, 214], [1330, 234], [1400, 222], [1470, 246], [1540, 226], [1620, 240], [1700, 224], [1780, 242], [1860, 232], [1960, 250]], 81, 5);
+const FAR_RANGE: Pt[] = FP_LAYOUT.FAR_RANGE;
 const NEAR_HILLS: Pt[] = ridge([[-40, 318], [80, 306], [200, 312], [320, 304], [420, 310], [520, 316], [600, 320], [700, 321], [780, 314], [860, 302], [960, 296], [1060, 304], [1160, 290], [1260, 298], [1360, 286], [1460, 296], [1560, 288], [1680, 296], [1800, 282], [1960, 292]], 83, 3, 6);
 
 function range(ctx: Ctx, r: R): void {

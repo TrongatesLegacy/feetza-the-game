@@ -40,7 +40,7 @@
 // view's.
 
 import { NOM_MOUTH } from '../../content/art/comics';
-import { VL } from '../../content/art/scenes-comics';
+import { VL } from '../../content/sceneLayout';
 import { HOVER_Y, W } from '../../config';
 import type { ClockTween } from '../clock';
 import type { FootState } from '../foot';

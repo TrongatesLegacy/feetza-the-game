@@ -53,7 +53,7 @@ import { crand } from '../../systems/cosmeticRandom';
 import { calm, registerKitScene, wander } from '../../game/sceneLive';
 import { Parts, Spring, sheet } from '../../game/sceneAnim';
 import { BLOCK, INK, P2, smooth } from './scene-metropizza';
-import { VL } from './scenes-comics';
+import { VL } from '../sceneLayout';
 
 // ——— layout ———
 

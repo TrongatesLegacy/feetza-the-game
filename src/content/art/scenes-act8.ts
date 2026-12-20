@@ -57,6 +57,7 @@ import {
   yAt,
   zFront,
 } from '../../art/sceneKit';
+import { RUNES } from '../sceneLayout';
 
 const g = (x: number, y: number, r: number, color: string, flicker: number): GlowSpot => ({ x, y, r, color, flicker });
 
@@ -66,19 +67,7 @@ const FRONT = 1040;
 // ---------------------------------------------------------------------------------------------
 // Shared Norse kit: runes, ice, clouds, flames
 
-/** A few Elder Futhark runes as strokes in a 0..1 box (shared with the redrawn Act 8 scenes: scene-jotunheim.ts). */
-export const RUNES: number[][][] = [
-  [[0.3, 0, 0.3, 1], [0.3, 0.15, 0.8, 0], [0.3, 0.42, 0.8, 0.25]], // fehu
-  [[0.2, 1, 0.2, 0], [0.2, 0, 0.8, 0.3], [0.8, 0.3, 0.8, 1]], // uruz
-  [[0.3, 0, 0.3, 1], [0.3, 0.25, 0.75, 0.5], [0.75, 0.5, 0.3, 0.75]], // thurisaz
-  [[0.3, 0, 0.3, 1], [0.3, 0, 0.75, 0.25], [0.75, 0.25, 0.3, 0.5], [0.3, 0.5, 0.75, 1]], // raido
-  [[0.5, 0, 0.5, 1], [0.5, 0.42, 0.1, 0], [0.5, 0.42, 0.9, 0]], // algiz
-  [[0.5, 0, 0.5, 1], [0.5, 0, 0.12, 0.35], [0.5, 0, 0.88, 0.35]], // tiwaz
-  [[0.7, 0, 0.3, 0.4], [0.3, 0.4, 0.7, 0.6], [0.7, 0.6, 0.3, 1]], // sowilo
-  [[0.1, 0, 0.1, 1], [0.9, 0, 0.9, 1], [0.1, 0, 0.9, 1], [0.9, 0, 0.1, 1]], // dagaz
-  [[0.5, 0, 0.85, 0.38], [0.85, 0.38, 0.5, 0.72], [0.5, 0.72, 0.15, 0.38], [0.15, 0.38, 0.5, 0], [0.5, 0.72, 0.15, 1], [0.5, 0.72, 0.85, 1]], // othala
-  [[0.25, 0, 0.25, 1], [0.75, 0, 0.75, 1], [0.25, 0.1, 0.75, 0.45], [0.75, 0.1, 0.25, 0.45]], // mannaz
-];
+export { RUNES };
 
 /** A carved rune: a dark cut, then a glowing inlay. */
 function rune(ctx: Ctx, k: number, x: number, y: number, s: number, col: string, a: number): void {

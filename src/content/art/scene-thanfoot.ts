@@ -44,28 +44,11 @@ import { crand } from '../../systems/cosmeticRandom';
 import { calm, registerKitScene, wander } from '../../game/sceneLive';
 import { Loop, Parts, Rate, sheet } from '../../game/sceneAnim';
 import { BLOCK, INK, P2, comicCloud, smooth, starField } from './scene-metropizza';
+import { TF } from '../sceneLayout';
 
 // ——— layout (the act's still-mode nebula and falling stars use it too) ———
 
-export const TF = {
-  /** The throne-rock's far edge (space below it is hidden), the table's front edge. */
-  horizon: 604,
-  front: 1040,
-  /** The halved world: centre, radius, and the cut face's width as a share of the radius. */
-  world: { x: 1560, y: 236, r: 190, fx: 0.42 },
-  /** The nebula's heart (the act's still-mode glow sits on it). */
-  nebula: { x: 470, y: 300 },
-  /** Where falling stars run in the clear sky (the act's still mode, and this scene's own comets). */
-  starLane: { x0: 300, x1: 640, y0: 30, y1: 90, dx: 300, dy: 170 },
-  throne: { x: 960 },
-  braziers: [
-    { x: 560, foot: 714, bowl: 516 },
-    { x: 1360, foot: 714, bowl: 516 },
-  ],
-  obelisk: { x: 214, foot: 702 },
-  pillar: { x: 1722, foot: 700, top: 440 },
-  table: { casket: { x: 150, y: 812 }, box: { x: 1790, y: 812 } },
-};
+export { TF };
 
 const STONE = '#34335f';
 const STONE_LIT = '#7472b0';

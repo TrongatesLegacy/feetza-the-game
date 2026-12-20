@@ -10,7 +10,7 @@ import Phaser from 'phaser';
 import type { BackdropId, LocationId } from '../art/backdrops';
 import { BACKDROPS } from '../art/backdrops';
 import { makeCanvas, rgba } from '../art/util';
-import { FIN } from '../content/art/scenes-act10';
+import { FIN } from '../content/sceneLayout';
 import { STAGES } from '../data/stages';
 import { save } from '../systems/save';
 import { audio, bossSfx } from '../systems/audio';

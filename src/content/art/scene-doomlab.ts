@@ -46,47 +46,11 @@ import { crand } from '../../systems/cosmeticRandom';
 import { calm, registerKitScene, waveK, wander } from '../../game/sceneLive';
 import { Loop, Parts, Spring, sheet } from '../../game/sceneAnim';
 import { BLOCK, INK, P2, smooth } from './scene-metropizza';
+import { DL } from '../sceneLayout';
 
 // ——— layout (the act's still-mode bubbles, arcs and beacons use it too) ———
 
-export const DL = {
-  /** The ceiling's underside, the wall's foot on the deck, the console lip's top, the bench's front edge. */
-  ceil: 92,
-  floor: 612,
-  lip: 694,
-  front: 1040,
-  vault: { x: 960, y: 318, r: 192, hous: 232 },
-  /** The vault's electrode horns (the coils' arcs strike them). */
-  horns: [
-    { x: 706, y: 402 },
-    { x: 1214, y: 402 },
-  ],
-  /** The coils: the toroid's centre, its radii; the drum's foot on the deck. */
-  coils: [
-    { x: 506, y: 404 },
-    { x: 1414, y: 404 },
-  ],
-  toroid: { rx: 64, ry: 22 },
-  coilFoot: 652,
-  /** The vats: centre x; the glass from top to bottom; the plinth's foot. */
-  vats: [
-    { x: 262, col: '#48f08c', deep: '#0c5a3a', name: 'green' },
-    { x: 1658, col: '#f04ad2', deep: '#5a0c58', name: 'magenta' },
-  ],
-  vat: { rx: 80, top: 262, bottom: 584, cap: 222, foot: 664 },
-  beacons: [
-    { x: 118, y: 200 },
-    { x: 1802, y: 200 },
-  ],
-  monitors: [
-    { x: 676, y: 214 },
-    { x: 1244, y: 214 },
-  ],
-  pilasters: [404, 1516],
-  ladder: { x: 410, foot: 656, top: 440 },
-  knife: { x: 1516, y: 470 },
-  table: { rack: { x: 168, y: 812 }, plan: { x: 1736, y: 816 } },
-};
+export { DL };
 
 const STEEL = '#3e4a74';
 const STEEL_LIT = '#8496c0';

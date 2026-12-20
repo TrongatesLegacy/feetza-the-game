@@ -47,6 +47,7 @@ import {
   vgrad,
   vignette,
 } from '../../art/sceneKit';
+import { VL } from '../sceneLayout';
 
 const g = (x: number, y: number, r: number, color: string, flicker: number): GlowSpot => ({ x, y, r, color, flicker });
 
@@ -251,11 +252,7 @@ function drawBunker(ctx: Ctx, r: R): void {
 // =============================================================================================
 // The Symbiote Lab (Venomnom)
 
-export const VL = {
-  emitters: [{ x: 250, y: 300 }, { x: 1670, y: 300 }],
-  tank: { x: 960, y: 420 },
-  front: 1040,
-};
+export { VL };
 
 function drawSymbioteLab(ctx: Ctx, r: R): void {
   vgrad(ctx, 0, 0, W, TY, [

@@ -46,21 +46,11 @@ import {
   yAt,
   zFront,
 } from '../../art/sceneKit';
+import { FIN } from '../sceneLayout';
 
 const g = (x: number, y: number, r: number, color: string, flicker: number): GlowSpot => ({ x, y, r, color, flicker });
 
-/** Layout shared with the runtime layers (src/game/finale.ts). */
-export const FIN = {
-  /** The oven mouth in the Oven Between Worlds: the portal the memories pour out of. */
-  portal: { x: VX, y: 420, rx: 330, ry: 300 },
-  /** The First Pizzeria's back wall, where the player's peels hang (pegs in rows). */
-  wall: { x0: 230, x1: 1400, y0: 450, y1: 740 },
-  /** The beehive oven at the First Pizzeria (its mouth glows), in front of the wall's right end. */
-  hive: { x: 1665, y: 570, r: 210 },
-  /** Where the sun comes up over the First Pizzeria's horizon (its dawn glow is shaped round it). */
-  sun: { x: 640, y: 318 },
-  front: 1036,
-};
+export { FIN };
 
 // ---------------------------------------------------------------------------------------------
 // Shared bits

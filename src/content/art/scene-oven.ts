@@ -43,7 +43,7 @@ import { crand } from '../../systems/cosmeticRandom';
 import { save } from '../../systems/save';
 import { Loop, Spring, sheet } from '../../game/sceneAnim';
 import { type KitLive, calm, flicker, lerp, registerKitScene, waveK, wander } from '../../game/sceneLive';
-import { FIN } from './scenes-act10';
+import { FIN } from '../sceneLayout';
 
 type Pt = [number, number];
 type Box = { x: number; y: number; w: number; h: number };

@@ -26,7 +26,7 @@ import Phaser from 'phaser';
 import { BACKDROPS, type BackdropId, type LocationId } from '../art/backdrops';
 import { sun as paintSun } from '../art/scene/sky';
 import { makeCanvas } from '../art/util';
-import { FP } from '../content/art/scene-firstpizzeria';
+import { FP_LAYOUT as FP } from '../content/sceneLayout';
 import { FEET, FOOT_BY_ID, type FootType } from '../data/feet';
 import { ACTS, actOf } from '../data/stages';
 import { audio } from '../systems/audio';

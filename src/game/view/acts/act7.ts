@@ -33,8 +33,7 @@ import type { ActFx } from '../../contentFx';
 import type { Foot } from '../../Foot';
 import { nemesisOf } from '../../nemesis';
 import { bossFor, locationFor, miniFor, waveInStage, isBossWave, isMiniWave } from '../../Run';
-import { DL } from '../../../content/art/scene-doomlab';
-import { TF } from '../../../content/art/scene-thanfoot';
+import { DL, TF } from '../../../content/sceneLayout';
 import { crand } from '../../../systems/cosmeticRandom';
 import { choreo } from '../bosses/index';
 
