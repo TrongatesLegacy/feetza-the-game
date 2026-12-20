@@ -4,7 +4,10 @@
 //
 //   boot   a production build (--dist DIR, built with packs: npx vite build --outDir DIR) served as static files:
 //          page load → the title's splash on screen, the bytes fetched by then (all, and the packs' share), and the
-//          main thread's long tasks. --net 20 caps the line at 20 Mbit/s with 40 ms of latency (0: no cap).
+//          main thread's long tasks. --net 20 caps the line at 20 Mbit/s with 40 ms of latency (0: no cap). Then
+//          the splash is tapped at once and it waits for the menu to be fully in: nothing fetched for 3 s (the
+//          props, the menu music, the lazy code and the stage-1 art the warmer reads behind it): menuMs and menuMb
+//          (all bytes until then, the splash's included), with --noMenu to skip it.
 //   stage  the dev server (?dev): a run started at --wave (6: stage 2's first wave) → the live textures it warms
 //          (src/game/liveKit.ts) all made (nothing queued for a second), and the long tasks meanwhile: the paint a
 //          stage start costs, with liveKit's own count of feet painted or read from the packs and their main-thread
@@ -67,10 +70,18 @@ async function boot() {
     try {
       const tab = await browser.open();
       const bytes = { all: 0, packs: 0, audio: 0, js: 0, n: 0, list: [] };
+      // (every byte until the menu is fully in, and when the last came)
+      const menu = { mb: 0, last: 0, open: new Set(), t0: Date.now() };
       const urls = new Map();
       const prev = tab.ws.onmessage;
       tab.ws.onmessage = (m) => {
         const d = JSON.parse(m.data);
+        if (d.method === 'Network.requestWillBeSent') menu.open.add(d.params.requestId);
+        if (d.method === 'Network.loadingFinished' || d.method === 'Network.loadingFailed') {
+          menu.open.delete(d.params.requestId);
+          menu.last = Date.now();
+          if (d.method === 'Network.loadingFinished') menu.mb += d.params.encodedDataLength;
+        }
         if (d.method === 'Network.responseReceived') urls.set(d.params.requestId, d.params.response.url);
         if (d.method === 'Network.loadingFinished' && !tab.splashAt) {
           bytes.all += d.params.encodedDataLength;
@@ -97,7 +108,16 @@ async function boot() {
       tab.splashAt = true;
       for (const [n, u] of bytes.list.sort((a, b) => b[0] - a[0]).slice(0, 30)) console.log(`    ${(n / 1048576).toFixed(2)} MB  ${u}`);
       const mb = (n) => +(n / 1048576).toFixed(2);
-      out.push({ ...r, mb: mb(bytes.all), packsMb: mb(bytes.packs), jsMb: mb(bytes.js), audioMb: mb(bytes.audio), requests: bytes.n });
+      const full = {};
+      if (!argv.includes('--noMenu')) {
+        // (the splash tapped at once, as a player in a hurry would: the menu's art and what loads behind it)
+        const at = await tab.eval(`document.querySelector('.screen')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); return Date.now()`);
+        menu.last = Math.max(menu.last, at);
+        for (let k = 0; k < 600 && (menu.open.size || Date.now() - menu.last < 3000); k++) await sleep(100);
+        full.menuMs = Math.round(r.splash + (menu.last - at));
+        full.menuMb = mb(menu.mb);
+      }
+      out.push({ ...r, mb: mb(bytes.all), packsMb: mb(bytes.packs), jsMb: mb(bytes.js), audioMb: mb(bytes.audio), requests: bytes.n, ...full });
       console.log(`  run ${i + 1}: ${JSON.stringify(out.at(-1))}`);
     } finally {
       await browser.close();
