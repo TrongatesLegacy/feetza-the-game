@@ -30,6 +30,10 @@ export const liveAll = (...fx: LiveFx[]): LiveFx => ({
  *  of times in it (at least once), so every sine a card's motion is built from is back where it started at L, and the
  *  loop is seamless. Beats (a lunge, a breath) take periods that divide L. */
 export const loopRate = (L: number, rate: number): number => (2 * Math.PI * Math.max(1, Math.round((rate * L) / (2 * Math.PI)))) / L;
+/** `x` times a second (Hz, not rad/s: loopRate's rate is already in rad/s, so never multiply it by TAU again), moved to
+ *  the nearest that comes round a whole number of times in a loop of `L` s (at least once): a phase `(t * loopTurns(L, x)
+ *  + ph) % 1` or a count `Math.floor(t * loopTurns(L, x))` is whole at L; times TAU it's a sine's rate. */
+export const loopTurns = (L: number, x: number): number => Math.max(1, Math.round(x * L)) / L;
 
 export interface TwinkleOpts {
   /** Where they pop: an ellipse round (x, y). */

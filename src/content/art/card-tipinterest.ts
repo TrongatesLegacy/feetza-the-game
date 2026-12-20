@@ -11,7 +11,7 @@
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
-import { loopRate } from '../../art/scene/cardLive';
+import { loopTurns } from '../../art/scene/cardLive';
 import { type R, bounce, glowFast, groundShadow, lightPool, rim, solid, within } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
 import { cloud, horizonGlow, skyFill, sun } from '../../art/scene/sky';
@@ -26,7 +26,10 @@ const W = 560;
 const H = 300;
 const LOOP = 6;
 const TAU = Math.PI * 2;
-const w = (rate: number) => loopRate(LOOP, rate);
+/** `x` times a second, moved to a whole number of times a loop: `per`, in turns a second (a phase that's whole at LOOP);
+ *  `hz`, in rad/s (a sine's rate, back where it started at LOOP). */
+const per = (x: number) => loopTurns(LOOP, x);
+const hz = (x: number) => per(x) * TAU;
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (x: number) => x * x * (3 - 2 * x);
@@ -374,7 +377,7 @@ function vane(ctx: Ctx, t: number): void {
   ctx.stroke();
   ctx.save();
   ctx.translate(x, y - 18);
-  ctx.scale(Math.cos(Math.sin(t * w(1 / 3) * TAU) * 0.5), 1);
+  ctx.scale(Math.cos(Math.sin(t * hz(1)) * 0.5), 1);
   ctx.fillStyle = '#2a2a2e';
   ctx.beginPath();
   // the arrow and the rooster on it
@@ -1036,9 +1039,9 @@ interface GoosePose {
 
 function goosePose(t: number): GoosePose {
   // at rest: a slow look about, a bob
-  const look = Math.sin(t * w(1 / 6) * TAU);
+  const look = Math.sin(t * hz(1));
   let hx = -14 + look * 4;
-  let hy = -90 + Math.sin(t * w(1 / 2) * TAU) * 2;
+  let hy = -90 + Math.sin(t * hz(1)) * 2;
   let ha = look * 0.08;
   let rise = 0;
   let sy = 1;
@@ -1233,7 +1236,7 @@ function goose(ctx: Ctx, P: Parts, t: number): { hx: number; hy: number } {
 
 /** The boot: swaying, leaning in to see; it hops twice at the gold. */
 function boot(ctx: Ctx, P: Parts, t: number): void {
-  const sway = Math.sin(t * w(1 / 3) * TAU) * 0.03;
+  const sway = Math.sin(t * hz(1)) * 0.03;
   const lean = 0.05 + 0.1 * bump(t, POP - 0.4, 5.5);
   const flinch = bump(t, 0.7, 1.0) * 0.06 + bump(t, 1.15, 1.45) * 0.05;
   const h1 = bump(t, 3.3, 3.62);
@@ -1271,7 +1274,7 @@ function goslings(ctx: Ctx, P: Parts, t: number): void {
     [462, 274, 0, 1.25],
     [502, 254, 0.45, 1.05],
   ] as const) {
-    const k = (t * w(1 / 1.5) + ph) % 1;
+    const k = (t * per(1) + ph) % 1;
     const peck = bump(k, 0.55, 0.8);
     const hopk = bump(k, 0.05, 0.25);
     ctx.save();
@@ -1388,7 +1391,7 @@ function feather(ctx: Ctx, t: number): void {
 
 /** The air: the mist breathing over the fields, birds crossing far off, glints on the puddles. */
 function air(ctx: Ctx, t: number): void {
-  const br = 0.5 + 0.5 * Math.sin(t * w(1 / 6) * TAU);
+  const br = 0.5 + 0.5 * Math.sin(t * hz(1));
   ctx.save();
   ctx.translate(0, HZ + 4);
   ctx.scale(1, 0.07);
@@ -1399,7 +1402,7 @@ function air(ctx: Ctx, t: number): void {
     const k = t / LOOP;
     const x = lerp(-20, W + 60, k) - i * 16;
     const y = 40 + i * 6 + Math.sin(k * 7 + i) * 4;
-    const f = Math.sin(t * w(4) * TAU + i * 2) * 3;
+    const f = Math.sin(t * hz(4) + i * 2) * 3;
     ctx.strokeStyle = rgba('#4a4a5a', 0.7);
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -1410,7 +1413,7 @@ function air(ctx: Ctx, t: number): void {
   }
   // glints on the puddles
   for (const [i, p] of PUDS.entries()) {
-    const k = (t * w(1 / 2) + hash(i + 1)) % 1;
+    const k = (t * per(1) + hash(i + 1)) % 1;
     const a = bump(k, 0, 0.3);
     if (a > 0) twinkle(ctx, sx(p.u - p.ru * 0.4, p.z), sy(-1, p.z) - 1, 6 * a, a * 0.8, 0);
   }
