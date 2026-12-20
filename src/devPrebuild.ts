@@ -11,8 +11,8 @@
 //   buckets), each foot in atlases of its own; the live textures of the feet that move in play (src/game/liveKit.ts:
 //   their body, toe band and parts' frames, glow and heat), in the same groups as the feet, a unit of their own; the
 //   pizzas in eight buckets, each pizza in atlases of its own; the Peel Locker's thumbnails, by Locker group, in
-//   chunks; the topping cards' art (src/game/cardArt.ts: each card's live pieces and shade) in four buckets, a pack of
-//   its own.
+//   chunks; the topping cards' art (src/game/cardArt.ts: each card's live pieces and shade) in sixteen buckets, each card in
+//   atlases of its own, a pack of its own.
 //
 // - ?prebuild=plan: lists the units, and who registers what (src/game/packTrace.ts);
 // - ?prebuild=unit: boots, says 'ready', and paints the unit the runner then hands it (window.__prebuildGo);
@@ -45,8 +45,9 @@ const SMALL = 1024;
 const FEET_BUCKETS = 4;
 const PIZZA_BUCKETS = 8;
 const THUMB_CHUNK = 32;
-/** The topping cards' buckets (by a hash of the id, as the pizzas). */
-const CARD_BUCKETS = 4;
+/** The topping cards' buckets (by a hash of the id, as the pizzas): sixteen, so a card's art changed stales (and the
+ * quick deploy leaves to the game to paint) about fifteen other cards, not sixty. */
+const CARD_BUCKETS = 16;
 
 export interface Unit {
   id: string;
@@ -466,10 +467,11 @@ async function unitPage(): Promise<void> {
       if (k) list.push({ ...it, key: k });
     }
     const base = name(`${u.kind === 'live' ? 'live-' : ''}${u.id.replace(/^[a-z]+:/, '').replace(/[^a-z0-9]+/gi, '-') || u.kind}`);
-    // each pizza and each foot in atlases of its own, and the title's sprites apart from the props: one read fetches
-    // only what it asked for (boot's three menu pizzas were six 1024² bucket atlases, ~2 MB; the title's sprites a
-    // seventh of them; the demo foot two atlases shared with nine other feet, 0.55 MB)
-    if (u.kind === 'pizzas' || u.kind === 'sprites' || u.kind === 'feet') for (const it of list) await packItems(out, `${base}-${it.key.replace(/[^a-z0-9]+/gi, '-')}`, [it], SMALL);
+    // each pizza, each foot and each topping card in atlases of its own, and the title's sprites apart from the
+    // props: one read fetches only what it asked for (boot's three menu pizzas were six 1024² bucket atlases, ~2 MB;
+    // the title's sprites a seventh of them; the demo foot two atlases shared with nine other feet, 0.55 MB; a Common
+    // card's scene and its shade two shared atlases, ~0.87 MB, where its own is ~0.1 MB)
+    if (u.kind === 'pizzas' || u.kind === 'sprites' || u.kind === 'feet' || u.kind === 'cards') for (const it of list) await packItems(out, `${base}-${it.key.replace(/[^a-z0-9]+/gi, '-')}`, [it], SMALL);
     // (the Locker's order, as the peels were painted)
     else await packItems(out, base, list, SMALL);
   }

@@ -314,8 +314,8 @@ if (mergeDirs) {
 
 /** A unit's cost when it's painted again, in ms: its last paint's page and cwebp time (build.json), else its paint
  * time, a page's load and cwebp's ~1.8 s a megapixel, else a guess by kind (a full run, locally, hardware GL, 3
- * pages at once: a topping cards unit's page ~160 s and 44 atlases, a backdrop's 9 s and 3…; only the ratios matter). */
-const KIND_MS = { bg: 13_000, feet: 23_000, live: 73_000, thumbs: 11_000, pizzas: 35_000, cards: 220_000, sprites: 50_000 };
+ * pages at once: a topping cards unit's page ~40 s and 16 atlases, a backdrop's 9 s and 3…; only the ratios matter). */
+const KIND_MS = { bg: 13_000, feet: 23_000, live: 73_000, thumbs: 11_000, pizzas: 35_000, cards: 55_000, sprites: 50_000 };
 function costOf(id) {
   const o = old?.units[id];
   if (o?.pageMs !== undefined) return o.pageMs + (o.encMs ?? 0);
