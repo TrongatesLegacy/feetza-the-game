@@ -43,7 +43,7 @@ import { HERO_SUBS } from '../content/heroPeels';
 import { PEEL_GRADE_ORDER, PEEL_ROLES, peelGrade, peelRole, type PeelGrade, type PeelRole } from '../game/peelRanks';
 import { dropdown } from './dropdown';
 import { cardScrimStyle, cartPop, redrawArt, rewatchArt, toppingArt, toppingHasArt, useDeviceTilt } from './cardArt';
-import { cardScenesIn, cardScenesReady } from '../game/cardScenes';
+import { cardScenesIn, cardScenesReady, loadCardScenes } from '../game/cardScenes';
 import { lazyImgs } from './lazyImg';
 import { rankBadge, rankChip, roleIcon } from './peelRank';
 import './gods.css';
@@ -2756,9 +2756,11 @@ class UI {
         // (opened before the cards' code came, straight after the splash on a slow line: a moment's wait rather than
         // every card's icon and then its art)
         body.replaceChildren(h('div', { class: 'hint' }, 'Laying out the toppings…'));
-        void cardScenesReady().then(() => {
+        void cardScenesReady().then((ok) => {
           cardsWaited = true;
           if (tab === 'toppings' && body.isConnected) render();
+          // (gave up waiting, or the load failed: the icons now, the art if the code still comes)
+          if (!ok) void loadCardScenes().then((now) => now && tab === 'toppings' && body.isConnected && render());
         });
       }
     };

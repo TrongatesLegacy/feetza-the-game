@@ -29,16 +29,17 @@ export function loadCardScenes(): Promise<boolean> {
  *  their icons until they come). */
 export function cardScenesReady(ms = 20_000): Promise<boolean> {
   if (isIn) return Promise.resolve(true);
+  let timer = 0;
   return Promise.race([
     loadCardScenes(),
-    new Promise<boolean>((r) =>
-      setTimeout(
+    new Promise<boolean>((r) => {
+      timer = window.setTimeout(
         // real-time: how long a screen waits for the cards' code before showing their icons (a UI timeout, not gameplay)
         () => r(false),
         ms,
-      ),
-    ),
-  ]);
+      );
+    }),
+  ]).finally(() => clearTimeout(timer));
 }
 
 /** Are the cards' scenes in? */

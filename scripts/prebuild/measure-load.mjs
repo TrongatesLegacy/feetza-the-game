@@ -7,7 +7,8 @@
 //          main thread's long tasks. --net 20 caps the line at 20 Mbit/s with 40 ms of latency (0: no cap). Then
 //          the splash is tapped at once and it waits for the menu to be fully in: nothing fetched for 3 s (the
 //          props, the menu music, the lazy code and the stage-1 art the warmer reads behind it): menuMs and menuMb
-//          (all bytes until then, the splash's included), with --noMenu to skip it.
+//          (all bytes until then, the splash's included), menuLt and menuLtMax (the long tasks after the splash: their
+//          sum and the longest), with --noMenu to skip it.
 //   stage  the dev server (?dev): a run started at --wave (6: stage 2's first wave) → the live textures it warms
 //          (src/game/liveKit.ts) all made (nothing queued for a second), and the long tasks meanwhile: the paint a
 //          stage start costs, with liveKit's own count of feet painted or read from the packs and their main-thread
@@ -116,6 +117,8 @@ async function boot() {
         for (let k = 0; k < 600 && (menu.open.size || Date.now() - menu.last < 3000); k++) await sleep(100);
         full.menuMs = Math.round(r.splash + (menu.last - at));
         full.menuMb = mb(menu.mb);
+        // (the main thread's long tasks from the splash until then: their sum and the longest, the hitches on the menu)
+        Object.assign(full, await tab.eval(`const lt = window.__lt.filter(([t]) => t > window.__splash); return { menuLt: Math.round(lt.reduce((n, [, d]) => n + d, 0)), menuLtMax: Math.round(Math.max(0, ...lt.map(([, d]) => d))) }`));
       }
       out.push({ ...r, mb: mb(bytes.all), packsMb: mb(bytes.packs), jsMb: mb(bytes.js), audioMb: mb(bytes.audio), requests: bytes.n, ...full });
       console.log(`  run ${i + 1}: ${JSON.stringify(out.at(-1))}`);
