@@ -9,12 +9,13 @@
 //   away; its own flourish plays round it (Total Eclipse: the dark and the corona; Pizzapocalypse: burning pizzas
 //   streaking down; Thunder Peel: a bolt striking the banner) and its own sound. About 1.4-1.9 s, by its size.
 // - Where: top centre, between the score and the tips, over the feet's legs (where they come in), never over the
-//   table, the HUD or a window; in a boss fight smaller, at the top right under the tips (clear of the boss's bar),
-//   quieter, with no dim or shake. Nothing here takes input: smacks go through it to the feet.
+//   table, the HUD or a window; in a boss fight smaller (62%), at the top right under the tips (clear of the boss's
+//   bar and its move's caption), quieter, with no dim or shake. Nothing here takes input: smacks go through it.
 // - Again soon: a Legendary's full moment comes back only after its `again` seconds (and every wave starts afresh);
 //   until then a proc plays the light repeat: a medallion of its card's art dips in at the top edge, its edges glow
 //   faintly and its sound plays quietly, at most every `light` seconds (else nothing).
-// - Several at once: one banner at a time; another Legendary's proc while one shows plays its light repeat, and one
+// - Several at once: one banner at a time; another Legendary's proc while one shows plays its light repeat (its
+//   medallion beside the banner; in a boss fight no medallion then, the boss's targets are under there), and one
 //   medallion at a time.
 // - Reduced motion: the banner and the medallion fade in and out where they rest (no drop, swing, shine, flourish
 //   or shake), the glow at half. Off under ?sim (the balance sim's page), and while a window is up or out of a wave.
@@ -88,6 +89,10 @@ const MD = 150;
 /** How long a full moment runs (ms), by size; the light repeat. */
 const LEN = { big: 1900, mid: 1600, small: 1400 } as const;
 const LIGHT_LEN = 700;
+/** A boss fight's banner, and the medallion's size (the boss fight's smaller). */
+const BOSS_K = 0.62;
+const MEDAL_K = 1.1;
+const MEDAL_BOSS_K = 0.85;
 
 /** Dev (F.legendMoments): moments off (to compare a wave's frame times with and without them), and what each banner
  *  took to make and each moment to start (ms). */
@@ -235,9 +240,10 @@ export class LegendMoments {
     const boss = this.h.bossFight();
     const calm = calmNow();
     const len = LEN[m.size];
-    const k = (m.size === 'big' ? 1.08 : 1) * (boss ? 0.7 : 1);
-    // where it rests: top centre; in a boss fight under the tips at the top right, clear of the boss's bar
-    const cx = boss ? W - 26 - (BW * k) / 2 : W / 2;
+    const k = boss ? BOSS_K : m.size === 'big' ? 1.08 : 1;
+    // where it rests: top centre; in a boss fight under the tips at the top right, clear of the boss's bar and its
+    // move's caption (fitted to the bar's width: src/ui/ui.ts fitBossMove)
+    const cx = boss ? W - 16 - (BW * k) / 2 : W / 2;
     const top = boss ? 124 : 4;
     const made: Phaser.GameObjects.GameObject[] = [];
     const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => (layer.add(o), made.push(o), o);
@@ -340,14 +346,16 @@ export class LegendMoments {
         break;
       }
       case 'bolt': {
-        // the bolt out of the top of the screen onto the banner, as it lands
-        sc.time.delayedCall(240, () => {
-          if (!sc.sys?.isActive()) return;
-          const x = bx + (this.n % 2 ? 1 : -1) * 150 * k;
-          this.h.fx.lightning(x + 40, -20, bx + (x > bx ? 90 : -90) * k, by - 40 * k);
-          const fl = add(sc.add.image(bx, by, 'glow').setTint(0xe8f8ff).setBlendMode(ADD).setScale(2.4 * k, 1.2 * k).setAlpha(0.8));
-          sc.tweens.add({ targets: fl, alpha: 0, duration: 260, ease: 'Quad.Out' });
-        });
+        // the bolt out of the top of the screen onto the banner as it lands, and again on its other side
+        for (const [at, side] of [[240, 1], [430, -1]] as const) {
+          sc.time.delayedCall(at, () => {
+            if (!sc.sys?.isActive()) return;
+            const s = side * (this.n % 2 ? 1 : -1);
+            this.h.fx.lightning(bx + s * 190 * k, -20, bx + s * 90 * k, by - 40 * k);
+            const fl = add(sc.add.image(bx, by, 'glow').setTint(0xe8f8ff).setBlendMode(ADD).setScale(2.4 * k, 1.2 * k).setAlpha(0.8));
+            sc.tweens.add({ targets: fl, alpha: 0, duration: 260, ease: 'Quad.Out' });
+          });
+        }
         break;
       }
       case 'none':
@@ -368,13 +376,13 @@ export class LegendMoments {
     layer.add(edge);
     sc.tweens.add({ targets: edge, alpha: (calm ? 0.12 : 0.22) * (boss ? 0.7 : 1), duration: 140, yoyo: true, hold: 120, ease: 'Quad.Out', onComplete: () => edge.destroy() });
     // the medallion dips in at the top edge (one at a time; none until its art is ready)
-    if (this.medal || !sc.textures.exists(medalKey(id))) return;
+    // (in a boss fight, none while a banner shows: the boss's own targets are under there)
+    if (this.medal || !sc.textures.exists(medalKey(id)) || (boss && this.banner)) return;
     this.medal = true;
-    const k = boss ? 0.7 : 0.82;
-    // (beside a banner that's showing, else top centre; in a boss fight at the top right under the tips)
-    // (a boss fight's under it, at the top right)
-    const x = boss ? W - 26 - (MD * k) / 2 : this.banner ? W / 2 + BW / 2 + 30 + (MD * k) / 2 : W / 2;
-    const y = boss ? 128 + (this.banner ? BH * 0.7 + 8 : 0) + (MD * k) / 2 : 8 + (MD * k) / 2;
+    const k = boss ? MEDAL_BOSS_K : MEDAL_K;
+    // (top centre, or beside a banner that's showing; in a boss fight at the top right under the tips)
+    const x = boss ? W - 16 - (MD * k) / 2 : this.banner ? W / 2 + BW / 2 + 24 + (MD * k) / 2 : W / 2;
+    const y = boss ? 124 + (MD * k) / 2 : 4 + (MD * k) / 2;
     const md = sc.add.image(x, calm ? y : -MD, medalKey(id)).setScale(k);
     layer.add(md);
     const end = () => {
@@ -519,7 +527,13 @@ function medallion(spec: Parameters<typeof focusCrop>[0], still: HTMLCanvasEleme
   const F = frameOf(spec);
   const res = still.width / F.w;
   const crop = focusCrop(spec, 1);
-  const r = MD / 2 - 10;
+  const r = MD / 2 - 14;
+  // a soft glow in its colour round it, so it reads small
+  const glow = x.createRadialGradient(MD / 2, MD / 2, r, MD / 2, MD / 2, MD / 2);
+  glow.addColorStop(0, `${look.css}cc`);
+  glow.addColorStop(1, `${look.css}00`);
+  x.fillStyle = glow;
+  x.fillRect(0, 0, MD, MD);
   x.save();
   x.shadowColor = 'rgba(0,0,0,0.5)';
   x.shadowBlur = 10;
