@@ -223,9 +223,9 @@ const SOUND_GAP = 0.8;
 const WAIT = 2.5;
 const RANK = { big: 3, mid: 2, small: 1 } as const;
 /** The stock textures the flourishes draw that the scene doesn't always have (made here if it hasn't). */
-const AFX = ['afx_streak', 'afx_flake', 'afx_spot', 'afx_rainbow', 'afx_drop'] as const;
+const AFX = ['afx_streak', 'afx_flake', 'afx_spot', 'afx_drop'] as const;
 /** The kit's flourishes' own pictures (made once a scene). */
-const OWN = { lm_leaf: leafArt, lm_tumble: tumbleArt, lm_balloon: balloonArt, lm_hat: hatArt } as const;
+const OWN = { lm_leaf: leafArt, lm_tumble: tumbleArt, lm_balloon: balloonArt, lm_hat: hatArt, lm_rainbow: rainbowArt } as const;
 /** Pizza Angel's leaves: copper, gold, rust and pale gold. */
 const LEAF = [0xd8782a, 0xf0b040, 0xb0501e, 0xffd27a] as const;
 /** Head Chef's confetti: the big top's red and cream, gold, sky blue. */
@@ -1005,7 +1005,7 @@ export class LegendMoments {
             ease: 'Sine.InOut',
           });
         }
-        const N = 22;
+        const N = 30;
         const leaves = Array.from({ length: N }, (_, i) => {
           const l = add(sc.add.image(bx - 900 * k, by, 'lm_leaf').setTint(LEAF[i % 4]).setAlpha(0));
           l.setScale((1 + (i % 3) * 0.25) * k);
@@ -1070,7 +1070,7 @@ export class LegendMoments {
         const draw = () => {
           if (!wire.active) return;
           wire.clear();
-          for (const [w, c, a] of [[6, 0x2a1810, 0.8], [2.5, 0xe4ecf4, 1]] as const) {
+          for (const [w, c, a] of [[9, 0x2a1810, 0.8], [4.5, 0xe4ecf4, 1]] as const) {
             wire.lineStyle(w * k, c, a);
             wire.beginPath();
             for (let i = 0; i <= 16; i++) {
@@ -1092,7 +1092,7 @@ export class LegendMoments {
         sc.tweens.add({ targets: sway, amp: 3 * k, duration: 900, ease: 'Quad.Out' });
         ice.forEach((g, i) => {
           sc.tweens.add({
-            targets: g, scale: (i % 3 ? 1.3 + (i % 4) * 0.25 : 0.34) * k, angle: (i % 2 ? 1 : -1) * (20 + i * 9),
+            targets: g, scale: (i % 3 ? 2 + (i % 4) * 0.35 : 0.5) * k, angle: (i % 2 ? 1 : -1) * (20 + i * 9),
             delay: 330 + Math.floor(i / 2) * 55, duration: 200, ease: 'Back.Out',
           });
         });
@@ -1100,6 +1100,10 @@ export class LegendMoments {
           // (the cold wears off: the frost cracks off the wire in a glitter and it springs)
           sway.amp = 22 * k;
           sc.tweens.add({ targets: sway, amp: 0, duration: 560, ease: 'Quad.Out' });
+          // (a white snap along the wire as it goes)
+          const snap = add(sc.add.image(bx, wy, 'afx_streak').setBlendMode(ADD).setAlpha(0.95));
+          snap.setScale((span * 2.2) / 256, 1.6 * k);
+          sc.tweens.add({ targets: snap, alpha: 0, scaleY: 0.4 * k, duration: 240, ease: 'Quad.Out' });
           ice.forEach((g, i) => {
             g.setData('off', true);
             const side = i % 2 ? 1 : -1;
@@ -1119,7 +1123,7 @@ export class LegendMoments {
         for (const side of [-1, 1]) {
           const sp = add(sc.add.image(bx + side * 620 * k * wx, H * 0.62, 'afx_spot').setOrigin(0.5, 1).setFlipY(true));
           sp.setTint(look.col2).setBlendMode(ADD).setAlpha(0).setScale(0.3 * k, 0.5 * k).setAngle(side * 8);
-          sc.tweens.add({ targets: sp, alpha: 0.4, duration: 180, delay: 40 });
+          sc.tweens.add({ targets: sp, alpha: 0.6, duration: 180, delay: 40 });
           sc.tweens.add({ targets: sp, angle: -side * 40, delay: 40, duration: 420, ease: 'Sine.InOut' });
           sc.tweens.add({ targets: sp, alpha: 0, delay: 640, duration: 280 });
         }
@@ -1137,12 +1141,12 @@ export class LegendMoments {
           sc.tweens.add({ targets: fl, alpha: 0, duration: 260, ease: 'Quad.Out' });
         });
         later(560, () => {
-          for (let i = 0; i < 44; i++) {
+          for (let i = 0; i < 64; i++) {
             const side = i % 2 ? 1 : -1;
             // (out of the banner's two sides at once, a little over halfway down)
             const x0 = bx + side * (BW / 2 - ART.x) * k;
             const y0 = top + (ART.y + ART.h * 0.55) * k;
-            const c = add(sc.add.image(x0, y0, 'confetti').setTint(BIGTOP[i % 4]).setScale(2 * k));
+            const c = add(sc.add.image(x0, y0, 'confetti').setTint(BIGTOP[i % 4]).setScale(3 * k));
             c.setAngle(i * 23);
             const n = Math.floor(i / 2);
             const dx = side * (80 + ((n * 61) % 380)) * k * wx * (boss ? 0.6 : 1);
@@ -1156,7 +1160,7 @@ export class LegendMoments {
                 { y: y0 + (220 + ((n * 37) % 160)) * k, alpha: 0, duration: 680, ease: 'Quad.In' },
               ],
             });
-            sc.tweens.add({ targets: c, scaleY: 0.4 * k, duration: 120 + (n % 4) * 30, yoyo: true, repeat: 3 });
+            sc.tweens.add({ targets: c, scaleY: 0.6 * k, duration: 120 + (n % 4) * 30, yoyo: true, repeat: 3 });
           }
         });
         break;
@@ -1209,7 +1213,7 @@ export class LegendMoments {
         const gy = top + (BH + 30) * k;
         for (let i = 0; i < 3; i++) {
           const x = bx + (i - 1) * 190 * k * wx;
-          const hat = add(sc.add.image(x, gy, 'lm_hat').setOrigin(0.5, 0.7).setScale(1.1 * k).setAlpha(0));
+          const hat = add(sc.add.image(x, gy, 'lm_hat').setOrigin(0.5, 0.7).setScale(1.6 * k).setAlpha(0));
           hat.setTint(i === 1 ? 0xffffff : BALLOONS[(i + this.n) % 5]).setAngle((i - 1) * 12);
           const up = (150 + (i % 2) * 50) * k;
           sc.tweens.add({ targets: hat, alpha: 1, delay: 300 + i * 40, duration: 80 });
@@ -1227,7 +1231,7 @@ export class LegendMoments {
           // (in a boss fight the left ones only: the right would rise over the tips)
           if (boss && side > 0) continue;
           const n = Math.floor(i / 2);
-          const x = bx + side * (BW / 2 + 50 + n * 100) * k * wx;
+          const x = bx + side * (BW / 2 + 90 + n * 100) * k * wx;
           const bl = add(sc.add.image(x, gy + 70 * k, 'lm_balloon').setTint(BALLOONS[(i + this.n) % 5]).setAlpha(0));
           bl.setOrigin(0.5, 0.3).setScale((1.35 - n * 0.15) * k).setAngle(side * -6);
           sc.tweens.add({ targets: bl, alpha: 1, delay: 320 + n * 90, duration: 160 });
@@ -1246,10 +1250,10 @@ export class LegendMoments {
         // to its foot, where it lands in a puddle with a splash and a twinkle
         const foot = top + (BH + 40) * k;
         const s = 1.1 * k;
-        const arc = add(sc.add.image(bx, foot, 'afx_rainbow').setOrigin(0.5, 1).setAlpha(0).setScale(s * wx, s * 0.3));
+        const arc = add(sc.add.image(bx, foot, 'lm_rainbow').setOrigin(0.5, 1).setAlpha(0).setScale(s * wx, s * 0.3));
         // (in a boss fight its left half only: the right would arch over the tips and off the screen)
         if (boss) arc.setCrop(0, 0, 512, 540);
-        sc.tweens.add({ targets: arc, alpha: 0.55, delay: 140, duration: 260 });
+        sc.tweens.add({ targets: arc, alpha: 0.45, delay: 140, duration: 260 });
         sc.tweens.add({ targets: arc, scaleY: s, delay: 140, duration: 440, ease: 'Back.Out' });
         sc.tweens.add({ targets: arc, alpha: 0, delay: 1250, duration: 380 });
         // (down the right leg; in a boss fight the left, the right's off the screen)
@@ -1326,7 +1330,7 @@ export class LegendMoments {
         const eye = add(sc.add.graphics({ x: bx, y: by }));
         const ex = 470 * k * wx;
         const ey = 190 * k;
-        for (const [w, c, a] of [[16, 0x2a1810, 0.8], [9, look.col2, 0.95], [3, 0xfff6c0, 0.9]] as const) {
+        for (const [w, c, a] of [[24, 0x2a1810, 0.85], [13, look.col2, 0.95], [4, 0xfff6c0, 0.9]] as const) {
           eye.lineStyle(w * k, c, a);
           eye.beginPath();
           eye.moveTo(-ex, 0);
@@ -1780,5 +1784,35 @@ function hatArt(): HTMLCanvasElement {
   x.fillStyle = '#fff6d8';
   x.fill();
   x.stroke();
+  return c;
+}
+
+/** Rainbow Road's rainbow: seven bands arched over the middle of its foot, its legs fading out towards the ground
+ *  (so they never end in a hard edge), a soft white rim. */
+function rainbowArt(): HTMLCanvasElement {
+  const w = 1024;
+  const h = 540;
+  const [c, x] = makeCanvas(w, h);
+  const bands = ['#ff4d4d', '#ff9f1c', '#ffd23f', '#5fe06a', '#4cc9f0', '#6a7dff', '#b06bff'];
+  bands.forEach((col, i) => {
+    x.strokeStyle = col;
+    x.lineWidth = 34;
+    x.beginPath();
+    x.arc(w / 2, h, 480 - i * 32, Math.PI, 0);
+    x.stroke();
+  });
+  x.strokeStyle = 'rgba(255,255,255,0.6)';
+  x.lineWidth = 8;
+  x.beginPath();
+  x.arc(w / 2, h, 500, Math.PI, 0);
+  x.stroke();
+  // (its legs fade out over their last stretch)
+  const fade = x.createLinearGradient(0, h * 0.55, 0, h);
+  fade.addColorStop(0, 'rgba(0,0,0,0)');
+  fade.addColorStop(1, 'rgba(0,0,0,1)');
+  x.globalCompositeOperation = 'destination-out';
+  x.fillStyle = fade;
+  x.fillRect(0, h * 0.55, w, h * 0.45);
+  x.globalCompositeOperation = 'source-over';
   return c;
 }
