@@ -92,9 +92,9 @@ jobs:
           PREBUILD_REQUIRED: '1'
       - uses: actions/upload-artifact@v4
         with:
-          # (the attempt in the name: a re-run's plan may share the units differently, and the deploy must take only
-          # its own attempt's shards)
-          name: packs-shard-${{ github.run_attempt }}-${{ matrix.shard }}
+          # (the shard count in the name: a full re-run may plan another, and the deploy takes only that plan's shards;
+          # re-running only a failed shard keeps the others' and overwrites its own)
+          name: packs-shard-${{ needs.plan.outputs.shards }}-${{ matrix.shard }}
           path: shard-out
           if-no-files-found: error
           # (WebP already: zipping it again gains nothing)
@@ -125,7 +125,7 @@ jobs:
       - uses: actions/download-artifact@v4
         if: needs.shard.result == 'success'
         with:
-          pattern: packs-shard-${{ github.run_attempt }}-*
+          pattern: packs-shard-${{ needs.plan.outputs.shards }}-*
           path: shards
       # the shards' units into the packs (it fails, leaving them as they were, unless every shard of the plan is
       # there and they fit); with one runner, the stale units painted here
