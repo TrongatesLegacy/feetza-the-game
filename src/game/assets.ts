@@ -23,8 +23,7 @@ import { FOOT_BY_ID } from '../data/feet';
 import { PIZZA_BY_ID } from '../content/pizzaData';
 import { bitmapCanvas, cachedArt, inArtIndex, openArtCache, readArt, writeArt } from './artCache';
 import { initPacks, packedCanvas, prefetchKeys, prefetchPack } from './packs';
-import { backdropsAnimated } from '../systems/graphics';
-import { prepareLive, preparePacked } from './liveBackdrop';
+import { prepareLive, preparePacked, showsLive } from './liveBackdrop';
 
 export interface FootMeta {
   footKey: string;
@@ -455,8 +454,27 @@ export function bootPrefetch(feet: string[], pizzas: string[]): void {
     if (!packed) return;
     // (not the menu foot's live textures: the menu reads those once it's up, and on a slow line they'd hold the title)
     const keys = ['sprites', ...feet.map((id) => `foot:${id}`), ...pizzas.map((id) => `pizza:${id}`)];
-    prefetchKeys(keys.filter((k) => !inArtIndex(k)), ['trattoria'], backdropsAnimated());
+    // (the room as the splash's tap shows it: its still now; its live layer, 1.1 MB, behind the splash: loadTitleRoom)
+    prefetchKeys(keys.filter((k) => !inArtIndex(k)), showsLive('trattoria') ? [] : ['trattoria'], false);
   });
+}
+
+// ——— the title's room, live: behind the splash ———
+
+let titleRoom: Promise<void> | null = null;
+/** The title's room with Animated stages on: its live base and moving parts (the fire's, smoke's, curtains' and
+ * passers-by's frames: ~1.1 MB from the packs), decoded and made. The splash doesn't show the room, so boot starts this
+ * as the splash comes up, and the splash's tap waits for it (it's usually in long before). Without packs, or after 4 s,
+ * they're painted, as boot used to. Resolves at once when the room isn't shown live (generateAll made its still). */
+export function loadTitleRoom(scene: Phaser.Scene): Promise<void> {
+  return (titleRoom ??= (async () => {
+    if (!showsLive('trattoria')) return;
+    if (await initPacks()) await preparePacked(scene, 'trattoria', 4000);
+    // (the scene may have gone meanwhile: the textures are the game's, made on any live scene)
+    prepareLive(scene, 'trattoria');
+  })().catch((e: unknown) => {
+    if (import.meta.env.DEV) console.error('[assets] title room', e);
+  }));
 }
 
 // ——— the props a run shows: behind the splash ———
@@ -598,10 +616,10 @@ export async function generateAll(scene: Phaser.Scene, progress: (p: number, lab
   // the cache first, all at once (decoding runs off the main thread): the sprites, the menu's feet and pizzas, and
   // the title's backdrop decoded from its pack alongside (its painters wait for that, then take its frames)
   const reads = Promise.all([spritesFromCache(scene), ...feet.map((id) => loadArt(`foot:${id}`, 2500)), ...pizzas.map((id) => loadArt(`pizza:${id}`, 2500))]);
-  if (packed) await preparePacked(scene, 'trattoria', 4000);
-  // with Animated stages on the room is shown live (its live base and moving parts: src/game/liveBackdrop.ts), not
-  // the still
-  const liveBg = prepareLive(scene, 'trattoria');
+  // with Animated stages on the room is shown live (its live base and moving parts: src/game/liveBackdrop.ts), and
+  // that comes behind the splash (loadTitleRoom); the still is made here
+  const liveBg = showsLive('trattoria');
+  if (packed && !liveBg) await preparePacked(scene, 'trattoria', 4000);
   const [[spritesHit], bgHit] = await Promise.all([reads, liveBg || backdropFromCache(scene, 'trattoria')]);
   timing.push(['cache', Math.round(performance.now() - t0)]);
   const jobs: [string, () => void][] = [];

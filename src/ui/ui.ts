@@ -1280,17 +1280,23 @@ class UI {
     };
   }
 
-  splash(onStart: () => void): void {
-    const s = this.open(
-      h('div', { class: 'menu' }, logo(), h('div', { class: 'tagline' }, 'Stop the feet. Save the pizza.'), h('div', { class: 'splash-hint' }, 'Click to open the pizzeria')),
-      false,
-    );
+  /** The title's splash. A tap starts the menu once `ready` is in (the title's room loads behind the splash): until
+   * then the splash stays up, its hint saying so. */
+  splash(onStart: () => void, ready: Promise<unknown> = Promise.resolve()): void {
+    const hint = h('div', { class: 'splash-hint' }, 'Click to open the pizzeria');
+    const s = this.open(h('div', { class: 'menu' }, logo(), h('div', { class: 'tagline' }, 'Stop the feet. Save the pizza.'), hint), false);
     s.append(madeBy());
     s.style.cursor = 'pointer';
+    let isIn = false;
+    void ready.finally(() => (isIn = true));
     const go = () => {
       window.removeEventListener('keydown', go);
-      this.close(s);
-      onStart();
+      s.removeEventListener('pointerup', go);
+      if (!isIn) hint.textContent = 'Opening the pizzeria…';
+      void ready.finally(() => {
+        this.close(s);
+        onStart();
+      });
     };
     s.addEventListener('pointerup', go, { once: true });
     window.addEventListener('keydown', go, { once: true });

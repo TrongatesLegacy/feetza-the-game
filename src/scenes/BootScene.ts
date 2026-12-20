@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { FEET } from '../data/feet';
 import { BOSS_MINION, WAVES_PER_STAGE } from '../data/stages';
-import { bootPrefetch, generateAll, loadPropSprites, warmLaterArt } from '../game/assets';
+import { bootPrefetch, generateAll, loadPropSprites, loadTitleRoom, warmLaterArt } from '../game/assets';
 import { bossFor, isMiniWave, miniFor } from '../game/Run';
 import { asSavedRun } from '../game/nemesis';
 import { abilityPeel, equippedPeel, peelPlaces, wornSkin } from '../game/peels';
@@ -49,11 +49,21 @@ export class BootScene extends Phaser.Scene {
       loadPlaces(peels.flatMap(peelPlaces)),
     ]);
     bar.done();
+    // behind the splash, first: the title's room, live (its frames from the packs, ~1.1 MB). The splash doesn't show
+    // it; a tap waits for it. Everything else behind the splash starts once it's in, so it has the line to itself: the
+    // menu is up no later than when the splash used to wait for it. (A Pizza Legend's table is the First Pizzeria's:
+    // their tap doesn't wait, and the room is for their first run)
+    const room = loadTitleRoom(this);
     ui.splash(() => {
       this.scene.start('Menu');
-    });
-    // behind the splash: the run's code, the topping cards' code and the props only a run shows (the menu's ways into a
-    // run and the Pizzeria wait for them), and the menu music (it fades in when it comes)
+    }, save.legend ? undefined : room);
+    void (save.legend ? Promise.resolve() : room).then(() => this.behindSplash());
+  }
+
+  /** What loads behind the splash once the title's room is in. */
+  private behindSplash(): void {
+    // the run's code, the topping cards' code and the props only a run shows (the menu's ways into a run and the
+    // Pizzeria wait for them), and the menu music (it fades in when it comes)
     void loadGameScene(this.game).catch(() => {});
     void loadCardScenes();
     void loadPropSprites();

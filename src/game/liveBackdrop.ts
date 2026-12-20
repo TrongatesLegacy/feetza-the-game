@@ -62,6 +62,11 @@ export function startLive(id: BackdropId, ctx: LiveCtx, variant?: 'legacy'): Liv
   return (variant === 'legacy' ? legacy[id] : live[id])?.(ctx) ?? null;
 }
 
+/** Will this backdrop show live (Animated stages on, and it has a live layer that prepares its textures)? */
+export function showsLive(id: BackdropId): boolean {
+  return !!prepares[id] && backdropsAnimated();
+}
+
 /** Make the textures a backdrop will show when its live layer will run (its live base and baked layers). Returns
  * false when it won't (the caller paints the still instead). */
 export function prepareLive(sc: Phaser.Scene, id: BackdropId): boolean {
