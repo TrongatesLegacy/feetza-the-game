@@ -802,7 +802,8 @@ function bulbs(ctx: Ctx, a: number, t: number): void {
   for (let i = 0; i < n; i++) {
     const ang = a + (i / n) * TAU;
     const [x, y] = facePoint(ang, WH.r + 8);
-    const chase = (i + Math.floor(t * 12)) % 3 === 0 ? 1 : 0.35;
+    // (12 steps a second, 96 a loop: rounds of three; each step centred on its moment, so the loop point falls mid-step)
+    const chase = (i + Math.floor(t * 12 + 0.5)) % 3 === 0 ? 1 : 0.35;
     const flash = wk > 0 ? (Math.sin(t * w(14)) > 0 ? 1 : 0.4) : chase;
     ctx.fillStyle = rgba('#fff2c0', 0.5 + 0.5 * flash);
     ctx.beginPath();
@@ -938,7 +939,7 @@ function marqueeBulbs(ctx: Ctx, t: number): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   MARQ_BULBS.forEach(([x, y], i) => {
-    const on = wk > 0 ? Math.sin(t * w(14)) > 0 : (i + Math.floor(t * 10)) % 4 === 0;
+    const on = wk > 0 ? Math.sin(t * w(14)) > 0 : (i + Math.floor(t * 10 + 0.5)) % 4 === 0; // (80 steps a loop, mid-step at the loop point)
     ctx.fillStyle = rgba(on ? '#fff6c8' : '#ffb84a', on ? 1 : 0.45);
     ctx.beginPath();
     ctx.arc(x, y, 1.8, 0, TAU);
@@ -958,7 +959,8 @@ function confetti(ctx: Ctx, t: number): void {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(spin);
-    ctx.scale(1, Math.abs(Math.cos(spin * 1.3)) + 0.15);
+    // (its tumble half again its turn: |cos| repeats each half turn, so it's back where it started at the loop)
+    ctx.scale(1, Math.abs(Math.cos(spin * 1.5)) + 0.15);
     ctx.fillRect(-3.5, -2.4, 7, 4.8);
     ctx.restore();
   };
