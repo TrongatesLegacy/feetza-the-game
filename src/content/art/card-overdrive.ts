@@ -11,7 +11,7 @@
 import { PEEL_HEAD, type PeelLook, drawPeelSkin } from '../../art/peelArt';
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
-import { loopRate } from '../../art/scene/cardLive';
+import { loopTurns } from '../../art/scene/cardLive';
 import { type R, glowFast, groundShadow, lightPool, solid } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { skyFill } from '../../art/scene/sky';
@@ -25,7 +25,6 @@ const W = 560;
 const H = 300;
 const LOOP = 6;
 const TAU = Math.PI * 2;
-const w = (rate: number) => loopRate(LOOP, rate);
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (x: number) => x * x * (3 - 2 * x);
@@ -93,12 +92,13 @@ function meterAt(t: number): number {
 }
 
 /** How far a thing driven at the speed has gone (in whole cycles a loop, so it loops): `lo` and `hi` cycles a second at
- *  speed 0 and 1. */
-function driven(lo: number, hi: number): (t: number) => number {
+ *  speed 0 and 1. `every`: the cycles a loop rounded to a multiple of it, so a fraction of them (STRIDE / 4, a stride
+ *  of two steps) is whole at the loop too. */
+function driven(lo: number, hi: number, every = 1): (t: number) => number {
   const N = 600;
   const cum = new Float32Array(N + 1);
   for (let i = 0; i < N; i++) cum[i + 1] = cum[i] + (lo + (hi - lo) * speedAt(((i + 0.5) / N) * LOOP)) * (LOOP / N);
-  const total = Math.max(1, Math.round(cum[N]));
+  const total = every * Math.max(1, Math.round(cum[N] / every));
   const k = total / cum[N];
   return (t: number) => {
     const f = (((t % LOOP) + LOOP) % LOOP) / LOOP * N;
@@ -106,9 +106,10 @@ function driven(lo: number, hi: number): (t: number) => number {
     return (cum[i] + (cum[i + 1] - cum[i]) * (f - i)) * k;
   };
 }
-/** The runners' strides and the belts' slats, driven by the speed. */
-const STRIDE = driven(2.2, 6.8);
-const BELT = driven(1.2, 6);
+/** The runners' strides and the belts' slats, driven by the speed (STRIDE read at a quarter, BELT at a half: their
+ *  cycles a loop a multiple of 4 and 2). */
+const STRIDE = driven(2.2, 6.8, 4);
+const BELT = driven(1.2, 6, 2);
 
 // ——— the room, painted ———
 
@@ -878,7 +879,7 @@ function consoleLive(ctx: Ctx, P: Parts, t: number): void {
     ctx.fill();
     // bubbles of light rising in it
     for (let j = 0; j < 4; j++) {
-      const k = (t * w(0.6) + j / 4) % 1;
+      const k = (t * loopTurns(LOOP, 1) + j / 4) % 1;
       const by = m.y + m.h - k * h;
       ctx.fillStyle = rgba('#ffffff', 0.6 * (1 - k));
       ctx.beginPath();
