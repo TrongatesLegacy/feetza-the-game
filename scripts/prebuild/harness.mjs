@@ -98,8 +98,10 @@ export async function startChrome({ chrome = findChrome(), port, size = '1600,90
       '--disable-backgrounding-occluded-windows',
       `--window-size=${size}`,
       // (a CI runner has no GPU, and newer Chrome no longer falls back to software WebGL by itself: without this the
-      // prebuild page can't create its WebGL context; never set locally, so local paints are unchanged)
-      ...(process.env.CI ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] : []),
+      // prebuild page can't create its WebGL context; never set locally, so local paints are unchanged; PREBUILD_SWGL=1
+      // paints as CI does). Canvas 2D stays on the CPU there: drawn through SwiftShader it's 4–12 times slower
+      // (PREBUILD_GPU_CANVAS=1 puts it back, to compare)
+      ...(process.env.CI || process.env.PREBUILD_SWGL === '1' ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', ...(process.env.PREBUILD_GPU_CANVAS === '1' ? [] : ['--disable-accelerated-2d-canvas'])] : []),
       'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
