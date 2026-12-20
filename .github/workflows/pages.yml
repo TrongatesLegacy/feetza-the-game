@@ -8,10 +8,10 @@ name: Deploy to GitHub Pages
 # 1. quick: the game with the last deploy's art packs, each unit served only while it's current for this source (a
 #    push that touches no art keeps them all; art that changed is painted by the game, exactly how it worked before
 #    the prebuild). Live right away.
-# 2. packs: paints the art packs again where the art changed, then deploys again with them. It starts from the last
-#    deploy's packs (actions/cache) and repaints only the units whose source changed (a backdrop
-#    edit is a minute or two, a non-art change seconds; a full repaint about ten minutes). Skipped if a newer commit
-#    has landed on main meanwhile (its own run will do it).
+# 2. packs (packs.yml): paints the art packs again where the art changed, then deploys again with them. It starts from
+#    the last deploy's packs (actions/cache) and repaints only the units whose source changed, shared over up to 8
+#    runners when there are many (the runners paint in software GL, far slower than a GPU). Its deploy is skipped if
+#    a newer commit has landed on main meanwhile (its own run will do it).
 
 on:
   push:
@@ -61,47 +61,12 @@ jobs:
 
   packs:
     needs: quick
-    runs-on: ubuntu-latest
-    # a pack build in progress finishes (and saves its cache) rather than being thrown away by a newer push: the
-    # newest push waits and then builds incrementally on it (GitHub keeps only the newest waiting run); an older build
-    # still skips its deploy if a newer commit has landed
+    # a pack build in progress (plan, shards and deploy: the whole of packs.yml) finishes and saves its cache rather
+    # than being thrown away by a newer push: the newest push waits and then builds incrementally on it (GitHub keeps
+    # only the newest waiting run); an older build still skips its deploy if a newer commit has landed
     concurrency:
       group: pages-packs
       cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # the art prebuild (scripts/prebuild/run.mjs) paints in the runner's Chrome and encodes with cwebp
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp
-      # last deploy's packs (with build.json, each unit's version and files): only units whose source changed since
-      # are painted again, and unchanged atlases keep their names
-      - uses: actions/cache@v4
-        with:
-          path: public/packs
-          key: packs-${{ github.sha }}
-          restore-keys: packs-
-      - run: npm run build
-        env:
-          PREBUILD_REQUIRED: '1'
-      - name: Still the newest commit?
-        id: newest
-        run: |
-          git fetch --depth=1 origin main
-          if [ "$(git rev-parse origin/main)" = "${{ github.sha }}" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "A newer commit is on main: its own run deploys the packs."; fi
-      - name: Carry over PR previews
-        if: steps.newest.outputs.go == '1'
-        run: |
-          if git fetch --depth=1 origin gh-pages 2>/dev/null && git cat-file -e origin/gh-pages:pr-preview 2>/dev/null; then
-            git archive origin/gh-pages pr-preview | tar -x -C dist
-          fi
-      - uses: JamesIves/github-pages-deploy-action@v4
-        if: steps.newest.outputs.go == '1'
-        with:
-          folder: dist
-          branch: gh-pages
-          single-commit: true
-          force: true
+    permissions:
+      contents: write
+    uses: ./.github/workflows/packs.yml

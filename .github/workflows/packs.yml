@@ -1,0 +1,169 @@
+name: Art packs
+
+# The art packs, painted again where the art changed and deployed (called by pages.yml's packs job, after the quick
+# deploy, inside its pages-packs concurrency group: a pack build in progress finishes and saves its cache, the newest
+# push waits for it and builds incrementally on it).
+#
+# Painting is slow on a runner (no GPU: Chrome paints in software GL), so a big repaint is shared over several
+# runners:
+# 1. plan: restores the last deploy's packs and lists the stale units (run.mjs --dry's `plan:` line), with how many
+#    runners to share them over (one for a small change, up to 8 for a full repaint; by the units' recorded times).
+# 2. shard (only when that's more than one): each runner restores the same packs, paints its share (--shard i/n, the
+#    costliest units spread evenly) and uploads what it painted.
+# 3. deploy: restores the same packs; merges the shards' outputs into them (--merge: it fails, and nothing is
+#    deployed, unless every shard of the plan is there and they cover every stale unit once, from these packs and
+#    this source), or with one runner paints the few stale units itself; checks the result is current; saves the
+#    cache; builds and deploys if no newer commit has landed on main meanwhile (its own run will do it).
+
+on:
+  workflow_call:
+
+permissions:
+  contents: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      key: ${{ steps.packs.outputs.cache-matched-key }}
+      stale: ${{ steps.plan.outputs.stale }}
+      shards: ${{ steps.plan.outputs.shards }}
+      list: ${{ steps.plan.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # (the plan compares each unit's encoder too: it needs the same cwebp as the painting runners)
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp
+      # the last deploy's packs (with build.json: each unit's version, files and times): the shards and the deploy
+      # restore exactly this entry, so they all start from the same packs
+      - uses: actions/cache/restore@v4
+        id: packs
+        with:
+          path: public/packs
+          key: packs-${{ github.sha }}
+          restore-keys: packs-
+      - name: Plan
+        id: plan
+        env:
+          PREBUILD_REQUIRED: '1'
+        run: |
+          set -o pipefail
+          node scripts/prebuild/run.mjs --dry | tee plan.log
+          line=$(grep -m1 '^\[prebuild\] plan: ' plan.log) || { echo "no plan line"; exit 1; }
+          stale=$(sed -E 's/.* stale=([0-9]+).*/\1/' <<< "$line")
+          shards=$(sed -E 's/.* shards=([0-9]+).*/\1/' <<< "$line")
+          echo "stale=$stale" >> "$GITHUB_OUTPUT"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+          echo "list=[$(seq -s, 1 "$shards")]" >> "$GITHUB_OUTPUT"
+          echo "$stale stale units over $shards runner(s)"
+
+  shard:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.shards) > 1
+    runs-on: ubuntu-latest
+    # (GitHub stops a job at 6 hours: a shard is planned at ~12 minutes of recorded work)
+    timeout-minutes: 120
+    strategy:
+      # (one shard failing fails the deploy anyway: stop the others)
+      fail-fast: true
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp
+      - uses: actions/cache/restore@v4
+        if: needs.plan.outputs.key != ''
+        with:
+          path: public/packs
+          key: ${{ needs.plan.outputs.key }}
+          fail-on-cache-miss: true
+      - run: node scripts/prebuild/run.mjs --shard ${{ matrix.shard }}/${{ needs.plan.outputs.shards }} --shard-out shard-out
+        env:
+          PREBUILD_REQUIRED: '1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packs-shard-${{ matrix.shard }}
+          path: shard-out
+          if-no-files-found: error
+          # (WebP already: zipping it again gains nothing)
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+  deploy:
+    needs: [plan, shard]
+    # (after the shards, or without them when one runner does: a failed or cancelled shard skips it)
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.shard.result == 'success' || needs.shard.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp
+      - uses: actions/cache/restore@v4
+        if: needs.plan.outputs.key != ''
+        with:
+          path: public/packs
+          key: ${{ needs.plan.outputs.key }}
+          fail-on-cache-miss: true
+      - uses: actions/download-artifact@v4
+        if: needs.shard.result == 'success'
+        with:
+          pattern: packs-shard-*
+          path: shards
+      # the shards' units into the packs (it fails, leaving them as they were, unless every shard of the plan is
+      # there and they fit); with one runner, the stale units painted here
+      - name: Merge
+        if: needs.shard.result == 'success'
+        run: node scripts/prebuild/run.mjs --merge shards/*
+      - name: Paint
+        if: needs.shard.result == 'skipped'
+        run: node scripts/prebuild/run.mjs
+        env:
+          PREBUILD_REQUIRED: '1'
+      # the packs must be current for this source before they're saved or served: a plan of their own, no unit stale
+      - name: Current?
+        run: |
+          set -o pipefail
+          node scripts/prebuild/run.mjs --dry | tee check.log
+          grep -q '^\[prebuild\] plan: stale=0 ' check.log || { echo "the packs aren't current after the merge"; exit 1; }
+        env:
+          PREBUILD_REQUIRED: '1'
+      - uses: actions/cache/save@v4
+        with:
+          path: public/packs
+          key: packs-${{ github.sha }}
+      # (no art prebuild: npm run build would run it first; the packs are current)
+      - run: npx tsc --noEmit && npx vite build
+      - name: Still the newest commit?
+        id: newest
+        run: |
+          git fetch --depth=1 origin main
+          if [ "$(git rev-parse origin/main)" = "${{ github.sha }}" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "A newer commit is on main: its own run deploys the packs."; fi
+      - name: Carry over PR previews
+        if: steps.newest.outputs.go == '1'
+        run: |
+          if git fetch --depth=1 origin gh-pages 2>/dev/null && git cat-file -e origin/gh-pages:pr-preview 2>/dev/null; then
+            git archive origin/gh-pages pr-preview | tar -x -C dist
+          fi
+      - uses: JamesIves/github-pages-deploy-action@v4
+        if: steps.newest.outputs.go == '1'
+        with:
+          folder: dist
+          branch: gh-pages
+          single-commit: true
+          force: true
