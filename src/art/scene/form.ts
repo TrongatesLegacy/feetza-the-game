@@ -1,9 +1,9 @@
 // Smooth form shading (the Commons technique study 2, 2026-12-20): a broad smooth gradient across a primitive solid,
 // with a crisp step only where light meets shade. The study measured the shipped heroes that read as B (Bulk Buy's
 // egg, Slow Flyers' balloon, Lunch Rush's coin, and Hydra Peel's globe and Sea Salt's foot beside them) against the
-// stalled glazes: the shipped turn their tone smoothly across the body (values.ts `ramp` 20–91; Hydra Peel and Sea
-// Salt 29–34) and keep their hard steps to the terminator and the marks; the stalled glazes were painted in six hard
-// bands (`Math.round(heat * 6) / 6`; ramp 2 and 6), which reviewers called "posterised", "banded" and "painted, not china".
+// stalled glazes: the shipped glossy heroes turn their tone smoothly across the body (values.ts `ramp`: the egg 91,
+// the balloon 35, the coin 20; Hydra Peel and Sea Salt 29 and 34) and keep their hard steps to the terminator and the
+// marks; the study's stalled glazes were painted in six hard bands (`Math.round(heat * 6) / 6`; ramp 2 and 6), which reviewers called "posterised", "banded" and "painted, not china".
 //
 //   formTone(n, o, nv)     a lit solid's tone, 0 (its deepest shade) … 1 (its crown), from its normal: a broad eased
 //                          ramp over the lit side, ONE crisp step at the terminator, a smooth shade side that lifts a
@@ -31,7 +31,7 @@ export interface FormOpts {
   /** The shade side's top tone (default 0.3); the lit side starts `drop` above it (default 0.18). */
   shadeTop?: number;
   drop?: number;
-  /** The N·L at which the lit side reaches its crown (default 0.9). */
+  /** The N·L at which the lit side reaches its crown (default 0.9; over `at`). */
   crown?: number;
   /** The lit ramp's ease (default 1.6): over 1 keeps more of the lit side in its upper tones, a broad lit body
    *  with the fall near the terminator. */
@@ -61,9 +61,10 @@ export function formTone(n: V3, o: FormOpts, nv = 1): number {
   return shade + (lit - shade) * (k * k * (3 - 2 * k));
 }
 
-/** A smooth colour ramp through `stops` ([t, colour], t rising from 0 to 1; colours may run hot, over 255): a
- *  monotone cubic through each channel (no overshoot, no kink at a stop), baked to 256 entries. */
+/** A smooth colour ramp through `stops` ([t, colour], two or more, t rising from 0 to 1; colours may run hot, over
+ *  255): a monotone cubic through each channel (no overshoot, no kink at a stop), baked to 256 entries. */
 export function rampOf(stops: [number, RGB][]): (t: number) => RGB {
+  if (stops.length < 2) throw new Error('rampOf: two stops or more');
   const N = 256;
   const lut = new Float32Array(N * 3);
   const ts = stops.map((s) => s[0]);
@@ -123,5 +124,6 @@ export function sheen(rv: V3, dir: V3, o: { core?: number; bloom?: number } = {}
   return [kc * kc * (3 - 2 * kc), kb * kb];
 }
 
-/** ±0.5 by position (card units, sampled at about four a unit): add it to each channel of a slow ramp. */
+/** ±0.5 by position, a new value every quarter unit of what it's given (pass card units scaled up, e.g. × 90, for a
+ *  value about every sample): add it to each channel of a slow ramp. */
 export const dither = (x: number, y: number): number => hash(Math.floor(x * 4), Math.floor(y * 4)) - 0.5;

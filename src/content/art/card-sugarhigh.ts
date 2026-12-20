@@ -186,6 +186,8 @@ const LID_Z = B0 + BH + 0.02;
 /** The chip off the lid's rim: a bite out of the flange at the front left. */
 const CHIP: V3 = [BX + Math.cos(-2.05) * (RIM_R + 0.1), BY + Math.sin(-2.05) * (RIM_R + 0.1), LID_Z + 0.04];
 const CHIP_R = 0.34;
+/** The chip's bite: the distance to its (squashed) ball, cut out of the lid, its broken face where it's under 0. */
+const chipD = (p: V3): number => len3(p[0] - CHIP[0], p[1] - CHIP[1], (p[2] - CHIP[2]) * 1.3) - CHIP_R;
 function lidD(p: V3): number {
   const x = p[0] - BX;
   const y = p[1] - BY;
@@ -196,7 +198,7 @@ function lidD(p: V3): number {
   const dome = Math.max((len3(x / rx, y / rx, z / 0.34) - 1) * Math.min(rx, 0.34), -z);
   const lid = Math.min(fl, dome);
   // the chip: a shallow conchoidal bite
-  return Math.max(lid, -(len3(p[0] - CHIP[0], p[1] - CHIP[1], (p[2] - CHIP[2]) * 1.3) - CHIP_R));
+  return Math.max(lid, -chipD(p));
 }
 /** The bowl's two ears: thick china loops on its sides. */
 const EAR_Z = B0 + 0.56;
@@ -502,8 +504,9 @@ const GLAZE = rampOf([
   [0.84, [340, 110, 165]],
   [1, [450, 260, 315]],
 ]);
-/** The bowl's glaze: cream china lit hot pink from the bars within, white-pink round them to deep raspberry at its
- *  limbs and foot, in steps; the window highlight, the craze, the chip. The bars: white-pink hearts. */
+/** The bowl's glaze: cream china lit hot pink from the bars within, one smooth form from white-pink round them to a
+ *  wine-plum shade side and foot; the window highlight and glint, the dark glaze edge round the chip. The bars:
+ *  white-pink hearts. */
 function shadeBowl(p: V3, n: V3, d: V3, part: number): RGB {
   const nv = Math.max(0, -dot(d, n));
   const x = p[0] - BX;
@@ -544,7 +547,7 @@ function shadeBowl(p: V3, n: V3, d: V3, part: number): RGB {
   if (part === ID_BODY && z < 0.06) c = lerp3(c, [120, 70, 80], 0.6);
   // the chip's dark glaze edge round its notch
   if (part === ID_LID) {
-    const ch = len3(p[0] - CHIP[0], p[1] - CHIP[1], (p[2] - CHIP[2]) * 1.3) - CHIP_R;
+    const ch = chipD(p);
     if (ch < 0.03) c = mul3(c, 0.45 + 0.55 * smooth(0.004, 0.03, ch));
     if (p[2] < LID_Z + 0.02) c = mul3(c, 0.6);
   }
@@ -760,7 +763,7 @@ function sample(x: number, y: number): Sample | null {
         faceUV(p);
         if (faceKind() >= 3) id = ID_BAR;
       } else if (id === ID_LID && onPlus(p)) id = ID_PLUS;
-      else if (id === ID_LID && len3(p[0] - CHIP[0], p[1] - CHIP[1], (p[2] - CHIP[2]) * 1.3) - CHIP_R < 0.004) id = ID_CHIP;
+      else if (id === ID_LID && chipD(p) < 0.004) id = ID_CHIP;
       const n = normalAt(sceneD, p, 0.0012);
       if (id >= ID_BODY && id <= ID_BAR) return { id, c: shadeBowl(p, n, d, id) };
       if (id === ID_EAR) return { id, c: shadeBowl(p, n, d, ID_RIM) };
