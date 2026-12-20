@@ -19,7 +19,8 @@ const AVAILABLE = new Set<string>(manifest);
 // Small files loaded at boot; everything else streams in on demand.
 // Boss move sounds (sfx_<boss>_<move>) load a wave ahead of their fight instead (see bossSfx).
 // Peel smack sounds (sfx_smack_*) load lazily: only the families the cursor's look needs (src/game/smacks.ts).
-export const BOOT_AUDIO = [...AVAILABLE].filter((k) => (k.startsWith('sfx_') && isCoreSfx(k) && !k.startsWith('sfx_smack_')) || k === 'music_menu' || k === 'music_gameover');
+// The menu music (the biggest file boot would wait for) loads behind the splash instead (audio.background).
+export const BOOT_AUDIO = [...AVAILABLE].filter((k) => (k.startsWith('sfx_') && isCoreSfx(k) && !k.startsWith('sfx_smack_')) || k === 'music_gameover');
 
 /** A peel's smack, resolved to files (src/game/smacks.ts). */
 export interface SmackProfile {
@@ -896,6 +897,8 @@ class AudioManager {
   private fading = new Set<{ sound: Track['sound']; from: number; to: number; t0: number; dur: number; done?: () => void }>();
   private lastPlayed = new Map<string, number>();
   private loading = new Map<string, Promise<boolean>>();
+  /** Keys loading without a scene (background): if that fails, ensure tries again through its scene's loader. */
+  private loadingBg = new Set<string>();
   private duckLevel = 1;
   private raf = 0;
 
@@ -940,7 +943,7 @@ class AudioManager {
     if (!AVAILABLE.has(key)) return Promise.resolve(false);
     if (scene.cache.audio.exists(key)) return Promise.resolve(true);
     const pending = this.loading.get(key);
-    if (pending) return pending;
+    if (pending) return this.loadingBg.has(key) ? pending.then((ok) => ok || this.ensure(scene, key)) : pending;
     const p = new Promise<boolean>((resolve) => {
       const onDone = (fileKey: string) => {
         if (fileKey !== key) return;
@@ -977,6 +980,31 @@ class AudioManager {
     });
     this.loading.set(key, p);
     return p;
+  }
+
+  /**
+   * Load a track without a scene: fetched and decoded into the game's audio cache (the menu music, behind the splash,
+   * so boot doesn't wait for it). ensure (and so music) waits for it meanwhile, and a track asked for before it's in
+   * starts when it comes, faded in from silence. Without Web Audio it's left to ensure.
+   */
+  background(key: string): void {
+    if (!AVAILABLE.has(key) || this.game.cache.audio.exists(key) || this.loading.has(key)) return;
+    const ctx = (this.game.sound as Partial<Phaser.Sound.WebAudioSoundManager>).context;
+    if (!ctx) return;
+    const p = fetch(`audio/${key}.mp3`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${key}: ${r.status}`))))
+      .then((b) => ctx.decodeAudioData(b))
+      .then((buf) => {
+        if (!this.game.cache.audio.exists(key)) this.game.cache.audio.add(key, buf);
+        return true;
+      })
+      .catch(() => false)
+      .finally(() => {
+        this.loading.delete(key);
+        this.loadingBg.delete(key);
+      });
+    this.loading.set(key, p);
+    this.loadingBg.add(key);
   }
 
   /** Warm the cache in the background so later transitions are instant. */
