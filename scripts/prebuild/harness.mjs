@@ -211,6 +211,8 @@ export class Tab {
     });
   }
   go(url) {
+    // (what the page logs from here on is the new page's: logs[logMark…])
+    this.logMark = this.logs.length;
     return this.send('Page.navigate', { url });
   }
   async eval(expr, timeout = 30 * 60_000) {

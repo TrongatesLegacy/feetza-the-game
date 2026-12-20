@@ -29,7 +29,11 @@ installCosmeticKeys();
 installCosmeticShake();
 
 // Dev-only: the art prebuild's page (scripts/prebuild/run.mjs) runs the painters on a game of its own
-if (import.meta.env.DEV && new URLSearchParams(location.search).has('prebuild')) void import('./devPrebuild').then((m) => m.runPrebuild());
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('prebuild'))
+  void import('./devPrebuild')
+    .then((m) => m.runPrebuild())
+    // (a module that throws as it loads: the runner fails at once instead of waiting for the page)
+    .catch((e: unknown) => Object.assign(window, { __prebuild: { state: 'error', step: 'loading', error: String((e as Error)?.stack ?? e) } }));
 else startGame();
 
 function startGame(): void {

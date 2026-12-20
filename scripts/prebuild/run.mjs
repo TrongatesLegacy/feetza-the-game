@@ -254,8 +254,28 @@ for (const sig of ['SIGINT', 'SIGTERM'])
     process.exit(130);
   });
 
+/** How long a page may take to load its prebuild code (window.__prebuild) before the run fails (a cold Vite's first
+ * load takes a minute or so), and how long after an uncaught exception while it loads (a content module that throws
+ * as it's imported: the page never gets that far). Either fails the run in minutes, not after pageState's 30. */
+const LOAD_MS = 3 * 60_000;
+const LOAD_GRACE = 15_000;
+async function pageLoaded(tab) {
+  const t0 = Date.now();
+  let threw = 0;
+  for (;;) {
+    if (tab.dead) throw new Error(tab.dead);
+    if (await tab.eval('return !!window.__prebuild', 10_000).catch(() => false)) return;
+    const ex = tab.logs.slice(tab.logMark ?? 0).find((l) => l.type === 'exception');
+    if (ex) threw ||= Date.now();
+    if (ex && Date.now() - threw > LOAD_GRACE) throw new Error(`the page failed to load: ${ex.text.slice(0, 800)}`);
+    if (Date.now() - t0 > LOAD_MS) throw new Error(`the page never loaded its prebuild code (${LOAD_MS / 1000} s)`);
+    await sleep(200);
+  }
+}
+
 /** A page's state, once it has left `starting` (or the given states). */
 async function pageState(tab, not = ['starting', 'running'], ms = 30 * 60_000) {
+  await pageLoaded(tab);
   const cond = `window.__prebuild && ${not.map((s) => `window.__prebuild.state !== '${s}'`).join(' && ')} && window.__prebuild.state`;
   const st = await tab.until(cond, ms, 100).catch(async (e) => {
     throw new Error(`${e.message}: ${JSON.stringify(await tab.eval('return window.__prebuild && { state: __prebuild.state, step: __prebuild.step, error: __prebuild.error }', 5000).catch(() => null))}`);
