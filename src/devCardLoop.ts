@@ -6,6 +6,7 @@
 
 import { CARD_SAFE, cardBandProblem, frameOf } from './art/scene/card';
 import { cardCacheBytes } from './art/scene/cardCache';
+import { type HeroEllipse, cardValues, valueLines } from './art/scene/values';
 import { cardScene, letCachesGo, paintCardArtNow } from './game/cardArt';
 import { type CardArtMode, cartFrameStats, cartFrames, cartGoLiveLog, cartLoop, cartResting, toppingArt } from './ui/cardArt';
 
@@ -29,6 +30,15 @@ function mount(mode: CardArtMode, w: number, h: number, bg = '#1c120c'): HTMLEle
 }
 
 const png = (c: HTMLCanvasElement): string => c.toDataURL('image/png');
+
+/** A hero's ellipses from `cx,cy,rx,ry;…` (--hero), else the middle of the focus circle (its radius × 0.6). */
+const heroOf = (s: string | undefined, focus: { x: number; y: number; r: number }): { hero: HeroEllipse[]; named: boolean } => {
+  const hero = (s ?? '')
+    .split(';')
+    .map((e) => e.split(',').map(Number))
+    .filter((e) => e.length === 4 && e.every(Number.isFinite)) as HeroEllipse[];
+  return hero.length ? { hero, named: true } : { hero: [[focus.x, focus.y, focus.r * 0.6, focus.r * 0.6]], named: false };
+};
 
 /** How much two frames differ: the mean absolute change per channel (0–255), on a small copy. */
 function delta(a: HTMLCanvasElement, b: HTMLCanvasElement): number {
@@ -180,6 +190,10 @@ async function runSheet(): Promise<Record<string, unknown>> {
     const { stillsSheet } = await import('./devFeetSheet');
     return { still: png(await stillsSheet(q.get('only')?.split(',') ?? [], q.has('grid'))), lines: [] };
   }
+  if (id === 'sheet:values') {
+    const r = await valuesSheet(q.get('only')?.split(','));
+    return { still: png(r.sheet), lines: r.lines };
+  }
   if (id === 'sheet:rows') return { still: png(await rowsSheet(q.get('only')?.split(','))), lines: [] };
   if (id === 'sheet:loops') {
     const r = await loopsSheet(q.get('only')?.split(','));
@@ -266,6 +280,54 @@ async function rowsSheet(only?: string[]): Promise<HTMLCanvasElement> {
     letCachesGo(cid);
   }
   return out;
+}
+
+/** `sheet:values`: the cards named (`--only`), each its values line (src/art/scene/values.ts; `--hero` names each
+ *  card's hero, else the focus circle's middle) and a row of the sheet: its clean still (560 × 300), its narrowest shop
+ *  window (137 × 105 at 2×) and its list strip (65 × 41 at 2×), side by side. */
+async function valuesSheet(only?: string[]): Promise<{ sheet: HTMLCanvasElement; lines: string[] }> {
+  const ids = only ?? [];
+  // --hero 'id=cx,cy,rx,ry;…|id2=…'
+  const heroes = new Map((q.get('hero') ?? '').split('|').filter((e) => e.includes('=')).map((e) => e.split('=') as [string, string]));
+  const RH = 310;
+  const out = document.createElement('canvas');
+  out.width = 560 + 10 + 274 + 10 + 130;
+  out.height = Math.max(1, ids.length) * RH;
+  const ox = out.getContext('2d')!;
+  ox.fillStyle = '#000';
+  ox.fillRect(0, 0, out.width, out.height);
+  const lines: string[] = [];
+  for (const [i, cid] of ids.entries()) {
+    const painted = await paintCardArtNow(cid);
+    if (!painted) {
+      lines.push(`${cid}: no card`);
+      continue;
+    }
+    const spec = cardScene(cid)!;
+    const y = i * RH;
+    ox.drawImage(painted.art.still(), 0, y, 560, 300);
+    const put1 = async (mode: CardArtMode, w: number, h: number, x: number) => {
+      const box = document.createElement('div');
+      Object.assign(box.style, { position: 'relative', width: `${w}px`, height: `${h}px`, flex: 'none' });
+      const art = toppingArt(cid, mode)!;
+      Object.assign(art.style, { position: 'absolute', inset: '0' });
+      box.append(art);
+      document.body.append(box);
+      await frame2();
+      await frame2();
+      ox.drawImage(art.querySelector('canvas')!, x, y, w * 2, h * 2);
+      box.remove();
+    };
+    await put1('window', 137, 105, 570);
+    await put1('strip', 65, 41, 854);
+    const named = heroes.get(cid);
+    const h = heroOf(named, spec.focus);
+    const v = spec.frame === 'window' ? valueLines(cardValues(painted.art.still(), h.hero)) : ['values: a full card (not measured)'];
+    lines.push(`${cid.padEnd(14)} ${v[0].replace('values: ', '')}${h.named ? '' : ' (focus middle)'}`, ...v.slice(1).map((l) => `${''.padEnd(14)} ${l.trim()}`));
+    painted.art.thin();
+    letCachesGo(cid);
+  }
+  return { sheet: out, lines };
 }
 
 /** How a moving card's loop wraps (the loop audit): `jump`, the change across its loop point (wrapJump: the pixels
@@ -508,6 +570,13 @@ async function run(): Promise<Record<string, unknown>> {
   });
   const MB = (n: number) => (n / 1048576).toFixed(2);
   const caches = cardCacheBytes(id, art.pieces.map((p) => p.img));
+  // a Common's values (a still window card; its targets: src/art/scene/values.ts)
+  let vLines: string[] = [];
+  if (spec.frame === 'window' && spec.motion === 'still') {
+    const h = heroOf(q.get('hero') ?? undefined, spec.focus);
+    vLines = valueLines(cardValues(still, h.hero));
+    if (!h.named) vLines[0] += ' (the hero taken as the focus circle\'s middle: --hero cx,cy,rx,ry;… names it)';
+  }
   return {
     still: png(marked),
     loop: loop && png(loop),
@@ -518,6 +587,7 @@ async function run(): Promise<Record<string, unknown>> {
       `paint ${Math.round(tPaint)} ms (${painted.ms.map((p) => `${p.id} ${Math.round(p.ms)}`).join(', ')}); modules ${Math.round(tLoad)} ms`,
       `memory ${MB(art.bytes + caches)} MB of ${MB(spec.budget)} MB${art.bytes + caches > spec.budget ? '  ← over budget' : ''} (${art.pieces.length} pieces; its caches ${MB(caches)} MB after the loop)`,
       loopLine,
+      ...vLines,
       ...beatLines,
       ...(liveLine ? [liveLine] : []),
     ],

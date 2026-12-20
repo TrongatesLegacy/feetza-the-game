@@ -10,6 +10,8 @@
 //   npm run cardloop -- dragon --once          paint once and exit (no watching)
 //   npm run cardloop -- sheet:kit --only flyer the kit's test sheet (src/devKitSheet.ts), only the panels whose labels
 //                                              start with these words (comma-separated)
+//   npm run cardloop -- sheet:values --once --only a,b [--hero 'a=cx,cy,rx,ry;…|b=…']  window cards' values
+//                                              (src/art/scene/values.ts) and their clean stills, shop windows and strips
 //   npm run cardloop -- sheet:loops --once [--only a,b]  the loop audit: every moving card's frames either side of its
 //                                              loop point, and a line a card flagging a jump there or a motion that
 //                                              isn't the same a whole loop later (and a Rare's jump at its beat's
@@ -27,7 +29,8 @@
 // much a frame changes across the loop point against mid-loop, and the same moment a loop later; a Rare's beat's start and
 // end, where it leaves the still and comes back). A jump at the loop point or a beat's edge fails --once and --next. <out> is .cache/cardloop/ (git-ignored) or --out. On a
 // save under src/ or public/art/ it reloads the page and writes the next numbered set. Options: --frames N (8 across the
-// loop), --at <seconds> (one live frame at full size: <id>-<n>-at.png), --only (a sheet's panels), --grid (sheet:stills: a 50-unit grid,
+// loop), --at <seconds> (one live frame at full size: <id>-<n>-at.png), --hero cx,cy,rx,ry[;…] (a Common's hero as
+// ellipses in card units: the values line measures it, src/art/scene/values.ts; else the focus circle's middle), --only (a sheet's panels), --grid (sheet:stills: a 50-unit grid,
 // the focus and the list row's box over each), --out dir. Ctrl-C, SIGTERM or --stop shut Vite and Chrome down and remove Chrome's profile.
 
 import { spawn } from 'node:child_process';
@@ -210,7 +213,7 @@ let at = arg('--at') ?? '';
 let span = arg('--span') ?? '';
 /** Each page load's number: its set comes back with it, and a set from a load older than the latest is dropped. */
 let seq = 0;
-const pageUrl = () => `${url}__cardloop?id=${encodeURIComponent(id)}&seq=${++seq}&frames=${frames}${arg('--only') ? `&only=${encodeURIComponent(arg('--only'))}` : ''}${at ? `&at=${encodeURIComponent(at)}` : ''}${span ? `&span=${encodeURIComponent(span)}` : ''}${argv.includes('--grid') ? '&grid' : ''}&noPacks&noArtCache`;
+const pageUrl = () => `${url}__cardloop?id=${encodeURIComponent(id)}&seq=${++seq}&frames=${frames}${arg('--only') ? `&only=${encodeURIComponent(arg('--only'))}` : ''}${at ? `&at=${encodeURIComponent(at)}` : ''}${span ? `&span=${encodeURIComponent(span)}` : ''}${argv.includes('--grid') ? '&grid' : ''}${arg('--hero') ? `&hero=${encodeURIComponent(arg('--hero'))}` : ''}&noPacks&noArtCache`;
 /** Files saved since this time are sent fresh on the next load. */
 let scanned = Date.now();
 
