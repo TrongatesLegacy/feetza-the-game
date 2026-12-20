@@ -12,7 +12,8 @@
 //   depend on (scripts/prebuild/deps.mjs). This build's own versions of them (vite.config.ts: virtual:pack-versions,
 //   the same hash over the files as they are now) must match, unit by unit: a unit whose files changed since is
 //   ignored and painted, exactly as without packs, while the rest are still served.
-// - Boot fetches the title's atlases while the page's sounds load (assets.ts: bootPrefetch).
+// - Boot fetches the title's atlases while the page's sounds load (assets.ts: bootPrefetch); the title's room, live,
+//   comes once the sounds are in, and the splash's tap waits for it (assets.ts: prefetchTitleRoom, loadTitleRoom).
 // - Two ways in. Art the art cache keeps (feet, pizzas, sprites, peel thumbnails, crops: src/game/artCache.ts), and
 //   the feet's live textures (src/game/liveKit.ts: warmLive), is read from a pack as from the cache (packHas /
 //   readPacked: fetched on first need, decoded off the main thread).
@@ -318,8 +319,8 @@ export function prefetchPack(name: string, live: boolean, low = true): Promise<v
 }
 
 /** Start fetching the atlases these keys (and these backdrops' textures, for the mode shown) are read from, held
- * until they're decoded: boot asks for what the title needs while the rest of the page loads. */
-export function prefetchKeys(keys: string[], backdrops: string[] = [], live = true): void {
+ * until they're decoded (`low`: quietly): boot asks for what the title needs while the rest of the page loads. */
+export function prefetchKeys(keys: string[], backdrops: string[] = [], live = true, low = false): void {
   const want = new Set<string>();
   for (const k of keys) {
     const got = entryOf(k);
@@ -332,7 +333,7 @@ export function prefetchKeys(keys: string[], backdrops: string[] = [], live = tr
     }
   for (const id of want) {
     const [name, i] = id.split('/');
-    void atlasBlob(name, Number(i));
+    void atlasBlob(name, Number(i), low);
   }
 }
 

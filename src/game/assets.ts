@@ -461,6 +461,12 @@ export function bootPrefetch(feet: string[], pizzas: string[]): void {
 
 // ——— the title's room, live: behind the splash ———
 
+/** Start fetching the title's room, quietly, once boot's own downloads are done (its sounds in: BootScene.create):
+ * the line is otherwise idle while boot decodes the title's art. */
+export function prefetchTitleRoom(): void {
+  if (showsLive('trattoria')) void initPacks().then((packed) => packed && prefetchKeys([], ['trattoria'], true, true));
+}
+
 let titleRoom: Promise<void> | null = null;
 /** The title's room with Animated stages on: its live base and moving parts (the fire's, smoke's, curtains' and
  * passers-by's frames: ~1.1 MB from the packs), decoded and made. The splash doesn't show the room, so boot starts this

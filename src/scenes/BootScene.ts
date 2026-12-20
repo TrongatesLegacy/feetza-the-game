@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { FEET } from '../data/feet';
 import { BOSS_MINION, WAVES_PER_STAGE } from '../data/stages';
-import { bootPrefetch, generateAll, loadPropSprites, loadTitleRoom, warmLaterArt } from '../game/assets';
+import { bootPrefetch, generateAll, loadPropSprites, loadTitleRoom, prefetchTitleRoom, warmLaterArt } from '../game/assets';
 import { bossFor, isMiniWave, miniFor } from '../game/Run';
 import { asSavedRun } from '../game/nemesis';
 import { abilityPeel, equippedPeel, peelPlaces, wornSkin } from '../game/peels';
@@ -29,6 +29,8 @@ export class BootScene extends Phaser.Scene {
 
   async create(): Promise<void> {
     const bar = this.registry.get('loadingBar') as ReturnType<typeof ui.loading>;
+    // (the sounds are in: the title's room starts coming down, quietly, while the title's art is decoded)
+    prefetchTitleRoom();
     audio.init(this.game);
     try {
       await Promise.race([
