@@ -749,7 +749,7 @@ export const NAPKINNINJA_CARD: CardSceneSpec = {
   id: 'napkinninja',
   frame: 'window',
   motion: 'still',
-  focus: { x: 275, y: 138, r: 120 },
+  focus: { x: 300, y: 138, r: 120 },
   budget: 1.5 * 1048576,
   layers: [
     {
