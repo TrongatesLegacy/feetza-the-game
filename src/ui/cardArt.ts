@@ -22,8 +22,8 @@
 //   wakes or redraws there.
 // - Kept across a redraw (`keep`: the shop draws itself afresh on every buy, Reheat or reroll): a card still on show is
 //   handed its element back, with its pixels, its live code and its time, so nothing blanks, fades in again or jumps.
-// - Shown at once when its art is in memory (a card seen this session): no fade; one whose art had to be fetched or
-//   decoded fades in.
+// - Shown at once when its art comes within INSTANT_MS (in memory, a card seen this session; or a quick decode from
+//   the HTTP or art cache): no fade. Art that had to come down the line fades in.
 // - Going live is spread out: a card shows its still at once, and its live code is set up and its `prepare` steps run
 //   (CardHooks.prepare: its feet painted, its caches made) a slice at a time in idle moments, one card after another;
 //   only then does it move. A frame starts at most one card moving for the first time. So a shop of six Legendaries
@@ -127,7 +127,7 @@ const NEAR = '100% 0px';
 const nearIOs = new Map<Element | null, IntersectionObserver>();
 
 /** Is a lazy card's art wanted (near the view; before its near observer has said, on screen)? A card not lazy: always. */
-const awake = (s: Shown): boolean => !s.lazy || (s.nearWatched ? !!s.near : s.onScreen);
+const awake = (s: Shown): boolean => !s.lazy || (s.nearWatched && s.near !== undefined ? s.near : s.onScreen);
 
 /** Watch a lazy card against its scrolling list, with NEAR's margin (once it's on the page: the list it's in). */
 function watchNear(s: Shown): void {
@@ -257,6 +257,12 @@ function sweep(): void {
       x.nearWatched = false;
       x.unhost?.();
       goStill(x);
+    }
+  // (a scrolling list gone from the page: its near observer with it)
+  for (const [root, o] of nearIOs)
+    if (root && !root.isConnected) {
+      o.disconnect();
+      nearIOs.delete(root);
     }
 }
 
@@ -614,8 +620,9 @@ function start(s: Shown, art: CardArt): void {
   kick();
 }
 
-/** Art that came within this long of being asked for (ms: a frame or two) shows at once, without the fade. */
-const INSTANT_MS = 40;
+/** Art that came within this long of being asked for (ms: a decode from the HTTP or art cache, a few frames) shows at
+ *  once, without the fade. */
+const INSTANT_MS = 150;
 
 // ——— going live, a slice at a time ———
 
@@ -733,12 +740,20 @@ function hostOn(s: Shown, host: HTMLElement): void {
  *  and mode. */
 export type ArtKeep = Map<string, HTMLElement>;
 
+/** Elements handed out in this task (one redraw): the same topping twice in one view gets two elements, not one moved. */
+const claimed = new WeakSet<HTMLElement>();
+function claim(el: HTMLElement): void {
+  claimed.add(el);
+  queueMicrotask(() => claimed.delete(el));
+}
+
 /** A kept element for this topping and mode, still alive: handed back (moved to its new host card), its pixels, live
  *  code and time as they were. Null when there's none. */
 function reuse(keep: ArtKeep, id: string, mode: CardArtMode, host: HTMLElement | null): HTMLElement | null {
   const el = keep.get(`${id}|${mode}`);
   const s = el && byEl.get(el);
-  if (!el || !s || !shown.has(s)) return null;
+  if (!el || !s || !shown.has(s) || claimed.has(el)) return null;
+  claim(el);
   // (off the page for a moment while the view's new tree is put together: not let go meanwhile)
   s.placed = false;
   s.made = madeAt();
@@ -781,7 +796,10 @@ export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElemen
   byEl.set(el, s);
   observe(s);
   if (mode === 'full' && o.host) hostOn(s, o.host);
-  if (o.keep) o.keep.set(`${id}|${mode}`, el);
+  if (o.keep) {
+    o.keep.set(`${id}|${mode}`, el);
+    claim(el);
+  }
   // (a lazy card's art is asked for when it first comes near the screen: wake)
   if (lazy) return el;
   const now = cardArtNow(id);
