@@ -164,7 +164,8 @@ const MEDAL_K = 1.1;
 const MEDAL_BOSS_K = 0.85;
 /** A light repeat's sound waits this long (game s) after another moment's sound has started. */
 const SOUND_GAP = 0.8;
-/** How long (game s) a full moment that came due while another showed may wait for its turn. */
+/** How long (game s) a full moment that came due while another showed may stay waiting before a newer one due
+ *  takes its place (it plays as the showing banner goes). */
 const WAIT = 2.5;
 const RANK = { big: 3, mid: 2, small: 1 } as const;
 /** The stock textures the flourishes draw that the scene doesn't always have (made here if it hasn't). */
@@ -228,8 +229,9 @@ export class LegendMoments {
   private dead = false;
   /** When a moment's sound last started (game s). */
   private lastSound = -1e9;
-  /** A full moment that came due while another's banner showed: it plays as that one goes (the biggest waiting, if
-   *  it's waited no more than WAIT seconds), so a rare big one isn't lost under a frequent one. */
+  /** A full moment that came due while another's banner showed: it plays as that one goes (the biggest waiting; one
+   *  waiting longer than WAIT seconds gives way to any newer one), so a rare big one isn't lost under a frequent
+   *  one. */
   private next: { id: string; at: number } | null = null;
 
   constructor(h: MomentHost) {
@@ -442,10 +444,11 @@ export class LegendMoments {
     if (this.banner !== made) return;
     this.banner = null;
     // the one waiting its turn, if it's still in time and the wave's still on
+    // (no age check here: the banner's own length bounds the wait, and the game clock may run fast)
     const w = this.next;
     this.next = null;
     const now = this.h.now();
-    if (!w || now - w.at > WAIT || !this.h.live() || momentDev.off || !this.ready(w.id)) return;
+    if (!w || !this.h.live() || momentDev.off || !this.ready(w.id)) return;
     const t0 = performance.now(); // real-time: a dev budget
     this.lastFull.set(w.id, now);
     this.lastLight.set(w.id, now);
@@ -469,10 +472,14 @@ export class LegendMoments {
     /** How far across a flourish reaches: in a boss fight a little narrower (the boss's bar and its move's caption
      *  are to the banner's left). */
     const wx = boss ? 0.7 : 1;
-    /** Later in the moment, while its banner still shows. */
+    /** Later in the moment, while its banner still shows (on the tweens' clock, so it keeps pace with them when
+     *  they're slowed). */
     const later = (ms: number, f: () => void) =>
-      sc.time.delayedCall(ms, () => {
-        if (sc.sys?.isActive() && showing()) f();
+      sc.tweens.addCounter({
+        from: 0, to: 1, duration: ms,
+        onComplete: () => {
+          if (sc.sys?.isActive() && showing()) f();
+        },
       });
     const bx = cx;
     const by = top + (ART.y + ART.h / 2) * k;
@@ -568,13 +575,15 @@ export class LegendMoments {
         sc.tweens.add({ targets: blink, alpha: 0.9, scale: 4 * k, duration: 180, yoyo: true, ease: 'Quad.Out' });
         sc.tweens.add({ targets: grains, alpha: 1, delay: 120, duration: 260 });
         sc.tweens.add({ targets: turn, r: 1, duration: 420, ease: 'Cubic.Out', onUpdate: place });
-        sc.tweens.add({ targets: turn, t: 0.45, duration: 1100, ease: 'Sine.InOut', onUpdate: place });
+        // (turning until the drop, then the grains are the drop's)
+        sc.tweens.add({ targets: turn, t: 0.42, duration: 1000, ease: 'Sine.InOut', onUpdate: place });
         later(1020, () => {
           // (all at once, hard: each grain streaks down as it falls)
           grains.forEach((g, i) => {
             sc.tweens.add({
               targets: g, y: g.y + (320 + (i % 4) * 40) * k, x: g.x + (((i * 11) % 9) - 4) * 4 * k,
-              scaleY: g.scaleY * 2.6, scaleX: g.scaleX * 0.7, angle: 0, duration: 420, delay: (i % 5) * 8, ease: 'Quad.In',
+              scaleY: g.scaleY * 2.6, scaleX: g.scaleX * 0.7, angle: 0,
+              duration: 420, delay: (i % 5) * 8, ease: 'Quad.In',
             });
             sc.tweens.add({ targets: g, alpha: 0, delay: 260 + (i % 5) * 8, duration: 160 });
           });
@@ -673,7 +682,8 @@ export class LegendMoments {
         // Frost Giant: the mountain's two eyes open either side of the banner, its breath of frost rolls down over
         // it, icicles grow down from its foot and rime glints along its frame
         for (const side of [-1, 1]) {
-          const e = add(sc.add.image(bx + side * 440 * k * wx, by - 30 * k, 'glow').setTint(0x2a8cff).setBlendMode(ADD));
+          const e = add(sc.add.image(bx + side * 440 * k * wx, by - 30 * k, 'glow').setTint(0x2a8cff));
+          e.setBlendMode(ADD);
           e.setScale(1.3 * k, 0).setAlpha(1);
           sc.tweens.add({ targets: e, scaleY: 0.6 * k, duration: 220, delay: 120, ease: 'Back.Out' });
           sc.tweens.add({ targets: e, scaleY: 0, alpha: 0, delay: 1100, duration: 240, ease: 'Quad.In' });
@@ -685,7 +695,9 @@ export class LegendMoments {
         const fog = add(sc.add.image(bx, top - 60 * k, 'glow').setTint(0xe8f8ff).setBlendMode(ADD).setAlpha(0));
         fog.setScale(5.4 * k, 1.2 * k);
         sc.tweens.add({ targets: fog, alpha: 0.55, duration: 260, delay: 260 });
-        sc.tweens.add({ targets: fog, y: top + (BH + 120) * k, scaleY: 1.8 * k, delay: 260, duration: 1000, ease: 'Sine.In' });
+        sc.tweens.add({
+          targets: fog, y: top + (BH + 120) * k, scaleY: 1.8 * k, delay: 260, duration: 1000, ease: 'Sine.In',
+        });
         sc.tweens.add({ targets: fog, alpha: 0, delay: 960, duration: 320 });
         // and its frost falling across the place
         for (let i = 0; i < 22; i++) {
@@ -694,7 +706,7 @@ export class LegendMoments {
           fk.setBlendMode(ADD).setScale((1 + (i % 3) * 0.25) * k);
           sc.tweens.add({
             targets: fk, y: top + (BH + 80 + ((i * 29) % 120)) * k, x: x - 60 * k, angle: i % 2 ? 160 : -160,
-            alpha: { from: 1, to: 0 }, delay: 220 + (i % 5) * 60, duration: 1150, ease: 'Sine.In',
+            alpha: { from: 1, to: 0 }, delay: 220 + (i % 5) * 60, duration: 1080, ease: 'Sine.In',
           });
         }
         // icicles from the banner's foot (one drawing, grown down)
@@ -708,7 +720,7 @@ export class LegendMoments {
           const st = add(sc.add.image(x, y, 'star').setTint(0xeafcff).setBlendMode(ADD).setScale(0));
           sc.tweens.add({
             targets: st, scale: (0.16 + (i % 3) * 0.05) * k, angle: 45,
-            delay: 500 + i * 60, duration: 260, yoyo: true, hold: 160, ease: 'Sine.InOut',
+            delay: 480 + i * 50, duration: 240, yoyo: true, hold: 140, ease: 'Sine.InOut',
           });
         }
         break;
@@ -730,7 +742,7 @@ export class LegendMoments {
               tweens: [
                 { angle: open, duration: 340, delay: 200 + i * 25, ease: 'Back.Out' },
                 { angle: open + side * 14, duration: 220, ease: 'Sine.InOut', yoyo: true },
-                { angle: open - side * 30, alpha: 0, duration: 360, ease: 'Quad.In' },
+                { angle: open - side * 30, alpha: 0, duration: 290, ease: 'Quad.In' },
               ],
             });
           }
@@ -750,10 +762,13 @@ export class LegendMoments {
       case 'breath': {
         // Dragon's Breath: the dragon's shadow sweeping over from the left, then its jet of fire pouring in from
         // off the top left, across under the banner and away to the right, billowing as it goes
-        const sh = add(sc.add.image(bx - 900 * k * wx, top + 60 * k, 'soft').setTint(0x000000).setAlpha(0));
-        sh.setVisible(!boss);
-        sh.setScale(9 * k * wx, 2.4 * k);
-        sc.tweens.add({ targets: sh, x: bx + 900 * k * wx, alpha: { from: 0.3, to: 0 }, duration: 700, ease: 'Sine.InOut' });
+        if (!boss) {
+          const sh = add(sc.add.image(bx - 900 * k, top + 60 * k, 'soft').setTint(0x000000).setAlpha(0));
+          sh.setScale(9 * k, 2.4 * k);
+          sc.tweens.add({
+            targets: sh, x: bx + 900 * k, alpha: { from: 0.3, to: 0 }, duration: 700, ease: 'Sine.InOut',
+          });
+        }
         // (the jet's path: in from the left of the banner, swooping down under its plaque and up away to the right)
         const P = [
           [boss ? bx - (BW / 2 + 90) * k : bx - 720 * k, top + 90 * k],
@@ -815,7 +830,9 @@ export class LegendMoments {
         const y = top + (BH - 10) * k;
         const fl = add(sc.add.image(bx, y, 'glow').setTint(0xfff6d0).setBlendMode(ADD).setAlpha(0));
         fl.setScale(1 * k);
-        sc.tweens.add({ targets: fl, alpha: 0.95, scale: 3 * k, delay: 220, duration: 160, yoyo: true, ease: 'Quad.Out' });
+        sc.tweens.add({
+          targets: fl, alpha: 0.95, scale: 3 * k, delay: 220, duration: 160, yoyo: true, ease: 'Quad.Out',
+        });
         for (const [i, s] of [[0, 7.5], [1, 5]] as const) {
           const r = add(sc.add.image(bx, y, 'ring').setTint(i ? 0xffffff : look.col).setBlendMode(ADD).setAlpha(0));
           r.setScale(0.3 * k, 0.06 * k);
@@ -832,7 +849,9 @@ export class LegendMoments {
           const d = (340 + ((i * 37) % 360)) * k * wx;
           const hop = (40 + ((i * 23) % 70)) * k;
           sc.tweens.add({ targets: sp, alpha: 1, delay: 240, duration: 60 });
-          sc.tweens.add({ targets: sp, x: bx + side * d, angle: side * 180, delay: 240, duration: 800, ease: 'Quad.Out' });
+          sc.tweens.add({
+            targets: sp, x: bx + side * d, angle: side * 180, delay: 240, duration: 800, ease: 'Quad.Out',
+          });
           sc.tweens.chain({
             targets: sp,
             tweens: [
@@ -963,7 +982,8 @@ function boltGraphic(
   const n = JAG.length - 1;
   const pts = JAG.map((j, i) => {
     const up = arch * Math.sin((Math.PI * i) / n);
-    return [x0 + ((x1 - x0) * i) / n + j * 34 * jag * side, y0 + ((y1 - y0) * i) / n - up + (arch ? j * 10 * jag : 0)] as const;
+    const x = x0 + ((x1 - x0) * i) / n + j * 34 * jag * side;
+    return [x, y0 + ((y1 - y0) * i) / n - up + (arch ? j * 10 * jag : 0)] as const;
   });
   for (const [w, c, a] of [[14, cols[0], 0.35], [6, cols[1], 0.9], [2, cols[2], 1]] as const) {
     g.lineStyle(w, c, a);
