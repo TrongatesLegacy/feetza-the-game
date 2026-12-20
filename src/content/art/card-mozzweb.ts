@@ -805,17 +805,19 @@ function hangSlice(ctx: Ctx, li: number, u: number, t: number): void {
   ctx.restore();
   // the crust along the top, a puffed golden roll
   solid(ctx, (c) => c.roundRect(-wd / 2 - 3, -4, wd + 6, 14, 7), { x: -wd / 2 - 3, y: -4, w: wd + 6, h: 14 }, 'wood', '#d8963e', { line: CARD_LINE * 1.1, ink: INK });
-  // a string of cheese dripping off its tip, stretching and letting go
+  // a string of cheese dripping off its tip, stretching and letting go (the next oozing in as the last one goes: it
+  // fades in, not on in a frame, at the loop point and halfway)
   const ph = (t / LOOP) * 2 % 1;
   const dl = 10 + ph * 26;
-  ctx.strokeStyle = rgba('#f8eed0', 1 - sstep(0.8, 1, ph));
+  const da = sstep(0, 0.06, ph) * (1 - sstep(0.8, 1, ph));
+  ctx.strokeStyle = rgba('#f8eed0', da);
   ctx.lineWidth = 3.4 - ph * 2;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(0, ln);
   ctx.lineTo(0, ln + dl);
   ctx.stroke();
-  ctx.fillStyle = rgba('#f8eed0', 1 - sstep(0.8, 1, ph));
+  ctx.fillStyle = rgba('#f8eed0', da);
   ctx.beginPath();
   ctx.arc(0, ln + dl, 3.4, 0, TAU);
   ctx.fill();
