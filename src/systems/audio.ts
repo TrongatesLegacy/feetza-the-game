@@ -1053,7 +1053,7 @@ class AudioManager {
    * The core pack (every core sound the title's pack doesn't have, ~2 MB), fetched behind the splash and decoded into
    * the cache; memoized. Its sounds are pending meanwhile, as background()'s are: ensure waits for one, and loads it
    * itself if it didn't come. Any that don't come (the fetch failed, no Web Audio) are then loaded one by one through
-   * the first active scene.
+   * the first active scene (and the next, if it shuts down meanwhile).
    */
   loadCore(): Promise<void> {
     if (this.core) return this.core;
@@ -1077,8 +1077,15 @@ class AudioManager {
     this.core = bytes
       .then((b) => this.unpack('core', b, (k, ok) => done.get(k)?.(ok)))
       .then(async (failed) => {
-        const scene = this.anyScene();
-        if (failed.length && scene) await Promise.all(failed.map((k) => this.ensure(scene, k)));
+        // (one by one, through the first active scene: a load the scene's shutdown cut short, boot's as the menu
+        // starts, is tried again through the next, three goes in all)
+        for (let go = 0; go < 3 && failed.length; go++) {
+          if (go) await new Promise((r) => setTimeout(r, 250));
+          const scene = this.anyScene();
+          if (!scene) continue;
+          const ok = await Promise.all(failed.map((k) => this.ensure(scene, k)));
+          failed = failed.filter((_, i) => !ok[i]);
+        }
       });
     return this.core;
   }
