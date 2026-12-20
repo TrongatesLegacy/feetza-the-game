@@ -187,10 +187,12 @@ export class MenuScene extends Phaser.Scene {
   /** Start a run once its code (src/scenes/gameSceneLoad.ts) and `also` are in. Its code that never comes (the line
    *  gone, after its retries) reloads the page: the save is as it was before the tap. */
   private intoRun(also: Promise<unknown>[], start: () => void): Promise<void> {
-    return Promise.all([loadGameScene(this.game), ...also]).then(start, (e: unknown) => {
+    const code = loadGameScene(this.game).catch((e: unknown) => {
       console.warn('[menu] the run could not load', e);
       location.reload();
+      return new Promise<never>(() => {});
     });
+    return Promise.all([code, ...also]).then(start);
   }
 
   private lastLineup: string[] | null = null;
