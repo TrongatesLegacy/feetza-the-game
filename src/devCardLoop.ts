@@ -398,9 +398,10 @@ async function run(): Promise<Record<string, unknown>> {
   let liveLine = '';
   let beatLines: string[] = [];
   if (L) {
-    // (--span a,b: the frames across that stretch, ends included; else across the whole loop)
+    // (--span a,b: the frames across that stretch, ends included; else across the whole loop. It may run on past the
+    // loop point, up to a loop later: 5.7,6.3 on a 6 s loop shows the frames either side of the wrap)
     const span = (q.get('span') ?? '').split(',').map(Number);
-    const sp = span.length === 2 && span.every((v) => v >= 0 && v <= L) && span[1] > span[0] ? span : null;
+    const sp = span.length === 2 && span.every((v) => v >= 0 && v <= 2 * L) && span[1] > span[0] ? span : null;
     const times = sp ? Array.from({ length: N }, (_, i) => +(sp[0] + ((sp[1] - sp[0]) * i) / (N - 1)).toFixed(3)) : Array.from({ length: N }, (_, i) => (L * i) / N);
     const mid = midOf(L);
     // (in rising order: cartFrames steps the live code forward; the loop point's pair last)

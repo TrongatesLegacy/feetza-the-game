@@ -5,6 +5,7 @@
 //   npm run cardloop -- --next                 wait for the pictures of the save you just made, print their paths
 //   npm run cardloop -- --next --at 4.2        the same, with the live card at 4.2 s at full size too
 //   npm run cardloop -- --next --span 1.8,2.6  the same, the strip's frames across 1.8-2.6 s of the loop (a moment up close)
+//                                              (it may cross the loop point: 5.7,6.3 on a 6 s loop shows the wrap)
 //   npm run cardloop -- --stop                 shut it down (as Ctrl-C does)
 //   npm run cardloop -- dragon --once          paint once and exit (no watching)
 //   npm run cardloop -- sheet:kit --only flyer the kit's test sheet (src/devKitSheet.ts), only the panels whose labels
