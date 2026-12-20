@@ -38,7 +38,7 @@ import { applyA11y } from './a11y';
 import { abilityFor, abilityKindLabel, describeAbility } from '../game/abilities';
 import { animateLookImg, hasAnimatedLook, smackLookImg, stopLookOverlays } from '../art/animatedLooks';
 import { GOD_PEEL } from '../data/moveNames';
-import { PEELS, PEEL_BY_ID, buyPeel, checkPeelAchievements, equipPeel, equippedPeel, hasPeel, peelPlaces, peelThumbAsync, peelThumbReady, peelThumbURL, wearSkin, wornSkin, type PeelDef } from '../game/peels';
+import { PEELS, PEEL_BY_ID, buyPeel, checkPeelAchievements, equipPeel, equippedPeel, hasPeel, peelPlaces, peelThumbAsync, peelThumbImg, peelThumbReady, peelThumbURL, wearSkin, wornSkin, type PeelDef } from '../game/peels';
 import { HERO_SUBS } from '../content/heroPeels';
 import { PEEL_GRADE_ORDER, PEEL_ROLES, peelGrade, peelRole, type PeelGrade, type PeelRole } from '../game/peelRanks';
 import { dropdown } from './dropdown';
@@ -1487,7 +1487,7 @@ class UI {
       const d = equippedPeel();
       const worn = wornSkin();
       const look = worn ?? d;
-      const pic = (pd: PeelDef) => h('div', { class: `pk-img${pd.shiny ? ' shiny' : ''}` }, h('img', { src: peelThumbURL(pd.id, 200), alt: '' }));
+      const pic = (pd: PeelDef) => h('div', { class: `pk-img${pd.shiny ? ' shiny' : ''}` }, peelThumbImg(h('img', { alt: '' }) as HTMLImageElement, pd.id, 200));
       const reset = worn
         ? Object.assign(h('button', { class: 'linkish', type: 'button', 'data-fk': 'pk:look' }, 'match my peel'), {
             onclick: () => {
@@ -3394,7 +3394,7 @@ class UI {
         (buy as HTMLButtonElement).disabled = save.crusts < d.cost;
         actions.push(buy);
       }
-      const img = h('img', { src: peelThumbURL(d.id, 300), alt: '' });
+      const img = peelThumbImg(h('img', { alt: '' }) as HTMLImageElement, d.id, 300);
       const chips = [
         h('span', { class: `chip status-chip ${owned ? 'is-owned' : 'is-locked'}` }, owned ? '✓ Unlocked' : '🔒 Locked'),
         d.shiny ? h('span', { class: 'chip shiny-chip' }, d.ultra ? '💎 Ultra rare' : '✨ Shiny') : null,

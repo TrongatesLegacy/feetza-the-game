@@ -639,6 +639,14 @@ export async function peelThumbAsync(id: string, h = 180): Promise<string> {
   return peelThumbURL(id, h);
 }
 
+/** peelThumbURL into an image that's shown at once: one drawn before its places' windows were in is drawn again, whole,
+ *  when they come (the Peel Roulette, the run-start picker, the locker's detail). */
+export function peelThumbImg(img: HTMLImageElement, id: string, h = 180): HTMLImageElement {
+  img.src = peelThumbURL(id, h);
+  if (!peelThumbReady(id, h)) void peelThumbAsync(id, h).then((url) => (img.src = url));
+  return img;
+}
+
 /** A place peel's window, painted (in idle time) or decoded from the art cache, so drawing the peel is quick. */
 export function placePeelReady(id: string): Promise<void> {
   const d = PEEL_BY_ID[id];

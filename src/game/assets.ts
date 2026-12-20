@@ -7,6 +7,7 @@
 // does it too, so nothing ever finds art missing). The art cache (src/game/artCache.ts) keeps what was drawn, so the
 // next visit decodes it off the main thread instead of drawing it again.
 
+import { sceneDef } from '../art/registry';
 import Phaser from 'phaser';
 import '../content/art';
 import '../content/style';
@@ -643,6 +644,9 @@ export function backdropKey(id: BackdropId): string {
 
 export function ensureBackdrop(scene: Phaser.Scene, id: BackdropId): string {
   const key = backdropKey(id);
+  // (every caller has its scene in first, src/game/sceneLoad.ts: without it the old built-in painter, or black, would
+  // be kept under its key)
+  if (import.meta.env.DEV && !scene.textures.exists(key) && !sceneDef(id)) console.error('[assets] a backdrop painted before its scene was in', id);
   if (!scene.textures.exists(key)) addCanvas(scene, key, packedCanvas(key, () => drawBackdrop(id)));
   return key;
 }

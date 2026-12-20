@@ -3,7 +3,7 @@
 
 import { RARITY_DEFS, UPGRADE_KIND_DEFS, kindOf, type Upgrade } from '../data/upgrades';
 import { abilityFor, abilityKindLabel, describeAbility } from '../game/abilities';
-import { PEEL_BY_ID, peelThumbURL } from '../game/peels';
+import { PEEL_BY_ID, peelThumbImg } from '../game/peels';
 import { audio } from '../systems/audio';
 import { slamPrompt } from '../systems/gamepad';
 import { btn, h, toppingWindow, ui } from './ui';
@@ -92,7 +92,7 @@ export function rouletteWindow(o: { current: string; options: string[]; onPick: 
       'button',
       { class: `roul-tile${d.shiny ? ' shiny' : ''}`, type: 'button', 'data-fk': `roul:${id}`, 'aria-label': `${d.name}: ${ab.name}` },
       h('div', { class: 'key' }, String(i + 1)),
-      h('div', { class: 'roul-pic' }, h('img', { src: peelThumbURL(id, 240), alt: '' })),
+      h('div', { class: 'roul-pic' }, peelThumbImg(h('img', { alt: '' }) as HTMLImageElement, id, 240)),
       h('b', { class: 'roul-name' }, d.name),
       h('div', { class: 'abl' }, h('span', { class: `chip ${ab.kind.toLowerCase()}` }, ab.kind), h('b', {}, ab.name), h('span', {}, ab.text)),
       h('span', { class: 'btn green small roul-go' }, 'PLAY WITH THIS'),

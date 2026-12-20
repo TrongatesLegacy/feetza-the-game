@@ -144,7 +144,9 @@ export function stagePlaces(n: number): LocationId[] {
 /** Load the stage of wave n and the one after it (from the shop: in long before they show). Wave n's own first (the
  *  shop's way on waits for them), then the rest (at the finale, memory lane's twenty and every window). */
 export function loadAhead(n: number): Promise<boolean> {
-  return loadScenes(waveScenes(n)).then((ok) =>
-    all([Promise.resolve(ok), loadScenes([...stageScenes(n), ...stageScenes(n + WAVES_PER_STAGE)]), loadPlaces(stagePlaces(n))]),
-  );
+  // (what they are, now: a saved run's are read as it meets the journey, asSavedRun, which ends with this call)
+  const first = waveScenes(n);
+  const rest = [...stageScenes(n), ...stageScenes(n + WAVES_PER_STAGE)];
+  const places = stagePlaces(n);
+  return loadScenes(first).then((ok) => all([Promise.resolve(ok), loadScenes(rest), loadPlaces(places)]));
 }
