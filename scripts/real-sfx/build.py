@@ -91,7 +91,12 @@ Colossus remade):
   node scripts/sfx-fetch/freesound.mjs get 25035 120954 260554 368498 372877 406527 406528 406559 447941 452670 459884 \\
        479296 500714 500715 540080 653294 767058 842382 --out SRC_DIR
 
-(it also uses 234782 and 850718 from the earlier sets). Some recipes in
+(it also uses 234782 and 850718 from the earlier sets), and for batch 10 (the Legendary toppings' moments in a wave):
+
+  node scripts/sfx-fetch/freesound.mjs get 19487 271370 321654 323086 377303 683179 879263 879264 880769 881272 \\
+       --out SRC_DIR
+
+(271370 and 683179 were fetched for earlier sets too). Some recipes in
 every batch keep a layer of the synthesized file they replace, read from git at OLD_REV, so they need the repo's
 history (a shallow clone won't do).
 
@@ -3700,6 +3705,40 @@ def loop_master(name, p, dur, level, xf=0.25, limit=0.84, comp='acompressor=thre
     print('%s: %.2f s loop, 50 ms RMS peak %.1f dB, sample peak %.1f dBFS' % (out, len(x) / SR, rms50(x), peak(x)))
 
 
+# =============================== batch 10: the Legendary toppings' moments in a wave ===============================
+# Each Legendary topping's moment (src/game/legendMoments.ts) plays its own sting as its card sweeps in. The rare, big
+# ones are the loudest; a frequent one is short and sits under the smacks (it plays far quieter on its light repeats).
+
+
+# --- Total Eclipse: a boom drawn in backwards as the dark comes down, a deep impact as the toes cover the sun, a
+# singing bowl struck high for the corona's ring and a shimmer of stars coming out over it ---
+def momenteclipse():
+    return layer([
+        L(879264, 0.95, 0.70, 0.00, -2.0, 3, fin=0.25, fout=0.04),                         # the dark drawn in
+        L(377303, 0.00, 1.40, 0.62, -3.0, -4, fin=0.01, fout=0.6, fx='lowpass=f=4000'),     # the toes over the sun
+        L(271370, 0.00, 1.40, 0.64, 5.0, -4, fin=0.004, fout=0.7),                          # the corona's ring
+        L(880769, 1.40, 1.10, 0.70, 0.0, -8, fin=0.2, fout=0.5, fx='highpass=f=1800'),     # the stars coming out
+    ])
+
+
+# --- Pizzapocalypse: a burning pizza roaring down out of a red sky and landing in the city far off ---
+def momentapocalypse():
+    return layer([
+        L(683179, 0.00, 0.90, 0.00, -4.0, -2, fin=0.06, fout=0.25),                         # its fire roaring
+        L(323086, 0.30, 0.85, 0.02, -2.0, 0, fin=0.04, fout=0.2),                           # its fall and its landing
+        L(879263, 0.00, 1.10, 0.40, -3.0, -7, fin=0.01, fout=0.5, fx='lowpass=f=1800'),     # the city hit, far off
+    ])
+
+
+# --- Thunder Peel: the strike on the peel, its crackle and a close crack of thunder: short (it goes off often) ---
+def momentmjolnir():
+    return layer([
+        L(881272, 0.00, 0.28, 0.00, 0.0, -3, fin=0.001, fout=0.08),                         # the strike
+        L(321654, 0.66, 0.70, 0.03, -1.0, 0, fin=0.004, fout=0.35),                         # the crack of thunder
+        L(19487, 0.70, 0.45, 0.06, 2.0, -8, fin=0.01, fout=0.15, fx='highpass=f=900'),      # the crackle on the peel
+    ])
+
+
 AMB = {'jotunheim': ('ambience_jotunheim', lambda: wrap(jotunheim())), 'bifrost': ('ambience_bifrost', bifrost),
        'firstpizzeria': ('ambience_firstpizzeria', lambda: wrap(firstpizzeria()), dict(limit=0.62)),
        'hotgates': ('ambience_hotgates', lambda: wrap(hotgatesloop())),
@@ -4102,6 +4141,11 @@ RECIPES = {
     'colossusbackfire': ('sfx_colossus_backfire', colossusbackfire, 1.40, -10.5, 0.45),
     'colossusshed': ('sfx_colossus_shed', colossusshed, 1.60, -11.5, 0.45),
     'colossusdeath': ('sfx_colossus_death', colossusdeath, 2.80, -10.6, 0.40),
+    # batch 10: the Legendary toppings' moments (the rare, big ones as loud as a boss's signature move; a frequent one
+    # as a repeated move, under the smacks)
+    'momenteclipse': ('sfx_legendmoment_eclipse', momenteclipse, 2.20, -10.4, 0.6),
+    'momentapocalypse': ('sfx_legendmoment_apocalypse', momentapocalypse, 1.50, -10.8, 0.4),
+    'momentmjolnir': ('sfx_legendmoment_mjolnir', momentmjolnir, 0.85, -12.8, 0.3, 0.70, LIGHT),
 }
 
 # the one-shots the game loops (batch 7): name -> (file, render, loop length s, 50 ms RMS peak dB); see loop_master()
