@@ -298,32 +298,35 @@ const SRS = Math.sin(SROT);
 /** In the star's plane (x, y), which part: the blade (0-3) and its facet (0 the leading, 1 the trailing; 2 the
  *  centre's), and the 2D distance outside it. */
 const sq = { blade: 0, facet: 0, x: 0, y: 0 };
+/** Each blade's turn (cos, sin of -k 90°), and the blade triangle's hypotenuse (to its tip) and crease, worked out once. */
+const BLADE_C = [0, 1, 2, 3].map((k) => Math.cos((-k * Math.PI) / 2));
+const BLADE_S = [0, 1, 2, 3].map((k) => Math.sin((-k * Math.PI) / 2));
+const HYP_X = SR - SC2;
+const HYP_Y = -2 * SC2;
+const HYP_L = len2(HYP_X, HYP_Y);
+const CREASE_X = SR - SC2;
+const CREASE_Y = -SC2;
 function star2D(x0: number, y0: number): number {
   const x1 = x0 * SRC - y0 * SRS;
   const y1 = x0 * SRS + y0 * SRC;
   let best = 9;
   for (let k = 0; k < 4; k++) {
     // rotate into blade k's own frame: its base on x = c, its tip at (R, -c)
-    const ca = Math.cos((-k * Math.PI) / 2);
-    const sa = Math.sin((-k * Math.PI) / 2);
+    const ca = BLADE_C[k];
+    const sa = BLADE_S[k];
     const x = x1 * ca - y1 * sa;
     const y = x1 * sa + y1 * ca;
     // the triangle (c, -c), (c, c), (R, -c): three edges
     const e1 = SC2 - x;
     const e2 = -SC2 - y;
     // the hypotenuse from (c, c) to (R, -c)
-    const hx = SR - SC2;
-    const hy = -2 * SC2;
-    const hl = len2(hx, hy);
-    const e3 = ((x - SC2) * -hy + (y - SC2) * hx) / hl;
+    const e3 = ((x - SC2) * -HYP_Y + (y - SC2) * HYP_X) / HYP_L;
     const d = Math.max(e1 - 0.02, e2, e3);
     if (d < best) {
       best = d;
       sq.blade = k;
       // the crease from the base's middle to the tip
-      const cx = SR - SC2;
-      const cy = -SC2;
-      sq.facet = (x - SC2) * cy - y * cx > 0 ? 0 : 1;
+      sq.facet = (x - SC2) * CREASE_Y - y * CREASE_X > 0 ? 0 : 1;
       sq.x = x;
       sq.y = y;
     }
@@ -344,7 +347,8 @@ function starD(p: V3): number {
   const a = x * SA[0] + y * SA[1] + z * SA[2];
   const b = x * SB[0] + y * SB[1] + z * SB[2];
   const c = x * SN[0] + y * SN[1] + z * SN[2];
-  if (len3(a, b, c) > SR + 0.2) return len3(a, b, c) - SR - 0.1;
+  const r = len3(a, b, c);
+  if (r > SR + 0.2) return r - SR - 0.1;
   const d2 = star2D(a, b);
   // folded: thicker at the centre (the layers), thin to the tips
   const th = STH * (1.3 - 0.6 * smooth(0, SR, len2(a, b)));
