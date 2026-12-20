@@ -8145,6 +8145,9 @@ body.reduced-motion .pzr-legendary img { animation: none !important; }
 .ptile .psell {
   width: 100%;
   min-height: 1.75em;
+  /* the row above casts its buttons' 0.22em shadow (at their 0.72em) into the gap: count it, so the gap you see
+     above SELL is the 0.3em between HEAL and REHEAT (and between FRESH and them), not ~0 */
+  margin-top: calc(0.3em + 0.72 * 0.22em - 0.15em);
 }
 .ptile .psell.blank { visibility: hidden; }
 .ptile .psell .btn.sell {
