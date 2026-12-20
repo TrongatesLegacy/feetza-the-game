@@ -13,7 +13,7 @@
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
-import { loopTurns } from '../../art/scene/cardLive';
+import { loopRate, loopTurns, stillMatched } from '../../art/scene/cardLive';
 import { type R, glowFast, groundShadow, lightPool, solid, within } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
 import { pose, vnoise } from '../../art/style/kit';
@@ -27,6 +27,7 @@ const W = 560;
 const H = 300;
 const LOOP = 6;
 const TAU = Math.PI * 2;
+const w = (rate: number) => loopRate(LOOP, rate);
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (x: number) => x * x * (3 - 2 * x);
@@ -446,7 +447,7 @@ function crowd(ctx: Ctx, P: Parts, t: number): void {
   for (const [i, f] of CROWD.entries()) {
     const ph = hash(i * 3.3);
     // nerves: a bounce while the pizza's in the air
-    const nerve = t < SWISH ? Math.abs(Math.sin((t * loopTurns(LOOP, 2) + ph) * Math.PI)) * 0.12 * sat(t / 0.5) : 0;
+    const nerve = t < SWISH ? Math.abs(Math.sin((t * w(2.5) + ph) * Math.PI)) * 0.12 * sat(t / 0.5) : 0;
     // the leap: two, the first big
     const d = t - SHOT - ph * 0.4;
     const l1 = bump(d, 0, 0.7);
@@ -455,7 +456,9 @@ function crowd(ctx: Ctx, P: Parts, t: number): void {
     const l3 = d > 1.4 ? Math.abs(Math.sin((d - 1.4) * Math.PI * 2.2)) * 0.35 * sat(1 - (d - 1.4) / 1.8) : 0;
     const land = bump(d, 0.66, 0.8) + bump(d, 1.26, 1.4) * 0.6;
     const lift = (nerve + l1 * 3 + l2 * 2 + l3) * 220;
-    const stance = { tilt: Math.sin((t * loopTurns(LOOP, 1) + ph) * TAU) * 0.04 + (l1 + l2 + l3) * (ph - 0.5) * 0.3, sx: 1 + land * 0.1, sy: 1 - land * 0.12 + (l1 + l2) * 0.06, lift };
+    // (a sway a second, whole at the loop; at the still's moment where it was at loopRate's rad/s read as turns)
+    const sway = stillMatched(t, loopTurns(LOOP, 1), w(1), STILL_T);
+    const stance = { tilt: Math.sin((sway + ph) * TAU) * 0.04 + (l1 + l2 + l3) * (ph - 0.5) * 0.3, sx: 1 + land * 0.1, sy: 1 - land * 0.12 + (l1 + l2) * 0.06, lift };
     drawLegColumn(ctx, P.crowd[i], P.cols[i], stance, f.x, CROWD_Y + f.dy, f.w, CROWD_Y + 50);
     drawLitFoot(ctx, P.crowd[i], stance, f.x, CROWD_Y + f.dy, f.w);
   }
