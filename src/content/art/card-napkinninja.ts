@@ -180,10 +180,10 @@ const NST = STONES.length / 9;
 /** Which stones a ray has been tested against (a stamp a ray). */
 const SEEN = new Int32Array(NST);
 let stamp = 0;
-/** One stone against a ray from o along d: [the ray's way into the stone's own unit sphere: its origin and direction],
- *  written to lo and ld. */
 const lo: V3 = [0, 0, 0];
 const ld: V3 = [0, 0, 0];
+/** One stone against a ray from o along d: [the ray's way into the stone's own unit sphere: its origin and direction],
+ *  written to lo and ld. */
 function toStone(q: number, o: V3, d: V3): void {
   const c = STONES[q + 6];
   const s = STONES[q + 7];
@@ -225,9 +225,9 @@ function layer(o: V3, d: V3): [number, number] {
 }
 /** Whether a stone is in the bed (none in front of the lip). */
 const inBed = (q: number): boolean => STONES[q + 1] > LIP_Y + LIP_K * STONES[q] + 0.1;
+let hitT = Infinity;
 /** The nearest stone a ray from the eye meets: its t (or Infinity), the stone in stoneHit. Exact: each stone an
  *  ellipsoid, met by solving the ray into its unit sphere. */
-let hitT = Infinity;
 function rayStones(o: V3, d: V3): number {
   const [t0, t1] = layer(o, d);
   hitT = Infinity;
@@ -298,7 +298,8 @@ const SRS = Math.sin(SROT);
 /** In the star's plane (x, y), which part: the blade (0-3) and its facet (0 the leading, 1 the trailing; 2 the
  *  centre's), and the 2D distance outside it. */
 const sq = { blade: 0, facet: 0, x: 0, y: 0 };
-/** Each blade's turn (cos, sin of -k 90°), and the blade triangle's hypotenuse (to its tip) and crease, worked out once. */
+/** Each blade's turn (cos, sin of -k 90°), and the blade triangle's hypotenuse (to its tip) and crease, worked out
+ *  once. */
 const BLADE_C = [0, 1, 2, 3].map((k) => Math.cos((-k * Math.PI) / 2));
 const BLADE_S = [0, 1, 2, 3].map((k) => Math.sin((-k * Math.PI) / 2));
 const HYP_X = SR - SC2;
@@ -381,7 +382,7 @@ function shadeSkin(p: V3, n: V3, d: V3): RGB {
   const w = potLight(p, n, 0.35);
   const moon = clamp(dot(n, MOON), 0, 1);
   let c = lit(alb, steps(w * 0.9, 3), 0.7 + 1.1 * moon);
-  // the stones' warm light from below on its underside
+  // the hot stones' bounce on its underside (one warm colour, by how far it faces down)
   c = add3(c, [110, 46, 30], smooth(0, -0.7, n[2]) * 0.6);
   // warm from the split in hard bands: a gold torn lip, rust, then the purple-brown
   const a = splitA(u);
@@ -472,7 +473,7 @@ function shadeStone(p: V3, n: V3, d: V3, q: number): RGB {
   const band = smooth(Math.cos(ang * 1.05), Math.cos(ang * 0.9), k) * smooth(0.004, 0.03, w);
   c = add3(c, [600, 330, 100], band * 0.9);
   const nv = Math.max(0, -dot(d, n));
-  c = add3(c, [520, 260, 70], smooth(0.012, 0.06, w) * smooth(0.72, 0.95, 1 - nv) * 1.0);
+  c = add3(c, [520, 260, 70], smooth(0.012, 0.06, w) * smooth(0.72, 0.95, 1 - nv));
   return c;
 }
 /** Whether the potato's light reaches p (on stone `self`) past the other stones: 1 lit … 0, a narrow penumbra where
@@ -481,6 +482,7 @@ function stoneShadow(p: V3, self: number): number {
   const d: V3 = [LMID[0] - p[0], LMID[1] - p[1], LMID[2] - p[2]];
   // t runs 0 … 1 to the light; the layer only
   const [t0, t1] = layer(p, d);
+  if (t1 <= t0) return 1;
   let res = 1;
   eachStone(p, d, t0, Math.min(1, t1), (q) => {
     if (q === self || !inBed(q) || res <= 0) return;
@@ -582,7 +584,7 @@ const ID_STONE = 10;
 const ID_SKIN = 30;
 const ID_FLESH = 31;
 const ID_STAR = 40;
-/** (The star's facets are ID_STAR + blade · 3 + facet: the creases between them inked thin.) */
+// (The star's facets are ID_STAR + blade · 3 + facet: the creases between them inked thin.)
 /** Where the star's lower blade enters the flesh (its tip's way into it). */
 const STAB: V3 = SCN;
 
