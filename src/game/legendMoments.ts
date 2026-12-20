@@ -334,12 +334,9 @@ export class LegendMoments {
     const now = this.h.now();
     const last = this.lastFull.get(id);
     const due = last === undefined || now - last >= m.again;
-    // (one that can't wait takes the place of another's banner showing; one waiting its turn still waits)
-    if (m.now && this.banner && this.ready(id) && due) {
-      const w = this.next;
-      this.endBanner();
-      this.next = w;
-    }
+    // (one that can't wait takes the place of another's banner showing, and of one waiting its turn: the table's
+    // just changed under them, The Last Slice's one pizza left now all of them back)
+    if (m.now && this.banner && this.ready(id) && due) this.endBanner();
     if (!this.banner && this.ready(id) && due) {
       this.lastFull.set(id, now);
       this.lastLight.set(id, now);
@@ -1148,12 +1145,14 @@ export class LegendMoments {
             const c = add(sc.add.image(x0, y0, 'confetti').setTint(BIGTOP[i % 4]).setScale(2 * k));
             c.setAngle(i * 23);
             const n = Math.floor(i / 2);
-            const dx = side * (80 + ((n * 61) % 380)) * k * wx;
+            const dx = side * (80 + ((n * 61) % 380)) * k * wx * (boss ? 0.6 : 1);
+            // (in a boss fight flung out and down, not up towards the boss's bar)
+            const up = boss ? 0 : (20 + ((n * 29) % 150)) * k;
             sc.tweens.add({ targets: c, x: x0 + dx, angle: c.angle + side * 400, duration: 900, ease: 'Quad.Out' });
             sc.tweens.chain({
               targets: c,
               tweens: [
-                { y: y0 - (20 + ((n * 29) % 150)) * k, duration: 300, ease: 'Quad.Out' },
+                { y: y0 - up, duration: 300, ease: 'Quad.Out' },
                 { y: y0 + (220 + ((n * 37) % 160)) * k, alpha: 0, duration: 680, ease: 'Quad.In' },
               ],
             });
@@ -1176,7 +1175,8 @@ export class LegendMoments {
           // (the draw: at the banner's foot, right across, white)
           const fy = top + (BH + 18) * k;
           const fl = add(sc.add.image(bx, fy, 'afx_streak').setBlendMode(ADD).setAlpha(1));
-          fl.setScale((W * 1.1) / 256, 3 * k);
+          // (in a boss fight only round the banner, clear of the boss's bar and its move's caption)
+          fl.setScale((boss ? reach * 2.4 : W * 1.1) / 256, 3 * k);
           sc.tweens.add({ targets: fl, alpha: 0, scaleY: 0.6 * k, duration: 260, ease: 'Quad.Out' });
           // (the whole street goes white a moment)
           const white = add(sc.add.rectangle(W / 2, H / 2, W, H, 0xfff8ea).setBlendMode(ADD).setAlpha(boss ? 0.2 : 0.42));
@@ -1224,6 +1224,8 @@ export class LegendMoments {
         }
         for (let i = 0; i < 6; i++) {
           const side = i % 2 ? 1 : -1;
+          // (in a boss fight the left ones only: the right would rise over the tips)
+          if (boss && side > 0) continue;
           const n = Math.floor(i / 2);
           const x = bx + side * (BW / 2 + 50 + n * 100) * k * wx;
           const bl = add(sc.add.image(x, gy + 70 * k, 'lm_balloon').setTint(BALLOONS[(i + this.n) % 5]).setAlpha(0));
@@ -1245,6 +1247,8 @@ export class LegendMoments {
         const foot = top + (BH + 40) * k;
         const s = 1.1 * k;
         const arc = add(sc.add.image(bx, foot, 'afx_rainbow').setOrigin(0.5, 1).setAlpha(0).setScale(s * wx, s * 0.3));
+        // (in a boss fight its left half only: the right would arch over the tips and off the screen)
+        if (boss) arc.setCrop(0, 0, 512, 540);
         sc.tweens.add({ targets: arc, alpha: 0.55, delay: 140, duration: 260 });
         sc.tweens.add({ targets: arc, scaleY: s, delay: 140, duration: 440, ease: 'Back.Out' });
         sc.tweens.add({ targets: arc, alpha: 0, delay: 1250, duration: 380 });
