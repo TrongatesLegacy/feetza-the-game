@@ -7,7 +7,8 @@
 // - a run loads this stage's and the next one's from the shop (stageScenes: the place, the arenas, the act's other
 //   place for the act peel, memory lane's places at the finale), and the shop's way on waits for the next wave's
 //   (waveScenes) if they still aren't in;
-// - the Peel Locker's windows wait for theirs (placeBaseAsync), and a thumbnail painted without one isn't kept.
+// - every place's window behind the splash once the cards' code is in; the Peel Locker asks for them all again as it
+//   opens, its thumbnails wait for theirs (placeBaseAsync), and one painted without its window isn't kept.
 // A backdrop asked to show before its scene is in (a load that failed, a dev page) keeps the one before it on screen
 // until it comes (src/game/BackdropView.ts).
 
@@ -69,13 +70,16 @@ const all = (ps: Promise<boolean>[]): Promise<boolean> => Promise.all(ps).then((
 /** Load these backdrops' scenes. True once they're all in. */
 export const loadScenes = (ids: readonly BackdropId[]): Promise<boolean> => all([...new Set(ids)].map(loadScene));
 
+/** Every place with a window (the Trattoria's in boot's code; the rest src/content/places/<location>.ts). */
+export const allPlaces = (): LocationId[] => ['trattoria', ...Object.keys(PLACE_FILES).map((k) => k.slice(9, -3) as LocationId)];
+
 /** Load these places' windows (and their scenes). */
 export const loadPlaces = (locs: readonly LocationId[]): Promise<boolean> => all([...new Set(locs)].map(loadPlace));
 
 /** Every backdrop's scene and every place's window (the prebuild, the dev tools and the checks; the finale's wall of
  *  peels). */
 export const loadAllScenes = (): Promise<boolean> =>
-  all([loadScenes(Object.keys(BACKDROP_NAMES) as BackdropId[]), loadPlaces(Object.keys(PLACE_FILES).map((k) => k.slice(9, -3) as LocationId))]);
+  all([loadScenes(Object.keys(BACKDROP_NAMES) as BackdropId[]), loadPlaces(allPlaces())]);
 
 /** loadScenes for a screen that waits: at most `ms` (then false; they keep loading). */
 export function scenesReady(ids: readonly BackdropId[], ms: number): Promise<boolean> {
@@ -132,12 +136,15 @@ export function stageScenes(n: number): BackdropId[] {
  *  and at the finale every one (the wall of peels). */
 export function stagePlaces(n: number): LocationId[] {
   const s0 = Math.max(1, n - waveInStage(n) + 1);
-  if (FINALE.has(locationFor(s0))) return Object.keys(PLACE_FILES).map((k) => k.slice(9, -3) as LocationId);
+  if (FINALE.has(locationFor(s0))) return allPlaces();
   const other = stageIndex(s0) % 2 ? s0 - WAVES_PER_STAGE : s0 + WAVES_PER_STAGE;
   return [locationFor(s0), ...(other >= 1 ? [locationFor(other)] : [])].filter(hasPlaceFile);
 }
 
-/** Load the stage of wave n and the one after it (from the shop: in long before they show). */
+/** Load the stage of wave n and the one after it (from the shop: in long before they show). Wave n's own first (the
+ *  shop's way on waits for them), then the rest (at the finale, memory lane's twenty and every window). */
 export function loadAhead(n: number): Promise<boolean> {
-  return all([loadScenes([...stageScenes(n), ...stageScenes(n + WAVES_PER_STAGE)]), loadPlaces(stagePlaces(n))]);
+  return loadScenes(waveScenes(n)).then((ok) =>
+    all([Promise.resolve(ok), loadScenes([...stageScenes(n), ...stageScenes(n + WAVES_PER_STAGE)]), loadPlaces(stagePlaces(n))]),
+  );
 }

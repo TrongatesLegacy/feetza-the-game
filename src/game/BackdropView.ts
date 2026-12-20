@@ -99,7 +99,7 @@ export class BackdropView {
       this.waiting = { id, wave };
       void loadScene(id).then((ok) => {
         const w = this.waiting;
-        if (!ok || this.gone || w?.id !== id) return;
+        if (!ok || !sceneIn(id) || this.gone || w?.id !== id) return;
         this.waiting = null;
         this.show(id, 600, w.wave ?? this.wave);
         this.onLate?.(id);

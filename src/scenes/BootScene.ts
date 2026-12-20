@@ -2,10 +2,10 @@ import Phaser from 'phaser';
 import { FEET } from '../data/feet';
 import { BOSS_MINION, WAVES_PER_STAGE } from '../data/stages';
 import { bootPrefetch, generateAll, loadPropSprites, warmLaterArt } from '../game/assets';
-import { bossFor, isMiniWave, loopOf, miniFor } from '../game/Run';
-import { asRunPeel } from '../game/nemesis';
+import { bossFor, isMiniWave, miniFor } from '../game/Run';
+import { asSavedRun } from '../game/nemesis';
 import { abilityPeel, equippedPeel, peelPlaces, wornSkin } from '../game/peels';
-import { loadAhead, loadPlaces, loadScenes } from '../game/sceneLoad';
+import { allPlaces, loadAhead, loadPlaces, loadScenes } from '../game/sceneLoad';
 import { loadCardScenes } from '../game/cardScenes';
 import { loadGameScene } from './gameSceneLoad';
 import { save } from '../systems/save';
@@ -59,7 +59,10 @@ export class BootScene extends Phaser.Scene {
     void loadPropSprites();
     // (a saved run's stage: CONTINUE waits for it. A new run's first stage is the Trattoria's, in boot's code)
     const run = save.run;
-    if (run && loopOf(run.wave) === 0) void asRunPeel(abilityPeel(run.peel).id, () => loadAhead(run.wave));
+    if (run) void asSavedRun({ peel: abilityPeel(run.peel).id, endlessPlus: run.endlessPlus }, () => loadAhead(run.wave));
+    // (and once the cards' code is in, every place's window, ~0.45 MB with their scenes: the Peel Locker's place and
+    // act peels draw at once, as they did with every scene in boot's code)
+    void loadCardScenes().then(() => loadPlaces(allPlaces()));
     audio.background('music_menu');
     const boss = bossFor(WAVES_PER_STAGE);
     const stage1 = [...FEET.filter((f) => !f.boss && !f.mini && f.weight > 0 && f.minWave <= WAVES_PER_STAGE).map((f) => f.id), boss, ...(BOSS_MINION[boss] ? [BOSS_MINION[boss]] : [])];

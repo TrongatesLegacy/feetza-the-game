@@ -11,6 +11,7 @@
 
 import type { ArenaId, LocationId } from '../art/backdrops';
 import { MINI_WAVE, STAGES, WAVES_PER_STAGE } from '../data/stages';
+import { endlessPlus } from './Run';
 
 export interface Nemesis {
   /** Ability peels that bring it: the hero and its variants. */
@@ -43,15 +44,19 @@ export function setNemesisPeel(id: string): void {
   run.peel = id;
 }
 
-/** fn's answer as a run with this ability peel meets the journey (the menu reads a saved run's stages before its run
- *  starts). */
-export function asRunPeel<T>(id: string, fn: () => T): T {
+/** fn's answer as a saved run meets the journey (the menu reads a saved run's stages before its run starts): its
+ *  ability peel's nemesis swap, and past the first time through, Endless+'s deal from the run's own seed. */
+export function asSavedRun<T>(saved: { peel: string; endlessPlus?: number }, fn: () => T): T {
   const was = run.peel;
-  run.peel = id;
+  const plus = { ...endlessPlus };
+  run.peel = saved.peel;
+  endlessPlus.on = !!saved.endlessPlus;
+  endlessPlus.seed = saved.endlessPlus || 1;
   try {
     return fn();
   } finally {
     run.peel = was;
+    Object.assign(endlessPlus, plus);
   }
 }
 

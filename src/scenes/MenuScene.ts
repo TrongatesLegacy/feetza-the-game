@@ -12,7 +12,7 @@ import { loadCardScenes } from '../game/cardScenes';
 import { loadGameScene } from './gameSceneLoad';
 import { Fx } from '../game/Fx';
 import { Pizza } from '../game/Pizza';
-import { backdropFor, endCrustsFor, loopOf } from '../game/Run';
+import { backdropFor, endCrustsFor } from '../game/Run';
 import { preparePacked } from '../game/liveBackdrop';
 import { audio } from '../systems/audio';
 import { freshStart, persist, save } from '../systems/save';
@@ -22,7 +22,7 @@ import { ui } from '../ui/ui';
 import { randomLineup } from '../core/shop';
 import { lokiPeek } from '../game/lokiSecret';
 import { abilityPeel, lookPeel } from '../game/peels';
-import { asRunPeel } from '../game/nemesis';
+import { asSavedRun } from '../game/nemesis';
 import { loadScenes, waveScenes } from '../game/sceneLoad';
 import { preloadSmack } from '../game/smacks';
 import { Trait } from '../effects/trait';
@@ -155,13 +155,13 @@ export class MenuScene extends Phaser.Scene {
             const snapshot = save.run!;
             ui.closeAll();
             this.cameras.main.fadeOut(400, 18, 10, 6);
-            // the saved wave's backdrop from its pre-built pack, while the screen fades (a few seconds at most). Not past
-            // the journey's first time through (Endless+ deals its places from the run's own seed, set when it resumes)
-            const first = loopOf(snapshot.wave) === 0;
-            const bd = first ? preparePacked(this, asRunPeel(abilityPeel(snapshot.peel).id, () => backdropFor(snapshot.wave)), 5000) : Promise.resolve();
-            // its scenes' code (loading since the splash: src/game/sceneLoad.ts), asked for again once if it failed (if it
-            // never comes, the run's backdrop shows when it does)
-            const ids = first ? asRunPeel(abilityPeel(snapshot.peel).id, () => waveScenes(snapshot.wave)) : [];
+            // the saved wave's backdrop from its pre-built pack, while the screen fades (a few seconds at most), and its
+            // scenes' code (loading since the splash: src/game/sceneLoad.ts), asked for again once if it failed (if it
+            // never comes, the run's backdrop shows when it does). As the saved run meets the journey: its nemesis
+            // stage, Endless+'s deal
+            const saved = { peel: abilityPeel(snapshot.peel).id, endlessPlus: snapshot.endlessPlus };
+            const bd = preparePacked(this, asSavedRun(saved, () => backdropFor(snapshot.wave)), 5000);
+            const ids = asSavedRun(saved, () => waveScenes(snapshot.wave));
             const code = loadScenes(ids).then((ok) => ok || loadScenes(ids));
             // (and the run's props, its code and the topping cards' code, loading since the splash: in by now, unless the
             // line is slow)
