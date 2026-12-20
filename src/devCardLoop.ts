@@ -303,29 +303,33 @@ async function valuesSheet(only?: string[]): Promise<{ sheet: HTMLCanvasElement;
       lines.push(`${cid}: no card`);
       continue;
     }
-    const spec = cardScene(cid)!;
-    const y = i * RH;
-    ox.drawImage(painted.art.still(), 0, y, 560, 300);
-    const put1 = async (mode: CardArtMode, w: number, h: number, x: number) => {
-      const box = document.createElement('div');
-      Object.assign(box.style, { position: 'relative', width: `${w}px`, height: `${h}px`, flex: 'none' });
-      const art = toppingArt(cid, mode)!;
-      Object.assign(art.style, { position: 'absolute', inset: '0' });
-      box.append(art);
-      document.body.append(box);
-      await frame2();
-      await frame2();
-      ox.drawImage(art.querySelector('canvas')!, x, y, w * 2, h * 2);
-      box.remove();
-    };
-    await put1('window', 137, 105, 570);
-    await put1('strip', 65, 41, 854);
-    const named = heroes.get(cid);
-    const h = heroOf(named, spec.focus);
-    const v = spec.frame === 'window' ? valueLines(cardValues(painted.art.still(), h.hero)) : ['values: a full card (not measured)'];
-    lines.push(`${cid.padEnd(14)} ${v[0].replace('values: ', '')}${h.named ? '' : ' (focus middle)'}`, ...v.slice(1).map((l) => `${''.padEnd(14)} ${l.trim()}`));
-    painted.art.thin();
-    letCachesGo(cid);
+    // (its paint let go however the measuring ends)
+    try {
+      const spec = cardScene(cid)!;
+      const y = i * RH;
+      ox.drawImage(painted.art.still(), 0, y, 560, 300);
+      const put1 = async (mode: CardArtMode, w: number, h: number, x: number) => {
+        const box = document.createElement('div');
+        Object.assign(box.style, { position: 'relative', width: `${w}px`, height: `${h}px`, flex: 'none' });
+        const art = toppingArt(cid, mode)!;
+        Object.assign(art.style, { position: 'absolute', inset: '0' });
+        box.append(art);
+        document.body.append(box);
+        await frame2();
+        await frame2();
+        ox.drawImage(art.querySelector('canvas')!, x, y, w * 2, h * 2);
+        box.remove();
+      };
+      await put1('window', 137, 105, 570);
+      await put1('strip', 65, 41, 854);
+      const named = heroes.get(cid);
+      const h = heroOf(named, spec.focus);
+      const v = spec.frame === 'window' ? valueLines(cardValues(painted.art.still(), h.hero)) : ['values: a full card (not measured)'];
+      lines.push(`${cid.padEnd(14)} ${v[0].replace('values: ', '')}${h.named ? '' : ' (focus middle)'}`, ...v.slice(1).map((l) => `${''.padEnd(14)} ${l.trim()}`));
+    } finally {
+      painted.art.thin();
+      letCachesGo(cid);
+    }
   }
   return { sheet: out, lines };
 }

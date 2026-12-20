@@ -54,8 +54,8 @@ export const VALUE_TARGETS: Record<keyof CardValues, [number, 1 | -1, string]> =
   pool: [90, 1, 'the brightest 3% inside the shop crop, %'],
 };
 
-/** sRGB (0–255) to CIE L*, a*, b* (D65). */
-function lab(r: number, g: number, b: number): [number, number, number] {
+/** sRGB (0–255) to CIE L*, a*, b* (D65), into the planes at i. */
+function lab(r: number, g: number, b: number, Lp: Float32Array, Ap: Float32Array, Bp: Float32Array, i: number): void {
   const f = (c: number) => {
     c /= 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -67,7 +67,9 @@ function lab(r: number, g: number, b: number): [number, number, number] {
   const Y = 0.2126 * R + 0.7152 * G + 0.0722 * B;
   const Z = (0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.089;
   const h = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
-  return [116 * h(Y) - 16, 500 * (h(X) - h(Y)), 200 * (h(Y) - h(Z))];
+  Lp[i] = 116 * h(Y) - 16;
+  Ap[i] = 500 * (h(X) - h(Y));
+  Bp[i] = 200 * (h(Y) - h(Z));
 }
 
 /** L*, a*, b* planes of a canvas drawn at w × h. */
@@ -82,7 +84,7 @@ function planes(src: CanvasImageSource, w: number, h: number): { L: Float32Array
   const L = new Float32Array(w * h);
   const A = new Float32Array(w * h);
   const B = new Float32Array(w * h);
-  for (let i = 0; i < w * h; i++) [L[i], A[i], B[i]] = lab(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+  for (let i = 0; i < w * h; i++) lab(px[i * 4], px[i * 4 + 1], px[i * 4 + 2], L, A, B, i);
   return { L, A, B };
 }
 
@@ -115,9 +117,11 @@ export function cardValues(still: CanvasImageSource, hero: HeroEllipse[]): CardV
       if (near) ink[y * W + x] = 1;
     }
   }
-  const hv: number[] = [];
-  for (let i = 0; i < W * H; i++) if (mask[i] && !ink[i]) hv.push(L[i]);
-  const sorted = Float32Array.from(hv).sort();
+  let hN = 0;
+  for (let i = 0; i < W * H; i++) if (mask[i] && !ink[i]) hN++;
+  const sorted = new Float32Array(hN);
+  for (let i = 0, k = 0; i < W * H; i++) if (mask[i] && !ink[i]) sorted[k++] = L[i];
+  sorted.sort();
   const pct = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor((q / 100) * sorted.length))] ?? 0;
   const q25 = pct(25);
   const q50 = pct(50);
@@ -205,7 +209,7 @@ export function cardValues(still: CanvasImageSource, hero: HeroEllipse[]): CardV
     crown: hiN ? hi / hiN : 0,
     shade: loN ? lo / loN : 0,
     hue: (dh * 180) / Math.PI,
-    wash: (100 * wash) / Math.max(1, hv.length),
+    wash: (100 * wash) / Math.max(1, hN),
     marks: (100 * mHit) / Math.max(1, mN),
     lit: (100 * litN) / Math.max(1, sN),
     pool: (100 * hotIn) / Math.max(1, hot),
