@@ -3751,7 +3751,7 @@ def momentsingularity():
         L(412750, 0.45, 1.00, 0.00, -2.0, -2, fin=0.004, fout=0.2),                         # the clock ticking
         L(49240, 0.00, 0.70, 0.30, -3.0, -11, fin=0.02, fout=0.12),                          # time stopping
         L(381822, 0.05, 1.10, 0.28, 0.0, -15, fin=0.15, fout=0.4, fx='lowpass=f=5000'),      # time held
-        L(326304, 0.95, 1.10, 1.02, 0.0, 2, fin=0.01, fout=0.6),                            # the sand drops
+        L(326304, 0.95, 1.10, 1.02, 0.0, 1.5, fin=0.01, fout=0.6),                          # the sand drops
     ])
 
 
@@ -3759,8 +3759,8 @@ def momentsingularity():
 def momentblackhole():
     return layer([
         L(539968, 0.00, 2.00, 0.00, -5.0, 3, fin=0.3, fout=0.6, fx='lowpass=f=700'),       # the deep pull
-        L(877689, 0.00, 1.60, 0.00, 0.0, -2, fin=0.05, fout=0.4),                           # the inhale
-        L(877695, 0.00, 1.30, 0.85, -2.0, -3, fin=0.01, fout=0.5),                          # the gulp
+        L(877689, 0.00, 1.25, 0.00, 0.0, -3, fin=0.05, fout=0.5),                           # the inhale
+        L(877695, 0.00, 1.30, 0.95, -2.0, 1, fin=0.01, fout=0.5),                           # the gulp
     ])
 
 
@@ -3790,7 +3790,7 @@ def momentphoenix():
     return layer([
         L(244926, 0.15, 0.80, 0.00, 2.0, -2, fin=0.05, fout=0.3),                           # the fire catching
         L(244976, 0.00, 0.35, 0.18, 0.0, -4, fin=0.004, fout=0.1),                          # its wings opening
-        L(774252, 0.00, 0.75, 0.20, 2.0, -3, fin=0.01, fout=0.2, fx='highpass=f=600'),      # its cry
+        L(774252, 0.00, 0.75, 0.28, 2.0, 0, fin=0.01, fout=0.2, fx='highpass=f=600'),       # its cry
     ])
 
 
@@ -3814,7 +3814,7 @@ def momentsupernova():
 # --- Doomsday Crust: the snowfield cracking, the whole slab letting go and the wall of powder burying the feet ---
 def momentdoomsday():
     return layer([
-        L(262634, 1.35, 0.30, 0.00, -6.0, 10, fin=0.002, fout=0.12),                         # the crack
+        L(262634, 1.35, 0.30, 0.00, -6.0, 9.5, fin=0.002, fout=0.12),                         # the crack
         L(719865, 0.90, 1.40, 0.15, -2.0, -4, fin=0.1, fout=0.5, fx='lowpass=f=400'),       # the slab letting go
         L(457528, 0.90, 1.30, 0.20, 0.0, 0, fin=0.05, fout=0.4),                            # the powder
     ])
