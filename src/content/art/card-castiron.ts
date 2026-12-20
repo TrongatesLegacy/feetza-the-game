@@ -462,6 +462,8 @@ function barrelD(p: V3): number {
   const x = p[0];
   if (x > CAN_X1 + 1.2) return x - CAN_X1 - 0.6;
   const r = len2(p[1] - CAN_Y, p[2] - CAN_Z);
+  // far off, a bound: all of it lies within 0.55 of its axis
+  if (r > 1) return r - 0.6;
   const k = clamp((x - CAN_X0) / (CAN_X1 - CAN_X0), 0, 1);
   let rad = 0.3 + 0.1 * k;
   for (const rx of ringX) rad += 0.05 * smooth(0.09, 0.05, Math.abs(x - rx));
@@ -526,24 +528,30 @@ const ID_HANDLE = 6;
 const ID_BALL = 7;
 
 const ballD = (p: V3): number => len3(p[0] - BALL[0], p[1] - BALL[1], p[2] - BALL[2]) - BALL_R;
+/** The cannon (barrel, carriage, wheel): all of it lies left of x = −0.4, so to the right of x = 0 a bound. */
+const cannonD = (p: V3): number => (p[0] > 0 ? p[0] + 0.4 : Math.min(barrelD(p), carriageD(p), wheelD(p)));
 function sceneD(p: V3): number {
-  return Math.min(barrelD(p), carriageD(p), wheelD(p), bladeD(p), neckD(p), handleD(p), ballD(p));
+  return Math.min(cannonD(p), bladeD(p), neckD(p), handleD(p), ballD(p));
 }
+const PARTS: [number, (p: V3) => number][] = [
+  [ID_CAR, carriageD],
+  [ID_WHEEL, wheelD],
+  [ID_BLADE, bladeD],
+  [ID_NECK, neckD],
+  [ID_HANDLE, handleD],
+  [ID_BALL, ballD],
+];
+/** Which part a hit point is on: the nearest. */
 function partAt(p: V3): number {
   let best = ID_BARREL;
   let bd = barrelD(p);
-  const tryPart = (id: number, dd: number): void => {
+  for (const [id, f] of PARTS) {
+    const dd = f(p);
     if (dd < bd) {
       bd = dd;
       best = id;
     }
-  };
-  tryPart(ID_CAR, carriageD(p));
-  tryPart(ID_WHEEL, wheelD(p));
-  tryPart(ID_BLADE, bladeD(p));
-  tryPart(ID_NECK, neckD(p));
-  tryPart(ID_HANDLE, handleD(p));
-  tryPart(ID_BALL, ballD(p));
+  }
   return best;
 }
 
