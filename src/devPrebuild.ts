@@ -8,10 +8,11 @@
 // - every backdrop: its still (Animated stages off), then its live layer run through every wave of its stage with a
 //   few stomps (its live base, baked pieces, shade and frame sheets);
 // - the sprites (the title's and a run's props, in atlases apart); each act's feet (the everyday feet in four
-//   buckets; each foot in atlases of its own); the live textures of the feet that move in play (src/game/liveKit.ts: their body, toe band and parts'
-//   frames, glow and heat), in the same groups as the feet, a unit of their own; the pizzas in eight buckets (each
-//   pizza in atlases of its own); the Peel Locker's thumbnails, by Locker group, in chunks; the
-//   topping cards' art (src/game/cardArt.ts: each card's live pieces and shade) in four buckets, a pack of its own.
+//   buckets), each foot in atlases of its own; the live textures of the feet that move in play (src/game/liveKit.ts:
+//   their body, toe band and parts' frames, glow and heat), in the same groups as the feet, a unit of their own; the
+//   pizzas in eight buckets, each pizza in atlases of its own; the Peel Locker's thumbnails, by Locker group, in
+//   chunks; the topping cards' art (src/game/cardArt.ts: each card's live pieces and shade) in four buckets, a pack of
+//   its own.
 //
 // - ?prebuild=plan: lists the units, and who registers what (src/game/packTrace.ts);
 // - ?prebuild=unit: boots, says 'ready', and paints the unit the runner then hands it (window.__prebuildGo);

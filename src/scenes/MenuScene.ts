@@ -165,7 +165,8 @@ export class MenuScene extends Phaser.Scene {
             const code = loadScenes(ids).then((ok) => ok || loadScenes(ids));
             // (and the run's props, its code and the topping cards' code, loading since the splash: in by now, unless the
             // line is slow)
-            this.cameras.main.once('camerafadeoutcomplete', () => void this.intoRun([bd, code, propSpritesReady()], () => this.scene.start('Game', { snapshot })));
+            // (and the Trattoria's live room, boot's: a Pizza Legend's comes behind the splash after the rest)
+            this.cameras.main.once('camerafadeoutcomplete', () => void this.intoRun([bd, code, propSpritesReady(), loadTitleRoom(this)], () => this.scene.start('Game', { snapshot })));
           }
         : null,
       pizzeria: () => {

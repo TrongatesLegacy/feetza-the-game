@@ -622,7 +622,8 @@ export async function generateAll(scene: Phaser.Scene, progress: (p: number, lab
   const [, packed] = await Promise.all([openArtCache(), initPacks()]);
   const timing: [string, number][] = [];
   // the cache first, all at once (decoding runs off the main thread): the sprites, the menu's feet and pizzas, and
-  // the title's backdrop decoded from its pack alongside (its painters wait for that, then take its frames)
+  // the title's still decoded from its pack alongside when the room isn't shown live (its painter waits for that, then
+  // takes its frame; the live room comes behind the splash: loadTitleRoom)
   const reads = Promise.all([spritesFromCache(scene), ...feet.map((id) => loadArt(`foot:${id}`, 2500)), ...pizzas.map((id) => loadArt(`pizza:${id}`, 2500))]);
   // with Animated stages on the room is shown live (its live base and moving parts: src/game/liveBackdrop.ts), and
   // that comes behind the splash (loadTitleRoom); the still is made here

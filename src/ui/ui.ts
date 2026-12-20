@@ -1287,13 +1287,15 @@ class UI {
     const s = this.open(h('div', { class: 'menu' }, logo(), h('div', { class: 'tagline' }, 'Stop the feet. Save the pizza.'), hint), false);
     s.append(madeBy());
     s.style.cursor = 'pointer';
+    // (a failed `ready` lets the tap through too: the menu paints what isn't in)
+    const settled = ready.catch(() => {});
     let isIn = false;
-    void ready.finally(() => (isIn = true));
+    void settled.then(() => (isIn = true));
     const go = () => {
       window.removeEventListener('keydown', go);
       s.removeEventListener('pointerup', go);
       if (!isIn) hint.textContent = 'Opening the pizzeria…';
-      void ready.finally(() => {
+      void settled.then(() => {
         this.close(s);
         onStart();
       });
