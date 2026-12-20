@@ -542,24 +542,37 @@ export function loadPropSprites(ms = 10_000): Promise<void> {
     if (r) {
       const d = r.data as { props?: string[] } | null;
       const bms = r.bitmaps;
-      if (!propsIn && !installing && Array.isArray(d?.props) && d.props.length === bms.length) await installSoon(d.props, (i) => bitmapCanvas(bms[i]));
-      // (any not made into canvases: bitmapCanvas closes the ones it takes, closing twice is harmless)
-      for (const b of bms) b.close();
+      try {
+        if (!propsIn && !installing && Array.isArray(d?.props) && d.props.length === bms.length) await installSoon(d.props, (i) => bitmapCanvas(bms[i]));
+      } finally {
+        // (any not made into canvases: bitmapCanvas closes the ones it takes, closing twice is harmless)
+        for (const b of bms) b.close();
+      }
     }
     if (!propsIn) await paintPropsSoon();
   })()
     .catch((e) => {
       if (import.meta.env.DEV) console.error('[assets] props', e);
     })
-    .finally(ensurePropSprites);
+    .finally(ensurePropsQuietly);
   return propsJob;
+}
+
+/** ensurePropSprites that never throws: a painter that fails must not keep the menu from starting a run (the run's
+ * scene tries again, and a prop that can't be made shows as Phaser's missing texture, as any failed art does). */
+function ensurePropsQuietly(): void {
+  try {
+    ensurePropSprites();
+  } catch (e) {
+    if (import.meta.env.DEV) console.error('[assets] props', e);
+  }
 }
 
 /** The props in, for a way into a run: waits for loadPropSprites (its read gives up after its timeout and paints
  * instead, a slice at a time), then makes anything still missing. */
 export async function propSpritesReady(): Promise<void> {
   if (!propsIn) await loadPropSprites();
-  ensurePropSprites();
+  ensurePropsQuietly();
 }
 
 /** Are the props in? */
