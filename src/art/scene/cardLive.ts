@@ -36,6 +36,10 @@ export const loopRate = (L: number, rate: number): number => (2 * Math.PI * Math
  *  the nearest that comes round a whole number of times in a loop of `L` s (at least once): a phase `(t * loopTurns(L, x)
  *  + ph) % 1` or a count `Math.floor(t * loopTurns(L, x))` is whole at L; times TAU it's a sine's rate. */
 export const loopTurns = (L: number, x: number): number => Math.max(1, Math.round(x * L)) / L;
+/** A phase (radians or turns) at t, running at `rate` (whole turns a loop: loopRate, loopTurns), and the same at the
+ *  still's moment `at` as one running at `was` (the rate it ran at when the still was painted, a rate that didn't come
+ *  round whole): mending a loop that jumped this way leaves the still's pixels as they were. */
+export const stillMatched = (t: number, rate: number, was: number, at: number): number => rate * t + (was - rate) * at;
 
 export interface TwinkleOpts {
   /** Where they pop: an ellipse round (x, y). */

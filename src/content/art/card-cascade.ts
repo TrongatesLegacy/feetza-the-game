@@ -14,7 +14,7 @@
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
-import { loopRate } from '../../art/scene/cardLive';
+import { loopRate, stillMatched } from '../../art/scene/cardLive';
 import { type R, glowFast, groundShadow, lightPool, solid, within } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { skyFill } from '../../art/scene/sky';
@@ -29,8 +29,10 @@ const H = 300;
 const LOOP = 6;
 const TAU = Math.PI * 2;
 const w = (rate: number) => loopRate(LOOP, rate);
-/** `x` times a second, moved to a whole number of times a loop (rad/s: a sine's rate, back where it started at LOOP). */
-const hz = (x: number) => w(x * TAU);
+/** A sine's phase at t: `x` times a second, moved to a whole number of times a loop (back where it started at LOOP),
+ *  and the same at the still's moment as when it ran at `was` rad/s (loopRate's rate times TAU again, which didn't
+ *  come round whole), so the still is as it was. */
+const phase = (t: number, x: number, was: number) => stillMatched(t, w(x * TAU), was, STILL_T);
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const hash = (n: number) => {
@@ -211,7 +213,7 @@ function dinerNeon(ctx: Ctx, t: number): void {
   const z = 5.2;
   const x0 = sx(-0.2, z);
   const top = sy(0.6, z) - 7;
-  const hum = 0.85 + 0.15 * Math.sin(t * hz(3));
+  const hum = 0.85 + 0.15 * Math.sin(phase(t, 3, w(3) * TAU));
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.strokeStyle = rgba('#3a8aff', 0.45 * hum);
@@ -590,7 +592,7 @@ function neon(ctx: Ctx, P: Parts, t: number, refl = false): void {
   }
   ctx.globalAlpha = 1;
   // the border's blue tube (it stays on: it's another circuit)
-  const hum = 0.85 + 0.15 * Math.sin(t * hz(5));
+  const hum = 0.85 + 0.15 * Math.sin(phase(t, 5, w(5) * TAU));
   ctx.strokeStyle = rgba('#3a7aff', 0.5 * hum);
   ctx.lineWidth = 5;
   ctx.beginPath();
@@ -797,7 +799,7 @@ function foot(ctx: Ctx, P: Parts, i: number, t: number): void {
   const land = d > 0.36 && d < 0.5 ? Math.sin(((d - 0.36) / 0.14) * Math.PI) : 0;
   const shake = d > 0 && d < 0.5 ? Math.sin(d * 50) * 0.08 * (1 - d / 0.5) : 0;
   // (before: shifting their weight, waiting for a table)
-  const idle = Math.sin(t * hz(1) + i * 1.7) * 0.03;
+  const idle = Math.sin(phase(t, 1, w(1 / 2) * TAU) + i * 1.7) * 0.03;
   const stance = { tilt: idle + shake, sx: 1 + land * 0.1 - jump * 0.06, sy: 1 - land * 0.12 + jump * 0.1, lift: jump * 0.5 * 220 };
   groundShadow(ctx, f.x + f.w * 0.08, f.y + 1, f.w * 0.55 * (1 - jump * 0.3), Math.max(2.5, f.w * 0.08), 0.85 * (1 - jump * 0.4), '#02030a', 1.3);
   drawLegColumn(ctx, P.feet[i], P.cols[i], stance, f.x, f.y, f.w, f.y + 40);
