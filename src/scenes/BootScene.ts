@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { FEET } from '../data/feet';
 import { BOSS_MINION, WAVES_PER_STAGE } from '../data/stages';
-import { bootPrefetch, generateAll, warmLaterArt } from '../game/assets';
+import { bootPrefetch, generateAll, loadPropSprites, warmLaterArt } from '../game/assets';
 import { bossFor, isMiniWave, miniFor } from '../game/Run';
 import { save } from '../systems/save';
 import { peekDemoFoot, peekMenuLineup } from './MenuScene';
@@ -40,6 +40,10 @@ export class BootScene extends Phaser.Scene {
     ui.splash(() => {
       this.scene.start('Menu');
     });
+    // behind the splash: the props only a run shows (the menu's ways into a run wait for them) and the menu music (it
+    // fades in when it comes)
+    void loadPropSprites();
+    audio.background('music_menu');
     const boss = bossFor(WAVES_PER_STAGE);
     const stage1 = [...FEET.filter((f) => !f.boss && !f.mini && f.weight > 0 && f.minWave <= WAVES_PER_STAGE).map((f) => f.id), boss, ...(BOSS_MINION[boss] ? [BOSS_MINION[boss]] : [])];
     for (let w = 1; w <= WAVES_PER_STAGE; w++) if (isMiniWave(w)) stage1.push(miniFor(w));

@@ -136,11 +136,14 @@ export function installDevTools(game: Phaser.Game): void {
       // already past the splash (the menu or a run is up): nothing to do. It used to wait 60 s for a splash that
       // was long gone, so every dev page (Stages, Style, Looks) took a minute to open after the first time
       const up = () => game.scene.isActive('Menu') || game.scene.isActive('Game');
-      if (up()) return;
+      // (and the props a run shows, which load behind the splash: a dev page's run finds them in)
+      const props = async () => (await import('./game/assets')).propSpritesReady();
+      if (up()) return props();
       for (let i = 0; i < 400 && !document.querySelector('.splash-hint') && !up(); i++) await sleep(150);
-      if (up()) return;
+      if (up()) return props();
       document.querySelector('.screen')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
       await sleep(800);
+      await props();
     },
     /**
      * Start a run from any point. Pass a lineup array (old form) or a scenario:

@@ -1,6 +1,7 @@
 // Generates the procedural textures and registers them with Phaser.
 //
-// Boot draws only what the title screen needs: the sprites, the demo foot and the first backdrop. Every other foot
+// Boot draws only what the title screen needs: the sprites, the demo foot and the first backdrop. The props only a
+// run shows are made behind the splash, and are in before anything can show one (loadPropSprites). Every other foot
 // and every pizza is drawn ahead of need in idle time (warmFootArt: the title screen, the shop and the gaps between
 // waves), or on the spot by whatever asks for it first (ensureFootArt / ensurePizzaArt; reading footMeta or pizzaTops
 // does it too, so nothing ever finds art missing). The art cache (src/game/artCache.ts) keeps what was drawn, so the
@@ -13,7 +14,7 @@ import '../content/styleLive';
 import { drawBackdrop, type BackdropId } from '../art/backdrops';
 import { ART_RES, drawFoot, footPortrait, type FootTextures } from '../art/feetArt';
 import { drawPizzaTop, drawSliceSprite, pizzaPortrait } from '../art/pizzaArt';
-import { buildEventSprites } from '../art/eventArt';
+import { buildEventSprites, propPainters } from '../art/eventArt';
 import { buildSprites } from '../art/sprites';
 import { legacyArt } from '../art/style/registry';
 import { scrollingNow } from '../art/scrolling';
@@ -456,6 +457,87 @@ export function bootPrefetch(feet: string[], pizzas: string[]): void {
     prefetchKeys(keys.filter((k) => !inArtIndex(k)), ['trattoria'], backdropsAnimated());
   });
 }
+
+// ——— the props a run shows: behind the splash ———
+
+/** The art cache's (and the packs') key for the props only a run shows (src/art/eventArt.ts: propPainters): the
+ * bosses', toppings', heroes' and peel abilities' art, most of the sprites' pixels. Boot doesn't wait for them: the
+ * splash starts them (loadPropSprites), the menu's ways into a run wait for them (propSpritesReady), and a run's scene
+ * makes them on the spot if they aren't in yet (ensurePropSprites: a dev page's run, a load that failed). */
+export const PROPS_KEY = 'sprites:props';
+let propsIn = false;
+let propsJob: Promise<void> | null = null;
+
+function installProps(keys: string[], cs: HTMLCanvasElement[]): void {
+  const tm = gameRef?.textures;
+  if (!tm || propsIn) return;
+  keys.forEach((k, i) => tm.exists(k) || tm.addCanvas(k, cs[i]));
+  propsIn = true;
+}
+
+/** Install painted props and keep them for the next visit. */
+function paintedProps(keys: string[], cs: HTMLCanvasElement[]): void {
+  if (propsIn) return;
+  installProps(keys, cs);
+  writeArt(PROPS_KEY, cs, { props: keys }, true);
+}
+
+/** Paint the props a few at a time, with a breath between (behind the splash, when neither the cache nor the packs
+ * have them). */
+async function paintPropsSoon(): Promise<void> {
+  const ps = propPainters();
+  const cs: HTMLCanvasElement[] = [];
+  let t = performance.now();
+  for (const [, draw] of ps) {
+    cs.push(draw());
+    if (performance.now() - t > 12) {
+      await new Promise((r) => setTimeout(r, 0));
+      // (made all at once meanwhile: ensurePropSprites)
+      if (propsIn) return;
+      t = performance.now();
+    }
+  }
+  paintedProps(ps.map(([k]) => k), cs);
+}
+
+/** Make the props now if they aren't in yet (a frame's hitch: only when nothing waited for loadPropSprites). */
+export function ensurePropSprites(): void {
+  if (propsIn || !gameRef) return;
+  syncDraw(PROPS_KEY, () => {
+    const ps = propPainters();
+    paintedProps(ps.map(([k]) => k), ps.map(([, draw]) => draw()));
+  });
+}
+
+/** Load the props (from the art cache or the packs, painted a few at a time when neither has them, or they take
+ * longer than `ms` to come). Boot starts it as the splash shows. */
+export function loadPropSprites(ms = 10_000): Promise<void> {
+  // (not in the balance sim: a run's scene makes them, at the same moment of every run)
+  if (propsIn || !gameRef || NO_WARMER) return Promise.resolve();
+  propsJob ??= (async () => {
+    const r = await readArt(PROPS_KEY, ms).catch(() => null);
+    if (r) {
+      const d = r.data as { props?: string[] } | null;
+      if (!propsIn && Array.isArray(d?.props) && d.props.length === r.bitmaps.length) installProps(d.props, r.bitmaps.map(bitmapCanvas));
+      for (const b of r.bitmaps) b.close();
+    }
+    if (!propsIn) await paintPropsSoon();
+  })()
+    .catch((e) => {
+      if (import.meta.env.DEV) console.error('[assets] props', e);
+    })
+    .finally(ensurePropSprites);
+  return propsJob;
+}
+
+/** The props in, for a way into a run: waits for loadPropSprites up to `ms`, then makes what's still missing. */
+export async function propSpritesReady(ms = 8000): Promise<void> {
+  if (!propsIn) await Promise.race([loadPropSprites(), new Promise((r) => setTimeout(r, ms))]);
+  ensurePropSprites();
+}
+
+/** Are the props in? */
+export const propSpritesIn = (): boolean => propsIn;
 
 let booted = false;
 /** Has boot built the title screen's art? */

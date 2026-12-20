@@ -7,7 +7,7 @@ import { FEET, FOOT_BY_ID } from '../data/feet';
 import { PIZZA_BY_ID } from '../content/pizzaData';
 import { BackdropView } from '../game/BackdropView';
 import { Foot } from '../game/Foot';
-import { warmFootArt } from '../game/assets';
+import { propSpritesReady, warmFootArt } from '../game/assets';
 import { Fx } from '../game/Fx';
 import { Pizza } from '../game/Pizza';
 import { backdropFor, endCrustsFor, loopOf } from '../game/Run';
@@ -154,7 +154,8 @@ export class MenuScene extends Phaser.Scene {
             // the saved wave's backdrop from its pre-built pack, while the screen fades (a few seconds at most). Not past
             // the journey's first time through (Endless+ deals its places from the run's own seed, set when it resumes)
             const bd = loopOf(snapshot.wave) === 0 ? preparePacked(this, backdropFor(snapshot.wave), 5000) : Promise.resolve();
-            this.cameras.main.once('camerafadeoutcomplete', () => void bd.then(() => this.scene.start('Game', { snapshot })));
+            // (and the run's props, loading since the splash: in by now, unless the line is slow)
+            this.cameras.main.once('camerafadeoutcomplete', () => void Promise.all([bd, propSpritesReady()]).then(() => this.scene.start('Game', { snapshot })));
           }
         : null,
       pizzeria: () => {
@@ -200,7 +201,7 @@ export class MenuScene extends Phaser.Scene {
         ui.closeAll();
         audio.sfx('sfx_levelup', { volume: 0.7 });
         this.cameras.main.fadeOut(400, 18, 10, 6);
-        this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Game', { lineup, heat, endless, endlessPlus: endless && save.endlessPlus && save.endlessPlusPick }));
+        this.cameras.main.once('camerafadeoutcomplete', () => void propSpritesReady().then(() => this.scene.start('Game', { lineup, heat, endless, endlessPlus: endless && save.endlessPlus && save.endlessPlusPick })));
       },
       () => this.showMenu(),
     );

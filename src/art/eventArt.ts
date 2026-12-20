@@ -626,46 +626,63 @@ function crustCoin(): HTMLCanvasElement {
   return c;
 }
 
-export function buildEventSprites(): Record<string, HTMLCanvasElement> {
-  const out: Record<string, HTMLCanvasElement> = {
-    ev_balloon: balloon(),
-    ev_drone: drone(),
-    ev_moth: moth(),
-    ev_seagull: seagull(),
-    ev_chest: pizzaBox(0),
-    ev_chest_open: pizzaBox(0.9),
-    ev_mimic: pizzaBox(0.25, true),
-    crust_coin: crustCoin(),
-    p_slipper: slipper(),
-    p_spoon: spoon(),
-    p_tray: tray(),
-    p_pie: pie(),
-    p_cream: splatBlob('#fffaf0', '#e8dcc0'),
-    p_ink: splatBlob('#3a2a5a', '#120a24'),
-    p_tentacle: tentacle(),
-    p_snowball: snowball(),
-    p_reticle: reticle(),
-    p_blackhole: blackHole(),
-    p_piston: piston(),
-    p_valve: valve(),
-    p_wheels: wheels(),
-    p_soot: cloudPuff('#4a4a50', 'rgba(30,30,34,0)'),
-    p_steam: cloudPuff('#ffffff', 'rgba(255,255,255,0)'),
-    p_dough: splatBlob('#f6e6c4', '#d8bf92', 140),
-    p_sand: sandWall(),
-    p_beam: beam(),
-    p_plate: plateDisc(),
-    p_ticket: ticket(),
-    p_ketchup: splatBlob('#e5402a', '#8a1a10', 200),
-  };
+/** Every event sprite and prop as painters, by key (nothing drawn until one is called). */
+function eventPainters(): [string, () => HTMLCanvasElement][] {
+  const out: [string, () => HTMLCanvasElement][] = [
+    ['ev_balloon', balloon],
+    ['ev_drone', drone],
+    ['ev_moth', moth],
+    ['ev_seagull', seagull],
+    ['ev_chest', () => pizzaBox(0)],
+    ['ev_chest_open', () => pizzaBox(0.9)],
+    ['ev_mimic', () => pizzaBox(0.25, true)],
+    ['crust_coin', crustCoin],
+    ['p_slipper', slipper],
+    ['p_spoon', spoon],
+    ['p_tray', tray],
+    ['p_pie', pie],
+    ['p_cream', () => splatBlob('#fffaf0', '#e8dcc0')],
+    ['p_ink', () => splatBlob('#3a2a5a', '#120a24')],
+    ['p_tentacle', tentacle],
+    ['p_snowball', snowball],
+    ['p_reticle', reticle],
+    ['p_blackhole', blackHole],
+    ['p_piston', piston],
+    ['p_valve', valve],
+    ['p_wheels', wheels],
+    ['p_soot', () => cloudPuff('#4a4a50', 'rgba(30,30,34,0)')],
+    ['p_steam', () => cloudPuff('#ffffff', 'rgba(255,255,255,0)')],
+    ['p_dough', () => splatBlob('#f6e6c4', '#d8bf92', 140)],
+    ['p_sand', sandWall],
+    ['p_beam', beam],
+    ['p_plate', plateDisc],
+    ['p_ticket', ticket],
+    ['p_ketchup', () => splatBlob('#e5402a', '#8a1a10', 200)],
+  ];
   // boss props from src/content/props/ (one module per batch of fights)
   const mods = import.meta.glob<{ props: Record<string, () => HTMLCanvasElement> }>('../content/props/*.ts', { eager: true });
-  for (const k of Object.keys(mods).sort()) for (const [key, draw] of Object.entries(mods[k].props)) out[key] = draw();
+  for (const k of Object.keys(mods).sort()) out.push(...Object.entries(mods[k].props));
   for (const [t, label] of Object.entries(TRAIT_INFO) as [FootTrait, string][]) {
     const glyph = [...label][0] === ' ' ? '?' : label.split(' ')[0];
-    out[`trait_${t}`] = badge(glyph);
+    out.push([`trait_${t}`, () => badge(glyph)]);
   }
   return out;
+}
+
+/** What the title screen and the pages off it can show: the wave events (the Pizzapedia's), the trait badges (the
+ * menu's foot), the crust coin and Loki's peek (src/game/lokiSecret.ts). Boot draws these with the sprites; the rest
+ * (the bosses', toppings', heroes' and peel abilities' props: most of the pixels) only a run shows, and they're made
+ * behind the splash (src/game/assets.ts: loadPropSprites). */
+const onTitle = (k: string): boolean => k.startsWith('ev_') || k.startsWith('trait_') || k === 'crust_coin' || k === 'g_loki';
+
+/** The event sprites the title needs (onTitle), drawn. */
+export function buildEventSprites(): Record<string, HTMLCanvasElement> {
+  return Object.fromEntries(eventPainters().filter(([k]) => onTitle(k)).map(([k, draw]) => [k, draw()]));
+}
+
+/** The props a run shows (everything not onTitle), as painters by key. */
+export function propPainters(): [string, () => HTMLCanvasElement][] {
+  return eventPainters().filter(([k]) => !onTitle(k));
 }
 
 export { shade };

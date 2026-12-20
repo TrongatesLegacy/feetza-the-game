@@ -23,7 +23,7 @@ import { ACT_COUNT, BOSS_CREW, BOSS_MINION, MINI_ESCORT, JOURNEY_WAVES, actLabel
 import { Rarity, procOf } from '../data/upgrades';
 import { UPGRADE_BY_ID } from '../content/toppingData';
 import type { Arena } from '../game/arena';
-import { evictFootArt, footPortraitURL, pizzaPortraitURL, setArtWarmBusy, textureURL, texturesInUse, warmFootArt } from '../game/assets';
+import { ensurePropSprites, evictFootArt, footPortraitURL, pizzaPortraitURL, setArtWarmBusy, textureURL, texturesInUse, warmFootArt } from '../game/assets';
 import { BackdropView } from '../game/BackdropView';
 import { packedReady, prepareLive, preparePacked, releaseLive } from '../game/liveBackdrop';
 import { backdropPack, dropBackdropsExcept, prefetchPack } from '../game/packs';
@@ -722,6 +722,9 @@ export class GameScene extends Phaser.Scene implements Arena {
   }
 
   create(): void {
+    // the props a run shows (loading since the splash; the menu waits for them): made now if they aren't in, as on a
+    // dev page's run
+    ensurePropSprites();
     // the run's random streams start (from the dev seed or the sim's, if one is pinned: src/core/rng.ts)
     rng.start();
     this.skipEnding = null;

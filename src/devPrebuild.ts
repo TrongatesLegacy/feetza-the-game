@@ -7,9 +7,10 @@
 // another depends on) and versioned on its own:
 // - every backdrop: its still (Animated stages off), then its live layer run through every wave of its stage with a
 //   few stomps (its live base, baked pieces, shade and frame sheets);
-// - the sprites; each act's feet (the everyday feet in four buckets); the live textures of the feet that move in play
-//   (src/game/liveKit.ts: their body, toe band and parts' frames, glow and heat), in the same groups as the feet, a
-//   unit of their own; the pizzas in eight buckets; the Peel Locker's thumbnails, by Locker group, in chunks; the
+// - the sprites (the title's and a run's props, in atlases apart); each act's feet (the everyday feet in four
+//   buckets); the live textures of the feet that move in play (src/game/liveKit.ts: their body, toe band and parts'
+//   frames, glow and heat), in the same groups as the feet, a unit of their own; the pizzas in eight buckets (each
+//   pizza in atlases of its own); the Peel Locker's thumbnails, by Locker group, in chunks; the
 //   topping cards' art (src/game/cardArt.ts: each card's live pieces and shade) in four buckets, a pack of its own.
 //
 // - ?prebuild=plan: lists the units, and who registers what (src/game/packTrace.ts);
@@ -24,7 +25,7 @@ import { PIZZAS } from './content/pizzaData';
 import { BOSS_MINION, STAGES } from './data/stages';
 import { BackdropView } from './game/BackdropView';
 import { setArtRecorder } from './game/artCache';
-import { ensureBackdrop, ensureFootArt, ensurePizzaArt, generateAll, setGame } from './game/assets';
+import { PROPS_KEY, ensureBackdrop, ensureFootArt, ensurePizzaArt, ensurePropSprites, generateAll, setGame } from './game/assets';
 import { releaseLive } from './game/liveBackdrop';
 import { liveDefOf, prewarmLive } from './game/liveKit';
 import { styleFor } from './art/style/registry';
@@ -402,7 +403,8 @@ async function unitPage(): Promise<void> {
       overrideBackdropAnim(true);
       await generateAll(sc, () => {}, [], []);
       overrideBackdropAnim(null);
-      keep = (k) => (k === 'sprites' ? k : null);
+      ensurePropSprites();
+      keep = (k) => (k === 'sprites' || k === PROPS_KEY ? k : null);
     } else if (u.kind === 'feet') {
       for (const id of u.members) {
         try {
@@ -461,8 +463,12 @@ async function unitPage(): Promise<void> {
       const k = keep(it.key);
       if (k) list.push({ ...it, key: k });
     }
+    const base = name(`${u.kind === 'live' ? 'live-' : ''}${u.id.replace(/^[a-z]+:/, '').replace(/[^a-z0-9]+/gi, '-') || u.kind}`);
+    // each pizza in atlases of its own, and the title's sprites apart from the props: one read fetches only what it
+    // asked for (boot's three menu pizzas were six 1024² bucket atlases, ~2 MB; the title's sprites a seventh of them)
+    if (u.kind === 'sprites') for (const it of list) await packItems(out, `${base}-${it.key.replace(/[^a-z0-9]+/gi, '-')}`, [it], SMALL);
     // (the Locker's order, as the peels were painted)
-    await packItems(out, name(`${u.kind === 'live' ? 'live-' : ''}${u.id.replace(/^[a-z]+:/, '').replace(/[^a-z0-9]+/gi, '-') || u.kind}`), list, SMALL);
+    else await packItems(out, base, list, SMALL);
   }
   const trace = endTrace();
   state.result = { ...out, keys: [...seen], random, regs: trace.regs, data: trace.data, ms: Math.round(performance.now() - t0) };
@@ -518,6 +524,7 @@ async function check(): Promise<void> {
   const results: { key: string; ok: boolean; max: number; diff: number; px: number; note?: string }[] = [];
   overrideBackdropAnim(true);
   await generateAll(sc, () => {}, [], []);
+  ensurePropSprites();
   for (const x of pick) {
     const { key, e, name } = x;
     try {
