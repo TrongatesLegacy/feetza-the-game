@@ -1021,30 +1021,29 @@ class AudioManager {
    * loader decodes a single file, so it gives the same samples. `each` hears of every part as it's done. Resolves to
    * the keys that didn't decode (all of them without the bytes or Web Audio).
    */
-  unpack(name: keyof typeof packs, bytes: ArrayBuffer | null, each?: (key: string, ok: boolean) => void): Promise<string[]> {
+  async unpack(name: keyof typeof packs, bytes: ArrayBuffer | null, each?: (key: string, ok: boolean) => void): Promise<string[]> {
     const ctx = this.context();
     const parts = packs[name].parts;
     const whole = !!bytes && bytes.byteLength >= parts.reduce((n, [, at, len]) => Math.max(n, at + len), 0);
-    return Promise.all(
-      parts.map(([key, at, len]) => {
-        const p: Promise<boolean> = this.game.cache.audio.exists(key)
-          ? Promise.resolve(true)
-          : !ctx || !whole
-            ? Promise.resolve(false)
-            : // (a copy each: decodeAudioData takes its buffer)
-              ctx.decodeAudioData(bytes!.slice(at, at + len)).then(
-                (buf) => {
-                  if (!this.game.cache.audio.exists(key)) this.game.cache.audio.add(key, buf);
-                  return true;
-                },
-                () => false,
-              );
-        return p.then((ok) => {
-          each?.(key, ok);
-          return ok ? null : key;
-        });
-      }),
-    ).then((keys) => keys.filter((k): k is string => k !== null));
+    const one = async ([key, at, len]: [string, number, number]): Promise<string | null> => {
+      let ok = this.game.cache.audio.exists(key);
+      if (!ok && ctx && whole) {
+        try {
+          // (a copy each: decodeAudioData takes its buffer)
+          const buf = await ctx.decodeAudioData(bytes!.slice(at, at + len));
+          if (!this.game.cache.audio.exists(key)) this.game.cache.audio.add(key, buf);
+          ok = true;
+        } catch {
+          /* left to ensure */
+        }
+      }
+      each?.(key, ok);
+      return ok ? null : key;
+    };
+    // (32 at a time: the title's in one go, the core's without ~170 decoders and copies at once)
+    const failed: string[] = [];
+    for (let i = 0; i < parts.length; i += 32) for (const k of await Promise.all(parts.slice(i, i + 32).map(one))) if (k) failed.push(k);
+    return failed;
   }
 
   private core: Promise<void> | null = null;
@@ -1070,21 +1069,24 @@ class AudioManager {
       this.loadingBg.add(k);
     }
     const bytes: Promise<ArrayBuffer | null> = this.context()
-      ? fetch(packs.core.file)
+      ? // (a fetch that stalls gives up after 30 s, for the one-by-one loads; ~2 MB takes 16 s at 1 Mbit/s)
+        fetch(packs.core.file, { signal: AbortSignal.timeout(30_000) })
           .then((r) => (r.ok ? r.arrayBuffer() : null))
           .catch(() => null)
       : Promise.resolve(null);
     this.core = bytes
       .then((b) => this.unpack('core', b, (k, ok) => done.get(k)?.(ok)))
       .then(async (failed) => {
-        // (one by one, through the first active scene: a load the scene's shutdown cut short, boot's as the menu
-        // starts, is tried again through the next, three goes in all)
+        // (one by one, through the first active scene (the loader retries a file twice). Loads the scene's shutdown
+        // cut short, boot's as the menu starts, are tried again through the next, three goes in all; a scene still
+        // up means they failed on their own, and they're left)
         for (let go = 0; go < 3 && failed.length; go++) {
           if (go) await new Promise((r) => setTimeout(r, 250));
           const scene = this.anyScene();
           if (!scene) continue;
           const ok = await Promise.all(failed.map((k) => this.ensure(scene, k)));
           failed = failed.filter((_, i) => !ok[i]);
+          if (scene.sys.isActive()) break;
         }
       });
     return this.core;
@@ -1092,7 +1094,8 @@ class AudioManager {
 
   /** The core sounds in (loadCore), or `maxMs` gone: the menu's ways into a run wait for them. */
   coreReady(maxMs = 8000): Promise<void> {
-    return Promise.race([this.loadCore(), new Promise<void>((r) => setTimeout(r, maxMs))]);
+    let t = 0;
+    return Promise.race([this.loadCore(), new Promise<void>((r) => (t = window.setTimeout(r, maxMs)))]).finally(() => clearTimeout(t));
   }
 
   /** Warm the cache in the background so later transitions are instant. */
