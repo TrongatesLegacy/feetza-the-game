@@ -260,7 +260,8 @@ const LIGHT: FootLight = {
     { from: [-0.95, -0.25], col: '#c8b8ff', a: 1, w: 5.5 },
     { from: [0.9, 0.1], col: '#ffd890', a: 0.85, w: 3 },
   ],
-  // her skin gone just over the sweatband's top (about 280 design units over her sole): the band ends her, a sock top
+  // her skin solid to 268 design units over her sole and gone at 284, just over the sweatband's top (about 280): the
+  // band ends her, as a sock top would
   fade: [284, 268],
 };
 

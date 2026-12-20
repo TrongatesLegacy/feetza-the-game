@@ -13,7 +13,8 @@
 // rails, the windscreen's top edge at the bottom), the box traced pixel by pixel with march.ts as solids, every edge
 // inked (the base, its printed front, the pizza inside, the open lid with its tuck flap and its corrugated edge); the
 // foot, tipped back and whole in the frame, a rolled jeans cuff at her ankle and a short stub of her jeans over it
-// fading into the night's dark well inside the frame (no leg from the top edge); then crisp devices: the lid's quiver lines, the foot's flight arcs, the WHAP star and kraft scraps.
+// fading into the night's dark well inside the frame (no leg from the top edge); then crisp devices: the lid's quiver
+// lines, the foot's flight arcs, the WHAP star and kraft scraps.
 //
 // Scale: the box and the lid about four fifths of the clear band's height; the foot about 106 across.
 
@@ -760,7 +761,7 @@ function cuff(ctx: Ctx, f: LitFoot, ly: number, h: number, puff: number): void {
   cv.width = cv.height = 0;
 }
 
-/** Her jeans' leg just over the cuff: dark indigo, widening, lit down its left, gone into the night's dark a short way
+/** Her jeans' leg just over the cuff: dark indigo, widening, lit down its left, gone into the night's dark 18 units
  *  up, well inside the frame (painted on a canvas of its own so the fade takes only the jeans). */
 function jeans(ctx: Ctx, f: LitFoot, ly: number): void {
   const [hw, cx] = legSpan(f, ly - 26);
