@@ -3223,6 +3223,9 @@ class UI {
   // ——— Peel Locker: every peel, the achievements that unlock them, and what you equip and wear ———
   locker(onClose: () => void, pickMode: 'ability' | 'look' | null = null): HTMLElement {
     const pick = !!pickMode;
+    // the place and act peels' windows load with their scenes (src/game/sceneLoad.ts): all asked for now, at once, so
+    // their thumbnails aren't each kept waiting for their own code when their turn to be drawn comes
+    void loadPlaces(PEELS.flatMap((d) => peelPlaces(d.id)));
     // three filters, each defaulting to All: the peel's rank, its role, and where it comes from (the old tabs' groups;
     // Closest goals, the achievements nearest done, is the last)
     type Source = 'all' | 'feet' | 'bosses' | 'pizzas' | 'places' | 'events' | 'acts' | 'heroes' | 'gods' | 'crusts' | 'shiny' | 'zombies' | 'goals';
@@ -3322,9 +3325,7 @@ class UI {
         // thumbnails already made or in the art cache are only decodes: ask for them all at once
         for (let i = thumbQ.length - 1; i >= 0; i--) if (peelThumbReady(thumbQ[i].dataset.peel!)) void fillThumb(thumbQ.splice(i, 1)[0]);
         if (!thumbQ.length) break;
-        // the rest are drawn, one at a time; their places' windows (code that loads with their scenes) are all
-        // asked for at once, so a cold visit doesn't fetch them one after another
-        void loadPlaces(thumbQ.flatMap((img) => peelPlaces(img.dataset.peel!)));
+        // the rest are drawn, one at a time
         const at = thumbQ.findIndex(onScreen);
         await fillThumb(thumbQ.splice(Math.max(0, at), 1)[0]);
         // give the frame back once this one has had ~8 ms of thumbnail work
