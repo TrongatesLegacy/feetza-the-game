@@ -29,6 +29,8 @@ const H = 300;
 const LOOP = 6;
 const TAU = Math.PI * 2;
 const w = (rate: number) => loopRate(LOOP, rate);
+/** `x` times a second, moved to a whole number of times a loop (rad/s: a sine's rate, back where it started at LOOP). */
+const hz = (x: number) => w(x * TAU);
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const hash = (n: number) => {
@@ -209,7 +211,7 @@ function dinerNeon(ctx: Ctx, t: number): void {
   const z = 5.2;
   const x0 = sx(-0.2, z);
   const top = sy(0.6, z) - 7;
-  const hum = 0.85 + 0.15 * Math.sin(t * w(3) * TAU);
+  const hum = 0.85 + 0.15 * Math.sin(t * hz(3));
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.strokeStyle = rgba('#3a8aff', 0.45 * hum);
@@ -588,7 +590,7 @@ function neon(ctx: Ctx, P: Parts, t: number, refl = false): void {
   }
   ctx.globalAlpha = 1;
   // the border's blue tube (it stays on: it's another circuit)
-  const hum = 0.85 + 0.15 * Math.sin(t * w(5) * TAU);
+  const hum = 0.85 + 0.15 * Math.sin(t * hz(5));
   ctx.strokeStyle = rgba('#3a7aff', 0.5 * hum);
   ctx.lineWidth = 5;
   ctx.beginPath();
@@ -603,7 +605,8 @@ function neon(ctx: Ctx, P: Parts, t: number, refl = false): void {
     glowFast(ctx, STAR.x, STAR.y, 30, '#ffd860', 0.35 * Math.min(1, sl));
     for (let i = 0; i < 5; i++) {
       const a = -Math.PI / 2 + (i * TAU) / 5;
-      const on = (Math.floor(t * w(4) + 0.5) + i) % 2 ? 1 : 0.5;
+      // (4 blinks a second: 24 a loop, even, so each bulb is as it was at the loop point)
+      const on = (Math.floor(t * 4 + 0.5) + i) % 2 ? 1 : 0.5;
       ctx.fillStyle = rgba('#fff4c0', Math.min(1, sl) * on);
       ctx.beginPath();
       ctx.arc(STAR.x + Math.cos(a) * 13, STAR.y + Math.sin(a) * 13, 2, 0, TAU);
@@ -613,7 +616,8 @@ function neon(ctx: Ctx, P: Parts, t: number, refl = false): void {
   // the EAT box's bulbs, chasing round it; EAT
   const al = eatLight(t);
   if (al > 0) {
-    const ph = Math.floor(t * w(8) + 0.5);
+    // (8 steps a second: 48 a loop, a whole number of rounds of three)
+    const ph = Math.floor(t * 8 + 0.5);
     for (const [i, [x, y]] of eatBulbs().entries()) {
       const on = (i - ph + 300) % 3 === 0 ? 1 : 0.35;
       glowFast(ctx, x, y, 6, '#ffd860', 0.5 * on * Math.min(1, al));
@@ -793,7 +797,7 @@ function foot(ctx: Ctx, P: Parts, i: number, t: number): void {
   const land = d > 0.36 && d < 0.5 ? Math.sin(((d - 0.36) / 0.14) * Math.PI) : 0;
   const shake = d > 0 && d < 0.5 ? Math.sin(d * 50) * 0.08 * (1 - d / 0.5) : 0;
   // (before: shifting their weight, waiting for a table)
-  const idle = Math.sin(t * w(1 / 2) * TAU + i * 1.7) * 0.03;
+  const idle = Math.sin(t * hz(1) + i * 1.7) * 0.03;
   const stance = { tilt: idle + shake, sx: 1 + land * 0.1 - jump * 0.06, sy: 1 - land * 0.12 + jump * 0.1, lift: jump * 0.5 * 220 };
   groundShadow(ctx, f.x + f.w * 0.08, f.y + 1, f.w * 0.55 * (1 - jump * 0.3), Math.max(2.5, f.w * 0.08), 0.85 * (1 - jump * 0.4), '#02030a', 1.3);
   drawLegColumn(ctx, P.feet[i], P.cols[i], stance, f.x, f.y, f.w, f.y + 40);
