@@ -14,6 +14,19 @@
 //                                     outside a unit's files. It rewrites --out in place, deleting what it doesn't
 //                                     keep: locally, point --out at a copy; with no packs, no Chrome or a failure
 //                                     it deletes them all)
+//   node scripts/prebuild/run.mjs --shard 2/4 --shard-out DIR   (paint only this shard's share of the stale units,
+//                                     balanced by each unit's cost (its last paint's time, in build.json; an estimate
+//                                     by kind when there's none), into DIR (default .prebuild/shard): its units'
+//                                     build entries (shard.json) and the atlases it encoded. --out is read, never
+//                                     written. Every shard must start from the same packs and source)
+//   node scripts/prebuild/run.mjs --merge DIR…   (no Chrome: puts the shards' units together with the packs in --out
+//                                     into a new set, exactly what an unsharded run would have written, and swaps it
+//                                     in whole. Fails, leaving --out as it was, unless every shard of one plan is
+//                                     there, each from these packs and this source, together covering every stale
+//                                     unit once)
+//   --dry also prints a line for CI: `[prebuild] plan: stale=S units=U cost=C shards=N` (C: the stale units' recorded
+//   seconds of page and cwebp time; N: how many runners to share them over, 1 for a small change, up to
+//   --max-shards, default 8)
 //   options: --jobs N (pages painting at once; default: CI 3, else half the cores, at most 4), --encode-jobs N (cwebp
 //            processes at once; default: CI as many as --jobs, else 1), --only a,b (unit ids
 //            or prefixes, e.g. bg:rooftop,feet:), --sample N (check), --out DIR, --cdp-port N, --vite-port N,
@@ -79,6 +92,31 @@ const ENC_JOBS = Math.max(1, Number(arg('encode-jobs', 0)) || (process.env.CI ? 
 const only = arg('only', '') ? String(arg('only')).split(',') : null;
 /** Build-file format (bump when its layout or the manifest's changes). */
 const FORMAT = 3;
+/** --shard i/n: [i, n] (1 ≤ i ≤ n). */
+const shard = (() => {
+  const v = arg('shard', '');
+  if (!v) return null;
+  const m = /^(\d+)\/(\d+)$/.exec(String(v));
+  if (!m || Number(m[1]) < 1 || Number(m[1]) > Number(m[2])) {
+    console.error(`[prebuild] --shard ${v}: give it as i/n, 1 ≤ i ≤ n`);
+    process.exit(1);
+  }
+  return [Number(m[1]), Number(m[2])];
+})();
+const SHARD_OUT = resolve(ROOT, String(arg('shard-out', '.prebuild/shard'))).replace(/\/+$/, '');
+/** --merge DIR…: the shards' outputs (every argument after it up to the next option). */
+const mergeDirs = (() => {
+  const i = argv.indexOf('--merge');
+  if (i < 0) return null;
+  const out = [];
+  for (let j = i + 1; j < argv.length && !argv[j].startsWith('--'); j++) out.push(resolve(argv[j]));
+  return out;
+})();
+const MAX_SHARDS = Math.max(1, Number(arg('max-shards', 8)) || 8);
+if ((shard || mergeDirs) && (only || check || verify || current)) {
+  console.error('[prebuild] --shard and --merge go with a whole build: not with --only, --check, --verify or --current');
+  process.exit(1);
+}
 
 /** --current with nothing it can serve: the packs out of the way (a build serves none without them). */
 function dropPacks() {
@@ -86,8 +124,8 @@ function dropPacks() {
   console.log('[prebuild] current: no packs served (the game paints the art)');
 }
 
-const chrome = findChrome();
-if (!chrome) {
+const chrome = mergeDirs ? null : findChrome();
+if (!chrome && !mergeDirs) {
   const msg = '[prebuild] no Chrome found (set CHROME=/path/to/chrome): the art is not pre-built, the game paints it as before';
   if (require_) {
     console.error(msg);
@@ -99,9 +137,10 @@ if (!chrome) {
   process.exit(0);
 }
 const cwebp = spawnSync('cwebp', ['-version'], { encoding: 'utf8' }).status === 0 ? 'cwebp' : null;
-if (!cwebp && !check && !current) console.warn('[prebuild] cwebp not found: atlases are kept as PNG (larger). brew install webp / apt install webp');
+if (!cwebp && !check && !current && !mergeDirs) console.warn('[prebuild] cwebp not found: atlases are kept as PNG (larger). brew install webp / apt install webp');
 
 const t0 = Date.now();
+const logLine = (s) => console.log(`[prebuild] ${s}`);
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 // staged in .prebuild/ (git-ignored; the same disk as the packs, so the swap is a rename, and outside public/, so
 // nothing half-made is ever served or copied into a build), and swapped in only when complete
@@ -141,6 +180,141 @@ const old = check ? null : whole(OUT);
 /** The old atlases by their pixels (and encoding), to keep instead of encoding again. */
 const oldByPng = new Map();
 if (old && old.enc === ENC) for (const u of Object.values(old.units)) for (const a of u.atlases) oldByPng.set(`${a.png}/${a.lossy ? 1 : 0}`, a);
+/** Which packs a shard started from (a hash of their build file; null: none): every shard of a plan, and the merge,
+ * must start from the same ones. */
+const oldId = old ? sha(readFileSync(join(OUT, 'build.json'))).slice(0, 16) : null;
+
+/** An atlas into the new set, from the old packs (or `from`, a shard's output): linked, else copied. */
+function keepFile(file, from = OUT) {
+  const dst = join(stage, file);
+  if (existsSync(dst)) return;
+  try {
+    linkSync(join(from, file), dst);
+  } catch {
+    copyFileSync(join(from, file), dst);
+  }
+}
+/** The new set (its atlases staged) written out and swapped in whole for the old; returns its atlases' bytes. */
+function install(build) {
+  const { manifest, shared } = manifestOf(build);
+  writeFileSync(join(stage, 'manifest.json'), JSON.stringify(manifest));
+  writeFileSync(join(stage, 'build.json'), JSON.stringify(build));
+  const random = Object.values(build.units).reduce((n, u) => n + u.random.length, 0);
+  if (random) logLine(`left out (painted with randomness): ${random}`);
+  if (shared.length) logLine(`left out (one key painted by several backdrops): ${shared.join(', ')}`);
+  if (!whole(stage)) throw new Error('the new packs are incomplete');
+  // the new packs replace the old ones in one go: old aside, new in, old gone
+  rmSync(oldDir, { recursive: true, force: true });
+  if (existsSync(OUT)) renameSync(OUT, oldDir);
+  renameSync(stage, OUT);
+  rmSync(oldDir, { recursive: true, force: true });
+  for (const [name, p] of Object.entries(manifest.packs).sort()) console.log(`  ${name.padEnd(8)} ${String(p.atlases.length).padStart(3)} atlases  ${(p.atlases.reduce((n, a) => n + a.bytes, 0) / 1048576).toFixed(2).padStart(7)} MB  ${Object.keys(p.entries).length} entries`);
+  return readdirSync(join(OUT, 'a')).reduce((n, f) => n + statSync(join(OUT, 'a', f)).size, 0);
+}
+
+/**
+ * --merge: the shards' outputs and the packs they started from, put together into the set an unsharded run would
+ * have written (the same units in the same order, each painted unit's entry as its shard wrote it, every other as it
+ * was), swapped in whole. Anything that doesn't fit (a shard missing, twice, from another plan, other packs or
+ * another source, a stale unit no shard painted, an atlas not there) fails it before anything is touched.
+ */
+function merge(dirs) {
+  const fail = (msg) => {
+    throw new Error(`merge: ${msg}`);
+  };
+  if (!dirs.length) fail('no shard outputs given');
+  const shards = dirs.map((d) => {
+    try {
+      return { d, s: JSON.parse(readFileSync(join(d, 'shard.json'), 'utf8')) };
+    } catch (e) {
+      return fail(`${d}: no shard output (${e.message})`);
+    }
+  });
+  const first = shards[0].s;
+  const n = first.shard[1];
+  const same = (k) => (s) => JSON.stringify(s[k]) === JSON.stringify(first[k]);
+  for (const { d, s } of shards) {
+    for (const k of ['format', 'rule', 'enc', 'from', 'source', 'units', 'todo']) if (!same(k)(s)) fail(`${d}: its ${k} isn't the other shards' (not one plan)`);
+    if (s.shard[1] !== n) fail(`${d}: shard ${s.shard.join('/')} of a plan in ${n}`);
+  }
+  if (first.format !== FORMAT || first.rule !== RULE) fail(`the shards were made by another prebuild (format ${first.format}, rule ${first.rule})`);
+  const idx = shards.map(({ s }) => s.shard[0]).sort((a, b) => a - b);
+  if (idx.length !== n || idx.some((x, i) => x !== i + 1)) fail(`shards ${idx.join(', ')} of ${n}: each must be there once`);
+  if (first.from !== oldId) fail(`the shards started from other packs (${first.from ?? 'none'}) than ${OUT} (${oldId ?? 'none'})`);
+  const source = snapshotHash(snap);
+  if (first.source !== source) fail(`the shards painted another source (${first.source}) than this checkout's (${source})`);
+  // every stale unit painted by exactly one shard, and nothing else
+  const by = new Map();
+  for (const { d, s } of shards)
+    for (const id of Object.keys(s.built)) {
+      if (by.has(id)) fail(`${id} painted by two shards`);
+      by.set(id, { d, e: s.built[id] });
+    }
+  const todo = new Set(first.todo);
+  for (const id of todo) if (!by.has(id)) fail(`${id} is stale and no shard painted it`);
+  for (const id of by.keys()) if (!todo.has(id)) fail(`${id} was painted but isn't stale`);
+  const build = { format: FORMAT, rule: RULE, enc: first.enc, checked: source, units: {} };
+  for (const id of first.units) {
+    const got = by.get(id);
+    if (got) {
+      // (an atlas a shard kept from the old packs is in them; the rest are in its output)
+      for (const a of got.e.atlases) {
+        const from = existsSync(join(got.d, a.file)) ? got.d : old && existsSync(join(OUT, a.file)) ? OUT : fail(`${id}: its atlas ${a.file} isn't in its shard's output or the packs`);
+        keepFile(a.file, from);
+      }
+      build.units[id] = got.e;
+    } else if (old?.units[id]) {
+      for (const a of old.units[id].atlases) keepFile(a.file);
+      build.units[id] = old.units[id];
+    }
+  }
+  const total = install(build);
+  const atl = (s) => Object.values(s.built).reduce((k, u) => k + u.atlases.length, 0);
+  logLine(`merged ${n} shards (${shards.sort((a, b) => a.s.shard[0] - b.s.shard[0]).map(({ s }) => `${Object.keys(s.built).length} units, ${atl(s)} atlases`).join(' | ')}): ${by.size} units painted, ${Object.keys(build.units).length - by.size} kept as they were, ${Object.keys(build.units).length} in all; ${(total / 1048576).toFixed(1)} MB in ${OUT}`);
+}
+if (mergeDirs) {
+  try {
+    merge(mergeDirs);
+  } catch (e) {
+    console.error(`[prebuild] failed: ${e.message}`);
+    rmSync(stage, { recursive: true, force: true });
+    process.exit(1);
+  }
+  rmSync(stage, { recursive: true, force: true });
+  rmSync(pngDir, { recursive: true, force: true });
+  process.exit(0);
+}
+
+// ——— sharding: the stale units shared out by cost ———
+
+/** A unit's cost when it's painted again, in ms: its last paint's page and cwebp time (build.json), else its paint
+ * time, a page's load and cwebp's ~1.8 s a megapixel, else a guess by kind (a full run, locally, hardware GL, 3
+ * pages at once: a topping cards unit's page ~160 s and 44 atlases, a backdrop's 9 s and 3…; only the ratios matter). */
+const KIND_MS = { bg: 13_000, feet: 23_000, live: 73_000, thumbs: 11_000, pizzas: 35_000, cards: 220_000, sprites: 50_000 };
+function costOf(id) {
+  const o = old?.units[id];
+  if (o?.pageMs !== undefined) return o.pageMs + (o.encMs ?? 0);
+  if (o?.ms !== undefined) return o.ms + 5_000 + o.atlases.reduce((n, a) => n + (a.w * a.h) / 550, 0);
+  return KIND_MS[id.split(':')[0]] ?? 20_000;
+}
+/** The units shared over n shards, the costliest first, each to the shard with the least so far (ties: the lower
+ * shard): every shard of a plan works this out the same from the same packs. */
+function assign(units, n) {
+  const parts = Array.from({ length: n }, () => ({ ids: [], ms: 0 }));
+  const by = units.map((u) => ({ id: u.id, ms: costOf(u.id) })).sort((a, b) => b.ms - a.ms || (a.id < b.id ? -1 : 1));
+  for (const x of by) {
+    const p = parts.reduce((m, q) => (q.ms < m.ms ? q : m));
+    p.ids.push(x.id);
+    p.ms += x.ms;
+  }
+  return parts;
+}
+/** How many runners to share the stale units over: one per ~12 minutes of a runner's work (`--jobs` pages at once), and
+ * at least one per 16 units (recorded times can be another machine's), up to --max-shards; one for a small change. */
+function shardCount(units) {
+  const ms = units.reduce((n, u) => n + costOf(u.id), 0);
+  return Math.max(1, Math.min(MAX_SHARDS, Math.max(Math.ceil(ms / JOBS / (12 * 60_000)), Math.ceil(units.length / 16))));
+}
 
 // ——— encoding: as atlases come in, a few at a time ———
 
@@ -190,12 +364,13 @@ function encodeAtlas(ref, name, png, lossy) {
           rmSync(dst, { force: true });
         }
         rmSync(src, { force: true });
-        enc.ms += Date.now() - te;
+        const ms = Date.now() - te;
+        enc.ms += ms;
         enc.encoded++;
         // (atlases in a/: named by their contents, cached for good; the manifest beside it is fetched fresh)
         const file = `a/${name}.${sha(data).slice(0, 10)}.${ext}`;
         writeFileSync(join(stage, file), data);
-        resolveAtlas({ file, bytes: data.length, png });
+        resolveAtlas({ file, bytes: data.length, png, ms });
       } catch (e) {
         rejectAtlas(e);
       }
@@ -366,7 +541,6 @@ function serveCurrent(units, why) {
 }
 
 const graph = new Graph(ROOT);
-const logLine = (s) => console.log(`[prebuild] ${s}`);
 
 try {
   browser = await startChrome({ chrome, port: arg('cdp-port') ? Number(arg('cdp-port')) : undefined });
@@ -424,7 +598,16 @@ try {
   for (const u of todo.slice(0, 40)) console.log(`  ${u.id}: ${why.get(u.id)}`);
   if (todo.length > 40) console.log(`  … and ${todo.length - 40} more`);
   const sameUnits = !!old && Object.keys(old.units).sort().join() === units.filter((u) => old.units[u.id]).map((u) => u.id).sort().join() && units.every((u) => old.units[u.id] || why.has(u.id));
-  if (dry || (!todo.length && sameUnits)) {
+  if (dry) logLine(`plan: stale=${todo.length} units=${units.length} cost=${Math.round(todo.reduce((n, u) => n + costOf(u.id), 0) / 1000)} shards=${only ? 1 : shardCount(todo)}`);
+  /** What this run paints: every stale unit, or this shard's share of them. */
+  let mine = todo;
+  if (shard) {
+    const parts = assign(todo, shard[1]);
+    const ids = new Set(parts[shard[0] - 1].ids);
+    mine = todo.filter((u) => ids.has(u.id));
+    logLine(`shard ${shard[0]}/${shard[1]}: ${mine.length} of the ${todo.length} stale units (~${Math.round(parts[shard[0] - 1].ms / 1000)} s of ${parts.map((p) => Math.round(p.ms / 1000)).join(' / ')} s recorded)`);
+  }
+  if (dry || (!shard && !todo.length && sameUnits)) {
     if (!dry) {
       logLine('packs match the source: nothing to do (--force paints them again)');
       // every unit's files and registrations were checked against this source: a production build may serve them
@@ -449,8 +632,8 @@ try {
     const tab = await browser.open();
     tab.onLog = onLog;
     await tab.send('Profiler.enable');
-    while (next < todo.length) {
-      const u = todo[next++];
+    while (next < mine.length) {
+      const u = mine[next++];
       const tu = Date.now();
       // (coverage from the page's first script: what runs while it loads, then what runs while it paints)
       await tab.send('Profiler.startPreciseCoverage', { callCount: true, detailed: false });
@@ -483,14 +666,14 @@ try {
         if (!verify) void encodeAtlas(a.ref, p.name, p.png, !!a.lossy);
         return { ...a, png: p.png };
       });
-      done.set(u.id, { u, r, deps, atlases });
+      done.set(u.id, { u, r, deps, atlases, pageMs: Date.now() - tu });
       paintMs += r.ms;
       painted++;
-      console.log(`  ${String(painted).padStart(3)}/${todo.length} ${u.id}: ${Object.keys(r.entries).length} entries, ${atlases.length} atlases, ${deps.length} files, ${r.ms} ms paint (${Date.now() - tu} ms with its page)`);
+      console.log(`  ${String(painted).padStart(3)}/${mine.length} ${u.id}: ${Object.keys(r.entries).length} entries, ${atlases.length} atlases, ${deps.length} files, ${r.ms} ms paint (${Date.now() - tu} ms with its page)`);
     }
     tab.ws?.close();
   }
-  await Promise.all(Array.from({ length: Math.min(JOBS, todo.length) }, () => worker()));
+  await Promise.all(Array.from({ length: Math.min(JOBS, mine.length) }, () => worker()));
   const paintWall = Date.now() - tp;
   if (verify) {
     // every unit was painted again: did any whose version stayed the same come out different?
@@ -521,63 +704,63 @@ try {
   if (moved.length) throw new Error(`the source changed while the prebuild ran (${moved.slice(0, 5).join(', ')}): run it again`);
 
   // ——— the units, new and kept ———
-  const keepFile = (file) => {
-    const dst = join(stage, file);
-    if (existsSync(dst)) return;
-    try {
-      linkSync(join(OUT, file), dst);
-    } catch {
-      copyFileSync(join(OUT, file), dst);
-    }
-  };
-  // (`checked`: the source every unit was checked against, when every unit was: a production build serves the packs
-  // only for that source)
-  const build = { format: FORMAT, rule: RULE, enc: ENC, checked: only ? null : snapshotHash(snap), units: {} };
-  for (const u of units) {
-    const d = done.get(u.id);
-    if (!d) {
-      const o = old?.units[u.id];
-      if (!o) continue;
-      for (const a of o.atlases) keepFile(a.file);
-      build.units[u.id] = o;
-      continue;
-    }
+  /** A painted unit's build entry (its atlases once encoded, or kept from the old packs). */
+  async function entryOf(d) {
     const atlases = [];
+    let encMs = 0;
+    let encoded = 0;
     for (const a of d.atlases) {
       const got = await atlasOf.get(a.ref);
-      if (got.from === 'old') keepFile(got.file);
+      if (got.from === 'old' && !shard) keepFile(got.file);
+      if (got.from !== 'old') (encMs += got.ms), encoded++;
       atlases.push({ file: got.file, w: a.w, h: a.h, bytes: got.bytes, png: got.png, ...(a.lossy ? { lossy: true } : cwebp && NL < 100 ? { near: NL } : {}) });
     }
-    build.units[u.id] = {
+    return {
       v: unitVersion(base, d.deps, read),
-      sig: sigOf(u),
-      pack: u.pack,
+      sig: sigOf(d.u),
+      pack: d.u.pack,
       deps: d.deps,
       hashes: Object.fromEntries(d.deps.map((f) => [f, snap.get(f) ?? null])),
       regs: d.r.regs,
       keys: d.r.keys,
       random: d.r.random,
+      // (times, to share the next sharded run's units by cost: its paint, its page in all, its atlases' cwebp; an
+      // unchanged atlas isn't encoded again, so the last encode's time is kept)
       ms: d.r.ms,
+      pageMs: d.pageMs,
+      encMs: encoded ? encMs : (old?.units[d.u.id]?.encMs ?? 0),
       atlases,
       entries: d.r.entries,
     };
   }
 
-  const { manifest, shared } = manifestOf(build);
-  writeFileSync(join(stage, 'manifest.json'), JSON.stringify(manifest));
-  writeFileSync(join(stage, 'build.json'), JSON.stringify(build));
-  const random = Object.values(build.units).reduce((n, u) => n + u.random.length, 0);
-  if (random) logLine(`left out (painted with randomness): ${random}`);
-  if (shared.length) logLine(`left out (one key painted by several backdrops): ${shared.join(', ')}`);
-  if (!whole(stage)) throw new Error('the new packs are incomplete');
-  // the new packs replace the old ones in one go: old aside, new in, old gone
-  rmSync(oldDir, { recursive: true, force: true });
-  if (existsSync(OUT)) renameSync(OUT, oldDir);
-  renameSync(stage, OUT);
-  rmSync(oldDir, { recursive: true, force: true });
-  const total = readdirSync(join(OUT, 'a')).reduce((n, f) => n + statSync(join(OUT, 'a', f)).size, 0);
-  for (const [name, p] of Object.entries(manifest.packs).sort()) console.log(`  ${name.padEnd(8)} ${String(p.atlases.length).padStart(3)} atlases  ${(p.atlases.reduce((n, a) => n + a.bytes, 0) / 1048576).toFixed(2).padStart(7)} MB  ${Object.keys(p.entries).length} entries`);
-  logLine(`painted ${done.size} of ${units.length} units in ${Math.round(paintWall / 1000)} s (${Math.round(paintMs / 1000)} s of painting over ${JOBS} pages); atlases: ${enc.encoded} encoded (${Math.round(enc.ms / 1000)} s of cwebp, ${Math.round(encodeWall / 1000)} s after the painting), ${enc.kept} unchanged kept; ${(total / 1048576).toFixed(1)} MB in ${OUT}; ${Math.round((Date.now() - t0) / 1000)} s in all`);
+  if (shard) {
+    // a shard's output: its units' build entries and the atlases it encoded (an atlas kept from the old packs is
+    // in them already: the merge takes it from there); the merge checks it against the others and the packs
+    const built = {};
+    for (const u of mine) built[u.id] = await entryOf(done.get(u.id));
+    const out = { format: FORMAT, rule: RULE, enc: ENC, shard, from: oldId, source: snapshotHash(snap), units: units.map((u) => u.id), todo: todo.map((u) => u.id), built };
+    writeFileSync(join(stage, 'shard.json'), JSON.stringify(out));
+    rmSync(SHARD_OUT, { recursive: true, force: true });
+    mkdirSync(resolve(SHARD_OUT, '..'), { recursive: true });
+    renameSync(stage, SHARD_OUT);
+    const bytes = readdirSync(join(SHARD_OUT, 'a')).reduce((n, f) => n + statSync(join(SHARD_OUT, 'a', f)).size, 0);
+    logLine(`shard ${shard[0]}/${shard[1]}: painted ${done.size} units in ${Math.round(paintWall / 1000)} s (${Math.round(paintMs / 1000)} s of painting over ${JOBS} pages); atlases: ${enc.encoded} encoded (${Math.round(enc.ms / 1000)} s of cwebp, ${Math.round(encodeWall / 1000)} s after the painting), ${enc.kept} unchanged kept; ${(bytes / 1048576).toFixed(1)} MB in ${SHARD_OUT}; ${Math.round((Date.now() - t0) / 1000)} s in all`);
+  } else {
+    // (`checked`: the source every unit was checked against, when every unit was: a production build serves the
+    // packs only for that source)
+    const build = { format: FORMAT, rule: RULE, enc: ENC, checked: only ? null : snapshotHash(snap), units: {} };
+    for (const u of units) {
+      const d = done.get(u.id);
+      if (d) build.units[u.id] = await entryOf(d);
+      else if (old?.units[u.id]) {
+        for (const a of old.units[u.id].atlases) keepFile(a.file);
+        build.units[u.id] = old.units[u.id];
+      }
+    }
+    const total = install(build);
+    logLine(`painted ${done.size} of ${units.length} units in ${Math.round(paintWall / 1000)} s (${Math.round(paintMs / 1000)} s of painting over ${JOBS} pages); atlases: ${enc.encoded} encoded (${Math.round(enc.ms / 1000)} s of cwebp, ${Math.round(encodeWall / 1000)} s after the painting), ${enc.kept} unchanged kept; ${(total / 1048576).toFixed(1)} MB in ${OUT}; ${Math.round((Date.now() - t0) / 1000)} s in all`);
+  }
 } catch (e) {
   console.error(`[prebuild] failed: ${e.stack ?? e}`);
   await shutdown();
