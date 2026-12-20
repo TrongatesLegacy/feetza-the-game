@@ -659,7 +659,7 @@ export const LUNCHRUSH_CARD: CardSceneSpec = {
   id: 'lunchrush',
   frame: 'window',
   motion: 'still',
-  focus: { x: 290, y: 150, r: 120 },
+  focus: { x: 310, y: 150, r: 120 },
   budget: 1.5 * 1048576,
   layers: [
     {

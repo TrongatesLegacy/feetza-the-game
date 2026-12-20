@@ -678,7 +678,7 @@ export const BULKBUY_CARD: CardSceneSpec = {
   id: 'bulkbuy',
   frame: 'window',
   motion: 'still',
-  focus: { x: 312, y: 150, r: 120 },
+  focus: { x: 345, y: 150, r: 120 },
   budget: 1.5 * 1048576,
   layers: [
     {
