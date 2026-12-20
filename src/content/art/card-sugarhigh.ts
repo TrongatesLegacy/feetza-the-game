@@ -816,9 +816,13 @@ export const SUGARHIGH_CARD: CardSceneSpec = {
       id: 'scene',
       draw: (ctx) => {
         paintFace();
-        traceSolid(ctx, { x: 0, y: 0, w: W, h: H }, 3, sample, inkW, hex(INK), 50);
-        faceH = null;
-        faceK = null;
+        try {
+          traceSolid(ctx, { x: 0, y: 0, w: W, h: H }, 3, sample, inkW, hex(INK), 50);
+        } finally {
+          // (the face's maps let go whatever happens to the paint)
+          faceH = null;
+          faceK = null;
+        }
         L.surround(ctx, 0.06);
       },
     },
