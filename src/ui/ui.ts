@@ -38,13 +38,14 @@ import { applyA11y } from './a11y';
 import { abilityFor, abilityKindLabel, describeAbility } from '../game/abilities';
 import { animateLookImg, hasAnimatedLook, smackLookImg, stopLookOverlays } from '../art/animatedLooks';
 import { GOD_PEEL } from '../data/moveNames';
-import { PEELS, PEEL_BY_ID, buyPeel, checkPeelAchievements, equipPeel, equippedPeel, hasPeel, peelThumbAsync, peelThumbReady, peelThumbURL, wearSkin, wornSkin, type PeelDef } from '../game/peels';
+import { PEELS, PEEL_BY_ID, buyPeel, checkPeelAchievements, equipPeel, equippedPeel, hasPeel, peelPlaces, peelThumbAsync, peelThumbReady, peelThumbURL, wearSkin, wornSkin, type PeelDef } from '../game/peels';
 import { HERO_SUBS } from '../content/heroPeels';
 import { PEEL_GRADE_ORDER, PEEL_ROLES, peelGrade, peelRole, type PeelGrade, type PeelRole } from '../game/peelRanks';
 import { dropdown } from './dropdown';
 import { cardScrimStyle, cartPop, redrawArt, rewatchArt, toppingArt, toppingHasArt, useDeviceTilt } from './cardArt';
 import { cardScenesIn, cardScenesReady, loadCardScenes } from '../game/cardScenes';
 import { lazyImgs } from './lazyImg';
+import { loadPlaces } from '../game/sceneLoad';
 import { rankBadge, rankChip, roleIcon } from './peelRank';
 import './gods.css';
 import { Route } from '../data/pizzaNames';
@@ -3321,7 +3322,9 @@ class UI {
         // thumbnails already made or in the art cache are only decodes: ask for them all at once
         for (let i = thumbQ.length - 1; i >= 0; i--) if (peelThumbReady(thumbQ[i].dataset.peel!)) void fillThumb(thumbQ.splice(i, 1)[0]);
         if (!thumbQ.length) break;
-        // the rest are drawn, one at a time
+        // the rest are drawn, one at a time; their places' windows (code that loads with their scenes) are all
+        // asked for at once, so a cold visit doesn't fetch them one after another
+        void loadPlaces(thumbQ.flatMap((img) => peelPlaces(img.dataset.peel!)));
         const at = thumbQ.findIndex(onScreen);
         await fillThumb(thumbQ.splice(Math.max(0, at), 1)[0]);
         // give the frame back once this one has had ~8 ms of thumbnail work
