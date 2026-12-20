@@ -959,8 +959,9 @@ function confetti(ctx: Ctx, t: number): void {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(spin);
-    // (its tumble half again its turn: |cos| repeats each half turn, so it's back where it started at the loop)
-    ctx.scale(1, Math.abs(Math.cos(spin * 1.5)) + 0.15);
+    // (its tumble half again its turn: |cos| repeats each half turn, so it's back where it started at the loop; at the
+    // still's moment where it was at 1.3 times, so the still is as it was)
+    ctx.scale(1, Math.abs(Math.cos(spin * 1.5 - 0.2 * (STILL_T * w(3 + (i % 4)) + i))) + 0.15);
     ctx.fillRect(-3.5, -2.4, 7, 4.8);
     ctx.restore();
   };
