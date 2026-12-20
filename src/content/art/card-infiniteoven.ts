@@ -509,7 +509,8 @@ function sparks(ctx: Ctx, t: number): void {
         [-7, 0],
         [7, 0.18],
       ] as const) {
-        const aa = sat(1 - (age - dl) / 1.3) * (age > dl ? 1 : 0);
+        // (glowing up over its first tenth of a second: a spark is born as a foot lands, one of them at the loop point)
+        const aa = sat(1 - (age - dl) / 1.3) * sat((age - dl) / 0.1);
         if (aa <= 0) continue;
         const yy = y - 8 - (age - dl) * 46;
         glowFast(ctx, x + dx, yy, 10, '#ffd070', 0.85 * aa);
