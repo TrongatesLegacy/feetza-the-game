@@ -466,7 +466,7 @@ async function unitPage(): Promise<void> {
     const base = name(`${u.kind === 'live' ? 'live-' : ''}${u.id.replace(/^[a-z]+:/, '').replace(/[^a-z0-9]+/gi, '-') || u.kind}`);
     // each pizza in atlases of its own, and the title's sprites apart from the props: one read fetches only what it
     // asked for (boot's three menu pizzas were six 1024² bucket atlases, ~2 MB; the title's sprites a seventh of them)
-    if (u.kind === 'sprites') for (const it of list) await packItems(out, `${base}-${it.key.replace(/[^a-z0-9]+/gi, '-')}`, [it], SMALL);
+    if (u.kind === 'pizzas' || u.kind === 'sprites') for (const it of list) await packItems(out, `${base}-${it.key.replace(/[^a-z0-9]+/gi, '-')}`, [it], SMALL);
     // (the Locker's order, as the peels were painted)
     else await packItems(out, base, list, SMALL);
   }
