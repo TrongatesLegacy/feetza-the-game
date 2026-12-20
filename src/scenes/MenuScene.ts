@@ -7,7 +7,7 @@ import { FEET, FOOT_BY_ID } from '../data/feet';
 import { PIZZA_BY_ID } from '../content/pizzaData';
 import { BackdropView } from '../game/BackdropView';
 import { Foot } from '../game/Foot';
-import { propSpritesReady, warmFootArt } from '../game/assets';
+import { loadTitleRoom, propSpritesReady, warmFootArt } from '../game/assets';
 import { loadCardScenes } from '../game/cardScenes';
 import { loadGameScene } from './gameSceneLoad';
 import { Fx } from '../game/Fx';
@@ -225,7 +225,8 @@ export class MenuScene extends Phaser.Scene {
         ui.closeAll();
         audio.sfx('sfx_levelup', { volume: 0.7 });
         this.cameras.main.fadeOut(400, 18, 10, 6);
-        this.cameras.main.once('camerafadeoutcomplete', () => void this.intoRun([propSpritesReady()], () => this.scene.start('Game', { lineup, heat, endless, endlessPlus: endless && save.endlessPlus && save.endlessPlusPick })));
+        // (and the first stage's room, live: boot's, loading behind the splash; a Pizza Legend's comes after the rest)
+        this.cameras.main.once('camerafadeoutcomplete', () => void this.intoRun([propSpritesReady(), loadTitleRoom(this)], () => this.scene.start('Game', { lineup, heat, endless, endlessPlus: endless && save.endlessPlus && save.endlessPlusPick })));
       },
       () => this.showMenu(),
     );

@@ -476,6 +476,8 @@ export function loadTitleRoom(scene: Phaser.Scene): Promise<void> {
   return (titleRoom ??= (async () => {
     if (!showsLive('trattoria')) return;
     if (await initPacks()) await preparePacked(scene, 'trattoria', 4000);
+    // (the splash drawn first: without packs, or after the wait, the room is painted on the main thread)
+    else await new Promise((r) => setTimeout(r, 0));
     // (the scene may have gone meanwhile: the textures are the game's, made on any live scene)
     prepareLive(scene, 'trattoria');
   })().catch((e: unknown) => {

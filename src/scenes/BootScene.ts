@@ -29,8 +29,9 @@ export class BootScene extends Phaser.Scene {
 
   async create(): Promise<void> {
     const bar = this.registry.get('loadingBar') as ReturnType<typeof ui.loading>;
-    // (the sounds are in: the title's room starts coming down, quietly, while the title's art is decoded)
-    prefetchTitleRoom();
+    // (the sounds are in: the title's room starts coming down, quietly, while the title's art is decoded. A Pizza
+    // Legend's table is the First Pizzeria's: theirs comes behind the splash)
+    if (!save.legend) prefetchTitleRoom();
     audio.init(this.game);
     try {
       await Promise.race([
@@ -54,12 +55,16 @@ export class BootScene extends Phaser.Scene {
     // behind the splash, first: the title's room, live (its frames from the packs, ~1.1 MB). The splash doesn't show
     // it; a tap waits for it. Everything else behind the splash starts once it's in, so it has the line to itself: the
     // menu is up no later than when the splash used to wait for it. (A Pizza Legend's table is the First Pizzeria's:
-    // their tap doesn't wait, and the room is for their first run)
+    // their tap doesn't wait, and the room, for their first run, comes after the rest: a new run waits for it)
+    if (save.legend) {
+      ui.splash(() => this.scene.start('Menu'));
+      this.behindSplash();
+      void loadTitleRoom(this);
+      return;
+    }
     const room = loadTitleRoom(this);
-    ui.splash(() => {
-      this.scene.start('Menu');
-    }, save.legend ? undefined : room);
-    void (save.legend ? Promise.resolve() : room).then(() => this.behindSplash());
+    ui.splash(() => this.scene.start('Menu'), room);
+    void room.then(() => this.behindSplash());
   }
 
   /** What loads behind the splash once the title's room is in. */
