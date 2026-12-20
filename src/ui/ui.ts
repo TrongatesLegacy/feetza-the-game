@@ -1712,7 +1712,12 @@ class UI {
         if (full) el.querySelector('.cwin')?.before(toppingArt(c.id, 'full', { host: el, keep }) ?? '');
         tightenText(el);
         el.addEventListener('click', () => !c.sold && act.buy(c.id));
-        el.addEventListener('keydown', (e) => e.key === 'Enter' && !c.sold && act.buy(c.id));
+        // (a focused card: Enter or Space buys it, as a button would; not again for its own BUY button's key)
+        el.addEventListener('keydown', (e) => {
+          if (e.target !== el || (e.key !== 'Enter' && e.key !== ' ') || e.repeat) return;
+          e.preventDefault();
+          if (!c.sold) act.buy(c.id);
+        });
         // (bought just now: its art pops)
         if (c.sold && !soldSeen.has(c.id)) requestAnimationFrame(() => cartPop(el));
         return el;

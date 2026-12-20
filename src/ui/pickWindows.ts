@@ -43,7 +43,12 @@ export function pickWindow(o: { title: string; rarity: Upgrade['rarity']; option
       b,
     );
     el.addEventListener('click', () => take(p.u.id));
-    el.addEventListener('keydown', (e) => e.key === 'Enter' && take(p.u.id));
+    // (a focused card: Enter or Space takes it, as a button would)
+    el.addEventListener('keydown', (e) => {
+      if (e.target !== el || (e.key !== 'Enter' && e.key !== ' ') || e.repeat) return;
+      e.preventDefault();
+      take(p.u.id);
+    });
     return el;
   });
   const panel = h(

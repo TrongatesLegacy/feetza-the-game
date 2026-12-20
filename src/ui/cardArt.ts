@@ -263,6 +263,12 @@ function sweep(): void {
     if (root && !root.isConnected) {
       o.disconnect();
       nearIOs.delete(root);
+      // (its cards watched afresh if the list comes back)
+      for (const x of shown)
+        if (root.contains(x.el)) {
+          x.nearWatched = false;
+          x.near = undefined;
+        }
     }
 }
 
@@ -757,6 +763,10 @@ function reuse(keep: ArtKeep, id: string, mode: CardArtMode, host: HTMLElement |
   // (off the page for a moment while the view's new tree is put together: not let go meanwhile)
   s.placed = false;
   s.made = madeAt();
+  // (back on the page in the same task its observers may not report: placed once it's there)
+  queueMicrotask(() => {
+    if (el.isConnected) s.placed = true;
+  });
   if (mode === 'full' && host && host !== s.host) {
     // (its tilt carries over to the new card, mid-ease)
     host.style.setProperty('--tilt-x', s.tilt.x.toFixed(3));
