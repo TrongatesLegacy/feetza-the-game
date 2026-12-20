@@ -13,18 +13,24 @@ import { dirname, join, relative, resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '../..');
 const { build } = await import(join(ROOT, 'node_modules/esbuild/lib/main.js'));
 
-/** `import.meta.glob(<pattern>, { eager: true })`, a type argument allowed (eager globs only: the content's). */
-const GLOB_RE = /import\.meta\.glob\s*(?:<[\s\S]*?>)?\(\s*(['"])([^'"]+)\1\s*(?:,\s*\{[^}]*\})?\s*\)/g;
+/** `import.meta.glob(<pattern or [patterns]>, { eager: true })`, a type argument allowed (eager globs only: the
+ *  content's). An array may hold negative patterns ('!./art/card*.ts'), as Vite's does. */
+const GLOB_RE = /import\.meta\.glob\s*(?:<[\s\S]*?>)?\(\s*((['"])[^'"]+\2|\[[^\]]*\])\s*(?:,\s*\{[^}]*\})?\s*\)/g;
 
 /** Vite's eager glob as plain imports: an object of the matched modules, keyed as Vite keys them (the pattern's own
  *  form: './x/a.ts', '../x/a.ts', or '/src/x/a.ts' for a root pattern), in sorted order. */
 function expandGlobs(file, src) {
   const imports = [];
   let n = 0;
-  const out = src.replace(GLOB_RE, (_m, _q, pattern) => {
-    const rooted = pattern.startsWith('/');
+  const out = src.replace(GLOB_RE, (_m, arg) => {
+    const patterns = [...arg.matchAll(/(['"])([^'"]+)\1/g)].map((m) => m[2]);
+    const pos = patterns.filter((x) => !x.startsWith('!'));
+    const neg = patterns.filter((x) => x.startsWith('!')).map((x) => x.slice(1));
+    const rooted = pos[0].startsWith('/');
+    if (pos.some((x) => x.startsWith('/') !== rooted)) throw new Error(`${relative(ROOT, file)}: a glob mixing rooted and relative patterns`);
     const base = rooted ? ROOT : dirname(file);
-    const files = globSync(rooted ? pattern.slice(1) : pattern, { cwd: base }).sort();
+    const strip = (x) => (rooted && x.startsWith('/') ? x.slice(1) : x);
+    const files = [...new Set(pos.flatMap((x) => globSync(strip(x), { cwd: base, exclude: neg.map(strip) })))].sort();
     const entries = files.map((f) => {
       const id = `__glob_${n++}`;
       const abs = resolve(base, f);
