@@ -11,7 +11,7 @@
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
-import { loopRate } from '../../art/scene/cardLive';
+import { loopRate, loopTurns, stillMatched } from '../../art/scene/cardLive';
 import { type R, glowFast, groundShadow, lightPool, solid } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
 import { softly, surface } from '../../art/scene/paint';
@@ -699,7 +699,8 @@ function peelAndFace(ctx: Ctx, P: Parts, t: number): void {
     ctx.globalCompositeOperation = 'source-over';
     // sparkles drawn into it
     for (let i = 0; i < 8; i++) {
-      const u = (t * 0.6 + hash(i + 3)) % 1;
+      // (0.6 a second came round 4.2 times a loop: now 4, matched at the still's moment to where they were)
+      const u = (stillMatched(t, loopTurns(LOOP, 0.6), 0.6, STILL_T) + hash(i + 3)) % 1;
       const a = hash(i + 7) * TAU;
       const rr = (1 - u) * 70;
       glowFast(ctx, PEEL.x + Math.cos(a) * rr, PEEL.y + bob + Math.sin(a) * rr * 0.6, 3, '#e8e0ff', 0.7 * Math.sin(u * Math.PI) * form);
@@ -752,14 +753,15 @@ function lampAndBob(ctx: Ctx, P: Parts, t: number): void {
   if (t < RUB1) {
     const k = t / RUB1;
     twinkle(ctx, LAMP.x + R.dx * 1.6 + 12, LAMP.y - 12, 8 + 5 * Math.sin(k * Math.PI * 6) ** 2, 0.8 * Math.sin(k * Math.PI));
-    // a little puff of polish dust off the lid at each turn of the stroke
+    // a little puff of polish dust off the lid at each turn of the stroke (each glowing up as it leaves: the first leaves
+    // at the loop point)
     for (let j = 0; j < 6; j++) {
       const p = (k * 6 - j) / 1.2;
       if (p <= 0 || p >= 1) continue;
       const side = j % 2 ? 1 : -1;
       const px = BOB.x + side * (26 + p * 22);
       const py = BOB.y - 6 - p * 14;
-      glowFast(ctx, px, py, 4 + p * 4, '#fff0c0', 0.7 * (1 - p));
+      glowFast(ctx, px, py, 4 + p * 4, '#fff0c0', 0.7 * (1 - p) * sat(p / 0.15));
     }
   }
 }
