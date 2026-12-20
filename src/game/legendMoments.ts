@@ -17,7 +17,8 @@
 //   faintly and its sound plays quietly, at most every `light` seconds (else nothing).
 // - Several at once: one banner at a time; another Legendary's proc while one shows plays its light repeat (its
 //   medallion beside the banner; in a boss fight no medallion then, the boss's targets are under there), and one
-//   medallion at a time; a light repeat's sound waits out another moment's sound that's just started.
+//   medallion at a time; a light repeat's sound waits out another moment's sound that's just started. A full moment
+//   that comes due while another's banner shows waits for it to go (up to 2.5 s; the bigger one first) and plays then.
 // - Reduced motion: the banner and the medallion fade in and out where they rest (no drop, swing, shine, flourish
 //   or shake), the glow at half. Off under ?sim (the balance sim's page), and while a window is up or out of a wave.
 // - Cheap: each owned Legendary's banner and medallion are made once a run from its card's still (src/game/cardArt.ts),
@@ -163,6 +164,9 @@ const MEDAL_K = 1.1;
 const MEDAL_BOSS_K = 0.85;
 /** A light repeat's sound waits this long (game s) after another moment's sound has started. */
 const SOUND_GAP = 0.8;
+/** How long (game s) a full moment that came due while another showed may wait for its turn. */
+const WAIT = 2.5;
+const RANK = { big: 3, mid: 2, small: 1 } as const;
 /** The stock textures the flourishes draw that the scene doesn't always have (made here if it hasn't). */
 const AFX = ['afx_streak', 'afx_flake'] as const;
 
@@ -224,6 +228,9 @@ export class LegendMoments {
   private dead = false;
   /** When a moment's sound last started (game s). */
   private lastSound = -1e9;
+  /** A full moment that came due while another's banner showed: it plays as that one goes (the biggest waiting, if
+   *  it's waited no more than WAIT seconds), so a rare big one isn't lost under a frequent one. */
+  private next: { id: string; at: number } | null = null;
 
   constructor(h: MomentHost) {
     this.h = h;
@@ -247,6 +254,7 @@ export class LegendMoments {
   waveStart(owned: readonly string[]): void {
     this.lastFull.clear();
     this.lastLight.clear();
+    this.next = null;
     if (SIM || momentDev.off) return;
     const ids = owned.filter((id) => MOMENTS[id]);
     if (ids.length) audio.preload(this.h.sc, ids.map((id) => MOMENTS[id].sfx));
@@ -260,12 +268,21 @@ export class LegendMoments {
     const t0 = performance.now(); // real-time: a dev budget
     const now = this.h.now();
     const last = this.lastFull.get(id);
-    if (!this.banner && this.ready(id) && (last === undefined || now - last >= m.again)) {
+    const due = last === undefined || now - last >= m.again;
+    if (!this.banner && this.ready(id) && due) {
       this.lastFull.set(id, now);
       this.lastLight.set(id, now);
       this.full(id, m);
       logged(id, 'full', t0);
       return;
+    }
+    // (due while another's banner shows: its turn comes as that one goes, unless a bigger one's waiting)
+    if (this.banner && due && this.ready(id)) {
+      const w = this.next;
+      if (!w || w.id === id || now - w.at > WAIT || RANK[m.size] > RANK[MOMENTS[w.id].size]) {
+        if (w?.id !== id) this.next = { id, at: now };
+        return;
+      }
     }
     if (!this.ready(id)) void this.prepare(id);
     const lastL = this.lastLight.get(id);
@@ -337,6 +354,7 @@ export class LegendMoments {
   private endBanner(): void {
     for (const o of this.banner ?? []) o.destroy();
     this.banner = null;
+    this.next = null;
   }
 
   // ——————————————— the full moment ———————————————
@@ -421,7 +439,18 @@ export class LegendMoments {
   /** A banner's pieces done: gone, and the next can come. */
   private done(made: Phaser.GameObjects.GameObject[]): void {
     for (const o of made) o.destroy();
-    if (this.banner === made) this.banner = null;
+    if (this.banner !== made) return;
+    this.banner = null;
+    // the one waiting its turn, if it's still in time and the wave's still on
+    const w = this.next;
+    this.next = null;
+    const now = this.h.now();
+    if (!w || now - w.at > WAIT || !this.h.live() || momentDev.off || !this.ready(w.id)) return;
+    const t0 = performance.now(); // real-time: a dev budget
+    this.lastFull.set(w.id, now);
+    this.lastLight.set(w.id, now);
+    this.full(w.id, MOMENTS[w.id]);
+    logged(w.id, 'full', t0);
   }
 
   // ——————————————— its flourish ———————————————
@@ -437,6 +466,9 @@ export class LegendMoments {
     boss: boolean,
   ): void {
     const { sc } = this.h;
+    /** How far across a flourish reaches: in a boss fight a little narrower (the boss's bar and its move's caption
+     *  are to the banner's left). */
+    const wx = boss ? 0.7 : 1;
     /** Later in the moment, while its banner still shows. */
     const later = (ms: number, f: () => void) =>
       sc.time.delayedCall(ms, () => {
@@ -509,7 +541,7 @@ export class LegendMoments {
         // (time stopped), then the whole shell drops at once and its dust bursts up from under the banner
         const grains: Phaser.GameObjects.Image[] = [];
         const N = 46;
-        const rx = 400 * k;
+        const rx = 400 * k * wx;
         const ry = 178 * k;
         for (let i = 0; i < N; i++) {
           // (sand, a few grains lit in the point's violet; added, so they read on a bright place)
@@ -556,12 +588,12 @@ export class LegendMoments {
         // long and thin as they go (no ring opens: everything here goes in)
         for (const [i, s0] of [[0, 4.6], [1, 3.4]] as const) {
           const r = add(sc.add.image(bx, by, 'ring').setTint(i ? look.col2 : look.col).setBlendMode(ADD).setAlpha(0));
-          r.setScale(s0 * k, s0 * 0.3 * k);
+          r.setScale(s0 * k * wx, s0 * 0.3 * k);
           sc.tweens.add({
             targets: r, alpha: { from: 0, to: 0.85 }, duration: 260, delay: 160 + i * 220, ease: 'Quad.Out',
           });
           sc.tweens.add({
-            targets: r, scaleX: 0.5 * k, scaleY: 0.15 * k, alpha: 0, delay: 300 + i * 220, duration: 1000,
+            targets: r, scaleX: 0.5 * k * wx, scaleY: 0.15 * k, alpha: 0, delay: 300 + i * 220, duration: 1000,
             ease: 'Cubic.In',
           });
         }
@@ -579,7 +611,7 @@ export class LegendMoments {
             const a0 = (i / N) * Math.PI * 2 + (i % 3) * 0.2;
             const a = a0 + pull.t * 2.2;
             const r = (560 - pull.t * 470) * (1 + (i % 3) * 0.08);
-            st.setPosition(bx + Math.cos(a) * r * k, by + Math.sin(a) * r * 0.42 * k);
+            st.setPosition(bx + Math.cos(a) * r * k * wx, by + Math.sin(a) * r * 0.42 * k);
             // (along its path, a little inward; stretched as it nears)
             st.setRotation(Math.atan2(Math.cos(a) * 0.42, -Math.sin(a)) + 0.35);
             st.setScale((0.7 + pull.t * 1.5) * k, (1.1 - pull.t * 0.7) * k);
@@ -621,8 +653,8 @@ export class LegendMoments {
           later(360 + n * 120, () => {
             // (stones at a row of heights, each hop an arch)
             const yAt = (j: number) => top + (BH + 40 + (j % 2 ? 26 : 0)) * k;
-            const x0 = bx + side * n * 160 * k;
-            const x1 = bx + side * (n + 1) * 160 * k;
+            const x0 = bx + side * n * 160 * k * wx;
+            const x1 = bx + side * (n + 1) * 160 * k * wx;
             const arc = add(boltGraphic(sc, x0, yAt(n), x1, yAt(n + 1), 1, blue, 0.25, 70 * k));
             sc.tweens.add({ targets: arc, alpha: 0, delay: 40, duration: 220, ease: 'Quad.In' });
             const rp = add(sc.add.image(x1, yAt(n + 1) + 6 * k, 'ring').setTint(0xcfe4ff).setBlendMode(ADD));
@@ -652,7 +684,7 @@ export class LegendMoments {
         sc.tweens.add({ targets: fog, alpha: 0, delay: 960, duration: 320 });
         // and its frost falling across the place
         for (let i = 0; i < 22; i++) {
-          const x = bx + (i - 10.5) * 86 * k + ((i * 37) % 40) * k;
+          const x = bx + ((i - 10.5) * 86 + ((i * 37) % 40)) * k * wx;
           const fk = add(sc.add.image(x, top - 30 - ((i * 53) % 90) * k, 'afx_flake').setTint(0xeafaff).setAlpha(0));
           fk.setBlendMode(ADD).setScale((0.7 + (i % 3) * 0.2) * k);
           sc.tweens.add({
@@ -713,14 +745,14 @@ export class LegendMoments {
       case 'breath': {
         // Dragon's Breath: the dragon's shadow sweeping over from the left, then its jet of fire pouring in from
         // off the top left, across under the banner and away to the right, billowing as it goes
-        const sh = add(sc.add.image(bx - 900 * k, top + 60 * k, 'soft').setTint(0x000000).setAlpha(0));
-        sh.setScale(9 * k, 2.4 * k);
-        sc.tweens.add({ targets: sh, x: bx + 900 * k, alpha: { from: 0.3, to: 0 }, duration: 700, ease: 'Sine.InOut' });
+        const sh = add(sc.add.image(bx - 900 * k * wx, top + 60 * k, 'soft').setTint(0x000000).setAlpha(0));
+        sh.setScale(9 * k * wx, 2.4 * k);
+        sc.tweens.add({ targets: sh, x: bx + 900 * k * wx, alpha: { from: 0.3, to: 0 }, duration: 700, ease: 'Sine.InOut' });
         // (the jet's path: in from the left of the banner, swooping down under its plaque and up away to the right)
         const P = [
-          [bx - 780 * k, top + 70 * k],
+          [bx - 780 * k * wx, top + 70 * k],
           [bx, top + (BH + 300) * k],
-          [bx + 820 * k, top + 40 * k],
+          [bx + 820 * k * wx, top + 40 * k],
         ] as const;
         const along = (t: number) => {
           const u = 1 - t;
@@ -782,7 +814,7 @@ export class LegendMoments {
           const r = add(sc.add.image(bx, y, 'ring').setTint(i ? 0xffffff : look.col).setBlendMode(ADD).setAlpha(0));
           r.setScale(0.3 * k, 0.06 * k);
           sc.tweens.add({
-            targets: r, alpha: { from: 0.95, to: 0 }, scaleX: s * k, scaleY: s * 0.16 * k,
+            targets: r, alpha: { from: 0.95, to: 0 }, scaleX: s * k * wx, scaleY: s * 0.16 * k,
             delay: 240 + i * 110, duration: 620 + i * 120, ease: 'Cubic.Out',
           });
         }
@@ -791,7 +823,7 @@ export class LegendMoments {
           const side = i % 2 ? 1 : -1;
           const sp = add(sc.add.image(bx, y, i % 4 < 2 ? 'star' : 'soft').setTint(i % 3 ? look.col : look.col2));
           sp.setBlendMode(ADD).setScale((i % 4 < 2 ? 0.3 : 0.32) * k).setAlpha(0);
-          const d = (340 + ((i * 37) % 360)) * k;
+          const d = (340 + ((i * 37) % 360)) * k * wx;
           const hop = (40 + ((i * 23) % 70)) * k;
           sc.tweens.add({ targets: sp, alpha: 1, delay: 240, duration: 60 });
           sc.tweens.add({ targets: sp, x: bx + side * d, angle: side * 180, delay: 240, duration: 800, ease: 'Quad.Out' });
@@ -839,7 +871,7 @@ export class LegendMoments {
             const side = i % 2 ? 1 : -1;
             const n = Math.floor(i / 2);
             const low = n >= 6;
-            const x = bx + side * ((low ? 230 : 370) + (n % 4) * 55) * k;
+            const x = bx + side * ((low ? 230 : 370) + (n % 4) * 55) * k * wx;
             const y0 = low ? top + (BH + 50) * k : -60 - (n % 6) * 40;
             const p = add(sc.add.image(x, y0, 'soft').setTint(n % 2 ? 0xf6faff : 0xd8e6f6).setAlpha(0));
             p.setScale((2 + (n % 3) * 0.6) * k);
