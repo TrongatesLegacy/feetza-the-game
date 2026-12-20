@@ -535,7 +535,8 @@ export function installDevTools(game: Phaser.Game): void {
         const meet = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
         for (let i = 0; i < blocks.length; i++)
           for (let j = i + 1; j < blocks.length; j++) {
-            if (blocks[i].contains(blocks[j]) || blocks[j].contains(blocks[i])) continue;
+            // (a modal over the shop is another screen: only blocks of one screen are compared)
+            if (blocks[i].contains(blocks[j]) || blocks[j].contains(blocks[i]) || blocks[i].closest('.screen') !== blocks[j].closest('.screen')) continue;
             if (meet(blocks[i].getBoundingClientRect(), blocks[j].getBoundingClientRect())) out.push({ where: 'dom', text: `${blocks[i].className} / ${blocks[j].className}`.slice(0, 50), issue: 'blocks overlap' });
           }
         for (const sec of document.querySelectorAll<HTMLElement>('#ui .shop-sec')) {
