@@ -493,9 +493,12 @@ function dryersLive(ctx: Ctx, t: number): void {
   ctx.moveTo(bx + R0 * 0.3 + 4, by - R0 * 1.1);
   ctx.quadraticCurveTo(bx + R0 * 0.8, by - R0 * 1.8, bx + R0 * 1.2, by - R0 * 1.5);
   ctx.stroke();
+  // (a new fizz 20 times a second, counted round the loop's 160 and centred on its moment: the same fizz either side of
+  // the loop point)
+  const fz = Math.floor(t * 20 + 0.5) % (LOOP * 20);
   for (let k = 0; k < 5; k++) {
-    const sa = hash(Math.floor(t * 20) + k) * TAU;
-    const sl = 4 + hash(Math.floor(t * 20) + k + 9) * 6;
+    const sa = hash(fz + k) * TAU;
+    const sl = 4 + hash(fz + k + 9) * 6;
     ctx.strokeStyle = rgba(k % 2 ? '#fff0a0' : '#e0a0ff', 0.9);
     ctx.lineWidth = 1.2;
     ctx.beginPath();
