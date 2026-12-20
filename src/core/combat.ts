@@ -906,7 +906,9 @@ export class Combat<F extends FootState, P extends PizzaState> {
     let rises = kit === 'rise';
     if (rises) this.g.look.toast(this.g.look.portrait('pizza', p.type.id), 'UNTOUCHABLE', `${p.type.name} comes back in a moment`);
     else if (this.g.run.armedTrick(Trick.GuardianAngel)) {
-      this.g.run.consume(this.g.run.armedTrick(Trick.GuardianAngel)!);
+      const angel = this.g.run.armedTrick(Trick.GuardianAngel)!;
+      this.g.run.consume(angel);
+      this.g.kit.fired(Trick.GuardianAngel, angel);
       rises = true;
       this.g.clock.after(1100, () => {
         p.revive(4);
@@ -942,6 +944,8 @@ export class Combat<F extends FootState, P extends PizzaState> {
         this.g.build.recompute();
       });
     }
+    // The Last Slice: down to one pizza (its moment)
+    if (!rises && this.g.alivePizzas().length === 1) this.g.kit.lastOne();
     if (!this.g.alivePizzas().length && !rises) {
       this.g.clock.after(1300, () => {
         // The Very First Slice: once a run the table survives the loss that would end it (after everything else)

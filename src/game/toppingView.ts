@@ -19,6 +19,8 @@ export interface ToppingStage {
   underLayer: Phaser.GameObjects.Container;
   /** The game clock's time, in seconds (the laces' sway, the glows' pulse). */
   now(): number;
+  /** A kit Legendary's moment (src/game/legendMoments.ts). */
+  legend(id: string): void;
 }
 
 const INK = 0x2a1810;
@@ -43,6 +45,10 @@ export class ToppingView implements ToppingLook {
   }
 
   // ——— waves ———
+
+  legend(id: string): void {
+    this.h.legend(id);
+  }
 
   hide(): void {
     this.g.clear();

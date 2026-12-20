@@ -770,7 +770,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     this.core.throws = new Throws(throwsHost(this.core), new Projectiles(this, this.fxLayer, this.fx, { peel: () => this.peel, peelPos: () => this.core.peel.pos }));
     this.core.director.clear(false);
     // (the kits are the core's, made with their views here; their hosts are the core's: src/core/hosts.ts)
-    this.core.kit = new ToppingKit(toppingKitHost(this.core), new ToppingView({ sc: this, fx: this.fx, fxLayer: this.fxLayer, underLayer: this.underLayer, now: () => this.core.clock.now }));
+    this.core.kit = new ToppingKit(toppingKitHost(this.core), new ToppingView({ sc: this, fx: this.fx, fxLayer: this.fxLayer, underLayer: this.underLayer, now: () => this.core.clock.now, legend: (id) => this.legendMoments.proc(id) }));
     this.core.outbreak = new ZombieOutbreak(
       outbreakHost(this.core),
       new OutbreakView({ sc: this, fx: this.fx, fxLayer: this.fxLayer, underLayer: this.underLayer, alivePizzas: () => this.alivePizzas(), shake: (ms, k) => this.shake(ms, k), zombieOn: () => !!this.core.ability?.zombie }),

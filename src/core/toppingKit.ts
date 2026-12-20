@@ -130,6 +130,9 @@ export interface ToppingLook {
   crumb: (x: number, y: number) => void;
   /** The crumbs' count (0: ten made a Golden Crust). */
   crumbCount: (x: number, y: number, n: number) => void;
+  /** A kit Legendary went off (its topping's id): its moment at screen level (src/game/legendMoments.ts), as
+   *  look.procFired tells a proc's. A look only: it decides nothing. */
+  legend: (id: string) => void;
   destroy: () => void;
 }
 
@@ -148,6 +151,8 @@ export class ToppingKit {
   private sensed = new WeakSet<FootState>();
   private rung = new WeakSet<FootState>();
   private crit = new WeakSet<FootState>();
+  /** Cold Feet's moment has played this wave (a look only). */
+  private chilled = false;
   private landed = 0;
   /** True while a smack the kit made itself is landing (it doesn't count or echo). */
   private inner = false;
@@ -179,6 +184,7 @@ export class ToppingKit {
   /** Wave start: shields, the pizza stone, timers. */
   waveStart(n: number): void {
     this.waveT0 = this.h.now();
+    this.chilled = false;
     this.landed = 0;
     this.napkinLost = [];
     this.laces = [];
@@ -255,9 +261,25 @@ export class ToppingKit {
     }
   }
 
-  /** Cold Feet: regular feet move at half speed for the first 5 s of a wave. */
+  /** Cold Feet: regular feet move at half speed for the first 5 s of a wave (its moment with the first foot slowed). */
   footPace(f: FootState): number {
-    return this.lv(Trick.ColdFeet) && !f.isBossLike && this.h.now() - this.waveT0 < 5 ? 0.5 : 1;
+    const cold = this.lv(Trick.ColdFeet) && !f.isBossLike && this.h.now() - this.waveT0 < 5;
+    if (cold && !this.chilled) {
+      this.chilled = true;
+      this.fired(Trick.ColdFeet);
+    }
+    return cold ? 0.5 : 1;
+  }
+
+  /** A kit Legendary went off: its moment (the view's; no gameplay reads it and it draws no random number).
+   *  `id`: its topping (the one holding the trick unless given: a used-up one-use topping is given). */
+  fired(t: TrickId, id: string | null = this.run.trickHolder(t)): void {
+    if (id) this.view.legend(id);
+  }
+
+  /** The Last Slice: the table's just come down to one pizza (its moment; the rule is areaSmack and modifiers). */
+  lastOne(): void {
+    if (this.lv(Trick.LastSlice)) this.fired(Trick.LastSlice);
   }
 
   /** Oven Mitts: nothing can stun, slow, freeze or snatch the peel. */
@@ -333,6 +355,7 @@ export class ToppingKit {
   /** Head Chef: one more foot (or the same one again) for every throw. */
   extraThrow<F extends FootState>(picks: F[], feet: readonly F[]): F[] {
     if (!this.lv(Trick.HeadChef) || !picks.length) return picks;
+    this.fired(Trick.HeadChef);
     const others = feet.filter((f) => throwable(f) && !picks.includes(f));
     return [...picks, others.length ? pick(others) : picks[0]];
   }
@@ -402,6 +425,7 @@ export class ToppingKit {
    */
   share<P extends PizzaState>(p: P, dmg: number, nbrs: P[]): [P, number][] | null {
     if (!this.lv(Trick.PizzaParty) || !nbrs.length) return null;
+    this.fired(Trick.PizzaParty);
     const parts: [P, number][] = [[p, nbrs.length === 1 ? 0.75 : 0.5], ...nbrs.slice(0, 2).map((q): [P, number] => [q, 0.25])];
     return parts.map(([q, k]) => {
       const acc = (this.shareAcc.get(q) ?? 0) + dmg * k;
@@ -415,6 +439,7 @@ export class ToppingKit {
   secondOven(): boolean {
     if (!this.lv(Trick.SecondOven) || this.run.kit.secondOvenUsed) return false;
     this.run.kit.secondOvenUsed = true;
+    this.fired(Trick.SecondOven);
     return true;
   }
 
@@ -490,6 +515,8 @@ export class ToppingKit {
 
   shinySpawned(): void {
     this.run.kit.rainbowDone = true;
+    // (Rainbow Road's moment with every shiny while it's owned: its ×5 and its one before wave 20)
+    if (this.lv(Trick.RainbowRoad)) this.fired(Trick.RainbowRoad);
   }
 
   // ——— Dough Spinner: swirl the peel to charge the meter ———
@@ -625,6 +652,8 @@ export class ToppingKit {
   private senseTick(): void {
     for (const f of this.h.feet()) {
       const soon = f.alive && f.state === 'descend' && !f.phased && (f.stompY - f.y) / Math.max(f.vy, 180) < 1;
+      // (its moment as a foot first glows)
+      if (soon && !this.sensed.has(f)) this.fired(Trick.SixthSense);
       if (soon) this.sensed.add(f);
       else this.sensed.delete(f);
       this.view.sense(f, soon);
