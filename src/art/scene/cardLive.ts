@@ -2,6 +2,8 @@
 // layer drawing on a 2D canvas): twinkles popping round something gilded, motes drifting in a beam, embers rising off
 // a fire, things falling and turning (coins, petals), motes drawn in to a point (a whirl's pull). Each is an object with update(dt) and draw(ctx, t) in the
 // scene's units; the scene's live code calls them from its own hooks. Cosmetic randomness only (crand).
+// Their wobble and flicker run on their own clock (the time their update has been given), never the card's loop time:
+// that wraps to 0 at the loop point, and a sway read from it jumps there.
 
 import { crand } from '../../systems/cosmeticRandom';
 import type { Box } from './kit';
@@ -95,15 +97,18 @@ export interface DriftOpts {
 export function motesLive(o: DriftOpts): LiveFx {
   const b = o.box;
   const ps = Array.from({ length: o.n }, () => ({ x: b.x + crand() * b.w, y: b.y + crand() * b.h, v: between(o.v ?? [4, 12]), ph: crand() * 6 }));
+  let clock = 0;
   return {
     update(dt) {
+      clock += dt;
       for (const p of ps) {
         p.y += (o.down ? 1 : -1) * p.v * dt;
         if (p.y < b.y) p.y += b.h;
         if (p.y > b.y + b.h) p.y -= b.h;
       }
     },
-    draw(ctx, t) {
+    draw(ctx) {
+      const t = clock;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (const p of ps) {
@@ -140,8 +145,10 @@ export function embersLive(o: EmberOpts): LiveFx {
     p.y -= crand() * o.h;
     return p;
   });
+  let clock = 0;
   return {
     update(dt) {
+      clock += dt;
       for (const p of ps) {
         p.y -= p.v * dt;
         p.x += ((o.wind ?? 0) + Math.sin(p.age * 3 + p.ph) * 10) * dt;
@@ -149,12 +156,12 @@ export function embersLive(o: EmberOpts): LiveFx {
         if (p.y < o.y - o.h) Object.assign(p, fresh());
       }
     },
-    draw(ctx, t) {
+    draw(ctx) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (const p of ps) {
         const f = Math.max(0, 1 - (o.y - p.y) / o.h);
-        const fl = 0.7 + Math.sin(t * 9 + p.ph) * 0.3;
+        const fl = 0.7 + Math.sin(clock * 9 + p.ph) * 0.3;
         glowFast(ctx, p.x, p.y, p.s * 4, o.col ?? '#ff9a2a', 0.35 * f * fl);
         ctx.fillStyle = rgba('#fff2b0', 0.9 * f * fl);
         ctx.beginPath();
@@ -185,22 +192,24 @@ export function fallingLive(o: FallOpts): LiveFx {
   const b = o.box;
   const fresh = (y = b.y) => ({ x: b.x + crand() * b.w, y, v: between(o.v ?? [40, 80]), s: between(o.size ?? [4, 8]), spin: crand() * 6, sv: 2 + crand() * 5, sway: crand() * 6 });
   const ps = Array.from({ length: o.n }, () => fresh(b.y + crand() * b.h));
+  let clock = 0;
   return {
     update(dt) {
+      clock += dt;
       for (const p of ps) {
         p.y += p.v * dt;
         p.spin += p.sv * dt;
         if (p.y > b.y + b.h) Object.assign(p, fresh());
       }
     },
-    draw(ctx, t) {
+    draw(ctx) {
       const fade = (o.fade ?? 0.15) * b.h;
       for (const p of ps) {
         const a = Math.min(1, (p.y - b.y) / fade, (b.y + b.h - p.y) / fade);
         if (a <= 0) continue;
         ctx.save();
         ctx.globalAlpha = a;
-        ctx.translate(p.x + Math.sin(t * 1.3 + p.sway) * 5, p.y);
+        ctx.translate(p.x + Math.sin(clock * 1.3 + p.sway) * 5, p.y);
         o.draw(ctx, p.s, p.spin);
         ctx.restore();
       }
