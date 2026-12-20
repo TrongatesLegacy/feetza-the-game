@@ -993,7 +993,7 @@ class AudioManager {
    */
   background(key: string): void {
     if (!AVAILABLE.has(key) || this.game.cache.audio.exists(key) || this.loading.has(key)) return;
-    const ctx = (this.game.sound as Partial<Phaser.Sound.WebAudioSoundManager>).context;
+    const ctx = this.context();
     if (!ctx) return;
     const p = fetch(`audio/${key}.mp3`)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${key}: ${r.status}`))))

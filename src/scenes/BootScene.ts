@@ -64,9 +64,13 @@ export class BootScene extends Phaser.Scene {
       loadPlaces(peels.flatMap(peelPlaces)),
     ]);
     bar.done();
-    // behind the splash, first: the title's room, live (its frames from the packs, ~1.1 MB). The splash doesn't show
-    // it; a tap waits for it. Everything else behind the splash starts once it's in, so it has the line to itself: the
-    // menu is up no later than when the splash used to wait for it. (A Pizza Legend's table is the First Pizzeria's:
+    // the rest of the core sounds (a run's, one pack, ~2 MB) start now, alongside the room's last part: the menu's ways
+    // into a run wait for them (audio.coreReady). Started with the rest behind the splash, a first run straight
+    // through waited ~2 s longer for them, for the menu up ~0.2 s sooner
+    void audio.loadCore();
+    // and behind the splash, first: the title's room, live (its frames from the packs, ~1.1 MB). The splash doesn't
+    // show it; a tap waits for it. Everything else behind the splash starts once it's in, so it shares the line only
+    // with the core sounds: the menu is up sooner than when the splash used to wait for it. (A Pizza Legend's table is the First Pizzeria's:
     // their tap doesn't wait, and the room, for their first run, comes after the rest: a new run waits for it)
     if (save.legend) {
       ui.splash(() => this.scene.start('Menu'));
@@ -86,8 +90,6 @@ export class BootScene extends Phaser.Scene {
     void loadGameScene(this.game).catch(() => {});
     void loadCardScenes();
     void loadPropSprites();
-    // (the rest of the core sounds, one pack: a run's. The menu's ways into a run wait for them: audio.coreReady)
-    void audio.loadCore();
     // (a saved run's stage: CONTINUE waits for it. A new run's first stage is the Trattoria's, in boot's code)
     const run = save.run;
     if (run) void asSavedRun({ peel: abilityPeel(run.peel).id, endlessPlus: run.endlessPlus }, () => loadAhead(run.wave));
