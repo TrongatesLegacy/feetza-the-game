@@ -73,8 +73,10 @@ function startGame(): void {
 
   // Development-only helpers for debugging and automated visual review (once the topping cards' scenes, the run's
   // scene and every backdrop's scene are in: dev pages show cards, start runs and jump to any stage straight away; a
-  // build loads them behind the splash and an act at a time, src/scenes/BootScene.ts, src/game/sceneLoad.ts)
+  // build loads them behind the splash and an act at a time, src/scenes/BootScene.ts, src/game/sceneLoad.ts).
+  // ?lazyScenes leaves the backdrops' scenes to load as a build's do (F.* still there; F.contentProblems needs them all)
   if (import.meta.env.DEV) {
-    void Promise.all([import('./dev'), loadCardScenes(), loadGameScene(game), loadAllScenes()]).then(([m]) => m.installDevTools(game));
+    const scenes = new URLSearchParams(location.search).has('lazyScenes') ? Promise.resolve(true) : loadAllScenes();
+    void Promise.all([import('./dev'), loadCardScenes(), loadGameScene(game), scenes]).then(([m]) => m.installDevTools(game));
   }
 }
