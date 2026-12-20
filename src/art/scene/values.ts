@@ -30,6 +30,14 @@
 //           references 12–55%; the stalled bowl, pins, wheel and meringues 5–10%: "a flat dark surround").
 //   pool    the share of the picture's brightest 3% inside the 1.3:1 shop crop (its middle 390 × 300): at least
 //           90% (the stalled pesto's pool 42%: outside the crop).
+//   ramp    (the second study, 2026-12-20) of the hero's inside where its tone turns (a 9 × 9 patch, clear of its ink,
+//           spanning 3 L* or more), the share that turns smoothly (no step across two pixels carrying half the
+//           patch's change): at least 15 (five of the six shipped 16–91: Bulk Buy's egg 91, Slow Flyers' balloon 35, Lunch Rush's
+//           coin 20; Hydra Peel, Pizza Drone and Sea Salt 26–34; the ten stalled 0–14, the first study's Sugar High
+//           and Napkin Snap 2 and 6: glazes painted in six hard bands, "posterised", "banded"). A smooth glossy solid
+//           (china, glaze, an egg, a coin, glass) wants 25 or more, its hard steps only at the terminator and its
+//           marks; a carved or grained hero can sit lower (the sixth, Napkin Ninja's flesh, 10: its grain carries the form).
+//           `form.ts` paints the smooth ramp.
 
 /** A hero's mask: ellipses in the card's units (560 × 300 for a window card). */
 export type HeroEllipse = [cx: number, cy: number, rx: number, ry: number];
@@ -42,6 +50,7 @@ export interface CardValues {
   marks: number;
   lit: number;
   pool: number;
+  ramp: number;
   /** Not targets: the hero's pixels measured (0: the mask missed it, every hero measure 0) and whether its mid-light or
    *  darkest quarter is near-grey (its mean a*, b* under 5 from grey), the hue turn then meaningless. */
   heroPx?: number;
@@ -59,6 +68,7 @@ export const VALUE_TARGETS: Record<ValueKey, [number, 1 | -1, string]> = {
   marks: [7, 1, 'hard marks on the hero at shop size, %'],
   lit: [12, 1, 'the surround lit past L* 45, %'],
   pool: [90, 1, 'the brightest 3% inside the shop crop, %'],
+  ramp: [15, 1, "the hero's tone turning smoothly, not in bands, %"],
 };
 
 /** sRGB (0–255) to CIE L*, a*, b* (D65), into the planes at i. */
@@ -97,6 +107,61 @@ function planes(src: CanvasImageSource, w: number, h: number): { L: Float32Array
 
 const inside = (hero: HeroEllipse[], x: number, y: number): boolean =>
   hero.some(([cx, cy, rx, ry]) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1);
+
+/** A box filter's max (or min) over a (2r+1)² window, separable: rows then columns. */
+function boxExtreme(src: Float32Array, w: number, h: number, r: number, max: boolean): Float32Array {
+  const tmp = new Float32Array(w * h);
+  const out = new Float32Array(w * h);
+  const pick = max ? Math.max : Math.min;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let v = src[y * w + x];
+      for (let i = Math.max(0, x - r); i <= Math.min(w - 1, x + r); i++) v = pick(v, src[y * w + i]);
+      tmp[y * w + x] = v;
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let v = tmp[y * w + x];
+      for (let j = Math.max(0, y - r); j <= Math.min(h - 1, y + r); j++) v = pick(v, tmp[j * w + x]);
+      out[y * w + x] = v;
+    }
+  }
+  return out;
+}
+
+/** The ramp measure (see the header): of the hero's patches whose tone turns, the share where no step across two
+ *  pixels (a central difference) carries half the patch's change. Patches within 5 px of an ink line or over L* 96
+ *  (a white band, flat by design) are left out. */
+function rampShare(L: Float32Array, mask: Uint8Array, W: number, H: number): number {
+  const R = 4;
+  const jump = new Float32Array(W * H);
+  const inkF = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const gx = Math.abs(L[y * W + Math.min(W - 1, x + 1)] - L[y * W + Math.max(0, x - 1)]);
+      const gy = Math.abs(L[Math.min(H - 1, y + 1) * W + x] - L[Math.max(0, y - 1) * W + x]);
+      jump[i] = Math.max(gx, gy);
+      inkF[i] = L[i] < 10 ? 1 : 0;
+    }
+  }
+  const hi = boxExtreme(L, W, H, R, true);
+  const lo = boxExtreme(L, W, H, R, false);
+  const jm = boxExtreme(jump, W, H, R, true);
+  // (dark ink within R + 1 px: a patch touching a line measures the line)
+  const near = boxExtreme(inkF, W, H, R + 1, true);
+  let turn = 0;
+  let smoothN = 0;
+  for (let i = 0; i < W * H; i++) {
+    if (!mask[i] || near[i] || L[i] >= 96) continue;
+    const rg = hi[i] - lo[i];
+    if (rg < 3) continue;
+    turn++;
+    if (jm[i] < 0.5 * rg) smoothN++;
+  }
+  return (100 * smoothN) / Math.max(1, turn);
+}
 
 /** Measure a window card's still (`still` any size, drawn at 560 × 300), its hero the `hero` ellipses. */
 export function cardValues(still: CanvasImageSource, hero: HeroEllipse[]): CardValues {
@@ -214,6 +279,7 @@ export function cardValues(still: CanvasImageSource, hero: HeroEllipse[]): CardV
       if (Math.hypot(gx, gy) > 12) mHit++;
     }
   }
+  const ramp = rampShare(L, mask, W, H);
   return {
     crown: hiN ? hi / hiN : 0,
     shade: loN ? lo / loN : 0,
@@ -222,6 +288,7 @@ export function cardValues(still: CanvasImageSource, hero: HeroEllipse[]): CardV
     marks: (100 * mHit) / Math.max(1, mN),
     lit: (100 * litN) / Math.max(1, sN),
     pool: (100 * hotIn) / Math.max(1, hot),
+    ramp,
     heroPx: hN,
     hueGrey: Math.hypot(loAB[0], loAB[1]) / Math.max(1, loN) < 5 || Math.hypot(midAB[0], midAB[1]) / Math.max(1, midN) < 5,
   };
