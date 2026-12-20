@@ -163,6 +163,17 @@ export const LEGEND_LOOK: Record<string, LegendLook> = {
   eclipse: { col: 0x9a6aff, col2: 0xfff2d0, css: '#b09aff', css2: '#fff2d0', confetti: ['#9a6aff', '#fff2d0', '#2a1a5a', '#ffd27a', '#ffffff'], line: 'Total Eclipse, a Legendary topping' },
   apocalypse: { col: 0xff5a1a, col2: 0xffc870, css: '#ff6a2a', css2: '#ffd08a', confetti: ['#ff5a1a', '#ffc870', '#8a1a0a', '#2a1a1a', '#fff0c0'], line: 'Pizzapocalypse, a Legendary topping' },
   mjolnir: { col: 0x4ac8ff, col2: 0xe8f8ff, css: '#6ad4ff', css2: '#e4f6ff', confetti: ['#4ac8ff', '#e8f8ff', '#2a4a8a', '#ffe27a', '#ffffff'], line: 'Thunder Peel, a Legendary topping' },
+  // and the other eight: Singularity's sunset sand round its violet point, Black Hole's burning disc in the dark, Frost
+  // Giant's ice and its aurora, Doomsday Crust's snowfield at noon, Dragon's Breath's red fire, Bolt from the Blue's
+  // clear sky, Phoenix Oven's gold flame, Supernova's dawn gold
+  singularity: { col: 0xf0b04a, col2: 0xc8a8ff, css: '#f4bc5a', css2: '#d4baff', confetti: ['#f0b04a', '#c8a8ff', '#3a1a4a', '#ffe2a0', '#ffffff'], line: 'Singularity, a Legendary topping' },
+  blackhole: { col: 0xff8a3a, col2: 0x8a6aff, css: '#ff9a4a', css2: '#a890ff', confetti: ['#ff8a3a', '#8a6aff', '#0e0818', '#ffe0a0', '#ffffff'], line: 'Black Hole, a Legendary topping' },
+  frostgiant: { col: 0x8ae4ff, col2: 0x7affc8, css: '#9ae8ff', css2: '#9affd4', confetti: ['#8ae4ff', '#7affc8', '#e8f8ff', '#2a4a7a', '#ffffff'], line: 'Frost Giant, a Legendary topping' },
+  doomsday: { col: 0xd0e4ff, col2: 0xff5a4a, css: '#d8e8ff', css2: '#ff7a6a', confetti: ['#d0e4ff', '#ffffff', '#ff5a4a', '#2a3a5a', '#8aa8d0'], line: 'Doomsday Crust, a Legendary topping' },
+  dragon: { col: 0xff3a1a, col2: 0xffa030, css: '#ff5a3a', css2: '#ffb850', confetti: ['#ff3a1a', '#ffa030', '#2a0a0a', '#ffe08a', '#6a1a0a'], line: 'Dragon’s Breath, a Legendary topping' },
+  zeus: { col: 0x3a8cff, col2: 0xfff4c0, css: '#5a9cff', css2: '#fff4c8', confetti: ['#3a8cff', '#fff4c0', '#a8d0ff', '#1a3a7a', '#ffffff'], line: 'Bolt from the Blue, a Legendary topping' },
+  phoenix: { col: 0xffa020, col2: 0xfff0a0, css: '#ffb030', css2: '#fff2b0', confetti: ['#ffa020', '#fff0a0', '#ff5a1a', '#3a1a0a', '#ffffff'], line: 'Phoenix Oven, a Legendary topping' },
+  supernova: { col: 0xffd24a, col2: 0xfff8e0, css: '#ffd85a', css2: '#fff8e4', confetti: ['#ffd24a', '#fff8e0', '#c89a2a', '#8a6aa8', '#ffffff'], line: 'Supernova, a Legendary topping' },
   appraiser: { col: 0xf2c25a, col2: 0x6ae0b8, css: '#f2c25a', css2: '#a8f0d4', confetti: ['#f2c25a', '#6ae0b8', '#fff2c0', '#7a5210', '#1e4a3e'], line: 'The Appraiser’s loupe, a Legendary topping of Act 10' },
 };
 

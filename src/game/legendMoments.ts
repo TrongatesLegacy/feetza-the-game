@@ -7,7 +7,8 @@
 //   world goes dark), its card's art drops in from the top of the screen as a framed banner on a gold frame with its
 //   name on a plaque, a glow blooming behind it, settles with a little swing, a shine passing over it, holds, and lifts
 //   away; its own flourish plays round it (Total Eclipse: the dark and the corona; Pizzapocalypse: burning pizzas
-//   streaking down; Thunder Peel: a bolt striking the banner) and its own sound. About 1.4-1.9 s, by its size.
+//   streaking down; Thunder Peel: a bolt striking the banner; and so on, each its card's own: see MOMENTS) and its own
+//   sound. About 1.4-1.9 s, by its size.
 // - Where: top centre, between the score and the tips, over the feet's legs (where they come in), never over the
 //   table, the HUD or a window; in a boss fight smaller (62%), at the top right under the tips (clear of the boss's
 //   bar and its move's caption), quieter, with no dim or shake. Nothing here takes input: smacks go through it.
@@ -16,7 +17,7 @@
 //   faintly and its sound plays quietly, at most every `light` seconds (else nothing).
 // - Several at once: one banner at a time; another Legendary's proc while one shows plays its light repeat (its
 //   medallion beside the banner; in a boss fight no medallion then, the boss's targets are under there), and one
-//   medallion at a time.
+//   medallion at a time; a light repeat's sound waits out another moment's sound that's just started.
 // - Reduced motion: the banner and the medallion fade in and out where they rest (no drop, swing, shine, flourish
 //   or shake), the glow at half. Off under ?sim (the balance sim's page), and while a window is up or out of a wave.
 // - Cheap: each owned Legendary's banner and medallion are made once a run from its card's still (src/game/cardArt.ts),
@@ -37,11 +38,15 @@ import { audio } from '../systems/audio';
 import { save } from '../systems/save';
 import { UPGRADE_BY_ID } from '../content/toppingData';
 import { Rarity } from '../data/rarity';
+import { drawAfx } from '../art/abilityFxArt';
 import { cardArt, cardScene } from './cardArt';
 import { legendLook, type LegendLook } from './legendary';
 
 /** How a moment's flourish is drawn (each its own function below). */
-type Flourish = 'eclipse' | 'meteors' | 'bolt' | 'none';
+type Flourish =
+  | 'eclipse' | 'meteors' | 'bolt'
+  | 'sand' | 'void' | 'mirror' | 'frost' | 'wings' | 'breath' | 'nova' | 'avalanche'
+  | 'none';
 
 export interface LegendMoment {
   /** Big: a rare proc that hits the whole field (a dim first, a bigger banner, a little shake). Mid: every several
@@ -60,7 +65,8 @@ export interface LegendMoment {
   call: string;
 }
 
-/** The Legendary toppings with a moment (the pilot's three: a rare big one, a medium one and a frequent one). */
+/** The Legendary toppings with a moment: the eleven that proc on the peel's bus (src/content/toppings/auto.ts), each
+ *  sized by how often it goes off (the pilot's table in .claude/plans/topping-art.md). */
 export const MOMENTS: Record<string, LegendMoment> = {
   // every 15 s (12.5 s at level 2): every proc is a full moment
   eclipse: {
@@ -79,6 +85,56 @@ export const MOMENTS: Record<string, LegendMoment> = {
     size: 'small', again: 45, light: 6,
     sfx: 'sfx_legendmoment_mjolnir', vol: 0.85, lightVol: 0.42,
     flourish: 'bolt', call: 'WORTHY!',
+  },
+  // every 12 s (10 s): every proc; the hourglass's sand hangs in a shell round the banner, turning, and drops at once
+  singularity: {
+    size: 'big', again: 0, light: 0,
+    sfx: 'sfx_legendmoment_singularity', vol: 0.9, lightVol: 0.4,
+    flourish: 'sand', call: 'TIME STOPS!',
+  },
+  // every 14 s (11.7 s): every proc; streaks of light spiral into it, stretched thin, its disc's rings pulled in
+  blackhole: {
+    size: 'big', again: 0, light: 0,
+    sfx: 'sfx_legendmoment_blackhole', vol: 0.9, lightVol: 0.4,
+    flourish: 'void', call: 'NO ESCAPE!',
+  },
+  // every 10 s (8.3 s): a full moment every other proc; the giant's eyes open, frost breathes over it, icicles grow
+  frostgiant: {
+    size: 'mid', again: 18, light: 4,
+    sfx: 'sfx_legendmoment_frostgiant', vol: 0.8, lightVol: 0.4,
+    flourish: 'frost', call: 'IT WAKES!',
+  },
+  // 15% of kills (every 6-9 s, some close together): full at most every 15 s; the snowfield cracks, the powder pours
+  doomsday: {
+    size: 'mid', again: 15, light: 4,
+    sfx: 'sfx_legendmoment_doomsday', vol: 0.8, lightVol: 0.4,
+    flourish: 'avalanche', call: 'AVALANCHE!',
+  },
+  // every 5 s (4.2 s): a full moment every fourth proc, its medallion every other; a dragon's jet of fire across it
+  dragon: {
+    size: 'mid', again: 20, light: 9,
+    sfx: 'sfx_legendmoment_dragon', vol: 0.75, lightVol: 0.35,
+    flourish: 'breath', call: 'SCORCHED!',
+  },
+  // every 4 s (3.3 s): full as the wave opens, then about every 30 s, its medallion every other proc; one bolt
+  // straight down out of a clear sky, its reflection under the banner and the strike hopping stone to stone
+  zeus: {
+    size: 'small', again: 30, light: 7,
+    sfx: 'sfx_legendmoment_zeus', vol: 0.8, lightVol: 0.38,
+    flourish: 'mirror', call: 'OUT OF THE BLUE!',
+  },
+  // half of kills (about every 3 s): full as the wave opens, then about every 40 s; wings of fire open either side
+  phoenix: {
+    size: 'small', again: 40, light: 6,
+    sfx: 'sfx_legendmoment_phoenix', vol: 0.85, lightVol: 0.4,
+    flourish: 'wings', call: 'FROM THE ASHES!',
+  },
+  // a quarter of kills (about every 5-6 s): full as the wave opens, then about every 30 s; the puffball's ring races
+  // out flat under the banner and its spores fly
+  supernova: {
+    size: 'small', again: 30, light: 5,
+    sfx: 'sfx_legendmoment_supernova', vol: 0.85, lightVol: 0.4,
+    flourish: 'nova', call: 'GOING NOVA!',
   },
 };
 
@@ -105,6 +161,10 @@ const LIGHT_LEN = 700;
 const BOSS_K = 0.62;
 const MEDAL_K = 1.1;
 const MEDAL_BOSS_K = 0.85;
+/** A light repeat's sound waits this long (game s) after another moment's sound has started. */
+const SOUND_GAP = 0.8;
+/** The stock textures the flourishes draw that the scene doesn't always have (made here if it hasn't). */
+const AFX = ['afx_streak', 'afx_flake'] as const;
 
 type Logged = 'banner' | 'upload' | 'medal' | 'full' | 'light';
 /** Dev (F.legendMoments): moments off (to compare a wave's frame times with and without them), and what each step of
@@ -162,11 +222,18 @@ export class LegendMoments {
   private n = 0;
   /** The scene has shut down: a banner still being made is dropped. */
   private dead = false;
+  /** When a moment's sound last started (game s). */
+  private lastSound = -1e9;
 
   constructor(h: MomentHost) {
     this.h = h;
     const sc = h.sc;
     if (!sc.textures.exists('lm_edge')) sc.textures.addCanvas('lm_edge', edgeGlow());
+    // (the meter abilities draw these on demand: a run whose peel never has may not have them yet)
+    for (const k of AFX) {
+      const c = sc.textures.exists(k) ? null : drawAfx(k);
+      if (c) sc.textures.addCanvas(k, c);
+    }
     // (the banners and medallions are the run's: let them go with the scene, made again for the next run's toppings)
     sc.events.once('shutdown', () => {
       this.dead = true;
@@ -290,7 +357,10 @@ export class LegendMoments {
     this.banner = made;
     this.n++;
 
-    if (m.sfx) audio.sfx(m.sfx, { volume: m.vol * (boss ? 0.7 : 1), throttle: 200 });
+    if (m.sfx) {
+      audio.sfx(m.sfx, { volume: m.vol * (boss ? 0.7 : 1), throttle: 200 });
+      this.lastSound = this.h.now();
+    }
 
     // the edges of the screen glow in its colour
     const edge = add(edgeImage(sc, look));
@@ -318,7 +388,7 @@ export class LegendMoments {
     sc.tweens.add({ targets: bloom, alpha: 0, delay: len * 0.55, duration: len * 0.35 });
 
     // its flourish, under the banner
-    if (!calm) this.flourish(m.flourish, look, cx, top, k, add, () => this.banner === made);
+    if (!calm) this.flourish(m.flourish, look, cx, top, k, add, () => this.banner === made, boss);
     // the banner: drops in from above, settles with a little swing round its top, holds, lifts away
     const b = add(sc.add.image(cx, top, bannerKey(id)).setOrigin(0.5, 0).setScale(k));
     const swing = this.n % 2 ? 1 : -1;
@@ -364,8 +434,14 @@ export class LegendMoments {
     k: number,
     add: <T extends Phaser.GameObjects.GameObject>(o: T) => T,
     showing: () => boolean,
+    boss: boolean,
   ): void {
     const { sc } = this.h;
+    /** Later in the moment, while its banner still shows. */
+    const later = (ms: number, f: () => void) =>
+      sc.time.delayedCall(ms, () => {
+        if (sc.sys?.isActive() && showing()) f();
+      });
     const bx = cx;
     const by = top + (ART.y + ART.h / 2) * k;
     switch (f) {
@@ -408,7 +484,7 @@ export class LegendMoments {
             delay: 120 + i * 110, duration: d, ease: 'Quad.In',
           });
         }
-        if (!this.h.bossFight()) this.h.shake(120, 0.0025);
+        if (!boss) this.h.shake(120, 0.0025);
         break;
       }
       case 'bolt': {
@@ -428,6 +504,355 @@ export class LegendMoments {
         }
         break;
       }
+      case 'sand': {
+        // Singularity: the hourglass's sand gathers into a shell round the banner and hangs there, slowly turning
+        // (time stopped), then the whole shell drops at once and its dust bursts up from under the banner
+        const grains: Phaser.GameObjects.Image[] = [];
+        const N = 46;
+        const rx = 400 * k;
+        const ry = 178 * k;
+        for (let i = 0; i < N; i++) {
+          // (sand, a few grains lit in the point's violet; added, so they read on a bright place)
+          const g = add(sc.add.image(bx, by, 'soft').setTint(i % 5 ? 0xffc860 : look.col2).setBlendMode(ADD));
+          g.setScale((0.26 + (i % 4) * 0.07) * k).setAlpha(0);
+          grains.push(g);
+        }
+        const turn = { t: 0, r: 1.5 };
+        const place = () => {
+          grains.forEach((g, i) => {
+            if (!g.active) return;
+            const a = (i / N) * Math.PI * 2 + turn.t + ((i * 7) % 5) * 0.03;
+            const rr = turn.r * (0.9 + ((i * 13) % 9) * 0.028);
+            g.setPosition(bx + Math.cos(a) * rx * rr, by + Math.sin(a) * ry * rr);
+          });
+        };
+        place();
+        // the point blinking in at its heart, under the banner (a pale flash round it)
+        const blink = add(sc.add.image(bx, by, 'glow').setTint(look.col2).setBlendMode(ADD).setAlpha(0));
+        blink.setScale(1.2 * k);
+        sc.tweens.add({ targets: blink, alpha: 0.9, scale: 4 * k, duration: 180, yoyo: true, ease: 'Quad.Out' });
+        sc.tweens.add({ targets: grains, alpha: 1, delay: 120, duration: 260 });
+        sc.tweens.add({ targets: turn, r: 1, duration: 420, ease: 'Cubic.Out', onUpdate: place });
+        sc.tweens.add({ targets: turn, t: 0.45, duration: 1100, ease: 'Sine.InOut', onUpdate: place });
+        later(1020, () => {
+          grains.forEach((g, i) => {
+            sc.tweens.add({
+              targets: g, y: g.y + (300 + (i % 4) * 40) * k, x: g.x + (((i * 11) % 9) - 4) * 6 * k, alpha: 0,
+              duration: 480, delay: (i % 5) * 12, ease: 'Quad.In',
+            });
+          });
+          for (let i = 0; i < 5; i++) {
+            const d = add(sc.add.image(bx + (i - 2) * 150 * k, top + (BH + 30) * k, 'soft').setTint(0xf2d29a));
+            d.setAlpha(0.75);
+            d.setScale(0.8 * k);
+            sc.tweens.add({ targets: d, scale: (2.6 + (i % 2) * 0.8) * k, y: d.y - 30 * k, alpha: 0, duration: 520 });
+          }
+          if (!boss) this.h.shake(140, 0.003);
+        });
+        break;
+      }
+      case 'void': {
+        // Black Hole: its disc's rings pulled in round the banner, and streaks of light spiralling in, stretched
+        // long and thin as they go (no ring opens: everything here goes in)
+        for (const [i, s0] of [[0, 4.6], [1, 3.4]] as const) {
+          const r = add(sc.add.image(bx, by, 'ring').setTint(i ? look.col2 : look.col).setBlendMode(ADD).setAlpha(0));
+          r.setScale(s0 * k, s0 * 0.3 * k);
+          sc.tweens.add({
+            targets: r, alpha: { from: 0, to: 0.85 }, duration: 260, delay: 160 + i * 220, ease: 'Quad.Out',
+          });
+          sc.tweens.add({
+            targets: r, scaleX: 0.5 * k, scaleY: 0.15 * k, alpha: 0, delay: 300 + i * 220, duration: 1000,
+            ease: 'Cubic.In',
+          });
+        }
+        const N = 12;
+        const pull = { t: 0 };
+        const streaks: Phaser.GameObjects.Image[] = [];
+        for (let i = 0; i < N; i++) {
+          const st = add(sc.add.image(bx, by, 'afx_streak').setTint(i % 2 ? look.col : look.col2).setBlendMode(ADD));
+          st.setAlpha(0);
+          streaks.push(st);
+        }
+        const spin = () => {
+          streaks.forEach((st, i) => {
+            if (!st.active) return;
+            const a0 = (i / N) * Math.PI * 2 + (i % 3) * 0.2;
+            const a = a0 + pull.t * 2.2;
+            const r = (560 - pull.t * 470) * (1 + (i % 3) * 0.08);
+            st.setPosition(bx + Math.cos(a) * r * k, by + Math.sin(a) * r * 0.42 * k);
+            // (along its path, a little inward; stretched as it nears)
+            st.setRotation(Math.atan2(Math.cos(a) * 0.42, -Math.sin(a)) + 0.35);
+            st.setScale((0.7 + pull.t * 1.5) * k, (1.1 - pull.t * 0.7) * k);
+            st.setAlpha(Math.min(1, pull.t * 6) * (1 - pull.t ** 3) * 0.9);
+          });
+        };
+        spin();
+        sc.tweens.add({ targets: pull, t: 1, delay: 200, duration: 1300, ease: 'Quad.In', onUpdate: spin });
+        // the gulp as the last goes in: a dark pulse round its heart and a flash of its disc
+        later(1380, () => {
+          const gulp = add(sc.add.image(bx, by, 'glow').setTint(look.col).setBlendMode(ADD).setAlpha(0.8));
+          gulp.setScale(3.2 * k, 1.4 * k);
+          sc.tweens.add({ targets: gulp, scaleX: 0.4 * k, scaleY: 0.2 * k, alpha: 0, duration: 300, ease: 'Quad.In' });
+        });
+        break;
+      }
+      case 'mirror': {
+        // Bolt from the Blue: one bolt straight down out of the clear sky onto the banner's middle, its reflection
+        // out from under the banner, and the strike hopping stone to stone along under it, a ripple at each
+        const blue = [0x2a6aff, 0xbcd8ff, 0xffffff] as const;
+        later(240, () => {
+          // (straight down the middle of the art onto the plaque: over the banner, a moment)
+          const yHit = top + (ART.y + ART.h - 30) * k;
+          const bolt = add(boltGraphic(sc, bx - 24 * k, -20, bx, yHit, 1, blue, 0.6));
+          sc.tweens.add({ targets: bolt, alpha: 0, delay: 60, duration: 260, ease: 'Quad.In' });
+          const fl = add(sc.add.image(bx, yHit, 'glow').setTint(0xdde8ff).setBlendMode(ADD).setAlpha(0.95));
+          fl.setScale(2 * k, 1 * k);
+          sc.tweens.add({ targets: fl, alpha: 0, duration: 320, ease: 'Quad.Out' });
+          // its reflection: the same bolt upside down out of the banner's foot, fainter
+          const yb = top + (BH - 6) * k;
+          const refl = add(boltGraphic(sc, bx - 18 * k, yb + 170 * k, bx, yb, 1, blue, 0.5).setAlpha(0.5));
+          sc.tweens.add({ targets: refl, alpha: 0, duration: 300, ease: 'Quad.In' });
+        });
+        // the chain, out from the middle both ways under the banner, each landing rippling
+        const hops = 3;
+        for (let i = 0; i < hops * 2; i++) {
+          const side = i % 2 ? 1 : -1;
+          const n = Math.floor(i / 2);
+          later(360 + n * 120, () => {
+            // (stones at a row of heights, each hop an arch)
+            const yAt = (j: number) => top + (BH + 40 + (j % 2 ? 26 : 0)) * k;
+            const x0 = bx + side * n * 160 * k;
+            const x1 = bx + side * (n + 1) * 160 * k;
+            const arc = add(boltGraphic(sc, x0, yAt(n), x1, yAt(n + 1), 1, blue, 0.25, 70 * k));
+            sc.tweens.add({ targets: arc, alpha: 0, delay: 40, duration: 220, ease: 'Quad.In' });
+            const rp = add(sc.add.image(x1, yAt(n + 1) + 6 * k, 'ring').setTint(0xcfe4ff).setBlendMode(ADD));
+            rp.setScale(0.12 * k, 0.035 * k).setAlpha(1);
+            sc.tweens.add({ targets: rp, scaleX: 0.9 * k, scaleY: 0.2 * k, alpha: 0, duration: 560, ease: 'Quad.Out' });
+          });
+        }
+        break;
+      }
+      case 'frost': {
+        // Frost Giant: the mountain's two eyes open either side of the banner, its breath of frost rolls down over
+        // it, icicles grow down from its foot and rime glints along its frame
+        for (const side of [-1, 1]) {
+          const e = add(sc.add.image(bx + side * 400 * k, by - 30 * k, 'glow').setTint(0x2a8cff).setBlendMode(ADD));
+          e.setScale(0.9 * k, 0).setAlpha(0.95);
+          sc.tweens.add({ targets: e, scaleY: 0.42 * k, duration: 220, delay: 120, ease: 'Back.Out' });
+          sc.tweens.add({ targets: e, scaleY: 0, alpha: 0, delay: 1100, duration: 240, ease: 'Quad.In' });
+          const core = add(sc.add.image(e.x, e.y, 'soft').setTint(0xffffff).setBlendMode(ADD).setScale(0.5 * k, 0));
+          sc.tweens.add({ targets: core, scaleY: 0.22 * k, duration: 220, delay: 120, ease: 'Back.Out' });
+          sc.tweens.add({ targets: core, scaleY: 0, alpha: 0, delay: 1100, duration: 240, ease: 'Quad.In' });
+        }
+        // the breath: a wide band of frost rolling down from the top over and past the banner
+        const fog = add(sc.add.image(bx, top - 60 * k, 'glow').setTint(0xe8f8ff).setBlendMode(ADD).setAlpha(0));
+        fog.setScale(5.4 * k, 1.2 * k);
+        sc.tweens.add({ targets: fog, alpha: 0.55, duration: 260, delay: 260 });
+        sc.tweens.add({ targets: fog, y: top + (BH + 120) * k, scaleY: 1.8 * k, delay: 260, duration: 1000, ease: 'Sine.In' });
+        sc.tweens.add({ targets: fog, alpha: 0, delay: 960, duration: 320 });
+        // and its frost falling across the place
+        for (let i = 0; i < 22; i++) {
+          const x = bx + (i - 10.5) * 86 * k + ((i * 37) % 40) * k;
+          const fk = add(sc.add.image(x, top - 30 - ((i * 53) % 90) * k, 'afx_flake').setTint(0xeafaff).setAlpha(0));
+          fk.setBlendMode(ADD).setScale((0.7 + (i % 3) * 0.2) * k);
+          sc.tweens.add({
+            targets: fk, y: top + (BH + 80 + ((i * 29) % 120)) * k, x: x - 60 * k, angle: i % 2 ? 160 : -160,
+            alpha: { from: 0.95, to: 0 }, delay: 260 + (i % 5) * 70, duration: 1000, ease: 'Sine.In',
+          });
+        }
+        // icicles from the banner's foot (one drawing, grown down)
+        const ice = add(icicles(sc, bx, top + (ART.y + ART.h) * k, (ART.w - 80) * k, k));
+        ice.setScale(1, 0);
+        sc.tweens.add({ targets: ice, scaleY: 1, delay: 420, duration: 520, ease: 'Back.Out' });
+        sc.tweens.add({ targets: ice, alpha: 0, delay: 1240, duration: 260 });
+        for (let i = 0; i < 9; i++) {
+          const x = bx + (i - 4) * 70 * k + ((i * 29) % 30) - 15;
+          const y = top + (ART.y + ((i * 41) % 3) * 4) * k;
+          const st = add(sc.add.image(x, y, 'star').setTint(0xeafcff).setBlendMode(ADD).setScale(0));
+          sc.tweens.add({
+            targets: st, scale: (0.16 + (i % 3) * 0.05) * k, angle: 45,
+            delay: 500 + i * 60, duration: 260, yoyo: true, hold: 160, ease: 'Sine.InOut',
+          });
+        }
+        break;
+      }
+      case 'wings': {
+        // Phoenix Oven: wings of fire opening either side of the banner from its middle, beating once, and embers
+        // rising off them
+        const px = (BW / 2 - 40) * k;
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < 6; i++) {
+            const fire = add(sc.add.image(bx + side * px, by + 50 * k, 'flame').setOrigin(0.5, 1).setBlendMode(ADD));
+            fire.setTint(i % 2 ? look.col : 0xffe07a).setScale((2 - i * 0.12) * k, (6 - i * 0.45) * k).setAlpha(0);
+            // folded down along the banner's side, then fanned out, the first feathers up and the last out level
+            const open = side * (22 + i * 15);
+            fire.setAngle(side * 160);
+            sc.tweens.add({ targets: fire, alpha: 0.85, duration: 120, delay: 200 + i * 25 });
+            sc.tweens.chain({
+              targets: fire,
+              tweens: [
+                { angle: open, duration: 340, delay: 200 + i * 25, ease: 'Back.Out' },
+                { angle: open + side * 14, duration: 220, ease: 'Sine.InOut', yoyo: true },
+                { angle: open - side * 30, alpha: 0, duration: 360, ease: 'Quad.In' },
+              ],
+            });
+          }
+        }
+        for (let i = 0; i < 10; i++) {
+          const side = i % 2 ? 1 : -1;
+          const x = bx + side * (px + ((i * 37) % 90) * k);
+          const e = add(sc.add.image(x, by + 60 * k, 'soft').setTint(i % 3 ? 0xffb030 : 0xfff0a0).setBlendMode(ADD));
+          e.setScale(0.14 * k).setAlpha(0);
+          sc.tweens.add({
+            targets: e, y: by - (160 + ((i * 53) % 120)) * k, x: x + side * 40 * k, alpha: { from: 1, to: 0 },
+            delay: 380 + i * 50, duration: 700, ease: 'Sine.Out',
+          });
+        }
+        break;
+      }
+      case 'breath': {
+        // Dragon's Breath: the dragon's shadow sweeping over from the left, then its jet of fire pouring in from
+        // off the top left, across under the banner and away to the right, billowing as it goes
+        const sh = add(sc.add.image(bx - 900 * k, top + 60 * k, 'soft').setTint(0x000000).setAlpha(0));
+        sh.setScale(9 * k, 2.4 * k);
+        sc.tweens.add({ targets: sh, x: bx + 900 * k, alpha: { from: 0.3, to: 0 }, duration: 700, ease: 'Sine.InOut' });
+        // (the jet's path: in from the left of the banner, swooping down under its plaque and up away to the right)
+        const P = [
+          [bx - 780 * k, top + 70 * k],
+          [bx, top + (BH + 300) * k],
+          [bx + 820 * k, top + 40 * k],
+        ] as const;
+        const along = (t: number) => {
+          const u = 1 - t;
+          return [
+            u * u * P[0][0] + 2 * u * t * P[1][0] + t * t * P[2][0],
+            u * u * P[0][1] + 2 * u * t * P[1][1] + t * t * P[2][1],
+          ] as const;
+        };
+        // (a puff every GAP ms along it, each DUR ms on its way; one tween drives them all)
+        const N = 28;
+        const GAP = 22;
+        const DUR = 640;
+        const puffs = Array.from({ length: N }, (_, i) => {
+          const kind = i % 4 === 0 ? 'smoke' : i % 3 === 0 ? 'hot' : 'flame';
+          // (the flames in their own fire colours, so they read on a bright place; a hot glow among them, added; a
+          // little dark smoke behind)
+          const p = add(sc.add.image(P[0][0], P[0][1], kind === 'flame' ? 'flame' : kind === 'hot' ? 'glow' : 'soft'));
+          p.setAlpha(0);
+          if (kind === 'hot') p.setBlendMode(ADD).setTint(0xffb040);
+          else if (kind === 'smoke') p.setTint(0x2a140c);
+          else if (i % 2) p.setTint(0xffd0b0);
+          const big = (kind === 'hot' ? 2 : kind === 'smoke' ? 2.6 : 4 + (i % 4) * 0.5) * k;
+          return { p, kind, big, wob: (((i * 31) % 60) - 30) * k, i };
+        });
+        const clock = { ms: 0 };
+        sc.tweens.add({
+          targets: clock, ms: (N - 1) * GAP + DUR, delay: 240, duration: (N - 1) * GAP + DUR,
+          onUpdate: () => {
+            for (const { p, kind, big, wob, i } of puffs) {
+              if (!p.active) continue;
+              const t = Math.min(1, Math.max(0, (clock.ms - i * GAP) / DUR));
+              if (t <= 0 || t >= 1) {
+                p.setAlpha(0);
+                continue;
+              }
+              const e = t * t * (3 - 2 * t);
+              const [x, y] = along(e);
+              const [nx, ny] = along(Math.min(1, e + 0.02));
+              const a = Math.min(1, t * 8) * (1 - t * t);
+              p.setPosition(x, y + wob * e + (kind === 'smoke' ? -30 * k * e : 0));
+              p.setAlpha(a * (kind === 'smoke' ? 0.45 : 0.95));
+              // (a flame points the way the jet goes, growing as it billows)
+              if (kind === 'flame') p.setRotation(Math.atan2(ny - y, nx - x) + Math.PI / 2);
+              p.setScale(big * (0.4 + e), big * (0.55 + e * 1.2));
+            }
+          },
+        });
+        if (!boss) this.h.shake(160, 0.002);
+        break;
+      }
+      case 'nova': {
+        // Supernova: a flash under the banner's foot (the puffball bursting), two rings racing out flat across the
+        // screen from it and its spores flung out and falling
+        const y = top + (BH - 10) * k;
+        const fl = add(sc.add.image(bx, y, 'glow').setTint(0xfff6d0).setBlendMode(ADD).setAlpha(0));
+        fl.setScale(1 * k);
+        sc.tweens.add({ targets: fl, alpha: 0.95, scale: 3 * k, delay: 220, duration: 160, yoyo: true, ease: 'Quad.Out' });
+        for (const [i, s] of [[0, 7.5], [1, 5]] as const) {
+          const r = add(sc.add.image(bx, y, 'ring').setTint(i ? 0xffffff : look.col).setBlendMode(ADD).setAlpha(0));
+          r.setScale(0.3 * k, 0.06 * k);
+          sc.tweens.add({
+            targets: r, alpha: { from: 0.95, to: 0 }, scaleX: s * k, scaleY: s * 0.16 * k,
+            delay: 240 + i * 110, duration: 620 + i * 120, ease: 'Cubic.Out',
+          });
+        }
+        for (let i = 0; i < 16; i++) {
+          // (flung out either side along the ground with the ring, a hop up, and falling)
+          const side = i % 2 ? 1 : -1;
+          const sp = add(sc.add.image(bx, y, i % 4 < 2 ? 'star' : 'soft').setTint(i % 3 ? look.col : look.col2));
+          sp.setBlendMode(ADD).setScale((i % 4 < 2 ? 0.3 : 0.32) * k).setAlpha(0);
+          const d = (340 + ((i * 37) % 360)) * k;
+          const hop = (40 + ((i * 23) % 70)) * k;
+          sc.tweens.add({ targets: sp, alpha: 1, delay: 240, duration: 60 });
+          sc.tweens.add({ targets: sp, x: bx + side * d, angle: side * 180, delay: 240, duration: 800, ease: 'Quad.Out' });
+          sc.tweens.chain({
+            targets: sp,
+            tweens: [
+              { y: y - hop, delay: 240, duration: 300, ease: 'Quad.Out' },
+              { y: y + 70 * k, alpha: 0, duration: 500, ease: 'Quad.In' },
+            ],
+          });
+        }
+        break;
+      }
+      case 'avalanche': {
+        // Doomsday Crust: a crack runs across the banner's snowfield, then a wall of powder pours down either side
+        // of it and billows out under it, with a shake
+        const cy = top + (ART.y + ART.h * 0.42) * k;
+        const run = { t: 0 };
+        let crack: Phaser.GameObjects.Graphics | null = null;
+        const drawCrack = () => {
+          if (!crack?.active) return;
+          crack.clear();
+          const n = Math.max(1, Math.round(run.t * 12));
+          const pts: [number, number][] = [];
+          for (let i = 0; i <= n; i++) {
+            pts.push([bx - (ART.w / 2 - 10) * k + (i * (ART.w - 20) * k) / 12, cy + CRACK[i] * 14 * k]);
+          }
+          for (const [w, c, a] of [[9, 0x2a1810, 0.9], [3.5, 0xeaf6ff, 1]] as const) {
+            crack.lineStyle(w * k, c, a);
+            crack.beginPath();
+            crack.moveTo(pts[0][0], pts[0][1]);
+            for (const p of pts.slice(1)) crack.lineTo(p[0], p[1]);
+            crack.strokePath();
+          }
+        };
+        // (over the banner as it lands: across its snowfield)
+        later(250, () => {
+          crack = add(sc.add.graphics());
+          sc.tweens.add({ targets: run, t: 1, duration: 260, ease: 'Quad.In', onUpdate: drawCrack });
+          sc.tweens.add({ targets: crack, alpha: 0, delay: 800, duration: 300 });
+        });
+        later(470, () => {
+          // (down either side of the banner, then out under it, clear of its plaque)
+          for (let i = 0; i < 24; i++) {
+            const side = i % 2 ? 1 : -1;
+            const n = Math.floor(i / 2);
+            const low = n >= 6;
+            const x = bx + side * ((low ? 230 : 370) + (n % 4) * 55) * k;
+            const y0 = low ? top + (BH + 50) * k : -60 - (n % 6) * 40;
+            const p = add(sc.add.image(x, y0, 'soft').setTint(n % 2 ? 0xf6faff : 0xd8e6f6).setAlpha(0));
+            p.setScale((2 + (n % 3) * 0.6) * k);
+            sc.tweens.add({
+              targets: p, y: y0 + (low ? 80 : 320 + (n % 6) * 30) * k, x: x + side * 70 * k,
+              scale: (4.6 + (n % 3) * 1.1) * k, alpha: { from: 1, to: 0 },
+              delay: (n % 6) * 55 + (low ? 160 : 0), duration: 820, ease: 'Quad.Out',
+            });
+          }
+          if (!boss) this.h.shake(200, 0.004);
+        });
+        break;
+      }
       case 'none':
         break;
     }
@@ -440,7 +865,12 @@ export class LegendMoments {
     const look = legendLook(id);
     const boss = this.h.bossFight();
     const calm = calmNow();
-    if (m.sfx) audio.sfx(m.sfx, { volume: m.lightVol * (boss ? 0.7 : 1), throttle: 200 });
+    // (its sound quiet, and not over another moment's that's only just started)
+    const now = this.h.now();
+    if (m.sfx && (now - this.lastSound >= SOUND_GAP || now < this.lastSound)) {
+      audio.sfx(m.sfx, { volume: m.lightVol * (boss ? 0.7 : 1), throttle: 200 });
+      this.lastSound = now;
+    }
     // its edges glow faintly
     const edge = edgeImage(sc, look);
     layer.add(edge);
@@ -478,18 +908,47 @@ export class LegendMoments {
 
 /** Its zigzag, across the bolt (a fixed one: no random draws here), flipped by `side`. */
 const JAG = [0, 0.7, -0.4, 0.9, -0.6, 0.35, -0.8, 0.5, -0.25, 0];
+/** Doomsday Crust's crack, across the banner (fixed, like the bolt's). */
+const CRACK = [0, -0.6, 0.4, -0.2, 0.9, 0.1, -0.7, 0.5, -0.3, 0.8, -0.4, 0.2, 0];
+const CYAN = [0x4cc9f0, 0xbff4ff, 0xffffff] as const;
 
-/** A bolt of lightning from (x0, y0) to (x1, y1): a cyan glow, a pale core, a white heart, added. */
-function boltGraphic(sc: Phaser.Scene, x0: number, y0: number, x1: number, y1: number, side: number) {
+/** A bolt of lightning from (x0, y0) to (x1, y1): a glow, a pale core, a white heart (Thunder Peel's cyan unless
+ *  given), added; `jag` how far it zigzags (1: Thunder Peel's), `arch` how high it bows up (an arc hopping). */
+function boltGraphic(
+  sc: Phaser.Scene, x0: number, y0: number, x1: number, y1: number, side: number,
+  cols: readonly [number, number, number] = CYAN, jag = 1, arch = 0,
+) {
   const g = sc.add.graphics().setBlendMode(ADD);
   const n = JAG.length - 1;
-  const pts = JAG.map((j, i) => [x0 + ((x1 - x0) * i) / n + j * 34 * side, y0 + ((y1 - y0) * i) / n] as const);
-  for (const [w, c, a] of [[14, 0x4cc9f0, 0.35], [6, 0xbff4ff, 0.9], [2, 0xffffff, 1]] as const) {
+  const pts = JAG.map((j, i) => {
+    const up = arch * Math.sin((Math.PI * i) / n);
+    return [x0 + ((x1 - x0) * i) / n + j * 34 * jag * side, y0 + ((y1 - y0) * i) / n - up + (arch ? j * 10 * jag : 0)] as const;
+  });
+  for (const [w, c, a] of [[14, cols[0], 0.35], [6, cols[1], 0.9], [2, cols[2], 1]] as const) {
     g.lineStyle(w, c, a);
     g.beginPath();
     g.moveTo(pts[0][0], pts[0][1]);
     for (const p of pts.slice(1)) g.lineTo(p[0], p[1]);
     g.strokePath();
+  }
+  return g;
+}
+
+/** Frost Giant's icicles hanging from the banner's foot: a row of them, (x, y) the middle of their top, `w` across
+ *  (one drawing, grown down by its scaleY). */
+function icicles(sc: Phaser.Scene, x: number, y: number, w: number, k: number) {
+  const g = sc.add.graphics({ x, y });
+  const n = 13;
+  for (let i = 0; i < n; i++) {
+    const cx = -w / 2 + (i + 0.5) * (w / n);
+    const hw = (10 + (i % 3) * 4) * k;
+    const len = (34 + ((i * 37) % 5) * 12 + (i % 2 ? 0 : 18)) * k;
+    g.fillStyle(0x2a1810, 0.7);
+    g.fillTriangle(cx - hw - 2, -2, cx + hw + 2, -2, cx, len + 3);
+    g.fillStyle(0xcfeeff, 0.95);
+    g.fillTriangle(cx - hw, 0, cx + hw, 0, cx, len);
+    g.fillStyle(0xffffff, 0.9);
+    g.fillTriangle(cx - hw * 0.5, 0, cx - hw * 0.1, 0, cx - hw * 0.05, len * 0.7);
   }
   return g;
 }
