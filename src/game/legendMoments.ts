@@ -65,7 +65,8 @@ export interface LegendMoment {
   flourish: Flourish;
   /** A word or two over its name on the plaque. */
   call: string;
-  /** It can't wait its turn (a pizza rises under it): it plays at once, in place of another's banner showing. */
+  /** It can't wait its turn (a pizza rises under it, or the table's just come down to one): it plays at once, in place
+   *  of another's banner showing. */
   now?: boolean;
 }
 
@@ -157,7 +158,7 @@ export const MOMENTS: Record<string, LegendMoment> = {
   },
   // as the table comes down to one pizza (a few times a run at most): a tumbleweed, a beat, the draw
   lastslice: {
-    size: 'big', again: 0, light: 0,
+    size: 'big', again: 0, light: 0, now: true,
     sfx: 'sfx_legendmoment_lastslice', vol: 0.9, lightVol: 0.4,
     flourish: 'draw', call: 'HIGH NOON!',
   },
