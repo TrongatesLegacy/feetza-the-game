@@ -598,8 +598,8 @@ registerCardScene(PHOENIX_PACT_CARD, (k) => {
     },
     update(_dt, time) {
       moment.visible = k.calm;
-      // (a tenth of a second on: the loop point falls between steps, not on Clara's planting one, which squashes on in a
-      // frame by design)
+      // (a tenth of a second on: the loop point falls between steps, not on Clara's planting one, which squashes on
+      // in a frame by design)
       t = (((time + 0.1) % LOOP) + LOOP) % LOOP;
     },
     draw(ctx) {

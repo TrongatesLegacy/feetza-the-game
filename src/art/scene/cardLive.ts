@@ -1,9 +1,11 @@
-// An Epic's or a Legendary's live code (CardHooks.loop) must wrap without a jump: the frame at the loop's end is the frame
-// at its start, nothing teleports, vanishes, pops in or flashes on in one frame there, and it's the same a loop later.
-// The loop audit checks it (`npm run cardloop -- <id>`, `npm run cardloop -- sheet:loops --once`: either exits 1 on a
-// jump). The usual causes: a rate that isn't whole turns a loop (loopRate and loopTurns give one; never loopRate times
-// TAU again), a stepped count (Math.floor(t * n)) whose step falls on the loop point (start it a little on), a
-// random draw not seeded the same each loop, a beat at the loop point (move the clock: the wrap between beats).
+// An Epic's or a Legendary's live code (CardHooks.loop) must wrap without a jump: the frame at the loop's end is the
+// frame at its start, nothing teleports, vanishes, pops in or flashes on in one frame there, and it's the same a loop
+// later. The loop audit checks it (`npm run cardloop -- <id>`, `npm run cardloop -- sheet:loops --once`: either exits 1
+// on a jump). The usual causes: a rate that isn't whole turns a loop (loopRate and loopTurns give one; never loopRate
+// times TAU again), a stepped count (Math.floor(t * n)) whose step falls on the loop point (start it a little on), a
+// random draw not seeded the same each loop, and an impact that lands on the loop point by design (a stomp, a step's
+// plant: run the live clock a little on, `time + offset`, so the wrap falls between them, as Godspeed and Phoenix Pact
+// do). Mending one, keep the still: stillMatched below.
 //
 // Small live effects for a scene's `top` layer (a topping card's live code: src/game/cardArt.ts CardHooks; any live
 // layer drawing on a 2D canvas): twinkles popping round something gilded, motes drifting in a beam, embers rising off
@@ -40,8 +42,9 @@ export const liveAll = (...fx: LiveFx[]): LiveFx => ({
  *  loop is seamless. Beats (a lunge, a breath) take periods that divide L. */
 export const loopRate = (L: number, rate: number): number => (2 * Math.PI * Math.max(1, Math.round((rate * L) / (2 * Math.PI)))) / L;
 /** `x` times a second (Hz, not rad/s: loopRate's rate is already in rad/s, so never multiply it by TAU again), moved to
- *  the nearest that comes round a whole number of times in a loop of `L` s (at least once): a phase `(t * loopTurns(L, x)
- *  + ph) % 1` or a count `Math.floor(t * loopTurns(L, x))` is whole at L; times TAU it's a sine's rate. */
+ *  the nearest that comes round a whole number of times in a loop of `L` s (at least once): a phase
+ *  `(t * loopTurns(L, x) + ph) % 1` or a count `Math.floor(t * loopTurns(L, x))` is whole at L; times TAU it's a sine's
+ *  rate. */
 export const loopTurns = (L: number, x: number): number => Math.max(1, Math.round(x * L)) / L;
 /** A phase (radians or turns) at t, running at `rate` (whole turns a loop: loopRate, loopTurns), and the same at the
  *  still's moment `at` as one running at `was` (the rate it ran at when the still was painted, a rate that didn't come

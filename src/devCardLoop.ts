@@ -102,13 +102,20 @@ function auditPx(c: HTMLCanvasElement): Uint8ClampedArray {
 
 /** jumpAt's pixels, and a picture of them: the loop's start dimmed, the pixels that jump in red. `ref`: two frames the
  *  same time apart just beside the pair: a pixel jumps only if it changes by 24 more across the pair than across them
- *  (so a fast edge, a spinning blade's rim, that moves as much either side isn't counted, and a jump still is). */
-function jumpMap(a: HTMLCanvasElement, b: HTMLCanvasElement, ref?: [HTMLCanvasElement, HTMLCanvasElement]): { n: number; map: HTMLCanvasElement } {
+ *  (so a fast edge, a spinning blade's rim, that moves as much either side isn't counted, and a jump still is). It's a
+ *  little looser: a jump on a pixel that's moving fast anyway counts only by what it adds to that pixel's motion. The
+ *  loop point's check takes a ref (wrapJump), a Rare's beat edges don't (jumpAt: as strict as ever). */
+function jumpMap(
+  a: HTMLCanvasElement,
+  b: HTMLCanvasElement,
+  ref?: [HTMLCanvasElement, HTMLCanvasElement],
+): { n: number; map: HTMLCanvasElement } {
   const w = 280;
   const h = Math.round((a.height / a.width) * w);
   const [A, B] = [a, b].map(auditPx);
   const [RA, RB] = ref ? ref.map(auditPx) : [null, null];
-  const dAt = (P: Uint8ClampedArray, Q: Uint8ClampedArray, i: number) => Math.max(Math.abs(P[i] - Q[i]), Math.abs(P[i + 1] - Q[i + 1]), Math.abs(P[i + 2] - Q[i + 2]));
+  const dAt = (P: Uint8ClampedArray, Q: Uint8ClampedArray, i: number) =>
+    Math.max(Math.abs(P[i] - Q[i]), Math.abs(P[i + 1] - Q[i + 1]), Math.abs(P[i + 2] - Q[i + 2]));
   let n = 0;
   const map = document.createElement('canvas');
   map.width = w;
@@ -127,10 +134,10 @@ function jumpMap(a: HTMLCanvasElement, b: HTMLCanvasElement, ref?: [HTMLCanvasEl
   return { n, map };
 }
 
-/** The loop point's jump from four frames half a millisecond apart, `f` = [L − 2ε, L − ε, L, L + ε]: the pixels that jump
- *  across the loop point (against the half millisecond before), or across the half millisecond after it (against the
- *  one across it: a thing that vanishes a hair after the loop point, where a boundary's rounding puts it), whichever is
- *  more, and its map. */
+/** The loop point's jump from four frames half a millisecond apart, `f` = [L − 2ε, L − ε, L, L + ε]: the pixels that
+ *  jump across the loop point (against the half millisecond before), or across the half millisecond after it (against
+ *  the one across it: a thing that vanishes a hair after the loop point, where a boundary's rounding puts it), whichever
+ *  is more, and its map. */
 function wrapJump(f: HTMLCanvasElement[]): { n: number; map: HTMLCanvasElement } {
   const across = jumpMap(f[1], f[2], [f[0], f[1]]);
   const after = jumpMap(f[2], f[3], [f[1], f[2]]);
@@ -261,9 +268,10 @@ async function rowsSheet(only?: string[]): Promise<HTMLCanvasElement> {
   return out;
 }
 
-/** How a moving card's loop wraps (the loop audit): `jump`, the change across its loop point (wrapJump: the pixels that
- *  change sharply in the half millisecond across it, or the one after it, more than in the half millisecond beside it;
- *  a bat or a sway that jumps shows, however small, and a fast edge's motion doesn't), and `period`, the most a tile differs between the same moment a whole loop apart (a motion that doesn't come round
+/** How a moving card's loop wraps (the loop audit): `jump`, the change across its loop point (wrapJump: the pixels
+ *  that change sharply in the half millisecond across it, or the one after it, more than in the half millisecond beside
+ *  it; a bat or a sway that jumps shows, however small, and a fast edge's motion doesn't), and `period`, the most a
+ *  tile differs between the same moment a whole loop apart (a motion that doesn't come round
  *  a whole number of times a loop, a loopRate multiplied by TAU again or a 0..1 phase that isn't whole cycles, shows
  *  here even when it never jumps). Particles from crand differ a little between loops, so neither is always 0. */
 export const loopFlags = (jump: number, period: number): string[] => [...(jump > JUMP_FLAG ? ['a jump at the loop point'] : []), ...(period > PERIOD_FLAG ? ['not the same a loop later'] : [])];
@@ -426,7 +434,9 @@ async function run(): Promise<Record<string, unknown>> {
     const times = sp ? Array.from({ length: N }, (_, i) => +(sp[0] + ((sp[1] - sp[0]) * i) / (N - 1)).toFixed(3)) : Array.from({ length: N }, (_, i) => (L * i) / N);
     const mid = midOf(L);
     // (in rising order: cartFrames steps the live code forward; the loop point's pair last)
-    const all = [...new Set([...times, mid - DT, mid, L - DT, L - 2 * EPS, L - EPS, L, L + EPS, mid + L])].sort((a, b) => a - b);
+    const all = [...new Set([...times, mid - DT, mid, L - DT, L - 2 * EPS, L - EPS, L, L + EPS, mid + L])].sort(
+      (a, b) => a - b,
+    );
     const shots = cartFrames(big, all, { dt: DT });
     const fs = cartFrameStats();
     const prep = going.filter((x) => x.what === 'prepare');

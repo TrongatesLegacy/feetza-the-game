@@ -1164,7 +1164,9 @@ function scene(ctx: Ctx, t: number): void {
     ctx.globalAlpha = sk.a;
     // (his shadow on the cornice while he's on it: rocking there, and walking back on at the loop's end, lighter as he
     // hops; it was missing as he walked on, so it popped on at the loop point)
-    if (t < T.hit || t > T.reset0) groundShadow(ctx, sk.x + 10, SKIP.y + 1, SKIP.w * 0.4, 3, 0.4 * sat(1 - (SKIP.y - sk.y) / 6), '#2a4a8a');
+    if (t < T.hit || t > T.reset0) {
+      groundShadow(ctx, sk.x + 10, SKIP.y + 1, SKIP.w * 0.4, 3, 0.4 * sat(1 - (SKIP.y - sk.y) / 6), '#2a4a8a');
+    }
     ctx.translate(sk.x, sk.y - SKIP.w * 0.5);
     ctx.rotate(sk.rot);
     drawLitFoot(ctx, P.skip, { tilt: 0, lift: 0, sx: 1, sy: 1 }, 0, SKIP.w * 0.5, SKIP.w);

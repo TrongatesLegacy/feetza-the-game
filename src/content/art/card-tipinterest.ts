@@ -27,9 +27,9 @@ const H = 300;
 const LOOP = 6;
 const TAU = Math.PI * 2;
 const w = (rate: number) => loopRate(LOOP, rate);
-/** A phase at t, `x` times a second moved to a whole number of times a loop (whole at LOOP): `turns` in turns, `phase` in
- *  radians. Each is the same at the still's moment as when it ran at `was` (turns a second; for a sine, loopRate's rate
- *  times TAU again: neither came round whole), so the still is as it was. */
+/** A phase at t, `x` times a second moved to a whole number of times a loop (whole at LOOP): `turns` in turns,
+ *  `phase` in radians. Each is the same at the still's moment as when it ran at `was` (turns a second; for a sine,
+ *  loopRate's rate times TAU again: neither came round whole), so the still is as it was. */
 const turns = (t: number, x: number, was: number) => stillMatched(t, loopTurns(LOOP, x), was, STILL_T);
 const phase = (t: number, x: number, was: number) => stillMatched(t, loopTurns(LOOP, x) * TAU, was, STILL_T);
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
