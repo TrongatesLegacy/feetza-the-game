@@ -176,6 +176,31 @@ if (!check && !whole(OUT) && whole(oldDir)) {
   renameSync(oldDir, OUT);
   console.log('[prebuild] put back the packs an interrupted run had set aside');
 }
+// A new git worktree has no packs, so its first prebuild would paint every unit (~15 min of Chrome). Start it from the
+// main checkout's packs instead (kept current by scripts/prebuild/refresh-main.sh after each merge to main): only the
+// units this branch changed are stale and painted. Cloned (APFS copy-on-write) where it can, else copied; checked
+// whole before it's put in place. Not on CI (one checkout), not with --check or --merge, and --no-seed turns it off.
+if (!check && !mergeDirs && !process.env.CI && !arg('no-seed', false) && !whole(OUT)) {
+  const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: ROOT, encoding: 'utf8' });
+  const mainRoot = common.status === 0 ? resolve(common.stdout.trim(), '..') : null;
+  const from = mainRoot && mainRoot !== ROOT ? join(mainRoot, 'public', 'packs') : null;
+  if (from && whole(from)) {
+    const seed = join(ROOT, '.prebuild', 'seed');
+    rmSync(seed, { recursive: true, force: true });
+    mkdirSync(join(ROOT, '.prebuild'), { recursive: true });
+    const cloned = process.platform === 'darwin' && spawnSync('cp', ['-cR', from, seed]).status === 0;
+    if (!cloned) {
+      rmSync(seed, { recursive: true, force: true });
+      cpSync(from, seed, { recursive: true });
+    }
+    // (the main checkout's own refresh may have swapped its packs mid-copy: use the copy only if it's whole)
+    if (whole(seed)) {
+      rmSync(OUT, { recursive: true, force: true });
+      renameSync(seed, OUT);
+      console.log(`[prebuild] started from the main checkout's packs (${from})`);
+    } else rmSync(seed, { recursive: true, force: true });
+  }
+}
 const old = check ? null : whole(OUT);
 /** The old atlases by their pixels (and encoding), to keep instead of encoding again. */
 const oldByPng = new Map();
