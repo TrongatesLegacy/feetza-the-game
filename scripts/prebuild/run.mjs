@@ -59,7 +59,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { availableParallelism } from 'node:os';
-import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ROOT, findChrome, sleep, startChrome, startVite } from './harness.mjs';
 import { Graph, RULE, baseHash, fileReader, regSig, snapshotHash, snapshotSrc, unitDeps, unitVersion, usedIdentifiers } from './deps.mjs';
@@ -743,7 +743,12 @@ try {
     writeFileSync(join(stage, 'shard.json'), JSON.stringify(out));
     rmSync(SHARD_OUT, { recursive: true, force: true });
     mkdirSync(resolve(SHARD_OUT, '..'), { recursive: true });
-    renameSync(stage, SHARD_OUT);
+    try {
+      renameSync(stage, SHARD_OUT);
+    } catch {
+      // (another disk)
+      cpSync(stage, SHARD_OUT, { recursive: true });
+    }
     const bytes = readdirSync(join(SHARD_OUT, 'a')).reduce((n, f) => n + statSync(join(SHARD_OUT, 'a', f)).size, 0);
     logLine(`shard ${shard[0]}/${shard[1]}: painted ${done.size} units in ${Math.round(paintWall / 1000)} s (${Math.round(paintMs / 1000)} s of painting over ${JOBS} pages); atlases: ${enc.encoded} encoded (${Math.round(enc.ms / 1000)} s of cwebp, ${Math.round(encodeWall / 1000)} s after the painting), ${enc.kept} unchanged kept; ${(bytes / 1048576).toFixed(1)} MB in ${SHARD_OUT}; ${Math.round((Date.now() - t0) / 1000)} s in all`);
   } else {
