@@ -2730,6 +2730,7 @@ class UI {
     const crustIco = CRUST_SVG.replace('class="coin"', 'class="coin-ico"');
     const bar = (have: number, need: number) => h('div', { class: 'pbar' }, h('i', { style: `width:${Math.round((100 * Math.min(have, need)) / need)}%` }), h('span', {}, `${fmt(have)}/${fmt(need)}`));
     const badge = (on: boolean) => (on ? ' <span class="badge">NEW</span>' : '');
+    let cardsWaited = false;
     const render = () => {
       balance.innerHTML = `${CRUST_SVG.replace('class="coin"', 'style="width:1.2em;height:1.2em"')} ${fmt(save.crusts)} <span style="font-size:.55em">Golden Crusts</span>`;
       if (tab === 'pizzas' && save.pizzasNew.length) {
@@ -2750,10 +2751,15 @@ class UI {
       pics.reset();
       if (tab === 'upgrades') body.replaceChildren(...upgradesTab());
       else if (tab === 'pizzas') body.replaceChildren(...pizzasTab());
+      else if (cardScenesIn() || cardsWaited) body.replaceChildren(...toppingsTab());
       else {
-        body.replaceChildren(...toppingsTab());
-        // (opened before the cards' code came, straight after the splash on a slow line: drawn again with their art)
-        if (!cardScenesIn()) void cardScenesReady().then((ok) => ok && tab === 'toppings' && body.isConnected && render());
+        // (opened before the cards' code came, straight after the splash on a slow line: a moment's wait rather than
+        // every card's icon and then its art)
+        body.replaceChildren(h('div', { class: 'hint' }, 'Laying out the toppings…'));
+        void cardScenesReady().then(() => {
+          cardsWaited = true;
+          if (tab === 'toppings' && body.isConnected) render();
+        });
       }
     };
     const upgradesTab = (): HTMLElement[] => {

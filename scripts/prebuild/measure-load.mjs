@@ -111,7 +111,7 @@ async function boot() {
       const full = {};
       if (!argv.includes('--noMenu')) {
         // (the splash tapped at once, as a player in a hurry would: the menu's art and what loads behind it)
-        const at = await tab.eval(`document.querySelector('.screen')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); return Date.now()`);
+        const at = await tab.eval(`document.querySelector('.splash-hint')?.closest('.screen')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); return Date.now()`);
         menu.last = Math.max(menu.last, at);
         for (let k = 0; k < 600 && (menu.open.size || Date.now() - menu.last < 3000); k++) await sleep(100);
         full.menuMs = Math.round(r.splash + (menu.last - at));
