@@ -468,49 +468,72 @@ export const PROPS_KEY = 'sprites:props';
 let propsIn = false;
 let propsJob: Promise<void> | null = null;
 
-function installProps(keys: string[], cs: HTMLCanvasElement[]): void {
+/** Props being installed a few at a time (each canvas made as it's installed: from its bitmap, or painted already). */
+let installing: { keys: string[]; canvas: (i: number) => HTMLCanvasElement; i: number } | null = null;
+/** A breath between slices of work behind the splash (ms of work, then the page's turn). */
+const SLICE_MS = 8;
+const breath = () => new Promise((r) => setTimeout(r, 4));
+
+/** Install props for `budget` ms (0: all that are left); true when they're all in. Each one is a texture upload (and
+ * a canvas texture's pixel readback), so 286 at once would be a long task on the menu. */
+function installStep(budget: number): boolean {
   const tm = gameRef?.textures;
-  if (!tm || propsIn) return;
-  keys.forEach((k, i) => tm.exists(k) || tm.addCanvas(k, cs[i]));
+  const job = installing;
+  if (!tm || !job) return propsIn;
+  const t0 = performance.now();
+  while (job.i < job.keys.length) {
+    const i = job.i++;
+    const c = job.canvas(i);
+    if (!tm.exists(job.keys[i])) tm.addCanvas(job.keys[i], c);
+    if (budget && performance.now() - t0 > budget) return false;
+  }
+  installing = null;
   propsIn = true;
+  return true;
 }
 
-/** Install painted props and keep them for the next visit. */
-function paintedProps(keys: string[], cs: HTMLCanvasElement[]): void {
-  if (propsIn) return;
-  installProps(keys, cs);
-  writeArt(PROPS_KEY, cs, { props: keys }, true);
+/** Install props a slice at a time (ensurePropSprites finishes the rest at once if it's needed first). */
+async function installSoon(keys: string[], canvas: (i: number) => HTMLCanvasElement): Promise<void> {
+  installing = { keys, canvas, i: 0 };
+  while (!installStep(SLICE_MS)) await breath();
 }
 
 /** Paint the props a few at a time, with a breath between (behind the splash, when neither the cache nor the packs
- * have them). */
+ * have them), keep them for the next visit and install them. */
 async function paintPropsSoon(): Promise<void> {
   const ps = propPainters();
   const cs: HTMLCanvasElement[] = [];
   let t = performance.now();
   for (const [, draw] of ps) {
     cs.push(draw());
-    if (performance.now() - t > 12) {
-      await new Promise((r) => setTimeout(r, 0));
+    if (performance.now() - t > SLICE_MS) {
+      await breath();
       // (made all at once meanwhile: ensurePropSprites)
       if (propsIn) return;
       t = performance.now();
     }
   }
-  paintedProps(ps.map(([k]) => k), cs);
+  writeArt(PROPS_KEY, cs, { props: ps.map(([k]) => k) }, true);
+  await installSoon(ps.map(([k]) => k), (i) => cs[i]);
 }
 
-/** Make the props now if they aren't in yet (a frame's hitch: only when nothing waited for loadPropSprites). */
+/** Make the props now if they aren't in yet (a frame's hitch: only when nothing waited for loadPropSprites): the rest
+ * of an install under way, else painted. */
 export function ensurePropSprites(): void {
   if (propsIn || !gameRef) return;
   syncDraw(PROPS_KEY, () => {
-    const ps = propPainters();
-    paintedProps(ps.map(([k]) => k), ps.map(([, draw]) => draw()));
+    if (!installing) {
+      const ps = propPainters();
+      const cs = ps.map(([, draw]) => draw());
+      writeArt(PROPS_KEY, cs, { props: ps.map(([k]) => k) }, true);
+      installing = { keys: ps.map(([k]) => k), canvas: (i) => cs[i], i: 0 };
+    }
+    installStep(0);
   });
 }
 
 /** Load the props (from the art cache or the packs, painted a few at a time when neither has them, or they take
- * longer than `ms` to come). Boot starts it as the splash shows. */
+ * longer than `ms` to come), installed a slice at a time. Boot starts it as the splash shows. */
 export function loadPropSprites(ms = 10_000): Promise<void> {
   // (not in the balance sim: a run's scene makes them, at the same moment of every run)
   if (propsIn || !gameRef || NO_WARMER) return Promise.resolve();
@@ -518,8 +541,10 @@ export function loadPropSprites(ms = 10_000): Promise<void> {
     const r = await readArt(PROPS_KEY, ms).catch(() => null);
     if (r) {
       const d = r.data as { props?: string[] } | null;
-      if (!propsIn && Array.isArray(d?.props) && d.props.length === r.bitmaps.length) installProps(d.props, r.bitmaps.map(bitmapCanvas));
-      for (const b of r.bitmaps) b.close();
+      const bms = r.bitmaps;
+      if (!propsIn && !installing && Array.isArray(d?.props) && d.props.length === bms.length) await installSoon(d.props, (i) => bitmapCanvas(bms[i]));
+      // (any not made into canvases: bitmapCanvas closes the ones it takes, closing twice is harmless)
+      for (const b of bms) b.close();
     }
     if (!propsIn) await paintPropsSoon();
   })()
@@ -530,9 +555,10 @@ export function loadPropSprites(ms = 10_000): Promise<void> {
   return propsJob;
 }
 
-/** The props in, for a way into a run: waits for loadPropSprites up to `ms`, then makes what's still missing. */
-export async function propSpritesReady(ms = 8000): Promise<void> {
-  if (!propsIn) await Promise.race([loadPropSprites(), new Promise((r) => setTimeout(r, ms))]);
+/** The props in, for a way into a run: waits for loadPropSprites (its read gives up after its timeout and paints
+ * instead, a slice at a time), then makes anything still missing. */
+export async function propSpritesReady(): Promise<void> {
+  if (!propsIn) await loadPropSprites();
   ensurePropSprites();
 }
 
