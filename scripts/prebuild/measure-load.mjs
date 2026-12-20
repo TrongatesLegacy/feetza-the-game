@@ -15,8 +15,13 @@
 //          stage start costs, with liveKit's own count of feet painted or read from the packs and their main-thread
 //          ms. --noPacks paints everything instead, --noLivePacks only the live textures. --list (boot) prints the
 //          biggest files fetched.
+//   cards  the same build, the Pizzeria's TOPPINGS tab (every topping seen): each card on screen timed from its element
+//          made to its art drawn (`.ready`), cold (a fresh profile), warm (the page reloaded: the HTTP and art caches
+//          full) and again (the tab left and opened again in the same page: art already seen this session), with
+//          how many were shown at once (no fade: `.instant`) and the card atlases fetched cold (count, kB).
 //
 //   node scripts/prebuild/measure-load.mjs boot --dist .cache/dist [--net 20] [--runs 3]
+//   node scripts/prebuild/measure-load.mjs cards --dist .cache/dist [--net 20] [--runs 3]
 //   node scripts/prebuild/measure-load.mjs stage [--wave 6] [--runs 3] [--noPacks | --noLivePacks]
 
 import { createServer } from 'node:http';
@@ -42,7 +47,8 @@ const LT = `
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
-async function boot() {
+/** The production build (--dist) served as static files, text gzipped as GitHub Pages serves it. */
+async function serve() {
   const dist = resolve(ROOT, String(arg('dist', '.cache/dist')));
   if (!existsSync(join(dist, 'index.html'))) throw new Error(`no build in ${dist} (npx vite build --outDir ${dist})`);
   const mbit = Number(arg('net', 0));
@@ -56,6 +62,8 @@ async function boot() {
       return res.end();
     }
     res.setHeader('content-type', TYPES[extname(f)] ?? 'application/octet-stream');
+    // (cached ten minutes, as GitHub Pages serves everything: what a reload finds in the HTTP cache)
+    res.setHeader('cache-control', 'max-age=600');
     // (text gzipped, as GitHub Pages serves it)
     if (/\.(js|css|json|html|svg)$/.test(f) && /gzip/.test(req.headers['accept-encoding'] ?? '')) {
       if (!gz.has(f)) gz.set(f, gzipSync(readFileSync(f)));
@@ -66,6 +74,11 @@ async function boot() {
   });
   const port = await freePort(undefined, ...envRange('FEETZA_VITE_PORTS', 5600, 5700));
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
+  return { server, port, mbit };
+}
+
+async function boot() {
+  const { server, port, mbit } = await serve();
   const out = [];
   for (let i = 0; i < runs; i++) {
     const browser = await startChrome({ size: '1600,900' });
@@ -179,8 +192,82 @@ async function stage() {
   return out;
 }
 
+async function cards() {
+  const { server, port, mbit } = await serve();
+  const dist = resolve(ROOT, String(arg('dist', '.cache/dist')));
+  // (every topping seen, so the tab shows each card's art: the ids from the build's own packs)
+  const ids = Object.keys(JSON.parse(readFileSync(join(dist, 'packs/manifest.json'), 'utf8')).packs?.cards?.entries ?? {}).map((k) => k.replace(/^card:/, ''));
+  if (!ids.length) throw new Error(`no card art packed in ${dist}`);
+  // (each card element's made and drawn times: the first element with its id, the first time it was ready)
+  const INIT = `
+    performance.setResourceTimingBufferSize(5000);
+    if (!localStorage.getItem('feetza.save.v1')) localStorage.setItem('feetza.save.v1', JSON.stringify({ tutorialDone: true, seenToppings: ${JSON.stringify(ids)} }));
+    { let s = 12345; Math.random = () => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296); }
+    document.addEventListener('DOMContentLoaded', () => new MutationObserver((ms) => {
+      const now = performance.now();
+      for (const m of ms) {
+        if (m.type === 'childList') for (const n of m.addedNodes) if (n instanceof HTMLElement) for (const e of n.matches('[data-card-art]') ? [n] : n.querySelectorAll('[data-card-art]')) e.__m ??= now;
+        if (m.type === 'attributes' && m.target.classList?.contains('ready')) m.target.__r ??= now;
+      }
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }));`;
+  const out = [];
+  for (let i = 0; i < runs; i++) {
+    const browser = await startChrome({ size: '1600,900' });
+    try {
+      const tab = await browser.open();
+      await tab.send('Network.enable');
+      if (mbit) await tab.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: (mbit * 1e6) / 8, uploadThroughput: (10 * 1e6) / 8 });
+      await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: INIT });
+      const click = async (text) => {
+        const at = await tab.eval(`const e = [...document.querySelectorAll('button')].find((e) => e.offsetParent && e.textContent.startsWith(${JSON.stringify(text)})); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]`);
+        if (!at) throw new Error(`no ${text} button`);
+        for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 });
+      };
+      // the cards on screen: made → drawn (ms) for each, how many with no fade, and the card atlases fetched since t0
+      const timed = async (t0) => {
+        await sleep(mbit ? 8000 : 4000);
+        return tab.eval(`
+          const vis = [...document.querySelectorAll('[data-card-art]')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && b.bottom > 0 && b.top < innerHeight; });
+          const ms = vis.map((e) => (e.__r && e.__m ? e.__r - Math.max(e.__m, ${t0}) : 1e9)).sort((a, b) => a - b);
+          const res = performance.getEntriesByType('resource').filter((e) => /\\/packs\\/a\\/cards-/.test(e.name) && e.startTime >= ${t0});
+          return { n: vis.length, ms: Math.round(ms[ms.length >> 1]), max: Math.round(ms.at(-1)), instant: vis.filter((e) => e.classList.contains('instant')).length, atlases: res.length, kb: Math.round(res.reduce((n, e) => n + e.transferSize, 0) / 1024) };`);
+      };
+      const open = async () => {
+        await tab.until(`document.querySelector('.splash-hint')`, 180_000);
+        await sleep(1000);
+        await tab.eval(`document.querySelector('.splash-hint').closest('.screen').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); return 1`);
+        await tab.until(`[...document.querySelectorAll('button')].some((b) => b.textContent.startsWith('PIZZERIA'))`, 120_000);
+        await sleep(3000);
+        await click('PIZZERIA');
+        await tab.until(`[...document.querySelectorAll('button')].some((b) => b.textContent.startsWith('TOPPINGS'))`, 30_000);
+        await sleep(400);
+        const t0 = await tab.eval('return performance.now()');
+        await click('TOPPINGS');
+        return timed(t0);
+      };
+      await tab.go(`http://127.0.0.1:${port}/`);
+      const cold = await open();
+      await tab.go(`http://127.0.0.1:${port}/`);
+      const warm = await open();
+      await click('UPGRADES');
+      await sleep(500);
+      const t0 = await tab.eval('return performance.now()');
+      await click('TOPPINGS');
+      const again = await timed(t0);
+      const r = { onScreen: cold.n, coldMs: cold.ms, coldMax: cold.max, coldAtlases: cold.atlases, coldKb: cold.kb, warmMs: warm.ms, warmMax: warm.max, warmInstant: warm.instant, againMs: again.ms, againMax: again.max, againInstant: again.instant };
+      out.push(r);
+      console.log(`  run ${i + 1}: ${JSON.stringify(r)}`);
+    } finally {
+      await browser.close();
+    }
+    await sleep(500);
+  }
+  server.close();
+  return out;
+}
+
 console.log(`[measure] ${what}, ${runs} runs; load average ${loadavg().map((x) => x.toFixed(1)).join(' ')}`);
-const res = what === 'boot' ? await boot() : what === 'stage' ? await stage() : (console.error('boot or stage'), process.exit(2));
+const res = what === 'boot' ? await boot() : what === 'cards' ? await cards() : what === 'stage' ? await stage() : (console.error('boot, cards or stage'), process.exit(2));
 const keys = Object.keys(res[0]).filter((k) => typeof res[0][k] === 'number');
 console.log(`[measure] median: ${JSON.stringify(Object.fromEntries(keys.map((k) => [k, median(res.map((r) => r[k]))])))}`);
 process.exit(0);
