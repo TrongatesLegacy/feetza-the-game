@@ -12,14 +12,15 @@
 // Far to near: the dawn sky (blue high, the pink band low, the setting moon); the stand of trees (two rows of inked
 // crowns, mist at their feet); the track's bend and the infield's grass (painted pixel by pixel in a real perspective:
 // rubber granules, scuffed lane middles and worn patches, lane lines, the kerb, the dew, the sun's pool and her
-// shadow); the foot (the game's roster foot, litFoot, her leg running out of the top of the frame) with her tracker
-// and sweatband; the peel (traced pixel by pixel: a wooden blade and handle, its grain, its bevelled edges, the
-// board's thickness); the star burst; the health bar. All still.
+// shadow); the foot (the game's roster foot, litFoot, whole in the frame: she ends at her sweatband, a sock top, her
+// health bar clear over it, no leg from the top edge) with her tracker and sweatband; the peel (traced pixel by pixel:
+// a wooden blade and handle, its grain, its bevelled edges, the board's thickness); the star burst; the health bar.
+// All still.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFoot, shapedLeg, terminatorOn } from '../../art/scene/litFoot';
+import { type FootLight, type LitFoot, drawLitFoot, litFoot, terminatorOn } from '../../art/scene/litFoot';
 import { type Sample, traceSolid } from '../../art/scene/march';
 import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, smooth } from '../../art/scene/pixels';
 import { STANCES } from '../../art/style/figure';
@@ -44,7 +45,7 @@ const FL = 520;
 const EH = 1;
 
 /** The foot: its sole's contact on the card and its width. */
-const FOOT = { id: 'patty', x: 306, y: 248, w: 132 };
+const FOOT = { id: 'patty', x: 306, y: 248, w: 122 };
 /** The foot's place on the ground. */
 const FZ = (FL * EH) / (FOOT.y - HY);
 const FX = ((FOOT.x - VX) * FZ) / FL;
@@ -249,7 +250,8 @@ function world(ctx: Ctx): void {
 // ——— the foot ———
 
 /** Patty in the low sun: gold on her front from behind us on the right, the dawn sky's cool rim down her left and over
- *  her top, the lit rubber's warm bounce under her; her leg runs on up out of the picture, darkening as it rises. */
+ *  her top, the lit rubber's warm bounce under her; she ends at her sweatband, her skin fading out under its top (the
+ *  whole foot in the frame, her health bar clear over it: no leg from the top edge). */
 const LIGHT: FootLight = {
   key: { from: [0.55, -0.25], lit: '#fff8e8', shade: '#8a7ab8' },
   wash: '#ffffff',
@@ -258,15 +260,15 @@ const LIGHT: FootLight = {
     { from: [-0.95, -0.25], col: '#c8b8ff', a: 1, w: 5.5 },
     { from: [0.9, 0.1], col: '#ffd890', a: 0.85, w: 3 },
   ],
+  // her skin gone just over the sweatband's top (about 280 design units over her sole): the band ends her, a sock top
+  fade: [284, 268],
 };
 
 /** Her ankle's height over her sole (card units), where the tracker sits; the sweatband's, up her shin. */
-const ANKLE_Y = 124;
-const SWEAT_Y = 150;
+const ANKLE_Y = 115;
+const SWEAT_Y = 139;
 
 const STANCE = { tilt: 0.06, sx: STANCES.struck.sx, sy: STANCES.struck.sy, lift: 0 };
-/** Her leg's length on up from the cut (card units): out of the top of the picture. */
-const LEG = 300;
 
 /** Her leg's half-width and centre at `ly` card units above her sole (local, before her lean), read off her canvas. */
 function legSpan(f: LitFoot, ly: number): [number, number] {
@@ -414,26 +416,14 @@ function twinkle(ctx: Ctx, x: number, y: number, r: number): void {
 }
 
 function foot(ctx: Ctx): void {
-  const f = legTop(litFoot(FOOT.id, STANCES.struck.pose, FOOT.w, { leg: 100, light: LIGHT, res: 2 }));
+  const f = litFoot(FOOT.id, STANCES.struck.pose, FOOT.w, { leg: 64, light: LIGHT, res: 2 });
   // the hard terminator down her far side, away from the sun
   sunLift(f.canvas);
   terminatorOn(f.canvas, { at: 0.62, depth: 0.5, shade: [0.5, 0.46, 0.86], lift: 0.55, far: 'left' });
-  const col = shapedLeg(f, LEG, {
-    key: 1,
-    lit: '#ffd890',
-    litA: 0.45,
-    shade: '#2a2050',
-    shadeA: 0.55,
-    rim: { col: '#c8b8ff', a: 0.8 },
-    dark: { col: '#1a1430', a: 0.55 },
-    skin: { col: '#e8a878', a: 0.3 },
-    calf: 0.16,
-  });
   // her contact on the rubber: a firm dark core under her toes and ball, a softer spread
   L.contact(ctx, FOOT.x + 4, FOOT.y + 2, FOOT.w * 0.52, 9, 1);
   L.contact(ctx, FOOT.x + 2, FOOT.y + 1, FOOT.w * 0.4, 4.5, 1);
   L.contact(ctx, FOOT.x + 2, FOOT.y, FOOT.w * 0.3, 2.2, 1);
-  drawLegColumn(ctx, f, col, STANCE, FOOT.x, FOOT.y, FOOT.w, LEG);
   // a bold ink outline: her silhouette stamped round her in ink, then her
   const [sc, sx] = makeCanvas(f.canvas.width, f.canvas.height);
   sx.drawImage(f.canvas, 0, 0);
@@ -454,12 +444,11 @@ function foot(ctx: Ctx): void {
   band(ctx, f, ANKLE_Y, 7, 1, strap);
   const [, acx] = legSpan(f, ANKLE_Y - 3.5);
   trackerFace(ctx, acx + 6, -ANKLE_Y + 2.5);
-  band(ctx, f, SWEAT_Y, 18, 3, terry);
+  band(ctx, f, SWEAT_Y, 17, 3, terry);
   ctx.restore();
   // a gleam of health off her shin's lit side
-  twinkle(ctx, FOOT.x + 30, FOOT.y - 146, 8);
-  twinkle(ctx, FOOT.x + 22, FOOT.y - 128, 4);
-  col.width = col.height = 0;
+  twinkle(ctx, FOOT.x + 28, FOOT.y - 135, 8);
+  twinkle(ctx, FOOT.x + 20, FOOT.y - 118, 4);
   f.canvas.width = f.canvas.height = 0;
 }
 
@@ -493,7 +482,7 @@ function sunLift(c: HTMLCanvasElement): void {
 // ——— the peel ———
 
 /** The peel's axis: from its handle's end off the left edge to its blade's tip at the toes. */
-const PEEL = { x0: -40, y0: 212, x1: 268, y1: 234 };
+const PEEL = { x0: -40, y0: 214, x1: 271, y1: 235 };
 const PA = Math.atan2(PEEL.y1 - PEEL.y0, PEEL.x1 - PEEL.x0);
 const PC = Math.cos(PA);
 const PS = Math.sin(PA);
@@ -615,7 +604,7 @@ function peel(ctx: Ctx): void {
 
 // ——— the hit ———
 
-const HIT = { x: 262, y: 214 };
+const HIT = { x: 265, y: 217 };
 
 function star(ctx: Ctx, x: number, y: number, r: number, n: number, inner: number, rot: number): void {
   ctx.beginPath();

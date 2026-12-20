@@ -12,8 +12,8 @@
 // lamp post and its lantern; the car's roof (glossy teal paint, the lamp's hot streak and the box mirrored in it, roof
 // rails, the windscreen's top edge at the bottom), the box traced pixel by pixel with march.ts as solids, every edge
 // inked (the base, its printed front, the pizza inside, the open lid with its tuck flap and its corrugated edge); the
-// foot, tipped back, a rolled jeans cuff at her ankle and the jeans fading up into the night (no leg from the top
-// edge); then crisp devices: the lid's quiver lines, the foot's flight arcs, the WHAP star and kraft scraps.
+// foot, tipped back and whole in the frame, a rolled jeans cuff at her ankle and a short stub of her jeans over it
+// fading into the night's dark well inside the frame (no leg from the top edge); then crisp devices: the lid's quiver lines, the foot's flight arcs, the WHAP star and kraft scraps.
 //
 // Scale: the box and the lid about four fifths of the clear band's height; the foot about 106 across.
 
@@ -760,12 +760,12 @@ function cuff(ctx: Ctx, f: LitFoot, ly: number, h: number, puff: number): void {
   cv.width = cv.height = 0;
 }
 
-/** Her jeans' leg on up from the cuff: dark indigo, widening, lit down its left, fading into the night (painted on a
- *  canvas of its own so the fade takes only the jeans). */
+/** Her jeans' leg just over the cuff: dark indigo, widening, lit down its left, gone into the night's dark a short way
+ *  up, well inside the frame (painted on a canvas of its own so the fade takes only the jeans). */
 function jeans(ctx: Ctx, f: LitFoot, ly: number): void {
   const [hw, cx] = legSpan(f, ly - 26);
   const r0 = hw + 7;
-  const tall = 50;
+  const tall = 18;
   const S = 2;
   const cw = Math.ceil(r0 * 2 + 30);
   const ch = tall + 8;
@@ -810,7 +810,7 @@ function jeans(ctx: Ctx, f: LitFoot, ly: number): void {
   c.stroke();
   // into the dark
   c.globalCompositeOperation = 'destination-out';
-  const fg = c.createLinearGradient(0, top, 0, -ly - 8);
+  const fg = c.createLinearGradient(0, top, 0, -ly - 2);
   fg.addColorStop(0, 'rgba(0,0,0,1)');
   fg.addColorStop(0.25, 'rgba(0,0,0,0.85)');
   fg.addColorStop(1, 'rgba(0,0,0,0)');
