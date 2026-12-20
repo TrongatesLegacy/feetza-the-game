@@ -544,9 +544,12 @@ export class LegendMoments {
         const rx = 400 * k * wx;
         const ry = 178 * k;
         for (let i = 0; i < N; i++) {
-          // (sand, a few grains lit in the point's violet; added, so they read on a bright place)
-          const g = add(sc.add.image(bx, by, 'soft').setTint(i % 5 ? 0xffc860 : look.col2).setBlendMode(ADD));
-          g.setScale((0.26 + (i % 4) * 0.07) * k).setAlpha(0);
+          // (hard grains of sand, a few of them glinting in the point's violet)
+          const lit = i % 6 === 0;
+          const g = add(sc.add.image(bx, by, lit ? 'star' : i % 2 ? 'crumb2' : 'crumb'));
+          if (lit) g.setTint(look.col2).setBlendMode(ADD).setScale(0.22 * k);
+          else g.setScale((1.15 + (i % 4) * 0.25) * k).setAngle(i * 47);
+          g.setAlpha(0);
           grains.push(g);
         }
         const turn = { t: 0, r: 1.5 };
@@ -567,11 +570,13 @@ export class LegendMoments {
         sc.tweens.add({ targets: turn, r: 1, duration: 420, ease: 'Cubic.Out', onUpdate: place });
         sc.tweens.add({ targets: turn, t: 0.45, duration: 1100, ease: 'Sine.InOut', onUpdate: place });
         later(1020, () => {
+          // (all at once, hard: each grain streaks down as it falls)
           grains.forEach((g, i) => {
             sc.tweens.add({
-              targets: g, y: g.y + (300 + (i % 4) * 40) * k, x: g.x + (((i * 11) % 9) - 4) * 6 * k, alpha: 0,
-              duration: 480, delay: (i % 5) * 12, ease: 'Quad.In',
+              targets: g, y: g.y + (320 + (i % 4) * 40) * k, x: g.x + (((i * 11) % 9) - 4) * 4 * k,
+              scaleY: g.scaleY * 2.6, scaleX: g.scaleX * 0.7, angle: 0, duration: 420, delay: (i % 5) * 8, ease: 'Quad.In',
             });
+            sc.tweens.add({ targets: g, alpha: 0, delay: 260 + (i % 5) * 8, duration: 160 });
           });
           for (let i = 0; i < 5; i++) {
             const d = add(sc.add.image(bx + (i - 2) * 150 * k, top + (BH + 30) * k, 'soft').setTint(0xf2d29a));
@@ -634,11 +639,11 @@ export class LegendMoments {
         const blue = [0x2a6aff, 0xbcd8ff, 0xffffff] as const;
         later(240, () => {
           // (straight down the middle of the art onto the plaque: over the banner, a moment)
-          const yHit = top + (ART.y + ART.h - 30) * k;
+          const yHit = top + (ART.y + ART.h - 40) * k;
           const bolt = add(boltGraphic(sc, bx - 24 * k, -20, bx, yHit, 1, blue, 0.6));
           sc.tweens.add({ targets: bolt, alpha: 0, delay: 60, duration: 260, ease: 'Quad.In' });
           const fl = add(sc.add.image(bx, yHit, 'glow').setTint(0xdde8ff).setBlendMode(ADD).setAlpha(0.95));
-          fl.setScale(2 * k, 1 * k);
+          fl.setScale(1.1 * k, 0.45 * k);
           sc.tweens.add({ targets: fl, alpha: 0, duration: 320, ease: 'Quad.Out' });
           // its reflection: the same bolt upside down out of the banner's foot, fainter
           const yb = top + (BH - 6) * k;
@@ -652,11 +657,11 @@ export class LegendMoments {
           const n = Math.floor(i / 2);
           later(360 + n * 120, () => {
             // (stones at a row of heights, each hop an arch)
-            const yAt = (j: number) => top + (BH + 40 + (j % 2 ? 26 : 0)) * k;
+            const yAt = (j: number) => top + (BH + 80 + (j % 2 ? 26 : 0)) * k;
             const x0 = bx + side * n * 160 * k * wx;
             const x1 = bx + side * (n + 1) * 160 * k * wx;
             const arc = add(boltGraphic(sc, x0, yAt(n), x1, yAt(n + 1), 1, blue, 0.25, 70 * k));
-            sc.tweens.add({ targets: arc, alpha: 0, delay: 40, duration: 220, ease: 'Quad.In' });
+            sc.tweens.add({ targets: arc, alpha: 0, delay: 30, duration: 160, ease: 'Quad.In' });
             const rp = add(sc.add.image(x1, yAt(n + 1) + 6 * k, 'ring').setTint(0xcfe4ff).setBlendMode(ADD));
             rp.setScale(0.12 * k, 0.035 * k).setAlpha(1);
             sc.tweens.add({ targets: rp, scaleX: 0.9 * k, scaleY: 0.2 * k, alpha: 0, duration: 560, ease: 'Quad.Out' });
@@ -668,12 +673,12 @@ export class LegendMoments {
         // Frost Giant: the mountain's two eyes open either side of the banner, its breath of frost rolls down over
         // it, icicles grow down from its foot and rime glints along its frame
         for (const side of [-1, 1]) {
-          const e = add(sc.add.image(bx + side * 400 * k, by - 30 * k, 'glow').setTint(0x2a8cff).setBlendMode(ADD));
-          e.setScale(0.9 * k, 0).setAlpha(0.95);
-          sc.tweens.add({ targets: e, scaleY: 0.42 * k, duration: 220, delay: 120, ease: 'Back.Out' });
+          const e = add(sc.add.image(bx + side * 440 * k * wx, by - 30 * k, 'glow').setTint(0x2a8cff).setBlendMode(ADD));
+          e.setScale(1.3 * k, 0).setAlpha(1);
+          sc.tweens.add({ targets: e, scaleY: 0.6 * k, duration: 220, delay: 120, ease: 'Back.Out' });
           sc.tweens.add({ targets: e, scaleY: 0, alpha: 0, delay: 1100, duration: 240, ease: 'Quad.In' });
           const core = add(sc.add.image(e.x, e.y, 'soft').setTint(0xffffff).setBlendMode(ADD).setScale(0.5 * k, 0));
-          sc.tweens.add({ targets: core, scaleY: 0.22 * k, duration: 220, delay: 120, ease: 'Back.Out' });
+          sc.tweens.add({ targets: core, scaleY: 0.3 * k, duration: 220, delay: 120, ease: 'Back.Out' });
           sc.tweens.add({ targets: core, scaleY: 0, alpha: 0, delay: 1100, duration: 240, ease: 'Quad.In' });
         }
         // the breath: a wide band of frost rolling down from the top over and past the banner
@@ -686,10 +691,10 @@ export class LegendMoments {
         for (let i = 0; i < 22; i++) {
           const x = bx + ((i - 10.5) * 86 + ((i * 37) % 40)) * k * wx;
           const fk = add(sc.add.image(x, top - 30 - ((i * 53) % 90) * k, 'afx_flake').setTint(0xeafaff).setAlpha(0));
-          fk.setBlendMode(ADD).setScale((0.7 + (i % 3) * 0.2) * k);
+          fk.setBlendMode(ADD).setScale((1 + (i % 3) * 0.25) * k);
           sc.tweens.add({
             targets: fk, y: top + (BH + 80 + ((i * 29) % 120)) * k, x: x - 60 * k, angle: i % 2 ? 160 : -160,
-            alpha: { from: 0.95, to: 0 }, delay: 260 + (i % 5) * 70, duration: 1000, ease: 'Sine.In',
+            alpha: { from: 1, to: 0 }, delay: 220 + (i % 5) * 60, duration: 1150, ease: 'Sine.In',
           });
         }
         // icicles from the banner's foot (one drawing, grown down)
@@ -715,11 +720,11 @@ export class LegendMoments {
         for (const side of [-1, 1]) {
           for (let i = 0; i < 6; i++) {
             const fire = add(sc.add.image(bx + side * px, by + 50 * k, 'flame').setOrigin(0.5, 1).setBlendMode(ADD));
-            fire.setTint(i % 2 ? look.col : 0xffe07a).setScale((2 - i * 0.12) * k, (6 - i * 0.45) * k).setAlpha(0);
+            fire.setTint(i % 2 ? look.col : 0xff7a1a).setScale((2 - i * 0.12) * k, (5 - i * 0.4) * k).setAlpha(0);
             // folded down along the banner's side, then fanned out, the first feathers up and the last out level
             const open = side * (22 + i * 15);
             fire.setAngle(side * 160);
-            sc.tweens.add({ targets: fire, alpha: 0.85, duration: 120, delay: 200 + i * 25 });
+            sc.tweens.add({ targets: fire, alpha: 0.75, duration: 120, delay: 200 + i * 25 });
             sc.tweens.chain({
               targets: fire,
               tweens: [
@@ -746,13 +751,14 @@ export class LegendMoments {
         // Dragon's Breath: the dragon's shadow sweeping over from the left, then its jet of fire pouring in from
         // off the top left, across under the banner and away to the right, billowing as it goes
         const sh = add(sc.add.image(bx - 900 * k * wx, top + 60 * k, 'soft').setTint(0x000000).setAlpha(0));
+        sh.setVisible(!boss);
         sh.setScale(9 * k * wx, 2.4 * k);
         sc.tweens.add({ targets: sh, x: bx + 900 * k * wx, alpha: { from: 0.3, to: 0 }, duration: 700, ease: 'Sine.InOut' });
         // (the jet's path: in from the left of the banner, swooping down under its plaque and up away to the right)
         const P = [
-          [bx - 780 * k * wx, top + 70 * k],
-          [bx, top + (BH + 300) * k],
-          [bx + 820 * k * wx, top + 40 * k],
+          [boss ? bx - (BW / 2 + 90) * k : bx - 720 * k, top + 90 * k],
+          [bx, top + (BH + 190) * k],
+          [bx + 760 * k * wx, top + 60 * k],
         ] as const;
         const along = (t: number) => {
           const u = 1 - t;
@@ -771,10 +777,10 @@ export class LegendMoments {
           // little dark smoke behind)
           const p = add(sc.add.image(P[0][0], P[0][1], kind === 'flame' ? 'flame' : kind === 'hot' ? 'glow' : 'soft'));
           p.setAlpha(0);
-          if (kind === 'hot') p.setBlendMode(ADD).setTint(0xffb040);
+          if (kind === 'hot') p.setBlendMode(ADD).setTint(0xff7a20);
           else if (kind === 'smoke') p.setTint(0x2a140c);
           else if (i % 2) p.setTint(0xffd0b0);
-          const big = (kind === 'hot' ? 2 : kind === 'smoke' ? 2.6 : 4 + (i % 4) * 0.5) * k;
+          const big = (kind === 'hot' ? 1.3 : kind === 'smoke' ? 2 : 3 + (i % 4) * 0.4) * k;
           return { p, kind, big, wob: (((i * 31) % 60) - 30) * k, i };
         });
         const clock = { ms: 0 };
@@ -793,7 +799,7 @@ export class LegendMoments {
               const [nx, ny] = along(Math.min(1, e + 0.02));
               const a = Math.min(1, t * 8) * (1 - t * t);
               p.setPosition(x, y + wob * e + (kind === 'smoke' ? -30 * k * e : 0));
-              p.setAlpha(a * (kind === 'smoke' ? 0.45 : 0.95));
+              p.setAlpha(a * (kind === 'smoke' ? 0.45 : kind === 'hot' ? 0.6 : 0.95));
               // (a flame points the way the jet goes, growing as it billows)
               if (kind === 'flame') p.setRotation(Math.atan2(ny - y, nx - x) + Math.PI / 2);
               p.setScale(big * (0.4 + e), big * (0.55 + e * 1.2));
@@ -851,7 +857,7 @@ export class LegendMoments {
           for (let i = 0; i <= n; i++) {
             pts.push([bx - (ART.w / 2 - 10) * k + (i * (ART.w - 20) * k) / 12, cy + CRACK[i] * 14 * k]);
           }
-          for (const [w, c, a] of [[9, 0x2a1810, 0.9], [3.5, 0xeaf6ff, 1]] as const) {
+          for (const [w, c, a] of [[12, 0x2a1810, 0.9], [5, 0xeaf6ff, 1]] as const) {
             crack.lineStyle(w * k, c, a);
             crack.beginPath();
             crack.moveTo(pts[0][0], pts[0][1]);
@@ -862,6 +868,9 @@ export class LegendMoments {
         // (over the banner as it lands: across its snowfield)
         later(250, () => {
           crack = add(sc.add.graphics());
+          const flash = add(sc.add.image(bx, cy, 'glow').setTint(0xeaf6ff).setBlendMode(ADD).setAlpha(0));
+          flash.setScale(2.6 * k, 0.25 * k);
+          sc.tweens.add({ targets: flash, alpha: 0.9, delay: 200, duration: 90, yoyo: true, hold: 60 });
           sc.tweens.add({ targets: run, t: 1, duration: 260, ease: 'Quad.In', onUpdate: drawCrack });
           sc.tweens.add({ targets: crack, alpha: 0, delay: 800, duration: 300 });
         });
@@ -877,8 +886,8 @@ export class LegendMoments {
             p.setScale((2 + (n % 3) * 0.6) * k);
             sc.tweens.add({
               targets: p, y: y0 + (low ? 80 : 320 + (n % 6) * 30) * k, x: x + side * 70 * k,
-              scale: (4.6 + (n % 3) * 1.1) * k, alpha: { from: 1, to: 0 },
-              delay: (n % 6) * 55 + (low ? 160 : 0), duration: 820, ease: 'Quad.Out',
+              scale: (3.4 + (n % 3) * 0.7) * k, alpha: { from: 1, to: 0 },
+              delay: (n % 6) * 45 + (low ? 140 : 0), duration: 620, ease: 'Quad.Out',
             });
           }
           if (!boss) this.h.shake(200, 0.004);
