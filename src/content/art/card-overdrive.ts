@@ -11,7 +11,7 @@
 import { PEEL_HEAD, type PeelLook, drawPeelSkin } from '../../art/peelArt';
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
-import { loopTurns } from '../../art/scene/cardLive';
+import { loopRate, loopTurns, stillMatched } from '../../art/scene/cardLive';
 import { type R, glowFast, groundShadow, lightPool, solid } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { skyFill } from '../../art/scene/sky';
@@ -93,17 +93,26 @@ function meterAt(t: number): number {
 
 /** How far a thing driven at the speed has gone (in whole cycles a loop, so it loops): `lo` and `hi` cycles a second at
  *  speed 0 and 1. `every`: the cycles a loop rounded to a multiple of it, so a fraction of them (STRIDE / 4, a stride
- *  of two steps) is whole at the loop too. */
+ *  of two steps) is whole at the loop too; and at the still's moment it's where it was when they were only rounded to
+ *  a whole number (stillMatched's way), so the still is as it was. */
 function driven(lo: number, hi: number, every = 1): (t: number) => number {
   const N = 600;
   const cum = new Float32Array(N + 1);
   for (let i = 0; i < N; i++) cum[i + 1] = cum[i] + (lo + (hi - lo) * speedAt(((i + 0.5) / N) * LOOP)) * (LOOP / N);
   const total = every * Math.max(1, Math.round(cum[N] / every));
   const k = total / cum[N];
-  return (t: number) => {
+  /** (the scale it had: rounded to a whole number) */
+  const was = Math.max(1, Math.round(cum[N])) / cum[N];
+  const at = (t: number) => {
     const f = (((t % LOOP) + LOOP) % LOOP) / LOOP * N;
     const i = Math.min(N - 1, Math.floor(f));
-    return (cum[i] + (cum[i + 1] - cum[i]) * (f - i)) * k;
+    return cum[i] + (cum[i + 1] - cum[i]) * (f - i);
+  };
+  // (read at the still's moment on the first call, not here: STILL_T comes later in the module)
+  let off: number | null = null;
+  return (t: number) => {
+    off ??= at(STILL_T) * (was - k);
+    return at(t) * k + off;
   };
 }
 /** The runners' strides and the belts' slats, driven by the speed (STRIDE read at a quarter, BELT at a half: their
@@ -879,7 +888,8 @@ function consoleLive(ctx: Ctx, P: Parts, t: number): void {
     ctx.fill();
     // bubbles of light rising in it
     for (let j = 0; j < 4; j++) {
-      const k = (t * loopTurns(LOOP, 1) + j / 4) % 1;
+      // (once a second, whole at the loop; at the still's moment where they were at loopRate's rad/s read as turns)
+      const k = (stillMatched(t, loopTurns(LOOP, 1), loopRate(LOOP, 0.6), STILL_T) + j / 4) % 1;
       const by = m.y + m.h - k * h;
       ctx.fillStyle = rgba('#ffffff', 0.6 * (1 - k));
       ctx.beginPath();
