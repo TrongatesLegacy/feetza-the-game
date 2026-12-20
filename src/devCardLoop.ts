@@ -175,7 +175,7 @@ function montage(frames: { c: HTMLCanvasElement; label: string; hot?: boolean }[
  *  (`--only`); `sheet:rows`: the full-art cards' rows; `sheet:loops`: the loop audit (loopsSheet). */
 async function runSheet(): Promise<Record<string, unknown>> {
   await import('./content/style');
-  await import('./content/art');
+  await Promise.all([import('./content/art'), import('./content/cards')]);
   if (id === 'sheet:stills') {
     const { stillsSheet } = await import('./devFeetSheet');
     return { still: png(await stillsSheet(q.get('only')?.split(',') ?? [], q.has('grid'))), lines: [] };
@@ -387,7 +387,7 @@ async function run(): Promise<Record<string, unknown>> {
   // (every content art module registers itself: places a card crops, the feet, the cards; and the feet's styles, as
   // the game has them: without them a card's feet are the legacy art)
   await import('./content/style');
-  await import('./content/art');
+  await Promise.all([import('./content/art'), import('./content/cards')]);
   const tLoad = performance.now() - t0;
   const spec = cardScene(id);
   if (!spec) throw new Error(`no card scene ${id}`);

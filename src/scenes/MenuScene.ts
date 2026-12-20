@@ -8,6 +8,8 @@ import { PIZZA_BY_ID } from '../content/pizzaData';
 import { BackdropView } from '../game/BackdropView';
 import { Foot } from '../game/Foot';
 import { propSpritesReady, warmFootArt } from '../game/assets';
+import { cardScenesReady } from '../game/cardScenes';
+import { loadGameScene } from './gameSceneLoad';
 import { Fx } from '../game/Fx';
 import { Pizza } from '../game/Pizza';
 import { backdropFor, endCrustsFor, loopOf } from '../game/Run';
@@ -154,8 +156,9 @@ export class MenuScene extends Phaser.Scene {
             // the saved wave's backdrop from its pre-built pack, while the screen fades (a few seconds at most). Not past
             // the journey's first time through (Endless+ deals its places from the run's own seed, set when it resumes)
             const bd = loopOf(snapshot.wave) === 0 ? preparePacked(this, backdropFor(snapshot.wave), 5000) : Promise.resolve();
-            // (and the run's props, loading since the splash: in by now, unless the line is slow)
-            this.cameras.main.once('camerafadeoutcomplete', () => void Promise.all([bd, propSpritesReady()]).then(() => this.scene.start('Game', { snapshot })));
+            // (and the run's code, its props and the topping cards' code, loading since the splash: in by now, unless the
+            // line is slow)
+            this.cameras.main.once('camerafadeoutcomplete', () => void this.intoRun([bd, propSpritesReady(), cardScenesReady()], () => this.scene.start('Game', { snapshot })));
           }
         : null,
       pizzeria: () => {
@@ -181,6 +184,15 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
+  /** Start a run once its code (src/scenes/gameSceneLoad.ts) and `also` are in. Its code that never comes (the line
+   *  gone, after its retries) reloads the page: the save is as it was before the tap. */
+  private intoRun(also: Promise<unknown>[], start: () => void): Promise<void> {
+    return Promise.all([loadGameScene(this.game), ...also]).then(start, (e: unknown) => {
+      console.warn('[menu] the run could not load', e);
+      location.reload();
+    });
+  }
+
   private lastLineup: string[] | null = null;
 
   private lineup(ids: string[]): void {
@@ -201,7 +213,7 @@ export class MenuScene extends Phaser.Scene {
         ui.closeAll();
         audio.sfx('sfx_levelup', { volume: 0.7 });
         this.cameras.main.fadeOut(400, 18, 10, 6);
-        this.cameras.main.once('camerafadeoutcomplete', () => void propSpritesReady().then(() => this.scene.start('Game', { lineup, heat, endless, endlessPlus: endless && save.endlessPlus && save.endlessPlusPick })));
+        this.cameras.main.once('camerafadeoutcomplete', () => void this.intoRun([propSpritesReady(), cardScenesReady()], () => this.scene.start('Game', { lineup, heat, endless, endlessPlus: endless && save.endlessPlus && save.endlessPlusPick })));
       },
       () => this.showMenu(),
     );

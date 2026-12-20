@@ -40,8 +40,9 @@ function artVersion(id = 'virtual:art-version', from: string | string[] = 'game/
   const root = resolve(__dirname, 'src');
   const entries = (Array.isArray(from) ? from : [from]).map((f) => resolve(root, f));
   const importRe = /\b(?:import|export)\s+(type\s+)?(?:[\w*{}\s,$]*?\s+from\s+)?['"](\.[^'"]+)['"]|\bimport\(\s*['"](\.[^'"]+)['"]\s*\)/g;
-  // (a glob may carry a type argument: import.meta.glob<{ … }>('./dir/*.ts', …))
-  const globRe = /import\.meta\.glob\b[\s\S]{0,300}?\(\s*['"](\.[^'"]*?)\/\*\.ts['"]/g;
+  // (a glob may carry a type argument: import.meta.glob<{ … }>('./dir/*.ts', …), or be a list whose first pattern is
+  // the folder's: (['./art/*.ts', '!./art/card-*.ts'], …) follows the whole folder, a safe superset)
+  const globRe = /import\.meta\.glob\b[\s\S]{0,300}?\(\s*\[?\s*['"](\.[^'"]*?)\/\*\.ts['"]/g;
   const resolveFile = (from: string, spec: string): string | null => {
     const b = resolve(dirname(from), spec);
     for (const c of [b, `${b}.ts`, resolve(b, 'index.ts')]) if (existsSync(c) && statSync(c).isFile()) return c;

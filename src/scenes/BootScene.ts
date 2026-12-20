@@ -3,6 +3,8 @@ import { FEET } from '../data/feet';
 import { BOSS_MINION, WAVES_PER_STAGE } from '../data/stages';
 import { bootPrefetch, generateAll, loadPropSprites, warmLaterArt } from '../game/assets';
 import { bossFor, isMiniWave, miniFor } from '../game/Run';
+import { loadCardScenes } from '../game/cardScenes';
+import { loadGameScene } from './gameSceneLoad';
 import { save } from '../systems/save';
 import { peekDemoFoot, peekMenuLineup } from './MenuScene';
 import { BOOT_AUDIO, audio } from '../systems/audio';
@@ -40,8 +42,10 @@ export class BootScene extends Phaser.Scene {
     ui.splash(() => {
       this.scene.start('Menu');
     });
-    // behind the splash: the props only a run shows (the menu's ways into a run wait for them) and the menu music (it
-    // fades in when it comes)
+    // behind the splash: the run's code, the topping cards' code and the props only a run shows (the menu's ways into a
+    // run and the Pizzeria wait for them), and the menu music (it fades in when it comes)
+    void loadGameScene(this.game).catch(() => {});
+    void loadCardScenes();
     void loadPropSprites();
     audio.background('music_menu');
     const boss = bossFor(WAVES_PER_STAGE);

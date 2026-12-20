@@ -203,7 +203,7 @@ export async function openCardSheet(): Promise<void> {
   document.querySelector('.cs-wrap')?.remove();
   await (window as unknown as { F?: { boot?: () => Promise<void> } }).F?.boot?.();
   // (the scenes register as the content art loads)
-  await import('./content/art');
+  await Promise.all([import('./content/art'), import('./content/cards')]);
   const q = new URLSearchParams(location.search);
   const only = q.get('only')?.split(',');
   const ids = cardArtIds().filter((id) => !only || only.includes(id));

@@ -43,6 +43,7 @@ import { HERO_SUBS } from '../content/heroPeels';
 import { PEEL_GRADE_ORDER, PEEL_ROLES, peelGrade, peelRole, type PeelGrade, type PeelRole } from '../game/peelRanks';
 import { dropdown } from './dropdown';
 import { cardScrimStyle, cartPop, redrawArt, rewatchArt, toppingArt, toppingHasArt, useDeviceTilt } from './cardArt';
+import { cardScenesIn, cardScenesReady } from '../game/cardScenes';
 import { lazyImgs } from './lazyImg';
 import { rankBadge, rankChip, roleIcon } from './peelRank';
 import './gods.css';
@@ -2749,7 +2750,11 @@ class UI {
       pics.reset();
       if (tab === 'upgrades') body.replaceChildren(...upgradesTab());
       else if (tab === 'pizzas') body.replaceChildren(...pizzasTab());
-      else body.replaceChildren(...toppingsTab());
+      else {
+        body.replaceChildren(...toppingsTab());
+        // (opened before the cards' code came, straight after the splash on a slow line: drawn again with their art)
+        if (!cardScenesIn()) void cardScenesReady().then((ok) => ok && tab === 'toppings' && body.isConnected && render());
+      }
     };
     const upgradesTab = (): HTMLElement[] => {
       const refund = metaRefundValue();

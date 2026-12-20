@@ -78,7 +78,7 @@ for (const mode of modes) {
     // the shop with the topping cards that have art, cold: until every card's art shows, and its memory
     if (steps.has('cards'))
       await tab.eval(`
-      await import('/src/content/art.ts');
+      await Promise.all([import('/src/content/art.ts'), import('/src/content/cards.ts')]);
       F.startGame({ wave: 12, coins: 900, intros: false, seed: 1 });
       for (let i = 0; i < 600 && !document.querySelector('.shop2 .cards .card'); i++) await new Promise((r) => setTimeout(r, 20));
       await new Promise((r) => setTimeout(r, 1500));`, 120_000);
@@ -182,7 +182,7 @@ for (const mode of modes) {
     // Your Toppings with every full-art card owned, scrolled through: the memory the cards hold, and Chrome's
     const yours = !steps.has('yours') || mode === 'noCardArt' ? null : await (async () => {
       const before = await tab.eval(`
-        await import('/src/content/art.ts');
+        await Promise.all([import('/src/content/art.ts'), import('/src/content/cards.ts')]);
         const { cardArtIds, cardScene } = await import('/src/game/cardArt.ts');
         const ids = cardArtIds().filter((id) => cardScene(id)?.frame === 'full');
         window.__ytIds = ids;

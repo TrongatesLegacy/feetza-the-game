@@ -6,14 +6,15 @@ import './style.css';
 import Phaser from 'phaser';
 import { H, W } from './config';
 import { BootScene } from './scenes/BootScene';
-import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
+import { loadGameScene } from './scenes/gameSceneLoad';
 import { setGame } from './game/assets';
 import { pad } from './systems/gamepad';
 import { applyA11y } from './ui/a11y';
 import { previewCard, ui } from './ui/ui';
 import { installTips, setTipCards } from './ui/tips';
 import { installCosmeticKeys, installCosmeticShake } from './systems/cosmeticText';
+import { loadCardScenes } from './game/cardScenes';
 
 /** The balance sim (?sim) always draws with Phaser's canvas renderer. With AUTO a sim page got WebGL only while the
  *  browser would give it a context: with two worker tabs and a fresh page every run, contexts ran out part way
@@ -28,10 +29,11 @@ installCosmeticKeys();
 // …and nor does the camera shake (its offsets come from the cosmetic generator)
 installCosmeticShake();
 
-// Dev-only: the art prebuild's page (scripts/prebuild/run.mjs) runs the painters on a game of its own
+// Dev-only: the art prebuild's page (scripts/prebuild/run.mjs) runs the painters on a game of its own (the topping
+// cards' scenes and the run's scene, chunks of their own, loaded first: everything a page of the game loads)
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('prebuild'))
-  void import('./devPrebuild')
-    .then((m) => m.runPrebuild())
+  void Promise.all([import('./devPrebuild'), import('./content/cards'), import('./scenes/GameScene')])
+    .then(([m]) => m.runPrebuild())
     // (a module that throws as it loads: the runner fails at once instead of waiting for the page)
     .catch((e: unknown) => Object.assign(window, { __prebuild: { state: 'error', step: 'loading', error: String((e as Error)?.stack ?? e) } }));
 else startGame();
@@ -61,13 +63,16 @@ function startGame(): void {
     audio: { disableWebAudio: false },
     input: { activePointers: 3 },
     fps: { target: 60, smoothStep: true },
-    scene: [BootScene, MenuScene, GameScene],
+    // (the run's scene, 'Game', is a chunk of its own: src/scenes/gameSceneLoad.ts adds it)
+    scene: [BootScene, MenuScene],
   });
 
   setGame(game);
 
-  // Development-only helpers for debugging and automated visual review.
+  // Development-only helpers for debugging and automated visual review (once the topping cards' scenes and the run's
+  // scene are in: dev pages show cards and start runs straight away; a build loads them behind the splash,
+  // src/scenes/BootScene.ts)
   if (import.meta.env.DEV) {
-    void import('./dev').then((m) => m.installDevTools(game));
+    void Promise.all([import('./dev'), loadCardScenes(), loadGameScene(game)]).then(([m]) => m.installDevTools(game));
   }
 }
