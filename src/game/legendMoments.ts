@@ -18,7 +18,8 @@
 // - Several at once: one banner at a time; another Legendary's proc while one shows plays its light repeat (its
 //   medallion beside the banner; in a boss fight no medallion then, the boss's targets are under there), and one
 //   medallion at a time; a light repeat's sound waits out another moment's sound that's just started. A full moment
-//   that comes due while another's banner shows waits for it to go (up to 2.5 s; the bigger one first) and plays then.
+//   that comes due while another's banner shows waits for it to go (up to 2.5 s; the bigger one first) and plays then;
+//   one that can't wait (`now`: a pizza rising, the table down to one) cuts in, in place of the banner showing.
 // - Reduced motion: the banner and the medallion fade in and out where they rest (no drop, swing, shine, flourish
 //   or shake), the glow at half. Off under ?sim (the balance sim's page), and while a window is up or out of a wave.
 // - Cheap: each owned Legendary's banner and medallion are made once a run from its card's still (src/game/cardArt.ts),
@@ -335,8 +336,7 @@ export class LegendMoments {
     const now = this.h.now();
     const last = this.lastFull.get(id);
     const due = last === undefined || now - last >= m.again;
-    // (one that can't wait takes the place of another's banner showing, and of one waiting its turn: the table's
-    // just changed under them, The Last Slice's one pizza left now all of them back)
+    // (one that can't wait takes the place of another's banner showing; one waiting its turn still plays after it)
     if (m.now && this.banner && this.ready(id) && due) this.endBanner();
     if (!this.banner && this.ready(id) && due) {
       this.lastFull.set(id, now);
@@ -373,6 +373,7 @@ export class LegendMoments {
     if (light) this.light(id, m);
     else {
       this.endBanner();
+      this.next = null;
       this.full(id, m);
     }
     const own = MOMENTS[id] ? '' : ' (no moment of its own yet: gold, silent)';
@@ -423,7 +424,6 @@ export class LegendMoments {
   private endBanner(): void {
     for (const o of this.banner ?? []) o.destroy();
     this.banner = null;
-    this.next = null;
   }
 
   // ——————————————— the full moment ———————————————
@@ -1142,7 +1142,7 @@ export class LegendMoments {
           sc.tweens.add({ targets: fl, alpha: 0, duration: 260, ease: 'Quad.Out' });
         });
         later(560, () => {
-          for (let i = 0; i < 64; i++) {
+          for (let i = 0; i < 52; i++) {
             const side = i % 2 ? 1 : -1;
             // (out of the banner's two sides at once, a little over halfway down)
             const x0 = bx + side * (BW / 2 - ART.x) * k;
@@ -1184,8 +1184,11 @@ export class LegendMoments {
           fl.setScale((boss ? reach * 2.4 : W * 1.1) / 256, 3 * k);
           sc.tweens.add({ targets: fl, alpha: 0, scaleY: 0.6 * k, duration: 260, ease: 'Quad.Out' });
           // (the whole street goes white a moment)
-          const white = add(sc.add.rectangle(W / 2, H / 2, W, H, 0xfff8ea).setBlendMode(ADD).setAlpha(boss ? 0.2 : 0.42));
-          sc.tweens.add({ targets: white, alpha: 0, duration: 200, ease: 'Quad.Out' });
+          // (not in a boss fight: no flash over the boss's targets)
+          if (!boss) {
+            const white = add(sc.add.rectangle(W / 2, H / 2, W, H, 0xfff8ea).setBlendMode(ADD).setAlpha(0.42));
+            sc.tweens.add({ targets: white, alpha: 0, duration: 200, ease: 'Quad.Out' });
+          }
           const hot = add(sc.add.image(bx, fy, 'glow').setTint(0xfff6e0).setBlendMode(ADD).setAlpha(0.8));
           hot.setScale(5 * k * wx, 0.5 * k);
           sc.tweens.add({ targets: hot, alpha: 0, duration: 300, ease: 'Quad.Out' });
@@ -1316,8 +1319,11 @@ export class LegendMoments {
       case 'eye': {
         // Sixth Sense: the alley's night closing in round the screen, rain slanting through it, a cat's eye opening
         // round the banner, two feet below it flaring red as its sense finds them, the eye narrowing on them, shut
-        const night = add(sc.add.image(W / 2, H / 2, 'vignette').setDisplaySize(W, H).setTint(0x101828).setAlpha(0));
-        sc.tweens.add({ targets: night, alpha: boss ? 0.5 : 0.9, duration: 220, yoyo: true, hold: 900 });
+        // (not in a boss fight: no dim over the boss's targets)
+        if (!boss) {
+          const night = add(sc.add.image(W / 2, H / 2, 'vignette').setDisplaySize(W, H).setTint(0x101828).setAlpha(0));
+          sc.tweens.add({ targets: night, alpha: 0.9, duration: 220, yoyo: true, hold: 900 });
+        }
         for (let i = 0; i < 18; i++) {
           const x = bx + ((i - 8.5) * 84 + ((i * 37) % 50)) * k * wx;
           const y0 = top - 40 - ((i * 53) % 120) * k;
