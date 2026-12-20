@@ -88,19 +88,27 @@ function jumpAt(a: HTMLCanvasElement, b: HTMLCanvasElement): number {
   return jumpMap(a, b).n;
 }
 
-/** jumpAt's pixels, and a picture of them: the loop's start dimmed, the pixels that jump in red. */
-function jumpMap(a: HTMLCanvasElement, b: HTMLCanvasElement): { n: number; map: HTMLCanvasElement } {
+/** A frame's pixels on the audit's copy, 280 px wide. */
+function auditPx(c: HTMLCanvasElement): Uint8ClampedArray {
+  const w = 280;
+  const h = Math.round((c.height / c.width) * w);
+  const s = document.createElement('canvas');
+  s.width = w;
+  s.height = h;
+  const x = s.getContext('2d')!;
+  x.drawImage(c, 0, 0, w, h);
+  return x.getImageData(0, 0, w, h).data;
+}
+
+/** jumpAt's pixels, and a picture of them: the loop's start dimmed, the pixels that jump in red. `ref`: two frames the
+ *  same time apart just beside the pair: a pixel jumps only if it changes by 24 more across the pair than across them
+ *  (so a fast edge, a spinning blade's rim, that moves as much either side isn't counted, and a jump still is). */
+function jumpMap(a: HTMLCanvasElement, b: HTMLCanvasElement, ref?: [HTMLCanvasElement, HTMLCanvasElement]): { n: number; map: HTMLCanvasElement } {
   const w = 280;
   const h = Math.round((a.height / a.width) * w);
-  const px = (c: HTMLCanvasElement) => {
-    const s = document.createElement('canvas');
-    s.width = w;
-    s.height = h;
-    const x = s.getContext('2d')!;
-    x.drawImage(c, 0, 0, w, h);
-    return x.getImageData(0, 0, w, h).data;
-  };
-  const [A, B] = [a, b].map(px);
+  const [A, B] = [a, b].map(auditPx);
+  const [RA, RB] = ref ? ref.map(auditPx) : [null, null];
+  const dAt = (P: Uint8ClampedArray, Q: Uint8ClampedArray, i: number) => Math.max(Math.abs(P[i] - Q[i]), Math.abs(P[i + 1] - Q[i + 1]), Math.abs(P[i + 2] - Q[i + 2]));
   let n = 0;
   const map = document.createElement('canvas');
   map.width = w;
@@ -108,7 +116,7 @@ function jumpMap(a: HTMLCanvasElement, b: HTMLCanvasElement): { n: number; map: 
   const mx = map.getContext('2d')!;
   const img = mx.createImageData(w, h);
   for (let i = 0; i < A.length; i += 4) {
-    const hit = Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])) > 24;
+    const hit = dAt(A, B, i) > 24 + (RA && RB ? dAt(RA, RB, i) : 0);
     if (hit) n++;
     img.data[i] = hit ? 255 : B[i] * 0.35;
     img.data[i + 1] = hit ? 30 : B[i + 1] * 0.35;
@@ -117,6 +125,16 @@ function jumpMap(a: HTMLCanvasElement, b: HTMLCanvasElement): { n: number; map: 
   }
   mx.putImageData(img, 0, 0);
   return { n, map };
+}
+
+/** The loop point's jump from four frames half a millisecond apart, `f` = [L − 2ε, L − ε, L, L + ε]: the pixels that jump
+ *  across the loop point (against the half millisecond before), or across the half millisecond after it (against the
+ *  one across it: a thing that vanishes a hair after the loop point, where a boundary's rounding puts it), whichever is
+ *  more, and its map. */
+function wrapJump(f: HTMLCanvasElement[]): { n: number; map: HTMLCanvasElement } {
+  const across = jumpMap(f[1], f[2], [f[0], f[1]]);
+  const after = jumpMap(f[2], f[3], [f[1], f[2]]);
+  return after.n > across.n ? after : across;
 }
 
 /** The most a tile changes between two frames. */
@@ -243,8 +261,9 @@ async function rowsSheet(only?: string[]): Promise<HTMLCanvasElement> {
   return out;
 }
 
-/** How a moving card's loop wraps (the loop audit): `jump`, the change across its loop point (jumpAt: the pixels that
- *  change sharply in the half millisecond across it; a bat or a sway that jumps shows, however small), and `period`, the most a tile differs between the same moment a whole loop apart (a motion that doesn't come round
+/** How a moving card's loop wraps (the loop audit): `jump`, the change across its loop point (wrapJump: the pixels that
+ *  change sharply in the half millisecond across it, or the one after it, more than in the half millisecond beside it;
+ *  a bat or a sway that jumps shows, however small, and a fast edge's motion doesn't), and `period`, the most a tile differs between the same moment a whole loop apart (a motion that doesn't come round
  *  a whole number of times a loop, a loopRate multiplied by TAU again or a 0..1 phase that isn't whole cycles, shows
  *  here even when it never jumps). Particles from crand differ a little between loops, so neither is always 0. */
 export const loopFlags = (jump: number, period: number): string[] => [...(jump > JUMP_FLAG ? ['a jump at the loop point'] : []), ...(period > PERIOD_FLAG ? ['not the same a loop later'] : [])];
@@ -306,9 +325,11 @@ async function loopsSheet(only?: string[]): Promise<{ sheet: HTMLCanvasElement; 
     const L = cartLoop(art);
     if (L) {
       const mid = midOf(L);
-      const ts = [mid - DT, mid, L - DT, L - EPS, L, mid + L];
-      const f = cartFrames(art, ts, { dt: DT });
-      const { n: jump, map } = jumpMap(f[3], f[4]);
+      const ts = [mid - DT, mid, L - DT, L - 2 * EPS, L - EPS, L, L + EPS, mid + L];
+      const fs = cartFrames(art, ts, { dt: DT });
+      const { n: jump, map } = wrapJump(fs.slice(3, 7));
+      // (mid − DT, mid, L − DT, L − ε, L, mid + L)
+      const f = [fs[0], fs[1], fs[2], fs[4], fs[5], fs[7]];
       const period = tileMax(f[1], f[5]);
       const flags = loopFlags(jump, period);
       lines.push(`${cid.padEnd(16)} loop ${L.toFixed(2)} s: jump ${jump} px, a loop later ${period.toFixed(1)} (mid-loop Δ ${delta(f[0], f[1]).toFixed(2)})${flags.length ? `  ← ${flags.join(', ')}` : ''}`);
@@ -405,7 +426,7 @@ async function run(): Promise<Record<string, unknown>> {
     const times = sp ? Array.from({ length: N }, (_, i) => +(sp[0] + ((sp[1] - sp[0]) * i) / (N - 1)).toFixed(3)) : Array.from({ length: N }, (_, i) => (L * i) / N);
     const mid = midOf(L);
     // (in rising order: cartFrames steps the live code forward; the loop point's pair last)
-    const all = [...new Set([...times, mid - DT, mid, L - DT, L - EPS, L, mid + L])].sort((a, b) => a - b);
+    const all = [...new Set([...times, mid - DT, mid, L - DT, L - 2 * EPS, L - EPS, L, L + EPS, mid + L])].sort((a, b) => a - b);
     const shots = cartFrames(big, all, { dt: DT });
     const fs = cartFrameStats();
     const prep = going.filter((x) => x.what === 'prepare');
@@ -413,7 +434,7 @@ async function run(): Promise<Record<string, unknown>> {
     const at = (t: number) => shots[all.indexOf(t)];
     const wrap = delta(at(L - DT), at(L));
     const midD = delta(at(mid - DT), at(mid));
-    const jump = jumpAt(at(L - EPS), at(L));
+    const jump = wrapJump([L - 2 * EPS, L - EPS, L, L + EPS].map(at)).n;
     const period = tileMax(at(mid), at(mid + L));
     const flags = loopFlags(jump, period);
     loopLine = `loop ${L.toFixed(2)} s: across the loop point Δ ${wrap.toFixed(2)} (its jump ${jump} px; a loop later ${period.toFixed(1)}), mid-loop Δ ${midD.toFixed(2)}${flags.length ? `  ← ${flags.join(', ')}` : ''}`;
