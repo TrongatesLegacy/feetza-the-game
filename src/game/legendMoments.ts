@@ -18,9 +18,10 @@
 //   medallion at a time.
 // - Reduced motion: the banner and the medallion fade in and out where they rest (no drop, swing, shine, flourish
 //   or shake), the glow at half. Off under ?sim (the balance sim's page), and while a window is up or out of a wave.
-// - Cheap: each owned Legendary's banner and medallion are made once from its card's still (src/game/cardArt.ts), as
-//   the wave starts after the shop (an idle moment each), into a texture of their own; a moment is a few images and
-//   tweens. Until its art is ready a proc plays the light repeat without the medallion.
+// - Cheap: each owned Legendary's banner and medallion are made once a run from its card's still (src/game/cardArt.ts),
+//   as the wave starts after the shop (an idle moment each, 5-10 ms), into textures of their own (let go with the
+//   scene); a moment is a few images and tweens. Until its art is ready a proc plays the light repeat without the
+//   medallion.
 //
 // Adding a Legendary's moment: give it a MOMENTS entry (its size, how soon it comes back, its sound, its flourish,
 // its words), its colours in LEGEND_LOOK (src/game/legendary.ts), its sound built with scripts/real-sfx/build.py
@@ -132,6 +133,10 @@ export class LegendMoments {
     this.h = h;
     const sc = h.sc;
     if (!sc.textures.exists('lm_edge')) sc.textures.addCanvas('lm_edge', edgeGlow());
+    // (the banners and medallions are the run's: let them go with the scene, made again for the next run's toppings)
+    sc.events.once('shutdown', () => {
+      for (const k of sc.textures.getTextureKeys()) if (k.startsWith('lm_banner_') || k.startsWith('lm_medal_')) sc.textures.remove(k);
+    });
   }
 
   /** As a wave starts: every moment comes back fresh, and the owned Legendaries' banners are made (in idle time). */
