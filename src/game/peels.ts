@@ -657,10 +657,18 @@ export function abilityPeel(id?: string): PeelDef {
 }
 
 /** Swap the 'peel' texture for the peel's look (cheap when nothing changed). */
-export function applyPeelLook(scene: Phaser.Scene, d: PeelDef): PeelDef {
+export function applyPeelLook(scene: Phaser.Scene, d: PeelDef, redrawn?: () => void): PeelDef {
   if (d.id !== appliedPeel || !scene.textures.exists('peel')) {
     addCanvas(scene, 'peel', peelCanvas(d.id));
     appliedPeel = d.id;
+    // a place's or an act's peel drawn before its windows were in (they load with their scenes: boot waits for the
+    // equipped one's, a run's roulette can deal any): drawn again when they come, and `redrawn` told
+    if (!peelPlaces(d.id).every(placeWindowIn))
+      void placePeelReady(d.id).then(() => {
+        if (appliedPeel !== d.id || !scene.sys.isActive() || !peelPlaces(d.id).every(placeWindowIn)) return;
+        addCanvas(scene, 'peel', peelCanvas(d.id));
+        redrawn?.();
+      });
   }
   return d;
 }

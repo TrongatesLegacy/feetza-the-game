@@ -647,7 +647,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       heroSounds: (id) => audio.preload(this, heroSfx(id.startsWith('hero:'))),
       peelLook: (id) => {
         const def = PEEL_BY_ID[id];
-        const look = applyPeelLook(this, lookPeel(def));
+        const look = applyPeelLook(this, lookPeel(def), () => this.peel?.setTexture('peel'));
         setRunSmack(this, look.id);
         this.peelTrailColor = peelTrail(look);
         this.peelShiny = !!look.shiny;
@@ -861,7 +861,7 @@ export class GameScene extends Phaser.Scene implements Arena {
     // cursor peel
     // the equipped peel brings the ability; a worn look (if any) only changes how it looks
     const peelDef = abilityPeel(this.start.snapshot?.peel);
-    const look = applyPeelLook(this, lookPeel(peelDef));
+    const look = applyPeelLook(this, lookPeel(peelDef), () => this.peel?.setTexture('peel'));
     // smacks sound like the look on the cursor
     setRunSmack(this, look.id);
     this.events.once('shutdown', () => setRunSmack(null, null));
