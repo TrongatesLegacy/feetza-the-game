@@ -68,7 +68,7 @@ export const MOMENTS: Record<string, LegendMoment> = {
   // every 8 s (6.7 s): a full moment every other proc, the light repeat between
   apocalypse: { size: 'mid', again: 15, light: 4, sfx: 'sfx_legendmoment_apocalypse', vol: 0.8, lightVol: 0.4, flourish: 'meteors', call: 'INCOMING!' },
   // a quarter of smacks (about one a second): a full moment as the wave opens, then about every 45 s; light between
-  mjolnir: { size: 'small', again: 45, light: 6, sfx: 'sfx_legendmoment_mjolnir', vol: 0.7, lightVol: 0.28, flourish: 'bolt', call: 'WORTHY!' },
+  mjolnir: { size: 'small', again: 45, light: 6, sfx: 'sfx_legendmoment_mjolnir', vol: 0.85, lightVol: 0.42, flourish: 'bolt', call: 'WORTHY!' },
 };
 
 /** The sounds the moments play (loaded as a wave starts with one owned). */
