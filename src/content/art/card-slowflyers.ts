@@ -151,7 +151,7 @@ function corniceShadow(p: V3, at: V3 = ORIGIN): number {
   return s;
 }
 
-// ——— the vault's two transverse ribs: broad flat plaster bands springing from the cornice and arching over ———
+// ——— the vault's three transverse ribs: broad flat plaster bands springing from the cornice, arching over ———
 
 const RIBS_X = [-2.15, 1.62, 4.3];
 const RIB_HW = 0.3;
@@ -214,7 +214,9 @@ const COIN_D: V3 = nrm([EYE[0] + 0.6, EYE[1], EYE[2] - 1.2]);
 const COIN_U: V3 = nrm(crossV([0, 0, 1], COIN_D));
 const COIN_V: V3 = crossV(COIN_D, COIN_U);
 const COIN_R = 0.48;
-/** Where a balloon point lies on the coin's face: (u, v) in the coin's plane, and how far off its axis. */
+/** The emblem (slice and pepperoni) drawn at this fraction of its unit size on the coin's field. */
+const EMBLEM_K = 0.78;
+/** Where a balloon normal lies on the coin's face: (u, v) in the coin's plane, and the cosine to its axis. */
 function coinUV(n: V3): [number, number, number] {
   return [dot(n, COIN_U), dot(n, COIN_V), dot(n, COIN_D)];
 }
@@ -255,7 +257,6 @@ for (let i = 0; i < RIB_N; i++) {
   RIB_E.push(ex, ey, ez, ex * ex + ey * ey + ez * ez);
 }
 const RIB_R = 0.085;
-let ribS = 0;
 function ribbonD(p: V3): number {
   // a bound round the whole curl
   if (p[2] > KNOT_Z + 0.1) return p[2] - KNOT_Z;
@@ -265,6 +266,7 @@ function ribbonD(p: V3): number {
   const bb = len3(bx, by, bz * 0.6) - 0.72;
   if (bb > 0.1) return bb;
   let best = 1e9;
+  let ribS = 0;
   for (let i = 0; i < RIB_N; i++) {
     const a = RIB[i];
     const ex = RIB_E[i * 4];
@@ -283,6 +285,8 @@ function ribbonD(p: V3): number {
 
 // ——— the backdrop: the vault and the wall, one analytic ray test ———
 
+/** Each vault bay's own tone, left to right. */
+const BAY_K = [0.8, 1.0, 1.08, 0.94];
 /** The plaster's light in hard steps: deep plum shade, dusty rose, rose-orange, gold, pale gold at the contact. */
 const RAMP: [number, RGB][] = [
   [0, [40, 16, 40]],
@@ -350,7 +354,6 @@ function backPx(x: number, y: number, o: Float32Array): void {
   const c = plaster(p, n, ribShadow(p), 1.25);
   put(o, mul3(c, BAY_K[bay]));
 }
-const BAY_K = [0.8, 1.0, 1.08, 0.94];
 /** How lit a vault point is past the ribs: the ray to the balloon's middle runs inside the ribs' band (VR − 0.16 to
  *  VR from the axis) only near its start; it's in shadow if the ray's x crosses a rib there. Hard-edged. */
 function ribShadow(p: V3): number {
@@ -393,7 +396,9 @@ function shadeCornice(p: V3, n: V3): RGB {
   const tl = nrm([LOW[0] - p[0], LOW[1] - p[1], LOW[2] - p[2]]);
   const face = dot(n, tl);
   const near = 1 / (1 + 0.12 * (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]));
-  if (face > 0.32 && shL > 0.4) c = add3(c, [460, 310, 120], 0.95 * near * smooth(0.32, 0.38, face) * smooth(0.4, 0.6, shL));
+  if (face > 0.32 && shL > 0.4) {
+    c = add3(c, [460, 310, 120], 0.95 * near * smooth(0.32, 0.38, face) * smooth(0.4, 0.6, shL));
+  }
   return c;
 }
 /** A rib: the vault's plaster a shade paler, its sides turned to the balloon taking hard gold rims. */
@@ -414,9 +419,7 @@ function shadeRose(p: V3, n: V3, d: V3): RGB {
   return c;
 }
 
-/** The balloon's glow at a normal: near-white in a band at its crown (where it presses on the plaster, up and to the
- *  left as we see it), then gold, orange and amber in hard bands to deep amber-brown on its lower right and at the knot,
- *  a dark core band at the turn, a warm bounce off the lit cornice on its lower edge. */
+// the camera's view axes at the balloon, to place its crown as we see it
 const V_C = CAM.ray(300, 128);
 const V_UP = nrm([CAM.ray(300, 118)[0] - V_C[0], CAM.ray(300, 118)[1] - V_C[1], CAM.ray(300, 118)[2] - V_C[2]]);
 const V_RT = nrm([CAM.ray(310, 128)[0] - V_C[0], CAM.ray(310, 128)[1] - V_C[1], CAM.ray(310, 128)[2] - V_C[2]]);
@@ -426,6 +429,9 @@ const CROWN: V3 = nrm([
   V_UP[1] - 0.55 * V_RT[1] - 0.25 * V_C[1],
   V_UP[2] - 0.55 * V_RT[2] - 0.25 * V_C[2],
 ]);
+/** The balloon's glow at a normal: near-white in a band at its crown (where it presses on the plaster, up and to
+ *  the left as we see it), then gold, orange and amber in hard bands to deep amber-brown on its lower right and at
+ *  the knot, a dark core band at the turn, a warm bounce off the lit cornice on its lower edge. */
 function glow(n: V3, d: V3): RGB {
   const h = 0.5 + 0.5 * dot(n, CROWN);
   let c: RGB;
@@ -440,7 +446,9 @@ function glow(n: V3, d: V3): RGB {
   // the limb a step deeper (the latex turning away)
   c = mul3(c, 0.62 + 0.38 * smooth(0.1, 0.3, facing));
   // the bounce: the lit cornice below thrown back up onto its lower edge, a hard warm rim
-  if (n[2] < -0.15 && facing < 0.42) c = add3(c, [220, 110, 40], smooth(-0.15, -0.35, n[2]) * smooth(0.42, 0.34, facing));
+  if (n[2] < -0.15 && facing < 0.42) {
+    c = add3(c, [220, 110, 40], smooth(-0.15, -0.35, n[2]) * smooth(0.42, 0.34, facing));
+  }
   return c;
 }
 /** The one hard stretched highlight: the café's light mirrored as a long curved streak on the upper left. */
@@ -476,9 +484,9 @@ function shadeBalloon(p: V3, d: V3): { id: number; c: RGB } {
         c = add3(c, [180, 120, 40], 0.4 * Math.max(0, up));
       } else {
         c = mul3(c, 0.72);
-        const sd = sliceD(u / 0.78, v / 0.78);
+        const sd = sliceD(u / EMBLEM_K, v / EMBLEM_K);
         let pep = 1;
-        for (const [pu, pv] of PEPS) pep = Math.min(pep, len2(u / 0.78 - pu, v / 0.78 - pv) - 0.05);
+        for (const [pu, pv] of PEPS) pep = Math.min(pep, len2(u / EMBLEM_K - pu, v / EMBLEM_K - pv) - 0.05);
         if (sd < 0) {
           id = ID_SLICE;
           c = mul3(c, 1.5);
