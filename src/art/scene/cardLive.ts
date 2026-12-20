@@ -276,8 +276,9 @@ export function spiralLive(o: SpiralOpts): LiveFx {
 
 /** A burst of sparks on demand: what sparkBursts returns. */
 export interface SparkBursts extends LiveFx {
-  /** Throw n sparks from (x, y), within `spread` radians either side of `dir` (default: all round). */
-  fire(x: number, y: number, n: number, dir?: number, spread?: number): void;
+  /** Throw n sparks from (x, y), within `spread` radians either side of `dir` (default: all round). `rand`: their
+   *  randomness (crand by default; a generator seeded the same each loop throws the same sparks every loop). */
+  fire(x: number, y: number, n: number, dir?: number, spread?: number, rand?: () => number): void;
 }
 
 /** A burst of sparks on demand (a strike, a smack): `fire` throws n out from a point, they fall and fade. The caller
@@ -285,11 +286,11 @@ export interface SparkBursts extends LiveFx {
 export function sparkBursts(o: { col?: string; gravity?: number; size?: number } = {}): SparkBursts {
   let ps: { x: number; y: number; vx: number; vy: number; life: number }[] = [];
   return {
-    fire(x, y, n, dir = 0, spread = Math.PI) {
+    fire(x, y, n, dir = 0, spread = Math.PI, rand = crand) {
       for (let i = 0; i < n; i++) {
-        const a = dir + (crand() - 0.5) * 2 * spread;
-        const s = 50 + crand() * 100;
-        ps.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + crand() * 0.4 });
+        const a = dir + (rand() - 0.5) * 2 * spread;
+        const s = 50 + rand() * 100;
+        ps.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + rand() * 0.4 });
       }
     },
     update(dt) {

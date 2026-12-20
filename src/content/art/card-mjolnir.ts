@@ -351,17 +351,18 @@ registerCardScene(MJOLNIR_CARD, (k) => {
     update(dt, t) {
       fx.update(dt, k.calm);
       place(t);
-      // sparks thrown off the peel at the strike (once a loop)
+      // sparks thrown off the peel at the strike (once a loop; the same sparks every loop, so it repeats exactly)
       const loopN = Math.floor(t / LOOP);
       if (!k.calm && u > T.strike && fired !== loopN) {
         fired = loopN;
-        sparks.fire(HIT[0], HIT[1], 26);
+        sparks.fire(HIT[0], HIT[1], 26, 0, Math.PI, rng(4417));
       }
     },
     draw(ctx, t) {
       if (k.calm) return;
-      // (the flicker's frames counted from the loop's start, so its crackle and bolts are the same every loop)
-      const frame = Math.floor((((t % LOOP) + LOOP) % LOOP) * 24);
+      // (the flicker's frames counted from the loop's start, so its crackle and bolts are the same every loop; each
+      // centred on its moment and counted round the loop's 168, so the loop point falls mid-frame on frame 0)
+      const frame = Math.floor((((t % LOOP) + LOOP) % LOOP) * 24 + 0.5) % (LOOP * 24);
       // the storm's flash over everything at the strike, and now and then far off
       const flash = Math.exp(-(((u - T.strike) / 0.012) ** 2)) + 0.35 * Math.exp(-(((u - 0.86) / 0.01) ** 2)) + 0.25 * Math.exp(-(((u - 0.2) / 0.008) ** 2));
       if (flash > 0.01) {
