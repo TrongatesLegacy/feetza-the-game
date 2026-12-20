@@ -523,7 +523,8 @@ function drone(ctx: Ctx, P: Parts, t: number): void {
     const lx = Math.cos(a) * DRONE.w * 0.42;
     const ly = Math.sin(a) * 13;
     if (ly < -4) continue;
-    const on = ((t * 4 + i / 10) % 1) < 0.35;
+    // (4 runs round a second, 28 a loop; a little on from the loop point, so no light turns on or off just there)
+    const on = ((t * 4 + i / 10 + 0.17) % 1) < 0.35;
     glowFast(ctx, lx, ly, on ? 7 : 3, i % 2 ? '#ff4a5a' : '#4af0d8', on ? 0.9 : 0.35);
   }
   ctx.restore();
