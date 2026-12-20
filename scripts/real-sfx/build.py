@@ -3860,7 +3860,7 @@ def momentheadchef():
 # --- The Last Slice: the mission bell striking twelve, the draw (a whip crack) and a ricochet down the street ---
 def momentlastslice():
     return layer([
-        L(569356, 0.00, 1.40, 0.00, 0.0, -3, fin=0.005, fout=0.6),                          # the bell
+        L(569356, 0.00, 1.40, 0.00, 0.0, -3, fin=0.012, fout=0.6),                          # the bell
         L(615761, 0.00, 0.60, 0.85, 0.0, 0, fin=0.002, fout=0.25),                          # the draw
         L(96632, 0.00, 0.90, 1.00, 0.0, -8, fin=0.002, fout=0.4),                           # the ricochet
     ])
@@ -3869,7 +3869,7 @@ def momentlastslice():
 # --- Pizza Party: the bouncy castle's floor boinging, a party horn and the party cheering ---
 def momentpizzaparty():
     return layer([
-        L(882277, 0.00, 0.55, 0.00, 0.0, -1, fin=0.002, fout=0.15),                         # the floor boinging
+        L(882277, 0.00, 0.55, 0.00, 0.0, -1, fin=0.010, fout=0.15),                         # the floor boinging
         L(713664, 0.00, 0.90, 0.30, 0.0, -4, fin=0.01, fout=0.3),                           # the party horn
         L(563845, 0.10, 1.10, 0.40, 0.0, -16, fin=0.1, fout=0.5),                           # the cheer
     ])
@@ -4326,7 +4326,7 @@ RECIPES = {
     # mid ones as Pizzapocalypse, the frequent ones as Thunder Peel)
     'momentangel': ('sfx_legendmoment_angel', momentangel, 2.00, -11.5, 0.6, 0.70),
     'momentlastslice': ('sfx_legendmoment_lastslice', momentlastslice, 1.90, -10.6, 0.5),
-    'momentsecondoven': ('sfx_legendmoment_secondoven', momentsecondoven, 1.80, -10.8, 0.5),
+    'momentsecondoven': ('sfx_legendmoment_secondoven', momentsecondoven, 1.80, -12.4, 0.5, 0.75),
     'momentcoldfeet': ('sfx_legendmoment_coldfeet', momentcoldfeet, 1.30, -11.8, 0.35),
     'momentpizzaparty': ('sfx_legendmoment_pizzaparty', momentpizzaparty, 1.50, -11.8, 0.4),
     'momentrainbowroad': ('sfx_legendmoment_rainbowroad', momentrainbowroad, 1.70, -13.0, 0.45),
