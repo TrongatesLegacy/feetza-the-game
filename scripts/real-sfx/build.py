@@ -96,7 +96,12 @@ Colossus remade):
   node scripts/sfx-fetch/freesound.mjs get 19487 271370 321654 323086 377303 683179 879263 879264 880769 881272 \\
        --out SRC_DIR
 
-(271370 and 683179 were fetched for earlier sets too). Some recipes in
+(271370 and 683179 were fetched for earlier sets too), and for batch 10's second set (the other eight proc Legendaries):
+
+  node scripts/sfx-fetch/freesound.mjs get 49240 82116 186926 244926 244976 262634 326304 379463 381822 412750 442964 \\
+       457528 459884 539968 683102 719865 774252 819722 861721 877689 877695 880760 880771 881280 --out SRC_DIR
+
+(244926, 244976, 326304, 412750, 459884 and 774252 were fetched for earlier sets too). Some recipes in
 every batch keep a layer of the synthesized file they replace, read from git at OLD_REV, so they need the repo's
 history (a shallow clone won't do).
 
@@ -3739,6 +3744,82 @@ def momentmjolnir():
     ])
 
 
+# --- Singularity: the hourglass's clock ticking, time stopping (a tape slowing to a halt over a frozen swell), and
+# the whole hanging shell of sand dropping at once ---
+def momentsingularity():
+    return layer([
+        L(412750, 0.45, 1.00, 0.00, -2.0, -2, fin=0.004, fout=0.2),                         # the clock ticking
+        L(49240, 0.00, 0.70, 0.30, -3.0, -11, fin=0.02, fout=0.12),                          # time stopping
+        L(381822, 0.05, 1.10, 0.28, 0.0, -15, fin=0.15, fout=0.4, fx='lowpass=f=5000'),      # time held
+        L(326304, 0.95, 1.10, 1.02, 0.0, 2, fin=0.01, fout=0.6),                            # the sand drops
+    ])
+
+
+# --- Black Hole: a deep pull rumbling in under a black hole's inhale, and the gulp as the toughest go in ---
+def momentblackhole():
+    return layer([
+        L(539968, 0.00, 2.00, 0.00, -5.0, 3, fin=0.3, fout=0.6, fx='lowpass=f=700'),       # the deep pull
+        L(877689, 0.00, 1.60, 0.00, 0.0, -2, fin=0.05, fout=0.4),                           # the inhale
+        L(877695, 0.00, 1.30, 0.85, -2.0, -3, fin=0.01, fout=0.5),                          # the gulp
+    ])
+
+
+# --- Bolt from the Blue: a pinprick of a sizzle high in a clear sky, the strike out of nowhere, and the mirror lake
+# answering it (a deep plunk and its double) ---
+def momentzeus():
+    return layer([
+        L(881280, 0.55, 0.42, 0.00, 7.0, 2, fin=0.15, fout=0.03, fx='highpass=f=2500'),  # the pinprick in the blue
+        L(861721, 0.20, 1.10, 0.36, 0.0, 0, fin=0.003, fout=0.5),                           # the strike
+        L(683102, 0.05, 0.60, 0.40, -7.0, -6, fin=0.002, fout=0.3),                         # the lake
+        L(683102, 0.05, 0.60, 0.47, -10.0, -9, fin=0.002, fout=0.3, fx='lowpass=f=2500'),   # its reflection
+    ])
+
+
+# --- Frost Giant: the mountain waking (a deep groan of ice), its breath (a cold gust) and the frost crawling up
+# every foot (a frosty swell and a scatter of glassy shards) ---
+def momentfrostgiant():
+    return layer([
+        L(819722, 0.00, 0.90, 0.00, -5.0, -8, fin=0.02, fout=0.3),                          # the mountain wakes
+        L(379463, 0.10, 1.30, 0.25, -3.0, -3, fin=0.1, fout=0.5, fx='lowpass=f=3500'),      # its breath
+        L(880760, 0.05, 1.50, 0.45, 0.0, 1, fin=0.05, fout=0.5),                           # the frost
+    ])
+
+
+# --- Phoenix Oven: the ash catching (a whoosh of fire up), its wings opening and its cry: short (it goes off often) ---
+def momentphoenix():
+    return layer([
+        L(244926, 0.15, 0.80, 0.00, 2.0, -2, fin=0.05, fout=0.3),                           # the fire catching
+        L(244976, 0.00, 0.35, 0.18, 0.0, -4, fin=0.004, fout=0.1),                          # its wings opening
+        L(774252, 0.00, 0.75, 0.20, 2.0, -3, fin=0.01, fout=0.2, fx='highpass=f=600'),      # its cry
+    ])
+
+
+# --- Dragon's Breath: a dragon's roar as it swoops in and the long jet of its fire ---
+def momentdragon():
+    return layer([
+        L(442964, 0.60, 1.00, 0.00, -2.0, 0, fin=0.05, fout=0.3),                           # its roar
+        L(459884, 0.00, 1.20, 0.40, 0.0, -2, fin=0.02, fout=0.4),                           # its breath
+    ])
+
+
+# --- Supernova: the puffball's soft burst, the ring of spores racing out and the gold cloud sparkling: short ---
+def momentsupernova():
+    return layer([
+        L(82116, 0.00, 0.30, 0.00, -10.0, -2, fin=0.002, fout=0.1, fx='lowpass=f=2500'),    # the puffball bursts
+        L(186926, 0.00, 0.70, 0.02, -3.0, -4, fin=0.004, fout=0.3),                         # the ring racing out
+        L(880771, 0.05, 0.90, 0.08, 0.0, -8, fin=0.01, fout=0.4, fx='highpass=f=1500'),     # the cloud sparkling
+    ])
+
+
+# --- Doomsday Crust: the snowfield cracking, the whole slab letting go and the wall of powder burying the feet ---
+def momentdoomsday():
+    return layer([
+        L(262634, 1.35, 0.30, 0.00, -6.0, 10, fin=0.002, fout=0.12),                         # the crack
+        L(719865, 0.90, 1.40, 0.15, -2.0, -4, fin=0.1, fout=0.5, fx='lowpass=f=400'),       # the slab letting go
+        L(457528, 0.90, 1.30, 0.20, 0.0, 0, fin=0.05, fout=0.4),                            # the powder
+    ])
+
+
 AMB = {'jotunheim': ('ambience_jotunheim', lambda: wrap(jotunheim())), 'bifrost': ('ambience_bifrost', bifrost),
        'firstpizzeria': ('ambience_firstpizzeria', lambda: wrap(firstpizzeria()), dict(limit=0.62)),
        'hotgates': ('ambience_hotgates', lambda: wrap(hotgatesloop())),
@@ -4146,6 +4227,16 @@ RECIPES = {
     'momenteclipse': ('sfx_legendmoment_eclipse', momenteclipse, 2.20, -10.4, 0.6),
     'momentapocalypse': ('sfx_legendmoment_apocalypse', momentapocalypse, 1.50, -10.8, 0.4),
     'momentmjolnir': ('sfx_legendmoment_mjolnir', momentmjolnir, 0.85, -12.8, 0.3, 0.70, LIGHT),
+    # (and the other eight: the rare, big ones as loud as Total Eclipse; the mid ones as Pizzapocalypse; the frequent
+    # ones as Thunder Peel)
+    'momentsingularity': ('sfx_legendmoment_singularity', momentsingularity, 2.20, -12.6, 0.6),
+    'momentblackhole': ('sfx_legendmoment_blackhole', momentblackhole, 2.20, -10.5, 0.6),
+    'momentfrostgiant': ('sfx_legendmoment_frostgiant', momentfrostgiant, 1.70, -12.4, 0.5),
+    'momentdoomsday': ('sfx_legendmoment_doomsday', momentdoomsday, 1.70, -10.8, 0.5),
+    'momentdragon': ('sfx_legendmoment_dragon', momentdragon, 1.60, -11.8, 0.4),
+    'momentzeus': ('sfx_legendmoment_zeus', momentzeus, 1.20, -12.0, 0.4, 0.70, LIGHT),
+    'momentphoenix': ('sfx_legendmoment_phoenix', momentphoenix, 1.00, -12.0, 0.3),
+    'momentsupernova': ('sfx_legendmoment_supernova', momentsupernova, 1.00, -12.8, 0.35, 0.70, LIGHT),
 }
 
 # the one-shots the game loops (batch 7): name -> (file, render, loop length s, 50 ms RMS peak dB); see loop_master()
