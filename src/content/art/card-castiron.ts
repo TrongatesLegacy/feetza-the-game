@@ -7,11 +7,11 @@
 // only a thin cherry rim. Its light lands as it would: a hard white-gold hot spot mirrored in the peel's seasoned
 // black face (one hot band and a faint rainbow at its edge), the blade's rim and the dent; the cannon's barrel, its
 // carriage and wheel; the dressed blocks of the wall, the vault and the flagstones close round it, with the peel's
-// and the cannon's shadows thrown away from it. The counter-colour is the casemate's cool grey-blue night.
+// and the cannon barrel's shadows thrown away from it. The counter-colour is the casemate's cool grey-blue night.
 //
 // Far to near, per pixel in one 3D scene: the casemate (its back wall of big dressed blocks under an impost course,
 // the barrel vault running across over it, the flagstone floor) in one analytic ray test, lit by the ball (with the
-// peel's and the cannon's shadows), a faint cold fill and a moonlight that catches only the blocks' pitched edges;
+// peel's and the barrel's shadows), a faint cold fill and a moonlight that catches only the blocks' pitched edges;
 // traced pixel by pixel with march.ts and inked: the cannon (barrel, carriage, wheel), the peel (blade, neck, handle)
 // and the ball.
 //
@@ -93,11 +93,11 @@ const FILL_D: V3 = nrm([-0.5, -0.3, 0.8]);
 const FILL_COL: RGB = [25, 33, 58];
 /** How strongly the ball lights the stone. */
 const STONE_GAIN = 3.2;
-/** A material lit by the ball and the night's fill. */
 /** And the moon's cold through the embrasures behind us (upper right): it catches only the faces turned hard to it,
  *  the blocks' pitched edges, so the stone in the peel's shadow keeps its shapes. */
 const MOON_D: V3 = nrm([0.75, -0.35, 0.55]);
 const MOON_COL: RGB = [84, 112, 170];
+/** A material lit by the ball, the night's fill and the moon. */
 function lit(alb: RGB, w: RGB, n: V3, amb = 1): RGB {
   const f = (0.35 + 0.65 * Math.max(0, dot(n, FILL_D))) * amb;
   const m = Math.max(0, dot(n, MOON_D) - 0.35) ** 1.5 * amb;
@@ -108,7 +108,7 @@ function lit(alb: RGB, w: RGB, n: V3, amb = 1): RGB {
   ];
 }
 
-// ——— shadows: the blade (a plane, its rounded box) and the cannon's barrel (a capsule) between p and the ball ———
+// ——— shadows: the blade (a plane, its outline) and the cannon's barrel (a tapered segment) between p and the ball ———
 
 const CAN_Y = 0.75;
 const CAN_Z = -0.42;
@@ -210,7 +210,8 @@ function backPx(x: number, y: number, o: Float32Array): void {
     }
   }
   const p: V3 = [EYE[0] + d[0] * t, EYE[1] + d[1] * t, EYE[2] + d[2] * t];
-  put(o, kind === 0 ? backWall(p) : kind === 1 ? floor(p) : vault(p));
+  // (a ray that meets none of them can't happen at this camera; if it did, it gets the dark)
+  put(o, kind === 0 ? backWall(p) : kind === 1 ? floor(p) : kind === 2 ? vault(p) : [6, 8, 14]);
 }
 
 /** A dressed block's colour and its face's normal: cool grey-brown, each block its own tone, its face a little
@@ -268,7 +269,7 @@ function backWall(p: V3): RGB {
     const top = iz < 0.05;
     const n: V3 = top ? nrm([0, -0.4, 1]) : [0, -1, 0];
     const alb: RGB = mul3([118, 108, 98], 0.8 + 0.3 * fbm(u * 4, iz * 9, 2));
-    const b = { alb, n, joint: iz > 0.145 ? 0 : Math.min(0.2, Math.abs(((u + 0.6) % 2.1) - 1.05) * 8) };
+    const b = { alb, n, joint: iz > 0.145 ? 0 : Math.min(0.2, Math.abs(u + 0.6 - 2.1 * Math.floor((u + 0.6) / 2.1) - 1.05) * 8) };
     return stone(p, b, STONE_GAIN);
   }
   const ch = 0.86;
@@ -374,7 +375,7 @@ function shadeIron(p: V3, n: V3, d: V3, rough: number, edgeHot: number, stretch:
   const bb = ox * rv[0] + oy * rv[1] + oz * rv[2];
   if (bb < 0) {
     // how far the mirror ray passes from the ball's middle (in its radii); with `stretch`, the miss along that axis
-    // counts for a third, so the hot spot draws out into a band along it
+    // counts for 0.3 of itself, so the hot spot draws out into a band along it
     const mx = ox - rv[0] * bb;
     const my = oy - rv[1] * bb;
     const mz = oz - rv[2] * bb;
@@ -471,7 +472,8 @@ function barrelD(p: V3): number {
   rad += 0.06 * smooth(0.12, 0.06, Math.abs(x - CAN_X1 + 0.08));
   const body = Math.max(r - rad, x - CAN_X1, CAN_X0 - x);
   // the cascabel: a neck and a knob out of the breech's rounded back
-  const breech = len3(Math.max(0, x - CAN_X1) * 1.8, p[1] - CAN_Y, p[2] - CAN_Z) - 0.4;
+  // (the breech's round back only: cut off just inside the barrel's end)
+  const breech = Math.max(len3(Math.max(0, x - CAN_X1) * 1.8, p[1] - CAN_Y, p[2] - CAN_Z) - 0.4, CAN_X1 - 0.12 - x);
   const knob = len3(x - CAN_X1 - 0.38, p[1] - CAN_Y, p[2] - CAN_Z) - 0.11;
   const neck = Math.max(len2(p[1] - CAN_Y, p[2] - CAN_Z) - 0.06, Math.abs(x - CAN_X1 - 0.24) - 0.12);
   return Math.min(body, breech * 0.6, knob, neck);
