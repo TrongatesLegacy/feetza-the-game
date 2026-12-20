@@ -20,9 +20,9 @@
 // - Reduced motion: the banner and the medallion fade in and out where they rest (no drop, swing, shine, flourish
 //   or shake), the glow at half. Off under ?sim (the balance sim's page), and while a window is up or out of a wave.
 // - Cheap: each owned Legendary's banner and medallion are made once a run from its card's still (src/game/cardArt.ts),
-//   as the wave starts after the shop (an idle moment each, 5-10 ms), into textures of their own (let go with the
-//   scene); a moment is a few images and tweens. Until its art is ready a proc plays the light repeat without the
-//   medallion.
+//   as the wave starts after the shop, a step per idle moment (the banner drawn, its texture, the medallion: each a
+//   few ms), into textures of their own (let go with the scene); a moment is a few images and tweens. Until its
+//   banner is ready a proc plays the light repeat (without the medallion until that's ready too).
 //
 // Adding a Legendary's moment: give it a MOMENTS entry (its size, how soon it comes back, its sound, its flourish,
 // its words), its colours in LEGEND_LOOK (src/game/legendary.ts), its sound built with scripts/real-sfx/build.py
@@ -96,8 +96,9 @@ const MEDAL_BOSS_K = 0.85;
 
 /** Dev (F.legendMoments): moments off (to compare a wave's frame times with and without them), and what each banner
  *  took to make and each moment to start (ms). */
-export const momentDev = { off: false, log: [] as { id: string; what: 'made' | 'full' | 'light'; ms: number }[] };
-const logged = (id: string, what: 'made' | 'full' | 'light', t0: number) => {
+type Logged = 'banner' | 'upload' | 'medal' | 'full' | 'light';
+export const momentDev = { off: false, log: [] as { id: string; what: Logged; ms: number }[] };
+const logged = (id: string, what: Logged, t0: number) => {
   if (momentDev.log.length < 400) momentDev.log.push({ id, what, ms: +(performance.now() - t0).toFixed(2) }); // real-time: a dev budget
 };
 
@@ -148,7 +149,7 @@ export class LegendMoments {
   waveStart(owned: readonly string[]): void {
     this.lastFull.clear();
     this.lastLight.clear();
-    if (SIM) return;
+    if (SIM || momentDev.off) return;
     const ids = owned.filter((id) => MOMENTS[id]);
     if (ids.length) audio.preload(this.h.sc, ids.map((id) => MOMENTS[id].sfx));
     for (const id of ids) void this.prepare(id);
@@ -197,34 +198,38 @@ export class LegendMoments {
     return this.h.sc.textures.exists(bannerKey(id));
   }
 
-  /** Make its banner and medallion from its card's still (once a scene), in an idle moment. */
+  /** Make its banner and medallion from its card's still (once a scene), a step per idle moment: the banner drawn,
+   *  its texture made, the medallion (each a few ms; the GPU's copy of the card's still comes due in the first). */
   private prepare(id: string): Promise<void> {
     if (this.ready(id) || this.making.has(id) || !cardScene(id)) return Promise.resolve();
     this.making.add(id);
     const sc = this.h.sc;
-    return cardArt(id)
-      .then(
-        (art) =>
-          new Promise<void>((done) => {
-            const make = () => {
-              this.making.delete(id);
-              // (the scene may have gone, or made it meanwhile)
-              if (art && sc.sys?.textures && !this.ready(id)) {
-                const t0 = performance.now(); // real-time: a dev budget
-                const still = art.still();
-                const name = UPGRADE_BY_ID[id]?.name ?? id;
-                const look = legendLook(id);
-                sc.textures.addCanvas(medalKey(id), medallion(art.spec, still, look));
-                sc.textures.addCanvas(bannerKey(id), bannerArt(art.spec, still, name, (MOMENTS[id] ?? PLAIN).call, look));
-                logged(id, 'made', t0);
-              }
-              done();
-            };
-            if (typeof requestIdleCallback === 'function') requestIdleCallback(make, { timeout: 600 });
-            else make();
-          }),
-      )
-      .catch(() => void this.making.delete(id));
+    const idle = () => new Promise<void>((r) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 600 }) : r()));
+    // (the scene may have gone meanwhile)
+    const gone = () => !sc.sys?.textures;
+    return (async () => {
+      const art = await cardArt(id);
+      if (!art) return;
+      await idle();
+      if (gone() || this.ready(id)) return;
+      let t0 = performance.now(); // real-time: a dev budget
+      const still = art.still();
+      const look = legendLook(id);
+      const banner = bannerArt(art.spec, still, UPGRADE_BY_ID[id]?.name ?? id, (MOMENTS[id] ?? PLAIN).call, look);
+      logged(id, 'banner', t0);
+      await idle();
+      if (gone() || this.ready(id)) return;
+      t0 = performance.now(); // real-time: a dev budget
+      sc.textures.addCanvas(bannerKey(id), banner);
+      logged(id, 'upload', t0);
+      await idle();
+      if (gone() || sc.textures.exists(medalKey(id))) return;
+      t0 = performance.now(); // real-time: a dev budget
+      sc.textures.addCanvas(medalKey(id), medallion(art.spec, art.still(), look));
+      logged(id, 'medal', t0);
+    })()
+      .catch(() => {})
+      .finally(() => this.making.delete(id));
   }
 
   private endBanner(): void {
