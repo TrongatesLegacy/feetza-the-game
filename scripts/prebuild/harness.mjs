@@ -97,6 +97,9 @@ export async function startChrome({ chrome = findChrome(), port, size = '1600,90
       '--disable-renderer-backgrounding',
       '--disable-backgrounding-occluded-windows',
       `--window-size=${size}`,
+      // (a CI runner has no GPU, and newer Chrome no longer falls back to software WebGL by itself: without this the
+      // prebuild page can't create its WebGL context; never set locally, so local paints are unchanged)
+      ...(process.env.CI ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] : []),
       'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
