@@ -142,7 +142,8 @@ export function installDevTools(game: Phaser.Game): void {
       if (up()) return props();
       for (let i = 0; i < 400 && !document.querySelector('.splash-hint') && !up(); i++) await sleep(150);
       if (up()) return props();
-      document.querySelector('.screen')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      // (the splash's own screen: the loading screen may still be fading out, and the first .screen is then that)
+      (document.querySelector('.splash-hint')?.closest('.screen') ?? document.querySelector('.screen'))?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
       await sleep(800);
       await props();
     },
