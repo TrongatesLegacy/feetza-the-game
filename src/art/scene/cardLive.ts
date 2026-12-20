@@ -1,3 +1,10 @@
+// An Epic's or a Legendary's live code (CardHooks.loop) must wrap without a jump: the frame at the loop's end is the frame
+// at its start, nothing teleports, vanishes, pops in or flashes on in one frame there, and it's the same a loop later.
+// The loop audit checks it (`npm run cardloop -- <id>`, `npm run cardloop -- sheet:loops --once`: either exits 1 on a
+// jump). The usual causes: a rate that isn't whole turns a loop (loopRate and loopTurns give one; never loopRate times
+// TAU again), a stepped count (Math.floor(t * n)) whose step falls on the loop point (start it a little on), a
+// random draw not seeded the same each loop, a beat at the loop point (move the clock: the wrap between beats).
+//
 // Small live effects for a scene's `top` layer (a topping card's live code: src/game/cardArt.ts CardHooks; any live
 // layer drawing on a 2D canvas): twinkles popping round something gilded, motes drifting in a beam, embers rising off
 // a fire, things falling and turning (coins, petals), motes drawn in to a point (a whirl's pull). Each is an object with update(dt) and draw(ctx, t) in the

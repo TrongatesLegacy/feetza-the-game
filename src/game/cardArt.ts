@@ -62,7 +62,8 @@ export interface CardHooks {
    *  task. Anything update or draw would make the first time it's needed belongs here. */
   prepare?(): Iterator<unknown>;
   /** The period (seconds) every moving part repeats over: a seamless loop, no jump, pop or reset anywhere in it (a
-   *  particle's life aside). Checked with cartFrames (dev): the frames either side of it match. */
+   *  particle's life aside). Checked with cartFrames (dev): the frames either side of it match; the loop audit
+   *  (`npm run cardloop -- <id>`, sheet:loops) fails a card that jumps there (src/art/scene/cardLive.ts: the causes). */
   loop?: number;
   /** Each frame (dt in seconds). */
   update(dt: number, t: number): void;
