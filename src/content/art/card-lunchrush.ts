@@ -58,8 +58,10 @@ const CB0: V3 = nrm([-F0[0] * Math.sin(LEAN), -F0[1] * Math.sin(LEAN), Math.cos(
 const CA0: V3 = CA_FLAT;
 /** It leans into the skid: its top tipped a little the way it goes. */
 const ROLL = (-10 * Math.PI) / 180;
-const CA: V3 = nrm([CA0[0] * Math.cos(ROLL) - CB0[0] * Math.sin(ROLL), CA0[1] * Math.cos(ROLL) - CB0[1] * Math.sin(ROLL), CA0[2] * Math.cos(ROLL) - CB0[2] * Math.sin(ROLL)]);
-const CB: V3 = nrm([CB0[0] * Math.cos(ROLL) + CA0[0] * Math.sin(ROLL), CB0[1] * Math.cos(ROLL) + CA0[1] * Math.sin(ROLL), CB0[2] * Math.cos(ROLL) + CA0[2] * Math.sin(ROLL)]);
+const RC = Math.cos(ROLL);
+const RS = Math.sin(ROLL);
+const CA: V3 = nrm([CA0[0] * RC - CB0[0] * RS, CA0[1] * RC - CB0[1] * RS, CA0[2] * RC - CB0[2] * RS]);
+const CB: V3 = nrm([CB0[0] * RC + CA0[0] * RS, CB0[1] * RC + CA0[1] * RS, CB0[2] * RC + CA0[2] * RS]);
 const CF: V3 = crossV(CA, CB);
 const CC: V3 = [0.2, 0, CR * CB[2] + 0.004];
 /** Where it bites the marble, and its hot sector (the angle round its face, from CA towards CB). */
@@ -96,7 +98,8 @@ function heatAt(u: number, v: number): number {
   const rim = Math.exp(-((da / 0.9) ** 2));
   // the whole coin hot from the friction: a base glow rising towards the bite, the sector hotter towards its rim
   const toward = (u * Math.cos(HOT_ANG) + v * Math.sin(HOT_ANG)) / CR;
-  return clamp(0.26 + 0.16 * toward + 0.08 * (1 - r) + rim * (0.12 + 0.28 * smooth(0.3, 0.84, r) + 0.6 * smooth(0.855, 0.875, r)), 0, 1);
+  const rimK = 0.12 + 0.28 * smooth(0.3, 0.84, r) + 0.6 * smooth(0.855, 0.875, r);
+  return clamp(0.26 + 0.16 * toward + 0.08 * (1 - r) + rim * rimK, 0, 1);
 }
 /** Heat to colour: dull hot gold, gold, yellow, white. */
 function heatCol(h: number): RGB {
@@ -154,7 +157,8 @@ const lit = (alb: RGB, w: number, fill: number): RGB => [
   alb[1] * (0.06 + fill * 0.35 + 2.6 * w * COIN_COL[1]),
   alb[2] * (0.07 + fill * 0.37 + 2.6 * w * COIN_COL[2]),
 ];
-/** The coin seen in a mirror ray from p along rv (the polish): its heat colour where the ray meets its face, or null. */
+/** The coin seen in a mirror ray from p along rv (the polish): its heat colour where the ray meets its face, or
+ *  null. */
 function coinInMirror(p: V3, rv: V3): RGB | null {
   const den = dot(rv, CF);
   if (Math.abs(den) < 1e-4) return null;
@@ -175,7 +179,8 @@ const NOSE_R = 0.1;
 const BS_Y = 1.85;
 
 /** Grey-green marble: a soft cloudy ground, a few big pale veins as bands and one or two dark green ones; (s, t) its
- *  own coordinates. Returns the albedo and how much of it is a pale vein (they catch the light harder). */
+ *  own coordinates. Returns the albedo; how much of it is a pale vein (they catch the light harder) it leaves in
+ *  veinK, which the caller reads straight after. */
 let veinK = 0;
 function marbleAlb(s: number, t: number): RGB {
   const f = fbm(s * 0.6, t * 0.6, 3);
@@ -298,7 +303,10 @@ function napkinsD(p: V3): number {
 function shadeSteel(p: V3, n: V3, d: V3): RGB {
   const rv = reflect(d, n);
   // the room: the marble's grey-green low, a darker band, the dark above
-  let c: RGB = rv[2] > 0.25 ? lerp3([22, 30, 32], [8, 12, 14], smooth(0.25, 0.7, rv[2])) : lerp3([54, 68, 66], [26, 34, 36], smooth(-0.6, 0.25, rv[2]));
+  let c: RGB =
+    rv[2] > 0.25
+      ? lerp3([22, 30, 32], [8, 12, 14], smooth(0.25, 0.7, rv[2]))
+      : lerp3([54, 68, 66], [26, 34, 36], smooth(-0.6, 0.25, rv[2]));
   // a hard bright band: the counter's lit pool mirrored across it
   if (rv[2] > -0.3 && rv[2] < -0.17) c = add3(c, [190, 176, 136], 0.75);
   // the coin in it: a hard band where the mirror ray points at it
@@ -417,7 +425,10 @@ function shadeCoin(p: V3, n: V3, d: V3, edge: boolean): RGB {
   if (!edge) {
     const gx = u + 0.5;
     const gy = v - 0.52;
-    const star = Math.max(0, 1 - len2(gx, gy) / 0.07) + Math.max(0, 1 - Math.abs(gx) / 0.012 - Math.abs(gy) / 0.2) + Math.max(0, 1 - Math.abs(gy) / 0.012 - Math.abs(gx) / 0.2);
+    const star =
+      Math.max(0, 1 - len2(gx, gy) / 0.07) +
+      Math.max(0, 1 - Math.abs(gx) / 0.012 - Math.abs(gy) / 0.2) +
+      Math.max(0, 1 - Math.abs(gy) / 0.012 - Math.abs(gx) / 0.2);
     c = add3(c, [700, 680, 620], clamp(star, 0, 1));
   }
   // its outer silhouette a little deeper
@@ -546,7 +557,11 @@ function crPt(P: Pt[], u: number): Pt {
 function curl(ctx: Ctx, path: Pt[], w: number): void {
   const N = path.length - 1;
   const hwAt = (t: number): number =>
-    0.8 + w * Math.sin(Math.PI * Math.min(1, t * 1.5 + 0.08)) ** 0.6 * (1 - t) ** 0.35 * (0.75 + 0.25 * Math.sin(t * 19));
+    0.8 +
+    w *
+      Math.sin(Math.PI * Math.min(1, t * 1.5 + 0.08)) ** 0.6 *
+      (1 - t) ** 0.35 *
+      (0.75 + 0.25 * Math.sin(t * 19));
   const side = (k: number): Pt[] =>
     path.map(([x, y], i) => {
       const a = path[Math.max(0, i - 1)];

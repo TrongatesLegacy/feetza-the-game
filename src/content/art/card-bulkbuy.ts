@@ -62,7 +62,11 @@ const GE: V3 = [0.62, -0.42, EZ];
 const RD: V3 = nrm([-1, 1.05, 0]);
 const RP: V3 = [-RD[1], RD[0], 0];
 const SPACE = 1.42;
-const EGGS: V3[] = [GE, [GE[0] + RD[0] * SPACE, GE[1] + RD[1] * SPACE, EZ], [GE[0] + RD[0] * SPACE * 2, GE[1] + RD[1] * SPACE * 2, EZ]];
+const EGGS: V3[] = [
+  GE,
+  [GE[0] + RD[0] * SPACE, GE[1] + RD[1] * SPACE, EZ],
+  [GE[0] + RD[0] * SPACE * 2, GE[1] + RD[1] * SPACE * 2, EZ],
+];
 
 /** An egg: an ellipsoid longer above its waist than below (its narrow end up). */
 function eggD(p: V3, c: V3): number {
@@ -151,8 +155,10 @@ const T_TILT = (-14 * Math.PI) / 180;
 const TC: V3 = [1.08, -1.56, 0.46];
 const TU0: V3 = [1, 0, 0];
 const TV0: V3 = [0, Math.sin(T_LEAN), Math.cos(T_LEAN)];
-const TU: V3 = nrm([TU0[0] * Math.cos(T_TILT) + TV0[0] * Math.sin(T_TILT), TV0[1] * Math.sin(T_TILT), TV0[2] * Math.sin(T_TILT)]);
-const TV: V3 = nrm([-TU0[0] * Math.sin(T_TILT) + TV0[0] * Math.cos(T_TILT), TV0[1] * Math.cos(T_TILT), TV0[2] * Math.cos(T_TILT)]);
+const TC_T = Math.cos(T_TILT);
+const TS_T = Math.sin(T_TILT);
+const TU: V3 = nrm([TU0[0] * TC_T + TV0[0] * TS_T, TV0[1] * TS_T, TV0[2] * TS_T]);
+const TV: V3 = nrm([-TU0[0] * TS_T + TV0[0] * TC_T, TV0[1] * TC_T, TV0[2] * TC_T]);
 const TN: V3 = [TU[1] * TV[2] - TU[2] * TV[1], TU[2] * TV[0] - TU[0] * TV[2], TU[0] * TV[1] - TU[1] * TV[0]];
 const T_HU = 0.58;
 const T_HV = 0.34;
@@ -354,7 +360,8 @@ function shadeSlateFront(p: V3): RGB {
   c = mul3(c, 0.7 + 0.3 * smooth(-SL_T, -0.08, p[2]));
   return c;
 }
-/** Limewash: cold blue-green white in the shade, butter gold where the egg reaches, in broad soft patches (no marks). */
+/** Limewash: cold blue-green white in the shade, butter gold where the egg reaches, in broad soft patches (no
+ *  marks). */
 function shadeWall(p: V3): RGB {
   // big dressed stones in courses under the limewash: each face flat, its edges bevelled (the bevels leaning out, so
   // the egg's light catches the ones turned to it hard), the joints thin and crisp
@@ -383,7 +390,8 @@ function shadeWall(p: V3): RGB {
   if (e < 0.022) c = mul3(c, 0.35);
   // the slate's gold pool bouncing up the wall's foot, and the egg's light round the room (so its shadows aren't black)
   const bx = p[0] - GE[0];
-  c = add3(c, [alb[0] * 0.22, alb[1] * 0.15, alb[2] * 0.06], (1 - smooth(0, 1.6, p[2])) * (1 - smooth(1, 4, Math.abs(bx))) + 0.3);
+  const bounce = (1 - smooth(0, 1.6, p[2])) * (1 - smooth(1, 4, Math.abs(bx))) + 0.3;
+  c = add3(c, [alb[0] * 0.22, alb[1] * 0.15, alb[2] * 0.06], bounce);
   // the corner with the shelf: a soft dark
   c = mul3(c, 0.55 + 0.45 * smooth(0, 0.3, p[2]));
   return c;
@@ -591,7 +599,9 @@ const PARTS: ((p: V3) => number)[] = [
   strandD,
   tagD,
 ];
-const PART_ID = [ID_GOLD, ID_EGG, ID_EGG + 1, ID_PLANK, ID_CUP, ID_CUP + 1, ID_CUP + 2, ID_CROCK, ID_LID, ID_LOOP, ID_LOOP, ID_TAG];
+const PART_ID = [
+  ID_GOLD, ID_EGG, ID_EGG + 1, ID_PLANK, ID_CUP, ID_CUP + 1, ID_CUP + 2, ID_CROCK, ID_LID, ID_LOOP, ID_LOOP, ID_TAG,
+];
 function partAt(p: V3): number {
   let best = 0;
   let bd = Infinity;
