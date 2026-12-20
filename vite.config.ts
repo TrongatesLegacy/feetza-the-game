@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync, appendFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import { bootAudio } from './src/systems/audioGroups';
 
 // Exposes the list of audio files in public/audio so the game knows what exists
 // (optional tracks fall back gracefully) without 404 probing at runtime.
@@ -25,6 +26,67 @@ function audioManifest(): Plugin {
         if (!file.startsWith(dir)) return;
         const mod = server.moduleGraph.getModuleById(resolved);
         if (mod) server.moduleGraph.invalidateModule(mod);
+      });
+    },
+  };
+}
+
+// The boot sounds packed (src/systems/audioGroups.ts): the title's (before the splash) and the rest of the core
+// sounds (behind it), each one file of the sounds' own MP3 files end to end (no re-encoding: each part is decoded on
+// its own, so it plays the samples its file does), named by a hash of its contents. `virtual:audio-packs` gives each
+// pack's file and its parts ([key, offset, length]); dev serves the files from memory, a build writes them to audio/.
+// The single files stay too (without Web Audio, and if a pack fails, they're loaded one by one).
+function audioPacks(): Plugin {
+  const id = 'virtual:audio-packs';
+  const resolved = '\0' + id;
+  const dir = resolve(__dirname, 'public/audio');
+  type Pack = { file: string; parts: [string, number, number][]; bytes: Buffer };
+  let packs: Record<string, Pack> | null = null;
+  const make = (): Record<string, Pack> => {
+    const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.mp3')).map((f) => f.replace(/\.mp3$/, '')) : [];
+    const out: Record<string, Pack> = {};
+    for (const [name, keys] of Object.entries(bootAudio(files))) {
+      const bufs = keys.map((k) => readFileSync(resolve(dir, `${k}.mp3`)));
+      const parts: [string, number, number][] = [];
+      let at = 0;
+      keys.forEach((k, i) => {
+        parts.push([k, at, bufs[i].length]);
+        at += bufs[i].length;
+      });
+      const bytes = Buffer.concat(bufs);
+      out[name] = { file: `audio/pack-${name}.${createHash('sha256').update(bytes).digest('hex').slice(0, 10)}.bin`, parts, bytes };
+    }
+    return out;
+  };
+  const get = () => (packs ??= make());
+  return {
+    name: 'audio-packs',
+    resolveId(source) {
+      return source === id ? resolved : null;
+    },
+    load(source) {
+      if (source !== resolved) return null;
+      const p = get();
+      return `export default ${JSON.stringify(Object.fromEntries(Object.entries(p).map(([n, { file, parts }]) => [n, { file, parts }])))};`;
+    },
+    generateBundle() {
+      for (const p of Object.values(get())) this.emitFile({ type: 'asset', fileName: p.file, source: p.bytes });
+    },
+    configureServer(server) {
+      server.watcher.add(dir);
+      server.watcher.on('all', (_e, file) => {
+        if (!file.startsWith(dir)) return;
+        packs = null;
+        const mod = server.moduleGraph.getModuleById(resolved);
+        if (mod) server.moduleGraph.invalidateModule(mod);
+      });
+      server.middlewares.use((req, res, next) => {
+        const path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+        const p = /\/audio\/pack-[a-z]+\.[0-9a-f]+\.bin$/.test(path) ? Object.values(get()).find((q) => path.endsWith(`/${q.file}`)) : undefined;
+        if (!p) return next();
+        res.setHeader('content-type', 'application/octet-stream');
+        res.setHeader('cache-control', 'no-cache');
+        res.end(p.bytes);
       });
     },
   };
@@ -245,7 +307,7 @@ function devNotes(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [audioManifest(), artVersion(), artVersion('virtual:peel-version', 'game/peels.ts'), packVersions(), devShots(), devNotes(), devSmackLog()],
+  plugins: [audioManifest(), audioPacks(), artVersion(), artVersion('virtual:peel-version', 'game/peels.ts'), packVersions(), devShots(), devNotes(), devSmackLog()],
   build: {
     target: 'es2022',
     assetsInlineLimit: 0,

@@ -5,6 +5,12 @@ declare module 'virtual:audio-manifest' {
   export default files;
 }
 
+/** The boot sounds' packs (vite.config.ts: audioPacks): each pack's file and its parts, [key, offset, length]. */
+declare module 'virtual:audio-packs' {
+  const packs: Record<'title' | 'core', { file: string; parts: [string, number, number][] }>;
+  export default packs;
+}
+
 /** A hash of the source the cached art is drawn by (vite.config.ts: artVersion). */
 declare module 'virtual:art-version' {
   const version: string;

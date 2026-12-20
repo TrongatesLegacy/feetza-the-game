@@ -10,7 +10,8 @@ import { loadCardScenes } from '../game/cardScenes';
 import { loadGameScene } from './gameSceneLoad';
 import { save } from '../systems/save';
 import { peekDemoFoot, peekMenuLineup } from './MenuScene';
-import { BOOT_AUDIO, audio } from '../systems/audio';
+import { BOOT_AUDIO, TITLE_PACK, audio } from '../systems/audio';
+import audioPacks from 'virtual:audio-packs';
 import { ui } from '../ui/ui';
 
 export class BootScene extends Phaser.Scene {
@@ -22,7 +23,12 @@ export class BootScene extends Phaser.Scene {
     const bar = ui.loading();
     this.registry.set('loadingBar', bar);
     this.load.on(Phaser.Loader.Events.PROGRESS, (p: number) => bar.set(p * 0.35, 'Tuning the jukebox…'));
-    for (const key of BOOT_AUDIO) this.load.audio(key, `audio/${key}.mp3`);
+    // the title's sounds, one pack (src/systems/audioGroups.ts: what the splash, the title and the menu play; the rest
+    // of the core sounds come behind the splash: audio.loadCore). Without Web Audio, every core sound one by one
+    if ((this.sound as Partial<Phaser.Sound.WebAudioSoundManager>).context) {
+      this.load.binary(TITLE_PACK, audioPacks.title.file);
+      this.load.on(Phaser.Loader.Events.FILE_PROGRESS, (_f: Phaser.Loader.File, p: number) => bar.set(p * 0.35, 'Tuning the jukebox…'));
+    } else for (const key of BOOT_AUDIO) this.load.audio(key, `audio/${key}.mp3`);
     // the title's art from the packs, fetched alongside the sounds (generateAll decodes it)
     bootPrefetch([peekDemoFoot()], peekMenuLineup());
   }
@@ -33,6 +39,11 @@ export class BootScene extends Phaser.Scene {
     // Legend's table is the First Pizzeria's: theirs comes behind the splash)
     if (!save.legend) prefetchTitleRoom();
     audio.init(this.game);
+    // (decoded while the fonts load; any that don't come, the pack failed, load one by one)
+    const sounds = audio.unpack('title', (this.cache.binary.get(TITLE_PACK) as ArrayBuffer | undefined) ?? null).then(async (failed) => {
+      this.cache.binary.remove(TITLE_PACK);
+      if (failed.length && audio.context()) await Promise.all(failed.map((k) => audio.ensure(this, k)));
+    });
     try {
       await Promise.race([
         Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('600 20px "Fredoka"'), document.fonts.load('400 20px "Fredoka"')]),
@@ -41,6 +52,7 @@ export class BootScene extends Phaser.Scene {
     } catch {
       /* fonts are a nicety */
     }
+    await sounds;
     // the title screen's art (its demo foot and pizzas among it). The first stage's feet and the pizzas you own are
     // drawn from here on in idle time (a run's later feet are warmed as it goes: GameScene.warmFeet)
     // and the scenes the menu shows that boot's code doesn't hold (src/game/sceneLoad.ts): a Pizza Legend's table (the
@@ -74,6 +86,8 @@ export class BootScene extends Phaser.Scene {
     void loadGameScene(this.game).catch(() => {});
     void loadCardScenes();
     void loadPropSprites();
+    // (the rest of the core sounds, one pack: a run's. The menu's ways into a run wait for them: audio.coreReady)
+    void audio.loadCore();
     // (a saved run's stage: CONTINUE waits for it. A new run's first stage is the Trattoria's, in boot's code)
     const run = save.run;
     if (run) void asSavedRun({ peel: abilityPeel(run.peel).id, endlessPlus: run.endlessPlus }, () => loadAhead(run.wave));

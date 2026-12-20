@@ -4,6 +4,8 @@
 import Phaser from 'phaser';
 import { srand } from './cosmeticRandom';
 import manifest from 'virtual:audio-manifest';
+import packs from 'virtual:audio-packs';
+import { isBootAudio, isCoreSfx } from './audioGroups';
 import { onSettingsChange, save } from './save';
 import { SMACK_TRIM } from './smackTrim';
 
@@ -16,11 +18,18 @@ interface Track {
 }
 
 const AVAILABLE = new Set<string>(manifest);
-// Small files loaded at boot; everything else streams in on demand.
-// Boss move sounds (sfx_<boss>_<move>) load a wave ahead of their fight instead (see bossSfx).
-// Peel smack sounds (sfx_smack_*) load lazily: only the families the cursor's look needs (src/game/smacks.ts).
-// The menu music (the biggest file boot would wait for) loads behind the splash instead (audio.background).
-export const BOOT_AUDIO = [...AVAILABLE].filter((k) => (k.startsWith('sfx_') && isCoreSfx(k) && !k.startsWith('sfx_smack_')) || k === 'music_gameover');
+// The core sounds (src/systems/audioGroups.ts), in two packs: the title's load before the splash (BootScene), the
+// rest behind it (audio.loadCore; the menu's ways into a run wait for them: audio.coreReady). Everything else streams
+// in on demand: boss move sounds (sfx_<boss>_<move>) a wave ahead of their fight (see bossSfx); peel smack sounds
+// (sfx_smack_*) only the families the cursor's look needs (src/game/smacks.ts); the menu music behind the splash
+// (audio.background).
+export const BOOT_AUDIO = [...AVAILABLE].filter(isBootAudio);
+/** The title pack's sounds: what the splash, the title and the menu play (TITLE_AUDIO, as there are files). */
+const TITLE_KEYS = new Set(packs.title.parts.map(([k]) => k));
+/** The core pack's: the rest, behind the splash. */
+const CORE_KEYS = new Set(packs.core.parts.map(([k]) => k));
+/** The title pack's key in the loader's binary cache (BootScene loads it). */
+export const TITLE_PACK = 'audiopack:title';
 
 /** A peel's smack, resolved to files (src/game/smacks.ts). */
 export interface SmackProfile {
@@ -38,11 +47,6 @@ export interface SmackProfile {
   tail: { key: string; gap: number; vol: number } | null;
   /** Every file it needs, to preload. */
   keys: string[];
-}
-
-/** The original sfx all have one-word names (sfx_slap_1 has a digit); boss move sounds are sfx_<boss>_<move>. */
-function isCoreSfx(k: string): boolean {
-  return !/^sfx_[a-z]+_[a-z]+$/.test(k) || k.startsWith('sfx_kit_');
 }
 
 /** A boss's move sounds, to preload before its fight. The Phantom King's echoes borrow other bosses' sounds. */
@@ -1007,13 +1011,91 @@ class AudioManager {
     this.loadingBg.add(key);
   }
 
+  /** The Web Audio context, if sounds play through one (the packs need it: without it the files load one by one). */
+  context(): AudioContext | null {
+    return (this.game?.sound as Partial<Phaser.Sound.WebAudioSoundManager> | undefined)?.context ?? null;
+  }
+
+  /**
+   * A boot pack's sounds into the audio cache, from its bytes: each part (a whole MP3 file) decoded on its own, as the
+   * loader decodes a single file, so it gives the same samples. `each` hears of every part as it's done. Resolves to
+   * the keys that didn't decode (all of them without the bytes or Web Audio).
+   */
+  unpack(name: keyof typeof packs, bytes: ArrayBuffer | null, each?: (key: string, ok: boolean) => void): Promise<string[]> {
+    const ctx = this.context();
+    const parts = packs[name].parts;
+    const whole = !!bytes && bytes.byteLength >= parts.reduce((n, [, at, len]) => Math.max(n, at + len), 0);
+    return Promise.all(
+      parts.map(([key, at, len]) => {
+        const p: Promise<boolean> = this.game.cache.audio.exists(key)
+          ? Promise.resolve(true)
+          : !ctx || !whole
+            ? Promise.resolve(false)
+            : // (a copy each: decodeAudioData takes its buffer)
+              ctx.decodeAudioData(bytes!.slice(at, at + len)).then(
+                (buf) => {
+                  if (!this.game.cache.audio.exists(key)) this.game.cache.audio.add(key, buf);
+                  return true;
+                },
+                () => false,
+              );
+        return p.then((ok) => {
+          each?.(key, ok);
+          return ok ? null : key;
+        });
+      }),
+    ).then((keys) => keys.filter((k): k is string => k !== null));
+  }
+
+  private core: Promise<void> | null = null;
+
+  /**
+   * The core pack (every core sound the title's pack doesn't have, ~2 MB), fetched behind the splash and decoded into
+   * the cache; memoized. Its sounds are pending meanwhile, as background()'s are: ensure waits for one, and loads it
+   * itself if it didn't come. Any that don't come (the fetch failed, no Web Audio) are then loaded one by one through
+   * the first active scene.
+   */
+  loadCore(): Promise<void> {
+    if (this.core) return this.core;
+    const done = new Map<string, (ok: boolean) => void>();
+    for (const [k] of packs.core.parts) {
+      if (this.game.cache.audio.exists(k) || this.loading.has(k)) continue;
+      const p = new Promise<boolean>((r) => done.set(k, r)).finally(() => {
+        if (this.loading.get(k) === p) {
+          this.loading.delete(k);
+          this.loadingBg.delete(k);
+        }
+      });
+      this.loading.set(k, p);
+      this.loadingBg.add(k);
+    }
+    const bytes: Promise<ArrayBuffer | null> = this.context()
+      ? fetch(packs.core.file)
+          .then((r) => (r.ok ? r.arrayBuffer() : null))
+          .catch(() => null)
+      : Promise.resolve(null);
+    this.core = bytes
+      .then((b) => this.unpack('core', b, (k, ok) => done.get(k)?.(ok)))
+      .then(async (failed) => {
+        const scene = this.anyScene();
+        if (failed.length && scene) await Promise.all(failed.map((k) => this.ensure(scene, k)));
+      });
+    return this.core;
+  }
+
+  /** The core sounds in (loadCore), or `maxMs` gone: the menu's ways into a run wait for them. */
+  coreReady(maxMs = 8000): Promise<void> {
+    return Promise.race([this.loadCore(), new Promise<void>((r) => setTimeout(r, maxMs))]);
+  }
+
   /** Warm the cache in the background so later transitions are instant. */
   preload(scene: Phaser.Scene, keys: string[]): void {
     for (const k of keys) void this.ensure(scene, k);
   }
 
   sfx(key: string, opts: { volume?: number; rate?: number; detune?: number; throttle?: number; jitter?: number } = {}): void {
-    if (!this.game || !this.game.cache.audio.exists(key)) return;
+    if (!this.game) return;
+    if (!this.game.cache.audio.exists(key)) return this.missed(key);
     const now = performance.now();
     const throttle = opts.throttle ?? 35;
     const last = this.lastPlayed.get(key) ?? -1e9;
@@ -1026,6 +1108,12 @@ class AudioManager {
       rate,
       detune: opts.detune ?? 0,
     });
+  }
+
+  /** Dev: a boot sound asked for before its pack was in (a title or menu sound missing from TITLE_AUDIO, or a run
+   *  started without waiting for coreReady). Other sounds load on demand: their callers preload them. */
+  private missed(key: string): void {
+    if (import.meta.env.DEV && (TITLE_KEYS.has(key) || CORE_KEYS.has(key))) console.warn(`[audio] ${key} played before its pack was in (src/systems/audioGroups.ts)`);
   }
 
   private lastSlap = 0;
@@ -1126,7 +1214,8 @@ class AudioManager {
 
   /** sfx() without an options object, for the smack path (it runs on every hit). */
   private play(key: string, volume: number, rate: number, throttle: number, jitter: number): void {
-    if (!this.game || !this.game.cache.audio.exists(key)) return;
+    if (!this.game) return;
+    if (!this.game.cache.audio.exists(key)) return this.missed(key);
     const now = performance.now();
     if (now - (this.lastPlayed.get(key) ?? -1e9) < throttle) return;
     this.lastPlayed.set(key, now);
@@ -1206,7 +1295,8 @@ class AudioManager {
   /** A looping sound effect (a boss's sustained move, e.g. an inhale) at the sfx volume, edges trimmed for a seamless
    *  loop. The caller stops and destroys it. */
   loopSfx(key: string, volume = 1): (Phaser.Sound.BaseSound & { volume: number }) | null {
-    if (!this.game || !this.game.cache.audio.exists(key)) return null;
+    if (!this.game) return null;
+    if (!this.game.cache.audio.exists(key)) return (this.missed(key), null);
     this.trimForLoop(key);
     const s = this.game.sound.add(key, { loop: true, volume: volume * (TRIM[key] ?? 1) * this.vol('sfx') }) as Phaser.Sound.BaseSound & { volume: number };
     s.play();
@@ -1215,7 +1305,8 @@ class AudioManager {
 
   /** One-shot music sting (e.g. game over) that ducks the current music. */
   sting(key: string, volume = 1): void {
-    if (!this.game || !this.game.cache.audio.exists(key)) return;
+    if (!this.game) return;
+    if (!this.game.cache.audio.exists(key)) return this.missed(key);
     this.game.sound.play(key, { volume: volume * this.vol('music') });
   }
 

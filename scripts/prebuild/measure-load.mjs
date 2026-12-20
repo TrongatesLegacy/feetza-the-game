@@ -103,7 +103,8 @@ async function boot() {
           bytes.n++;
           const u = urls.get(d.params.requestId) ?? '';
           if (/\/packs\//.test(u)) bytes.packs += d.params.encodedDataLength;
-          if (/\.mp3$/.test(u)) bytes.audio += d.params.encodedDataLength;
+          // (the sounds: single files and the boot packs, audio/pack-*.bin)
+          if (/\/audio\/[^/]+\.(mp3|bin)$/.test(u)) bytes.audio += d.params.encodedDataLength;
           if (/\.js$/.test(u)) bytes.js += d.params.encodedDataLength;
           if (argv.includes('--list')) bytes.list.push([d.params.encodedDataLength, u.replace(/^.*\/\/[^/]+\//, '')]);
         }
