@@ -47,6 +47,7 @@ import { legendLook, type LegendLook } from './legendary';
 type Flourish =
   | 'eclipse' | 'meteors' | 'bolt'
   | 'sand' | 'void' | 'mirror' | 'frost' | 'wings' | 'breath' | 'nova' | 'avalanche'
+  | 'leaves' | 'chill' | 'cannon' | 'draw' | 'bounce' | 'rainbow' | 'eye'
   | 'none';
 
 export interface LegendMoment {
@@ -64,10 +65,13 @@ export interface LegendMoment {
   flourish: Flourish;
   /** A word or two over its name on the plaque. */
   call: string;
+  /** It can't wait its turn (a pizza rises under it): it plays at once, in place of another's banner showing. */
+  now?: boolean;
 }
 
-/** The Legendary toppings with a moment: the eleven that proc on the peel's bus (src/content/toppings/auto.ts), each
- *  sized by how often it goes off (the pilot's table in .claude/plans/topping-art.md). */
+/** The Legendary toppings with a moment: the eleven that proc on the peel's bus (src/content/toppings/auto.ts) and the
+ *  eight that go off in the topping kit (src/core/toppingKit.ts: ToppingLook.legend), each sized by how often it goes
+ *  off (the pilot's table in .claude/plans/topping-art.md; the kit's measured in a wave in Node). */
 export const MOMENTS: Record<string, LegendMoment> = {
   // every 15 s (12.5 s at level 2): every proc is a full moment
   eclipse: {
@@ -137,6 +141,56 @@ export const MOMENTS: Record<string, LegendMoment> = {
     sfx: 'sfx_legendmoment_supernova', vol: 0.85, lightVol: 0.4,
     flourish: 'nova', call: 'GOING NOVA!',
   },
+  // ——— the kit's eight (they go off in the topping kit: ToppingLook.legend) ———
+  // once a buy, as the pizza goes (it rises 1.1 s on, under the banner): a gust whirls the wood's leaves round it
+  angel: {
+    size: 'big', again: 0, light: 0, now: true,
+    sfx: 'sfx_legendmoment_angel', vol: 0.9, lightVol: 0.4,
+    flourish: 'leaves', call: 'RISE AGAIN!',
+  },
+  // once a run, as the last pizza goes (they all come back 1.1 s on, with its own SECOND OVEN!, flash and sounds: a
+  // screen-level moment already, so it has the banner and its sound only)
+  secondoven: {
+    size: 'big', again: 0, light: 0, now: true,
+    sfx: 'sfx_legendmoment_secondoven', vol: 0.9, lightVol: 0.4,
+    flourish: 'none', call: 'NOT OVER YET!',
+  },
+  // as the table comes down to one pizza (a few times a run at most): a tumbleweed, a beat, the draw
+  lastslice: {
+    size: 'big', again: 0, light: 0,
+    sfx: 'sfx_legendmoment_lastslice', vol: 0.9, lightVol: 0.4,
+    flourish: 'draw', call: 'HIGH NOON!',
+  },
+  // once a wave, with the first foot slowed (about a second in): the tightrope under the banner frosts and cracks
+  coldfeet: {
+    size: 'small', again: 0, light: 0,
+    sfx: 'sfx_legendmoment_coldfeet', vol: 0.8, lightVol: 0.4,
+    flourish: 'chill', call: 'BRRR!',
+  },
+  // each shared stomp (in a hard wave every 5-20 s, often several at once): full at most every 25 s, light between
+  pizzaparty: {
+    size: 'mid', again: 25, light: 5,
+    sfx: 'sfx_legendmoment_pizzaparty', vol: 0.8, lightVol: 0.4,
+    flourish: 'bounce', call: 'EVERYONE BOUNCE!',
+  },
+  // each shiny (its ×5: every 20-60 s late in a hot run, now and then two together): full at most every 20 s
+  rainbowroad: {
+    size: 'mid', again: 20, light: 5,
+    sfx: 'sfx_legendmoment_rainbowroad', vol: 0.8, lightVol: 0.4,
+    flourish: 'rainbow', call: 'A SHINY ONE!',
+  },
+  // each extra throw (every 1-5 s with a throwing build): full as the wave opens, then about every 45 s
+  headchef: {
+    size: 'small', again: 45, light: 6,
+    sfx: 'sfx_legendmoment_headchef', vol: 0.85, lightVol: 0.4,
+    flourish: 'cannon', call: 'ONE MORE!',
+  },
+  // each foot that first glows (every 0.3-5 s, in bursts): full as the wave's first glows, then about every 45 s
+  sixthsense: {
+    size: 'small', again: 45, light: 7,
+    sfx: 'sfx_legendmoment_sixthsense', vol: 0.85, lightVol: 0.4,
+    flourish: 'eye', call: 'I SEE YOU!',
+  },
 };
 
 /** A Legendary topping without a moment of its own yet (the dev hook only): gold, no sound, no flourish. */
@@ -169,7 +223,15 @@ const SOUND_GAP = 0.8;
 const WAIT = 2.5;
 const RANK = { big: 3, mid: 2, small: 1 } as const;
 /** The stock textures the flourishes draw that the scene doesn't always have (made here if it hasn't). */
-const AFX = ['afx_streak', 'afx_flake'] as const;
+const AFX = ['afx_streak', 'afx_flake', 'afx_spot', 'afx_rainbow', 'afx_drop'] as const;
+/** The kit's flourishes' own pictures (made once a scene). */
+const OWN = { lm_leaf: leafArt, lm_tumble: tumbleArt, lm_balloon: balloonArt, lm_hat: hatArt } as const;
+/** Pizza Angel's leaves: copper, gold, rust and pale gold. */
+const LEAF = [0xd8782a, 0xf0b040, 0xb0501e, 0xffd27a] as const;
+/** Head Chef's confetti: the big top's red and cream, gold, sky blue. */
+const BIGTOP = [0xff3a4a, 0xfff0c8, 0xffc83a, 0x5ab8ff] as const;
+/** Pizza Party's balloons. */
+const BALLOONS = [0xff5ab4, 0x5ac8ff, 0xffd84a, 0x7ae07a, 0xb08aff] as const;
 
 type Logged = 'banner' | 'upload' | 'medal' | 'full' | 'light';
 /** Dev (F.legendMoments): moments off (to compare a wave's frame times with and without them), and what each step of
@@ -238,6 +300,7 @@ export class LegendMoments {
     this.h = h;
     const sc = h.sc;
     if (!sc.textures.exists('lm_edge')) sc.textures.addCanvas('lm_edge', edgeGlow());
+    for (const [k, draw] of Object.entries(OWN)) if (!sc.textures.exists(k)) sc.textures.addCanvas(k, draw());
     // (the meter abilities draw these on demand: a run whose peel never has may not have them yet)
     for (const k of AFX) {
       const c = sc.textures.exists(k) ? null : drawAfx(k);
@@ -271,6 +334,12 @@ export class LegendMoments {
     const now = this.h.now();
     const last = this.lastFull.get(id);
     const due = last === undefined || now - last >= m.again;
+    // (one that can't wait takes the place of another's banner showing; one waiting its turn still waits)
+    if (m.now && this.banner && this.ready(id) && due) {
+      const w = this.next;
+      this.endBanner();
+      this.next = w;
+    }
     if (!this.banner && this.ready(id) && due) {
       this.lastFull.set(id, now);
       this.lastLight.set(id, now);
@@ -435,6 +504,20 @@ export class LegendMoments {
       });
       // a shine across it as it lands (WebGL only)
       b.preFX?.addShine(1.3, 0.35, 4, false);
+      // (Cold Feet's banner shivers as the frost creeps along; Pizza Party's bounces on the castle's floor)
+      if (m.flourish === 'chill') {
+        sc.tweens.add({ targets: b, x: cx + 3 * k, delay: 380, duration: 36, yoyo: true, repeat: 9, ease: 'Sine.InOut' });
+      } else if (m.flourish === 'bounce') {
+        sc.tweens.chain({
+          targets: b,
+          tweens: [
+            { y: top - 30 * k, delay: 300, duration: 170, ease: 'Quad.Out' },
+            { y: top, duration: 170, ease: 'Quad.In' },
+            { y: top - 12 * k, duration: 120, ease: 'Quad.Out' },
+            { y: top, duration: 120, ease: 'Quad.In' },
+          ],
+        });
+      }
     }
   }
 
@@ -913,6 +996,368 @@ export class LegendMoments {
         });
         break;
       }
+      case 'leaves': {
+        // Pizza Angel: shafts of low gold sun slanting in from the upper left, and a gust whirling the wood's copper
+        // and gold leaves in from the left round the banner once, flinging them out to flutter down
+        for (let i = 0; i < 4; i++) {
+          const x = bx + (-330 + i * 200) * k * wx;
+          const sh = add(sc.add.image(x, top + 150 * k, 'soft').setTint(i % 2 ? look.col2 : 0xfff0c0).setBlendMode(ADD));
+          sh.setScale(1.1 * k, 9 * k).setAngle(-28).setAlpha(0);
+          sc.tweens.add({
+            targets: sh, alpha: i % 2 ? 0.22 : 0.3, delay: 120 + i * 60, duration: 360, yoyo: true, hold: 620,
+            ease: 'Sine.InOut',
+          });
+        }
+        const N = 22;
+        const leaves = Array.from({ length: N }, (_, i) => {
+          const l = add(sc.add.image(bx - 900 * k, by, 'lm_leaf').setTint(LEAF[i % 4]).setAlpha(0));
+          l.setScale((1 + (i % 3) * 0.25) * k);
+          return l;
+        });
+        const gust = { u: 0 };
+        // (the whirl's middle: a little under the art's, so its top stays on the screen)
+        const wy = by + 40 * k;
+        const swirl = () =>
+          leaves.forEach((l, i) => {
+            if (!l.active) return;
+            // (each in on the gust from the left a little after the last, then round the banner, closing in, each
+            // a little further round than the last, so they end whirling all round it)
+            const d = Math.min(1, Math.max(0, (gust.u - (i / N) * 0.45) / 0.55));
+            const a = Math.PI + d * Math.PI * (2 + (i / N) * 2) + (i % 3) * 0.15;
+            const r = 1.5 - d * 0.45;
+            l.setPosition(bx + Math.cos(a) * 400 * k * wx * r, wy + Math.sin(a) * 110 * k * r);
+            l.setAngle(i * 40 + d * 540);
+            l.setAlpha(Math.min(1, d * 6) * 0.95);
+          });
+        swirl();
+        sc.tweens.add({ targets: gust, u: 1, delay: 140, duration: 900, ease: 'Sine.InOut', onUpdate: swirl });
+        later(1060, () => {
+          // (flung out and fluttering down, each turning over as it falls)
+          leaves.forEach((l, i) => {
+            // (out from the whirl's middle, and down)
+            const ox = l.x - bx;
+            const oy = l.y - wy;
+            const len = Math.max(1, Math.hypot(ox, oy));
+            const out = (110 + ((i * 37) % 90)) * k;
+            sc.tweens.add({
+              targets: l, x: l.x + (ox / len) * out, y: l.y + (oy / len) * out * 0.5 + (200 + ((i * 53) % 160)) * k,
+              angle: l.angle + (i % 2 ? 160 : -160), duration: 760, ease: 'Sine.In',
+            });
+            sc.tweens.add({ targets: l, scaleX: -l.scaleX, duration: 190, yoyo: true, repeat: 1, ease: 'Sine.InOut' });
+            sc.tweens.add({ targets: l, alpha: 0, delay: 420, duration: 300 });
+          });
+        });
+        break;
+      }
+      case 'chill': {
+        // Cold Feet: the tightrope strung across under the banner, swaying; frost creeping out along it both ways
+        // from the middle (the banner shivers with it), then cracking off in a glitter, the wire springing free
+        const wy = top + (BH + 46) * k;
+        const span = 860 * k * wx;
+        const wire = add(sc.add.graphics()).setAlpha(0);
+        const sway = { t: 0, amp: 10 * k };
+        const sagAt = (u: number) => (26 * k + Math.sin(sway.t * 9) * sway.amp) * 4 * u * (1 - u);
+        const M = 24;
+        // (its rime: a pale glow along the wire, spreading out from the middle with the ice)
+        const rime = add(sc.add.image(bx, wy + 8 * k, 'glow').setTint(0xcfefff).setBlendMode(ADD).setAlpha(0));
+        rime.setScale(0.4 * k, 0.32 * k);
+        sc.tweens.add({ targets: rime, alpha: 0.6, scaleX: (span * 2.1) / 256, delay: 320, duration: 900, ease: 'Sine.Out' });
+        sc.tweens.add({ targets: rime, alpha: 0, delay: 1000, duration: 260 });
+        const ice = Array.from({ length: M }, (_, i) => {
+          const g = add(sc.add.image(bx, wy, i % 3 ? 'shard' : 'star').setTint(0xeafaff).setScale(0));
+          if (i % 3 === 0) g.setBlendMode(ADD);
+          return g;
+        });
+        // (out from the middle: the ice's place along the wire, 0-1)
+        const iceU = (i: number) => 0.5 + (i % 2 ? 1 : -1) * (0.03 + Math.floor(i / 2) * 0.04);
+        const draw = () => {
+          if (!wire.active) return;
+          wire.clear();
+          for (const [w, c, a] of [[6, 0x2a1810, 0.8], [2.5, 0xe4ecf4, 1]] as const) {
+            wire.lineStyle(w * k, c, a);
+            wire.beginPath();
+            for (let i = 0; i <= 16; i++) {
+              const u = i / 16;
+              const x = bx - span + u * 2 * span;
+              if (i) wire.lineTo(x, wy + sagAt(u));
+              else wire.moveTo(x, wy + sagAt(u));
+            }
+            wire.strokePath();
+          }
+          ice.forEach((g, i) => {
+            const u = iceU(i);
+            if (g.active && !g.getData('off')) g.setPosition(bx - span + u * 2 * span, wy + sagAt(u) - 2 * k);
+          });
+        };
+        draw();
+        sc.tweens.add({ targets: wire, alpha: 1, duration: 200, delay: 120 });
+        sc.tweens.add({ targets: sway, t: 1.6, duration: 1600, onUpdate: draw });
+        sc.tweens.add({ targets: sway, amp: 3 * k, duration: 900, ease: 'Quad.Out' });
+        ice.forEach((g, i) => {
+          sc.tweens.add({
+            targets: g, scale: (i % 3 ? 1.3 + (i % 4) * 0.25 : 0.34) * k, angle: (i % 2 ? 1 : -1) * (20 + i * 9),
+            delay: 330 + Math.floor(i / 2) * 55, duration: 200, ease: 'Back.Out',
+          });
+        });
+        later(1000, () => {
+          // (the cold wears off: the frost cracks off the wire in a glitter and it springs)
+          sway.amp = 22 * k;
+          sc.tweens.add({ targets: sway, amp: 0, duration: 560, ease: 'Quad.Out' });
+          ice.forEach((g, i) => {
+            g.setData('off', true);
+            const side = i % 2 ? 1 : -1;
+            sc.tweens.add({
+              targets: g, x: g.x + side * (30 + (i % 4) * 14) * k, y: g.y + (i % 3 ? 70 : -50) * k,
+              angle: g.angle + side * 200, alpha: 0, duration: 420, ease: 'Quad.Out',
+            });
+          });
+          sc.tweens.add({ targets: wire, alpha: 0, delay: 300, duration: 300 });
+        });
+        break;
+      }
+      case 'cannon': {
+        // Head Chef: the big top's two spotlights swinging up out of the ring to cross on the banner, then BANG: a
+        // puff of smoke at its foot and confetti bursting from both its top corners at once (with a puff, he's two)
+        const fy = top + BH * k;
+        for (const side of [-1, 1]) {
+          const sp = add(sc.add.image(bx + side * 620 * k * wx, H * 0.62, 'afx_spot').setOrigin(0.5, 1).setFlipY(true));
+          sp.setTint(look.col2).setBlendMode(ADD).setAlpha(0).setScale(0.3 * k, 0.5 * k).setAngle(side * 8);
+          sc.tweens.add({ targets: sp, alpha: 0.4, duration: 180, delay: 40 });
+          sc.tweens.add({ targets: sp, angle: -side * 40, delay: 40, duration: 420, ease: 'Sine.InOut' });
+          sc.tweens.add({ targets: sp, alpha: 0, delay: 640, duration: 280 });
+        }
+        later(440, () => {
+          for (let i = 0; i < 6; i++) {
+            const p = add(sc.add.image(bx + (i - 2.5) * 60 * k, fy + 14 * k, 'soft').setTint(0xc8beb4).setAlpha(0.9));
+            p.setScale(1.2 * k);
+            sc.tweens.add({
+              targets: p, scale: (3 + (i % 3) * 0.6) * k, y: p.y + (30 + (i % 2) * 24) * k, alpha: 0,
+              duration: 760, ease: 'Quad.Out',
+            });
+          }
+          const fl = add(sc.add.image(bx, fy, 'glow').setTint(0xfff2c0).setBlendMode(ADD).setAlpha(0.9));
+          fl.setScale(2.2 * k, 0.7 * k);
+          sc.tweens.add({ targets: fl, alpha: 0, duration: 260, ease: 'Quad.Out' });
+        });
+        later(560, () => {
+          for (let i = 0; i < 44; i++) {
+            const side = i % 2 ? 1 : -1;
+            // (out of the banner's two sides at once, a little over halfway down)
+            const x0 = bx + side * (BW / 2 - ART.x) * k;
+            const y0 = top + (ART.y + ART.h * 0.55) * k;
+            const c = add(sc.add.image(x0, y0, 'confetti').setTint(BIGTOP[i % 4]).setScale(2 * k));
+            c.setAngle(i * 23);
+            const n = Math.floor(i / 2);
+            const dx = side * (80 + ((n * 61) % 380)) * k * wx;
+            sc.tweens.add({ targets: c, x: x0 + dx, angle: c.angle + side * 400, duration: 900, ease: 'Quad.Out' });
+            sc.tweens.chain({
+              targets: c,
+              tweens: [
+                { y: y0 - (20 + ((n * 29) % 150)) * k, duration: 300, ease: 'Quad.Out' },
+                { y: y0 + (220 + ((n * 37) % 160)) * k, alpha: 0, duration: 680, ease: 'Quad.In' },
+              ],
+            });
+            sc.tweens.add({ targets: c, scaleY: 0.4 * k, duration: 120 + (n % 4) * 30, yoyo: true, repeat: 3 });
+          }
+        });
+        break;
+      }
+      case 'draw': {
+        // The Last Slice: a tumbleweed bowling across under the banner in the noon heat, a beat, then the draw: a
+        // white flash across the screen, thin ghosts of it after (too fast to see), and the dust kicked up
+        const gy = top + (BH + 70) * k;
+        const reach = 820 * k * wx;
+        const tw = add(sc.add.image(bx - reach, gy, 'lm_tumble').setScale(1.15 * k).setAlpha(0));
+        sc.tweens.add({ targets: tw, alpha: 1, duration: 140, delay: 80 });
+        sc.tweens.add({ targets: tw, x: bx + reach, angle: 900, delay: 80, duration: 1600 });
+        sc.tweens.add({ targets: tw, y: gy - 46 * k, delay: 80, duration: 200, yoyo: true, repeat: 3, ease: 'Quad.Out' });
+        sc.tweens.add({ targets: tw, alpha: 0, delay: 1380, duration: 240 });
+        later(860, () => {
+          // (the draw: at the banner's foot, right across, white)
+          const fy = top + (BH + 18) * k;
+          const fl = add(sc.add.image(bx, fy, 'afx_streak').setBlendMode(ADD).setAlpha(1));
+          fl.setScale((W * 1.1) / 256, 3 * k);
+          sc.tweens.add({ targets: fl, alpha: 0, scaleY: 0.6 * k, duration: 260, ease: 'Quad.Out' });
+          // (the whole street goes white a moment)
+          const white = add(sc.add.rectangle(W / 2, H / 2, W, H, 0xfff8ea).setBlendMode(ADD).setAlpha(boss ? 0.2 : 0.42));
+          sc.tweens.add({ targets: white, alpha: 0, duration: 200, ease: 'Quad.Out' });
+          const hot = add(sc.add.image(bx, fy, 'glow').setTint(0xfff6e0).setBlendMode(ADD).setAlpha(0.8));
+          hot.setScale(5 * k * wx, 0.5 * k);
+          sc.tweens.add({ targets: hot, alpha: 0, duration: 300, ease: 'Quad.Out' });
+          for (let i = 0; i < 3; i++) {
+            const gh = add(sc.add.image(bx + (i - 1) * 90 * k, fy + (i - 1) * 16 * k, 'afx_streak').setBlendMode(ADD));
+            gh.setTint(look.col2).setScale((900 * k * wx) / 256, 0.5 * k).setAlpha(0);
+            sc.tweens.add({ targets: gh, alpha: { from: 0.7, to: 0 }, delay: 60 + i * 50, duration: 200 });
+          }
+          for (let i = 0; i < 10; i++) {
+            const side = i % 2 ? 1 : -1;
+            const n = Math.floor(i / 2);
+            const d = add(sc.add.image(bx + side * (120 + n * 150) * k * wx, gy + 20 * k, 'soft').setTint(0xc89a68));
+            d.setAlpha(0.9).setScale(1 * k);
+            sc.tweens.add({
+              targets: d, scale: (2.2 + (n % 2) * 0.6) * k, x: d.x + side * 40 * k, y: d.y - 24 * k, alpha: 0,
+              delay: 40 + n * 30, duration: 620, ease: 'Quad.Out',
+            });
+          }
+          if (!boss) this.h.shake(160, 0.005);
+        });
+        break;
+      }
+      case 'bounce': {
+        // Pizza Party: the banner lands on the bouncy castle's floor and bounces (above), its party hats jolted off
+        // the pies under it flying up, flipping and dropping back, and balloons bobbing up either side and away
+        const gy = top + (BH + 30) * k;
+        for (let i = 0; i < 3; i++) {
+          const x = bx + (i - 1) * 190 * k * wx;
+          const hat = add(sc.add.image(x, gy, 'lm_hat').setOrigin(0.5, 0.7).setScale(1.1 * k).setAlpha(0));
+          hat.setTint(i === 1 ? 0xffffff : BALLOONS[(i + this.n) % 5]).setAngle((i - 1) * 12);
+          const up = (150 + (i % 2) * 50) * k;
+          sc.tweens.add({ targets: hat, alpha: 1, delay: 300 + i * 40, duration: 80 });
+          sc.tweens.chain({
+            targets: hat,
+            tweens: [
+              { y: gy - up, delay: 300 + i * 40, duration: 300, ease: 'Quad.Out' },
+              { y: gy + 60 * k, alpha: 0, duration: 360, ease: 'Quad.In' },
+            ],
+          });
+          sc.tweens.add({ targets: hat, angle: (i - 1) * 12 + (i === 1 ? 360 : (i - 1) * 300), delay: 300 + i * 40, duration: 660 });
+        }
+        for (let i = 0; i < 6; i++) {
+          const side = i % 2 ? 1 : -1;
+          const n = Math.floor(i / 2);
+          const x = bx + side * (BW / 2 + 50 + n * 100) * k * wx;
+          const bl = add(sc.add.image(x, gy + 70 * k, 'lm_balloon').setTint(BALLOONS[(i + this.n) % 5]).setAlpha(0));
+          bl.setOrigin(0.5, 0.3).setScale((1.35 - n * 0.15) * k).setAngle(side * -6);
+          sc.tweens.add({ targets: bl, alpha: 1, delay: 320 + n * 90, duration: 160 });
+          sc.tweens.add({
+            targets: bl, y: top - 60 * k - n * 40, delay: 320 + n * 90, duration: 1150 - n * 60, ease: 'Sine.In',
+          });
+          sc.tweens.add({
+            targets: bl, angle: side * 8, x: x + side * 24 * k, delay: 320 + n * 90, duration: 380, yoyo: true,
+            repeat: 1, ease: 'Sine.InOut',
+          });
+        }
+        break;
+      }
+      case 'rainbow': {
+        // Rainbow Road: the rainbow arching up over the banner, its legs either side, and a shiny sliding down one
+        // to its foot, where it lands in a puddle with a splash and a twinkle
+        const foot = top + (BH + 40) * k;
+        const s = 1.1 * k;
+        const arc = add(sc.add.image(bx, foot, 'afx_rainbow').setOrigin(0.5, 1).setAlpha(0).setScale(s * wx, s * 0.3));
+        sc.tweens.add({ targets: arc, alpha: 0.55, delay: 140, duration: 260 });
+        sc.tweens.add({ targets: arc, scaleY: s, delay: 140, duration: 440, ease: 'Back.Out' });
+        sc.tweens.add({ targets: arc, alpha: 0, delay: 1250, duration: 380 });
+        // (down the right leg; in a boss fight the left, the right's off the screen)
+        const side = boss ? -1 : 1;
+        const R = 420 * s;
+        const at = (deg: number) => {
+          const a = (deg * Math.PI) / 180;
+          return [bx + side * Math.cos(a) * R * wx, foot - Math.sin(a) * R] as const;
+        };
+        const slide = { d: 58 };
+        const [x0, y0] = at(slide.d);
+        const glint = add(sc.add.image(x0, y0, 'glow').setTint(look.col2).setBlendMode(ADD).setScale(1.1 * k).setAlpha(0));
+        const shiny = add(sc.add.image(x0, y0, 'star').setTint(0xffffff).setBlendMode(ADD).setScale(0.6 * k).setAlpha(0));
+        const trail = Array.from({ length: 5 }, (_, i) =>
+          add(sc.add.image(x0, y0, 'star').setTint(i % 2 ? look.col2 : 0xffffff).setBlendMode(ADD).setAlpha(0)),
+        );
+        sc.tweens.add({ targets: [glint, shiny], alpha: 1, delay: 440, duration: 100 });
+        sc.tweens.add({
+          targets: slide, d: 4, delay: 440, duration: 560, ease: 'Quad.In',
+          onUpdate: () => {
+            const [x, y] = at(slide.d);
+            glint.setPosition(x, y);
+            shiny.setPosition(x, y).setAngle(slide.d * 6);
+            trail.forEach((t, i) => {
+              const [tx, ty] = at(Math.min(58, slide.d + (i + 1) * 4));
+              t.setPosition(tx, ty).setScale((0.32 - i * 0.05) * k).setAlpha(0.85 - i * 0.14);
+            });
+          },
+        });
+        later(1010, () => {
+          const [x, y] = at(0);
+          for (const o of [glint, shiny, ...trail]) o.setAlpha(0);
+          const rp = add(sc.add.image(x, y, 'ring').setTint(0xdff4ff).setBlendMode(ADD).setAlpha(1));
+          rp.setScale(0.15 * k, 0.04 * k);
+          sc.tweens.add({ targets: rp, scaleX: 1.1 * k, scaleY: 0.24 * k, alpha: 0, duration: 520, ease: 'Quad.Out' });
+          for (let i = 0; i < 8; i++) {
+            const dx = (i - 3.5) * 16 * k;
+            const dr = add(sc.add.image(x, y, 'afx_drop').setTint(RAINBOW_DROPS[i % 6]).setScale(0.7 * k));
+            dr.setAngle(dx * 1.2);
+            sc.tweens.chain({
+              targets: dr,
+              tweens: [
+                { x: x + dx * 2.4, y: y - (60 + (i % 3) * 30) * k, duration: 260, ease: 'Quad.Out' },
+                { x: x + dx * 3.4, y: y + 20 * k, alpha: 0, duration: 300, ease: 'Quad.In' },
+              ],
+            });
+          }
+          for (let i = 0; i < 5; i++) {
+            const st = add(sc.add.image(x + (i - 2) * 34 * k, y - (20 + (i % 2) * 40) * k, 'star').setTint(look.col2));
+            st.setBlendMode(ADD).setScale(0);
+            sc.tweens.add({
+              targets: st, scale: (0.2 + (i % 2) * 0.08) * k, angle: 90, delay: 60 + i * 50, duration: 200, yoyo: true,
+              hold: 120, ease: 'Sine.InOut',
+            });
+          }
+        });
+        break;
+      }
+      case 'eye': {
+        // Sixth Sense: the alley's night closing in round the screen, rain slanting through it, a cat's eye opening
+        // round the banner, two feet below it flaring red as its sense finds them, the eye narrowing on them, shut
+        const night = add(sc.add.image(W / 2, H / 2, 'vignette').setDisplaySize(W, H).setTint(0x101828).setAlpha(0));
+        sc.tweens.add({ targets: night, alpha: boss ? 0.5 : 0.9, duration: 220, yoyo: true, hold: 900 });
+        for (let i = 0; i < 18; i++) {
+          const x = bx + ((i - 8.5) * 84 + ((i * 37) % 50)) * k * wx;
+          const y0 = top - 40 - ((i * 53) % 120) * k;
+          const r = add(sc.add.image(x, y0, 'afx_streak').setTint(0xc8dcf4).setAlpha(0).setScale(0.8 * k, 0.6 * k));
+          r.setAngle(100);
+          sc.tweens.add({
+            targets: r, x: x - 70 * k, y: y0 + (BH + 260) * k, alpha: { from: 0.8, to: 0 },
+            delay: 80 + ((i * 7) % 9) * 110, duration: 420, ease: 'Linear',
+          });
+        }
+        const eye = add(sc.add.graphics({ x: bx, y: by }));
+        const ex = 470 * k * wx;
+        const ey = 190 * k;
+        for (const [w, c, a] of [[16, 0x2a1810, 0.8], [9, look.col2, 0.95], [3, 0xfff6c0, 0.9]] as const) {
+          eye.lineStyle(w * k, c, a);
+          eye.beginPath();
+          eye.moveTo(-ex, 0);
+          // (two arcs meeting at the corners, as quadratic curves sampled)
+          for (let i = 1; i <= 24; i++) {
+            const u = i / 24;
+            const x = -ex + u * 2 * ex;
+            eye.lineTo(x, -4 * ey * u * (1 - u));
+          }
+          for (let i = 23; i >= 0; i--) {
+            const u = i / 24;
+            const x = -ex + u * 2 * ex;
+            eye.lineTo(x, 4 * ey * u * (1 - u));
+          }
+          eye.strokePath();
+        }
+        eye.setScale(1, 0).setAlpha(0.95);
+        sc.tweens.add({ targets: eye, scaleY: 1, delay: 160, duration: 280, ease: 'Back.Out' });
+        later(820, () => {
+          sc.tweens.add({ targets: eye, scaleY: 0.5, duration: 150, ease: 'Quad.Out' });
+          sc.tweens.add({ targets: eye, scaleY: 0, alpha: 0, delay: 380, duration: 200, ease: 'Quad.In' });
+        });
+        for (const [i, s] of [[0, -1], [1, 1]] as const) {
+          const x = bx + s * (180 + i * 110) * k * wx;
+          const y = top + (BH + 130 + i * 40) * k;
+          later(480 + i * 160, () => {
+            const ring = add(sc.add.image(x, y, 'ring').setTint(0xff2020).setAlpha(1).setScale(0.9 * k));
+            sc.tweens.add({ targets: ring, scale: 0.22 * k, duration: 240, ease: 'Quad.In' });
+            sc.tweens.add({ targets: ring, alpha: 0, delay: 360, duration: 260 });
+            const fl = add(sc.add.image(x, y, 'glow').setTint(look.col).setBlendMode(ADD).setAlpha(0).setScale(0.8 * k));
+            sc.tweens.add({ targets: fl, alpha: 0.9, delay: 200, duration: 120, yoyo: true, hold: 160 });
+          });
+        }
+        break;
+      }
       case 'none':
         break;
     }
@@ -971,6 +1416,8 @@ const JAG = [0, 0.7, -0.4, 0.9, -0.6, 0.35, -0.8, 0.5, -0.25, 0];
 /** Doomsday Crust's crack, across the banner (fixed, like the bolt's). */
 const CRACK = [0, -0.6, 0.4, -0.2, 0.9, 0.1, -0.7, 0.5, -0.3, 0.8, -0.4, 0.2, 0];
 const CYAN = [0x4cc9f0, 0xbff4ff, 0xffffff] as const;
+/** Rainbow Road's splash: drops in the rainbow's colours. */
+const RAINBOW_DROPS = [0xff6a6a, 0xffb040, 0xffe060, 0x7ae07a, 0x6ac8ff, 0xb08aff] as const;
 
 /** A bolt of lightning from (x0, y0) to (x1, y1): a glow, a pale core, a white heart (Thunder Peel's cyan unless
  *  given), added; `jag` how far it zigzags (1: Thunder Peel's), `arch` how high it bows up (an arc hopping). */
@@ -1198,4 +1645,136 @@ function gem(x: CanvasRenderingContext2D, cx: number, cy: number, r: number, loo
   x.fillStyle = g;
   x.fillRect(-r, -r, r * 2, r * 2);
   x.restore();
+}
+
+/** Pizza Angel's leaf: a beech leaf, white (tinted copper or gold in play), its midrib and veins, inked. */
+function leafArt(): HTMLCanvasElement {
+  const [c, x] = makeCanvas(56, 32);
+  x.translate(28, 16);
+  x.beginPath();
+  x.moveTo(-25, 0);
+  x.quadraticCurveTo(-6, -15, 22, -2);
+  x.lineTo(26, 0);
+  x.lineTo(22, 2);
+  x.quadraticCurveTo(-6, 15, -25, 0);
+  x.closePath();
+  x.fillStyle = '#ffffff';
+  x.fill();
+  x.lineWidth = 2.5;
+  x.strokeStyle = 'rgba(42,24,16,0.75)';
+  x.stroke();
+  x.strokeStyle = 'rgba(42,24,16,0.45)';
+  x.lineWidth = 1.5;
+  x.beginPath();
+  x.moveTo(-25, 0);
+  x.lineTo(22, 0);
+  for (let i = -3; i <= 2; i++) {
+    x.moveTo(i * 6, 0);
+    x.lineTo(i * 6 + 5, -7 + Math.abs(i));
+    x.moveTo(i * 6, 0);
+    x.lineTo(i * 6 + 5, 7 - Math.abs(i));
+  }
+  x.stroke();
+  return c;
+}
+
+/** The Last Slice's tumbleweed: a tangled ball of dry twigs, chords bowed across it (a fixed sequence: no random
+ *  draws). */
+function tumbleArt(): HTMLCanvasElement {
+  const [c, x] = makeCanvas(120, 120);
+  x.translate(60, 60);
+  x.lineCap = 'round';
+  let q = 7;
+  const next = () => ((q = (q * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const twigs = Array.from({ length: 34 }, () => {
+    const a0 = next() * Math.PI * 2;
+    const a1 = a0 + 1.2 + next() * 2.4;
+    const r0 = 40 + next() * 14;
+    const r1 = 40 + next() * 14;
+    const ca = (a0 + a1) / 2 + (next() - 0.5);
+    const cr = next() * 30;
+    return [Math.cos(a0) * r0, Math.sin(a0) * r0, Math.cos(ca) * cr, Math.sin(ca) * cr, Math.cos(a1) * r1, Math.sin(a1) * r1];
+  });
+  for (const [w, col] of [[4.5, 'rgba(42,24,16,0.7)'], [2.2, '#a8804a'], [1, '#e0c48a']] as const) {
+    x.lineWidth = w;
+    x.strokeStyle = col;
+    x.beginPath();
+    for (const [ax, ay, cx, cy, bx, by] of twigs) {
+      x.moveTo(ax, ay);
+      x.quadraticCurveTo(cx, cy, bx, by);
+    }
+    x.stroke();
+  }
+  return c;
+}
+
+/** Pizza Party's balloon: white (tinted in play), a shine, its knot and string, inked. */
+function balloonArt(): HTMLCanvasElement {
+  const [c, x] = makeCanvas(64, 140);
+  x.strokeStyle = 'rgba(42,24,16,0.6)';
+  x.lineWidth = 2;
+  x.beginPath();
+  x.moveTo(32, 78);
+  x.bezierCurveTo(24, 96, 40, 112, 30, 138);
+  x.stroke();
+  x.beginPath();
+  x.ellipse(32, 40, 26, 34, 0, 0, Math.PI * 2);
+  x.fillStyle = '#ffffff';
+  x.fill();
+  x.lineWidth = 3.5;
+  x.strokeStyle = 'rgba(42,24,16,0.8)';
+  x.stroke();
+  x.beginPath();
+  x.moveTo(27, 80);
+  x.lineTo(37, 80);
+  x.lineTo(32, 73);
+  x.closePath();
+  x.fillStyle = '#ffffff';
+  x.fill();
+  x.stroke();
+  // (its shine stays white under the tint: a pale stroke reads as a highlight)
+  x.beginPath();
+  x.ellipse(22, 26, 6, 11, -0.5, 0, Math.PI * 2);
+  x.fillStyle = 'rgba(255,255,255,0.0)';
+  x.strokeStyle = 'rgba(42,24,16,0.12)';
+  x.lineWidth = 2;
+  x.stroke();
+  return c;
+}
+
+/** Pizza Party's party hat: a striped cone (white, tinted in play; its stripes and pompom stay pale), inked. */
+function hatArt(): HTMLCanvasElement {
+  const [c, x] = makeCanvas(60, 80);
+  x.beginPath();
+  x.moveTo(30, 10);
+  x.lineTo(54, 74);
+  x.quadraticCurveTo(30, 82, 6, 74);
+  x.closePath();
+  x.fillStyle = '#ffffff';
+  x.fill();
+  x.save();
+  x.clip();
+  x.strokeStyle = 'rgba(42,24,16,0.25)';
+  x.lineWidth = 6;
+  for (let i = 0; i < 5; i++) {
+    x.beginPath();
+    x.moveTo(0, 30 + i * 14);
+    x.lineTo(60, 14 + i * 14);
+    x.stroke();
+  }
+  x.restore();
+  x.lineWidth = 3.5;
+  x.strokeStyle = 'rgba(42,24,16,0.85)';
+  x.beginPath();
+  x.moveTo(30, 10);
+  x.lineTo(54, 74);
+  x.quadraticCurveTo(30, 82, 6, 74);
+  x.closePath();
+  x.stroke();
+  x.beginPath();
+  x.arc(30, 9, 7, 0, Math.PI * 2);
+  x.fillStyle = '#fff6d8';
+  x.fill();
+  x.stroke();
+  return c;
 }

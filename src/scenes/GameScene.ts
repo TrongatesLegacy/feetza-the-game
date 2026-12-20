@@ -554,7 +554,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       shopLeft: () => {
         ui.setPlaying(true);
         audio.duck(1);
-        this.legendMoments.waveStart(Object.keys(this.core.run.owned));
+        this.legendMoments.waveStart([...Object.keys(this.core.run.owned), ...this.core.run.armed]);
       },
       crumbling: (ps) => tableCrumble(this.shopEl, ps.map((p) => ({ place: this.core.pizzas.indexOf(p), crust: p.type.crust }))),
       cutDown: (ps) => {
@@ -835,7 +835,7 @@ export class GameScene extends Phaser.Scene implements Arena {
       aliveHooks.bossFight = undefined;
     });
     this.core.flow.table(this.start);
-    this.legendMoments.waveStart(Object.keys(this.core.run.owned));
+    this.legendMoments.waveStart([...Object.keys(this.core.run.owned), ...this.core.run.armed]);
 
     // cursor peel
     // the equipped peel brings the ability; a worn look (if any) only changes how it looks

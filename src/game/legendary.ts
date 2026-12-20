@@ -174,6 +174,18 @@ export const LEGEND_LOOK: Record<string, LegendLook> = {
   zeus: { col: 0x3a8cff, col2: 0xfff4c0, css: '#5a9cff', css2: '#fff4c8', confetti: ['#3a8cff', '#fff4c0', '#a8d0ff', '#1a3a7a', '#ffffff'], line: 'Bolt from the Blue, a Legendary topping' },
   phoenix: { col: 0xffa020, col2: 0xfff0a0, css: '#ffb030', css2: '#fff2b0', confetti: ['#ffa020', '#fff0a0', '#ff5a1a', '#3a1a0a', '#ffffff'], line: 'Phoenix Oven, a Legendary topping' },
   supernova: { col: 0xffd24a, col2: 0xfff8e0, css: '#ffd85a', css2: '#fff8e4', confetti: ['#ffd24a', '#fff8e0', '#c89a2a', '#8a6aa8', '#ffffff'], line: 'Supernova, a Legendary topping' },
+  // and the topping kit's eight: Pizza Angel's copper and gold leaves, Cold Feet's frost and the dawn over the city,
+  // Head Chef's big top red and cream, The Last Slice's bleached noon and red mesas, Pizza Party's party pink and
+  // castle blue, Rainbow Road's washed sky and pot of gold, Second Oven's lacquer red and gold, Sixth Sense's red flare
+  // and the cat's amber-green
+  angel: { col: 0xe8883a, col2: 0xffe08a, css: '#f09a4a', css2: '#ffe49a', confetti: ['#d8782a', '#f0b040', '#b0501e', '#ffd27a', '#fff6e0'], line: 'Pizza Angel, a Legendary topping' },
+  coldfeet: { col: 0x8ad8ff, col2: 0xffc0a8, css: '#9adcff', css2: '#ffc8b0', confetti: ['#8ad8ff', '#ffc0a8', '#eaf8ff', '#5a7aa8', '#ffffff'], line: 'Cold Feet, a Legendary topping' },
+  headchef: { col: 0xff3a4a, col2: 0xfff0c8, css: '#ff5a66', css2: '#fff2d0', confetti: ['#ff3a4a', '#fff0c8', '#ffc83a', '#5ab8ff', '#2a1810'], line: 'Head Chef, a Legendary topping' },
+  lastslice: { col: 0xfff0b0, col2: 0xff7a3a, css: '#fff2b8', css2: '#ff8a4a', confetti: ['#fff0b0', '#ff7a3a', '#c8a064', '#8a3a1a', '#ffffff'], line: 'The Last Slice, a Legendary topping' },
+  pizzaparty: { col: 0xff6ad0, col2: 0x6ad0ff, css: '#ff7ad6', css2: '#7ad6ff', confetti: ['#ff5ab4', '#5ac8ff', '#ffd84a', '#7ae07a', '#b08aff'], line: 'Pizza Party, a Legendary topping' },
+  rainbowroad: { col: 0x7ae8ff, col2: 0xffe070, css: '#8aecff', css2: '#ffe680', confetti: ['#ff6a6a', '#ffb040', '#ffe060', '#7ae07a', '#6ac8ff', '#b08aff'], line: 'Rainbow Road, a Legendary topping' },
+  secondoven: { col: 0xe8322a, col2: 0xffd060, css: '#f04a3a', css2: '#ffd670', confetti: ['#e8322a', '#ffd060', '#fff2d8', '#2a3a6a', '#ffffff'], line: 'Second Oven, a Legendary topping' },
+  sixthsense: { col: 0xff3030, col2: 0xc8e040, css: '#ff4a4a', css2: '#d4e85a', confetti: ['#ff3030', '#c8e040', '#ff8a3a', '#1a2a3a', '#ffffff'], line: 'Sixth Sense, a Legendary topping' },
   appraiser: { col: 0xf2c25a, col2: 0x6ae0b8, css: '#f2c25a', css2: '#a8f0d4', confetti: ['#f2c25a', '#6ae0b8', '#fff2c0', '#7a5210', '#1e4a3e'], line: 'The Appraiser’s loupe, a Legendary topping of Act 10' },
 };
 
