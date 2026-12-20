@@ -218,22 +218,29 @@ function rackBlocks(p: V3, l: V3): number {
   const dx = rq[0] - ox;
   const dy = rq[1] - oy;
   const dz = rq[2] - oz;
-  let t0 = 0;
-  let t1 = 1;
-  const slab = (o: number, d: number, lo: number, hi: number): boolean => {
-    if (Math.abs(d) < 1e-9) return o >= lo && o <= hi;
-    let a = (lo - o) / d;
-    let b = (hi - o) / d;
-    if (a > b) [a, b] = [b, a];
-    t0 = Math.max(t0, a);
-    t1 = Math.min(t1, b);
-    return t0 <= t1;
-  };
+  st0 = 0;
+  st1 = 1;
   if (!slab(ox, dx, -PL_HL, PL_HL)) return 0;
   if (!slab(oy, dy, -PL_HW - 0.04, PL_HW + 0.04)) return 0;
   if (!slab(oz, dz, -1, CUP_Z - 0.02)) return 0;
   // soft where the ray only clips a corner: by how far it runs inside
-  return t1 > 0.001 ? smooth(0, 0.05, (t1 - t0) * len3(dx, dy, dz)) : 0;
+  return st1 > 0.001 ? smooth(0, 0.05, (st1 - st0) * len3(dx, dy, dz)) : 0;
+}
+/** One slab of rackBlocks' ray-box test, narrowing [st0, st1] (module scratch: no closure per shaded pixel). */
+let st0 = 0;
+let st1 = 1;
+function slab(o: number, d: number, lo: number, hi: number): boolean {
+  if (Math.abs(d) < 1e-9) return o >= lo && o <= hi;
+  let a = (lo - o) / d;
+  let b = (hi - o) / d;
+  if (a > b) {
+    const t = a;
+    a = b;
+    b = t;
+  }
+  st0 = Math.max(st0, a);
+  st1 = Math.min(st1, b);
+  return st0 <= st1;
 }
 /** How much an egg or the crock (as balls) shades the segment p→l: 0 clear … 1 blocked, soft at the edge. */
 function ballBlocks(p: V3, l: V3, c: V3, r: number): number {
@@ -280,8 +287,12 @@ const lit = (alb: RGB, w: number, fill: number): RGB => [
 /** A hard gold rim where a surface turns from us towards the egg. */
 function rimOf(p: V3, n: V3, d: V3, k: number): number {
   const nv = Math.max(0, -dot(d, n));
-  const toE = nrm([GE[0] - p[0], GE[1] - p[1], EZ + 0.2 - p[2]]);
-  const nl = dot(n, toE);
+  // (the unit vector to the egg written out: no array per call)
+  const ex = GE[0] - p[0];
+  const ey = GE[1] - p[1];
+  const ez = EZ + 0.2 - p[2];
+  const el = len3(ex, ey, ez) || 1;
+  const nl = n[0] * (ex / el) + n[1] * (ey / el) + n[2] * (ez / el);
   return k * smooth(0.05, 0.45, nl) * (1 - nv) ** 2.2;
 }
 
