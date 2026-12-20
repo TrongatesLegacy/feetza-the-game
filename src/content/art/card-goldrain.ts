@@ -1016,7 +1016,8 @@ function coins(ctx: Ctx, P: Parts, t: number): void {
       const hitT = SHOWER + c.dt;
       // (its time from the hit, wrapped: the last coins of a shower are still settling as the commuter sets off again)
       const d = ((((s - hitT + FALL) % LOOP) + LOOP) % LOOP) - FALL;
-      const spin = P.coins[Math.floor((((t * 16 + j * 3) % 8) + 8) % 8)];
+      // (16 frames a second, 96 a loop: whole turns; each frame centred on its moment, so none changes at the loop point)
+      const spin = P.coins[Math.floor((((t * 16 + j * 3 + 0.5) % 8) + 8) % 8)];
       if (d < -FALL) continue;
       const wh = walkerAt(hitT / LOOP);
       // where it hits: the top of the foot, a little either side
