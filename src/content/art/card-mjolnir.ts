@@ -356,6 +356,8 @@ registerCardScene(MJOLNIR_CARD, (k) => {
       if (!k.calm && u > T.strike && fired !== loopN) {
         fired = loopN;
         sparks.fire(HIT[0], HIT[1], 26, 0, Math.PI, rng(4417));
+        // (thrown at the strike itself, not at this frame a moment after it: on their way by as long as it's been)
+        sparks.update((u - T.strike) * LOOP);
       }
     },
     draw(ctx, t) {
