@@ -23,7 +23,8 @@
 //           pink, orange to dark orange, "a step or two darker").
 //   wash    the share of the hero that is pale near-white (L* 88+, C* under 25): at most 20% (shipped 5–19%; the
 //           stalled glowing pot, bowl, canister, meringues and pins 26–51%: "near-white over most of the body").
-//   marks   the share of the hero's inside (its outline eroded) with a hard edge (an L* step over 12 a pixel) at the
+//   marks   the share of the hero's inside (its outline eroded) with a hard edge (an L* gradient over 12 a pixel, by central differences: a clean
+//           step of about 24 across two pixels) at the
 //           205 px shop crop: at least 7% (shipped 8–31%; the stalled meatball's lumps 3%: lost at shop size).
 //   lit     the share of everything but the hero brighter than L* 45: at least 12% (shipped 11–39%, the
 //           references 12–55%; the stalled bowl, pins, wheel and meringues 5–10%: "a flat dark surround").
@@ -41,10 +42,16 @@ export interface CardValues {
   marks: number;
   lit: number;
   pool: number;
+  /** Not targets: the hero's pixels measured (0: the mask missed it, every hero measure 0) and whether its mid-light or
+   *  darkest quarter is near-grey (its mean a*, b* under 5 from grey), the hue turn then meaningless. */
+  heroPx?: number;
+  hueGrey?: boolean;
 }
 
-/** The targets (see the header): a measure and whether it must be at least (1) or at most (-1) the value. */
-export const VALUE_TARGETS: Record<keyof CardValues, [number, 1 | -1, string]> = {
+type ValueKey = Exclude<keyof CardValues, 'heroPx' | 'hueGrey'>;
+
+/** The targets (see the header; the crown − shade gap is checked apart, in valueLines): a measure and whether it must be at least (1) or at most (-1) the value. */
+export const VALUE_TARGETS: Record<ValueKey, [number, 1 | -1, string]> = {
   crown: [86, 1, "the hero's hottest quarter, L*"],
   shade: [50, -1, "its darkest quarter, L*"],
   hue: [25, 1, 'the hue turns into the shade, degrees'],
@@ -133,6 +140,7 @@ export function cardValues(still: CanvasImageSource, hero: HeroEllipse[]): CardV
   let wash = 0;
   const loAB = [0, 0];
   const midAB = [0, 0];
+  let midN = 0;
   for (let i = 0; i < W * H; i++) {
     if (!mask[i] || ink[i]) continue;
     const l = L[i];
@@ -149,6 +157,7 @@ export function cardValues(still: CanvasImageSource, hero: HeroEllipse[]): CardV
     if (l >= q50 && l < q75) {
       midAB[0] += A[i];
       midAB[1] += B[i];
+      midN++;
     }
     if (l >= 88 && Math.hypot(A[i], B[i]) < 25) wash++;
   }
@@ -213,13 +222,15 @@ export function cardValues(still: CanvasImageSource, hero: HeroEllipse[]): CardV
     marks: (100 * mHit) / Math.max(1, mN),
     lit: (100 * litN) / Math.max(1, sN),
     pool: (100 * hotIn) / Math.max(1, hot),
+    heroPx: hN,
+    hueGrey: Math.hypot(loAB[0], loAB[1]) / Math.max(1, loN) < 5 || Math.hypot(midAB[0], midAB[1]) / Math.max(1, midN) < 5,
   };
 }
 
 /** The card loop's lines: each measure against its target, a miss flagged. */
 export function valueLines(v: CardValues): string[] {
   const miss: string[] = [];
-  const parts = (Object.keys(VALUE_TARGETS) as (keyof CardValues)[]).map((k) => {
+  const parts = (Object.keys(VALUE_TARGETS) as ValueKey[]).map((k) => {
     const [t, dir] = VALUE_TARGETS[k];
     const ok = dir > 0 ? v[k] >= t : v[k] <= t;
     if (!ok) miss.push(`${k} (${VALUE_TARGETS[k][2]}: ${dir > 0 ? 'at least' : 'at most'} ${t})`);
@@ -227,5 +238,7 @@ export function valueLines(v: CardValues): string[] {
   });
   const gap = v.crown - v.shade;
   if (gap < 45) miss.push(`the crown only ${gap.toFixed(0)} over the shade (45 or more)`);
+  if (v.heroPx === 0) miss.unshift('the hero mask is empty (check --hero): every hero measure reads 0');
+  else if (v.hueGrey) miss.push('hue unreliable: the mid-light or darkest quarter is near-grey');
   return [`values: ${parts.join(', ')} (crown − shade ${gap.toFixed(0)})`, ...(miss.length ? [`  ← off target: ${miss.join('; ')}`] : [])];
 }

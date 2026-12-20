@@ -31,13 +31,18 @@ function mount(mode: CardArtMode, w: number, h: number, bg = '#1c120c'): HTMLEle
 
 const png = (c: HTMLCanvasElement): string => c.toDataURL('image/png');
 
-/** A hero's ellipses from `cx,cy,rx,ry;…` (--hero), else the middle of the focus circle (its radius × 0.6). */
-const heroOf = (s: string | undefined, focus: { x: number; y: number; r: number }): { hero: HeroEllipse[]; named: boolean } => {
-  const hero = (s ?? '')
-    .split(';')
-    .map((e) => e.split(',').map(Number))
-    .filter((e) => e.length === 4 && e.every(Number.isFinite)) as HeroEllipse[];
-  return hero.length ? { hero, named: true } : { hero: [[focus.x, focus.y, focus.r * 0.6, focus.r * 0.6]], named: false };
+/** A hero's ellipses from `cx,cy,rx,ry;…` (--hero), else the middle of the focus circle (its radius × 0.6). An
+ *  ellipse that isn't four numbers is dropped and named in `bad`, so a typo shows instead of quietly measuring the
+ *  focus circle. */
+const heroOf = (s: string | undefined, focus: { x: number; y: number; r: number }): { hero: HeroEllipse[]; named: boolean; bad: string[] } => {
+  const bad: string[] = [];
+  const hero: HeroEllipse[] = [];
+  for (const e of (s ?? '').split(';').filter((t) => t.trim())) {
+    const n = e.split(',');
+    if (n.length === 4 && n.every((t) => t.trim() !== '' && Number.isFinite(Number(t)))) hero.push(n.map(Number) as HeroEllipse);
+    else bad.push(e);
+  }
+  return hero.length ? { hero, named: true, bad } : { hero: [[focus.x, focus.y, focus.r * 0.6, focus.r * 0.6]], named: false, bad };
 };
 
 /** How much two frames differ: the mean absolute change per channel (0–255), on a small copy. */
@@ -325,7 +330,7 @@ async function valuesSheet(only?: string[]): Promise<{ sheet: HTMLCanvasElement;
       const named = heroes.get(cid);
       const h = heroOf(named, spec.focus);
       const v = spec.frame === 'window' ? valueLines(cardValues(painted.art.still(), h.hero)) : ['values: a full card (not measured)'];
-      lines.push(`${cid.padEnd(14)} ${v[0].replace('values: ', '')}${h.named ? '' : ' (focus middle)'}`, ...v.slice(1).map((l) => `${''.padEnd(14)} ${l.trim()}`));
+      lines.push(`${cid.padEnd(14)} ${v[0].replace('values: ', '')}${h.named ? '' : ' (focus middle)'}${h.bad.length ? ` (--hero ignored: ${h.bad.join('; ')})` : ''}`, ...v.slice(1).map((l) => `${''.padEnd(14)} ${l.trim()}`));
     } finally {
       painted.art.thin();
       letCachesGo(cid);
@@ -580,6 +585,7 @@ async function run(): Promise<Record<string, unknown>> {
     const h = heroOf(q.get('hero') ?? undefined, spec.focus);
     vLines = valueLines(cardValues(still, h.hero));
     if (!h.named) vLines[0] += ' (the hero taken as the focus circle\'s middle: --hero cx,cy,rx,ry;… names it)';
+    if (h.bad.length) vLines[0] += ` (--hero ignored, not four numbers: ${h.bad.join('; ')})`;
   }
   return {
     still: png(marked),
