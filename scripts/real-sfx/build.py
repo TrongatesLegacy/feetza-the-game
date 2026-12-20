@@ -101,7 +101,14 @@ Colossus remade):
   node scripts/sfx-fetch/freesound.mjs get 49240 82116 186926 244926 244976 262634 326304 379463 381822 412750 442964 \\
        457528 459884 539968 683102 719865 774252 819722 861721 877689 877695 880760 880771 881280 --out SRC_DIR
 
-(244926, 244976, 326304, 412750, 459884 and 774252 were fetched for earlier sets too). Some recipes in
+(244926, 244976, 326304, 412750, 459884 and 774252 were fetched for earlier sets too), and for batch 10's third set (the
+eight kit Legendaries):
+
+  node scripts/sfx-fetch/freesound.mjs get 26349 96632 146962 146968 274121 397018 467883 517676 523978 541354 551037 \\
+       563845 569356 590157 610703 615761 653131 691541 713664 726316 726317 764657 838106 841834 880768 882264 \\
+       882277 882282 --out SRC_DIR
+
+(838106 was fetched for an earlier set too). Some recipes in
 every batch keep a layer of the synthesized file they replace, read from git at OLD_REV, so they need the repo's
 history (a shallow clone won't do).
 
@@ -3820,6 +3827,84 @@ def momentdoomsday():
     ])
 
 
+# --- batch 10's third set: the eight kit Legendaries (they go off in the topping kit, src/core/toppingKit.ts) ---
+
+# --- Pizza Angel: a gust through the beech wood, the leaves whirling up round it and the angel's chord as it rises ---
+def momentangel():
+    return layer([
+        L(726316, 4.00, 1.30, 0.00, 0.0, 0, fin=0.25, fout=0.5, fx='highpass=f=180'),       # the gust
+        L(551037, 2.00, 1.50, 0.12, 0.0, 9, fin=0.2, fout=0.45),                            # the leaves whirling up
+        L(274121, 0.30, 1.60, 0.45, 0.0, -3, fin=0.2, fout=0.7),                            # the angel's chord
+    ])
+
+
+# --- Cold Feet: a cold wind high over the city, chattering teeth, the frost creeping up and cracking off: short ---
+def momentcoldfeet():
+    return layer([
+        L(726317, 3.40, 0.90, 0.00, 0.0, 0, fin=0.1, fout=0.35, fx='highpass=f=700'),       # the cold wind
+        L(517676, 0.70, 0.70, 0.15, 0.0, -4, fin=0.01, fout=0.15),                          # the teeth chattering
+        L(838106, 1.20, 0.60, 0.25, 0.0, 2, fin=0.05, fout=0.2),                            # the frost creeping up
+        L(764657, 0.50, 0.60, 0.72, 0.0, 15, fin=0.002, fout=0.2),                           # the frost cracking off
+    ])
+
+
+# --- Head Chef: the drumroll, the toque cannon's BANG and the confetti popping over the two of him: short ---
+def momentheadchef():
+    return layer([
+        L(397018, 0.10, 0.45, 0.00, 0.0, -2, fin=0.01, fout=0.08),                          # the drumroll
+        L(467883, 0.00, 0.70, 0.42, 0.0, -10, fin=0.002, fout=0.3),                          # the cannon
+        L(26349, 0.00, 0.50, 0.62, 0.0, -3, fin=0.002, fout=0.2),                           # the confetti
+    ])
+
+
+# --- The Last Slice: the mission bell striking twelve, the draw (a whip crack) and a ricochet down the street ---
+def momentlastslice():
+    return layer([
+        L(569356, 0.00, 1.40, 0.00, 0.0, -3, fin=0.005, fout=0.6),                          # the bell
+        L(615761, 0.00, 0.60, 0.85, 0.0, 0, fin=0.002, fout=0.25),                          # the draw
+        L(96632, 0.00, 0.90, 1.00, 0.0, -8, fin=0.002, fout=0.4),                           # the ricochet
+    ])
+
+
+# --- Pizza Party: the bouncy castle's floor boinging, a party horn and the party cheering ---
+def momentpizzaparty():
+    return layer([
+        L(882277, 0.00, 0.55, 0.00, 0.0, -1, fin=0.002, fout=0.15),                         # the floor boinging
+        L(713664, 0.00, 0.90, 0.30, 0.0, -4, fin=0.01, fout=0.3),                           # the party horn
+        L(563845, 0.10, 1.10, 0.40, 0.0, -16, fin=0.1, fout=0.5),                           # the cheer
+    ])
+
+
+# --- Rainbow Road: the rainbow's harp glissando, the shiny foot sliding down it and its splash in the puddle ---
+def momentrainbowroad():
+    return layer([
+        L(610703, 0.00, 1.00, 0.00, 0.0, 3, fin=0.01, fout=0.4),                            # the rainbow
+        L(882282, 0.55, 0.80, 0.30, 0.0, -10, fin=0.05, fout=0.15),                         # the slide down it
+        L(841834, 0.00, 0.40, 1.02, 0.0, 2, fin=0.002, fout=0.15),                          # the splash
+        L(880768, 0.00, 0.80, 1.06, 0.0, -6, fin=0.01, fout=0.4, fx='highpass=f=1500'),     # its sparkle
+    ])
+
+
+# --- Second Oven: the nesting doll's top twisted round (a wooden creak), lifted off (a pop) and its bells ---
+def momentsecondoven():
+    return layer([
+        L(590157, 0.30, 0.90, 0.00, 0.0, 3, fin=0.05, fout=0.2),                            # the twist
+        L(882264, 0.00, 0.40, 0.78, 0.0, -2, fin=0.002, fout=0.2),                          # the top coming off
+        L(523978, 0.20, 0.80, 0.82, -3.0, -10, fin=0.05, fout=0.4, fx='lowpass=f=900'),     # the warm light
+        L(541354, 0.00, 0.90, 0.92, 0.0, -5, fin=0.005, fout=0.4),                           # the bells
+    ])
+
+
+# --- Sixth Sense: the rainy alley, its neon buzzing, the cat's low growl and the pupil snapping to a slit: short ---
+def momentsixthsense():
+    return layer([
+        L(691541, 2.40, 1.00, 0.00, 0.0, -6, fin=0.2, fout=0.4),                             # the rain
+        L(653131, 0.00, 0.80, 0.00, 0.0, 16, fin=0.1, fout=0.3),                            # the neon
+        L(146968, 1.00, 0.80, 0.15, 0.0, 14, fin=0.05, fout=0.3),                            # the growl
+        L(146962, 0.40, 0.45, 0.45, 0.0, 6, fin=0.01, fout=0.2),                            # the slit
+    ])
+
+
 AMB = {'jotunheim': ('ambience_jotunheim', lambda: wrap(jotunheim())), 'bifrost': ('ambience_bifrost', bifrost),
        'firstpizzeria': ('ambience_firstpizzeria', lambda: wrap(firstpizzeria()), dict(limit=0.62)),
        'hotgates': ('ambience_hotgates', lambda: wrap(hotgatesloop())),
@@ -4237,6 +4322,16 @@ RECIPES = {
     'momentzeus': ('sfx_legendmoment_zeus', momentzeus, 1.20, -12.0, 0.4, 0.70, LIGHT),
     'momentphoenix': ('sfx_legendmoment_phoenix', momentphoenix, 1.00, -12.0, 0.3),
     'momentsupernova': ('sfx_legendmoment_supernova', momentsupernova, 1.00, -12.8, 0.35, 0.70, LIGHT),
+    # (and the eight kit Legendaries: the once-a-run ones as loud as Total Eclipse, the once-a-wave and the
+    # mid ones as Pizzapocalypse, the frequent ones as Thunder Peel)
+    'momentangel': ('sfx_legendmoment_angel', momentangel, 2.00, -11.5, 0.6, 0.70),
+    'momentlastslice': ('sfx_legendmoment_lastslice', momentlastslice, 1.90, -10.6, 0.5),
+    'momentsecondoven': ('sfx_legendmoment_secondoven', momentsecondoven, 1.80, -10.8, 0.5),
+    'momentcoldfeet': ('sfx_legendmoment_coldfeet', momentcoldfeet, 1.30, -11.8, 0.35),
+    'momentpizzaparty': ('sfx_legendmoment_pizzaparty', momentpizzaparty, 1.50, -11.8, 0.4),
+    'momentrainbowroad': ('sfx_legendmoment_rainbowroad', momentrainbowroad, 1.70, -13.0, 0.45),
+    'momentheadchef': ('sfx_legendmoment_headchef', momentheadchef, 1.20, -13.4, 0.35, 0.70, LIGHT),
+    'momentsixthsense': ('sfx_legendmoment_sixthsense', momentsixthsense, 1.15, -15.5, 0.35, 0.70, LIGHT),
 }
 
 # the one-shots the game loops (batch 7): name -> (file, render, loop length s, 50 ms RMS peak dB); see loop_master()
