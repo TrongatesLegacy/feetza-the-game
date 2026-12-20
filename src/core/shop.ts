@@ -28,7 +28,7 @@ import { cardCount, counterFreebie, counterPrice, dealBlock, dealCards, freeLunc
 import { usesMeter } from '../game/abilities';
 import { SELL_LIMIT, SELL_SFX, sellPizza as salePizza, sellTopping as saleTopping } from '../game/sellPrice';
 import type { CounterSnap, RunSnapshot } from '../game/snapshot';
-import { markToppingsSeen, nextLockedPizza, persist, save } from '../systems/save';
+import { markToppingsSeen, persist, save } from '../systems/save';
 import { setupOf } from '../data/meta';
 import { GOLDEN_MENU, GOLDEN_BY_ID, boughtActs, type GoldenDef } from '../data/goldenMenu';
 import { Setup, type RunActData } from '../effects';
@@ -456,7 +456,6 @@ export class Shop<F extends FootState, P extends PizzaState> {
         sold: sh.sold.has(u.id),
       };
     });
-    const next = nextLockedPizza(PIZZAS);
     // the Golden Menu (src/data/goldenMenu.ts): each item's price, text and whether it's on offer, from what it declares
     const golden: GoldenItem[] = GOLDEN_MENU.map((g) => this.goldenItem(g));
     // Golden Ticket, Owner's Discount; Royal Wedding
@@ -500,8 +499,6 @@ export class Shop<F extends FootState, P extends PizzaState> {
       lastStand,
       yours: this.yourToppings(),
       golden,
-      // bank already holds this run's boss and event crusts; only the end-of-run part is still to come
-      progress: { runCrusts: r.crustsEarned(this.g.figOnTable()), bank: save.crusts - r.bankedCrusts, next: next ? { name: next.name, cost: next.cost } : null },
     };
   }
 

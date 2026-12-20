@@ -12,7 +12,7 @@ import { awardMilestones, milestoneProgress } from '../game/Run';
 import { AUTO_TOPPING_NOTE, RARITY_DEFS, Rarity, UPGRADE_KIND_DEFS, UpgradeKind, isAutoTopping, kindOf } from '../data/upgrades';
 import { UPGRADES, UPGRADE_BY_ID } from '../content/toppingData';
 import { cardLine, cardText, type CardText } from '../game/cardText';
-import { glyph, slamPrompt } from '../systems/gamepad';
+import { slamPrompt } from '../systems/gamepad';
 import type { EmptySlot, RunSummary, SellButton, ShopActions, ShopCard, ShopPizza, ShopState, SlotSymbol, YourTopping } from './shopTypes';
 import { INTROS, freshBar, freshForever, pizzaThumb } from './bits';
 import { tierAttrs, tierFrame, tierGem, tierLabel } from './pizzaTier';
@@ -42,7 +42,8 @@ import { PEELS, PEEL_BY_ID, buyPeel, checkPeelAchievements, equipPeel, equippedP
 import { HERO_SUBS } from '../content/heroPeels';
 import { PEEL_GRADE_ORDER, PEEL_ROLES, peelGrade, peelRole, type PeelGrade, type PeelRole } from '../game/peelRanks';
 import { dropdown } from './dropdown';
-import { cardScrimStyle, cartPop, redrawArt, rewatchArt, toppingArt, toppingHasArt, useDeviceTilt } from './cardArt';
+import { installHoverHold } from './hoverHold';
+import { type ArtKeep, cardScrimStyle, cartPop, redrawArt, rewatchArt, toppingArt, toppingHasArt, useDeviceTilt } from './cardArt';
 import { cardScenesIn, cardScenesReady, loadCardScenes } from '../game/cardScenes';
 import { lazyImgs } from './lazyImg';
 import { loadPlaces } from '../game/sceneLoad';
@@ -267,8 +268,8 @@ function tcardTop(id: string, icon: string, tag: HTMLElement, lazy = false): HTM
 /** A topping's art window (Common, Rare, Epic; a Legendary without art): its art, or its icon on its rarity's tint,
  *  the kind chip and the level (NEW, LV 1 → 2, a deal) on its top edge in a row of chips (pills), centred under the
  *  rarity tab (Tron, 2026-12-10). The shop card, the STATS pop-up, the Pizzeria's list and the pick windows. */
-export function toppingWindow(id: string, icon: string, kind: HTMLElement, lvl?: HTMLElement | null, lazy = false): HTMLElement {
-  const art = toppingArt(id, 'window', { lazy });
+export function toppingWindow(id: string, icon: string, kind: HTMLElement, lvl?: HTMLElement | null, lazy = false, keep?: ArtKeep): HTMLElement {
+  const art = toppingArt(id, 'window', { lazy, keep });
   return h('div', { class: `cwin ${art ? 'has-art' : 'no-art'}` }, art ?? h('div', { class: 'icon' }, icon), pills(kind, lvl ?? undefined));
 }
 
@@ -332,8 +333,8 @@ export function toppingCardSample(id: string): HTMLElement {
  * row of chips centred under the rarity tab (pills): on the top edge of a card's window, or on a full-art card (a
  * Legendary with art) over its art, its name, text and button packed onto the scrim at its foot.
  */
-function cardTagsAndPlaque(id: string, icon: string, kind: HTMLElement, lvl: HTMLElement | undefined, full: boolean, name: HTMLElement, text: HTMLElement, button: HTMLElement, lazy = false): HTMLElement[] {
-  if (!full) return [toppingWindow(id, icon, kind, lvl, lazy), name, text, button];
+function cardTagsAndPlaque(id: string, icon: string, kind: HTMLElement, lvl: HTMLElement | undefined, full: boolean, name: HTMLElement, text: HTMLElement, button: HTMLElement, lazy = false, keep?: ArtKeep): HTMLElement[] {
+  if (!full) return [toppingWindow(id, icon, kind, lvl, lazy, keep), name, text, button];
   return [overArt(), pills(kind, lvl), ...plaqued(true, name, text, button)];
 }
 
@@ -359,7 +360,7 @@ function ownedState(y: YourTopping, wave: number): { short: string; long: string
  * A topping you have as its card (Your Toppings' cards view): the shop's card (its frame, art, chips, name and text,
  * a Legendary's full art) with the text at the level you have and, under it as the rows have it, what the next level
  * brings (the cards' text block two lines taller to hold it, on every card); where BUY sits, its level on a bar of the
- * same height (LV 2 / 4, MAX, a one-use card's state). Nothing to buy, so no key, price or hover lift. Its art is
+ * same height (LV 2 / 4, MAX, a one-use card's state). Nothing to buy, so no price or hover lift. Its art is
  * lazy: a grid of forty cards decodes only the ones on screen (src/ui/cardArt.ts).
  */
 function ownedCard(y: YourTopping, wave: number, sell?: (id: string) => void): HTMLElement {
@@ -1211,6 +1212,8 @@ class UI {
     this.root = document.getElementById('ui')!;
     this.layer = h('div', { class: 'layer' });
     this.root.append(this.layer);
+    // (a card or button lifted on hover keeps still with the pointer at its edge: src/ui/hoverHold.ts)
+    installHoverHold();
   }
 
   setPlaying(on: boolean): void {
@@ -1652,19 +1655,9 @@ class UI {
     /** Counter offers already dealt (kind:id): only new ones play their tier's entrance. */
     const dealtOffers = new Set<string>();
     const wrap = h('div', { class: 'shop2' });
+    // (the cards' art elements, handed back on each redraw: a buy, Reheat or reroll never blanks or restarts them)
+    const keep: ArtKeep = new Map();
     let screen: HTMLElement;
-    const onKey = (e: KeyboardEvent) => {
-      if (this.stack[this.stack.length - 1] !== screen) return;
-      const n = parseInt(e.key, 10);
-      if (n >= 1 && n <= st.cards.length) act.buy(st.cards[n - 1].id);
-      const k = e.key.toLowerCase();
-      if (k === 'r' && st.canReroll) act.reroll();
-      // Enter on a focused card or button presses that control, not Next Wave
-      const fe = document.activeElement as HTMLElement | null;
-      const onControl = !!fe && fe !== document.body && screen.contains(fe) && !fe.classList.contains('next');
-      if (k === 'n' || (k === 'enter' && !onControl)) act.next();
-    };
-    window.addEventListener('keydown', onKey);
     // (a dead pizza: every slice eaten, its plate empty but for crumbs)
     const sliceArt = (p: ShopPizza, size: number) => pizzaThumb(p.id, p.slices, p.max, size, p.stale, p.dead);
     const render = () => {
@@ -1680,7 +1673,7 @@ class UI {
       // topping cards
       // cards already on the table don't deal in again when the shop redraws after a purchase;
       // only new ones (after a reroll) animate
-      const cards = st.cards.map((c, i) => {
+      const cards = st.cards.map((c) => {
         // shop toppings: a struck-through usual price when it's cheaper today
         // a deal's chip (HALF PRICE…) says it's cheaper today: the button shows just today's price
         const was = '';
@@ -1693,7 +1686,6 @@ class UI {
           toppingFrame(),
           // its rarity, a tab of its frame
           h('div', { class: 'rarity ttab' }, c.rarity),
-          h('div', { class: 'key' }, String(i + 1)),
           // Exclusive Menu's guaranteed card: marked, so it's clear which one a reroll gives up
           c.exclusive && !c.sold ? h('span', { class: 'xtag', title: 'Exclusive Menu: this shop’s guaranteed Epic-or-better card. A reroll gives it up.' }, 'EXCLUSIVE') : null,
           // the late game's: a Late Menu topping, or a Prime level past the cap (Exclusive's tab wins when both are)
@@ -1713,9 +1705,11 @@ class UI {
             // (F.cardTextFit() checks every topping's text fits)
             h('div', { class: 'ctext', title: c.downside ? `${c.desc} · ▼ ${c.downside}` : c.desc }, h('div', { class: 'desc' }, c.desc), c.downside ? h('div', { class: 'down' }, `▼ ${c.downside}`) : null),
             b,
+            false,
+            keep,
           ),
         );
-        if (full) el.querySelector('.cwin')?.before(toppingArt(c.id, 'full', { host: el }) ?? '');
+        if (full) el.querySelector('.cwin')?.before(toppingArt(c.id, 'full', { host: el, keep }) ?? '');
         tightenText(el);
         el.addEventListener('click', () => !c.sold && act.buy(c.id));
         el.addEventListener('keydown', (e) => e.key === 'Enter' && !c.sold && act.buy(c.id));
@@ -1724,7 +1718,7 @@ class UI {
         return el;
       });
       // the slots this deal left empty (Exclusive Menu's two fewer, a bare shelf…): the row keeps the shop's whole number
-      // of slots, every card the same size, each empty one a quiet card saying why (no key, no hover, no tilt)
+      // of slots, every card the same size, each empty one a quiet card saying why (no hover, no tilt)
       const empties = st.empty.map((e) => emptySlotCard(e));
       const slots = cards.length + empties.length;
       const yoursBtn = btn('YOUR TOPPINGS', 'small cream', () => act.toppings(), { title: 'Every topping you have, its level, and when used ones come back. Sell one here, once a shop.', 'aria-label': `Your toppings: ${st.yours.filter((y) => y.back === null).length}` });
@@ -1940,13 +1934,12 @@ class UI {
       next.addEventListener('padhold', () => act.next());
       // the pause menu from the shop: settings, save and leave, or quit
       const gear = btn(GEAR_SVG, 'shop-pause cream', () => act.pause(), { 'aria-label': 'Pause menu', title: 'Pause menu (Esc)' });
-      const pr = st.progress;
-      const prog = h('div', { class: 'crust-progress', html: `${CRUST_SVG.replace('class="coin"', 'class="coin-ico"')} <b>+${pr.runCrusts}</b> crusts this run${pr.next ? (pr.bank + pr.runCrusts >= pr.next.cost ? ` · ${pr.next.name} ready to unlock` : ` · next: ${pr.next.name} ${pr.bank + pr.runCrusts}/${pr.next.cost}`) : ''}` });
       wrap.replaceChildren(
         head,
         h('div', { class: 'shop-body' }, h('div', { class: 'shop-left' }, toppings, table), h('div', { class: 'shop-right' }, counter, golden, h('div', { class: 'next-row' }, gear, next))),
-        h('div', { class: 'shop-foot' }, prog, h('span', { class: 'hint kbd-hint', html: `<span class="kbd">1</span>–<span class="kbd">${st.cards.length}</span> buy · <span class="kbd">R</span> reroll · <span class="kbd">Enter</span> next wave · <span class="kbd">Esc</span> menu` }), h('span', { class: 'hint pad-hint', html: `<span class="glyph">${glyph('A')}</span> buy · <span class="glyph">${glyph('Y')}</span> reroll · <span class="glyph">${glyph('LB')}</span><span class="glyph">${glyph('RB')}</span> sections · hold <span class="glyph">${glyph('MENU')}</span> next wave` })),
       );
+      // (what this deal no longer shows is let go: src/ui/cardArt.ts sweeps its element)
+      for (const [k, el] of keep) if (!wrap.contains(el)) keep.delete(k);
     };
     /** Cards already shown sold (a card bought since pops its art). */
     const soldSeen = new Set<string>();
@@ -1965,7 +1958,6 @@ class UI {
       for (const c of st.cards) dealt.add(c.id);
       if (focusIdx >= 0) (wrap.querySelectorAll<HTMLElement>('button, [tabindex="0"]')[focusIdx] ?? null)?.focus();
     });
-    this.onClose(screen, () => window.removeEventListener('keydown', onKey));
     return screen;
   }
 
@@ -2078,7 +2070,7 @@ class UI {
       );
     };
     search.addEventListener('input', filter);
-    // typing in the box mustn't trigger the shop's keys (1-4 buy, R reroll, N next wave)
+    // typing in the box mustn't reach the game's own keys (M mutes, Space slams)
     search.addEventListener('keydown', (e) => e.stopPropagation());
     ytView(body, (on) => {
       if (on === cards) return;

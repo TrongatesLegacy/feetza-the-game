@@ -528,6 +528,24 @@ export function installDevTools(game: Phaser.Game): void {
           }
           if (el.scrollWidth > el.clientWidth + 2 && (cs.overflow === 'hidden' || cs.textOverflow === 'ellipsis' || cs.whiteSpace === 'nowrap') && el.clientWidth > 0 && textOverruns(el, r, cs)) out.push({ where: 'dom', text, issue: 'cut off' });
         }
+        // blocks of a screen laid out side by side or one over another (the shop's heading, sections and Next Wave
+        // row, a panel) mustn't overlap (a section running into its neighbour or the screen's foot), nor a section's
+        // cards, tiles and offers run past its edges (outside a scrolling list)
+        const blocks = [...document.querySelectorAll<HTMLElement>('#ui .shop2 > *, #ui .shop-left > *, #ui .shop-right > *, #ui .screen > .panel')].filter((b) => b.getBoundingClientRect().width > 0 && !b.getAnimations?.().some((an) => an.playState === 'running'));
+        const meet = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+        for (let i = 0; i < blocks.length; i++)
+          for (let j = i + 1; j < blocks.length; j++) {
+            if (blocks[i].contains(blocks[j]) || blocks[j].contains(blocks[i])) continue;
+            if (meet(blocks[i].getBoundingClientRect(), blocks[j].getBoundingClientRect())) out.push({ where: 'dom', text: `${blocks[i].className} / ${blocks[j].className}`.slice(0, 50), issue: 'blocks overlap' });
+          }
+        for (const sec of document.querySelectorAll<HTMLElement>('#ui .shop-sec')) {
+          const c = sec.getBoundingClientRect();
+          for (const k of sec.querySelectorAll<HTMLElement>('.card, .ptile, .offer')) {
+            const r = k.getBoundingClientRect();
+            if (!r.width || k.closest('.cards.row') || getComputedStyle(k).transform !== 'none') continue;
+            if (r.bottom > c.bottom + 2 || r.top < c.top - 2 || r.right > c.right + 2) out.push({ where: 'dom', text: (k.textContent ?? '').trim().slice(0, 50), issue: 'past its section' });
+          }
+        }
         // pills side by side in one row (status, rank, kind chips, tags) must match: one height, one centre line, so
         // a row of them reads as a set (a pill with a badge or an emoji inside it grows taller than its neighbours)
         const rows = new Map<Element, DOMRect[]>();

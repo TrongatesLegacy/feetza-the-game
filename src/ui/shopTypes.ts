@@ -141,7 +141,6 @@ export interface ShopState {
   /** Toppings you own, for the Your Toppings window. */
   yours: YourTopping[];
   golden: GoldenItem[];
-  progress: { runCrusts: number; bank: number; next: { name: string; cost: number } | null };
 }
 
 export interface YourTopping {

@@ -134,7 +134,8 @@ body {
   white-space: nowrap;
 }
 
-.btn:hover {
+.btn:hover,
+.btn.hold {
   transform: translateY(-0.06em) scale(1.03);
   filter: brightness(1.08);
 }
@@ -461,7 +462,8 @@ h3 {
 }
 
 .made-by:hover,
-.made-by:focus-visible {
+.made-by:focus-visible,
+.made-by.hold {
   transform: translateY(-0.12em);
   background: rgba(42, 24, 16, 0.92);
 }
@@ -1320,7 +1322,8 @@ body.reduced-motion .slam .furnace * {
 }
 
 .card:hover,
-.card:focus-visible {
+.card:focus-visible,
+.card.hold {
   transform: translateY(-0.6em) rotate(-1deg) scale(1.03);
   box-shadow: 0 0.9em 0 var(--ink), 0 0 0 0.35em var(--rc) inset, 0 1.6em 3em rgba(0, 0, 0, 0.55);
   outline: none;
@@ -1430,16 +1433,6 @@ body.reduced-motion .slam .furnace * {
   animation: pulse 0.6s ease infinite;
 }
 
-.card .key {
-  position: absolute;
-  top: 0.7em;
-  left: 0.8em;
-  font-family: 'Lilita One', sans-serif;
-  font-size: 1.1em;
-  color: var(--ink);
-  opacity: 0.45;
-}
-
 .shopbar {
   display: grid;
   gap: 0.7em;
@@ -1529,45 +1522,6 @@ body.reduced-motion .slam .furnace * {
   font-size: 0.75em;
   color: var(--tomato-d);
   letter-spacing: 0.04em;
-}
-
-.crust-progress {
-  display: flex;
-  gap: 1.4em;
-  align-items: center;
-  font-size: 1.3em;
-  font-weight: 700;
-  color: #fff6e2;
-  background: rgba(18, 10, 6, 0.75);
-  border: 0.12em solid rgba(255, 210, 63, 0.5);
-  border-radius: 1em;
-  padding: 0.3em 1em;
-  margin-top: -0.4em;
-}
-
-.crust-progress b {
-  color: var(--cheese);
-}
-
-.crust-progress .next {
-  display: flex;
-  align-items: center;
-  gap: 0.4em;
-}
-
-.crust-progress .bar {
-  display: inline-block;
-  width: 7em;
-  height: 0.7em;
-  border-radius: 1em;
-  background: rgba(255, 255, 255, 0.18);
-  overflow: hidden;
-}
-
-.crust-progress .bar i {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, #ff9f1c, var(--cheese));
 }
 
 .callouts {
@@ -1898,7 +1852,8 @@ input[type='range']::-moz-range-thumb {
   margin-top: auto;
 }
 
-.tile:hover {
+.tile:hover,
+.tile.hold {
   transform: translateY(-0.2em);
 }
 
@@ -2156,15 +2111,13 @@ input[type='range']::-moz-range-thumb {
 }
 
 /* keyboard hints over the dimmed game get an outline instead of relying on the dim layer */
-.upgrade-wrap .kbd-hint,
-.shop2 .kbd-hint {
+.upgrade-wrap .kbd-hint {
   paint-order: stroke fill;
   -webkit-text-stroke: 0.25em var(--ink);
   text-shadow: none !important;
 }
 
-.upgrade-wrap .kbd-hint .kbd,
-.shop2 .kbd-hint .kbd {
+.upgrade-wrap .kbd-hint .kbd {
   -webkit-text-stroke: 0;
 }
 
@@ -2930,37 +2883,6 @@ body.pad .slam .pd {
   width: calc(var(--hold, 0) * 100%);
   background: rgba(255, 255, 255, 0.35);
   pointer-events: none;
-}
-
-.shop-foot {
-  display: flex;
-  justify-content: flex-start;
-  padding-right: 30em;
-  align-items: center;
-  gap: 1em;
-  color: var(--cream);
-}
-
-.shop-foot .hint {
-  color: var(--cream);
-  white-space: nowrap;
-}
-
-.shop-foot .crust-progress {
-  white-space: nowrap;
-  flex: 0 0 auto;
-}
-
-.shop-foot .crust-progress {
-  margin: 0;
-}
-
-.pad-hint {
-  display: none;
-}
-
-body.pad .pad-hint {
-  display: inline;
 }
 
 body.pad .kbd-hint {
@@ -5140,7 +5062,9 @@ body.still-peels .peel-big.shiny::after {
   cursor: default;
 }
 /* (nothing to buy: no lift, but a Legendary still tilts with the pointer; above the shop's hover rules) */
-.yt-list.yt-cards .card.tframed:not(.cart-tilts):hover {
+.yt-list.yt-cards .card.tframed:not(.cart-tilts):hover,
+above the shop's hover rules) */
+.yt-list.yt-cards .card.tframed:not(.cart-tilts).hold {
   transform: none;
   box-shadow: 0 0.45em 0 var(--ink), 0 1em 2.4em rgba(0, 0, 0, 0.5);
 }
@@ -5938,22 +5862,14 @@ body.still-peels .peel-big.shiny::after {
 }
 
 .roul-tile:hover,
-.roul-tile:focus-visible {
+.roul-tile:focus-visible,
+.roul-tile.hold {
   transform: translateY(-0.6em) rotate(-1deg) scale(1.03);
   outline: none;
 }
 
 .roul-tile.shiny {
   box-shadow: 0 0.45em 0 var(--ink), 0 0 0 0.35em var(--cheese) inset, 0 1em 2.4em rgba(0, 0, 0, 0.5);
-}
-
-.roul-tile .key {
-  position: absolute;
-  top: 0.7em;
-  left: 0.8em;
-  font-family: 'Lilita One', sans-serif;
-  font-size: 1.1em;
-  opacity: 0.45;
 }
 
 .roul-pic {
@@ -7690,7 +7606,8 @@ body:not(.reduced-motion) .kind-tab.k-special { animation: kindShine 3.6s ease-i
 }
 .tcard.tframed { box-shadow: none; }
 :is(.shop2, .yt-cards) .card.tframed:hover,
-:is(.shop2, .yt-cards) .card.tframed:focus-visible { box-shadow: 0 0.9em 0 var(--ink), 0 1.6em 3em rgba(0, 0, 0, 0.55); }
+:is(.shop2, .yt-cards) .card.tframed:focus-visible,
+:is(.shop2, .yt-cards) .card.tframed.hold { box-shadow: 0 0.9em 0 var(--ink), 0 1.6em 3em rgba(0, 0, 0, 0.55); }
 .tframed > .tfx {
   position: absolute;
   inset: 0;
@@ -8291,3 +8208,82 @@ body.reduced-motion .pzr-legendary img { animation: none !important; }
 /* the STATS pop-up's card: what it sells for (in the shop) */
 .tipbox .tip-card .tip-sell { font-size: 0.8em; font-weight: 700; color: var(--ink-soft); margin-top: 0.3em; text-align: center; }
 .tipbox .tip-card .tip-sell b { color: var(--ink); }
+
+/* ——— The shop fills the screen (Tron, 2026-12-20): a slim heading row (the title with its line beside it, the purses
+   smaller), no footer, and both columns down to the same small margin above the screen's foot. On the left the toppings
+   and Your Table share the height; on the right the counter, the Golden Menu and Next Wave. The spare height goes to
+   the cards' art windows and the table's pizza pictures. ——— */
+.shop2 {
+  height: 96cqh;
+  max-height: none;
+  gap: 0.6em;
+}
+.shop-head {
+  flex: none;
+  gap: 1em;
+}
+.shop-head > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8em;
+  min-width: 0;
+}
+.shop-head .title {
+  font-size: 2.4em;
+}
+.shop-sub {
+  font-size: 1.1em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.shop-head .purse {
+  font-size: 1.45em;
+  padding: 0.15em 0.9em 0.15em 0.45em;
+}
+.shop-body {
+  flex: 1 1 0;
+  min-height: 0;
+  align-items: stretch;
+}
+.shop-left,
+.shop-right {
+  min-height: 0;
+}
+/* the toppings take what the cards need and a share of the spare; Your Table the rest */
+.shop-left > .shop-sec.toppings {
+  flex: 1.25 0 auto;
+}
+.shop-left > .shop-sec.table {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.shop-sec.toppings > .cards {
+  flex: 1 1 auto;
+  grid-auto-rows: 1fr;
+}
+.shop-sec.table > .strip {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-auto-rows: minmax(0, 1fr);
+}
+/* a pizza's picture grows into its tile's spare height */
+.shop-sec.table .ptile {
+  min-height: 0;
+}
+.shop-sec.table .ptile > .pt-pic {
+  flex: 1 1 auto;
+  min-height: 5em;
+  width: 100%;
+}
+.shop-sec.table .ptile > .pt-pic > .pthumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.shop-sec.table .ptile > .ds {
+  flex: none;
+}

@@ -15,9 +15,15 @@
 //   it). Only cards on screen and on the top window animate: off screen, under another window, in a hidden tab or
 //   with reduced motion they hold still (one rAF loop for every card, stopped when none moves).
 // - Lazy (`lazy`: a long grid of cards, Your Toppings' cards view): a card's art isn't asked for until it first comes
-//   on screen (none of a never-seen card's art is decoded or drawn), and off screen again it's a still (`cart-asleep`:
-//   src/game/cardArt.ts thins it as a list row's), decoded whole again when it's back on screen. So only the cards on
-//   screen hold their pieces, however many the grid has.
+//   near the screen (within NEAR of its scrolling list: decoded before it scrolls into view, so it never comes on blank),
+//   and well off it again it's a still (`cart-asleep`: src/game/cardArt.ts thins it as a list row's), decoded whole
+//   again when it's near once more. So only the cards on or near the screen hold their pieces, however many the grid
+//   has, and a card scrolled back and forth over the list's edge (a trackpad's small steps, its momentum) never sleeps,
+//   wakes or redraws there.
+// - Kept across a redraw (`keep`: the shop draws itself afresh on every buy, Reheat or reroll): a card still on show is
+//   handed its element back, with its pixels, its live code and its time, so nothing blanks, fades in again or jumps.
+// - Shown at once when its art is in memory (a card seen this session): no fade; one whose art had to be fetched or
+//   decoded fades in.
 // - Going live is spread out: a card shows its still at once, and its live code is set up and its `prepare` steps run
 //   (CardHooks.prepare: its feet painted, its caches made) a slice at a time in idle moments, one card after another;
 //   only then does it move. A frame starts at most one card moving for the first time. So a shop of six Legendaries
@@ -85,6 +91,14 @@ interface Shown {
   placed: boolean;
   /** When it was made (ms): one never put on the page is let go after a while. */
   made: number;
+  /** When its art was asked for (ms): art in hand within a frame or two shows at once, no fade. */
+  asked: number;
+  /** Lazy: within NEAR of its scrolling list's view (its near observer's, once it's on the page). */
+  near?: boolean;
+  /** Lazy: watched by its list's near observer. */
+  nearWatched?: boolean;
+  /** Its host's tilt listeners, to move them to the card that next holds it (keep). */
+  unhost?: () => void;
 }
 
 /** A card in the go-live queue: its live code made, then its prepare steps run, a slice per idle moment. */
@@ -107,6 +121,37 @@ let last = 0;
 /** Time since the last drawn frame: moving cards draw at most 30 times a second (a 120 Hz screen draws every fourth). */
 let owed = 0;
 const watched = new WeakSet<Element>();
+/** How far past its scrolling list's view (each way, a share of the list's height) a lazy card counts as near. */
+const NEAR = '100% 0px';
+/** The near observers, one per scrolling list (null: the page's view). */
+const nearIOs = new Map<Element | null, IntersectionObserver>();
+
+/** Is a lazy card's art wanted (near the view; before its near observer has said, on screen)? A card not lazy: always. */
+const awake = (s: Shown): boolean => !s.lazy || (s.nearWatched ? !!s.near : s.onScreen);
+
+/** Watch a lazy card against its scrolling list, with NEAR's margin (once it's on the page: the list it's in). */
+function watchNear(s: Shown): void {
+  if (s.nearWatched || !s.el.isConnected) return;
+  const root = s.el.closest('.scroll');
+  let o = nearIOs.get(root);
+  if (!o) {
+    o = new IntersectionObserver(
+      (es) => {
+        for (const e of es) {
+          const x = byEl.get(e.target);
+          if (!x || !x.lazy) continue;
+          if (x.near === e.isIntersecting && x.nearWatched) continue;
+          x.near = e.isIntersecting;
+          wake(x);
+        }
+      },
+      { root, rootMargin: NEAR },
+    );
+    nearIOs.set(root, o);
+  }
+  s.nearWatched = true;
+  o.observe(s.el);
+}
 
 function observe(s: Shown): void {
   io ??= new IntersectionObserver((es) => {
@@ -115,7 +160,10 @@ function observe(s: Shown): void {
       if (!x) continue;
       x.placed = true;
       x.onScreen = e.isIntersecting;
-      if (x.lazy) wake(x);
+      if (x.lazy) {
+        watchNear(x);
+        if (!x.nearWatched) wake(x);
+      }
       if (x.onScreen) {
         draw(x);
         kick();
@@ -130,8 +178,9 @@ function observe(s: Shown): void {
       x.placed = true;
       x.w = e.contentRect.width;
       x.h = e.contentRect.height;
-      // (a lazy card off screen is drawn when it's back: wake)
-      if (!(x.lazy && !x.onScreen)) draw(x);
+      if (x.lazy) watchNear(x);
+      // (a lazy card asleep is drawn when it wakes)
+      if (awake(x)) draw(x);
     }
   });
   // a window closing over the cards lets them move again
@@ -147,15 +196,19 @@ function observe(s: Shown): void {
   ro.observe(s.el);
 }
 
-/** A lazy card on or off screen: on, its art whole (asked for again if it never was, or was thinned to its still since);
- *  off, its still, its live hooks let go and marked asleep, so the next card decoded thins it. */
+/** A lazy card near the view or far from it: near, its art whole (asked for again if it never was, or was thinned to
+ *  its still since); far, its still, its live hooks let go and marked asleep, so the next card decoded thins it. */
 function wake(s: Shown): void {
-  s.el.classList.toggle('cart-asleep', !s.onScreen);
-  if (s.onScreen) {
+  const on = awake(s);
+  s.el.classList.toggle('cart-asleep', !on);
+  if (on) {
     // (the art it holds may have been thinned, or let go past the cap while it was off the page: only the loaded one's
     // pieces are sure to be open)
     const want = !s.art || s.art !== cardArtNow(s.id) || (!s.hooks && !s.going && !!cardLiveFn(s.id) && s.art.spec.motion !== 'still');
-    if (want) void cardArt(s.id).then((a) => a && s.onScreen && s.el.isConnected && start(s, a));
+    if (want) {
+      s.asked = madeAt();
+      void cardArt(s.id).then((a) => a && awake(s) && s.el.isConnected && start(s, a));
+    }
     return;
   }
   goStill(s);
@@ -200,6 +253,9 @@ function sweep(): void {
       shown.delete(x);
       io?.unobserve(x.el);
       ro?.unobserve(x.el);
+      for (const o of nearIOs.values()) o.unobserve(x.el);
+      x.nearWatched = false;
+      x.unhost?.();
       goStill(x);
     }
 }
@@ -242,8 +298,9 @@ function frame(now: number): void {
   for (const s of shown) {
     if (s.held) continue;
     if (!moving(s)) {
-      // (it just stopped: its still)
-      if (s.live) {
+      // (it just stopped where it shows: its still. Scrolled off screen it keeps its last frame, so it comes back on
+      // as it went, and carries on from there: drawing its still there popped it at the list's edge)
+      if (s.live && s.onScreen && s.el.isConnected) {
         s.live = false;
         draw(s);
       }
@@ -504,8 +561,8 @@ function drawFill(ctx: CanvasRenderingContext2D, art: CardArt, cw: number, ch: n
 }
 
 function start(s: Shown, art: CardArt): void {
-  // (a lazy card off screen draws its still: its pieces are asked for when it's back on screen)
-  const moves = !STILL_MODES.includes(s.mode) && !(s.lazy && !s.onScreen);
+  // (a lazy card asleep draws its still: its pieces are asked for when it wakes)
+  const moves = !STILL_MODES.includes(s.mode) && awake(s);
   // (a card thinned to its still since it was handed over: one that moves wants its pieces back)
   if (art.thinned && moves) return void cardArt(s.id).then((a) => a && !a.thinned && start(s, a));
   s.art = art;
@@ -550,10 +607,15 @@ function start(s: Shown, art: CardArt): void {
     goQueue.push(s.going);
     pump();
   }
+  // (art in hand when it was asked for, a card seen this session: shown at once; fetched or decoded: it fades in)
+  if (!s.el.classList.contains('ready') && madeAt() - s.asked < INSTANT_MS) s.el.classList.add('instant');
   s.el.classList.add('ready');
   draw(s);
   kick();
 }
+
+/** Art that came within this long of being asked for (ms: a frame or two) shows at once, without the fade. */
+const INSTANT_MS = 40;
 
 // ——— going live, a slice at a time ———
 
@@ -641,16 +703,68 @@ function goNow(s: Shown): void {
   if (s.going === g) s.going = null;
 }
 
+/** A full-art card's tilt follows the pointer (or a finger) over its host card. */
+function hostOn(s: Shown, host: HTMLElement): void {
+  s.unhost?.();
+  s.host = host;
+  host.classList.add('cart-tilts');
+  const aimAt = (e: PointerEvent) => {
+    const r = host.getBoundingClientRect();
+    s.aim = { x: Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1)), y: Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1)) };
+    kick();
+  };
+  const rest = () => {
+    s.aim = orient ? { ...phone } : { x: 0, y: 0 };
+    kick();
+  };
+  host.addEventListener('pointermove', aimAt);
+  host.addEventListener('pointerdown', aimAt);
+  host.addEventListener('pointerleave', rest);
+  host.addEventListener('pointercancel', rest);
+  s.unhost = () => {
+    host.removeEventListener('pointermove', aimAt);
+    host.removeEventListener('pointerdown', aimAt);
+    host.removeEventListener('pointerleave', rest);
+    host.removeEventListener('pointercancel', rest);
+  };
+}
+
+/** The art elements a view that draws itself afresh hands back to itself (the shop: toppingArt's `keep`), by topping
+ *  and mode. */
+export type ArtKeep = Map<string, HTMLElement>;
+
+/** A kept element for this topping and mode, still alive: handed back (moved to its new host card), its pixels, live
+ *  code and time as they were. Null when there's none. */
+function reuse(keep: ArtKeep, id: string, mode: CardArtMode, host: HTMLElement | null): HTMLElement | null {
+  const el = keep.get(`${id}|${mode}`);
+  const s = el && byEl.get(el);
+  if (!el || !s || !shown.has(s)) return null;
+  // (off the page for a moment while the view's new tree is put together: not let go meanwhile)
+  s.placed = false;
+  s.made = madeAt();
+  if (mode === 'full' && host && host !== s.host) {
+    // (its tilt carries over to the new card, mid-ease)
+    host.style.setProperty('--tilt-x', s.tilt.x.toFixed(3));
+    host.style.setProperty('--tilt-y', s.tilt.y.toFixed(3));
+    hostOn(s, host);
+  }
+  el.classList.remove('pop');
+  return el;
+}
+
 /**
  * A topping's art as an element (null when it has none: the caller shows its icon). `host`: the card it sits on (a
- * Legendary's tilts with the pointer over it).
+ * Legendary's tilts with the pointer over it). `keep`: a view that draws itself afresh gets the same element back for
+ * the same topping (its pixels and motion carry on), and new ones are put in it.
  */
 // real-time: when a card's element was made (a UI timeout, not gameplay)
 const madeAt = (): number => performance.now();
 
-export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElement | null; label?: string; lazy?: boolean } = {}): HTMLElement | null {
+export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElement | null; label?: string; lazy?: boolean; keep?: ArtKeep } = {}): HTMLElement | null {
   const spec = cardScene(id);
   if (!spec) return null;
+  const kept = o.keep && reuse(o.keep, id, mode, o.host ?? null);
+  if (kept) return kept;
   const el = document.createElement('div');
   const lazy = !!o.lazy && !STILL_MODES.includes(mode);
   el.className = `cart cart-${mode} m-${spec.motion}${lazy ? ' cart-asleep' : ''}`;
@@ -662,28 +776,13 @@ export function toppingArt(id: string, mode: CardArtMode, o: { host?: HTMLElemen
   el.append(canvas);
   // (let go of art no longer on the page: a still never runs the loop that would)
   sweep();
-  const s: Shown = { el, canvas, id, mode, art: null, hooks: null, sprites: new Map(), tilt: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, t: crand() * 4, onScreen: !lazy, live: false, w: 0, h: 0, host: o.host ?? null, lazy, going: null, warm: false, placed: false, made: madeAt() };
+  const s: Shown = { el, canvas, id, mode, art: null, hooks: null, sprites: new Map(), tilt: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, t: crand() * 4, onScreen: !lazy, live: false, w: 0, h: 0, host: o.host ?? null, lazy, going: null, warm: false, placed: false, made: madeAt(), asked: madeAt() };
   shown.add(s);
   byEl.set(el, s);
   observe(s);
-  if (mode === 'full' && o.host) {
-    const host = o.host;
-    host.classList.add('cart-tilts');
-    const aimAt = (e: PointerEvent) => {
-      const r = host.getBoundingClientRect();
-      s.aim = { x: Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1)), y: Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1)) };
-      kick();
-    };
-    host.addEventListener('pointermove', aimAt);
-    host.addEventListener('pointerdown', aimAt);
-    const rest = () => {
-      s.aim = orient ? { ...phone } : { x: 0, y: 0 };
-      kick();
-    };
-    host.addEventListener('pointerleave', rest);
-    host.addEventListener('pointercancel', rest);
-  }
-  // (a lazy card's art is asked for when it first comes on screen: wake)
+  if (mode === 'full' && o.host) hostOn(s, o.host);
+  if (o.keep) o.keep.set(`${id}|${mode}`, el);
+  // (a lazy card's art is asked for when it first comes near the screen: wake)
   if (lazy) return el;
   const now = cardArtNow(id);
   if (now) queueMicrotask(() => start(s, now));
@@ -704,12 +803,14 @@ export function rewatchArt(el: Element | null): void {
   if (!s || shown.has(s) || !s.el.isConnected) return;
   shown.add(s);
   if (s.lazy) {
-    // (asleep until the observer says it's on screen: wake checks its art then)
+    // (asleep until the observers say it's near: wake checks its art then)
     s.onScreen = false;
+    s.near = false;
     s.hooks = null;
     s.live = false;
     s.el.classList.add('cart-asleep');
-    return observe(s);
+    observe(s);
+    return watchNear(s);
   }
   observe(s);
   draw(s);

@@ -28,13 +28,12 @@ export function pickWindow(o: { title: string; rarity: Upgrade['rarity']; option
     ui.close(s);
     o.onPick(id);
   };
-  const cards = o.options.map((p, i) => {
+  const cards = o.options.map((p) => {
     const k = kindOf(p.u);
     const b = btn('TAKE IT · FREE', 'green small', () => take(p.u.id));
     const el = h(
       'div',
       { class: `card ${p.u.rarity}`, tabindex: 0, role: 'button', 'aria-label': `${p.u.name}: ${p.desc}`, 'data-fk': `pick:${p.u.id}` },
-      h('div', { class: 'key' }, String(i + 1)),
       h('div', { class: 'rarity' }, p.u.rarity),
       // (its art or icon in its window, the kind chip and the level on its top edge)
       toppingWindow(p.u.id, p.u.icon, h('span', { class: `kind ${k}` }, UPGRADE_KIND_DEFS[k].tag), h('div', { class: 'lvl' }, p.lvl)),
@@ -47,13 +46,6 @@ export function pickWindow(o: { title: string; rarity: Upgrade['rarity']; option
     el.addEventListener('keydown', (e) => e.key === 'Enter' && take(p.u.id));
     return el;
   });
-  const onKey = (e: KeyboardEvent) => {
-    const n = parseInt(e.key, 10);
-    if (n >= 1 && n <= o.options.length) {
-      e.stopPropagation();
-      take(o.options[n - 1].u.id);
-    }
-  };
   const panel = h(
     'div',
     { class: 'panel modal pickwin', style: `--rc:${RARITY_DEFS[o.rarity].color}` },
@@ -63,8 +55,6 @@ export function pickWindow(o: { title: string; rarity: Upgrade['rarity']; option
     h('div', { class: 'cards pick-cards' }, ...cards),
   );
   s = ui.open(panel);
-  window.addEventListener('keydown', onKey, true);
-  ui.onClose(s, () => window.removeEventListener('keydown', onKey, true));
   setTimeout(() => cards[0]?.focus({ preventScroll: true }), 60);
   return s;
 }
@@ -85,13 +75,12 @@ export function rouletteWindow(o: { current: string; options: string[]; onPick: 
     const a = abilityFor(id);
     return { kind: abilityKindLabel(a), name: a.name, text: describeAbility(a) };
   };
-  const tiles = o.options.map((id, i) => {
+  const tiles = o.options.map((id) => {
     const d = PEEL_BY_ID[id];
     const ab = ability(id);
     const t = h(
       'button',
       { class: `roul-tile${d.shiny ? ' shiny' : ''}`, type: 'button', 'data-fk': `roul:${id}`, 'aria-label': `${d.name}: ${ab.name}` },
-      h('div', { class: 'key' }, String(i + 1)),
       h('div', { class: 'roul-pic' }, peelThumbImg(h('img', { alt: '' }) as HTMLImageElement, id, 240)),
       h('b', { class: 'roul-name' }, d.name),
       h('div', { class: 'abl' }, h('span', { class: `chip ${ab.kind.toLowerCase()}` }, ab.kind), h('b', {}, ab.name), h('span', {}, ab.text)),
@@ -100,13 +89,6 @@ export function rouletteWindow(o: { current: string; options: string[]; onPick: 
     t.addEventListener('click', () => take(id));
     return t;
   });
-  const onKey = (e: KeyboardEvent) => {
-    const n = parseInt(e.key, 10);
-    if (n >= 1 && n <= o.options.length) {
-      e.stopPropagation();
-      take(o.options[n - 1]);
-    }
-  };
   const cur = PEEL_BY_ID[o.current];
   const panel = h(
     'div',
@@ -117,8 +99,6 @@ export function rouletteWindow(o: { current: string; options: string[]; onPick: 
     h('div', { class: 'roul-row' }, ...tiles),
   );
   s = ui.open(panel);
-  window.addEventListener('keydown', onKey, true);
-  ui.onClose(s, () => window.removeEventListener('keydown', onKey, true));
   setTimeout(() => tiles[0]?.focus({ preventScroll: true }), 60);
   return s;
 }
