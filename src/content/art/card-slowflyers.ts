@@ -582,7 +582,7 @@ export const SLOWFLYERS_CARD: CardSceneSpec = {
   id: 'slowflyers',
   frame: 'window',
   motion: 'still',
-  focus: { x: Math.round(LX), y: Math.round(LY + 10), r: 120 },
+  focus: { x: Math.round(LX) - 25, y: Math.round(LY + 10), r: 120 },
   budget: 1.5 * 1048576,
   layers: [
     {
