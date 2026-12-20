@@ -805,8 +805,9 @@ function burn(x: Ctx, t: number): number {
 function screen(ctx: Ctx, P: Parts, t: number): { bright: number; amber: number } {
   const ft = filmT(t);
   const stuck = t >= T.stick && t < T.kick + 0.05;
-  // (24 frames a second, counted round the film's own loop so the frame at the wrap is the one it started on)
-  const frame = stuck ? Math.floor(T.stick * 24) : Math.floor(ft * 24) % Math.round((LOOP - 3) * 24);
+  // (24 frames a second, counted round the film's own loop so the frame at the wrap is the one it started on; each
+  // frame centred on its moment, half a frame either side, so the loop point falls mid-frame, not on a change of grain)
+  const frame = stuck ? Math.floor(T.stick * 24) : Math.floor(ft * 24 + 0.5) % Math.round((LOOP - 3) * 24);
   ctx.save();
   ctx.beginPath();
   ctx.rect(SCR.x, SCR.y, SCR.w, SCR.h);
