@@ -246,6 +246,14 @@ for (let i = 0; i <= RIB_N; i++) {
   const cr = 0.2 + 0.07 * s;
   RIB.push([cr * Math.sin(a) + 0.2 * s, -cr * Math.cos(a) + cr - 0.3 * s, KNOT_Z - 0.16 - 1.0 * s]);
 }
+// each segment's vector and squared length, worked out once
+const RIB_E: number[] = [];
+for (let i = 0; i < RIB_N; i++) {
+  const ex = RIB[i + 1][0] - RIB[i][0];
+  const ey = RIB[i + 1][1] - RIB[i][1];
+  const ez = RIB[i + 1][2] - RIB[i][2];
+  RIB_E.push(ex, ey, ez, ex * ex + ey * ey + ez * ez);
+}
 const RIB_R = 0.085;
 let ribS = 0;
 function ribbonD(p: V3): number {
@@ -259,11 +267,10 @@ function ribbonD(p: V3): number {
   let best = 1e9;
   for (let i = 0; i < RIB_N; i++) {
     const a = RIB[i];
-    const b = RIB[i + 1];
-    const ex = b[0] - a[0];
-    const ey = b[1] - a[1];
-    const ez = b[2] - a[2];
-    const t = clamp(((p[0] - a[0]) * ex + (p[1] - a[1]) * ey + (p[2] - a[2]) * ez) / (ex * ex + ey * ey + ez * ez), 0, 1);
+    const ex = RIB_E[i * 4];
+    const ey = RIB_E[i * 4 + 1];
+    const ez = RIB_E[i * 4 + 2];
+    const t = clamp(((p[0] - a[0]) * ex + (p[1] - a[1]) * ey + (p[2] - a[2]) * ez) / RIB_E[i * 4 + 3], 0, 1);
     const dd = len3(p[0] - a[0] - ex * t, p[1] - a[1] - ey * t, p[2] - a[2] - ez * t);
     if (dd < best) {
       best = dd;
