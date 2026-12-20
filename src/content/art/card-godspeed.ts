@@ -887,7 +887,8 @@ registerCardScene(GODSPEED_CARD, (k) => {
     update(_dt, time) {
       world.visible = k.calm;
       moment.visible = k.calm;
-      t = ((time % LOOP) + LOOP) % LOOP;
+      // (a quarter of a stride on: the loop point falls mid-stride, not on a landing's hit, which snaps on by design)
+      t = (((time + STRIDE / 4) % LOOP) + LOOP) % LOOP;
     },
     draw(ctx) {
       if (k.calm) return;
