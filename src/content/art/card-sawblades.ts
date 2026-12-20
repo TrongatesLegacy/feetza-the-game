@@ -819,8 +819,9 @@ function partsAt(): Parts {
 // ——— the beats ———
 
 
-/** Dive i's foot at time t: its sole's place, its lean, squash, whether it's been hit; null when it's off the card. */
-function diveAt(i: number, t: number): { x: number; y: number; tilt: number; sx: number; sy: number; hit: boolean; k: number } | null {
+/** Dive i's foot at time t: its sole's place, its lean, squash, whether it's been hit, how far it's gone up out of the
+ *  card (0…1); null when it's off the card. */
+function diveAt(i: number, t: number): { x: number; y: number; tilt: number; sx: number; sy: number; hit: boolean; k: number; out: number } | null {
   const d = DIVES[i];
   let k = t - d.t;
   if (k < -LOOP / 2) k += LOOP;
@@ -834,12 +835,12 @@ function diveAt(i: number, t: number): { x: number; y: number; tilt: number; sx:
     // diving in from the upper right at the pizza, toes first, speeding up
     const u = 1 + k / IN;
     const e = u * u;
-    return { x: lerp(cx + 170, cx, e), y: lerp(cy - 190, cy, e), tilt: 0.36 - 0.1 * e, sx: 1 - 0.04 * e, sy: 1 + 0.07 * e, hit: false, k };
+    return { x: lerp(cx + 170, cx, e), y: lerp(cy - 190, cy, e), tilt: 0.36 - 0.1 * e, sx: 1 - 0.04 * e, sy: 1 + 0.07 * e, hit: false, k, out: 0 };
   }
   // the clang: held on the cutter a moment, squashed, then knocked back up and out on an arc, wobbling, toes splayed
   if (k < HOLD) {
     const sq = Math.sin((Math.PI * k) / HOLD);
-    return { x: cx + 4 * sq, y: cy - 2 * sq, tilt: 0.26 - sq * 0.06, sx: 1 + sq * 0.16, sy: 1 - sq * 0.18, hit: true, k };
+    return { x: cx + 4 * sq, y: cy - 2 * sq, tilt: 0.26 - sq * 0.06, sx: 1 + sq * 0.16, sy: 1 - sq * 0.18, hit: true, k, out: 0 };
   }
   // knocked back up and right, tumbling, slowing to hang a moment toes splayed, then gone up out of the card
   const u = (k - HOLD) / (OUT - HOLD);
@@ -854,6 +855,7 @@ function diveAt(i: number, t: number): { x: number; y: number; tilt: number; sx:
     sy: 1,
     hit: true,
     k,
+    out,
   };
 }
 
@@ -1014,10 +1016,11 @@ function diver(ctx: Ctx, P: Parts, i: number, t: number): void {
   const d = DIVES[i];
   const lf = s.hit ? P.hit[i] : P.dive[i];
   const st = { tilt: s.tilt, sx: s.sx, sy: s.sy, lift: 0 };
-  // its shadow far below on the mats, thrown at us
+  // its shadow far below on the mats, thrown at us (fading as the foot goes up out of the card: gone before the foot
+  // is, not snapped off with it)
   const fy = 214 + (s.y - 100) * 0.25;
   const g = ctx.createRadialGradient(s.x + 10, fy, 1, s.x + 10, fy, d.w * 0.5);
-  g.addColorStop(0, rgba('#3a2034', 0.32));
+  g.addColorStop(0, rgba('#3a2034', 0.32 * (1 - s.out) ** 2));
   g.addColorStop(1, rgba('#3a2034', 0));
   ctx.fillStyle = g;
   ctx.beginPath();
