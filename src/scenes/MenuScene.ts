@@ -8,7 +8,7 @@ import { PIZZA_BY_ID } from '../content/pizzaData';
 import { BackdropView } from '../game/BackdropView';
 import { Foot } from '../game/Foot';
 import { propSpritesReady, warmFootArt } from '../game/assets';
-import { cardScenesReady } from '../game/cardScenes';
+import { loadCardScenes } from '../game/cardScenes';
 import { loadGameScene } from './gameSceneLoad';
 import { Fx } from '../game/Fx';
 import { Pizza } from '../game/Pizza';
@@ -156,9 +156,9 @@ export class MenuScene extends Phaser.Scene {
             // the saved wave's backdrop from its pre-built pack, while the screen fades (a few seconds at most). Not past
             // the journey's first time through (Endless+ deals its places from the run's own seed, set when it resumes)
             const bd = loopOf(snapshot.wave) === 0 ? preparePacked(this, backdropFor(snapshot.wave), 5000) : Promise.resolve();
-            // (and the run's code, its props and the topping cards' code, loading since the splash: in by now, unless the
+            // (and the run's props, its code and the topping cards' code, loading since the splash: in by now, unless the
             // line is slow)
-            this.cameras.main.once('camerafadeoutcomplete', () => void this.intoRun([bd, propSpritesReady(), cardScenesReady()], () => this.scene.start('Game', { snapshot })));
+            this.cameras.main.once('camerafadeoutcomplete', () => void this.intoRun([bd, propSpritesReady()], () => this.scene.start('Game', { snapshot })));
           }
         : null,
       pizzeria: () => {
@@ -184,15 +184,18 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
-  /** Start a run once its code (src/scenes/gameSceneLoad.ts) and `also` are in. Its code that never comes (the line
-   *  gone, after its retries) reloads the page: the save is as it was before the tap. */
+  /** Start a run once its code (src/scenes/gameSceneLoad.ts), the topping cards' code (src/game/cardScenes.ts) and
+   *  `also` are in. The run's code that never comes (the line gone, after its retries) reloads the page: the save is as
+   *  it was before the tap. The cards' code is waited for however long it takes (nothing in a run draws a card again
+   *  when it comes), and asked for once more if it failed; failed twice, the run's cards show their icons. */
   private intoRun(also: Promise<unknown>[], start: () => void): Promise<void> {
     const code = loadGameScene(this.game).catch((e: unknown) => {
       console.warn('[menu] the run could not load', e);
       location.reload();
       return new Promise<never>(() => {});
     });
-    return Promise.all([code, ...also]).then(start);
+    const cards = loadCardScenes().then((ok) => ok || loadCardScenes());
+    return Promise.all([code, cards, ...also]).then(start);
   }
 
   private lastLineup: string[] | null = null;
@@ -215,7 +218,7 @@ export class MenuScene extends Phaser.Scene {
         ui.closeAll();
         audio.sfx('sfx_levelup', { volume: 0.7 });
         this.cameras.main.fadeOut(400, 18, 10, 6);
-        this.cameras.main.once('camerafadeoutcomplete', () => void this.intoRun([propSpritesReady(), cardScenesReady()], () => this.scene.start('Game', { lineup, heat, endless, endlessPlus: endless && save.endlessPlus && save.endlessPlusPick })));
+        this.cameras.main.once('camerafadeoutcomplete', () => void this.intoRun([propSpritesReady()], () => this.scene.start('Game', { lineup, heat, endless, endlessPlus: endless && save.endlessPlus && save.endlessPlusPick })));
       },
       () => this.showMenu(),
     );

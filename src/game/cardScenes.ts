@@ -1,12 +1,14 @@
-// The topping cards' scenes (src/content/cards.ts: every card-*.ts) are a chunk of their own, not in the code boot
+// The topping cards' scenes (src/content/cards.ts: every card*.ts) are a chunk of their own, not in the code boot
 // waits for: the title and the menu show no card. Boot starts them as the splash shows (loadCardScenes), and what
-// shows a card waits for them: the menu's ways into a run and the Pizzeria (cardScenesReady), the dev tools. Until
-// they're in, hasCardArt() is false for every topping (a card shows its icon), so nothing may show a card before.
+// shows a card waits for them: the menu's ways into a run (loadCardScenes), the Pizzeria's toppings tab
+// (cardScenesReady), the dev tools. Until they're in, hasCardArt() is false for every topping (a card shows its
+// icon), so nothing may show a card before.
 
 let job: Promise<boolean> | null = null;
 let isIn = false;
 
-/** Load the cards' scenes (once; again after a failed load). True when they're in. */
+/** Load the cards' scenes (once; again after a failed load: Chrome fetches the chunk again, Safari and Firefox may
+ *  keep the failure until the page loads again). True when they're in. */
 export function loadCardScenes(): Promise<boolean> {
   if (isIn) return Promise.resolve(true);
   job ??= import('../content/cards').then(

@@ -8,7 +8,8 @@ import type Phaser from 'phaser';
 let job: Promise<void> | null = null;
 
 /** Load the run's scene and add it to the game as 'Game' (once). A chunk that doesn't come is asked for twice more,
- *  a second and then two apart; after that the promise fails (and the next call starts again). */
+ *  a second and then two apart (Chrome fetches it again; Safari and Firefox may keep the failure, and the menu then
+ *  reloads the page); after that the promise fails (and the next call starts again). */
 export function loadGameScene(game: Phaser.Game): Promise<void> {
   job ??= (async () => {
     for (let i = 0; ; i++) {
