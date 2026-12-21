@@ -348,19 +348,19 @@ if (typeof PerformanceObserver !== 'undefined')
     /* no resource timing: the warmer alone says */
   }
 
-/** Resolves once the art warmer has had nothing to do and nothing has been fetched for `ms` (or after `max` ms
- * whatever is going on), in idle time: the line is the page's own again (a run's first wave loaded, or the menu's
- * art). */
-export function artQuiet(ms = 2000, max = 45_000): Promise<void> {
+/** Resolves once the art warmer has had nothing to do and nothing has been fetched for `ms`, in idle time: the line
+ * is the page's own again (a run's first wave loaded, or the menu's art). After `patient` ms a warmer still busy no
+ * longer holds it (only the fetching), and after `max` ms nothing does (a slow line). */
+export function artQuiet(ms = 2000, patient = 45_000, max = 120_000): Promise<void> {
   const t0 = performance.now();
   return new Promise((done) => {
     let since = performance.now();
     const look = () => {
       const now = performance.now();
       if (artPending() > 0) since = now;
-      const quiet = Math.min(now - since, now - lastFetch);
+      const quiet = Math.min(now - t0 >= patient ? Infinity : now - since, now - lastFetch);
       if (quiet >= ms || now - t0 >= max) idleArt(() => done());
-      else setTimeout(look, 250);
+      else setTimeout(look, 500);
     };
     look();
   });
@@ -373,6 +373,8 @@ let lockerAsked = false;
 export function prefetchLockerThumbs(): void {
   if (lockerAsked) return;
   lockerAsked = true;
+  // (not on a line the player asked to spare: the Locker reads what it shows as it shows it)
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
   void initPacks().then((packed) => (packed ? prefetchPack('peels', true) : undefined));
 }
 

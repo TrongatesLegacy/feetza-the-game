@@ -40,6 +40,9 @@ const keep = (res) => res.status === 200 && res.type === 'basic';
 /** Where this build's own page is kept: a key for each build, so an older worker still running (with a newer one
  * installed and waiting) serves its own page offline, whose code it names. */
 const PAGE_KEY = keyOf(`?build=${BUILD.index.slice(0, 16)}`);
+/** The cache, opened once a wake (null without storage: everything goes to the network). */
+let opened = null;
+const theCache = () => (opened ??= caches.open(CACHE).catch(() => null));
 
 async function sha256(res) {
   const d = await crypto.subtle.digest('SHA-256', await res.arrayBuffer());
@@ -139,7 +142,7 @@ async function page(e) {
     // (a redirected answer can't stand for a navigation: the browser's own)
     return res.redirected ? fetch(e.request) : res;
   } catch (err) {
-    const hit = await caches.open(CACHE).then((c) => c.match(PAGE_KEY)).catch(() => null);
+    const hit = await theCache().then((c) => c?.match(PAGE_KEY)).catch(() => null);
     if (hit) return hit;
     throw err;
   }
@@ -147,7 +150,7 @@ async function page(e) {
 
 /** A hashed file: the cache's, else the network's (kept). */
 async function cacheFirst(e, key) {
-  const cache = await caches.open(CACHE).catch(() => null);
+  const cache = await theCache();
   const hit = await cache?.match(key).catch(() => null);
   if (hit) return hit;
   // (the browser's cached copy as it is, however old: the name is the contents)
@@ -158,10 +161,19 @@ async function cacheFirst(e, key) {
 
 /** A file without a hash: the network's (kept), the last copy offline. */
 async function networkFirst(e, key) {
-  const cache = await caches.open(CACHE).catch(() => null);
+  const cache = await theCache();
   try {
     const res = await fetch(e.request);
-    if (cache && keep(res)) e.waitUntil(cache.put(key, res.clone()).catch(() => {}));
+    // (kept again only when it changed: the same validator, the same file)
+    if (cache && keep(res)) {
+      const copy = res.clone();
+      e.waitUntil((async () => {
+        const tag = copy.headers.get('etag');
+        const had = tag ? await cache.match(key) : null;
+        if (!had || had.headers.get('etag') !== tag) await cache.put(key, copy);
+        else await copy.body?.cancel();
+      })().catch(() => {}));
+    }
     return res;
   } catch (err) {
     const hit = await cache?.match(key).catch(() => null);
