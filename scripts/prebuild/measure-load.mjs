@@ -36,7 +36,7 @@
 //          bot has played --settle (8) s, timed for --secs (12): the frames' median, p95, p99 and longest ms, how
 //          many took over 20 ms, the long tasks; liveKit's count of feet read from the packs and the main thread's
 //          ms installing them (from the wave's start), and the live textures in GPU memory (lk_*: MB, as
-//          w × h × 4) at the end.
+//          w × h × 4) at the end (one page plays every wave: what earlier waves warmed and kept counts too).
 //   Serving options: --base /feetza-the-game/ (the Pages path), --shape (the line shaped at the server, a service
 //   worker's fetches too, instead of by Chrome), --latency 40, --maxAge 600.
 //

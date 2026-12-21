@@ -381,6 +381,7 @@ function recordLive(sc: Phaser.Scene, id: string, t: LiveTex): void {
   const canvases = [...imgs];
   const x: Record<string, Delta> = {};
   for (const [at, n, still] of sheets) {
+    if (n <= still) continue;
     const ref = imgs[at + still];
     const px = ref.getContext('2d')!.getImageData(0, 0, ref.width, ref.height).data;
     for (let i = 0; i < n; i++) {
@@ -399,7 +400,7 @@ function installPacked(sc: Phaser.Scene, id: string, bitmaps: ImageBitmap[], dat
   const d = data as PackedLive | null;
   const n = d ? 1 + (d.band?.[1] ?? 0) + d.parts.reduce((s, [, k]) => s + k, 0) + (d.glow ? 1 : 0) + (d.heat ? 1 : 0) : -1;
   if (!d || n !== bitmaps.length) return false;
-  // (a delta's still frame is in its own sheet, before or after it)
+  // (a delta's still frame must be there, and whole)
   if (Object.values(d.x ?? {}).some((dl) => !bitmaps[dl[0]] || d.x![dl[0]])) return false;
   const out: LiveTex = { body: `lk_${id}_body`, parts: {} };
   let i = 0;

@@ -579,7 +579,7 @@ try {
   if (check) {
     const tab = await browser.open();
     tab.onLog = onLog;
-    await tab.go(`${url}?dev&noArtCache&prebuild=check&sample=${sample}${arg('keys', '') ? `&keys=${encodeURIComponent(String(arg('keys')))}` : ''}`);
+    await tab.go(`${url}?dev&noArtCache&prebuild=check&sample=${sample}${typeof arg('keys', '') === 'string' && arg('keys', '') ? `&keys=${encodeURIComponent(String(arg('keys')))}` : ''}`);
     await pageState(tab);
     const res = await tab.eval('return window.__prebuild.results');
     const bad = res.filter((r) => !r.ok);

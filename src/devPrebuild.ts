@@ -572,13 +572,18 @@ async function check(): Promise<void> {
         const whole = packedLiveImages(packed, e.d);
         for (const bm of packed) (bm as ImageBitmap).close();
         packed = whole;
-        mine = paintedLiveImages(sc, key.slice(5)) ?? [];
+        const p = paintedLiveImages(sc, key.slice(5));
+        if (!p) throw new Error('its live textures weren\'t built on this page');
+        mine = p;
       }
       let worst = 99;
       for (const [i, bm] of packed.entries()) {
         const [w, h] = [bm.width, bm.height];
         const c = mine[i];
-        if (!c || c.width !== w || c.height !== h) throw new Error(`size ${c?.width}×${c?.height} ≠ ${w}×${h}`);
+        if (!c || c.width !== w || c.height !== h) {
+          for (const x of packed) if (x instanceof ImageBitmap) x.close();
+          throw new Error(`size ${c?.width}×${c?.height} ≠ ${w}×${h}`);
+        }
         const a = pixels(bm, w, h);
         if (bm instanceof ImageBitmap) bm.close();
         const b = pixels(c, w, h);
