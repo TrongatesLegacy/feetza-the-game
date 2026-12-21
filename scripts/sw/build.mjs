@@ -5,7 +5,9 @@
 // - hashed: the files whose names carry a hash of their contents (assets/, the packs' atlases, the sound packs);
 // - pre: the code (assets/), fetched at install;
 // - other: the rest the game may fetch (not the trailers, the share image or source maps);
-// - index: a hash of index.html, the one page it keeps.
+// - index: a hash of index.html, the one page it keeps; entry: its entry script (assets/index-….js);
+// - kill: FEETZA_SW_KILL=1 at build time writes a worker that only deletes its caches and unregisters (the way out
+//   if a build's worker ever misbehaves: it takes over at once, without waiting for the old one's pages to close).
 
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -26,8 +28,13 @@ export function writeServiceWorker(outDir) {
   };
   walk(outDir);
   const list = files.filter((f) => !SKIP(f)).sort();
+  const html = readFileSync(resolve(outDir, 'index.html'));
   const build = {
-    index: createHash('sha256').update(readFileSync(resolve(outDir, 'index.html'))).digest('hex'),
+    index: createHash('sha256').update(html).digest('hex'),
+    // (the page's entry script: a page names its build by it, src/game/serviceWorker.ts)
+    entry: /<script[^>]*type="module"[^>]*src="\.?\/?([^"]+)"/.exec(html.toString())?.[1] ?? '',
+    // (the way out: a worker that deletes its caches and unregisters, src/sw.js)
+    kill: process.env.FEETZA_SW_KILL === '1',
     hashed: list.filter((f) => HASHED.test(f)),
     pre: list.filter((f) => f.startsWith('assets/')),
     other: list.filter((f) => !HASHED.test(f)),

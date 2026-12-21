@@ -113,6 +113,7 @@ export class BootScene extends Phaser.Scene {
       .then(() => {
         prefetchLockerThumbs();
         registerServiceWorker();
-      });
+      })
+      .catch(() => {});
   }
 }

@@ -32,6 +32,8 @@ const CACHE = `feetza-sw${LAYOUT} ${SCOPE.pathname}`;
 const HASHED = new Set(BUILD.hashed);
 const OTHER = new Set(BUILD.other);
 const PAGE = SCOPE.href;
+/** How long the page's request may take before a worker with a copy of its build's page serves that instead. */
+const PAGE_WAIT = 5000;
 
 /** A URL's path inside the scope ('' for the page itself), or null outside it. */
 const inScope = (url) => (url.origin === SCOPE.origin && url.pathname.startsWith(SCOPE.pathname) ? url.pathname.slice(SCOPE.pathname.length) : null);
@@ -57,7 +59,21 @@ async function pool(items, n, fn) {
   }));
 }
 
+// The way out (scripts/sw/build.mjs with FEETZA_SW_KILL=1 writes a build whose worker does only this): it takes over
+// at once, deletes this scope's caches, unregisters and loads its pages again from the network.
+if (BUILD.kill) {
+  self.addEventListener('install', () => self.skipWaiting());
+  self.addEventListener('activate', (e) => {
+    e.waitUntil((async () => {
+      for (const name of await caches.keys()) if (/^feetza-sw\d+ /.test(name) && name.slice(name.indexOf(' ') + 1) === SCOPE.pathname) await caches.delete(name);
+      await self.registration.unregister();
+      for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {});
+    })());
+  });
+}
+
 self.addEventListener('install', (e) => {
+  if (BUILD.kill) return;
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     // this build's page, as the server has it now (a deploy since this worker was fetched: the install fails, and the
@@ -78,6 +94,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
+  if (BUILD.kill) return;
   e.waitUntil((async () => {
     // only what this build names stays, and its own page
     const cache = await caches.open(CACHE);
@@ -97,6 +114,15 @@ self.addEventListener('activate', (e) => {
 // A first visit's page hands over what it fetched before the worker was there: the hashed files this build names,
 // taken from the browser's cache only (nothing is fetched again).
 self.addEventListener('message', (e) => {
+  // A waiting worker asked by this build's own page (its entry script), the only page open: it takes over now (a
+  // reloaded tab never leaves its old worker otherwise). Never with another page open: it may be an older build's.
+  if (e.data?.skip) {
+    e.waitUntil((async () => {
+      const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (e.data.skip === BUILD.entry && all.length === 1 && all[0].id === e.source?.id) await self.skipWaiting();
+    })().catch(() => {}));
+    return;
+  }
   const urls = e.data?.adopt;
   if (!Array.isArray(urls)) return;
   e.waitUntil((async () => {
@@ -120,6 +146,7 @@ self.addEventListener('message', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
+  if (BUILD.kill) return;
   const req = e.request;
   if (req.method !== 'GET' || req.headers.has('range')) return;
   const url = new URL(req.url);
@@ -130,21 +157,37 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (p === null) return;
-  if (HASHED.has(p)) e.respondWith(cacheFirst(e, keyOf(p)));
+  // (anything the worker gets wrong falls through to the network, as without it)
+  if (HASHED.has(p)) e.respondWith(cacheFirst(e, keyOf(p)).catch(() => fetch(req)));
   else if (OTHER.has(p)) e.respondWith(networkFirst(e, keyOf(p)));
 });
 
 /** The page: the network's, always asked again (a 304 when it hasn't changed; the browser's cache could otherwise
  * give a page ten minutes old, and a deploy is picked up on the next load), this build's own copy only offline. */
 async function page(e) {
+  const own = () => theCache().then((c) => c?.match(PAGE_KEY)).catch(() => null);
+  const net = fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' });
+  // (a line that hangs, a captive portal: after PAGE_WAIT ms this build's own page, if it has one, whose code it
+  // holds; the network's answer otherwise, however long it takes)
+  let timer = 0;
+  const late = new Promise((r) => (timer = setTimeout(() => r('late'), PAGE_WAIT)));
   try {
-    const res = await fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' });
+    const first = await Promise.race([net, late]);
+    if (first === 'late') {
+      const hit = await own();
+      if (hit) return hit;
+    }
+    const res = await net;
+    // (a server error, mid-deploy: this build's page if it has one)
+    if (res.status >= 500) return (await own()) ?? res;
     // (a redirected answer can't stand for a navigation: the browser's own)
     return res.redirected ? fetch(e.request) : res;
   } catch (err) {
-    const hit = await theCache().then((c) => c?.match(PAGE_KEY)).catch(() => null);
+    const hit = await own();
     if (hit) return hit;
     throw err;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

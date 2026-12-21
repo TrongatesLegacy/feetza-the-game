@@ -172,8 +172,8 @@ try {
   ok((await pages(t2)).length === 2, "both builds' pages kept meanwhile (each worker serves its own offline)");
 
   console.log("[sw-test] A's page, still open: a chunk B's server doesn't have");
-  const gone = await t1.eval(`const r = await fetch('${BASE}assets/${beach}'); return r.status`);
-  ok(gone === 200, `A's beach chunk (${beach}) still served to A's page: ${gone}`);
+  const old = await t1.eval(`const r = await fetch('${BASE}assets/${beach}'); return r.status`);
+  ok(old === 200, `A's beach chunk (${beach}) still served to A's page: ${old}`);
   const imp = await t1.eval(`try { await import('${BASE}assets/${beach}'); return 'ok'; } catch (e) { return String(e); }`);
   ok(imp === 'ok', `and imported: ${imp}`);
   ok(!hits.slice(mark).some((h) => h.endsWith(beach)), "(and the server wasn't asked for it)");
@@ -214,6 +214,35 @@ try {
   await shot(t3, 'offline');
   console.log(`    (console errors offline: ${errors(t3).length}${errors(t3).length ? `: ${errors(t3).slice(0, 3).join(' | ')}` : ''})`);
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
+
+  console.log('[sw-test] one tab, a deploy (A again), reloaded');
+  point(A);
+  t3.logMark = t3.logs.length;
+  await t3.eval('window.__gone = true; return 1');
+  await t3.send('Page.reload', {});
+  await t3.until('!window.__gone && document.querySelector(".splash-hint")', 60_000, 200);
+  await toMenu(t3);
+  ok((await t3.eval('return window.__build ?? null')) === null, "A's page");
+  // (A's worker installs, waits, and is asked by A's page, the only one open, to take over)
+  const took = await t3.until(`(async () => { const r = await navigator.serviceWorker.getRegistration(); if (r.waiting || r.installing) return 0; const c = await caches.open((await caches.keys()).find((n) => n.startsWith('feetza-sw'))); const ks = (await c.keys()).map((x) => new URL(x.url).pathname); return ks.includes('${BASE}assets/${entry}') && !ks.includes('${BASE}assets/${newEntry}') ? 1 : 0 })()`, 120_000, 500).catch(() => 0);
+  ok(!!took, "the reloaded tab's own build's worker took over (no tab of another build open), B's files let go");
+  ok(errors(t3).length === 0, `no console errors ${errors(t3).join(' | ')}`);
+
+  console.log('[sw-test] the way out: a build whose worker only clears up (FEETZA_SW_KILL=1)');
+  const K = `${A}-swKill`;
+  rmSync(K, { recursive: true, force: true });
+  if (spawnSync('cp', ['-cR', A, K]).status !== 0) spawnSync('cp', ['-R', A, K]);
+  process.env.FEETZA_SW_KILL = '1';
+  writeServiceWorker(K);
+  delete process.env.FEETZA_SW_KILL;
+  point(K);
+  t3.logMark = t3.logs.length;
+  await t3.send('Page.reload', {});
+  const gone = await t3
+    .until(`(async () => (await navigator.serviceWorker.getRegistrations()).length === 0 && !(await caches.keys()).some((n) => n.startsWith('feetza-sw')) && document.querySelector('.splash-hint') ? 1 : 0)()`, 90_000, 500)
+    .catch(() => 0);
+  ok(!!gone, 'the worker unregistered itself and its caches are gone; the page loads from the network');
+  rmSync(K, { recursive: true, force: true });
 
   console.log("[sw-test] a preview's path under the scope");
   const t4 = await open();
