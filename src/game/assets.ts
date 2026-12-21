@@ -338,16 +338,28 @@ export function artPending(): number {
   return new Set([...soonQ, ...laterQ].filter((k) => !artDrawn(k))).size + loading.size;
 }
 
-/** Resolves once the art warmer has had nothing to do for `ms` (or after `max` ms whatever it's doing), in idle
- * time. */
-export function artQuiet(ms = 1000, max = 30_000): Promise<void> {
+/** When the page last finished fetching something (resource timing: what the browser's cache or a service worker
+ * served too). */
+let lastFetch = 0;
+if (typeof PerformanceObserver !== 'undefined')
+  try {
+    new PerformanceObserver(() => (lastFetch = performance.now())).observe({ type: 'resource', buffered: true });
+  } catch {
+    /* no resource timing: the warmer alone says */
+  }
+
+/** Resolves once the art warmer has had nothing to do and nothing has been fetched for `ms` (or after `max` ms
+ * whatever is going on), in idle time: the line is the page's own again (a run's first wave loaded, or the menu's
+ * art). */
+export function artQuiet(ms = 2000, max = 45_000): Promise<void> {
   const t0 = performance.now();
   return new Promise((done) => {
     let since = performance.now();
     const look = () => {
       const now = performance.now();
       if (artPending() > 0) since = now;
-      if (now - since >= ms || now - t0 >= max) idleArt(() => done());
+      const quiet = Math.min(now - since, now - lastFetch);
+      if (quiet >= ms || now - t0 >= max) idleArt(() => done());
       else setTimeout(look, 250);
     };
     look();

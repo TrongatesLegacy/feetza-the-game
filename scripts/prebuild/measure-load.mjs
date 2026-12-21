@@ -110,12 +110,14 @@ async function serve() {
   const server = createServer((req, res) => {
     const rec = [decodeURIComponent(new URL(req.url, 'http://x').pathname), 0, 0, now(), -1];
     log.push(rec);
-    open.add(rec);
-    act.at = Date.now();
+    // (the browser's own update checks of a service worker, sw.js, a 304 now and then, aren't the page loading)
+    const counted = !rec[0].endsWith('/sw.js');
+    if (counted) open.add(rec);
+    if (counted) act.at = Date.now();
     res.on('close', () => {
       rec[4] = now();
       open.delete(rec);
-      act.at = Date.now();
+      if (counted) act.at = Date.now();
     });
     const send = (status, body) => {
       rec[1] = status;
@@ -238,6 +240,7 @@ async function boot() {
         Object.assign(full, await tab.eval(`const lt = window.__lt.filter(([t]) => t > window.__splash); return { menuLt: Math.round(lt.reduce((n, [, d]) => n + d, 0)), menuLtMax: Math.round(Math.max(0, ...lt.map(([, d]) => d))) }`));
       }
       const atMenu = srv.since(from);
+      if (process.env.MEASURE_DEBUG) for (const x of srv.log.filter((x) => x[3] >= from).slice(-40)) console.log(`    ${x[3]}–${x[4]} ${x[1]} ${x[2]} ${x[0]}`);
       Object.assign(full, { srvReq: atSplash.n, srvMb: atSplash.mb, srvMenuReq: atMenu.n, srvMenuMb: atMenu.mb });
       out.push({ ...r, mb: mb(bytes.all), packsMb: mb(bytes.packs), jsMb: mb(bytes.js), audioMb: mb(bytes.audio), requests: bytes.n, ...full });
       console.log(`  run ${i + 1}: ${JSON.stringify(out.at(-1))}`);

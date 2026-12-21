@@ -103,9 +103,10 @@ export class BootScene extends Phaser.Scene {
     const stage1 = [...FEET.filter((f) => !f.boss && !f.mini && f.weight > 0 && f.minWave <= WAVES_PER_STAGE).map((f) => f.id), boss, ...(BOSS_MINION[boss] ? [BOSS_MINION[boss]] : [])];
     for (let w = 1; w <= WAVES_PER_STAGE; w++) if (isMiniWave(w)) stage1.push(miniFor(w));
     warmLaterArt(stage1, save.unlockedPizzas);
-    // and once a run's needs are in (its code, the cards' code, the props, the core sounds) and the warmer has gone
-    // quiet (the menu's stage-1 art; a run started at once, its first wave's: 30 s at most), in idle time: the Peel
-    // Locker's thumbnails (~5 MB), and the service worker (a build's: its install fetches the code not loaded yet)
+    // and once a run's needs are in (its code, the cards' code, the props, the core sounds) and the line has gone
+    // quiet (the warmer idle, nothing fetched for 2 s: the menu's stage-1 art in, or a run started at once, its first
+    // wave's; 45 s at most), in idle time: the Peel Locker's thumbnails (~5 MB), and the service worker (a build's: its
+    // install fetches the code not loaded yet, ~0.7 MB on a first visit)
     const runNeeds = Promise.all([loadGameScene(this.game).catch(() => {}), loadCardScenes(), loadPropSprites(), audio.coreReady()]);
     void runNeeds
       .then(() => artQuiet())
