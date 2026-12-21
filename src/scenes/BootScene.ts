@@ -27,7 +27,7 @@ export class BootScene extends Phaser.Scene {
     // of the core sounds come behind the splash: audio.loadCore). Without Web Audio, every core sound one by one
     if ((this.sound as Partial<Phaser.Sound.WebAudioSoundManager>).context) {
       this.load.binary(TITLE_PACK, audioPacks.title.file);
-      this.load.on(Phaser.Loader.Events.FILE_PROGRESS, (_f: Phaser.Loader.File, p: number) => bar.set(p * 0.35, 'Tuning the jukebox…'));
+      this.load.on(Phaser.Loader.Events.FILE_PROGRESS, (f: Phaser.Loader.File, p: number) => f.key === TITLE_PACK && bar.set(p * 0.35, 'Tuning the jukebox…'));
     } else for (const key of BOOT_AUDIO) this.load.audio(key, `audio/${key}.mp3`);
     // the title's art from the packs, fetched alongside the sounds (generateAll decodes it)
     bootPrefetch([peekDemoFoot()], peekMenuLineup());

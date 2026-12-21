@@ -1068,12 +1068,16 @@ class AudioManager {
       this.loading.set(k, p);
       this.loadingBg.add(k);
     }
-    const bytes: Promise<ArrayBuffer | null> = this.context()
-      ? // (a fetch that stalls gives up after 30 s, for the one-by-one loads; ~2 MB takes 16 s at 1 Mbit/s)
-        fetch(packs.core.file, { signal: AbortSignal.timeout(30_000) })
-          .then((r) => (r.ok ? r.arrayBuffer() : null))
-          .catch(() => null)
-      : Promise.resolve(null);
+    // (a fetch that stalls gives up after 30 s, for the one-by-one loads; ~2 MB takes 16 s at 1 Mbit/s)
+    const fetchPack = (): Promise<ArrayBuffer | null> => {
+      const stop = new AbortController();
+      const timer = window.setTimeout(() => stop.abort(), 30_000);
+      return fetch(packs.core.file, { signal: stop.signal })
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .catch(() => null)
+        .finally(() => clearTimeout(timer));
+    };
+    const bytes = this.context() ? fetchPack() : Promise.resolve(null);
     this.core = bytes
       .then((b) => this.unpack('core', b, (k, ok) => done.get(k)?.(ok)))
       .then(async (failed) => {
