@@ -12,11 +12,12 @@
 // none); every tab closed and a new one opened, B's worker runs it and the cache holds only B's files; the server
 // stopped, the page loads offline (B's), up to the menu; a preview's path under the scope is left to the network.
 //
-//   node scripts/sw/test-update.mjs --dist .cache/dist [--keep]     (--keep: leave B's copy, beside the build)
+//   node scripts/sw/test-update.mjs --dist .cache/dist [--keep] [--shots DIR]
+//   (--keep: leave B's copy, beside the build; --shots: the menu online and offline as PNGs, DIR/sw-menu-*.png)
 
 import { createServer } from 'node:http';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, unlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { extname, join, resolve } from 'node:path';
 import { ROOT, envRange, freePort, sleep, startChrome } from '../prebuild/harness.mjs';
@@ -121,6 +122,14 @@ const toMenu = async (t) => {
   await t.eval(`document.querySelector('.splash-hint').closest('.screen').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); return 1`);
   await t.until(`document.querySelector('.menu-stats')`, 60_000, 100);
 };
+const shots = arg('shots', null);
+const shot = async (t, name) => {
+  if (!shots) return;
+  mkdirSync(shots, { recursive: true });
+  await sleep(1500);
+  const r = await t.send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(join(shots, `sw-menu-${name}.png`), Buffer.from(r.result.data, 'base64'));
+};
 const errors = (t) => t.logs.slice(t.logMark ?? 0).filter((l) => l.type === 'error' || l.type === 'exception').map((l) => l.text.slice(0, 160));
 const cached = (t) => t.eval(`const c = await caches.open((await caches.keys()).find((n) => n.startsWith('feetza-sw'))); return (await c.keys()).map((r) => new URL(r.url).pathname)`);
 const pages = (t) => t.eval(`const c = await caches.open((await caches.keys()).find((n) => n.startsWith('feetza-sw'))); return (await c.keys()).map((r) => r.url).filter((u) => u.includes('?build='))`);
@@ -189,6 +198,7 @@ try {
   ok(swB.pre.every((p) => have.includes(BASE + p)), `all ${swB.pre.length} of B's code files in the cache`);
   ok((await pages(t3)).length === 1, "only B's page kept");
   ok(errors(t3).length === 0, `no console errors ${errors(t3).join(' | ')}`);
+  await shot(t3, 'online');
 
   console.log('[sw-test] offline (the server stopped)');
   await new Promise((r) => {
@@ -201,6 +211,7 @@ try {
   await t3.until('!window.__gone && document.querySelector(".splash-hint")', 60_000, 200);
   await toMenu(t3);
   ok((await t3.eval('return window.__build ?? null')) === 'B', 'the page loads offline (B, from the cache), up to the menu');
+  await shot(t3, 'offline');
   console.log(`    (console errors offline: ${errors(t3).length}${errors(t3).length ? `: ${errors(t3).slice(0, 3).join(' | ')}` : ''})`);
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
 
