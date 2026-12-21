@@ -76,7 +76,7 @@ export const toppings: Upgrade[] = [
     ],
   }),
   Topping({
-    id: 'whisk', name: 'Whisk It', icon: '🥄',
+    id: 'whisk', name: 'Double Yolk', icon: '🥚',
     rarity: Rarity.Common,
     maxLevel: 5,
     effects: [
