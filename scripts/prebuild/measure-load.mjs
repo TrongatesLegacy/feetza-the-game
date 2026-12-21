@@ -26,10 +26,11 @@
 //          to be installed. --maxAge 0: every reload revalidates (a return after the ten minutes Pages caches for).
 //   act    the same build, an act's start: a saved run (--save FILE, its run in the shop before an act's first wave)
 //          continued from the menu: what's fetched from the act's pack (--pack act2) from the tap (requests, MB, when
-//          the last ended), everything fetched meanwhile and the long tasks.
+//          the last ended), everything fetched meanwhile, the feet's live textures among it (any pack's), and the long
+//          tasks.
 //   play   the same build, a cold first play straight through (splash, PLAY and START as soon as each shows): when
-//          each came and the run's HUD, then the first wave's loading (until quiet), and the Peel Locker's
-//          thumbnails fetched before the run.
+//          each came and the run's HUD, then the first wave's loading (until quiet; liveMb: the feet's live textures
+//          fetched after the HUD), and the Peel Locker's thumbnails fetched before the run.
 //   wave   the dev server (?dev, with the packs): the frame time in busy waves, played by the bot. Each wave of --waves
 //          (9,34,59,89) is started (seed 1), and once its live textures are in (nothing queued for a second) and the
 //          bot has played --settle (8) s, timed for --secs (12): the frames' median, p95, p99 and longest ms, how
@@ -512,6 +513,9 @@ async function returnVisit() {
   return out;
 }
 
+/** A pack atlas of the feet's live textures (src/devPrebuild.ts names them <pack>-live-<unit>-<n>). */
+const LIVE_ATLAS = /\/packs\/a\/[a-z0-9]+-live-/;
+
 /** An act's start: a saved run (--save FILE: the save's JSON, its run in the shop before an act's first wave) is
  * continued from the menu, once the menu is fully in, and what's fetched from the act's pack (--pack act2) is timed
  * from the tap: its atlases (count, MB, when the last ended) and everything fetched meanwhile, and the long tasks. */
@@ -539,8 +543,10 @@ async function act() {
       await quiet(net, srv, Date.now());
       const a = srv.since(from, new RegExp(`/packs/a/${pack}-`));
       const all = srv.since(from);
+      // (the feet's live textures, from any pack: src/game/liveKit.ts)
+      const live = srv.since(from, LIVE_ATLAS);
       const lt = await tab.eval(`return __ltSum(${t0}, performance.now())`);
-      const r = { packReq: a.n, packMb: a.mb, packMs: a.n ? a.end - from : 0, allReq: all.n, allMb: all.mb, lt };
+      const r = { packReq: a.n, packMb: a.mb, packMs: a.n ? a.end - from : 0, allReq: all.n, allMb: all.mb, liveReq: live.n, liveMb: live.mb, lt };
       out.push(r);
       console.log(`  run ${i + 1}: ${JSON.stringify(r)}`);
       const errs = tab.logs.filter((l) => l.type === 'error' || l.type === 'exception');
@@ -598,7 +604,8 @@ async function play() {
         console.log('    after the HUD:', JSON.stringify(g));
       }
       if (process.env.MEASURE_DEBUG) for (const x of own.slice(-25)) console.log(`    ${x[3] - from}–${x[4] - from} ${x[1]} ${x[2]} ${x[5]} ${x[0]}`);
-      const res = { ...r, waveOwn: own.length ? Math.max(...own.map((x) => x[4])) - from : -1, waveIn: Math.round(last - t0), waveMb: after.mb, waveReq: after.n, waveLt: lt, peelsBeforeMb: +(peels.filter((x) => x[3] < runAt).reduce((n, x) => n + x[2], 0) / 1048576).toFixed(2), peelsAt: peels.length ? Math.min(...peels.map((x) => x[3])) - from : -1 };
+      const live = srv.since(runAt, LIVE_ATLAS);
+      const res = { ...r, liveMb: live.mb, waveOwn: own.length ? Math.max(...own.map((x) => x[4])) - from : -1, waveIn: Math.round(last - t0), waveMb: after.mb, waveReq: after.n, waveLt: lt, peelsBeforeMb: +(peels.filter((x) => x[3] < runAt).reduce((n, x) => n + x[2], 0) / 1048576).toFixed(2), peelsAt: peels.length ? Math.min(...peels.map((x) => x[3])) - from : -1 };
       out.push(res);
       console.log(`  run ${i + 1}: ${JSON.stringify(res)}`);
       const errs = tab.logs.filter((l) => l.type === 'error' || l.type === 'exception');

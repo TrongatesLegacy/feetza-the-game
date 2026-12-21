@@ -300,13 +300,10 @@ function deltaOf(f: HTMLCanvasElement, ref: HTMLCanvasElement, refIndex: number)
 
 type Img = ImageBitmap | HTMLCanvasElement;
 
-/** Scratch canvases for a delta's tile map: read (CPU-backed) and made exact (0 or opaque: the packs round a pixel
- * by a few levels). */
-let mapRead: CanvasRenderingContext2D | null = null;
-let mapExact: CanvasRenderingContext2D | null = null;
-
 /** Draw image i of a packed foot's live textures, whole, at (dx, 0): a delta as its still frame with its tiles
- * replaced (the tiles cleared through their map, scaled up, then the delta drawn over them). */
+ * replaced (the tiles cleared through their map, scaled up, then the delta drawn over them). Three draws, none read
+ * back: the map's alpha is used as packed (0 or 255: near-lossless keeps a flat block's extremes; the prebuild's
+ * check, which puts the frames together this way, would show it if not). */
 function drawPacked(ctx: CanvasRenderingContext2D, dx: number, imgs: Img[], i: number, d: PackedLive): void {
   const dl = d.x?.[i];
   if (!dl) return void ctx.drawImage(imgs[i], dx, 0);
@@ -318,21 +315,11 @@ function drawPacked(ctx: CanvasRenderingContext2D, dx: number, imgs: Img[], i: n
   // (the box's width w and its map's bc: im.width = w + ceil(w / T))
   const bc = Math.ceil(im.width / (T + 1));
   const [bw, bh, br] = [im.width - bc, im.height, Math.ceil(im.height / T)];
-  mapRead ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-  mapExact ??= makeCanvas(1, 1)[1];
-  for (const x of [mapRead, mapExact]) {
-    if (x.canvas.width < bc || x.canvas.height < br) [x.canvas.width, x.canvas.height] = [Math.max(bc, x.canvas.width), Math.max(br, x.canvas.height)];
-    x.clearRect(0, 0, bc, br);
-  }
-  mapRead.drawImage(im, bw, 0, bc, br, 0, 0, bc, br);
-  const px = mapRead.getImageData(0, 0, bc, br);
-  for (let j = 0; j < px.data.length; j += 4) px.data.fill(px.data[j + 3] >= 128 ? 255 : 0, j, j + 4);
-  mapExact.putImageData(px, 0, 0);
   const smooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
   // (a map tile past the frame's right edge clears into the next frame's slot of a sheet, which is drawn after it)
   ctx.globalCompositeOperation = 'destination-out';
-  ctx.drawImage(mapExact.canvas, 0, 0, bc, br, dx + ox, oy, bc * T, br * T);
+  ctx.drawImage(im, bw, 0, bc, br, dx + ox, oy, bc * T, br * T);
   ctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(im, 0, 0, bw, bh, dx + ox, oy, bw, bh);
   ctx.imageSmoothingEnabled = smooth;
