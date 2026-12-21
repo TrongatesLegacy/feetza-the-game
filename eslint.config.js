@@ -8,7 +8,7 @@ import effects from './tools/eslint/effects.js';
 export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**', 'public/**', '.sim/**', '.prebuild/**', '.dev-logs/**'] },
   {
-    files: ['src/**/*.ts', 'scripts/**/*.{js,mjs,ts}', 'tools/**/*.js'],
+    files: ['src/**/*.ts', 'src/sw.js', 'scripts/**/*.{js,mjs,ts}', 'tools/**/*.js'],
     languageOptions: { parser: tseslint.parser, ecmaVersion: 'latest', sourceType: 'module' },
     // the codebase's own eslint-disable comments name typescript-eslint's rules, so its plugin is loaded (no rules on)
     linterOptions: { reportUnusedDisableDirectives: 'off' },

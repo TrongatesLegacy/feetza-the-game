@@ -1,0 +1,171 @@
+// The service worker: keeps a build's files on the device, so a return visit loads its code and art from disk (and
+// the game plays offline once it has loaded). A build only (src/game/serviceWorker.ts registers it; dev, the
+// prebuild's page, the Node core and the sims never do). vite.config.ts (serviceWorker) writes it into the build as
+// sw.js, with this build's file lists in BUILD ahead of this code:
+//
+// - `hashed`: files whose names carry a hash of their contents (the code and fonts in assets/, the art packs'
+//   atlases in packs/a/, the sound packs audio/pack-*.bin). A name never changes its contents, so they're served
+//   cache-first, whichever version's page asks.
+// - `pre`: the code (assets/), fetched into the cache at install, quietly, so a session can load any of it later even
+//   after a deploy has taken it off the server, or offline.
+// - `other`: the build's files without a hash (the packs' manifest, the single sounds, the painters' textures…):
+//   network first, as without a worker (the browser's own cache rules), with the last copy kept for offline.
+// - `index`: a hash of this build's index.html. The page is network first; only this build's own page is kept, at
+//   install, after its code, and served only offline. A page from a newer deploy is never mixed with this build's
+//   code: its own code isn't in this build's lists, so it comes from the network.
+//
+// One cache for the scope (a pull request's preview, under the site's path, has a scope and cache of its own; this
+// worker answers nothing outside its own files). The first worker takes the page that registered it (clients.claim),
+// and that page hands over what it fetched before (adopt: from the browser's cache, nothing fetched again), so the
+// first return visit already loads from disk. A new build's worker installs beside the running one and takes over
+// once every page of the old one has closed (no skipWaiting: an old page still open keeps its files); it then lets
+// go of everything its lists don't name, so the cache holds only the current build's files. Anything that goes wrong
+// (no storage, quota, a failed fetch) falls through to the network.
+//
+// Kept as plain JavaScript (a worker's globals aren't the page's; eslint reads it, tsc doesn't): scripts/sw/build.mjs
+// writes the lists, scripts/sw/test-update.mjs tests a deploy's update path.
+
+/* global BUILD */
+const LAYOUT = 1;
+const SCOPE = new URL(self.registration.scope);
+const CACHE = `feetza-sw${LAYOUT} ${SCOPE.pathname}`;
+const HASHED = new Set(BUILD.hashed);
+const OTHER = new Set(BUILD.other);
+const PAGE = SCOPE.href;
+
+/** A URL's path inside the scope ('' for the page itself), or null outside it. */
+const inScope = (url) => (url.origin === SCOPE.origin && url.pathname.startsWith(SCOPE.pathname) ? url.pathname.slice(SCOPE.pathname.length) : null);
+const keyOf = (path) => new URL(path, SCOPE).href;
+const keep = (res) => res.status === 200 && res.type === 'basic';
+/** Where this build's own page is kept: a key for each build, so an older worker still running (with a newer one
+ * installed and waiting) serves its own page offline, whose code it names. */
+const PAGE_KEY = keyOf(`?build=${BUILD.index.slice(0, 16)}`);
+
+async function sha256(res) {
+  const d = await crypto.subtle.digest('SHA-256', await res.arrayBuffer());
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Run `fn` over `items`, `n` at a time. */
+async function pool(items, n, fn) {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) await fn(items[i++]);
+  }));
+}
+
+self.addEventListener('install', (e) => {
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    // this build's page, as the server has it now (a deploy since this worker was fetched: the install fails, and the
+    // next visit installs the newer one)
+    const page = await fetch(PAGE, { cache: 'no-cache' });
+    if (!page.ok || (await sha256(page.clone())) !== BUILD.index) throw new Error('the page is another build');
+    // its code, but what the cache has already (another build's unchanged files)
+    const want = [];
+    for (const p of BUILD.pre) if (!(await cache.match(keyOf(p)))) want.push(p);
+    await pool(want, 4, async (p) => {
+      const res = await fetch(keyOf(p), { priority: 'low', cache: 'force-cache' });
+      if (!keep(res)) throw new Error(`${p}: ${res.status}`);
+      await cache.put(keyOf(p), res);
+    });
+    // (the page last: kept only with all its code)
+    await cache.put(PAGE_KEY, page);
+  })());
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil((async () => {
+    // (the page's request starts while the worker starts)
+    await self.registration.navigationPreload?.enable().catch(() => {});
+    // only what this build names stays, and its own page
+    const cache = await caches.open(CACHE);
+    for (const req of await cache.keys()) {
+      const p = inScope(new URL(req.url));
+      if (p === '' ? req.url !== PAGE_KEY : !HASHED.has(p) && !OTHER.has(p)) await cache.delete(req);
+    }
+    // and an older layout's cache for this scope
+    for (const name of await caches.keys()) if (name !== CACHE && /^feetza-sw\d+ /.test(name) && name.slice(name.indexOf(' ') + 1) === SCOPE.pathname) await caches.delete(name);
+    // the pages open now (a first visit's) go through it from here on. Safe for any build's page: a hashed name is
+    // the same file whoever asks, and the rest is the network's (an older build's page never sees this one activate:
+    // without skipWaiting it waits for them to close)
+    await self.clients.claim();
+  })());
+});
+
+// A first visit's page hands over what it fetched before the worker was there: the hashed files this build names,
+// taken from the browser's cache only (nothing is fetched again).
+self.addEventListener('message', (e) => {
+  const urls = e.data?.adopt;
+  if (!Array.isArray(urls)) return;
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const want = new Set();
+    for (const u of urls) {
+      let p = null;
+      try {
+        p = inScope(new URL(u));
+      } catch {
+        /* not a URL */
+      }
+      if (p && HASHED.has(p)) want.add(p);
+    }
+    await pool([...want], 4, async (p) => {
+      if (await cache.match(keyOf(p))) return;
+      const res = await fetch(keyOf(p), { cache: 'only-if-cached', mode: 'same-origin' }).catch(() => null);
+      if (res && keep(res)) await cache.put(keyOf(p), res).catch(() => {});
+    });
+  })().catch(() => {}));
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET' || req.headers.has('range')) return;
+  const url = new URL(req.url);
+  const p = inScope(url);
+  if (req.mode === 'navigate') {
+    if (p === '' || p === 'index.html') e.respondWith(page(e));
+    // (another page under the scope, a preview's: the network's, as without a worker)
+    else if (e.preloadResponse) e.waitUntil(e.preloadResponse.catch(() => {}));
+    return;
+  }
+  if (p === null) return;
+  if (HASHED.has(p)) e.respondWith(cacheFirst(e, keyOf(p)));
+  else if (OTHER.has(p)) e.respondWith(networkFirst(e, keyOf(p)));
+});
+
+/** The page: the network's (as without a worker), this build's own copy only offline. */
+async function page(e) {
+  try {
+    return (await e.preloadResponse) || (await fetch(e.request));
+  } catch (err) {
+    const hit = await caches.open(CACHE).then((c) => c.match(PAGE_KEY)).catch(() => null);
+    if (hit) return hit;
+    throw err;
+  }
+}
+
+/** A hashed file: the cache's, else the network's (kept). */
+async function cacheFirst(e, key) {
+  const cache = await caches.open(CACHE).catch(() => null);
+  const hit = await cache?.match(key).catch(() => null);
+  if (hit) return hit;
+  // (the browser's cached copy as it is, however old: the name is the contents)
+  const res = await fetch(e.request, { cache: 'force-cache' });
+  if (cache && keep(res)) e.waitUntil(cache.put(key, res.clone()).catch(() => {}));
+  return res;
+}
+
+/** A file without a hash: the network's (kept), the last copy offline. */
+async function networkFirst(e, key) {
+  const cache = await caches.open(CACHE).catch(() => null);
+  try {
+    const res = await fetch(e.request);
+    if (cache && keep(res)) e.waitUntil(cache.put(key, res.clone()).catch(() => {}));
+    return res;
+  } catch (err) {
+    const hit = await cache?.match(key).catch(() => null);
+    if (hit) return hit;
+    throw err;
+  }
+}

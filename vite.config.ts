@@ -201,6 +201,28 @@ function packVersions(): Plugin {
   };
 }
 
+// The service worker (src/sw.js), written into a build as sw.js with the build's file lists
+// (scripts/sw/build.mjs), once everything else is in it (the packs and public/ copied in, build.json taken out).
+// Builds only: dev registers none (src/game/serviceWorker.ts).
+function serviceWorker(): Plugin {
+  let outDir = 'dist';
+  return {
+    name: 'service-worker',
+    apply: 'build',
+    configResolved(c) {
+      outDir = resolve(c.root, c.build.outDir);
+    },
+    closeBundle: {
+      order: 'post',
+      sequential: true,
+      async handler() {
+        const { writeServiceWorker } = await import('./scripts/sw/build.mjs');
+        writeServiceWorker(outDir);
+      },
+    },
+  };
+}
+
 // Dev-only: lets the running game POST canvas screenshots for automated visual review.
 function devShots(): Plugin {
   return {
@@ -309,7 +331,7 @@ function devNotes(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [audioManifest(), audioPacks(), artVersion(), artVersion('virtual:peel-version', 'game/peels.ts'), packVersions(), devShots(), devNotes(), devSmackLog()],
+  plugins: [audioManifest(), audioPacks(), artVersion(), artVersion('virtual:peel-version', 'game/peels.ts'), packVersions(), serviceWorker(), devShots(), devNotes(), devSmackLog()],
   build: {
     target: 'es2022',
     assetsInlineLimit: 0,
