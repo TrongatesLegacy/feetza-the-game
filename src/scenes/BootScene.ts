@@ -70,8 +70,9 @@ export class BootScene extends Phaser.Scene {
     void audio.loadCore();
     // and behind the splash, first: the title's room, live (its frames from the packs, ~1.1 MB). The splash doesn't
     // show it; a tap waits for it. Everything else behind the splash starts once it's in, so it shares the line only
-    // with the core sounds: the menu is up sooner than when the splash used to wait for it. (A Pizza Legend's table is the First Pizzeria's:
-    // their tap doesn't wait, and the room, for their first run, comes after the rest: a new run waits for it)
+    // with the core sounds: the menu is up sooner than when the splash used to wait for it. (A Pizza Legend's table
+    // is the First Pizzeria's: their tap doesn't wait, and the room, for their first run, comes after the rest: a new
+    // run waits for it)
     if (save.legend) {
       ui.splash(() => this.scene.start('Menu'));
       this.behindSplash();

@@ -119,7 +119,8 @@ export function contentProblems(): string[] {
   for (const s of STAGES) if (!s.dev) fights.add(s.boss).add(s.mini);
   for (const nm of NEMESES) for (const id of [nm.boss, nm.mini]) if (id) fights.add(id);
   for (const id of fights) if (!SHARES_PLACE_MUSIC.has(id) && !audio.has(`music_boss_${id}`)) out.push(`fight ${id} has no music of its own (music_boss_${id})`);
-  // ——— the title's sounds (src/systems/audioGroups.ts): each a core sound with its file, so it's in the title's pack
+  // ——— the title's sounds (src/systems/audioGroups.ts): each a core sound with its file, so it's in the title's
+  // pack
   for (const k of TITLE_AUDIO) if (!audio.has(k) || !isBootAudio(k)) out.push(`TITLE_AUDIO's ${k} ${audio.has(k) ? "isn't a core sound (it would load on demand, not before the splash)" : 'has no file in public/audio'}`);
   // ——— backdrops' scenes and the place peels' windows (they load an act at a time: src/game/sceneLoad.ts) ———
   out.push(...backdropProblems());

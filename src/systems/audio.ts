@@ -1127,8 +1127,13 @@ class AudioManager {
   /** Dev: a boot sound asked for before its pack was in (a title or menu sound missing from TITLE_AUDIO, or a run
    *  started without waiting for coreReady). Other sounds load on demand: their callers preload them. */
   private missed(key: string): void {
-    if (import.meta.env.DEV && (TITLE_KEYS.has(key) || CORE_KEYS.has(key))) console.warn(`[audio] ${key} played before its pack was in (src/systems/audioGroups.ts)`);
+    if (!import.meta.env.DEV || this.warned.has(key) || !(TITLE_KEYS.has(key) || CORE_KEYS.has(key))) return;
+    // (once a sound: a dev page's F.startGame doesn't wait for the core sounds)
+    this.warned.add(key);
+    console.warn(`[audio] ${key} played before its pack was in (src/systems/audioGroups.ts)`);
   }
+
+  private warned = new Set<string>();
 
   private lastSlap = 0;
 

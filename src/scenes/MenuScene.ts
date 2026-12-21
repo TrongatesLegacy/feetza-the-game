@@ -193,8 +193,8 @@ export class MenuScene extends Phaser.Scene {
   }
 
   /** Start a run once its code (src/scenes/gameSceneLoad.ts), the topping cards' code (src/game/cardScenes.ts), the
-   *  core sounds (behind the splash: audio.coreReady, 8 s at most) and `also` are in. The run's code that never comes (the line gone, after its retries) reloads the page: the save is as
-   *  it was before the tap. The cards' code is waited for however long it takes (nothing in a run draws a card again
+   *  core sounds (coming since the splash: audio.coreReady, 8 s at most) and `also` are in. The run's code that never
+   *  comes (the line gone, after its retries) reloads the page: the save is as it was before the tap. The cards' code is waited for however long it takes (nothing in a run draws a card again
    *  when it comes), and asked for once more if it failed; failed twice, the run's cards show their icons. */
   private intoRun(also: Promise<unknown>[], start: () => void): Promise<void> {
     const code = loadGameScene(this.game).catch((e: unknown) => {

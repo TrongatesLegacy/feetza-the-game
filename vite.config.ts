@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync, appendFileSync } from 'node:fs';
-import { dirname, relative, resolve } from 'node:path';
+import { basename, dirname, relative, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
-import { bootAudio } from './src/systems/audioGroups';
+import { bootAudio, isBootAudio } from './src/systems/audioGroups';
 
 // Exposes the list of audio files in public/audio so the game knows what exists
 // (optional tracks fall back gracefully) without 404 probing at runtime.
@@ -75,13 +75,15 @@ function audioPacks(): Plugin {
     configureServer(server) {
       server.watcher.add(dir);
       server.watcher.on('all', (_e, file) => {
-        if (!file.startsWith(dir)) return;
+        // (only a boot sound changes the packs; the page asks for the old packs' names, so it loads again)
+        if (!file.startsWith(dir) || !file.endsWith('.mp3') || !isBootAudio(basename(file, '.mp3'))) return;
         packs = null;
         const mod = server.moduleGraph.getModuleById(resolved);
         if (mod) server.moduleGraph.invalidateModule(mod);
+        server.ws.send({ type: 'full-reload' });
       });
       server.middlewares.use((req, res, next) => {
-        const path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+        const path = new URL(req.url ?? '/', 'http://x').pathname;
         const p = /\/audio\/pack-[a-z]+\.[0-9a-f]+\.bin$/.test(path) ? Object.values(get()).find((q) => path.endsWith(`/${q.file}`)) : undefined;
         if (!p) return next();
         res.setHeader('content-type', 'application/octet-stream');
