@@ -30,6 +30,12 @@
 //   play   the same build, a cold first play straight through (splash, PLAY and START as soon as each shows): when
 //          each came and the run's HUD, then the first wave's loading (until quiet), and the Peel Locker's
 //          thumbnails fetched before the run.
+//   wave   the dev server (?dev, with the packs): the frame time in busy waves, played by the bot. Each wave of --waves
+//          (9,34,59,89) is started (seed 1), and once its live textures are in (nothing queued for a second) and the
+//          bot has played --settle (8) s, timed for --secs (12): the frames' median, p95, p99 and longest ms, how
+//          many took over 20 ms, the long tasks; liveKit's count of feet read from the packs and the main thread's
+//          ms installing them (from the wave's start), and the live textures in GPU memory (lk_*: MB, as
+//          w × h × 4) at the end.
 //   Serving options: --base /feetza-the-game/ (the Pages path), --shape (the line shaped at the server, a service
 //   worker's fetches too, instead of by Chrome), --latency 40, --maxAge 600.
 //
@@ -39,6 +45,7 @@
 //   node scripts/prebuild/measure-load.mjs return --dist .cache/dist --net 20 --shape --base /feetza-the-game/ [--maxAge 0]
 //   node scripts/prebuild/measure-load.mjs act --dist .cache/dist --net 20 --shape --save run.json --pack act2
 //   node scripts/prebuild/measure-load.mjs play --dist .cache/dist --net 20 --shape
+//   node scripts/prebuild/measure-load.mjs wave [--waves 9,34,59,89] [--secs 12] [--settle 8] [--runs 3]
 
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -605,8 +612,71 @@ async function play() {
   return out;
 }
 
+/** The frame time in busy waves (see the header): one row per run and wave. */
+async function wave() {
+  const waves = String(arg('waves', '9,34,59,89')).split(',').map(Number);
+  const secs = Number(arg('secs', 12));
+  const settle = Number(arg('settle', 8));
+  const { vite, url } = await startVite({ cacheDir: resolve(ROOT, '.cache/measure-load/vite') });
+  const out = [];
+  try {
+    for (let i = 0; i < runs; i++) {
+      const browser = await startChrome({ size: '1600,900' });
+      try {
+        const tab = await browser.open();
+        await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: LT });
+        await tab.go(`${url}?dev`);
+        await tab.until('window.F && F.boot', 120_000);
+        await tab.eval('await F.boot()');
+        await tab.eval('for (let i = 0; i < 600 && (await F.artCache.pending()) > 0; i++) await new Promise((r) => setTimeout(r, 50))', 60_000);
+        for (const w of waves) {
+          const r = await tab.eval(`
+            const lk = await import('/src/game/liveKit.ts');
+            const s0 = lk.liveStats();
+            F.startGame({ wave: ${w}, intros: false, seed: 1 });
+            F.bot(true);
+            const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+            // (its live textures in: none queued for a second)
+            for (let i = 0, quiet = 0; i < 1500 && quiet < 50; i++) { await sleep(20); quiet = lk.liveWarmPending() > 0 ? 0 : quiet + 1; }
+            // (into the wave, feet on screen)
+            await sleep(${settle * 1000});
+            const g = F.game.scene.getScene('Game');
+            const ft = [];
+            const t0 = performance.now();
+            await new Promise((res) => { let last = performance.now(); const step = (t) => { ft.push(t - last); last = t; if (t - t0 < ${secs * 1000}) requestAnimationFrame(step); else res(); }; requestAnimationFrame((t) => { last = t; requestAnimationFrame(step); }); });
+            const lt = __ltSum(t0, performance.now());
+            const s1 = lk.liveStats();
+            const sorted = ft.sort((a, b) => a - b);
+            const pc = (q) => +sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))].toFixed(1);
+            let lkMb = 0;
+            for (const k of F.game.textures.getTextureKeys()) if (k.startsWith('lk_')) { const im = F.game.textures.get(k).getSourceImage(); lkMb += (im.width * im.height * 4) / 1048576; }
+            const feet = g?.core?.feet?.length ?? -1;
+            F.bot(false);
+            return { wave: ${w}, frames: ft.length, med: pc(0.5), p95: pc(0.95), p99: pc(0.99), max: pc(1), over20: ft.filter((d) => d > 20).length, lt, packed: s1.packed - s0.packed, packMs: s1.packMs - s0.packMs, painted: s1.painted - s0.painted, lkMb: +lkMb.toFixed(1), feet };`, 180_000);
+          out.push(r);
+          console.log(`  run ${i + 1}: ${JSON.stringify(r)}`);
+        }
+        const errs = tab.logs.filter((l) => l.type === 'error' || l.type === 'exception');
+        if (errs.length) console.log(`    console errors: ${errs.slice(0, 5).map((e) => e.text.slice(0, 200)).join(' | ')}`);
+      } finally {
+        await browser.close();
+      }
+      await sleep(500);
+    }
+  } finally {
+    await vite.close();
+  }
+  // (the median per wave, then over all)
+  for (const w of waves) {
+    const rs = out.filter((r) => r.wave === w);
+    const keys = Object.keys(rs[0]).filter((k) => typeof rs[0][k] === 'number');
+    console.log(`[measure] wave ${w} median: ${JSON.stringify(Object.fromEntries(keys.map((k) => [k, median(rs.map((r) => r[k]))])))}`);
+  }
+  return out;
+}
+
 console.log(`[measure] ${what}, ${runs} runs; load average ${loadavg().map((x) => x.toFixed(1)).join(' ')}`);
-const modes = { boot, cards, stage, return: returnVisit, act, play };
+const modes = { boot, cards, stage, return: returnVisit, act, play, wave };
 const res = modes[what] ? await modes[what]() : (console.error(`one of ${Object.keys(modes).join(', ')}`), process.exit(2));
 const keys = Object.keys(res[0]).filter((k) => typeof res[0][k] === 'number');
 console.log(`[measure] median: ${JSON.stringify(Object.fromEntries(keys.map((k) => [k, median(res.map((r) => r[k]))])))}`);
