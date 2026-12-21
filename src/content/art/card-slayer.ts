@@ -195,7 +195,8 @@ function shadowAt(p: V3, l: V3, skip: number): number {
 function shadeKing(p: V3, n: V3, d: V3, id: number): RGB {
   const nv = Math.max(0, -dot(d, n));
   const [l] = lampAt(p);
-  const lit = inCone(p) * shadowAt(p, l, 1);
+  const inC = inCone(p);
+  const lit = inC > 0 ? inC * shadowAt(p, l, 1) : 0;
   // one smooth form lit from the lamp: the tone gated by the lamp's reach
   let t = formTone(n, { ...WOOD_FORM, key: l }, nv);
   const shadeT = formTone(n, { ...WOOD_FORM, key: [-l[0], -l[1], -l[2]] as V3, at: 2, crown: 3 }, nv);
@@ -205,6 +206,7 @@ function shadeKing(p: V3, n: V3, d: V3, id: number): RGB {
   let c = BOX(clamp(t, 0, 1));
   // the boxwood's grain: long, faint, along the turning, picked out in the light
   kingLocal(p);
+  // (atan2's seam lies on the king's far side, out of view)
   const ang = Math.atan2(kq.b, kq.a);
   const gr = fbm(kq.s * 1.2 + 3, ang * 2.2, 3);
   c = mul3(c, 0.92 + 0.13 * gr);
@@ -230,7 +232,8 @@ function shadeKing(p: V3, n: V3, d: V3, id: number): RGB {
 function shadePawn(p: V3, n: V3, d: V3): RGB {
   const nv = Math.max(0, -dot(d, n));
   const [l] = lampAt(p);
-  const lit = inCone(p) * shadowAt(p, l, 2);
+  const inC = inCone(p);
+  const lit = inC > 0 ? inC * shadowAt(p, l, 2) : 0;
   const t = formTone(n, { ...WOOD_FORM, key: l, shadeTop: 0.2 }, nv);
   let c = lerp3([10, 6, 8], [96, 52, 32], t * (0.4 + 0.6 * lit));
   // the ebony's fine grain, a dark streak or two
@@ -259,19 +262,19 @@ function shadePawn(p: V3, n: V3, d: V3): RGB {
 
 const WALL_Y = 3.2;
 /** Walnut: a broad figured grain across the desk, the lamp's cone a hard pool on it, the pieces' shadows thrown right. */
-function shadeDesk(p: V3, d: V3): RGB {
+function shadeDesk(p: V3): RGB {
   const n: V3 = [0, 0, 1];
   const gr = Math.sin(p[1] * 4.2 + fbm(p[0] * 0.45, p[1] * 1.3, 3) * 5 + p[0] * 0.25);
   const f = fbm(p[0] * 1.5 + 3, p[1] * 4, 3);
   const alb: RGB = mul3(lerp3([40, 18, 9], [126, 70, 36], 0.5 + 0.5 * gr), 0.82 + 0.36 * f);
   const [l, fall] = lampAt(p);
-  const cone = inCone(p);
-  const sh = cone > 0 ? shadowAt(p, l, 0) : 1;
-  const k = cone * sh * Math.max(0, dot(n, l)) * Math.min(0.62, fall);
+  const inC = inCone(p);
+  const sh = inC > 0 ? shadowAt(p, l, 0) : 1;
+  const k = inC * sh * Math.max(0, dot(n, l)) * Math.min(0.62, fall);
   // the pool: warm, lit with the grain through it, its edge the shade's hard lip
   let c: RGB = [alb[0] * (0.1 + 4.6 * k * WARM[0]), alb[1] * (0.1 + 4.6 * k * WARM[1]), alb[2] * (0.12 + 4.6 * k * WARM[2])];
   // its hotter core under the lamp's aim, crisp-edged too
-  c = add3(c, [90, 56, 24], cone * sh * smooth(0.95, 0.965, dot(nrm([p[0] - LAMP[0], p[1] - LAMP[1], p[2] - LAMP[2]]), LAMP_AIM)) * (0.6 + 0.4 * gr));
+  c = add3(c, [90, 56, 24], inC * sh * smooth(0.95, 0.965, dot(nrm([p[0] - LAMP[0], p[1] - LAMP[1], p[2] - LAMP[2]]), LAMP_AIM)) * (0.6 + 0.4 * gr));
   // the contact darks right under each piece
   const pc = len2(p[0] - PW[0], p[1] - PW[1]);
   c = mul3(c, 0.2 + 0.8 * smooth(0.36, 0.5, pc));
@@ -283,11 +286,10 @@ function shadeDesk(p: V3, d: V3): RGB {
   const under = smooth(0.5, 0.2, across) * smooth(-0.1, 0.1, along) * smooth(2.1, 1.8, along);
   c = mul3(c, 1 - 0.75 * under);
   // the French polish: the lamp's room picked out in the grain outside the pool, so no corner is dead
-  c = add3(c, [alb[0] * 0.35 + 6, alb[1] * 0.3 + 4, alb[2] * 0.3 + 4], 1 - cone * 0.6);
+  c = add3(c, [alb[0] * 0.35 + 6, alb[1] * 0.3 + 4, alb[2] * 0.3 + 4], 1 - inC * 0.6);
   // the near floor outside the pool: the lamp's amber bounce, the grain's highlights picked out
-  const out = 1 - cone;
+  const out = 1 - inC;
   c = add3(c, [alb[0] * 0.5 + 10, alb[1] * 0.32 + 4, alb[2] * 0.2], out * smooth(1.0, -1.6, p[1]) * (0.5 + 0.5 * gr));
-  void d;
   return c;
 }
 /** The wall: deep oxblood paper in broad Regency stripes, a satin stripe and a matt one, the lamp's cone a broad band
@@ -316,7 +318,6 @@ function shadeWall(p: V3): RGB {
   const nl = Math.max(0, -l[1]);
   const kl = lm * (0.35 + nl) * Math.min(1, fall * 1.3) * 1.2 * (0.7 + 0.3 * smooth(2.0, 0.2, z));
   let c: RGB = [alb[0] * (0.12 + kl * WARM[0]), alb[1] * (0.1 + kl * WARM[1]), alb[2] * (0.11 + kl * WARM[2])];
-  // the satin stripes catch it harder, a sheen down their middle
   // the paper's print: a broad mottle and a faint woven ground, seen where the lamp's light falls
   c = mul3(c, 1 + kl * (0.16 * (fbm(x * 2.2, z * 2.2, 3) - 0.5) + 0.1 * (fbm(x * 14, z * 9, 2) - 0.5)));
   // the gilt line glints where lit
@@ -356,11 +357,11 @@ function sample(x: number, y: number): Sample | null {
     const pd = pawnD(p);
     const kd = kingD(p);
     if (pd < kd) return { id: ID_PAWN, c: shadePawn(p, n, d) };
-    kingLocal(p);
+    // (kingD left kq at p)
     const id = crossD() < kingBodyD() ? ID_CROSS : ID_KING;
     return { id, c: shadeKing(p, n, d, id) };
   }
-  if (tdz < tw) return { id: ID_DESK, c: shadeDesk([EYE[0] + d[0] * tdz, EYE[1] + d[1] * tdz, 0], d) };
+  if (tdz < tw) return { id: ID_DESK, c: shadeDesk([EYE[0] + d[0] * tdz, EYE[1] + d[1] * tdz, 0]) };
   return { id: ID_WALL, c: shadeWall([EYE[0] + d[0] * tw, WALL_Y, EYE[2] + d[2] * tw]) };
 }
 function inkW(a: number, b: number): number {
