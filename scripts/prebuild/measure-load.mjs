@@ -68,7 +68,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
  * Pages path (anything outside it 404s). --maxAge N: the cache lifetime sent (600, as Pages; 0: every reload
  * revalidates, a return visit after the ten minutes). --shape: the line (--net) is shaped here, at the server, shared
  * by every response, instead of by Chrome's throttling (which a service worker's own fetches don't go through); each
- * response waits --latency (40) ms first. `log` has every request: [path, status, bytes, start ms, end ms]. */
+ * response waits --latency (40) ms first. `log` has every request: [path, status, bytes, start ms, end ms, its
+ * Sec-Fetch-Dest]. */
 async function serve() {
   const dist = resolve(ROOT, String(arg('dist', '.cache/dist')));
   if (!existsSync(join(dist, 'index.html'))) throw new Error(`no build in ${dist} (npx vite build --outDir ${dist})`);
@@ -108,7 +109,7 @@ async function serve() {
     }
   }, 4);
   const server = createServer((req, res) => {
-    const rec = [decodeURIComponent(new URL(req.url, 'http://x').pathname), 0, 0, now(), -1];
+    const rec = [decodeURIComponent(new URL(req.url, 'http://x').pathname), 0, 0, now(), -1, req.headers['sec-fetch-dest'] ?? ''];
     log.push(rec);
     // (the browser's own update checks of a service worker, sw.js, a 304 now and then, aren't the page loading)
     const counted = !rec[0].endsWith('/sw.js');
@@ -578,7 +579,11 @@ async function play() {
       const peels = srv.log.filter((x) => x[3] >= from && /\/packs\/a\/peels-/.test(x[0]));
       const after = srv.since(runAt);
       const lt = await tab.eval(`return __ltSum(${r.run}, performance.now())`);
-      const res = { ...r, waveIn: Math.round(last - t0), waveMb: after.mb, waveReq: after.n, waveLt: lt, peelsBeforeMb: +(peels.filter((x) => x[3] < runAt).reduce((n, x) => n + x[2], 0) / 1048576).toFixed(2), peelsAt: peels.length ? Math.min(...peels.map((x) => x[3])) - from : -1 };
+      // (the first wave's own loading: what was fetched after the HUD but the Locker's thumbnails and a service
+      // worker's (sw.js, and its install's page and code: fetched as data), when the last of it ended)
+      const own = srv.log.filter((x) => x[3] >= runAt && !/\/packs\/a\/peels-|\/sw\.js$/.test(x[0]) && !((/\/assets\//.test(x[0]) || x[0].endsWith('/')) && x[5] === 'empty'));
+      if (process.env.MEASURE_DEBUG) for (const x of own.slice(-25)) console.log(`    ${x[3] - from}–${x[4] - from} ${x[1]} ${x[2]} ${x[5]} ${x[0]}`);
+      const res = { ...r, waveOwn: own.length ? Math.max(...own.map((x) => x[4])) - from : -1, waveIn: Math.round(last - t0), waveMb: after.mb, waveReq: after.n, waveLt: lt, peelsBeforeMb: +(peels.filter((x) => x[3] < runAt).reduce((n, x) => n + x[2], 0) / 1048576).toFixed(2), peelsAt: peels.length ? Math.min(...peels.map((x) => x[3])) - from : -1 };
       out.push(res);
       console.log(`  run ${i + 1}: ${JSON.stringify(res)}`);
       const errs = tab.logs.filter((l) => l.type === 'error' || l.type === 'exception');
