@@ -76,8 +76,6 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    // (the page's request starts while the worker starts)
-    await self.registration.navigationPreload?.enable().catch(() => {});
     // only what this build names stays, and its own page
     const cache = await caches.open(CACHE);
     for (const req of await cache.keys()) {
@@ -124,9 +122,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   const p = inScope(url);
   if (req.mode === 'navigate') {
-    if (p === '' || p === 'index.html') e.respondWith(page(e));
     // (another page under the scope, a preview's: the network's, as without a worker)
-    else if (e.preloadResponse) e.waitUntil(e.preloadResponse.catch(() => {}));
+    if (p === '' || p === 'index.html') e.respondWith(page(e));
     return;
   }
   if (p === null) return;
@@ -134,10 +131,13 @@ self.addEventListener('fetch', (e) => {
   else if (OTHER.has(p)) e.respondWith(networkFirst(e, keyOf(p)));
 });
 
-/** The page: the network's (as without a worker), this build's own copy only offline. */
+/** The page: the network's, always asked again (a 304 when it hasn't changed; the browser's cache could otherwise
+ * give a page ten minutes old, and a deploy is picked up on the next load), this build's own copy only offline. */
 async function page(e) {
   try {
-    return (await e.preloadResponse) || (await fetch(e.request));
+    const res = await fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' });
+    // (a redirected answer can't stand for a navigation: the browser's own)
+    return res.redirected ? fetch(e.request) : res;
   } catch (err) {
     const hit = await caches.open(CACHE).then((c) => c.match(PAGE_KEY)).catch(() => null);
     if (hit) return hit;
