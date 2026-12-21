@@ -248,12 +248,11 @@ const DELTA_TOL = 3;
 /** A frame that differs from its still frame over more than this share of its tiles is packed whole. */
 const DELTA_MAX = 0.85;
 
-/** A frame as a delta from its still frame `ref` (same size): null when they differ over most of it (packed whole);
- * else its image and Delta. */
-function deltaOf(f: HTMLCanvasElement, ref: HTMLCanvasElement, refIndex: number): [HTMLCanvasElement, Delta] | null {
+/** A frame as a delta from its still frame (same size: `b`, its pixels; `refIndex`, its image index): null when they
+ * differ over most of it (packed whole); else its image and Delta. */
+function deltaOf(f: HTMLCanvasElement, b: Uint8ClampedArray, refIndex: number): [HTMLCanvasElement, Delta] | null {
   const { width: w, height: h } = f;
-  const a = f.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data;
-  const b = ref.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data;
+  const a = f.getContext('2d')!.getImageData(0, 0, w, h).data;
   const T = DELTA_TILE;
   const cols = Math.ceil(w / T);
   const rows = Math.ceil(h / T);
@@ -381,13 +380,16 @@ function recordLive(sc: Phaser.Scene, id: string, t: LiveTex): void {
   const { imgs, parts, sheets } = liveImages(sc, t);
   const canvases = [...imgs];
   const x: Record<string, Delta> = {};
-  for (const [at, n, still] of sheets)
+  for (const [at, n, still] of sheets) {
+    const ref = imgs[at + still];
+    const px = ref.getContext('2d')!.getImageData(0, 0, ref.width, ref.height).data;
     for (let i = 0; i < n; i++) {
-      const dl = i === still ? null : deltaOf(imgs[at + i], imgs[at + still], at + still);
+      const dl = i === still ? null : deltaOf(imgs[at + i], px, at + still);
       if (!dl) continue;
       x[at + i] = dl[1];
       canvases[at + i] = dl[0];
     }
+  }
   const data: PackedLive = { band: t.band ? [t.band.y0, t.band.n, t.band.wiggle ? 1 : 0] : null, parts, glow: !!t.glow, heat: !!t.heat, ...(Object.keys(x).length ? { x } : {}) };
   recordArt(`live:${id}`, canvases, data);
 }
