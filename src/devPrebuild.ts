@@ -28,7 +28,7 @@ import { BackdropView } from './game/BackdropView';
 import { setArtRecorder } from './game/artCache';
 import { PROPS_KEY, ensureBackdrop, ensureFootArt, ensurePizzaArt, ensurePropSprites, generateAll, loadTitleRoom, setGame } from './game/assets';
 import { releaseLive } from './game/liveBackdrop';
-import { liveDefOf, prewarmLive } from './game/liveKit';
+import { liveDefOf, packedLiveImages, paintedLiveImages, prewarmLive } from './game/liveKit';
 import { styleFor } from './art/style/registry';
 import { type Frame, type PackEntry, type PackManifest, countRandom, crop, packKey, setPackRecorder } from './game/packs';
 import { beginTrace, endTrace, registrants } from './game/packTrace';
@@ -485,11 +485,13 @@ async function unitPage(): Promise<void> {
 async function check(): Promise<void> {
   const q = new URLSearchParams(location.search);
   const n = Number(q.get('sample')) || 40;
+  // (?keys=live:,foot:boss: only keys starting with one of these)
+  const only = q.get('keys')?.split(',').filter(Boolean) ?? null;
   const sc = await boot();
   const m = (await (await fetch('packs/manifest.json', { cache: 'no-cache' })).json()) as PackManifest;
   // (only entries whose unit is current: a stale one is painted by the game, not served)
   const fresh = (e: PackEntry) => !!e.u && m.units[e.u] === (PACK_VERSIONS as Record<string, string>)[e.u];
-  const all = Object.entries(m.packs).flatMap(([name, p]) => Object.entries(p.entries).filter(([, e]) => fresh(e)).map(([key, e]) => ({ name, key, e })));
+  const all = Object.entries(m.packs).flatMap(([name, p]) => Object.entries(p.entries).filter(([key, e]) => fresh(e) && (!only || only.some((k) => key.startsWith(k)))).map(([key, e]) => ({ name, key, e })));
   if (!all.length) throw new Error('no current packs: run npm run prebuild first');
   // a spread: some of each kind, then at random (seeded: the same sample each time)
   let s = 12345;
@@ -562,16 +564,26 @@ async function check(): Promise<void> {
       const nears = e.f.map((f) => m.packs[name].atlases[f[0]].near).filter((n): n is number => n !== undefined);
       const near = nears.length ? Math.min(...nears) : null;
       const bound = near === null ? 1 : 2 * 2 ** Math.max(0, 4 - Math.floor(near / 20)) + 1;
-      for (const [i, f] of e.f.entries()) {
-        // (cut as the game cuts it: a trimmed frame put back in its margins)
-        const bm = await crop(await atlas(name, f[0]), f);
+      // (cut as the game cuts it: a trimmed frame put back in its margins; a foot's live frames put together whole, as
+      // the game does, and held to its textures as painted: its pose frames are packed as deltas from its rest pose)
+      let packed: (ImageBitmap | HTMLCanvasElement)[] = await Promise.all(e.f.map(async (f) => crop(await atlas(name, f[0]), f)));
+      let mine: HTMLCanvasElement[] = got;
+      if (key.startsWith('live:')) {
+        const whole = packedLiveImages(packed, e.d);
+        for (const bm of packed) (bm as ImageBitmap).close();
+        packed = whole;
+        mine = paintedLiveImages(sc, key.slice(5)) ?? [];
+      }
+      let worst = 99;
+      for (const [i, bm] of packed.entries()) {
         const [w, h] = [bm.width, bm.height];
-        const c = got[i];
+        const c = mine[i];
         if (!c || c.width !== w || c.height !== h) throw new Error(`size ${c?.width}×${c?.height} ≠ ${w}×${h}`);
         const a = pixels(bm, w, h);
-        bm.close();
+        if (bm instanceof ImageBitmap) bm.close();
         const b = pixels(c, w, h);
         px += w * h;
+        let fse = 0;
         for (let j = 0; j < a.length; j++) {
           // (colour compared as shown: premultiplied by its alpha. Where a pixel is nearly transparent, its straight
           // colour is only stored to a few levels, and a level of rounding there reads as a big jump)
@@ -580,14 +592,16 @@ async function check(): Promise<void> {
           if (d) {
             diff++;
             se += d * d;
+            fse += d * d;
             if (d > max) max = d;
           }
         }
+        if (fse) worst = Math.min(worst, 10 * Math.log10((255 * 255) / (fse / (w * h * 4))));
       }
       // lossless: within 1/255 everywhere (as shown); near-lossless: within its bound; lossy (opaque backdrop
       // layers): a PSNR of 38 dB or better
       const psnr = se ? 10 * Math.log10((255 * 255) / (se / (px * 4))) : 99;
-      results.push({ key, ok: lossy ? psnr >= 38 : max <= bound, max, diff, px, note: lossy ? `lossy, PSNR ${psnr.toFixed(1)} dB` : near !== null ? `near-lossless ${near}, PSNR ${psnr.toFixed(1)} dB` : undefined });
+      results.push({ key, ok: lossy ? psnr >= 38 : max <= bound, max, diff, px, note: `${lossy ? 'lossy' : near !== null ? `near-lossless ${near}` : 'lossless'}, PSNR ${psnr.toFixed(1)} dB${packed.length > 1 ? `, worst of ${packed.length} images ${worst.toFixed(1)} dB` : ''}` });
     } catch (err) {
       results.push({ key, ok: false, max: -1, diff: 0, px: 0, note: String(err) });
     }

@@ -29,7 +29,8 @@
 //   --max-shards, default 8)
 //   options: --jobs N (pages painting at once; default: CI 3, else half the cores, at most 4), --encode-jobs N (cwebp
 //            processes at once; default: CI as many as --jobs, else 1), --only a,b (unit ids
-//            or prefixes, e.g. bg:rooftop,feet:), --sample N (check), --out DIR, --cdp-port N, --vite-port N,
+//            or prefixes, e.g. bg:rooftop,feet:), --sample N (check), --keys a,b (check: only keys starting with one of
+//            these, e.g. live:), --out DIR, --cdp-port N, --vite-port N,
 //            --cache-dir DIR, --z 0-9 (lossless effort), --q 0-100 (lossy quality, opaque backdrop layers),
 //            --nl 0-100 (near-lossless level of everything else; 100: exactly lossless),
 //            --require (fail instead of skipping when there's no Chrome)
@@ -578,7 +579,7 @@ try {
   if (check) {
     const tab = await browser.open();
     tab.onLog = onLog;
-    await tab.go(`${url}?dev&noArtCache&prebuild=check&sample=${sample}`);
+    await tab.go(`${url}?dev&noArtCache&prebuild=check&sample=${sample}${arg('keys', '') ? `&keys=${encodeURIComponent(String(arg('keys')))}` : ''}`);
     await pageState(tab);
     const res = await tab.eval('return window.__prebuild.results');
     const bad = res.filter((r) => !r.ok);

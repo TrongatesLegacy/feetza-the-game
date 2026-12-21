@@ -14,8 +14,9 @@
 // A foot's behaviour is declared with registerLive(id, def) (src/content/styleLive/*.ts). Everything cosmetic
 // uses crand() (never Math.random, the game's seeded generator). Reduced motion calms everything down, and the
 // emitters thin out when many live feet are on screen. Textures are built once per foot type, on its first spawn
-// (or ahead of time with prewarmLive). The prebuild packs them too (`live:<foot>`, src/devPrebuild.ts): warmLive reads
-// a packed foot's from its pack, decoded off the main thread, and paints only what the packs don't have.
+// (or ahead of time with prewarmLive). The prebuild packs them too (`live:<foot>`, src/devPrebuild.ts; the pose frames
+// as deltas from the rest pose: deltaOf): warmLive reads a packed foot's from its pack, decoded off the main thread,
+// puts its sheets together, and paints only what the packs don't have.
 
 import { feetAnimated } from '../systems/graphics';
 import Phaser from 'phaser';
@@ -213,16 +214,149 @@ function* liveSteps(sc: Phaser.Scene, type: FootType, def: LiveDef): Generator<v
 
 /** What a packed foot's live textures keep besides their images: the toe band [y0, frames, wiggle], each part's name
  * and frame count, and whether there's a glow and a heat layer. Images: the body, the band's frames, each part's
- * frames, the glow, the heat. */
+ * frames, the glow, the heat. `x`: the frames packed as deltas from their sheet's still frame (deltaOf), by image
+ * index. */
 interface PackedLive {
   band: [number, number, number] | null;
   parts: [string, number][];
   glow: boolean;
   heat: boolean;
+  x?: Record<string, Delta>;
 }
 
-/** The prebuild records a foot's live textures as single frames (the sheets cut up, so they pack into atlases). */
-function recordLive(sc: Phaser.Scene, id: string, t: LiveTex): void {
+/**
+ * A frame packed as a delta from its sheet's still frame (the band's rest pose, a part's first frame): [the still
+ * frame's image index, x, y] (the frame's own px, multiples of DELTA_TILE), or [index] alone for a frame the same as
+ * it. Its image is the box from x, y of the tiles (DELTA_TILE px square) that differ from the still frame, the others
+ * cleared, with the tiles' map beside it on the right: a pixel a tile, opaque for those that differ. Put back
+ * together, it's the still frame with those tiles replaced (drawPacked).
+ *
+ * A pose moves most of the band (the toes, and the strap or ankle above them as the band squashes), so a frame
+ * differs over about half its drawn area: the deltas take about a third off a foot's live textures (act 2's and act
+ * 9's: 40.3 → 27.0 MB). The sheets put together from them are the same size as before, and their pixels the same
+ * within the packs' own rounding, so the GPU memory and the cost of drawing don't change; putting them together is
+ * three draws a frame. Finer tiles cost less (16 px with no tolerance: 35.1 MB; 4 px with none: 34.0 MB).
+ */
+type Delta = [ref: number, x: number, y: number] | [ref: number];
+const DELTA_TILE = 4;
+/** A pixel that differs from the still frame by no more than this (in 255) in its alpha and in each colour as shown
+ * (times its alpha) counts as the same. The packs' near-lossless level already moves a channel by up to 4, and
+ * src/devPrebuild.ts's check holds a frame put together, against the frame as painted, to that level's bound (9 as
+ * shown): with 3 the worst pixel moves 7 (4–6 without), the PSNR 51.3 → 51.1 dB. With none, the shading's faint
+ * changes far from the toes count, and the deltas take off half as much. */
+const DELTA_TOL = 3;
+/** A frame that differs from its still frame over more than this share of its tiles is packed whole. */
+const DELTA_MAX = 0.85;
+
+/** A frame as a delta from its still frame `ref` (same size): null when they differ over most of it (packed whole);
+ * else its image and Delta. */
+function deltaOf(f: HTMLCanvasElement, ref: HTMLCanvasElement, refIndex: number): [HTMLCanvasElement, Delta] | null {
+  const { width: w, height: h } = f;
+  const a = f.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data;
+  const b = ref.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data;
+  const T = DELTA_TILE;
+  const cols = Math.ceil(w / T);
+  const rows = Math.ceil(h / T);
+  const dirty = new Uint8Array(cols * rows);
+  for (let y = 0; y < h; y++) {
+    const row = ((y / T) | 0) * cols;
+    for (let x = 0, i = y * w * 4; x < w; x++, i += 4) {
+      // (as shown: the colour times its alpha, as the check compares)
+      const al = Math.max(a[i + 3], b[i + 3]) / 255;
+      if (Math.abs(a[i + 3] - b[i + 3]) <= DELTA_TOL && Math.abs(a[i] - b[i]) * al <= DELTA_TOL && Math.abs(a[i + 1] - b[i + 1]) * al <= DELTA_TOL && Math.abs(a[i + 2] - b[i + 2]) * al <= DELTA_TOL) continue;
+      dirty[row + ((x / T) | 0)] = 1;
+      // (on to the next tile)
+      x = Math.min(w, (((x / T) | 0) + 1) * T) - 1;
+      i = (y * w + x) * 4;
+    }
+  }
+  let [c0, r0, c1, r1, n] = [cols, rows, -1, -1, 0];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      if (!dirty[r * cols + c]) continue;
+      n++;
+      c0 = Math.min(c0, c);
+      c1 = Math.max(c1, c);
+      r0 = Math.min(r0, r);
+      r1 = Math.max(r1, r);
+    }
+  if (n > DELTA_MAX * cols * rows) return null;
+  if (!n) return [makeCanvas(1, 1)[0], [refIndex]];
+  const [ox, oy] = [c0 * T, r0 * T];
+  const [bw, bh] = [Math.min(w, (c1 + 1) * T) - ox, Math.min(h, (r1 + 1) * T) - oy];
+  const [bc, br] = [c1 - c0 + 1, r1 - r0 + 1];
+  const [c, ctx] = makeCanvas(bw + bc, bh);
+  const map = ctx.createImageData(bc, br);
+  for (let r = 0; r < br; r++)
+    for (let k = 0; k < bc; k++) {
+      if (!dirty[(r0 + r) * cols + c0 + k]) continue;
+      const [x, y] = [ox + k * T, oy + r * T];
+      ctx.drawImage(f, x, y, Math.min(T, w - x), Math.min(T, h - y), x - ox, y - oy, Math.min(T, w - x), Math.min(T, h - y));
+      map.data.fill(255, (r * bc + k) * 4, (r * bc + k) * 4 + 4);
+    }
+  ctx.putImageData(map, bw, 0);
+  return [c, [refIndex, ox, oy]];
+}
+
+type Img = ImageBitmap | HTMLCanvasElement;
+
+/** Scratch canvases for a delta's tile map: read (CPU-backed) and made exact (0 or opaque: the packs round a pixel
+ * by a few levels). */
+let mapRead: CanvasRenderingContext2D | null = null;
+let mapExact: CanvasRenderingContext2D | null = null;
+
+/** Draw image i of a packed foot's live textures, whole, at (dx, 0): a delta as its still frame with its tiles
+ * replaced (the tiles cleared through their map, scaled up, then the delta drawn over them). */
+function drawPacked(ctx: CanvasRenderingContext2D, dx: number, imgs: Img[], i: number, d: PackedLive): void {
+  const dl = d.x?.[i];
+  if (!dl) return void ctx.drawImage(imgs[i], dx, 0);
+  ctx.drawImage(imgs[dl[0]], dx, 0);
+  if (dl.length < 3) return;
+  const [, ox, oy] = dl as [number, number, number];
+  const T = DELTA_TILE;
+  const im = imgs[i];
+  // (the box's width w and its map's bc: im.width = w + ceil(w / T))
+  const bc = Math.ceil(im.width / (T + 1));
+  const [bw, bh, br] = [im.width - bc, im.height, Math.ceil(im.height / T)];
+  mapRead ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  mapExact ??= makeCanvas(1, 1)[1];
+  for (const x of [mapRead, mapExact]) {
+    if (x.canvas.width < bc || x.canvas.height < br) [x.canvas.width, x.canvas.height] = [Math.max(bc, x.canvas.width), Math.max(br, x.canvas.height)];
+    x.clearRect(0, 0, bc, br);
+  }
+  mapRead.drawImage(im, bw, 0, bc, br, 0, 0, bc, br);
+  const px = mapRead.getImageData(0, 0, bc, br);
+  for (let j = 0; j < px.data.length; j += 4) px.data.fill(px.data[j + 3] >= 128 ? 255 : 0, j, j + 4);
+  mapExact.putImageData(px, 0, 0);
+  const smooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  // (a map tile past the frame's right edge clears into the next frame's slot of a sheet, which is drawn after it)
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.drawImage(mapExact.canvas, 0, 0, bc, br, dx + ox, oy, bc * T, br * T);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(im, 0, 0, bw, bh, dx + ox, oy, bw, bh);
+  ctx.imageSmoothingEnabled = smooth;
+}
+
+/** The size of image i, whole. */
+const packedSize = (imgs: Img[], i: number, d: PackedLive): [number, number] => {
+  const r = imgs[d.x?.[i] ? d.x[i][0] : i];
+  return [r.width, r.height];
+};
+
+/** Dev (the prebuild's check): a packed foot's live images, whole, as the game puts them together. */
+export function packedLiveImages(imgs: Img[], data: unknown): HTMLCanvasElement[] {
+  const d = data as PackedLive;
+  return imgs.map((_, i) => {
+    const [c, ctx] = makeCanvas(...packedSize(imgs, i, d));
+    drawPacked(ctx, 0, imgs, i, d);
+    return c;
+  });
+}
+
+/** A foot's live textures as single images, whole (the sheets cut up): the body, the band's frames, each part's
+ * frames, the glow, the heat; with each sheet's place in the list and its still frame. */
+function liveImages(sc: Phaser.Scene, t: LiveTex): { imgs: HTMLCanvasElement[]; parts: [string, number][]; sheets: [number, number, number][] } {
   const src = (key: string) => sc.textures.get(key).getSourceImage() as HTMLCanvasElement;
   const cut = (key: string, n: number) => {
     const c = src(key);
@@ -233,9 +367,41 @@ function recordLive(sc: Phaser.Scene, id: string, t: LiveTex): void {
       return f;
     });
   };
+  const imgs: HTMLCanvasElement[] = [src(t.body)];
+  const sheets: [number, number, number][] = [];
+  const sheet = (frames: HTMLCanvasElement[], still: number) => {
+    sheets.push([imgs.length, frames.length, still]);
+    imgs.push(...frames);
+  };
   const parts = Object.entries(t.parts).map(([name, key]) => [name, sc.textures.get(key).frameTotal - 1] as [string, number]);
-  const canvases = [src(t.body), ...(t.band ? cut(t.band.key, t.band.n) : []), ...parts.flatMap(([name, n]) => cut(t.parts[name], n)), ...(t.glow ? [src(t.glow)] : []), ...(t.heat ? [src(t.heat)] : [])];
-  const data: PackedLive = { band: t.band ? [t.band.y0, t.band.n, t.band.wiggle ? 1 : 0] : null, parts, glow: !!t.glow, heat: !!t.heat };
+  if (t.band) sheet(cut(t.band.key, t.band.n), CURL_TRACK.indexOf(0));
+  for (const [name, n] of parts) sheet(cut(t.parts[name], n), 0);
+  if (t.glow) imgs.push(src(t.glow));
+  if (t.heat) imgs.push(src(t.heat));
+  return { imgs, parts, sheets };
+}
+
+/** Dev (the prebuild's check): a foot's live textures as built in this scene, as single images, whole (in the
+ * packed order); null if they aren't. */
+export function paintedLiveImages(sc: Phaser.Scene, id: string): HTMLCanvasElement[] | null {
+  const t = texCache.get(id);
+  return t && sc.textures.exists(t.body) ? liveImages(sc, t).imgs : null;
+}
+
+/** The prebuild records a foot's live textures as single images (liveImages, so they pack into atlases): each
+ * sheet's frames but its still one as deltas from it (deltaOf). */
+function recordLive(sc: Phaser.Scene, id: string, t: LiveTex): void {
+  const { imgs, parts, sheets } = liveImages(sc, t);
+  const canvases = [...imgs];
+  const x: Record<string, Delta> = {};
+  for (const [at, n, still] of sheets)
+    for (let i = 0; i < n; i++) {
+      const dl = i === still ? null : deltaOf(imgs[at + i], imgs[at + still], at + still);
+      if (!dl) continue;
+      x[at + i] = dl[1];
+      canvases[at + i] = dl[0];
+    }
+  const data: PackedLive = { band: t.band ? [t.band.y0, t.band.n, t.band.wiggle ? 1 : 0] : null, parts, glow: !!t.glow, heat: !!t.heat, ...(Object.keys(x).length ? { x } : {}) };
   recordArt(`live:${id}`, canvases, data);
 }
 
@@ -244,6 +410,8 @@ function installPacked(sc: Phaser.Scene, id: string, bitmaps: ImageBitmap[], dat
   const d = data as PackedLive | null;
   const n = d ? 1 + (d.band?.[1] ?? 0) + d.parts.reduce((s, [, k]) => s + k, 0) + (d.glow ? 1 : 0) + (d.heat ? 1 : 0) : -1;
   if (!d || n !== bitmaps.length) return false;
+  // (a delta's still frame is in its own sheet, before or after it)
+  if (Object.values(d.x ?? {}).some((dl) => !bitmaps[dl[0]] || d.x![dl[0]])) return false;
   const out: LiveTex = { body: `lk_${id}_body`, parts: {} };
   let i = 0;
   const one = (key: string) => {
@@ -252,14 +420,14 @@ function installPacked(sc: Phaser.Scene, id: string, bitmaps: ImageBitmap[], dat
     return key;
   };
   const sheet = (key: string, k: number) => {
-    const fr = bitmaps.slice(i, (i += k));
+    const at = i;
+    i += k;
     if (sc.textures.exists(key)) return key;
-    const fw = fr[0].width;
-    const fh = fr[0].height;
+    const [fw, fh] = packedSize(bitmaps, at, d);
     const [c, ctx] = makeCanvas(fw * k, fh);
-    fr.forEach((f, j) => ctx.drawImage(f, j * fw, 0));
+    for (let j = 0; j < k; j++) drawPacked(ctx, j * fw, bitmaps, at + j, d);
     const tex = sc.textures.addImage(key, c as unknown as HTMLImageElement);
-    fr.forEach((_, j) => tex?.add(j, 0, j * fw, 0, fw, fh));
+    for (let j = 0; j < k; j++) tex?.add(j, 0, j * fw, 0, fw, fh);
     return key;
   };
   one(out.body);
