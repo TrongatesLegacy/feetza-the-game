@@ -582,6 +582,14 @@ async function play() {
       // (the first wave's own loading: what was fetched after the HUD but the Locker's thumbnails and a service
       // worker's (sw.js, and its install's page and code: fetched as data), when the last of it ended)
       const own = srv.log.filter((x) => x[3] >= runAt && !/\/packs\/a\/peels-|\/sw\.js$/.test(x[0]) && !((/\/assets\//.test(x[0]) || x[0].endsWith('/')) && x[5] === 'empty'));
+      if (process.env.MEASURE_DEBUG) {
+        const g = {};
+        for (const x of srv.log.filter((y) => y[3] >= runAt)) {
+          const k = `${x[5]} ${x[0].split('/').slice(2, 3)[0]}${/peels-/.test(x[0]) ? ' peels' : ''}`;
+          g[k] = [(g[k]?.[0] ?? 0) + 1, (g[k]?.[1] ?? 0) + x[2]];
+        }
+        console.log('    after the HUD:', JSON.stringify(g));
+      }
       if (process.env.MEASURE_DEBUG) for (const x of own.slice(-25)) console.log(`    ${x[3] - from}–${x[4] - from} ${x[1]} ${x[2]} ${x[5]} ${x[0]}`);
       const res = { ...r, waveOwn: own.length ? Math.max(...own.map((x) => x[4])) - from : -1, waveIn: Math.round(last - t0), waveMb: after.mb, waveReq: after.n, waveLt: lt, peelsBeforeMb: +(peels.filter((x) => x[3] < runAt).reduce((n, x) => n + x[2], 0) / 1048576).toFixed(2), peelsAt: peels.length ? Math.min(...peels.map((x) => x[3])) - from : -1 };
       out.push(res);
