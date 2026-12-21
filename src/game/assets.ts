@@ -338,6 +338,32 @@ export function artPending(): number {
   return new Set([...soonQ, ...laterQ].filter((k) => !artDrawn(k))).size + loading.size;
 }
 
+/** Resolves once the art warmer has had nothing to do for `ms` (or after `max` ms whatever it's doing), in idle
+ * time. */
+export function artQuiet(ms = 1000, max = 30_000): Promise<void> {
+  const t0 = performance.now();
+  return new Promise((done) => {
+    let since = performance.now();
+    const look = () => {
+      const now = performance.now();
+      if (artPending() > 0) since = now;
+      if (now - since >= ms || now - t0 >= max) idleArt(() => done());
+      else setTimeout(look, 250);
+    };
+    look();
+  });
+}
+
+let lockerAsked = false;
+/** The Peel Locker's thumbnails (the peels pack, ~5 MB), quietly, into the browser's cache: BootScene asks once a
+ * run's needs are in and the warmer is quiet (artQuiet), so they never share the line with a first run's loading.
+ * The Locker opened before then reads what it shows as it shows it (and waits for it), as it always has. */
+export function prefetchLockerThumbs(): void {
+  if (lockerAsked) return;
+  lockerAsked = true;
+  void initPacks().then((packed) => (packed ? prefetchPack('peels', true) : undefined));
+}
+
 // (the warmer holds back while the player scrolls a page, the Peel Locker's grid: src/art/scrolling.ts)
 const idleArt = (fn: (d?: IdleDeadline) => void): void => {
   const go = (d?: IdleDeadline) => (scrollingNow() ? setTimeout(() => idleArt(fn), 120) : fn(d));
@@ -657,8 +683,6 @@ export async function generateAll(scene: Phaser.Scene, progress: (p: number, lab
   }
   progress(1, 'Ready!');
   booted = true;
-  // the Peel Locker's thumbnails, quietly (the rest of the shared pack comes an atlas at a time, as it's asked for)
-  if (packed) setTimeout(() => void prefetchPack('peels', true), 3000);
   // how long the art took to build (load-time budget checks), and in dev each job's share
   const ms = Math.round(performance.now() - t0);
   performance.mark('feetza:art', { detail: ms });
