@@ -805,7 +805,8 @@ const G = {
   horn: [['M', 44, -250], ['C', 34, -270, 14, -282, -8, -286], ['C', 10, -278, 22, -266, 28, -246], ['Z']] as Seg[],
   farHorn: [['M', 54, -250], ['C', 48, -272, 30, -286, 10, -292], ['C', 26, -282, 36, -268, 40, -248], ['Z']] as Seg[],
   ear: [['M', 34, -236], ['L', 4, -250], ['L', 26, -226], ['Z']] as Seg[],
-  mouth: [['M', 110, -213], ['L', 80, -207], ['L', 104, -196], ['Q', 104, -206, 110, -213], ['Z']] as Seg[],
+  /** The jaws' back corner: the only shade in the open mouth (the V in front of it is open, cut out of `body`). */
+  mouth: [['M', 91, -209], ['L', 80, -207], ['L', 89, -203], ['Q', 87, -206, 91, -209], ['Z']] as Seg[],
 };
 
 function gargoyleShapes(x: number, dir: number) {
@@ -1002,18 +1003,23 @@ function gargoyle(ctx: Ctx, r: R, x: number, dir: number): void {
     crack(ctx, r, X(-66), y - 60, dir > 0 ? -0.5 : -2.64, 44, { col: '#08060c', lip: '#c8c8d8', w: 1.4, a: 0.6 });
   });
   innerEdge(ctx, s.body, 'rgba(4,4,10,0.55)', 8, 0, -7);
-  // the open jaws: the dark of the mouth, the fangs
-  ctx.fillStyle = '#0a080e';
+  // the open jaws, seen side on: the V between them is cut out of the body's outline, so the tower shows through the
+  // gap (no inside of the mouth, no far jaw); only the corner where the jaws meet is in shade; the fangs grow from
+  // the jaws' inner edges, the upper ones hanging, the lower ones standing
+  ctx.fillStyle = 'rgba(10,8,14,0.7)';
   s.mouth(ctx);
   ctx.fill();
-  for (const [fx, fy, fl, up] of [[105, -212, 10, 0], [94, -210, 8, 0], [86, -208, 6, 0], [97, -199, 8, 1], [89, -202, 6, 1]] as const) {
+  for (const [fx, fy, fl, up] of [[105, -211.5, 10, 0], [94, -209.6, 8, 0], [86.5, -208.3, 6, 0], [97, -199.6, 8, 1], [89.5, -202.6, 6, 1]] as const) {
     ctx.fillStyle = '#a4a2ac';
+    ctx.strokeStyle = 'rgba(12,10,18,0.75)';
+    ctx.lineWidth = 0.9;
     ctx.beginPath();
-    ctx.moveTo(X(fx - 2.6), y + fy);
-    ctx.lineTo(X(fx + 2.6), y + fy);
+    ctx.moveTo(X(fx - 2.6), y + fy + (up ? 1.4 : -0.6));
+    ctx.lineTo(X(fx + 2.6), y + fy + (up ? 1.4 : -0.6));
     ctx.lineTo(X(fx), y + fy + (up ? -fl : fl));
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
   }
   // the horn, ringed with growth ridges, curling back over the ear
   solid(ctx, s.horn, box, LIME, shade(stone, -0.14), { depth: 0.08, line: 2.2, formSize: 10 });
