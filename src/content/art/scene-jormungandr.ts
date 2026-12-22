@@ -2313,21 +2313,27 @@ function stemAndDragon(ctx: Ctx, r: R): void {
   ctx.lineWidth = 3.6;
   ctx.stroke();
   paintWood(headPath, { x: 600, y: 426, w: 66, h: 44 });
-  // the open jaws: dark inside, teeth
-  ctx.fillStyle = '#0a0606';
+  // the open jaws, seen side on: the V between them is cut out of the head (HEAD), so the storm shows through it; no
+  // inside of the mouth, only a little shadow where the jaws meet and carved teeth along each jaw's inner edge
+  ctx.fillStyle = rgba('#0a0606', 0.85);
   ctx.beginPath();
-  ctx.moveTo(632, 446);
-  ctx.lineTo(660, 444);
-  ctx.lineTo(658, 460);
+  ctx.moveTo(633, 445.4);
+  ctx.lineTo(640, 445);
+  ctx.lineTo(639, 449.6);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = rgba('#b8a888', 0.6);
-  for (let i = 0; i < 4; i++) {
+  ctx.fillStyle = '#b8a888';
+  ctx.strokeStyle = rgba(INK, 0.8);
+  ctx.lineWidth = 0.6;
+  // (the upper jaw's teeth hang from its underside, the lower jaw's stand on its edge)
+  for (const [x, y, d] of [[641, 444.6, 1], [647, 444.4, 1], [653, 444.2, 1], [658, 444.2, 1], [645, 452.4, -1], [651, 456, -1], [656.5, 459.3, -1]] as const) {
     ctx.beginPath();
-    ctx.moveTo(638 + i * 5, 445);
-    ctx.lineTo(640 + i * 5, 450);
-    ctx.lineTo(642 + i * 5, 445);
+    ctx.moveTo(x - 1.6, y);
+    ctx.lineTo(x, y + d * 4.6);
+    ctx.lineTo(x + 1.6, y);
+    ctx.closePath();
     ctx.fill();
+    ctx.stroke();
   }
   // inked round its outer edge only: not across the top of the neck, which carries on into the back of the skull
   ctx.save();
