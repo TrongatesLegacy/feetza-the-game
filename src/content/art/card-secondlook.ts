@@ -1,21 +1,27 @@
-// Second Look's card (Rare: a still and one idle beat; the gate's SL1, the double take, with the pilot's re-check: the
-// mimic's opening eye glowing as the payoff, no feet; painted in Rare batch 13, 2026-12-15). The card brings a missed
-// wave event back once: look again. A park bench on an autumn path at dusk that is really a chest (an oak chest with a
-// slatted seat for its lid, a slatted back and cast-iron ends); its seat has lifted, and in the dark mouth under it a
-// big eye has opened and is looking straight at us between the fangs on the lid's lip and the rim, the mimic's green
-// light spilling over the leaves drifted against it. Every few seconds it blinks: the lid comes down, the light dims,
-// and it opens again, wider (the second look).
+// Second Look's card (Rare: a still, one beat and an ambient; the gate's SL1, the double take, no feet; painted in Rare
+// batch 13, 2026-12-15, redrawn as a plain chest to Tron's note on t1, 2026-12-22). The card brings a missed wave event
+// back once: look again. A mimic: an oak chest in an autumn park at dusk, bound in iron (straps, corner brackets, bands
+// along its top edge and foot, studs), a brass lock plate and keyhole, ring handles on its ends, a domed lid of staves
+// on hinges at the back; it stands on the leaf-strewn path with a contact shadow. Its lid has lifted a crack and in the
+// dark gap a big eye has opened and is looking straight at us between teeth on the lid's lip and the rim, its green
+// light spilling over the leaves. Every few seconds it blinks: an eyelid comes down, the light dims, and it opens
+// again, wider (the second look).
+//
+// Solid: the eye, the teeth and the lid's shadow over them are clipped to the crack (GAP: the lid's lip above, the inner
+// edge of the body's rim below, the inner walls at the ends), so the lip and the rim are always in front of them; the
+// crack's ends are closed by the mimic's dark flesh inside the end walls, so nothing is seen through the chest.
 //
 // Lit with the kit's lighting pass (keyLight): the eye and the mouth are the one light, an eerie lime green; the park
-// falls away from it into a violet dusk, a far park lamp only a cool speck. The bench-chest and the leaf-strewn path are
-// traced pixel by pixel as one scene of rounded boxes (planks with grain, knots, bevels and nails, iron straps with
-// rivets, the lid hinged up at the back), lit by the mouth's light with soft shadows, occlusion and a contact pocket,
-// the dusk's fill from above, the afterglow a cool edge from behind, the leaves' warm bounce up the planks.
+// falls away from it into a violet dusk, a far park lamp only a cool speck. The chest and the path are traced pixel by
+// pixel as one scene of rounded boxes (planks and staves with grain, knots and bevels, iron with studs), lit by the
+// mouth's light with soft shadows, occlusion and a contact pocket, the dusk's fill from above, the afterglow a cool edge
+// from behind, the leaves' warm bounce up the planks.
 //
-// Far to near: the dusk, the bare oaks and the lamp, the bench-chest and the path (traced), the mouth's glow, the eye,
-// the fangs, a few falling leaves (the still's moment of them, a still-only sprite). Live: leaves fall through the light
-// all loop (the ambient: lit lime as they pass the eye, dimmed while it's shut, flaring with the second look), and the
-// blink and the second look, the fangs and the glow drawn back over the eye (top).
+// Far to near: the dusk, the bare oaks and the lamp, the chest and the path (traced), the mouth's glow, the crack (the
+// eye, the teeth, the lid's shadow), the lip's lit edge, a few falling leaves (the still's moment of them, a still-only
+// sprite). Live: leaves fall through the light all loop (the ambient: lit lime as they pass the eye, dimmed while it's
+// shut, flaring with the second look), and the blink and the second look, the eye redrawn inside its almond only
+// (clipped to the crack too), so at the beat's edges it is the still's to the pixel.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
@@ -70,7 +76,7 @@ const tone = (v: number): number => (v < 170 ? v : 255 - 85 * Math.exp(-(v - 170
 // ——— the camera (world: x right, y up, z away; the path at y 0) ———
 
 const EYE_AT: V3 = [-3.3, 1.75, -5.4];
-const LOOK: V3 = [0.25, 0.78, 0];
+const LOOK: V3 = [0.02, 0.72, 0];
 const FL = 660;
 const CX = 280;
 const CY = 160;
@@ -85,22 +91,30 @@ function proj(p: V3): [number, number] {
   return [CX + (FL * dot(d, RIGHT)) / z, CY - (FL * dot(d, UP)) / z];
 }
 
-// ——— the bench-chest ———
+// ——— the chest ———
 
-/** The chest: its half-width, its depth's half, its height; the lid's thickness and how far it has lifted (radians,
- *  hinged along the back's top edge). */
-const BW = 1.5;
+/** The chest: its half-width, its depth's half, its height; the lid's dome (its half-depth A over the box's, its rise B
+ *  over a skirt SK high) and how far it has lifted (radians, hinged along the back's top edge): a crack. */
+const BW = 1.45;
 const BD = 0.66;
-const BH = 1.05;
-const LID_T = 0.13;
-const LIFT = 0.3;
+const BH = 1.0;
+const LID_A = BD + 0.04;
+const LID_B = 0.34;
+const LID_SK = 0.1;
+const LIFT = 0.33;
 const CL = Math.cos(LIFT);
 const SL = Math.sin(LIFT);
+/** The iron straps' middles (either side of the lock), their half-width. */
+const STRAP_X = 0.92;
+const STRAP_W = 0.075;
+/** The lock plate on the front, its middle's height and half-size. */
+const LOCK_Y = BH - 0.34;
+const LOCK_HW = 0.15;
+const LOCK_HH = 0.17;
 
-/** Materials: 1 the body's planks, 2 an iron strap, 3 the lid's slats, 4 the back's slats, 5 the iron ends, 6 the path,
- *  7 the maw (the chest's inside, glowing). */
+/** Materials: 1 the body's planks, 2 iron (straps, bands, corners, the lid's lip, the handles), 3 the lid's staves,
+ *  6 the path, 7 the maw (the chest's inside, glowing), 8 the brass lock plate. */
 const MAT = { m: 0 };
-const SIDES = [-1, 1];
 
 function sdBox(x: number, y: number, z: number, bx: number, by: number, bz: number, r: number): number {
   const qx = Math.abs(x) - bx + r;
@@ -112,7 +126,7 @@ function sdBox(x: number, y: number, z: number, bx: number, by: number, bz: numb
   return Math.sqrt(ox * ox + oy * oy + oz * oz) + Math.min(Math.max(qx, qy, qz), 0) - r;
 }
 
-/** The lid in its own frame: the hinge at the back's top edge, turned up by LIFT. */
+/** The lid in its own frame: the hinge at the back's top edge, turned up by LIFT (its front at lz -2 BD). */
 function lidLocal(x: number, y: number, z: number): V3 {
   const py = y - BH;
   const pz = z - BD;
@@ -127,6 +141,17 @@ function lidWorld(lx: number, ly: number, lz: number): V3 {
   return [lx, BH + ly * CL - lz * SL, BD + ly * SL + lz * CL];
 }
 
+/** The lid's profile (across its depth): a skirt LID_SK high, a half-ellipse dome on it; signed distance (roughly). */
+function lidProfile(ly: number, lzc: number, grow: number): number {
+  const a = LID_A + grow;
+  const b = LID_B + grow;
+  const q = Math.hypot(lzc / a, Math.max(ly - LID_SK, 0) / b);
+  return Math.max((q - 1) * Math.min(a, b), -ly - grow);
+}
+
+/** How far across an iron strap (0 its middle), for a point's x. */
+const strapOff = (x: number): number => Math.abs(Math.abs(x) - STRAP_X);
+
 /** The scene's distance at a point, setting MAT to what's nearest. */
 function scene(x: number, y: number, z: number): number {
   // the path, the leaves drifted up against the chest's foot
@@ -135,48 +160,45 @@ function scene(x: number, y: number, z: number): number {
   const drift = 0.08 * Math.exp(-Math.hypot(fx, fz) / 0.16) * (0.5 + 0.8 * vnoise(x * 4, z * 4));
   let d = (y - drift) * 0.85;
   MAT.m = 6;
-  // the body: a box hollowed at the top (the maw), its front's top a little below the lid
-  const box = sdBox(x, y - BH * 0.5, z, BW, BH * 0.5, BD, 0.04);
+  // the body: a plank box standing on the path, hollowed at the top (the maw); bound in iron a little proud of it (two
+  // straps round it, a band along its top edge and its foot, a bracket over each upright corner), a brass lock plate
+  // on its front, a ring handle on each end
+  const box = sdBox(x, y - BH * 0.5, z, BW, BH * 0.5, BD, 0.03);
   const hollow = -sdBox(x, y - BH, z, BW - 0.1, 0.5, BD - 0.1, 0.02);
-  const b = Math.max(box, hollow);
+  const straps = sdBox(strapOff(x), y - BH * 0.5, z, STRAP_W, BH * 0.5 + 0.014, BD + 0.02, 0.012);
+  const top = sdBox(x, y - (BH - 0.065), z, BW + 0.02, 0.065, BD + 0.02, 0.012);
+  const foot = sdBox(x, y - 0.06, z, BW + 0.02, 0.06, BD + 0.02, 0.012);
+  const corner = sdBox(Math.abs(x) - (BW - 0.1), y - BH * 0.5, Math.abs(z) - (BD - 0.1), 0.125, BH * 0.5 + 0.014, 0.125, 0.012);
+  const lock = sdBox(x, y - LOCK_Y, z + BD + 0.02, LOCK_HW, LOCK_HH, 0.025, 0.015);
+  const ax = Math.abs(x) - BW - 0.045;
+  const ring = Math.hypot(Math.hypot(y - 0.5, z) - 0.15, ax) - 0.028;
+  const mount = sdBox(ax + 0.02, y - 0.66, z, 0.025, 0.06, 0.07, 0.015);
+  const iron = Math.min(straps, top, foot, corner, ring, mount);
+  const solid = Math.min(box, iron, lock);
+  const b = Math.max(solid, hollow);
   if (b < d) {
     d = b;
-    // (iron straps round the body near each end and at the middle)
-    const strap = Math.min(Math.abs(Math.abs(x) - 1.12), Math.abs(x)) < 0.09;
-    MAT.m = hollow > box ? 7 : strap ? 2 : 1;
+    MAT.m = hollow > solid ? 7 : lock < 0.004 && lock <= iron ? 8 : iron < 0.004 ? 2 : 1;
   }
-  // the lid: the bench's seat, slats along it
+  // the lid: a domed lid of oak staves on a skirt, lifted a crack; iron straps over its dome in line with the body's,
+  // an iron lip along its front edge
   const [lx, ly, lz] = lidLocal(x, y, z);
-  const lid = sdBox(lx, ly - LID_T * 0.5, lz + BD, BW + 0.05, LID_T * 0.5, BD + 0.06, 0.03);
-  if (lid < d) {
-    d = lid;
-    MAT.m = 3;
+  // (the mimic's dark flesh closing the crack at each end, just inside the end walls, up to the lid: nothing seen
+  // through the chest)
+  const cheek = Math.max(sdBox(Math.abs(x) - (BW - 0.14), y - (BH + 0.3), z, 0.03, 0.4, BD - 0.1, 0.01), ly + 0.01);
+  if (cheek < d) {
+    d = cheek;
+    MAT.m = 7;
   }
-  // the back: three slats on two iron posts, leaning back a little
-  const bz = z - BD - 0.06 - (y - BH) * 0.14;
-  for (let i = 0; i < 3; i++) {
-    const s = sdBox(x, y - (BH + 0.42 + i * 0.26), bz, BW, 0.09, 0.04, 0.025);
-    if (s < d) {
-      d = s;
-      MAT.m = 4;
-    }
-  }
-  // the cast-iron ends: a frame each side (a front leg, a tall back post carrying the back's slats, the arm across the
-  // top curling over at the front, a stretcher low down), the body's side showing between
-  for (const sx of SIDES) {
-    const ex = x - sx * (BW + 0.07);
-    const front = sdBox(ex, y - 0.78, z + BD + 0.04, 0.07, 0.78, 0.07, 0.03);
-    const by = y - (BH + 1.05) * 0.5;
-    const back = sdBox(ex, by, z - BD - 0.08 - (y - BH) * 0.14 * (y > BH ? 1 : 0), 0.07, (BH + 1.05) * 0.5, 0.06, 0.03);
-    const arm = sdBox(ex, y - 1.5, z - 0.02, 0.08, 0.05, BD + 0.14, 0.04);
-    const curl = Math.abs(Math.hypot(z + BD + 0.1, y - 1.42) - 0.09) - 0.035;
-    const curlD = Math.max(curl, Math.abs(ex) - 0.07);
-    const rail = sdBox(ex, y - 0.16, z, 0.05, 0.05, BD + 0.06, 0.02);
-    const e = Math.min(front, back, arm, curlD, rail);
-    if (e < d) {
-      d = e;
-      MAT.m = 5;
-    }
+  const lzc = lz + BD;
+  const ends = Math.abs(lx) - (BW + 0.03);
+  const lid = Math.max(lidProfile(ly, lzc, 0) - 0.01, ends);
+  const lstrap = Math.max(lidProfile(ly, lzc, 0.016) - 0.008, strapOff(lx) - STRAP_W, ends + 0.01);
+  const lip = Math.max(lidProfile(ly, lzc, 0.016) - 0.008, ly - LID_SK - 0.01, lzc + LID_A - 0.09, ends + 0.005);
+  const lidD = Math.min(lid, lstrap, lip);
+  if (lidD < d) {
+    d = lidD;
+    MAT.m = Math.min(lstrap, lip) < 0.004 ? 2 : 3;
   }
   return d;
 }
@@ -296,13 +318,18 @@ function traceAt(sx: number, sy: number, out: RGB): number {
   let alb: RGB;
   let ks = 0.1;
   let pw = 12;
-  if (m === 1 || m === 3 || m === 4) {
-    // oak planks: grain running along x, dark gaps between the planks, weathered pale on the edges
+  if (m === 1 || m === 3) {
+    // oak planks: grain running along x, dark gaps between the planks, weathered pale on the edges; the lid's staves run
+    // round its dome (its plank the angle round it), the body's planks are laid up its sides
     const along = p[0] * 3;
-    const across = m === 1 ? p[1] / 0.21 : m === 3 ? lidLocal(p[0], p[1], p[2])[2] / 0.22 : 0.5;
+    let across = p[1] / 0.2;
+    if (m === 3) {
+      const [, ly, lz] = lidLocal(p[0], p[1], p[2]);
+      across = 0.4 + (Math.atan2(Math.max(ly - LID_SK, 0) / LID_B, (lz + BD) / LID_A) / Math.PI) * 6;
+    }
     const plank = Math.floor(across);
     const f = across - plank;
-    const gap = m === 4 ? 1 : smooth(0, 0.06, f) * smooth(1, 0.94, f);
+    const gap = smooth(0, 0.06, f) * smooth(1, 0.94, f);
     // (long streaks of grain, its rings drawn out along the plank, a knot now and then)
     const gx = along * 0.22 + plank * 3.1;
     const ring = Math.sin((f * 5 + fbm(gx, plank * 2.3) * 6) * TAU * 0.5);
@@ -314,20 +341,55 @@ function traceAt(sx: number, sy: number, out: RGB): number {
     k = sat(k + 0.35 * smooth(0.06, 0.1, f) * smooth(0.16, 0.1, f) - 0.25 * smooth(0.86, 0.92, f) * smooth(0.95, 0.92, f));
     alb = [OAK[1][0] + (OAK[0][0] - OAK[1][0]) * k, OAK[1][1] + (OAK[0][1] - OAK[1][1]) * k, OAK[1][2] + (OAK[0][2] - OAK[1][2]) * k];
     alb = [alb[0] * (0.12 + 0.88 * gap), alb[1] * (0.12 + 0.88 * gap), alb[2] * (0.12 + 0.88 * gap)];
-    // (a nail head either side of each strap, in the middle of each plank)
-    const sxn = Math.min(Math.abs(Math.abs(p[0]) - 1.12), Math.abs(p[0]));
-    const nail = m === 1 && Math.abs(sxn - 0.15) < 0.022 && Math.abs(f - 0.5) < 0.1;
-    if (nail) alb = [40, 36, 40];
-    ks = nail ? 1.4 : 0.25;
-    pw = nail ? 50 : 20;
-  } else if (m === 2 || m === 5) {
-    // iron: dark, a little rust, rivets on the straps
+    // (the iron's dark shadow on the wood right beside it)
+    const nearIron = m === 1 ? Math.min(strapOff(p[0]) - STRAP_W, BH - 0.13 - p[1], p[1] - 0.12) : strapOff(p[0]) - STRAP_W;
+    const cs = 0.55 + 0.45 * smooth(0, 0.05, nearIron);
+    alb = [alb[0] * cs, alb[1] * cs, alb[2] * cs];
+    ks = 0.25;
+    pw = 20;
+  } else if (m === 2) {
+    // iron: dark, a little rust, its round-headed studs in rows (down the straps, along the bands, up the corners)
     const rust = fbm(p[0] * 9 + p[2] * 4, p[1] * 9) * 0.35;
     alb = [IRON[0] + 60 * rust, IRON[1] + 30 * rust, IRON[2] + 10 * rust];
-    const sx = Math.min(Math.abs(Math.abs(p[0]) - 1.12), Math.abs(p[0]));
-    const rv = m === 2 && Math.abs(((p[1] + 0.105) % 0.21) - 0.105) < 0.025 && sx < 0.03;
-    ks = rv ? 1.6 : 0.6;
-    pw = rv ? 60 : 30;
+    // (where a stud is: the nearest stud's middle in the iron's own run)
+    let su = 9;
+    if (p[1] > BH + 0.02 || p[2] > BD + 0.03) {
+      // the lid's straps: studs round the dome
+      const [, ly, lz] = lidLocal(p[0], p[1], p[2]);
+      const th = Math.atan2(Math.max(ly - LID_SK, 0) / LID_B, (lz + BD) / LID_A) * 2.8;
+      su = Math.hypot(strapOff(p[0]), (th - Math.round(th)) * 0.3);
+    } else if (strapOff(p[0]) < STRAP_W + 0.01 && p[1] > 0.12 && p[1] < BH - 0.13) {
+      su = Math.hypot(strapOff(p[0]), ((p[1] + 0.07) % 0.19) - 0.095);
+    } else if (p[1] > BH - 0.14 || p[1] < 0.13) {
+      // the bands: studs along their middles
+      const along = Math.abs(p[0]) > BW ? p[2] : p[0];
+      su = Math.hypot(p[1] > 0.5 ? p[1] - (BH - 0.065) : p[1] - 0.06, ((along + 10.05) % 0.2) - 0.1);
+    } else if (Math.abs(p[0]) > BW - 0.24) {
+      // the corner brackets: a row up each, on the front and on the end
+      const onEnd = Math.abs(p[0]) > BW;
+      su = Math.hypot(onEnd ? Math.abs(p[2]) - (BD - 0.07) : Math.abs(p[0]) - (BW - 0.07), ((p[1] + 0.07) % 0.19) - 0.095);
+    }
+    const stud = sat(1 - su / 0.024);
+    if (stud > 0) {
+      const sk = 0.7 + 0.9 * stud;
+      alb = [alb[0] * sk, alb[1] * sk, alb[2] * sk];
+    }
+    ks = stud > 0 ? 1.6 : 0.6;
+    pw = stud > 0 ? 60 : 30;
+  } else if (m === 8) {
+    // the lock plate: worn brass, its corners riveted, a keyhole in its middle (a round top, a slot under it)
+    const u = p[0];
+    const v = p[1] - LOCK_Y;
+    const wear = fbm(u * 14, v * 14);
+    alb = [150 + 60 * wear, 108 + 44 * wear, 40 + 20 * wear];
+    const rv = Math.hypot(Math.abs(u) - (LOCK_HW - 0.04), Math.abs(v) - (LOCK_HH - 0.04)) < 0.02;
+    const hole = Math.hypot(u, v - 0.035) < 0.034 || (Math.abs(u) < 0.012 + (0.035 - v) * 0.1 && v < 0.035 && v > -0.075);
+    const rimHole = !hole && (Math.hypot(u, v - 0.035) < 0.05 || (Math.abs(u) < 0.03 && v < 0.04 && v > -0.09));
+    if (hole) alb = [8, 6, 4];
+    else if (rimHole) alb = [alb[0] * 0.65, alb[1] * 0.6, alb[2] * 0.55];
+    if (rv) alb = [alb[0] * 1.2, alb[1] * 1.15, alb[2] * 1.1];
+    ks = hole ? 0 : rv ? 1.6 : 0.9;
+    pw = rv ? 60 : 24;
   } else if (m === 7) {
     // the maw: the chest's inside, dark, lit only round the eye down in it
     const dg = Math.hypot(p[0] * 0.6, p[1] - BH - 0.05, p[2] + BD - 0.25);
@@ -522,10 +584,81 @@ const HAZE_HEX = `#${HAZE.map((v) => v.toString(16).padStart(2, '0')).join('')}`
 
 // ——— the eye and the teeth ———
 
-/** The crack on screen: its front edge's middle, under the lid's lip. */
-const LIP = proj(lidWorld(0.02, 0, -2 * BD - 0.06));
-const RIMTOP = proj([0.02, BH, -BD]);
-const EYE = { x: (LIP[0] + RIMTOP[0]) / 2, y: (LIP[1] + RIMTOP[1]) / 2 + 2, rx: 78, ry: Math.max(23, (RIMTOP[1] - LIP[1]) * 0.66) };
+/** The crack on screen: the lid's lip (its front edge's underside) above, the inner edge of the body's front rim below,
+ *  between the box's inner walls: the opening the eye looks out of. The eye and the teeth are inside the chest, behind
+ *  it, so they're clipped to it (the lip and the rim in front of them, every frame). */
+const GAP_X = BW - 0.12;
+const GAP: [number, number][] = [
+  proj(lidWorld(-GAP_X, -0.004, -2 * BD - 0.04)),
+  proj(lidWorld(GAP_X, -0.004, -2 * BD - 0.04)),
+  proj([GAP_X, BH, -BD + 0.115]),
+  proj([-GAP_X, BH, -BD + 0.115]),
+];
+const LIP = proj(lidWorld(0, -0.004, -2 * BD - 0.04));
+const RIMTOP = proj([0, BH, -BD + 0.115]);
+/** The eye at rest fills the crack's middle, a dark margin of the maw above and below it. */
+const EYE = { x: (LIP[0] + RIMTOP[0]) / 2, y: (LIP[1] + RIMTOP[1]) / 2 + 1, rx: 78, ry: (RIMTOP[1] - LIP[1]) * 0.34 };
+
+/** Clip to the crack. */
+function clipGap(ctx: Ctx): void {
+  ctx.beginPath();
+  GAP.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.clip();
+}
+
+/** The dark round the inside of the crack: the lid's shadow cast down over the eye from the lip (deep), a thinner one up
+ *  from the rim, and the dark at the crack's ends (drawn clipped to it). */
+function gapShade(ctx: Ctx, dim: number): void {
+  const band = (a: [number, number], b: [number, number], c: [number, number], depth: number, alpha: number) => {
+    // (a gradient across the edge a-b, into the crack towards c)
+    const mx = (a[0] + b[0]) / 2;
+    const my = (a[1] + b[1]) / 2;
+    const ex = b[0] - a[0];
+    const ey = b[1] - a[1];
+    const el = Math.hypot(ex, ey);
+    let nx = -ey / el;
+    let ny = ex / el;
+    if ((c[0] - mx) * nx + (c[1] - my) * ny < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const g = ctx.createLinearGradient(mx, my, mx + nx * depth, my + ny * depth);
+    g.addColorStop(0, rgba('#040802', alpha));
+    g.addColorStop(0.45, rgba('#040802', alpha * 0.45));
+    g.addColorStop(1, rgba('#040802', 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(EYE.x - 260, EYE.y - 80, 520, 160);
+  };
+  const c: [number, number] = [EYE.x, EYE.y];
+  band(GAP[0], GAP[1], c, 13, 0.92 * dim);
+  band(GAP[3], GAP[2], c, 6, 0.75 * dim);
+  // (the ends: the dark deepening towards the inner walls)
+  for (const s of [-1, 1]) {
+    const g = ctx.createLinearGradient(EYE.x + s * 95, 0, EYE.x + s * 180, 0);
+    g.addColorStop(0, rgba('#040802', 0));
+    g.addColorStop(1, rgba('#040802', 0.7 * dim));
+    ctx.fillStyle = g;
+    ctx.fillRect(s < 0 ? EYE.x - 260 : EYE.x + 95, EYE.y - 80, 165, 160);
+  }
+}
+
+/** Everything in the crack, clipped to it: the eye (as `eye`), the teeth, the lid's shadow over them, the eye's own
+ *  glow. Live (`live`), only inside the eye's almond as it is now, which it paints whole (the still's crack is left as it
+ *  is round it, so nothing in it is drawn twice: at the beat's edges the live eye is the still's to the pixel). */
+function mouth(ctx: Ctx, open = 1, shut = 0, flare = 0, live = false): void {
+  ctx.save();
+  clipGap(ctx);
+  if (live) {
+    almond(ctx, EYE.x, EYE.y, EYE.rx * (1 + (open - 1) * 0.5), EYE.ry * open);
+    ctx.clip();
+  }
+  eye(ctx, open, shut, flare);
+  teeth(ctx);
+  gapShade(ctx, 1);
+  glowAt(ctx, EYE.x, EYE.y, 70, '#c8ff70', 0.22 * (1 - shut), 0.6);
+  ctx.restore();
+}
 
 /** The almond of the eye at (x, y), half-width rx, its lids' curves bowing about ry*1.1 above and ry*0.9 below. */
 function almond(ctx: Ctx, x: number, y: number, rx: number, ry: number): void {
@@ -658,6 +791,13 @@ function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
     ctx.quadraticCurveTo(x, e + ry * 0.4 * shut, x - rx - 2, y + ry * 0.1);
     ctx.closePath();
     ctx.fill();
+    // (a crease above the lid's edge, as it comes down)
+    ctx.strokeStyle = rgba('#10140a', 0.6 * shut);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x + rx * 0.75, y - ry * 0.35);
+    ctx.quadraticCurveTo(x, e + ry * 0.4 * shut - ry * 0.75, x - rx * 0.75, y - ry * 0.3);
+    ctx.stroke();
     ctx.strokeStyle = '#080a03';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -729,10 +869,11 @@ function teeth(ctx: Ctx): void {
       ctx.stroke();
     }
   };
-  const lipAt = (u: number): [number, number] => proj(lidWorld(-BW * 0.92 + u * BW * 1.84, 0, -2 * BD - 0.02));
-  const rimAt = (u: number): [number, number] => proj([-BW * 0.92 + u * BW * 1.84, BH + 0.005, -BD + 0.02]);
-  row(lipAt, true, 12, 11);
-  row(rimAt, false, 12, 8);
+  // (rooted just inside the crack: under the lid behind its lip, on the front wall's top behind the rim's edge)
+  const lipAt = (u: number): [number, number] => proj(lidWorld(-GAP_X * 0.96 + u * GAP_X * 1.92, 0, -2 * BD + 0.02));
+  const rimAt = (u: number): [number, number] => proj([-GAP_X * 0.96 + u * GAP_X * 1.92, BH, -BD + 0.13]);
+  row(lipAt, true, 11, 9);
+  row(rimAt, false, 11, 6);
 }
 
 function world(ctx: Ctx): void {
@@ -742,9 +883,21 @@ function world(ctx: Ctx): void {
   // the crack's glow: a band of light out from under the lid, and its spill on the leaves
   glowAt(ctx, EYE.x, EYE.y, 170, '#9aff40', 0.3, 0.45);
   glowAt(ctx, EYE.x, EYE.y + 110, 200, '#7adf30', 0.14, 0.3);
-  eye(ctx);
-  teeth(ctx);
-  glowAt(ctx, EYE.x, EYE.y, 70, '#c8ff70', 0.22, 0.6);
+  mouth(ctx);
+  // the lid's lip lit from the crack: a thin lime edge along its underside, parting it from the dark inside
+  ctx.save();
+  ctx.lineCap = 'round';
+  const lg = ctx.createLinearGradient(GAP[0][0], 0, GAP[1][0], 0);
+  lg.addColorStop(0, rgba('#c8ff70', 0.15));
+  lg.addColorStop(0.5, rgba('#d8ff90', 0.6));
+  lg.addColorStop(1, rgba('#c8ff70', 0.15));
+  ctx.strokeStyle = lg;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(GAP[0][0] + 6, GAP[0][1] - 0.8);
+  ctx.lineTo(GAP[1][0] - 6, GAP[1][1] - 0.8);
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** The leaves in the air at the still's moment (a still-only sprite: live, the ambient's leaves fall instead). */
@@ -892,14 +1045,12 @@ registerCardScene(
           }
           if (shut > 0.01 || wide > 0.01) {
             // (the eye over the still's, then the fangs and the glow back over it, as in the still)
-            eye(ctx, 1 + wide * 0.45, shut, wide);
-            teeth(ctx);
-            glowAt(ctx, EYE.x, EYE.y, 70, '#c8ff70', 0.22 * (1 - shut), 0.6);
+            mouth(ctx, 1 + wide * 0.45, shut, wide, true);
           }
           if (wide > 0.01) {
             glowFast(ctx, EYE.x, EYE.y, 130, '#b8ff50', 0.4 * wide);
-            glowFast(ctx, EYE.x - 120, EYE.y, 60, '#e8ffb0', 0.25 * wide);
-            glowFast(ctx, EYE.x + 120, EYE.y, 60, '#e8ffb0', 0.25 * wide);
+            glowFast(ctx, EYE.x - 70, EYE.y, 45, '#e8ffb0', 0.22 * wide);
+            glowFast(ctx, EYE.x + 70, EYE.y, 45, '#e8ffb0', 0.22 * wide);
             glowFast(ctx, EYE.x, EYE.y + 130, 190, '#8aef40', 0.28 * wide);
           }
         },
