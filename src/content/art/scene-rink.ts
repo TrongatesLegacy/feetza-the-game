@@ -2001,17 +2001,42 @@ export function head(c: Ctx, P: ReturnType<typeof pose>, b: Build, o: Look, ph: 
   c.arc(hx - r * 0.18, hy + r * 0.1, r * 0.22, 0, P2);
   c.fill();
   // the expression: a grin (a laugh for the kid, a grin at her partner in the couples skate), eyes, a brow
-  c.strokeStyle = INK;
-  c.lineWidth = 1.3;
-  c.beginPath();
-  if (b.arms === 'out') c.arc(hx + r * 0.62, hy + r * 0.5, r * 0.2, 0, P2);
-  else c.arc(hx + r * 0.5, hy + r * 0.3, r * 0.3, 0.3, 1.5);
-  c.stroke();
   if (b.arms === 'out') {
+    // the kid's laugh in profile: the mouth open at the front of the face under the nose, a wedge whose corner runs
+    // back towards the cheek, the lips parted past the face's edge (no front-on O on a side-on head)
+    const at = (u: number, v: number): Pt => [hx + r * u, hy + r * v];
+    const U = at(0.99, 0.4);
+    const C = at(0.5, 0.52);
+    const L = at(0.8, 0.74);
     c.fillStyle = '#6a1a20';
     c.beginPath();
-    c.arc(hx + r * 0.62, hy + r * 0.5, r * 0.15, 0, P2);
+    c.moveTo(...U);
+    c.quadraticCurveTo(...at(0.72, 0.42), ...C);
+    c.quadraticCurveTo(...at(0.62, 0.7), ...L);
+    c.lineTo(...at(1.06, 0.62));
+    c.closePath();
     c.fill();
+    c.save();
+    c.clip();
+    c.fillStyle = '#d0505e';
+    c.beginPath();
+    c.ellipse(...at(0.76, 0.7), r * 0.22, r * 0.1, -0.5, 0, P2);
+    c.fill();
+    c.restore();
+    c.strokeStyle = INK;
+    c.lineWidth = 1.3;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(...U);
+    c.quadraticCurveTo(...at(0.72, 0.42), ...C);
+    c.quadraticCurveTo(...at(0.62, 0.7), ...L);
+    c.stroke();
+  } else {
+    c.strokeStyle = INK;
+    c.lineWidth = 1.3;
+    c.beginPath();
+    c.arc(hx + r * 0.5, hy + r * 0.3, r * 0.3, 0.3, 1.5);
+    c.stroke();
   }
   if (o.shades) {
     c.fillStyle = '#1a1418';
