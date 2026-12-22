@@ -13,15 +13,17 @@
 // inside it white with rime), the frozen puddle round the blade, the peel (a beech blade with a straight front edge, its
 // ash handle out to the lower right) and the ice crown with its droplets, all traced pixel by pixel with march.ts and
 // inked. The beat (top): a cold flash at the blade, the ring races out again, glints run up the spikes, then it settles.
+// Under it, all loop (the ambient: loops never pause), snow drifts down through the dawn, lit pink-white by the sun
+// behind, and points of the rime wink in the sun (snowAmbient).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowFast } from '../../art/scene/kit';
 import { type Sample, type V3, addV, camera, dot, march, norm, normalAt, reflect, traceSolid } from '../../art/scene/march';
 import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, sat, smooth, vnoise } from '../../art/scene/pixels';
-import { RARE_BUDGET, bump, rareLive, rise } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive, rise } from '../../art/scene/rare';
 import { type Ctx, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -823,6 +825,86 @@ function strokeRing(ctx: Ctx, pts: [number, number][], w: number, col: string, a
   ctx.stroke();
 }
 
+// ——— live: the snow and the frost's glints (the ambient) ———
+
+/** Where a flake comes down to, by its depth z (0 far … 1 near): the far ones on the yard by the wall (behind the
+ *  crown: they fall only either side of it, never across it), the middle ones on the flags in front of the crown, the
+ *  near ones past the card's foot. */
+const snowLand = (z: number, j: number): number => (z < 0.35 ? 146 + j * 36 : z < 0.75 ? 244 + j * 30 : H + 20);
+/** The crown's span on the card, its lowest spikes included: a far flake keeps out of it all the way down (its start
+ *  is kept that far in from it, less its drift and sway). */
+const CROWN_X = [100, 468];
+const FAR_REACH = 44;
+
+/** The ambient: snow drifting down through the dawn all loop, and the rime catching the sun; a function of the loop's
+ *  phase p. Each flake falls to where it lands a whole number of times a loop (the far ones slow, once; the near ones
+ *  twice: bigger, softer and quicker), blown a little to the right, swaying in whole cycles, in at nothing above the
+ *  card and out at nothing where it lands; lit by the sun behind (the flakes near it a hot pink-white, the rest a pale
+ *  violet in the dawn's fill). Points of the rime inside the ring wink in the sun, each a whole number of times a loop. */
+function snowAmbient(k: CardLive): RareAmbient {
+  const n = k.calm ? 30 : 96;
+  const flakes = Array.from({ length: n }, (_, i) => {
+    const z = hash(i, 51);
+    const gy = snowLand(z, hash(i, 52));
+    return {
+      // (a far one either side of the crown)
+      x0: z < 0.35 ? (hash(i, 53) < 0.4 ? -40 + hash(i, 60) * (CROWN_X[0] - FAR_REACH + 40) : CROWN_X[1] + hash(i, 60) * (W - CROWN_X[1])) : -30 + hash(i, 53) * (W + 30),
+      f0: hash(i, 54),
+      c: z < 0.35 ? 1 : 2,
+      z,
+      gy,
+      top: -10 - hash(i, 55) * 20,
+      drift: 20 + z * 40,
+      sway: 1 + Math.floor(hash(i, 56) * 3),
+      amp: 3 + hash(i, 57) * 6,
+      ph: hash(i, 58) * Math.PI * 2,
+      r: 0.8 + z * 2 + hash(i, 59) * 0.5,
+    };
+  });
+  /** The rime's glints: on the white ground inside the ring, in front of the crown. */
+  const glints = Array.from({ length: k.calm ? 5 : 14 }, (_, i) => {
+    // (the front arc, less where the handle runs out over it)
+    const h = hash(i, 61);
+    const a = Math.PI * (h < 0.8 ? 1.08 + 0.5 * (h / 0.8) : 1.8 + 0.12 * ((h - 0.8) / 0.2));
+    const rw = 1.2 + 0.65 * hash(i, 62);
+    const [x, y] = CAM.proj([Math.cos(a) * rw, Math.sin(a) * rw, 0.01]);
+    return { x, y, c: 2 + Math.floor(hash(i, 63) * 3), f0: hash(i, 64), r: 4 + hash(i, 65) * 3.5 };
+  });
+  return {
+    draw(ctx, p) {
+      for (const f of flakes) {
+        const q = (f.f0 + f.c * p) % 1;
+        const y = f.top + q * (f.gy - f.top);
+        const x = f.x0 + q * f.drift + Math.sin(Math.PI * 2 * f.sway * p + f.ph) * f.amp;
+        // (in at nothing above the card, out at nothing as it settles)
+        const life = Math.min(1, q * 8) * Math.min(1, (1 - q) * 6);
+        // the sun behind it: hot near the sun, a pale violet in the fill
+        const ds = len2((x - SUN_S.x) * 0.8, y - SUN_S.y);
+        const sun = Math.exp(-((ds / 120) ** 2));
+        const a = life * Math.min(1, 0.72 + 0.2 * f.z + 0.3 * sun);
+        if (a < 0.01) continue;
+        if (sun > 0.05) glowFast(ctx, x, y, f.r * 2.5, '#ffd8c8', 0.25 * sun * life);
+        ctx.fillStyle = `rgba(${Math.round(236 + 19 * sun)},${Math.round(232 + 12 * sun)},${Math.round(255 - 17 * sun)},${a.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+        // the near ones out of focus: a soft edge round them
+        if (f.z > 0.75) {
+          ctx.fillStyle = rgba('#e4e0ff', 0.25 * a);
+          ctx.beginPath();
+          ctx.arc(x, y, f.r * 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      for (const g of glints) {
+        const q = (g.f0 + g.c * p) % 1;
+        const w = bump(q / 0.4, 0.4);
+        if (w > 0.01) star(ctx, g.x, g.y, g.r * (0.6 + 0.4 * w), 0.8 * w);
+      }
+    },
+  };
+}
+
 export const FROSTNOVA_CARD: CardSceneSpec = {
   id: 'frostnova',
   frame: 'window',
@@ -942,5 +1024,6 @@ registerCardScene(
         },
       };
     },
+    ambient: snowAmbient,
   }),
 );
