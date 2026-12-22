@@ -13,17 +13,18 @@
 // the dusk's fill from above, the afterglow a cool edge from behind, the leaves' warm bounce up the planks.
 //
 // Far to near: the dusk, the bare oaks and the lamp, the bench-chest and the path (traced), the mouth's glow, the eye,
-// the fangs, a few falling leaves (all still). Live: the blink and the second look, the fangs and the glow drawn back
-// over the eye (top).
+// the fangs, a few falling leaves (the still's moment of them, a still-only sprite). Live: leaves fall through the light
+// all loop (the ambient: lit lime as they pass the eye, dimmed while it's shut, flaring with the second look), and the
+// blink and the second look, the fangs and the glow drawn back over the eye (top).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { smooth } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive } from '../../art/scene/rare';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -744,9 +745,10 @@ function world(ctx: Ctx): void {
   eye(ctx);
   teeth(ctx);
   glowAt(ctx, EYE.x, EYE.y, 70, '#c8ff70', 0.22, 0.6);
-  // a few leaves still coming down through the light
-  for (const [x, y, sz, a, c] of FALLING) fallingLeaf(ctx, x, y, sz, a, c);
 }
+
+/** The leaves in the air at the still's moment (a still-only sprite: live, the ambient's leaves fall instead). */
+const FALLING_BOX = { x: 150, y: 45, w: 370, h: 170 };
 
 /** Leaves in the air: where, how big, their turn, their colour. */
 const FALLING: [number, number, number, number, string][] = [
@@ -756,10 +758,11 @@ const FALLING: [number, number, number, number, string][] = [
 ];
 
 /** A falling leaf: a pointed oval, lit on the side towards the eye, its midrib dark. */
-function fallingLeaf(ctx: Ctx, x: number, y: number, sz: number, a: number, col: string): void {
+function fallingLeaf(ctx: Ctx, x: number, y: number, sz: number, a: number, col: string, flip = 1): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(a);
+  if (flip !== 1) ctx.scale(1, flip);
   ctx.beginPath();
   ctx.moveTo(-sz, 0);
   ctx.quadraticCurveTo(0, -sz * 0.55, sz, 0);
@@ -779,6 +782,71 @@ function fallingLeaf(ctx: Ctx, x: number, y: number, sz: number, a: number, col:
   ctx.restore();
 }
 
+// ——— live: leaves falling through the light (the ambient) ———
+
+/** The blink's shut (0 open … 1 shut) and the second look's widening at the beat's progress u (-1: at rest). */
+const shutAt = (u: number): number => (u < 0.04 ? 0 : u < 0.14 ? smooth(0.04, 0.14, u) : u < 0.3 ? 1 : 1 - smooth(0.3, 0.4, u));
+const wideAt = (u: number): number => (u < 0.36 ? 0 : bump((u - 0.36) / 0.64, 0.22));
+
+/** The falling leaves' colours: the path's autumn reds and golds, a little dusk-dimmed (they aren't graded as the still is). */
+const LEAF_FALL = ['#b8742a', '#a8461c', '#c08c34', '#8c3418', '#b05a22'];
+
+/** Leaves coming down through the dusk all loop, a function of its phase p: each crosses the card top to bottom a whole
+ *  number of times a loop (it comes round off the card, above and below it), drifting with the breeze, swaying and
+ *  tumbling in whole cycles; lit lime as it passes the mouth's light, dimmed while the eye is shut, flaring with the
+ *  second look. */
+function leavesAmbient(k: CardLive): RareAmbient {
+  const n = k.calm ? 4 : 11;
+  const ls = Array.from({ length: n }, (_, i) => ({
+    x0: 20 + hash(i, 91) * 470,
+    f0: (i + hash(i, 92) * 0.6) / n,
+    c: hash(i, 99) < 0.3 ? 2 : 1,
+    sz: 4.5 + hash(i, 93) * 4,
+    sway: 1 + Math.floor(hash(i, 94) * 2),
+    amp: 10 + hash(i, 95) * 16,
+    ph: hash(i, 96) * TAU,
+    spin: 3 + Math.floor(hash(i, 97) * 3),
+    turn: (hash(i, 98) - 0.5) * 3,
+    col: LEAF_FALL[i % LEAF_FALL.length],
+  }));
+  return {
+    draw(ctx, p, u) {
+      const shut = u < 0 ? 0 : shutAt(u);
+      const wide = u < 0 ? 0 : wideAt(u);
+      for (const l of ls) {
+        // (from just above the card to just below it: where it comes round, it's off the card)
+        const f = (l.f0 + l.c * p) % 1;
+        const y = -18 + f * (H + 36);
+        const x = l.x0 + f * 70 + Math.sin(TAU * l.sway * p + l.ph) * l.amp;
+        const a = l.turn + Math.sin(TAU * l.spin * p + l.ph) * 0.9;
+        // (tumbling: its face turns to edge-on and over, never quite flat to nothing)
+        const c = Math.cos(TAU * l.spin * p + l.ph * 1.7);
+        const flip = Math.sign(c || 1) * Math.max(0.22, Math.abs(c));
+        fallingLeaf(ctx, x, y, l.sz, a, l.col, flip);
+        // the mouth's light on it, near the eye
+        const dx = x - EYE.x;
+        const dy = y - EYE.y;
+        const lit = Math.exp(-(dx * dx + dy * dy) / (2 * 140 * 140)) * (1 - shut * 0.85) * (1 + wide * 1.2);
+        if (lit > 0.02) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = Math.min(1, lit * 0.55);
+          ctx.translate(x, y);
+          ctx.rotate(a);
+          ctx.scale(1, flip);
+          ctx.fillStyle = '#6ac828';
+          ctx.beginPath();
+          ctx.moveTo(-l.sz, 0);
+          ctx.quadraticCurveTo(0, -l.sz * 0.55, l.sz, 0);
+          ctx.quadraticCurveTo(0, l.sz * 0.55, -l.sz, 0);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    },
+  };
+}
+
 /** The one light: the eye and the crack's glow, lime green; the dusk a deep violet, the shade a cool violet. */
 const L = keyLight({ x: EYE.x, y: EYE.y, col: '#a8ff48', reach: 270, dark: '#0a0618', fill: '#3a2e6a', hot: '#f4ffd8', rimCol: '#d8ffa0' });
 
@@ -790,6 +858,8 @@ export const SECONDLOOK_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
+    // a few leaves still coming down through the light (the still's; live they fall: leavesAmbient)
+    { id: 'falling', motion: 'sprite', stillOnly: true, box: FALLING_BOX, draw: (ctx) => FALLING.forEach(([x, y, sz, a, c]) => fallingLeaf(ctx, x, y, sz, a, c)) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.15 }),
@@ -808,8 +878,8 @@ registerCardScene(
         draw(ctx, u) {
           // the blink: the lid comes down (u 0.04…0.14), stays shut, lifts (u 0.3…0.4), the light dying while it's shut;
           // then the second look: the eye opens wider, its slit narrowing, and the light flares out over the leaves
-          const shut = u < 0.04 ? 0 : u < 0.14 ? smooth(0.04, 0.14, u) : u < 0.3 ? 1 : 1 - smooth(0.3, 0.4, u);
-          const wide = u < 0.36 ? 0 : bump((u - 0.36) / 0.64, 0.22);
+          const shut = shutAt(u);
+          const wide = wideAt(u);
           if (shut > 0.01) {
             ctx.save();
             ctx.globalAlpha = 0.5 * shut;
@@ -835,5 +905,6 @@ registerCardScene(
         },
       };
     },
+    ambient: leavesAmbient,
   }),
 );
