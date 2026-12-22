@@ -76,7 +76,6 @@ export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
   midnightsnack: 0.3, // epic
   volcano: 0.7, // epic
   wildfire: 0.87, // epic
-  angel: 1.1, // legendary
   freeze: 0.33, // legendary
   herosummit: 0.6, // legendary
   lastslice: 0.8, // legendary
