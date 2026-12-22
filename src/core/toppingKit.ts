@@ -68,7 +68,7 @@ export interface Tie {
   t: number;
 }
 
-/** A flight on the game clock (Wood-Fired's fireball, Spare Napkin's napkin): Action.Fly's (src/core/fly.ts). */
+/** A flight on the game clock (Wood-Fired's fireball, Sprouting Slice's napkin): Action.Fly's (src/core/fly.ts). */
 export type Flier = Flying;
 
 /** A Garlic Dip pot on the table: where it is (the smack reads it; its picture follows) and whether it's been taken. */
@@ -199,7 +199,7 @@ export class ToppingKit {
   /** Wave cleared (boss or not): refunds, rush tips and interest. Runs after the clear bonus is paid. */
   waveEnd(boss: boolean): void {
     const now = this.h.now();
-    // Spare Napkin: the first slices lost this wave grow back
+    // Sprouting Slice: the first slices lost this wave grow back
     const back = this.napkinLost.filter((p) => !p.dead);
     back.forEach((p, i) => this.later(500 + i * 260, () => this.napkin(p)));
     this.napkinLost = [];
@@ -413,7 +413,7 @@ export class ToppingKit {
     return true;
   }
 
-  /** Slices a stomp took (Spare Napkin remembers the first ones each wave). */
+  /** Slices a stomp took (Sprouting Slice remembers the first ones each wave). */
   noteLoss(p: PizzaState, n: number): void {
     const l = this.lv(Trick.SpareNapkin);
     for (let i = 0; i < n && this.napkinLost.length < l; i++) this.napkinLost.push(p);
@@ -675,7 +675,7 @@ export class ToppingKit {
     this.stonePizza = null;
   }
 
-  /** Spare Napkin: a napkin floats down onto the pizza (520 ms on the game clock) and a slice grows back. */
+  /** Sprouting Slice (was Spare Napkin): a napkin floats down onto the pizza (520 ms on the game clock) and a slice grows back. */
   private napkin(p: PizzaState): void {
     if (p.dead || p.removed) return;
     // (Action.Fly with no hit on a foot: it lands on the pizza, which grows its slice back)

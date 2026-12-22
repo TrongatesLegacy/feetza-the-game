@@ -170,7 +170,7 @@ const calzone = pad(100, 66, (ctx) => {
   shine(ctx, 34, 16, 14, 4, 0.5, -0.2);
 });
 
-/** Napkin Ninja / Spare Napkin: a folded red-and-white checked napkin. */
+/** Napkin Ninja / Sprouting Slice's flight: a folded red-and-white checked napkin. */
 const napkin = pad(76, 70, (ctx) => {
   ctx.beginPath();
   ctx.moveTo(8, 14);

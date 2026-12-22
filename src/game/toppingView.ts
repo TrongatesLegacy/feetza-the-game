@@ -288,7 +288,7 @@ export class ToppingView implements ToppingLook {
     this.stone = null;
   }
 
-  // ——— Spare Napkin ———
+  // ——— Sprouting Slice (was Spare Napkin) ———
 
   napkin(n: Flier): void {
     const img = this.h.sc.add.image(n.x, n.y, 't_napkin').setScale(n.scale).setAngle(n.angle);
@@ -307,7 +307,7 @@ export class ToppingView implements ToppingLook {
   }
 
   napkinHeal(p: PizzaState): void {
-    this.h.fx.quip(p.x, p.surfaceY - 160, 'SPARE NAPKIN!', '#fff4e0', 36);
+    this.h.fx.quip(p.x, p.surfaceY - 160, 'SPROUTING SLICE!', '#fff4e0', 36);
   }
 
   // ——— Garlic Dip ———

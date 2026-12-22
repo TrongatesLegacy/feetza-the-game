@@ -78,7 +78,7 @@ export const toppings: Upgrade[] = [
     look: Look.Heal(Colour.Green),
   }),
   KitTopping({
-    id: 'sparenapkin', name: 'Spare Napkin', icon: '🩹',
+    id: 'sparenapkin', name: 'Sprouting Slice', icon: '🪴',
     rarity: Rarity.Common,
     maxLevel: 2,
     text: { up: (l) => (l <= 1 ? 'The first slice lost each wave grows back after it' : 'The first 2 slices lost each wave grow back after it (was 1)') },
