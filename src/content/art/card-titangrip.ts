@@ -1,25 +1,26 @@
 // Titan Grip's card (Epic: a window, always moving): the highland games (the Epic gate, TG3). A games field on a
 // bright summer day, low on the trimmed grass: mowing stripes running away to the striped marquees, flags snapping on
-// their poles, a tug-of-war straining far off, green hills under fair-weather cloud. Hairy Harold grips a caber as tall
+// their poles, straw bales, the judges' table with its silver cup and scoreboard, spare cabers on the grass, green hills
+// under fair-weather cloud. Hairy Harold grips a caber as tall
 // as a tree in his toes, trembles with the weight, hops up to speed, heaves, and the caber turns end over end through
-// the sky and lands on its far end with a thud, sods and dust flying, swaying upright; the crowd (Pedicure Patty,
-// Clumsy Clara and Baby Toes, big at the front behind the rope) jump and cheer. He hops over, grips it and tosses it
-// back the other way.
+// the sky and lands on its far end with a thud, sods and dust flying, swaying upright, and the thud runs along the
+// rope at the front, its pennants jumping. He hops over, grips it and tosses it back the other way. No other foot (the
+// filler-feet run, 2026-12-22): the near corners are thistles at the left and the heavy-events kit (the hammer and the
+// putting stone) at the right, a tartan rug in the middle.
 //
-// Far to near: the sky and the hills, the marquees and the far crowd, the field, the rope; live: the caber, Harold, the
-// crowd at the front, the flags, the tug-of-war, the sods and dust.
+// Far to near: the sky and the hills, the marquees, the bales, the judges' table and the spare cabers, the field, the
+// rope, the rug, the thistles and the kit; live: the caber, Harold, the flags, the rope's pennants, the sods and dust.
 
 import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
-import { crowdRows } from '../../art/scene/crowd';
 import { type R, glowAt, groundShadow, solid } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { cloud } from '../../art/scene/sky';
 import { type Ground, farRidges, groundShade } from '../../art/scene/world';
 import { STANCES } from '../../art/style/figure';
 import { pose } from '../../art/style/kit';
-import { type Ctx, makeCanvas, rgba, rng } from '../../art/util';
+import { type Ctx, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
 const C = cardCache('titangrip');
@@ -54,7 +55,7 @@ const SIDE = 0.04;
 /** One throw's beats from its start: grip, run, heave, flight, thud; then the hop over. */
 const B = { run: 0.9, heave: 1.5, fly: 1.75, thud: 2.9, hop0: 3.45, hop1: 4.4 };
 const HALF = 4.5;
-/** The still: the caber at the top of its turn, Harold just landed from the heave, the crowd holding its breath. */
+/** The still: the caber just landed and swaying upright, Harold back down from the heave. */
 const STILL_T = 3.06;
 
 // ——— the still world ———
@@ -92,7 +93,7 @@ function marquee(ctx: Ctx, x: number, y: number, mw: number, mh: number, col: st
     ctx.fillStyle = col;
     ctx.fillRect(sx, y - mh * 0.55, mw / 16, mh * 0.55);
   }
-  // the open front: the dark inside, a few heads of the crowd in it
+  // the open front: the dark inside
   ctx.fillStyle = rgba('#1a140e', 0.75);
   ctx.fillRect(x - mw * 0.18, y - mh * 0.42, mw * 0.36, mh * 0.42);
   ctx.restore();
@@ -164,7 +165,7 @@ function field(ctx: Ctx): void {
   });
 }
 
-/** The rope along the front (posts, a sagging rope, a few pennants on it): the crowd stands behind it. */
+/** The rope along the front: posts and a sagging rope (its pennants are live: bunting()). */
 function rope(ctx: Ctx): void {
   const y = 262;
   for (const x of [20, 170, 330, 500]) {
@@ -179,7 +180,7 @@ function rope(ctx: Ctx): void {
   ctx.stroke();
 }
 
-/** A tartan picnic rug on the near grass with a flask and the games' programme on it (the crowd's). */
+/** A tartan picnic rug on the near grass with a flask and the games' programme on it. */
 function rug(ctx: Ctx): void {
   const pts: [number, number][] = [[200, 272], [372, 266], [396, 300], [176, 300]];
   groundShadow(ctx, 290, 300, 120, 6, 0.4, '#1a2a10');
@@ -236,46 +237,392 @@ function rug(ctx: Ctx): void {
   ctx.restore();
 }
 
+/** Straw bales along the field's far edge, in pairs and a stack, their cut faces to us: gold straw, twine, a shadow. */
+function bales(ctx: Ctx): void {
+  const bale = (x: number, y: number, bw: number, bh: number) => {
+    const path = (c: Ctx) => c.roundRect(x - bw / 2, y - bh, bw, bh, 1.5);
+    solid(ctx, path, { x: x - bw / 2, y: y - bh, w: bw, h: bh }, 'canvas', '#e0c068', { line: CARD_LINE * 0.4, ink: INK, texA: 0.5 });
+    ctx.save();
+    ctx.beginPath();
+    path(ctx);
+    ctx.clip();
+    // the straw's ends, a light top, the shade side
+    for (let i = 0; i < 40; i++) {
+      ctx.strokeStyle = rgba(hash(i + x) < 0.5 ? '#fff0b0' : '#8a5a18', 0.55);
+      ctx.lineWidth = 0.6;
+      const sx = x - bw / 2 + hash(i * 3 + x) * bw;
+      const sy = y - bh + hash(i * 5 + y) * bh;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + 1.6, sy + 0.8);
+      ctx.stroke();
+    }
+    ctx.fillStyle = rgba('#fff4c8', 0.35);
+    ctx.fillRect(x - bw / 2, y - bh, bw, bh * 0.22);
+    ctx.fillStyle = rgba('#5a3a1a', 0.25);
+    ctx.fillRect(x + bw * 0.25, y - bh, bw * 0.25, bh);
+    ctx.restore();
+    // the sun's rim down its left and along its top, a hard edge into the shade side
+    ctx.strokeStyle = rgba('#fff8d8', 0.85);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x - bw / 2 + 0.6, y - 0.5);
+    ctx.lineTo(x - bw / 2 + 0.6, y - bh + 0.6);
+    ctx.lineTo(x + bw * 0.25, y - bh + 0.6);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#5a3a1a', 0.8);
+    ctx.lineWidth = 0.8;
+    for (const f of [0.3, 0.7]) {
+      ctx.beginPath();
+      ctx.moveTo(x - bw / 2 + bw * f, y - bh);
+      ctx.lineTo(x - bw / 2 + bw * f, y);
+      ctx.stroke();
+    }
+  };
+  for (const [x, y, k] of [[128, 168, 1], [154, 168, 1], [141, 157, 1], [398, 166, 0.9], [421, 166, 0.9]] as const) {
+    groundShadow(ctx, x + 5, y + 1, 16 * k, 3, 0.6, '#10200a', 1.4);
+    bale(x, y, 24 * k, 12 * k);
+    ctx.fillStyle = rgba('#10200a', 0.55);
+    ctx.fillRect(x - 12 * k, y - 0.6, 24 * k, 1.4);
+  }
+}
+
+/** The judges' table out on the far grass between the marquees: a white cloth, the silver cup, a chalked scoreboard on
+ *  its easel beside it. */
+function judges(ctx: Ctx): void {
+  const x = 288;
+  const y = 158;
+  groundShadow(ctx, x + 4, y + 1, 30, 3, 0.45, '#1a2a14');
+  // the scoreboard on its easel
+  ctx.strokeStyle = '#6a4a2a';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(x + 30, y);
+  ctx.lineTo(x + 34, y - 26);
+  ctx.moveTo(x + 40, y);
+  ctx.lineTo(x + 36, y - 26);
+  ctx.stroke();
+  solid(ctx, (c) => c.rect(x + 24, y - 34, 24, 18), { x: x + 24, y: y - 34, w: 24, h: 18 }, 'wood', '#24342a', { line: CARD_LINE * 0.5, ink: INK });
+  ctx.fillStyle = rgba('#f4f4ec', 0.9);
+  for (let i = 0; i < 3; i++) ctx.fillRect(x + 27, y - 30 + i * 4.4, 15 - i * 3, 1.3);
+  ctx.fillStyle = rgba('#fff8e0', 0.5);
+  ctx.fillRect(x + 24, y - 34, 2, 18);
+  // the table and its cloth
+  const cloth = (c: Ctx) => {
+    c.moveTo(x - 24, y - 12);
+    c.lineTo(x + 22, y - 12);
+    c.lineTo(x + 23, y - 2);
+    c.lineTo(x - 25, y - 2);
+    c.closePath();
+  };
+  solid(ctx, cloth, { x: x - 25, y: y - 12, w: 48, h: 10 }, 'canvas', '#f4f2ea', { line: CARD_LINE * 0.45, ink: INK, texA: 0.2 });
+  // the cloth's shade side (the sun's at the left), a hard edge where its fold turns
+  ctx.fillStyle = rgba('#5a6080', 0.4);
+  ctx.fillRect(x + 8, y - 11.4, 14.5, 9.4);
+  ctx.fillStyle = rgba('#ffffff', 0.7);
+  ctx.fillRect(x - 24, y - 12, 46, 1.2);
+  ctx.fillStyle = rgba('#fff4d0', 0.9);
+  ctx.fillRect(x - 24.6, y - 11.4, 1.2, 9);
+  ctx.strokeStyle = '#5a4030';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(x - 21, y - 2);
+  ctx.lineTo(x - 21, y + 1);
+  ctx.moveTo(x + 19, y - 2);
+  ctx.lineTo(x + 19, y + 1);
+  ctx.stroke();
+  // the silver cup on it
+  const cx = x - 6;
+  const cy = y - 12;
+  solid(ctx, (c) => {
+    c.moveTo(cx - 5, cy - 11);
+    c.quadraticCurveTo(cx - 5, cy - 4, cx - 1.2, cy - 3);
+    c.lineTo(cx - 1.2, cy - 1.4);
+    c.lineTo(cx - 3.4, cy);
+    c.lineTo(cx + 3.4, cy);
+    c.lineTo(cx + 1.2, cy - 1.4);
+    c.lineTo(cx + 1.2, cy - 3);
+    c.quadraticCurveTo(cx + 5, cy - 4, cx + 5, cy - 11);
+    c.closePath();
+  }, { x: cx - 5, y: cy - 11, w: 10, h: 11 }, 'chrome', '#d8dce4', { line: CARD_LINE * 0.4, ink: INK });
+  ctx.strokeStyle = '#a8acb8';
+  ctx.lineWidth = 0.9;
+  for (const d of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(cx + d * 5.6, cy - 8, 2, d < 0 ? Math.PI * 0.5 : -Math.PI * 0.5, d < 0 ? Math.PI * 1.5 : Math.PI * 0.5);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(cx - 3, cy - 10, 1.2, 5);
+}
+
+/** Two spare cabers lying on the grass in front of the red marquee, pale peeled pine, their cut ends to the right. */
+function spares(ctx: Ctx): void {
+  for (const [x0, x1, y, th, dy] of [[30, 146, 190, 7, -7], [40, 166, 202, 8.5, -9]] as const) {
+    // (lying slanted away from us: the near end low and thick, the far end up the field)
+    ctx.save();
+    ctx.translate(0, y);
+    ctx.transform(1, dy / (x1 - x0), 0, 1, 0, 0);
+    ctx.translate(0, -y);
+    groundShadow(ctx, (x0 + x1) / 2 + 6, y + th * 0.55, (x1 - x0) * 0.52, 3, 0.7, '#10200a', 1.4);
+    ctx.fillStyle = rgba('#0a1806', 0.6);
+    ctx.fillRect(x0 + 2, y + th * 0.4, x1 - x0 - 2, 1.6);
+    const path = (c: Ctx) => {
+      c.moveTo(x0, y - th * 0.5);
+      c.lineTo(x1, y - th * 0.42);
+      c.lineTo(x1, y + th * 0.42);
+      c.lineTo(x0, y + th * 0.5);
+      c.closePath();
+    };
+    // round: lit along the top, falling into shade underneath, the grain along it
+    const g = ctx.createLinearGradient(0, y - th / 2, 0, y + th / 2);
+    g.addColorStop(0, '#fff0c0');
+    g.addColorStop(0.3, '#e0b878');
+    g.addColorStop(0.75, '#a87a40');
+    g.addColorStop(1, '#5a3c1c');
+    ctx.beginPath();
+    path(ctx);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = rgba('#6a4424', 0.35);
+    ctx.lineWidth = 0.5;
+    for (const f of [0.35, 0.6]) {
+      ctx.beginPath();
+      ctx.moveTo(x0 + 3, y - th * 0.5 + th * f);
+      ctx.lineTo(x1 - 2, y - th * 0.5 + th * f);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = CARD_LINE * 0.45;
+    ctx.beginPath();
+    path(ctx);
+    ctx.stroke();
+    // the near end's cut face: pale end grain, its rings
+    ctx.fillStyle = '#f0d8a0';
+    ctx.beginPath();
+    ctx.ellipse(x0, y, th * 0.24, th * 0.5, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = CARD_LINE * 0.4;
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#8a6038', 0.7);
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.ellipse(x0, y, th * 0.11, th * 0.25, 0, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/** Thistles at the near left, in front of the rope: spiny grey-green leaves, stems, purple flower heads on spiked green
+ *  bulbs, lit from the left; the field's edge left to grow. */
+function thistles(ctx: Ctx, r: R): void {
+  void r;
+  const leaf = (x: number, y: number, len: number, a: number, col: string) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(a);
+    // deeply lobed, a spine at each lobe's tip
+    const tips: [number, number][] = [];
+    const path = (c: Ctx) => {
+      c.moveTo(0, 0);
+      const n = 5;
+      for (const side of [-1, 1]) {
+        const seq = side < 0 ? [...Array(n).keys()].map((q) => q + 1) : [...Array(n).keys()].map((q) => n - q);
+        for (const i of seq) {
+          const u = i / (n + 1);
+          const wd = Math.sin(u * Math.PI) ** 0.7 * len * 0.3;
+          const tip: [number, number] = [u * len + len * 0.07, side * wd];
+          if (side < 0) {
+            c.lineTo(u * len - len * 0.04, side * wd * 0.3);
+            c.lineTo(tip[0], tip[1]);
+          } else {
+            c.lineTo(tip[0], tip[1]);
+            c.lineTo(u * len - len * 0.04, side * wd * 0.3);
+          }
+          tips.push(tip);
+        }
+        if (side < 0) c.lineTo(len, 0);
+      }
+      c.closePath();
+    };
+    const g = ctx.createLinearGradient(0, -len * 0.3, 0, len * 0.3);
+    g.addColorStop(0, mix(col, '#e8f4c8', 0.3));
+    g.addColorStop(0.5, col);
+    g.addColorStop(1, mix(col, '#1a2a14', 0.45));
+    ctx.beginPath();
+    path(ctx);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = CARD_LINE * 0.45;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    // its pale midrib and veins out to the lobes, a spine off each tip
+    ctx.strokeStyle = rgba('#eef6dc', 0.55);
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(2, 0);
+    ctx.lineTo(len * 0.95, 0);
+    for (const [tx, ty] of tips) {
+      ctx.moveTo(tx - len * 0.12, 0);
+      ctx.lineTo(tx - len * 0.02, ty * 0.8);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#f4f0d0', 0.9);
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    for (const [tx, ty] of tips) {
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx + 3, ty + Math.sign(ty) * 3);
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
+  const head = (x: number, y: number, s: number) => {
+    // the bulb: green, lit from the left, a lattice of bracts, pale spines off them
+    const bg = ctx.createRadialGradient(x - 3 * s, y - 3 * s, 1, x, y, 9 * s);
+    bg.addColorStop(0, '#b8d890');
+    bg.addColorStop(0.55, '#6a9a4a');
+    bg.addColorStop(1, '#2e4a24');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 7.5 * s, 8.5 * s, 0, 0, TAU);
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = rgba('#1a2a10', 0.45);
+    ctx.lineWidth = 0.7;
+    for (let q = -3; q <= 3; q++) {
+      ctx.beginPath();
+      ctx.moveTo(x + q * 4 * s - 10 * s, y + 10 * s);
+      ctx.lineTo(x + q * 4 * s + 10 * s, y - 10 * s);
+      ctx.moveTo(x + q * 4 * s + 10 * s, y + 10 * s);
+      ctx.lineTo(x + q * 4 * s - 10 * s, y - 10 * s);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = CARD_LINE * 0.45;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 7.5 * s, 8.5 * s, 0, 0, TAU);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#f0f4d8', 0.85);
+    ctx.lineWidth = 0.7;
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI * 0.05 + (i / 8) * Math.PI * 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * 7 * s, y + Math.sin(a) * 8 * s);
+      ctx.lineTo(x + Math.cos(a) * 11 * s, y + Math.sin(a) * 12 * s);
+      ctx.stroke();
+    }
+    // the purple brush: a dense fan of florets, the sun on its left
+    ctx.lineCap = 'round';
+    const top = y - 7 * s;
+    for (let i = 0; i < 34; i++) {
+      const u = i / 33;
+      const a = -Math.PI * 0.86 + u * Math.PI * 0.72;
+      const L = (10 + Math.sin(u * Math.PI) * 5 + hash(i + x) * 2) * s;
+      ctx.strokeStyle = mix('#e070d8', '#5a1060', sat(u * 0.9 + (hash(i * 7 + x) - 0.5) * 0.3));
+      ctx.lineWidth = 1.3 * s;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * 3 * s, top + Math.sin(a) * 2 * s);
+      ctx.lineTo(x + Math.cos(a) * L, top + Math.sin(a) * L);
+      ctx.stroke();
+    }
+    ctx.fillStyle = rgba('#ffe0fc', 0.5);
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI * 0.82 + i * 0.12;
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(a) * 12 * s, top + Math.sin(a) * 12 * s, 0.9 * s, 0, TAU);
+      ctx.fill();
+    }
+  };
+  groundShadow(ctx, 60, 298, 70, 8, 0.5, '#10200a');
+  // stems
+  ctx.strokeStyle = '#4a6a34';
+  ctx.lineCap = 'round';
+  for (const [x0, x1, y1, lw] of [[40, 30, 206, 3.4], [62, 76, 222, 3], [88, 108, 244, 2.6], [20, 8, 236, 2.6]] as const) {
+    ctx.lineWidth = lw + 1.6;
+    ctx.strokeStyle = INK;
+    ctx.beginPath();
+    ctx.moveTo(x0, 300);
+    ctx.quadraticCurveTo((x0 + x1) / 2 + 4, (300 + y1) / 2, x1, y1);
+    ctx.stroke();
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = '#5a7a40';
+    ctx.stroke();
+  }
+  // the leaves, back to front
+  for (const [x, y, len, a, col] of [
+    [36, 250, 46, -2.5, '#3e6838'], [52, 262, 50, -0.55, '#4a7442'], [80, 248, 40, -0.35, '#4a7442'], [22, 278, 52, -2.8, '#527e48'],
+    [58, 286, 60, -0.2, '#527e48'], [96, 276, 44, -0.5, '#5a864e'], [12, 296, 48, -0.15, '#5e8a52'],
+  ] as const) leaf(x, y, len, a, col);
+  head(30, 206, 1.25);
+  head(76, 222, 1.05);
+  head(108, 244, 0.85);
+  head(8, 236, 0.9);
+}
+
+/** The heavy-events kit at the near right, on the grass in front of the rope: the hammer (an iron ball on a long cane
+ *  shaft) laid down, and the putting stone, granite, beside it. */
+function kit(ctx: Ctx): void {
+  // the hammer's cane shaft, laid from the ball out to the right edge
+  const [bx, by] = [452, 284];
+  groundShadow(ctx, 500, 293, 54, 4, 0.5, '#10200a');
+  solid(ctx, (c) => {
+    c.moveTo(bx + 8, by - 3);
+    c.lineTo(546, by - 21);
+    c.quadraticCurveTo(551, by - 19, 548, by - 15);
+    c.lineTo(bx + 9, by + 3);
+    c.closePath();
+  }, { x: bx, y: by - 26, w: 120, h: 30 }, 'wood', '#c8985a', { line: CARD_LINE * 0.55, ink: INK, texA: 0.35 });
+  ctx.strokeStyle = rgba('#fff0c8', 0.6);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(bx + 10, by - 2.4);
+  ctx.lineTo(544, by - 20.4);
+  ctx.stroke();
+  // its grip taped near the end
+  ctx.fillStyle = rgba('#1a1a1a', 0.75);
+  ctx.beginPath();
+  ctx.moveTo(524, by - 16.6);
+  ctx.lineTo(545, by - 20.8);
+  ctx.lineTo(547, by - 15.4);
+  ctx.lineTo(525, by - 11.6);
+  ctx.closePath();
+  ctx.fill();
+  // the ball
+  groundShadow(ctx, bx + 4, by + 13, 18, 4, 0.6, '#0a1806');
+  solid(ctx, (c) => c.arc(bx, by, 14, 0, TAU), { x: bx - 14, y: by - 14, w: 28, h: 28 }, 'iron', '#4a4e58', { line: CARD_LINE * 0.6, ink: INK });
+  glowAt(ctx, bx - 5, by - 6, 6, '#ffffff', 0.55);
+  // the stone, granite, round and flattened
+  const [sx, sy] = [404, 290];
+  groundShadow(ctx, sx + 5, sy + 8, 26, 5, 0.6, '#0a1806');
+  solid(ctx, (c) => c.ellipse(sx, sy, 22, 13, -0.05, 0, TAU), { x: sx - 22, y: sy - 13, w: 44, h: 26 }, 'stone', '#9a948c', { line: CARD_LINE * 0.6, ink: INK, texA: 0.6 });
+  ctx.fillStyle = rgba('#ffffff', 0.25);
+  ctx.beginPath();
+  ctx.ellipse(sx - 8, sy - 6, 8, 3.5, -0.2, 0, TAU);
+  ctx.fill();
+}
+
 function world(ctx: Ctx, r: R): void {
   sky(ctx, r);
   hills(ctx, r);
   field(ctx);
-  // the marquees along the far side of the field and the crowd along its edge
+  // the marquees along the far side of the field, the judges' table and the spare cabers on the grass before them
   marquee(ctx, 70, 140, 120, 60, '#c8302a');
   marquee(ctx, 176, 134, 80, 42, '#2a5ab8');
   marquee(ctx, 466, 140, 136, 64, '#2a7a3a');
-  // (the grass trodden darker along where they stand, so the rows sit on the field)
-  const crowd = crowdRows({
-    g: GROUND,
-    ids: ['bob', 'tony', 'patty', 'clara', 'tina', 'garlicgary', 'baby', 'harold'],
-    // (nearer and fuller than a horizon band: a crowd along the field's far edge, each foot big enough to keep its toes)
-    rows: 3,
-    z0: 2.3,
-    z1: 3.3,
-    u0: -1.3,
-    u1: 1.3,
-    size: 64,
-    density: 0.85,
-    leg: 80,
-    air: { color: '#b8d0d8', far: 0.1 },
-    lightX: 80,
-    lightCol: '#fff4d0',
-    seed: 11,
-  });
-  for (const row of crowd) {
-    const fy = row.y + row.h - (64 / row.z) * 0.2;
-    const sg = ctx.createLinearGradient(0, fy - 6, 0, fy + 6);
-    sg.addColorStop(0, rgba('#1a3a10', 0));
-    sg.addColorStop(0.55, rgba('#1a3a10', 0.4));
-    sg.addColorStop(1, rgba('#1a3a10', 0));
-    ctx.fillStyle = sg;
-    ctx.fillRect(row.x + 10, fy - 6, row.w - 20, 12);
-  }
-  for (const row of crowd) ctx.drawImage(row.img, row.x, row.y, row.w, row.h);
+  bales(ctx);
+  judges(ctx);
+  spares(ctx);
   // the sun's warmth on the near grass, the shade of the stand at the far edge
   glowAt(ctx, 120, 210, 260, '#fff0c0', 0.18, 0.4);
   rope(ctx);
   rug(ctx);
+  thistles(ctx, r);
+  kit(ctx);
 }
 
 // ——— the live parts ———
@@ -356,7 +703,6 @@ interface Parts {
   grip: LitFoot;
   stand: LitFoot;
   col: HTMLCanvasElement;
-  crowd: { rest: LitFoot; cheer: LitFoot; col: HTMLCanvasElement }[];
   caber: HTMLCanvasElement;
 }
 const SUN: FootLight = {
@@ -364,14 +710,6 @@ const SUN: FootLight = {
   bounce: { col: '#8ac05a', a: 0.22 },
   rims: [{ from: [-0.8, -0.5], col: '#fffbe0', a: 0.8, w: 3 }],
 };
-const CROWD_SUN: FootLight = { ...SUN, rims: [{ from: [-0.8, -0.5], col: '#fffbe0', a: 1, w: 4 }, { from: [0.8, -0.3], col: '#c8e0ff', a: 0.6, w: 3 }] };
-/** The crowd at the front: who, where (soles below the frame's foot), how big. */
-const FRONT = [
-  { id: 'patty', x: 56, y: 286, w: 82, beat: 0 },
-  { id: 'clara', x: 462, y: 284, w: 76, beat: 0.12 },
-  { id: 'baby', x: 514, y: 290, w: 74, beat: 0.22 },
-] as const;
-
 /** The caber painted once, standing (its thick end down): a peeled pine trunk, round, with its grain and knots, the
  *  light from the left, its cut end showing at the top. */
 function caberCanvas(): HTMLCanvasElement {
@@ -471,14 +809,8 @@ function* partsSteps(): Generator<void, Parts> {
   yield;
   const stand = legTop(yield* litFootSteps('harold', STANCES.rest.pose, MAN.w, { leg: 120, light: SUN }));
   yield;
-  const crowd: Parts['crowd'] = [];
-  for (const f of FRONT) {
-    const rest = legTop(yield* litFootSteps(f.id, STANCES.awe.pose, f.w, { leg: 120, light: CROWD_SUN, flip: f.x > 300, res: 0.85 }));
-    yield;
-    crowd.push({ rest, cheer: rest, col: shapedLeg(rest, 340, { ...shape, dark: { col: '#3a3a5a', a: 0.3 } }) });
-  }
   const caber = caberCanvas();
-  return (partsC.v = { grip, stand, col: shapedLeg(stand, 240, { ...shape, dark: { col: '#3a3a5a', a: 0.2 } }), crowd, caber });
+  return (partsC.v = { grip, stand, col: shapedLeg(stand, 240, { ...shape, dark: { col: '#3a3a5a', a: 0.2 } }), caber });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -550,6 +882,15 @@ function thud(ctx: Ctx, s: ReturnType<typeof stateAt>): void {
     ctx.fillRect(-3, -2, 6, 4);
     ctx.restore();
   }
+  // a plume of dust and grass bursting up off the turf where it bit
+  if (k < 0.8) {
+    const p = k / 0.8;
+    for (let i = 0; i < 4; i++) {
+      const py = y - 8 - p * (30 + i * 12);
+      const px = x + (i - 1.5) * 6 * (0.5 + p);
+      glowAt(ctx, px, py, 10 + p * 16 + i * 2, '#f4ead0', 0.55 * (1 - p) * (1 - i * 0.15));
+    }
+  }
   // the impact's lines
   if (k < 0.3) {
     ctx.strokeStyle = rgba('#ffffff', 0.85 * (1 - k / 0.3));
@@ -590,22 +931,7 @@ function man(ctx: Ctx, P: Parts, s: ReturnType<typeof stateAt>, t: number, part:
   }
 }
 
-/** The crowd at the front: idling, holding their breath on the toss, jumping and cheering at the thud. */
-function crowd(ctx: Ctx, P: Parts, s: ReturnType<typeof stateAt>, t: number): void {
-  for (const [i, f] of FRONT.entries()) {
-    const p = P.crowd[i];
-    const k = s.thud > 0 ? s.thud - f.beat : -1;
-    const cheer = k > 0 && k < 1.2;
-    const hop = cheer ? Math.abs(Math.sin(k * Math.PI * 2.5)) * 34 * (1 - k / 1.2) : Math.sin(t * w(1.5) + i * 2) * 1.5;
-    const lean = !cheer && s.thud === 0 && !s.inToes ? (s.cx - f.x) * 0.0004 : 0;
-    const st = { tilt: lean + (cheer ? Math.sin(k * 9) * 0.06 : 0), sx: 1, sy: 1, lift: (hop * 220) / f.w };
-    const lf = cheer ? p.cheer : p.rest;
-    drawLegColumn(ctx, lf, p.col, st, f.x, f.y, f.w, 340);
-    drawLitFoot(ctx, lf, st, f.x, f.y, f.w);
-  }
-}
-
-/** The flags on the marquees and the poles snapping in the breeze, the tug-of-war far off straining back and forth. */
+/** The flags on the marquees and the poles snapping in the breeze. */
 function games(ctx: Ctx, t: number): void {
   for (const [i, [x, y, col]] of ([[70, 70, '#2a5ab8'], [176, 82, '#f0e8d0'], [466, 66, '#c8302a']] as const).entries()) {
     ctx.fillStyle = col;
@@ -622,27 +948,57 @@ function games(ctx: Ctx, t: number): void {
     ctx.closePath();
     ctx.fill();
   }
-  // the tug-of-war: two teams of little feet on a rope, rocking back and forth
-  const sway = Math.sin(t * w(1)) * 5;
-  const y = 152;
-  ctx.strokeStyle = '#c8b080';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(244 + sway, y - 6);
-  ctx.lineTo(332 + sway, y - 6);
-  ctx.stroke();
-  for (let i = 0; i < 8; i++) {
-    const side = i < 4 ? -1 : 1;
-    const x = 288 + sway + side * (10 + (i % 4) * 10);
-    ctx.fillStyle = ['#e8b090', '#c88a6a', '#f0c8a8', '#b87a5a'][i % 4];
-    ctx.beginPath();
-    ctx.ellipse(x, y - 2, 4, 3, side * 0.3, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = rgba('#6a4a3a', 0.8);
-    ctx.fillRect(x - 1.5 - side * 1.5, y - 12, 3, 9);
+}
+
+/** The rope's height at x (its sagging spans between the posts, as rope() draws them). */
+const ROPE_Y = 262;
+const SPANS = [[0, 170, ROPE_Y - 4], [170, 330, ROPE_Y - 6], [330, 500, ROPE_Y - 6], [500, 600, ROPE_Y - 6]] as const;
+function ropeAt(x: number): number {
+  for (const [a, b, y0] of SPANS) {
+    if (x > b) continue;
+    const u = (x - a) / (b - a);
+    return (1 - u) * (1 - u) * y0 + 2 * u * (1 - u) * (ROPE_Y + 8) + u * u * (ROPE_Y - 6);
   }
-  ctx.fillStyle = '#c8302a';
-  ctx.fillRect(286 + sway, y - 9, 3, 6);
+  return ROPE_Y - 6;
+}
+
+/** Pennants on the rope (red, white, blue), swinging in the breeze; when the caber lands the ground's thud runs along
+ *  the rope from where it hit and they jump. */
+function bunting(ctx: Ctx, s: ReturnType<typeof stateAt>, t: number): void {
+  const cols = ['#c8302a', '#f4f0e4', '#2a5ab8'];
+  // (from the thistles' right: they stand in front of the rope at the left)
+  for (let i = 5; i < 22; i++) {
+    const x = 12 + i * 25.5;
+    const y = ropeAt(x) + 1;
+    // the thud's wave: from the caber's foot outwards along the rope, a jump and a swing that dies away
+    // (quick along the rope, and over well before the throw's half ends: a thud lasts 1.6 s, the wave 0.4 + 1.1)
+    const d = Math.abs(x - s.cx) / 1300;
+    const k = s.thud - d;
+    const jump = k > 0 && k < 1.1 ? Math.sin(k * 14) * Math.exp(-k * 3.2) * (1 - k / 1.1) : 0;
+    const swing = Math.sin(t * w(4) + i * 0.9) * 0.12 + jump * 1.2;
+    const yy = y - Math.abs(jump) * 10;
+    ctx.save();
+    ctx.translate(x, yy);
+    ctx.rotate(swing);
+    ctx.fillStyle = cols[i % 3];
+    ctx.strokeStyle = rgba(INK, 0.75);
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(-6, 0);
+    ctx.lineTo(6, 0);
+    ctx.lineTo(0, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = rgba('#000000', 0.14);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(6, 0);
+    ctx.lineTo(0, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 function scene(ctx: Ctx, P: Parts, t: number): void {
@@ -655,7 +1011,7 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
   man(ctx, P, s, t, 'foot');
   if (flying) caber(ctx, P, s);
   thud(ctx, s);
-  crowd(ctx, P, s, t);
+  bunting(ctx, s, t);
 }
 
 export const TITANGRIP_CARD: CardSceneSpec = {
