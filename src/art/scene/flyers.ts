@@ -393,10 +393,12 @@ export function flyer(ctx: Ctx, x: number, y: number, s: number, beat: number, o
       return [hinge[0] + dx * Math.cos(jaw) - dy * Math.sin(jaw), hinge[1] + dx * Math.sin(jaw) + dy * Math.cos(jaw)];
     };
     const jawPts = [[hx - 6, hy + 2.6], hinge, [hx + 11.5, hy + 1.8], [hx + 10.5, hy + 3.6], [hx + 2, hy + 4.6], [hx - 6, hy + 4.4]].map((p) => rot(p as P));
-    // the mouth's inside: dark, the throat's fire in it as it breathes
-    const mouth = poly([hinge, [hx + 12.5, hy + 1.2], jawPts[2], jawPts[3]]);
+    // the open jaws, seen side on, are see-through: nothing fills the gap between them (no inside of the mouth, no
+    // far jaw), the sky and the breath show through it; only the throat, in the corner where the jaws meet, is dark,
+    // its fire glowing there as it breathes
+    const throat = poly([[hinge[0] - 1.2, hinge[1] - 0.2], [hx + 1.5, hy + 1.6], rot([hx + 1.5, hy + 2.2])]);
     ctx.fillStyle = breath > 0 ? mix('#3a0a04', '#ffb040', breath * 0.8) : '#1a0604';
-    ctx.fill(mouth);
+    ctx.fill(throat);
     const jawP = poly(jawPts);
     const jg = ctx.createLinearGradient(0, hy + 1, 0, hy + 6 + jaw * 8);
     jg.addColorStop(0, col);
@@ -404,6 +406,19 @@ export function flyer(ctx: Ctx, x: number, y: number, s: number, beat: number, o
     jg.addColorStop(1, mix(lit, col, 0.4));
     ctx.fillStyle = jg;
     ctx.fill(jawP);
+    if (fine) {
+      // teeth standing along the lower jaw's edge (under the skull; they show as the jaw drops, not crowded into the
+      // gap while it's nearly shut)
+      const lowT = Math.min(1, Math.max(0, (jaw - 0.14) / 0.1));
+      if (lowT > 0) {
+        ctx.fillStyle = rgba('#e8dcc4', lowT);
+        for (let i = 0; i < 3; i++) {
+          const tx = hx + 3.6 + i * 2.6;
+          const tp = poly([rot([tx, hy + 1.9]), rot([tx + 0.55, hy + 0.5 - breath * 0.3]), rot([tx + 1.1, hy + 2])]);
+          ctx.fill(tp);
+        }
+      }
+    }
     const skull = poly([[hx - 7, hy - 4.2], [hx - 2, hy - 6], [hx + 2, hy - 5.2], [hx + 12, hy - 2.6], [hx + 13.6, hy - 0.8], [hx + 12.5, hy + 1.2], [hx + 2, hy + 1.8], [hx - 6, hy + 3]]);
     const sg = ctx.createLinearGradient(0, hy - 6.5, 0, hy + 2.5);
     sg.addColorStop(0, mix(col, skyCol, 0.4 * skyA));
