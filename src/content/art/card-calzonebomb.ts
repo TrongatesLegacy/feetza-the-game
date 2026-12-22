@@ -1,468 +1,982 @@
-// Calzone Bomb's card (Rare: a still and one idle beat; the Rare gate, CB3, the duck). A village pond on a summer
-// morning: willows trailing over the water, reeds, the green and its cottages and church beyond, all mirrored in the
-// still water. A big golden calzone floats across it like a mother duck, its lit fuse curling up at the front like a
-// duck's neck with the spark for a head, and three feet follow it in a line on lily pads like ducklings. Every few
-// seconds the fuse fizzes and the calzone goes POP: a puff of steam and flour out of its vent, a splash and a ring on
-// the water, the calzone hops, and the ducklings jump on their pads.
+// Calzone Bomb's card (Rare: a still and one idle beat; the re-pitch gate's CB4, the windowsill, Rare re-pitch run 1,
+// 2026-12-22). The card's kill goes off and hits the feet near it, so: three calzones cooling on a wire rack on a
+// cottage's stone windowsill at noon, and the middle one has blown: its crown split open along a jagged tear, a jet of
+// steam and molten tomato and ricotta shooting up out of it, a ring of steam and flour knocked out along the rack. Its
+// two neighbours are shoved askew by it, slid out on the wires and splashed with its filling. No foot, no fuse.
 //
-// Far to near: the sky, the far bank and its reflection, the willows, the pads and ripples (painted once); the
-// ducklings (a sprite that hops) and the calzone (a sprite that squashes and hops). Live: the beat (the spark, the
-// puff, the splash).
+// Lit by one key: the noon sun, high and to the left in front, out of the picture. It gives every crust a hot spot on
+// its egg-washed crown, a crisp terminator, and throws the rack's wires' shadows across the sill. The open casement
+// behind is the interior's deep shade, which the burst reads against. The split's molten filling is a second light,
+// hot orange, only on what faces it: the neighbours' inner flanks, the rack and the sill round it.
+//
+// Far to near: the dark room behind the open casement, the whitewashed reveal thin at the sides (per pixel); the sill
+// and the rack, traced pixel by pixel with march.ts and inked; the two neighbours (sprites that jolt), the middle
+// calzone (a hand-crimped rope seam, blistered and charred, flour, a glossy egg wash; the tear's crumb walls and the
+// filling welling up in it); the ring's billows, the steam column and the filling's jet and drops (per pixel and
+// inked). The beat (top): the tear glows, the jet and the steam flare, a fresh ring of steam and flour rolls out, the
+// neighbours jolt, then it settles.
 
-import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
-import { type R, glowFast, groundShadow, lightPool, solid } from '../../art/scene/kit';
-import { type FootLight, drawLitFoot, farFoot, litFoot } from '../../art/scene/litFoot';
-import { reflect } from '../../art/scene/mirror';
-import { RARE_BUDGET, bump, rareLive, spring, squash } from '../../art/scene/rare';
-import { cloud, skyFill } from '../../art/scene/sky';
-import { pose } from '../../art/style/kit';
-import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
+import { type CardSceneSpec } from '../../art/scene/card';
+import { keyLight } from '../../art/scene/keyLight';
+import { glowFast } from '../../art/scene/kit';
+import { type Sample, type V3, camera, dot, march, norm, normalAt, reflect, traceSolid } from '../../art/scene/march';
+import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, sat, smooth, vnoise } from '../../art/scene/pixels';
+import { RARE_BUDGET, bump, rareLive, rise, spring } from '../../art/scene/rare';
+import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
-/** The far bank's waterline. */
-const WY = 132;
-/** The calzone: its middle on the water, its half length and its height. */
-const CAL = { x: 236, y: 206, hl: 86, h: 60 };
-/** The fuse's tip (the duck's head: its spark). */
-const SPARK = { x: CAL.x - CAL.hl - 6, y: CAL.y - 92 };
-/** The ducklings on their lily pads, nearest first. */
-const DUCKS = [
-  { id: 'baby', x: 368, y: 232, w: 78 },
-  { id: 'patty', x: 444, y: 210, w: 60 },
-  { id: 'bob', x: 500, y: 192, w: 46 },
-];
+const INK = '#120a08';
+const HEX: Record<string, RGB> = {};
+const hx = (h: string): RGB => (HEX[h] ??= hex(h));
+const len2 = (a: number, b: number): number => Math.sqrt(a * a + b * b);
+const len3 = (a: number, b: number, c: number): number => Math.sqrt(a * a + b * b + c * c);
+const smin = (a: number, b: number, k: number): number => {
+  const h = sat(0.5 + (0.5 * (b - a)) / k);
+  return b + (a - b) * h - k * h * (1 - h);
+};
+const smax = (a: number, b: number, k: number): number => -smin(-a, -b, k);
 
-const MORNING: FootLight = {
-  key: { from: [-0.8, -0.5], lit: '#fff6e0', shade: '#a8a0b0' },
-  wash: '#fffaf0',
-  bounce: { col: '#9ad0c0', a: 0.3, h: 0.35 },
-  rims: [{ from: [0.7, -0.7], col: '#ffffff', a: 0.7, w: 2 }],
+// ——— the camera (world: z up, y away from us; the rack's top under the middle calzone at the origin) ———
+
+const CAM = camera({ cx: 280, cy: 220, k: 760, pitch: 0.36, dist: 9 });
+const EYE = CAM.eye;
+
+/** The sun (towards it: up, left and a little in front), the sky's fill from above. */
+const SUN: V3 = norm([-0.78, -0.4, 0.6]);
+const SUN_C: RGB = [1.5, 1.34, 1.08];
+const SKY_C: RGB = [0.36, 0.44, 0.62];
+const GLOW_C: RGB = [1.9, 0.78, 0.22];
+
+// ——— the calzones ———
+
+interface Calzone {
+  /** The middle of its base (on the rack), its radius, its crown's height. */
+  c: V3;
+  R: number;
+  h: number;
+  /** Turned on the rack (about z), and rolled (about its own v: one end lifted). */
+  yaw: number;
+  roll: number;
+  seed: number;
+}
+const MID: Calzone = { c: [0.05, 0.15, 0], R: 1.42, h: 1.0, yaw: -0.62, roll: 0, seed: 1 };
+const LEFT: Calzone = { c: [-1.62, 1.3, 0.06], R: 0.98, h: 0.68, yaw: -1.3, roll: -0.2, seed: 2 };
+const RIGHT: Calzone = { c: [1.66, 1.25, 0.04], R: 0.98, h: 0.68, yaw: 0.9, roll: 0.16, seed: 3 };
+const CALS = [MID, LEFT, RIGHT];
+
+/** A calzone's own frame at p: u along its fold, v across (negative: towards its crimped curve), w up from its base. */
+const QL = [0, 0, 0];
+function local(p: V3, cz: Calzone): void {
+  const x = p[0] - cz.c[0];
+  const y = p[1] - cz.c[1];
+  const z = p[2] - cz.c[2];
+  const cy = Math.cos(cz.yaw);
+  const sy = Math.sin(cz.yaw);
+  const u0 = x * cy + y * sy;
+  const v0 = -x * sy + y * cy;
+  const cr = Math.cos(cz.roll);
+  const sr = Math.sin(cz.roll);
+  QL[0] = u0 * cr + z * sr;
+  QL[1] = v0;
+  QL[2] = -u0 * sr + z * cr;
+}
+/** A direction from the calzone's own frame into the world's. */
+function toWorld(cz: Calzone, d: V3): V3 {
+  const cr = Math.cos(cz.roll);
+  const sr = Math.sin(cz.roll);
+  const u0 = d[0] * cr - d[2] * sr;
+  const z = d[0] * sr + d[2] * cr;
+  const cy = Math.cos(cz.yaw);
+  const sy = Math.sin(cz.yaw);
+  return [u0 * cy - d[1] * sy, u0 * sy + d[1] * cy, z];
+}
+const worldAt = (cz: Calzone, u: number, v: number, w: number): V3 => {
+  const d = toWorld(cz, [u, v, w]);
+  return [cz.c[0] + d[0], cz.c[1] + d[1], cz.c[2] + d[2]];
 };
 
-// ——— the world ———
+/** The half-moon's outline (2D, its own u, v): negative inside; the fold along v = 0, the curve towards −v. */
+const moonD = (u: number, v: number, R: number): number => smax(len2(u, v) - R, v - 0.04 * R, 0.12 * R);
+/** Its edge's height (where the crimp sits) and the crown's profile. */
+const EDGE_K = 0.26;
 
-/** The far bank: the green rising to cottages with thatch and lit-white walls, the church's tower among trees, a
- *  footbridge; willows on the left bank hanging over the water. Painted on its own so the water can mirror it. */
-function bank(ctx: Ctx, r: R): void {
-  skyFill(ctx, { x: 0, y: 0, w: W, h: WY + 4 }, [
-    [0, '#6aa6dc'],
-    [0.7, '#bcdcf0'],
-    [1, '#f4ead0'],
-  ]);
-  lightPool(ctx, 60, 20, 240, 120, '#fff2c8', 0.4, 'screen');
-  cloud(ctx, r, 400, 40, 170, 40, { lit: '#ffffff', body: '#eef2f8', shadow: '#a8b4d0', sunX: 0, sunY: 0, rim: 0.4 });
-  cloud(ctx, r, 180, 26, 120, 26, { lit: '#ffffff', body: '#f0f4fa', shadow: '#b0bcd8', sunX: 0, sunY: 0, rim: 0.4, a: 0.8 });
-  // far trees: soft rounded crowns in two greens, hazy
-  for (let i = 0; i < 18; i++) {
-    const x = r() * W;
-    const y = WY - 18 - r() * 16;
-    const rr = 14 + r() * 16;
-    const g = ctx.createRadialGradient(x - rr * 0.3, y - rr * 0.4, 0, x, y, rr);
-    g.addColorStop(0, '#a8c890');
-    g.addColorStop(1, '#5a8a6a');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(x, y, rr, rr * 0.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // the church tower behind the trees
-  solid(ctx, (p) => p.rect(300, WY - 74, 26, 60), { x: 300, y: WY - 74, w: 26, h: 60 }, 'stone', '#d8ccb4', { line: CARD_LINE * 0.6, depth: 0.6 });
-  solid(ctx, (p) => {
-    p.moveTo(298, WY - 74);
-    p.lineTo(313, WY - 104);
-    p.lineTo(328, WY - 74);
-    p.closePath();
-  }, { x: 298, y: WY - 104, w: 30, h: 30 }, 'stone', '#8a8a9a', { line: CARD_LINE * 0.6, depth: 0.6 });
-  ctx.fillStyle = '#5a4a3a';
-  ctx.fillRect(309, WY - 66, 8, 12);
-  // cottages along the green: white walls, thatch, a door, windows
-  const cottage = (x: number, y: number, w: number) => {
-    const h = w * 0.5;
-    solid(ctx, (p) => p.rect(x, y - h, w, h), { x, y: y - h, w, h }, 'stone', '#f2ece0', { line: CARD_LINE * 0.6, depth: 0.5 });
-    solid(ctx, (p) => {
-      p.moveTo(x - 6, y - h + 2);
-      p.quadraticCurveTo(x + w / 2, y - h - w * 0.55, x + w + 6, y - h + 2);
-      p.closePath();
-    }, { x: x - 6, y: y - h - w * 0.4, w: w + 12, h: w * 0.42 }, 'fur', '#b8945a', { line: CARD_LINE * 0.6, depth: 0.5 });
-    ctx.fillStyle = '#4a5a6a';
-    ctx.fillRect(x + w * 0.15, y - h * 0.7, w * 0.16, h * 0.3);
-    ctx.fillRect(x + w * 0.68, y - h * 0.7, w * 0.16, h * 0.3);
-    ctx.fillStyle = '#6a3a2a';
-    ctx.fillRect(x + w * 0.44, y - h * 0.6, w * 0.14, h * 0.6);
-  };
-  cottage(360, WY - 6, 56);
-  cottage(440, WY - 4, 64);
-  cottage(206, WY - 8, 48);
-  // the green's bank: grass down to the water, a lit edge, reeds
-  const g = ctx.createLinearGradient(0, WY - 14, 0, WY + 2);
-  g.addColorStop(0, '#8ab86a');
-  g.addColorStop(1, '#5a8a4a');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, WY - 12, W, 16);
-  ctx.fillStyle = rgba('#e8f0c0', 0.5);
-  ctx.fillRect(0, WY - 12, W, 1.2);
-  ctx.strokeStyle = '#4a6a3a';
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 90; i++) {
-    const x = r() * W;
-    const h = 6 + r() * 12;
-    ctx.beginPath();
-    ctx.moveTo(x, WY + 2);
-    ctx.quadraticCurveTo(x + (r() - 0.5) * 4, WY - h * 0.6, x + (r() - 0.5) * 6, WY - h);
-    ctx.stroke();
-  }
-  // the willow on the left, its trunk leaning out over the water, its curtain of fronds
-  solid(ctx, (p) => {
-    p.moveTo(-10, WY + 8);
-    p.bezierCurveTo(14, WY - 40, 10, WY - 90, 40, WY - 140);
-    p.lineTo(86, WY - 140);
-    p.bezierCurveTo(56, WY - 96, 60, WY - 40, 44, WY + 8);
-    p.closePath();
-  }, { x: -10, y: WY - 140, w: 96, h: 148 }, 'wood', '#6a5848', { line: CARD_LINE * 0.8 });
-  for (let i = 0; i < 110; i++) {
-    const x = -20 + r() * 180;
-    const y = -10 + r() * 60;
-    const l = 40 + r() * 90;
-    const col = mix('#5a8a3a', '#b8d888', r());
-    ctx.strokeStyle = rgba(col, 0.85);
-    ctx.lineWidth = 2 + r() * 2;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.bezierCurveTo(x + 6, y + l * 0.3, x + 10, y + l * 0.7, x + 4 + (r() - 0.5) * 8, y + l);
-    ctx.stroke();
-  }
-}
+/** The tear along the middle one's crown: its line (v at u) and its half width. */
+const TEAR_V = -0.5;
+const tearLine = (u: number): number => TEAR_V + 0.05 * Math.sin(u * 7.3 + 1) + 0.025 * Math.sin(u * 19);
+const tearW = (u: number): number => Math.max(0, 0.2 * Math.max(0, 1 - (u / 0.92) ** 2) ** 0.6 + 0.035 * Math.sin(u * 23 + 2) - 0.015);
 
-function world(ctx: Ctx, r: R): void {
-  const [up, ux] = makeCanvas(W, WY + 4);
-  bank(ux, r);
-  ctx.drawImage(up, 0, 0);
-  // the pond: the bank and sky mirrored, deepening green-blue nearer us
-  ctx.fillStyle = '#3a6a6a';
-  ctx.fillRect(0, WY, W, H - WY);
-  reflect(ctx, up, { x: 0, y: 0, w: W, h: WY + 4 }, WY, { a: 0.75, row: 2, squash: 1.2, wobble: (y) => Math.sin(y * 0.5) * (0.6 + (y - WY) * 0.025), clip: { x: 0, y: WY, w: W, h: H - WY } });
-  up.width = 0;
-  const dg = ctx.createLinearGradient(0, WY, 0, H);
-  dg.addColorStop(0, rgba('#2a5a5a', 0.1));
-  dg.addColorStop(1, rgba('#14363a', 0.55));
-  ctx.fillStyle = dg;
-  ctx.fillRect(0, WY, W, H - WY);
-  // the calm water's lines: long thin glints, shorter nearer
-  for (let i = 0; i < 60; i++) {
-    const y = WY + 4 + (r() ** 1.6) * (H - WY);
-    const x = r() * W;
-    const l = 10 + (1 - (y - WY) / (H - WY)) * 40;
-    ctx.strokeStyle = rgba('#ffffff', 0.18 + r() * 0.15);
-    ctx.lineWidth = 0.8 + ((y - WY) / (H - WY)) * 0.8;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + l, y);
-    ctx.stroke();
+/** Which part a calzone's distance found: 1 crust, 2 rope, 3 filling, 4 crumb (the tear's walls). */
+let CPART = 1;
+function calzoneD(p: V3, cz: Calzone, mid: boolean): number {
+  local(p, cz);
+  const u = QL[0];
+  const v = QL[1];
+  const w = QL[2];
+  const R = cz.R;
+  const H0 = cz.h;
+  // far away: its bound
+  const bound = Math.max(len2(u, v + 0.3 * R) - R * 1.2, Math.abs(w - H0 * 0.5) - H0 * 0.9);
+  if (bound > 0.15) {
+    CPART = 1;
+    return bound;
   }
-  // lily pads, scattered (the ducklings' come with them)
-  for (const [x, y, s] of [[90, 268, 26], [40, 210, 18], [520, 280, 30], [300, 284, 20], [150, 160, 12], [500, 150, 10]] as const) pad(ctx, x, y, s, r);
-  // the calzone's wake: a V spreading back from its tail, and the ducklings' small ones
-  ctx.strokeStyle = rgba('#ffffff', 0.4);
-  ctx.lineWidth = 1.4;
-  for (let k = 0; k < 4; k++) {
-    const d = 18 + k * 26;
-    ctx.beginPath();
-    ctx.ellipse(CAL.x + CAL.hl - 10 + d, CAL.y + 2, d * 0.9, 4 + k * 2.5, 0, Math.PI * 0.55, Math.PI * 1.45, true);
-    ctx.stroke();
+  const d2 = moonD(u, v, R);
+  const e = Math.max(0, -d2);
+  const he = EDGE_K * H0;
+  // the crown: puffed up from the edge, a little lumpy, its blisters
+  const lump = 0.05 * H0 * (fbm(u * 2.6 + cz.seed * 5, v * 2.6, 3) - 0.5) + 0.018 * H0 * smooth(0.62, 0.8, vnoise(u * 9 + cz.seed, v * 9));
+  const top = he + (H0 - he) * Math.sqrt(sat(e / (0.62 * R))) + lump * sat(e / (0.2 * R));
+  const bot = he * (1 - Math.sqrt(sat(e / (0.22 * R))));
+  let d = Math.max(d2, (w - top) * 0.6, (bot - w) * 0.6);
+  CPART = 1;
+  // the rope: the curved edge folded over and crimped by hand, a twisted roll sitting on the rim
+  if (v < 0.1 * R) {
+    const rr = len2(u, v);
+    const rc = R - 0.035;
+    const wc = he + 0.035;
+    const a = Math.atan2(v, u);
+    const phi = Math.atan2(w - wc, rr - rc);
+    const s = -a * R;
+    const rt = 0.085 * Math.sqrt(R) * (0.82 + 0.26 * Math.cos(2 * phi + s * 34 + cz.seed));
+    let rope = len2(rr - rc, w - wc) - rt;
+    // tapering into the fold at the curve's ends
+    rope = Math.max(rope, v + 0.02 * R);
+    if (rope < d) {
+      d = smin(d, rope, 0.02);
+      CPART = 2;
+    } else d = smin(d, rope, 0.02);
   }
-}
-
-/** A lily pad: a round leaf with its notch, veins from the centre, a lit rim; a white flower on some. */
-function pad(ctx: Ctx, x: number, y: number, s: number, r: R): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(1, 0.36);
-  groundShadow(ctx, 2, 2, s, s * 0.4, 0.25, '#0a2a2a');
-  const g = ctx.createRadialGradient(-s * 0.3, -s * 0.3, 0, 0, 0, s);
-  g.addColorStop(0, '#9ac86a');
-  g.addColorStop(1, '#4a7a3a');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.arc(0, 0, s, -Math.PI * 0.42, Math.PI * 1.5 - 0.06);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = rgba('#2a4a2a', 0.5);
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.strokeStyle = rgba('#d8f0a8', 0.4);
-  ctx.lineWidth = 0.8;
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(a) * s * 0.85, Math.sin(a) * s * 0.85);
-    ctx.stroke();
-  }
-  ctx.restore();
-  if (s > 20 && r() < 0.6) {
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2;
-      ctx.fillStyle = k % 2 ? '#fff4f8' : '#f8d8e4';
-      ctx.beginPath();
-      ctx.ellipse(x - s * 0.2 + Math.cos(a) * 4, y - 4 + Math.sin(a) * 2, 4, 2.4, a, 0, Math.PI * 2);
-      ctx.fill();
+  if (mid) {
+    // the tear: a jagged split along the crown, its lips torn open; the filling welling up in it
+    const tv = tearLine(u);
+    const tw = tearW(u);
+    if (tw > 0) {
+      const gap = tw - Math.abs(v - tv);
+      const deep = w - (H0 * 0.42);
+      const cut = Math.min(gap, deep + 0.2);
+      if (cut > -0.04) {
+        const nd = smax(d, cut, 0.035);
+        if (nd > d + 1e-4) CPART = 4;
+        d = nd;
+      }
+      // the filling: a molten mound bulging up out of the tear
+      const fu = u / 0.86;
+      const fill = len3(fu, (v - tv) / (tw * 0.95 + 0.04), (w - H0 * 0.86) / 0.16) - 1;
+      const fd = fill * Math.min(0.16, tw * 0.95 + 0.04, 0.86) * 0.8;
+      if (fd < d) {
+        d = fd;
+        CPART = 3;
+      }
     }
-    ctx.fillStyle = '#ffd040';
-    ctx.beginPath();
-    ctx.arc(x - s * 0.2, y - 4, 2, 0, Math.PI * 2);
-    ctx.fill();
+  }
+  return d;
+}
+
+// ——— the rack and the sill ———
+
+/** The rack's wires: their top at z 0, radius WR; long rails along x at these y, cross wires every RX along x. */
+const WR = 0.024;
+const RAILS = [-1.34, -0.62, 0.1, 0.82, 1.42];
+const RX = 0.27;
+const RACK = { x0: -3.25, x1: 3.25, y0: -1.38, y1: 1.46 };
+const SILL_Z = -0.28;
+const SILL_FRONT = -1.95;
+const SILL_BACK = 2.2;
+const SILL_DROP = 0.42;
+
+function rackD(p: V3): number {
+  const [x, y, z] = p;
+  const b = Math.max(x - RACK.x1 - 0.05, RACK.x0 - 0.05 - x, y - RACK.y1 - 0.05, RACK.y0 - 0.05 - y, Math.abs(z + 0.14) - 0.2);
+  if (b > 0.06) return b;
+  // the cross wires (along y), sitting on the rails
+  const cx = x - Math.round(x / RX) * RX;
+  const cw = Math.max(len2(cx, z + WR), Math.max(y - RACK.y1, RACK.y0 - y));
+  // the rails (along x), under them
+  let rl = 1e9;
+  for (const ry of RAILS) rl = Math.min(rl, len2(y - ry, z + WR * 3));
+  rl = Math.max(rl - WR, Math.max(x - RACK.x1 - 0.04, RACK.x0 - 0.04 - x));
+  // the frame: a heavier wire round the edge
+  const fx = Math.max(Math.abs(x) - RACK.x1, 0);
+  const fy = Math.min(Math.abs(y - RACK.y0), Math.abs(y - RACK.y1));
+  const frameY = Math.max(len2(fy, z + WR * 2) - WR * 1.3, Math.abs(x) - RACK.x1);
+  const frameX = Math.max(len2(Math.abs(x) - RACK.x1, z + WR * 2) - WR * 1.3, Math.max(y - RACK.y1, RACK.y0 - y));
+  void fx;
+  // its feet: little bent legs at the corners down to the sill
+  let legs = 1e9;
+  for (const lx of [RACK.x0 + 0.12, RACK.x1 - 0.12]) for (const ly of [RACK.y0 + 0.05, RACK.y1 - 0.05]) legs = Math.min(legs, Math.max(len2(x - lx, y - ly) - WR * 1.2, z - 0, SILL_Z - z));
+  return Math.min(cw - WR, rl, frameY, frameX, legs);
+}
+
+function sillD(p: V3): number {
+  const [, y, z] = p;
+  // a slab: its top at SILL_Z, its front edge a little rounded and chipped
+  const chip = 0.012 * vnoise(p[0] * 6, z * 6);
+  const fy = SILL_FRONT - y + chip;
+  const top = z - SILL_Z;
+  const q0 = Math.max(fy + 0.04, 0);
+  const q1 = Math.max(top + 0.04, 0);
+  const round = len2(q0, q1) + Math.min(Math.max(fy, top), 0) - 0.04;
+  return Math.max(round, -(z - SILL_Z + SILL_DROP), y - SILL_BACK);
+}
+
+// ——— the scene's distance ———
+
+/** What the primary ray may see: 0 everything, 1 the sill and rack only, 2 the left, 3 the right, 4 the middle. */
+let SEE = 0;
+const DD = [0, 0];
+function sdf(p: V3, see = SEE): number {
+  let best = 1e9;
+  let id = 0;
+  if (see <= 1) {
+    const s = sillD(p);
+    if (s < best) {
+      best = s;
+      id = 50;
+    }
+    const r = rackD(p);
+    if (r < best) {
+      best = r;
+      id = 40;
+    }
+  }
+  for (let i = 0; i < 3; i++) {
+    const want = i === 0 ? 4 : i + 1;
+    if (see !== 0 && see !== want) continue;
+    const d = calzoneD(p, CALS[i], i === 0);
+    if (d < best) {
+      best = d;
+      id = i * 10 + CPART;
+    }
+  }
+  DD[0] = best;
+  DD[1] = id;
+  return best;
+}
+const sdfAll = (p: V3): number => sdf(p, 0);
+
+/** The sun's soft shadow from p: 1 lit … 0 in shade (every solid casts, whatever the ray may see). */
+function sunShadow(p: V3, n: V3): number {
+  const o: V3 = [p[0] + n[0] * 0.01, p[1] + n[1] * 0.01, p[2] + n[2] * 0.01];
+  let res = 1;
+  let t = 0.015;
+  for (let i = 0; i < 48 && t < 4; i++) {
+    const h = sdf([o[0] + SUN[0] * t, o[1] + SUN[1] * t, o[2] + SUN[2] * t], 0);
+    if (h < 0.0006) return 0;
+    res = Math.min(res, (22 * h) / t);
+    t += Math.max(0.008, h * 0.8);
+  }
+  return smooth(0, 1, res);
+}
+
+/** The split's glow: where it is (the filling's heart, in the world). */
+const GLOW: V3 = worldAt(MID, 0, TEAR_V, MID.h * 0.95);
+function glowAt(p: V3, n: V3): number {
+  const dx = GLOW[0] - p[0];
+  const dy = GLOW[1] - p[1];
+  const dz = GLOW[2] - p[2];
+  const d = len3(dx, dy, dz) + 1e-6;
+  const nl = (n[0] * dx + n[1] * dy + n[2] * dz) / d;
+  return sat((nl + 0.05) / 0.25) * (0.25 + 0.75 * Math.max(0, nl)) * (1.4 / (1 + d * d * 0.9));
+}
+
+/** Light on a surface: the sun (a crisp terminator, its shadow), the sky's fill, the sill's warm bounce from below, the
+ *  split's glow; a rim of the sun on edges turned to it. */
+function light(p: V3, n: V3, rd: V3, sh: number, alb: RGB, o: { crisp?: number; glowK?: number; rimK?: number } = {}): RGB {
+  const l = dot(n, SUN);
+  const crisp = o.crisp ?? 0.07;
+  const key = sat((l + 0.02) / crisp) * (0.35 + 0.65 * Math.max(0, l)) * sh;
+  const sky = 0.2 + 0.22 * Math.max(0, n[2]) - 0.08 * Math.max(0, n[1]);
+  const bounce = 0.22 * Math.max(0, -n[2]) + 0.1 * Math.max(0, -n[1]) * 0.5;
+  const g = glowAt(p, n) * (o.glowK ?? 1);
+  const nv = Math.max(0, -dot(n, rd));
+  const rim = (o.rimK ?? 1) * (1 - nv) ** 2.5 * Math.max(0, l) * sh * 1.1;
+  const out: RGB = [0, 0, 0];
+  for (let k = 0; k < 3; k++) {
+    out[k] = 255 * (alb[k] * (SUN_C[k] * key + SKY_C[k] * sky + [1.0, 0.78, 0.55][k] * bounce + GLOW_C[k] * g) + SUN_C[k] * rim * (0.4 + 0.6 * alb[k]));
+  }
+  return out;
+}
+
+/** The sun's glint off a glossy surface (a crisp core, a soft bloom). */
+function glint(n: V3, rd: V3, sh: number, tight: number, a: number): number {
+  const s = Math.max(0, dot(reflect(rd, n), SUN));
+  return sh * a * (smooth(tight, tight + (1 - tight) * 0.4, s) + 0.3 * s ** 10);
+}
+
+// ——— shading ———
+
+/** Spatters of the filling on a neighbour (world position, its normal): 0 none … 1 sauce, and whether it's ricotta. */
+const SPAT = [0, 0];
+function spatter(p: V3, n: V3, cz: Calzone): void {
+  SPAT[0] = 0;
+  SPAT[1] = 0;
+  // only on the side turned to the middle, thicker nearer it
+  const tx = -Math.sign(cz.c[0]);
+  const face = dot(n, norm([tx, -0.1, 0.6]));
+  if (face < 0.15) return;
+  const near = sat(1 - (Math.abs(p[0]) - 0.9) / 1.4);
+  const k = 5.2;
+  const gx = p[0] * k;
+  const gy = p[1] * k;
+  const gz = p[2] * k;
+  const ix = Math.floor(gx);
+  const iy = Math.floor(gy + gz * 0.7);
+  for (let a = -1; a <= 1; a++) {
+    for (let b = -1; b <= 1; b++) {
+      const h = hash(ix + a + 31, iy + b + 17);
+      if (h < 0.72 - near * 0.25) continue;
+      const ox = ix + a + 0.5 + (hash(ix + a, iy + b + 5) - 0.5) * 0.5;
+      const oy = iy + b + 0.5 + (hash(ix + a + 9, iy + b) - 0.5) * 0.5;
+      const r = 0.18 + 0.32 * hash(ix + a + 3, iy + b + 3);
+      const dd = len2(gx - ox, gy + gz * 0.7 - oy) + 0.12 * (vnoise(gx * 3, gy * 3) - 0.5);
+      if (dd < r) {
+        SPAT[0] = Math.max(SPAT[0], smooth(r, r * 0.7, dd) * sat((face + 0.1) / 0.3));
+        SPAT[1] = h > 0.93 ? 1 : 0;
+      }
+    }
   }
 }
 
-// ——— the calzone ———
+function shadeCalzone(p: V3, rd: V3, i: number, part: number): Sample {
+  const cz = CALS[i];
+  const n = normalAt(sdfAll, p, 0.0016);
+  local(p, cz);
+  const u = QL[0];
+  const v = QL[1];
+  const w = QL[2];
+  const H0 = cz.h;
+  const sh = dot(n, SUN) > -0.08 ? sunShadow(p, n) : 0;
+  const id = i * 10 + part;
+  if (part === 3) {
+    // the filling: molten tomato and ricotta, glowing hot in its heart, wet and glossy
+    const m = fbm(u * 6 + 3, v * 6, 3);
+    let alb: RGB = lerp3(hx('#c8280e'), hx('#f05a18'), m);
+    const ric = smooth(0.6, 0.66, fbm(u * 9 + 11, v * 9 - 3, 3));
+    alb = lerp3(alb, hx('#fff2dc'), ric * 0.95);
+    // basil flecks
+    if (vnoise(u * 30, v * 30) > 0.86) alb = lerp3(alb, hx('#2a5a1c'), 0.7);
+    alb = mul3(alb, 1 / 255);
+    let c = light(p, n, rd, sh, alb, { crisp: 0.05, glowK: 0.4 });
+    // its own heat: hottest low in the tear
+    const heat = smooth(H0 * 1.0, H0 * 0.72, w) * (1 - ric * 0.6);
+    c = add3(c, [255, 110, 30], 0.45 * heat + 0.12);
+    c = add3(c, [255, 220, 140], 0.15 * heat * heat);
+    c = add3(c, [255, 255, 255], glint(n, rd, sh, 0.9, 1.6));
+    return { id, c };
+  }
+  if (part === 4) {
+    // the tear's walls: torn crumb, pale and open-pored, lit orange by the filling
+    const pore = vnoise(u * 40 + w * 30, v * 40);
+    let alb: RGB = lerp3(hx('#f4dca8'), hx('#e8c488'), fbm(u * 12, w * 12, 2));
+    if (pore > 0.7) alb = mul3(alb, 0.62);
+    alb = mul3(alb, 1 / 255);
+    let c = light(p, n, rd, sh, alb, { glowK: 1.4 });
+    c = add3(c, [255, 140, 40], 0.55 * smooth(H0 * 0.7, H0 * 0.42, w));
+    return { id, c };
+  }
+  const up = n[2];
+  const e = Math.max(0, -moonD(u, v, cz.R));
+  // baked dough: golden under the egg wash, deeper brown on the crown, pale where it sat low; leopard char spots
+  const bake = fbm(u * 1.8 + cz.seed * 7, v * 1.8, 3);
+  let alb: RGB = lerp3(hx('#e6b466'), hx('#b8662a'), sat(smooth(0.2, 1, up) * 0.75 + 0.35 * (bake - 0.4) + 0.2 * sat(e / cz.R)));
+  alb = lerp3(alb, hx('#f2d6a0'), smooth(0.05, -0.6, up) * 0.75);
+  const blis = vnoise(u * 5 + cz.seed, v * 5);
+  alb = lerp3(alb, hx('#8a4416'), 0.55 * smooth(0.64, 0.8, blis) * smooth(0, 0.6, up));
+  const spot = fbm(u * 6 + cz.seed * 3, v * 6 + w * 4, 2);
+  alb = lerp3(alb, hx('#5a2a0e'), smooth(0.72, 0.8, spot) * smooth(0.25, 0.7, up) * 0.7);
+  if (part === 2) {
+    // the rope: its twists browned dark on the ridges, pale and floury in the grooves
+    const rr = len2(u, v);
+    const a = Math.atan2(v, u);
+    const phi = Math.atan2(w - (EDGE_K * H0 + 0.035), rr - (cz.R - 0.035));
+    const tw = Math.cos(2 * phi + -a * cz.R * 34 + cz.seed);
+    alb = lerp3(hx('#c27a34'), hx('#7a3a12'), smooth(-0.2, 0.9, tw) * 0.9);
+    alb = lerp3(alb, hx('#f6e4c0'), smooth(-0.4, -0.9, tw) * 0.65);
+    alb = lerp3(alb, hx('#2e1608'), smooth(0.8, 0.9, vnoise(a * 30 + cz.seed, phi * 2)) * 0.8);
+  }
+  // flour: a dusting, heavier low down and in the creases
+  const fl = fbm(u * 7 + 5, v * 7 + w * 5, 3);
+  const flour = smooth(0.64, 0.76, fl) * (0.2 + 0.7 * smooth(0.5, -0.3, up)) + (hash(Math.floor(u * 90), Math.floor(v * 90 + w * 60)) > 0.993 ? 0.5 : 0);
+  alb = lerp3(alb, hx('#fbf4e6'), sat(flour) * 0.8);
+  // the tear's charred lips on the middle one
+  if (i === 0) {
+    const tw = tearW(u);
+    const lip = Math.abs(v - tearLine(u)) - tw;
+    if (tw > 0) alb = lerp3(alb, hx('#3a1a0a'), 0.75 * smooth(0.08, 0.0, lip) * smooth(H0 * 0.5, H0 * 0.8, w));
+  }
+  alb = mul3(alb, 1 / 255);
+  // the neighbours: the filling splashed over them
+  let gloss = 0.75;
+  if (i > 0) {
+    spatter(p, n, cz);
+    if (SPAT[0] > 0) {
+      const sc: RGB = SPAT[1] ? [0.98, 0.93, 0.84] : lerp3([0.74, 0.12, 0.04], [0.92, 0.3, 0.08], vnoise(p[0] * 30, p[1] * 30));
+      alb = lerp3(alb, sc, SPAT[0]);
+      gloss += SPAT[0] * 1.2;
+    }
+  }
+  let c = light(p, n, rd, sh, alb, { crisp: 0.07, glowK: i === 0 ? 0.25 : 1.6 });
+  // the egg wash's gloss: broken by the crust's grain
+  c = add3(c, [255, 246, 220], glint(n, rd, sh, 0.88, gloss) * (0.45 + 0.75 * smooth(0.35, 0.65, fbm(u * 16, v * 16, 2))));
+  return { id, c };
+}
 
-/** The calzone, floating side-on: a golden half-moon of baked dough, blistered and floured, its crimped edge along the
- *  top like a duck's back, its tail end tipped up, a steam vent slit with sauce peeking; the fuse curling up from its
- *  front like a neck, the spark at its tip; its reflection under it. */
-function calzone(ctx: Ctx, r: R): void {
-  const { x, y, hl, h } = CAL;
-  const body = (p: Path2D) => {
-    p.moveTo(x - hl, y);
-    p.bezierCurveTo(x - hl * 0.95, y - h * 1.1, x + hl * 0.2, y - h * 1.15, x + hl * 0.85, y - h * 0.55);
-    // the tail tipping up
-    p.quadraticCurveTo(x + hl * 1.08, y - h * 0.62, x + hl * 1.06, y - h * 0.18);
-    p.quadraticCurveTo(x + hl * 0.9, y + 6, x + hl * 0.4, y + 8);
-    p.lineTo(x - hl * 0.6, y + 8);
-    p.quadraticCurveTo(x - hl * 1.02, y + 6, x - hl, y);
-    p.closePath();
+function shadeRack(p: V3, rd: V3): Sample {
+  const n = normalAt(sdfAll, p, 0.001);
+  const sh = sunShadow(p, n);
+  const alb: RGB = [0.24, 0.25, 0.28];
+  let c = light(p, n, rd, sh, alb, { crisp: 0.1, glowK: 1.2, rimK: 0.4 });
+  c = add3(c, [255, 252, 240], glint(n, rd, sh, 0.9, 0.8));
+  c = add3(c, [180, 200, 230], 0.25 * Math.max(0, dot(reflect(rd, n), [0, 0, 1])));
+  return { id: 40, c };
+}
+
+function shadeSill(p: V3, rd: V3): Sample {
+  const n = normalAt(sdfAll, p, 0.002);
+  const sh = sunShadow(p, n);
+  const [x, y, z] = p;
+  const top = n[2] > 0.6;
+  // sandstone: warm, its grain in beds along it, pits, a few lichen spots, worn smooth on its front edge
+  const su = x * 3;
+  const sv = top ? y * 3 : z * 6;
+  let alb: RGB = lerp3(hx('#c8b08a'), hx('#e2cca4'), fbm(su * 0.7, sv * 0.7 + 3, 4));
+  alb = mul3(alb, 0.9 + 0.12 * Math.sin(sv * 9 + fbm(su, sv, 2) * 4));
+  if (vnoise(su * 9, sv * 9) > 0.8) alb = mul3(alb, 0.8);
+  if (hash(Math.floor(su * 40), Math.floor(sv * 40)) > 0.97) alb = mul3(alb, 0.7);
+  const lich = smooth(0.7, 0.74, fbm(su * 2 + 9, sv * 2, 3));
+  alb = lerp3(alb, hx('#a8a878'), lich * 0.6);
+  // a joint between two slabs
+  if (Math.abs(x - 3.62) < 0.02 || Math.abs(x + 3.9) < 0.02) alb = mul3(alb, 0.45);
+  if (!top) alb = mul3(alb, 0.88);
+  alb = mul3(alb, 1 / 255);
+  let c = light(p, n, rd, sh, alb, { crisp: 0.12, glowK: 1.0, rimK: 0.4 });
+  // the front face falls into the cottage wall's shade lower down
+  if (!top) c = mul3(c, 0.55 + 0.45 * smooth(SILL_Z - SILL_DROP, SILL_Z, z));
+  return { id: 50, c };
+}
+
+function sample(x: number, y: number): Sample | null {
+  const rd = CAM.ray(x, y);
+  const t = march(sdf, EYE, rd, 5, 16, 0.0008, 180);
+  if (t < 0) return null;
+  const p: V3 = [EYE[0] + rd[0] * t, EYE[1] + rd[1] * t, EYE[2] + rd[2] * t];
+  sdf(p);
+  const id = DD[1];
+  if (id === 50) return shadeSill(p, rd);
+  if (id === 40) return shadeRack(p, rd);
+  return shadeCalzone(p, rd, Math.floor(id / 10), id % 10);
+}
+
+/** Ink: bold round each calzone, finer between its parts, light on the wires. */
+function inkW(a: number, b: number): number {
+  const ga = a === 0 ? -1 : Math.floor(a / 10);
+  const gb = b === 0 ? -1 : Math.floor(b / 10);
+  if (ga === 5 || gb === 5) return a === 0 || b === 0 ? 1.6 : ga === 4 || gb === 4 ? 0.7 : 2;
+  if (ga === 4 || gb === 4) return 0.8;
+  if (ga !== gb) return 2.4;
+  const lo = Math.min(a % 10, b % 10);
+  const hi = Math.max(a % 10, b % 10);
+  if (hi === 3) return 1.4;
+  if (lo === 1 && hi === 2) return 0.9;
+  return 1.1;
+}
+
+// ——— the room behind: the open casement, per pixel ———
+
+/** The reveal's inner edges on the card, and the sill's back line. */
+const REV_L = 40;
+const REV_R = 520;
+function roomPx(x: number, y: number, o: Float32Array): void {
+  let c: RGB;
+  if (x < REV_L || x > REV_R) {
+    // the reveal: whitewash over rough stone, the left one in the wall's shade, the right one in the sun
+    const lit = x > REV_R;
+    const t = lit ? (x - REV_R) / (W - REV_R) : (REV_L - x) / REV_L;
+    let alb = lerp3(hx('#ece6d8'), hx('#f8f4ea'), fbm(x * 0.08, y * 0.05, 3));
+    alb = mul3(alb, 0.88 + 0.14 * fbm(x * 0.4, y * 0.4, 2));
+    if (vnoise(x * 0.3, y * 0.18) > 0.78) alb = mul3(alb, 0.9);
+    c = lit ? mul3(alb, 0.95 - 0.12 * t) : [alb[0] * 0.42, alb[1] * 0.46, alb[2] * 0.58];
+    // the edge turned to us: a crisp line of light on the lit one, a dark edge on the other
+    if (lit && x < REV_R + 3) c = mul3(c, 1.08);
+    put(o, c);
+    return;
+  }
+  // the room: deep warm shade, a little of a kitchen in it (a dresser's shelves with plates, a jug), cooler low
+  const gy = y / H;
+  c = lerp3(hx('#2a1e1c'), hx('#16121a'), gy);
+  c = mul3(c, 0.85 + 0.25 * fbm(x * 0.02, y * 0.02, 3));
+  // the dresser against the back wall at the right: oak shelves with blue-and-white plates on edge and a jug,
+  // just caught by the light bounced in off the sill
+  const d0 = 392;
+  const d1 = 516;
+  if (x > d0 && x < d1 && y < 168) {
+    const wood = lerp3(hx('#3a2418'), hx('#4e3220'), fbm(x * 0.05, y * 0.3, 3));
+    c = lerp3(c, mul3(wood, 0.9), 0.85);
+    for (const sy of [62, 120]) {
+      // the shelf: its lit front edge
+      if (y > sy && y < sy + 5) c = y < sy + 1.6 ? hx('#7a5a40') : hx('#4a3020');
+      if (y > sy - 40 && y < sy) {
+        // plates leaning against the back, blue-and-white
+        for (let k = 0; k < 4; k++) {
+          const px = d0 + 18 + k * 30 + (sy > 100 ? 8 : 0);
+          const py = sy - 18;
+          const pr = len2((x - px) / 1.0, (y - py) / 1.08);
+          if (pr < 14) {
+            let pc = lerp3(hx('#b8bcc4'), hx('#dcdee2'), smooth(14, 4, pr) * 0.5);
+            // a blue band round the rim, a sprig in the well
+            if (pr > 10 && pr < 11.8) pc = lerp3(pc, hx('#5a72a8'), 0.7);
+            if (pr < 4.5) pc = lerp3(pc, hx('#6a80b0'), 0.5 * smooth(4.5, 2, pr));
+            if (pr > 13.2) pc = mul3(pc, 0.55);
+            c = mul3(pc, 0.3 + 0.2 * smooth(sy - 40, sy, y));
+          }
+        }
+      }
+    }
+    // a stoneware jug on the bottom shelf's end
+    const jx = 500;
+    const jy = 152;
+    const jw = 11 + 3 * Math.sin(sat((jy - y) / 30) * Math.PI);
+    if (y > jy - 30 && y < jy && Math.abs(x - jx) < jw) c = lerp3(hx('#8a6a4a'), hx('#c8a878'), sat((jx - x + jw) / (2 * jw)) * 0.8);
+    // its frame
+    if (Math.abs(x - d0) < 3 || Math.abs(x - d1) < 2) c = hx('#2a1a10');
+  }
+  // kept quiet behind the burst
+  if (x > d0 - 4 && x < d1 + 4 && y < 168) c = mul3(c, 0.75);
+  // the sun's bounce off the sill lighting the room's near side faintly from below
+  c = add3(c, [90, 64, 40], 0.35 * smooth(140, 230, y));
+  // the open casement leaf at the left, swung in: its frame and glass catching the bright sky
+  const lx0 = 46;
+  const lx1 = 118;
+  if (x > lx0 && x < lx1 && y < 214) {
+    const fr = Math.min(x - lx0, lx1 - x, 214 - y);
+    const bar = Math.abs(y - 96) < 3 || Math.abs(x - (lx0 + lx1) / 2) < 2.5;
+    if (fr < 7 || bar) c = mul3(lerp3(hx('#b8b4a8'), hx('#d8d2c4'), fbm(x * 0.2, y * 0.1, 2)), 0.75);
+    else {
+      // the glass: the sky in it, brighter up top, a streak of reflection
+      const g = lerp3(hx('#8aa4c0'), hx('#4a5a70'), sat(y / 214));
+      const streak = smooth(6, 0, Math.abs(x - lx0 - 10 - y * 0.25));
+      c = lerp3(c, add3(g, [255, 255, 255], 0.25 * streak), 0.4);
+    }
+    if (fr < 1.2) c = hx('#1a1210');
+  }
+  put(o, c);
+}
+
+// ——— the burst: steam, the ring, the filling's jet ———
+
+/** The tear's middle on the card (where the jet comes out). */
+const JET = CAM.proj(worldAt(MID, 0, TEAR_V, MID.h * 1.05));
+const BASE = CAM.proj(worldAt(MID, 0, -0.35, 0));
+
+interface Puff {
+  x: number;
+  y: number;
+  r: number;
+  z: number;
+  /** flour: paler, drier, a finer edge */
+  fl: number;
+  /** how squashed it is (1 round) */
+  sq: number;
+}
+const rnd = (i: number, k: number): number => hash(i * 7 + 3, k * 13 + 1);
+/** The steam column: a plume of billows rising from the tear, swelling, leaning a little right, its top torn. */
+const COLUMN: Puff[] = (() => {
+  const out: Puff[] = [];
+  // billows bursting out along the tear, low
+  for (let i = 0; i < 9; i++) {
+    const u = -0.8 + (i / 8) * 1.6;
+    const [x, y] = CAM.proj(worldAt(MID, u, tearLine(u), MID.h * 1.02));
+    out.push({ x: x + (rnd(i, 31) - 0.5) * 8, y: y - 8 - rnd(i, 32) * 10, r: 11 + rnd(i, 33) * 8, z: 0.6 + rnd(i, 34) * 0.4, fl: 0, sq: 1 });
+  }
+  // the plume: rising from the tear, swelling, its top torn into lumps
+  for (let i = 0; i < 30; i++) {
+    const t = (i % 15) / 14;
+    const side = i < 15 ? -1 : 1;
+    const spread = 16 + t * 64;
+    const top = t > 0.92 ? 0.75 : 1;
+    out.push({ x: JET[0] + side * spread * (0.2 + 0.7 * rnd(i, 1)) + t * 16, y: JET[1] - 20 - t * 74 + (rnd(i, 2) - 0.5) * 12, r: (15 + t * 16 + rnd(i, 3) * 9) * top, z: rnd(i, 4) * 0.5, fl: 0, sq: 1 });
+  }
+  return out;
+})();
+/** The ring: low flattened billows of steam and flour rolling out along the rack either side of the middle one. */
+const RING: Puff[] = Array.from({ length: 22 }, (_, i) => {
+  const side = i % 2 ? 1 : -1;
+  const t = Math.floor(i / 2) / 10;
+  const a = Math.PI * (side > 0 ? 0.08 - t * 0.6 : -1.08 + t * 0.6);
+  return { x: BASE[0] + Math.cos(a) * (152 + rnd(i, 6) * 22), y: BASE[1] - 18 + Math.sin(a) * 30 + (rnd(i, 7) - 0.5) * 8, r: 15 + rnd(i, 8) * 11 + (1 - t) * 8, z: Math.sin(a), fl: rnd(i, 9) > 0.4 ? 1 : 0, sq: 0.7 };
+});
+
+/** Billows per pixel: each a lit lump with a crisp edge, lit from the sun up and to the left, their bellies warmed by
+ *  the glow below them. */
+function puffPx(list: Puff[], warm: number): (x: number, y: number, o: Float32Array) => void {
+  return (x, y, o) => {
+    let best = -1;
+    let bz = -1e9;
+    let nx = 0;
+    let ny = 0;
+    let nz = 0;
+    let edge = 0;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      const dx = x - p.x;
+      const dy = (y - p.y) / p.sq;
+      if (Math.abs(dx) > p.r * 1.2 || Math.abs(dy) > p.r * 1.2) continue;
+      const a = Math.atan2(dy, dx);
+      const rr = p.r * (1 + 0.08 * Math.sin(a * 5 + i) + 0.05 * Math.sin(a * 9 + i * 2));
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= rr * rr) continue;
+      const h = Math.sqrt(rr * rr - d2);
+      const zz = p.z * 40 + h;
+      if (zz > bz) {
+        bz = zz;
+        best = i;
+        nx = dx / rr;
+        ny = dy / rr;
+        nz = h / rr;
+        edge = rr - Math.sqrt(d2);
+      }
+    }
+    if (best < 0) return;
+    const p = list[best];
+    const bmp = fbm(x * 0.16 + best, y * 0.16, 3) - 0.5;
+    const n = norm([nx + bmp * 0.4, ny + bmp * 0.4, nz]);
+    const l = n[0] * -0.55 + n[1] * -0.62 + n[2] * 0.56;
+    const sun = sat((l + 0.05) / 0.22) * (0.45 + 0.55 * Math.max(0, l));
+    const alb: RGB = p.fl ? [0.97, 0.94, 0.88] : [0.94, 0.95, 0.98];
+    let c: RGB = [255 * alb[0] * (0.36 + 0.78 * sun), 255 * alb[1] * (0.4 + 0.74 * sun), 255 * alb[2] * (0.56 + 0.64 * sun)];
+    // the shade side cool, the belly warmed by the burst's glow
+    const gd = len2(x - JET[0], y - JET[1]);
+    const g = warm * Math.exp(-gd / 70) * Math.max(0, ny + 0.3);
+    c = add3(c, [255, 130, 40], g * 0.9);
+    c = lerp3(c, hx('#7a8094'), 0.22 * sat(1 - edge * 0.45) * (1 - sun));
+    put(o, c, sat(edge * 1.3) * (p.fl ? 0.97 : 0.95));
   };
-  // its reflection, dim and broken, then the water line against it
-  ctx.save();
-  ctx.globalAlpha = 0.35;
-  ctx.translate(0, (y + 8) * 2);
-  ctx.scale(1, -0.55);
-  const rp = new Path2D();
-  body(rp);
-  ctx.fillStyle = '#c88a40';
-  ctx.fill(rp);
-  ctx.restore();
-  const p = new Path2D();
-  body(p);
-  solid(ctx, (q) => body(q as unknown as Path2D), { x: x - hl, y: y - h * 1.15, w: hl * 2.1, h: h * 1.15 + 8 }, 'skin', '#e0a85a', { line: CARD_LINE * 1.2 });
-  ctx.save();
-  ctx.clip(p);
-  // baked colour: deep gold on top, paler underneath, darker browning on the crown
-  const g = ctx.createLinearGradient(0, y - h * 1.1, 0, y + 8);
-  g.addColorStop(0, rgba('#a85a20', 0.55));
-  g.addColorStop(0.45, rgba('#e8b060', 0.15));
-  g.addColorStop(1, rgba('#f4d89a', 0.4));
-  ctx.fillStyle = g;
-  ctx.fillRect(x - hl, y - h * 1.2, hl * 2.2, h * 1.3);
-  // blisters: dark-ringed bubbles with a light top
-  for (let i = 0; i < 14; i++) {
-    const bx = x - hl * 0.85 + r() * hl * 1.8;
-    const by = y - h * 0.9 + r() * h * 0.8;
-    const br = 1.5 + r() * 3.5;
-    ctx.fillStyle = rgba('#7a3a10', 0.45);
+}
+
+/** The filling's jet: a column of molten tomato with ricotta in it shooting up from the tear and breaking into drops,
+ *  the drops arcing out on to the neighbours. */
+const JET_TOP = JET[1] - 84;
+/** Where the drops land: on the neighbours' crowns and inner flanks, and the rack between. */
+const LAND: [number, number][] = [
+  CAM.proj([LEFT.c[0] + 0.35, LEFT.c[1] - 0.35, LEFT.h * 0.95]),
+  CAM.proj([LEFT.c[0] + 0.6, LEFT.c[1] - 0.5, LEFT.h * 0.6]),
+  CAM.proj([LEFT.c[0] + 0.05, LEFT.c[1] - 0.2, LEFT.h * 0.9]),
+  CAM.proj([-1.55, -0.9, 0.02]),
+  CAM.proj([RIGHT.c[0] - 0.35, RIGHT.c[1] - 0.35, RIGHT.h * 0.95]),
+  CAM.proj([RIGHT.c[0] - 0.6, RIGHT.c[1] - 0.5, RIGHT.h * 0.6]),
+  CAM.proj([RIGHT.c[0] - 0.05, RIGHT.c[1] - 0.2, RIGHT.h * 0.9]),
+  CAM.proj([1.6, -0.85, 0.02]),
+];
+const DROPS = Array.from({ length: 18 }, (_, i) => {
+  const land = LAND[i % LAND.length];
+  const side = land[0] < JET[0] ? -1 : 1;
+  return { side, land, s: 0.12 + rnd(i, 11) * 0.8, lift: 50 + rnd(i, 12) * 50, r: 3.6 + rnd(i, 13) * 4.6, ric: rnd(i, 14) > 0.72 };
+});
+/** A drop's place along its arc (s 0 at the jet's crown … 1 landing): a throw up and out, falling on to its mark. */
+function dropAt(d: (typeof DROPS)[number], s: number): [number, number] {
+  const x0 = JET[0] + 6 + d.side * 14;
+  const y0 = JET_TOP + 10;
+  const [x1, y1] = d.land;
+  const cx = (x0 + x1) / 2 - d.side * 10;
+  const cy = Math.min(y0, y1) - d.lift;
+  const q = 1 - s;
+  return [q * q * x0 + 2 * q * s * cx + s * s * x1, q * q * y0 + 2 * q * s * cy + s * s * y1];
+}
+
+/** A ball of the molten filling (card units): its middle, its radius, ricotta or tomato. */
+interface Goo {
+  x: number;
+  y: number;
+  r: number;
+  ric: boolean;
+}
+
+/** The goo at the jet's length `k` (1 at rest) and the drops' progress `s` along their arcs (1 at rest): the geyser out
+ *  of the tear, wide where it wells up, necking, its crown; the drops flying off it, each a bead with a tail. */
+function gooBalls(k: number, s: number): Goo[] {
+  const out: Goo[] = [];
+  const top = JET[1] - (JET[1] - JET_TOP) * k;
+  // welling up all along the tear
+  for (let i = 0; i < 5; i++) {
+    const u = -0.3 + (i / 4) * 0.6;
+    const [x, y] = CAM.proj(worldAt(MID, u, tearLine(u), MID.h * 0.98));
+    out.push({ x, y: y - 2, r: 5 + 4 * (1 - Math.abs(u) / 0.35), ric: false });
+  }
+  // the geyser: thick where it leaves the tear, wavering, thinning
+  const N = 22;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    if (t > 0.62 && i % 2) continue;
+    const y = JET[1] - t * (JET[1] - top);
+    const x = JET[0] + 4 * Math.sin(t * 7 + 1) + t * 6;
+    const r = (8 + 9 * (1 - t) ** 2) * (1 + 0.2 * Math.sin(t * 17 + 2) + 0.1 * Math.sin(t * 41)) * (t > 0.62 ? 0.85 : 1);
+    out.push({ x: x + (rnd(i, 51) - 0.5) * 4, y, r, ric: false });
+  }
+  // its top breaking up: drops thrown up and out in a spray
+  for (let i = 0; i < 9; i++) {
+    const a = -Math.PI / 2 + (i / 8 - 0.5) * 1.9;
+    const d = 14 + rnd(i, 52) * 26;
+    out.push({ x: JET[0] + 6 + Math.cos(a) * d * 1.3, y: top + 4 + Math.sin(a) * d, r: 2.4 + rnd(i, 53) * 3.2, ric: rnd(i, 54) > 0.75 });
+  }
+  // ricotta: curds carried up in it, at its surface
+  for (let i = 0; i < 10; i++) {
+    const t = 0.06 + rnd(i, 21) * 0.9;
+    const y = JET[1] + 4 - t * (JET[1] + 4 - top);
+    const x = JET[0] + t * 5 + (rnd(i, 22) - 0.5) * 18;
+    out.push({ x, y, r: 3 + rnd(i, 23) * 3, ric: true });
+  }
+  // the drops along their arcs, each a bead and two smaller behind it (its tail)
+  for (const d of DROPS) {
+    const sd = Math.min(0.97, d.s * s);
+    for (let j = 0; j < 3; j++) {
+      const [x, y] = dropAt(d, Math.max(0, sd - j * 0.022));
+      out.push({ x, y, r: d.r * (1 - j * 0.3), ric: d.ric });
+    }
+  }
+  return out;
+}
+
+const GOO_L: V3 = norm([-0.55, -0.62, 0.56]);
+const GOO_H: V3 = norm([GOO_L[0], GOO_L[1], GOO_L[2] + 1]);
+/** The goo per pixel: a metaball field, lit as a glossy liquid (the sun up and to the left, a sharp highlight), thin
+ *  edges glowing through orange, its heart hot near the tear, and inked round its edge. */
+function gooPx(balls: Goo[]): (x: number, y: number, o: Float32Array) => void {
+  const T = 0.26;
+  return (x, y, o) => {
+    let F = 0;
+    let gx = 0;
+    let gy = 0;
+    let Fr = 0;
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i];
+      const R = b.r * 1.64;
+      const dx = x - b.x;
+      const dy = y - b.y;
+      if (Math.abs(dx) > R || Math.abs(dy) > R) continue;
+      const q = (dx * dx + dy * dy) / (R * R);
+      if (q >= 1) continue;
+      const m = 1 - q;
+      const wgt = m * m * m;
+      const dw = (-6 * m * m) / (R * R);
+      if (b.ric) Fr += wgt;
+      F += wgt;
+      gx += dw * dx;
+      gy += dw * dy;
+    }
+    if (F < T - 0.05) return;
+    const g = Math.sqrt(gx * gx + gy * gy) + 1e-6;
+    const dist = (F - T) / g;
+    const cover = sat(dist / 0.8 + 0.5);
+    if (cover <= 0) return;
+    const h = Math.sqrt(Math.max(1e-4, F - T));
+    const K = 7;
+    const n = norm([(gx / (2 * h)) * K, (gy / (2 * h)) * K, 1]);
+    const ric = Fr > F * 0.55;
+    const l = dot(n, GOO_L);
+    const dif = 0.32 + 0.68 * sat((l + 0.05) / 0.25) * (0.4 + 0.6 * Math.max(0, l));
+    const sp = Math.max(0, dot(n, GOO_H)) ** 70;
+    let c: RGB;
+    if (ric) c = mul3([250, 240, 222], dif);
+    else {
+      const thin = smooth(0.5, 0.0, h);
+      c = mul3(lerp3([200, 40, 14], [255, 112, 40], thin * 0.8), dif);
+      // its heart hot low in the jet, where it leaves the tear
+      const hot = Math.exp(-len2(x - JET[0], (y - JET[1]) * 0.5) / 14);
+      c = add3(c, [255, 140, 40], hot * 0.35);
+      // a hot core down the thick of the jet
+      c = lerp3(c, [255, 150, 60], smooth(0.55, 0.95, h) * 0.3 * dif);
+    }
+    c = add3(c, [255, 255, 250], sp * 1.4 + 0.25 * Math.max(0, dot(n, [0, -1, 0.2])) ** 6);
+    // the ink round its edge (about 1.2 units)
+    const ink = smooth(1.5, 0.9, dist);
+    c = lerp3(c, hx(INK), ink);
+    put(o, c, cover);
+  };
+}
+
+/** Flour thrown out: fine pale specks flying outwards from the base. */
+function flour(ctx: Ctx, k: number, a: number): void {
+  for (let i = 0; i < 110; i++) {
+    const ang = Math.PI + rnd(i, 41) * Math.PI;
+    const r = (60 + rnd(i, 42) * 170) * k;
+    const x = BASE[0] + Math.cos(ang) * r * 1.15;
+    const y = BASE[1] - 26 + Math.sin(ang) * r * 0.32 - rnd(i, 43) * 20;
+    ctx.fillStyle = rgba('#fff8ec', a * (0.5 + 0.5 * rnd(i, 44)));
     ctx.beginPath();
-    ctx.ellipse(bx + 1, by + 1, br, br * 0.7, 0, 0, Math.PI * 2);
+    ctx.arc(x, y, 1 + rnd(i, 45) * 1.8, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = rgba('#f8d090', 0.65);
-    ctx.beginPath();
-    ctx.ellipse(bx - br * 0.2, by - br * 0.2, br * 0.6, br * 0.4, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // flour dusting
-  for (let i = 0; i < 120; i++) {
-    ctx.fillStyle = rgba('#fffaf0', 0.25 + r() * 0.3);
-    ctx.fillRect(x - hl + r() * hl * 2, y - h * 1.05 + r() * h * 0.6, 1, 1);
-  }
-  // the sun on its upper left
-  const lg = ctx.createRadialGradient(x - hl * 0.45, y - h * 0.9, 0, x - hl * 0.45, y - h * 0.9, hl * 0.9);
-  lg.addColorStop(0, rgba('#fff4d0', 0.5));
-  lg.addColorStop(1, rgba('#fff4d0', 0));
-  ctx.fillStyle = lg;
-  ctx.fillRect(x - hl, y - h * 1.2, hl * 2.2, h * 1.3);
-  ctx.restore();
-  // the crimp along its back: a rope of pinched folds
-  for (let i = 0; i <= 15; i++) {
-    const t = i / 15;
-    const cx = x - hl * 0.92 + t * hl * 1.86;
-    const cy = y - h * (1.02 - 0.55 * t * t) - Math.sin(t * Math.PI) * h * 0.12;
-    solid(ctx, (q) => q.ellipse(cx, cy, 9, 6, -0.7 + t * 0.9, 0, Math.PI * 2), { x: cx - 9, y: cy - 6, w: 18, h: 12 }, 'skin', '#d89a48', { line: 1.2 });
-  }
-  // the steam vent: a slit with sauce in it, near its crown
-  ctx.fillStyle = '#8a1a10';
-  ctx.beginPath();
-  ctx.ellipse(x - 6, y - h * 0.62, 13, 3.2, -0.1, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = rgba('#ff6a40', 0.8);
-  ctx.beginPath();
-  ctx.ellipse(x - 8, y - h * 0.63, 8, 1.4, -0.1, 0, Math.PI * 2);
-  ctx.fill();
-  // the waterline against it
-  ctx.strokeStyle = rgba('#ffffff', 0.6);
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.ellipse(x, y + 7, hl * 1.08, 5, 0, 0, Math.PI);
-  ctx.stroke();
-  // the fuse: a twisted cord curling up from its front like a neck, singed at the tip
-  const fuse = new Path2D();
-  fuse.moveTo(x - hl * 0.82, y - h * 0.55);
-  fuse.bezierCurveTo(x - hl * 1.25, y - h * 0.9, x - hl * 0.85, y - h * 1.35, SPARK.x, SPARK.y + 10);
-  ctx.strokeStyle = '#3a2a1a';
-  ctx.lineWidth = 6;
-  ctx.lineCap = 'round';
-  ctx.stroke(fuse);
-  ctx.strokeStyle = '#b8a070';
-  ctx.lineWidth = 3.6;
-  ctx.stroke(fuse);
-  ctx.setLineDash([2, 3]);
-  ctx.strokeStyle = rgba('#6a5030', 0.8);
-  ctx.lineWidth = 3.6;
-  ctx.stroke(fuse);
-  ctx.setLineDash([]);
-  // the spark: the duck's head, a little fizzing star
-  glowFast(ctx, SPARK.x, SPARK.y + 6, 22, '#ffb040', 0.7);
-  glowFast(ctx, SPARK.x, SPARK.y + 6, 7, '#ffffff', 1);
-  ctx.strokeStyle = '#fff0a0';
-  ctx.lineWidth = 1.2;
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2 + 0.2;
-    const l = 7 + (k % 2) * 5;
-    ctx.beginPath();
-    ctx.moveTo(SPARK.x + Math.cos(a) * 3, SPARK.y + 6 + Math.sin(a) * 3);
-    ctx.lineTo(SPARK.x + Math.cos(a) * l, SPARK.y + 6 + Math.sin(a) * l);
-    ctx.stroke();
   }
 }
 
-// ——— the ducklings ———
+/** The beat's spit of filling: each bead's throw (card units a second-ish) and size. */
+const SPRAY = Array.from({ length: 14 }, (_, i) => {
+  const side = i % 2 ? 1 : -1;
+  return { vx: side * (60 + rnd(i, 71) * 170), vy: -(90 + rnd(i, 72) * 110), r: 2.5 + rnd(i, 73) * 3.5, ric: rnd(i, 74) > 0.7 };
+});
 
-function ducklings(ctx: Ctx, r: R): void {
-  for (const d of [...DUCKS].reverse()) {
-    pad(ctx, d.x, d.y + 2, d.w * 0.62, r);
-    // the pad's little wake
-    ctx.strokeStyle = rgba('#ffffff', 0.35);
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.ellipse(d.x + d.w * 0.7, d.y + 3, d.w * 0.5, 3, 0, Math.PI * 0.6, Math.PI * 1.4, true);
-    ctx.stroke();
-    groundShadow(ctx, d.x + 3, d.y, d.w * 0.4, 3, 0.45, '#1a3a2a');
-    const f = litFoot(d.id, pose({ curl: 0.1, wiggle: [0.2, -0.1, 0.1, -0.1, 0.2] }), d.w, farFoot(MORNING));
-    drawLitFoot(ctx, f, { tilt: 0, sx: 1, sy: 1, lift: 0 }, d.x, d.y, d.w);
+/** A bead of filling (the beat's): inked, glossy. */
+function bead(ctx: Ctx, x: number, y: number, r: number, ric: boolean, a: number): void {
+  if (a <= 0.01) return;
+  ctx.fillStyle = rgba(INK, a);
+  ctx.beginPath();
+  ctx.arc(x, y, r + 1.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = rgba(ric ? '#f6ecdc' : '#d8340e', a);
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = rgba('#ffffff', 0.9 * a);
+  ctx.beginPath();
+  ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** A billow of steam (the beat's): a lit white crown, a cool shade, soft. */
+function puff(ctx: Ctx, x: number, y: number, r: number, a: number): void {
+  if (a <= 0.01) return;
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  g.addColorStop(0, rgba('#ffffff', a));
+  g.addColorStop(0.6, rgba('#e8ecf4', a * 0.9));
+  g.addColorStop(1, rgba('#a8b0c4', 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// ——— the layers ———
+
+const L = keyLight({ x: 150, y: -60, col: '#fff0d0', reach: 420, dark: '#120c10', fill: '#3a4664', hot: '#ffffff' });
+
+const NB_BOX = (cz: Calzone): { x: number; y: number; w: number; h: number } => {
+  const pts = [] as [number, number][];
+  for (let i = 0; i <= 24; i++) {
+    const a = Math.PI + (i / 24) * Math.PI;
+    for (const w of [-0.05, 0.5, 1.08]) {
+      const k = w > 1 ? 0.7 : 1.04;
+      pts.push(CAM.proj(worldAt(cz, Math.cos(a) * cz.R * k, Math.min(0.05, Math.sin(a)) * cz.R * k, w * cz.h)));
+    }
   }
+  const xs = pts.map((q) => q[0]);
+  const ys = pts.map((q) => q[1]);
+  const x = Math.floor(Math.min(...xs)) - 4;
+  const y = Math.floor(Math.min(...ys)) - 4;
+  return { x, y, w: Math.ceil(Math.max(...xs)) + 4 - x, h: Math.ceil(Math.max(...ys)) + 4 - y };
+};
+const LBOX = NB_BOX(LEFT);
+const RBOX = NB_BOX(RIGHT);
+const MBOX = NB_BOX(MID);
+/** The front sprite (never moved): the middle one, its plume and its jet, over the neighbours. */
+const FRONT_Y = Math.max(0, Math.floor(JET_TOP - 44));
+const FRONT_BOX = { x: 120, y: FRONT_Y, w: 320, h: MBOX.y + MBOX.h - FRONT_Y };
+
+function traced(ctx: Ctx, see: number, box: { x: number; y: number; w: number; h: number }): void {
+  SEE = see;
+  traceSolid(ctx, box, 2, sample, inkW, hex(INK), 40);
+  SEE = 0;
 }
 
 export const CALZONEBOMB_CARD: CardSceneSpec = {
   id: 'calzonebomb',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 330, y: 180, r: 118 },
+  focus: { x: 280, y: 150, r: 120 },
   budget: RARE_BUDGET,
   layers: [
-    { id: 'world', draw: (ctx, r) => world(ctx, r) },
-    { id: 'ducks', motion: 'sprite', box: { x: 300, y: 100, w: 250, h: 160 }, draw: (ctx, r) => ducklings(ctx, r) },
-    { id: 'calzone', motion: 'sprite', box: { x: CAL.x - CAL.hl - 34, y: SPARK.y - 22, w: CAL.hl * 2 + 54, h: CAL.y - SPARK.y + 60 }, draw: (ctx, r) => calzone(ctx, r) },
+    {
+      id: 'room',
+      draw: (ctx) => {
+        pixels(ctx, { x: 0, y: 0, w: W, h: H }, roomPx);
+        L.surround(ctx, 0.35);
+        traced(ctx, 1, { x: 0, y: 140, w: W, h: H - 140 });
+        pixels(ctx, { x: 0, y: 100, w: W, h: 150 }, puffPx(RING, 0.4), 2);
+        pixels(ctx, { x: 120, y: 0, w: 320, h: JET[1] + 20 }, puffPx(COLUMN, 1), 2);
+        flour(ctx, 1, 0.8);
+      },
+    },
+    { id: 'left', motion: 'sprite', box: LBOX, draw: (ctx) => traced(ctx, 2, LBOX) },
+    { id: 'right', motion: 'sprite', box: RBOX, draw: (ctx) => traced(ctx, 3, RBOX) },
+    {
+      id: 'front',
+      motion: 'sprite',
+      box: FRONT_BOX,
+      draw: (ctx) => {
+        traced(ctx, 4, MBOX);
+        // the glow on the tear's lips, the filling's jet and its drops
+        glowFast(ctx, JET[0], JET[1], 60, '#ff9a40', 0.45);
+        pixels(ctx, FRONT_BOX, gooPx(gooBalls(1, 1)), 2);
+      },
+    },
     { id: 'fx', motion: 'top', draw() {} },
   ],
-  grade: cardGrade({ frame: 'window' }, 0.0, '#fff4e0', 0.04, { warm: '#ffd8a0', cool: '#80b0c8', a: 0.1 }),
-  shade: cardVignette({ frame: 'window' }, 0.28, '#0a1a1a', 0.55),
+  grade: L.grade({ w: W, h: H }, { warm: 0.08, cool: 0.12, sat: 0.08 }),
+  shade: L.shade({ w: W, h: H }, 0.32, 0.5),
 };
 
 registerCardScene(
   CALZONEBOMB_CARD,
   rareLive({
-    loop: 5.2,
-    at: 3,
-    dur: 1.5,
-    sprites: { ducks: 1, calzone: 1 },
+    loop: 5,
+    at: 2.0,
+    dur: 1.8,
+    sprites: { left: 1, right: 1 },
     setup(k) {
-      const cal = k.sprite('calzone');
-      const ducks = k.sprite('ducks');
-      cal.pivot = [CAL.x, CAL.y + 8];
-      ducks.pivot = [430, 236];
-      let u0 = -1;
+      const lf = k.sprite('left');
+      const rt = k.sprite('right');
+      lf.pivot = [LBOX.x + LBOX.w * 0.3, LBOX.y + LBOX.h * 0.85];
+      rt.pivot = [RBOX.x + RBOX.w * 0.7, RBOX.y + RBOX.h * 0.85];
       return {
         beat(u) {
-          u0 = u;
-          // it swells as the fuse fizzes, then POP: a squash and a hop
-          const pre = u < 0.28 ? u / 0.28 : 0;
-          const v = u < 0.28 ? 0 : (u - 0.28) / 0.72;
-          squash(cal, u < 0.28 ? -pre * 0.6 : spring(v, 3, 0.04), 0.12);
-          cal.y = -bump(v, 0.16) * 24;
-          // the ducklings jump on their pads a moment after
-          ducks.y = -bump(Math.max(0, v - 0.05) / 0.95, 0.2) * 14;
-          squash(ducks, spring(Math.max(0, v - 0.05) / 0.95, 3, 0.05) * 0.4, 0.05);
+          // the neighbours jolt outwards as the burst hits them, and settle
+          const j = spring(sat((u - 0.18) / 0.82), 3, 0.05);
+          lf.x = -18 * j;
+          lf.y = -8 * Math.max(0, j);
+          lf.rotation = -0.1 * j;
+          rt.x = 18 * j;
+          rt.y = -8 * Math.max(0, j);
+          rt.rotation = 0.1 * j;
         },
-        rest() {
-          u0 = -1;
-        },
-        draw(ctx) {
-          const u = u0;
-          if (u < 0) return;
-          // the fuse fizzing: the spark flares and spits
-          if (u < 0.3) {
-            const f = 0.6 + 0.4 * Math.sin(u * 90);
-            glowFast(ctx, SPARK.x, SPARK.y + 6, 30 * f, '#ffd060', 0.8 * Math.min(1, u / 0.05));
-            for (let i = 0; i < 5; i++) {
-              const a = u * 40 + i * 1.3;
-              glowFast(ctx, SPARK.x + Math.cos(a) * 14 * f, SPARK.y + 6 + Math.sin(a) * 10 * f, 2.5, '#ffffff', 0.9);
+        draw(ctx, u) {
+          // the tear's crack glows up first, then the jet and the steam flare, a fresh ring rolls out
+          const g = bump(u, 0.22);
+          glowFast(ctx, JET[0], JET[1], 40 + 60 * g, '#ff7a20', 0.42 * g);
+          glowFast(ctx, JET[0], JET[1] - 4, 16 + 14 * g, '#fff0b0', 0.45 * g);
+          // the flare: a fresh gout of steam up out of the tear and a spit of filling thrown both ways
+          const v = sat((u - 0.16) / 0.84);
+          if (v > 0) {
+            const a = rise(v, 0.1) * (1 - v) ** 1.3;
+            for (let i = 0; i < 9; i++) {
+              const t = v * (0.6 + 0.4 * rnd(i, 61));
+              const x = JET[0] + (rnd(i, 62) - 0.5) * 50 * (0.3 + t) + t * 20;
+              const y = JET[1] - 20 - t * 150 * (0.6 + 0.4 * rnd(i, 63));
+              puff(ctx, x, y, (12 + 16 * t) * (0.7 + 0.5 * rnd(i, 64)), a * 0.95);
             }
-            return;
+            for (const sp of SPRAY) {
+              const x = JET[0] + sp.vx * v;
+              const y = JET[1] - 20 + sp.vy * v + 260 * v * v;
+              bead(ctx, x, y, sp.r * (1 - 0.3 * v), sp.ric, a);
+            }
           }
-          const v = (u - 0.28) / 0.72;
-          // POP: a puff of steam and flour out of the vent, a flash
-          const px = CAL.x - 6;
-          const py = CAL.y - CAL.h * 0.62 + cal.y;
-          glowFast(ctx, px, py, 60 * (1 - v), '#fff4d0', 0.9 * (1 - v) ** 2);
-          // a cartoon puff: round lobes with a soft grey underside and an outline, rising and spreading
-          const fa = Math.min(1, (1 - v) * 1.6);
-          ctx.lineWidth = 2;
-          for (let i = 0; i < 9; i++) {
-            const a = -Math.PI / 2 + (i - 4) * 0.36;
-            const d = 6 + Math.sqrt(v) * 70 * (0.3 + ((i * 5) % 9) / 11);
-            const s = 9 + Math.sqrt(v) * 20 * (1 - (i % 2) * 0.25);
-            const x = px + Math.cos(a) * d * 0.9;
-            const y = py + Math.sin(a) * d;
-            ctx.strokeStyle = rgba('#8a7a6a', 0.6 * fa);
-            ctx.fillStyle = rgba('#d8d0c4', 0.95 * fa);
-            ctx.beginPath();
-            ctx.arc(x, y, s, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = rgba('#fffaf2', 0.95 * fa);
-            ctx.beginPath();
-            ctx.arc(x - s * 0.18, y - s * 0.2, s * 0.78, 0, Math.PI * 2);
-            ctx.fill();
+          // a fresh ring of steam and flour rolling out along the rack
+          const r = sat((u - 0.2) / 0.8);
+          if (r > 0) {
+            const a = rise(r, 0.1) * (1 - r) ** 1.4;
+            for (let i = 0; i < 14; i++) {
+              const side = i % 2 ? 1 : -1;
+              const ang = Math.PI * (side > 0 ? -0.1 - (i >> 1) * 0.1 : -0.9 + (i >> 1) * 0.1);
+              const rr = 150 + 120 * r;
+              puff(ctx, BASE[0] + Math.cos(ang) * rr, BASE[1] - 8 + Math.sin(ang) * (10 + 14 * r), 10 + 8 * r, a * 0.85);
+            }
+            flour(ctx, 0.7 + 0.7 * r, a);
           }
-          // flour specks flung out
-          for (let i = 0; i < 16; i++) {
-            const a = -Math.PI + (i / 15) * Math.PI;
-            const d = 20 + v * (80 + (i % 4) * 16);
-            ctx.fillStyle = rgba('#ffffff', 0.9 * fa);
-            ctx.fillRect(px + Math.cos(a) * d * 1.4, py + Math.sin(a) * d + v * v * 30, 2.4, 2.4);
+          // the blast reaching the neighbours: a hot flush on their inner flanks as it hits
+          const hit = bump(sat((u - 0.18) / 0.6), 0.25);
+          if (hit > 0.01) {
+            glowFast(ctx, LAND[1][0] + 6, LAND[1][1], 46, '#ff9a40', 0.45 * hit);
+            glowFast(ctx, LAND[5][0] - 6, LAND[5][1], 46, '#ff9a40', 0.45 * hit);
           }
-          // the splash: drops thrown up and out, a ring spreading on the water
-          for (let i = 0; i < 10; i++) {
-            const a = Math.PI + (i / 9) * Math.PI;
-            const vx = Math.cos(a) * (40 + (i % 3) * 20);
-            const vy = -60 - (i % 4) * 14;
-            const tt = v * 0.9;
-            const x = CAL.x + Math.cos(a) * CAL.hl * 0.9 + vx * tt;
-            const y = CAL.y + 6 + vy * tt + 160 * tt * tt;
-            if (y > CAL.y + 10) continue;
-            ctx.fillStyle = rgba('#f0fcff', 0.95 * (1 - v));
-            ctx.strokeStyle = rgba('#3a7a8a', 0.6 * (1 - v));
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.ellipse(x, y, 3.4, 4.8, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-          }
-          ctx.strokeStyle = rgba('#ffffff', 0.7 * (1 - v));
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.ellipse(CAL.x, CAL.y + 8, CAL.hl * (1.1 + v * 0.8), 8 + v * 10, 0, 0, Math.PI * 2);
-          ctx.stroke();
         },
       };
     },
