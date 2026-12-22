@@ -15,7 +15,20 @@
 //   npm run cardloop -- sheet:loops --once [--only a,b]  the loop audit: every moving card's frames either side of its
 //                                              loop point, and a line a card flagging a jump there or a motion that
 //                                              isn't the same a whole loop later (and a Rare's jump at its beat's
-//                                              start or end); it exits 1 if any card jumps
+//                                              start or end), and its pause check (below); it exits 1 if any card
+//                                              jumps, or pauses and isn't on the pause list. All the cards take a few
+//                                              minutes: run it in the background (--timeout 900); --noPauses skips
+//                                              the pause check
+//
+// The pause check (loops never pause, Tron's rule; the animation audit of 2026-12-22): each moving card's live code is
+// stepped at 1/30 s through a loop (after a loop to warm up) and every frame compared with the one before on a copy
+// 280 px wide (a pixel has changed if a channel moves more than 3). A frame with under 0.2 % of its pixels changed is
+// near-still; the card's longest run of them (wrapping round the loop point) is its line's `longest near-still`. A run
+// of 0.3 s or more is a pause. For now it's a warning list: the cards the audit found pausing are in
+// src/art/scene/pauses.ts (PAUSE_ALLOWED) and only warn; a card that pauses and isn't on it fails (`← a pause`), here,
+// in a card's own --once and --next, so no new card ships with a pause. A card on the list that no longer pauses is
+// named, to take off it. (npm run check holds the part it can without measuring: a Rare with no ambient, rareLive's,
+// pauses by design and must be on the list: cardArtProblems.)
 //
 // It starts one Vite (a port in 5600-5700, its own dependency cache in .cache/cardloop/vite) and one headless Chrome
 // (CDP in 9400-9800, never 9444), and they stay up for the session. The page (src/devCardLoop.ts) loads only the art
@@ -27,7 +40,7 @@
 //
 // and prints the safe-band audit, the paint time (each piece), the memory against the budget and the loop check (how
 // much a frame changes across the loop point against mid-loop, and the same moment a loop later; a Rare's beat's start and
-// end, where it leaves the still and comes back). A jump at the loop point or a beat's edge fails --once and --next. <out> is .cache/cardloop/ (git-ignored) or --out. On a
+// end, where it leaves the still and comes back). A jump at the loop point or a beat's edge, or a pause off the pause list, fails --once and --next. <out> is .cache/cardloop/ (git-ignored) or --out. On a
 // save under src/ or public/art/ it reloads the page and writes the next numbered set. Options: --frames N (8 across the
 // loop), --at <seconds> (one live frame at full size: <id>-<n>-at.png), --hero cx,cy,rx,ry[;…] (a Common's hero as
 // ellipses in card units: the values line measures it, src/art/scene/values.ts; else the focus circle's middle), --only (a sheet's panels), --grid (sheet:stills: a 50-unit grid,
@@ -45,6 +58,10 @@ const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 const STATE = join(ROOT, '.cache/cardloop/state.json');
 /** What the page's lines say of a jump (devCardLoop.ts: loopFlags, a Rare's beat's edges). */
 const JUMPED = '← a jump';
+/** And of a pause off the pause list (devCardLoop.ts: pauseLine). */
+const PAUSED = '← a pause';
+/** A line that fails --once and --next. */
+const failed = (t) => t.includes(JUMPED) || t.includes(PAUSED);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** A file's modified time (0 if it went between the listing and the look: an editor's temp file). */
 const mtime = (f) => {
@@ -126,7 +143,7 @@ if (argv.includes('--next')) {
   const text = await r.text();
   console.log(text);
   // (a jump at the loop point or at a Rare's beat's edges fails it, as --once)
-  process.exit(r.ok && !text.includes(JUMPED) ? 0 : 1);
+  process.exit(r.ok && !failed(text) ? 0 : 1);
 }
 
 // ——— the loop ———
@@ -213,7 +230,7 @@ let at = arg('--at') ?? '';
 let span = arg('--span') ?? '';
 /** Each page load's number: its set comes back with it, and a set from a load older than the latest is dropped. */
 let seq = 0;
-const pageUrl = () => `${url}__cardloop?id=${encodeURIComponent(id)}&seq=${++seq}&frames=${frames}${arg('--only') ? `&only=${encodeURIComponent(arg('--only'))}` : ''}${at ? `&at=${encodeURIComponent(at)}` : ''}${span ? `&span=${encodeURIComponent(span)}` : ''}${argv.includes('--grid') ? '&grid' : ''}${arg('--hero') ? `&hero=${encodeURIComponent(arg('--hero'))}` : ''}&noPacks&noArtCache`;
+const pageUrl = () => `${url}__cardloop?id=${encodeURIComponent(id)}&seq=${++seq}&frames=${frames}${arg('--only') ? `&only=${encodeURIComponent(arg('--only'))}` : ''}${at ? `&at=${encodeURIComponent(at)}` : ''}${span ? `&span=${encodeURIComponent(span)}` : ''}${argv.includes('--grid') ? '&grid' : ''}${argv.includes('--noPauses') ? '&noPauses' : ''}${arg('--hero') ? `&hero=${encodeURIComponent(arg('--hero'))}` : ''}&noPacks&noArtCache`;
 /** Files saved since this time are sent fresh on the next load. */
 let scanned = Date.now();
 
@@ -264,8 +281,9 @@ function report(body) {
     return repaint();
   }
   for (const w of waiters.splice(0)) w(lastReport);
-  // (a jump at the loop point or at a Rare's beat's edges fails a --once run: the page's lines flag it)
-  if (once) void shutdown(body.error || lastReport.includes(JUMPED) ? 1 : 0);
+  // (a jump at the loop point or at a Rare's beat's edges, or a pause off the list, fails a --once run: the page's
+  // lines flag it)
+  if (once) void shutdown(body.error || failed(lastReport) ? 1 : 0);
 }
 
 const { createServer } = await import(join(ROOT, 'node_modules/vite/dist/node/index.js'));
@@ -373,7 +391,9 @@ send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 900, deviceSca
 send('Page.navigate', { url: pageUrl() });
 console.log(`Card loop for ${id}: Vite ${url} (cache .cache/cardloop/vite), Chrome CDP ${cdpPort}. Pictures in ${relative(ROOT, outDir) || '.'}/.${once ? '' : ' Save to repaint; npm run cardloop -- --next waits for a save\'s pictures; --stop or Ctrl-C ends it.'}`);
 
-if (once) setTimeout(() => (console.error('No pictures after 120 s: giving up.'), void shutdown(1)), 120_000).unref();
+/** How long --once waits for its pictures (s): --timeout, else 2 minutes (sheet:loops over every card needs more). */
+const giveUp = Number(arg('--timeout', 120));
+if (once) setTimeout(() => (console.error(`No pictures after ${giveUp} s: giving up.`), void shutdown(1)), giveUp * 1000).unref();
 if (!once) {
   // a save under src/ or the textures: reload the page
   vite.watcher.on('all', (_e, file) => {

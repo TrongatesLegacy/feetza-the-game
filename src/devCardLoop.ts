@@ -3,9 +3,15 @@
 // either side of the loop point), and its small sizes (Your Toppings' strip and banner, a phone's and a desktop's
 // full-art row, a chip), posted back to the script as PNGs with the safe-band audit, the paint time and the memory.
 // Nothing else of the game loads: no Phaser, no boot, so a save is new pictures in about a second.
+//
+// The loop checks (one card's run and sheet:loops): the jump across the loop point, the same a loop later, a Rare's
+// beat edges, and the pause check (longestStill: the card's longest run of near-still frames, under PAUSE_SHARE of
+// its pixels changing a 1/30 s frame, PAUSE_S or longer, is a pause; on PAUSE_ALLOWED, src/art/scene/pauses.ts, it
+// only warns, off it it fails, so no new card ships with a pause).
 
 import { CARD_SAFE, cardBandProblem, frameOf } from './art/scene/card';
 import { cardCacheBytes } from './art/scene/cardCache';
+import { PAUSE_ALLOWED } from './art/scene/pauses';
 import { type HeroEllipse, cardValues, valueLines } from './art/scene/values';
 import { cardScene, letCachesGo, paintCardArtNow } from './game/cardArt';
 import { type CardArtMode, cartFrameStats, cartFrames, cartGoLiveLog, cartLoop, cartResting, toppingArt } from './ui/cardArt';
@@ -353,6 +359,56 @@ const PERIOD_FLAG = 12;
  *  by a hair of time between the two frames compared). */
 const midOf = (L: number) => +(L / 2 + 0.0173).toFixed(4);
 
+/** The pause check's thresholds (the animation audit's, 2026-12-22): on the audit's 280 px copy a pixel has changed
+ *  if a channel moves more than PAUSE_PX; a frame is near-still if under PAUSE_SHARE of its pixels changed since the
+ *  one before (nothing visibly moves); a run of near-still frames PAUSE_S long or longer is a pause. */
+const PAUSE_PX = 3;
+const PAUSE_SHARE = 0.002;
+const PAUSE_S = 0.3;
+
+/** The card's longest near-still run (s) and where it starts in the loop: its live code stepped at DT through a loop
+ *  (after a loop to warm up, as a card that's been on screen a while is: particles in the air), each frame against the
+ *  one before; the run wraps round the loop point. */
+function longestStill(el: HTMLElement, L: number): { s: number; at: number } {
+  const n = Math.max(2, Math.round(L / DT));
+  const dt = L / n;
+  // (the warm-up loop, its frames not looked at)
+  cartFrames(el, [L], { dt });
+  let prev = auditPx(cartFrames(el, [L], { from: L, dt })[0]);
+  const still: boolean[] = [];
+  for (let i = 1; i <= n; i++) {
+    const cur = auditPx(cartFrames(el, [L + i * dt], { from: L + (i - 1) * dt, dt })[0]);
+    let moved = 0;
+    for (let j = 0; j < cur.length; j += 4) if (Math.abs(cur[j] - prev[j]) > PAUSE_PX || Math.abs(cur[j + 1] - prev[j + 1]) > PAUSE_PX || Math.abs(cur[j + 2] - prev[j + 2]) > PAUSE_PX) moved++;
+    still.push(moved / (cur.length / 4) < PAUSE_SHARE);
+    prev = cur;
+  }
+  // (round the loop point: the array twice over, a run no longer than the loop)
+  let best = 0;
+  let bestAt = 0;
+  let run = 0;
+  for (let i = 0; i < 2 * n; i++) {
+    run = still[i % n] ? Math.min(n, run + 1) : 0;
+    if (run > best) {
+      best = run;
+      bestAt = (i - run + 1 + n) % n;
+    }
+  }
+  return { s: best * dt, at: bestAt * dt };
+}
+
+/** The pause check's line for a card: its longest near-still run, and what the check makes of it (a pause off the
+ *  list fails, `← a pause`; on it, a warning; on it and no longer pausing, a note to take it off). */
+function pauseLine(cid: string, r: { s: number; at: number }): { line: string; fails: boolean } {
+  const paused = r.s >= PAUSE_S - 1e-6;
+  const listed = cid in PAUSE_ALLOWED;
+  const what = `longest near-still ${r.s.toFixed(2)} s${r.s > 0 ? ` from ${r.at.toFixed(2)} s` : ''}`;
+  if (paused && !listed) return { line: `${what}  ← a pause (${PAUSE_S} s or more; not on src/art/scene/pauses.ts's list)`, fails: true };
+  if (paused) return { line: `${what}  (a pause: on the pause list for now, ${PAUSE_ALLOWED[cid]} s in the audit)`, fails: false };
+  if (listed) return { line: `${what}  (no longer pauses: take ${cid} off src/art/scene/pauses.ts's list)`, fails: false };
+  return { line: what, fails: false };
+}
+
 /** Where a card's beat leaves the rest and comes back to it (CardHooks.resting), to a fifth of a millisecond: each edge's moment
  *  is the first frame on its far side, lo the last on its near side, a fifth of a millisecond before. */
 function beatEdges(resting: ((t: number) => boolean) | undefined, L: number): { kind: 'start' | 'end'; lo: number; t: number }[] {
@@ -388,6 +444,10 @@ async function loopsSheet(only?: string[]): Promise<{ sheet: HTMLCanvasElement; 
   const cols = few ? 1 : 2;
   const cells: { cid: string; a: HTMLCanvasElement; b: HTMLCanvasElement; map: HTMLCanvasElement; bad: boolean }[] = [];
   const lines: string[] = [];
+  /** The pause check's tally: off the list (fails), on it (warns), on it and no longer pausing. */
+  const pauses: string[] = [];
+  const warned: string[] = [];
+  const stale: string[] = [];
   for (const cid of ids) {
     const painted = await paintCardArtNow(cid);
     if (!painted) continue;
@@ -424,11 +484,23 @@ async function loopsSheet(only?: string[]): Promise<{ sheet: HTMLCanvasElement; 
           cells.push({ cid: `${cid} beat ${e.kind}`, a, b, map, bad: true });
         }
       }
+      // and it never pauses (--noPauses: skip it, for a quick look at the joins only)
+      if (!q.has('noPauses')) {
+        const p = pauseLine(cid, longestStill(art, L));
+        lines.push(`${''.padEnd(16)} ${p.line}`);
+        if (p.fails) pauses.push(cid);
+        else if (p.line.includes('(a pause')) warned.push(cid);
+        else if (p.line.includes('no longer pauses')) stale.push(cid);
+      }
     } else lines.push(`${cid.padEnd(16)} no loop`);
     box.remove();
     painted.art.thin();
     letCachesGo(cid);
   }
+  if (!q.has('noPauses'))
+    lines.push(
+      `pauses: ${pauses.length} off the list${pauses.length ? ` (${pauses.join(', ')})  ← a pause` : ''}; ${warned.length} on the list still pausing (warnings)${stale.length ? `; ${stale.length} on the list no longer pausing, to take off: ${stale.join(', ')}` : ''}`,
+    );
   const fh = Math.round(fw * 0.62);
   const cellW = fw * 3 + pad * 4;
   const cellH = fh + 24;
@@ -525,6 +597,8 @@ async function run(): Promise<Record<string, unknown>> {
       const n = jumpAt(a, b);
       return `its beat's ${e.kind} at ${e.t.toFixed(3)} s: jump ${n} px${n > JUMP_FLAG ? `  ← a jump at the beat's ${e.kind}` : ''}`;
     });
+    // the pause check (a pause off the list fails --once and --next, as a jump does)
+    beatLines.push(pauseLine(id, longestStill(big, L)).line);
     // --at: one moment of it at full size (its frame alone)
     const atT = Number(q.get('at'));
     if (q.get('at') && atT >= 0) at1 = cartFrames(big, [atT], { from: 0, dt: DT })[0];

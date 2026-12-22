@@ -16,6 +16,7 @@
 import { UPGRADES } from '../content/toppingData';
 import { type CardPiece, type CardSceneSpec, bakeCardPiece, cardBandProblem, cardDropped, frameOf, paintCardShade, planCard } from '../art/scene/card';
 import { asCard, cardCacheBytes, releaseIdle } from '../art/scene/cardCache';
+import { PAUSE_ALLOWED } from '../art/scene/pauses';
 import { holdTextures, loadTextures } from '../art/scene/texture';
 import { makeCanvas } from '../art/util';
 import { cachedArt, readArt, writeArt } from './artCache';
@@ -112,7 +113,7 @@ export function cardArtAudit(): { missing: string[]; orphans: string[]; band: { 
 }
 
 /** The audit's problems (npm run check fails on these): a card scene for a topping that doesn't exist, a scene whose
- *  focus is outside its frame, or a live scene with nothing to move. */
+ *  focus is outside its frame, a live scene with nothing to move, or a Rare that pauses and isn't on PAUSE_ALLOWED. */
 export function cardArtProblems(): string[] {
   const out = cardArtAudit().orphans.map((id) => `card art for ${id}, which is no topping`);
   for (const id of Object.keys(scenes)) {
@@ -122,6 +123,8 @@ export function cardArtProblems(): string[] {
     if (spec.motion !== 'still' && !live) out.push(`card ${id}: ${spec.motion} motion but no live code`);
     if (spec.motion === 'still' && live) out.push(`card ${id}: a still with live code`);
     if (spec.motion === 'tilt' && spec.frame !== 'full') out.push(`card ${id}: tilt is for full-art (Legendary) cards`);
+    // (a Rare with no ambient is frozen between its beats: only the ones the animation audit listed, until each gets one)
+    if (live && (live as { rarePauses?: boolean }).rarePauses && !(id in PAUSE_ALLOWED)) out.push(`card ${id}: a Rare with no ambient pauses between its beats (rareLive's ambient: src/art/scene/rare.ts)`);
 
   }
   return out;
