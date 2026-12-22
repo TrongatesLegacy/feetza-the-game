@@ -1,22 +1,20 @@
 // Overtime's card (Epic: a window, always moving): the buzzer-beater (the Epic gate, OT1). Under the basket in a
 // packed arena, looking up: the glass backboard over us, the shot clock on top of it, the orange rim and its net
-// hanging down at us; behind, the dark of the stands with the floodlights blooming in it, a row of feet courtside
-// behind the LED boards, and the maple floor and the painted key shining under the lights.
+// hanging down at us; behind, the dark of the stands with the floodlights blooming in it, the LED boards along the
+// baseline, and the maple floor and the painted key shining under the lights. No foot: the shot is the story.
 // A pizza comes flying in from behind us, spinning, high over the court, as the shot
 // clock runs down; it drops through the rim and swishes the net as the clock hits 0.0: the clock flashes red, the
-// backboard's edge lights up red, and the crowd leaps, camera flashes popping in the stands; the pizza bounces on the
-// floor and skids away out of the picture, spinning.
+// backboard's edge lights up red, confetti comes down out of the roof and camera flashes pop in the stands; the pizza
+// bounces on the floor and skids away out of the picture, spinning.
 //
 // Far to near: the stands (dark, floodlights' bloom), the floor (pixel by pixel: maple boards, the painted key and its
 // lines, the lights' reflections), the LED boards' frame, the backboard and its struts: painted once. Live: the LED
-// boards' scroll, the crowd, the clock, the backboard's lights, the net, the rim's near half, the pizza, the flashes.
+// boards' scroll, the confetti, the clock, the backboard's lights, the net, the rim's near half, the pizza, the flashes.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
-import { loopRate, loopTurns, stillMatched } from '../../art/scene/cardLive';
 import { type R, glowFast, groundShadow, lightPool, solid, within } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
-import { pose, vnoise } from '../../art/style/kit';
+import { vnoise } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 import { reliefTopSteps } from './cardBits';
@@ -27,7 +25,6 @@ const W = 560;
 const H = 300;
 const LOOP = 6;
 const TAU = Math.PI * 2;
-const w = (rate: number) => loopRate(LOOP, rate);
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (x: number) => x * x * (3 - 2 * x);
@@ -53,22 +50,9 @@ const CLOCK = { x: 202, y: 36, w: 156, h: 48 };
 const RIM = { x: 280, y: 162, rx: 64, ry: 13 };
 const NET = { h: 62, rb: 32 };
 
-/** The crowd courtside: who, where (screen x), how big; when each leaps. */
-const CROWD = [
-  { id: 'bob', x: 30, w: 42, dy: 6 },
-  { id: 'tina', x: 86, w: 32, dy: 0 },
-  { id: 'sneaker', x: 134, w: 38, dy: 3 },
-  { id: 'clara', x: 190, w: 30, dy: -2 },
-  { id: 'dad', x: 404, w: 38, dy: 4 },
-  { id: 'flipflop', x: 452, w: 30, dy: -2 },
-  { id: 'baby', x: 494, w: 34, dy: 1 },
-  { id: 'tony', x: 540, w: 42, dy: 6 },
-];
-const CROWD_Y = LED.y0 + 4;
-
 // ——— the beat ———
 // 0.15–2.4 the pizza's flight (the clock running down from 2.4); 2.4 it drops through the rim, swishes the net and the
-// clock hits 0.0 (red, the board lights up); 2.5–4 the crowd leaps, flashes pop; the pizza bounces and skids out.
+// clock hits 0.0 (red, the board lights up); 2.6–5.6 confetti comes down, flashes pop; the pizza bounces and skids out.
 
 const SHOT = 2.4;
 const SWISH = SHOT + 0.18;
@@ -317,31 +301,128 @@ function digits(ctx: Ctx, s: string, col: string): void {
   }
 }
 
+/** Courtside behind the boards, where the bench is: a rack of match balls on the left, the team's water cooler and
+ *  its towels on the right. Lit from the roof, the stands' dark behind. */
+function courtside(ctx: Ctx): void {
+  const ink = '#140c12';
+  const ball = (x: number, y: number, rr: number) => {
+    const g = ctx.createRadialGradient(x - rr * 0.35, y - rr * 0.45, rr * 0.1, x, y, rr);
+    g.addColorStop(0, '#ffb070');
+    g.addColorStop(0.45, '#e2681e');
+    g.addColorStop(1, '#6a2408');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, rr, 0, TAU);
+    ctx.fill();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, rr, 0, TAU);
+    ctx.clip();
+    ctx.strokeStyle = rgba(ink, 0.85);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x - rr, y + rr * 0.05);
+    ctx.quadraticCurveTo(x, y + rr * 0.25, x + rr, y + rr * 0.05);
+    ctx.moveTo(x + rr * 0.05, y - rr);
+    ctx.quadraticCurveTo(x - rr * 0.15, y, x + rr * 0.05, y + rr);
+    ctx.moveTo(x - rr * 0.7, y - rr * 0.8);
+    ctx.quadraticCurveTo(x - rr * 0.2, y, x - rr * 0.7, y + rr * 0.8);
+    ctx.moveTo(x + rr * 0.8, y - rr * 0.7);
+    ctx.quadraticCurveTo(x + rr * 0.35, y, x + rr * 0.8, y + rr * 0.7);
+    ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(x, y, rr, 0, TAU);
+    ctx.stroke();
+    // (the floods' highlight)
+    ctx.fillStyle = rgba('#fff4e0', 0.5);
+    ctx.beginPath();
+    ctx.ellipse(x - rr * 0.38, y - rr * 0.52, rr * 0.28, rr * 0.16, -0.5, 0, TAU);
+    ctx.fill();
+  };
+  // the ball rack: a chrome frame, two rows of balls
+  const RX = 40;
+  const RW = 120;
+  const metal = (x: number, y: number, w: number, h: number) => {
+    const g = ctx.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0, '#e8ecf4');
+    g.addColorStop(0.5, '#7a7e8e');
+    g.addColorStop(1, '#3a3c48');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, w, h);
+  };
+  lightPool(ctx, RX + RW / 2, LED.y0 - 2, 90, 14, '#000000', 0.4, 'source-over');
+  metal(RX, 150, 3, LED.y0 - 150);
+  metal(RX + RW - 3, 150, 3, LED.y0 - 150);
+  for (let i = 0; i < 5; i++) ball(RX + 14 + i * 23, 184, 11);
+  metal(RX - 2, 194, RW + 4, 3);
+  for (let i = 0; i < 5; i++) ball(RX + 14 + i * 23 + (i % 2) * 1.5, 161, 11);
+  metal(RX - 2, 171, RW + 4, 3);
+  metal(RX - 3, 148, RW + 6, 3);
+  // the water cooler on the right: an orange drum, its lid and tap, towels
+  const CX = 440;
+  lightPool(ctx, CX, LED.y0 - 2, 70, 12, '#000000', 0.4, 'source-over');
+  const g = ctx.createLinearGradient(CX - 26, 0, CX + 26, 0);
+  g.addColorStop(0, '#ffb060');
+  g.addColorStop(0.35, '#f07a1a');
+  g.addColorStop(1, '#7a3008');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.roundRect(CX - 26, 140, 52, LED.y0 - 138, 6);
+  ctx.fill();
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.fillStyle = rgba('#5a2008', 0.6);
+  ctx.fillRect(CX - 26, 160, 52, 2);
+  ctx.fillRect(CX - 26, 184, 52, 2);
+  const lid = ctx.createLinearGradient(CX - 28, 0, CX + 28, 0);
+  lid.addColorStop(0, '#d8dce6');
+  lid.addColorStop(1, '#6a6e7e');
+  ctx.fillStyle = lid;
+  ctx.beginPath();
+  ctx.roundRect(CX - 28, 132, 56, 10, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#e8ecf4';
+  ctx.fillRect(CX - 6, 170, 12, 6);
+  ctx.strokeRect(CX - 6, 170, 12, 6);
+  // the towels, folded in a stack on its other side
+  for (let i = 0; i < 4; i++) {
+    const y = LED.y0 - 9 - i * 9;
+    const x = CX + 34 + (i % 2) * 2;
+    const tg = ctx.createLinearGradient(0, y, 0, y + 9);
+    tg.addColorStop(0, '#ffffff');
+    tg.addColorStop(1, '#b8bccc');
+    ctx.fillStyle = tg;
+    ctx.beginPath();
+    ctx.roundRect(x, y, 34, 9, 4);
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = rgba('#3a5ac8', 0.7);
+    ctx.fillRect(x + 4, y + 3.5, 26, 1.6);
+  }
+}
+
 function world(ctx: Ctx, r: R): void {
   stands(ctx, r);
   floor(ctx);
+  courtside(ctx);
   ledFrame(ctx);
 }
 
 // ——— the parts ———
 
-/** The floodlights on the crowd: from above, white; the shade the stands' dark violet; the LED boards' glow below. */
-const ARENA: FootLight = {
-  key: { from: [-0.4, -0.9], lit: '#fff8ee', shade: '#3a3450' },
-  wash: '#e8e4ee',
-  bounce: { col: '#6a8aff', a: 0.25, h: 0.3 },
-  rims: [{ from: [0.5, -0.85], col: '#fff0d8', a: 0.7, w: 1.6 }],
-};
-
-
 interface Parts {
-  crowd: LitFoot[];
-  cols: HTMLCanvasElement[];
   top: HTMLCanvasElement;
   led: HTMLCanvasElement;
   board: HTMLCanvasElement;
 }
-/** The backboard's sprite (it's nearer than the crowd, so drawn over their legs). */
+/** The backboard's sprite. */
 const BB = { x: 120, y: 0, w: 320, h: 172 };
 
 /** The LED boards' strip: FEETZA and stars, twice its width so it scrolls round. */
@@ -374,15 +455,6 @@ function ledStrip(): HTMLCanvasElement {
 const partsC = C.slot<Parts>();
 function* partsSteps(): Generator<void, Parts> {
   if (partsC.v) return partsC.v;
-  const crowd: LitFoot[] = [];
-  const cols: HTMLCanvasElement[] = [];
-  for (const f of CROWD) {
-    const lf = legTop(yield* litFootSteps(f.id, pose({ curl: 0.1, wiggle: [0.2, -0.1, 0.15, -0.1, 0.2] }), f.w, { leg: 50, light: ARENA, res: 1.2 }));
-    crowd.push(lf);
-    yield;
-    cols.push(roundLeg(legColumn(lf, { col: '#06070e', a: 0.6 }, 64)));
-    yield;
-  }
   const relief = yield* reliefTopSteps('pepperoni');
   // (a small copy: it's never more than 130 wide)
   const [top, tx] = makeCanvas(150, 150);
@@ -393,22 +465,7 @@ function* partsSteps(): Generator<void, Parts> {
   const [board, bx] = makeCanvas(BB.w, BB.h);
   bx.translate(-BB.x, -BB.y);
   backboard(bx);
-  return (partsC.v = { crowd, cols, top, led, board });
-}
-/** The legs rounded: the floodlight's edge down their left, the LED glow's blue-violet on their right. */
-function roundLeg(c: HTMLCanvasElement): HTMLCanvasElement {
-  const x = c.getContext('2d')!;
-  const g = x.createLinearGradient(c.width * 0.3, 0, c.width * 0.7, 0);
-  g.addColorStop(0, rgba('#fff0d8', 0.35));
-  g.addColorStop(0.15, rgba('#fff0d8', 0.1));
-  g.addColorStop(0.45, rgba('#000000', 0));
-  g.addColorStop(0.8, rgba('#0a0a20', 0.35));
-  g.addColorStop(1, rgba('#6a6aff', 0.3));
-  x.globalCompositeOperation = 'source-atop';
-  x.fillStyle = g;
-  x.fillRect(0, 0, c.width, c.height);
-  x.globalCompositeOperation = 'source-over';
-  return c;
+  return (partsC.v = { top, led, board });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -438,29 +495,34 @@ function ledBoards(ctx: Ctx, P: Parts, t: number): void {
   sh.addColorStop(1, rgba('#1a0408', 0));
   ctx.fillStyle = sh;
   ctx.fillRect(RIM.x - 90, LED.y0, 180, LED.y1 - LED.y0);
-  // their glow up the crowd's shins and down on the floor
+  // their glow down on the floor
   glowFast(ctx, W / 2, LED.y1 + 4, 200, '#ff4a3a', 0.12);
 }
 
-/** The crowd behind the boards: on their toes as the clock runs down, leaping at the buzzer, each on its own beat. */
-function crowd(ctx: Ctx, P: Parts, t: number): void {
-  for (const [i, f] of CROWD.entries()) {
-    const ph = hash(i * 3.3);
-    // nerves: a bounce while the pizza's in the air
-    const nerve = t < SWISH ? Math.abs(Math.sin((t * w(2.5) + ph) * Math.PI)) * 0.12 * sat(t / 0.5) : 0;
-    // the leap: two, the first big
-    const d = t - SHOT - ph * 0.4;
-    const l1 = bump(d, 0, 0.7);
-    const l2 = bump(d, 0.8, 1.3) * 0.7;
-    // (then dancing on, smaller and smaller, till the loop comes round)
-    const l3 = d > 1.4 ? Math.abs(Math.sin((d - 1.4) * Math.PI * 2.2)) * 0.35 * sat(1 - (d - 1.4) / 1.8) : 0;
-    const land = bump(d, 0.66, 0.8) + bump(d, 1.26, 1.4) * 0.6;
-    const lift = (nerve + l1 * 3 + l2 * 2 + l3) * 220;
-    // (a sway a second, whole at the loop; at the still's moment where it was at loopRate's rad/s read as turns)
-    const sway = stillMatched(t, loopTurns(LOOP, 1), w(1), STILL_T);
-    const stance = { tilt: Math.sin((sway + ph) * TAU) * 0.04 + (l1 + l2 + l3) * (ph - 0.5) * 0.3, sx: 1 + land * 0.1, sy: 1 - land * 0.12 + (l1 + l2) * 0.06, lift };
-    drawLegColumn(ctx, P.crowd[i], P.cols[i], stance, f.x, CROWD_Y + f.dy, f.w, CROWD_Y + 50);
-    drawLitFoot(ctx, P.crowd[i], stance, f.x, CROWD_Y + f.dy, f.w);
+/** Confetti let go from the roof at the buzzer: paper squares fluttering down through the floodlights' bloom (behind the
+ *  backboard, over the stands), each turning over as it falls, all faded before the loop comes round. */
+const CONFETTI_COLS = ['#ff4a3a', '#ffd040', '#fff4e8', '#4a8aff', '#ff8a2a'];
+function confetti(ctx: Ctx, t: number): void {
+  for (let i = 0; i < 150; i++) {
+    const t0 = SHOT + 0.05 + hash(i * 2.7) ** 2 * 0.9;
+    const d = t - t0;
+    if (d <= 0) continue;
+    const near = hash(i * 9.1);
+    const sz = 3.6 + near * 4.4;
+    const y = -8 + hash(i * 4.3) * 30 + d * (44 + near * 40);
+    const x = hash(i * 6.9) * W + Math.sin(d * (2 + near * 2) + i) * (6 + near * 8);
+    const a = sat(d / 0.15) * sat((LOOP - 0.35 - t) / 0.7) * sat((LED.y0 - y) / 16) * (0.75 + near * 0.25);
+    if (a <= 0) continue;
+    const turn = Math.cos(d * (5 + hash(i) * 6) + i);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(i + d * (hash(i * 3.1) - 0.5) * 3);
+    const col = CONFETTI_COLS[i % CONFETTI_COLS.length];
+    // (the face catching the floods brighter than the back)
+    ctx.fillStyle = rgba(turn > 0 ? mix(col, '#ffffff', 0.25) : mix(col, '#20142a', 0.35), a);
+    const hh = Math.max(0.6, sz * 1.2 * Math.abs(turn));
+    ctx.fillRect(-sz / 2, -hh / 2, sz, hh);
+    ctx.restore();
   }
 }
 
@@ -471,7 +533,7 @@ function flashes(ctx: Ctx, t: number): void {
     const a = bump(t, t0, t0 + 0.14);
     if (a <= 0) continue;
     const x = 20 + hash(i * 5.1) * (W - 40);
-    const y = 60 + hash(i * 7.7) * 100;
+    const y = 50 + hash(i * 7.7) * 84;
     glowFast(ctx, x, y, 22, '#ffffff', 0.8 * a);
     glowFast(ctx, x, y, 6, '#ffffff', a);
   }
@@ -621,7 +683,7 @@ function rim(ctx: Ctx, front: boolean): void {
 
 function scene(ctx: Ctx, P: Parts, t: number): void {
   flashes(ctx, t);
-  crowd(ctx, P, t);
+  confetti(ctx, t);
   ledBoards(ctx, P, t);
   ctx.drawImage(P.board, BB.x, BB.y);
   clock(ctx, t);
