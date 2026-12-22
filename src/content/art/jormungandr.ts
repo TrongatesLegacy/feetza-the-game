@@ -10,8 +10,9 @@
 // tip of the snout, big lip scales along the jaws, the jaw line running back to its hinge behind the eye, the lower jaw
 // narrower than the skull. Its axis runs straight back into the neck (SOCKET): the neck carries on out of the back of
 // the skull, a little narrower than the jowls. Shut, the mouth is one lip line, the upper teeth hanging over the lower
-// lip and the lower ones standing in front of the upper; open, we see into it: the ridged roof, the far rows of teeth
-// and gum in shadow, the tongue lying in the floor of the mouth, the dark throat, the corner of the mouth stretched. His own marks: a great
+// lip and the lower ones standing in front of the upper; open, we see into it: the ridged roof and the floor of the
+// mouth running off into the dark of the throat (only the near jaw's gum and teeth show: the far side of a mouth seen
+// from the side is hidden inside it), the tongue lying in the floor, the corner of the mouth stretched. His own marks: a great
 // lower tusk that closes up outside his lip; the cracks Thor's hammer split across his brow; the old tear where the
 // god's hook ripped out of the corner of his mouth, healed in a pale seam.
 //
@@ -1087,8 +1088,9 @@ export function paintLowerJaw(): HTMLCanvasElement {
   g.strokeStyle = rgbaOf('#c4b6ff', 0.55);
   g.stroke();
   g.restore();
-  // inside the lip (under the upper lip while the mouth is shut, showing as the jaw drops): the floor of the mouth back
-  // to the far half of the jaw, its gum and teeth, the tongue lying in it, the near gum (the near teeth: paintLowerTeeth)
+  // inside the lip (under the upper lip while the mouth is shut, showing as the jaw drops): the floor of the mouth,
+  // running off into the dark towards the far half of the jaw, the tongue lying in it, the near gum (the near teeth:
+  // paintLowerTeeth)
   mouthFloor(g);
   jawCache = c;
   return c;
@@ -1101,15 +1103,20 @@ function farLip(x: number): Pt {
   return [x + FAR_OFF[0] * k, lowLipY(x) + FAR_OFF[1] * k];
 }
 
-/** Paint something in shadow across the mouth: drawn on its own, then laid down darkened. */
-function dimmed(g: Ctx, k: number, draw: (c: Ctx) => void): void {
-  const [c, x] = makeCanvas(g.canvas.width, g.canvas.height);
-  x.setTransform(g.getTransform());
-  draw(x);
+/** The far edge of the roof or floor of the mouth melting into the dark inside it (drawn inside their clip): a soft
+ * dark band along the edge, so the far side of the mouth is hidden in shadow, never a second lip. */
+function inDark(g: Ctx, edge: Pt[]): void {
   g.save();
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.filter = `brightness(${k}) saturate(0.85)`;
-  g.drawImage(c, 0, 0);
+  g.filter = 'blur(16px)';
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  for (const [w, a] of [[84, 0.4], [36, 0.7]] as const) {
+    g.beginPath();
+    edge.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.strokeStyle = `rgba(4,0,2,${a})`;
+    g.lineWidth = w;
+    g.stroke();
+  }
   g.restore();
 }
 
@@ -1142,16 +1149,9 @@ function mouthFloor(g: Ctx): void {
     g.lineWidth = 3;
     g.stroke();
   }
+  // its far side runs off into the dark inside the mouth (no far gum or teeth: a side-on mouth shows only its near side)
+  inDark(g, far);
   g.restore();
-  // the far gum and its teeth, smaller and in shadow across the mouth
-  dimmed(g, 0.78, (x) => {
-    gum(x, far, 9, 1, LOWER_TEETH.map(([tx]) => farLip(tx)[0]));
-    for (const [tx, len, tw, bend] of LOWER_TEETH) {
-      const [fx, fy] = farLip(tx);
-      const k = (1 - ((tx - 100) / 440) * 0.4) * 0.85;
-      tooth(x, fx, fy + 3, len * k, tw * k, -1, bend, 700 + tx);
-    }
-  });
   // the tongue lying along the floor, its fork forward between the jaws
   const mid = (x: number): Pt => {
     const [fx, fy] = farLip(x);
@@ -1237,10 +1237,10 @@ export function paintLowerTeeth(): HTMLCanvasElement {
 
 /** A frame of the maw (skull coordinates): the inside of the mouth as the jaw drops by o, filling the gape between
  * the upper lip and the dropped lower lip. Seen a little from the front, as the head aims at us: the roof of the mouth
- * running from the near upper lip across to the far one, ridged, a row of small palate teeth down it; the far upper
- * gum and teeth hanging from its far edge, in shadow; the dark throat at the back; the near upper gum along the lip;
- * the skin at the corner of the mouth stretched back to the hinge; strings of spit. (The floor of the mouth, the
- * tongue and the far lower teeth ride on the lower jaw: paintLowerJaw.) */
+ * running from the near upper lip back into the mouth, ridged, its far side lost in the dark (a side-on mouth shows
+ * only its near gum and teeth, never a far row); the dark throat at the back; the near upper gum along the lip; the
+ * skin at the corner of the mouth stretched back to the hinge; strings of spit. (The floor of the mouth and the tongue
+ * ride on the lower jaw: paintLowerJaw.) */
 export function paintMaw(g: Ctx, o: number): void {
   if (o <= 0.01) return;
   const xc = MOUTH_C[0];
@@ -1330,12 +1330,6 @@ export function paintMaw(g: Ctx, o: number): void {
     g.lineWidth = 1.6;
     g.stroke();
   }
-  // the palate's teeth: a row of small hooked teeth down the middle of the roof
-  for (let i = 0; i < 9; i++) {
-    const x = 150 + i * 40;
-    const [px, py] = mid(x, palF(x) * 0.5);
-    tooth(g, px, py - 2, 14 - i * 0.7, 7 - i * 0.3, 1, -0.5, 820 + i);
-  }
   // its wet sheen at the front
   g.beginPath();
   linePts(110, 330, 12, gapeY).forEach(([x], i) => {
@@ -1347,39 +1341,9 @@ export function paintMaw(g: Ctx, o: number): void {
   g.lineWidth = 3;
   g.lineCap = 'round';
   g.stroke();
+  // its far side runs off into the dark inside the mouth (no far gum or teeth: only the near side shows)
+  inDark(g, roofFar);
   g.restore();
-  // the far upper gum along the roof's far edge, its teeth hanging into the mouth, in shadow
-  dimmed(g, 0.72, (x) => {
-    gum(x, roofFar, 8, 1, UPPER_TEETH.map(([ux]) => farUp(ux)[0]));
-    for (const [ux, len, tw, bend, broken] of UPPER_TEETH) {
-      const [fx, fy] = farUp(ux);
-      const k = (1 - ((ux - 100) / 440) * 0.4) * 0.7;
-      tooth(x, fx, fy + 4, len * k, tw * k, 1, bend, 760 + ux, broken);
-    }
-  });
-  // the far lips round the front: a roll of wet gum along the front of the mouth, lit on its crest
-  {
-    const front = (c: Ctx) => {
-      c.beginPath();
-      c.moveTo(cx0, cy0);
-      c.quadraticCurveTo(bowF[0], bowF[1], ux0, uy0);
-    };
-    g.save();
-    g.lineCap = 'round';
-    front(g);
-    g.strokeStyle = '#5a1828';
-    g.lineWidth = 22;
-    g.stroke();
-    front(g);
-    g.strokeStyle = 'rgba(200,96,116,0.8)';
-    g.lineWidth = 9;
-    g.stroke();
-    front(g);
-    g.strokeStyle = 'rgba(255,220,228,0.5)';
-    g.lineWidth = 2;
-    g.stroke();
-    g.restore();
-  }
   // the near upper gum: a roll of wet flesh just inside the lip, where the near teeth hang from (they're on the skull)
   gum(g, linePts(88, xc - 4, 44, gapeY, -3), 11, 1, UPPER_TEETH.map(([x]) => x));
   // the corner of the mouth: skin stretched back from the lips to the hinge, creased with the stretch
@@ -1923,26 +1887,46 @@ export function drawNeckAlong(g: Ctx, P: number[], k: number, kHead: number, kFa
     const [x1, y1] = pts[j + 1];
     return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, Math.atan2(-(x1 - x0), y1 - y0)];
   };
-  const N = 30;
+  const N = 120;
   const seg = L / N;
+  const kxAt = (d: number) => kHead + (kFar - kHead) * Math.min(1, Math.max(0, d) / L / 0.6);
+  /** The edges of the neck's band across the curve at d (its left and right reach, the ridge included). */
+  const edges = (d: number): [Pt, Pt] => {
+    const [x, y, r] = along(d);
+    const kx = kxAt(d);
+    const c = Math.cos(r);
+    const sn = Math.sin(r);
+    return [
+      [x - c * NECK.cx * kx, y - sn * NECK.cx * kx],
+      [x + c * (NECK.w - NECK.cx) * kx, y + sn * (NECK.w - NECK.cx) * kx],
+    ];
+  };
   for (let i = 0; i < N; i++) {
     const d0 = i * seg;
-    const [, , r0] = along(d0);
-    const [, , r1] = along(d0 + seg);
-    let dr = Math.abs(r1 - r0);
-    if (dr > Math.PI) dr = Math.PI * 2 - dr;
-    const kx = kHead + (kFar - kHead) * Math.min(1, d0 / L / 0.6);
-    const extra = dr * NECK.r * kx + 2;
-    const start = i === 0 ? -90 * k : d0 - extra / 2;
-    const [x, y, r] = along(start);
-    const len = d0 + seg + extra / 2 - start;
+    const start = i === 0 ? -90 * k : d0 - 0.75;
+    const end = d0 + seg + 0.75;
+    const [x, y, r] = along((start + end) / 2);
+    const kx = kxAt(d0);
+    // each slice is clipped to the band between the curve's normals at its two ends, so round a bend they meet edge
+    // to edge in one continuous outline (laid as overlapping rectangles, their corners stuck out in steps on the outside
+    // of the bend, the plates and the belly ending in a jagged edge at the back of the skull)
+    const [a0, b0] = edges(start);
+    const [a1, b1] = edges(end);
     g.save();
+    g.beginPath();
+    g.moveTo(a0[0], a0[1]);
+    g.lineTo(b0[0], b0[1]);
+    g.lineTo(b1[0], b1[1]);
+    g.lineTo(a1[0], a1[1]);
+    g.closePath();
+    g.clip();
     g.translate(x, y);
     g.rotate(r);
     g.scale(kx, k);
-    g.translate(-NECK.cx, -start / k);
+    const mid = (start + end) / 2 / k;
+    g.translate(-NECK.cx, -mid);
     g.fillStyle = pat;
-    g.fillRect(0, start / k, NECK.w, len / k);
+    g.fillRect(0, mid - (end - start) / k, NECK.w, (2 * (end - start)) / k);
     g.restore();
   }
 }
