@@ -9,20 +9,27 @@
 // feather take it from the left, and the foot and the feather throw their shadows right across the board. The green
 // behind is soft and out of focus, darker than the foot.
 //
-// Bob's sole is painted the way Siesta's was: one height field (the heel's and the ball's pads, the arch hollowed, five
-// toe pads with the big toe the biggest on the inside), the toes curled over so the tips of their tops show.
+// Bob's sole is painted the way Siesta's was: one height field (the heel's and the ball's pads, the arch hollowed). His
+// toes are the game's own (Rare fix run G, Tron: "the toes look weird i thought we had figured out toes on the other
+// feet in game"): the roster's Barefoot Bob through litFoot, cut down to his row of toes and stood tips up on his sole,
+// so their shapes, nails, spacing and shading are his toes in play; their curl in the beat is the roster's curl.
 //
 // Far to near: the green, the trees and a cottage (soft, per pixel); the stocks (per pixel: oak planks, the holes, the
-// posts, the iron hasp and padlock; the foot's and the feather's shadows on them); Bob's sole (a sprite, and a
-// tighter-curled one live only); the feather (a sprite); the stars (a sprite). The beat: the feather strokes along
-// the arch, the toes curl tighter with a shiver, the stars spin up round them and settle.
+// posts, the iron hasp and padlock; the foot's and the feather's shadows on them); Bob's sole (a sprite); his toes (a
+// sprite at rest and three more, each curled tighter, live only); the feather (a sprite); the stars (the still's
+// sprite; live, drawn each frame). It never sits still: the stars drift round their ring and the feather lifts in the
+// breeze all loop long. The beat on top: the feather strokes along the arch, the toes curl tighter with a shiver, the
+// stars spin up round them and settle.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowFast } from '../../art/scene/kit';
 import { type Pt, type RGB, catmull, fbm, hash, hex, lengths, lerp3, nearest, pixels, put, sat, smooth, vnoise } from '../../art/scene/pixels';
-import { RARE_BUDGET, bump, rareLive } from '../../art/scene/rare';
-import { type Ctx, rgba } from '../../art/util';
+import { RARE_BUDGET, bump } from '../../art/scene/rare';
+import { type FootLight, type LitFoot, litFoot, terminatorOn } from '../../art/scene/litFoot';
+import { type StyleToe, poseToes, restToes } from '../../art/style/anatomy';
+import { pose, pxPerUnit } from '../../art/style/kit';
+import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
 const W = 560;
@@ -64,11 +71,11 @@ const LAWN = 160;
 // ——— Bob's sole (Siesta's method) ———
 
 /** His outline in his own frame (u from the heel's back along the sole to the ball, v across it, + towards his big
- *  toe), the toes left off (they're their own forms). */
+ *  toe), the toes left off (they're the roster's, over it): the ball runs up under them and out to their width. */
 const SOLE_OUT: Pt[] = (() => {
   const k: Pt[] = [
-    [0, 0], [3, -14], [14, -21], [32, -22], [54, -22], [74, -26], [90, -29], [100, -26], [105, -13], [107, 2],
-    [106, 15], [102, 26], [94, 32], [82, 32], [68, 23], [52, 16], [36, 16], [20, 18], [7, 14],
+    [0, 0], [3, -14], [14, -21], [32, -22], [54, -22], [74, -26], [90, -29], [104, -28], [111, -16], [113, 2],
+    [112, 20], [108, 33], [98, 37], [84, 33], [68, 23], [52, 16], [36, 16], [20, 18], [7, 14],
   ];
   return catmull([...k, k[0]], 6);
 })();
@@ -125,7 +132,7 @@ function polyD(pts: Pt[], x: number, y: number): number {
 function soleH(u: number, v: number, T: [number, number, number, number][]): [number, number] {
   let best = 0;
   let part = 0;
-  if (u > -4 && u < 112 && v > -34 && v < 36) {
+  if (u > -4 && u < 118 && v > -34 && v < 42) {
     const d = -polyD(SOLE_OUT, u, v);
     if (d > 0) {
       const g = (cu: number, cv: number, r: number, a: number): number => a * Math.exp(-((u - cu) ** 2 + (v - cv) ** 2) / (r * r));
@@ -158,10 +165,10 @@ const NAILC = hx('#fadcd0');
  *  sunward edge and a cool one on his far edge, an ink line round him and round each toe. */
 function solePx(c: number): (x: number, y: number, o: Float32Array) => void {
   const T = toes(c);
-  const H0 = (x: number, y: number): number => soleH(...toFoot(x, y), T)[0];
+  const H0 = (x: number, y: number): number => soleH(...toFoot(x, y), NO_TOES)[0];
   return (x, y, o) => {
     const [u, v] = toFoot(x, y);
-    const [h, part] = soleH(u, v, T);
+    const [h, part] = soleH(u, v, NO_TOES);
     if (!part) return;
     const e = 0.5;
     const gx = (H0(x + e, y) - H0(x - e, y)) / (2 * e);
@@ -190,10 +197,6 @@ function solePx(c: number): (x: number, y: number, o: Float32Array) => void {
       const wr = smooth(0.86, 0.97, Math.abs(Math.sin(u * 0.42 + v * 0.08 + 3.5 * vnoise(u * 0.05, v * 0.12)))) * smooth(25, 40, u) * smooth(95, 80, u) * smooth(0.3, 0.6, vnoise(v * 0.15, u * 0.05));
       base = lerp3(base, hx('#b87a70'), wr * 0.1);
       base = lerp3(base, hx('#c08a78'), 0.1 * smooth(0.55, 0.8, vnoise(u * 0.9, v * 0.25)));
-      // the deep crease under the toes, deeper as they curl
-      let toeShade = 0;
-      for (const [cu, cv, ru, rv] of T) toeShade = Math.max(toeShade, smooth(1.5, 1, Math.hypot((u - cu) / ru, (v - cv) / rv)));
-      base = lerp3(base, hx('#7a3e44'), toeShade * (0.45 + 0.25 * c));
       // the heel's pad a little drier and paler at its back
       base = lerp3(base, hx('#f2d0b8'), smooth(10, 0, u) * 0.4);
     }
@@ -223,9 +226,136 @@ function solePx(c: number): (x: number, y: number, o: Float32Array) => void {
   };
 }
 
-/** Is (x, y) on Bob's sole (at rest)? For his shadow on the board. */
-const T0 = toes(0.3);
-const onSole = (x: number, y: number): boolean => soleH(...toFoot(x, y), T0)[1] > 0;
+/** (The sole's own form has no toes: they're the roster's, drawn over it.) */
+const NO_TOES: [number, number, number, number][] = [];
+
+// ——— his toes: the game's own ———
+
+/** Bob's toes are the roster foot's toes exactly as the game draws them (litFoot: his styled foot's toe lobes, their
+ *  knuckle creases, the clefts between them and his nails), stood up on his sole: the game's row of toes turned tips
+ *  up (mirrored top to bottom, so the big toe stays on the right and the roster's own light, from its top left, comes
+ *  from low on the left like the sun), curled a little towards us so their nails show at the tips. Only the toes are
+ *  kept: the foot behind them is let go in a soft fade down over the ball of his sole, so toe and sole are one skin.
+ *  `TOE_AT` is where the roster's contact point (design 110, 260: the line along the toes' tips) lands, `TOE_W` his
+ *  foot's design width across in card units. */
+const TOE_AT: Pt = [254, 70];
+const TOE_W = 100;
+/** (the toes lean with his sole) */
+const TOE_TILT = Math.atan2(AXIS[0], -AXIS[1]);
+const TOE_CY = 260;
+/** His toes' curls: at rest, then on through the beat to curled tight (a sprite each, stepped through). */
+const TOE_CURLS = [0.3, 0.48, 0.66, 0.85];
+
+/** The roster's toe lobes at a curl (design units). */
+const rosterToes = (c: number): StyleToe[] => poseToes(restToes({}), pose({ curl: c }));
+
+/** A toe lobe in card units (tips up): (x, y) its middle, (rx, ry), its turn. */
+function toeCard(t: StyleToe): [number, number, number, number, number] {
+  const s = TOE_W / 220;
+  const dx = (t.cx - 110) * s;
+  const dy = -(t.cy - TOE_CY) * s;
+  const c = Math.cos(TOE_TILT);
+  const n = Math.sin(TOE_TILT);
+  return [TOE_AT[0] + dx * c - dy * n, TOE_AT[1] + dx * n + dy * c, t.rx * s, t.ry * s, -t.rot + TOE_TILT];
+}
+
+/** His toes lit by the card's sun: the roster foot at curl `c`, cut down to its toes (everything from the middle of each
+ *  lobe out to its tip kept whole, with the roster's own outline round it; the foot behind faded out over a few units),
+ *  a terminator down the row as down his arch. `res` texels a card unit. In the roster's frame (tips down). */
+function rosterToeCanvas(c: number, res: number): LitFoot {
+  const light: FootLight = {
+    key: { from: [-0.95, -0.3], lit: '#ffffff', shade: '#c4b4d4' },
+    rims: [
+      { from: [-0.95, -0.3], col: '#ffe2b0', a: 0.75, w: 2.5 },
+      { from: [0.9, -0.4], col: '#a8c4f4', a: 0.7, w: 2.2 },
+    ],
+  };
+  const lf = litFoot('bob', pose({ curl: c }), TOE_W, { leg: 20, light, res });
+  const cv = lf.canvas;
+  const W2 = cv.width;
+  const H2 = cv.height;
+  const k = (TOE_W / 220) * res;
+  const toCv = (dx: number, dy: number): Pt => [lf.ox + (dx - 110) * k, lf.oy + (dy - TOE_CY) * k];
+  // the toes' keep: each lobe grown back towards its root, everything past its middle to the tip; softened, so the
+  // root side fades (the tips' side is well inside it: their outline stays crisp)
+  const [m, mx] = makeCanvas(W2, H2);
+  mx.filter = `blur(${(3 * k).toFixed(1)}px)`;
+  mx.fillStyle = '#000';
+  for (const t of rosterToes(c)) {
+    const [x, y] = toCv(t.cx, t.cy);
+    mx.save();
+    mx.translate(x, y);
+    mx.rotate(t.rot);
+    mx.beginPath();
+    mx.ellipse(0, -t.ry * k * 0.28, t.rx * k * 1.1, t.ry * k * 1.12, 0, 0, TAU);
+    mx.fill();
+    mx.fillRect(-t.rx * k * 1.3, 0, t.rx * k * 2.6, t.ry * k * 2);
+    mx.restore();
+  }
+  mx.filter = 'none';
+  const x2 = cv.getContext('2d')!;
+  const img = x2.getImageData(0, 0, W2, H2);
+  const sd = img.data;
+  const md = mx.getImageData(0, 0, W2, H2).data;
+  // (its sides: the roster's own outline down each side stays solid a little further than the middle, so his toes'
+  // outer edges run on into his sole's)
+  const side = new Float32Array(W2 * H2);
+  const sw = 4 * res;
+  for (let j = 0; j < H2; j++) {
+    let L = -1;
+    let R = -1;
+    for (let i = 0; i < W2; i++) {
+      if (sd[(j * W2 + i) * 4 + 3] > 128) {
+        if (L < 0) L = i;
+        R = i;
+      }
+    }
+    if (L < 0) continue;
+    for (let i = L; i <= R; i++) side[j * W2 + i] = smooth(sw, sw * 0.5, Math.min(i - L, R - i));
+  }
+  for (let q = 0; q < sd.length; q += 4) {
+    // (lifted to the sun's strength on his sole and a touch less ruddy: the roster paints its own studio light)
+    const lum = sd[q] * 0.3 + sd[q + 1] * 0.59 + sd[q + 2] * 0.11;
+    sd[q] = Math.min(255, (sd[q] * 0.86 + lum * 0.14) * 1.22 + 8);
+    sd[q + 1] = Math.min(255, (sd[q + 1] * 0.86 + lum * 0.14) * 1.22 + 8);
+    sd[q + 2] = Math.min(255, (sd[q + 2] * 0.86 + lum * 0.14) * 1.2 + 8);
+    const mk = md[q + 3] / 255;
+    sd[q + 3] = (sd[q + 3] * Math.max(smooth(0.4, 0.85, mk), side[q >> 2] * smooth(0.02, 0.2, mk))) | 0;
+  }
+  x2.putImageData(img, 0, 0);
+  m.width = 0;
+  // the sun's terminator down the row, as down his arch: the shade side cool
+  terminatorOn(cv, { at: 0.64, soft: 0.1, depth: 0.22, lift: 0.25, shade: [0.62, 0.58, 0.82] });
+  return lf;
+}
+
+/** Draw his toes at curl `c` over his sole, tips up. */
+function drawToes(ctx: Ctx, c: number): void {
+  const res = Math.min(3, Math.max(2, pxPerUnit(ctx)));
+  const lf = rosterToeCanvas(c, res);
+  ctx.save();
+  ctx.translate(TOE_AT[0], TOE_AT[1]);
+  ctx.rotate(TOE_TILT);
+  ctx.scale(1, -1);
+  const d = 1 / lf.k;
+  ctx.drawImage(lf.canvas, -lf.ox * d, -lf.oy * d, lf.canvas.width * d, lf.canvas.height * d);
+  ctx.restore();
+  lf.canvas.width = 0;
+}
+
+/** Is (x, y) on Bob's sole or his toes (at rest)? For his shadow on the board. */
+const TOE_ELL = rosterToes(TOE_CURLS[0]).map(toeCard);
+const onSole = (x: number, y: number): boolean => {
+  if (soleH(...toFoot(x, y), NO_TOES)[1] > 0) return true;
+  for (const [cx, cy, rx, ry, rot] of TOE_ELL) {
+    const dx = x - cx;
+    const dy = y - cy;
+    const c = Math.cos(-rot);
+    const n = Math.sin(-rot);
+    if (((dx * c - dy * n) / rx) ** 2 + ((dx * n + dy * c) / ry) ** 2 < 1) return true;
+  }
+  return false;
+};
 
 // ——— the feather ———
 
@@ -636,8 +766,8 @@ function stars(ctx: Ctx, ph: number, a = 1, big = 1): void {
     const ang = STAR_PH[i] + ph;
     const sx = RING.x + Math.cos(ang) * RING.rx;
     const sy = RING.y + Math.sin(ang) * RING.ry;
-    // (each turns 0.6 of its way round the ring: a third of a lap brings it to the next one's place and turn)
-    star(ctx, sx, sy, 17 * big * (0.85 + 0.2 * Math.sin(ang)), 0.6 * ang, a);
+    // (each turns half as fast as it goes round: a loop's two laps turn each one a whole turn, back as it was)
+    star(ctx, sx, sy, 17 * big * (0.85 + 0.2 * Math.sin(ang)), 0.6 * STAR_PH[i] + 0.5 * ph, a);
   }
 }
 
@@ -646,6 +776,7 @@ function stars(ctx: Ctx, ph: number, a = 1, big = 1): void {
 const L = keyLight({ x: -60, y: 90, col: '#ffc070', reach: 520, dark: '#1a2418', fill: '#4a5a78', hot: '#fff4dc' });
 
 const FOOT_BOX = { x: 196, y: 56, w: 120, h: 190 };
+const TOES_BOX = { x: 198, y: 52, w: 112, h: 66 };
 const FEATHER_BOX = { x: 236, y: 76, w: 262, h: 130 };
 const STARS_BOX = { x: RING.x - RING.rx - 30, y: RING.y - RING.ry - 30, w: RING.rx * 2 + 60, h: RING.ry * 2 + 60 };
 
@@ -668,9 +799,9 @@ export const TICKLE_CARD: CardSceneSpec = {
       },
     },
     { id: 'foot', motion: 'sprite', box: FOOT_BOX, draw: (ctx) => pixels(ctx, FOOT_BOX, solePx(0.3), 2) },
-    { id: 'foot2', motion: 'sprite', box: FOOT_BOX, draw: (ctx) => pixels(ctx, FOOT_BOX, solePx(1), 2) },
+    ...TOE_CURLS.map((c, i) => ({ id: `toes${i}`, motion: 'sprite' as const, liveOnly: i > 0, box: TOES_BOX, draw: (ctx: Ctx) => drawToes(ctx, c) })),
     { id: 'feather', motion: 'sprite', box: FEATHER_BOX, draw: (ctx) => pixels(ctx, FEATHER_BOX, featherPx, 2) },
-    { id: 'stars', motion: 'sprite', box: STARS_BOX, draw: (ctx) => stars(ctx, 0) },
+    { id: 'stars', motion: 'sprite', stillOnly: true, box: STARS_BOX, draw: (ctx) => stars(ctx, 0) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.08, cool: 0.08, sat: 0.06 }),
@@ -680,66 +811,92 @@ export const TICKLE_CARD: CardSceneSpec = {
 /** The feather's stroke pivots round its quill end. */
 const QUILL: Pt = SPINE[0];
 
-registerCardScene(
-  TICKLE_CARD,
-  rareLive({
-    loop: 5,
-    at: 1.4,
-    dur: 2.4,
-    sprites: { foot: 1, foot2: 0, feather: 1, stars: 1 },
-    setup(k) {
-      const ft = k.sprite('foot');
-      const ft2 = k.sprite('foot2');
-      const fe = k.sprite('feather');
-      const st = k.sprite('stars');
-      fe.pivot = [QUILL[0], QUILL[1]];
-      return {
-        beat(u) {
-          // the feather strokes along the arch: up and back twice, and home
-          const sw = Math.sin(u * TAU * 2) * bump(u, 0.15);
-          fe.rotation = -0.12 * sw;
-          fe.x = -6 * sw;
-          fe.y = -4 * sw;
-          // his toes curl tighter with a shiver
-          const c = bump(sat((u - 0.06) / 0.86), 0.2);
-          ft2.alpha = smooth(0.05, 0.35, c);
-          ft.alpha = 1 - smooth(0.5, 0.9, c);
-          const shiver = Math.sin(u * 140) * 2.6 * c;
-          ft.x = ft2.x = shiver;
-          ft.pivot = ft2.pivot = [HEEL[0], HEEL[1]];
-          ft.rotation = ft2.rotation = 0.02 * Math.sin(u * 90) * c;
-          ft.scaleY = ft2.scaleY = 1 - 0.035 * c;
-          // the stars hand over to the spinning ones in the top layer
-          st.alpha = 1 - smooth(0.0, 0.08, u) * smooth(1.0, 0.92, u);
-        },
-        draw(ctx, u) {
-          // the shiver: little shake marks either side of his toes
-          const tk = bump(sat((u - 0.08) / 0.84), 0.2);
-          if (tk > 0.01) {
-            ctx.save();
-            ctx.strokeStyle = rgba(INK, 0.9 * tk);
-            ctx.lineWidth = 2;
-            ctx.lineCap = 'round';
-            const j = Math.sin(u * 140) * 1.5;
-            for (const [cx, cy, dir] of [
-              [212, 98, -1],
-              [306, 92, 1],
-            ] as const) {
-              for (let i = 0; i < 2; i++) {
-                const r = 9 + i * 6;
-                ctx.beginPath();
-                ctx.arc(cx - dir * 10 + j, cy, r, dir > 0 ? -0.6 : Math.PI - 0.6, dir > 0 ? 0.6 : Math.PI + 0.6);
-                ctx.stroke();
-              }
-            }
-            ctx.restore();
-          }
-          // the stars spin up round his toes (one lap and a third: they come back to where they started) and settle
-          const a = smooth(0.0, 0.08, u) * smooth(1.0, 0.92, u);
-          const e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
-          stars(ctx, e * (TAU + TAU / 3), a, 1 + 0.28 * bump(u, 0.35));
-        },
-      };
+/** The loop (s), and the beat in it: from AT for DUR. */
+const LOOP = 5;
+const AT = 1.4;
+const DUR = 2.4;
+/** The stars' drift round their ring over a loop (a third of a lap), and the beat's spin (a lap and two thirds): two laps in all, so each
+ *  comes back to its own place and turn at the loop point. */
+const DRIFT = TAU / 3;
+const SPIN = (TAU * 5) / 3;
+
+// Never still: the stars drift round their ring all loop long and the feather lifts and settles in the breeze; the
+// beat rides on top (the feather's stroke, the toes' tighter curl and shiver, the stars' spin).
+registerCardScene(TICKLE_CARD, (k) => {
+  const ft = k.sprite('foot');
+  const toes = TOE_CURLS.map((_, i) => k.sprite(`toes${i}`));
+  const fe = k.sprite('feather');
+  fe.pivot = [QUILL[0], QUILL[1]];
+  for (const s of [ft, ...toes]) s.pivot = [HEEL[0], HEEL[1]];
+  let u = -1;
+  let ph = 0;
+  return {
+    loop: LOOP,
+    update(_dt, t) {
+      const tt = ((t % LOOP) + LOOP) % LOOP;
+      const v = (((t - AT) % LOOP) + LOOP) % LOOP;
+      u = v < DUR ? v / DUR : -1;
+      // the breeze: the feather lifts and settles twice a loop
+      const br = Math.sin((2 * TAU * tt) / LOOP);
+      let rot = 0.014 * br;
+      let fx = -1.4 * br;
+      let fy = -1.0 * br;
+      let c = 0;
+      let shiver = 0;
+      let twist = 0;
+      let e = tt > AT ? 1 : 0;
+      if (u >= 0) {
+        // the feather strokes along the arch: up and back twice, and home
+        const sw = Math.sin(u * TAU * 2) * bump(u, 0.15);
+        rot -= 0.12 * sw;
+        fx -= 6 * sw;
+        fy -= 4 * sw;
+        // his toes curl tighter with a shiver
+        c = bump(sat((u - 0.06) / 0.86), 0.2);
+        shiver = Math.sin(u * 140) * 2.6 * c;
+        twist = 0.02 * Math.sin(u * 90) * c;
+        e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+      }
+      fe.rotation = rot;
+      fe.x = fx;
+      fe.y = fy;
+      // his toes stepped through their curls: each comes in over the one before, then that one goes (never a
+      // see-through moment)
+      const f = c * (TOE_CURLS.length - 1);
+      toes.forEach((s, j) => {
+        s.alpha = (j ? smooth(j - 1, j - 0.5, f) : 1) * (1 - smooth(j + 0.5, j + 1, f));
+      });
+      for (const s of [ft, ...toes]) {
+        s.x = shiver;
+        s.rotation = twist;
+        s.scaleY = 1 - 0.035 * c;
+      }
+      ph = (DRIFT * tt) / LOOP + SPIN * e;
     },
-  }),
-);
+    draw(ctx) {
+      // the shiver: little shake marks either side of his toes
+      const tk = u >= 0 ? bump(sat((u - 0.08) / 0.84), 0.2) : 0;
+      if (tk > 0.01) {
+        ctx.save();
+        ctx.strokeStyle = rgba(INK, 0.9 * tk);
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        const j = Math.sin(u * 140) * 1.5;
+        for (const [cx, cy, dir] of [
+          [208, 84, -1],
+          [306, 80, 1],
+        ] as const) {
+          for (let i = 0; i < 2; i++) {
+            const r = 9 + i * 6;
+            ctx.beginPath();
+            ctx.arc(cx - dir * 10 + j, cy, r, dir > 0 ? -0.6 : Math.PI - 0.6, dir > 0 ? 0.6 : Math.PI + 0.6);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+      // the stars, swelling as they spin
+      stars(ctx, ph, 1, 1 + 0.28 * (u >= 0 ? bump(u, 0.35) : 0));
+    },
+  };
+});
