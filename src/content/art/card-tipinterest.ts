@@ -3,20 +3,19 @@
 // fence across the yard, and the yard itself, mud and straw and puddles holding the morning sky. A big white goose sits
 // on her nest in the middle, a heap of gold coins in the straw round her: her savings. She honks, wobbles, strains and
 // lays: a gold coin pops out from under her tail on a spring, flips over her back with a glint and drops into the nest
-// with the rest. A hiking boot at the left watches, leaning in, and hops when it sees the gold.
+// with the rest. No foot: the goose and her gold are the whole story.
 //
 // Far to near: the sky, the fields, the bales, the barn, the fence, the yard (pixel by pixel: the mud, its puddles
 // holding the sky, the wet), the straw, the nest's back: painted once. Live: the goose (body, neck, head), the nest's
-// front, the coin, the boot, the goslings, the honks, a feather, birds far off, the mist and the puddles' glints.
+// front, the coin, the goslings, the honks, a feather, birds far off, the mist and the puddles' glints.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate, loopTurns, stillMatched } from '../../art/scene/cardLive';
 import { type R, bounce, glowFast, groundShadow, lightPool, rim, solid, within } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
 import { cloud, horizonGlow, skyFill, sun } from '../../art/scene/sky';
 import { coin, twinkle } from '../../art/scene/treasure';
-import { fbm, pose, vnoise } from '../../art/style/kit';
+import { fbm, vnoise } from '../../art/style/kit';
 import { type Ctx, hashStr, makeCanvas, mix, rgba, rng } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
@@ -913,21 +912,10 @@ function paintNestFront(ctx: Ctx, r: R): void {
 
 // ——— the parts ———
 
-/** The low sun on the boot: from the left and a little above, warm; the shade the sky's cool blue. */
-const MORNING: FootLight = {
-  key: { from: [-0.85, -0.45], lit: '#fff2dc', shade: '#6a7098' },
-  wash: '#fffaf0',
-  bounce: { col: '#a88a60', a: 0.25, h: 0.3 },
-  rims: [{ from: [-0.9, -0.3], col: '#fff0c0', a: 0.75, w: 2.2 }],
-};
-const BOOT = { id: 'hiking', x: 170, y: 278, w: 100 };
-
 interface Parts {
   body: HTMLCanvasElement;
   heads: HTMLCanvasElement[];
   nest: HTMLCanvasElement;
-  boot: LitFoot;
-  bootCol: HTMLCanvasElement;
   gosling: HTMLCanvasElement;
 }
 /** Where each sprite's origin sits in its canvas. */
@@ -985,31 +973,10 @@ function* partsSteps(): Generator<void, Parts> {
   nx.translate(NEST_O.x, NEST_O.y);
   paintNestFront(nx, rng(hashStr('tipinterest:nest')));
   yield;
-  const boot = legTop(yield* litFootSteps(BOOT.id, pose({ curl: 0.1, wiggle: [0.1, -0.1, 0.1, -0.1, 0.1] }), BOOT.w, { leg: 60, light: MORNING, res: 1.6 }));
-  yield;
-  const bootCol = roundLeg(legColumn(boot, { col: '#2a2430', a: 0.55 }, 64));
-  yield;
   const [gosling, gx] = makeCanvas(GOS_O.w, GOS_O.h);
   gx.translate(GOS_O.x, GOS_O.y);
   paintGosling(gx);
-  return (partsC.v = { body, heads, nest, boot, bootCol, gosling });
-}
-/** A leg's column rounded: the low sun down its left side, its right falling into the sky's blue shade. */
-function roundLeg(c: HTMLCanvasElement): HTMLCanvasElement {
-  const x = c.getContext('2d')!;
-  const a = c.width * 0.3;
-  const b = c.width * 0.7;
-  x.globalCompositeOperation = 'source-atop';
-  const g = x.createLinearGradient(a, 0, b, 0);
-  g.addColorStop(0, rgba('#fff0d0', 0.5));
-  g.addColorStop(0.15, rgba('#fff0d0', 0.15));
-  g.addColorStop(0.45, rgba('#000000', 0));
-  g.addColorStop(0.8, rgba('#20243a', 0.3));
-  g.addColorStop(1, rgba('#20243a', 0.55));
-  x.fillStyle = g;
-  x.fillRect(0, 0, c.width, c.height);
-  x.globalCompositeOperation = 'source-over';
-  return c;
+  return (partsC.v = { body, heads, nest, gosling });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -1021,7 +988,7 @@ function partsAt(): Parts {
 
 // ——— the beat ———
 // 0.6–1.5 she honks (twice), 1.5–2.4 she wobbles, 2.4–2.95 she strains up, 2.95 the coin pops, flies over her back
-// (its glint at the top, about 3.35), drops into the nest at 3.9; she settles, proud; the boot hops at the gold.
+// (its glint at the top, about 3.35), drops into the nest at 3.9; she settles, proud.
 
 const STRAIN = 2.4;
 const POP = 2.95;
@@ -1236,40 +1203,6 @@ function goose(ctx: Ctx, P: Parts, t: number): { hx: number; hy: number } {
   return { hx, hy };
 }
 
-/** The boot: swaying, leaning in to see; it hops twice at the gold. */
-function boot(ctx: Ctx, P: Parts, t: number): void {
-  const sway = Math.sin(phase(t, 1, w(1 / 3) * TAU)) * 0.03;
-  const lean = 0.05 + 0.1 * bump(t, POP - 0.4, 5.5);
-  const flinch = bump(t, 0.7, 1.0) * 0.06 + bump(t, 1.15, 1.45) * 0.05;
-  const h1 = bump(t, 3.3, 3.62);
-  const h2 = bump(t, 3.66, 3.98);
-  const hop = h1 * 34 + h2 * 22;
-  const land = bump(t, 3.6, 3.7) + bump(t, 3.96, 4.08);
-  const stance = { tilt: lean + sway - flinch, sx: 1 + land * 0.08 - (h1 + h2) * 0.03, sy: 1 - land * 0.1 + (h1 + h2) * 0.05, lift: (hop * 220) / BOOT.w };
-  groundShadow(ctx, BOOT.x + 16, BOOT.y + 1, BOOT.w * 0.55 * (1 - hop / 90), 7, 0.75 * (1 - hop / 70), '#1a0e06', 1.3);
-  drawLegColumn(ctx, P.boot, P.bootCol, stance, BOOT.x, BOOT.y, BOOT.w, BOOT.y + 40);
-  drawLitFoot(ctx, P.boot, stance, BOOT.x, BOOT.y, BOOT.w);
-  // little marks of delight at its hops
-  const dl = bump(t, 3.3, 4.3);
-  if (dl > 0) {
-    ctx.strokeStyle = rgba('#fff4c8', 0.9 * dl);
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
-    for (const [a, l] of [
-      [-0.3, 1],
-      [0.15, 0.8],
-      [0.6, 1],
-    ] as const) {
-      const cx = BOOT.x + 30 + Math.cos(a - Math.PI / 2) * 74;
-      const cy = BOOT.y - 120 + Math.sin(a - Math.PI / 2) * 30 - hop;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(a - Math.PI / 2) * 9 * l, cy + Math.sin(a - Math.PI / 2) * 9 * l);
-      ctx.stroke();
-    }
-  }
-}
-
 /** Two goslings at the nest's right, pecking at the straw (each on its own beat). */
 function goslings(ctx: Ctx, P: Parts, t: number): void {
   for (const [x, y, ph, s] of [
@@ -1439,7 +1372,6 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
   honks(ctx, t, h.hx, h.hy);
   feather(ctx, t);
   goslings(ctx, P, t);
-  boot(ctx, P, t);
 }
 
 const STILL_T = 3.35;
