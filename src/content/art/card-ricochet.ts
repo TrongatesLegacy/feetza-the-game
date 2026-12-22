@@ -864,12 +864,12 @@ function ricochetAmbient(k: CardLive) {
   };
   const dust = ambientMotes({
     box: { x: 96, y: 4, w: 350, h: T_AT[1] - 4 },
-    n: 40,
+    n: 52,
     down: true,
     cross: 1,
-    size: [0.7, 1.5],
+    size: [0.9, 1.8],
     col: '#fff0d8',
-    a: 0.9,
+    a: 1,
     // lit in the lamp's cone (its haze's trapezoid), none over Steve or the ball
     lit: (x, y) => {
       const t = y / T_AT[1];
@@ -916,6 +916,10 @@ function ricochetAmbient(k: CardLive) {
         }
         glowFast(ctx, q.x, q.y, q.w * 1.6, '#ff8a3a', 0.55 * a);
         glowFast(ctx, q.x, q.y, q.w * 0.6, '#fff4dc', 0.7 * a);
+        // (where the path is broad and already white-hot, near the ball, the pulse swells its glow past the path's edges
+        // so it still reads as a wave of heat)
+        const broad = smooth(7, 14, q.w);
+        if (broad > 0) glowFast(ctx, q.x, q.y, q.w * 2.6, '#ff7a30', 0.4 * a * broad);
       }
       ctx.restore();
     },
