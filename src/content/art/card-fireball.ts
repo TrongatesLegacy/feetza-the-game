@@ -1,26 +1,36 @@
-// Fireball's card (Rare: a still and one idle beat; the re-pitch gate's FB16, the snow crater, Rare re-pitch run 2,
-// 2026-12-22). The card hits one foot and the ones near it, then burns them, so: one strike. On a snowy night in a
-// mountain pass a fireball (a molten core under a crackled, glowing crust, flames licking off its top) has just come
+// Fireball's card (Rare; the re-pitch gate's FB16, the snow crater, Rare re-pitch run 2, 2026-12-22; its fire and its
+// crash to Tron's note in Rare fix run E). The card hits one foot and the ones near it, then burns them, so: one
+// strike. On a snowy night in a mountain pass a fireball (a molten core under a crackled, glowing crust) has just come
 // down into deep snow. It has blasted a crater, thrown up a crown of slush and burning droplets round its lip, and
-// every droplet that has landed burns on as a little flame in the snow, in a ring round the crater (the splash's
+// every droplet that has landed burns on as a little fire in the snow, in a ring round the crater (the splash's
 // reach). Steam rises off the melt. No foot, no tracks.
 //
 // Lit by one key: the fireball. Its orange-gold light falls on the snow round it, and every lump and the crater's lip
 // throw crisp shadows outward, away from it. The night is a cold blue fill: a dark ridge and a few stars. The ring's
-// little flames light the snow round each of them.
+// little fires light the snow round each of them.
 //
 // Far to near: the sky, the stars and the ridge (per pixel); the snowfield, the crater and its lumps (traced with
-// march.ts, lit from the fireball with its shadows); the steam; the back of the crown; the fireball (traced and inked:
-// its crust plates and glowing cracks) and its flames; the front of the crown, the droplets in flight, the ring of
-// flames. The beat (top): the core pulses, the ring's flames flare one after another outward, the steam puffs, then
-// it settles.
+// march.ts, lit from the fireball with its shadows); the steam; the back of the crown; the ring's melt pits; the front
+// of the crown and the droplets in flight. Over them the fire and the ball: the far ring fires, the ball's fire
+// streaming back up the way it came, the ball (traced and inked: its crust plates and glowing cracks), the flames
+// licking over its face, the near ring fires. The fire is fx.ts's fireJet and fireRow (Apocalypse's meteors and
+// burning city, Wildfire's matches, Grease Fire's), laid over with cardLive's fireOver: live it burns all through the
+// loop, the still holds one moment of it.
+//
+// The loop (6 s, top): the fire never stops. Once a loop the crash plays: the ball sinks into the melt and goes under
+// in a hiss of steam, the next comes down the short diagonal from up the trail (kindling in its own light), crashes
+// into the crater (squash, flash, a splash of burning beads out to the ring), the ring's fires catch and flare one
+// after another outward, a gout of steam, and it settles back to the still.
 
 import { type CardSceneSpec } from '../../art/scene/card';
+import { cardCache } from '../../art/scene/cardCache';
+import { fireOver, loopRate } from '../../art/scene/cardLive';
+import { billows, fireJet, fireRow } from '../../art/scene/fx';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowFast } from '../../art/scene/kit';
 import { type Sample, type V3, camera, dot, march, norm, reflect, traceSolid } from '../../art/scene/march';
 import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, sat, smooth, vnoise } from '../../art/scene/pixels';
-import { RARE_BUDGET, bump, rareLive, rise } from '../../art/scene/rare';
+import { RARE_BUDGET, bump, rise, spring } from '../../art/scene/rare';
 import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
@@ -603,46 +613,23 @@ function gooPx(balls: Goo[]): (x: number, y: number, o: Float32Array) => void {
   };
 }
 
-// ——— the flames ———
+// ——— the fire ———
+// The fire is fx.ts's (fireJet and fireRow: billows of flame rolling out and cooling from white to deep red, periodic
+// in their phase), the same fire as Apocalypse's meteors and burning city, Wildfire's matches and Dragon's breath:
+// live it burns all through the loop, the still holds it at one moment.
 
-/** One flame at (x, y) on the card, `h` tall, its flicker phase `ph`, scaled `k`: a teardrop tongue with a forked tip,
- *  red at its edge, orange, a yellow heart, white at its foot; a thin dark-red line round it. */
-function flame(ctx: Ctx, x: number, y: number, h: number, ph: number, k = 1, a = 1, tint = 0.5): void {
-  if (a <= 0.01) return;
-  const hh = h * k;
-  const w = hh * (0.36 + 0.12 * tint);
-  const sway = Math.sin(ph) * w * 0.25 + (tint - 0.5) * w * 0.6;
-  const path = (s: number): Path2D => {
-    const p = new Path2D();
-    const ww = w * s;
-    const ht = hh * (0.5 + 0.5 * s);
-    p.moveTo(x - ww, y);
-    p.bezierCurveTo(x - ww * 1.15, y - ht * 0.45, x - ww * 0.3 + sway * 0.5, y - ht * 0.6, x - ww * 0.2 + sway, y - ht * 0.85);
-    p.quadraticCurveTo(x - ww * 0.05 + sway * 1.3, y - ht * 0.72, x + sway * 1.4, y - ht);
-    p.quadraticCurveTo(x + ww * 0.35 + sway, y - ht * 0.62, x + ww * 0.55 + sway * 0.6, y - ht * 0.7);
-    p.bezierCurveTo(x + ww * 0.9, y - ht * 0.4, x + ww * 1.15, y - ht * 0.2, x + ww, y);
-    p.quadraticCurveTo(x, y + ww * 0.35, x - ww, y);
-    p.closePath();
-    return p;
-  };
-  ctx.save();
-  ctx.globalAlpha = a;
-  const outer = path(1);
-  ctx.fillStyle = tint > 0.6 ? '#d8300a' : tint < 0.3 ? '#f05a14' : '#e8400c';
-  ctx.fill(outer);
-  ctx.strokeStyle = '#5a1006';
-  ctx.lineWidth = Math.max(0.8, hh * 0.035);
-  ctx.stroke(outer);
-  ctx.fillStyle = '#ff9a1e';
-  ctx.fill(path(0.68));
-  ctx.fillStyle = tint < 0.3 ? '#fff0a0' : '#ffe070';
-  ctx.fill(path(0.42 + 0.1 * (0.5 - tint)));
-  ctx.fillStyle = '#fffbe8';
-  ctx.beginPath();
-  ctx.ellipse(x, y - hh * 0.1, w * 0.22, hh * 0.1, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
+const C = cardCache('fireball');
+/** The fire's billows: the card's own (counted in its budget, let go with its caches), small (a texel a unit). */
+const BILLOWS = { cache: C.map<string, HTMLCanvasElement[]>(), size: 48 };
+/** The ball's fire (white-hot at the ball) and the ring's (no white heart: small fires on the snow). */
+const FIRE = ['#fffbe8', '#ffe08a', '#ffb040', '#ff7a1c', '#e0401a', '#a01e10'];
+const RING_FIRE = FIRE.slice(1);
+/** The smoke fireJet rolls off the trail. */
+const SMOKE = '#1c1012';
+
+/** The fire laid over the snow (cardLive's fireOver: on its own canvas, so it keeps its reds over the lit snow), over
+ *  where it burns (the ring and the ball's plume). */
+const fireLayer = fireOver({ x: 20, y: 0, w: 520, h: 262 });
 
 /** A flame's place on the card: its foot and its height (card units). */
 const FLAME_AT = FLAMES.map((f) => {
@@ -650,38 +637,52 @@ const FLAME_AT = FLAMES.map((f) => {
   const [, y2] = CAM.proj([f.x, f.y, f.z + f.s]);
   return { x, y, h: y - y2, f };
 });
+type FlameAt = (typeof FLAME_AT)[number];
 
-/** One of the ring's flames: its melt pit (a dark wet hole with a hot rim), its glow on the snow, and a cluster of
- *  tongues (a tall one and two short ones leaning out), scaled `k`, at strength `a`, flickered by `ph`. */
-function tuft(ctx: Ctx, q: (typeof FLAME_AT)[number], k: number, a: number, ph: number): void {
-  const { x, y, h, f } = q;
+/** A ring flame's melt pit: a dark wet hole with a hot rim and a soot ring (in the world: it stays put). */
+function pit(ctx: Ctx, q: FlameAt): void {
+  const { x, y, h } = q;
   const w = h * 0.5;
-  if (a >= 1) {
-    ctx.fillStyle = rgba('#1a0c0c', 0.85);
-    ctx.beginPath();
-    ctx.ellipse(x, y + 1, w * 0.62, w * 0.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = rgba('#ffb060', 0.8);
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.strokeStyle = rgba('#2a2026', 0.35);
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.ellipse(x, y + 1, w * 0.95, w * 0.32, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  glowFast(ctx, x, y - h * 0.3, h * 2.4 * k, '#ff8a2a', 0.42 * a);
-  const sd = f.seed * 1.7 + ph;
-  const tn = rnd(f.seed, 83);
-  if (rnd(f.seed, 84) > 0.3) flame(ctx, x - w * 0.42, y + 0.5, h * (0.4 + 0.25 * rnd(f.seed, 81)), sd + 2, k, a, sat(tn + 0.2));
-  if (rnd(f.seed, 85) > 0.4) flame(ctx, x + w * 0.4, y + 0.5, h * (0.35 + 0.25 * rnd(f.seed, 82)), sd + 4, k, a, sat(tn - 0.2));
-  flame(ctx, x, y + 1, h * (0.8 + 0.4 * rnd(f.seed, 86)), sd, k, a, tn);
+  ctx.fillStyle = rgba('#1a0c0c', 0.85);
+  ctx.beginPath();
+  ctx.ellipse(x, y + 1, w * 0.62, w * 0.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rgba('#ffb060', 0.8);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#2a2026', 0.35);
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(x, y + 1, w * 0.95, w * 0.32, 0, 0, Math.PI * 2);
+  ctx.stroke();
 }
 
-/** The ring's flames, far ones first; each with a glow on the snow round it and a wisp of smoke. */
-function ring(ctx: Ctx, far: boolean, k = 1): void {
-  const order = [...FLAME_AT].filter((q) => (q.f.y > 0.4) === far).sort((a, b) => a.y - b.y);
-  for (const q of order) tuft(ctx, q, k, 1, 0);
+/** The ring's pits, far ones first. */
+function pits(ctx: Ctx, far: boolean): void {
+  for (const q of FLAME_AT.filter((q) => (q.f.y > 0.4) === far).sort((a, b) => a.y - b.y)) pit(ctx, q);
+}
+
+/** One ring flame burning in its pit at phase ph (periodic), `k` its size (1 at rest, more as it flares), `a` its
+ *  strength: its glow on the snow, then a small fireRow of two or three flames. */
+function ringFire(ctx: Ctx, q: FlameAt, ph: number, k = 1, a = 1): void {
+  const { x, y, h, f } = q;
+  const hh = h * 1.75 * k;
+  const ww = h * (0.42 + 0.1 * rnd(f.seed, 81)) * (0.8 + 0.2 * k);
+  fireRow(ctx, x - ww, x + ww, y + 1.5, hh, ph, { n: rnd(f.seed, 84) > 0.45 ? 3 : 2, a: 1.15 * a, seed: f.seed + 3, cols: RING_FIRE, billows: BILLOWS });
+}
+
+/** The ring's fires' glow on the snow round each (on the card itself, not the fire's own canvas: light that adds). */
+function ringGlows(ctx: Ctx, k: (q: FlameAt) => number = () => 1): void {
+  for (const q of FLAME_AT) {
+    const f = k(q);
+    const hh = q.h * 1.75 * (1 + 0.4 * (f - 1));
+    glowFast(ctx, q.x, q.y - hh * 0.25, hh * 1.5, '#ff8a2a', 0.36 * (0.8 + 0.2 * f));
+  }
+}
+
+/** The ring's fires, far ones (behind the ball) or near ones, each at its own phase of `ph`; `k(q)`: its size now. */
+function ringFires(ctx: Ctx, far: boolean, ph: number, k: (q: FlameAt) => number = () => 1): void {
+  for (const q of FLAME_AT.filter((q) => (q.f.y > 0.4) === far).sort((a, b) => a.y - b.y)) ringFire(ctx, q, (ph + rnd(q.f.seed, 87)) % 1, k(q));
 }
 
 /** The way the fire streams back off the ball (up and to the left, where it came from), on the card. */
@@ -692,89 +693,24 @@ const STREAM: [number, number] = (() => {
   const l = len2(dx, dy);
   return [dx / l, dy / l];
 })();
+const STREAM_ANG = Math.atan2(STREAM[1], STREAM[0]);
+/** At rest its fire leans back the way it came and rises (the heat): between the stream and straight up. */
+const REST_ANG = STREAM_ANG * 0.7 + (-Math.PI / 2) * 0.3;
 
-/** The fire's field at (x, y): 1 at its heart … 0 at its edge (negative outside): the ball wrapped in fire, streaming
- *  back along STREAM in a tapering plume, its edge torn into tongues by a turbulence carried back along the stream. */
-function fireField(x: number, y: number): number {
-  const dx = x - BALL_C[0];
-  const dy = y - BALL_C[1];
-  const s = dx * STREAM[0] + dy * STREAM[1];
-  const t = -dx * STREAM[1] + dy * STREAM[0];
-  const R = BALL_R;
-  // the turbulence: noise flowing back along the stream, stronger further back
-  const wob = (fbm(s * 0.05 - 3, t * 0.08 + 5, 3) - 0.5) * (0.25 + 0.5 * sat(s / (1.6 * R)));
-  const w0 = 1.12 * R;
-  if (s < -0.7 * R) return -1;
-  // tongues: the plume torn into fingers of different lengths streaming back
-  const ph = (t / w0) * Math.PI * 2.6 + 0.8 * fbm(s * 0.02, t * 0.02, 2);
-  const finger = 0.5 + 0.5 * Math.cos(ph);
-  const len = 2.6 * R * (0.42 + 0.58 * finger ** 0.8) * (0.85 + 0.3 * vnoise(Math.round(ph / Math.PI / 2) * 3.1, 1));
-  const across = s <= 0 ? Math.sqrt(Math.max(0, 1 - (s * s * 0.5) / (w0 * w0))) : 1;
-  if (s > len) return -1;
-  const f = 1 - Math.abs(t) / (w0 * across) - (s > 0 ? (s / len) ** 1.4 : 0);
-  // only on the ball's side turned to the stream (it doesn't reach round under the ball)
-  const front = smooth(-0.7 * R, 0.0, s);
-  return (f + wob) * front - (1 - front) * 0.2;
+/** The ball's fire at (x, y), radius R, streaming back along `ang`, phase ph: the tail (smoke rolling off its far
+ *  end), and flames off its leading side swept back round both sides of it (both behind it); `m` draws the tail out
+ *  (in flight). */
+function ballFire(ctx: Ctx, x: number, y: number, R: number, ang: number, ph: number, a = 1, m = 1): void {
+  const ca = Math.cos(ang);
+  const sa = Math.sin(ang);
+  fireJet(ctx, x + ca * R * 0.15, y + sa * R * 0.15, ang, R * 2.5 * m, R * 1.25, R * (1.2 + 0.3 * (m - 1)), ph, { cols: FIRE, n: 26, smoke: 0.4, a, stretch: 0.8, rise: R * 0.5, seed: 7, billows: BILLOWS });
+  fireJet(ctx, x - ca * R * 0.45, y - sa * R * 0.45, ang, R * 1.5 * (0.8 + 0.2 * m), R * 1.05, R * 1.05, (ph * 2) % 1, { cols: FIRE, n: 16, a: a * 0.8, stretch: 0.5, rise: R * 0.2, seed: 19, billows: BILLOWS });
 }
-
-/** The plume per pixel: `over` is the part over the ball's own disc (its tongues licking over its rim), else the part
- *  round and behind it. White-hot at its heart, yellow, orange, red at the edge, a dark-red line round it. */
-function plumePx(over: boolean): (x: number, y: number, o: Float32Array) => void {
-  return (x, y, o) => {
-    const d = len2(x - BALL_C[0], y - BALL_C[1]);
-    if (over && d > BALL_R) return;
-    const F = fireField(x, y);
-    if (F <= -0.02) return;
-    let a = sat(F / 0.04);
-    if (over) {
-      // over the ball only near its rim on the stream's side, thinning inward
-      const s = ((x - BALL_C[0]) * STREAM[0] + (y - BALL_C[1]) * STREAM[1]) / BALL_R;
-      a *= smooth(0.6, 0.92, d / BALL_R) * smooth(-0.1, 0.4, s) * smooth(0.0, 0.25, F);
-      if (a <= 0) return;
-    }
-    const T = sat(F * 1.25 + 0.06 * (vnoise(x * 0.3, y * 0.3) - 0.5));
-    let c: RGB =
-      T < 0.18
-        ? lerp3(hx('#8a1a08'), hx('#e2420e'), T / 0.18)
-        : T < 0.45
-          ? lerp3(hx('#e2420e'), hx('#ff9420'), (T - 0.18) / 0.27)
-          : T < 0.75
-            ? lerp3(hx('#ff9420'), hx('#ffdc5a'), (T - 0.45) / 0.3)
-            : lerp3(hx('#ffdc5a'), hx('#fff8e2'), (T - 0.75) / 0.25);
-    // the edge's line
-    c = lerp3(c, hx('#4a0c06'), smooth(0.05, 0.0, F) * 0.85);
-    put(o, c, a);
-  };
-}
-
-/** The trail: a short smoky streak down from the upper left into the plume, embers along it. */
-function trail(ctx: Ctx): void {
-  const [cx, cy] = BALL_C;
-  const tx = cx - BALL_R * 0.55;
-  const ty = cy - BALL_R * 0.6;
-  for (let i = 0; i < 16; i++) {
-    const t = i / 15;
-    const x = TRAIL0[0] + (tx - TRAIL0[0]) * t + (rnd(i, 51) - 0.5) * 6;
-    const y = TRAIL0[1] + (ty - TRAIL0[1]) * t + (rnd(i, 52) - 0.5) * 6;
-    const r = 6 + 14 * t;
-    const g = ctx.createRadialGradient(x + r * 0.3, y + r * 0.35, r * 0.1, x, y, r);
-    g.addColorStop(0, rgba('#ff9a50', 0.25 + 0.5 * t));
-    g.addColorStop(0.5, rgba('#4a4a66', 0.35 + 0.3 * t));
-    g.addColorStop(1, rgba('#2a3050', 0));
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (let i = 0; i < 14; i++) {
-    const t = rnd(i, 53);
-    const x = TRAIL0[0] + (tx - TRAIL0[0]) * t + (rnd(i, 54) - 0.5) * 24;
-    const y = TRAIL0[1] + (ty - TRAIL0[1]) * t + (rnd(i, 55) - 0.5) * 24;
-    ctx.fillStyle = rgba(t > 0.5 ? '#ffd070' : '#ff7a2a', 0.9);
-    ctx.beginPath();
-    ctx.arc(x, y, 0.8 + 1.4 * rnd(i, 56), 0, Math.PI * 2);
-    ctx.fill();
-  }
+/** The flames licking over its face from its leading side (in front of it), thinner, swept back. */
+function ballLick(ctx: Ctx, x: number, y: number, R: number, ang: number, ph: number, a = 1): void {
+  const ca = Math.cos(ang);
+  const sa = Math.sin(ang);
+  fireJet(ctx, x - ca * R * 0.35, y - sa * R * 0.35, ang, R * 1.05, R * 0.55, R * 0.7, (ph * 2 + 0.5) % 1, { cols: FIRE, n: 12, a: a * 0.42, stretch: 0.4, seed: 23, billows: BILLOWS });
 }
 
 // ——— the layers ———
@@ -787,8 +723,26 @@ function traced(ctx: Ctx, see: number, box: { x: number; y: number; w: number; h
   SEE = 0;
 }
 
-const PLUME_BOX = { x: 70, y: 8, w: 320, h: 240 };
 const BALL_BOX = { x: Math.floor(BALL_C[0] - BALL_R - 6), y: Math.floor(BALL_C[1] - BALL_R - 6), w: Math.ceil(BALL_R * 2 + 12), h: Math.ceil(BALL_R * 2 + 12) };
+
+/** The ball at rest, as the still shows it: the far fires, its fire, the ball, its licks, the near fires. */
+function fireAt0(ctx: Ctx, ball: () => void): void {
+  ringGlows(ctx);
+  fireLayer(ctx, (g) => {
+    ringFires(g, true, 0);
+    ballFire(g, BALL_C[0], BALL_C[1], BALL_R, REST_ANG, 0);
+  });
+  ball();
+  fireLayer(ctx, (g) => {
+    ballLick(g, BALL_C[0], BALL_C[1], BALL_R, REST_ANG, 0);
+    ringFires(g, false, 0);
+  });
+}
+
+function ballBody(ctx: Ctx): void {
+  traced(ctx, 2, BALL_BOX);
+  glowFast(ctx, BALL_C[0], BALL_C[1] + BALL_R * 0.3, BALL_R * 1.0, '#ffd080', 0.2);
+}
 
 export const FIREBALL_CARD: CardSceneSpec = {
   id: 'fireball',
@@ -802,26 +756,29 @@ export const FIREBALL_CARD: CardSceneSpec = {
       draw: (ctx) => {
         pixels(ctx, { x: 0, y: 0, w: W, h: H }, nightPx);
         traced(ctx, 1, { x: 0, y: 60, w: W, h: H - 60 });
-        trail(ctx);
         pixels(ctx, { x: 120, y: 0, w: 340, h: BALL_C[1] + 40 }, steamPx, 2);
         pixels(ctx, { x: 40, y: 40, w: 480, h: 200 }, gooPx(crown()), 2);
-        ring(ctx, true);
+        pits(ctx, true);
         glowFast(ctx, BALL_C[0], BALL_C[1], BALL_R * 2.6, '#ff7a20', 0.5);
-        pixels(ctx, PLUME_BOX, plumePx(false), 2);
-        // (the near flames and the drops in flight stand clear of the ball, so they go under its sprite)
         pixels(ctx, { x: 40, y: 40, w: 480, h: 220 }, gooPx(FLY), 2);
-        ring(ctx, false);
+        pits(ctx, false);
       },
     },
     {
+      // the ball alone (only the live code draws it, wherever it is)
       id: 'ball',
       motion: 'sprite',
+      liveOnly: true,
       box: BALL_BOX,
-      draw: (ctx) => {
-        traced(ctx, 2, BALL_BOX);
-        pixels(ctx, BALL_BOX, plumePx(true), 2);
-        glowFast(ctx, BALL_C[0], BALL_C[1] + BALL_R * 0.3, BALL_R * 1.0, '#ffd080', 0.2);
-      },
+      draw: ballBody,
+    },
+    {
+      // the fire and the ball at rest (only the still shows it; live, the top drawing burns it)
+      id: 'fireStill',
+      motion: 'sprite',
+      stillOnly: true,
+      box: { x: 0, y: 0, w: W, h: H },
+      draw: (ctx) => fireAt0(ctx, () => ballBody(ctx)),
     },
     { id: 'fx', motion: 'top', draw() {} },
   ],
@@ -829,66 +786,206 @@ export const FIREBALL_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.3, 0.55),
 };
 
-registerCardScene(
-  FIREBALL_CARD,
-  rareLive({
-    loop: 5,
-    at: 1.6,
-    dur: 2.2,
-    sprites: { ball: 1 },
-    setup(k) {
-      const ball = k.sprite('ball');
-      ball.pivot = [BALL_C[0], BALL_C[1] + BALL_R * 0.6];
-      return {
-        beat(u) {
-          // the core swells as it pulses, and eases back
-          const g = bump(u, 0.18);
-          ball.scaleX = ball.scaleY = 1 + 0.08 * g;
-        },
-        draw(ctx, u) {
-          // the core pulses: the cracks and the glow swell and ease back
-          const g = bump(u, 0.18);
-          glowFast(ctx, BALL_C[0], BALL_C[1], BALL_R * (1.6 + 1.2 * g), '#ff8a2a', 0.32 * g);
-          glowFast(ctx, BALL_C[0], BALL_C[1] + BALL_R * 0.35, BALL_R * 0.8, '#ffd070', 0.3 * g);
-          // a pulse of light out across the snow
-          glowFast(ctx, BALL_C[0], BALL_C[1] + BALL_R * 0.9, BALL_R * 4.2, '#ff9a40', 0.16 * g);
-          // the ring's flames flare one after another, out from the lip
-          for (const q of FLAME_AT) {
-            const v = sat((u - 0.14 - q.f.ord * 0.56) / 0.26);
-            const a = bump(v, 0.3);
-            if (a <= 0.01) continue;
-            glowFast(ctx, q.x, q.y - q.h * 0.4, q.h * 2.6, '#ff9a3a', 0.3 * a);
-            // the far ones stay behind the ball
-            ctx.save();
-            if (q.f.y > 0.4) {
-              const clip = new Path2D();
-              clip.rect(0, 0, W, H);
-              clip.arc(BALL_C[0], BALL_C[1], BALL_R + 1, 0, Math.PI * 2);
-              ctx.clip(clip, 'evenodd');
-            }
-            tuft(ctx, q, 1 + 0.85 * a, a * 0.95, u * 6);
-            ctx.restore();
-          }
-          // the steam puffs up off the melt
-          const s = sat((u - 0.2) / 0.8);
-          if (s > 0) {
-            const a = rise(s, 0.12) * (1 - s) ** 1.5;
-            for (let i = 0; i < 8; i++) {
-              const x = BALL_C[0] + (rnd(i, 61) - 0.5) * BALL_R * 2.2 + s * 20;
-              const y = BALL_C[1] - BALL_R * 1.15 - s * 80 * (0.6 + 0.4 * rnd(i, 62));
-              const r = (12 + 14 * s) * (0.7 + 0.5 * rnd(i, 63));
-              const gr = ctx.createRadialGradient(x, y + r * 0.4, r * 0.1, x, y, r);
-              gr.addColorStop(0, rgba('#ffd0a0', a * 0.85));
-              gr.addColorStop(0.55, rgba('#a8b0d0', a * 0.7));
-              gr.addColorStop(1, rgba('#6a7094', 0));
-              ctx.fillStyle = gr;
-              ctx.beginPath();
-              ctx.arc(x, y, r, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-        },
-      };
-    },
+// ——— the loop ———
+
+/** The loop (s), and the crash in it: the ball at rest sinks into the melt and is gone under the lip, a new one comes
+ *  down the short diagonal and crashes in, the splash flies, the ring catches, and it settles to rest. */
+const LOOP = 6;
+const AT = 2;
+const DUR = 3;
+/** The beat's moments (of DUR): the sink, the fall, the impact. */
+const SINK = 0.14;
+const FALL0 = 0.15;
+const HIT = 0.36;
+/** Where the new one comes in from (inside the frame, up the trail). */
+const FROM: [number, number] = [BALL_C[0] + STREAM[0] * BALL_R * 3.1, BALL_C[1] + STREAM[1] * BALL_R * 3.1];
+/** The melt's near edge on the card, where the ball sinks out of sight: a dish just under its seat (at rest the
+ *  whole ball is above it, so nothing of it is cut until it moves). */
+const LIP: [number, number][] = Array.from({ length: 25 }, (_, i) => {
+  const x = BALL_C[0] + (i / 12 - 1) * BALL_R * 1.3;
+  const v = (x - BALL_C[0]) / BALL_R;
+  return [x, BALL_C[1] + BALL_R * (1.07 - 0.5 * v * v)];
+});
+/** The splash: beads of burning slush thrown out from the lip on arcs, each landing by a ring fire (it catches). */
+const BEADS = FLAME_AT.flatMap((q, i) =>
+  [0, 1].map((j) => {
+    const k = i * 2 + j;
+    const a = Math.atan2(q.f.y, q.f.x) + (rnd(k, 71) - 0.5) * 0.2;
+    const [x0, y0] = CAM.proj([Math.cos(a) * RC, Math.sin(a) * RC, hgt(Math.cos(a) * RC, Math.sin(a) * RC) + 0.3]);
+    return { x0, y0, x1: q.x + (rnd(k, 72) - 0.5) * q.h * 0.6, y1: q.y - 1, up: 50 + 40 * rnd(k, 73), r: 1.6 + 1.6 * rnd(k, 74), dt: rnd(k, 75) * 0.05 };
   }),
 );
+const ease = (x: number): number => x * x * (3 - 2 * x);
+
+registerCardScene(FIREBALL_CARD, (k) => {
+  const ball = k.image('ball');
+  const P = Math.PI * 2;
+  const w = (rate: number) => loopRate(LOOP, rate);
+  /** The ball now: where, its size, its squash, how far sunk (0…1), the fire's lean and draw-out. */
+  const state = { x: BALL_C[0], y: BALL_C[1], s: 1, sq: 0, sink: 0, gone: 0, ang: REST_ANG, m: 1, hot: 0 };
+  let u = -1;
+  const drawBall = (ctx: Ctx, x: number, y: number, s: number, sq: number) => {
+    const b = ball.box;
+    ctx.save();
+    // (squashed from its seat at the bottom)
+    ctx.translate(x, y + BALL_R * s);
+    ctx.scale(s * (1 + sq * 0.12), s * (1 - sq * 0.16));
+    ctx.translate(-BALL_C[0], -BALL_C[1] - BALL_R);
+    ctx.drawImage(ball.img, b.x, b.y, b.w, b.h);
+    ctx.restore();
+  };
+  return {
+    loop: LOOP,
+    *prepare() {
+      for (const col of FIRE) {
+        billows(col, false, BILLOWS);
+        yield;
+      }
+      billows(SMOKE, true, BILLOWS);
+    },
+    update(_dt, t) {
+      const v = (((t - AT) % LOOP) + LOOP) % LOOP;
+      u = v < DUR ? v / DUR : -1;
+      Object.assign(state, { x: BALL_C[0], y: BALL_C[1], s: 1, sq: 0, sink: 0, gone: 0, ang: REST_ANG, m: 1, hot: 0 });
+      if (u < 0) return;
+      // the sink: it settles into the melt and goes down under the lip
+      if (u < FALL0) state.sink = state.gone = ease(Math.min(1, u / SINK));
+      // the fall: in from up the trail, kindling from a point, speeding up, its tail drawn out behind it
+      if (u >= FALL0 && u < HIT) {
+        const p = (u - FALL0) / (HIT - FALL0);
+        const q = p ** 1.7;
+        state.x = FROM[0] + (BALL_C[0] - FROM[0]) * q;
+        state.y = FROM[1] + (BALL_C[1] - FROM[1]) * q;
+        state.s = ease(Math.min(1, p / 0.2));
+        // (the hole's light dims as the next one comes, gone by the time it lands)
+        state.gone = 1 - ease(p);
+        state.ang = STREAM_ANG;
+        state.m = 1 + 0.9 * Math.sin(Math.PI * Math.min(1, p * 1.1)) ** 0.6;
+      } else if (u >= HIT) {
+        // the impact: squashed into its seat, ringing back; the fire swings back up to rest as the trail goes
+        const h = (u - HIT) / (1 - HIT);
+        state.sq = spring(h, 3, 0.04);
+        const back = ease(Math.min(1, h / 0.5));
+        state.ang = STREAM_ANG + (REST_ANG - STREAM_ANG) * back;
+        state.hot = h < 0.25 ? bump(h / 0.25, 0.12) : 0;
+      }
+    },
+    draw(ctx, t) {
+      const ph = (t / 0.75) % 1;
+      const rph = (t / 1.5) % 1;
+      const h = u >= HIT ? (u - HIT) / (1 - HIT) : -1;
+      // the ring catches: each fire flares as its bead lands, one after another out from the lip, then burns down
+      const flare = (q: FlameAt) => (h < 0 ? 1 : 1 + 0.55 * bump((h - 0.06 - q.f.ord * 0.14) / 0.4, 0.22));
+      // the firelight breathing over the snow round the ball (and a flash out over it at the impact)
+      const breathe = Math.sin(t * w(5.3)) * 0.5 + Math.sin(t * w(8.9) + 1) * 0.3;
+      const gone = state.gone;
+      glowFast(ctx, BALL_C[0], BALL_C[1] + BALL_R * 0.6, BALL_R * 3.2, '#ff8a2a', (0.07 + 0.04 * breathe) * (1 - 0.6 * gone) + 0.3 * state.hot);
+      if (state.hot > 0) {
+        glowFast(ctx, BALL_C[0], BALL_C[1] + BALL_R * 0.4, BALL_R * (1.6 + 2.4 * Math.min(1, h / 0.2)), '#ffd8a0', 0.45 * state.hot);
+        glowFast(ctx, BALL_C[0], BALL_C[1] + BALL_R * 0.5, BALL_R * 1.4, '#fffbe8', 0.7 * state.hot);
+      }
+      // the ball now: sinking (all below the near lip hidden, its fire dying down into the hole with it), or at rest,
+      // or coming down
+      const dy = state.sink * BALL_R * 2.3;
+      const R = BALL_R * state.s;
+      const fa = state.sink > 0 ? (1 - state.sink) ** 0.7 : Math.min(1, state.s * 1.4);
+      const lipClip = (g: Ctx) => {
+        if (state.sink <= 0) return;
+        const clip = new Path2D();
+        clip.moveTo(0, 0);
+        clip.lineTo(W, 0);
+        clip.lineTo(W, LIP[LIP.length - 1][1]);
+        for (let i = LIP.length - 1; i >= 0; i--) clip.lineTo(LIP[i][0], LIP[i][1]);
+        clip.lineTo(0, LIP[0][1]);
+        clip.closePath();
+        g.clip(clip);
+      };
+      // (its light ahead of it as it comes)
+      if (u >= FALL0 && u < HIT) {
+        // (it kindles in a flare of its own light: a hot point swelling as the ball grows out of it)
+        const p = (u - FALL0) / (HIT - FALL0);
+        const kin = rise(p, 0.08) * (1 - state.s * 0.6);
+        glowFast(ctx, state.x, state.y, BALL_R * (0.9 + 1.5 * state.s), '#ff7a20', 0.5 * rise(p, 0.08));
+        glowFast(ctx, state.x, state.y, BALL_R * 0.9, '#fff2c8', 0.8 * kin);
+      }
+      // the far fires (behind the ball) and the ball's fire
+      ringGlows(ctx, flare);
+      fireLayer(ctx, (g) => {
+        ringFires(g, true, rph, flare);
+        g.save();
+        lipClip(g);
+        ballFire(g, state.x, state.y + dy, R, state.ang, ph, fa, state.sink > 0 ? 1 - state.sink * 0.5 : state.m);
+        g.restore();
+      });
+      // the hiss: as it goes under, a gout of steam boils up out of the hole and fills the crater, thinning as the
+      // next one comes down through it
+      if (u >= 0 && u < 0.6) {
+        for (let i = 0; i < 12; i++) {
+          const s = Math.min(1, Math.max(0, (u - i * 0.01) / 0.45));
+          const a = rise(s, 0.16) * (1 - s) ** 1.3 * 0.95;
+          if (a <= 0.01) continue;
+          const x = BALL_C[0] + (rnd(i, 91) - 0.5) * BALL_R * 2.3 + s * 16;
+          const y = BALL_C[1] + BALL_R * (0.3 - 0.3 * rnd(i, 92)) - s * (BALL_R * 1.5 + 40 * rnd(i, 93));
+          const r = (24 + 26 * s) * (0.7 + 0.5 * rnd(i, 94));
+          const gr = ctx.createRadialGradient(x, y + r * 0.45, r * 0.1, x, y, r);
+          gr.addColorStop(0, rgba('#ffd8b0', a));
+          gr.addColorStop(0.6, rgba('#aab2d2', a * 0.85));
+          gr.addColorStop(1, rgba('#6a7094', 0));
+          ctx.fillStyle = gr;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, P);
+          ctx.fill();
+        }
+      }
+      ctx.save();
+      lipClip(ctx);
+      drawBall(ctx, state.x, state.y + dy, state.s, state.sq);
+      ctx.restore();
+      if (state.gone > 0) glowFast(ctx, BALL_C[0], BALL_C[1] + BALL_R * 0.7, BALL_R * 1.5, '#ff9a3a', 0.25 * state.gone);
+      // the splash: burning beads flying out to the ring
+      if (h >= 0 && h < 0.35) {
+        for (const b of BEADS) {
+          const p = (h - b.dt) / 0.24;
+          if (p <= 0 || p >= 1) continue;
+          const x = b.x0 + (b.x1 - b.x0) * p;
+          const y = b.y0 + (b.y1 - b.y0) * p - b.up * 4 * p * (1 - p);
+          const a = Math.min(1, p / 0.15) * Math.min(1, (1 - p) / 0.2);
+          glowFast(ctx, x, y, b.r * 4, '#ff8a2a', 0.5 * a);
+          ctx.fillStyle = rgba('#ffe8a0', a);
+          ctx.beginPath();
+          ctx.arc(x, y, b.r, 0, P);
+          ctx.fill();
+        }
+      }
+      // its licks over its face, and the near fires
+      fireLayer(ctx, (g) => {
+        g.save();
+        lipClip(g);
+        ballLick(g, state.x, state.y + dy, R, state.ang, ph, state.sink > 0 ? 1 - state.sink : fa);
+        g.restore();
+        ringFires(g, false, rph, flare);
+      });
+      // the steam: a hiss as it sinks, a gout as it lands
+      const puffs = (s: number, a: number, big: number) => {
+        if (a <= 0.01) return;
+        for (let i = 0; i < 8; i++) {
+          const x = BALL_C[0] + (rnd(i, 61) - 0.5) * BALL_R * 2.2 + s * 20;
+          const y = BALL_C[1] - BALL_R * (0.4 + 0.75 * big) - s * 80 * (0.6 + 0.4 * rnd(i, 62));
+          const r = (12 + 14 * s) * (0.7 + 0.5 * rnd(i, 63)) * (0.6 + 0.4 * big);
+          const gr = ctx.createRadialGradient(x, y + r * 0.4, r * 0.1, x, y, r);
+          gr.addColorStop(0, rgba('#ffd0a0', a * 0.85));
+          gr.addColorStop(0.55, rgba('#a8b0d0', a * 0.7));
+          gr.addColorStop(1, rgba('#6a7094', 0));
+          ctx.fillStyle = gr;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, P);
+          ctx.fill();
+        }
+      };
+      if (h >= 0) {
+        const s = Math.min(1, h / 0.75);
+        puffs(s, rise(s, 0.1) * (1 - s) ** 1.5, 1);
+      }
+    },
+  };
+});
