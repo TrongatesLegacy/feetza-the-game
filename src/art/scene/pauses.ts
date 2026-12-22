@@ -3,7 +3,7 @@
 // sheet:loops --once`, src/devCardLoop.ts) measures every moving card's longest near-still run each time: under 0.2 %
 // of its pixels changing from one 1/30 s frame to the next, for 0.3 s or more, is a pause. A card on this list only
 // warns; one that pauses and isn't on it fails the audit, so no new card ships with a pause. Each entry is the run the
-// audit measured (s). As the retrofit batches give each card its ambient (src/art/scene/rare.ts: RareParts.ambient),
+// audit measured (s). As the retrofit batches give each card its ambient (src/art/scene/rare.ts: rareLive's `ambient`),
 // take it off: the loop audit says when a card on the list no longer pauses. The list only shrinks.
 //
 // A Rare with no ambient also fails `npm run check` (the content check: cardArtProblems, src/game/cardArt.ts) unless
