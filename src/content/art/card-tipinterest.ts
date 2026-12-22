@@ -757,88 +757,99 @@ function paintBody(ctx: Ctx, r: R): void {
   }
 }
 
-/** Her head (local: where the neck meets it at 0,0; facing left): `mood` 0 at rest, 1 honking (beak wide, eye wide),
- *  2 straining (eye squeezed shut). */
+/** Her head's hard parts, painted once a mood (local: the head's frame, where its centreline leaves the neck at 0,0;
+ *  facing left): the bill, the eye and the brow. The head itself (the skull, the cheeks) isn't here: it's
+ *  the top of her neck's one outline (neckHead), so the neck runs on into it with no seam (Tron, 2026-12-22). `mood` 0
+ *  at rest, 1 honking (beak wide, eye wide), 2 straining (eye squeezed shut). */
 function paintHead(ctx: Ctx, mood: 0 | 1 | 2): void {
   const open = mood === 1 ? 1 : 0;
-  // the beak: orange, the black nail at its tip, open when she honks
-  const upper = (c: Ctx) => {
-    c.moveTo(-14, -12);
-    c.quadraticCurveTo(-34, -14 - open * 6, -46, -6 - open * 8);
-    c.quadraticCurveTo(-44, -1 - open * 6, -30, -2 - open * 2);
-    c.lineTo(-14, 0);
-    c.closePath();
+  // the bill, side on (Tron, 2026-12-22: one wedge, nothing of its far side): the upper mandible deep, a nostril in
+  // it and the dark nail at its tip; the lower one thin beneath it; one gape line between. Shut, it's one shape with
+  // the gape inked across it; open (a honk), the two mandibles part from the gape's corner at the face, the sky
+  // showing between them and the tongue lying in the lower one.
+  const o = open;
+  const upperTop = (c: Ctx) => {
+    c.moveTo(-15, -13);
+    c.quadraticCurveTo(-31, -14 - o * 5, -44, -5 - o * 9);
+    c.quadraticCurveTo(-47.5, -2 - o * 9, -43, -1 - o * 8);
   };
-  const lower = (c: Ctx) => {
-    c.moveTo(-15, -1);
-    c.lineTo(-30, -1 + open * 2);
-    c.quadraticCurveTo(-42, 0 + open * 6, -43, 1 + open * 8);
-    c.quadraticCurveTo(-30, 6 + open * 6, -16, 5);
-    c.closePath();
+  const lowerBottom = (c: Ctx) => {
+    c.lineTo(-39, 2.5 + o * 7);
+    c.quadraticCurveTo(-28, 5 + o * 4, -16, 4.5);
   };
-  if (open) {
-    ctx.fillStyle = '#7a1a20';
-    ctx.beginPath();
-    ctx.moveTo(-16, -6);
-    ctx.lineTo(-44, -8);
-    ctx.lineTo(-42, 7);
-    ctx.lineTo(-16, 4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#e06070';
-    ctx.beginPath();
-    ctx.ellipse(-28, 0, 8, 3, 0, 0, TAU);
-    ctx.fill();
+  if (!open) {
+    const bill = (c: Ctx) => {
+      upperTop(c);
+      c.quadraticCurveTo(-42, 1.5, -39, 2.2);
+      lowerBottom(c);
+      c.lineTo(-15, -13);
+      c.closePath();
+    };
+    solid(ctx, bill, { x: -48, y: -16, w: 34, h: 22 }, 'plastic', '#ff9a34', { line: 1.6 });
+    within(ctx, bill, () => {
+      // the lower mandible a shade deeper, under the gape
+      ctx.fillStyle = rgba('#c05a14', 0.35);
+      ctx.beginPath();
+      ctx.moveTo(-16, -0.5);
+      ctx.quadraticCurveTo(-30, -0.5, -44, -0.5);
+      ctx.lineTo(-44, 8);
+      ctx.lineTo(-16, 8);
+      ctx.closePath();
+      ctx.fill();
+    });
+  } else {
+    const upper = (c: Ctx) => {
+      upperTop(c);
+      c.quadraticCurveTo(-30, -4, -16, -0.5);
+      c.lineTo(-15, -13);
+      c.closePath();
+    };
+    const lower = (c: Ctx) => {
+      c.moveTo(-16, -0.5);
+      c.quadraticCurveTo(-30, 1, -41, 6.5);
+      c.quadraticCurveTo(-42, 8.5, -39, 9.5);
+      lowerBottom(c);
+      c.closePath();
+    };
+    solid(ctx, lower, { x: -43, y: -1, w: 28, h: 13 }, 'plastic', '#f08a2a', { line: 1.4 });
+    // the tongue lying along the lower mandible
+    within(ctx, lower, () => {
+      ctx.fillStyle = '#e8707a';
+      ctx.beginPath();
+      ctx.moveTo(-18, 0.5);
+      ctx.quadraticCurveTo(-27, 1, -34, 4.5);
+      ctx.quadraticCurveTo(-27, 4.5, -18, 3);
+      ctx.closePath();
+      ctx.fill();
+    });
+    solid(ctx, upper, { x: -48, y: -25, w: 34, h: 25 }, 'plastic', '#ff9a34', { line: 1.6 });
   }
-  solid(ctx, lower, { x: -44, y: -2, w: 30, h: 16 }, 'plastic', '#f08a2a', { line: 1.6 });
-  // the head: a round skull, a knob at the beak's base
-  // (round and comic: a big skull, full cheeks, running down into the neck with no edge where they meet)
-  const face = (c: Ctx) => {
-    c.moveTo(-10, 10);
-    c.bezierCurveTo(-14, 2, -18, -4, -17, -12);
-    c.bezierCurveTo(-20, -30, -6, -42, 4, -40);
-    c.bezierCurveTo(16, -38, 22, -26, 19, -14);
-    c.bezierCurveTo(17, -4, 13, 4, 12, 12);
-  };
-  const head = (c: Ctx) => {
-    face(c);
-    c.lineTo(12, 16);
-    c.lineTo(-10, 16);
-    c.closePath();
-  };
-  solid(ctx, head, { x: -20, y: -42, w: 42, h: 58 }, 'plush', '#f6f2ec', { line: false, texA: 0.25 });
-  ctx.strokeStyle = '#4a4458';
-  ctx.lineWidth = 2;
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  face(ctx);
-  ctx.stroke();
-  bounce(ctx, head, -160, -60, [-4, -20], '#ffd8a0', 0.8, 5);
-  within(ctx, head, () => {
-    // her cheek's shade, away from the sun
-    const g = ctx.createRadialGradient(14, -4, 2, 14, -4, 22);
-    g.addColorStop(0, rgba('#7a7aa8', 0.5));
-    g.addColorStop(1, rgba('#7a7aa8', 0));
-    ctx.fillStyle = g;
-    ctx.fillRect(-20, -40, 40, 50);
-  });
-  solid(ctx, upper, { x: -46, y: -16, w: 32, h: 16 }, 'plastic', '#ff9a34', { line: 1.6 });
+  // the ridge's shine
   ctx.fillStyle = '#ffe0a0';
   ctx.globalAlpha = 0.7;
   ctx.beginPath();
-  ctx.ellipse(-28, -9 - open * 3, 8, 1.4, -0.1 - open * 0.15, 0, TAU);
+  ctx.ellipse(-28, -10.5 - o * 3, 8, 1.3, -0.08 - o * 0.2, 0, TAU);
   ctx.fill();
   ctx.globalAlpha = 1;
-  // the nail and the nostril
+  if (!open) {
+    // the gape: one line from the face nearly to the nail, a little hooked down at the corner
+    ctx.strokeStyle = rgba('#5a2a14', 0.9);
+    ctx.lineWidth = 1.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-41, -0.6);
+    ctx.quadraticCurveTo(-28, -0.8, -17, -0.2);
+    ctx.quadraticCurveTo(-15.5, 0.5, -15, 2);
+    ctx.stroke();
+  }
+  // the nail at the tip and the nostril
   ctx.fillStyle = '#3a2420';
   ctx.beginPath();
-  ctx.ellipse(-44, -6 - open * 8, 2.4, 2, 0, 0, TAU);
+  ctx.ellipse(-44.5, -4 - o * 8.5, 2.2, 2.4, 0.3, 0, TAU);
   ctx.fill();
   ctx.beginPath();
-  ctx.ellipse(-26, -8 - open * 2, 2.4, 1, -0.2, 0, TAU);
+  ctx.ellipse(-25, -8.5 - o * 2.5, 2.4, 1, -0.15 - o * 0.2, 0, TAU);
   ctx.fill();
-  // the knob
-  solid(ctx, (c) => c.ellipse(-14, -14, 5, 5, 0, 0, TAU), { x: -19, y: -19, w: 10, h: 10 }, 'plastic', '#f08a2a', { line: 1.4 });
   // the eye
   if (mood === 2) {
     ctx.strokeStyle = '#1a1418';
@@ -1013,7 +1024,8 @@ function goosePose(t: number): GoosePose {
   let hy = -90 + Math.sin(phase(t, 1, w(1 / 2) * TAU)) * 2;
   let ha = look * 0.08;
   let rise = 0;
-  let sy = 1;
+  // (her breathing: a slow swell of her body all through the loop, so she's never quite still)
+  let sy = 1 + 0.012 * Math.sin(phase(t, 3, w(0.5) * TAU));
   let tilt = 0;
   let mood: 0 | 1 | 2 = 0;
   // the honks: up and forward, beak wide
@@ -1056,12 +1068,14 @@ function goosePose(t: number): GoosePose {
     const watch = bump(t, POP + 0.1, LAND + 0.2);
     ha += watch * 0.3 * Math.sin(((t - POP) / (LAND - POP)) * Math.PI - 0.5);
   }
-  // a preen: her beak down into the feathers of her breast
+  // a bow: her neck arched forward and down over the nest to admire her gold, the head carried on the neck's line,
+  // the bill tipped gently down (Tron, 2026-12-22: the neck bends, the head never hinges at a kink; it was a preen
+  // with the head cranked down at the skull), and a little nod as she looks
   const pn = ease(bump(t, 4.75, 5.95));
   if (pn > 0) {
-    hx = lerp(hx, 4, pn);
-    hy = lerp(hy, -60, pn);
-    ha = lerp(ha, -1.25 + Math.sin(t * 30) * 0.1 * pn, pn);
+    hx = lerp(hx, -34, pn);
+    hy = lerp(hy, -66, pn);
+    ha = lerp(ha, -0.42 + Math.sin((t - 4.75) * 7) * 0.04 * pn, pn);
   }
   return { rise, sy, tilt, hx, hy, ha, mood };
 }
@@ -1118,64 +1132,130 @@ function goose(ctx: Ctx, P: Parts, t: number): { hx: number; hy: number } {
   const by = oy + (-50 * Math.sin(g.tilt) - 62 * g.sy * Math.cos(g.tilt));
   const hx = bx + g.hx;
   const hy = by + g.hy;
-  // the neck: a thick S of white, thinning to the head, shaded on its right, lit on its left
+  // her neck and head: ONE outline round one spline centreline (Tron, 2026-12-22: no head stuck on a neck), offset
+  // either side by a width that's thick at the body, thins up the neck and swells again into the skull, closed round
+  // the crown; filled, shaded and inked as one form, so it bends through the beat without a seam. The centreline: a
+  // cubic up the neck, arriving along the head's own axis, then straight on up the head's axis to the skull's middle.
+  const HS = 1.25;
+  const ca = Math.cos(g.ha);
+  const sa = Math.sin(g.ha);
+  const inHead = (lx: number, ly: number): [number, number] => [hx + HS * (lx * ca - ly * sa), hy + HS * (lx * sa + ly * ca)];
   const p0: [number, number] = [bx + 6, by + 6];
   const p1: [number, number] = [bx - 30, by - 22];
-  const p2: [number, number] = [hx + 24, hy + 34];
-  const p3: [number, number] = [hx, hy];
-  const N = 16;
-  const pts: [number, number, number, number][] = [];
-  for (let i = 0; i <= N; i++) {
-    const s = i / N;
-    const m = 1 - s;
-    const x = m * m * m * p0[0] + 3 * m * m * s * p1[0] + 3 * m * s * s * p2[0] + s * s * s * p3[0];
-    const y = m * m * m * p0[1] + 3 * m * m * s * p1[1] + 3 * m * s * s * p2[1] + s * s * s * p3[1];
-    pts.push([x, y, 0, 13 + 15 * (1 - s) ** 1.6]);
+  // (the neck reaches the skull from its back-underside: its last stretch comes up from behind and below the head)
+  const p2 = inHead(22, 36);
+  const p3 = inHead(2, 8);
+  const NN = 16;
+  const NH = 8;
+  /** The centreline's points and the half width at each. */
+  const pts: [number, number, number][] = [];
+  for (let i = 0; i <= NN; i++) {
+    const t1 = i / NN;
+    const m = 1 - t1;
+    const x = m * m * m * p0[0] + 3 * m * m * t1 * p1[0] + 3 * m * t1 * t1 * p2[0] + t1 * t1 * t1 * p3[0];
+    const y = m * m * m * p0[1] + 3 * m * m * t1 * p1[1] + 3 * m * t1 * t1 * p2[1] + t1 * t1 * t1 * p3[1];
+    // (thickest at the breast, thinnest a little under the head, widening again into the throat and the back of the
+    // skull)
+    pts.push([x, y, 10.5 * HS + (28 - 10.5 * HS) * (1 - t1) ** 1.6 + 3.5 * HS * ease(sat((t1 - 0.6) / 0.4))]);
   }
+  // up the head: from the throat (local y 8) to the skull's middle (y -22), swelling from the neck's width to the
+  // skull's (the cheeks fullest a little under the eye)
+  for (let i = 1; i <= NH; i++) {
+    const k = i / NH;
+    const [x, y] = inHead(1, lerp(8, -22, k));
+    pts.push([x, y, HS * lerp(14, 18, ease(sat(k * 1.2)))]);
+  }
+  const n = pts.length - 1;
+  // the offsets either side (for laying the light and shade along its sides)
   const left: [number, number][] = [];
   const right: [number, number][] = [];
-  for (let i = 0; i <= N; i++) {
+  for (let i = 0; i <= n; i++) {
     const a = pts[Math.max(0, i - 1)];
-    const b = pts[Math.min(N, i + 1)];
-    let nx = -(b[1] - a[1]);
-    let ny = b[0] - a[0];
+    const c = pts[Math.min(n, i + 1)];
+    let nx = -(c[1] - a[1]);
+    let ny = c[0] - a[0];
     const l = Math.hypot(nx, ny) || 1;
     nx /= l;
     ny /= l;
-    left.push([pts[i][0] - nx * pts[i][3], pts[i][1] - ny * pts[i][3]]);
-    right.push([pts[i][0] + nx * pts[i][3], pts[i][1] + ny * pts[i][3]]);
+    left.push([pts[i][0] - nx * pts[i][2], pts[i][1] - ny * pts[i][2]]);
+    right.push([pts[i][0] + nx * pts[i][2], pts[i][1] + ny * pts[i][2]]);
   }
-  const neck = (c: Ctx) => {
-    c.moveTo(...left[0]);
-    for (const p of left) c.lineTo(...p);
-    for (let i = N; i >= 0; i--) c.lineTo(...right[i]);
+  // the silhouette: the envelope of discs swept along the centreline (so a tight bend never folds
+  // its inner side over into a notch), the skull's disc its round crown. Inked by sweeping it a unit wider first in
+  // ink, then filling it: one clean line all round, left open at the breast where the neck grows out of her body.
+  const sweep = (c: Ctx, grow: number, from: number) => {
+    c.beginPath();
+    for (let i = from; i < n; i++) {
+      for (let j = 0; j < 4; j++) {
+        const u = j / 4;
+        const x = lerp(pts[i][0], pts[i + 1][0], u);
+        const y = lerp(pts[i][1], pts[i + 1][1], u);
+        const r = lerp(pts[i][2], pts[i + 1][2], u) + grow;
+        c.moveTo(x + r, y);
+        c.arc(x, y, r, 0, TAU);
+      }
+    }
+    c.moveTo(pts[n][0] + pts[n][2] + grow, pts[n][1]);
+    c.arc(pts[n][0], pts[n][1], pts[n][2] + grow, 0, TAU);
+  };
+  // (its root, where it grows out of her breast, a strip with a flat end inside the body as the old neck had, not
+  // discs: a disc there would bulge out over her breast)
+  const BASE = 3;
+  const root: [number, number][] = [...left.slice(0, BASE + 2), ...right.slice(0, BASE + 2).reverse()];
+  // (turning the same way as the discs' arcs, so where they overlap the nonzero fill and clip don't cancel to a hole)
+  let area = 0;
+  root.forEach((p, i) => {
+    const q = root[(i + 1) % root.length];
+    area += p[0] * q[1] - q[0] * p[1];
+  });
+  if (area < 0) root.reverse();
+  const body = (c: Ctx) => {
+    sweep(c, -1, BASE);
+    c.moveTo(...root[0]);
+    for (const p of root) c.lineTo(...p);
     c.closePath();
   };
+  ctx.fillStyle = '#4a4458';
+  sweep(ctx, 1, BASE);
+  ctx.fill();
   ctx.fillStyle = '#f6f2ec';
-  ctx.beginPath();
-  neck(ctx);
+  body(ctx);
   ctx.fill();
   ctx.save();
-  ctx.beginPath();
-  neck(ctx);
+  body(ctx);
   ctx.clip();
-  // (its shade side: the right, away from the sun)
+  // (one light over all of it: the sun up and to the left; the shade side the right, the back of her neck and head)
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
   ctx.strokeStyle = rgba('#8a88b0', 0.45);
   ctx.lineWidth = 12;
   ctx.beginPath();
   right.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
   ctx.stroke();
-  ctx.strokeStyle = rgba('#fff0c8', 0.7);
+  ctx.strokeStyle = rgba('#fff0c8', 0.6);
   ctx.lineWidth = 5;
   ctx.beginPath();
   left.forEach((p, i) => (i ? ctx.lineTo(p[0] + 1, p[1]) : ctx.moveTo(p[0] + 1, p[1])));
   ctx.stroke();
+  // the cheek's shade, round under the back of the skull, and the morning's warm light on the crown
+  const [cx, cy] = inHead(12, -6);
+  const cg = ctx.createRadialGradient(cx, cy, 2, cx, cy, 24);
+  cg.addColorStop(0, rgba('#7a7aa8', 0.35));
+  cg.addColorStop(1, rgba('#7a7aa8', 0));
+  ctx.fillStyle = cg;
+  ctx.fillRect(cx - 26, cy - 26, 52, 52);
+  const [tx, ty] = inHead(-4, -30);
+  const tg = ctx.createRadialGradient(tx, ty, 1, tx, ty, 16);
+  tg.addColorStop(0, rgba('#fff4dc', 0.7));
+  tg.addColorStop(1, rgba('#fff4dc', 0));
+  ctx.fillStyle = tg;
+  ctx.fillRect(tx - 18, ty - 18, 36, 36);
   // the furrows down a goose's neck
   ctx.strokeStyle = rgba('#a8a0b8', 0.45);
   ctx.lineWidth = 0.8;
   for (const f of [0.35, 0.6]) {
     ctx.beginPath();
-    for (let i = 3; i < N - 1; i++) {
+    for (let i = 3; i < NN - 1; i++) {
       const px = lerp(pts[i][0], right[i][0], f);
       const py = lerp(pts[i][1], right[i][1], f);
       if (i > 3) ctx.lineTo(px, py);
@@ -1184,20 +1264,11 @@ function goose(ctx: Ctx, P: Parts, t: number): { hx: number; hy: number } {
     ctx.stroke();
   }
   ctx.restore();
-  ctx.strokeStyle = '#4a4458';
-  ctx.lineWidth = 2;
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  left.slice(4).forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
-  ctx.stroke();
-  ctx.beginPath();
-  right.slice(3).forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
-  ctx.stroke();
-  // her head
+  // her bill, eye and brow on the head
   ctx.save();
   ctx.translate(hx, hy);
   ctx.rotate(g.ha);
-  ctx.scale(1.25, 1.25);
+  ctx.scale(HS, HS);
   ctx.drawImage(P.heads[g.mood], -HEAD_O.x, -HEAD_O.y);
   ctx.restore();
   return { hx, hy };
