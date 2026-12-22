@@ -312,20 +312,67 @@ function snakeHead(): HTMLCanvasElement {
   ctx.moveTo(18, 140);
   ctx.bezierCurveTo(18, 96, 78, 116, 78, 74);
   ctx.stroke();
-  // open jaws
+  // open jaws, seen side on: see-through (no inside of the mouth, no far jaw), so the scene shows in the V between
+  // them; behind the hinge the back of the head joins the two jaws (one outline with the coil, no ink across the
+  // join), a little dark gullet only in the corner where they meet
   ctx.beginPath();
-  ctx.moveTo(60, 60);
-  ctx.lineTo(132, 40);
-  ctx.lineTo(96, 76);
-  ctx.lineTo(136, 96);
-  ctx.lineTo(62, 92);
+  ctx.moveTo(44, 74);
+  ctx.lineTo(60, 58);
+  ctx.lineTo(96, 68);
+  ctx.lineTo(97, 76);
+  ctx.lineTo(99, 84);
+  ctx.lineTo(62, 95);
+  ctx.lineTo(48, 84);
   ctx.closePath();
-  ctx.fillStyle = '#c8304a';
+  ctx.fillStyle = lin(ctx, 0, 58, 0, 95, [[0, col], [1, shade(col, -0.1)]]);
   ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(95, 71);
+  ctx.quadraticCurveTo(102, 76, 96, 81);
+  ctx.quadraticCurveTo(95, 76, 95, 71);
+  ctx.fillStyle = '#5a1020';
+  ctx.fill();
+  // the jaws: filled, then inked round their outsides and inner edges, never back across the head
+  ctx.beginPath();
+  ctx.moveTo(44, 74);
+  ctx.quadraticCurveTo(50, 34, 102, 36);
+  ctx.lineTo(132, 40);
+  ctx.lineTo(98, 70);
+  ctx.closePath();
+  ctx.fillStyle = lin(ctx, 44, 30, 120, 70, [[0, shade(col, 0.4)], [1, col]]);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(48, 84);
+  ctx.quadraticCurveTo(70, 110, 136, 96);
+  ctx.lineTo(100, 82);
+  ctx.closePath();
+  ctx.fillStyle = shade(col, -0.1);
+  ctx.fill();
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(44, 74);
+  ctx.quadraticCurveTo(50, 34, 102, 36);
+  ctx.lineTo(132, 40);
+  // (the V tapers to a point at the hinge)
+  ctx.lineTo(98, 70);
+  ctx.lineTo(96.5, 76);
+  ctx.lineTo(100, 82);
+  ctx.lineTo(136, 96);
+  ctx.quadraticCurveTo(70, 110, 48, 84);
   stroke(ctx, 4);
-  // fangs
+  // the gums: a thin pink edge along each jaw's inside
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#e8708a';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(125, 47);
+  ctx.lineTo(102, 67.5);
+  ctx.moveTo(128, 91.4);
+  ctx.lineTo(104, 82.6);
+  ctx.stroke();
+  // fangs, on the jaws' inner edges
   ctx.fillStyle = '#ffffff';
-  for (const [x, y, d] of [[118, 46, 1], [120, 92, -1]] as const) {
+  for (const [x, y, d] of [[118, 51.8, 1], [120, 89.4, -1]] as const) {
     ctx.beginPath();
     ctx.moveTo(x - 6, y);
     ctx.lineTo(x, y + d * 16);
@@ -334,24 +381,6 @@ function snakeHead(): HTMLCanvasElement {
     ctx.fill();
     stroke(ctx, 2);
   }
-  // head plates
-  ctx.beginPath();
-  ctx.moveTo(44, 74);
-  ctx.quadraticCurveTo(50, 34, 102, 36);
-  ctx.lineTo(132, 40);
-  ctx.lineTo(92, 64);
-  ctx.closePath();
-  ctx.fillStyle = lin(ctx, 44, 30, 120, 70, [[0, shade(col, 0.4)], [1, col]]);
-  ctx.fill();
-  stroke(ctx, 4);
-  ctx.beginPath();
-  ctx.moveTo(48, 84);
-  ctx.quadraticCurveTo(70, 110, 136, 96);
-  ctx.lineTo(96, 88);
-  ctx.closePath();
-  ctx.fillStyle = shade(col, -0.1);
-  ctx.fill();
-  stroke(ctx, 4);
   // eye
   ellipse(ctx, 76, 52, 9, 7);
   ctx.fillStyle = '#ffe96a';
@@ -360,10 +389,10 @@ function snakeHead(): HTMLCanvasElement {
   ellipse(ctx, 78, 52, 2.5, 6);
   ctx.fillStyle = INK;
   ctx.fill();
-  // tongue
+  // the tongue, flicking out from the back of the mouth through the gap
   ctx.beginPath();
-  ctx.moveTo(110, 70);
-  ctx.lineTo(140, 68);
+  ctx.moveTo(95, 76);
+  ctx.quadraticCurveTo(118, 74, 140, 68);
   ctx.lineTo(148, 60);
   ctx.moveTo(140, 68);
   ctx.lineTo(148, 76);
