@@ -2,12 +2,11 @@
 // afternoon, low behind a ball machine: the court's lines running away in perspective to the far baseline, the net and
 // its post, the green windbreak on the fence, trees and a blue sky with fair-weather cloud. The machine is the biggest
 // thing in the picture: a boxy green cabinet on wheels, a wire hopper on top heaped with pizzas, its launch mouth
-// aimed over the net. It whirs, shudders and lobs a pizza, spinning, high over the net onto the front of the four feet
-// waiting on the far baseline (Hairy Harold first, then Toe-Sock Tina, Pedicure Patty and Clumsy Clara): splat, a puff
-// of orange clay, Harold knocked back and hopping, cheese on his toes; the others flinch; the next pizza drops from the
-// hopper into the machine, and it whirs up again.
+// aimed over the net. It whirs, shudders and lobs a pizza, spinning, high over the net onto Hairy Harold's toes, waiting
+// alone on the far baseline: splat, a puff of orange clay, Harold knocked back and hopping, cheese on his toes; the next
+// pizza drops from the hopper into the machine, and it whirs up again.
 //
-// Far to near: the sky and the trees, the fence, the court and its lines, the net; live: the feet, the pizza in flight,
+// Far to near: the sky and the trees, the fence, the court and its lines, the net; live: Harold, the pizza in flight,
 // the splat and the dust, the machine (its wheels, its shudder, the pizza feeding in), the hopper's pizzas.
 
 import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../art/scene/card';
@@ -48,19 +47,16 @@ const BASE = 196;
 const NET_TOP = 210;
 const NET_FOOT = 236;
 const VP = 330;
-/** The four feet on the far baseline, the front first: their soles, widths. */
+/** The foot on the far baseline: Harold, his sole, his width. */
 const FEET = [
   { id: 'harold', x: 336, y: 200, w: 84 },
-  { id: 'tina', x: 412, y: 194, w: 70 },
-  { id: 'patty', x: 474, y: 190, w: 62 },
-  { id: 'clara', x: 526, y: 186, w: 56 },
 ] as const;
 /** The machine: its mouth (where the pizza leaves) and its body's box. */
 const MOUTH = { x: 196, y: 168 };
 /** The beats: whir, the pop, the hit, the knock done, the feed, whir again. */
 const B = { whir: 0.0, pop: 0.8, hit: 2.25, recover: 4.2, feed0: 4.6, feed1: 5.6 };
 /** The still: the pizza a moment from Harold's toes, its arc's trail back over the net to the machine's mouth, the
- *  feet bracing. */
+ *  foot bracing. */
 const STILL_T = 2.16;
 
 // ——— the still world ———
@@ -216,7 +212,7 @@ function court(ctx: Ctx, r: R): void {
     ctx.stroke();
   }
   // the near court: a deeper, damper band of clay towards us, ball marks, and bare footprints wandering up to the
-  // baseline (where the four feet walked out to wait)
+  // baseline (where Harold walked out to wait)
   const ng = ctx.createLinearGradient(0, 236, 0, H);
   ng.addColorStop(0, rgba('#7a2a10', 0));
   ng.addColorStop(1, rgba('#7a2a10', 0.32));
@@ -332,10 +328,152 @@ function net(ctx: Ctx): void {
   groundShadow(ctx, x0 + 2, NET_FOOT + 2, 8, 2, 0.5, '#3a1408');
 }
 
+/** The coach's ball cart on the far baseline at the right: a wire basket on four legs heaped with tennis balls, a
+ *  racket leaning on it, its shadow on the clay (the sun up and to the left). */
+function ballCart(ctx: Ctx): void {
+  const x = 474;
+  const y = 196;
+  const bw = 62;
+  const top = y - 62;
+  const bot = y - 26;
+  groundShadow(ctx, x + 12, y + 1, bw * 0.62, 6, 0.55, '#4a1406');
+  const wire = '#3a3e44';
+  // the legs
+  ctx.strokeStyle = wire;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (const dx of [-bw * 0.42, bw * 0.42]) {
+    ctx.moveTo(x + dx, bot);
+    ctx.lineTo(x + dx * 1.08, y);
+  }
+  ctx.stroke();
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  for (const dx of [-bw * 0.3, bw * 0.3]) {
+    ctx.moveTo(x + dx, bot - 2);
+    ctx.lineTo(x + dx * 1.1, y - 4);
+  }
+  ctx.stroke();
+  // the balls heaped in it, then the wire basket over them (a mesh you see them through)
+  const rr = rng(77);
+  const ball = (bx: number, by: number, rad: number) => {
+    const g = ctx.createRadialGradient(bx - rad * 0.4, by - rad * 0.4, rad * 0.1, bx, by, rad);
+    g.addColorStop(0, '#f4ff9a');
+    g.addColorStop(0.55, '#d4e83a');
+    g.addColorStop(1, '#7a8a14');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(bx, by, rad, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = rgba('#ffffff', 0.7);
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.arc(bx + rad * 0.9, by - rad * 0.2, rad * 0.75, 2.2, 4.1);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#2a3008', 0.7);
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.arc(bx, by, rad, 0, Math.PI * 2);
+    ctx.stroke();
+  };
+  ctx.fillStyle = rgba('#2a2a1a', 0.55);
+  ctx.beginPath();
+  ctx.moveTo(x - bw / 2, top + 4);
+  ctx.lineTo(x + bw / 2, top + 4);
+  ctx.lineTo(x + bw * 0.42, bot);
+  ctx.lineTo(x - bw * 0.42, bot);
+  ctx.fill();
+  for (let row = 0; row < 4; row++) {
+    const yy = bot - 5 - row * 8.5;
+    const half = bw * (0.38 + row * 0.03);
+    for (let bx = x - half + 5; bx < x + half - 3; bx += 9.5) ball(bx + (rr() - 0.5) * 2, yy + (rr() - 0.5) * 2, 4.8);
+  }
+  // the heap over the rim
+  for (let i = 0; i < 6; i++) ball(x - bw * 0.34 + i * 11 + (rr() - 0.5) * 3, top - 1 - Math.sin((i / 5) * Math.PI) * 6, 4.8);
+  ctx.strokeStyle = rgba(wire, 0.8);
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  for (let k = 0; k <= 8; k++) {
+    const u = k / 8;
+    ctx.moveTo(x - bw / 2 + u * bw, top + 4);
+    ctx.lineTo(x - bw * 0.42 + u * bw * 0.84, bot);
+  }
+  for (let k = 1; k < 4; k++) {
+    const u = k / 4;
+    const yy = top + 4 + (bot - top - 4) * u;
+    const hw = bw / 2 - (bw * 0.08) * u;
+    ctx.moveTo(x - hw, yy);
+    ctx.lineTo(x + hw, yy);
+  }
+  ctx.stroke();
+  // its rim and base, and the handles up
+  ctx.strokeStyle = wire;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x - bw / 2, top + 4);
+  ctx.lineTo(x + bw / 2, top + 4);
+  ctx.moveTo(x - bw * 0.42, bot);
+  ctx.lineTo(x + bw * 0.42, bot);
+  ctx.moveTo(x - bw / 2, top + 4);
+  ctx.lineTo(x - bw * 0.42, bot);
+  ctx.moveTo(x + bw / 2, top + 4);
+  ctx.lineTo(x + bw * 0.42, bot);
+  ctx.moveTo(x - bw / 2, top + 4);
+  ctx.lineTo(x - bw * 0.38, top - 18);
+  ctx.lineTo(x - bw * 0.2, top - 18);
+  ctx.moveTo(x + bw / 2, top + 4);
+  ctx.lineTo(x + bw * 0.38, top - 18);
+  ctx.lineTo(x + bw * 0.2, top - 18);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#ffffff', 0.55);
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(x - bw / 2, top + 3);
+  ctx.lineTo(x + bw / 2, top + 3);
+  ctx.stroke();
+  // a racket leaning on its right side: the grip down on the clay, the strung head up against the rim
+  ctx.save();
+  ctx.translate(x + bw * 0.52, y - 2);
+  ctx.rotate(-0.32);
+  solid(ctx, (p) => p.roundRect(-2.2, -26, 4.4, 26, 1.5), { x: -2.2, y: -26, w: 4.4, h: 26 }, 'leather', '#2a2a34', { line: 0.8 });
+  ctx.strokeStyle = '#c83a2a';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(0, -44, 12, 18, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#f4f0e8', 0.75);
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  for (let k = -9; k <= 9; k += 3) {
+    const hh = 17 * Math.sqrt(1 - (k / 12) ** 2);
+    ctx.moveTo(k, -44 - hh);
+    ctx.lineTo(k, -44 + hh);
+  }
+  for (let k = -15; k <= 15; k += 3.5) {
+    const ww = 11 * Math.sqrt(Math.max(0, 1 - (k / 18) ** 2));
+    ctx.moveTo(-ww, -44 + k);
+    ctx.lineTo(ww, -44 + k);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = '#1a1a22';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.ellipse(0, -44, 13.5, 19.5, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function world(ctx: Ctx, r: R): void {
   sky(ctx, r);
   fence(ctx);
   court(ctx, r);
+  // (a little back from Harold: smaller, its legs a few pixels up the clay)
+  ctx.save();
+  ctx.translate(476, 192);
+  ctx.scale(0.9, 0.9);
+  ctx.translate(-474, -196);
+  ballCart(ctx);
+  ctx.restore();
 }
 
 // ——— the machine (painted once) ———
@@ -678,8 +816,7 @@ function machine(ctx: Ctx, P: Parts, t: number): void {
   }
 }
 
-/** Each foot at t: waiting (a shuffle), bracing as the pizza comes, Harold knocked back and hopping, the others
- *  flinching. */
+/** The foot at t: waiting (a shuffle), bracing as the pizza comes, Harold knocked back and hopping. */
 function footAt(i: number, t: number): { hit: boolean; lift: number; tilt: number; dx: number } {
   const k = t - B.hit;
   const brace = sstep(B.pop + 0.6, B.hit, t) * (1 - sstep(B.hit, B.hit + 0.2, t));
@@ -689,9 +826,7 @@ function footAt(i: number, t: number): { hit: boolean; lift: number; tilt: numbe
     const hop = hit ? Math.abs(Math.sin((k / 0.5) * Math.PI)) * 18 * (1 - sstep(0.8, 1.6, k)) : 0;
     return { hit, lift: hop, tilt: knock * 0.2 + Math.sin(t * w(1)) * 0.02 - brace * 0.04, dx: knock * 16 };
   }
-  const flinch = k > 0.05 * i && k < 0.9 + 0.1 * i;
-  const hop = flinch ? Math.abs(Math.sin(((k - 0.05 * i) / 0.4) * Math.PI)) * 8 : 0;
-  return { hit: flinch, lift: hop, tilt: (flinch ? -0.03 : 0) + Math.sin(t * w(1) + i * 1.7) * 0.02 - brace * 0.03, dx: 0 };
+  return { hit: false, lift: 0, tilt: Math.sin(t * w(1) + i * 1.7) * 0.02 - brace * 0.03, dx: 0 };
 }
 
 function feet(ctx: Ctx, P: Parts, t: number): void {
