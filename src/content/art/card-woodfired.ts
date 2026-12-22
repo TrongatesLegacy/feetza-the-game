@@ -4,12 +4,11 @@
 // stands the fire-eater (Barefoot Bob, his jeans leg running up out of the picture), a torch gripped in
 // his toes. He puffs a small flame off it each beat, and each puff lights the next lantern along the string; on the
 // tenth he winds up (the torch drawn up and back, a crouch) and whips it round, and a fireball roars up beside him,
-// hangs, and flies away up over the tents, lighting the fair orange, the big red tenth lantern lit with it. Two
-// spectators framing the picture (Clara, Patty, their legs running out of the top) hop and cheer; the lanterns flash
-// and go dark for the next round. The fireball is the only big flame (no coals, no feathers: that's Phoenix Pact).
+// hangs, and flies away up over the tents, lighting the fair orange, the big red tenth lantern lit with it; the
+// lanterns flash and go dark for the next round. Bob is the only foot. The fireball is the only big flame (no coals, no feathers: that's Phoenix Pact).
 //
-// Far to near: the sky, the tents, the lanterns' string and poles, the hay floor, the stage and the barrel: painted
-// once. Live: the lanterns, the pennants, the spectators, Bob and his torch, the puffs and the fireball, its light.
+// Far to near: the sky, the tents, the lanterns' string and poles, the hay floor, the stage, the barrel and the bales:
+// painted once. Live: the lanterns, the pennants, Bob and his torch, the puffs and the fireball, its light.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -299,6 +298,114 @@ function barrel(ctx: Ctx, cx: number, base: number): void {
   ctx.fill();
 }
 
+/** A hay bale: a straw block, its top face catching the sky's last light, its front lit warm from the stage's torch
+ *  (to its left), two twine bands, loose straws poking out, its shadow on the hay. */
+function bale(ctx: Ctx, x: number, y: number, bw: number, bh: number, seed: number, shadow = true): void {
+  const top = bh * 0.3;
+  if (shadow) {
+    const sg = ctx.createRadialGradient(x + bw / 2 + 6, y + bh, 0, x + bw / 2 + 6, y + bh, bw * 0.7);
+    sg.addColorStop(0, rgba('#1a0a08', 0.7));
+    sg.addColorStop(1, rgba('#1a0a08', 0));
+    ctx.save();
+    ctx.translate(0, y + bh);
+    ctx.scale(1, 0.2);
+    ctx.translate(0, -(y + bh));
+    ctx.fillStyle = sg;
+    ctx.fillRect(x - bw * 0.2, y + bh - bw * 0.7, bw * 1.5, bw * 1.4);
+    ctx.restore();
+  }
+  // the front face
+  const fg = ctx.createLinearGradient(x, 0, x + bw, 0);
+  fg.addColorStop(0, '#f0b862');
+  fg.addColorStop(0.45, '#b8802e');
+  fg.addColorStop(1, '#4a2c12');
+  ctx.fillStyle = fg;
+  ctx.beginPath();
+  ctx.roundRect(x, y + top, bw, bh - top, 3);
+  ctx.fill();
+  // the top face
+  const tg = ctx.createLinearGradient(0, y, 0, y + top);
+  tg.addColorStop(0, '#b89a7a');
+  tg.addColorStop(1, '#e0b878');
+  ctx.fillStyle = tg;
+  ctx.beginPath();
+  ctx.moveTo(x + 2, y + top);
+  ctx.lineTo(x + bw * 0.1, y);
+  ctx.lineTo(x + bw * 0.96, y);
+  ctx.lineTo(x + bw - 2, y + top);
+  ctx.closePath();
+  ctx.fill();
+  // the straws: short strokes along each face
+  let q = seed * 97.3;
+  const rnd = () => {
+    q = (q * 9301 + 49297) % 233280;
+    return q / 233280;
+  };
+  ctx.lineWidth = 0.8;
+  for (let i = 0; i < bw * 3; i++) {
+    const sx = x + rnd() * bw;
+    const sy = y + top + 2 + rnd() * (bh - top - 4);
+    const lit = 1 - (sx - x) / bw;
+    ctx.strokeStyle = rgba(rnd() < 0.5 ? '#fff0b0' : '#4a2a0a', 0.35 + lit * 0.4);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + (rnd() - 0.5) * 3, sy + 3 + rnd() * 4);
+    ctx.stroke();
+  }
+  for (let i = 0; i < bw * 0.8; i++) {
+    const u = rnd();
+    const sy = y + rnd() * top;
+    const sx = x + bw * (0.1 - 0.08 * (sy - y) / top) + u * bw * 0.86;
+    ctx.strokeStyle = rgba(rnd() < 0.5 ? '#fff4c8' : '#6a4a2a', 0.35);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + 3 + rnd() * 3, sy + (rnd() - 0.5) * 1.5);
+    ctx.stroke();
+  }
+  // the twine bands (a dark cord, its lit edge towards the torch)
+  for (const [col, lw, dx] of [['#3a1a0a', 2.4, 0], ['#d87a3a', 0.9, -0.6]] as const) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw;
+    for (const v of [0.28, 0.72]) {
+      ctx.beginPath();
+      ctx.moveTo(x + bw * (v * 0.92 + 0.06) + dx, y);
+      ctx.lineTo(x + bw * v + dx, y + top);
+      ctx.lineTo(x + bw * v + dx, y + bh);
+      ctx.stroke();
+    }
+  }
+  // loose straws off its edges
+  ctx.strokeStyle = rgba('#f4d088', 0.85);
+  ctx.lineWidth = 0.9;
+  for (let i = 0; i < 22; i++) {
+    const side = i % 3;
+    const sx = side === 0 ? x : side === 1 ? x + bw : x + rnd() * bw;
+    const sy = side === 2 ? y + 1 : y + top + rnd() * (bh - top);
+    const a = side === 0 ? Math.PI + (rnd() - 0.5) : side === 1 ? (rnd() - 0.5) : -Math.PI / 2 + (rnd() - 0.5) * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + Math.cos(a) * (4 + rnd() * 5), sy + Math.sin(a) * (4 + rnd() * 5));
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#2a1408';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(x, y + top, bw, bh - top, 3);
+  ctx.moveTo(x + 2, y + top);
+  ctx.lineTo(x + bw * 0.1, y);
+  ctx.lineTo(x + bw * 0.96, y);
+  ctx.lineTo(x + bw - 2, y + top);
+  ctx.stroke();
+  // the torch's warm rim down its lit edge and along its top's front
+  ctx.strokeStyle = rgba('#ffb060', 0.8);
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(x + 1.5, y + bh - 3);
+  ctx.lineTo(x + 1.5, y + top + 1.5);
+  ctx.lineTo(x + bw * 0.6, y + top + 1.5);
+  ctx.stroke();
+}
+
 function world(ctx: Ctx, r: R): void {
   sky(ctx, r);
   tent(ctx, 70, GROUND + 4, 130, 120, '#f0e6d0', '#c8302a');
@@ -308,6 +415,10 @@ function world(ctx: Ctx, r: R): void {
   hay(ctx, r);
   stage(ctx);
   barrel(ctx, 142, 268);
+  // hay bales stacked by the stage at the right, one at the left by the barrel
+  bale(ctx, 452, 236, 90, 40, 1);
+  bale(ctx, 470, 206, 70, 34, 2, false);
+  bale(ctx, 24, 244, 86, 38, 3);
   // the lanterns' string between two poles
   ctx.strokeStyle = '#3a2a20';
   ctx.lineWidth = 4;
@@ -339,20 +450,11 @@ const TORCHLIGHT: FootLight = {
     { from: [0.7, -0.6], col: '#ffe0a0', a: 0.5, w: 2 },
   ],
 };
-const CROWD_L: FootLight = { ...TORCHLIGHT, rims: [{ from: [-0.8, -0.3], col: '#ffa860', a: 0.5, w: 2 }] };
-
-/** The crowd round the stage: who, where, how big. */
-const CROWD = [
-  { id: 'clara', x: 52, y: 292, w: 78, flip: false },
-  { id: 'patty', x: 512, y: 294, w: 82, flip: true },
-] as const;
 
 interface Parts {
   fay: LitFoot;
   fayUp: LitFoot;
   col: HTMLCanvasElement;
-  crowd: LitFoot[];
-  crowdCol: HTMLCanvasElement[];
   torch: HTMLCanvasElement;
   flame: HTMLCanvasElement;
   shadow: HTMLCanvasElement;
@@ -470,13 +572,6 @@ function* partsSteps(): Generator<void, Parts> {
   const fayUp = legTop(yield* litFootSteps(BOB.id, pose({ curl: -0.5, wiggle: [-0.6, 0.4, -0.3, 0.4, -0.4] }), BOB.w, { leg: 40, light: TORCHLIGHT }));
   const col = legColumn(fay, { col: '#2a1a3a', a: 0.18 }, 60);
   yield;
-  const crowd: LitFoot[] = [];
-  const crowdCol: HTMLCanvasElement[] = [];
-  for (const [i, c] of CROWD.entries()) {
-    crowd.push(legTop(yield* litFootSteps(c.id, pose({ curl: 0.05, wiggle: [0.1, -0.05, 0.1, -0.05, 0.1] }), c.w, { leg: 40, light: CROWD_L, flip: c.flip })));
-    crowdCol.push(legColumn(crowd[i], { col: '#1a0e20', a: 0.3 }, 60));
-    yield;
-  }
   for (const c of FIRE) {
     billows(c, false, FLAMES);
     yield;
@@ -493,7 +588,7 @@ function* partsSteps(): Generator<void, Parts> {
   sx.fillRect(0, 0, 64, 64);
   sx.restore();
   const ball = [ballSprite(1), ballSprite(2)];
-  return (partsC.v = { fay, fayUp, col, crowd, crowdCol, torch: torchSprite(), flame: flameSprite(), shadow, ball });
+  return (partsC.v = { fay, fayUp, col, torch: torchSprite(), flame: flameSprite(), shadow, ball });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -706,20 +801,6 @@ function pennants(ctx: Ctx, t: number): void {
   }
 }
 
-/** The crowd: each sways; they hop and cheer at the fireball. */
-function crowd(ctx: Ctx, P: Parts, t: number): void {
-  const cheer = t >= BALL && t < BALL + 1.6 ? Math.sin(((t - BALL) / 1.6) * Math.PI) : 0;
-  for (const [i, c] of CROWD.entries()) {
-    const hop = cheer * Math.abs(Math.sin((t - BALL) * 9 + i * 1.3));
-    const s = { tilt: Math.sin(t * w(TAU * 0.5) + i * 1.7) * 0.03, sx: 1, sy: 1 + hop * 0.06 - (1 - hop) * cheer * 0.05, lift: hop * 170 };
-    ctx.globalAlpha = 1 - hop * 0.4;
-    ctx.drawImage(P.shadow, c.x - c.w * 0.55, c.y - 6, c.w * 1.1, 12);
-    ctx.globalAlpha = 1;
-    drawLegColumn(ctx, P.crowd[i], P.crowdCol[i], s, c.x, c.y, c.w, 600);
-    drawLitFoot(ctx, P.crowd[i], s, c.x, c.y, c.w);
-  }
-}
-
 /** The fireball's light washing the fair. */
 function wash(ctx: Ctx, t: number): void {
   const b = ballAt(t);
@@ -735,7 +816,6 @@ function wash(ctx: Ctx, t: number): void {
 function scene(ctx: Ctx, P: Parts, t: number): void {
   pennants(ctx, t);
   lanterns(ctx, t);
-  crowd(ctx, P, t);
   fay(ctx, P, t);
   torchFire(ctx, P, t);
   fireball(ctx, P, t);
