@@ -77,7 +77,6 @@ export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
   volcano: 0.7, // epic
   wildfire: 0.87, // epic
   angel: 1.1, // legendary
-  appraiser: 1.2, // legendary
   freeze: 0.33, // legendary
   herosummit: 0.6, // legendary
   lastslice: 0.8, // legendary

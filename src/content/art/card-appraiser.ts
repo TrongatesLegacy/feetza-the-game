@@ -22,7 +22,7 @@
 // and the glints; it holds; the lot turns away, the flaps clear.
 
 import { type CardSceneSpec } from '../../art/scene/card';
-import { loopRate, motesLive } from '../../art/scene/cardLive';
+import { beamDust, loopRate } from '../../art/scene/cardLive';
 import { keyLight } from '../../art/scene/keyLight';
 import { type R, glowAt, glowFast, lightPool } from '../../art/scene/kit';
 import { panel, varnish, woodGrain } from '../../art/scene/materials';
@@ -36,6 +36,8 @@ import { registerCardScene } from '../../game/cardArt';
 import { cardCache } from '../../art/scene/cardCache';
 
 const C = cardCache('appraiser');
+/** The spot's dust tiles (beamDust). */
+const dustTiles = C.slot<HTMLCanvasElement[]>();
 const once = C.map<string, HTMLCanvasElement>();
 const cached = (key: string, make: () => HTMLCanvasElement): HTMLCanvasElement => {
   let c = once.get(key);
@@ -709,6 +711,29 @@ function boardStill(ctx: Ctx, r: R): void {
   ctx.restore();
 }
 
+/** The bulbs chasing round the frame all the time (a saleroom board's marquee): a train of lit bulbs every third one
+ *  running along the top and back along the bottom, a whole number of laps a loop, each bulb flaring hot and white as
+ *  the chase reaches it and dying back to its glow behind (added over the still's bulbs, in light). */
+function marquee(ctx: Ctx, t: number): void {
+  const n = bulbXs.length;
+  const p = t / LOOP;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  // (as many lit as fit round the ring about three apart, so the train is even all the way round)
+  const lit = Math.round((2 * n) / 3);
+  for (let i = 0; i < 2 * n; i++) {
+    const top = i < n;
+    const x = bulbXs[top ? i : 2 * n - 1 - i];
+    const y = top ? BD.y0 + 1 : BD.y1 - 1;
+    // (13 laps of the train a loop: about four bulbs a second)
+    const b = (0.5 + 0.5 * Math.cos(TAU * ((i * lit) / (2 * n) - p * 13))) ** 5;
+    if (b < 0.02) continue;
+    glowFast(ctx, x, y, 13, '#ffb040', 0.55 * b);
+    glowFast(ctx, x, y, 4, '#fff6d8', 0.9 * b);
+  }
+  ctx.restore();
+}
+
 /** A bulb on the frame: a warm glass bead in a brass collar, its halo. */
 function bulb(ctx: Ctx, x: number, y: number, r: R): void {
   const a = 0.85 + r() * 0.15;
@@ -1370,19 +1395,31 @@ registerCardScene(APPRAISER_CARD, (k) => {
   const shaftS = k.sprite('shaft');
   const pads = PADDLES.map((p) => ({ p, s: k.sprite(p.id) }));
   for (const { p, s } of pads) s.pivot = [p.x, p.y + 60];
-  const motes = motesLive({
-    box: { x: 340, y: 20, w: 200, h: 250 },
-    n: k.calm ? 0 : 26,
-    v: [3, 9],
+  // the dust hanging in the spot all through the loop, cool in its light, thickest where it pours onto the lot
+  const spotDust = beamDust({
+    beams: [
+      {
+        pts: [
+          [SPOT.x - 18, SPOT.y],
+          [SPOT.x + 18, SPOT.y],
+          [TT.x + TT.rx + 16, TT.y],
+          [TT.x - TT.rx - 16, TT.y],
+        ],
+        a: 0.75,
+        // (thickest low in the cone, coming in from nothing where it lands on the turntable's top)
+        fade: [TT.x, TT.y, SPOT.x, SPOT.y - 140],
+      },
+    ],
+    drift: [
+      [0, 1],
+      [-1, 1],
+    ],
+    tile: 70,
+    n: 60,
     col: '#e8f0ff',
-    a: 0.5,
-    lit: (x, y) => {
-      // inside the cone
-      const u = sat((y - SPOT.y) / (TT.y - SPOT.y));
-      const cx = SPOT.x + (TT.x + 2 - SPOT.x) * u;
-      const half = 18 + (TT.rx + 16 - 18) * u;
-      return sat(1 - Math.abs(x - cx) / half);
-    },
+    seed: 4,
+    fadeIn: 0.3,
+    slot: dustTiles,
   });
   let t = 0;
   return {
@@ -1394,11 +1431,10 @@ registerCardScene(APPRAISER_CARD, (k) => {
       }
       yield;
     },
-    update(dt, time) {
+    update(_dt, time) {
       moment.visible = k.calm;
       t = ((time % LOOP) + LOOP) % LOOP;
       if (k.calm) return;
-      motes.update(dt);
       const a = lotTurn(t);
       const c = Math.cos(a);
       lotS.scaleX = Math.max(0.03, c);
@@ -1427,6 +1463,7 @@ registerCardScene(APPRAISER_CARD, (k) => {
       // the bulbs brighten at each bid and at the slam
       const bid = BIDS.reduce((m, b) => (t >= b.t && t < b.t + 0.5 && b.v ? Math.max(m, 1 - (t - b.t) / 0.5) : m), 0);
       const lift = 0.35 * bid + 0.6 * hit;
+      marquee(ctx, t);
       if (lift > 0.01) {
         ctx.globalCompositeOperation = 'lighter';
         glowFast(ctx, (BD.x0 + BD.x1) / 2, (BD.y0 + BD.y1) / 2, 200, AMBER, 0.18 * lift);
@@ -1440,10 +1477,11 @@ registerCardScene(APPRAISER_CARD, (k) => {
       for (let i = 0; i < 12; i++) {
         const a = ph + (i / 12) * TAU;
         const z = Math.cos(a);
-        if (z < 0.05) continue;
+        if (z <= 0) continue;
         const sx = TT.x + Math.sin(a) * TT.rx * 0.98;
         const sy = TT.y + TT.h * 0.5 + z * TT.ry * 0.95;
-        ctx.fillStyle = rgba('#ffe090', 0.35 + 0.55 * z);
+        // (fading in as it comes round the drum's edge, never popping on)
+        ctx.fillStyle = rgba('#ffe090', (0.35 + 0.55 * z) * sat(z / 0.15));
         ctx.beginPath();
         ctx.ellipse(sx, sy, 1.6 * z + 0.4, 1.8, 0, 0, TAU);
         ctx.fill();
@@ -1453,17 +1491,35 @@ registerCardScene(APPRAISER_CARD, (k) => {
         ctx.globalCompositeOperation = 'lighter';
         glowFast(ctx, TT.x, TT.y - 26, 70, '#ffc84a', 0.6 * nx);
         lightPool(ctx, TT.x, TT.y, TT.rx, TT.ry * 1.4, '#ffc84a', 0.45 * nx);
-        twinkle(ctx, TT.x - 8, TT.y - 34, 7 * nx, nx, t * 0.8);
+        twinkle(ctx, TT.x - 8, TT.y - 34, 7 * nx, nx, t * w(0.8));
         ctx.globalCompositeOperation = 'source-over';
       }
       // the glints off the lot as it's knocked down
       const gl = t > T.slam ? sat((t - T.slam) / 0.12) * Math.exp(-(t - T.slam - 0.12) * 1.6) : 0;
       peelGlints(ctx, Math.min(1, gl));
       ctx.restore();
-      // the motes in the spot
+      // the dust in the spot (never over a paddle raised in front of the cone)
       ctx.save();
       ctx.translate(...k.shift(0.85));
-      motes.draw(ctx, t);
+      const [sx0, sy0] = k.shift(0.85);
+      const [px0, py0] = k.shift(0.42);
+      const room = new Path2D();
+      room.rect(-60, -80, W + 120, H + 160);
+      for (const { p, s } of pads) {
+        if (s.alpha <= 0.01) continue;
+        // (its blade and handle where its sprite has them: risen, tilted round its foot, at its own depth)
+        const shape = new Path2D();
+        shape.ellipse(p.x, p.y, 26, 23, p.tilt, 0, TAU);
+        shape.rect(p.x - 7, p.y, 14, 80);
+        const m = new DOMMatrix()
+          .translate(px0 - sx0, py0 - sy0 + s.y)
+          .translate(p.x, p.y + 60)
+          .rotate((s.rotation * 180) / Math.PI)
+          .translate(-p.x, -(p.y + 60));
+        room.addPath(shape, m);
+      }
+      ctx.clip(room, 'evenodd');
+      spotDust(ctx, t / LOOP);
       ctx.restore();
       // the slam at the block
       if (hit > 0.01) {
