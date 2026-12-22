@@ -117,9 +117,10 @@ export function drawSerpentCoil(): HTMLCanvasElement {
       ctx.quadraticCurveTo(-8, -12.4, 0, -18);
     }
     ctx.quadraticCurveTo(26, -26, 40, -10);
-    ctx.lineTo(28, -2);
-    ctx.lineTo(42, 6);
-    ctx.quadraticCurveTo(22, 18, 12, 26);
+    // (the jaws open in a V cut into the head: nothing fills it, the scene shows between them)
+    ctx.lineTo(27, -1);
+    ctx.lineTo(45, 12);
+    ctx.quadraticCurveTo(24, 22, 12, 26);
   };
   // inked round the crown and jaws only: the coil's end grows into the back of the skull and its base, with no line
   // across the join
@@ -135,27 +136,47 @@ export function drawSerpentCoil(): HTMLCanvasElement {
   hg.addColorStop(1, '#1e5a40');
   ctx.fillStyle = hg;
   ctx.fill();
-  // the open mouth and a fang
+  // the open mouth, seen side on: see-through (no inside, no far jaw); a pink gum along each jaw's inner edge, a fang
+  // on each, a little dark only in the corner where they meet, and the forked tongue flicking out from there
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#e06a7a';
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(26, -4);
-  ctx.lineTo(40, -9);
-  ctx.lineTo(40, 5);
+  ctx.moveTo(30.5, -2.8);
+  ctx.lineTo(37.5, -7.6);
+  ctx.moveTo(30.5, 2.2);
+  ctx.lineTo(41, 9.6);
+  ctx.stroke();
+  ctx.fillStyle = '#4a0e14';
+  ctx.beginPath();
+  ctx.moveTo(26.5, -1);
+  ctx.lineTo(31, -4);
+  ctx.lineTo(31, 2.2);
   ctx.closePath();
-  ctx.fillStyle = '#7a1a1a';
   ctx.fill();
   ctx.fillStyle = '#fffaf0';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.5;
   ctx.beginPath();
-  ctx.moveTo(32, -6);
-  ctx.lineTo(34, 1);
-  ctx.lineTo(36, -7);
+  ctx.moveTo(33.6, -5.2);
+  ctx.lineTo(35.8, -1.4);
+  ctx.lineTo(36.8, -7.4);
   ctx.closePath();
   ctx.fill();
-  // the forked tongue
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(37, 5.8);
+  ctx.lineTo(39.6, 2.8);
+  ctx.lineTo(40, 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // the forked tongue, from the back of the mouth out through the gap
   ctx.strokeStyle = '#d8304a';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(38, -2);
-  ctx.lineTo(52, -1);
+  ctx.moveTo(29, -0.6);
+  ctx.quadraticCurveTo(40, -0.4, 52, -1);
   ctx.lineTo(58, -6);
   ctx.moveTo(52, -1);
   ctx.lineTo(58, 3);
