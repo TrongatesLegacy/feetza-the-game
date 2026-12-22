@@ -10,9 +10,9 @@
 // tip of the snout, big lip scales along the jaws, the jaw line running back to its hinge behind the eye, the lower jaw
 // narrower than the skull. Its axis runs straight back into the neck (SOCKET): the neck carries on out of the back of
 // the skull, a little narrower than the jowls. Shut, the mouth is one lip line, the upper teeth hanging over the lower
-// lip and the lower ones standing in front of the upper; open, we see into it: the ridged roof and the floor of the
-// mouth running off into the dark of the throat (only the near jaw's gum and teeth show: the far side of a mouth seen
-// from the side is hidden inside it), the tongue lying in the floor, the corner of the mouth stretched. His own marks: a great
+// lip and the lower ones standing in front of the upper; open, it's see-through: a mouth seen side-on has no wall on
+// its far side, so the scene behind shows between the jaws, edged by the near gums and teeth, the tongue lying along the
+// lower jaw, a small dark gullet right back where the jaws meet, the corner of the mouth stretched. His own marks: a great
 // lower tusk that closes up outside his lip; the cracks Thor's hammer split across his brow; the old tear where the
 // god's hook ripped out of the corner of his mouth, healed in a pale seam.
 //
@@ -67,9 +67,6 @@ export const NOSES: Pt[] = [[98, 300], [74, 286]];
 export const SOCKET = { x: 700, y: 272 };
 /** How wide the neck is where it meets the skull, against its tile (a snake's neck is a little narrower than its jowls). */
 export const NECK_AT_HEAD = 0.78;
-/** The far side of the mouth in the three-quarter view: how far its rows show forward of and above the near ones at the
- * back of the jaw (they meet the near ones at the chin, as the two halves of the lower jaw do). */
-const FAR_OFF: Pt = [-22, -58];
 /** The lower tusk (on the lower jaw near the chin): its root, and its frame. */
 export const TUSK = { x: 150, len: 70, fw: 60, fh: 130 };
 /** Kelp hanging off him: where each strand is caught (skull units), which kind, flipped. */
@@ -1088,79 +1085,23 @@ export function paintLowerJaw(): HTMLCanvasElement {
   g.strokeStyle = rgbaOf('#c4b6ff', 0.55);
   g.stroke();
   g.restore();
-  // inside the lip (under the upper lip while the mouth is shut, showing as the jaw drops): the floor of the mouth,
-  // running off into the dark towards the far half of the jaw, the tongue lying in it, the near gum (the near teeth:
-  // paintLowerTeeth)
-  mouthFloor(g);
+  // inside the lip (under the upper lip while the mouth is shut, showing as the jaw drops): the tongue lying along the
+  // jaw and the near gum (the near teeth: paintLowerTeeth). Nothing else: seen side-on, open jaws have no far wall, so
+  // the scene behind shows between them
+  mouthInside(g);
   jawCache = c;
   return c;
 }
 
-/** The far half of the lower jaw's lip, seen across the open mouth (closed-jaw coordinates): it meets the near lip at
- * the chin and runs back a little forward of and above it, as the two halves of a snake's jaw do. */
-function farLip(x: number): Pt {
-  const k = 0.2 + 0.8 * clamp01((x - 96) / 464);
-  return [x + FAR_OFF[0] * k, lowLipY(x) + FAR_OFF[1] * k];
-}
-
-/** The far edge of the roof or floor of the mouth melting into the dark inside it (drawn inside their clip): a soft
- * dark band along the edge, so the far side of the mouth is hidden in shadow, never a second lip. */
-function inDark(g: Ctx, edge: Pt[]): void {
-  g.save();
-  g.filter = 'blur(16px)';
-  g.lineJoin = 'round';
-  g.lineCap = 'round';
-  for (const [w, a] of [[84, 0.4], [36, 0.7]] as const) {
-    g.beginPath();
-    edge.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-    g.strokeStyle = `rgba(4,0,2,${a})`;
-    g.lineWidth = w;
-    g.stroke();
-  }
-  g.restore();
-}
-
-function mouthFloor(g: Ctx): void {
-  const near = linePts(100, 566, 40, lowLipY, 2);
-  const far = near.map(([x]) => farLip(x));
-  // the floor: wet flesh between the two halves of the jaw, darkening back towards the throat, folded along its length
-  g.save();
-  g.beginPath();
-  near.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-  for (let i = far.length - 1; i >= 0; i--) g.lineTo(far[i][0], far[i][1] + 6);
-  g.closePath();
-  const fg = g.createLinearGradient(100, 0, 580, 0);
-  fg.addColorStop(0, '#5a1a2a');
-  fg.addColorStop(0.5, '#2e0812');
-  fg.addColorStop(1, '#0a0105');
-  g.fillStyle = fg;
-  g.fill();
-  g.clip();
-  for (let k = 1; k < 4; k++) {
-    g.beginPath();
-    near.forEach(([x, y], i) => {
-      const [fx, fy] = far[i];
-      const xx = x + ((fx - x) * k) / 4;
-      const yy = y + ((fy - y) * k) / 4;
-      if (i) g.lineTo(xx, yy);
-      else g.moveTo(xx, yy);
-    });
-    g.strokeStyle = 'rgba(16,2,6,0.35)';
-    g.lineWidth = 3;
-    g.stroke();
-  }
-  // its far side runs off into the dark inside the mouth (no far gum or teeth: a side-on mouth shows only its near side)
-  inDark(g, far);
-  g.restore();
-  // the tongue lying along the floor, its fork forward between the jaws
-  const mid = (x: number): Pt => {
-    const [fx, fy] = farLip(x);
-    // (it lifts a little towards its tip, as if about to flick)
-    const lift = 20 * smooth(360, 150, x);
-    return [(x + fx) / 2, (lowLipY(x) + fy) / 2 - 2 - lift];
-  };
+/** The tongue and the near lower gum (closed-jaw coordinates). The tongue lies along the lower jaw, its top showing
+ * over the near gum, its fork lifting a little forward between the jaws; back at the hinge it runs into the gullet. */
+function mouthInside(g: Ctx): void {
   const spine: Pt[] = [];
-  for (let i = 0; i <= 20; i++) spine.push(mid(548 - i * 19));
+  for (let i = 0; i <= 20; i++) {
+    const x = 540 - i * 18;
+    // (lying on the floor of the mouth, its top just over the gum; its fork lifts a little, as if about to flick)
+    spine.push([x, lowLipY(x) - 11 - 10 * smooth(240, 170, x)]);
+  }
   const left: Pt[] = [];
   const right: Pt[] = [];
   spine.forEach(([x, y], i) => {
@@ -1169,51 +1110,60 @@ function mouthFloor(g: Ctx): void {
     const l = Math.hypot(bx - ax, by - ay) || 1;
     const nx = -(by - ay) / l;
     const ny = (bx - ax) / l;
-    const hw = 19 - i * 0.55;
+    const hw = (9 - i * 0.2) * (0.55 + 0.45 * smooth(0, 3, i));
     left.push([x + nx * hw, y + ny * hw]);
     right.push([x - nx * hw, y - ny * hw]);
   });
   const [ex, ey] = spine[spine.length - 1];
+  g.save();
+  // (it lies inside the jaw: nothing of it below the lip)
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(SK.w, 0);
+  linePts(SK.w, 0, 40, lowLipY, 3).forEach(([x, y]) => g.lineTo(x, y));
+  g.closePath();
+  g.clip();
   g.beginPath();
   left.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
   // the fork: two prongs, tapering to points
-  g.quadraticCurveTo(ex - 22, ey + 7, ex - 46, ey + 12);
-  g.quadraticCurveTo(ex - 22, ey + 3, ex - 10, ey);
-  g.quadraticCurveTo(ex - 22, ey - 4, ex - 42, ey - 11);
-  g.quadraticCurveTo(ex - 20, ey - 8, right[right.length - 1][0], right[right.length - 1][1]);
+  g.quadraticCurveTo(ex - 18, ey + 5, ex - 38, ey + 9);
+  g.quadraticCurveTo(ex - 18, ey + 2, ex - 8, ey);
+  g.quadraticCurveTo(ex - 18, ey - 3, ex - 34, ey - 8);
+  g.quadraticCurveTo(ex - 16, ey - 6, right[right.length - 1][0], right[right.length - 1][1]);
   for (let i = right.length - 1; i >= 0; i--) g.lineTo(right[i][0], right[i][1]);
   g.closePath();
   const tg = g.createLinearGradient(560, 0, 140, 0);
-  tg.addColorStop(0, '#3a0a18');
-  tg.addColorStop(0.4, '#b03c58');
-  tg.addColorStop(1, '#e27890');
+  tg.addColorStop(0, '#0a0206');
+  tg.addColorStop(0.12, '#7a2238');
+  tg.addColorStop(0.3, '#8a2a44');
+  tg.addColorStop(1, '#c45a76');
   g.fillStyle = tg;
   g.fill();
   g.strokeStyle = 'rgba(20,2,8,0.85)';
   g.lineWidth = 2;
   g.stroke();
-  g.save();
   g.lineCap = 'round';
+  // its groove down the middle, and a wet light along its top
   g.beginPath();
   spine.slice(2).forEach(([x, y], i) => (i ? g.lineTo(x, y + 1) : g.moveTo(x, y + 1)));
-  g.strokeStyle = 'rgba(40,4,14,0.6)';
-  g.lineWidth = 2.4;
+  g.strokeStyle = 'rgba(40,4,14,0.5)';
+  g.lineWidth = 2;
   g.stroke();
   g.beginPath();
-  for (let i = 4; i < 19; i++) {
+  for (let i = 3; i < 19; i++) {
     const [sx, sy] = spine[i];
     const [lx, ly] = left[i];
-    const px = sx + (lx - sx) * 0.5;
-    const py = sy + (ly - sy) * 0.5;
-    if (i > 4) g.lineTo(px, py);
+    const px = sx + (lx - sx) * 0.55;
+    const py = sy + (ly - sy) * 0.55;
+    if (i > 3) g.lineTo(px, py);
     else g.moveTo(px, py);
   }
   g.strokeStyle = 'rgba(255,214,226,0.6)';
-  g.lineWidth = 2;
+  g.lineWidth = 1.8;
   g.stroke();
   g.restore();
   // the near gum, a roll of wet flesh just inside the lip, swollen round the teeth's roots
-  gum(g, linePts(100, 562, 46, lowLipY, 2), 10, -1, LOWER_TEETH.map(([x]) => x));
+  gum(g, linePts(124, 562, 44, lowLipY, 2), 10, -1, LOWER_TEETH.map(([x]) => x));
 }
 
 let lteethCache: HTMLCanvasElement | null = null;
@@ -1235,114 +1185,49 @@ export function paintLowerTeeth(): HTMLCanvasElement {
   return c;
 }
 
-/** A frame of the maw (skull coordinates): the inside of the mouth as the jaw drops by o, filling the gape between
- * the upper lip and the dropped lower lip. Seen a little from the front, as the head aims at us: the roof of the mouth
- * running from the near upper lip back into the mouth, ridged, its far side lost in the dark (a side-on mouth shows
- * only its near gum and teeth, never a far row); the dark throat at the back; the near upper gum along the lip; the
- * skin at the corner of the mouth stretched back to the hinge; strings of spit. (The floor of the mouth and the tongue
- * ride on the lower jaw: paintLowerJaw.) */
+/** A frame of the maw (skull coordinates): what's between the jaws as the jaw drops by o. Seen side-on, open jaws have
+ * no wall on their far side, so the gape between them is left clear and the scene behind shows through it: only the
+ * near upper gum along the lip, a small dark gullet right back where the jaws meet, the skin at the corner of the mouth
+ * stretched back to the hinge, and strings of spit across the gap. (The tongue and the near lower gum ride on the lower
+ * jaw: paintLowerJaw; the near teeth are on the skull and paintLowerTeeth.) */
 export function paintMaw(g: Ctx, o: number): void {
   if (o <= 0.01) return;
   const xc = MOUTH_C[0];
-  const upper = linePts(84, xc, 32, gapeY, -3);
   const lowT = (x: number): Pt => jawTurn(x, lowLipY(x), o);
-  const lower = linePts(xc, 92, 32, lowLipY, 0).map(([x, y]) => jawTurn(x, y, o));
   const hinge: Pt = [HINGE.x - 4, HINGE.y - 8];
-  // the roof's far edge (the far upper lip, seen across the mouth): nearer the near lip at the snout, where the jaws
-  // narrow, further across towards the back
-  const palF = (x: number) => 0.3 + 0.16 * clamp01((x - 84) / (xc - 84));
-  const mid = (x: number, f: number): Pt => {
-    const [lx, ly] = lowT(x);
-    const y0 = gapeY(x);
-    return [x + (lx - x) * f, y0 + (ly - y0) * f];
-  };
-  const farUp = (x: number): Pt => {
-    const [px, py] = mid(x, palF(x));
-    return [px + FAR_OFF[0] * 0.5, py];
-  };
-  // the front of the mouth: the far lips curving round from the snout to the chin, bowed back into the mouth (there's
-  // only air between the tips of the jaws in front of it)
-  const [cx0, cy0] = lower[lower.length - 1];
-  const [ux0, uy0] = upper[0];
-  const bowF: Pt = [(cx0 + ux0) / 2 + 30 + 50 * o, (cy0 + uy0) / 2];
+  g.save();
+  // the gullet: a small dark way in at the very back, in the corner where the jaws meet (its mouth a soft fleshy rim
+  // bowed back into the corner; in front of it the gap is open)
+  const gl = 34 + 50 * o;
+  const U0: Pt = [xc - gl, gapeY(xc - gl) + 6];
+  const L0 = jawTurn(xc - gl * 0.8, lowLipY(xc - gl * 0.8) - 8, o);
+  const K: Pt = [hinge[0] + 6, hinge[1] + 4];
+  const rim: Pt = [(U0[0] + L0[0]) / 2 + gl * 0.45, (U0[1] + L0[1]) / 2];
   g.save();
   g.beginPath();
-  upper.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-  g.lineTo(hinge[0], hinge[1]);
-  lower.forEach(([x, y]) => g.lineTo(x, y));
-  g.quadraticCurveTo(bowF[0], bowF[1], ux0, uy0);
+  g.moveTo(U0[0], U0[1]);
+  linePts(xc - gl, xc, 8, gapeY, 6).forEach(([x, y]) => g.lineTo(x, y));
+  g.lineTo(K[0], K[1]);
+  linePts(xc - 4, xc - gl * 0.8, 8, lowLipY, -8).forEach(([x, y]) => g.lineTo(...jawTurn(x, y, o)));
+  g.quadraticCurveTo(rim[0], rim[1], U0[0], U0[1]);
   g.closePath();
-  // the cavity: wet and dark, darkest at the back
-  const bg = g.createLinearGradient(110, 0, HINGE.x, 0);
-  bg.addColorStop(0, '#2e0a14');
-  bg.addColorStop(0.35, '#12030a');
-  bg.addColorStop(1, '#000000');
-  g.fillStyle = bg;
+  const gg = g.createRadialGradient(K[0], K[1], 4, K[0], K[1], gl * 1.2);
+  gg.addColorStop(0, '#000000');
+  gg.addColorStop(0.6, '#14030a');
+  gg.addColorStop(1, '#3a0c1a');
+  g.fillStyle = gg;
   g.fill();
-  g.clip();
-  // the throat: the way in, a dark tunnel at the back of the mouth between the rows, opening as the jaw drops
-  const [tx, ty] = mid(470, 0.5);
-  const tr = 40 + 170 * o;
-  const thg = g.createRadialGradient(tx + 24, ty, 2, tx + 24, ty, tr);
-  thg.addColorStop(0, 'rgba(0,0,0,1)');
-  thg.addColorStop(0.45, 'rgba(6,0,3,0.85)');
-  thg.addColorStop(1, 'rgba(20,4,10,0)');
-  g.fillStyle = thg;
-  g.fillRect(0, 0, SK.w, SK.h + 260);
+  // its rim, wet flesh catching the light
   g.beginPath();
-  g.ellipse(tx + 30, ty + 4, tr * 0.42, tr * 0.22, -0.5, 0, P2);
-  g.strokeStyle = `rgba(150,50,70,${0.3 * o})`;
-  g.lineWidth = 2;
-  g.stroke();
-  // the roof of the mouth: from the near lip across to the far one, ridged, lit at the front
-  const roofFar = linePts(84, xc, 30, gapeY).map(([x]) => farUp(x));
-  g.save();
-  g.beginPath();
-  upper.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-  g.lineTo(hinge[0] - 20, hinge[1] + 6);
-  for (let i = roofFar.length - 1; i >= 0; i--) g.lineTo(roofFar[i][0], roofFar[i][1]);
-  g.closePath();
-  const rg = g.createLinearGradient(100, 0, xc + 20, 0);
-  rg.addColorStop(0, '#c4687c');
-  rg.addColorStop(0.5, '#8a3448');
-  rg.addColorStop(1, '#2a0812');
-  g.fillStyle = rg;
-  g.fill();
-  g.clip();
-  // the ridges across it, chevrons pointing to the snout, fading into the dark at the back
-  for (let i = 0; i < 11; i++) {
-    const x = 104 + i * 42;
-    const a = Math.max(0, 1 - i / 11);
-    const [x1, y1] = farUp(x + 6);
-    const y0 = gapeY(x) + 2;
-    const cx = (x + x1) / 2 - 16;
-    const cy = (y0 + y1) / 2;
-    g.beginPath();
-    g.moveTo(x, y0);
-    g.quadraticCurveTo(cx, cy, x1, y1);
-    g.strokeStyle = `rgba(36,4,12,${0.6 * a + 0.2})`;
-    g.lineWidth = 5;
-    g.stroke();
-    g.beginPath();
-    g.moveTo(x + 4, y0);
-    g.quadraticCurveTo(cx + 4, cy, x1 + 4, y1);
-    g.strokeStyle = `rgba(255,190,204,${0.55 * a})`;
-    g.lineWidth = 1.6;
-    g.stroke();
-  }
-  // its wet sheen at the front
-  g.beginPath();
-  linePts(110, 330, 12, gapeY).forEach(([x], i) => {
-    const [px, py] = mid(x, palF(x) * 0.3);
-    if (i) g.lineTo(px, py);
-    else g.moveTo(px, py);
-  });
-  g.strokeStyle = 'rgba(255,226,234,0.45)';
-  g.lineWidth = 3;
+  g.moveTo(L0[0], L0[1]);
+  g.quadraticCurveTo(rim[0], rim[1], U0[0], U0[1]);
   g.lineCap = 'round';
+  g.strokeStyle = 'rgba(122,34,56,0.9)';
+  g.lineWidth = 5;
   g.stroke();
-  // its far side runs off into the dark inside the mouth (no far gum or teeth: only the near side shows)
-  inDark(g, roofFar);
+  g.strokeStyle = 'rgba(255,200,214,0.35)';
+  g.lineWidth = 1.4;
+  g.stroke();
   g.restore();
   // the near upper gum: a roll of wet flesh just inside the lip, where the near teeth hang from (they're on the skull)
   gum(g, linePts(88, xc - 4, 44, gapeY, -3), 11, 1, UPPER_TEETH.map(([x]) => x));
@@ -1389,7 +1274,7 @@ export function paintMaw(g: Ctx, o: number): void {
   g.lineWidth = 1.4;
   g.stroke();
   g.restore();
-  // strings of spit from the upper gum down to the floor of the mouth, stretching as it opens
+  // strings of spit across the gap, from the upper gum down to the tongue, stretching as it opens
   if (o > 0.12) {
     const r = rngOf(77);
     const a = Math.min(1, (o - 0.12) * 3) * (o > 0.9 ? 0.7 : 1);
@@ -1397,7 +1282,7 @@ export function paintMaw(g: Ctx, o: number): void {
       const x = 150 + r() * 330;
       const x0 = x + (r() - 0.5) * 10;
       const y0 = gapeY(x0) + 12;
-      const [lx, ly] = jawTurn(x + 10 + r() * 20, lowLipY(x) - 22, o);
+      const [lx, ly] = jawTurn(x + 10 + r() * 20, lowLipY(x) - 16, o);
       const cx = (x0 + lx) / 2 + 10;
       const cy = (y0 + ly) / 2 + 10 + r() * 16;
       g.beginPath();
