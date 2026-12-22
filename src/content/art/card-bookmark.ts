@@ -1131,13 +1131,13 @@ const SPOT_AT = proj(SPOT[0], 0, SPOT[2]);
 /** Whether (x, y) is on the hero, its leg or the ball (soft-edged, 0 clear … 1 on it): the beam's dust stays off them. */
 function onHero(x: number, y: number): number {
   const leg = sat(Math.min(x - 222, 336 - x) / 10) * sat((96 - y) / 10);
-  const foot = sat(1 - (Math.hypot((x - FOOT.x + 4) / 92, (y - 168) / 86) - 1) * 8);
+  const foot = sat(1 - (Math.hypot((x - FOOT.x + 4) / 100, (y - 168) / 94) - 1) * 8);
   const ball = sat(1 - (Math.hypot(x - 172, y - 222) - 32) / 8);
   return Math.max(leg, foot, ball);
 }
 
 /** One moth, front-on to us, its four wings and its body one outline (a body tapering to the tail, the wings swept
- *  out from its shoulders), the wings' spread `s` (1 open … about 0.2 edge-on in the beat of its wings). */
+ *  out from its shoulders), the wings' spread `s` (1 open … 0.5 at the turn of its wingbeat). */
 function moth(ctx: Ctx, x: number, y: number, z: number, s: number, rot: number, body: string, edge: string): void {
   ctx.save();
   ctx.translate(x, y);
@@ -1217,7 +1217,7 @@ function bookmarkAmbient(k: CardLive) {
     cy: gy + [30, 22, 44, 40][i],
     beat: 37 + i * 6,
     wob: 5 + i,
-    z: 1.5 + 0.2 * (i % 2),
+    z: 1.9 + 0.2 * (i % 2),
   }));
   return {
     draw(ctx: Ctx, p: number) {
@@ -1233,7 +1233,7 @@ function bookmarkAmbient(k: CardLive) {
         const body = mix('#dde4f6', '#20243a', nearLens);
         const edge = rgba(mix('#ffffff', '#0a0c18', nearLens), 0.7);
         const z = m.z * (0.9 + 0.1 * Math.sin(TAU * (m.fx * p + m.ph) + 1));
-        moth(ctx, x, y, z, 0.35 + 0.65 * flap, Math.tanh(vx / 120) * 0.35, body, edge);
+        moth(ctx, x, y, z, 0.5 + 0.5 * flap, Math.tanh(vx / 120) * 0.35, body, edge);
         if (nearLens < 0.5) glowFast(ctx, x, y, 8 * z, '#dfe6ff', 0.22 * (1 - nearLens * 2));
       }
     },
