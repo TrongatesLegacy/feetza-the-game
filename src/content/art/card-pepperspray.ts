@@ -810,10 +810,10 @@ function behindFoot(x: number, y: number): number {
  *  tail from the left and on along it to the right, black against the glow and flashing gold as they turn to the sun;
  *  and fine pepper dust glittering up through the cloud's lit top, in front of the sun. */
 function pepperAmbient(k: CardLive) {
-  const corns = Array.from({ length: k.calm ? 14 : 40 }, (_, i) => ({
+  const corns = Array.from({ length: k.calm ? 16 : 48 }, (_, i) => ({
     ph: hash(i, 951),
     off: hash(i, 952) - 0.5,
-    r: 0.9 + hash(i, 953) * 1.3,
+    r: 1 + hash(i, 953) * 1.6,
     spin: 3 + Math.floor(hash(i, 954) * 4),
     swirl: 1 + Math.floor(hash(i, 955) * 3),
     sw: 3 + hash(i, 956) * 6,
@@ -845,7 +845,9 @@ function pepperAmbient(k: CardLive) {
         // (in from the left edge and out past the right: never a pop; hidden behind the feet below the veil)
         const a = sat(t / 0.05) * sat((1 - t) / 0.05) * (1 - behindFoot(x, y));
         if (a < 0.02) continue;
-        ctx.fillStyle = rgba('#1a0c0a', 0.8 * a);
+        // (thinned a little in the sun's white-hot heart, where the haze round it swallows them)
+        const heart = sat(1 - Math.hypot(x - SUN[0], y - SUN[1]) / 40);
+        ctx.fillStyle = rgba('#1a0c0a', (0.8 - 0.25 * heart) * a);
         ctx.beginPath();
         ctx.arc(x, y, c.r, 0, TAU);
         ctx.fill();
