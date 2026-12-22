@@ -50,7 +50,6 @@ export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
   pizzabait: 2.6, // rare
   pizzacutter: 2.8, // rare
   ragepeel: 2.6, // rare
-  ricochet: 3.8, // rare
   rollingcutter: 3.4, // rare
   rushorder: 3.4, // rare
   sauceflood: 2.8, // rare
