@@ -1,25 +1,27 @@
-// Pizza Mortar's card (Epic: a window, always moving): the ball machine (the Epic gate, MR1). A clay court on a sunny
-// afternoon, low behind a ball machine: the court's lines running away in perspective to the far baseline, the net and
-// its post, the green windbreak on the fence, trees and a blue sky with fair-weather cloud. The machine is the biggest
-// thing in the picture: a boxy green cabinet on wheels, a wire hopper on top heaped with pizzas, its launch mouth
-// aimed over the net. It whirs, shudders and lobs a pizza, spinning, high over the net onto Hairy Harold's toes, waiting
-// alone on the far baseline: splat, a puff of orange clay, Harold knocked back and hopping, cheese on his toes; the next
-// pizza drops from the hopper into the machine, and it whirs up again.
+// Pizza Mortar's card (Epic: a window, always moving): the mortar pit (the Epic gate, MR1; set in a war, Tron's note).
+// Dusk over no man's land: a low sun burning orange through the smoke on the left, a lid of cloud lit along its belly,
+// flashes flickering under the far line, plumes leaning away on the wind, blasted trees and a burnt-out farmhouse on the
+// ridge; churned mud with rain in its shell holes, wire on its knife rests across the middle distance; the parapet's
+// sandbags across the near right. The mortar is the biggest thing in the picture: a tube in olive drab on its baseplate
+// and bipod in its pit at the left, a crate of pizza shells by it. A shell slides down the tube, the mortar kicks and
+// lobs it, spinning, high over the wire onto Hairy Harold's toes, alone out in the mud: splat, a burst of mud, Harold
+// knocked back and hopping, cheese on his toes; the smoke rolls off the muzzle and curls from it all the while.
 //
-// Far to near: the sky and the trees, the fence, the court and its lines, the net; live: Harold, the pizza in flight,
-// the splat and the dust, the machine (its wheels, its shudder, the pizza feeding in), the hopper's pizzas.
+// Far to near: the sky, the far line, the mud, the wire, the parapet and the crate: painted once; the mortar painted
+// once and kicked; live: the far war (flashes, plumes, the window's fire), the wire's glints, Harold, the shell in
+// flight, the splat and the mud, the shot and its smoke. No soldier and no other foot.
 
 import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
-import { type R, glowAt, groundShadow, solid } from '../../art/scene/kit';
+import { type R, airMix, glowAt, glowFast, groundShadow, solid } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
 import { surface } from '../../art/scene/paint';
-import { cloud } from '../../art/scene/sky';
+import { cloud, horizonGlow, skyFill, sun } from '../../art/scene/sky';
 import { texture } from '../../art/scene/texture';
 import { STANCES } from '../../art/style/figure';
 import { pose } from '../../art/style/kit';
-import { type Ctx, makeCanvas, rgba, rng } from '../../art/util';
+import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
 const C = cardCache('mortar');
@@ -41,609 +43,856 @@ const hash = (n: number) => {
 };
 const INK = '#1e1a14';
 
-/** The fence's foot (where the court ends), the far baseline, the net's tape and its foot; the vanishing point. */
-const FENCE = 118;
-const BASE = 196;
-const NET_TOP = 210;
-const NET_FOOT = 236;
-const VP = 330;
-/** The foot on the far baseline: Harold, his sole, his width. */
+/** The far line (where the field meets the sky); the low sun behind the smoke, the key light. */
+const HORIZON = 118;
+const SUN_AT = { x: 96, y: 88 };
+/** The far plumes' roots and sizes; the snapped trees on the far line (x, height, trunk width); the shell holes (x, y,
+ *  half-width), far to near; the mud's shadow colour. */
+const PLUMES = [[236, 112, 1], [472, 110, 0.8]] as const;
+const TREES = [[30, 22, 3], [72, 14, 2.4], [178, 26, 3.2], [214, 12, 2], [286, 18, 2.6], [352, 10, 2], [500, 24, 3], [536, 16, 2.4]] as const;
+const CRATERS = [[128, 127, 16], [498, 133, 22], [236, 150, 22], [56, 190, 30], [482, 186, 32], [440, 232, 46]] as const;
+const MUD_SH = '#1e140c';
+/** The foot out in no man's land: Harold, his sole, his width. */
 const FEET = [
   { id: 'harold', x: 336, y: 200, w: 84 },
 ] as const;
-/** The machine: its mouth (where the pizza leaves) and its body's box. */
-const MOUTH = { x: 196, y: 168 };
-/** The beats: whir, the pop, the hit, the knock done, the feed, whir again. */
-const B = { whir: 0.0, pop: 0.8, hit: 2.25, recover: 4.2, feed0: 4.6, feed1: 5.6 };
-/** The still: the pizza a moment from Harold's toes, its arc's trail back over the net to the machine's mouth, the
+/** The mortar's muzzle (where the pizza leaves). */
+const MOUTH = { x: 250, y: 118 };
+/** The beats: the next shell slid in, the shot, the hit, the knock done, the splat cleared. */
+const B = { load0: 0.3, pop: 0.8, hit: 2.25, recover: 4.2, feed0: 4.6, feed1: 5.6 };
+/** The still: the pizza a moment from Harold's toes, its arc's trail back over the wire to the mortar's mouth, the
  *  foot bracing. */
 const STILL_T = 2.16;
 
 // ——— the still world ———
 
+/** The air of the distance: the dusk's smoky orange. */
+const AIR = '#b88468';
+
+/** The sky at dusk under a lid of smoke and cloud: slate overhead, a low sun burning orange through the haze on the
+ *  left (the key: everything is lit from there), bars of cloud lit along their undersides, two far plumes of smoke. */
 function sky(ctx: Ctx, r: R): void {
-  const g = ctx.createLinearGradient(0, 0, 0, FENCE);
-  g.addColorStop(0, '#3a7ad8');
-  g.addColorStop(1, '#a8d4f4');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, FENCE);
-  for (const [x, y, cw, ch] of [[90, 30, 120, 26], [300, 18, 150, 30], [500, 44, 110, 22]] as const) {
-    cloud(ctx, r, x, y, cw, ch, { lit: '#ffffff', body: '#e8f0f8', shadow: '#a8b8d0', sunX: 60, sunY: -40, rim: 0.4, kind: 'cumulus', a: 0.95 });
+  skyFill(ctx, { x: 0, y: 0, w: W, h: HORIZON + 6 }, [
+    [0, '#2a2632'],
+    [0.4, '#4e4248'],
+    [0.75, '#a0644a'],
+    [1, '#e8a060'],
+  ]);
+  sun(ctx, SUN_AT.x, SUN_AT.y, 10, { disc: '#fff0c8', glow: '#ffa050', a: 0.75, bloom: 11, squash: 0.55 });
+  // the lid: heavy banks overhead, dark, their bellies caught by the sun
+  for (const [x, y, cw, ch] of [[110, 26, 300, 44], [420, 18, 320, 48], [560, 40, 160, 30]] as const) {
+    cloud(ctx, r, x, y, cw, ch, { lit: '#d8885a', body: '#463a44', shadow: '#241e2a', sunX: SUN_AT.x, sunY: SUN_AT.y, rim: 0.7, kind: 'bank', a: 0.96 });
   }
-  // the trees beyond the fence: rounded crowns lit on the left
-  for (let i = 0; i < 16; i++) {
-    const x = i * 38 + r() * 20;
-    const y = 82 + r() * 10;
-    const rr = 24 + r() * 12;
-    const tg = ctx.createRadialGradient(x - rr * 0.4, y - rr * 0.4, rr * 0.1, x, y, rr);
-    tg.addColorStop(0, '#7ab84a');
-    tg.addColorStop(0.6, '#3a7a2a');
-    tg.addColorStop(1, '#1e4a1a');
-    ctx.fillStyle = tg;
-    ctx.beginPath();
-    ctx.arc(x, y, rr, 0, TAU);
-    ctx.fill();
+  // low bars across the glow
+  for (const [x, y, cw, ch] of [[250, 74, 240, 9], [470, 62, 200, 8], [40, 66, 120, 7]] as const) {
+    cloud(ctx, r, x, y, cw, ch, { lit: '#ffc080', body: '#7a5658', shadow: '#4a3640', sunX: SUN_AT.x, sunY: SUN_AT.y, rim: 0.8, kind: 'stratus', a: 0.9 });
   }
-}
-
-/** The fence: posts and chain-link, a green windbreak along its lower half with a club's sign, a bench under it. */
-function fence(ctx: Ctx): void {
-  // the windbreak
-  const g = ctx.createLinearGradient(0, 74, 0, FENCE);
-  g.addColorStop(0, '#2a5a3a');
-  g.addColorStop(1, '#1a3a26');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 84, W, FENCE - 84);
-  ctx.strokeStyle = rgba('#5a8a6a', 0.35);
-  ctx.lineWidth = 0.6;
-  for (let x = 0; x < W; x += 3) {
-    ctx.beginPath();
-    ctx.moveTo(x, 84);
-    ctx.lineTo(x, FENCE);
-    ctx.stroke();
-  }
-  // the chain-link above it, against the trees
-  ctx.strokeStyle = rgba('#c8d0d0', 0.35);
-  ctx.lineWidth = 0.5;
-  for (let x = -40; x < W + 40; x += 6) {
-    ctx.beginPath();
-    ctx.moveTo(x, 54);
-    ctx.lineTo(x + 30, 84);
-    ctx.moveTo(x + 30, 54);
-    ctx.lineTo(x, 84);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = '#5a6060';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(0, 54);
-  ctx.lineTo(W, 54);
-  ctx.stroke();
-  for (let x = 20; x < W; x += 90) {
-    ctx.fillStyle = '#4a5050';
-    ctx.fillRect(x, 50, 3, FENCE - 50);
-    ctx.fillStyle = rgba('#e8f0f0', 0.5);
-    ctx.fillRect(x, 50, 1, FENCE - 50);
-  }
-  // the club's sign on the windbreak
-  ctx.fillStyle = '#f4f0e0';
-  ctx.fillRect(176, 92, 110, 16);
-  ctx.strokeStyle = '#1a3a26';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(176, 92, 110, 16);
-  ctx.fillStyle = '#c8401a';
-  ctx.font = 'bold 9px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('FEETZA TENNIS CLUB', 231, 100.5);
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  // the umpire's chair at the right, by the net's post
-  ctx.strokeStyle = '#e8e8e0';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(536, FENCE + 50);
-  ctx.lineTo(544, FENCE - 10);
-  ctx.moveTo(556, FENCE + 52);
-  ctx.lineTo(550, FENCE - 10);
-  ctx.moveTo(538, FENCE + 20);
-  ctx.lineTo(554, FENCE + 20);
-  ctx.stroke();
-  ctx.fillStyle = '#2a6a3a';
-  ctx.fillRect(538, FENCE - 16, 18, 8);
-}
-
-/** The clay: brick-orange, brushed, its lines in perspective (white tape), the far baseline, the service boxes,
- *  scuffs and slide marks; the court's light: the sun from up and left. */
-function court(ctx: Ctx, r: R): void {
-  surface(ctx, r, { x: 0, y: FENCE, w: W, h: H - FENCE }, '#c8602e', { vary: 0.45, warm: '#e8804a', cool: '#9a4a2a', seed: 21, strokes: 0.8, strokeAng: 0 });
-  texture(ctx, 'stone', (c) => c.rect(0, FENCE, W, H - FENCE), { x: 0, y: FENCE, w: W, h: H - FENCE }, { scale: 26, alpha: 0.3 });
-  // the brushed drag marks across it
-  for (let i = 0; i < 70; i++) {
-    const z = r();
-    const y = FENCE + 4 + z * z * (H - FENCE - 4);
-    ctx.strokeStyle = rgba(r() < 0.5 ? '#e89060' : '#9a4a24', 0.15 + z * 0.12);
-    ctx.lineWidth = 0.5 + z * 1.6;
-    ctx.beginPath();
-    ctx.moveTo(r() * W - 60, y);
-    ctx.lineTo(r() * W + 60, y + (r() - 0.5) * 2);
-    ctx.stroke();
-  }
-  // a band of the fence's shade along the back
-  const sg = ctx.createLinearGradient(0, FENCE, 0, FENCE + 20);
-  sg.addColorStop(0, rgba('#4a1a10', 0.4));
-  sg.addColorStop(1, rgba('#4a1a10', 0));
-  ctx.fillStyle = sg;
-  ctx.fillRect(0, FENCE, W, 20);
-  // the lines: the far baseline, the service line, the sidelines and the centre line, running to the vanishing point
-  const yAt = (z: number) => FENCE + (H - FENCE) * z;
-  const xAt = (u: number, y: number) => VP + u * ((y - FENCE + 30) / (H - FENCE + 30)) * 400;
-  ctx.strokeStyle = '#f8f4ec';
-  ctx.lineCap = 'butt';
-  const line = (pts: [number, number][], lw: number) => {
-    ctx.lineWidth = lw;
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (const p of pts.slice(1)) ctx.lineTo(p[0], p[1]);
-    ctx.stroke();
-  };
-  line([[0, BASE], [W, BASE]], 2.2);
-  for (const u of [-1.2, -0.95, 0.95, 1.2]) line([[xAt(u, BASE), BASE], [xAt(u, H + 40), H + 40]], 1.6);
-  line([[xAt(-0.95, 262), 262], [xAt(0.95, 262), 262]], 2.6);
-  line([[xAt(0, 236), 236], [xAt(0, H + 40), H + 40]], 2.4);
-  // the lines' tape: a little dirt over it
-  ctx.strokeStyle = rgba('#c8602e', 0.25);
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 40; i++) {
-    const x = r() * W;
-    const y = BASE + (r() - 0.5) * 2;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + 4 + r() * 6, y);
-    ctx.stroke();
-  }
-  // slide marks near the baseline and a dropped pizza's sauce smear
-  for (const [x, y, l] of [[250, 204, 30], [450, 212, 22]] as const) {
-    ctx.strokeStyle = rgba('#8a3a1a', 0.35);
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + l, y + 2);
-    ctx.stroke();
-  }
-  // the near court: a deeper, damper band of clay towards us, ball marks, and bare footprints wandering up to the
-  // baseline (where Harold walked out to wait)
-  const ng = ctx.createLinearGradient(0, 236, 0, H);
-  ng.addColorStop(0, rgba('#7a2a10', 0));
-  ng.addColorStop(1, rgba('#7a2a10', 0.32));
-  ctx.fillStyle = ng;
-  ctx.fillRect(0, 236, W, H - 236);
-  for (const [x, y, s2] of [[300, 252, 1], [392, 274, 1.3], [470, 246, 0.9], [248, 288, 1.4], [520, 284, 1.2], [356, 240, 0.8]] as const) {
-    ctx.fillStyle = rgba('#7a3014', 0.35);
-    ctx.beginPath();
-    ctx.ellipse(x, y, 7 * s2, 2.6 * s2, -0.1, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = rgba('#f0a070', 0.3);
-    ctx.beginPath();
-    ctx.ellipse(x - 1, y - 1.4 * s2, 5 * s2, 1 * s2, -0.1, 0, Math.PI);
-    ctx.fill();
-  }
-  for (let i = 0; i < 8; i++) {
-    const u = i / 7;
-    const y = lerp(296, 214, u);
-    const x = lerp(480, 360, u) + (i % 2 ? 10 : -10) * (1 - u * 0.5);
-    const sc = 1.3 - u * 0.7;
-    ctx.fillStyle = rgba('#6a2410', 0.3);
-    ctx.beginPath();
-    ctx.ellipse(x, y, 6 * sc, 3 * sc, 0, 0, TAU);
-    ctx.fill();
-    for (let k = 0; k < 5; k++) {
+  horizonGlow(ctx, HORIZON, 44, '#ffb070', 0.4, 0, W);
+  // two far plumes of smoke, leaning away on the wind (their live puffs rise from the same places)
+  for (const [px, py, s] of PLUMES) {
+    for (let i = 0; i < 9; i++) {
+      const u = i / 8;
+      const x = px + u * u * 70 * s;
+      const y = py - u * 70 * s;
+      const rr = (6 + u * 20) * s;
+      const g = ctx.createRadialGradient(x - rr * 0.4, y - rr * 0.3, rr * 0.1, x, y, rr);
+      g.addColorStop(0, rgba('#a8806a', 0.5 * (1 - u * 0.5)));
+      g.addColorStop(0.6, rgba('#5a4a4e', 0.42 * (1 - u * 0.5)));
+      g.addColorStop(1, rgba('#4a3e44', 0));
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(x - 6 * sc + k * 3 * sc, y - 4 * sc, (k === 0 ? 1.6 : 1.1) * sc, 0, TAU);
+      ctx.arc(x, y, rr, 0, TAU);
       ctx.fill();
     }
   }
-  // a few tennis balls left lying in the near court, fuzz lit, seams curving
-  for (const [x, y, rr] of [[436, 278, 6.5], [452, 284, 6.8], [520, 262, 5.6]] as const) {
-    groundShadow(ctx, x + 3, y + rr * 0.8, rr * 1.3, rr * 0.35, 0.5, '#4a1406');
-    const bg = ctx.createRadialGradient(x - rr * 0.4, y - rr * 0.4, 1, x, y, rr);
-    bg.addColorStop(0, '#f4ff8a');
-    bg.addColorStop(0.7, '#c8e040');
-    bg.addColorStop(1, '#7a8a20');
-    ctx.fillStyle = bg;
-    ctx.beginPath();
-    ctx.arc(x, y, rr, 0, TAU);
-    ctx.fill();
-    ctx.strokeStyle = rgba('#ffffff', 0.85);
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(x - rr * 1.1, y, rr * 0.9, -0.7, 0.7);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(x + rr * 1.1, y, rr * 0.9, Math.PI - 0.7, Math.PI + 0.7);
-    ctx.stroke();
-    ctx.strokeStyle = rgba(INK, 0.6);
-    ctx.beginPath();
-    ctx.arc(x, y, rr, 0, TAU);
-    ctx.stroke();
-  }
-  void yAt;
 }
 
-/** The net: the posts, the white tape along its top, the dark mesh with the court seen through it, the centre strap. */
-function net(ctx: Ctx): void {
-  const x0 = 236;
-  const x1 = W + 10;
-  // its shadow on the clay, thrown down-right
-  ctx.fillStyle = rgba('#3a1408', 0.3);
+/** The far line: a low ridge, blasted trees snapped off short, the shell of a farmhouse (a fire in its window), all
+ *  dark against the glow and softened by the haze. */
+function farLine(ctx: Ctx, r: R): void {
+  const far = airMix('#3a3036', 0.55, { color: AIR, far: 0.7 });
+  ctx.fillStyle = far;
   ctx.beginPath();
-  ctx.moveTo(x0, NET_FOOT);
-  ctx.lineTo(x1, NET_FOOT);
-  ctx.lineTo(x1, NET_FOOT + 10);
-  ctx.lineTo(x0 + 16, NET_FOOT + 10);
+  ctx.moveTo(0, HORIZON + 2);
+  for (let x = 0; x <= W; x += 20) ctx.lineTo(x, HORIZON - 6 - Math.sin(x * 0.012 + 1) * 5 - r() * 2);
+  ctx.lineTo(W, HORIZON + 2);
   ctx.closePath();
   ctx.fill();
-  // the mesh: a dark veil, its cords in a fine grid
-  ctx.fillStyle = rgba('#1a1a1a', 0.3);
+  // the farmhouse: two walls, a gable with its roof caved in, a chimney, a lit window
+  const fh = airMix('#2e262c', 0.45, { color: AIR, far: 0.7 });
+  ctx.fillStyle = fh;
   ctx.beginPath();
-  ctx.moveTo(x0, NET_TOP - 2);
-  ctx.quadraticCurveTo((x0 + x1) / 2, NET_TOP + 3, x1, NET_TOP - 4);
-  ctx.lineTo(x1, NET_FOOT);
-  ctx.lineTo(x0, NET_FOOT);
+  ctx.moveTo(392, HORIZON - 4);
+  ctx.lineTo(392, HORIZON - 26);
+  ctx.lineTo(406, HORIZON - 38);
+  ctx.lineTo(414, HORIZON - 31);
+  ctx.lineTo(418, HORIZON - 34);
+  ctx.lineTo(424, HORIZON - 26);
+  ctx.lineTo(446, HORIZON - 24);
+  ctx.lineTo(450, HORIZON - 18);
+  ctx.lineTo(452, HORIZON - 4);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = rgba('#141414', 0.55);
-  ctx.lineWidth = 0.5;
-  for (let x = x0; x < x1; x += 4) {
+  ctx.fillRect(398, HORIZON - 42, 4, 10);
+  ctx.fillStyle = '#3a1e14';
+  ctx.fillRect(400, HORIZON - 20, 6, 7);
+  ctx.fillRect(430, HORIZON - 18, 5, 6);
+  // the trees: trunks snapped off, a stub of a branch or two, darker nearer
+  for (const [x, h, lw] of TREES) {
+    const col = airMix('#241c22', 0.4, { color: AIR, far: 0.7 });
+    ctx.strokeStyle = col;
+    ctx.fillStyle = col;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = lw;
+    const top = HORIZON - 6 - h;
     ctx.beginPath();
-    ctx.moveTo(x, NET_TOP);
-    ctx.lineTo(x, NET_FOOT);
+    ctx.moveTo(x, HORIZON - 4);
+    ctx.lineTo(x + 1, top + 4);
     ctx.stroke();
-  }
-  for (let y = NET_TOP + 2; y < NET_FOOT; y += 4) {
+    // the splintered top
     ctx.beginPath();
-    ctx.moveTo(x0, y);
-    ctx.lineTo(x1, y);
-    ctx.stroke();
-  }
-  // the tape, sagging to the centre strap
-  ctx.strokeStyle = '#f8f8f0';
-  ctx.lineWidth = 3.4;
-  ctx.beginPath();
-  ctx.moveTo(x0, NET_TOP - 2);
-  ctx.quadraticCurveTo((x0 + x1) / 2, NET_TOP + 3, x1, NET_TOP - 4);
-  ctx.stroke();
-  ctx.strokeStyle = rgba('#a8a8a0', 0.8);
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.moveTo(x0, NET_TOP);
-  ctx.quadraticCurveTo((x0 + x1) / 2, NET_TOP + 5, x1, NET_TOP - 2);
-  ctx.stroke();
-  ctx.fillStyle = '#f8f8f0';
-  ctx.fillRect(VP - 2, NET_TOP + 1, 4, NET_FOOT - NET_TOP - 1);
-  // the near post on the left, painted green, its winder
-  solid(ctx, (c) => c.rect(x0 - 6, NET_TOP - 10, 7, NET_FOOT - NET_TOP + 12), { x: x0 - 6, y: NET_TOP - 10, w: 7, h: NET_FOOT - NET_TOP + 12 }, 'iron', '#2a5a3a', { line: 1.2, ink: INK });
-  ctx.fillStyle = '#c8c8c0';
-  ctx.fillRect(x0 - 9, NET_TOP + 6, 4, 4);
-  groundShadow(ctx, x0 + 2, NET_FOOT + 2, 8, 2, 0.5, '#3a1408');
-}
-
-/** The coach's ball cart on the far baseline at the right: a wire basket on four legs heaped with tennis balls, a
- *  racket leaning on it, its shadow on the clay (the sun up and to the left). */
-function ballCart(ctx: Ctx): void {
-  const x = 474;
-  const y = 196;
-  const bw = 62;
-  const top = y - 62;
-  const bot = y - 26;
-  groundShadow(ctx, x + 12, y + 1, bw * 0.62, 6, 0.55, '#4a1406');
-  const wire = '#3a3e44';
-  // the legs
-  ctx.strokeStyle = wire;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (const dx of [-bw * 0.42, bw * 0.42]) {
-    ctx.moveTo(x + dx, bot);
-    ctx.lineTo(x + dx * 1.08, y);
-  }
-  ctx.stroke();
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  for (const dx of [-bw * 0.3, bw * 0.3]) {
-    ctx.moveTo(x + dx, bot - 2);
-    ctx.lineTo(x + dx * 1.1, y - 4);
-  }
-  ctx.stroke();
-  // the balls heaped in it, then the wire basket over them (a mesh you see them through)
-  const rr = rng(77);
-  const ball = (bx: number, by: number, rad: number) => {
-    const g = ctx.createRadialGradient(bx - rad * 0.4, by - rad * 0.4, rad * 0.1, bx, by, rad);
-    g.addColorStop(0, '#f4ff9a');
-    g.addColorStop(0.55, '#d4e83a');
-    g.addColorStop(1, '#7a8a14');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(bx, by, rad, 0, Math.PI * 2);
+    ctx.moveTo(x - lw / 2, top + 5);
+    ctx.lineTo(x - 1, top);
+    ctx.lineTo(x + 0.5, top + 3);
+    ctx.lineTo(x + 2, top - 2);
+    ctx.lineTo(x + lw / 2 + 1, top + 5);
+    ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = rgba('#ffffff', 0.7);
+    ctx.lineWidth = lw * 0.45;
+    ctx.beginPath();
+    ctx.moveTo(x, top + h * 0.4);
+    ctx.lineTo(x + h * 0.3, top + h * 0.2);
+    ctx.moveTo(x, top + h * 0.6);
+    ctx.lineTo(x - h * 0.25, top + h * 0.45);
+    ctx.stroke();
+    // the sun's rim down its left
+    ctx.strokeStyle = rgba('#ffb070', 0.45);
     ctx.lineWidth = 0.8;
     ctx.beginPath();
-    ctx.arc(bx + rad * 0.9, by - rad * 0.2, rad * 0.75, 2.2, 4.1);
+    ctx.moveTo(x - lw / 2 + 0.3, HORIZON - 6);
+    ctx.lineTo(x - lw / 2 + 0.6, top + 5);
     ctx.stroke();
-    ctx.strokeStyle = rgba('#2a3008', 0.7);
-    ctx.lineWidth = 0.7;
+  }
+  ctx.lineCap = 'butt';
+}
+
+/** An uneven ring (a shell hole's lip, its bowl, its water): an ellipse with its radius worn ragged, seeded. */
+function ragged(ctx: Ctx, x: number, y: number, rx: number, ry: number, seed: number, amt = 0.18): void {
+  ctx.beginPath();
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * TAU;
+    const k = 1 + (hash(seed * 13 + (i % 24)) - 0.5) * 2 * amt;
+    const px = x + Math.cos(a) * rx * k;
+    const py = y + Math.sin(a) * ry * k;
+    if (i) ctx.lineTo(px, py);
+    else ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+}
+
+/** One shell hole: dirt thrown out round it in clods and streaks, a churned lip, a dark bowl whose far wall catches
+ *  the low sun on its right, rainwater in its bottom holding the orange of the sky. */
+function crater(ctx: Ctx, x: number, y: number, rx: number, seed: number): void {
+  const ry = rx * 0.32;
+  // the throw: streaks and clods out over the mud
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU + hash(seed + i) * 0.3;
+    const d0 = 1.05 + hash(seed * 2 + i) * 0.2;
+    const d1 = d0 + 0.25 + hash(seed * 3 + i) * 0.45;
+    ctx.strokeStyle = rgba('#2e2218', 0.35);
+    ctx.lineWidth = 1 + rx * 0.05;
     ctx.beginPath();
-    ctx.arc(bx, by, rad, 0, Math.PI * 2);
+    ctx.moveTo(x + Math.cos(a) * rx * d0, y + Math.sin(a) * ry * d0);
+    ctx.lineTo(x + Math.cos(a) * rx * d1, y + Math.sin(a) * ry * d1);
     ctx.stroke();
-  };
-  ctx.fillStyle = rgba('#2a2a1a', 0.55);
-  ctx.beginPath();
-  ctx.moveTo(x - bw / 2, top + 4);
-  ctx.lineTo(x + bw / 2, top + 4);
-  ctx.lineTo(x + bw * 0.42, bot);
-  ctx.lineTo(x - bw * 0.42, bot);
+    ctx.fillStyle = rgba(i % 2 ? '#3a2c20' : '#7a5e44', 0.8);
+    ctx.beginPath();
+    ctx.ellipse(x + Math.cos(a) * rx * (d1 + 0.08), y + Math.sin(a) * ry * (d1 + 0.08), 0.8 + rx * 0.04, 0.6 + rx * 0.025, 0, 0, TAU);
+    ctx.fill();
+  }
+  // the lip: heaped mud, lit along its far crest
+  ctx.fillStyle = '#6a5240';
+  ragged(ctx, x, y - ry * 0.05, rx * 1.18, ry * 1.32, seed, 0.12);
   ctx.fill();
-  for (let row = 0; row < 4; row++) {
-    const yy = bot - 5 - row * 8.5;
-    const half = bw * (0.38 + row * 0.03);
-    for (let bx = x - half + 5; bx < x + half - 3; bx += 9.5) ball(bx + (rr() - 0.5) * 2, yy + (rr() - 0.5) * 2, 4.8);
-  }
-  // the heap over the rim
-  for (let i = 0; i < 6; i++) ball(x - bw * 0.34 + i * 11 + (rr() - 0.5) * 3, top - 1 - Math.sin((i / 5) * Math.PI) * 6, 4.8);
-  ctx.strokeStyle = rgba(wire, 0.8);
-  ctx.lineWidth = 0.8;
+  const lg = ctx.createLinearGradient(0, y - ry * 1.4, 0, y + ry * 1.4);
+  lg.addColorStop(0, rgba('#c89a6a', 0.55));
+  lg.addColorStop(0.5, rgba('#c89a6a', 0));
+  lg.addColorStop(1, rgba('#2a1e14', 0.35));
+  ctx.fillStyle = lg;
+  ragged(ctx, x, y - ry * 0.05, rx * 1.18, ry * 1.32, seed, 0.12);
+  ctx.fill();
+  // the bowl
+  const bg = ctx.createLinearGradient(x - rx, 0, x + rx, 0);
+  bg.addColorStop(0, '#20180f');
+  bg.addColorStop(0.6, '#3a2c20');
+  bg.addColorStop(1, '#7a5a40');
+  ctx.fillStyle = bg;
+  ragged(ctx, x, y, rx, ry, seed + 1, 0.1);
+  ctx.fill();
+  // its near wall's shadow falling into it from the lip
+  const ng = ctx.createLinearGradient(0, y - ry, 0, y + ry);
+  ng.addColorStop(0, rgba('#120c08', 0.55));
+  ng.addColorStop(0.4, rgba('#120c08', 0));
+  ctx.fillStyle = ng;
+  ragged(ctx, x, y, rx, ry, seed + 1, 0.1);
+  ctx.fill();
+  // the water: the sky in it, a bright streak where it meets the light
+  const wy = y + ry * 0.3;
+  const wg = ctx.createLinearGradient(0, wy - ry * 0.5, 0, wy + ry * 0.5);
+  wg.addColorStop(0, '#c07c50');
+  wg.addColorStop(1, '#4a3a40');
+  ctx.fillStyle = wg;
+  ragged(ctx, x + rx * 0.06, wy, rx * 0.6, ry * 0.42, seed + 2, 0.15);
+  ctx.fill();
+  ctx.strokeStyle = rgba('#ffe8b8', 0.75);
+  ctx.lineWidth = 0.9;
   ctx.beginPath();
-  for (let k = 0; k <= 8; k++) {
-    const u = k / 8;
-    ctx.moveTo(x - bw / 2 + u * bw, top + 4);
-    ctx.lineTo(x - bw * 0.42 + u * bw * 0.84, bot);
-  }
-  for (let k = 1; k < 4; k++) {
-    const u = k / 4;
-    const yy = top + 4 + (bot - top - 4) * u;
-    const hw = bw / 2 - (bw * 0.08) * u;
-    ctx.moveTo(x - hw, yy);
-    ctx.lineTo(x + hw, yy);
-  }
+  ctx.moveTo(x - rx * 0.32, wy - ry * 0.12);
+  ctx.lineTo(x + rx * 0.12, wy - ry * 0.14);
   ctx.stroke();
-  // its rim and base, and the handles up
-  ctx.strokeStyle = wire;
-  ctx.lineWidth = 2;
+}
+
+/** A knife rest: two timber crosses joined by a rail, wire wound across it. */
+function knifeRest(ctx: Ctx, x: number, y: number, s: number): void {
+  const col = airMix('#3a2c22', 0.25 * (1 - s), { color: AIR, far: 0.7 });
+  ctx.strokeStyle = col;
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 2.2 * s;
+  for (const dx of [-14 * s, 14 * s]) {
+    ctx.beginPath();
+    ctx.moveTo(x + dx - 7 * s, y);
+    ctx.lineTo(x + dx + 6 * s, y - 18 * s);
+    ctx.moveTo(x + dx + 7 * s, y);
+    ctx.lineTo(x + dx - 6 * s, y - 18 * s);
+    ctx.stroke();
+  }
   ctx.beginPath();
-  ctx.moveTo(x - bw / 2, top + 4);
-  ctx.lineTo(x + bw / 2, top + 4);
-  ctx.moveTo(x - bw * 0.42, bot);
-  ctx.lineTo(x + bw * 0.42, bot);
-  ctx.moveTo(x - bw / 2, top + 4);
-  ctx.lineTo(x - bw * 0.42, bot);
-  ctx.moveTo(x + bw / 2, top + 4);
-  ctx.lineTo(x + bw * 0.42, bot);
-  ctx.moveTo(x - bw / 2, top + 4);
-  ctx.lineTo(x - bw * 0.38, top - 18);
-  ctx.lineTo(x - bw * 0.2, top - 18);
-  ctx.moveTo(x + bw / 2, top + 4);
-  ctx.lineTo(x + bw * 0.38, top - 18);
-  ctx.lineTo(x + bw * 0.2, top - 18);
+  ctx.moveTo(x - 14 * s, y - 9 * s);
+  ctx.lineTo(x + 14 * s, y - 9 * s);
   ctx.stroke();
-  ctx.strokeStyle = rgba('#ffffff', 0.55);
+  ctx.strokeStyle = rgba('#ffb070', 0.5);
   ctx.lineWidth = 0.7;
   ctx.beginPath();
-  ctx.moveTo(x - bw / 2, top + 3);
-  ctx.lineTo(x + bw / 2, top + 3);
+  ctx.moveTo(x - 14 * s - 6 * s, y - 1);
+  ctx.lineTo(x - 14 * s + 5 * s, y - 17 * s);
   ctx.stroke();
-  // a racket leaning on its right side: the grip down on the clay, the strung head up against the rim
+  ctx.lineCap = 'butt';
+}
+
+/** The barbed wire: strands sagging from rest to rest, barbs along them. */
+function wire(ctx: Ctx, pts: [number, number, number][]): void {
+  for (let k = 0; k < 3; k++) {
+    ctx.strokeStyle = rgba('#2a2220', 0.85);
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, y0, s0] = pts[i];
+      const [x1, y1, s1] = pts[i + 1];
+      const a0 = y0 - (5 + k * 5) * s0;
+      const a1 = y1 - (5 + k * 5) * s1;
+      ctx.moveTo(x0, a0);
+      ctx.quadraticCurveTo((x0 + x1) / 2, (a0 + a1) / 2 + 4 * (s0 + s1), x1, a1);
+      // the barbs
+      for (let q = 1; q < 12; q++) {
+        const u = q / 12;
+        const bx = lerp(x0, x1, u);
+        const by = (1 - u) * (1 - u) * a0 + 2 * (1 - u) * u * ((a0 + a1) / 2 + 4 * (s0 + s1)) + u * u * a1;
+        ctx.moveTo(bx - 1.4, by - 1.4);
+        ctx.lineTo(bx + 1.4, by + 1.4);
+        ctx.moveTo(bx + 1.4, by - 1.4);
+        ctx.lineTo(bx - 1.4, by + 1.4);
+      }
+    }
+    ctx.stroke();
+  }
+}
+
+/** No man's land: churned mud running away to the far line, the haze over its distance, ruts and puddles, shell holes,
+ *  the wire on its knife rests across the middle distance, a snapped post and a plank. */
+function mud(ctx: Ctx, r: R): void {
+  surface(ctx, r, { x: 0, y: HORIZON, w: W, h: H - HORIZON }, '#5a4636', { vary: 0.5, warm: '#8a6a4c', cool: '#2e2a2a', seed: 21, strokes: 0.8, strokeAng: 0 });
+  texture(ctx, 'stone', (c) => c.rect(0, HORIZON, W, H - HORIZON), { x: 0, y: HORIZON, w: W, h: H - HORIZON }, { scale: 26, alpha: 0.32 });
+  // wet and dry patches: soft blotches, flattened by the distance
+  for (let i = 0; i < 160; i++) {
+    const z = r();
+    const y = HORIZON + 3 + z * z * (H - HORIZON - 3);
+    const rx = 6 + z * 40 * (0.4 + r());
+    ctx.fillStyle = rgba(r() < 0.55 ? '#2e2218' : '#8a6c50', 0.12 + r() * 0.14);
+    ctx.beginPath();
+    ctx.ellipse(r() * W, y, rx, rx * (0.16 + z * 0.12), 0, 0, TAU);
+    ctx.fill();
+  }
+  // the churn: short ruts and ridges, each lit on its sun side, bigger nearer
+  for (let i = 0; i < 70; i++) {
+    const z = r();
+    const y = HORIZON + 4 + z * z * (H - HORIZON - 4);
+    const x = r() * W;
+    const l = 4 + z * 22;
+    const bend = (r() - 0.5) * 6 * (0.3 + z);
+    ctx.strokeStyle = rgba('#1e160e', 0.3 + z * 0.25);
+    ctx.lineWidth = 0.6 + z * 1.8;
+    ctx.beginPath();
+    ctx.moveTo(x - l, y);
+    ctx.quadraticCurveTo(x, y + bend, x + l, y + bend * 0.3);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#c09468', 0.25 + z * 0.25);
+    ctx.lineWidth = 0.5 + z * 0.9;
+    ctx.beginPath();
+    ctx.moveTo(x - l, y - 1 - z * 1.6);
+    ctx.quadraticCurveTo(x, y + bend - 1 - z * 1.6, x + l, y + bend * 0.3 - 1 - z * 1.6);
+    ctx.stroke();
+  }
+  // rain standing in the ruts: slivers of the sky
+  for (let i = 0; i < 14; i++) {
+    const z = 0.15 + r() * 0.85;
+    const y = HORIZON + 6 + z * z * (H - HORIZON - 30);
+    const x = r() * W;
+    const l = 5 + z * 26;
+    const pg = ctx.createLinearGradient(0, y - 2, 0, y + 2);
+    pg.addColorStop(0, '#c08058');
+    pg.addColorStop(1, '#4a3634');
+    ctx.fillStyle = '#20160e';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 0.5, l + 1.4, 1 + z * 1.4, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.ellipse(x, y, l, 0.6 + z * 1.1, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = rgba('#fff0c8', 0.7);
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(x - l * 0.6, y - 0.2);
+    ctx.lineTo(x - l * 0.1, y - 0.2);
+    ctx.stroke();
+  }
+  // dead grass in tufts, its tips catching the sun
+  for (let i = 0; i < 34; i++) {
+    const z = r();
+    const y = HORIZON + 6 + z * (H - HORIZON - 6);
+    const x = r() * W;
+    const h = 2 + z * 7;
+    for (let q = 0; q < 5; q++) {
+      const lean = (q - 2) * 0.35 + (r() - 0.5) * 0.3;
+      ctx.strokeStyle = rgba(q % 2 ? '#8a7048' : '#c8a070', 0.8);
+      ctx.lineWidth = 0.5 + z * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(x + q - 2, y);
+      ctx.lineTo(x + q - 2 + Math.sin(lean) * h, y - Math.cos(lean) * h);
+      ctx.stroke();
+    }
+  }
+  // the sun raking in from the left over the field, the distance lost in the haze
+  const sg = ctx.createLinearGradient(0, 0, W, 0);
+  sg.addColorStop(0, rgba('#ffa060', 0.18));
+  sg.addColorStop(0.6, rgba('#ffa060', 0.04));
+  sg.addColorStop(1, rgba('#1a1018', 0.15));
+  ctx.fillStyle = sg;
+  ctx.fillRect(0, HORIZON, W, H - HORIZON);
+  const hg = ctx.createLinearGradient(0, HORIZON, 0, HORIZON + 50);
+  hg.addColorStop(0, rgba(AIR, 0.65));
+  hg.addColorStop(1, rgba(AIR, 0));
+  ctx.fillStyle = hg;
+  ctx.fillRect(0, HORIZON, W, 50);
+  // the sun's glare off the wet ground under it
+  glowAt(ctx, SUN_AT.x + 10, HORIZON + 12, 130, '#ffb070', 0.32, 0.16);
+  // the shell holes, far to near
+  for (const [i, [x, y, rx]] of CRATERS.entries()) crater(ctx, x, y, rx, i * 7 + 3);
+  // the near ground darker, so the mortar and Harold stand off it
+  const fg = ctx.createLinearGradient(0, 214, 0, H);
+  fg.addColorStop(0, rgba('#140e0a', 0));
+  fg.addColorStop(1, rgba('#140e0a', 0.45));
+  ctx.fillStyle = fg;
+  ctx.fillRect(0, 214, W, H - 214);
+  // a near tree, blasted to a splintered stump, at the right: a round trunk flaring to its roots, lit on its left,
+  // its top torn into pale splinters
   ctx.save();
-  ctx.translate(x + bw * 0.52, y - 2);
-  ctx.rotate(-0.32);
-  solid(ctx, (p) => p.roundRect(-2.2, -26, 4.4, 26, 1.5), { x: -2.2, y: -26, w: 4.4, h: 26 }, 'leather', '#2a2a34', { line: 0.8 });
-  ctx.strokeStyle = '#c83a2a';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.ellipse(0, -44, 12, 18, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = rgba('#f4f0e8', 0.75);
-  ctx.lineWidth = 0.6;
-  ctx.beginPath();
-  for (let k = -9; k <= 9; k += 3) {
-    const hh = 17 * Math.sqrt(1 - (k / 12) ** 2);
-    ctx.moveTo(k, -44 - hh);
-    ctx.lineTo(k, -44 + hh);
+  ctx.translate(524, 219);
+  ctx.scale(1.4, 1.4);
+  ctx.translate(-524, -219);
+  groundShadow(ctx, 534, 218, 30, 4.5, 0.65, MUD_SH);
+  const trunk = (c: Ctx | Path2D) => {
+    c.moveTo(500, 219);
+    c.quadraticCurveTo(511, 214, 512, 196);
+    c.lineTo(513, 168);
+    c.lineTo(509, 156);
+    c.lineTo(516, 162);
+    c.lineTo(519, 146);
+    c.lineTo(523, 160);
+    c.lineTo(528, 150);
+    c.lineTo(530, 164);
+    c.lineTo(536, 158);
+    c.lineTo(533, 172);
+    c.lineTo(534, 196);
+    c.quadraticCurveTo(536, 214, 548, 219);
+    c.closePath();
+  };
+  const tp = new Path2D();
+  trunk(tp);
+  const bg2 = ctx.createLinearGradient(506, 0, 540, 0);
+  bg2.addColorStop(0, '#8a6448');
+  bg2.addColorStop(0.3, '#5a3e2c');
+  bg2.addColorStop(1, '#22160e');
+  ctx.fillStyle = bg2;
+  ctx.fill(tp);
+  ctx.save();
+  ctx.clip(tp);
+  ctx.strokeStyle = rgba('#1a100a', 0.55);
+  ctx.lineWidth = 1;
+  for (let q = 0; q < 6; q++) {
+    const bx = 514 + q * 4;
+    ctx.beginPath();
+    ctx.moveTo(bx, 166);
+    ctx.quadraticCurveTo(bx + (q - 2.5) * 0.8, 196, bx + (q - 2.5) * 3, 220);
+    ctx.stroke();
   }
-  for (let k = -15; k <= 15; k += 3.5) {
-    const ww = 11 * Math.sqrt(Math.max(0, 1 - (k / 18) ** 2));
-    ctx.moveTo(-ww, -44 + k);
-    ctx.lineTo(ww, -44 + k);
-  }
-  ctx.stroke();
-  ctx.strokeStyle = '#1a1a22';
-  ctx.lineWidth = 0.8;
+  // the splintered top: pale torn wood
+  ctx.fillStyle = '#d8b088';
   ctx.beginPath();
-  ctx.ellipse(0, -44, 13.5, 19.5, 0, 0, Math.PI * 2);
+  ctx.moveTo(509, 156);
+  ctx.lineTo(516, 162);
+  ctx.lineTo(519, 146);
+  ctx.lineTo(523, 160);
+  ctx.lineTo(528, 150);
+  ctx.lineTo(530, 164);
+  ctx.lineTo(536, 158);
+  ctx.lineTo(533, 170);
+  ctx.lineTo(513, 168);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = rgba('#3a2416', 0.5);
+  ctx.fillRect(522, 158, 14, 14);
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = CARD_LINE;
+  ctx.lineJoin = 'round';
+  ctx.stroke(tp);
+  ctx.strokeStyle = rgba('#ffc080', 0.8);
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(505, 217);
+  ctx.quadraticCurveTo(512.5, 212, 513.5, 196);
+  ctx.lineTo(514.2, 168);
   ctx.stroke();
   ctx.restore();
+  // scorch marks: old bursts burnt into the mud
+  for (const [sx, sy, sr] of [[300, 196, 26], [150, 214, 22], [420, 172, 18]] as const) {
+    const scg = ctx.createRadialGradient(sx, sy, 1, sx, sy, sr);
+    scg.addColorStop(0, rgba('#120c08', 0.5));
+    scg.addColorStop(1, rgba('#120c08', 0));
+    ctx.fillStyle = scg;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, sr, sr * 0.3, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = rgba('#120c08', 0.35);
+    ctx.lineWidth = 1;
+    for (let q = 0; q < 9; q++) {
+      const a = (q / 9) * TAU + sx;
+      ctx.beginPath();
+      ctx.moveTo(sx + Math.cos(a) * sr * 0.5, sy + Math.sin(a) * sr * 0.15);
+      ctx.lineTo(sx + Math.cos(a) * sr * (1 + hash(q + sx) * 0.4), sy + Math.sin(a) * sr * 0.3 * (1 + hash(q + sx) * 0.4));
+      ctx.stroke();
+    }
+  }
+  // spent shells: two empty pizza boxes lying flat by the pit, one sprung open
+  groundShadow(ctx, 290, 292, 28, 4, 0.6, MUD_SH);
+  solid(ctx, (c) => {
+    c.moveTo(258, 288);
+    c.lineTo(276, 276);
+    c.lineTo(318, 279);
+    c.lineTo(302, 293);
+    c.closePath();
+  }, { x: 258, y: 276, w: 60, h: 17 }, 'canvas', '#d8c090', { line: 1.2, ink: INK });
+  ctx.fillStyle = rgba('#b8281a', 0.85);
+  ctx.font = 'bold 6px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('PIZZA', 288, 287);
+  ctx.textAlign = 'left';
+  solid(ctx, (c) => {
+    c.moveTo(232, 296);
+    c.lineTo(244, 286);
+    c.lineTo(262, 287);
+    c.lineTo(252, 298);
+    c.closePath();
+  }, { x: 232, y: 286, w: 30, h: 12 }, 'canvas', '#c8ac7c', { line: 1, ink: INK });
+  solid(ctx, (c) => {
+    c.moveTo(244, 286);
+    c.lineTo(250, 274);
+    c.lineTo(268, 275);
+    c.lineTo(262, 287);
+    c.closePath();
+  }, { x: 244, y: 274, w: 24, h: 13 }, 'canvas', '#e4d0a4', { line: 1, ink: INK });
+  // a snapped fence post and a plank lying
+  solid(ctx, (c) => {
+    c.moveTo(268, 214);
+    c.lineTo(268, 192);
+    c.lineTo(271, 188);
+    c.lineTo(273, 193);
+    c.lineTo(275, 190);
+    c.lineTo(275, 214);
+    c.closePath();
+  }, { x: 268, y: 188, w: 7, h: 26 }, 'wood', '#6a4a30', { line: 1, ink: INK });
+  groundShadow(ctx, 276, 214, 9, 2, 0.5, MUD_SH);
+  ctx.save();
+  ctx.translate(486, 204);
+  ctx.rotate(-0.08);
+  solid(ctx, (c) => c.rect(-26, -3, 52, 6), { x: -26, y: -3, w: 52, h: 6 }, 'wood', '#7a5a3a', { line: 1, ink: INK });
+  ctx.restore();
+  // the wire: knife rests across the middle distance, a strand run between them
+  const rests: [number, number, number][] = [[-10, 164, 0.8], [58, 160, 0.75], [128, 158, 0.72], [404, 158, 0.72], [470, 161, 0.76], [580, 165, 0.8]];
+  wire(ctx, rests);
+  for (const [x, y, s] of rests) knifeRest(ctx, x, y, s);
+}
+
+/** A sandbag: a fat burlap pillow, its tied ears, lit from the left, the bag above pressing a crease along its top. */
+function sandbag(ctx: Ctx, x: number, y: number, bw: number, bh: number, seed: number): void {
+  const body = (c: Ctx | Path2D) => {
+    c.moveTo(x + 5, y + 2);
+    c.quadraticCurveTo(x + bw / 2, y - 3, x + bw - 5, y + 2);
+    c.quadraticCurveTo(x + bw + 3, y + bh / 2, x + bw - 5, y + bh - 1);
+    c.quadraticCurveTo(x + bw / 2, y + bh + 3, x + 5, y + bh - 1);
+    c.quadraticCurveTo(x - 3, y + bh / 2, x + 5, y + 2);
+    c.closePath();
+  };
+  const tone = ['#a88a5c', '#8e744c', '#b0905e', '#9c8458', '#7e6a48'][seed % 5];
+  // the dark gap it sits in
+  ctx.fillStyle = rgba('#120c08', 0.55);
+  ctx.beginPath();
+  ctx.ellipse(x + bw / 2, y + bh, bw / 2 + 1, 3, 0, 0, TAU);
+  ctx.fill();
+  solid(ctx, (c) => body(c), { x: x - 3, y: y - 3, w: bw + 6, h: bh + 6 }, 'canvas', tone, { line: 1.2, ink: INK });
+  // its weave and a seam
+  ctx.save();
+  const p = new Path2D();
+  body(p);
+  ctx.clip(p);
+  ctx.strokeStyle = rgba('#5a4428', 0.22);
+  ctx.lineWidth = 0.6;
+  for (let q = 2; q < bh; q += 3) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + q);
+    ctx.lineTo(x + bw, y + q + 1);
+    ctx.stroke();
+  }
+  const lg = ctx.createLinearGradient(0, y, 0, y + bh);
+  lg.addColorStop(0, rgba('#ffd8a0', 0.3));
+  lg.addColorStop(0.4, rgba('#ffd8a0', 0));
+  lg.addColorStop(1, rgba('#1a1008', 0.45));
+  ctx.fillStyle = lg;
+  ctx.fillRect(x - 4, y - 4, bw + 8, bh + 8);
+  // its stitched seam along the middle
+  ctx.strokeStyle = rgba('#3a2a18', 0.55);
+  ctx.lineWidth = 0.7;
+  ctx.setLineDash([2, 2]);
+  ctx.beginPath();
+  ctx.moveTo(x + 6, y + bh * 0.42 + (seed % 3));
+  ctx.quadraticCurveTo(x + bw / 2, y + bh * 0.36 + (seed % 3), x + bw - 6, y + bh * 0.44 + (seed % 3));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // mud splashed up its lower half
+  ctx.fillStyle = rgba('#4a3828', 0.35);
+  for (let q = 0; q < 4; q++) {
+    ctx.beginPath();
+    ctx.ellipse(x + 6 + hash(seed * 3 + q) * (bw - 12), y + bh - 2, 4 + hash(seed + q) * 5, 3, 0, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+  // the low sun's rim along its top
+  ctx.strokeStyle = rgba('#ffd090', 0.75);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(x + 6, y + 1.6);
+  ctx.quadraticCurveTo(x + bw * 0.4, y - 1.6, x + bw * 0.7, y + 0.4);
+  ctx.stroke();
+  // the tied ear on its left
+  ctx.strokeStyle = rgba(INK, 0.8);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x + 1, y + bh / 2 - 3);
+  ctx.lineTo(x - 3, y + bh / 2 - 5);
+  ctx.moveTo(x + 1, y + bh / 2 + 2);
+  ctx.lineTo(x - 3, y + bh / 2 + 4);
+  ctx.stroke();
+}
+
+/** The trench's parapet across the near right: three courses of sandbags, staggered, stepping down at their left end;
+ *  the low wall of the mortar's pit behind it on the left. */
+function parapet(ctx: Ctx): void {
+  // the pit's back wall, on the far side of the mortar
+  for (const [x, y, bw] of [[-14, 218, 44], [26, 216, 44], [66, 220, 42], [-30, 236, 44], [8, 234, 44], [48, 238, 44], [88, 240, 40]] as const) sandbag(ctx, x, y, bw, 20, Math.round(x + y));
+  // its contact shadow along the front, then the courses back to front
+  ctx.fillStyle = rgba(MUD_SH, 0.4);
+  ctx.beginPath();
+  ctx.moveTo(296, 262);
+  ctx.lineTo(W, 242);
+  ctx.lineTo(W, 260);
+  ctx.lineTo(300, 276);
+  ctx.closePath();
+  ctx.fill();
+  const rows: [number, number, number][] = [
+    [346, 246, 0],
+    [318, 262, 20],
+    [298, 278, 0],
+  ];
+  for (const [x0, y, off] of rows) {
+    for (let x = x0 - off; x < W + 10; x += 46) sandbag(ctx, x, y, 48, 21, Math.round(x * 0.1 + y));
+  }
+}
+
+/** The crate of pizza shells at the left, its lid off: pizzas stood on edge in it, the stencil on its side. */
+function crate(ctx: Ctx): void {
+  const x = 18;
+  const y = 252;
+  const cw = 96;
+  groundShadow(ctx, x + cw / 2 + 14, y + 46, cw * 0.6, 6, 0.6, MUD_SH);
+  // the inside back wall and the opening
+  solid(ctx, (c) => {
+    c.moveTo(x, y);
+    c.lineTo(x + 12, y - 12);
+    c.lineTo(x + cw + 12, y - 12);
+    c.lineTo(x + cw, y);
+    c.closePath();
+  }, { x, y: y - 12, w: cw + 12, h: 12 }, 'wood', '#3a2618', { line: 1.2, ink: INK });
+  // the pizzas stood on edge, leaning back
+  for (let i = 0; i < 4; i++) pizza(ctx, x + 20 + i * 20, y - 6, 15, 0.55, -1.3 + i * 0.08, 20 + i);
+  // the side towards us and the right end
+  solid(ctx, (c) => c.rect(x, y, cw, 46), { x, y, w: cw, h: 46 }, 'wood', '#7a6a3c', { line: CARD_LINE, ink: INK });
+  solid(ctx, (c) => {
+    c.moveTo(x + cw, y);
+    c.lineTo(x + cw + 12, y - 12);
+    c.lineTo(x + cw + 12, y + 34);
+    c.lineTo(x + cw, y + 46);
+    c.closePath();
+  }, { x: x + cw, y: y - 12, w: 12, h: 58 }, 'wood', '#4a4024', { line: 1.2, ink: INK });
+  ctx.strokeStyle = rgba('#2a2010', 0.6);
+  ctx.lineWidth = 1;
+  for (const yy of [y + 15, y + 31]) {
+    ctx.beginPath();
+    ctx.moveTo(x, yy);
+    ctx.lineTo(x + cw, yy);
+    ctx.stroke();
+  }
+  ctx.fillStyle = rgba('#f0e4b8', 0.85);
+  ctx.font = 'bold 9px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('PIZZA SHELLS', x + cw / 2, y + 23);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  // the sun along its top edge
+  ctx.strokeStyle = rgba('#ffd090', 0.7);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(x + 1, y + 1);
+  ctx.lineTo(x + cw - 1, y + 1);
+  ctx.stroke();
 }
 
 function world(ctx: Ctx, r: R): void {
   sky(ctx, r);
-  fence(ctx);
-  court(ctx, r);
-  // (a little back from Harold: smaller, its legs a few pixels up the clay)
-  ctx.save();
-  ctx.translate(476, 192);
-  ctx.scale(0.9, 0.9);
-  ctx.translate(-474, -196);
-  ballCart(ctx);
-  ctx.restore();
+  farLine(ctx, r);
+  mud(ctx, r);
+  parapet(ctx);
+  crate(ctx);
 }
 
-// ——— the machine (painted once) ———
+// ——— the mortar (painted once) ———
 
-const MW = 260;
-const MH = 210;
-/** Where the machine's canvas sits in the scene (its top left). */
-const MX = -16;
-const MY = 108;
+const MW = 220;
+const MH = 220;
+/** Where the mortar's canvas sits in the scene (its top left). */
+const MX = 110;
+const MY = 86;
+/** The tube: its breech (on the baseplate) to its muzzle; its length, its angle, its half-width. */
+const BREECH = { x: 196, y: 272 };
+const TUBE_L = Math.hypot(MOUTH.x - BREECH.x, MOUTH.y - BREECH.y);
+const TUBE_A = Math.atan2(MOUTH.y - BREECH.y, MOUTH.x - BREECH.x);
+const TUBE_R = 17;
 
-/** The ball machine from behind and a little to its side: a boxy cabinet in green enamel (scuffed, a carry handle, a
- *  vent, a brand plate), its back panel with the controls (a dial, a toggle, a red light), two fat wheels, its chute
- *  angled up to the mouth, the wire hopper on top. The pizzas in the hopper are live. */
-function machineCanvas(): HTMLCanvasElement {
+/** The mortar from behind and a little to its side: a round steel baseplate bedded in the mud, the tube in olive
+ *  drab standing up out of its socket towards the far line (PIZZA stencilled up it, a reinforced muzzle), on its
+ *  bipod: an elevating screw with its crank, two legs splayed to spade feet. */
+function mortarCanvas(): HTMLCanvasElement {
   const [c, x] = makeCanvas(MW, MH);
-  // (scene coordinates from here)
   x.translate(-MX, -MY);
-  // its shadow on the clay: thrown down and right
-  groundShadow(x, 120, 298, 110, 12, 0.55, '#3a1408');
-  // the far wheel, peeping out
-  x.fillStyle = '#1a1a1e';
+  const { x: bx, y: by } = BREECH;
+  // the baseplate: its shadow, its thick rim, its ribbed top, mud heaped against it
+  // the tube's long shadow thrown off to the right by the low sun
+  const shg = x.createLinearGradient(bx, 0, bx + 130, 0);
+  shg.addColorStop(0, rgba(MUD_SH, 0.6));
+  shg.addColorStop(1, rgba(MUD_SH, 0));
+  x.fillStyle = shg;
   x.beginPath();
-  x.ellipse(196, 282, 18, 24, 0, 0, TAU);
+  x.moveTo(bx, by - 2);
+  x.lineTo(bx + 130, by + 4);
+  x.lineTo(bx + 128, by + 16);
+  x.lineTo(bx, by + 12);
+  x.closePath();
   x.fill();
-  // the body: the back face (towards us) and the side (right, in shade), the top
-  const back: [number, number][] = [[24, 176], [168, 170], [172, 296], [20, 302]];
-  const side: [number, number][] = [[168, 170], [212, 160], [214, 278], [172, 296]];
-  const top: [number, number][] = [[24, 176], [70, 160], [212, 160], [168, 170]];
-  const P = (pts: [number, number][]) => (g: Ctx) => {
-    g.moveTo(pts[0][0], pts[0][1]);
-    for (const p of pts.slice(1)) g.lineTo(p[0], p[1]);
-    g.closePath();
-  };
-  solid(x, P(back), { x: 20, y: 170, w: 152, h: 132 }, 'enamel', '#2e8a4a', { line: CARD_LINE, ink: INK });
-  solid(x, P(side), { x: 168, y: 160, w: 46, h: 136 }, 'enamel', '#1e5a32', { line: CARD_LINE, ink: INK });
-  solid(x, P(top), { x: 24, y: 160, w: 188, h: 16 }, 'enamel', '#4aa864', { line: CARD_LINE, ink: INK });
-  // the sun on the back face's upper left, the shade down its right
-  const lg = x.createLinearGradient(24, 176, 172, 300);
-  lg.addColorStop(0, rgba('#fffbe0', 0.22));
-  lg.addColorStop(0.5, rgba('#fffbe0', 0));
-  lg.addColorStop(1, rgba('#0a1a10', 0.3));
-  x.save();
-  x.beginPath();
-  P(back)(x);
-  x.clip();
-  x.fillStyle = lg;
-  x.fillRect(20, 170, 156, 136);
-  // scuffs and chips on the enamel, the metal showing
-  const r = rng(12);
-  for (let i = 0; i < 22; i++) {
-    const sx = 26 + r() * 140;
-    const sy = 180 + r() * 116;
-    x.fillStyle = rgba(r() < 0.6 ? '#c8d0c8' : '#0e2a18', 0.35);
+  groundShadow(x, bx + 22, by + 10, 60, 10, 0.7, MUD_SH, 1.6);
+  solid(x, (p) => p.ellipse(bx, by + 4, 44, 12, 0, 0, TAU), { x: bx - 44, y: by - 8, w: 88, h: 24 }, 'iron', '#4a4c3a', { line: CARD_LINE, ink: INK });
+  solid(x, (p) => p.ellipse(bx, by, 44, 12, 0, 0, TAU), { x: bx - 44, y: by - 12, w: 88, h: 24 }, 'iron', '#5e6248', { line: 1.4, ink: INK });
+  x.strokeStyle = rgba('#2a2c20', 0.7);
+  x.lineWidth = 1.4;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU + 0.2;
     x.beginPath();
-    x.ellipse(sx, sy, 1 + r() * 3, 0.6 + r() * 1.2, r() * 3, 0, TAU);
+    x.moveTo(bx + Math.cos(a) * 12, by + Math.sin(a) * 3.4);
+    x.lineTo(bx + Math.cos(a) * 40, by + Math.sin(a) * 10.6);
+    x.stroke();
+  }
+  x.strokeStyle = rgba('#e8d0a0', 0.6);
+  x.lineWidth = 1;
+  x.beginPath();
+  x.ellipse(bx, by, 43, 11, 0, Math.PI * 1.05, Math.PI * 1.7);
+  x.stroke();
+  // the mud it's bedded in, heaped over its near rim
+  x.fillStyle = '#4a3828';
+  x.beginPath();
+  x.moveTo(bx - 50, by + 8);
+  for (let i = 0; i <= 12; i++) {
+    const u = i / 12;
+    x.lineTo(bx - 50 + u * 100, by + 10 + Math.sin(u * Math.PI) * 4 - hash(i + 30) * 4);
+  }
+  x.lineTo(bx + 50, by + 18);
+  x.lineTo(bx - 50, by + 18);
+  x.closePath();
+  x.fill();
+  for (let i = 0; i < 9; i++) {
+    const cx2 = bx - 46 + hash(i + 40) * 92;
+    const cy2 = by + 10 + hash(i + 41) * 6;
+    x.fillStyle = i % 2 ? '#6a5038' : '#2e2218';
+    x.beginPath();
+    x.ellipse(cx2, cy2, 2 + hash(i + 42) * 3, 1.4 + hash(i + 43) * 1.4, hash(i) * 2, 0, TAU);
     x.fill();
   }
-  // clay dust up its lower edge
-  const dg = x.createLinearGradient(0, 270, 0, 302);
-  dg.addColorStop(0, rgba('#c8602e', 0));
-  dg.addColorStop(1, rgba('#c8602e', 0.55));
-  x.fillStyle = dg;
-  x.fillRect(20, 270, 156, 34);
-  x.restore();
-  // the control panel: an inset plate with a dial, a toggle, a red light, a brand plate and a vent
-  x.fillStyle = '#1a2a22';
-  x.beginPath();
-  x.roundRect(40, 190, 112, 52, 5);
-  x.fill();
-  x.strokeStyle = rgba('#8ac8a0', 0.4);
-  x.lineWidth = 1;
-  x.stroke();
-  for (const [dx, lbl] of [[62, 'SPEED'], [104, 'SPIN']] as const) {
-    const dg2 = x.createRadialGradient(dx - 3, 210, 1, dx, 213, 11);
-    dg2.addColorStop(0, '#f4f4f0');
-    dg2.addColorStop(1, '#9a9a96');
-    x.fillStyle = dg2;
-    x.beginPath();
-    x.arc(dx, 213, 10, 0, TAU);
-    x.fill();
+  // the bipod: the elevating screw down from the tube's collar, its crank, the legs splayed to their spades
+  const col = { x: bx + Math.cos(TUBE_A) * TUBE_L * 0.62, y: by + Math.sin(TUBE_A) * TUBE_L * 0.62 };
+  const yoke = { x: col.x + 12, y: col.y + 30 };
+  const feet: [number, number][] = [[yoke.x - 8, by - 4], [yoke.x + 40, by - 14]];
+  x.lineCap = 'round';
+  for (const [i, [fx, fy]] of feet.entries()) {
+    const shade = i ? '#2e3226' : '#40442e';
     x.strokeStyle = INK;
-    x.lineWidth = 1.2;
-    x.stroke();
-    x.strokeStyle = '#c8241a';
-    x.lineWidth = 2;
+    x.lineWidth = 8.5;
     x.beginPath();
-    x.moveTo(dx, 213);
-    x.lineTo(dx + 6, 207);
+    x.moveTo(yoke.x, yoke.y);
+    x.lineTo(fx, fy);
     x.stroke();
-    x.fillStyle = '#c8e0d0';
-    x.font = 'bold 5.5px sans-serif';
-    x.textAlign = 'center';
-    x.fillText(lbl, dx, 234);
-  }
-  x.fillStyle = '#d8d8d0';
-  x.fillRect(134, 200, 6, 16);
-  x.fillStyle = '#5a5a5a';
-  x.fillRect(132, 198, 10, 4);
-  // the brand plate
-  x.fillStyle = '#f4ecd0';
-  x.beginPath();
-  x.roundRect(52, 252, 88, 18, 3);
-  x.fill();
-  x.strokeStyle = '#8a7a50';
-  x.lineWidth = 1;
-  x.stroke();
-  x.fillStyle = '#c8241a';
-  x.font = 'bold 10px sans-serif';
-  x.fillText('PIZZA MORTAR', 96, 265);
-  x.textAlign = 'left';
-  // the vent slots on the side
-  x.strokeStyle = rgba('#0a1a10', 0.7);
-  x.lineWidth = 2;
-  for (let i = 0; i < 6; i++) {
+    x.strokeStyle = shade;
+    x.lineWidth = 6;
+    x.stroke();
+    x.strokeStyle = rgba('#e8d0a0', 0.5);
+    x.lineWidth = 1;
     x.beginPath();
-    x.moveTo(180, 200 + i * 10);
-    x.lineTo(204, 194 + i * 10);
+    x.moveTo(yoke.x - 1.5, yoke.y);
+    x.lineTo(fx - 1.5, fy);
     x.stroke();
+    groundShadow(x, fx + 4, fy + 3, 9, 2.4, 0.55, MUD_SH);
+    solid(x, (p) => p.ellipse(fx, fy + 1, 7, 2.6, 0, 0, TAU), { x: fx - 7, y: fy - 2, w: 14, h: 6 }, 'iron', '#3a3c2c', { line: 1, ink: INK });
   }
-  // the carry handle on top
-  x.strokeStyle = '#2a2a2a';
-  x.lineWidth = 4;
-  x.beginPath();
-  x.moveTo(40, 172);
-  x.quadraticCurveTo(60, 150, 90, 168);
-  x.stroke();
-  // the chute: a square tube up from the top's right to the mouth, its throat dark
-  const chute: [number, number][] = [[150, 166], [176, 160], [MOUTH.x + 10, MOUTH.y - 6], [MOUTH.x - 10, MOUTH.y + 2]];
-  solid(x, P(chute), { x: 150, y: MOUTH.y - 8, w: 60, h: 12 }, 'enamel', '#3a9a54', { line: CARD_LINE, ink: INK });
-  x.fillStyle = '#0e1a12';
-  x.beginPath();
-  x.ellipse(MOUTH.x, MOUTH.y - 2, 13, 6, -0.4, 0, TAU);
-  x.fill();
+  // the cross bar between the legs
   x.strokeStyle = INK;
-  x.lineWidth = 1.6;
-  x.stroke();
-  x.strokeStyle = rgba('#c8f0d0', 0.6);
-  x.lineWidth = 1;
+  x.lineWidth = 3.6;
   x.beginPath();
-  x.ellipse(MOUTH.x, MOUTH.y - 2, 13, 6, -0.4, Math.PI, TAU);
+  x.moveTo(lerp(yoke.x, feet[0][0], 0.55), lerp(yoke.y, feet[0][1], 0.55));
+  x.lineTo(lerp(yoke.x, feet[1][0], 0.55), lerp(yoke.y, feet[1][1], 0.55));
   x.stroke();
-  // the hopper: a wire basket on top, its far rim
-  x.strokeStyle = '#3a3a3a';
+  x.strokeStyle = '#40442e';
+  x.lineWidth = 2;
+  x.stroke();
+  x.lineCap = 'butt';
+  solid(x, (p) => p.roundRect(col.x - 1, col.y, 9, yoke.y - col.y + 4, 2), { x: col.x - 1, y: col.y, w: 9, h: yoke.y - col.y + 4 }, 'iron', '#55593e', { line: 1.2, ink: INK });
+  x.strokeStyle = rgba('#1a1a12', 0.6);
+  x.lineWidth = 0.8;
+  for (let yy = col.y + 6; yy < yoke.y; yy += 3) {
+    x.beginPath();
+    x.moveTo(col.x, yy);
+    x.lineTo(col.x + 7, yy + 1.5);
+    x.stroke();
+  }
+  // the crank: an arm out to the left, its knob
+  x.strokeStyle = INK;
+  x.lineWidth = 3;
+  x.beginPath();
+  x.moveTo(col.x + 2, yoke.y - 2);
+  x.lineTo(col.x - 12, yoke.y - 6);
+  x.stroke();
+  solid(x, (p) => p.ellipse(col.x - 13, yoke.y - 9, 2.6, 4, 0, 0, TAU), { x: col.x - 16, y: yoke.y - 13, w: 6, h: 8 }, 'enamel', '#2a2a24', { line: 0.8, ink: INK });
+  // the tube, in its own frame: along +x from the breech, its sunlit side towards -y (up and left)
+  x.save();
+  x.translate(bx, by);
+  x.rotate(TUBE_A);
+  const L = TUBE_L;
+  const R = TUBE_R;
+  // the ball of the breech in its socket
+  solid(x, (p) => p.ellipse(4, 0, 10, R + 2, 0, 0, TAU), { x: -6, y: -R - 2, w: 20, h: R * 2 + 4 }, 'iron', '#4a4e38', { line: CARD_LINE, ink: INK });
+  solid(x, (p) => p.rect(6, -R, L - 6, R * 2), { x: 6, y: -R, w: L - 6, h: R * 2 }, 'iron', '#5a6440', { line: CARD_LINE, ink: INK });
+  const tg = x.createLinearGradient(0, -R, 0, R);
+  tg.addColorStop(0, rgba('#ffd8a0', 0.4));
+  tg.addColorStop(0.22, rgba('#ffe8c0', 0.62));
+  tg.addColorStop(0.4, rgba('#ffd8a0', 0.08));
+  tg.addColorStop(0.52, rgba('#0a0c06', 0.3));
+  tg.addColorStop(1, rgba('#0a0c06', 0.72));
+  x.fillStyle = tg;
+  x.fillRect(7, -R + 0.8, L - 7, R * 2 - 1.6);
+  // the sun's hard rim down its lit edge
+  x.strokeStyle = rgba('#ffd8a0', 0.95);
+  x.lineWidth = 1.6;
+  x.beginPath();
+  x.moveTo(10, -R + 1.2);
+  x.lineTo(L - 2, -R + 1.2);
+  x.stroke();
+  // a hard specular streak along the lit side
+  x.strokeStyle = rgba('#fff4dc', 0.8);
   x.lineWidth = 1.4;
   x.beginPath();
-  x.moveTo(36, 170);
-  x.lineTo(20, 120);
-  x.lineTo(170, 116);
-  x.lineTo(162, 166);
+  x.moveTo(14, -R * 0.55);
+  x.lineTo(L - 14, -R * 0.55);
   x.stroke();
+  // the bands: the bipod's collar, the muzzle's reinforcing ring
+  for (const [u0, u1, rr] of [[0.56, 0.68, R + 3], [L - 12, L, R + 2.6]] as const) {
+    const a0 = u0 < 1 ? L * u0 : u0;
+    const a1 = u1 <= 1 ? L * u1 : u1;
+    solid(x, (p) => p.roundRect(a0, -rr, a1 - a0, rr * 2, 2), { x: a0, y: -rr, w: a1 - a0, h: rr * 2 }, 'iron', '#4e5636', { line: 1.4, ink: INK });
+    x.fillStyle = tg;
+    x.fillRect(a0 + 0.6, -rr + 0.6, a1 - a0 - 1.2, rr * 2 - 1.2);
+  }
+  // scuffs on the paint, the bare steel
+  for (let i = 0; i < 12; i++) {
+    x.fillStyle = rgba(hash(i + 3) < 0.6 ? '#b8b8a8' : '#2a2a1a', 0.35);
+    x.beginPath();
+    x.ellipse(16 + hash(i) * (L - 34), (hash(i + 9) - 0.5) * R * 1.5, 1 + hash(i + 1) * 2.4, 0.6 + hash(i + 2), 0, 0, TAU);
+    x.fill();
+  }
+  // PIZZA stencilled up it
+  x.fillStyle = rgba('#efe4c0', 0.88);
+  x.font = 'bold 11px sans-serif';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillText('PIZZA', L * 0.32, 1.5);
+  x.textAlign = 'left';
+  x.textBaseline = 'alphabetic';
+  // the muzzle: its mouth seen a little end-on, dark inside, its lip lit
+  x.fillStyle = '#4e5636';
   x.beginPath();
-  x.moveTo(20, 120);
-  x.lineTo(56, 108);
-  x.lineTo(196, 106);
-  x.lineTo(170, 116);
-  x.stroke();
-  // the near wheel: a fat tyre, a hub
-  x.fillStyle = '#1a1a1e';
-  x.beginPath();
-  x.ellipse(30, 284, 20, 26, 0, 0, TAU);
+  x.ellipse(L, 0, 5.5, R + 2.6, 0, 0, TAU);
   x.fill();
-  x.fillStyle = '#8a8a90';
+  x.fillStyle = '#0e0c08';
   x.beginPath();
-  x.ellipse(28, 284, 8, 11, 0, 0, TAU);
+  x.ellipse(L + 0.5, 0, 4, R - 1, 0, 0, TAU);
   x.fill();
-  x.strokeStyle = rgba('#c8c8d0', 0.5);
-  x.lineWidth = 1.5;
+  x.strokeStyle = INK;
+  x.lineWidth = 1.4;
   x.beginPath();
-  x.ellipse(30, 284, 18, 24, 0, Math.PI * 1.1, Math.PI * 1.6);
+  x.ellipse(L, 0, 5.5, R + 2.6, 0, 0, TAU);
   x.stroke();
+  x.strokeStyle = rgba('#ffe8c0', 0.8);
+  x.lineWidth = 1.1;
+  x.beginPath();
+  x.ellipse(L, 0, 5.5, R + 2.6, 0, Math.PI * 1.15, Math.PI * 1.85);
+  x.stroke();
+  x.restore();
   return c;
 }
 
@@ -696,7 +945,7 @@ const SUN: FootLight = {
   rims: [{ from: [-0.8, -0.5], col: '#fffbe0', a: 0.85, w: 3 }],
 };
 interface Parts {
-  machine: HTMLCanvasElement;
+  mortar: HTMLCanvasElement;
   feet: { rest: LitFoot; hit: LitFoot; col: HTMLCanvasElement }[];
 }
 const partsC = C.slot<Parts>();
@@ -710,7 +959,7 @@ function* partsSteps(): Generator<void, Parts> {
     yield;
     feet.push({ rest, hit, col: legColumn(rest, { col: '#5a4a4a', a: 0.25 }) });
   }
-  return (partsC.v = { machine: machineCanvas(), feet });
+  return (partsC.v = { mortar: mortarCanvas(), feet });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -722,98 +971,253 @@ function partsAt(): Parts {
 
 // ——— the live parts ———
 
-/** Where the flying pizza is at t: out of the mouth on a high arc over the net onto Harold's toes, shrinking with
- *  distance, spinning. */
+/** A soft puff of smoke: lit towards the sun on its upper left, its body grey-brown. */
+function puff(ctx: Ctx, x: number, y: number, rr: number, a: number, body = '#6a5c5a', lit = '#e0a070'): void {
+  if (a <= 0.003 || rr <= 0) return;
+  const g = ctx.createRadialGradient(x - rr * 0.35, y - rr * 0.35, rr * 0.05, x, y, rr);
+  g.addColorStop(0, rgba(lit, a));
+  g.addColorStop(0.45, rgba(body, a * 0.85));
+  g.addColorStop(1, rgba(body, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, rr, 0, TAU);
+  ctx.fill();
+}
+
+/** The war going on far off, all the time: flashes flickering under the far line, the plumes rising and leaning
+ *  away, the fire in the farmhouse window. (Each a whole number of turns a loop: no join.) */
+function distance(ctx: Ctx, t: number): void {
+  const ph = t / LOOP;
+  // the flashes: a glow under the ridge, then gone
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, W, HORIZON - 2);
+  ctx.clip();
+  for (const [i, [x, n]] of ([[150, 2], [330, 3], [520, 1]] as const).entries()) {
+    const on = Math.max(0, Math.sin(t * w(TAU * (n / LOOP)) + i * 2.1)) ** 14;
+    glowFast(ctx, x, HORIZON - 4, 40, '#ffc070', 0.55 * on);
+  }
+  ctx.restore();
+  // the plumes: puffs rising off the same roots, swelling, leaning off on the wind, thinning
+  for (const [j, [px, py, s]] of PLUMES.entries()) {
+    for (let i = 0; i < 7; i++) {
+      const u = (ph * 2 + i / 7 + j * 0.37) % 1;
+      const x = px + u * u * 70 * s + Math.sin(u * 5 + i) * 3;
+      const y = py - u * 74 * s;
+      puff(ctx, x, y, (5 + u * 18) * s, 0.32 * Math.sin(u * Math.PI), '#5a4a4e', '#c08a6a');
+    }
+  }
+  // far shell bursts on the ridge: a flash, then a dark puff climbing and spreading (two, half a loop apart)
+  for (const [i, [bx2, off]] of ([[150, 0.12], [350, 0.62]] as const).entries()) {
+    const u = (ph + off) % 1;
+    if (u < 0.32) {
+      const k = u / 0.32;
+      glowFast(ctx, bx2, HORIZON - 8, 30 * (1 - k) + 6, '#ffd080', 0.8 * (1 - sstep(0, 0.25, k)));
+      for (let q = 0; q < 5; q++) {
+        const qx = bx2 + (hash(q + i * 9) - 0.5) * 16 * (0.4 + k) + k * 10;
+        const qy = HORIZON - 8 - k * (18 + q * 5);
+        puff(ctx, qx, qy, 4 + k * 10, 0.45 * sstep(0, 0.08, k) * (1 - sstep(0.4, 1, k)), '#4e4246', '#d09a70');
+      }
+    }
+  }
+  // the fire in the farmhouse window
+  const fl = 0.55 + 0.25 * Math.sin(t * w(TAU * 3)) + 0.2 * Math.sin(t * w(TAU * 7) + 1);
+  glowFast(ctx, 403, HORIZON - 16, 9, '#ff8a3a', 0.6 * fl);
+  ctx.fillStyle = rgba('#ffb050', 0.5 + 0.4 * fl);
+  ctx.fillRect(400.5, HORIZON - 19.5, 5, 5.5);
+}
+
+/** The pizza's flight: out of the muzzle up its line, over the top of the picture and down on Harold's toes. */
 function flight(t: number): { x: number; y: number; s: number; spin: number } | null {
   if (t < B.pop || t > B.hit) return null;
   const u = (t - B.pop) / (B.hit - B.pop);
   const tx = FEET[0].x - 4;
   const ty = FEET[0].y - FEET[0].w * 0.5;
-  const x = lerp(MOUTH.x + 6, tx, u);
+  const sx = MOUTH.x + Math.cos(TUBE_A) * 4;
+  const sy = MOUTH.y + Math.sin(TUBE_A) * 4;
+  const x = lerp(sx, tx, u);
   const apex = -34;
-  const y = (1 - u) * (1 - u) * (MOUTH.y - 6) + 2 * (1 - u) * u * apex + u * u * ty;
+  const y = (1 - u) * (1 - u) * sy + 2 * (1 - u) * u * apex + u * u * ty;
   return { x, y, s: lerp(1, 0.55, u), spin: t * 14 };
 }
 
-/** The machine: its shudder as it whirs, the pizza popping out, the next one dropping from the hopper into it. */
-function machine(ctx: Ctx, P: Parts, t: number): void {
-  const whir = sstep(0, 0.3, t) * (1 - sstep(B.pop, B.pop + 0.3, t)) + sstep(B.feed1, B.feed1 + 0.4, t) * (1 - sstep(LOOP - 0.5, LOOP - 0.1, t));
-  const kick = sstep(B.pop - 0.02, B.pop + 0.04, t) * (1 - sstep(B.pop + 0.04, B.pop + 0.4, t));
-  const jx = Math.sin(t * w(25)) * 1.2 * whir - kick * 4;
-  const jy = Math.cos(t * w(19)) * 0.8 * whir + kick * 2;
-  // the hopper's pizzas behind the wire's near side: a stack, the top one sliding to the chute when it feeds
-  const feed = sstep(B.feed0, B.feed1, t);
-  ctx.save();
-  ctx.translate(jx, jy);
-  // (the front one slides off into the chute, the rest shuffle up a place, and a fresh one drops in at the back, so
-  // the stack is as it was when the feed is done)
-  const slot = (v: number) => [70 + v * 22, 134 - Math.abs(Math.sin((v * Math.PI) / 2)) * 6] as const;
-  // (the fresh one first: it ends where the stack's first starts, under the rest, so the loop comes round as it was)
-  if (feed > 0.02) {
-    const [sx, sy] = slot(0);
-    const drop = (1 - sstep(0.3, 0.8, feed)) * 1.4 - Math.sin(sstep(0.8, 1, feed) * Math.PI) * 0.12;
-    ctx.globalAlpha = sstep(0.02, 0.3, feed);
-    pizza(ctx, sx, sy - drop * 40, 24, 0.66, -0.15, 3);
-    ctx.globalAlpha = 1;
-  }
-  for (let i = 0; i < 5; i++) {
-    const v = i + (i < 4 ? feed : 0);
-    const [sx, sy] = slot(v);
-    const px = sx + (i === 4 ? feed * 40 : 0);
-    const py = sy + (i === 4 ? feed * 26 : 0);
-    if (i === 4 && feed > 0.98) continue;
-    pizza(ctx, px, py, 24, 0.66, -0.15 + Math.min(v, 4) * 0.05, 3);
-  }
-  // the machine itself
-  ctx.drawImage(P.machine, MX, MY);
-  // the hopper's near wires over the stack
-  ctx.strokeStyle = '#2a2a2a';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(36, 170);
-  ctx.lineTo(56, 108);
-  ctx.moveTo(162, 166);
-  ctx.lineTo(196, 106);
-  for (let k = 1; k < 6; k++) {
-    const u = k / 6;
-    ctx.moveTo(lerp(36, 162, u), lerp(170, 166, u));
-    ctx.lineTo(lerp(56, 196, u), lerp(108, 106, u));
-  }
-  ctx.stroke();
-  // the red light: on while it whirs
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  glowAt(ctx, 136 + 4, 228, 8, '#ff3a2a', 0.4 + whir * 0.6);
-  ctx.restore();
-  ctx.fillStyle = whir > 0.3 ? '#ff5a3a' : '#7a1a10';
-  ctx.beginPath();
-  ctx.arc(140, 228, 3, 0, TAU);
-  ctx.fill();
-  // the pop: a puff of flour and a whoosh out of the mouth
-  const pk = t - B.pop;
-  if (pk > 0 && pk < 0.6) {
-    for (let i = 0; i < 6; i++) {
-      const a = -0.6 + (hash(i) - 0.5) * 1.2;
-      const d = 6 + pk * 60 * (0.5 + hash(i + 3));
-      const rr = 4 + pk * 16;
-      ctx.fillStyle = rgba('#f8f0e0', 0.5 * (1 - pk / 0.6));
+/** The mortar: the next pizza shell slid down its tube, the shot (the tube driven back into its plate, a flash, a
+ *  blast of smoke out of the muzzle, mud jumping off the plate), and the smoke still curling from its mouth after. */
+function mortar(ctx: Ctx, P: Parts, t: number): void {
+  const dx = Math.cos(TUBE_A);
+  const dy = Math.sin(TUBE_A);
+  // the shell going in: down the tube's line from off the top, into the mouth
+  if (t > B.load0 && t < B.pop) {
+    const u = sstep(B.load0, B.pop - 0.08, t);
+    const d = lerp(150, -24, u * u);
+    const sx = MOUTH.x + dx * d;
+    const sy = MOUTH.y + dy * d;
+    ctx.save();
+    // (only the part still out of the mouth shows)
+    ctx.translate(MOUTH.x, MOUTH.y);
+    ctx.rotate(TUBE_A);
+    ctx.beginPath();
+    ctx.rect(1, -80, 300, 160);
+    ctx.rotate(-TUBE_A);
+    ctx.translate(-MOUTH.x, -MOUTH.y);
+    ctx.clip();
+    // its streak behind it
+    ctx.strokeStyle = rgba('#fff4e0', 0.35 * u);
+    ctx.lineWidth = 2;
+    for (const o of [-7, 0, 7]) {
       ctx.beginPath();
-      ctx.arc(MOUTH.x + Math.cos(a) * d, MOUTH.y - 4 + Math.sin(a) * d, rr, 0, TAU);
+      ctx.moveTo(sx - dy * o + dx * 18, sy + dx * o + dy * 18);
+      ctx.lineTo(sx - dy * o + dx * 44, sy + dx * o + dy * 44);
+      ctx.stroke();
+    }
+    pizza(ctx, sx, sy, 13, 0.8, TUBE_A + Math.PI / 2, 4);
+    ctx.restore();
+  }
+  // the kick: the tube driven back down its line into the plate and springing back
+  const k = t - B.pop;
+  const kick = k > -0.02 && k < 0.5 ? sstep(-0.02, 0.03, k) * (1 - sstep(0.03, 0.4, k)) : 0;
+  ctx.drawImage(P.mortar, MX - dx * kick * 10, MY - dy * kick * 10);
+  // the shot
+  if (k > 0 && k < 0.2) {
+    const f = 1 - k / 0.2;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    glowFast(ctx, MOUTH.x + dx * 10, MOUTH.y + dy * 10, 60 * f + 10, '#ffd080', 0.9 * f);
+    ctx.restore();
+    // the flash: a star of flame out of the mouth
+    ctx.save();
+    ctx.translate(MOUTH.x, MOUTH.y);
+    ctx.rotate(TUBE_A);
+    ctx.fillStyle = rgba('#fff0b0', f);
+    ctx.beginPath();
+    ctx.moveTo(2, -TUBE_R);
+    for (let i = 0; i <= 8; i++) {
+      const a = -Math.PI / 2 + (i / 8) * Math.PI;
+      const rr = (i % 2 ? 16 : 34) * (0.6 + f * 0.6);
+      ctx.lineTo(4 + Math.cos(a) * rr, Math.sin(a) * rr * 0.75);
+    }
+    ctx.lineTo(2, TUBE_R);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = rgba('#ff9a3a', f * 0.8);
+    ctx.beginPath();
+    ctx.ellipse(10, 0, 12 * f + 4, 9 * f + 3, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+  // the blast's dust rolling out low round the plate
+  if (k > 0 && k < 1.6) {
+    for (let i = 0; i < 9; i++) {
+      const sd = i % 2 ? 1 : -1;
+      const out = (1 - Math.exp(-k * 3)) * (30 + hash(i + 90) * 40);
+      puff(ctx, BREECH.x + sd * (36 + out), BREECH.y + 4 - out * 0.12 - k * 6, (6 + k * 12) * (0.7 + hash(i + 91) * 0.6), 0.4 * (1 - sstep(0.2, 1.6, k)), '#6a5644', '#c8a070');
+    }
+  }
+  // a ring of smoke blown off the muzzle
+  if (k > 0 && k < 1.2) {
+    const u = k / 1.2;
+    ctx.save();
+    ctx.translate(MOUTH.x + dx * (8 + u * 30), MOUTH.y + dy * (8 + u * 30));
+    ctx.rotate(TUBE_A);
+    ctx.strokeStyle = rgba('#d8ccc0', 0.55 * (1 - u));
+    ctx.lineWidth = 5 * (1 - u * 0.5);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 5 + u * 8, TUBE_R + 4 + u * 22, 0, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+  }
+  // mud jumping off round the plate
+  if (k > 0 && k < 0.9) {
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI * (1.05 + (i / 9) * 0.9);
+      const v = 40 + hash(i + 70) * 50;
+      const px = BREECH.x + Math.cos(a) * (30 + v * k);
+      const py = BREECH.y + 2 + Math.sin(a) * v * k * 0.9 + 160 * k * k;
+      if (py > BREECH.y + 12) continue;
+      ctx.fillStyle = '#3a2a1e';
+      ctx.beginPath();
+      ctx.arc(px, py, 1.4 + hash(i) * 1.4, 0, TAU);
       ctx.fill();
     }
   }
-  ctx.restore();
-  // the wheels' motor hum: a blur of the fan behind the vent
-  if (whir > 0.1) {
-    ctx.strokeStyle = rgba('#c8f0d0', 0.25 * whir);
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 6; i++) {
-      ctx.beginPath();
-      ctx.moveTo(180 + jx, 200 + i * 10 + jy);
-      ctx.lineTo(204 + jx, 194 + i * 10 + jy);
-      ctx.stroke();
+}
+
+/** The smoke off the mortar: the blast's cloud rolling out of the muzzle and up on the wind, then thinning; and all
+ *  the while a thin curl rising out of the hot tube (two rounds a loop: it never stops). */
+function muzzleSmoke(ctx: Ctx, t: number): void {
+  const dx = Math.cos(TUBE_A);
+  const dy = Math.sin(TUBE_A);
+  const k = t - B.pop;
+  if (k > 0 && k < 4.6) {
+    for (let i = 0; i < 12; i++) {
+      const sp = 0.4 + hash(i + 5) * 0.8;
+      const out = (1 - Math.exp(-k * 4)) * (20 + hash(i) * 46) * sp;
+      const side = (hash(i + 2) - 0.5) * 2;
+      const x = MOUTH.x + dx * out - dy * side * 18 + k * (10 + hash(i + 3) * 14);
+      const y = MOUTH.y + dy * out + dx * side * 18 - k * (8 + hash(i + 4) * 10);
+      const rr = (8 + hash(i + 6) * 8) * (0.6 + Math.sqrt(k) * 1.1);
+      const a = 0.6 * sstep(0, 0.06, k) * (1 - sstep(0.6, 4.6, k));
+      puff(ctx, x, y, rr, a, '#8a7e78', '#f0c090');
     }
   }
+  // the curl
+  for (let i = 0; i < 8; i++) {
+    const u = ((t / LOOP) * 2 + i / 8) % 1;
+    const x = MOUTH.x + dx * 4 + Math.sin(u * 6 + i * 0.7) * 4 + u * u * 34;
+    const y = MOUTH.y + dy * 4 - u * 62;
+    puff(ctx, x, y, 3 + u * 12, 0.3 * Math.sin(u * Math.PI), '#7a706c', '#e8b080');
+  }
+}
+
+/** Ash and a few embers coming down over everything, drifting on the wind, and the smoke off the blasted stump: all
+ *  loop long (each crosses the frame a whole number of times a loop). */
+function ash(ctx: Ctx, t: number): void {
+  const ph = t / LOOP;
+  for (let i = 0; i < 26; i++) {
+    const ember = i % 6 === 0;
+    const y = ((hash(i + 200) + ph * (1 + (i % 2))) % 1) * (H + 20) - 10;
+    const x = (hash(i + 201) * W + Math.sin(ph * TAU * 2 + i) * 14 + y * 0.25) % W;
+    if (ember) {
+      const fl = 0.6 + 0.4 * Math.sin(ph * TAU * 6 + i);
+      glowFast(ctx, x, y, 4, '#ff9040', 0.5 * fl);
+      ctx.fillStyle = rgba('#ffc060', 0.9 * fl);
+      ctx.fillRect(x - 0.7, y - 0.7, 1.4, 1.4);
+    } else {
+      ctx.fillStyle = rgba(i % 3 ? '#cfc4b8' : '#8a7e76', 0.55);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ph * TAU * 3 + i);
+      ctx.fillRect(-1.4, -0.5, 2.8, 1);
+      ctx.restore();
+    }
+  }
+}
+
+/** The smoke still coming off the blasted stump at the right, embers glowing in its splinters. */
+function stumpSmoke(ctx: Ctx, t: number): void {
+  for (const [i, [ex, ey]] of ([[520, 152], [530, 162], [536, 150]] as const).entries()) {
+    const fl = 0.55 + 0.45 * Math.sin(t * w(TAU * (3 + i) / LOOP) + i * 2);
+    glowFast(ctx, ex, ey, 7, '#ff7a30', 0.7 * fl);
+    ctx.fillStyle = rgba('#ffb050', 0.6 + 0.4 * fl);
+    ctx.beginPath();
+    ctx.arc(ex, ey, 1.4, 0, TAU);
+    ctx.fill();
+  }
+  for (let i = 0; i < 6; i++) {
+    const u = ((t / LOOP) * 2 + i / 6) % 1;
+    puff(ctx, 528 + u * u * 26 + Math.sin(u * 5 + i) * 2, 148 - u * 60, 3 + u * 10, 0.3 * Math.sin(u * Math.PI), '#5e5254', '#d09a70');
+  }
+}
+
+/** The wire's barbs catching the sun in turn. */
+function glints(ctx: Ctx, t: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [i, [x, y]] of ([[30, 150], [96, 146], [432, 144], [505, 148], [168, 144]] as const).entries()) {
+    const on = Math.max(0, Math.sin(t * w(TAU * (2 / LOOP)) + i * 1.3)) ** 8;
+    glowAt(ctx, x, y, 6, '#ffe0a0', 0.6 * on);
+  }
+  ctx.restore();
 }
 
 /** The foot at t: waiting (a shuffle), bracing as the pizza comes, Harold knocked back and hopping. */
@@ -835,7 +1239,7 @@ function feet(ctx: Ctx, P: Parts, t: number): void {
     const p = P.feet[i];
     const s = footAt(i, t);
     const st = { tilt: s.tilt, sx: 1, sy: 1, lift: (s.lift * 220) / f.w };
-    groundShadow(ctx, f.x + 6 + s.dx, f.y + 1, f.w * 0.5 * (1 - s.lift / 70), f.w * 0.1, 0.62, '#4a1406');
+    groundShadow(ctx, f.x + 6 + s.dx, f.y + 1, f.w * 0.5 * (1 - s.lift / 70), f.w * 0.1, 0.62, MUD_SH);
     const lf = s.hit ? p.hit : p.rest;
     drawLegColumn(ctx, lf, p.col, st, f.x + s.dx, f.y, f.w, 260);
     drawLitFoot(ctx, lf, st, f.x + s.dx, f.y, f.w);
@@ -910,52 +1314,52 @@ function feet(ctx: Ctx, P: Parts, t: number): void {
     ctx.stroke();
     ctx.restore();
   }
-  // the pizza itself, flopped on the clay at his feet
+  // the pizza itself, flopped in the mud at his feet
   if (k > 0 && k < LOOP - B.hit + B.pop - 0.1) {
     const sl = sstep(0.1, 0.5, k) * (1 - sstep(B.feed0 - B.hit, B.feed1 - B.hit, k));
     if (sl > 0) {
       ctx.globalAlpha = sl;
-      groundShadow(ctx, FEET[0].x - 30 - sstep(0, 0.5, k) * 16, FEET[0].y + 12, 30, 5, 0.5, '#4a1406');
+      groundShadow(ctx, FEET[0].x - 30 - sstep(0, 0.5, k) * 16, FEET[0].y + 12, 30, 5, 0.5, MUD_SH);
       pizza(ctx, FEET[0].x - 34 - sstep(0, 0.5, k) * 16, FEET[0].y + 8, 30, 0.75, 0.1, 9);
       ctx.globalAlpha = 1;
     }
   }
 }
 
-/** The hit: a splat of sauce, a puff of orange clay rolling out low, flecks of it thrown. */
+/** The hit: a splat of sauce, a burst of mud rolling out low, flecks of it thrown. */
 function impact(ctx: Ctx, t: number): void {
   const k = t - B.hit;
   if (k < 0 || k > 1.8) return;
   const f = FEET[0];
   const x = f.x;
   const y = f.y;
-  // the clay puff: a burst of orange dust, soft billows spreading low and rising, lighter at their edges, thinning
+  // the mud's burst: spray and dirt, soft billows spreading low and rising, lighter at their edges, thinning
   for (let i = 0; i < 13; i++) {
     const a = Math.PI * (0.95 + (i / 12) * 1.1);
     const d = 8 + k * 80 * (0.5 + hash(i) * 0.7);
-    const rr = (8 + k * 34) * (0.55 + hash(i + 40) * 0.9);
+    const rr = (10 + k * 42) * (0.55 + hash(i + 40) * 0.9);
     const px = x + Math.cos(a) * d * 1.3;
     const py = y - 2 + Math.sin(a) * d * (0.3 + hash(i + 50) * 0.5) - k * (4 + hash(i + 60) * 26);
     const al = 0.42 * (1 - sstep(0.3, 1.8, k)) * sstep(0, 0.05, k);
     const g = ctx.createRadialGradient(px - rr * 0.25, py - rr * 0.3, rr * 0.1, px, py, rr);
-    g.addColorStop(0, rgba('#e89058', al));
-    g.addColorStop(0.55, rgba('#f0b080', al * 0.7));
-    g.addColorStop(1, rgba('#f8d0a8', 0));
+    g.addColorStop(0, rgba('#a8845e', al));
+    g.addColorStop(0.55, rgba('#8a6e52', al * 0.7));
+    g.addColorStop(1, rgba('#7a6048', 0));
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(px, py, rr, 0, TAU);
     ctx.fill();
   }
-  // grains of clay drifting out of it
+  // clods of mud dropping out of it
   for (let i = 0; i < 18; i++) {
     const a = Math.PI + hash(i + 70) * Math.PI;
     const d = k * (50 + hash(i + 80) * 90);
     const px = x + Math.cos(a) * d * 1.4;
     const py = y - 4 + Math.sin(a) * d * 0.5 + k * k * 30;
-    ctx.fillStyle = rgba('#a8441a', 0.7 * (1 - sstep(0.6, 1.4, k)));
+    ctx.fillStyle = rgba('#3a2a1e', 0.7 * (1 - sstep(0.6, 1.4, k)));
     ctx.fillRect(px, py, 1.6, 1.6);
   }
-  // flecks of clay and sauce thrown out
+  // flecks of mud and sauce thrown out
   for (let i = 0; i < 14; i++) {
     const a = -Math.PI / 2 + (hash(i + 20) - 0.5) * 2.8;
     const v = 60 + hash(i + 30) * 80;
@@ -963,7 +1367,7 @@ function impact(ctx: Ctx, t: number): void {
     const px = x + Math.cos(a) * v * tt;
     const py = y - f.w * 0.5 + Math.sin(a) * v * tt + 200 * tt * tt;
     if (py > y + 6) continue;
-    ctx.fillStyle = i % 3 ? '#b8501e' : '#d8281a';
+    ctx.fillStyle = i % 3 ? '#4a3626' : '#d8281a';
     ctx.beginPath();
     ctx.arc(px, py, 1.6 + hash(i) * 1.4, 0, TAU);
     ctx.fill();
@@ -986,7 +1390,7 @@ function impact(ctx: Ctx, t: number): void {
   }
 }
 
-/** The pizza in flight, with a faint whirl of motion behind it, and its shadow racing over the clay. */
+/** The pizza in flight, with a faint whirl of motion behind it, and its shadow racing over the mud. */
 function flyer(ctx: Ctx, t: number): void {
   // the arc's streak, hanging a moment after the hit and fading: the path's last stretch, thin to thick
   const sk = t - B.hit;
@@ -1021,9 +1425,9 @@ function flyer(ctx: Ctx, t: number): void {
     ctx.arc(p.x, p.y, (1.6 + 2.6 * p.s) * (1 - i / 40), 0, TAU);
     ctx.fill();
   }
-  // its shadow on the court (under its path, at the ground)
-  const gy = lerp(290, FEET[0].y + 4, u);
-  groundShadow(ctx, f.x + 10, gy, 22 * f.s, 5 * f.s, 0.3, '#3a1408');
+  // its shadow on the mud (under its path, at the ground)
+  const gy = lerp(BREECH.y, FEET[0].y + 4, u);
+  groundShadow(ctx, f.x + 10, gy, 22 * f.s, 5 * f.s, 0.3 * sstep(0.15, 0.35, u), MUD_SH);
   // the trail
   for (let i = 1; i <= 4; i++) {
     const g = flight(t - i * 0.03);
@@ -1046,24 +1450,16 @@ function flyer(ctx: Ctx, t: number): void {
   pizza(ctx, f.x, f.y, 38 * f.s, 0.45 + Math.sin(f.spin) * 0.15, Math.sin(f.spin * 0.5) * 0.4, 1);
 }
 
-/** Sunlight glints on the net's tape and the far fence. */
-function glints(ctx: Ctx, t: number): void {
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 5; i++) {
-    const on = Math.max(0, Math.sin(t * w(1.5) + i * 1.3)) ** 6;
-    glowAt(ctx, 160 + i * 90, NET_TOP - 1, 8, '#ffffff', 0.5 * on);
-  }
-  ctx.restore();
-}
-
 function scene(ctx: Ctx, P: Parts, t: number): void {
+  distance(ctx, t);
+  glints(ctx, t);
+  stumpSmoke(ctx, t);
   feet(ctx, P, t);
   impact(ctx, t);
-  net(ctx);
-  glints(ctx, t);
+  mortar(ctx, P, t);
+  muzzleSmoke(ctx, t);
   flyer(ctx, t);
-  machine(ctx, P, t);
+  ash(ctx, t);
 }
 
 export const MORTAR_CARD: CardSceneSpec = {
