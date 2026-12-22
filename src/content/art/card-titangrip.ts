@@ -50,8 +50,10 @@ const XL = 196;
 const XR = 368;
 /** The caber: its length and its thick and thin ends' widths. */
 const CAB = { len: 230, w0: 34, w1: 22 };
-/** The caber stands at the big toe's side of his foot, gripped between it and the next toe. */
-const SIDE = 0.04;
+/** The caber stands at the big toe's side of his foot (his right, the picture's right), gripped between it and the
+ *  next toe: in front of his leg and his foot's flank, its foot behind the two toes that curl round it (Tron's note,
+ *  2026-12-22: it was drawn between his leg and his foot, so it read as running through his ankle). */
+const SIDE = 0.38;
 /** One throw's beats from its start: grip, run, heave, flight, thud; then the hop over. */
 const B = { run: 0.9, heave: 1.5, fly: 1.75, thud: 2.9, hop0: 3.45, hop1: 4.4 };
 const HALF = 4.5;
@@ -907,17 +909,23 @@ function thud(ctx: Ctx, s: ReturnType<typeof stateAt>): void {
   ctx.restore();
 }
 
-/** Harold: straining with the caber in his toes, hopping up to speed, heaving, hopping over. */
-function man(ctx: Ctx, P: Parts, s: ReturnType<typeof stateAt>, t: number, part: 'leg' | 'foot'): void {
+/** Harold's foot, its stance and its x at a moment. */
+function stanceAt(P: Parts, s: ReturnType<typeof stateAt>, t: number) {
   const f = s.grip > 0.3 || (s.inToes && s.lift > 0) ? P.grip : P.stand;
   const tremble = s.shake * Math.sin(t * 60) * 1.2;
   const st = { tilt: tremble * 0.01 + (s.sq ? 0 : s.lean), sx: 1 + s.sq * 0.1, sy: 1 - s.sq * 0.12, lift: (s.lift * 220) / MAN.w };
+  return { f, st, x: s.mx + tremble };
+}
+
+/** Harold: straining with the caber in his toes, hopping up to speed, heaving, hopping over. */
+function man(ctx: Ctx, P: Parts, s: ReturnType<typeof stateAt>, t: number, part: 'leg' | 'foot'): void {
+  const { f, st, x } = stanceAt(P, s, t);
   if (part === 'leg') {
     groundShadow(ctx, s.mx + 5, MAN.y + 1, MAN.w * 0.45 * (1 - s.lift / 120), 6, 0.6 * (1 - s.lift / 100), '#1a2a10');
-    drawLegColumn(ctx, f, P.col, st, s.mx + tremble, MAN.y, MAN.w, 240);
+    drawLegColumn(ctx, f, P.col, st, x, MAN.y, MAN.w, 240);
     return;
   }
-  drawLitFoot(ctx, f, st, s.mx + tremble, MAN.y, MAN.w);
+  drawLitFoot(ctx, f, st, x, MAN.y, MAN.w);
   // the strain: sweat flicking off as he grips
   if (s.shake > 0.5) {
     for (let i = 0; i < 4; i++) {
@@ -929,6 +937,128 @@ function man(ctx: Ctx, P: Parts, s: ReturnType<typeof stateAt>, t: number, part:
       ctx.fill();
     }
   }
+}
+
+/** The caber's outline in card units at a moment (its four corners), for clipping to it. */
+function caberPath(ctx: Ctx, s: ReturnType<typeof stateAt>): void {
+  const c = Math.cos(s.ang);
+  const n = Math.sin(s.ang);
+  const pt = (x: number, y: number): [number, number] => [s.cx + x * c - y * n, s.cy + x * n + y * c];
+  const h = CAB.len / 2;
+  ctx.beginPath();
+  for (const [i, [x, y]] of ([[-CAB.w1 / 2, -h], [CAB.w1 / 2, -h], [CAB.w0 / 2, h], [-CAB.w0 / 2, h]] as const).entries()) {
+    const [px, py] = pt(x, y);
+    if (i) ctx.lineTo(px, py);
+    else ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+}
+
+/** Where the caber stands against his foot (behind the caber: his flank, so a shade on his foot along its left edge),
+ *  and his toes curled round its foot in front of it (his own toes drawn again over it, clipped to the toe row, with a
+ *  contact shade on the wood under their knuckles). In every frame it's in his toes or he's taking hold of it. */
+function grip(ctx: Ctx, P: Parts, s: ReturnType<typeof stateAt>, t: number): void {
+  // (solid, never faded through: on from the moment he lands beside it from his hop over, as he takes hold)
+  const at = s.thud > 0 && Math.abs(s.cx - MAN.w * SIDE - s.mx) < 2;
+  if (!s.inToes && !at) return;
+  const { f, st, x } = stanceAt(P, s, t);
+  const d = 1 / f.k;
+  const y = MAN.y - s.lift;
+  // the toe row at the caber, in the foot's own frame (card units from the sole's contact): the big toe and the next,
+  // their tops two knuckle bumps
+  const toeRow = (g: Ctx) => {
+    g.beginPath();
+    g.moveTo(MAN.w * 0.12, 6);
+    g.lineTo(MAN.w * 0.12, -20);
+    g.quadraticCurveTo(MAN.w * 0.17, -25, MAN.w * 0.22, -21);
+    g.quadraticCurveTo(MAN.w * 0.34, -29, MAN.w * 0.48, -22);
+    g.lineTo(MAN.w * 0.6, -22);
+    g.lineTo(MAN.w * 0.6, 6);
+    g.closePath();
+  };
+  ctx.save();
+  // the knuckles' shade on the wood just above them (the toes press into it)
+  ctx.save();
+  caberPath(ctx, s);
+  ctx.clip();
+  ctx.translate(x, y);
+  ctx.rotate(st.tilt);
+  ctx.scale(st.sx, st.sy);
+  const sh = ctx.createLinearGradient(0, -36, 0, -20);
+  sh.addColorStop(0, rgba('#2a1a0c', 0));
+  sh.addColorStop(1, rgba('#2a1a0c', 0.45));
+  ctx.fillStyle = sh;
+  ctx.fillRect(MAN.w * 0.1, -36, MAN.w * 0.52, 18);
+  ctx.restore();
+  // the toes over it
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(st.tilt);
+  ctx.scale(st.sx, st.sy);
+  toeRow(ctx);
+  ctx.clip();
+  ctx.drawImage(f.canvas, -f.ox * d, -f.oy * d, f.canvas.width * d, f.canvas.height * d);
+  ctx.restore();
+  // the knuckles' edge where they cross the wood, inked
+  ctx.save();
+  caberPath(ctx, s);
+  ctx.clip();
+  ctx.translate(x, y);
+  ctx.rotate(st.tilt);
+  ctx.scale(st.sx, st.sy);
+  ctx.strokeStyle = rgba(INK, 0.85);
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(MAN.w * 0.12, -20);
+  ctx.quadraticCurveTo(MAN.w * 0.17, -25, MAN.w * 0.22, -21);
+  ctx.quadraticCurveTo(MAN.w * 0.34, -29, MAN.w * 0.48, -22);
+  ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
+
+/** The caber's shade on him: where it stands close in front of him (in his toes, or landed while he hops over to it
+ *  and he passes behind it), a soft contact shade hugging both its edges; while it flies across in front of him, its
+ *  cast shadow down and to the right, away from the sun. Kept only where his foot and leg are (a small scratch layer at
+ *  2x, the shade alone). */
+function caberShade(ctx: Ctx, P: Parts, s: ReturnType<typeof stateAt>, t: number): void {
+  const flying = !s.inToes && s.thud === 0;
+  const { f, st, x } = stanceAt(P, s, t);
+  const d = 1 / f.k;
+  const K = 2;
+  const [c, g] = scratch();
+  const bx = x - c.width / K / 2;
+  const by = MAN.y - s.lift - c.height / K + 10;
+  // (only when it's over him)
+  if (s.cx + CAB.len / 2 < bx || s.cx - CAB.len / 2 > bx + c.width / K) return;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, c.width, c.height);
+  g.setTransform(K, 0, 0, K, -bx * K, -by * K);
+  drawLegColumn(g, f, P.col, st, x, MAN.y, MAN.w, 240);
+  g.save();
+  g.translate(x, MAN.y - s.lift);
+  g.rotate(st.tilt);
+  g.scale(st.sx, st.sy);
+  g.drawImage(f.canvas, -f.ox * d, -f.oy * d, f.canvas.width * d, f.canvas.height * d);
+  g.restore();
+  g.globalCompositeOperation = 'source-in';
+  g.save();
+  if (flying) g.translate(6, 7);
+  g.filter = flying ? 'blur(4px)' : 'blur(9px)';
+  caberPath(g, s);
+  g.fillStyle = rgba('#2a1a10', flying ? 0.38 : 0.6);
+  g.fill();
+  g.restore();
+  g.globalCompositeOperation = 'source-over';
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(c, bx, by, c.width / K, c.height / K);
+}
+const scratchC = C.slot<[HTMLCanvasElement, Ctx]>();
+function scratch(): [HTMLCanvasElement, Ctx] {
+  if (!scratchC.v) scratchC.v = makeCanvas(280, 320);
+  return scratchC.v;
 }
 
 /** The flags on the marquees and the poles snapping in the breeze. */
@@ -1004,12 +1134,13 @@ function bunting(ctx: Ctx, s: ReturnType<typeof stateAt>, t: number): void {
 function scene(ctx: Ctx, P: Parts, t: number): void {
   const s = stateAt(t);
   games(ctx, t);
-  // (the caber behind his foot except while it flies)
-  const flying = !s.inToes && s.thud === 0;
+  // (the caber in front of his leg and his foot in every frame: in his toes it stands at his big toe's side, its foot
+  // behind the toes that grip it; flying and landed it's in front of him; he hops over to it from behind)
   man(ctx, P, s, t, 'leg');
-  if (!flying) caber(ctx, P, s);
   man(ctx, P, s, t, 'foot');
-  if (flying) caber(ctx, P, s);
+  caberShade(ctx, P, s, t);
+  caber(ctx, P, s);
+  grip(ctx, P, s, t);
   thud(ctx, s);
   bunting(ctx, s, t);
 }
