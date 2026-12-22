@@ -50,10 +50,21 @@ const XL = 196;
 const XR = 368;
 /** The caber: its length and its thick and thin ends' widths. */
 const CAB = { len: 230, w0: 34, w1: 22 };
-/** The caber stands at the big toe's side of his foot (his right, the picture's right), gripped between it and the
- *  next toe: in front of his leg and his foot's flank, its foot behind the two toes that curl round it (Tron's note,
- *  2026-12-22: it was drawn between his leg and his foot, so it read as running through his ankle). */
-const SIDE = 0.38;
+/** The caber stands just beside his foot, its side pressed against the outer side of his end toe: on his big toe's
+ *  side (the picture's right) or his little toe's (the left). Its near edge, at the toe's height, this far from his
+ *  foot's middle (his big toe's outer side is at about 42.7, his little toe's at 38.3), so the two touch and never
+ *  share pixels. Clear of his leg (its column within about ±25) all its height. Each throw he holds it on the side away
+ *  from where it's going and it lands on the far side of where he'll come down, so he never hops past it or behind it.
+ *  (Tron's notes, 2026-12-22: drawn between his leg and his foot it ran through his ankle; then, its foot tucked behind
+ *  his toes, it clipped through his big toe.) */
+const TOUCH = { big: 43.4, little: 38.8 };
+/** The caber's half-width at the toe's height (about 14 units up its length from its foot), its thick end down or its
+ *  thin end down (it turns over in each flight). */
+const halfAtToe = (thickDown: boolean) => (thickDown ? CAB.w0 / 2 - ((CAB.w0 - CAB.w1) / 2) * (14 / CAB.len) : CAB.w1 / 2 + ((CAB.w0 - CAB.w1) / 2) * (14 / CAB.len));
+/** Where the caber's middle stands from his foot's middle, on a side (+1 his big toe's, -1 his little toe's), its
+ *  thick end down or its thin end. */
+const sideOf = (side: number, thickDown: boolean) => side * ((side > 0 ? TOUCH.big : TOUCH.little) + halfAtToe(thickDown));
+
 /** One throw's beats from its start: grip, run, heave, flight, thud; then the hop over. */
 const B = { run: 0.9, heave: 1.5, fly: 1.75, thud: 2.9, hop0: 3.45, hop1: 4.4 };
 const HALF = 4.5;
@@ -668,16 +679,23 @@ function throwAt(s: number, dir: number): { mx: number; lift: number; sq: number
     if (s > B.hop1) grip = sstep(B.hop1, HALF, s);
   }
   // the caber: held upright in his toes, then flying end over end, then landing on its far end at x1 and swaying
-  const hold = (mxh: number, liftH: number) => ({ cx: mxh + MAN.w * SIDE, cy: MAN.y - 6 - liftH - CAB.len / 2 });
+  // (held on the side away from the throw, its thick end down in the first throw, its thin end in the second; it lands
+  // the other way up on the far side of where he'll come down; held, it follows his toe as his foot squashes wider in
+  // the heave)
+  const hold = (mxh: number, liftH: number) => ({ cx: mxh + sideOf(-dir, dir > 0) - dir * (dir > 0 ? TOUCH.little : TOUCH.big) * sq * 0.1, cy: MAN.y - 6 - liftH - CAB.len / 2 });
   let { cx, cy } = hold(mx, lift);
   let ang = (shake ? Math.sin(s * 40) * 0.015 * shake : 0) + (s > B.run && s < B.heave ? -dir * 0.06 : 0);
+  // (held, it rocks on its foot at his toe, not round its middle: its foot stays against the toe)
+  cx += (CAB.len / 2) * Math.sin(ang);
   let inToes = true;
   let thud = 0;
   if (s >= B.fly) {
     const k = sat((s - B.fly) / (B.thud - B.fly));
     const st = hold(x0 + dir * 26, 40);
-    const en = { cx: x1 + MAN.w * SIDE, cy: MAN.y - 6 - CAB.len / 2 };
-    cx = lerp(st.cx, en.cx, k);
+    const en = { cx: x1 + sideOf(dir, dir < 0), cy: MAN.y - 6 - CAB.len / 2 };
+    // (it lifts off his toe and turns away from it before it gathers speed across, so its foot never sweeps back
+    // over the toe it stood by)
+    cx = lerp(st.cx, en.cx, k * k * (2 - k));
     cy = lerp(st.cy, en.cy, k) - Math.sin(k * Math.PI) * 40;
     ang = dir * Math.PI * (k < 1 ? sstep(0, 1, k) : 1);
     inToes = false;
@@ -696,8 +714,10 @@ function throwAt(s: number, dir: number): { mx: number; lift: number; sq: number
 function stateAt(t: number): ReturnType<typeof throwAt> & { dir: number; flips: number; lean: number } {
   // (his lean towards the way he'll throw: turned round once he's taken hold of the caber at the far side)
   const lean = (s: number, dir: number) => -dir * 0.04 * (1 - 2 * sstep(B.hop1, HALF, s));
-  if (t < HALF) return { ...throwAt(t, 1), dir: 1, flips: 0, lean: lean(t, 1) };
-  const s = throwAt(t - HALF, -1);
+  // (held, the caber trembles with his foot as he strains: stanceAt's tremble)
+  const shook = (s: ReturnType<typeof throwAt>) => ({ ...s, cx: s.cx + (s.inToes ? s.shake * Math.sin(t * 60) * 1.2 : 0) });
+  if (t < HALF) return { ...shook(throwAt(t, 1)), dir: 1, flips: 0, lean: lean(t, 1) };
+  const s = shook(throwAt(t - HALF, -1));
   return { ...s, ang: s.ang + Math.PI, dir: -1, flips: 1, lean: lean(t - HALF, -1) };
 }
 
@@ -954,67 +974,29 @@ function caberPath(ctx: Ctx, s: ReturnType<typeof stateAt>): void {
   ctx.closePath();
 }
 
-/** Where the caber stands against his foot (behind the caber: his flank, so a shade on his foot along its left edge),
- *  and his toes curled round its foot in front of it (his own toes drawn again over it, clipped to the toe row, with a
- *  contact shade on the wood under their knuckles). In every frame it's in his toes or he's taking hold of it. */
-function grip(ctx: Ctx, P: Parts, s: ReturnType<typeof stateAt>, t: number): void {
-  // (solid, never faded through: on from the moment he lands beside it from his hop over, as he takes hold)
-  const at = s.thud > 0 && Math.abs(s.cx - MAN.w * SIDE - s.mx) < 2;
-  if (!s.inToes && !at) return;
-  const { f, st, x } = stanceAt(P, s, t);
-  const d = 1 / f.k;
-  const y = MAN.y - s.lift;
-  // the toe row at the caber, in the foot's own frame (card units from the sole's contact): the big toe and the next,
-  // their tops two knuckle bumps
-  const toeRow = (g: Ctx) => {
-    g.beginPath();
-    g.moveTo(MAN.w * 0.12, 6);
-    g.lineTo(MAN.w * 0.12, -20);
-    g.quadraticCurveTo(MAN.w * 0.17, -25, MAN.w * 0.22, -21);
-    g.quadraticCurveTo(MAN.w * 0.34, -29, MAN.w * 0.48, -22);
-    g.lineTo(MAN.w * 0.6, -22);
-    g.lineTo(MAN.w * 0.6, 6);
-    g.closePath();
-  };
-  ctx.save();
-  // the knuckles' shade on the wood just above them (the toes press into it)
+/** Whether the caber stands beside his toe: in his toes, or landed and he's nearly down beside it from his hop over
+ *  (his foot's middle within 5 units of where it ends: his toe a few units short of the wood, so drawing his foot over
+ *  it from here on changes nothing but the odd hair; he never comes nearer than touching). */
+function besideToe(s: ReturnType<typeof stateAt>): boolean {
+  return s.inToes || (s.thud > 0 && Math.abs(s.mx - (s.dir > 0 ? XR : XL)) < 5);
+}
+
+/** His toe pressed against the caber's side: a soft contact shade on the wood where the toe meets it (on the wood only,
+ *  its edge the caber's own). His foot is drawn after the caber here, so the toe's own outline is whole. */
+function press(ctx: Ctx, P: Parts, s: ReturnType<typeof stateAt>, t: number): void {
+  if (!besideToe(s)) return;
+  const { st, x } = stanceAt(P, s, t);
+  const side = s.cx > s.mx ? 1 : -1;
+  const px = x + side * (side > 0 ? TOUCH.big : TOUCH.little) * st.sx;
+  const py = MAN.y - s.lift - 20 * st.sy;
   ctx.save();
   caberPath(ctx, s);
   ctx.clip();
-  ctx.translate(x, y);
-  ctx.rotate(st.tilt);
-  ctx.scale(st.sx, st.sy);
-  const sh = ctx.createLinearGradient(0, -36, 0, -20);
-  sh.addColorStop(0, rgba('#2a1a0c', 0));
-  sh.addColorStop(1, rgba('#2a1a0c', 0.45));
-  ctx.fillStyle = sh;
-  ctx.fillRect(MAN.w * 0.1, -36, MAN.w * 0.52, 18);
-  ctx.restore();
-  // the toes over it
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(st.tilt);
-  ctx.scale(st.sx, st.sy);
-  toeRow(ctx);
-  ctx.clip();
-  ctx.drawImage(f.canvas, -f.ox * d, -f.oy * d, f.canvas.width * d, f.canvas.height * d);
-  ctx.restore();
-  // the knuckles' edge where they cross the wood, inked
-  ctx.save();
-  caberPath(ctx, s);
-  ctx.clip();
-  ctx.translate(x, y);
-  ctx.rotate(st.tilt);
-  ctx.scale(st.sx, st.sy);
-  ctx.strokeStyle = rgba(INK, 0.85);
-  ctx.lineWidth = 1.6;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(MAN.w * 0.12, -20);
-  ctx.quadraticCurveTo(MAN.w * 0.17, -25, MAN.w * 0.22, -21);
-  ctx.quadraticCurveTo(MAN.w * 0.34, -29, MAN.w * 0.48, -22);
-  ctx.stroke();
-  ctx.restore();
+  const g = ctx.createRadialGradient(px, py, 0, px, py, 15);
+  g.addColorStop(0, rgba('#2a1a0c', 0.42));
+  g.addColorStop(1, rgba('#2a1a0c', 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(px - 16, py - 16, 32, 32);
   ctx.restore();
 }
 
@@ -1134,13 +1116,20 @@ function bunting(ctx: Ctx, s: ReturnType<typeof stateAt>, t: number): void {
 function scene(ctx: Ctx, P: Parts, t: number): void {
   const s = stateAt(t);
   games(ctx, t);
-  // (the caber in front of his leg and his foot in every frame: in his toes it stands at his big toe's side, its foot
-  // behind the toes that grip it; flying and landed it's in front of him; he hops over to it from behind)
+  // (the caber always in front of his leg, never over it; in his toes it stands just beside his big toe, its side
+  // against the toe, and his foot is drawn after it so the toe's outline is whole where it meets the wood; flying and
+  // landed it's in front of him: he hops over to it from behind, and it's beside his toe only once he's down by it)
   man(ctx, P, s, t, 'leg');
-  man(ctx, P, s, t, 'foot');
-  caberShade(ctx, P, s, t);
-  caber(ctx, P, s);
-  grip(ctx, P, s, t);
+  if (besideToe(s)) {
+    caber(ctx, P, s);
+    man(ctx, P, s, t, 'foot');
+    caberShade(ctx, P, s, t);
+    press(ctx, P, s, t);
+  } else {
+    man(ctx, P, s, t, 'foot');
+    caberShade(ctx, P, s, t);
+    caber(ctx, P, s);
+  }
   thud(ctx, s);
   bunting(ctx, s, t);
 }
