@@ -214,24 +214,74 @@ function babyDino(frame: 0 | 1): () => HTMLCanvasElement {
     ctx.fillStyle = body();
     ctx.fill();
     ink(ctx, 5.5);
-    // open, hungry jaw and teeth
+    // open, hungry jaws, seen side on: see-through (no inside of the mouth, no far jaw), the table shows in the gap.
+    // The lower jaw drops open out of the head, one outline with it (its fill covers the head's ink where they join)
+    const lip = (c: Ctx) => c.quadraticCurveTo(170, 80, 150, 74);
     ctx.beginPath();
-    ctx.moveTo(150, 64);
-    ctx.quadraticCurveTo(172, 78, 188, 56);
-    ctx.quadraticCurveTo(176, 90, 150, 72);
+    ctx.moveTo(150, 74);
+    ctx.lineTo(136, 64);
+    ctx.lineTo(133, 80);
+    ctx.quadraticCurveTo(158, 98, 184, 92);
+    ctx.quadraticCurveTo(195, 89, 193, 83);
+    lip(ctx);
     ctx.closePath();
-    ctx.fillStyle = '#8a2a2a';
+    ctx.fillStyle = body();
     ctx.fill();
-    ink(ctx, 4);
-    for (const x of [162, 172, 181]) {
+    ctx.beginPath();
+    ctx.moveTo(133, 80);
+    ctx.quadraticCurveTo(158, 98, 184, 92);
+    ctx.quadraticCurveTo(195, 89, 193, 83);
+    ink(ctx, 5.5);
+    // the gap cut out of the head between the upper jaw and the lower
+    const upper = (c: Ctx) => c.quadraticCurveTo(170, 58, 204, 46);
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.moveTo(150, 66);
+    upper(ctx);
+    ctx.lineTo(214, 46);
+    ctx.lineTo(214, 83);
+    ctx.lineTo(193, 83);
+    lip(ctx);
+    ctx.lineTo(148, 70);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    // a little dark only in the corner where the jaws meet
+    ctx.beginPath();
+    ctx.moveTo(148, 70);
+    ctx.lineTo(156, 64.6);
+    ctx.quadraticCurveTo(152, 70.5, 156, 76.4);
+    ctx.closePath();
+    ctx.fillStyle = '#6a1e1e';
+    ctx.fill();
+    // teeth: hanging from the upper jaw, standing on the lower
+    for (const [x, y, d] of [[166, 59.9, 1], [179, 55, 1], [169, 79.2, -1], [181, 81.1, -1]] as const) {
       ctx.beginPath();
-      ctx.moveTo(x - 4, 69 - (x - 162) * 0.45);
-      ctx.lineTo(x, 77 - (x - 162) * 0.5);
-      ctx.lineTo(x + 4, 68 - (x - 162) * 0.55);
+      ctx.moveTo(x - 4, y - d * 1.5);
+      ctx.lineTo(x, y + d * 7.5);
+      ctx.lineTo(x + 4, y - d * 1.5);
+      ctx.closePath();
       ctx.fillStyle = '#ffffff';
       ctx.fill();
       ink(ctx, 2);
     }
+    // the jaws' inner edges inked (the upper only as far as the snout's front)
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(148, 48, 42, 33, 0.15, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.beginPath();
+    ctx.moveTo(148, 70);
+    ctx.lineTo(150, 66);
+    upper(ctx);
+    ink(ctx, 4.5);
+    ctx.restore();
+    ctx.beginPath();
+    ctx.moveTo(193, 83);
+    lip(ctx);
+    ctx.lineTo(148, 70);
+    ink(ctx, 4.5);
     ellipse(ctx, 180, 40, 3, 2.2, 0.4);
     ctx.fillStyle = INK;
     ctx.fill();
