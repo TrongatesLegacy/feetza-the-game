@@ -1,33 +1,38 @@
-// Garlic Lightning's card (Rare: a still and one idle beat; the Rare gate, GL3, the cellar bulb). From the bottom of a
+// Garlic Lightning's card (Rare: a still and one idle beat; the Rare gate, GL3, the cellar bulb; rebuilt in Rare fix
+// run 2, 2026-12-22, to the re-grade's plan: crisp front-on feet, the arc a chain between them). From the bottom of a
 // wine cellar's stone steps, looking up under its brick vault: the one bare bulb hanging from the vault on its cord is
-// a garlic bulb, glowing warm through its papery skin. Two feet are coming down the steps from the bright doorway at
-// the top, Clumsy Clara nearer, Pedicure Patty behind her. Barrels on their sides in the corner, cobwebs in the vault.
-// Every few seconds the bulb buzzes, flickers, flares violet-white and arcs: to Clara, and on from Clara to Patty, as
-// Garlic Lightning chains in play; both jolt; it settles back to its warm glow.
+// a garlic bulb, glowing warm through its papery skin, and it is the cellar's one light. Two feet have come down the
+// steps from the bright doorway at the top, Barefoot Bob on the low step, Pedicure Patty behind him, and the bulb has
+// let fly: a violet-white arc jumps from it to Bob's foot and on from Bob to Patty, as Garlic Lightning chains in play
+// (the arc is in the still). Every few seconds the bulb buzzes, flares and fires again: the chain thickens and
+// flickers over a second, the feet light up where it lands, and it settles back.
 //
-// Far to near: the doorway and the steps, the vault, the barrels (painted once); Patty and Clara (sprites that jolt);
-// the bulb (a sprite that squashes as it fires); the arcs (a sprite of light, shown in the beat). Live: the beat.
+// Far to near: the doorway, the steps, the vault, the barrels and the feet (painted once, the feet lit by the bulb:
+// a lit side, a hard terminator, the doorway's cool rim, contact shadows on the treads); the bulb (a sprite that
+// squashes as it fires); the chain as it stands (a sprite of light). Live: the beat (the flare, the live chain).
 
-import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
+import { CARD_LINE, type CardSceneSpec, cardVignette } from '../../art/scene/card';
 import { type R, glowAt, glowFast, groundShadow, lightPool, rim, solid, within } from '../../art/scene/kit';
-import { type FootLight, drawLitFoot, litFoot } from '../../art/scene/litFoot';
-import { bolt, strike } from '../../art/scene/fx';
+import { keyLight } from '../../art/scene/keyLight';
+import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFoot, shapedLeg, terminatorOn } from '../../art/scene/litFoot';
+import { bolt, sparks, strike } from '../../art/scene/fx';
 import { surface } from '../../art/scene/paint';
-import { RARE_BUDGET, flash, rareLive, spring, squash } from '../../art/scene/rare';
-import { STANCES } from '../../art/style/figure';
+import { RARE_BUDGET, bump, rareLive, rise, spring, squash } from '../../art/scene/rare';
+import { pose, pxPerUnit } from '../../art/style/kit';
 import { type Ctx, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
 /** The bulb: its centre and half width, hung on its cord from the vault's crown. */
-const BULB = { x: 196, y: 104, r: 30 };
+const BULB = { x: 166, y: 114, r: 44 };
 /** The stair: one-point up to the doorway; step i's riser runs from its foot y down to its nosing. */
-const DOOR = { x: 368, y: 50, w: 64, h: 66 };
+const DOOR = { x: 350, y: 50, w: 64, h: 66 };
 const STEPS = 10;
-/** The feet: on their steps (the step's tread line), how big. */
-const NEAR = { step: 2, w: 112, dx: -18 };
-const FAR = { step: 6, w: 72, dx: 12 };
+/** The feet: on their steps (the step's tread line), where across, how big, their lean. */
+const NEAR = { id: 'patty', step: 1, x: 292, w: 128, tilt: -0.03 };
+const FAR = { id: 'clara', step: 4, x: 400, w: 90, tilt: 0.04 };
+type Foot = typeof NEAR;
 /** The arc's colours: the garlic's violet-white, not the storm's blue. */
 const ARC = { glow: '#b48cff', body: '#efe0ff', core: '#ffffff' };
 
@@ -47,14 +52,8 @@ function step(i: number): { y: number; h: number; cx: number; hw: number } {
   return { y, h, cx: DOOR.x - 4 + (300 - DOOR.x) * s * 0.55, hw: DOOR.w / 2 + 6 + 150 * s };
 }
 
-/** The cellar's light on a foot: the bulb's warm key from the upper left, the doorway's cool daylight rim from behind. */
-const footLight = (keyX: number): FootLight => ({
-  key: { from: [keyX, -0.5], lit: '#fff0c8', shade: '#8a6a7a' },
-  wash: '#ffe8d0',
-  bounce: { col: '#c88a5a', a: 0.22, h: 0.35 },
-  rims: [{ from: [0.6, -0.8], col: '#d8e8ff', a: 0.85, w: 2 }],
-  fade: [215, 150],
-});
+/** The bulb: the cellar's one light (warm garlic gold), the surround a plum dark, the doorway's daylight the cool fill. */
+const L = keyLight({ x: BULB.x, y: BULB.y, col: '#ffc060', reach: 300, dark: '#140a18', fill: '#3a4070', rimCol: '#ffe0a0' });
 
 // ——— the cellar ———
 
@@ -119,7 +118,14 @@ function stairs(ctx: Ctx, r: R): void {
     face(p);
     ctx.save();
     ctx.clip(p);
-    surface(ctx, r, { x: x0 - 4, y: s.y, w: x1 - x0 + 8, h: s.h + 2 }, mix('#9a8a7c', '#6a6a78', d), { vary: 0.5, cells: 3, warm: '#c8a888', cool: '#4a4450', grain: 0.4, seed: 20 + i });
+    surface(ctx, r, { x: x0 - 4, y: s.y, w: x1 - x0 + 8, h: s.h + 2 }, mix('#9a8a7c', '#6a6a78', d), { vary: 0.6, cells: 3, mottle: 0.6, warm: '#c8a888', cool: '#4a4450', grain: 0.7, seed: 20 + i });
+    // the stone's pits and flecks
+    for (let k = 0; k < (x1 - x0) * 0.12; k++) {
+      const fx = x0 + r() * (x1 - x0);
+      const fy = s.y + 2 + r() * (s.h - 3);
+      ctx.fillStyle = r() < 0.6 ? rgba('#1a1218', 0.35) : rgba('#f0dcc0', 0.3);
+      ctx.fillRect(fx, fy, 1 + r(), 1);
+    }
     // the bulb's warm light from the left, the door's cool from above on the high steps
     const lg = ctx.createRadialGradient(BULB.x, BULB.y, 30, BULB.x, BULB.y, 340);
     lg.addColorStop(0, rgba('#ffd890', 0.35));
@@ -273,9 +279,13 @@ function corner(ctx: Ctx, r: R): void {
       ctx.beginPath();
       ctx.ellipse(x, y, rad * 0.8, rad * 0.88, 0, 0, Math.PI * 2);
       ctx.stroke();
-      const lg = ctx.createLinearGradient(x - rad, y - rad, x + rad, y + rad);
-      lg.addColorStop(0, rgba('#ffd090', 0.35));
-      lg.addColorStop(1, rgba('#1a0806', 0.4));
+      // lit from the bulb above and to its right: a warm upper right, a terminator, the lower left in shade
+      const [tx, ty] = L.towards(x, y);
+      const lg = ctx.createLinearGradient(x + tx * rad, y + ty * rad, x - tx * rad, y - ty * rad);
+      lg.addColorStop(0, rgba('#ffd890', 0.42));
+      lg.addColorStop(0.42, rgba('#ffd890', 0.08));
+      lg.addColorStop(0.55, rgba('#1a0806', 0.35));
+      lg.addColorStop(1, rgba('#1a0806', 0.6));
       ctx.fillStyle = lg;
       ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
     });
@@ -285,10 +295,10 @@ function corner(ctx: Ctx, r: R): void {
     ctx.beginPath();
     ctx.ellipse(x, y, rad * 0.92, rad, 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.strokeStyle = rgba('#ffc890', 0.5);
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = rgba('#ffd8a0', 0.75);
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.ellipse(x, y, rad * 0.92, rad, 0, Math.PI * 0.9, Math.PI * 1.5);
+    ctx.ellipse(x, y, rad * 0.92, rad, 0, Math.PI * 1.35, Math.PI * 1.95);
     ctx.stroke();
   };
   barrel(48, 262, 40);
@@ -349,8 +359,8 @@ function rack(ctx: Ctx, r: R): void {
   ctx.lineWidth = 1;
   ctx.strokeRect(x0, 120, W - x0 + 2, H - 118);
   const sg = ctx.createLinearGradient(x0, 0, W, 0);
-  sg.addColorStop(0, rgba('#000000', 0.2));
-  sg.addColorStop(1, rgba('#000000', 0.55));
+  sg.addColorStop(0, rgba('#000000', 0.35));
+  sg.addColorStop(1, rgba('#000000', 0.7));
   ctx.fillStyle = sg;
   ctx.fillRect(x0, 120, W - x0, H - 120);
 }
@@ -362,74 +372,124 @@ function cellar(ctx: Ctx, r: R): void {
   rack(ctx, r);
   corner(ctx, r);
   vault(ctx, r);
+  // the world falls away from the bulb into the cellar's dark (the doorway keeps its daylight)
+  L.surround(ctx, 0.75);
+  doorGlow(ctx);
   // the bulb's warm pool on the steps and barrels below it
-  lightPool(ctx, BULB.x + 30, 230, 200, 90, '#ffc070', 0.22, 'screen');
-  glowAt(ctx, BULB.x, BULB.y, 110, '#ffd890', 0.35);
+  L.pool(ctx, BULB.x + 60, 236, 190, 70, 0.22);
+  glowAt(ctx, BULB.x, BULB.y, 120, '#ffd080', 0.3);
+  for (const f of [FAR, NEAR]) foot(ctx, f);
 }
 
 // ——— the bulb ———
 
+/** The garlic bulb's outline: squat and wide, its cloves bulging round its sides, drawn up to a pointed papery neck
+ *  (its centre (x, y), half width `rad`). */
+function garlicOutline(c: Path2D | Ctx, x: number, y: number, rad: number): void {
+  const cy = y + rad * 0.12;
+  const RX = rad * 1.1;
+  const RY = rad * 0.8;
+  const N = 96;
+  const neck = 0.2;
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= N; i++) {
+    const f = neck + (i / N) * (Math.PI * 2 - neck * 2);
+    const cf = Math.cos(f);
+    // the cloves: bulges round the sides, none at the neck or the root plate
+    const lobe = 1 + 0.04 * Math.cos(f * 7 + 0.4) * Math.sin(f / 2) ** 4;
+    // narrowed into the neck above its middle, flattened under it
+    const narrow = 1 - 0.5 * Math.max(0, cf) ** 2.2;
+    const px = x + RX * Math.sin(f) * narrow * lobe;
+    const py = cy - RY * cf * (cf > 0 ? 1.08 : 0.86) * lobe;
+    pts.push([px, py]);
+  }
+  // the neck: the skin gathered to a point under the holder
+  c.moveTo(x - rad * 0.06, y - rad * 1.42);
+  for (const [px, py] of pts) c.lineTo(px, py);
+  c.lineTo(x + rad * 0.06, y - rad * 1.42);
+  c.closePath();
+}
+
 /** The garlic bulb lamp: a bulb of garlic lit from inside (its papery skin glowing warm, the cloves' seams darker
- *  through it, purple streaks at its base), a brass lamp holder at its top on a braided cloth cord. */
+ *  through it, fine paper grain, purple streaks at its base, a tuft of roots), its pointed neck clamped in a brass lamp
+ *  holder on a braided cloth cord. */
 function bulb(ctx: Ctx, r: R): void {
   const { x, y, r: rad } = BULB;
+  const top = y - rad * 2.05;
   // the cord, up to the vault's crown
-  ctx.strokeStyle = '#2a2020';
+  ctx.strokeStyle = '#5a4434';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(x, y - rad * 1.9);
+  ctx.moveTo(x, top);
   ctx.lineTo(x + 2, -4);
   ctx.stroke();
-  ctx.strokeStyle = rgba('#c89a70', 0.5);
+  ctx.strokeStyle = rgba('#e8b880', 0.75);
   ctx.lineWidth = 1;
-  for (let yy = y - rad * 1.9; yy > 0; yy -= 5) {
+  for (let yy = top; yy > 0; yy -= 5) {
     ctx.beginPath();
     ctx.moveTo(x - 1.4, yy);
     ctx.lineTo(x + 1.4, yy - 2.5);
     ctx.stroke();
   }
-  const body = (c: Path2D) => {
-    c.moveTo(x, y - rad * 1.2);
-    c.bezierCurveTo(x + rad * 0.3, y - rad * 0.85, x + rad * 1.1, y - rad * 0.7, x + rad * 1.05, y + rad * 0.12);
-    c.bezierCurveTo(x + rad * 1.0, y + rad * 0.75, x + rad * 0.45, y + rad * 0.92, x, y + rad * 0.9);
-    c.bezierCurveTo(x - rad * 0.45, y + rad * 0.92, x - rad * 1.0, y + rad * 0.75, x - rad * 1.05, y + rad * 0.12);
-    c.bezierCurveTo(x - rad * 1.1, y - rad * 0.7, x - rad * 0.3, y - rad * 0.85, x, y - rad * 1.2);
-    c.closePath();
-  };
   const p = new Path2D();
-  body(p);
-  // lit from inside: hottest low in the middle, the skin's edges warm amber
-  const g = ctx.createRadialGradient(x - rad * 0.1, y + rad * 0.1, 0, x, y, rad * 1.15);
+  garlicOutline(p, x, y, rad);
+  // lit from inside: hottest low in the middle, the skin warm amber at its edges and up the neck
+  const g = ctx.createRadialGradient(x - rad * 0.08, y + rad * 0.2, 0, x, y + rad * 0.1, rad * 1.2);
   g.addColorStop(0, '#ffffff');
-  g.addColorStop(0.35, '#fff6cc');
-  g.addColorStop(0.75, '#f6d68c');
-  g.addColorStop(1, '#d8a868');
+  g.addColorStop(0.3, '#fff6d4');
+  g.addColorStop(0.7, '#f4d48e');
+  g.addColorStop(1, '#c8945a');
   ctx.fillStyle = g;
   ctx.fill(p);
   ctx.save();
   ctx.clip(p);
-  // the cloves' seams fanning from the top, darker through the skin, each clove's bulge a little brighter
-  for (let i = -3; i <= 3; i++) {
-    if (!i) continue;
-    const k = i / 3.4;
-    ctx.strokeStyle = rgba('#a87040', 0.45);
-    ctx.lineWidth = 1.8;
+  // the neck's paper darker and drier
+  const ng = ctx.createLinearGradient(0, y - rad * 1.42, 0, y - rad * 0.5);
+  ng.addColorStop(0, rgba('#a8783e', 0.8));
+  ng.addColorStop(1, rgba('#a8783e', 0));
+  ctx.fillStyle = ng;
+  ctx.fillRect(x - rad, y - rad * 1.5, rad * 2, rad);
+  // the cloves' seams from the neck to the root plate, darker through the skin, a bright lip beside each
+  const seam = (k: number, dx: number) => {
     ctx.beginPath();
-    ctx.moveTo(x, y - rad * 1.1);
-    ctx.bezierCurveTo(x + k * rad * 1.15, y - rad * 0.55, x + k * rad * 1.1, y + rad * 0.5, x + k * rad * 0.35, y + rad * 0.9);
+    for (let t = 0; t <= 1.0001; t += 0.05) {
+      const yy = y - rad * 1.25 + t * rad * 2.1;
+      const w = Math.sin(Math.PI * (0.08 + 0.84 * t)) ** 0.7;
+      const xx = x + k * rad * 1.05 * w + dx;
+      if (t) ctx.lineTo(xx, yy);
+      else ctx.moveTo(xx, yy);
+    }
     ctx.stroke();
-    ctx.strokeStyle = rgba('#ffffff', 0.45);
+  };
+  for (const k of [-0.82, -0.5, -0.18, 0.16, 0.48, 0.8]) {
+    ctx.strokeStyle = rgba('#9a6232', 0.55);
+    ctx.lineWidth = 2;
+    seam(k, 0);
+    ctx.strokeStyle = rgba('#ffffff', 0.5);
     ctx.lineWidth = 1;
+    seam(k, -1.8);
+  }
+  // the skin's papery grain: fine streaks along the cloves
+  for (let i = 0; i < 40; i++) {
+    const k = (r() - 0.5) * 1.9;
+    ctx.strokeStyle = rgba(r() < 0.5 ? '#ffffff' : '#b07a48', 0.12 + r() * 0.12);
+    ctx.lineWidth = 0.6;
+    const t0 = r() * 0.6;
     ctx.beginPath();
-    ctx.moveTo(x - 1.6, y - rad * 1.1);
-    ctx.bezierCurveTo(x + k * rad * 1.15 - 1.6, y - rad * 0.55, x + k * rad * 1.1 - 1.6, y + rad * 0.5, x + k * rad * 0.35 - 1.6, y + rad * 0.9);
+    for (let t = t0; t <= t0 + 0.35; t += 0.05) {
+      const yy = y - rad * 1.25 + t * rad * 2.1;
+      const w = Math.sin(Math.PI * (0.08 + 0.84 * t)) ** 0.7;
+      const xx = x + k * rad * 1.05 * w * 0.55;
+      if (t === t0) ctx.moveTo(xx, yy);
+      else ctx.lineTo(xx, yy);
+    }
     ctx.stroke();
   }
-  // purple streaks rising from its base, the skin's papery grain
+  // purple streaks rising from its base
   for (let i = 0; i < 9; i++) {
     const sx = x + (i - 4) * rad * 0.22;
-    const sg = ctx.createLinearGradient(0, y + rad * 0.9, 0, y - rad * 0.1);
-    sg.addColorStop(0, rgba('#8a4a9a', 0.5));
+    const sg = ctx.createLinearGradient(0, y + rad * 0.85, 0, y - rad * 0.2);
+    sg.addColorStop(0, rgba('#8a4a9a', 0.55));
     sg.addColorStop(1, rgba('#8a4a9a', 0));
     ctx.strokeStyle = sg;
     ctx.lineWidth = rad * 0.07 + r() * rad * 0.05;
@@ -438,131 +498,195 @@ function bulb(ctx: Ctx, r: R): void {
     ctx.quadraticCurveTo(sx + (sx - x) * 0.25, y + rad * 0.15, x + (sx - x) * 0.4, y - rad * 0.8);
     ctx.stroke();
   }
+  // the root plate: a flat brown disc under it
+  ctx.fillStyle = rgba('#7a5030', 0.75);
+  ctx.beginPath();
+  ctx.ellipse(x, y + rad * 0.86, rad * 0.3, rad * 0.08, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
   ctx.strokeStyle = '#6a4024';
   ctx.lineWidth = CARD_LINE;
   ctx.stroke(p);
-  rim(ctx, (q) => body(q as unknown as Path2D), 0.5, 3, '#fff8e0');
+  rim(ctx, (q) => garlicOutline(q as unknown as Path2D, x, y, rad), 0.5, 3, '#fff8e0');
   // the roots: a dry tuft under it, lit through
   ctx.strokeStyle = '#e8c890';
   ctx.lineCap = 'round';
-  for (let i = 0; i < 12; i++) {
-    const a = Math.PI / 2 + (r() - 0.5) * 1.5;
-    const l = rad * (0.2 + r() * 0.28);
-    ctx.lineWidth = 0.8 + r() * 0.8;
+  for (let i = 0; i < 22; i++) {
+    const a = Math.PI / 2 + (r() - 0.5) * 2;
+    const l = rad * (0.18 + r() * 0.3);
+    const x0 = x + (r() - 0.5) * rad * 0.5;
+    const y0 = y + rad * 0.9;
+    ctx.lineWidth = 0.6 + r() * 0.7;
     ctx.beginPath();
-    ctx.moveTo(x + (r() - 0.5) * rad * 0.4, y + rad * 0.86);
-    ctx.lineTo(x + Math.cos(a) * l, y + rad * 0.88 + Math.sin(a) * l);
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(x0 + Math.cos(a) * l * 0.5 + (r() - 0.5) * 4, y0 + Math.sin(a) * l * 0.5, x0 + Math.cos(a) * l, y0 + Math.sin(a) * l);
     ctx.stroke();
   }
-  // the brass lamp holder over its neck
-  solid(ctx, (q) => q.rect(x - rad * 0.32, y - rad * 1.9, rad * 0.64, rad * 0.75), { x: x - rad * 0.32, y: y - rad * 1.9, w: rad * 0.64, h: rad * 0.75 }, 'chrome', '#c8a050', { line: CARD_LINE * 0.8 });
+  // the brass lamp holder clamped over its neck, its collar biting the paper
+  const hw = rad * 0.26;
+  const hy = y - rad * 1.95;
+  const hh = rad * 0.62;
+  solid(ctx, (q) => q.rect(x - hw, hy, hw * 2, hh), { x: x - hw, y: hy, w: hw * 2, h: hh }, 'chrome', '#c8a050', { line: CARD_LINE * 0.8 });
   ctx.fillStyle = rgba('#3a2410', 0.6);
-  for (let k = 1; k < 4; k++) ctx.fillRect(x - rad * 0.32, y - rad * 1.9 + k * rad * 0.18, rad * 0.64, 1);
-  glowFast(ctx, x, y, rad * 1.4, '#fff0c0', 0.4);
+  for (let k = 1; k < 4; k++) ctx.fillRect(x - hw, hy + k * hh * 0.24, hw * 2, 1);
+  solid(ctx, (q) => q.rect(x - hw * 1.2, hy + hh - 4, hw * 2.4, 5), { x: x - hw * 1.2, y: hy + hh - 4, w: hw * 2.4, h: 5 }, 'chrome', '#d8b060', { line: 1 });
+  glowFast(ctx, x, y + rad * 0.1, rad * 1.4, '#fff0c0', 0.35);
+}
+
+/** The doorway's daylight again over the surround: the opening stays the picture's second brightest thing. */
+function doorGlow(ctx: Ctx): void {
+  const { x, y, w, h } = DOOR;
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.beginPath();
+  ctx.moveTo(x - w / 2, y + h);
+  ctx.lineTo(x - w / 2, y + w / 2);
+  ctx.arc(x, y + w / 2, w / 2, Math.PI, 0);
+  ctx.lineTo(x + w / 2, y + h);
+  ctx.closePath();
+  ctx.fillStyle = rgba('#dceaff', 0.55);
+  ctx.fill();
+  ctx.restore();
+  lightPool(ctx, x, y + h + 6, 70, 26, '#cfe0ff', 0.2, 'screen');
 }
 
 // ——— the feet ———
 
-function foot(ctx: Ctx, id: string, at: { step: number; w: number; dx: number }, keyX: number): void {
-  const s = step(at.step);
-  const x = s.cx + at.dx;
-  groundShadow(ctx, x + 6, s.y + 1, at.w * 0.42, 4, 0.6, '#0a0406');
-  const f = litFoot(id, STANCES.rest.pose, at.w, { leg: 130, light: footLight(keyX) });
-  drawLitFoot(ctx, f, STANCES.rest, x, s.y + 1, at.w);
-  // the leg going up into the dark of the stairwell, out of the bulb's reach
-  ctx.save();
-  ctx.globalCompositeOperation = 'source-atop';
-  const g = ctx.createLinearGradient(0, s.y - at.w * 0.55, 0, s.y - at.w * 0.95);
-  g.addColorStop(0, rgba('#120a10', 0));
-  g.addColorStop(1, rgba('#120a10', 0.92));
-  ctx.fillStyle = g;
-  ctx.fillRect(x - at.w, s.y - at.w * 1.4, at.w * 2, at.w * 0.9);
-  ctx.restore();
-}
-const footBox = (at: { step: number; w: number; dx: number }) => {
-  const s = step(at.step);
-  return { x: s.cx + at.dx - at.w * 0.62, y: s.y - at.w * 1.2, w: at.w * 1.24, h: at.w * 1.2 + 6 };
+/** A foot's sole on its step's tread. */
+const sole = (f: Foot): [number, number] => [f.x, step(f.step).y + 1];
+/** Where the chain meets a foot: its left side (towards the bulb) and its right (on to the next), at the instep. */
+const inAt = (f: Foot): [number, number] => {
+  const [x, y] = sole(f);
+  return [x - f.w * 0.27, y - f.w * 0.5];
 };
-/** Where the arc meets each foot: the top of its instep. */
-const hit = (at: { step: number; w: number; dx: number }): [number, number] => {
-  const s = step(at.step);
-  return [s.cx + at.dx + at.w * 0.04, s.y - at.w * 0.62];
+const outAt = (f: Foot): [number, number] => {
+  const [x, y] = sole(f);
+  return [x + f.w * 0.26, y - f.w * 0.56];
 };
 
-function arcs(ctx: Ctx, r: R): void {
-  const [gx, gy] = hit(NEAR);
-  const [px, py] = hit(FAR);
-  bolt(ctx, r, BULB.x + 18, BULB.y + 22, gx - 8, gy, { w: 4.6, forks: 2, col: ARC, amp: 18 });
-  bolt(ctx, r, gx + 14, gy - 10, px - 4, py, { w: 3.4, forks: 1, col: ARC, amp: 12 });
-  strike(ctx, r, gx - 6, gy, 16, ARC);
-  strike(ctx, r, px - 2, py, 11, ARC);
+/** A foot lit by the bulb: the roster's own foot struck rigid (toes spread), the bulb's warm key on its left with a hard
+ *  terminator down its right, the doorway's cool daylight rimming its right edge, the stone's warm bounce under it; its
+ *  leg a round column on up into the dark of the stairwell; a firm contact shadow on the tread. */
+function foot(ctx: Ctx, f: Foot): void {
+  const [x, y] = sole(f);
+  const res = Math.min(3, Math.max(2, pxPerUnit(ctx)));
+  const light: FootLight = {
+    key: { from: L.towards(x, y - f.w * 0.6), lit: '#fff0d0', shade: '#8a7a9a' },
+    wash: '#fff2e2',
+    bounce: { col: '#d08a50', a: 0.28, h: 0.3 },
+    rims: [
+      { from: L.towards(x, y - f.w * 0.6), col: '#ffe0a0', a: 1, w: 5 },
+      { from: [0.7, -0.7], col: '#d8e6ff', a: 0.95, w: 3 },
+    ],
+  };
+  const lf: LitFoot = litFoot(f.id, pose({ curl: -0.4, wiggle: [-0.7, 0.6, -0.5, 0.7, -0.6] }), f.w, { leg: 70, light, res });
+  terminatorOn(lf.canvas, { at: 0.58, soft: 0.06, depth: 0.5, lift: 0.3, shade: [0.42, 0.4, 0.68] });
+  legTop(lf, Math.round(8 * res));
+  const leg = shapedLeg(lf, 320, { key: -1, lit: '#ffd890', litA: 0.25, shade: '#140a18', shadeA: 0.55, rim: { col: '#c8d8ff', a: 0.6 }, dark: { col: '#0c0610', a: 0.8 }, calf: 0.14 });
+  const st = { tilt: f.tilt, sx: 1, sy: 1, lift: 0 };
+  L.contact(ctx, x + 4, y + 1, f.w * 0.46, f.w * 0.05, 0.85);
+  drawLegColumn(ctx, lf, leg, st, x, y, f.w, 320);
+  drawLitFoot(ctx, lf, st, x, y, f.w);
 }
+
+// ——— the chain ———
+
+/** The chain as it stands in the still: bulb to Bob, Bob to Patty, each landing in a splash of light on the skin. */
+function chain(ctx: Ctx, r: R): void {
+  const [ax, ay] = inAt(NEAR);
+  const [bx, by] = outAt(NEAR);
+  const [cx, cy] = inAt(FAR);
+  const bulbX = BULB.x + BULB.r * 0.55;
+  const bulbY = BULB.y + BULB.r * 0.62;
+  // where it lands: violet light on the skin round the hit and on the tread under each foot
+  glowAt(ctx, ax, ay, 22, ARC.glow, 0.22);
+  glowAt(ctx, cx, cy, 18, ARC.glow, 0.2);
+  for (const f of [NEAR, FAR]) {
+    const [fx, fy] = sole(f);
+    lightPool(ctx, fx - f.w * 0.2, fy + 2, f.w * 0.55, f.w * 0.08, ARC.glow, 0.3);
+  }
+  bolt(ctx, r, bulbX, bulbY, ax, ay, { w: 6, forks: 3, col: ARC, amp: 20, glow: 0.95 });
+  bolt(ctx, r, bx, by, cx, cy, { w: 5, forks: 2, col: ARC, amp: 14, glow: 0.95 });
+  strike(ctx, r, ax, ay, 7, ARC);
+  strike(ctx, r, bx, by, 5, ARC);
+  strike(ctx, r, cx, cy, 6, ARC);
+  glowAt(ctx, bulbX, bulbY, 18, '#ffffff', 0.5);
+}
+const CHAIN_BOX = { x: BULB.x - 10, y: 80, w: 320, h: 180 };
 
 export const ZAP_CARD: CardSceneSpec = {
   id: 'zap',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 256, y: 150, r: 112 },
+  focus: { x: 270, y: 150, r: 120 },
   budget: RARE_BUDGET,
   layers: [
     { id: 'cellar', draw: (ctx, r) => cellar(ctx, r) },
-    { id: 'far', motion: 'sprite', box: footBox(FAR), draw: (ctx) => foot(ctx, 'patty', FAR, -0.9) },
-    { id: 'near', motion: 'sprite', box: footBox(NEAR), draw: (ctx) => foot(ctx, 'clara', NEAR, -0.8) },
-    { id: 'bulb', motion: 'sprite', box: { x: BULB.x - 46, y: BULB.y - 62, w: 92, h: 104 }, draw: (ctx, r) => bulb(ctx, r) },
-    { id: 'arcs', motion: 'sprite', liveOnly: true, blend: 'lighter', box: { x: BULB.x, y: BULB.y - 10, w: 200, h: 110 }, draw: (ctx, r) => arcs(ctx, r) },
+    { id: 'chain', motion: 'sprite', blend: 'lighter', box: CHAIN_BOX, draw: (ctx, r) => chain(ctx, r) },
+    { id: 'bulb', motion: 'sprite', box: { x: BULB.x - 60, y: 0, w: 120, h: BULB.y + 66 }, draw: (ctx, r) => bulb(ctx, r) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
-  grade: cardGrade({ frame: 'window' }, 0.04, '#ffe8c0', 0.05, { warm: '#ffc070', cool: '#6a70c0', a: 0.14 }),
-  shade: cardVignette({ frame: 'window' }, 0.55, '#08040a', 0.45),
+  grade: L.grade({ w: W, h: H }, { warm: 0.22, cool: 0.22, sat: 0.08 }),
+  shade: cardVignette({ frame: 'window' }, 0.5, '#0c060e', 0.45),
+};
+
+/** A tiny seeded random for the live chain: a new shape every few frames of the flare, the same every loop. */
+const lcg = (seed: number): R => {
+  let s = seed >>> 0 || 1;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 };
 
 registerCardScene(
   ZAP_CARD,
   rareLive({
-    loop: 4.8,
-    at: 2.9,
-    dur: 1.2,
-    sprites: { far: 1, near: 1, bulb: 1, arcs: 0 },
+    loop: 5,
+    at: 2.4,
+    dur: 2,
+    sprites: { bulb: 1, chain: 1 },
     setup(k) {
       const bulbS = k.sprite('bulb');
-      const arcS = k.sprite('arcs');
-      const near = k.sprite('near');
-      const far = k.sprite('far');
-      bulbS.pivot = [BULB.x, 0];
-      const gb = footBox(NEAR);
-      const pb = footBox(FAR);
-      near.pivot = [gb.x + gb.w / 2, gb.y + gb.h];
-      far.pivot = [pb.x + pb.w / 2, pb.y + pb.h];
-      let fl = 0;
+      const chainS = k.sprite('chain');
+      bulbS.pivot = [BULB.x, BULB.y - BULB.r * 2];
       let buzz = 0;
+      let env = 0;
+      let uu = 0;
       return {
         beat(u) {
-          // the buzz first (a flicker, the bulb trembling), then the flare and the arcs, twice
-          buzz = u < 0.25 ? (Math.sin(u * 140) > 0.2 ? 1 : 0.4) * Math.min(1, u / 0.05) : 0;
-          bulbS.x = buzz ? Math.sin(u * 220) * 1.2 : 0;
-          const v = u < 0.25 ? 0 : (u - 0.25) / 0.75;
-          fl = flash(v, 0.5);
-          arcS.alpha = fl;
-          squash(bulbS, spring(v, 3, 0.05) * 0.8, 0.12);
-          // the feet jolt where it hits them: Clara first, Patty a beat after
-          const jg = spring(v, 4, 0.04);
-          const jp = spring(Math.max(0, v - 0.06) / 0.94, 4, 0.04);
-          squash(near, -jg, 0.1);
-          near.y = -Math.abs(jg) * 5;
-          squash(far, -jp, 0.1);
-          far.y = -Math.abs(jp) * 3;
+          uu = u;
+          // the buzz (0.4 s): the bulb trembles and flickers, faded in and out
+          const bu = u / 0.22;
+          buzz = bu < 1 ? rise(bu, 0.2) * rise(1 - bu, 0.25) * (Math.sin(u * 160) > 0 ? 1 : 0.45) : 0;
+          bulbS.x = buzz * Math.sin(u * 230) * 1.4;
+          // the flare (about 1.6 s): the chain thickens and flickers, held for most of a second, and settles
+          const v = Math.max(0, (u - 0.18) / 0.82);
+          env = v > 0 ? rise(v, 0.1) * rise(1 - v, 0.4) : 0;
+          chainS.alpha = 1 - 0.55 * env;
+          squash(bulbS, spring(v, 3, 0.06) * 0.9 + bump(v, 0.15) * 0.3, 0.1);
         },
         rest() {
-          fl = 0;
           buzz = 0;
+          env = 0;
         },
         draw(ctx) {
-          // the bulb's flare lighting the cellar, and its buzz's flicker
-          if (fl > 0) {
-            glowFast(ctx, BULB.x, BULB.y, 260, ARC.glow, 0.28 * fl);
-            glowFast(ctx, BULB.x, BULB.y, 70, '#ffffff', 0.7 * fl);
-          } else if (buzz) glowFast(ctx, BULB.x, BULB.y, 60, '#fff0c0', 0.25 * buzz);
+          if (buzz > 0) glowFast(ctx, BULB.x, BULB.y, 70, '#fff0c0', 0.35 * buzz);
+          if (env <= 0) return;
+          // the flare lighting the cellar violet, a white-hot heart in the bulb
+          glowFast(ctx, BULB.x, BULB.y, 280, ARC.glow, 0.26 * env);
+          glowFast(ctx, BULB.x, BULB.y, 46, '#ffffff', 0.22 * env);
+          const rr = lcg(7 + Math.floor(uu * 26));
+          const [ax, ay] = inAt(NEAR);
+          const [bx, by] = outAt(NEAR);
+          const [cx, cy] = inAt(FAR);
+          ctx.save();
+          ctx.globalAlpha = env;
+          // the feet lit where it lands
+          glowFast(ctx, ax, ay, 44, ARC.glow, 0.32);
+          glowFast(ctx, cx, cy, 36, ARC.glow, 0.3);
+          bolt(ctx, rr, BULB.x + BULB.r * 0.55, BULB.y + BULB.r * 0.62, ax, ay, { w: 6, forks: 3, col: ARC, amp: 22, live: true });
+          bolt(ctx, rr, bx, by, cx, cy, { w: 4.8, forks: 2, col: ARC, amp: 16, live: true });
+          sparks(ctx, rr, ax, ay, 8, 26, ARC.body, 1.4);
+          sparks(ctx, rr, cx, cy, 6, 20, ARC.body, 1.2);
+          ctx.restore();
         },
       };
     },
