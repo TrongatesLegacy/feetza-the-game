@@ -18,7 +18,7 @@ import { crand } from '../../systems/cosmeticRandom';
 import type { Box } from './kit';
 import { glowFast } from './kit';
 import { twinkle } from './treasure';
-import { makeCanvas, rgba } from '../util';
+import { type Ctx, makeCanvas, rgba } from '../util';
 import { type FireSheetOpts, fireSheet } from './fx';
 
 type C2 = CanvasRenderingContext2D;
@@ -376,5 +376,37 @@ export function fireLive(o: FireLiveOpts): LiveFx {
       ctx.drawImage(c, bx, by, bw, bh);
       ctx.restore();
     },
+  };
+}
+
+/** A card's fire (fx.ts fireJet, fireRow) laid over a lit scene: drawn on a clear canvas of its own over `box` (scene
+ *  units), at `res` of the scale it's drawn at (soft, cheap), then laid over as it is and again in light at `glow`
+ *  strength. fireJet adds its billows in light, which straight over a bright scene (lit snow, a lit hob) washes out to
+ *  white; on its own canvas it keeps its reds and its shape, and the light pass makes it burn. Use the same one in the
+ *  still's sprite and the live draw, so the two match. Each call of the returned function draws one pass (a card's far
+ *  fires, then what stands in front of them, then its near fires). */
+export function fireOver(box: Box, o: { res?: number; glow?: number } = {}): (ctx: Ctx, draw: (g: Ctx) => void) => void {
+  const res = o.res ?? 0.6;
+  const glow = o.glow ?? 0.55;
+  let cv: [HTMLCanvasElement, Ctx] | null = null;
+  return (ctx, draw) => {
+    const k = Math.abs(ctx.getTransform().a) || 1;
+    const w = Math.max(8, Math.round(box.w * k * res));
+    const h = Math.max(8, Math.round(box.h * k * res));
+    if (!cv || cv[0].width !== w || cv[0].height !== h) cv = makeCanvas(w, h);
+    const [c, g] = cv;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.setTransform(w / box.w, 0, 0, h / box.h, (-box.x * w) / box.w, (-box.y * h) / box.h);
+    draw(g);
+    ctx.save();
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(c, box.x, box.y, box.w, box.h);
+    if (glow > 0) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha *= glow;
+      ctx.drawImage(c, box.x, box.y, box.w, box.h);
+    }
+    ctx.restore();
   };
 }

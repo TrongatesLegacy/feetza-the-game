@@ -1,26 +1,31 @@
-// Grease Fire's card (Rare: a still and one idle beat; the re-pitch gate's GF7, the skillet flare, Rare re-pitch run 4,
-// 2026-12-22). "On a stomp: burn it and nearby feet", told without a foot by what a stomp does: on a gas hob in a dark
-// kitchen at night, a pepperoni slice has been stamped flat into a deep steel sauté pan of hot oil. It lies pressed
-// wide and cracked, its tip split, its cheese squeezed out round it in a pale ring, and the oil it threw up stands round
-// it as a crown beaded at its rim. The crown has caught: one sheet of flame rises off it. Oil slopped over the pan's
-// lip runs down its side and across the hob to the next pan, and a tongue of fire runs along it; the next pan has
+// Grease Fire's card (Rare; the re-pitch gate's GF7, the skillet flare, Rare re-pitch run 4, 2026-12-22; its fire to
+// Tron's note in Rare fix run E). "On a stomp: burn it and nearby feet", told without a foot by what a stomp does: on
+// a gas hob in a dark kitchen at night, a pepperoni slice has been stamped flat into a deep steel sauté pan of hot oil.
+// It lies pressed wide and cracked, its tip split, its cheese squeezed out round it in a pale ring, and the oil it threw
+// up stands round it as a crown beaded at its rim. The crown has caught: a sheet of flame rises off it. Oil slopped
+// over the pan's lip runs down its side and across the hob to the next pan, and fire runs along it; the next pan has
 // caught too. No foot.
 //
 // Lit by one key: the flame. It gives the pan's steel lip a hot spot and a crisp terminator, lights the slice and the
 // oil from above, throws the hob's cast-iron bars' shadows hard across the enamel and reflects in it. The night's
-// cool fill is all the shade gets; the next pan's smaller flame is the only second light.
+// cool fill is all the shade gets; the next pan's smaller fire is the only second light.
 //
 // Far to near: the tiled wall, the hob, its grates, the pans, the oil, the slice and the spill, traced pixel by pixel
-// with march.ts and inked; the flames per pixel (a sheet with a hot core, inked at its edge), in sprites. The beat
-// (top): the crown flares, the fire runs along the spill, the next pan goes up, then they settle.
+// with march.ts and inked. Over them the fire: fx.ts's fireJet and fireRow (the same fire as Fireball's, Apocalypse's
+// burning city, Wildfire's matches), laid over with cardLive's fireOver; live it burns all through the loop, the still
+// holds one moment of it. The loop (6 s, top): the fire never stops; once a loop the crown dips and flares, a front runs
+// along the spill, the next pan whumps up to about three times its fire, oil spits and sparks fly, then it settles.
 
 import { type CardSceneSpec } from '../../art/scene/card';
+import { cardCache } from '../../art/scene/cardCache';
+import { fireOver, loopRate } from '../../art/scene/cardLive';
+import { billows, fireJet, fireRow } from '../../art/scene/fx';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowFast } from '../../art/scene/kit';
 import { type Sample, type V3, camera, dot, march, norm, normalAt, reflect, traceSolid } from '../../art/scene/march';
-import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, sat, smooth, vnoise } from '../../art/scene/pixels';
-import { RARE_BUDGET, bump, rareLive, rise } from '../../art/scene/rare';
-import { type Ctx, makeCanvas, rgba } from '../../art/util';
+import { type RGB, add3, fbm, hash, hex, lerp3, mul3, sat, smooth, vnoise } from '../../art/scene/pixels';
+import { RARE_BUDGET, bump, rise } from '../../art/scene/rare';
+import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
 const W = 560;
@@ -872,59 +877,37 @@ function inkW(a: number, b: number): number {
   return 1.2;
 }
 
-// ——— the flames, per pixel ———
+// ——— the fire ———
+// The fire is fx.ts's (fireJet and fireRow: billows of flame rolling up and cooling from white to deep red, periodic in
+// their phase), the same fire as Fireball's, Apocalypse's burning city and Wildfire's matches: live it burns all
+// through the loop, the still holds it at one moment.
 
-/** One tongue of a flame: its foot (card units), its half width there, its height, how far its tip leans (card units)
- *  and sways, a seed. A flame is a few tongues overlapping into one sheet. */
-interface Tongue {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  lean: number;
-  sway: number;
-  seed: number;
-}
+const C = cardCache('greasefire');
+/** The fire's billows: the card's own (counted in its budget, let go with its caches), small (a texel a unit). */
+const BILLOWS = { cache: C.map<string, HTMLCanvasElement[]>(), size: 48 };
+/** The sheet's fire (white-hot in its heart), the spill's and the next pan's (no white heart: smaller fires). */
+const FIRE = ['#fffbe8', '#ffe08a', '#ffb040', '#ff7a1c', '#e0401a', '#a01e10'];
+const LOW_FIRE = FIRE.slice(1);
+
 const BACK = CAM.proj([CR_X, CR_Y + CR_R * 0.55, OZ + 0.32]);
 const FRONT = CAM.proj([CR_X, CR_Y - CR_R * 0.2, OZ + 0.05]);
-const tg = (x: number, y: number, w: number, h: number, lean: number, sway: number, seed: number): Tongue => ({ x, y, w, h, lean, sway, seed });
-/** The sheet off the crown: one big flame, its foot spread along the crown's back, a tall middle and lower shoulders. */
+/** The sheet off the crown: its foot along the crown's back, tallest in the middle; the tallest stays in the window. */
 const SX = BACK[0] + 2;
 const SY0 = BACK[1] + 8;
-/** The sheet's tallest point stays inside the window. */
 const HM = SY0 - 20;
-const SHEET: Tongue[] = [
-  tg(SX + 4, SY0, 74, HM, 14, 8, 1),
-  tg(SX - 46, SY0 + 2, 54, HM * 0.74, -14, 7, 2),
-  tg(SX + 52, SY0 + 2, 54, HM * 0.8, 22, 7, 3),
-  tg(SX - 98, SY0 + 8, 36, HM * 0.46, -18, 5, 4),
-  tg(SX + 100, SY0 + 8, 36, HM * 0.52, 20, 5, 5),
-  // licks broken off the top, rising free
-  tg(SX + 14, SY0 - HM * 0.93, 9, 20, 5, 2, 31),
-  tg(SX - 48, SY0 - HM * 0.72, 7, 16, -3, 2, 32),
-  tg(SX + 74, SY0 - HM * 0.76, 7, 15, 6, 2, 33),
-];
+const SHEET = { x0: SX - 122, x1: SX + 126, y: SY0 + 6, h: HM * 0.95 };
+/** The next pan's fire: on its oil. */
 const NBASE = CAM.proj([NC[0], NC[1], NOZ + 0.05]);
-/** The next pan going up (the beat's): its whole oil caught, three tall tongues. */
-const NBIG: Tongue[] = [
-  tg(NBASE[0], NBASE[1] + 5, 27, 96, 10, 5, 14),
-  tg(NBASE[0] - 21, NBASE[1] + 5, 18, 60, -6, 4, 15),
-  tg(NBASE[0] + 22, NBASE[1] + 5, 19, 72, 14, 4, 16),
-];
-const NFLAME: Tongue[] = [
-  tg(NBASE[0] - 10, NBASE[1] + 5, 15, 40, 6, 3, 11),
-  tg(NBASE[0] - 30, NBASE[1] + 4, 10, 24, -4, 2, 12),
-  tg(NBASE[0] + 14, NBASE[1] + 5, 12, 30, 8, 3, 13),
-];
-/** The tongue of fire along the spill: small flames stepping along it, leaning on towards the next pan. */
-const TONGUE: Tongue[] = (() => {
-  const out: Tongue[] = [];
+const NEXT = { x0: NBASE[0] - 32, x1: NBASE[0] + 30, y: NBASE[1] + 6, h: 42 };
+/** The fire along the spill: small flames stepping along it (card units: foot, height, place along it 0 … 1). */
+const RUN: { x: number; y: number; h: number; s: number; seed: number }[] = (() => {
+  const out: { x: number; y: number; h: number; s: number; seed: number }[] = [];
   const N = 8;
   for (let i = 0; i < N; i++) {
     const s = 0.08 + (i / (N - 1)) * 0.84;
     const [x, y] = spillAt(s * SPILL_LEN);
     const [sx, sy] = CAM.proj([x, y, HOB_Z]);
-    out.push(tg(sx, sy + 3, 13 + 4 * hash(i, 41), 18 + 20 * hash(i, 42) + 10 * (1 - s), 10, 4, 20 + i));
+    out.push({ x: sx, y: sy + 3, h: (16 + 16 * hash(i, 42) + 8 * (1 - s)) * 1.25, s, seed: 20 + i });
   }
   return out;
 })();
@@ -943,109 +926,60 @@ function spillAt(s: number): [number, number] {
   return SPILL[SPILL.length - 1];
 }
 
-/** The bands of a flame, outside in: each the tongue's shape shrunk towards its foot. */
-const BAND_C: [RGB, RGB][] = [
-  [hx('#c0300e'), hx('#e8521a')],
-  [hx('#f27a18'), hx('#ffa42a')],
-  [hx('#ffc23a'), hx('#ffe070')],
-  [hx('#fff2b0'), hx('#fffdf0')],
-];
-/** How far inside a tongue shrunk by `s` a point is (card units; < 0 outside), and its height up it (0 … 1). */
-function tongueIn(t: Tongue, x: number, y: number, s: number, nx: number): [number, number] {
-  const v = (t.y - y) / (t.h * s);
-  if (v > 1 || v < -0.2) return [-99, v];
-  const vv = Math.max(0, v);
-  const cx = t.x + (t.lean * vv * vv + t.sway * Math.sin(vv * 4.2 + t.seed) * vv) * s;
-  let wv = t.w * s * (1 - vv) ** 0.72 * (1 + 0.55 * vv);
-  // its foot rounded
-  if (v < 0) wv *= Math.sqrt(Math.max(0, 1 - (v / 0.2) ** 2));
-  return [wv - Math.abs(x + nx * (0.4 + vv) - cx), v];
+/** How the fire stands now: the sheet's height, the spill's flames' (each by its place along it), the next pan's. */
+interface FireNow {
+  sheet: number;
+  run: (s: number) => number;
+  next: number;
 }
-/** Flames per pixel: nested bands (a dark red edge, orange, yellow, a white-hot core), inked thin at the edge, licking
- *  noise flowing up through them, the foot fading into what it burns off. */
-function flamePx(list: Tongue[], footFade = 0.08, t = 0): (x: number, y: number, o: Float32Array) => void {
-  let x0 = 1e9;
-  let x1 = -1e9;
-  let y0 = 1e9;
-  let y1 = -1e9;
-  for (const f of list) {
-    x0 = Math.min(x0, f.x - f.w * 1.3 - Math.abs(f.lean) - f.sway);
-    x1 = Math.max(x1, f.x + f.w * 1.3 + Math.abs(f.lean) + f.sway);
-    y0 = Math.min(y0, f.y - f.h);
-    y1 = Math.max(y1, f.y + f.h * 0.2);
-  }
-  let base = -1e9;
-  let tall = 0;
-  for (const f of list) {
-    base = Math.max(base, f.y);
-    tall = Math.max(tall, f.h);
-  }
-  const wref = list[0].w;
-  const TH = [0, 0.15, 0.36, 0.6];
-  return (x, y, o) => {
-    if (x < x0 || x > x1 || y < y0 - 4 || y > y1 + 4) return;
-    const nx = (fbm(x * (1.6 / wref) + 7, y * (1.1 / wref) + t * 2, 3) - 0.5) * wref * 0.7;
-    // the union's depth inside (card units) and the height up the tongue that holds it
-    let D = -99;
-    let bv = 0;
-    for (const f of list) {
-      const [d, v] = tongueIn(f, x, y, 1, nx);
-      if (d > D) {
-        D = d;
-        bv = v;
-      }
-    }
-    if (D <= 0) {
-      // the ink line just outside its edge, and the heat's glow round it
-      if (D > -1.0) put(o, hx('#6a1606'), 0.8 * smooth(-1.0, -0.4, D) * smooth(-0.15, 0.02, bv));
-      else if (D > -14) put(o, [255, 120, 30], 0.32 * Math.exp((D + 1.0) / 4) * smooth(-0.1, 0.1, bv));
-      return;
-    }
-    // heat: how deep inside, against how wide the sheet is at this height; one hot core low in its middle
-    const hv = sat((base - y) / tall);
-    const heat = (D / (wref * (1.1 - 0.8 * hv))) * (1 - 0.3 * hv) + 0.04 * (fbm(x * 0.07, y * 0.03 + 5 + t, 2) - 0.5);
-    let band = 0;
-    for (let b = 1; b < TH.length; b++) if (heat > TH[b]) band = b;
-    const [lo, hi] = BAND_C[band];
-    let c = lerp3(hi, lo, smooth(0.0, 0.9, hv));
-    // streaks licking up inside each band
-    c = mul3(c, 0.92 + 0.16 * fbm(x * 0.08, y * 0.025 + 3 + t, 2));
-    // a soft step between the bands
-    if (band > 0) {
-      const e = smooth(TH[band], TH[band] + 0.05, heat);
-      const [plo, phi] = BAND_C[band - 1];
-      c = lerp3(lerp3(phi, plo, smooth(0, 0.9, hv)), c, 0.3 + 0.7 * e);
-    }
-    // the ink at the outer edge, inside
-    c = lerp3(c, hx('#6a1606'), 0.75 * smooth(0.6, 0, D));
-    put(o, c, smooth(-0.15, footFade, bv) * (band === 0 ? 0.95 : 1));
-  };
-}
-const boxOfT = (list: Tongue[], pad = 4): { x: number; y: number; w: number; h: number } => {
-  let x0 = 1e9;
-  let x1 = -1e9;
-  let y0 = 1e9;
-  let y1 = -1e9;
-  for (const f of list) {
-    x0 = Math.min(x0, f.x - f.w * 1.3 - Math.max(0, -f.lean) - f.sway);
-    x1 = Math.max(x1, f.x + f.w * 1.3 + Math.max(0, f.lean) + f.sway);
-    y0 = Math.min(y0, f.y - f.h);
-    y1 = Math.max(y1, f.y + f.h * 0.2);
-  }
-  return { x: Math.floor(x0 - pad), y: Math.floor(y0 - pad), w: Math.ceil(x1 - x0 + 2 * pad), h: Math.ceil(y1 - y0 + 2 * pad) };
-};
+const REST: FireNow = { sheet: 1, run: () => 1, next: 1 };
 
-/** Embers rising off the sheet. */
-function embers(ctx: Ctx, n: number, x0: number, y0: number, w: number, h: number, k: number, a: number, seed: number): void {
+/** The fire laid over the kitchen (cardLive's fireOver: on its own canvas, so it keeps its reds over the lit hob). */
+const over = fireOver({ x: 0, y: 0, w: W, h: H });
+
+/** All the fire at phase t (seconds; t = 0 is the still's): the spill's flames, the next pan's, the sheet. */
+function fire(ctx: Ctx, t: number, f: FireNow): void {
+  over(ctx, (g) => {
+    for (const [i, r] of RUN.entries()) {
+      const k = f.run(r.s);
+      // (leaning on towards the next pan, as the oil runs)
+      fireJet(g, r.x, r.y, -Math.PI / 2 + 0.22 + (hash(i, 43) - 0.5) * 0.2, r.h * k, 14 + 3 * k, 5, ((t / 1) + hash(i, 44)) % 1, { cols: LOW_FIRE, n: 8, a: 1, stretch: 1.6, seed: r.seed, billows: BILLOWS });
+    }
+    // the next pan: its flames on the oil, and as its whole oil goes up a body of fire rolling up out of it
+    if (f.next > 1.01) {
+      const up = (f.next - 1) / 2;
+      fireJet(g, NBASE[0], NEXT.y - 4, -Math.PI / 2 + 0.08, NEXT.h * f.next * 0.95, (NEXT.x1 - NEXT.x0) * 0.75, (NEXT.x1 - NEXT.x0) * 0.5, (t / 1.5) % 1, { cols: LOW_FIRE, n: 18, a: Math.min(1, up * 1.6), stretch: 1.2, rise: 0, seed: 17, billows: BILLOWS });
+    }
+    fireRow(g, NEXT.x0, NEXT.x1, NEXT.y, NEXT.h * f.next, (t / 1.5) % 1, { n: 4, a: 0.85, seed: 11, cols: LOW_FIRE, billows: BILLOWS });
+    // the sheet: broad flames side by side along the crown's back, overlapping into one sheet (tallest in the middle,
+    // leaning out at its shoulders), and its body rolling up the middle
+    const sh = SHEET.h * f.sheet;
+    const span = SHEET.x1 - SHEET.x0;
+    for (let i = 0; i < 7; i++) {
+      const v = (i + 0.5) / 7;
+      const c = v * 2 - 1;
+      const hh = sh * (0.48 + 0.52 * Math.cos(c * 1.25)) * (0.9 + 0.2 * hash(i, 51));
+      fireJet(g, SHEET.x0 + v * span, SHEET.y - 4 * (1 - c * c), -Math.PI / 2 + c * 0.32, hh, span * 0.25, span * 0.2, ((t / 1.2) + hash(i, 52)) % 1, { cols: LOW_FIRE, n: 14, a: 0.7, stretch: 1.1, seed: 3 + i, billows: BILLOWS });
+    }
+    fireJet(g, SX, SHEET.y - 16, -Math.PI / 2 + 0.05, sh * 0.95, span * 0.36, span * 0.26, (t / 1.2) % 1, { cols: LOW_FIRE, n: 22, a: 0.6, stretch: 1.2, seed: 5, billows: BILLOWS });
+  });
+}
+
+/** Embers rising off the sheet: each climbs, drifts and fades on its own clock (period P, seamless: each comes in and
+ *  goes out at nothing). */
+function embers(ctx: Ctx, t: number, n: number, x0: number, y0: number, w: number, h: number, P: number, a: number, seed: number): void {
   for (let i = 0; i < n; i++) {
     const r1 = hash(i + seed, 3);
     const r2 = hash(i + seed, 7);
     const r3 = hash(i + seed, 11);
-    const x = x0 + (r1 - 0.5) * w + Math.sin(r2 * 9 + k * 3) * 8;
-    const y = y0 - r2 * h - k * 20;
+    const q = (t / P + r2) % 1;
+    const x = x0 + (r1 - 0.5) * w + Math.sin(q * 6 + r2 * 9) * 8;
+    const y = y0 - q * h;
     const s = 1 + r3 * 1.6;
-    glowFast(ctx, x, y, s * 3.2, '#ff8a20', 0.5 * a);
-    ctx.fillStyle = rgba(r3 > 0.5 ? '#fff0b0' : '#ffb040', a);
+    const al = a * Math.min(1, q / 0.15) * Math.min(1, (1 - q) / 0.3);
+    if (al <= 0.01) continue;
+    glowFast(ctx, x, y, s * 3.2, '#ff8a20', 0.5 * al);
+    ctx.fillStyle = rgba(r3 > 0.5 ? '#fff0b0' : '#ffb040', al);
     ctx.beginPath();
     ctx.arc(x, y, s * 0.8, 0, Math.PI * 2);
     ctx.fill();
@@ -1055,10 +989,6 @@ function embers(ctx: Ctx, n: number, x0: number, y0: number, w: number, h: numbe
 // ——— the layers ———
 
 const L = keyLight({ x: SX, y: SY0 - 80, col: '#ff9a30', reach: 380, dark: '#0c0810', fill: '#2a3258', hot: '#fff8e0' });
-
-const SHEET_BOX = boxOfT(SHEET);
-const NF_BOX = boxOfT(NFLAME, 10);
-const TONGUE_BOX = boxOfT(TONGUE);
 
 function glowsUnder(ctx: Ctx): void {
   // the fire's light in the air round it, and pooled on the wall behind
@@ -1084,23 +1014,16 @@ export const GREASEFIRE_CARD: CardSceneSpec = {
         glowsUnder(ctx);
       },
     },
-    { id: 'tongue', motion: 'sprite', box: TONGUE_BOX, draw: (ctx) => pixels(ctx, TONGUE_BOX, flamePx(TONGUE, 0.18), 2) },
     {
-      id: 'next',
+      // the fire as the still holds it (only the still shows it; live, the top drawing burns it)
+      id: 'fire',
       motion: 'sprite',
-      box: NF_BOX,
+      stillOnly: true,
+      box: { x: 0, y: 0, w: W, h: H },
       draw: (ctx) => {
-        pixels(ctx, NF_BOX, flamePx(NFLAME, 0.12), 2);
-        embers(ctx, 6, NBASE[0], NBASE[1] - 40, 50, 60, 0, 0.8, 40);
-      },
-    },
-    {
-      id: 'sheet',
-      motion: 'sprite',
-      box: SHEET_BOX,
-      draw: (ctx) => {
-        pixels(ctx, SHEET_BOX, flamePx(SHEET, 0.1), 2);
-        embers(ctx, 16, SX, SY0 - 120, 220, 110, 0, 0.9, 1);
+        fire(ctx, 0, REST);
+        embers(ctx, 0, 16, SX, SY0 - 40, 220, 190, 3, 0.9, 1);
+        embers(ctx, 0, 6, NBASE[0], NBASE[1] - 20, 50, 90, 2, 0.8, 40);
       },
     },
     { id: 'fx', motion: 'top', draw() {} },
@@ -1109,128 +1032,100 @@ export const GREASEFIRE_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.36, 0.5),
 };
 
-/** A small flame for the beat's run along the spill (painted once). */
-let RUN: HTMLCanvasElement | OffscreenCanvas | null = null;
-function runFlame(): HTMLCanvasElement | OffscreenCanvas {
-  if (RUN) return RUN;
-  const f = [tg(24, 58, 13, 50, 5, 3, 33)];
-  const [cv, cx] = makeCanvas(48, 62);
-  pixels(cx, { x: 0, y: 0, w: 48, h: 62 }, flamePx(f, 0.15), 2);
-  RUN = cv;
-  return cv;
-}
+// ——— the loop ———
 
-/** The next pan's big flame (the beat's), painted once. */
-const NB_BOX = boxOfT(NBIG, 8);
-let BIG: HTMLCanvasElement | OffscreenCanvas | null = null;
-function bigFlame(): HTMLCanvasElement | OffscreenCanvas {
-  if (BIG) return BIG;
-  const [cv, cx] = makeCanvas(NB_BOX.w, NB_BOX.h);
-  cx.translate(-NB_BOX.x, -NB_BOX.y);
-  pixels(cx, NB_BOX, flamePx(NBIG, 0.12), 2);
-  BIG = cv;
-  return cv;
-}
+/** The loop (s): the fire burns all through it; once a loop the beat (from AT, DUR long): the sheet dips and flares,
+ *  a front runs along the spill, the next pan whumps up to about three times its fire, spat oil and sparks, and it
+ *  settles. */
+const LOOP = 6;
+const AT = 2;
+const DUR = 2.4;
 
-registerCardScene(
-  GREASEFIRE_CARD,
-  rareLive({
-    loop: 5.5,
-    at: 2.0,
-    dur: 2.4,
-    sprites: { sheet: 1, next: 1, tongue: 1 },
-    setup(k) {
-      const sh = k.sprite('sheet');
-      const nx = k.sprite('next');
-      const tg = k.sprite('tongue');
-      sh.pivot = [SX, SY0];
-      nx.pivot = [NBASE[0], NBASE[1]];
-      tg.pivot = [TONGUE_BOX.x + TONGUE_BOX.w / 2, TONGUE_BOX.y + TONGUE_BOX.h];
-      return {
-        prepare: function* () {
-          runFlame();
-          yield;
-          bigFlame();
-          yield;
-        },
-        beat(u) {
-          // the crown gathers (a dip), then flares: the sheet surges up and settles
-          const dip = bump(sat(u / 0.1), 0.6);
-          const a = bump(sat((u - 0.06) / 0.94), 0.12) * 0.9 + 0.15 * bump(sat((u - 0.25) / 0.5), 0.3);
-          sh.scaleY = 1 - 0.07 * dip + 0.13 * a;
-          sh.scaleX = 1 + 0.02 * dip + 0.06 * a;
-          // the fire runs along the spill: the tongue stands up as it passes
-          const r = bump(sat((u - 0.15) / 0.55), 0.5);
-          tg.scaleY = 1 + 0.45 * r;
-          // the next pan's little flames swell as it goes up
-          const n = bump(sat((u - 0.42) / 0.58), 0.2);
-          nx.scaleY = 1 + 0.6 * n;
-          nx.scaleX = 1 + 0.25 * n;
-        },
-        draw(ctx, u) {
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          // the flare's light
-          const a = bump(sat((u - 0.06) / 0.94), 0.12);
-          glowFast(ctx, SX, SY0 - 100, 200 + 60 * a, '#ff7a20', 0.4 * a);
-          glowFast(ctx, FRONT[0], FRONT[1] - 10, 110, '#ffd080', 0.32 * a);
-          // the run's head along the spill: a hot bright head and its glow
-          const s = sat((u - 0.15) / 0.4);
-          const on = rise(s, 0.12) * rise(1 - s, 0.12) * (u < 0.56 ? 1 : 0);
-          if (on > 0.01) {
-            const [wx, wy] = spillAt((0.05 + 0.9 * s) * SPILL_LEN);
-            const [x, y] = CAM.proj([wx, wy, HOB_Z]);
-            glowFast(ctx, x, y - 14, 70, '#ff8a20', 0.6 * on);
-            glowFast(ctx, x, y - 10, 26, '#fff0b0', 0.6 * on);
-          }
-          // the next pan's whump
-          const n = bump(sat((u - 0.42) / 0.58), 0.2);
-          glowFast(ctx, NBASE[0], NBASE[1] - 50, 130, '#ff7a20', 0.5 * n);
-          ctx.restore();
-          if (on > 0.01) {
-            const [wx, wy] = spillAt((0.05 + 0.9 * s) * SPILL_LEN);
-            const [x, y] = CAM.proj([wx, wy, HOB_Z]);
-            ctx.globalAlpha = on;
-            ctx.drawImage(runFlame() as CanvasImageSource, x - 24, y - 62 + 6, 48, 62);
-            ctx.globalAlpha = 1;
-          }
-          if (n > 0.01) {
-            // the next pan's whole oil goes up: its big flame grows out of the little ones
-            const big = bigFlame();
-            const g = 0.55 + 0.45 * n;
-            ctx.globalAlpha = Math.min(1, n * 1.6);
-            ctx.drawImage(big as CanvasImageSource, NBASE[0] + (NB_BOX.x - NBASE[0]) * g, NBASE[1] + (NB_BOX.y - NBASE[1]) * g, NB_BOX.w * g, NB_BOX.h * g);
-            ctx.globalAlpha = 1;
-          }
-          // oil spat up off the crown as it flares
-          const sp = sat((u - 0.06) / 0.5);
-          if (sp > 0 && sp < 1) {
-            const al = rise(sp, 0.1) * (1 - sp);
-            for (let i = 0; i < 12; i++) {
-              const ang = -Math.PI * (0.1 + 0.8 * hash(i, 81));
-              const v = 90 + 90 * hash(i, 82);
-              const x = FRONT[0] + Math.cos(ang) * v * sp * 1.4;
-              const y = FRONT[1] - 6 + Math.sin(ang) * v * sp + 260 * sp * sp;
-              const r = 1.6 + 2 * hash(i, 83);
-              ctx.fillStyle = rgba(INK, al);
-              ctx.beginPath();
-              ctx.arc(x, y, r + 0.9, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = rgba('#ffc040', al);
-              ctx.beginPath();
-              ctx.arc(x, y, r, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = rgba('#fffbe0', al);
-              ctx.beginPath();
-              ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.35, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-          // sparks thrown up by the flare
-          const e = sat((u - 0.05) / 0.7);
-          if (e > 0 && e < 1) embers(ctx, 12, SX, SY0 - 140, 200, 30, e * 4, rise(e, 0.15) * (1 - e), 90);
-        },
-      };
+registerCardScene(GREASEFIRE_CARD, () => {
+  const w = (rate: number) => loopRate(LOOP, rate);
+  let u = -1;
+  const now: FireNow = { ...REST };
+  return {
+    loop: LOOP,
+    *prepare() {
+      for (const col of FIRE) {
+        billows(col, false, BILLOWS);
+        yield;
+      }
     },
-  }),
-);
+    update(_dt, t) {
+      const v = (((t - AT) % LOOP) + LOOP) % LOOP;
+      u = v < DUR ? v / DUR : -1;
+      if (u < 0) {
+        Object.assign(now, REST);
+        return;
+      }
+      // the crown gathers (a dip), then flares: the sheet surges up and settles
+      const dip = bump(sat(u / 0.1), 0.6);
+      const a = bump(sat((u - 0.06) / 0.94), 0.12) * 0.9 + 0.15 * bump(sat((u - 0.25) / 0.5), 0.3);
+      now.sheet = 1 - 0.1 * dip + 0.45 * a;
+      // the fire runs along the spill: each flame stands up as the front passes it
+      const head = sat((u - 0.15) / 0.4);
+      const on = rise(head, 0.12) * rise(1 - head, 0.12) * (u < 0.56 ? 1 : 0);
+      const r = bump(sat((u - 0.15) / 0.55), 0.5);
+      now.run = (s) => 1 + 0.35 * r + 1.6 * on * Math.exp(-(((s - (0.05 + 0.9 * head)) / 0.16) ** 2));
+      // the next pan's whole oil goes up: about three times its fire, then back down
+      now.next = 1 + 2 * bump(sat((u - 0.42) / 0.58), 0.2);
+    },
+    draw(ctx, t) {
+      // the fire's light breathing on the wall and the hob (and the flare's, the run's head's, the whump's)
+      const fl = Math.sin(t * w(6.1)) * 0.5 + Math.sin(t * w(9.7) + 1) * 0.3;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      glowFast(ctx, SX, SY0 - 100, 220, '#ff7a20', 0.06 + 0.04 * fl);
+      glowFast(ctx, NBASE[0], NBASE[1] - 30, 90, '#ff7a20', 0.05 - 0.03 * fl);
+      if (u >= 0) {
+        const a = bump(sat((u - 0.06) / 0.94), 0.12);
+        glowFast(ctx, SX, SY0 - 100, 200 + 60 * a, '#ff7a20', 0.55 * a);
+        glowFast(ctx, FRONT[0], FRONT[1] - 10, 110, '#ffd080', 0.32 * a);
+        const s = sat((u - 0.15) / 0.4);
+        const on = rise(s, 0.12) * rise(1 - s, 0.12) * (u < 0.56 ? 1 : 0);
+        if (on > 0.01) {
+          const [wx, wy] = spillAt((0.05 + 0.9 * s) * SPILL_LEN);
+          const [x, y] = CAM.proj([wx, wy, HOB_Z]);
+          glowFast(ctx, x, y - 14, 70, '#ff8a20', 0.6 * on);
+          glowFast(ctx, x, y - 10, 26, '#fff0b0', 0.6 * on);
+        }
+        const n = bump(sat((u - 0.42) / 0.58), 0.2);
+        glowFast(ctx, NBASE[0], NBASE[1] - 50, 130, '#ff7a20', 0.5 * n);
+      }
+      ctx.restore();
+      fire(ctx, t, now);
+      embers(ctx, t, 16, SX, SY0 - 40, 220, 190, 3, 0.9, 1);
+      embers(ctx, t, 6, NBASE[0], NBASE[1] - 20, 50, 90, 2, 0.8, 40);
+      if (u < 0) return;
+      // oil spat up off the crown as it flares
+      const sp = sat((u - 0.06) / 0.5);
+      if (sp > 0 && sp < 1) {
+        const al = rise(sp, 0.1) * (1 - sp);
+        for (let i = 0; i < 12; i++) {
+          const ang = -Math.PI * (0.1 + 0.8 * hash(i, 81));
+          const v = 90 + 90 * hash(i, 82);
+          const x = FRONT[0] + Math.cos(ang) * v * sp * 1.4;
+          const y = FRONT[1] - 6 + Math.sin(ang) * v * sp + 260 * sp * sp;
+          const r = 2.2 + 2.2 * hash(i, 83);
+          ctx.fillStyle = rgba(INK, al);
+          ctx.beginPath();
+          ctx.arc(x, y, r + 0.9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = rgba('#ffc040', al);
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = rgba('#fffbe0', al);
+          ctx.beginPath();
+          ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // sparks thrown up by the flare
+      const e = sat((u - 0.05) / 0.7);
+      if (e > 0 && e < 1) embers(ctx, e * 2.1, 12, SX, SY0 - 140, 200, 60, 1, rise(e, 0.15) * (1 - e), 90);
+    },
+  };
+});

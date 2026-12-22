@@ -1064,9 +1064,10 @@ export function fireJet(ctx: Ctx, x: number, y: number, ang: number, len: number
 /**
  * Fire burning on something (a roof, a pizza, a ledge): a row of flames rising from x0 to x1 along y, about h tall,
  * each a short column of fireJet's billows going up, cooling to red at their tips; periodic in `ph` as fireJet is (a
- * live layer draws it at ph = t / period). Soft, rolling flames, not cut-out tongues.
+ * live layer draws it at ph = t / period). Soft, rolling flames, not cut-out tongues. `billows`: a card's own cache and
+ * size, as fireJet's.
  */
-export function fireRow(ctx: Ctx, x0: number, x1: number, y: number, h: number, ph: number, o: { n?: number; a?: number; seed?: number; cols?: string[] } = {}): void {
+export function fireRow(ctx: Ctx, x0: number, x1: number, y: number, h: number, ph: number, o: { n?: number; a?: number; seed?: number; cols?: string[]; billows?: BillowOpts } = {}): void {
   const n = o.n ?? Math.max(2, Math.round((x1 - x0) / (h * 0.45)));
   for (let i = 0; i < n; i++) {
     const s = Math.sin(i * 91.7 + (o.seed ?? 1) * 13.1) * 0.5 + 0.5;
@@ -1074,6 +1075,6 @@ export function fireRow(ctx: Ctx, x0: number, x1: number, y: number, h: number, 
     // (tallest in the middle of the row, each its own height and lean)
     const hh = h * (0.45 + 0.55 * Math.sin(u * Math.PI)) * (0.6 + s * 0.8);
     const wd = ((x1 - x0) / n) * 2.1;
-    fireJet(ctx, x0 + u * (x1 - x0), y, -Math.PI / 2 + (s - 0.5) * 0.3, hh, wd * 0.75, wd * 0.3, (ph + s) % 1, { cols: o.cols, n: 8, a: o.a ?? 0.8, stretch: 1.6, seed: (o.seed ?? 1) * 7 + i });
+    fireJet(ctx, x0 + u * (x1 - x0), y, -Math.PI / 2 + (s - 0.5) * 0.3, hh, wd * 0.75, wd * 0.3, (ph + s) % 1, { cols: o.cols, n: 8, a: o.a ?? 0.8, stretch: 1.6, seed: (o.seed ?? 1) * 7 + i, billows: o.billows });
   }
 }
