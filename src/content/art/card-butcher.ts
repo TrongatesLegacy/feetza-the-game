@@ -5,7 +5,7 @@
 // clean in two, the halves flung away either side tumbling, chips flying, sawdust; the axe bites into the block and
 // quivers, then is pulled away; the blow jolts the arena, the banners along the wall kicking on their rods. A new log
 // drops onto the block with a thud.
-// And in the lower left, the tip jar: empty, a moth fluttering out of it and back in.
+// And in the lower left, the tip jar: a few coins and one note in its bottom, a moth fluttering out of it and back in.
 //
 // Far to near: the arena (sky, pines, floodlights, stands, wall, the chip floor, the block, a stack of logs, the jar):
 // painted once. No foot: the axe and the log are the story. Live: the banners, the log and its halves, the axe, the chips and sawdust, the moth.
@@ -39,20 +39,23 @@ const BLOCK = { x: 290, top: 228, rx: 92, ry: 20, foot: 266 };
 /** The log on the block: half-width, height, its top's half-depth. */
 const LOG = { rx: 56, h: 100, ry: 14 };
 const LOG_TOP = BLOCK.top - LOG.h;
-/** The axe: where its handle meets its head (the eye) as it bites, its hands (the pivot, off the top), the handle's
- *  lean (from the vertical), the head's reach to its edge. */
-const EYE = { x: 241, y: 101 };
-const PIVOT = { x: 395, y: -120 };
-const LEAN = 0.61;
+/** The axe: where its handle meets its head (the eye) as it bites, its hands (the pivot, off the right), the head's
+ *  turn as it bites (the handle running out to the right, rising a touch to the hands; the edge, along the handle,
+ *  near level across the log's top: it comes down square into the end grain), the head's reach to its edge. */
+const ROT = Math.PI / 2 - 0.08;
+const EYE = { x: 291, y: 76 };
+const PIVOT = { x: EYE.x + Math.cos(0.08) * 340, y: EYE.y - Math.sin(0.08) * 340 };
 const REACH = 62;
 
-/** The beats: the axe raised and hanging till SWING, the blow lands at HIT; the new log lands at DROP; the axe
- *  comes back down into view from LOWER. */
+/** The beats: the axe raised and hanging till SWING, the blow lands square on the log's top at HIT and bites; the
+ *  log splits under it at SPLIT and the axe drops through into the block; the new log lands at DROP; the axe comes
+ *  back down into view from LOWER. */
 const SWING = 0.72;
 const HIT = 0.84;
+const SPLIT = HIT + 0.1;
 const DROP = 3.15;
 const LOWER = 5.05;
-const STILL_T = HIT + 0.13;
+const STILL_T = HIT + 0.05;
 
 // ——— the arena ———
 
@@ -341,6 +344,13 @@ function floor(ctx: Ctx, r: R): void {
 /** A log lying, seen end-on-ish: its bark body and its pale ringed end. */
 function lyingLog(ctx: Ctx, x: number, y: number, len: number, r: number): void {
   solid(ctx, (p) => p.rect(x, y - r, len, r * 2), { x, y: y - r, w: len, h: r * 2 }, 'wood', '#5a3a20', { line: 1.2, ink: INK });
+  // its round: the sun along its top, shade underneath
+  const rg = ctx.createLinearGradient(0, y - r, 0, y + r);
+  rg.addColorStop(0, rgba('#ffd8a0', 0.28));
+  rg.addColorStop(0.35, rgba('#ffd8a0', 0));
+  rg.addColorStop(1, rgba('#140804', 0.45));
+  ctx.fillStyle = rg;
+  ctx.fillRect(x, y - r + 0.6, len, r * 2 - 1.2);
   ctx.strokeStyle = rgba('#2a160a', 0.5);
   ctx.lineWidth = 1;
   for (let q = 0; q < 4; q++) {
@@ -435,77 +445,187 @@ function block(ctx: Ctx): void {
   }
 }
 
-/** The tip jar on its upturned crate in the lower left: clear glass, a paper label, a cork lid propped beside it,
- *  empty but for a lone button in the bottom. */
-const JAR = { x: 116, y: 262, w: 54, h: 62 };
+/** The tip jar on its upturned crate in the lower left: a squat glass jar, thick-walled and a little green at its
+ *  edges, a rolled rim, a paper TIPS label stuck on its front; in its bottom only a few coins and one folded note (the
+ *  Butcher's thin tips), its shadow on the crate's top. */
+const JAR = { x: 116, y: 258, w: 52, h: 56 };
 function jar(ctx: Ctx): void {
   const { x, y, w: jw, h: jh } = JAR;
-  // the crate
-  solid(ctx, (p) => p.rect(x - 40, y, 80, 30), { x: x - 40, y, w: 80, h: 30 }, 'wood', '#a87444', { line: 1.2, ink: INK });
+  const hw = jw / 2;
+  // the crate: its sunlit top, its front and its shaded right side, its shadow on the chips
+  const ct = y - 2;
+  const cb = y + 30;
+  ctx.fillStyle = rgba('#2a1406', 0.4);
+  ctx.beginPath();
+  ctx.moveTo(x + 40, cb);
+  ctx.lineTo(x + 70, cb + 2);
+  ctx.lineTo(x + 62, ct + 2);
+  ctx.lineTo(x + 46, ct - 10);
+  ctx.closePath();
+  ctx.fill();
+  solid(ctx, (p) => {
+    p.moveTo(x + 40, ct);
+    p.lineTo(x + 46, ct - 10);
+    p.lineTo(x + 46, cb - 8);
+    p.lineTo(x + 40, cb);
+    p.closePath();
+  }, { x: x + 40, y: ct - 10, w: 6, h: cb - ct + 10 }, 'wood', '#6a4424', { line: 1, ink: INK });
+  solid(ctx, (p) => p.rect(x - 40, ct, 80, cb - ct), { x: x - 40, y: ct, w: 80, h: cb - ct }, 'wood', '#a87444', { line: 1.2, ink: INK });
   ctx.strokeStyle = rgba('#4a2a10', 0.6);
   ctx.lineWidth = 1;
-  for (const yy of [y + 10, y + 20]) {
+  for (const yy of [ct + 10, ct + 20]) {
     ctx.beginPath();
     ctx.moveTo(x - 40, yy);
     ctx.lineTo(x + 40, yy);
     ctx.stroke();
   }
-  // its shadow
-  ctx.fillStyle = rgba('#2a1406', 0.35);
+  solid(ctx, (p) => {
+    p.moveTo(x - 40, ct);
+    p.lineTo(x - 34, ct - 10);
+    p.lineTo(x + 46, ct - 10);
+    p.lineTo(x + 40, ct);
+    p.closePath();
+  }, { x: x - 40, y: ct - 10, w: 86, h: 10 }, 'wood', '#d8a870', { line: 1, ink: INK });
+  // the jar's shadow across the crate's top, away from the sun
+  const base = ct - 5;
+  ctx.save();
   ctx.beginPath();
-  ctx.ellipse(x + 10, y + 1, jw * 0.6, 5, 0, 0, TAU);
+  ctx.moveTo(x - 40, ct);
+  ctx.lineTo(x - 34, ct - 10);
+  ctx.lineTo(x + 46, ct - 10);
+  ctx.lineTo(x + 40, ct);
+  ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle = rgba('#3a1e0a', 0.45);
+  ctx.beginPath();
+  ctx.ellipse(x + 14, base + 1, hw + 6, 4.5, 0, 0, TAU);
   ctx.fill();
-  // the glass: the back wall through it, the body, the rim
+  ctx.restore();
+  // the jar's shape: straight sides, a rounded heel, a shoulder in to the neck, the rim
+  const top = base - jh;
+  const nw = hw - 5;
   const body = (p: Ctx | Path2D) => {
-    p.moveTo(x - jw / 2, y - jh + 8);
-    p.quadraticCurveTo(x - jw / 2 - 2, y - 2, x - jw / 2 + 6, y);
-    p.lineTo(x + jw / 2 - 6, y);
-    p.quadraticCurveTo(x + jw / 2 + 2, y - 2, x + jw / 2, y - jh + 8);
+    p.moveTo(x - nw, top + 4);
+    p.lineTo(x - nw, top + 8);
+    p.quadraticCurveTo(x - hw, top + 10, x - hw, top + 16);
+    p.lineTo(x - hw, base - 6);
+    p.quadraticCurveTo(x - hw, base, x - hw + 6, base + 2);
+    p.quadraticCurveTo(x, base + 5, x + hw - 6, base + 2);
+    p.quadraticCurveTo(x + hw, base, x + hw, base - 6);
+    p.lineTo(x + hw, top + 16);
+    p.quadraticCurveTo(x + hw, top + 10, x + nw, top + 8);
+    p.lineTo(x + nw, top + 4);
     p.closePath();
   };
-  ctx.fillStyle = rgba('#d8ecf0', 0.22);
+  const bp = new Path2D();
+  body(bp);
+  // the glass: faintly green, thicker (and so greener) at its sides, clearer through its middle
+  const gg = ctx.createLinearGradient(x - hw, 0, x + hw, 0);
+  gg.addColorStop(0, rgba('#9cc8bc', 0.75));
+  gg.addColorStop(0.14, rgba('#c8e4dc', 0.42));
+  gg.addColorStop(0.5, rgba('#e4f2ee', 0.3));
+  gg.addColorStop(0.86, rgba('#b4d4cc', 0.42));
+  gg.addColorStop(1, rgba('#7aa89c', 0.8));
+  ctx.fillStyle = gg;
+  ctx.fill(bp);
+  // the inside of the far rim, seen down through the mouth
+  ctx.fillStyle = rgba('#5a7a72', 0.35);
   ctx.beginPath();
-  body(ctx);
+  ctx.ellipse(x, top + 4, nw - 1, 3, 0, Math.PI, 0);
   ctx.fill();
-  // the lone button on the bottom
-  ctx.fillStyle = '#6a4a2a';
+  // what's in it: the thick glass floor, a few coins lying, one on its edge, a folded note leaning on the wall
+  ctx.save();
+  ctx.clip(bp);
+  ctx.fillStyle = rgba('#a8d0c4', 0.6);
   ctx.beginPath();
-  ctx.ellipse(x + 6, y - 3, 4, 1.6, 0, 0, TAU);
+  ctx.ellipse(x, base - 3, hw - 2, 5, 0, 0, TAU);
   ctx.fill();
-  // the label
-  ctx.fillStyle = '#f4ecd8';
-  ctx.fillRect(x - jw / 2 + 4, y - jh * 0.6, jw - 8, 15);
-  ctx.strokeStyle = rgba('#5a4a30', 0.6);
+  const note = (p: Ctx | Path2D) => {
+    p.moveTo(x - 18, base - 5);
+    p.lineTo(x - 13, base - 25);
+    p.lineTo(x + 1, base - 23);
+    p.lineTo(x - 2, base - 4);
+    p.closePath();
+  };
+  solid(ctx, (p) => note(p), { x: x - 18, y: base - 25, w: 19, h: 21 }, 'canvas', '#7aa86a', { line: 0.9, ink: '#2a3a20' });
+  ctx.strokeStyle = rgba('#2a4a24', 0.7);
   ctx.lineWidth = 0.8;
-  ctx.strokeRect(x - jw / 2 + 4, y - jh * 0.6, jw - 8, 15);
-  ctx.fillStyle = '#3a2412';
-  ctx.font = 'bold 10px Georgia, serif';
+  ctx.beginPath();
+  ctx.moveTo(x - 15.5, base - 15);
+  ctx.lineTo(x - 0.5, base - 13.5);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(x - 8, base - 19, 3, 2.2, 0.15, 0, TAU);
+  ctx.stroke();
+  const coin = (cx: number, cy: number, r: number, col: string) => {
+    solid(ctx, (p) => p.ellipse(cx, cy, r, r * 0.38, 0, 0, TAU), { x: cx - r, y: cy - r * 0.38, w: r * 2, h: r * 0.76 }, 'enamel', col, { line: 0.7, ink: '#3a2a10' });
+    ctx.fillStyle = rgba('#ffffff', 0.7);
+    ctx.fillRect(cx - r * 0.5, cy - r * 0.2, r * 0.5, 0.8);
+  };
+  coin(x + 4, base - 3, 5.5, '#e0a420');
+  coin(x + 15, base - 2, 5, '#a8aeb8');
+  coin(x + 9, base - 6.5, 4.6, '#e0a420');
+  solid(ctx, (p) => p.ellipse(x + 18, base - 9, 2, 5.4, 0.2, 0, TAU), { x: x + 16, y: base - 14.4, w: 4, h: 10.8 }, 'enamel', '#d89a1c', { line: 0.7, ink: '#3a2a10' });
+  // the front glass over them: a faint sheen
+  ctx.fillStyle = rgba('#e8f6f2', 0.14);
+  ctx.fillRect(x - hw, top, jw, jh + 6);
+  ctx.restore();
+  // the label: cream paper stuck round the front, its edges following the glass's curve, TIPS in red
+  const ly = top + 15;
+  const lh = 13;
+  const lab = (p: Ctx | Path2D) => {
+    p.moveTo(x - hw + 5, ly);
+    p.quadraticCurveTo(x, ly + 4, x + hw - 5, ly);
+    p.lineTo(x + hw - 5, ly + lh);
+    p.quadraticCurveTo(x, ly + lh + 4, x - hw + 5, ly + lh);
+    p.closePath();
+  };
+  solid(ctx, (p) => lab(p), { x: x - hw + 5, y: ly, w: jw - 10, h: lh + 4 }, 'canvas', '#f4ead0', { line: 0.9, ink: '#5a4428' });
+  const lg = ctx.createLinearGradient(x - hw + 5, 0, x + hw - 5, 0);
+  lg.addColorStop(0, rgba('#ffffff', 0.25));
+  lg.addColorStop(0.4, rgba('#ffffff', 0));
+  lg.addColorStop(1, rgba('#3a2410', 0.3));
+  ctx.fillStyle = lg;
+  ctx.beginPath();
+  lab(ctx);
+  ctx.fill();
+  ctx.fillStyle = '#b8281c';
+  ctx.font = '700 11px Fredoka, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('TIPS', x, y - jh * 0.6 + 8);
-  // the glass's highlights and its outline
-  ctx.strokeStyle = rgba('#ffffff', 0.75);
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(x - jw / 2 + 5, y - jh + 14);
-  ctx.quadraticCurveTo(x - jw / 2 + 3, y - 14, x - jw / 2 + 8, y - 4);
-  ctx.stroke();
-  ctx.strokeStyle = rgba(INK, 0.8);
+  ctx.fillText('TIPS', x, ly + lh / 2 + 2.5);
+  // the glass's light: the sun's streak down its left, a thin one on the right, its outline
+  ctx.save();
+  ctx.clip(bp);
+  const hg = ctx.createLinearGradient(x - hw + 3, 0, x - hw + 12, 0);
+  hg.addColorStop(0, rgba('#ffffff', 0));
+  hg.addColorStop(0.4, rgba('#ffffff', 0.85));
+  hg.addColorStop(1, rgba('#ffffff', 0));
+  ctx.fillStyle = hg;
+  ctx.fillRect(x - hw + 3, top + 12, 9, jh - 18);
+  ctx.fillStyle = rgba('#ffffff', 0.5);
+  ctx.fillRect(x + hw - 7, top + 14, 2, jh - 24);
+  ctx.restore();
+  ctx.strokeStyle = rgba('#2a4a42', 0.9);
   ctx.lineWidth = 1.2;
+  ctx.lineJoin = 'round';
+  ctx.stroke(bp);
+  // the rolled rim: a thick glass ring round the mouth
+  ctx.strokeStyle = rgba('#5a8a7e', 0.95);
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  body(ctx);
+  ctx.ellipse(x, top + 4, nw, 3.4, 0, 0, TAU);
   ctx.stroke();
-  // the rim
-  ctx.strokeStyle = rgba('#e8f4f8', 0.9);
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = rgba('#f4fffc', 0.9);
+  ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.ellipse(x, y - jh + 8, jw / 2, 4, 0, 0, TAU);
+  ctx.ellipse(x, top + 3.4, nw, 3.4, 0, Math.PI * 1.05, Math.PI * 1.6);
   ctx.stroke();
-  ctx.strokeStyle = rgba(INK, 0.7);
+  ctx.strokeStyle = rgba('#1e3a34', 0.9);
   ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.ellipse(x, top + 4, nw + 1.6, 5, 0, 0, TAU);
   ctx.stroke();
-  // the cork lid leaning on the crate
-  solid(ctx, (p) => p.ellipse(x + 34, y - 6, 4, 9, 0.25, 0, TAU), { x: x + 30, y: y - 15, w: 8, h: 18 }, 'wood', '#c8a070', { line: 1, ink: INK });
 }
 
 function world(ctx: Ctx, r: R): void {
@@ -516,10 +636,21 @@ function world(ctx: Ctx, r: R): void {
   stands(ctx);
   wall(ctx);
   floor(ctx, r);
-  // the stack of spare logs on the right
-  lyingLog(ctx, 452, 236, 90, 15);
-  lyingLog(ctx, 470, 212, 80, 14);
-  lyingLog(ctx, 440, 262, 110, 17);
+  // the stack of spare logs on the right, running on out of the picture: its shadow, then the logs back to front
+  const shg = ctx.createLinearGradient(0, 262, 0, 286);
+  shg.addColorStop(0, rgba('#2a1406', 0.5));
+  shg.addColorStop(1, rgba('#2a1406', 0));
+  ctx.fillStyle = shg;
+  ctx.beginPath();
+  ctx.moveTo(430, 270);
+  ctx.lineTo(W, 266);
+  ctx.lineTo(W, 290);
+  ctx.lineTo(452, 288);
+  ctx.closePath();
+  ctx.fill();
+  lyingLog(ctx, 470, 212, W + 12 - 470, 14);
+  lyingLog(ctx, 452, 236, W + 12 - 452, 15);
+  lyingLog(ctx, 440, 262, W + 12 - 440, 17);
   block(ctx);
   jar(ctx);
 }
@@ -749,21 +880,24 @@ function partsAt(): Parts {
 /** The axe: its swing about the hands (phi, 0 as it bites), how far it has dropped through the log into the block
  *  (dy). Raised high over the log and rising a touch; down in one blow; through the log into the block; quivering
  *  there; wrenched up and out; back down into view. */
-const RAISE = 0.3;
+const RAISE = 0.13;
 function axeAt(t: number): { phi: number; dy: number; on: boolean; buried: boolean } {
   const k = t - HIT;
   if (t < SWING) {
     const e = sat((t + LOOP - LOWER) / (LOOP - LOWER + SWING));
-    return { phi: RAISE + e * 0.06, dy: 0, on: true, buried: false };
+    return { phi: RAISE + e * 0.05, dy: 0, on: true, buried: false };
   }
   if (t < HIT) {
     const u = (t - SWING) / (HIT - SWING);
-    return { phi: (RAISE + 0.06) * (1 - u * u), dy: 0, on: true, buried: false };
+    return { phi: (RAISE + 0.05) * (1 - u * u), dy: 0, on: true, buried: false };
   }
-  if (k < 0.07) return { phi: 0, dy: (k / 0.07) * (BLOCK.top - LOG_TOP), on: true, buried: true };
+  // bitten into the log's top, shuddering, while the split runs down it
+  if (t < SPLIT) return { phi: Math.sin(k * 90) * Math.exp(-k * 30) * 0.008, dy: 0, on: true, buried: true };
+  const ks = t - SPLIT;
+  if (ks < 0.07) return { phi: 0, dy: (ks / 0.07) * (BLOCK.top - LOG_TOP), on: true, buried: true };
   if (k < 1.6) {
-    const kk = k - 0.07;
-    return { phi: Math.exp(-kk * 5) * Math.sin(kk * 38) * 0.035, dy: BLOCK.top - LOG_TOP, on: true, buried: true };
+    const kk = ks - 0.07;
+    return { phi: Math.exp(-kk * 5) * Math.sin(kk * 38) * 0.02, dy: BLOCK.top - LOG_TOP, on: true, buried: true };
   }
   if (k < 2.1) {
     // wrenched out and up, away
@@ -774,13 +908,13 @@ function axeAt(t: number): { phi: number; dy: number; on: boolean; buried: boole
   // back down into view, raised over the new log
   const e = sat((t - LOWER) / (LOOP - LOWER + SWING));
   const d = 1 - sat((t - LOWER) / 0.6);
-  return { phi: RAISE + e * 0.06 + d * d * 0.9, dy: 0, on: true, buried: false };
+  return { phi: RAISE + e * 0.05 + d * d * 0.9, dy: 0, on: true, buried: false };
 }
 
 /** The log: standing on the block; split at the hit and its halves flung away; the new one dropping on at DROP. */
 function logState(t: number): { whole: boolean; y: number; sy: number; k: number } {
-  const k = t - HIT;
-  if (t >= HIT && t < DROP - 0.35) return { whole: false, y: 0, sy: 1, k };
+  const k = t - SPLIT;
+  if (t >= SPLIT && t < DROP - 0.35) return { whole: false, y: 0, sy: 1, k };
   if (t >= DROP - 0.35 && t < DROP) {
     const u = (t - DROP + 0.35) / 0.35;
     return { whole: true, y: -(1 - u * u) * 300, sy: 1 + (1 - u) * 0.06, k: -1 };
@@ -835,6 +969,14 @@ function banners(ctx: Ctx, t: number): void {
   }
 }
 
+/** Into the axe sprite's frame: swung phi about the hands, dropped dy, its eye at the origin. */
+function axeAt0(ctx: Ctx, phi: number, dy: number): void {
+  ctx.translate(PIVOT.x, PIVOT.y + dy);
+  ctx.rotate(phi);
+  ctx.translate(EYE.x - PIVOT.x, EYE.y - PIVOT.y);
+  ctx.rotate(ROT);
+}
+
 /** The log and the axe together: the whole log (with the axe's cut in its top while it's in), or its two halves
  *  flung away tumbling; the axe over it or bitten into it, its bit hidden inside the wood. */
 function chop(ctx: Ctx, P: Parts, t: number): void {
@@ -882,10 +1024,7 @@ function chop(ctx: Ctx, P: Parts, t: number): void {
       const g = axeAt(Math.max(SWING - 0.01, Math.min(HIT - 0.001, t - lag)));
       ctx.save();
       ctx.globalAlpha = a;
-      ctx.translate(PIVOT.x, PIVOT.y);
-      ctx.rotate(g.phi);
-      ctx.translate(EYE.x - PIVOT.x, EYE.y - PIVOT.y);
-      ctx.rotate(LEAN);
+      axeAt0(ctx, g.phi, 0);
       ctx.drawImage(P.axe, AXE.x0, AXE.y0);
       ctx.restore();
     }
@@ -894,7 +1033,7 @@ function chop(ctx: Ctx, P: Parts, t: number): void {
   ctx.save();
   const inLog = L.whole || L.k < 0.1;
   const topY = inLog ? LOG_TOP : BLOCK.top;
-  if (pa.buried) {
+  if (pa.buried || (t > SWING && t < HIT)) {
     const cut = new Path2D();
     cut.rect(0, 0, W, H);
     // inside the block (and the log, while it's just split): the part below the top's front edge is hidden
@@ -902,25 +1041,28 @@ function chop(ctx: Ctx, P: Parts, t: number): void {
     cut.rect(BLOCK.x - hw2, topY + 2, hw2 * 2, H);
     ctx.clip(cut, 'evenodd');
   }
-  ctx.translate(PIVOT.x, PIVOT.y + pa.dy);
-  ctx.rotate(pa.phi);
-  ctx.translate(EYE.x - PIVOT.x, EYE.y - PIVOT.y);
-  ctx.rotate(LEAN);
+  axeAt0(ctx, pa.phi, pa.dy);
   ctx.drawImage(P.axe, AXE.x0, AXE.y0);
   ctx.restore();
-  // where it's in: a dark split in the wood's top round the bit
-  if (pa.buried) {
-    ctx.fillStyle = rgba('#1a0c04', 0.75);
+  // where it's in: a dark slot in the wood's top along the bit, and (in the log) the split opening from it
+  if (pa.buried && pa.phi < 0.05) {
+    const ex = EYE.x - 2;
+    ctx.fillStyle = rgba('#1a0c04', 0.8);
     ctx.beginPath();
-    ctx.ellipse(BLOCK.x + 2, topY + 3, 30, 3.2, 0.05, 0, TAU);
+    ctx.ellipse(ex, topY + 2.4, 38, 2.4, -0.03, 0, TAU);
     ctx.fill();
+    ctx.strokeStyle = rgba('#fff0d0', 0.55);
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.ellipse(ex, topY + 3.2, 38, 2.4, -0.03, 0.15, Math.PI - 0.15);
+    ctx.stroke();
   }
   // a glint running along the edge while it's raised
   if (t < SWING && t > 0.2) {
     const u = (t - 0.2) / (SWING - 0.2);
     const ex = PIVOT.x + (EYE.x - PIVOT.x) * Math.cos(pa.phi) - (EYE.y - PIVOT.y) * Math.sin(pa.phi);
     const ey = PIVOT.y + (EYE.x - PIVOT.x) * Math.sin(pa.phi) + (EYE.y - PIVOT.y) * Math.cos(pa.phi);
-    const a = LEAN + pa.phi;
+    const a = ROT + pa.phi;
     // along the edge from its toe to its heel
     const ly = -30 + u * 76;
     const gx = ex + Math.cos(a) * REACH - Math.sin(a) * ly;
@@ -939,11 +1081,30 @@ function burst(ctx: Ctx, t: number): void {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     glowFast(ctx, x, LOG_TOP + LOG.h * 0.4, 50 * f + 14, '#fff0c8', 0.55 * f);
-    ctx.fillStyle = rgba('#ffffff', f);
-    ctx.fillRect(x - 2, LOG_TOP - 6, 4, LOG.h + 8);
+    ctx.restore();
+    // the crack running down the bark from the bite: jagged, a dark core with the fresh wood pale along its lip
+    const run = sat(k / (SPLIT - HIT)) * (LOG.h + LOG.ry - 6);
+    const crack = () => {
+      ctx.beginPath();
+      ctx.moveTo(x, LOG_TOP + LOG.ry - 2);
+      for (let yy = 8; yy <= run; yy += 8) ctx.lineTo(x + (hash(yy) - 0.5) * 5, LOG_TOP + LOG.ry - 2 + yy);
+    };
+    if (t < SPLIT) {
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = rgba('#f8e0b0', 0.9);
+      ctx.lineWidth = 3.4;
+      crack();
+      ctx.stroke();
+      ctx.strokeStyle = rgba('#1e0e04', 0.95);
+      ctx.lineWidth = 1.6;
+      crack();
+      ctx.stroke();
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     // the impact lines
-    ctx.strokeStyle = rgba('#fff8e0', f);
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = rgba('#fff8e0', f * 0.75);
+    ctx.lineWidth = 1.6;
     for (let q = 0; q < 10; q++) {
       const an = Math.PI + (q / 9) * Math.PI;
       const r0 = 40 + (1 - f) * 30;
@@ -986,7 +1147,7 @@ function burst(ctx: Ctx, t: number): void {
   }
   // sawdust: a low ring off the block at the blow, a puff at the new log's thud
   for (const [t0, y0, big] of [
-    [HIT + 0.05, BLOCK.top, 1],
+    [SPLIT + 0.07, BLOCK.top, 1],
     [DROP, BLOCK.top, 0.6],
   ] as const) {
     const kk = t - t0;
@@ -1010,7 +1171,7 @@ function moth(ctx: Ctx, t: number): void {
   const k = t - t0;
   if (k < 0 || k > 1.9) return;
   const u = k / 1.9;
-  const top = JAR.y - JAR.h + 8;
+  const top = JAR.y - 7 - JAR.h + 4;
   const x = JAR.x + Math.sin(u * TAU) * 22 + Math.sin(u * TAU * 3) * 4;
   const y = top - Math.sin(u * Math.PI) * 42 + Math.cos(u * TAU * 2.5) * 4;
   const flap = Math.sin(k * 60);
@@ -1029,7 +1190,23 @@ function moth(ctx: Ctx, t: number): void {
   ctx.restore();
 }
 
+/** Sawdust hanging in the afternoon sun over the ring, always drifting (whole turns a loop: no join). */
+function motes(ctx: Ctx, t: number): void {
+  for (let q = 0; q < 14; q++) {
+    const ph = hash(q + 40) * TAU;
+    const n = 1 + (q % 2);
+    const x = 40 + hash(q + 41) * 480 + Math.sin(t * w(TAU / LOOP) * n + ph) * 18;
+    const y = 150 + hash(q + 42) * 90 + Math.cos(t * w(TAU / LOOP) * n + ph * 1.3) * 10;
+    const a = 0.35 + 0.35 * Math.sin(t * w(TAU / LOOP) * 2 + ph);
+    ctx.fillStyle = rgba('#fff0c8', a);
+    ctx.beginPath();
+    ctx.arc(x, y, 0.9 + hash(q + 43) * 0.8, 0, TAU);
+    ctx.fill();
+  }
+}
+
 function scene(ctx: Ctx, P: Parts, t: number): void {
+  motes(ctx, t);
   banners(ctx, t);
   chop(ctx, P, t);
   burst(ctx, t);
