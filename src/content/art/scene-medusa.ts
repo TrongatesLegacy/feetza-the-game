@@ -1627,15 +1627,24 @@ function tymSerpent(ctx: Ctx, s: number): void {
   ctx.save();
   ctx.translate(hx, hy);
   ctx.scale(-s, 1);
-  ctx.beginPath();
-  ctx.moveTo(-hw * 0.6, -hw * 0.5);
-  ctx.quadraticCurveTo(hw * 0.4, -hw * 1.0, hw * 1.5, -hw * 0.5);
-  ctx.lineTo(hw * 0.5, -hw * 0.05);
-  ctx.lineTo(hw * 1.3, hw * 0.35);
-  ctx.quadraticCurveTo(hw * 0.2, hw * 0.7, -hw * 0.6, hw * 0.5);
+  const head = () => {
+    ctx.beginPath();
+    ctx.moveTo(-hw * 0.6, -hw * 0.5);
+    ctx.quadraticCurveTo(hw * 0.4, -hw * 1.0, hw * 1.5, -hw * 0.5);
+    ctx.lineTo(hw * 0.5, -hw * 0.05);
+    ctx.lineTo(hw * 1.3, hw * 0.35);
+    ctx.quadraticCurveTo(hw * 0.2, hw * 0.7, -hw * 0.6, hw * 0.5);
+  };
+  head();
   ctx.closePath();
-  ctx.fillStyle = '#7a7288';
+  // (its back fades into the carved neck it grows from, so the head isn't a box laid on the neck)
+  const hf = ctx.createLinearGradient(-hw * 0.6, 0, hw * 0.15, 0);
+  hf.addColorStop(0, rgba('#7a7288', 0));
+  hf.addColorStop(1, '#7a7288');
+  ctx.fillStyle = hf;
   ctx.fill();
+  // inked round the skull and jaws only, never across the back where the neck carries on into it
+  head();
   ctx.strokeStyle = '#100c14';
   ctx.lineWidth = 1;
   ctx.stroke();

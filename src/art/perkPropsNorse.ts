@@ -106,17 +106,29 @@ export function drawSerpentCoil(): HTMLCanvasElement {
   ctx.save();
   ctx.translate(100, -40);
   ctx.rotate(-0.5);
-  ctx.beginPath();
-  ctx.moveTo(-14, 26);
-  ctx.quadraticCurveTo(-20, -4, 0, -18);
-  ctx.quadraticCurveTo(26, -26, 40, -10);
-  ctx.lineTo(28, -2);
-  ctx.lineTo(42, 6);
-  ctx.quadraticCurveTo(22, 18, 12, 26);
-  ctx.closePath();
+  const head = (from: 'base' | 'nape') => {
+    ctx.beginPath();
+    if (from === 'base') {
+      ctx.moveTo(-14, 26);
+      ctx.quadraticCurveTo(-20, -4, 0, -18);
+    } else {
+      // (the same curve from where the top of the neck meets it: below that the neck runs on into the skull)
+      ctx.moveTo(-11.84, -4.24);
+      ctx.quadraticCurveTo(-8, -12.4, 0, -18);
+    }
+    ctx.quadraticCurveTo(26, -26, 40, -10);
+    ctx.lineTo(28, -2);
+    ctx.lineTo(42, 6);
+    ctx.quadraticCurveTo(22, 18, 12, 26);
+  };
+  // inked round the crown and jaws only: the coil's end grows into the back of the skull and its base, with no line
+  // across the join
+  head('nape');
   ctx.lineWidth = 4;
   ctx.strokeStyle = INK;
   ctx.stroke();
+  head('base');
+  ctx.closePath();
   const hg = ctx.createLinearGradient(0, -24, 0, 26);
   hg.addColorStop(0, '#6fbe96');
   hg.addColorStop(0.6, '#3f8a6a');

@@ -2329,10 +2329,18 @@ function stemAndDragon(ctx: Ctx, r: R): void {
     ctx.lineTo(642 + i * 5, 445);
     ctx.fill();
   }
+  // inked round its outer edge only: not across the top of the neck, which carries on into the back of the skull
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(560, 400, 140, 200);
+  [...left, ...right.slice().reverse()].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.clip('evenodd');
   headPath(ctx);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.8;
   ctx.stroke();
+  ctx.restore();
   // its eye, and the void's light along its brow and snout
   ctx.fillStyle = '#0a0606';
   ctx.beginPath();
