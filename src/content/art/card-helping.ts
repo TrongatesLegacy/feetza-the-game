@@ -646,14 +646,16 @@ function storkAt(t: number): { x: number; y: number; s: number; flap: number; br
   }
   const brake = sstep(B.hover - 0.6, B.hover, t) * (1 - sstep(B.letGo, B.letGo + 0.4, t)) * (t < B.back ? 1 : 0);
   // (gliding beats and quick braking ones, blended by how hard it's braking, so the wings never jump)
-  const flap = lerp(Math.sin(t * w(4.2)), Math.sin(t * w(6.5)), brake);
+  // (at the loop point the wings are at the top of a beat, turning, not mid-sweep)
+  const flap = lerp(Math.cos(t * w(4.2)), Math.cos(t * w(6.5)), brake);
   return { x, y, s: sc, flap, brake, tilt: -0.06 + brake * 0.2 - sstep(B.letGo, B.letGo + 0.6, t) * (t < B.back ? 0.25 : 0), on: a > 0.01, a };
 }
 
 /** Where the bundle is: hanging from the bill (swinging) until it's set on the sill at the first slot. */
 function bundleAt(t: number, s: ReturnType<typeof storkAt>): { x: number; y: number; swing: number; held: boolean; k: number } {
   const [tx, ty] = billTip(s);
-  const swing = Math.sin(t * w(2.2)) * 0.15 * (1 - sstep(B.lower, B.set, t));
+  // (it swings as it's carried: from soon after the stork turns back for the next, until it's lowered)
+  const swing = Math.cos(t * w(2.2)) * 0.15 * (t < B.set ? 1 - sstep(B.lower, B.set, t) : sstep(B.back, LOOP, t));
   if (t < B.set || t >= B.back) {
     const k = t >= B.back ? 0 : sstep(B.lower, B.set, t);
     const bk = Math.max(0.55, s.s);
@@ -664,14 +666,169 @@ function bundleAt(t: number, s: ReturnType<typeof storkAt>): { x: number; y: num
 
 /** The tip of the stork's bill (where the bundle's knot hangs). */
 function billTip(s: ReturnType<typeof storkAt>): [number, number] {
-  const hx = 70;
-  const hy = -10 + s.brake * 10;
-  const ba = 0.35 + s.brake * 0.35;
-  const lx = hx + 6 + Math.cos(ba) * 30;
-  const ly = hy + 1 + Math.sin(ba) * 30;
+  const [lx, ly] = storkPose(s.brake).tip;
   const c = Math.cos(s.tilt);
   const n = Math.sin(s.tilt);
   return [s.x + (lx * c - ly * n) * s.s, s.y + (lx * n + ly * c) * s.s];
+}
+
+// ---- the storks' bodies: one outline along a spine ----
+// Each stork is one shape: discs strung along a Catmull-Rom spine from the tail's tip, through the body, up the neck,
+// into the skull and out along the bill to its tip, their radius easing along it, so the body, neck, head and bill
+// share one continuous outline (inked once, round the outside) with nothing stamped on anything. The neck runs into
+// the back-underside of the skull; the bill grows straight out of the face. Colour (the red bill, the black wing on
+// the mate) is painted inside that outline as zones, never as separate inked shapes.
+
+/** A knot on a spine: its point and the body's radius there. */
+type Knot = [number, number, number];
+
+const cr = (a: number, b: number, c: number, d: number, u: number) =>
+  0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
+
+/** Discs along the spine through `k`, close enough (well under their radius) that their union reads as one smooth
+ *  shape. */
+function spine(k: Knot[]): Knot[] {
+  const out: Knot[] = [];
+  for (let i = 0; i < k.length - 1; i++) {
+    const p0 = k[Math.max(0, i - 1)];
+    const p1 = k[i];
+    const p2 = k[i + 1];
+    const p3 = k[Math.min(k.length - 1, i + 2)];
+    const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    const n = Math.min(48, Math.max(2, Math.ceil(len / (0.35 * Math.max(0.6, Math.min(p1[2], p2[2]))))));
+    for (let j = i ? 1 : 0; j <= n; j++) {
+      const u = j / n;
+      out.push([cr(p0[0], p1[0], p2[0], p3[0], u), cr(p0[1], p1[1], p2[1], p3[1], u), Math.max(0.4, cr(p0[2], p1[2], p2[2], p3[2], u))]);
+    }
+  }
+  return out;
+}
+
+/** The union of the discs (grown by `grow`, shifted, their radii scaled by `kr`) as one path (nonzero: one shape). */
+function discs(d: Knot[], grow = 0, dx = 0, dy = 0, kr = 1): Path2D {
+  const p = new Path2D();
+  for (const [x, y, r] of d) {
+    const rr = r * kr + grow;
+    if (rr <= 0) continue;
+    p.moveTo(x + dx + rr, y + dy);
+    p.arc(x + dx, y + dy, rr, 0, TAU);
+  }
+  return p;
+}
+
+const STORK_INK = '#2a2a34';
+
+/** A stork's body from its spine's discs: inked round the outside only, white, the light from the upper left (the
+ *  shade left along its lower edges all the way from tail to bill), then its zones painted inside the outline. */
+function storkShape(ctx: Ctx, d: Knot[], ink: number, lit: number, zones: () => void): void {
+  ctx.fillStyle = STORK_INK;
+  ctx.fill(discs(d, ink));
+  const body = discs(d);
+  ctx.fillStyle = '#a8b4ca';
+  ctx.fill(body);
+  ctx.save();
+  ctx.clip(body);
+  ctx.fillStyle = '#e8edf5';
+  ctx.fill(discs(d, 0, -lit * 0.45, -lit));
+  ctx.fillStyle = '#ffffff';
+  ctx.fill(discs(d, -lit * 0.9, -lit * 0.9, -lit * 1.7));
+  zones();
+  ctx.restore();
+}
+
+/** A head on the neck's end `n`, looking along `ang`; `side` 1 faces left, -1 right (which way is the skull's top).
+ *  The neck runs into the back-underside of the skull: its centre sits forward of and above the neck's end; the bill
+ *  grows from the face, straight, `bill` long. */
+function headAt(n: [number, number], ang: number, side: number, rc: number, bill: number) {
+  const d: [number, number] = [Math.cos(ang), Math.sin(ang)];
+  const u: [number, number] = [-d[1] * side, d[0] * side];
+  const at = (f: number, g: number, o: [number, number] = n): [number, number] => [o[0] + d[0] * f + u[0] * g, o[1] + d[1] * f + u[1] * g];
+  const c = at(rc * 0.55, rc * 0.5);
+  const base = at(rc * 0.85, -rc * 0.1, c);
+  const tip = at(bill, 0, base);
+  return { d, u, c, base, tip, at };
+}
+
+/** The bill's zone (red, a darker lower mandible, the culmen's light) and its closed gape, with the eye. */
+function billAndEye(ctx: Ctx, h: ReturnType<typeof headAt>, rc: number, len: number, eye: number): void {
+  const { at, base, c } = h;
+  // (the bill from the face on: a half-plane across the spine at the bill's root)
+  const p0 = at(-rc * 0.15, -rc * 2, base);
+  const p1 = at(-rc * 0.15, rc * 2, base);
+  const p2 = at(len + 4, rc * 2, base);
+  const p3 = at(len + 4, -rc * 2, base);
+  ctx.fillStyle = '#d8402c';
+  ctx.beginPath();
+  ctx.moveTo(...p0);
+  ctx.lineTo(...p1);
+  ctx.lineTo(...p2);
+  ctx.lineTo(...p3);
+  ctx.closePath();
+  ctx.fill();
+  // the lower mandible a shade darker, below the gape
+  ctx.fillStyle = '#a8241a';
+  ctx.beginPath();
+  ctx.moveTo(...at(-rc * 0.1, -rc * 0.12, base));
+  ctx.lineTo(...at(len * 0.97, -rc * 0.02, base));
+  ctx.lineTo(...at(len + 4, -rc * 2, base));
+  ctx.lineTo(...at(-rc * 0.15, -rc * 2, base));
+  ctx.closePath();
+  ctx.fill();
+  // the culmen's light along its top, the closed gape from the mouth's corner nearly to the tip
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = rgba('#ffb090', 0.85);
+  ctx.lineWidth = Math.max(0.6, rc * 0.14);
+  ctx.beginPath();
+  ctx.moveTo(...at(rc * 0.1, rc * 0.3, base));
+  ctx.lineTo(...at(len * 0.85, rc * 0.1, base));
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#4a0c08', 0.85);
+  ctx.lineWidth = Math.max(0.5, rc * 0.09);
+  ctx.beginPath();
+  ctx.moveTo(...at(-rc * 0.25, -rc * 0.14, base));
+  ctx.lineTo(...at(len * 0.96, -rc * 0.02, base));
+  ctx.stroke();
+  // the eye: dark, in its bit of bare dark skin, a catchlight
+  const e = at(rc * 0.25, rc * 0.18, c);
+  ctx.fillStyle = rgba('#3a3440', 0.55);
+  ctx.beginPath();
+  ctx.ellipse(e[0], e[1], eye * 1.7, eye * 1.3, Math.atan2(h.d[1], h.d[0]), 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#141418';
+  ctx.beginPath();
+  ctx.arc(e[0], e[1], eye, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(e[0] - eye * 0.35, e[1] - eye * 0.4, eye * 0.35, 0, TAU);
+  ctx.fill();
+}
+
+/** The flying stork's pose (local, facing right; `b` how hard it's braking): its spine from tail to bill tip, its head.
+ *  The neck rises from the shoulders in a long S and runs into the back of the skull, the bill straight on. */
+function storkPose(b: number) {
+  const hy = -10 + b * 10;
+  const ba = 0.35 + b * 0.35;
+  const n: [number, number] = [70, hy + 2.5];
+  const h = headAt(n, ba, -1, 7, 31);
+  const knots: Knot[] = [
+    [-67, -3.5, 3.2],
+    [-58, -4, 6],
+    [-42, -5, 12],
+    [-20, -6, 16.5],
+    [4, -6, 16],
+    [22, -7, 11.5],
+    [35, -9, 6.4],
+    [47, -13 + b, 4.7],
+    [59, -12.5 + b * 4, 4.3],
+    [n[0], n[1], 4.4],
+    [...h.at(-1.8, 0.4, h.c), 6.4] as Knot,
+    [...h.at(1.6, -0.3, h.c), 6.2] as Knot,
+    [...h.base, 3.5] as Knot,
+    [...h.at(10, 0, h.base), 2.6] as Knot,
+    [...h.tip, 0.7] as Knot,
+  ];
+  return { knots, h, tip: h.tip };
 }
 
 /** One feather: a long rounded blade from its root out along `ang`, `len` long, `wd` wide, in its colour with a lit
@@ -738,8 +895,9 @@ function storkWing(ctx: Ctx, lift: number, span: number, dark: number): void {
   ctx.restore();
 }
 
-/** The stork: a round white body shaded under the sun from the upper left, black tail, its neck stretched forward, red
- *  bill and legs; its far wing behind, its near wing over, both beating (or spread and braking as it hovers). */
+/** The stork: one white shape from its tail to its bill's tip, shaded under the sun from the upper left, its neck
+ *  in a long S forward, red bill and legs; its far wing behind, its near wing over, both beating (or spread and
+ *  braking as it hovers). */
 function stork(ctx: Ctx, t: number): void {
   const s = storkAt(t);
   if (!s.on) return;
@@ -748,13 +906,16 @@ function stork(ctx: Ctx, t: number): void {
   ctx.translate(s.x, s.y);
   ctx.rotate(s.tilt);
   ctx.scale(s.s, s.s);
-  const ink = '#2a2a34';
   const span = 128;
-  const lift = lerp(s.flap * 0.6, 0.7 + s.flap * 0.45, s.brake);
+  // (the downstroke sweeps the wing well down, under the head, not forward across the neck, the wing foreshortened
+  // as it comes round towards us)
+  const beat = s.flap * 1.55 - s.flap * s.flap * 0.55;
+  const near = span * (1 - 0.18 * Math.max(0, -s.flap) * (1 - s.brake));
+  const lift = lerp(beat * 0.6, 0.7 + s.flap * 0.45, s.brake);
   // the far wing
   ctx.save();
-  ctx.translate(8, -6);
-  storkWing(ctx, lift * 0.85 + 0.2, span * 0.8, 0.6);
+  ctx.translate(4, -6);
+  storkWing(ctx, lift + 0.15 + 0.15 * s.brake + 0.3 * (1 - s.brake), near * 0.8, 0.6);
   ctx.restore();
   // legs trailing (dangling as it hovers)
   ctx.strokeStyle = '#d83a2a';
@@ -769,83 +930,13 @@ function stork(ctx: Ctx, t: number): void {
   ctx.lineTo(-52 + dg * 22, 18 + dg * 22);
   ctx.lineTo(-76 + dg * 30, 22 + dg * 42);
   ctx.stroke();
-  // the body
-  const body = new Path2D();
-  body.moveTo(46, -6);
-  body.bezierCurveTo(32, -24, -32, -24, -48, -2);
-  body.bezierCurveTo(-32, 20, 32, 20, 46, -6);
-  const bg = ctx.createRadialGradient(-6, -16, 4, 0, -2, 52);
-  bg.addColorStop(0, '#ffffff');
-  bg.addColorStop(0.55, '#eef2f8');
-  bg.addColorStop(1, '#a4b0c8');
-  ctx.fillStyle = bg;
-  ctx.fill(body);
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 1.6;
-  ctx.stroke(body);
-  // the black tail
-  ctx.fillStyle = '#1a1a22';
-  ctx.beginPath();
-  ctx.moveTo(-42, -8);
-  ctx.quadraticCurveTo(-58, -8, -64, -2);
-  ctx.quadraticCurveTo(-58, 6, -44, 4);
-  ctx.closePath();
-  ctx.fill();
-  // the neck stretched forward, a white tube shaded below
-  const hy = -10 + s.brake * 10;
-  const neck = (lw: number, col: string | CanvasGradient) => {
-    ctx.strokeStyle = col;
-    ctx.lineWidth = lw;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(36, -8);
-    ctx.quadraticCurveTo(56, -18 + s.brake * 6, 68, hy);
-    ctx.stroke();
-  };
-  neck(12.5, ink);
-  const ng = ctx.createLinearGradient(0, -22, 0, 4);
-  ng.addColorStop(0, '#ffffff');
-  ng.addColorStop(1, '#b8c4d8');
-  neck(9.5, ng);
-  // the head, the eye with its dark mask, the bill
-  const hg = ctx.createRadialGradient(68, hy - 4, 1, 70, hy, 10);
-  hg.addColorStop(0, '#ffffff');
-  hg.addColorStop(1, '#c8d0e0');
-  ctx.fillStyle = hg;
-  ctx.beginPath();
-  ctx.ellipse(70, hy, 9.5, 7.5, 0.2, 0, TAU);
-  ctx.fill();
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.fillStyle = '#1a1a1a';
-  ctx.beginPath();
-  ctx.arc(73, hy - 2, 1.8, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(73.4, hy - 3, 0.8, 0.8);
-  ctx.save();
-  ctx.translate(76, hy + 1);
-  ctx.rotate(0.35 + s.brake * 0.35);
-  const bill = ctx.createLinearGradient(0, -3.5, 0, 3.5);
-  bill.addColorStop(0, '#ff7a54');
-  bill.addColorStop(1, '#b01c14');
-  ctx.fillStyle = bill;
-  ctx.beginPath();
-  ctx.moveTo(0, -3.5);
-  ctx.lineTo(30, -0.6);
-  ctx.lineTo(30, 0.9);
-  ctx.lineTo(0, 3.5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.restore();
+  // the body, neck, head and bill: one shape along its spine
+  const pose = storkPose(s.brake);
+  storkShape(ctx, spine(pose.knots), 1.6, 2.6, () => billAndEye(ctx, pose.h, 7, 31, 1.9));
   // the near wing over all
   ctx.save();
-  ctx.translate(2, -4);
-  storkWing(ctx, lift, span, 0);
+  ctx.translate(-2, -4);
+  storkWing(ctx, lift + 0.3 * (1 - s.brake), near, 0);
   ctx.restore();
   ctx.restore();
 }
@@ -954,7 +1045,11 @@ function bundle(ctx: Ctx, P: Parts, t: number): void {
  *  little one hopping in and growing to the others' size. */
 function pizzas(ctx: Ctx, P: Parts, t: number): void {
   const sill = DOOR.sill;
-  const draw = (x: number, k: number, lift: number, a = 1, dark = 0) => {
+  // (each one is queued and they're drawn from right to left (the end one, going indoors, under the rest), so where
+  // they overlap the order is the same at the loop's end as at its start, whichever pizza stands where)
+  const queue: [number, () => void][] = [];
+  const draw = (x: number, k: number, lift: number, a = 1, dark = 0) => queue.push([x, () => paint(x, k, lift, a, dark)]);
+  const paint = (x: number, k: number, lift: number, a: number, dark: number) => {
     const s = PZ * k;
     const fw = P.face.width * k;
     ctx.save();
@@ -1002,6 +1097,8 @@ function pizzas(ctx: Ctx, P: Parts, t: number): void {
       ctx.restore();
     }
     draw(nx, nk, ny);
+    for (const [, f] of queue.sort((a, b) => b[0] - a[0])) f();
+    queue.length = 0;
     // a sparkle as it appears
     const k = (t - B.open1 + 0.1) / 0.6;
     if (k > 0 && k < 1) {
@@ -1011,6 +1108,7 @@ function pizzas(ctx: Ctx, P: Parts, t: number): void {
       ctx.restore();
     }
   }
+  for (const [, f] of queue.sort((a, b) => b[0] - a[0])) f();
   // (at the loop's end the row is three again, in the same places: the start)
 }
 
@@ -1019,57 +1117,66 @@ function pizzas(ctx: Ctx, P: Parts, t: number): void {
 function patty(ctx: Ctx, P: Parts, t: number): void {
   const n = sstep(B.nudge0 - 0.2, B.nudge0 + 0.2, t) * (1 - sstep(B.nudge1 - 0.1, B.nudge1 + 0.3, t));
   const joy = t > B.open1 && t < B.open1 + 0.7 ? Math.abs(Math.sin(((t - B.open1) / 0.7) * Math.PI * 2)) * 10 : 0;
-  const breathe = Math.sin(t * w(1.5)) * 0.015;
+  const breathe = Math.cos(t * w(1.5)) * 0.015;
   groundShadow(ctx, PATTY.x + 4, DOOR.sill + 1, PATTY.w * 0.42, 3, 0.5, '#2a1010');
   drawLitFoot(ctx, P.patty, { tilt: -n * 0.35, lift: 0, sx: 1 - breathe, sy: 1 + breathe }, PATTY.x - n * 14, DOOR.sill + 1 - joy, PATTY.w);
 }
 
-/** The mate on the nest: standing tall, its bill tipped back to clatter now and then (whole clatters a loop). */
+/** The mate on the nest: standing in it side-on, looking out over the town, one shape from its tail to its bill like
+ *  the flier (the black of its folded wing a zone in it); now and then it throws its head right back over its
+ *  shoulders, bill to the sky, to clatter (whole clatters a loop), the neck bending back into the S. */
 function mate(ctx: Ctx, t: number): void {
-  const x = NEST.x;
-  const y = NEST.y;
-  const clatter = Math.max(0, Math.sin(t * w(0.75))) ** 4;
+  const c = Math.max(0, Math.sin(t * w(0.75))) ** 4;
   ctx.save();
-  ctx.translate(x, y);
-  // legs in the nest, body upright, neck up, head tipped back as it clatters
-  ctx.fillStyle = '#f4f6fa';
-  ctx.strokeStyle = '#2a2a34';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.ellipse(0, -14, 10, 15, 0.1, 0, TAU);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#1a1a22';
-  ctx.beginPath();
-  ctx.ellipse(-3, -8, 8, 11, 0.2, 0, Math.PI);
-  ctx.fill();
-  ctx.strokeStyle = '#2a2a34';
-  ctx.lineWidth = 6;
+  ctx.translate(NEST.x, NEST.y);
+  // its legs down into the nest
+  ctx.strokeStyle = '#c8302a';
+  ctx.lineWidth = 1.6;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(2, -26);
-  ctx.quadraticCurveTo(6, -36, 4, -42);
+  ctx.moveTo(-1, -8);
+  ctx.lineTo(-1.5, -1);
+  ctx.moveTo(3, -8);
+  ctx.lineTo(3.5, -1);
   ctx.stroke();
-  ctx.strokeStyle = '#f4f6fa';
-  ctx.lineWidth = 4.4;
-  ctx.stroke();
-  ctx.save();
-  ctx.translate(4, -44);
-  ctx.rotate(-0.3 - clatter * 1.0);
-  ctx.fillStyle = '#f4f6fa';
-  ctx.beginPath();
-  ctx.arc(0, 0, 4, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = '#d83a2a';
-  ctx.beginPath();
-  ctx.moveTo(3, -1.5);
-  ctx.lineTo(18, 0);
-  ctx.lineTo(3, 1.5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
+  const n: [number, number] = [lerp(-9.5, -5, c), lerp(-39, -36.5, c)];
+  const h = headAt(n, lerp(Math.PI - 0.3, TAU - 1.3, c), 1, 3.6, 15);
+  const knots: Knot[] = [
+    [14, -14.5, 1.6],
+    [9, -14.5, 4.6],
+    [2, -13, 8],
+    [-5, -15, 7.6],
+    [-9, -20.5, 5.2],
+    [-10.5, -27, 3.4],
+    [lerp(-7.5, -10.5, c), lerp(-33, -32.5, c), 3],
+    [n[0], n[1], 3.1],
+    [...h.at(-0.9, 0.2, h.c), 3.3] as Knot,
+    [...h.at(0.8, -0.15, h.c), 3.2] as Knot,
+    [...h.base, 1.75] as Knot,
+    [...h.at(5, 0, h.base), 1.3] as Knot,
+    [...h.tip, 0.45] as Knot,
+  ];
+  // its folded wing's black flight feathers: along its lower back, crossing over the tail to a point
+  const wing = spine([
+    [-1, -11.5, 3.6],
+    [7, -11.5, 3.6],
+    [17, -12.5, 1],
+  ]);
+  const d = spine(knots).concat(wing);
+  storkShape(ctx, d, 1.1, 1.2, () => {
+    ctx.fillStyle = '#16161e';
+    ctx.fill(discs(wing));
+    ctx.strokeStyle = rgba('#5a5a6a', 0.8);
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(1, -14.2);
+    ctx.quadraticCurveTo(8, -14.8, 15, -13);
+    ctx.stroke();
+    billAndEye(ctx, h, 3.6, 15, 0.85);
+  });
   ctx.restore();
 }
+
 
 /** Petals drifting down off the blossom and floating on the canal (falling ones on whole paths a loop). */
 function petals(ctx: Ctx, t: number): void {
@@ -1096,7 +1203,7 @@ function ripples(ctx: Ctx, t: number): void {
     const y = QUAY + 30 + r() * 140;
     const k = (((t / LOOP) * 2 + r()) % 1 + 1) % 1;
     const rad = 6 + k * 40;
-    ctx.strokeStyle = rgba('#e8f4ff', 0.3 * (1 - k));
+    ctx.strokeStyle = rgba('#e8f4ff', 0.3 * (1 - k) * sat(k * 6));
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.ellipse(x, y, rad, rad * 0.22, 0, 0, TAU);
