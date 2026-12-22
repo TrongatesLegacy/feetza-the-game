@@ -1,9 +1,9 @@
 // Mark of the Peel's card (Rare: a still and one idle beat; the gate's MP2, the searchlight, with the pilot's re-check:
-// the searchlight's circle the light, hard white, the yard in navy, the others dark shapes; painted in Rare batch 15,
+// the searchlight's circle the light, hard white, the yard in navy; painted in Rare batch 15,
 // 2026-12-15, the foot-as-subject pilot; finished in Rare batch 16 under the Epic feet bar). The card marks the foot it smacks: it takes more for a while. A prison yard at
-// night: a searchlight (its lamp leaning in at the top left) has snapped onto one foot among the others creeping across the yard,
-// and it stands frozen in the hard white circle, toes splayed, a ball and chain at its ankle; the others are dark
-// shapes at the circle's edge. Every few seconds the light snaps on again: a flash, the iris closing on it, the foot
+// night: a searchlight (its lamp leaning in at the top left) has snapped onto one foot creeping across the yard,
+// and it stands frozen in the hard white circle, toes splayed, a ball and chain at its ankle; the empty yard, the fence
+// and the mist round the circle (no other foot: the filler-feet run, 2026-12-22). Every few seconds the light snaps on again: a flash, the iris closing on it, the foot
 // flinching.
 //
 // Lit with the kit's lighting pass (keyLight): the searchlight is the one light, a hard white beam from the front,
@@ -14,7 +14,7 @@
 // off in a hard, cool terminator (the kit's `terminator`).
 //
 // Far to near: the sky, the cell block, the yard and the beam (traced), the tower, the fence and the wire, the mist at
-// its foot, the beam's haze, the dark feet, the circle's bright rim, the hero's contact, the ball and chain, the lamp
+// its foot, the beam's haze, the circle's bright rim, the hero's contact, the ball and chain, the lamp
 // and its glare (all still); the hero foot with its shackle and chain (a sprite). Live: the snap's flash, the iris and
 // the rim ringing (top), the foot's flinch.
 
@@ -23,7 +23,6 @@ import { cardCache } from '../../art/scene/cardCache';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLitFoot, litFoot, terminator } from '../../art/scene/litFoot';
-import { rimLit } from '../../art/scene/burn';
 import { smooth } from '../../art/scene/paint';
 import { RARE_BUDGET, flash, rareLive, rise, spring } from '../../art/scene/rare';
 import { pose, pxPerUnit } from '../../art/style/kit';
@@ -142,12 +141,6 @@ const FOOT_BOX = { x: FOOT.x - 112, y: 0, w: 224, h: FOOT.y + 10 };
 const BALL: V3 = [-0.72, 0.17, -0.52];
 const BALL_R = 0.17;
 const CUFF = { x: FOOT.x - 4, y: FOOT.y - FOOT.w * (TOE_BAND + (1.2 - TOE_BAND) * INSTEP), rx: 37, ry: 12 };
-
-/** The other feet, dark at the circle's edge: their soles (world), width (units), which. */
-const OTHERS = [
-  { id: 'tina', x: -1.18, z: 0.15, w: 0.85, flip: true },
-  { id: 'harold', x: 1.6, z: 0.45, w: 0.85, flip: false },
-];
 
 /** The searchlight on the hero: from the front, above, a little left; its shade the yard's navy; a navy rim behind. */
 const SPOT_LIGHT: FootLight = {
@@ -771,50 +764,6 @@ function tower(ctx: Ctx): void {
   ctx.restore();
 }
 
-// ——— the dark feet at the circle's edge ———
-
-const othersC = C.slot<LitFoot[]>();
-const NIGHT: FootLight = {
-  key: { from: [0, -1], lit: '#2a3456', shade: '#0e1228' },
-  rims: [{ from: [0, -1], col: '#3a4c90', a: 0.7, w: 2.5 }],
-};
-
-function others(ctx: Ctx): void {
-  const k = Math.min(2, pxPerUnit(ctx));
-  const feet = othersC.v ?? (othersC.v = OTHERS.map((o) => silhouette(litFoot(o.id, pose({ curl: -0.3, wiggle: [-0.4, 0.3, -0.3, 0.35, -0.3] }), o.w * (FL / (o.z - EYE[2])), { leg: 300, light: NIGHT, res: k, flip: o.flip }), o.x < 0 ? 1 : -1)));
-  for (const [i, o] of OTHERS.entries()) {
-    const [x, y] = proj(o.x, 0, o.z);
-    const w = o.w * (FL / (o.z - EYE[2]));
-    glowAt(ctx, x, y, w * 0.6, '#000008', 0.5, 0.25);
-    drawLitFoot(ctx, feet[i], { tilt: 0, sx: 1, sy: 1, lift: 0 }, x, y, w);
-  }
-}
-
-/** A lit foot made a dark shape: the night's navy over all of it, a thin cool rim along its top and outer edge. */
-function silhouette(f: LitFoot, side: number): LitFoot {
-  const [c, x] = makeCanvas(f.canvas.width, f.canvas.height);
-  x.drawImage(f.canvas, 0, 0);
-  x.globalCompositeOperation = 'source-atop';
-  x.fillStyle = rgba('#060a1a', 0.95);
-  x.fillRect(0, 0, c.width, c.height);
-  // the foot itself caught faintly by the circle's light bouncing off the yard, the leg rising into the night
-  const fh = 270 * (f.canvas.width / 220) * 0.5;
-  const g = x.createLinearGradient(0, f.oy, 0, f.oy - fh);
-  g.addColorStop(0, rgba('#1c2650', 0.6));
-  g.addColorStop(1, rgba('#2c3a70', 0));
-  x.fillStyle = g;
-  x.fillRect(0, f.oy - fh, c.width, fh + 4);
-  x.globalCompositeOperation = 'source-over';
-  return {
-    ...f,
-    canvas: rimLit(c, [
-      { from: [side, 0.5], col: '#7c8cc8', a: 0.6, w: 1.6 * f.k, soft: 1 * f.k },
-      { from: [-0.8, -0.6], col: '#c8d4ff', a: 0.75, w: 1.5 * f.k, soft: 0.8 * f.k },
-      { from: [0, 1], col: '#a0b0e8', a: 0.75, w: 1.6 * f.k, soft: 1 * f.k },
-    ]) as HTMLCanvasElement,
-  };
-}
-
 // ——— the ball and chain ———
 
 function ballAndChain(ctx: Ctx): void {
@@ -982,12 +931,37 @@ function world(ctx: Ctx): void {
   ctx.drawImage(haze, 0, 0, W, H);
   ctx.restore();
   haze.width = haze.height = 0;
-  // the others in front of the haze: solid dark shapes, not ghosts in it
-  others(ctx);
   ring(ctx);
+  puddle(ctx);
   contact(ctx);
   ballAndChain(ctx);
   glare(ctx);
+}
+
+/** A rain puddle out on the dark yard at the right, past the circle: black water holding a cool sliver of the sky's navy
+ *  along its far edge and two glints of the searchlight. */
+function puddle(ctx: Ctx): void {
+  const [x, y, rx, ry] = [478, 262, 46, 7];
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, -0.03, 0, TAU);
+  ctx.fillStyle = rgba('#02040c', 0.6);
+  ctx.fill();
+  ctx.clip();
+  const g = ctx.createLinearGradient(0, y - ry, 0, y + ry);
+  g.addColorStop(0, rgba('#5a6ab0', 0.5));
+  g.addColorStop(0.35, rgba('#1a2450', 0.25));
+  g.addColorStop(1, rgba('#000000', 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(x - rx, y - ry, rx * 2, ry * 2);
+  ctx.restore();
+  ctx.strokeStyle = rgba('#8a9ae0', 0.45);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, -0.03, Math.PI * 1.08, Math.PI * 1.75);
+  ctx.stroke();
+  glowFast(ctx, x - 18, y - 3, 5, '#e8eeff', 0.7);
+  glowFast(ctx, x + 10, y - 4, 3, '#e8eeff', 0.5);
 }
 
 /** The searchlight itself, at the top left where the beam comes in: the lamp's steel drum leaning into the picture, its
