@@ -13,16 +13,18 @@
 // the throat under it), per pixel; the coping, the board, the pizza and the dome with its strands, its tear and the
 // water sheeting down it, traced pixel by pixel with march.ts and inked; the white water where the lip lands and the
 // spray flung off the dome's sides. The beat: the breaker lands again: the dome squashes and springs back with a gleam,
-// a fresh burst of white water and spray, the sheets flaring, then it settles.
+// a fresh burst of white water and spray, the sheets flaring, then it settles. Under it, all loop (the ambient: loops
+// never pause), the storm goes on: rain driven slantwise, spindrift off the crest, drops flicking off the dome's sides,
+// water running down its streams and the sun glittering on the sea (stormAmbient).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowFast } from '../../art/scene/kit';
 import { type Sample, type V3, camera, dot, march, norm, normalAt, reflect, traceSolid } from '../../art/scene/march';
 import { type Pt, type RGB, add3, catmull, fbm, hash, hex, lengths, lerp3, mul3, nearest, pixels, put, sat, smooth, vnoise } from '../../art/scene/pixels';
-import { RARE_BUDGET, bump, rareLive, rise, spring, squash } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive, rise, spring, squash } from '../../art/scene/rare';
 import { type Ctx, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -861,6 +863,127 @@ function traced(ctx: Ctx, see: number, box: { x: number; y: number; w: number; h
   SEE = 0;
 }
 
+// ——— live: the storm (the ambient) ———
+
+/** The rain's slant (x per y: the gale drives it in from the right, off the sea). */
+const SLANT = -0.32;
+
+/** The ambient: the storm going on all loop, a function of the loop's phase p (each thing comes round a whole number of
+ *  times a loop): rain driven slantwise across the card, brightest in the sun's shaft; spindrift torn off the
+ *  breaker's crest and blown back over it; drops still flicking off the dome's sides where the spray flies; water
+ *  running down the dome's streams (glints sliding down them, squashed with the dome); and the sun glittering on the
+ *  sea under the break. */
+function stormAmbient(k: CardLive): RareAmbient {
+  const dome = k.sprite('dome');
+  const [, footY] = CAM.proj([0, 0, ZB]);
+  /** A point on the dome as its sprite is placed now (the beat squashes it about its foot). */
+  const onSprite = (x: number, y: number): [number, number] => [CROWN[0] + (x - CROWN[0]) * dome.scaleX, footY + (y - footY) * dome.scaleY];
+  const calm = k.calm;
+  const rain = Array.from({ length: calm ? 30 : 90 }, (_, i) => {
+    const z = rnd(i, 41);
+    const len = 10 + z * 16;
+    return { x0: -10 + rnd(i, 42) * (W + 120), f0: rnd(i, 43), c: 10 + Math.round(z * 4), len, d: H + 40 + len, w: 0.8 + z * 1, a: 0.3 + z * 0.25 };
+  });
+  /** Spindrift off the crest: where on the lip's top (its share of OUTER), how far it's blown. */
+  const drift = Array.from({ length: calm ? 12 : 34 }, (_, i) => {
+    const at = OUTER[Math.floor((0.28 + 0.5 * rnd(i, 44)) * (OUTER.length - 1))];
+    return { x: at[0], y: at[1], f0: rnd(i, 45), c: 2 + Math.floor(rnd(i, 46) * 3), dx: 26 + rnd(i, 47) * 40, dy: -10 - rnd(i, 48) * 22, r: 0.7 + rnd(i, 49) * 1.1 };
+  });
+  /** Drops flicking off the dome's sides: the still's spray, a few at a time. */
+  const flick = FLING.filter((_, i) => !calm || i % 3 === 0).map((f, i) => ({ ...f, f0: rnd(i, 51), c: 3 + Math.floor(rnd(i, 52) * 3) }));
+  /** Surges of water running down the dome's streams (three a stream). */
+  const runs = STREAMS.flatMap(([a, end], j) => [0, 1 / 3, 2 / 3].map((o) => ({ a, end, f0: (o + rnd(j, 53) * 0.3) % 1, c: 2 + (j % 2) })));
+  /** The sun's glitter on the sea under the break. */
+  const glit = Array.from({ length: calm ? 7 : 20 }, (_, i) => ({ x: 18 + rnd(i, 54) * 130, y: HZ + 6 + rnd(i, 55) ** 1.5 * 46, f0: rnd(i, 56), c: 3 + Math.floor(rnd(i, 57) * 4) }));
+  return {
+    draw(ctx, p) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      // the sun on the sea: points of glitter winking
+      ctx.globalCompositeOperation = 'lighter';
+      for (const g of glit) {
+        const q = (g.f0 + g.c * p) % 1;
+        const w = bump(q / 0.35, 0.4);
+        if (w < 0.02) continue;
+        glowFast(ctx, g.x, g.y, 4 + 3 * w, '#fff0c8', 0.62 * w);
+        ctx.fillStyle = rgba('#fffaf0', Math.min(1, 1.1 * w));
+        ctx.fillRect(g.x - 2.5 * w, g.y - 0.5, 5 * w, 1);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      // water running down the dome: surges sliding down each stream, a lens of water (its cool shadow under it, its
+      // sun-lit glint on top), in at nothing at the crown's sheet and out at nothing at the stream's end
+      for (const r of runs) {
+        const q = (r.f0 + r.c * p) % 1;
+        // (from just below the crown's sheet, so none starts over the white water on the crown)
+        const e = CAP - 0.05 - (CAP - 0.05 - r.end) * q;
+        const a = Math.sin(Math.PI * q) ** 0.7;
+        const [x0, y0] = onSprite(...CAM.proj(onDome(r.a, e + 0.13, 0.04)));
+        const [x1, y1] = onSprite(...CAM.proj(onDome(r.a, e, 0.04)));
+        const sy = 1.6;
+        ctx.strokeStyle = rgba('#5a7a84', 0.4 * a);
+        ctx.lineWidth = 3.8;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0 + sy);
+        ctx.lineTo(x1, y1 + sy);
+        ctx.stroke();
+        // its body of water, soft, and the sun's glint along it (warm on the sun's side)
+        const warm = r.a < -1.5;
+        ctx.strokeStyle = rgba(warm ? '#fff6e4' : '#eef8f8', 0.35 * a);
+        ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+        ctx.strokeStyle = rgba(warm ? '#fffaf0' : '#ffffff', 0.75 * a);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo((x0 * 2 + x1) / 3, (y0 * 2 + y1) / 3);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+      }
+      // drops flicking off the dome's sides, arcing out and down
+      for (const f of flick) {
+        const q = (f.f0 + f.c * p) % 1;
+        const t = 0.25 + 0.9 * q;
+        const x = f.x + f.vx * t;
+        const y = f.y + f.vy * t + 30 * t * t;
+        const a = Math.min(1, q * 6) * (1 - q);
+        ctx.fillStyle = rgba('#f4faf8', 0.85 * a);
+        ctx.beginPath();
+        ctx.arc(x, y, f.r * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // spindrift: fine spray torn off the crest and blown up and back over the wave
+      for (const s of drift) {
+        const q = (s.f0 + s.c * p) % 1;
+        const x = s.x + s.dx * q;
+        const y = s.y + s.dy * q - 6 * Math.sin(Math.PI * q);
+        const a = Math.min(1, q * 5) * (1 - q) ** 1.4;
+        ctx.fillStyle = rgba('#f2f8f6', 0.8 * a);
+        ctx.beginPath();
+        ctx.arc(x, y, s.r * (1 + 0.5 * q), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // the rain, driven slantwise across everything, brightest in the sun's shaft
+      for (const d of rain) {
+        const f = (d.f0 + d.c * p) % 1;
+        const y1 = -20 + f * d.d;
+        const y0 = y1 - d.len;
+        const x1 = d.x0 + y1 * SLANT;
+        const x0 = d.x0 + y0 * SLANT;
+        const l = shaft(x1, y1);
+        ctx.strokeStyle = rgba(l > 0.2 ? '#fff4dc' : '#dce6ea', d.a * (1 + 1.4 * l));
+        ctx.lineWidth = d.w;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+  };
+}
+
 export const SHIELD_CARD: CardSceneSpec = {
   id: 'shield',
   frame: 'window',
@@ -942,5 +1065,6 @@ registerCardScene(
         },
       };
     },
+    ambient: stormAmbient,
   }),
 );
