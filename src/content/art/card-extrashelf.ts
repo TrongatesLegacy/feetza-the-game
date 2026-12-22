@@ -1316,14 +1316,14 @@ function shelfAmbient(k: CardLive) {
     return {
       x0: s0[0] + (s1[0] - s0[0]) * a,
       y0: s0[1] + (s1[1] - s0[1]) * a - 3,
-      drift: 10 + h01(i, 2) * 34,
+      drift: 10 + h01(i, 2) * 22,
       fall: 4 + h01(i, 4) * 12 + (1 - a) * 6,
       lift: 3 + h01(i, 3) * 8,
       c: 1 + Math.floor(h01(i, 5) * 2),
       ph: h01(i, 6),
       spin: 3 + Math.floor(h01(i, 7) * 4),
       warm: h01(i, 8) < 0.7,
-      z: 0.9 + h01(i, 9) * 0.9,
+      z: 1.3 + h01(i, 9) * 1.1,
     };
   });
   // the face's corner stars and its gem (across, down: 0…1 on the face)
@@ -1351,14 +1351,13 @@ function shelfAmbient(k: CardLive) {
         const turn = Math.abs(Math.cos(TAU * f.spin * p + f.ph * 9));
         const a = Math.sin(Math.PI * q) ** 0.8 * (0.35 + 0.65 * turn);
         if (a < 0.02) continue;
-        ctx.fillStyle = rgba(f.warm ? '#ffe2b8' : '#c8e2ff', 0.85 * a);
+        ctx.fillStyle = rgba(f.warm ? '#ffe2b8' : '#c8e2ff', a);
         ctx.fillRect(x - f.z / 2, y - (f.z * (0.4 + 0.6 * turn)) / 2, f.z, f.z * (0.4 + 0.6 * turn));
       }
       ctx.restore();
-      ctx.restore();
-      // the foil's sheen: a soft band of light crossing the face once a loop, from its top left, between the beats (it
-      // wraps while it's off the face)
-      const s = -0.5 + 2.4 * ((p + 0.36) % 1);
+      // the foil's sheen: a soft band of light crossing the face once a loop, between the beats (from just after one ends
+      // to just before the next starts; off the face the rest of the loop, and it wraps there)
+      const s = -0.45 + 3.5 * ((p + 0.34) % 1);
       if (s > -0.45 && s < 1.85) {
         ctx.save();
         cardPath(ctx, dx);
@@ -1366,11 +1365,11 @@ function shelfAmbient(k: CardLive) {
         ctx.transform(CARD_U[0] - CARD_O[0], CARD_U[1] - CARD_O[1], CARD_V[0] - CARD_O[0], CARD_V[1] - CARD_O[1], CARD_O[0] + dx, CARD_O[1] + dy);
         // (slanted: a band leaning back across the face)
         ctx.transform(1, 0, 0.45, 1, 0, 0);
-        const g = ctx.createLinearGradient(s - 0.5 - 0.16, 0, s - 0.5 + 0.16, 0);
+        const g = ctx.createLinearGradient(s - 0.5 - 0.24, 0, s - 0.5 + 0.24, 0);
         g.addColorStop(0, 'rgba(200,232,255,0)');
-        g.addColorStop(0.38, 'rgba(210,236,255,0.18)');
-        g.addColorStop(0.5, 'rgba(240,250,255,0.55)');
-        g.addColorStop(0.62, 'rgba(210,236,255,0.18)');
+        g.addColorStop(0.35, 'rgba(210,236,255,0.14)');
+        g.addColorStop(0.5, 'rgba(240,250,255,0.32)');
+        g.addColorStop(0.65, 'rgba(210,236,255,0.14)');
         g.addColorStop(1, 'rgba(200,232,255,0)');
         ctx.globalCompositeOperation = 'lighter';
         ctx.fillStyle = g;
