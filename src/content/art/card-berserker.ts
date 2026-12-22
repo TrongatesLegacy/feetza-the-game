@@ -1,24 +1,22 @@
 // Berserker's card (Epic: a window, always moving): the rodeo (the Epic gate, BK3). A dusty rodeo arena at night
-// under floodlights, low on the sawdust: the stands packed with a roaring crowd of feet in silhouette against the
-// floodlit haze, camera flashes popping, the arena's timber rails, and in the middle a rodeo clown's barrel with a red
+// under floodlights, low on the sawdust: the empty bleachers rising into the floodlit haze, the show's banners hung there,
+// camera flashes popping, the arena's timber rails, and in the middle a rodeo clown's barrel with a red
 // cape flying from a pole. Hairy Harold has gone berserk: head down, steam jetting off his toes, he paws the dirt and
 // charges the cape; it whips up and aside at the last moment, he thunders through and overshoots, skids in a spray of
 // sawdust, turns, paws, snorts, and charges back the other way. Hot red and white against deep blue.
 //
-// Far to near: the night sky and the floodlights, the stands and the crowd, the rails, the arena floor; live: Harold
+// Far to near: the night sky and the floodlights, the empty stands, the rails, the arena floor; live: Harold
 // (his charge, his skids, the steam, the dirt), the cape, the floodlights' glare, the camera flashes.
 
 import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
-import { footCrowd } from '../../art/scene/crowd';
 import { type R, glowAt, glowFast, groundShadow, solid } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFootSteps, shapedLeg } from '../../art/scene/litFoot';
 import { surface } from '../../art/scene/paint';
 import { texture } from '../../art/scene/texture';
-import type { Ground } from '../../art/scene/world';
 import { pose } from '../../art/style/kit';
-import { type Ctx, rgba } from '../../art/util';
+import { type Ctx, mix, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
 const C = cardCache('berserker');
@@ -107,39 +105,127 @@ function floodlights(ctx: Ctx): void {
   }
 }
 
-/** The stands: tiers of seats rising behind the rails, packed with a crowd of feet in silhouette against the floodlit
- *  haze, bunting along the front. */
+/** The stands: empty bleachers rising behind the rails (tiers of timber benches catching the floodlights, steel risers in
+ *  shadow, aisles of steps with handrails), a pair of the show's banners hung from the back, the lamps' warm pools, all
+ *  under the haze the lights make; bunting along the front. Nobody in them: the bull and the cape are the show. */
 function stands(ctx: Ctx, r: R): void {
   const g = ctx.createLinearGradient(0, 50, 0, RAIL);
-  g.addColorStop(0, '#2a2a4a');
-  g.addColorStop(1, '#3a3050');
+  g.addColorStop(0, '#24223e');
+  g.addColorStop(1, '#2e2844');
   ctx.fillStyle = g;
   ctx.fillRect(0, 60, W, RAIL - 60);
+  // the tiers, back (high, small, hazed) to front (low, big)
+  const tiers: { y: number; h: number; d: number }[] = [];
+  let y = RAIL - 30;
+  for (let i = 0; i < 8; i++) {
+    const h = 15 * 0.86 ** i;
+    tiers.push({ y: y - h, h, d: i / 7 });
+    y -= h;
+  }
+  for (const tr of tiers.reverse()) {
+    const air = (c: string) => mix(c, '#6a6090', 0.1 + tr.d * 0.4);
+    // the riser: steel in shadow, a seam of light under each bench's lip
+    ctx.fillStyle = air('#131122');
+    ctx.fillRect(0, tr.y + tr.h * 0.42, W, tr.h * 0.58);
+    // the bench: a timber plank, its top lit by the lamps above, its face darker
+    const by = tr.y;
+    const bh = tr.h * 0.42;
+    solid(ctx, (c) => c.rect(-4, by, W + 8, bh), { x: -4, y: by, w: W + 8, h: bh }, 'wood', air('#5a4252'), { line: CARD_LINE * 0.4, ink: air(INK), texA: 0.35 });
+    ctx.fillStyle = rgba('#ffe8c8', 0.26 * (1 - tr.d * 0.6));
+    ctx.fillRect(0, by + 0.6, W, Math.max(0.8, bh * 0.22));
+    // the bench's shadow on the riser below it
+    const sg = ctx.createLinearGradient(0, by + bh, 0, by + bh + tr.h * 0.4);
+    sg.addColorStop(0, rgba('#05040e', 0.55));
+    sg.addColorStop(1, rgba('#05040e', 0));
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, by + bh, W, tr.h * 0.4);
+    // its support brackets, under the plank
+    ctx.fillStyle = air('#3a3650');
+    for (let x = 14 + (tr.d * 40) % 30; x < W; x += 46 - tr.d * 14) ctx.fillRect(x, by + bh, 2.4 - tr.d, tr.h * 0.58);
+  }
+  // the aisles: a run of steps up through the benches, a steel handrail up each
+  const top = tiers[0].y;
+  for (const ax of [96, 286, 470]) {
+    const wd = 22;
+    ctx.fillStyle = mix('#1e1a30', '#6a6090', 0.2);
+    ctx.beginPath();
+    ctx.moveTo(ax - wd * 0.5, RAIL - 30);
+    ctx.lineTo(ax + wd * 0.5, RAIL - 30);
+    ctx.lineTo(ax + wd * 0.28, top);
+    ctx.lineTo(ax - wd * 0.28, top);
+    ctx.closePath();
+    ctx.fill();
+    for (const tr of tiers) {
+      const k = (tr.y - top) / (RAIL - 30 - top);
+      const hw = lerp(wd * 0.28, wd * 0.5, k);
+      // two steps a tier, their noses lit
+      for (const f of [0, 0.5]) {
+        const sy = tr.y + tr.h * f;
+        ctx.fillStyle = rgba('#e8dcd0', 0.28 * (1 - tr.d * 0.5));
+        ctx.fillRect(ax - hw, sy, hw * 2, Math.max(0.7, tr.h * 0.1));
+        ctx.fillStyle = rgba('#0a0814', 0.4);
+        ctx.fillRect(ax - hw, sy + tr.h * 0.1, hw * 2, tr.h * 0.14);
+      }
+    }
+    // the handrail up its middle: posts and a rail, a glint where the lamps catch it
+    ctx.strokeStyle = mix('#6a6a80', '#6a6090', 0.3);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(ax, RAIL - 30);
+    ctx.lineTo(ax, top - 6);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#fff6e0', 0.6);
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(ax - 0.6, top + 4);
+    ctx.lineTo(ax - 0.6, top + 22);
+    ctx.stroke();
+  }
+  // the show's banners, hung from the stands' back between the masts: red and white, a gold star, fringed
+  for (const [bx, bw] of [[76, 30], [446, 30]] as const) {
+    const by = 62;
+    const bh = 46;
+    const path = (c: Ctx) => {
+      c.moveTo(bx - bw / 2, by);
+      c.lineTo(bx + bw / 2, by);
+      c.lineTo(bx + bw / 2, by + bh);
+      c.lineTo(bx, by + bh - 8);
+      c.lineTo(bx - bw / 2, by + bh);
+      c.closePath();
+    };
+    solid(ctx, path, { x: bx - bw / 2, y: by, w: bw, h: bh }, 'canvas', mix('#c8202a', '#8a80b0', 0.22), { line: CARD_LINE * 0.5, ink: INK, texA: 0.3 });
+    ctx.fillStyle = mix('#f4ece0', '#8a80b0', 0.2);
+    ctx.fillRect(bx - bw / 2 + 3, by + 4, bw - 6, 5);
+    ctx.fillRect(bx - bw / 2 + 3, by + 12, bw - 6, 2);
+    // the star
+    ctx.fillStyle = '#ffd060';
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+      const rr = k % 2 ? 3.6 : 8.4;
+      ctx.lineTo(bx + Math.cos(a) * rr, by + 26 + Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+    // its pole
+    ctx.strokeStyle = '#8a7a6a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(bx - bw / 2 - 3, by - 1);
+    ctx.lineTo(bx + bw / 2 + 3, by - 1);
+    ctx.stroke();
+  }
+  // the lamps' warm pools on the upper tiers under each mast, the gaps between them falling cooler
+  for (const [lx] of LAMPS) glowAt(ctx, lx, 84, 90, '#ffd8a0', 0.16, 0.45);
   // the haze the lights make over them
-  const hz = ctx.createLinearGradient(0, 40, 0, 120);
-  hz.addColorStop(0, rgba('#c8c0e0', 0));
-  hz.addColorStop(1, rgba('#c8c0e0', 0.35));
+  const hz = ctx.createLinearGradient(0, 40, 0, 130);
+  hz.addColorStop(0, rgba('#c8c0e0', 0.04));
+  hz.addColorStop(1, rgba('#c8c0e0', 0.22));
   ctx.fillStyle = hz;
-  ctx.fillRect(0, 40, W, 90);
-  const G: Ground = { horizon: 20, vx: 280, foot: 150, w: W * 1.2 };
-  footCrowd(ctx, {
-    g: G,
-    ids: ['bob', 'tony', 'patty', 'clara', 'tina', 'sock', 'garlicgary', 'baby'],
-    rows: 4,
-    z0: 1,
-    z1: 1.9,
-    u0: -1.3,
-    u1: 1.3,
-    size: 38,
-    density: 0.85,
-    leg: 90,
-    air: { color: '#8a80b0', far: 0.5 },
-    backlit: 0.82,
-    shadowCol: '#140c24',
-    lightX: 280,
-    lightCol: '#fff0d0',
-    seed: 5,
-  });
+  ctx.fillRect(0, 40, W, 95);
   // bunting along the stands' front
   for (let i = 0; i < 24; i++) {
     const x = i * 24 + 6;
@@ -358,9 +444,10 @@ function bullAt(t: number): { x: number; dir: number; lean: number; run: number;
     dir = t < T.skid2 + 0.25 ? -1 : 1;
     hop = t < T.skid2 + 0.5 ? Math.sin(((t - T.skid2) / 0.5) * Math.PI) * 18 : 0;
   }
-  // pawing whenever he's waiting to go: a scrape every half second
+  // pawing whenever he's waiting to go: a scrape every half second (phased so he's mid-stride, foot down, at the loop
+  // point: the loop wraps without a jump)
   const waiting = run === 0 && skid === 0 && hop === 0;
-  const paw = waiting ? Math.max(0, Math.sin(t * w(14))) : 0;
+  const paw = waiting ? Math.max(0, -Math.cos(t * w(14))) : 0;
   // (kept near upright: a foot leaning far over reads as a trunk or a fist)
   const lean = dir * (run * 0.09 + 0.03) - dir * skid * 0.08;
   return { x, dir, lean, run, paw, skid, hop };
