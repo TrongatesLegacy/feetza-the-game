@@ -18,11 +18,11 @@ import { keyLight } from '../../art/scene/keyLight';
 import { type R, glowAt, glowFast, solid } from '../../art/scene/kit';
 import { shaft } from '../../art/scene/light';
 import { surface } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, ambientMotes, bump, flash, rareLive, spring } from '../../art/scene/rare';
 import { texture } from '../../art/scene/texture';
 import { coin, twinkle } from '../../art/scene/treasure';
 import { type Ctx, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -38,6 +38,11 @@ const LID = { top: 46, x0: 202, x1: 432 };
 /** The keyhole, and the key's bow (its centre, its ring's radius) out in front of it, down and to the left. */
 const HOLE = { x: CX, y: 206 };
 const BOW = { x: CX - 98, y: 210, r: 38 };
+
+/** The hatch's grating overhead (its left edge and width): the moon comes through it. */
+const GRATE = { x: 44, w: 96 };
+/** The moonlight's shaft from the grating down to the deck: its top edge (y, left, right) and its foot's. */
+const SHAFT = { y0: 14, l0: GRATE.x + 4, r0: GRATE.x + GRATE.w - 4, y1: FLOOR + 40, l1: GRATE.x + 30, r1: GRATE.x + GRATE.w + 70 };
 
 /** The one light: the gold heaped in the chest. */
 /** The moon through the grating: a cool rim on the far sides of things. */
@@ -83,7 +88,7 @@ function hold(ctx: Ctx, r: R): void {
   }
   // the deck beams overhead and the hatch's grating, moonlit
   solid(ctx, (p) => p.rect(0, 0, W, 22), { x: 0, y: 0, w: W, h: 22 }, 'wood', '#2a2230', { line: CARD_LINE * 0.8, ink: INK, depth: 0.3 });
-  const G = { x: 44, w: 96 };
+  const G = GRATE;
   ctx.fillStyle = '#2a3a66';
   ctx.fillRect(G.x, 0, G.w, 16);
   ctx.fillStyle = '#0c0c1a';
@@ -91,7 +96,7 @@ function hold(ctx: Ctx, r: R): void {
   ctx.fillRect(G.x, 6, G.w, 3);
   glowAt(ctx, G.x + G.w / 2, 8, 60, '#8ab0ff', 0.3, 0.5);
   // moonlight falling through it in shafts, a cool pool on the deck
-  shaft(ctx, r, [G.x + 4, 14, G.x + G.w - 4, 14], [G.x + 30, FLOOR + 40, G.x + G.w + 70, FLOOR + 40], '#8aaaf0', 0.3, { streaks: 5, motes: 14 });
+  shaft(ctx, r, [SHAFT.l0, SHAFT.y0, SHAFT.r0, SHAFT.y0], [SHAFT.l1, SHAFT.y1, SHAFT.r1, SHAFT.y1], '#8aaaf0', 0.3, { streaks: 5, motes: 14 });
   // the deck: worn planks running back to a point above the chest
   ctx.save();
   ctx.beginPath();
@@ -725,6 +730,66 @@ export const SKELETONKEY_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.55),
 };
 
+const sat = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
+/** A fixed hash of (i, j) in 0…1 (the ambient never draws crand). */
+const h01 = (i: number, j: number): number => {
+  const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/** How lit a speck of dust is in the moonlight's shaft at (x, y): soft at the shaft's sides, dimmer as it falls, gone
+ *  by the deck and round the key's bow (it stands in the shaft's foot: no dust drawn over it). */
+function moonlit(x: number, y: number): number {
+  const t = (y - SHAFT.y0) / (SHAFT.y1 - SHAFT.y0);
+  if (t <= 0 || t >= 1) return 0;
+  const l = SHAFT.l0 + (SHAFT.l1 - SHAFT.l0) * t;
+  const r = SHAFT.r0 + (SHAFT.r1 - SHAFT.r0) * t;
+  const side = sat(Math.min(x - l, r - x) / 16);
+  const deck = sat((FLOOR + 14 - y) / 26);
+  const bow = sat((Math.hypot(x - BOW.x, y - BOW.y) - BOW.r - 10) / 14);
+  return side * deck * bow * (1 - 0.45 * t);
+}
+
+/** The ambient (all loop, under the beat): dust sinking through the moonlight from the grating, cold specks drifting
+ *  down the shaft; the heap's coins winking in the gold's light, a few at a time; and the gold's light breathing. */
+function keyAmbient(k: CardLive) {
+  const dust = ambientMotes({
+    box: { x: SHAFT.l0 - 6, y: SHAFT.y0, w: SHAFT.r1 - SHAFT.l0 + 6, h: FLOOR - SHAFT.y0 + 10 },
+    n: 44,
+    down: true,
+    cross: 2,
+    size: [0.8, 1.7],
+    col: '#d8e4ff',
+    a: 0.95,
+    lit: moonlit,
+    calm: k.calm,
+  });
+  // where the coins catch the light: spots on the heap's dome, each winking once or twice a loop
+  const NG = 14;
+  const glints = Array.from({ length: k.calm ? 5 : NG }, (_, i) => {
+    const u = -0.85 + (1.7 * (i + 0.5 * h01(i, 1))) / NG;
+    return {
+      x: CX + 6 + u * (CH.x1 - CH.x0) * 0.47,
+      y: CH.top + 2 - Math.sqrt(1 - u * u) * 40 * (0.45 + 0.5 * h01(i, 2)),
+      c: 2 + (i % 2),
+      ph: (i * 0.618 + 0.2 * h01(i, 3)) % 1,
+      s: 8 + h01(i, 4) * 5,
+      rot: (h01(i, 5) - 0.5) * 0.5,
+    };
+  });
+  return {
+    draw(ctx: Ctx, p: number) {
+      dust.draw?.(ctx, p, -1);
+      // the gold's light breathing (two slow swells a loop)
+      glowFast(ctx, CX, CH.top - 22, 150, '#ffb43a', 0.05 + 0.05 * Math.sin(TAU * 2 * p));
+      for (const g of glints) {
+        const a = Math.max(0, Math.sin(TAU * (g.c * p + g.ph))) ** 4;
+        if (a > 0.02) twinkle(ctx, g.x, g.y, g.s * (0.6 + 0.4 * a), a, g.rot);
+      }
+    },
+  };
+}
+
 registerCardScene(
   SKELETONKEY_CARD,
   rareLive({
@@ -732,6 +797,7 @@ registerCardScene(
     at: 2.2,
     dur: 1.6,
     sprites: { key: 1 },
+    ambient: keyAmbient,
     setup(k) {
       const keyS = k.sprite('key');
       keyS.pivot = [HOLE.x, HOLE.y - 6];
