@@ -79,5 +79,4 @@ export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
   freeze: 0.33, // legendary
   herosummit: 0.6, // legendary
   midascurse: 0.33, // legendary
-  zeus: 0.8, // legendary
 };
