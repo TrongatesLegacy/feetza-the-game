@@ -183,6 +183,36 @@ const SPINE_LEN = (() => {
   return l;
 })();
 
+/** The open mouth, seen side on: a V from the hinge (deep in the head, under the eye) opening forward past the snout.
+ *  It's see-through (no inside of the mouth, no far jaw): the eel isn't painted in it, so the tank shows between the
+ *  jaws with the charge in the gap. `hinge`, and the unit directions of the upper (back) jaw's and lower (belly) jaw's
+ *  inner edges from it. */
+const GAPE = (() => {
+  const s = SAMPLES[0];
+  // (the eel faces along -tangent at the snout; + across is its belly)
+  const fx = -s.tx;
+  const fy = -s.ty;
+  const px = -fy;
+  const py = fx;
+  const hinge: [number, number] = [MOUTH[0] - fx * 24 + px, MOUTH[1] - fy * 24 + py];
+  const dir = (a: number, b: number): [number, number] => {
+    const x = fx * a + px * b;
+    const y = fy * a + py * b;
+    const l = Math.hypot(x, y);
+    return [x / l, y / l];
+  };
+  return { hinge, up: dir(26, -10), lo: dir(26, 9), f: [fx, fy] as [number, number], p: [px, py] as [number, number] };
+})();
+/** How far (card units) a point is outside the open mouth's V: negative inside the gap. */
+function gapeDist(x: number, y: number): number {
+  const dx = x - GAPE.hinge[0];
+  const dy = y - GAPE.hinge[1];
+  // (each edge's line: + away from the gap, towards its jaw)
+  const du = GAPE.up[1] * dx - GAPE.up[0] * dy;
+  const dl = GAPE.lo[0] * dy - GAPE.lo[1] * dx;
+  return Math.max(du, dl);
+}
+
 /** The nearest spine sample to a point (a coarse pass, then the neighbours), with the signed distance across. */
 function nearest(x: number, y: number): { i: number; d: number; across: number } {
   let bi = 0;
@@ -386,6 +416,9 @@ function eelPx(x: number, y: number, o: Float32Array): void {
   const t = s.t;
   // (well clear of the body and its fin: nothing to paint)
   if (nb.d > radius(t) * 1.6 + 4) return;
+  // the open mouth: nothing painted in it, the tank shows through
+  const gd = t < 0.1 ? gapeDist(x, y) : 9;
+  if (gd < 0) return;
   const along = t * SPINE_LEN;
   // the puffs: the radius swells and pinches along it, like a cornicione's rolls
   const puff = 1 + 0.05 * Math.sin(along * 0.24) + 0.06 * (fbm(along * 0.08, 3, 2) - 0.5);
@@ -474,8 +507,13 @@ function eelPx(x: number, y: number, o: Float32Array): void {
   R += spot * 0.95;
   G += spot * 0.8;
   B += spot * 1.1;
-  // the ink line round it
-  const ink = smooth(0.9, 0.99, Math.abs(w)) * (1 - rim * 0.6);
+  // the jaws' inner edges along the gap: a lit pink gum, inked at the edge
+  const gum = smooth(3.2, 1.6, gd) * smooth(0.3, 1.2, gd);
+  R = R * (1 - gum * 0.6) + gum * 0.6 * 0.95;
+  G = G * (1 - gum * 0.6) + gum * 0.6 * 0.5;
+  B = B * (1 - gum * 0.6) + gum * 0.6 * 0.62;
+  // the ink line round it, and along the gap's edges
+  const ink = Math.max(smooth(0.9, 0.99, Math.abs(w)) * (1 - rim * 0.6), smooth(1.1, 0.4, gd) * 0.9);
   R = R * (1 - ink) + 0.02 * ink;
   G = G * (1 - ink) + 0.04 * ink;
   B = B * (1 - ink) + 0.06 * ink;
@@ -493,34 +531,37 @@ function face(ctx: Ctx): void {
   const fy = -s.ty;
   const px = -fy;
   const py = fx;
-  // the mouth: a dark wedge opening at the snout, its lips crust
-  const m0: [number, number] = [MOUTH[0] - fx * 4, MOUTH[1] - fy * 4];
-  ctx.fillStyle = '#12061c';
+  // the mouth: open, see-through (the eel's pixels leave its V out); only a little dark in the corner where the jaws
+  // meet, and little crust teeth on both jaws' inner edges, pointing into the gap
+  const [hx, hy] = GAPE.hinge;
+  ctx.fillStyle = rgba('#12061c', 0.85);
   ctx.beginPath();
-  ctx.moveTo(m0[0] - fx * 22 + px * 1, m0[1] - fy * 22 + py * 1);
-  ctx.lineTo(m0[0] + fx * 6 - px * 13, m0[1] + fy * 6 - py * 13);
-  ctx.quadraticCurveTo(m0[0] + fx * 10, m0[1] + fy * 10, m0[0] + fx * 6 + px * 12, m0[1] + fy * 6 + py * 12);
+  ctx.moveTo(hx - fx * 1.5, hy - fy * 1.5);
+  ctx.lineTo(hx + GAPE.up[0] * 7, hy + GAPE.up[1] * 7);
+  ctx.quadraticCurveTo(hx + fx * 4, hy + fy * 4, hx + GAPE.lo[0] * 7, hy + GAPE.lo[1] * 7);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = '#2a1208';
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-  // little teeth: crumbs of crust
   ctx.fillStyle = '#f2dcb0';
-  for (let i = 0; i < 4; i++) {
-    const tt = (i + 0.5) / 4;
-    const bx = m0[0] - fx * (18 - tt * 20) - px * (1 + tt * 10);
-    const by = m0[1] - fy * (18 - tt * 20) - py * (1 + tt * 10);
-    ctx.beginPath();
-    ctx.moveTo(bx, by);
-    ctx.lineTo(bx + px * 3 + fx * 1.5, by + py * 3 + fy * 1.5);
-    ctx.lineTo(bx + fx * 3, by + fy * 3);
-    ctx.closePath();
-    ctx.fill();
+  ctx.strokeStyle = rgba('#2a1208', 0.8);
+  ctx.lineWidth = 0.6;
+  for (const [d, k] of [[GAPE.up, 1], [GAPE.lo, -1]] as const) {
+    // (into the gap: from the upper jaw towards the belly, from the lower towards the back)
+    const ix = px * k;
+    const iy = py * k;
+    for (let i = 0; i < 4; i++) {
+      const l = 10 + i * 4.6;
+      const bx = hx + d[0] * l;
+      const by = hy + d[1] * l;
+      ctx.beginPath();
+      ctx.moveTo(bx - d[0] * 1.4, by - d[1] * 1.4);
+      ctx.lineTo(bx + ix * 3.2 + d[0] * 0.6, by + iy * 3.2 + d[1] * 0.6);
+      ctx.lineTo(bx + d[0] * 1.6, by + d[1] * 1.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
   }
-  // the charge: a violet-white ball in its jaws
-  glowAt(ctx, MOUTH[0], MOUTH[1], 90, '#9a50ff', 0.45);
-  glowAt(ctx, MOUTH[0], MOUTH[1], 40, '#c08aff', 0.7);
+  // the charge: a violet-white ball in its jaws (its glow lies on the water behind, eel())
   glowAt(ctx, MOUTH[0], MOUTH[1], 13, '#f8f2ff', 1);
   twinkle(ctx, MOUTH[0], MOUTH[1], 30, 1, 0.2, '#f6eeff');
   // the eye: behind the mouth on its back side, glaring, rimmed violet
@@ -571,6 +612,11 @@ function eel(ctx: Ctx): void {
     SAMPLES.forEach((p, i) => (i ? c.lineTo(p.x + 7, p.y + 12) : c.moveTo(p.x + 7, p.y + 12)));
     c.stroke();
   }, 0.25);
+  // the charge's glow on the water round its head: behind the eel, so the open jaws stand dark against it and it
+  // shows through the gap between them
+  glowAt(ctx, MOUTH[0], MOUTH[1], 90, '#9a50ff', 0.45);
+  glowAt(ctx, MOUTH[0], MOUTH[1], 40, '#c08aff', 0.7);
+  glowAt(ctx, MOUTH[0], MOUTH[1], 26, '#d8b8ff', 0.5);
   pixels(ctx, EEL_BOX, eelPx);
   face(ctx);
 }
