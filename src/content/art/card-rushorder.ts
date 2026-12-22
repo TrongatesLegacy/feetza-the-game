@@ -1,449 +1,801 @@
-// Rush Order's card (Rare: a still and one idle beat; the Rare gate, RO1, the rocket). A suburban back garden at a
-// violet dusk, seen from the far end by the shed: a pizza box strapped with parcel tape to a big firework rocket has
-// just roared off its launch stand in the middle of the lawn, and climbs away up the sky on a fizzing gold trail of
-// sparks that curls down to the stand in a cloud of smoke lit orange. Three small feet on the lawn lean away from the
-// blast with their toes curled. Every few seconds the rocket's motor stutters and kicks: a jolt up, a fat flare at its
-// tail and a spit of sparks.
+// Rush Order's card (Rare: a still and one idle beat; the Rare gate's RO1, the rocket, rebuilt in Rare fix run 4,
+// 2026-12-22). The card makes the counter's pizzas cheaper (and its rerolls dearer), so: a pizza box parcel-taped to a
+// big firework rocket roars up out of a suburban back garden at a violet dusk, a SALE sticker slapped on its lid (−30%):
+// the order rushed out, and cheaper. No foot.
 //
-// Far to near: the sky, the rooftops and the garden, the trail and the smoke (painted once), the feet (painted
-// once); the rocket (a sprite that jolts). Live: the beat (the flare and the sparks).
+// Lit with the kit's lighting pass (keyLight): the one light is the motor's flame, white-hot at the nozzle under the
+// box, the hot spot of the picture. It lights the box's underside gold (a hard terminator where the bottom turns to
+// the lid), the tube and the fins from below, the smoke's bellies orange and the fence and lawn round where it climbs
+// from; the dusk is the fill (violet from above) and the moon a cool rim on the left.
+//
+// Far to near, per pixel: the sky (stars, a crescent moon), the rooftops and trees, the fence's boards, the hedge, the
+// lawn; the smoke trail, each billow a lit lump with a crisp edge; then traced pixel by pixel with march.ts and inked:
+// the rocket (a red paper tube with a gold spiral, a gold cone, three fins and its guide stick) and the pizza box taped
+// to it (corrugated kraft card, a grease spot, two bands of parcel tape); its print and the sticker laid on the lid; the
+// flame and the sparks. The beat (top): the motor kicks: the flame flares long, a spit of sparks, a fresh puff of smoke.
 
-import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
-import { type R, glowFast, groundShadow, lightPool, solid } from '../../art/scene/kit';
-import { softly } from '../../art/scene/paint';
-import { type FootLight, drawLitFoot, farFoot, litFoot } from '../../art/scene/litFoot';
-import { RARE_BUDGET, bump, rareLive, spring } from '../../art/scene/rare';
-import { skyFill, stars } from '../../art/scene/sky';
-import { STANCES } from '../../art/style/figure';
-import { type Ctx, mix, rgba } from '../../art/util';
+import { type CardSceneSpec } from '../../art/scene/card';
+import { keyLight } from '../../art/scene/keyLight';
+import { glowFast } from '../../art/scene/kit';
+import { type Sample, type V3, camera, cross, dot, march, norm, normalAt, reflect, traceSolid } from '../../art/scene/march';
+import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, sat, smooth, vnoise } from '../../art/scene/pixels';
+import { RARE_BUDGET, bump, rareLive, rise } from '../../art/scene/rare';
+import { type Ctx, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
-/** The lawn's far edge (the fence's foot). */
-const GY = 196;
-/** The launch stand on the lawn, and the rocket climbing away (its tail, its heading). */
-const STAND = { x: 236, y: 238 };
-const ROCKET = { x: 350, y: 112, ang: -1.18, len: 92 };
-/** The trail from the stand up to the rocket's tail: a curve (the rocket swung right as it left). */
-const TRAIL: [number, number][] = [
-  [STAND.x, STAND.y - 26],
-  [STAND.x + 8, 170],
-  [STAND.x + 56, 128],
-  [ROCKET.x - 10, ROCKET.y + 34],
-];
-const FEET = [
-  { id: 'tina', x: 108, y: 258, w: 40, flip: false, tilt: -0.16 },
-  { id: 'harold', x: 410, y: 232, w: 34, flip: true, tilt: 0.16 },
-  { id: 'baby', x: 470, y: 268, w: 38, flip: true, tilt: 0.2 },
-];
+const INK = '#0a0614';
+const HEX: Record<string, RGB> = {};
+const hx = (h: string): RGB => (HEX[h] ??= hex(h));
+const len2 = (a: number, b: number): number => Math.sqrt(a * a + b * b);
 
-/** The dusk's violet from above, the rocket's fire on their fronts. */
-const DUSK: FootLight = {
-  key: { from: [0.2, -0.7], lit: '#ffd8a8', shade: '#6a5a90' },
-  wash: '#e8d8f0',
-  bounce: { col: '#ff9a40', a: 0.35, h: 0.4 },
-  rims: [{ from: [-0.8, -0.4], col: '#c8a0ff', a: 0.7, w: 1.4 }],
-};
+// ——— the camera (world: z up, y away; the box's middle at the origin), looking a little up at the rocket ———
 
-/** A point along the trail's curve (a cubic through its four points), t 0 at the stand … 1 at the rocket. */
-function trailAt(t: number): [number, number] {
-  const [a, b, c, d] = TRAIL;
-  const m = 1 - t;
-  return [m ** 3 * a[0] + 3 * m * m * t * b[0] + 3 * m * t * t * c[0] + t ** 3 * d[0], m ** 3 * a[1] + 3 * m * m * t * b[1] + 3 * m * t * t * c[1] + t ** 3 * d[1]];
+const CAM = camera({ cx: 290, cy: 158, k: 610, pitch: -0.32, dist: 10 });
+const EYE = CAM.eye;
+
+/** The rocket's frame: its axis (A, nose up and leaning right), across the box (X) and the box's face normal (F,
+ *  towards us, turned a little left so the box's right side shows). */
+const TILT = 0.26;
+const YAW = 0.2;
+const A: V3 = norm([Math.sin(TILT), 0, Math.cos(TILT)]);
+const X0: V3 = norm([Math.cos(TILT) * Math.cos(YAW), Math.sin(YAW), -Math.sin(TILT) * Math.cos(YAW)]);
+const F: V3 = norm(cross(X0, A));
+const X: V3 = norm(cross(A, F));
+const PL = [0, 0, 0];
+/** p in the rocket's frame: PL = [across, out of the box's face (towards us), along the axis]. */
+function local(p: V3): void {
+  PL[0] = dot(p, X);
+  PL[1] = dot(p, F);
+  PL[2] = dot(p, A);
+}
+const world = (x: number, f: number, a: number): V3 => [X[0] * x + F[0] * f + A[0] * a, X[1] * x + F[1] * f + A[1] * a, X[2] * x + F[2] * f + A[2] * a];
+
+/** The tube (taped across the lid's left, in front of it: its axis at x = TUBE_X, f = TUBE_F), its radius and its
+ *  ends; the cone; the box. */
+const TUBE_R = 0.25;
+const TUBE_X = -0.44;
+const TUBE_F = 0.25 + 0.17 + 0.005;
+const TUBE_Z0 = -1.36;
+const TUBE_Z1 = 1.12;
+const CONE_Z = 1.78;
+const BOX = { hx: 0.96, hf: 0.17, hz: 0.96 };
+const TAPE_Z = [-0.56, 0.58];
+const NOZ: V3 = world(TUBE_X, TUBE_F, TUBE_Z0 - 0.04);
+/** The flame's heart a little under the nozzle: the light. */
+const FLAME: V3 = world(TUBE_X, TUBE_F, TUBE_Z0 - 0.38);
+
+function boxD(x: number, f: number, z: number, g = 0): number {
+  const qx = Math.abs(x) - BOX.hx - g + 0.025;
+  const qy = Math.abs(f) - BOX.hf - g + 0.025;
+  const qz = Math.abs(z) - BOX.hz - g + 0.025;
+  return Math.sqrt(Math.max(qx, 0) ** 2 + Math.max(qy, 0) ** 2 + Math.max(qz, 0) ** 2) + Math.min(Math.max(qx, qy, qz), 0) - 0.025;
+}
+function tubeD(x: number, f: number, z: number, g = 0): number {
+  const r = len2(x - TUBE_X, f - TUBE_F) - TUBE_R - g;
+  return Math.max(r, TUBE_Z0 - z, z - TUBE_Z1);
+}
+function coneD(x: number, f: number, z: number): number {
+  const h = CONE_Z - TUBE_Z1;
+  const t = sat((z - TUBE_Z1) / h);
+  const rr = (TUBE_R + 0.03) * (1 - t) ** 0.85;
+  return Math.max(len2(x - TUBE_X, f - TUBE_F) - rr, TUBE_Z1 - 0.02 - z, z - CONE_Z) * 0.8;
+}
+/** The fins: three thin plates round the tube's foot, a third of a turn apart (one towards us). */
+const FINS = [Math.PI / 2, Math.PI / 2 + (Math.PI * 2) / 3, Math.PI / 2 - (Math.PI * 2) / 3];
+function finD(x: number, f: number, z: number): number {
+  const fx = x - TUBE_X;
+  const ff = f - TUBE_F;
+  let d = 1e9;
+  for (const a of FINS) {
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const rad = fx * c + ff * s;
+    const th = Math.abs(-fx * s + ff * c) - 0.018;
+    // a swept triangle: from the tube out to 0.42 at its foot, up to nothing at z −0.7
+    const zz = z - (TUBE_Z0 - 0.06);
+    const out = rad - TUBE_R;
+    const reach = 0.42 * sat(1 - zz / 0.66) - 0.1 * sat(-zz / 0.1);
+    const tri = Math.max(-out, out - reach, -zz, zz - 0.66);
+    d = Math.min(d, Math.max(tri, th));
+  }
+  return d;
+}
+/** The guide stick: down from the tube's left side, out of the bottom of the picture. */
+const STICK_A: V3 = [TUBE_X - TUBE_R - 0.05, TUBE_F - 0.04, -0.2];
+const STICK_B: V3 = [TUBE_X - TUBE_R - 0.05, TUBE_F - 0.04, -5.2];
+function stickD(x: number, f: number, z: number): number {
+  const t = sat((z - STICK_A[2]) / (STICK_B[2] - STICK_A[2]));
+  return len2(x - STICK_A[0], f - STICK_A[1]) - 0.04 + 0 * t;
+}
+function tapeD(x: number, f: number, z: number): number {
+  let d = 1e9;
+  for (const tz of TAPE_Z) {
+    const hull = Math.min(boxD(x, f, z, 0.014), tubeD(x, f, z, 0.014), Math.max(Math.abs(x - TUBE_X) - 0.22, f - TUBE_F, -f) - 0.014);
+    d = Math.min(d, Math.max(hull, Math.abs(z - tz) - 0.075));
+  }
+  return d;
 }
 
-// ——— the garden ———
+const DD = [0, 0];
+/** The rocket's distance; DD gets [distance, part]: 1 box, 2 tube, 3 cone, 4 fins, 5 stick, 6 tape. */
+function sdf(p: V3): number {
+  local(p);
+  const x = PL[0];
+  const f = PL[1];
+  const z = PL[2];
+  const bound = Math.max(len2(x, f - 0.2) - 1.6, Math.abs(z - 0.2) - 1.9);
+  if (bound > 0.3 && z > -1.6) {
+    DD[0] = bound;
+    DD[1] = 0;
+    return bound;
+  }
+  let best = boxD(x, f, z);
+  let id = 1;
+  const parts = [tubeD(x, f, z), coneD(x, f, z), finD(x, f, z), z < -0.1 ? stickD(x, f, z) : 1e9, tapeD(x, f, z)];
+  for (let i = 0; i < parts.length; i++) {
+    if (parts[i] < best) {
+      best = parts[i];
+      id = i + 2;
+    }
+  }
+  DD[0] = best;
+  DD[1] = id;
+  return best;
+}
 
-function world(ctx: Ctx, r: R): void {
-  // a violet dusk: deep indigo overhead to violet, a rose band low down
-  skyFill(ctx, { x: 0, y: 0, w: W, h: GY }, [
-    [0, '#1e1442'],
-    [0.45, '#4a2a72'],
-    [0.78, '#8a4a8a'],
-    [1, '#e88aa8'],
-  ]);
-  stars(ctx, r, { x: 0, y: 0, w: W, h: 90 }, 40, '#f0e8ff');
-  // a thin moon
-  ctx.fillStyle = '#fff4e0';
-  ctx.beginPath();
-  ctx.arc(96, 46, 12, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#2a1a4a';
-  ctx.beginPath();
-  ctx.arc(102, 42, 11, 0, Math.PI * 2);
-  ctx.fill();
-  glowFast(ctx, 92, 48, 30, '#f0e0ff', 0.25);
-  // the rooftops across the back: dark violet, chimneys and a TV aerial, warm windows lit
-  ctx.fillStyle = '#2a1c3a';
-  ctx.beginPath();
-  ctx.moveTo(0, GY);
-  const roofs: [number, number, number][] = [
-    [0, 150, 70],
-    [70, 136, 90],
-    [160, 158, 70],
-    [300, 142, 96],
-    [396, 154, 60],
-    [456, 132, 104],
+// ——— light ———
+
+const FIRE_C: RGB = [1.6, 0.95, 0.42];
+const DUSK_C: RGB = [0.34, 0.26, 0.6];
+const MOON: V3 = norm([-0.75, 0.25, 0.55]);
+const MOON_C: RGB = [0.55, 0.62, 0.95];
+/** The fire's bounce off the smoke it lights, below and in front: warm on everything turned down towards us. */
+const BOUNCE: V3 = norm([-0.25, -0.75, -0.6]);
+const BOUNCE_C: RGB = [1.0, 0.5, 0.22];
+
+/** The flame's light at p (normal n): a point light, a crisp terminator, falling with distance. */
+function fireAt(p: V3, n: V3): number {
+  const dx = FLAME[0] - p[0];
+  const dy = FLAME[1] - p[1];
+  const dz = FLAME[2] - p[2];
+  const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  const nl = (n[0] * dx + n[1] * dy + n[2] * dz) / d;
+  const k = sat((nl + 0.03) / 0.08);
+  if (k <= 0) return 0;
+  return k * (0.3 + 0.7 * Math.max(0, nl)) * (2.6 / (1 + d * d * 0.8)) * fireShadow(p, n, [dx / d, dy / d, dz / d], d);
+}
+
+/** The rocket's own shadow from the flame: 1 lit … 0 shaded (the tube's and the fins' shadows up the lid). */
+function fireShadow(p: V3, n: V3, l: V3, dist: number): number {
+  const o: V3 = [p[0] + n[0] * 0.01, p[1] + n[1] * 0.01, p[2] + n[2] * 0.01];
+  let res = 1;
+  let t = 0.02;
+  const save0 = PL[0];
+  const save1 = PL[1];
+  const save2 = PL[2];
+  for (let i = 0; i < 36 && t < dist - 0.15; i++) {
+    const h = sdf([o[0] + l[0] * t, o[1] + l[1] * t, o[2] + l[2] * t]);
+    if (h < 0.0008) {
+      res = 0;
+      break;
+    }
+    res = Math.min(res, (14 * h) / t);
+    t += Math.max(0.01, h);
+  }
+  PL[0] = save0;
+  PL[1] = save1;
+  PL[2] = save2;
+  return smooth(0, 1, res);
+}
+
+function lightUp(alb: RGB, p: V3, n: V3, rd: V3, gloss = 0): RGB {
+  const fire = fireAt(p, n);
+  const dusk = 0.22 + 0.36 * Math.max(0, n[2]);
+  const nv = Math.max(0, -dot(n, rd));
+  const moon = (1 - nv) ** 2 * Math.max(0, dot(n, MOON)) * 1.3;
+  const bn = (0.2 + 0.8 * Math.max(0, dot(n, BOUNCE))) * (1.25 / (1 + ((p[2] + 1.5) * 0.9) ** 2));
+  let c: RGB = [
+    255 * (alb[0] * (FIRE_C[0] * fire + DUSK_C[0] * dusk + BOUNCE_C[0] * bn) + MOON_C[0] * moon * 0.5),
+    255 * (alb[1] * (FIRE_C[1] * fire + DUSK_C[1] * dusk + BOUNCE_C[1] * bn) + MOON_C[1] * moon * 0.5),
+    255 * (alb[2] * (FIRE_C[2] * fire + DUSK_C[2] * dusk + BOUNCE_C[2] * bn) + MOON_C[2] * moon * 0.5),
   ];
-  for (const [x, y, w] of roofs) {
-    ctx.lineTo(x, y + 18);
-    ctx.lineTo(x + w * 0.5, y);
-    ctx.lineTo(x + w, y + 18);
+  // the flame's rim: a hot line along the edges turned towards it
+  const toF = norm([FLAME[0] - p[0], FLAME[1] - p[1], FLAME[2] - p[2]]);
+  const near = 2.2 / (1 + ((p[2] - FLAME[2]) * 0.8) ** 2);
+  c = add3(c, [255, 170, 80], (1 - nv) ** 2.5 * Math.max(0, dot(n, toF)) * near);
+  if (gloss) {
+    const rf = reflect(rd, n);
+    const s = Math.max(0, dot(rf, toF));
+    c = add3(c, [255, 200, 130], gloss * smooth(0.9, 0.97, s));
+    c = add3(c, [150, 160, 230], gloss * 0.4 * smooth(0.85, 0.95, dot(rf, MOON)));
   }
-  ctx.lineTo(W, GY);
-  ctx.closePath();
-  ctx.fill();
-  for (const [x, y, w] of roofs) {
-    ctx.fillStyle = '#2a1c3a';
-    ctx.fillRect(x + w * 0.7, y + 2, 8, 14);
-    ctx.fillStyle = rgba('#ffc870', 0.9);
-    ctx.fillRect(x + w * 0.25, y + 30, 9, 8);
-    if (w > 80) ctx.fillRect(x + w * 0.62, y + 32, 9, 8);
-    glowFast(ctx, x + w * 0.25 + 4, y + 34, 10, '#ffb050', 0.3);
+  return c;
+}
+
+// ——— shading ———
+
+function shadeBox(p: V3, rd: V3, n: V3): Sample {
+  const x = PL[0];
+  const f = PL[1];
+  const z = PL[2];
+  const nf = dot(n, F);
+  const nz = dot(n, A);
+  const face = nf > 0.7;
+  // the lid white card (fibres, blotches), the box's sides bare kraft with the corrugation's flutes
+  let alb: RGB = face ? lerp3(hx('#e6dccb'), hx('#f6f0e4'), fbm(x * 3 + 4, z * 3, 3)) : lerp3(hx('#b8844c'), hx('#d0a060'), fbm(x * 3 + 4, z * 3, 3));
+  alb = mul3(alb, 0.9 + 0.16 * fbm(x * 40, z * 6, 2));
+  if (!face) {
+    const along = Math.abs(nz) > 0.7 ? x : z;
+    const across = Math.abs(nz) > 0.7 ? f : f;
+    // the corrugated card's flutes, showing at its cut edges: ridges across the edge, a liner either side
+    const flute = Math.abs(Math.sin(along * 95));
+    const liner = Math.abs(across) > BOX.hf * 0.72;
+    alb = liner ? mul3(alb, 1.08) : mul3(alb, 0.62 + 0.5 * flute);
+    void nz;
   }
-  ctx.strokeStyle = '#2a1c3a';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(352, 142);
-  ctx.lineTo(352, 118);
-  ctx.moveTo(340, 124);
-  ctx.lineTo(364, 124);
-  ctx.moveTo(343, 118);
-  ctx.lineTo(361, 118);
-  ctx.stroke();
-  // a tree's dark crown on the left over the fence
-  ctx.fillStyle = '#22183a';
-  for (let i = 0; i < 14; i++) {
-    ctx.beginPath();
-    ctx.arc(20 + r() * 70, 120 + r() * 50, 16 + r() * 14, 0, Math.PI * 2);
-    ctx.fill();
+  // the lid's seam: a crease 0.12 in from its edge, and the grease spot that soaked through
+  if (face) {
+    const e = Math.min(BOX.hx - Math.abs(x), BOX.hz - Math.abs(z));
+    if (Math.abs(e - 0.1) < 0.008) alb = mul3(alb, 0.72);
+    const gs = len2((x + 0.55) / 1.2, z + 0.68) + 0.04 * vnoise(x * 12, z * 12);
+    alb = lerp3(alb, hx('#b88a50'), 0.7 * smooth(0.22, 0.14, gs));
+    alb = lerp3(alb, hx('#9a6a38'), 0.5 * smooth(0.16, 0.13, gs) * smooth(0.12, 0.16, gs));
+    // the tube's own contact: a dark line where it lies on the lid
+    alb = mul3(alb, 1 - 0.55 * smooth(TUBE_R + 0.12, TUBE_R - 0.02, Math.abs(x - TUBE_X)));
+    // the lid's edges: dented and grubby
+    alb = mul3(alb, 1 - 0.12 * smooth(0.12, 0.0, e) * vnoise(x * 20, z * 20));
+    // scuffs
+    if (vnoise(x * 18, z * 18 + 7) > 0.8) alb = mul3(alb, 0.9);
   }
-  // the fence across the back: lapped boards catching the last of the sky
-  solid(ctx, (p) => p.rect(-4, GY - 34, W + 8, 36), { x: -4, y: GY - 34, w: W + 8, h: 36 }, 'wood', '#5a4058', { line: CARD_LINE * 0.6, depth: 0.5 });
-  ctx.strokeStyle = rgba('#1e1428', 0.6);
-  ctx.lineWidth = 1;
-  for (let x = 6; x < W; x += 16) {
-    ctx.beginPath();
-    ctx.moveTo(x, GY - 33);
-    ctx.lineTo(x, GY);
-    ctx.stroke();
+  alb = mul3(alb, 1 / 255);
+  const c = lightUp(alb, p, n, rd);
+  return { id: 1, c };
+}
+
+function shadeTube(p: V3, rd: V3, n: V3, cone: boolean): Sample {
+  const x = PL[0];
+  const f = PL[1] - TUBE_F;
+  const z = PL[2];
+  const ang = Math.atan2(f, x - TUBE_X);
+  let alb: RGB;
+  let gloss = 0.5;
+  if (cone) {
+    // gold foil, crinkled
+    alb = lerp3(hx('#d89a28'), hx('#ffe08a'), fbm(ang * 3, z * 9, 3));
+    gloss = 0.9;
+  } else {
+    // red paper wound in a spiral, a gold band spiralling with it, its seam
+    const sp = ((ang / (Math.PI * 2) + z * 0.9) % 1 + 1) % 1;
+    alb = sp < 0.18 ? lerp3(hx('#e8b030'), hx('#ffd868'), sp / 0.18) : lerp3(hx('#c8201c'), hx('#e03a2a'), fbm(ang * 4, z * 7, 2));
+    if (Math.abs(sp - 0.18) < 0.012 || sp < 0.012) alb = mul3(alb, 0.6);
+    // scorch at its foot
+    alb = lerp3(alb, hx('#2a120a'), smooth(TUBE_Z0 + 0.25, TUBE_Z0, z) * 0.85);
+    alb = mul3(alb, 0.92 + 0.12 * fbm(ang * 30, z * 4, 2));
   }
-  ctx.fillStyle = rgba('#e8a0c0', 0.25);
-  ctx.fillRect(0, GY - 34, W, 2);
-  // the shed on the right: its window lit, a watering can by its door
-  solid(ctx, (p) => {
-    p.moveTo(470, GY + 6);
-    p.lineTo(470, GY - 50);
-    p.lineTo(520, GY - 76);
-    p.lineTo(570, GY - 50);
-    p.lineTo(570, GY + 6);
-    p.closePath();
-  }, { x: 470, y: GY - 76, w: 100, h: 82 }, 'wood', '#4a5a48', { line: CARD_LINE * 0.7, depth: 0.4 });
-  ctx.fillStyle = '#ffd890';
-  ctx.fillRect(488, GY - 40, 20, 16);
-  ctx.strokeStyle = '#3a3028';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(488, GY - 40, 20, 16);
-  glowFast(ctx, 498, GY - 32, 24, '#ffc060', 0.35);
-  // the lawn: deep blue-green in the dusk, stripes from the mower, lit orange round the stand
-  const lg = ctx.createLinearGradient(0, GY, 0, H);
-  lg.addColorStop(0, '#2a3a40');
-  lg.addColorStop(1, '#1e3428');
-  ctx.fillStyle = lg;
-  ctx.fillRect(0, GY, W, H - GY);
-  for (let i = 0; i < 7; i++) {
-    ctx.fillStyle = rgba(i % 2 ? '#4a6a50' : '#14281e', 0.25);
-    ctx.beginPath();
-    ctx.moveTo(W / 2 + (i - 3.5) * 30, GY);
-    ctx.lineTo(W / 2 + (i - 2.5) * 30, GY);
-    ctx.lineTo(W / 2 + (i - 2.5) * 170, H);
-    ctx.lineTo(W / 2 + (i - 3.5) * 170, H);
-    ctx.closePath();
-    ctx.fill();
+  return { id: cone ? 3 : 2, c: lightUp(mul3(alb, 1 / 255), p, n, rd, gloss) };
+}
+
+function sample(x: number, y: number): Sample | null {
+  const rd = CAM.ray(x, y);
+  const t = march(sdf, EYE, rd, 6, 16, 0.0009, 160);
+  if (t < 0) return null;
+  const p: V3 = [EYE[0] + rd[0] * t, EYE[1] + rd[1] * t, EYE[2] + rd[2] * t];
+  sdf(p);
+  const id = DD[1];
+  const n = normalAt(sdf, p, 0.0015);
+  local(p);
+  if (id === 1) return shadeBox(p, rd, n);
+  if (id === 2 || id === 3) return shadeTube(p, rd, n, id === 3);
+  if (id === 4) {
+    // the fins: card painted gold-and-red, scorched at their roots
+    const alb = lerp3(hx('#e8b030'), hx('#3a1a0a'), smooth(TUBE_Z0 + 0.3, TUBE_Z0, PL[2]) * 0.7);
+    return { id, c: lightUp(mul3(alb, 1 / 255), p, n, rd, 0.3) };
   }
-  for (let i = 0; i < 160; i++) {
-    const y = GY + r() * (H - GY);
-    const x = r() * W;
-    ctx.strokeStyle = rgba(r() < 0.5 ? '#5a7a5a' : '#0e2018', 0.2);
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + (r() - 0.5) * 3, y - 1.5 - ((y - GY) / (H - GY)) * 2.5);
-    ctx.stroke();
+  if (id === 5) {
+    const alb = lerp3(hx('#8a6a42'), hx('#b8925a'), fbm(PL[2] * 6, 3, 2));
+    return { id, c: lightUp(mul3(alb, 1 / 255), p, n, rd) };
   }
-  lightPool(ctx, STAND.x, STAND.y, 170, 46, '#ff9a40', 0.45);
-  lightPool(ctx, STAND.x + 40, GY - 10, 220, 60, '#ffb060', 0.2);
-  // a flowerbed along the fence: dark mounds with a few pale blooms
+  // parcel tape: glossy tan film, its edge a little darker, a stretch crease or two
+  const z = PL[2];
+  const tz = Math.abs(z - TAPE_Z[0]) < 0.12 ? TAPE_Z[0] : TAPE_Z[1];
+  const edge = smooth(0.06, 0.075, Math.abs(z - tz));
+  let alb: RGB = lerp3(hx('#c89048'), hx('#9a6428'), edge * 0.7);
+  // stretch creases across it, and the card's colour through the film
+  if (Math.abs(((PL[0] * 7 + z * 3) % 1 + 1) % 1 - 0.5) < 0.04) alb = mul3(alb, 0.82);
+  let c = lightUp(mul3(alb, 1 / 255), p, n, rd, 1.6);
+  // the film's sheen: a broad glossy band along it
+  c = add3(c, [255, 220, 170], 0.22 * smooth(0.04, 0.0, Math.abs(z - tz + 0.03)));
+  return { id: 6, c };
+}
+
+function inkW(a: number, b: number): number {
+  if (a === 0 || b === 0) return 2.4;
+  if (a === 6 || b === 6) return 1.1;
+  return 1.6;
+}
+
+// ——— the garden at dusk, per pixel ———
+
+const HZ = 196;
+const FENCE_TOP = 168;
+const LAWN = 214;
+/** The flame on the card (the light), and the nozzle. */
+const FL = CAM.proj(FLAME);
+const NZ = CAM.proj(NOZ);
+/** The rocket's axis on the card, from the nozzle back along the flame (unit). */
+const AX = (() => {
+  const a = CAM.proj(world(0, TUBE_F, TUBE_Z0));
+  const b = CAM.proj(world(0, TUBE_F, TUBE_Z0 - 1));
+  const l = len2(b[0] - a[0], b[1] - a[1]);
+  return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+})();
+/** The flame's light on the scenery round it (0…1), by distance on the card. */
+const fireK = (x: number, y: number, reach = 190): number => 1 / (1 + ((x - FL[0]) ** 2 + ((y - FL[1]) * 1.3) ** 2) / (reach * reach));
+
+/** The rooftops' height across the card: gables of the houses beyond the fence. */
+function roofY(x: number): number {
+  const HOUSES = [
+    [-20, 90, 128],
+    [80, 150, 142],
+    [170, 230, 120],
+    [250, 330, 136],
+    [340, 400, 126],
+    [410, 480, 146],
+    [490, 580, 132],
+  ];
+  let y = HZ;
+  for (const [a, b, top] of HOUSES) {
+    if (x < a || x > b) continue;
+    const m = (a + b) / 2;
+    const half = (b - a) / 2;
+    const yy = top + (Math.abs(x - m) / half) * 22;
+    y = Math.min(y, yy);
+  }
+  return y;
+}
+
+function gardenPx(x: number, y: number, o: Float32Array): void {
+  let c: RGB;
+  const fk = fireK(x, y);
+  if (y < LAWN) {
+    // the sky: deep indigo overhead to violet, a rose band at the horizon; stars
+    const t = sat(y / HZ);
+    c = t < 0.6 ? lerp3(hx('#120a30'), hx('#3a2470'), t / 0.6) : lerp3(hx('#3a2470'), hx('#b06088'), (t - 0.6) / 0.4);
+    const st = hash(Math.floor(x), Math.floor(y));
+    if (st > 0.996 && y < 130) c = add3(c, [255, 250, 230], (st - 0.996) * 200 * (1 - t));
+    // a long thin cloud lit rose from below
+    const cl = fbm(x * 0.012, y * 0.06, 4) * smooth(40, 90, y) * smooth(150, 110, y);
+    c = lerp3(c, hx('#7a4a90'), smooth(0.5, 0.6, cl) * 0.6);
+    // the trees beyond: two round crowns
+    const tr = Math.min(len2((x - 60) / 1.1, y - 150) - 44, len2((x - 520) / 1.2, y - 140) - 40) + 8 * (fbm(x * 0.08, y * 0.08, 3) - 0.5);
+    if (tr < 0) c = lerp3(hx('#140c22'), hx('#2a1a3a'), fbm(x * 0.2, y * 0.2, 2) * 0.6);
+    // the rooftops: dark gables, a chimney or two, warm windows
+    const ry = roofY(x);
+    const chim = (Math.abs(x - 112) < 6 && y > 118) || (Math.abs(x - 300) < 5 && y > 116) || (Math.abs(x - 455) < 6 && y > 124);
+    if (y > ry || chim) {
+      c = lerp3(hx('#1a1030'), hx('#261840'), fbm(x * 0.1, y * 0.1, 2));
+      // tiles in rows
+      if (y > ry && ((y - ry) % 5) < 0.9) c = mul3(c, 0.8);
+      const wx = ((x + 8) % 38) - 19;
+      const wy = y - (ry + 14);
+      if (Math.abs(wx) < 5 && wy > 0 && wy < 9 && hash(Math.floor((x + 8) / 38), 3) > 0.45 && y < FENCE_TOP) c = lerp3(hx('#ffc860'), hx('#ff9a40'), wy / 9);
+    }
+    // the fence: weathered boards, grain and knots, their tops cut to a point, lit by the fire
+    if (y > FENCE_TOP - 4) {
+      const bw = 15;
+      const bi = Math.floor(x / bw);
+      const bx = x - bi * bw;
+      const tip = FENCE_TOP - 4 + Math.abs(bx - bw / 2) * 0.6;
+      if (y > tip) {
+        const grain = fbm(bx * 0.6 + bi * 13, y * 0.05, 3);
+        let alb = lerp3(hx('#6a5048'), hx('#8a6e5a'), hash(bi, 7) * 0.6 + grain * 0.5);
+        if (Math.abs(((grain * 9) % 1) - 0.5) < 0.06) alb = mul3(alb, 0.82);
+        const knot = len2(bx - 7, y - (182 + hash(bi, 9) * 20));
+        if (knot < 2.2 && hash(bi, 11) > 0.6) alb = mul3(alb, 0.55);
+        if (bx < 1.2) alb = mul3(alb, 0.35);
+        if (bx > bw - 2) alb = mul3(alb, 0.75);
+        // the rail behind
+        if (Math.abs(y - 192) < 3) alb = mul3(alb, 0.8);
+        c = [alb[0] * (0.28 + 1.0 * fk), alb[1] * (0.24 + 0.72 * fk), alb[2] * (0.38 + 0.45 * fk)];
+        if (y < tip + 1.5) c = add3(c, [255, 170, 90], 0.5 * fk);
+      }
+    }
+    // the hedge along the fence's foot: a bumpy top, leaves catching the fire
+    const ht = 200 + 6 * fbm(x * 0.05, 3, 3) + 4 * Math.sin(x * 0.09);
+    if (y > ht) {
+      const lf = fbm(x * 0.35, y * 0.35, 3);
+      const alb = lerp3(hx('#1a3a22'), hx('#3e6a34'), lf);
+      c = [alb[0] * (0.4 + 1.1 * fk), alb[1] * (0.45 + 0.7 * fk), alb[2] * (0.6 + 0.4 * fk)];
+      if (lf > 0.66) c = add3(c, [255, 160, 80], 0.25 * fk);
+    }
+  } else {
+    // the lawn: blades in stripes, the fire's pool on it under the rocket
+    const t = (y - LAWN) / (H - LAWN);
+    const blade = fbm(x * 0.9, y * 0.12, 2);
+    const stripe = Math.floor((x - 280) / (40 + t * 60) + 50) % 2;
+    let alb = lerp3(hx('#2e4a2a'), hx('#4a6a36'), 0.4 + 0.4 * blade);
+    if (stripe) alb = mul3(alb, 0.88);
+    alb = mul3(alb, 0.85 + 0.25 * fbm(x * 0.05, y * 0.1, 2));
+    const pool = fireK(x, y, 230);
+    c = [alb[0] * (0.42 + 1.4 * pool), alb[1] * (0.48 + 0.95 * pool), alb[2] * (0.75 + 0.45 * pool)];
+    // the scorched patch where it left, at the lawn's foot, under the stick
+    const sc = len2((x - 200) / 2.2, y - 300) + 6 * vnoise(x * 0.1, y * 0.1);
+    if (sc < 22) c = mul3(c, 0.55);
+  }
+  put(o, c);
+}
+
+/** The crescent moon, high at the left, with a soft halo. */
+function moon(ctx: Ctx): void {
+  glowFast(ctx, 86, 58, 40, '#c8c0ff', 0.25);
+  pixels(ctx, { x: 70, y: 42, w: 32, h: 32 }, (x, y, o) => {
+    const a = len2(x - 86, y - 58);
+    const b = len2(x - 93, y - 53);
+    if (a > 12 || b < 11) return;
+    const e = Math.min(12 - a, b - 11);
+    put(o, lerp3(hx('#fff8e0'), hx('#d8d0f0'), sat((x - 74) / 20)), sat(e * 2));
+  }, 3);
+}
+
+// ——— the smoke: billows along the trail, each lit by the fire on the side towards it ———
+
+interface Puff {
+  x: number;
+  y: number;
+  r: number;
+  z: number;
+}
+/** The smoke: a column of billows down from the flame's tip into the launch cloud it has raised, a bank of big
+ *  lumps rolling out both ways along the lawn's foot (biggest under the flame, lit orange there). */
+const PUFFS: Puff[] = (() => {
+  const out: Puff[] = [];
+  const sx = NZ[0] + AX[0] * 50;
+  const sy = NZ[1] + AX[1] * 50;
+  for (let i = 0; i < 5; i++) {
+    const t = i / 4;
+    out.push({ x: sx + AX[0] * 30 * t + (hash(i, 1) - 0.5) * 6, y: sy + 4 + t * 26, r: 8 + t * 12, z: 1 - t * 0.3 });
+  }
+  for (let i = 0; i < 17; i++) {
+    const t = i / 16;
+    const x = 40 + t * 470 + (hash(i, 2) - 0.5) * 20;
+    const near = Math.exp(-(((x - sx) / 150) ** 2));
+    out.push({ x, y: 302 - near * 16 + (hash(i, 3) - 0.5) * 10, r: 16 + near * 20 + hash(i, 4) * 18, z: hash(i, 5) * 0.8 - 0.4 + near * 0.4 });
+    // a lump riding on its back
+    if (hash(i, 6) > 0.45) out.push({ x: x + (hash(i, 7) - 0.5) * 26, y: 284 - near * 20 + hash(i, 8) * 8, r: 10 + near * 12 + hash(i, 9) * 8, z: -0.6 + hash(i, 10) * 0.4 });
+  }
+  return out.sort((a, b) => a.z - b.z);
+})();
+const SMOKE_BOX = { x: 0, y: 220, w: W, h: H - 220 };
+
+function smokePx(x: number, y: number, o: Float32Array): void {
+  // the nearest billow surface here (the one in front)
+  let best = -1;
+  let bz = -1e9;
+  let nx = 0;
+  let ny = 0;
+  let nz = 0;
+  let edge = 0;
+  for (let i = 0; i < PUFFS.length; i++) {
+    const p = PUFFS[i];
+    const dx = x - p.x;
+    const dy = y - p.y;
+    if (Math.abs(dx) > p.r * 1.25 || Math.abs(dy) > p.r * 1.25) continue;
+    const a = Math.atan2(dy, dx);
+    const rr = p.r * (1 + 0.07 * Math.sin(a * 6 + i) + 0.05 * Math.sin(a * 11 + i * 2));
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= rr * rr) continue;
+    const h = Math.sqrt(rr * rr - d2);
+    const zz = p.z * 30 + h;
+    if (zz > bz) {
+      bz = zz;
+      best = i;
+      nx = dx / rr;
+      ny = dy / rr;
+      nz = h / rr;
+      edge = rr - Math.sqrt(d2);
+    }
+  }
+  if (best < 0) return;
+  // a soft cauliflower surface: small bumps over the lump
+  const bmp = fbm(x * 0.14 + best, y * 0.14, 3) - 0.5;
+  const n = norm([nx + bmp * 0.35, ny + bmp * 0.35, nz]);
+  const p = PUFFS[best];
+  // the fire: from the flame's tip, out of the picture plane a little
+  const lx = FL[0] - x;
+  const ly = FL[1] + 20 - y;
+  const ll = len2(lx, ly) + 1e-6;
+  const L3 = norm([lx / ll, ly / ll, 0.6]);
+  const nl = dot(n, L3);
+  const fire = sat((nl + 0.05) / 0.15) * (0.35 + 0.65 * Math.max(0, nl)) * fireK(x, y, 110) * 3.2;
+  // the dusk from above (violet), the lawn's dark below
+  const sky = 0.18 + 0.4 * Math.max(0, -n[1]) + 0.12 * n[2];
+  const alb: RGB = [0.78, 0.76, 0.84];
+  let c: RGB = [255 * alb[0] * (FIRE_C[0] * fire + 0.5 * sky), 255 * alb[1] * (FIRE_C[1] * fire + 0.44 * sky), 255 * alb[2] * (FIRE_C[2] * fire + 0.78 * sky)];
+  // the older smoke thinner, the sky through it
+  const old = sat(Math.abs(p.x - NZ[0]) / 260);
+  // a crisp but soft edge (antialiased over a unit), a faint darker line where a lump overlaps the one behind
+  c = lerp3(c, hx('#4a3a66'), 0.18 * sat(1 - edge * 0.5));
+  // its heart glowing where the flame is inside it
+  c = add3(c, [255, 150, 60], 0.6 * fireK(x, y, 60) * nz);
+  put(o, c, sat(edge * 0.9) * (0.97 - 0.3 * old));
+}
+
+// ——— the flame, the sparks ———
+
+
+/** The flame along the rocket's axis down from the nozzle (card units), `k` its length (1 at rest). */
+function flame(ctx: Ctx, k: number, a = 1, seed = 0): void {
+  const len = 58 * k;
+  const wid = 19 * (0.85 + 0.15 * k);
+  const box = { x: NZ[0] - 40, y: NZ[1] - 6, w: 80, h: len + 16 };
+  pixels(ctx, box, (x, y, o) => {
+    const dx = x - NZ[0];
+    const dy = y - NZ[1];
+    const along = (dx * AX[0] + dy * AX[1]) / len;
+    const across = (dx * -AX[1] + dy * AX[0]) / wid;
+    if (along < -0.08 || along > 1.05) return;
+    // a teardrop: widest a quarter down, tapering to a flickering tip
+    const prof = Math.sqrt(sat(along + 0.08)) * (1 - along) ** 0.9 * 1.5;
+    const flick = 0.12 * (vnoise(along * 8 + seed, across * 2) - 0.5);
+    const e = prof + flick - Math.abs(across);
+    if (e < -0.05) return;
+    const core = sat(1 - Math.abs(across) / (prof * 0.45 + 0.01)) * (1 - along);
+    let c: RGB = lerp3(hx('#ff4a10'), hx('#ffb030'), sat(e * 3));
+    c = lerp3(c, [330, 300, 240], core);
+    put(o, c, sat((e + 0.05) * 12) * a * (1 - 0.6 * smooth(0.6, 1.05, along)));
+  }, 2);
+}
+
+/** Sparks in the still: gold streaks thrown off the flame, falling and cooling along the trail. */
+function sparks(ctx: Ctx): void {
+  ctx.lineCap = 'round';
   for (let i = 0; i < 26; i++) {
-    const x = r() * W;
-    ctx.fillStyle = '#1a2a24';
+    // thrown out of the flame's tip on an arc, falling as it cools: its point at time t along the arc, and a moment
+    // before (its tail)
+    const a = (hash(i, 22) - 0.5) * 2.4;
+    const v = 60 + hash(i, 23) * 90;
+    const t = 0.15 + hash(i, 21) * 0.85;
+    const dx = AX[0] * Math.cos(a) - AX[1] * Math.sin(a);
+    const dy = AX[0] * Math.sin(a) + AX[1] * Math.cos(a);
+    const at = (tt: number): [number, number] => [NZ[0] + AX[0] * 50 + dx * v * tt, NZ[1] + AX[1] * 50 + dy * v * tt + 70 * tt * tt];
+    const [sx, sy] = at(t);
+    const [qx, qy] = at(t - 0.06);
+    const hot = 1 - t;
+    glowFast(ctx, sx, sy, 4 + hot * 6, '#ffa040', 0.25 + 0.3 * hot);
+    ctx.strokeStyle = rgba('#ff9a30', 0.7);
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(x, GY + 2, 8 + r() * 8, Math.PI, 0);
-    ctx.fill();
-    ctx.fillStyle = rgba(r() < 0.5 ? '#f0d0e8' : '#ffe0a0', 0.7);
-    ctx.beginPath();
-    ctx.arc(x + (r() - 0.5) * 8, GY - 4 - r() * 6, 1.8, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  stand(ctx);
-  trail(ctx, r);
-  feet(ctx);
-}
-
-/** The launch stand: a wooden A-frame with a steel tube, scorched, in its own smoke. */
-function stand(ctx: Ctx): void {
-  const { x, y } = STAND;
-  groundShadow(ctx, x, y + 2, 26, 5, 0.5, '#0a0a10');
-  ctx.strokeStyle = '#3a2618';
-  ctx.lineWidth = 4;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(x - 18, y);
-  ctx.lineTo(x, y - 34);
-  ctx.lineTo(x + 18, y);
-  ctx.stroke();
-  ctx.strokeStyle = '#c08048';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(x - 17, y - 1);
-  ctx.lineTo(x - 1, y - 32);
-  ctx.stroke();
-  solid(ctx, (p) => p.rect(x - 3, y - 44, 6, 30), { x: x - 3, y: y - 44, w: 6, h: 30 }, 'chrome', '#8a8a98', { line: 1.2 });
-}
-
-/** The trail: smoke billowing off the stand, lit orange from inside, a gold river of sparks curving up to the rocket. */
-function trail(ctx: Ctx, r: R): void {
-  softly(ctx, { x: 120, y: 60, w: 320, h: 200 }, (g) => smoke(g, r), 0.4);
-  sparks(ctx, r);
-}
-
-/** The smoke off the stand and along the trail. */
-function smoke(ctx: Ctx, r: R): void {
-  // smoke: lobes along the trail, thick at the stand, thinning up the sky; lit from the fire, violet on top
-  for (let i = 0; i < 40; i++) {
-    const t = (i / 40) ** 1.3;
-    const [x, y] = trailAt(t);
-    const s = (1 - t) * 30 + 6 + r() * 8;
-    const ox = (r() - 0.5) * s * 1.2;
-    const oy = (r() - 0.5) * s * 0.6;
-    ctx.fillStyle = rgba(mix('#8a6a8a', '#5a4a7a', t), 0.35 * (1 - t * 0.6));
-    ctx.beginPath();
-    ctx.arc(x + ox, y + oy, s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = rgba('#ffb070', 0.22 * (1 - t));
-    ctx.beginPath();
-    ctx.arc(x + ox - s * 0.15, y + oy + s * 0.25, s * 0.7, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // a big smoke heap round the stand's foot
-  for (let i = 0; i < 12; i++) {
-    const a = Math.PI + (i / 11) * Math.PI;
-    const s = 14 + r() * 12;
-    const x = STAND.x + Math.cos(a) * 34;
-    const y = STAND.y - 6 + Math.sin(a) * 14;
-    ctx.fillStyle = rgba('#7a6080', 0.5);
-    ctx.beginPath();
-    ctx.arc(x, y, s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = rgba('#ffa860', 0.35);
-    ctx.beginPath();
-    ctx.arc(x, y + s * 0.3, s * 0.65, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-/** The spark river. */
-function sparks(ctx: Ctx, r: R): void {
-  // the spark river: a glow along the curve, then sparks flung off it, brightest near the rocket
-  for (let i = 0; i <= 50; i++) {
-    const t = i / 50;
-    const [x, y] = trailAt(t);
-    glowFast(ctx, x, y, 10 + t * 14, '#ffb040', 0.12 + t * 0.2);
-  }
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 220; i++) {
-    const t = r() ** 0.7;
-    const [x, y] = trailAt(t);
-    const a = r() * Math.PI * 2;
-    const d = r() * (6 + (1 - t) * 18);
-    const sx = x + Math.cos(a) * d;
-    const sy = y + Math.sin(a) * d + (1 - t) * r() * 10;
-    const l = 2 + r() * 5;
-    ctx.strokeStyle = rgba(r() < 0.3 ? '#ffffff' : r() < 0.6 ? '#ffe070' : '#ff9a30', 0.5 + t * 0.5);
-    ctx.lineWidth = 0.8 + t * 1.2;
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.lineTo(sx + Math.cos(a) * l * 0.3, sy + l);
+    ctx.moveTo(qx, qy);
+    ctx.lineTo(sx, sy);
     ctx.stroke();
-  }
-  // the core of the trail: a hot thread up to the tail
-  ctx.strokeStyle = rgba('#fff0b0', 0.8);
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (let i = 30; i <= 60; i++) {
-    const [x, y] = trailAt(i / 60);
-    if (i === 30) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.stroke();
-}
-
-/** The three feet on the lawn, leaning away from the blast, toes curled. */
-function feet(ctx: Ctx): void {
-  for (const f of FEET) {
-    groundShadow(ctx, f.x + (f.flip ? 6 : -6), f.y + 1, f.w * 0.5, 4, 0.5, '#0a0a14');
-    const lf = litFoot(f.id, STANCES.flinch.pose, f.w, farFoot(DUSK, { shin: '#3a2a60', flip: f.flip }));
-    drawLitFoot(ctx, lf, { tilt: f.tilt, sx: 1, sy: 1, lift: 0 }, f.x, f.y, f.w);
-  }
-}
-
-// ——— the rocket ———
-
-/** The firework rocket: a red and white tube with a gold cone, its stick trailing, a pizza box taped to its side,
- *  the motor's flame out of its tail. Drawn along its heading from its tail at the origin. */
-function rocket(ctx: Ctx): void {
-  const { x, y, ang, len } = ROCKET;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(ang);
-  // the flame out of the tail: a hot white core in a gold and orange jet
-  for (const [l, w, col, a] of [
-    [56, 18, '#ff6a1a', 0.55],
-    [40, 12, '#ffc040', 0.8],
-    [22, 6, '#ffffff', 0.95],
-  ] as const) {
-    const g = ctx.createLinearGradient(0, 0, -l, 0);
-    g.addColorStop(0, rgba(col, a));
-    g.addColorStop(1, rgba(col, 0));
-    ctx.fillStyle = g;
+    ctx.fillStyle = hot > 0.4 ? '#fff6d0' : '#ffc060';
     ctx.beginPath();
-    ctx.moveTo(2, -w / 2);
-    ctx.quadraticCurveTo(-l * 0.6, -w * 0.6, -l, 0);
-    ctx.quadraticCurveTo(-l * 0.6, w * 0.6, 2, w / 2);
+    ctx.arc(sx, sy, 0.9 + hot * 0.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ——— the lid's print and the sticker, laid on the box's face ———
+
+/** The box's face on the card, as an affine map from its own (x, z) in −1…1 (the face's corners). */
+function onFace(ctx: Ctx, fn: () => void): void {
+  const o = CAM.proj(world(0, BOX.hf, 0));
+  const ex = CAM.proj(world(BOX.hx, BOX.hf, 0));
+  const ez = CAM.proj(world(0, BOX.hf, BOX.hz));
+  ctx.save();
+  ctx.transform(ex[0] - o[0], ex[1] - o[1], -(ez[0] - o[0]), -(ez[1] - o[1]), o[0], o[1]);
+  // (the face's own units now: x across, y down its face, both −1…1)
+  fn();
+  ctx.restore();
+}
+
+function print(ctx: Ctx): void {
+  // the printed lid: a red roundel with a pizza in it and PIZZA under, multiplied into the lit card
+  onFace(ctx, () => {
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    const RX = 0.42;
+    const RY = -0.56;
+    ctx.fillStyle = '#d0402a';
+    ctx.beginPath();
+    ctx.arc(RX, RY, 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f4e8d0';
+    ctx.beginPath();
+    ctx.arc(RX, RY, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    // a slice in the roundel, point down, its crust across the top
+    ctx.fillStyle = '#d0402a';
+    ctx.beginPath();
+    ctx.moveTo(RX - 0.2, RY - 0.13);
+    ctx.lineTo(RX + 0.2, RY - 0.13);
+    ctx.lineTo(RX, RY + 0.22);
     ctx.closePath();
     ctx.fill();
-  }
-  // the stick, trailing back along the flame's side
-  ctx.strokeStyle = '#6a4a2a';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(len * 0.3, 11);
-  ctx.lineTo(-len * 0.5, 13);
-  ctx.stroke();
-  // the tube: red with white bands, round-lit
-  const tube = (p: Path2D | CanvasRenderingContext2D) => p.roundRect(0, -10, len * 0.72, 20, 3);
-  solid(ctx, tube, { x: 0, y: -10, w: len * 0.72, h: 20 }, 'plastic', '#d82a2a', { line: CARD_LINE * 0.8 });
-  ctx.fillStyle = '#f4ece0';
-  for (const bx of [14, 34, 54]) ctx.fillRect(bx, -9, 7, 18);
-  const sh = ctx.createLinearGradient(0, -10, 0, 10);
-  sh.addColorStop(0, rgba('#ffe0c0', 0.5));
-  sh.addColorStop(0.4, rgba('#ffffff', 0));
-  sh.addColorStop(1, rgba('#2a0a20', 0.45));
-  ctx.fillStyle = sh;
-  ctx.fillRect(0, -10, len * 0.72, 20);
-  // the cone
-  solid(ctx, (p) => {
-    p.moveTo(len * 0.72, -11);
-    p.quadraticCurveTo(len * 0.92, -6, len, 0);
-    p.quadraticCurveTo(len * 0.92, 6, len * 0.72, 11);
-    p.closePath();
-  }, { x: len * 0.72, y: -11, w: len * 0.28, h: 22 }, 'chrome', '#e8b840', { line: CARD_LINE * 0.8 });
-  // the pizza box taped flat to its side (towards us): brown card, a red lid stripe, PIZZA, the tape across
-  ctx.save();
-  ctx.translate(len * 0.36, 0);
-  ctx.rotate(-ang - 0.12);
-  const bw = 46;
-  const bh = 46;
-  solid(ctx, (p) => p.rect(-bw / 2, -bh / 2, bw, bh), { x: -bw / 2, y: -bh / 2, w: bw, h: bh }, 'canvas', '#d8a868', { line: CARD_LINE * 0.8 });
-  ctx.fillStyle = '#c82a20';
-  ctx.fillRect(-bw / 2 + 4, -bh / 2 + 4, bw - 8, 8);
-  ctx.fillStyle = '#7a2a18';
-  ctx.font = 'bold 9px Fredoka, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('PIZZA', 0, 6);
-  ctx.strokeStyle = rgba('#7a5030', 0.6);
-  ctx.lineWidth = 1;
-  ctx.strokeRect(-bw / 2 + 3, -bh / 2 + 3, bw - 6, bh - 6);
-  // the parcel tape: two shiny bands round box and rocket
-  ctx.fillStyle = rgba('#e8c880', 0.85);
-  ctx.fillRect(-bw / 2 - 4, -12, bw + 8, 6);
-  ctx.fillRect(-bw / 2 - 4, 8, bw + 8, 6);
-  ctx.fillStyle = rgba('#ffffff', 0.5);
-  ctx.fillRect(-bw / 2 - 4, -12, bw + 8, 1.4);
-  ctx.fillRect(-bw / 2 - 4, 8, bw + 8, 1.4);
-  ctx.restore();
-  ctx.restore();
-  // its fire lighting the air round its tail
-  glowFast(ctx, x, y, 44, '#ffb050', 0.5);
-  glowFast(ctx, x, y, 14, '#ffffff', 0.8);
+    ctx.fillStyle = '#e8a040';
+    ctx.fillRect(RX - 0.22, RY - 0.2, 0.44, 0.08);
+    ctx.font = 'bold 0.26px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#b0281c';
+    ctx.fillText('PIZZA', RX, -0.12);
+    ctx.restore();
+  });
 }
+
+/** The SALE sticker: a gold starburst slapped on the lid's right, −30% on it, its edge lifting a little. */
+const STICKER = { x: 0.46, y: 0.5, r: 0.46, rot: -0.2 };
+function sticker(ctx: Ctx): void {
+  onFace(ctx, () => {
+    ctx.translate(STICKER.x, STICKER.y);
+    ctx.rotate(STICKER.rot);
+    const R = STICKER.r;
+    const star = new Path2D();
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      const r = i % 2 ? R * 0.84 : R;
+      if (i) star.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      else star.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    star.closePath();
+    // its shadow on the card, then the paper: lit warm from below by the flame, cooler up top
+    ctx.save();
+    ctx.translate(0.03, 0.04);
+    ctx.fillStyle = 'rgba(30, 10, 0, 0.45)';
+    ctx.fill(star);
+    ctx.restore();
+    const g = ctx.createLinearGradient(0, -R, 0, R);
+    g.addColorStop(0, '#d89a10');
+    g.addColorStop(0.5, '#ffc81a');
+    g.addColorStop(1, '#fff080');
+    ctx.fillStyle = g;
+    ctx.fill(star);
+    ctx.lineWidth = 0.055;
+    ctx.strokeStyle = INK;
+    ctx.stroke(star);
+    // a red ring and the price cut
+    ctx.strokeStyle = '#b8100c';
+    ctx.lineWidth = 0.045;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.7, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#b8100c';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 0.12px Fredoka, sans-serif';
+    ctx.fillText('SALE', 0, -0.17);
+    ctx.font = 'bold 0.24px Fredoka, sans-serif';
+    ctx.fillText('30%', 0.035, 0.07);
+    // the minus, drawn (a font's minus sign can fall back to another face)
+    ctx.fillRect(-0.27, 0.05, 0.075, 0.035);
+    // a glint along its lower edge, lit by the flame
+    ctx.strokeStyle = 'rgba(255, 250, 220, 0.8)';
+    ctx.lineWidth = 0.025;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.9, 0.5, 2.3);
+    ctx.stroke();
+  });
+}
+
+/** The rocket's sprite: it and its stick (run on past the frame's foot, so a jolt up shows no end), its flame. */
+const ROCKET_BOX = { x: 150, y: 22, w: 270, h: 296 };
+
+const L = keyLight({ x: FL[0], y: FL[1], col: '#ffa040', reach: 260, dark: '#0a0618', fill: '#3a2a6a', hot: '#fff6d8', rimCol: '#ffd090' });
 
 export const RUSHORDER_CARD: CardSceneSpec = {
   id: 'rushorder',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 330, y: 130, r: 116 },
+  focus: { x: 290, y: 150, r: 122 },
   budget: RARE_BUDGET,
   layers: [
-    { id: 'world', draw: (ctx, r) => world(ctx, r) },
-    { id: 'rocket', motion: 'sprite', box: { x: 286, y: 0, w: 150, h: 180 }, draw: (ctx) => rocket(ctx) },
+    {
+      id: 'garden',
+      draw: (ctx) => {
+        pixels(ctx, { x: 0, y: 0, w: W, h: H }, gardenPx, 1);
+        moon(ctx);
+        L.surround(ctx, 0.75);
+      },
+    },
+    {
+      id: 'smoke',
+      draw: (ctx) => {
+        pixels(ctx, SMOKE_BOX, smokePx, 2);
+        sparks(ctx);
+        L.bloom(ctx, 0.55, 60);
+        glowFast(ctx, NZ[0] + AX[0] * 14, NZ[1] + AX[1] * 14, 34, '#fff0c0', 0.7);
+      },
+    },
+    {
+      id: 'rocket',
+      motion: 'sprite',
+      box: ROCKET_BOX,
+      draw: (ctx) => {
+        traceSolid(ctx, { x: ROCKET_BOX.x, y: ROCKET_BOX.y, w: ROCKET_BOX.w, h: H - ROCKET_BOX.y }, 2, sample, inkW, hex(INK), 40);
+        print(ctx);
+        sticker(ctx);
+        flame(ctx, 1);
+      },
+    },
     { id: 'fx', motion: 'top', draw() {} },
   ],
-  grade: cardGrade({ frame: 'window' }, 0.0, '#f8e8ff', 0.04, { warm: '#ffb070', cool: '#6a50b0', a: 0.12 }),
-  shade: cardVignette({ frame: 'window' }, 0.32, '#0a0418', 0.55),
+  grade: L.grade({ w: W, h: H }, { warm: 0.12, cool: 0.18, sat: 0.1 }),
+  shade: L.shade({ w: W, h: H }, 0.4, 0.4),
 };
+
+/** The beat's spit of sparks: their way out from the nozzle (an angle off the flame's) and speed. */
+const SPIT = Array.from({ length: 22 }, (_, i) => ({ a: (hash(i, 31) - 0.5) * 1.8, v: 70 + hash(i, 32) * 90, w: hash(i, 33) }));
 
 registerCardScene(
   RUSHORDER_CARD,
   rareLive({
     loop: 5,
-    at: 2.6,
-    dur: 1.4,
+    at: 2.4,
+    dur: 1.6,
     sprites: { rocket: 1 },
     setup(k) {
       const rk = k.sprite('rocket');
-      rk.pivot = [ROCKET.x, ROCKET.y];
-      const ca = Math.cos(ROCKET.ang);
-      const sa = Math.sin(ROCKET.ang);
-      let u0 = -1;
+      let ox = 0;
+      let oy = 0;
       return {
         beat(u) {
-          u0 = u;
-          // the motor stutters (a shiver), then kicks: a jolt along its heading and a wobble back
-          const sh = u < 0.25 ? Math.sin(u * 160) * 1.4 * (u / 0.25) : 0;
-          const kick = bump(Math.max(0, (u - 0.25) / 0.75), 0.15) * 16;
-          rk.x = ca * kick - sa * sh;
-          rk.y = sa * kick + ca * sh;
-          rk.rotation = spring(Math.max(0, (u - 0.25) / 0.75), 3, 0.05) * 0.06;
+          // the motor stutters (a shiver), then kicks: a jolt up along its heading and a settle back
+          const sh = u < 0.2 ? Math.sin(u * 190) * 2 * rise(u, 0.08) * rise(0.2 - u, 0.05) : 0;
+          const kick = bump(sat((u - 0.16) / 0.84), 0.14) * 13;
+          ox = -AX[0] * kick + AX[1] * sh;
+          oy = -AX[1] * kick - AX[0] * sh;
+          rk.x = ox;
+          rk.y = oy;
         },
-        rest() {
-          u0 = -1;
-        },
-        draw(ctx) {
-          const u = u0;
-          if (u < 0.25) return;
-          const v = (u - 0.25) / 0.75;
-          // the flare at its tail as it kicks
-          const tx = ROCKET.x + rk.x;
-          const ty = ROCKET.y + rk.y;
-          const f = bump(v, 0.12);
-          glowFast(ctx, tx, ty, 70 * f, '#ffc060', 0.75 * f);
-          glowFast(ctx, tx, ty, 26 * f, '#ffffff', f);
-          // a spit of sparks thrown back off the tail, falling as they go
-          ctx.lineCap = 'round';
-          for (let i = 0; i < 22; i++) {
-            const a = ROCKET.ang + Math.PI + (((i * 37) % 22) / 22 - 0.5) * 1.6;
-            const sp = 60 + ((i * 53) % 9) * 14;
-            const x = tx + Math.cos(a) * sp * v;
-            const y = ty + Math.sin(a) * sp * v + 70 * v * v;
-            const fa = (1 - v) ** 1.2;
-            ctx.strokeStyle = rgba(i % 3 ? '#ffe070' : '#ffffff', 0.95 * fa);
-            ctx.lineWidth = 1.6;
+        draw(ctx, u) {
+          // the motor kicks: the flame flares long and bright, the glow reaching the box and the fence, then settles
+          const f = bump(sat((u - 0.12) / 0.88), 0.2);
+          const ax = AX[0];
+          const ay = AX[1];
+          const nx = NZ[0] + ox;
+          const ny = NZ[1] + oy;
+          if (f > 0.01) {
+            glowFast(ctx, nx, ny - 30, 150 * f + 20, '#ff9a40', 0.2 * f);
+            glowFast(ctx, nx + ax * 30, ny + ay * 30, 50 + 60 * f, '#ffb050', 0.45 * f);
+            ctx.save();
+            ctx.translate(ox, oy);
+            flame(ctx, 1 + 0.8 * f, f, 3);
+            ctx.restore();
+            glowFast(ctx, nx + ax * 12, ny + ay * 12, 30 * f, '#ffffff', 0.9 * f);
+          }
+          // a spit of sparks thrown out of the flame, falling and cooling
+          const v = sat((u - 0.08) / 0.85);
+          if (v > 0) {
+            const fa = rise(v, 0.06) * (1 - v) ** 1.1;
+            ctx.lineCap = 'round';
+            for (const s of SPIT) {
+              const c = Math.cos(s.a);
+              const sn = Math.sin(s.a);
+              const dx = ax * c - ay * sn;
+              const dy = ax * sn + ay * c;
+              const x = NZ[0] + ax * 40 + dx * s.v * v;
+              const y = NZ[1] + ay * 40 + dy * s.v * v + 80 * v * v;
+              ctx.strokeStyle = rgba(s.w > 0.5 ? '#fff6c8' : '#ffb040', 0.95 * fa);
+              ctx.lineWidth = 1.8;
+              ctx.beginPath();
+              ctx.moveTo(x, y);
+              ctx.lineTo(x - dx * 7, y - dy * 7 - 4 * v);
+              ctx.stroke();
+            }
+          }
+          // a fresh puff of smoke billowing out under it
+          const pv = sat((u - 0.12) / 0.88);
+          if (pv > 0) {
+            const pa = bump(pv, 0.25);
+            const px = NZ[0] + ax * 80 - 20 * pv;
+            const py = NZ[1] + ay * 80 + 20 * pv;
+            glowFast(ctx, px, py, 36 + 30 * pv, '#ff9a50', 0.35 * pa);
+            ctx.fillStyle = rgba('#c8a0b8', 0.55 * pa);
             ctx.beginPath();
-            ctx.moveTo(x, y);
-            ctx.lineTo(x - Math.cos(a) * 5, y - Math.sin(a) * 5 - 3 * v);
-            ctx.stroke();
+            ctx.arc(px, py, 14 + 22 * pv, 0, Math.PI * 2);
+            ctx.fill();
           }
         },
       };
