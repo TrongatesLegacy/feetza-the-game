@@ -3,19 +3,18 @@
 // banners hung along the arena wall, the ring floored deep in wood chips; on a great chopping block a huge log stands
 // on end. An axe on a pizza peel's long handle rises over it, hangs, and comes down in one blow: the log cracks
 // clean in two, the halves flung away either side tumbling, chips flying, sawdust; the axe bites into the block and
-// quivers, then is pulled away; three feet leap and cheer in the stands. A new log drops onto the block with a thud.
+// quivers, then is pulled away; the blow jolts the arena, the banners along the wall kicking on their rods. A new log
+// drops onto the block with a thud.
 // And in the lower left, the tip jar: empty, a moth fluttering out of it and back in.
 //
 // Far to near: the arena (sky, pines, floodlights, stands, wall, the chip floor, the block, a stack of logs, the jar):
-// painted once. Live: the banners, the feet, the log and its halves, the axe, the chips and sawdust, the moth.
+// painted once. No foot: the axe and the log are the story. Live: the banners, the log and its halves, the axe, the chips and sawdust, the moth.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
 import { type R, glowFast, solid } from '../../art/scene/kit';
-import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
 import { texture } from '../../art/scene/texture';
-import { pose } from '../../art/style/kit';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
@@ -46,13 +45,6 @@ const EYE = { x: 241, y: 101 };
 const PIVOT = { x: 395, y: -120 };
 const LEAN = 0.61;
 const REACH = 62;
-
-/** The feet in the stands (id, where its sole stands, its width). */
-const FANS = [
-  { id: 'lumberjack', x: 70, y: 128, w: 58 },
-  { id: 'fireside', x: 146, y: 104, w: 50 },
-  { id: 'hiking', x: 488, y: 128, w: 58 },
-];
 
 /** The beats: the axe raised and hanging till SWING, the blow lands at HIT; the new log lands at DROP; the axe
  *  comes back down into view from LOWER. */
@@ -207,7 +199,7 @@ function stands(ctx: Ctx): void {
   ctx.stroke();
   ctx.fillStyle = '#5a5a62';
   for (let x = 20; x < W; x += 60) ctx.fillRect(x - 1.2, 118, 2.4, 16);
-  // the stands' crowd is the three live feet; seat cushions and a cool box left about the benches
+  // no one in the stands: seat cushions and a cool box left about the benches
   for (const [x, y, col] of [
     [250, 62, '#c83a2a'],
     [330, 86, '#2a6a9a'],
@@ -219,6 +211,45 @@ function stands(ctx: Ctx): void {
   solid(ctx, (p) => p.roundRect(300, 98, 26, 15, 3), { x: 300, y: 98, w: 26, h: 15 }, 'plastic', '#3a7ac8', { line: 1, ink: INK });
   ctx.fillStyle = '#f0f0f0';
   ctx.fillRect(300, 98, 26, 4);
+  // the show's hand-painted board propped on the benches at the left
+  solid(ctx, (p) => p.rect(76, 88, 3, 22), { x: 76, y: 88, w: 3, h: 22 }, 'wood', '#5a3a1e', { line: 0.6, ink: INK });
+  solid(ctx, (p) => p.rect(149, 88, 3, 22), { x: 149, y: 88, w: 3, h: 22 }, 'wood', '#5a3a1e', { line: 0.6, ink: INK });
+  solid(ctx, (p) => p.roundRect(60, 70, 108, 26, 2), { x: 60, y: 70, w: 108, h: 26 }, 'wood', '#efdcb4', { line: 1.2, ink: INK });
+  ctx.font = '700 16px Fredoka, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#b8281c';
+  ctx.fillText('TIMBER!', 114, 84);
+  ctx.strokeStyle = rgba('#b8281c', 0.7);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(64, 74, 100, 18);
+  // a hard hat left on a bench, a flannel shirt folded on the front bench at the right and a flask by it
+  const hat = (x: number, y: number) => {
+    solid(ctx, (p) => {
+      p.moveTo(x - 13, y);
+      p.ellipse(x, y, 13, 12, 0, Math.PI, 0);
+      p.closePath();
+    }, { x: x - 13, y: y - 12, w: 26, h: 12 }, 'plastic', '#f0b828', { line: 1, ink: INK });
+    solid(ctx, (p) => p.roundRect(x - 17, y - 2, 34, 4, 2), { x: x - 17, y: y - 2, w: 34, h: 4 }, 'plastic', '#d89a18', { line: 0.8, ink: INK });
+    ctx.fillStyle = rgba('#fff4c8', 0.6);
+    ctx.fillRect(x - 1.5, y - 12, 3, 10);
+  };
+  hat(202, 108);
+  solid(ctx, (p) => p.roundRect(462, 118, 44, 10, 2), { x: 462, y: 118, w: 44, h: 10 }, 'canvas', '#b8281c', { line: 1, ink: INK });
+  ctx.strokeStyle = rgba('#1e1208', 0.55);
+  ctx.lineWidth = 1;
+  for (const x of [470, 480, 490, 500]) {
+    ctx.beginPath();
+    ctx.moveTo(x, 118);
+    ctx.lineTo(x, 128);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(462, 123);
+  ctx.lineTo(506, 123);
+  ctx.stroke();
+  solid(ctx, (p) => p.roundRect(512, 108, 10, 20, 3), { x: 512, y: 108, w: 10, h: 20 }, 'enamel', '#2a6a4a', { line: 1, ink: INK });
+  solid(ctx, (p) => p.rect(512, 104, 10, 5), { x: 512, y: 104, w: 10, h: 5 }, 'chrome', '#c8ccd4', { line: 0.8, ink: INK });
 }
 
 /** The arena wall: planks, a capping rail, the banners' rods (the banners are live). */
@@ -495,17 +526,7 @@ function world(ctx: Ctx, r: R): void {
 
 // ——— the pieces ———
 
-const SUN: FootLight = {
-  key: { from: [-0.75, -0.6], lit: '#fff2d8', shade: '#8a6a5a' },
-  wash: '#fff6e8',
-  bounce: { col: '#e8b880', a: 0.3 },
-  rims: [{ from: [-0.8, -0.5], col: '#ffe0a8', a: 0.9, w: 2.5 }],
-};
-
 interface Parts {
-  rest: LitFoot[];
-  cheer: LitFoot[];
-  col: HTMLCanvasElement[];
   log: HTMLCanvasElement;
   half: [HTMLCanvasElement, HTMLCanvasElement];
   axe: HTMLCanvasElement;
@@ -707,25 +728,13 @@ function axeSprite(): HTMLCanvasElement {
 const partsC = C.slot<Parts>();
 function* partsSteps(): Generator<void, Parts> {
   if (partsC.v) return partsC.v;
-  const rest: LitFoot[] = [];
-  const cheer: LitFoot[] = [];
-  const col: HTMLCanvasElement[] = [];
-  for (const [i, f] of FANS.entries()) {
-    const a = legTop(yield* litFootSteps(f.id, pose({ curl: 0.05, wiggle: [0.1, 0, 0.12, -0.05, 0.1 + i * 0.05] }), f.w, { leg: 34, light: SUN }));
-    yield;
-    const b = legTop(yield* litFootSteps(f.id, pose({ curl: -0.5, wiggle: [-0.85, 0.7, -0.7, 0.8, -0.75] }), f.w, { leg: 34, light: SUN }));
-    yield;
-    rest.push(a);
-    cheer.push(b);
-    col.push(legColumn(a, { col: '#3a2010', a: 0.15 }, 60));
-  }
   const log = logSprite();
   yield;
   const half: [HTMLCanvasElement, HTMLCanvasElement] = [halfSprite(-1), halfSprite(1)];
   yield;
   const axe = axeSprite();
   yield;
-  return (partsC.v = { rest, cheer, col, log, half, axe });
+  return (partsC.v = { log, half, axe });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -790,7 +799,10 @@ function banners(ctx: Ctx, t: number): void {
     const top = WALL.top - 2;
     const bw = 30;
     const bh = 40;
-    const sway = (u: number) => Math.sin(t * w(TAU * 0.5) + i * 1.3 - u * 2) * 2.5 * u;
+    // (the blow jolts the wall: each banner kicks on its rod and rings down)
+    const k = t - HIT - Math.abs(x - BLOCK.x) * 0.0006;
+    const kick = k > 0 && k < 2 ? Math.exp(-k * 2.6) * Math.sin(k * 15) * 13 * sat(k / 0.03) : 0;
+    const sway = (u: number) => Math.sin(t * w(TAU * 0.5) + i * 1.3 - u * 2) * 2.5 * u + kick * u * (x < BLOCK.x ? -1 : 1);
     ctx.beginPath();
     ctx.moveTo(x - bw / 2, top);
     ctx.lineTo(x + bw / 2, top);
@@ -821,37 +833,6 @@ function banners(ctx: Ctx, t: number): void {
     ctx.fillStyle = '#4a3a2a';
     ctx.fillRect(x - bw / 2 - 3, top - 2, bw + 6, 3);
   }
-}
-
-/** A fan in the stands: bouncing gently; at the blow leaping and cheering, toes splayed. */
-function fan(ctx: Ctx, P: Parts, i: number, t: number): void {
-  const f = FANS[i];
-  const k = t - HIT - 0.08 - i * 0.07;
-  let lift = Math.abs(Math.sin(t * w(TAU * 0.5) + i * 2)) * 10;
-  let tilt = Math.sin(t * w(TAU * 0.5) + i) * 0.03;
-  let cheer = false;
-  let sx = 1;
-  let sy = 1;
-  if (k > 0 && k < 2.1) {
-    const n = 3;
-    const u = (k / 2.1) * n;
-    const ph = u % 1;
-    lift = Math.sin(ph * Math.PI) * (210 - u * 30);
-    tilt = Math.sin(u * Math.PI) * 0.1 * (i === 1 ? -1 : 1);
-    cheer = ph > 0.1 && ph < 0.9;
-    const land = ph < 0.1 ? 1 - ph / 0.1 : ph > 0.9 ? (ph - 0.9) / 0.1 : 0;
-    sx = 1 + land * 0.1;
-    sy = 1 - land * 0.12;
-  }
-  const s = { tilt, sx, sy, lift };
-  const lf = cheer ? P.cheer[i] : P.rest[i];
-  const up = lift * (f.w / 220);
-  ctx.fillStyle = rgba('#2a1406', 0.4 / (1 + up / 12));
-  ctx.beginPath();
-  ctx.ellipse(f.x + 4, f.y + 1, f.w * 0.5, 4, 0, 0, TAU);
-  ctx.fill();
-  drawLegColumn(ctx, lf, P.col[i], s, f.x, f.y, f.w, 200);
-  drawLitFoot(ctx, lf, s, f.x, f.y, f.w);
 }
 
 /** The log and the axe together: the whole log (with the axe's cut in its top while it's in), or its two halves
@@ -1049,7 +1030,6 @@ function moth(ctx: Ctx, t: number): void {
 }
 
 function scene(ctx: Ctx, P: Parts, t: number): void {
-  for (let i = 0; i < FANS.length; i++) fan(ctx, P, i, t);
   banners(ctx, t);
   chop(ctx, P, t);
   burst(ctx, t);
