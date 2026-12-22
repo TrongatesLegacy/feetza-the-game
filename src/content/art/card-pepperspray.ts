@@ -20,12 +20,12 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLitFoot, litFoot, terminatorOn } from '../../art/scene/litFoot';
-import { RARE_BUDGET, bump, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, ambientMotes, bump, rareLive, spring } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { STANCES, type StanceId } from '../../art/style/figure';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -793,6 +793,76 @@ const LAG = 0.2;
 const SPAN = 0.6;
 const IN = 0.4;
 
+const sat = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
+/** How hidden (x, y) is behind a foot (0 clear … 1): the legs come clear of the veil's thick heart from about y 118
+ *  down (the cloud thins to nothing over them there), and the feet stand in front of its lower edge. */
+function behindFoot(x: number, y: number): number {
+  const below = sat((y - 116) / 10);
+  let h = 0;
+  for (const f of FEET) {
+    const half = f.w * (y < 160 ? 0.4 : 0.56);
+    h = Math.max(h, sat((half - Math.abs(x - f.x)) / 8));
+  }
+  return below * h;
+}
+
+/** The ambient (all loop, under the beat): the gust still rolling the pepper along, peppercorns tumbling up the cloud's
+ *  tail from the left and on along it to the right, black against the glow and flashing gold as they turn to the sun;
+ *  and fine pepper dust glittering up through the cloud's lit top, in front of the sun. */
+function pepperAmbient(k: CardLive) {
+  const corns = Array.from({ length: k.calm ? 14 : 40 }, (_, i) => ({
+    ph: hash(i, 951),
+    off: hash(i, 952) - 0.5,
+    r: 0.9 + hash(i, 953) * 1.3,
+    spin: 3 + Math.floor(hash(i, 954) * 4),
+    swirl: 1 + Math.floor(hash(i, 955) * 3),
+    sw: 3 + hash(i, 956) * 6,
+    sph: hash(i, 957) * TAU,
+  }));
+  const glitter = ambientMotes({
+    box: { x: 150, y: 36, w: 300, h: 110 },
+    n: 30,
+    cross: 1,
+    size: [0.6, 1.2],
+    col: '#ffe2a0',
+    a: 0.95,
+    // lit round the sun, through the cloud's thin top (none on the sun's white-hot heart, where it wouldn't show)
+    lit: (x, y) => {
+      const d = Math.hypot(x - SUN[0], (y - SUN[1]) * 1.4);
+      return sat((d - 22) / 18) * sat(1 - d / 150);
+    },
+    calm: k.calm,
+  });
+  return {
+    draw(ctx: Ctx, p: number) {
+      glitter.draw?.(ctx, p, -1);
+      for (const c of corns) {
+        // along the cloud as the still's peppercorns lie (up its tail from the left, then on along it), once a loop,
+        // swirling round the way it rolls
+        const t = (p + c.ph) % 1;
+        const x = 20 + t * 540 + Math.sin(TAU * c.swirl * p + c.sph) * c.sw;
+        const y = 214 - Math.min(1, t * 2.2) * 120 + c.off * (50 + t * 40) + Math.cos(TAU * c.swirl * p + c.sph) * c.sw * 0.7;
+        // (in from the left edge and out past the right: never a pop; hidden behind the feet below the veil)
+        const a = sat(t / 0.05) * sat((1 - t) / 0.05) * (1 - behindFoot(x, y));
+        if (a < 0.02) continue;
+        ctx.fillStyle = rgba('#1a0c0a', 0.8 * a);
+        ctx.beginPath();
+        ctx.arc(x, y, c.r, 0, TAU);
+        ctx.fill();
+        // its sunlit side flashing as it tumbles
+        const g = Math.max(0, Math.cos(TAU * c.spin * p + c.sph)) ** 3;
+        if (g > 0.05) {
+          const [tx, ty] = L.towards(x, y);
+          ctx.fillStyle = rgba('#ffd890', 0.9 * g * a);
+          ctx.beginPath();
+          ctx.arc(x + tx * c.r * 0.5, y + ty * c.r * 0.5, c.r * 0.5, 0, TAU);
+          ctx.fill();
+        }
+      }
+    },
+  };
+}
+
 registerCardScene(
   PEPPERSPRAY_CARD,
   rareLive({
@@ -800,6 +870,7 @@ registerCardScene(
     at: 1.2,
     dur: 2.4,
     sprites: { fa: 1, fb: 1, fc: 1 },
+    ambient: pepperAmbient,
     setup(k) {
       const sp = ['fa', 'fb', 'fc'].map((id) => k.sprite(id));
       FEET.forEach((f, i) => (sp[i].pivot = [f.x, f.y]));
