@@ -755,10 +755,10 @@ function moonlit(x: number, y: number): number {
 function keyAmbient(k: CardLive) {
   const dust = ambientMotes({
     box: { x: SHAFT.l0 - 6, y: SHAFT.y0, w: SHAFT.r1 - SHAFT.l0 + 6, h: FLOOR - SHAFT.y0 + 10 },
-    n: 44,
+    n: 54,
     down: true,
     cross: 2,
-    size: [0.8, 1.7],
+    size: [1.1, 2],
     col: '#d8e4ff',
     a: 0.95,
     lit: moonlit,
@@ -767,16 +767,17 @@ function keyAmbient(k: CardLive) {
   // where the coins catch the light: spots on the heap's dome, each winking once or twice a loop
   const NG = 14;
   const glints = Array.from({ length: k.calm ? 5 : NG }, (_, i) => {
-    const u = -0.85 + (1.7 * (i + 0.5 * h01(i, 1))) / NG;
+    const u = -0.8 + (1.6 * (i + 0.5 * h01(i, 1))) / NG;
     return {
       x: CX + 6 + u * (CH.x1 - CH.x0) * 0.47,
       y: CH.top + 2 - Math.sqrt(1 - u * u) * 40 * (0.45 + 0.5 * h01(i, 2)),
       c: 2 + (i % 2),
       ph: (i * 0.618 + 0.2 * h01(i, 3)) % 1,
-      s: 8 + h01(i, 4) * 5,
+      s: 9 + h01(i, 4) * 5,
       rot: (h01(i, 5) - 0.5) * 0.5,
     };
-  });
+    // (none on the goblet: it stands up out of the heap, in front of it)
+  }).filter((g) => Math.hypot(g.x - (CX + 64), g.y - (CH.top - 26)) > 20);
   return {
     draw(ctx: Ctx, p: number) {
       dust.draw?.(ctx, p, -1);
