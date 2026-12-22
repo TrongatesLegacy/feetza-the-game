@@ -917,7 +917,29 @@ function paintNestFront(ctx: Ctx, r: R): void {
     slots.push([hx, -18 - hh * 14 - r() * 3, 9.5 + r() * 5, 0.4 + r() * 0.9]);
   }
   straw(ctx, r, 0, -6, rx, ry, 0, Math.PI, 220);
-  for (const [x, y, rad, turn] of slots.sort((a, b) => a[1] - b[1])) coin(ctx, x, y, rad, { turn, rot: (r() - 0.5) * 0.8, glint: 0.8 });
+  // (each coin's lie drawn as before, in the same order)
+  const lie = slots.sort((a, b) => a[1] - b[1]).map(() => (r() - 0.5) * 0.8);
+  // its crest: coins tumbled on top, an irregular, rounded top (the heap's middle at x -48): two leaning up on edge
+  // against the others, one lying across two, one slid partway down each flank (each [x, y, radius, turn, rot])
+  const crest: [number, number, number, number, number][] = [
+    [-55, -38, 10.5, 0.32, -0.55],
+    [-40, -40, 9, 0.55, 0.42],
+    [-47, -34, 11.5, 1.18, -0.3],
+    [-30, -31, 10, 0.95, 0.5],
+    [-67, -29, 9.5, 0.8, -0.7],
+  ];
+  const all = [...slots.map(([x, y, rad, turn], i) => [x, y, rad, turn, lie[i], false] as const), ...crest.map(([x, y, rad, turn, rot]) => [x, y, rad, turn, rot, true] as const)];
+  // (back to front: the higher coins first, so the ones in front lie over their lower edges)
+  for (const [x, y, rad, turn, rot, top] of all.sort((a, b) => a[1] - b[1])) {
+    if (top) {
+      // a soft shade where a crest coin rests on the coins under it
+      ctx.fillStyle = rgba('#5a3004', 0.35);
+      ctx.beginPath();
+      ctx.ellipse(x + 1, y + rad * Math.cos(turn) * 0.6 + 2, rad * 0.9, Math.max(1.5, rad * Math.cos(turn) * 0.5), rot * 0.5, 0, TAU);
+      ctx.fill();
+    }
+    coin(ctx, x, y, rad, { turn, rot, glint: 0.8 });
+  }
   straw(ctx, r, 0, -2, rx * 1.02, ry, 0.1, Math.PI - 0.1, 90);
 }
 
@@ -931,7 +953,9 @@ interface Parts {
 }
 /** Where each sprite's origin sits in its canvas. */
 const HEAD_O = { x: 52, y: 42, w: 74, h: 56 };
-const NEST_O = { x: NEST.rx + 12, y: 34, w: NEST.rx * 2 + 24, h: 34 + NEST.ry + 22 };
+/** (the nest's canvas runs 64 units up from its centre: the heap of coins at its front left, and the coins tumbling at
+ *  its crest, stand up to about 58; Tron's note, 2026-12-22: at 34 the canvas's top edge cut the heap flat) */
+const NEST_O = { x: NEST.rx + 12, y: 64, w: NEST.rx * 2 + 24, h: 64 + NEST.ry + 22 };
 const GOS_O = { x: 18, y: 26, w: 36, h: 30 };
 
 /** A gosling: a ball of yellow fluff, a stubby beak (local: its feet at 0,0, facing left). */
