@@ -18,11 +18,11 @@
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, flash, rareLive, spring } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -1159,7 +1159,108 @@ function world(ctx: Ctx): void {
   pixels(ctx, ROPE_TOP_BOX, ropePx(0, BITE_S - 0.6), 2);
   // the bite's gold on the turf at the corner and down the face
   glowAt(ctx, BITE[0] - 8, BITE[1] - 6, 110, '#ffa848', 0.35, 0.5);
-  grit(ctx);
+}
+/** The still's crumbs, falling down past the face (a still-only sprite: live, the ambient keeps them falling). */
+const GRIT_BOX = { x: 246, y: 180, w: 38, h: 104 };
+
+// ——— the ambient: what keeps moving between the bites (loops never pause) ———
+
+/** Whitecaps on the swell far below at the right: each forms, catches the sky and breaks up, drifting in towards the
+ *  cliff; foreshortened near the horizon (`t` 0 there … 1 at the card's foot). Kept off the stack and the slice. */
+const CAPS = (() => {
+  const out: { x: number; y: number; t: number; n: number; ph: number }[] = [];
+  for (let i = 0; out.length < 34 && i < 500; i++) {
+    const t = hash(i, 301) ** 1.3;
+    const y = HOR + 5 + t * (H - HOR - 12);
+    const x = rightX(Math.min(y, CORNER[1])) + 14 + hash(i, 302) * (W - rightX(Math.min(y, CORNER[1])) - 20);
+    if (y > STACK.y - 30 && x > STACK.x - stackHW(Math.max(y, STACK.y)) - 14) continue;
+    if (y > BITE[1] - 6 && x < 384) continue;
+    out.push({ x, y, t, n: 1 + (i % 2), ph: hash(i, 303) });
+  }
+  return out;
+})();
+/** Sea mist rising off the drop at the card's foot and blowing right on the sea wind: soft violet puffs, each rising
+ *  once a loop, kept off the slice (it hangs in front of the drop) and fading as it climbs. */
+const PUFFS = Array.from({ length: 12 }, (_, i) => {
+  const x = i < 7 ? 6 + (i / 7) * 200 + hash(i, 311) * 18 : 410 + ((i - 7) / 5) * 140 + hash(i, 311) * 16;
+  return { x, ph: hash(i, 312), r: 18 + hash(i, 313) * 14, rise: 70 + hash(i, 314) * 50 };
+});
+
+/** Crumbs of rock still trickling off the corner the bite has cracked, falling down past the face's edge into the
+ *  drop: each falls two or three times a loop, quickening. */
+const CRUMBS = Array.from({ length: 16 }, (_, i) => ({ x: 254 + hash(i, 321) * 18, n: 2 + (i % 4 === 0 ? 1 : 0), ph: (i + hash(i, 322) * 0.6) / 16, r: 1 + GRIT[i % GRIT.length].r * 0.7, dx: (hash(i, 323) - 0.6) * 10 }));
+/** How clear (x, y), r round, is of the slice (its left edge, as it hangs turned by `rot` about the bite and dropped by
+ *  `dy`): 1 well clear, fading to 0 at its edge, so a crumb falling behind it goes behind it. */
+function clearOfSlice(x: number, y: number, r: number, rot: number, dy: number): number {
+  const c = Math.cos(-rot);
+  const s = Math.sin(-rot);
+  const ux = x - BITE[0];
+  const uy = y - dy - BITE[1];
+  const lx = BITE[0] + ux * c - uy * s;
+  const ly = BITE[1] + ux * s + uy * c;
+  const edge = ly < TIP[1] - 4 ? TIP[0] - 12 : TIP[0] - 0.26 * ((ly - TIP[1]) / 1.07) - 2;
+  return Math.max(0, Math.min(1, (edge - r - lx) / 4));
+}
+
+/** The ambient: the slice keeps swinging a little on its last rope in the sea wind; the cut cheese at the neck simmers;
+ *  crumbs keep trickling off the cracked corner into the drop; whitecaps form and break up on the swell far below; and
+ *  sea mist keeps rising off the drop and blowing right. The bite rides on top. */
+function mercyAmbient(k: CardLive): RareAmbient {
+  const sl = k.sprite('slice');
+  const caps = k.calm ? CAPS.slice(0, 8) : CAPS;
+  const puffs = k.calm ? PUFFS.slice(0, 5) : PUFFS;
+  const crumbs = k.calm ? CRUMBS.slice(0, 4) : CRUMBS;
+  return {
+    update(p) {
+      // (added to the beat's own swing: the beat sets the rotation outright every frame, the rest puts it back to 0)
+      sl.rotation += 0.022 * Math.sin(TAU * p) + 0.009 * Math.sin(TAU * 2 * p + 0.7);
+    },
+    draw(ctx, p) {
+      ctx.save();
+      // the bite's heat: the cut cheese still glowing at the neck, simmering
+      const sim = 0.5 + 0.3 * Math.sin(TAU * 3 * p) + 0.2 * Math.sin(TAU * 7 * p + 1.3);
+      glowFast(ctx, BITE[0] + 2, BITE[1] + 6, 30, '#ffb848', 0.12 + 0.22 * sim);
+      glowFast(ctx, BITE[0] + 1, BITE[1] + 3, 9, '#fff4d0', 0.2 + 0.3 * sim);
+      // the whitecaps
+      ctx.lineCap = 'round';
+      for (const c of caps) {
+        const q = (((c.n * p + c.ph) % 1) + 1) % 1;
+        const a = Math.sin(Math.PI * q) ** 2 * (0.3 + 0.35 * c.t);
+        if (a < 0.01) continue;
+        const len = (3 + c.t * 16) * (0.6 + 0.6 * q);
+        const x = c.x - 8 * c.t * q;
+        ctx.strokeStyle = rgba('#c8ccf4', a);
+        ctx.lineWidth = 0.7 + c.t * 1.6;
+        ctx.beginPath();
+        ctx.moveTo(x - len * 0.5, c.y + 0.4 * c.t);
+        ctx.quadraticCurveTo(x, c.y - 0.8 - c.t, x + len * 0.5, c.y + 0.4 * c.t);
+        ctx.stroke();
+        // its sparkle as it breaks
+        if (q > 0.3 && q < 0.6) glowFast(ctx, x + len * 0.2, c.y - 0.5, 2 + 3 * c.t, '#e8e4ff', 0.5 * Math.sin(Math.PI * (q - 0.3) / 0.3));
+      }
+      // the crumbs trickling off the corner, behind the slice
+      for (const g of crumbs) {
+        const q = (((g.n * p + g.ph) % 1) + 1) % 1;
+        const f = q;
+        const x = g.x + g.dx * f;
+        const y = 168 + 140 * f * f;
+        const clear = clearOfSlice(x, y, g.r, sl.rotation, sl.y);
+        if (clear <= 0) continue;
+        ctx.save();
+        ctx.globalAlpha = clear * Math.min(1, f / 0.08) * (1 - Math.max(0, (f - 0.85) / 0.15));
+        crumb(ctx, x, y, g.r);
+        ctx.restore();
+      }
+      // the mist
+      for (const m of puffs) {
+        const q = (p + m.ph) % 1;
+        const x = m.x + q * 30 + 6 * Math.sin(TAU * (p * 2 + m.ph));
+        const y = H + 10 - q * m.rise;
+        glowFast(ctx, x, y, m.r * (0.8 + 0.6 * q), '#a092d0', 0.5 * Math.sin(Math.PI * q) * (1 - 0.4 * q));
+      }
+      ctx.restore();
+    },
+  };
 }
 
 export const MERCY_CARD: CardSceneSpec = {
@@ -1170,6 +1271,7 @@ export const MERCY_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
+    { id: 'grit', motion: 'sprite', stillOnly: true, box: GRIT_BOX, draw: (ctx) => grit(ctx) },
     { id: 'slice', motion: 'sprite', box: SLICE_BOX, draw: (ctx) => slice(ctx) },
     { id: 'cutter', motion: 'sprite', box: CUT_BOX, draw: (ctx) => cutter(ctx) },
     { id: 'bite', box: BITE_BOX, draw: (ctx) => bite(ctx) },
@@ -1196,6 +1298,7 @@ registerCardScene(
     at: 1.4,
     dur: 2.2,
     sprites: { slice: 1, cutter: 1 },
+    ambient: mercyAmbient,
     setup(k) {
       const sl = k.sprite('slice');
       const cu = k.sprite('cutter');
