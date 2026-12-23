@@ -12,14 +12,17 @@
 // pixel by pixel (crust, cheese, pepperoni, frost); the dog is one outline shaded from its distance field.
 //
 // Far to near: the sky, the far ridges, the bracken slope, the frosted turf with the skid and the slice, the dog (still);
-// the crook with its ring (a sprite that tugs on its foot), a falling flake (a live-only sprite). Live: the stars flare.
+// the ring's back half, the crook (a sprite that tugs on its foot), the ring's front half, a falling flake (a live-only
+// sprite). Live: the stars flare; all loop the ring spins round the hook (whipping round once more as it tugs the crook)
+// and frost glints (the ambient: loops never pause; the still's ring is a pair of still-only sprites).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, type CardSprite, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -698,8 +701,10 @@ const onRing = (a: number): [number, number, number] => [RING.x + Math.cos(a) * 
 
 /** The ring's half behind the hook (`front` false) or in front: its spin trail (arcs of light behind each rider, the
  *  way it spins) and its riders, bigger and brighter at the front. */
-function ring(ctx: Ctx, front: boolean): void {
-  const phase = PHASE;
+/** Live, `orbit` turns the ring on from the still's moment and `spin` turns each star (`spinF` each flake) on its own
+ *  middle (each in whole turns a loop: the glint on each comes round with it). */
+function ring(ctx: Ctx, front: boolean, orbit = 0, spin = 0, spinF = 0, glow: (ctx: Ctx, x: number, y: number, r: number, col: string, a: number) => void = glowAt): void {
+  const phase = PHASE + orbit;
   // the trail: a bright arc following each rider round, fading behind it
   ctx.save();
   ctx.lineCap = 'round';
@@ -735,22 +740,47 @@ function ring(ctx: Ctx, front: boolean): void {
     const [x, y, dz] = onRing(a);
     const k = 0.82 + 0.22 * dz;
     if (t === 's') {
-      glowAt(ctx, x, y, 42 * k, '#ffd860', 0.6 * k);
-      star(ctx, x, y, 29 * k, a * 0.9 + 0.2, 0.78 + 0.22 * k);
+      glow(ctx, x, y, 42 * k, '#ffd860', 0.6 * k);
+      star(ctx, x, y, 29 * k, (a - orbit) * 0.9 + 0.2 + spin, 0.78 + 0.22 * k);
     } else {
-      glowAt(ctx, x, y, 32 * k, '#bfe4ff', 0.5 * k);
-      flake(ctx, x, y, 23 * k, a * 0.5, 1, 0.8 + 0.2 * k);
+      glow(ctx, x, y, 32 * k, '#bfe4ff', 0.5 * k);
+      flake(ctx, x, y, 23 * k, (a - orbit) * 0.5 + spinF, 1, 0.8 + 0.2 * k);
     }
   }
 }
 
 const CROOK_BOX = { x: 228, y: 34, w: 140, h: 266 };
 
-/** The crook's sprite: the ring's back half, the crook, the ring's front half and the stars' hot heart. */
+/** The crook's sprite: the crook alone (the ring spins round it live; the still's moment of it is a pair of still-only
+ *  sprites, its back half under the crook and its front half over it). */
 function crook(ctx: Ctx): void {
-  ring(ctx, false);
   pixels(ctx, CROOK_BOX, crookPx, 2);
-  ring(ctx, true);
+}
+/** The ring's box (its riders and their glows, round the hook). */
+const RING_BOX = { x: 104, y: 30, w: 270, h: 200 };
+
+/** The crook's outline as a path (its tube from the foot to the nose, `pad` wider), for what passes behind it. */
+function crookOutline(pad: number): Path2D {
+  const n = CL.p.length;
+  const side = (sd: number): [number, number][] =>
+    CL.p.map(([x, y], i) => {
+      const [ax, ay] = CL.p[Math.max(0, i - 1)];
+      const [bx, by] = CL.p[Math.min(n - 1, i + 1)];
+      const l = Math.hypot(bx - ax, by - ay) || 1;
+      const r = CL.r[i] + pad;
+      return [x + (sd * -(by - ay) * r) / l, y + (sd * (bx - ax) * r) / l];
+    });
+  const pth = new Path2D();
+  const l = side(1);
+  const rgt = side(-1).reverse();
+  pth.moveTo(l[0][0], l[0][1]);
+  for (const q of l) pth.lineTo(q[0], q[1]);
+  // the nose's round end
+  const [ex, ey] = CL.p[n - 1];
+  pth.arc(ex, ey, CL.r[n - 1] + pad, Math.atan2(l[n - 1][1] - ey, l[n - 1][0] - ex), Math.atan2(rgt[0][1] - ey, rgt[0][0] - ex), false);
+  for (const q of rgt) pth.lineTo(q[0], q[1]);
+  pth.closePath();
+  return pth;
 }
 
 // ——— the dog ———
@@ -1066,7 +1096,10 @@ export const CROWD_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
-    { id: 'crook', motion: 'sprite', box: { x: 104, y: 30, w: 270, h: 270 }, draw: (ctx) => crook(ctx) },
+    // the still's moment of the ring (live, the ambient spins it): its back half under the crook, its front over it
+    { id: 'ringBack', motion: 'sprite', stillOnly: true, box: RING_BOX, draw: (ctx) => ring(ctx, false) },
+    { id: 'crook', motion: 'sprite', box: CROOK_BOX, draw: (ctx) => crook(ctx) },
+    { id: 'ringFront', motion: 'sprite', stillOnly: true, box: RING_BOX, draw: (ctx) => ring(ctx, true) },
     {
       id: 'fall',
       motion: 'sprite',
@@ -1080,12 +1113,65 @@ export const CROWD_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.45, 0.4),
 };
 
+/** The ring's turns a loop (it whips round one more through the beat, as it tugs the crook). */
+const TURNS = 2;
+const LOOP = 5;
+const AT = 1.2;
+const DUR = 2.4;
+
+/** Lay a sprite's placing on the context (as the page draws it), so what's drawn next rides it. */
+function onSprite(ctx: Ctx, sp: CardSprite): void {
+  ctx.translate(sp.pivot[0] + sp.x, sp.pivot[1] + sp.y);
+  ctx.rotate(sp.rotation);
+  ctx.scale(sp.scaleX, sp.scaleY);
+  ctx.translate(-sp.pivot[0], -sp.pivot[1]);
+}
+
+/** Frost on the turf and the slice round the crook's foot, glinting in the ring's light: where, how big, how often. */
+const FROST = Array.from({ length: 40 }, (_, i) => ({ x: 120 + hash(i, 501) * 225, y: 222 + hash(i, 502) * 74, r: 3 + hash(i, 503) * 4, n: 2 + Math.floor(hash(i, 504) * 3), ph: hash(i, 505) }))
+  // (clear of the crook's shaft and the dog)
+  .filter((q) => Math.abs(q.x - FOOT[0]) > 16);
+
+/** The ambient (all loop, under the beat): the ring keeps spinning round the hook, its stars and snowflakes riding round
+ *  it (behind the crook on its far side, in front on its near side; one more turn, whipped, through the beat), each star
+ *  turning as it goes; and frost glints on the turf and the slice in the ring's light. Whole cycles a loop. */
+function crowdAmbient(k: CardLive): RareAmbient {
+  const ck = k.sprite('crook');
+  // behind the crook: everything but its outline (even-odd against a frame round the picture)
+  const behind = new Path2D();
+  behind.rect(-60, -60, W + 120, H + 120);
+  behind.addPath(crookOutline(1));
+  const frost = k.calm ? FROST.filter((_, i) => i % 3 === 0) : FROST;
+  return {
+    draw(ctx, p, u) {
+      const whip = u < 0 ? 0 : u * u * u * (u * (6 * u - 15) + 10);
+      const orbit = TAU * (TURNS * p + whip);
+      // (each turns on its middle in whole turns: its glint comes round too; the beat's whip is a whole turn of each)
+      const spin = TAU * (2 * p + whip);
+      const spinF = TAU * (p + whip);
+      ctx.save();
+      onSprite(ctx, ck);
+      ctx.save();
+      ctx.clip(behind, 'evenodd');
+      ring(ctx, false, orbit, spin, spinF, glowFast);
+      ctx.restore();
+      ring(ctx, true, orbit, spin, spinF, glowFast);
+      ctx.restore();
+      // frost glinting
+      for (const q of frost) {
+        const a = Math.max(0, Math.sin(TAU * (q.n * p + q.ph))) ** 6;
+        if (a > 0.05) twinkle(ctx, q.x, q.y, q.r * (0.6 + 0.6 * a), 0.85 * a, 0.3, '#eaf6ff');
+      }
+    },
+  };
+}
+
 registerCardScene(
   CROWD_CARD,
   rareLive({
-    loop: 5,
-    at: 1.2,
-    dur: 2.4,
+    loop: LOOP,
+    at: AT,
+    dur: DUR,
     sprites: { crook: 1, fall: 0 },
     setup(k) {
       const ck = k.sprite('crook');
@@ -1114,5 +1200,6 @@ registerCardScene(
         },
       };
     },
+    ambient: crowdAmbient,
   }),
 );
