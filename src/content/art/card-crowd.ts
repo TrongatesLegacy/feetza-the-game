@@ -819,22 +819,27 @@ function curve(pts: P[], n = 6): P[] {
 const DOG_OUT = curve([
   [-121, 3], [-114, 9], [-98, 12], [-80, 12], [-66, 19], [-76, 25], [-98, 26], [-114, 28], [-121, 32], [-114, 36],
   [-80, 36], [-46, 35], [-22, 27], [8, 27], [28, 34], [62, 36], [74, 31], [82, 20], [92, 26], [104, 33], [100, 37],
-  [86, 33], [76, 32], [88, 14], [84, -8], [64, -23], [32, -19], [0, -21], [-30, -25], [-50, -17],
-  [-64, -22], [-78, -23], [-90, -17], [-99, -8], [-111, -3],
+  [86, 33], [76, 32], [88, 14], [84, -8], [64, -23], [32, -20], [0, -22], [-28, -24], [-46, -21], [-57, -21],
+  // the back of the skull flowing up into the ears (semi-erect, the far one behind, the near one's tip folded over
+  // towards the nose) and down the forehead: one line, no ear stuck on
+  [-59, -26], [-61, -32], [-63, -30], [-65.5, -36], [-68.5, -40.5], [-71, -38], [-71.8, -31], [-73.5, -25], [-79, -22],
+  [-88, -18], [-99, -8], [-111, -3],
 ]);
 /** The white: the blaze down its face, its muzzle, the ruff round its neck and down its chest, its forelegs, a hind
  *  paw, its tail's tip. */
 const DOG_WHITE: P[][] = [
   curve([[-96, -17], [-90, -21], [-86, -19], [-93, -7], [-101, -4]], 4),
-  curve([[-124, 2], [-108, -4], [-99, -3], [-94, 13], [-114, 12]], 4),
-  curve([[-66, -17], [-60, -14], [-56, 2], [-50, 24], [-62, 26], [-74, 14], [-74, 0]], 4),
+  // the muzzle, its white running back along the lower jaw into the throat
+  curve([[-124, 2], [-110, -3], [-100, -1], [-92, 5], [-85, 8], [-84, 13], [-100, 13], [-114, 12]], 4),
+  // the collar: from behind the ears it sweeps down and forward round the neck to the throat, one curve
+  curve([[-62, -19], [-56, -12], [-53, 4], [-50, 24], [-64, 27], [-80, 22], [-90, 14], [-84, 7], [-76, -3], [-68, -13]], 4),
   curve([[-124, 26], [-96, 24], [-66, 24], [-56, 30], [-58, 38], [-124, 38]], 4),
   curve([[26, 30], [44, 28], [64, 32], [64, 38], [26, 38]], 4),
   curve([[96, 26], [110, 30], [108, 40], [92, 36]], 4),
 ];
 /** The grid its distances are kept in (its units, 0.5 a cell): inside distance and whiteness, made while it paints and
  *  let go after. */
-const DG = { x0: -130, y0: -32, step: 0.5, nx: 520, ny: 148 };
+const DG = { x0: -130, y0: -46, step: 0.5, nx: 520, ny: 176 };
 function dogGrid(): { d: Float32Array; w: Float32Array } {
   const d = new Float32Array(DG.nx * DG.ny);
   const w = new Float32Array(DG.nx * DG.ny);
@@ -886,10 +891,13 @@ function dogPx(G: { d: Float32Array; w: Float32Array }, cx: number, cy: number, 
   const y = (cy - DOG.y) / DS;
   const d = at(G.d, x, y);
   if (d < -1.5) return;
-  const isFace = x < -88;
-  const strand = isFace ? vnoise(x * 0.6, y * 0.6) : vnoise(x * 0.2 + vnoise(x * 0.06, y * 0.06) * 3, y * 0.7);
+  // the face's short coat blends into the body's long strands over the cheek (no seam where one meets the other)
+  const fc = smooth(-74, -96, x);
+  const strand = fc * vnoise(x * 0.6, y * 0.6) + (1 - fc) * vnoise(x * 0.2 + vnoise(x * 0.06, y * 0.06) * 3, y * 0.7);
   const hang = vnoise(x * 0.7, y * 0.08);
-  const shag = isFace ? 0.25 : y > 18 && x > -50 && x < 26 ? 2.4 : 1.3;
+  // (the ears' edges kept clean: short fur)
+  const ear = smooth(-24, -29, y) * smooth(-57, -62, x) * smooth(-80, -76, x);
+  const shag = fc * 0.25 + (1 - fc) * (y > 18 && x > -50 && x < 26 ? 2.4 : 1.3 * (1 - 0.9 * ear));
   const edge = d + 1.2 - shag * (hang * 0.6 + strand * 0.4) * 1.4;
   if (edge <= 0) return;
   const e = 0.6;
@@ -900,7 +908,8 @@ function dogPx(G: { d: Float32Array; w: Float32Array }, cx: number, cy: number, 
   const wd = at(G.w, x, y, 9);
   const wt = 1 - smooth(-0.6, 0.6, wd + (vnoise(x * 0.5, y * 0.9) - 0.5) * 2.2);
   let col = lerp3(hex('#121016'), hex('#f2ebe0'), wt);
-  col = col.map((v) => v * (0.86 + 0.24 * strand)) as RGB;
+  // (the ears a shade darker than the skull: thin leather under short fur)
+  col = col.map((v) => v * (0.86 + 0.24 * strand) * (1 - 0.3 * ear)) as RGB;
   // the ring's light: strongest on its head and forequarters, falling off along its back
   const fall = 0.45 + 0.75 * smooth(60, -110, x);
   const nd = n[0] * RING_DIR[0] + n[1] * RING_DIR[1] * 0.7 + n[2] * 0.42;
@@ -934,37 +943,21 @@ function dogPx(G: { d: Float32Array; w: Float32Array }, cx: number, cy: number, 
 /** Its face (its own units): the ears (semi-erect, the tips folded over, the near one catching the gold through it), the
  *  eye fixed on the slice (amber, a glint, under a hard brow), the nose, the line of its mouth. */
 function face(ctx: Ctx): void {
-  for (const [ex, lean, k] of [
-    [-70, 0.5, 0.75],
-    [-78, 0.25, 1],
-  ] as const) {
-    const p = new Path2D();
-    p.moveTo(ex - 7, -19);
-    p.quadraticCurveTo(ex - 5, -32, ex + lean * 4, -38);
-    p.lineTo(ex + 2 + lean * 14, -33);
-    p.quadraticCurveTo(ex + 6, -26, ex + 7, -18);
-    p.closePath();
-    const g = ctx.createLinearGradient(ex - 7, -26, ex + 7, -26);
-    g.addColorStop(0, k > 0.9 ? '#c08a4a' : '#5a4038');
-    g.addColorStop(0.35, '#2a2026');
-    g.addColorStop(1, '#0e0c12');
-    ctx.fillStyle = g;
-    ctx.fill(p);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 0.8;
-    ctx.stroke(p);
-    ctx.strokeStyle = rgba('#000000', 0.6);
-    ctx.beginPath();
-    ctx.moveTo(ex - 1 + lean * 4, -33);
-    ctx.lineTo(ex + 4 + lean * 10, -31);
-    ctx.stroke();
-    ctx.strokeStyle = rgba('#ffd890', 0.9 * k);
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(ex - 7, -19);
-    ctx.quadraticCurveTo(ex - 5, -32, ex + lean * 4, -38);
-    ctx.stroke();
-  }
+  // the ears are in the outline: here only the near ear's fold (a crease where its tip turns over) and the gold coming
+  // through its thin edge, both on the one form
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = rgba('#000000', 0.55);
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(-66, -36.5);
+  ctx.quadraticCurveTo(-68.5, -35.5, -71, -36);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#ffc878', 0.5);
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-72.6, -26.5);
+  ctx.quadraticCurveTo(-72, -32, -70.9, -37);
+  ctx.stroke();
   const eyeX = -91;
   const eyeY = -10;
   ctx.fillStyle = '#100a0a';
@@ -1038,7 +1031,7 @@ function blades(ctx: Ctx, y0: number, y1: number, n: number, seed: number, x0 = 
   ctx.restore();
 }
 
-const DOG_BOX = { x: DOG.x - 132 * DS, y: DOG.y - 40 * DS, w: W + 6 - (DOG.x - 132 * DS), h: 80 * DS };
+const DOG_BOX = { x: DOG.x - 132 * DS, y: DOG.y - 47 * DS, w: W + 6 - (DOG.x - 132 * DS), h: 87 * DS };
 
 function dog(ctx: Ctx): void {
   const G = dogGrid();
