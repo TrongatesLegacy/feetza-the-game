@@ -21,9 +21,9 @@ import { keyLight } from '../../art/scene/keyLight';
 import { glowFast, lightPool } from '../../art/scene/kit';
 import { type Sample, type V3, camera, dot, march, norm, normalAt, reflect, traceSolid } from '../../art/scene/march';
 import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, sat, smooth, vnoise } from '../../art/scene/pixels';
-import { RARE_BUDGET, bump, rareLive, rise } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, ambientMotes, bump, rareLive, rise } from '../../art/scene/rare';
 import { type Ctx, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -796,6 +796,76 @@ function star(ctx: Ctx, x: number, y: number, r: number, a: number): void {
   ctx.fill();
 }
 
+// ——— the ambient: what keeps moving between the drips (loops never pause) ———
+
+const TAU = Math.PI * 2;
+/** The cold mist always spilling over the big block's front edge: each wisp sets off from a point along the edge,
+ *  sinks down the block's face (cold air falls) and spreads out over the floor, thinning to nothing. */
+const SPILL = Array.from({ length: 16 }, (_, i) => ({ wx: -1.5 + ((i + hash(i, 201) * 0.8) / 16) * 3.0, c: 1, ph: hash(i, 202), side: hash(i, 203) < 0.5 ? -1 : 1, d: 20 + hash(i, 204) * 40, r: 20 + hash(i, 205) * 12 }));
+/** The mist lying on the floor: wide flat banks drifting slowly along it (each crosses the card once a loop). */
+const BANKS = Array.from({ length: 6 }, (_, i) => ({ ph: i / 6 + hash(i, 206) * 0.05, y: 272 + hash(i, 207) * 20, rx: 60 + hash(i, 208) * 40 }));
+/** Frost glinting on the top pizza and along the block's lit edge: each flashes in turn, whole flashes a loop. */
+const TWINKLE = (() => {
+  const out: { x: number; y: number; n: number; ph: number; s: number }[] = GLINTS.map((g, i) => ({ x: g.x, y: g.y, n: 1 + (i % 2), ph: hash(i, 211), s: 0.45 * g.s }));
+  for (let i = 0; i < 7; i++) {
+    const [x, y] = edgeAt(-1.45 + (i + 0.5) * 0.42);
+    out.push({ x: x + (hash(i, 212) - 0.5) * 10, y: y + 1, n: 1 + (i % 2), ph: hash(i, 213), s: 0.35 });
+  }
+  return out;
+})();
+/** How lit a point is by the summer sun coming in at the door: inside its opening, and its shaft laid on the floor in
+ *  front of it (widening towards us). */
+const sunAt = (x: number, y: number): number => {
+  if (doorIn(x, y) > 0) return 0.7;
+  if (y <= DOOR.sill) return 0;
+  const half = DOOR.hw + (y - DOOR.sill) * 0.5;
+  const off = Math.abs(x - DOOR.cx + (y - DOOR.sill) * 0.4) - half;
+  return off < 0 ? Math.min(1, -off / 16) : 0;
+};
+
+/** The ambient: cold mist keeps spilling over the big block's front edge, sinking down its face and spreading over the
+ *  floor, a bank of it drifting along the floor; frost glints in turn on the top pizza and the block's edge; and gold
+ *  dust drifts in the summer sun at the door. The drip and the frost puff ride on top. */
+function fridgeAmbient(k: CardLive): RareAmbient {
+  const spill = k.calm ? SPILL.slice(0, 6) : SPILL;
+  const tw = k.calm ? TWINKLE.slice(0, 8) : TWINKLE;
+  const dust = ambientMotes({ box: { x: 414, y: 92, w: 140, h: 200 }, n: 44, cross: 1, size: [0.9, 1.7], col: '#ffe0a0', a: 0.9, lit: sunAt, calm: k.calm });
+  return {
+    draw(ctx, p) {
+      dust.draw?.(ctx, p, -1);
+      ctx.save();
+      // the banks on the floor
+      for (const b of BANKS) {
+        const q = (((p + b.ph) % 1) + 1) % 1;
+        const x = -80 + q * (W + 160);
+        ctx.save();
+        ctx.translate(x, b.y);
+        ctx.scale(1, 0.22);
+        glowFast(ctx, 0, 0, b.rx, '#cfe6ff', 0.24 * Math.sin(Math.PI * q));
+        ctx.restore();
+      }
+      // the spill: over the edge, down the face, out over the floor
+      for (const s of spill) {
+        const q = (((p * s.c + s.ph) % 1) + 1) % 1;
+        const [ex, ey] = edgeAt(s.wx);
+        const drop = Math.min(1, q / 0.55);
+        const roll = Math.max(0, (q - 0.55) / 0.45);
+        const x = ex + s.side * (roll * s.d + q * 6);
+        const y = ey + 4 + drop * drop * (DRIP.land - ey - 8) + roll * 4;
+        const a = 0.3 * Math.min(1, q / 0.15) * (1 - roll) ** 1.2;
+        glowFast(ctx, x, y, s.r * (0.6 + 0.5 * q + roll * 0.8), '#cfe6ff', a);
+      }
+      // the frost glinting
+      for (const g of tw) {
+        const v = Math.sin(TAU * (g.n * p + g.ph));
+        const kk = v > 0 ? v ** 10 : 0;
+        star(ctx, g.x, g.y, 13 * g.s * (0.5 + 0.5 * kk), kk);
+      }
+      ctx.restore();
+    },
+  };
+}
+
 export const FRIDGE_CARD: CardSceneSpec = {
   id: 'fridge',
   frame: 'window',
@@ -818,6 +888,7 @@ registerCardScene(
     loop: 5,
     at: 2.0,
     dur: 2.4,
+    ambient: fridgeAmbient,
     setup() {
       return {
         beat() {},
