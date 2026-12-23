@@ -21,7 +21,6 @@ export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
 // it out (a fade over a few frames), or, if the cut is the point (a power cut), declare it as a beat (CardHooks.beats)
 // and take it off. The list only shrinks.
 export const SNAP_ALLOWED: Readonly<Record<string, number>> = {
-  boomtown: 4.4, // the dust over the street cut out
   freeze: 5.37, // the screen's colour drained to grey in one frame (a freeze-frame: declare it if it's meant)
   frostgiant: 5.2, // the frost-mist over the ice cut out
   midas: 3.2, // the white flash cut straight back to the scene
