@@ -16,10 +16,10 @@
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, bump, flash, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, flash, rareLive } from '../../art/scene/rare';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -953,6 +953,117 @@ export const ROLLINGCUTTER_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.45, 0.4),
 };
 
+/** The sun's rays as the still fans them: each its angle, its length, its half-width (radians). */
+const RAYS = Array.from({ length: 9 }, (_, i) => ({ a: -Math.PI + 0.25 + i * 0.36 + (hash(i, 2) - 0.5) * 0.15, len: 90 + hash(i, 3) * 110, w: 0.05 + hash(i, 4) * 0.05 }));
+
+/** The cutter's outline in its own frame (about C): the ring of light round the blade and the handle out along DIR. */
+function cutterShape(p: Path2D): void {
+  p.moveTo(C.x + C.r + 21, C.y);
+  p.arc(C.x, C.y, C.r + 21, 0, TAU);
+  const a = C.r * 0.9;
+  const b = C.r * 1.9;
+  const hw = 17;
+  p.moveTo(C.x + DIR[0] * a + NRM[0] * hw, C.y + DIR[1] * a + NRM[1] * hw);
+  p.lineTo(C.x + DIR[0] * b + NRM[0] * hw, C.y + DIR[1] * b + NRM[1] * hw);
+  p.lineTo(C.x + DIR[0] * b - NRM[0] * hw, C.y + DIR[1] * b - NRM[1] * hw);
+  p.lineTo(C.x + DIR[0] * a - NRM[0] * hw, C.y + DIR[1] * a - NRM[1] * hw);
+  p.closePath();
+}
+
+/** Place the cutter sprite's transform on ctx (its pivot is the hub, C). */
+function onCutter(ctx: CanvasRenderingContext2D, cut: { x: number; y: number; rotation: number; scaleX: number; scaleY: number }): void {
+  ctx.translate(C.x + cut.x, C.y + cut.y);
+  ctx.rotate(cut.rotation);
+  ctx.scale(cut.scaleX, cut.scaleY);
+  ctx.translate(-C.x, -C.y);
+}
+
+/** The ambient (all loop, under the beat): the blade spinning, streaks of its burning edge's light running round it
+ *  (clockwise: it rolls down the hill to the right), kept off the handle; the sun's rays swelling and fading in turn
+ *  behind the wheel; the fresh cut's heat breathing out of the seam in sparks that flicker and die. */
+function cutterAmbient(k: CardLive): RareAmbient {
+  const cut = k.sprite('cutter');
+  /** The handle's band, for the streaks to stop short of (its own frame). */
+  const handle = new Path2D();
+  {
+    const hw = 13;
+    const a = C.r * 0.9;
+    const b = C.r * 1.4;
+    handle.rect(0, 0, W, H);
+    handle.moveTo(C.x + DIR[0] * a + NRM[0] * hw, C.y + DIR[1] * a + NRM[1] * hw);
+    handle.lineTo(C.x + DIR[0] * b + NRM[0] * hw, C.y + DIR[1] * b + NRM[1] * hw);
+    handle.lineTo(C.x + DIR[0] * b - NRM[0] * hw, C.y + DIR[1] * b - NRM[1] * hw);
+    handle.lineTo(C.x + DIR[0] * a - NRM[0] * hw, C.y + DIR[1] * a - NRM[1] * hw);
+    handle.closePath();
+  }
+  const NS = k.calm ? 10 : 32;
+  const sparks = Array.from({ length: NS }, (_, i) => {
+    const seg = CUTS[i % 2];
+    return { s: seg[0] + (0.08 + 0.84 * hash(i, 61)) * (seg[1] - seg[0]), c: 2 + Math.floor(hash(i, 62) * 3), ph: hash(i, 63), o: (hash(i, 64) - 0.5) * 1.2 };
+  });
+  return {
+    draw(ctx, p) {
+      // the rays and the seam's sparks, behind the wheel
+      ctx.save();
+      const clip = new Path2D();
+      clip.rect(-W, -H, 3 * W, 3 * H);
+      const m = new DOMMatrix().translate(C.x + cut.x, C.y + cut.y).rotate((cut.rotation * 180) / Math.PI).scale(cut.scaleX, cut.scaleY).translate(-C.x, -C.y);
+      const cs = new Path2D();
+      cutterShape(cs);
+      clip.addPath(cs, m);
+      ctx.clip(clip, 'evenodd');
+      ctx.globalCompositeOperation = 'lighter';
+      RAYS.forEach((r, i) => {
+        const a = 0.13 * (0.5 + 0.5 * Math.sin(TAU * (2 * p + i * 0.29))) ** 2;
+        if (a < 0.005) return;
+        const g = ctx.createRadialGradient(SUN.x, SUN.y, 10, SUN.x, SUN.y, r.len * 1.1);
+        g.addColorStop(0, rgba('#ffe8b8', a));
+        g.addColorStop(1, rgba('#ffe8b8', 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(SUN.x, SUN.y);
+        ctx.arc(SUN.x, SUN.y, r.len * 1.1, r.a - r.w * 0.8, r.a + r.w * 0.8);
+        ctx.closePath();
+        ctx.fill();
+      });
+      ctx.globalCompositeOperation = 'source-over';
+      // the seam's sparks: each flares, lifts a little and dies, two or three times a loop (behind the wheel, too, when
+      // it comes down by the seam)
+      for (const sp of sparks) {
+        const v = (sp.c * p + sp.ph) % 1;
+        if (v > 0.45) continue;
+        const f = v / 0.45;
+        const a = Math.sin(Math.PI * f);
+        const [x, y] = laneAt(sp.s);
+        const [nx, ny] = laneSide(sp.s);
+        const o = sp.o * laneW(sp.s);
+        glowFast(ctx, x + nx * o, y + ny * o - f * (4 + 6 * sp.s), 3.5 + 2 * sp.s, '#ffb850', a);
+        glowFast(ctx, x + nx * o, y + ny * o - f * (4 + 6 * sp.s), 1.8 + sp.s, '#fffbe8', 0.95 * a);
+      }
+      ctx.restore();
+      // the streaks round the blade's edge, in the cutter's own frame, kept off the handle
+      ctx.save();
+      onCutter(ctx, cut);
+      ctx.clip(handle, 'evenodd');
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      const spin = 4 * p;
+      for (let j = 0; j < 3; j++) {
+        const head = TAU * (spin + j / 3) + j * 0.4;
+        const rr = C.r + 8 + j * 4;
+        for (let q = 0; q < 6; q++) {
+          ctx.strokeStyle = rgba('#fff0c0', (0.9 - j * 0.18) * (1 - q / 6));
+          ctx.lineWidth = 2.4 - j * 0.45;
+          ctx.beginPath();
+          ctx.arc(C.x, C.y, rr, head - (q + 1) * 0.16, head - q * 0.16);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    },
+  };
+}
+
 /** The beat (0…1): the wheel drops to the lane and lands (HIT): a flash, a ring and a spray of turf, the new cut glowing,
  *  a squash; then it bounds back up to the top of its hop (the still), its handle swinging with it. */
 const HIT = 0.3;
@@ -964,6 +1075,7 @@ registerCardScene(
     at: 1.2,
     dur: 1.6,
     sprites: { cutter: 1 },
+    ambient: cutterAmbient,
     setup(k) {
       const cut = k.sprite('cutter');
       cut.pivot = [C.x, C.y];
