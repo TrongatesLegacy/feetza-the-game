@@ -19,11 +19,11 @@ import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLitFoot, litFoot, terminatorOn } from '../../art/scene/litFoot';
 import { softly } from '../../art/scene/paint';
-import { RARE_BUDGET, flash, rareLive, rise, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, flash, rareLive, rise, spring } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, type CardSprite, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -543,6 +543,13 @@ function spray(ctx: Ctx): void {
     ctx.lineWidth = w;
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+/** The drops breaking off the spray back down to the ring, as the still holds them (a still-only sprite: live they
+ *  fall: pizzaBaitAmbient). */
+function sprayDrops(ctx: Ctx): void {
+  ctx.save();
   // the drops breaking off it, back down to the ring
   for (let i = 0; i < 26; i++) {
     const t = hash(i, 21) * 0.62;
@@ -552,6 +559,21 @@ function spray(ctx: Ctx): void {
   }
   ctx.restore();
 }
+/** Their sprite's box: round the arc's low part, with the drops' scatter. */
+const DROPS_BOX = (() => {
+  let x0 = W;
+  let y0 = H;
+  let x1 = 0;
+  let y1 = 0;
+  for (let i = 0; i <= 40; i++) {
+    const [x, y] = arcAt((i / 40) * 0.62);
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  }
+  return { x: Math.floor(x0 - 22), y: Math.floor(y0 - 16), w: Math.ceil(x1 - x0 + 44), h: Math.ceil(y1 - y0 + 32) };
+})();
 
 // ——— the pizza ———
 
@@ -894,6 +916,8 @@ export const PIZZABAIT_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
+    // the spray's drops as the still holds them (live they fall: pizzaBaitAmbient)
+    { id: 'drops', motion: 'sprite', stillOnly: true, box: DROPS_BOX, draw: (ctx) => sprayDrops(ctx) },
     { id: 'pizza', motion: 'sprite', box: PIZZA_BOX, draw: (ctx) => pizza(ctx) },
     { id: 'foot', motion: 'sprite', box: FOOT_BOX, draw: (ctx) => pattyLeap(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
@@ -912,13 +936,174 @@ const FLUNG = Array.from({ length: 8 }, (_, i) => {
   return [Math.cos(a) * v, Math.sin(a) * v, 4 + 2 * hash(i, 73)] as const;
 });
 
+// ——— the ambient: what keeps moving between the bites (loops never pause) ———
+
+const LOOP = 5;
+/** A sprite's alpha at a card point (sampled from its image on a coarse grid, through its placing): 0 where it isn't. */
+function coverOf(k: CardLive, id: string, s: CardSprite, step = 3): (x: number, y: number) => number {
+  const { img, box } = k.image(id);
+  const gw = Math.ceil(box.w / step);
+  const gh = Math.ceil(box.h / step);
+  let a: Uint8Array | null = null;
+  return (x, y) => {
+    if (!a) {
+      const [c, g] = makeCanvas(gw, gh);
+      g.drawImage(img, 0, 0, gw, gh);
+      const d = g.getImageData(0, 0, gw, gh).data;
+      c.width = c.height = 0;
+      a = new Uint8Array(gw * gh);
+      for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+    }
+    const [px, py] = s.pivot;
+    const dx = x - px - s.x;
+    const dy = y - py - s.y;
+    const cs = Math.cos(-s.rotation);
+    const sn = Math.sin(-s.rotation);
+    const lx = (dx * cs - dy * sn) / s.scaleX + px;
+    const ly = (dx * sn + dy * cs) / s.scaleY + py;
+    const gx = Math.floor((lx - box.x) / step);
+    const gy = Math.floor((ly - box.y) / step);
+    if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) return 0;
+    return a[gy * gw + gx] / 255;
+  };
+}
+/** The card with the rod cut out of it (an even-odd clip: the mist drifts behind the rod). */
+const ROD_HOLE = (() => {
+  const base: Pt = [BOAT.x + 24, BOAT.y - BOAT.h * 0.7];
+  const c: Pt = [base[0] + 30, ROD_TIP[1] + 40];
+  const at = (t: number): Pt => {
+    const u = 1 - t;
+    return [u * u * base[0] + 2 * u * t * c[0] + t * t * ROD_TIP[0], u * u * base[1] + 2 * u * t * c[1] + t * t * ROD_TIP[1]];
+  };
+  const l: Pt[] = [];
+  const r: Pt[] = [];
+  for (let i = 0; i <= 32; i++) {
+    const [x0, y0] = at(Math.max(0, i / 32 - 0.01));
+    const [x1, y1] = at(Math.min(1, i / 32 + 0.01));
+    const [x, y] = at(i / 32);
+    const d = Math.hypot(x1 - x0, y1 - y0) || 1;
+    const nx = -(y1 - y0) / d;
+    const ny = (x1 - x0) / d;
+    l.push([x + nx * 3.5, y + ny * 3.5]);
+    r.push([x - nx * 3.5, y - ny * 3.5]);
+  }
+  const p = new Path2D();
+  p.rect(0, 0, W, H);
+  [...l, ...r.reverse()].forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+  p.closePath();
+  // and its reel
+  p.moveTo(base[0] + 8 + 5.5, base[1] - 22);
+  p.arc(base[0] + 8, base[1] - 22, 5.5, 0, TAU);
+  return p;
+})();
+/** Mist drifting along the water: soft long banks, each drifting left a little as it thickens and thins away; on the
+ *  open water either side of the leap (the boat's side, and under the sun past the spray), never over her, the pizza
+ *  or the spray. */
+const MIST = Array.from({ length: 10 }, (_, i) => {
+  const right = i % 3 === 2;
+  const rx = right ? 40 + hash(i, 93) * 24 : 60 + hash(i, 93) * 46;
+  const x = right ? 520 + hash(i, 91) * 50 : -20 + hash(i, 91) * (200 - rx);
+  return { x, y: HORIZON + 6 + hash(i, 92) * (right ? 22 : 46), rx, ph: i / 10 + hash(i, 94) * 0.05, drift: 20 + hash(i, 95) * 16 };
+});
+/** The drops falling back down the spray to the ring: each one's lane off the arc, its size and its pace. */
+const FALL = Array.from({ length: 22 }, (_, i) => ({ off: (hash(i, 101) - 0.5) * 24, dy: (hash(i, 102) - 0.5) * 12, r: 1.6 + hash(i, 103) * 2.2, c: 2 + (i % 2), ph: hash(i, 104) }));
+/** Glints on the sun's path across the lake. */
+const GLINT = Array.from({ length: 14 }, (_, i) => ({ t: 0.08 + hash(i, 111) * 0.85, s: hash(i, 112) - 0.5, tw: 2 + Math.floor(hash(i, 113) * 3), ph: hash(i, 114) }));
+
+/** The ambient: mist drifts along the water, rings keep spreading from where she broke the surface, the spray's drops
+ *  keep falling back down to the ring, and the sun glints on its path across the lake. The bite rides on top. */
+function pizzaBaitAmbient(k: CardLive): RareAmbient {
+  const foot = k.sprite('foot');
+  const pz = k.sprite('pizza');
+  const footCover = coverOf(k, 'foot', foot);
+  const pizzaCover = coverOf(k, 'pizza', pz);
+  const mist = k.calm ? MIST.slice(0, 4) : MIST;
+  const fall = k.calm ? FALL.slice(0, 8) : FALL;
+  /** Behind the crown of water round the ring (its wall stands in front of the far water). */
+  const crown = (x: number, y: number) => Math.abs(x - RING.x) < RING.rx * 1.05 && y > RING.y - 36 && y < RING.y + 2;
+  return {
+    draw(ctx, p) {
+      // the mist (behind the rod: cut round it)
+      ctx.save();
+      ctx.clip(ROD_HOLE, 'evenodd');
+      for (const m of mist) {
+        const q = (((p + m.ph) % 1) + 1) % 1;
+        const a = Math.sin(Math.PI * q) ** 2 * 0.4;
+        if (a < 0.01) continue;
+        const x = m.x - m.drift * q;
+        const near = Math.exp(-Math.abs(x - SUN.x) / 200);
+        ctx.save();
+        ctx.translate(x, m.y);
+        ctx.scale(1, 0.18);
+        glowFast(ctx, 0, 0, m.rx, near > 0.4 ? '#ffdcc0' : '#cdbbe4', a);
+        ctx.restore();
+      }
+      ctx.restore();
+      // the rings spreading from the splash (behind the crown at the back, behind the pizza)
+      ctx.save();
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 3; i++) {
+        const q = (((p * 3 + i / 3) % 1) + 1) % 1;
+        const kk = 1.3 + q * 1.5;
+        const a = 0.7 * Math.sin(Math.PI * q) ** 1.2 * (1 - q * 0.5);
+        if (a < 0.01) continue;
+        const N = 56;
+        for (let j = 0; j < N; j++) {
+          const a0 = (j / N) * TAU;
+          const a1 = ((j + 1) / N) * TAU;
+          const am = (a0 + a1) / 2;
+          const mx = RING.x + Math.cos(am) * RING.rx * kk;
+          const my = RING.y + 2 + Math.sin(am) * RING.ry * kk;
+          if (crown(mx, my) || pizzaCover(mx, my) > 0.1 || footCover(mx, my) > 0.1) continue;
+          ctx.strokeStyle = rgba('#ffe0a8', a);
+          ctx.beginPath();
+          ctx.ellipse(RING.x, RING.y + 2, RING.rx * kk, RING.ry * kk, 0, a0, a1);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      // the glints on the sun's path
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const g of GLINT) {
+        const y = HORIZON + 3 + g.t * (H - HORIZON - 6);
+        const x = SUN.x + g.s * 2 * (18 + g.t * 70) * 0.8;
+        if (crown(x, y) || footCover(x, y) > 0.05) continue;
+        const a = Math.max(0, Math.sin(TAU * g.tw * p + g.ph * TAU)) ** 3;
+        if (a < 0.02) continue;
+        glowFast(ctx, x, y, 3 + 3 * a, '#fff2c8', 0.7 * a);
+        ctx.fillStyle = rgba('#fffaf0', 0.8 * a);
+        ctx.fillRect(x - 2.5 * a, y - 0.4, 5 * a, 0.8);
+      }
+      ctx.restore();
+      // the drops falling back down the spray into the ring
+      for (const d of fall) {
+        const q = (((p * d.c + d.ph) % 1) + 1) % 1;
+        const t = 0.62 * (1 - q);
+        const [ax, ay] = arcAt(t);
+        const x = ax + d.off * (0.4 + t);
+        const y = ay + d.dy * (0.4 + t);
+        // (gone before it reaches the crown: it falls in behind the crown's front wall)
+        if (footCover(x, y) > 0.1 || crown(x, y)) continue;
+        const a = smooth(0, 0.12, q) * smooth(0.92, 0.8, q);
+        if (a < 0.02) continue;
+        ctx.save();
+        ctx.globalAlpha = a;
+        drop(ctx, x, y, d.r * (1 - t * 0.4), 1.25, 0.4);
+        ctx.restore();
+      }
+    },
+  };
+}
+
 registerCardScene(
   PIZZABAIT_CARD,
   rareLive({
-    loop: 5,
+    loop: LOOP,
     at: 1,
     dur: 2.4,
     sprites: { pizza: 1, foot: 1 },
+    ambient: pizzaBaitAmbient,
     setup(k) {
       const foot = k.sprite('foot');
       const pz = k.sprite('pizza');
