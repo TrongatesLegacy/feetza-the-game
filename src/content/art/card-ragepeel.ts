@@ -12,15 +12,16 @@
 // Far to near: the dusk sky and the far treeline, the branch and its leaves, the stream of wasps (still); the nest with
 // the wasps crawling out of its split (a sprite, swinging on its stalk); the peel's blade tip (a sprite). Live: the
 // peel draws back and knocks the nest again, a flash at the blade, the nest swings, the split flares and a fresh burst
-// of wasps pours out (top).
+// of wasps pours out (top). All loop the nest swings, wasps circle it and keep pouring out of the split, and the
+// split throbs (the ambient: loops never pause).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { softly } from '../../art/scene/paint';
-import { RARE_BUDGET, flash, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, flash, rareLive } from '../../art/scene/rare';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -1043,6 +1044,99 @@ const KNOCK = 0.32;
 /** The fresh burst, placed once: each wasp's heading off the exit, speed, size. */
 const BURST = Array.from({ length: 12 }, (_, i) => ({ a: -0.3 + (hash(i, 31) - 0.4) * 1.8, v: 120 + hash(i, 32) * 160, s: 9 + hash(i, 33) * 9 }));
 
+/** How far (x, y) is inside the nest swung by `rot` about its stalk (card units; < 0 outside). */
+function inNest(x: number, y: number, rot: number): number {
+  // back into the nest's own frame: unswing, then untilt
+  const c = Math.cos(-rot);
+  const sn = Math.sin(-rot);
+  const dx = (x - ST[0]) * c - (y - ST[1]) * sn;
+  const dy = (x - ST[0]) * sn + (y - ST[1]) * c;
+  const u = dx * CT + dy * SN;
+  const v = -dx * SN + dy * CT;
+  if (v < 10 || v > NL + 2) return -99;
+  return prof(v) - Math.abs(u);
+}
+
+/** The wasps circling the nest: each on its own tilted loop round it (centre, radii, tilt), its laps a loop, size. */
+const CIRCLERS = Array.from({ length: 8 }, (_, i) => ({
+  cx: ST[0] + 4 + hash(i, 401) * 24,
+  cy: ST[1] + 70 + hash(i, 402) * 120,
+  rx: 96 + hash(i, 403) * 40,
+  ry: 22 + hash(i, 404) * 26,
+  tilt: (hash(i, 405) - 0.5) * 0.6,
+  n: 1 + (i % 2),
+  dir: i % 3 === 1 ? -1 : 1,
+  ph: hash(i, 406),
+  s: 20 + hash(i, 407) * 8,
+}));
+/** Wasps still pouring out of the split: their heading (off to the right and at us), how far they get, size. */
+const POUR = Array.from({ length: 7 }, (_, i) => ({ a: -0.75 + hash(i, 411) * 1.25, d: 220 + hash(i, 412) * 120, s: 14 + hash(i, 413) * 8, f0: (i + hash(i, 414) * 0.5) / 7 }));
+
+/** The ambient (all loop, under the beat): the nest keeps swinging on its stalk, wasps circle it on their loops (hidden
+ *  where a loop passes behind it), more keep pouring out of the split and coming at us, and the split's heat throbs.
+ *  Whole cycles a loop. */
+function rageAmbient(k: CardLive): RareAmbient {
+  const nestS = k.sprite('nest');
+  const bw = k.image('bwasp');
+  const circ = k.calm ? CIRCLERS.slice(0, 3) : CIRCLERS;
+  const pour = k.calm ? POUR.slice(0, 3) : POUR;
+  const drawWasp = (ctx: Ctx, x: number, y: number, ang: number, sz: number, a: number) => {
+    const sc = sz / BW_S;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    // (heading left: rolled over, so it stays the right way up; through a thin edge-on moment as it turns, never a pop)
+    ctx.scale(sc, sc * Math.max(-1, Math.min(1, Math.cos(ang) / 0.25)));
+    ctx.drawImage(bw.img, bw.box.x - BW[0], bw.box.y - BW[1], bw.box.w, bw.box.h);
+    ctx.restore();
+  };
+  return {
+    update(p) {
+      // the swing carried on: a pendulum's sway on its stalk (2 a loop) with a slower drift under it
+      nestS.rotation += 0.022 * Math.sin(TAU * 2 * p) + 0.006 * Math.sin(TAU * p + 1.2);
+    },
+    draw(ctx, p) {
+      const rot = nestS.rotation;
+      // the split throbbing hot
+      const [mx, my] = toCard(30, 146);
+      const c = Math.cos(rot);
+      const sn = Math.sin(rot);
+      const hx = ST[0] + (mx - ST[0]) * c - (my - ST[1]) * sn;
+      const hy = ST[1] + (mx - ST[0]) * sn + (my - ST[1]) * c;
+      glowFast(ctx, hx, hy, 40, '#ff5a1a', 0.16 + 0.14 * Math.sin(TAU * 3 * p) ** 2);
+      // the circlers, far side first
+      const ws = circ.map((w) => {
+        const th = TAU * (w.dir * w.n * p + w.ph);
+        const ex = Math.cos(th) * w.rx;
+        const ey = Math.sin(th) * w.ry;
+        const x = w.cx + ex * Math.cos(w.tilt) - ey * Math.sin(w.tilt);
+        const y = w.cy + ex * Math.sin(w.tilt) + ey * Math.cos(w.tilt) + 4 * Math.sin(TAU * 5 * p + w.ph * 9);
+        // heading: along the loop
+        const tx = -Math.sin(th) * w.rx * w.dir;
+        const ty = Math.cos(th) * w.ry * w.dir;
+        const ang = Math.atan2(tx * Math.sin(w.tilt) + ty * Math.cos(w.tilt), tx * Math.cos(w.tilt) - ty * Math.sin(w.tilt));
+        return { x, y, ang, z: Math.sin(th), s: w.s * (0.85 + 0.2 * Math.sin(th)) };
+      });
+      ws.sort((a, b) => a.z - b.z);
+      for (const w of ws) {
+        // behind the nest on the loop's far side, and off the blade
+        const hide = w.z < 0 ? smooth(-4, 6, inNest(w.x, w.y, rot)) : 0;
+        const a = (1 - hide) * (w.x < TIP[0] + 14 && w.y > bladeY(w.x) - 10 && w.y < bladeY(w.x) + BLADE.h + 10 ? 0 : 1);
+        if (a > 0.02) drawWasp(ctx, w.x, w.y, w.ang, w.s, a);
+      }
+      // still pouring out of the split, coming at us
+      for (const w of pour) {
+        const f = (w.f0 + 2 * p) % 1;
+        const x = hx + Math.cos(w.a) * w.d * f;
+        const y = hy + Math.sin(w.a) * w.d * f * 0.7 + 30 * f * f + 6 * Math.sin(TAU * 7 * p + w.f0 * 20);
+        const a = smooth(0.02, 0.14, f) * (1 - smooth(0.75, 1, f));
+        if (a > 0.02) drawWasp(ctx, x, y, w.a + 0.3 * f, w.s * (0.45 + 1.35 * f), a);
+      }
+    },
+  };
+}
+
 registerCardScene(
   RAGEPEEL_CARD,
   rareLive({
@@ -1098,5 +1192,6 @@ registerCardScene(
         },
       };
     },
+    ambient: rageAmbient,
   }),
 );
