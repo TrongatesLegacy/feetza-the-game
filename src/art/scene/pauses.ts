@@ -11,7 +11,6 @@
 
 export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
   freerefill: 3.4, // rare
-  garlic: 2.0, // rare
   harvest: 2.8, // rare
   siesta: 2.0, // rare
   brutal: 0.3, // epic
