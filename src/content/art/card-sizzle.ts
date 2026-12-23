@@ -5,7 +5,8 @@
 // seconds she hops again: up off the rock and down, and the newest print flares and puffs up a gout of steam.
 //
 // Far to near: the sky, the volcano, the lava field and its prints (painted once); Patty (a sprite that hops). Live: the
-// beat (the flare and the puff).
+// beat (the flare and the puff), and the ambient all loop (heat shimmer over the field, the trail breathing, steam,
+// sparks and sputters off the warm prints, the volcano's plume).
 
 import { CARD_LINE, type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { type R, glowFast, groundShadow, solid } from '../../art/scene/kit';
@@ -266,9 +267,110 @@ function softPuff(ctx: Ctx, x: number, y: number, r: number, sq: number, col: st
 /** The far volcano's crater, where its plume comes out. */
 const CRATER = { x: 453, y: 66 };
 
-/** The ambient (all loop, under the beat): the trail's heat breathing, a slow wave of it running down from the newest
- *  print to the oldest; steam rising and curling off the warm prints; sparks lifting off the hottest; and far off, the
- *  volcano's crater pulsing, its lava thread glowing with it, its plume rolling up and away to the right. */
+/** The heat shimmer's band: from the horizon's far air (strongest at the skyline, where the bending shows most) down
+ *  the whole lava field, in strips SHIM.strip tall; round Patty (PATTY_GAP, faded at its sides) the strips skip her, so
+ *  she is never bent. */
+const SHIM = { y0: 98, y1: H, strip: 3 };
+const PATTY_GAP = { x0: 284, x1: 360, y1: 168, feather: 14 };
+/** How much the air bends at y (card units sideways, at most). */
+const shimAmp = (y: number): number => 1.7 * Math.exp(-(((y - HY) / 12) ** 2)) + 2.3 * sat((y - 140) / 40);
+/** The shimmer's copy of the band (device pixels; the one scratch canvas, sized to the card on screen). */
+let shimCanvas: HTMLCanvasElement | null = null;
+
+/** Heat shimmer: the scene as drawn so far (the world and Patty), its band copied once and laid back over itself in
+ *  thin strips, each nudged sideways by waves rising through it (whole cycles a loop: seamless at the loop point). The
+ *  air over the hot rock bends the skyline, the far volcano's foot, the ropy lava and the prints' edges. */
+function shimmer(ctx: Ctx, p: number, calm: boolean): void {
+  const m = ctx.getTransform();
+  const sx = Math.max(0, Math.round(m.e));
+  const sy = Math.max(0, Math.round(m.d * SHIM.y0 + m.f));
+  const sw = Math.min(ctx.canvas.width - sx, Math.round(m.a * W));
+  const sh = Math.min(ctx.canvas.height - sy, Math.round(m.d * (SHIM.y1 - SHIM.y0)));
+  if (sw < 2 || sh < 2) return;
+  shimCanvas ??= document.createElement('canvas');
+  if (shimCanvas.width !== sw || shimCanvas.height !== sh) {
+    shimCanvas.width = sw;
+    shimCanvas.height = sh;
+  }
+  const g = shimCanvas.getContext('2d')!;
+  g.clearRect(0, 0, sw, sh);
+  g.drawImage(ctx.canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+  const ky = sh / (SHIM.y1 - SHIM.y0);
+  const kx = sw / W;
+  const calmK = calm ? 0.4 : 1;
+  const G = PATTY_GAP;
+  /** A piece of a strip: x0…x1 nudged dx, at alpha a. */
+  const piece = (y: number, x0: number, x1: number, dx: number, a: number) => {
+    ctx.globalAlpha = a;
+    ctx.drawImage(shimCanvas!, x0 * kx, (y - SHIM.y0) * ky, (x1 - x0) * kx, SHIM.strip * ky, x0 + dx, y, x1 - x0, SHIM.strip);
+  };
+  ctx.save();
+  for (let y = SHIM.y0; y < SHIM.y1; y += SHIM.strip) {
+    const A = shimAmp(y + SHIM.strip / 2) * calmK;
+    if (A < 0.15) continue;
+    const dx = A * (0.62 * Math.sin(TAU * 3 * p + y * 0.21) + 0.38 * Math.sin(TAU * 5 * p - y * 0.47 + 1.3));
+    if (y + SHIM.strip <= G.y1) {
+      // (round Patty: the strip in two, each faded towards her in three steps)
+      const f = G.feather / 3;
+      piece(y, 0, G.x0 - G.feather, dx, 1);
+      piece(y, G.x1 + G.feather, W, dx, 1);
+      for (let j = 0; j < 3; j++) {
+        piece(y, G.x0 - G.feather + j * f, G.x0 - G.feather + (j + 1) * f, dx, 0.75 - j * 0.25);
+        piece(y, G.x1 + G.feather - (j + 1) * f, G.x1 + G.feather - j * f, dx, 0.75 - j * 0.25);
+      }
+    } else piece(y, 0, W, dx, 1);
+  }
+  ctx.restore();
+}
+
+/** The sputters: the warm prints spit molten drops now and then, a little flare and a few bright beads arcing up and
+ *  falling back (each at its own moment of the loop, so the trail is never quiet). */
+interface Sputter {
+  x: number;
+  y: number;
+  s: number;
+  at: number;
+  drops: { vx: number; vy: number; r: number }[];
+}
+const SPUTTER_DUR = 0.13;
+function sputters(n: number): Sputter[] {
+  const warm = PRINTS.slice(-4);
+  return Array.from({ length: n }, (_, i) => {
+    const q = warm[(i * 3 + 1) % warm.length];
+    return {
+      x: q.x + (h01(i, 121) - 0.5) * q.s * 0.4,
+      y: q.y - 1,
+      s: q.s,
+      at: (i + 0.3 * h01(i, 122)) / n,
+      drops: Array.from({ length: 4 + Math.floor(h01(i, 123) * 3) }, (_, j) => ({ vx: (h01(i * 7 + j, 124) - 0.5) * 1.6, vy: 0.55 + h01(i * 7 + j, 125) * 0.6, r: 1 + h01(i * 7 + j, 126) * 0.9 })),
+    };
+  });
+}
+function sputter(ctx: Ctx, sp: Sputter, p: number): void {
+  const f = (((p - sp.at) % 1) + 1) % 1 / SPUTTER_DUR;
+  if (f >= 1) return;
+  const k = 0.6 + sp.s / 60;
+  // the flare at the print: up fast, down slower
+  const fl = f < 0.12 ? f / 0.12 : (1 - f) / 0.88;
+  glowFast(ctx, sp.x, sp.y, 14 * k, '#ffb050', 0.6 * fl ** 1.5);
+  glowFast(ctx, sp.x, sp.y - 1, 5 * k, '#fff0c0', 0.7 * fl ** 2);
+  for (const d of sp.drops) {
+    // (an arc: up and out, falling back by the end)
+    const x = sp.x + d.vx * f * 16 * k;
+    const y = sp.y - (d.vy * f - 0.9 * d.vy * f * f) * 44 * k;
+    const a = sat(f / 0.08) * (1 - f) ** 0.7;
+    glowFast(ctx, x, y, 4 + d.r * 3.5, '#ff7a20', 0.6 * a);
+    ctx.fillStyle = rgba(mix('#ffd070', '#fff6d8', 1 - f), a);
+    ctx.beginPath();
+    ctx.arc(x, y, d.r * k * 0.8, 0, TAU);
+    ctx.fill();
+  }
+}
+
+/** The ambient (all loop, under the beat): heat shimmer bending the field over the hot rock; the trail's heat breathing,
+ *  a slow wave of it running down from the newest print to the oldest; steam rising and curling off the warm prints;
+ *  sparks lifting off the hottest, and the warm prints sputtering molten drops in turn; and far off, the volcano's
+ *  crater pulsing, its lava thread glowing with it, its plume rolling up and away to the right. */
 function sizzleAmbient(k: CardLive) {
   const warm = PRINTS.map((p, i) => ({ ...p, heat: (i + 1) / PRINTS.length, i })).filter((p) => p.heat > 0.3);
   const wisps = warm.flatMap((p) => [0, 1, 2].slice(0, k.calm ? 1 : 3).map((j) => ({ p, sx: p.x + (h01(p.i, j) - 0.5) * p.s * 0.5, ph: h01(p.i * 3 + j, 51) })));
@@ -280,8 +382,11 @@ function sizzleAmbient(k: CardLive) {
   });
   const NP = k.calm ? 4 : 8;
   const plume = Array.from({ length: NP }, (_, i) => ({ ph: i / NP + 0.04 * h01(i, 71), w: 0.7 + h01(i, 72) * 0.5, lean: 0.85 + h01(i, 73) * 0.3 }));
+  const sps = sputters(k.calm ? 3 : 7);
   return {
     draw(ctx: Ctx, p: number) {
+      // the air over the hot rock shimmering (first: it bends the field and Patty's shadow, never what's drawn after)
+      shimmer(ctx, p, k.calm);
       // far off: the volcano's plume rolling up out of the crater and drifting away right, swelling as it thins
       for (const q of plume) {
         const f = (p + q.ph) % 1;
@@ -340,6 +445,8 @@ function sizzleAmbient(k: CardLive) {
         ctx.arc(x, y, e.sz * 0.5, 0, TAU);
         ctx.fill();
       }
+      // the warm prints sputtering, each in its turn
+      for (const sp of sps) sputter(ctx, sp, p);
     },
   };
 }
