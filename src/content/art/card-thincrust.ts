@@ -24,6 +24,9 @@
 // live fallback (no packs) would pay it once on the main thread, as Shiny Radar's 1.6 s does.
 
 import { type CardSceneSpec } from '../../art/scene/card';
+import { cardCache } from '../../art/scene/cardCache';
+import { fireOver } from '../../art/scene/cardLive';
+import { billows, fireJet } from '../../art/scene/fx';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLegColumn, drawLitFoot, legTop, litFoot, shapedLeg, terminatorOn } from '../../art/scene/litFoot';
@@ -31,7 +34,7 @@ import { RARE_BUDGET, bump, flash, rareLive, spring, squash } from '../../art/sc
 import { pxPerUnit } from '../../art/style/kit';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -857,7 +860,11 @@ function mouth(ctx: Ctx): void {
   ctx.drawImage(cv, 0, 0, W, 150);
   ctx.restore();
   cv.width = cv.height = 0;
-  // flames rolling out of the mouth along the arch's edge on each side, licking in towards the crown
+}
+
+/** The still's flames rolling out of the mouth along the arch's edge on each side, licking in towards the crown (live
+ *  the fire burns there: crustAmbient). */
+function tongues(ctx: Ctx): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const side of [-1, 1]) {
@@ -1085,7 +1092,6 @@ function world(ctx: Ctx): void {
   // the slice's tip resting on the floor: a firm contact where it leans
   const [tx, ty] = proj(XC + 0.3, HC - 0.004, Z0 - 0.94);
   L.contact(ctx, tx, ty + 1, 46, 5, 0.9);
-  steam(ctx);
   snapFx(ctx);
   bigCrumb(ctx, 226, 278, 19, -0.15);
   bigCrumb(ctx, 458, 266, 11, 0.4);
@@ -1150,6 +1156,18 @@ export const THINCRUST_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
+    // the steam off the pizza and the flames along the arch as the still holds them (live they rise and burn:
+    // crustAmbient)
+    {
+      id: 'stillFire',
+      motion: 'sprite',
+      stillOnly: true,
+      box: { x: 0, y: 0, w: W, h: 220 },
+      draw: (ctx) => {
+        steam(ctx);
+        tongues(ctx);
+      },
+    },
     { id: 'bob', motion: 'sprite', box: BOB_BOX, draw: (ctx) => bob(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
@@ -1160,6 +1178,124 @@ export const THINCRUST_CARD: CardSceneSpec = {
 /** When in the beat (0…1) he comes down again. */
 const LAND = 0.45;
 
+// ——— the ambient: the oven's fire, its light and its sparks, the pizza's steam ———
+
+/** The fire's billows: the card's own (counted in its budget, let go with its caches), small. */
+const C = cardCache('thincrust');
+const BILLOWS = { cache: C.map<string, HTMLCanvasElement[]>(), size: 32 };
+/** The fire's colours, from the root's heat to the tips (the still's flames'). */
+const ARCH_FIRE = ['#ffd468', '#ffa038', '#f06a1c', '#c03a10', '#7a1e0c'];
+/** Bob's foot and leg on the card, with room for the stamp's lift and squash: the ambient's sparks and steam keep off
+ *  it (he stands in front of them). */
+const BOB_CLEAR = { x0: BOB.x - BOB.w / 2 - 10, x1: BOB.x + BOB.w / 2 + 10, y1: BOB.y + 6 };
+/** Everything but Bob (even-odd with the card). */
+const OFF_BOB = (() => {
+  const p = new Path2D();
+  p.rect(-20, -20, W + 40, H + 40);
+  p.rect(BOB_CLEAR.x0, -20, BOB_CLEAR.x1 - BOB_CLEAR.x0, BOB_CLEAR.y1 + 20);
+  return p;
+})();
+
+/** A wisp's stroke: faint at its root, fading out at its top, in soft bands that run up it as `ph` grows (a whole
+ *  band each 1 of `ph`, so whole numbers a loop come round seamlessly). */
+function wispGrad(ctx: Ctx, y0: number, y1: number, col: string, a: number, ph: number, nb = 3): CanvasGradient {
+  const g = ctx.createLinearGradient(0, y0, 0, y1);
+  for (let j = 0; j <= 16; j++) {
+    const o = j / 16;
+    const env = sat(o / 0.15) * (1 - o) ** 1.2;
+    const band = 0.3 + 0.7 * (0.5 + 0.5 * Math.cos(TAU * (o * nb - ph)));
+    g.addColorStop(o, rgba(col, a * env * band));
+  }
+  return g;
+}
+
+/** A point on the arch's edge at angle a (from the mouth's middle), `inset` units in from it into the opening. */
+function archAt(a: number, inset: number): [number, number] {
+  const k = 1 - inset / 260;
+  return [MOUTH.cx + Math.cos(a) * MOUTH.rx * k, MOUTH.cy + Math.sin(a) * MOUTH.ry * k];
+}
+
+/** The ambient (all loop, under the beat): the fire rolling out of the mouth along the arch's underside in the top
+ *  corners, licking in towards the crown; the fire behind us flickering, its light on everything breathing with it;
+ *  sparks blown out of the mouth past us, drifting up and away into the night (never across Bob); and steam rising off
+ *  the hot pizza (behind his foot). */
+function crustAmbient(k: CardLive) {
+  // the flames: rooted along each corner's visible run of the arch, from low on the side up towards the top edge
+  const NF = k.calm ? 4 : 7;
+  const flames = [-1, 1].flatMap((side) =>
+    Array.from({ length: NF }, (_, i) => {
+      const u = (i + 0.3 + 0.4 * hash(i + (side > 0 ? 20 : 0), 95)) / NF;
+      // (the left corner's edge runs from a -2.78 at the card's side to -2.12 at its top; the right's mirrors it)
+      const a = side < 0 ? -2.78 + u * 0.62 : -0.36 - u * 0.62;
+      const [x, y] = archAt(a, 2);
+      // along the edge towards the crown, turned a little in off it, and up (the heat lifting it)
+      let dx = side < 0 ? -Math.sin(a) * MOUTH.rx : Math.sin(a) * MOUTH.rx;
+      let dy = side < 0 ? Math.cos(a) * MOUTH.ry : -Math.cos(a) * MOUTH.ry;
+      const l = Math.hypot(dx, dy);
+      dx = dx / l + (MOUTH.cx - x) * 0.0024;
+      dy = dy / l + 0.3;
+      const h = hash(i + (side > 0 ? 40 : 0), 96);
+      return { x, y, ang: Math.atan2(dy, dx), len: 70 + h * 30 - u * 12, w0: 28 + h * 8, ph: hash(i + (side > 0 ? 60 : 0), 97), seed: 7 + i + (side > 0 ? 10 : 0) };
+    }),
+  );
+  const over = fireOver({ x: 0, y: 0, w: W, h: 160 }, { res: 0.5, glow: 0.2 });
+  // sparks: blown out of the mouth from low behind us, drifting up and away, smaller as they go; on the fire's side,
+  // left of Bob, and a few on the right
+  const NS = k.calm ? 8 : 22;
+  const sparks = Array.from({ length: NS }, (_, i) => {
+    const right = i % 4 === 3;
+    const x0 = right ? BOB_CLEAR.x1 + 20 + hash(i, 101) * 120 : 10 + hash(i, 101) * 190;
+    const x1 = right ? Math.max(BOB_CLEAR.x1 + 14, x0 - 30 - hash(i, 102) * 40) : Math.min(BOB_CLEAR.x0 - 14, x0 + 30 + hash(i, 102) * 70);
+    return { x0, y0: 300 + hash(i, 103) * 20, x1, y1: 40 + hash(i, 104) * 90, c: 1 + Math.floor(hash(i, 105) * 2), ph: hash(i, 106), sw: 2 + Math.floor(hash(i, 107) * 3), s: 1 + hash(i, 108) * 0.8 };
+  });
+  // steam off the pizza: wisps rising off its top, as the still's
+  const steamAt = Array.from({ length: k.calm ? 3 : 6 }, (_, i) => {
+    const [x, y] = proj(XC - 0.6 + i * 0.22, HC - 0.05, Z0 + 0.2 + hash(i, 31) * 0.4);
+    return { x, y, w: 5 + hash(i, 33) * 4, a: 0.12 + hash(i, 32) * 0.08, end: 2 - hash(i, 34) * 8, ph: hash(i, 35) };
+  });
+  return {
+    draw(ctx: Ctx, p: number) {
+      // the fire behind us flickering: its light on the hearth and on Bob breathing (whole cycles a loop)
+      const fl = 0.5 + 0.22 * Math.sin(TAU * 3 * p) + 0.16 * Math.sin(TAU * 7 * p + 1.3) + 0.12 * Math.sin(TAU * 13 * p + 0.4);
+      glowFast(ctx, L.x, L.y - 40, 300, '#ff963a', 0.03 + 0.07 * fl);
+      // the flames along the arch, rolling in towards the crown
+      over(ctx, (g) => {
+        for (const f of flames) fireJet(g, f.x, f.y, f.ang, f.len * (0.9 + 0.2 * fl), f.w0, 4, (5 * p + f.ph) % 1, { cols: ARCH_FIRE, n: 16, a: 0.9, stretch: 1.3, rise: 14, seed: f.seed, billows: BILLOWS });
+      });
+      // steam rising off the pizza (behind Bob's foot), its dashes running up it
+      ctx.save();
+      ctx.clip(OFF_BOB, 'evenodd');
+      ctx.lineCap = 'round';
+      for (const q of steamAt) {
+        const sw = Math.sin(TAU * (p + q.ph)) * 6;
+        ctx.strokeStyle = wispGrad(ctx, q.y, q.y - 46, '#ffe0b8', q.a * 4, 3 * p + q.ph);
+        ctx.lineWidth = q.w;
+        ctx.beginPath();
+        ctx.moveTo(q.x, q.y);
+        ctx.bezierCurveTo(q.x - 10 + sw, q.y - 18, q.x + 12 - sw, q.y - 30, q.x + q.end + sw, q.y - 46);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // the sparks
+      for (const e of sparks) {
+        const f = (e.ph + e.c * p) % 1;
+        const a = sat(f / 0.08) * sat((1 - f) / 0.35);
+        if (a < 0.01) continue;
+        // (fast out of the mouth, slowing as they float off; shrinking with the distance)
+        const v = 1 - (1 - f) ** 1.6;
+        const x = e.x0 + (e.x1 - e.x0) * v + Math.sin(TAU * (e.sw * p + e.ph)) * 5 * v;
+        const y = e.y0 + (e.y1 - e.y0) * v;
+        const sz = e.s * (1.3 - 0.8 * v);
+        glowFast(ctx, x, y, 2 + sz * 2, '#ff7a24', 0.6 * a);
+        ctx.fillStyle = rgba(mix('#ff9a40', '#fff4d0', 1 - v), a);
+        ctx.beginPath();
+        ctx.arc(x, y, sz * 0.5, 0, TAU);
+        ctx.fill();
+      }
+    },
+  };
+}
+
 registerCardScene(
   THINCRUST_CARD,
   rareLive({
@@ -1167,11 +1303,18 @@ registerCardScene(
     at: 1.6,
     dur: 1.5,
     sprites: { bob: 1 },
+    ambient: crustAmbient,
     setup(k) {
       const s = k.sprite('bob');
       s.pivot = [BOB.x, BOB.y];
       const crack = crackLine();
       return {
+        *prepare() {
+          for (const col of ARCH_FIRE) {
+            billows(col, false, BILLOWS);
+            yield;
+          }
+        },
         beat(u) {
           // he lifts and stamps again: up, down hard, the landing's squash and wobble
           s.y = -26 * bump(u / LAND, 0.55);
